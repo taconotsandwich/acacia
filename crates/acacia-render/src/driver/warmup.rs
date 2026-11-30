@@ -40,10 +40,7 @@ fn restore<T: acacia_ecs::Resource>(world: &mut World, previous: Option<T>) {
     }
 }
 
-pub fn warm_output_pipeline(
-    world: &mut World,
-    output: &RenderOutputDescriptor,
-) -> Result<(), String> {
+pub fn warm_output_pipeline(world: &mut World, output: &RenderOutputDescriptor) -> Result<(), String> {
     let camera = world.remove_resource::<CurrentRenderCamera>();
     let view = world.remove_resource::<CurrentRenderView>();
     let current_output = world.remove_resource::<CurrentRenderCameraOutput>();

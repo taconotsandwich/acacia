@@ -10,10 +10,9 @@ use super::*;
 /// origin, which the Camera2D does not see.
 pub fn far_camera2d_and_sprite_world(sprite_id: AssetId) -> NodeFile {
     let mut camera = node_2d(Uuid::new_v4(), [100.0, 100.0]);
-    camera.components.insert(
-        "Camera2D".into(),
-        toml::from_str("Zoom = 1.0\nPriority = 0").unwrap(),
-    );
+    camera
+        .components
+        .insert("Camera2D".into(), toml::from_str("Zoom = 1.0\nPriority = 0").unwrap());
     let mut sprite = node_2d(Uuid::new_v4(), [0.0, 0.0]);
     sprite.components.insert(
         "SpriteRenderer".into(),
@@ -49,12 +48,7 @@ pub fn pixels_where(
         .map(|(index, _)| (index % width, index / width))
         .fold(
             (0, (usize::MAX, usize::MAX, 0, 0)),
-            |(count, (x0, y0, x1, y1)), (x, y)| {
-                (
-                    count + 1,
-                    (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1)),
-                )
-            },
+            |(count, (x0, y0, x1, y1)), (x, y)| (count + 1, (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1))),
         )
 }
 
@@ -130,11 +124,7 @@ pub fn square_and_background(packages: &[&str]) -> Option<([u8; 4], [u8; 4])> {
     if !gpu_ready_or_skip(renderer.gpu_ready()) {
         return None;
     }
-    acacia_editor_host::viewport_startup::configure_viewport_project_assets(
-        &mut renderer,
-        project.path(),
-    )
-    .unwrap();
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
     let mut world = camera_and_sprite_world(sprite_id);
     let camera = world
         .nodes
@@ -168,14 +158,16 @@ pub fn no_post_scene() -> Option<(std::path::PathBuf, ViewportRenderer, NodeFile
     if !gpu_ready_or_skip(renderer.gpu_ready()) {
         return None;
     }
-    acacia_editor_host::viewport_startup::configure_viewport_project_assets(
-        &mut renderer,
-        &project,
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, &project).unwrap();
+    let mut world = camera_and_sprite_world(sprite);
+    *world
+        .nodes
+        .iter_mut()
+        .find_map(|node| node.components.get_mut("Camera2D"))
+        .unwrap() = toml::from_str(
+        "Zoom = 1.0\nBackgroundR = 0.0\nBackgroundG = 0.0\nBackgroundB = 1.0\nBackgroundA = 1.0\nPriority = 0",
     )
     .unwrap();
-    let mut world = camera_and_sprite_world(sprite);
-    *world.nodes.iter_mut().find_map(|node| node.components.get_mut("Camera2D")).unwrap() =
-        toml::from_str("Zoom = 1.0\nBackgroundR = 0.0\nBackgroundG = 0.0\nBackgroundB = 1.0\nBackgroundA = 1.0\nPriority = 0").unwrap();
     renderer.set_world(&world).unwrap();
     renderer.set_view_mode(ViewportViewMode::D2);
     Some((project, renderer, world))
@@ -183,10 +175,7 @@ pub fn no_post_scene() -> Option<(std::path::PathBuf, ViewportRenderer, NodeFile
 
 pub fn capture_scene(renderer: &mut ViewportRenderer, surface: ViewportSurfaceKind) -> Vec<u8> {
     renderer
-        .capture_frame(
-            surface,
-            acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
-        )
+        .capture_frame(surface, acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT)
         .unwrap()
 }
 

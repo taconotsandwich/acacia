@@ -84,9 +84,7 @@ fn bridge() -> (
     let (reclaim_tx, reclaim_rx) = reclaim_channel(2, &control.memory).unwrap();
     control.begin_generation();
     let diagnostics = AudioDiagnostics::default();
-    let mixer =
-        MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim_tx, &control.memory)
-            .unwrap();
+    let mixer = MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim_tx, &control.memory).unwrap();
     let (mut producer, consumer, clock) = prepared::RenderProducer::new(
         mixer,
         receiver,
@@ -115,18 +113,10 @@ fn bridge() -> (
 #[test]
 fn route_changes_coalesce_without_stopping_pcm_or_allocating() {
     let (mut producer, consumer, _sender, _control, clock) = bridge();
-    let mut adapter = convert::FormatAdapter::new(
-        consumer.format,
-        consumer.format,
-        &consumer.mix_layout,
-        &consumer.memory,
-    )
-    .unwrap();
+    let mut adapter =
+        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout, &consumer.memory).unwrap();
     producer.pump();
-    consumer.activate(
-        50,
-        crate::session::Session::for_clock(&clock).device_epoch(),
-    );
+    consumer.activate(50, crate::session::Session::for_clock(&clock).device_epoch());
     let memory = measure_memory_operations(|| {
         consumer.report_route_change(50);
         consumer.report_route_change(50);
@@ -141,15 +131,9 @@ fn route_changes_coalesce_without_stopping_pcm_or_allocating() {
 #[test]
 fn route_changes_from_retired_failed_or_suspended_outputs_are_discarded() {
     let (_producer, consumer, _sender, _control, clock) = bridge();
-    consumer.activate(
-        60,
-        crate::session::Session::for_clock(&clock).device_epoch(),
-    );
+    consumer.activate(60, crate::session::Session::for_clock(&clock).device_epoch());
     consumer.report_route_change(60);
-    consumer.activate(
-        61,
-        crate::session::Session::for_clock(&clock).device_epoch(),
-    );
+    consumer.activate(61, crate::session::Session::for_clock(&clock).device_epoch());
     assert!(!consumer.take_route_change());
     consumer.report_route_change(61);
     consumer.report_route_change(60);
@@ -160,10 +144,7 @@ fn route_changes_from_retired_failed_or_suspended_outputs_are_discarded() {
     assert!(!consumer.take_route_change());
     consumer.report_route_change(61);
     assert!(!consumer.take_route_change());
-    consumer.activate(
-        62,
-        crate::session::Session::for_clock(&clock).device_epoch(),
-    );
+    consumer.activate(62, crate::session::Session::for_clock(&clock).device_epoch());
     consumer.report_route_change(62);
     consumer.begin_suspend();
     assert!(!consumer.take_route_change());
@@ -180,22 +161,13 @@ fn route_changes_from_retired_failed_or_suspended_outputs_are_discarded() {
 #[test]
 fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
     let (mut producer, consumer, sender, control, clock) = bridge();
-    let mut adapter = convert::FormatAdapter::new(
-        consumer.format,
-        consumer.format,
-        &consumer.mix_layout,
-        &consumer.memory,
-    )
-    .unwrap();
+    let mut adapter =
+        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout, &consumer.memory).unwrap();
     let generation = control.current_generation();
     let monitor = VoiceMonitor::default();
-    let (tap, recording) = acacia_audio_pcm::recording::start(
-        consumer.format,
-        AudioRecordingOptions { max_frames: 64 },
-        None,
-        None,
-    )
-    .unwrap();
+    let (tap, recording) =
+        acacia_audio_pcm::recording::start(consumer.format, AudioRecordingOptions { max_frames: 64 }, None, None)
+            .unwrap();
     for command in [
         AudioCommand::SetBusVolume {
             bus: BusId(0),
@@ -219,18 +191,10 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
             },
         },
     ] {
-        sender
-            .try_send(RuntimeAudioCommand {
-                generation,
-                command,
-            })
-            .unwrap();
+        sender.try_send(RuntimeAudioCommand { generation, command }).unwrap();
     }
     producer.pump();
-    consumer.activate(
-        10,
-        crate::session::Session::for_clock(&clock).device_epoch(),
-    );
+    consumer.activate(10, crate::session::Session::for_clock(&clock).device_epoch());
     let mut first = [0.0; 3];
     consumer.render(10, &mut adapter, &mut first);
     assert_eq!(first, [0.0, 1.0 / 128.0, 2.0 / 128.0]);
@@ -238,26 +202,14 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
 
     let mut retired = [1.0; 5];
     let mut next = [0.0; 5];
-    consumer.activate(
-        11,
-        crate::session::Session::for_clock(&clock).device_epoch(),
-    );
+    consumer.activate(11, crate::session::Session::for_clock(&clock).device_epoch());
     let operations = measure_memory_operations(|| {
         assert_eq!(consumer.render(10, &mut adapter, &mut retired), 0);
         assert_eq!(consumer.render(11, &mut adapter, &mut next), 0);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(retired, [0.0; 5]);
-    assert_eq!(
-        next,
-        [
-            3.0 / 128.0,
-            4.0 / 128.0,
-            5.0 / 128.0,
-            6.0 / 128.0,
-            7.0 / 128.0
-        ]
-    );
+    assert_eq!(next, [3.0 / 128.0, 4.0 / 128.0, 5.0 / 128.0, 6.0 / 128.0, 7.0 / 128.0]);
     assert_eq!(clock.current_samples(), 8);
     assert_eq!(control.current_generation(), generation);
     assert_eq!(monitor.read().state, PlaybackState::Playing);
@@ -286,22 +238,13 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
 #[test]
 fn device_callback_never_waits_for_activation_or_advances_an_inactive_clock() {
     let (mut producer, consumer, _sender, _control, clock) = bridge();
-    let mut adapter = convert::FormatAdapter::new(
-        consumer.format,
-        consumer.format,
-        &consumer.mix_layout,
-        &consumer.memory,
-    )
-    .unwrap();
+    let mut adapter =
+        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout, &consumer.memory).unwrap();
     producer.pump();
-    consumer.activate(
-        20,
-        crate::session::Session::for_clock(&clock).device_epoch(),
-    );
+    consumer.activate(20, crate::session::Session::for_clock(&clock).device_epoch());
     let held = consumer.consumer.lock().unwrap();
     let mut output = [1.0; 8];
-    let operations =
-        measure_memory_operations(|| assert_eq!(consumer.render(20, &mut adapter, &mut output), 8));
+    let operations = measure_memory_operations(|| assert_eq!(consumer.render(20, &mut adapter, &mut output), 8));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(output, [0.0; 8]);
     assert_eq!(clock.current_samples(), 0);
@@ -315,18 +258,11 @@ fn device_callback_never_waits_for_activation_or_advances_an_inactive_clock() {
 fn failed_reset_or_rerouted_devices_cannot_consume_queued_pcm_before_replacement() {
     for failure in 0..3 {
         let (mut producer, consumer, _sender, _control, clock) = bridge();
-        let mut adapter = convert::FormatAdapter::new(
-            consumer.format,
-            consumer.format,
-            &consumer.mix_layout,
-            &consumer.memory,
-        )
-        .unwrap();
+        let mut adapter =
+            convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout, &consumer.memory)
+                .unwrap();
         producer.pump();
-        consumer.activate(
-            40,
-            crate::session::Session::for_clock(&clock).device_epoch(),
-        );
+        consumer.activate(40, crate::session::Session::for_clock(&clock).device_epoch());
         match failure {
             0 => consumer.report_error(40),
             1 => {
@@ -347,10 +283,7 @@ fn failed_reset_or_rerouted_devices_cannot_consume_queued_pcm_before_replacement
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(output, [0.0; 8]);
         assert_eq!(clock.current_samples(), 0);
-        consumer.activate(
-            41,
-            crate::session::Session::for_clock(&clock).device_epoch(),
-        );
+        consumer.activate(41, crate::session::Session::for_clock(&clock).device_epoch());
         assert!(!consumer.has_error());
         consumer.render(41, &mut adapter, &mut output);
         assert_eq!(clock.current_samples(), 8);
@@ -374,30 +307,17 @@ fn larger_device_buffers_preserve_partial_blocks_without_growing_the_dsp_block()
             },
         })
         .unwrap();
-    let mut adapter = convert::FormatAdapter::new(
-        consumer.format,
-        consumer.format,
-        &consumer.mix_layout,
-        &consumer.memory,
-    )
-    .unwrap();
+    let mut adapter =
+        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout, &consumer.memory).unwrap();
     producer.pump();
-    consumer.activate(
-        30,
-        crate::session::Session::for_clock(&clock).device_epoch(),
-    );
+    consumer.activate(30, crate::session::Session::for_clock(&clock).device_epoch());
     consumer.render(30, &mut adapter, &mut [0.0; 3]);
     consumer.suspend();
     consumer.prepare_callback(&mut producer, 40).unwrap();
-    consumer.activate(
-        31,
-        crate::session::Session::for_clock(&clock).device_epoch(),
-    );
+    consumer.activate(31, crate::session::Session::for_clock(&clock).device_epoch());
     for start in [3, 43] {
         let mut block = [0.0; 40];
-        let operations = measure_memory_operations(|| {
-            assert_eq!(consumer.render(31, &mut adapter, &mut block), 0)
-        });
+        let operations = measure_memory_operations(|| assert_eq!(consumer.render(31, &mut adapter, &mut block), 0));
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         for (index, sample) in block.iter().enumerate() {
             assert_eq!(*sample, (start + index) as f32);
@@ -418,8 +338,7 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (mut stream, resources) =
-        AudioOutputStream::open(&config, AudioDiagnostics::default(), control.clone(), None)
-            .unwrap();
+        AudioOutputStream::open(&config, AudioDiagnostics::default(), control.clone(), None).unwrap();
     let monitor = VoiceMonitor::default();
     resources
         .commands
@@ -463,11 +382,7 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
         crate::workloads::wait::wait_until(
             &format!("clock and voice did not advance after rate switch {cycle} ({rate} Hz)"),
             None,
-            || {
-                ((resources.clock.current_samples() > before)
-                    && (monitor.played_seconds() > position))
-                    .then_some(())
-            },
+            || ((resources.clock.current_samples() > before) && (monitor.played_seconds() > position)).then_some(()),
         );
         assert_eq!(monitor.read().state, PlaybackState::Playing);
         assert_eq!(control.current_generation(), generation);
@@ -483,21 +398,14 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
     };
     assert!(stream.switch_device(&invalid).is_err());
 
-    crate::workloads::wait::wait_until(
-        "a rejected replacement stopped the active device",
-        None,
-        || (resources.clock.current_samples() > before).then_some(()),
-    );
+    crate::workloads::wait::wait_until("a rejected replacement stopped the active device", None, || {
+        (resources.clock.current_samples() > before).then_some(())
+    });
     assert_eq!(monitor.read().state, PlaybackState::Playing);
     let retired = stream.consumer.clone();
     let port = retired.active.load(Ordering::Acquire) >> 1;
-    let mut adapter = convert::FormatAdapter::new(
-        retired.format,
-        retired.format,
-        &retired.mix_layout,
-        &retired.memory,
-    )
-    .unwrap();
+    let mut adapter =
+        convert::FormatAdapter::new(retired.format, retired.format, &retired.mix_layout, &retired.memory).unwrap();
     drop(stream);
     assert!(retired.manual_suspended.load(Ordering::Acquire));
     let stopped = resources.clock.current_samples();

@@ -9,10 +9,7 @@ use std::{
 
 pub use canvas::HeadlessCanvas;
 
-use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources,
-};
+use super::{InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources};
 use crate::{ClockControl, RandomnessControl, ScenarioAdapter, scenario::ScenarioScope};
 
 const RESOURCE_NAME: &str = "semantic-ui";
@@ -40,9 +37,10 @@ pub struct SemanticUiAdapter {
 
 impl fmt::Debug for SemanticUiAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (open, mounted) = self.state.try_borrow().map_or((false, false), |state| {
-            (!state.closed, state.canvas.is_some())
-        });
+        let (open, mounted) = self
+            .state
+            .try_borrow()
+            .map_or((false, false), |state| (!state.closed, state.canvas.is_some()));
         formatter
             .debug_struct("SemanticUiAdapter")
             .field("filesystem_root", &self.filesystem_root)
@@ -85,9 +83,9 @@ impl SemanticUiAdapter {
         }));
         let close_state = Rc::clone(&state);
         resources.register(RESOURCE_NAME, move || {
-            let mut state = close_state.try_borrow_mut().map_err(|_| {
-                "scenario semantic UI canvas is still borrowed during close".to_owned()
-            })?;
+            let mut state = close_state
+                .try_borrow_mut()
+                .map_err(|_| "scenario semantic UI canvas is still borrowed during close".to_owned())?;
             state.close()
         })?;
         Ok(Self {
@@ -173,16 +171,12 @@ impl ScenarioScope {
                 .as_ref()
                 .ok_or_else(|| "semantic-ui installation requires a scenario plan".to_owned())?
                 .metadata();
-            (
-                metadata.adapters.clone(),
-                metadata.clock,
-                metadata.randomness,
-            )
+            (metadata.adapters.clone(), metadata.clock, metadata.randomness)
         };
         if !declared.contains(&ScenarioAdapter::SemanticUi) {
-            return Err(self.installed_adapters.reject(
-                "adapter `semantic-ui` was installed but is not declared by the reviewed scenario",
-            ));
+            return Err(self
+                .installed_adapters
+                .reject("adapter `semantic-ui` was installed but is not declared by the reviewed scenario"));
         }
         if self.semantic_ui.is_some() {
             return Err(self
@@ -210,8 +204,7 @@ impl ScenarioScope {
                 return Err(error);
             }
         };
-        self.installed_adapters
-            .record(&declared, ScenarioAdapter::SemanticUi)?;
+        self.installed_adapters.record(&declared, ScenarioAdapter::SemanticUi)?;
         self.semantic_ui = Some(adapter);
         Ok(())
     }

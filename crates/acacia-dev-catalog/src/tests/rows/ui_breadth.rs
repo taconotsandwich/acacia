@@ -1,9 +1,6 @@
 use crate::{
     cargo_inventory::CargoInventory,
-    cargo_selection::{
-        ExecutingTarget, command_selection, enabled_features, explicitly_selected_targets,
-        runs_test,
-    },
+    cargo_selection::{ExecutingTarget, command_selection, enabled_features, explicitly_selected_targets, runs_test},
     step_catalog::live_catalog_steps,
 };
 
@@ -15,10 +12,7 @@ fn ui_breadth_parts_cover_every_enabled_integration_case_once() {
     let steps = live_catalog_steps();
     let parts = steps
         .iter()
-        .filter(|step| {
-            step.id == "breadth.acacia-editor-ui"
-                || step.id.starts_with("breadth.acacia-editor-ui.")
-        })
+        .filter(|step| step.id == "breadth.acacia-editor-ui" || step.id.starts_with("breadth.acacia-editor-ui."))
         .collect::<Vec<_>>();
     let whole = command_selection(&["test", "-p", "acacia-editor-ui"]).unwrap();
     let enabled = enabled_features("acacia-editor-ui", package, &whole.cargo).unwrap();

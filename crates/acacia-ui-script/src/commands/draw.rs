@@ -1,7 +1,6 @@
 use super::UiPresentationCommands;
 use acacia_ui_api::{
-    UiCommandDrawList, UiCommandId, UiDrawRecord, UiElementId, UiPresentationCommandData,
-    UiStringRef,
+    UiCommandDrawList, UiCommandId, UiDrawRecord, UiElementId, UiPresentationCommandData, UiStringRef,
 };
 
 impl UiPresentationCommands {
@@ -13,11 +12,7 @@ impl UiPresentationCommands {
 
     /// Replace everything the `<ui-draw>` element `element` draws with
     /// `records`. Shapes paint in this order and text paints over them.
-    pub fn replace_draw_list(
-        &mut self,
-        element: UiElementId,
-        records: &[UiDrawRecord],
-    ) -> UiCommandId {
+    pub fn replace_draw_list(&mut self, element: UiElementId, records: &[UiDrawRecord]) -> UiCommandId {
         let command = self.claim();
         let records = self.arena.push_slice(records);
         self.push(

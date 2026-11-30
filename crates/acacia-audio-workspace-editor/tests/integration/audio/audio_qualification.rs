@@ -83,9 +83,7 @@ impl Flow {
             self.shown = window;
         }
         self.editor
-            .settle(&format!("{window} shows {landmark}"), |editor| {
-                editor.has(landmark)
-            });
+            .settle(&format!("{window} shows {landmark}"), |editor| editor.has(landmark));
     }
 
     /// The id the project gave the asset at `path`.
@@ -127,12 +125,7 @@ fn clip(stage: &Stage, name: &str) -> Arc<AudioClip> {
 
 /// The bus the stage's mix calls `name`.
 fn bus(stage: &Stage, name: &str) -> acacia_audio::BusId {
-    stage
-        .app
-        .world
-        .resource::<AudioMixer>()
-        .find_bus(name)
-        .unwrap()
+    stage.app.world.resource::<AudioMixer>().find_bus(name).unwrap()
 }
 
 /// Play the stage's sound `name` on `bus`, looping, as a game plays a clip.

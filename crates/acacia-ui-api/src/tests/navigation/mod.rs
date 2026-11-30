@@ -21,10 +21,7 @@ fn a_declared_selection_mode_is_the_word_that_declares_it() {
 #[test]
 fn a_mode_is_never_guessed_from_a_word_no_one_defined() {
     assert_eq!(UiSelectionMode::from_authored(None), UiSelectionMode::None);
-    assert_eq!(
-        UiSelectionMode::from_authored(Some("")),
-        UiSelectionMode::None
-    );
+    assert_eq!(UiSelectionMode::from_authored(Some("")), UiSelectionMode::None);
     assert_eq!(
         UiSelectionMode::from_authored(Some("Single")),
         UiSelectionMode::None,

@@ -90,9 +90,7 @@ impl MidiFilePlayback {
     }
 
     pub fn status(&self) -> Result<MidiFilePlaybackStatus, AudioError> {
-        let now = self
-            .paused_at
-            .unwrap_or_else(|| self.runtime.clock.current_samples());
+        let now = self.paused_at.unwrap_or_else(|| self.runtime.clock.current_samples());
         Ok(MidiFilePlaybackStatus {
             position_frame: self.cursor.position(now.saturating_sub(self.start()?)),
             iteration: self.cursor.iteration,
@@ -125,9 +123,7 @@ impl MidiFilePlayback {
             self.fixed_start
                 .unwrap_or_else(|| self.at.dsp_sample())
                 .checked_add(shift)
-                .and_then(|start| {
-                    start.checked_add(self.timeline().duration_frames() - self.cursor.offset)
-                })
+                .and_then(|start| start.checked_add(self.timeline().duration_frames() - self.cursor.offset))
                 .ok_or_else(|| invalid("resumed file exceeds the DSP sample range"))?;
             self.shift = shift;
             self.paused_at = None;
@@ -143,9 +139,7 @@ impl MidiFilePlayback {
         if frame > self.timeline().duration_frames() {
             return Err(invalid("seek exceeds the file duration"));
         }
-        let now = self
-            .paused_at
-            .unwrap_or_else(|| self.runtime.clock.current_samples());
+        let now = self.paused_at.unwrap_or_else(|| self.runtime.clock.current_samples());
         let previous = self.start()?;
         let start = previous.max(now);
         start
@@ -167,8 +161,7 @@ impl MidiFilePlayback {
     /// Stop dispatch permanently. This does not send all-notes-off messages.
     pub fn stop(&mut self) {
         if !self.stopped {
-            self.paused_at
-                .get_or_insert(self.runtime.clock.current_samples());
+            self.paused_at.get_or_insert(self.runtime.clock.current_samples());
             self.stopped = true;
         }
     }

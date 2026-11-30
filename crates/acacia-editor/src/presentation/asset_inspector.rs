@@ -2,10 +2,9 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use crate::state::{
-    AssetEntry, EditorPanelSnapshot, FieldHints, InspectorField, InspectorSection, Node,
-    ScriptBehaviorEntry, SectionKind, asset_type_for_field, collapsed_foldouts,
-    editor_kind_for_descriptor_field, field_label, format_component_field, format_component_value,
-    ordered, place_in_foldouts, raw_number_field, resolve_layer_names,
+    AssetEntry, EditorPanelSnapshot, FieldHints, InspectorField, InspectorSection, Node, ScriptBehaviorEntry,
+    SectionKind, asset_type_for_field, collapsed_foldouts, editor_kind_for_descriptor_field, field_label,
+    format_component_field, format_component_value, ordered, place_in_foldouts, raw_number_field, resolve_layer_names,
 };
 use acacia_api_desc::ComponentDescriptor;
 
@@ -16,10 +15,7 @@ use crate::authoring_source::{is_node_asset, read_node_asset_nodes};
 use crate::presentation::hierarchy::preorder_indices;
 use crate::presentation::options::component_display_name;
 
-pub fn node_asset_inspector_rows(
-    snapshot: &EditorPanelSnapshot,
-    requested_node_id: &str,
-) -> Option<Vec<InspectorRow>> {
+pub fn node_asset_inspector_rows(snapshot: &EditorPanelSnapshot, requested_node_id: &str) -> Option<Vec<InspectorRow>> {
     let asset = node_asset_target_asset(snapshot)?;
     let nodes = match read_node_asset_nodes(&snapshot.project_path, asset) {
         Ok(nodes) => nodes,
@@ -37,14 +33,7 @@ pub fn node_asset_inspector_rows(
     let parent = node.parent_id.as_deref().unwrap_or("Root");
     let order = node.order.to_string();
     let mut rows = vec![
-        node_asset_edit_row(
-            asset,
-            node,
-            "Local Node",
-            "name",
-            node.name.as_str(),
-            "text",
-        ),
+        node_asset_edit_row(asset, node, "Local Node", "name", node.name.as_str(), "text"),
         node_asset_detail_row("Id", node.id.as_str()),
         node_asset_detail_row("Kind", node.dimension.as_serialized_key()),
         node_asset_edit_row(
@@ -116,9 +105,7 @@ fn node_asset_component_rows(snapshot: &EditorPanelSnapshot, node: &Node) -> Vec
             .filter(|name| !name.is_empty())
             .unwrap_or(component_name.as_str());
         let fields = match descriptor {
-            Some(descriptor) => {
-                descriptor_component_fields(snapshot, component_name, descriptor, component_value)
-            }
+            Some(descriptor) => descriptor_component_fields(snapshot, component_name, descriptor, component_value),
             None => raw_value_fields(title, component_name, component_value, false),
         };
         rows.extend(read_only_section_rows(
@@ -142,11 +129,7 @@ fn node_asset_script_rows(snapshot: &EditorPanelSnapshot, node: &Node) -> Vec<In
                 script_name,
                 script_name,
                 SectionKind::Script,
-                vec![InspectorField::new(
-                    script_name,
-                    "Value",
-                    value_display(script_value),
-                )],
+                vec![InspectorField::new(script_name, "Value", value_display(script_value))],
                 &snapshot.collapsed_sections,
                 &options,
             ));
@@ -173,15 +156,13 @@ fn find_component_descriptor<'a>(
     snapshot: &'a EditorPanelSnapshot,
     component_name: &str,
 ) -> Option<&'a ComponentDescriptor> {
-    snapshot.component_descriptors.iter().find(|descriptor| {
-        descriptor.name == component_name || descriptor.key.as_str() == component_name
-    })
+    snapshot
+        .component_descriptors
+        .iter()
+        .find(|descriptor| descriptor.name == component_name || descriptor.key.as_str() == component_name)
 }
 
-fn find_script_behavior<'a>(
-    snapshot: &'a EditorPanelSnapshot,
-    script_name: &str,
-) -> Option<&'a ScriptBehaviorEntry> {
+fn find_script_behavior<'a>(snapshot: &'a EditorPanelSnapshot, script_name: &str) -> Option<&'a ScriptBehaviorEntry> {
     snapshot
         .script_behaviors
         .iter()
@@ -196,24 +177,12 @@ fn descriptor_component_fields(
 ) -> Vec<InspectorField> {
     let group = component_display_name(descriptor).to_string();
     let stored_table = component_value.as_table();
-    let shown = ordered(
-        descriptor
-            .fields
-            .iter()
-            .filter(|field| field.visibility.editor_visible),
-    );
+    let shown = ordered(descriptor.fields.iter().filter(|field| field.visibility.editor_visible));
     let mut rows = shown
         .iter()
         .map(|field| {
             let stored = stored_table.and_then(|table| table.get(&field.name));
-            descriptor_field_row(
-                snapshot,
-                group.as_str(),
-                component_name,
-                field,
-                stored,
-                false,
-            )
+            descriptor_field_row(snapshot, group.as_str(), component_name, field, stored, false)
         })
         .collect::<Vec<_>>();
     place_in_foldouts(&mut rows, &shown);
@@ -229,16 +198,7 @@ fn descriptor_script_fields(
     let shown = ordered(behavior.editor_visible_fields());
     let mut rows = shown
         .iter()
-        .map(|field| {
-            descriptor_field_row(
-                snapshot,
-                script_name,
-                script_name,
-                field,
-                table.get(&field.name),
-                true,
-            )
-        })
+        .map(|field| descriptor_field_row(snapshot, script_name, script_name, field, table.get(&field.name), true))
         .collect::<Vec<_>>();
     place_in_foldouts(&mut rows, &shown);
     rows
@@ -271,12 +231,7 @@ fn descriptor_field_row(
     row
 }
 
-fn raw_value_fields(
-    group: &str,
-    component: &str,
-    value: &acacia_binary::Value,
-    script: bool,
-) -> Vec<InspectorField> {
+fn raw_value_fields(group: &str, component: &str, value: &acacia_binary::Value, script: bool) -> Vec<InspectorField> {
     match value.as_table() {
         Some(table) => raw_value_table_fields(group, component, table, script),
         None => vec![raw_value_field(group, component, "Value", value, script)],
@@ -290,11 +245,7 @@ fn raw_value_table_fields(
     script: bool,
 ) -> Vec<InspectorField> {
     if table.is_empty() {
-        return vec![InspectorField::new(
-            group,
-            "Fields",
-            "No serialized fields.",
-        )];
+        return vec![InspectorField::new(group, "Fields", "No serialized fields.")];
     }
     table
         .iter()

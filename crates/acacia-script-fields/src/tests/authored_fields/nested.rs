@@ -69,11 +69,7 @@ fn former_keys_fill_only_the_members_the_current_key_lacks() {
         "#,
     );
     let stats = f.nested("stats", &["old_stats"], "Stats").unwrap().unwrap();
-    assert_eq!(
-        stats.read_i32("hp").unwrap(),
-        Some(3),
-        "the current key wins"
-    );
+    assert_eq!(stats.read_i32("hp").unwrap(), Some(3), "the current key wins");
     assert_eq!(stats.read_string("name").unwrap().as_deref(), Some("kept"));
 }
 

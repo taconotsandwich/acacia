@@ -21,10 +21,7 @@ fn script_slot_field_offsets_are_pinned() {
     assert_eq!(mem::offset_of!(ScriptSlot, _pad), 19);
     // The mask is read and written as a whole `u16`, so its offset has to be
     // a multiple of the type's alignment.
-    assert_eq!(
-        mem::offset_of!(ScriptSlot, callback_mask) % mem::align_of::<u16>(),
-        0,
-    );
+    assert_eq!(mem::offset_of!(ScriptSlot, callback_mask) % mem::align_of::<u16>(), 0,);
     let slot = ScriptSlot::new(GCHandle(0), 0, CallbackMask::NONE);
     assert_eq!(
         mem::offset_of!(ScriptSlot, _pad) + mem::size_of_val(&slot._pad),

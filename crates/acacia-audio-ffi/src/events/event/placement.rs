@@ -11,10 +11,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 #[cfg(feature = "dimension-3d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_set_position3d(
-    id: u32,
-    position: acacia_scripting_core::FfiVec3,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_event_set_position3d(id: u32, position: acacia_scripting_core::FfiVec3) -> StatusCode {
     mutate(|events| {
         events.set_placement(
             AudioEventId(id),
@@ -26,10 +23,7 @@ pub extern "C" fn acacia_audio_event_set_position3d(
 #[cfg(feature = "dimension-2d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_set_position2d(
-    id: u32,
-    position: acacia_scripting_core::FfiVec2,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_event_set_position2d(id: u32, position: acacia_scripting_core::FfiVec2) -> StatusCode {
     mutate(|events| {
         events.set_placement(
             AudioEventId(id),
@@ -40,11 +34,7 @@ pub extern "C" fn acacia_audio_event_set_position2d(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_attach(
-    id: u32,
-    entity: FfiEntity,
-    dimension: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_event_attach(id: u32, entity: FfiEntity, dimension: u8) -> StatusCode {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     {
         match crate::device::placement::attached(entity, dimension) {

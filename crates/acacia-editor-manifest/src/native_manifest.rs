@@ -3,9 +3,8 @@
 use std::path::Path;
 
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-    DescriptorKey, DescriptorRef, DescriptorValue, FieldAttribute, FieldDescriptor, FieldType,
-    FieldVisibility,
+    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorKey, DescriptorRef,
+    DescriptorValue, FieldAttribute, FieldDescriptor, FieldType, FieldVisibility,
 };
 use acacia_script_manifest::{DataJson, FieldJson, FieldKind, ScriptJson, ScriptManifestJson};
 use serde::Serialize;
@@ -82,10 +81,7 @@ pub fn write_documents(documents: &[ScriptManifestJson], scripts_dir: &Path) -> 
     write_data_manifest(types, scripts_dir)
 }
 
-fn write_behavior_manifest(
-    mut behaviors: Vec<NativeBehaviorEntry>,
-    scripts_dir: &Path,
-) -> Result<(), String> {
+fn write_behavior_manifest(mut behaviors: Vec<NativeBehaviorEntry>, scripts_dir: &Path) -> Result<(), String> {
     behaviors.sort_by(|left, right| {
         left.full_name
             .cmp(&right.full_name)
@@ -104,8 +100,7 @@ fn write_behavior_manifest(
         )
     })?;
     let path = scripts_dir.join(FILE_NAME);
-    std::fs::write(&path, json)
-        .map_err(|error| format!("write native behavior manifest {}: {error}", path.display()))
+    std::fs::write(&path, json).map_err(|error| format!("write native behavior manifest {}: {error}", path.display()))
 }
 
 fn write_data_manifest(mut types: Vec<NativeDataEntry>, scripts_dir: &Path) -> Result<(), String> {
@@ -118,8 +113,8 @@ fn write_data_manifest(mut types: Vec<NativeDataEntry>, scripts_dir: &Path) -> R
         schema_version: SCHEMA_VERSION,
         types,
     };
-    let json = serde_json::to_string_pretty(&manifest)
-        .map_err(|error| format!("serialize native data manifest: {error}"))?;
+    let json =
+        serde_json::to_string_pretty(&manifest).map_err(|error| format!("serialize native data manifest: {error}"))?;
     std::fs::create_dir_all(scripts_dir).map_err(|error| {
         format!(
             "create native data manifest directory {}: {error}",
@@ -127,8 +122,7 @@ fn write_data_manifest(mut types: Vec<NativeDataEntry>, scripts_dir: &Path) -> R
         )
     })?;
     let path = scripts_dir.join(DATA_FILE_NAME);
-    std::fs::write(&path, json)
-        .map_err(|error| format!("write native data manifest {}: {error}", path.display()))
+    std::fs::write(&path, json).map_err(|error| format!("write native data manifest {}: {error}", path.display()))
 }
 
 fn document_behavior(script: &ScriptJson) -> Result<NativeBehaviorEntry, String> {
@@ -159,8 +153,11 @@ fn script_descriptor(script: &ScriptJson, name: &str) -> Result<ComponentDescrip
     } else {
         ComponentClassification::authoring()
     };
-    let mut descriptor = ComponentDescriptor::new(key, name, ComponentDimension::Any)
-        .with_authoring(display_name, category, classification);
+    let mut descriptor = ComponentDescriptor::new(key, name, ComponentDimension::Any).with_authoring(
+        display_name,
+        category,
+        classification,
+    );
     descriptor.menu_order = script.menu_order;
     descriptor.help_url = script.help_url.clone();
     descriptor.icon = Some(
@@ -174,12 +171,8 @@ fn script_descriptor(script: &ScriptJson, name: &str) -> Result<ComponentDescrip
         .requires
         .iter()
         .map(|required| {
-            required_ref(required).ok_or_else(|| {
-                format!(
-                    "{}: requires {required:?}, not a component name",
-                    script.name
-                )
-            })
+            required_ref(required)
+                .ok_or_else(|| format!("{}: requires {required:?}, not a component name", script.name))
         })
         .collect::<Result<_, _>>()?;
     descriptor.fields = document_fields(&script.fields, &script.name)?;
@@ -228,10 +221,7 @@ fn menu_place(script: &ScriptJson, name: &str) -> Result<(ComponentCategory, Str
         ));
     }
     Ok(match path.rsplit_once('/') {
-        Some((group, display)) => (
-            ComponentCategory::Custom(group.to_owned()),
-            display.to_owned(),
-        ),
+        Some((group, display)) => (ComponentCategory::Custom(group.to_owned()), display.to_owned()),
         None => (ComponentCategory::Scripting, path.to_owned()),
     })
 }
@@ -255,11 +245,7 @@ fn data_header(full_name: &str) -> &str {
 }
 
 fn short_name(full_name: &str) -> String {
-    full_name
-        .rsplit("::")
-        .next()
-        .unwrap_or(full_name)
-        .to_owned()
+    full_name.rsplit("::").next().unwrap_or(full_name).to_owned()
 }
 
 /// The same fields taken off a published document. Nothing here is trusted the
@@ -269,14 +255,9 @@ fn document_fields(fields: &[FieldJson], owner: &str) -> Result<Vec<FieldDescrip
     fields
         .iter()
         .map(|field| {
-            let kind = FieldKind::from_name(&field.kind).ok_or_else(|| {
-                format!(
-                    "{owner}.{}: unknown field kind '{}'",
-                    field.name, field.kind
-                )
-            })?;
-            let ty = field_type_for(kind, field, owner)
-                .map_err(|error| format!("{owner}.{}: {error}", field.name))?;
+            let kind = FieldKind::from_name(&field.kind)
+                .ok_or_else(|| format!("{owner}.{}: unknown field kind '{}'", field.name, field.kind))?;
+            let ty = field_type_for(kind, field, owner).map_err(|error| format!("{owner}.{}: {error}", field.name))?;
             let attributes: Vec<FieldAttribute> = field
                 .attributes
                 .iter()
@@ -285,9 +266,7 @@ fn document_fields(fields: &[FieldJson], owner: &str) -> Result<Vec<FieldDescrip
                     arguments: attribute.arguments.clone(),
                 })
                 .collect();
-            let hidden = attributes
-                .iter()
-                .any(|attribute| attribute.name == HIDE_IN_INSPECTOR);
+            let hidden = attributes.iter().any(|attribute| attribute.name == HIDE_IN_INSPECTOR);
             Ok(FieldDescriptor {
                 name: field.name.clone(),
                 display_name: display_name(&field.name),
@@ -406,10 +385,7 @@ fn field_type_for(kind: FieldKind, field: &FieldJson, owner: &str) -> Result<Fie
 
 /// Write the behavior half of a registry projection, without creating a data manifest.
 pub fn write_behavior(scripts: &[ScriptJson], scripts_dir: &Path) -> Result<(), String> {
-    let behaviors = scripts
-        .iter()
-        .map(document_behavior)
-        .collect::<Result<_, _>>()?;
+    let behaviors = scripts.iter().map(document_behavior).collect::<Result<_, _>>()?;
     write_behavior_manifest(behaviors, scripts_dir)
 }
 

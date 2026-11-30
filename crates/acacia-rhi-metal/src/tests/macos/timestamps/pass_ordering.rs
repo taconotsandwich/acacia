@@ -3,8 +3,8 @@ use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDevice, MTLEvent, MTLSharedEvent};
 
 use super::fixtures::{
-    Work, assert_raw_resolve, assert_samples, initialize, open_device, query, read_completed,
-    resolve, resolve_buffer, submit, submit_packets, transfer, write,
+    Work, assert_raw_resolve, assert_samples, initialize, open_device, query, read_completed, resolve, resolve_buffer,
+    submit, submit_packets, transfer, write,
 };
 use crate::macos::device::MetalDevice;
 
@@ -137,8 +137,7 @@ impl QueueGate {
     fn new(device: &MetalDevice) -> Self {
         let event = device.native.newSharedEvent().expect("queue control event");
         let command_buffer = device.queue.commandBuffer().expect("queue control buffer");
-        command_buffer
-            .encodeWaitForEvent_value(ProtocolObject::<dyn MTLEvent>::from_ref(&*event), 1);
+        command_buffer.encodeWaitForEvent_value(ProtocolObject::<dyn MTLEvent>::from_ref(&*event), 1);
         command_buffer.commit();
         Self {
             event,
@@ -183,10 +182,7 @@ fn queued_producer_resolve_does_not_assume_cpu_completion() {
             .unwrap()
             .is_none()
     );
-    let consumer = submit(
-        &device,
-        vec![transfer(vec![resolve(query_set, 0, 2, resolved, 256)])],
-    );
+    let consumer = submit(&device, vec![transfer(vec![resolve(query_set, 0, 2, resolved, 256)])]);
     assert!(
         device
             .read_timestamps(&TimestampReadback {

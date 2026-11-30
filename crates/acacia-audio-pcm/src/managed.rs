@@ -12,8 +12,7 @@ pub struct ManagedSubscriptions {
     pub entries: std::collections::BTreeMap<u64, std::sync::Mutex<AudioPcmSubscription>>,
     pub recordings: std::collections::BTreeMap<u64, std::sync::Mutex<recording::AudioRecording>>,
     #[cfg(feature = "wav")]
-    pub file_recordings:
-        std::collections::BTreeMap<u64, std::sync::Mutex<file_recording::AudioFileRecording>>,
+    pub file_recordings: std::collections::BTreeMap<u64, std::sync::Mutex<file_recording::AudioFileRecording>>,
 }
 impl acacia_ecs::Resource for ManagedSubscriptions {}
 
@@ -37,8 +36,7 @@ impl ManagedSubscriptions {
     #[cfg(feature = "wav")]
     pub fn insert_file_recording(&mut self, recording: file_recording::AudioFileRecording) -> u64 {
         let id = Self::next_id();
-        self.file_recordings
-            .insert(id, std::sync::Mutex::new(recording));
+        self.file_recordings.insert(id, std::sync::Mutex::new(recording));
         id
     }
     fn next_id() -> u64 {

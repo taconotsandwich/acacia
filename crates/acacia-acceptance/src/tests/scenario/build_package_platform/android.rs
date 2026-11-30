@@ -8,9 +8,7 @@ use acacia_build::TargetPlatform;
 
 use self::elf_validation::require_aarch64_runtime_shared_object;
 use super::{
-    artifact::{
-        PlatformBuildArtifact, PlatformBuildCase, PlatformBuildObservations, PlatformFileArtifact,
-    },
+    artifact::{PlatformBuildArtifact, PlatformBuildCase, PlatformBuildObservations, PlatformFileArtifact},
     inventory::{file, paths, read_file},
     process::{build_and_publish, run_platform_build_scenario},
 };
@@ -52,10 +50,7 @@ fn android_release_build_worker() {
     );
 }
 
-fn inspect_android_release(
-    workspace_root: &Path,
-    artifact: &PlatformBuildArtifact,
-) -> Result<(), String> {
+fn inspect_android_release(workspace_root: &Path, artifact: &PlatformBuildArtifact) -> Result<(), String> {
     artifact.validate_header(PlatformBuildCase::AndroidRelease)?;
     let projected = project_android_release(workspace_root, artifact);
     if artifact.observations()? != &projected {
@@ -98,9 +93,7 @@ fn inspect_android_release(
     ];
     let mismatches = expected
         .into_iter()
-        .filter_map(|(id, actual, expected)| {
-            (actual != expected).then(|| format!("{id}: {actual}"))
-        })
+        .filter_map(|(id, actual, expected)| (actual != expected).then(|| format!("{id}: {actual}")))
         .collect::<Vec<_>>();
     if mismatches.is_empty() {
         Ok(())
@@ -112,10 +105,7 @@ fn inspect_android_release(
     }
 }
 
-fn project_android_release(
-    workspace_root: &Path,
-    artifact: &PlatformBuildArtifact,
-) -> PlatformBuildObservations {
+fn project_android_release(workspace_root: &Path, artifact: &PlatformBuildArtifact) -> PlatformBuildObservations {
     PlatformBuildObservations::Android {
         gradle_project: project(
             "the required settings, manifest entries, sources, and assets",
@@ -153,10 +143,7 @@ fn validate_android_identity(artifact: &PlatformBuildArtifact) -> Result<(), Str
     }
 }
 
-fn validate_android_project(
-    workspace_root: &Path,
-    artifact: &PlatformBuildArtifact,
-) -> Result<(), String> {
+fn validate_android_project(workspace_root: &Path, artifact: &PlatformBuildArtifact) -> Result<(), String> {
     validate_android_identity(artifact)?;
     validate_generated_project(workspace_root, artifact)?;
     let expected_bundle = expected_android_bundle(workspace_root, artifact)?;
@@ -164,10 +151,7 @@ fn validate_android_project(
     validate_bundle_inventory(artifact, &expected_bundle)
 }
 
-fn validate_runtime_machine(
-    workspace_root: &Path,
-    artifact: &PlatformBuildArtifact,
-) -> Result<(), String> {
+fn validate_runtime_machine(workspace_root: &Path, artifact: &PlatformBuildArtifact) -> Result<(), String> {
     let staged = file(
         &artifact.bundle_files,
         &format!("{MAIN_ROOT}/jniLibs/arm64-v8a/libacacia_runtime.so"),
@@ -179,14 +163,8 @@ fn validate_runtime_machine(
     )
 }
 
-fn validate_runtime_provenance(
-    workspace_root: &Path,
-    artifact: &PlatformBuildArtifact,
-) -> Result<(), String> {
-    let runtime_source = file(
-        &artifact.linked_files,
-        &format!("{LINKED_ROOT}/libacacia_runtime.so"),
-    )?;
+fn validate_runtime_provenance(workspace_root: &Path, artifact: &PlatformBuildArtifact) -> Result<(), String> {
+    let runtime_source = file(&artifact.linked_files, &format!("{LINKED_ROOT}/libacacia_runtime.so"))?;
     let runtime_staged = file(
         &artifact.bundle_files,
         &format!("{MAIN_ROOT}/jniLibs/arm64-v8a/libacacia_runtime.so"),
@@ -199,15 +177,9 @@ fn validate_runtime_provenance(
     )
 }
 
-fn validate_staging_provenance(
-    workspace_root: &Path,
-    artifact: &PlatformBuildArtifact,
-) -> Result<(), String> {
+fn validate_staging_provenance(workspace_root: &Path, artifact: &PlatformBuildArtifact) -> Result<(), String> {
     validate_android_identity(artifact)?;
-    let runtime_source = file(
-        &artifact.linked_files,
-        &format!("{LINKED_ROOT}/libacacia_runtime.so"),
-    )?;
+    let runtime_source = file(&artifact.linked_files, &format!("{LINKED_ROOT}/libacacia_runtime.so"))?;
     let runtime_staged = file(
         &artifact.bundle_files,
         &format!("{MAIN_ROOT}/jniLibs/arm64-v8a/libacacia_runtime.so"),
@@ -216,10 +188,7 @@ fn validate_staging_provenance(
     validate_linked_inventory(artifact)?;
     for required in ["data/runtime.bin", "data/catalog.bin"] {
         file(&artifact.linked_files, &format!("{LINKED_ROOT}/{required}"))?;
-        file(
-            &artifact.bundle_files,
-            &format!("{MAIN_ROOT}/assets/{required}"),
-        )?;
+        file(&artifact.bundle_files, &format!("{MAIN_ROOT}/assets/{required}"))?;
     }
 
     let expected_bundle = expected_android_bundle(workspace_root, artifact)?;
@@ -297,10 +266,7 @@ fn static_bundle_paths() -> BTreeSet<String> {
     .collect()
 }
 
-fn map_data_artifacts(
-    artifact: &PlatformBuildArtifact,
-    expected_bundle: &mut BTreeSet<String>,
-) -> Result<(), String> {
+fn map_data_artifacts(artifact: &PlatformBuildArtifact, expected_bundle: &mut BTreeSet<String>) -> Result<(), String> {
     let data_prefix = format!("{LINKED_ROOT}/data/");
     for source in &artifact.linked_files {
         let Some(relative) = source.path.strip_prefix(&data_prefix) else {
@@ -323,12 +289,7 @@ fn map_script_artifacts(
     let mut scripts = artifact
         .linked_files
         .iter()
-        .filter_map(|artifact| {
-            artifact
-                .path
-                .strip_prefix(&script_prefix)
-                .map(|name| (name, artifact))
-        })
+        .filter_map(|artifact| artifact.path.strip_prefix(&script_prefix).map(|name| (name, artifact)))
         .collect::<Vec<_>>();
     scripts.sort_by(|left, right| left.0.cmp(right.0));
     if let Some((nested, _)) = scripts.iter().find(|(name, _)| name.contains('/')) {
@@ -345,9 +306,7 @@ fn map_script_artifacts(
             .unwrap_or("");
         if extension == "so" {
             if managed_library.replace((name, source)).is_some() {
-                return Err(
-                    "Android build produced more than one managed shared library".to_owned(),
-                );
+                return Err("Android build produced more than one managed shared library".to_owned());
             }
             continue;
         }
@@ -386,10 +345,7 @@ fn validate_android_asset_manifest(
     expected_bundle: &BTreeSet<String>,
 ) -> Result<(), String> {
     let manifest_path = format!("{MAIN_ROOT}/assets/acacia_asset_manifest.txt");
-    let manifest = read_utf8(
-        workspace_root,
-        file(&artifact.bundle_files, &manifest_path)?,
-    )?;
+    let manifest = read_utf8(workspace_root, file(&artifact.bundle_files, &manifest_path)?)?;
     let assets_prefix = format!("{MAIN_ROOT}/assets/");
     let expected = expected_bundle
         .iter()
@@ -405,10 +361,7 @@ fn validate_android_asset_manifest(
     Ok(())
 }
 
-fn validate_generated_project(
-    workspace_root: &Path,
-    artifact: &PlatformBuildArtifact,
-) -> Result<(), String> {
+fn validate_generated_project(workspace_root: &Path, artifact: &PlatformBuildArtifact) -> Result<(), String> {
     let (compile_sdk, compile_sdk_minor, build_tools) = android_tool_pins()?;
 
     let required = |path: String, needles: &[&str]| -> Result<(), String> {
@@ -417,10 +370,7 @@ fn validate_generated_project(
     };
     required(
         format!("{PROJECT_ROOT}/settings.gradle"),
-        &[
-            "rootProject.name = \"c11-platform-probe\"\n",
-            "include \":app\"\n",
-        ],
+        &["rootProject.name = \"c11-platform-probe\"\n", "include \":app\"\n"],
     )?;
     required(
         format!("{PROJECT_ROOT}/build.gradle"),
@@ -441,10 +391,7 @@ fn validate_generated_project(
         ],
     )?;
     let manifest_path = format!("{MAIN_ROOT}/AndroidManifest.xml");
-    let manifest = read_utf8(
-        workspace_root,
-        file(&artifact.bundle_files, &manifest_path)?,
-    )?;
+    let manifest = read_utf8(workspace_root, file(&artifact.bundle_files, &manifest_path)?)?;
     require_text(
         &manifest_path,
         &manifest,
@@ -481,9 +428,10 @@ fn validate_generated_project(
         ));
     }
 
-    let sdk_root = artifact.android_sdk_root.as_deref().ok_or_else(|| {
-        "Android build artifact does not bind the retained Android SDK root".to_owned()
-    })?;
+    let sdk_root = artifact
+        .android_sdk_root
+        .as_deref()
+        .ok_or_else(|| "Android build artifact does not bind the retained Android SDK root".to_owned())?;
     let sdk_root = encode_java_properties_value(sdk_root);
     assert_exact_text(
         workspace_root,
@@ -542,10 +490,8 @@ fn assert_exact_text(
 /// project, so the pins come from this checkout.
 fn android_tool_pins() -> Result<(String, String, String), String> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/dev-tools.toml");
-    let pins = std::fs::read_to_string(&path)
-        .map_err(|error| format!("read {}: {error}", path.display()))?;
-    let tools: toml::Table =
-        toml::from_str(&pins).map_err(|error| format!("parse .config/dev-tools.toml: {error}"))?;
+    let pins = std::fs::read_to_string(&path).map_err(|error| format!("read {}: {error}", path.display()))?;
+    let tools: toml::Table = toml::from_str(&pins).map_err(|error| format!("parse .config/dev-tools.toml: {error}"))?;
     let pin = |name: &str| {
         tools
             .get(name)

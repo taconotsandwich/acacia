@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 
 #[cfg(feature = "compute")]
 use acacia_gpu::{
-    ComputeKernelDescriptor, ComputeStorageBufferLayout, ComputeTextureLayout,
-    ComputeTextureSampleType, ComputeUniformField, ComputeUniformLayout,
+    ComputeKernelDescriptor, ComputeStorageBufferLayout, ComputeTextureLayout, ComputeTextureSampleType,
+    ComputeUniformField, ComputeUniformLayout,
 };
 
 #[cfg(feature = "compute")]
@@ -59,9 +59,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Shader, ShaderCodecError> {
     let mut defines = BTreeSet::new();
     for _ in 0..reader.count("define count", 4)? {
         if !defines.insert(reader.string("define")?) {
-            return Err(ShaderCodecError::new(
-                "shader key contains a duplicate define",
-            ));
+            return Err(ShaderCodecError::new("shader key contains a duplicate define"));
         }
     }
     let compute_tag = reader.u8("compute metadata tag")?;
@@ -70,9 +68,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Shader, ShaderCodecError> {
         0 => None,
         1 => Some(decode_compute(&mut reader)?),
         value => {
-            return Err(ShaderCodecError::new(format!(
-                "invalid compute metadata tag {value}"
-            )));
+            return Err(ShaderCodecError::new(format!("invalid compute metadata tag {value}")));
         }
     };
     #[cfg(not(feature = "compute"))]
@@ -84,15 +80,11 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Shader, ShaderCodecError> {
             ));
         }
         value => {
-            return Err(ShaderCodecError::new(format!(
-                "invalid compute metadata tag {value}"
-            )));
+            return Err(ShaderCodecError::new(format!("invalid compute metadata tag {value}")));
         }
     }
     if !reader.is_empty() {
-        return Err(ShaderCodecError::new(
-            "trailing bytes after baked shader asset",
-        ));
+        return Err(ShaderCodecError::new("trailing bytes after baked shader asset"));
     }
     let key = VariantKey::new(shader, defines);
     #[cfg(feature = "compute")]
@@ -109,10 +101,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Shader, ShaderCodecError> {
 }
 
 #[cfg(all(feature = "compute", any(feature = "authoring", test)))]
-fn encode_compute(
-    writer: &mut Writer,
-    metadata: &ComputeShaderMetadata,
-) -> Result<(), ShaderCodecError> {
+fn encode_compute(writer: &mut Writer, metadata: &ComputeShaderMetadata) -> Result<(), ShaderCodecError> {
     writer.count(metadata.kernels.len(), "kernel count")?;
     for kernel in &metadata.kernels {
         writer.string(&kernel.name, "kernel name")?;
@@ -215,9 +204,7 @@ fn decode_compute(reader: &mut Reader<'_>) -> Result<ComputeShaderMetadata, Shad
             2 => ComputeTextureSampleType::Uint,
             3 => ComputeTextureSampleType::Sint,
             value => {
-                return Err(ShaderCodecError::new(format!(
-                    "invalid texture sample type {value}"
-                )));
+                return Err(ShaderCodecError::new(format!("invalid texture sample type {value}")));
             }
         };
         textures.push(ComputeTextureLayout {
@@ -264,18 +251,12 @@ impl Writer {
 
     #[cfg(feature = "compute")]
     fn usize(&mut self, value: usize, field: &str) -> Result<(), ShaderCodecError> {
-        self.u64(
-            u64::try_from(value)
-                .map_err(|_| ShaderCodecError::new(format!("{field} exceeds u64")))?,
-        );
+        self.u64(u64::try_from(value).map_err(|_| ShaderCodecError::new(format!("{field} exceeds u64")))?);
         Ok(())
     }
 
     fn count(&mut self, value: usize, field: &str) -> Result<(), ShaderCodecError> {
-        self.u32(
-            u32::try_from(value)
-                .map_err(|_| ShaderCodecError::new(format!("{field} exceeds u32")))?,
-        );
+        self.u32(u32::try_from(value).map_err(|_| ShaderCodecError::new(format!("{field} exceeds u32")))?);
         Ok(())
     }
 
@@ -325,16 +306,13 @@ impl<'a> Reader<'a> {
 
     #[cfg(feature = "compute")]
     fn usize(&mut self, field: &str) -> Result<usize, ShaderCodecError> {
-        usize::try_from(self.u64(field)?)
-            .map_err(|_| ShaderCodecError::new(format!("{field} exceeds usize")))
+        usize::try_from(self.u64(field)?).map_err(|_| ShaderCodecError::new(format!("{field} exceeds usize")))
     }
 
     fn count(&mut self, field: &str, minimum_size: usize) -> Result<usize, ShaderCodecError> {
         let count = self.u32(field)? as usize;
         if minimum_size > 0 && count > self.remaining.len() / minimum_size {
-            return Err(ShaderCodecError::new(format!(
-                "{field} exceeds remaining input"
-            )));
+            return Err(ShaderCodecError::new(format!("{field} exceeds remaining input")));
         }
         Ok(count)
     }

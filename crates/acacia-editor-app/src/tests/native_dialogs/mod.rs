@@ -5,18 +5,9 @@ use acacia_editor::state::{ConsoleEntry, ConsoleLevel};
 fn window_close_prompt_uses_save_discard_cancel_and_cancels_without_an_answer() {
     use rfd::MessageDialogResult;
     for (response, expected) in [
-        (
-            MessageDialogResult::Custom("Save".into()),
-            SaveDecision::Save,
-        ),
-        (
-            MessageDialogResult::Custom("Discard".into()),
-            SaveDecision::Discard,
-        ),
-        (
-            MessageDialogResult::Custom("Cancel".into()),
-            SaveDecision::Cancel,
-        ),
+        (MessageDialogResult::Custom("Save".into()), SaveDecision::Save),
+        (MessageDialogResult::Custom("Discard".into()), SaveDecision::Discard),
+        (MessageDialogResult::Custom("Cancel".into()), SaveDecision::Cancel),
         (MessageDialogResult::Cancel, SaveDecision::Cancel),
         (MessageDialogResult::Yes, SaveDecision::Cancel),
     ] {
@@ -92,14 +83,8 @@ fn the_rebuild_prompt_decides_by_the_button_pressed() {
         RebuildDecision::Cancel => "cancel",
     };
     for (response, decision) in [
-        (
-            MessageDialogResult::Custom("Rebuild and Play".into()),
-            "build",
-        ),
-        (
-            MessageDialogResult::Custom("Play Anyway".into()),
-            "play anyway",
-        ),
+        (MessageDialogResult::Custom("Rebuild and Play".into()), "build"),
+        (MessageDialogResult::Custom("Play Anyway".into()), "play anyway"),
         (MessageDialogResult::Custom("Cancel".into()), "cancel"),
         (MessageDialogResult::Cancel, "cancel"),
         (MessageDialogResult::Yes, "cancel"),

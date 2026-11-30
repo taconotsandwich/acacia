@@ -2,14 +2,11 @@ use std::path::Path;
 
 use acacia_dylib::DynamicLibrary;
 
-use super::{
-    ManagedInitFn, ManagedVersionFn, NativeAotRuntime, RegisterPluginLibraryFn,
-    UnregisterPluginLibraryFn,
-};
+use super::{ManagedInitFn, ManagedVersionFn, NativeAotRuntime, RegisterPluginLibraryFn, UnregisterPluginLibraryFn};
 use crate::data_dispatch::{DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn, ManagedPlayEnterFn, ManagedPlayExitFn,
-    ManagedPlayFreeFn, ManagedScriptDispatchPacketFn,
+    ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn, ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn,
+    ManagedScriptDispatchPacketFn,
 };
 use crate::hosting::runtime::ScriptingError;
 
@@ -66,9 +63,7 @@ impl NativeAotRuntime {
             None => true,
         };
         if !is_soname && !lib_path.exists() {
-            return Err(ScriptingError::AssemblyNotFound(
-                lib_path.display().to_string(),
-            ));
+            return Err(ScriptingError::AssemblyNotFound(lib_path.display().to_string()));
         }
 
         // SAFETY: `lib_path` names the project's managed NativeAOT build

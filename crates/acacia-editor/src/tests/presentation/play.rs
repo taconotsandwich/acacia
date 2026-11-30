@@ -46,12 +46,8 @@ fn viewport_consumes_play_snapshot_for_every_active_play_state() {
         );
     }
 
-    assert!(!viewport_should_consume_play_snapshot(
-        PlaySessionState::Stopped
-    ));
-    assert!(!viewport_should_consume_play_snapshot(
-        PlaySessionState::Failed
-    ));
+    assert!(!viewport_should_consume_play_snapshot(PlaySessionState::Stopped));
+    assert!(!viewport_should_consume_play_snapshot(PlaySessionState::Failed));
 }
 
 #[test]
@@ -82,10 +78,7 @@ fn play_session_state_drives_transport_lifecycle() {
     assert!(!play_should_step_state(PlaySessionState::Paused));
     assert!(play_can_step_one_state(PlaySessionState::Paused));
     assert!(!play_can_step_one_state(PlaySessionState::Playing));
-    assert_eq!(
-        play_session_state_label(PlaySessionState::Stepping),
-        "Stepping"
-    );
+    assert_eq!(play_session_state_label(PlaySessionState::Stepping), "Stepping");
 }
 
 #[test]

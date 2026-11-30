@@ -20,10 +20,7 @@ fn replace_records_every_script_with_its_reason_in_name_order() {
 
     assert_eq!(quarantine.len(), 2);
     assert!(quarantine.contains("Game.First"));
-    assert_eq!(
-        quarantine.reason("Game.Second"),
-        Some("layout fingerprint mismatch")
-    );
+    assert_eq!(quarantine.reason("Game.Second"), Some("layout fingerprint mismatch"));
     assert_eq!(quarantine.reason("Game.Registered"), None);
     assert_eq!(
         quarantine.iter().collect::<Vec<_>>(),
@@ -40,17 +37,11 @@ fn an_unchanged_quarantine_is_reported_exactly_once() {
 
     assert_eq!(
         quarantine.take_unreported(),
-        vec![QuarantinedScript::new(
-            "Game.Broken",
-            "layout fingerprint mismatch"
-        )]
+        vec![QuarantinedScript::new("Game.Broken", "layout fingerprint mismatch")]
     );
     assert!(quarantine.take_unreported().is_empty());
 
-    quarantine.replace([QuarantinedScript::new(
-        "Game.Broken",
-        "layout fingerprint mismatch",
-    )]);
+    quarantine.replace([QuarantinedScript::new("Game.Broken", "layout fingerprint mismatch")]);
     assert!(quarantine.take_unreported().is_empty());
 }
 

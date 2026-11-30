@@ -22,10 +22,7 @@ impl RecordedSidechainHistory {
             && self.levels.len() == frames.saturating_mul(2)
             && self.range.start <= self.range.end
             && self.range.end - self.range.start <= self.levels.len() as u64
-            && self
-                .levels
-                .iter()
-                .all(|value| value.is_finite() && *value >= 0.0)
+            && self.levels.iter().all(|value| value.is_finite() && *value >= 0.0)
         {
             Ok(())
         } else {

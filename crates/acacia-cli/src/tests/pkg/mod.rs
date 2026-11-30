@@ -54,10 +54,7 @@ fn cmd_pkg_new_rejects_invalid_package_name() {
     let result = cmd_pkg_new(pkg_path.to_str().unwrap());
     assert!(result.is_err());
     assert!(
-        result
-            .unwrap_err()
-            .to_string()
-            .contains("invalid package name"),
+        result.unwrap_err().to_string().contains("invalid package name"),
         "expected invalid package name error"
     );
 }
@@ -150,10 +147,7 @@ dependencies = []
     cmd_pkg_remove(&project_dir, "leaf").unwrap();
 
     let content = std::fs::read_to_string(project_dir.join("acacia.toml")).unwrap();
-    assert!(
-        !content.contains("leaf"),
-        "leaf should be removed from acacia.toml"
-    );
+    assert!(!content.contains("leaf"), "leaf should be removed from acacia.toml");
 
     let lockfile_content = std::fs::read_to_string(project_dir.join("packages.lock")).unwrap();
     assert!(

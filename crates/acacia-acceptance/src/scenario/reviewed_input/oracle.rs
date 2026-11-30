@@ -93,10 +93,7 @@ pub(in crate::scenario) struct RoutingFrameProjection {
     events: Vec<ActionEventProjection>,
 }
 
-pub(in crate::scenario) fn action_id(
-    input: &InputResource,
-    path: &str,
-) -> Result<ActionId, String> {
+pub(in crate::scenario) fn action_id(input: &InputResource, path: &str) -> Result<ActionId, String> {
     input
         .action_maps
         .action_id(path)
@@ -148,18 +145,10 @@ pub(in crate::scenario) fn reviewed_routing_projection() -> Vec<RoutingFrameProj
             2,
             ReviewedPhase::Performed,
             true,
-            &[
-                (ReviewedPhase::Started, true),
-                (ReviewedPhase::Performed, true),
-            ],
+            &[(ReviewedPhase::Started, true), (ReviewedPhase::Performed, true)],
         ),
         routing_frame(3, ReviewedPhase::Performed, true, &[]),
-        routing_frame(
-            4,
-            ReviewedPhase::Canceled,
-            false,
-            &[(ReviewedPhase::Canceled, false)],
-        ),
+        routing_frame(4, ReviewedPhase::Canceled, false, &[(ReviewedPhase::Canceled, false)]),
         routing_frame(5, ReviewedPhase::Waiting, false, &[]),
     ]
 }
@@ -197,9 +186,7 @@ pub(in crate::scenario) fn jump_event_observation(actual: &[RoutingFrameProjecti
     }
 }
 
-pub(in crate::scenario) fn unrelated_phase_observation(
-    actual: &[RoutingFrameProjection],
-) -> String {
+pub(in crate::scenario) fn unrelated_phase_observation(actual: &[RoutingFrameProjection]) -> String {
     let expected = reviewed_routing_projection();
     let actual_projection = actual
         .iter()
@@ -311,11 +298,7 @@ pub(in crate::scenario) struct InputProjection {
 
 impl InputProjection {
     pub(in crate::scenario) fn capture(input: &InputResource, action: ActionId) -> Self {
-        let mut known_device_ids = input
-            .known_devices
-            .keys()
-            .map(|device| device.0)
-            .collect::<Vec<_>>();
+        let mut known_device_ids = input.known_devices.keys().map(|device| device.0).collect::<Vec<_>>();
         known_device_ids.sort_unstable();
         let mut gamepad_devices = input
             .raw_state

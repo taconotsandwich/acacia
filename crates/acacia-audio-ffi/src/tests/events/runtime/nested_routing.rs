@@ -54,9 +54,7 @@ fn parent(path: &str) -> AudioEventDefinition {
 }
 
 fn leaf() -> AudioEventDefinition {
-    let mut leaf = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut leaf = definition(Instrument::Single { clip: "tone".into() });
     leaf.bus = "Child".into();
     leaf
 }
@@ -97,15 +95,9 @@ fn nested_bus_inheritance_ffi_reports_effective_route_and_rejects_active_changes
             acacia_audio_event_set_inherit_bus(root.0, 2),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_audio_event_set_inherit_bus(root.0, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_event_set_inherit_bus(root.0, 0), StatusCode::Ok);
         assert_eq!(acacia_audio_event_get_inherit_bus(root.0), 0);
-        assert_eq!(
-            acacia_audio_event_set_inherit_bus(root.0, 1),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_event_set_inherit_bus(root.0, 1), StatusCode::Ok);
     })
     .expect("no world is bound");
     h.events = world.remove_resource::<AudioEvents>().unwrap();

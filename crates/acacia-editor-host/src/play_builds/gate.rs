@@ -16,14 +16,8 @@ pub struct PlayBuildGate {
 
 impl PlayBuildGate {
     pub fn begin(&mut self, project: &Path) -> Result<bool, String> {
-        if self
-            .checking
-            .as_ref()
-            .is_some_and(|(path, _)| path == project)
-            || self
-                .pending
-                .as_ref()
-                .is_some_and(|(path, _)| path == project)
+        if self.checking.as_ref().is_some_and(|(path, _)| path == project)
+            || self.pending.as_ref().is_some_and(|(path, _)| path == project)
         {
             return Ok(false);
         }
@@ -75,9 +69,7 @@ impl PlayBuildGate {
     #[cfg(test)]
     pub(crate) fn wait_for_worker(&mut self) {
         let (project, receiver) = self.checking.take().expect("a build check is running");
-        let check = receiver
-            .recv_timeout(std::time::Duration::from_secs(10))
-            .unwrap();
+        let check = receiver.recv_timeout(std::time::Duration::from_secs(10)).unwrap();
         // Leave the result queued so tests can settle a build before polling it.
         let (sender, receiver) = mpsc::channel();
         assert!(sender.send(check).is_ok());

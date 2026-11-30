@@ -38,15 +38,8 @@ impl WireRecord for PatchOwnerRecord {
 impl PatchOwnerRecord {
     fn validate(&self) -> WireResult<()> {
         self.owner.validate()?;
-        validate_nonzero(
-            self.expected_owner_revision,
-            "PatchOwnerRecord.expected_owner_revision",
-        )?;
-        validate_offset_pair(
-            self.patches_offset,
-            self.patch_count,
-            "PatchOwnerRecord.patches",
-        )?;
+        validate_nonzero(self.expected_owner_revision, "PatchOwnerRecord.expected_owner_revision")?;
+        validate_offset_pair(self.patches_offset, self.patch_count, "PatchOwnerRecord.patches")?;
         ensure_limit(LimitKind::MutationPatches, self.patch_count as usize)?;
         Ok(())
     }
@@ -104,11 +97,7 @@ impl NonReferencePatch {
             self.expected_field_revision,
             "NonReferencePatch.expected_field_revision",
         )?;
-        validate_offset_pair(
-            self.value_offset,
-            self.value_length,
-            "NonReferencePatch.value",
-        )?;
+        validate_offset_pair(self.value_offset, self.value_length, "NonReferencePatch.value")?;
         ensure_limit(LimitKind::DynamicFieldBytes, self.value_length as usize)?;
         Ok(())
     }
@@ -242,10 +231,7 @@ impl InstallHandleRecord {
             self.expected_graph_revision,
             "InstallHandleRecord.expected_graph_revision",
         )?;
-        validate_nonzero(
-            self.candidate_gc_handle,
-            "InstallHandleRecord.candidate_gc_handle",
-        )?;
+        validate_nonzero(self.candidate_gc_handle, "InstallHandleRecord.candidate_gc_handle")?;
         Ok(())
     }
 }
@@ -284,10 +270,7 @@ impl WireRecord for InstallHandleResult {
 
 impl InstallHandleResult {
     fn validate(&self) -> WireResult<()> {
-        validate_nonzero(
-            self.winner_gc_handle,
-            "InstallHandleResult.winner_gc_handle",
-        )?;
+        validate_nonzero(self.winner_gc_handle, "InstallHandleResult.winner_gc_handle")?;
         validate_nonzero(self.graph_revision, "InstallHandleResult.graph_revision")?;
         validate_known_flags(
             u64::from(self.flags),

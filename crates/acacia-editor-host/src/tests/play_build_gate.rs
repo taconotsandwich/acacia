@@ -34,10 +34,7 @@ fn completed_check_binds_one_decision_to_the_measured_project() {
         })
     );
     assert!(gate.take_pending(project.path()).is_none());
-    assert!(matches!(
-        gate.poll(project.path()),
-        PlayBuildPoll::Cancelled
-    ));
+    assert!(matches!(gate.poll(project.path()), PlayBuildPoll::Cancelled));
 }
 
 #[test]
@@ -82,10 +79,7 @@ fn worker_failure_finishes_the_check_without_leaving_a_rebuild_pending() {
         pending: None,
     };
     drop(sender);
-    assert!(matches!(
-        gate.poll(root.path()),
-        PlayBuildPoll::Ready(Err(_))
-    ));
+    assert!(matches!(gate.poll(root.path()), PlayBuildPoll::Ready(Err(_))));
     assert!(gate.take_pending(root.path()).is_none());
     assert!(matches!(gate.poll(root.path()), PlayBuildPoll::Cancelled));
 }

@@ -1,6 +1,6 @@
 use acacia_graph::{
-    GraphElementId, GraphNode, GraphPort, GraphSourceDocument, GraphSourceEditError, GraphValue,
-    NodeId, PortCapacity, PortDirection, PortId, descriptor,
+    GraphElementId, GraphNode, GraphPort, GraphSourceDocument, GraphSourceEditError, GraphValue, NodeId, PortCapacity,
+    PortDirection, PortId, descriptor,
 };
 
 const RICH: &[u8] = include_bytes!("../fixtures/rich.acaciadata");
@@ -22,8 +22,7 @@ fn replacing_one_indexed_block_preserves_every_other_byte() {
     let replacement = original[span.clone()].replace("value = 0.5", "value = 0.75");
 
     let mut edit = source.edit();
-    edit.replace_block(GraphElementId::Node(id), replacement)
-        .unwrap();
+    edit.replace_block(GraphElementId::Node(id), replacement).unwrap();
     let updated = edit.commit().unwrap();
 
     assert!(updated.source_text().starts_with(&original[..span.start]));
@@ -75,10 +74,7 @@ fn invalid_candidate_never_escapes_reparse_and_core_validation() {
     edit.remove_block(GraphElementId::Port(primary)).unwrap();
     edit.remove_block(GraphElementId::Port(preview)).unwrap();
 
-    assert!(matches!(
-        edit.commit(),
-        Err(GraphSourceEditError::InvalidCandidate(_))
-    ));
+    assert!(matches!(edit.commit(), Err(GraphSourceEditError::InvalidCandidate(_))));
     assert_eq!(source.source_bytes(), RICH);
 }
 
@@ -100,8 +96,7 @@ fn document_change_rewrites_only_changed_node_base_and_preserves_port_bytes() {
     let port_id = port("33333333-3333-4333-8333-333333333333");
     let original_port_span = source.index().ports[&port_id].0.clone();
     let original_port = source.source_text()[original_port_span].to_owned();
-    let untouched_edge =
-        source.source_text()[source.index().edges.values().next().unwrap().0.clone()].to_owned();
+    let untouched_edge = source.source_text()[source.index().edges.values().next().unwrap().0.clone()].to_owned();
 
     let mut candidate = source.graph().clone();
     candidate.node_mut_for_test(node_id).position = [44.0, 72.0];
@@ -112,10 +107,7 @@ fn document_change_rewrites_only_changed_node_base_and_preserves_port_bytes() {
     assert_eq!(&updated.source_text()[updated_port_span], original_port);
     let updated_edge_span = updated.index().edges.values().next().unwrap().0.clone();
     assert_eq!(&updated.source_text()[updated_edge_span], untouched_edge);
-    assert_eq!(
-        updated.graph().node(node_id).unwrap().position,
-        [44.0, 72.0]
-    );
+    assert_eq!(updated.graph().node(node_id).unwrap().position, [44.0, 72.0]);
 }
 
 #[test]
@@ -124,8 +116,7 @@ fn document_change_handles_added_and_removed_ports_without_global_formatting() {
     let node_id = node("22222222-2222-4222-8222-222222222222");
     let removed = port("abababab-abab-4bab-8bab-abababababab");
     let added = PortId::new();
-    let untouched_note =
-        source.source_text()[source.index().notes.values().next().unwrap().0.clone()].to_owned();
+    let untouched_note = source.source_text()[source.index().notes.values().next().unwrap().0.clone()].to_owned();
 
     let mut candidate = source.graph().clone();
     let target = candidate.node_mut_for_test(node_id);
@@ -188,14 +179,12 @@ fn document_change_splices_header_settings_and_extensions() {
     let mut candidate = source.graph().clone();
     let preview = "preview".parse().unwrap();
     candidate.settings.insert(preview, GraphValue::Bool(false));
-    candidate.settings.insert(
-        "quality".parse().unwrap(),
-        GraphValue::String("high".to_owned()),
-    );
-    candidate.extensions.insert(
-        "vendor".to_owned(),
-        toml::Value::String("preserved".to_owned()),
-    );
+    candidate
+        .settings
+        .insert("quality".parse().unwrap(), GraphValue::String("high".to_owned()));
+    candidate
+        .extensions
+        .insert("vendor".to_owned(), toml::Value::String("preserved".to_owned()));
 
     let updated = source.apply_document_change(&candidate).unwrap();
     assert_eq!(updated.graph(), &candidate);

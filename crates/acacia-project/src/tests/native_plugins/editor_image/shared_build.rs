@@ -28,9 +28,7 @@ fn editor_builds_share_intermediates_and_publish_owned_outputs() {
         let values = capture.lines().collect::<Vec<_>>();
         assert_eq!(values.len(), 4);
         let shared = Path::new(values[0]);
-        let cache = acacia_paths::AcaciaPaths::discover()
-            .unwrap()
-            .native_build_cache_dir();
+        let cache = acacia_paths::AcaciaPaths::discover().unwrap().native_build_cache_dir();
         assert!(
             shared.starts_with(cache),
             "editor intermediates must use the user cache"
@@ -53,34 +51,24 @@ fn editor_builds_share_intermediates_and_publish_owned_outputs() {
         std::fs::create_dir_all(project.join("plugin")).unwrap();
         std::fs::write(project.join("acacia.toml"),
             "[project]\nname = 'editor-probe'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n[editor_plugins.probe]\npath = 'plugin'\n").unwrap();
-        std::fs::write(project.join("plugin/Cargo.toml"),
-            "[package]\nname = 'editor-probe-plugin'\nversion = '0.0.0'\nedition = '2021'\n[lib]\npath = 'lib.rs'\n").unwrap();
+        std::fs::write(
+            project.join("plugin/Cargo.toml"),
+            "[package]\nname = 'editor-probe-plugin'\nversion = '0.0.0'\nedition = '2021'\n[lib]\npath = 'lib.rs'\n",
+        )
+        .unwrap();
         std::fs::write(project.join("plugin/lib.rs"), "").unwrap();
         crate::cargo_workspace::write_default(&project, &["plugin"]).unwrap();
     }
     for name in ["first", "second"] {
         let mut cargo = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
         cargo
-            .args([
-                "metadata",
-                "--offline",
-                "--format-version",
-                "1",
-                "--manifest-path",
-            ])
+            .args(["metadata", "--offline", "--format-version", "1", "--manifest-path"])
             .arg(root.path().join(name).join("Cargo.toml"))
             .current_dir(root.path().join(name));
-        acacia_engine_identity::toolchain::configure(
-            &mut cargo,
-            &super::super::EngineSource::editor_root().unwrap(),
-        )
-        .unwrap();
+        acacia_engine_identity::toolchain::configure(&mut cargo, &super::super::EngineSource::editor_root().unwrap())
+            .unwrap();
         let output = cargo.output().unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         let mut graph: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
         // The fake Cargo also represents the generated image's package root.
         graph["resolve"]["root"] = graph["workspace_members"][0].clone();
@@ -131,12 +119,7 @@ esac
     let thread = std::thread::current();
     let mut command = Command::new(std::env::current_exe().unwrap());
     command
-        .args([
-            "--exact",
-            thread.name().unwrap(),
-            "--test-threads=1",
-            "--nocapture",
-        ])
+        .args(["--exact", thread.name().unwrap(), "--test-threads=1", "--nocapture"])
         .env(ROOT, root.path())
         .env(CAPTURE, root.path().join("commands"))
         .env(

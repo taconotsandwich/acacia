@@ -35,18 +35,10 @@ fn fresh_capture(
 ) -> Vec<u8> {
     loop {
         session.step_play_mode(0).expect("poll frame publication");
-        let sequence = session
-            .play_frames()
-            .expect("the play ring")
-            .newest_sequence();
+        let sequence = session.play_frames().expect("the play ring").newest_sequence();
         if sequence > *last_sequence {
             let pixels = capture(session, render);
-            if session
-                .play_frames()
-                .expect("the play ring")
-                .newest_sequence()
-                == sequence
-            {
+            if session.play_frames().expect("the play ring").newest_sequence() == sequence {
                 *last_sequence = sequence;
                 if pixels != before_edit {
                     return pixels;
@@ -96,48 +88,27 @@ fn edit_camera(session: &mut EditorSession, field: &str, value: &str) {
     );
 }
 
-fn settle_child(
-    session: &mut EditorSession,
-    render: &RenderCoordinator,
-    before_edit: &[u8],
-    phase: &str,
-) -> Vec<u8> {
+fn settle_child(session: &mut EditorSession, render: &RenderCoordinator, before_edit: &[u8], phase: &str) -> Vec<u8> {
     let mut recent = [None; 2];
-    let mut sequence = session
-        .play_frames()
-        .expect("the play ring")
-        .newest_sequence();
-    let pixels = settle(
-        "camera effects in the play child",
-        fixture::shows,
-        |deadline| {
-            let before_frame = session.play_status().frame;
-            let before_ready = session
-                .play_frames()
-                .expect("the play ring")
-                .newest_sequence();
-            session.step_play_mode(1).expect("step edited camera");
-            let after_frame = session.play_status().frame;
-            let after_step_ready = session
-                .play_frames()
-                .expect("the play ring")
-                .newest_sequence();
-            let pixels = fresh_capture(session, render, &mut sequence, before_edit, deadline);
-            let after_capture_ready = session
-                .play_frames()
-                .expect("the play ring")
-                .newest_sequence();
-            recent.rotate_left(1);
-            recent[1] = Some((
-                before_frame,
-                before_ready,
-                after_frame,
-                after_step_ready,
-                after_capture_ready,
-            ));
-            pixels
-        },
-    );
+    let mut sequence = session.play_frames().expect("the play ring").newest_sequence();
+    let pixels = settle("camera effects in the play child", fixture::shows, |deadline| {
+        let before_frame = session.play_status().frame;
+        let before_ready = session.play_frames().expect("the play ring").newest_sequence();
+        session.step_play_mode(1).expect("step edited camera");
+        let after_frame = session.play_status().frame;
+        let after_step_ready = session.play_frames().expect("the play ring").newest_sequence();
+        let pixels = fresh_capture(session, render, &mut sequence, before_edit, deadline);
+        let after_capture_ready = session.play_frames().expect("the play ring").newest_sequence();
+        recent.rotate_left(1);
+        recent[1] = Some((
+            before_frame,
+            before_ready,
+            after_frame,
+            after_step_ready,
+            after_capture_ready,
+        ));
+        pixels
+    });
     eprintln!(
         "camera_effect_observation phase={phase} actual_storage={:?} \
          last_two=(before_frame,before_ready,after_frame,after_step_ready,after_capture_ready):{recent:?} \
@@ -186,10 +157,7 @@ fn game_view_depth_of_field_matches_the_player_and_live_camera_controls() {
         return;
     };
     assert_ne!(parity.rendered, sharp, "defocus must change actual pixels");
-    assert_ne!(
-        parity.rendered, focused,
-        "the focus plane must change actual pixels"
-    );
+    assert_ne!(parity.rendered, focused, "the focus plane must change actual pixels");
     for storage in [FrameStorage::Gpu, FrameStorage::Memory] {
         parity.play_in_editor_through(storage, |session, render, shown| {
             assert_same_frame("defocused Game View", &shown, &parity.rendered);
@@ -221,18 +189,10 @@ fn game_view_motion_blur_matches_the_moving_player_and_paused_frames_are_sharp()
     let temp = tempfile::tempdir().expect("tempdir");
     let (project, assets) = fixture::stage(temp.path());
     let world = fixture::world(false, true, 2.0, 0.0);
-    let Some(mut player) = start_player(
-        &world,
-        &project,
-        &assets,
-        &temp.path().join("moving"),
-        (WIDTH, HEIGHT),
-    ) else {
+    let Some(mut player) = start_player(&world, &project, &assets, &temp.path().join("moving"), (WIDTH, HEIGHT)) else {
         return;
     };
-    settle("the motion reference player", fixture::shows, |_| {
-        player.next_frame()
-    });
+    settle("the motion reference player", fixture::shows, |_| player.next_frame());
     let mut camera = None;
     player
         .app
@@ -257,15 +217,11 @@ fn game_view_motion_blur_matches_the_moving_player_and_paused_frames_are_sharp()
     ) else {
         return;
     };
-    assert_ne!(
-        moving, sharp,
-        "the moving reference must actually blur pixels"
-    );
+    assert_ne!(moving, sharp, "the moving reference must actually blur pixels");
     let Some(gpu) = gpu_or_skip(GpuDevice::new_with_config(&super::graphics_config())) else {
         return;
     };
-    let Some(parity) = Parity::stage(temp.path(), gpu, world, (project, assets), fixture::shows)
-    else {
+    let Some(parity) = Parity::stage(temp.path(), gpu, world, (project, assets), fixture::shows) else {
         return;
     };
     for storage in [FrameStorage::Gpu, FrameStorage::Memory] {

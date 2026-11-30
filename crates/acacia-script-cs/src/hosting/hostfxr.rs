@@ -32,11 +32,8 @@ type HostfxrInitializeCommandLineFn = unsafe extern "C" fn(
     host_context_handle: *mut *mut c_void,
 ) -> c_int;
 
-type HostfxrGetRuntimeDelegateFn = unsafe extern "C" fn(
-    host_context_handle: *mut c_void,
-    delegate_type: i32,
-    delegate: *mut *mut c_void,
-) -> c_int;
+type HostfxrGetRuntimeDelegateFn =
+    unsafe extern "C" fn(host_context_handle: *mut c_void, delegate_type: i32, delegate: *mut *mut c_void) -> c_int;
 
 type HostfxrCloseFn = unsafe extern "C" fn(host_context_handle: *mut c_void) -> c_int;
 
@@ -74,11 +71,7 @@ impl Hostfxr {
         // export the standard hostfxr ABI symbols resolved below.
         let library = unsafe {
             libloading::Library::new(path).map_err(|e| {
-                HostfxrError::LoadFailed(format!(
-                    "{}: {}",
-                    path.display(),
-                    acacia_dylib::format_error_chain(&e)
-                ))
+                HostfxrError::LoadFailed(format!("{}: {}", path.display(), acacia_dylib::format_error_chain(&e)))
             })?
         };
 
@@ -195,9 +188,7 @@ impl Hostfxr {
         // Safety: app_cstr (and thus the pointer in `argv`) outlives the call.
         // handle is a local out-parameter; the optional `parameters` argument is
         // permitted to be null per the hostfxr spec.
-        let rc = unsafe {
-            (self.initialize_command_line)(1, argv.as_ptr(), std::ptr::null(), &mut handle)
-        };
+        let rc = unsafe { (self.initialize_command_line)(1, argv.as_ptr(), std::ptr::null(), &mut handle) };
 
         self.runtime_delegate_from_init(rc, handle)
     }
@@ -271,8 +262,7 @@ pub fn discover_hostfxr(app_dir: &Path) -> Result<PathBuf, HostfxrError> {
         return read_hostfxr_marker(&marker);
     }
     Err(HostfxrError::NotFound(
-        "no bundled hostfxr or Acacia hostfxr marker was found beside the runtime config"
-            .to_owned(),
+        "no bundled hostfxr or Acacia hostfxr marker was found beside the runtime config".to_owned(),
     ))
 }
 
@@ -303,9 +293,8 @@ fn find_latest_hostfxr(fxr_dir: &Path) -> Option<PathBuf> {
 }
 
 fn read_hostfxr_marker(marker: &Path) -> Result<PathBuf, HostfxrError> {
-    let text = std::fs::read_to_string(marker).map_err(|error| {
-        HostfxrError::NotFound(format!("read hostfxr marker {}: {error}", marker.display()))
-    })?;
+    let text = std::fs::read_to_string(marker)
+        .map_err(|error| HostfxrError::NotFound(format!("read hostfxr marker {}: {error}", marker.display())))?;
     let mut lines = text.lines();
     let value = lines.next().unwrap_or_default().trim();
     if value.is_empty() || lines.next().is_some() {
@@ -315,9 +304,7 @@ fn read_hostfxr_marker(marker: &Path) -> Result<PathBuf, HostfxrError> {
         )));
     }
     let recorded = PathBuf::from(value);
-    if !recorded.is_absolute()
-        || recorded.file_name() != Some(std::ffi::OsStr::new(hostfxr_lib_name()))
-    {
+    if !recorded.is_absolute() || recorded.file_name() != Some(std::ffi::OsStr::new(hostfxr_lib_name())) {
         return Err(HostfxrError::NotFound(format!(
             "hostfxr marker {} does not name an absolute {} path",
             marker.display(),

@@ -26,9 +26,7 @@ impl DeadlineSink for Deadlines {
     }
 
     fn publish_deadline_update(&self, update: DeadlineUpdate) -> Result<(), AudioError> {
-        self.sender
-            .try_send(update)
-            .map_err(|_| AudioError::CommandQueueFull)
+        self.sender.try_send(update).map_err(|_| AudioError::CommandQueueFull)
     }
 }
 
@@ -45,10 +43,7 @@ impl TestHost {
         Self::build(control.memory.clone(), Some((control.clone(), generation))).0
     }
 
-    fn build(
-        memory: AudioMemory,
-        runtime: Option<(AudioRuntimeControl, u64)>,
-    ) -> (Self, Receiver<DeadlineUpdate>) {
+    fn build(memory: AudioMemory, runtime: Option<(AudioRuntimeControl, u64)>) -> (Self, Receiver<DeadlineUpdate>) {
         let (sender, receiver) = crossbeam_channel::bounded(32);
         let host = Self {
             clock: Arc::new(DspClock::new(48_000)),
@@ -86,9 +81,7 @@ impl ScheduleHost for TestHost {
     }
 
     fn schedule_generation(&self) -> u64 {
-        self.runtime
-            .as_ref()
-            .map_or(0, |(_, generation)| *generation)
+        self.runtime.as_ref().map_or(0, |(_, generation)| *generation)
     }
 }
 

@@ -45,19 +45,11 @@ pub fn has_target(modulators: &Modulators, slot: usize, kind: DspEffectKind, ind
         .any(|(candidate, _)| candidate == expected)
 }
 
-pub fn bounds(
-    modulators: &Modulators,
-    slot: usize,
-    kind: DspEffectKind,
-    index: usize,
-    base: (f32, f32),
-) -> (f64, f64) {
+pub fn bounds(modulators: &Modulators, slot: usize, kind: DspEffectKind, index: usize, base: (f32, f32)) -> (f64, f64) {
     let expected = Target { slot, kind, index };
     let mut range = (f64::from(base.0), f64::from(base.1));
     for modulator in modulators.iter().flatten() {
-        let Some((_, amount)) =
-            target(modulator.target()).filter(|(candidate, _)| *candidate == expected)
-        else {
+        let Some((_, amount)) = target(modulator.target()).filter(|(candidate, _)| *candidate == expected) else {
             continue;
         };
         let (min, max) = modulator.bounds();

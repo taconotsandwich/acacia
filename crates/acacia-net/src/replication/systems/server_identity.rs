@@ -7,9 +7,7 @@ use crate::core::net::{ConnectionId, NetworkSession};
 use crate::replication::entity::{
     NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, NetworkEntityRegistryDomain,
 };
-use crate::replication::wire::{
-    MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, ReplicationMessage, varint_len,
-};
+use crate::replication::wire::{MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, ReplicationMessage, varint_len};
 
 use super::state::ReplicationState;
 
@@ -45,9 +43,7 @@ impl ConnectionIdentityPlan {
 }
 
 #[cfg(test)]
-pub(super) fn identity_for_test(
-    network_ids: impl IntoIterator<Item = (Entity, NetworkEntityId)>,
-) -> IdentitySnapshot {
+pub(super) fn identity_for_test(network_ids: impl IntoIterator<Item = (Entity, NetworkEntityId)>) -> IdentitySnapshot {
     let network_ids: HashMap<_, _> = network_ids.into_iter().collect();
     IdentitySnapshot {
         registry_instance: 1,
@@ -92,12 +88,10 @@ pub(super) fn prepare(world: &mut World) -> Option<IdentitySnapshot> {
         .collect();
     replicated_entities.sort_unstable_by_key(|entity| (entity.index(), entity.generation()));
     replicated_entities.dedup();
-    let reconcile = world
-        .get_resource_mut::<NetworkEntityRegistry>()?
-        .reconcile_domain(
-            NetworkEntityRegistryDomain::Components,
-            replicated_entities.iter().copied(),
-        );
+    let reconcile = world.get_resource_mut::<NetworkEntityRegistry>()?.reconcile_domain(
+        NetworkEntityRegistryDomain::Components,
+        replicated_entities.iter().copied(),
+    );
     if let Err(error) = reconcile {
         tracing::error!(
             target: "acacia_net::replication",
@@ -126,9 +120,7 @@ pub(super) fn plan_connection(
     tick: u32,
     max_frame_bytes: usize,
 ) -> ConnectionIdentityPlan {
-    let previous_pairs = world
-        .resource::<NetworkEntityMappings>()
-        .shared_local_pairs(conn);
+    let previous_pairs = world.resource::<NetworkEntityMappings>().shared_local_pairs(conn);
     let previous_by_local = previous_pairs
         .iter()
         .map(|(network_id, entity)| (*entity, *network_id))
@@ -154,9 +146,7 @@ pub(super) fn plan_connection(
         let next_count = retained + 1;
         let candidate_bytes = frame_bytes
             .saturating_add(network_id.encoded_len())
-            .saturating_add(
-                varint_len(next_count as u64).saturating_sub(varint_len(retained as u64)),
-            );
+            .saturating_add(varint_len(next_count as u64).saturating_sub(varint_len(retained as u64)));
         if candidate_bytes > max_frame_bytes {
             break;
         }
@@ -170,12 +160,7 @@ pub(super) fn plan_connection(
     }
 }
 
-pub(super) fn check_capacity(
-    world: &World,
-    conn: ConnectionId,
-    entering: usize,
-    leaving: usize,
-) -> Result<(), String> {
+pub(super) fn check_capacity(world: &World, conn: ConnectionId, entering: usize, leaving: usize) -> Result<(), String> {
     world
         .resource::<NetworkEntityMappings>()
         .check_capacity(conn, entering.saturating_sub(leaving))

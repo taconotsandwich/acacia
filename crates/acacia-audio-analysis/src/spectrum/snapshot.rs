@@ -17,11 +17,7 @@ struct State<O = SpectrumOptions, R = Vec<f32>> {
 
 impl SpectrumAnalyzer {
     fn options(&self) -> (&SpectrumOptions, u32) {
-        let RecordedAnalysisDefinition::Spectrum {
-            options,
-            sample_rate,
-        } = self.recording.definition()
-        else {
+        let RecordedAnalysisDefinition::Spectrum { options, sample_rate } = self.recording.definition() else {
             unreachable!()
         };
         (options, *sample_rate)
@@ -48,10 +44,7 @@ impl SpectrumAnalyzer {
     pub(super) fn saved_size(&self) -> Result<usize, DspSnapshotError> {
         snapshot::size(self.name(), self.snapshot())
     }
-    pub(super) fn write_saved(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, DspSnapshotError> {
+    pub(super) fn write_saved(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
         snapshot::write(self.name(), self.snapshot(), output)
     }
     pub(super) fn restore_saved(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
@@ -60,9 +53,7 @@ impl SpectrumAnalyzer {
         let rms = f32::from_bits(state.rms);
         if state.options != *options
             || state.prepared_rate != rate
-            || !state
-                .window
-                .valid(self.ring.len(), self.magnitudes.len(), self.hop)
+            || !state.window.valid(self.ring.len(), self.magnitudes.len(), self.hop)
             || !rms.is_finite()
             || rms < 0.0
             || (state.window.sequence != 0 && !(1..=384000).contains(&state.published_rate))
@@ -81,16 +72,10 @@ impl SpectrumAnalyzer {
         for (to, from) in self.shared.phases.iter().zip(&window.phases) {
             to.store(from.to_bits(), Ordering::Relaxed);
         }
-        self.shared
-            .sample_rate
-            .store(state.published_rate, Ordering::Relaxed);
+        self.shared.sample_rate.store(state.published_rate, Ordering::Relaxed);
         self.shared.rms.store(state.rms, Ordering::Relaxed);
-        self.shared
-            .dsp_sample
-            .store(window.dsp_sample, Ordering::Relaxed);
-        self.shared
-            .sequence
-            .store(window.sequence, Ordering::Release);
+        self.shared.dsp_sample.store(window.dsp_sample, Ordering::Relaxed);
+        self.shared.sequence.store(window.sequence, Ordering::Release);
         self.recording.used();
         Ok(())
     }

@@ -22,11 +22,7 @@ fn menu(app: &App, id: &str) -> Option<WindowMenu> {
             })
         })
     }
-    find(
-        app.world.resource::<WindowMenus>().get(PRIMARY_WINDOW_ID),
-        id,
-    )
-    .cloned()
+    find(app.world.resource::<WindowMenus>().get(PRIMARY_WINDOW_ID), id).cloned()
 }
 
 fn labels(menu: &WindowMenu) -> Vec<String> {
@@ -42,13 +38,7 @@ fn labels(menu: &WindowMenu) -> Vec<String> {
 }
 
 /// The text a row of `group` shows in `field`.
-pub(super) fn row_text(
-    app: &App,
-    entity: acacia_core::Entity,
-    group: &str,
-    key: &str,
-    field: &str,
-) -> String {
+pub(super) fn row_text(app: &App, entity: acacia_core::Entity, group: &str, key: &str, field: &str) -> String {
     let rows = super::activity::rows(app, entity, group);
     let row = rows
         .iter()
@@ -65,11 +55,7 @@ pub(super) fn row_text(
 /// Open World… and Build Scripts need no project (`main.slint` 74-273).
 #[test]
 fn file_and_edit_items_declare_the_slint_shortcuts_and_rules() {
-    let primary = if cfg!(target_os = "macos") {
-        "Cmd"
-    } else {
-        "Ctrl"
-    };
+    let primary = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
     let (mut app, thread, entity) = fixture();
     run_until_idle(&mut app);
     let open_project = item(&app, "open-project").unwrap();
@@ -82,14 +68,8 @@ fn file_and_edit_items_declare_the_slint_shortcuts_and_rules() {
         format!("{primary}+Shift+O")
     );
     let rename = item(&app, "rename").unwrap();
-    assert_eq!(
-        rename.shortcut,
-        Some(WindowShortcut::new("Keyboard/F2", false, false))
-    );
-    assert_eq!(
-        row_text(&app, entity, "menu-edit", "rename", "shortcut"),
-        "F2"
-    );
+    assert_eq!(rename.shortcut, Some(WindowShortcut::new("Keyboard/F2", false, false)));
+    assert_eq!(row_text(&app, entity, "menu-edit", "rename", "shortcut"), "F2");
     let settings = item(&app, "project-settings").unwrap();
     assert!(settings.enabled, "Project Settings… has no enable rule");
     assert_eq!(
@@ -185,14 +165,7 @@ fn copy_and_paste_are_absent_outside_the_graph_edit_context() {
     assert!(item(&app, "paste").is_none());
     assert_eq!(
         labels(&menu(&app, "menu-edit").unwrap())[2..],
-        [
-            "-",
-            "Duplicate",
-            "Delete",
-            "Rename",
-            "-",
-            "Project Settings…"
-        ]
+        ["-", "Duplicate", "Delete", "Rename", "-", "Project Settings…"]
     );
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -234,24 +207,14 @@ fn managed_menu_shows_without_commands_and_create_ends_on_its_header() {
 /// row shows the short label a user reads ("S").
 #[test]
 fn menu_shortcut_labels_use_short_key_names() {
-    let primary = if cfg!(target_os = "macos") {
-        "Cmd"
-    } else {
-        "Ctrl"
-    };
+    let primary = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
     let (mut app, thread, entity) = fixture();
     run_until_idle(&mut app);
     for (group, id, key, shift, label) in [
         ("menu-file", "open-world", "Keyboard/KeyO", false, "O"),
         ("menu-file", "save-as", "Keyboard/KeyS", true, "Shift+S"),
         ("menu-edit", "undo", "Keyboard/KeyZ", false, "Z"),
-        (
-            "menu-edit",
-            "project-settings",
-            "Keyboard/Comma",
-            false,
-            ",",
-        ),
+        ("menu-edit", "project-settings", "Keyboard/Comma", false, ","),
     ] {
         assert_eq!(
             item(&app, id).unwrap().shortcut,

@@ -15,10 +15,7 @@ fn buffer_size_for_default_capacity() {
 
 #[test]
 fn instance_data_size_constant_matches_struct() {
-    assert_eq!(
-        std::mem::size_of::<InstanceData>() as u64,
-        INSTANCE_DATA_SIZE
-    );
+    assert_eq!(std::mem::size_of::<InstanceData>() as u64, INSTANCE_DATA_SIZE);
 }
 
 #[test]

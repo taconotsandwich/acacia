@@ -11,10 +11,7 @@ fn once_initializes_once_and_returns_the_same_reference() {
 
     assert_eq!(*first, 17);
     assert!(core::ptr::eq(first, second));
-    assert!(core::ptr::eq(
-        first,
-        once.get().expect("once is initialized")
-    ));
+    assert!(core::ptr::eq(first, once.get().expect("once is initialized")));
 }
 
 #[test]

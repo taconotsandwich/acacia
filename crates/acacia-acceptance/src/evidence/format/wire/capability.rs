@@ -4,18 +4,14 @@ mod toolchain;
 use containment::validate_containment_facts;
 pub(super) use containment::{WireProcessContainmentBackend, WireProcessContainmentGuarantee};
 use serde::{Deserialize, Serialize};
-use toolchain::{
-    require_absolute_path, validate_android_facts, validate_bare_facts, validate_web_facts,
-};
+use toolchain::{require_absolute_path, validate_android_facts, validate_bare_facts, validate_web_facts};
 
 use crate::{
-    CapabilityDecision, CapabilityDecisionEvidence, CapabilityPreflightReason,
-    CapabilityPreflightStatus, CapabilityProbeFacts,
+    CapabilityDecision, CapabilityDecisionEvidence, CapabilityPreflightReason, CapabilityPreflightStatus,
+    CapabilityProbeFacts,
 };
 
-use super::scalar::{
-    WireCapability, WirePlatformTarget, WireScalarError, usize_u64, utf8_path_text,
-};
+use super::scalar::{WireCapability, WirePlatformTarget, WireScalarError, usize_u64, utf8_path_text};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -125,10 +121,7 @@ impl WireCapabilityFacts {
                 vendor_id: *vendor_id,
                 device_id: *device_id,
                 driver: driver.clone(),
-                selection_attempt_count: usize_u64(
-                    *selection_attempt_count,
-                    "GPU selection attempt count",
-                )?,
+                selection_attempt_count: usize_u64(*selection_attempt_count, "GPU selection attempt count")?,
             },
             CapabilityProbeFacts::UnixEditorHost {
                 operating_system,
@@ -137,14 +130,12 @@ impl WireCapabilityFacts {
                 operating_system: operating_system.clone(),
                 architecture: architecture.clone(),
             },
-            CapabilityProbeFacts::CompleteDescendantContainment(facts) => {
-                Self::CompleteDescendantContainment {
-                    expected: facts.expected().into(),
-                    observed: facts.observed().map(Into::into),
-                    backend: facts.backend().into(),
-                    owner_identity: facts.owner_identity().to_owned(),
-                }
-            }
+            CapabilityProbeFacts::CompleteDescendantContainment(facts) => Self::CompleteDescendantContainment {
+                expected: facts.expected().into(),
+                observed: facts.observed().map(Into::into),
+                backend: facts.backend().into(),
+                owner_identity: facts.owner_identity().to_owned(),
+            },
             CapabilityProbeFacts::NativeFfi {
                 library_path,
                 loaded_symbol,
@@ -282,9 +273,7 @@ impl WireCapabilityFacts {
             } => {
                 if !matches!(
                     target,
-                    WirePlatformTarget::Windows
-                        | WirePlatformTarget::Ios
-                        | WirePlatformTarget::Android
+                    WirePlatformTarget::Windows | WirePlatformTarget::Ios | WirePlatformTarget::Android
                 ) {
                     return Err("target-device facts name a non-device target".to_owned());
                 }
@@ -357,21 +346,17 @@ impl WireCapabilityReason {
                 required_value: (*required_value).to_owned(),
             },
             CapabilityPreflightReason::ProbeResultMissing => Self::ProbeResultMissing,
-            CapabilityPreflightReason::ProbeUnavailable { probe_id, reason } => {
-                Self::ProbeUnavailable {
-                    probe_id: probe_id.clone(),
-                    reason: reason.clone(),
-                }
-            }
-            CapabilityPreflightReason::InsufficientGuarantee { probe_id, facts } => {
-                Self::InsufficientGuarantee {
-                    probe_id: probe_id.clone(),
-                    expected: facts.expected().into(),
-                    observed: facts.observed().map(Into::into),
-                    backend: facts.backend().into(),
-                    owner_identity: facts.owner_identity().to_owned(),
-                }
-            }
+            CapabilityPreflightReason::ProbeUnavailable { probe_id, reason } => Self::ProbeUnavailable {
+                probe_id: probe_id.clone(),
+                reason: reason.clone(),
+            },
+            CapabilityPreflightReason::InsufficientGuarantee { probe_id, facts } => Self::InsufficientGuarantee {
+                probe_id: probe_id.clone(),
+                expected: facts.expected().into(),
+                observed: facts.observed().map(Into::into),
+                backend: facts.backend().into(),
+                owner_identity: facts.owner_identity().to_owned(),
+            },
             CapabilityPreflightReason::ProbeFailed { probe_id, reason } => Self::ProbeFailed {
                 probe_id: probe_id.clone(),
                 reason: reason.clone(),
@@ -400,13 +385,10 @@ impl WireCapabilityReason {
                 require_text(environment_variable, "capability environment variable")?;
                 require_text(required_value, "capability required value")?;
                 if actual_value == required_value {
-                    return Err(
-                        "malformed capability declaration equals its required value".to_owned()
-                    );
+                    return Err("malformed capability declaration equals its required value".to_owned());
                 }
             }
-            Self::ProbeUnavailable { probe_id, reason }
-            | Self::ProbeFailed { probe_id, reason } => {
+            Self::ProbeUnavailable { probe_id, reason } | Self::ProbeFailed { probe_id, reason } => {
                 require_text(probe_id, "capability probe ID")?;
                 require_text(reason, "capability probe reason")?;
             }
@@ -454,9 +436,7 @@ pub(super) struct WireCapabilityDecision {
 }
 
 impl WireCapabilityDecision {
-    pub(super) fn from_evidence(
-        value: &CapabilityDecisionEvidence,
-    ) -> Result<Self, WireScalarError> {
+    pub(super) fn from_evidence(value: &CapabilityDecisionEvidence) -> Result<Self, WireScalarError> {
         let requirement = value.requirement();
         let result = match value.decision() {
             CapabilityDecision::Available { probe_id, facts } => WireCapabilityResult::Available {
@@ -487,18 +467,13 @@ impl WireCapabilityDecision {
     }
 
     pub(super) fn validate(&self) -> Result<(), String> {
-        require_text(
-            &self.environment_variable,
-            "capability environment variable",
-        )?;
+        require_text(&self.environment_variable, "capability environment variable")?;
         require_text(&self.required_value, "capability required value")?;
         let requirement = crate::contract::runner_capability(self.capability.to_domain());
         if self.environment_variable != requirement.environment_variable
             || self.required_value != requirement.required_value
         {
-            return Err(
-                "capability runner declaration differs from the canonical mapping".to_owned(),
-            );
+            return Err("capability runner declaration differs from the canonical mapping".to_owned());
         }
         match &self.result {
             WireCapabilityResult::Available { probe_id, facts } => {
@@ -515,31 +490,16 @@ impl WireCapabilityDecision {
                             WireCapability::CompleteDescendantContainment,
                             WireCapabilityFacts::CompleteDescendantContainment { .. }
                         )
-                        | (
-                            WireCapability::NativeFfi,
-                            WireCapabilityFacts::NativeFfi { .. }
-                        )
+                        | (WireCapability::NativeFfi, WireCapabilityFacts::NativeFfi { .. })
                         | (WireCapability::Dotnet, WireCapabilityFacts::Dotnet { .. })
-                        | (
-                            WireCapability::Nativeaot,
-                            WireCapabilityFacts::Nativeaot { .. }
-                        )
+                        | (WireCapability::Nativeaot, WireCapabilityFacts::Nativeaot { .. })
                         | (
                             WireCapability::AndroidToolchain,
                             WireCapabilityFacts::AndroidToolchain { .. }
                         )
-                        | (
-                            WireCapability::WebToolchain,
-                            WireCapabilityFacts::WebToolchain { .. }
-                        )
-                        | (
-                            WireCapability::BareToolchain,
-                            WireCapabilityFacts::BareToolchain { .. }
-                        )
-                        | (
-                            WireCapability::TargetDevice,
-                            WireCapabilityFacts::TargetDevice { .. }
-                        )
+                        | (WireCapability::WebToolchain, WireCapabilityFacts::WebToolchain { .. })
+                        | (WireCapability::BareToolchain, WireCapabilityFacts::BareToolchain { .. })
+                        | (WireCapability::TargetDevice, WireCapabilityFacts::TargetDevice { .. })
                 );
                 if !facts_match {
                     return Err("capability facts describe a different capability".to_owned());
@@ -550,10 +510,7 @@ impl WireCapabilityDecision {
                 if matches!(reason, WireCapabilityReason::InsufficientGuarantee { .. })
                     && self.capability != WireCapability::CompleteDescendantContainment
                 {
-                    return Err(
-                        "insufficient containment guarantee describes a different capability"
-                            .to_owned(),
-                    );
+                    return Err("insufficient containment guarantee describes a different capability".to_owned());
                 }
                 if !matches!(
                     reason,
@@ -599,9 +556,7 @@ impl WireCapabilityDecision {
                         required_value,
                         ..
                     },
-            } if environment_variable != &self.environment_variable
-                || required_value != &self.required_value =>
-            {
+            } if environment_variable != &self.environment_variable || required_value != &self.required_value => {
                 return Err("capability reason differs from its runner declaration".to_owned());
             }
             WireCapabilityResult::Available { .. }

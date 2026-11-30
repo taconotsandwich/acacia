@@ -5,13 +5,9 @@ use acacia_audio_mixer::dsp::chain::EffectChain;
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
 use acacia_audio_voice::voice::routing::{MAX_VOICE_SENDS, update_send};
-use acacia_audio_voice::{
-    voice::modulation::Modulator, voice::preset::AudioPreset, voice::routing::VoiceSend,
-};
+use acacia_audio_voice::{voice::modulation::Modulator, voice::preset::AudioPreset, voice::routing::VoiceSend};
 
-pub trait PlayPresetOptions:
-    std::borrow::Borrow<acacia_audio_mixer::state::options::PlayOptions>
-{
+pub trait PlayPresetOptions: std::borrow::Borrow<acacia_audio_mixer::state::options::PlayOptions> {
     fn preset_parameters(&self) -> Option<&[acacia_audio_source_graph::PresetParameters]> {
         None
     }
@@ -48,10 +44,7 @@ impl PreparedPreset {
         mut prepare_effect: impl FnMut(
             usize,
             &acacia_audio_voice::voice::preset::EffectPreset,
-        ) -> Result<
-            acacia_audio_mixer::dsp::chain::PreparedEffect,
-            AudioError,
-        >,
+        ) -> Result<acacia_audio_mixer::dsp::chain::PreparedEffect, AudioError>,
         memory: &AudioMemory,
         mut validate_modulator: impl FnMut(&Modulator) -> Result<(), AudioError>,
         validate_sends: impl FnOnce(&[VoiceSend]) -> Result<(), AudioError>,
@@ -86,8 +79,7 @@ impl PreparedPreset {
         for modulator in prepared.modulators.iter().flatten() {
             modulator.validate_custom_target(|slot| {
                 let effect = prepared.chain.slots().get(slot)?.as_ref()?.effect();
-                (effect.kind() == acacia_audio_effects::dsp::DspEffectKind::Custom)
-                    .then(|| effect.params())
+                (effect.kind() == acacia_audio_effects::dsp::DspEffectKind::Custom).then(|| effect.params())
             })?;
         }
         Ok(prepared)

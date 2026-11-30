@@ -36,13 +36,7 @@ fn field_canvas() -> (World, acacia_core::Entity, u32) {
 
 /// Run one whole frame `ms` after the last, under a host that runs a frame
 /// only when asked to, after `drive` has reported the frame's input.
-fn frame(
-    world: &mut World,
-    entity: acacia_core::Entity,
-    input: u32,
-    ms: u64,
-    drive: impl FnOnce(&mut World),
-) -> Ran {
+fn frame(world: &mut World, entity: acacia_core::Entity, input: u32, ms: u64, drive: impl FnOnce(&mut World)) -> Ran {
     world
         .resource_mut::<acacia_app::Time>()
         .advance_before_schedule(std::time::Duration::from_millis(ms));
@@ -68,15 +62,12 @@ fn frame(
             .time_until_timed_frame()
             .map(|wait| (wait.as_secs_f64() * 1000.0).round() as u64)
     };
-    let caret = canvas(world, entity)
-        .geometry_cache
-        .get(input)
-        .is_some_and(|geometry| {
-            geometry
-                .control_rects
-                .iter()
-                .any(|rect| (rect.size[0] - 1.5).abs() < 0.01)
-        });
+    let caret = canvas(world, entity).geometry_cache.get(input).is_some_and(|geometry| {
+        geometry
+            .control_rects
+            .iter()
+            .any(|rect| (rect.size[0] - 1.5).abs() < 0.01)
+    });
     Ran { caret, next }
 }
 
@@ -105,10 +96,7 @@ fn window_focus(focused: bool) -> impl FnOnce(&mut World) {
 /// Click the field at the start of the clock and release 16 ms later.
 fn focus_field(world: &mut World, entity: acacia_core::Entity, input: u32) -> Ran {
     let pressed = frame(world, entity, input, 0, pointer(IN_FIELD, &["LeftButton"]));
-    assert!(
-        pressed.caret,
-        "a press that focuses a field shows its caret"
-    );
+    assert!(pressed.caret, "a press that focuses a field shows its caret");
     frame(world, entity, input, 16, pointer(IN_FIELD, &[]))
 }
 
@@ -191,13 +179,7 @@ fn a_canvas_with_nothing_focused_asks_for_no_frame() {
 
     let released = focus_field(&mut world, entity, input);
     assert!(released.next.is_some(), "a focused caret blinks");
-    let pressed = frame(
-        &mut world,
-        entity,
-        input,
-        100,
-        pointer(ON_HOLDER, &["LeftButton"]),
-    );
+    let pressed = frame(&mut world, entity, input, 100, pointer(ON_HOLDER, &["LeftButton"]));
     let away = frame(&mut world, entity, input, 16, pointer(ON_HOLDER, &[]));
     assert_eq!(
         canvas(&world, entity).focused_node,

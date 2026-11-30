@@ -9,15 +9,7 @@ use acacia_ecs::{Component, Resource};
 use glam::{Vec2, Vec3};
 
 /// Emits light in all directions from a single 2D point.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    serde::Serialize,
-    serde::Deserialize,
-    Component,
-    acacia_node::NodeComponent,
-)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.render2d.PointLight2D",
     icon = acacia_node::EditorIcons::LIGHT_BULB,
@@ -50,15 +42,7 @@ impl Default for PointLight2D {
 }
 
 /// Emits light along a fixed direction across the whole scene.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    serde::Serialize,
-    serde::Deserialize,
-    Component,
-    acacia_node::NodeComponent,
-)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.render2d.DirectionalLight2D",
     icon = acacia_node::EditorIcons::SUN,
@@ -95,15 +79,7 @@ impl Default for DirectionalLight2D {
 /// can have ambient light authored via the node editor alongside other entities.
 /// The renderer picks up all live `AmbientLight2D` components each frame and
 /// accumulates them.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    serde::Serialize,
-    serde::Deserialize,
-    Component,
-    acacia_node::NodeComponent,
-)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.render2d.AmbientLight2D",
     icon = acacia_node::EditorIcons::SUN,
@@ -135,14 +111,7 @@ impl Default for AmbientLight2D {
 /// on all edges. An empty `shape` disables shadow casting without removing
 /// the component.
 #[derive(
-    Debug,
-    Clone,
-    Default,
-    PartialEq,
-    serde::Serialize,
-    serde::Deserialize,
-    Component,
-    acacia_node::NodeComponent,
+    Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent,
 )]
 #[node_component(
     key = "acacia.render2d.ShadowCaster2D",
@@ -201,17 +170,11 @@ impl LightViewport2D {
     /// let world_x = cam_uniform.x + (uv.x * 2.0 - 1.0) * cam_uniform.z;
     /// let world_y = cam_uniform.y + (1.0 - uv.y * 2.0) * cam_uniform.w;
     /// ```
-    pub fn uniform_over(
-        &self,
-        target_width: u32,
-        target_height: u32,
-        rect: (u32, u32, u32, u32),
-    ) -> [f32; 4] {
+    pub fn uniform_over(&self, target_width: u32, target_height: u32, rect: (u32, u32, u32, u32)) -> [f32; 4] {
         let camera = self.viewport.pixel_rect(target_width, target_height);
         let [x, y, half_width, half_height] = self.cam_uniform;
         let (width, height) = (camera.width.max(1) as f32, camera.height.max(1) as f32);
-        let (rect_x, rect_y, rect_width, rect_height) =
-            (rect.0 as f32, rect.1 as f32, rect.2 as f32, rect.3 as f32);
+        let (rect_x, rect_y, rect_width, rect_height) = (rect.0 as f32, rect.1 as f32, rect.2 as f32, rect.3 as f32);
         // How far the middle of `rect` sits from the middle of the camera's
         // viewport, in pixels, down the target.
         let offset_x = rect_x + rect_width * 0.5 - (camera.x as f32 + width * 0.5);

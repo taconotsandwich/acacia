@@ -14,10 +14,7 @@ fn domain_errors_survive_reentry_without_leaking_into_success_or_panics() {
         outer
     });
     assert_eq!(result, StatusCode::InvalidArgument);
-    assert_eq!(
-        acacia_tween_last_error(),
-        TweenError::InitializationMismatch as u8
-    );
+    assert_eq!(acacia_tween_last_error(), TweenError::InitializationMismatch as u8);
     assert_eq!(
         boundary(|| {
             status(TweenError::InvalidTime);
@@ -26,14 +23,8 @@ fn domain_errors_survive_reentry_without_leaking_into_success_or_panics() {
         StatusCode::InternalError
     );
     assert_eq!(acacia_tween_last_error(), 255);
-    assert_eq!(
-        boundary(|| status(TweenError::CapacityExceeded)),
-        StatusCode::PoolFull
-    );
-    assert_eq!(
-        acacia_tween_last_error(),
-        TweenError::CapacityExceeded as u8
-    );
+    assert_eq!(boundary(|| status(TweenError::CapacityExceeded)), StatusCode::PoolFull);
+    assert_eq!(acacia_tween_last_error(), TweenError::CapacityExceeded as u8);
 }
 
 #[test]

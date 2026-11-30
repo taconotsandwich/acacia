@@ -1,6 +1,4 @@
-use acacia_editor::project::{
-    NativePluginBuildState, ScriptBuildState, native_plugin_build_state, script_build_state,
-};
+use acacia_editor::project::{NativePluginBuildState, ScriptBuildState, native_plugin_build_state, script_build_state};
 use std::path::Path;
 
 /// Which of the project's two compiled halves the proactive gate found out of
@@ -90,10 +88,7 @@ fn compose_reason(scripts: Option<String>, native_plugins: Option<String>) -> St
 fn script_detail(state: &ScriptBuildState) -> String {
     match state {
         ScriptBuildState::Stale { newest_source } => {
-            format!(
-                "{} changed after the last script build",
-                source_label(newest_source)
-            )
+            format!("{} changed after the last script build", source_label(newest_source))
         }
         // `needs_rebuild` admits only Stale and NeverBuilt.
         _ => "the project's script sources have not been built yet".to_string(),
@@ -102,10 +97,7 @@ fn script_detail(state: &ScriptBuildState) -> String {
 
 fn native_plugin_detail(state: &NativePluginBuildState) -> String {
     match state {
-        NativePluginBuildState::Stale {
-            plugin,
-            newest_source,
-        } => format!(
+        NativePluginBuildState::Stale { plugin, newest_source } => format!(
             "{} changed after the last build of native plugin '{plugin}'",
             source_label(newest_source)
         ),

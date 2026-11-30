@@ -102,10 +102,7 @@ fn read_back(path: &Path) -> (hound::WavSpec, Vec<f32>) {
     let mut reader = hound::WavReader::open(path).expect("a finished file");
     let spec = reader.spec();
     let samples = match spec.sample_format {
-        hound::SampleFormat::Float => reader
-            .samples::<f32>()
-            .map(|sample| sample.unwrap())
-            .collect(),
+        hound::SampleFormat::Float => reader.samples::<f32>().map(|sample| sample.unwrap()).collect(),
         hound::SampleFormat::Int => reader
             .samples::<i16>()
             .map(|sample| f32::from(sample.unwrap()) / 32_768.0)

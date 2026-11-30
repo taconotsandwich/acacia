@@ -24,9 +24,7 @@ fn a_sequence_saves_through_its_panel_as_the_runtime_spells_it() {
     editor.write_outside(EVENT_PATH, MULTI);
     editor.open_asset(EVENT_PATH);
     editor.open_panel(MODE);
-    editor.settle("the panel reads the instrument", |editor| {
-        editor.shown(MODE) == "off"
-    });
+    editor.settle("the panel reads the instrument", |editor| editor.shown(MODE) == "off");
 
     editor.click("sequence-continuous");
     editor.settle("the mode changes", |editor| {

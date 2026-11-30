@@ -16,9 +16,7 @@ fn pump_managed_http(world: &mut World) {
     if world.get_resource::<HttpServer>().is_none() {
         return;
     }
-    let callback = world
-        .get_resource::<ManagedHttpPump>()
-        .and_then(|pump| pump.0);
+    let callback = world.get_resource::<ManagedHttpPump>().and_then(|pump| pump.0);
     let Some(callback) = callback else {
         return;
     };
@@ -35,15 +33,12 @@ fn pump_managed_http(world: &mut World) {
             let status = acacia_scripting_core::ffi::world_ptr::cross_world(world, || callback());
             callback_status = Some(status);
             if status != 0 {
-                acacia_scripting_core::script_fatal::report(
-                    acacia_scripting_core::script_fatal::EngineAccessFatal {
-                        violation:
-                            acacia_scripting_core::script_fatal::EngineAccessViolation::Unknown,
-                        entity_bits: 0,
-                        script_type_id: 0,
-                        message: format!("HTTP managed pump returned fatal status {status}"),
-                    },
-                );
+                acacia_scripting_core::script_fatal::report(acacia_scripting_core::script_fatal::EngineAccessFatal {
+                    violation: acacia_scripting_core::script_fatal::EngineAccessViolation::Unknown,
+                    entity_bits: 0,
+                    script_type_id: 0,
+                    message: format!("HTTP managed pump returned fatal status {status}"),
+                });
             }
         };
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| scope.run(world, &mut pump)))

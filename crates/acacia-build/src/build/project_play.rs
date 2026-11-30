@@ -7,10 +7,7 @@ use acacia_project::native_plugins::{
 use acacia_script_fields::ScriptReferenceFieldRegistry;
 use acacia_script_manifest::ScriptManifestJson;
 
-use super::{
-    CliError, cargo_jobs::apply_cargo_build_settings,
-    runtime_toolchain::configure_runtime_build_env,
-};
+use super::{CliError, cargo_jobs::apply_cargo_build_settings, runtime_toolchain::configure_runtime_build_env};
 use crate::platform::TargetPlatform;
 
 pub(super) struct ProjectScriptManifest {
@@ -63,8 +60,7 @@ pub(super) fn inspect_project_scripts(
     let bytes = std::fs::read(&image.manifest)?;
     let document: ScriptManifestJson = serde_json::from_slice(&bytes)
         .map_err(|error| CliError::Other(format!("invalid project script manifest: {error}")))?;
-    let reference_fields =
-        acacia_script_rs::document_script_reference_fields(&document).map_err(CliError::Other)?;
+    let reference_fields = acacia_script_rs::document_script_reference_fields(&document).map_err(CliError::Other)?;
     Ok(ProjectScriptManifest {
         document: image.manifest,
         reference_fields,

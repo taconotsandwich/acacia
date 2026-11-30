@@ -146,8 +146,7 @@ fn sample() -> TreeLeafSet {
         id: uuid("00112233-4455-6677-8899-aabbccddeeff"),
         v2: Vec2::new(-1.0, 0.5),
         rotation: Quat::from_xyzw(0.5, 0.5, 0.5, 0.5),
-        matrix: Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0))
-            * Mat4::from_scale(Vec3::splat(2.0)),
+        matrix: Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0)) * Mat4::from_scale(Vec3::splat(2.0)),
         color32: Color32::new(9, 8, 7, 6),
         rect: Rect::new(-1.0, -2.0, 5.0, 6.0),
         v2i: IVec2::new(i32::MIN, i32::MAX),

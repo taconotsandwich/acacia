@@ -16,12 +16,7 @@ impl StreamingVoiceSource {
             .as_ref()
             .is_some_and(|reader| reader.signal.generation(reader.request).is_none())
     }
-    pub fn set_restart_prefix(
-        &mut self,
-        prefix: Arc<[f32]>,
-        signal: Arc<RestartSignal>,
-        request: u64,
-    ) {
+    pub fn set_restart_prefix(&mut self, prefix: Arc<[f32]>, signal: Arc<RestartSignal>, request: u64) {
         self.restart = Some(Box::new(RestartReader {
             prefix,
             cursor: 0,
@@ -90,19 +85,12 @@ impl StreamingVoiceSource {
         let suffix = &mut decoded[start..start + missing * channels];
         let reader = self.restart.as_mut().expect("restart source");
         let cached = (reader.prefix.len() / channels - reader.cursor).min(missing);
-        suffix[..cached * channels].copy_from_slice(
-            &reader.prefix[reader.cursor * channels..(reader.cursor + cached) * channels],
-        );
+        suffix[..cached * channels]
+            .copy_from_slice(&reader.prefix[reader.cursor * channels..(reader.cursor + cached) * channels]);
         reader.cursor += cached;
         let ready = reader.synchronized && self.ring.primed.load(Ordering::Acquire);
         let read = if ready && cached < missing && !self.input_ended {
-            self.read_interleaved_inner(
-                &mut suffix[cached * channels..],
-                missing - cached,
-                true,
-                false,
-                || {},
-            )
+            self.read_interleaved_inner(&mut suffix[cached * channels..], missing - cached, true, false, || {})
         } else {
             StreamingRead {
                 frames_read: 0,

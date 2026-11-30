@@ -11,8 +11,7 @@ use std::{
 use cargo_metadata::DependencyKind;
 
 use workspace_graph::{
-    describe, is_first_party, is_rapier, metadata, name_index, node_index, non_dev_closure,
-    workspace_member,
+    describe, is_first_party, is_rapier, metadata, name_index, node_index, non_dev_closure, workspace_member,
 };
 
 #[test]
@@ -22,10 +21,8 @@ fn api_desc_has_no_first_party_dependencies() {
     let names = name_index(metadata);
     let root = workspace_member(metadata, "acacia-api-desc");
     let closure = non_dev_closure(&root, &nodes, &names);
-    let offenders: BTreeMap<String, Vec<String>> = closure
-        .into_iter()
-        .filter(|(name, _)| is_first_party(name))
-        .collect();
+    let offenders: BTreeMap<String, Vec<String>> =
+        closure.into_iter().filter(|(name, _)| is_first_party(name)).collect();
     assert!(
         offenders.is_empty(),
         "acacia-api-desc must stay free of first-party dependencies, found: {}",
@@ -82,10 +79,8 @@ fn physics_api_crates_exclude_rapier_backends() {
     for api in ["acacia-physics2d", "acacia-physics3d"] {
         let root = workspace_member(metadata, api);
         let closure = non_dev_closure(&root, &nodes, &names);
-        let offenders: BTreeMap<String, Vec<String>> = closure
-            .into_iter()
-            .filter(|(name, _)| is_rapier(name))
-            .collect();
+        let offenders: BTreeMap<String, Vec<String>> =
+            closure.into_iter().filter(|(name, _)| is_rapier(name)).collect();
         assert!(
             offenders.is_empty(),
             "{api} must not pull a rapier backend into its dependency closure, found: {}",
@@ -132,20 +127,14 @@ fn zone_core_forbids(name: &str) -> bool {
         "acacia-vfx",
     ];
     const THIRD_PARTY: [&str; 7] = ["ash", "cpal", "metal", "naga", "parry2d", "parry3d", "wgpu"];
-    FIRST_PARTY.iter().any(|prefix| name.starts_with(prefix))
-        || THIRD_PARTY.contains(&name)
-        || is_rapier(name)
+    FIRST_PARTY.iter().any(|prefix| name.starts_with(prefix)) || THIRD_PARTY.contains(&name) || is_rapier(name)
 }
 
 #[test]
 fn audio_plugin_abi_has_no_production_dependencies() {
     let metadata = metadata();
     let root = workspace_member(metadata, "acacia-audio-plugin-api");
-    let package = metadata
-        .packages
-        .iter()
-        .find(|package| package.id == root)
-        .unwrap();
+    let package = metadata.packages.iter().find(|package| package.id == root).unwrap();
     let dependencies = package
         .dependencies
         .iter()
@@ -206,10 +195,7 @@ fn runtime_facing_crates_exclude_the_editor() {
         let closure = non_dev_closure(&root, &nodes, &names);
         for forbidden in forbidden_editor_crates {
             if let Some(path) = closure.get(forbidden) {
-                panic!(
-                    "{crate_name} must not depend on {forbidden}: {}",
-                    path.join(" -> ")
-                );
+                panic!("{crate_name} must not depend on {forbidden}: {}", path.join(" -> "));
             }
         }
     }
@@ -246,12 +232,7 @@ fn editor_host_is_frontend_neutral() {
             || name.starts_with("i-slint-")
             || matches!(
                 name,
-                "winit"
-                    | "acacia-winit"
-                    | "skia-safe"
-                    | "skia-bindings"
-                    | "femtovg"
-                    | "acacia-editor-app"
+                "winit" | "acacia-winit" | "skia-safe" | "skia-bindings" | "femtovg" | "acacia-editor-app"
             )
     }
 
@@ -271,10 +252,7 @@ fn editor_host_is_frontend_neutral() {
                     scan(inside, identifiers);
                     cursor = next;
                 } else {
-                    cursor = cursor
-                        .token_tree()
-                        .expect("a non-EOF cursor should contain a token")
-                        .1;
+                    cursor = cursor.token_tree().expect("a non-EOF cursor should contain a token").1;
                 }
             }
             cursor
@@ -332,8 +310,7 @@ fn editor_host_is_frontend_neutral() {
         for (feature, entries) in &runtime.features {
             let reaches_winit = entries.iter().any(|entry| {
                 entry == "dep:acacia-winit"
-                    || (runtime.features.contains_key(entry)
-                        && runtime_winit_features.contains(entry))
+                    || (runtime.features.contains_key(entry) && runtime_winit_features.contains(entry))
             });
             if reaches_winit {
                 changed |= runtime_winit_features.insert(feature.clone());
@@ -361,9 +338,7 @@ fn editor_host_is_frontend_neutral() {
             .chain(dependency.uses_default_features.then_some("default"));
         for feature in selected_features {
             if runtime_winit_features.contains(feature) {
-                winit_feature_selections.insert(format!(
-                    "direct acacia-runtime dependency selects `{feature}`"
-                ));
+                winit_feature_selections.insert(format!("direct acacia-runtime dependency selects `{feature}`"));
             }
         }
     }
@@ -374,8 +349,7 @@ fn editor_host_is_frontend_neutral() {
             };
             let dependency = dependency.strip_suffix('?').unwrap_or(dependency);
             if dependency == "acacia-runtime" && runtime_winit_features.contains(runtime_feature) {
-                winit_feature_selections
-                    .insert(format!("host feature `{host_feature}` forwards `{entry}`"));
+                winit_feature_selections.insert(format!("host feature `{host_feature}` forwards `{entry}`"));
             }
         }
     }
@@ -394,25 +368,22 @@ fn editor_host_is_frontend_neutral() {
     let mut directories = vec![source_root];
     let mut source_violations = Vec::new();
     while let Some(directory) = directories.pop() {
-        for entry in fs::read_dir(&directory)
-            .unwrap_or_else(|error| panic!("read {}: {error}", directory.display()))
-        {
+        for entry in fs::read_dir(&directory).unwrap_or_else(|error| panic!("read {}: {error}", directory.display())) {
             let path = entry
                 .unwrap_or_else(|error| panic!("read entry in {}: {error}", directory.display()))
                 .path();
             if path.is_dir() {
                 directories.push(path);
             } else if path.extension().and_then(|extension| extension.to_str()) == Some("rs") {
-                let source = fs::read_to_string(&path)
-                    .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+                let source =
+                    fs::read_to_string(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
                 let identifiers = frontend_identifiers(&source)
                     .unwrap_or_else(|error| panic!("tokenize {}: {error}", path.display()));
-                source_violations.extend(identifiers.into_iter().map(|identifier| {
-                    format!(
-                        "{} contains frontend identifier `{identifier}`",
-                        path.display()
-                    )
-                }));
+                source_violations.extend(
+                    identifiers
+                        .into_iter()
+                        .map(|identifier| format!("{} contains frontend identifier `{identifier}`", path.display())),
+                );
             }
         }
     }
@@ -431,10 +402,7 @@ fn editor_host_is_frontend_neutral() {
     // workspace-unified shared-runtime features can inject both when the host requests neither.
     let offenders: BTreeMap<String, Vec<String>> = closure
         .into_iter()
-        .filter(|(name, _)| {
-            !matches!(name.as_str(), "winit" | "acacia-winit")
-                && is_declared_frontend_dependency(name)
-        })
+        .filter(|(name, _)| !matches!(name.as_str(), "winit" | "acacia-winit") && is_declared_frontend_dependency(name))
         .collect();
     assert!(
         offenders.is_empty(),

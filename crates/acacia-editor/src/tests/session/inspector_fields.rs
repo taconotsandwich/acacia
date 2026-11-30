@@ -49,25 +49,13 @@ fn channels_use_current_values_and_stale_edits_cannot_overwrite_a_new_value() {
     );
     assert!(
         !session
-            .edit_inspector_field(
-                &stale,
-                InspectorFieldEdit::Channel {
-                    index: 0,
-                    value: "9"
-                }
-            )
+            .edit_inspector_field(&stale, InspectorFieldEdit::Channel { index: 0, value: "9" })
             .is_success()
     );
     let stamp = position_stamp(&session);
     assert!(
         session
-            .edit_inspector_field(
-                &stamp,
-                InspectorFieldEdit::Channel {
-                    index: 2,
-                    value: "10"
-                }
-            )
+            .edit_inspector_field(&stamp, InspectorFieldEdit::Channel { index: 2, value: "10" })
             .is_success()
     );
     let position = |session: &EditorSession| {
@@ -134,35 +122,14 @@ fn header_rename_rejects_stale_names_and_keeps_locked_node_identity() {
     let original = panel(&session).target.stamp;
     session.set_inspector_locked(true);
     session.select_node("b");
-    assert!(
-        session
-            .rename_inspector_target(&original, "Renamed")
-            .is_success()
-    );
-    assert!(
-        !session
-            .rename_inspector_target(&original, "Stale")
-            .is_success()
-    );
+    assert!(session.rename_inspector_target(&original, "Renamed").is_success());
+    assert!(!session.rename_inspector_target(&original, "Stale").is_success());
     let snapshot = session.snapshot();
     assert_eq!(
-        snapshot
-            .nodes
-            .iter()
-            .find(|node| node.id == "a")
-            .unwrap()
-            .name,
+        snapshot.nodes.iter().find(|node| node.id == "a").unwrap().name,
         "Renamed"
     );
-    assert_eq!(
-        snapshot
-            .nodes
-            .iter()
-            .find(|node| node.id == "b")
-            .unwrap()
-            .name,
-        "B"
-    );
+    assert_eq!(snapshot.nodes.iter().find(|node| node.id == "b").unwrap().name, "B");
     session.undo();
     assert_eq!(panel(&session).target.name, "A");
 }
@@ -202,18 +169,10 @@ fn locked_asset_metadata_and_commits_follow_the_inspector() {
             .set_inspector_asset_labels(&stamp, " locked, item, locked ")
             .is_success()
     );
-    assert!(
-        !session
-            .set_inspector_asset_labels(&stamp, "stale")
-            .is_success()
-    );
+    assert!(!session.set_inspector_asset_labels(&stamp, "stale").is_success());
     assert_eq!(panel(&session).target.asset_labels, "item, locked");
     let stamp = panel(&session).target.stamp;
-    assert!(
-        session
-            .rename_inspector_target(&stamp, "renamed.txt")
-            .is_success()
-    );
+    assert!(session.rename_inspector_target(&stamp, "renamed.txt").is_success());
     assert!(root.join("assets/renamed.txt").is_file());
     assert!(!root.join("assets/first.txt").exists());
     assert_eq!(
@@ -221,11 +180,7 @@ fn locked_asset_metadata_and_commits_follow_the_inspector() {
         "second.txt"
     );
     let snapshot = session.snapshot();
-    let other = snapshot
-        .assets
-        .iter()
-        .find(|asset| asset.id == second)
-        .unwrap();
+    let other = snapshot.assets.iter().find(|asset| asset.id == second).unwrap();
     assert_eq!(other.path, "assets/second.txt");
     assert!(other.labels.is_empty());
 }
@@ -243,22 +198,8 @@ fn node_action_uses_locked_target_and_is_undoable() {
     );
     let snapshot = session.snapshot();
     assert_eq!(snapshot.selected_node_id, "b");
-    assert!(
-        !snapshot
-            .nodes
-            .iter()
-            .find(|node| node.id == "a")
-            .unwrap()
-            .active
-    );
-    assert!(
-        snapshot
-            .nodes
-            .iter()
-            .find(|node| node.id == "b")
-            .unwrap()
-            .active
-    );
+    assert!(!snapshot.nodes.iter().find(|node| node.id == "a").unwrap().active);
+    assert!(snapshot.nodes.iter().find(|node| node.id == "b").unwrap().active);
     session.undo();
     assert!(session.snapshot().nodes.iter().all(|node| node.active));
 }
@@ -331,9 +272,7 @@ fn icon_warnings(session: &EditorSession) -> Vec<String> {
         .snapshot()
         .console_entries
         .into_iter()
-        .filter(|entry| {
-            entry.level == crate::state::ConsoleLevel::Warn && entry.message.contains("icon")
-        })
+        .filter(|entry| entry.level == crate::state::ConsoleLevel::Warn && entry.message.contains("icon"))
         .map(|entry| entry.message)
         .collect()
 }
@@ -367,8 +306,7 @@ fn a_missing_script_icon_warns_and_shows_the_default() {
     let warnings = icon_warnings(&session);
     assert_eq!(warnings.len(), 1, "{warnings:?}");
     assert!(
-        warnings[0].contains("script://GameAssembly/Game.Health")
-            && warnings[0].contains("assets/icons/missing.png"),
+        warnings[0].contains("script://GameAssembly/Game.Health") && warnings[0].contains("assets/icons/missing.png"),
         "{warnings:?}"
     );
 }
@@ -379,8 +317,7 @@ const SLIDER: &str = "script://GameAssembly/Game.RangeSliderAttribute";
 /// carries the project's `RangeSlider` attribute and its `Speed` field none.
 fn session_with_slider_field() -> EditorSession {
     let field = |name: &str| {
-        let mut field =
-            acacia_api_desc::FieldDescriptor::new(name, acacia_api_desc::FieldType::F32);
+        let mut field = acacia_api_desc::FieldDescriptor::new(name, acacia_api_desc::FieldType::F32);
         field.display_name = name.to_string();
         field
     };
@@ -437,10 +374,7 @@ fn field_drawer_replaces_the_row_for_its_attribute() {
     );
     let defaults = health_rows(&session);
     assert_eq!(
-        defaults
-            .iter()
-            .map(|(_, field, ..)| field.as_str())
-            .collect::<Vec<_>>(),
+        defaults.iter().map(|(_, field, ..)| field.as_str()).collect::<Vec<_>>(),
         ["", "Range", "Speed"],
         "the Script row, then the fields"
     );
@@ -456,14 +390,8 @@ fn field_drawer_replaces_the_row_for_its_attribute() {
             arguments: serde_json::json!({ "min": 0.0, "max": 90.0 }),
         }),
     };
-    assert_eq!(
-        session.component_editor_sections(),
-        std::slice::from_ref(&section)
-    );
-    assert_eq!(
-        section.id(),
-        "field-drawer:a|script://GameAssembly/Game.Health|Range"
-    );
+    assert_eq!(session.component_editor_sections(), std::slice::from_ref(&section));
+    assert_eq!(section.id(), "field-drawer:a|script://GameAssembly/Game.Health|Range");
 
     let mut show = |document: Option<&str>| {
         session.set_component_editor_guis(vec![ComponentEditorGui {
@@ -489,11 +417,7 @@ fn field_drawer_replaces_the_row_for_its_attribute() {
             defaults[2].clone(),
         ]
     );
-    assert_eq!(
-        show(None),
-        defaults,
-        "a GUI without a document keeps the row"
-    );
+    assert_eq!(show(None), defaults, "a GUI without a document keeps the row");
 
     session.replace_field_drawers(Vec::new());
     assert!(session.component_editor_sections().is_empty());

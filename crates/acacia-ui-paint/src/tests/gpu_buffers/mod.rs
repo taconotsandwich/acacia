@@ -93,14 +93,8 @@ fn a_texture_frame_is_admitted_only_as_srgb_color_at_its_declared_size() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    let texture = UiDynamicSourceId::new(
-        acacia_window::WindowId(1),
-        acacia_ui_api::UiElementId::new(0, 1),
-    );
-    let packed = UiDynamicSourceId::new(
-        acacia_window::WindowId(1),
-        acacia_ui_api::UiElementId::new(1, 1),
-    );
+    let texture = UiDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UiElementId::new(0, 1));
+    let packed = UiDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UiElementId::new(1, 1));
     let mut sources = UiDynamicImageSources::new();
     sources.register(texture, UiDynamicSourceFormat::Texture);
     sources.register(packed, UiDynamicSourceFormat::Rgba8);

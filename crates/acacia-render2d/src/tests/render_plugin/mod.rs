@@ -122,20 +122,14 @@ fn plugin_inserts_before_light2d_when_lighting_feature_present() {
     pipeline.add_feature(Box::new(TestFeature {
         id: "acacia::light2d::shadow",
     }));
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::light2d",
-    }));
+    pipeline.add_feature(Box::new(TestFeature { id: "acacia::light2d" }));
 
     insert_sprites_features(&mut pipeline, true);
 
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|i| i.id).collect();
     assert_eq!(
         ids,
-        vec![
-            "acacia::light2d::shadow",
-            "acacia::sprites",
-            "acacia::light2d"
-        ]
+        vec!["acacia::light2d::shadow", "acacia::sprites", "acacia::light2d"]
     );
 }
 
@@ -207,8 +201,7 @@ fn the_interleaved_plugin_lists_each_camera2d_with_its_priority_in_render_order(
     let mut app = App::new();
     app.add_plugin(InterleavedCamera2DPlugin);
     app.world.register_component::<Camera2D>("Camera2D");
-    app.world
-        .register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     let mut spawn = |priority| {
         let entity = app.world.spawn();
         app.world.add_component(
@@ -218,8 +211,7 @@ fn the_interleaved_plugin_lists_each_camera2d_with_its_priority_in_render_order(
                 ..Default::default()
             },
         );
-        app.world
-            .add_component(entity, GlobalTransform2D::default());
+        app.world.add_component(entity, GlobalTransform2D::default());
         entity
     };
     let high = spawn(1);
@@ -237,11 +229,7 @@ fn the_interleaved_plugin_draws_camera2d_jobs_straight_into_the_frame() {
 
     let mut app = App::new();
     let mut pipeline = RenderPipeline::new();
-    for id in [
-        "acacia::opaque_unlit",
-        "acacia::tonemap",
-        "acacia::composite",
-    ] {
+    for id in ["acacia::opaque_unlit", "acacia::tonemap", "acacia::composite"] {
         pipeline.add_feature(Box::new(TestFeature { id }));
     }
     app.add_resource(pipeline);
@@ -282,9 +270,11 @@ fn a_lit_camera2d_chain_lights_its_sprites_into_the_frame() {
             .produces
             .contains(&PipelineSlot::Color(SPRITE_COLOR_TARGET.to_string()))
     );
-    assert!(info[0].produces.contains(&PipelineSlot::Color(
-        acacia_light2d::SHADOW_MAP_2D_NAME.into()
-    )));
+    assert!(
+        info[0]
+            .produces
+            .contains(&PipelineSlot::Color(acacia_light2d::SHADOW_MAP_2D_NAME.into()))
+    );
     assert_eq!(
         info[1].produces,
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.to_string())]
@@ -294,9 +284,7 @@ fn a_lit_camera2d_chain_lights_its_sprites_into_the_frame() {
     let mut graph = acacia_render::RenderGraph::new(64, 64);
     pipeline.build_graph(&mut graph, &app.world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
-    let compiled = graph
-        .compile()
-        .expect("the lit sprite output consumes its shadow map");
+    let compiled = graph.compile().expect("the lit sprite output consumes its shadow map");
     let passes = acacia_render::debug::compiled_pass_names(&graph, &compiled);
     assert_eq!(passes, ["shadow2d", "sprites", "light2d"]);
 }

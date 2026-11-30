@@ -1,8 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_validation::{
-    CatalogProjection, CoverageMapping, EvidenceDefinitionId, WorkspaceSubject,
-};
+use acacia_validation::{CatalogProjection, CoverageMapping, EvidenceDefinitionId, WorkspaceSubject};
 
 use acacia_dev_catalog::cargo_inventory::CargoInventory;
 use acacia_dev_catalog::cargo_selection::ExecutingTarget;
@@ -40,15 +38,12 @@ fn test_subjects(
     test: &CargoTest,
     targets: &CargoInventory,
 ) -> Result<BTreeSet<WorkspaceSubject>, String> {
-    let package = targets.packages.get(&test.package).ok_or_else(|| {
-        format!(
-            "formal coverage references unknown Cargo package `{}`",
-            test.package
-        )
-    })?;
+    let package = targets
+        .packages
+        .get(&test.package)
+        .ok_or_else(|| format!("formal coverage references unknown Cargo package `{}`", test.package))?;
     let mut subjects =
-        BTreeSet::from([WorkspaceSubject::crate_package(test.package.clone())
-            .map_err(|error| error.to_string())?]);
+        BTreeSet::from([WorkspaceSubject::crate_package(test.package.clone()).map_err(|error| error.to_string())?]);
     for target in &test.targets {
         let matches = package
             .targets
@@ -73,13 +68,14 @@ fn test_subjects(
     if step_id == "video.packaged-contract" {
         if test.package != "acacia-test-runner"
             || test.custom
-            || !test.test_groups.contains(&(
-                "integration".to_owned(),
-                Some("video_project".to_owned()),
-                None,
-            ))
+            || !test
+                .test_groups
+                .contains(&("integration".to_owned(), Some("video_project".to_owned()), None))
         {
-            return Err("formal coverage for `video.packaged-contract` requires the shared video_project integration module".to_owned());
+            return Err(
+                "formal coverage for `video.packaged-contract` requires the shared video_project integration module"
+                    .to_owned(),
+            );
         }
         let example = package
             .targets

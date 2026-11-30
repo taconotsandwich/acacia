@@ -19,8 +19,7 @@ fn a_camera3d_output_does_not_build_the_camera2d_lighting_layer() {
                     ..Default::default()
                 },
             );
-            app.world
-                .add_component(camera2d, GlobalTransform2D::default());
+            app.world.add_component(camera2d, GlobalTransform2D::default());
         }
         let pixels = render(&mut app, &target, &gpu);
         app.world
@@ -47,10 +46,7 @@ fn a_lit_camera2d_overlay_keeps_the_camera3d_image_behind_it() {
     };
     let application = || {
         let (mut app, target, camera3d) = composed_mixed_app(&gpu, true, &[], false, 1);
-        app.world
-            .get_component_mut::<Camera3D>(camera3d)
-            .unwrap()
-            .clear_color = [0.2, 0.4, 0.6, 1.0];
+        app.world.get_component_mut::<Camera3D>(camera3d).unwrap().clear_color = [0.2, 0.4, 0.6, 1.0];
         (app, target)
     };
     let reference = {
@@ -86,9 +82,7 @@ fn a_lit_camera2d_overlay_keeps_the_camera3d_image_behind_it() {
     let pixels = render(&mut app, &target, &gpu);
     let got = pixel(&pixels, 48);
     assert!(
-        got.iter()
-            .zip(reference)
-            .all(|(got, want)| got.abs_diff(want) <= 2),
+        got.iter().zip(reference).all(|(got, want)| got.abs_diff(want) <= 2),
         "got {got:?}, want the camera3d image behind the loading lit overlay {reference:?}"
     );
     assert!(
@@ -110,8 +104,7 @@ fn a_camera3d_lights_its_world_sprites_with_the_projects_2d_lights() {
     for samples in [1, 4] {
         for prior_camera2d in [false, true] {
             for point in [false, true] {
-                let (mut app, target, camera3d) =
-                    composed_mixed_app(&gpu, true, &[], true, samples);
+                let (mut app, target, camera3d) = composed_mixed_app(&gpu, true, &[], true, samples);
                 look_at_z0_from_z111(&mut app, camera3d);
                 spawn_white_sprite(&mut app, &gpu);
                 if prior_camera2d {
@@ -157,10 +150,7 @@ fn a_camera3d_lights_its_world_sprites_with_the_projects_2d_lights() {
                 let got = pixel(&pixels, 32);
                 let channel = if point { 2 } else { 0 };
                 assert!(
-                    got[channel] > 150
-                        && got[(channel + 1) % 3] <= 2
-                        && got[(channel + 2) % 3] <= 2
-                        && got[3] == 255,
+                    got[channel] > 150 && got[(channel + 1) % 3] <= 2 && got[(channel + 2) % 3] <= 2 && got[3] == 255,
                     "{samples} samples, prior 2D {prior_camera2d}, point {point}: got {got:?}, want the project 2D light on the world sprite"
                 );
                 if point {

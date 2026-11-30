@@ -8,8 +8,7 @@ fn bindings_follow_dependencies_as_they_load_and_reload() {
     let skeleton = body();
     let id = AssetId::new();
     let mut scene = Scene::new(server(&skeleton, id));
-    let clip =
-        crate::test_assets::load(scene.server(), AssetId::new(), &animated_clip(id, 10, 0.0));
+    let clip = crate::test_assets::load(scene.server(), AssetId::new(), &animated_clip(id, 10, 0.0));
     let mapping = crate::test_assets::load(scene.server(), AssetId::new(), &body_mirror());
     let database_id = AssetId::new();
     let mut graph = graph(id, clip.id());

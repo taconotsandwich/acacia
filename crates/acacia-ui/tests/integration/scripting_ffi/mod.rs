@@ -46,8 +46,8 @@ fn default_ffi_canvas() -> FfiUiCanvas {
 /// The bytes an import writes for `markup`, the only shape a UI document
 /// reaches a runtime in.
 fn compiled_document(markup: &str) -> Vec<u8> {
-    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
-        .expect("the engine's own authoring surface merges");
+    let manifest =
+        acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
     acacia_ui_compiler::compile_ui_document("tests/ui.html", markup, &manifest)
         .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"))
         .to_bytes()
@@ -73,17 +73,12 @@ fn canvas_build_config() -> acacia_ui_mount::systems::canvas_sync::UICanvasBuild
     }
 }
 
-fn mount_test_document(
-    world: &mut World,
-) -> (acacia_core::Entity, u32, acacia_ui_api::UiElementId) {
+fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_ui_api::UiElementId) {
     let canvas = world.spawn();
     let mut data = default_ffi_canvas();
     data.document_id = [9; 16];
     assert_eq!(
-        cross_world(world, || acacia_ui_canvas_add(
-            FfiEntity::from(canvas),
-            Some(&data)
-        )),
+        cross_world(world, || acacia_ui_canvas_add(FfiEntity::from(canvas), Some(&data))),
         StatusCode::Ok
     );
 
@@ -93,11 +88,8 @@ fn mount_test_document(
         r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
     );
     let document = loader.load(&bytes, &mut context).unwrap();
-    let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(
-        &document,
-        None,
-        canvas_build_config(),
-    );
+    let state =
+        acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(&document, None, canvas_build_config());
     let child = state.dom().query_selector("#child").unwrap();
     let source = state.identify(child);
     world
@@ -143,8 +135,7 @@ fn canvas_add_loads_document_through_asset_server() {
 /// does: probe for the size, allocate it, then read.
 fn read_action_message(canvas: FfiEntity, cursor: u64) -> Vec<u8> {
     // SAFETY: a zero capacity never touches the buffer.
-    let required =
-        unsafe { acacia_ui_presentation_actions_read(canvas, cursor, core::ptr::null_mut(), 0) };
+    let required = unsafe { acacia_ui_presentation_actions_read(canvas, cursor, core::ptr::null_mut(), 0) };
     assert!(
         required < -1,
         "an empty buffer must report the length it needs, got {required}: {}",
@@ -152,14 +143,8 @@ fn read_action_message(canvas: FfiEntity, cursor: u64) -> Vec<u8> {
     );
     let mut buffer = vec![0u8; (-required) as usize];
     // SAFETY: `buffer` is writable for its whole length.
-    let written = unsafe {
-        acacia_ui_presentation_actions_read(
-            canvas,
-            cursor,
-            buffer.as_mut_ptr(),
-            buffer.len() as i32,
-        )
-    };
+    let written =
+        unsafe { acacia_ui_presentation_actions_read(canvas, cursor, buffer.as_mut_ptr(), buffer.len() as i32) };
     assert_eq!(written, -required, "the reported length is the written one");
     buffer
 }
@@ -170,10 +155,7 @@ fn decode_actions(bytes: &[u8]) -> (Vec<acacia_ui_api::UiActionEvent>, u64) {
     let batch = message
         .root::<acacia_ui_api::UiActionBatch>()
         .expect("the root is an action batch");
-    assert!(
-        !batch.error.is_present(),
-        "an in-window read reports no error"
-    );
+    assert!(!batch.error.is_present(), "an in-window read reports no error");
     (
         message.list(batch.events).expect("the events decode"),
         batch.next_cursor.get(),
@@ -226,10 +208,7 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
         let (again, _) = decode_actions(&read_action_message(FfiEntity::from(canvas), 0));
         assert_eq!(again.len(), 1);
         let (empty, _) = decode_actions(&read_action_message(FfiEntity::from(canvas), next));
-        assert!(
-            empty.is_empty(),
-            "resuming at the reported cursor is caught up"
-        );
+        assert!(empty.is_empty(), "resuming at the reported cursor is caught up");
     })
     .expect("no world is bound");
 }
@@ -240,59 +219,39 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
     enter_world(&mut world, |scope| {
         let (canvas, child, source) = scope.with_mut(mount_test_document);
         scope.with_mut(|world| {
-            assert!(
-                world
-                    .resource_mut::<acacia_ui_mount::UiActionStream>()
-                    .push(
-                        canvas,
-                        acacia_ui_mount::UiActionSource {
-                            node: child,
-                            element: source,
-                            ..Default::default()
-                        },
-                        0,
-                        acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
-                        acacia_ui_api::UiActionModifiers::EMPTY,
-                        acacia_ui_api::UiActionPayload::new(
-                            acacia_ui_api::UiActionPayloadData::Command(
-                                acacia_ui_api::UiActionCommand {
-                                    action: acacia_ui_api::UiActionId::from_name("play"),
-                                    argument: acacia_ui_api::UiOptionValue::none(),
-                                }
-                            )
-                        ),
-                    )
-            );
+            assert!(world.resource_mut::<acacia_ui_mount::UiActionStream>().push(
+                canvas,
+                acacia_ui_mount::UiActionSource {
+                    node: child,
+                    element: source,
+                    ..Default::default()
+                },
+                0,
+                acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
+                acacia_ui_api::UiActionModifiers::EMPTY,
+                acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
+                    acacia_ui_api::UiActionCommand {
+                        action: acacia_ui_api::UiActionId::from_name("play"),
+                        argument: acacia_ui_api::UiOptionValue::none(),
+                    }
+                )),
+            ));
         });
 
         // SAFETY: a zero capacity never touches the buffer.
-        let required = unsafe {
-            acacia_ui_presentation_actions_read(
-                FfiEntity::from(canvas),
-                0,
-                core::ptr::null_mut(),
-                0,
-            )
-        };
+        let required =
+            unsafe { acacia_ui_presentation_actions_read(FfiEntity::from(canvas), 0, core::ptr::null_mut(), 0) };
         assert!(required < -1);
         let mut small = vec![0u8; (-required) as usize - 1];
         // SAFETY: `small` is writable for its whole length.
         let refused = unsafe {
-            acacia_ui_presentation_actions_read(
-                FfiEntity::from(canvas),
-                0,
-                small.as_mut_ptr(),
-                small.len() as i32,
-            )
+            acacia_ui_presentation_actions_read(FfiEntity::from(canvas), 0, small.as_mut_ptr(), small.len() as i32)
         };
         assert_eq!(
             refused, required,
             "a buffer one byte short is refused with the length it needs"
         );
-        assert!(
-            small.iter().all(|byte| *byte == 0),
-            "a refused read writes nothing"
-        );
+        assert!(small.iter().all(|byte| *byte == 0), "a refused read writes nothing");
     })
     .expect("no world is bound");
 }
@@ -321,10 +280,7 @@ fn action_app() -> (acacia_app::App, acacia_core::Entity) {
     let document = app
         .world
         .resource_mut::<acacia_loader::AssetServer>()
-        .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(
-        document_id,
-        &compiled_document(ACTION_DOC),
-    );
+        .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(document_id, &compiled_document(ACTION_DOC));
     assert!(document.get().is_some(), "the test document should load");
 
     let canvas = app.world.spawn();
@@ -393,12 +349,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     app.run_frame(FrameExecution::UpdateOnly);
 
     let reads = reads.lock().unwrap();
-    let kinds = |frame: &FrameActions| {
-        frame
-            .as_ref()
-            .expect("the canvas should be mounted")
-            .clone()
-    };
+    let kinds = |frame: &FrameActions| frame.as_ref().expect("the canvas should be mounted").clone();
     assert_eq!(reads.len(), 3, "one managed read per frame");
     assert!(
         reads[0].is_none(),

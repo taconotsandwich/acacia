@@ -36,8 +36,7 @@ mod project_workflow;
 /// given a recents file of its own so neither side reads or writes the
 /// launcher history of whoever runs the suite.
 fn isolated_session(manifest: DescriptorManifest, recents: PathBuf) -> EditorSession {
-    let mut session =
-        session_with_manifest(manifest).with_launcher(LauncherService::with_recents_path(recents));
+    let mut session = session_with_manifest(manifest).with_launcher(LauncherService::with_recents_path(recents));
     session
         .install_play_backend(acacia_editor_play::PlayChild::new())
         .expect("install the play backend");
@@ -69,21 +68,18 @@ fn every_host_bound_route_answers_the_same_on_the_session_thread_and_in_thread()
     let manifest = component_manifest_for_project(None).expect("builtin component manifest");
     let threaded_temp = tempfile::tempdir().expect("tempdir");
     let in_thread_temp = tempfile::tempdir().expect("tempdir");
-    let (threaded_token, in_thread_token) =
-        (temp_token(&threaded_temp), temp_token(&in_thread_temp));
+    let (threaded_token, in_thread_token) = (temp_token(&threaded_temp), temp_token(&in_thread_temp));
 
     let threaded_recents = threaded_temp.path().join("recent-projects.toml");
     let threaded_manifest = manifest.clone();
-    let thread =
-        SessionThread::spawn(move || isolated_session(threaded_manifest, threaded_recents))
-            .expect("spawn the session thread");
+    let thread = SessionThread::spawn(move || isolated_session(threaded_manifest, threaded_recents))
+        .expect("spawn the session thread");
     let driver = SessionDriver {
         handle: thread.handle(),
         thread,
     };
     let host = EditorHost::new();
-    let mut in_thread =
-        isolated_session(manifest, in_thread_temp.path().join("recent-projects.toml"));
+    let mut in_thread = isolated_session(manifest, in_thread_temp.path().join("recent-projects.toml"));
 
     let mut compared: Vec<&'static str> = Vec::new();
     for spec in host_bound_specs() {

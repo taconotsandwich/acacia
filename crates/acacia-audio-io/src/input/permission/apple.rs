@@ -47,9 +47,7 @@ impl Permission {
     pub(in crate::input) fn request(&mut self) -> Result<(), AudioError> {
         match self.poll().map_err(AudioError::Device)? {
             AudioInputPermission::Granted | AudioInputPermission::Pending => Ok(()),
-            AudioInputPermission::Denied => {
-                Err(AudioError::InputPermission(AudioInputPermission::Denied))
-            }
+            AudioInputPermission::Denied => Err(AudioError::InputPermission(AudioInputPermission::Denied)),
             AudioInputPermission::Undetermined => {
                 system::ask();
                 self.requested = true;
@@ -140,10 +138,8 @@ pub mod system {
         // SAFETY: the shared application object is a process-wide singleton
         // owned by AVFAudio. Some hosts return nil despite the SDK's nonnull
         // annotation, so receive it as an optional retained object.
-        let application: Option<Retained<AVAudioApplication>> =
-            unsafe { msg_send![class, sharedInstance] };
-        let application = application
-            .ok_or_else(|| "AVAudioApplication is unavailable in this process".to_string())?;
+        let application: Option<Retained<AVAudioApplication>> = unsafe { msg_send![class, sharedInstance] };
+        let application = application.ok_or_else(|| "AVAudioApplication is unavailable in this process".to_string())?;
         // SAFETY: the retained singleton is non-null and permission is a thread-safe read.
         let permission = unsafe { application.recordPermission() };
         Ok(match permission {
@@ -184,10 +180,8 @@ mod system {
         // SAFETY: the shared application object is a process-wide singleton
         // owned by AVFAudio. Some hosts return nil despite the SDK's nonnull
         // annotation, so receive it as an optional retained object.
-        let application: Option<Retained<AVAudioApplication>> =
-            unsafe { msg_send![class, sharedInstance] };
-        let application = application
-            .ok_or_else(|| "AVAudioApplication is unavailable in this process".to_string())?;
+        let application: Option<Retained<AVAudioApplication>> = unsafe { msg_send![class, sharedInstance] };
+        let application = application.ok_or_else(|| "AVAudioApplication is unavailable in this process".to_string())?;
         // SAFETY: the retained singleton is non-null and permission is a thread-safe read.
         let permission = unsafe { application.recordPermission() };
         Ok(match permission {

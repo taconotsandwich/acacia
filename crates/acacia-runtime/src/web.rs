@@ -165,14 +165,11 @@ async fn build_web_app(
             app,
             &config,
             #[cfg(feature = "project-tests")]
-            test_boot
-                .as_ref()
-                .map(|boot| boot.options.user_root.as_path()),
+            test_boot.as_ref().map(|boot| boot.options.user_root.as_path()),
         )
         .map_err(RuntimeError::Web)?;
         mount_asset_data_web(app, catalog, provider);
-        let settings_report =
-            acacia_app::settings::load_scoped_settings_tables(&mut app.world, settings);
+        let settings_report = acacia_app::settings::load_scoped_settings_tables(&mut app.world, settings);
         if !settings_report.is_success() {
             return Err(RuntimeError::Web(format!(
                 "failed to load project settings: {}",
@@ -252,28 +249,20 @@ impl CanvasSurfaceTarget {
         let raw_handle_id = NEXT_RAW_HANDLE_ID.fetch_add(1, Ordering::Relaxed);
         canvas
             .set_attribute("data-raw-handle", &raw_handle_id.to_string())
-            .map_err(|_| {
-                RuntimeError::Web("failed to tag the canvas for surface creation".to_string())
-            })?;
+            .map_err(|_| RuntimeError::Web("failed to tag the canvas for surface creation".to_string()))?;
         Ok(Self { raw_handle_id })
     }
 }
 
 impl raw_window_handle::HasDisplayHandle for CanvasSurfaceTarget {
-    fn display_handle(
-        &self,
-    ) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
+    fn display_handle(&self) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
         Ok(raw_window_handle::DisplayHandle::web())
     }
 }
 
 impl raw_window_handle::HasWindowHandle for CanvasSurfaceTarget {
-    fn window_handle(
-        &self,
-    ) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
-        let raw = raw_window_handle::RawWindowHandle::Web(raw_window_handle::WebWindowHandle::new(
-            self.raw_handle_id,
-        ));
+    fn window_handle(&self) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
+        let raw = raw_window_handle::RawWindowHandle::Web(raw_window_handle::WebWindowHandle::new(self.raw_handle_id));
         // SAFETY: the handle carries no pointer, only the id the DOM attribute
         // resolves; it stays valid for any lifetime.
         Ok(unsafe { raw_window_handle::WindowHandle::borrow_raw(raw) })
@@ -286,8 +275,7 @@ fn canvas_by_id(id: &str) -> Result<web_sys::HtmlCanvasElement, RuntimeError> {
     if id.trim_ascii().is_empty() {
         return Err(RuntimeError::Web("canvas id is empty".to_string()));
     }
-    let window = web_sys::window()
-        .ok_or_else(|| RuntimeError::Web("browser window is unavailable".to_string()))?;
+    let window = web_sys::window().ok_or_else(|| RuntimeError::Web("browser window is unavailable".to_string()))?;
     let document = window
         .document()
         .ok_or_else(|| RuntimeError::Web("browser document is unavailable".to_string()))?;

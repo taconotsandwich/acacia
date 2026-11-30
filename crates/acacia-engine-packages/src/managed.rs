@@ -46,8 +46,7 @@ fn is_editor_managed_engine_bytes(bytes: &[u8]) -> bool {
     let Some(tables) = MetadataTables::parse(tables, strings) else {
         return false;
     };
-    tables.has_assembly_name(EDITOR_ENGINE_ASSEMBLY)
-        && tables.has_type(EDITOR_ENGINE_ASSEMBLY, EDITOR_RELOAD_TYPE)
+    tables.has_assembly_name(EDITOR_ENGINE_ASSEMBLY) && tables.has_type(EDITOR_ENGINE_ASSEMBLY, EDITOR_RELOAD_TYPE)
 }
 
 fn managed_metadata(bytes: &[u8]) -> Option<&[u8]> {
@@ -74,9 +73,7 @@ fn managed_metadata(bytes: &[u8]) -> Option<&[u8]> {
     if directory_count <= 14 {
         return None;
     }
-    let cli_directory = optional
-        .checked_add(directories_offset)?
-        .checked_add(14 * 8)?;
+    let cli_directory = optional.checked_add(directories_offset)?.checked_add(14 * 8)?;
     if cli_directory.checked_add(8)? > optional_end {
         return None;
     }
@@ -99,13 +96,7 @@ fn managed_metadata(bytes: &[u8]) -> Option<&[u8]> {
     rva_file_range(bytes, sections, section_count, metadata_rva, metadata_size)
 }
 
-fn rva_file_range(
-    bytes: &[u8],
-    sections: usize,
-    section_count: usize,
-    rva: usize,
-    size: usize,
-) -> Option<&[u8]> {
+fn rva_file_range(bytes: &[u8], sections: usize, section_count: usize, rva: usize, size: usize) -> Option<&[u8]> {
     for index in 0..section_count {
         let section = sections.checked_add(index.checked_mul(40)?)?;
         bytes.get(section..section.checked_add(40)?)?;
@@ -214,8 +205,7 @@ impl<'a> MetadataTables<'a> {
         rows.chunks_exact(row_size).any(|row| {
             let name_index = read_index(row, 4, self.string_index_size);
             let namespace_offset = 4usize.checked_add(self.string_index_size);
-            let namespace_index =
-                namespace_offset.and_then(|offset| read_index(row, offset, self.string_index_size));
+            let namespace_index = namespace_offset.and_then(|offset| read_index(row, offset, self.string_index_size));
             name_index
                 .and_then(|index| heap_string(self.strings, index))
                 .is_some_and(|actual| actual == name)
@@ -272,8 +262,7 @@ impl<'a> MetadataTables<'a> {
             12 => {
                 coded(
                     &[
-                        6, 4, 1, 2, 8, 9, 10, 0, 14, 23, 20, 17, 26, 27, 32, 35, 38, 39, 40, 42,
-                        44, 43,
+                        6, 4, 1, 2, 8, 9, 10, 0, 14, 23, 20, 17, 26, 27, 32, 35, 38, 39, 40, 42, 44, 43,
                     ],
                     5,
                 ) + coded(&[6, 10], 3)
@@ -312,11 +301,7 @@ fn table_index_size(rows: &[usize; METADATA_TABLE_COUNT], table: usize) -> usize
     if rows[table] < 1 << 16 { 2 } else { 4 }
 }
 
-fn coded_index_size(
-    rows: &[usize; METADATA_TABLE_COUNT],
-    tables: &[usize],
-    tag_bits: u32,
-) -> usize {
+fn coded_index_size(rows: &[usize; METADATA_TABLE_COUNT], tables: &[usize], tag_bits: u32) -> usize {
     let limit = 1usize << (16 - tag_bits);
     if tables.iter().all(|table| rows[*table] < limit) {
         2

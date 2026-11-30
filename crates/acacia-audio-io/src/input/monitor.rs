@@ -18,9 +18,7 @@ use acacia_audio_voice::drift::{AudioInputDriftOptions, AudioInputDriftStatus};
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
 use acacia_audio_voice::voice::source::VoiceState;
 use acacia_audio_voice::voice::stream::StreamingVoiceProducerInternal;
-use acacia_audio_voice::voice::stream::{
-    StreamingVoiceConsumer, StreamingVoiceProducer, streaming_voice_with_drift,
-};
+use acacia_audio_voice::voice::stream::{StreamingVoiceConsumer, StreamingVoiceProducer, streaming_voice_with_drift};
 
 use super::{Capture, SessionState};
 
@@ -125,13 +123,11 @@ impl SessionState {
             let output_rate = audio
                 .output_format()
                 .map_or(config.sample_rate, |format| format.sample_rate);
-            let frames = (u64::from(config.buffer_size)
-                * u64::from(capture.format.capture_sample_rate))
-            .div_ceil(u64::from(output_rate.max(1)))
+            let frames = (u64::from(config.buffer_size) * u64::from(capture.format.capture_sample_rate))
+                .div_ceil(u64::from(output_rate.max(1)))
                 + acacia_audio_core::resample::MAX_FILTER_LOOKAHEAD as u64
                 + 1;
-            let minimum_ms =
-                (frames * 1000).div_ceil(u64::from(capture.format.capture_sample_rate));
+            let minimum_ms = (frames * 1000).div_ceil(u64::from(capture.format.capture_sample_rate));
             latency_ms = latency_ms.max(minimum_ms.min(u64::from(u32::MAX)) as u32);
         }
         let (producer, consumer) = streaming_voice_with_drift(
@@ -162,11 +158,7 @@ impl SessionState {
     }
 
     /// Stop the monitor voice behind `fade`. The capture keeps running.
-    pub fn stop_monitor(
-        &mut self,
-        audio: &mut impl MonitorHost,
-        fade: Fade,
-    ) -> Result<(), AudioError> {
+    pub fn stop_monitor(&mut self, audio: &mut impl MonitorHost, fade: Fade) -> Result<(), AudioError> {
         let Some(voice) = self.monitor_voice() else {
             return Ok(());
         };
@@ -211,8 +203,7 @@ impl SessionState {
         if ended {
             self.retire_monitor();
         }
-        self.retired
-            .retain(|producer| !producer.consumer_released());
+        self.retired.retain(|producer| !producer.consumer_released());
     }
 }
 

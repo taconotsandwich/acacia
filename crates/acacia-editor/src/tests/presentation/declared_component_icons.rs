@@ -1,7 +1,6 @@
 use crate::state::{EditorState, Node, NodeDimension, SectionKind};
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-    DescriptorKey, EditorIcons,
+    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorKey, EditorIcons,
 };
 
 #[test]
@@ -21,11 +20,7 @@ fn inspector_preserves_declared_editor_icons_without_project_files() {
             "Other",
             ComponentDimension::Any,
         )
-        .with_authoring(
-            "Health",
-            ComponentCategory::Core,
-            ComponentClassification::authoring(),
-        )
+        .with_authoring("Health", ComponentCategory::Core, ComponentClassification::authoring())
         .with_icon(EditorIcons::SUN),
     );
     manifest.components.push(

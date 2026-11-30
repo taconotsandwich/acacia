@@ -41,10 +41,7 @@ pub trait FieldTable: FieldValue + Default {
 
 /// The struct authored for `key`, starting from its `Default`, or `None` when
 /// none of its members was authored.
-pub fn read_table<T: FieldTable>(
-    fields: &AuthoredScriptFields,
-    key: &str,
-) -> Result<Option<T>, AuthoredFieldError> {
+pub fn read_table<T: FieldTable>(fields: &AuthoredScriptFields, key: &str) -> Result<Option<T>, AuthoredFieldError> {
     let mut value = T::default();
     let authored = overlay(&mut value, fields, key, &[])?;
     Ok(authored.then_some(value))
@@ -72,9 +69,7 @@ fn overlay<T: FieldTable>(
     let Some(members) = fields.nested(key, former_keys, T::TYPE_NAME)? else {
         return Ok(false);
     };
-    target
-        .read_members(&members)
-        .map_err(|error| error.within(key))?;
+    target.read_members(&members).map_err(|error| error.within(key))?;
     Ok(true)
 }
 
@@ -107,10 +102,7 @@ pub fn table_to_authored<T: FieldTable>(value: &T) -> Value {
 }
 
 /// The enum member authored for `key`, or `None` when it was not authored.
-pub fn read_enum_field<T: TreeEnum>(
-    fields: &AuthoredScriptFields,
-    key: &str,
-) -> Result<Option<T>, AuthoredFieldError> {
+pub fn read_enum_field<T: TreeEnum>(fields: &AuthoredScriptFields, key: &str) -> Result<Option<T>, AuthoredFieldError> {
     fields
         .value(key)
         .map(|value| enum_member(value, || String::from(key)))
@@ -142,10 +134,7 @@ pub fn read_enum_list<T: TreeEnum>(
 }
 
 /// One authored enum member, a mismatch reported against `label`.
-fn enum_member<T: TreeEnum>(
-    value: &Value,
-    label: impl FnOnce() -> String,
-) -> Result<T, AuthoredFieldError> {
+fn enum_member<T: TreeEnum>(value: &Value, label: impl FnOnce() -> String) -> Result<T, AuthoredFieldError> {
     read_enum(value).map_err(|error| AuthoredFieldError::TypeMismatch {
         field: label(),
         expected: T::TYPE_NAME,

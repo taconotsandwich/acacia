@@ -57,19 +57,11 @@ fn an_audio_graph_authors_through_the_shared_pipeline() {
     let edited = editor.disk(GRAPH_PATH);
     assert_ne!(edited, created);
 
-    let undone = editor
-        .thread
-        .handle()
-        .command(|session| session.undo())
-        .unwrap();
+    let undone = editor.thread.handle().command(|session| session.undo()).unwrap();
     assert!(undone.is_success(), "{undone:?}");
     assert_eq!(node_count(&editor.thread), nodes);
     assert_eq!(editor.disk(GRAPH_PATH), created);
-    let redone = editor
-        .thread
-        .handle()
-        .command(|session| session.redo())
-        .unwrap();
+    let redone = editor.thread.handle().command(|session| session.redo()).unwrap();
     assert!(redone.is_success(), "{redone:?}");
     assert_eq!(node_count(&editor.thread), nodes + 1);
     assert_eq!(editor.disk(GRAPH_PATH), edited);
@@ -153,12 +145,10 @@ fn a_clip_naming_a_missing_asset_fails_the_import_with_the_reason() {
             let (result, outcome) = session.graphs_mut().set_graph_node_property(
                 node,
                 acacia_graph::DescriptorKey::new("acacia.audio.property.clip").unwrap(),
-                Some(acacia_graph::GraphValue::Asset(
-                    acacia_graph::GraphAssetValue {
-                        asset: missing,
-                        expected: None,
-                    },
-                )),
+                Some(acacia_graph::GraphValue::Asset(acacia_graph::GraphAssetValue {
+                    asset: missing,
+                    expected: None,
+                })),
             );
             assert!(result.is_success(), "{result:?}");
             let shown = session.graphs().graph_snapshot().unwrap().import_state;
@@ -170,10 +160,7 @@ fn a_clip_naming_a_missing_asset_fails_the_import_with_the_reason() {
     };
     assert!(reason.contains(&missing.to_string()), "{reason}");
     assert!(
-        matches!(
-            shown,
-            acacia_graph_editor::graph_authoring::GraphImportState::Failed(_)
-        ),
+        matches!(shown, acacia_graph_editor::graph_authoring::GraphImportState::Failed(_)),
         "{shown:?}"
     );
     assert!(editor.disk(GRAPH_PATH).contains(&missing.to_string()));
@@ -188,9 +175,7 @@ fn a_duplicate_graph_name_reports_in_the_hub() {
     let mut editor = Documents::open(Backend::Rust);
     editor.type_into("audio-new-name", "tone");
     editor.click("audio-new-graph");
-    editor.settle("the hub creates the graph", |editor| {
-        editor.file(GRAPH_PATH).exists()
-    });
+    editor.settle("the hub creates the graph", |editor| editor.file(GRAPH_PATH).exists());
     let created = editor.disk(GRAPH_PATH);
     editor.click("audio-new-graph");
     editor.settle("the second creation is refused", |editor| {

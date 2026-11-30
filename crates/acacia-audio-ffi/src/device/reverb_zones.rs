@@ -13,10 +13,7 @@ use acacia_scripting_core::{StatusCode, ffi::access::read_resource};
 /// Adds `zone` and writes its ID to `id`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_reverb_zone_create(
-    zone: In<'_, FfiAudioReverbZone>,
-    id: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_reverb_zone_create(zone: In<'_, FfiAudioReverbZone>, id: Out<'_, u64>) -> StatusCode {
     let zone = match abi::required(zone) {
         Ok(zone) => *zone,
         Err(err) => return report("zone", err),
@@ -32,10 +29,7 @@ pub extern "C" fn acacia_audio_reverb_zone_create(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_reverb_zone_get(
-    id: u64,
-    zone: Out<'_, FfiAudioReverbZone>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_reverb_zone_get(id: u64, zone: Out<'_, FfiAudioReverbZone>) -> StatusCode {
     if zone.is_null() {
         return report("zone", ArgError::Null { len: None });
     }
@@ -49,17 +43,12 @@ pub extern "C" fn acacia_audio_reverb_zone_get(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_reverb_zone_set(
-    id: u64,
-    zone: In<'_, FfiAudioReverbZone>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_reverb_zone_set(id: u64, zone: In<'_, FfiAudioReverbZone>) -> StatusCode {
     let zone = match abi::required(zone) {
         Ok(zone) => *zone,
         Err(err) => return report("zone", err),
     };
-    with_audio_state_mut(|audio| {
-        audio.set_reverb_zone(ReverbZoneId(id), ReverbZone::from_ffi(zone)?)
-    })
+    with_audio_state_mut(|audio| audio.set_reverb_zone(ReverbZoneId(id), ReverbZone::from_ffi(zone)?))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -108,10 +97,7 @@ pub extern "C" fn acacia_audio_voice_set_reverb_level(voice: u32, level: f32) ->
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_get_reverb_level(
-    voice: u32,
-    level: Out<'_, f32>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_get_reverb_level(voice: u32, level: Out<'_, f32>) -> StatusCode {
     if level.is_null() {
         return report("level", ArgError::Null { len: None });
     }

@@ -25,8 +25,7 @@
 //! menu with the very press that chose an item on it.
 
 use acacia_ui_api::{
-    UiActionCommand, UiActionId, UiActionModifiers, UiActionPayloadData, UiOptionValue,
-    UiPointerButton, UiPopupReason,
+    UiActionCommand, UiActionId, UiActionModifiers, UiActionPayloadData, UiOptionValue, UiPointerButton, UiPopupReason,
 };
 
 use acacia_ui_style::Visibility;
@@ -154,15 +153,10 @@ impl PopupStack {
             return;
         }
         for (pointer, target) in pointers.iter().zip(targets.iter_mut()) {
-            if pointer
-                .down
-                .is_none_or(|button| button == UiPointerButton::None)
-            {
+            if pointer.down.is_none_or(|button| button == UiPointerButton::None) {
                 continue;
             }
-            let kept = target.is_some_and(|node| {
-                self.on_popup(view, canvas, node) || self.in_area(view, canvas, node)
-            });
+            let kept = target.is_some_and(|node| self.on_popup(view, canvas, node) || self.in_area(view, canvas, node));
             if !kept {
                 *target = None;
             }
@@ -176,10 +170,7 @@ impl PopupStack {
         self.frames.iter().any(|frame| {
             frame.canvas == canvas
                 && (focus::contains(view, frame.node, node)
-                    || (frame.takes_presses
-                        && frame
-                            .anchor
-                            .is_some_and(|anchor| focus::contains(view, anchor, node)))
+                    || (frame.takes_presses && frame.anchor.is_some_and(|anchor| focus::contains(view, anchor, node)))
                     || controls::select::popup_owner(view, frame.node)
                         .is_some_and(|select| focus::contains(view, select, node)))
         })
@@ -188,12 +179,9 @@ impl PopupStack {
     /// Whether `node` on `canvas` sits in the area an open context menu is the
     /// menu of.
     fn in_area(&self, view: MountedDom<'_>, canvas: acacia_core::Entity, node: u32) -> bool {
-        self.frames.iter().any(|frame| {
-            frame.canvas == canvas
-                && frame
-                    .area
-                    .is_some_and(|area| focus::contains(view, area, node))
-        })
+        self.frames
+            .iter()
+            .any(|frame| frame.canvas == canvas && frame.area.is_some_and(|area| focus::contains(view, area, node)))
     }
 
     /// Note what this canvas saw of the frame's presses.
@@ -206,10 +194,7 @@ impl PopupStack {
         targets: &[Option<u32>],
     ) {
         for (pointer, &target) in pointers.iter().zip(targets) {
-            if pointer
-                .down
-                .is_none_or(|button| button == UiPointerButton::None)
-            {
+            if pointer.down.is_none_or(|button| button == UiPointerButton::None) {
                 continue;
             }
             witness.pressed = true;
@@ -253,11 +238,7 @@ pub(super) fn dismiss(
     keyboard: &KeyboardFrame,
     takes_keys: bool,
 ) {
-    let escaped = takes_keys
-        && keyboard
-            .chords
-            .iter()
-            .any(|key| key.key.eq_ignore_ascii_case(ESCAPE));
+    let escaped = takes_keys && keyboard.chords.iter().any(|key| key.key.eq_ignore_ascii_case(ESCAPE));
     let away = presses.away();
     if !escaped && !away {
         return;
@@ -336,14 +317,7 @@ pub(super) fn triggers(
     modifiers: UiActionModifiers,
     now: f64,
 ) {
-    tooltips(
-        state,
-        stream.as_deref_mut(),
-        canvas,
-        pointing,
-        modifiers,
-        now,
-    );
+    tooltips(state, stream.as_deref_mut(), canvas, pointing, modifiers, now);
     context_menu(state, stream, witness, canvas, pointing, modifiers);
 }
 
@@ -365,10 +339,7 @@ fn tooltips(
     now: f64,
 ) {
     let wanted = pointing.bound.and_then(|node| tooltip_for(state, node));
-    if let Some(hover) = state
-        .tooltip_hover
-        .filter(|hover| wanted != Some(hover.tooltip))
-    {
+    if let Some(hover) = state.tooltip_hover.filter(|hover| wanted != Some(hover.tooltip)) {
         // The pointer has left. A tooltip that was up goes with it, and one
         // that was still waiting never arrives.
         manager::close(
@@ -447,10 +418,7 @@ fn tooltip_for(state: &MountedUiInstance, hovered: u32) -> Option<u32> {
 /// nothing to say until they are filled in.
 fn says_something(view: MountedDom<'_>, node: u32) -> bool {
     view.text(node).is_some_and(|text| !text.trim().is_empty())
-        || view
-            .children(node)
-            .iter()
-            .any(|&child| says_something(view, child))
+        || view.children(node).iter().any(|&child| says_something(view, child))
 }
 
 /// How far `node` sits below `ancestor`, or `None` where it does not sit under
@@ -496,9 +464,7 @@ fn context_menu(
         .popups
         .iter()
         .map(|popup| popup.node)
-        .filter(|&node| {
-            node != menu && authored::tag(state.view(), node) == Some(UiPopupTag::ContextMenu)
-        })
+        .filter(|&node| node != menu && authored::tag(state.view(), node) == Some(UiPopupTag::ContextMenu))
         .collect();
     for node in replaced {
         manager::close(
@@ -578,8 +544,7 @@ pub(super) fn submit_or_cancel(
         UiActionPayloadData::Command(UiActionCommand {
             // The button may also stand for a named command, which is what a
             // consumer branches on when a dialog has more than one way out.
-            action: acacia_ui_mount::action_id_for_node(state.dom(), target)
-                .unwrap_or(UiActionId::ZERO),
+            action: acacia_ui_mount::action_id_for_node(state.dom(), target).unwrap_or(UiActionId::ZERO),
             argument: UiOptionValue::none(),
         }),
     );
@@ -589,26 +554,16 @@ pub(super) fn submit_or_cancel(
 /// What invoking `target` means to the popup it sits in, when it means
 /// anything: the `type` written on it or on something it sits inside, up to the
 /// popup itself.
-fn submission(
-    state: &MountedUiInstance,
-    popup: u32,
-    target: u32,
-) -> Option<(UiEventKey, UiPopupReason)> {
+fn submission(state: &MountedUiInstance, popup: u32, target: u32) -> Option<(UiEventKey, UiPopupReason)> {
     let view = state.view();
     let mut current = Some(target);
     while let Some(node) = current {
         match view.value(node, SUBMISSION_TYPE).map(str::trim) {
             Some("submit") => {
-                return Some((
-                    UiEventId::Submit.at(UiEventPhase::End),
-                    UiPopupReason::Submit,
-                ));
+                return Some((UiEventId::Submit.at(UiEventPhase::End), UiPopupReason::Submit));
             }
             Some("cancel") => {
-                return Some((
-                    UiEventId::Submit.at(UiEventPhase::Cancel),
-                    UiPopupReason::Cancel,
-                ));
+                return Some((UiEventId::Submit.at(UiEventPhase::Cancel), UiPopupReason::Cancel));
             }
             _ => {}
         }

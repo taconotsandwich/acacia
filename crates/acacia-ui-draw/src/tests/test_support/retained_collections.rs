@@ -27,10 +27,7 @@ pub fn record(value: i64) -> UiCollectionRecord {
 }
 
 pub fn state_mut(world: &mut World, entity: acacia_core::Entity) -> &mut MountedUiInstance {
-    world
-        .resource_mut::<UiDocumentStore>()
-        .get_mut(entity)
-        .unwrap()
+    world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap()
 }
 
 pub fn settle(world: &mut World) {

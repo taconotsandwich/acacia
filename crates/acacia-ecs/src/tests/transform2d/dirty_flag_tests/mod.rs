@@ -77,33 +77,21 @@ fn reparent_and_detach_recompute_clean_local_transform() {
     world.set_parent(child, first);
     world.propagate_transforms_2d();
     assert!(approx_eq(
-        world
-            .get_component::<GlobalTransform2D>(child)
-            .unwrap()
-            .position
-            .x,
+        world.get_component::<GlobalTransform2D>(child).unwrap().position.x,
         15.0
     ));
 
     world.set_parent(child, second);
     world.propagate_transforms_2d();
     assert!(approx_eq(
-        world
-            .get_component::<GlobalTransform2D>(child)
-            .unwrap()
-            .position
-            .x,
+        world.get_component::<GlobalTransform2D>(child).unwrap().position.x,
         105.0
     ));
 
     world.remove_parent(child);
     world.propagate_transforms_2d();
     assert!(approx_eq(
-        world
-            .get_component::<GlobalTransform2D>(child)
-            .unwrap()
-            .position
-            .x,
+        world.get_component::<GlobalTransform2D>(child).unwrap().position.x,
         5.0
     ));
 }
@@ -129,11 +117,7 @@ fn unchanged_dirty_root_does_not_rewrite_global_transforms() {
     assert!(!global_transform_changed(&world, parent, read));
     assert!(!global_transform_changed(&world, child, read));
     assert!(approx_eq(
-        world
-            .get_component::<GlobalTransform2D>(child)
-            .unwrap()
-            .position
-            .x,
+        world.get_component::<GlobalTransform2D>(child).unwrap().position.x,
         15.0,
     ));
 }

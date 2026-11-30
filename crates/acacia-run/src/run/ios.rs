@@ -21,13 +21,7 @@ pub(super) fn run_ios_simulator(
         )));
     }
 
-    cmd_build(
-        project_dir,
-        profile,
-        TargetPlatform::IosSimulator,
-        ImportRole::Client,
-    )
-    .map_err(CliError::from)?;
+    cmd_build(project_dir, profile, TargetPlatform::IosSimulator, ImportRole::Client).map_err(CliError::from)?;
 
     let manifest = ProjectManifest::load(project_dir)?;
     let app_name = manifest.project.name.clone();
@@ -54,10 +48,7 @@ pub(super) fn run_ios_simulator(
     boot_ios_simulator(&xcrun, &simulator)?;
     simctl_install(&xcrun, &simulator.udid, &app)?;
     simctl_launch(&xcrun, &simulator.udid, &bundle_id)?;
-    eprintln!(
-        "launched {bundle_id} on {} ({})",
-        simulator.name, simulator.udid
-    );
+    eprintln!("launched {bundle_id} on {} ({})", simulator.name, simulator.udid);
 
     if let Some(duration) = smoke {
         ios_simulator_smoke(&xcrun, &simulator.udid, &bundle_id, &app_name, duration)?;
@@ -82,10 +73,7 @@ fn build_ios_simulator_app(ios_project: &Path, app_name: &str) -> Result<PathBuf
         ))
     })?;
     let xcodeproj = ios_project.join(format!("{app_name}.xcodeproj"));
-    eprintln!(
-        "building iOS Simulator app with {}...",
-        xcodebuild.display()
-    );
+    eprintln!("building iOS Simulator app with {}...", xcodebuild.display());
     let status = Command::new(&xcodebuild)
         .arg("-project")
         .arg(&xcodeproj)
@@ -125,9 +113,8 @@ fn build_ios_simulator_app(ios_project: &Path, app_name: &str) -> Result<PathBuf
 }
 
 fn resolve_xcodebuild() -> Result<PathBuf, CliError> {
-    acacia_fs::find_executable("xcodebuild").ok_or_else(|| {
-        CliError::Other("could not find `xcodebuild` on PATH; install Xcode".to_string())
-    })
+    acacia_fs::find_executable("xcodebuild")
+        .ok_or_else(|| CliError::Other("could not find `xcodebuild` on PATH; install Xcode".to_string()))
 }
 
 fn resolve_xcrun() -> Result<PathBuf, CliError> {
@@ -168,8 +155,7 @@ fn select_ios_simulator(xcrun: &Path) -> Result<SimctlDevice, CliError> {
         .or_else(|| devices.into_iter().next())
         .ok_or_else(|| {
             CliError::Other(
-                "no available iOS Simulator devices found; install a Simulator runtime in Xcode"
-                    .to_string(),
+                "no available iOS Simulator devices found; install a Simulator runtime in Xcode".to_string(),
             )
         })
 }
@@ -197,15 +183,11 @@ pub(super) fn parse_simctl_devices(output: &str) -> Vec<SimctlDevice> {
         .filter_map(|line| {
             let line = line.trim();
             let state_start = line.rfind(" (")?;
-            let state = line
-                .get(state_start + 2..line.len().checked_sub(1)?)?
-                .to_string();
+            let state = line.get(state_start + 2..line.len().checked_sub(1)?)?.to_string();
             let prefix = line.get(..state_start)?;
             let udid_start = prefix.rfind(" (")?;
             let name = prefix.get(..udid_start)?.trim().to_string();
-            let udid = prefix
-                .get(udid_start + 2..prefix.len().checked_sub(1)?)?
-                .to_string();
+            let udid = prefix.get(udid_start + 2..prefix.len().checked_sub(1)?)?.to_string();
             (!name.is_empty() && !udid.is_empty()).then_some(SimctlDevice { name, udid, state })
         })
         .collect()
@@ -237,9 +219,7 @@ fn boot_ios_simulator(xcrun: &Path, simulator: &SimctlDevice) -> Result<(), CliE
         .arg(&simulator.udid)
         .arg("-b")
         .status()
-        .map_err(|err| {
-            CliError::Other(format!("failed to run `xcrun simctl bootstatus`: {err}"))
-        })?;
+        .map_err(|err| CliError::Other(format!("failed to run `xcrun simctl bootstatus`: {err}")))?;
     if !status.success() {
         return Err(CliError::Other(format!(
             "`xcrun simctl bootstatus {}` failed with {status}",
@@ -309,15 +289,11 @@ fn ios_simulator_smoke(
         .arg(bundle_id)
         .output()
         .map_err(|err| CliError::Other(format!("failed to run `xcrun simctl terminate`: {err}")))?;
-    let logs = simctl_log_show(xcrun, udid, app_name)
-        .unwrap_or_else(|err| format!("simctl logs unavailable: {err}"));
+    let logs = simctl_log_show(xcrun, udid, app_name).unwrap_or_else(|err| format!("simctl logs unavailable: {err}"));
     eprintln!("iOS Simulator log tail:\n{logs}");
 
     if terminate.status.success() {
-        eprintln!(
-            "smoke: iOS Simulator app stayed alive for {}s",
-            duration.as_secs()
-        );
+        eprintln!("smoke: iOS Simulator app stayed alive for {}s", duration.as_secs());
         Ok(())
     } else {
         Err(CliError::Other(format!(

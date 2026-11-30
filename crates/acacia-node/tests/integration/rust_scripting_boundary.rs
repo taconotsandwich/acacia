@@ -1,12 +1,9 @@
 use acacia_ecs::World;
 use acacia_node::{
-    NODE_FILE_FORMAT, NodeComponentRegistry, NodeData, NodeError, NodeFile, NodeHeader,
-    NodeInstantiationOptions, NodeSettings, SerializedReferenceTable, TransformData2D,
-    ensure_node_runtime, instantiate_node_file_with_sources,
+    NODE_FILE_FORMAT, NodeComponentRegistry, NodeData, NodeError, NodeFile, NodeHeader, NodeInstantiationOptions,
+    NodeSettings, SerializedReferenceTable, TransformData2D, ensure_node_runtime, instantiate_node_file_with_sources,
 };
-use acacia_script_fields::{
-    PendingScriptFields, ScriptReferenceField, ScriptReferenceFieldRegistry,
-};
+use acacia_script_fields::{PendingScriptFields, ScriptReferenceField, ScriptReferenceFieldRegistry};
 use uuid::Uuid;
 
 const SCRIPT_NAME: &str = "quest::Follow";
@@ -33,14 +30,8 @@ fn node(id: Uuid, parent: Option<Uuid>, scripts: acacia_binary::Table) -> NodeDa
 
 fn node_file(root: Uuid, child: Uuid, script_name: &str) -> NodeFile {
     let mut fields = acacia_binary::Table::new();
-    fields.insert(
-        "target".to_owned(),
-        acacia_binary::Value::String(child.to_string()),
-    );
-    fields.insert(
-        "asset".to_owned(),
-        acacia_binary::Value::String(ASSET_ID.to_string()),
-    );
+    fields.insert("target".to_owned(), acacia_binary::Value::String(child.to_string()));
+    fields.insert("asset".to_owned(), acacia_binary::Value::String(ASSET_ID.to_string()));
     let mut scripts = acacia_binary::Table::new();
     scripts.insert(script_name.to_owned(), acacia_binary::Value::Table(fields));
     NodeFile {
@@ -71,12 +62,9 @@ fn native_reference_metadata_remaps_reusable_node_targets() {
 
     let registry = world.remove_resource::<NodeComponentRegistry>().unwrap();
     let asset_id = acacia_core::AssetId::from_uuid(Uuid::from_u128(222));
-    let targets = [
-        (root, world.reserve_entity()),
-        (child, world.reserve_entity()),
-    ]
-    .into_iter()
-    .collect();
+    let targets = [(root, world.reserve_entity()), (child, world.reserve_entity())]
+        .into_iter()
+        .collect();
     let result = instantiate_node_file_with_sources(
         &mut world,
         &registry,
@@ -103,15 +91,10 @@ fn native_reference_metadata_remaps_reusable_node_targets() {
     let root_entity = result.source_entities[&root];
     let child_entity = result.source_entities[&child];
     let expected = world.get_entity_id(child_entity).unwrap().to_string();
-    let pending = world
-        .get_component::<PendingScriptFields>(root_entity)
-        .unwrap();
+    let pending = world.get_component::<PendingScriptFields>(root_entity).unwrap();
     let fields = acacia_binary::binary_value::decode_table(&pending.scripts[SCRIPT_NAME]).unwrap();
     assert_eq!(fields["target"].as_str(), Some(expected.as_str()));
-    assert_eq!(
-        fields["asset"].as_str(),
-        Some(ASSET_ID.to_string().as_str())
-    );
+    assert_eq!(fields["asset"].as_str(), Some(ASSET_ID.to_string().as_str()));
 }
 
 #[test]

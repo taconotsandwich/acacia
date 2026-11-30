@@ -3,10 +3,7 @@ use super::*;
 fn left(id: WindowId, pointer: WindowPointerId, ends_press: bool) -> WindowEvent {
     WindowEvent {
         id,
-        kind: WindowEventKind::PointerLeft {
-            pointer,
-            ends_press,
-        },
+        kind: WindowEventKind::PointerLeft { pointer, ends_press },
     }
 }
 
@@ -135,10 +132,7 @@ fn leaving_that_ends_the_press_releases_every_button_outside() {
     assert!(pointer.buttons().is_empty());
     assert_eq!(
         button_edges(frame, WindowPointerId::MOUSE),
-        vec![
-            (WindowMouseButton::Left, false),
-            (WindowMouseButton::Right, false)
-        ]
+        vec![(WindowMouseButton::Left, false), (WindowMouseButton::Right, false)]
     );
     assert!(
         pointer
@@ -223,10 +217,7 @@ fn a_press_that_ended_leaves_nothing_behind_for_the_next_one() {
 
 #[test]
 fn leaving_one_window_leaves_the_pointer_on_another_inside() {
-    let mut frames = frames_with(&[
-        moved(PRIMARY_WINDOW_ID, 10.0, 20.0),
-        moved(SECONDARY, 30.0, 40.0),
-    ]);
+    let mut frames = frames_with(&[moved(PRIMARY_WINDOW_ID, 10.0, 20.0), moved(SECONDARY, 30.0, 40.0)]);
 
     frames.ingest(&left(PRIMARY_WINDOW_ID, WindowPointerId::MOUSE, false));
     assert!(mouse(&frames, PRIMARY_WINDOW_ID).is_outside());
@@ -248,12 +239,7 @@ fn leaving_a_window_the_pointer_was_never_reported_on_changes_nothing() {
 
 #[test]
 fn a_wheel_line_carries_sixty_logical_pixels_at_any_scale() {
-    let frames = frames_with(&[wheel_in(
-        PRIMARY_WINDOW_ID,
-        WindowWheelUnit::Lines,
-        0.5,
-        -2.0,
-    )]);
+    let frames = frames_with(&[wheel_in(PRIMARY_WINDOW_ID, WindowWheelUnit::Lines, 0.5, -2.0)]);
     let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
     assert_eq!(frame.wheel(), [0.5, -2.0]);
     assert_eq!(frame.wheel_travel(1.0), [30.0, -120.0]);
@@ -262,12 +248,7 @@ fn a_wheel_line_carries_sixty_logical_pixels_at_any_scale() {
 
 #[test]
 fn a_wheel_pixel_is_the_physical_pixel_it_was_reported_as() {
-    let frames = frames_with(&[wheel_in(
-        PRIMARY_WINDOW_ID,
-        WindowWheelUnit::Pixels,
-        -30.0,
-        120.0,
-    )]);
+    let frames = frames_with(&[wheel_in(PRIMARY_WINDOW_ID, WindowWheelUnit::Pixels, -30.0, 120.0)]);
     let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
     assert_eq!(frame.wheel_travel(1.0), [-30.0, 120.0]);
     assert_eq!(frame.wheel_travel(2.0), [-15.0, 60.0]);
@@ -297,14 +278,8 @@ fn a_driven_wheel_counts_in_the_unit_it_names() {
         phase: WindowWheelPhase::Moved,
         delta,
     };
-    frames.drive_wheel(
-        PRIMARY_WINDOW_ID,
-        wheel(WindowWheelUnit::Pixels, [0.0, -60.0]),
-    );
-    frames.drive_wheel(
-        PRIMARY_WINDOW_ID,
-        wheel(WindowWheelUnit::Lines, [0.0, -1.0]),
-    );
+    frames.drive_wheel(PRIMARY_WINDOW_ID, wheel(WindowWheelUnit::Pixels, [0.0, -60.0]));
+    frames.drive_wheel(PRIMARY_WINDOW_ID, wheel(WindowWheelUnit::Lines, [0.0, -1.0]));
     let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
     assert_eq!(frame.wheel_travel(1.0), [0.0, -120.0]);
 }
@@ -313,25 +288,10 @@ fn a_driven_wheel_counts_in_the_unit_it_names() {
 fn a_frame_keeps_every_wheel_report_in_order_with_its_phase() {
     use WindowWheelPhase::{Ended, Moved, Started};
     let mut frames = frames_with(&[
-        phased_wheel(
-            PRIMARY_WINDOW_ID,
-            WindowWheelUnit::Pixels,
-            Started,
-            [0.0, 0.0],
-        ),
-        phased_wheel(
-            PRIMARY_WINDOW_ID,
-            WindowWheelUnit::Pixels,
-            Moved,
-            [0.0, -24.0],
-        ),
+        phased_wheel(PRIMARY_WINDOW_ID, WindowWheelUnit::Pixels, Started, [0.0, 0.0]),
+        phased_wheel(PRIMARY_WINDOW_ID, WindowWheelUnit::Pixels, Moved, [0.0, -24.0]),
         phased_wheel(PRIMARY_WINDOW_ID, WindowWheelUnit::Lines, Moved, [0.0, 1.0]),
-        phased_wheel(
-            PRIMARY_WINDOW_ID,
-            WindowWheelUnit::Pixels,
-            Ended,
-            [0.0, 0.0],
-        ),
+        phased_wheel(PRIMARY_WINDOW_ID, WindowWheelUnit::Pixels, Ended, [0.0, 0.0]),
     ]);
     let wheels = mouse(&frames, PRIMARY_WINDOW_ID).wheels().to_vec();
     assert_eq!(
@@ -340,10 +300,7 @@ fn a_frame_keeps_every_wheel_report_in_order_with_its_phase() {
     );
     assert_eq!(wheels[1].travel(2.0), [0.0, -12.0]);
     assert_eq!(wheels[2].travel(2.0), [0.0, 60.0]);
-    assert_eq!(
-        mouse(&frames, PRIMARY_WINDOW_ID).wheel_travel(2.0),
-        [0.0, 48.0]
-    );
+    assert_eq!(mouse(&frames, PRIMARY_WINDOW_ID).wheel_travel(2.0), [0.0, 48.0]);
 
     frames.begin_frame();
     assert!(mouse(&frames, PRIMARY_WINDOW_ID).wheels().is_empty());

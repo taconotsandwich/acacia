@@ -9,9 +9,7 @@ use acacia::material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia::mathematics::Uuid;
 use acacia::mesh::Mesh;
 use acacia::node::{NodeComponentRegistry, NodeDimension, NodePlugin, create_node, is_node_entity};
-use acacia::physics3d::{
-    Collider3D, ColliderProps3D, PhysicsPlugin3D, PhysicsWorld3D, Rigidbody3D,
-};
+use acacia::physics3d::{Collider3D, ColliderProps3D, PhysicsPlugin3D, PhysicsWorld3D, Rigidbody3D};
 use acacia::rendering::{RenderGraph, RenderPipeline};
 use acacia::rendering3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, RenderPlugin3D};
 // Authoring-only round-trip helpers: the facade surface has no `authoring`
@@ -31,11 +29,7 @@ fn install_core_plugins(app: &mut App) {
     app.add_plugin(AudioPlugin::without_output());
 }
 
-fn spawn_vertical_entity(
-    app: &mut App,
-    mesh_id: AssetId,
-    material_id: AssetId,
-) -> acacia::core::Entity {
+fn spawn_vertical_entity(app: &mut App, mesh_id: AssetId, material_id: AssetId) -> acacia::core::Entity {
     let entity = create_node(&mut app.world, NodeDimension::D3);
     app.world.assign_id(entity);
     app.world.add_component(
@@ -77,8 +71,7 @@ fn spawn_camera(app: &mut App) -> acacia::core::Entity {
     let camera = create_node(&mut app.world, NodeDimension::D3);
     app.world.assign_id(camera);
     app.world.add_component(camera, Camera3D::default());
-    app.world
-        .add_component(camera, DirectionalLight3D::default());
+    app.world.add_component(camera, DirectionalLight3D::default());
     app.world.add_component(camera, AudioListener3D::default());
     camera
 }
@@ -111,17 +104,9 @@ fn core_plugins_bootstrap_headless_scene_and_run_frame() {
         .expect("default ARP feature graph should validate");
     assert!(app.world.is_alive(renderable));
     assert!(app.world.is_alive(camera));
-    assert!(
-        app.world
-            .get_component::<MeshRenderer3D>(renderable)
-            .is_some()
-    );
+    assert!(app.world.get_component::<MeshRenderer3D>(renderable).is_some());
     assert!(app.world.get_component::<Rigidbody3D>(renderable).is_some());
-    assert!(
-        app.world
-            .get_component::<AudioSource3D>(renderable)
-            .is_some()
-    );
+    assert!(app.world.get_component::<AudioSource3D>(renderable).is_some());
     assert!(app.world.get_component::<Camera3D>(camera).is_some());
     assert!(app.world.resource::<InputResource>().frame >= 1);
 }
@@ -135,8 +120,7 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
     let material_id = AssetId::new();
     let entity = spawn_vertical_entity(&mut app, mesh_id, material_id);
     app.world.add_component(entity, Camera3D::default());
-    app.world
-        .add_component(entity, DirectionalLight3D::default());
+    app.world.add_component(entity, DirectionalLight3D::default());
     app.world.add_component(
         entity,
         AudioListener3D {
@@ -145,8 +129,8 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
         },
     );
 
-    let node_file = save_world_node(&app.world, Uuid::new_v4(), "Core Vertical", &[entity])
-        .expect("core node should save");
+    let node_file =
+        save_world_node(&app.world, Uuid::new_v4(), "Core Vertical", &[entity]).expect("core node should save");
     let toml = to_toml_string(&node_file).expect("core node should serialize");
 
     let mut loaded_app = App::new();
@@ -158,25 +142,10 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
 
     let loaded = result.root_entities[0];
     assert!(is_node_entity(&loaded_app.world, loaded));
-    assert!(
-        loaded_app
-            .world
-            .get_component::<LocalTransform3D>(loaded)
-            .is_some()
-    );
-    assert!(
-        loaded_app
-            .world
-            .get_component::<GlobalTransform3D>(loaded)
-            .is_some()
-    );
+    assert!(loaded_app.world.get_component::<LocalTransform3D>(loaded).is_some());
+    assert!(loaded_app.world.get_component::<GlobalTransform3D>(loaded).is_some());
     assert!(loaded_app.world.get_component::<Camera3D>(loaded).is_some());
-    assert!(
-        loaded_app
-            .world
-            .get_component::<DirectionalLight3D>(loaded)
-            .is_some()
-    );
+    assert!(loaded_app.world.get_component::<DirectionalLight3D>(loaded).is_some());
     let loaded_filter = loaded_app
         .world
         .get_component::<MeshFilter3D>(loaded)
@@ -189,36 +158,16 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
     assert_eq!(loaded_renderer.material.0, material_id);
     assert_eq!(loaded_renderer.sort_layer, 1);
     assert_eq!(loaded_renderer.sort_order, 2);
-    assert!(
-        loaded_app
-            .world
-            .get_component::<Collider3D>(loaded)
-            .is_some()
-    );
-    assert!(
-        loaded_app
-            .world
-            .get_component::<ColliderProps3D>(loaded)
-            .is_some()
-    );
-    assert!(
-        loaded_app
-            .world
-            .get_component::<Rigidbody3D>(loaded)
-            .is_some()
-    );
+    assert!(loaded_app.world.get_component::<Collider3D>(loaded).is_some());
+    assert!(loaded_app.world.get_component::<ColliderProps3D>(loaded).is_some());
+    assert!(loaded_app.world.get_component::<Rigidbody3D>(loaded).is_some());
     let loaded_audio = loaded_app
         .world
         .get_component::<AudioSource3D>(loaded)
         .expect("audio component should load");
     assert_eq!(loaded_audio.volume, 0.75);
     assert!(loaded_audio.loop_enabled);
-    assert!(
-        loaded_app
-            .world
-            .get_component::<AudioListener3D>(loaded)
-            .is_some()
-    );
+    assert!(loaded_app.world.get_component::<AudioListener3D>(loaded).is_some());
 }
 
 #[test]

@@ -80,10 +80,7 @@ fn root_is_excluded_even_when_hidden_or_named_for_pruning() -> io::Result<()> {
     let options = WalkOptions::default().skip_hidden().skip_dirs(&[".root"]);
     assert!(walk_with_budgets(&root, options)?.is_empty());
     write_file(&root.join("visible"), b"visible")?;
-    assert_eq!(
-        walk_with_budgets(&root, options)?,
-        vec![root.join("visible")]
-    );
+    assert_eq!(walk_with_budgets(&root, options)?, vec![root.join("visible")]);
     Ok(())
 }
 
@@ -94,10 +91,7 @@ fn file_roots_keep_read_dir_errors_even_with_missing_empty() -> io::Result<()> {
     write_file(&file, b"file")?;
     for root in [&file, &file.join("child"), &file.join("missing/child")] {
         let expected = fs::read_dir(root).unwrap_err();
-        for options in [
-            WalkOptions::default(),
-            WalkOptions::default().missing_dir_empty(),
-        ] {
+        for options in [WalkOptions::default(), WalkOptions::default().missing_dir_empty()] {
             let error = walk_with_budgets(root, options).unwrap_err();
             assert_eq!(error.kind(), expected.kind());
             assert_eq!(error.raw_os_error(), expected.raw_os_error());
@@ -150,12 +144,7 @@ fn ignore_files_are_collected_without_filtering_local_or_parent_entries() -> io:
 fn pruning_uses_exact_directory_names_at_every_depth() -> io::Result<()> {
     let temp = tempfile::tempdir()?;
     let root = temp.path();
-    for name in [
-        "skip/a",
-        "nested/skip/b",
-        "skip-more/c",
-        "nested/skip-more/d",
-    ] {
+    for name in ["skip/a", "nested/skip/b", "skip-more/c", "nested/skip-more/d"] {
         write_file(&root.join(name), b"file")?;
     }
     assert_eq!(
@@ -211,18 +200,11 @@ fn symlink_roots_follow_read_dir_for_every_policy() -> io::Result<()> {
     symlink("target/nested/file", temp.path().join("file-link"))?;
     symlink("missing", temp.path().join("dangling"))?;
     symlink("loop", temp.path().join("loop"))?;
-    for policy in [
-        SymlinkPolicy::AsFile,
-        SymlinkPolicy::Skip,
-        SymlinkPolicy::Reject,
-    ] {
+    for policy in [SymlinkPolicy::AsFile, SymlinkPolicy::Skip, SymlinkPolicy::Reject] {
         let options = WalkOptions::default().symlinks(policy);
         let root = temp.path().join("root");
         assert!(fs::read_dir(&root).is_ok());
-        assert_eq!(
-            walk_with_budgets(&root, options)?,
-            vec![root.join("nested/file")]
-        );
+        assert_eq!(walk_with_budgets(&root, options)?, vec![root.join("nested/file")]);
         for name in ["file-link", "dangling", "loop"] {
             let root = temp.path().join(name);
             let expected = fs::read_dir(&root).unwrap_err();
@@ -259,10 +241,7 @@ fn dangling_links_obey_policy_and_hidden_or_pruned_subtrees_are_skipped() -> io:
     assert!(walk_with_budgets(root, options.symlinks(SymlinkPolicy::Skip))?.is_empty());
     let error = walk_with_budgets(root, options.symlinks(SymlinkPolicy::Reject)).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::InvalidData);
-    assert_eq!(
-        error.to_string(),
-        format!("noncanonical symlink `{}`", link.display())
-    );
+    assert_eq!(error.to_string(), format!("noncanonical symlink `{}`", link.display()));
     Ok(())
 }
 
@@ -296,10 +275,7 @@ fn non_regular_entries_are_collected() -> io::Result<()> {
     let temp = tempfile::tempdir_in("/tmp")?;
     let socket = temp.path().join("socket");
     let _listener = UnixListener::bind(&socket)?;
-    assert_eq!(
-        walk_with_budgets(temp.path(), WalkOptions::default())?,
-        vec![socket]
-    );
+    assert_eq!(walk_with_budgets(temp.path(), WalkOptions::default())?, vec![socket]);
     Ok(())
 }
 

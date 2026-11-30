@@ -20,14 +20,8 @@ impl Transform {
     /// apart, which is where CSS steps from one to the other instead.
     pub fn interpolate(self, to: Self, progress: f32) -> Option<Self> {
         match (self.affine(), to.affine()) {
-            (Some(from), Some(to)) => {
-                Some(Planar::of(from).toward(Planar::of(to), progress).compose())
-            }
-            _ => Some(
-                Spatial::of(self)?
-                    .toward(Spatial::of(to)?, progress)
-                    .compose(),
-            ),
+            (Some(from), Some(to)) => Some(Planar::of(from).toward(Planar::of(to), progress).compose()),
+            _ => Some(Spatial::of(self)?.toward(Spatial::of(to)?, progress).compose()),
         }
     }
 }
@@ -91,8 +85,7 @@ impl Planar {
         let (mut from, mut to) = (self, to);
         // An x flipped one way and a y flipped the other are both a half turn
         // with no flip at all, which is the one to turn through.
-        if (from.scale[0] < 0.0 && to.scale[1] < 0.0) || (from.scale[1] < 0.0 && to.scale[0] < 0.0)
-        {
+        if (from.scale[0] < 0.0 && to.scale[1] < 0.0) || (from.scale[1] < 0.0 && to.scale[0] < 0.0) {
             from.scale = from.scale.map(|value| -value);
             from.angle += if from.angle < 0.0 { PI } else { -PI };
         }
@@ -153,11 +146,7 @@ fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
 
 /// `a` with `amount` of `b` taken off it.
 fn minus(a: [f32; 3], b: [f32; 3], amount: f32) -> [f32; 3] {
-    [
-        a[0] - b[0] * amount,
-        a[1] - b[1] * amount,
-        a[2] - b[2] * amount,
-    ]
+    [a[0] - b[0] * amount, a[1] - b[1] * amount, a[2] - b[2] * amount]
 }
 
 impl Spatial {

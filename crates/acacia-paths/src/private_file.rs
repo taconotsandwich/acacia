@@ -42,9 +42,9 @@ mod windows {
     use windows_sys::Win32::Foundation::{ERROR_SUCCESS, GENERIC_WRITE, HANDLE};
     use windows_sys::Win32::Security::Authorization::{SE_FILE_OBJECT, SetSecurityInfo};
     use windows_sys::Win32::Security::{
-        ACCESS_ALLOWED_ACE, ACL, ACL_REVISION, AddAccessAllowedAce, DACL_SECURITY_INFORMATION,
-        GetLengthSid, GetTokenInformation, InitializeAcl, PROTECTED_DACL_SECURITY_INFORMATION,
-        PSID, TOKEN_QUERY, TOKEN_USER, TokenUser,
+        ACCESS_ALLOWED_ACE, ACL, ACL_REVISION, AddAccessAllowedAce, DACL_SECURITY_INFORMATION, GetLengthSid,
+        GetTokenInformation, InitializeAcl, PROTECTED_DACL_SECURITY_INFORMATION, PSID, TOKEN_QUERY, TOKEN_USER,
+        TokenUser,
     };
     use windows_sys::Win32::Storage::FileSystem::{FILE_ALL_ACCESS, WRITE_DAC};
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
@@ -73,15 +73,7 @@ mod windows {
             let mut length = 0;
             // SAFETY: `token` is open with TOKEN_QUERY access; a null buffer
             // of length 0 only asks for the length, written to `length`.
-            unsafe {
-                GetTokenInformation(
-                    token.as_raw_handle(),
-                    TokenUser,
-                    std::ptr::null_mut(),
-                    0,
-                    &mut length,
-                )
-            };
+            unsafe { GetTokenInformation(token.as_raw_handle(), TokenUser, std::ptr::null_mut(), 0, &mut length) };
             let mut token_user = vec![0_u64; (length as usize).div_ceil(size_of::<u64>())];
             // SAFETY: `token` is open with TOKEN_QUERY access, and
             // `token_user` is writable for at least `length` bytes and
@@ -118,8 +110,7 @@ mod windows {
         let sid_length = unsafe { GetLengthSid(user.sid()) } as usize;
         // One ACE, whose SID takes the place of its `SidStart` field, in a
         // buffer of whole DWORDs as an ACL has to be.
-        let words = (size_of::<ACL>() + size_of::<ACCESS_ALLOWED_ACE>() - size_of::<u32>()
-            + sid_length)
+        let words = (size_of::<ACL>() + size_of::<ACCESS_ALLOWED_ACE>() - size_of::<u32>() + sid_length)
             .div_ceil(size_of::<u32>());
         let mut buffer = vec![0_u32; words];
         let acl = buffer.as_mut_ptr().cast::<ACL>();

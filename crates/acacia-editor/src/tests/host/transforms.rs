@@ -11,16 +11,12 @@ fn host_get_transform_2d_node_returns_planar_values() {
     let set = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.SetTransform2D")
             .with_argument("node", node_id.clone().into())
-            .with_argument(
-                "transform",
-                transform_2d_argument([3.0, 4.0], 1.25, [2.0, 5.0]),
-            ),
+            .with_argument("transform", transform_2d_argument([3.0, 4.0], 1.25, [2.0, 5.0])),
     );
     assert!(set.is_success(), "set 2D transform: {set:?}");
 
     let got = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform2D")
-            .with_argument("node", node_id.into()),
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform2D").with_argument("node", node_id.into()),
     );
     let value = got.value.expect("2D node has a transform");
     assert_eq!(f64_vec(&value, "position"), vec![3.0, 4.0]);
@@ -39,15 +35,12 @@ fn host_get_transform_2d_general_node_errors() {
     let node_id = create_top_level_node(&mut host, "general");
 
     let got = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform2D")
-            .with_argument("node", node_id.into()),
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform2D").with_argument("node", node_id.into()),
     );
     let error = got.error.expect("general node has no transform");
     assert_eq!(error.kind, EditorHostErrorKind::State);
     assert!(
-        error
-            .message
-            .contains("a general node has no transform of any kind"),
+        error.message.contains("a general node has no transform of any kind"),
         "phrasing: {}",
         error.message
     );
@@ -66,10 +59,7 @@ fn host_set_transform_2d_node_writes_transform_2d_directly_and_is_undoable() {
     let set = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.SetTransform2D")
             .with_argument("node", node_id.clone().into())
-            .with_argument(
-                "transform",
-                transform_2d_argument([7.0, 8.0], 0.75, [3.0, 6.0]),
-            ),
+            .with_argument("transform", transform_2d_argument([7.0, 8.0], 0.75, [3.0, 6.0])),
     );
     assert!(set.is_success(), "set 2D transform: {set:?}");
 
@@ -116,17 +106,12 @@ fn host_set_transform_2d_general_node_errors_and_writes_nothing() {
     let set = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.SetTransform2D")
             .with_argument("node", node_id.clone().into())
-            .with_argument(
-                "transform",
-                transform_2d_argument([1.0, 2.0], 0.0, [1.0, 1.0]),
-            ),
+            .with_argument("transform", transform_2d_argument([1.0, 2.0], 0.0, [1.0, 1.0])),
     );
     let error = set.error.expect("general node rejects a transform");
     assert_eq!(error.kind, EditorHostErrorKind::State);
     assert!(
-        error
-            .message
-            .contains("a general node has no transform of any kind"),
+        error.message.contains("a general node has no transform of any kind"),
         "phrasing: {}",
         error.message
     );
@@ -162,16 +147,12 @@ fn host_set_then_get_transform_3d_round_trips() {
     let set = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.SetTransform3D")
             .with_argument("node", node_id.clone().into())
-            .with_argument(
-                "transform",
-                transform_3d_argument(position, rotation, scale),
-            ),
+            .with_argument("transform", transform_3d_argument(position, rotation, scale)),
     );
     assert!(set.is_success(), "set 3D transform: {set:?}");
 
     let got = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform3D")
-            .with_argument("node", node_id.into()),
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform3D").with_argument("node", node_id.into()),
     );
     let value = got.value.expect("3D node has a transform");
     for (got_component, expected) in f64_vec(&value, "position").into_iter().zip(position) {
@@ -208,10 +189,7 @@ fn host_transform_routes_reject_wrong_dimension() {
     let set_2d_on_3d = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.SetTransform2D")
             .with_argument("node", node_3d.into())
-            .with_argument(
-                "transform",
-                transform_2d_argument([1.0, 2.0], 0.0, [1.0, 1.0]),
-            ),
+            .with_argument("transform", transform_2d_argument([1.0, 2.0], 0.0, [1.0, 1.0])),
     );
     assert_eq!(
         set_2d_on_3d.error.expect("3D is not 2D").kind,
@@ -219,8 +197,7 @@ fn host_transform_routes_reject_wrong_dimension() {
     );
 
     let old_route = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform")
-            .with_argument("node", node_2d.into()),
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform").with_argument("node", node_2d.into()),
     );
     assert_eq!(
         old_route.error.expect("old route is removed").kind,
@@ -248,17 +225,11 @@ fn host_create_node_dimension_3d_under_general_parent_nests_under_it() {
     let response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
-            object([
-                ("parent", parent_id.clone().into()),
-                ("dimension", "3d".into()),
-            ]),
+            object([("parent", parent_id.clone().into()), ("dimension", "3d".into())]),
         ),
     );
 
-    assert!(
-        response.is_success(),
-        "3D under general parent: {response:?}"
-    );
+    assert!(response.is_success(), "3D under general parent: {response:?}");
     let node_id = response.value.unwrap().as_str().unwrap().to_string();
     let node = host
         .session
@@ -409,10 +380,7 @@ fn host_create_node_explicit_parent_nests_under_it() {
         ),
     );
 
-    assert!(
-        response.is_success(),
-        "explicit-parent create: {response:?}"
-    );
+    assert!(response.is_success(), "explicit-parent create: {response:?}");
     let node_id = response.value.unwrap().as_str().unwrap().to_string();
     let node = host
         .session
@@ -442,10 +410,7 @@ fn host_create_node_edge_failure_says_create_and_hides_transient_id() {
     let response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
-            object([
-                ("parent", parent_id.clone().into()),
-                ("dimension", "2d".into()),
-            ]),
+            object([("parent", parent_id.clone().into()), ("dimension", "2d".into())]),
         ),
     );
 

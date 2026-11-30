@@ -23,12 +23,7 @@ pub fn camera_pass_rect(
     };
     let (x, width) = axis(camera.x, camera.width, (native.0, native.2), target_width);
     let (y, height) = axis(camera.y, camera.height, (native.1, native.3), target_height);
-    (width > 0 && height > 0).then_some(CameraViewportPixels {
-        x,
-        y,
-        width,
-        height,
-    })
+    (width > 0 && height > 0).then_some(CameraViewportPixels { x, y, width, height })
 }
 
 #[cfg(test)]

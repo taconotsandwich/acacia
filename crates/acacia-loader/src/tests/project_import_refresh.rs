@@ -33,9 +33,7 @@ fn settle(server: &AssetServer, handle: &Handle<GameData>, expected: &str) {
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
         server.process_dependencies();
-        if !server.has_pending_import_refreshes()
-            && handle.get().is_some_and(|data| data.0 == expected)
-        {
+        if !server.has_pending_import_refreshes() && handle.get().is_some_and(|data| data.0 == expected) {
             return;
         }
         assert!(
@@ -70,18 +68,17 @@ fn replacing_imports_updates_shared_handles_and_retires_deleted_catalog_entries(
         mount(&mut server, project.path());
         settle(&server, &handle, value);
     }
-    assert!(server.drain_events().iter().any(
-        |event| matches!(event, crate::AssetEvent::Reloaded { id: reloaded } if *reloaded == id)
-    ));
+    assert!(
+        server
+            .drain_events()
+            .iter()
+            .any(|event| matches!(event, crate::AssetEvent::Reloaded { id: reloaded } if *reloaded == id))
+    );
 
     remove_output(project.path());
     mount(&mut server, project.path());
     assert!(!server.has_catalog_entry(id));
-    assert!(
-        server
-            .key_to_id("project://assets/game.acaciadata")
-            .is_none()
-    );
+    assert!(server.key_to_id("project://assets/game.acaciadata").is_none());
     assert!(server.fetch_raw_bytes(id).is_err());
     assert_eq!(handle.state(), HandleState::Missing);
     assert!(handle.get().is_none());

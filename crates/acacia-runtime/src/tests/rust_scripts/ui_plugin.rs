@@ -7,9 +7,8 @@ use acacia_ui_script::{
 };
 use {
     acacia_ui_api::{
-        UiActionModifiers, UiActionPayload, UiActionPayloadData, UiCommandError, UiElementId,
-        UiEventId, UiEventPhase, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
-        UiPointerType, UiUnitScalar,
+        UiActionModifiers, UiActionPayload, UiActionPayloadData, UiCommandError, UiElementId, UiEventId, UiEventPhase,
+        UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
     },
     acacia_ui_mount::{UiActionStream, UiDocumentStore},
 };
@@ -52,8 +51,7 @@ fn install_presentation_surface(app: &mut App) {
     app.add_resource(UiPresentationSnapshot::new());
     app.add_resource(UiScriptActionCursor::new());
     app.add_resource(UiScriptCommandResults::default());
-    app.world
-        .register_event::<acacia_ui_script::UiActionEvent>();
+    app.world.register_event::<acacia_ui_script::UiActionEvent>();
     app.add_exclusive_system(Phase::EarlyUpdate, ui_script_action_publish_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_script_command_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_script_snapshot_system);
@@ -99,8 +97,7 @@ fn a_linked_script_drives_the_presentation_surface() {
     script_fixture::script_ui_plugin_reset();
 
     install_presentation_surface(&mut app);
-    wire_native_rust_scripts(&mut app)
-        .expect("the plugin's UI names must resolve against the host's registries");
+    wire_native_rust_scripts(&mut app).expect("the plugin's UI names must resolve against the host's registries");
 
     PendingScriptFields::register(&mut app.world);
     author_on_new(&mut app, READER);

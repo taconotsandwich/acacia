@@ -13,10 +13,9 @@ use glam::Vec2;
 use std::mem::MaybeUninit;
 
 use super::types::{
-    COLLIDER_2D_CAPSULE_KEY, COLLIDER_2D_EDGE_KEY, COLLIDER_2D_POLYGON_KEY,
-    COLLIDER_2D_TYPE_CAPSULE, COLLIDER_2D_TYPE_EDGE, COLLIDER_2D_TYPE_POLYGON,
-    FfiCapsuleCollider2D, decode_vec2_list, defer_collider_2d_kind, encode_vec2_list,
-    pending_collider_2d_kind,
+    COLLIDER_2D_CAPSULE_KEY, COLLIDER_2D_EDGE_KEY, COLLIDER_2D_POLYGON_KEY, COLLIDER_2D_TYPE_CAPSULE,
+    COLLIDER_2D_TYPE_EDGE, COLLIDER_2D_TYPE_POLYGON, FfiCapsuleCollider2D, decode_vec2_list, defer_collider_2d_kind,
+    encode_vec2_list, pending_collider_2d_kind,
 };
 
 /// Writes as many `points` as fit into `out` as `(x, y)` pairs and returns how
@@ -32,10 +31,7 @@ fn write_pairs(out: &mut [MaybeUninit<[f32; 2]>], points: &[Vec2]) -> usize {
 /// is local Y. Returns `ComponentNotFound` if the collider is not a Capsule.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_capsule_collider_2d_get(
-    entity: FfiEntity,
-    out: Out<'_, FfiCapsuleCollider2D>,
-) -> StatusCode {
+pub extern "C" fn acacia_capsule_collider_2d_get(entity: FfiEntity, out: Out<'_, FfiCapsuleCollider2D>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -56,10 +52,7 @@ pub extern "C" fn acacia_capsule_collider_2d_get(
             return StatusCode::ComponentNotFound;
         }
         match world.get_component::<Collider2D>(e).as_deref() {
-            Some(Collider2D::Capsule {
-                half_height,
-                radius,
-            }) => {
+            Some(Collider2D::Capsule { half_height, radius }) => {
                 out.write(FfiCapsuleCollider2D {
                     half_height: *half_height,
                     radius: *radius,
@@ -87,10 +80,7 @@ pub extern "C" fn acacia_capsule_collider_2d_get(
 /// Replace the entity's `Collider2D` with `Capsule`. The capsule axis is local Y.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_capsule_collider_2d_set(
-    entity: FfiEntity,
-    data: In<'_, FfiCapsuleCollider2D>,
-) -> StatusCode {
+pub extern "C" fn acacia_capsule_collider_2d_set(entity: FfiEntity, data: In<'_, FfiCapsuleCollider2D>) -> StatusCode {
     let data = match required(data) {
         Ok(data) => data,
         Err(err) => return report("data", err),
@@ -167,11 +157,7 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_set(
     // SAFETY: C# passes `vertices_ptr` as `vertex_count` `(x, y)` pairs of f32,
     // which is the layout of `[f32; 2]`.
     let vertices = match unsafe { slice(vertices_ptr.cast::<[f32; 2]>(), vertex_count) } {
-        Ok(pairs) => pairs
-            .iter()
-            .copied()
-            .map(Vec2::from_array)
-            .collect::<Vec<_>>(),
+        Ok(pairs) => pairs.iter().copied().map(Vec2::from_array).collect::<Vec<_>>(),
         Err(err) => return report("vertices_ptr", err),
     };
     if script_commands::is_deferred() {
@@ -337,11 +323,7 @@ pub unsafe extern "C" fn acacia_edge_collider_2d_set_points(
     // SAFETY: C# passes `points_ptr` as `point_count` `(x, y)` pairs of f32,
     // which is the layout of `[f32; 2]`.
     let points = match unsafe { slice(points_ptr.cast::<[f32; 2]>(), point_count) } {
-        Ok(pairs) => pairs
-            .iter()
-            .copied()
-            .map(Vec2::from_array)
-            .collect::<Vec<_>>(),
+        Ok(pairs) => pairs.iter().copied().map(Vec2::from_array).collect::<Vec<_>>(),
         Err(err) => return report("points_ptr", err),
     };
     if !Collider2D::is_valid_edge(&points) {
@@ -393,10 +375,7 @@ pub unsafe extern "C" fn acacia_edge_collider_2d_set_points(
 /// If the collider is not an edge, writes 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_edge_collider_2d_get_point_count(
-    entity: FfiEntity,
-    out_count: Out<'_, i32>,
-) -> StatusCode {
+pub extern "C" fn acacia_edge_collider_2d_get_point_count(entity: FfiEntity, out_count: Out<'_, i32>) -> StatusCode {
     if out_count.is_null() {
         return report("out_count", ArgError::Null { len: None });
     }

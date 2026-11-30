@@ -98,22 +98,10 @@ fn screen_world_round_trip_center() {
         height: 600,
     };
     let ppu = PixelsPerUnit(100.0);
-    let world = screen_to_world(
-        &cam,
-        Vec2::new(5.0, 7.0),
-        Vec2::new(400.0, 300.0),
-        &screen,
-        &ppu,
-    );
+    let world = screen_to_world(&cam, Vec2::new(5.0, 7.0), Vec2::new(400.0, 300.0), &screen, &ppu);
     assert!(vec2_approx_eq(world, Vec2::new(5.0, 7.0)));
 
-    let screen_back = world_to_screen(
-        &cam,
-        Vec2::new(5.0, 7.0),
-        Vec2::new(5.0, 7.0),
-        &screen,
-        &ppu,
-    );
+    let screen_back = world_to_screen(&cam, Vec2::new(5.0, 7.0), Vec2::new(5.0, 7.0), &screen, &ppu);
     assert!(vec2_approx_eq(screen_back, Vec2::new(400.0, 300.0)));
 }
 

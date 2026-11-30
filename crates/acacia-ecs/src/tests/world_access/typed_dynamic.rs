@@ -54,10 +54,7 @@ fn dynamic_typed_rows_own_clone_and_drop_script_values() {
         assert_eq!(row.typed_mut::<ScriptValue>().unwrap().text, "original");
         drop(row);
         let mut row = cell.component_row_mut_by_id_unasserted(cloned, id).unwrap();
-        assert_eq!(
-            row.typed_mut::<ScriptValue>().unwrap().text,
-            "original clone"
-        );
+        assert_eq!(row.typed_mut::<ScriptValue>().unwrap().text, "original clone");
     }
     assert_eq!(drops.load(Ordering::SeqCst), 0);
     assert!(world.despawn(entity));
@@ -116,17 +113,11 @@ fn erased_projection_retains_the_exclusive_column_guard() {
 fn erased_projection_does_not_reinterpret_byte_storage() {
     let mut world = World::new();
     let id = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        id,
-        core::alloc::Layout::new::<u32>(),
-        None,
-        None,
-        "Bytes",
-    );
-    let entity = world.spawn();
     world
-        .add_component_by_id(entity, id, &7_u32.to_ne_bytes())
-        .unwrap();
+        .component_registry_mut()
+        .register_by_id(id, core::alloc::Layout::new::<u32>(), None, None, "Bytes");
+    let entity = world.spawn();
+    world.add_component_by_id(entity, id, &7_u32.to_ne_bytes()).unwrap();
     let cell = WorldAccess::from_world(&mut world);
     let mut row = cell.component_row_mut_by_id_unasserted(entity, id).unwrap();
     assert!(row.any_mut().is_none());

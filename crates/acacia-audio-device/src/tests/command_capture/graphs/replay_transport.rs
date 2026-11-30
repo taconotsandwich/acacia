@@ -8,39 +8,29 @@ fn command_capture_replay_keeps_grouped_graph_inputs_waiting_for_the_group() {
     let source = graph(0.5, "gain", 4);
     let mut renderer = run.audio.prepare_graph(&source).unwrap();
     let mut control = renderer.control.take().unwrap();
-    control
-        .send("gain", Some(GraphValue::Float(0.25)), 2)
-        .unwrap();
+    control.send("gain", Some(GraphValue::Float(0.25)), 2).unwrap();
     let ready = Arc::new(AtomicBool::new(false));
     let gate = Arc::new(
         acacia_audio_voice::voice::group::GroupStart::new(
-            vec![
-                acacia_audio_voice::voice::stream::manual::PrimingSignal::new(
-                    Arc::clone(&ready),
-                    None,
-                ),
-            ],
+            vec![acacia_audio_voice::voice::stream::manual::PrimingSignal::new(
+                Arc::clone(&ready),
+                None,
+            )],
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap(),
     );
     run.audio
-        .try_send(AudioCommand::PlayGroup(
-            acacia_audio_mixer::command::VoiceGroup {
-                _storage: acacia_audio_mixer::command::VoiceGroup::reserve(1, &run.audio.memory())
-                    .unwrap(),
-                commands: vec![Some(AudioCommand::PlaySourceGraph {
-                    voice_id: VoiceId(91),
-                    start: VoiceStart::default(),
-                    graph: acacia_audio_source_graph::runtime::replacement::GraphVoice::new(
-                        renderer,
-                    )
-                    .unwrap(),
-                })]
-                .into_boxed_slice(),
-                start: gate,
-            },
-        ))
+        .try_send(AudioCommand::PlayGroup(acacia_audio_mixer::command::VoiceGroup {
+            _storage: acacia_audio_mixer::command::VoiceGroup::reserve(1, &run.audio.memory()).unwrap(),
+            commands: vec![Some(AudioCommand::PlaySourceGraph {
+                voice_id: VoiceId(91),
+                start: VoiceStart::default(),
+                graph: acacia_audio_source_graph::runtime::replacement::GraphVoice::new(renderer).unwrap(),
+            })]
+            .into_boxed_slice(),
+            start: gate,
+        }))
         .unwrap();
     run.render(64);
     assert_eq!(capture.snapshot().status.queued_graph_inputs, 1);
@@ -102,10 +92,7 @@ fn command_capture_replay_uses_actual_graph_pcm_length_including_empty_clips() {
 fn command_capture_stop_keeps_graph_inputs_in_an_already_captured_callback() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let voice = run
-        .audio
-        .play(&graph(0.5, "gain", 4), &PlayOptions::default())
-        .unwrap();
+    let voice = run.audio.play(&graph(0.5, "gain", 4), &PlayOptions::default()).unwrap();
     run.render(8);
     let mut block = capture.snapshot().render_blocks[0];
     block.render_block = 1;

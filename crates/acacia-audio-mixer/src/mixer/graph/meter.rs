@@ -157,9 +157,7 @@ impl BusMeter {
 #[path = "../../tests/mixer/graph_meter.rs"]
 mod tests;
 pub trait BusMeterInternal: Sized {
-    fn new(
-        memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<std::sync::Arc<Self>, acacia_audio_core::AudioError>;
+    fn new(memory: &acacia_audio_core::AudioMemory) -> Result<std::sync::Arc<Self>, acacia_audio_core::AudioError>;
 
     fn exclusive_cost(&self) -> &acacia_audio_effects::cost::CostMeter;
     fn inclusive_cost(&self) -> &acacia_audio_effects::cost::CostMeter;
@@ -168,9 +166,7 @@ pub trait BusMeterInternal: Sized {
 }
 
 impl BusMeterInternal for BusMeter {
-    fn new(
-        memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<std::sync::Arc<Self>, acacia_audio_core::AudioError> {
+    fn new(memory: &acacia_audio_core::AudioMemory) -> Result<std::sync::Arc<Self>, acacia_audio_core::AudioError> {
         let storage = memory.reserve(
             acacia_audio_core::AudioMemoryCategory::Dsp,
             acacia_audio_core::memory::arc_storage_bytes::<Self>() as u64,

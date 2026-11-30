@@ -30,12 +30,7 @@ pub struct Evidence {
 }
 
 impl Evidence {
-    pub fn new(
-        root: PathBuf,
-        project: &std::path::Path,
-        id: &str,
-        update: bool,
-    ) -> Result<Self, String> {
+    pub fn new(root: PathBuf, project: &std::path::Path, id: &str, update: bool) -> Result<Self, String> {
         Self::with_store(root, project, id, update, Arc::new(FileEvidenceStore))
     }
 
@@ -49,11 +44,8 @@ impl Evidence {
         store
             .create_dir_all(&root)
             .map_err(|error| format!("create test artifact directory: {error}"))?;
-        let root = store
-            .canonicalize(&root)
-            .map_err(|error| error.to_string())?;
-        let snapshots =
-            snapshots::SnapshotStore::new(project, &root, id, update, Arc::clone(&store))?;
+        let root = store.canonicalize(&root).map_err(|error| error.to_string())?;
+        let snapshots = snapshots::SnapshotStore::new(project, &root, id, update, Arc::clone(&store))?;
         Ok(Self {
             root,
             observations: Vec::new(),
@@ -91,12 +83,7 @@ impl Evidence {
         self.captured.clock()
     }
 
-    pub fn accept(
-        &mut self,
-        command: TestCommand,
-        frame: u64,
-        fixed_tick: u64,
-    ) -> Result<(), String> {
+    pub fn accept(&mut self, command: TestCommand, frame: u64, fixed_tick: u64) -> Result<(), String> {
         match command {
             TestCommand::MatchSnapshot {
                 name,
@@ -104,10 +91,7 @@ impl Evidence {
                 tolerance,
                 source,
             } => {
-                if let Err(mut failure) =
-                    self.snapshots
-                        .compare(&name, &value, tolerance, &mut self.artifacts)
-                {
+                if let Err(mut failure) = self.snapshots.compare(&name, &value, tolerance, &mut self.artifacts) {
                     failure.frame = Some(frame);
                     failure.fixed_tick = Some(fixed_tick);
                     failure.source = source;
@@ -137,8 +121,7 @@ impl Evidence {
                 self.store
                     .write(&destination, &bytes)
                     .map_err(|error| host_error(format!("copy test artifact: {error}")))?;
-                self.artifacts
-                    .push(destination.to_string_lossy().into_owned());
+                self.artifacts.push(destination.to_string_lossy().into_owned());
             }
             TestCommand::ReleaseAll => {}
             _ => return Err("runtime command cannot execute after the host has stopped".into()),
@@ -152,9 +135,7 @@ impl Evidence {
             || name == "logs.json"
             || path.starts_with("snapshots")
             || path.starts_with("images")
-            || path
-                .components()
-                .any(|part| !matches!(part, Component::Normal(_)))
+            || path.components().any(|part| !matches!(part, Component::Normal(_)))
         {
             return Err(host_error(
                 "artifact names must be relative paths without parent components",
@@ -205,9 +186,7 @@ impl Evidence {
             if count != *expected {
                 failures.push(TestFailure::new(
                     FailureKind::Assertion,
-                    format!(
-                        "expected {expected} log entries containing {message:?}, observed {count}"
-                    ),
+                    format!("expected {expected} log entries containing {message:?}, observed {count}"),
                 ));
             }
         }

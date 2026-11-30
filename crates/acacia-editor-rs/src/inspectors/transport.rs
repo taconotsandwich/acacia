@@ -9,19 +9,15 @@ impl Inspectors {
     pub fn call(&self, operation: &str, arguments: &Value) -> Result<Value, String> {
         match operation {
             "componentHook" => {
-                let key = arguments["componentType"]
-                    .as_str()
-                    .ok_or("Missing component type")?;
+                let key = arguments["componentType"].as_str().ok_or("Missing component type")?;
                 let code = self.component(key)?;
                 catch_callback(|| code.run(arguments))
             }
-            "inspectorShow" => self.show(
-                serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?,
-            ),
+            "inspectorShow" => self.show(serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?),
             "inspectorFailures" => Ok(json!(std::mem::take(&mut *self.failures.borrow_mut()))),
             "inspectorOwns" => {
-                let target: GuiTarget = serde_json::from_value(arguments["owner"].clone())
-                    .map_err(|error| error.to_string())?;
+                let target: GuiTarget =
+                    serde_json::from_value(arguments["owner"].clone()).map_err(|error| error.to_string())?;
                 let GuiTarget::Inspector { section } = target else {
                     return Ok(json!(false));
                 };

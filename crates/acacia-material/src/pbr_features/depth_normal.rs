@@ -41,11 +41,7 @@ impl RenderFeature for DepthNormalPrepassFeature {
         ]
     }
 
-    fn warm(
-        &self,
-        world: &World,
-        path: acacia_render::feature::RenderingPath,
-    ) -> Result<(), String> {
+    fn warm(&self, world: &World, path: acacia_render::feature::RenderingPath) -> Result<(), String> {
         use crate::warmup::WarmPass;
         crate::warmup::warm_pass(world, WarmPass::Pbr(crate::PbrPass::DepthNormal), path)
     }
@@ -65,16 +61,9 @@ impl RenderFeature for DepthNormalPrepassFeature {
         graph.add_pass("depth_normal_prepass", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
             b.write_color("normal", acacia_gpu::api::TextureFormat::Rgba16Uint);
-            b.write_color(
-                "metallic_roughness",
-                acacia_gpu::api::TextureFormat::Rg16Uint,
-            );
+            b.write_color("metallic_roughness", acacia_gpu::api::TextureFormat::Rg16Uint);
             b.write_depth("depth", depth_format);
-            b.set_packed_color(
-                "normal",
-                "depth",
-                acacia_render::resource::PackedColorKind::Normal,
-            );
+            b.set_packed_color("normal", "depth", acacia_render::resource::PackedColorKind::Normal);
             b.set_packed_color(
                 "metallic_roughness",
                 "depth",
@@ -95,8 +84,7 @@ impl RenderFeature for DepthNormalPrepassFeature {
                 };
                 if draw_lists.gbuffer.is_empty() && draw_lists.forward_pbr.is_empty() {
                     if let Some(attempt) = &ssr_attempt {
-                        attempt
-                            .producer_encoded(acacia_post::ssr_temporal::SsrProducer::DepthNormal);
+                        attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::DepthNormal);
                     }
                     return;
                 }

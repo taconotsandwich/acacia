@@ -24,10 +24,7 @@ impl AudioEvents {
                 .definition
                 .automation
                 .iter()
-                .filter(|curve| {
-                    curve.target
-                        == acacia_audio_mixer::event::automation::AutomationTarget::Transposition
-                })
+                .filter(|curve| curve.target == acacia_audio_mixer::event::automation::AutomationTarget::Transposition)
                 .map(|curve| f64::from(self.evaluate_automation(instance, curve)))
                 .sum::<f64>();
         TimeStretchOptions {
@@ -40,19 +37,13 @@ impl AudioEvents {
     /// Update independent tempo and musical transposition for current and
     /// future voices. Updates retry when the render command queue is full.
     /// Choose quality before starting; it cannot change while an event runs.
-    pub fn set_time_stretch(
-        &mut self,
-        id: AudioEventId,
-        options: TimeStretchOptions,
-    ) -> Result<(), AudioError> {
+    pub fn set_time_stretch(&mut self, id: AudioEventId, options: TimeStretchOptions) -> Result<(), AudioError> {
         let instance = self.instance_mut(id)?;
         validate(&instance.definition.instrument, options)?;
         if options.quality != instance.time_stretch.quality
             && !matches!(instance.state, EventState::Created | EventState::Stopped)
         {
-            return Err(invalid(
-                "event processing quality cannot change while running",
-            ));
+            return Err(invalid("event processing quality cannot change while running"));
         }
         instance.time_stretch = options;
         Ok(())
@@ -63,11 +54,7 @@ impl AudioEvents {
         self.set_time_stretch(id, TimeStretchOptions { tempo, ..options })
     }
 
-    pub fn set_transpose_semitones(
-        &mut self,
-        id: AudioEventId,
-        transpose_semitones: f32,
-    ) -> Result<(), AudioError> {
+    pub fn set_transpose_semitones(&mut self, id: AudioEventId, transpose_semitones: f32) -> Result<(), AudioError> {
         let options = self.instance_mut(id)?.time_stretch;
         self.set_time_stretch(
             id,

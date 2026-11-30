@@ -14,12 +14,7 @@ fn bounded(value: Value, max_bytes: usize, spill: Spill) -> Value {
     )
 }
 
-pub(super) fn bounded_to(
-    mut value: Value,
-    max_bytes: usize,
-    total_bytes: usize,
-    spill: Spill,
-) -> Value {
+pub(super) fn bounded_to(mut value: Value, max_bytes: usize, total_bytes: usize, spill: Spill) -> Value {
     let mut images = Vec::new();
     let mut remaining = total_bytes
         .saturating_sub(256)
@@ -30,9 +25,7 @@ pub(super) fn bounded_to(
     } else {
         json!(images).to_string().len() + 16
     };
-    let max_bytes = max_bytes
-        .min(total_bytes.saturating_sub(image_bytes))
-        .max(128);
+    let max_bytes = max_bytes.min(total_bytes.saturating_sub(image_bytes)).max(128);
     let encoded = value.to_string();
     if encoded.len() > max_bytes {
         // A JSON-escaped character takes at most six bytes per input byte.

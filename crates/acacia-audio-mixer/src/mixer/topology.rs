@@ -50,11 +50,10 @@ where
                 || send.target as usize >= self.routes.len()
                 || !send.level.is_finite()
                 || send.level < 0.0
-                || sends[..index].iter().flatten().any(|other| {
-                    other.source == send.source
-                        && other.target == send.target
-                        && other.tap == send.tap
-                })
+                || sends[..index]
+                    .iter()
+                    .flatten()
+                    .any(|other| other.source == send.source && other.target == send.target && other.tap == send.tap)
             {
                 return Err(invalid("invalid or duplicate recorded send"));
             }
@@ -120,9 +119,7 @@ where
         let mut visited = 0_u64;
         let mut order = [0_u16; MAX_BUSES];
         for slot in &mut order[..self.routes.len()] {
-            let Some(index) =
-                (0..self.routes.len()).find(|i| visited & (1_u64 << i) == 0 && indegree[*i] == 0)
-            else {
+            let Some(index) = (0..self.routes.len()).find(|i| visited & (1_u64 << i) == 0 && indegree[*i] == 0) else {
                 return false;
             };
             *slot = index as u16;
@@ -148,9 +145,7 @@ where
             return false;
         }
         let existing = self.sends.iter().position(|s| {
-            s.is_some_and(|s| {
-                s.source as usize == source && s.target as usize == target && s.tap == tap
-            })
+            s.is_some_and(|s| s.source as usize == source && s.target as usize == target && s.tap == tap)
         });
         if level == 0.0 && existing.is_none() {
             return true;
@@ -231,10 +226,8 @@ where
     fn send_index(&self, source: BusId, target: BusId, tap: SendTap) -> Option<usize> {
         let source = self.index(source)? as u16;
         let target = self.index(target)? as u16;
-        self.sends.iter().position(|send| {
-            send.is_some_and(|send| {
-                send.source == source && send.target == target && send.tap == tap
-            })
-        })
+        self.sends
+            .iter()
+            .position(|send| send.is_some_and(|send| send.source == source && send.target == target && send.tap == tap))
     }
 }

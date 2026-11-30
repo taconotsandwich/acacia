@@ -51,11 +51,7 @@ impl Default for TreeAction {
     }
 }
 
-tree_object!(
-    TreeAction,
-    "Acacia.Engine.Tests.TreeAction",
-    [damageType, name, power]
-);
+tree_object!(TreeAction, "Acacia.Engine.Tests.TreeAction", [damageType, name, power]);
 
 /// The managed `TreeStats` struct.
 #[derive(Clone, Copy, Debug, PartialEq)]

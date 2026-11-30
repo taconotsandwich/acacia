@@ -19,29 +19,16 @@ impl AudioEvents {
         mixer: &mut AudioMixer,
         beat: &mut BeatClock,
         mut resolve_clip: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
-        mut resolve_event: impl FnMut(
-            &str,
-        ) -> Result<
-            Handle<acacia_audio_event_model::AudioEventDefinition>,
-            AudioError,
-        >,
+        mut resolve_event: impl FnMut(&str) -> Result<Handle<acacia_audio_event_model::AudioEventDefinition>, AudioError>,
         mut resolve_snapshot: impl FnMut(
             &str,
-        ) -> Result<
-            Handle<acacia_audio_mixer::event::snapshot::SnapshotData>,
-            AudioError,
-        >,
+        )
+            -> Result<Handle<acacia_audio_mixer::event::snapshot::SnapshotData>, AudioError>,
     ) {
         let banks = audio.banks().clone();
-        let mut resolve_clip =
-            |path: &str| banks.resolve(path).unwrap_or_else(|| resolve_clip(path));
-        let mut resolve_event =
-            |path: &str| banks.resolve(path).unwrap_or_else(|| resolve_event(path));
-        let mut resolve_snapshot = |path: &str| {
-            banks
-                .resolve(path)
-                .unwrap_or_else(|| resolve_snapshot(path))
-        };
+        let mut resolve_clip = |path: &str| banks.resolve(path).unwrap_or_else(|| resolve_clip(path));
+        let mut resolve_event = |path: &str| banks.resolve(path).unwrap_or_else(|| resolve_event(path));
+        let mut resolve_snapshot = |path: &str| banks.resolve(path).unwrap_or_else(|| resolve_snapshot(path));
         assert!(
             self.concurrency.is_same(audio.concurrency_internal()),
             "AudioEvents must update with its owning AudioState"
@@ -127,18 +114,14 @@ impl AudioEvents {
             self.updating += 1;
             let result = self.tick_instance(id, &mut instance, &mut tick);
             if let Err(error) = result
-                && !matches!(
-                    error,
-                    AudioError::CommandQueueFull | AudioError::NoVoiceSlot
-                )
+                && !matches!(error, AudioError::CommandQueueFull | AudioError::NoVoiceSlot)
             {
                 if let Some(observation) = instance
                     .last_transition
                     .as_mut()
                     .filter(|observation| observation.progress.is_none())
                 {
-                    observation.status.phase =
-                        acacia_audio_mixer::event::transition_status::TransitionPhase::Rejected;
+                    observation.status.phase = acacia_audio_mixer::event::transition_status::TransitionPhase::Rejected;
                 }
                 instance.error = Some(error.to_string());
                 instance.state = EventState::Stopping;
@@ -176,9 +159,7 @@ impl AudioEvents {
         {
             let mut concurrency = self.concurrency.lock();
             concurrency.members.remove(&ConcurrencyPlayback::Event(id));
-            concurrency
-                .forced_stops
-                .remove(&ConcurrencyPlayback::Event(id));
+            concurrency.forced_stops.remove(&ConcurrencyPlayback::Event(id));
         }
         instance.state = EventState::Stopped;
         if let Some(observation) = instance
@@ -191,11 +172,8 @@ impl AudioEvents {
                 .as_ref()
                 .and_then(|request| request.at.as_ref())
                 .map(acacia_audio_clock::ScheduledTime::dsp_sample);
-            if observation.status.phase
-                == acacia_audio_mixer::event::transition_status::TransitionPhase::Preparing
-            {
-                observation.status.phase =
-                    acacia_audio_mixer::event::transition_status::TransitionPhase::Cancelled;
+            if observation.status.phase == acacia_audio_mixer::event::transition_status::TransitionPhase::Preparing {
+                observation.status.phase = acacia_audio_mixer::event::transition_status::TransitionPhase::Cancelled;
             }
         }
         instance.transition = None;
@@ -240,8 +218,7 @@ impl AudioEvents {
                 self.notices.push(AudioNotice::Marker {
                     event: id,
                     marker: index as u32,
-                    dsp_sample: sample
-                        .saturating_sub(((instance.timeline - position) * rate).round() as u64),
+                    dsp_sample: sample.saturating_sub(((instance.timeline - position) * rate).round() as u64),
                 });
             }
         }
@@ -274,9 +251,7 @@ pub(super) fn offset_placement(
         }
         #[cfg(feature = "dimension-2d")]
         acacia_audio_mixer::state::options::Placement::At2D(position) => {
-            acacia_audio_mixer::state::options::Placement::At2D(
-                position + glam::Vec2::new(offset.x, offset.z),
-            )
+            acacia_audio_mixer::state::options::Placement::At2D(position + glam::Vec2::new(offset.x, offset.z))
         }
         #[cfg(feature = "dimension-3d")]
         acacia_audio_mixer::state::options::Placement::Attached3D(entity) => position.map_or(

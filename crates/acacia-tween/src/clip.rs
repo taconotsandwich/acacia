@@ -102,8 +102,7 @@ impl ClipContent {
 pub(crate) struct ClipNode {
     pub content: ClipContent,
     pub settings: TweenSettings,
-    pub prepared:
-        std::sync::OnceLock<Result<Arc<crate::runtime::definition::PreparedClip>, TweenError>>,
+    pub prepared: std::sync::OnceLock<Result<Arc<crate::runtime::definition::PreparedClip>, TweenError>>,
 }
 
 /// Immutable, reusable animation description. Construction neither captures
@@ -119,9 +118,7 @@ impl TweenClip {
         self.prepared().map(|_| ())
     }
 
-    pub(crate) fn prepared(
-        &self,
-    ) -> Result<&Arc<crate::runtime::definition::PreparedClip>, TweenError> {
+    pub(crate) fn prepared(&self) -> Result<&Arc<crate::runtime::definition::PreparedClip>, TweenError> {
         self.node
             .prepared
             .get_or_init(|| crate::runtime::definition::PreparedClip::compile(self))
@@ -155,10 +152,7 @@ impl TweenClip {
         duration: f64,
         settings: TweenSettings,
     ) -> Result<Self, TweenError> {
-        let from = from
-            .into_value()
-            .validated()
-            .ok_or(TweenError::InvalidValue)?;
+        let from = from.into_value().validated().ok_or(TweenError::InvalidValue)?;
         Self::animation(target, Some(from), to, duration, settings)
     }
 
@@ -175,10 +169,7 @@ impl TweenClip {
 
     pub fn delay(duration: f64) -> Result<Self, TweenError> {
         validate_time(duration)?;
-        Ok(Self::new(
-            ClipContent::Delay(duration),
-            TweenSettings::default(),
-        ))
+        Ok(Self::new(ClipContent::Delay(duration), TweenSettings::default()))
     }
 
     pub fn callback(callback: impl Fn(&mut World) + Send + Sync + 'static) -> Self {

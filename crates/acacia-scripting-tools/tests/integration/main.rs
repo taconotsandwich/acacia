@@ -66,16 +66,13 @@ fn an_unknown_operation_is_an_invalid_request() {
 #[test]
 fn answers_round_trip_the_shared_messages() {
     let fixture = fixture();
-    let invocations: Vec<AgenticInvocation> =
-        serde_json::from_value(fixture["invocations"].clone()).unwrap();
+    let invocations: Vec<AgenticInvocation> = serde_json::from_value(fixture["invocations"].clone()).unwrap();
     assert_eq!(
         invocations,
         [
             AgenticInvocation::Pending,
             AgenticInvocation::Complete {
-                outcome: AgenticOutcome::Success {
-                    value: json!("kept")
-                },
+                outcome: AgenticOutcome::Success { value: json!("kept") },
             },
             AgenticInvocation::Complete {
                 outcome: AgenticOutcome::Failure {
@@ -84,26 +81,16 @@ fn answers_round_trip_the_shared_messages() {
             },
             AgenticInvocation::Complete {
                 outcome: AgenticOutcome::Failure {
-                    error: AgenticError::new(
-                        "abandoned",
-                        "The invocation ignored cancellation and was abandoned"
-                    ),
+                    error: AgenticError::new("abandoned", "The invocation ignored cancellation and was abandoned"),
                 },
             },
         ]
     );
-    assert_eq!(
-        serde_json::to_value(&invocations).unwrap(),
-        fixture["invocations"]
-    );
+    assert_eq!(serde_json::to_value(&invocations).unwrap(), fixture["invocations"]);
 
-    let descriptors: Vec<AgenticToolDescriptor> =
-        serde_json::from_value(fixture["descriptors"].clone()).unwrap();
+    let descriptors: Vec<AgenticToolDescriptor> = serde_json::from_value(fixture["descriptors"].clone()).unwrap();
     assert_eq!(descriptors[0].kind, AgenticToolKind::Query);
-    assert_eq!(
-        serde_json::to_value(&descriptors).unwrap(),
-        fixture["descriptors"]
-    );
+    assert_eq!(serde_json::to_value(&descriptors).unwrap(), fixture["descriptors"]);
 }
 
 /// A language that answers in the wrong shape is reported, not trusted.

@@ -49,12 +49,7 @@ pub(super) fn measure(project_dir: &Path) -> Result<BundleMeasurement, String> {
         .iter()
         .find(|file| file.relative_path == executable)
         .map(|file| file.bytes)
-        .ok_or_else(|| {
-            format!(
-                "bundle has no regular executable {}",
-                app.join(&executable).display()
-            )
-        })?;
+        .ok_or_else(|| format!("bundle has no regular executable {}", app.join(&executable).display()))?;
     let target = host_target()?;
     let release_dir = project_dir.join("builds").join(&target).join("release");
     let shader = measure_shader_library(&release_dir.join("shaders.acsl"))?;
@@ -89,12 +84,8 @@ fn write_measurement_reports(
     shader: &ShaderLibraryMeasurement,
 ) -> Result<(PathBuf, PathBuf), String> {
     let report_dir = project_dir.join("measurements");
-    fs::create_dir_all(&report_dir).map_err(|error| {
-        format!(
-            "create bundle measurement directory {}: {error}",
-            report_dir.display()
-        )
-    })?;
+    fs::create_dir_all(&report_dir)
+        .map_err(|error| format!("create bundle measurement directory {}: {error}", report_dir.display()))?;
     let summary_path = report_dir.join("summary.tsv");
     let summary = format!(
         "metric\tvalue\n\
@@ -104,32 +95,22 @@ fn write_measurement_reports(
          shader-variants\t{}\n",
         shader.bytes, shader.variants
     );
-    fs::write(&summary_path, summary).map_err(|error| {
-        format!(
-            "write bundle measurement summary {}: {error}",
-            summary_path.display()
-        )
-    })?;
+    fs::write(&summary_path, summary)
+        .map_err(|error| format!("write bundle measurement summary {}: {error}", summary_path.display()))?;
     let bundle_files_path = report_dir.join("bundle-files.tsv");
     let mut inventory = String::from("path\tbytes\n");
     for file in files {
-        let path = file.relative_path.to_str().ok_or_else(|| {
-            format!(
-                "bundle file path is not UTF-8: {}",
-                file.relative_path.display()
-            )
-        })?;
+        let path = file
+            .relative_path
+            .to_str()
+            .ok_or_else(|| format!("bundle file path is not UTF-8: {}", file.relative_path.display()))?;
         inventory.push_str(path);
         inventory.push('\t');
         inventory.push_str(&file.bytes.to_string());
         inventory.push('\n');
     }
-    fs::write(&bundle_files_path, inventory).map_err(|error| {
-        format!(
-            "write bundle file inventory {}: {error}",
-            bundle_files_path.display()
-        )
-    })?;
+    fs::write(&bundle_files_path, inventory)
+        .map_err(|error| format!("write bundle file inventory {}: {error}", bundle_files_path.display()))?;
     Ok((summary_path, bundle_files_path))
 }
 
@@ -141,8 +122,7 @@ fn find_app_bundle(build_dir: &Path, name: &str) -> Result<PathBuf, String> {
         for entry in fs::read_dir(&directory)
             .map_err(|error| format!("read build directory {}: {error}", directory.display()))?
         {
-            let entry = entry
-                .map_err(|error| format!("read build entry in {}: {error}", directory.display()))?;
+            let entry = entry.map_err(|error| format!("read build entry in {}: {error}", directory.display()))?;
             let path = entry.path();
             if !entry
                 .file_type()
@@ -160,10 +140,7 @@ fn find_app_bundle(build_dir: &Path, name: &str) -> Result<PathBuf, String> {
     }
     match found.len() {
         1 => Ok(found.remove(0)),
-        0 => Err(format!(
-            "build produced no {bundle_name} under {}",
-            build_dir.display()
-        )),
+        0 => Err(format!("build produced no {bundle_name} under {}", build_dir.display())),
         _ => Err(format!(
             "build produced more than one {bundle_name} under {}: {found:?}",
             build_dir.display()
@@ -190,11 +167,7 @@ fn regular_files(root: &Path) -> Result<Vec<BundleFile>, String> {
                     relative_path: path
                         .strip_prefix(root)
                         .map_err(|error| {
-                            format!(
-                                "bundle entry {} is outside {}: {error}",
-                                path.display(),
-                                root.display()
-                            )
+                            format!("bundle entry {} is outside {}: {error}", path.display(), root.display())
                         })?
                         .to_path_buf(),
                     bytes: metadata.len(),
@@ -208,14 +181,9 @@ fn regular_files(root: &Path) -> Result<Vec<BundleFile>, String> {
 
 fn validate_rust_only_bundle(files: &[BundleFile]) -> Result<(), String> {
     for file in files {
-        let extension = file
-            .relative_path
-            .extension()
-            .and_then(|extension| extension.to_str());
+        let extension = file.relative_path.extension().and_then(|extension| extension.to_str());
         let is_dynamic_library = matches!(extension, Some("dylib" | "so" | "dll"));
-        let is_script_payload = file
-            .relative_path
-            .starts_with(Path::new("Contents/Resources/scripts"));
+        let is_script_payload = file.relative_path.starts_with(Path::new("Contents/Resources/scripts"));
         if is_dynamic_library || is_script_payload {
             return Err(format!(
                 "minimal Rust-only bundle contains an external runtime payload: {}",
@@ -227,8 +195,7 @@ fn validate_rust_only_bundle(files: &[BundleFile]) -> Result<(), String> {
 }
 
 fn measure_shader_library(path: &Path) -> Result<ShaderLibraryMeasurement, String> {
-    let encoded = fs::read(path)
-        .map_err(|error| format!("read baked shader library {}: {error}", path.display()))?;
+    let encoded = fs::read(path).map_err(|error| format!("read baked shader library {}: {error}", path.display()))?;
     let library = acacia_shader::ShaderLibrary::decode(&encoded)
         .map_err(|error| format!("decode baked shader library {}: {error}", path.display()))?;
     if library.is_empty() {
@@ -256,8 +223,8 @@ fn measure_shader_library(path: &Path) -> Result<ShaderLibraryMeasurement, Strin
             ));
         }
     }
-    let variants = u32::try_from(library.len())
-        .map_err(|_| "baked shader library variant count exceeds u32".to_string())?;
+    let variants =
+        u32::try_from(library.len()).map_err(|_| "baked shader library variant count exceeds u32".to_string())?;
     Ok(ShaderLibraryMeasurement {
         path: path.to_path_buf(),
         bytes: encoded.len() as u64,
@@ -265,11 +232,7 @@ fn measure_shader_library(path: &Path) -> Result<ShaderLibraryMeasurement, Strin
     })
 }
 
-fn verify_runtime_graph(
-    project_dir: &Path,
-    target: String,
-    release_dir: &Path,
-) -> Result<RuntimeGraphProof, String> {
+fn verify_runtime_graph(project_dir: &Path, target: String, release_dir: &Path) -> Result<RuntimeGraphProof, String> {
     let host_dir = release_dir.join("runtime-host");
     let manifest_path = host_dir.join("Cargo.toml");
     let manifest = fs::read_to_string(&manifest_path).map_err(|error| {
@@ -281,14 +244,7 @@ fn verify_runtime_graph(
     validate_runtime_host_manifest(&manifest)?;
     let output = Command::new("cargo")
         .current_dir(&host_dir)
-        .args([
-            "tree",
-            "--locked",
-            "--target",
-            &target,
-            "-e",
-            "normal,features",
-        ])
+        .args(["tree", "--locked", "--target", &target, "-e", "normal,features"])
         .output()
         .map_err(|error| format!("start cargo tree for generated runtime host: {error}"))?;
     if !output.status.success() {
@@ -302,19 +258,11 @@ fn verify_runtime_graph(
         .map_err(|error| format!("generated runtime cargo tree is not UTF-8: {error}"))?;
     validate_feature_tree(&tree)?;
     let report_dir = project_dir.join("measurements");
-    fs::create_dir_all(&report_dir).map_err(|error| {
-        format!(
-            "create bundle measurement directory {}: {error}",
-            report_dir.display()
-        )
-    })?;
+    fs::create_dir_all(&report_dir)
+        .map_err(|error| format!("create bundle measurement directory {}: {error}", report_dir.display()))?;
     let feature_tree_path = report_dir.join("runtime-feature-tree.txt");
-    fs::write(&feature_tree_path, tree).map_err(|error| {
-        format!(
-            "write runtime feature proof {}: {error}",
-            feature_tree_path.display()
-        )
-    })?;
+    fs::write(&feature_tree_path, tree)
+        .map_err(|error| format!("write runtime feature proof {}: {error}", feature_tree_path.display()))?;
     Ok(RuntimeGraphProof {
         host_dir,
         manifest_path,
@@ -329,13 +277,9 @@ fn host_target() -> Result<String, String> {
         .output()
         .map_err(|error| format!("start rustc --print host-tuple: {error}"))?;
     if !output.status.success() {
-        return Err(format!(
-            "rustc --print host-tuple failed with {}",
-            output.status
-        ));
+        return Err(format!("rustc --print host-tuple failed with {}", output.status));
     }
-    let target = String::from_utf8(output.stdout)
-        .map_err(|error| format!("rustc host tuple is not UTF-8: {error}"))?;
+    let target = String::from_utf8(output.stdout).map_err(|error| format!("rustc host tuple is not UTF-8: {error}"))?;
     let target = target.trim();
     if target.is_empty() {
         return Err("rustc returned an empty host tuple".to_string());
@@ -359,9 +303,7 @@ fn validate_runtime_host_manifest(text: &str) -> Result<(), String> {
         return Err("generated runtime host does not use release panic = \"unwind\"".to_string());
     }
     if release.contains_key("package") {
-        return Err(
-            "generated runtime host contains per-package release profile overrides".to_string(),
-        );
+        return Err("generated runtime host contains per-package release profile overrides".to_string());
     }
     Ok(())
 }
@@ -425,9 +367,7 @@ fn validate_feature_tree(tree: &str) -> Result<(), String> {
     ];
     for &required in REQUIRED {
         if !tree_mentions(tree, required) {
-            return Err(format!(
-                "minimal runtime feature graph is missing '{required}'"
-            ));
+            return Err(format!("minimal runtime feature graph is missing '{required}'"));
         }
     }
     for &forbidden in FORBIDDEN {

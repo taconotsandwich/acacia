@@ -40,12 +40,7 @@ impl TexturePool {
         }
     }
 
-    pub fn acquire(
-        &mut self,
-        textures: &mut TextureStore,
-        gpu: &GpuDevice,
-        desc: &TextureDescriptor,
-    ) -> TextureHandle {
+    pub fn acquire(&mut self, textures: &mut TextureStore, gpu: &GpuDevice, desc: &TextureDescriptor) -> TextureHandle {
         self.acquire_with_memory(textures, gpu, desc, MemoryIntent::GpuOnly)
     }
 
@@ -82,10 +77,10 @@ impl TexturePool {
 
     pub fn release(&mut self, handle: TextureHandle) {
         if let Some(key) = self.in_use.remove(&handle) {
-            self.available.entry(key).or_default().push(PoolEntry {
-                handle,
-                idle_frames: 0,
-            });
+            self.available
+                .entry(key)
+                .or_default()
+                .push(PoolEntry { handle, idle_frames: 0 });
         }
     }
 

@@ -25,9 +25,8 @@ impl PendingAssets {
             return Err(invalid("at most eight effects are supported"));
         }
         let names = preset.effects.iter().try_fold(0usize, |bytes, effect| {
-            if let Some(acacia_audio_effects::dsp::DspEffectConfig::ConvolutionReverb {
-                ir, ..
-            }) = effect.effect.builtin()
+            if let Some(acacia_audio_effects::dsp::DspEffectConfig::ConvolutionReverb { ir, .. }) =
+                effect.effect.builtin()
             {
                 if ir.is_empty() {
                     return Err(invalid("convolution presets require an impulse asset"));
@@ -42,9 +41,8 @@ impl PendingAssets {
         let storage = memory.reserve(AudioMemoryCategory::Dsp, names as u64)?;
         let mut impulses = std::array::from_fn(|_| None);
         for (slot, effect) in preset.effects.iter().enumerate() {
-            if let Some(
-                config @ acacia_audio_effects::dsp::DspEffectConfig::ConvolutionReverb { .. },
-            ) = effect.effect.builtin()
+            if let Some(config @ acacia_audio_effects::dsp::DspEffectConfig::ConvolutionReverb { .. }) =
+                effect.effect.builtin()
             {
                 impulses[slot] = Some(PendingImpulse::new(config, banks)?);
             }
@@ -65,12 +63,7 @@ impl PendingAssets {
         resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
     ) -> Result<bool, AudioError> {
         let mut complete = true;
-        for (slot, (control, impulse)) in prepared
-            .controls
-            .iter_mut()
-            .zip(&mut self.impulses)
-            .enumerate()
-        {
+        for (slot, (control, impulse)) in prepared.controls.iter_mut().zip(&mut self.impulses).enumerate() {
             let Some(pending) = impulse.as_mut() else {
                 continue;
             };
@@ -93,10 +86,7 @@ impl PendingAssets {
     }
 }
 
-pub fn failure(
-    error: &AudioError,
-    memory: &AudioMemory,
-) -> (EffectLoadState, Option<MemoryReservation>) {
+pub fn failure(error: &AudioError, memory: &AudioMemory) -> (EffectLoadState, Option<MemoryReservation>) {
     let anchor = memory
         .reserve(AudioMemoryCategory::Dsp, 0)
         .expect("empty error anchor does not consume budget");

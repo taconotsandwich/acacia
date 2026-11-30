@@ -1,9 +1,8 @@
 use acacia_ecs::world::World;
 use acacia_line::LineRendererData;
 use acacia_rendering3d_ffi::line_renderer::{
-    acacia_line_renderer3d_get_position, acacia_line_renderer3d_set_alignment,
-    acacia_line_renderer3d_set_end_color, acacia_line_renderer3d_set_end_width,
-    acacia_line_renderer3d_set_point_count, acacia_line_renderer3d_set_position,
+    acacia_line_renderer3d_get_position, acacia_line_renderer3d_set_alignment, acacia_line_renderer3d_set_end_color,
+    acacia_line_renderer3d_set_end_width, acacia_line_renderer3d_set_point_count, acacia_line_renderer3d_set_position,
     acacia_line_renderer3d_set_positions, acacia_line_renderer3d_set_start_color,
     acacia_line_renderer3d_set_start_width, acacia_line_renderer3d_set_texture_mode,
 };
@@ -12,8 +11,7 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{WorldScope, enter_world};
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred,
-    flush_core_commands,
+    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
@@ -45,13 +43,8 @@ fn get_position(entity: FfiEntity, index: i32) -> Option<glam::Vec3> {
     let mut x = f32::NAN;
     let mut y = f32::NAN;
     let mut z = f32::NAN;
-    let status = acacia_line_renderer3d_get_position(
-        entity,
-        index,
-        Out::from(&mut x),
-        Out::from(&mut y),
-        Out::from(&mut z),
-    );
+    let status =
+        acacia_line_renderer3d_get_position(entity, index, Out::from(&mut x), Out::from(&mut y), Out::from(&mut z));
     (status == StatusCode::Ok).then(|| glam::Vec3::new(x, y, z))
 }
 
@@ -70,10 +63,7 @@ fn set_point_count_and_position() {
         let status = acacia_line_renderer3d_set_position(entity, 1, 5.0, 6.0, 7.0);
         assert_eq!(status, StatusCode::Ok);
 
-        assert_eq!(
-            get_position(entity, 1),
-            Some(glam::Vec3::new(5.0, 6.0, 7.0))
-        );
+        assert_eq!(get_position(entity, 1), Some(glam::Vec3::new(5.0, 6.0, 7.0)));
     });
 }
 
@@ -94,10 +84,7 @@ fn bulk_set_positions() {
         let status = unsafe { acacia_line_renderer3d_set_positions(entity, data.as_ptr(), 3) };
         assert_eq!(status, StatusCode::Ok);
 
-        assert_eq!(
-            get_position(entity, 2),
-            Some(glam::Vec3::new(7.0, 8.0, 9.0))
-        );
+        assert_eq!(get_position(entity, 2), Some(glam::Vec3::new(7.0, 8.0, 9.0)));
     });
 }
 
@@ -129,10 +116,7 @@ fn bulk_set_positions_rejects_bad_buffers() {
         assert_eq!(peek_last_error(), "ptr: misaligned pointer for alignment 4");
 
         // The rejected calls left the points alone.
-        assert_eq!(
-            get_position(entity, 1),
-            Some(glam::Vec3::new(4.0, 5.0, 6.0))
-        );
+        assert_eq!(get_position(entity, 1), Some(glam::Vec3::new(4.0, 5.0, 6.0)));
 
         // Null with a zero count is an empty buffer and clears the line.
         assert_eq!(
@@ -151,13 +135,7 @@ fn get_position_rejects_null_outputs() {
         acacia_line_renderer3d_set_point_count(entity, 1);
         let mut x = 0.0_f32;
         let mut y = 0.0_f32;
-        let status = acacia_line_renderer3d_get_position(
-            entity,
-            0,
-            Out::from(&mut x),
-            Out::from(&mut y),
-            Out::null(),
-        );
+        let status = acacia_line_renderer3d_get_position(entity, 0, Out::from(&mut x), Out::from(&mut y), Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_z: null pointer");
     });
@@ -174,23 +152,14 @@ fn deferred_points_read_through_and_flush() {
         enter_deferred();
         begin_script_overlay();
 
-        assert_eq!(
-            acacia_line_renderer3d_set_point_count(entity, 2),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_line_renderer3d_set_point_count(entity, 2), StatusCode::Ok);
         assert_eq!(
             acacia_line_renderer3d_set_position(entity, 1, 4.0, 5.0, 6.0),
             StatusCode::Ok
         );
 
         assert_eq!(get_position(entity, 1).map(|p| p.x), Some(4.0));
-        let stored = scope.with_mut(|world| {
-            world
-                .get_component::<LineRendererData>(e)
-                .unwrap()
-                .points
-                .len()
-        });
+        let stored = scope.with_mut(|world| world.get_component::<LineRendererData>(e).unwrap().points.len());
         assert_eq!(stored, 0);
 
         end_script_overlay();
@@ -211,14 +180,8 @@ fn deferred_points_read_through_and_flush() {
 #[test]
 fn set_widths_and_colors() {
     with_line_entity(|entity| {
-        assert_eq!(
-            acacia_line_renderer3d_set_start_width(entity, 0.5),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_line_renderer3d_set_end_width(entity, 0.1),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_line_renderer3d_set_start_width(entity, 0.5), StatusCode::Ok);
+        assert_eq!(acacia_line_renderer3d_set_end_width(entity, 0.1), StatusCode::Ok);
         assert_eq!(
             acacia_line_renderer3d_set_start_color(entity, 1.0, 0.0, 0.0, 1.0),
             StatusCode::Ok

@@ -10,9 +10,7 @@ use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform3D, World};
 use glam::{Affine3A, Vec3};
 
-use crate::cloth_data::{
-    CapsuleColliderDef, ClothCapsuleCollider, ClothData, ClothSphereCollider, SphereColliderDef,
-};
+use crate::cloth_data::{CapsuleColliderDef, ClothCapsuleCollider, ClothData, ClothSphereCollider, SphereColliderDef};
 
 /// World placement of the entity a collider hangs off, or `None` when that
 /// entity is gone.
@@ -45,19 +43,12 @@ fn placement(world: &World, entity: Entity) -> Option<Affine3A> {
 /// a contact can recover from.
 fn scaled_radius(radius: f32, placement: &Affine3A) -> f32 {
     let matrix = placement.matrix3;
-    let axis_scales = Vec3::new(
-        matrix.x_axis.length(),
-        matrix.y_axis.length(),
-        matrix.z_axis.length(),
-    );
+    let axis_scales = Vec3::new(matrix.x_axis.length(), matrix.y_axis.length(), matrix.z_axis.length());
     radius * axis_scales.max_element()
 }
 
 /// Place a referenced capsule in world space.
-pub fn resolve_capsule(
-    collider: &ClothCapsuleCollider,
-    placement: &Affine3A,
-) -> CapsuleColliderDef {
+pub fn resolve_capsule(collider: &ClothCapsuleCollider, placement: &Affine3A) -> CapsuleColliderDef {
     CapsuleColliderDef {
         start: placement.transform_point3(collider.start),
         end: placement.transform_point3(collider.end),

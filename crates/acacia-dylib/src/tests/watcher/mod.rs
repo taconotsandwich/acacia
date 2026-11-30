@@ -17,31 +17,20 @@ fn watch_tracks_multiple_plugins_in_same_directory() {
     std::fs::write(&second, b"second").expect("second fixture should be written");
 
     let mut watcher = LibWatcher::new().expect("watcher should be created");
-    watcher
-        .watch("first", &first)
-        .expect("first plugin should be watched");
+    watcher.watch("first", &first).expect("first plugin should be watched");
     watcher
         .watch("second", &second)
         .expect("second plugin should be watched");
 
     assert_eq!(watcher.tracked.len(), 2);
     assert_eq!(watcher.watched_dirs.len(), 1);
-    assert_eq!(
-        watcher.tracked.get(&first).map(String::as_str),
-        Some("first")
-    );
-    assert_eq!(
-        watcher.tracked.get(&second).map(String::as_str),
-        Some("second")
-    );
+    assert_eq!(watcher.tracked.get(&first).map(String::as_str), Some("first"));
+    assert_eq!(watcher.tracked.get(&second).map(String::as_str), Some("second"));
 
     watcher.unwatch("first").unwrap();
     assert_eq!(watcher.tracked.len(), 1);
     assert!(watcher.watched_dirs.contains(&root));
-    assert_eq!(
-        watcher.tracked.get(&second).map(String::as_str),
-        Some("second")
-    );
+    assert_eq!(watcher.tracked.get(&second).map(String::as_str), Some("second"));
 
     std::fs::write(&second, b"second save").unwrap();
     let events = wait_for_changes(&mut watcher);
@@ -154,10 +143,7 @@ fn errors_preserve_changes_from_batches_on_either_side() {
     for error_first in [true, false] {
         let (_dir, path, mut watcher) = fixture();
         let now = Instant::now();
-        let mut batches = vec![
-            changed(&path),
-            Err(vec![notify::Error::generic("lost events")]),
-        ];
+        let mut batches = vec![changed(&path), Err(vec![notify::Error::generic("lost events")])];
         if error_first {
             batches.reverse();
         }
@@ -191,9 +177,7 @@ fn invalid_plugin_file_surfaces_errors_without_discarding_other_changes() {
     assert_eq!(events[0].path, other);
     std::fs::remove_dir(&path).unwrap();
     std::fs::write(&path, b"recovered").unwrap();
-    let events = watcher
-        .poll_batches(Vec::new(), now + RETRY_INTERVAL)
-        .unwrap();
+    let events = watcher.poll_batches(Vec::new(), now + RETRY_INTERVAL).unwrap();
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].path, path);
 }
@@ -212,9 +196,7 @@ fn pathless_rescan_recovers_a_lost_write_and_repairs_registration() {
             .unwrap()
             .is_empty()
     );
-    let events = watcher
-        .poll_batches(Vec::new(), now + RETRY_INTERVAL)
-        .unwrap();
+    let events = watcher.poll_batches(Vec::new(), now + RETRY_INTERVAL).unwrap();
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].path, path);
     assert_eq!(std::fs::read(&path).unwrap(), b"lost write");
@@ -231,10 +213,7 @@ fn missing_plugin_retries_without_emitting_an_unload_or_needing_an_event() {
     std::fs::remove_file(&path).unwrap();
     assert!(
         watcher
-            .poll_batches(
-                vec![batch(EventKind::Remove(RemoveKind::File), &[&path])],
-                now
-            )
+            .poll_batches(vec![batch(EventKind::Remove(RemoveKind::File), &[&path])], now)
             .unwrap()
             .is_empty()
     );
@@ -242,9 +221,7 @@ fn missing_plugin_retries_without_emitting_an_unload_or_needing_an_event() {
     assert!(watcher.pending.contains_key(&path));
     std::fs::write(&path, b"returned without a notification").unwrap();
     assert!(watcher.poll_batches(Vec::new(), now).unwrap().is_empty());
-    let events = watcher
-        .poll_batches(Vec::new(), now + RETRY_INTERVAL)
-        .unwrap();
+    let events = watcher.poll_batches(Vec::new(), now + RETRY_INTERVAL).unwrap();
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].path, path);
 }
@@ -262,18 +239,12 @@ fn rescan_retries_registration_when_a_parent_directory_returns() {
     std::fs::remove_dir(&root).unwrap();
     let now = Instant::now();
     watcher.request_rescan_at(now);
-    assert!(
-        watcher
-            .poll_batches(Vec::new(), now + RETRY_INTERVAL)
-            .is_err()
-    );
+    assert!(watcher.poll_batches(Vec::new(), now + RETRY_INTERVAL).is_err());
     assert_eq!(watcher.rescan_at, Some(now + RETRY_INTERVAL * 2));
     assert!(watcher.pending.contains_key(&path));
     std::fs::create_dir(&root).unwrap();
     std::fs::write(&path, b"recreated").unwrap();
-    let events = watcher
-        .poll_batches(Vec::new(), now + RETRY_INTERVAL * 2)
-        .unwrap();
+    let events = watcher.poll_batches(Vec::new(), now + RETRY_INTERVAL * 2).unwrap();
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].path, path);
     assert!(watcher.rescan_at.is_none());

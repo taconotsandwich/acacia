@@ -3,15 +3,12 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioCommand, AudioConfig, BusId, Fade, RenderLimits, STREAMING_VOICE_LATENCY_MS, VoiceId,
-    VoiceStart,
+    AudioCommand, AudioConfig, BusId, Fade, RenderLimits, STREAMING_VOICE_LATENCY_MS, VoiceId, VoiceStart,
 };
 
 use super::{AudioDecodeStream, WorkerEvent, supported_stream_channels};
 use crate::decode::InterruptFlag;
-use crate::decode::opus::{
-    MAX_FRAME_SAMPLES, OUTPUT_SAMPLE_RATE, OpusStreamDecoder, pcm_working_set_bytes,
-};
+use crate::decode::opus::{MAX_FRAME_SAMPLES, OUTPUT_SAMPLE_RATE, OpusStreamDecoder, pcm_working_set_bytes};
 use crate::{VideoClip, VideoError};
 
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/contracts/tiny_av1_opus.webm");
@@ -25,24 +22,20 @@ fn ten_minute_clip() -> Arc<VideoClip> {
     const DURATION_OFFSET: usize = 256;
 
     let mut bytes = WEBM.to_vec();
-    bytes[DURATION_OFFSET..DURATION_OFFSET + std::mem::size_of::<f64>()]
-        .copy_from_slice(&600_000_f64.to_be_bytes());
+    bytes[DURATION_OFFSET..DURATION_OFFSET + std::mem::size_of::<f64>()].copy_from_slice(&600_000_f64.to_be_bytes());
     let clip = Arc::new(VideoClip::from_bytes(&bytes).expect("long fixture loads"));
     assert!((clip.duration - 600.0).abs() < 1e-6);
     clip
 }
 
 fn open_stream(clip: &Arc<VideoClip>, start: f64) -> AudioDecodeStream {
-    let mut stream =
-        AudioDecodeStream::for_clip(Arc::clone(clip), start, false).expect("audio stream opens");
+    let mut stream = AudioDecodeStream::for_clip(Arc::clone(clip), start, false).expect("audio stream opens");
     stream.wait_until_primed().expect("audio stream primes");
     stream
 }
 
 fn play(stream: &mut AudioDecodeStream, voice_id: VoiceId) -> MixerEngine {
-    let consumer = stream
-        .take_consumer()
-        .expect("a primed stream has one consumer");
+    let consumer = stream.take_consumer().expect("a primed stream has one consumer");
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     mixer
         .prepare_render(RenderLimits::new(MAX_FRAME_SAMPLES, 1), OUTPUT_SAMPLE_RATE)
@@ -99,10 +92,8 @@ fn a_cold_stream_primes_then_plays_through_without_underrunning() {
     let clip = clip();
     let total_frames = frames_for(clip.duration);
     let mut stream = open_stream(&clip, 0.0);
-    let primed_frames = usize::try_from(
-        u64::from(OUTPUT_SAMPLE_RATE) * u64::from(STREAMING_VOICE_LATENCY_MS) / 1_000,
-    )
-    .expect("the priming window fits usize");
+    let primed_frames = usize::try_from(u64::from(OUTPUT_SAMPLE_RATE) * u64::from(STREAMING_VOICE_LATENCY_MS) / 1_000)
+        .expect("the priming window fits usize");
 
     assert_eq!(stream.buffered_frames(), primed_frames);
     assert_eq!(stream.underrun_frames(), 0);
@@ -115,9 +106,7 @@ fn a_cold_stream_primes_then_plays_through_without_underrunning() {
         let frames = BLOCK_FRAMES.min(total_frames - rendered_frames);
         wait_for_buffered_frames(&mut stream, frames);
         mixer.render(&mut output, frames, 1, OUTPUT_SAMPLE_RATE);
-        heard_signal |= output[..frames]
-            .iter()
-            .any(|sample| sample.abs() > f32::EPSILON);
+        heard_signal |= output[..frames].iter().any(|sample| sample.abs() > f32::EPSILON);
         rendered_frames += frames;
     }
 
@@ -150,12 +139,7 @@ fn seeking_discards_every_queued_pre_seek_sample() {
     let mut sought_output = [0.0; COMPARED_FRAMES];
     let mut reference_output = [0.0; COMPARED_FRAMES];
     sought_mixer.render(&mut sought_output, COMPARED_FRAMES, 1, OUTPUT_SAMPLE_RATE);
-    reference_mixer.render(
-        &mut reference_output,
-        COMPARED_FRAMES,
-        1,
-        OUTPUT_SAMPLE_RATE,
-    );
+    reference_mixer.render(&mut reference_output, COMPARED_FRAMES, 1, OUTPUT_SAMPLE_RATE);
 
     assert_eq!(sought_output, reference_output);
     assert_eq!(sought.underrun_frames(), 0);
@@ -181,18 +165,9 @@ fn end_of_stream_finishes_the_seek_generation_in_its_final_render() {
     let remaining_frames = frames_for(clip.duration - TARGET);
     assert_eq!(stream.buffered_frames(), remaining_frames);
     let mut output = vec![1.0; remaining_frames + TAIL_FRAMES];
-    mixer.render(
-        &mut output,
-        remaining_frames + TAIL_FRAMES,
-        1,
-        OUTPUT_SAMPLE_RATE,
-    );
+    mixer.render(&mut output, remaining_frames + TAIL_FRAMES, 1, OUTPUT_SAMPLE_RATE);
 
-    assert!(
-        output[remaining_frames..]
-            .iter()
-            .all(|sample| *sample == 0.0)
-    );
+    assert!(output[remaining_frames..].iter().all(|sample| *sample == 0.0));
     assert!(!mixer.active_voices.contains_key(&voice_id));
     assert_eq!(mixer.drain_reclaims(), 1);
     assert!(!stream.is_active());
@@ -226,12 +201,7 @@ fn seeking_into_the_duration_padding_primes_silence_and_finishes() {
     let voice_id = VoiceId(5);
     let mut mixer = play(&mut stream, voice_id);
     let mut output = vec![1.0; remaining_frames + EXTRA_FRAMES];
-    mixer.render(
-        &mut output,
-        remaining_frames + EXTRA_FRAMES,
-        1,
-        OUTPUT_SAMPLE_RATE,
-    );
+    mixer.render(&mut output, remaining_frames + EXTRA_FRAMES, 1, OUTPUT_SAMPLE_RATE);
 
     assert!(output.iter().all(|sample| *sample == 0.0));
     assert!(!mixer.active_voices.contains_key(&voice_id));
@@ -243,8 +213,7 @@ fn seeking_into_the_duration_padding_primes_silence_and_finishes() {
 fn unsupported_channel_metadata_is_rejected_before_ring_allocation() {
     use crate::test_allocation::measure_allocated_bytes;
 
-    let (channels, allocated_bytes) =
-        measure_allocated_bytes(|| supported_stream_channels(u16::MAX));
+    let (channels, allocated_bytes) = measure_allocated_bytes(|| supported_stream_channels(u16::MAX));
 
     assert_eq!(channels, Err(u16::MAX));
     assert_eq!(allocated_bytes, 0);

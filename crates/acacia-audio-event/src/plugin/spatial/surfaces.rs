@@ -12,8 +12,7 @@ use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_device::{AudioBankLease, AudioBanks};
 use acacia_audio_spatial::{
-    schema::AudioRoom, schema::AudioSurface, schema::AudioSurfaceMaterial,
-    spatial::occlusion::OcclusionParams,
+    schema::AudioRoom, schema::AudioSurface, schema::AudioSurfaceMaterial, spatial::occlusion::OcclusionParams,
 };
 
 /// Each material reference the asset server answered so far, and each the scene
@@ -65,15 +64,13 @@ impl SurfaceMaterials {
                 }
                 Ok(None) => None,
                 Err(error) => {
-                    self.resolved
-                        .insert(reference.to_owned(), Err(error.to_string()));
+                    self.resolved.insert(reference.to_owned(), Err(error.to_string()));
                     None
                 }
             };
         }
         if !matches!(self.resolved.get(reference), Some(Ok(_))) {
-            self.resolved
-                .insert(reference.to_owned(), resolve(reference, assets));
+            self.resolved.insert(reference.to_owned(), resolve(reference, assets));
         }
         self.resolved.get(reference)?.as_ref().ok()?.get()
     }
@@ -122,8 +119,7 @@ impl SurfaceMaterials {
             return;
         }
         let named: BTreeSet<&str> = named.collect();
-        self.leased
-            .retain(|reference, _| named.contains(reference.as_str()));
+        self.leased.retain(|reference, _| named.contains(reference.as_str()));
     }
 }
 
@@ -142,15 +138,10 @@ pub(super) fn release_unnamed_materials(
     );
 }
 
-fn resolve(
-    reference: &str,
-    assets: Option<&AssetServer>,
-) -> Result<Handle<AudioSurfaceMaterial>, String> {
+fn resolve(reference: &str, assets: Option<&AssetServer>) -> Result<Handle<AudioSurfaceMaterial>, String> {
     let assets = assets.ok_or("no asset server resolves this reference")?;
     if let Ok(id) = reference.parse::<AssetId>() {
         return Ok(assets.load(id));
     }
-    assets
-        .load_key(reference)
-        .map_err(|error| error.to_string())
+    assets.load_key(reference).map_err(|error| error.to_string())
 }

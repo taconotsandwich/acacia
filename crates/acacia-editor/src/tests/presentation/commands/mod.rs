@@ -17,12 +17,7 @@ fn editing_text_or_playing_reserves_destructive_shortcuts() {
         }
         .commands();
         assert!(!commands.undo && !commands.redo && !commands.copy && !commands.paste);
-        assert!(
-            !commands.duplicate
-                && !commands.delete
-                && !commands.rename
-                && !commands.clear_selection
-        );
+        assert!(!commands.duplicate && !commands.delete && !commands.rename && !commands.clear_selection);
     }
 }
 

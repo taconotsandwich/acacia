@@ -62,11 +62,7 @@ impl RenderFeature for ObjectMotionFeature {
         writes_motion(world)
     }
 
-    fn warm(
-        &self,
-        world: &World,
-        _path: acacia_render::feature::RenderingPath,
-    ) -> Result<(), String> {
+    fn warm(&self, world: &World, _path: acacia_render::feature::RenderingPath) -> Result<(), String> {
         warmup::warm(world)
     }
 
@@ -146,14 +142,13 @@ impl RenderFeature for ObjectMotionFeature {
                         continue;
                     };
                     if double_sided != Some(cmd.double_sided) {
-                        let pipeline =
-                            match pipelines[usize::from(cmd.double_sided)].resolve(res.gpu) {
-                                Ok(pipeline) => pipeline,
-                                Err(error) => {
-                                    tracing::warn!(%error, "object motion pipeline unavailable");
-                                    continue;
-                                }
-                            };
+                        let pipeline = match pipelines[usize::from(cmd.double_sided)].resolve(res.gpu) {
+                            Ok(pipeline) => pipeline,
+                            Err(error) => {
+                                tracing::warn!(%error, "object motion pipeline unavailable");
+                                continue;
+                            }
+                        };
                         pass.set_pipeline(&pipeline);
                         double_sided = Some(cmd.double_sided);
                     }

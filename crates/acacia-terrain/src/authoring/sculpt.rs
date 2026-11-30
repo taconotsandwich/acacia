@@ -158,12 +158,8 @@ impl TerrainTool for SmoothTool {
         // cropped snapshot is self-contained — no fallback to the
         // live heightmap is needed and no borrow conflicts arise.
         let skirt = expand_region_by_one(&region, resolution);
-        let snapshot = crate::authoring::undo::crop_heightmap(
-            &tile_data.heightmap,
-            resolution,
-            skirt,
-            format.bytes_per_texel(),
-        );
+        let snapshot =
+            crate::authoring::undo::crop_heightmap(&tile_data.heightmap, resolution, skirt, format.bytes_per_texel());
         for_each_texel_in_region(
             brush,
             hit_point,
@@ -192,14 +188,7 @@ impl TerrainTool for SmoothTool {
                         }
                         let local_x = (nx as u32) - skirt.x;
                         let local_y = (ny as u32) - skirt.y;
-                        sum += sample_height_nearest(
-                            &snapshot,
-                            format,
-                            skirt.width,
-                            height_range,
-                            local_x,
-                            local_y,
-                        );
+                        sum += sample_height_nearest(&snapshot, format, skirt.width, height_range, local_x, local_y);
                         count += 1;
                     }
                 }
@@ -207,24 +196,10 @@ impl TerrainTool for SmoothTool {
                     return;
                 }
                 let average = sum / count as f32;
-                let current = sample_height_nearest(
-                    &snapshot,
-                    format,
-                    skirt.width,
-                    height_range,
-                    x - skirt.x,
-                    y - skirt.y,
-                );
+                let current =
+                    sample_height_nearest(&snapshot, format, skirt.width, height_range, x - skirt.x, y - skirt.y);
                 let target = current + (average - current) * blend * intensity;
-                write_height(
-                    &mut tile_data.heightmap,
-                    format,
-                    resolution,
-                    height_range,
-                    x,
-                    y,
-                    target,
-                );
+                write_height(&mut tile_data.heightmap, format, resolution, height_range, x, y, target);
             },
         );
         Some(region)
@@ -285,24 +260,9 @@ impl TerrainTool for FlattenTool {
             terrain,
             &region,
             |x, y, intensity| {
-                let current = sample_height_nearest(
-                    &tile_data.heightmap,
-                    format,
-                    resolution,
-                    height_range,
-                    x,
-                    y,
-                );
+                let current = sample_height_nearest(&tile_data.heightmap, format, resolution, height_range, x, y);
                 let next = current + (target - current) * blend * intensity;
-                write_height(
-                    &mut tile_data.heightmap,
-                    format,
-                    resolution,
-                    height_range,
-                    x,
-                    y,
-                    next,
-                );
+                write_height(&mut tile_data.heightmap, format, resolution, height_range, x, y, next);
             },
         );
         Some(region)
@@ -356,18 +316,9 @@ fn apply_height_delta(
         terrain,
         &region,
         |x, y, intensity| {
-            let current =
-                sample_height_nearest(&tile_data.heightmap, format, resolution, height_range, x, y);
+            let current = sample_height_nearest(&tile_data.heightmap, format, resolution, height_range, x, y);
             let next = current + delta_unit * intensity;
-            write_height(
-                &mut tile_data.heightmap,
-                format,
-                resolution,
-                height_range,
-                x,
-                y,
-                next,
-            );
+            write_height(&mut tile_data.heightmap, format, resolution, height_range, x, y, next);
         },
     );
     Some(region)
@@ -401,8 +352,7 @@ pub fn brush_texel_rect(
         tile_coord.y as f32 * terrain.tile_world_size,
     );
     let local = Vec2::new(hit_point.x, hit_point.z) - tile_origin_world;
-    let texel_size =
-        terrain.tile_world_size / (terrain.heightmap_resolution.saturating_sub(1)).max(1) as f32;
+    let texel_size = terrain.tile_world_size / (terrain.heightmap_resolution.saturating_sub(1)).max(1) as f32;
     if texel_size <= 0.0 || !texel_size.is_finite() {
         return None;
     }
@@ -443,8 +393,7 @@ fn for_each_texel_in_region(
         tile_coord.x as f32 * terrain.tile_world_size,
         tile_coord.y as f32 * terrain.tile_world_size,
     );
-    let texel_size =
-        terrain.tile_world_size / (terrain.heightmap_resolution.saturating_sub(1)).max(1) as f32;
+    let texel_size = terrain.tile_world_size / (terrain.heightmap_resolution.saturating_sub(1)).max(1) as f32;
     if texel_size <= 0.0 {
         return;
     }

@@ -6,8 +6,7 @@ use std::sync::atomic::Ordering;
 #[test]
 fn ffi_creation_releases_the_registry_lock_before_foreign_callbacks() {
     use crate::device::processors::{
-        acacia_audio_bus_add_processor, acacia_audio_processor_unregister,
-        acacia_audio_voice_add_processor,
+        acacia_audio_bus_add_processor, acacia_audio_processor_unregister, acacia_audio_voice_add_processor,
     };
     use crate::ffi_types::FfiAudioEffectHandle;
     use acacia_audio_plugin_api as sdk;
@@ -28,10 +27,9 @@ fn ffi_creation_releases_the_registry_lock_before_foreign_callbacks() {
     ) -> u8 {
         // SAFETY: the host passes the registration context, a boxed `Context`.
         let context = unsafe { &*context.cast::<Context>() };
-        context.unlocked.store(
-            context.processors.0.registry.try_lock().is_ok(),
-            Ordering::Relaxed,
-        );
+        context
+            .unlocked
+            .store(context.processors.0.registry.try_lock().is_ok(), Ordering::Relaxed);
         // SAFETY: the host's format and instance slot are forwarded unchanged
         // to the fixture callback with its own context.
         unsafe { context.original.create.unwrap()(context.original.context, format, out) }
@@ -47,18 +45,9 @@ fn ffi_creation_releases_the_registry_lock_before_foreign_callbacks() {
         let (sender, _receiver) = crossbeam_channel::bounded(16);
         let mut audio = acacia_audio_device::AudioState::new(sender, &config);
         let mixer = acacia_audio_device::AudioMixer::new(audio.mixer_parts(), &config).unwrap();
-        let clip = acacia_audio_core::AudioClip::buffered(
-            Arc::from([0.0; 8]),
-            48_000,
-            2,
-            4,
-            4.0 / 48_000.0,
-        );
+        let clip = acacia_audio_core::AudioClip::buffered(Arc::from([0.0; 8]), 48_000, 2, 4, 4.0 / 48_000.0);
         let voice = audio
-            .play(
-                &clip,
-                &acacia_audio_mixer::state::options::PlayOptions::default(),
-            )
+            .play(&clip, &acacia_audio_mixer::state::options::PlayOptions::default())
             .unwrap();
         let processors = audio.processors().unwrap().clone();
         let counts = Arc::new(test_fixture::Counters::default());

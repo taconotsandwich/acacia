@@ -27,10 +27,7 @@ impl AcaciaApp {
     }
 
     #[cfg(target_os = "macos")]
-    fn show_native_context(
-        &mut self,
-        request: &acacia_window::WindowContextMenuRequest,
-    ) -> Result<(), String> {
+    fn show_native_context(&mut self, request: &acacia_window::WindowContextMenuRequest) -> Result<(), String> {
         use muda::ContextMenu;
         use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
         let window = self
@@ -43,22 +40,14 @@ impl AcaciaApp {
             return Err("The context menu requires an AppKit window.".into());
         };
         let mut actions = HashMap::new();
-        let menu = super::macos::submenu(
-            &request.menu,
-            request.window,
-            request.text_focused,
-            &mut actions,
-        )
-        .map_err(|error| error.to_string())?;
+        let menu = super::macos::submenu(&request.menu, request.window, request.text_focused, &mut actions)
+            .map_err(|error| error.to_string())?;
         self.native_menu.context_actions.extend(
             actions
                 .into_iter()
                 .map(|(id, (window, command))| (id, (window, request.id, command))),
         );
-        let view_height = window
-            .inner_size()
-            .to_logical::<f64>(window.scale_factor())
-            .height;
+        let view_height = window.inner_size().to_logical::<f64>(window.scale_factor()).height;
         let [x, y] = appkit_context_menu_position(request.position, view_height);
         let position = muda::dpi::LogicalPosition::new(x, y);
         // SAFETY: `handle.ns_view` is this winit window's live NSView, and the
@@ -76,9 +65,7 @@ impl AcaciaApp {
         window: AcaciaWindowId,
         request: acacia_window::WindowContextMenuId,
     ) {
-        self.native_menu
-            .context_actions
-            .retain(|_, (_, id, _)| *id != request);
+        self.native_menu.context_actions.retain(|_, (_, id, _)| *id != request);
         if let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>() {
             menus.finish_context(window, request, Ok(None));
         }

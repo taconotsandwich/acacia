@@ -6,8 +6,7 @@ use super::transport::{Backend, enter, held_cursor, project};
 use super::*;
 use acacia_editor::play::{PlayCursor, PlayCursorIcon, PlayCursorLock, PlayInput};
 use acacia_window::{
-    WindowCursorIcon, WindowEvent, WindowEventKind, WindowInputFrames, WindowWheel,
-    WindowWheelPhase, WindowWheelUnit,
+    WindowCursorIcon, WindowEvent, WindowEventKind, WindowInputFrames, WindowWheel, WindowWheelPhase, WindowWheelUnit,
 };
 use std::sync::{Arc, Mutex};
 
@@ -103,9 +102,7 @@ impl Play {
     /// Run `change` on the session, then let the shell catch up.
     fn session<F>(&mut self, change: F)
     where
-        F: FnOnce(&mut acacia_editor::session::EditorSession) -> Result<(), String>
-            + Send
-            + 'static,
+        F: FnOnce(&mut acacia_editor::session::EditorSession) -> Result<(), String> + Send + 'static,
     {
         self.thread.handle().with_session(change).unwrap().unwrap();
         run_until_idle(&mut self.app);
@@ -120,20 +117,16 @@ impl Play {
     fn shown(&self, id: &str) -> bool {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui_mount::presentation_visible(document, document.element_handle(id).unwrap())
-            .unwrap()
+        acacia_ui_mount::presentation_visible(document, document.element_handle(id).unwrap()).unwrap()
     }
 
     /// Where `id` sits in the window, and its size.
     fn rect(&self, id: &str) -> [f32; 4] {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        let rect = acacia_ui_mount::presentation_element_rect(
-            &self.app.world,
-            document,
-            document.element_handle(id).unwrap(),
-        )
-        .unwrap();
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&self.app.world, document, document.element_handle(id).unwrap())
+                .unwrap();
         [rect.x, rect.y, rect.width.get(), rect.height.get()]
     }
 
@@ -237,18 +230,10 @@ fn pausing_play_releases_and_resuming_restores_the_cursor() {
     let locked = (acacia_app::CursorLockMode::Locked, false);
     play.hover(play.point("game-input"));
     play.session(|session| session.step_play_mode(1).map(|_| ()));
-    assert_eq!(
-        held_cursor(&mut play.app),
-        locked,
-        "the running game holds its cursor"
-    );
+    assert_eq!(held_cursor(&mut play.app), locked, "the running game holds its cursor");
 
     play.session(|session| session.pause_play_mode().map(|_| ()));
-    assert_eq!(
-        held_cursor(&mut play.app),
-        free,
-        "a paused game frees the cursor"
-    );
+    assert_eq!(held_cursor(&mut play.app), free, "a paused game frees the cursor");
 
     play.session(|session| session.resume_play_mode().map(|_| ()));
     assert_eq!(
@@ -277,8 +262,7 @@ fn plain_escape_reaches_the_game_and_shift_escape_frees_the_cursor() {
     let free = (acacia_app::CursorLockMode::None, true);
     let locked = (acacia_app::CursorLockMode::Locked, false);
     play.hover(play.point("game-input"));
-    let step =
-        |session: &mut acacia_editor::session::EditorSession| session.step_play_mode(1).map(|_| ());
+    let step = |session: &mut acacia_editor::session::EditorSession| session.step_play_mode(1).map(|_| ());
     play.session(step);
     assert_eq!(held_cursor(&mut play.app), locked);
     play.sent();
@@ -291,11 +275,7 @@ fn plain_escape_reaches_the_game_and_shift_escape_frees_the_cursor() {
         "plain Escape reaches the game: {sent:?}"
     );
     assert!(!sent.contains(&PlayInput::FreeCursor), "{sent:?}");
-    assert_eq!(
-        held_cursor(&mut play.app),
-        locked,
-        "and leaves the game its cursor"
-    );
+    assert_eq!(held_cursor(&mut play.app), locked, "and leaves the game its cursor");
 
     play.keys(&[("ShiftLeft", true)]);
     play.sent();
@@ -323,11 +303,7 @@ fn plain_escape_reaches_the_game_and_shift_escape_frees_the_cursor() {
 
     *cursor.lock().unwrap() = locked_cursor;
     play.session(step);
-    assert_eq!(
-        held_cursor(&mut play.app),
-        locked,
-        "a game that locks it again has it"
-    );
+    assert_eq!(held_cursor(&mut play.app), locked, "a game that locks it again has it");
     play.finish();
 }
 
@@ -359,24 +335,15 @@ fn a_hidden_game_cursor_leaves_editor_chrome_visible() {
     assert!(play.shown("game-cursor-hint"));
 
     play.hover(game);
-    assert!(
-        !held_cursor(&mut play.app).1,
-        "returning to the frame hides it"
-    );
+    assert!(!held_cursor(&mut play.app).1, "returning to the frame hides it");
     *cursor.lock().unwrap() = PlayCursor::FREE;
     play.step();
-    assert!(
-        held_cursor(&mut play.app).1,
-        "a game that frees it leaves it visible"
-    );
+    assert!(held_cursor(&mut play.app).1, "a game that frees it leaves it visible");
     *cursor.lock().unwrap() = LOCKED;
     play.step();
     assert!(!held_cursor(&mut play.app).1);
     play.session(|session| session.pause_play_mode().map(|_| ()));
-    assert!(
-        held_cursor(&mut play.app).1,
-        "pausing frees the hidden pointer"
-    );
+    assert!(held_cursor(&mut play.app).1, "pausing frees the hidden pointer");
     play.finish();
 }
 
@@ -475,11 +442,7 @@ fn game_view_capture_is_unchanged_while_the_hint_shows() {
     *cursor.lock().unwrap() = LOCKED;
     play.step();
     assert!(play.shown("game-cursor-hint"));
-    assert_eq!(
-        play.rect("game-input"),
-        frame,
-        "the frame keeps its place and size"
-    );
+    assert_eq!(play.rect("game-input"), frame, "the frame keeps its place and size");
     assert_eq!(play.rect("game-surface"), image, "and so does the image");
     assert_eq!(viewport(&play), drawn, "the game draws as it did");
     let hint = play.rect("game-cursor-hint");
@@ -510,10 +473,7 @@ fn the_games_cursor_icon_shows_over_the_focused_game_view() {
         WindowCursorIcon::Crosshair,
         "the game's shape shows over its frame"
     );
-    assert!(
-        !play.shown("game-cursor-hint"),
-        "a shape alone holds no cursor to free"
-    );
+    assert!(!play.shown("game-cursor-hint"), "a shape alone holds no cursor to free");
     play.hover(status);
     assert_eq!(
         play.icon(),
@@ -575,10 +535,7 @@ fn raw_motion_reaches_the_game_while_it_holds_the_cursor() {
     play.step();
     play.sent();
     play.motion(game, [3.0, -2.0]);
-    assert!(
-        motions(play.sent()).is_empty(),
-        "a free cursor sends no motion"
-    );
+    assert!(motions(play.sent()).is_empty(), "a free cursor sends no motion");
 
     *cursor.lock().unwrap() = LOCKED;
     play.step();

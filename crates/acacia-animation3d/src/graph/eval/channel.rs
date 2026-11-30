@@ -208,16 +208,11 @@ impl PlayChannel {
     pub(crate) fn holds(&self, handle: PlaybackHandle) -> bool {
         self.active.is_some_and(|active| active.handle == handle)
             || self.follow_on_index(handle).is_some()
-            || self
-                .commands
-                .iter()
-                .any(|command| command.started() == Some(handle))
+            || self.commands.iter().any(|command| command.started() == Some(handle))
     }
 
     pub(crate) fn follow_on_index(&self, handle: PlaybackHandle) -> Option<usize> {
-        self.follow_ons
-            .iter()
-            .position(|follow| follow.handle == handle)
+        self.follow_ons.iter().position(|follow| follow.handle == handle)
     }
 
     /// Whether another follow-on fits. A queued play cancels those already kept.
@@ -227,11 +222,7 @@ impl PlayChannel {
             .iter()
             .filter(|command| matches!(command, ChannelCommand::Then { .. }))
             .count();
-        let kept = if self.has_play() {
-            0
-        } else {
-            self.follow_ons.len()
-        };
+        let kept = if self.has_play() { 0 } else { self.follow_ons.len() };
         kept + queued < MAX_FOLLOW_ONS
     }
 
@@ -254,57 +245,34 @@ impl PlayChannel {
     }
 
     /// Track a replaced playback for as long as the running fade shows it.
-    pub(crate) fn push_outgoing(
-        &mut self,
-        handle: PlaybackHandle,
-        outcomes: &mut Vec<PlaybackOutcome>,
-    ) {
+    pub(crate) fn push_outgoing(&mut self, handle: PlaybackHandle, outcomes: &mut Vec<PlaybackOutcome>) {
         if self.outgoing.len() == MAX_CHANNEL_OUTGOING {
             let oldest = self.outgoing.remove(0);
-            outcomes.push(PlaybackOutcome::Contribution(
-                oldest,
-                PlaybackContribution::None,
-            ));
+            outcomes.push(PlaybackOutcome::Contribution(oldest, PlaybackContribution::None));
         }
         self.outgoing.push(handle);
-        outcomes.push(PlaybackOutcome::Contribution(
-            handle,
-            PlaybackContribution::Outgoing,
-        ));
+        outcomes.push(PlaybackOutcome::Contribution(handle, PlaybackContribution::Outgoing));
     }
 
     pub(crate) fn clear_outgoing(&mut self, outcomes: &mut Vec<PlaybackOutcome>) {
         for handle in self.outgoing.drain(..) {
-            outcomes.push(PlaybackOutcome::Contribution(
-                handle,
-                PlaybackContribution::None,
-            ));
+            outcomes.push(PlaybackOutcome::Contribution(handle, PlaybackContribution::None));
         }
     }
 
     /// Cancel the follow-ons from index `from` on.
     pub(crate) fn cancel_follow_ons(&mut self, from: usize, outcomes: &mut Vec<PlaybackOutcome>) {
         for follow in self.follow_ons.drain(from..) {
-            outcomes.push(PlaybackOutcome::Finished(
-                follow.handle,
-                PlaybackResult::Cancelled,
-            ));
+            outcomes.push(PlaybackOutcome::Finished(follow.handle, PlaybackResult::Cancelled));
         }
     }
 
     /// End the active playback with `result`. It stops contributing, and what
     /// was to follow it never starts.
-    pub(crate) fn end_active(
-        &mut self,
-        result: PlaybackResult,
-        outcomes: &mut Vec<PlaybackOutcome>,
-    ) {
+    pub(crate) fn end_active(&mut self, result: PlaybackResult, outcomes: &mut Vec<PlaybackOutcome>) {
         if let Some(active) = self.active.take() {
             outcomes.push(PlaybackOutcome::Finished(active.handle, result));
-            outcomes.push(PlaybackOutcome::Contribution(
-                active.handle,
-                PlaybackContribution::None,
-            ));
+            outcomes.push(PlaybackOutcome::Contribution(active.handle, PlaybackContribution::None));
         }
         self.cancel_follow_ons(0, outcomes);
     }
@@ -326,10 +294,7 @@ impl PlayChannel {
             })
             && self.seek.is_none_or(|seek| seek.normalized.is_finite())
             && self.follow_ons.len() <= MAX_FOLLOW_ONS
-            && self
-                .follow_ons
-                .iter()
-                .all(|follow| follow.options.is_valid())
+            && self.follow_ons.iter().all(|follow| follow.options.is_valid())
             && self.outgoing.len() <= MAX_CHANNEL_OUTGOING
     }
 }

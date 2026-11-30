@@ -28,8 +28,7 @@ fn fixture() -> tempfile::TempDir {
     )).unwrap();
     acacia_project::cargo_workspace::write_default(project.path(), &["plugin"]).unwrap();
     std::fs::copy(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("src/tests/managed_editor/rust_fixture_plugin.rs"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests/managed_editor/rust_fixture_plugin.rs"),
         plugin.join("src/lib.rs"),
     )
     .unwrap();
@@ -124,16 +123,10 @@ fn an_invalid_artifact_is_refused_after_a_valid_one() {
     let artifact = directory.path().join("editor-declarations.json");
     std::fs::write(&artifact, rust_fixture::document_json()).unwrap();
     let producer = RustDeclarationProducer::new(artifact.clone());
-    let current = producer
-        .startup_declarations(None, None, &[], &|_| Ok(()))
-        .unwrap();
+    let current = producer.startup_declarations(None, None, &[], &|_| Ok(())).unwrap();
     assert_eq!(current, rust_fixture::declarations());
     std::fs::write(artifact, "invalid json").unwrap();
-    assert!(
-        producer
-            .startup_declarations(None, None, &[], &|_| Ok(()))
-            .is_err()
-    );
+    assert!(producer.startup_declarations(None, None, &[], &|_| Ok(())).is_err());
 }
 
 #[test]
@@ -141,11 +134,7 @@ fn failed_project_reload_preserves_the_active_document_and_registrations() {
     crate::initialize_editor_registry();
     let project = fixture();
     let mut state = acacia_editor::state::EditorState::default();
-    state.set_project(
-        "declarations",
-        project.path().display().to_string(),
-        "ready",
-    );
+    state.set_project("declarations", project.path().display().to_string(), "ready");
     let mut session = acacia_editor::session::EditorSession::from_state(state);
     let current = rust_fixture::declarations();
     // This fixture supplies metadata without a Rust runtime image.
@@ -238,17 +227,11 @@ fn drain(marker: &Path) -> String {
 
 #[test]
 fn reload_runs_disable_unload_load_restore_enable_in_order() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet = managed_editor_dir();
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("order.txt");
-    let assembly = build_fixture_assembly(
-        &dotnet,
-        fixture.path(),
-        &reload_order_source(&marker, "first"),
-    );
+    let assembly = build_fixture_assembly(&dotnet, fixture.path(), &reload_order_source(&marker, "first"));
     let producer = CoreClrDeclarationProducer;
     producer
         .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
@@ -297,9 +280,7 @@ const ORDER_LIBRARY: &str = "acacia_editor_host_order_library";
 
 #[test]
 fn hooks_run_in_table_order() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet = managed_editor_dir();
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("hooks.txt");
@@ -383,8 +364,7 @@ public static class Zeta
     let output = plugin.join("bin/Debug/net10.0");
     // The referencing assembly first, so only reference order puts the
     // library's hook ahead of the plugin's.
-    let paths = [FIXTURE_ASSEMBLY, ORDER_LIBRARY]
-        .map(|name| output.join(format!("{name}.dll")).display().to_string());
+    let paths = [FIXTURE_ASSEMBLY, ORDER_LIBRARY].map(|name| output.join(format!("{name}.dll")).display().to_string());
     let document = super::super::bootstrap::coreclr_declarations(
         &super::super::paths::EditorPluginPaths {
             state: None,
@@ -428,9 +408,6 @@ public static class Zeta
         })
         .map(|hook| format!("{}.{}", hook.type_name, hook.method))
         .collect();
-    assert_eq!(
-        listed, ran,
-        "the document lists hooks in the order they run"
-    );
+    assert_eq!(listed, ran, "the document lists hooks in the order they run");
     shutdown_startup_session().unwrap();
 }

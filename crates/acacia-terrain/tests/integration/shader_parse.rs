@@ -20,9 +20,7 @@
 //! a real wgpu adapter.
 
 use acacia_shader::validate_variant_set;
-use acacia_terrain::{
-    TERRAIN_DEBUG_WGSL, TERRAIN_GBUFFER_WGSL, TERRAIN_SHADER_VARIANTS, TERRAIN_SHADOW_WGSL,
-};
+use acacia_terrain::{TERRAIN_DEBUG_WGSL, TERRAIN_GBUFFER_WGSL, TERRAIN_SHADER_VARIANTS, TERRAIN_SHADOW_WGSL};
 
 /// The registry must cover exactly the composed modules `pipeline.rs`
 /// feeds to wgpu, and each entry's source must be the fed constant, not
@@ -30,16 +28,8 @@ use acacia_terrain::{
 #[test]
 fn registry_covers_every_composed_module() {
     assert_eq!(
-        TERRAIN_SHADER_VARIANTS
-            .iter()
-            .map(|set| set.name)
-            .collect::<Vec<_>>(),
-        [
-            "terrain_forward",
-            "terrain_gbuffer",
-            "terrain_shadow",
-            "terrain_debug"
-        ]
+        TERRAIN_SHADER_VARIANTS.iter().map(|set| set.name).collect::<Vec<_>>(),
+        ["terrain_forward", "terrain_gbuffer", "terrain_shadow", "terrain_debug"]
     );
     let entries: Vec<(&str, &str)> = TERRAIN_SHADER_VARIANTS
         .iter()
@@ -73,8 +63,7 @@ fn every_registered_variant_composes_and_validates() {
         source.contains("let roughness = 0.5;")
             && source.contains("layer_params_array.params[layer].roughness * w")
             && source.contains("if (total_material_weight > 0.0)")
-            && source
-                .contains("out.metallic_roughness.y = blended_roughness / total_material_weight"),
+            && source.contains("out.metallic_roughness.y = blended_roughness / total_material_weight"),
         "gbuffer fragment must blend per-layer roughness and preserve the no-weight fallback"
     );
     assert!(

@@ -14,10 +14,7 @@ impl Drop for SelfDestruct {
 }
 
 impl DeserializeFields for SelfDestruct {
-    fn acacia_deserialize_fields(
-        &mut self,
-        _fields: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, _fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         Ok(())
     }
 }
@@ -57,11 +54,7 @@ fn attach_defers_self_destruction_through_callbacks_and_teardown() {
     let registry = Arc::new(registry);
     install_native_script_teardown_observer(&mut world, Arc::clone(&registry));
     let entity = world.spawn();
-    stage(
-        &mut world,
-        entity,
-        &[("test_game::SelfDestruct", b"", true)],
-    );
+    stage(&mut world, entity, &[("test_game::SelfDestruct", b"", true)]);
 
     let report = attach_pending_native_scripts(&mut world, &registry);
 
@@ -81,10 +74,7 @@ fn attach_defers_self_destruction_through_callbacks_and_teardown() {
 struct NestedDestroy;
 
 impl DeserializeFields for NestedDestroy {
-    fn acacia_deserialize_fields(
-        &mut self,
-        _fields: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, _fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         Ok(())
     }
 }
@@ -101,11 +91,7 @@ fn attach_inside_ambient_scope_retains_commands_for_outer_owner() {
     let mut registry = registry_of(&records);
     let (mut world, _pending_id) = world_for(&mut registry, true);
     let entity = world.spawn();
-    stage(
-        &mut world,
-        entity,
-        &[("test_game::NestedDestroy", b"", true)],
-    );
+    stage(&mut world, entity, &[("test_game::NestedDestroy", b"", true)]);
 
     // SAFETY: `world` remains live until `ambient` is consumed below.
     let ambient = { DeferredCommandScope::enter_without_write_access(&world) };
@@ -127,10 +113,7 @@ fn attach_inside_ambient_scope_retains_commands_for_outer_owner() {
 struct QueueBeforeHookPanic;
 
 impl DeserializeFields for QueueBeforeHookPanic {
-    fn acacia_deserialize_fields(
-        &mut self,
-        _fields: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, _fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         Ok(())
     }
 }
@@ -145,10 +128,7 @@ impl Awake for QueueBeforeHookPanic {
 struct PanickingAttachHook;
 
 impl DeserializeFields for PanickingAttachHook {
-    fn acacia_deserialize_fields(
-        &mut self,
-        _fields: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, _fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         Ok(())
     }
 }
@@ -173,17 +153,9 @@ fn attach_that_panics_after_queueing() -> (World, NativeScriptRegistry) {
         },
     );
     let queues = world.spawn();
-    stage(
-        &mut world,
-        queues,
-        &[("test_game::QueueBeforeHookPanic", b"", true)],
-    );
+    stage(&mut world, queues, &[("test_game::QueueBeforeHookPanic", b"", true)]);
     let panics = world.spawn();
-    stage(
-        &mut world,
-        panics,
-        &[("test_game::PanickingAttachHook", b"", true)],
-    );
+    stage(&mut world, panics, &[("test_game::PanickingAttachHook", b"", true)]);
     (world, registry)
 }
 

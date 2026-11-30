@@ -1,8 +1,6 @@
 //! The tiled bake output handles and their settings layout.
 
-use acacia_navigation3d_ffi::{
-    FfiNavMeshBakeSettings3D, acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy,
-};
+use acacia_navigation3d_ffi::{FfiNavMeshBakeSettings3D, acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy};
 
 #[test]
 fn ffi_bake_settings_layout() {

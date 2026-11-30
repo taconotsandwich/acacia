@@ -53,10 +53,7 @@ impl GradientGeometry {
                 let length = (width * sin).abs() + (height * cos).abs();
                 let extent = [sin * length, -cos * length];
                 GradientLine {
-                    origin: [
-                        width * 0.5 - extent[0] * 0.5,
-                        height * 0.5 - extent[1] * 0.5,
-                    ],
+                    origin: [width * 0.5 - extent[0] * 0.5, height * 0.5 - extent[1] * 0.5],
                     extent,
                 }
             }

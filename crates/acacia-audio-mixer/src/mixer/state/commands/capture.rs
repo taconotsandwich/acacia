@@ -43,40 +43,27 @@ impl MixerEngine {
             if let Some(previous) = self.command_position.attach(&captured.timeline) {
                 self.reclaimer.defer(Reclaim::CommandTimeline(previous));
             }
-            captured.receipt.applied(
-                self.command_position.current(self.clock.current_samples()),
-                false,
-            );
-            self.reclaimer
-                .defer(Reclaim::Command(AudioCommand::Captured(captured)));
+            captured
+                .receipt
+                .applied(self.command_position.current(self.clock.current_samples()), false);
+            self.reclaimer.defer(Reclaim::Command(AudioCommand::Captured(captured)));
             return Ok(());
         }
-        let inner = captured
-            .command
-            .as_ref()
-            .expect("captured command owns payload");
+        let inner = captured.command.as_ref().expect("captured command owns payload");
         let rejected = self.command_exceeds_render_limits(inner);
-        if !self
-            .reclaimer
-            .prepare_objects(2 + self.command_reclaims(inner))
-        {
+        if !self.reclaimer.prepare_objects(2 + self.command_reclaims(inner)) {
             return Err(AudioCommand::Captured(captured));
         }
-        let inner = captured
-            .command
-            .take()
-            .expect("captured command owns payload");
+        let inner = captured.command.take().expect("captured command owns payload");
         match self.apply_command(inner) {
             Ok(()) => {
                 if let Some(previous) = self.command_position.attach(&captured.timeline) {
                     self.reclaimer.defer(Reclaim::CommandTimeline(previous));
                 }
-                captured.receipt.applied(
-                    self.command_position.command(self.clock.current_samples()),
-                    rejected,
-                );
-                self.reclaimer
-                    .defer(Reclaim::Command(AudioCommand::Captured(captured)));
+                captured
+                    .receipt
+                    .applied(self.command_position.command(self.clock.current_samples()), rejected);
+                self.reclaimer.defer(Reclaim::Command(AudioCommand::Captured(captured)));
                 Ok(())
             }
             Err(inner) => {

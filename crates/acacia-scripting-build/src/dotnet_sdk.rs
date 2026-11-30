@@ -65,11 +65,7 @@ pub enum DotnetSdkError {
 }
 
 impl DotnetSdkError {
-    pub(crate) fn io(
-        operation: &'static str,
-        path: impl Into<PathBuf>,
-        source: std::io::Error,
-    ) -> Self {
+    pub(crate) fn io(operation: &'static str, path: impl Into<PathBuf>, source: std::io::Error) -> Self {
         Self::Io {
             operation,
             path: path.into(),
@@ -120,27 +116,19 @@ impl DotnetSdk {
             )));
         }
         let directory = runtime_config.parent().ok_or_else(|| {
-            DotnetSdkError::InvalidInstall(format!(
-                "runtime config has no parent: {}",
-                runtime_config.display()
-            ))
+            DotnetSdkError::InvalidInstall(format!("runtime config has no parent: {}", runtime_config.display()))
         })?;
         let marker_path = directory.join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE);
         let hostfxr = self.hostfxr_path()?;
         let mut marker_bytes = hostfxr
             .to_str()
             .ok_or_else(|| {
-                DotnetSdkError::InvalidInstall(format!(
-                    "private hostfxr path is not UTF-8: {}",
-                    hostfxr.display()
-                ))
+                DotnetSdkError::InvalidInstall(format!("private hostfxr path is not UTF-8: {}", hostfxr.display()))
             })?
             .as_bytes()
             .to_vec();
         marker_bytes.push(b'\n');
-        if marker_path.is_file()
-            && std::fs::read(&marker_path).ok().as_deref() == Some(marker_bytes.as_slice())
-        {
+        if marker_path.is_file() && std::fs::read(&marker_path).ok().as_deref() == Some(marker_bytes.as_slice()) {
             return Ok(marker_path);
         }
         write_file_atomically(&marker_path, &marker_bytes, ".acacia-hostfxr-marker")?;
@@ -219,9 +207,7 @@ pub fn ensure_pinned_dotnet_sdk(control: &DotnetSdkControl) -> Result<DotnetSdk,
     let paths = AcaciaPaths::discover()?;
     let cache_root = TOOLCHAIN_CACHE_COMPONENTS
         .iter()
-        .fold(paths.cache_dir().to_path_buf(), |root, component| {
-            root.join(component)
-        });
+        .fold(paths.cache_dir().to_path_buf(), |root, component| root.join(component));
     install::ensure(&cache_root, resolved, control)
 }
 
@@ -233,26 +219,15 @@ fn root_first_path(root: &Path) -> OsString {
     std::env::join_paths(paths).unwrap_or_else(|_| root.as_os_str().to_os_string())
 }
 
-pub(crate) fn write_file_atomically(
-    path: &Path,
-    bytes: &[u8],
-    temporary_stem: &str,
-) -> Result<(), DotnetSdkError> {
-    let directory = path.parent().ok_or_else(|| {
-        DotnetSdkError::InvalidInstall(format!("atomic file has no parent: {}", path.display()))
-    })?;
+pub(crate) fn write_file_atomically(path: &Path, bytes: &[u8], temporary_stem: &str) -> Result<(), DotnetSdkError> {
+    let directory = path
+        .parent()
+        .ok_or_else(|| DotnetSdkError::InvalidInstall(format!("atomic file has no parent: {}", path.display())))?;
     let (temporary_path, mut temporary) = (0..64)
         .find_map(|_| {
             let sequence = NEXT_ATOMIC_FILE.fetch_add(1, Ordering::Relaxed);
-            let temporary_path = directory.join(format!(
-                "{temporary_stem}-{}-{sequence}.tmp",
-                std::process::id()
-            ));
-            match OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&temporary_path)
-            {
+            let temporary_path = directory.join(format!("{temporary_stem}-{}-{sequence}.tmp", std::process::id()));
+            match OpenOptions::new().write(true).create_new(true).open(&temporary_path) {
                 Ok(file) => Some(Ok((temporary_path, file))),
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => None,
                 Err(error) => Some(Err(DotnetSdkError::io(
@@ -264,13 +239,9 @@ pub(crate) fn write_file_atomically(
         })
         .transpose()?
         .ok_or_else(|| {
-            DotnetSdkError::InvalidInstall(
-                "could not allocate temporary private SDK metadata".to_owned(),
-            )
+            DotnetSdkError::InvalidInstall("could not allocate temporary private SDK metadata".to_owned())
         })?;
-    let write_result = temporary
-        .write_all(bytes)
-        .and_then(|()| temporary.sync_all());
+    let write_result = temporary.write_all(bytes).and_then(|()| temporary.sync_all());
     drop(temporary);
     if let Err(source) = write_result {
         let _ = std::fs::remove_file(&temporary_path);
@@ -288,9 +259,8 @@ pub(crate) fn write_file_atomically(
             source,
         ));
     }
-    sync_directory(directory).map_err(|source| {
-        DotnetSdkError::io("sync private SDK metadata directory", directory, source)
-    })
+    sync_directory(directory)
+        .map_err(|source| DotnetSdkError::io("sync private SDK metadata directory", directory, source))
 }
 
 #[cfg(not(windows))]
@@ -308,16 +278,8 @@ fn replace_file(source: &Path, destination: &Path) -> std::io::Result<()> {
     unsafe extern "system" {
         fn MoveFileExW(existing: *const u16, replacement: *const u16, flags: u32) -> i32;
     }
-    let existing = source
-        .as_os_str()
-        .encode_wide()
-        .chain(Some(0))
-        .collect::<Vec<_>>();
-    let replacement = destination
-        .as_os_str()
-        .encode_wide()
-        .chain(Some(0))
-        .collect::<Vec<_>>();
+    let existing = source.as_os_str().encode_wide().chain(Some(0)).collect::<Vec<_>>();
+    let replacement = destination.as_os_str().encode_wide().chain(Some(0)).collect::<Vec<_>>();
     // SAFETY: both buffers are live, NUL-terminated UTF-16 paths for the duration of the call.
     let result = unsafe {
         MoveFileExW(

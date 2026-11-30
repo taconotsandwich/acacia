@@ -5,9 +5,7 @@ use std::{
     rc::Rc,
 };
 
-use super::{
-    CapabilityLeaseOwner, CapabilityProbeFacts, CapabilityProbeLease, require_absolute_paths,
-};
+use super::{CapabilityLeaseOwner, CapabilityProbeFacts, CapabilityProbeLease, require_absolute_paths};
 use crate::{
     contract::ScenarioCapability,
     executable_artifact::{ExecutableFileIdentity, executable_identity_token},
@@ -59,11 +57,7 @@ impl AndroidNdkExecutableIdentities {
                 "android-target-clangxx-wrapper",
                 &self.target_clangxx_wrapper,
             ),
-            (
-                "Android C compiler driver",
-                "android-clang-driver",
-                &self.clang_driver,
-            ),
+            ("Android C compiler driver", "android-clang-driver", &self.clang_driver),
             (
                 "Android C++ compiler driver",
                 "android-clangxx-driver",
@@ -121,15 +115,7 @@ impl AndroidToolchainOwner {
             capture_named_ndk_tool(&ndk_bin, "ld.lld")?,
             capture_named_ndk_tool(&ndk_bin, "llvm-ar")?,
         );
-        Self::from_observed(
-            sdk_root,
-            ndk_root,
-            ndk_bin,
-            rustc,
-            cargo,
-            ndk_tools,
-            target_libdir,
-        )
+        Self::from_observed(sdk_root, ndk_root, ndk_bin, rustc, cargo, ndk_tools, target_libdir)
     }
 
     pub(crate) fn from_observed(
@@ -153,11 +139,7 @@ impl AndroidToolchainOwner {
         if !ndk_bin.starts_with(&ndk_root) {
             return Err("Android toolchain NDK bin directory is outside its NDK root".to_owned());
         }
-        if ndk_tools
-            .paths()
-            .into_iter()
-            .any(|tool| !tool.starts_with(&ndk_bin))
-        {
+        if ndk_tools.paths().into_iter().any(|tool| !tool.starts_with(&ndk_bin)) {
             return Err("Android NDK executables are outside the retained NDK bin".to_owned());
         }
         require_target_libdir_under_rustc(rustc.canonical_path(), &target_libdir)?;
@@ -219,14 +201,14 @@ impl AndroidToolchainOwner {
 
     pub(crate) fn validate_executables_unchanged(&self) -> Result<(), String> {
         for (label, executable) in [("Rust compiler", &self.rustc), ("Cargo", &self.cargo)] {
-            executable.validate_unchanged().map_err(|error| {
-                format!("{label} identity changed after capability probe: {error}")
-            })?;
+            executable
+                .validate_unchanged()
+                .map_err(|error| format!("{label} identity changed after capability probe: {error}"))?;
         }
         for (label, _, executable) in self.ndk_tools.labeled() {
-            executable.validate_unchanged().map_err(|error| {
-                format!("{label} identity changed after capability probe: {error}")
-            })?;
+            executable
+                .validate_unchanged()
+                .map_err(|error| format!("{label} identity changed after capability probe: {error}"))?;
         }
         Ok(())
     }
@@ -252,11 +234,7 @@ pub(crate) struct WebToolchainOwner {
 
 impl WebToolchainOwner {
     #[cfg(test)]
-    pub(crate) fn new(
-        rustc_path: PathBuf,
-        cargo_path: PathBuf,
-        target_libdir: PathBuf,
-    ) -> Result<Self, String> {
+    pub(crate) fn new(rustc_path: PathBuf, cargo_path: PathBuf, target_libdir: PathBuf) -> Result<Self, String> {
         let rust_lld_path = rust_lld_path(&rustc_path)?;
         Self::from_observed(
             ExecutableFileIdentity::capture(rustc_path)?,
@@ -353,8 +331,7 @@ fn rust_lld_path_with_limit(rustc_path: &Path, max_host_entries: usize) -> Resul
         .and_then(Path::parent)
         .ok_or_else(|| "Web toolchain rustc path has no sysroot parent".to_owned())?;
     let rustlib = sysroot.join("lib/rustlib");
-    let entries = std::fs::read_dir(&rustlib)
-        .map_err(|error| format!("read retained Rust host inventory: {error}"))?;
+    let entries = std::fs::read_dir(&rustlib).map_err(|error| format!("read retained Rust host inventory: {error}"))?;
     let mut candidates = Vec::with_capacity(2);
     for (index, entry) in entries.enumerate() {
         if index >= max_host_entries {
@@ -362,8 +339,7 @@ fn rust_lld_path_with_limit(rustc_path: &Path, max_host_entries: usize) -> Resul
                 "retained Rust host inventory exceeds the {max_host_entries}-entry limit"
             ));
         }
-        let entry =
-            entry.map_err(|error| format!("read retained Rust host inventory entry: {error}"))?;
+        let entry = entry.map_err(|error| format!("read retained Rust host inventory entry: {error}"))?;
         for file_name in ["rust-lld", "rust-lld.exe"] {
             if file_name.ends_with(".exe") && !cfg!(windows) {
                 continue;
@@ -381,9 +357,7 @@ fn rust_lld_path_with_limit(rustc_path: &Path, max_host_entries: usize) -> Resul
                 }
             }
             if candidates.len() > 1 {
-                return Err(
-                    "retained Rust sysroot contains more than one rust-lld candidate".to_owned(),
-                );
+                return Err("retained Rust sysroot contains more than one rust-lld candidate".to_owned());
             }
         }
     }
@@ -404,19 +378,12 @@ mod tests;
 
 #[cfg(test)]
 fn capture_named_ndk_tool(directory: &Path, name: &str) -> Result<ExecutableFileIdentity, String> {
-    for file_name in [
-        name.to_owned(),
-        format!("{name}.exe"),
-        format!("{name}.cmd"),
-    ] {
+    for file_name in [name.to_owned(), format!("{name}.exe"), format!("{name}.cmd")] {
         let path = directory.join(file_name);
         if path.is_file() {
-            let canonical = path.canonicalize().map_err(|error| {
-                format!(
-                    "canonicalize retained NDK tool `{}`: {error}",
-                    path.display()
-                )
-            })?;
+            let canonical = path
+                .canonicalize()
+                .map_err(|error| format!("canonicalize retained NDK tool `{}`: {error}", path.display()))?;
             return ExecutableFileIdentity::capture(canonical);
         }
     }
@@ -426,10 +393,7 @@ fn capture_named_ndk_tool(directory: &Path, name: &str) -> Result<ExecutableFile
     ))
 }
 
-fn require_target_libdir_under_rustc(
-    rustc_path: &Path,
-    target_libdir: &Path,
-) -> Result<(), String> {
+fn require_target_libdir_under_rustc(rustc_path: &Path, target_libdir: &Path) -> Result<(), String> {
     let sysroot = rustc_path
         .parent()
         .and_then(Path::parent)
@@ -552,10 +516,8 @@ impl CapabilityProbeLease {
     }
 
     fn validate_web_toolchain_facts(&self) -> Result<(), String> {
-        let (
-            CapabilityProbeFacts::WebToolchain { rustc_path, target },
-            CapabilityLeaseOwner::WebToolchain(owner),
-        ) = (&self.facts, &self.owner)
+        let (CapabilityProbeFacts::WebToolchain { rustc_path, target }, CapabilityLeaseOwner::WebToolchain(owner)) =
+            (&self.facts, &self.owner)
         else {
             return Err(self.wrong_owner_error(ScenarioCapability::WebToolchain));
         };

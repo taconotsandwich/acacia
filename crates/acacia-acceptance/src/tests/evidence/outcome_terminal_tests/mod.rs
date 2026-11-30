@@ -1,32 +1,27 @@
 use std::{num::NonZeroUsize, path::PathBuf, time::Duration};
 
-use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, GherkinScenarioId, MutationOutcome, OracleId,
-};
+use acacia_validation::{EvidenceDefinitionId, EvidenceDigest, GherkinScenarioId, MutationOutcome, OracleId};
 
 use crate::{
-    AutomationMode, CapabilityExecutionDecision, CapabilityPreflightStatus, ClockControl,
-    FixedTimestep, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    RandomnessControl, ScenarioAdapter, ScenarioAdapterFailurePhase, ScenarioCapability,
-    ScenarioReviewStatus,
+    AutomationMode, CapabilityExecutionDecision, CapabilityPreflightStatus, ClockControl, FixedTimestep,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, RandomnessControl, ScenarioAdapter,
+    ScenarioAdapterFailurePhase, ScenarioCapability, ScenarioReviewStatus,
     contract::{ScenarioEvidencePolicy, ScenarioNegativeControlBinding},
 };
 
 use super::{
-    ExpectedValueAuthority, HarnessContractCode, ObservationContract, ObservationExpectation,
-    ObservationId, ObservationRequirement, ObservationSetContract, ObservationUnit,
-    ObservationValue, ObservedObservation, ScenarioArtifactSet, ScenarioFailure,
-    ScenarioFailureCategory, ScenarioFailureView, ScenarioHookErrorKind, ScenarioHookPhase,
-    ScenarioSkip, ScenarioStepKind, ScenarioStepPhase, ScenarioTeardownEvidence,
+    ExpectedValueAuthority, HarnessContractCode, ObservationContract, ObservationExpectation, ObservationId,
+    ObservationRequirement, ObservationSetContract, ObservationUnit, ObservationValue, ObservedObservation,
+    ScenarioArtifactSet, ScenarioFailure, ScenarioFailureCategory, ScenarioFailureView, ScenarioHookErrorKind,
+    ScenarioHookPhase, ScenarioSkip, ScenarioStepKind, ScenarioStepPhase, ScenarioTeardownEvidence,
     ScenarioTeardownNotStartedKind, TypedObservation,
     model_tests::{
-        available_gpu_execution_decision, failed_gpu_execution_decision,
-        unavailable_gpu_execution_decision,
+        available_gpu_execution_decision, failed_gpu_execution_decision, unavailable_gpu_execution_decision,
     },
     outcome::{ScenarioOutcome, ScenarioOutcomeEvidence, ScenarioOutcomeEvidenceError},
     outcome_tests::{
-        authority, completed, control, controlled_policy, derive, execution_id, metadata,
-        negative_control_evidence, observation_contract, observation_id, policy, typed_observation,
+        authority, completed, control, controlled_policy, derive, execution_id, metadata, negative_control_evidence,
+        observation_contract, observation_id, policy, typed_observation,
     },
 };
 
@@ -73,10 +68,7 @@ fn assert_not_started_terminal(
     match evidence.teardown() {
         ScenarioTeardownEvidence::NotStarted(teardown) => {
             assert_eq!(teardown.kind(), kind);
-            assert_eq!(
-                teardown.capability_decisions(),
-                evidence.capability_decisions()
-            );
+            assert_eq!(teardown.capability_decisions(), evidence.capability_decisions());
         }
         ScenarioTeardownEvidence::Completed(_) => {
             panic!("a zero-attempt terminal cannot claim completed teardown")
@@ -91,9 +83,7 @@ fn foreign_observation() -> TypedObservation {
         ObservationRequirement::Required,
         ObservationUnit::Unitless,
         ObservationExpectation::Exact(ObservationValue::Bool(true)),
-        ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(
-            b"foreign outcome authority",
-        )),
+        ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(b"foreign outcome authority")),
     )
     .unwrap();
     let foreign_policy = ScenarioEvidencePolicy::new(
@@ -125,10 +115,7 @@ fn foreign_control_policy() -> ScenarioEvidencePolicy {
         OracleId::parse("oracle.outcome-evidence").unwrap(),
         vec![observation_id()],
         ObservationSetContract::new(vec![observation_contract(true)]).unwrap(),
-        vec![ScenarioNegativeControlBinding::new(
-            control(),
-            observation_id(),
-        )],
+        vec![ScenarioNegativeControlBinding::new(control(), observation_id())],
     )
     .unwrap()
 }
@@ -160,13 +147,7 @@ fn duplicate_skip_identity_cannot_be_hidden_by_changing_the_reason() {
         .extend([runtime_skip("blocked first"), runtime_skip("blocked later")]);
 
     assert_eq!(
-        derive(
-            &metadata(),
-            &policy,
-            ScenarioReviewStatus::Approved,
-            evidence,
-        )
-        .unwrap_err(),
+        derive(&metadata(), &policy, ScenarioReviewStatus::Approved, evidence,).unwrap_err(),
         ScenarioOutcomeEvidenceError::DuplicateSkip {
             source_line: NonZeroUsize::new(9).unwrap(),
             text: "the result is observed".to_owned(),
@@ -196,10 +177,7 @@ fn failures_and_surviving_controls_take_precedence_over_skip() {
         .push(runtime_skip("control run blocked a later step"));
     control_survived
         .negative_controls
-        .push(negative_control_evidence(
-            &controlled_policy,
-            MutationOutcome::Survived,
-        ));
+        .push(negative_control_evidence(&controlled_policy, MutationOutcome::Survived));
     let control_survived = derive(
         &metadata(),
         &controlled_policy,
@@ -220,9 +198,7 @@ fn failures_and_surviving_controls_take_precedence_over_skip() {
 fn adapter_root_clock_seed_and_declaration_are_observed_not_substitutable() {
     let policy = policy();
     let mut controlled_metadata = metadata();
-    controlled_metadata
-        .adapters
-        .insert(ScenarioAdapter::RuntimePlay);
+    controlled_metadata.adapters.insert(ScenarioAdapter::RuntimePlay);
     controlled_metadata.clock = ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap());
     controlled_metadata.randomness = RandomnessControl::Seed(41);
     let exact_clock = InstalledClockControl::FixedSeconds {
@@ -264,13 +240,7 @@ fn adapter_root_clock_seed_and_declaration_are_observed_not_substitutable() {
     for (name, report) in substitutions {
         let mut evidence = completed(vec![typed_observation(&policy, true)]);
         evidence.installed_adapters.push(report);
-        let outcome = derive(
-            &controlled_metadata,
-            &policy,
-            ScenarioReviewStatus::Approved,
-            evidence,
-        )
-        .unwrap();
+        let outcome = derive(&controlled_metadata, &policy, ScenarioReviewStatus::Approved, evidence).unwrap();
         assert_eq!(outcome.outcome(), ScenarioOutcome::Failed, "{name}");
         assert!(
             outcome
@@ -291,13 +261,7 @@ fn adapter_root_clock_seed_and_declaration_are_observed_not_substitutable() {
             InstalledClockControl::None,
             InstalledRandomnessControl::None,
         ));
-    let undeclared = derive(
-        &metadata(),
-        &policy,
-        ScenarioReviewStatus::Approved,
-        undeclared,
-    )
-    .unwrap();
+    let undeclared = derive(&metadata(), &policy, ScenarioReviewStatus::Approved, undeclared).unwrap();
     assert_eq!(undeclared.outcome(), ScenarioOutcome::Failed);
     assert!(
         undeclared
@@ -333,21 +297,14 @@ fn independent_adapter_workspace_ownership_is_validated() {
     false_isolation
         .installed_adapters
         .push(independent_report(WORKSPACE_ROOT));
-    let false_isolation = derive(
-        &declared,
-        &policy,
-        ScenarioReviewStatus::Approved,
-        false_isolation,
-    )
-    .unwrap();
+    let false_isolation = derive(&declared, &policy, ScenarioReviewStatus::Approved, false_isolation).unwrap();
     assert_eq!(false_isolation.outcome(), ScenarioOutcome::Failed);
     assert!(false_isolation.failures().iter().any(|failure| matches!(
         failure.view(),
         ScenarioFailureView::Adapter {
             adapter: ScenarioAdapter::RuntimePlay,
             phase: ScenarioAdapterFailurePhase::Readback,
-            diagnostic:
-                "installed adapter claims an independent workspace but reported the scenario workspace root",
+            diagnostic: "installed adapter claims an independent workspace but reported the scenario workspace root",
         }
     )));
 }
@@ -406,9 +363,10 @@ fn duplicate_and_foreign_observations_become_inventory_failures() {
         assert_eq!(outcome.outcome(), ScenarioOutcome::Failed, "{name}");
         assert!(outcome.observations().is_empty(), "{name}");
         assert!(
-            outcome.failures().iter().any(|failure| {
-                failure.category() == ScenarioFailureCategory::ObservationInventory
-            }),
+            outcome
+                .failures()
+                .iter()
+                .any(|failure| { failure.category() == ScenarioFailureCategory::ObservationInventory }),
             "{name}"
         );
     }
@@ -421,49 +379,28 @@ fn duplicate_and_foreign_policy_negative_controls_are_rejected() {
     let mut duplicate = completed(vec![typed_observation(&policy, true)]);
     duplicate.negative_controls.extend([caught.clone(), caught]);
     assert_eq!(
-        derive(
-            &metadata(),
-            &policy,
-            ScenarioReviewStatus::Approved,
-            duplicate,
-        )
-        .unwrap_err(),
+        derive(&metadata(), &policy, ScenarioReviewStatus::Approved, duplicate,).unwrap_err(),
         ScenarioOutcomeEvidenceError::DuplicateNegativeControl(control().id)
     );
 
     let foreign_policy = foreign_control_policy();
     let mut foreign = completed(vec![typed_observation(&policy, true)]);
-    foreign.negative_controls.push(negative_control_evidence(
-        &foreign_policy,
-        MutationOutcome::Caught,
-    ));
+    foreign
+        .negative_controls
+        .push(negative_control_evidence(&foreign_policy, MutationOutcome::Caught));
     assert_eq!(
-        derive(
-            &metadata(),
-            &policy,
-            ScenarioReviewStatus::Approved,
-            foreign,
-        )
-        .unwrap_err(),
+        derive(&metadata(), &policy, ScenarioReviewStatus::Approved, foreign,).unwrap_err(),
         ScenarioOutcomeEvidenceError::NegativeControlBindingMismatch(control().id)
     );
 
     let replayed = negative_control_evidence(&policy, MutationOutcome::Caught);
     let mut foreign_execution = metadata();
-    foreign_execution.scenario_id =
-        GherkinScenarioId::parse("outcome-evidence-control-replay-001").unwrap();
+    foreign_execution.scenario_id = GherkinScenarioId::parse("outcome-evidence-control-replay-001").unwrap();
     let mut replay = completed(vec![typed_observation(&policy, true)]);
-    replay.capability_decision =
-        CapabilityExecutionDecision::for_test(execution_id(&foreign_execution), Vec::new());
+    replay.capability_decision = CapabilityExecutionDecision::for_test(execution_id(&foreign_execution), Vec::new());
     replay.negative_controls.push(replayed);
     assert_eq!(
-        derive(
-            &foreign_execution,
-            &policy,
-            ScenarioReviewStatus::Approved,
-            replay,
-        )
-        .unwrap_err(),
+        derive(&foreign_execution, &policy, ScenarioReviewStatus::Approved, replay,).unwrap_err(),
         ScenarioOutcomeEvidenceError::NegativeControlBindingMismatch(control().id)
     );
 }
@@ -476,13 +413,7 @@ fn completed_capability_decision_must_match_execution_status_and_inventory() {
 
     let missing = completed(vec![typed_observation(&policy, true)]);
     assert_eq!(
-        derive(
-            &gpu_metadata,
-            &policy,
-            ScenarioReviewStatus::Approved,
-            missing,
-        )
-        .unwrap_err(),
+        derive(&gpu_metadata, &policy, ScenarioReviewStatus::Approved, missing,).unwrap_err(),
         ScenarioOutcomeEvidenceError::InvalidCapabilityInventory {
             missing: vec![ScenarioCapability::Gpu],
             unexpected: Vec::new(),
@@ -491,8 +422,7 @@ fn completed_capability_decision_must_match_execution_status_and_inventory() {
 
     let no_capability_metadata = metadata();
     let mut unexpected = completed(vec![typed_observation(&policy, true)]);
-    unexpected.capability_decision =
-        available_gpu_execution_decision(execution_id(&no_capability_metadata));
+    unexpected.capability_decision = available_gpu_execution_decision(execution_id(&no_capability_metadata));
     assert_eq!(
         derive(
             &no_capability_metadata,
@@ -515,13 +445,7 @@ fn completed_capability_decision_must_match_execution_status_and_inventory() {
         vec![repeated_outcome.clone(), repeated_outcome],
     );
     assert_eq!(
-        derive(
-            &gpu_metadata,
-            &policy,
-            ScenarioReviewStatus::Approved,
-            duplicate,
-        )
-        .unwrap_err(),
+        derive(&gpu_metadata, &policy, ScenarioReviewStatus::Approved, duplicate,).unwrap_err(),
         ScenarioOutcomeEvidenceError::DuplicateCapability(ScenarioCapability::Gpu)
     );
 
@@ -534,13 +458,7 @@ fn completed_capability_decision_must_match_execution_status_and_inventory() {
         let mut non_available = completed(vec![typed_observation(&policy, true)]);
         non_available.capability_decision = decision;
         assert_eq!(
-            derive(
-                &gpu_metadata,
-                &policy,
-                ScenarioReviewStatus::Approved,
-                non_available,
-            )
-            .unwrap_err(),
+            derive(&gpu_metadata, &policy, ScenarioReviewStatus::Approved, non_available,).unwrap_err(),
             ScenarioOutcomeEvidenceError::CapabilityStatusMismatch {
                 expected: CapabilityPreflightStatus::Available,
                 actual: actual_status,
@@ -549,17 +467,11 @@ fn completed_capability_decision_must_match_execution_status_and_inventory() {
     }
 
     let mut foreign_metadata = gpu_metadata.clone();
-    foreign_metadata.scenario_id =
-        GherkinScenarioId::parse("outcome-evidence-foreign-completion-001").unwrap();
+    foreign_metadata.scenario_id = GherkinScenarioId::parse("outcome-evidence-foreign-completion-001").unwrap();
     let mut foreign = completed(vec![typed_observation(&policy, true)]);
     foreign.capability_decision = available_gpu_execution_decision(execution_id(&foreign_metadata));
     assert!(matches!(
-        derive(
-            &gpu_metadata,
-            &policy,
-            ScenarioReviewStatus::Approved,
-            foreign,
-        ),
+        derive(&gpu_metadata, &policy, ScenarioReviewStatus::Approved, foreign,),
         Err(ScenarioOutcomeEvidenceError::CapabilityExecutionIdentityMismatch { .. })
     ));
 }

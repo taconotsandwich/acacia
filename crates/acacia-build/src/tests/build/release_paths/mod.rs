@@ -5,42 +5,35 @@ fn cargo_configured_build_flags_survive_remapping() {
     let temp = tempfile::tempdir().unwrap();
     std::fs::create_dir(temp.path().join("src")).unwrap();
     std::fs::create_dir(temp.path().join(".cargo")).unwrap();
-    std::fs::write(temp.path().join("Cargo.toml"), "[package]\nname=\"release-flags-probe\"\nversion=\"0.0.0\"\nedition=\"2021\"\n[workspace]\n").unwrap();
+    std::fs::write(
+        temp.path().join("Cargo.toml"),
+        "[package]\nname=\"release-flags-probe\"\nversion=\"0.0.0\"\nedition=\"2021\"\n[workspace]\n",
+    )
+    .unwrap();
     std::fs::write(
         temp.path().join(".cargo/config.toml"),
         "[build]\nrustflags=[\"--cfg\",\"project_flag\"]\n",
     )
     .unwrap();
-    std::fs::write(temp.path().join("src/lib.rs"), "#![allow(unexpected_cfgs)]\n#[cfg(not(project_flag))]\ncompile_error!(\"configured build flags lost\");\n").unwrap();
+    std::fs::write(
+        temp.path().join("src/lib.rs"),
+        "#![allow(unexpected_cfgs)]\n#[cfg(not(project_flag))]\ncompile_error!(\"configured build flags lost\");\n",
+    )
+    .unwrap();
     let rustc = Command::new("rustc").arg("-vV").output().unwrap();
     assert!(rustc.status.success());
     let version = String::from_utf8(rustc.stdout).unwrap();
-    let triple = version
-        .lines()
-        .find_map(|line| line.strip_prefix("host: "))
-        .unwrap();
+    let triple = version.lines().find_map(|line| line.strip_prefix("host: ")).unwrap();
     let mut command = Command::new("cargo");
-    command
-        .args(["check", "--offline"])
-        .current_dir(temp.path());
-    command
-        .env_remove("CARGO_ENCODED_RUSTFLAGS")
-        .env_remove("RUSTFLAGS");
+    command.args(["check", "--offline"]).current_dir(temp.path());
+    command.env_remove("CARGO_ENCODED_RUSTFLAGS").env_remove("RUSTFLAGS");
     command.env_remove(format!(
         "CARGO_TARGET_{}_RUSTFLAGS",
         triple.to_uppercase().replace('-', "_")
     ));
-    append(
-        &mut command,
-        triple,
-        &["--remap-path-prefix=/unused=/project".into()],
-    );
+    append(&mut command, triple, &["--remap-path-prefix=/unused=/project".into()]);
     let output = command.output().unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 }
 
 #[test]
@@ -61,9 +54,7 @@ fn remapping_preserves_encoded_flags_and_paths_with_spaces() {
 #[test]
 fn target_flags_remain_target_scoped() {
     let mut command = Command::new("cargo");
-    command
-        .env_remove("CARGO_ENCODED_RUSTFLAGS")
-        .env_remove("RUSTFLAGS");
+    command.env_remove("CARGO_ENCODED_RUSTFLAGS").env_remove("RUSTFLAGS");
     command.env(
         "CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS",
         "-C target-feature=+atomics",

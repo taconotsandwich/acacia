@@ -93,8 +93,7 @@ impl MixerPanel {
         match id {
             ADD => {
                 let edits = plan_add_bus(&text, new_name)?;
-                host.document
-                    .edit_fields(&format!("Add bus {new_name}"), &edits)?;
+                host.document.edit_fields(&format!("Add bus {new_name}"), &edits)?;
             }
             SET_VOLUME => {
                 let volume = self
@@ -103,8 +102,7 @@ impl MixerPanel {
                     .parse::<f32>()
                     .map_err(|_| format!("'{}' is not a volume in dB.", self.volume))?;
                 let edits = plan_set_volume(&text, bus, volume)?;
-                host.document
-                    .edit_fields(&format!("Set {bus} volume"), &edits)?;
+                host.document.edit_fields(&format!("Set {bus} volume"), &edits)?;
             }
             RENAME => {
                 let edits = plan_rename_bus(&text, bus, new_name)?;
@@ -112,8 +110,7 @@ impl MixerPanel {
             }
             REMOVE => {
                 let edits = plan_remove_bus(&text, &project_buses()?, bus)?;
-                host.document
-                    .edit_fields(&format!("Remove bus {bus}"), &edits)?;
+                host.document.edit_fields(&format!("Remove bus {bus}"), &edits)?;
             }
             _ => {}
         }
@@ -124,12 +121,7 @@ impl MixerPanel {
 /// Rename a bus in the mixer and in every event and snapshot that names it, as
 /// one undo step. If any document refuses, the step is undone whole, so the
 /// project never holds a half-renamed bus.
-fn rename_everywhere(
-    mixer: &mut DocumentSession,
-    bus: &str,
-    name: &str,
-    edits: &[FieldEdit],
-) -> Result<(), String> {
+fn rename_everywhere(mixer: &mut DocumentSession, bus: &str, name: &str, edits: &[FieldEdit]) -> Result<(), String> {
     let label = format!("Rename bus {bus} to {name}");
     let group = UndoGroup::begin(&label)?;
     if !mixer.edit_fields(&label, edits)? {

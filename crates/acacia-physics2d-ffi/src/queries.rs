@@ -1,9 +1,7 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_physics2d::components::WorldId2D;
-use acacia_physics2d::queries::{
-    OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D,
-};
+use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D};
 use acacia_physics2d::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 use acacia_scripting_core::abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -12,9 +10,8 @@ use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode, report};
 use std::mem::MaybeUninit;
 
 use super::types::{
-    FfiPhysicsQuery2D, FfiRaycastHit2D, invalid_ffi, nonzero_vec2_from_ffi_checked,
-    require_non_negative, require_positive, require_positive_vec2, vec2_from_ffi_checked,
-    vec2_to_ffi,
+    FfiPhysicsQuery2D, FfiRaycastHit2D, invalid_ffi, nonzero_vec2_from_ffi_checked, require_non_negative,
+    require_positive, require_positive_vec2, vec2_from_ffi_checked, vec2_to_ffi,
 };
 
 fn trigger_mode_2d_from_ffi(value: u8) -> Result<QueryTriggerMode2D, StatusCode> {
@@ -233,14 +230,7 @@ pub extern "C" fn acacia_physics_2d_shapecast_circle(
             Ok(value) => value,
             Err(_) => return None,
         };
-        pw.shapecast(
-            QueryShape2D::Circle { radius },
-            origin,
-            angle,
-            direction,
-            max_dist,
-            q,
-        )
+        pw.shapecast(QueryShape2D::Circle { radius }, origin, angle, direction, max_dist, q)
     });
     if let Some(Some(hit)) = result {
         out_hit.write(hit_to_ffi(hit));

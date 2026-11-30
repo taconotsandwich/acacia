@@ -186,21 +186,16 @@ fn parse_asset_id(value: Option<&str>) -> Result<Option<AssetId>, AssetError> {
         .map_err(|e: acacia_core::AssetIdParseError| AssetError::Deserialize(e.to_string()))
 }
 
-fn asset_handle_from_id<T: acacia_core::Asset>(
-    id: Option<AssetId>,
-    ctx: &mut LoadContext,
-) -> Option<Handle<T>> {
+fn asset_handle_from_id<T: acacia_core::Asset>(id: Option<AssetId>, ctx: &mut LoadContext) -> Option<Handle<T>> {
     id.map(|id| {
         ctx.add_dependency(id);
         Handle::<T>::new(id)
     })
 }
 
-pub(crate) fn decode_material_definition<T: serde::de::DeserializeOwned>(
-    bytes: &[u8],
-) -> Result<T, AssetError> {
-    let value = acacia_binary::binary_value::decode(bytes)
-        .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+pub(crate) fn decode_material_definition<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, AssetError> {
+    let value =
+        acacia_binary::binary_value::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
     acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
 }
 

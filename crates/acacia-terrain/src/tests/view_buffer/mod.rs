@@ -192,8 +192,7 @@ fn terrain_output(
     let transform = *world.get_component::<GlobalTransform3D>(entity).unwrap();
     let mut view = acacia_render3d::current_render_view_from_camera3d(entity, &camera, &transform);
     view.jitter = jitter;
-    view.view_projection =
-        view.jitter_projection(camera.projection_matrix()) * camera.view_matrix(&transform);
+    view.view_projection = view.jitter_projection(camera.projection_matrix()) * camera.view_matrix(&transform);
     world.insert_resource(acacia_render::CurrentRenderCamera {
         entity: Some(entity),
         is_main: false,
@@ -221,10 +220,7 @@ fn terrain_projection_culling_and_centre_use_the_current_output() {
         view.view_projection.to_cols_array_2d(),
         "terrain must draw through the resolved output projection"
     );
-    assert_eq!(
-        uniform.camera_world,
-        [position.x, position.y, position.z, 1.0]
-    );
+    assert_eq!(uniform.camera_world, [position.x, position.y, position.z, 1.0]);
     assert_eq!(active_camera_world_position(&world), position);
     let frustum = active_camera_frustum(&world).unwrap();
     assert_eq!(
@@ -250,19 +246,10 @@ fn terrain_view_is_independent_of_output_order_and_tracks_only_the_moving_output
     for order in [[main, secondary], [secondary, main]] {
         for entity in order {
             let view = terrain_output(&mut world, entity, glam::Vec2::ZERO);
-            let position = world
-                .get_component::<GlobalTransform3D>(entity)
-                .unwrap()
-                .position;
+            let position = world.get_component::<GlobalTransform3D>(entity).unwrap().position;
             let uniform = active_camera_view_uniform(&world).unwrap();
-            assert_eq!(
-                uniform.view_projection,
-                view.view_projection.to_cols_array_2d()
-            );
-            assert_eq!(
-                uniform.camera_world,
-                [position.x, position.y, position.z, 1.0]
-            );
+            assert_eq!(uniform.view_projection, view.view_projection.to_cols_array_2d());
+            assert_eq!(uniform.camera_world, [position.x, position.y, position.z, 1.0]);
             assert_eq!(active_camera_world_position(&world), position);
             assert_eq!(
                 active_camera_frustum(&world).unwrap().planes,
@@ -278,17 +265,11 @@ fn terrain_view_is_independent_of_output_order_and_tracks_only_the_moving_output
         .position = moved;
     let moved_view = terrain_output(&mut world, secondary, glam::Vec2::ZERO);
     let uniform = active_camera_view_uniform(&world).unwrap();
-    assert_eq!(
-        uniform.view_projection,
-        moved_view.view_projection.to_cols_array_2d()
-    );
+    assert_eq!(uniform.view_projection, moved_view.view_projection.to_cols_array_2d());
     assert_eq!(active_camera_world_position(&world), moved);
     let main_view = terrain_output(&mut world, main, glam::Vec2::ZERO);
     let uniform = active_camera_view_uniform(&world).unwrap();
-    assert_eq!(
-        uniform.view_projection,
-        main_view.view_projection.to_cols_array_2d()
-    );
+    assert_eq!(uniform.view_projection, main_view.view_projection.to_cols_array_2d());
     assert_eq!(active_camera_world_position(&world), main_position);
 }
 

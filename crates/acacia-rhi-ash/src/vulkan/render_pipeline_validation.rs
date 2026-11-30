@@ -1,9 +1,8 @@
 use std::collections::BTreeSet;
 
 use acacia_rhi::{
-    BlendFactor, BlendOperation, BlendState, BufferBindingType, PrimitiveTopology,
-    RenderPipelineDescriptor, RhiError, RhiResult, TextureAspect, TextureFormat,
-    TextureSampleClass, VertexFormat,
+    BlendFactor, BlendOperation, BlendState, BufferBindingType, PrimitiveTopology, RenderPipelineDescriptor, RhiError,
+    RhiResult, TextureAspect, TextureFormat, TextureSampleClass, VertexFormat,
 };
 use ash::vk;
 
@@ -28,9 +27,7 @@ pub(super) fn validate_render_shader_interfaces(
         limits.max_vertex_output_components,
         "maxVertexOutputComponents",
     )?;
-    if descriptor.primitive.topology == PrimitiveTopology::PointList
-        && !vertex.interface.writes_point_size
-    {
+    if descriptor.primitive.topology == PrimitiveTopology::PointList && !vertex.interface.writes_point_size {
         return Err(invalid(
             "point-list pipelines require the vertex entry point to write PointSize",
         ));
@@ -146,12 +143,7 @@ fn validate_vertex_inputs(
             )));
         }
     }
-    for attribute in descriptor
-        .vertex
-        .buffers
-        .iter()
-        .flat_map(|buffer| &buffer.attributes)
-    {
+    for attribute in descriptor.vertex.buffers.iter().flat_map(|buffer| &buffer.attributes) {
         if attribute.shader_location >= limits.max_vertex_input_attributes {
             return Err(RhiError::LimitExceeded {
                 name: "maxVertexInputAttributes",
@@ -174,12 +166,7 @@ pub(super) fn validate_vertex_format_features(
     descriptor: &RenderPipelineDescriptor,
     mut properties_for: impl FnMut(vk::Format) -> vk::FormatProperties,
 ) -> RhiResult<()> {
-    for attribute in descriptor
-        .vertex
-        .buffers
-        .iter()
-        .flat_map(|buffer| &buffer.attributes)
-    {
+    for attribute in descriptor.vertex.buffers.iter().flat_map(|buffer| &buffer.attributes) {
         let native = super::pipeline_mappings::vertex_format(attribute.format);
         if !properties_for(native)
             .buffer_features
@@ -305,11 +292,8 @@ fn validate_native_fixed_state(
         .filter_map(|target| target.blend)
         .flat_map(|blend| [blend.color, blend.alpha])
     {
-        if matches!(
-            component.operation,
-            BlendOperation::Min | BlendOperation::Max
-        ) && (component.src_factor != BlendFactor::One
-            || component.dst_factor != BlendFactor::One)
+        if matches!(component.operation, BlendOperation::Min | BlendOperation::Max)
+            && (component.src_factor != BlendFactor::One || component.dst_factor != BlendFactor::One)
         {
             return Err(invalid(
                 "Vulkan min/max blend operations require One source and destination factors",
@@ -323,19 +307,14 @@ fn validate_native_fixed_state(
             .flat_map(|fragment| &fragment.targets)
             .flatten();
         if let Some(first) = active.next()
-            && active
-                .any(|target| target.blend != first.blend || target.write_mask != first.write_mask)
+            && active.any(|target| target.blend != first.blend || target.write_mask != first.write_mask)
         {
             return Err(invalid(
                 "Vulkan independentBlend is unavailable and color target states differ",
             ));
         }
     }
-    if descriptor
-        .depth_stencil
-        .is_some_and(|depth| depth.bias.clamp != 0.0)
-        && !depth_bias_clamp
-    {
+    if descriptor.depth_stencil.is_some_and(|depth| depth.bias.clamp != 0.0) && !depth_bias_clamp {
         return Err(invalid(
             "Vulkan depthBiasClamp is unavailable for the requested depth bias",
         ));
@@ -416,10 +395,7 @@ fn uses_dual_source(blend: BlendState) -> bool {
     .any(|factor| {
         matches!(
             factor,
-            BlendFactor::Src1
-                | BlendFactor::OneMinusSrc1
-                | BlendFactor::Src1Alpha
-                | BlendFactor::OneMinusSrc1Alpha
+            BlendFactor::Src1 | BlendFactor::OneMinusSrc1 | BlendFactor::Src1Alpha | BlendFactor::OneMinusSrc1Alpha
         )
     })
 }

@@ -7,21 +7,14 @@ fn panic_message(measure: impl FnOnce() + UnwindSafe) -> String {
     payload
         .downcast_ref::<String>()
         .cloned()
-        .or_else(|| {
-            payload
-                .downcast_ref::<&str>()
-                .map(|text| (*text).to_owned())
-        })
+        .or_else(|| payload.downcast_ref::<&str>().map(|text| (*text).to_owned()))
         .expect("the panic carries a message")
 }
 
 #[cfg(not(all(target_os = "linux", feature = "callgrind")))]
 #[test]
 fn start_without_the_shim_names_the_callgrind_feature() {
-    assert_eq!(
-        panic_message(|| Instructions.start()),
-        super::callgrind::MISSING
-    );
+    assert_eq!(panic_message(|| Instructions.start()), super::callgrind::MISSING);
 }
 
 #[cfg(not(all(target_os = "linux", feature = "callgrind")))]

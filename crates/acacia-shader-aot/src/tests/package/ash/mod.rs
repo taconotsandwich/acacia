@@ -115,11 +115,7 @@ fn ash_library_contains_spirv_and_decodable_metadata() {
 
 #[test]
 fn wgpu_and_ash_artifacts_survive_library_round_trip() {
-    let library = build_shader_library(
-        &[("fixture", SETS)],
-        &[ShaderBackend::Wgpu, ShaderBackend::Ash],
-    )
-    .unwrap();
+    let library = build_shader_library(&[("fixture", SETS)], &[ShaderBackend::Wgpu, ShaderBackend::Ash]).unwrap();
     let package = library.iter().next().unwrap().1;
     assert_eq!(package.artifacts().len(), 2);
     assert!(package.artifact(BackendId::WGPU).is_some());

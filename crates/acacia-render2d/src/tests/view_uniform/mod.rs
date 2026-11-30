@@ -54,11 +54,7 @@ fn vp_at_default_maps_viewport_edges_to_unit_clip() {
 
     let world_right_edge = glam::Vec4::new(4.0, 0.0, 0.0, 1.0);
     let clip = vp * world_right_edge;
-    assert!(
-        (clip.x - 1.0).abs() < 1e-4,
-        "expected clip.x ≈ 1.0, got {}",
-        clip.x
-    );
+    assert!((clip.x - 1.0).abs() < 1e-4, "expected clip.x ≈ 1.0, got {}", clip.x);
 }
 
 #[test]

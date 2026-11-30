@@ -91,10 +91,7 @@ pub fn custom_value_type_id(name: &str) -> u64 {
     xxhash_rust::xxh64::xxh64(&bytes, 0)
 }
 
-pub fn custom_value_schema_hash<'a>(
-    name: &str,
-    fields: impl IntoIterator<Item = (&'a str, &'a str)>,
-) -> u64 {
+pub fn custom_value_schema_hash<'a>(name: &str, fields: impl IntoIterator<Item = (&'a str, &'a str)>) -> u64 {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"Acacia.InputValueSchema:");
     bytes.extend_from_slice(name.as_bytes());
@@ -147,13 +144,7 @@ impl CustomValueSchema {
     pub fn value(&self, bytes: impl Into<Vec<u8>>) -> ActionValue {
         let bytes = bytes.into();
         let (actuated, actuation_amount) = self.actuation_state(&bytes);
-        ActionValue::custom_with_actuation(
-            self.type_id,
-            self.schema_hash,
-            actuated,
-            actuation_amount,
-            bytes,
-        )
+        ActionValue::custom_with_actuation(self.type_id, self.schema_hash, actuated, actuation_amount, bytes)
     }
 
     pub fn is_actuated(&self, bytes: &[u8]) -> bool {
@@ -206,13 +197,10 @@ fn field_actuation_state(
 
     match mode {
         CustomValueActuationMode::BoolEquals(expected) => {
-            let actuated = field.field_type == "bool"
-                && read_bool(field_bytes).is_some_and(|value| value == expected);
+            let actuated = field.field_type == "bool" && read_bool(field_bytes).is_some_and(|value| value == expected);
             (actuated, bool_amount(actuated))
         }
-        CustomValueActuationMode::NonDefault => {
-            field_non_default_state(field.field_type.as_str(), field_bytes)
-        }
+        CustomValueActuationMode::NonDefault => field_non_default_state(field.field_type.as_str(), field_bytes),
         CustomValueActuationMode::Threshold(threshold) => {
             let amount = field_actuation_amount(field.field_type.as_str(), field_bytes);
             (amount >= threshold, amount)
@@ -226,9 +214,7 @@ fn field_non_default_state(field_type: &str, bytes: &[u8]) -> (bool, f32) {
         "bool" => read_bool(bytes).unwrap_or(false),
         "float" => read_f32(bytes, 0).is_some_and(|value| value != 0.0),
         "int" => read_i32(bytes, 0).is_some_and(|value| value != 0),
-        "Vector2" => {
-            read_f32(bytes, 0).unwrap_or(0.0) != 0.0 || read_f32(bytes, 4).unwrap_or(0.0) != 0.0
-        }
+        "Vector2" => read_f32(bytes, 0).unwrap_or(0.0) != 0.0 || read_f32(bytes, 4).unwrap_or(0.0) != 0.0,
         "Vector3" => {
             read_f32(bytes, 0).unwrap_or(0.0) != 0.0
                 || read_f32(bytes, 4).unwrap_or(0.0) != 0.0
@@ -369,9 +355,7 @@ impl ActionValue {
             ActionValue::Axis(v) => *v != 0.0,
             ActionValue::Vector2([x, y]) => *x != 0.0 || *y != 0.0,
             ActionValue::Vector3([x, y, z]) => *x != 0.0 || *y != 0.0 || *z != 0.0,
-            ActionValue::Quaternion([x, y, z, w]) => {
-                *x != 0.0 || *y != 0.0 || *z != 0.0 || *w != 1.0
-            }
+            ActionValue::Quaternion([x, y, z, w]) => *x != 0.0 || *y != 0.0 || *z != 0.0 || *w != 1.0,
             ActionValue::Pose { position, rotation } => {
                 position[0] != 0.0
                     || position[1] != 0.0
@@ -398,9 +382,7 @@ impl ActionValue {
             ActionValue::Axis(v) => *v,
             ActionValue::Vector2([x, y]) => (x * x + y * y).sqrt(),
             ActionValue::Vector3([x, y, z]) => (x * x + y * y + z * z).sqrt(),
-            ActionValue::Custom {
-                actuation_amount, ..
-            } => *actuation_amount,
+            ActionValue::Custom { actuation_amount, .. } => *actuation_amount,
             ActionValue::Quaternion(_) | ActionValue::Pose { .. } => 0.0,
         }
     }

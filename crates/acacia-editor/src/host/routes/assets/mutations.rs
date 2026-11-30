@@ -2,8 +2,8 @@ use crate::session::EditorSession;
 use crate::{
     asset_tree::normalize_folder_arg,
     host::{
-        asset_by_path, asset_folder_path, asset_refresh_options_arg, asset_refresh_outcome_value,
-        command_response, list_string_arg, string_arg,
+        asset_by_path, asset_folder_path, asset_refresh_options_arg, asset_refresh_outcome_value, command_response,
+        list_string_arg, string_arg,
     },
     session::{EditorCommandResult, EditorCommandStatus},
 };
@@ -40,10 +40,7 @@ impl EditorSession {
         finished_import(result, asset_id)
     }
 
-    pub(super) fn refresh_assets_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn refresh_assets_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let options = match asset_refresh_options_arg(request) {
             Ok(options) => options,
             Err(response) => return response,
@@ -53,10 +50,7 @@ impl EditorSession {
         command_response(result, value)
     }
 
-    pub(super) fn set_asset_labels_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn set_asset_labels_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let id = match string_arg(request, "id") {
             Ok(id) => id,
             Err(response) => return response,
@@ -68,10 +62,7 @@ impl EditorSession {
         command_response(self.set_asset_labels(&id, labels), None)
     }
 
-    pub(super) fn set_asset_field_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn set_asset_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let id = match string_arg(request, "id") {
             Ok(id) => id,
             Err(response) => return response,
@@ -87,10 +78,7 @@ impl EditorSession {
         command_response(self.set_asset_field(&id, &field, &value), None)
     }
 
-    pub(super) fn set_node_asset_node_field_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn set_node_asset_node_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let asset = match string_arg(request, "asset") {
             Ok(asset) => asset,
             Err(response) => return response,
@@ -107,16 +95,10 @@ impl EditorSession {
             Ok(value) => value,
             Err(response) => return response,
         };
-        command_response(
-            self.set_node_asset_node_field(&asset, &node, &field, &value),
-            None,
-        )
+        command_response(self.set_node_asset_node_field(&asset, &node, &field, &value), None)
     }
 
-    pub(super) fn reimport_asset_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn reimport_asset_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let id = match string_arg(request, "id") {
             Ok(id) => id,
             Err(response) => return response,
@@ -157,10 +139,7 @@ impl EditorSession {
         command_response(self.delete_asset(&id), None)
     }
 
-    pub(super) fn create_asset_folder_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn create_asset_folder_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let parent = match string_arg(request, "parent") {
             Ok(parent) => parent,
             Err(response) => return response,
@@ -172,10 +151,7 @@ impl EditorSession {
         command_response(self.create_asset_folder(&parent, &name), None)
     }
 
-    pub(super) fn delete_asset_folder_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn delete_asset_folder_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let path = match string_arg(request, "path") {
             Ok(path) => normalize_folder_arg(&path),
             Err(response) => return response,
@@ -194,10 +170,9 @@ impl EditorSession {
                 ),
                 None,
             ),
-            Err(err) => EditorHostResponse::error(
-                EditorHostErrorKind::Io,
-                format!("Delete asset folder failed: {err}"),
-            ),
+            Err(err) => {
+                EditorHostResponse::error(EditorHostErrorKind::Io, format!("Delete asset folder failed: {err}"))
+            }
         }
     }
 }

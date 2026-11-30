@@ -32,17 +32,11 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
             let SourceGraphNodeKind::Effect { effect, .. } = &node.kind else {
                 return Ok(node.kind.input_pins_with(&[]));
             };
-            if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(config) =
-                &effect.effect
-            {
+            if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(config) = &effect.effect {
                 return Ok(node.kind.input_pins_with(config.kind().params()));
             }
             let mut pins = node.kind.input_pins_with(&[]);
-            for edge in self
-                .connections
-                .iter()
-                .filter(|edge| edge.to.node == node.id)
-            {
+            for edge in self.connections.iter().filter(|edge| edge.to.node == node.id) {
                 if edge.to.pin == "audio" || pins.iter().any(|pin| pin.name == edge.to.pin) {
                     continue;
                 }
@@ -53,11 +47,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
                     .and_then(|value| value.parse::<usize>().ok())
                     .filter(|index| *index < acacia_audio_effects::dsp::MAX_DSP_PARAMETERS);
                 if index.is_none_or(|index| edge.to.pin != format!("param_{index}")) {
-                    return Err(GraphError::new(
-                        Some(node.id),
-                        Some(&edge.to.pin),
-                        "unknown input pin",
-                    ));
+                    return Err(GraphError::new(Some(node.id), Some(&edge.to.pin), "unknown input pin"));
                 }
                 let signal = self
                     .nodes
@@ -71,17 +61,8 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
                             .find(|pin| pin.name == edge.from.pin)
                     })
                     .map(|pin| pin.signal)
-                    .ok_or_else(|| {
-                        GraphError::new(
-                            Some(edge.from.node),
-                            Some(&edge.from.pin),
-                            "unknown output pin",
-                        )
-                    })?;
-                if !matches!(
-                    signal,
-                    GraphSignal::Float | GraphSignal::Integer | GraphSignal::Boolean
-                ) {
+                    .ok_or_else(|| GraphError::new(Some(edge.from.node), Some(&edge.from.pin), "unknown output pin"))?;
+                if !matches!(signal, GraphSignal::Float | GraphSignal::Integer | GraphSignal::Boolean) {
                     return Err(GraphError::new(
                         Some(node.id),
                         Some(&edge.to.pin),

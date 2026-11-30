@@ -27,10 +27,7 @@ fn travel_prefetch_holds_the_next_segment_only_near_the_crossing() {
             continue;
         }
         assert!(referenced(&app, second.id), "frame {frame}");
-        assert_eq!(
-            segment_handle(&app, second.id).unwrap().state(),
-            HandleState::Loaded
-        );
+        assert_eq!(segment_handle(&app, second.id).unwrap().state(), HandleState::Loaded);
         let expected = ClipStreamingStats {
             referenced_segments: 2,
             referenced_bytes: (first.bytes.len() + second.bytes.len()) as u64,
@@ -54,8 +51,7 @@ fn travel_prefetch_holds_the_next_segment_only_near_the_crossing() {
         // next frame must publish the completed load without another request.
         assert!(stats.loading_segments <= 1, "frame {frame}: {stats:?}");
         assert!(
-            (first.bytes.len() as u64..=expected.referenced_bytes)
-                .contains(&stats.referenced_bytes),
+            (first.bytes.len() as u64..=expected.referenced_bytes).contains(&stats.referenced_bytes),
             "frame {frame}: {stats:?}"
         );
         if frame == 4 {
@@ -90,11 +86,7 @@ fn a_prefetch_waiting_on_its_load_is_ready_on_the_crossing_frame() {
         finish_loads(&app);
     });
     close(cursor(&app, entity), 0.5);
-    let pose = &app
-        .world
-        .get::<PoseOutput>(entity)
-        .unwrap()
-        .local_transforms;
+    let pose = &app.world.get::<PoseOutput>(entity).unwrap().local_transforms;
     close(pose[0].translation.x, 0.5);
     assert!(!waits_for_streaming(&logs), "{logs:?}");
 }
@@ -109,23 +101,12 @@ fn travel_runs_backward_and_wraps_loops_but_stops_at_once_clip_ends() {
     set_budget(&mut app, 0.3, 256);
     tick(&mut app, 1.3, FrameExecution::UpdateOnly);
     finish_loads(&app);
-    assert_eq!(
-        requests(&app, entity),
-        1,
-        "a once clip ends at its last segment"
-    );
-    app.world
-        .get_component_mut::<Animator3D>(entity)
-        .unwrap()
-        .speed = -1.0;
+    assert_eq!(requests(&app, entity), 1, "a once clip ends at its last segment");
+    app.world.get_component_mut::<Animator3D>(entity).unwrap().speed = -1.0;
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     finish_loads(&app);
     close(cursor(&app, entity), 1.2);
-    assert_eq!(
-        requests(&app, entity),
-        1,
-        "clip time waits out the overshoot"
-    );
+    assert_eq!(requests(&app, entity), 1, "clip time waits out the overshoot");
     tick(&mut app, 0.3, FrameExecution::UpdateOnly);
     finish_loads(&app);
     close(cursor(&app, entity), 0.9);
@@ -141,11 +122,7 @@ fn travel_runs_backward_and_wraps_loops_but_stops_at_once_clip_ends() {
     tick(&mut app, 0.9, FrameExecution::UpdateOnly);
     finish_loads(&app);
     assert!(referenced(&app, baked.segments[0].id));
-    assert_eq!(
-        requests(&app, entity),
-        2,
-        "a looping clip wraps to its start"
-    );
+    assert_eq!(requests(&app, entity), 2, "a looping clip wraps to its start");
 }
 
 #[test]
@@ -180,11 +157,7 @@ fn a_later_state_clip_start_stays_held_while_the_first_state_plays() {
         }
         let state = current_state(&streaming, a, offset);
         assert_eq!(current_state(&resident, b, offset), state, "frame {frame}");
-        assert_eq!(
-            visible(&streaming, a),
-            visible(&resident, b),
-            "frame {frame}"
-        );
+        assert_eq!(visible(&streaming, a), visible(&resident, b), "frame {frame}");
         if state == 0 {
             // The second state's clip does not run until the state is
             // entered, which restarts it at the start segment held here.
@@ -346,11 +319,7 @@ fn prefetching_never_changes_simulation() {
         let server = app.world.resource_mut::<AssetServer>();
         let copy = segment(server, ids.clip, next, 0.5);
         let baked = segment(server, ids.clip, ids.clip, 0.5);
-        serve(
-            server,
-            baked.segments.iter().chain(&copy.segments),
-            Some(ids.clip),
-        );
+        serve(server, baked.segments.iter().chain(&copy.segments), Some(ids.clip));
         set_budget(&mut app, 0.25, max);
         (app, entity)
     });
@@ -368,10 +337,7 @@ fn prefetching_never_changes_simulation() {
         assert_eq!(tag_events(on), tag_events(off), "frame {frame}");
         shown_early |= visible(on, *a) != visible(off, *b);
     }
-    assert!(
-        shown_early,
-        "the prefetching twin shows segments the other waits for"
-    );
+    assert!(shown_early, "the prefetching twin shows segments the other waits for");
 }
 
 #[test]
@@ -422,13 +388,7 @@ fn fixed_prefetches_take_the_shared_budget_first() {
     let baked = segment(server, ids.clip, ids.clip, 0.5);
     serve(server, baked.segments.iter().chain(&copy.segments), None);
     let mut animator = app.world.get::<Animator3D>(fixed).unwrap().clone();
-    let mut graph = animator
-        .graph_instance
-        .graph
-        .get()
-        .unwrap()
-        .as_ref()
-        .clone();
+    let mut graph = animator.graph_instance.graph.get().unwrap().as_ref().clone();
     graph.nodes[0] = GraphNode::SampleClip {
         clip: next.into(),
         cursor_offset: 0,
@@ -443,12 +403,7 @@ fn fixed_prefetches_take_the_shared_budget_first() {
     app.world.insert(frame_entity, skeleton);
     app.world.insert(frame_entity, animator);
     app.world.insert(frame_entity, PoseOutput::new(1));
-    app.world.insert(
-        frame_entity,
-        SkinningData {
-            matrices: Vec::new(),
-        },
-    );
+    app.world.insert(frame_entity, SkinningData { matrices: Vec::new() });
     for frame in 1..=6 {
         tick(&mut app, 0.125, FrameExecution::UpdateOnly);
         finish_loads(&app);

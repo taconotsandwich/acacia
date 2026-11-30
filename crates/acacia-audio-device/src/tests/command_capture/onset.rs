@@ -171,12 +171,10 @@ fn command_capture_validates_onset_recipes_and_runtime_decisions() {
     for fault in 0..3 {
         let mut malformed = log.clone();
         if fault == 0 {
-            let RecordedAudioCommand::Analyzer { command } = &mut malformed.commands[0].command
-            else {
+            let RecordedAudioCommand::Analyzer { command } = &mut malformed.commands[0].command else {
                 panic!()
             };
-            let RecordedAnalyzerDefinition::Onset { options, .. } =
-                &mut command.analyzer.as_mut().unwrap().definition
+            let RecordedAnalyzerDefinition::Onset { options, .. } = &mut command.analyzer.as_mut().unwrap().definition
             else {
                 panic!()
             };
@@ -213,8 +211,7 @@ fn command_capture_validates_onset_recipes_and_runtime_decisions() {
                     .push(malformed.analyzer_observations[first]);
             }
             2 => {
-                let RecordedAnalyzerEvent::Onset { dsp_sample, .. } =
-                    &mut malformed.analyzer_observations[first].event
+                let RecordedAnalyzerEvent::Onset { dsp_sample, .. } = &mut malformed.analyzer_observations[first].event
                 else {
                     panic!()
                 };
@@ -230,12 +227,9 @@ fn command_capture_validates_onset_recipes_and_runtime_decisions() {
             }
             _ => unreachable!(),
         }
-        let mut replay =
-            AudioCommandReplay::new(malformed, &acacia_audio_core::AudioMemory::default()).unwrap();
+        let mut replay = AudioCommandReplay::new(malformed, &acacia_audio_core::AudioMemory::default()).unwrap();
         assert!(
-            replay
-                .render(&mut vec![0.0; run.samples.len() + 2])
-                .is_err(),
+            replay.render(&mut vec![0.0; run.samples.len() + 2]).is_err(),
             "fault {fault}"
         );
         assert!(replay.render(&mut [0.0; 2]).is_err());
@@ -293,17 +287,8 @@ fn command_capture_checkpoint_preserves_onset_history_and_prior_queue_pressure()
         capture.stop();
         let log = capture.snapshot();
         assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
-        let id = log
-            .checkpoint
-            .as_ref()
-            .unwrap()
-            .analyzers()
-            .next()
-            .unwrap()
-            .id;
-        let initial =
-            AudioCommandReplay::new(log.clone(), &acacia_audio_core::AudioMemory::default())
-                .unwrap();
+        let id = log.checkpoint.as_ref().unwrap().analyzers().next().unwrap().id;
+        let initial = AudioCommandReplay::new(log.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
         assert_eq!(initial.onset(id), before);
         assert!(initial.poll_onset(id).is_none());
         let (replay, replay_id) = replay_finished(log.clone(), &run.samples);
@@ -329,10 +314,7 @@ fn command_capture_checkpoint_preserves_onset_history_and_prior_queue_pressure()
                     _ => analyzer.history.as_mut().unwrap().push(0),
                 }
             }
-            assert!(
-                AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default())
-                    .is_err()
-            );
+            assert!(AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()).is_err());
         }
     }
 }
@@ -368,17 +350,8 @@ fn command_capture_checkpoint_keeps_onset_resets_and_repeated_capture_ownership(
         let log = capture.snapshot();
         drop(capture);
         assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
-        let id = log
-            .checkpoint
-            .as_ref()
-            .unwrap()
-            .analyzers()
-            .next()
-            .unwrap()
-            .id;
-        let initial =
-            AudioCommandReplay::new(log.clone(), &acacia_audio_core::AudioMemory::default())
-                .unwrap();
+        let id = log.checkpoint.as_ref().unwrap().analyzers().next().unwrap().id;
+        let initial = AudioCommandReplay::new(log.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
         assert_eq!(initial.onset(id), before);
         let (replay, _) = replay_finished(log, &run.samples);
         assert_eq!(replay.onset(id), shared.read());

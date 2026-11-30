@@ -89,17 +89,13 @@ impl WavFormat {
         } else {
             (tag, 0)
         };
-        if mask != 0
-            && (mask.count_ones() != u32::from(channels) || mask >> crate::Speaker::ALL.len() != 0)
-        {
+        if mask != 0 && (mask.count_ones() != u32::from(channels) || mask >> crate::Speaker::ALL.len() != 0) {
             return Err(decode_error(
                 "WAV speaker mask contains unknown speakers or does not match channels",
             ));
         }
         if ![1, 3].contains(&tag) || (tag == 3 && bits != 32) {
-            return Err(decode_error(
-                "WAV requires integer PCM or 32-bit float samples",
-            ));
+            return Err(decode_error("WAV requires integer PCM or 32-bit float samples"));
         }
         Ok(Self {
             #[cfg(feature = "wav")]
@@ -121,9 +117,7 @@ impl WavFormat {
         match bytes.len() {
             1 => (f32::from(bytes[0]) - 128.0) / 128.0,
             2 => f32::from(i16::from_le_bytes(bytes.try_into().unwrap())) / 32768.0,
-            3 => {
-                (i32::from_le_bytes([0, bytes[0], bytes[1], bytes[2]]) as f64 / 2147483648.0) as f32
-            }
+            3 => (i32::from_le_bytes([0, bytes[0], bytes[1], bytes[2]]) as f64 / 2147483648.0) as f32,
             4 => (i32::from_le_bytes(bytes.try_into().unwrap()) as f64 / 2147483648.0) as f32,
             _ => unreachable!("validated PCM container"),
         }

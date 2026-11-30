@@ -74,9 +74,10 @@ apply:
 - **Lockfiles:** after any change to a `Cargo.toml` or lockfile, run
   `just deps lockfiles`. The standalone fixture and sample workspaces have
   their own locks, and a merge can leave them stale.
-- **Line cap:** `just check line-cap` when you add or grow a `.rs`, `.cs`,
-  `.slint`, `.wgsl`, `.h` or `.sh` file. The cap is 1024 lines; split the
-  file rather than raise it.
+- **Source caps:** `just lint caps` when you add or grow a `.rs`, `.cs`,
+  `.slint`, `.wgsl`, `.h` or `.sh` file. The caps are 1024 lines per file
+  and 120 Unicode code points per line, excluding a trailing CR. Split or
+  wrap the source; frozen counts in `.config/source-caps.tsv` must match.
 - **Package contracts:** `just packages sync` when you change a package's
   features or its place in the editor plan.
 

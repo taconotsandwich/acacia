@@ -19,8 +19,7 @@ pub fn upload_image_texture(
     }
 
     let texture_format = image_wgpu_format(image.format, color_space);
-    let required_usages =
-        acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
+    let required_usages = acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
     if !gpu
         .texture_format_capabilities(texture_format)
         .is_some_and(|capabilities| capabilities.allowed_usages.contains(required_usages))
@@ -80,23 +79,12 @@ pub fn upload_image_texture(
     Some(handle)
 }
 
-pub(crate) fn image_wgpu_format(
-    format: ImageFormat,
-    color_space: UploadColorSpace,
-) -> acacia_gpu::api::TextureFormat {
+pub(crate) fn image_wgpu_format(format: ImageFormat, color_space: UploadColorSpace) -> acacia_gpu::api::TextureFormat {
     match (format, color_space) {
-        (ImageFormat::Rgba8, UploadColorSpace::Srgb) => {
-            acacia_gpu::api::TextureFormat::Rgba8UnormSrgb
-        }
-        (ImageFormat::Rgba8, UploadColorSpace::Linear) => {
-            acacia_gpu::api::TextureFormat::Rgba8Unorm
-        }
-        (ImageFormat::Bc7, UploadColorSpace::Srgb) => {
-            acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb
-        }
-        (ImageFormat::Bc7, UploadColorSpace::Linear) => {
-            acacia_gpu::api::TextureFormat::Bc7RgbaUnorm
-        }
+        (ImageFormat::Rgba8, UploadColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
+        (ImageFormat::Rgba8, UploadColorSpace::Linear) => acacia_gpu::api::TextureFormat::Rgba8Unorm,
+        (ImageFormat::Bc7, UploadColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb,
+        (ImageFormat::Bc7, UploadColorSpace::Linear) => acacia_gpu::api::TextureFormat::Bc7RgbaUnorm,
         (ImageFormat::Astc4x4, UploadColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Astc {
             block: acacia_gpu::api::AstcBlock::B4x4,
             channel: acacia_gpu::api::AstcChannel::UnormSrgb,
@@ -105,11 +93,7 @@ pub(crate) fn image_wgpu_format(
             block: acacia_gpu::api::AstcBlock::B4x4,
             channel: acacia_gpu::api::AstcChannel::Unorm,
         },
-        (ImageFormat::Etc2, UploadColorSpace::Srgb) => {
-            acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb
-        }
-        (ImageFormat::Etc2, UploadColorSpace::Linear) => {
-            acacia_gpu::api::TextureFormat::Etc2Rgba8Unorm
-        }
+        (ImageFormat::Etc2, UploadColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb,
+        (ImageFormat::Etc2, UploadColorSpace::Linear) => acacia_gpu::api::TextureFormat::Etc2Rgba8Unorm,
     }
 }

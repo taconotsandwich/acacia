@@ -40,15 +40,13 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(tx, &config);
     let mut engine = MixerEngine::new_from_config(&config);
-    let modulator = Modulator::volume(
-        acacia_audio_voice::voice::modulation::ModulatorSource::Lfo {
-            waveform: LfoWaveform::Saw,
-            frequency_hz: 100.0,
-            phase: 0.0,
-            min: 0.0,
-            max: 1.0,
-        },
-    );
+    let modulator = Modulator::volume(acacia_audio_voice::voice::modulation::ModulatorSource::Lfo {
+        waveform: LfoWaveform::Saw,
+        frequency_hz: 100.0,
+        phase: 0.0,
+        min: 0.0,
+        max: 1.0,
+    });
     let preset = AudioPreset {
         modulators: vec![Some(modulator)],
         ..Default::default()
@@ -186,9 +184,7 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
         Err(AudioError::CommandQueueFull)
     ));
     assert_eq!(
-        audio
-            .effect_param(replacement, 0)
-            .and_then(|value| value.float()),
+        audio.effect_param(replacement, 0).and_then(|value| value.float()),
         Some(-12.0412)
     );
     let command = rx.recv().unwrap();
@@ -206,12 +202,7 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
     engine.render(&mut output, 4, 1, 1_000);
     assert_eq!(output, [1.0; 4]);
     assert_eq!(audio.effect_count(voice).unwrap(), 0);
-    assert_eq!(
-        audio
-            .send_level(voice, BusId(0), SendTap::PostFader)
-            .unwrap(),
-        0.0
-    );
+    assert_eq!(audio.send_level(voice, BusId(0), SendTap::PostFader).unwrap(), 0.0);
 }
 
 #[test]
@@ -265,9 +256,7 @@ fn rejected_presets_leave_playback_and_effect_handles_untouched() {
                 .is_err()
         );
         assert_eq!(
-            audio
-                .effect_param(handle, 0)
-                .and_then(|value| value.float()),
+            audio.effect_param(handle, 0).and_then(|value| value.float()),
             Some(-6.0)
         );
         assert!(rx.is_empty());
@@ -301,9 +290,7 @@ fn serialized_presets_create_independently_controlled_effect_chains() {
     let second_effect = audio.effect_handle(second, 0).unwrap();
     audio.set_effect_param(first_effect, 0, -12.0412).unwrap();
     assert_eq!(
-        audio
-            .effect_param(second_effect, 0)
-            .and_then(|value| value.float()),
+        audio.effect_param(second_effect, 0).and_then(|value| value.float()),
         Some(-6.0206)
     );
     for command in commands.try_iter() {

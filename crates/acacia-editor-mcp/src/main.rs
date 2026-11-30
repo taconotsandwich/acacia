@@ -100,11 +100,7 @@ async fn serve_stdio(client: EditorClient) -> Result<(), String> {
 /// Bind the HTTP transport, settle the bearer token its bound address needs,
 /// and serve until the listener fails. Binding first means a port of 0 names
 /// the token file after the port it actually got.
-async fn serve_http(
-    address: SocketAddr,
-    tls: Option<http::TlsFiles>,
-    client: EditorClient,
-) -> Result<(), String> {
+async fn serve_http(address: SocketAddr, tls: Option<http::TlsFiles>, client: EditorClient) -> Result<(), String> {
     let listener = http::bind(address).await?;
     let bound = listener
         .local_addr()
@@ -112,12 +108,7 @@ async fn serve_http(
     let token_from = |name| std::env::var(name).ok().filter(|token| !token.is_empty());
     let dir = acacia_paths::runtime::ensure_runtime_dir()
         .map_err(|err| format!("cannot prepare the runtime directory: {err}"))?;
-    let access = http::access_for(
-        bound,
-        token_from(TOKEN_ENV),
-        token_from(READ_TOKEN_ENV),
-        &dir,
-    )?;
+    let access = http::access_for(bound, token_from(TOKEN_ENV), token_from(READ_TOKEN_ENV), &dir)?;
     http::serve_on(listener, client, access, tls).await
 }
 
@@ -184,9 +175,7 @@ fn parse_options(
         }
         let value = match joined {
             Some(value) => value,
-            None => arguments
-                .next()
-                .ok_or_else(|| format!("{name} needs a value"))?,
+            None => arguments.next().ok_or_else(|| format!("{name} needs a value"))?,
         };
         match name {
             "--host" => mode = Some(parse_host_mode(&value)?),
@@ -229,11 +218,7 @@ fn parse_options(
     }
     Ok(Options {
         socket,
-        target: Target {
-            mode,
-            project,
-            session,
-        },
+        target: Target { mode, project, session },
         http,
         tls,
     })
@@ -251,9 +236,9 @@ fn parse_host_mode(value: &str) -> Result<HostMode, String> {
 /// the editor from another machine is the whole point of the HTTP transport, and
 /// a bad address must fail loudly rather than fall back to a different one.
 fn parse_http_address(address: &str) -> Result<SocketAddr, String> {
-    address.parse().map_err(|err| {
-        format!("'{address}' is not an <address>:<port> for the HTTP transport: {err}")
-    })
+    address
+        .parse()
+        .map_err(|err| format!("'{address}' is not an <address>:<port> for the HTTP transport: {err}"))
 }
 
 #[cfg(test)]
@@ -263,8 +248,6 @@ mod tests;
 fn initialize_editor_registry() {
     static INSTALL: std::sync::Once = std::sync::Once::new();
     INSTALL.call_once(|| {
-        acacia_editor_protocol::install_editor_registry(
-            acacia_editor_protocol::EditorRegistry::default(),
-        );
+        acacia_editor_protocol::install_editor_registry(acacia_editor_protocol::EditorRegistry::default());
     });
 }

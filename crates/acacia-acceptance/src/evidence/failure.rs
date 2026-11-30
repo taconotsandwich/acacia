@@ -2,10 +2,7 @@ use std::{num::NonZeroUsize, process::ExitStatus, time::Duration};
 
 use acacia_validation::{EvidenceDigest, MutationId, MutationOutcome, NegativeControlId};
 
-use crate::{
-    CapabilityPreflightStatus, FixtureIdentity, FixtureSourceKind, ScenarioAdapter,
-    ScenarioTeardownFailure,
-};
+use crate::{CapabilityPreflightStatus, FixtureIdentity, FixtureSourceKind, ScenarioAdapter, ScenarioTeardownFailure};
 
 use super::{
     artifact::ScenarioArtifactId,
@@ -24,14 +21,13 @@ pub use control::ScenarioNegativeControlFailure;
 pub use identity::{HarnessContractCode, HarnessContractCodeError};
 pub use inventory::ScenarioEvidenceInventoryFailure;
 pub use kind::{
-    ScenarioAdapterFailurePhase, ScenarioArtifactFailureKind, ScenarioFailureCategory,
-    ScenarioHookErrorKind, ScenarioHookPhase, ScenarioStepErrorKind, ScenarioStepKind,
-    ScenarioStepPhase,
+    ScenarioAdapterFailurePhase, ScenarioArtifactFailureKind, ScenarioFailureCategory, ScenarioHookErrorKind,
+    ScenarioHookPhase, ScenarioStepErrorKind, ScenarioStepKind, ScenarioStepPhase,
 };
 
 use validation::{
-    validate_diagnostic, validate_fixture_binding, validate_observation_set_error,
-    validate_process_name, validate_step_text, validate_teardown_failure,
+    validate_diagnostic, validate_fixture_binding, validate_observation_set_error, validate_process_name,
+    validate_step_text, validate_teardown_failure,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -253,18 +249,14 @@ impl ScenarioFailure {
         })
     }
 
-    pub fn from_observation_set_error(
-        error: ObservationSetError,
-    ) -> Result<Self, ScenarioFailureConstructionError> {
+    pub fn from_observation_set_error(error: ObservationSetError) -> Result<Self, ScenarioFailureConstructionError> {
         validate_observation_set_error(&error)?;
         Ok(Self {
             detail: ScenarioFailureDetail::ObservationSet(error),
         })
     }
 
-    pub fn observation_mismatch(
-        observation: TypedObservation,
-    ) -> Result<Self, ScenarioFailureConstructionError> {
+    pub fn observation_mismatch(observation: TypedObservation) -> Result<Self, ScenarioFailureConstructionError> {
         if observation.verdict() != ObservationVerdict::Mismatch {
             return Err(ScenarioFailureConstructionError::MatchingObservation);
         }
@@ -278,12 +270,10 @@ impl ScenarioFailure {
         missing_negative_controls: Vec<acacia_validation::NegativeControlId>,
     ) -> Result<Self, ScenarioFailureConstructionError> {
         Ok(Self {
-            detail: ScenarioFailureDetail::EvidenceInventory(
-                ScenarioEvidenceInventoryFailure::new(
-                    missing_observations,
-                    missing_negative_controls,
-                )?,
-            ),
+            detail: ScenarioFailureDetail::EvidenceInventory(ScenarioEvidenceInventoryFailure::new(
+                missing_observations,
+                missing_negative_controls,
+            )?),
         })
     }
 
@@ -315,9 +305,7 @@ impl ScenarioFailure {
         })
     }
 
-    pub fn capability(
-        decision: CapabilityDecisionEvidence,
-    ) -> Result<Self, ScenarioFailureConstructionError> {
+    pub fn capability(decision: CapabilityDecisionEvidence) -> Result<Self, ScenarioFailureConstructionError> {
         if decision.status() == CapabilityPreflightStatus::Available {
             return Err(ScenarioFailureConstructionError::AvailableCapability);
         }
@@ -410,9 +398,7 @@ impl ScenarioFailure {
         })
     }
 
-    pub fn teardown(
-        failure: ScenarioTeardownFailure,
-    ) -> Result<Self, ScenarioFailureConstructionError> {
+    pub fn teardown(failure: ScenarioTeardownFailure) -> Result<Self, ScenarioFailureConstructionError> {
         validate_teardown_failure(&failure)?;
         Ok(Self {
             detail: ScenarioFailureDetail::Teardown(failure),
@@ -440,24 +426,16 @@ impl ScenarioFailure {
             ScenarioFailureDetail::ObservationSet(ObservationSetError::Inventory { .. }) => {
                 ScenarioFailureCategory::ObservationInventory
             }
-            ScenarioFailureDetail::ObservationSet(_) => {
-                ScenarioFailureCategory::ObservationContract
-            }
-            ScenarioFailureDetail::ObservationMismatch(_) => {
-                ScenarioFailureCategory::ObservationMismatch
-            }
-            ScenarioFailureDetail::EvidenceInventory(_) => {
-                ScenarioFailureCategory::EvidenceInventory
-            }
+            ScenarioFailureDetail::ObservationSet(_) => ScenarioFailureCategory::ObservationContract,
+            ScenarioFailureDetail::ObservationMismatch(_) => ScenarioFailureCategory::ObservationMismatch,
+            ScenarioFailureDetail::EvidenceInventory(_) => ScenarioFailureCategory::EvidenceInventory,
             ScenarioFailureDetail::NegativeControl(_) => ScenarioFailureCategory::NegativeControl,
             ScenarioFailureDetail::Adapter { .. } => ScenarioFailureCategory::Adapter,
             ScenarioFailureDetail::Capability(_) => ScenarioFailureCategory::Capability,
             ScenarioFailureDetail::Process { .. } => ScenarioFailureCategory::Process,
             ScenarioFailureDetail::Artifact { .. } => ScenarioFailureCategory::Artifact,
             ScenarioFailureDetail::Teardown(_) => ScenarioFailureCategory::Teardown,
-            ScenarioFailureDetail::HarnessContract { .. } => {
-                ScenarioFailureCategory::HarnessContract
-            }
+            ScenarioFailureDetail::HarnessContract { .. } => ScenarioFailureCategory::HarnessContract,
         }
     }
 
@@ -499,18 +477,12 @@ impl ScenarioFailure {
                 observed_name,
                 observed_digest: observed_digest.as_ref(),
             },
-            ScenarioFailureDetail::ObservationSet(error) => {
-                ScenarioFailureView::ObservationSet(error)
-            }
+            ScenarioFailureDetail::ObservationSet(error) => ScenarioFailureView::ObservationSet(error),
             ScenarioFailureDetail::ObservationMismatch(observation) => {
                 ScenarioFailureView::ObservationMismatch(observation)
             }
-            ScenarioFailureDetail::EvidenceInventory(inventory) => {
-                ScenarioFailureView::EvidenceInventory(inventory)
-            }
-            ScenarioFailureDetail::NegativeControl(control) => {
-                ScenarioFailureView::NegativeControl(control)
-            }
+            ScenarioFailureDetail::EvidenceInventory(inventory) => ScenarioFailureView::EvidenceInventory(inventory),
+            ScenarioFailureDetail::NegativeControl(control) => ScenarioFailureView::NegativeControl(control),
             ScenarioFailureDetail::Adapter {
                 adapter,
                 phase,
@@ -520,27 +492,15 @@ impl ScenarioFailure {
                 phase: *phase,
                 diagnostic,
             },
-            ScenarioFailureDetail::Capability(decision) => {
-                ScenarioFailureView::Capability(decision)
-            }
-            ScenarioFailureDetail::Process {
-                process_name,
-                outcome,
-            } => ScenarioFailureView::Process {
+            ScenarioFailureDetail::Capability(decision) => ScenarioFailureView::Capability(decision),
+            ScenarioFailureDetail::Process { process_name, outcome } => ScenarioFailureView::Process {
                 process_name,
                 outcome: match outcome {
-                    ProcessFailureOutcome::Exited(status) => {
-                        ProcessFailureOutcomeView::Exited(*status)
-                    }
-                    ProcessFailureOutcome::TimedOut(timeout) => {
-                        ProcessFailureOutcomeView::TimedOut(*timeout)
-                    }
+                    ProcessFailureOutcome::Exited(status) => ProcessFailureOutcomeView::Exited(*status),
+                    ProcessFailureOutcome::TimedOut(timeout) => ProcessFailureOutcomeView::TimedOut(*timeout),
                 },
             },
-            ScenarioFailureDetail::Artifact {
-                artifact_id,
-                detail,
-            } => {
+            ScenarioFailureDetail::Artifact { artifact_id, detail } => {
                 let (kind, expected_digest, actual_digest, diagnostic) = match detail {
                     ArtifactFailureDetail::Capture { diagnostic } => (
                         ScenarioArtifactFailureKind::Capture,
@@ -554,9 +514,7 @@ impl ScenarioFailure {
                         Some(actual),
                         None,
                     ),
-                    ArtifactFailureDetail::Missing => {
-                        (ScenarioArtifactFailureKind::Missing, None, None, None)
-                    }
+                    ArtifactFailureDetail::Missing => (ScenarioArtifactFailureKind::Missing, None, None, None),
                     ArtifactFailureDetail::Publication { diagnostic } => (
                         ScenarioArtifactFailureKind::Publication,
                         None,

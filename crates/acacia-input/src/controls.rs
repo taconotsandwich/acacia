@@ -16,10 +16,7 @@ pub struct InputActionMap {
 impl InputActionMap {
     #[doc(hidden)]
     pub const fn from_generated(id: u64, name: &'static str) -> Self {
-        Self {
-            id: MapId(id),
-            name,
-        }
+        Self { id: MapId(id), name }
     }
 
     /// The xxh64 of the map's key: its `id` when set, else its name.
@@ -143,13 +140,10 @@ pub trait InputMapFrame: Sized + 'static {
 impl FixedFrameSample {
     #[doc(hidden)]
     pub fn action_value<T: InputActionValue>(&self, action: ActionId) -> T {
-        self.actions
-            .iter()
-            .find(|sample| sample.action == action)
-            .map_or_else(
-                || T::from_value(&ActionValue::None),
-                |sample| T::from_value(&sample.value),
-            )
+        self.actions.iter().find(|sample| sample.action == action).map_or_else(
+            || T::from_value(&ActionValue::None),
+            |sample| T::from_value(&sample.value),
+        )
     }
 
     #[doc(hidden)]

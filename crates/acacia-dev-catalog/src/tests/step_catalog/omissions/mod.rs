@@ -2,15 +2,13 @@ use super::*;
 use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_test};
 
 fn benchmark_fixture(text: &str) -> String {
-    let committed = acacia_bench::registry::BenchmarkRegistry::load(
-        &acacia_dev_support::workspace_root().unwrap(),
-    )
-    .unwrap();
+    let committed =
+        acacia_bench::registry::BenchmarkRegistry::load(&acacia_dev_support::workspace_root().unwrap()).unwrap();
     let mut fixture: toml::Value = toml::from_str(text).unwrap();
-    fixture.as_table_mut().unwrap().insert(
-        "metrics".into(),
-        toml::Value::try_from(&committed.metrics).unwrap(),
-    );
+    fixture
+        .as_table_mut()
+        .unwrap()
+        .insert("metrics".into(), toml::Value::try_from(&committed.metrics).unwrap());
     toml::to_string(&fixture).unwrap()
 }
 
@@ -60,11 +58,7 @@ fn deferred_target_ledger_requires_exact_sorted_rationalized_omissions() {
 
     let stale = format!("{target}\t{rationale}\nfixture:test:stale\t{rationale}\n");
     let stale_errors = validate_deferred_target_ledger_text(&inventory, &none, &stale);
-    assert!(
-        stale_errors
-            .iter()
-            .any(|error| error.contains("no longer omitted"))
-    );
+    assert!(stale_errors.iter().any(|error| error.contains("no longer omitted")));
 
     for invalid in [
         format!("{target}\n"),
@@ -123,11 +117,7 @@ fn benchmark_coverage_rejects_unknown_packages_and_targets() {
     let inventory = fixture_inventory(vec![]);
     for (package, bench, expected) in [
         ("missing", "hot", "unknown Cargo package missing"),
-        (
-            "fixture",
-            "missing",
-            "unknown Cargo target fixture:bench:missing",
-        ),
+        ("fixture", "missing", "unknown Cargo target fixture:bench:missing"),
     ] {
         let registry = format!(
             r#"schema_version = 1

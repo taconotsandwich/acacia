@@ -52,24 +52,15 @@ fn shared_imports_expand_once_and_keep_definition_and_slot_origins() {
     let document = compile(root).unwrap();
     assert_eq!(document.instances().len(), 2);
     let nested = document.instances()[1].source;
-    assert!(
-        document
-            .string(nested.document)
-            .ends_with("controls/card.html")
-    );
+    assert!(document.string(nested.document).ends_with("controls/card.html"));
     assert_eq!(nested.line, 3);
-    for (tag, file, line) in [
-        ("span", "controls/badge.html", 2),
-        ("strong", "main.html", 4),
-    ] {
+    for (tag, file, line) in [("span", "controls/badge.html", 2), ("strong", "main.html", 4)] {
         let node = document
             .nodes()
             .iter()
             .enumerate()
             .find_map(|(index, node)| match &node.kind {
-                acacia_ui_core::compiled::CompiledNodeKind::Element(element)
-                    if document.string(element.tag) == tag =>
-                {
+                acacia_ui_core::compiled::CompiledNodeKind::Element(element) if document.string(element.tag) == tag => {
                     Some(acacia_ui_core::compiled::CompiledNodeId::new(index as u32))
                 }
                 _ => None,
@@ -107,10 +98,7 @@ fn dependency_styles_precede_entry_styles_and_stylesheet_links_use_their_own_fil
         ),
     );
     let document = compile(root).unwrap();
-    assert_eq!(
-        document.stylesheet_links().collect::<Vec<_>>(),
-        ["controls/card.css"]
-    );
+    assert_eq!(document.stylesheet_links().collect::<Vec<_>>(), ["controls/card.css"]);
     assert_eq!(document.rules().len(), 2);
     assert_eq!(document.rules()[0].declarations[0].value.css(), "10px");
     assert_eq!(document.rules()[1].declarations[0].value.css(), "20px");
@@ -124,9 +112,7 @@ fn dependency_styles_precede_entry_styles_and_stylesheet_links_use_their_own_fil
         .nodes()
         .iter()
         .find_map(|node| match &node.kind {
-            acacia_ui_core::compiled::CompiledNodeKind::Element(element)
-                if document.string(element.tag) == "img" =>
-            {
+            acacia_ui_core::compiled::CompiledNodeKind::Element(element) if document.string(element.tag) == "img" => {
                 Some(element)
             }
             _ => None,
@@ -176,11 +162,7 @@ fn missing_files_and_cycles_name_the_importing_file_and_line() {
     let missing = compile(root).unwrap_err();
     assert_eq!(missing.errors()[0].line(), 2);
     assert!(missing.to_string().contains("main.html"));
-    write(
-        root,
-        "missing.html",
-        "<link rel=ui-component href=main.html>",
-    );
+    write(root, "missing.html", "<link rel=ui-component href=main.html>");
     let cycle = compile(root).unwrap_err();
     assert!(cycle.to_string().contains("missing.html"));
     assert!(cycle.to_string().contains("cycle"));
@@ -189,11 +171,7 @@ fn missing_files_and_cycles_name_the_importing_file_and_line() {
 #[test]
 fn imported_visible_roots_are_refused_and_raw_imports_do_not_compile() {
     let dir = tempfile::tempdir().unwrap();
-    write(
-        dir.path(),
-        "main.html",
-        "<link rel=ui-component href=card.html>",
-    );
+    write(dir.path(), "main.html", "<link rel=ui-component href=card.html>");
     write(dir.path(), "card.html", "<div>unmounted content</div>");
     assert!(
         compile(dir.path())

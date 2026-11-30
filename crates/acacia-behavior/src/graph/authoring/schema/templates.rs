@@ -1,12 +1,9 @@
 //! The graphs a new asset can start as. The compiler accepts each as it stands.
 
-use acacia_graph::{
-    GraphDocument, GraphId, GraphNode, GraphTemplate, GraphValue, NodeId, NodeKindDescriptor,
-};
+use acacia_graph::{GraphDocument, GraphId, GraphNode, GraphTemplate, GraphValue, NodeId, NodeKindDescriptor};
 
 use super::super::keys::{
-    BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphDescriptorKeys as Keys, behavior_graph_domain,
-    key_ref,
+    BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphDescriptorKeys as Keys, behavior_graph_domain, key_ref,
 };
 use super::nodes::node_kinds;
 
@@ -92,30 +89,18 @@ impl TemplateBuilder {
 
     fn region(&mut self, key: &str, parent: NodeId, name: &str) -> NodeId {
         let region = self.add(key, Some(parent), 0.0);
-        self.set(
-            region,
-            Keys::PROPERTY_NAME,
-            GraphValue::String(name.to_string()),
-        );
+        self.set(region, Keys::PROPERTY_NAME, GraphValue::String(name.to_string()));
         region
     }
 
     fn initial_state(&mut self, fsm: NodeId, name: &str) {
         let state = self.add(Keys::NODE_STATE, Some(fsm), 0.0);
-        self.set(
-            state,
-            Keys::PROPERTY_NAME,
-            GraphValue::String(name.to_string()),
-        );
+        self.set(state, Keys::PROPERTY_NAME, GraphValue::String(name.to_string()));
         self.set(state, Keys::PROPERTY_INITIAL, GraphValue::Bool(true));
     }
 
     fn finish(self, key: &str, display_name: &str) -> GraphTemplate {
-        let mut document = GraphDocument::new(
-            GraphId::new(),
-            behavior_graph_domain(),
-            BEHAVIOR_GRAPH_DOMAIN_VERSION,
-        );
+        let mut document = GraphDocument::new(GraphId::new(), behavior_graph_domain(), BEHAVIOR_GRAPH_DOMAIN_VERSION);
         document.nodes = self.nodes;
         GraphTemplate {
             reference: key_ref(key),

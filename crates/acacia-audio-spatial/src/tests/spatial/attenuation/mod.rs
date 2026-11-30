@@ -53,10 +53,7 @@ fn linear_at_midpoint() {
 fn linear_beyond_max() {
     let model = AttenuationModel::Linear;
     let gain = model.evaluate(100.0, 1.0, 10.0);
-    assert!(
-        (gain - 0.0).abs() < EPSILON,
-        "expected 0.0 (clamped), got {gain}"
-    );
+    assert!((gain - 0.0).abs() < EPSILON, "expected 0.0 (clamped), got {gain}");
 }
 
 #[test]

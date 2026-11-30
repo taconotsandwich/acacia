@@ -117,8 +117,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             towards(-3.0, 210.0),
         );
         for slices in [1, 8, 32] {
-            let [luminance, transmission] =
-                volume(&mut app, gpu, slices).expect("the view builds aerial perspective");
+            let [luminance, transmission] = volume(&mut app, gpu, slices).expect("the view builds aerial perspective");
             let luts = app.world.resource::<AtmosphereLuts>();
             let view = luts.view().unwrap();
             let multiple = read_table(&app, gpu, luts.textures().unwrap()[1], MULTISCATTERING_SIZE);
@@ -139,8 +138,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                             1.0,
                         );
                         let far_h = inverse_rotation_projection * ndc;
-                        let near_h =
-                            inverse_rotation_projection * glam::DVec4::new(ndc.x, ndc.y, 0.0, 1.0);
+                        let near_h = inverse_rotation_projection * glam::DVec4::new(ndc.x, ndc.y, 0.0, 1.0);
                         let near = near_h.truncate() / near_h.w;
                         let ray = if ortho {
                             (far_h.truncate() / far_h.w - near).normalize().as_vec3()
@@ -151,21 +149,12 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                         if ortho {
                             sample_view.radius += (near.y as f32 - ray.y * 0.1) * 0.001;
                         }
-                        let length = FAR * unit * unit
-                            / (view_matrix.transform_vector3(ray).z).abs()
-                            * 0.001;
-                        let (expected_l, expected_t) = reference::segment(
-                            &atmosphere.medium(),
-                            &sample_view,
-                            &multiple,
-                            [32, 32],
-                            ray,
-                            length,
-                        );
+                        let length = FAR * unit * unit / (view_matrix.transform_vector3(ray).z).abs() * 0.001;
+                        let (expected_l, expected_t) =
+                            reference::segment(&atmosphere.medium(), &sample_view, &multiple, [32, 32], ray, length);
                         let index = ((z * SIDE + y) * SIDE + x) as usize;
-                        let error_l = ((luminance[index] - expected_l).abs()
-                            / expected_l.max(Vec3::splat(0.001)))
-                        .max_element();
+                        let error_l =
+                            ((luminance[index] - expected_l).abs() / expected_l.max(Vec3::splat(0.001))).max_element();
                         let error_t = (transmission[index] - expected_t).abs().max_element();
                         assert!(error_l.is_finite() && error_t.is_finite());
                         worst_l = worst_l.max(error_l);

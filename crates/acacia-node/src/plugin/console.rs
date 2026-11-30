@@ -7,20 +7,16 @@ use crate::plugin::runtime::ensure_node_runtime;
 use crate::plugin::world_io::load_node_file_into_world;
 
 pub fn register_node_console_commands(registry: &mut CommandRegistry) {
-    registry.register_world_command(
-        "node.load",
-        "Load a node file into the world",
-        |args, world| {
-            if args.is_empty() {
-                return CommandResult::Error("usage: node.load <path>".to_string());
-            }
+    registry.register_world_command("node.load", "Load a node file into the world", |args, world| {
+        if args.is_empty() {
+            return CommandResult::Error("usage: node.load <path>".to_string());
+        }
 
-            match load_node_file_from_console(world, args[0]) {
-                Ok(message) => CommandResult::Ok(Some(message)),
-                Err(err) => CommandResult::Error(err.to_string()),
-            }
-        },
-    );
+        match load_node_file_from_console(world, args[0]) {
+            Ok(message) => CommandResult::Ok(Some(message)),
+            Err(err) => CommandResult::Error(err.to_string()),
+        }
+    });
 }
 
 fn load_node_file_from_console(world: &mut World, node_path: &str) -> Result<String, NodeError> {
@@ -43,14 +39,12 @@ fn load_node_file_from_console(world: &mut World, node_path: &str) -> Result<Str
     let root_count = load_result.root_entities.len();
     let entity_count = load_result.all_entities.len();
     let node_name = load_result.node_name.clone();
-    world
-        .resource_mut::<LoadedNodeRegistry>()
-        .register_node(LoadedNode {
-            node_id: load_result.node_id,
-            name: load_result.node_name,
-            path: node_path.to_string(),
-            root_entities: load_result.root_entities,
-        });
+    world.resource_mut::<LoadedNodeRegistry>().register_node(LoadedNode {
+        node_id: load_result.node_id,
+        name: load_result.node_name,
+        path: node_path.to_string(),
+        root_entities: load_result.root_entities,
+    });
 
     Ok(format!(
         "Loaded node '{node_name}' ({}) from {node_path}: {root_count} root(s), {entity_count} entities",

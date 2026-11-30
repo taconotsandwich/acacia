@@ -66,17 +66,8 @@ fn declared_in_source() -> BTreeSet<String> {
             let body = lines[index + 1..].iter();
             let name = body
                 .clone()
-                .find_map(|line| {
-                    identifier_after(line, "pub struct ")
-                        .or_else(|| identifier_after(line, "pub enum "))
-                })
-                .unwrap_or_else(|| {
-                    panic!(
-                        "{macro_name} at {}:{} declares a name",
-                        file.display(),
-                        index + 1
-                    )
-                });
+                .find_map(|line| identifier_after(line, "pub struct ").or_else(|| identifier_after(line, "pub enum ")))
+                .unwrap_or_else(|| panic!("{macro_name} at {}:{} declares a name", file.display(), index + 1));
             declared.insert(name);
 
             if macro_name == "abi_union" {
@@ -99,13 +90,9 @@ fn declared_in_source() -> BTreeSet<String> {
 
 /// The manifest block introduced by `header`, without the header line itself.
 fn block<'a>(manifest: &'a str, header: &str) -> Vec<&'a str> {
-    let mut lines = manifest
-        .lines()
-        .skip_while(|line| !line.starts_with(header));
+    let mut lines = manifest.lines().skip_while(|line| !line.starts_with(header));
     assert!(lines.next().is_some(), "the manifest declares {header}");
-    lines
-        .take_while(|line| line.starts_with("  "))
-        .collect::<Vec<_>>()
+    lines.take_while(|line| line.starts_with("  ")).collect::<Vec<_>>()
 }
 
 /// Every identity a manifest publishes: each variant and mask bit with its
@@ -155,10 +142,7 @@ fn an_identity_that_is_removed_or_renumbered_is_reported_as_withdrawn() {
     assert!(withdrawn(committed, committed).is_empty());
 
     let grown = format!("{committed}event Click Start payload=Pointer\n")
-        .replace(
-            "  variant Second = 1\n",
-            "  variant Second = 1\n  variant Third = 2\n",
-        )
+        .replace("  variant Second = 1\n", "  variant Second = 1\n  variant Third = 2\n")
         .replace("field first offset=0", "field second offset=4");
     assert!(withdrawn(committed, &grown).is_empty());
 
@@ -167,15 +151,9 @@ fn an_identity_that_is_removed_or_renumbered_is_reported_as_withdrawn() {
     let removed = committed.replace("  bit LOW = 0x00000001\n", "");
     assert_eq!(withdrawn(committed, &removed), ["Bits::LOW = 0x00000001"]);
     let reshaped = committed.replace("payload=Pointer", "payload=None");
-    assert_eq!(
-        withdrawn(committed, &reshaped),
-        ["event Click End payload=Pointer"]
-    );
+    assert_eq!(withdrawn(committed, &reshaped), ["event Click End payload=Pointer"]);
     let reused = committed.replace("payload=u32", "payload=u64");
-    assert_eq!(
-        withdrawn(committed, &reused),
-        ["Value::First = 0 payload=u32"]
-    );
+    assert_eq!(withdrawn(committed, &reused), ["Value::First = 0 payload=u32"]);
 }
 
 #[test]
@@ -212,12 +190,8 @@ fn committed_manifest_matches_the_declared_layout() {
            committed: {}\n\
          regenerate with: UPDATE_UI_ABI_MANIFEST=1 cargo test -p acacia-ui-api",
         first_difference + 1,
-        emitted_lines
-            .get(first_difference)
-            .unwrap_or(&"<end of file>"),
-        committed_lines
-            .get(first_difference)
-            .unwrap_or(&"<end of file>"),
+        emitted_lines.get(first_difference).unwrap_or(&"<end of file>"),
+        committed_lines.get(first_difference).unwrap_or(&"<end of file>"),
     );
 }
 
@@ -330,10 +304,7 @@ fn record_fields_carry_offsets_widths_and_element_types() {
         .lines()
         .filter(|line| line.starts_with("  field ") && line.contains(": UiSliceRef "))
         .collect();
-    assert!(
-        !list_fields.is_empty(),
-        "the ABI has at least one list field"
-    );
+    assert!(!list_fields.is_empty(), "the ABI has at least one list field");
     for line in list_fields {
         assert!(line.contains(" element="), "{line}");
         assert!(line.ends_with(" lifetime=arena"), "{line}");

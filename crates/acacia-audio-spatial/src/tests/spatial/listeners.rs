@@ -73,13 +73,7 @@ fn nearest_obeys_masks_enablement_and_zero_weight_without_falling_back() {
     listeners.set(0, Some(at(0.0, 1.0))).unwrap();
     assert_eq!(
         listeners
-            .select(
-                ListenerSelection {
-                    mask: 0,
-                    ..selection
-                },
-                Vec3::ZERO
-            )
+            .select(ListenerSelection { mask: 0, ..selection }, Vec3::ZERO)
             .iter()
             .count(),
         0
@@ -136,11 +130,7 @@ fn dominant_listener_accounts_for_attenuation_and_source_cone() {
     listeners.set(1, Some(at(-4.0, 2.0))).unwrap();
     let mut spatial: SpatialParams = SpatialParams::default();
     assert_eq!(
-        listeners
-            .select(weighted(), Vec3::ZERO)
-            .dominant(&spatial)
-            .unwrap()
-            .0,
+        listeners.select(weighted(), Vec3::ZERO).dominant(&spatial).unwrap().0,
         0
     );
     spatial.cone = Some(DirectionalCone {
@@ -150,11 +140,7 @@ fn dominant_listener_accounts_for_attenuation_and_source_cone() {
         outer_gain: 0.0,
     });
     assert_eq!(
-        listeners
-            .select(weighted(), Vec3::ZERO)
-            .dominant(&spatial)
-            .unwrap()
-            .0,
+        listeners.select(weighted(), Vec3::ZERO).dominant(&spatial).unwrap().0,
         1
     );
 }
@@ -167,14 +153,7 @@ fn selection_ties_are_stable_and_nearest_does_not_follow_listener_volume() {
     listeners.set(3, Some(at(1.0, 1.0))).unwrap();
     let spatial: SpatialParams = SpatialParams::default();
     for selection in [ListenerSelection::default(), weighted()] {
-        assert_eq!(
-            listeners
-                .select(selection, Vec3::ZERO)
-                .dominant(&spatial)
-                .unwrap()
-                .0,
-            3
-        );
+        assert_eq!(listeners.select(selection, Vec3::ZERO).dominant(&spatial).unwrap().0, 3);
     }
     listeners
         .set(
@@ -189,11 +168,7 @@ fn selection_ties_are_stable_and_nearest_does_not_follow_listener_volume() {
     assert_eq!(mix.dominant(&spatial).unwrap().0, 3);
     assert_eq!(mix.gain(&spatial), 0.0);
     assert_eq!(
-        listeners
-            .select(weighted(), Vec3::ZERO)
-            .dominant(&spatial)
-            .unwrap()
-            .0,
+        listeners.select(weighted(), Vec3::ZERO).dominant(&spatial).unwrap().0,
         6
     );
 }

@@ -23,16 +23,8 @@ fn defaults_match_engine_profiles_for_managed_and_native_projects() {
 #[test]
 fn requires_a_workspace_at_the_project_root() {
     let project = tempfile::tempdir().unwrap();
-    assert!(
-        load(project.path())
-            .unwrap_err()
-            .contains("read project workspace")
-    );
-    std::fs::write(
-        project.path().join("Cargo.toml"),
-        "[package]\nname = 'probe'\n",
-    )
-    .unwrap();
+    assert!(load(project.path()).unwrap_err().contains("read project workspace"));
+    std::fs::write(project.path().join("Cargo.toml"), "[package]\nname = 'probe'\n").unwrap();
     assert!(load(project.path()).unwrap_err().contains("must declare"));
 }
 
@@ -70,9 +62,7 @@ fn built_in_tool_apps_and_their_scripts_use_engine_profiles() {
         assert_eq!(root(&project), engine);
         assert_eq!(profiles(&project).unwrap(), expected);
         let manifest = crate::manifest::ProjectManifest::load(&project).unwrap();
-        let plugins =
-            crate::native_plugins::resolve_native_plugins(&project, &manifest, None, &|| false)
-                .unwrap();
+        let plugins = crate::native_plugins::resolve_native_plugins(&project, &manifest, None, &|| false).unwrap();
         assert!(
             plugins
                 .iter()

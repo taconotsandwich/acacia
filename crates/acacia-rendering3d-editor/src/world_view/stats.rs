@@ -7,15 +7,8 @@ use acacia_editor_host::world_view::extensions::{
 struct StatsExtension;
 
 impl WorldViewExtension for StatsExtension {
-    fn debug_stats(
-        &self,
-        world: &acacia_ecs::World,
-        _status: WorldViewAssetStatus,
-        stats: &mut ViewportDebugStats,
-    ) {
-        stats.fullscreen_pipeline = world
-            .get_resource::<acacia_post::FullscreenPipelineRes>()
-            .is_some();
+    fn debug_stats(&self, world: &acacia_ecs::World, _status: WorldViewAssetStatus, stats: &mut ViewportDebugStats) {
+        stats.fullscreen_pipeline = world.get_resource::<acacia_post::FullscreenPipelineRes>().is_some();
     }
 }
 

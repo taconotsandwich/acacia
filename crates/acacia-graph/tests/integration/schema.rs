@@ -1,9 +1,9 @@
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, DynamicPortPolicy, EdgeKindDescriptor, GraphCapabilities,
-    GraphDocument, GraphId, GraphPointSurface, GraphRegistryError, GraphSchema,
-    GraphSchemaProvider, GraphTemplate, GraphTypeDescriptor, GraphValue, NodeCapabilities,
-    NodeKindDescriptor, PortCapacity, PortDescriptor, PortDirection, PortFlags, PortOrientation,
-    PropertyChoice, PropertyDescriptor, VariableTypeDescriptor, descriptor, exact_type_connection,
+    ConnectionDecision, ConnectionEnd, DynamicPortPolicy, EdgeKindDescriptor, GraphCapabilities, GraphDocument,
+    GraphId, GraphPointSurface, GraphRegistryError, GraphSchema, GraphSchemaProvider, GraphTemplate,
+    GraphTypeDescriptor, GraphValue, NodeCapabilities, NodeKindDescriptor, PortCapacity, PortDescriptor, PortDirection,
+    PortFlags, PortOrientation, PropertyChoice, PropertyDescriptor, VariableTypeDescriptor, descriptor,
+    exact_type_connection,
 };
 
 fn type_descriptor(key: &str, label: &str) -> GraphTypeDescriptor {
@@ -20,10 +20,7 @@ fn edge(key: &str, port_types: &[&str]) -> EdgeKindDescriptor {
         reference: descriptor(key).unwrap(),
         display_name: key.to_string(),
         properties: Vec::new(),
-        port_types: port_types
-            .iter()
-            .map(|key| descriptor(key).unwrap())
-            .collect(),
+        port_types: port_types.iter().map(|key| descriptor(key).unwrap()).collect(),
     }
 }
 
@@ -72,9 +69,7 @@ fn blend_node() -> NodeKindDescriptor {
                 reference: descriptor("acacia.test.property.mode").unwrap(),
                 display_name: "Mode".to_string(),
                 value_type: descriptor("acacia.test.type.mode").unwrap(),
-                default_value: Some(GraphValue::Enum(
-                    descriptor("acacia.test.mode.add").unwrap().key,
-                )),
+                default_value: Some(GraphValue::Enum(descriptor("acacia.test.mode.add").unwrap().key)),
                 required: true,
                 choices: vec![
                     PropertyChoice {
@@ -113,9 +108,7 @@ fn blend_node() -> NodeKindDescriptor {
 
 fn template(domain: &str, version: u32) -> GraphTemplate {
     let mut document = GraphDocument::new(GraphId::new(), descriptor(domain).unwrap(), version);
-    document
-        .nodes
-        .push(blend_node().instantiate([0.0, 0.0], None).unwrap());
+    document.nodes.push(blend_node().instantiate([0.0, 0.0], None).unwrap());
     GraphTemplate {
         reference: descriptor("acacia.test.template.blend").unwrap(),
         display_name: "Blend Graph".to_string(),
@@ -162,11 +155,7 @@ fn a_node_kind_instantiates_its_ports_and_defaults() {
     assert_eq!(
         ports,
         [
-            (
-                "acacia.test.port.blend.a",
-                PortDirection::Input,
-                PortCapacity::Single
-            ),
+            ("acacia.test.port.blend.a", PortDirection::Input, PortCapacity::Single),
             (
                 "acacia.test.port.blend.result",
                 PortDirection::Output,
@@ -224,17 +213,11 @@ fn a_schema_validates_its_descriptors_and_templates() {
 
     let mut foreign = schema();
     foreign.templates = vec![template("acacia.other", 1)];
-    assert!(matches!(
-        foreign.validate(),
-        Err(GraphRegistryError::Template { .. })
-    ));
+    assert!(matches!(foreign.validate(), Err(GraphRegistryError::Template { .. })));
 
     let mut stale = schema();
     stale.templates = vec![template("acacia.test", 3)];
-    assert!(matches!(
-        stale.validate(),
-        Err(GraphRegistryError::Template { .. })
-    ));
+    assert!(matches!(stale.validate(), Err(GraphRegistryError::Template { .. })));
 }
 
 #[test]
@@ -319,10 +302,7 @@ fn a_point_surface_names_only_what_its_node_kind_declares() {
     let rejected = |surface: GraphPointSurface| {
         let mut schema = schema();
         schema.point_surfaces = vec![surface];
-        matches!(
-            schema.validate(),
-            Err(GraphRegistryError::PointSurface { .. })
-        )
+        matches!(schema.validate(), Err(GraphRegistryError::PointSurface { .. }))
     };
     let unknown = descriptor("acacia.test.property.unknown").unwrap();
     assert!(!rejected(surface()));

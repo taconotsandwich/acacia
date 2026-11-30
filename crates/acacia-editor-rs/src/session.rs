@@ -27,8 +27,7 @@ impl EditorPluginSession {
         Self::with_transport(move |request| match request {
             crate::native::HostRequest::Editor { api, arguments } => host(&api, arguments),
             crate::native::HostRequest::ClaimToken => {
-                static NEXT: std::sync::atomic::AtomicU64 =
-                    std::sync::atomic::AtomicU64::new(1 << 63);
+                static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1 << 63);
                 Ok(serde_json::json!(
                     NEXT.try_update(
                         std::sync::atomic::Ordering::Relaxed,
@@ -43,9 +42,7 @@ impl EditorPluginSession {
     }
 
     /// A session of every plugin in this binary over `host`.
-    pub(crate) fn with_transport(
-        host: impl Fn(crate::native::HostRequest) -> Result<Value, String> + 'static,
-    ) -> Self {
+    pub(crate) fn with_transport(host: impl Fn(crate::native::HostRequest) -> Result<Value, String> + 'static) -> Self {
         Self::scoped(PluginScope::default(), None, host)
     }
 
@@ -110,9 +107,7 @@ impl EditorPluginSession {
                 .plugins()
                 .declarations()
                 .filter_map(|entry| match entry.kind {
-                    EditorDeclarationKind::Hook(hook) if hook.kind == kind => {
-                        Some((entry.plugin, hook))
-                    }
+                    EditorDeclarationKind::Hook(hook) if hook.kind == kind => Some((entry.plugin, hook)),
                     _ => None,
                 })
                 .collect();
@@ -133,13 +128,7 @@ impl EditorPluginSession {
         })
     }
 
-    pub(crate) fn invoke(
-        &self,
-        kind: &str,
-        type_name: &str,
-        method: &str,
-        arguments: &str,
-    ) -> Result<String, String> {
+    pub(crate) fn invoke(&self, kind: &str, type_name: &str, method: &str, arguments: &str) -> Result<String, String> {
         if !self.active.get() {
             return Err("The Rust editor session has unloaded".into());
         }
@@ -237,8 +226,7 @@ impl EditorPluginSession {
         if !self.active.get() || self.stopping.get() {
             return vec!["The Rust editor session has unloaded".into()];
         }
-        self.context
-            .with(|| self.tools.enable(self.context.plugins()))
+        self.context.with(|| self.tools.enable(self.context.plugins()))
     }
 }
 
@@ -256,16 +244,14 @@ fn invoke_callback(
     method: &str,
     arguments: &str,
 ) -> Result<String, String> {
-    let mut callbacks = plugins.callbacks().filter(|callback| {
-        callback.kind == kind && callback.type_name == type_name && callback.method == method
-    });
+    let mut callbacks = plugins
+        .callbacks()
+        .filter(|callback| callback.kind == kind && callback.type_name == type_name && callback.method == method);
     let callback = callbacks
         .next()
         .ok_or_else(|| format!("No executable Rust {kind} handler for '{type_name}::{method}'"))?;
     if callbacks.next().is_some() {
-        return Err(format!(
-            "More than one Rust {kind} handler for '{type_name}::{method}'"
-        ));
+        return Err(format!("More than one Rust {kind} handler for '{type_name}::{method}'"));
     }
     catch_callback(|| (callback.invoke)(arguments))
 }

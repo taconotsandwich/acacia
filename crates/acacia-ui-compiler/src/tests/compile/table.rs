@@ -6,15 +6,16 @@ const ROW: &str = r#"<ui-template name="row"><table-row data-item-key="$key"><ta
 fn table(column: &str) -> String {
     document(
         ROW,
-        &format!(
-            r#"<table-view data-items="rows" data-item-template="row" item-height="20">{column}</table-view>"#
-        ),
+        &format!(r#"<table-view data-items="rows" data-item-template="row" item-height="20">{column}</table-view>"#),
     )
 }
 
 #[test]
 fn table_columns_compile_into_validated_header_and_cell_descriptors() {
-    let compiled = compile(&table(r#"<table-column name="label" field="label" column-width="2fr" sortable>Label</table-column>"#)).unwrap();
+    let compiled = compile(&table(
+        r#"<table-column name="label" field="label" column-width="2fr" sortable>Label</table-column>"#,
+    ))
+    .unwrap();
     let table = &compiled.tables()[0];
     assert_eq!(table.columns[0].width, CompiledColumnWidth::Fraction(2.0));
     assert!(table.columns[0].sortable);
@@ -22,10 +23,7 @@ fn table_columns_compile_into_validated_header_and_cell_descriptors() {
         compiled.node(table.columns[0].header).unwrap().parent,
         Some(table.header)
     );
-    assert_eq!(
-        CompiledUiDocument::from_bytes(&compiled.to_bytes()).unwrap(),
-        compiled
-    );
+    assert_eq!(CompiledUiDocument::from_bytes(&compiled.to_bytes()).unwrap(), compiled);
 }
 
 #[test]

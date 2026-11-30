@@ -10,11 +10,7 @@ fn project_asset_register_refresh_open_workflow() {
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "node_asset").unwrap();
 
-    assert!(
-        session
-            .register_asset("assets/custom/player.node_asset")
-            .is_success()
-    );
+    assert!(session.register_asset("assets/custom/player.node_asset").is_success());
     session.refresh_assets();
     let asset_id = session
         .snapshot()
@@ -29,8 +25,7 @@ fn project_asset_register_refresh_open_workflow() {
     session.open_selected_asset();
 
     assert!(session.snapshot().console_entries.iter().any(|entry| {
-        entry.source == "assets"
-            && entry.message == "Selected asset path: assets/custom/player.node_asset"
+        entry.source == "assets" && entry.message == "Selected asset path: assets/custom/player.node_asset"
     }));
 
     let (reopened, _) = EditorSession::open_project(&project_dir).unwrap();
@@ -60,9 +55,8 @@ fn launcher_job_and_asset_lifecycle_workflow() {
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "enemy").unwrap();
     let job_id = session.enqueue_job_request(
-        EditorJobRequest::new(EditorJobKind::ImportAssets, "Import assets").with_operation(
-            EditorJobOperation::ImportAsset("assets/custom/enemy.txt".to_string()),
-        ),
+        EditorJobRequest::new(EditorJobKind::ImportAssets, "Import assets")
+            .with_operation(EditorJobOperation::ImportAsset("assets/custom/enemy.txt".to_string())),
     );
     assert!(session.run_job(job_id).is_success());
 

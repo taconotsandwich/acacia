@@ -27,9 +27,7 @@ fn source_lists_admit_growth_atomically_and_release_empty_storage() {
     assert!(sources.is_empty());
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory.set_limit(None, u64::MAX).unwrap();
-    let prepared = sources
-        .prepare([key(1), key(1)].into_iter(), &memory)
-        .unwrap();
+    let prepared = sources.prepare([key(1), key(1)].into_iter(), &memory).unwrap();
     sources.commit(prepared);
     sources.push(&key(1), VoiceId(1));
     sources.push(&key(1), VoiceId(2));
@@ -46,23 +44,16 @@ fn source_lists_admit_growth_atomically_and_release_empty_storage() {
         assert_eq!(memory.usage(None).reserved_bytes, used);
     }
     memory.set_limit(None, u64::MAX).unwrap();
-    let prepared = sources
-        .prepare([key(1), key(2), key(2)].into_iter(), &memory)
-        .unwrap();
+    let prepared = sources.prepare([key(1), key(2), key(2)].into_iter(), &memory).unwrap();
     assert!(memory.usage(None).reserved_bytes > used);
     drop(prepared);
     assert_eq!(memory.usage(None).reserved_bytes, used);
-    let prepared = sources
-        .prepare([key(1), key(2), key(2)].into_iter(), &memory)
-        .unwrap();
+    let prepared = sources.prepare([key(1), key(2), key(2)].into_iter(), &memory).unwrap();
     sources.commit(prepared);
     sources.push(&key(1), VoiceId(3));
     sources.push(&key(2), VoiceId(4));
     sources.push(&key(2), VoiceId(5));
-    assert_eq!(
-        sources.get(&key(1)),
-        Some(&[VoiceId(1), VoiceId(2), VoiceId(3)][..])
-    );
+    assert_eq!(sources.get(&key(1)), Some(&[VoiceId(1), VoiceId(2), VoiceId(3)][..]));
     sources.remove(&key(1));
     assert_eq!(sources.get(&key(2)), Some(&[VoiceId(4), VoiceId(5)][..]));
     sources.remove(&key(2));
@@ -75,18 +66,9 @@ fn source_lists_admit_growth_atomically_and_release_empty_storage() {
 fn placement_refusal_preserves_attachment_and_submits_no_command() {
     let (tx, rx) = crossbeam_channel::bounded(16);
     let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioConfig::default());
-    let clip = acacia_audio_core::AudioClip::buffered(
-        std::sync::Arc::from([0.25; 480]),
-        48_000,
-        1,
-        480,
-        0.01,
-    );
+    let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
     let voice = state
-        .play(
-            &clip,
-            &acacia_audio_mixer::state::options::PlayOptions::default(),
-        )
+        .play(&clip, &acacia_audio_mixer::state::options::PlayOptions::default())
         .unwrap();
     rx.recv().unwrap();
     let memory = state.memory();
@@ -103,9 +85,7 @@ fn placement_refusal_preserves_attachment_and_submits_no_command() {
     memory.set_limit(None, u64::MAX).unwrap();
     state.set_placement(voice, placement).unwrap();
     rx.recv().unwrap();
-    memory
-        .set_limit(None, memory.usage(None).reserved_bytes)
-        .unwrap();
+    memory.set_limit(None, memory.usage(None).reserved_bytes).unwrap();
     state.set_placement(voice, placement).unwrap();
     rx.recv().unwrap();
     assert_eq!(state.tracked_audio_sources.get(&key(1)), Some(&[voice][..]));
@@ -131,13 +111,7 @@ fn source_admission_covers_single_grouped_and_transition_starts() {
         };
         let (tx, rx) = crossbeam_channel::bounded(1);
         let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioConfig::default());
-        let clip = acacia_audio_core::AudioClip::buffered(
-            std::sync::Arc::from([0.25; 480]),
-            48_000,
-            1,
-            480,
-            0.01,
-        );
+        let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
         state.banks().admit([&clip]).unwrap();
         let layers: Vec<_> = (0..count)
             .map(|index| {
@@ -191,10 +165,7 @@ fn source_admission_covers_single_grouped_and_transition_starts() {
         assert_eq!(memory.usage(None).reserved_bytes, before);
         memory.set_limit(None, u64::MAX).unwrap();
         state.set_master_volume(0.0).unwrap();
-        assert!(matches!(
-            start(&mut state),
-            Err(AudioError::CommandQueueFull)
-        ));
+        assert!(matches!(start(&mut state), Err(AudioError::CommandQueueFull)));
         assert_eq!(rx.len(), 1);
         assert!(state.tracked_audio_sources.is_empty());
         assert_eq!(state.voice_pool.virtual_count(), 0);
@@ -207,14 +178,9 @@ fn source_admission_covers_single_grouped_and_transition_starts() {
                 .iter()
                 .copied()
                 .enumerate()
-                .filter_map(|(index, voice)| {
-                    (key(1 + (index % 2) as u32) == source).then_some(voice)
-                })
+                .filter_map(|(index, voice)| (key(1 + (index % 2) as u32) == source).then_some(voice))
                 .collect();
-            assert_eq!(
-                state.tracked_audio_sources.get(&source).unwrap_or_default(),
-                expected
-            );
+            assert_eq!(state.tracked_audio_sources.get(&source).unwrap_or_default(), expected);
         }
         drop((command, state, rx, layers));
         drop(clip);

@@ -74,10 +74,7 @@ impl<'a> FeatureLeaks<'a> {
 
     /// `crate_name`'s own default features, when they turn on packages
     /// beyond its reach.
-    pub(in crate::feature_sync) fn own_default_mismatches(
-        &mut self,
-        crate_name: &str,
-    ) -> Result<Vec<String>, String> {
+    pub(in crate::feature_sync) fn own_default_mismatches(&mut self, crate_name: &str) -> Result<Vec<String>, String> {
         let reach = crate_ownership_reach(crate_name, self.owners);
         let leaked = self.leaked(crate_name, true, &[], &reach)?;
         if leaked.is_empty() {

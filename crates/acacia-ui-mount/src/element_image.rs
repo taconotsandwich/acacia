@@ -18,13 +18,13 @@ use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyTextureInfo, Texture};
 use acacia_gpu::{
-    Extent3d, GpuDevice, Handle, Origin3d, RenderTexture, RenderTextureRegistry, RuntimeTexture,
-    RuntimeTextureFormat, Tex2DRegistry, TextureAspect, TextureConsumer, TextureExchangeDescriptor,
-    TextureFormat, TextureHandle, TextureProducer, TextureStore, TextureUsages, texture_exchange,
+    Extent3d, GpuDevice, Handle, Origin3d, RenderTexture, RenderTextureRegistry, RuntimeTexture, RuntimeTextureFormat,
+    Tex2DRegistry, TextureAspect, TextureConsumer, TextureExchangeDescriptor, TextureFormat, TextureHandle,
+    TextureProducer, TextureStore, TextureUsages, texture_exchange,
 };
 use acacia_ui_paint::{
-    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicImageSources,
-    UiDynamicSourceFormat, UiDynamicSourceId, UiDynamicTextureFrame,
+    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicImageSources, UiDynamicSourceFormat,
+    UiDynamicSourceId, UiDynamicTextureFrame,
 };
 
 use crate::UiElementId;
@@ -92,10 +92,7 @@ impl std::fmt::Display for UiElementImageRefusal {
                 "only a render texture in the default format with one sample, or an RGBA8Srgb \
                  texture, can be shown"
             ),
-            Self::NotUploaded => write!(
-                f,
-                "the texture has no GPU texture yet; apply it once a GPU is present"
-            ),
+            Self::NotUploaded => write!(f, "the texture has no GPU texture yet; apply it once a GPU is present"),
             Self::AlreadyAttached => write!(f, "this element already shows an attached image"),
         }
     }
@@ -144,9 +141,7 @@ impl UiElementImages {
 
     /// The image `element` of `canvas` was handed, while it still shows it.
     pub fn image(&self, canvas: Entity, element: UiElementId) -> Option<UiElementImage> {
-        self.shown
-            .get(&element_key(canvas, element))
-            .map(|shown| shown.image)
+        self.shown.get(&element_key(canvas, element)).map(|shown| shown.image)
     }
 }
 
@@ -181,9 +176,7 @@ pub fn set_element_image(
     ) else {
         return Err(UiHandleRefusal::ForeignInstance.into());
     };
-    let instance = store
-        .get_mut(canvas)
-        .ok_or(UiHandleRefusal::ForeignInstance)?;
+    let instance = store.get_mut(canvas).ok_or(UiHandleRefusal::ForeignInstance)?;
     let node = instance.resolve(element)?;
     let key = element_key(canvas, element);
     let current = instance.nodes[node as usize].image_source.clone();
@@ -286,12 +279,8 @@ impl Registries<'_> {
     /// texture no camera has drawn into yet has none.
     fn gpu_texture(&self, image: UiElementImage) -> Option<TextureHandle> {
         match image {
-            UiElementImage::RenderTexture(bits) => {
-                self.targets?.get(Handle::from_bits(bits))?.color_texture
-            }
-            UiElementImage::Texture(bits) => {
-                self.textures?.get(Handle::from_bits(bits))?.gpu_texture
-            }
+            UiElementImage::RenderTexture(bits) => self.targets?.get(Handle::from_bits(bits))?.color_texture,
+            UiElementImage::Texture(bits) => self.textures?.get(Handle::from_bits(bits))?.gpu_texture,
         }
     }
 }
@@ -345,10 +334,7 @@ pub fn ui_element_image_system(world: &mut World) {
         }
         keep
     });
-    let (Some(gpu), Some(gpu_textures)) = (
-        resources.borrow::<GpuDevice>(),
-        resources.borrow::<TextureStore>(),
-    ) else {
+    let (Some(gpu), Some(gpu_textures)) = (resources.borrow::<GpuDevice>(), resources.borrow::<TextureStore>()) else {
         return;
     };
     let UiElementImages { shown, revision } = &mut *images;
@@ -359,9 +345,7 @@ pub fn ui_element_image_system(world: &mut World) {
         else {
             continue;
         };
-        let (producer, _) = shown
-            .exchange
-            .get_or_insert_with(|| texture_exchange(&gpu, EXCHANGE));
+        let (producer, _) = shown.exchange.get_or_insert_with(|| texture_exchange(&gpu, EXCHANGE));
         match copy(&gpu, producer, texture) {
             Ok(true) => {
                 *revision += 1;
@@ -377,11 +361,7 @@ pub fn ui_element_image_system(world: &mut World) {
 
 /// Copy `texture` into a spare slot of `producer` and publish it, reporting
 /// whether there was a slot to copy into.
-fn copy(
-    gpu: &GpuDevice,
-    producer: &mut TextureProducer,
-    texture: &Texture,
-) -> Result<bool, acacia_gpu::GpuError> {
+fn copy(gpu: &GpuDevice, producer: &mut TextureProducer, texture: &Texture) -> Result<bool, acacia_gpu::GpuError> {
     let (width, height) = (texture.width(), texture.height());
     let Some(slot) = producer.acquire(width, height)? else {
         return Ok(false);

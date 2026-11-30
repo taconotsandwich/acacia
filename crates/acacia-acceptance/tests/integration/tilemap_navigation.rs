@@ -7,8 +7,8 @@ use acacia_navigation::config::NavigationConfig;
 use acacia_navigation2d::{NavMeshSource, NavigationPlugin2D, NavigationWorld2D};
 use acacia_render2d::{PixelsPerUnit, Rect2, TextureAtlas};
 use acacia_tilemap::{
-    RectInt, TileCell, TileCollision, TileData, TileDef, TileNavigation, TileNavigationShape,
-    Tilemap2D, TilemapPlugin, Tileset,
+    RectInt, TileCell, TileCollision, TileData, TileDef, TileNavigation, TileNavigationShape, Tilemap2D, TilemapPlugin,
+    Tileset,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -30,8 +30,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     app.add_resource(PixelsPerUnit(16.0));
     app.add_plugin(TilemapPlugin);
     app.add_plugin(NavigationPlugin2D);
-    app.world
-        .register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     app.world.resource_mut::<NavigationConfig>().agent_types = vec![AgentType {
         radius: 0.0,
         ..Default::default()
@@ -71,11 +70,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     );
     tick(&mut app);
     assert_eq!(
-        app.world
-            .get_component::<NavMeshSource>(entity)
-            .unwrap()
-            .outlines
-            .len(),
+        app.world.get_component::<NavMeshSource>(entity).unwrap().outlines.len(),
         1
     );
     tick(&mut app);
@@ -83,10 +78,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
         let nav = app.world.resource::<NavigationWorld2D>();
         let mesh = nav.get_query(0).unwrap().navmesh();
         assert_eq!(mesh.polygons().len(), 1);
-        assert_eq!(
-            mesh.bounds(),
-            (Vec2::new(10.0, 20.0), Vec2::new(74.0, 84.0))
-        );
+        assert_eq!(mesh.bounds(), (Vec2::new(10.0, 20.0), Vec2::new(74.0, 84.0)));
         assert!(mesh.polygons().iter().all(|polygon| polygon.area == 3));
     }
     for cell in [

@@ -37,10 +37,7 @@ fn with_session<T: Send + 'static>(
     editor.thread.handle().with_session(job).unwrap()
 }
 
-fn command(
-    editor: &Documents,
-    job: impl FnOnce(&mut EditorSession) -> EditorCommandResult + Send + 'static,
-) {
+fn command(editor: &Documents, job: impl FnOnce(&mut EditorSession) -> EditorCommandResult + Send + 'static) {
     let result = editor.thread.handle().command(job).unwrap();
     assert!(result.is_success(), "{result:?}");
 }
@@ -55,9 +52,7 @@ pub(super) fn new_empty_graph(editor: &mut Documents) {
     editor.click("graph-new-empty");
     editor.settle("the window creates the graph", |editor| {
         !editor.disk(GRAPH_PATH).is_empty()
-            && with_session(editor, |session| {
-                session.graphs().graph_snapshot().is_some()
-            })
+            && with_session(editor, |session| session.graphs().graph_snapshot().is_some())
     });
 }
 
@@ -71,10 +66,7 @@ pub(super) fn add(editor: &Documents, label: &'static str, position: [f32; 2]) -
             .find(|option| option.label == label)
             .unwrap_or_else(|| panic!("the palette offers no {label}"))
             .kind;
-        let (result, outcome) =
-            session
-                .graphs_mut()
-                .create_graph_node(&kind, position[0], position[1]);
+        let (result, outcome) = session.graphs_mut().create_graph_node(&kind, position[0], position[1]);
         assert!(result.is_success(), "{label}: {result:?}");
         outcome
             .unwrap()
@@ -108,11 +100,7 @@ fn port_of(node: &GraphNode, direction: PortDirection, pin: &str) -> String {
 }
 
 /// Try to wire `from`'s output pin to `to`'s input pin, as dragging one does.
-fn try_connect(
-    editor: &Documents,
-    from: (NodeId, &str),
-    to: (NodeId, &str),
-) -> EditorCommandResult {
+fn try_connect(editor: &Documents, from: (NodeId, &str), to: (NodeId, &str)) -> EditorCommandResult {
     let snapshot = graph(editor);
     let output = port_of(node_of(&snapshot, from.0), PortDirection::Output, from.1);
     let input = port_of(node_of(&snapshot, to.0), PortDirection::Input, to.1);

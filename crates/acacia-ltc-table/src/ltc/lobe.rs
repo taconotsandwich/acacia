@@ -38,10 +38,7 @@ impl Lobe {
         let (sin_phi, cos_phi) = sin_cos(2.0 * PI * u2);
         let cos_theta = u1.sqrt();
         let sin_theta = (1.0 - u1).sqrt();
-        normalize(mul_vec(
-            &self.m,
-            [sin_theta * cos_phi, sin_theta * sin_phi, cos_theta],
-        ))
+        normalize(mul_vec(&self.m, [sin_theta * cos_phi, sin_theta * sin_phi, cos_theta]))
     }
 }
 

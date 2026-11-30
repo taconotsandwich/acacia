@@ -24,20 +24,14 @@ fn shape_queries_reject_invalid_points_and_segments() {
             json!({"points": [point, valid], "openEnded": true, "detail": 16}),
         );
         let response = answer(Terrain2DRoute::ShapeOutlineCompute, &query);
-        assert_eq!(
-            response.error.unwrap().kind,
-            EditorHostErrorKind::InvalidArguments
-        );
+        assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
     }
     let query = request(
         api::AUTHORING_SHAPE_OUTLINE_EVALUATE,
         json!({"points": [valid, valid], "openEnded": true, "segment": 1, "t": 0.5}),
     );
     let response = answer(Terrain2DRoute::ShapeOutlineEvaluate, &query);
-    assert_eq!(
-        response.error.unwrap().kind,
-        EditorHostErrorKind::InvalidArguments
-    );
+    assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
 
 #[test]
@@ -57,16 +51,8 @@ fn shape_queries_clamp_detail_and_preserve_empty_outline_semantics() {
         let response = answer(Terrain2DRoute::ShapeOutlineCompute, &query);
         assert!(response.is_success(), "{response:?}");
         let mut expected = Vec::new();
-        outline::compute(
-            &[start, end],
-            true,
-            detail.clamp(1, 64) as u32,
-            &mut expected,
-        );
-        assert_eq!(
-            response.value,
-            Some(EditorHostValue::from_json(json!(expected)))
-        );
+        outline::compute(&[start, end], true, detail.clamp(1, 64) as u32, &mut expected);
+        assert_eq!(response.value, Some(EditorHostValue::from_json(json!(expected))));
     }
     let query = request(
         api::AUTHORING_SHAPE_OUTLINE_COMPUTE,

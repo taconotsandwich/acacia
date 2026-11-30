@@ -31,9 +31,7 @@ impl ShaderSourceProvider for InMemorySourceProvider {
         self.sources
             .get(path)
             .cloned()
-            .ok_or_else(|| ShaderError::ImportNotFound {
-                path: path.to_string(),
-            })
+            .ok_or_else(|| ShaderError::ImportNotFound { path: path.to_string() })
     }
 }
 

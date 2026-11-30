@@ -4,9 +4,8 @@ use std::collections::BTreeSet;
 use acacia_core::Asset;
 use acacia_ecs::Resource;
 use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
-    BufferStore, GpuDevice, Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle,
-    TextureHandle, TextureStore,
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice,
+    Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle, TextureHandle, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
@@ -14,8 +13,8 @@ use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 
 use crate::material::{
-    AlphaMode, BaseTextureSource, Material, MaterialGpuSignature, MaterialPipelineKind,
-    MaterialTextureBindings, MaterialTextureSources, TextureSampler, UnlitTextureSources,
+    AlphaMode, BaseTextureSource, Material, MaterialGpuSignature, MaterialPipelineKind, MaterialTextureBindings,
+    MaterialTextureSources, TextureSampler, UnlitTextureSources,
 };
 
 mod pipeline;
@@ -193,10 +192,7 @@ impl UnlitMaterial {
 
     /// Create the bind group layout for unlit material (group 3):
     /// binding 0 = uniform buffer, binding 1 = texture, binding 2 = sampler.
-    pub fn bind_group_layout(
-        gpu: &GpuDevice,
-        bind_groups: &mut BindGroupStore,
-    ) -> BindGroupLayoutHandle {
+    pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> BindGroupLayoutHandle {
         bind_groups.create_layout(
             gpu,
             &acacia_gpu::api::BindGroupLayoutDescriptor {
@@ -216,9 +212,7 @@ impl UnlitMaterial {
                         binding: 1,
                         visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
                         ty: acacia_gpu::api::BindingType::Texture {
-                            sample_type: acacia_gpu::api::TextureSampleType::Float {
-                                filterable: true,
-                            },
+                            sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: true },
                             view_dimension: acacia_gpu::api::TextureViewDimension::D2,
                             multisampled: false,
                         },
@@ -227,9 +221,7 @@ impl UnlitMaterial {
                     acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 2,
                         visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Sampler(
-                            acacia_gpu::api::SamplerBindingType::Filtering,
-                        ),
+                        ty: acacia_gpu::api::BindingType::Sampler(acacia_gpu::api::SamplerBindingType::Filtering),
                         count: None,
                     },
                 ],
@@ -281,12 +273,7 @@ impl UnlitMaterial {
         sampler_handle: SamplerHandle,
     ) -> (BufferHandle, BindGroupHandle) {
         let data = bytemuck::bytes_of(uniforms);
-        let buffer = buffers.create_init(
-            gpu,
-            "unlit_material",
-            data,
-            acacia_gpu::api::BufferUsages::UNIFORM,
-        );
+        let buffer = buffers.create_init(gpu, "unlit_material", data, acacia_gpu::api::BufferUsages::UNIFORM);
         let bind_group = bind_groups
             .create_group(
                 gpu,
@@ -325,10 +312,7 @@ impl UnlitMaterial {
 }
 
 /// Create a 1x1 white RGBA8 texture for use as a fallback when no albedo texture is set.
-pub fn create_white_fallback_texture(
-    gpu: &GpuDevice,
-    textures: &mut TextureStore,
-) -> TextureHandle {
+pub fn create_white_fallback_texture(gpu: &GpuDevice, textures: &mut TextureStore) -> TextureHandle {
     let desc = acacia_gpu::TextureDescriptor {
         label: "white_fallback",
         size: acacia_gpu::api::Extent3d {
@@ -337,8 +321,7 @@ pub fn create_white_fallback_texture(
             depth_or_array_layers: 1,
         },
         format: acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
-        usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING
-            | acacia_gpu::api::TextureUsages::COPY_DST,
+        usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST,
         mip_level_count: 1,
         sample_count: 1,
         dimension: acacia_gpu::api::TextureDimension::D2,

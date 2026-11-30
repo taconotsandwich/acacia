@@ -32,10 +32,7 @@ fn runtime_samples_authority_after_readiness_and_drops_disconnected_clock() {
     assert!(time.round_trip_time >= 0.0);
     assert!(time.sample_age >= 0.0);
     assert_eq!(
-        client
-            .world
-            .resource::<EcsIrReplicationStatus>()
-            .terminal_disconnects(),
+        client.world.resource::<EcsIrReplicationStatus>().terminal_disconnects(),
         0
     );
     let bridge = client.world.resource::<ReplicationBridgeSession>().clone();
@@ -75,12 +72,7 @@ fn runtime_rejects_clock_traffic_before_initial_readiness() {
             .push_inbound(ConnectionId(7), &encode_ecs_ir_message(&message).unwrap())
             .unwrap();
         ecs_ir_apply(&mut app.world);
-        assert_eq!(
-            app.world
-                .resource::<EcsIrReplicationStatus>()
-                .terminal_disconnects(),
-            1
-        );
+        assert_eq!(app.world.resource::<EcsIrReplicationStatus>().terminal_disconnects(), 1);
         assert!(network_time(&app.world, ConnectionId(7)).is_none());
     }
 }

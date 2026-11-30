@@ -45,9 +45,7 @@ impl<'a> RecordedGraphClip<&'a AudioClipMetadata, &'a [f32]> {
             metadata: clip.metadata.as_ref(),
             data: match &clip.data {
                 AudioClipData::Buffer(samples) => RecordedGraphAsset::Buffer { samples },
-                AudioClipData::Streaming { codec, .. } => {
-                    RecordedGraphAsset::Streaming { codec: *codec }
-                }
+                AudioClipData::Streaming { codec, .. } => RecordedGraphAsset::Streaming { codec: *codec },
             },
             sample_rate: clip.sample_rate,
             channels: clip.channels,
@@ -66,13 +64,9 @@ impl RecordedGraphClip {
         super::source::validate_pcm(samples, self.sample_rate, self.channels)
     }
 
-    pub(super) fn prepare(
-        self,
-        memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<Arc<AudioClip>, AudioError> {
+    pub(super) fn prepare(self, memory: &acacia_audio_core::AudioMemory) -> Result<Arc<AudioClip>, AudioError> {
         memory.allocate_clip_owner(|| {
-            let metadata =
-                memory.allocate_metadata(self.metadata.storage_bytes()?, || Ok(self.metadata))?;
+            let metadata = memory.allocate_metadata(self.metadata.storage_bytes()?, || Ok(self.metadata))?;
             let make = |data: AudioClipData| AudioClip {
                 load_type: data.load_type(),
                 data,
@@ -85,9 +79,7 @@ impl RecordedGraphClip {
             match self.data {
                 RecordedGraphAsset::Buffer { samples } => {
                     let working = (samples.capacity() as u64 + samples.len() as u64) * 4;
-                    memory.allocate_clip(working, None, || {
-                        Ok(make(AudioClipData::Buffer(samples.into())))
-                    })
+                    memory.allocate_clip(working, None, || Ok(make(AudioClipData::Buffer(samples.into()))))
                 }
                 RecordedGraphAsset::Streaming { codec } => {
                     // Replay uses recorded PCM, never opens this empty path.
@@ -111,9 +103,7 @@ impl RecordedGraphClip {
 pub(super) fn validate_nodes(graph: &super::RecordedGraph) -> Result<(), AudioError> {
     let mut expected = 0;
     for node in &graph.definition.nodes {
-        let acacia_audio_source_graph::definition::SourceGraphNodeKind::Clip { clip: name, .. } =
-            &node.kind
-        else {
+        let acacia_audio_source_graph::definition::SourceGraphNodeKind::Clip { clip: name, .. } = &node.kind else {
             continue;
         };
         let clip = graph

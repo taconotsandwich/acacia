@@ -137,12 +137,7 @@ impl Sprite {
     /// default to importer-baseline values (no trim, no border, no mesh, no
     /// physics, no normal map; sRGB; premultiplied; nearest+clamp). Intended
     /// for tests and code that builds sprites directly without the importer.
-    pub fn from_atlas(
-        atlas: Handle<TextureAtlas>,
-        rect: Rect2,
-        pivot: Vec2,
-        pixels_per_unit: f32,
-    ) -> Self {
+    pub fn from_atlas(atlas: Handle<TextureAtlas>, rect: Rect2, pivot: Vec2, pixels_per_unit: f32) -> Self {
         Self {
             atlas,
             rect,

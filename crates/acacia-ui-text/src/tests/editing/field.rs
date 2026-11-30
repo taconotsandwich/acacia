@@ -114,10 +114,7 @@ fn text_that_ends_a_composition_steps_back_as_one_word() {
     field.compose("にほん", None);
     let committed = field.apply(TextFieldOp::Commit("日本"));
     assert_eq!(field.value, "日本");
-    assert!(
-        committed.composition_moved,
-        "committing the word ends the composition"
-    );
+    assert!(committed.composition_moved, "committing the word ends the composition");
     assert!(!field.state.is_composing());
 
     field.apply(TextFieldOp::History(HistoryStep::Back));
@@ -160,10 +157,7 @@ fn a_read_only_field_navigates_but_never_changes() {
     field.apply(TextFieldOp::Clipboard(ClipboardAction::Paste("zz")));
     assert_eq!(field.value, "abc", "and nothing it holds is edited");
     assert!(
-        field
-            .apply(TextFieldOp::History(HistoryStep::Back))
-            .value
-            .is_none(),
+        field.apply(TextFieldOp::History(HistoryStep::Back)).value.is_none(),
         "a field that was never edited has nothing to step back to"
     );
 }
@@ -228,10 +222,7 @@ fn selecting_everything_and_typing_replaces_it_in_one_step() {
         "the typing that followed joins nothing, because what it followed arrived whole"
     );
     field.apply(TextFieldOp::History(HistoryStep::Back));
-    assert_eq!(
-        field.value, "abc",
-        "and replacing a range is one act of its own"
-    );
+    assert_eq!(field.value, "abc", "and replacing a range is one act of its own");
 }
 
 #[test]

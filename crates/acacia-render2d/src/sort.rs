@@ -16,16 +16,12 @@ use crate::sprite_asset::{AlphaMode, TextureAtlas};
 /// Marker component: sort by `GlobalTransform2D.position.y` within the entity's
 /// sort layer. Under Acacia's `+Y up` convention, smaller y is "lower on
 /// screen" and renders in front.
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component,
-)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component)]
 pub struct YSort;
 
 /// Marker component: sort by `position.x + position.y` (or a project-configured
 /// projection) for isometric scenes.
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component,
-)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component)]
 pub struct IsometricSort;
 
 /// Parallax scrolling: the `PreRender` system in `2d/sprite` offsets the
@@ -37,14 +33,7 @@ pub struct IsometricSort;
 /// A `repeat` field will return alongside the wrap-mode and instance-
 /// duplication logic in a later slice.
 #[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    serde::Serialize,
-    serde::Deserialize,
-    Component,
-    acacia_node::NodeComponent,
+    Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent,
 )]
 #[node_component(
     key = "acacia.render2d.ParallaxLayer",
@@ -90,19 +79,15 @@ impl SortLayers {
 
     /// Primary name → index lookup. Returns `None` if `name` is not configured.
     pub fn index_of(&self, name: &str) -> Option<u8> {
-        self.0
-            .iter()
-            .position(|n| n == name)
-            .and_then(|i| u8::try_from(i).ok())
+        self.0.iter().position(|n| n == name).and_then(|i| u8::try_from(i).ok())
     }
 
     /// Name → index lookup that returns an explicit error on miss. Use this
     /// when the caller wants compile-time `?` propagation rather than silent
     /// fallback.
     pub fn try_index_of(&self, name: &str) -> Result<u8, UnknownSortLayer> {
-        self.index_of(name).ok_or_else(|| UnknownSortLayer {
-            name: name.to_string(),
-        })
+        self.index_of(name)
+            .ok_or_else(|| UnknownSortLayer { name: name.to_string() })
     }
 
     /// Name → index lookup with silent-fallback opt-in: on miss, logs an
@@ -233,10 +218,8 @@ pub fn sprite_sort_key(
     atlas: &TextureAtlas,
     atlas_index: u32,
 ) -> u128 {
-    let translucent = matches!(
-        atlas.alpha_mode,
-        AlphaMode::Premultiplied | AlphaMode::Straight
-    ) && (renderer.color[3] < 1.0 - f32::EPSILON);
+    let translucent = matches!(atlas.alpha_mode, AlphaMode::Premultiplied | AlphaMode::Straight)
+        && (renderer.color[3] < 1.0 - f32::EPSILON);
     encode(
         renderer.sort_layer,
         translucent,

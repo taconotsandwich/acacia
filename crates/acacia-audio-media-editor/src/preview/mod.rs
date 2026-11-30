@@ -18,8 +18,7 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Weak};
 
 use acacia_editor_rs::{
-    AssetPreviewAnswer, AssetPreviewProvider, AssetPreviewRequest, EditorContext,
-    asset_preview_provider,
+    AssetPreviewAnswer, AssetPreviewProvider, AssetPreviewRequest, EditorContext, asset_preview_provider,
 };
 
 use acacia_audio_session_editor::document::host;
@@ -125,10 +124,8 @@ impl AudioPreview {
                 detail,
                 message,
             } if self.open.contains(&request) => {
-                self.answers.insert(
-                    request,
-                    Ok(AssetPreviewAnswer::ready(request, detail, message)),
-                );
+                self.answers
+                    .insert(request, Ok(AssetPreviewAnswer::ready(request, detail, message)));
             }
             Report::Failed { request, error } if self.open.contains(&request) => {
                 self.answers.insert(request, Err(error));
@@ -195,9 +192,7 @@ impl AssetPreviewProvider for AudioPreview {
 
 impl Drop for AudioPreview {
     fn drop(&mut self) {
-        if let (Some(subscription), Ok(context)) =
-            (self.play_subscription, EditorContext::current())
-        {
+        if let (Some(subscription), Ok(context)) = (self.play_subscription, EditorContext::current()) {
             context.events.unsubscribe(subscription);
         }
     }

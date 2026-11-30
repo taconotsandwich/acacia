@@ -8,25 +8,22 @@ use acacia_validation::{
 };
 
 use crate::{
-    AcceptanceEnvironment, AutomationMode, ClockControl, ExecutionTarget, FixtureFileIdentity,
-    FixtureSourceKind, GherkinScenarioId, PlatformTarget, RandomnessControl, ScenarioAdapter,
-    ScenarioCapability, ScenarioCaseId, ScenarioExecutionId, ScenarioReviewStatus,
-    evidence::manual::manual_subject_digest, fixture::fixture_content_digest,
+    AcceptanceEnvironment, AutomationMode, ClockControl, ExecutionTarget, FixtureFileIdentity, FixtureSourceKind,
+    GherkinScenarioId, PlatformTarget, RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioCaseId,
+    ScenarioExecutionId, ScenarioReviewStatus, evidence::manual::manual_subject_digest,
+    fixture::fixture_content_digest,
 };
 
 use super::{
-    ManualWireDocument, WireArtifact, WireExecutionIdentity, WireFixture, WireManualJudgment,
-    WireScenario, WireScenarioMetadata, WireSubject, WireTarget, binding_digest, scenario_digest,
+    ManualWireDocument, WireArtifact, WireExecutionIdentity, WireFixture, WireManualJudgment, WireScenario,
+    WireScenarioMetadata, WireSubject, WireTarget, binding_digest, scenario_digest,
 };
 
 impl ManualWireDocument {
     pub(super) fn validate(&self) -> Result<(), String> {
         let parts = self.parts()?;
         validate_subject(parts.subject)?;
-        require_canonical_text(
-            &parts.review.reviewer_identity,
-            "manual reviewer identity assertion",
-        )?;
+        require_canonical_text(&parts.review.reviewer_identity, "manual reviewer identity assertion")?;
         require_canonical_text(&parts.review.procedure, "manual review procedure")?;
         let _artifact = decoded_artifact(parts.artifact)?;
         let mut previous = None;
@@ -37,14 +34,9 @@ impl ManualWireDocument {
             validate_scenario(scenario, parts.subject)?;
             if previous
                 .as_ref()
-                .is_some_and(|identity: &WireExecutionIdentity| {
-                    identity >= &scenario.metadata.execution
-                })
+                .is_some_and(|identity: &WireExecutionIdentity| identity >= &scenario.metadata.execution)
             {
-                return Err(
-                    "manual scenario judgments must be strictly ordered by execution identity"
-                        .to_owned(),
-                );
+                return Err("manual scenario judgments must be strictly ordered by execution identity".to_owned());
             }
             previous = Some(scenario.metadata.execution.clone());
             let actual_digest = scenario_digest(scenario)?;
@@ -61,12 +53,10 @@ impl ManualWireDocument {
             }
         }
         if parts.completion.scenario_digests != scenario_digests {
-            return Err(
-                "manual completion does not bind the exact ordered scenario digests".to_owned(),
-            );
+            return Err("manual completion does not bind the exact ordered scenario digests".to_owned());
         }
-        let selected = u64::try_from(parts.scenarios.len())
-            .map_err(|_| "manual scenario count exceeds u64".to_owned())?;
+        let selected =
+            u64::try_from(parts.scenarios.len()).map_err(|_| "manual scenario count exceeds u64".to_owned())?;
         if parts.completion.counts.selected != selected
             || parts.completion.counts.conforms != conforms
             || parts.completion.counts.does_not_conform != does_not_conform
@@ -75,35 +65,23 @@ impl ManualWireDocument {
                 .ok_or_else(|| "manual judgment counts overflow u64".to_owned())?
                 != selected
         {
-            return Err(
-                "manual completion counts differ from the exact scenario judgments".to_owned(),
-            );
+            return Err("manual completion counts differ from the exact scenario judgments".to_owned());
         }
-        let payload_bytes =
-            crate::evidence::format::encode_canonical_document(&self.records[..parts.run_index])
-                .map_err(|error| error.to_string())?;
+        let payload_bytes = crate::evidence::format::encode_canonical_document(&self.records[..parts.run_index])
+            .map_err(|error| error.to_string())?;
         let payload_digest = EvidenceDigest::from_bytes(&payload_bytes);
         let run = decoded_run(parts.run)?;
-        if run.subject_digest() != &payload_digest
-            || run.environment() != parts.subject.target.environment
-        {
-            return Err(
-                "manual run identity does not bind its exact payload and target environment"
-                    .to_owned(),
-            );
+        if run.subject_digest() != &payload_digest || run.environment() != parts.subject.target.environment {
+            return Err("manual run identity does not bind its exact payload and target environment".to_owned());
         }
-        let run_bytes = crate::evidence::format::encode_canonical_document(
-            &self.records[parts.run_index..=parts.run_index],
-        )
-        .map_err(|error| error.to_string())?;
+        let run_bytes =
+            crate::evidence::format::encode_canonical_document(&self.records[parts.run_index..=parts.run_index])
+                .map_err(|error| error.to_string())?;
         if parts.binding.payload_digest != payload_digest
             || parts.binding.run_digest != *run.id()
             || parts.binding.binding_digest != binding_digest(&payload_bytes, &run_bytes)
         {
-            return Err(
-                "manual outer binding does not cover the exact canonical payload and run"
-                    .to_owned(),
-            );
+            return Err("manual outer binding does not cover the exact canonical payload and run".to_owned());
         }
         Ok(())
     }
@@ -119,19 +97,13 @@ pub(super) fn parsed_target(target: &WireTarget) -> Result<ExecutionTarget, Stri
         (AcceptanceEnvironment::Platform, Some(value)) => PlatformTarget::parse(value)
             .map(|target| ExecutionTarget::for_platform(AutomationMode::Manual, target))
             .ok_or_else(|| format!("unknown manual platform target `{value}`")),
-        (AcceptanceEnvironment::Platform, None) => {
-            Err("manual platform target requires an exact platform".to_owned())
-        }
-        (_, Some(_)) => {
-            Err("manual target forbids a platform outside the platform environment".to_owned())
-        }
+        (AcceptanceEnvironment::Platform, None) => Err("manual platform target requires an exact platform".to_owned()),
+        (_, Some(_)) => Err("manual target forbids a platform outside the platform environment".to_owned()),
         (_, None) => Ok(ExecutionTarget::new(AutomationMode::Manual, environment)),
     }
 }
 
-pub(super) fn parsed_execution(
-    execution: &WireExecutionIdentity,
-) -> Result<ScenarioExecutionId, String> {
+pub(super) fn parsed_execution(execution: &WireExecutionIdentity) -> Result<ScenarioExecutionId, String> {
     let scenario_id = GherkinScenarioId::parse(&execution.scenario_id)
         .map_err(|error| format!("invalid manual scenario ID: {error}"))?;
     match &execution.case_id {
@@ -153,19 +125,15 @@ pub(super) fn parsed_controls(
     ),
     String,
 > {
-    let clock = ClockControl::parse_field(&metadata.clock)
-        .map_err(|error| format!("invalid manual clock control: {error}"))?;
+    let clock =
+        ClockControl::parse_field(&metadata.clock).map_err(|error| format!("invalid manual clock control: {error}"))?;
     let randomness = RandomnessControl::parse_field(&metadata.randomness)
         .map_err(|error| format!("invalid manual randomness control: {error}"))?;
     let adapters = parse_ordered_set(&metadata.adapters, "manual adapter", ScenarioAdapter::parse)?;
     if adapters.is_empty() {
         return Err("manual scenario must declare at least one adapter".to_owned());
     }
-    let capabilities = parse_ordered_set(
-        &metadata.capabilities,
-        "manual capability",
-        ScenarioCapability::parse,
-    )?;
+    let capabilities = parse_ordered_set(&metadata.capabilities, "manual capability", ScenarioCapability::parse)?;
     Ok((clock, randomness, adapters, capabilities))
 }
 
@@ -191,9 +159,7 @@ pub(super) fn decoded_fixture(
         )
     })?;
     if fixture.files.is_empty() {
-        return Err(format!(
-            "manual scenario `{scenario_id}` fixture inventory is empty"
-        ));
+        return Err(format!("manual scenario `{scenario_id}` fixture inventory is empty"));
     }
     if !fixture
         .files
@@ -248,9 +214,7 @@ pub(super) fn decoded_fixture(
     Ok((source_kind, files))
 }
 
-pub(super) fn decoded_artifact(
-    artifact: &WireArtifact,
-) -> Result<super::super::ManualJudgmentArtifact, String> {
+pub(super) fn decoded_artifact(artifact: &WireArtifact) -> Result<super::super::ManualJudgmentArtifact, String> {
     require_canonical_text(&artifact.locator, "manual judgment artifact locator")?;
     require_canonical_text(&artifact.media_type, "manual judgment artifact media type")?;
     let content = crate::evidence::format::decode_canonical_base64(&artifact.content_base64)
@@ -263,12 +227,8 @@ pub(super) fn decoded_artifact(
     {
         return Err("manual judgment artifact bytes do not match its length and digest".to_owned());
     }
-    EvidenceArtifact::new(
-        artifact.locator.clone(),
-        artifact.media_type.clone(),
-        content.clone(),
-    )
-    .map_err(|error| format!("invalid manual judgment artifact: {error}"))?;
+    EvidenceArtifact::new(artifact.locator.clone(), artifact.media_type.clone(), content.clone())
+        .map_err(|error| format!("invalid manual judgment artifact: {error}"))?;
     Ok(super::super::ManualJudgmentArtifact {
         locator: artifact.locator.clone(),
         media_type: artifact.media_type.clone(),
@@ -279,8 +239,7 @@ pub(super) fn decoded_artifact(
 
 pub(super) fn decoded_run(run: &super::WireRun) -> Result<RunIdentity, String> {
     let provenance_json = run.provenance.encode_json();
-    RunProvenance::parse_json(&provenance_json)
-        .map_err(|error| format!("invalid manual run provenance: {error}"))?;
+    RunProvenance::parse_json(&provenance_json).map_err(|error| format!("invalid manual run provenance: {error}"))?;
     let identity = RunIdentity::new(
         run.invocation_id.clone(),
         run.payload_digest.clone(),
@@ -323,14 +282,9 @@ fn validate_scenario(scenario: &WireScenario, subject: &WireSubject) -> Result<(
         }
     }
     if scenario.metadata.source_line == 0 {
-        return Err(format!(
-            "manual execution `{execution_id}` has source line zero"
-        ));
+        return Err(format!("manual execution `{execution_id}` has source line zero"));
     }
-    require_relative_path(
-        &scenario.metadata.reviewed_source_path,
-        "manual reviewed source path",
-    )?;
+    require_relative_path(&scenario.metadata.reviewed_source_path, "manual reviewed source path")?;
     require_canonical_text(&scenario.metadata.feature, "manual feature name")?;
     require_canonical_text(&scenario.metadata.scenario, "manual scenario name")?;
     if scenario.metadata.automation != AutomationMode::Manual.as_str()
@@ -396,11 +350,7 @@ fn validate_authority(
             "manual execution `{execution_id}` has no oracle observation authority"
         ));
     }
-    if !authority
-        .negative_control_ids
-        .windows(2)
-        .all(|pair| pair[0] < pair[1])
-    {
+    if !authority.negative_control_ids.windows(2).all(|pair| pair[0] < pair[1]) {
         return Err(format!(
             "manual execution `{execution_id}` negative-control IDs are duplicate or out of order"
         ));
@@ -413,19 +363,14 @@ fn validate_authority(
     Ok(())
 }
 
-pub(super) fn authority_digest(
-    scenario: &WireScenario,
-    execution_id: &ScenarioExecutionId,
-) -> EvidenceDigest {
+pub(super) fn authority_digest(scenario: &WireScenario, execution_id: &ScenarioExecutionId) -> EvidenceDigest {
     let metadata = &scenario.metadata;
     let authority = &scenario.authority;
     let mut encoded = Vec::new();
     for value in [
         "acacia-scenario-evidence-authority",
         execution_id.scenario_id().as_str(),
-        execution_id
-            .case_id()
-            .map_or("", |case_id| case_id.as_str()),
+        execution_id.case_id().map_or("", |case_id| case_id.as_str()),
         metadata.requirement_id.as_str(),
         criticality_name(metadata.criticality),
         metadata.oracle_class.as_str(),
@@ -501,10 +446,7 @@ fn require_relative_path(value: &str, label: &str) -> Result<PathBuf, String> {
         || path.components().any(|component| {
             matches!(
                 component,
-                Component::Prefix(_)
-                    | Component::RootDir
-                    | Component::CurDir
-                    | Component::ParentDir
+                Component::Prefix(_) | Component::RootDir | Component::CurDir | Component::ParentDir
             )
         })
         || path.components().next().is_none()

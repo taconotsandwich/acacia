@@ -27,8 +27,6 @@ pub mod unstable {
         world: &acacia_ecs::world::World,
         entity: acacia_core::Entity,
     ) -> Option<Vec<crate::Particle3D>> {
-        acacia_vfx::unstable::component_kit::read_gpu_pool::<crate::GpuParticleSystem3D>(
-            world, entity,
-        )
+        acacia_vfx::unstable::component_kit::read_gpu_pool::<crate::GpuParticleSystem3D>(world, entity)
     }
 }

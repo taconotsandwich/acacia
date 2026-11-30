@@ -9,16 +9,13 @@ use std::{
 use acacia_app::App;
 use acacia_audio::{AudioClock, AudioCommand, AudioConfig, AudioState, VoiceState};
 use acacia_core::Asset;
-use acacia_loader::{
-    AssetLoaderPlugin, AssetServer, BinaryCatalog, Catalog, Compression, LocalProvider,
-};
+use acacia_loader::{AssetLoaderPlugin, AssetServer, BinaryCatalog, Catalog, Compression, LocalProvider};
 use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
 use acacia_ui_mount::{RenderMode, UiDocumentStore};
 use crossbeam_channel::Receiver;
 
 use crate::{
-    PlaybackState, VideoClip, VideoEventKind, VideoPlugin, VideoSnapshot, VideoState,
-    VideoSurfaceId, VideoSurfaceToken,
+    PlaybackState, VideoClip, VideoEventKind, VideoPlugin, VideoSnapshot, VideoState, VideoSurfaceId, VideoSurfaceToken,
 };
 
 mod build;
@@ -54,9 +51,7 @@ fn packed_catalog_drives_full_player_lifecycle() {
     for key in ["TMPDIR", "TMP", "TEMP"] {
         command.env(key, playback_temp.path());
     }
-    let output = command
-        .output()
-        .expect("run the packed video lifecycle child");
+    let output = command.output().expect("run the packed video lifecycle child");
     assert!(
         output.status.success(),
         "packed video lifecycle child failed\n{}\n{}",
@@ -78,9 +73,8 @@ fn packed_catalog_player_lifecycle_child() {
     let Some(data_dir) = env::var_os(CHILD_DATA_DIR_ENV).map(PathBuf::from) else {
         return;
     };
-    let playback_temp = PathBuf::from(
-        env::var_os(CHILD_TEMP_DIR_ENV).expect("the parent names the playback temp directory"),
-    );
+    let playback_temp =
+        PathBuf::from(env::var_os(CHILD_TEMP_DIR_ENV).expect("the parent names the playback temp directory"));
     assert_eq!(
         env::temp_dir()
             .canonicalize()
@@ -95,15 +89,12 @@ fn packed_catalog_player_lifecycle_child() {
     let mut player = PlayerHarness::new(&data_dir, catalog);
     let idle_baseline = process_state::ProcessBaseline::capture(&data_dir);
 
-    player.wait_until(
-        "a decoded first frame with 64x64 dimensions",
-        false,
-        |player| {
-            player.presented_interval().is_some_and(|frame| {
-                (frame.width, frame.height) == (64, 64) && frame.pts.abs() <= f64::EPSILON
-            }) && player.event_count(|kind| matches!(kind, VideoEventKind::Ready)) >= 1
-        },
-    );
+    player.wait_until("a decoded first frame with 64x64 dimensions", false, |player| {
+        player
+            .presented_interval()
+            .is_some_and(|frame| (frame.width, frame.height) == (64, 64) && frame.pts.abs() <= f64::EPSILON)
+            && player.event_count(|kind| matches!(kind, VideoEventKind::Ready)) >= 1
+    });
     idle_baseline.assert_playback_worker_started();
     assert!(
         player.packed_clip_is_pathless(),
@@ -148,17 +139,13 @@ fn packed_catalog_player_lifecycle_child() {
     );
 
     player.play();
-    player.wait_until(
-        "resume to continue from the paused position",
-        true,
-        |player| {
-            let snapshot = player.snapshot();
-            snapshot.position > paused_position
-                && player.mixer_voice().is_some_and(|(cursor, state)| {
-                    cursor > paused_cursor && state == VoiceState::Playing
-                })
-        },
-    );
+    player.wait_until("resume to continue from the paused position", true, |player| {
+        let snapshot = player.snapshot();
+        snapshot.position > paused_position
+            && player
+                .mixer_voice()
+                .is_some_and(|(cursor, state)| cursor > paused_cursor && state == VoiceState::Playing)
+    });
 
     let duration = player.snapshot().duration;
     assert!(duration > 0.0, "loaded packed clip reported no duration");
@@ -211,11 +198,9 @@ fn packed_catalog_player_lifecycle_child() {
     player.wait_until("the final non-looping seek to land", false, |player| {
         player.event_count(|kind| matches!(kind, VideoEventKind::SeekCompleted)) > final_seek_count
     });
-    player.wait_until(
-        "one Ended event from non-looping playback",
-        true,
-        |player| player.event_count(|kind| matches!(kind, VideoEventKind::Ended)) == 1,
-    );
+    player.wait_until("one Ended event from non-looping playback", true, |player| {
+        player.event_count(|kind| matches!(kind, VideoEventKind::Ended)) == 1
+    });
     assert_eq!(player.snapshot().state, PlaybackState::Stopped);
     for _ in 0..8 {
         player.pump(true);
@@ -227,22 +212,13 @@ fn packed_catalog_player_lifecycle_child() {
     );
 
     player.play();
-    player.wait_until(
-        "live playback immediately before App shutdown",
-        false,
-        |player| {
-            player.snapshot().state == PlaybackState::Playing
-                && !player
-                    .app
-                    .world
-                    .resource::<VideoState>()
-                    .sessions
-                    .is_empty()
-                && player
-                    .mixer_voice()
-                    .is_some_and(|(_, state)| state == VoiceState::Playing)
-        },
-    );
+    player.wait_until("live playback immediately before App shutdown", false, |player| {
+        player.snapshot().state == PlaybackState::Playing
+            && !player.app.world.resource::<VideoState>().sessions.is_empty()
+            && player
+                .mixer_voice()
+                .is_some_and(|(_, state)| state == VoiceState::Playing)
+    });
     player.shutdown_app();
     idle_baseline.assert_restored(&data_dir, "App::shutdown");
     drop(player);
@@ -252,8 +228,7 @@ fn packed_catalog_player_lifecycle_child() {
 
 fn packed_catalog(data_dir: &Path) -> BinaryCatalog {
     let path = data_dir.join("catalog.bin");
-    let bytes = fs::read(&path)
-        .unwrap_or_else(|error| panic!("read built catalog {}: {error}", path.display()));
+    let bytes = fs::read(&path).unwrap_or_else(|error| panic!("read built catalog {}: {error}", path.display()));
     let catalog = BinaryCatalog::from_bytes(&bytes)
         .unwrap_or_else(|error| panic!("decode built catalog {}: {error}", path.display()));
     let entry = catalog
@@ -312,15 +287,12 @@ impl PlayerHarness {
         let mixer = MixerEngine::new_from_config(&config);
         let clock = AudioClock(mixer.clock_handle());
         let (command_tx, commands) = crossbeam_channel::bounded(config.command_queue_capacity);
-        app.world
-            .insert_resource(AudioState::new(command_tx, &config));
+        app.world.insert_resource(AudioState::new(command_tx, &config));
         app.world.insert_resource(clock);
         app.world.insert_resource(UiDocumentStore::new());
 
         let canvas = app.world.spawn();
-        let markup = format!(
-            "<Panel><Video id=\"{ELEMENT_ID}\" src=\"{CATALOG_KEY}\" autoplay=\"true\" /></Panel>"
-        );
+        let markup = format!("<Panel><Video id=\"{ELEMENT_ID}\" src=\"{CATALOG_KEY}\" autoplay=\"true\" /></Panel>");
         app.world
             .resource_mut::<UiDocumentStore>()
             .insert(canvas, build_canvas(&markup));
@@ -338,10 +310,7 @@ impl PlayerHarness {
     }
 
     fn pump(&mut self, advance_audio: bool) {
-        self.app
-            .world
-            .resource::<AssetServer>()
-            .process_dependencies();
+        self.app.world.resource::<AssetServer>().process_dependencies();
         acacia_ui_mount::ui_extension_system(&mut self.app.world);
         self.apply_audio_commands();
         if advance_audio {
@@ -352,9 +321,8 @@ impl PlayerHarness {
                 AUDIO_CHANNELS,
                 self.sample_rate,
             );
-            self.mixer.advance_clock(
-                u64::try_from(AUDIO_FRAMES_PER_PUMP).expect("audio pump frame count fits u64"),
-            );
+            self.mixer
+                .advance_clock(u64::try_from(AUDIO_FRAMES_PER_PUMP).expect("audio pump frame count fits u64"));
             self.mixer.drain_reclaims();
         }
         if let Some(error) = self
@@ -369,12 +337,7 @@ impl PlayerHarness {
         }
     }
 
-    fn wait_until(
-        &mut self,
-        signal: &str,
-        advance_audio: bool,
-        mut condition: impl FnMut(&mut Self) -> bool,
-    ) {
+    fn wait_until(&mut self, signal: &str, advance_audio: bool, mut condition: impl FnMut(&mut Self) -> bool) {
         let deadline = std::time::Instant::now() + SIGNAL_TIMEOUT;
         loop {
             self.pump(advance_audio);
@@ -498,11 +461,10 @@ fn assert_playback_temp_empty(directory: &Path) {
 }
 
 fn build_canvas(markup: &str) -> acacia_ui_mount::MountedUiInstance {
-    let manifest =
-        acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
-            .expect("video authoring manifest");
-    let document = acacia_ui_compiler::compile_ui_document("test/video.html", markup, &manifest)
-        .expect("video document compiles");
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
+        .expect("video authoring manifest");
+    let document =
+        acacia_ui_compiler::compile_ui_document("test/video.html", markup, &manifest).expect("video document compiles");
     build_canvas_state_from_doc(
         &document,
         None,

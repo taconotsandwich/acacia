@@ -151,9 +151,7 @@ impl PlaylistCursor {
             frame.picked = false;
             self.depth += 1;
             let PlaylistItem::Group {
-                selection,
-                children,
-                ..
+                selection, children, ..
             } = item
             else {
                 return;
@@ -178,18 +176,14 @@ impl PlaylistCursor {
 fn height(item: &PlaylistItem) -> usize {
     match item {
         PlaylistItem::Segment { .. } => 1,
-        PlaylistItem::Group { children, .. } => {
-            1 + children.iter().map(height).max().unwrap_or_default()
-        }
+        PlaylistItem::Group { children, .. } => 1 + children.iter().map(height).max().unwrap_or_default(),
     }
 }
 
 /// The most children a shuffled group holds at `depth` under `item`.
 fn widest_shuffle(item: &PlaylistItem, depth: usize) -> usize {
     let PlaylistItem::Group {
-        selection,
-        children,
-        ..
+        selection, children, ..
     } = item
     else {
         return 0;
@@ -221,12 +215,7 @@ fn per_pass(selection: SelectionMode, children: usize) -> usize {
     }
 }
 
-fn pick(
-    frame: &mut Frame,
-    selection: SelectionMode,
-    children: &[PlaylistItem],
-    random: &mut Random,
-) -> usize {
+fn pick(frame: &mut Frame, selection: SelectionMode, children: &[PlaylistItem], random: &mut Random) -> usize {
     let played = frame.played as usize;
     let index = match selection {
         SelectionMode::Sequential => played,
@@ -257,9 +246,7 @@ fn pick(
 fn weighted(children: &[PlaylistItem], avoid: Option<usize>, random: &mut Random) -> usize {
     let weight = |index: usize, item: &PlaylistItem| match item {
         _ if Some(index) == avoid && children.len() > 1 => 0.0,
-        PlaylistItem::Segment { weight, .. } | PlaylistItem::Group { weight, .. } => {
-            f64::from(*weight)
-        }
+        PlaylistItem::Segment { weight, .. } | PlaylistItem::Group { weight, .. } => f64::from(*weight),
     };
     let total: f64 = children
         .iter()

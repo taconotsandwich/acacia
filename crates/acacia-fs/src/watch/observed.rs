@@ -46,10 +46,7 @@ impl Construction {
                     ) {
                         let _ = sender.send(Message::Structural(event.paths.clone(), now));
                     }
-                    if matches!(
-                        event.kind,
-                        EventKind::Modify(ModifyKind::Name(RenameMode::Both))
-                    ) {
+                    if matches!(event.kind, EventKind::Modify(ModifyKind::Name(RenameMode::Both))) {
                         let _ = sender.send(Message::Link(event.paths.clone()));
                     }
                 }

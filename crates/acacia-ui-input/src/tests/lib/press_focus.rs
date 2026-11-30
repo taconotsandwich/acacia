@@ -46,11 +46,7 @@ fn field_focused() -> (World, acacia_core::Entity, u32) {
     let (mut world, canvas) = navigation_world(PRESS_DOC);
     let field = node_index(&world, canvas, "#field");
     click_at(&mut world, ON_FIELD);
-    assert_eq!(
-        focused(&world, canvas),
-        Some(field),
-        "a press focuses a field"
-    );
+    assert_eq!(focused(&world, canvas), Some(field), "a press focuses a field");
     (world, canvas, field)
 }
 
@@ -96,10 +92,7 @@ fn a_press_on_what_holds_no_focus_leaves_focus_where_it_was() {
             Some(field),
             "a press nothing takes focus from does not clear it"
         );
-        assert_eq!(
-            addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
-            Vec::new()
-        );
+        assert_eq!(addressed(&world, (UiEventId::Focus, UiEventPhase::End)), Vec::new());
         release_at(&mut world, at);
     }
 }
@@ -146,10 +139,7 @@ fn a_press_on_an_element_written_to_take_no_focus_focuses_nothing_it_sits_in() {
         Some(field),
         "the element takes the press, so the focusable element it sits in does not take focus"
     );
-    assert_eq!(
-        addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
-        Vec::new()
-    );
+    assert_eq!(addressed(&world, (UiEventId::Focus, UiEventPhase::End)), Vec::new());
     release_at(&mut world, ON_QUIET);
 }
 
@@ -162,12 +152,7 @@ fn a_press_on_an_open_menu_focuses_nothing_it_was_written_inside() {
         .resource_mut::<UiDocumentStore>()
         .get_mut(canvas)
         .expect("the canvas is mounted")
-        .open_popup(
-            menu,
-            UiPopupAnchor::Element(anchor),
-            BELOW,
-            UiPopupBehavior::menu(),
-        );
+        .open_popup(menu, UiPopupAnchor::Element(anchor), BELOW, UiPopupBehavior::menu());
     settle_documents(&mut world);
     ui_popup_placement_system(&mut world);
     let row = node_index(&world, canvas, "#row");

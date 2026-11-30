@@ -1,12 +1,10 @@
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::input::processing::AudioInputProcessingVerificationInternal;
 use acacia_audio_mixer::{
-    input::processing::AudioInputProcessingMode as Mode,
-    input::processing::AudioInputProcessingOptions as Options,
+    input::processing::AudioInputProcessingMode as Mode, input::processing::AudioInputProcessingOptions as Options,
 };
 use acacia_audio_mixer::{
-    input::processing::AudioInputProcessingState as State,
-    input::processing::AudioInputProcessingStatus as Status,
+    input::processing::AudioInputProcessingState as State, input::processing::AudioInputProcessingStatus as Status,
 };
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Processor {
@@ -45,11 +43,7 @@ impl Processor {
             Self::Voice { gain } => Status {
                 echo_cancellation: State::Enabled,
                 noise_suppression: State::Enabled,
-                automatic_gain_control: if gain {
-                    State::Enabled
-                } else {
-                    State::Disabled
-                },
+                automatic_gain_control: if gain { State::Enabled } else { State::Disabled },
             },
         }
     }
@@ -73,10 +67,7 @@ pub fn candidates(
                 wants(options.echo_cancellation)
                     || wants(options.noise_suppression)
                     || wants(options.automatic_gain_control)
-            }) || (gain
-                && !options
-                    .iter()
-                    .any(|options| wants(options.automatic_gain_control))))
+            }) || (gain && !options.iter().any(|options| wants(options.automatic_gain_control))))
         {
             continue;
         }
@@ -84,10 +75,7 @@ pub fn candidates(
             continue;
         }
         let status = processor.status(hardware_echo);
-        if options
-            .iter()
-            .any(|options| options.verify(status).is_err())
-        {
+        if options.iter().any(|options| options.verify(status).is_err()) {
             continue;
         }
         let score: usize = options
@@ -96,10 +84,7 @@ pub fn candidates(
                 [
                     (options.echo_cancellation, status.echo_cancellation),
                     (options.noise_suppression, status.noise_suppression),
-                    (
-                        options.automatic_gain_control,
-                        status.automatic_gain_control,
-                    ),
+                    (options.automatic_gain_control, status.automatic_gain_control),
                 ]
                 .into_iter()
                 .filter(|(mode, state)| *mode == Mode::Preferred && *state == State::Enabled)
@@ -115,10 +100,7 @@ pub fn candidates(
             reason: "Apple shared input processing cannot satisfy all required settings",
         });
     }
-    Ok(choices
-        .into_iter()
-        .map(|(processor, _)| processor)
-        .collect())
+    Ok(choices.into_iter().map(|(processor, _)| processor).collect())
 }
 
 /// VoiceProcessingIO needs echo cancellation for required noise suppression or
@@ -127,11 +109,7 @@ pub fn session_preference(options: &[Options]) -> Result<bool, AudioError> {
     let preference = super::shared_echo_preference(options.iter().copied().map(echo_requirement))?;
     candidates(
         options,
-        if preference {
-            State::Enabled
-        } else {
-            State::Disabled
-        },
+        if preference { State::Enabled } else { State::Disabled },
         !options
             .iter()
             .any(|options| options.echo_cancellation == Mode::RequireDisabled),
@@ -142,9 +120,7 @@ pub fn session_preference(options: &[Options]) -> Result<bool, AudioError> {
 pub fn echo_requirement(options: Options) -> Mode {
     if options.echo_cancellation == Mode::RequireDisabled {
         Mode::RequireDisabled
-    } else if options.noise_suppression == Mode::Required
-        || options.automatic_gain_control == Mode::Required
-    {
+    } else if options.noise_suppression == Mode::Required || options.automatic_gain_control == Mode::Required {
         Mode::Required
     } else {
         options.echo_cancellation

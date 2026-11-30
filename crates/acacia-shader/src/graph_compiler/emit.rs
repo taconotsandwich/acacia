@@ -90,9 +90,7 @@ pub fn emit(
     }
     out.push_str(&fragment);
 
-    let EmitCtx {
-        layout, warnings, ..
-    } = ctx;
+    let EmitCtx { layout, warnings, .. } = ctx;
     Ok((out, layout, warnings))
 }
 
@@ -131,12 +129,7 @@ impl<'g> EmitCtx<'g> {
     }
 
     /// Require an input and coerce it to `to` in one step.
-    fn req_coerced(
-        &mut self,
-        node: NodeId,
-        port: u32,
-        to: PortType,
-    ) -> Result<String, CompileError> {
+    fn req_coerced(&mut self, node: NodeId, port: u32, to: PortType) -> Result<String, CompileError> {
         let (name, from) = self.req(node, port)?;
         self.coerce(&name, from, to)
     }
@@ -155,8 +148,7 @@ impl<'g> EmitCtx<'g> {
 
     /// Required input — errors if nothing is connected.
     fn req(&self, node: NodeId, port: u32) -> Result<(String, PortType), CompileError> {
-        self.input(node, port)
-            .ok_or(CompileError::MissingInput { node, port })
+        self.input(node, port).ok_or(CompileError::MissingInput { node, port })
     }
 
     /// Coerce `expr` (of type `from`) to `to`, recording a warning if lossy.
@@ -174,13 +166,7 @@ impl<'g> EmitCtx<'g> {
     }
 
     /// Coerce an optional input, falling back to `default` when unconnected.
-    fn opt_coerced(
-        &mut self,
-        node: NodeId,
-        port: u32,
-        to: PortType,
-        default: &str,
-    ) -> Result<String, CompileError> {
+    fn opt_coerced(&mut self, node: NodeId, port: u32, to: PortType, default: &str) -> Result<String, CompileError> {
         match self.input(node, port) {
             Some((name, from)) => self.coerce(&name, from, to),
             None => Ok(default.to_string()),
@@ -278,10 +264,7 @@ impl<'g> EmitCtx<'g> {
         let _ = writeln!(f, "    var out: GBufferOutput;");
         let _ = writeln!(f, "    out.albedo = vec4<f32>({albedo}, {alpha});");
         let _ = writeln!(f, "    out.normal = vec4<f32>({normal}, {ao});");
-        let _ = writeln!(
-            f,
-            "    out.metallic_roughness = vec2<f32>({metallic}, {roughness});"
-        );
+        let _ = writeln!(f, "    out.metallic_roughness = vec2<f32>({metallic}, {roughness});");
         // The deferred pass reads the depth buffer; emissive.w is unused.
         let _ = writeln!(f, "    out.emissive = vec4<f32>({emission}, 0.0);");
 
@@ -290,24 +273,14 @@ impl<'g> EmitCtx<'g> {
         Ok(f)
     }
 
-    fn master_vec3(
-        &mut self,
-        node: NodeId,
-        port: u32,
-        default: &str,
-    ) -> Result<String, CompileError> {
+    fn master_vec3(&mut self, node: NodeId, port: u32, default: &str) -> Result<String, CompileError> {
         match self.input(node, port) {
             Some((n, t)) => self.coerce(&n, t, Vec3),
             None => Ok(default.to_string()),
         }
     }
 
-    fn master_float(
-        &mut self,
-        node: NodeId,
-        port: u32,
-        default: &str,
-    ) -> Result<String, CompileError> {
+    fn master_float(&mut self, node: NodeId, port: u32, default: &str) -> Result<String, CompileError> {
         match self.input(node, port) {
             Some((n, t)) => self.coerce(&n, t, Float),
             None => Ok(default.to_string()),

@@ -68,11 +68,7 @@ const VERTEX_SNAP_EPS_SQ: f32 = VERTEX_SNAP_EPS * VERTEX_SNAP_EPS;
 /// queries skip detail data for retriangulated polygons because the
 /// polygon array's vertex indices no longer line up with the original
 /// detail-mesh triangles. `max_verts_per_poly` is clamped to `[3, 6]`.
-pub(crate) fn carve_navmesh(
-    base: &NavMesh3D,
-    obstacles: &[ObstacleVolume],
-    max_verts_per_poly: u8,
-) -> NavMesh3D {
+pub(crate) fn carve_navmesh(base: &NavMesh3D, obstacles: &[ObstacleVolume], max_verts_per_poly: u8) -> NavMesh3D {
     // Early-out: no obstacles means an identity carve. Clone the base mesh
     // and return; caller treats this as "no carved variant needed".
     if obstacles.is_empty() {
@@ -84,10 +80,7 @@ pub(crate) fn carve_navmesh(
     let base_area_ids = base.area_ids();
 
     // Precompute obstacle AABBs in the XZ plane for the BVH pre-filter.
-    let obstacle_aabbs: Vec<(Vec2, Vec2)> = obstacles
-        .iter()
-        .map(|o| polygon_aabb_2d(&o.footprint_xz))
-        .collect();
+    let obstacle_aabbs: Vec<(Vec2, Vec2)> = obstacles.iter().map(|o| polygon_aabb_2d(&o.footprint_xz)).collect();
 
     // For each base polygon, collect the indices of obstacles that overlap
     // it on both XZ (SAT) and Y (range test). Polygons with an empty
@@ -130,9 +123,7 @@ pub(crate) fn carve_navmesh(
                 if poly_xz.len() < 3 {
                     continue;
                 }
-                if polygon_overlaps_2d(&poly_xz, &obstacle.footprint_xz)
-                    && !polygon_obstacles[pi].contains(&oi)
-                {
+                if polygon_overlaps_2d(&poly_xz, &obstacle.footprint_xz) && !polygon_obstacles[pi].contains(&oi) {
                     polygon_obstacles[pi].push(oi);
                 }
             }
@@ -172,10 +163,7 @@ pub(crate) fn carve_navmesh(
             .iter()
             .map(|&i| PolygonWithHoles::simple(obstacles[i].footprint_xz.clone()))
             .collect();
-        let difference = subtract(
-            &[PolygonWithHoles::simple(poly_xz.clone())],
-            &obstacle_shapes,
-        );
+        let difference = subtract(&[PolygonWithHoles::simple(poly_xz.clone())], &obstacle_shapes);
         let pieces = convex_partition(&difference, max_verts_per_poly.clamp(3, 6) as usize);
         if pieces.is_empty() {
             // Polygon entirely consumed by obstacles. Drop.
@@ -267,11 +255,7 @@ fn collect_overlapping_obstacles(
     let (poly_y_min, poly_y_max) = polygon_y_range(poly, vertices);
     for (i, obstacle) in obstacles.iter().enumerate() {
         let (omin, omax) = obstacle_aabbs[i];
-        if pmax.x < omin.x - 1e-5
-            || pmin.x > omax.x + 1e-5
-            || pmax.y < omin.y - 1e-5
-            || pmin.y > omax.y + 1e-5
-        {
+        if pmax.x < omin.x - 1e-5 || pmin.x > omax.x + 1e-5 || pmax.y < omin.y - 1e-5 || pmin.y > omax.y + 1e-5 {
             continue;
         }
         if !y_ranges_overlap(obstacle.y_min, obstacle.y_max, poly_y_min, poly_y_max) {

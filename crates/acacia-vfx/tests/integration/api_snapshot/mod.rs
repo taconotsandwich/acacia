@@ -21,10 +21,8 @@ use crate_walk::{Crates, ModulePath, Resolved, item_name, use_leaves};
 #[test]
 fn the_public_api_matches_its_snapshot() {
     let lib = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lib.rs");
-    let particles3d =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-particles3d/src/lib.rs");
-    let particles2d =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-particles2d/src/lib.rs");
+    let particles3d = Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-particles3d/src/lib.rs");
+    let particles2d = Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-particles2d/src/lib.rs");
     let krate = Crates::load(&[
         ("acacia_vfx", &lib),
         ("acacia_particles3d", &particles3d),
@@ -51,9 +49,9 @@ fn root_exports<'a>(krate: &'a Crates, root: &ModulePath) -> BTreeMap<String, Ex
                 ..
             }) => {
                 use_leaves(tree, &mut Vec::new(), &mut |path, alias| {
-                    let resolved = krate.resolve(root, path).unwrap_or_else(|| {
-                        panic!("cannot resolve root export `{}`", path.join("::"))
-                    });
+                    let resolved = krate
+                        .resolve(root, path)
+                        .unwrap_or_else(|| panic!("cannot resolve root export `{}`", path.join("::")));
                     exports.insert(
                         alias.to_owned(),
                         Export {
@@ -82,10 +80,7 @@ fn root_exports<'a>(krate: &'a Crates, root: &ModulePath) -> BTreeMap<String, Ex
 }
 
 fn render(krate: &Crates) -> String {
-    let roots: Vec<_> = krate
-        .roots()
-        .map(|root| (root, root_exports(krate, root)))
-        .collect();
+    let roots: Vec<_> = krate.roots().map(|root| (root, root_exports(krate, root))).collect();
     let exported: HashSet<*const Item> = roots
         .iter()
         .flat_map(|(_, exports)| exports.values())
@@ -119,8 +114,7 @@ fn render_exports(
                 let mut item = clean_item((*item).clone());
                 prepend_attrs(&mut item, &export.attrs);
                 items.push(item);
-                let (inherent, traits) =
-                    impls_of(krate, name, item_ptr(&export.resolved), exported);
+                let (inherent, traits) = impls_of(krate, name, item_ptr(&export.resolved), exported);
                 items.extend(inherent);
                 items.extend(traits);
             }
@@ -164,12 +158,7 @@ fn impls_of(
         if last.ident != name {
             continue;
         }
-        let segments: Vec<String> = self_ty
-            .path
-            .segments
-            .iter()
-            .map(|s| s.ident.to_string())
-            .collect();
+        let segments: Vec<String> = self_ty.path.segments.iter().map(|s| s.ident.to_string()).collect();
         match krate.resolve(module, &segments) {
             Some(Resolved::Local(target)) if std::ptr::eq(target, definition) => {}
             Some(_) => continue,
@@ -221,9 +210,7 @@ fn impls_of(
 fn merge_inherent(impls: Vec<Item>) -> Vec<Item> {
     let mut merged: Vec<ItemImpl> = Vec::new();
     for item in impls {
-        let Item::Impl(imp) = item else {
-            unreachable!()
-        };
+        let Item::Impl(imp) = item else { unreachable!() };
         let header = |imp: &ItemImpl| {
             let ItemImpl {
                 attrs,
@@ -233,17 +220,13 @@ fn merge_inherent(impls: Vec<Item>) -> Vec<Item> {
             } = imp;
             quote::quote!(#(#attrs)* #generics #self_ty #generics.where_clause).to_string()
         };
-        match merged
-            .iter_mut()
-            .find(|existing| header(existing) == header(&imp))
-        {
+        match merged.iter_mut().find(|existing| header(existing) == header(&imp)) {
             Some(existing) => existing.items.extend(imp.items),
             None => merged.push(imp),
         }
     }
     for imp in &mut merged {
-        imp.items
-            .sort_by_cached_key(|item| quote::quote!(#item).to_string());
+        imp.items.sort_by_cached_key(|item| quote::quote!(#item).to_string());
     }
     merged.into_iter().map(Item::Impl).collect()
 }
@@ -251,12 +234,7 @@ fn merge_inherent(impls: Vec<Item>) -> Vec<Item> {
 /// Whether `path` (a trait, with its generic arguments) names an item of
 /// this crate that the root does not export, which makes the impl
 /// unreachable for dependents.
-fn names_private_item(
-    krate: &Crates,
-    module: &ModulePath,
-    path: &syn::Path,
-    exported: &HashSet<*const Item>,
-) -> bool {
+fn names_private_item(krate: &Crates, module: &ModulePath, path: &syn::Path, exported: &HashSet<*const Item>) -> bool {
     let private = |path: &syn::Path| {
         let segments: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
         matches!(krate.resolve(module, &segments), Some(Resolved::Local(item)) if !exported.contains(&(item as *const Item)))
@@ -264,13 +242,12 @@ fn names_private_item(
     if private(path) {
         return true;
     }
-    path.segments.iter().any(|segment| {
-        match &segment.arguments {
-        syn::PathArguments::AngleBracketed(arguments) => arguments.args.iter().any(|argument| {
-            matches!(argument, syn::GenericArgument::Type(Type::Path(ty)) if private(&ty.path))
-        }),
+    path.segments.iter().any(|segment| match &segment.arguments {
+        syn::PathArguments::AngleBracketed(arguments) => arguments
+            .args
+            .iter()
+            .any(|argument| matches!(argument, syn::GenericArgument::Type(Type::Path(ty)) if private(&ty.path))),
         _ => false,
-    }
     })
 }
 
@@ -337,8 +314,7 @@ fn clean_item(mut item: Item) -> Item {
         Item::Struct(item) => {
             let private = clean_fields(&mut item.fields, true);
             if private {
-                item.attrs
-                    .push(syn::parse_quote!(#[doc = " (has private fields)"]));
+                item.attrs.push(syn::parse_quote!(#[doc = " (has private fields)"]));
             }
         }
         Item::Enum(item) => {

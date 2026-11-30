@@ -56,10 +56,7 @@ impl TilemapCollisionDirty {
 
     pub(crate) fn mark_tile(&mut self, x: u32, y: u32, revision: u64) {
         let chunk = TilemapCollisionChunk::from_tile(x, y);
-        match self
-            .chunks
-            .binary_search_by_key(&chunk, |dirty| dirty.chunk)
-        {
+        match self.chunks.binary_search_by_key(&chunk, |dirty| dirty.chunk) {
             Ok(index) => self.chunks[index].revision = revision,
             Err(index) => self.chunks.insert(index, DirtyChunk { chunk, revision }),
         }

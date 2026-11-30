@@ -4,9 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::control_path::ActionId;
 use crate::interaction::InteractionDescriptor;
 use crate::processor::Processor;
-use crate::types::{
-    ActionPhase, ActionType, ActionValue, ActionValueType, CustomValueSchema, custom_value_type_id,
-};
+use crate::types::{ActionPhase, ActionType, ActionValue, ActionValueType, CustomValueSchema, custom_value_type_id};
 
 #[derive(Debug, Clone)]
 pub struct ActionDef {
@@ -107,9 +105,7 @@ impl ControlScheme {
     /// Whether a device of `layout` is one this scheme requires: a layout
     /// fills a required one it is or extends.
     pub(crate) fn takes(&self, layouts: &crate::layout::LayoutTable, layout: &str) -> bool {
-        self.requires
-            .iter()
-            .any(|required| layouts.is(layout, required))
+        self.requires.iter().any(|required| layouts.is(layout, required))
     }
 
     /// Whether every layout this scheme requires has a device in `devices`.
@@ -118,11 +114,9 @@ impl ControlScheme {
         layouts: &crate::layout::LayoutTable,
         devices: &[(crate::DeviceId, std::borrow::Cow<'static, str>)],
     ) -> bool {
-        self.requires.iter().all(|required| {
-            devices
-                .iter()
-                .any(|(_, layout)| layouts.is(layout, required))
-        })
+        self.requires
+            .iter()
+            .all(|required| devices.iter().any(|(_, layout)| layouts.is(layout, required)))
     }
 }
 
@@ -159,11 +153,7 @@ impl ActionMapSet {
         }
     }
 
-    pub(crate) fn active_action_ids_for_map_names_into(
-        &self,
-        active_maps: &[String],
-        ids: &mut Vec<ActionId>,
-    ) {
+    pub(crate) fn active_action_ids_for_map_names_into(&self, active_maps: &[String], ids: &mut Vec<ActionId>) {
         ids.clear();
         for map_name in active_maps {
             if let Some(map) = self.maps.get(map_name.as_str()) {
@@ -203,24 +193,17 @@ impl ActionMapSet {
 
     pub fn value_type_schema_hash(&self, value_type: &ActionValueType) -> u64 {
         match value_type {
-            ActionValueType::Custom(name) => {
-                self.custom_value_schema_hash(custom_value_type_id(name))
-            }
+            ActionValueType::Custom(name) => self.custom_value_schema_hash(custom_value_type_id(name)),
             _ => 0,
         }
     }
 
     pub fn validate_custom_payload(&self, type_id: u64, schema_hash: u64, bytes: &[u8]) -> bool {
-        self.custom_value_schema(type_id).is_some_and(|schema| {
-            schema.schema_hash == schema_hash && bytes.len() == schema.payload_size as usize
-        })
+        self.custom_value_schema(type_id)
+            .is_some_and(|schema| schema.schema_hash == schema_hash && bytes.len() == schema.payload_size as usize)
     }
 
-    pub fn validate_action_value(
-        &self,
-        expected_type: &ActionValueType,
-        value: &ActionValue,
-    ) -> bool {
+    pub fn validate_action_value(&self, expected_type: &ActionValueType, value: &ActionValue) -> bool {
         match value {
             ActionValue::None => true,
             ActionValue::Custom {
@@ -261,8 +244,7 @@ impl ActionMapSet {
                         bytes,
                     };
                 };
-                if schema.schema_hash != schema_hash || bytes.len() != schema.payload_size as usize
-                {
+                if schema.schema_hash != schema_hash || bytes.len() != schema.payload_size as usize {
                     return ActionValue::Custom {
                         type_id,
                         schema_hash,

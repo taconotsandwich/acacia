@@ -16,9 +16,7 @@ use acacia_script_rs::run_native_update;
 
 use super::fixture_app;
 use super::fixtures::{self, PANICKER, SURVIVOR};
-use crate::rust_scripts::{
-    native_script_registry, run_native_boot_attach, wire_native_rust_scripts,
-};
+use crate::rust_scripts::{native_script_registry, run_native_boot_attach, wire_native_rust_scripts};
 
 /// A panicking script faults at its own entry point and the pass carries on.
 ///
@@ -42,8 +40,7 @@ fn a_panicking_script_faults_at_its_entry_point_and_the_pass_continues() {
     app.world.add_component(entity, pending);
     run_native_boot_attach(&mut app).expect("both fault fixtures should attach");
 
-    let registry =
-        native_script_registry(&app).expect("wiring linked-in scripts must store the registry");
+    let registry = native_script_registry(&app).expect("wiring linked-in scripts must store the registry");
     let report = run_native_update(&mut app.world, &registry);
 
     assert_eq!(

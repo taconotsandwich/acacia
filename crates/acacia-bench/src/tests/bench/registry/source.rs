@@ -23,11 +23,7 @@ source = "workload.sh"
 
 fn check(runner: Runner, source: &str) -> Result<(), String> {
     let directory = tempfile::tempdir().unwrap();
-    let extension = if runner == Runner::Command {
-        "sh"
-    } else {
-        "rs"
-    };
+    let extension = if runner == Runner::Command { "sh" } else { "rs" };
     let entry = directory.path().join(format!("main.{extension}"));
     fs::write(&entry, source).unwrap();
     validate(
@@ -91,14 +87,8 @@ fn native_runners_reject_missing_entrypoints_even_with_measurement_code() {
             Runner::CargoCallgrind,
             CALLGRIND.replace("criterion::criterion_main!(benches);", ""),
         ),
-        (
-            Runner::CargoCounter,
-            COUNTER.replace("fn main()", "fn report()"),
-        ),
-        (
-            Runner::CargoExample,
-            EXAMPLE.replace("fn main()", "fn measure()"),
-        ),
+        (Runner::CargoCounter, COUNTER.replace("fn main()", "fn report()")),
+        (Runner::CargoExample, EXAMPLE.replace("fn main()", "fn measure()")),
     ] {
         let error = check(runner, &source).unwrap_err();
         assert!(error.contains("fixture-target"), "{runner}: {error}");
@@ -122,24 +112,13 @@ fn command_sources_must_exist() {
 
 #[test]
 fn static_cases_and_metrics_must_match_the_workload() {
-    let error = check(
-        Runner::CargoExample,
-        &EXAMPLE.replace("fixture.case", "fixture.other"),
-    )
-    .unwrap_err();
+    let error = check(Runner::CargoExample, &EXAMPLE.replace("fixture.case", "fixture.other")).unwrap_err();
     assert!(
         error.contains("does not declare registered case fixture.case"),
         "{error}"
     );
-    let error = check(
-        Runner::CargoExample,
-        &EXAMPLE.replace("nanoseconds", "bytes"),
-    )
-    .unwrap_err();
-    assert!(
-        error.contains("does not emit registered metric nanoseconds"),
-        "{error}"
-    );
+    let error = check(Runner::CargoExample, &EXAMPLE.replace("nanoseconds", "bytes")).unwrap_err();
+    assert!(error.contains("does not emit registered metric nanoseconds"), "{error}");
 }
 
 #[test]
@@ -174,10 +153,7 @@ fn main() {
             source.replace("fixture.case", "fixture.other"),
             "registered case fixture.case",
         ),
-        (
-            source.replace("nanoseconds", "bytes"),
-            "registered metric nanoseconds",
-        ),
+        (source.replace("nanoseconds", "bytes"), "registered metric nanoseconds"),
     ] {
         let error = check(Runner::CargoExample, &changed).unwrap_err();
         assert!(error.contains(expected), "{error}");
@@ -261,32 +237,18 @@ fn a_bound_on_an_unknown_static_subcase_is_rejected() {
         Some(directory.path().join("src/lib.rs").as_path()),
     )
     .unwrap_err();
-    assert!(
-        error.contains("registered case fixture.case.unknown"),
-        "{error}"
-    );
+    assert!(error.contains("registered case fixture.case.unknown"), "{error}");
 }
 
 #[test]
 fn callgrind_group_must_match_the_registered_group() {
-    let error = check(
-        Runner::CargoCallgrind,
-        &CALLGRIND.replace("\"case\"", "\"other\""),
-    )
-    .unwrap_err();
-    assert!(
-        error.contains("registered Callgrind benchmark group"),
-        "{error}"
-    );
+    let error = check(Runner::CargoCallgrind, &CALLGRIND.replace("\"case\"", "\"other\"")).unwrap_err();
+    assert!(error.contains("registered Callgrind benchmark group"), "{error}");
 }
 
 #[test]
 fn counter_reports_require_case_size_and_a_declared_counter_field() {
-    check(
-        Runner::CargoCounter,
-        &COUNTER.replace("allocated_bytes", "unrelated"),
-    )
-    .unwrap();
+    check(Runner::CargoCounter, &COUNTER.replace("allocated_bytes", "unrelated")).unwrap();
     for source in [
         COUNTER.replace("case", "operation-id"),
         COUNTER.replace("size", "length"),
@@ -415,7 +377,11 @@ fn library_sources_use_the_metadata_path_without_reading_a_manifest() {
 fn example_drivers_can_forward_to_an_authored_script() {
     let directory = tempfile::tempdir().unwrap();
     let entry = directory.path().join("main.rs");
-    fs::write(&entry, "fn main() { std::process::Command::new(\"python3\").arg(\"driver.py\").status().unwrap(); }").unwrap();
+    fs::write(
+        &entry,
+        "fn main() { std::process::Command::new(\"python3\").arg(\"driver.py\").status().unwrap(); }",
+    )
+    .unwrap();
     fs::write(directory.path().join("driver.py"), COMMAND).unwrap();
     validate(
         directory.path(),

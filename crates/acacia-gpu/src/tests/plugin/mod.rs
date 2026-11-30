@@ -135,10 +135,7 @@ fn plugin_preserves_an_injected_device_and_stores() {
 
     GpuPlugin::try_build(&mut app).expect("an injected GPU should satisfy the plugin");
 
-    assert_eq!(
-        app.world.resource::<GpuDevice>().adapter_info(),
-        gpu.adapter_info()
-    );
+    assert_eq!(app.world.resource::<GpuDevice>().adapter_info(), gpu.adapter_info());
     assert_eq!(
         app.world.resource::<GraphicsRuntimeInfo>().adapter(),
         gpu.adapter_info()

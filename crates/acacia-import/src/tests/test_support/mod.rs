@@ -9,10 +9,7 @@ pub(crate) fn fixture_worker_path() -> std::path::PathBuf {
         .unwrap_or_else(|| {
             Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../../target/acacia-dev/import-fixture-worker/debug")
-                .join(format!(
-                    "acacia-import-worker{}",
-                    std::env::consts::EXE_SUFFIX
-                ))
+                .join(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX))
         });
     assert!(
         candidate.is_absolute(),

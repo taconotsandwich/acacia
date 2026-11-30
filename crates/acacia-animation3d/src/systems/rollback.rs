@@ -58,35 +58,20 @@ impl AnimationSnapshot {
         let skeleton = reference
             .skeleton
             .get()
-            .ok_or(AnimationStateError::Invalid(
-                "skeleton is not loaded".into(),
-            ))?;
-        let pose = component::<PoseOutput>(world, entity)?
-            .local_transforms
-            .clone();
+            .ok_or(AnimationStateError::Invalid("skeleton is not loaded".into()))?;
+        let pose = component::<PoseOutput>(world, entity)?.local_transforms.clone();
         drop(component::<SkinningData>(world, entity)?);
         let presentation = world
             .get_resource::<AnimationEvaluationCache>()
-            .and_then(|cache| {
-                cache
-                    .entries
-                    .get(&entity)
-                    .map(|scratch| scratch.pose_history.clone())
-            })
+            .and_then(|cache| cache.entries.get(&entity).map(|scratch| scratch.pose_history.clone()))
             .unwrap_or_default();
         #[cfg(feature = "physics")]
         let (physics_pose, physics_ready) = world
             .get_resource::<AnimationPhysicsCache>()
             .map(|cache| {
                 (
-                    cache
-                        .entries
-                        .get(&entity)
-                        .map(|scratch| scratch.animated.clone()),
-                    cache
-                        .entries
-                        .get(&entity)
-                        .is_some_and(|scratch| scratch.ready),
+                    cache.entries.get(&entity).map(|scratch| scratch.animated.clone()),
+                    cache.entries.get(&entity).is_some_and(|scratch| scratch.ready),
                 )
             })
             .unwrap_or_default();
@@ -105,23 +90,13 @@ impl AnimationSnapshot {
             animator_enabled: world.is_component_enabled::<Animator3D>(entity),
             skeleton_id: reference.skeleton.id(),
             skeleton_identity: crate::state_codec::identity(&*skeleton)?,
-            local: world
-                .get_component::<LocalTransform3D>(entity)
-                .map(|value| *value),
-            global: world
-                .get_component::<GlobalTransform3D>(entity)
-                .map(|value| *value),
+            local: world.get_component::<LocalTransform3D>(entity).map(|value| *value),
+            global: world.get_component::<GlobalTransform3D>(entity).map(|value| *value),
             pose,
-            root_motion: world
-                .get_component::<RootMotionDelta>(entity)
-                .map(|value| *value),
-            morphs: world
-                .get_component::<MorphWeights>(entity)
-                .map(|value| value.clone()),
+            root_motion: world.get_component::<RootMotionDelta>(entity).map(|value| *value),
+            morphs: world.get_component::<MorphWeights>(entity).map(|value| value.clone()),
             presentation,
-            ragdoll: world
-                .get_component::<RagdollControl>(entity)
-                .map(|value| value.clone()),
+            ragdoll: world.get_component::<RagdollControl>(entity).map(|value| value.clone()),
             mapping_identity: world
                 .get_component::<RagdollMapping>(entity)
                 .map(|value| crate::state_codec::identity(&*value))
@@ -130,9 +105,7 @@ impl AnimationSnapshot {
             physics_ready,
             assets,
         };
-        result
-            .animator
-            .validate_skeleton(&graph, skeleton.bone_count)?;
+        result.animator.validate_skeleton(&graph, skeleton.bone_count)?;
         result.validate(&skeleton)?;
         Ok(result)
     }
@@ -161,9 +134,7 @@ impl AnimationSnapshot {
         let skeleton = reference
             .skeleton
             .get()
-            .ok_or(AnimationStateError::Invalid(
-                "skeleton is not loaded".into(),
-            ))?;
+            .ok_or(AnimationStateError::Invalid("skeleton is not loaded".into()))?;
         if reference.skeleton.id() != self.skeleton_id
             || crate::state_codec::identity(&*skeleton)? != self.skeleton_identity
         {
@@ -177,8 +148,7 @@ impl AnimationSnapshot {
             .graph
             .get()
             .ok_or(AnimationStateError::GraphNotReady)?;
-        self.animator
-            .validate_skeleton(&graph, skeleton.bone_count)?;
+        self.animator.validate_skeleton(&graph, skeleton.bone_count)?;
         self.validate(&skeleton)?;
         let assets = SnapshotAssets::capture(world, entity, &animator, &graph)?;
         if !self.assets.matches(&assets) {
@@ -192,8 +162,7 @@ impl AnimationSnapshot {
             || world.get_component::<RagdollControl>(entity).is_some() != self.ragdoll.is_some()
             || world.get_component::<LocalTransform3D>(entity).is_some() != self.local.is_some()
             || world.get_component::<GlobalTransform3D>(entity).is_some() != self.global.is_some()
-            || world.get_component::<RootMotionDelta>(entity).is_some()
-                != self.root_motion.is_some()
+            || world.get_component::<RootMotionDelta>(entity).is_some() != self.root_motion.is_some()
             || world.get_component::<MorphWeights>(entity).is_some() != self.morphs.is_some()
         {
             return invalid("animation snapshot component bindings changed");
@@ -264,23 +233,19 @@ impl AnimationSnapshot {
 
     fn validate(&self, skeleton: &Skeleton) -> Result<(), AnimationStateError> {
         let count = skeleton.bone_count as usize;
-        let valid_pose =
-            |pose: &[BoneTransform]| pose.len() == count && pose.iter().all(valid_bone);
+        let valid_pose = |pose: &[BoneTransform]| pose.len() == count && pose.iter().all(valid_bone);
         if self.version != 1
             || !valid_pose(&self.pose)
-            || self
-                .physics_pose
-                .as_deref()
-                .is_some_and(|pose| !valid_pose(pose))
+            || self.physics_pose.as_deref().is_some_and(|pose| !valid_pose(pose))
             || (self.presentation.initialized
-                && (!valid_pose(&self.presentation.current)
-                    || !valid_pose(&self.presentation.previous)))
-            || self.ragdoll.as_ref().is_some_and(|control| {
-                !control.valid_state() || control.root_bone() as usize >= count
-            })
-            || self.root_motion.is_some_and(|delta| {
-                !delta.translation.is_finite() || !unit_rotation(delta.rotation)
-            })
+                && (!valid_pose(&self.presentation.current) || !valid_pose(&self.presentation.previous)))
+            || self
+                .ragdoll
+                .as_ref()
+                .is_some_and(|control| !control.valid_state() || control.root_bone() as usize >= count)
+            || self
+                .root_motion
+                .is_some_and(|delta| !delta.translation.is_finite() || !unit_rotation(delta.rotation))
             || self
                 .morphs
                 .as_ref()
@@ -290,16 +255,8 @@ impl AnimationSnapshot {
         {
             return invalid("invalid animation pose, morph, root motion or ragdoll state");
         }
-        for transform in self
-            .local
-            .map(|local| local.to_global())
-            .into_iter()
-            .chain(self.global)
-        {
-            if !transform.position.is_finite()
-                || !transform.scale.is_finite()
-                || !unit_rotation(transform.rotation)
-            {
+        for transform in self.local.map(|local| local.to_global()).into_iter().chain(self.global) {
+            if !transform.position.is_finite() || !transform.scale.is_finite() || !unit_rotation(transform.rotation) {
                 return invalid("invalid animation node transform");
             }
         }

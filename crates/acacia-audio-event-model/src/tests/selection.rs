@@ -9,9 +9,7 @@ fn selection_storage_admits_names_and_shuffle_before_publishing() {
         ("x".repeat(4096), 4, 2048),
         ("shuffle".to_owned(), 4096, 2048),
     ] {
-        memory
-            .set_limit(Some(AudioMemoryCategory::Dsp), limit)
-            .unwrap();
+        memory.set_limit(Some(AudioMemoryCategory::Dsp), limit).unwrap();
         assert!(matches!(
             selections.prepare(&name, SelectionMode::Shuffle, count, &memory),
             Err(AudioError::MemoryBudget { .. })
@@ -19,18 +17,12 @@ fn selection_storage_admits_names_and_shuffle_before_publishing() {
         assert!(selections.0.is_empty());
         assert_eq!(memory.usage(None).reserved_bytes, 0);
     }
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let mut random = Random::new(42);
-    selections
-        .prepare("music", SelectionMode::Shuffle, 4, &memory)
-        .unwrap();
+    selections.prepare("music", SelectionMode::Shuffle, 4, &memory).unwrap();
     let retained = memory.usage(None).reserved_bytes;
     assert!(retained >= 5 + 4 * size_of::<usize>() as u64);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), retained)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), retained).unwrap();
     for _ in 0..3 {
         let mut cycle = [0; 4];
         for value in &mut cycle {
@@ -70,10 +62,7 @@ fn rejected_shuffle_replacement_preserves_remaining_sequence_and_accounts_peak()
     let old_bytes = 4 * size_of::<usize>() as u64;
     let new_bytes = 8 * size_of::<usize>() as u64;
     memory
-        .set_limit(
-            Some(AudioMemoryCategory::Dsp),
-            retained + new_bytes - old_bytes,
-        )
+        .set_limit(Some(AudioMemoryCategory::Dsp), retained + new_bytes - old_bytes)
         .unwrap();
     assert!(matches!(
         actual.prepare("music", SelectionMode::Shuffle, 8, &memory),
@@ -103,10 +92,7 @@ fn rejected_shuffle_replacement_preserves_remaining_sequence_and_accounts_peak()
         .unwrap()
         .choose(SelectionMode::Shuffle, 8, &mut control_random);
     assert_eq!(selected, expected);
-    assert_eq!(
-        memory.usage(None).reserved_bytes,
-        retained + new_bytes - old_bytes
-    );
+    assert_eq!(memory.usage(None).reserved_bytes, retained + new_bytes - old_bytes);
     assert_eq!(memory.usage(None).peak_bytes, retained + new_bytes);
     drop(actual);
     assert_eq!(memory.usage(None).reserved_bytes, 0);

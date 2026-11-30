@@ -92,8 +92,7 @@ pub(super) fn apply_transitions_for_terrain(
 
     // Drop everything past the budget — those tiles stay
     // `Unloaded` this tick and will be re-evaluated next tick.
-    let to_drop: std::collections::HashSet<usize> =
-        begin_indices.into_iter().skip(budget).collect();
+    let to_drop: std::collections::HashSet<usize> = begin_indices.into_iter().skip(budget).collect();
     if !to_drop.is_empty() {
         let mut keep = Vec::with_capacity(pending.len() - to_drop.len());
         for (i, entry) in pending.into_iter().enumerate() {
@@ -115,10 +114,7 @@ pub(super) fn apply_transitions_for_terrain(
     // it here keeps the hot path in one place rather than duplicating
     // the lookup in the upload system.
     for child in &children {
-        let Some(tile) = world
-            .get_component::<TerrainTile>(*child)
-            .map(|tile| tile.clone())
-        else {
+        let Some(tile) = world.get_component::<TerrainTile>(*child).map(|tile| tile.clone()) else {
             continue;
         };
         // Script-created tiles keep the mip the script uploaded; the
@@ -144,10 +140,7 @@ fn apply_transition(
     transition: TileTransition,
     parent_handle: &Handle<TerrainData>,
 ) {
-    let Some(tile) = world
-        .get_component::<TerrainTile>(entity)
-        .map(|tile| tile.clone())
-    else {
+    let Some(tile) = world.get_component::<TerrainTile>(entity).map(|tile| tile.clone()) else {
         return;
     };
     let next = match transition {

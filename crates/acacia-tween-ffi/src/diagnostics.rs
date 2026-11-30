@@ -34,10 +34,7 @@ pub unsafe extern "C" fn acacia_tween_copy_snapshots(
                 return StatusCode::Ok;
             };
             let mut count = 0;
-            for (slot, snapshot) in output
-                .iter_mut()
-                .zip(runtime.snapshots().skip(offset as usize))
-            {
+            for (slot, snapshot) in output.iter_mut().zip(runtime.snapshots().skip(offset as usize)) {
                 slot.write(snapshot.into());
                 count += 1;
             }
@@ -80,10 +77,8 @@ pub unsafe extern "C" fn acacia_tween_copy_scheduled_diagnostics(
         out_count.reborrow().write(0);
         read_world(|world| {
             let mut values = [acacia_tween::TweenAdvanceDiagnostic::default(); 8];
-            let count = acacia_tween::TweenPlugin::copy_scheduled_diagnostics(
-                world,
-                &mut values[..output.len().min(8)],
-            );
+            let count =
+                acacia_tween::TweenPlugin::copy_scheduled_diagnostics(world, &mut values[..output.len().min(8)]);
             for (slot, value) in output.iter_mut().zip(&values[..count]) {
                 slot.write(TweenAdvanceDiagnosticFfi {
                     clock: value.clock as u8,

@@ -12,10 +12,7 @@ fn volume_depth_and_dimension_invalidate_the_compiled_graph() {
             builder.write_volume(
                 "volume",
                 TextureFormat::Rgba8Unorm,
-                ResourceSizing::Fixed {
-                    width: 8,
-                    height: 8,
-                },
+                ResourceSizing::Fixed { width: 8, height: 8 },
                 depth,
             );
         });

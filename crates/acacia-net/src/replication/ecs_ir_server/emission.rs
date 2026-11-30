@@ -8,18 +8,12 @@ use crate::core::net::ConnectionId;
 use super::super::bridge::ReplicationBridgeSession;
 use super::super::ecs_ir_wire::EcsIrScriptKey;
 use super::super::script::ScriptReplicationCatalog;
-use super::baseline::{
-    MaterializedSnapshot, PeerBaseline, ScriptSnapshotFingerprint, SnapshotMaterializationCache,
-};
+use super::baseline::{MaterializedSnapshot, PeerBaseline, ScriptSnapshotFingerprint, SnapshotMaterializationCache};
 use super::chunk::{Change, InitialSpawn, PendingChunk, flush_chunk, push_change};
 use super::current::{CurrentScripts, RuntimeScriptStorage};
 use super::errors::EcsIrServerError;
-use super::membership::{
-    DesiredPeerMembership, InterestSourceRevision, ServerEmitWork, ServerMembershipCache,
-};
-use super::ordering::{
-    ScriptDependencyDirection, order_peer_snapshot_candidates, order_script_keys,
-};
+use super::membership::{DesiredPeerMembership, InterestSourceRevision, ServerEmitWork, ServerMembershipCache};
+use super::ordering::{ScriptDependencyDirection, order_peer_snapshot_candidates, order_script_keys};
 use super::references::{ServerReferenceIdentities, materialize_script_snapshot};
 use super::report::PeerEmission;
 
@@ -61,11 +55,7 @@ pub(super) fn emit_peer(
             .difference(&desired.entities)
             .copied()
             .collect::<Vec<_>>();
-        let structural = spawns
-            .iter()
-            .chain(&despawns)
-            .copied()
-            .collect::<HashSet<_>>();
+        let structural = spawns.iter().chain(&despawns).copied().collect::<HashSet<_>>();
         let removals = baseline
             .script_fingerprints
             .keys()
@@ -85,10 +75,7 @@ pub(super) fn emit_peer(
         if peer_current {
             baseline.script_fingerprints.keys().copied().collect()
         } else {
-            desired
-                .expect("stale peer has desired membership")
-                .scripts
-                .clone()
+            desired.expect("stale peer has desired membership").scripts.clone()
         }
     } else if peer_current {
         BTreeSet::new()
@@ -171,11 +158,9 @@ pub(super) fn emit_peer(
                     )?;
                     let ack = super::super::input_progress::server_ack(world, *key, peer);
                     group.input_acks.extend(ack);
-                    group.scripts.push((
-                        *key,
-                        snapshot.fingerprint.with_input_ack(ack),
-                        snapshot.bytes,
-                    ));
+                    group
+                        .scripts
+                        .push((*key, snapshot.fingerprint.with_input_ack(ack), snapshot.bytes));
                     snapshots.remove(key);
                 }
             }
@@ -280,11 +265,7 @@ fn emit_script_range(
     Ok(())
 }
 
-fn advance_scan_cursor(
-    baseline: &mut PeerBaseline,
-    pending: &mut PendingChunk,
-    cursor: EcsIrScriptKey,
-) {
+fn advance_scan_cursor(baseline: &mut PeerBaseline, pending: &mut PendingChunk, cursor: EcsIrScriptKey) {
     if pending.is_empty() {
         baseline.script_scan_cursor = Some(cursor);
     } else {

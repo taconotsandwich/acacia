@@ -20,9 +20,7 @@ fn android_child_rejects_a_mutated_retained_target_wrapper() {
     );
     fs::write(wrapper, b"mutated target wrapper").unwrap();
 
-    let error = adapter
-        .configure_child(&mut Command::new("worker"))
-        .unwrap_err();
+    let error = adapter.configure_child(&mut Command::new("worker")).unwrap_err();
 
     assert!(
         error.contains("Android C target wrapper identity changed after capability probe"),
@@ -50,9 +48,7 @@ fn android_child_rejects_a_same_bytes_replacement_of_the_retained_archiver() {
     executable(&archiver);
     assert_eq!(fs::read(&archiver).unwrap(), retained_bytes);
 
-    let error = adapter
-        .configure_child(&mut Command::new("worker"))
-        .unwrap_err();
+    let error = adapter.configure_child(&mut Command::new("worker")).unwrap_err();
 
     assert!(
         error.contains("Android archiver identity changed after capability probe"),
@@ -103,9 +99,7 @@ fn android_child_uses_retained_paths_when_shadow_names_appear_after_probe() {
         ("AR_aarch64_linux_android", ndk_bin.join("llvm-ar.exe")),
     ] {
         assert_eq!(
-            environment
-                .get(OsStr::new(name))
-                .and_then(|value| value.as_deref()),
+            environment.get(OsStr::new(name)).and_then(|value| value.as_deref()),
             Some(retained.as_os_str()),
             "{name} did not retain its probed executable path"
         );

@@ -3,14 +3,13 @@ use std::path::Path;
 use acacia_core::AssetId;
 
 use crate::montage_authoring::{
-    MontageAuthoringError, MontageDocument, MontageEdit, MontageEditorSession,
-    MontageEditorSnapshot, MontagePlayer, MontagePreviewAction,
+    MontageAuthoringError, MontageDocument, MontageEdit, MontageEditorSession, MontageEditorSnapshot, MontagePlayer,
+    MontagePreviewAction,
 };
 use crate::project;
 use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
-    PreviewDisposition, PreviewEvent, PreviewHooks, PreviewPrompt, PreviewSubject,
-    project_error_kind,
+    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, PreviewDisposition, PreviewEvent,
+    PreviewHooks, PreviewPrompt, PreviewSubject, project_error_kind,
 };
 use acacia_editor::state::EditorPanelSnapshot;
 
@@ -100,11 +99,7 @@ fn read_draft_player(
 ) -> Result<MontagePlayer, MontageAuthoringError> {
     let service = session.project_import_service()?;
     MontageDocument::check_saved_source(draft.saved_bytes(), &std::fs::read(draft.source_path())?)?;
-    project::read_montage_player(
-        Path::new(session.project_path()),
-        service.target(),
-        draft.document(),
-    )
+    project::read_montage_player(Path::new(session.project_path()), service.target(), draft.document())
 }
 
 /// The montage editor: its draft, the draft's preview, and applying it to the source.
@@ -224,9 +219,7 @@ impl MontageEditing for EditorSession {
         let asset_id = draft.asset_id();
         match project::open_montage_source(self.editor_state(), asset_id) {
             Ok((path, document)) => {
-                montage_draft_mut(self)
-                    .expect("draft exists")
-                    .reload(path, document);
+                montage_draft_mut(self).expect("draft exists").reload(path, document);
                 check_montage_draft(self);
                 montage_success("Reloaded montage.", true)
             }
@@ -298,9 +291,7 @@ fn check_montage_draft(session: &mut EditorSession) {
         return;
     };
     let player = read_draft_player(session, draft);
-    montage_draft_mut(session)
-        .expect("draft exists")
-        .set_checked(player);
+    montage_draft_mut(session).expect("draft exists").set_checked(player);
 }
 
 fn montage_success(message: &str, changed: bool) -> EditorCommandResult {
@@ -311,16 +302,11 @@ fn montage_success(message: &str, changed: bool) -> EditorCommandResult {
     }
 }
 
-fn report_montage_error(
-    session: &mut EditorSession,
-    error: MontageAuthoringError,
-) -> EditorCommandResult {
+fn report_montage_error(session: &mut EditorSession, error: MontageAuthoringError) -> EditorCommandResult {
     let kind = match &error {
         MontageAuthoringError::Project(error) => project_error_kind(error),
         MontageAuthoringError::Io(_) => EditorCommandErrorKind::Io,
-        MontageAuthoringError::NoOpenMontage | MontageAuthoringError::UnsavedDraft => {
-            EditorCommandErrorKind::State
-        }
+        MontageAuthoringError::NoOpenMontage | MontageAuthoringError::UnsavedDraft => EditorCommandErrorKind::State,
         MontageAuthoringError::ExternalSourceChange => EditorCommandErrorKind::Asset,
         _ => EditorCommandErrorKind::Validation,
     };

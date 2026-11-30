@@ -34,11 +34,7 @@ impl Asset for ReflectionProbeData {
 }
 
 impl ReflectionProbeData {
-    pub fn new(
-        face_size: u32,
-        mip_count: u32,
-        rgba16_float: Vec<u16>,
-    ) -> Result<Self, &'static str> {
+    pub fn new(face_size: u32, mip_count: u32, rgba16_float: Vec<u16>) -> Result<Self, &'static str> {
         if channel_count(face_size, mip_count) != Some(rgba16_float.len()) {
             return Err("invalid reflection cube dimensions, mip count or texel length");
         }
@@ -79,8 +75,7 @@ impl ReflectionProbeData {
     }
 
     pub fn decode(bytes: &[u8]) -> Result<Self, String> {
-        acacia_binary::typed_payload::decode(Self::TYPE_NAME, bytes)
-            .map_err(|error| error.to_string())
+        acacia_binary::typed_payload::decode(Self::TYPE_NAME, bytes).map_err(|error| error.to_string())
     }
 }
 

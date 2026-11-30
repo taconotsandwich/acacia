@@ -26,12 +26,8 @@ fn rejects_multiple_selectors_with_public_command_name() {
 
 #[test]
 fn parses_selector_release_and_clean() {
-    let options = BuildBundleOptions::parse(vec![
-        "full".to_string(),
-        "--release".to_string(),
-        "--clean".to_string(),
-    ])
-    .unwrap();
+    let options =
+        BuildBundleOptions::parse(vec!["full".to_string(), "--release".to_string(), "--clean".to_string()]).unwrap();
 
     assert!(options.clean);
     assert!(options.release);
@@ -42,12 +38,7 @@ fn parses_selector_release_and_clean() {
 
 #[test]
 fn accepts_just_option_separator() {
-    let options = BuildBundleOptions::parse(vec![
-        "ui".to_string(),
-        "--".to_string(),
-        "--release".to_string(),
-    ])
-    .unwrap();
+    let options = BuildBundleOptions::parse(vec!["ui".to_string(), "--".to_string(), "--release".to_string()]).unwrap();
 
     assert_eq!(options.selector, "ui");
     assert!(options.release);
@@ -63,11 +54,7 @@ fn help_is_a_build_selector_not_a_positional_help_alias() {
 
 #[test]
 fn parses_target_platform() {
-    let options = BuildBundleOptions::parse(vec![
-        "ui".to_string(),
-        "--target-platform=steamos".to_string(),
-    ])
-    .unwrap();
+    let options = BuildBundleOptions::parse(vec!["ui".to_string(), "--target-platform=steamos".to_string()]).unwrap();
 
     assert_eq!(options.target_platform, Some(TargetPlatform::SteamOs));
 }
@@ -105,17 +92,13 @@ fn parses_packaging_flags() {
 fn rejects_lone_hyphen_as_an_option() {
     let err = BuildBundleOptions::parse(vec!["-".to_string()]).unwrap_err();
 
-    assert!(
-        err.contains("bundle build: unexpected argument '-'"),
-        "{err}"
-    );
+    assert!(err.contains("bundle build: unexpected argument '-'"), "{err}");
     assert!(!err.contains("Usage:"), "{err}");
 }
 
 #[test]
 fn rejects_unknown_target_platform() {
-    let err = BuildBundleOptions::parse(vec!["--target-platform".to_string(), "arch".to_string()])
-        .unwrap_err();
+    let err = BuildBundleOptions::parse(vec!["--target-platform".to_string(), "arch".to_string()]).unwrap_err();
 
     assert!(err.contains("bundle build: invalid value"), "{err}");
     assert!(err.contains("unknown target platform"), "{err}");

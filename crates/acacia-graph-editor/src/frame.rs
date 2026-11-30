@@ -2,9 +2,7 @@ use crate::session::GraphEditing;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::session_thread::SessionHandle;
 
-use crate::graph_surface::{
-    GraphMenuView, GraphPanel, GraphSurfaceState, GraphView, project_node_preview,
-};
+use crate::graph_surface::{GraphMenuView, GraphPanel, GraphSurfaceState, GraphView, project_node_preview};
 
 pub struct GraphFrame {
     pub panel: Result<Option<GraphPanel>, String>,
@@ -40,15 +38,9 @@ impl GraphSessionHandle for SessionHandle {
         self.query_services(move |services| {
             let surface = services.domain::<GraphSurfaceState>();
             let mut session = services.session().borrow_mut();
-            let previous_pan = session
-                .graphs()
-                .graph_snapshot()
-                .map(|graph| graph.view.pan);
+            let previous_pan = session.graphs().graph_snapshot().map(|graph| graph.view.pan);
             let panel = surface.project_session(&mut session).and_then(|mut panel| {
-                if panel
-                    .as_ref()
-                    .is_some_and(|panel| Some(panel.pan) != previous_pan)
-                {
+                if panel.as_ref().is_some_and(|panel| Some(panel.pan) != previous_pan) {
                     session.publish_snapshot();
                 }
                 if let (Some(panel), Some(preview), Some(snapshot)) =
@@ -56,12 +48,8 @@ impl GraphSessionHandle for SessionHandle {
                     && preview.asset == snapshot.asset_id
                     && preview.revision == snapshot.revision
                 {
-                    panel.projection = project_node_preview(
-                        &snapshot,
-                        panel.projection.origin,
-                        &preview.node,
-                        preview.position,
-                    )?;
+                    panel.projection =
+                        project_node_preview(&snapshot, panel.projection.origin, &preview.node, preview.position)?;
                 }
                 Ok(panel)
             });
@@ -69,12 +57,8 @@ impl GraphSessionHandle for SessionHandle {
                 .as_ref()
                 .and_then(|source| {
                     panel.as_ref().ok().and_then(Option::as_ref).map(|panel| {
-                        let ports: Vec<String> = panel
-                            .projection
-                            .ports
-                            .iter()
-                            .map(|port| port.id.to_string())
-                            .collect();
+                        let ports: Vec<String> =
+                            panel.projection.ports.iter().map(|port| port.id.to_string()).collect();
                         session.graphs().graph_connectable_ports(source, &ports)
                     })
                 })

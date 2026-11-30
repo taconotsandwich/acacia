@@ -3,29 +3,26 @@ use std::num::{NonZeroU32, NonZeroU64};
 
 use acacia_script_fields::field_map::SerializedTypeOwnerKind;
 use acacia_script_fields::reference_table::{
-    DetachedReferenceGraph, DetachedReferenceGraphError, DetachedReferenceGraphLimits,
-    DetachedReferenceId, MAX_REFERENCE_ID, ReferenceFieldRemapError, ReferenceFieldStorage,
-    ReferenceId, ReferenceMark, ReferenceSchema, ReferenceTableError, ReferenceTableTransaction,
-    ScriptReferenceTable,
+    DetachedReferenceGraph, DetachedReferenceGraphError, DetachedReferenceGraphLimits, DetachedReferenceId,
+    MAX_REFERENCE_ID, ReferenceFieldRemapError, ReferenceFieldStorage, ReferenceId, ReferenceMark, ReferenceSchema,
+    ReferenceTableError, ReferenceTableTransaction, ScriptReferenceTable,
 };
 use thiserror::Error;
 
 use super::script::{
-    DetachedScriptReferences, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES, ScriptFieldRecord,
-    ScriptFieldSchema, ScriptFieldStorage, ScriptRecordSchema, ScriptReferenceAttachment,
-    ScriptReplicationError,
+    DetachedScriptReferences, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES, ScriptFieldRecord, ScriptFieldSchema,
+    ScriptFieldStorage, ScriptRecordSchema, ScriptReferenceAttachment, ScriptReplicationError,
 };
 
 mod attachment;
 mod fields;
 
 use self::attachment::{
-    decode_network_reference_attachment, encode_network_reference_attachment,
-    prepare_network_reference_graph,
+    decode_network_reference_attachment, encode_network_reference_attachment, prepare_network_reference_graph,
 };
 use self::fields::{
-    collect_reference_roots, live_to_detached_mapping, reference_field_storage,
-    remap_fields_to_detached, validate_reference_fields, validate_root_occurrences,
+    collect_reference_roots, live_to_detached_mapping, reference_field_storage, remap_fields_to_detached,
+    validate_reference_fields, validate_root_occurrences,
 };
 
 pub const MAX_SCRIPT_REFERENCE_ROOT_OCCURRENCES: u32 = 262_144;
@@ -33,13 +30,12 @@ pub const MAX_SCRIPT_REFERENCE_GRAPH_NODES: u32 = 65_535;
 pub const MAX_SCRIPT_REFERENCE_GRAPH_PAYLOAD_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_NETWORK_REFERENCES_PER_ENTITY: usize = MAX_SCRIPT_REFERENCE_GRAPH_NODES as usize;
 pub const MAX_NETWORK_REFERENCE_ID: u64 = MAX_REFERENCE_ID;
-pub const SCRIPT_REFERENCE_GRAPH_LIMITS: DetachedReferenceGraphLimits =
-    DetachedReferenceGraphLimits::new(
-        MAX_SCRIPT_REFERENCE_ROOT_OCCURRENCES,
-        MAX_SCRIPT_REFERENCE_GRAPH_NODES,
-        MAX_SCRIPT_REFERENCE_GRAPH_PAYLOAD_BYTES,
-        MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES,
-    );
+pub const SCRIPT_REFERENCE_GRAPH_LIMITS: DetachedReferenceGraphLimits = DetachedReferenceGraphLimits::new(
+    MAX_SCRIPT_REFERENCE_ROOT_OCCURRENCES,
+    MAX_SCRIPT_REFERENCE_GRAPH_NODES,
+    MAX_SCRIPT_REFERENCE_GRAPH_PAYLOAD_BYTES,
+    MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES,
+);
 
 const NETWORK_REFERENCE_ATTACHMENT_MAGIC: [u8; 4] = *b"ACNA";
 const NETWORK_REFERENCE_ATTACHMENT_V1: u16 = 1;
@@ -84,13 +80,11 @@ impl NetworkReferenceMap {
     }
 
     pub fn retain_present(&mut self, table: &ScriptReferenceTable) {
-        self.entries
-            .retain(|_, local_id| table.get(*local_id).is_some());
+        self.entries.retain(|_, local_id| table.get(*local_id).is_some());
     }
 
     pub fn retain_reachable(&mut self, mark: &ReferenceMark) {
-        self.entries
-            .retain(|_, local_id| mark.is_reachable(*local_id));
+        self.entries.retain(|_, local_id| mark.is_reachable(*local_id));
     }
 }
 
@@ -154,21 +148,18 @@ fn detach_script_reference_field_parts(
 ) -> Result<(Vec<ScriptFieldRecord>, ScriptReferenceAttachment), ScriptReferenceCompositionError> {
     let validated = validate_reference_fields(script_schema, fields)?;
     let live_roots = collect_reference_roots(script_schema, reference_schema, &validated)?;
-    let (graph, source_ids) = source_table
-        .detach_reference_graph_with_sources(&live_roots, SCRIPT_REFERENCE_GRAPH_LIMITS)?;
+    let (graph, source_ids) =
+        source_table.detach_reference_graph_with_sources(&live_roots, SCRIPT_REFERENCE_GRAPH_LIMITS)?;
     let network_ids = source_ids
         .into_iter()
         .map(|source_id| {
-            network_id_for(source_id)
-                .ok_or(ScriptReferenceCompositionError::MissingNetworkReferenceId { source_id })
+            network_id_for(source_id).ok_or(ScriptReferenceCompositionError::MissingNetworkReferenceId { source_id })
         })
         .collect::<Result<Vec<_>, _>>()?;
     let mapping = live_to_detached_mapping(&live_roots, graph.roots())?;
-    let detached_fields =
-        remap_fields_to_detached(script_schema, reference_schema, &validated, &mapping)?;
+    let detached_fields = remap_fields_to_detached(script_schema, reference_schema, &validated, &mapping)?;
     let detached_validated = validate_reference_fields(script_schema, &detached_fields)?;
-    let final_ordinals =
-        collect_reference_roots(script_schema, reference_schema, &detached_validated)?;
+    let final_ordinals = collect_reference_roots(script_schema, reference_schema, &detached_validated)?;
     validate_root_occurrences(&final_ordinals, graph.roots())?;
 
     let encoded = encode_network_reference_attachment(&graph, &network_ids, reference_schema)?;
@@ -210,17 +201,10 @@ pub fn resolve_script_reference_fields_in_transaction(
 ) -> Result<Vec<ScriptFieldRecord>, ScriptReferenceCompositionError> {
     let validated = validate_reference_fields(script_schema, fields)?;
     let wire_roots = collect_reference_roots(script_schema, reference_schema, &validated)?;
-    let (graph, network_ids) =
-        decode_network_reference_attachment(attachment.bytes(), reference_schema)?;
+    let (graph, network_ids) = decode_network_reference_attachment(attachment.bytes(), reference_schema)?;
     validate_root_occurrences(&wire_roots, graph.roots())?;
 
-    let prepared_roots = prepare_network_reference_graph(
-        &graph,
-        &network_ids,
-        reference_schema,
-        transaction,
-        context,
-    )?;
+    let prepared_roots = prepare_network_reference_graph(&graph, &network_ids, reference_schema, transaction, context)?;
     if prepared_roots.len() != wire_roots.len() {
         return Err(ScriptReferenceCompositionError::RootCountMismatch {
             fields: wire_roots.len(),
@@ -231,8 +215,8 @@ pub fn resolve_script_reference_fields_in_transaction(
         .iter()
         .enumerate()
         .map(|(index, network_id)| {
-            let ordinal = u64::try_from(index + 1)
-                .map_err(|_| ScriptReferenceCompositionError::AttachmentLengthOverflow)?;
+            let ordinal =
+                u64::try_from(index + 1).map_err(|_| ScriptReferenceCompositionError::AttachmentLengthOverflow)?;
             let local_id = context.mappings.resolve(*network_id).ok_or(
                 ScriptReferenceCompositionError::MissingMappedNetworkReference {
                     network_id: *network_id,
@@ -287,9 +271,7 @@ pub enum ScriptReferenceCompositionError {
     MissingNetworkReferenceId { source_id: ReferenceId },
     #[error("network reference attachment has invalid magic")]
     InvalidAttachmentMagic,
-    #[error(
-        "network reference attachment: unsupported version {0}; expected {NETWORK_REFERENCE_ATTACHMENT_V1}"
-    )]
+    #[error("network reference attachment: unsupported version {0}; expected {NETWORK_REFERENCE_ATTACHMENT_V1}")]
     UnsupportedAttachmentVersion(u16),
     #[error("network reference attachment flags {0:#06x} are unsupported")]
     UnsupportedAttachmentFlags(u16),
@@ -311,9 +293,7 @@ pub enum ScriptReferenceCompositionError {
     NetworkReferenceLimit { limit: usize, actual: usize },
     #[error("network reference {network_id:?} has conflicting definitions in one apply")]
     ConflictingNetworkReferenceDefinition { network_id: NetworkReferenceId },
-    #[error(
-        "network reference {network_id:?} changed concrete type from {expected:#018x} to {actual:#018x}"
-    )]
+    #[error("network reference {network_id:?} changed concrete type from {expected:#018x} to {actual:#018x}")]
     NetworkReferenceTypeConflict {
         network_id: NetworkReferenceId,
         expected: u64,
@@ -329,19 +309,14 @@ pub enum ScriptReferenceCompositionError {
     #[error("reference field count mismatch: expected {expected}, got {actual}")]
     ReferenceFieldCountMismatch { expected: usize, actual: usize },
     #[error("reference field identity mismatch: expected {expected}, got {actual}")]
-    FieldIdentityMismatch {
-        expected: NonZeroU32,
-        actual: NonZeroU32,
-    },
+    FieldIdentityMismatch { expected: NonZeroU32, actual: NonZeroU32 },
     #[error("reference field {field_id} storage mismatch: expected {expected:?}, got {actual:?}")]
     FieldStorageMismatch {
         field_id: NonZeroU32,
         expected: ScriptFieldStorage,
         actual: ScriptFieldStorage,
     },
-    #[error(
-        "reference field {field_id} prediction policy mismatch: expected {expected_predict}, got {actual_predict}"
-    )]
+    #[error("reference field {field_id} prediction policy mismatch: expected {expected_predict}, got {actual_predict}")]
     FieldPolicyMismatch {
         field_id: NonZeroU32,
         expected_predict: bool,
@@ -361,14 +336,8 @@ pub enum ScriptReferenceCompositionError {
     InconsistentRootAlias,
     #[error("detached reference root ordinal {ordinal} is absent or outside the wire range")]
     DetachedRootOutOfRange { ordinal: u64 },
-    #[error(
-        "reference root ordinal {ordinal} occurs {fields} times in fields and {graph} times in the graph"
-    )]
-    RootOccurrenceMismatch {
-        ordinal: u32,
-        fields: usize,
-        graph: usize,
-    },
+    #[error("reference root ordinal {ordinal} occurs {fields} times in fields and {graph} times in the graph")]
+    RootOccurrenceMismatch { ordinal: u32, fields: usize, graph: usize },
 }
 
 #[cfg(test)]

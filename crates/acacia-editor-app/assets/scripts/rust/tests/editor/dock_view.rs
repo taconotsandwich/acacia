@@ -50,13 +50,7 @@ fn a_split_handle_takes_the_pointer_across_a_12_px_band_centred_on_its_gutter() 
     };
     assert!(!splitters.is_empty());
     for (index, splitter) in splitters.iter().enumerate() {
-        let handle = item(
-            &app,
-            entity,
-            "dock-splitters",
-            &index.to_string(),
-            "dock-splitter",
-        );
+        let handle = item(&app, entity, "dock-splitters", &index.to_string(), "dock-splitter");
         let [x, y, w, h] = rect(&app, entity, handle);
         let gutter = &splitter.rect;
         if splitter.vertical {
@@ -131,10 +125,7 @@ fn a_dragged_tab_shows_its_panel_at_the_pointer_until_the_drag_ends() {
 fn red(app: &App, entity: acacia_core::Entity, element: UiElementId) -> f32 {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    document
-        .style(document.resolve(element).unwrap())
-        .background_color
-        .r
+    document.style(document.resolve(element).unwrap()).background_color.r
 }
 
 fn set_avatar(app: &mut App, avatar: Option<DockAvatar>) {
@@ -213,12 +204,7 @@ fn a_narrow_leaf_keeps_its_active_tab_marked_while_its_titles_shrink() {
             .find(|leaf| leaf.tabs.iter().any(|tab| tab.panel_id == "log"))
             .unwrap();
         leaf.w = 75.0 * leaf.tabs.len() as f32;
-        leaf.tabs
-            .iter()
-            .find(|tab| tab.active)
-            .unwrap()
-            .panel_id
-            .clone()
+        leaf.tabs.iter().find(|tab| tab.active).unwrap().panel_id.clone()
     };
     run_until_idle(&mut app);
     let tab = item(&app, entity, "dock-tabs", &panel, "dock-tab");

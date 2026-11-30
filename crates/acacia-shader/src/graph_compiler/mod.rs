@@ -95,10 +95,7 @@ pub(crate) enum CompileError {
 ///
 /// `defines` are variant symbols (e.g. `HAS_NORMAL_MAP`) forwarded to the
 /// preprocessor so `#ifdef` blocks resolve identically to hand-written shaders.
-pub(crate) fn compile_graph(
-    graph: &GraphIR,
-    defines: &BTreeSet<String>,
-) -> Result<CompiledGraph, CompileError> {
+pub(crate) fn compile_graph(graph: &GraphIR, defines: &BTreeSet<String>) -> Result<CompiledGraph, CompileError> {
     // Structural validation first, reported as a batch (spec §7.1 stage 2).
     let structural = validate::validate_structure(graph);
     if !structural.is_empty() {
@@ -116,17 +113,10 @@ pub(crate) fn compile_graph(
     let mut warnings = Vec::new();
     for node in &graph.nodes {
         if node.id != master_id && !reachable.contains(&node.id) {
-            warnings.push(format!(
-                "dead node eliminated: {} (id {})",
-                node.kind.label(),
-                node.id
-            ));
+            warnings.push(format!("dead node eliminated: {} (id {})", node.kind.label(), node.id));
         }
     }
-    let live_order: Vec<NodeId> = order
-        .into_iter()
-        .filter(|id| reachable.contains(id))
-        .collect();
+    let live_order: Vec<NodeId> = order.into_iter().filter(|id| reachable.contains(id)).collect();
 
     let (raw_wgsl, layout, emit_warnings) = emit::emit(graph, master_id, &live_order)?;
     warnings.extend(emit_warnings);
@@ -204,12 +194,9 @@ fn common_provider() -> InMemorySourceProvider {
 /// Parse + validate WGSL with `naga`, identical to the engine's
 /// shader variant cache.
 fn validate_wgsl(wgsl: &str) -> Result<(), CompileError> {
-    let module = naga::front::wgsl::parse_str(wgsl)
-        .map_err(|e| CompileError::NagaValidation(format!("{e:?}")))?;
-    let mut validator = naga::valid::Validator::new(
-        naga::valid::ValidationFlags::all(),
-        naga::valid::Capabilities::all(),
-    );
+    let module = naga::front::wgsl::parse_str(wgsl).map_err(|e| CompileError::NagaValidation(format!("{e:?}")))?;
+    let mut validator =
+        naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all());
     validator
         .validate(&module)
         .map(|_| ())

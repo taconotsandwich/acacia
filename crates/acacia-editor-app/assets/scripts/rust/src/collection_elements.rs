@@ -1,6 +1,5 @@
 use acacia_ui_api::{
-    UiCommandId, UiCommandResultValueData, UiElementId, UiPropertyId, UiPropertyValue,
-    UiPropertyValueData,
+    UiCommandId, UiCommandResultValueData, UiElementId, UiPropertyId, UiPropertyValue, UiPropertyValueData,
 };
 use acacia_ui_script::{UiPresentationCommands, UiPresentationSnapshot};
 use std::collections::BTreeMap;
@@ -80,9 +79,7 @@ impl CollectionElements {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&str, UiElementId)> {
-        self.resolved
-            .iter()
-            .map(|(slot, element)| (slot.as_str(), *element))
+        self.resolved.iter().map(|(slot, element)| (slot.as_str(), *element))
     }
 
     pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
@@ -181,14 +178,14 @@ impl CollectionElements {
 mod tests {
     use super::*;
     use acacia_ui_api::{
-        UiLengthPercentage, UiPropertyValue, UiPropertyValueData, UiTransformList, UiTransformOp,
-        UiTransformOpData, UiTransformScale,
+        UiLengthPercentage, UiPropertyValue, UiPropertyValueData, UiTransformList, UiTransformOp, UiTransformOpData,
+        UiTransformScale,
     };
 
     fn width(percent: f32) -> UiPropertyValue {
-        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
-            UiLengthPercentage::percent(percent),
-        ))
+        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::percent(
+            percent,
+        )))
     }
 
     /// Run one update that gives every resolved element `value` as its width,
@@ -199,11 +196,7 @@ mod tests {
         value: UiPropertyValue,
     ) -> usize {
         elements.retain(commands, |_, element, commands| {
-            commands.set(
-                element,
-                acacia_ui_style::longhand_id("width").unwrap(),
-                value,
-            );
+            commands.set(element, acacia_ui_style::longhand_id("width").unwrap(), value);
             true
         });
         commands.take().0.len()
@@ -213,9 +206,7 @@ mod tests {
     fn an_unchanged_update_issues_no_style_commands() {
         let mut commands = UiPresentationCommands::new();
         let mut elements = CollectionElements::default();
-        elements
-            .resolved
-            .insert("row".into(), UiElementId::new(7, 1));
+        elements.resolved.insert("row".into(), UiElementId::new(7, 1));
         assert_eq!(update(&mut elements, &mut commands, width(40.0)), 1);
         assert_eq!(
             update(&mut elements, &mut commands, width(40.0)),
@@ -229,14 +220,10 @@ mod tests {
     fn an_element_found_again_is_sent_its_style_again() {
         let mut commands = UiPresentationCommands::new();
         let mut elements = CollectionElements::default();
-        elements
-            .resolved
-            .insert("row".into(), UiElementId::new(7, 1));
+        elements.resolved.insert("row".into(), UiElementId::new(7, 1));
         update(&mut elements, &mut commands, width(40.0));
         elements.clear(&mut commands);
-        elements
-            .resolved
-            .insert("row".into(), UiElementId::new(7, 1));
+        elements.resolved.insert("row".into(), UiElementId::new(7, 1));
         assert_eq!(update(&mut elements, &mut commands, width(40.0)), 1);
     }
 
@@ -244,18 +231,15 @@ mod tests {
     fn a_style_naming_the_arena_is_always_sent() {
         let mut commands = UiPresentationCommands::new();
         let mut elements = CollectionElements::default();
-        elements
-            .resolved
-            .insert("row".into(), UiElementId::new(7, 1));
+        elements.resolved.insert("row".into(), UiElementId::new(7, 1));
         let transform = acacia_ui_style::longhand_id("transform").unwrap();
         for _ in 0..2 {
             let value = commands.style_value(|arena| {
-                let operations = arena.push_slice(&[UiTransformOp::new(UiTransformOpData::Scale(
-                    UiTransformScale { x: 2.0, y: 2.0 },
-                ))]);
-                UiPropertyValue::new(UiPropertyValueData::TransformList(UiTransformList {
-                    operations,
-                }))
+                let operations = arena.push_slice(&[UiTransformOp::new(UiTransformOpData::Scale(UiTransformScale {
+                    x: 2.0,
+                    y: 2.0,
+                }))]);
+                UiPropertyValue::new(UiPropertyValueData::TransformList(UiTransformList { operations }))
             });
             elements.retain(&mut commands, |_, element, commands| {
                 commands.set(element, transform, value);

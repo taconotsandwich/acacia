@@ -3,9 +3,7 @@ use acacia_ecs::Name;
 use acacia_script_fields::PendingScriptFields;
 use acacia_script_rs::{ScriptCtx, Update, script};
 
-use crate::{
-    RuntimeConfig, StartupFailure, TestAppMode, TestAppOptions, project_boot::boot_project,
-};
+use crate::{RuntimeConfig, StartupFailure, TestAppMode, TestAppOptions, project_boot::boot_project};
 
 #[cfg(feature = "application")]
 struct BootService(usize);
@@ -15,15 +13,14 @@ impl acacia_ecs::Resource for BootService {}
 #[cfg(feature = "application")]
 #[crate::application::linkme::distributed_slice(crate::application::APPLICATION_PLUGINS)]
 #[linkme(crate = crate::application::linkme)]
-static BOOT_SERVICE: crate::application::ApplicationPlugin =
-    crate::application::ApplicationPlugin {
-        name: "boot-service",
-        install: |app, info| {
-            assert!(info.data_dir.is_absolute());
-            app.add_resource(BootService(0));
-            crate::NativeScriptHost::expose_resource::<BootService>(app)
-        },
-    };
+static BOOT_SERVICE: crate::application::ApplicationPlugin = crate::application::ApplicationPlugin {
+    name: "boot-service",
+    install: |app, info| {
+        assert!(info.data_dir.is_absolute());
+        app.add_resource(BootService(0));
+        crate::NativeScriptHost::expose_resource::<BootService>(app)
+    },
+};
 
 #[script]
 #[derive(Clone, Default)]
@@ -105,13 +102,8 @@ fn packed_player_hook_runs_after_binary_load_and_before_production_script_attach
             #[cfg(feature = "application")]
             assert_eq!(app.world.resource::<BootService>().0, 0);
             let entity = app.world.lookup_by_id(node_id).unwrap();
-            assert!(
-                app.world
-                    .get_component::<PendingScriptFields>(entity)
-                    .is_some()
-            );
-            app.world.get_component_mut::<Name>(entity).unwrap().0 =
-                "prepared before attach".to_owned();
+            assert!(app.world.get_component::<PendingScriptFields>(entity).is_some());
+            app.world.get_component_mut::<Name>(entity).unwrap().0 = "prepared before attach".to_owned();
             Ok(())
         })),
         Some(&options),
@@ -123,10 +115,7 @@ fn packed_player_hook_runs_after_binary_load_and_before_production_script_attach
     #[cfg(feature = "application")]
     assert_eq!(app.world.resource::<BootService>().0, 1);
     let entity = app.world.lookup_by_id(node_id).unwrap();
-    assert_eq!(
-        app.world.get_component::<Name>(entity).unwrap().0,
-        "production update"
-    );
+    assert_eq!(app.world.get_component::<Name>(entity).unwrap().0, "production update");
     app.shutdown().unwrap();
 }
 
@@ -154,20 +143,10 @@ fn packed_discovery_keeps_gameplay_scripts_pending_and_hook_failure_is_fatal() {
             Some(&options),
         );
         let entity = app.world.lookup_by_id(node_id).unwrap();
-        assert!(
-            app.world
-                .get_component::<PendingScriptFields>(entity)
-                .is_some()
-        );
+        assert!(app.world.get_component::<PendingScriptFields>(entity).is_some());
         let prepared = crate::prepare_app_for_execution(app);
         if rejected {
-            assert!(
-                prepared
-                    .err()
-                    .unwrap()
-                    .to_string()
-                    .contains("fixture mismatch")
-            );
+            assert!(prepared.err().unwrap().to_string().contains("fixture mismatch"));
         } else {
             prepared.unwrap().shutdown().unwrap();
         }

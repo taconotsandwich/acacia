@@ -58,20 +58,13 @@ fn observe_partition(frame_batches: &[u32]) -> PartitionObservation {
     );
     let entered = scope.runtime_play_mut().unwrap().enter(&authored).unwrap();
     assert_eq!(entered.frame, 0);
-    let frame_zero =
-        project_complete_node_file(&scope.runtime_play().unwrap().snapshot().unwrap()).unwrap();
+    let frame_zero = project_complete_node_file(&scope.runtime_play().unwrap().snapshot().unwrap()).unwrap();
 
     let mut final_frame = entered.frame;
     for frames in frame_batches {
-        final_frame = scope
-            .runtime_play_mut()
-            .unwrap()
-            .step(*frames)
-            .unwrap()
-            .frame;
+        final_frame = scope.runtime_play_mut().unwrap().step(*frames).unwrap().frame;
     }
-    let frame_sixty =
-        project_complete_node_file(&scope.runtime_play().unwrap().snapshot().unwrap()).unwrap();
+    let frame_sixty = project_complete_node_file(&scope.runtime_play().unwrap().snapshot().unwrap()).unwrap();
 
     let teardown = scope.teardown().unwrap();
     assert!(teardown.is_success(), "{teardown}");

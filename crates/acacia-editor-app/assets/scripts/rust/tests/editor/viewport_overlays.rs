@@ -33,14 +33,7 @@ const FILL: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
 
 /// An editor on a project whose C# editor plugin declares the stats overlay,
 /// with the plugin's extensions loaded, a world open and nothing selected.
-fn stats_editor(
-    rust: bool,
-) -> (
-    [tempfile::TempDir; 2],
-    App,
-    SessionThread,
-    acacia_core::Entity,
-) {
+fn stats_editor(rust: bool) -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core::Entity) {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -65,10 +58,7 @@ fn stats_editor(
     imports.shutdown().unwrap();
     let build = tempfile::tempdir().unwrap();
     let assembly = if rust {
-        super::rust_plugins::build(
-            project.path(),
-            include_str!("viewport_overlays/stats_overlay.rs"),
-        );
+        super::rust_plugins::build(project.path(), include_str!("viewport_overlays/stats_overlay.rs"));
         None
     } else {
         Some(build_fixture_assembly(
@@ -154,10 +144,7 @@ fn content_point(app: &App, element: &str) -> (acacia_core::Entity, [f32; 2]) {
     let (canvas, rect) = content_rect(app, "stats-apply", element);
     (
         canvas,
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ],
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0],
     )
 }
 
@@ -167,20 +154,16 @@ fn content_rect(app: &App, root: &str, element: &str) -> (acacia_core::Entity, U
         .iter()
         .find(|(_, document)| document.element_handle(root).is_some())
         .unwrap_or_else(|| panic!("no canvas presents {root}"));
-    let rect = acacia_ui_mount::presentation_element_rect(
-        &app.world,
-        document,
-        document.element_handle(element).unwrap(),
-    )
-    .unwrap();
+    let rect =
+        acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(element).unwrap())
+            .unwrap();
     (*canvas, rect)
 }
 
 fn status(app: &App, canvas: acacia_core::Entity) -> String {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
-    acacia_ui_mount::presentation_text(document, document.element_handle("stats-status").unwrap())
-        .unwrap()
+    acacia_ui_mount::presentation_text(document, document.element_handle("stats-status").unwrap()).unwrap()
 }
 
 fn active_tool(thread: &SessionThread) -> ToolId {
@@ -197,9 +180,7 @@ fn checked_in_menu(app: &App) -> Option<bool> {
     window.entries.iter().find_map(|entry| match entry {
         WindowMenuEntry::Menu(overlays) if overlays.id == "menu-overlays" => {
             overlays.entries.iter().find_map(|entry| match entry {
-                WindowMenuEntry::Item(item) if item.id == format!("overlay:{STATS}") => {
-                    item.checked
-                }
+                WindowMenuEntry::Item(item) if item.id == format!("overlay:{STATS}") => item.checked,
                 _ => None,
             })
         }
@@ -224,12 +205,7 @@ fn rust_overlay_shows_in_the_viewport_and_handles_actions() {
 fn overlay_behavior(rust: bool) {
     let _turn = managed_session_turn();
     let (_dirs, mut app, thread, entity) = stats_editor(rust);
-    let overlays = app
-        .world
-        .resource::<EditorAuthoring>()
-        .declarations
-        .overlays
-        .clone();
+    let overlays = app.world.resource::<EditorAuthoring>().declarations.overlays.clone();
     let stats = overlays
         .iter()
         .find(|overlay| overlay.id == STATS)
@@ -256,12 +232,8 @@ fn overlay_behavior(rust: bool) {
     let world = {
         let store = app.world.resource::<UiDocumentStore>();
         let shell = store.get(entity).unwrap();
-        acacia_ui_mount::presentation_element_rect(
-            &app.world,
-            shell,
-            shell.element_handle("world-input").unwrap(),
-        )
-        .unwrap()
+        acacia_ui_mount::presentation_element_rect(&app.world, shell, shell.element_handle("world-input").unwrap())
+            .unwrap()
     };
     assert!(
         content.x >= world.x
@@ -302,11 +274,11 @@ fn overlay_behavior(rust: bool) {
         "a hidden panel keeps its retained document"
     );
 
-    assert!(app.world.resource_mut::<WindowMenus>().activate(
-        PRIMARY_WINDOW_ID,
-        &format!("overlay:{STATS}"),
-        false
-    ));
+    assert!(
+        app.world
+            .resource_mut::<WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, &format!("overlay:{STATS}"), false)
+    );
     run_until_idle(&mut app);
     carry_declarations(&mut app, &thread);
     assert!(!panel(&app, entity).0, "Window > Overlays hides it");
@@ -366,12 +338,7 @@ fn fills(app: &App, color: [f32; 4]) -> Vec<Fill> {
                             .expect("the overlay content is drawn flat")
                     }),
                     clip: list.clips.rect(batch.clip),
-                    rect: [
-                        rect.position[0],
-                        rect.position[1],
-                        rect.size[0],
-                        rect.size[1],
-                    ],
+                    rect: [rect.position[0], rect.position[1], rect.size[0], rect.size[1]],
                 })
         })
         .collect()
@@ -398,10 +365,7 @@ fn rust_overlay_panel_content_draws_inside_its_box() {
 fn overlay_paint(rust: bool) {
     let _turn = managed_session_turn();
     let (_dirs, mut app, thread, entity) = stats_editor(rust);
-    assert!(
-        fills(&app, FILL).is_empty(),
-        "a hidden panel draws none of its content"
-    );
+    assert!(fills(&app, FILL).is_empty(), "a hidden panel draws none of its content");
     change(&mut app, &thread, |session| session.create_node());
     let (shown, content) = panel(&app, entity);
     assert!(shown);

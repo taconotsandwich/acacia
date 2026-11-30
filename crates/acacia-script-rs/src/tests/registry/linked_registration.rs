@@ -34,10 +34,7 @@ fn assert_same_scripts(left: &NativeScriptRegistry, right: &NativeScriptRegistry
         assert_eq!(entry.execution_order(), other.execution_order(), "{name}");
         assert_eq!(entry.size(), other.size(), "{name}");
         assert_eq!(entry.align(), other.align(), "{name}");
-        assert!(
-            fn_addr_eq(entry.construct(), other.construct()),
-            "{name} construct"
-        );
+        assert!(fn_addr_eq(entry.construct(), other.construct()), "{name} construct");
         assert!(
             fn_addr_eq(entry.register_column(), other.register_column()),
             "{name} column"
@@ -47,10 +44,7 @@ fn assert_same_scripts(left: &NativeScriptRegistry, right: &NativeScriptRegistry
             "{name} deserialize"
         );
         for cb in Callback::ALL {
-            assert!(
-                same_slot(entry.callback(cb), other.callback(cb)),
-                "{name} {cb:?}"
-            );
+            assert!(same_slot(entry.callback(cb), other.callback(cb)), "{name} {cb:?}");
         }
         assert_eq!(entry.component_reads(), other.component_reads(), "{name}");
         assert_eq!(entry.component_writes(), other.component_writes(), "{name}");
@@ -95,8 +89,7 @@ fn the_combined_entry_point_stages_exactly_as_the_script_path_does() {
 
     let mut via_combined = NativeScriptRegistry::new();
     let mut unused_data = NativeDataRegistry::new();
-    register_native_records(&mut via_combined, &mut unused_data, &records, &[], None)
-        .expect("combined registration");
+    register_native_records(&mut via_combined, &mut unused_data, &records, &[], None).expect("combined registration");
 
     let mut via_records = NativeScriptRegistry::new();
     via_records
@@ -115,9 +108,7 @@ fn a_foreign_claim_stops_a_record_run_before_it_stages() {
     foreign.claim_csharp("test_game::Mover");
 
     let mut via_register = NativeScriptRegistry::new();
-    let register_error = via_register
-        .register_records(&records, Some(&foreign))
-        .unwrap_err();
+    let register_error = via_register.register_records(&records, Some(&foreign)).unwrap_err();
 
     let via_records = NativeScriptRegistry::new();
     // `unwrap_err` would want the staged table to be `Debug`, which an entry
@@ -126,10 +117,7 @@ fn a_foreign_claim_stops_a_record_run_before_it_stages() {
         panic!("the foreign claim should stop the record run");
     };
 
-    assert!(matches!(
-        records_error,
-        RegistryError::ForeignCollision { .. }
-    ));
+    assert!(matches!(records_error, RegistryError::ForeignCollision { .. }));
     assert_eq!(register_error, records_error);
     assert!(via_register.is_empty());
     assert!(via_records.is_empty());

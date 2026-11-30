@@ -1,9 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use acacia_import::{
-    ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase,
-    ProjectImportService,
-};
+use acacia_import::{ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase, ProjectImportService};
 
 use super::publication::{PublicationCounts, PublicationProjection};
 use crate::{ObservationUnit, ObservationValue, ScenarioExecutionId};
@@ -24,16 +21,14 @@ pub(super) enum RejectedImportCase {
 
 impl RejectedImportCase {
     pub(super) fn from_execution(execution: &ScenarioExecutionId) -> Result<Self, String> {
-        let case = execution.case_id().ok_or_else(|| {
-            format!("reviewed rejected-import execution `{execution}` has no Outline case identity")
-        })?;
+        let case = execution
+            .case_id()
+            .ok_or_else(|| format!("reviewed rejected-import execution `{execution}` has no Outline case identity"))?;
         match case.as_str() {
             "unsupported-extension" => Ok(Self::UnsupportedExtension),
             "malformed-gltf" => Ok(Self::MalformedGltf),
             "missing-dependency" => Ok(Self::MissingDependency),
-            other => Err(format!(
-                "reviewed rejected-import binding does not own case `{other}`"
-            )),
+            other => Err(format!("reviewed rejected-import binding does not own case `{other}`")),
         }
     }
 
@@ -143,10 +138,7 @@ struct FailureProjection {
     importer: Option<String>,
 }
 
-pub(super) fn prepare(
-    project: &Path,
-    source: PathBuf,
-) -> Result<RejectedImportPreparation, String> {
+pub(super) fn prepare(project: &Path, source: PathBuf) -> Result<RejectedImportPreparation, String> {
     Ok(RejectedImportPreparation {
         source,
         before: PublicationProjection::capture(project)?,
@@ -213,17 +205,10 @@ impl RejectedImportObservation {
             ));
         }
         let value = match self.failure.as_ref() {
-            Some(failure)
-                if failure.phase == self.case.phase() && failure.kind == self.case.kind() =>
-            {
+            Some(failure) if failure.phase == self.case.phase() && failure.kind == self.case.kind() => {
                 FAILURE_CASE_MAP.to_owned()
             }
-            Some(failure) => format!(
-                "{}=>{:?}/{:?}",
-                self.case.case_id(),
-                failure.phase,
-                failure.kind
-            ),
+            Some(failure) => format!("{}=>{:?}/{:?}", self.case.case_id(), failure.phase, failure.kind),
             None => format!("{}=>import-succeeded", self.case.case_id()),
         };
         Ok(("failure.case-map", ObservationValue::Text(value)))
@@ -279,10 +264,7 @@ impl RejectedImportObservation {
             count("publication.registry-count", self.counts.registry),
             count("publication.manifest-count", self.counts.manifest),
             count("publication.object-count", self.counts.objects),
-            count(
-                "publication.imported-source-count",
-                self.counts.imported_sources,
-            ),
+            count("publication.imported-source-count", self.counts.imported_sources),
             count("publication.dependency-count", self.counts.dependencies),
             count("publication.staging-count", self.counts.staging),
         ])

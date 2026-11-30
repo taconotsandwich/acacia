@@ -12,13 +12,7 @@ fn node_name(thread: &SessionThread, id: &str) -> String {
     node.name.clone()
 }
 
-fn press(
-    app: &mut App,
-    thread: &SessionThread,
-    entity: acacia_core::Entity,
-    key: &str,
-    local: &str,
-) {
+fn press(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity, key: &str, local: &str) {
     let row = field_focus::row(thread, key);
     let control = fields::element(app, entity, &row, local);
     click_at(app, hierarchy::center(app, entity, control));
@@ -31,21 +25,9 @@ fn a_press_on_a_checkbox_commits_the_field_being_typed_in() {
     field_focus::retype(&mut app, "5");
     let flag = field_focus::row(&thread, "flag").value;
     press(&mut app, &thread, entity, "flag", "field-toggle");
-    assert_eq!(
-        field_focus::row(&thread, "after").value,
-        "5",
-        "the press commits"
-    );
-    assert_ne!(
-        field_focus::row(&thread, "flag").value,
-        flag,
-        "the checkbox toggles"
-    );
-    assert_eq!(
-        press_focus::focused(&app),
-        Some(field),
-        "the checkbox takes no focus"
-    );
+    assert_eq!(field_focus::row(&thread, "after").value, "5", "the press commits");
+    assert_ne!(field_focus::row(&thread, "flag").value, flag, "the checkbox toggles");
+    assert_eq!(press_focus::focused(&app), Some(field), "the checkbox takes no focus");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -56,11 +38,7 @@ fn a_press_on_a_dropdown_commits_the_field_being_typed_in() {
     field_focus::click_field(&mut app, &thread, entity, "before", "field-value");
     field_focus::retype(&mut app, "7");
     press(&mut app, &thread, entity, "mode", "field-picker");
-    assert_eq!(
-        field_focus::row(&thread, "before").value,
-        "7",
-        "the press commits"
-    );
+    assert_eq!(field_focus::row(&thread, "before").value, "7", "the press commits");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -78,11 +56,7 @@ fn a_press_on_a_hierarchy_row_commits_the_name_being_typed() {
     click_at(&mut app, point);
     let snapshot = thread.handle().read().snapshot;
     assert_eq!(snapshot.selected_node_ids, vec![first], "the row selects");
-    assert_eq!(
-        node_name(&thread, &second),
-        "Renamed",
-        "the press commits first"
-    );
+    assert_eq!(node_name(&thread, &second), "Renamed", "the press commits first");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -104,15 +78,8 @@ fn a_press_on_the_inspector_lock_commits_the_name_being_typed() {
     field_focus::retype(&mut app, "Locked");
     let lock = menus::point(&app, entity, "inspector-lock", None);
     click_at(&mut app, lock);
-    assert!(
-        thread.handle().read().snapshot.inspector_locked,
-        "the lock toggles"
-    );
-    assert_eq!(
-        node_name(&thread, &node),
-        "Locked",
-        "the press commits first"
-    );
+    assert!(thread.handle().read().snapshot.inspector_locked, "the lock toggles");
+    assert_eq!(node_name(&thread, &node), "Locked", "the press commits first");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

@@ -50,9 +50,7 @@ fn silence(data: &mut cpal::Data) {
         SampleFormat::U64 => fill!(u64),
         SampleFormat::F32 => fill!(f32),
         SampleFormat::F64 => fill!(f64),
-        SampleFormat::DsdU8 | SampleFormat::DsdU16 | SampleFormat::DsdU32 => {
-            data.bytes_mut().fill(0x69)
-        }
+        SampleFormat::DsdU8 | SampleFormat::DsdU16 | SampleFormat::DsdU32 => data.bytes_mut().fill(0x69),
         _ => data.bytes_mut().fill(0),
     }
 }

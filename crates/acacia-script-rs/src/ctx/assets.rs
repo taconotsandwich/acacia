@@ -62,9 +62,8 @@ impl acacia_core::Asset for NodeAsset {
 use acacia_loader::HandleState;
 #[cfg(feature = "assets")]
 use acacia_scripting_core::assets::{
-    AssetOpError, add_asset_ref, asset_path, binary_asset, handle_error_message, handle_progress,
-    handle_state, load_by_id, load_by_key, raw_bytes, release_asset_handle, text_asset,
-    type_name_for_id, with_loaded_asset,
+    AssetOpError, add_asset_ref, asset_path, binary_asset, handle_error_message, handle_progress, handle_state,
+    load_by_id, load_by_key, raw_bytes, release_asset_handle, text_asset, type_name_for_id, with_loaded_asset,
 };
 
 mod ctx_api;
@@ -157,9 +156,7 @@ fn flatten(error: AssetOpError) -> AssetError {
         | AssetOpError::InvalidDependentIndex
         | AssetOpError::InvalidGroupErrorIndex => AssetError::InvalidHandle,
         AssetOpError::HandleReleased => AssetError::HandleReleased,
-        AssetOpError::AssetIdNotFound(_) | AssetOpError::AssetKeyNotFound(_) => {
-            AssetError::AssetIdNotFound
-        }
+        AssetOpError::AssetIdNotFound(_) | AssetOpError::AssetKeyNotFound(_) => AssetError::AssetIdNotFound,
         AssetOpError::NotLoaded(_) => AssetError::NotLoaded,
         AssetOpError::Load(_) => AssetError::LoadFailed,
     }
@@ -373,12 +370,7 @@ impl AssetSeam {
     }
 
     /// Replace `out` with the catalog type name recorded for `id`.
-    pub fn type_name(
-        &self,
-        world: &World,
-        id: AssetId,
-        out: &mut String,
-    ) -> Result<(), AssetError> {
+    pub fn type_name(&self, world: &World, id: AssetId, out: &mut String) -> Result<(), AssetError> {
         (self.type_name)(world, id, out)
     }
 
@@ -389,12 +381,7 @@ impl AssetSeam {
 
     /// Replace `out` with the bytes `id` is stored as, read from its provider
     /// without a load or a handle.
-    pub fn raw_bytes(
-        &self,
-        world: &World,
-        id: AssetId,
-        out: &mut Vec<u8>,
-    ) -> Result<(), AssetError> {
+    pub fn raw_bytes(&self, world: &World, id: AssetId, out: &mut Vec<u8>) -> Result<(), AssetError> {
         (self.raw_bytes)(world, id, out)
     }
 }
@@ -422,11 +409,7 @@ impl super::ScriptCtx<'_> {
     /// Until then the returned root is pending: commands aimed at it queue
     /// behind the spawn, and reads see it unspawned, with no components or
     /// children.
-    pub fn spawn_node(
-        &mut self,
-        asset: &AssetHandle<NodeAsset>,
-        options: SpawnOptions,
-    ) -> Result<Entity, StatusCode> {
+    pub fn spawn_node(&mut self, asset: &AssetHandle<NodeAsset>, options: SpawnOptions) -> Result<Entity, StatusCode> {
         if let Some(view) = self.declared_view() {
             view.structural_violation("spawn_node", super::INSTANTIATE_GUIDANCE);
         }

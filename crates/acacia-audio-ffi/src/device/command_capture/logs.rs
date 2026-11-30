@@ -50,10 +50,7 @@ pub unsafe extern "C" fn acacia_audio_command_log_import(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_log_size(handle: u64, out: Out<'_, u64>) -> StatusCode {
-    value::write(
-        out,
-        get(&LOGS, handle).map(|bytes| bytes.as_slice().len() as u64),
-    )
+    value::write(out, get(&LOGS, handle).map(|bytes| bytes.as_slice().len() as u64))
 }
 
 /// Reads up to capacity bytes from an immutable owned log. Offset equal to the

@@ -80,16 +80,10 @@ impl NavMeshQuery3D {
     /// Jump=2.0; everything else 1.0).
     pub fn new(navmesh: Arc<NavMesh3D>) -> Self {
         let mut area_costs = [1.0; MAX_AREAS];
-        area_costs[acacia_navigation::area::AREA_WALKABLE as usize] =
-            acacia_navigation::area::COST_WALKABLE;
-        area_costs[acacia_navigation::area::AREA_NOT_WALKABLE as usize] =
-            acacia_navigation::area::COST_NOT_WALKABLE;
-        area_costs[acacia_navigation::area::AREA_JUMP as usize] =
-            acacia_navigation::area::COST_JUMP;
-        Self {
-            navmesh,
-            area_costs,
-        }
+        area_costs[acacia_navigation::area::AREA_WALKABLE as usize] = acacia_navigation::area::COST_WALKABLE;
+        area_costs[acacia_navigation::area::AREA_NOT_WALKABLE as usize] = acacia_navigation::area::COST_NOT_WALKABLE;
+        area_costs[acacia_navigation::area::AREA_JUMP as usize] = acacia_navigation::area::COST_JUMP;
+        Self { navmesh, area_costs }
     }
 
     /// Set the traversal cost for an area. Cost of 0.0 makes the area
@@ -104,11 +98,7 @@ impl NavMeshQuery3D {
     /// Return the current cost for the given area.
     pub fn area_cost(&self, area: u8) -> f32 {
         let idx = area as usize;
-        if idx < MAX_AREAS {
-            self.area_costs[idx]
-        } else {
-            0.0
-        }
+        if idx < MAX_AREAS { self.area_costs[idx] } else { 0.0 }
     }
 
     /// Access the underlying baked navmesh.
@@ -222,8 +212,7 @@ impl NavMeshQuery3D {
                 };
             }
             // Otherwise find the edge the ray exits through.
-            let exit =
-                polygon_ray_exit(&polygons[current_poly as usize], vertices, current_pos, end);
+            let exit = polygon_ray_exit(&polygons[current_poly as usize], vertices, current_pos, end);
             match exit {
                 Some(exit) => {
                     current_pos = exit.point;
@@ -466,8 +455,7 @@ fn point_in_polygon_xz_raw(verts: &[Vec3], p: (f32, f32)) -> bool {
         let zi = verts[i].z;
         let xj = verts[j].x;
         let zj = verts[j].z;
-        let intersects =
-            ((zi > pz) != (zj > pz)) && (px < (xj - xi) * (pz - zi) / (zj - zi + 1e-30) + xi);
+        let intersects = ((zi > pz) != (zj > pz)) && (px < (xj - xi) * (pz - zi) / (zj - zi + 1e-30) + xi);
         if intersects {
             inside = !inside;
         }
@@ -501,12 +489,7 @@ fn vec2_distance(a: Vec3, b: Vec3) -> f32 {
 /// Compute where the ray `start -> end` exits the polygon (in XZ). Returns the
 /// exit point, the neighbor polygon across that edge, and the outward normal
 /// of the edge (used as the raycast hit normal when the ray leaves the mesh).
-fn polygon_ray_exit(
-    poly: &NavMeshPolygon3D,
-    vertices: &[Vec3],
-    start: Vec3,
-    end: Vec3,
-) -> Option<EdgeExit> {
+fn polygon_ray_exit(poly: &NavMeshPolygon3D, vertices: &[Vec3], start: Vec3, end: Vec3) -> Option<EdgeExit> {
     let verts = active_vertices(poly, vertices);
     let count = verts.len();
     if count < 3 {

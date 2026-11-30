@@ -25,20 +25,8 @@ fn compilation_is_pending_until_worker_finishes_and_waiters_share_the_result() {
 fn failure_and_panics_wake_waiters_and_leave_worker_usable() {
     let failed = Arc::new(Compilation::<u32>::new());
     failed.enqueue(|| Err(GpuError::Command("bad shader".into())));
-    assert!(
-        failed
-            .get(true)
-            .unwrap_err()
-            .to_string()
-            .contains("bad shader")
-    );
-    assert!(
-        failed
-            .get(false)
-            .unwrap_err()
-            .to_string()
-            .contains("bad shader")
-    );
+    assert!(failed.get(true).unwrap_err().to_string().contains("bad shader"));
+    assert!(failed.get(false).unwrap_err().to_string().contains("bad shader"));
     let panicked = Arc::new(Compilation::<u32>::new());
     let core = Arc::new(Mutex::new(crate::pipeline_cache::Core::default()));
     core.lock().unwrap().statistics.queued = 1;
@@ -47,13 +35,7 @@ fn failure_and_panics_wake_waiters_and_leave_worker_usable() {
         let _timing = crate::pipeline_cache::CompileTiming::new(weak, true);
         panic!("driver panic")
     });
-    assert!(
-        panicked
-            .get(true)
-            .unwrap_err()
-            .to_string()
-            .contains("panicked")
-    );
+    assert!(panicked.get(true).unwrap_err().to_string().contains("panicked"));
     assert_eq!(
         core.lock().unwrap().statistics.queued,
         0,

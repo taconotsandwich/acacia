@@ -12,8 +12,7 @@ fn producer_capture_hosts_exact_files_and_detects_source_mutation() {
     let package = package.canonicalize().unwrap();
     let executable = executable.canonicalize().unwrap();
 
-    let artifacts =
-        TargetRuntimeArtifacts::capture_and_host(&workspace, &package, &executable).unwrap();
+    let artifacts = TargetRuntimeArtifacts::capture_and_host(&workspace, &package, &executable).unwrap();
     artifacts.validate_unchanged().unwrap();
     assert_eq!(
         artifacts.package_input().unwrap().identity,

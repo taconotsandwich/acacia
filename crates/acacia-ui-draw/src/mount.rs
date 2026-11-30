@@ -134,11 +134,7 @@ pub(super) fn paint_canvas(
             continue;
         };
         let layer = mounts.layer();
-        if let Some(layers) = mounted
-            .mount
-            .as_mut()
-            .and_then(|mount| mount.layers.as_mut())
-        {
+        if let Some(layers) = mounted.mount.as_mut().and_then(|mount| mount.layers.as_mut()) {
             layers.popups = layer;
         }
         let scope = builder.enter_mount(base);
@@ -237,14 +233,12 @@ pub(super) fn paint_at(
         let content = content_rect(layout_tree, taffy_node, coordinates.border_box);
         // The box is stated in the element's own space and the clip in the
         // canvas, the way the element's own overflow clip is.
-        builder.push_clip(coordinates.transform.map_rect([
-            content.x,
-            content.y,
-            content.width,
-            content.height,
-        ]));
-        let scope = builder
-            .enter_mount(Transform::translation(content.x, content.y).then(coordinates.transform));
+        builder.push_clip(
+            coordinates
+                .transform
+                .map_rect([content.x, content.y, content.width, content.height]),
+        );
+        let scope = builder.enter_mount(Transform::translation(content.x, content.y).then(coordinates.transform));
         if let Some(base) = builder.base() {
             mounts.drawn.push((index, base));
         }

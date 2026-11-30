@@ -52,17 +52,14 @@ impl InputConfig {
         let fields: ProjectInput = acacia_binary::from_value(Value::Table(input))?;
         let mut schemes = Vec::new();
         if let Some(value) = fields.schemes {
-            let table = value.as_table().ok_or_else(|| {
-                InputConfigError::InvalidSchemes("input.schemes must be a table".into())
-            })?;
-            let order =
-                acacia_app::settings::settings_table_key_order(&root, &["input", "schemes"])
-                    .map_err(InputConfigError::InvalidSchemes)?;
+            let table = value
+                .as_table()
+                .ok_or_else(|| InputConfigError::InvalidSchemes("input.schemes must be a table".into()))?;
+            let order = acacia_app::settings::settings_table_key_order(&root, &["input", "schemes"])
+                .map_err(InputConfigError::InvalidSchemes)?;
             for name in order {
                 let scheme: ProjectScheme = acacia_binary::from_value(table[&name].clone())?;
-                if name.trim().is_empty()
-                    || scheme.requires.iter().any(|name| name.trim().is_empty())
-                {
+                if name.trim().is_empty() || scheme.requires.iter().any(|name| name.trim().is_empty()) {
                     return Err(InputConfigError::InvalidSchemes(
                         "scheme and required layout names cannot be empty".into(),
                     ));

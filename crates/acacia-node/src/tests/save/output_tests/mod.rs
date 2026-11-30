@@ -83,8 +83,7 @@ fn atomic_write_no_partial_file() {
     // The target file must exist and contain valid TOML.
     assert!(target.exists(), "target file {target:?} must exist");
     let content = fs::read_to_string(&target).expect("target file must be readable");
-    let parsed: NodeFile =
-        toml::from_str(&content).expect("target file content must be valid TOML");
+    let parsed: NodeFile = toml::from_str(&content).expect("target file content must be valid TOML");
     assert_eq!(parsed.header.name, "AtomicWrite");
 
     let _ = fs::remove_file(&target);
@@ -103,20 +102,10 @@ fn binary_header_snapshot() {
     let registry = NodeComponentRegistry::new();
 
     let entity = spawn_3d(&mut world, LocalTransform3D::default());
-    world.assign_specific_id(
-        entity,
-        Uuid::parse_str("aaaaaaaa-0000-0000-0000-000000000001").unwrap(),
-    );
+    world.assign_specific_id(entity, Uuid::parse_str("aaaaaaaa-0000-0000-0000-000000000001").unwrap());
 
     let fixed_tree_id = Uuid::parse_str("bbbbbbbb-0000-0000-0000-000000000000").unwrap();
-    let tree = save_node(
-        &world,
-        &registry,
-        fixed_tree_id,
-        "HeaderSnapshot",
-        &[entity],
-    )
-    .unwrap();
+    let tree = save_node(&world, &registry, fixed_tree_id, "HeaderSnapshot", &[entity]).unwrap();
     let toml_str = to_toml_string(&tree).unwrap();
 
     let bytes = toml_str.as_bytes();
@@ -248,10 +237,7 @@ fn save_dimensional_nodes_round_trip() {
     crate::plugin::register_node_runtime_components(&mut reload_3d);
     crate::load::load_node(&mut reload_3d, &registry, &toml3).unwrap();
     let r3 = reload_3d.lookup_by_id(id3).unwrap();
-    assert_eq!(
-        crate::plugin::node_dimension(&reload_3d, r3),
-        Some(NodeDimension::D3)
-    );
+    assert_eq!(crate::plugin::node_dimension(&reload_3d, r3), Some(NodeDimension::D3));
     assert!(reload_3d.get_component::<LocalTransform3D>(r3).is_some());
     assert!(reload_3d.get_component::<LocalTransform2D>(r3).is_none());
 
@@ -272,10 +258,7 @@ fn save_dimensional_nodes_round_trip() {
     crate::plugin::register_node_runtime_components(&mut reload_2d);
     crate::load::load_node(&mut reload_2d, &registry, &toml2).unwrap();
     let r2 = reload_2d.lookup_by_id(id2).unwrap();
-    assert_eq!(
-        crate::plugin::node_dimension(&reload_2d, r2),
-        Some(NodeDimension::D2)
-    );
+    assert_eq!(crate::plugin::node_dimension(&reload_2d, r2), Some(NodeDimension::D2));
     assert!(reload_2d.get_component::<LocalTransform2D>(r2).is_some());
     assert!(reload_2d.get_component::<LocalTransform3D>(r2).is_none());
 }
@@ -309,10 +292,7 @@ scale = [1.0, 1.0, 1.0]
     crate::load::load_node(&mut world, &registry, toml).unwrap();
     let node_id = Uuid::parse_str("00000000-0000-0000-0000-0000000000bb").unwrap();
     let entity = world.lookup_by_id(node_id).unwrap();
-    assert_eq!(
-        crate::plugin::node_dimension(&world, entity),
-        Some(NodeDimension::D3)
-    );
+    assert_eq!(crate::plugin::node_dimension(&world, entity), Some(NodeDimension::D3));
 
     let resaved = save_node(&world, &registry, Uuid::new_v4(), "StrictFile", &[entity]).unwrap();
     assert_eq!(resaved.header.format_version, 1);

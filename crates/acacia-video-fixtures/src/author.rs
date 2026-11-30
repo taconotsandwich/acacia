@@ -43,10 +43,7 @@ pub(super) struct AbsentAuthorFixture {
 }
 
 /// Generate every author-media specification without substituting codecs.
-pub(super) fn generate_all(
-    output: &Path,
-    specs: Vec<AuthorMediaSpec>,
-) -> Result<GeneratedAuthorMedia, String> {
+pub(super) fn generate_all(output: &Path, specs: Vec<AuthorMediaSpec>) -> Result<GeneratedAuthorMedia, String> {
     fs::create_dir_all(output.join("author")).map_err(|error| {
         format!(
             "create author fixture directory {}: {error}",
@@ -86,8 +83,8 @@ pub(super) fn generate_all(
                 stderr.trim()
             ));
         }
-        let metadata = fs::metadata(&path)
-            .map_err(|error| format!("read generated {} metadata: {error}", path.display()))?;
+        let metadata =
+            fs::metadata(&path).map_err(|error| format!("read generated {} metadata: {error}", path.display()))?;
         if metadata.len() == 0 {
             return Err(format!("ffmpeg generated an empty {}", path.display()));
         }
@@ -231,18 +228,13 @@ fn arguments(kind: AuthorMediaKind, output: &Path) -> Vec<String> {
         }
         AuthorMediaKind::AnimatedGif => {
             add_video_input(&mut arguments, "testsrc2=size=64x64:rate=5:duration=0.6");
-            extend(
-                &mut arguments,
-                &["-map", "0:v:0", "-c:v", "gif", "-an", "-f", "gif"],
-            );
+            extend(&mut arguments, &["-map", "0:v:0", "-c:v", "gif", "-an", "-f", "gif"]);
         }
         AuthorMediaKind::AudioOnlyWebM => {
             add_audio_input(&mut arguments);
             extend(
                 &mut arguments,
-                &[
-                    "-map", "0:a:0", "-c:a", "libopus", "-b:a", "64k", "-vn", "-f", "webm",
-                ],
+                &["-map", "0:a:0", "-c:a", "libopus", "-b:a", "64k", "-vn", "-f", "webm"],
             );
         }
         AuthorMediaKind::TenBitAv1WebM => {
@@ -301,9 +293,6 @@ fn remove_if_present(path: &Path) -> Result<(), String> {
     match fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!(
-            "remove unavailable author fixture {}: {error}",
-            path.display()
-        )),
+        Err(error) => Err(format!("remove unavailable author fixture {}: {error}", path.display())),
     }
 }

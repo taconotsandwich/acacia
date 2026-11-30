@@ -9,8 +9,8 @@ use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults,
-    flush_non_finite, input_samples, snapshot,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults, flush_non_finite,
+    input_samples, snapshot,
 };
 
 mod state;
@@ -48,11 +48,7 @@ impl ConvolutionReverb {
         DspParam::new("gain_db", -80.0, 24.0, 0.0),
     ];
 
-    pub fn new(
-        max_frames: usize,
-        channels: usize,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub fn new(max_frames: usize, channels: usize, memory: &AudioMemory) -> Result<Self, AudioError> {
         let invalid_capacity = || AudioError::InvalidParameter {
             name: "convolution storage",
             reason: "capacity exceeds the addressable range",
@@ -68,9 +64,7 @@ impl ConvolutionReverb {
         } else {
             0
         };
-        let window_samples = channels
-            .checked_mul(fft_size)
-            .ok_or_else(invalid_capacity)?;
+        let window_samples = channels.checked_mul(fft_size).ok_or_else(invalid_capacity)?;
         let fft_storage = memory.reserve(
             acacia_audio_core::AudioMemoryCategory::Dsp,
             acacia_audio_core::memory::fft::plan_storage_bytes(fft_size, 2)? as u64,
@@ -108,11 +102,7 @@ impl ConvolutionReverb {
         Ok(effect)
     }
 
-    pub fn set_impulse_response(
-        &mut self,
-        impulse_response: &[f32],
-        channels: usize,
-    ) -> Result<(), AudioError> {
+    pub fn set_impulse_response(&mut self, impulse_response: &[f32], channels: usize) -> Result<(), AudioError> {
         self.validate_impulse_response(impulse_response, channels)?;
         let ir_frames = impulse_response.len() / channels;
         let partition_count = ir_frames.div_ceil(self.partition_size);
@@ -126,13 +116,8 @@ impl ConvolutionReverb {
                     reason: "capacity exceeds the addressable range",
                 })
         };
-        let mut ir_partitions =
-            DspBuffer::filled(storage_len(channels)?, Complex::default(), &self.memory)?;
-        let input_fdl = DspBuffer::filled(
-            storage_len(self.channels)?,
-            Complex::default(),
-            &self.memory,
-        )?;
+        let mut ir_partitions = DspBuffer::filled(storage_len(channels)?, Complex::default(), &self.memory)?;
+        let input_fdl = DspBuffer::filled(storage_len(self.channels)?, Complex::default(), &self.memory)?;
 
         for ir_channel in 0..channels {
             for partition in 0..partition_count {
@@ -159,11 +144,7 @@ impl ConvolutionReverb {
         Ok(())
     }
 
-    fn validate_impulse_response(
-        &self,
-        impulse_response: &[f32],
-        channels: usize,
-    ) -> Result<(), AudioError> {
+    fn validate_impulse_response(&self, impulse_response: &[f32], channels: usize) -> Result<(), AudioError> {
         if self.channels == 0 {
             return Err(invalid_ir("convolution effects require 1..=64 channels"));
         }
@@ -190,9 +171,7 @@ impl ConvolutionReverb {
             )));
         }
         if impulse_response.iter().any(|sample| !sample.is_finite()) {
-            return Err(invalid_ir(
-                "the impulse response contains a non-finite sample",
-            ));
+            return Err(invalid_ir("the impulse response contains a non-finite sample"));
         }
         Ok(())
     }
@@ -201,13 +180,7 @@ impl ConvolutionReverb {
         self.gain = db_to_gain(self.values[Self::GAIN_DB]);
     }
 
-    fn process_segment(
-        &mut self,
-        samples: &mut [f32],
-        channels: usize,
-        frame_offset: usize,
-        frames: usize,
-    ) {
+    fn process_segment(&mut self, samples: &mut [f32], channels: usize, frame_offset: usize, frames: usize) {
         for channel in 0..channels {
             self.copy_segment_to_window(samples, channels, frame_offset, frames, channel);
             self.transform_current_window(channel);
@@ -297,10 +270,7 @@ impl ConvolutionReverb {
 }
 
 fn invalid_ir(message: impl Into<String>) -> AudioError {
-    AudioError::Decode(format!(
-        "invalid convolution impulse response: {}",
-        message.into()
-    ))
+    AudioError::Decode(format!("invalid convolution impulse response: {}", message.into()))
 }
 
 impl DspEffect for ConvolutionReverb {

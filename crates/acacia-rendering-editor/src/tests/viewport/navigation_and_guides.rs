@@ -21,9 +21,7 @@ fn a_screen_rect_marks_the_requested_edges() {
 
 /// Pixels the authoring guides paint over the black base frame for one
 /// light at the origin.
-pub fn light_guide_pixels(
-    add_light: impl FnOnce(&mut ViewportRenderer, acacia_core::Entity),
-) -> usize {
+pub fn light_guide_pixels(add_light: impl FnOnce(&mut ViewportRenderer, acacia_core::Entity)) -> usize {
     let mut r = ViewportRenderer::new(64, 64);
     let entity = r.app.world.spawn();
     r.app.world.add_component(entity, at(Vec3::ZERO));

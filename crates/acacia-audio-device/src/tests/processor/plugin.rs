@@ -154,9 +154,7 @@ fn plugin_name_conflicts_preserve_existing_registrations_without_calling_factori
     assert_eq!(registry.find("gain"), Some(id));
     assert_eq!(fixture.counts(), [[0, 0, 0, 0]]);
     drop(registry.unregister(&mut audio, id).unwrap());
-    audio
-        .register_spatializer("position", |_| unreachable!())
-        .unwrap();
+    audio.register_spatializer("position", |_| unreachable!()).unwrap();
     audio.set_default_spatializer(Some("position")).unwrap();
     assert!(load(&mut registry, &mut audio, &fixture.path).is_err());
     assert_eq!(registry.iter().len(), 0);

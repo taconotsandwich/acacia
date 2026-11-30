@@ -10,10 +10,9 @@ use acacia_node::NodeFile;
 use crate::backend_contract::{ROOT_NODE_NAME, WORLD_NAME, minimal_node, minimal_world};
 use crate::ipc::{Request, RequestEnvelope, Response, ResponseEnvelope, decode, encode};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayComposition, PlayCursor, PlayCursorIcon,
-    PlayCursorLock, PlayError, PlayGamepadValue, PlayInput, PlayInputState, PlayLog, PlayLogLevel,
-    PlayProgress, PlayStepResult, PlayTextInput, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
-    ScriptReloadMode, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayComposition, PlayCursor, PlayCursorIcon, PlayCursorLock, PlayError,
+    PlayGamepadValue, PlayInput, PlayInputState, PlayLog, PlayLogLevel, PlayProgress, PlayStepResult, PlayTextInput,
+    PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
 };
 
 const REQUEST_ID: u64 = 41;
@@ -66,19 +65,14 @@ fn round_trip_request(request: Request) -> Request {
     let frame = encode(&RequestEnvelope::call(REQUEST_ID, request)).expect("a request must encode");
     assert_single_line(&frame);
     let decoded: RequestEnvelope = decode(&frame).expect("a request frame must decode");
-    assert_eq!(
-        decoded.id,
-        Some(REQUEST_ID),
-        "the request id must survive framing"
-    );
+    assert_eq!(decoded.id, Some(REQUEST_ID), "the request id must survive framing");
     decoded.request
 }
 
 #[test]
 fn one_way_input_travels_without_an_id() {
     let input = PlayInput::Text("line one\nline two".to_owned());
-    let frame = encode(&RequestEnvelope::oneway(Request::Input(input.clone())))
-        .expect("a one-way request must encode");
+    let frame = encode(&RequestEnvelope::oneway(Request::Input(input.clone()))).expect("a one-way request must encode");
     assert_single_line(&frame);
     let decoded: RequestEnvelope = decode(&frame).expect("a one-way frame must decode");
     assert_eq!(decoded.id, None, "a one-way message must carry no id");
@@ -89,8 +83,7 @@ fn one_way_input_travels_without_an_id() {
 }
 
 fn round_trip_response(response: Response) -> Response {
-    let frame =
-        encode(&ResponseEnvelope::to(REQUEST_ID, response)).expect("a response must encode");
+    let frame = encode(&ResponseEnvelope::to(REQUEST_ID, response)).expect("a response must encode");
     assert_single_line(&frame);
     let decoded: ResponseEnvelope = decode(&frame).expect("a response frame must decode");
     assert_eq!(
@@ -103,8 +96,7 @@ fn round_trip_response(response: Response) -> Response {
 
 fn assert_same_error(decoded: &PlayError, expected: &PlayError) {
     match (decoded, expected) {
-        (PlayError::NotActive, PlayError::NotActive)
-        | (PlayError::AlreadyActive, PlayError::AlreadyActive) => {}
+        (PlayError::NotActive, PlayError::NotActive) | (PlayError::AlreadyActive, PlayError::AlreadyActive) => {}
         (PlayError::Backend(decoded), PlayError::Backend(expected)) => {
             assert_eq!(decoded, expected, "a backend message must survive framing");
         }
@@ -116,10 +108,7 @@ fn assert_same_error(decoded: &PlayError, expected: &PlayError) {
                 project_root: decoded_root,
                 reason: decoded_reason,
             },
-            PlayError::NativeScriptsNotBuilt {
-                project_root,
-                reason,
-            },
+            PlayError::NativeScriptsNotBuilt { project_root, reason },
         ) => assert_eq!((decoded_root, decoded_reason), (project_root, reason)),
         (
             PlayError::NativePluginNotBuilt {
@@ -202,9 +191,7 @@ fn sizing_and_stepping_requests_round_trip() {
 
     let descriptor = crate::FrameDescriptor::new(7, 64, 48).unwrap();
     match round_trip_request(Request::ShareFrameSlots { descriptor }) {
-        Request::ShareFrameSlots {
-            descriptor: carried,
-        } => assert_eq!(carried, descriptor),
+        Request::ShareFrameSlots { descriptor: carried } => assert_eq!(carried, descriptor),
         other => panic!("expected a frame slot request, got {other:?}"),
     }
 }
@@ -215,10 +202,7 @@ fn world_bearing_requests_round_trip() {
         world: minimal_world(),
         project_root: "/projects/demo".into(),
     }) {
-        Request::Enter {
-            world,
-            project_root,
-        } => {
+        Request::Enter { world, project_root } => {
             assert_eq!(world, minimal_world(), "the world must survive framing");
             assert_eq!(world.header.name, WORLD_NAME);
             assert_eq!(project_root.as_os_str(), "/projects/demo");
@@ -277,17 +261,9 @@ fn injection_requests_round_trip() {
         field: "NextMove".to_owned(),
         value: "e2e4".to_owned(),
     }) {
-        Request::SendCommand {
-            script,
-            field,
-            value,
-        } => assert_eq!(
+        Request::SendCommand { script, field, value } => assert_eq!(
             (script, field, value),
-            (
-                "EnemyAI".to_owned(),
-                "NextMove".to_owned(),
-                "e2e4".to_owned()
-            )
+            ("EnemyAI".to_owned(), "NextMove".to_owned(), "e2e4".to_owned())
         ),
         other => panic!("expected a command request, got {other:?}"),
     }
@@ -378,24 +354,16 @@ fn argumentless_requests_round_trip_to_their_own_variant() {
         (Request::RefreshImports, |request| {
             matches!(request, Request::RefreshImports)
         }),
-        (Request::Snapshot, |request| {
-            matches!(request, Request::Snapshot)
-        }),
+        (Request::Snapshot, |request| matches!(request, Request::Snapshot)),
         (Request::UiCanvasSnapshots, |request| {
             matches!(request, Request::UiCanvasSnapshots)
         }),
-        (Request::InputState, |request| {
-            matches!(request, Request::InputState)
-        }),
-        (Request::IsActive, |request| {
-            matches!(request, Request::IsActive)
-        }),
+        (Request::InputState, |request| matches!(request, Request::InputState)),
+        (Request::IsActive, |request| matches!(request, Request::IsActive)),
         (Request::ScriptsLoaded, |request| {
             matches!(request, Request::ScriptsLoaded)
         }),
-        (Request::Shutdown, |request| {
-            matches!(request, Request::Shutdown)
-        }),
+        (Request::Shutdown, |request| matches!(request, Request::Shutdown)),
     ];
 
     for (request, is_expected) in cases {
@@ -437,10 +405,7 @@ fn successful_ack_and_step_responses_round_trip() {
         Response::Step(Ok(decoded)) => {
             assert_eq!(decoded.frame, 120);
             let levels: Vec<PlayLogLevel> = decoded.logs.iter().map(|log| log.level).collect();
-            assert_eq!(
-                levels,
-                [PlayLogLevel::Info, PlayLogLevel::Warn, PlayLogLevel::Error]
-            );
+            assert_eq!(levels, [PlayLogLevel::Info, PlayLogLevel::Warn, PlayLogLevel::Error]);
             assert_eq!(decoded.logs[2].message, "script failed");
             assert_eq!(decoded.logs[2].source, "scripts");
         }
@@ -581,10 +546,7 @@ fn reload_flag_shutdown_and_invalid_responses_round_trip() {
 fn an_unanswerable_frame_reports_no_request_id() {
     let envelope = ResponseEnvelope::invalid("expected value at line 1 column 1");
 
-    assert_eq!(
-        envelope.id, None,
-        "a frame that could not be read has no id to echo"
-    );
+    assert_eq!(envelope.id, None, "a frame that could not be read has no id to echo");
     let frame = encode(&envelope).expect("an invalid-frame answer must encode");
     assert_single_line(&frame);
     let decoded: ResponseEnvelope = decode(&frame).expect("an invalid-frame answer must decode");
@@ -607,10 +569,7 @@ fn frames_that_are_not_messages_fail_to_decode() {
 
 #[test]
 fn input_state_diffs_round_trip_over_the_play_wire() {
-    let query = crate::PlayInputQuery {
-        since: 17,
-        trace: true,
-    };
+    let query = crate::PlayInputQuery { since: 17, trace: true };
     match round_trip_request(Request::InputStateSince { query }) {
         Request::InputStateSince { query: carried } => assert_eq!(carried, query),
         other => panic!("expected an input query, got {other:?}"),

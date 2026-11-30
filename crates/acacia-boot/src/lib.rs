@@ -30,9 +30,8 @@ pub use error::{BootError, RunError, ShutdownError, TickError};
 pub use host::{Host, TickStatus, run_headless_once, run_ticks};
 pub use image::{BootContent, decode_boot_content, scoped_setting_identity};
 pub use scripts::{
-    AttachFailures, NativeDataRegistryHandle, NativeScriptRegistryHandle,
-    install_pending_script_attach_pass, native_data_registry, native_script_registry,
-    route_pending_scripts, wire_scripts,
+    AttachFailures, NativeDataRegistryHandle, NativeScriptRegistryHandle, install_pending_script_attach_pass,
+    native_data_registry, native_script_registry, route_pending_scripts, wire_scripts,
 };
 pub use world::load_startup_node;
 
@@ -83,12 +82,7 @@ pub extern "C" fn rust_eh_personality() {}
 // two no_std links need no counterpart. A bare target defaults to
 // `panic = "abort"`, so its prebuilt rlibs carry no landing pads at all, and
 // Darwin keeps `_Unwind_Resume` in the libSystem every link there already gets.
-#[cfg(all(
-    not(feature = "std"),
-    feature = "desktop",
-    target_os = "linux",
-    target_env = "gnu"
-))]
+#[cfg(all(not(feature = "std"), feature = "desktop", target_os = "linux", target_env = "gnu"))]
 #[link(name = "gcc_s")]
 unsafe extern "C" {}
 

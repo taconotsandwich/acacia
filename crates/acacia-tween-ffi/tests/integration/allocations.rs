@@ -5,8 +5,8 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::{StatusCode, ffi::world_ptr::enter_world};
 use acacia_tween::{TweenPlugin, runtime};
 use acacia_tween_ffi::{
-    TweenCompletedFfi, TweenIdFfi, acacia_tween_advance, acacia_tween_clip_play,
-    acacia_tween_drain_completions, acacia_tween_lease_release, acacia_tween_playback_observe,
+    TweenCompletedFfi, TweenIdFfi, acacia_tween_advance, acacia_tween_clip_play, acacia_tween_drain_completions,
+    acacia_tween_lease_release, acacia_tween_playback_observe,
 };
 
 #[test]
@@ -118,9 +118,7 @@ fn bridge_batch_draining_preserves_fifo_without_allocating_or_moving_the_tail() 
         // Initialize bridge world-borrow bookkeeping without consuming queue entries.
         assert_eq!(
             // SAFETY: zero capacity permits a null buffer; queued is writable/aligned.
-            unsafe {
-                acacia_tween_drain_completions(std::ptr::null_mut(), 0, Out::from(&mut queued))
-            },
+            unsafe { acacia_tween_drain_completions(std::ptr::null_mut(), 0, Out::from(&mut queued)) },
             StatusCode::Ok
         );
         assert_eq!(queued, 1024);
@@ -141,13 +139,7 @@ fn bridge_batch_draining_preserves_fifo_without_allocating_or_moving_the_tail() 
                 let mut count = 0;
                 assert_eq!(
                     // SAFETY: array and count provide the advertised writable, aligned storage.
-                    unsafe {
-                        acacia_tween_drain_completions(
-                            records.as_mut_ptr(),
-                            64,
-                            Out::from(&mut count),
-                        )
-                    },
+                    unsafe { acacia_tween_drain_completions(records.as_mut_ptr(), 64, Out::from(&mut count),) },
                     StatusCode::Ok
                 );
                 assert_eq!(count, 64);
@@ -156,11 +148,9 @@ fn bridge_batch_draining_preserves_fifo_without_allocating_or_moving_the_tail() 
                 }
                 if batch < 15 {
                     assert_eq!(
-                        scope.with_mut(|world| world
-                            .resource::<CompletionQueueFfi>()
-                            .pending
-                            .back()
-                            .unwrap() as *const _),
+                        scope.with_mut(
+                            |world| world.resource::<CompletionQueueFfi>().pending.back().unwrap() as *const _
+                        ),
                         tail_address
                     );
                 }

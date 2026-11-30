@@ -50,8 +50,8 @@ fn fixture() -> Fixture {
 /// Run `overlapping` and hand back the borrow cell's own diagnostic, failing
 /// the test if the overlap was granted rather than refused.
 fn caught(overlapping: impl FnOnce()) -> String {
-    let payload = catch_unwind(AssertUnwindSafe(overlapping))
-        .expect_err("the overlapping borrow must be refused, not granted");
+    let payload =
+        catch_unwind(AssertUnwindSafe(overlapping)).expect_err("the overlapping borrow must be refused, not granted");
     payload
         .downcast_ref::<String>()
         .expect("the borrow cell panics with a formatted message")
@@ -60,14 +60,7 @@ fn caught(overlapping: impl FnOnce()) -> String {
 
 /// A context over `world`, of the exclusive shape the dispatcher builds.
 fn ctx_over<'w>(world: &'w World, entity: Entity, seams: &'w ScriptSeams) -> ScriptCtx<'w> {
-    ScriptCtx::new(
-        entity,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(world),
-        seams,
-    )
+    ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(world), seams)
 }
 
 // ---- The refusals ----------------------------------------------------------
@@ -85,8 +78,7 @@ fn a_read_guard_refuses_an_overlapping_column_write() {
     assert_eq!(value.hp, 7);
 
     let message = caught(|| {
-        let _ = WorldAccess::from_shared(&f.world)
-            .component_row_mut_by_id_unasserted(f.entity, f.health_id);
+        let _ = WorldAccess::from_shared(&f.world).component_row_mut_by_id_unasserted(f.entity, f.health_id);
     });
     assert!(message.contains("already borrowed"), "{message}");
     assert!(message.contains("OwnedColumn"), "{message}");
@@ -112,18 +104,13 @@ fn a_parked_write_row_refuses_an_overlapping_column_read() {
     let seams = ScriptSeams::default();
     let mut ctx = ctx_over(&f.world, f.entity, &seams);
 
-    let value = ctx
-        .get_on_mut::<Health>(f.entity)
-        .expect("the row is there");
+    let value = ctx.get_on_mut::<Health>(f.entity).expect("the row is there");
     value.hp = 9;
 
     let message = caught(|| {
         let _ = read_component::<Health>(WorldAccess::from_shared(&f.world), f.entity, f.health_id);
     });
-    assert!(
-        message.contains("already exclusively borrowed"),
-        "{message}"
-    );
+    assert!(message.contains("already exclusively borrowed"), "{message}");
     assert!(message.contains("OwnedColumn"), "{message}");
 
     // The write in flight is untouched by the refusal.
@@ -139,16 +126,13 @@ fn a_parked_write_row_refuses_a_second_column_write() {
     let seams = ScriptSeams::default();
     let mut ctx = ctx_over(&f.world, f.entity, &seams);
 
-    let value = ctx
-        .get_on_mut::<Health>(f.entity)
-        .expect("the row is there");
+    let value = ctx.get_on_mut::<Health>(f.entity).expect("the row is there");
     value.hp = 9;
 
     // A different *row* of the same column is refused too: the guard covers the
     // whole column, which is the granularity the cell locks at.
     let message = caught(|| {
-        let _ = WorldAccess::from_shared(&f.world)
-            .component_row_mut_by_id_unasserted(f.other, f.health_id);
+        let _ = WorldAccess::from_shared(&f.world).component_row_mut_by_id_unasserted(f.other, f.health_id);
     });
     assert!(message.contains("already borrowed"), "{message}");
 
@@ -183,10 +167,7 @@ fn successive_reaches_release_the_row_the_previous_one_parked() {
     // A name scan reads a different column, but it releases the parked row all
     // the same, so it never runs against a borrow the context itself holds.
     ctx.get_on_mut::<Health>(f.entity).expect("own row").hp = 3;
-    assert_eq!(
-        ctx.find_node("beacon", ActivityPolicyKind::Active),
-        Some(beacon)
-    );
+    assert_eq!(ctx.find_node("beacon", ActivityPolicyKind::Active), Some(beacon));
     assert_eq!(ctx.get_on::<Health>(f.entity).expect("own row").hp, 3);
 }
 
@@ -199,9 +180,7 @@ fn dropping_the_context_releases_the_parked_row() {
     let seams = ScriptSeams::default();
     {
         let mut ctx = ctx_over(&f.world, f.entity, &seams);
-        ctx.get_on_mut::<Health>(f.entity)
-            .expect("the row is there")
-            .hp = 3;
+        ctx.get_on_mut::<Health>(f.entity).expect("the row is there").hp = 3;
     }
 
     assert!(

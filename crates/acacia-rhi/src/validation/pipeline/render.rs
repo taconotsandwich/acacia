@@ -1,9 +1,8 @@
 use std::collections::BTreeSet;
 
 use crate::{
-    BlendState, DepthBiasState, GraphicsCapabilities, GraphicsFeatures, PrimitiveTopology,
-    RenderPipelineDescriptor, RhiError, RhiResult, StencilOperation, TextureFormat,
-    TextureFormatFeatures, TextureUsages,
+    BlendState, DepthBiasState, GraphicsCapabilities, GraphicsFeatures, PrimitiveTopology, RenderPipelineDescriptor,
+    RhiError, RhiResult, StencilOperation, TextureFormat, TextureFormatFeatures, TextureUsages,
 };
 
 use super::super::common::{invalid_descriptor, limit};
@@ -45,9 +44,7 @@ pub fn validate_render_pipeline(
         attribute_count = add_attribute_count(attribute_count, buffer.attributes.len())?;
         for attribute in &buffer.attributes {
             if !locations.insert(attribute.shader_location)
-                || !attribute
-                    .offset
-                    .is_multiple_of(attribute.format.alignment())
+                || !attribute.offset.is_multiple_of(attribute.format.alignment())
                 || attribute
                     .offset
                     .checked_add(attribute.format.size())
@@ -77,11 +74,7 @@ pub fn validate_render_pipeline(
             "strip index format must be present exactly for strip topologies",
         ));
     }
-    if descriptor.primitive.unclipped_depth
-        && !capabilities
-            .features
-            .contains(GraphicsFeatures::DEPTH_CLIP_CONTROL)
-    {
+    if descriptor.primitive.unclipped_depth && !capabilities.features.contains(GraphicsFeatures::DEPTH_CLIP_CONTROL) {
         return Err(RhiError::RequiredFeatureMissing {
             feature: "DEPTH_CLIP_CONTROL",
         });
@@ -97,15 +90,10 @@ pub fn validate_multiview(mask: Option<u32>, capabilities: &GraphicsCapabilities
         return Ok(());
     };
     if mask == 0 {
-        return Err(invalid_descriptor(
-            "render pipeline",
-            "multiview mask is zero",
-        ));
+        return Err(invalid_descriptor("render pipeline", "multiview mask is zero"));
     }
     if !capabilities.features.contains(GraphicsFeatures::MULTIVIEW) {
-        return Err(RhiError::RequiredFeatureMissing {
-            feature: "MULTIVIEW",
-        });
+        return Err(RhiError::RequiredFeatureMissing { feature: "MULTIVIEW" });
     }
     let view_count = u32::BITS - mask.leading_zeros();
     if view_count > capabilities.limits.max_multiview_view_count {
@@ -129,10 +117,7 @@ pub fn validate_multiview(mask: Option<u32>, capabilities: &GraphicsCapabilities
     Ok(())
 }
 
-fn validate_targets(
-    descriptor: &RenderPipelineDescriptor,
-    capabilities: &GraphicsCapabilities,
-) -> RhiResult<()> {
+fn validate_targets(descriptor: &RenderPipelineDescriptor, capabilities: &GraphicsCapabilities) -> RhiResult<()> {
     let targets = descriptor
         .fragment
         .as_ref()
@@ -153,11 +138,7 @@ fn validate_targets(
     let mut bytes_per_sample = 0u32;
     for target in targets.iter().flatten() {
         let format = format_capabilities(target.format, capabilities)?;
-        if target.format.is_depth_stencil()
-            || !format
-                .allowed_usages
-                .contains(TextureUsages::RENDER_ATTACHMENT)
-        {
+        if target.format.is_depth_stencil() || !format.allowed_usages.contains(TextureUsages::RENDER_ATTACHMENT) {
             return Err(invalid_descriptor(
                 "render pipeline",
                 "color target format is not renderable as color",
@@ -196,10 +177,7 @@ fn validate_targets(
         let depth_compare_required = depth.depth_write_enabled == Some(true)
             || depth.stencil.front.depth_fail_op != StencilOperation::Keep
             || depth.stencil.back.depth_fail_op != StencilOperation::Keep;
-        if depth.format.has_depth_aspect()
-            && depth_compare_required
-            && depth.depth_compare.is_none()
-        {
+        if depth.format.has_depth_aspect() && depth_compare_required && depth.depth_compare.is_none() {
             return Err(invalid_descriptor(
                 "render pipeline",
                 "depth writes and stencil depth-fail operations require depth_compare",
@@ -212,9 +190,7 @@ fn validate_targets(
             ));
         }
         if !depth.format.is_depth_stencil()
-            || !format
-                .allowed_usages
-                .contains(TextureUsages::RENDER_ATTACHMENT)
+            || !format.allowed_usages.contains(TextureUsages::RENDER_ATTACHMENT)
             || !depth.bias.slope_scale.is_finite()
             || !depth.bias.clamp.is_finite()
         {
@@ -242,10 +218,7 @@ fn depth_bias_enabled(state: DepthBiasState) -> bool {
     state.constant != 0 || state.slope_scale != 0.0 || state.clamp != 0.0
 }
 
-fn validate_multisample(
-    descriptor: &RenderPipelineDescriptor,
-    capabilities: &GraphicsCapabilities,
-) -> RhiResult<()> {
+fn validate_multisample(descriptor: &RenderPipelineDescriptor, capabilities: &GraphicsCapabilities) -> RhiResult<()> {
     if descriptor.multisample.mask != u64::MAX {
         return Err(invalid_descriptor(
             "render pipeline",
@@ -259,10 +232,7 @@ fn validate_multisample(
         8 => Some(TextureFormatFeatures::MULTISAMPLE_X8),
         16 => Some(TextureFormatFeatures::MULTISAMPLE_X16),
         _ => {
-            return Err(invalid_descriptor(
-                "render pipeline",
-                "sample count is unsupported",
-            ));
+            return Err(invalid_descriptor("render pipeline", "sample count is unsupported"));
         }
     };
     if descriptor.multisample.alpha_to_coverage_enabled && sample_feature.is_none() {
@@ -280,10 +250,7 @@ fn validate_multisample(
             .map(|target| target.format)
             .chain(descriptor.depth_stencil.map(|depth| depth.format));
         for format in target_formats {
-            if !format_capabilities(format, capabilities)?
-                .features
-                .contains(feature)
-            {
+            if !format_capabilities(format, capabilities)?.features.contains(feature) {
                 return Err(invalid_descriptor(
                     "render pipeline",
                     "attachment format does not support the pipeline sample count",
@@ -313,18 +280,11 @@ pub(crate) fn add_color_attachment_bytes(total: u32, format: TextureFormat) -> R
     total
         .checked_next_multiple_of(alignment)
         .and_then(|aligned| aligned.checked_add(cost))
-        .ok_or_else(|| {
-            invalid_descriptor("render pipeline", "color attachment byte cost overflows")
-        })
+        .ok_or_else(|| invalid_descriptor("render pipeline", "color attachment byte cost overflows"))
 }
 
-pub(crate) fn validate_dual_source_blending(
-    blend: Option<BlendState>,
-    features: GraphicsFeatures,
-) -> RhiResult<()> {
-    if blend.is_some_and(uses_dual_source)
-        && !features.contains(GraphicsFeatures::DUAL_SOURCE_BLENDING)
-    {
+pub(crate) fn validate_dual_source_blending(blend: Option<BlendState>, features: GraphicsFeatures) -> RhiResult<()> {
+    if blend.is_some_and(uses_dual_source) && !features.contains(GraphicsFeatures::DUAL_SOURCE_BLENDING) {
         return Err(RhiError::RequiredFeatureMissing {
             feature: "DUAL_SOURCE_BLENDING",
         });

@@ -19,12 +19,10 @@ pub(super) fn validate_reference_fields<'a>(
         return Err(ScriptReferenceCompositionError::NoReferenceFields);
     }
     if fields.len() != expected.len() {
-        return Err(
-            ScriptReferenceCompositionError::ReferenceFieldCountMismatch {
-                expected: expected.len(),
-                actual: fields.len(),
-            },
-        );
+        return Err(ScriptReferenceCompositionError::ReferenceFieldCountMismatch {
+            expected: expected.len(),
+            actual: fields.len(),
+        });
     }
     expected
         .into_iter()
@@ -174,11 +172,8 @@ pub(super) fn validate_root_occurrences(
     }
     let mut field_counts = BTreeMap::<u32, usize>::new();
     for field in field_roots {
-        let ordinal = u32::try_from(field.get()).map_err(|_| {
-            ScriptReferenceCompositionError::DetachedRootOutOfRange {
-                ordinal: field.get(),
-            }
-        })?;
+        let ordinal = u32::try_from(field.get())
+            .map_err(|_| ScriptReferenceCompositionError::DetachedRootOutOfRange { ordinal: field.get() })?;
         *field_counts.entry(ordinal).or_default() += 1;
     }
     let mut graph_counts = BTreeMap::<u32, usize>::new();

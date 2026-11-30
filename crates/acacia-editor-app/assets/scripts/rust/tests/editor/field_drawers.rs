@@ -32,10 +32,9 @@ fn draw(rust: bool) {
     assert!(result.is_success(), "{result:?}");
     let (mut app, thread, entity) = service_fixture_with(session);
     let assembly = (!rust).then(|| {
-        dirs[1].path().join(format!(
-            "bin/Debug/net10.0/{}.dll",
-            fixture::FIXTURE_ASSEMBLY
-        ))
+        dirs[1]
+            .path()
+            .join(format!("bin/Debug/net10.0/{}.dll", fixture::FIXTURE_ASSEMBLY))
     });
     thread
         .handle()
@@ -66,9 +65,7 @@ fn draw(rust: bool) {
     let gui = rows
         .iter()
         .find(|row| row.editor_kind == "component-gui")
-        .unwrap_or_else(|| {
-            panic!("the Rust field must show the drawer's GUI: {diagnostics:?}; rows={rows:?}")
-        })
+        .unwrap_or_else(|| panic!("the Rust field must show the drawer's GUI: {diagnostics:?}; rows={rows:?}"))
         .clone();
     assert_eq!(gui.value, "assets/editor/Turret.html");
     assert!(

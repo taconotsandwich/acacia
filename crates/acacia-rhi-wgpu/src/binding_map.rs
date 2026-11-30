@@ -1,8 +1,8 @@
 use std::num::NonZeroU64;
 
 use acacia_rhi::{
-    AddressMode, BindingType, BufferBindingType, FilterMode, MipmapFilterMode, RhiError, RhiResult,
-    SamplerBindingType, SamplerBorderColor, StorageTextureAccess, TextureSampleType,
+    AddressMode, BindingType, BufferBindingType, FilterMode, MipmapFilterMode, RhiError, RhiResult, SamplerBindingType,
+    SamplerBorderColor, StorageTextureAccess, TextureSampleType,
 };
 
 use crate::formats::{texture_format, texture_view_dimension};
@@ -16,17 +16,12 @@ pub(crate) fn binding_type(value: BindingType) -> RhiResult<wgpu::BindingType> {
         } => wgpu::BindingType::Buffer {
             ty: match ty {
                 BufferBindingType::Uniform => wgpu::BufferBindingType::Uniform,
-                BufferBindingType::Storage { read_only } => {
-                    wgpu::BufferBindingType::Storage { read_only }
-                }
+                BufferBindingType::Storage { read_only } => wgpu::BufferBindingType::Storage { read_only },
             },
             has_dynamic_offset,
             min_binding_size: match min_binding_size {
                 Some(0) => {
-                    return Err(invalid(
-                        "bind group layout",
-                        "minimum buffer binding size is zero",
-                    ));
+                    return Err(invalid("bind group layout", "minimum buffer binding size is zero"));
                 }
                 Some(size) => NonZeroU64::new(size),
                 None => None,
@@ -43,9 +38,7 @@ pub(crate) fn binding_type(value: BindingType) -> RhiResult<wgpu::BindingType> {
             multisampled,
         } => wgpu::BindingType::Texture {
             sample_type: match sample_type {
-                TextureSampleType::Float { filterable } => {
-                    wgpu::TextureSampleType::Float { filterable }
-                }
+                TextureSampleType::Float { filterable } => wgpu::TextureSampleType::Float { filterable },
                 TextureSampleType::Depth => wgpu::TextureSampleType::Depth,
                 TextureSampleType::Sint => wgpu::TextureSampleType::Sint,
                 TextureSampleType::Uint => wgpu::TextureSampleType::Uint,

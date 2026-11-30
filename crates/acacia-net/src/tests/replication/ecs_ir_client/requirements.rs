@@ -13,10 +13,7 @@ fn incoming_dependent_stages_nonreplicated_requirement_with_defaults() {
         .resource::<NetworkEntityMappings>()
         .resolve(fixture.peer, fixture.network_id)
         .unwrap();
-    let pending = fixture
-        .world
-        .get_component::<PendingScriptFields>(entity)
-        .unwrap();
+    let pending = fixture.world.get_component::<PendingScriptFields>(entity).unwrap();
     assert_eq!(
         pending.origin("Game.Required"),
         Some(PendingScriptFieldOrigin::ExistingNativeStorage)
@@ -71,10 +68,7 @@ fn automatic_prerequisite_cannot_be_removed_as_a_direct_network_script() {
             .origin("Game.Required")
             .is_some()
     );
-    assert_eq!(
-        fixture.client.last_applied(fixture.peer),
-        Some(NonZeroU64::MIN)
-    );
+    assert_eq!(fixture.client.last_applied(fixture.peer), Some(NonZeroU64::MIN));
 }
 
 #[test]
@@ -92,25 +86,15 @@ fn removing_direct_script_prunes_orphaned_automatic_requirements() {
         .unwrap();
     let ownership = &fixture.client.script_ownership[&fixture.peer][&fixture.network_id];
     assert_eq!(ownership.direct, BTreeSet::from([DEPENDENT_SCRIPT_TYPE_ID]));
-    assert_eq!(
-        ownership.automatic,
-        BTreeSet::from([REQUIRED_SCRIPT_TYPE_ID])
-    );
+    assert_eq!(ownership.automatic, BTreeSet::from([REQUIRED_SCRIPT_TYPE_ID]));
     fixture.world.insert_resource(ScriptDispatcher {
         dispatch_packet: Some(teardown_dispatch()),
     });
     fixture
         .world
         .insert_resource(ScriptDispatchScope::new(exact_once_dispatch_scope));
-    for (script_type_id, gc_handle) in [
-        (REQUIRED_SCRIPT_TYPE_ID, 0xc001),
-        (DEPENDENT_SCRIPT_TYPE_ID, 0xc002),
-    ] {
-        let slot = ScriptSlot::new(
-            GCHandle(gc_handle),
-            super::entity_bits(entity),
-            CallbackMask::NONE,
-        );
+    for (script_type_id, gc_handle) in [(REQUIRED_SCRIPT_TYPE_ID, 0xc001), (DEPENDENT_SCRIPT_TYPE_ID, 0xc002)] {
+        let slot = ScriptSlot::new(GCHandle(gc_handle), super::entity_bits(entity), CallbackMask::NONE);
         assert!(
             fixture
                 .world
@@ -150,17 +134,8 @@ fn removing_direct_script_prunes_orphaned_automatic_requirements() {
             ]
         );
     });
-    assert!(!has_managed_script(
-        &fixture.world,
-        entity,
-        REQUIRED_SCRIPT_TYPE_ID
-    ));
-    assert!(
-        fixture
-            .world
-            .get_component::<PendingScriptFields>(entity)
-            .is_none()
-    );
+    assert!(!has_managed_script(&fixture.world, entity, REQUIRED_SCRIPT_TYPE_ID));
+    assert!(fixture.world.get_component::<PendingScriptFields>(entity).is_none());
     assert!(
         fixture
             .world
@@ -204,20 +179,9 @@ fn local_requirement_root_demotes_automatic_script_before_direct_removal() {
         .unwrap();
     let ownership = &fixture.client.script_ownership[&fixture.peer][&fixture.network_id];
     assert_eq!(ownership, &ScriptOwnership::default());
-    assert!(has_managed_script(
-        &fixture.world,
-        entity,
-        REQUIRED_SCRIPT_TYPE_ID
-    ));
-    assert!(has_managed_script(
-        &fixture.world,
-        entity,
-        LOCAL_ROOT_SCRIPT_TYPE_ID
-    ));
-    let pending = fixture
-        .world
-        .get_component::<PendingScriptFields>(entity)
-        .unwrap();
+    assert!(has_managed_script(&fixture.world, entity, REQUIRED_SCRIPT_TYPE_ID));
+    assert!(has_managed_script(&fixture.world, entity, LOCAL_ROOT_SCRIPT_TYPE_ID));
+    let pending = fixture.world.get_component::<PendingScriptFields>(entity).unwrap();
     assert_eq!(
         pending.origin("Game.Required"),
         Some(PendingScriptFieldOrigin::ExistingNativeStorage)
@@ -242,19 +206,10 @@ fn clear_peer_preserves_local_requirement_storage_and_dynamic_values() {
     assert_eq!(ownership.direct, BTreeSet::from([DEPENDENT_SCRIPT_TYPE_ID]));
     assert!(ownership.automatic.is_empty());
 
-    assert_eq!(
-        fixture
-            .client
-            .clear_peer(&mut fixture.world, fixture.peer)
-            .unwrap(),
-        1
-    );
+    assert_eq!(fixture.client.clear_peer(&mut fixture.world, fixture.peer).unwrap(), 1);
     assert!(fixture.world.is_alive(entity));
     assert_eq!(
-        *fixture
-            .world
-            .get_component::<ComponentDomainMarker>(entity)
-            .unwrap(),
+        *fixture.world.get_component::<ComponentDomainMarker>(entity).unwrap(),
         ComponentDomainMarker(91)
     );
     assert_eq!(
@@ -272,10 +227,7 @@ fn clear_peer_preserves_local_requirement_storage_and_dynamic_values() {
             .bytes,
         string_payload("local-value")
     );
-    let pending = fixture
-        .world
-        .get_component::<PendingScriptFields>(entity)
-        .unwrap();
+    let pending = fixture.world.get_component::<PendingScriptFields>(entity).unwrap();
     assert_eq!(
         pending.origin("Game.Required"),
         Some(PendingScriptFieldOrigin::ExistingNativeStorage)
@@ -284,14 +236,11 @@ fn clear_peer_preserves_local_requirement_storage_and_dynamic_values() {
     assert_eq!(fixture.client.owned_script_count, 0);
     assert!(fixture.client.script_ownership.is_empty());
     assert_eq!(
-        fixture
-            .world
-            .resource::<NetworkEntityMappings>()
-            .inbound_state(
-                fixture.peer,
-                fixture.network_id,
-                InboundEntityDomain::Components,
-            ),
+        fixture.world.resource::<NetworkEntityMappings>().inbound_state(
+            fixture.peer,
+            fixture.network_id,
+            InboundEntityDomain::Components,
+        ),
         Ok(Some(InboundEntityLeaseState::Active))
     );
 }
@@ -307,11 +256,7 @@ fn reset_preserves_local_script_state_on_shared_physical_entities() {
         .unwrap();
     assert_eq!(fixture.client.reset(&mut fixture.world).unwrap(), 1);
     assert!(fixture.world.is_alive(entity));
-    assert!(has_managed_script(
-        &fixture.world,
-        entity,
-        REQUIRED_SCRIPT_TYPE_ID
-    ));
+    assert!(has_managed_script(&fixture.world, entity, REQUIRED_SCRIPT_TYPE_ID));
     assert_eq!(
         fixture
             .world
@@ -327,14 +272,11 @@ fn reset_preserves_local_script_state_on_shared_physical_entities() {
     assert_eq!(fixture.client.owned_script_count, 0);
     assert!(fixture.client.script_ownership.is_empty());
     assert_eq!(
-        fixture
-            .world
-            .resource::<NetworkEntityMappings>()
-            .inbound_state(
-                fixture.peer,
-                fixture.network_id,
-                InboundEntityDomain::Components,
-            ),
+        fixture.world.resource::<NetworkEntityMappings>().inbound_state(
+            fixture.peer,
+            fixture.network_id,
+            InboundEntityDomain::Components,
+        ),
         Ok(Some(InboundEntityLeaseState::Active))
     );
 }
@@ -362,10 +304,11 @@ fn incoming_direct_script_rejects_preexisting_local_storage_atomically() {
     assert_eq!(fixture.client.owned_script_count, 0);
     assert!(fixture.client.script_ownership.is_empty());
     assert_eq!(
-        fixture
-            .world
-            .resource::<NetworkEntityMappings>()
-            .inbound_state(fixture.peer, fixture.network_id, InboundEntityDomain::EcsIr,),
+        fixture.world.resource::<NetworkEntityMappings>().inbound_state(
+            fixture.peer,
+            fixture.network_id,
+            InboundEntityDomain::EcsIr,
+        ),
         Ok(None)
     );
     assert_eq!(
@@ -390,11 +333,7 @@ fn final_physical_despawn_tears_down_retained_local_script_once() {
     let release = fixture
         .world
         .resource_mut::<NetworkEntityMappings>()
-        .release_inbound(
-            fixture.peer,
-            fixture.network_id,
-            InboundEntityDomain::Components,
-        )
+        .release_inbound(fixture.peer, fixture.network_id, InboundEntityDomain::Components)
         .unwrap();
     assert!(!release.physical_removed);
     TEARDOWN_DISPATCHES.with(|count| count.set(0));
@@ -408,11 +347,7 @@ fn final_physical_despawn_tears_down_retained_local_script_once() {
     fixture
         .world
         .insert_resource(ScriptDispatchScope::new(exact_once_dispatch_scope));
-    let slot = ScriptSlot::new(
-        GCHandle(0xabc1),
-        super::entity_bits(entity),
-        CallbackMask::NONE,
-    );
+    let slot = ScriptSlot::new(GCHandle(0xabc1), super::entity_bits(entity), CallbackMask::NONE);
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
@@ -432,11 +367,7 @@ fn final_physical_despawn_tears_down_retained_local_script_once() {
         .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &despawn)
         .unwrap();
     assert!(!fixture.world.is_alive(entity));
-    assert!(!has_managed_script(
-        &fixture.world,
-        entity,
-        REQUIRED_SCRIPT_TYPE_ID
-    ));
+    assert!(!has_managed_script(&fixture.world, entity, REQUIRED_SCRIPT_TYPE_ID));
     TEARDOWN_DISPATCHES.with(|count| assert_eq!(count.get(), 2));
     ENTITY_DESTROYED_DISPATCHES.with(|count| assert_eq!(count.get(), 1));
     let teardown_epoch = TEARDOWN_LAST_STORAGE_EPOCH.with(Cell::get).unwrap();

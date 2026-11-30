@@ -58,11 +58,7 @@ fn sampler_recording_preserves_fractional_playheads_and_future_audio_exactly() {
             &acacia_audio_core::AudioMemory::default(),
         );
         let mut restored = saved
-            .prepare(
-                48000,
-                &mut schedule,
-                &acacia_audio_core::AudioMemory::default(),
-            )
+            .prepare(48000, &mut schedule, &acacia_audio_core::AudioMemory::default())
             .unwrap();
         assert_eq!(
             sampler.engine.slots[0].note.unwrap().position.to_bits(),

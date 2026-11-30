@@ -21,9 +21,7 @@ impl ScriptDispatchIndex {
             CallbackMask::CB_LATE => &self.late_entries,
             _ => panic!("unsupported indexed script tick phase mask {mask_bit}"),
         };
-        positions
-            .iter()
-            .map(|&position| &self.entries[position].script)
+        positions.iter().map(|&position| &self.entries[position].script)
     }
 
     /// Every indexed script implementing `mask_bit`, in dispatch order.

@@ -6,11 +6,7 @@ use glam::Vec2;
 /// Test whether `world_pt` lands inside a world-space UI canvas using the same
 /// affine shape as the 2D guide path: local XY rectangle of `world_size`,
 /// scaled and rotated by the node transform, centered at the node origin.
-pub(super) fn canvas2d_world_hit(
-    world_pt: Vec2,
-    transform: &GlobalTransform2D,
-    world_size: [f32; 2],
-) -> bool {
+pub(super) fn canvas2d_world_hit(world_pt: Vec2, transform: &GlobalTransform2D, world_size: [f32; 2]) -> bool {
     let half = Vec2::new(world_size[0], world_size[1]) * 0.5;
     if half.x <= f32::EPSILON || half.y <= f32::EPSILON {
         return false;
@@ -22,10 +18,7 @@ pub(super) fn canvas2d_world_hit(
     let rel = world_pt - transform.position;
     let cos_r = transform.rotation.cos();
     let sin_r = transform.rotation.sin();
-    let local_scaled = Vec2::new(
-        cos_r * rel.x + sin_r * rel.y,
-        -sin_r * rel.x + cos_r * rel.y,
-    );
+    let local_scaled = Vec2::new(cos_r * rel.x + sin_r * rel.y, -sin_r * rel.x + cos_r * rel.y);
     let local = local_scaled / transform.scale;
     (-half.x..=half.x).contains(&local.x) && (-half.y..=half.y).contains(&local.y)
 }

@@ -50,11 +50,7 @@ impl AudioState {
     /// bus as objects, and fold the rest through `fallback`. Rank is priority,
     /// highest first, and then the older voice. A fallback this build cannot
     /// prepare is refused here. Replaces any earlier configuration.
-    pub fn set_audio_objects(
-        &mut self,
-        mixer: &AudioMixer,
-        config: &AudioObjectConfig,
-    ) -> Result<(), AudioError> {
+    pub fn set_audio_objects(&mut self, mixer: &AudioMixer, config: &AudioObjectConfig) -> Result<(), AudioError> {
         config.validate()?;
         let bus = mixer
             .find_bus(&config.bus)
@@ -92,10 +88,7 @@ impl AudioState {
         self.lanes.output.objects.error.as_deref()
     }
 
-    fn route_audio_objects(
-        &mut self,
-        folded: &mut Vec<(VoiceId, Spatializer)>,
-    ) -> Result<(), AudioError> {
+    fn route_audio_objects(&mut self, folded: &mut Vec<(VoiceId, Spatializer)>) -> Result<(), AudioError> {
         let routing = self.lanes.output.objects.routing.as_ref();
         let target = routing.map(|(config, bus)| (*bus, config.max_objects, config.fallback));
         let Some((bus, budget, fallback)) = target else {
@@ -161,15 +154,11 @@ impl AudioState {
     fn prepare_restored(
         &self,
         named: Option<&str>,
-    ) -> Result<
-        Option<Box<acacia_audio_spatial::spatial::renderers::PreparedSpatializers>>,
-        AudioError,
-    > {
+    ) -> Result<Option<Box<acacia_audio_spatial::spatial::renderers::PreparedSpatializers>>, AudioError> {
         let (sample_rate, memory) = (self.clock.sample_rate(), self.memory());
         match self.spatializers.prepare(named, sample_rate, &memory) {
             Err(AudioError::InvalidParameter {
-                name: "spatializer",
-                ..
+                name: "spatializer", ..
             }) => self.spatializers.prepare(None, sample_rate, &memory),
             prepared => prepared,
         }
@@ -198,15 +187,9 @@ impl AudioState {
     pub fn prepare_fallback(
         &self,
         kind: Spatializer,
-    ) -> Result<
-        Option<Box<acacia_audio_spatial::spatial::renderers::PreparedSpatializers>>,
-        AudioError,
-    > {
-        self.spatializers.prepare(
-            Some(builtin_name(kind)),
-            self.clock.sample_rate(),
-            &self.memory(),
-        )
+    ) -> Result<Option<Box<acacia_audio_spatial::spatial::renderers::PreparedSpatializers>>, AudioError> {
+        self.spatializers
+            .prepare(Some(builtin_name(kind)), self.clock.sample_rate(), &self.memory())
     }
 
     pub fn send_voice_spatializer(

@@ -33,29 +33,27 @@ use character::{
     acacia_character_controller3d_set_step_height,
 };
 use collider::{
-    acacia_box_collider_get, acacia_box_collider_set, acacia_capsule_collider_get,
-    acacia_capsule_collider_set, acacia_collider_get_type, acacia_collider_props_get,
-    acacia_collider_props_set, acacia_cone_collider_get, acacia_cone_collider_set,
-    acacia_cylinder_collider_get, acacia_cylinder_collider_set, acacia_heightfield_collider_set,
-    acacia_sphere_collider_get, acacia_sphere_collider_set, acacia_trimesh_collider_set,
+    acacia_box_collider_get, acacia_box_collider_set, acacia_capsule_collider_get, acacia_capsule_collider_set,
+    acacia_collider_get_type, acacia_collider_props_get, acacia_collider_props_set, acacia_cone_collider_get,
+    acacia_cone_collider_set, acacia_cylinder_collider_get, acacia_cylinder_collider_set,
+    acacia_heightfield_collider_set, acacia_sphere_collider_get, acacia_sphere_collider_set,
+    acacia_trimesh_collider_set,
 };
 use joints::{acacia_joint_get, acacia_joint_remove, acacia_joint_set};
 use physics_debug::{acacia_physics_debug_set_enabled, acacia_physics_debug_set_flags};
 use physics_query::{
-    acacia_physics_boxcast, acacia_physics_capsulecast, acacia_physics_get_gravity,
-    acacia_physics_overlap_box, acacia_physics_overlap_capsule, acacia_physics_overlap_sphere,
-    acacia_physics_point_inside, acacia_physics_raycast, acacia_physics_raycast_all,
-    acacia_physics_set_gravity, acacia_physics_spherecast,
+    acacia_physics_boxcast, acacia_physics_capsulecast, acacia_physics_get_gravity, acacia_physics_overlap_box,
+    acacia_physics_overlap_capsule, acacia_physics_overlap_sphere, acacia_physics_point_inside, acacia_physics_raycast,
+    acacia_physics_raycast_all, acacia_physics_set_gravity, acacia_physics_spherecast,
 };
 use rigidbody::{
-    acacia_rigidbody3d_add_force, acacia_rigidbody3d_add_force_at_point,
-    acacia_rigidbody3d_add_impulse, acacia_rigidbody3d_add_impulse_at_point,
-    acacia_rigidbody3d_add_torque, acacia_rigidbody3d_add_torque_impulse, acacia_rigidbody3d_get,
-    acacia_rigidbody3d_get_angular_velocity, acacia_rigidbody3d_get_center_of_mass,
+    acacia_rigidbody3d_add_force, acacia_rigidbody3d_add_force_at_point, acacia_rigidbody3d_add_impulse,
+    acacia_rigidbody3d_add_impulse_at_point, acacia_rigidbody3d_add_torque, acacia_rigidbody3d_add_torque_impulse,
+    acacia_rigidbody3d_get, acacia_rigidbody3d_get_angular_velocity, acacia_rigidbody3d_get_center_of_mass,
     acacia_rigidbody3d_get_mass, acacia_rigidbody3d_get_velocity, acacia_rigidbody3d_is_sleeping,
     acacia_rigidbody3d_move_position, acacia_rigidbody3d_move_rotation, acacia_rigidbody3d_set,
-    acacia_rigidbody3d_set_angular_velocity, acacia_rigidbody3d_set_velocity,
-    acacia_rigidbody3d_sleep, acacia_rigidbody3d_wake_up,
+    acacia_rigidbody3d_set_angular_velocity, acacia_rigidbody3d_set_velocity, acacia_rigidbody3d_sleep,
+    acacia_rigidbody3d_wake_up,
 };
 
 acacia_scripting_core::domain_ffi_exports! {
@@ -123,9 +121,7 @@ acacia_scripting_core::domain_ffi_exports! {
 
 pub fn register() {
     struct Package;
-    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(
-        component_probe::exists,
-    );
+    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
     acacia_scripting_ffi::ffi::collision_events::dispatch::register_collision_dispatch::<Package>(
         acacia_scripting_ffi::ffi::collision_events::dispatch::CollisionDispatchHooks {
             collision_3d: Some(dispatch::dispatch_collision_events_3d),

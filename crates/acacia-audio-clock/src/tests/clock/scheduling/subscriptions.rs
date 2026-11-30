@@ -64,10 +64,7 @@ fn subscriptions_follow_tick_resolution_tempo_and_meter_edits_without_replaying_
     clock.subscribe_subdivision(Quantization::NextTick).unwrap();
     let mut tracker = BeatTracker::new();
     dsp.advance(100);
-    let samples: Vec<_> = tracker
-        .poll(&clock)
-        .map(|notice| notice.dsp_sample())
-        .collect();
+    let samples: Vec<_> = tracker.poll(&clock).map(|notice| notice.dsp_sample()).collect();
     assert_eq!(samples, [50, 100]);
     clock.set_ticks_per_quarter_note(240).unwrap();
     clock.set_bpm(60.0).unwrap();
@@ -147,9 +144,7 @@ fn subscriptions_saturated_and_dense_clocks_have_bounded_catchup_and_saturating_
 #[test]
 fn subscriptions_reject_empty_grids_without_mutating_the_current_set() {
     let (_, mut clock) = test_clock();
-    clock
-        .subscribe_subdivision(Quantization::NextDottedEighthNote)
-        .unwrap();
+    clock.subscribe_subdivision(Quantization::NextDottedEighthNote).unwrap();
     for invalid in [
         Quantization::Immediate,
         Quantization::NextBeatMultiple(0),
@@ -157,9 +152,7 @@ fn subscriptions_reject_empty_grids_without_mutating_the_current_set() {
     ] {
         assert!(clock.subscribe_subdivision(invalid).is_err());
     }
-    clock
-        .subscribe_subdivision(Quantization::NextDottedEighthNote)
-        .unwrap();
+    clock.subscribe_subdivision(Quantization::NextDottedEighthNote).unwrap();
     assert_eq!(clock.subdivisions(), [Quantization::NextDottedEighthNote]);
 }
 

@@ -41,11 +41,7 @@ fn emit(case: &str, metric: &str, value: f64) {
     acacia_benchmark_support::record_measurement(metric, value);
 }
 
-fn loaded_file_player(
-    path: &Path,
-    metadata: &VideoMetadata,
-    budget: &Arc<DecodeBudget>,
-) -> PlaybackSession {
+fn loaded_file_player(path: &Path, metadata: &VideoMetadata, budget: &Arc<DecodeBudget>) -> PlaybackSession {
     let source: Arc<dyn VideoSource> = FileSource::open(path).expect("open player fixture");
     let clip = VideoClip::from_test_source(source, metadata.clone());
     let handle = Handle::new(AssetId::new());
@@ -152,10 +148,7 @@ fn wait_for_process(
     let mut current = process_metrics::capture().expect("repeat process resource measurement");
     loop {
         let live_decoders = budget.live_decoders();
-        if live_decoders == 0
-            && current.threads <= baseline.threads
-            && current.handles <= baseline.handles
-        {
+        if live_decoders == 0 && current.threads <= baseline.threads && current.handles <= baseline.handles {
             return current;
         }
         assert!(
@@ -204,9 +197,7 @@ pub fn churn_probe(measured: bool) {
     );
     let fixture = TemporaryFixtureFile::create("churn", WEBM);
     let path = fixture.path();
-    let metadata = VideoClip::from_bytes(WEBM)
-        .expect("inspect churn fixture")
-        .metadata();
+    let metadata = VideoClip::from_bytes(WEBM).expect("inspect churn fixture").metadata();
     let budget = single_thread_budget();
     if !measured {
         for _ in 0..4 {
@@ -252,15 +243,9 @@ pub fn churn_probe(measured: bool) {
     println!(
         "create_destroy iterations={CHURN_ITERATIONS} live_samples={live_samples:?} baseline={baseline_live} after={after_live} growth={live_growth} threshold={LIVE_GROWTH_LIMIT}"
     );
-    emit(
-        "video.resources.churn.live-growth",
-        "bytes",
-        live_growth as f64,
-    );
+    emit("video.resources.churn.live-growth", "bytes", live_growth as f64);
     if let (Some(baseline), Some(after)) = (baseline_process, after_process) {
-        let footprint_growth = after
-            .footprint_bytes
-            .saturating_sub(baseline.footprint_bytes);
+        let footprint_growth = after.footprint_bytes.saturating_sub(baseline.footprint_bytes);
         println!(
             "create_destroy threads baseline={} after={} threshold=0; handles baseline={} after={} threshold=0; footprint_bytes baseline={} after={} growth={} threshold={FOOTPRINT_GROWTH_LIMIT}",
             baseline.threads,
@@ -324,9 +309,7 @@ pub fn loop_probe(measured: bool) {
     );
     let fixture = TemporaryFixtureFile::create("loop", WEBM);
     let path = fixture.path();
-    let metadata = VideoClip::from_bytes(WEBM)
-        .expect("inspect loop fixture")
-        .metadata();
+    let metadata = VideoClip::from_bytes(WEBM).expect("inspect loop fixture").metadata();
     let budget = single_thread_budget();
     let mut player = loaded_file_player(path, &metadata, &budget);
     player.set_looping(true);
@@ -382,16 +365,8 @@ pub fn loop_probe(measured: bool) {
     println!(
         "long_loop iterations={LOOP_ITERATIONS} live_samples={live_samples:?} range={live_range} growth={live_growth} threshold={LIVE_GROWTH_LIMIT}"
     );
-    emit(
-        "video.resources.loop.live-range",
-        "bytes",
-        live_range as f64,
-    );
-    emit(
-        "video.resources.loop.live-growth",
-        "bytes",
-        live_growth as f64,
-    );
+    emit("video.resources.loop.live-range", "bytes", live_range as f64);
+    emit("video.resources.loop.live-growth", "bytes", live_growth as f64);
 
     if let Some(baseline) = baseline_process {
         let footprint_min = *footprint_samples.iter().min().expect("footprint samples");
@@ -409,11 +384,7 @@ pub fn loop_probe(measured: bool) {
             "long_loop threads baseline={} observed={} threshold=0; handles baseline={} observed={} threshold=0",
             baseline.threads, after.threads, baseline.handles, after.handles
         );
-        emit(
-            "video.resources.loop.footprint-range",
-            "bytes",
-            footprint_range as f64,
-        );
+        emit("video.resources.loop.footprint-range", "bytes", footprint_range as f64);
         emit(
             "video.resources.loop.footprint-growth",
             "bytes",

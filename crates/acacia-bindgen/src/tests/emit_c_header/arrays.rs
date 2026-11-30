@@ -19,15 +19,8 @@ pub(super) fn compile_c(source: &str) {
         .stderr(Stdio::piped())
         .spawn()
         .expect("C header validation requires a C11 compiler (set CC if needed)");
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(source.as_bytes())
-        .unwrap();
-    let output = child
-        .wait_with_output()
-        .expect("wait for C header validation");
+    child.stdin.take().unwrap().write_all(source.as_bytes()).unwrap();
+    let output = child.wait_with_output().expect("wait for C header validation");
     assert!(
         output.status.success(),
         "generated C header failed compilation/layout checks:\n{}",

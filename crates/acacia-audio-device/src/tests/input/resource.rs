@@ -7,8 +7,7 @@ use acacia_audio_clock::AudioClock;
 use acacia_audio_io::{AudioInput, AudioInputSession};
 use acacia_audio_mixer::input::AudioInputOptionsInternal as _;
 use acacia_audio_mixer::{
-    input::types::AudioInputDiagnostics, input::types::AudioInputOptions,
-    input::types::AudioInputPosition,
+    input::types::AudioInputDiagnostics, input::types::AudioInputOptions, input::types::AudioInputPosition,
 };
 
 fn lost_notices(app: &mut App) -> usize {
@@ -150,9 +149,7 @@ fn a_capture_converts_to_the_delivered_format() {
         48_000,
     );
     assert_eq!(frames, expected);
-    let peak = out[..frames]
-        .iter()
-        .fold(0.0f32, |peak, v| peak.max(v.abs()));
+    let peak = out[..frames].iter().fold(0.0f32, |peak, v| peak.max(v.abs()));
     assert!((0.9..1.01).contains(&peak), "peak {peak}");
 }
 
@@ -258,9 +255,6 @@ fn input_latency_preserves_frame_counts_and_rejects_platform_overflow() {
     #[cfg(target_pointer_width = "32")]
     assert!(matches!(
         options.capacity_frames(48_000),
-        Err(AudioError::InvalidParameter {
-            name: "latency_ms",
-            ..
-        })
+        Err(AudioError::InvalidParameter { name: "latency_ms", .. })
     ));
 }

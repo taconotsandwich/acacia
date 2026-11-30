@@ -3,11 +3,7 @@ use std::collections::{BTreeMap, HashSet};
 
 const PROFILE_TYPE: &str = "acacia.terrain.shapeprofile";
 
-fn analyze_request(
-    source: &Path,
-    asset_root: &Path,
-    known_assets: &[(&str, AssetId)],
-) -> ImportAnalyzeRequest {
+fn analyze_request(source: &Path, asset_root: &Path, known_assets: &[(&str, AssetId)]) -> ImportAnalyzeRequest {
     let profile_id = AssetId::new();
     let profile_key = acacia_asset::AssetKey::project("assets/profile.acaciadata").unwrap();
     let mut registry = BTreeMap::from([(profile_key.clone(), profile_id)]);
@@ -126,37 +122,24 @@ sprite = "{corner}"
     let expected: HashSet<_> = known_assets.iter().map(|(_, id)| *id).collect();
 
     assert_eq!(
-        analysis
-            .asset_dependencies()
-            .iter()
-            .copied()
-            .collect::<HashSet<_>>(),
+        analysis.asset_dependencies().iter().copied().collect::<HashSet<_>>(),
         expected
     );
     assert_eq!(analysis.asset_dependencies().len(), expected.len());
     for (_, id) in known_assets {
-        assert_eq!(
-            analysis.resolved_asset_references().get(&id.to_string()),
-            Some(&id)
-        );
+        assert_eq!(analysis.resolved_asset_references().get(&id.to_string()), Some(&id));
     }
 
     let result = execute_analysis(&importer, &request, &analysis);
     assert_eq!(result.outputs.len(), 1);
     let output = &result.outputs[0];
     assert_eq!(output.type_name, PROFILE_TYPE);
-    assert_eq!(
-        output.dependencies.iter().copied().collect::<HashSet<_>>(),
-        expected
-    );
+    assert_eq!(output.dependencies.iter().copied().collect::<HashSet<_>>(), expected);
     assert_eq!(output.dependencies.len(), expected.len());
     let bytes = fs::read(&output.output_path).unwrap();
     let payload = acacia_binary::binary_value::decode(&bytes).unwrap();
     let authored: acacia_binary::Value = toml::from_str(&text).unwrap();
-    assert_eq!(
-        payload, authored,
-        "the baked payload must retain every source UUID"
-    );
+    assert_eq!(payload, authored, "the baked payload must retain every source UUID");
 }
 
 #[test]
@@ -178,10 +161,7 @@ fn empty_shape_profile_has_no_import_dependencies() {
     assert!(result.outputs[0].dependencies.is_empty());
     let bytes = fs::read(&result.outputs[0].output_path).unwrap();
     let expected: acacia_binary::Value = toml::from_str(&text).unwrap();
-    assert_eq!(
-        acacia_binary::binary_value::decode(&bytes).unwrap(),
-        expected
-    );
+    assert_eq!(acacia_binary::binary_value::decode(&bytes).unwrap(), expected);
 }
 
 #[test]

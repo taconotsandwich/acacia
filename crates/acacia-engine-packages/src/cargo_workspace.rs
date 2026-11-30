@@ -11,8 +11,8 @@ use std::{
 };
 
 use crate::feature_sync::cargo_manifest::{
-    CargoDependencyInfo, CargoManifestInfo, read_cargo_manifest_info_from_text,
-    read_cargo_package_name, read_cargo_workspace_members,
+    CargoDependencyInfo, CargoManifestInfo, read_cargo_manifest_info_from_text, read_cargo_package_name,
+    read_cargo_workspace_members,
 };
 
 /// The features a command asks of the crates it selects: Cargo's
@@ -57,10 +57,7 @@ impl CargoWorkspace {
     /// The workspace in `root`, each manifest's text from `read`: the members
     /// the root manifest lists and, as Cargo adds them, every crate inside
     /// `root` a member reaches by a `path` edge.
-    pub fn read_with(
-        root: &Path,
-        mut read: impl FnMut(&Path) -> Result<String, String>,
-    ) -> Result<Self, String> {
+    pub fn read_with(root: &Path, mut read: impl FnMut(&Path) -> Result<String, String>) -> Result<Self, String> {
         let root_manifest = root.join("Cargo.toml");
         let mut pending = read_cargo_workspace_members(&root_manifest, &read(&root_manifest)?)?
             .into_iter()
@@ -79,15 +76,11 @@ impl CargoWorkspace {
             let name = read_cargo_package_name(&path, &text)?;
             let info = read_cargo_manifest_info_from_text(&path, &text)?;
             pending.extend(
-                [
-                    &info.dependencies,
-                    &info.build_dependencies,
-                    &info.dev_dependencies,
-                ]
-                .into_iter()
-                .flatten()
-                .filter_map(|(_, dependency)| dependency.path.clone())
-                .filter(|path| normalized(path).starts_with(&inside)),
+                [&info.dependencies, &info.build_dependencies, &info.dev_dependencies]
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|(_, dependency)| dependency.path.clone())
+                    .filter(|path| normalized(path).starts_with(&inside)),
             );
             if members.insert(name.clone(), info).is_some() {
                 return Err(format!("two workspace members are named {name}"));
@@ -119,10 +112,7 @@ impl CargoWorkspace {
             );
         }
         Self::read_with(root, |path| {
-            files
-                .get(path)
-                .cloned()
-                .ok_or_else(|| format!("no {}", path.display()))
+            files.get(path).cloned().ok_or_else(|| format!("no {}", path.display()))
         })
     }
 
@@ -224,8 +214,7 @@ impl CargoWorkspace {
 
     /// The member an edge reaches, if it is a path edge to one.
     pub(crate) fn edge_target(&self, dependency: &CargoDependencyInfo) -> Option<&str> {
-        self.member_at(dependency.path.as_deref()?)
-            .map(|(name, _)| name)
+        self.member_at(dependency.path.as_deref()?).map(|(name, _)| name)
     }
 }
 
@@ -236,9 +225,7 @@ fn normalized(path: &Path) -> PathBuf {
     for component in path.components() {
         match component {
             Component::CurDir => {}
-            Component::ParentDir
-                if matches!(normal.components().next_back(), Some(Component::Normal(_))) =>
-            {
+            Component::ParentDir if matches!(normal.components().next_back(), Some(Component::Normal(_))) => {
                 normal.pop();
             }
             other => normal.push(other),
@@ -260,16 +247,13 @@ pub(crate) fn implicit_features(manifest: &CargoManifestInfo) -> impl Iterator<I
         .into_iter()
         .flatten()
         .filter(move |(name, dependency)| {
-            dependency.optional
-                && !hidden.contains(name.as_str())
-                && !manifest.features.contains_key(*name)
+            dependency.optional && !hidden.contains(name.as_str()) && !manifest.features.contains_key(*name)
         })
         .map(|(name, _)| name.as_str())
 }
 
 fn has_feature(manifest: &CargoManifestInfo, feature: &str) -> bool {
-    manifest.features.contains_key(feature)
-        || implicit_features(manifest).any(|implicit| implicit == feature)
+    manifest.features.contains_key(feature) || implicit_features(manifest).any(|implicit| implicit == feature)
 }
 
 /// Which dependency table an edge is in.
@@ -350,10 +334,7 @@ impl<'a> Resolution<'a> {
                 self.value(target, feature)?;
             }
         }
-        let waiting = self
-            .waiting
-            .remove(&(name, key.to_owned()))
-            .unwrap_or_default();
+        let waiting = self.waiting.remove(&(name, key.to_owned())).unwrap_or_default();
         for feature in waiting {
             self.forward(name, key, &feature)?;
         }
@@ -370,10 +351,7 @@ impl<'a> Resolution<'a> {
             }
         }
         let manifest = &self.workspace.members[name];
-        if found
-            || manifest.build_dependencies.contains_key(key)
-            || manifest.dev_dependencies.contains_key(key)
-        {
+        if found || manifest.build_dependencies.contains_key(key) || manifest.dev_dependencies.contains_key(key) {
             Ok(())
         } else {
             Err(format!("{name} has no dependency {key}"))

@@ -2,8 +2,7 @@ use std::{fs, path::Path};
 
 use super::*;
 use crate::dev_install::{
-    activation::activate_bundle, slot_install::install_bundle_slot,
-    slot_uninstall::uninstall_bundle_slot,
+    activation::activate_bundle, slot_install::install_bundle_slot, slot_uninstall::uninstall_bundle_slot,
 };
 
 fn stage(root: &Path) -> std::path::PathBuf {
@@ -21,31 +20,15 @@ fn inventory_is_sorted_and_marks_one_active_slot() {
     let source = stage(temp.path());
     for id in ["zeta", "alpha"] {
         let slot = layout.slot(&BundleId::parse(id).unwrap());
-        install_bundle_slot(
-            &source,
-            "core",
-            InstallPlatform::Ubuntu,
-            &layout,
-            &slot,
-            |_| Ok(()),
-        )
-        .unwrap();
+        install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot, |_| Ok(())).unwrap();
     }
-    activate_bundle(
-        &layout,
-        &BundleId::parse("zeta").unwrap(),
-        InstallPlatform::Ubuntu,
-    )
-    .unwrap();
+    activate_bundle(&layout, &BundleId::parse("zeta").unwrap(), InstallPlatform::Ubuntu).unwrap();
 
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let inventory = bundle_inventory(&layout, &workspace).unwrap();
 
     assert_eq!(
-        inventory
-            .iter()
-            .map(|entry| entry.id.as_str())
-            .collect::<Vec<_>>(),
+        inventory.iter().map(|entry| entry.id.as_str()).collect::<Vec<_>>(),
         ["alpha", "zeta"]
     );
     assert!(!inventory[0].active);
@@ -66,15 +49,7 @@ fn a_slot_whose_selector_names_an_unknown_feature_lists_as_outdated_and_uninstal
     ];
     for (id, selector) in slots {
         let slot = layout.slot(&BundleId::parse(id).unwrap());
-        install_bundle_slot(
-            &source,
-            selector,
-            InstallPlatform::Ubuntu,
-            &layout,
-            &slot,
-            |_| Ok(()),
-        )
-        .unwrap();
+        install_bundle_slot(&source, selector, InstallPlatform::Ubuntu, &layout, &slot, |_| Ok(())).unwrap();
     }
     let listed = BundleId::parse("listed").unwrap();
     activate_bundle(&layout, &listed, InstallPlatform::Ubuntu).unwrap();

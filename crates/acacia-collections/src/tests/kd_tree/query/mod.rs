@@ -59,10 +59,7 @@ fn within_radius_into_is_append_mode() {
 #[test]
 fn within_radius_iter_collects_all_within() {
     let tree = small_tree();
-    let mut vals: Vec<u32> = tree
-        .within_radius(Vec3::ZERO, 1.01)
-        .map(|r| *r.value)
-        .collect();
+    let mut vals: Vec<u32> = tree.within_radius(Vec3::ZERO, 1.01).map(|r| *r.value).collect();
     vals.sort();
     assert_eq!(vals, vec![0, 1, 2, 3]);
 }

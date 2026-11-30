@@ -19,10 +19,8 @@ impl EditorState {
         let replay = EditorHistoryReplay::command(command.transaction_id(), command.label());
         command.undo(self);
         self.history.redo_stack.push(command);
-        self.console_entries.push(ConsoleEntry::info(
-            format!("Undid {}", replay.label),
-            "history",
-        ));
+        self.console_entries
+            .push(ConsoleEntry::info(format!("Undid {}", replay.label), "history"));
         Some(replay)
     }
 
@@ -36,10 +34,8 @@ impl EditorState {
         let replay = EditorHistoryReplay::command(command.transaction_id(), command.label());
         command.redo(self);
         self.history.undo_stack.push(command);
-        self.console_entries.push(ConsoleEntry::info(
-            format!("Redid {}", replay.label),
-            "history",
-        ));
+        self.console_entries
+            .push(ConsoleEntry::info(format!("Redid {}", replay.label), "history"));
         Some(replay)
     }
 
@@ -129,7 +125,6 @@ impl EditorState {
         let label = command.label().to_string();
         command.redo(self);
         self.history.push(command);
-        self.console_entries
-            .push(ConsoleEntry::info(label, "command"));
+        self.console_entries.push(ConsoleEntry::info(label, "command"));
     }
 }

@@ -1,13 +1,13 @@
 use std::collections::HashSet;
 
 use acacia_gpu::api::{
-    BufferDescriptor as ApiBufferDescriptor, BufferInitDescriptor, CommandEncoderDescriptor,
-    RenderPassColorAttachment, RenderPassDescriptor,
+    BufferDescriptor as ApiBufferDescriptor, BufferInitDescriptor, CommandEncoderDescriptor, RenderPassColorAttachment,
+    RenderPassDescriptor,
 };
 use acacia_gpu::{
-    BufferDescriptor, BufferStore, BufferUsages, Color, Extent3d, GpuDevice, GpuError, LoadOp,
-    MemoryIntent, Operations, StoreOp, TextureDescriptor, TextureDimension, TextureFormat,
-    TexturePool, TextureStore, TextureUsages, read_texture_rgba8,
+    BufferDescriptor, BufferStore, BufferUsages, Color, Extent3d, GpuDevice, GpuError, LoadOp, MemoryIntent,
+    Operations, StoreOp, TextureDescriptor, TextureDimension, TextureFormat, TexturePool, TextureStore, TextureUsages,
+    read_texture_rgba8,
     test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter},
 };
 
@@ -36,8 +36,7 @@ fn texture_descriptor(
 fn gpu_device_new_returns_result_without_panicking() {
     match GpuDevice::new_with_config(&gpu_test_graphics_config()) {
         Ok(device) => {
-            let device =
-                validate_gpu_test_adapter(device).expect("selected test adapter must match policy");
+            let device = validate_gpu_test_adapter(device).expect("selected test adapter must match policy");
             assert!(!device.is_device_lost());
         }
         Err(GpuError::NoAdapter(failure)) => eprintln!("no adapter: {failure}"),
@@ -57,8 +56,7 @@ fn headless_buffer_write_and_readback_roundtrip() {
         })
         .expect("create initialized buffer");
 
-    let bytes =
-        pollster::block_on(gpu.read_buffer(&buffer, 0..16, None)).expect("read initialized buffer");
+    let bytes = pollster::block_on(gpu.read_buffer(&buffer, 0..16, None)).expect("read initialized buffer");
     assert_eq!(bytemuck::cast_slice::<u8, u32>(&bytes), expected);
 }
 
@@ -89,8 +87,8 @@ fn mapped_staging_buffer_reads_without_a_second_copy() {
     encoder.copy_buffer_to_buffer(&source, 0, &staging, 0, 16);
     let submission = gpu.submit(encoder.finish()).expect("submit mapped copy");
 
-    let bytes = pollster::block_on(gpu.read_buffer(&staging, 0..16, Some(submission)))
-        .expect("read mapped staging buffer");
+    let bytes =
+        pollster::block_on(gpu.read_buffer(&staging, 0..16, Some(submission))).expect("read mapped staging buffer");
     assert_eq!(bytemuck::cast_slice::<u8, u32>(&bytes), expected);
 }
 
@@ -119,10 +117,8 @@ fn mapped_staging_buffer_is_visited_once_in_place() {
     let submission = gpu.submit(encoder.finish()).expect("submit visited copy");
 
     let mut visits = Vec::new();
-    pollster::block_on(gpu.map_buffer(&staging, 8..16, Some(submission), |bytes| {
-        visits.push(bytes.to_vec())
-    }))
-    .expect("map visited staging buffer");
+    pollster::block_on(gpu.map_buffer(&staging, 8..16, Some(submission), |bytes| visits.push(bytes.to_vec())))
+        .expect("map visited staging buffer");
     assert_eq!(visits.len(), 1);
     assert_eq!(bytemuck::cast_slice::<u8, u32>(&visits[0]), &expected[2..]);
 }
@@ -273,13 +269,7 @@ fn offscreen_clear_roundtrips_through_acacia_commands() {
         WIDTH,
         HEIGHT,
     ));
-    assert!(
-        pixels
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .all(|pixel| *pixel == [255, 0, 0, 255])
-    );
+    assert!(pixels.as_chunks::<4>().0.iter().all(|pixel| *pixel == [255, 0, 0, 255]));
 }
 
 #[test]

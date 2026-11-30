@@ -23,16 +23,14 @@ impl WaterMotionState {
         }
         let continuous = history_valid
             && self.frame.is_some_and(|(physical, view)| {
-                physical.checked_add(1) == Some(physical_frame)
-                    && view.checked_add(1) == Some(view_frame)
+                physical.checked_add(1) == Some(physical_frame) && view.checked_add(1) == Some(view_frame)
             });
         self.ready.clear();
         let surfaces: HashMap<_, _> = surfaces.collect();
         if continuous {
-            self.ready
-                .extend(surfaces.iter().filter_map(|(&entity, generation)| {
-                    (self.previous.get(&entity) == Some(generation)).then_some(entity)
-                }));
+            self.ready.extend(surfaces.iter().filter_map(|(&entity, generation)| {
+                (self.previous.get(&entity) == Some(generation)).then_some(entity)
+            }));
         }
         self.previous = surfaces;
         self.frame = Some((physical_frame, view_frame));

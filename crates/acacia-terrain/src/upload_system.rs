@@ -32,8 +32,8 @@ use glam::UVec2;
 use crate::components::{Terrain3D, TerrainTile, TexelRect, TileState};
 use crate::gpu_storage::TerrainGpuStorage;
 use crate::upload::{
-    SPLATMAP_CHUNKS_PER_TILE, upload_tile_heightmap_mip, upload_tile_heightmap_rect,
-    upload_tile_normal_map, upload_tile_splatmap_chunk, upload_tile_splatmap_chunk_rect,
+    SPLATMAP_CHUNKS_PER_TILE, upload_tile_heightmap_mip, upload_tile_heightmap_rect, upload_tile_normal_map,
+    upload_tile_splatmap_chunk, upload_tile_splatmap_chunk_rect,
 };
 
 /// ECS system that brings tile texture-array slots in sync with
@@ -109,10 +109,7 @@ fn build_upload_plan(world: &mut World) -> UploadPlan {
             continue;
         }
         for (_, entity) in table.rows() {
-            let Some(tile) = world
-                .get_component::<TerrainTile>(entity)
-                .map(|tile| tile.clone())
-            else {
+            let Some(tile) = world.get_component::<TerrainTile>(entity).map(|tile| tile.clone()) else {
                 continue;
             };
             let Some(parent) = world.get_component::<Parent>(entity) else {
@@ -214,9 +211,7 @@ fn schedule_upload(
     } else {
         tile_data.as_ref().clone()
     };
-    if let Err(err) =
-        crate::tile_loader::validate_derived_tile_data(&upload_tile, terrain_data.heightmap_format)
-    {
+    if let Err(err) = crate::tile_loader::validate_derived_tile_data(&upload_tile, terrain_data.heightmap_format) {
         tracing::warn!(
             "upload_active_tiles_system: invalid derived data for tile {:?}: {err}",
             tile.coord,
@@ -271,8 +266,7 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     // pending uploads. Done up front so the per-tile loop can write
     // hole bits with confidence the buffer exists; idempotent if the
     // buffer is already allocated and the shape matches.
-    let mut terrains_with_uploads: std::collections::HashSet<Entity> =
-        std::collections::HashSet::new();
+    let mut terrains_with_uploads: std::collections::HashSet<Entity> = std::collections::HashSet::new();
     for job in &plan.uploads {
         terrains_with_uploads.insert(job.terrain_entity);
     }

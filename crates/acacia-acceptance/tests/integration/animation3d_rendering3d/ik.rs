@@ -2,8 +2,7 @@
 //! renderer draws over live services, beside the panel that authors its chain.
 
 use acacia_animation3d::graph::authoring::{
-    ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema,
-    animation_graph_domain,
+    ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema, animation_graph_domain,
 };
 use acacia_animation3d_editor::ik_authoring::IkPanelView;
 use acacia_editor::{presentation::preview::AssetPreviewSelection, session::EditorSession};
@@ -11,13 +10,12 @@ use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
     game_view_metrics::ViewportSurfaceMetrics,
     render_coordinator::surfaces::{
-        AssetPreviewSurfaceDrive, GameViewSurfaceDrive, VisibleSurfaceDrive,
-        WorldViewportSurfaceDrive,
+        AssetPreviewSurfaceDrive, GameViewSurfaceDrive, VisibleSurfaceDrive, WorldViewportSurfaceDrive,
     },
 };
 use acacia_graph::{
-    GraphDocument, GraphElementId, GraphId, GraphSchemaProvider, GraphSourceDocument, GraphValue,
-    GraphVariable, NodeId, OpaqueTable, VariableScope, descriptor,
+    GraphDocument, GraphElementId, GraphId, GraphSchemaProvider, GraphSourceDocument, GraphValue, GraphVariable,
+    NodeId, OpaqueTable, VariableScope, descriptor,
 };
 use acacia_graph_editor::session::GraphEditing;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -47,10 +45,7 @@ impl Panel {
     fn with_preview() -> Self {
         let schema = AnimationGraphSchema::new().schema();
         let node = |key: &str| {
-            let kind = schema
-                .nodes
-                .iter()
-                .find(|kind| kind.reference.key.as_str() == key);
+            let kind = schema.nodes.iter().find(|kind| kind.reference.key.as_str() == key);
             kind.unwrap().instantiate([0.0, 0.0], None).unwrap()
         };
         let chain = node(Keys::NODE_IK_CHAIN);
@@ -65,16 +60,10 @@ impl Panel {
             extensions: OpaqueTable::new(),
         };
         let weight_id = weight.id;
-        let mut document = GraphDocument::new(
-            GraphId::new(),
-            animation_graph_domain(),
-            ANIMATION_GRAPH_DOMAIN_VERSION,
-        );
-        document.nodes.extend([
-            chain,
-            node(Keys::NODE_FULL_BODY_IK),
-            node(Keys::NODE_FOOT_PLACEMENT),
-        ]);
+        let mut document = GraphDocument::new(GraphId::new(), animation_graph_domain(), ANIMATION_GRAPH_DOMAIN_VERSION);
+        document
+            .nodes
+            .extend([chain, node(Keys::NODE_FULL_BODY_IK), node(Keys::NODE_FOOT_PLACEMENT)]);
         document.variables.push(weight);
         let saved = GraphSourceDocument::from_graph(document).unwrap();
         let bytes = saved.source_bytes().to_vec();
@@ -155,9 +144,7 @@ impl Panel {
     fn element(&self, id: &str) -> UiElementId {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        document
-            .element_handle(id)
-            .unwrap_or_else(|| panic!("no element {id}"))
+        document.element_handle(id).unwrap_or_else(|| panic!("no element {id}"))
     }
 
     fn item(&self, view: &str, key: &str, local: &str) -> Option<UiElementId> {
@@ -254,11 +241,9 @@ impl Panel {
         self.thread
             .handle()
             .with_session(move |session| {
-                let (set, _) = session.graphs_mut().set_graph_setting_by_text(
-                    Keys::PROPERTY_SKELETON,
-                    None,
-                    &skeleton,
-                );
+                let (set, _) = session
+                    .graphs_mut()
+                    .set_graph_setting_by_text(Keys::PROPERTY_SKELETON, None, &skeleton);
                 assert!(set.is_success(), "{}", set.message);
             })
             .unwrap();
@@ -283,9 +268,7 @@ impl Panel {
     }
 
     fn finish(self) {
-        let Self {
-            mut app, thread, ..
-        } = self;
+        let Self { mut app, thread, .. } = self;
         app.shutdown().unwrap();
         thread.stop().unwrap();
     }
@@ -311,41 +294,39 @@ impl Panel {
                 let published = session.snapshot();
                 let selection = AssetPreviewSelection::from_snapshot(&published);
                 services.render().request_asset_preview(3);
-                let tick = services
-                    .render()
-                    .drive_visible_surfaces(VisibleSurfaceDrive {
-                        world: WorldViewportSurfaceDrive {
-                            session: &session,
-                            published: &published,
-                            visible: false,
-                            surface: None,
-                            scale: 1.0,
-                            profiler_drives_render: false,
-                            camera_flying: false,
-                            fly_dir: Default::default(),
-                            dt: 0.0,
-                            preview_target: None,
-                            live_frame: None,
-                            live_snapshot_enabled: false,
-                            playing: false,
-                        },
-                        asset_preview: AssetPreviewSurfaceDrive {
-                            selection: &selection,
-                            published: &published,
-                            session: &session,
-                            visible: true,
-                            surface: Some(surface),
-                            scale: 1.0,
-                            preview_target: None,
-                            playing: false,
-                        },
-                        game_view: GameViewSurfaceDrive {
-                            session: &session,
-                            visible: false,
-                            render_surface: None,
-                            playing: false,
-                        },
-                    });
+                let tick = services.render().drive_visible_surfaces(VisibleSurfaceDrive {
+                    world: WorldViewportSurfaceDrive {
+                        session: &session,
+                        published: &published,
+                        visible: false,
+                        surface: None,
+                        scale: 1.0,
+                        profiler_drives_render: false,
+                        camera_flying: false,
+                        fly_dir: Default::default(),
+                        dt: 0.0,
+                        preview_target: None,
+                        live_frame: None,
+                        live_snapshot_enabled: false,
+                        playing: false,
+                    },
+                    asset_preview: AssetPreviewSurfaceDrive {
+                        selection: &selection,
+                        published: &published,
+                        session: &session,
+                        visible: true,
+                        surface: Some(surface),
+                        scale: 1.0,
+                        preview_target: None,
+                        playing: false,
+                    },
+                    game_view: GameViewSurfaceDrive {
+                        session: &session,
+                        visible: false,
+                        render_surface: None,
+                        playing: false,
+                    },
+                });
                 assert_eq!(tick.asset_preview_error, None);
             })
             .unwrap();
@@ -382,19 +363,12 @@ impl Panel {
 
 /// The project, with the rig imported and the graph selected under the domain's
 /// schema, as the Animation Graph editor plugin installs it.
-fn open_session(
-    root: &std::path::Path,
-    bytes: &[u8],
-    schema: acacia_graph::GraphSchema,
-) -> EditorSession {
+fn open_session(root: &std::path::Path, bytes: &[u8], schema: acacia_graph::GraphSchema) -> EditorSession {
     crate::initialize_editor_registry();
     EditorSession::create_project(root, None).unwrap();
     let path = root.join("acacia.toml");
-    let mut manifest: toml::Table =
-        toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    let enabled = manifest["engine"]["packages"]["enabled"]
-        .as_array_mut()
-        .unwrap();
+    let mut manifest: toml::Table = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let enabled = manifest["engine"]["packages"]["enabled"].as_array_mut().unwrap();
     for package in ["acacia-graph", "acacia-animation3d", "acacia-import-gltf"] {
         enabled.push(toml::Value::from(package));
     }
@@ -473,14 +447,8 @@ fn a_target_drags_in_the_preview_and_stays_out_of_the_document_until_it_is_kept(
     panel.press("ik-keep");
     assert!(panel.view().moved.is_empty());
     let saved = panel.saved();
-    let variable = saved
-        .variables
-        .iter()
-        .find(|found| found.id == handle.variable);
-    assert_eq!(
-        variable.unwrap().default_value,
-        Some(GraphValue::Vec3(moved))
-    );
+    let variable = saved.variables.iter().find(|found| found.id == handle.variable);
+    assert_eq!(variable.unwrap().default_value, Some(GraphValue::Vec3(moved)));
     assert_eq!(panel.view().pose.unwrap().handles[0].position, dragged);
     panel.undo();
     assert_eq!(panel.bytes(), before);

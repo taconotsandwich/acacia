@@ -5,9 +5,7 @@ use acacia_loader::handle::UntypedHandle;
 use acacia_scripting_core::abi::{ArgError, IdIn, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
-use acacia_scripting_core::script_commands::{
-    DeferredWorldScope, flush_core_commands, is_deferred,
-};
+use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands, is_deferred};
 use acacia_scripting_core::spawn::{SpawnOptions, SpawnPlacement};
 use acacia_scripting_core::{FfiEntity, FfiNodeSpawnOptions, StatusCode, report};
 
@@ -63,10 +61,7 @@ pub extern "C" fn acacia_node_asset_unload(handle: u64) -> StatusCode {
 /// Writes the native `NodeDimension` wire code to `out_dimension`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_node_asset_root_dimension(
-    handle: u64,
-    out_dimension: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_node_asset_root_dimension(handle: u64, out_dimension: Out<'_, u8>) -> StatusCode {
     if out_dimension.is_null() {
         return report("out_dimension", ArgError::Null { len: None });
     }
@@ -95,10 +90,7 @@ pub extern "C" fn acacia_node_asset_root_dimension(
 /// `acacia_node_clone` (as source or parent) return `NotReady`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_node_asset_instantiate(
-    handle: u64,
-    options: FfiNodeSpawnOptions,
-) -> FfiEntity {
+pub extern "C" fn acacia_node_asset_instantiate(handle: u64, options: FfiNodeSpawnOptions) -> FfiEntity {
     let placement = match options.placement {
         0 => None,
         1 => Some(SpawnPlacement::D2 {
@@ -136,9 +128,7 @@ pub extern "C" fn acacia_node_asset_instantiate(
     };
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         if is_deferred() {
-            acacia_scripting_core::ffi::access::read_world(|world| {
-                enqueue_node_asset(world, handle, options)
-            })
+            acacia_scripting_core::ffi::access::read_world(|world| enqueue_node_asset(world, handle, options))
         } else {
             with_world_mut(|world| {
                 let mut scope = DeferredWorldScope::enter(world);

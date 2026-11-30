@@ -30,8 +30,7 @@ fn an_unchanged_engine_preserves_project_resolutions_and_recreates_a_missing_loc
     let cargo_lock = generated.join("Cargo.lock");
     fs::write(&engine_lock, ORIGINAL).unwrap();
     refresh_cargo_lock(&engine_lock, &generated).unwrap();
-    let resolved =
-        format!("{ORIGINAL}[[package]]\nname = \"project-script\"\nversion = \"0.1.0\"\n");
+    let resolved = format!("{ORIGINAL}[[package]]\nname = \"project-script\"\nversion = \"0.1.0\"\n");
     fs::write(&cargo_lock, &resolved).unwrap();
     refresh_cargo_lock(&engine_lock, &generated).unwrap();
     assert_eq!(fs::read_to_string(&cargo_lock).unwrap(), resolved);

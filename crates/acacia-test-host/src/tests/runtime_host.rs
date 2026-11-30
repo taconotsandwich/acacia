@@ -20,15 +20,11 @@ fn host_reports_actual_zero_and_multiple_fixed_ticks() {
         app.add_plugins(acacia_app::DefaultPlugins);
         app.add_resource(Ticks::default());
         app.add_system(Phase::FixedUpdate, |mut ticks: ResMut<Ticks>| ticks.0 += 1);
-        let mut host =
-            ApplicationHost::new(app, clock(frame, fixed), TestPresentation::Headless).unwrap();
+        let mut host = ApplicationHost::new(app, clock(frame, fixed), TestPresentation::Headless).unwrap();
         for (index, fixed) in expected.into_iter().enumerate() {
             host.step().unwrap();
             assert_eq!(host.clock(), (index as u64 + 1, fixed));
-            assert_eq!(
-                host.app.as_ref().unwrap().world.resource::<Ticks>().0,
-                fixed
-            );
+            assert_eq!(host.app.as_ref().unwrap().world.resource::<Ticks>().0, fixed);
         }
     }
 }
@@ -41,14 +37,10 @@ fn guarded_gameplay_failure_still_runs_shutdown_once() {
     app.add_plugins(acacia_app::DefaultPlugins);
     app.add_system(Phase::Update, || panic!("authored update failed"));
     app.add_shutdown_hook("authored cleanup", move |world| {
-        captured
-            .lock()
-            .unwrap()
-            .push(world.resource::<Time>().frame_count());
+        captured.lock().unwrap().push(world.resource::<Time>().frame_count());
         Ok(())
     });
-    let mut host =
-        ApplicationHost::new(app, clock(0.01, 0.01), TestPresentation::Headless).unwrap();
+    let mut host = ApplicationHost::new(app, clock(0.01, 0.01), TestPresentation::Headless).unwrap();
     assert!(host.step().unwrap_err().contains("authored update failed"));
     host.shutdown().unwrap();
     assert!(!host.is_active());
@@ -74,8 +66,7 @@ fn rejected_presentation_releases_the_owned_application() {
 
 #[test]
 fn headless_capture_reports_capability_without_stepping() {
-    let mut host =
-        ApplicationHost::new(App::new(), clock(0.01, 0.01), TestPresentation::Headless).unwrap();
+    let mut host = ApplicationHost::new(App::new(), clock(0.01, 0.01), TestPresentation::Headless).unwrap();
     assert_eq!(
         pollster::block_on(host.capture_frame()).unwrap_err().kind,
         acacia_test::FailureKind::Capability
@@ -91,25 +82,19 @@ fn commands_reach_normal_gameplay_polling_with_edges_and_held_state() {
     app.add_plugins(acacia_app::DefaultPlugins);
     app.add_plugin(acacia_input::InputPlugin);
     // Typed text reaches gameplay while a text session holds text input.
-    app.world
-        .resource_mut::<InputResource>()
-        .set_text_input_claimed(true);
+    app.world.resource_mut::<InputResource>().set_text_input_claimed(true);
     let samples = Arc::new(Mutex::new(Vec::new()));
     let captured = samples.clone();
-    app.add_system(
-        Phase::Update,
-        move |input: acacia_ecs::Res<InputResource>| {
-            let id = ControlId(input.interner.lookup("Keyboard/Space").unwrap());
-            captured.lock().unwrap().push((
-                input.raw_state.keyboard.is_down(id),
-                input.raw_state.keyboard.is_held(id),
-                input.raw_state.keyboard.is_up(id),
-                input.raw_state.keyboard.text_this_frame().to_owned(),
-            ));
-        },
-    );
-    let mut host =
-        ApplicationHost::new(app, clock(0.01, 0.01), TestPresentation::Headless).unwrap();
+    app.add_system(Phase::Update, move |input: acacia_ecs::Res<InputResource>| {
+        let id = ControlId(input.interner.lookup("Keyboard/Space").unwrap());
+        captured.lock().unwrap().push((
+            input.raw_state.keyboard.is_down(id),
+            input.raw_state.keyboard.is_held(id),
+            input.raw_state.keyboard.is_up(id),
+            input.raw_state.keyboard.text_this_frame().to_owned(),
+        ));
+    });
+    let mut host = ApplicationHost::new(app, clock(0.01, 0.01), TestPresentation::Headless).unwrap();
     host.queue_input(&TestCommand::Press {
         window: 0,
         key: "Space".into(),
@@ -166,8 +151,7 @@ fn authored_window_commands_and_deferred_close_share_the_application_lifecycle()
     let mut close = WindowCloseRequests::default();
     close.defer(WindowId(4));
     app.add_resource(close);
-    let mut host =
-        ApplicationHost::new(app, clock(0.01, 0.01), TestPresentation::Headless).unwrap();
+    let mut host = ApplicationHost::new(app, clock(0.01, 0.01), TestPresentation::Headless).unwrap();
     let action = |host: &mut ApplicationHost, action| {
         host.queue_input(&TestCommand::Window {
             window: "Panel".into(),

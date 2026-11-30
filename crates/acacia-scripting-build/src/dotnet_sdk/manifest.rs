@@ -147,8 +147,7 @@ pub(crate) fn pinned_version() -> &'static str {
     static VERSION: OnceLock<String> = OnceLock::new();
     VERSION
         .get_or_init(|| {
-            let parsed: GlobalJson =
-                serde_json::from_str(GLOBAL_JSON).expect("checked-in global.json must parse");
+            let parsed: GlobalJson = serde_json::from_str(GLOBAL_JSON).expect("checked-in global.json must parse");
             parsed.sdk.version
         })
         .as_str()
@@ -174,12 +173,10 @@ pub(crate) fn acceptance_request() -> Result<Option<AcceptanceRequest>, DotnetSd
     let cache = std::env::var_os(ACCEPTANCE_CACHE_ENV);
     match (spec, cache) {
         (None, None) => Ok(None),
-        (Some(spec), Some(cache)) if !spec.is_empty() && !cache.is_empty() => {
-            Ok(Some(AcceptanceRequest {
-                spec_path: PathBuf::from(spec),
-                cache_root: PathBuf::from(cache),
-            }))
-        }
+        (Some(spec), Some(cache)) if !spec.is_empty() && !cache.is_empty() => Ok(Some(AcceptanceRequest {
+            spec_path: PathBuf::from(spec),
+            cache_root: PathBuf::from(cache),
+        })),
         _ => Err(DotnetSdkError::Manifest(format!(
             "{ACCEPTANCE_SPEC_ENV} and {ACCEPTANCE_CACHE_ENV} must be set together"
         ))),
@@ -188,8 +185,8 @@ pub(crate) fn acceptance_request() -> Result<Option<AcceptanceRequest>, DotnetSd
 
 #[cfg(feature = "dotnet-sdk-acceptance")]
 pub(crate) fn load_acceptance(path: &Path) -> Result<ResolvedManifest, DotnetSdkError> {
-    let bytes = std::fs::read(path)
-        .map_err(|source| DotnetSdkError::io("read acceptance SDK manifest", path, source))?;
+    let bytes =
+        std::fs::read(path).map_err(|source| DotnetSdkError::io("read acceptance SDK manifest", path, source))?;
     load_bytes(&bytes, Host::detect()?, ManifestPolicy::AcceptanceLoopback)
 }
 
@@ -200,16 +197,12 @@ enum ManifestPolicy {
     AcceptanceLoopback,
 }
 
-fn load_bytes(
-    bytes: &[u8],
-    host: Host,
-    policy: ManifestPolicy,
-) -> Result<ResolvedManifest, DotnetSdkError> {
+fn load_bytes(bytes: &[u8], host: Host, policy: ManifestPolicy) -> Result<ResolvedManifest, DotnetSdkError> {
     validate_global_json()?;
     let source = std::str::from_utf8(bytes)
         .map_err(|error| DotnetSdkError::Manifest(format!("manifest is not UTF-8: {error}")))?;
-    let parsed: ManifestFile = toml::from_str(source)
-        .map_err(|error| DotnetSdkError::Manifest(format!("TOML parse failed: {error}")))?;
+    let parsed: ManifestFile =
+        toml::from_str(source).map_err(|error| DotnetSdkError::Manifest(format!("TOML parse failed: {error}")))?;
     if parsed.schema != 1 {
         return Err(DotnetSdkError::Manifest(format!(
             "schema must be 1, found {}",
@@ -231,9 +224,7 @@ fn load_bytes(
         .archives
         .into_iter()
         .find(|archive| archive.host == host.as_str())
-        .ok_or_else(|| {
-            DotnetSdkError::Manifest(format!("manifest has no {} archive", host.as_str()))
-        })?;
+        .ok_or_else(|| DotnetSdkError::Manifest(format!("manifest has no {} archive", host.as_str())))?;
     Ok(ResolvedManifest {
         version: parsed.sdk_version,
         host,
@@ -264,43 +255,29 @@ fn validate_global_json() -> Result<(), DotnetSdkError> {
     Ok(())
 }
 
-fn validate_archive_set(
-    archives: &[ArchiveFile],
-    policy: ManifestPolicy,
-) -> Result<(), DotnetSdkError> {
+fn validate_archive_set(archives: &[ArchiveFile], policy: ManifestPolicy) -> Result<(), DotnetSdkError> {
     let hosts = archives
         .iter()
         .map(|archive| archive.host.as_str())
         .collect::<BTreeSet<_>>();
     if hosts.len() != archives.len() {
-        return Err(DotnetSdkError::Manifest(
-            "archive hosts must be unique".to_owned(),
-        ));
+        return Err(DotnetSdkError::Manifest("archive hosts must be unique".to_owned()));
     }
-    if matches!(policy, ManifestPolicy::Official)
-        && hosts != SUPPORTED_HOSTS.into_iter().collect::<BTreeSet<_>>()
-    {
+    if matches!(policy, ManifestPolicy::Official) && hosts != SUPPORTED_HOSTS.into_iter().collect::<BTreeSet<_>>() {
         return Err(DotnetSdkError::Manifest(format!(
             "official manifest must contain exactly {}",
             SUPPORTED_HOSTS.join(", ")
         )));
     }
     if archives.is_empty() {
-        return Err(DotnetSdkError::Manifest(
-            "manifest must contain an archive".to_owned(),
-        ));
+        return Err(DotnetSdkError::Manifest("manifest must contain an archive".to_owned()));
     }
     Ok(())
 }
 
-fn validate_archive(
-    version: &str,
-    archive: &ArchiveFile,
-    policy: ManifestPolicy,
-) -> Result<(), DotnetSdkError> {
+fn validate_archive(version: &str, archive: &ArchiveFile, policy: ManifestPolicy) -> Result<(), DotnetSdkError> {
     let host = Host(archive.host.clone());
-    if !SUPPORTED_HOSTS.contains(&archive.host.as_str()) || archive.format != host.archive_format()
-    {
+    if !SUPPORTED_HOSTS.contains(&archive.host.as_str()) || archive.format != host.archive_format() {
         return Err(DotnetSdkError::Manifest(format!(
             "archive {} has an unsupported host or format",
             archive.host
@@ -339,8 +316,7 @@ fn validate_archive(
 
 #[cfg(any(test, feature = "dotnet-sdk-acceptance"))]
 fn validate_loopback_url(url: &str) -> Result<(), DotnetSdkError> {
-    let uri = Uri::from_str(url)
-        .map_err(|_| DotnetSdkError::Manifest("acceptance URL is invalid".to_owned()))?;
+    let uri = Uri::from_str(url).map_err(|_| DotnetSdkError::Manifest("acceptance URL is invalid".to_owned()))?;
     let host = uri
         .host()
         .and_then(|value| {

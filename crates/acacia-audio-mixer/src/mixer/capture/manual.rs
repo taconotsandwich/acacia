@@ -12,11 +12,7 @@ pub(super) struct WriterWait {
 }
 
 impl WriterWait {
-    pub(super) fn new(
-        clock: Arc<acacia_audio_clock::DspClock>,
-        writer: Thread,
-        progress: Receiver<()>,
-    ) -> Self {
+    pub(super) fn new(clock: Arc<acacia_audio_clock::DspClock>, writer: Thread, progress: Receiver<()>) -> Self {
         Self {
             clock,
             writer,
@@ -41,8 +37,7 @@ impl WriterWait {
             }
             let count = (producer.slots() / channels * channels).min(samples.len() - accepted);
             if count != 0 {
-                let (_, remainder) =
-                    producer.push_partial_slice(&samples[accepted..accepted + count]);
+                let (_, remainder) = producer.push_partial_slice(&samples[accepted..accepted + count]);
                 debug_assert!(remainder.is_empty());
                 accepted += count;
             }

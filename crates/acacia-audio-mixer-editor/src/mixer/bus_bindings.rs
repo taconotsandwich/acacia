@@ -10,8 +10,8 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::ops::RangeInclusive;
 
 use acacia_audio::{
-    AudioBusBindings, AudioBusMeter, AudioConfig, Automation, AutomationTarget, EnvelopeMode,
-    EnvelopeOptions, ParameterDefinition, ParameterFlags, ParameterKind,
+    AudioBusBindings, AudioBusMeter, AudioConfig, Automation, AutomationTarget, EnvelopeMode, EnvelopeOptions,
+    ParameterDefinition, ParameterFlags, ParameterKind,
 };
 use acacia_audio_effects::CurveShape;
 
@@ -72,10 +72,7 @@ fn appended(text: &str, count: usize, list: &str) -> Result<(String, Vec<FieldEd
 }
 
 /// Declare `parameter`, or give the one of that name its range.
-pub fn plan_set_binding_parameter(
-    text: &str,
-    parameter: &ParameterDefinition,
-) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_set_binding_parameter(text: &str, parameter: &ParameterDefinition) -> Result<Vec<FieldEdit>, String> {
     let ParameterKind::Continuous { min, max, default } = parameter.kind else {
         return Err("This page writes continuous parameters.".to_string());
     };
@@ -157,10 +154,7 @@ pub fn parse_target(
     index: &str,
 ) -> Result<AutomationTarget, String> {
     let bus = bus.to_string();
-    let number = |what: &str, text: &str| {
-        text.parse::<u8>()
-            .map_err(|_| format!("'{text}' is not {what}."))
-    };
+    let number = |what: &str, text: &str| text.parse::<u8>().map_err(|_| format!("'{text}' is not {what}."));
     match kind {
         "volume" => Ok(AutomationTarget::BusVolume { bus }),
         "send" => Ok(AutomationTarget::BusSendLevel {
@@ -198,9 +192,8 @@ pub fn parse_shape(text: &str) -> Result<CurveShape, String> {
     if text.is_empty() {
         return Ok(CurveShape::default());
     }
-    serde_json::from_value(serde_json::Value::String(text.to_string())).map_err(|_| {
-        format!("'{text}' is not a curve: linear, log, exponential, s_curve, or constant.")
-    })
+    serde_json::from_value(serde_json::Value::String(text.to_string()))
+        .map_err(|_| format!("'{text}' is not a curve: linear, log, exponential, s_curve, or constant."))
 }
 
 pub(super) fn shape_text(shape: CurveShape) -> Result<String, String> {
@@ -215,11 +208,7 @@ pub(super) fn knows_bus(config: &AudioConfig, bus: &str) -> bool {
 }
 
 /// Why the mixer in `text` cannot run `target`, if it cannot.
-pub(super) fn target_problem(
-    text: &str,
-    config: &AudioConfig,
-    target: &AutomationTarget,
-) -> Option<String> {
+pub(super) fn target_problem(text: &str, config: &AudioConfig, target: &AutomationTarget) -> Option<String> {
     let unknown = |bus: &str| format!("The mixer declares no bus '{bus}'.");
     match target {
         AutomationTarget::BusVolume { bus } if !knows_bus(config, bus) => Some(unknown(bus)),
@@ -301,10 +290,7 @@ pub fn plan_set_binding(text: &str, binding: &Automation) -> Result<Vec<FieldEdi
             (path, edits)
         }
     };
-    edits.push(FieldEdit::set(
-        format!("{path}.parameter"),
-        &*binding.parameter,
-    ));
+    edits.push(FieldEdit::set(format!("{path}.parameter"), &*binding.parameter));
     for (index, (at, value)) in binding.points().iter().enumerate() {
         edits.push(FieldEdit::Add {
             path: format!("{path}.points"),
@@ -319,10 +305,7 @@ pub fn plan_set_binding(text: &str, binding: &Automation) -> Result<Vec<FieldEdi
             edits.push(FieldEdit::set(format!("{path}.shape"), ""));
         }
     } else {
-        edits.push(FieldEdit::set(
-            format!("{path}.shape"),
-            shape_text(binding.shape)?,
-        ));
+        edits.push(FieldEdit::set(format!("{path}.shape"), shape_text(binding.shape)?));
     }
     Ok(edits)
 }
@@ -383,14 +366,8 @@ pub fn plan_set_meter(
         FieldEdit::set(format!("{path}.parameter"), parameter),
         FieldEdit::set(format!("{path}.envelope"), "{}"),
         FieldEdit::set(format!("{path}.envelope.attack_ms"), attack_ms.to_string()),
-        FieldEdit::set(
-            format!("{path}.envelope.release_ms"),
-            release_ms.to_string(),
-        ),
-        FieldEdit::set(
-            format!("{path}.envelope.hop_size"),
-            envelope.hop_size.to_string(),
-        ),
+        FieldEdit::set(format!("{path}.envelope.release_ms"), release_ms.to_string()),
+        FieldEdit::set(format!("{path}.envelope.hop_size"), envelope.hop_size.to_string()),
         FieldEdit::set(format!("{path}.envelope.mode"), mode),
     ]);
     Ok(edits)
@@ -410,11 +387,7 @@ pub fn plan_remove_meter(text: &str, index: usize) -> Result<Vec<FieldEdit>, Str
 }
 
 /// What renaming `bus` to `name` changes in the table.
-pub(super) fn rename_in_bindings(
-    config: &mut AudioConfig,
-    bus: &str,
-    name: &str,
-) -> Vec<FieldEdit> {
+pub(super) fn rename_in_bindings(config: &mut AudioConfig, bus: &str, name: &str) -> Vec<FieldEdit> {
     let mut edits = Vec::new();
     let table = &mut config.bus_bindings;
     for (index, binding) in table.bindings.iter_mut().enumerate() {
@@ -434,10 +407,7 @@ pub(super) fn rename_in_bindings(
                 }
                 if target_bus == bus {
                     *target_bus = name.to_string();
-                    edits.push(FieldEdit::set(
-                        format!("{path}.bus_send_level.target_bus"),
-                        name,
-                    ));
+                    edits.push(FieldEdit::set(format!("{path}.bus_send_level.target_bus"), name));
                 }
             }
             AutomationTarget::BusEffectParam { bus: named, .. } if named == bus => {
@@ -450,10 +420,7 @@ pub(super) fn rename_in_bindings(
     for (index, meter) in table.meters.iter_mut().enumerate() {
         if meter.bus == bus {
             meter.bus = name.to_string();
-            edits.push(FieldEdit::set(
-                format!("{SECTION}.meters[{index}].bus"),
-                name,
-            ));
+            edits.push(FieldEdit::set(format!("{SECTION}.meters[{index}].bus"), name));
         }
     }
     edits
@@ -464,8 +431,9 @@ pub(super) fn names_in_bindings(config: &AudioConfig, bus: &str) -> Vec<String> 
     let table = &config.bus_bindings;
     let binding = table.bindings.iter().filter_map(|binding| {
         let names = match &binding.target {
-            AutomationTarget::BusVolume { bus: named }
-            | AutomationTarget::BusEffectParam { bus: named, .. } => named == bus,
+            AutomationTarget::BusVolume { bus: named } | AutomationTarget::BusEffectParam { bus: named, .. } => {
+                named == bus
+            }
             AutomationTarget::BusSendLevel {
                 bus: source,
                 target_bus,
@@ -485,11 +453,7 @@ pub(super) fn names_in_bindings(config: &AudioConfig, bus: &str) -> Vec<String> 
 /// Refuse moving the effects at `slots` of `bus` while a binding writes one: it
 /// names an effect by position, and would come to write another. A rack works on
 /// files whose effects the runtime does not know, so this reads the table alone.
-pub(super) fn refuse_bound_slots(
-    text: &str,
-    bus: &str,
-    slots: RangeInclusive<usize>,
-) -> Result<(), String> {
+pub(super) fn refuse_bound_slots(text: &str, bus: &str, slots: RangeInclusive<usize>) -> Result<(), String> {
     let file: toml::Table = toml::from_str(text).map_err(|error| error.to_string())?;
     let Some(section) = file.get(SECTION) else {
         return Ok(());
@@ -499,9 +463,7 @@ pub(super) fn refuse_bound_slots(
         .try_into()
         .map_err(|error: toml::de::Error| error.to_string())?;
     for binding in &table.bindings {
-        if let AutomationTarget::BusEffectParam {
-            bus: named, slot, ..
-        } = &binding.target
+        if let AutomationTarget::BusEffectParam { bus: named, slot, .. } = &binding.target
             && named == bus
             && slots.contains(&usize::from(*slot))
         {

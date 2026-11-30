@@ -6,8 +6,7 @@ struct SharedCoreClrHostState {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-static SHARED_CORECLR_HOST: std::sync::Mutex<Option<SharedCoreClrHostState>> =
-    std::sync::Mutex::new(None);
+static SHARED_CORECLR_HOST: std::sync::Mutex<Option<SharedCoreClrHostState>> = std::sync::Mutex::new(None);
 
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -25,10 +24,7 @@ struct CoreClrPlayOwnershipState {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl CoreClrPlayOwnershipState {
-    fn claim(
-        &mut self,
-        schedule_thread: std::thread::ThreadId,
-    ) -> Result<CoreClrPlayOwner, String> {
+    fn claim(&mut self, schedule_thread: std::thread::ThreadId) -> Result<CoreClrPlayOwner, String> {
         if let Some(owner) = self.active {
             if owner.schedule_thread != schedule_thread {
                 return Err(format!(
@@ -79,10 +75,7 @@ impl CoreClrPlayOwnershipState {
     }
 
     fn release(&mut self, owner: CoreClrPlayOwner) {
-        if self
-            .active
-            .is_some_and(|active| active.session_id == owner.session_id)
-        {
+        if self.active.is_some_and(|active| active.session_id == owner.session_id) {
             self.active = None;
         }
     }
@@ -92,11 +85,10 @@ impl CoreClrPlayOwnershipState {
 type CoreClrPlayOwnership = std::sync::Mutex<CoreClrPlayOwnershipState>;
 
 #[cfg(not(target_arch = "wasm32"))]
-static CORECLR_PLAY_OWNERSHIP: CoreClrPlayOwnership =
-    std::sync::Mutex::new(CoreClrPlayOwnershipState {
-        active: None,
-        next_session_id: 0,
-    });
+static CORECLR_PLAY_OWNERSHIP: CoreClrPlayOwnership = std::sync::Mutex::new(CoreClrPlayOwnershipState {
+    active: None,
+    next_session_id: 0,
+});
 
 #[cfg(not(target_arch = "wasm32"))]
 struct CoreClrPlayLeaseInner {
@@ -133,9 +125,7 @@ impl CoreClrPlayLease {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn claim_coreclr_play_session_from(
-    ownership: &'static CoreClrPlayOwnership,
-) -> Result<CoreClrPlayLease, String> {
+fn claim_coreclr_play_session_from(ownership: &'static CoreClrPlayOwnership) -> Result<CoreClrPlayLease, String> {
     let owner = ownership
         .lock()
         .map_err(|_| "CoreCLR managed play ownership is poisoned".to_string())?
@@ -154,10 +144,8 @@ pub(crate) fn claim_coreclr_play_session() -> Result<CoreClrPlayLease, String> {
 pub fn shared_coreclr_host(
     runtime_config: &std::path::Path,
     host_kind: acacia_script_cs::hosting::abi::ManagedHostKind,
-) -> Result<
-    &'static acacia_script_cs::hosting::bridge::CoreClrHost,
-    acacia_script_cs::hosting::runtime::ScriptingError,
-> {
+) -> Result<&'static acacia_script_cs::hosting::bridge::CoreClrHost, acacia_script_cs::hosting::runtime::ScriptingError>
+{
     shared_coreclr_host_from(runtime_config, host_kind, || {
         acacia_script_cs::hosting::bridge::CoreClrHost::init(runtime_config, host_kind)
     })
@@ -168,16 +156,10 @@ pub fn shared_coreclr_host_with_hostfxr(
     runtime_config: &std::path::Path,
     hostfxr_path: &std::path::Path,
     host_kind: acacia_script_cs::hosting::abi::ManagedHostKind,
-) -> Result<
-    &'static acacia_script_cs::hosting::bridge::CoreClrHost,
-    acacia_script_cs::hosting::runtime::ScriptingError,
-> {
+) -> Result<&'static acacia_script_cs::hosting::bridge::CoreClrHost, acacia_script_cs::hosting::runtime::ScriptingError>
+{
     shared_coreclr_host_from(runtime_config, host_kind, || {
-        acacia_script_cs::hosting::bridge::CoreClrHost::init_with_hostfxr(
-            runtime_config,
-            hostfxr_path,
-            host_kind,
-        )
+        acacia_script_cs::hosting::bridge::CoreClrHost::init_with_hostfxr(runtime_config, hostfxr_path, host_kind)
     })
 }
 
@@ -189,10 +171,8 @@ fn shared_coreclr_host_from(
         acacia_script_cs::hosting::bridge::CoreClrHost,
         acacia_script_cs::hosting::runtime::ScriptingError,
     >,
-) -> Result<
-    &'static acacia_script_cs::hosting::bridge::CoreClrHost,
-    acacia_script_cs::hosting::runtime::ScriptingError,
-> {
+) -> Result<&'static acacia_script_cs::hosting::bridge::CoreClrHost, acacia_script_cs::hosting::runtime::ScriptingError>
+{
     let mut state = SHARED_CORECLR_HOST.lock().map_err(|_| {
         acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(
             "CoreCLR host slot is poisoned".to_string(),
@@ -202,12 +182,12 @@ fn shared_coreclr_host_from(
         // CoreCLR starts once per process, so the flavor the first caller
         // advertised is the one every later caller has to live with.
         if state.host.host_kind() != host_kind {
-            return Err(
-                acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
+            return Err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(
+                format!(
                     "the shared CoreCLR host was started as {:?} and cannot be reused as {host_kind:?}",
                     state.host.host_kind()
-                )),
-            );
+                ),
+            ));
         }
         return Ok(state.host);
     }
@@ -249,11 +229,9 @@ pub(crate) fn resolve_engine_bridge_dll(
 ) -> Result<std::path::PathBuf, acacia_script_cs::hosting::runtime::ScriptingError> {
     match owner_engine_dll {
         Some(path) if path.is_file() => Ok(path.to_path_buf()),
-        Some(path) => Err(
-            acacia_script_cs::hosting::runtime::ScriptingError::AssemblyNotFound(
-                path.display().to_string(),
-            ),
-        ),
+        Some(path) => Err(acacia_script_cs::hosting::runtime::ScriptingError::AssemblyNotFound(
+            path.display().to_string(),
+        )),
         None => Ok(requested_engine_dll.to_path_buf()),
     }
 }

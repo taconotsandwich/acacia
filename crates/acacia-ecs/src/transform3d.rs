@@ -82,10 +82,8 @@ impl Default for GlobalTransform3D {
 /// Combine a parent's world-space transform with a child's local-space transform
 /// to produce the child's world-space transform.
 pub(crate) fn combine(parent: &GlobalTransform3D, child: &LocalTransform3D) -> GlobalTransform3D {
-    let parent_affine =
-        Affine3A::from_scale_rotation_translation(parent.scale, parent.rotation, parent.position);
-    let child_affine =
-        Affine3A::from_scale_rotation_translation(child.scale, child.rotation, child.position);
+    let parent_affine = Affine3A::from_scale_rotation_translation(parent.scale, parent.rotation, parent.position);
+    let child_affine = Affine3A::from_scale_rotation_translation(child.scale, child.rotation, child.position);
     let combined = parent_affine * child_affine;
     let (scale, rotation, position) = combined.to_scale_rotation_translation();
     GlobalTransform3D {
@@ -96,12 +94,7 @@ pub(crate) fn combine(parent: &GlobalTransform3D, child: &LocalTransform3D) -> G
 }
 
 /// Push `parent`'s children onto a depth-first stack, first child on top.
-fn enqueue_children(
-    world: &World,
-    children: ComponentTypeId,
-    stack: &mut Vec<Entity>,
-    parent: Entity,
-) {
+fn enqueue_children(world: &World, children: ComponentTypeId, stack: &mut Vec<Entity>, parent: Entity) {
     if let Some(list) = world.get_component_by_id::<Children>(parent, children) {
         stack.reserve(list.0.len());
         stack.extend(list.0.iter().rev().copied());
@@ -149,11 +142,7 @@ impl World {
             .extend(poses.into_iter().map(|(entity, pose)| {
                 (
                     entity,
-                    glam::Mat4::from_scale_rotation_translation(
-                        pose.scale,
-                        pose.rotation,
-                        pose.position,
-                    ),
+                    glam::Mat4::from_scale_rotation_translation(pose.scale, pose.rotation, pose.position),
                 )
             }));
         Ok(())

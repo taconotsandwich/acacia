@@ -59,8 +59,7 @@ const PIPELINE_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
 });
 
 fn register_transform(app: &mut App) {
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 }
 
 const TRANSFORM_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {

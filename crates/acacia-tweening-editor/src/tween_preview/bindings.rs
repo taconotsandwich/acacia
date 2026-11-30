@@ -3,9 +3,7 @@ use std::collections::HashSet;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_tween::target::TransformProperty;
-use acacia_tween::{
-    TweenBinding, TweenBindings, TweenError, TweenTarget, TweenType, TweenValueKind,
-};
+use acacia_tween::{TweenBinding, TweenBindings, TweenError, TweenTarget, TweenType, TweenValueKind};
 use glam::{Quat, Vec2, Vec3, Vec4};
 
 use super::{TweenPreviewBinding, TweenPreviewTarget};
@@ -20,13 +18,7 @@ pub struct TweenPreviewAdapter {
     pub bind: Bind,
 }
 
-type Bind = fn(
-    &World,
-    &mut TweenBindings,
-    &str,
-    &TweenPreviewTarget,
-    Entity,
-) -> Option<Result<(), TweenError>>;
+type Bind = fn(&World, &mut TweenBindings, &str, &TweenPreviewTarget, Entity) -> Option<Result<(), TweenError>>;
 
 pub fn resolve_bindings(
     world: &World,
@@ -77,15 +69,8 @@ fn bind(
                 WorldScale3D => transform!(world_scale_3d),
             };
         }
-        TweenPreviewTarget::Component {
-            component,
-            field,
-            kind,
-        } => {
-            let mut infos = world
-                .component_registry()
-                .iter()
-                .filter(|info| info.name == component);
+        TweenPreviewTarget::Component { component, field, kind } => {
+            let mut infos = world.component_registry().iter().filter(|info| info.name == component);
             let info = infos.next().ok_or(TweenError::MissingBinding)?;
             if infos.next().is_some() || !world.has_component_by_id(entity, info.type_id) {
                 return Err(TweenError::MissingBinding);
@@ -126,32 +111,22 @@ fn bind(
                 .get_resource::<acacia_ui_mount::UiDocumentStore>()
                 .ok_or(TweenError::MissingBinding)?;
             let document = store.get(entity).ok_or(TweenError::MissingBinding)?;
-            let element = document
-                .element_handle(element)
-                .ok_or(TweenError::MissingBinding)?;
-            let property =
-                acacia_ui_style::longhand_id(property).ok_or(TweenError::MissingBinding)?;
+            let element = document.element_handle(element).ok_or(TweenError::MissingBinding)?;
+            let property = acacia_ui_style::longhand_id(property).ok_or(TweenError::MissingBinding)?;
             match kind {
                 TweenValueKind::Scalar => {
-                    bindings
-                        .bind_target(name, TweenTarget::ui_float(entity, element, property)?)?;
+                    bindings.bind_target(name, TweenTarget::ui_float(entity, element, property)?)?;
                 }
                 TweenValueKind::Vector2 => {
-                    bindings
-                        .bind_target(name, TweenTarget::ui_vector2(entity, element, property)?)?;
+                    bindings.bind_target(name, TweenTarget::ui_vector2(entity, element, property)?)?;
                 }
                 TweenValueKind::Vector4 => {
-                    bindings.bind_target(
-                        name,
-                        TweenTarget::<Vec4>::ui_color(entity, element, property)?,
-                    )?;
+                    bindings.bind_target(name, TweenTarget::<Vec4>::ui_color(entity, element, property)?)?;
                 }
                 TweenValueKind::Color => {
                     bindings.bind_target(
                         name,
-                        TweenTarget::<acacia_tween::TweenColor>::ui_color(
-                            entity, element, property,
-                        )?,
+                        TweenTarget::<acacia_tween::TweenColor>::ui_color(entity, element, property)?,
                     )?;
                 }
                 _ => return Err(TweenError::TypeMismatch),

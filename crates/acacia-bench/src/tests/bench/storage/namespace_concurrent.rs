@@ -47,36 +47,16 @@ fn another_worktree_can_build_and_prune_while_a_run_owns_unpublished_inputs() {
         .unwrap();
     assert!(running.directory.join("runs/shared-set.json").is_file());
     assert!(!running.directory.join("prepared/shared-set.json").exists());
-    assert!(
-        building
-            .directory
-            .join("prepared/shared-set.json")
-            .is_file()
-    );
+    assert!(building.directory.join("prepared/shared-set.json").is_file());
     assert!(!building.directory.join("runs/shared-set.json").exists());
-    assert!(
-        running
-            .directory
-            .join("artifacts/completed/input")
-            .is_file()
-    );
-    assert!(
-        running
-            .directory
-            .join("artifacts/unpublished/input")
-            .is_file()
-    );
+    assert!(running.directory.join("artifacts/completed/input").is_file());
+    assert!(running.directory.join("artifacts/unpublished/input").is_file());
     assert!(building.directory.join("artifacts/built/input").is_file());
     assert_eq!(fs::read_dir(home.join("objects")).unwrap().count(), 3);
 
     let _build = reserve(&building.directory).unwrap();
     retention::prune(&building.directory).unwrap();
-    assert!(
-        running
-            .directory
-            .join("artifacts/completed/input")
-            .is_file()
-    );
+    assert!(running.directory.join("artifacts/completed/input").is_file());
     assert!(!running.directory.join("artifacts/unpublished").exists());
     assert!(building.directory.join("artifacts/built/input").is_file());
     assert_eq!(fs::read_dir(home.join("objects")).unwrap().count(), 2);

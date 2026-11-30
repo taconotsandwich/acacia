@@ -51,12 +51,7 @@ impl WaveField {
     /// Draw a field from `spectrum` across `cascades` at
     /// [`CPU_RESOLUTION`]. The same arguments give the same field, bit for
     /// bit.
-    pub fn new(
-        spectrum: &WaveSpectrum,
-        cascades: &[WaveCascade],
-        choppiness: f32,
-        seed: u64,
-    ) -> Self {
+    pub fn new(spectrum: &WaveSpectrum, cascades: &[WaveCascade], choppiness: f32, seed: u64) -> Self {
         Self::with_resolution(spectrum, cascades, choppiness, seed, CPU_RESOLUTION)
     }
 
@@ -77,11 +72,7 @@ impl WaveField {
         Self::from_modes(cascades, choppiness, resolution)
     }
 
-    pub(crate) fn from_modes(
-        cascades: Vec<CascadeModes>,
-        choppiness: f32,
-        resolution: usize,
-    ) -> Self {
+    pub(crate) fn from_modes(cascades: Vec<CascadeModes>, choppiness: f32, resolution: usize) -> Self {
         Self {
             choppiness,
             cascades,
@@ -109,11 +100,7 @@ impl WaveField {
                     .iter()
                     .zip(&lateral)
                     .map(|(vertical, lateral)| {
-                        Vec3::new(
-                            self.choppiness * vertical.im,
-                            vertical.re,
-                            self.choppiness * lateral.re,
-                        )
+                        Vec3::new(self.choppiness * vertical.im, vertical.re, self.choppiness * lateral.re)
                     })
                     .collect();
                 CascadeFrame {
@@ -226,13 +213,7 @@ pub(crate) fn draw_cascade(
 /// `A(k) e^(-i w t) + conj(A(-k)) e^(i w t)`: the wave travelling along `k`
 /// plus the mirror of the one travelling against it, which keeps the height
 /// real. The displacement spectra are `i k / |k|` times it.
-fn spectra_at(
-    modes: &CascadeModes,
-    size: usize,
-    time: f64,
-    vertical: &mut [Complex],
-    lateral: &mut [Complex],
-) {
+fn spectra_at(modes: &CascadeModes, size: usize, time: f64, vertical: &mut [Complex], lateral: &mut [Complex]) {
     let step = std::f32::consts::TAU / modes.patch_size;
     for v in 0..size {
         for u in 0..size {
@@ -249,8 +230,7 @@ fn spectra_at(
             let direction = k / k.length();
             // The phase is reduced in f64 so a long-running clock keeps it exact.
             let omega = f64::from(deep_water_frequency(k.length()));
-            let phase =
-                Complex::from_angle((omega * time).rem_euclid(std::f64::consts::TAU) as f32);
+            let phase = Complex::from_angle((omega * time).rem_euclid(std::f64::consts::TAU) as f32);
             let height = forward * phase.conj() + backward.conj() * phase;
             let dx = height.times_i().scale(direction.x);
             let dz = height.times_i().scale(direction.y);

@@ -1,9 +1,8 @@
 use super::*;
 use crate::{
-    CatalogCompleteness, EvidenceDigest, MutationId, NegativeControl, NegativeControlId, Oracle,
-    OracleClass, OracleId, OracleIndependence, OracleStrength, RequiredEvidence, Requirement,
-    RequirementCriticality, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
-    ValidationCatalog, VerificationBoundary,
+    CatalogCompleteness, EvidenceDigest, MutationId, NegativeControl, NegativeControlId, Oracle, OracleClass, OracleId,
+    OracleIndependence, OracleStrength, RequiredEvidence, Requirement, RequirementCriticality, SourceAuthority,
+    SourceDisposition, SourceProvenance, SourceUse, ValidationCatalog, VerificationBoundary,
 };
 
 mod catalog_binding_tests;
@@ -47,12 +46,7 @@ fn source(disposition: SourceDisposition) -> SourceProvenance {
     }
 }
 
-fn oracle(
-    id: &str,
-    class: OracleClass,
-    independence: OracleIndependence,
-    boundary: VerificationBoundary,
-) -> Oracle {
+fn oracle(id: &str, class: OracleClass, independence: OracleIndependence, boundary: VerificationBoundary) -> Oracle {
     Oracle {
         id: oracle_id(id),
         class,
@@ -98,10 +92,7 @@ fn requirement(id: &str, criticality: RequirementCriticality, oracle: Oracle) ->
 }
 
 fn catalog(requirements: Vec<Requirement>) -> ValidationCatalog {
-    let expected_requirement_ids = requirements
-        .iter()
-        .map(|requirement| requirement.id.clone())
-        .collect();
+    let expected_requirement_ids = requirements.iter().map(|requirement| requirement.id.clone()).collect();
     ValidationCatalog {
         scope: "completeness fixture".to_owned(),
         completeness: CatalogCompleteness::Complete {
@@ -168,8 +159,7 @@ fn complete_inventory_has_no_diagnostics() {
 
 #[test]
 fn same_named_targets_with_different_kinds_and_classes_do_not_alias() {
-    let integration =
-        WorkspaceSubject::target("acacia-runtime", "contract", "test", "integration-test").unwrap();
+    let integration = WorkspaceSubject::target("acacia-runtime", "contract", "test", "integration-test").unwrap();
     let binary = WorkspaceSubject::target("acacia-runtime", "contract", "bin", "binary").unwrap();
     assert_ne!(integration, binary);
     assert_eq!(integration.target_kind(), Some("test"));
@@ -192,10 +182,7 @@ fn same_named_targets_with_different_kinds_and_classes_do_not_alias() {
         vec![integration.clone(), binary.clone()],
         vec![CoverageMapping::new(integration, vec![definition.clone()])],
         Vec::new(),
-        vec![EvidenceRegistration::new(
-            definition,
-            Some(requirement.id.clone()),
-        )],
+        vec![EvidenceRegistration::new(definition, Some(requirement.id.clone()))],
         Vec::new(),
     );
     let report = CompletenessRatchet::diagnose(&catalog, &inventory);
@@ -268,10 +255,7 @@ fn every_required_gap_has_a_distinct_typed_diagnostic() {
         ],
         vec![
             CoverageMapping::new(mapped, vec![orphan.clone()]),
-            CoverageMapping::new(
-                excluded_but_mapped.clone(),
-                vec![covered_definition.clone()],
-            ),
+            CoverageMapping::new(excluded_but_mapped.clone(), vec![covered_definition.clone()]),
         ],
         vec![ConfigurationReachability::new(
             configuration("mapped-crate", "runtime", "required-feature"),
@@ -285,10 +269,7 @@ fn every_required_gap_has_a_distinct_typed_diagnostic() {
     );
     let report = CompletenessRatchet::diagnose(&catalog, &inventory);
 
-    assert_eq!(
-        report.count(CompletenessFindingKind::UnmappedWorkspaceSubject),
-        2
-    );
+    assert_eq!(report.count(CompletenessFindingKind::UnmappedWorkspaceSubject), 2);
     for kind in [
         CompletenessFindingKind::UnreachableConfiguration,
         CompletenessFindingKind::EvidenceWithoutRequirement,
@@ -306,11 +287,13 @@ fn every_required_gap_has_a_distinct_typed_diagnostic() {
                 requirement_id: boundaryless.id,
             })
     );
-    assert!(report.findings().contains(
-        &CompletenessFinding::CriticalClaimWithoutIndependentOracle {
-            requirement_id: critical.id,
-        }
-    ));
+    assert!(
+        report
+            .findings()
+            .contains(&CompletenessFinding::CriticalClaimWithoutIndependentOracle {
+                requirement_id: critical.id,
+            })
+    );
     assert!(
         report
             .findings()
@@ -334,10 +317,7 @@ fn only_a_nonblank_exclusion_can_exempt_unmapped_workspace_coverage() {
         vec![
             CompletenessExclusion::new(blank.clone(), "\n"),
             CompletenessExclusion::new(explained, "Android SDK is not installed on the host gate"),
-            CompletenessExclusion::new(
-                unreachable.clone(),
-                "Android SDK is not installed on the host gate",
-            ),
+            CompletenessExclusion::new(unreachable.clone(), "Android SDK is not installed on the host gate"),
         ],
     );
     let report = CompletenessRatchet::diagnose(&catalog(Vec::new()), &inventory);
@@ -345,16 +325,12 @@ fn only_a_nonblank_exclusion_can_exempt_unmapped_workspace_coverage() {
     assert!(
         report
             .findings()
-            .contains(&CompletenessFinding::UnmappedWorkspaceSubject {
-                subject: blank.clone()
-            })
+            .contains(&CompletenessFinding::UnmappedWorkspaceSubject { subject: blank.clone() })
     );
     assert!(
         report
             .findings()
-            .contains(&CompletenessFinding::ExclusionWithoutRationale {
-                subject: blank.into(),
-            })
+            .contains(&CompletenessFinding::ExclusionWithoutRationale { subject: blank.into() })
     );
     assert!(
         report
@@ -363,10 +339,7 @@ fn only_a_nonblank_exclusion_can_exempt_unmapped_workspace_coverage() {
                 configuration: unreachable,
             })
     );
-    assert_eq!(
-        report.count(CompletenessFindingKind::UnmappedWorkspaceSubject),
-        1
-    );
+    assert_eq!(report.count(CompletenessFindingKind::UnmappedWorkspaceSubject), 1);
 }
 
 #[test]
@@ -397,10 +370,7 @@ fn evidence_must_bind_to_its_exact_catalog_requirement() {
     let inventory = CompletenessInventory::new(
         catalog_digest(&catalog),
         vec![mapped.clone()],
-        vec![CoverageMapping::new(
-            mapped,
-            vec![missing_registration.clone()],
-        )],
+        vec![CoverageMapping::new(mapped, vec![missing_registration.clone()])],
         Vec::new(),
         vec![
             EvidenceRegistration::new(definition(&first), None),
@@ -411,10 +381,7 @@ fn evidence_must_bind_to_its_exact_catalog_requirement() {
     );
     let report = CompletenessRatchet::diagnose(&catalog, &inventory);
 
-    assert_eq!(
-        report.count(CompletenessFindingKind::EvidenceWithoutRequirement),
-        4
-    );
+    assert_eq!(report.count(CompletenessFindingKind::EvidenceWithoutRequirement), 4);
     assert!(
         report
             .findings()
@@ -456,10 +423,7 @@ fn a_neighboring_registration_cannot_hide_missing_catalog_evidence() {
         vec![subject.clone()],
         vec![CoverageMapping::new(subject, vec![registered.clone()])],
         Vec::new(),
-        vec![EvidenceRegistration::new(
-            registered,
-            Some(first.id.clone()),
-        )],
+        vec![EvidenceRegistration::new(registered, Some(first.id.clone()))],
         Vec::new(),
     );
 
@@ -489,11 +453,7 @@ fn an_invalid_catalog_cannot_produce_a_complete_ratchet_report() {
     );
     let report = CompletenessRatchet::diagnose(&invalid_catalog, &inventory);
 
-    assert!(
-        report
-            .findings()
-            .contains(&CompletenessFinding::InvalidCatalog)
-    );
+    assert!(report.findings().contains(&CompletenessFinding::InvalidCatalog));
     assert!(!report.is_complete());
 }
 
@@ -518,10 +478,7 @@ fn disputed_claims_do_not_impersonate_accepted_semantic_requirements() {
         vec![subject.clone()],
         vec![CoverageMapping::new(subject, vec![definition.clone()])],
         Vec::new(),
-        vec![EvidenceRegistration::new(
-            definition,
-            Some(disputed.id.clone()),
-        )],
+        vec![EvidenceRegistration::new(definition, Some(disputed.id.clone()))],
         Vec::new(),
     );
     let report = CompletenessRatchet::diagnose(&catalog, &inventory);
@@ -530,10 +487,7 @@ fn disputed_claims_do_not_impersonate_accepted_semantic_requirements() {
         report.count(CompletenessFindingKind::AcceptedRequirementWithoutBoundary),
         0
     );
-    assert_eq!(
-        report.count(CompletenessFindingKind::SnapshotOnlySemanticClaim),
-        0
-    );
+    assert_eq!(report.count(CompletenessFindingKind::SnapshotOnlySemanticClaim), 0);
 }
 
 #[test]
@@ -557,17 +511,13 @@ fn a_behavioral_oracle_prevents_snapshot_only_classification() {
     let catalog = catalog(vec![requirement]);
     let report = CompletenessRatchet::diagnose(&catalog, &empty_inventory(&catalog));
 
-    assert_eq!(
-        report.count(CompletenessFindingKind::SnapshotOnlySemanticClaim),
-        0
-    );
+    assert_eq!(report.count(CompletenessFindingKind::SnapshotOnlySemanticClaim), 0);
 }
 
 #[test]
 fn duplicate_discovery_facts_cannot_inflate_diagnostic_counts() {
     let subject = package("unmapped");
-    let configuration =
-        ConfigurationReachability::new(configuration("unmapped", "target", "feature"), false);
+    let configuration = ConfigurationReachability::new(configuration("unmapped", "target", "feature"), false);
     let exclusion = CompletenessExclusion::new(subject.clone(), "");
     let inventory = CompletenessInventory::new(
         EvidenceDigest::from_bytes(b"invalid-empty-catalog"),
@@ -583,33 +533,17 @@ fn duplicate_discovery_facts_cannot_inflate_diagnostic_counts() {
     assert_eq!(first, second);
     assert_eq!(first.findings().len(), 4);
     assert_eq!(first.count(CompletenessFindingKind::InvalidCatalog), 1);
-    assert_eq!(
-        first.count(CompletenessFindingKind::UnmappedWorkspaceSubject),
-        1
-    );
-    assert_eq!(
-        first.count(CompletenessFindingKind::UnreachableConfiguration),
-        1
-    );
-    assert_eq!(
-        first.count(CompletenessFindingKind::ExclusionWithoutRationale),
-        1
-    );
+    assert_eq!(first.count(CompletenessFindingKind::UnmappedWorkspaceSubject), 1);
+    assert_eq!(first.count(CompletenessFindingKind::UnreachableConfiguration), 1);
+    assert_eq!(first.count(CompletenessFindingKind::ExclusionWithoutRationale), 1);
 }
 
 #[test]
 fn inventory_identifiers_reject_whitespace_and_control_characters() {
-    for invalid in [
-        "",
-        " ",
-        " acacia",
-        "acacia ",
-        "acacia runtime",
-        "acacia\nruntime",
-    ] {
+    for invalid in ["", " ", " acacia", "acacia ", "acacia runtime", "acacia\nruntime"] {
         assert!(WorkspaceSubject::crate_package(invalid).is_err());
     }
-    let error = ConfigurationIdentity::new("acacia", "runtime", "\t")
-        .expect_err("configuration identity must be canonical");
+    let error =
+        ConfigurationIdentity::new("acacia", "runtime", "\t").expect_err("configuration identity must be canonical");
     assert_eq!(error.field(), "configuration");
 }

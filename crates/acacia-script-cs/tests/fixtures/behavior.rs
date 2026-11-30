@@ -15,11 +15,7 @@ pub const DELTA: f32 = 0.016;
 ///
 /// `F` must be the export's exact native signature, as
 /// [`CoreClrRuntime::get_function_pointer`] requires.
-pub unsafe fn resolve<F: ManagedFn>(
-    runtime: &CoreClrRuntime,
-    assembly_dll: &Path,
-    name: &str,
-) -> F {
+pub unsafe fn resolve<F: ManagedFn>(runtime: &CoreClrRuntime, assembly_dll: &Path, name: &str) -> F {
     // SAFETY: the caller passes the export's exact signature.
     unsafe { runtime.get_function_pointer(assembly_dll, HELPER, name) }
         .unwrap_or_else(|error| panic!("{name} must be resolvable: {error:?}"))
@@ -58,9 +54,7 @@ impl Brain {
         let mut world = World::new();
         insert_dispatcher(&mut world, proxy_dispatcher(runtime, assembly_dll));
         world.insert_resource(ScriptTypeMap::new());
-        world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(
-            assembly_dll,
-        )));
+        world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(assembly_dll)));
         world.register_clonable_component::<BehaviorRuntimeSet>("BehaviorRuntimeSet");
         world.insert_resource(TimeResource::default());
 
@@ -107,26 +101,14 @@ impl Brain {
                 gc_handle,
                 take_events: resolve(runtime, assembly_dll, "TakeBehaviorLifecycleEvents"),
                 set_enabled: resolve(runtime, assembly_dll, "SetBehaviorLifecycleBrainEnabled"),
-                stop_throwing: resolve(
-                    runtime,
-                    assembly_dll,
-                    "StopBehaviorLifecycleBrainWithThrowingCallback",
-                ),
+                stop_throwing: resolve(runtime, assembly_dll, "StopBehaviorLifecycleBrainWithThrowingCallback"),
                 restart: resolve(runtime, assembly_dll, "RestartBehaviorLifecycleBrain"),
                 swap: resolve(runtime, assembly_dll, "SwapBehaviorLifecycleBrain"),
                 throw_on_exit: resolve(runtime, assembly_dll, "ThrowOnBehaviorLifecycleExit"),
                 tick: resolve(runtime, assembly_dll, "TickBehaviorLifecycleBrain"),
-                configure_clock: resolve(
-                    runtime,
-                    assembly_dll,
-                    "ConfigureBehaviorLifecycleBrainClock",
-                ),
+                configure_clock: resolve(runtime, assembly_dll, "ConfigureBehaviorLifecycleBrainClock"),
                 post_feedback: resolve(runtime, assembly_dll, "PostBehaviorLifecycleFeedback"),
-                rejected_ticks: resolve(
-                    runtime,
-                    assembly_dll,
-                    "BehaviorLifecycleBrainRejectedTicks",
-                ),
+                rejected_ticks: resolve(runtime, assembly_dll, "BehaviorLifecycleBrainRejectedTicks"),
                 last_leaf_delta: resolve(runtime, assembly_dll, "BehaviorLifecycleLastLeafDelta"),
             }
         }
@@ -149,8 +131,7 @@ impl Brain {
     }
 
     pub fn configure(&mut self, clock: i32, tick_interval: u32) {
-        let status = self
-            .within_world(|brain| (brain.configure_clock)(brain.gc_handle, clock, tick_interval));
+        let status = self.within_world(|brain| (brain.configure_clock)(brain.gc_handle, clock, tick_interval));
         assert_eq!(status, 0, "the clock configuration must be accepted");
     }
 
@@ -185,8 +166,7 @@ impl Brain {
     /// code does.
     pub fn within_world<T>(&mut self, operation: impl FnOnce(&Self) -> T) -> T {
         let mut world = std::mem::take(&mut self.world);
-        let result = enter_world(&mut world, |_| operation(self))
-            .expect("managed operation must bind the world");
+        let result = enter_world(&mut world, |_| operation(self)).expect("managed operation must bind the world");
         self.world = world;
         result
     }

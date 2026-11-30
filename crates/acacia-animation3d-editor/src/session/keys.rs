@@ -119,10 +119,9 @@ impl AnimationKeys for EditorSession {
                     vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
                 )
             }
-            Err(error) => {
-                self.edit_context()
-                    .report("Make editable copy failed", "animation", error)
-            }
+            Err(error) => self
+                .edit_context()
+                .report("Make editable copy failed", "animation", error),
         }
     }
 
@@ -157,28 +156,15 @@ fn animation_key_place(session: &EditorSession, stamp: Option<&str>) -> Option<K
         asset_id: view.asset_id.clone(),
         curve_path: curve_path.to_owned(),
         lane: key.lane_index,
-        local: lane
-            .keys
-            .iter()
-            .position(|other| other.source == key.source)?,
+        local: lane.keys.iter().position(|other| other.source == key.source)?,
         interpolation: selection.interpolation.clone(),
     })
 }
 
 /// Apply `edit` to the curve at `place`, and keep the key it leaves selected.
-fn commit_animation_key_edit(
-    session: &mut EditorSession,
-    place: &KeyPlace,
-    edit: CurveKeyEdit,
-) -> EditorCommandResult {
+fn commit_animation_key_edit(session: &mut EditorSession, place: &KeyPlace, edit: CurveKeyEdit) -> EditorCommandResult {
     let outcome = session.edit_context().project(|service, state| {
-        project::animation_clip3d_edit_key(
-            service,
-            state,
-            &place.asset_id,
-            &place.curve_path,
-            &edit,
-        )
+        project::animation_clip3d_edit_key(service, state, &place.asset_id, &place.curve_path, &edit)
     });
     let (outcome, selected) = match outcome {
         Ok((operation, selected)) => (Ok(operation), Some(selected)),
@@ -198,10 +184,7 @@ fn commit_animation_key_edit(
     result
 }
 
-fn report_invalid_animation_key(
-    session: &mut EditorSession,
-    message: String,
-) -> EditorCommandResult {
+fn report_invalid_animation_key(session: &mut EditorSession, message: String) -> EditorCommandResult {
     session.edit_context().report(
         "Edit animation key failed",
         "animation",

@@ -21,25 +21,21 @@ pub const FETCH_FLAG_FIXED_BLOB: u16 = 0x0001;
 pub const FETCH_FLAG_ALL_DYNAMIC_FIELDS: u16 = 0x0002;
 pub const FETCH_FLAG_RESOLVE_REFERENCES: u16 = 0x0004;
 pub const FETCH_FLAG_METADATA_ONLY: u16 = 0x0008;
-pub const FETCH_KNOWN_FLAGS: u16 = FETCH_FLAG_FIXED_BLOB
-    | FETCH_FLAG_ALL_DYNAMIC_FIELDS
-    | FETCH_FLAG_RESOLVE_REFERENCES
-    | FETCH_FLAG_METADATA_ONLY;
+pub const FETCH_KNOWN_FLAGS: u16 =
+    FETCH_FLAG_FIXED_BLOB | FETCH_FLAG_ALL_DYNAMIC_FIELDS | FETCH_FLAG_RESOLVE_REFERENCES | FETCH_FLAG_METADATA_ONLY;
 
 pub const PATCH_FLAG_DETACHED_REFERENCE_IDS: u32 = 0x0000_0001;
 pub const PATCH_KNOWN_FLAGS: u32 = PATCH_FLAG_DETACHED_REFERENCE_IDS;
 
 pub const DYNAMIC_FIELD_FLAG_IS_NULL: u16 = 0x0001;
 pub const DYNAMIC_FIELD_FLAG_CONTAINS_REFERENCES: u16 = 0x0002;
-pub const DYNAMIC_FIELD_KNOWN_FLAGS: u16 =
-    DYNAMIC_FIELD_FLAG_IS_NULL | DYNAMIC_FIELD_FLAG_CONTAINS_REFERENCES;
+pub const DYNAMIC_FIELD_KNOWN_FLAGS: u16 = DYNAMIC_FIELD_FLAG_IS_NULL | DYNAMIC_FIELD_FLAG_CONTAINS_REFERENCES;
 
 pub const RESOLVED_REFERENCE_FLAG_NULL: u16 = 0x0001;
 pub const RESOLVED_REFERENCE_FLAG_HANDLE_PRESENT: u16 = 0x0002;
 pub const RESOLVED_REFERENCE_FLAG_NAME_PRESENT: u16 = 0x0004;
-pub const RESOLVED_REFERENCE_KNOWN_FLAGS: u16 = RESOLVED_REFERENCE_FLAG_NULL
-    | RESOLVED_REFERENCE_FLAG_HANDLE_PRESENT
-    | RESOLVED_REFERENCE_FLAG_NAME_PRESENT;
+pub const RESOLVED_REFERENCE_KNOWN_FLAGS: u16 =
+    RESOLVED_REFERENCE_FLAG_NULL | RESOLVED_REFERENCE_FLAG_HANDLE_PRESENT | RESOLVED_REFERENCE_FLAG_NAME_PRESENT;
 
 pub const INSTALL_HANDLE_RESULT_FLAG_INSTALLED_CANDIDATE: u32 = 0x0000_0001;
 pub const INSTALL_HANDLE_RESULT_FLAG_EXISTING_WINNER: u32 = 0x0000_0002;
@@ -49,9 +45,8 @@ pub const INSTALL_HANDLE_RESULT_KNOWN_FLAGS: u32 =
 pub const PREPARE_RECEIPT_FLAG_CREATED_TABLE: u32 = 0x0000_0001;
 pub const PREPARE_RECEIPT_FLAG_NO_TABLE: u32 = 0x0000_0002;
 pub const PREPARE_RECEIPT_FLAG_HAS_RETIREMENTS: u32 = 0x0000_0004;
-pub const PREPARE_RECEIPT_KNOWN_FLAGS: u32 = PREPARE_RECEIPT_FLAG_CREATED_TABLE
-    | PREPARE_RECEIPT_FLAG_NO_TABLE
-    | PREPARE_RECEIPT_FLAG_HAS_RETIREMENTS;
+pub const PREPARE_RECEIPT_KNOWN_FLAGS: u32 =
+    PREPARE_RECEIPT_FLAG_CREATED_TABLE | PREPARE_RECEIPT_FLAG_NO_TABLE | PREPARE_RECEIPT_FLAG_HAS_RETIREMENTS;
 
 pub const PHASE_ENTRY_FLAG_START: u32 = 0x0000_0001;
 pub const PHASE_ENTRY_FLAG_INVOKE: u32 = 0x0000_0002;
@@ -296,11 +291,7 @@ impl fmt::Display for WireError {
             Self::InvalidEnum { field, value } => {
                 write!(formatter, "invalid {field} value {value}")
             }
-            Self::UnknownFlags {
-                field,
-                flags,
-                known,
-            } => write!(
+            Self::UnknownFlags { field, flags, known } => write!(
                 formatter,
                 "unknown {field} flags 0x{flags:x}; known mask is 0x{known:x}"
             ),
@@ -337,19 +328,15 @@ impl fmt::Display for WireError {
                 formatter,
                 "packet ranges overlap: previous end {previous_end}, next offset {next_offset}"
             ),
-            Self::NonCanonicalOffset { expected, actual } => write!(
-                formatter,
-                "non-canonical packet offset {actual}; expected {expected}"
-            ),
+            Self::NonCanonicalOffset { expected, actual } => {
+                write!(formatter, "non-canonical packet offset {actual}; expected {expected}")
+            }
             Self::TrailingBytes { expected_end, used } => write!(
                 formatter,
                 "packet has unreferenced trailing bytes: ranges end at {expected_end}, used is {used}"
             ),
             Self::NonZeroPadding { offset } => {
-                write!(
-                    formatter,
-                    "packet alignment padding at byte {offset} is nonzero"
-                )
+                write!(formatter, "packet alignment padding at byte {offset} is nonzero")
             }
             Self::NonZeroReserved { field } => {
                 write!(formatter, "reserved field {field} must be zero")
@@ -453,15 +440,8 @@ pub(super) fn record_output(bytes: &mut [u8], size: usize) -> WireResult<&mut [u
     Ok(output)
 }
 
-pub(super) fn validate_zero(
-    bytes: &[u8],
-    offset: usize,
-    length: usize,
-    field: &'static str,
-) -> WireResult<()> {
-    let end = offset
-        .checked_add(length)
-        .ok_or(WireError::RangeOverflow { field })?;
+pub(super) fn validate_zero(bytes: &[u8], offset: usize, length: usize, field: &'static str) -> WireResult<()> {
+    let end = offset.checked_add(length).ok_or(WireError::RangeOverflow { field })?;
     let reserved = bytes.get(offset..end).ok_or(WireError::Truncated {
         offset,
         required: end,
@@ -489,20 +469,12 @@ pub(super) fn validate_finite(value: f32, field: &'static str) -> WireResult<()>
 
 pub(super) fn validate_known_flags(flags: u64, known: u64, field: &'static str) -> WireResult<()> {
     if flags & !known != 0 {
-        return Err(WireError::UnknownFlags {
-            field,
-            flags,
-            known,
-        });
+        return Err(WireError::UnknownFlags { field, flags, known });
     }
     Ok(())
 }
 
-pub(super) fn validate_offset_pair(
-    offset: u32,
-    length_or_count: u32,
-    field: &'static str,
-) -> WireResult<()> {
+pub(super) fn validate_offset_pair(offset: u32, length_or_count: u32, field: &'static str) -> WireResult<()> {
     if (offset == 0) != (length_or_count == 0) {
         return Err(WireError::InvalidOffsetPair {
             field,

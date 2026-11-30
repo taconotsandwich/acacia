@@ -25,10 +25,7 @@ impl WorkerReady {
             match entry.implementation() {
                 ImporterImplementation::BuiltIn => {
                     let package = &entry.metadata().package;
-                    if initialization
-                        .engine_packages()
-                        .binary_search(package)
-                        .is_err()
+                    if initialization.engine_packages().binary_search(package).is_err()
                         && !(initialization.target().role() == ImportRole::Editor
                             && package == "acacia-ui"
                             && entry.editor_only_extensions() == entry.metadata().extensions)
@@ -41,9 +38,10 @@ impl WorkerReady {
                 }
                 ImporterImplementation::Native { library_sha256 } => {
                     let package = &entry.metadata().package;
-                    let declared = initialization.native_importers().iter().any(|artifact| {
-                        artifact.package() == package && artifact.sha256() == library_sha256
-                    });
+                    let declared = initialization
+                        .native_importers()
+                        .iter()
+                        .any(|artifact| artifact.package() == package && artifact.sha256() == library_sha256);
                     if !declared {
                         return Err(WorkerCatalogProvenanceError::UndeclaredNativeArtifact {
                             importer_id: importer_id.clone(),
@@ -96,21 +94,14 @@ mod tests;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WorkerCatalogProvenanceError {
-    #[error(
-        "worker importer `{importer_id}` uses engine identity `{actual}` instead of `{expected}`"
-    )]
+    #[error("worker importer `{importer_id}` uses engine identity `{actual}` instead of `{expected}`")]
     EngineIdentity {
         importer_id: String,
         expected: String,
         actual: String,
     },
-    #[error(
-        "worker built-in importer `{importer_id}` belongs to undeclared engine package `{package}`"
-    )]
-    UndeclaredEnginePackage {
-        importer_id: String,
-        package: String,
-    },
+    #[error("worker built-in importer `{importer_id}` belongs to undeclared engine package `{package}`")]
+    UndeclaredEnginePackage { importer_id: String, package: String },
     #[error(
         "worker native importer `{importer_id}` has undeclared artifact provenance `{package}` at {library_sha256}"
     )]
@@ -119,9 +110,7 @@ pub enum WorkerCatalogProvenanceError {
         package: String,
         library_sha256: Sha256Digest,
     },
-    #[error(
-        "worker managed importer `{importer_id}` comes from undeclared assembly {assembly_sha256}"
-    )]
+    #[error("worker managed importer `{importer_id}` comes from undeclared assembly {assembly_sha256}")]
     UndeclaredManagedAssembly {
         importer_id: String,
         assembly_sha256: Sha256Digest,

@@ -124,12 +124,7 @@ fn create_node_parents_under_a_selection_that_accepts_its_kind() {
         let selected_id = state.selected_node_id.clone();
 
         let id = state
-            .create_node_with_options(
-                Some("Child"),
-                NewNodeParent::SelectionOrTopLevel,
-                None,
-                dimension,
-            )
+            .create_node_with_options(Some("Child"), NewNodeParent::SelectionOrTopLevel, None, dimension)
             .unwrap_or_else(|err| panic!("{dimension:?} under {selected}: {err}"));
 
         assert_eq!(
@@ -148,12 +143,7 @@ fn explicit_parent_of_another_kind_is_still_rejected() {
     let (mut state, [_, _, sprite, ..]) = placement_state("Sprite");
     let before = state.nodes.len();
 
-    let result = state.create_node_with_options(
-        Some("Probe"),
-        NewNodeParent::Under(&sprite),
-        None,
-        NodeDimension::D3,
-    );
+    let result = state.create_node_with_options(Some("Probe"), NewNodeParent::Under(&sprite), None, NodeDimension::D3);
 
     assert!(
         matches!(result, Err(EditorStateError::MixedDimensionCreate { .. })),

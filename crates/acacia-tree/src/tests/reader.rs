@@ -49,9 +49,7 @@ fn unknown_keys_fail_only_strict_reads() {
         ("name", Value::Integer(1)),
     ]);
     let strict = TreeReader::new(LoadMode::Strict, &root, false);
-    let error = strict
-        .end_table(&stored, 3, &["name"], true)
-        .expect_err("bogus");
+    let error = strict.end_table(&stored, 3, &["name"], true).expect_err("bogus");
     assert_eq!(error.to_string(), "bogus: unknown key.");
     assert!(strict.end_table(&stored, 4, &["name"], true).is_ok());
     let lenient = TreeReader::new(LoadMode::Lenient, &root, false);

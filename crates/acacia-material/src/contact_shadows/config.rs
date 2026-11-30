@@ -41,9 +41,7 @@ impl ContactShadowConfig {
             ("thickness", config.thickness),
         ] {
             if !value.is_finite() || value < 0.0 {
-                return Err(format!(
-                    "setting \"{name}\" must be finite and non-negative"
-                ));
+                return Err(format!("setting \"{name}\" must be finite and non-negative"));
             }
         }
         if !(1..=64).contains(&config.steps) {
@@ -55,11 +53,7 @@ impl ContactShadowConfig {
     pub(crate) fn sanitized(self) -> Self {
         let defaults = Self::default();
         let non_negative = |value: f32, default: f32| {
-            if value.is_finite() {
-                value.max(0.0)
-            } else {
-                default
-            }
+            if value.is_finite() { value.max(0.0) } else { default }
         };
         Self {
             length: non_negative(self.length, defaults.length),

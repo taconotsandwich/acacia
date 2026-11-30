@@ -144,11 +144,7 @@ impl BillboardQuadGpuMesh {
         Self::default()
     }
 
-    pub fn get_or_upload(
-        &mut self,
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-    ) -> Option<&GpuMesh> {
+    pub fn get_or_upload(&mut self, gpu: &GpuDevice, buffers: &mut BufferStore) -> Option<&GpuMesh> {
         if self.mesh.is_none() {
             self.mesh = Some(upload_billboard_mesh(gpu, buffers, &unit_quad_vertices()));
         }
@@ -193,11 +189,7 @@ fn unit_quad_vertices() -> [SurfaceVertex; 4] {
     ]
 }
 
-fn upload_billboard_mesh(
-    gpu: &GpuDevice,
-    buffers: &mut BufferStore,
-    vertices: &[SurfaceVertex],
-) -> GpuMesh {
+fn upload_billboard_mesh(gpu: &GpuDevice, buffers: &mut BufferStore, vertices: &[SurfaceVertex]) -> GpuMesh {
     let vertex_buffer = buffers.create_init(
         gpu,
         "billboard_vertex",

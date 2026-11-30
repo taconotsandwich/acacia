@@ -16,8 +16,7 @@ use super::{
     inventory::{capture_tree, paths, read_bounded_artifact_file},
     local_registry::{LocalRegistry, PackageRealization},
     package_cache_oracle::{
-        CacheRepositoryProjection, inspect_cache_repositories, require_cache_repositories,
-        reviewed_cache_repositories,
+        CacheRepositoryProjection, inspect_cache_repositories, require_cache_repositories, reviewed_cache_repositories,
     },
     package_checkout_oracle::inspect_exact_checkout_files,
     package_component_worker::run_component_diamond_worker,
@@ -27,8 +26,7 @@ use super::{
 pub(super) use crate::scenario::reviewed_cli::ResolvedProjection;
 
 const CACHE_DIRECTORY: &str = ".c11-package-cache";
-const PACKAGE_COMPOSITION_SEAM: &str =
-    "acacia-pkg Resolver -> Lockfile -> GitCache::with_dir -> Checkout";
+const PACKAGE_COMPOSITION_SEAM: &str = "acacia-pkg Resolver -> Lockfile -> GitCache::with_dir -> Checkout";
 
 #[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub(super) struct CheckoutProjection {
@@ -66,8 +64,7 @@ struct CycleObservation {
 
 #[test]
 fn immutable_local_diamond_publishes_canonical_lock_and_real_owned_checkouts() {
-    let observation =
-        run_component_diamond_worker().expect("contained local diamond publication must succeed");
+    let observation = run_component_diamond_worker().expect("contained local diamond publication must succeed");
 
     assert_eq!(observation.seam, PACKAGE_COMPOSITION_SEAM);
     assert_eq!(observation.graph, observation.reviewed_graph);
@@ -86,10 +83,7 @@ fn immutable_local_diamond_publishes_canonical_lock_and_real_owned_checkouts() {
     );
 }
 
-pub(super) fn observe_component_diamond(
-    root: &Path,
-    registry: &LocalRegistry,
-) -> Result<DiamondPublication, String> {
+pub(super) fn observe_component_diamond(root: &Path, registry: &LocalRegistry) -> Result<DiamondPublication, String> {
     let request = registry.project("diamond")?;
     let overrides = acacia_pkg::local_overrides::LocalOverrides::default();
     let graph = Resolver::new(registry, request.engine_version, &overrides)
@@ -104,8 +98,7 @@ pub(super) fn observe_component_diamond(
         .map_err(|error| format!("encode resolved lockfile: {error}"))?;
     let reviewed_lock_bytes = render_reviewed_lock(&reviewed_lock_entries(root, &reviewed_graph)?)?;
     let lock_path = root.join("packages.lock");
-    fs::write(&lock_path, &lock_bytes)
-        .map_err(|error| format!("write canonical package lockfile: {error}"))?;
+    fs::write(&lock_path, &lock_bytes).map_err(|error| format!("write canonical package lockfile: {error}"))?;
     let written_lock = String::from_utf8(
         read_bounded_artifact_file(&lock_path, None)
             .map_err(|error| format!("read written package lockfile: {error}"))?,
@@ -114,15 +107,15 @@ pub(super) fn observe_component_diamond(
     if written_lock != lock_bytes {
         return Err("written packages.lock differs from canonical bytes".to_owned());
     }
-    let parsed_lock = Lockfile::from_toml(&written_lock)
-        .map_err(|error| format!("parse written package lockfile: {error}"))?;
+    let parsed_lock =
+        Lockfile::from_toml(&written_lock).map_err(|error| format!("parse written package lockfile: {error}"))?;
     if parsed_lock != sorted_lockfile_semantics(lockfile.clone()) {
         return Err("written packages.lock does not parse to the resolved graph".to_owned());
     }
 
     let cache_root = root.join(CACHE_DIRECTORY);
-    let cache = GitCache::with_dir(cache_root.clone())
-        .map_err(|error| format!("create scenario-owned git cache: {error}"))?;
+    let cache =
+        GitCache::with_dir(cache_root.clone()).map_err(|error| format!("create scenario-owned git cache: {error}"))?;
     let checkout = Checkout::new(root);
     let mut entries = graph.entries.iter().collect::<Vec<_>>();
     entries.sort_by(|left, right| left.name.cmp(&right.name));
@@ -153,10 +146,7 @@ pub(super) fn observe_component_diamond(
     checkout_projection.sort_by(|left, right| left.name.cmp(&right.name));
 
     let checkout_inventory = capture_tree(root, checkout.packages_dir())?;
-    let checkout_files = paths(&checkout_inventory)
-        .into_iter()
-        .map(str::to_owned)
-        .collect();
+    let checkout_files = paths(&checkout_inventory).into_iter().map(str::to_owned).collect();
     let cache_repositories = inspect_cache_repositories(root, &cache_root, &reviewed_graph)?;
     let reviewed_cache_repositories = reviewed_cache_repositories(root, &reviewed_graph)?;
     require_cache_repositories(&cache_repositories, &reviewed_cache_repositories)?;
@@ -181,9 +171,7 @@ fn local_package_cycle_preserves_no_publication_and_reports_the_reviewed_closed_
         let before_tree = capture_tree(root, root)?;
         let request = registry.project("cycle")?;
         let overrides = acacia_pkg::local_overrides::LocalOverrides::default();
-        let error = match Resolver::new(registry, request.engine_version, &overrides)
-            .resolve(&request.dependencies)
-        {
+        let error = match Resolver::new(registry, request.engine_version, &overrides).resolve(&request.dependencies) {
             Err(error) => error,
             Ok(graph) => return Err(format!("A to B to A unexpectedly resolved as {graph:#?}")),
         };
@@ -321,12 +309,7 @@ fn project_graph(
                 name: entry.name.clone(),
                 version: entry.version.to_string(),
                 commit: entry.commit.clone(),
-                source: normalize_source(
-                    workspace_root,
-                    &entry.name,
-                    &entry.version,
-                    &entry.source,
-                )?,
+                source: normalize_source(workspace_root, &entry.name, &entry.version, &entry.source)?,
                 dependencies,
             })
         })
@@ -350,9 +333,7 @@ fn graph_to_lockfile(graph: &acacia_pkg::resolved::ResolvedGraph) -> Lockfile {
 }
 
 fn sorted_lockfile_semantics(mut lockfile: Lockfile) -> Lockfile {
-    lockfile
-        .packages
-        .sort_by(|left, right| left.name.cmp(&right.name));
+    lockfile.packages.sort_by(|left, right| left.name.cmp(&right.name));
     for entry in &mut lockfile.packages {
         entry.dependencies.sort();
     }
@@ -367,12 +348,9 @@ fn reviewed_lock_entries(
         .iter()
         .map(|entry| {
             let repository = workspace_root.join(".c11-local-registry").join(&entry.name);
-            let repository = repository.to_str().ok_or_else(|| {
-                format!(
-                    "reviewed local registry path is not UTF-8: {}",
-                    repository.display()
-                )
-            })?;
+            let repository = repository
+                .to_str()
+                .ok_or_else(|| format!("reviewed local registry path is not UTF-8: {}", repository.display()))?;
             Ok(ReviewedLockEntry {
                 name: entry.name.clone(),
                 version: entry.version.clone(),
@@ -384,14 +362,10 @@ fn reviewed_lock_entries(
         .collect()
 }
 
-fn inspect_checkout(
-    checkout_dir: &Path,
-    realization: &PackageRealization,
-) -> Result<CheckoutProjection, String> {
-    let exact =
-        inspect_exact_checkout_files(checkout_dir, &realization.repository, &realization.commit)?;
-    let manifest = PackageManifest::load(checkout_dir)
-        .map_err(|error| format!("load checked-out package manifest: {error}"))?;
+fn inspect_checkout(checkout_dir: &Path, realization: &PackageRealization) -> Result<CheckoutProjection, String> {
+    let exact = inspect_exact_checkout_files(checkout_dir, &realization.repository, &realization.commit)?;
+    let manifest =
+        PackageManifest::load(checkout_dir).map_err(|error| format!("load checked-out package manifest: {error}"))?;
     let mut dependencies = manifest
         .dependencies
         .into_iter()
@@ -411,9 +385,7 @@ fn inspect_checkout(
         .map_err(|error| format!("inspect checked-out package permissions: {error}"))?
         .iter()
         .all(|metadata| metadata.permissions().readonly());
-    if manifest.package.name != realization.name
-        || manifest.package.version != realization.version.to_string()
-    {
+    if manifest.package.name != realization.name || manifest.package.version != realization.version.to_string() {
         return Err(format!(
             "checked-out package `{}` does not match resolved identity",
             realization.name
@@ -483,12 +455,7 @@ fn strict_git_source(source: &str, version: &Version) -> Result<String, String> 
     Ok(url.to_owned())
 }
 
-fn normalize_source(
-    workspace_root: &Path,
-    name: &str,
-    version: &Version,
-    source: &str,
-) -> Result<String, String> {
+fn normalize_source(workspace_root: &Path, name: &str, version: &Version, source: &str) -> Result<String, String> {
     let url = strict_git_source(source, version)?;
     let expected = workspace_root.join(".c11-local-registry").join(name);
     if Path::new(&url) != expected {

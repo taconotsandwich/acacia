@@ -3,12 +3,8 @@ use super::*;
 /// The local selection `acacia_audio_event_get_listeners` reports for `id`.
 fn local(id: u32) -> (StatusCode, (u8, u8, u8)) {
     let (mut present, mut mask, mut blend) = (99, 99, 99);
-    let status = acacia_audio_event_get_listeners(
-        id,
-        Out::from(&mut present),
-        Out::from(&mut mask),
-        Out::from(&mut blend),
-    );
+    let status =
+        acacia_audio_event_get_listeners(id, Out::from(&mut present), Out::from(&mut mask), Out::from(&mut blend));
     (status, (present, mask, blend))
 }
 
@@ -16,8 +12,7 @@ fn local(id: u32) -> (StatusCode, (u8, u8, u8)) {
 /// reports for `id`.
 fn effective(id: u32) -> (StatusCode, (u8, u8)) {
     let (mut mask, mut blend) = (99, 99);
-    let status =
-        acacia_audio_event_get_effective_listeners(id, Out::from(&mut mask), Out::from(&mut blend));
+    let status = acacia_audio_event_get_effective_listeners(id, Out::from(&mut mask), Out::from(&mut blend));
     (status, (mask, blend))
 }
 
@@ -38,12 +33,7 @@ fn event_listener_ffi_validates_and_updates_prepared_voices() {
         assert_eq!(local(id), (StatusCode::Ok, (1, 0x80, 1)));
         let (mut present, mut mask) = (7, 7);
         assert_eq!(
-            acacia_audio_event_get_listeners(
-                id,
-                Out::from(&mut present),
-                Out::from(&mut mask),
-                Out::null(),
-            ),
+            acacia_audio_event_get_listeners(id, Out::from(&mut present), Out::from(&mut mask), Out::null(),),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "blend: null pointer");
@@ -62,17 +52,11 @@ fn event_listener_ffi_validates_and_updates_prepared_voices() {
             );
         }
         let clip = make_audio_handle();
-        assert_eq!(
-            acacia_audio_event_set_programmer_clip(id, clip),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_event_set_programmer_clip(id, clip), StatusCode::Ok);
         release_asset_handle(clip).unwrap();
         assert_eq!(acacia_audio_event_start(id, 0, 1), StatusCode::Ok);
         scope.with_mut(tick);
-        let AudioCommand::PlayVoice {
-            voice_id, start, ..
-        } = rx.recv().unwrap()
-        else {
+        let AudioCommand::PlayVoice { voice_id, start, .. } = rx.recv().unwrap() else {
             panic!("play voice")
         };
         assert_eq!(
@@ -82,20 +66,14 @@ fn event_listener_ffi_validates_and_updates_prepared_voices() {
                 blend: ListenerBlend::Weighted
             }
         );
-        assert_eq!(
-            acacia_audio_event_set_listeners(id, 1, 0, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_event_set_listeners(id, 1, 0, 0), StatusCode::Ok);
         scope.with_mut(tick);
         assert!(rx.try_iter().any(|command| matches!(
             command,
             AudioCommand::SetVoiceListeners { voice_id: target, selection }
                 if target == voice_id && selection.mask == 0
         )));
-        assert_eq!(
-            acacia_audio_event_set_listeners(id, 0, 0, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_event_set_listeners(id, 0, 0, 0), StatusCode::Ok);
         scope.with_mut(tick);
         assert_eq!(local(id), (StatusCode::Ok, (0, 0, 0)));
         assert_eq!(effective(id), (StatusCode::Ok, (255, 0)));
@@ -103,10 +81,7 @@ fn event_listener_ffi_validates_and_updates_prepared_voices() {
     })
     .expect("no world is bound");
     assert_eq!(
-        world
-            .resource::<AudioState>()
-            .voice_listeners(voice_id)
-            .unwrap(),
+        world.resource::<AudioState>().voice_listeners(voice_id).unwrap(),
         ListenerSelection::default()
     );
     enter_world(&mut world, |_| {
@@ -119,8 +94,5 @@ fn event_listener_ffi_validates_and_updates_prepared_voices() {
         );
     })
     .expect("no world is bound");
-    assert_eq!(
-        acacia_audio_event_set_listeners(id, 0, 0, 0),
-        StatusCode::InternalError
-    );
+    assert_eq!(acacia_audio_event_set_listeners(id, 0, 0, 0), StatusCode::InternalError);
 }

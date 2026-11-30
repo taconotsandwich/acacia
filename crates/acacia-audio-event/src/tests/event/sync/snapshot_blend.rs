@@ -63,11 +63,7 @@ fn crossfade(h: &mut Harness, from: &SnapshotData, to: &SnapshotData) {
 fn a_top_layer_starting_over_a_lower_one_has_no_step() {
     let mut h = Harness::new();
     activate(&mut h, &snapshot("low", 1, -12.0), Fade::NONE);
-    activate(
-        &mut h,
-        &snapshot("top", 2, -3.0),
-        Fade::linear(FADE_SECONDS),
-    );
+    activate(&mut h, &snapshot("top", 2, -3.0), Fade::linear(FADE_SECONDS));
     // Nine dB over a second is about 0.0002 dB a sample. The old renderer jumped
     // to the top layer's scaled value, about 12 dB, on the first covered sample.
     assert!(largest_step(&mut h, 0..64) < 0.001);
@@ -82,9 +78,7 @@ fn a_top_layer_releasing_over_a_lower_one_has_no_step() {
     let mut h = Harness::new();
     activate(&mut h, &snapshot("low", 1, -12.0), Fade::NONE);
     activate(&mut h, &snapshot("top", 2, -3.0), Fade::NONE);
-    h.mixer
-        .deactivate_snapshot("top", Fade::linear(FADE_SECONDS))
-        .unwrap();
+    h.mixer.deactivate_snapshot("top", Fade::linear(FADE_SECONDS)).unwrap();
     assert!(largest_step(&mut h, 0..=FADE_FRAMES + 64) < 0.001);
     let around_the_end = FADE_FRAMES - 64..=FADE_FRAMES + 64;
     assert!(largest_step(&mut h, around_the_end) < 0.001);
@@ -96,11 +90,7 @@ fn a_top_layer_releasing_over_a_lower_one_has_no_step() {
 #[test]
 fn a_crossfade_between_equal_values_holds_its_level() {
     let mut h = Harness::new();
-    crossfade(
-        &mut h,
-        &snapshot("from", 1, -40.0),
-        &snapshot("to", 1, -40.0),
-    );
+    crossfade(&mut h, &snapshot("from", 1, -40.0), &snapshot("to", 1, -40.0));
     for step in 0..=20 {
         let sample = FADE_FRAMES * step / 20;
         let db = sampled_db(&mut h, sample);
@@ -112,11 +102,7 @@ fn a_crossfade_between_equal_values_holds_its_level() {
 fn a_crossfade_between_different_values_is_straight_in_db() {
     for (from, to) in [(1, 1), (1, 2), (2, 1)] {
         let mut h = Harness::new();
-        crossfade(
-            &mut h,
-            &snapshot("from", from, -24.0),
-            &snapshot("to", to, -6.0),
-        );
+        crossfade(&mut h, &snapshot("from", from, -24.0), &snapshot("to", to, -6.0));
         for t in [0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0_f32] {
             let db = sampled_db(&mut h, (t * FADE_FRAMES as f32) as u64);
             let expected = t * -6.0 + (1.0 - t) * -24.0;
@@ -141,11 +127,7 @@ fn rendered_pcm_follows_the_crossfade_and_keeps_an_equal_level() {
         )
         .unwrap();
     let dry = h.render(8)[0];
-    crossfade(
-        &mut h,
-        &snapshot("from", 1, -20.0),
-        &snapshot("to", 1, -20.0),
-    );
+    crossfade(&mut h, &snapshot("from", 1, -20.0), &snapshot("to", 1, -20.0));
     h.mixer.update_snapshots().unwrap();
     for _ in 0..8 {
         let block = h.render(FADE_FRAMES as usize / 8);
@@ -190,11 +172,7 @@ fn effect_values_blend_top_down_and_unset_layers_take_nothing() {
     let mut h = Harness::new();
     with_gain_effects(&mut h);
     activate(&mut h, &effect_snapshot("low", 1, 0, -12.0), Fade::NONE);
-    activate(
-        &mut h,
-        &effect_snapshot("top", 2, 0, -3.0),
-        Fade::linear(FADE_SECONDS),
-    );
+    activate(&mut h, &effect_snapshot("top", 2, 0, -3.0), Fade::linear(FADE_SECONDS));
     // Sets another effect, so at full weight it must not hide the two below.
     activate(&mut h, &effect_snapshot("other", 3, 1, -6.0), Fade::NONE);
     h.render(FADE_FRAMES as usize / 4);
@@ -255,10 +233,7 @@ fn the_blend_helper_mixes_partly_overlapping_snapshots_as_the_mixer_does() {
     assert!((effect.weight - 0.75).abs() < 1e-6, "{effect:?}");
     let base = 0.0;
     let blended = base + (effect.value - base) * effect.weight;
-    assert!(
-        (blended - heard_gain).abs() < 1e-3,
-        "{blended} {heard_gain}"
-    );
+    assert!((blended - heard_gain).abs() < 1e-3, "{blended} {heard_gain}");
     assert!((heard_gain + 6.75).abs() < 1e-3, "{heard_gain}");
 }
 
@@ -280,11 +255,7 @@ fn blending_overlapping_layers_costs_the_callback_no_allocation() {
         h.engine.render(&mut output, 256, 2, 48_000);
     });
 
-    crossfade(
-        &mut h,
-        &snapshot("from", 1, -24.0),
-        &snapshot("to", 2, -6.0),
-    );
+    crossfade(&mut h, &snapshot("from", 1, -24.0), &snapshot("to", 2, -6.0));
     h.mixer.update_snapshots().unwrap();
     h.drain();
     let blended = measure_memory_operations(|| {

@@ -97,10 +97,7 @@ pub struct ToolVersion {
 }
 
 impl ToolVersion {
-    pub fn new(
-        name: impl Into<String>,
-        version: impl Into<String>,
-    ) -> Result<Self, EvidenceValidationError> {
+    pub fn new(name: impl Into<String>, version: impl Into<String>) -> Result<Self, EvidenceValidationError> {
         let tool = Self {
             name: name.into(),
             version: version.into(),
@@ -138,10 +135,7 @@ pub struct NamedDigest {
 }
 
 impl NamedDigest {
-    pub fn new(
-        name: impl Into<String>,
-        digest: EvidenceDigest,
-    ) -> Result<Self, EvidenceValidationError> {
+    pub fn new(name: impl Into<String>, digest: EvidenceDigest) -> Result<Self, EvidenceValidationError> {
         let named = Self {
             name: name.into(),
             digest,
@@ -204,9 +198,7 @@ impl fmt::Display for RunProvenanceParseError {
         match self {
             Self::Json(error) => write!(formatter, "invalid run provenance JSON: {error}"),
             Self::Validation(error) => error.fmt(formatter),
-            Self::Noncanonical => {
-                formatter.write_str("run provenance JSON is not canonically encoded")
-            }
+            Self::Noncanonical => formatter.write_str("run provenance JSON is not canonically encoded"),
         }
     }
 }
@@ -223,16 +215,10 @@ impl std::error::Error for RunProvenanceParseError {
 
 impl RunProvenance {
     pub fn new(mut input: RunProvenanceInput) -> Result<Self, EvidenceValidationError> {
-        input
-            .tool_versions
-            .sort_by(|left, right| left.name.cmp(&right.name));
+        input.tool_versions.sort_by(|left, right| left.name.cmp(&right.name));
         input.features.sort();
-        input
-            .fixture_digests
-            .sort_by(|left, right| left.name.cmp(&right.name));
-        input
-            .log_digests
-            .sort_by(|left, right| left.name.cmp(&right.name));
+        input.fixture_digests.sort_by(|left, right| left.name.cmp(&right.name));
+        input.log_digests.sort_by(|left, right| left.name.cmp(&right.name));
         let provenance = Self {
             repository: input.repository,
             catalog_digest: input.catalog_digest,
@@ -281,13 +267,11 @@ impl RunProvenance {
     }
 
     pub fn encode_json(&self) -> String {
-        serde_json::to_string(self)
-            .expect("validated run provenance contains only JSON-serializable values")
+        serde_json::to_string(self).expect("validated run provenance contains only JSON-serializable values")
     }
 
     pub fn parse_json(encoded: &str) -> Result<Self, RunProvenanceParseError> {
-        let parsed =
-            serde_json::from_str::<Self>(encoded).map_err(RunProvenanceParseError::Json)?;
+        let parsed = serde_json::from_str::<Self>(encoded).map_err(RunProvenanceParseError::Json)?;
         let canonical = Self::new(RunProvenanceInput {
             repository: parsed.repository,
             catalog_digest: parsed.catalog_digest,
@@ -306,11 +290,7 @@ impl RunProvenance {
     }
 
     pub(crate) fn digest(&self) -> EvidenceDigest {
-        let dirty = if self.repository.dirty {
-            "dirty"
-        } else {
-            "clean"
-        };
+        let dirty = if self.repository.dirty { "dirty" } else { "clean" };
         let seed = self
             .seed
             .map_or_else(|| "none".to_owned(), |seed| format!("some:{seed}"));
@@ -343,14 +323,10 @@ impl RunProvenance {
         self.repository.validate_into(issues);
         validate_digest(&self.catalog_digest, "catalog", None, None, issues);
         if self.host_triple.trim().is_empty() {
-            issues.push(EvidenceIssue::MissingRunField {
-                field: "host_triple",
-            });
+            issues.push(EvidenceIssue::MissingRunField { field: "host_triple" });
         }
         if self.tool_versions.is_empty() {
-            issues.push(EvidenceIssue::MissingRunField {
-                field: "tool_versions",
-            });
+            issues.push(EvidenceIssue::MissingRunField { field: "tool_versions" });
         }
         for tool in &self.tool_versions {
             tool.validate_into(issues);
@@ -360,37 +336,23 @@ impl RunProvenance {
             self.tool_versions.iter().map(|tool| tool.name.as_str()),
             issues,
         );
-        if self
-            .features
-            .iter()
-            .any(|feature| feature.trim().is_empty())
-        {
+        if self.features.iter().any(|feature| feature.trim().is_empty()) {
             issues.push(EvidenceIssue::MissingRunField { field: "features" });
         }
         validate_unique("features", self.features.iter().map(String::as_str), issues);
         validate_named_digests("fixture_digests", &self.fixture_digests, issues);
         if self.log_digests.is_empty() {
-            issues.push(EvidenceIssue::MissingRunField {
-                field: "log_digests",
-            });
+            issues.push(EvidenceIssue::MissingRunField { field: "log_digests" });
         }
         validate_named_digests("log_digests", &self.log_digests, issues);
     }
 }
 
-fn validate_named_digests(
-    collection: &'static str,
-    values: &[NamedDigest],
-    issues: &mut Vec<EvidenceIssue>,
-) {
+fn validate_named_digests(collection: &'static str, values: &[NamedDigest], issues: &mut Vec<EvidenceIssue>) {
     for value in values {
         value.validate_into(collection, issues);
     }
-    validate_unique(
-        collection,
-        values.iter().map(|value| value.name.as_str()),
-        issues,
-    );
+    validate_unique(collection, values.iter().map(|value| value.name.as_str()), issues);
 }
 
 fn validate_unique<'a>(
@@ -426,9 +388,7 @@ pub(crate) fn test_run_provenance_with_catalog(catalog_digest: EvidenceDigest) -
         tool_versions: vec![ToolVersion::new("rustc", "test-version").unwrap()],
         features: vec!["test-feature".to_owned()],
         seed: Some(7),
-        fixture_digests: vec![
-            NamedDigest::new("fixture", EvidenceDigest::from_bytes(b"fixture")).unwrap(),
-        ],
+        fixture_digests: vec![NamedDigest::new("fixture", EvidenceDigest::from_bytes(b"fixture")).unwrap()],
         log_digests: vec![NamedDigest::new("log", EvidenceDigest::from_bytes(b"log")).unwrap()],
     })
     .unwrap()

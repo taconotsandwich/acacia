@@ -21,15 +21,8 @@ fn session(provider: &dyn InspectionProvider) -> App {
     app
 }
 /// The record answered for `entity`, under the id the recorder gave it.
-fn record_of<'a>(
-    app: &App,
-    records: &'a [InspectionRecord],
-    entity: Entity,
-) -> &'a InspectionRecord {
-    let id = app
-        .world
-        .get_entity_id(entity)
-        .expect("the recorder named it");
+fn record_of<'a>(app: &App, records: &'a [InspectionRecord], entity: Entity) -> &'a InspectionRecord {
+    let id = app.world.get_entity_id(entity).expect("the recorder named it");
     records
         .iter()
         .find(|record| record.identity.entity == id)
@@ -66,8 +59,7 @@ fn a_sprite_animator_reads_as_its_rows_and_its_start_reaches_the_history() {
 
     let record = record_of(&app, &records, entity);
     assert_eq!(record.identity.graph_revision, None);
-    let rows: Vec<PlaybackRow> =
-        typed_payload::decode(PLAYBACK_ROWS_PAYLOAD, &record.payload).unwrap();
+    let rows: Vec<PlaybackRow> = typed_payload::decode(PLAYBACK_ROWS_PAYLOAD, &record.payload).unwrap();
     let [row] = rows.as_slice() else {
         panic!("one row, not {rows:?}");
     };

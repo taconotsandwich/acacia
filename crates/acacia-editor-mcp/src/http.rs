@@ -178,12 +178,7 @@ pub async fn serve_on(
 fn tls_acceptor(files: &TlsFiles) -> Result<TlsAcceptor, String> {
     let certificates = CertificateDer::pem_file_iter(&files.cert)
         .and_then(|certificates| certificates.collect::<Result<Vec<_>, _>>())
-        .map_err(|err| {
-            format!(
-                "cannot read the TLS certificate {}: {err}",
-                files.cert.display()
-            )
-        })?;
+        .map_err(|err| format!("cannot read the TLS certificate {}: {err}", files.cert.display()))?;
     let key = PrivateKeyDer::from_pem_file(&files.key)
         .map_err(|err| format!("cannot read the TLS key {}: {err}", files.key.display()))?;
     let provider = Arc::new(rustls::crypto::ring::default_provider());
@@ -199,11 +194,7 @@ fn tls_acceptor(files: &TlsFiles) -> Result<TlsAcceptor, String> {
 
 /// Accept TLS connections for `router`, which `axum::serve` cannot do. A client's
 /// failed handshake or dropped connection is its own and never the listener's.
-async fn serve_tls(
-    listener: TcpListener,
-    acceptor: TlsAcceptor,
-    router: Router,
-) -> Result<(), String> {
+async fn serve_tls(listener: TcpListener, acceptor: TlsAcceptor, router: Router) -> Result<(), String> {
     loop {
         let stream = match listener.accept().await {
             Ok((stream, _)) => stream,
@@ -230,12 +221,11 @@ async fn serve_tls(
 
 fn router(client: EditorClient, address: SocketAddr, scheme: &str, access: Access) -> Router {
     let mount = |server: EditorMcpServer| {
-        let service: StreamableHttpService<EditorMcpServer, LocalSessionManager> =
-            StreamableHttpService::new(
-                move || Ok(server.clone()),
-                Arc::new(LocalSessionManager::default()),
-                config(address, scheme),
-            );
+        let service: StreamableHttpService<EditorMcpServer, LocalSessionManager> = StreamableHttpService::new(
+            move || Ok(server.clone()),
+            Arc::new(LocalSessionManager::default()),
+            config(address, scheme),
+        );
         Router::new().nest_service(MCP_PATH, service)
     };
     let read_only = access
@@ -243,10 +233,7 @@ fn router(client: EditorClient, address: SocketAddr, scheme: &str, access: Acces
         .map(|token| (token, mount(EditorMcpServer::read_only(client.fork()))));
     let router = mount(EditorMcpServer::new(client));
     match access.full {
-        Some(full) => router.layer(middleware::from_fn_with_state(
-            Gate { full, read_only },
-            require_token,
-        )),
+        Some(full) => router.layer(middleware::from_fn_with_state(Gate { full, read_only }, require_token)),
         None => router,
     }
 }
@@ -289,9 +276,7 @@ fn same_secret(presented: &str, expected: &str) -> bool {
         && presented
             .bytes()
             .zip(expected.bytes())
-            .fold(0_u8, |difference, (left, right)| {
-                difference | (left ^ right)
-            })
+            .fold(0_u8, |difference, (left, right)| difference | (left ^ right))
             == 0
 }
 

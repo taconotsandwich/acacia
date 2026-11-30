@@ -21,12 +21,7 @@ fn create_init_and_write() {
     let Some(gpu) = try_init_gpu() else { return };
     let mut store = BufferStore::new();
     let data = [1u8, 2, 3, 4];
-    let handle = store.create_init(
-        &gpu,
-        "init",
-        &data,
-        BufferUsages::VERTEX | BufferUsages::COPY_DST,
-    );
+    let handle = store.create_init(&gpu, "init", &data, BufferUsages::VERTEX | BufferUsages::COPY_DST);
     assert!(store.write(&gpu, handle, 0, &[5, 6, 7, 8]).is_ok());
 }
 

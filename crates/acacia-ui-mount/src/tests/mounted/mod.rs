@@ -12,8 +12,7 @@ use acacia_ui_api::{UiElementId, UiStateId};
 use crate::test_support::number_value;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
-    MediaEnvironment, PseudoState, StyleContext, StyleResolver, intern_custom_state,
-    parse_stylesheet,
+    MediaEnvironment, PseudoState, StyleContext, StyleResolver, intern_custom_state, parse_stylesheet,
 };
 
 use super::*;
@@ -23,8 +22,7 @@ mod select;
 mod style_storage;
 
 /// The document both mounts of these tests share.
-const MARKUP: &str =
-    r#"<html><body><div id="panel"><span id="label">authored</span></div></body></html>"#;
+const MARKUP: &str = r#"<html><body><div id="panel"><span id="label">authored</span></div></body></html>"#;
 
 /// The identifier of one canonical longhand, by CSS name.
 fn longhand(css_name: &str) -> acacia_ui_api::UiPropertyId {
@@ -41,10 +39,7 @@ fn node(state: &MountedUiInstance, authored_id: &str) -> u32 {
 /// One mount of a document the runtime built itself, so a tag the authoring
 /// surface does not publish can still be mounted.
 fn mount_built(dom: DomTree) -> MountedUiInstance {
-    MountedUiInstance::new(
-        Arc::new(crate::test_support::from_dom(dom, Vec::new())),
-        None,
-    )
+    MountedUiInstance::new(Arc::new(crate::test_support::from_dom(dom, Vec::new())), None)
 }
 
 #[test]
@@ -56,9 +51,7 @@ fn two_mounts_of_one_document_keep_their_own_runtime_state() {
     let label = node(&first, "label");
 
     first.hovered_node = Some(panel);
-    first.nodes[panel as usize]
-        .pseudo_state
-        .insert(PseudoState::HOVER);
+    first.nodes[panel as usize].pseudo_state.insert(PseudoState::HOVER);
     first.nodes[panel as usize].scroll_offset = [0.0, 24.0];
     assert_eq!(first.write_text_at(label, "written"), Ok(true));
     assert_eq!(
@@ -71,22 +64,11 @@ fn two_mounts_of_one_document_keep_their_own_runtime_state() {
 
     // The other canvas mounted the same document and sees none of it.
     assert_eq!(second.hovered_node, None);
-    assert_eq!(
-        second.nodes[panel as usize].pseudo_state,
-        PseudoState::empty()
-    );
+    assert_eq!(second.nodes[panel as usize].pseudo_state, PseudoState::empty());
     assert_eq!(second.nodes[panel as usize].scroll_offset, [0.0, 0.0]);
-    assert_eq!(
-        second.direct_text_content(label).as_deref(),
-        Some("authored")
-    );
+    assert_eq!(second.direct_text_content(label).as_deref(), Some("authored"));
     assert!(second.view().presentation(panel).is_empty());
-    assert!(
-        !second
-            .classes_at(panel)
-            .iter()
-            .any(|class| class == "active")
-    );
+    assert!(!second.classes_at(panel).iter().any(|class| class == "active"));
     assert!(second.custom_states_at(panel).is_empty());
     assert_eq!(second.value_at(panel, "data-open"), None);
 
@@ -257,8 +239,7 @@ fn a_state_a_surface_set_matches_while_the_document_authors_none() {
     let mut dom = DomTree::new();
     let panel = dom.add_node(dom.root, "div");
     let mut state = mount_built(dom);
-    let sheet =
-        parse_stylesheet("div:state(expanded) { opacity: 0.5; }").expect("test css must parse");
+    let sheet = parse_stylesheet("div:state(expanded) { opacity: 0.5; }").expect("test css must parse");
     let opacity = |state: &MountedUiInstance| {
         StyleResolver::resolve(
             &state.view(),
@@ -275,22 +256,14 @@ fn a_state_a_surface_set_matches_while_the_document_authors_none() {
 
     assert!(state.write_custom_state_at(panel, expanded, true));
     assert!(state.custom_state_at(panel, expanded));
-    assert_eq!(
-        opacity(&state),
-        0.5,
-        "the rule matches the state the surface set"
-    );
+    assert_eq!(opacity(&state), 0.5, "the rule matches the state the surface set");
     assert!(
         state.dom().node(panel).attributes.is_empty(),
         "a custom state is never an authored attribute"
     );
 
     assert!(state.write_custom_state_at(panel, expanded, false));
-    assert_eq!(
-        opacity(&state),
-        1.0,
-        "clearing the state unmatches the rule"
-    );
+    assert_eq!(opacity(&state), 1.0, "clearing the state unmatches the rule");
 }
 
 #[test]
@@ -306,21 +279,13 @@ fn setting_a_state_restyles_the_element_and_what_inherits_from_it() {
 
     assert!(state.write_custom_state_at(panel, expanded, true));
 
+    assert!(state.nodes[panel as usize].dirty.contains(DirtyFlags::STYLE_DIRTY));
     assert!(
-        state.nodes[panel as usize]
-            .dirty
-            .contains(DirtyFlags::STYLE_DIRTY)
-    );
-    assert!(
-        state.nodes[label as usize]
-            .dirty
-            .contains(DirtyFlags::STYLE_DIRTY),
+        state.nodes[label as usize].dirty.contains(DirtyFlags::STYLE_DIRTY),
         "a rule the state matches inherits into the subtree"
     );
     assert!(
-        !state.nodes[panel as usize]
-            .dirty
-            .contains(DirtyFlags::LAYOUT_DIRTY),
+        !state.nodes[panel as usize].dirty.contains(DirtyFlags::LAYOUT_DIRTY),
         "a state costs a restyle, and what the restyle finds decides the rest"
     );
 
@@ -361,10 +326,7 @@ fn a_state_write_through_a_handle_is_refused_when_the_handle_names_nothing() {
         Err(UiHandleRefusal::Stale)
     );
     assert!(
-        remounted
-            .nodes
-            .iter()
-            .all(|node| node.custom_states.is_empty()),
+        remounted.nodes.iter().all(|node| node.custom_states.is_empty()),
         "a refused write stores nothing"
     );
     assert_eq!(

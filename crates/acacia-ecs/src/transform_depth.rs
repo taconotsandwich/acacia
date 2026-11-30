@@ -6,11 +6,7 @@ use acacia_core::{ComponentTypeId, Entity};
 use crate::hierarchy::Parent;
 use crate::world::World;
 
-pub(crate) fn sort_entities_by_hierarchy_depth(
-    world: &World,
-    entities: &mut [Entity],
-    parent_type: ComponentTypeId,
-) {
+pub(crate) fn sort_entities_by_hierarchy_depth(world: &World, entities: &mut [Entity], parent_type: ComponentTypeId) {
     let mut depths: HashMap<Entity, usize> = HashMap::with_capacity(entities.len());
     let mut path: Vec<Entity> = Vec::new();
     let mut path_positions: HashMap<Entity, (u64, usize)> = HashMap::new();

@@ -3,17 +3,14 @@ use crate::ffi_types::FfiAudioModulator;
 use crate::value;
 use acacia_audio_device::AudioState;
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,
-    voice::modulation::ModulationTarget, voice::modulation::Modulator,
-    voice::modulation::ModulatorSource,
+    voice::modulation::LfoWaveform, voice::modulation::ModulationCombination, voice::modulation::ModulationTarget,
+    voice::modulation::Modulator, voice::modulation::ModulatorSource,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::In;
 
 /// The modulator a script passed; null or kind zero clears the slot.
-pub fn resolve_optional(
-    modulator: In<'_, FfiAudioModulator>,
-) -> Result<Option<Modulator>, StatusCode> {
+pub fn resolve_optional(modulator: In<'_, FfiAudioModulator>) -> Result<Option<Modulator>, StatusCode> {
     modulator.map_or(Ok(None), |value| resolve(*value))
 }
 pub(crate) fn resolve(value: FfiAudioModulator) -> Result<Option<Modulator>, StatusCode> {
@@ -24,9 +21,7 @@ pub(crate) fn resolve(value: FfiAudioModulator) -> Result<Option<Modulator>, Sta
         0 => ModulationTarget::Volume,
         1 => ModulationTarget::PlaybackRate,
         4 => ModulationTarget::Pan,
-        5 => ModulationTarget::Transposition {
-            amount: value.amount,
-        },
+        5 => ModulationTarget::Transposition { amount: value.amount },
         2 => ModulationTarget::SendLevel {
             bus: acacia_audio_core::BusId(value.target_bus),
             tap: super::routing::tap(value.target_pre_fader).map_err(status_from_audio_error)?,
@@ -100,11 +95,7 @@ pub fn encode(value: Option<Modulator>) -> FfiAudioModulator {
         ModulationTarget::Pan => (4, 0, 0),
         ModulationTarget::Transposition { .. } => (5, 0, 0),
         ModulationTarget::EffectParameter { .. } => (3, 0, 0),
-        ModulationTarget::SendLevel { bus, tap } => (
-            2,
-            bus.0,
-            u8::from(tap == acacia_audio_clock::SendTap::PreFader),
-        ),
+        ModulationTarget::SendLevel { bus, tap } => (2, bus.0, u8::from(tap == acacia_audio_clock::SendTap::PreFader)),
     };
     let encoded = match value.source {
         ModulatorSource::Sidechain {
@@ -228,16 +219,12 @@ fn empty() -> FfiAudioModulator {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_modulation_latency_frames() -> i32 {
-    acacia_scripting_core::ffi::access::read_resource::<AudioState, _>(
-        AudioState::modulation_latency_frames,
-    )
-    .map_or_else(
-        |_| {
-            acacia_scripting_core::error_buffer::set_last_error(
-                "AudioState resource or world not found",
-            );
-            -1
-        },
-        |frames| frames as i32,
-    )
+    acacia_scripting_core::ffi::access::read_resource::<AudioState, _>(AudioState::modulation_latency_frames)
+        .map_or_else(
+            |_| {
+                acacia_scripting_core::error_buffer::set_last_error("AudioState resource or world not found");
+                -1
+            },
+            |frames| frames as i32,
+        )
 }

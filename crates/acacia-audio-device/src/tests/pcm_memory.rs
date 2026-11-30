@@ -10,18 +10,8 @@ fn start(
     voice: Option<acacia_audio_core::VoiceId>,
 ) -> Result<AudioPcmSubscription, AudioError> {
     match voice {
-        Some(voice) => audio.subscribe_pcm(
-            voice,
-            AudioPcmOptions {
-                capacity_frames: 16,
-            },
-        ),
-        None => mixer.subscribe_pcm(
-            BusId(0),
-            AudioPcmOptions {
-                capacity_frames: 16,
-            },
-        ),
+        Some(voice) => audio.subscribe_pcm(voice, AudioPcmOptions { capacity_frames: 16 }),
+        None => mixer.subscribe_pcm(BusId(0), AudioPcmOptions { capacity_frames: 16 }),
     }
 }
 
@@ -36,13 +26,7 @@ fn live_pcm_admission_and_full_command_queue_leave_existing_subscription_intact(
             let (sender, receiver) = crossbeam_channel::bounded(1);
             let mut audio = AudioState::new(sender.clone(), &config);
             let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
-            let clip = acacia_audio_core::AudioClip::buffered(
-                Arc::from([0.25; 8]),
-                48_000,
-                1,
-                8,
-                8.0 / 48_000.0,
-            );
+            let clip = acacia_audio_core::AudioClip::buffered(Arc::from([0.25; 8]), 48_000, 1, 8, 8.0 / 48_000.0);
             let voice = voice_tap.then(|| audio.play(&clip, &Default::default()).unwrap());
             let _voice_command = receiver.try_recv().ok();
             let memory = audio.memory();

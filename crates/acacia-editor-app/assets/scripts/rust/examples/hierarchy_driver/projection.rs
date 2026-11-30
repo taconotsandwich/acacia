@@ -1,16 +1,13 @@
 use acacia_editor::{
-    session::{
-        EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
-    },
+    session::{EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint},
     state::{EditorPanelSnapshot, Node},
 };
 use acacia_node::{NodeDimension, NodeFile};
 
 use super::protocol::{
-    CallbackCommandProjection, CallbackErrorKind, CallbackRefreshHint, CallbackStateProjection,
-    CallbackStatus, DirtyProjection, DriverErrorCode, DriverErrorProjection, HistoryProjection,
-    NodeDimensionProjection, NodeTransformProjection, SelectionProjection, WorldNodeProjection,
-    WorldProjection,
+    CallbackCommandProjection, CallbackErrorKind, CallbackRefreshHint, CallbackStateProjection, CallbackStatus,
+    DirtyProjection, DriverErrorCode, DriverErrorProjection, HistoryProjection, NodeDimensionProjection,
+    NodeTransformProjection, SelectionProjection, WorldNodeProjection, WorldProjection,
 };
 
 #[derive(Clone, Debug)]
@@ -36,11 +33,7 @@ pub(super) fn project_state(
     snapshot: &EditorPanelSnapshot,
     metadata: &WorldMetadata,
 ) -> Result<CallbackStateProjection, DriverErrorProjection> {
-    let nodes = snapshot
-        .nodes
-        .iter()
-        .map(project_node)
-        .collect::<Result<Vec<_>, _>>()?;
+    let nodes = snapshot.nodes.iter().map(project_node).collect::<Result<Vec<_>, _>>()?;
     Ok(CallbackStateProjection {
         world: WorldProjection {
             id: metadata.id.clone(),
@@ -84,21 +77,14 @@ pub(super) fn project_command(result: EditorCommandResult) -> CallbackCommandPro
         message: result.message,
         source: result.source,
         error_kind: result.error_kind.map(project_error_kind),
-        refresh_hints: result
-            .refresh_hints
-            .into_iter()
-            .map(project_refresh_hint)
-            .collect(),
+        refresh_hints: result.refresh_hints.into_iter().map(project_refresh_hint).collect(),
         has_history_replay: result.history_replay.is_some(),
     }
 }
 
 fn project_node(node: &Node) -> Result<WorldNodeProjection, DriverErrorProjection> {
     let (dimension, transform) = match node.dimension {
-        NodeDimension::General => (
-            NodeDimensionProjection::General,
-            NodeTransformProjection::None,
-        ),
+        NodeDimension::General => (NodeDimensionProjection::General, NodeTransformProjection::None),
         NodeDimension::D2 => {
             let transform = node.transform_2d.as_ref().ok_or_else(|| {
                 DriverErrorProjection::new(
@@ -169,11 +155,7 @@ const fn bits2(values: [f32; 2]) -> [u32; 2] {
 }
 
 const fn bits3(values: [f32; 3]) -> [u32; 3] {
-    [
-        values[0].to_bits(),
-        values[1].to_bits(),
-        values[2].to_bits(),
-    ]
+    [values[0].to_bits(), values[1].to_bits(), values[2].to_bits()]
 }
 
 const fn bits4(values: [f32; 4]) -> [u32; 4] {

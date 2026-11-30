@@ -5,9 +5,7 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{
-    FfiBool, FfiColor, FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode,
-};
+use acacia_scripting_core::{FfiBool, FfiColor, FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode};
 
 mod data;
 
@@ -130,16 +128,10 @@ fn playback_walks_the_lifecycle() {
         assert_eq!(status(entity, kind).state, PLAYING);
 
         // The default stop lets live particles finish.
-        assert_eq!(
-            acacia_particle_system2d_stop(entity, kind, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_particle_system2d_stop(entity, kind, 0), StatusCode::Ok);
         let finishing = status(entity, kind);
         assert_eq!((finishing.state, finishing.emitting), (FINISHING, 0));
-        assert_eq!(
-            acacia_particle_system2d_stop(entity, kind, 1),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_particle_system2d_stop(entity, kind, 1), StatusCode::Ok);
         assert_eq!(status(entity, kind).state, STOPPED);
         assert_eq!(
             acacia_particle_system2d_stop(entity, kind, 2),
@@ -198,11 +190,7 @@ fn set_rejects_invalid_fields() {
             },
         ];
         for data in invalid {
-            assert_eq!(
-                set(entity, kind, data),
-                StatusCode::InvalidArgument,
-                "{data:?}"
-            );
+            assert_eq!(set(entity, kind, data), StatusCode::InvalidArgument, "{data:?}");
         }
         assert_eq!(get(entity, kind), Ok(before), "nothing was written");
     })
@@ -216,10 +204,7 @@ fn unknown_backends_are_invalid_arguments() {
         let entity = acacia_entity_create();
         for kind in [0, 3, u8::MAX] {
             assert_eq!(get(entity, kind), Err(StatusCode::InvalidArgument));
-            assert_eq!(
-                acacia_particle_system2d_play(entity, kind),
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(acacia_particle_system2d_play(entity, kind), StatusCode::InvalidArgument);
         }
     })
     .expect("no world is bound");

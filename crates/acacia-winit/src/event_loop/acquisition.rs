@@ -1,6 +1,6 @@
 use super::{
-    AcaciaApp, AcaciaWindowId, Extent3d, FrameTarget, FrameTargetKind, PRIMARY_WINDOW_ID, Poll,
-    ScreenCaptureRequests, Surface, SurfaceWork, TextureStore, TextureUsages, WindowFrame,
+    AcaciaApp, AcaciaWindowId, Extent3d, FrameTarget, FrameTargetKind, PRIMARY_WINDOW_ID, Poll, ScreenCaptureRequests,
+    Surface, SurfaceWork, TextureStore, TextureUsages, WindowFrame,
 };
 
 pub(super) trait FrameSource {
@@ -92,17 +92,13 @@ impl FrameSource for AcaciaApp {
             1,
         );
         #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
-        let read_back = self
-            .capture
-            .as_ref()
-            .is_some_and(|capture| capture.needs_readback());
+        let read_back = self.capture.as_ref().is_some_and(|capture| capture.needs_readback());
         #[cfg(not(all(not(target_arch = "wasm32"), feature = "frame-capture")))]
         let read_back = false;
         if presents_with_submission(id == PRIMARY_WINDOW_ID, capture_waiting || read_back) {
             frame.schedule_present_with_submission();
         }
-        let target =
-            FrameTarget::imported(FrameTargetKind::Swapchain, texture, width, height, format);
+        let target = FrameTarget::imported(FrameTargetKind::Swapchain, texture, width, height, format);
         Some(WindowFrame {
             id,
             frame,

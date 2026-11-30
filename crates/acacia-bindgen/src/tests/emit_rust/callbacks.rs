@@ -1,7 +1,8 @@
 use super::*;
 
 fn model() -> ApiModel {
-    ApiModel::load_str(r#"
+    ApiModel::load_str(
+        r#"
 [[types]]
 name = "u8"
 kind = "primitive"
@@ -48,23 +49,17 @@ kind = "callback"
 generate_ffi = true
 returns = "ValueTable"
 fields = [{ name = "table", type = "ValueTable" }]
-"#).unwrap()
+"#,
+    )
+    .unwrap()
 }
 
 #[test]
 fn callback_descriptors_have_pointer_layouts_and_managed_pointer_fields() {
     let model = model();
-    assert_eq!(
-        field_size("Process", &model.types),
-        FieldSize::PlatformDependent
-    );
-    assert_eq!(
-        field_size("Table", &model.types),
-        FieldSize::PlatformDependent
-    );
-    let managed = crate::emit_csharp::emit_csharp_ffi_types(&model)
-        .remove(0)
-        .1;
+    assert_eq!(field_size("Process", &model.types), FieldSize::PlatformDependent);
+    assert_eq!(field_size("Table", &model.types), FieldSize::PlatformDependent);
+    let managed = crate::emit_csharp::emit_csharp_ffi_types(&model).remove(0).1;
     assert!(managed.contains("public IntPtr Process;"));
     assert!(managed.contains("public IntPtr Release;"));
     let web = crate::emit_web_bridge::emit_web_bridge_c(&model);
@@ -119,11 +114,7 @@ void install_native(acacia_table *table) { table->process = native_process; }
         .arg(&object)
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let source = directory.path().join("probe.rs");
     std::fs::write(
         &source,
@@ -166,15 +157,7 @@ fn main() {
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let output = Command::new(binary).output().unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 }

@@ -13,22 +13,18 @@ mod vm;
 #[cfg(feature = "graph-authoring")]
 pub use graph::authoring;
 
-pub use ecs::{
-    BehaviorInstance, BehaviorInstanceId, BehaviorOwner, BehaviorPlugin, BehaviorRuntimeSet,
-    ReleasedOwner,
-};
+pub use ecs::{BehaviorInstance, BehaviorInstanceId, BehaviorOwner, BehaviorPlugin, BehaviorRuntimeSet, ReleasedOwner};
 pub use graph::{
-    BehaviorGraph, BtNode, FsmRegion, FsmState, FsmTransition, GraphError, GraphSource, LeafId,
-    LeafRequirement, Region, RegionBody, RegionId, StateId,
+    BehaviorGraph, BtNode, FsmRegion, FsmState, FsmTransition, GraphError, GraphSource, LeafId, LeafRequirement,
+    Region, RegionBody, RegionId, StateId,
 };
 pub use model::{
-    AbortPolicy, BehaviorClock, BtNodeKind, ExecutionPhase, ExitCause, LayerStatus, LeafKind,
-    ParallelPolicy, PausePolicy, RegionKind, RootCompletion,
+    AbortPolicy, BehaviorClock, BtNodeKind, ExecutionPhase, ExitCause, LayerStatus, LeafKind, ParallelPolicy,
+    PausePolicy, RegionKind, RootCompletion,
 };
 pub use snapshot::{ActiveDelayTimer, BehaviorSnapshot, BtNodeStatus, StateChange};
 pub use vm::{
-    BEHAVIOR_HISTORY_CAPACITY, BehaviorHistoryEntry, BehaviorHistoryEvent, BehaviorInspection,
-    BehaviorOutcome, BehaviorVm, ExecutionId, FEEDBACK_CAPACITY, FeedbackRejected,
-    InspectedCondition, InspectedNode, InspectedState, InspectedTask, LeafRequest, LeafResult,
-    SourceRevision, TaskExit, VmError, VmFeedback, VmStateChange, VmYield,
+    BEHAVIOR_HISTORY_CAPACITY, BehaviorHistoryEntry, BehaviorHistoryEvent, BehaviorInspection, BehaviorOutcome,
+    BehaviorVm, ExecutionId, FEEDBACK_CAPACITY, FeedbackRejected, InspectedCondition, InspectedNode, InspectedState,
+    InspectedTask, LeafRequest, LeafResult, SourceRevision, TaskExit, VmError, VmFeedback, VmStateChange, VmYield,
 };

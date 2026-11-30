@@ -6,10 +6,7 @@ impl<D> crate::MixerCheckpoint<D> {
             .buses
             .iter()
             .flat_map(|bus| bus.analyzers.iter().flatten())
-            .chain(
-                self.voices()
-                    .flat_map(|voice| voice.analyzers.iter().flatten()),
-            )
+            .chain(self.voices().flat_map(|voice| voice.analyzers.iter().flatten()))
     }
 
     pub fn analyzers_mut(&mut self) -> impl Iterator<Item = &mut RecordedAnalyzer> {

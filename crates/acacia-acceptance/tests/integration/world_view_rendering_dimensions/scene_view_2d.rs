@@ -26,15 +26,9 @@ fn the_3d_view_draws_the_sprites_it_sees_while_a_camera2d_is_active() {
     if !gpu_ready_or_skip(renderer.gpu_ready()) {
         return;
     }
-    acacia_editor_host::viewport_startup::configure_viewport_project_assets(
-        &mut renderer,
-        project.path(),
-    )
-    .unwrap();
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
     renderer.set_view_mode(ViewportViewMode::D3);
-    renderer
-        .set_world(&far_camera2d_and_sprite_world(sprite_id))
-        .unwrap();
+    renderer.set_world(&far_camera2d_and_sprite_world(sprite_id)).unwrap();
 
     let pixels = renderer
         .capture_frame(
@@ -63,14 +57,8 @@ fn the_2d_view_draws_the_3d_world_under_the_2d_layer() {
     if !gpu_ready_or_skip(renderer.gpu_ready()) {
         return;
     }
-    acacia_editor_host::viewport_startup::configure_viewport_project_assets(
-        &mut renderer,
-        project.path(),
-    )
-    .unwrap();
-    renderer
-        .set_world(&camera_and_sprite_world(sprite_id))
-        .unwrap();
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
+    renderer.set_world(&camera_and_sprite_world(sprite_id)).unwrap();
     renderer.set_view_mode(ViewportViewMode::D2);
     spawn_red_cube(&mut renderer, 0.32);
 
@@ -139,21 +127,13 @@ fn a_no_post_scene_view_switches_compositions_with_its_view_and_project() {
     assert_eq!(scene_pixel(&pixels, 48, 16), [0, 255, 0, 255]);
     assert_eq!(scene_pixel(&pixels, 8, 56), [0, 0, 255, 255]);
     write_manifest(&project, &["acacia-rendering2d", "acacia-rendering3d"]);
-    acacia_editor_host::viewport_startup::configure_viewport_project_assets(
-        &mut renderer,
-        &project,
-    )
-    .unwrap();
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, &project).unwrap();
     let pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
     assert!(
         pixels_where(&pixels, 64, is_red).0 > 10,
         "a mixed project's 2D view must retain its meshes"
     );
     write_manifest(&project, &["acacia-rendering2d"]);
-    acacia_editor_host::viewport_startup::configure_viewport_project_assets(
-        &mut renderer,
-        &project,
-    )
-    .unwrap();
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, &project).unwrap();
     direct(&mut renderer);
 }

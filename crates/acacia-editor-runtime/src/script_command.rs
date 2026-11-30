@@ -7,12 +7,7 @@ use {
 
 use super::session::PlaySession;
 
-pub(super) fn send(
-    session: &mut PlaySession,
-    script: &str,
-    field: &str,
-    value: &str,
-) -> Result<(), PlayError> {
+pub(super) fn send(session: &mut PlaySession, script: &str, field: &str, value: &str) -> Result<(), PlayError> {
     if session.scripting.is_none() {
         return Err(PlayError::backend(
             "no managed scripts are running in this play session",
@@ -23,9 +18,9 @@ pub(super) fn send(
     let world = &mut session.app.world;
 
     let (type_id, entry) = {
-        let field_map = world.get_resource::<FieldMapResource>().ok_or_else(|| {
-            PlayError::backend("script field map is not loaded; was the project built?")
-        })?;
+        let field_map = world
+            .get_resource::<FieldMapResource>()
+            .ok_or_else(|| PlayError::backend("script field map is not loaded; was the project built?"))?;
         let blob = field_map
             .get_by_name(script)
             .ok_or_else(|| PlayError::backend(format!("unknown script type '{script}'")))?;
@@ -53,9 +48,7 @@ pub(super) fn send(
         entities
             .into_iter()
             .find(|&entity| store.contains(entity, script_type_id))
-            .ok_or_else(|| {
-                PlayError::backend(format!("no live entity is running script '{script}'"))
-            })?
+            .ok_or_else(|| PlayError::backend(format!("no live entity is running script '{script}'")))?
     };
 
     world

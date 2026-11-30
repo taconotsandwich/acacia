@@ -8,9 +8,7 @@ use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
-use acacia_material::{
-    AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial,
-};
+use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial};
 use acacia_render::RenderPipeline;
 use acacia_render3d::{Camera3D, Decal, DecalChannels, ExposureSettings, MaterialId};
 use glam::{Quat, Vec3};
@@ -24,12 +22,10 @@ const DECALS: Extra = Extra {
 };
 
 fn add_decals(app: &mut App) {
-    app.add_plugin(AdvancedRenderingPlugin::with_config(
-        AdvancedRenderingConfig {
-            decals: true,
-            ..Default::default()
-        },
-    ));
+    app.add_plugin(AdvancedRenderingPlugin::with_config(AdvancedRenderingConfig {
+        decals: true,
+        ..Default::default()
+    }));
 }
 
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
@@ -64,22 +60,13 @@ pub(super) fn decal_pixel(gpu: &GpuDevice, author: fn(&mut App)) -> [u8; 4] {
 }
 
 /// [`box_pixel`], drawn after `author` authors the app's renderer.
-fn box_pixel_authored(
-    gpu: &GpuDevice,
-    box_material: PbrMaterial,
-    decal: bool,
-    author: fn(&mut App),
-) -> [u8; 4] {
+fn box_pixel_authored(gpu: &GpuDevice, box_material: PbrMaterial, decal: bool, author: fn(&mut App)) -> [u8; 4] {
     let (mut app, target, camera3d, _) = world_space_app(gpu, 1, box_material, DECALS);
-    app.world
-        .insert_resource(crate::uniform_sky::uniform_sky(gpu, 0.03));
+    app.world.insert_resource(crate::uniform_sky::uniform_sky(gpu, 0.03));
     app.world
         .resource_mut::<RenderPipeline>()
         .set_feature_enabled("acacia::world_sprites", false);
-    app.world
-        .get_component_mut::<Camera3D>(camera3d)
-        .unwrap()
-        .exposure = ExposureSettings {
+    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().exposure = ExposureSettings {
         mode: Some(acacia_render::camera::ExposureMode::Fixed),
         ev100: -5.0,
         compensation: 0.0,
@@ -136,8 +123,5 @@ fn a_decal_keeps_the_occlusion_of_the_surface_it_draws_on() {
     );
     // The decal draws its albedo over a white box, and leaves the box's
     // occlusion as the box wrote it.
-    assert_eq!(
-        box_pixel(&gpu, occluded([1.0; 4], 128), true),
-        half_occluded_red
-    );
+    assert_eq!(box_pixel(&gpu, occluded([1.0; 4], 128), true), half_occluded_red);
 }

@@ -10,13 +10,7 @@ fn suppressed_claims_do_not_suppress_their_targets() {
     let claims = [vec![source("b")], vec![source("c")], Vec::new()];
 
     assert_eq!(
-        retained_claim_roots(
-            &sources,
-            &claims,
-            Path::new("/project"),
-            &ImportTarget::default()
-        )
-        .unwrap(),
+        retained_claim_roots(&sources, &claims, Path::new("/project"), &ImportTarget::default()).unwrap(),
         vec![true, false, true]
     );
 }
@@ -24,20 +18,10 @@ fn suppressed_claims_do_not_suppress_their_targets() {
 #[test]
 fn retained_owner_can_suppress_an_otherwise_cyclic_group() {
     let sources = [source("owner"), source("a"), source("b")];
-    let claims = [
-        vec![source("a"), source("b")],
-        vec![source("b")],
-        vec![source("a")],
-    ];
+    let claims = [vec![source("a"), source("b")], vec![source("b")], vec![source("a")]];
 
     assert_eq!(
-        retained_claim_roots(
-            &sources,
-            &claims,
-            Path::new("/project"),
-            &ImportTarget::default()
-        )
-        .unwrap(),
+        retained_claim_roots(&sources, &claims, Path::new("/project"), &ImportTarget::default()).unwrap(),
         vec![true, false, false]
     );
 }

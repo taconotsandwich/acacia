@@ -63,8 +63,7 @@ fn the_browser_states_whether_it_decodes_the_guaranteed_profile_and_the_statemen
     let report = report
         .as_str()
         .unwrap_or_else(|| panic!("the probe returned {report}, which is not a string"));
-    let report: serde_json::Value =
-        serde_json::from_str(report).expect("the probe returns one JSON object");
+    let report: serde_json::Value = serde_json::from_str(report).expect("the probe returns one JSON object");
     assert_eq!(
         report["secure"], true,
         "WebCodecs is gated on a secure context, so an insecure page would measure the harness \
@@ -100,9 +99,9 @@ fn the_browser_states_whether_it_decodes_the_guaranteed_profile_and_the_statemen
 /// engine only ever asks about the profile the contract guarantees.
 fn answer(report: &serde_json::Value, acceleration: &str) -> bool {
     let raw = &report["video"][acceleration];
-    let supported = raw.as_bool().unwrap_or_else(|| {
-        panic!("isConfigSupported for {acceleration} answered {raw} rather than a boolean")
-    });
+    let supported = raw
+        .as_bool()
+        .unwrap_or_else(|| panic!("isConfigSupported for {acceleration} answered {raw} rather than a boolean"));
     println!("webcodecs {AV1_CODEC} {CODED_SIZE}x{CODED_SIZE} {acceleration}: {supported}");
     supported
 }
@@ -120,8 +119,7 @@ struct ProbePage {
 
 impl ProbePage {
     fn serve() -> Self {
-        let listener =
-            TcpListener::bind(("127.0.0.1", 0)).expect("bind the probe page to loopback");
+        let listener = TcpListener::bind(("127.0.0.1", 0)).expect("bind the probe page to loopback");
         let port = listener.local_addr().expect("read the bound port").port();
         listener
             .set_nonblocking(true)

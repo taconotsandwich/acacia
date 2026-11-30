@@ -6,12 +6,11 @@ use crate::graph::node::*;
 use crate::pose::BoneMask;
 
 use super::{
-    ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC, AnimationBlendSpace1DEntry,
-    AnimationBlendSpace2DEntry, AnimationChainIKDescriptor, AnimationFBIKEffectorDescriptor,
-    AnimationGraphDescriptor, AnimationLookAtDescriptor, AnimationMotionMatchDescriptor,
-    AnimationNodeDescriptor, AnimationNodeId, AnimationNodeSource, AnimationParameterDefault,
-    AnimationParameterDescriptor, AnimationParameterId, AnimationSlotDescriptor, AnimationSlotId,
-    AnimationStateDescriptor, AnimationTwoBoneIKDescriptor,
+    ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC, AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry,
+    AnimationChainIKDescriptor, AnimationFBIKEffectorDescriptor, AnimationGraphDescriptor, AnimationLookAtDescriptor,
+    AnimationMotionMatchDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationNodeSource,
+    AnimationParameterDefault, AnimationParameterDescriptor, AnimationParameterId, AnimationSlotDescriptor,
+    AnimationSlotId, AnimationStateDescriptor, AnimationTwoBoneIKDescriptor,
 };
 
 #[derive(Debug, Error)]
@@ -20,9 +19,7 @@ pub(crate) enum AnimationGraphDecodeError {
     UnexpectedEof,
     #[error("animation graph binary has invalid magic")]
     InvalidMagic,
-    #[error(
-        "animation graph binary: unsupported version {0}; expected {ANIMATION_GRAPH_BINARY_VERSION}"
-    )]
+    #[error("animation graph binary: unsupported version {0}; expected {ANIMATION_GRAPH_BINARY_VERSION}")]
     UnsupportedVersion(u16),
     #[error("animation graph binary has trailing bytes")]
     TrailingBytes,
@@ -122,9 +119,7 @@ fn read_parameter_descriptor(
     })
 }
 
-fn read_node_descriptor(
-    reader: &mut GraphReader<'_>,
-) -> Result<AnimationNodeDescriptor, AnimationGraphDecodeError> {
+fn read_node_descriptor(reader: &mut GraphReader<'_>) -> Result<AnimationNodeDescriptor, AnimationGraphDecodeError> {
     let kind = reader.read_u8()?;
     let id = AnimationNodeId(reader.read_u32()?);
     Ok(match kind {
@@ -207,11 +202,7 @@ fn read_blend_space_node(
                     clip: read_clip_source(reader)?,
                 });
             }
-            AnimationNodeDescriptor::BlendSpace1D {
-                id,
-                parameter,
-                entries,
-            }
+            AnimationNodeDescriptor::BlendSpace1D { id, parameter, entries }
         }
         3 => {
             let x_parameter = read_parameter_id(reader)?;
@@ -412,21 +403,15 @@ fn read_pose_constraint_node(
     })
 }
 
-fn read_node_id(
-    reader: &mut GraphReader<'_>,
-) -> Result<AnimationNodeId, AnimationGraphDecodeError> {
+fn read_node_id(reader: &mut GraphReader<'_>) -> Result<AnimationNodeId, AnimationGraphDecodeError> {
     Ok(AnimationNodeId(reader.read_u32()?))
 }
 
-fn read_parameter_id(
-    reader: &mut GraphReader<'_>,
-) -> Result<AnimationParameterId, AnimationGraphDecodeError> {
+fn read_parameter_id(reader: &mut GraphReader<'_>) -> Result<AnimationParameterId, AnimationGraphDecodeError> {
     Ok(AnimationParameterId(reader.read_u32()?))
 }
 
-fn read_clip_source(
-    reader: &mut GraphReader<'_>,
-) -> Result<crate::ClipSource, AnimationGraphDecodeError> {
+fn read_clip_source(reader: &mut GraphReader<'_>) -> Result<crate::ClipSource, AnimationGraphDecodeError> {
     Ok(crate::ClipSource {
         clip_id: reader.read_asset_id()?,
         retarget_map: if reader.read_bool()? {
@@ -447,9 +432,7 @@ fn read_optional_parameter(
     }
 }
 
-fn read_bone_mask(
-    reader: &mut GraphReader<'_>,
-) -> Result<Option<BoneMask>, AnimationGraphDecodeError> {
+fn read_bone_mask(reader: &mut GraphReader<'_>) -> Result<Option<BoneMask>, AnimationGraphDecodeError> {
     if !reader.read_bool()? {
         return Ok(None);
     }
@@ -462,16 +445,10 @@ fn read_bone_mask(
 }
 
 fn read_vec3(reader: &mut GraphReader<'_>) -> Result<Vec3, AnimationGraphDecodeError> {
-    Ok(Vec3::new(
-        reader.read_f32()?,
-        reader.read_f32()?,
-        reader.read_f32()?,
-    ))
+    Ok(Vec3::new(reader.read_f32()?, reader.read_f32()?, reader.read_f32()?))
 }
 
-fn read_fixed_bone_chain(
-    reader: &mut GraphReader<'_>,
-) -> Result<[u16; 3], AnimationGraphDecodeError> {
+fn read_fixed_bone_chain(reader: &mut GraphReader<'_>) -> Result<[u16; 3], AnimationGraphDecodeError> {
     Ok([reader.read_u16()?, reader.read_u16()?, reader.read_u16()?])
 }
 

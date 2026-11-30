@@ -11,10 +11,7 @@ fn shared_unit_selects_each_capture_before_channel_conversion() {
     let memory = AudioMemory::default();
     let callback = callback();
     let destinations = [Some(0), Some(1), None].map(|source_channel| Destination {
-        format: AudioPcmFormat {
-            channels: 1,
-            ..FORMAT
-        },
+        format: AudioPcmFormat { channels: 1, ..FORMAT },
         source_channel,
         callback: &callback,
         memory: &memory,
@@ -40,10 +37,7 @@ fn shared_unit_selects_each_capture_before_channel_conversion() {
             512,
             FORMAT,
             [Destination {
-                format: AudioPcmFormat {
-                    channels: 1,
-                    ..FORMAT
-                },
+                format: AudioPcmFormat { channels: 1, ..FORMAT },
                 source_channel: Some(2),
                 callback: &callback,
                 memory: &memory,
@@ -64,36 +58,33 @@ fn callback() -> Input {
 fn shared_capture_admits_storage_before_allocating_and_releases_on_drop() {
     let memory = AudioMemory::default();
     let callback = callback();
-    memory
-        .set_limit(Some(AudioMemoryCategory::Streams), 0)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Streams), 0).unwrap();
     let mut bytes = 0;
-    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-        match CaptureBuffers::new(
-            4096,
-            FORMAT,
-            [Destination {
-                source_channel: None,
-                format: FORMAT,
-                callback: &callback,
-                memory: &memory,
-            }]
-            .into_iter(),
-            size_of::<CaptureBuffers>(),
-        ) {
-            Err(AudioError::MemoryBudget {
-                requested,
-                available: 0,
-                ..
-            }) => bytes = requested,
-            _ => panic!("shared storage must be admitted before allocation"),
-        }
-    });
+    let operations =
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            match CaptureBuffers::new(
+                4096,
+                FORMAT,
+                [Destination {
+                    source_channel: None,
+                    format: FORMAT,
+                    callback: &callback,
+                    memory: &memory,
+                }]
+                .into_iter(),
+                size_of::<CaptureBuffers>(),
+            ) {
+                Err(AudioError::MemoryBudget {
+                    requested,
+                    available: 0,
+                    ..
+                }) => bytes = requested,
+                _ => panic!("shared storage must be admitted before allocation"),
+            }
+        });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert!(bytes >= 4096 * 2 * 4 + size_of::<Sink>() as u64);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Streams), bytes)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Streams), bytes).unwrap();
     let buffers = CaptureBuffers::new(
         4096,
         FORMAT,
@@ -123,9 +114,7 @@ fn shared_capture_rolls_back_when_another_input_cannot_afford_conversion() {
         channels: 1,
         sample_rate: 44_100,
     };
-    second
-        .set_limit(Some(AudioMemoryCategory::Streams), 0)
-        .unwrap();
+    second.set_limit(Some(AudioMemoryCategory::Streams), 0).unwrap();
     let destinations = || {
         [
             Destination {
@@ -150,11 +139,8 @@ fn shared_capture_rolls_back_when_another_input_cannot_afford_conversion() {
     assert_eq!(first.usage(None).reserved_bytes, 0);
     assert_eq!(second.usage(None).reserved_bytes, 0);
     assert_eq!(Arc::strong_count(&callback), 1);
-    second
-        .set_limit(Some(AudioMemoryCategory::Streams), u64::MAX)
-        .unwrap();
-    let buffers =
-        CaptureBuffers::new(512, FORMAT, destinations(), size_of::<CaptureBuffers>()).unwrap();
+    second.set_limit(Some(AudioMemoryCategory::Streams), u64::MAX).unwrap();
+    let buffers = CaptureBuffers::new(512, FORMAT, destinations(), size_of::<CaptureBuffers>()).unwrap();
     assert!(first.usage(None).reserved_bytes > 4096);
     assert!(second.usage(None).reserved_bytes > 198_144);
     assert_eq!(Arc::strong_count(&callback), 3);
@@ -199,9 +185,7 @@ fn shared_capture_dispatches_without_allocating_and_changes_owner_on_rebuild() {
         for sink in &mut buffers.sinks {
             let mut callback = sink.callback.try_lock().unwrap();
             sink.adapter
-                .push(&buffers.samples, timestamp, |samples, time| {
-                    callback(samples, time)
-                });
+                .push(&buffers.samples, timestamp, |samples, time| callback(samples, time));
         }
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

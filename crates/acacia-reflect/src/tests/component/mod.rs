@@ -54,9 +54,7 @@ fn registry_register_and_get_round_trip() {
     let mut reg = ComponentRegistry::new();
     let id = reg.register::<Position>("Position");
 
-    let info = reg
-        .get(id)
-        .expect("registered component must be retrievable");
+    let info = reg.get(id).expect("registered component must be retrievable");
     assert_eq!(info.name, "Position");
     assert_eq!(info.type_id, id);
     assert_eq!(info.layout, Layout::new::<Position>());
@@ -99,14 +97,8 @@ fn component_info_no_drop_for_copy_type() {
 #[test]
 fn component_info_carries_no_byte_glue_for_owned_type() {
     let info = ComponentInfo::of::<Owned>("Owned");
-    assert!(
-        info.drop_fn.is_none(),
-        "typed components carry no byte glue"
-    );
-    assert!(
-        info.clone_fn.is_none(),
-        "typed components carry no byte glue"
-    );
+    assert!(info.drop_fn.is_none(), "typed components carry no byte glue");
+    assert!(info.clone_fn.is_none(), "typed components carry no byte glue");
 }
 
 #[test]
@@ -146,9 +138,7 @@ fn register_by_id_round_trip() {
     let layout = Layout::new::<[u8; 24]>();
     reg.register_by_id(id, layout, None, None, "ScriptSlot");
 
-    let info = reg
-        .get(id)
-        .expect("registered component must be retrievable");
+    let info = reg.get(id).expect("registered component must be retrievable");
     assert_eq!(info.name, "ScriptSlot");
     assert_eq!(info.type_id, id);
     assert_eq!(info.layout, layout);
@@ -277,10 +267,7 @@ fn add_required_by_id_populates_field() {
 
     assert_eq!(info.required_components.len(), 1);
     assert_eq!(info.required_components[0].type_id, transform_id);
-    assert_eq!(
-        info.required_components[0].removal_policy,
-        RemovalPolicy::Warn
-    );
+    assert_eq!(info.required_components[0].removal_policy, RemovalPolicy::Warn);
     assert!(info.required_components[0].default_fn.is_none());
 }
 
@@ -303,13 +290,7 @@ fn required_by_reverse_map() {
     let transform_id = reg.register::<Transform3D>("Transform3D");
     let camera_id = reg.register::<Position>("Camera");
 
-    assert!(reg.add_required_by_id(
-        camera_id,
-        transform_id,
-        "Transform3D",
-        None,
-        RemovalPolicy::Prevent,
-    ));
+    assert!(reg.add_required_by_id(camera_id, transform_id, "Transform3D", None, RemovalPolicy::Prevent,));
     reg.rebuild_required_by();
 
     assert_eq!(reg.required_by(transform_id), &[camera_id]);
@@ -323,20 +304,8 @@ fn required_by_multiple_dependents() {
     let camera_id = reg.register::<Position>("Camera");
     let light_id = reg.register::<Velocity>("Light");
 
-    assert!(reg.add_required_by_id(
-        camera_id,
-        transform_id,
-        "Transform3D",
-        None,
-        RemovalPolicy::Prevent,
-    ));
-    assert!(reg.add_required_by_id(
-        light_id,
-        transform_id,
-        "Transform3D",
-        None,
-        RemovalPolicy::Prevent,
-    ));
+    assert!(reg.add_required_by_id(camera_id, transform_id, "Transform3D", None, RemovalPolicy::Prevent,));
+    assert!(reg.add_required_by_id(light_id, transform_id, "Transform3D", None, RemovalPolicy::Prevent,));
     reg.rebuild_required_by();
 
     let dependents = reg.required_by(transform_id);
@@ -357,23 +326,14 @@ fn registry_clone_preserves_requirements() {
     let transform_id = reg.register::<Transform3D>("Transform3D");
     let camera_id = reg.register::<Position>("Camera");
 
-    assert!(reg.add_required_by_id(
-        camera_id,
-        transform_id,
-        "Transform3D",
-        None,
-        RemovalPolicy::Cascade,
-    ));
+    assert!(reg.add_required_by_id(camera_id, transform_id, "Transform3D", None, RemovalPolicy::Cascade,));
     reg.rebuild_required_by();
 
     let cloned = reg.clone();
     let info = cloned.get(camera_id).unwrap();
     assert_eq!(info.required_components.len(), 1);
     assert_eq!(info.required_components[0].type_id, transform_id);
-    assert_eq!(
-        info.required_components[0].removal_policy,
-        RemovalPolicy::Cascade
-    );
+    assert_eq!(info.required_components[0].removal_policy, RemovalPolicy::Cascade);
     assert_eq!(cloned.required_by(transform_id), &[camera_id]);
 }
 

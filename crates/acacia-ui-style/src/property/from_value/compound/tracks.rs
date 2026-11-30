@@ -80,9 +80,7 @@ impl TrackReader<'_> {
                 let max = self.breadth(range.next()?)?;
                 TrackSize::minmax(min, max)
             }
-            UiTrackKind::FitContent => Some(TrackSize::single(TrackBreadth::FitContent(length(
-                value.value,
-            )?))),
+            UiTrackKind::FitContent => Some(TrackSize::single(TrackBreadth::FitContent(length(value.value)?))),
             UiTrackKind::Repeat => None,
             _ => Some(TrackSize::single(breadth(value)?)),
         }

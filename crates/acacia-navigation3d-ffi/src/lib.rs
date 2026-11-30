@@ -2,22 +2,20 @@ mod managed;
 pub use managed::FfiNavMeshHit3D;
 mod query;
 pub use query::{
-    acacia_nav3d_find_path, acacia_nav3d_find_path_async, acacia_nav3d_is_reachable,
-    acacia_nav3d_path_handle_destroy, acacia_nav3d_path_handle_is_complete,
-    acacia_nav3d_path_handle_try_take, acacia_nav3d_raycast, acacia_nav3d_sample_position,
+    acacia_nav3d_find_path, acacia_nav3d_find_path_async, acacia_nav3d_is_reachable, acacia_nav3d_path_handle_destroy,
+    acacia_nav3d_path_handle_is_complete, acacia_nav3d_path_handle_try_take, acacia_nav3d_raycast,
+    acacia_nav3d_sample_position,
 };
 mod status;
 
 mod agent;
 pub use agent::{
-    FfiOffMeshLinkData, acacia_nav_agent3d_complete_off_mesh_link,
-    acacia_nav_agent3d_get_current_off_mesh_link, acacia_nav_agent3d_get_current_off_mesh_link_tag,
-    acacia_nav_agent3d_get_desired_velocity, acacia_nav_agent3d_get_destination,
-    acacia_nav_agent3d_get_path, acacia_nav_agent3d_get_velocity, acacia_nav_agent3d_has_path,
-    acacia_nav_agent3d_has_reached, acacia_nav_agent3d_is_on_off_mesh_link,
-    acacia_nav_agent3d_move, acacia_nav_agent3d_path_pending,
-    acacia_nav_agent3d_remaining_distance, acacia_nav_agent3d_reset_path,
-    acacia_nav_agent3d_set_destination, acacia_nav_agent3d_warp,
+    FfiOffMeshLinkData, acacia_nav_agent3d_complete_off_mesh_link, acacia_nav_agent3d_get_current_off_mesh_link,
+    acacia_nav_agent3d_get_current_off_mesh_link_tag, acacia_nav_agent3d_get_desired_velocity,
+    acacia_nav_agent3d_get_destination, acacia_nav_agent3d_get_path, acacia_nav_agent3d_get_velocity,
+    acacia_nav_agent3d_has_path, acacia_nav_agent3d_has_reached, acacia_nav_agent3d_is_on_off_mesh_link,
+    acacia_nav_agent3d_move, acacia_nav_agent3d_path_pending, acacia_nav_agent3d_remaining_distance,
+    acacia_nav_agent3d_reset_path, acacia_nav_agent3d_set_destination, acacia_nav_agent3d_warp,
 };
 
 mod component_probe;
@@ -37,9 +35,7 @@ pub use navigation_builder::{
 };
 
 mod navigation_debug;
-pub use navigation_debug::{
-    FfiNavMeshStats3D, acacia_nav3d_debug_get_stats, acacia_nav3d_debug_loaded_agent_types,
-};
+pub use navigation_debug::{FfiNavMeshStats3D, acacia_nav3d_debug_get_stats, acacia_nav3d_debug_loaded_agent_types};
 
 mod handle;
 mod registry;
@@ -67,9 +63,7 @@ pub use test_fixtures::{
 
 pub fn register() {
     struct Package;
-    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(
-        component_probe::exists,
-    );
+    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
     retain_domain_ffi_exports();
 }
 

@@ -18,9 +18,7 @@ impl ScenarioEvidenceInventoryFailure {
         if missing_observations.is_empty() && missing_negative_controls.is_empty() {
             return Err(ScenarioFailureConstructionError::EmptyEvidenceInventory);
         }
-        if !is_canonical_unique(&missing_observations)
-            || !is_canonical_unique(&missing_negative_controls)
-        {
+        if !is_canonical_unique(&missing_observations) || !is_canonical_unique(&missing_negative_controls) {
             return Err(ScenarioFailureConstructionError::NonCanonicalEvidenceInventory);
         }
         Ok(Self {

@@ -23,9 +23,7 @@ pub(super) fn sync(
     followed: &mut Option<FollowedCameraEffects>,
     follow: bool,
 ) -> bool {
-    let source = follow
-        .then(|| runtime_camera::active(world, camera))
-        .flatten();
+    let source = follow.then(|| runtime_camera::active(world, camera)).flatten();
     let (source, lens, effects) = source.map_or(
         (None, CameraLens::default(), CameraEffects::NONE),
         |(entity, camera)| (Some(entity), camera.lens, camera.effects),

@@ -1,7 +1,5 @@
 use super::super::EditorProjectError;
-use super::super::data_inspector::{
-    data_inspector_fields, data_kind_label, data_type_name_for_entry,
-};
+use super::super::data_inspector::{data_inspector_fields, data_kind_label, data_type_name_for_entry};
 use super::super::material_inspector::material_inspector_fields;
 use super::super::paths::asset_name;
 use super::lifecycle_state::{AssetLifecycleScanContext, asset_lifecycle_state};
@@ -57,29 +55,16 @@ pub(super) fn from_registry_entry(
         import_record,
     ));
     inspector_fields.extend(material_inspector_fields(project_dir, entry.path()));
-    inspector_fields.extend(data_inspector_fields(
-        project_dir,
-        entry.path(),
-        data_manifest,
-    ));
+    inspector_fields.extend(data_inspector_fields(project_dir, entry.path(), data_manifest));
     for provider in asset_kinds() {
-        inspector_fields.extend((provider.inspector_fields)(
-            project_dir,
-            entry.path(),
-            &kind,
-        ));
+        inspector_fields.extend((provider.inspector_fields)(project_dir, entry.path(), &kind));
     }
 
-    let mut asset_entry = AssetEntry::new(
-        entry.id().to_string(),
-        asset_name(&path),
-        kind,
-        path.clone(),
-    )
-    .with_labels(entry.labels().to_vec())
-    .with_lifecycle_state(lifecycle_state.clone())
-    .with_import_action_sha256(import_action_sha256)
-    .with_inspector_fields(inspector_fields);
+    let mut asset_entry = AssetEntry::new(entry.id().to_string(), asset_name(&path), kind, path.clone())
+        .with_labels(entry.labels().to_vec())
+        .with_lifecycle_state(lifecycle_state.clone())
+        .with_import_action_sha256(import_action_sha256)
+        .with_inspector_fields(inspector_fields);
     if let Some(type_name) = data_type_name {
         asset_entry = asset_entry.with_data_type_name(type_name);
     }

@@ -17,12 +17,7 @@ pub(crate) fn write_executable(path: &Path, contents: &str) {
         .spawn()
         .unwrap();
     // The handle drops at the end of the statement, closing tee's input.
-    writer
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(contents.as_bytes())
-        .unwrap();
+    writer.stdin.take().unwrap().write_all(contents.as_bytes()).unwrap();
     assert!(writer.wait().unwrap().success(), "tee {}", path.display());
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
 }

@@ -41,9 +41,7 @@ pub struct Phases {
 impl Phases {
     pub fn mean(frames: &[Frame]) -> Self {
         let count = frames.len().max(1) as f64;
-        let sum = |part: fn(&Phases) -> f64| {
-            frames.iter().map(|frame| part(&frame.phases)).sum::<f64>() / count
-        };
+        let sum = |part: fn(&Phases) -> f64| frames.iter().map(|frame| part(&frame.phases)).sum::<f64>() / count;
         Self {
             update: sum(|phases| phases.update),
             style: sum(|phases| phases.style),
@@ -117,11 +115,8 @@ impl Stats {
         };
         let count = samples.len().max(1) as f64;
         let mean = samples.iter().sum::<f64>() / count;
-        let variance = samples
-            .iter()
-            .map(|sample| (sample - mean).powi(2))
-            .sum::<f64>()
-            / (samples.len().max(2) - 1) as f64;
+        let variance =
+            samples.iter().map(|sample| (sample - mean).powi(2)).sum::<f64>() / (samples.len().max(2) - 1) as f64;
         Self {
             p50: rank(0.5),
             p90: rank(0.9),

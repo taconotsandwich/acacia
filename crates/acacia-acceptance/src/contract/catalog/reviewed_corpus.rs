@@ -7,8 +7,7 @@ use std::{
 use acacia_validation::EvidenceDigest;
 
 use super::{
-    ReviewedFeatureExecution, ScenarioCatalog, ScenarioEvidenceAuthority, ScenarioExecutionId,
-    ScenarioMetadata,
+    ReviewedFeatureExecution, ScenarioCatalog, ScenarioEvidenceAuthority, ScenarioExecutionId, ScenarioMetadata,
 };
 use crate::feature_identity::FeatureCorpusSnapshot;
 
@@ -78,11 +77,7 @@ impl ReviewedFeatureCorpus {
             .metadata
             .iter()
             .find(|metadata| metadata.scenario_id == *execution_id.scenario_id())
-            .ok_or_else(|| {
-                format!(
-                    "execution identity `{execution_id}` is absent from the reviewed feature corpus"
-                )
-            })?;
+            .ok_or_else(|| format!("execution identity `{execution_id}` is absent from the reviewed feature corpus"))?;
         if !metadata.execution_ids().contains(execution_id) {
             return Err(format!(
                 "execution identity `{execution_id}` is absent from reviewed scenario `{}`",
@@ -94,22 +89,14 @@ impl ReviewedFeatureCorpus {
             .entries
             .iter()
             .find(|entry| entry.scenario_id() == execution_id.scenario_id())
-            .ok_or_else(|| {
-                format!("execution identity `{execution_id}` is absent from the reviewed catalog")
-            })?;
+            .ok_or_else(|| format!("execution identity `{execution_id}` is absent from the reviewed catalog"))?;
         let source = self.snapshot.source(&metadata.source_path).ok_or_else(|| {
-            format!(
-                "execution identity `{execution_id}` source is absent from the reviewed snapshot"
-            )
+            format!("execution identity `{execution_id}` source is absent from the reviewed snapshot")
         })?;
         let source_path = source
             .source_path
             .strip_prefix(&self.repository_root)
-            .map_err(|_| {
-                format!(
-                    "execution identity `{execution_id}` source is outside the reviewed repository"
-                )
-            })?;
+            .map_err(|_| format!("execution identity `{execution_id}` source is outside the reviewed repository"))?;
         entry.evidence_authority(
             execution_id.clone(),
             metadata,
@@ -121,9 +108,7 @@ impl ReviewedFeatureCorpus {
 
     pub fn materialize_for_execution(&self) -> Result<ReviewedFeatureExecution, String> {
         static SEQUENCE: AtomicU64 = AtomicU64::new(0);
-        let inventory = self
-            .repository_root
-            .join("crates/acacia-acceptance/tests/features");
+        let inventory = self.repository_root.join("crates/acacia-acceptance/tests/features");
         let root = std::env::temp_dir().join(format!(
             "acacia-reviewed-features-{}-{}",
             std::process::id(),
@@ -146,19 +131,11 @@ impl ReviewedFeatureCorpus {
             })?;
             let destination = execution.path().join(relative);
             if let Some(parent) = destination.parent() {
-                fs::create_dir_all(parent).map_err(|error| {
-                    format!(
-                        "create reviewed execution directory {}: {error}",
-                        parent.display()
-                    )
-                })?;
+                fs::create_dir_all(parent)
+                    .map_err(|error| format!("create reviewed execution directory {}: {error}", parent.display()))?;
             }
-            fs::write(&destination, &source.contents).map_err(|error| {
-                format!(
-                    "write reviewed execution source {}: {error}",
-                    destination.display()
-                )
-            })?;
+            fs::write(&destination, &source.contents)
+                .map_err(|error| format!("write reviewed execution source {}: {error}", destination.display()))?;
         }
         Ok(execution)
     }

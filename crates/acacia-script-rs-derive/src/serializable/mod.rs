@@ -220,10 +220,7 @@ fn unit_enum(input: &Serializable, members: &[Member]) -> TokenStream {
     let field = field::unit_enum(ident, &names);
     let former = members.iter().flat_map(|member| {
         let current = member.ident.to_string();
-        member
-            .former_names
-            .iter()
-            .map(move |old| quote!((#old, #current)))
+        member.former_names.iter().map(move |old| quote!((#old, #current)))
     });
     quote! {
         #item

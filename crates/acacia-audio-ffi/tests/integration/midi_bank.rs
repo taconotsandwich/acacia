@@ -3,8 +3,8 @@ use std::{ptr, sync::Arc};
 use acacia_audio::{AudioClip, AudioClipData, MidiArticulation, MidiBankOptions, MidiEnvelope};
 
 use acacia_audio_ffi::ffi_types::{
-    FfiMidiArticulation, FfiMidiBankInfo, FfiMidiBankOptions, FfiMidiEnvelope, FfiMidiInstrument,
-    FfiMidiRegion, FfiMidiSampleOptions,
+    FfiMidiArticulation, FfiMidiBankInfo, FfiMidiBankOptions, FfiMidiEnvelope, FfiMidiInstrument, FfiMidiRegion,
+    FfiMidiSampleOptions,
 };
 use acacia_audio_ffi::*;
 use acacia_scripting_core::{
@@ -140,16 +140,7 @@ fn pcm_sample(pcm: &[f32]) -> Sample {
     let mut id = [0; 16];
     let (code, handle) = kept(0, |out| {
         // SAFETY: the sample slice is readable for the length passed.
-        unsafe {
-            acacia_audio_clip_buffered(
-                pcm.as_ptr(),
-                pcm.len() as u32,
-                48_000,
-                1,
-                Out::from(&mut id),
-                out,
-            )
-        }
+        unsafe { acacia_audio_clip_buffered(pcm.as_ptr(), pcm.len() as u32, 48_000, 1, Out::from(&mut id), out) }
     });
     assert_eq!(code, StatusCode::Ok);
     Sample(handle)
@@ -159,13 +150,7 @@ fn imported(bytes: &[u8]) -> (StatusCode, u64) {
     kept(99, |out| {
         // SAFETY: `bytes` is a live slice of the length passed with it.
         unsafe {
-            acacia_audio_midi_bank_from_dls(
-                independent_memory().0,
-                bytes.as_ptr(),
-                bytes.len() as u32,
-                None,
-                out,
-            )
+            acacia_audio_midi_bank_from_dls(independent_memory().0, bytes.as_ptr(), bytes.len() as u32, None, out)
         }
     })
 }
@@ -223,17 +208,13 @@ fn info(bank: u64) -> FfiMidiBankInfo {
 }
 
 fn definition(bank: u64) -> FfiMidiInstrument {
-    let (code, definition) = kept(NO_INSTRUMENT, |out| {
-        acacia_audio_midi_bank_instrument(bank, 0, out)
-    });
+    let (code, definition) = kept(NO_INSTRUMENT, |out| acacia_audio_midi_bank_instrument(bank, 0, out));
     assert_eq!(code, StatusCode::Ok);
     definition
 }
 
 fn stored_region(bank: u64) -> FfiMidiRegion {
-    let (code, region) = kept(NO_REGION, |out| {
-        acacia_audio_midi_bank_region(bank, 0, 0, out)
-    });
+    let (code, region) = kept(NO_REGION, |out| acacia_audio_midi_bank_region(bank, 0, 0, out));
     assert_eq!(code, StatusCode::Ok);
     region
 }
@@ -256,10 +237,7 @@ fn bank_sample(bank: u64, index: u32) -> Sample {
 
 fn assert_dls_unavailable(code: StatusCode, handle: u64) {
     assert_eq!((code, handle), (StatusCode::InvalidArgument, 99));
-    assert!(
-        acacia_scripting_core::error_buffer::peek_last_error()
-            .contains("DLS loading requires the wav feature")
-    );
+    assert!(acacia_scripting_core::error_buffer::peek_last_error().contains("DLS loading requires the wav feature"));
 }
 
 /// The same bank as the DLS query fixture, built without a file decoder.
@@ -321,17 +299,10 @@ fn midi_bank_dls_queries_preserve_articulation_and_independent_sample_ownership(
 
 fn assert_bank_queries(bank: Bank) {
     let info = info(bank.0);
-    assert_eq!(
-        (info.decoded_bytes, info.samples, info.instruments),
-        (16, 1, 1)
-    );
-    let (code, index) = kept(-99, |out| {
-        acacia_audio_midi_bank_find(bank.0, 130, 7, 1, out)
-    });
+    assert_eq!((info.decoded_bytes, info.samples, info.instruments), (16, 1, 1));
+    let (code, index) = kept(-99, |out| acacia_audio_midi_bank_find(bank.0, 130, 7, 1, out));
     assert_eq!((code, index), (StatusCode::Ok, 0));
-    let (code, index) = kept(-99, |out| {
-        acacia_audio_midi_bank_find(bank.0, 130, 7, 0, out)
-    });
+    let (code, index) = kept(-99, |out| acacia_audio_midi_bank_find(bank.0, 130, 7, 0, out));
     assert_eq!((code, index), (StatusCode::Ok, -1));
     let definition = definition(bank.0);
     assert_eq!(
@@ -369,11 +340,7 @@ fn assert_bank_queries(bank: Bank) {
         (0, 127, 64, 127)
     );
     assert_eq!(
-        (
-            region.key_group,
-            region.self_non_exclusive,
-            region.has_articulation
-        ),
+        (region.key_group, region.self_non_exclusive, region.has_articulation),
         (5, 1, 1)
     );
     assert_eq!(region.articulation.pan, 0.5);
@@ -396,10 +363,7 @@ fn assert_bank_queries(bank: Bank) {
     let sample = bank_sample(bank.0, 0);
     drop(bank);
     let clip = loaded_asset::<AudioClip>(sample.0).unwrap();
-    assert_eq!(
-        (clip.frames, clip.sample_rate, clip.channels),
-        (4, 48_000, 1)
-    );
+    assert_eq!((clip.frames, clip.sample_rate, clip.channels), (4, 48_000, 1));
     let AudioClipData::Buffer(pcm) = &clip.data else {
         panic!("DLS PCM");
     };
@@ -451,10 +415,7 @@ fn midi_bank_create_copies_definition_arrays_and_shares_pcm_after_source_release
     regions[0].sample_options.root_key = 99;
     names.fill(0);
     let info = info(bank.0);
-    assert_eq!(
-        (info.decoded_bytes, info.samples, info.instruments),
-        (32, 2, 2)
-    );
+    assert_eq!((info.decoded_bytes, info.samples, info.instruments), (32, 2, 2));
     let definition = definition(bank.0);
     assert_eq!(definition.program, 0);
     assert_ne!(definition.program, definitions[0].program);
@@ -463,16 +424,11 @@ fn midi_bank_create_copies_definition_arrays_and_shares_pcm_after_source_release
     assert_eq!(&out, "琴".as_bytes());
     let stored = stored_region(bank.0);
     assert_eq!(stored.sample_options.root_key, 60);
-    assert_ne!(
-        stored.sample_options.root_key,
-        regions[0].sample_options.root_key
-    );
+    assert_ne!(stored.sample_options.root_key, regions[0].sample_options.root_key);
     let sample = bank_sample(bank.0, 1);
     drop(bank);
     let returned = loaded_asset::<AudioClip>(sample.0).unwrap();
-    let (AudioClipData::Buffer(first), AudioClipData::Buffer(second)) =
-        (&original.data, &returned.data)
-    else {
+    let (AudioClipData::Buffer(first), AudioClipData::Buffer(second)) = (&original.data, &returned.data) else {
         panic!("buffered samples");
     };
     assert!(Arc::ptr_eq(first, second));

@@ -24,9 +24,7 @@ impl<'a> SavedSample<BorrowedSampleBits<'a>> {
 impl SavedSample {
     pub(in crate::runtime) fn prepare(self, expected: &Sample) -> Result<Sample, DspSnapshotError> {
         Ok(match (self, expected) {
-            (Self::Audio(values), Sample::Audio(_))
-                if values.len() == acacia_audio_core::MAX_AUDIO_CHANNELS =>
-            {
+            (Self::Audio(values), Sample::Audio(_)) if values.len() == acacia_audio_core::MAX_AUDIO_CHANNELS => {
                 Sample::Audio(std::array::from_fn(|index| f32::from_bits(values[index])))
             }
             (Self::Float(value), Sample::Float(_)) => Sample::Float(f32::from_bits(value)),

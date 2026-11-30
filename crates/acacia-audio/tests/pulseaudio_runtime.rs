@@ -67,9 +67,7 @@ fn wait_for_notices(app: &mut acacia_app::App, expected: &[AudioNotice]) {
 #[test]
 #[ignore = "requires the isolated PulseAudio fixture"]
 fn acacia_server_moves_report_effective_routes_without_restarting_duplex() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     control(json!({"action": "create_sink", "name": "acacia_second", "rate": 44100}));
     let (mut app, mut capture, monitor) = backend_signal::duplex(
         AudioBackend::PulseAudio,
@@ -78,12 +76,7 @@ fn acacia_server_moves_report_effective_routes_without_restarting_duplex() {
     );
     backend_signal::read_signal(&mut app, &mut capture);
     buffering::assert_duplex(&app, &capture);
-    for name in [
-        "acacia_second",
-        "acacia_sink",
-        "acacia_second",
-        "acacia_sink",
-    ] {
+    for name in ["acacia_second", "acacia_sink", "acacia_second", "acacia_sink"] {
         let before = app.world.resource::<AudioClock>().0.current_samples();
         let position = monitor.played_seconds();
         control(json!({"action": "move", "name": name}));
@@ -111,9 +104,7 @@ fn acacia_server_moves_report_effective_routes_without_restarting_duplex() {
 #[test]
 #[ignore = "requires the isolated PulseAudio fixture"]
 fn acacia_duplex_preserves_stereo_and_releases_streams() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     for _ in 0..3 {
         let (mut app, mut capture, monitor) = backend_signal::duplex(
             AudioBackend::PulseAudio,
@@ -144,9 +135,7 @@ fn acacia_duplex_preserves_stereo_and_releases_streams() {
 #[test]
 #[ignore = "requires the isolated PulseAudio fixture"]
 fn acacia_duplex_recovers_after_server_restart_without_restarting_the_voice() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let (mut app, mut capture, monitor) = backend_signal::duplex(
         AudioBackend::PulseAudio,
         "pulseaudio:acacia_sink",
@@ -193,9 +182,7 @@ fn acacia_duplex_recovers_after_server_restart_without_restarting_the_voice() {
 #[test]
 #[ignore = "requires the isolated PulseAudio fixture"]
 fn stopped_server_invalidates_retained_stream_queries() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let host = cpal::host_from_id(cpal::HostId::PulseAudio).unwrap();
     let config = cpal::StreamConfig {
         channels: 2,
@@ -246,10 +233,7 @@ fn stopped_server_invalidates_retained_stream_queries() {
         output.buffer_size().is_err(),
         "dead output still reports its old buffer"
     );
-    assert!(
-        input.buffer_size().is_err(),
-        "dead input still reports its old buffer"
-    );
+    assert!(input.buffer_size().is_err(), "dead input still reports its old buffer");
     assert!(output.play().is_err());
     assert!(input.play().is_err());
     drop(input);
@@ -261,9 +245,7 @@ fn stopped_server_invalidates_retained_stream_queries() {
 #[test]
 #[ignore = "requires the isolated PulseAudio fixture"]
 fn multiple_streams_on_one_client_keep_independent_routes() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     control(json!({"action": "create_sink", "name": "acacia_routed", "rate": 44100}));
     let host = cpal::host_from_id(cpal::HostId::PulseAudio).unwrap();
     let config = cpal::StreamConfig {
@@ -360,9 +342,7 @@ fn multiple_streams_on_one_client_keep_independent_routes() {
 #[test]
 #[ignore = "requires the isolated PulseAudio fixture"]
 fn removed_devices_release_stream_callbacks_and_workers() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     control(json!({"action": "create_sink", "name": "acacia_removed"}));
     control(json!({"action": "remove_sink", "name": "acacia_sink"}));
     let host = cpal::host_from_id(cpal::HostId::PulseAudio).unwrap();
@@ -450,9 +430,7 @@ fn removed_devices_release_stream_callbacks_and_workers() {
 #[test]
 #[ignore = "requires the isolated PulseAudio fixture"]
 fn acacia_removed_sink_moves_duplex_to_the_remaining_default() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     control(json!({"action": "create_sink", "name": "acacia_auto_move"}));
     let (mut app, mut capture, monitor) = backend_signal::duplex(
         AudioBackend::PulseAudio,
@@ -467,17 +445,10 @@ fn acacia_removed_sink_moves_duplex_to_the_remaining_default() {
     backend_signal::read_signal(&mut app, &mut capture);
     buffering::assert_duplex(&app, &capture);
     assert_eq!(
-        app.world
-            .resource::<AudioState>()
-            .output_format()
-            .unwrap()
-            .device_id,
+        app.world.resource::<AudioState>().output_format().unwrap().device_id,
         "pulseaudio:acacia_sink"
     );
-    assert_eq!(
-        capture.format().unwrap().device_id,
-        "pulseaudio:acacia_sink.monitor"
-    );
+    assert_eq!(capture.format().unwrap().device_id, "pulseaudio:acacia_sink.monitor");
     assert!(capture.error().is_none());
     assert!(app.world.resource::<AudioClock>().0.current_samples() > before);
     assert_eq!(monitor.read().state, PlaybackState::Playing);
@@ -490,9 +461,7 @@ fn acacia_removed_sink_moves_duplex_to_the_remaining_default() {
 #[ignore = "requires the isolated PulseAudio fixture"]
 fn acacia_last_sink_loss_reports_input_loss_and_reopens_replacement() {
     use acacia_audio::{AudioInput, AudioInputOptions};
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     control(json!({"action": "create_sink", "name": "acacia_last"}));
     control(json!({"action": "remove_sink", "name": "acacia_sink"}));
     let (mut app, mut capture, monitor) = backend_signal::duplex(
@@ -511,9 +480,7 @@ fn acacia_last_sink_loss_reports_input_loss_and_reopens_replacement() {
         &mut app,
         &[
             AudioNotice::OutputDeviceFailed,
-            AudioNotice::InputDeviceLost {
-                session: capture.id(),
-            },
+            AudioNotice::InputDeviceLost { session: capture.id() },
         ],
     );
     assert!(capture.error().is_some());
@@ -522,10 +489,7 @@ fn acacia_last_sink_loss_reports_input_loss_and_reopens_replacement() {
     control(json!({"action": "create_sink", "name": "acacia_last"}));
     app.world
         .resource_mut::<AudioState>()
-        .switch_output_device(
-            Some("pulseaudio:acacia_last"),
-            Some(AudioBackend::PulseAudio),
-        )
+        .switch_output_device(Some("pulseaudio:acacia_last"), Some(AudioBackend::PulseAudio))
         .unwrap();
     wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);
     let mut capture = app

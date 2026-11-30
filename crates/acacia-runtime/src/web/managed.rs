@@ -14,8 +14,7 @@ unsafe extern "C" {
     fn js_managed_dispatch_packet(packet_ptr: u32, packet_len: u32) -> u32;
 
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedPlayEnter)]
-    fn js_managed_play_enter(buf_ptr: u32, buf_len: i32, out_buf_ptr: u32, out_buf_len: u32)
-    -> i32;
+    fn js_managed_play_enter(buf_ptr: u32, buf_len: i32, out_buf_ptr: u32, out_buf_len: u32) -> i32;
 
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedPlayBeginGeneration)]
     fn js_managed_play_begin_generation() -> i32;
@@ -42,12 +41,7 @@ unsafe extern "C" {
     fn js_managed_data_evict(asset_id_ptr: u32, asset_id_len: i32) -> i32;
 
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedDataReload)]
-    fn js_managed_data_reload(
-        asset_id_ptr: u32,
-        asset_id_len: i32,
-        payload_ptr: u32,
-        payload_len: i32,
-    ) -> i32;
+    fn js_managed_data_reload(asset_id_ptr: u32, asset_id_len: i32, payload_ptr: u32, payload_len: i32) -> i32;
 }
 
 pub(super) fn install_web_script_metadata(
@@ -55,11 +49,8 @@ pub(super) fn install_web_script_metadata(
     field_map: &[u8],
     behavior_manifest: &[u8],
 ) -> Result<(), RuntimeError> {
-    let resource =
-        acacia_script_fields::field_map::parse_named_field_map(field_map, behavior_manifest)
-            .map_err(|err| {
-                RuntimeError::Web(format!("failed to parse paired script metadata: {err}"))
-            })?;
+    let resource = acacia_script_fields::field_map::parse_named_field_map(field_map, behavior_manifest)
+        .map_err(|err| RuntimeError::Web(format!("failed to parse paired script metadata: {err}")))?;
     let mut reference_fields = app
         .world
         .get_resource::<acacia_script_fields::ScriptReferenceFieldRegistry>()
@@ -73,11 +64,7 @@ pub(super) fn install_web_script_metadata(
             .as_deref(),
         &resource,
     )
-    .map_err(|error| {
-        RuntimeError::Web(format!(
-            "failed to install paired script reference metadata: {error}"
-        ))
-    })?;
+    .map_err(|error| RuntimeError::Web(format!("failed to install paired script reference metadata: {error}")))?;
     app.world.insert_resource(reference_fields);
     app.world.insert_resource(resource);
     Ok(())
@@ -105,14 +92,11 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
         .insert_resource(crate::managed_scripts::ManagedWebRuntimeResource);
 
     let loaded = acacia_script_cs::ffi::world_ptr::enter_world(&mut app.world, |scope| {
-        crate::managed_scripts::activate_managed_play_generation(scope).map_err(|error| {
-            format!("failed to activate browser managed play generation: {error}")
-        })?;
+        crate::managed_scripts::activate_managed_play_generation(scope)
+            .map_err(|error| format!("failed to activate browser managed play generation: {error}"))?;
         let status = js_managed_init();
         if status != 0 {
-            return Err(format!(
-                "browser managed script bootstrap failed with status {status}"
-            ));
+            return Err(format!("browser managed script bootstrap failed with status {status}"));
         }
         scope.with_mut(|world| {
             world.insert_resource(acacia_script_cs::dispatch::ScriptDispatcher {
@@ -151,8 +135,7 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
                 .remove_resource::<crate::managed_scripts::ManagedWebRuntimeResource>();
             crate::managed_scripts::cancel_managed_play_session_start(&mut app.world, owner);
             Err(RuntimeError::Web(
-                "failed to enter world pointer while initializing browser managed scripts"
-                    .to_string(),
+                "failed to enter world pointer while initializing browser managed scripts".to_string(),
             ))
         }
     }
@@ -168,12 +151,7 @@ unsafe extern "C" fn web_managed_play_enter(
     out_buf_ptr: *mut *mut u8,
     out_buf_len: *mut i32,
 ) -> i32 {
-    js_managed_play_enter(
-        buf_ptr as u32,
-        buf_len,
-        out_buf_ptr as u32,
-        out_buf_len as u32,
-    )
+    js_managed_play_enter(buf_ptr as u32, buf_len, out_buf_ptr as u32, out_buf_len as u32)
 }
 
 extern "C" fn web_managed_play_exit() -> i32 {
@@ -218,10 +196,5 @@ unsafe extern "C" fn web_managed_data_reload(
     payload_ptr: *const u8,
     payload_len: i32,
 ) -> i32 {
-    js_managed_data_reload(
-        asset_id_ptr as u32,
-        asset_id_len,
-        payload_ptr as u32,
-        payload_len,
-    )
+    js_managed_data_reload(asset_id_ptr as u32, asset_id_len, payload_ptr as u32, payload_len)
 }

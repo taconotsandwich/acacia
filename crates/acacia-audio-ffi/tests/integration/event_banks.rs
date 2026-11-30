@@ -21,18 +21,16 @@ fn bank_asset_ffi_retains_original_event_identity_and_rejects_the_wrong_type() {
     let (mut world, _) = audio_world();
     let output = enter_world(&mut world, |_| {
         let definition = asset();
-        let original =
-            acacia_scripting_core::assets::typed_asset_handle::<AudioEventDefinition>(definition)
-                .unwrap()
-                .id();
+        let original = acacia_scripting_core::assets::typed_asset_handle::<AudioEventDefinition>(definition)
+            .unwrap()
+            .id();
         let bank = written(|out| {
             // SAFETY: the name is readable for 11 bytes.
             unsafe { acacia_audio_bank_create(b"definitions".as_ptr(), 11, out) }
         })
         .unwrap();
         // SAFETY: the name is readable for 5 bytes.
-        let inserted =
-            unsafe { acacia_audio_bank_insert_asset(bank, b"event".as_ptr(), 5, definition) };
+        let inserted = unsafe { acacia_audio_bank_insert_asset(bank, b"event".as_ptr(), 5, definition) };
         assert_eq!(inserted, StatusCode::Ok);
         release_asset_handle(definition).unwrap();
         let kind = kept(255, |out| {
@@ -43,21 +41,11 @@ fn bank_asset_ffi_retains_original_event_identity_and_rejects_the_wrong_type() {
         let get = |kind: u8, identity: &mut [u8; 16], output: &mut u64| {
             // SAFETY: the name is readable for 5 bytes.
             unsafe {
-                acacia_audio_bank_get_asset(
-                    bank,
-                    b"event".as_ptr(),
-                    5,
-                    kind,
-                    Out::from(identity),
-                    Out::from(output),
-                )
+                acacia_audio_bank_get_asset(bank, b"event".as_ptr(), 5, kind, Out::from(identity), Out::from(output))
             }
         };
         let (mut identity, mut output) = ([99; 16], 777);
-        assert_eq!(
-            get(0, &mut identity, &mut output),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(get(0, &mut identity, &mut output), StatusCode::InvalidArgument);
         assert_eq!((identity, output), ([99; 16], 777));
         assert_eq!(get(1, &mut identity, &mut output), StatusCode::Ok);
         assert_eq!(identity, *original.uuid().as_bytes());
@@ -104,22 +92,15 @@ fn event_abi_retains_bank_after_caller_release_until_rendered_completion() {
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(value.residency_leases, 1);
         assert_eq!(acacia_audio_bank_unload(bank), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_event_start(second, 0, 1),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_audio_event_get_state(second),
-            EventState::Created as u8
-        );
+        assert_eq!(acacia_audio_event_start(second, 0, 1), StatusCode::InvalidArgument);
+        assert_eq!(acacia_audio_event_get_state(second), EventState::Created as u8);
         assert_eq!(acacia_audio_event_release(second), StatusCode::Ok);
         assert_eq!(acacia_audio_event_release(first), StatusCode::Ok);
         let (status, value) = info(bank);
         assert_eq!(status, StatusCode::Ok);
         assert_eq!((value.residency_leases, value.unloading), (1, 1));
         scope.with_mut(tick);
-        let mut engine =
-            acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioConfig::default());
+        let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioConfig::default());
         for command in receiver.try_iter() {
             engine.apply_command(command).unwrap();
         }
@@ -130,19 +111,6 @@ fn event_abi_retains_bank_after_caller_release_until_rendered_completion() {
         first
     })
     .expect("no world is bound");
-    assert!(
-        world
-            .resource::<AudioEvents>()
-            .instance(AudioEventId(first))
-            .is_none()
-    );
-    assert_eq!(
-        world
-            .resource::<AudioState>()
-            .banks()
-            .memory()
-            .samples()
-            .pcm_bytes,
-        0
-    );
+    assert!(world.resource::<AudioEvents>().instance(AudioEventId(first)).is_none());
+    assert_eq!(world.resource::<AudioState>().banks().memory().samples().pcm_bytes, 0);
 }

@@ -33,10 +33,7 @@ impl DeviceLease {
         canceled: &Arc<AtomicBool>,
         deadline: Instant,
     ) -> Result<(Self, TcpStream), String> {
-        let bundle = image
-            .bundle_id
-            .clone()
-            .ok_or("device test image has no bundle ID")?;
+        let bundle = image.bundle_id.clone().ok_or("device test image has no bundle ID")?;
         if !bundle.ends_with(".acaciatests") {
             return Err("device worker must use a dedicated test bundle ID".into());
         }
@@ -57,20 +54,12 @@ impl DeviceLease {
             let port = match image.target {
                 TestTarget::Android => {
                     let mut install = lease.command();
-                    install
-                        .args(["install", "-r", "--no-streaming"])
-                        .arg(&image.artifact);
+                    install.args(["install", "-r", "--no-streaming"]).arg(&image.artifact);
                     lease.install_requested = true;
                     run(&mut install, canceled, deadline)?;
                     if grant_microphone {
                         let mut grant = lease.command();
-                        grant.args([
-                            "shell",
-                            "pm",
-                            "grant",
-                            &lease.bundle,
-                            "android.permission.RECORD_AUDIO",
-                        ]);
+                        grant.args(["shell", "pm", "grant", &lease.bundle, "android.permission.RECORD_AUDIO"]);
                         run(&mut grant, canceled, deadline)?;
                     }
                     let mut stop = lease.command();
@@ -108,11 +97,9 @@ impl DeviceLease {
                     let mut state = Command::new("xcrun");
                     state.args(["simctl", "list", "devices", "available", "--json"]);
                     let devices: serde_json::Value =
-                        serde_json::from_str(&run(&mut state, canceled, deadline)?)
-                            .map_err(error)?;
+                        serde_json::from_str(&run(&mut state, canceled, deadline)?).map_err(error)?;
                     let booted = simulator_entries(&devices).into_iter().any(|entry| {
-                        entry["udid"].as_str() == Some(&lease.device)
-                            && entry["state"].as_str() == Some("Booted")
+                        entry["udid"].as_str() == Some(&lease.device) && entry["state"].as_str() == Some("Booted")
                     });
                     if !booted {
                         let mut boot = Command::new("xcrun");
@@ -124,31 +111,17 @@ impl DeviceLease {
                         run(&mut ready, canceled, deadline)?;
                     }
                     let mut install = lease.command();
-                    install
-                        .arg("install")
-                        .arg(&lease.device)
-                        .arg(&image.artifact);
+                    install.arg("install").arg(&lease.device).arg(&image.artifact);
                     lease.install_requested = true;
                     run(&mut install, canceled, deadline)?;
                     if grant_microphone {
                         let mut grant = lease.command();
-                        grant.args([
-                            "privacy",
-                            &lease.device,
-                            "grant",
-                            "microphone",
-                            &lease.bundle,
-                        ]);
+                        grant.args(["privacy", &lease.device, "grant", "microphone", &lease.bundle]);
                         run(&mut grant, canceled, deadline)?;
                     }
                     let mut launch = lease.command();
                     launch.env("SIMCTL_CHILD_ACACIA_TEST_PORT", port.to_string());
-                    launch.args([
-                        "launch",
-                        "--terminate-running-process",
-                        &lease.device,
-                        &lease.bundle,
-                    ]);
+                    launch.args(["launch", "--terminate-running-process", &lease.device, &lease.bundle]);
                     run(&mut launch, canceled, deadline)?;
                     port
                 }
@@ -217,8 +190,7 @@ fn select(
     } else {
         let mut command = Command::new("xcrun");
         command.args(["simctl", "list", "devices", "available", "--json"]);
-        let data: serde_json::Value =
-            serde_json::from_str(&run(&mut command, canceled, deadline)?).map_err(error)?;
+        let data: serde_json::Value = serde_json::from_str(&run(&mut command, canceled, deadline)?).map_err(error)?;
         let entries = simulator_entries(&data);
         let booted = entries
             .iter()
@@ -262,17 +234,10 @@ fn simulator_entries(data: &serde_json::Value) -> Vec<&serde_json::Value> {
         .collect()
 }
 
-fn run(
-    command: &mut Command,
-    canceled: &Arc<AtomicBool>,
-    deadline: Instant,
-) -> Result<String, String> {
-    let output = acacia_process_supervisor::run_captured(
-        command,
-        "device test operation",
-        Some(deadline),
-        &|| canceled.load(Ordering::Acquire),
-    )
+fn run(command: &mut Command, canceled: &Arc<AtomicBool>, deadline: Instant) -> Result<String, String> {
+    let output = acacia_process_supervisor::run_captured(command, "device test operation", Some(deadline), &|| {
+        canceled.load(Ordering::Acquire)
+    })
     .map_err(error)?;
     if !output.status.success() {
         return Err(format!(

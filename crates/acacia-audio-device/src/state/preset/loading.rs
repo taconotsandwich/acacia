@@ -51,10 +51,7 @@ impl PresetLoad {
         memory: &AudioMemory,
     ) -> Result<Self, AudioError> {
         let assets = PendingAssets::new(preset, banks, memory)?;
-        let storage = memory.reserve(
-            AudioMemoryCategory::Dsp,
-            size_of::<Mutex<PendingPreset>>() as u64,
-        )?;
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Mutex<PendingPreset>>() as u64)?;
         let pending = PendingPreset {
             application,
             assets,
@@ -74,8 +71,7 @@ impl PresetLoad {
     fn fail(&mut self, error: &AudioError, memory: &AudioMemory) {
         self.pending = None;
         self.storage = None;
-        (self.state, self.error_storage) =
-            acacia_audio_mixer_control::preset::assets::failure(error, memory);
+        (self.state, self.error_storage) = acacia_audio_mixer_control::preset::assets::failure(error, memory);
     }
 }
 
@@ -90,9 +86,7 @@ impl PendingPreset {
 
 impl AudioState {
     pub fn preset_load_state(&self, voice: VoiceId) -> Option<&EffectLoadState> {
-        self.tracked_voices
-            .get(&voice)
-            .map(|voice| &voice.preset_load.state)
+        self.tracked_voices.get(&voice).map(|voice| &voice.preset_load.state)
     }
 
     pub(in crate::state) fn update_voice_presets(
@@ -106,9 +100,7 @@ impl AudioState {
         let memory = self.memory();
         let sender = self.command_sink();
         for (&voice, tracked) in self.tracked_voices.iter_mut() {
-            if tracked.preset_load.initial
-                && matches!(tracked.preset_load.state, EffectLoadState::Failed(_))
-            {
+            if tracked.preset_load.initial && matches!(tracked.preset_load.state, EffectLoadState::Failed(_)) {
                 if tracked.monitor.read().state.is_terminal()
                     || sender
                         .try_send(acacia_audio_mixer::command::AudioCommand::StopVoice {
@@ -152,8 +144,7 @@ impl AudioState {
             match result {
                 Ok(true) => {
                     tracked.preset_load = PresetLoad::default();
-                    self.pending_voice_impulses
-                        .retain(|(id, _), _| *id != voice.0);
+                    self.pending_voice_impulses.retain(|(id, _), _| *id != voice.0);
                 }
                 Ok(false) | Err(AudioError::CommandQueueFull) => {
                     tracked.preset_load.pending = Some(pending);
@@ -168,11 +159,7 @@ impl AudioState {
 }
 
 fn generations(tracked: &TrackedVoice) -> [Option<u64>; MAX_EFFECTS] {
-    std::array::from_fn(|slot| {
-        tracked.effects[slot]
-            .as_ref()
-            .map(|effect| effect.generation)
-    })
+    std::array::from_fn(|slot| tracked.effects[slot].as_ref().map(|effect| effect.generation))
 }
 fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {

@@ -74,12 +74,15 @@ fn sample_effect() -> ParticleEffect {
         ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -9.81, 0.0))),
         ModifierDesc::ForceOverLifetime(force),
         ModifierDesc::LinearDrag(DragModifier::new(0.5)),
-        ModifierDesc::SizeOverLifetime(SizeModifier::new(ParticleValue::curve(Curve::from_pairs(
-            [(0.0, 0.1f32), (0.3, 0.5), (1.0, 0.2)],
-        )))),
-        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(
-            Gradient::from_pairs([(0.0, Vec4::ONE), (1.0, Vec4::new(1.0, 1.0, 1.0, 0.0))]),
-        ))),
+        ModifierDesc::SizeOverLifetime(SizeModifier::new(ParticleValue::curve(Curve::from_pairs([
+            (0.0, 0.1f32),
+            (0.3, 0.5),
+            (1.0, 0.2),
+        ])))),
+        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(Gradient::from_pairs([
+            (0.0, Vec4::ONE),
+            (1.0, Vec4::new(1.0, 1.0, 1.0, 0.0)),
+        ])))),
         ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(UVec2::new(4, 4))),
     ];
     effect.render.mode = RenderMode::Trail;
@@ -100,11 +103,7 @@ fn sample_effect() -> ParticleEffect {
     });
     effect.culling.simulate_off_screen = false;
     effect.sub_emitters = vec![
-        SubEmitterDesc::new(
-            SubEmitterEventDesc::Collision,
-            AssetRef::new(AssetId::new()),
-            4,
-        ),
+        SubEmitterDesc::new(SubEmitterEventDesc::Collision, AssetRef::new(AssetId::new()), 4),
         SubEmitterDesc::new(SubEmitterEventDesc::Death, AssetRef::new(AssetId::new()), 1),
     ];
     effect
@@ -153,15 +152,10 @@ fn a_full_effect_round_trips_through_toml_json_and_binary() {
     let parsed: ParticleEffect = serde_json::from_str(&json).expect("deserialize from JSON");
     assert_eq!(parsed, effect);
 
-    let bytes = acacia_binary::binary_value::encode(
-        &acacia_binary::to_value(&effect).expect("effect encodes"),
-    )
-    .unwrap();
+    let bytes =
+        acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).expect("effect encodes")).unwrap();
     let value = acacia_binary::binary_value::decode(&bytes).expect("binary decodes");
-    assert_eq!(
-        ParticleEffect::try_from(value).expect("binary effect"),
-        effect
-    );
+    assert_eq!(ParticleEffect::try_from(value).expect("binary effect"), effect);
 }
 
 #[test]

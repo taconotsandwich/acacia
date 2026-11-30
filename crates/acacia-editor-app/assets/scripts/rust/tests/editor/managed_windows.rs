@@ -39,14 +39,7 @@ enum Backend {
 
 /// An editor on a project whose editor plugin registers the palette
 /// window, with the plugin's extensions loaded.
-fn palette_editor(
-    backend: Backend,
-) -> (
-    [tempfile::TempDir; 2],
-    App,
-    SessionThread,
-    acacia_core::Entity,
-) {
+fn palette_editor(backend: Backend) -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core::Entity) {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -72,11 +65,7 @@ fn palette_editor(
     let mut editor = EditorState::default();
     editor.set_project("Palette", project.path().display().to_string(), "Loaded");
     for (asset, data_type) in [(SWATCH_ASSET, "PaletteSwatch"), (OTHER_ASSET, "OtherData")] {
-        std::fs::write(
-            project.path().join(asset),
-            format!("type = \"{data_type}\"\n"),
-        )
-        .unwrap();
+        std::fs::write(project.path().join(asset), format!("type = \"{data_type}\"\n")).unwrap();
         acacia_editor::project::register_project_asset(&imports, &mut editor, asset).unwrap();
     }
     imports.shutdown().unwrap();
@@ -103,8 +92,8 @@ fn palette_editor(
             .unwrap();
             acacia_project::cargo_workspace::write_default(project.path(), &["editor"]).unwrap();
             let manifest = project.path().join("acacia.toml");
-            let contents = std::fs::read_to_string(&manifest).unwrap()
-                + "\n[editor_plugins]\npalette = { path = \"editor\" }\n";
+            let contents =
+                std::fs::read_to_string(&manifest).unwrap() + "\n[editor_plugins]\npalette = { path = \"editor\" }\n";
             std::fs::write(manifest, contents).unwrap();
             acacia_editor::project::run_build_scripts_blocking(
                 &acacia_editor::project::BuildScriptsParams {
@@ -157,12 +146,7 @@ fn show_palette(app: &mut App, thread: &SessionThread) -> [f32; 4] {
         .with_services(|services| EditorDeclarationSnapshot::from_services(services))
         .unwrap();
     app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
-    let frame = app
-        .world
-        .resource_mut::<EditorDock>()
-        .frames
-        .get_mut(&0)
-        .unwrap();
+    let frame = app.world.resource_mut::<EditorDock>().frames.get_mut(&0).unwrap();
     let leaf = frame
         .leaves
         .iter_mut()
@@ -213,17 +197,12 @@ fn window_document_in_the_same_frame(backend: Backend) {
     let (canvas, status, center) = {
         let store = app.world.resource::<UiDocumentStore>();
         let shell = store.get(entity).unwrap();
-        let area = acacia_ui_mount::presentation_element_rect(
-            &app.world,
-            shell,
-            shell.element_handle("dock-area").unwrap(),
-        )
-        .unwrap();
+        let area =
+            acacia_ui_mount::presentation_element_rect(&app.world, shell, shell.element_handle("dock-area").unwrap())
+                .unwrap();
         let (canvas, document) = store
             .iter()
-            .find(|(canvas, document)| {
-                **canvas != entity && document.element_handle("palette-apply").is_some()
-            })
+            .find(|(canvas, document)| **canvas != entity && document.element_handle("palette-apply").is_some())
             .unwrap_or_else(|| panic!("no canvas presents {PALETTE_DOCUMENT} in its panel"));
         let apply = document.element_handle("palette-apply").unwrap();
         let status = document.element_handle("palette-status").unwrap();
@@ -231,8 +210,7 @@ fn window_document_in_the_same_frame(backend: Backend) {
             acacia_ui_mount::presentation_text(document, status).as_deref(),
             Ok("idle")
         );
-        let bounds =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, apply).unwrap();
+        let bounds = acacia_ui_mount::presentation_element_rect(&app.world, document, apply).unwrap();
         let (left, top) = (area.x + panel[0], area.y + panel[1]);
         assert!(
             bounds.x >= left
@@ -258,10 +236,7 @@ fn window_document_in_the_same_frame(backend: Backend) {
         .handle()
         .with_services(|services| services.extension_window_content(PALETTE).unwrap().repaints)
         .unwrap();
-    assert_eq!(
-        focused_repaints, 1,
-        "the dock pointer focus ran OnFocus once"
-    );
+    assert_eq!(focused_repaints, 1, "the dock pointer focus ran OnFocus once");
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();
@@ -274,10 +249,7 @@ fn window_document_in_the_same_frame(backend: Backend) {
     thread
         .handle()
         .with_services(|services| {
-            services
-                .dock()
-                .borrow_mut()
-                .open_or_select_panel("viewport");
+            services.dock().borrow_mut().open_or_select_panel("viewport");
             services.sync_extension_windows();
         })
         .unwrap();
@@ -294,18 +266,13 @@ fn window_document_in_the_same_frame(backend: Backend) {
     run_until_idle(&mut app);
     open_palette(&mut app, &thread);
     assert_eq!(
-        acacia_ui_mount::presentation_text(
-            app.world.resource::<UiDocumentStore>().get(canvas).unwrap(),
-            status
-        )
-        .as_deref(),
+        acacia_ui_mount::presentation_text(app.world.resource::<UiDocumentStore>().get(canvas).unwrap(), status)
+            .as_deref(),
         Ok("applied"),
         "hiding a tab keeps its retained document"
     );
 
-    let assembly = dirs[1]
-        .path()
-        .join("bin/Debug/net10.0/acacia_editor_host_fixture.dll");
+    let assembly = dirs[1].path().join("bin/Debug/net10.0/acacia_editor_host_fixture.dll");
     let declarations = thread
         .handle()
         .with_services(move |services| {
@@ -326,16 +293,9 @@ fn window_document_in_the_same_frame(backend: Backend) {
         .iter()
         .find(|(_, document)| document.element_handle("palette-status").is_some())
         .unwrap();
-    assert_ne!(
-        *reloaded_canvas, canvas,
-        "new window instances own new canvases"
-    );
+    assert_ne!(*reloaded_canvas, canvas, "new window instances own new canvases");
     assert_eq!(
-        acacia_ui_mount::presentation_text(
-            reloaded,
-            reloaded.element_handle("palette-status").unwrap()
-        )
-        .as_deref(),
+        acacia_ui_mount::presentation_text(reloaded, reloaded.element_handle("palette-status").unwrap()).as_deref(),
         Ok("idle")
     );
     let new = acacia_ui_mount::presentation_element_rect(
@@ -344,10 +304,7 @@ fn window_document_in_the_same_frame(backend: Backend) {
         reloaded.element_handle("palette-new").unwrap(),
     )
     .unwrap();
-    let center = [
-        new.x + new.width.get() / 2.0,
-        new.y + new.height.get() / 2.0,
-    ];
+    let center = [new.x + new.width.get() / 2.0, new.y + new.height.get() / 2.0];
     let reloaded_canvas = *reloaded_canvas;
     let reloaded_status = reloaded.element_handle("palette-status").unwrap();
     let apply = acacia_ui_mount::presentation_element_rect(
@@ -356,20 +313,14 @@ fn window_document_in_the_same_frame(backend: Backend) {
         reloaded.element_handle("palette-apply").unwrap(),
     )
     .unwrap();
-    let apply_center = [
-        apply.x + apply.width.get() / 2.0,
-        apply.y + apply.height.get() / 2.0,
-    ];
+    let apply_center = [apply.x + apply.width.get() / 2.0, apply.y + apply.height.get() / 2.0];
     drop(store);
     if matches!(backend, Backend::Rust) {
         pointer_frame(&mut app, apply_center, true);
         pointer_frame(&mut app, apply_center, false);
         assert_eq!(
             acacia_ui_mount::presentation_text(
-                app.world
-                    .resource::<UiDocumentStore>()
-                    .get(reloaded_canvas)
-                    .unwrap(),
+                app.world.resource::<UiDocumentStore>().get(reloaded_canvas).unwrap(),
                 reloaded_status
             )
             .as_deref(),
@@ -483,10 +434,7 @@ fn window_opens_the_asset_it_declares(backend: Backend) {
 
     open_from_asset_menu(&mut app, entity, &swatch);
     let answered = window(&thread);
-    assert_eq!(
-        answered.instance, opened.instance,
-        "the open window answers"
-    );
+    assert_eq!(answered.instance, opened.instance, "the open window answers");
     assert_eq!(answered.repaints, 2);
     assert_eq!(status(&app), format!("{swatch} {SWATCH_ASSET}"));
     app.shutdown().unwrap();

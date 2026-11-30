@@ -154,10 +154,7 @@ fn run(
         .map_err(|e| VideoError::Decode(format!("open output (transcode): {e}")))?;
     // Matroska carries codec configuration in its own headers rather than in
     // the packets, so the encoders have to be told to emit it out of band.
-    let global_header = muxer
-        .format()
-        .flags()
-        .contains(ff::format::flag::Flags::GLOBAL_HEADER);
+    let global_header = muxer.format().flags().contains(ff::format::flag::Flags::GLOBAL_HEADER);
 
     let mut plan = VideoPlan::new(&input, &mut muxer, options, global_header)?;
     let mut audio = if options.keep_audio {
@@ -209,22 +206,14 @@ fn run(
         if stream.index() == video.input_index() {
             let frames_before_packet = video.frames();
             video.push(&packet, &mut muxer)?;
-            report_frames(
-                &mut options.frame_progress,
-                frames_before_packet,
-                video.frames(),
-            );
+            report_frames(&mut options.frame_progress, frames_before_packet, video.frames());
         }
     }
     crate::check_deadline(options.deadline, options.interrupt)?;
 
     let frames_before_finish = video.frames();
     video.finish(&mut muxer)?;
-    report_frames(
-        &mut options.frame_progress,
-        frames_before_finish,
-        video.frames(),
-    );
+    report_frames(&mut options.frame_progress, frames_before_finish, video.frames());
     crate::check_deadline(options.deadline, options.interrupt)?;
     muxer
         .write_trailer()

@@ -16,9 +16,7 @@ pub(super) fn validate_overrides(parameters: &BTreeMap<String, f32>) -> Result<(
             .iter()
             .any(|(name, value)| name.is_empty() || !value.is_finite())
     {
-        return Err(invalid(
-            "event overrides require at most 64 named finite values",
-        ));
+        return Err(invalid("event overrides require at most 64 named finite values"));
     }
     Ok(())
 }
@@ -50,15 +48,10 @@ impl AudioEventDefinition {
         let mut started = self.clone();
         started.effects.clear();
         started.timeline.transitions.clear();
-        started
-            .timeline
-            .actions
-            .retain(|action| starts(&action.command));
+        started.timeline.actions.retain(|action| starts(&action.command));
         match &mut started.instrument {
             Instrument::Command { command } if !starts(command) => {
-                started.instrument = Instrument::Programmer {
-                    name: String::new(),
-                };
+                started.instrument = Instrument::Programmer { name: String::new() };
             }
             Instrument::MusicSwitch(music) => music.rules.clear(),
             _ => {}
@@ -81,15 +74,12 @@ impl AudioEventDefinition {
             path: vec![own.to_owned()],
             levels: HashMap::new(),
         };
-        let refused = |detail: String| {
-            AudioError::InvalidEvent(format!("instrument: {REFUSED_NESTING}: {detail}"))
-        };
+        let refused = |detail: String| AudioError::InvalidEvent(format!("instrument: {REFUSED_NESTING}: {detail}"));
         match walk.levels_under(self) {
             Err(cycle) => Err(refused(cycle.join(" starts "))),
-            Ok(levels) if levels + 1 > MAX_EVENT_NESTING => Err(refused(format!(
-                "{own} nests {} levels of events",
-                levels + 1
-            ))),
+            Ok(levels) if levels + 1 > MAX_EVENT_NESTING => {
+                Err(refused(format!("{own} nests {} levels of events", levels + 1)))
+            }
             Ok(_) => Ok(()),
         }
     }
@@ -99,10 +89,7 @@ impl AudioEventDefinition {
     /// it comes up. `is_event` says whether the asset a reference names is an
     /// event, and `None` when it cannot tell, which leaves the reference to the
     /// checks of references.
-    pub fn validate_event_targets(
-        &self,
-        is_event: impl Fn(&str) -> Option<bool>,
-    ) -> Result<(), AudioError> {
+    pub fn validate_event_targets(&self, is_event: impl Fn(&str) -> Option<bool>) -> Result<(), AudioError> {
         let instrument_stingers = match &self.instrument {
             Instrument::Playlist(playlist) => Some(&playlist.stingers),
             Instrument::MusicSwitch(music) => Some(&music.stingers),

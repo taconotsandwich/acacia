@@ -241,13 +241,7 @@ impl BrushGizmo {
     /// [`RING_SEGMENTS`]) at `ring_radius`. The Y component is sampled
     /// from the terrain so the vertex sits on the surface; the
     /// [`RING_LIFT_Y`] nudge avoids z-fighting.
-    fn ring_vertex<'a, F>(
-        &self,
-        ctx: &mut DrawCtx<'_, F>,
-        ring_radius: f32,
-        i: u32,
-        centre_y: f32,
-    ) -> Vec3
+    fn ring_vertex<'a, F>(&self, ctx: &mut DrawCtx<'_, F>, ring_radius: f32, i: u32, centre_y: f32) -> Vec3
     where
         F: FnMut(UVec2) -> Option<TileSampleData<'a>>,
     {

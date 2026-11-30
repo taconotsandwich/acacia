@@ -25,10 +25,7 @@ pub struct TweenCurve {
 }
 
 impl TweenCurve {
-    pub fn create(
-        keys: &[TweenCurveKey],
-        interpolation: TweenCurveInterpolation,
-    ) -> Result<Self, TweenError> {
+    pub fn create(keys: &[TweenCurveKey], interpolation: TweenCurveInterpolation) -> Result<Self, TweenError> {
         if !(2..=65_536).contains(&keys.len())
             || keys[0].time != 0.0
             || keys[keys.len() - 1].time != 1.0
@@ -44,10 +41,8 @@ impl TweenCurve {
         if interpolation == TweenCurveInterpolation::CubicHermite {
             for pair in keys.windows(2) {
                 let [a, b, c, d] = coefficients(pair[0], pair[1]);
-                let valid = |t: f64| {
-                    !(0.0..=1.0).contains(&t)
-                        || (((a * t + b) * t + c) * t + d).abs() <= f64::from(f32::MAX)
-                };
+                let valid =
+                    |t: f64| !(0.0..=1.0).contains(&t) || (((a * t + b) * t + c) * t + d).abs() <= f64::from(f32::MAX);
                 let discriminant = b * b - 3.0 * a * c;
                 if (a == 0.0 && b != 0.0 && !valid(-c / (2.0 * b)))
                     || (a != 0.0
@@ -66,10 +61,7 @@ impl TweenCurve {
     }
 
     /// Samples user code only during construction; evaluation never calls it.
-    pub fn bake(
-        mut function: impl FnMut(f32) -> f32,
-        sample_count: usize,
-    ) -> Result<Self, TweenError> {
+    pub fn bake(mut function: impl FnMut(f32) -> f32, sample_count: usize) -> Result<Self, TweenError> {
         if !(2..=65_536).contains(&sample_count) {
             return Err(TweenError::InvalidValue);
         }
@@ -113,12 +105,9 @@ impl TweenCurve {
         }
         let left = self.keys[index - 1];
         let right = self.keys[index];
-        let t = (f64::from(time) - f64::from(left.time))
-            / (f64::from(right.time) - f64::from(left.time));
+        let t = (f64::from(time) - f64::from(left.time)) / (f64::from(right.time) - f64::from(left.time));
         match self.interpolation {
-            TweenCurveInterpolation::Linear => {
-                (f64::from(left.value) * (1.0 - t) + f64::from(right.value) * t) as f32
-            }
+            TweenCurveInterpolation::Linear => (f64::from(left.value) * (1.0 - t) + f64::from(right.value) * t) as f32,
             TweenCurveInterpolation::CubicHermite => {
                 let [a, b, c, d] = coefficients(left, right);
                 (((a * t + b) * t + c) * t + d) as f32
@@ -130,14 +119,6 @@ impl TweenCurve {
 pub(crate) fn coefficients(left: TweenCurveKey, right: TweenCurveKey) -> [f64; 4] {
     let span = f64::from(right.time) - f64::from(left.time);
     let (p, q) = (f64::from(left.value), f64::from(right.value));
-    let (m, n) = (
-        span * f64::from(left.out_tangent),
-        span * f64::from(right.in_tangent),
-    );
-    [
-        2.0 * p - 2.0 * q + m + n,
-        -3.0 * p + 3.0 * q - 2.0 * m - n,
-        m,
-        p,
-    ]
+    let (m, n) = (span * f64::from(left.out_tangent), span * f64::from(right.in_tangent));
+    [2.0 * p - 2.0 * q + m + n, -3.0 * p + 3.0 * q - 2.0 * m - n, m, p]
 }

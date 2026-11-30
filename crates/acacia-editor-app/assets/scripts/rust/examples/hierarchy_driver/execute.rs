@@ -7,10 +7,7 @@ use acacia_test_host::{Host, runtime_host::ApplicationHost};
 use super::{
     fault, paths,
     projection::{WorldMetadata, project_command, project_state},
-    protocol::{
-        DriverErrorCode, DriverErrorProjection, HierarchyCallbackObservation,
-        HierarchyCallbackRequest,
-    },
+    protocol::{DriverErrorCode, DriverErrorProjection, HierarchyCallbackObservation, HierarchyCallbackRequest},
     support, surface,
 };
 

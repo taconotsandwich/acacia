@@ -3,9 +3,7 @@
 use acacia_app::{App, Time};
 use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, GlobalTransform2D};
-use acacia_navigation2d::{
-    Avoidance2D, NavMesh2D, NavMeshAgent2D, NavigationPlugin2D, NavigationWorld2D,
-};
+use acacia_navigation2d::{Avoidance2D, NavMesh2D, NavMeshAgent2D, NavigationPlugin2D, NavigationWorld2D};
 use glam::Vec2;
 
 const FIXED_DT: f32 = 1.0 / 60.0;
@@ -68,9 +66,7 @@ fn an_agent_plans_on_the_2d_world_navmesh() {
         Vec2::new(0.0, 2.0),
     ];
     let navmesh = NavMesh2D::from_convex_polygons(0, &[(strip, 0)]).expect("valid strip");
-    app.world
-        .resource_mut::<NavigationWorld2D>()
-        .load_navmesh(0, navmesh);
+    app.world.resource_mut::<NavigationWorld2D>().load_navmesh(0, navmesh);
     let entity = spawn_agent_2d(&mut app, Vec2::new(1.0, 1.0));
     let goal = Vec2::new(9.0, 1.0);
     app.world
@@ -86,10 +82,7 @@ fn an_agent_plans_on_the_2d_world_navmesh() {
         end.is_some_and(|end| end.distance(goal) < 1e-4),
         "path should end at the goal, got {end:?}"
     );
-    assert!(
-        agent.velocity().x > 0.0,
-        "the agent should head for the goal"
-    );
+    assert!(agent.velocity().x > 0.0, "the agent should head for the goal");
 }
 
 #[test]
@@ -100,19 +93,13 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
     tick(&mut app);
     assert_eq!(rvo_agent_count(&app), 2);
 
-    assert!(
-        app.world
-            .set_component_enabled::<NavMeshAgent2D>(disabled, false)
-    );
+    assert!(app.world.set_component_enabled::<NavMeshAgent2D>(disabled, false));
     assert!(app.world.despawn(despawned));
     tick(&mut app);
     assert!(!in_rvo(&app, disabled));
     assert_eq!(rvo_agent_count(&app), 0);
 
-    assert!(
-        app.world
-            .set_component_enabled::<NavMeshAgent2D>(disabled, true)
-    );
+    assert!(app.world.set_component_enabled::<NavMeshAgent2D>(disabled, true));
     tick(&mut app);
     assert!(in_rvo(&app, disabled));
 }

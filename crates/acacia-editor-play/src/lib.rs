@@ -75,21 +75,18 @@ pub use cursor::{PlayCursor, PlayCursorIcon, PlayCursorLock};
 pub use frame_descriptor::FrameDescriptor;
 pub use frame_handles::SharedFrameSlots;
 pub use input::{
-    PlayComposition, PlayGamepadValue, PlayInput, PlayInputAction, PlayInputActionKey,
-    PlayInputContext, PlayInputDevice, PlayInputHandler, PlayInputScheme, PlayInputState,
-    PlayInputTraceEntry, PlayInputUser,
+    PlayComposition, PlayGamepadValue, PlayInput, PlayInputAction, PlayInputActionKey, PlayInputContext,
+    PlayInputDevice, PlayInputHandler, PlayInputScheme, PlayInputState, PlayInputTraceEntry, PlayInputUser,
 };
 pub use input_diff::{PlayInputDiff, PlayInputMirror, PlayInputQuery, PlayInputTracker};
 pub use inspection::{
-    GraphRevision, InspectionIdentity, InspectionRecord, InspectionReply, InspectionRequest,
-    InspectionSnapshot, InspectionUnavailable, PlaySessionId,
+    GraphRevision, InspectionIdentity, InspectionRecord, InspectionReply, InspectionRequest, InspectionSnapshot,
+    InspectionUnavailable, PlaySessionId,
 };
 pub use nav_bake::{NavBakeParams, NavBakeReport};
 pub use play_child::{PlayChild, bake_navmesh_in_new_child};
 pub use text_input::PlayTextInput;
-pub use world_diff::{
-    PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldTracker, PlayWorldView,
-};
+pub use world_diff::{PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldTracker, PlayWorldView};
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
@@ -347,10 +344,7 @@ pub enum PlayError {
         crate_dir: PathBuf,
     },
     #[error("project Rust scripts require a build in {}: {reason}", .project_root.display())]
-    NativeScriptsNotBuilt {
-        project_root: PathBuf,
-        reason: String,
-    },
+    NativeScriptsNotBuilt { project_root: PathBuf, reason: String },
     /// The session cannot use the GPU textures a ring's slots live in: the
     /// processes run on different adapters, or a driver refused the memory.
     /// A host shows the session's frames through a ring in memory instead.

@@ -3,8 +3,8 @@
 //! renderer, published as the saved world's baked lighting sources.
 
 use acacia_editor::session::{
-    EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest,
-    EditorRefreshHint, EditorSession,
+    EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorRefreshHint,
+    EditorSession,
 };
 use acacia_editor_host::lighting_bakes::{LightingBakeJobs, LightingBakeProvider};
 use acacia_editor_host::render_coordinator::{NO_WORLD_VIEW, RenderCoordinator};
@@ -139,11 +139,7 @@ impl LightingBakeJobs for LightingBakes {
         true
     }
 
-    fn tick(
-        &mut self,
-        session: &mut EditorSession,
-        render: &RenderCoordinator,
-    ) -> Vec<EditorRefreshHint> {
+    fn tick(&mut self, session: &mut EditorSession, render: &RenderCoordinator) -> Vec<EditorRefreshHint> {
         self.retired.retain(|thread| !thread.is_finished());
         let Some(mut active) = self.active.take() else {
             return Vec::new();
@@ -182,9 +178,8 @@ impl LightingBakeJobs for LightingBakes {
                             Err(TryRecvError::Empty) => break,
                             Err(TryRecvError::Disconnected) => {
                                 if !complete.iter().any(|(completed, _)| completed == node) {
-                                    terminal = Some(Err(Failure::Failed(
-                                        "Reflection bake ended without a result.".into(),
-                                    )));
+                                    terminal =
+                                        Some(Err(Failure::Failed("Reflection bake ended without a result.".into())));
                                 }
                                 break;
                             }
@@ -193,8 +188,13 @@ impl LightingBakeJobs for LightingBakes {
                 }
                 let completed: u64 = faces.iter().map(|&faces| u64::from(faces)).sum();
                 let total = tickets.len() as u64 * 6;
-                session.update_job_progress(active.id, ((completed * 95 / total).min(95)) as u8,
-                    format!("Captured {completed}/{total} reflection faces; filtering and reading back completed probes."));
+                session.update_job_progress(
+                    active.id,
+                    ((completed * 95 / total).min(95)) as u8,
+                    format!(
+                        "Captured {completed}/{total} reflection faces; filtering and reading back completed probes."
+                    ),
+                );
                 if terminal.is_none() && complete.len() == tickets.len() {
                     publication = Some(Publication::Reflections(std::mem::take(complete)));
                 }
@@ -220,22 +220,16 @@ impl LightingBakeJobs for LightingBakes {
                     );
                 }
                 match receiver.try_recv() {
-                    Ok(Ok(_)) if control.checkpoint().is_err() => {
-                        terminal = Some(Err(Failure::Cancelled))
-                    }
+                    Ok(Ok(_)) if control.checkpoint().is_err() => terminal = Some(Err(Failure::Cancelled)),
                     Ok(Ok(bake)) => {
                         for warning in &bake.warnings {
-                            session.push_console_entry(acacia_editor::state::ConsoleEntry::info(
-                                warning, "lighting",
-                            ));
+                            session.push_console_entry(acacia_editor::state::ConsoleEntry::info(warning, "lighting"));
                         }
                         publication = Some(Publication::Scene(bake));
                     }
                     Ok(Err(error)) => terminal = Some(Err(error)),
                     Err(TryRecvError::Disconnected) => {
-                        terminal = Some(Err(Failure::Failed(
-                            "Lighting worker ended without a result.".into(),
-                        )))
+                        terminal = Some(Err(Failure::Failed("Lighting worker ended without a result.".into())))
                     }
                     Err(TryRecvError::Empty) => {}
                 }
@@ -263,13 +257,17 @@ impl LightingBakeJobs for LightingBakes {
         }
         if let Some(result) = terminal {
             Self::retire(active.work, &mut self.retired);
-            let own_job = session.jobs().iter().any(|job| {
-                job.id == active.id && job.kind == EditorJobKind::Custom("LightingBake".into())
-            });
+            let own_job = session
+                .jobs()
+                .iter()
+                .any(|job| job.id == active.id && job.kind == EditorJobKind::Custom("LightingBake".into()));
             if active.input.same_project(session) && own_job {
                 match result {
                     Ok(count) => {
-                        session.complete_job(active.id, format!("Published {count} baked lighting sources; asset import will refresh them."));
+                        session.complete_job(
+                            active.id,
+                            format!("Published {count} baked lighting sources; asset import will refresh them."),
+                        );
                     }
                     Err(Failure::Cancelled) => {
                         session.cancel_job(active.id);
@@ -289,18 +287,12 @@ impl LightingBakeJobs for LightingBakes {
         vec![EditorRefreshHint::Jobs]
     }
 
-    fn scan_profile(
-        &mut self,
-        session: &mut EditorSession,
-        render: &RenderCoordinator,
-    ) -> Vec<EditorRefreshHint> {
+    fn scan_profile(&mut self, session: &mut EditorSession, render: &RenderCoordinator) -> Vec<EditorRefreshHint> {
         let profile = match session.presentation().lighting_profile.as_deref() {
             None => Ok(LightingBakeProfile::default()),
-            Some(path) => {
-                std::fs::read_to_string(std::path::Path::new(session.project_path()).join(path))
-                    .map_err(|error| error.to_string())
-                    .and_then(|source| acacia_lightbake::parse_lighting_bake_profile(&source))
-            }
+            Some(path) => std::fs::read_to_string(std::path::Path::new(session.project_path()).join(path))
+                .map_err(|error| error.to_string())
+                .and_then(|source| acacia_lightbake::parse_lighting_bake_profile(&source)),
         };
         let status = match profile {
             Ok(profile) => {
@@ -340,9 +332,7 @@ impl LightingBakes {
                     ticket.cancel();
                 }
             }
-            Work::Trace {
-                control, thread, ..
-            } => {
+            Work::Trace { control, thread, .. } => {
                 control.cancel();
                 retired.push(thread);
             }

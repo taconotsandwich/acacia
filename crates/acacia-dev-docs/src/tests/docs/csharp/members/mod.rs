@@ -68,12 +68,7 @@ fn interop_types_are_internal_and_the_public_ffi_type_is_not() {
     ] {
         assert!(is_internal(name), "{name} should be internal");
     }
-    for name in [
-        "FfiRenderMode",
-        "Transform",
-        "NativeMethodsHelper",
-        "Outer`1.Inner",
-    ] {
+    for name in ["FfiRenderMode", "Transform", "NativeMethodsHelper", "Outer`1.Inner"] {
         assert!(!is_internal(name), "{name} should be public");
     }
 }
@@ -90,10 +85,7 @@ fn page_paths_replace_arity_ticks_and_keep_nesting() {
     assert_eq!(entry.group, "Acacia.Engine.Collections");
     assert_eq!(entry.name, "RingBuffer<T>.Enumerator");
     assert_eq!(entry.kind, "struct");
-    assert_eq!(
-        entry.path,
-        "Acacia.Engine.Collections.RingBuffer<T>.Enumerator"
-    );
+    assert_eq!(entry.path, "Acacia.Engine.Collections.RingBuffer<T>.Enumerator");
     assert_eq!(
         entry.page,
         "api/csharp/Acacia.Engine.Collections/RingBuffer-1.Enumerator.md"
@@ -175,10 +167,7 @@ fn members_sit_in_their_sections_and_overloads_get_their_own_anchors() {
 fn an_enums_fields_are_its_values() {
     let members = member("A.E.One", "One", "Field", "");
     let entry = one_entry(&type_file("A", "E", "E", "Enum", &members));
-    assert_eq!(
-        outline(&entry),
-        [("Values".to_string(), vec!["value.One".to_string()])]
-    );
+    assert_eq!(outline(&entry), [("Values".to_string(), vec!["value.One".to_string()])]);
 }
 
 #[test]
@@ -208,13 +197,10 @@ fn doc_links() -> Links {
         "A.B`1.Run(System.Int32)".to_string(),
         "site-root:/b.html#method.Run".to_string(),
     );
-    links.names.insert(
-        "A.B`1.Run(System.Int32)".to_string(),
-        "Run(int)".to_string(),
-    );
     links
         .names
-        .insert("System.List`1".to_string(), "List<T>".to_string());
+        .insert("A.B`1.Run(System.Int32)".to_string(), "Run(int)".to_string());
+    links.names.insert("System.List`1".to_string(), "List<T>".to_string());
     links
 }
 
@@ -267,12 +253,7 @@ fn doc_text_holds_what_has_something_to_say() {
   - type: System.Exception
     description: When late.
 ";
-    let mut yaml = member(
-        "A.B.Run(T,System.Int32)",
-        "Run(T,System.Int32)",
-        "Method",
-        extra,
-    );
+    let mut yaml = member("A.B.Run(T,System.Int32)", "Run(T,System.Int32)", "Method", extra);
     yaml.push_str(
         "    typeParameters:
     - id: T
@@ -325,18 +306,8 @@ fn a_blank_line_in_a_code_example_does_not_end_the_html_block() {
 #[test]
 fn the_weavers_hook_gets_no_member() {
     let members = [
-        member(
-            "A.B.WovenScriptLayoutId",
-            "WovenScriptLayoutId",
-            "Property",
-            "",
-        ),
-        member(
-            "A.B.get_WovenScriptLayoutId",
-            "get_WovenScriptLayoutId",
-            "Method",
-            "",
-        ),
+        member("A.B.WovenScriptLayoutId", "WovenScriptLayoutId", "Property", ""),
+        member("A.B.get_WovenScriptLayoutId", "get_WovenScriptLayoutId", "Method", ""),
         member("A.B.Run", "Run", "Method", ""),
     ]
     .concat();
@@ -368,10 +339,7 @@ fn what_the_compiler_adds_to_a_record_gets_no_member() {
     let entry = one_entry(&type_file("A", "B", "B", "Class", &members));
     assert_eq!(
         outline(&entry),
-        vec![(
-            "Methods".to_string(),
-            vec!["method.Deconstruct".to_string()]
-        )]
+        vec![("Methods".to_string(), vec!["method.Deconstruct".to_string()])]
     );
 }
 
@@ -381,10 +349,7 @@ fn a_hidden_name_only_hides_that_exact_member() {
     let entry = one_entry(&type_file("A", "B", "B", "Class", &members));
     assert_eq!(
         outline(&entry),
-        vec![(
-            "Methods".to_string(),
-            vec!["method.PrintMembersTwice".to_string()]
-        )]
+        vec![("Methods".to_string(), vec!["method.PrintMembersTwice".to_string()])]
     );
 }
 
@@ -419,10 +384,7 @@ fn a_signature_keeps_a_types_attributes_but_not_the_weavers() {
       public class B
 ",
     );
-    assert_eq!(
-        entry.content.signature,
-        "[Icon(\"editor:film\")]\npublic class B"
-    );
+    assert_eq!(entry.content.signature, "[Icon(\"editor:film\")]\npublic class B");
 }
 
 #[test]

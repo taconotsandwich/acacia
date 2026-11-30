@@ -91,12 +91,7 @@ fn lod_threshold(level: u8) -> f32 {
 /// or below the returned level. A factor of `0.0` means "fully on level",
 /// while values close to `1.0` mean "almost entirely transitioned to the next
 /// (lower-detail) level".
-fn select_lod_level(
-    screen_size: f32,
-    lod_count: u8,
-    previous: u8,
-    hysteresis_factor: f32,
-) -> (u8, f32) {
+fn select_lod_level(screen_size: f32, lod_count: u8, previous: u8, hysteresis_factor: f32) -> (u8, f32) {
     let max_level = lod_count.saturating_sub(1);
     if max_level == 0 {
         return (0, 0.0);
@@ -275,8 +270,7 @@ pub fn lod_select_system(
         let screen_size = lod_screen_size(radius, distance, fov_y, viewport_height);
 
         let previous = current.map(|c| c.0).unwrap_or(0);
-        let (level, crossfade) =
-            select_lod_level(screen_size, lod_count, previous, config.hysteresis_factor);
+        let (level, crossfade) = select_lod_level(screen_size, lod_count, previous, config.hysteresis_factor);
 
         commands.insert(entity, LodIndex(level));
         commands.insert(entity, LodCrossfade(crossfade));

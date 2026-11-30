@@ -42,12 +42,7 @@ fn strict_import_input_paths_do_not_fall_back_to_atlas_descriptor_directory() {
     let asset_root = make_temp_dir();
     let descriptor_images = asset_root.join("descriptors/images");
     fs::create_dir_all(&descriptor_images).expect("descriptor image dir");
-    write_solid_png(
-        &descriptor_images.join("button.png"),
-        1,
-        1,
-        [255, 255, 255, 255],
-    );
+    write_solid_png(&descriptor_images.join("button.png"), 1, 1, [255, 255, 255, 255]);
     let source = AtlasSource {
         path: "images/*.png".to_owned(),
         ..AtlasSource::default()
@@ -104,10 +99,8 @@ fn unsupported_atlas_options_are_rejected_instead_of_ignored() {
 
 fn read_stored_sprite(path: &str) -> acacia_render2d::sprite_asset::StoredSprite {
     let bytes = fs::read(path).expect("read sprite cache");
-    acacia_binary::from_value(
-        acacia_binary::binary_value::decode(&bytes).expect("decode sprite AVAL"),
-    )
-    .expect("convert sprite value")
+    acacia_binary::from_value(acacia_binary::binary_value::decode(&bytes).expect("decode sprite AVAL"))
+        .expect("convert sprite value")
 }
 
 /// Import a one-source atlas whose `[atlas]` table carries `atlas_body`,
@@ -152,8 +145,7 @@ fn atlas_sprite_pixels_per_unit(atlas_body: &str) -> Result<f32, AssetRegistryEr
 #[test]
 fn atlas_descriptor_sets_pixels_per_unit() {
     assert_eq!(
-        atlas_sprite_pixels_per_unit("pixels_per_unit = 16.0\n")
-            .expect("an explicit pixels_per_unit must import"),
+        atlas_sprite_pixels_per_unit("pixels_per_unit = 16.0\n").expect("an explicit pixels_per_unit must import"),
         16.0
     );
     assert_eq!(
@@ -227,10 +219,9 @@ path = "ui/*.png"
         .find(|o| o.subasset.as_deref() == Some("atlas.acaciadata"))
         .expect("atlas output");
     let atlas_bytes = fs::read(&atlas_output.output_path).expect("read atlas cache");
-    let stored: acacia_render2d::sprite_asset::StoredTextureAtlas = acacia_binary::from_value(
-        acacia_binary::binary_value::decode(&atlas_bytes).expect("decode atlas AVAL"),
-    )
-    .expect("convert atlas value");
+    let stored: acacia_render2d::sprite_asset::StoredTextureAtlas =
+        acacia_binary::from_value(acacia_binary::binary_value::decode(&atlas_bytes).expect("decode atlas AVAL"))
+            .expect("convert atlas value");
     assert_eq!(stored.sprites.len(), 4);
     // No two sprites overlap.
     for (i, a) in stored.sprites.iter().enumerate() {

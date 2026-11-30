@@ -67,10 +67,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                     "play-state.sequence",
                     "inactive, active(frame=0), active(frame=3), inactive",
                 ),
-                text(
-                    "frame-three.projection",
-                    "exact reviewed frame-three public projection",
-                ),
+                text("frame-three.projection", "exact reviewed frame-three public projection"),
                 text(
                     "fixture.source-digest",
                     "equals the captured pre-run fixture source digest",
@@ -110,18 +107,9 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             adapters: &[ScenarioAdapter::RuntimePlay],
             capabilities: &[],
             observations: &[
-                text(
-                    "transform.position-bits",
-                    "bit-identical to reviewed authored position",
-                ),
-                text(
-                    "transform.rotation-bits",
-                    "bit-identical to reviewed authored rotation",
-                ),
-                text(
-                    "transform.scale-bits",
-                    "bit-identical to reviewed authored scale",
-                ),
+                text("transform.position-bits", "bit-identical to reviewed authored position"),
+                text("transform.rotation-bits", "bit-identical to reviewed authored rotation"),
+                text("transform.scale-bits", "bit-identical to reviewed authored scale"),
             ],
             controls: &[],
         }),

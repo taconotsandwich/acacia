@@ -5,10 +5,7 @@ use crate::ffi_types::{FfiMidiDecodeResult, FfiMidiDecoderStatus};
 /// `max_message_bytes`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_midi_decoder_create(
-    max_message_bytes: u32,
-    out: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_midi_decoder_create(max_message_bytes: u32, out: Out<'_, u64>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
@@ -86,10 +83,7 @@ pub unsafe extern "C" fn acacia_audio_midi_decoder_read(
 /// Writes the decoder's counters to `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_midi_decoder_status(
-    id: u64,
-    out: Out<'_, FfiMidiDecoderStatus>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_midi_decoder_status(id: u64, out: Out<'_, FfiMidiDecoderStatus>) -> StatusCode {
     let status = change(id, |entry| {
         let Entry::Decoder { decoder, .. } = entry else {
             return Err(value::invalid("MIDI handle is not a decoder"));

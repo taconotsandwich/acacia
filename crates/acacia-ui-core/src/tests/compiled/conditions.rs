@@ -1,7 +1,7 @@
 use acacia_binary::typed_payload;
 use acacia_ui_style::{
-    ContainerBox, ContainerCondition, ContainerType, MediaCondition, MediaEnvironment, MediaFacts,
-    QueryContainers, Viewport, parse_container_condition, parse_media_condition,
+    ContainerBox, ContainerCondition, ContainerType, MediaCondition, MediaEnvironment, MediaFacts, QueryContainers,
+    Viewport, parse_container_condition, parse_media_condition,
 };
 
 use super::{CompiledUiDocument, parts};
@@ -20,9 +20,12 @@ fn compiled_conditions_preserve_evaluation_and_dependencies() {
     parts.rules.push(CompiledStyleRule {
         selector: acacia_ui_style::parse_selector_list("body").unwrap().remove(0),
         order: 0,
-        condition: Some(parse_media_condition(
-            "(min-width: 600px) and ((prefers-reduced-motion: reduce) or (min-resolution: 2dppx))"
-        ).unwrap()),
+        condition: Some(
+            parse_media_condition(
+                "(min-width: 600px) and ((prefers-reduced-motion: reduce) or (min-resolution: 2dppx))",
+            )
+            .unwrap(),
+        ),
         containers: vec![parse_container_condition("card (min-height: 200px)").unwrap()],
         declarations: Vec::new(),
     });

@@ -3,9 +3,7 @@ use std::sync::{Mutex, MutexGuard};
 use acacia_app::{AppExit, MinimalPlugins};
 use acacia_ecs::Name;
 use acacia_script_fields::PendingScriptFields;
-use acacia_script_rs::{
-    OnApplicationQuit, OnDestroy, OnDisable, OnEnable, ScriptCtx, Update, script,
-};
+use acacia_script_rs::{OnApplicationQuit, OnDestroy, OnDisable, OnEnable, ScriptCtx, Update, script};
 
 use super::{author, fixture_app, run_native_boot_attach, wire_native_rust_scripts};
 

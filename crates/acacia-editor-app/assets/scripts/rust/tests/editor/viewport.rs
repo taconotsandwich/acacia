@@ -89,12 +89,8 @@ fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
                 "hierarchy-row",
             )
             .unwrap();
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
     click_at(&mut app, row);
     keys(&mut app, &[("KeyE", true), ("KeyE", false)]);
@@ -129,24 +125,17 @@ fn a_camera_drag_releases_held_keys_when_a_modal_opens_or_focus_leaves() {
                 .resource_mut::<acacia_editor_ui::platform::EditorPlatform>()
                 .dialog_open = true;
         } else {
-            app.world
-                .resource_mut::<WindowInputFrames>()
-                .ingest(&WindowEvent {
-                    id: PRIMARY_WINDOW_ID,
-                    kind: WindowEventKind::Focused(false),
-                });
+            app.world.resource_mut::<WindowInputFrames>().ingest(&WindowEvent {
+                id: PRIMARY_WINDOW_ID,
+                kind: WindowEventKind::Focused(false),
+            });
         }
         app.update();
         assert!(
             thread
                 .handle()
                 .with_services(|services| {
-                    services
-                        .viewport_input()
-                        .borrow()
-                        .fly_dir()
-                        .length_squared()
-                        == 0.0
+                    services.viewport_input().borrow().fly_dir().length_squared() == 0.0
                         && services.viewport_input().borrow().drag_mode().is_none()
                         && services.input_focus().borrow().unclaimed()
                 })
@@ -183,9 +172,7 @@ fn hidden_world_surfaces_release_input_and_game_profiles_update_the_session() {
             .with_services(|services| services.input_focus().borrow().unclaimed())
             .unwrap()
     );
-    let surface = app
-        .world
-        .resource::<acacia_editor_ui::surfaces::EditorSurfaces>();
+    let surface = app.world.resource::<acacia_editor_ui::surfaces::EditorSurfaces>();
     assert!(
         !surface
             .targets
@@ -203,21 +190,11 @@ fn hidden_world_surfaces_release_input_and_game_profiles_update_the_session() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let element = document.element_handle("game-profile").unwrap();
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
         assert!(rect.height.get() > 0.0 && rect.width.get() > 0.0);
     }
     viewport_chrome::choose_profile(&mut app, entity, "0");
-    assert_eq!(
-        thread
-            .handle()
-            .read()
-            .snapshot
-            .presentation
-            .game_view
-            .profile_index,
-        0
-    );
+    assert_eq!(thread.handle().read().snapshot.presentation.game_view.profile_index, 0);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

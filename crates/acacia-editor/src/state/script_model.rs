@@ -1,6 +1,6 @@
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-    DescriptorError, DescriptorKey, FieldDescriptor,
+    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorError,
+    DescriptorKey, FieldDescriptor,
 };
 use acacia_node::NodeDimension;
 
@@ -36,11 +36,7 @@ pub(crate) fn merged_script_behaviors(
     let mut merged = Vec::with_capacity(managed.len() + native.len());
     merged.extend_from_slice(managed);
     merged.extend_from_slice(native);
-    merged.sort_by(|a, b| {
-        a.full_name
-            .cmp(&b.full_name)
-            .then_with(|| a.type_id.cmp(&b.type_id))
-    });
+    merged.sort_by(|a, b| a.full_name.cmp(&b.full_name).then_with(|| a.type_id.cmp(&b.type_id)));
     merged.dedup_by(|a, b| a.full_name == b.full_name);
     merged
 }
@@ -137,14 +133,13 @@ impl ScriptBehaviorEntry {
         let full_name = full_name.into();
         let simple_name = simple_name.into();
         let key = DescriptorKey::new(format!("{MANAGED_SCRIPT_KEY_PREFIX}{full_name}"))?;
-        let descriptor =
-            ComponentDescriptor::new(key, simple_name.as_str(), dimension.component_dimension())
-                .with_authoring(
-                    simple_name.as_str(),
-                    ComponentCategory::Scripting,
-                    ComponentClassification::authoring(),
-                )
-                .with_icon(acacia_api_desc::EditorIcons::SCRIPT);
+        let descriptor = ComponentDescriptor::new(key, simple_name.as_str(), dimension.component_dimension())
+            .with_authoring(
+                simple_name.as_str(),
+                ComponentCategory::Scripting,
+                ComponentClassification::authoring(),
+            )
+            .with_icon(acacia_api_desc::EditorIcons::SCRIPT);
         Ok(Self {
             full_name,
             simple_name,

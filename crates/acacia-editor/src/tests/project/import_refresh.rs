@@ -30,10 +30,7 @@ fn opening_refreshes_an_old_ui_importer_without_changing_authored_source() {
 
     open_project_into_state(&mut state, &project).unwrap();
     let store = acacia_asset::ProjectImportStore::open(&project).unwrap();
-    assert_eq!(
-        store.manifest(&target).unwrap().get(&key).unwrap().action,
-        current
-    );
+    assert_eq!(store.manifest(&target).unwrap().get(&key).unwrap().action, current);
     assert_eq!(std::fs::read_to_string(source).unwrap(), markup);
     assert!(
         state

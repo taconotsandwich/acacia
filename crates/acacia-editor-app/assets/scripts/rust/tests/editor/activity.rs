@@ -1,8 +1,7 @@
 use super::*;
 use acacia_editor::state::ConsoleEntry;
 use acacia_ui_api::{
-    UiActionPayload, UiActionPayloadData, UiCollectionId, UiEventId, UiEventKey, UiEventPhase,
-    UiPropertyId, UiValue,
+    UiActionPayload, UiActionPayloadData, UiCollectionId, UiEventId, UiEventKey, UiEventPhase, UiPropertyId, UiValue,
 };
 use acacia_ui_script::UiPresentationCommands;
 
@@ -16,9 +15,7 @@ pub(super) fn show(app: &mut App, panel: &str) {
 
 /// Selects the tab `panel` for the next frame to lay out.
 fn select(app: &mut App, panel: &str) {
-    let dock = app
-        .world
-        .resource_mut::<acacia_editor_ui::dock::EditorDock>();
+    let dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
     let frame = dock.frames.get_mut(&0).unwrap();
     let leaf = frame
         .leaves
@@ -28,39 +25,23 @@ fn select(app: &mut App, panel: &str) {
     leaf.selected_panel = panel.to_owned();
 }
 
-pub(super) fn source(
-    app: &App,
-    canvas: acacia_core::Entity,
-    id: &str,
-) -> acacia_ui_mount::UiActionSource {
+pub(super) fn source(app: &App, canvas: acacia_core::Entity, id: &str) -> acacia_ui_mount::UiActionSource {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
     acacia_ui_mount::UiActionSource::new(
         document,
-        document
-            .resolve(document.element_handle(id).unwrap())
-            .unwrap(),
+        document.resolve(document.element_handle(id).unwrap()).unwrap(),
     )
 }
 
-pub(super) fn rows(
-    app: &App,
-    canvas: acacia_core::Entity,
-    name: &str,
-) -> Vec<acacia_ui_mount::UiCollectionRecord> {
+pub(super) fn rows(app: &App, canvas: acacia_core::Entity, name: &str) -> Vec<acacia_ui_mount::UiCollectionRecord> {
     let store = app.world.resource::<UiDocumentStore>();
-    acacia_ui_mount::presentation_collection(
-        store.get(canvas).unwrap(),
-        UiCollectionId::from_name(name),
-    )
-    .unwrap()
+    acacia_ui_mount::presentation_collection(store.get(canvas).unwrap(), UiCollectionId::from_name(name)).unwrap()
 }
 
 fn scroll(app: &App, canvas: acacia_core::Entity) -> (f32, f32) {
     let element = source(app, canvas, "logs").element;
-    let snapshot = app
-        .world
-        .resource::<acacia_ui_script::UiPresentationSnapshot>();
+    let snapshot = app.world.resource::<acacia_ui_script::UiPresentationSnapshot>();
     let record = snapshot.element(element).unwrap();
     (record.scroll_y, record.scroll_extent_y.get())
 }
@@ -85,9 +66,7 @@ fn log_follow_preserves_reader_position_and_console_drafts() {
     assert!(extent > 0.0);
     assert_eq!(position, extent);
     let input = source(&app, canvas, "console-command");
-    app.world
-        .resource_mut::<UiPresentationCommands>()
-        .focus(input.element);
+    app.world.resource_mut::<UiPresentationCommands>().focus(input.element);
     run_until_idle(&mut app);
     type_field(&mut app, canvas, &input, "help");
     let logs = source(&app, canvas, "logs");
@@ -108,10 +87,7 @@ fn log_follow_preserves_reader_position_and_console_drafts() {
         acacia_ui_mount::presentation_text(document, input.element).unwrap(),
         "help"
     );
-    assert_eq!(
-        document.focused_node,
-        Some(document.resolve(input.element).unwrap())
-    );
+    assert_eq!(document.focused_node, Some(document.resolve(input.element).unwrap()));
     drop(store);
     finish_field(
         &mut app,
@@ -140,16 +116,10 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
             session.clear_console();
             session.push_console_entry(ConsoleEntry::info("Info message", "test"));
             session.push_console_entry(ConsoleEntry::error("Failure details", "runtime"));
-            let running = session.enqueue_job(
-                acacia_editor::session::EditorJobKind::BuildScripts,
-                "Building",
-            );
+            let running = session.enqueue_job(acacia_editor::session::EditorJobKind::BuildScripts, "Building");
             session.start_job(running);
             session.update_job_progress(running, 40, "Compiling");
-            let completed = session.enqueue_job(
-                acacia_editor::session::EditorJobKind::ImportAssets,
-                "Import",
-            );
+            let completed = session.enqueue_job(acacia_editor::session::EditorJobKind::ImportAssets, "Import");
             session.start_job(completed);
             session.complete_job(completed, "Imported");
             running
@@ -175,12 +145,7 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
     assert!(!thread.handle().read().snapshot.log_panel.options.show_info);
     show(&mut app, "tasks");
     let clear = source(&app, canvas, "tasks-clear");
-    finish_field(
-        &mut app,
-        canvas,
-        clear,
-        UiEventId::Command.at(UiEventPhase::End),
-    );
+    finish_field(&mut app, canvas, clear, UiEventId::Command.at(UiEventPhase::End));
     assert_eq!(rows(&app, canvas, "tasks").len(), 1);
     assert_eq!(thread.handle().read().snapshot.jobs[0].id, running);
     app.shutdown().unwrap();
@@ -217,12 +182,7 @@ fn a_log_row_takes_no_fill_under_the_pointer() {
     let document = store.get(canvas).unwrap();
     let on = document.hovered_node.expect("the pointer rests on the log");
     let row = std::iter::successors(Some(on), |&node| document.view().parent(node))
-        .find(|&node| {
-            document
-                .classes_at(node)
-                .iter()
-                .any(|class| class == "log-row")
-        })
+        .find(|&node| document.classes_at(node).iter().any(|class| class == "log-row"))
         .expect("the pointer rests on a log row");
     assert_ne!(on, row, "the pointer rests on one of the row's labels");
     assert_eq!(document.style(row).background_color.a, 0.0);
@@ -247,9 +207,7 @@ fn showing_the_log_focuses_its_command_field() {
     assert!(focused(&app));
     show(&mut app, "assets");
     let editor = source(&app, canvas, "editor").element;
-    app.world
-        .resource_mut::<UiPresentationCommands>()
-        .focus(editor);
+    app.world.resource_mut::<UiPresentationCommands>().focus(editor);
     run_until_idle(&mut app);
     assert!(!focused(&app));
     show(&mut app, "log");
@@ -266,10 +224,7 @@ fn a_running_task_fills_its_share_of_the_track() {
     let running = thread
         .handle()
         .with_session(|session| {
-            let running = session.enqueue_job(
-                acacia_editor::session::EditorJobKind::BuildScripts,
-                "Building",
-            );
+            let running = session.enqueue_job(acacia_editor::session::EditorJobKind::BuildScripts, "Building");
             session.start_job(running);
             session.update_job_progress(running, 40, "Compiling");
             running
@@ -311,11 +266,7 @@ fn lit(app: &App, canvas: acacia_core::Entity, key: &str) -> bool {
             "log-row",
         )
         .unwrap();
-    document
-        .style(document.resolve(row).unwrap())
-        .background_color
-        .a
-        > 0.0
+    document.style(document.resolve(row).unwrap()).background_color.a > 0.0
 }
 
 /// The entry the log selects on its own, its newest at first and the one
@@ -336,17 +287,9 @@ fn the_entry_the_log_selects_on_its_own_is_lit() {
     run_until_idle(&mut app);
     run_until_idle(&mut app);
     assert!(!lit(&app, canvas, "0"));
-    assert!(
-        lit(&app, canvas, "1"),
-        "the newest entry is selected and lit"
-    );
+    assert!(lit(&app, canvas, "1"), "the newest entry is selected and lit");
     let clear = source(&app, canvas, "log-clear");
-    finish_field(
-        &mut app,
-        canvas,
-        clear,
-        UiEventId::Command.at(UiEventPhase::End),
-    );
+    finish_field(&mut app, canvas, clear, UiEventId::Command.at(UiEventPhase::End));
     thread
         .handle()
         .with_session(|session| {
@@ -357,10 +300,7 @@ fn the_entry_the_log_selects_on_its_own_is_lit() {
     run_until_idle(&mut app);
     let selected = thread.handle().read().snapshot.log_panel.selected.clone();
     assert_eq!(selected.map(|row| row.summary).as_deref(), Some("After"));
-    assert!(
-        lit(&app, canvas, "0"),
-        "the entry left after a clear is lit"
-    );
+    assert!(lit(&app, canvas, "0"), "the entry left after a clear is lit");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -377,20 +317,10 @@ fn input_debugger_panel_mounts_with_its_stopped_state() {
     assert!(rows(&app, canvas, "input-debugger").is_empty());
     assert!(rows(&app, canvas, "input-trace").is_empty());
     let pause = source(&app, canvas, "input-trace-pause");
-    finish_field(
-        &mut app,
-        canvas,
-        pause,
-        UiEventId::Command.at(UiEventPhase::End),
-    );
+    finish_field(&mut app, canvas, pause, UiEventId::Command.at(UiEventPhase::End));
     assert!(thread.handle().read().snapshot.play_input_trace_paused);
     let resume = source(&app, canvas, "input-trace-pause");
-    finish_field(
-        &mut app,
-        canvas,
-        resume,
-        UiEventId::Command.at(UiEventPhase::End),
-    );
+    finish_field(&mut app, canvas, resume, UiEventId::Command.at(UiEventPhase::End));
     assert!(!thread.handle().read().snapshot.play_input_trace_paused);
     app.shutdown().unwrap();
     thread.stop().unwrap();

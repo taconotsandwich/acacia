@@ -5,13 +5,11 @@ use crate::UiBindingValue;
 use crate::mounted::{MountedDom, MountedSelection, MountedUiInstance, UiSelectionKey};
 
 pub fn tabs_owner(view: MountedDom<'_>, tab: u32) -> Option<u32> {
-    view.parent(tab)
-        .filter(|&parent| view.node(parent).tag == "tabs")
+    view.parent(tab).filter(|&parent| view.node(parent).tag == "tabs")
 }
 
 pub fn foldout_owner(view: MountedDom<'_>, header: u32) -> Option<u32> {
-    view.parent(header)
-        .filter(|&parent| view.node(parent).tag == "foldout")
+    view.parent(header).filter(|&parent| view.node(parent).tag == "foldout")
 }
 
 pub fn tabs(view: MountedDom<'_>, owner: u32) -> Vec<u32> {
@@ -35,11 +33,7 @@ fn key(view: MountedDom<'_>, tab: u32) -> UiSelectionKey {
     UiSelectionKey::Text(view.value(tab, "value").unwrap_or_default().to_owned())
 }
 
-pub fn normalize(
-    view: MountedDom<'_>,
-    owner: u32,
-    selection: MountedSelection,
-) -> Option<MountedSelection> {
+pub fn normalize(view: MountedDom<'_>, owner: u32, selection: MountedSelection) -> Option<MountedSelection> {
     if view.node(owner).tag != "tabs" {
         return Some(selection);
     }
@@ -48,16 +42,12 @@ pub fn normalize(
         return Some(selection);
     }
     let position = if let Some(index) = selection.index {
-        usize::try_from(index)
-            .ok()
-            .filter(|&index| index < members.len())?
+        usize::try_from(index).ok().filter(|&index| index < members.len())?
     } else {
         if selection.keys.len() != 1 {
             return None;
         }
-        members
-            .iter()
-            .position(|&node| key(view, node) == selection.keys[0])?
+        members.iter().position(|&node| key(view, node) == selection.keys[0])?
     };
     Some(MountedSelection {
         index: Some(position as i64),
@@ -118,8 +108,7 @@ pub fn is_selected(view: MountedDom<'_>, node: u32) -> Option<bool> {
 }
 
 pub fn expanded(view: MountedDom<'_>, owner: u32) -> bool {
-    view.value(owner, "expanded")
-        .is_some_and(|value| value != "false")
+    view.value(owner, "expanded").is_some_and(|value| value != "false")
 }
 
 pub fn set_expanded(state: &mut MountedUiInstance, owner: u32, value: bool) -> bool {
@@ -174,10 +163,7 @@ pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &st
             let selection = MountedSelection {
                 index: None,
                 keys: vec![UiSelectionKey::Text(
-                    state
-                        .value_at(owner, "value")
-                        .unwrap_or_default()
-                        .to_owned(),
+                    state.value_at(owner, "value").unwrap_or_default().to_owned(),
                 )],
             };
             state.set_selection_at(owner, selection);
@@ -190,9 +176,7 @@ fn restore_hidden_focus(state: &mut MountedUiInstance, owner: u32, fallback: Opt
     let Some(focused) = state.focused_node else {
         return;
     };
-    if !crate::systems::focus::contains(state.view(), owner, focused)
-        || shown(state.view(), focused)
-    {
+    if !crate::systems::focus::contains(state.view(), owner, focused) || shown(state.view(), focused) {
         return;
     }
     let fallback = fallback.filter(|&node| !super::is_within_disabled_control(state.view(), node));

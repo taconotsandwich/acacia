@@ -50,9 +50,7 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
         let mut run = Run::configured(config.clone());
         let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
         mixer.set_latency_compensation(73).unwrap();
-        mixer
-            .set_send(BusId(41), BusId(9), 0.31, SendTap::PostFader)
-            .unwrap();
+        mixer.set_send(BusId(41), BusId(9), 0.31, SendTap::PostFader).unwrap();
         let voice = run
             .audio
             .play(
@@ -75,9 +73,7 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
                 },
             )
             .unwrap();
-        run.audio
-            .set_send(voice, BusId(9), 0.29, SendTap::PreFader)
-            .unwrap();
+        run.audio.set_send(voice, BusId(9), 0.29, SendTap::PreFader).unwrap();
         run.audio
             .play(
                 &clip(),
@@ -89,24 +85,15 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
             )
             .unwrap();
         run.render(warmup);
-        assert_eq!(
-            mixer.latency_compensation().state,
-            LatencyCompensationState::Active
-        );
+        assert_eq!(mixer.latency_compensation().state, LatencyCompensationState::Active);
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         run.samples.clear();
         run.render(117);
         run.audio.seek(voice, 0.003).unwrap();
-        run.audio
-            .remove_send(voice, BusId(9), SendTap::PreFader)
-            .unwrap();
+        run.audio.remove_send(voice, BusId(9), SendTap::PreFader).unwrap();
         run.render(113);
-        mixer
-            .remove_send(BusId(41), BusId(9), SendTap::PostFader)
-            .unwrap();
-        mixer
-            .set_send(BusId(41), BusId(9), 0.41, SendTap::PreFader)
-            .unwrap();
+        mixer.remove_send(BusId(41), BusId(9), SendTap::PostFader).unwrap();
+        mixer.set_send(BusId(41), BusId(9), 0.41, SendTap::PreFader).unwrap();
         run.render(29);
         run.audio.stop(voice, Fade::linear(0.0007)).unwrap();
         run.render(211);
@@ -115,23 +102,14 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
         assert!(log.checkpoint.as_ref().unwrap().compensation.is_some());
         for mutation in 0..3 {
             let mut invalid = log.clone();
-            let bytes = invalid
-                .checkpoint
-                .as_mut()
-                .unwrap()
-                .compensation
-                .as_mut()
-                .unwrap();
+            let bytes = invalid.checkpoint.as_mut().unwrap().compensation.as_mut().unwrap();
             match mutation {
                 0 => bytes.clear(),
                 1 => bytes[0] ^= 1,
                 2 => bytes.push(0),
                 _ => unreachable!(),
             }
-            assert!(
-                AudioCommandReplay::new(invalid, &acacia_audio_core::AudioMemory::default())
-                    .is_err()
-            );
+            assert!(AudioCommandReplay::new(invalid, &acacia_audio_core::AudioMemory::default()).is_err());
         }
     }
 }
@@ -200,9 +178,7 @@ fn command_capture_checkpoint_preserves_inactive_compensation_states_and_recover
                 &acacia_audio_core::AudioMemory::default(),
             )
             .unwrap();
-            run.audio
-                .try_send(AudioCommand::SetBusGraph { graph })
-                .unwrap();
+            run.audio.try_send(AudioCommand::SetBusGraph { graph }).unwrap();
             run.render(17);
         }
         assert_eq!(meter.read().state, state);
@@ -261,10 +237,7 @@ fn command_capture_checkpoint_rejects_oversized_delay_history_without_disturbing
     run.render(71);
     capture.stop();
     let log = capture.snapshot();
-    assert_eq!(
-        log.status.checkpoint,
-        AudioCheckpointStatus::CapacityExceeded
-    );
+    assert_eq!(log.status.checkpoint, AudioCheckpointStatus::CapacityExceeded);
     assert_eq!(log.status.checkpoint_bytes, 65536);
     assert!(log.checkpoint.is_none());
     assert!(AudioCommandReplay::new(log, &acacia_audio_core::AudioMemory::default()).is_err());

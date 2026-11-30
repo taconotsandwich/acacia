@@ -18,11 +18,7 @@ pub(super) struct Storage {
 }
 
 impl Storage {
-    pub(super) fn new(
-        capacity: usize,
-        inputs: &[GraphInterfacePin],
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub(super) fn new(capacity: usize, inputs: &[GraphInterfacePin], memory: &AudioMemory) -> Result<Self, AudioError> {
         if !(1..=4096).contains(&capacity) {
             return Err(AudioError::InvalidParameter {
                 name: "graph control capacity",

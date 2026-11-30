@@ -50,9 +50,7 @@ impl ThumbnailShelf {
                 .made
                 .iter()
                 .zip(&made)
-                .all(|((key, image), (other_key, other))| {
-                    key == other_key && Arc::ptr_eq(image, other)
-                });
+                .all(|((key, image), (other_key, other))| key == other_key && Arc::ptr_eq(image, other));
         if !same {
             shelved.made = Arc::new(made);
         }
@@ -79,11 +77,7 @@ impl SessionHandle {
 impl SessionState {
     /// The thumbnails of the assets in `wanted` that the project `published`
     /// shows has; any other project's assets are stale.
-    pub(super) fn thumbnails(
-        &self,
-        wanted: &WantedThumbnails,
-        published: &EditorPanelSnapshot,
-    ) -> AssetThumbnails {
+    pub(super) fn thumbnails(&self, wanted: &WantedThumbnails, published: &EditorPanelSnapshot) -> AssetThumbnails {
         let Self::Live { thumbnails, .. } = self else {
             return AssetThumbnails::new();
         };
@@ -110,13 +104,8 @@ impl SessionState {
                     else {
                         continue;
                     };
-                    let asset = acacia_editor::state::AssetEntry::new(
-                        format!("{project}/{path}"),
-                        path,
-                        "Image",
-                        path,
-                    )
-                    .with_import_action_sha256(format!("{modified:?}"));
+                    let asset = acacia_editor::state::AssetEntry::new(format!("{project}/{path}"), path, "Image", path)
+                        .with_import_action_sha256(format!("{modified:?}"));
                     (path, thumbnails.thumbnail_for(&asset, project))
                 }
                 acacia_editor::state::ToolIcon::Embedded { path, bytes } if ids.contains(path) => {

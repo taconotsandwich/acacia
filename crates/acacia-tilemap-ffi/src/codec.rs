@@ -34,10 +34,7 @@ pub extern "C" fn acacia_tilemap_tile_data_new() -> u64 {
 /// when `bytes_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap_tile_data_decode(
-    bytes_ptr: *const u8,
-    bytes_len: i32,
-) -> u64 {
+pub unsafe extern "C" fn acacia_tilemap_tile_data_decode(bytes_ptr: *const u8, bytes_len: i32) -> u64 {
     // SAFETY: C# passes `bytes_ptr` as `bytes_len` readable bytes, or null
     // with a zero length.
     let bytes = match unsafe { slice(bytes_ptr, bytes_len) } {
@@ -135,12 +132,7 @@ pub extern "C" fn acacia_tilemap_tile_data_get_cell_bounds(
 /// bounds is).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_tile_data_get_tile(
-    data: u64,
-    x: i32,
-    y: i32,
-    out_tile: Out<'_, i32>,
-) -> StatusCode {
+pub extern "C" fn acacia_tilemap_tile_data_get_tile(data: u64, x: i32, y: i32, out_tile: Out<'_, i32>) -> StatusCode {
     if out_tile.is_null() {
         return report("out_tile", ArgError::Null { len: None });
     }
@@ -158,12 +150,7 @@ pub extern "C" fn acacia_tilemap_tile_data_get_tile(
 /// checked against a tileset: the data names none.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_tile_data_set_tile(
-    data: u64,
-    x: i32,
-    y: i32,
-    tile_id: i32,
-) -> StatusCode {
+pub extern "C" fn acacia_tilemap_tile_data_set_tile(data: u64, x: i32, y: i32, tile_id: i32) -> StatusCode {
     let tile = match tile_id {
         -1 => TileCell::EMPTY,
         id if id >= 0 => TileCell::new(id as u32),
@@ -191,9 +178,7 @@ pub extern "C" fn acacia_tilemap_tile_data_resize_bounds(
     height: i32,
 ) -> StatusCode {
     let Some(bounds) = RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)) else {
-        set_last_error(&format!(
-            "bounds ({x}, {y}, {width}, {height}) are not representable"
-        ));
+        set_last_error(&format!("bounds ({x}, {y}, {width}, {height}) are not representable"));
         return StatusCode::InvalidArgument;
     };
     match TILE_DATA.with(data, |data| data.resize_bounds(bounds)) {

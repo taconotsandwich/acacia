@@ -17,18 +17,10 @@ fn no_readback_admissions_expire_only_after_device_simulation() {
     let mut admissions = Admissions::default();
     admissions.admit(1, 100, 1.0);
     admissions.advance(1, 10.0);
-    assert_eq!(
-        admissions.count(),
-        100,
-        "birth may be the frame's last step"
-    );
+    assert_eq!(admissions.count(), 100, "birth may be the frame's last step");
     admissions.advance(2, 0.5);
     admissions.advance(3, 0.0);
-    assert_eq!(
-        admissions.count(),
-        100,
-        "paused time cannot release the budget"
-    );
+    assert_eq!(admissions.count(), 100, "paused time cannot release the budget");
     admissions.advance(4, 0.5);
     assert_eq!(admissions.count(), 0);
 }

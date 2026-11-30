@@ -1,15 +1,11 @@
 use acacia_validation::EvidenceDigest;
 
 use super::{
-    artifact::{
-        ArtifactLogicalPath, ArtifactMediaType, ScenarioArtifact, ScenarioArtifactId,
-        ScenarioArtifactSet,
-    },
+    artifact::{ArtifactLogicalPath, ArtifactMediaType, ScenarioArtifact, ScenarioArtifactId, ScenarioArtifactSet},
     observation::{
-        AuthorityBindingError, ExpectedValueAuthority, ObservationContract,
-        ObservationContractError, ObservationExpectation, ObservationId, ObservationRequirement,
-        ObservationSetContract, ObservationSetError, ObservationUnit, ObservationValue,
-        ObservationValueKind, ObservationVerdict, ObservedObservation,
+        AuthorityBindingError, ExpectedValueAuthority, ObservationContract, ObservationContractError,
+        ObservationExpectation, ObservationId, ObservationRequirement, ObservationSetContract, ObservationSetError,
+        ObservationUnit, ObservationValue, ObservationValueKind, ObservationVerdict, ObservedObservation,
     },
 };
 
@@ -41,27 +37,14 @@ pub(super) fn exact_contract(
     .unwrap()
 }
 
-pub(super) fn observed(
-    id: &str,
-    unit: ObservationUnit,
-    value: ObservationValue,
-) -> ObservedObservation {
+pub(super) fn observed(id: &str, unit: ObservationUnit, value: ObservationValue) -> ObservedObservation {
     ObservedObservation::new(observation_id(id), unit, value)
 }
 
 #[test]
 fn observation_ids_are_canonical() {
-    assert_eq!(
-        observation_id("runtime.frame-count").as_str(),
-        "runtime.frame-count"
-    );
-    for invalid in [
-        "",
-        "Runtime.frame",
-        "runtime..frame",
-        "-runtime",
-        "runtime_1",
-    ] {
+    assert_eq!(observation_id("runtime.frame-count").as_str(), "runtime.frame-count");
+    for invalid in ["", "Runtime.frame", "runtime..frame", "-runtime", "runtime_1"] {
         assert!(ObservationId::parse(invalid).is_err(), "{invalid}");
     }
 }
@@ -87,21 +70,9 @@ fn checked_finalizer_reports_missing_unexpected_and_duplicate_ids() {
     let error = contract
         .finalize(
             vec![
-                observed(
-                    "required-a",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(1),
-                ),
-                observed(
-                    "required-a",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(1),
-                ),
-                observed(
-                    "unexpected",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(3),
-                ),
+                observed("required-a", ObservationUnit::Count, ObservationValue::U64(1)),
+                observed("required-a", ObservationUnit::Count, ObservationValue::U64(1)),
+                observed("unexpected", ObservationUnit::Count, ObservationValue::U64(3)),
             ],
             &ScenarioArtifactSet::default(),
         )
@@ -146,25 +117,14 @@ fn optional_observations_may_be_absent_without_this_layer_claiming_scenario_pass
         )
         .unwrap();
     assert_eq!(without_optional.observations().len(), 1);
-    assert_eq!(
-        without_optional.is_match(&observation_id("required")),
-        Some(true)
-    );
+    assert_eq!(without_optional.is_match(&observation_id("required")), Some(true));
     assert_eq!(without_optional.is_match(&observation_id("optional")), None);
 
     let present = contract
         .finalize(
             vec![
-                observed(
-                    "required",
-                    ObservationUnit::Unitless,
-                    ObservationValue::Bool(true),
-                ),
-                observed(
-                    "optional",
-                    ObservationUnit::Unitless,
-                    ObservationValue::Bool(true),
-                ),
+                observed("required", ObservationUnit::Unitless, ObservationValue::Bool(true)),
+                observed("optional", ObservationUnit::Unitless, ObservationValue::Bool(true)),
             ],
             &ScenarioArtifactSet::default(),
         )
@@ -184,19 +144,12 @@ fn verdict_is_computed_and_cannot_be_supplied_by_the_caller() {
     .unwrap();
     let result = contract
         .finalize(
-            vec![observed(
-                "frame",
-                ObservationUnit::Frames,
-                ObservationValue::U64(4),
-            )],
+            vec![observed("frame", ObservationUnit::Frames, ObservationValue::U64(4))],
             &ScenarioArtifactSet::default(),
         )
         .unwrap();
 
-    assert_eq!(
-        result.observations()[0].verdict(),
-        ObservationVerdict::Mismatch
-    );
+    assert_eq!(result.observations()[0].verdict(), ObservationVerdict::Mismatch);
     assert_eq!(result.is_match(&observation_id("frame")), Some(false));
 }
 
@@ -290,10 +243,7 @@ fn exact_float_observations_compare_canonical_bits() {
             &ScenarioArtifactSet::default(),
         )
         .unwrap();
-    assert_eq!(
-        negative_zero.is_match(&observation_id("value")),
-        Some(false)
-    );
+    assert_eq!(negative_zero.is_match(&observation_id("value")), Some(false));
 }
 
 #[test]
@@ -308,11 +258,7 @@ fn observed_value_kind_and_unit_must_match_the_contract() {
 
     let kind_error = contract
         .finalize(
-            vec![observed(
-                "frame",
-                ObservationUnit::Frames,
-                ObservationValue::I64(5),
-            )],
+            vec![observed("frame", ObservationUnit::Frames, ObservationValue::I64(5))],
             &ScenarioArtifactSet::default(),
         )
         .unwrap_err();
@@ -329,11 +275,7 @@ fn observed_value_kind_and_unit_must_match_the_contract() {
 
     let unit_error = contract
         .finalize(
-            vec![observed(
-                "frame",
-                ObservationUnit::Seconds,
-                ObservationValue::U64(5),
-            )],
+            vec![observed("frame", ObservationUnit::Seconds, ObservationValue::U64(5))],
             &ScenarioArtifactSet::default(),
         )
         .unwrap_err();
@@ -415,10 +357,7 @@ fn artifact_authority_must_resolve_to_the_exact_captured_digest() {
             ObservationRequirement::Required,
             ObservationUnit::Unitless,
             ObservationExpectation::Exact(ObservationValue::Bool(true)),
-            ExpectedValueAuthority::independent_artifact(
-                authority_id.clone(),
-                expected_digest.clone(),
-            ),
+            ExpectedValueAuthority::independent_artifact(authority_id.clone(), expected_digest.clone()),
         )
         .unwrap(),
     ])
@@ -447,10 +386,7 @@ fn artifact_authority_must_resolve_to_the_exact_captured_digest() {
     );
     assert!(matches!(
         contract
-            .finalize(
-                actual,
-                &ScenarioArtifactSet::new(vec![wrong_artifact]).unwrap()
-            )
+            .finalize(actual, &ScenarioArtifactSet::new(vec![wrong_artifact]).unwrap())
             .unwrap_err(),
         ObservationSetError::UnboundAuthority {
             source: AuthorityBindingError::ArtifactDigestMismatch { .. },

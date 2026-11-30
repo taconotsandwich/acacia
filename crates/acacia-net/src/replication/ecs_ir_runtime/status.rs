@@ -58,9 +58,7 @@ impl EcsIrReplicationStatus {
     }
 
     pub fn peer_ready(&self, peer: ConnectionId) -> bool {
-        self.ready_peers
-            .binary_search_by_key(&peer.0, |peer| peer.0)
-            .is_ok()
+        self.ready_peers.binary_search_by_key(&peer.0, |peer| peer.0).is_ok()
     }
 
     pub(crate) fn current_peer_ready(
@@ -95,29 +93,18 @@ pub(super) fn truncate_error(message: &str) -> String {
     message[..end].to_owned()
 }
 
-pub(super) fn record_terminal_error(
-    status: &mut EcsIrReplicationStatus,
-    peer: ConnectionId,
-    message: &str,
-) {
+pub(super) fn record_terminal_error(status: &mut EcsIrReplicationStatus, peer: ConnectionId, message: &str) {
     tracing::warn!(target: "acacia_net::ecs_ir", ?peer, "{message}");
     status.terminal_disconnects = status.terminal_disconnects.saturating_add(1);
     status.last_error = Some(truncate_error(message));
 }
 
-pub(super) fn record_runtime_error(
-    status: &mut EcsIrReplicationStatus,
-    peer: ConnectionId,
-    message: &str,
-) {
+pub(super) fn record_runtime_error(status: &mut EcsIrReplicationStatus, peer: ConnectionId, message: &str) {
     tracing::warn!(target: "acacia_net::ecs_ir", ?peer, "{message}");
     status.last_error = Some(truncate_error(message));
 }
 
-pub(super) fn record_runtime_error_without_peer(
-    status: &mut EcsIrReplicationStatus,
-    message: &str,
-) {
+pub(super) fn record_runtime_error_without_peer(status: &mut EcsIrReplicationStatus, message: &str) {
     tracing::error!(target: "acacia_net::ecs_ir", "{message}");
     status.last_error = Some(truncate_error(message));
 }

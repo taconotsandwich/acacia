@@ -426,17 +426,13 @@ impl<V: ParticleVec> ParticleBuffer<V> {
     /// Live particle angular velocities, if the field is enabled.
     #[inline]
     pub fn angular_velocities(&self) -> Option<&[f32]> {
-        self.angular_velocity
-            .as_deref()
-            .map(|a| &a[..self.count as usize])
+        self.angular_velocity.as_deref().map(|a| &a[..self.count as usize])
     }
 
     /// Live particle custom data, if the `custom_data` field is enabled.
     #[inline]
     pub fn custom_data(&self) -> Option<&[[f32; 4]]> {
-        self.custom_data
-            .as_deref()
-            .map(|d| &d[..self.count as usize])
+        self.custom_data.as_deref().map(|d| &d[..self.count as usize])
     }
 
     /// Mutable live particle custom data, if the field is enabled.

@@ -113,10 +113,7 @@ impl ModalOptions {
     /// The field at fault and why, for the graph's own error.
     pub(super) fn problem(&self) -> Option<(&'static str, &'static str)> {
         if !self.fundamental_hz.is_finite() || self.fundamental_hz <= 0.0 {
-            return Some((
-                "fundamental_hz",
-                "fundamental_hz must be finite and positive",
-            ));
+            return Some(("fundamental_hz", "fundamental_hz must be finite and positive"));
         }
         if self.modes.len() > MAX_MODAL_MODES {
             return Some(("modes", "a modal node holds at most 64 modes"));
@@ -185,11 +182,7 @@ pub struct Modal {
 }
 
 impl Modal {
-    pub fn new(
-        options: &ModalOptions,
-        rate: u32,
-        memory: &AudioMemory,
-    ) -> Result<Box<Self>, AudioError> {
+    pub fn new(options: &ModalOptions, rate: u32, memory: &AudioMemory) -> Result<Box<Self>, AudioError> {
         let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Self>() as u64)?;
         let count = options.count();
         let mut modal = Box::new(Self {

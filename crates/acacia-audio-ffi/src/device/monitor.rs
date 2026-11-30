@@ -5,8 +5,7 @@ use std::{
 
 use crate::ffi_types::{FfiAudioVoiceMarker, FfiAudioVoiceStatus};
 use acacia_scripting_core::{
-    StatusCode, abi::Out, error_buffer::set_last_error, ffi::access::read_resource_optional,
-    handle_ids::alloc_handle,
+    StatusCode, abi::Out, error_buffer::set_last_error, ffi::access::read_resource_optional, handle_ids::alloc_handle,
 };
 
 use crate::value;
@@ -32,17 +31,12 @@ fn monitor(handle: u64) -> Result<VoiceMonitor, StatusCode> {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_monitor_acquire(
-    voice_id: u32,
-    out: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_monitor_acquire(voice_id: u32, out: Out<'_, u64>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
     };
-    let monitor = match read_resource_optional::<AudioState, _>(|state| {
-        state.voice_monitor(VoiceId(voice_id))
-    }) {
+    let monitor = match read_resource_optional::<AudioState, _>(|state| state.voice_monitor(VoiceId(voice_id))) {
         Some(Some(Some(monitor))) => monitor,
         Some(Some(None)) => return value::invalid("audio voice monitor is unavailable"),
         _ => {
@@ -75,10 +69,7 @@ pub extern "C" fn acacia_audio_voice_monitor_release(handle: u64) -> StatusCode 
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_monitor_read(
-    handle: u64,
-    out: Out<'_, FfiAudioVoiceStatus>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_monitor_read(handle: u64, out: Out<'_, FfiAudioVoiceStatus>) -> StatusCode {
     let result = monitor(handle).map(|monitor| {
         let status = monitor.read();
         FfiAudioVoiceStatus {
@@ -96,10 +87,7 @@ pub extern "C" fn acacia_audio_voice_monitor_read(
 /// Returns 1 for a marker, 0 for an empty queue, and -1 on failure.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_monitor_poll_marker(
-    handle: u64,
-    out: Out<'_, FfiAudioVoiceMarker>,
-) -> i32 {
+pub extern "C" fn acacia_audio_voice_monitor_poll_marker(handle: u64, out: Out<'_, FfiAudioVoiceMarker>) -> i32 {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(_) => return -1,

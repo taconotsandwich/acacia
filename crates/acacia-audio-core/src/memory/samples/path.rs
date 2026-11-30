@@ -22,10 +22,7 @@ pub struct PathPreparation {
 }
 
 impl SampleMemory {
-    pub(crate) fn prepare_path(
-        &mut self,
-        path: &Arc<Path>,
-    ) -> Result<Option<PathPreparation>, AudioError> {
+    pub(crate) fn prepare_path(&mut self, path: &Arc<Path>) -> Result<Option<PathPreparation>, AudioError> {
         self.collect();
         let payload = Payload::Path(Arc::downgrade(path));
         if self.allocations.contains(&payload) {

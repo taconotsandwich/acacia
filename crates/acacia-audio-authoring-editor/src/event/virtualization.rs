@@ -79,10 +79,7 @@ pub(super) fn apply_click(event: &mut AudioEventDefinition, id: &str) -> Result<
 }
 
 /// The threshold's text, where none leaves a voice physical however quiet.
-pub(super) fn apply_threshold(
-    event: &mut AudioEventDefinition,
-    text: &str,
-) -> Result<(), Diagnostic> {
+pub(super) fn apply_threshold(event: &mut AudioEventDefinition, text: &str) -> Result<(), Diagnostic> {
     may_edit(event)?;
     event.timeline.virtualization.volume_threshold_db = match text.trim() {
         "" => None,

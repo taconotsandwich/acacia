@@ -1,6 +1,4 @@
-use acacia_editor::{
-    presentation::asset_structure::AssetStructurePanel, state::EditorPanelSnapshot,
-};
+use acacia_editor::{presentation::asset_structure::AssetStructurePanel, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_ui_script::UiActionEvent;
@@ -71,30 +69,17 @@ impl Authoring {
         self.target = None;
     }
 
-    pub(crate) fn choose(
-        &mut self,
-        id: &str,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub(crate) fn choose(&mut self, id: &str, session: &SessionHandle) -> Option<Result<(), String>> {
         let template = id.strip_prefix("structure-insert-").map(str::to_owned);
-        if template.is_none()
-            && !matches!(
-                id,
-                "structure-rename" | "structure-duplicate" | "structure-delete"
-            )
-        {
+        if template.is_none() && !matches!(id, "structure-rename" | "structure-duplicate" | "structure-delete") {
             return None;
         }
         let Some(target) = self.target.take() else {
-            return Some(Err(
-                "The asset structure menu has no editable target.".into()
-            ));
+            return Some(Err("The asset structure menu has no editable target.".into()));
         };
         let snapshot = session.read().snapshot;
         if snapshot.project_path != target.project || snapshot.selected_asset_id != target.asset {
-            return Some(Err(
-                "The selected asset changed; the menu action was discarded.".into(),
-            ));
+            return Some(Err("The selected asset changed; the menu action was discarded.".into()));
         }
         if id == "structure-rename" {
             let result = session.command(move |session| {
@@ -138,15 +123,9 @@ impl Authoring {
         use acacia_window::{WindowMenu, WindowMenuEntry as Entry};
         let panel = AssetStructurePanel::from_snapshot(snapshot);
         let valid = self.target.as_ref().is_some_and(|target| {
-            target.project == snapshot.project_path
-                && target.asset == panel.asset_id
-                && panel.authorable
+            target.project == snapshot.project_path && target.asset == panel.asset_id && panel.authorable
         });
-        let editable = valid
-            && self
-                .target
-                .as_ref()
-                .is_some_and(|target| !target.element.is_empty());
+        let editable = valid && self.target.as_ref().is_some_and(|target| !target.element.is_empty());
         let mut add = WindowMenu::new(
             "structure-add-menu",
             "Add Element",
@@ -161,15 +140,7 @@ impl Authoring {
                 ("video", "Video"),
             ]
             .into_iter()
-            .map(|(template, label)| {
-                item(
-                    &format!("structure-insert-{template}"),
-                    label,
-                    valid,
-                    None,
-                    true,
-                )
-            })
+            .map(|(template, label)| item(&format!("structure-insert-{template}"), label, valid, None, true))
             .collect(),
         );
         add.enabled = valid;

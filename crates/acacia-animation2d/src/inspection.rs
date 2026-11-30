@@ -6,8 +6,7 @@ use std::collections::BTreeMap;
 
 use acacia_app::{App, Time};
 use acacia_core::playback::{
-    PlaybackContribution, PlaybackHandle, PlaybackHistory, PlaybackOwner, PlaybackPhase,
-    PlaybackResult, PlaybackRow,
+    PlaybackContribution, PlaybackHandle, PlaybackHistory, PlaybackOwner, PlaybackPhase, PlaybackResult, PlaybackRow,
 };
 use acacia_core::{AssetId, Resource};
 use acacia_ecs::{IncludeInactive, Phase, ScheduleNodeKey, World};
@@ -34,9 +33,7 @@ impl Resource for SpriteAnimationInspectionRecorder {}
 
 impl SpriteAnimationInspectionRecorder {
     pub fn animators(&self) -> impl Iterator<Item = (Uuid, &[PlaybackRow])> {
-        self.animators
-            .iter()
-            .map(|(entity, rows)| (*entity, rows.as_slice()))
+        self.animators.iter().map(|(entity, rows)| (*entity, rows.as_slice()))
     }
 
     pub fn history(&self) -> &PlaybackHistory {
@@ -46,25 +43,15 @@ impl SpriteAnimationInspectionRecorder {
 
 /// Start recording in `app`, after the frame's animators have ticked.
 pub fn install_sprite_animation_inspection(app: &mut App) {
-    if app
-        .world
-        .get_resource::<SpriteAnimationInspectionRecorder>()
-        .is_none()
-    {
+    if app.world.get_resource::<SpriteAnimationInspectionRecorder>().is_none() {
         app.add_resource(SpriteAnimationInspectionRecorder::default());
     }
-    app.schedule.upsert_exclusive_system(
-        Phase::LateUpdate,
-        RECORD_KEY,
-        RECORD_SYSTEM,
-        record_animators,
-    );
+    app.schedule
+        .upsert_exclusive_system(Phase::LateUpdate, RECORD_KEY, RECORD_SYSTEM, record_animators);
 }
 
 fn record_animators(world: &mut World) {
-    let frame = world
-        .get_resource::<Time>()
-        .map_or(0, |time| time.frame_count());
+    let frame = world.get_resource::<Time>().map_or(0, |time| time.frame_count());
     let mut unnamed = Vec::new();
     world.for_each_instance::<Animator2D>(IncludeInactive, |entity, _| unnamed.push(entity));
     for entity in unnamed {

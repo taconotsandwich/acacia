@@ -14,11 +14,7 @@ pub(super) fn name(input: &InputResource, id: u32) -> Option<&str> {
 /// refused with the last error set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_intern_name(
-    kind: u8,
-    text_ptr: *const u8,
-    text_len: i32,
-) -> u32 {
+pub unsafe extern "C" fn acacia_input_intern_name(kind: u8, text_ptr: *const u8, text_len: i32) -> u32 {
     // SAFETY: C# passes `text_ptr` as `text_len` readable UTF-8 bytes.
     let text = match unsafe { utf8(text_ptr, text_len) } {
         Ok(text) => text,
@@ -31,10 +27,7 @@ pub unsafe extern "C" fn acacia_input_intern_name(
         let valid = match kind {
             1 => input.layouts().control(text).is_some(),
             2 => input.layouts().get(text).is_some(),
-            3 => input
-                .layouts()
-                .layouts()
-                .any(|layout| layout.usage(text).is_some()),
+            3 => input.layouts().layouts().any(|layout| layout.usage(text).is_some()),
             _ => false,
         };
         if valid {
@@ -53,12 +46,7 @@ pub unsafe extern "C" fn acacia_input_intern_name(
 /// `out_ptr` is a size query.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_interned_name(
-    id: u32,
-    part: u8,
-    out_ptr: *mut u8,
-    out_capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_input_interned_name(id: u32, part: u8, out_ptr: *mut u8, out_capacity: i32) -> i32 {
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
     let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
         Ok(out) => out,

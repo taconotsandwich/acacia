@@ -16,19 +16,17 @@ mod reference;
 mod registry;
 
 pub use attach::{
-    acacia_script_attach, acacia_script_attach_batch_to_world, acacia_script_attach_to_world,
-    acacia_script_detach, acacia_script_detach_for_reload_from_world,
-    acacia_script_detach_from_world, acacia_script_get_enabled,
-    acacia_script_remove_placeholder_from_world, acacia_script_set_enabled,
-    discard_all_managed_script_storage,
+    acacia_script_attach, acacia_script_attach_batch_to_world, acacia_script_attach_to_world, acacia_script_detach,
+    acacia_script_detach_for_reload_from_world, acacia_script_detach_from_world, acacia_script_get_enabled,
+    acacia_script_remove_placeholder_from_world, acacia_script_set_enabled, discard_all_managed_script_storage,
 };
 pub use fatal::acacia_script_report_engine_access_fatal;
 pub use fields::acacia_field_map_load;
 #[cfg(test)]
 use fields::{align_up, pending_script_blob, register_field_blob_layout};
 pub use fixed_blob::{
-    FIXED_FIELD_PUBLISH_RECORD_WORDS, acacia_script_fixed_blob_generation_address,
-    acacia_script_fixed_blob_lookup, acacia_script_fixed_fields_publish,
+    FIXED_FIELD_PUBLISH_RECORD_WORDS, acacia_script_fixed_blob_generation_address, acacia_script_fixed_blob_lookup,
+    acacia_script_fixed_fields_publish,
 };
 pub use lookup::acacia_script_collect_handles;
 pub use overlay::{acacia_script_overlay_begin, acacia_script_overlay_end};
@@ -36,16 +34,12 @@ pub use packet::acacia_script_exchange;
 pub use quarantine::{acacia_script_quarantine_count, acacia_script_quarantine_get_name};
 pub use reference::collect_deferred_script_references_from_world;
 pub use registry::{
-    acacia_script_register_type, acacia_script_registration_begin,
-    acacia_script_registration_commit, acacia_script_set_execution_order,
-    acacia_script_set_lifecycle_descriptor, acacia_script_set_required_components,
+    acacia_script_register_type, acacia_script_registration_begin, acacia_script_registration_commit,
+    acacia_script_set_execution_order, acacia_script_set_lifecycle_descriptor, acacia_script_set_required_components,
     acacia_script_set_required_native_components,
 };
 
-pub(crate) fn remove_script_packet_entity(
-    world: &mut acacia_ecs::World,
-    entity_bits: u64,
-) -> Result<(), String> {
+pub(crate) fn remove_script_packet_entity(world: &mut acacia_ecs::World, entity_bits: u64) -> Result<(), String> {
     packet::script_entity_removed(world, entity_bits)
         .map(|_| ())
         .map_err(|error| report_packet_epoch_exhaustion(entity_bits, 0, "entity removal", error))
@@ -72,14 +66,12 @@ fn report_packet_epoch_exhaustion(
     error: acacia_scripting_core::script_packet::RevisionExhausted,
 ) -> String {
     let message = format!("script storage epoch exhausted during {operation}: {error}");
-    acacia_scripting_core::script_fatal::report(
-        acacia_scripting_core::script_fatal::EngineAccessFatal {
-            violation: acacia_scripting_core::script_fatal::EngineAccessViolation::Unknown,
-            entity_bits,
-            script_type_id,
-            message: message.clone(),
-        },
-    );
+    acacia_scripting_core::script_fatal::report(acacia_scripting_core::script_fatal::EngineAccessFatal {
+        violation: acacia_scripting_core::script_fatal::EngineAccessViolation::Unknown,
+        entity_bits,
+        script_type_id,
+        message: message.clone(),
+    });
     message
 }
 

@@ -8,11 +8,7 @@ struct FixtureCase {
     fail_body: bool,
 }
 impl ScriptTest for FixtureCase {
-    fn before_each(
-        &mut self,
-        cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<(), TestFailure> {
+    fn before_each(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
         let reference = test.fixture.node("subject")?;
         let entity = cx.resolve_node(reference).unwrap();
         cx.get_on_mut::<Name>(entity).unwrap().0 = "prepared".into();
@@ -22,11 +18,7 @@ impl ScriptTest for FixtureCase {
         }
         Ok(())
     }
-    fn resume(
-        &mut self,
-        cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         let entity = cx.resolve_node(test.fixture.node("subject")?).unwrap();
         assert_eq!(cx.get_on::<Name>(entity).unwrap().0, "prepared");
         if self.fail_body {
@@ -34,11 +26,7 @@ impl ScriptTest for FixtureCase {
         }
         Ok(TestStep::WaitFrames(10))
     }
-    fn after_each(
-        &mut self,
-        cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<(), TestFailure> {
+    fn after_each(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
         let entity = cx.resolve_node(test.fixture.node("subject")?).unwrap();
         cx.get_on_mut::<Name>(entity).unwrap().0 = "cleaned".into();
         test.observe("teardown", test.phase() == TestPhase::Teardown)?;

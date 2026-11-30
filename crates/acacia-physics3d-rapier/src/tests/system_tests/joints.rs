@@ -95,11 +95,7 @@ fn get_mass_returns_value_for_body_with_collider() {
     let mut world = RapierBackend3D::new();
     let entity = Entity::new(1, 1);
     let handle = world.insert_body(entity, RigidBodyBuilder::dynamic().build());
-    world.insert_collider(
-        entity,
-        ColliderBuilder::ball(1.0).density(1.0).build(),
-        handle,
-    );
+    world.insert_collider(entity, ColliderBuilder::ball(1.0).density(1.0).build(), handle);
     let mass = world.get_mass(entity).unwrap();
     assert!(mass > 0.0, "mass should be positive, got {mass}");
 }
@@ -358,11 +354,7 @@ fn torque_application() {
     let entity = Entity::new(1, 1);
     let body = RigidBodyBuilder::dynamic().gravity_scale(0.0).build();
     let handle = world.insert_body(entity, body);
-    world.insert_collider(
-        entity,
-        ColliderBuilder::ball(1.0).density(1.0).build(),
-        handle,
-    );
+    world.insert_collider(entity, ColliderBuilder::ball(1.0).density(1.0).build(), handle);
 
     let body = world.get_body_mut(entity).unwrap();
     body.add_torque(Vector::new(0.0, 100.0, 0.0), true);
@@ -370,10 +362,7 @@ fn torque_application() {
     step_world(&mut world, 10);
 
     let ang_vel = world.get_angular_velocity(entity).unwrap();
-    assert!(
-        ang_vel.y.abs() > 0.0,
-        "torque should produce angular velocity"
-    );
+    assert!(ang_vel.y.abs() > 0.0, "torque should produce angular velocity");
 }
 
 #[test]
@@ -385,11 +374,7 @@ fn impulse_at_point_application() {
         .translation(Vector::new(0.0, 0.0, 0.0))
         .build();
     let handle = world.insert_body(entity, body);
-    world.insert_collider(
-        entity,
-        ColliderBuilder::ball(1.0).density(1.0).build(),
-        handle,
-    );
+    world.insert_collider(entity, ColliderBuilder::ball(1.0).density(1.0).build(), handle);
 
     {
         let body = world.get_body_mut(entity).unwrap();
@@ -415,11 +400,7 @@ fn force_at_point_application() {
         .translation(Vector::new(0.0, 0.0, 0.0))
         .build();
     let handle = world.insert_body(entity, body);
-    world.insert_collider(
-        entity,
-        ColliderBuilder::ball(1.0).density(1.0).build(),
-        handle,
-    );
+    world.insert_collider(entity, ColliderBuilder::ball(1.0).density(1.0).build(), handle);
 
     {
         let body = world.get_body_mut(entity).unwrap();

@@ -3,9 +3,7 @@ use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::{LocalTransform2D, LocalTransform3D, Name, World};
 use acacia_editor_play::{LiveNodeEdit, PlayError};
 use acacia_node::file::{decode_component_fields, try_decode_component_payload};
-use acacia_node::{
-    DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, NodeData, SerializeFn,
-};
+use acacia_node::{DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, NodeData, SerializeFn};
 use glam::{Quat, Vec2, Vec3};
 
 use super::script_application::{apply_script_application, prepare_script_application};
@@ -33,17 +31,10 @@ impl LiveComponentSnapshot {
         clippy::disallowed_methods,
         reason = "live apply snapshots each component's enable bit to restore it"
     )]
-    fn capture(
-        world: &World,
-        entity: Entity,
-        update: &PreparedLiveComponentUpdate,
-    ) -> Result<Self, PlayError> {
+    fn capture(world: &World, entity: Entity, update: &PreparedLiveComponentUpdate) -> Result<Self, PlayError> {
         let value = if world.has_component_by_id(entity, update.type_id) {
             let serialize = update.serialize.as_ref().ok_or_else(|| {
-                PlayError::backend(format!(
-                    "component '{}' has no authoring serializer",
-                    update.name
-                ))
+                PlayError::backend(format!("component '{}' has no authoring serializer", update.name))
             })?;
             Some(
                 serialize(world, entity)
@@ -77,19 +68,13 @@ impl LiveComponentSnapshot {
         match self.value {
             Some(value) => {
                 world.set_instance_enabled_by_id(entity, self.type_id, 0, self.enabled);
-                (self.deserialize)(world, entity, &value).map_err(|error| {
-                    format!("failed to restore component '{}': {error}", self.name)
-                })
+                (self.deserialize)(world, entity, &value)
+                    .map_err(|error| format!("failed to restore component '{}': {error}", self.name))
             }
             None => world
                 .remove_component_by_id(entity, self.type_id)
                 .map(|_| ())
-                .map_err(|error| {
-                    format!(
-                        "failed to remove newly added component '{}': {error}",
-                        self.name
-                    )
-                }),
+                .map_err(|error| format!("failed to remove newly added component '{}': {error}", self.name)),
         }
     }
 }
@@ -101,9 +86,7 @@ pub(crate) fn apply_to_live_world(
     world: &mut World,
     node: &NodeData,
     edit: &LiveNodeEdit,
-    #[cfg(feature = "native-play")] native_registry: Option<
-        &acacia_script_rs::NativeScriptRegistry,
-    >,
+    #[cfg(feature = "native-play")] native_registry: Option<&acacia_script_rs::NativeScriptRegistry>,
 ) -> Result<(), PlayError> {
     let entity = world
         .lookup_by_id(node.id)
@@ -117,10 +100,7 @@ pub(crate) fn apply_to_live_world(
 
     match edit {
         LiveNodeEdit::Active => {
-            world.set_active(
-                entity,
-                !node.components.contains_key("acacia.core.Disabled"),
-            );
+            world.set_active(entity, !node.components.contains_key("acacia.core.Disabled"));
         }
         LiveNodeEdit::Transform => apply_transform(world, entity, node),
         LiveNodeEdit::ComponentFields(key) => apply_component_fields(world, entity, node, key)?,
@@ -169,12 +149,7 @@ fn apply_transform(world: &mut World, entity: Entity, node: &NodeData) {
     }
 }
 
-fn apply_component_fields(
-    world: &mut World,
-    entity: Entity,
-    node: &NodeData,
-    key: &str,
-) -> Result<(), PlayError> {
+fn apply_component_fields(world: &mut World, entity: Entity, node: &NodeData, key: &str) -> Result<(), PlayError> {
     let Some(update) = prepare_component_update(world, node, key)? else {
         return Ok(());
     };
@@ -196,12 +171,7 @@ fn apply_component_fields(
     Ok(())
 }
 
-fn apply_component_enabled(
-    world: &mut World,
-    entity: Entity,
-    node: &NodeData,
-    key: &str,
-) -> Result<(), PlayError> {
+fn apply_component_enabled(world: &mut World, entity: Entity, node: &NodeData, key: &str) -> Result<(), PlayError> {
     let Some(update) = prepare_component_update(world, node, key)? else {
         return Ok(());
     };
@@ -252,9 +222,7 @@ fn apply_scripts(
     world: &mut World,
     entity: Entity,
     node: &NodeData,
-    #[cfg(feature = "native-play")] native_registry: Option<
-        &acacia_script_rs::NativeScriptRegistry,
-    >,
+    #[cfg(feature = "native-play")] native_registry: Option<&acacia_script_rs::NativeScriptRegistry>,
 ) -> Result<(), PlayError> {
     let application = {
         let registry = world
@@ -269,16 +237,15 @@ fn apply_scripts(
             native_registry,
         )?
     };
-    apply_script_application(world, entity, application)
-        .map_err(|error| terminate_managed_play(world, error))
+    apply_script_application(world, entity, application).map_err(|error| terminate_managed_play(world, error))
 }
 
 fn terminate_managed_play(world: &mut World, error: PlayError) -> PlayError {
     let mut message = error.to_string();
     match acacia_runtime::abort_managed_play(world) {
-        Ok(true) => message.push_str(
-            "; managed play was terminated because script effects could not be safely replayed",
-        ),
+        Ok(true) => {
+            message.push_str("; managed play was terminated because script effects could not be safely replayed")
+        }
         Ok(false) => message.push_str(
             "; managed script effects could not be replayed because no hosted managed play session was loaded",
         ),
@@ -294,9 +261,10 @@ fn prepare_component_update(
     node: &NodeData,
     key: &str,
 ) -> Result<Option<PreparedLiveComponentUpdate>, PlayError> {
-    let value = node.components.get(key).ok_or_else(|| {
-        PlayError::backend(format!("node '{}' has no component '{key}'", node.id))
-    })?;
+    let value = node
+        .components
+        .get(key)
+        .ok_or_else(|| PlayError::backend(format!("node '{}' has no component '{key}'", node.id)))?;
     let registry = world
         .get_resource::<NodeComponentRegistry>()
         .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
@@ -327,8 +295,7 @@ fn live_component_update<'a>(
             .and_then(|key| registry.get_by_descriptor_key(&key))
     }) {
         let fields = if let Some(table) = value.as_table() {
-            acacia_node::file::validate_component_table_metadata(table)
-                .map_err(PlayError::backend)?;
+            acacia_node::file::validate_component_table_metadata(table).map_err(PlayError::backend)?;
             acacia_binary::Value::Table(acacia_node::component_fields_without_metadata(table))
         } else {
             value.clone()
@@ -338,18 +305,13 @@ fn live_component_update<'a>(
     if name.parse::<DescriptorId>().is_err() {
         return Ok(None);
     }
-    let payload = try_decode_component_payload(name, value).map_err(|message| {
-        PlayError::backend(format!("invalid component payload {name}: {message}"))
-    })?;
+    let payload = try_decode_component_payload(name, value)
+        .map_err(|message| PlayError::backend(format!("invalid component payload {name}: {message}")))?;
     let Some(descriptor) = registry.get_by_descriptor_id(payload.descriptor_id) else {
         return Ok(None);
     };
-    let fields = decode_component_fields(&descriptor.component_descriptor, &payload.fields)
-        .map_err(|message| {
-            PlayError::backend(format!(
-                "invalid component fields for '{}': {message}",
-                descriptor.name
-            ))
-        })?;
+    let fields = decode_component_fields(&descriptor.component_descriptor, &payload.fields).map_err(|message| {
+        PlayError::backend(format!("invalid component fields for '{}': {message}", descriptor.name))
+    })?;
     Ok(Some((descriptor, acacia_binary::Value::Table(fields))))
 }

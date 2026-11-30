@@ -62,11 +62,7 @@ impl EcsIrNode {
                 scale,
             }) => {
                 self.dimension == NodeDimension::D2
-                    && position
-                        .into_iter()
-                        .chain(scale)
-                        .chain([rotation])
-                        .all(f32::is_finite)
+                    && position.into_iter().chain(scale).chain([rotation]).all(f32::is_finite)
             }
             Some(SpawnPlacement::D3 {
                 position,
@@ -75,11 +71,7 @@ impl EcsIrNode {
             }) => {
                 let length: f32 = rotation.iter().map(|value| value * value).sum();
                 self.dimension == NodeDimension::D3
-                    && position
-                        .into_iter()
-                        .chain(scale)
-                        .chain(rotation)
-                        .all(f32::is_finite)
+                    && position.into_iter().chain(scale).chain(rotation).all(f32::is_finite)
                     && length.is_finite()
                     && length > 0.0
             }
@@ -129,18 +121,16 @@ impl EcsIrNode {
     }
 
     pub(super) fn decode(cursor: &mut Cursor<'_>) -> Result<Self, EcsIrWireError> {
-        let entity =
-            NetworkEntityId::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidHeader)?;
-        let dimension = NodeDimension::from_u8(cursor.read_array::<1>()?[0])
-            .ok_or(EcsIrWireError::InvalidNodeDimension)?;
+        let entity = NetworkEntityId::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidHeader)?;
+        let dimension =
+            NodeDimension::from_u8(cursor.read_array::<1>()?[0]).ok_or(EcsIrWireError::InvalidNodeDimension)?;
         let parent = NetworkEntityId::new(cursor.read_u64()?);
         let source = match cursor.read_array::<1>()?[0] {
             0 => None,
             1 => Some(EcsIrNodeSource {
                 asset: AssetId::from_uuid(Uuid::from_bytes(cursor.read_array()?)),
                 source_node: Uuid::from_bytes(cursor.read_array()?),
-                instance_root: NetworkEntityId::new(cursor.read_u64()?)
-                    .ok_or(EcsIrWireError::InvalidNodeSource)?,
+                instance_root: NetworkEntityId::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidNodeSource)?,
             }),
             _ => return Err(EcsIrWireError::InvalidNodeSource),
         };
@@ -184,10 +174,7 @@ fn read_floats<const N: usize>(cursor: &mut Cursor<'_>) -> Result<[f32; N], EcsI
     Ok(values)
 }
 
-pub(super) fn validate_nodes(
-    nodes: &[EcsIrNode],
-    despawns: &[NetworkEntityId],
-) -> Result<(), EcsIrWireError> {
+pub(super) fn validate_nodes(nodes: &[EcsIrNode], despawns: &[NetworkEntityId]) -> Result<(), EcsIrWireError> {
     let by_id: HashMap<_, _> = nodes.iter().map(|node| (node.entity, node)).collect();
     let mut complete = HashSet::new();
     for node in nodes {

@@ -88,8 +88,7 @@ fn publish_image(project: &Path, declared: &[&str]) {
     std::fs::create_dir_all(pointer.parent().unwrap()).unwrap();
     std::fs::write(
         &pointer,
-        serde_json::json!({ "plugins": [], "project": canonical, "declared": declared })
-            .to_string(),
+        serde_json::json!({ "plugins": [], "project": canonical, "declared": declared }).to_string(),
     )
     .unwrap();
     let earlier = SystemTime::now() - Duration::from_secs(3600);
@@ -173,8 +172,5 @@ fn a_built_library_in_the_editor_is_watched() {
     assert_eq!(watched, [PathBuf::from(library("opted"))]);
 
     std::fs::write(root.join(library("opted")), "built again").unwrap();
-    assert!(native_sources_changed(
-        &before,
-        &script_sources(root).unwrap()
-    ));
+    assert!(native_sources_changed(&before, &script_sources(root).unwrap()));
 }

@@ -1,11 +1,8 @@
 use super::{UiDocumentStore, input_canvas};
 use {
-    acacia_ui_mount::test_support::systems::keyed::fill,
-    acacia_ui_mount::test_support::systems::keyed::focus_key,
-    acacia_ui_mount::test_support::systems::keyed::focused_key,
-    acacia_ui_mount::test_support::systems::keyed::key,
-    acacia_ui_mount::test_support::systems::keyed::layout,
-    acacia_ui_mount::test_support::systems::keyed::markup,
+    acacia_ui_mount::test_support::systems::keyed::fill, acacia_ui_mount::test_support::systems::keyed::focus_key,
+    acacia_ui_mount::test_support::systems::keyed::focused_key, acacia_ui_mount::test_support::systems::keyed::key,
+    acacia_ui_mount::test_support::systems::keyed::layout, acacia_ui_mount::test_support::systems::keyed::markup,
 };
 
 #[test]
@@ -16,19 +13,10 @@ pub(crate) fn keyed_focus_restores_the_local_control_after_recycling_and_respect
 #[test]
 fn keyed_navigation_reaches_unmounted_rows_and_home_end_select_logical_keys() {
     let (mut world, canvas) = input_canvas(&markup("single"), 300, 300);
-    fill(
-        world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(canvas)
-            .unwrap(),
-        1000,
-    );
+    fill(world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(), 1000);
     layout(&mut world);
     focus_key(
-        world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(canvas)
-            .unwrap(),
+        world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(),
         canvas,
         5,
         "",

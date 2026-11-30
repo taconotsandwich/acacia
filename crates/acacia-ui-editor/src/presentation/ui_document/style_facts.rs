@@ -58,12 +58,7 @@ pub(super) fn ui_document_style_fact_rows(
         ));
     }
     if !facts.states.is_empty() {
-        rows.push(ui_style_fact_row(
-            asset,
-            selected,
-            "States",
-            &facts.states.join(", "),
-        ));
+        rows.push(ui_style_fact_row(asset, selected, "States", &facts.states.join(", ")));
     }
     if !facts.pseudo_elements.is_empty() {
         rows.push(ui_style_fact_row(
@@ -78,11 +73,7 @@ pub(super) fn ui_document_style_fact_rows(
             asset,
             selected,
             &format!("Keyframes {}", animation.name),
-            &format!(
-                "{} {}",
-                animation.blocks,
-                plural(animation.blocks, "block", "blocks")
-            ),
+            &format!("{} {}", animation.blocks, plural(animation.blocks, "block", "blocks")),
         ));
     }
 
@@ -104,12 +95,7 @@ fn ui_style_fact_section_row(facts: &UiStyleFacts) -> InspectorRow {
     row
 }
 
-fn ui_style_fact_row(
-    asset: &AssetEntry,
-    selected: &UiDocumentOutlineRow,
-    name: &str,
-    value: &str,
-) -> InspectorRow {
+fn ui_style_fact_row(asset: &AssetEntry, selected: &UiDocumentOutlineRow, name: &str, value: &str) -> InspectorRow {
     let mut row = blank_inspector_row("none");
     row.group = String::from("Style Rules");
     row.name = String::from(name);

@@ -58,11 +58,9 @@ pub unsafe extern "C" fn acacia_input_binding_overrides_save(
 ) -> StatusCode {
     // SAFETY: C# passes `out_issues` as `capacity` writable entries, or null to skip the issues.
     let out_issues = unsafe { query_out_slice(out_issues, capacity) };
-    super::user_access::write_user(user_index, |input, user| {
-        match input.save_binding_overrides(user) {
-            Ok(saved) => copy(input, saved, out_summary, out_issues),
-            Err(error) => status(Err(error)),
-        }
+    super::user_access::write_user(user_index, |input, user| match input.save_binding_overrides(user) {
+        Ok(saved) => copy(input, saved, out_summary, out_issues),
+        Err(error) => status(Err(error)),
     })
     .unwrap_or_else(|status| status)
 }

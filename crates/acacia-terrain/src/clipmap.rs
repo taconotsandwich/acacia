@@ -100,11 +100,7 @@ pub fn compute_clipmap_state(
     // cap (16) keeps every shift well-defined and bounds the coarsest
     // ring's extent to a sane planetary scale.
     let levels = levels.min(MAX_CLIPMAP_LEVELS);
-    if levels == 0
-        || base_resolution == 0
-        || !finest_cell_size.is_finite()
-        || finest_cell_size <= 0.0
-    {
+    if levels == 0 || base_resolution == 0 || !finest_cell_size.is_finite() || finest_cell_size <= 0.0 {
         // Return a fully-zeroed empty state. Previously this preserved
         // the input `levels` / `base_resolution` even when invalid,
         // creating the inconsistency `rings.is_empty()` && `levels != 0`

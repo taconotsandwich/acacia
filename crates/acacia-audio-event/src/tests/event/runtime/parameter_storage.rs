@@ -15,18 +15,11 @@ fn event_parameter_admission_rolls_back_before_ids_and_globals_are_published() {
     let mut h = Harness::new(32);
     let warmup = h
         .events
-        .create(Arc::new(definition(Instrument::Programmer {
-            name: "warmup".into(),
-        })))
+        .create(Arc::new(definition(Instrument::Programmer { name: "warmup".into() })))
         .unwrap();
     h.events.release(warmup).unwrap();
-    let mut data = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
-    for (name, flags) in [
-        ("local", ParameterFlags::empty()),
-        ("shared", ParameterFlags::GLOBAL),
-    ] {
+    let mut data = definition(Instrument::Single { clip: "tone".into() });
+    for (name, flags) in [("local", ParameterFlags::empty()), ("shared", ParameterFlags::GLOBAL)] {
         data.parameters.push(ParameterDefinition {
             name: name.into(),
             kind: ParameterKind::Continuous {
@@ -59,8 +52,7 @@ fn event_parameter_admission_rolls_back_before_ids_and_globals_are_published() {
     let data = Arc::new(data);
     let memory = h.audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
-    let bytes =
-        (2 * size_of::<acacia_audio_event_model::parameter_value::ParameterValue>() + 1) as u64;
+    let bytes = (2 * size_of::<acacia_audio_event_model::parameter_value::ParameterValue>() + 1) as u64;
     let next = h.events.next_id;
     for category in [Some(AudioMemoryCategory::Dsp), None] {
         let retained = memory.usage(category).reserved_bytes;
@@ -76,9 +68,7 @@ fn event_parameter_admission_rolls_back_before_ids_and_globals_are_published() {
         assert!(h.receiver.is_empty());
         memory.set_limit(category, u64::MAX).unwrap();
     }
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let first = h.events.create(Arc::clone(&data)).unwrap();
     assert_eq!(first.0, next);
     let retained = memory.usage(None).reserved_bytes;

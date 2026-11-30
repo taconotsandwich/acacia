@@ -29,8 +29,7 @@ impl ScriptRpcRequest {
         }
         #[cfg(feature = "native-script-replication")]
         if let Some((script_type, attachment)) = self.native_attachment
-            && (super::dispatch::attachment_identity(world, self.entity, script_type.0)
-                != Some(attachment)
+            && (super::dispatch::attachment_identity(world, self.entity, script_type.0) != Some(attachment)
                 || world
                     .get_resource::<super::ScriptRpcInbox>()
                     .and_then(|inbox| inbox.method(self.method))
@@ -39,14 +38,11 @@ impl ScriptRpcRequest {
             return Err(ScriptRpcError::UnknownEntity);
         }
         if let Some((script_type, attachment)) = self.managed_attachment
-            && (world
-                .get_resource::<ManagedScriptStore>()
-                .and_then(|store| {
-                    store.get(self.entity, script_type).map(|entry| {
-                        entry.slot().gc_handle != 0 && entry.attachment_identity() == attachment
-                    })
-                })
-                != Some(true)
+            && (world.get_resource::<ManagedScriptStore>().and_then(|store| {
+                store
+                    .get(self.entity, script_type)
+                    .map(|entry| entry.slot().gc_handle != 0 && entry.attachment_identity() == attachment)
+            }) != Some(true)
                 || world
                     .get_resource::<super::ScriptRpcInbox>()
                     .and_then(|inbox| inbox.method(self.method))
@@ -54,14 +50,7 @@ impl ScriptRpcRequest {
         {
             return Err(ScriptRpcError::UnknownEntity);
         }
-        queue_reserved_rpc(
-            world,
-            self.entity,
-            self.method,
-            self.target,
-            &self.payload,
-            self.permit,
-        )
+        queue_reserved_rpc(world, self.entity, self.method, self.target, &self.payload, self.permit)
     }
 }
 

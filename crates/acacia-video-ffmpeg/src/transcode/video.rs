@@ -34,11 +34,7 @@ fn decode_error(input_index: usize, operation: &str, error: impl std::fmt::Displ
     VideoError::Decode(format!("video stream {input_index}: {operation}: {error}"))
 }
 
-fn unsupported_error(
-    input_index: usize,
-    operation: &str,
-    error: impl std::fmt::Display,
-) -> VideoError {
+fn unsupported_error(input_index: usize, operation: &str, error: impl std::fmt::Display) -> VideoError {
     VideoError::Unsupported(format!("video stream {input_index}: {operation}: {error}"))
 }
 
@@ -88,9 +84,7 @@ impl VideoPlan {
         let codec = parameters.id();
         let decoder = ff::codec::context::Context::from_parameters(parameters)
             .and_then(|context| context.decoder().video())
-            .map_err(|error| {
-                crate::input_decoder_open_error("video", input_index, codec, "open decoder", error)
-            })?;
+            .map_err(|error| crate::input_decoder_open_error("video", input_index, codec, "open decoder", error))?;
         let color = Color::from_decoder(&decoder)?;
         let (width, height) = fit(decoder.width(), decoder.height(), options);
         // FFmpeg only exposes the coded size through an opened decoder. It
@@ -157,13 +151,7 @@ impl VideoPlan {
         let decoder = ff::codec::context::Context::from_parameters(parameters)
             .and_then(|context| context.decoder().video())
             .map_err(|error| {
-                crate::input_decoder_open_error(
-                    "video",
-                    self.input_index,
-                    codec,
-                    "open decoder",
-                    error,
-                )
+                crate::input_decoder_open_error("video", self.input_index, codec, "open decoder", error)
             })?;
 
         Ok(VideoLeg {
@@ -207,10 +195,7 @@ impl VideoLeg {
         self.drain(muxer)
     }
 
-    pub(super) fn finish(
-        &mut self,
-        muxer: &mut ff::format::context::Output,
-    ) -> Result<(), VideoError> {
+    pub(super) fn finish(&mut self, muxer: &mut ff::format::context::Output) -> Result<(), VideoError> {
         self.decoder
             .send_eof()
             .map_err(|e| decode_error(self.plan.input_index, "decoder eof", e))?;
@@ -242,8 +227,7 @@ impl VideoLeg {
                     "picture color description changed after encoder initialization",
                 ));
             }
-            let mut converted =
-                ff::frame::Video::new(PIXEL_FORMAT, self.plan.width, self.plan.height);
+            let mut converted = ff::frame::Video::new(PIXEL_FORMAT, self.plan.width, self.plan.height);
             self.scaler_for(&decoded)?
                 .run(&decoded, &mut converted)
                 .map_err(|e| decode_error(self.plan.input_index, "scale", e))?;
@@ -389,10 +373,7 @@ fn open_encoder(encoding: Encoding, input_index: usize) -> Result<OpenedEncoder,
     ))
 }
 
-fn build_encoder(
-    codec: ff::Codec,
-    encoding: Encoding,
-) -> Result<ff::codec::encoder::video::Video, String> {
+fn build_encoder(codec: ff::Codec, encoding: Encoding) -> Result<ff::codec::encoder::video::Video, String> {
     let mut encoder = ff::codec::context::Context::new_with_codec(codec)
         .encoder()
         .video()

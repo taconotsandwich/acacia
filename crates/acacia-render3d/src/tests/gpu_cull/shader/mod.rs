@@ -71,11 +71,7 @@ pub(super) enum CullPhase {
 /// keeping `sample_hiz` / `hiz_cull`). When `phase` is `Single` neither
 /// two-phase guard is defined, so the resolver reproduces the single-phase
 /// output exactly -- existing callers and their golden tests are unaffected.
-pub(super) fn cull_shader_source_guards(
-    has_hiz: bool,
-    multi_batch: bool,
-    phase: CullPhase,
-) -> String {
+pub(super) fn cull_shader_source_guards(has_hiz: bool, multi_batch: bool, phase: CullPhase) -> String {
     let two_phase = phase == CullPhase::Phase1;
     let phase2 = phase == CullPhase::Phase2;
     // Both two-phase entry points sample the HiZ pyramid, so the helpers must
@@ -89,10 +85,7 @@ pub(super) fn cull_shader_source_guards(
     out.push_str(instance);
     out.push('\n');
     if has_hiz {
-        out.push_str(include_str!(concat!(
-            env!("OUT_DIR"),
-            "/shaders/cull/hiz_test.wgsl"
-        )));
+        out.push_str(include_str!(concat!(env!("OUT_DIR"), "/shaders/cull/hiz_test.wgsl")));
         out.push('\n');
     }
 

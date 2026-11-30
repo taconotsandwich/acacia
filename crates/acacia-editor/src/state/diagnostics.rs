@@ -2,10 +2,7 @@ use acacia_api_desc::ComponentDescriptor;
 
 use super::{DISABLED_COMPONENT_KEY, EditorDiagnostic, Node, ScriptBehaviorEntry};
 
-pub(crate) fn component_descriptor_matches_name(
-    descriptor: &ComponentDescriptor,
-    name: &str,
-) -> bool {
+pub(crate) fn component_descriptor_matches_name(descriptor: &ComponentDescriptor, name: &str) -> bool {
     descriptor.name == name || descriptor.key.as_str() == name || descriptor.id.to_string() == name
 }
 
@@ -37,11 +34,9 @@ pub fn editor_diagnostics_for_nodes(
 
     if let Some(reason) = script_behavior_discovery_error {
         if nodes.iter().any(|node| {
-            node.scripts.keys().any(|script| {
-                !script_behaviors
-                    .iter()
-                    .any(|behavior| behavior.is_named(script))
-            })
+            node.scripts
+                .keys()
+                .any(|script| !script_behaviors.iter().any(|behavior| behavior.is_named(script)))
         }) {
             diagnostics.push(EditorDiagnostic::script_manifest_unavailable(reason));
         }
@@ -52,10 +47,7 @@ pub fn editor_diagnostics_for_nodes(
         let mut scripts = node.scripts.keys().collect::<Vec<_>>();
         scripts.sort();
         for script in scripts {
-            if !script_behaviors
-                .iter()
-                .any(|behavior| behavior.is_named(script))
-            {
+            if !script_behaviors.iter().any(|behavior| behavior.is_named(script)) {
                 diagnostics.push(EditorDiagnostic::missing_script(node, script));
             }
         }

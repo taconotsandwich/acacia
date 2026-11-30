@@ -17,10 +17,7 @@ use acacia_render::{RenderGraph, RenderTargetSettings};
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::uniforms::{BloomBlurParamsGpu, BloomCombineParamsGpu, BloomPrefilterParamsGpu};
 use crate::zone::{BloomOverride, in_view};
-use gpu::{
-    BloomPipelines, BloomShaderPackages, combine_bind_group, linear_sampler,
-    texture_params_bind_group,
-};
+use gpu::{BloomPipelines, BloomShaderPackages, combine_bind_group, linear_sampler, texture_params_bind_group};
 
 mod gpu;
 
@@ -197,9 +194,7 @@ impl RenderFeature for BloomFeature {
                 };
 
                 let device = res.gpu;
-                let Ok(pipelines) =
-                    bloom_pipelines(&prefilter_cell, device, hdr_format, &prefilter_shaders)
-                else {
+                let Ok(pipelines) = bloom_pipelines(&prefilter_cell, device, hdr_format, &prefilter_shaders) else {
                     return;
                 };
                 let Ok(sampler) = linear_sampler(device, "bloom_prefilter_sampler") else {
@@ -210,11 +205,9 @@ impl RenderFeature for BloomFeature {
                     knee: settings.threshold * 0.5,
                     _padding: glam::Vec2::ZERO,
                 };
-                let Ok(params_buffer) =
-                    prefilter_params.write(device, &params.encode(), |buffer, bytes| {
-                        ctx.write_buffer(buffer, 0, bytes);
-                    })
-                else {
+                let Ok(params_buffer) = prefilter_params.write(device, &params.encode(), |buffer, bytes| {
+                    ctx.write_buffer(buffer, 0, bytes);
+                }) else {
                     return;
                 };
                 let Ok(bind_group) = texture_params_bind_group(
@@ -256,8 +249,7 @@ impl RenderFeature for BloomFeature {
                 };
 
                 let device = res.gpu;
-                let Ok(pipelines) = bloom_pipelines(&blur_cell, device, hdr_format, &blur_shaders)
-                else {
+                let Ok(pipelines) = bloom_pipelines(&blur_cell, device, hdr_format, &blur_shaders) else {
                     return;
                 };
                 let Ok(sampler) = linear_sampler(device, "bloom_blur_sampler") else {
@@ -269,11 +261,9 @@ impl RenderFeature for BloomFeature {
                     radius: settings.blur_radius as f32,
                     _padding: 0.0,
                 };
-                let Ok(params_buffer) =
-                    blur_params.write(device, &params.encode(), |buffer, bytes| {
-                        ctx.write_buffer(buffer, 0, bytes);
-                    })
-                else {
+                let Ok(params_buffer) = blur_params.write(device, &params.encode(), |buffer, bytes| {
+                    ctx.write_buffer(buffer, 0, bytes);
+                }) else {
                     return;
                 };
                 let Ok(bind_group) = texture_params_bind_group(
@@ -329,9 +319,7 @@ impl RenderFeature for BloomFeature {
                 };
 
                 let device = res.gpu;
-                let Ok(pipelines) =
-                    bloom_pipelines(&combine_cell, device, hdr_format, &combine_shaders)
-                else {
+                let Ok(pipelines) = bloom_pipelines(&combine_cell, device, hdr_format, &combine_shaders) else {
                     return;
                 };
                 let Ok(sampler) = linear_sampler(device, "bloom_combine_sampler") else {
@@ -342,11 +330,9 @@ impl RenderFeature for BloomFeature {
                     scatter: settings.scatter,
                     _padding: glam::Vec2::ZERO,
                 };
-                let Ok(params_buffer) =
-                    combine_params.write(device, &params.encode(), |buffer, bytes| {
-                        ctx.write_buffer(buffer, 0, bytes);
-                    })
-                else {
+                let Ok(params_buffer) = combine_params.write(device, &params.encode(), |buffer, bytes| {
+                    ctx.write_buffer(buffer, 0, bytes);
+                }) else {
                     return;
                 };
                 let Ok(bind_group) = combine_bind_group(

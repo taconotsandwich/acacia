@@ -129,9 +129,7 @@ pub(super) fn scan_obus(bytes: &[u8]) -> ParseResult<Vec<Obu<'_>>> {
 fn read_leb128(bytes: &[u8], offset: &mut usize) -> ParseResult<usize> {
     let mut value = 0_u64;
     for index in 0..8_u32 {
-        let byte = *bytes
-            .get(*offset)
-            .ok_or(ParseError::Truncated { field: "obu_size" })?;
+        let byte = *bytes.get(*offset).ok_or(ParseError::Truncated { field: "obu_size" })?;
         *offset += 1;
         value |= u64::from(byte & 0x7f) << (index * 7);
         if byte & 0x80 == 0 {

@@ -3,9 +3,7 @@ use super::*;
 #[test]
 fn set_section_enabled_on_node_is_undoable_and_hidden_from_fields() {
     let (mut state, node_id) = world_with_script_behaviors(&["Game.SampleBehaviour"]);
-    state
-        .attach_script_to_node(&node_id, "Game.SampleBehaviour")
-        .unwrap();
+    state.attach_script_to_node(&node_id, "Game.SampleBehaviour").unwrap();
 
     state
         .set_section_enabled_on_node(&node_id, "script:Game.SampleBehaviour", false)
@@ -25,9 +23,12 @@ fn set_section_enabled_on_node_is_undoable_and_hidden_from_fields() {
         .find(|section| section.component == "Game.SampleBehaviour")
         .expect("script section");
     assert!(!section.enabled);
-    assert!(!snapshot.inspector_fields.iter().any(|field| {
-        field.group == "Game.SampleBehaviour" && field.name == COMPONENT_METADATA_TABLE
-    }));
+    assert!(
+        !snapshot
+            .inspector_fields
+            .iter()
+            .any(|field| { field.group == "Game.SampleBehaviour" && field.name == COMPONENT_METADATA_TABLE })
+    );
 
     state.undo();
 
@@ -68,18 +69,15 @@ fn attachable_scripts_lists_unattached_compiled_behaviors() {
     );
 
     state.attach_script_to_node(&node_id, "Game.Alpha").unwrap();
-    assert_eq!(
-        state.attachable_scripts(&node_id),
-        vec!["Game.Beta".to_string()]
-    );
+    assert_eq!(state.attachable_scripts(&node_id), vec!["Game.Beta".to_string()]);
 }
 
 #[test]
 fn node_selection_updates_selection_inspector_and_console() {
     let mut state = EditorState::default();
-    state.set_nodes(vec![Node::new("node-1", "Camera").with_inspector_fields(
-        vec![InspectorField::new("Transform3D", "Position", "0, 1, 2")],
-    )]);
+    state.set_nodes(vec![Node::new("node-1", "Camera").with_inspector_fields(vec![
+        InspectorField::new("Transform3D", "Position", "0, 1, 2"),
+    ])]);
 
     state.select_node("node-1");
     let snapshot = state.snapshot();
@@ -97,12 +95,11 @@ fn node_selection_updates_selection_inspector_and_console() {
 fn asset_selection_populates_inspector_sections_from_asset_fields() {
     let mut state = EditorState::default();
     state.set_assets(vec![
-        AssetEntry::new("asset-1", "hero.png", "Texture2D", "textures/hero.png")
-            .with_inspector_fields(vec![
-                InspectorField::new("Asset", "Id", "asset-1"),
-                InspectorField::new("Asset", "Kind", "Texture2D"),
-                InspectorField::new("Import", "State", "Imported"),
-            ]),
+        AssetEntry::new("asset-1", "hero.png", "Texture2D", "textures/hero.png").with_inspector_fields(vec![
+            InspectorField::new("Asset", "Id", "asset-1"),
+            InspectorField::new("Asset", "Kind", "Texture2D"),
+            InspectorField::new("Import", "State", "Imported"),
+        ]),
     ]);
 
     state.select_asset("asset-1");
@@ -130,11 +127,7 @@ fn intrinsic_transform_rows_are_editable_with_field_keys() {
     let fields = state.snapshot().inspector_fields;
 
     // The three Transform rows opt in to inline editing with stable keys.
-    for (name, key) in [
-        ("Position", "position"),
-        ("Rotation", "rotation"),
-        ("Scale", "scale"),
-    ] {
+    for (name, key) in [("Position", "position"), ("Rotation", "rotation"), ("Scale", "scale")] {
         let row = fields
             .iter()
             .find(|field| field.group == "Transform3D" && field.name == name)
@@ -179,9 +172,7 @@ fn rotation_row_edit_round_trips_through_quaternion_storage() {
     state.set_nodes(vec![Node::new(node_id.clone(), "Player")]);
     state.select_node(&node_id);
 
-    state
-        .set_selected_node_transform_field("rotation", "0, 0, 90")
-        .unwrap();
+    state.set_selected_node_transform_field("rotation", "0, 0, 90").unwrap();
 
     let node = state.nodes.iter().find(|node| node.id == node_id).unwrap();
     assert!((node.rotation[0]).abs() < 1.0e-6);
@@ -212,10 +203,7 @@ fn rotation_row_edit_rejects_invalid_input() {
 
     let result = state.set_selected_node_transform_field("rotation", "0, nope, 90");
 
-    assert!(matches!(
-        result,
-        Err(EditorStateError::InvalidTransformInput { .. })
-    ));
+    assert!(matches!(result, Err(EditorStateError::InvalidTransformInput { .. })));
     let node = state.nodes.iter().find(|node| node.id == node_id).unwrap();
     assert_eq!(node.rotation, [0.0, 0.0, 0.0, 1.0]);
 }
@@ -227,13 +215,11 @@ fn rotation_row_edit_rejects_invalid_input() {
 #[test]
 fn transform_section_for_2d_node_uses_native_2d_shape() {
     let mut state = EditorState::default();
-    state.set_nodes(vec![Node::new("node-1", "Sprite").with_transform_2d(
-        TransformData2D {
-            position: [3.0, 4.0],
-            rotation: 1.5,
-            scale: [2.0, 0.5],
-        },
-    )]);
+    state.set_nodes(vec![Node::new("node-1", "Sprite").with_transform_2d(TransformData2D {
+        position: [3.0, 4.0],
+        rotation: 1.5,
+        scale: [2.0, 0.5],
+    })]);
     state.select_node("node-1");
     let fields = state.snapshot().inspector_fields;
 
@@ -282,18 +268,11 @@ fn transform_edit_on_2d_node_writes_transform_2d_undoably() {
     ]);
     state.select_node(&node_id);
 
-    state
-        .set_selected_node_transform_field("position", "5, 6")
-        .unwrap();
-    state
-        .set_selected_node_transform_field("rotation", "0.75")
-        .unwrap();
+    state.set_selected_node_transform_field("position", "5, 6").unwrap();
+    state.set_selected_node_transform_field("rotation", "0.75").unwrap();
 
     let node = state.nodes.iter().find(|node| node.id == node_id).unwrap();
-    let transform_2d = node
-        .transform_2d
-        .as_ref()
-        .expect("2D node keeps a 2D transform");
+    let transform_2d = node.transform_2d.as_ref().expect("2D node keeps a 2D transform");
     assert_eq!(transform_2d.position, [5.0, 6.0]);
     assert_eq!(transform_2d.rotation, 0.75);
     // The unused 3D fields never moved.
@@ -326,10 +305,7 @@ fn transform_edit_on_2d_node_rejects_invalid_input() {
 
     let result = state.set_selected_node_transform_field("position", "1, nope");
 
-    assert!(matches!(
-        result,
-        Err(EditorStateError::InvalidTransformInput { .. })
-    ));
+    assert!(matches!(result, Err(EditorStateError::InvalidTransformInput { .. })));
     assert_eq!(state.snapshot().selected_node_position, "0, 0");
 }
 
@@ -361,10 +337,7 @@ fn general_node_has_no_transform_section_and_rejects_edits() {
     assert_eq!(snapshot.selected_node_scale, "");
 
     let result = state.set_selected_node_transform_field("position", "1, 2, 3");
-    assert!(matches!(
-        result,
-        Err(EditorStateError::InvalidTransformInput { .. })
-    ));
+    assert!(matches!(result, Err(EditorStateError::InvalidTransformInput { .. })));
 }
 
 #[test]
@@ -470,17 +443,11 @@ fn tool_commands_support_undo_and_redo() {
     state.activate_tool("move").unwrap();
     state.undo();
 
-    assert_eq!(
-        state.snapshot().active_tool,
-        ToolId::from(BuiltinTool::Select)
-    );
+    assert_eq!(state.snapshot().active_tool, ToolId::from(BuiltinTool::Select));
 
     state.redo();
 
-    assert_eq!(
-        state.snapshot().active_tool,
-        ToolId::from(BuiltinTool::Move)
-    );
+    assert_eq!(state.snapshot().active_tool, ToolId::from(BuiltinTool::Move));
 }
 
 #[test]

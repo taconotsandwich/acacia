@@ -50,10 +50,7 @@ fn tmx_image_layer_returns_unsupported() {
 </imagelayer>
 </map>"#;
     let err = from_tmx_str(xml).unwrap_err();
-    assert!(
-        matches!(err, TiledParseError::Unsupported(_)),
-        "got: {err:?}"
-    );
+    assert!(matches!(err, TiledParseError::Unsupported(_)), "got: {err:?}");
 }
 
 #[test]
@@ -65,10 +62,7 @@ fn tmx_group_layer_returns_unsupported() {
 </group>
 </map>"#;
     let err = from_tmx_str(xml).unwrap_err();
-    assert!(
-        matches!(err, TiledParseError::Unsupported(_)),
-        "got: {err:?}"
-    );
+    assert!(matches!(err, TiledParseError::Unsupported(_)), "got: {err:?}");
 }
 
 #[test]

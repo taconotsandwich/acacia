@@ -19,9 +19,7 @@
 mod registry;
 
 mod lifecycle;
-pub use lifecycle::{
-    acacia_nav3d_builder_clear, acacia_nav3d_builder_create, acacia_nav3d_builder_destroy,
-};
+pub use lifecycle::{acacia_nav3d_builder_clear, acacia_nav3d_builder_create, acacia_nav3d_builder_destroy};
 
 mod inputs;
 pub use inputs::{

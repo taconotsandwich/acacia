@@ -70,27 +70,13 @@ fn bundle_spawn() {
     let entity = {
         let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
-        cmds.spawn((
-            Position {
-                x: 1.0,
-                y: 2.0,
-                z: 3.0,
-            },
-            Health { hp: 50 },
-        ))
+        cmds.spawn((Position { x: 1.0, y: 2.0, z: 3.0 }, Health { hp: 50 }))
     };
     queue.apply(&mut world);
     assert!(world.is_alive(entity));
     assert_eq!(
         world.get::<Position>(entity).as_deref(),
-        Some(&Position {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0
-        })
+        Some(&Position { x: 1.0, y: 2.0, z: 3.0 })
     );
-    assert_eq!(
-        world.get::<Health>(entity).as_deref(),
-        Some(&Health { hp: 50 })
-    );
+    assert_eq!(world.get::<Health>(entity).as_deref(), Some(&Health { hp: 50 }));
 }

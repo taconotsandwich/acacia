@@ -85,11 +85,7 @@ fn add_instance_by_id_rejects_a_typed_id() {
     let mut world = world_with_collider();
     let entity = world.spawn();
     assert_eq!(
-        world.add_instance_by_id(
-            entity,
-            ComponentTypeId::of::<Collider>(),
-            &5.0f32.to_ne_bytes(),
-        ),
+        world.add_instance_by_id(entity, ComponentTypeId::of::<Collider>(), &5.0f32.to_ne_bytes(),),
         Err("component is not byte accessible")
     );
     assert!(world.get_component::<Collider>(entity).is_none());
@@ -233,14 +229,7 @@ fn no_archetype_change_for_extras() {
     let mut world = world_with_collider();
     world.register_component::<Position>("Position");
     let e = world.spawn();
-    world.add_component(
-        e,
-        Position {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.add_component(e, Position { x: 0.0, y: 0.0, z: 0.0 });
     world.add_instance(e, Collider { radius: 1.0 });
 
     let meta_before = world.entity_meta(e);

@@ -6,8 +6,7 @@ use acacia_editor_ui::{
     profiler::EditorProfiler,
 };
 use acacia_profiler::{
-    FrameDetail, FrameSummary, GpuPassTiming, PhaseTimings, ProfilerSnapshot, SpanRecord,
-    SystemTiming,
+    FrameDetail, FrameSummary, GpuPassTiming, PhaseTimings, ProfilerSnapshot, SpanRecord, SystemTiming,
 };
 
 #[test]
@@ -16,37 +15,35 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
     show(&mut app, "profiler");
     let frame = u64::MAX - 1;
     let version = thread.handle().version();
-    app.world
-        .resource_mut::<EditorProfiler>()
-        .receive(ProfilerPanelUpdate {
-            enabled: true,
-            follow_live: true,
-            snapshot: ProfilerSnapshot {
-                summaries: vec![FrameSummary {
-                    frame_number: frame,
-                    total_us: 20_000.0,
+    app.world.resource_mut::<EditorProfiler>().receive(ProfilerPanelUpdate {
+        enabled: true,
+        follow_live: true,
+        snapshot: ProfilerSnapshot {
+            summaries: vec![FrameSummary {
+                frame_number: frame,
+                total_us: 20_000.0,
+            }],
+            selected_detail: Some(FrameDetail {
+                frame_number: frame,
+                total_us: 20_000.0,
+                phases: PhaseTimings::default(),
+                systems: vec![SystemTiming {
+                    name: "render".into(),
+                    phase: "Render".into(),
+                    duration_us: 1_000.0,
+                    thread_index: 0,
                 }],
-                selected_detail: Some(FrameDetail {
-                    frame_number: frame,
-                    total_us: 20_000.0,
-                    phases: PhaseTimings::default(),
-                    systems: vec![SystemTiming {
-                        name: "render".into(),
-                        phase: "Render".into(),
-                        duration_us: 1_000.0,
-                        thread_index: 0,
-                    }],
-                    spans: vec![SpanRecord {
-                        name: "nested work".into(),
-                        depth: 2,
-                        start_us: 0.0,
-                        duration_us: 10.0,
-                        thread_id: 0,
-                    }],
-                    gpu_passes: vec![],
-                }),
-            },
-        });
+                spans: vec![SpanRecord {
+                    name: "nested work".into(),
+                    depth: 2,
+                    start_us: 0.0,
+                    duration_us: 10.0,
+                    thread_id: 0,
+                }],
+                gpu_passes: vec![],
+            }),
+        },
+    });
     run_until_idle(&mut app);
     run_until_idle(&mut app);
     assert_eq!(thread.handle().version(), version);
@@ -65,9 +62,7 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
         );
         let chart = document.element_handle("profiler-frames").unwrap();
         let key = acacia_ui_mount::UiSelectionKey::Text(frame.to_string());
-        let bar = document
-            .collection_item_handle(chart, &key, "profiler-bar")
-            .unwrap();
+        let bar = document.collection_item_handle(chart, &key, "profiler-bar").unwrap();
         assert_eq!(
             acacia_ui_mount::presentation_element_rect(&app.world, document, bar)
                 .unwrap()
@@ -75,24 +70,12 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
                 .get(),
             50.0
         );
-        let button = document
-            .collection_item_handle(chart, &key, "profiler-frame")
-            .unwrap();
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, button).unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        let button = document.collection_item_handle(chart, &key, "profiler-frame").unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, button).unwrap();
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
     click_at(&mut app, click);
-    let selected = thread
-        .handle()
-        .read()
-        .snapshot
-        .presentation
-        .profiler
-        .clone();
+    let selected = thread.handle().read().snapshot.presentation.profiler.clone();
     assert_eq!(selected.selected, Some(frame));
     assert!(!selected.follow_live);
     let export = source(&app, canvas, "profiler-export");
@@ -128,29 +111,23 @@ fn a_profiler_update_republishes_only_the_profiler_panel() {
         .resource_mut::<acacia_window::WindowMenus>()
         .set(PRIMARY_WINDOW_ID, Vec::new());
 
-    app.world
-        .resource_mut::<EditorProfiler>()
-        .receive(ProfilerPanelUpdate {
-            enabled: true,
-            follow_live: true,
-            snapshot: ProfilerSnapshot {
-                summaries: (0..3)
-                    .map(|frame_number| FrameSummary {
-                        frame_number,
-                        total_us: 1_000.0,
-                    })
-                    .collect(),
-                selected_detail: None,
-            },
-        });
+    app.world.resource_mut::<EditorProfiler>().receive(ProfilerPanelUpdate {
+        enabled: true,
+        follow_live: true,
+        snapshot: ProfilerSnapshot {
+            summaries: (0..3)
+                .map(|frame_number| FrameSummary {
+                    frame_number,
+                    total_us: 1_000.0,
+                })
+                .collect(),
+            selected_detail: None,
+        },
+    });
     run_until_idle(&mut app);
 
     assert_eq!(rows(&app, canvas, "profiler-frames").len(), 3);
-    assert_eq!(
-        menus(&app),
-        0,
-        "the menus were published again for a profiler update"
-    );
+    assert_eq!(menus(&app), 0, "the menus were published again for a profiler update");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -205,15 +182,9 @@ fn streamed_frames_keep_their_bars_and_phases_fill_their_share() {
     // and both were drawn before the newest frame streamed in.
     for frame in [9u64, 11] {
         assert_eq!(
-            item_rect(
-                &app,
-                canvas,
-                "profiler-frames",
-                &frame.to_string(),
-                "profiler-bar"
-            )
-            .height
-            .get(),
+            item_rect(&app, canvas, "profiler-frames", &frame.to_string(), "profiler-bar")
+                .height
+                .get(),
             50.0 * (frame % 4 + 1) as f32 / 4.0,
             "frame {frame}"
         );
@@ -237,27 +208,11 @@ fn streamed_frames_keep_their_bars_and_phases_fill_their_share() {
     run_until_idle(&mut app);
     run_until_idle(&mut app);
     for (phase, share) in [("EarlyUpdate", 1.0), ("FixedUpdate", 0.5), ("Update", 0.0)] {
-        let track = item_rect(
-            &app,
-            canvas,
-            "profiler-phases",
-            phase,
-            "profiler-phase-track",
-        );
-        let fill = item_rect(
-            &app,
-            canvas,
-            "profiler-phases",
-            phase,
-            "profiler-phase-fill",
-        );
+        let track = item_rect(&app, canvas, "profiler-phases", phase, "profiler-phase-track");
+        let fill = item_rect(&app, canvas, "profiler-phases", phase, "profiler-phase-fill");
         assert_eq!(fill.width.get(), track.width.get() * share, "{phase}");
         assert_eq!(fill.height.get(), 10.0, "{phase}");
-        assert_eq!(
-            fill.y - track.y,
-            (track.height.get() - 10.0) / 2.0,
-            "{phase}"
-        );
+        assert_eq!(fill.y - track.y, (track.height.get() - 10.0) / 2.0, "{phase}");
     }
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -276,28 +231,20 @@ fn frames_stand_at_their_heights_on_the_update_they_arrive() {
         total_us: 1_000.0 * (frame % 5 + 1) as f64,
     };
     for end in [8u64, 16, 24] {
-        app.world
-            .resource_mut::<EditorProfiler>()
-            .receive(ProfilerPanelUpdate {
-                enabled: true,
-                follow_live: true,
-                snapshot: ProfilerSnapshot {
-                    summaries: (0..end).map(summary).collect(),
-                    selected_detail: None,
-                },
-            });
+        app.world.resource_mut::<EditorProfiler>().receive(ProfilerPanelUpdate {
+            enabled: true,
+            follow_live: true,
+            snapshot: ProfilerSnapshot {
+                summaries: (0..end).map(summary).collect(),
+                selected_detail: None,
+            },
+        });
         app.update();
         for frame in 0..end {
             assert_eq!(
-                item_rect(
-                    &app,
-                    canvas,
-                    "profiler-frames",
-                    &frame.to_string(),
-                    "profiler-bar"
-                )
-                .height
-                .get(),
+                item_rect(&app, canvas, "profiler-frames", &frame.to_string(), "profiler-bar")
+                    .height
+                    .get(),
                 10.0 * (frame % 5 + 1) as f32,
                 "frame {frame} of {end}"
             );
@@ -313,9 +260,7 @@ fn frames_stand_at_their_heights_on_the_update_they_arrive() {
 fn bars_meet_edge_to_edge_at_a_fractional_dock_position() {
     let (mut app, thread, canvas) = service_fixture();
     {
-        let dock = app
-            .world
-            .resource_mut::<acacia_editor_ui::dock::EditorDock>();
+        let dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
         let leaf = dock
             .frames
             .get_mut(&0)
@@ -328,32 +273,22 @@ fn bars_meet_edge_to_edge_at_a_fractional_dock_position() {
         leaf.w = leaf.w.round() - 0.4;
     }
     show(&mut app, "profiler");
-    app.world
-        .resource_mut::<EditorProfiler>()
-        .receive(ProfilerPanelUpdate {
-            enabled: true,
-            follow_live: true,
-            snapshot: ProfilerSnapshot {
-                summaries: (0..240)
-                    .map(|frame| FrameSummary {
-                        frame_number: frame,
-                        total_us: 10_000.0,
-                    })
-                    .collect(),
-                selected_detail: None,
-            },
-        });
+    app.world.resource_mut::<EditorProfiler>().receive(ProfilerPanelUpdate {
+        enabled: true,
+        follow_live: true,
+        snapshot: ProfilerSnapshot {
+            summaries: (0..240)
+                .map(|frame| FrameSummary {
+                    frame_number: frame,
+                    total_us: 10_000.0,
+                })
+                .collect(),
+            selected_detail: None,
+        },
+    });
     run_until_idle(&mut app);
     let bars: Vec<_> = (0..240u64)
-        .map(|frame| {
-            item_rect(
-                &app,
-                canvas,
-                "profiler-frames",
-                &frame.to_string(),
-                "profiler-bar",
-            )
-        })
+        .map(|frame| item_rect(&app, canvas, "profiler-frames", &frame.to_string(), "profiler-bar"))
         .collect();
     for (frame, pair) in bars.windows(2).enumerate() {
         assert_eq!(
@@ -377,29 +312,27 @@ fn detail_columns_grow_from_their_least_widths() {
     show(&mut app, "profiler");
     run_until_idle(&mut app);
     shares_from(&app, canvas, 132.0);
-    app.world
-        .resource_mut::<EditorProfiler>()
-        .receive(ProfilerPanelUpdate {
-            enabled: true,
-            follow_live: true,
-            snapshot: ProfilerSnapshot {
-                summaries: vec![FrameSummary {
-                    frame_number: 3,
-                    total_us: 1_000.0,
+    app.world.resource_mut::<EditorProfiler>().receive(ProfilerPanelUpdate {
+        enabled: true,
+        follow_live: true,
+        snapshot: ProfilerSnapshot {
+            summaries: vec![FrameSummary {
+                frame_number: 3,
+                total_us: 1_000.0,
+            }],
+            selected_detail: Some(FrameDetail {
+                frame_number: 3,
+                total_us: 1_000.0,
+                phases: PhaseTimings::default(),
+                systems: vec![],
+                spans: vec![],
+                gpu_passes: vec![GpuPassTiming {
+                    name: "main".into(),
+                    duration_us: 100.0,
                 }],
-                selected_detail: Some(FrameDetail {
-                    frame_number: 3,
-                    total_us: 1_000.0,
-                    phases: PhaseTimings::default(),
-                    systems: vec![],
-                    spans: vec![],
-                    gpu_passes: vec![GpuPassTiming {
-                        name: "main".into(),
-                        duration_us: 100.0,
-                    }],
-                }),
-            },
-        });
+            }),
+        },
+    });
     run_until_idle(&mut app);
     run_until_idle(&mut app);
     shares_from(&app, canvas, 120.0);
@@ -420,35 +353,28 @@ fn a_long_duration_shows_whole_from_its_right_edge() {
         duration_us,
         thread_index: 0,
     };
-    app.world
-        .resource_mut::<EditorProfiler>()
-        .receive(ProfilerPanelUpdate {
-            enabled: true,
-            follow_live: true,
-            snapshot: ProfilerSnapshot {
-                summaries: vec![FrameSummary {
-                    frame_number: 5,
-                    total_us: 40_000.0,
-                }],
-                selected_detail: Some(FrameDetail {
-                    frame_number: 5,
-                    total_us: 40_000.0,
-                    phases: PhaseTimings::default(),
-                    systems: vec![system("render", 35_510.0), system("cull", 1_000.0)],
-                    spans: vec![],
-                    gpu_passes: vec![],
-                }),
-            },
-        });
+    app.world.resource_mut::<EditorProfiler>().receive(ProfilerPanelUpdate {
+        enabled: true,
+        follow_live: true,
+        snapshot: ProfilerSnapshot {
+            summaries: vec![FrameSummary {
+                frame_number: 5,
+                total_us: 40_000.0,
+            }],
+            selected_detail: Some(FrameDetail {
+                frame_number: 5,
+                total_us: 40_000.0,
+                phases: PhaseTimings::default(),
+                systems: vec![system("render", 35_510.0), system("cull", 1_000.0)],
+                spans: vec![],
+                gpu_passes: vec![],
+            }),
+        },
+    });
     run_until_idle(&mut app);
     run_until_idle(&mut app);
-    let [long, short] =
-        ["0", "1"].map(|key| item_rect(&app, canvas, "profiler-systems", key, "profiler-duration"));
-    assert!(
-        long.width.get() > 56.0,
-        "35.510 ms is {} px wide",
-        long.width.get()
-    );
+    let [long, short] = ["0", "1"].map(|key| item_rect(&app, canvas, "profiler-systems", key, "profiler-duration"));
+    assert!(long.width.get() > 56.0, "35.510 ms is {} px wide", long.width.get());
     assert_eq!(long.x + long.width.get(), short.x + short.width.get());
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -458,13 +384,7 @@ fn shares_from(app: &App, canvas: acacia_core::Entity, gpu_least: f32) {
     let [phases, systems, spans, gpu] = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();
-        [
-            "profiler-phases",
-            "profiler-systems",
-            "profiler-spans",
-            "profiler-gpu",
-        ]
-        .map(|id| {
+        ["profiler-phases", "profiler-systems", "profiler-spans", "profiler-gpu"].map(|id| {
             let element = document.element_handle(id).unwrap();
             acacia_ui_mount::presentation_element_rect(&app.world, document, element)
                 .unwrap()

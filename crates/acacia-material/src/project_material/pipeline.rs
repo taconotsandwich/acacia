@@ -1,29 +1,26 @@
 use acacia_gpu::api::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferSize,
-    ColorTargetState, SamplerBindingType, TextureSampleType, TextureViewDimension,
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferSize, ColorTargetState,
+    SamplerBindingType, TextureSampleType, TextureViewDimension,
 };
 use acacia_gpu::{
-    BindGroupLayoutHandle, BindGroupStore, BlendComponent, BlendFactor, BlendOperation, BlendState,
-    ColorWrites, CompareFunction, DepthBiasState, DepthStencilState, Face, FragmentState,
-    FrontFace, GpuDevice, MultisampleState, PipelineCache, PrimitiveState, PrimitiveTopology,
-    RenderPipelineDescriptor, RenderPipelineHandle, ShaderModuleHandle, ShaderModuleStore,
-    StencilState, VertexState,
+    BindGroupLayoutHandle, BindGroupStore, BlendComponent, BlendFactor, BlendOperation, BlendState, ColorWrites,
+    CompareFunction, DepthBiasState, DepthStencilState, Face, FragmentState, FrontFace, GpuDevice, MultisampleState,
+    PipelineCache, PrimitiveState, PrimitiveTopology, RenderPipelineDescriptor, RenderPipelineHandle,
+    ShaderModuleHandle, ShaderModuleStore, StencilState, VertexState,
 };
 use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 
 use crate::{
-    MaterialBlendMode, MaterialCullMode, MaterialDepthCompare, MaterialFrontFace, MaterialPass,
-    MaterialPassPhase, MaterialProperty, MaterialShader,
+    MaterialBlendMode, MaterialCullMode, MaterialDepthCompare, MaterialFrontFace, MaterialPass, MaterialPassPhase,
+    MaterialProperty, MaterialShader,
 };
 
 pub(super) fn surface_passes(shader: &MaterialShader) -> impl Iterator<Item = &MaterialPass> {
-    shader.passes.iter().filter(|pass| {
-        matches!(
-            pass.phase,
-            MaterialPassPhase::Opaque | MaterialPassPhase::Transparent
-        )
-    })
+    shader
+        .passes
+        .iter()
+        .filter(|pass| matches!(pass.phase, MaterialPassPhase::Opaque | MaterialPassPhase::Transparent))
 }
 
 pub(super) fn create_material_layout(
@@ -46,9 +43,7 @@ pub(super) fn create_material_layout(
     }
     for property in &shader.properties {
         if let MaterialProperty::Texture2d {
-            binding,
-            visibility,
-            ..
+            binding, visibility, ..
         } = property
         {
             entries.push(BindGroupLayoutEntry {
@@ -106,14 +101,11 @@ pub(super) fn create_surface_pipeline(
         blend: blend_state(pass.blend),
         write_mask: ColorWrites::ALL,
     })];
-    let fragment = pass
-        .fragment_entry
-        .as_deref()
-        .map(|entry_point| FragmentState {
-            shader: shader_module,
-            entry_point,
-            targets: &color_targets,
-        });
+    let fragment = pass.fragment_entry.as_deref().map(|entry_point| FragmentState {
+        shader: shader_module,
+        entry_point,
+        targets: &color_targets,
+    });
     let label = format!("authored_material_{}", pass.name);
     pipelines.get_or_create_render(
         gpu,

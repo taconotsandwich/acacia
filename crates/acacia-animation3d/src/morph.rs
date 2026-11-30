@@ -54,11 +54,7 @@ pub struct MorphTargetData {
 impl MorphTargetData {
     /// The binding signature for this asset's target names.
     pub fn binding_signature(&self) -> u64 {
-        let names: Vec<&str> = self
-            .targets
-            .iter()
-            .map(|target| target.name.as_str())
-            .collect();
+        let names: Vec<&str> = self.targets.iter().map(|target| target.name.as_str()).collect();
         morph_binding_signature(&names)
     }
 }
@@ -124,9 +120,7 @@ pub struct MorphWeights {
 impl MorphWeights {
     /// Create an empty morph weights component.
     pub fn new() -> Self {
-        Self {
-            weights: Vec::new(),
-        }
+        Self { weights: Vec::new() }
     }
 
     /// Set the weight for the named morph target.
@@ -143,10 +137,7 @@ impl MorphWeights {
 
     /// Get the weight for the named morph target, returning `0.0` if not found.
     pub fn get_weight(&self, name: &str) -> f32 {
-        self.weights
-            .iter()
-            .find(|(n, _)| n == name)
-            .map_or(0.0, |(_, w)| *w)
+        self.weights.iter().find(|(n, _)| n == name).map_or(0.0, |(_, w)| *w)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -191,10 +182,7 @@ impl ScriptedMorphWeights {
 
     /// The weight this layer sets for `name`, or `None` when it sets none.
     pub fn get_weight(&self, name: &str) -> Option<f32> {
-        self.weights
-            .iter()
-            .find(|(n, _)| n == name)
-            .map(|(_, weight)| *weight)
+        self.weights.iter().find(|(n, _)| n == name).map(|(_, weight)| *weight)
     }
 
     pub fn is_empty(&self) -> bool {

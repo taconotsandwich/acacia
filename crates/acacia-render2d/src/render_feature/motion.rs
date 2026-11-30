@@ -4,10 +4,9 @@ use std::sync::{Mutex, PoisonError};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingType, Buffer, BufferBindingType, BufferUsages, RenderPass,
-    RenderPipeline, ShaderStages, TextureFormat, VertexAttribute, VertexBufferLayout, VertexFormat,
-    VertexStepMode,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingType, Buffer, BufferBindingType, BufferUsages, RenderPass, RenderPipeline, ShaderStages, TextureFormat,
+    VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode,
 };
 use acacia_gpu::{GpuDevice, GpuDeviceId, GpuError, StreamedBuffer, TextureStore};
 use acacia_render::camera::{CurrentRenderCameraOutput, CurrentRenderView};
@@ -18,9 +17,7 @@ use bytemuck::{Pod, Zeroable};
 
 use crate::frame_prep::{SpriteInstanceBuffer, SpritePreparedFrame};
 use crate::instance::SpriteInstance;
-use crate::pipeline::{
-    SpritePipelineDescriptor, SpriteTargetSpace, compile_sprite_shader, create_sprite_pipeline,
-};
+use crate::pipeline::{SpritePipelineDescriptor, SpriteTargetSpace, compile_sprite_shader, create_sprite_pipeline};
 use crate::render_resources::SpriteRenderResources;
 use crate::sprite_asset::AlphaMode;
 
@@ -48,32 +45,23 @@ struct SpriteMotionState {
 }
 
 impl SpriteMotionState {
-    fn prepare(
-        &mut self,
-        frame: &SpritePreparedFrame,
-        history: &CurrentViewHistory,
-        textures: &TextureStore,
-    ) {
+    fn prepare(&mut self, frame: &SpritePreparedFrame, history: &CurrentViewHistory, textures: &TextureStore) {
         let continuous = history.is_valid() && self.frame == history.frame_index().checked_sub(1);
         self.vertices.clear();
         self.vertices.extend(frame.sprites.iter().map(|sprite| {
             if continuous {
-                self.previous
-                    .get(&sprite.entity)
-                    .copied()
-                    .unwrap_or(sprite.instance)
+                self.previous.get(&sprite.entity).copied().unwrap_or(sprite.instance)
             } else {
                 sprite.instance
             }
         }));
         self.previous.clear();
-        self.previous
-            .extend(frame.sprites.iter().filter_map(|sprite| {
-                sprite
-                    .atlas_texture
-                    .filter(|texture| textures.view(*texture).is_ok())
-                    .map(|_| (sprite.entity, sprite.instance))
-            }));
+        self.previous.extend(frame.sprites.iter().filter_map(|sprite| {
+            sprite
+                .atlas_texture
+                .filter(|texture| textures.view(*texture).is_ok())
+                .map(|_| (sprite.entity, sprite.instance))
+        }));
         self.frame = Some(history.frame_index());
     }
 }
@@ -177,12 +165,7 @@ fn draw(
             || draw.atlas_layout != sprites.atlas_bgl
     });
     if rebuild {
-        state.gpu = Some(MotionGpu::new(
-            resources.gpu,
-            shaders.library(),
-            &sprites,
-            target,
-        )?);
+        state.gpu = Some(MotionGpu::new(resources.gpu, shaders.library(), &sprites, target)?);
         state.previous.clear();
         state.frame = None;
     }
@@ -196,11 +179,12 @@ fn draw(
         }
         .to_cols_array_2d(),
     };
-    let upload = state
-        .gpu
-        .as_ref()
-        .expect("sprite motion GPU prepared")
-        .upload(resources.gpu, &state.vertices, &matrices);
+    let upload =
+        state
+            .gpu
+            .as_ref()
+            .expect("sprite motion GPU prepared")
+            .upload(resources.gpu, &state.vertices, &matrices);
     let draw = match upload {
         Ok(draw) => draw,
         Err(error) => {
@@ -213,14 +197,7 @@ fn draw(
     drop(prepared);
     drop(sprites);
     drop(state);
-    pass.set_viewport(
-        0.0,
-        0.0,
-        texture.width() as f32,
-        texture.height() as f32,
-        0.0,
-        1.0,
-    );
+    pass.set_viewport(0.0, 0.0, texture.width() as f32, texture.height() as f32, 0.0, 1.0);
     pass.set_scissor_rect(0, 0, texture.width(), texture.height());
     for batch in batches {
         if let super::OrderedRenderDrawKind2D::SpriteBatch { start, end } = batch.kind {

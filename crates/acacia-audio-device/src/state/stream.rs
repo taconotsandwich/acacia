@@ -17,8 +17,7 @@ use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::push::{
-    AudioPcmStreamBackend, AudioPcmStreamCompletion, AudioPcmStreamCompletionState,
-    AudioPcmStreamPlaybackState,
+    AudioPcmStreamBackend, AudioPcmStreamCompletion, AudioPcmStreamCompletionState, AudioPcmStreamPlaybackState,
 };
 use acacia_audio_voice::voice::monitor::{PlaybackState, VoiceMonitor};
 use acacia_audio_voice::voice::scoring::VirtualVoice;
@@ -156,20 +155,13 @@ impl AudioState {
         options: acacia_audio_pcm::push::AudioPcmStreamOptions,
     ) -> Result<acacia_audio_pcm::push::AudioPcmStream, AudioError> {
         options.validate()?;
-        validate_render_format(
-            options.sample_rate,
-            options.channels,
-            self.clock.sample_rate(),
-        )?;
-        acacia_audio_mixer::mixer::topology::GraphLayout::with_config(
-            &self.runtime_config,
-            |layout| {
-                layout
-                    .index(options.bus)
-                    .map(|_| ())
-                    .ok_or_else(|| AudioError::InvalidBus(options.bus.0.to_string()))
-            },
-        )?;
+        validate_render_format(options.sample_rate, options.channels, self.clock.sample_rate())?;
+        acacia_audio_mixer::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
+            layout
+                .index(options.bus)
+                .map(|_| ())
+                .ok_or_else(|| AudioError::InvalidBus(options.bus.0.to_string()))
+        })?;
         let (producer, consumer) = acacia_audio_voice::voice::stream::streaming_voice_with_drift(
             options.sample_rate,
             options.channels,
@@ -190,13 +182,11 @@ impl AudioState {
             },
         )?;
         let completion = AudioPcmStreamCompletion::new(VoicePcmStreamCompletion(monitor.clone()));
-        Ok(acacia_audio_pcm::push::AudioPcmStream::from_backend(
-            PcmStreamBackend {
-                producer,
-                voice,
-                completion,
-            },
-        ))
+        Ok(acacia_audio_pcm::push::AudioPcmStream::from_backend(PcmStreamBackend {
+            producer,
+            voice,
+            completion,
+        }))
     }
     /// Play a live stream at its own rate and width; the mixer converts it
     /// for the bus. The voice is tracked like a clip's, so its state, volume,
@@ -211,18 +201,12 @@ impl AudioState {
         self.reconcile_voices();
         let storage = self.tracked_voices.prepare_growth(1, &self.memory())?;
         let format = stream.monitor();
-        validate_render_format(
-            format.sample_rate(),
-            format.channels(),
-            self.clock.sample_rate(),
-        )
-        .inspect_err(|_| self.diagnostics.reject_voice())?;
+        validate_render_format(format.sample_rate(), format.channels(), self.clock.sample_rate())
+            .inspect_err(|_| self.diagnostics.reject_voice())?;
         validate_non_negative(play.volume, "volume")?;
         let ambisonic = self.prepare_ambisonic(play.ambisonic, stream.monitor().channels())?;
-        let resample_history = acacia_audio_core::PreparedResampleHistory::new(
-            stream.monitor().channels(),
-            &self.memory(),
-        )?;
+        let resample_history =
+            acacia_audio_core::PreparedResampleHistory::new(stream.monitor().channels(), &self.memory())?;
         let default_mix_matrix = self.default_mix_matrix(
             &acacia_audio_core::SpeakerLayout::for_channels(stream.monitor().channels())
                 .expect("validated stream channels"),
@@ -247,17 +231,12 @@ impl AudioState {
             playback_position: 0,
         };
         let monitor = VoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0, &self.memory())?;
-        let allocation = self
-            .voice_pool
-            .allocate_reversible(voice)
-            .inspect_err(|_| {
-                self.diagnostics.reject_voice();
-            })?;
+        let allocation = self.voice_pool.allocate_reversible(voice).inspect_err(|_| {
+            self.diagnostics.reject_voice();
+        })?;
         let voice_id = allocation.id;
         let time_stretch_format = (format.sample_rate(), format.channels());
-        let ambisonic_options = ambisonic
-            .as_ref()
-            .map(|value| std::sync::Mutex::new(value.options()));
+        let ambisonic_options = ambisonic.as_ref().map(|value| std::sync::Mutex::new(value.options()));
         let start = VoiceStart {
             ambisonic,
             resample_history,
@@ -294,14 +273,13 @@ impl AudioState {
             release: None,
             start,
         };
-        let ducking =
-            match self.send_concurrent_start(voice_id, command, &play.concurrency, play.retiring) {
-                Ok(ducking) => ducking,
-                Err(error) => {
-                    self.voice_pool.rollback(allocation);
-                    return Err(error);
-                }
-            };
+        let ducking = match self.send_concurrent_start(voice_id, command, &play.concurrency, play.retiring) {
+            Ok(ducking) => ducking,
+            Err(error) => {
+                self.voice_pool.rollback(allocation);
+                return Err(error);
+            }
+        };
         self.tracked_voices.commit_growth(storage);
         self.tracked_voices.insert_reserved(
             voice_id,

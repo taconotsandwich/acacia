@@ -9,9 +9,7 @@ use serde_json::json;
 
 use crate::dev_install::path_entry_exists as entry_exists;
 use crate::{
-    dev_install::{
-        canonicalize_available_path, validate_managed_directory, validate_stable_prefix,
-    },
+    dev_install::{canonicalize_available_path, validate_managed_directory, validate_stable_prefix},
     target_platform::TargetPlatform,
 };
 
@@ -36,14 +34,10 @@ impl Layout {
         let destination = match prefix {
             Some(prefix) => prefix.to_path_buf(),
             None if platform.is_macos() => PathBuf::from("/Applications"),
-            None => home
-                .ok_or("HOME is not set; pass --prefix explicitly")?
-                .join(".local"),
+            None => home.ok_or("HOME is not set; pass --prefix explicitly")?.join(".local"),
         };
         let prefix = canonicalize_available_path(&destination, "install prefix")?;
-        let prefix_text = prefix
-            .to_str()
-            .ok_or("install prefix must be valid UTF-8")?;
+        let prefix_text = prefix.to_str().ok_or("install prefix must be valid UTF-8")?;
         if prefix_text.chars().any(char::is_control) {
             return Err("install prefix cannot contain control characters".to_string());
         }
@@ -73,10 +67,7 @@ impl Layout {
 
     pub(super) fn validate(&self) -> Result<(), String> {
         validate_stable_prefix(&self.prefix)?;
-        for path in [&self.payload, &self.receipt]
-            .into_iter()
-            .chain(self.desktop.iter())
-        {
+        for path in [&self.payload, &self.receipt].into_iter().chain(self.desktop.iter()) {
             crate::dev_install::validate_outside_dev_slots(path)?;
             for parent in path
                 .ancestors()
@@ -107,12 +98,8 @@ impl Layout {
             .open(&self.lock)
             .map_err(|err| format!("open {}: {err}", self.lock.display()))?;
         regular_file(&self.lock)?;
-        FileLock::try_lock(file).map_err(|err| {
-            format!(
-                "another application operation owns {}: {err}",
-                self.lock.display()
-            )
-        })
+        FileLock::try_lock(file)
+            .map_err(|err| format!("another application operation owns {}: {err}", self.lock.display()))
     }
 
     pub(super) fn installed(&self) -> Result<Option<Receipt>, String> {
@@ -126,16 +113,13 @@ impl Layout {
                     .transpose()?
                     .unwrap_or(false)
             {
-                return Err(
-                    "refusing to replace or remove an application without an ownership receipt"
-                        .to_string(),
-                );
+                return Err("refusing to replace or remove an application without an ownership receipt".to_string());
             }
             return Ok(None);
         }
         regular_file(&self.receipt)?;
-        let text = fs::read_to_string(&self.receipt)
-            .map_err(|err| format!("read {}: {err}", self.receipt.display()))?;
+        let text =
+            fs::read_to_string(&self.receipt).map_err(|err| format!("read {}: {err}", self.receipt.display()))?;
         let receipt = Receipt::parse(&text)?;
         if receipt.identity != directory_identity(&self.payload)? {
             return Err("installed application does not match its ownership receipt".to_string());
@@ -144,8 +128,7 @@ impl Layout {
             && entry_exists(path)?
         {
             regular_file(path)?;
-            let contents = fs::read_to_string(path)
-                .map_err(|err| format!("read {}: {err}", path.display()))?;
+            let contents = fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
             if receipt.desktop.as_deref() != Some(contents.as_str()) {
                 return Err(format!(
                     "refusing to overwrite modified desktop entry {}",
@@ -211,8 +194,8 @@ impl Receipt {
     }
 
     fn parse(text: &str) -> Result<Self, String> {
-        let value: serde_json::Value = serde_json::from_str(text)
-            .map_err(|err| format!("invalid application receipt: {err}"))?;
+        let value: serde_json::Value =
+            serde_json::from_str(text).map_err(|err| format!("invalid application receipt: {err}"))?;
         if value["kind"] != "acacia-application" {
             return Err("invalid application ownership receipt".to_string());
         }
@@ -238,8 +221,7 @@ impl Receipt {
 }
 
 fn regular_file(path: &Path) -> Result<(), String> {
-    let metadata =
-        fs::symlink_metadata(path).map_err(|err| format!("inspect {}: {err}", path.display()))?;
+    let metadata = fs::symlink_metadata(path).map_err(|err| format!("inspect {}: {err}", path.display()))?;
     if metadata.is_file() && !metadata.file_type().is_symlink() {
         Ok(())
     } else {
@@ -255,13 +237,10 @@ fn regular_file(path: &Path) -> Result<(), String> {
 #[cfg(unix)]
 fn directory_identity(path: &Path) -> Result<u64, String> {
     use std::os::unix::fs::MetadataExt;
-    let metadata = fs::symlink_metadata(path)
-        .map_err(|err| format!("inspect application {}: {err}", path.display()))?;
+    let metadata =
+        fs::symlink_metadata(path).map_err(|err| format!("inspect application {}: {err}", path.display()))?;
     if !metadata.is_dir() || metadata.file_type().is_symlink() {
-        return Err(format!(
-            "application is not an owned directory: {}",
-            path.display()
-        ));
+        return Err(format!("application is not an owned directory: {}", path.display()));
     }
     Ok(metadata.ino())
 }

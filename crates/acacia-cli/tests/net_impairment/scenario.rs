@@ -50,15 +50,11 @@ pub(super) fn run_profile(
 ) -> ProfileMeasurement {
     let scenario_dir = staging_root.join(profile.name);
     fs::create_dir_all(&scenario_dir).expect("create net impairment scenario directory");
-    let release_file = (!timed && profile.behavior == Behavior::Partition)
-        .then(|| scenario_dir.join("release-clients"));
+    let release_file =
+        (!timed && profile.behavior == Behavior::Partition).then(|| scenario_dir.join("release-clients"));
     let display = Display::start(&scenario_dir);
-    let server_working_dir = server_executable
-        .parent()
-        .expect("server working directory");
-    let client_working_dir = client_executable
-        .parent()
-        .expect("client working directory");
+    let server_working_dir = server_executable.parent().expect("server working directory");
+    let client_working_dir = client_executable.parent().expect("client working directory");
     let instance_token = instance_token(profile.name);
     let mut server = spawn_server(
         server_executable,
@@ -98,11 +94,7 @@ pub(super) fn run_profile(
             &mut clients,
             http_port,
             qdisc,
-            if timed {
-                PARTITION_DURATION
-            } else {
-                Duration::ZERO
-            },
+            if timed { PARTITION_DURATION } else { Duration::ZERO },
             STATE_TIMEOUT,
         );
     } else {
@@ -110,8 +102,7 @@ pub(super) fn run_profile(
     }
 
     if let Some(path) = &release_file {
-        fs::write(path, b"partition delivery and recovery observed")
-            .expect("release partition correctness clients");
+        fs::write(path, b"partition delivery and recovery observed").expect("release partition correctness clients");
     }
     let client_timeout = CLIENT_TIMEOUT
         .checked_add(Duration::from_secs(profile.soak_seconds))
@@ -173,8 +164,7 @@ fn spawn_clients(
     timed: bool,
     release_file: Option<&Path>,
 ) -> Vec<ProcessGuard> {
-    let pong_timeout =
-        (profile.behavior == Behavior::Partition).then_some(PARTITION_CLIENT_PONG_TIMEOUT);
+    let pong_timeout = (profile.behavior == Behavior::Partition).then_some(PARTITION_CLIENT_PONG_TIMEOUT);
     (0..profile.client_count)
         .map(|index| {
             spawn_client(
@@ -216,10 +206,7 @@ fn spawn_client(
 ) -> ProcessGuard {
     let mut variables = vec![
         ("ACACIA_CONFORMANCE_ROLE", "client".to_string()),
-        (
-            "ACACIA_CONFORMANCE_TRANSPORT",
-            Transport::Quic.name().to_string(),
-        ),
+        ("ACACIA_CONFORMANCE_TRANSPORT", Transport::Quic.name().to_string()),
         ("ACACIA_CONFORMANCE_HTTP_BASE", base_url.to_string()),
         ("ACACIA_CONFORMANCE_NETWORK_PORT", network_port.to_string()),
         ("ACACIA_CONFORMANCE_CLIENT_NONCE", nonce.to_string()),
@@ -230,15 +217,10 @@ fn spawn_client(
             if wait_for_server_close { "1" } else { "0" }.to_string(),
         ),
     ];
-    variables.push((
-        "ACACIA_CONFORMANCE_MEASURE",
-        if timed { "1" } else { "0" }.into(),
-    ));
+    variables.push(("ACACIA_CONFORMANCE_MEASURE", if timed { "1" } else { "0" }.into()));
     variables.push((
         "ACACIA_CONFORMANCE_RELEASE_FILE",
-        release_file
-            .map(|path| path.display().to_string())
-            .unwrap_or_default(),
+        release_file.map(|path| path.display().to_string()).unwrap_or_default(),
     ));
     if let Some(timeout) = pong_timeout {
         variables.push((
@@ -255,13 +237,9 @@ fn wait_for_client(client: ProcessGuard, timeout: Duration) -> Value {
 
 fn wait_for_client_until(mut client: ProcessGuard, deadline: Instant) -> Value {
     let timeout = deadline.saturating_duration_since(Instant::now());
-    let status = client.wait_timeout(timeout).unwrap_or_else(|| {
-        panic!(
-            "client {} timed out after {timeout:?}\n{}",
-            client.pid(),
-            client.logs()
-        )
-    });
+    let status = client
+        .wait_timeout(timeout)
+        .unwrap_or_else(|| panic!("client {} timed out after {timeout:?}\n{}", client.pid(), client.logs()));
     let stdout = fs::read_to_string(&client.stdout_path).expect("read client stdout");
     client.assert_no_surface_errors();
     let markers: Vec<&str> = stdout
@@ -335,10 +313,7 @@ fn assert_client_outcomes(profile: &Profile, outcomes: &[Value]) {
             .as_str()
             .expect("client result Subject must be a string");
         assert!(!subject.is_empty(), "client subject is empty: {result}");
-        assert!(
-            subjects.insert(subject),
-            "duplicate client subject: {subject}"
-        );
+        assert!(subjects.insert(subject), "duplicate client subject: {subject}");
 
         if result["Succeeded"].as_bool() == Some(true) {
             assert_clean_client_result(profile, result);
@@ -377,10 +352,7 @@ fn assert_clean_client_result(profile: &Profile, result: &Value) {
             "clean-network conformance field {field} failed: {result}"
         );
     }
-    assert!(
-        result["Error"].is_null(),
-        "successful client has Error: {result}"
-    );
+    assert!(result["Error"].is_null(), "successful client has Error: {result}");
     let pongs = result["Pongs"].as_u64().expect("client Pongs must be u64");
     let minimum = u64::try_from(profile.iterations).expect("iterations fit u64");
     if profile.soak_seconds == 0 && profile.behavior != Behavior::Partition {
@@ -417,25 +389,14 @@ fn measurement(outcomes: &[Value]) -> ProfileMeasurement {
 fn assert_server_state(profile: &Profile, outcomes: &[Value], state: &Value) {
     assert_eq!(state_u64(state, "ActiveConnections"), 0, "{state}");
     assert_eq!(state_u64(state, "AuthenticationFailures"), 0, "{state}");
-    for field in [
-        "FrameDecodeErrors",
-        "TypedDecodeErrors",
-        "UnknownMessageIds",
-    ] {
+    for field in ["FrameDecodeErrors", "TypedDecodeErrors", "UnknownMessageIds"] {
         assert_eq!(state_u64(state, field), 0, "{field} was nonzero: {state}");
     }
 
     let opened = state_u64(state, "ConnectionsOpened");
     let closed = state_u64(state, "ConnectionsClosed");
-    assert!(
-        opened >= closed,
-        "closed connections exceed opened: {state}"
-    );
-    assert_eq!(
-        opened - closed,
-        0,
-        "connection counters did not settle: {state}"
-    );
+    assert!(opened >= closed, "closed connections exceed opened: {state}");
+    assert_eq!(opened - closed, 0, "connection counters did not settle: {state}");
 
     let all_succeeded = outcomes
         .iter()
@@ -465,10 +426,7 @@ fn assert_server_state(profile: &Profile, outcomes: &[Value], state: &Value) {
     ] {
         let value = state_u64(state, field);
         if profile.behavior == Behavior::Constrained {
-            assert!(
-                value <= bounded,
-                "{field} exceeded bound {bounded}: {state}"
-            );
+            assert!(value <= bounded, "{field} exceeded bound {bounded}: {state}");
         } else {
             assert_eq!(value, 0, "{field} was nonzero: {state}");
         }

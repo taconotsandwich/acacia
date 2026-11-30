@@ -10,9 +10,7 @@ impl ProjectImportService {
         runtime: Option<acacia_import_protocol::ManagedImporterRuntime>,
     ) -> Result<(), ImportFailure> {
         self.reload_with_factory(|factory| match factory {
-            ImporterRegistryFactory::Project {
-                managed_importers, ..
-            } => {
+            ImporterRegistryFactory::Project { managed_importers, .. } => {
                 *managed_importers = runtime;
                 Ok(())
             }
@@ -43,19 +41,14 @@ impl ProjectImportService {
             ImportFailureKind::ImporterUnavailable,
             "project importer catalog is reloading",
         ));
-        let action_cache = match factory.action_cache(&self.inner.project_root, &self.inner.target)
-        {
+        let action_cache = match factory.action_cache(&self.inner.project_root, &self.inner.target) {
             Ok(action_cache) => action_cache,
             Err(error) => {
                 self.make_unavailable(error.clone());
                 return Err(error);
             }
         };
-        let registry = match factory.create(
-            &self.inner.project_root,
-            self.inner.role,
-            &self.inner.target,
-        ) {
+        let registry = match factory.create(&self.inner.project_root, self.inner.role, &self.inner.target) {
             Ok(registry) => registry,
             Err(error) => {
                 self.make_unavailable(error.clone());

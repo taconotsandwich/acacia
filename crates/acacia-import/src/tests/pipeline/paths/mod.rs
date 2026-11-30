@@ -43,8 +43,7 @@ labels = []
 #[test]
 fn relative_asset_paths_reject_unix_backslash_collisions() {
     let full_path = Path::new(r"/project/assets/nested\asset.txt");
-    let error =
-        canonical_project_relative_path(Path::new(r"nested\asset.txt"), full_path, "import source")
-            .expect_err("Unix backslash name must not alias a path separator");
+    let error = canonical_project_relative_path(Path::new(r"nested\asset.txt"), full_path, "import source")
+        .expect_err("Unix backslash name must not alias a path separator");
     assert!(error.to_string().contains("contains a backslash"));
 }

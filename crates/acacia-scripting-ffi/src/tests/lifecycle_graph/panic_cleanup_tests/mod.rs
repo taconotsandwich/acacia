@@ -9,13 +9,11 @@ use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_dispatch::{DispatchControlBatch, dispatch_or_defer_controls};
 use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::script_packet::{
-    DispatchControlRecord, Opcode, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader,
-    PacketStatus, PacketView, ScriptDispatchControl,
+    DispatchControlRecord, Opcode, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,
+    ScriptDispatchControl,
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
-use acacia_scripting_core::{
-    ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptTypeMap,
-};
+use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptTypeMap};
 use {
     acacia_script_fields::reference_table::GCHandle,
     acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
@@ -47,11 +45,7 @@ unsafe extern "C" fn enqueue_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
     if request.opcode == Opcode::DispatchControl {
         let view = PacketView::decode_request(packet).expect("validated packet");
         for control in view
-            .records::<DispatchControlRecord>(
-                request.records_offset,
-                request.record_count,
-                "controls",
-            )
+            .records::<DispatchControlRecord>(request.records_offset, request.record_count, "controls")
             .unwrap()
         {
             if control.control == ScriptDispatchControl::EntityDestroyed {
@@ -148,8 +142,7 @@ fn schedule_panic_discards_every_script_queue_before_the_next_run() {
         "acacia::managed::fixed::finish",
     );
 
-    let payload = catch_unwind(AssertUnwindSafe(|| app.update()))
-        .expect_err("the lifecycle tail system must panic");
+    let payload = catch_unwind(AssertUnwindSafe(|| app.update())).expect_err("the lifecycle tail system must panic");
 
     assert_eq!(
         payload.downcast_ref::<&str>().copied(),
@@ -177,12 +170,7 @@ fn attach_fixed_script(app: &mut App) {
     slot.started = 1;
     app.world
         .resource_mut::<ManagedScriptStore>()
-        .insert(
-            entity,
-            TYPE_ID,
-            ManagedScriptEntry::new(slot, Vec::new()),
-            0,
-        )
+        .insert(entity, TYPE_ID, ManagedScriptEntry::new(slot, Vec::new()), 0)
         .expect("fixed script attachment must be unique");
     acacia_scripting_core::managed_component::attach(&mut app.world, entity, TYPE_ID, true);
     app.world

@@ -7,13 +7,12 @@
 use acacia_video::{BackendId, FramePayload};
 
 use crate::conformance::{
-    BACKEND_TOLERANCES, BackendTolerance, ConformanceSuite, ConformanceVerdict, RAV1D_BACKEND_NAME,
-    run_every_backend,
+    BACKEND_TOLERANCES, BackendTolerance, ConformanceSuite, ConformanceVerdict, RAV1D_BACKEND_NAME, run_every_backend,
 };
 
 use super::{
-    Script, Tail, fixture, frame, frame_at, hardware_registry, recorded_reference, registry,
-    rejecting_fixture, scripted_registry,
+    Script, Tail, fixture, frame, frame_at, hardware_registry, recorded_reference, registry, rejecting_fixture,
+    scripted_registry,
 };
 
 const VIDEOTOOLBOX_BACKEND_NAME: &str = "videotoolbox";
@@ -34,8 +33,7 @@ fn a_deliberately_perturbed_reference_makes_the_suite_fail_and_the_failure_names
     let registry = registry(Script::frames(vec![actual]));
     let fixture = fixture("perturbed.webm", reference);
 
-    let verdict =
-        ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
+    let verdict = ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
     let report = verdict.to_string();
 
     assert!(matches!(verdict, ConformanceVerdict::Failed { .. }));
@@ -51,8 +49,7 @@ fn a_fixture_whose_frame_count_differs_by_one_fails_on_count_rather_than_on_pixe
     let registry = registry(Script::frames(vec![frame(12), frame(99)]));
     let fixture = fixture("wrong-count.webm", reference);
 
-    let verdict =
-        ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
+    let verdict = ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
     let report = verdict.to_string();
 
     assert!(matches!(verdict, ConformanceVerdict::Failed { .. }));
@@ -62,14 +59,12 @@ fn a_fixture_whose_frame_count_differs_by_one_fails_on_count_rather_than_on_pixe
 }
 
 #[test]
-fn a_backend_that_declines_to_open_a_fixture_is_reported_as_declined_with_the_reason_not_as_a_pixel_mismatch()
- {
+fn a_backend_that_declines_to_open_a_fixture_is_reported_as_declined_with_the_reason_not_as_a_pixel_mismatch() {
     let reference = recorded_reference(vec![frame(7)]);
     let registry = registry(Script::refusing("scripted decoder is unavailable"));
     let fixture = fixture("declined.webm", reference);
 
-    let verdict =
-        ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
+    let verdict = ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
     let report = verdict.to_string();
 
     assert!(matches!(verdict, ConformanceVerdict::Declined { .. }));
@@ -77,28 +72,20 @@ fn a_backend_that_declines_to_open_a_fixture_is_reported_as_declined_with_the_re
         verdict.not_run_reason(),
         Some("failed to open: unsupported video format: scripted decoder is unavailable")
     );
-    assert!(
-        report.contains("scripted decoder is unavailable"),
-        "{report}"
-    );
+    assert!(report.contains("scripted decoder is unavailable"), "{report}");
     assert!(!report.contains("pixel"), "{report}");
 }
 
 #[test]
 fn a_decoder_that_hands_back_a_frame_after_saying_the_stream_ended_fails_on_end_of_stream() {
     let reference = recorded_reference(vec![frame(3)]);
-    let registry =
-        registry(Script::frames(vec![frame(3)]).with_tail(Tail::FrameAfterEnd(Box::new(frame(3)))));
+    let registry = registry(Script::frames(vec![frame(3)]).with_tail(Tail::FrameAfterEnd(Box::new(frame(3)))));
     let fixture = fixture("resurrecting.webm", reference);
 
-    let verdict =
-        ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
+    let verdict = ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
     let report = verdict.to_string();
 
-    assert!(
-        matches!(verdict, ConformanceVerdict::Failed { .. }),
-        "{report}"
-    );
+    assert!(matches!(verdict, ConformanceVerdict::Failed { .. }), "{report}");
     assert!(
         report.contains("after end of stream produced another frame"),
         "{report}"
@@ -108,19 +95,13 @@ fn a_decoder_that_hands_back_a_frame_after_saying_the_stream_ended_fails_on_end_
 #[test]
 fn a_decoder_that_errors_once_the_stream_has_already_ended_fails_on_end_of_stream() {
     let reference = recorded_reference(vec![frame(3)]);
-    let registry = registry(
-        Script::frames(vec![frame(3)]).with_tail(Tail::ErrorAfterEnd("drained twice".to_owned())),
-    );
+    let registry = registry(Script::frames(vec![frame(3)]).with_tail(Tail::ErrorAfterEnd("drained twice".to_owned())));
     let fixture = fixture("unstable-end.webm", reference);
 
-    let verdict =
-        ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
+    let verdict = ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
     let report = verdict.to_string();
 
-    assert!(
-        matches!(verdict, ConformanceVerdict::Failed { .. }),
-        "{report}"
-    );
+    assert!(matches!(verdict, ConformanceVerdict::Failed { .. }), "{report}");
     assert!(report.contains("after end of stream failed"), "{report}");
     assert!(report.contains("drained twice"), "{report}");
 }
@@ -132,14 +113,10 @@ fn frames_that_arrive_out_of_presentation_order_fail_on_order_rather_than_on_tim
     let registry = registry(Script::frames(vec![frame_at(20, 1.0), frame_at(10, 0.0)]));
     let fixture = fixture("out-of-order.webm", reference);
 
-    let verdict =
-        ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
+    let verdict = ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
     let report = verdict.to_string();
 
-    assert!(
-        matches!(verdict, ConformanceVerdict::Failed { .. }),
-        "{report}"
-    );
+    assert!(matches!(verdict, ConformanceVerdict::Failed { .. }), "{report}");
     assert!(report.contains("presentation order broke"), "{report}");
 }
 
@@ -148,14 +125,10 @@ fn a_backend_that_decodes_media_the_reference_decoder_refuses_fails_rather_than_
     let registry = registry(Script::frames(vec![frame(5)]));
     let fixture = rejecting_fixture("malformed.webm");
 
-    let verdict =
-        ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
+    let verdict = ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
     let report = verdict.to_string();
 
-    assert!(
-        matches!(verdict, ConformanceVerdict::Failed { .. }),
-        "{report}"
-    );
+    assert!(matches!(verdict, ConformanceVerdict::Failed { .. }), "{report}");
     assert!(
         report.contains("decoded 1 frames from media the reference decoder refuses"),
         "{report}"
@@ -163,14 +136,11 @@ fn a_backend_that_decodes_media_the_reference_decoder_refuses_fails_rather_than_
 }
 
 #[test]
-fn a_backend_that_reports_an_error_on_media_the_reference_decoder_refuses_is_a_pass_that_keeps_the_error()
- {
-    let registry =
-        registry(Script::frames(Vec::new()).with_tail(Tail::Error("read packet: eof".to_owned())));
+fn a_backend_that_reports_an_error_on_media_the_reference_decoder_refuses_is_a_pass_that_keeps_the_error() {
+    let registry = registry(Script::frames(Vec::new()).with_tail(Tail::Error("read packet: eof".to_owned())));
     let fixture = rejecting_fixture("malformed.webm");
 
-    let verdict =
-        ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
+    let verdict = ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(RAV1D_BACKEND_NAME, &fixture);
     let report = verdict.to_string();
 
     assert!(verdict.passed(), "{report}");
@@ -222,14 +192,10 @@ fn a_backend_whose_device_is_absent_is_not_credited_with_refusing_media_it_never
     );
     let fixture = rejecting_fixture("damaged.webm");
 
-    let verdict =
-        ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(VULKAN_BACKEND_NAME, &fixture);
+    let verdict = ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(VULKAN_BACKEND_NAME, &fixture);
     let report = verdict.to_string();
 
-    assert!(
-        matches!(verdict, ConformanceVerdict::Absent { .. }),
-        "{report}"
-    );
+    assert!(matches!(verdict, ConformanceVerdict::Absent { .. }), "{report}");
     assert!(!verdict.passed(), "{report}");
     assert_eq!(
         verdict.not_run_reason(),
@@ -244,8 +210,7 @@ fn a_backend_whose_device_is_absent_is_not_credited_with_refusing_media_it_never
 /// has to keep counting or the fix would have traded one wrong answer for
 /// another.
 #[test]
-fn a_present_backend_that_refuses_hostile_media_still_passes_the_fixture_that_exists_to_be_refused()
-{
+fn a_present_backend_that_refuses_hostile_media_still_passes_the_fixture_that_exists_to_be_refused() {
     let registry = scripted_registry(
         BackendId::Vulkan,
         Script::refusing("the bitstream ended inside a frame"),
@@ -253,24 +218,16 @@ fn a_present_backend_that_refuses_hostile_media_still_passes_the_fixture_that_ex
     );
     let fixture = rejecting_fixture("truncated.webm");
 
-    let verdict =
-        ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(VULKAN_BACKEND_NAME, &fixture);
+    let verdict = ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(VULKAN_BACKEND_NAME, &fixture);
     let report = verdict.to_string();
 
-    assert!(
-        matches!(verdict, ConformanceVerdict::Rejected { .. }),
-        "{report}"
-    );
+    assert!(matches!(verdict, ConformanceVerdict::Rejected { .. }), "{report}");
     assert!(verdict.passed(), "{report}");
-    assert!(
-        report.contains("the bitstream ended inside a frame"),
-        "{report}"
-    );
+    assert!(report.contains("the bitstream ended inside a frame"), "{report}");
 }
 
 #[test]
-fn a_backend_in_the_registry_with_no_recorded_tolerance_fails_instead_of_borrowing_another_backends()
- {
+fn a_backend_in_the_registry_with_no_recorded_tolerance_fails_instead_of_borrowing_another_backends() {
     let reference = recorded_reference(vec![frame(1)]);
     let registry = scripted_registry(
         BackendId::WebCodecs,
@@ -279,14 +236,10 @@ fn a_backend_in_the_registry_with_no_recorded_tolerance_fails_instead_of_borrowi
     );
     let fixture = fixture("hardware.webm", reference);
 
-    let verdict =
-        ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(WEBCODECS_BACKEND_NAME, &fixture);
+    let verdict = ConformanceSuite::new(&registry, BACKEND_TOLERANCES).run(WEBCODECS_BACKEND_NAME, &fixture);
     let report = verdict.to_string();
 
-    assert!(
-        matches!(verdict, ConformanceVerdict::Failed { .. }),
-        "{report}"
-    );
+    assert!(matches!(verdict, ConformanceVerdict::Failed { .. }), "{report}");
     assert!(
         report.contains("backend webcodecs has no measured pixel tolerance"),
         "{report}"
@@ -319,8 +272,7 @@ fn a_backend_within_its_declared_tolerance_passes_and_reports_the_delta_it_actua
     let registry = hardware_registry(Script::frames(vec![near]), Script::frames(vec![frame(40)]));
     let fixture = fixture("within-tolerance.webm", reference);
 
-    let verdict =
-        ConformanceSuite::new(&registry, TOLERANCES).run(VIDEOTOOLBOX_BACKEND_NAME, &fixture);
+    let verdict = ConformanceSuite::new(&registry, TOLERANCES).run(VIDEOTOOLBOX_BACKEND_NAME, &fixture);
     let report = verdict.to_string();
 
     assert!(verdict.passed(), "{report}");
@@ -355,14 +307,10 @@ fn a_backend_beyond_its_declared_tolerance_fails_and_the_failure_states_the_wors
     let registry = hardware_registry(Script::frames(vec![far]), Script::frames(vec![frame(40)]));
     let fixture = fixture("beyond-tolerance.webm", reference);
 
-    let verdict =
-        ConformanceSuite::new(&registry, TOLERANCES).run(VIDEOTOOLBOX_BACKEND_NAME, &fixture);
+    let verdict = ConformanceSuite::new(&registry, TOLERANCES).run(VIDEOTOOLBOX_BACKEND_NAME, &fixture);
     let report = verdict.to_string();
 
-    assert!(
-        matches!(verdict, ConformanceVerdict::Failed { .. }),
-        "{report}"
-    );
+    assert!(matches!(verdict, ConformanceVerdict::Failed { .. }), "{report}");
     assert!(
         report.contains("differed beyond tolerance 1, the worst by 9"),
         "{report}"

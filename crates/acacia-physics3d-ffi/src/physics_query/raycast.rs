@@ -3,8 +3,8 @@ use acacia_scripting_core::abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::{FfiBool, FfiVec3, report};
 
 use super::{
-    FfiPhysicsQuery, FfiRaycastHit, fill, nonzero_vec3_from_ffi_checked, physics_query_filter,
-    require_non_negative, validate_query, vec3_from_ffi_checked,
+    FfiPhysicsQuery, FfiRaycastHit, fill, nonzero_vec3_from_ffi_checked, physics_query_filter, require_non_negative,
+    validate_query, vec3_from_ffi_checked,
 };
 
 /// Cast a ray and return the closest hit.

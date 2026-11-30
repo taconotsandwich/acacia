@@ -5,21 +5,18 @@
 use std::path::Path;
 
 use acacia_editor::state::{
-    AnimationKeyView, AnimationLaneView, AnimationPanelView, AssetEntry, AssetLifecycleState,
-    InspectorField,
+    AnimationKeyView, AnimationLaneView, AnimationPanelView, AssetEntry, AssetLifecycleState, InspectorField,
 };
 
 use super::super::SPRITE_CLIP_DIRECTIONS;
 use super::{
-    SPRITE_ANIMATION_CLIP_DATA_TYPE, format_seconds, read_data_document, timeline_number_f64,
-    toml_scalar_string, toml_string_or_empty,
+    SPRITE_ANIMATION_CLIP_DATA_TYPE, format_seconds, read_data_document, timeline_number_f64, toml_scalar_string,
+    toml_string_or_empty,
 };
 
 const SPRITE_ASSET_KIND: &str = "acacia.render2d.sprite";
 
-pub(super) fn sprite_animation_clip_inspector_fields(
-    table: &acacia_binary::Table,
-) -> Vec<InspectorField> {
+pub(super) fn sprite_animation_clip_inspector_fields(table: &acacia_binary::Table) -> Vec<InspectorField> {
     let frames = table
         .get("frames")
         .and_then(acacia_binary::Value::as_array)
@@ -34,16 +31,8 @@ pub(super) fn sprite_animation_clip_inspector_fields(
     };
     let mut rows = vec![
         InspectorField::new("Animation Clip", "Status", "Sprite clip"),
-        InspectorField::new(
-            "Animation Clip",
-            "Schema",
-            toml_string_or_empty(table, "schema"),
-        ),
-        InspectorField::new(
-            "Animation Clip",
-            "Name",
-            toml_string_or_empty(table, "name"),
-        ),
+        InspectorField::new("Animation Clip", "Schema", toml_string_or_empty(table, "schema")),
+        InspectorField::new("Animation Clip", "Name", toml_string_or_empty(table, "name")),
         InspectorField::new("Animation Clip", "Frame Duration", frame_timing),
         InspectorField::new("Animation Clip", "Frames", frames.len().to_string()),
         InspectorField::new("Animation Clip", "Duration", format_seconds(duration)),
@@ -52,11 +41,7 @@ pub(super) fn sprite_animation_clip_inspector_fields(
             "Repeat Count",
             toml_scalar_string(table.get("repeat_count")),
         ),
-        InspectorField::new(
-            "Animation Clip",
-            "Direction",
-            toml_string_or_empty(table, "direction"),
-        ),
+        InspectorField::new("Animation Clip", "Direction", toml_string_or_empty(table, "direction")),
     ];
     for (index, frame) in frames.iter().enumerate() {
         let Some(frame) = frame.as_table() else {
@@ -179,10 +164,7 @@ fn frame_sprite<'a>(source: &str, assets: &'a [AssetEntry]) -> Result<&'a AssetE
         return Err(format!("references {}, which is not a sprite", asset.path));
     }
     if asset.lifecycle_state == AssetLifecycleState::SourceMissing {
-        return Err(format!(
-            "references {}, whose source file is missing",
-            asset.path
-        ));
+        return Err(format!("references {}, whose source file is missing", asset.path));
     }
     Ok(asset)
 }

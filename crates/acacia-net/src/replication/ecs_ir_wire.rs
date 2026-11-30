@@ -80,12 +80,8 @@ pub struct EcsIrScriptKey {
 
 impl EcsIrScriptKey {
     pub fn new(entity: NetworkEntityId, script_type_id: u64) -> Result<Self, EcsIrWireError> {
-        let script_type_id =
-            NonZeroU64::new(script_type_id).ok_or(EcsIrWireError::ZeroScriptTypeIdentity)?;
-        Ok(Self {
-            entity,
-            script_type_id,
-        })
+        let script_type_id = NonZeroU64::new(script_type_id).ok_or(EcsIrWireError::ZeroScriptTypeIdentity)?;
+        Ok(Self { entity, script_type_id })
     }
 
     pub const fn entity(self) -> NetworkEntityId {
@@ -148,10 +144,7 @@ impl EcsIrSnapshotBatch {
         }
         for (index, owner) in owners.iter().enumerate() {
             if index > 0 && owners[index - 1].entity() >= owner.entity() {
-                return Err(EcsIrWireError::UnsortedStructuralIdentity {
-                    kind: "owner",
-                    index,
-                });
+                return Err(EcsIrWireError::UnsortedStructuralIdentity { kind: "owner", index });
             }
             if self.despawns.binary_search(&owner.entity()).is_ok() {
                 return Err(EcsIrWireError::OwnerForDespawn);
@@ -181,10 +174,7 @@ impl EcsIrSnapshotBatch {
         }
         for (index, node) in nodes.iter().enumerate() {
             if index > 0 && nodes[index - 1].entity >= node.entity {
-                return Err(EcsIrWireError::UnsortedStructuralIdentity {
-                    kind: "node",
-                    index,
-                });
+                return Err(EcsIrWireError::UnsortedStructuralIdentity { kind: "node", index });
             }
             if self.spawns.binary_search(&node.entity).is_err() {
                 return Err(EcsIrWireError::NodeWithoutSpawn);
@@ -307,8 +297,7 @@ pub fn encode_ecs_ir_message(message: &EcsIrMessage) -> Result<Vec<u8>, EcsIrWir
         EcsIrMessage::Rpc(call) => checked_extend(&mut output, &call.encode())?,
         EcsIrMessage::ClockProbe(nonce) => output.extend_from_slice(&nonce.get().to_le_bytes()),
         EcsIrMessage::ClockSample(sample) => sample.encode(&mut output),
-        EcsIrMessage::InitialStateComplete(sequence)
-        | EcsIrMessage::InitialStateReady(sequence) => {
+        EcsIrMessage::InitialStateComplete(sequence) | EcsIrMessage::InitialStateReady(sequence) => {
             output.extend_from_slice(&sequence.map_or(0, NonZeroU64::get).to_le_bytes())
         }
     }
@@ -346,8 +335,7 @@ pub fn decode_ecs_ir_message(bytes: &[u8]) -> Result<EcsIrMessage, EcsIrWireErro
         KIND_SNAPSHOT => decode_snapshot(body).map(EcsIrMessage::Snapshot),
         KIND_ACK => {
             let mut cursor = Cursor::new(body);
-            let sequence =
-                NonZeroU64::new(cursor.read_u64()?).ok_or(EcsIrWireError::ZeroSequence)?;
+            let sequence = NonZeroU64::new(cursor.read_u64()?).ok_or(EcsIrWireError::ZeroSequence)?;
             cursor.finish()?;
             Ok(EcsIrMessage::Ack(EcsIrAck::new(sequence)))
         }
@@ -365,12 +353,8 @@ pub fn decode_ecs_ir_message(bytes: &[u8]) -> Result<EcsIrMessage, EcsIrWireErro
     }
 }
 
-fn encode_schema<T: serde::Serialize>(
-    output: &mut Vec<u8>,
-    value: &T,
-) -> Result<(), EcsIrWireError> {
-    let bytes = postcard::to_allocvec(value)
-        .map_err(|error| EcsIrWireError::InvalidSchema(error.to_string()))?;
+fn encode_schema<T: serde::Serialize>(output: &mut Vec<u8>, value: &T) -> Result<(), EcsIrWireError> {
+    let bytes = postcard::to_allocvec(value).map_err(|error| EcsIrWireError::InvalidSchema(error.to_string()))?;
     checked_extend(output, &bytes)
 }
 
@@ -381,8 +365,8 @@ where
     if bytes.len() > MAX_APPLICATION_PAYLOAD_BYTES {
         return Err(EcsIrWireError::PayloadLimit);
     }
-    let (value, rest) = postcard::take_from_bytes(bytes)
-        .map_err(|error| EcsIrWireError::InvalidSchema(error.to_string()))?;
+    let (value, rest) =
+        postcard::take_from_bytes(bytes).map_err(|error| EcsIrWireError::InvalidSchema(error.to_string()))?;
     let read = bytes.len() - rest.len();
     if read != bytes.len() {
         return Err(EcsIrWireError::InvalidSchema(format!(
@@ -393,10 +377,7 @@ where
     Ok(value)
 }
 
-fn validate_structural_ids(
-    identities: &[NetworkEntityId],
-    kind: &'static str,
-) -> Result<(), EcsIrWireError> {
+fn validate_structural_ids(identities: &[NetworkEntityId], kind: &'static str) -> Result<(), EcsIrWireError> {
     for index in 1..identities.len() {
         if identities[index - 1] >= identities[index] {
             return Err(EcsIrWireError::UnsortedStructuralIdentity { kind, index });
@@ -452,11 +433,7 @@ impl<'a> Cursor<'a> {
         Ok(u64::from_le_bytes(bytes))
     }
 
-    fn read_count(
-        &mut self,
-        maximum: usize,
-        limit_error: EcsIrWireError,
-    ) -> Result<usize, EcsIrWireError> {
+    fn read_count(&mut self, maximum: usize, limit_error: EcsIrWireError) -> Result<usize, EcsIrWireError> {
         let count = self.read_u32()? as usize;
         if count > maximum {
             return Err(limit_error);
@@ -478,22 +455,14 @@ impl<'a> Cursor<'a> {
     }
 
     fn read_bytes(&mut self, length: usize) -> Result<&'a [u8], EcsIrWireError> {
-        let end = self
-            .offset
-            .checked_add(length)
-            .ok_or(EcsIrWireError::LengthOverflow)?;
-        let bytes = self
-            .bytes
-            .get(self.offset..end)
-            .ok_or(EcsIrWireError::Truncated)?;
+        let end = self.offset.checked_add(length).ok_or(EcsIrWireError::LengthOverflow)?;
+        let bytes = self.bytes.get(self.offset..end).ok_or(EcsIrWireError::Truncated)?;
         self.offset = end;
         Ok(bytes)
     }
 
     fn read_array<const N: usize>(&mut self) -> Result<[u8; N], EcsIrWireError> {
-        self.read_bytes(N)?
-            .try_into()
-            .map_err(|_| EcsIrWireError::Truncated)
+        self.read_bytes(N)?.try_into().map_err(|_| EcsIrWireError::Truncated)
     }
 
     fn remaining(&self) -> usize {

@@ -4,8 +4,7 @@ use acacia_ui_api::{UiAngle, UiRadialGradientShape};
 
 use crate::gradient::GradientGeometry;
 use crate::instance::{
-    UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiGradientDrawInstance,
-    UiGradientGpuInstance,
+    UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiGradientDrawInstance, UiGradientGpuInstance,
 };
 
 fn draw_instance(geometry: GradientGeometry, ramp_row: u32) -> UiGradientDrawInstance {
@@ -34,12 +33,7 @@ fn a_gradient_instance_is_the_size_its_shader_reads() {
 fn a_gradient_reaches_the_gpu_with_its_line_already_placed() {
     let mut out = Vec::new();
     gradient_gpu_instances_into(
-        &[draw_instance(
-            GradientGeometry::Linear {
-                angle: UiAngle::ZERO,
-            },
-            7,
-        )],
+        &[draw_instance(GradientGeometry::Linear { angle: UiAngle::ZERO }, 7)],
         &mut out,
     );
 
@@ -105,12 +99,7 @@ fn a_conic_gradient_is_read_around_its_centre() {
 fn a_frame_without_gradients_clears_the_scratch() {
     let mut out = Vec::new();
     gradient_gpu_instances_into(
-        &[draw_instance(
-            GradientGeometry::Linear {
-                angle: UiAngle::ZERO,
-            },
-            0,
-        )],
+        &[draw_instance(GradientGeometry::Linear { angle: UiAngle::ZERO }, 0)],
         &mut out,
     );
     assert_eq!(out.len(), 1);

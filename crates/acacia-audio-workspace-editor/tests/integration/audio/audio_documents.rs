@@ -114,10 +114,7 @@ pub(super) fn write_documents(root: &std::path::Path) {
         .as_bytes(),
     );
     write("assets/step.wav", &wav());
-    write(
-        "assets/editor/AudioDocuments.html",
-        MANAGED_DOCUMENT.as_bytes(),
-    );
+    write("assets/editor/AudioDocuments.html", MANAGED_DOCUMENT.as_bytes());
     write(MIXER_PATH, MIXER.as_bytes());
     for (path, text) in [
         (EVENT_PATH, EVENT),
@@ -198,15 +195,9 @@ impl Documents {
         crate::initialize_editor_registry();
         let managed_editor = managed_editor_dir();
         let build = tempfile::tempdir().unwrap();
-        let assembly = matches!(backend, Backend::CoreClr).then(|| {
-            build_fixture_assembly(
-                &managed_editor,
-                build.path(),
-                &[("FixtureWindow.cs", MANAGED_SOURCE)],
-            )
-        });
-        let (_, mut session) =
-            acacia_editor_host::project_init::open_project(project.path()).unwrap();
+        let assembly = matches!(backend, Backend::CoreClr)
+            .then(|| build_fixture_assembly(&managed_editor, build.path(), &[("FixtureWindow.cs", MANAGED_SOURCE)]));
+        let (_, mut session) = acacia_editor_host::project_init::open_project(project.path()).unwrap();
         prepare(&mut session);
         let (mut app, thread, root) = match backend {
             Backend::CoreClr => service_fixture_with(session),
@@ -227,10 +218,9 @@ impl Documents {
         window_focus(&mut app, true);
         run_until_idle(&mut app);
         // A window presents from `on_update`, which only session frames run.
-        thread.handle().run_frames(
-            std::time::Duration::from_millis(2),
-            std::task::Waker::noop().clone(),
-        );
+        thread
+            .handle()
+            .run_frames(std::time::Duration::from_millis(2), std::task::Waker::noop().clone());
         Self {
             app,
             thread,
@@ -242,11 +232,7 @@ impl Documents {
     }
 
     /// The same project in a new editor, showing the window again.
-    fn restart(
-        self,
-        window: &'static str,
-        prepare: impl FnOnce(&mut acacia_editor::session::EditorSession),
-    ) -> Self {
+    fn restart(self, window: &'static str, prepare: impl FnOnce(&mut acacia_editor::session::EditorSession)) -> Self {
         let backend = self.backend;
         let project = self.project.clone();
         self.stop();
@@ -281,9 +267,7 @@ impl Documents {
             .world
             .resource::<UiDocumentStore>()
             .iter()
-            .find(|(canvas, document)| {
-                **canvas != self.root && document.element_handle(id).is_some()
-            })
+            .find(|(canvas, document)| **canvas != self.root && document.element_handle(id).is_some())
             .map(|(canvas, _)| *canvas)
     }
 
@@ -298,8 +282,7 @@ impl Documents {
         };
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();
-        acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap())
-            .unwrap_or_default()
+        acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap()).unwrap_or_default()
     }
 
     /// Run frames until `done`: window updates arrive on the plugin's clock.
@@ -366,24 +349,15 @@ impl Documents {
         self.center_of(canvas, element, id)
     }
 
-    fn center_of(
-        &self,
-        canvas: acacia_core::Entity,
-        element: acacia_ui_api::UiElementId,
-        what: &str,
-    ) -> [f32; 2] {
+    fn center_of(&self, canvas: acacia_core::Entity, element: acacia_ui_api::UiElementId, what: &str) -> [f32; 2] {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap();
         assert!(
             rect.width.get() > 0.0 && rect.height.get() > 0.0,
             "{what} has no size to click"
         );
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     }
 
     /// Bring the button `id` into view, clear of the scrollbars along the edges
@@ -399,12 +373,7 @@ impl Documents {
         self.press(canvas, element, id);
     }
 
-    fn press(
-        &mut self,
-        canvas: acacia_core::Entity,
-        element: acacia_ui_api::UiElementId,
-        what: &str,
-    ) {
+    fn press(&mut self, canvas: acacia_core::Entity, element: acacia_ui_api::UiElementId, what: &str) {
         {
             let store = self.app.world.resource_mut::<UiDocumentStore>();
             let document = store.get_mut(canvas).unwrap();
@@ -487,10 +456,7 @@ impl Documents {
         if self.shown(DOCUMENT_TITLE).ends_with(&ending) {
             return;
         }
-        let at = self
-            .panel_titles()
-            .iter()
-            .position(|listed| listed == title);
+        let at = self.panel_titles().iter().position(|listed| listed == title);
         self.click(PANEL_PICKER);
         let canvas = self.canvas(PANEL_PICKER).unwrap();
         let option = {
@@ -498,15 +464,11 @@ impl Documents {
             let document = store.get(canvas).unwrap();
             let picker = document.element_handle(PANEL_PICKER).unwrap();
             let key = acacia_ui_mount::UiSelectionKey::Integer(at.unwrap() as i64);
-            document
-                .collection_item_handle(picker, &key, PANEL_OPTION)
-                .unwrap()
+            document.collection_item_handle(picker, &key, PANEL_OPTION).unwrap()
         };
         self.press(canvas, option, title);
         let what = format!("the {title} panel mounts");
-        self.settle(&what, |editor| {
-            editor.shown(DOCUMENT_TITLE).ends_with(&ending)
-        });
+        self.settle(&what, |editor| editor.shown(DOCUMENT_TITLE).ends_with(&ending));
     }
 
     /// Go through the document's panels, from the one after the current, to
@@ -536,9 +498,7 @@ impl Documents {
             return;
         }
         self.open_panel(SOURCE);
-        self.settle("the source panel shows", |editor| {
-            !editor.shown(SOURCE).is_empty()
-        });
+        self.settle("the source panel shows", |editor| !editor.shown(SOURCE).is_empty());
     }
 
     pub(super) fn enter_play(&mut self) {
@@ -564,9 +524,7 @@ impl Documents {
     /// Close the document, leaving the window on what it shows with none.
     fn close(&mut self) {
         self.click(CLOSE);
-        self.settle("the document closes", |editor| {
-            editor.shown(STATUS).is_empty()
-        });
+        self.settle("the document closes", |editor| editor.shown(STATUS).is_empty());
     }
 }
 

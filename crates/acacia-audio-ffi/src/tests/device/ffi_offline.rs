@@ -59,32 +59,15 @@ const NO_PROGRESS: FfiAudioClipAnalysisProgress = FfiAudioClipAnalysisProgress {
     start_frame: 7,
 };
 
-fn create(
-    memory: u64,
-    clip: u64,
-    options: &FfiAudioClipAnalysisOptions,
-    id: &mut u64,
-) -> StatusCode {
+fn create(memory: u64, clip: u64, options: &FfiAudioClipAnalysisOptions, id: &mut u64) -> StatusCode {
     acacia_audio_analysis_create(memory, clip, Some(options), Out::from(id))
 }
 
 /// Read the job's loudness histogram into `header` and `counts`.
-fn read_histogram(
-    id: u64,
-    header: &mut FfiAudioLoudnessSnapshot,
-    counts: &mut [u64],
-    capacity: i32,
-) -> i32 {
+fn read_histogram(id: u64, header: &mut FfiAudioLoudnessSnapshot, counts: &mut [u64], capacity: i32) -> i32 {
     assert!(capacity <= counts.len() as i32);
     // SAFETY: `counts` is writable for at least `capacity` values.
-    unsafe {
-        acacia_audio_analysis_read_loudness_histogram(
-            id,
-            Out::from(header),
-            counts.as_mut_ptr(),
-            capacity,
-        )
-    }
+    unsafe { acacia_audio_analysis_read_loudness_histogram(id, Out::from(header), counts.as_mut_ptr(), capacity) }
 }
 
 #[test]
@@ -96,10 +79,7 @@ fn selected_range_uses_full_width_source_frames_and_preserves_output_on_rejectio
     config.start_frame = 1;
     config.end_frame = u64::from(u32::MAX) + 4;
     let mut id = 777;
-    assert_eq!(
-        create(memory.0, clip, &config, &mut id),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(create(memory.0, clip, &config, &mut id), StatusCode::InvalidArgument);
     assert_eq!(id, 777);
     config.end_frame = 4;
     assert_eq!(create(memory.0, clip, &config, &mut id), StatusCode::Ok);
@@ -119,10 +99,7 @@ fn selected_range_uses_full_width_source_frames_and_preserves_output_on_rejectio
         dsp_sample: 7,
         sequence: 7,
     };
-    assert_eq!(
-        acacia_audio_analysis_get_envelope(id, Out::from(&mut envelope)),
-        1
-    );
+    assert_eq!(acacia_audio_analysis_get_envelope(id, Out::from(&mut envelope)), 1);
     assert_eq!(envelope.dsp_sample, 4);
     assert_eq!(acacia_audio_analysis_release(id), StatusCode::Ok);
 }
@@ -146,10 +123,7 @@ fn jobs_own_sources_and_can_step_on_a_worker_without_a_world() {
             StatusCode::Ok
         );
         assert_eq!(out.processed_frames, 0);
-        assert_eq!(
-            acacia_audio_analysis_step(id, 4, Out::from(&mut out)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_analysis_step(id, 4, Out::from(&mut out)), StatusCode::Ok);
         out
     })
     .join()
@@ -166,13 +140,9 @@ fn jobs_own_sources_and_can_step_on_a_worker_without_a_world() {
         dsp_sample: 7,
         sequence: 7,
     };
-    assert_eq!(
-        acacia_audio_analysis_get_envelope(id, Out::from(&mut reading)),
-        1
-    );
+    assert_eq!(acacia_audio_analysis_get_envelope(id, Out::from(&mut reading)), 1);
     assert_eq!(reading.level, 0.5);
-    let mut loudness =
-        crate::device::analysis::ffi_loudness(acacia_audio_analysis::LoudnessSnapshot::default());
+    let mut loudness = crate::device::analysis::ffi_loudness(acacia_audio_analysis::LoudnessSnapshot::default());
     let mut counts = [u64::MAX; 1002];
     assert_eq!(read_histogram(id, &mut loudness, &mut counts, 999), 1000);
     assert_eq!(counts, [u64::MAX; 1002]);
@@ -181,10 +151,7 @@ fn jobs_own_sources_and_can_step_on_a_worker_without_a_world() {
     assert_eq!(counts[..1000], [0; 1000]);
     assert_eq!(counts[1000..], [u64::MAX; 2]);
     assert_eq!(acacia_audio_analysis_release(id), StatusCode::Ok);
-    assert_eq!(
-        acacia_audio_analysis_release(id),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_audio_analysis_release(id), StatusCode::InvalidArgument);
     assert!(with_job(id, |job| Ok(job.progress())).is_err());
 }
 
@@ -195,10 +162,7 @@ fn failed_jobs_retain_their_error_and_bad_create_does_not_publish_a_handle() {
     let mut id = 0;
     let mut invalid = options();
     invalid.flags = 64;
-    assert_eq!(
-        create(memory.0, clip, &invalid, &mut id),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(create(memory.0, clip, &invalid, &mut id), StatusCode::InvalidArgument);
     assert_eq!(id, 0);
     assert_eq!(
         acacia_audio_analysis_create(memory.0, clip, None, Out::from(&mut id)),
@@ -232,9 +196,7 @@ fn failed_jobs_retain_their_error_and_bad_create_does_not_publish_a_handle() {
 #[cfg(feature = "analysis")]
 #[test]
 fn spectral_results_and_onset_events_cross_the_offline_abi() {
-    use crate::ffi_types::{
-        FfiAudioConstantQSnapshot, FfiAudioOnsetEvent, FfiAudioSpectrumSnapshot,
-    };
+    use crate::ffi_types::{FfiAudioConstantQSnapshot, FfiAudioOnsetEvent, FfiAudioSpectrumSnapshot};
 
     let memory = MemoryHandle::new();
     let clip = asset(
@@ -287,32 +249,24 @@ fn spectral_results_and_onset_events_cross_the_offline_abi() {
     };
     let mut magnitudes = [-1.0; 5];
     let mut phases = [-9.0; 5];
-    let read_spectrum = |spectrum: &mut FfiAudioSpectrumSnapshot,
-                         magnitudes: &mut [f32; 5],
-                         phases: &mut [f32; 5],
-                         capacity: i32| {
-        // SAFETY: both buffers are writable for 5 floats, at least
-        // `capacity`, and do not overlap.
-        unsafe {
-            acacia_audio_analysis_read_spectrum(
-                id,
-                Out::from(spectrum),
-                magnitudes.as_mut_ptr(),
-                phases.as_mut_ptr(),
-                capacity,
-            )
-        }
-    };
-    assert_eq!(
-        read_spectrum(&mut spectrum, &mut magnitudes, &mut phases, 4),
-        5
-    );
+    let read_spectrum =
+        |spectrum: &mut FfiAudioSpectrumSnapshot, magnitudes: &mut [f32; 5], phases: &mut [f32; 5], capacity: i32| {
+            // SAFETY: both buffers are writable for 5 floats, at least
+            // `capacity`, and do not overlap.
+            unsafe {
+                acacia_audio_analysis_read_spectrum(
+                    id,
+                    Out::from(spectrum),
+                    magnitudes.as_mut_ptr(),
+                    phases.as_mut_ptr(),
+                    capacity,
+                )
+            }
+        };
+    assert_eq!(read_spectrum(&mut spectrum, &mut magnitudes, &mut phases, 4), 5);
     assert_eq!(magnitudes, [-1.0; 5]);
     assert_eq!(phases, [-9.0; 5]);
-    assert_eq!(
-        read_spectrum(&mut spectrum, &mut magnitudes, &mut phases, 5),
-        5
-    );
+    assert_eq!(read_spectrum(&mut spectrum, &mut magnitudes, &mut phases, 5), 5);
     assert_eq!(spectrum.first_bin, 6);
     assert!((magnitudes[2] - 1.0).abs() < 0.001);
     // SAFETY: both buffers are writable for 5 floats and do not overlap.
@@ -335,10 +289,7 @@ fn spectral_results_and_onset_events_cross_the_offline_abi() {
         strength: -1.0,
         sample_rate: 7,
     };
-    assert_eq!(
-        acacia_audio_analysis_poll_onset(id, Out::from(&mut event)),
-        1
-    );
+    assert_eq!(acacia_audio_analysis_poll_onset(id, Out::from(&mut event)), 1);
     assert!(event.strength > 0.0);
     release_asset_handle(clip).unwrap();
     assert_eq!(acacia_audio_analysis_release(id), StatusCode::Ok);
@@ -360,10 +311,7 @@ impl MemoryHandle {
 
 impl Drop for MemoryHandle {
     fn drop(&mut self) {
-        assert_eq!(
-            crate::device::acacia_audio_memory_release(self.0),
-            StatusCode::Ok
-        );
+        assert_eq!(crate::device::acacia_audio_memory_release(self.0), StatusCode::Ok);
     }
 }
 
@@ -376,10 +324,7 @@ fn offline_budget_failure_does_not_publish_a_job_and_releasing_the_budget_keeps_
         crate::device::acacia_audio_set_memory_limit(memory.0, 2, 0),
         StatusCode::Ok
     );
-    assert_eq!(
-        create(memory.0, clip, &options(), &mut id),
-        StatusCode::PoolFull
-    );
+    assert_eq!(create(memory.0, clip, &options(), &mut id), StatusCode::PoolFull);
     assert_eq!(id, 777);
     assert_eq!(
         crate::device::acacia_audio_set_memory_limit(memory.0, 2, u64::MAX),

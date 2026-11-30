@@ -49,11 +49,7 @@ fn nearest_recursive<T>(nodes: &[Node<T>], idx: u32, query: Vec3, best: &mut Opt
     }
 }
 
-pub(super) fn k_nearest<'a, T>(
-    tree: &'a KdTree<T>,
-    query: Vec3,
-    k: usize,
-) -> SmallVec<[NearestResult<'a, T>; 8]> {
+pub(super) fn k_nearest<'a, T>(tree: &'a KdTree<T>, query: Vec3, k: usize) -> SmallVec<[NearestResult<'a, T>; 8]> {
     if k == 0 || tree.root == NIL {
         return SmallVec::new();
     }

@@ -18,15 +18,12 @@ use crate::pass::{PassDescriptor, PassId, PassKind};
 use crate::resource::{VirtualResource, VirtualResourceDesc, VirtualResourceId};
 
 pub type RenderExecuteFn = Box<dyn FnOnce(&mut RenderPassContext, &RenderResources) + Send + Sync>;
-pub type ComputeExecuteFn =
-    Box<dyn FnOnce(&mut ComputePassContext, &RenderResources) + Send + Sync>;
+pub type ComputeExecuteFn = Box<dyn FnOnce(&mut ComputePassContext, &RenderResources) + Send + Sync>;
 
 /// Execute callback type for render passes that also receive ECS world access.
-pub type RenderExecuteWithWorldFn =
-    Box<dyn FnOnce(&mut RenderPassContext, &World, &RenderResources) + Send + Sync>;
+pub type RenderExecuteWithWorldFn = Box<dyn FnOnce(&mut RenderPassContext, &World, &RenderResources) + Send + Sync>;
 /// Execute callback type for compute passes that also receive ECS world access.
-pub type ComputeExecuteWithWorldFn =
-    Box<dyn FnOnce(&mut ComputePassContext, &World, &RenderResources) + Send + Sync>;
+pub type ComputeExecuteWithWorldFn = Box<dyn FnOnce(&mut ComputePassContext, &World, &RenderResources) + Send + Sync>;
 
 pub(crate) struct CompiledGraphCache {
     pub(crate) signature: u64,
@@ -136,10 +133,7 @@ impl RenderGraph {
         let pass_id = PassId(self.passes.len() as u32);
         self.passes
             .push(PassDescriptor::new(name.to_string(), PassKind::Render));
-        let mut builder = PassBuilder {
-            graph: self,
-            pass_id,
-        };
+        let mut builder = PassBuilder { graph: self, pass_id };
         setup(&mut builder);
         pass_id
     }
@@ -161,10 +155,7 @@ impl RenderGraph {
         let pass_id = PassId(self.passes.len() as u32);
         self.passes
             .push(PassDescriptor::new(name.to_string(), PassKind::Compute));
-        let mut builder = PassBuilder {
-            graph: self,
-            pass_id,
-        };
+        let mut builder = PassBuilder { graph: self, pass_id };
         setup(&mut builder);
         pass_id
     }
@@ -212,11 +203,7 @@ impl RenderGraph {
     }
 
     /// Import immutable data whose GPU allocation is retained across graphs.
-    pub fn import_buffer(
-        &mut self,
-        name: &str,
-        buffer: Arc<crate::PersistentBuffer>,
-    ) -> VirtualResourceId {
+    pub fn import_buffer(&mut self, name: &str, buffer: Arc<crate::PersistentBuffer>) -> VirtualResourceId {
         self.try_import_buffer(name, buffer)
             .unwrap_or_else(|_| panic!("duplicate resource name: \"{name}\""))
     }
@@ -360,9 +347,7 @@ impl RenderGraph {
     /// graph keeping its imported attachments still keeps them.
     pub fn set_clear_color(&mut self, color: Color) {
         self.color_start = match self.color_start {
-            ColorStart::ClearAllocated(_) | ColorStart::LoadImported => {
-                ColorStart::ClearAllocated(color)
-            }
+            ColorStart::ClearAllocated(_) | ColorStart::LoadImported => ColorStart::ClearAllocated(color),
             ColorStart::Clear(_) | ColorStart::Load => ColorStart::Clear(color),
         };
     }
@@ -396,9 +381,7 @@ impl RenderGraph {
     pub fn clears_color(&self, name: &str) -> bool {
         match self.color_start {
             ColorStart::Clear(_) => true,
-            ColorStart::ClearAllocated(_) | ColorStart::LoadImported => {
-                self.imported_texture(name).is_none()
-            }
+            ColorStart::ClearAllocated(_) | ColorStart::LoadImported => self.imported_texture(name).is_none(),
             ColorStart::Load => false,
         }
     }
@@ -454,11 +437,7 @@ impl RenderGraph {
     /// Whether the pass drawing into `resource` after `pass` loads what
     /// `pass` leaves there. A multisampled attachment that `pass` resolves
     /// must then keep its samples instead of discarding them.
-    pub(crate) fn next_color_writer_loads(
-        &self,
-        pass: PassId,
-        resource: VirtualResourceId,
-    ) -> bool {
+    pub(crate) fn next_color_writer_loads(&self, pass: PassId, resource: VirtualResourceId) -> bool {
         self.color_writers(resource)
             .skip_while(|&writer| writer != pass)
             .nth(1)
@@ -466,11 +445,7 @@ impl RenderGraph {
     }
 
     /// Whether a reader before the next overwrite needs these actual samples.
-    pub(crate) fn color_samples_needed_after(
-        &self,
-        writer: PassId,
-        resource: VirtualResourceId,
-    ) -> bool {
+    pub(crate) fn color_samples_needed_after(&self, writer: PassId, resource: VirtualResourceId) -> bool {
         let next = self
             .color_writers(resource)
             .skip_while(|&pass| pass != writer)
@@ -484,8 +459,7 @@ impl RenderGraph {
             .skip(writer.0 as usize + 1)
             .take_while(|(index, _)| *index as u32 <= next)
             .any(|(_, pass)| {
-                pass.sampled_multisampled.contains(&resource)
-                    || (nearest_alpha && pass.sampled.contains(&resource))
+                pass.sampled_multisampled.contains(&resource) || (nearest_alpha && pass.sampled.contains(&resource))
             })
     }
 
@@ -503,11 +477,7 @@ impl RenderGraph {
             .writers
             .iter()
             .copied()
-            .filter(move |writer| {
-                self.passes[writer.0 as usize]
-                    .color_outputs
-                    .contains(&resource)
-            })
+            .filter(move |writer| self.passes[writer.0 as usize].color_outputs.contains(&resource))
     }
 
     /// Configure imported-depth clears; fresh graph-owned depth always initializes.
@@ -565,14 +535,10 @@ impl RenderGraph {
     ) -> Result<PassId, RenderGraphError> {
         let rollback = self.capture_rollback();
         let pass_id = PassId(self.passes.len() as u32);
-        self.passes
-            .push(PassDescriptor::new(name.to_string(), kind));
+        self.passes.push(PassDescriptor::new(name.to_string(), kind));
 
         let setup_result = {
-            let mut builder = PassBuilder {
-                graph: self,
-                pass_id,
-            };
+            let mut builder = PassBuilder { graph: self, pass_id };
             setup(&mut builder)
         };
 

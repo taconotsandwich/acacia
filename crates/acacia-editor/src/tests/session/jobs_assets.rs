@@ -25,8 +25,7 @@ fn session_run_job_executes_save_world_operation() {
     session.select_node(&root_id);
     session.rename_selected_node("Player");
     let job_id = session.enqueue_job_request(
-        EditorJobRequest::new(EditorJobKind::SaveWorld, "Save world")
-            .with_operation(EditorJobOperation::SaveWorld),
+        EditorJobRequest::new(EditorJobKind::SaveWorld, "Save world").with_operation(EditorJobOperation::SaveWorld),
     );
 
     let result = session.run_job(job_id);
@@ -46,18 +45,14 @@ fn session_run_job_executes_save_world_operation() {
 fn session_run_job_reports_operation_failures() {
     let mut session = EditorSession::new();
     let job_id = session.enqueue_job_request(
-        EditorJobRequest::new(EditorJobKind::SaveWorld, "Save world")
-            .with_operation(EditorJobOperation::SaveWorld),
+        EditorJobRequest::new(EditorJobKind::SaveWorld, "Save world").with_operation(EditorJobOperation::SaveWorld),
     );
 
     let result = session.run_job(job_id);
 
     assert_eq!(result.status, EditorCommandStatus::Failed);
     assert_eq!(session.jobs()[0].status, EditorJobStatus::Failed);
-    assert_eq!(
-        session.jobs()[0].error_kind,
-        Some(EditorCommandErrorKind::Project)
-    );
+    assert_eq!(session.jobs()[0].error_kind, Some(EditorCommandErrorKind::Project));
 }
 
 #[test]
@@ -92,10 +87,7 @@ fn session_imports_and_reimports_assets() {
         .find(|asset| asset.path == "assets/custom/data.txt")
         .unwrap();
     assert_eq!(asset.kind, "acacia.loader.text");
-    assert_eq!(
-        asset.lifecycle_state,
-        crate::state::AssetLifecycleState::Imported
-    );
+    assert_eq!(asset.lifecycle_state, crate::state::AssetLifecycleState::Imported);
     let asset_id = asset.id.parse().unwrap();
     let target = acacia_asset::ImportTarget::default();
     let store = acacia_asset::ProjectImportStore::open(&project_dir).unwrap();
@@ -105,10 +97,7 @@ fn session_imports_and_reimports_assets() {
         .output(asset_id)
         .expect("import records the exact output");
     let expected_object_path = store.object_path(&output.object_sha256);
-    let object_path = store
-        .output_path(&target, asset_id)
-        .unwrap()
-        .expect("validated output");
+    let object_path = store.output_path(&target, asset_id).unwrap().expect("validated output");
     assert_eq!(object_path, expected_object_path);
     assert!(object_path.is_file());
 
@@ -120,10 +109,7 @@ fn session_imports_and_reimports_assets() {
         .into_iter()
         .find(|asset| asset.path == "assets/custom/data.txt")
         .unwrap();
-    assert_eq!(
-        stale.lifecycle_state,
-        crate::state::AssetLifecycleState::ImportStale
-    );
+    assert_eq!(stale.lifecycle_state, crate::state::AssetLifecycleState::ImportStale);
 
     let reimported = session.reimport_asset(&stale.id);
     assert_eq!(reimported.status, EditorCommandStatus::Succeeded);
@@ -133,10 +119,7 @@ fn session_imports_and_reimports_assets() {
         .into_iter()
         .find(|asset| asset.path == "assets/custom/data.txt")
         .unwrap();
-    assert_eq!(
-        refreshed.lifecycle_state,
-        crate::state::AssetLifecycleState::Imported
-    );
+    assert_eq!(refreshed.lifecycle_state, crate::state::AssetLifecycleState::Imported);
 }
 
 #[test]
@@ -212,9 +195,8 @@ fn session_runs_import_asset_jobs() {
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "job").unwrap();
     let job_id = session.enqueue_job_request(
-        EditorJobRequest::new(EditorJobKind::ImportAssets, "Import job asset").with_operation(
-            EditorJobOperation::ImportAsset("assets/custom/job.txt".to_string()),
-        ),
+        EditorJobRequest::new(EditorJobKind::ImportAssets, "Import job asset")
+            .with_operation(EditorJobOperation::ImportAsset("assets/custom/job.txt".to_string())),
     );
 
     let result = session.run_job(job_id);

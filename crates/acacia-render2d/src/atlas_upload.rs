@@ -27,9 +27,7 @@ use acacia_image::{ImageFormat, Texture};
 use acacia_loader::Handle;
 use std::collections::HashMap;
 
-use crate::effective_sprite::{
-    EffectiveSpriteContributor, resolve_effective_sprite, select_for_table, snapshot_into,
-};
+use crate::effective_sprite::{EffectiveSpriteContributor, resolve_effective_sprite, select_for_table, snapshot_into};
 use crate::frame_prep::SpriteNormalMapBindings;
 use crate::renderer::SpriteRenderer;
 use crate::sprite_asset::Sprite;
@@ -98,11 +96,7 @@ impl SpriteAtlasTextures {
 /// past block boundaries at higher mip levels (e.g. a 1090x1806 mip in a
 /// BC7 chain). Uncompressed formats use 1x1 blocks, so the original
 /// dimensions pass through unchanged.
-fn block_aligned_copy_extent(
-    format: ImageFormat,
-    mip_w: u32,
-    mip_h: u32,
-) -> acacia_gpu::api::Extent3d {
+fn block_aligned_copy_extent(format: ImageFormat, mip_w: u32, mip_h: u32) -> acacia_gpu::api::Extent3d {
     let (block_w, block_h) = format.block_dimensions();
     acacia_gpu::api::Extent3d {
         width: mip_w.div_ceil(block_w) * block_w,
@@ -117,23 +111,12 @@ enum UploadColorSpace {
     Linear,
 }
 
-fn image_wgpu_format(
-    format: ImageFormat,
-    color_space: UploadColorSpace,
-) -> acacia_gpu::api::TextureFormat {
+fn image_wgpu_format(format: ImageFormat, color_space: UploadColorSpace) -> acacia_gpu::api::TextureFormat {
     match (format, color_space) {
-        (ImageFormat::Rgba8, UploadColorSpace::Srgb) => {
-            acacia_gpu::api::TextureFormat::Rgba8UnormSrgb
-        }
-        (ImageFormat::Rgba8, UploadColorSpace::Linear) => {
-            acacia_gpu::api::TextureFormat::Rgba8Unorm
-        }
-        (ImageFormat::Bc7, UploadColorSpace::Srgb) => {
-            acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb
-        }
-        (ImageFormat::Bc7, UploadColorSpace::Linear) => {
-            acacia_gpu::api::TextureFormat::Bc7RgbaUnorm
-        }
+        (ImageFormat::Rgba8, UploadColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
+        (ImageFormat::Rgba8, UploadColorSpace::Linear) => acacia_gpu::api::TextureFormat::Rgba8Unorm,
+        (ImageFormat::Bc7, UploadColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb,
+        (ImageFormat::Bc7, UploadColorSpace::Linear) => acacia_gpu::api::TextureFormat::Bc7RgbaUnorm,
         (ImageFormat::Astc4x4, UploadColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Astc {
             block: acacia_gpu::api::AstcBlock::B4x4,
             channel: acacia_gpu::api::AstcChannel::UnormSrgb,
@@ -142,12 +125,8 @@ fn image_wgpu_format(
             block: acacia_gpu::api::AstcBlock::B4x4,
             channel: acacia_gpu::api::AstcChannel::Unorm,
         },
-        (ImageFormat::Etc2, UploadColorSpace::Srgb) => {
-            acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb
-        }
-        (ImageFormat::Etc2, UploadColorSpace::Linear) => {
-            acacia_gpu::api::TextureFormat::Etc2Rgba8Unorm
-        }
+        (ImageFormat::Etc2, UploadColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb,
+        (ImageFormat::Etc2, UploadColorSpace::Linear) => acacia_gpu::api::TextureFormat::Etc2Rgba8Unorm,
     }
 }
 
@@ -157,26 +136,12 @@ fn image_wgpu_format(
 /// failure). Exposed for cross-crate atlas uploads (e.g.
 /// `acacia_tilemap`'s tileset-atlas upload) that share the same
 /// [`SpriteAtlasTextures`] cache.
-pub fn upload_image(
-    gpu: &GpuDevice,
-    textures: &mut TextureStore,
-    image: &Texture,
-) -> Option<TextureHandle> {
+pub fn upload_image(gpu: &GpuDevice, textures: &mut TextureStore, image: &Texture) -> Option<TextureHandle> {
     upload_image_inner(gpu, textures, image, UploadColorSpace::Srgb, "sprite_atlas")
 }
 
-pub fn upload_normal_image(
-    gpu: &GpuDevice,
-    textures: &mut TextureStore,
-    image: &Texture,
-) -> Option<TextureHandle> {
-    upload_image_inner(
-        gpu,
-        textures,
-        image,
-        UploadColorSpace::Linear,
-        "sprite_normal",
-    )
+pub fn upload_normal_image(gpu: &GpuDevice, textures: &mut TextureStore, image: &Texture) -> Option<TextureHandle> {
+    upload_image_inner(gpu, textures, image, UploadColorSpace::Linear, "sprite_normal")
 }
 
 fn upload_image_inner(
@@ -191,8 +156,7 @@ fn upload_image_inner(
     }
 
     let texture_format = image_wgpu_format(image.format, color_space);
-    let required_usages =
-        acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
+    let required_usages = acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
     if !gpu
         .texture_format_capabilities(texture_format)
         .is_some_and(|capabilities| capabilities.allowed_usages.contains(required_usages))
@@ -266,8 +230,7 @@ fn canonical_handle<T: acacia_core::Asset + 'static>(
 /// to walking the world.
 pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World) {
     // Bail out if GPU isn't initialised (headless tests).
-    if world.get_resource::<GpuDevice>().is_none() || world.get_resource::<TextureStore>().is_none()
-    {
+    if world.get_resource::<GpuDevice>().is_none() || world.get_resource::<TextureStore>().is_none() {
         return;
     }
 
@@ -278,9 +241,7 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
     // the server's canonical handle table (mirrors `canonical_image_handle`
     // in `acacia-material`).
     let renderer_tid = TypedComponentTypeId::<SpriteRenderer>::of();
-    let mut scratch = world
-        .remove_resource::<SpriteAtlasUploadScratch>()
-        .unwrap_or_default();
+    let mut scratch = world.remove_resource::<SpriteAtlasUploadScratch>().unwrap_or_default();
     scratch.pending_atlases.clear();
     scratch.pending_normals.clear();
     snapshot_into(world, &mut scratch.sprite_overrides);
@@ -290,18 +251,13 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
         if !table.has_component(renderer_tid.raw()) {
             continue;
         }
-        select_for_table(
-            &scratch.sprite_overrides,
-            table,
-            &mut scratch.active_overrides,
-        );
+        select_for_table(&scratch.sprite_overrides, table, &mut scratch.active_overrides);
         for (_, entity) in table.rows() {
             let Some(renderer) = world.get_component_with_id(entity, renderer_tid) else {
                 continue;
             };
-            let authored_sprite =
-                resolve_effective_sprite(&scratch.active_overrides, world, entity)
-                    .unwrap_or_else(|| renderer.sprite.clone());
+            let authored_sprite = resolve_effective_sprite(&scratch.active_overrides, world, entity)
+                .unwrap_or_else(|| renderer.sprite.clone());
             let server = world.get_resource::<acacia_loader::AssetServer>();
             let sprite_handle = canonical_handle(server.as_deref(), &authored_sprite);
             let Some(sprite) = sprite_handle.get() else {
@@ -324,10 +280,7 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
                 );
                 continue;
             }
-            let atlas_already_pending = scratch
-                .pending_atlases
-                .iter()
-                .any(|(id, _)| *id == atlas_id);
+            let atlas_already_pending = scratch.pending_atlases.iter().any(|(id, _)| *id == atlas_id);
             let atlas_handle = canonical_handle(server.as_deref(), &sprite.atlas);
             let Some(atlas) = atlas_handle.get() else {
                 upload_sprite_normal_map(
@@ -382,9 +335,7 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
     // Pull the gpu+texture-store resources out so we can call into them
     // mutably without holding world refs across the walk.
     let gpu = world.remove_resource::<GpuDevice>().expect("gpu present");
-    let mut textures = world
-        .remove_resource::<TextureStore>()
-        .expect("texture store present");
+    let mut textures = world.remove_resource::<TextureStore>().expect("texture store present");
     let mut cache = world
         .remove_resource::<SpriteAtlasTextures>()
         .expect("cache inserted above");
@@ -444,18 +395,10 @@ pub(crate) fn register_atlas_upload_system(app: &mut App) {
     if app.world.get_resource::<SpriteAtlasTextures>().is_none() {
         app.add_resource(SpriteAtlasTextures::new());
     }
-    if app
-        .world
-        .get_resource::<SpriteNormalMapBindings>()
-        .is_none()
-    {
+    if app.world.get_resource::<SpriteNormalMapBindings>().is_none() {
         app.add_resource(SpriteNormalMapBindings::new());
     }
-    if app
-        .world
-        .get_resource::<SpriteAtlasUploadScratch>()
-        .is_none()
-    {
+    if app.world.get_resource::<SpriteAtlasUploadScratch>().is_none() {
         app.add_resource(SpriteAtlasUploadScratch::default());
     }
     app.add_exclusive_system(Phase::PreRender, upload_sprite_atlas_textures_system);

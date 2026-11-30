@@ -68,9 +68,7 @@ pub struct AppliedMessage {
 
 impl ReplicationApplied {
     pub fn new() -> Self {
-        Self {
-            messages: Vec::new(),
-        }
+        Self { messages: Vec::new() }
     }
 
     /// True if no messages were applied this frame.

@@ -70,16 +70,12 @@ fn serde_mirrors_read_and_write_the_csharp_data_asset() {
 
     let mut written = acacia_tree::write_table(&mut data_asset_sample()).expect("writes");
     written.insert(String::from("type"), type_name);
-    assert_eq!(
-        encode_table(&written).expect("encodes"),
-        fixture("data_asset.aval")
-    );
+    assert_eq!(encode_table(&written).expect("encodes"), fixture("data_asset.aval"));
 }
 
 #[test]
 fn a_serde_mirror_rejects_the_csharp_unknown_key() {
-    let mut fields =
-        decode_table(&fixture("data_asset_unknown_key.invalid.aval")).expect("decodes");
+    let mut fields = decode_table(&fixture("data_asset_unknown_key.invalid.aval")).expect("decodes");
     fields.remove("type");
     let error = acacia_tree::read_data_asset::<SerdeDataAsset>(&fields).expect_err("unknown");
     assert_eq!(error.to_string(), "native_only: unknown key.");

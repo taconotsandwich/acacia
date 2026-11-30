@@ -44,23 +44,11 @@ fn settings() -> BTreeMap<&'static str, &'static str> {
 
 fn grep(pattern: &str) -> String {
     let output = Command::new("git")
-        .args([
-            "grep",
-            "-ohE",
-            pattern,
-            "--",
-            ".config",
-            "justfile",
-            "containers",
-        ])
+        .args(["grep", "-ohE", pattern, "--", ".config", "justfile", "containers"])
         .current_dir(root())
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     String::from_utf8(output.stdout).unwrap()
 }
 
@@ -82,10 +70,7 @@ fn defaults_cover_every_recipe_environment_input_and_only_environment_inputs() {
         expected.insert(format!("ACACIA_LOCAL_{purpose}_MACOS"));
     }
     expected.insert("ACACIA_LOCAL_C_INCLUDE_PATH_LINUX".to_owned());
-    assert_eq!(
-        defaults().keys().cloned().collect::<BTreeSet<_>>(),
-        expected
-    );
+    assert_eq!(defaults().keys().cloned().collect::<BTreeSet<_>>(), expected);
 }
 
 #[test]
@@ -93,18 +78,13 @@ fn machine_run_and_image_values_are_declarations_that_never_override_producers()
     let defaults = defaults();
     let settings = settings();
     for (key, value) in &settings {
-        assert_eq!(
-            defaults.get(*key).map(String::as_str),
-            Some(*value),
-            "{key}"
-        );
+        assert_eq!(defaults.get(*key).map(String::as_str), Some(*value), "{key}");
     }
     let declarations = defaults
         .iter()
         .filter(|(key, _)| {
             let key = key.as_str();
-            !settings.contains_key(key)
-                && (!key.starts_with("ACACIA_LOCAL_") || key == "ACACIA_LOCAL_ROOT")
+            !settings.contains_key(key) && (!key.starts_with("ACACIA_LOCAL_") || key == "ACACIA_LOCAL_ROOT")
         })
         .map(|(key, value)| {
             assert!(
@@ -139,19 +119,19 @@ done
         "an empty declaration must not become an explicit override"
     );
 
-    let mut slot = checkout.shell("Linux", r#". "$1"
+    let mut slot = checkout.shell(
+        "Linux",
+        r#". "$1"
 acacia_read_env "$2"
 printf '%s\n' "$ACACIA_CHECK_RATIO" "$ACACIA_CHECK_SETTINGS" "$ACACIA_CHECK_JOBS" "$ACACIA_ATTEMPT" "$ACACIA_RESULTS"
-"#);
+"#,
+    );
     slot.env("ACACIA_CHECK_RATIO", "1:1")
         .env("ACACIA_CHECK_SETTINGS", "slot/check-4.env")
         .env("ACACIA_CHECK_JOBS", "2")
         .env("ACACIA_ATTEMPT", "unique-attempt")
         .env("ACACIA_RESULTS", "run/results");
-    assert_eq!(
-        stdout(slot),
-        "1:1\nslot/check-4.env\n2\nunique-attempt\nrun/results\n"
-    );
+    assert_eq!(stdout(slot), "1:1\nslot/check-4.env\n2\nunique-attempt\nrun/results\n");
 }
 
 #[test]
@@ -181,37 +161,23 @@ fn standalone_inline_defaults_match_tracked_values_or_contextual_producers() {
     let source = grep(r"\$\{ACACIA_[A-Z0-9_]+:?-[^}]*\}");
     for expression in source.lines() {
         let expression = expression.strip_prefix("${").unwrap().trim_end_matches('}');
-        let Some((key, value)) = expression
-            .split_once(":-")
-            .or_else(|| expression.split_once('-'))
-        else {
+        let Some((key, value)) = expression.split_once(":-").or_else(|| expression.split_once('-')) else {
             continue;
         };
         if value.is_empty() {
             continue;
         }
         if value.contains('$') || value.contains('"') {
-            assert_eq!(
-                defaults.get(key).map(String::as_str),
-                Some(""),
-                "dynamic {key}"
-            );
+            assert_eq!(defaults.get(key).map(String::as_str), Some(""), "dynamic {key}");
         } else if contextual.contains(&(key, value)) {
-            assert_eq!(
-                defaults.get(key).map(String::as_str),
-                Some(""),
-                "contextual {key}"
-            );
+            assert_eq!(defaults.get(key).map(String::as_str), Some(""), "contextual {key}");
             observed.insert((key, value));
         } else {
             assert_eq!(defaults.get(key).map(String::as_str), Some(value), "{key}");
             ordinary.insert(key);
         }
     }
-    assert_eq!(
-        observed, contextual,
-        "audit every standalone contextual fallback"
-    );
+    assert_eq!(observed, contextual, "audit every standalone contextual fallback");
     let settings = settings();
     let expected = settings
         .keys()
@@ -220,9 +186,9 @@ fn standalone_inline_defaults_match_tracked_values_or_contextual_producers() {
         .collect();
     assert_eq!(ordinary, expected);
     let container = fs::read_to_string(root().join("containers/server/Containerfile")).unwrap();
-    assert!(container.lines().any(|line| line
-        == format!(
-            "ENV ACACIA_SERVER_BINARY={}",
-            settings["ACACIA_SERVER_BINARY"]
-        )));
+    assert!(
+        container
+            .lines()
+            .any(|line| line == format!("ENV ACACIA_SERVER_BINARY={}", settings["ACACIA_SERVER_BINARY"]))
+    );
 }

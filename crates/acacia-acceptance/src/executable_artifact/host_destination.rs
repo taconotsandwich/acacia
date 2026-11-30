@@ -25,11 +25,9 @@ pub(super) fn prepare_host_destination(
             directory: directory.to_path_buf(),
         });
     }
-    let metadata = fs::symlink_metadata(directory).map_err(|source| {
-        ExecutableHostError::DirectoryMetadata {
-            directory: directory.to_path_buf(),
-            source,
-        }
+    let metadata = fs::symlink_metadata(directory).map_err(|source| ExecutableHostError::DirectoryMetadata {
+        directory: directory.to_path_buf(),
+        source,
     })?;
     if metadata.file_type().is_symlink() {
         return Err(ExecutableHostError::DirectorySymlink {
@@ -41,32 +39,29 @@ pub(super) fn prepare_host_destination(
             directory: directory.to_path_buf(),
         });
     }
-    let canonical_directory =
-        directory
-            .canonicalize()
-            .map_err(|source| ExecutableHostError::DirectoryResolve {
-                directory: directory.to_path_buf(),
-                source,
-            })?;
+    let canonical_directory = directory
+        .canonicalize()
+        .map_err(|source| ExecutableHostError::DirectoryResolve {
+            directory: directory.to_path_buf(),
+            source,
+        })?;
     if canonical_directory != directory {
         return Err(ExecutableHostError::DirectoryNotCanonical {
             directory: directory.to_path_buf(),
             canonical_directory,
         });
     }
-    let directory_file = open_directory_no_follow(directory).map_err(|source| {
-        ExecutableHostError::DirectoryMetadata {
+    let directory_file =
+        open_directory_no_follow(directory).map_err(|source| ExecutableHostError::DirectoryMetadata {
             directory: directory.to_path_buf(),
             source,
-        }
-    })?;
-    let opened =
-        directory_file
-            .metadata()
-            .map_err(|source| ExecutableHostError::DirectoryMetadata {
-                directory: directory.to_path_buf(),
-                source,
-            })?;
+        })?;
+    let opened = directory_file
+        .metadata()
+        .map_err(|source| ExecutableHostError::DirectoryMetadata {
+            directory: directory.to_path_buf(),
+            source,
+        })?;
     if !opened.is_dir() || !same_file_identity(&opened, &metadata) {
         return Err(ExecutableHostError::DirectoryChanged {
             directory: directory.to_path_buf(),
@@ -104,33 +99,31 @@ pub(super) fn validate_hosted_path(
     hosted_file: &File,
 ) -> Result<PathBuf, ExecutableHostError> {
     prepared.validate_directory_binding()?;
-    let opened =
-        hosted_file
-            .metadata()
-            .map_err(|source| ExecutableHostError::DestinationMetadata {
-                destination: prepared.destination.clone(),
-                source,
-            })?;
-    let named = fs::symlink_metadata(&prepared.destination).map_err(|source| {
-        ExecutableHostError::HostedPathResolve {
+    let opened = hosted_file
+        .metadata()
+        .map_err(|source| ExecutableHostError::DestinationMetadata {
             destination: prepared.destination.clone(),
             source,
-        }
-    })?;
+        })?;
+    let named =
+        fs::symlink_metadata(&prepared.destination).map_err(|source| ExecutableHostError::HostedPathResolve {
+            destination: prepared.destination.clone(),
+            source,
+        })?;
     if !opened.is_file() || !named.is_file() || !same_file_identity(&opened, &named) {
         return Err(ExecutableHostError::HostedPathChanged {
             destination: prepared.destination.clone(),
         });
     }
-    let canonical_path = prepared.destination.canonicalize().map_err(|source| {
-        ExecutableHostError::HostedPathResolve {
-            destination: prepared.destination.clone(),
-            source,
-        }
-    })?;
-    if canonical_path != prepared.destination
-        || canonical_path.parent() != Some(prepared.directory.as_path())
-    {
+    let canonical_path =
+        prepared
+            .destination
+            .canonicalize()
+            .map_err(|source| ExecutableHostError::HostedPathResolve {
+                destination: prepared.destination.clone(),
+                source,
+            })?;
+    if canonical_path != prepared.destination || canonical_path.parent() != Some(prepared.directory.as_path()) {
         return Err(ExecutableHostError::HostedPathEscaped {
             directory: prepared.directory.clone(),
             destination: prepared.destination.clone(),
@@ -152,8 +145,8 @@ impl PreparedHostDestination {
                 },
             };
 
-            let name = CString::new(self.file_name().as_bytes())
-                .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+            let name =
+                CString::new(self.file_name().as_bytes()).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
             // SAFETY: `self.directory_file` is the directory `File` this value owns, so its raw
             // descriptor stays open for the call; `name` is a `CString` alive until the end of this
             // block, so `name.as_ptr()` is a valid NUL-terminated relative path; `O_CREAT` is set,
@@ -162,11 +155,7 @@ impl PreparedHostDestination {
                 libc::openat(
                     self.directory_file.as_raw_fd(),
                     name.as_ptr(),
-                    libc::O_CLOEXEC
-                        | libc::O_CREAT
-                        | libc::O_EXCL
-                        | libc::O_NOFOLLOW
-                        | libc::O_RDWR,
+                    libc::O_CLOEXEC | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_RDWR,
                     0o600,
                 )
             };
@@ -253,17 +242,16 @@ impl PreparedHostDestination {
     }
 
     fn validate_directory_binding(&self) -> Result<(), ExecutableHostError> {
-        let opened = self.directory_file.metadata().map_err(|source| {
-            ExecutableHostError::DirectoryMetadata {
+        let opened = self
+            .directory_file
+            .metadata()
+            .map_err(|source| ExecutableHostError::DirectoryMetadata {
                 directory: self.directory.clone(),
                 source,
-            }
-        })?;
-        let named = fs::symlink_metadata(&self.directory).map_err(|source| {
-            ExecutableHostError::DirectoryMetadata {
-                directory: self.directory.clone(),
-                source,
-            }
+            })?;
+        let named = fs::symlink_metadata(&self.directory).map_err(|source| ExecutableHostError::DirectoryMetadata {
+            directory: self.directory.clone(),
+            source,
         })?;
         if opened.is_dir() && named.is_dir() && same_file_identity(&opened, &named) {
             Ok(())

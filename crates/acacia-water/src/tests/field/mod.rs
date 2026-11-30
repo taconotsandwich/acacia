@@ -35,14 +35,7 @@ fn single_wave(patch_size: f32, u: usize, v: usize, amplitude: f32, choppiness: 
     // A height of amplitude `a` cos(k.x - w t) is `a / 2` on the mode and
     // nothing on its mirror: the mirror term adds the conjugate.
     amplitudes[v * size + u] = Complex::new(amplitude / 2.0, 0.0);
-    WaveField::from_modes(
-        vec![CascadeModes {
-            patch_size,
-            amplitudes,
-        }],
-        choppiness,
-        size,
-    )
+    WaveField::from_modes(vec![CascadeModes { patch_size, amplitudes }], choppiness, size)
 }
 
 #[test]
@@ -58,10 +51,7 @@ fn the_same_seed_gives_the_same_surface_bit_for_bit() {
             for x in 0..size {
                 let a = first.grid_point(cascade, x, z);
                 let b = second.grid_point(cascade, x, z);
-                assert_eq!(
-                    a.to_array().map(f32::to_bits),
-                    b.to_array().map(f32::to_bits)
-                );
+                assert_eq!(a.to_array().map(f32::to_bits), b.to_array().map(f32::to_bits));
                 differs |= a != other.grid_point(cascade, x, z);
             }
         }
@@ -110,9 +100,7 @@ fn the_surface_carries_the_spectrum_variance_of_its_bands() {
     let band = spectrum.height_variance(0.0, physical()[PHYSICAL_CASCADE_COUNT - 1].max_wavenumber);
     let seeds = 32;
     let mean: f64 = (0..seeds)
-        .map(|seed| {
-            grid_height_variance(&WaveField::new(&spectrum, physical(), 1.0, seed).evaluate(0.0))
-        })
+        .map(|seed| grid_height_variance(&WaveField::new(&spectrum, physical(), 1.0, seed).evaluate(0.0)))
         .sum::<f64>()
         / seeds as f64;
     let mean = mean as f32;
@@ -155,10 +143,7 @@ fn choppiness_pulls_points_towards_the_crests() {
     assert!((after.z + 0.5).abs() < 1e-5, "{after}");
     assert!(before.x.abs() < 1e-6 && after.x.abs() < 1e-6);
     let crest = frame.displacement(Vec2::new(3.0, 0.0));
-    assert!(
-        crest.z.abs() < 1e-5 && (crest.y - 0.5).abs() < 1e-5,
-        "{crest}"
-    );
+    assert!(crest.z.abs() < 1e-5 && (crest.y - 0.5).abs() < 1e-5, "{crest}");
 }
 
 #[test]
@@ -203,10 +188,7 @@ fn a_finer_grid_repeats_the_coarse_grid_waves() {
     let (coarse, fine) = (coarse.evaluate(2.0), fine.evaluate(2.0));
     for cascade in 0..coarse.cascade_count() {
         for (x, z) in [(0, 0), (7, 30), (63, 12)] {
-            let (a, b) = (
-                coarse.grid_point(cascade, x, z),
-                fine.grid_point(cascade, 2 * x, 2 * z),
-            );
+            let (a, b) = (coarse.grid_point(cascade, x, z), fine.grid_point(cascade, 2 * x, 2 * z));
             assert!((a - b).abs().max_element() < 1e-4, "{a} against {b}");
         }
     }

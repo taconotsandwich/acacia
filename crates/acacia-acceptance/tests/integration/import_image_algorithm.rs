@@ -23,11 +23,7 @@ fn an_image_imported_by_the_previous_image_algorithm_reimports() {
     fs::write(&source, png).expect("write icon");
     let target = ImportTarget::default();
 
-    let service = crate::import_support::import_service(
-        project.path(),
-        target.clone(),
-        &["acacia-rendering"],
-    );
+    let service = crate::import_support::import_service(project.path(), target.clone(), &["acacia-rendering"]);
     let id = service.import_file(&source).expect("import icon").asset_id;
     let transaction = service.begin().expect("inspect current import");
     let source_key = AssetKey::project("assets/icon.png").unwrap();
@@ -53,19 +49,15 @@ fn an_image_imported_by_the_previous_image_algorithm_reimports() {
         "the record names the image algorithm as its version and its variant"
     );
     let mut write = ProjectImportStore::begin_write(project.path()).expect("rewrite manifest");
-    *write.manifest_mut(&target) = ImportManifest::from_toml(
-        &manifest.replace(&current, &format!("\"{PREVIOUS_IMAGE_ALGORITHM}\"")),
-    )
-    .expect("record the previous image algorithm");
+    *write.manifest_mut(&target) =
+        ImportManifest::from_toml(&manifest.replace(&current, &format!("\"{PREVIOUS_IMAGE_ALGORITHM}\"")))
+            .expect("record the previous image algorithm");
     write.commit().expect("save the previous record");
     drop(service);
 
-    let reloaded =
-        crate::import_support::import_service(project.path(), target, &["acacia-rendering"]);
+    let reloaded = crate::import_support::import_service(project.path(), target, &["acacia-rendering"]);
     assert_eq!(
-        reloaded
-            .stale_assets()
-            .expect("evaluate the previous record"),
+        reloaded.stale_assets().expect("evaluate the previous record"),
         vec![id],
         "an image imported by the previous algorithm must be stale"
     );
@@ -73,19 +65,8 @@ fn an_image_imported_by_the_previous_image_algorithm_reimports() {
     let outcome = reloaded.import_file(&source).expect("reimport icon");
     assert!(outcome.executed);
     let transaction = reloaded.begin().expect("inspect reimport");
-    let record = transaction
-        .manifest()
-        .get(&source_key)
-        .expect("icon record");
-    assert_eq!(
-        record.action.importer().algorithm_version(),
-        current_algorithm
-    );
+    let record = transaction.manifest().get(&source_key).expect("icon record");
+    assert_eq!(record.action.importer().algorithm_version(), current_algorithm);
     drop(transaction);
-    assert!(
-        reloaded
-            .stale_assets()
-            .expect("evaluate the new record")
-            .is_empty()
-    );
+    assert!(reloaded.stale_assets().expect("evaluate the new record").is_empty());
 }

@@ -22,19 +22,16 @@ impl DecodeInput {
             .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
             .transpose()?;
         let mut storage = Vec::new();
-        storage.try_reserve_exact(samples).map_err(|_| {
-            acacia_audio_core::error::decode_error("decode input allocation failed")
-        })?;
+        storage
+            .try_reserve_exact(samples)
+            .map_err(|_| acacia_audio_core::error::decode_error("decode input allocation failed"))?;
         Ok(Self {
             samples: storage,
             _reservation: reservation,
         })
     }
 
-    fn for_stream(
-        buffers: StreamBufferOptions,
-        producer: &StreamingVoiceProducer,
-    ) -> Result<Self, AudioError> {
+    fn for_stream(buffers: StreamBufferOptions, producer: &StreamingVoiceProducer) -> Result<Self, AudioError> {
         let samples = (buffers.decode_frames as usize)
             .checked_mul(usize::from(producer.channels()))
             .ok_or(AudioError::InvalidClipMetadata)?;

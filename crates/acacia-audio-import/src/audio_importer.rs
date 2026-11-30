@@ -2,9 +2,9 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, Importer, ImporterMetadata, ImporterSettingField, ImporterSettingType,
-    ImporterSettingValue, ImporterSettings, ImporterSettingsSchema,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
+    Importer, ImporterMetadata, ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettings,
+    ImporterSettingsSchema,
 };
 use acacia_audio_codec::stream::imported::write_imported_audio_header;
 use acacia_audio_codec::stream::probe::{AudioProbe, probe};
@@ -147,17 +147,12 @@ pub enum AudioImportLoadType {
     Streaming,
 }
 
-fn decode_audio_settings(
-    settings: &ImporterSettings,
-) -> Result<AudioImportSettings, AssetRegistryError> {
+fn decode_audio_settings(settings: &ImporterSettings) -> Result<AudioImportSettings, AssetRegistryError> {
     audio_import_settings_schema()
         .validate(settings)
-        .map_err(|error| {
-            AssetRegistryError::Import(format!("invalid audio importer settings: {error}"))
-        })?;
-    acacia_binary::from_value(settings.clone().into()).map_err(|error| {
-        AssetRegistryError::Import(format!("invalid audio importer settings: {error}"))
-    })
+        .map_err(|error| AssetRegistryError::Import(format!("invalid audio importer settings: {error}")))?;
+    acacia_binary::from_value(settings.clone().into())
+        .map_err(|error| AssetRegistryError::Import(format!("invalid audio importer settings: {error}")))
 }
 
 /// Importer for audio files (WAV, Ogg Vorbis/Opus, FLAC, Opus, QOA, and MP3).
@@ -182,19 +177,13 @@ impl Importer for AudioImporter {
         audio_import_settings_schema()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let settings = decode_audio_settings(request.settings())?;
         let analysis = ImportAnalysis::new(self.metadata().algorithm_version)?;
         if settings.conversion_profile.is_empty() {
             return Ok(analysis);
         }
-        let profile = convert::profile_path(
-            Path::new(request.asset_root()),
-            &settings.conversion_profile,
-        )?;
+        let profile = convert::profile_path(Path::new(request.asset_root()), &settings.conversion_profile)?;
         Ok(analysis.with_source_inputs(vec![profile])?)
     }
 
@@ -228,9 +217,7 @@ impl Importer for AudioImporter {
         let source_bytes = fs::read(source)?;
 
         if source_bytes.is_empty() {
-            return Err(AssetRegistryError::Import(
-                "audio file is empty".to_string(),
-            ));
+            return Err(AssetRegistryError::Import("audio file is empty".to_string()));
         }
 
         let metadata = read_audio_metadata(format, &source_bytes)?;
@@ -238,18 +225,12 @@ impl Importer for AudioImporter {
         let (audio_bytes, metadata) = if settings.conversion_profile.is_empty() {
             (source_bytes, metadata)
         } else {
-            let profile =
-                convert::profile_path(Path::new(ctx.asset_root()), &settings.conversion_profile)?;
-            convert::convert(
-                &source_bytes,
-                metadata.codec,
-                &profile,
-                ctx.target().platform(),
-            )?
+            let profile = convert::profile_path(Path::new(ctx.asset_root()), &settings.conversion_profile)?;
+            convert::convert(&source_bytes, metadata.codec, &profile, ctx.target().platform())?
         };
-        let frames = metadata.total_frames.ok_or_else(|| {
-            AssetRegistryError::Import("audio file does not declare its frame count".to_string())
-        })?;
+        let frames = metadata
+            .total_frames
+            .ok_or_else(|| AssetRegistryError::Import("audio file does not declare its frame count".to_string()))?;
         let ambisonic_format = settings.ambisonic_format.resolve(source);
         if ambisonic_format.is_some() && metadata.channels != 4 {
             return Err(AssetRegistryError::Import(
@@ -289,9 +270,8 @@ impl Importer for AudioImporter {
             fs::create_dir_all(parent)?;
         }
 
-        let mut data: Vec<u8> = Vec::with_capacity(
-            acacia_audio_codec::stream::imported::IMPORTED_AUDIO_HEADER_LEN + audio_bytes.len(),
-        );
+        let mut data: Vec<u8> =
+            Vec::with_capacity(acacia_audio_codec::stream::imported::IMPORTED_AUDIO_HEADER_LEN + audio_bytes.len());
         write_imported_audio_header(
             metadata.codec,
             load_type,
@@ -318,12 +298,9 @@ impl Importer for AudioImporter {
     }
 }
 
-fn read_audio_metadata(
-    format: AudioFormat,
-    bytes: &[u8],
-) -> Result<AudioProbe, AssetRegistryError> {
-    let metadata = probe(bytes)
-        .map_err(|error| AssetRegistryError::Import(format!("failed to inspect audio: {error}")))?;
+fn read_audio_metadata(format: AudioFormat, bytes: &[u8]) -> Result<AudioProbe, AssetRegistryError> {
+    let metadata =
+        probe(bytes).map_err(|error| AssetRegistryError::Import(format!("failed to inspect audio: {error}")))?;
     if !format.accepts(metadata.codec) {
         return Err(AssetRegistryError::Import(format!(
             "audio payload codec {:?} does not match its file extension",

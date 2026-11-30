@@ -77,8 +77,7 @@ impl UiVectorImage {
             schema_version: UI_VECTOR_IMAGE_SCHEMA_VERSION,
             image: self,
         };
-        typed_payload::encode(Self::TYPE_NAME, &payload)
-            .map_err(|error| UiVectorImageError::Encode(error.to_string()))
+        typed_payload::encode(Self::TYPE_NAME, &payload).map_err(|error| UiVectorImageError::Encode(error.to_string()))
     }
 
     /// The image `bytes` describe, or why they describe none.
@@ -104,9 +103,7 @@ impl UiVectorImage {
     /// where it is parsed, which is paint.
     fn validate(&self) -> Result<(), UiVectorImageError> {
         if !self.size.iter().all(|side| side.is_finite() && *side > 0.0) {
-            return Err(UiVectorImageError::Invalid(
-                "its size must be finite and positive",
-            ));
+            return Err(UiVectorImageError::Invalid("its size must be finite and positive"));
         }
         let finite = |shape: &UiVectorShape| shape.color.iter().all(|channel| channel.is_finite());
         if !self.shapes.iter().all(finite) {

@@ -30,19 +30,16 @@ pub fn camera2d_position(r: &ViewportRenderer, entity: Entity) -> Vec2 {
 
 /// The runtime 2D camera a Game View draws through, by the runtime's rule,
 /// leaving out the editor's own 2D camera.
-pub fn active_runtime_camera2d(
-    r: &ViewportRenderer,
-) -> Option<(Entity, acacia_render2d::Camera2D, Vec2)> {
+pub fn active_runtime_camera2d(r: &ViewportRenderer) -> Option<(Entity, acacia_render2d::Camera2D, Vec2)> {
     let editor = r.editor_camera_2d();
     let mut cameras = Vec::new();
-    r.app.world.for_each_instance::<acacia_render2d::Camera2D>(
-        acacia_ecs::Active,
-        |entity, camera| {
+    r.app
+        .world
+        .for_each_instance::<acacia_render2d::Camera2D>(acacia_ecs::Active, |entity, camera| {
             if Some(entity) != editor {
                 cameras.push((entity, *camera, ()));
             }
-        },
-    );
+        });
     let (entity, camera, ()) = acacia_render2d::select_active_camera2d(cameras)?;
     Some((entity, camera, camera2d_position(r, entity)))
 }

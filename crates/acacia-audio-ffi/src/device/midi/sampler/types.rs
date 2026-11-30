@@ -1,17 +1,11 @@
 use super::*;
-use acacia_audio_midi::{
-    MidiQueueOptions, sampler::MidiSamplerOptions, sampler::MidiSamplerStatus,
-};
+use acacia_audio_midi::{MidiQueueOptions, sampler::MidiSamplerOptions, sampler::MidiSamplerStatus};
 
 /// The sampler configuration a script passed, refused when a flag is out of
 /// range or a limit fails validation.
-pub(super) fn resolve_sampler_options(
-    value: FfiMidiSamplerOptions,
-) -> Result<MidiSamplerOptions, StatusCode> {
+pub(super) fn resolve_sampler_options(value: FfiMidiSamplerOptions) -> Result<MidiSamplerOptions, StatusCode> {
     if value.looping > 1 || value.reserved != 0 {
-        return Err(value::invalid(
-            "MIDI looping must be 0 or 1 and reserved must be zero",
-        ));
+        return Err(value::invalid("MIDI looping must be 0 or 1 and reserved must be zero"));
     }
     let options = MidiSamplerOptions {
         max_voices: value.max_voices,

@@ -49,11 +49,7 @@ fn commit_preserves_sibling_dynamic_writes_after_prepare() {
         .records::<PreparedPlanHeader>(64, 1, "sibling prepared plan")
         .unwrap()[0];
     let adoption = fetched
-        .records::<AdoptionIdentity>(
-            plan.adoptions_offset,
-            plan.adoption_count,
-            "sibling adoption",
-        )
+        .records::<AdoptionIdentity>(plan.adoptions_offset, plan.adoption_count, "sibling adoption")
         .unwrap()[0];
 
     let sibling_write = encode_string("after");
@@ -116,8 +112,7 @@ fn fetch_script_and_reference_responses_have_exact_canonical_tails() {
     let mut fixture = Fixture::new(false);
     let reference_owner = fixture.insert_reference();
 
-    let flags =
-        FETCH_FLAG_FIXED_BLOB | FETCH_FLAG_ALL_DYNAMIC_FIELDS | FETCH_FLAG_RESOLVE_REFERENCES;
+    let flags = FETCH_FLAG_FIXED_BLOB | FETCH_FLAG_ALL_DYNAMIC_FIELDS | FETCH_FLAG_RESOLVE_REFERENCES;
     let too_small = exchange(
         &mut fixture.world,
         fetch_packet(fixture.owner_a, 0, flags, &[], 499, 128),
@@ -131,19 +126,14 @@ fn fetch_script_and_reference_responses_have_exact_canonical_tails() {
     );
     assert_eq!(script.header().status, PacketStatus::Ok);
     assert_eq!(script.header().used_bytes, 412);
-    let snapshot = script
-        .records::<OwnerSnapshot>(64, 1, "script owner snapshot")
-        .unwrap()[0];
+    let snapshot = script.records::<OwnerSnapshot>(64, 1, "script owner snapshot").unwrap()[0];
     assert_eq!(snapshot.dynamic_records_offset, 168);
     assert_eq!(snapshot.dynamic_record_count, 3);
     assert_eq!(snapshot.resolved_references_offset, 240);
     assert_eq!(snapshot.resolved_reference_count, 2);
     assert_eq!((snapshot.fixed_offset, snapshot.fixed_length), (368, 8));
     assert_eq!(
-        (
-            snapshot.canonical_name_offset,
-            snapshot.canonical_name_length
-        ),
+        (snapshot.canonical_name_offset, snapshot.canonical_name_length),
         (400, 12)
     );
     let dynamic = script
@@ -186,26 +176,13 @@ fn fetch_script_and_reference_responses_have_exact_canonical_tails() {
 
     let metadata = exchange(
         &mut fixture.world,
-        fetch_packet(
-            fixture.owner_a,
-            0,
-            flags | FETCH_FLAG_METADATA_ONLY,
-            &[],
-            501,
-            1024,
-        ),
+        fetch_packet(fixture.owner_a, 0, flags | FETCH_FLAG_METADATA_ONLY, &[], 501, 1024),
     );
     assert_eq!(metadata.header().used_bytes, 380);
     let metadata_snapshot = metadata
         .records::<OwnerSnapshot>(64, 1, "metadata-only owner snapshot")
         .unwrap()[0];
-    assert_eq!(
-        (
-            metadata_snapshot.fixed_offset,
-            metadata_snapshot.fixed_length
-        ),
-        (0, 0)
-    );
+    assert_eq!((metadata_snapshot.fixed_offset, metadata_snapshot.fixed_length), (0, 0));
     let metadata_dynamic = metadata
         .records::<DynamicFieldRecord>(
             metadata_snapshot.dynamic_records_offset,
@@ -259,10 +236,7 @@ fn fetch_script_and_reference_responses_have_exact_canonical_tails() {
         (168, 1)
     );
     assert_eq!(
-        (
-            reference_snapshot.fixed_offset,
-            reference_snapshot.fixed_length
-        ),
+        (reference_snapshot.fixed_offset, reference_snapshot.fixed_length),
         (232, 16)
     );
     assert_eq!(

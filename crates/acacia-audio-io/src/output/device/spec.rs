@@ -49,9 +49,7 @@ impl DeviceSpec {
                 sample_rate: config.sample_rate,
                 channels: config.resolved_mix_layout(2).channels() as u16,
             });
-            let layout = super::super::phase::output_layout(
-                &config.resolved_mix_layout(usize::from(format.channels)),
-            )?;
+            let layout = super::super::phase::output_layout(&config.resolved_mix_layout(usize::from(format.channels)))?;
             let channels = layout.channels() as u16;
             let selected = cpal::SupportedStreamConfig::new(
                 channels,
@@ -73,25 +71,16 @@ impl DeviceSpec {
             });
         }
         #[cfg(not(target_arch = "wasm32"))]
-        let host = acacia_audio_mixer::backend::host_for(
-            config.output_backend,
-            config.output_device.as_deref(),
-        )?;
+        let host = acacia_audio_mixer::backend::host_for(config.output_backend, config.output_device.as_deref())?;
         #[cfg(target_arch = "wasm32")]
         let host = {
-            acacia_audio_mixer::backend::validate_web_output(
-                config.output_backend,
-                config.output_device.as_deref(),
-            )
-            .map_err(|error| error.to_string())?;
+            acacia_audio_mixer::backend::validate_web_output(config.output_backend, config.output_device.as_deref())
+                .map_err(|error| error.to_string())?;
             cpal::default_host()
         };
         #[cfg(not(target_arch = "wasm32"))]
-        let device = crate::devices::find_native_device(
-            &host,
-            crate::AudioDeviceKind::Output,
-            config.output_device.as_deref(),
-        )?;
+        let device =
+            crate::devices::find_native_device(&host, crate::AudioDeviceKind::Output, config.output_device.as_deref())?;
         #[cfg(target_arch = "wasm32")]
         let device = host
             .default_output_device()
@@ -103,20 +92,27 @@ impl DeviceSpec {
             .supported_output_configs()
             .map(|configs| configs.collect::<Vec<_>>())
             .unwrap_or_default();
-        let selected = required.and_then(|format| {
-            crate::device_config::config_at_rate(format.sample_rate, format.channels, default, &supported)
-                .filter(|candidate| candidate.channels() == format.channels)
-        }).or_else(|| select_stream_config(config.sample_rate, default, &supported))
-            .ok_or_else(|| format!("output device has no supported PCM configuration at {} Hz or its default rate {} Hz", config.sample_rate, default.sample_rate()))?;
+        let selected = required
+            .and_then(|format| {
+                crate::device_config::config_at_rate(format.sample_rate, format.channels, default, &supported)
+                    .filter(|candidate| candidate.channels() == format.channels)
+            })
+            .or_else(|| select_stream_config(config.sample_rate, default, &supported))
+            .ok_or_else(|| {
+                format!(
+                    "output device has no supported PCM configuration at {} Hz or its default rate {} Hz",
+                    config.sample_rate,
+                    default.sample_rate()
+                )
+            })?;
         let format = AudioOutputFormat {
             buffering: Default::default(),
             backend: acacia_audio_mixer::backend::AudioBackend::from_host(host.id())
                 .map_err(|error| error.to_string())?,
             device_id: device.id().map(|id| id.to_string()).unwrap_or_default(),
-            device_name: device.description().map_or_else(
-                |_| device.to_string(),
-                |description| description.name().to_owned(),
-            ),
+            device_name: device
+                .description()
+                .map_or_else(|_| device.to_string(), |description| description.name().to_owned()),
             sample_rate: selected.sample_rate(),
             channels: selected.channels(),
         };

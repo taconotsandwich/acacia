@@ -19,11 +19,7 @@ pub(crate) struct TableGuard<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilte
 }
 
 impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> TableGuard<'w, Q, P, F> {
-    pub(crate) fn acquire(
-        table: &'w ArchetypeTable,
-        write_cursor: ChangeCursor,
-        required: &[ComponentTypeId],
-    ) -> Self {
+    pub(crate) fn acquire(table: &'w ArchetypeTable, write_cursor: ChangeCursor, required: &[ComponentTypeId]) -> Self {
         Self {
             guard: Q::init_guard(table, write_cursor, P::KIND),
             gate: RowGate::new(table, required),
@@ -33,9 +29,7 @@ impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> TableGuard<'w, Q, 
     }
 }
 
-pub(crate) fn matches_table<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
-    table: &ArchetypeTable,
-) -> bool {
+pub(crate) fn matches_table<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(table: &ArchetypeTable) -> bool {
     Q::matches_archetype(table) && policy_matches_table::<P>(table) && F::matches_archetype(table)
 }
 
@@ -47,8 +41,7 @@ pub(crate) fn chunk_visible<P: ActivityPolicy, F: QueryFilter<P>>(
     chunk: usize,
     read: ChangeRead,
 ) -> bool {
-    (P::KIND == ActivityPolicyKind::IncludeInactive || active_mask != 0)
-        && F::matches_chunk(filter, chunk, read)
+    (P::KIND == ActivityPolicyKind::IncludeInactive || active_mask != 0) && F::matches_chunk(filter, chunk, read)
 }
 
 /// Whether the query visits `row` of a chunk that passed
@@ -60,14 +53,11 @@ pub(crate) fn row_visible<P: ActivityPolicy, F: QueryFilter<P>>(
     read: ChangeRead,
 ) -> Option<bool> {
     let active = active_mask & (1 << (row % CHANGE_CHUNK_ROWS)) != 0;
-    ((P::KIND == ActivityPolicyKind::IncludeInactive || active)
-        && F::matches_row(filter, row, read))
-    .then_some(active)
+    ((P::KIND == ActivityPolicyKind::IncludeInactive || active) && F::matches_row(filter, row, read)).then_some(active)
 }
 
 /// Validate the query's access and collect the components it requires.
-fn validated_required_components<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>()
--> RequiredComponents {
+fn validated_required_components<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>() -> RequiredComponents {
     let mut access = Access::new();
     Q::update_access(&mut access);
     F::validate_query_access(&access);
@@ -123,9 +113,7 @@ pub struct QueryIter<'q, 'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryF
     read: ChangeRead,
 }
 
-impl<'q, 'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>>
-    QueryIter<'q, 'w, Q, P, F>
-{
+impl<'q, 'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>> QueryIter<'q, 'w, Q, P, F> {
     pub(crate) fn new(tables: &'q [TableGuard<'w, Q, P, F>], read: ChangeRead) -> Self {
         Self {
             tables: tables.iter(),
@@ -135,9 +123,7 @@ impl<'q, 'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>>
     }
 }
 
-impl<'q, 'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Iterator
-    for QueryIter<'q, 'w, Q, P, F>
-{
+impl<'q, 'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Iterator for QueryIter<'q, 'w, Q, P, F> {
     type Item = P::Item<Q::Item<'q>>;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -175,9 +161,7 @@ impl<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> QueryIterMut<'
     }
 }
 
-impl<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Iterator
-    for QueryIterMut<'q, 'w, Q, P, F>
-{
+impl<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Iterator for QueryIterMut<'q, 'w, Q, P, F> {
     type Item = P::Item<Q::Item<'q>>;
 
     fn next(&mut self) -> Option<Self::Item> {

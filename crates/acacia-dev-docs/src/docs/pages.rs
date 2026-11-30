@@ -96,11 +96,7 @@ fn check_pages(entries: &[Entry]) -> Result<(), String> {
 /// A group's page sits beside its folder, not in it, so no group's page can
 /// clash with a page for one of its entries.
 fn group_page(entry: &Entry) -> String {
-    format!(
-        "{API_FOLDER}/{}/{}.md",
-        entry.language.folder(),
-        entry.group
-    )
+    format!("{API_FOLDER}/{}/{}.md", entry.language.folder(), entry.group)
 }
 
 fn language_page(language: Language) -> String {
@@ -136,9 +132,7 @@ fn by_kind(group: &[Entry]) -> Vec<(&str, Vec<&Entry>)> {
     let mut sections = BTreeMap::<(usize, &str), Vec<&Entry>>::new();
     for entry in group {
         let known = KINDS.iter().position(|(kind, _)| *kind == entry.kind);
-        let key = known.map_or((KINDS.len(), entry.kind.as_str()), |rank| {
-            (rank, KINDS[rank].1)
-        });
+        let key = known.map_or((KINDS.len(), entry.kind.as_str()), |rank| (rank, KINDS[rank].1));
         sections.entry(key).or_default().push(entry);
     }
     sections
@@ -232,9 +226,7 @@ fn render_language(entries: &[Entry]) -> String {
             let _ = write!(page, "\n## {}\n\n", part(first));
         }
         let page_path = group_page(first);
-        let link = page_path
-            .strip_prefix(&format!("{API_FOLDER}/"))
-            .unwrap_or(&page_path);
+        let link = page_path.strip_prefix(&format!("{API_FOLDER}/")).unwrap_or(&page_path);
         let _ = writeln!(page, "- [`{}`]({link}): {}", first.group, group.len());
     }
     page
@@ -245,12 +237,7 @@ fn render_summary(entries: &[Entry]) -> String {
     let mut summary = String::from("# Summary\n\n[Engine API](index.md)\n");
     for language in entries.chunk_by(|a, b| a.language == b.language) {
         let language = language[0].language;
-        let _ = write!(
-            summary,
-            "\n[{}]({})\n",
-            language.title(),
-            language_page(language)
-        );
+        let _ = write!(summary, "\n[{}]({})\n", language.title(), language_page(language));
     }
     let mut heading = None;
     for group in entries.chunk_by(same_group) {
@@ -259,12 +246,7 @@ fn render_summary(entries: &[Entry]) -> String {
             heading = Some(part(first));
             let _ = write!(summary, "\n# {}\n\n", part(first));
         }
-        let _ = writeln!(
-            summary,
-            "- [`{}`]({})",
-            group_label(&first.group),
-            group_page(first)
-        );
+        let _ = writeln!(summary, "- [`{}`]({})", group_label(&first.group), group_page(first));
         if group.len() > KIND_FOLDER_MIN {
             for (kind, section) in by_kind(group) {
                 let _ = writeln!(summary, "  - [{kind}]()");
@@ -292,8 +274,7 @@ fn label(entry: &Entry) -> &str {
 
 fn write_file(path: &Path, contents: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|error| format!("create {}: {error}", parent.display()))?;
+        fs::create_dir_all(parent).map_err(|error| format!("create {}: {error}", parent.display()))?;
     }
     fs::write(path, contents).map_err(|error| format!("write {}: {error}", path.display()))
 }

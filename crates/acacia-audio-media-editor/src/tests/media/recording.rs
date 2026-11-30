@@ -70,11 +70,7 @@ impl Wave {
         assert_eq!(&bytes[8..12], b"WAVE");
         let u16_at = |at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
         let u32_at = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
-        assert_eq!(
-            u32_at(4) as usize,
-            bytes.len() - 8,
-            "the RIFF size is final"
-        );
+        assert_eq!(u32_at(4) as usize, bytes.len() - 8, "the RIFF size is final");
         let (mut format, mut data, mut at) = (None, None, 12);
         while at + 8 <= bytes.len() {
             let size = u32_at(at + 4) as usize;
@@ -86,11 +82,7 @@ impl Wave {
             at += 8 + size + size % 2;
         }
         let (format, data) = (format.unwrap(), data.unwrap());
-        assert_eq!(
-            u16_at(format),
-            0xfffe,
-            "the runtime writes the extensible form"
-        );
+        assert_eq!(u16_at(format), 0xfffe, "the runtime writes the extensible form");
         let bits = u16_at(format + 14);
         let (pairs, quads) = (data.as_chunks::<2>().0, data.as_chunks::<4>().0);
         let samples = match bits {
@@ -98,10 +90,7 @@ impl Wave {
                 .iter()
                 .map(|sample| f32::from(i16::from_le_bytes(*sample)) * INT16_STEP)
                 .collect(),
-            32 => quads
-                .iter()
-                .map(|sample| f32::from_le_bytes(*sample))
-                .collect(),
+            32 => quads.iter().map(|sample| f32::from_le_bytes(*sample)).collect(),
             other => panic!("{other} bits"),
         };
         Self {
@@ -115,9 +104,7 @@ impl Wave {
 }
 
 fn peak(samples: &[f32]) -> f32 {
-    samples
-        .iter()
-        .fold(0.0, |peak, sample| sample.abs().max(peak))
+    samples.iter().fold(0.0, |peak, sample| sample.abs().max(peak))
 }
 
 struct Bench {
@@ -195,11 +182,7 @@ impl Bench {
             "expected '{message}' in '{}'",
             status.message
         );
-        assert!(
-            !plan.file.exists(),
-            "{} is still there",
-            plan.file.display()
-        );
+        assert!(!plan.file.exists(), "{} is still there", plan.file.display());
     }
 }
 
@@ -398,10 +381,7 @@ fn an_export_reproduces_the_selected_configuration() {
         let sounding = wave.samples.iter().rposition(|sample| sample.abs() > 0.001);
         let expected = u64::from(CLIP_FRAMES) * u64::from(rate) / u64::from(RATE);
         let end = sounding.unwrap() as u64 / CHANNELS as u64;
-        assert!(
-            end.abs_diff(expected) < u64::from(rate) / 100,
-            "{end} {expected}"
-        );
+        assert!(end.abs_diff(expected) < u64::from(rate) / 100, "{end} {expected}");
     }
 }
 
@@ -445,10 +425,7 @@ fn exporting_twice_comes_out_the_same() {
     let second = bench.export(&second, Some(3.0));
 
     assert_eq!((first.serial, second.serial), (1, 2));
-    assert_eq!(
-        fs::read(&first.file).unwrap(),
-        fs::read(&second.file).unwrap()
-    );
+    assert_eq!(fs::read(&first.file).unwrap(), fs::read(&second.file).unwrap());
 }
 
 #[test]
@@ -566,18 +543,12 @@ fn the_window_shows_where_a_take_stands() {
         ..AudioCaptureStatus::default()
     };
     let status = running(capture.clone(), None);
-    assert_eq!(
-        shown(&status, "record-state"),
-        "Recording Music: 960 frames."
-    );
+    assert_eq!(shown(&status, "record-state"), "Recording Music: 960 frames.");
     assert_eq!(
         shown(&status, "record-counters"),
         "44100 Hz, 2 channels. Dropped: 7 frames."
     );
-    assert_eq!(
-        shown(&status, "record-output"),
-        "Output error: the device went away"
-    );
+    assert_eq!(shown(&status, "record-output"), "Output error: the device went away");
     assert_eq!(shown(&status, "record-result"), "kept");
     let paused = AudioCaptureStatus {
         paused: true,

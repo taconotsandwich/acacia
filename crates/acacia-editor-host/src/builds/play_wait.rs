@@ -8,22 +8,15 @@ impl BuildService {
         pending: PendingPlayBuilds,
     ) -> Option<ScriptBuildStart> {
         let active = self.active.as_ref()?;
-        if active.cancel.is_cancelled()
-            || job_status(session, active.job_id) != Some(EditorJobStatus::Running)
-        {
+        if active.cancel.is_cancelled() || job_status(session, active.job_id) != Some(EditorJobStatus::Running) {
             return None;
         }
         let follow_up = match active.kind {
-            BuildKind::Scripts if !pending.native_plugins || self.native_script_build => {
-                BuildFollowUp::Play
-            }
+            BuildKind::Scripts if !pending.native_plugins || self.native_script_build => BuildFollowUp::Play,
             BuildKind::NativePlugins if pending.native_plugins => {
                 if pending.scripts
                     || self.follow_up.is_some_and(|(_, next)| {
-                        matches!(
-                            next,
-                            BuildFollowUp::Scripts | BuildFollowUp::ScriptsThenPlay
-                        )
+                        matches!(next, BuildFollowUp::Scripts | BuildFollowUp::ScriptsThenPlay)
                     })
                 {
                     BuildFollowUp::ScriptsThenPlay

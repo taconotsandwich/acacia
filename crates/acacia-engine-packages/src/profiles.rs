@@ -2,8 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::catalog;
 use crate::resolution::{
-    EnginePackageError, PackageResolutionContext, ResolvedEnginePackages,
-    resolve_engine_packages_for_context,
+    EnginePackageError, PackageResolutionContext, ResolvedEnginePackages, resolve_engine_packages_for_context,
 };
 use crate::{EnginePackageDomain, EnginePackageKind};
 
@@ -14,10 +13,7 @@ const BUNDLED_EDITOR_BUILD_PROFILES: &[(&str, &str)] = &[
     ("2d", include_str!("../profiles/editor/2d.toml")),
     ("3d", include_str!("../profiles/editor/3d.toml")),
     ("core", include_str!("../profiles/editor/core.toml")),
-    (
-        "editor-core",
-        include_str!("../profiles/editor/editor-core.toml"),
-    ),
+    ("editor-core", include_str!("../profiles/editor/editor-core.toml")),
     ("full", include_str!("../profiles/editor/full.toml")),
     ("headless", include_str!("../profiles/editor/headless.toml")),
 ];
@@ -40,33 +36,19 @@ pub struct ResolvedEditorBuildProfile {
 #[derive(Debug, thiserror::Error)]
 pub enum EditorBuildProfileError {
     #[error("failed to read editor build profile {path}: {source}")]
-    Read {
-        path: String,
-        source: std::io::Error,
-    },
+    Read { path: String, source: std::io::Error },
 
     #[error("failed to parse editor build profile {path}: {source}")]
-    Parse {
-        path: String,
-        source: toml::de::Error,
-    },
+    Parse { path: String, source: toml::de::Error },
 
     #[error("editor build profile '{id}' uses schema {actual}; expected {expected}")]
-    UnsupportedSchema {
-        id: String,
-        actual: u32,
-        expected: u32,
-    },
+    UnsupportedSchema { id: String, actual: u32, expected: u32 },
 
     #[error("editor build profile id '{0}' is invalid")]
     InvalidId(String),
 
     #[error("editor build profile file {path} declares id '{id}', expected '{expected}'")]
-    FileIdMismatch {
-        path: String,
-        id: String,
-        expected: String,
-    },
+    FileIdMismatch { path: String, id: String, expected: String },
 
     #[error("editor build profile '{profile_id}' lists '*' more than once")]
     DuplicateWildcard { profile_id: String },
@@ -85,9 +67,7 @@ pub fn editor_build_profile_root(workspace_root: &Path) -> PathBuf {
     workspace_root.join(EDITOR_BUILD_PROFILE_DIR)
 }
 
-pub fn load_editor_build_profile(
-    path: impl AsRef<Path>,
-) -> Result<EditorBuildProfile, EditorBuildProfileError> {
+pub fn load_editor_build_profile(path: impl AsRef<Path>) -> Result<EditorBuildProfile, EditorBuildProfileError> {
     let path = path.as_ref();
     let text = std::fs::read_to_string(path).map_err(|source| EditorBuildProfileError::Read {
         path: path.display().to_string(),
@@ -106,22 +86,16 @@ pub fn load_editor_build_profile(
     Ok(profile)
 }
 
-fn parse_editor_build_profile(
-    text: &str,
-    path: &str,
-) -> Result<EditorBuildProfile, EditorBuildProfileError> {
-    let profile: EditorBuildProfile =
-        toml::from_str(text).map_err(|source| EditorBuildProfileError::Parse {
-            path: path.to_string(),
-            source,
-        })?;
+fn parse_editor_build_profile(text: &str, path: &str) -> Result<EditorBuildProfile, EditorBuildProfileError> {
+    let profile: EditorBuildProfile = toml::from_str(text).map_err(|source| EditorBuildProfileError::Parse {
+        path: path.to_string(),
+        source,
+    })?;
     validate_editor_build_profile(&profile)?;
     Ok(profile)
 }
 
-pub fn load_bundled_editor_build_profile(
-    id: &str,
-) -> Result<EditorBuildProfile, EditorBuildProfileError> {
+pub fn load_bundled_editor_build_profile(id: &str) -> Result<EditorBuildProfile, EditorBuildProfileError> {
     if !is_valid_editor_profile_id(id) {
         return Err(EditorBuildProfileError::InvalidId(id.to_string()));
     }
@@ -131,8 +105,7 @@ pub fn load_bundled_editor_build_profile(
     else {
         return Err(EditorBuildProfileError::MissingProfile(id.to_string()));
     };
-    let profile =
-        parse_editor_build_profile(text, &format!("{EDITOR_BUILD_PROFILE_DIR}/{id}.toml"))?;
+    let profile = parse_editor_build_profile(text, &format!("{EDITOR_BUILD_PROFILE_DIR}/{id}.toml"))?;
     if profile.id != id {
         return Err(EditorBuildProfileError::FileIdMismatch {
             path: format!("{EDITOR_BUILD_PROFILE_DIR}/{id}.toml"),
@@ -143,13 +116,11 @@ pub fn load_bundled_editor_build_profile(
     Ok(profile)
 }
 
-pub fn list_bundled_editor_build_profiles()
--> Result<Vec<EditorBuildProfile>, EditorBuildProfileError> {
+pub fn list_bundled_editor_build_profiles() -> Result<Vec<EditorBuildProfile>, EditorBuildProfileError> {
     let mut profiles = BUNDLED_EDITOR_BUILD_PROFILES
         .iter()
         .map(|(id, text)| {
-            let profile =
-                parse_editor_build_profile(text, &format!("{EDITOR_BUILD_PROFILE_DIR}/{id}.toml"))?;
+            let profile = parse_editor_build_profile(text, &format!("{EDITOR_BUILD_PROFILE_DIR}/{id}.toml"))?;
             if profile.id != *id {
                 return Err(EditorBuildProfileError::FileIdMismatch {
                     path: format!("{EDITOR_BUILD_PROFILE_DIR}/{id}.toml"),
@@ -178,15 +149,12 @@ pub fn load_named_editor_build_profile(
     load_editor_build_profile(path)
 }
 
-pub fn list_editor_build_profiles(
-    profile_root: &Path,
-) -> Result<Vec<EditorBuildProfile>, EditorBuildProfileError> {
+pub fn list_editor_build_profiles(profile_root: &Path) -> Result<Vec<EditorBuildProfile>, EditorBuildProfileError> {
     let mut profiles = Vec::new();
-    let entries =
-        std::fs::read_dir(profile_root).map_err(|source| EditorBuildProfileError::Read {
-            path: profile_root.display().to_string(),
-            source,
-        })?;
+    let entries = std::fs::read_dir(profile_root).map_err(|source| EditorBuildProfileError::Read {
+        path: profile_root.display().to_string(),
+        source,
+    })?;
     for entry in entries {
         let entry = entry.map_err(|source| EditorBuildProfileError::Read {
             path: profile_root.display().to_string(),
@@ -209,9 +177,7 @@ pub fn resolve_editor_build_profile(
     resolve_loaded_editor_build_profile(profile)
 }
 
-pub fn resolve_bundled_editor_build_profile(
-    id: &str,
-) -> Result<ResolvedEditorBuildProfile, EditorBuildProfileError> {
+pub fn resolve_bundled_editor_build_profile(id: &str) -> Result<ResolvedEditorBuildProfile, EditorBuildProfileError> {
     let profile = load_bundled_editor_build_profile(id)?;
     resolve_loaded_editor_build_profile(profile)
 }
@@ -237,9 +203,7 @@ where
         .map_err(EditorBuildProfileError::from)
 }
 
-fn validate_editor_build_profile(
-    profile: &EditorBuildProfile,
-) -> Result<(), EditorBuildProfileError> {
+fn validate_editor_build_profile(profile: &EditorBuildProfile) -> Result<(), EditorBuildProfileError> {
     if profile.schema != EDITOR_BUILD_PROFILE_SCHEMA_V1 {
         return Err(EditorBuildProfileError::UnsupportedSchema {
             id: profile.id.clone(),
@@ -258,9 +222,7 @@ fn validate_editor_build_profile(
     Ok(())
 }
 
-fn expand_editor_profile_packages(
-    profile: &EditorBuildProfile,
-) -> Result<Vec<String>, EditorBuildProfileError> {
+fn expand_editor_profile_packages(profile: &EditorBuildProfile) -> Result<Vec<String>, EditorBuildProfileError> {
     let mut expanded = Vec::new();
     let mut expanded_wildcard = false;
     for package in &profile.packages {
@@ -275,8 +237,7 @@ fn expand_editor_profile_packages(
                 catalog()
                     .iter()
                     .filter(|spec| {
-                        spec.kind == EnginePackageKind::Optional
-                            && spec.domain != EnginePackageDomain::Editor
+                        spec.kind == EnginePackageKind::Optional && spec.domain != EnginePackageDomain::Editor
                     })
                     .map(|spec| spec.id.to_string()),
             );

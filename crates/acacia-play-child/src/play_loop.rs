@@ -14,8 +14,8 @@ use std::time::{Duration, Instant};
 use acacia_editor_play::frame_handles::FrameHandleReceiver;
 use acacia_editor_play::ipc::{Request, Response};
 use acacia_editor_play::{
-    PlayCursor, PlayError, PlayInput, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress,
-    PlayRunMode, PlayTextInput, PlayWorldQuery,
+    PlayCursor, PlayError, PlayInput, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress, PlayRunMode, PlayTextInput,
+    PlayWorldQuery,
 };
 
 use crate::protocol;
@@ -53,20 +53,16 @@ impl PlayLoop {
     }
 
     /// Answer one request, against the loop or against `backend`.
-    pub(crate) fn handle(
-        &mut self,
-        request: Request,
-        backend: &mut dyn PlayModeBackend,
-    ) -> Response {
+    pub(crate) fn handle(&mut self, request: Request, backend: &mut dyn PlayModeBackend) -> Response {
         match request {
             Request::SetRunMode { mode } => {
                 self.set_mode(mode);
                 Response::Ack(Ok(()))
             }
             Request::Poll { world } => Response::Progress(Ok(self.progress(world, backend))),
-            Request::Step { .. } if self.mode == PlayRunMode::Running => Response::Step(Err(
-                PlayError::backend("Step is valid only while Play is paused"),
-            )),
+            Request::Step { .. } if self.mode == PlayRunMode::Running => {
+                Response::Step(Err(PlayError::backend("Step is valid only while Play is paused")))
+            }
             request => {
                 // A session starts paused, and an error belongs to the session
                 // it ended.
@@ -156,16 +152,8 @@ impl PlayLoop {
         self.next_tick = None;
     }
 
-    fn progress(
-        &mut self,
-        world: Option<PlayWorldQuery>,
-        backend: &mut dyn PlayModeBackend,
-    ) -> PlayProgress {
-        let world = world.map(|query| {
-            backend
-                .snapshot_since(query)
-                .map_err(|error| error.to_string())
-        });
+    fn progress(&mut self, world: Option<PlayWorldQuery>, backend: &mut dyn PlayModeBackend) -> PlayProgress {
+        let world = world.map(|query| backend.snapshot_since(query).map_err(|error| error.to_string()));
         let camera_status = backend.camera_status();
         let camera_status = if camera_status == self.camera_status {
             None
@@ -196,8 +184,6 @@ impl PlayLoop {
 }
 
 fn frame_interval(target_frame_rate: Option<u32>) -> Duration {
-    let rate = target_frame_rate
-        .filter(|rate| *rate > 0)
-        .unwrap_or(DEFAULT_FRAME_RATE);
+    let rate = target_frame_rate.filter(|rate| *rate > 0).unwrap_or(DEFAULT_FRAME_RATE);
     Duration::from_secs_f64(1.0 / f64::from(rate))
 }

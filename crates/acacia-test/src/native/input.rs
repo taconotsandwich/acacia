@@ -81,9 +81,7 @@ impl TestInput {
     pub fn replay(&mut self, recording: &InputRecording) -> Result<TestStep, TestFailure> {
         self.require_idle()?;
         let clock = self.require_clock()?;
-        recording
-            .validate_clock(clock.0, clock.1)
-            .map_err(failure)?;
+        recording.validate_clock(clock.0, clock.1).map_err(failure)?;
         self.frame
             .checked_add(recording.duration_frames)
             .ok_or_else(|| failure("replay frame clock overflow"))?;
@@ -99,9 +97,7 @@ impl TestInput {
 
     fn require_idle(&self) -> Result<(), TestFailure> {
         if self.recording.is_some() || self.replay.is_some() {
-            return Err(failure(
-                "finish the active recording or replay before starting another",
-            ));
+            return Err(failure("finish the active recording or replay before starting another"));
         }
         Ok(())
     }
@@ -128,10 +124,7 @@ impl TestInput {
         }
         let clock = self.require_clock()?;
         let replay = self.replay.as_mut().expect("replay checked");
-        replay
-            .recording
-            .validate_clock(clock.0, clock.1)
-            .map_err(failure)?;
+        replay.recording.validate_clock(clock.0, clock.1).map_err(failure)?;
         if self.frame < replay.last_frame || self.frame > replay.last_frame.saturating_add(1) {
             return Err(failure("input replay requires consecutive engine frames"));
         }
@@ -160,9 +153,7 @@ impl TestInput {
         let unfinished = self.recording.take().is_some() || self.replay.is_some();
         self.replay = None;
         if unfinished && !canceled {
-            return Err(failure(
-                "test completed with an unfinished input recording or replay",
-            ));
+            return Err(failure("test completed with an unfinished input recording or replay"));
         }
         Ok(())
     }
@@ -237,11 +228,7 @@ impl TestInput {
         });
     }
     pub fn set_gamepad_axis(&mut self, device: u32, axis: u32, value: f32) {
-        self.enqueue(TestCommand::SetGamepadAxis {
-            device,
-            axis,
-            value,
-        });
+        self.enqueue(TestCommand::SetGamepadAxis { device, axis, value });
     }
     pub fn release_all(&mut self) {
         self.enqueue(TestCommand::ReleaseAll);

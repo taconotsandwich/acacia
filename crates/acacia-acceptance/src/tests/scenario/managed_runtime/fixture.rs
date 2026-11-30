@@ -7,20 +7,16 @@ use std::{
 use acacia_validation::EvidenceDigest;
 
 use crate::scenario::reviewed_managed::{
-    ManagedExternalFileArtifact, ManagedProducerArtifact, ManagedProducerFileArtifact,
-    PRODUCER_FILES,
+    ManagedExternalFileArtifact, ManagedProducerArtifact, ManagedProducerFileArtifact, PRODUCER_FILES,
 };
 
 const ARTIFACT_ROOT: &str = "managed-artifacts";
-const ASSEMBLY_RELATIVE: &str =
-    "managed-artifacts/bin/ManagedRuntimeFixture/release/ManagedRuntimeFixture.dll";
-const ENGINE_RELATIVE: &str =
-    "managed-artifacts/bin/ManagedRuntimeFixture/release/Acacia.Engine.dll";
+const ASSEMBLY_RELATIVE: &str = "managed-artifacts/bin/ManagedRuntimeFixture/release/ManagedRuntimeFixture.dll";
+const ENGINE_RELATIVE: &str = "managed-artifacts/bin/ManagedRuntimeFixture/release/Acacia.Engine.dll";
 const RUNTIME_CONFIG_RELATIVE: &str =
     "managed-artifacts/bin/ManagedRuntimeFixture/release/ManagedRuntimeFixture.runtimeconfig.json";
 const SCRIPTS_RELATIVE: &str = "managed-artifacts/bin/ManagedRuntimeFixture/release";
-const MISSING_EXPORT_RELATIVE: &str =
-    "managed-artifacts/bin/ManagedMissingExport/release/ManagedMissingExport.dll";
+const MISSING_EXPORT_RELATIVE: &str = "managed-artifacts/bin/ManagedMissingExport/release/ManagedMissingExport.dll";
 
 pub(super) struct BuiltManagedFixture {
     root: PathBuf,
@@ -48,10 +44,7 @@ impl BuiltManagedFixture {
             &cli_home,
             &root.join("ManagedRuntimeFixture.csproj"),
             &artifact_root,
-            &[
-                format!("-p:{repository_property}"),
-                "-p:AcaciaEditor=true".to_owned(),
-            ],
+            &[format!("-p:{repository_property}"), "-p:AcaciaEditor=true".to_owned()],
         );
         run_dotnet_build(
             &toolchain,
@@ -102,12 +95,7 @@ impl BuiltManagedFixture {
             hostfxr_version: self.toolchain.hostfxr_version.clone(),
             runtime_version: self.toolchain.runtime_version.clone(),
             runtime_path: path_text(&self.toolchain.runtime_path),
-            toolchain_files: self
-                .toolchain
-                .files
-                .iter()
-                .map(|path| external_file(path))
-                .collect(),
+            toolchain_files: self.toolchain.files.iter().map(|path| external_file(path)).collect(),
             files: PRODUCER_FILES
                 .iter()
                 .map(|(role, relative)| self.producer_file(role, relative))
@@ -134,9 +122,7 @@ impl BuiltManagedFixture {
             .arg(&binary_output);
         configure_dotnet_command(&mut command, &self.toolchain, repository_root, cli_home);
         require_success(
-            command
-                .output()
-                .expect("spawn managed fixture metadata extraction"),
+            command.output().expect("spawn managed fixture metadata extraction"),
             "managed metadata extraction",
         );
     }
@@ -197,28 +183,17 @@ impl DotnetToolchain {
             .lines()
             .find_map(|line| parse_sdk_line(line, &sdk_version))
             .unwrap_or_else(|| panic!("dotnet SDK {sdk_version} is absent from --list-sdks"));
-        let dotnet_root = sdk_base.parent().unwrap_or_else(|| {
+        let dotnet_root = sdk_base
+            .parent()
+            .unwrap_or_else(|| panic!("dotnet SDK listing path {} has no parent directory", sdk_base.display()));
+        let sdk_path = sdk_base.join(&sdk_version).canonicalize().unwrap_or_else(|error| {
             panic!(
-                "dotnet SDK listing path {} has no parent directory",
-                sdk_base.display()
+                "canonicalize selected dotnet SDK {}: {error}",
+                sdk_base.join(&sdk_version).display()
             )
         });
-        let sdk_path = sdk_base
-            .join(&sdk_version)
-            .canonicalize()
-            .unwrap_or_else(|error| {
-                panic!(
-                    "canonicalize selected dotnet SDK {}: {error}",
-                    sdk_base.join(&sdk_version).display()
-                )
-            });
         let hostfxr = acacia_script_cs::hosting::hostfxr::discover_hostfxr_in(dotnet_root)
-            .unwrap_or_else(|error| {
-                panic!(
-                    "discover hostfxr in dotnet root {}: {error}",
-                    dotnet_root.display()
-                )
-            })
+            .unwrap_or_else(|error| panic!("discover hostfxr in dotnet root {}: {error}", dotnet_root.display()))
             .canonicalize()
             .expect("canonicalize hostfxr for managed fixture provenance");
         let hostfxr_version = hostfxr
@@ -228,10 +203,7 @@ impl DotnetToolchain {
             .expect("hostfxr provenance version")
             .to_owned();
         let runtime_listing = command_text(&dotnet, repository_root, &["--list-runtimes"]);
-        let sdk_major = sdk_version
-            .split('.')
-            .next()
-            .expect("dotnet SDK major version");
+        let sdk_major = sdk_version.split('.').next().expect("dotnet SDK major version");
         let (runtime_version, runtime_base) = select_coreclr_runtime(&runtime_listing, sdk_major);
         let runtime_path = runtime_base
             .join(&runtime_version)
@@ -252,9 +224,8 @@ impl DotnetToolchain {
         ]
         .into_iter()
         .map(|path| {
-            path.canonicalize().unwrap_or_else(|error| {
-                panic!("canonicalize dotnet SDK anchor {}: {error}", path.display())
-            })
+            path.canonicalize()
+                .unwrap_or_else(|error| panic!("canonicalize dotnet SDK anchor {}: {error}", path.display()))
         })
         .collect();
         Self {
@@ -311,10 +282,7 @@ fn configure_dotnet_command(
     paths.extend(env::split_paths(&env::var_os("PATH").unwrap_or_default()));
     command
         .current_dir(repository_root)
-        .env(
-            "PATH",
-            env::join_paths(paths).expect("join exact dotnet PATH"),
-        )
+        .env("PATH", env::join_paths(paths).expect("join exact dotnet PATH"))
         .env("DOTNET_HOST_PATH", &toolchain.dotnet)
         .env("DOTNET_CLI_HOME", cli_home)
         .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
@@ -337,8 +305,7 @@ fn canonical_regular_file(path: PathBuf, label: &str) -> PathBuf {
     let path = path
         .canonicalize()
         .unwrap_or_else(|error| panic!("canonicalize {label} {}: {error}", path.display()));
-    let metadata =
-        fs::symlink_metadata(&path).unwrap_or_else(|error| panic!("inspect {label}: {error}"));
+    let metadata = fs::symlink_metadata(&path).unwrap_or_else(|error| panic!("inspect {label}: {error}"));
     assert!(metadata.is_file(), "{label} must be a regular file");
     path
 }
@@ -380,9 +347,7 @@ fn select_coreclr_runtime(listing: &str, sdk_major: &str) -> (String, PathBuf) {
         .filter_map(parse_coreclr_runtime_line)
         .filter(|(version, _)| version.split('.').next() == Some(sdk_major))
         .max_by_key(|(version, _)| numeric_version_key(version))
-        .unwrap_or_else(|| {
-            panic!("Microsoft.NETCore.App runtime matching SDK major {sdk_major} is unavailable")
-        })
+        .unwrap_or_else(|| panic!("Microsoft.NETCore.App runtime matching SDK major {sdk_major} is unavailable"))
 }
 
 fn parse_coreclr_runtime_line(line: &str) -> Option<(String, PathBuf)> {
@@ -418,8 +383,7 @@ const fn coreclr_library_name() -> &'static str {
 }
 
 fn external_file(path: &Path) -> ManagedExternalFileArtifact {
-    let bytes = fs::read(path)
-        .unwrap_or_else(|error| panic!("read external managed tool {}: {error}", path.display()));
+    let bytes = fs::read(path).unwrap_or_else(|error| panic!("read external managed tool {}: {error}", path.display()));
     ManagedExternalFileArtifact {
         path: path_text(path),
         byte_length: bytes.len() as u64,

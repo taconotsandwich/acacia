@@ -26,9 +26,7 @@ fn editor_2d_pan_and_zoom_drive_the_editor_camera() {
             ..Default::default()
         },
     );
-    r.app
-        .world
-        .add_component(entity, GlobalTransform2D::identity());
+    r.app.world.add_component(entity, GlobalTransform2D::identity());
 
     r.configure_editor_camera_2d();
     r.pan_view(100.0, 50.0);
@@ -61,9 +59,7 @@ fn editor_2d_unity_navigation_gestures_drive_the_editor_camera() {
             ..Default::default()
         },
     );
-    r.app
-        .world
-        .add_component(entity, GlobalTransform2D::identity());
+    r.app.world.add_component(entity, GlobalTransform2D::identity());
 
     r.configure_editor_camera_2d();
     let start = r.editor_camera_2d_position();
@@ -84,14 +80,8 @@ fn editor_2d_unity_navigation_gestures_drive_the_editor_camera() {
     let before_fly = r.editor_camera_2d_position();
     let before_height = r.editor_camera_2d_world_height().expect("seeded height");
     r.fly_view(Vec3::new(1.0, 1.0, -1.0), 0.25);
-    assert_ne!(
-        r.editor_camera_2d_position(),
-        before_fly,
-        "RMB+WASD must pan in 2D"
-    );
-    let after_height = r
-        .editor_camera_2d_world_height()
-        .expect("fly zoomed height");
+    assert_ne!(r.editor_camera_2d_position(), before_fly, "RMB+WASD must pan in 2D");
+    let after_height = r.editor_camera_2d_world_height().expect("fly zoomed height");
     assert!(after_height < before_height, "RMB+E must zoom in in 2D");
 }
 
@@ -99,8 +89,7 @@ fn editor_2d_unity_navigation_gestures_drive_the_editor_camera() {
 fn editor_2d_gizmo_draws_for_selected_transform2d_node() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
-    let renderer =
-        acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+    let renderer = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, renderer);
     r.set_selection(Some("sprite".to_string()));
     r.configure_editor_camera_2d();
@@ -132,11 +121,7 @@ fn editor_2d_grid_draws_world_axes() {
     );
 
     let axis_intersection = (3 * width + 3) * 4;
-    assert!(
-        frame[axis_intersection] > 0
-            || frame[axis_intersection + 1] > 0
-            || frame[axis_intersection + 2] > 0
-    );
+    assert!(frame[axis_intersection] > 0 || frame[axis_intersection + 1] > 0 || frame[axis_intersection + 2] > 0);
 }
 
 #[test]
@@ -152,9 +137,7 @@ fn viewport_view_mode_switches_between_3d_and_2d_navigation() {
             ..Default::default()
         },
     );
-    r.app
-        .world
-        .add_component(entity, GlobalTransform2D::identity());
+    r.app.world.add_component(entity, GlobalTransform2D::identity());
 
     assert_eq!(r.view_mode(), ViewportViewMode::D2);
     r.set_view_mode(ViewportViewMode::D3);
@@ -183,20 +166,13 @@ fn chosen_2d_mode_navigates_in_2d_in_an_empty_scene() {
 
     r.pan_view(100.0, 0.0);
 
-    assert!(
-        r.editor_2d_view_rect().is_some(),
-        "the empty scene shows the 2D view"
-    );
+    assert!(r.editor_2d_view_rect().is_some(), "the empty scene shows the 2D view");
     assert!(
         r.editor_camera_2d_position().x < start_2d.x,
         "a pan in 2D mode moves the 2D camera, got {:?} from {start_2d:?}",
         r.editor_camera_2d_position()
     );
-    assert_eq!(
-        r.editor_camera.target(),
-        start_target,
-        "the 3D rig stays put"
-    );
+    assert_eq!(r.editor_camera.target(), start_target, "the 3D rig stays put");
     assert_eq!(r.editor_camera.eye(), start_eye, "the 3D rig stays put");
 }
 
@@ -232,9 +208,7 @@ fn frame_selected_uses_2d_transform_when_no_3d_transform_exists() {
             scale: Vec2::ONE,
         },
     );
-    renderer
-        .entity_to_node
-        .insert(entity, "selected-2d-node".to_string());
+    renderer.entity_to_node.insert(entity, "selected-2d-node".to_string());
     renderer.set_selection(Some("selected-2d-node".to_string()));
 
     assert!(renderer.frame_selected());

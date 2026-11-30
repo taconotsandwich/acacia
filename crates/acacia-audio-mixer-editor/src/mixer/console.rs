@@ -14,9 +14,7 @@ use acacia_audio::{AudioInspection, AudioLiveEdit, Fade};
 use acacia_audio_mixer::config::db_to_linear;
 
 use acacia_audio_session_editor::document::FieldEdit;
-use acacia_audio_session_editor::live::{
-    LiveCommandId, LiveCommandState, LiveLink, LiveObservation,
-};
+use acacia_audio_session_editor::live::{LiveCommandId, LiveCommandState, LiveLink, LiveObservation};
 
 use super::plans::{plan_set_vca_volume, plan_set_volume};
 use acacia_audio_session_editor::catalog::load_mixer;
@@ -123,41 +121,31 @@ impl Strip {
     /// The gain the game plays this strip at.
     fn live_gain(&self, mix: &AudioInspection) -> Option<f32> {
         match self {
-            Self::Bus(name) => mix
-                .buses
-                .iter()
-                .find(|bus| bus.path == *name)
-                .map(|bus| bus.volume),
-            Self::Vca(name) => mix
-                .vcas
-                .iter()
-                .find(|vca| vca.name == *name)
-                .map(|vca| vca.volume),
+            Self::Bus(name) => mix.buses.iter().find(|bus| bus.path == *name).map(|bus| bus.volume),
+            Self::Vca(name) => mix.vcas.iter().find(|vca| vca.name == *name).map(|vca| vca.volume),
         }
     }
 
     fn live_edit(&self, mix: &AudioInspection, volume: f32) -> Option<AudioLiveEdit> {
         match self {
-            Self::Bus(name) => {
-                mix.buses
-                    .iter()
-                    .find(|bus| bus.path == *name)
-                    .map(|bus| AudioLiveEdit::BusVolume {
-                        bus: bus.id,
-                        volume,
-                        fade: Fade::NONE,
-                    })
-            }
-            Self::Vca(name) => {
-                mix.vcas
-                    .iter()
-                    .find(|vca| vca.name == *name)
-                    .map(|vca| AudioLiveEdit::VcaVolume {
-                        vca: vca.id,
-                        volume,
-                        fade: Fade::NONE,
-                    })
-            }
+            Self::Bus(name) => mix
+                .buses
+                .iter()
+                .find(|bus| bus.path == *name)
+                .map(|bus| AudioLiveEdit::BusVolume {
+                    bus: bus.id,
+                    volume,
+                    fade: Fade::NONE,
+                }),
+            Self::Vca(name) => mix
+                .vcas
+                .iter()
+                .find(|vca| vca.name == *name)
+                .map(|vca| AudioLiveEdit::VcaVolume {
+                    vca: vca.id,
+                    volume,
+                    fade: Fade::NONE,
+                }),
         }
     }
 }
@@ -180,11 +168,7 @@ pub enum BusSwitch {
 }
 
 /// The edit that flips `switch` on `bus` from where the game has it.
-pub fn switch_edit(
-    mix: &AudioInspection,
-    bus: &str,
-    switch: BusSwitch,
-) -> Result<AudioLiveEdit, String> {
+pub fn switch_edit(mix: &AudioInspection, bus: &str, switch: BusSwitch) -> Result<AudioLiveEdit, String> {
     let found = mix
         .buses
         .iter()
@@ -238,11 +222,7 @@ impl Console {
     /// Move `strip`'s fader. The first move opens a gesture, and closes the one
     /// another strip had open the way a cancel does.
     pub fn move_fader(&mut self, source: &dyn MixSource, strip: Strip, volume_db: f32) {
-        if self
-            .gesture
-            .as_ref()
-            .is_some_and(|open| open.strip != strip)
-        {
+        if self.gesture.as_ref().is_some_and(|open| open.strip != strip) {
             self.cancel(source);
         }
         let observed = source.observation();
@@ -307,12 +287,7 @@ impl Console {
         }
     }
 
-    pub fn send_switch(
-        &mut self,
-        source: &dyn MixSource,
-        bus: &str,
-        switch: BusSwitch,
-    ) -> Result<(), String> {
+    pub fn send_switch(&mut self, source: &dyn MixSource, bus: &str, switch: BusSwitch) -> Result<(), String> {
         let observed = source
             .observation()
             .ok_or("No game is playing: mute, solo and pause act on a playing game.")?;
@@ -353,11 +328,7 @@ impl Console {
             lines.push(line);
         }
         for vca in &mix.vcas {
-            lines.push(format!(
-                "VCA {}: fader {}",
-                vca.name,
-                level_text(vca.volume)
-            ));
+            lines.push(format!("VCA {}: fader {}", vca.name, level_text(vca.volume)));
         }
         lines.join("\n")
     }

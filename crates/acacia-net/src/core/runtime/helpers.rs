@@ -16,11 +16,7 @@ use super::budgets::{TAP_QUEUE_BYTE_CAPACITY, TAP_QUEUE_CAPACITY};
 /// is discarded so the newest transport state is retained. Returns whether a
 /// record was dropped, allowing an independent observable counter without
 /// recursively trying to enqueue an overflow event.
-pub(super) fn push_bounded_event(
-    queue: &Mutex<VecDeque<NetEvent>>,
-    capacity: usize,
-    event: NetEvent,
-) -> bool {
+pub(super) fn push_bounded_event(queue: &Mutex<VecDeque<NetEvent>>, capacity: usize, event: NetEvent) -> bool {
     debug_assert!(capacity > 0);
     let mut queue = queue.lock().unwrap_or_else(|e| e.into_inner());
     let dropped = if queue.len() >= capacity {
@@ -34,11 +30,7 @@ pub(super) fn push_bounded_event(
 }
 
 pub(super) fn reset_session_event_queues(shared: &RuntimeShared) {
-    shared
-        .event_buffer
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clear();
+    shared.event_buffer.lock().unwrap_or_else(|e| e.into_inner()).clear();
     #[cfg(feature = "script-bridge")]
     shared
         .ffi_event_buffer
@@ -63,9 +55,7 @@ pub(super) fn bound_event_detail(mut event: NetEvent) -> NetEvent {
         | NetEvent::Error { error: detail, .. } => Some(detail),
         NetEvent::Connected { .. }
         | NetEvent::Disconnected {
-            reason:
-                crate::core::error::DisconnectReason::LocalClose
-                | crate::core::error::DisconnectReason::RemoteClose,
+            reason: crate::core::error::DisconnectReason::LocalClose | crate::core::error::DisconnectReason::RemoteClose,
             ..
         } => None,
     };
@@ -107,16 +97,11 @@ pub(super) fn push_bounded_tap(
     }
 
     let (mut messages_dropped, mut bytes_dropped) = (0u64, 0u64);
-    while queue.len() >= TAP_QUEUE_CAPACITY
-        || budget.bytes.saturating_add(payload_len) > TAP_QUEUE_BYTE_CAPACITY
-    {
+    while queue.len() >= TAP_QUEUE_CAPACITY || budget.bytes.saturating_add(payload_len) > TAP_QUEUE_BYTE_CAPACITY {
         let Some(_dropped) = queue.pop_front() else {
             break;
         };
-        let encoded_bytes = budget
-            .sizes
-            .pop_front()
-            .expect("tap queue and byte ledger drifted");
+        let encoded_bytes = budget.sizes.pop_front().expect("tap queue and byte ledger drifted");
         budget.bytes -= encoded_bytes;
         messages_dropped += 1;
         bytes_dropped += encoded_bytes as u64;

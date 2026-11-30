@@ -4,9 +4,7 @@
 use core::ffi::{CStr, c_char, c_void};
 use std::sync::RwLock;
 
-use crate::abi::{
-    LOG_DEBUG, LOG_ERROR, LOG_SERVICE, LOG_TRACE, LOG_WARN, LogV1, PLUGIN_ABI, PluginHost,
-};
+use crate::abi::{LOG_DEBUG, LOG_ERROR, LOG_SERVICE, LOG_TRACE, LOG_WARN, LogV1, PLUGIN_ABI, PluginHost};
 
 struct Service {
     name: &'static CStr,
@@ -20,15 +18,9 @@ static SERVICES: RwLock<Vec<Service>> = RwLock::new(Vec::new());
 /// Offer a service to every plugin this process loads from now on. Registering
 /// the same name and version again replaces the table.
 pub fn register_service<T: Sync>(name: &'static CStr, version: u32, table: &'static T) {
-    let mut services = SERVICES
-        .write()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut services = SERVICES.write().unwrap_or_else(|poisoned| poisoned.into_inner());
     services.retain(|service| service.name != name || service.version != version);
-    services.push(Service {
-        name,
-        version,
-        table,
-    });
+    services.push(Service { name, version, table });
 }
 
 /// # Safety
@@ -43,15 +35,11 @@ unsafe extern "C" fn get_service(name: *const c_char, version: u32) -> *const c_
     if name == LOG_SERVICE && version == 1 {
         return core::ptr::from_ref(&LOG).cast();
     }
-    let services = SERVICES
-        .read()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let services = SERVICES.read().unwrap_or_else(|poisoned| poisoned.into_inner());
     services
         .iter()
         .find(|service| service.name == name && service.version == version)
-        .map_or(core::ptr::null(), |service| {
-            core::ptr::from_ref(service.table).cast()
-        })
+        .map_or(core::ptr::null(), |service| core::ptr::from_ref(service.table).cast())
 }
 
 /// # Safety

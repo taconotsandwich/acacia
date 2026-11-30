@@ -52,10 +52,7 @@ impl InputResource {
                 continue;
             }
             if self.action_maps.action_value_type(event.action).is_none() {
-                tracing::warn!(
-                    action = event.action.0,
-                    "Skipped a provider action no map has"
-                );
+                tracing::warn!(action = event.action.0, "Skipped a provider action no map has");
                 continue;
             }
             let devices = event
@@ -72,10 +69,9 @@ impl InputResource {
                 && let Some(state) = self.users.get_mut(event.user)
             {
                 let value = self.action_maps.normalize_action_value(event.value);
-                state.provider_actions.insert(
-                    event.action,
-                    crate::users::ProvidedAction { value, devices },
-                );
+                state
+                    .provider_actions
+                    .insert(event.action, crate::users::ProvidedAction { value, devices });
             }
         }
         let handles = self.users().collect::<Vec<_>>();
@@ -84,9 +80,7 @@ impl InputResource {
                 .known_devices
                 .iter()
                 .filter_map(|(id, known)| {
-                    (known.resolution == InputResolution::Actions
-                        && self.users.eligible(handle, *id))
-                    .then_some(*id)
+                    (known.resolution == InputResolution::Actions && self.users.eligible(handle, *id)).then_some(*id)
                 })
                 .collect::<crate::hash::HashSet<_>>();
             let state = self.users.get_mut(handle).expect("allocated user is valid");
@@ -113,9 +107,7 @@ impl InputResource {
             if state
                 .reported_maps
                 .as_ref()
-                .is_some_and(|(reported_devices, reported_maps)| {
-                    *reported_devices == devices && *reported_maps == maps
-                })
+                .is_some_and(|(reported_devices, reported_maps)| *reported_devices == devices && *reported_maps == maps)
             {
                 continue;
             }

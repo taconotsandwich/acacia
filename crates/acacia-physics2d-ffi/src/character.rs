@@ -20,11 +20,7 @@ use super::types::vec2_to_ffi;
 /// ground-detection logic.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_character_controller2d_move(
-    entity: FfiEntity,
-    x: f32,
-    y: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_character_controller2d_move(entity: FfiEntity, x: f32, y: f32) -> StatusCode {
     match with_world_mut(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -53,10 +49,7 @@ pub extern "C" fn acacia_character_controller2d_move(
 /// Read whether the 2D character controller is grounded.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_character_controller2d_get_is_grounded(
-    entity: FfiEntity,
-    out: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_character_controller2d_get_is_grounded(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -123,10 +116,7 @@ pub extern "C" fn acacia_character_controller2d_get_ground_normal(
 /// Read the 2D character displacement from the last move resolution.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_character_controller2d_get_velocity(
-    entity: FfiEntity,
-    out: Out<'_, FfiVec2>,
-) -> StatusCode {
+pub extern "C" fn acacia_character_controller2d_get_velocity(entity: FfiEntity, out: Out<'_, FfiVec2>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -158,10 +148,7 @@ pub extern "C" fn acacia_character_controller2d_get_velocity(
 /// Set the 2D character controller's skin width.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_character_controller2d_set_skin_width(
-    entity: FfiEntity,
-    value: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_character_controller2d_set_skin_width(entity: FfiEntity, value: f32) -> StatusCode {
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = Entity::from(entity);
@@ -216,10 +203,7 @@ pub extern "C" fn acacia_character_controller2d_set_skin_width(
 /// Set the 2D character controller's slope limit (radians).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_character_controller2d_set_slope_limit(
-    entity: FfiEntity,
-    value: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_character_controller2d_set_slope_limit(entity: FfiEntity, value: f32) -> StatusCode {
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = Entity::from(entity);
@@ -274,10 +258,7 @@ pub extern "C" fn acacia_character_controller2d_set_slope_limit(
 /// Set the 2D character controller's step height.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_character_controller2d_set_step_height(
-    entity: FfiEntity,
-    value: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_character_controller2d_set_step_height(entity: FfiEntity, value: f32) -> StatusCode {
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = Entity::from(entity);

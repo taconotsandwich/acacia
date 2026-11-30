@@ -19,17 +19,11 @@ fn installed_android(label: &str) -> TestProbeSystem {
     let rustc_shim = path.join(binary("rustc"));
     let rustc = sysroot.join("bin").join(binary("rustc"));
     let cargo = sysroot.join("bin").join(binary("cargo"));
-    let target_libdir = sysroot
-        .join("lib/rustlib")
-        .join(ANDROID_RUST_TARGET)
-        .join("lib");
+    let target_libdir = sysroot.join("lib/rustlib").join(ANDROID_RUST_TARGET).join("lib");
     system.set_var("ANDROID_HOME", sdk.clone().into_os_string());
     system.set_var(
         "JAVA_HOME",
-        system
-            .root()
-            .join("deliberately-missing-jdk")
-            .into_os_string(),
+        system.root().join("deliberately-missing-jdk").into_os_string(),
     );
     system.add_path_directory(path);
     for file in [
@@ -55,13 +49,7 @@ fn installed_android(label: &str) -> TestProbeSystem {
         "ld.lld",
         "llvm-ar",
     ] {
-        system.command(
-            ndk_bin.join(binary(name)),
-            &["--version"],
-            true,
-            "reviewed\n",
-            "",
-        );
+        system.command(ndk_bin.join(binary(name)), &["--version"], true, "reviewed\n", "");
     }
     system.command(
         rustc_shim,
@@ -86,8 +74,7 @@ fn installed_android(label: &str) -> TestProbeSystem {
 #[test]
 fn available_android_probe_retains_exact_roots_target_and_tools_without_java() {
     let system = installed_android("android-available");
-    let ConcreteProbeResult::Available { facts, owner } = android_toolchain_probe_with(&system)
-    else {
+    let ConcreteProbeResult::Available { facts, owner } = android_toolchain_probe_with(&system) else {
         panic!("complete Android toolchain must be available");
     };
     assert_eq!(
@@ -99,10 +86,7 @@ fn available_android_probe_retains_exact_roots_target_and_tools_without_java() {
             target: ANDROID_RUST_TARGET.to_owned(),
         }
     );
-    assert_eq!(
-        owner.rustc_path(),
-        system.root().join("rust/bin").join(binary("rustc"))
-    );
+    assert_eq!(owner.rustc_path(), system.root().join("rust/bin").join(binary("rustc")));
     assert!(owner.ndk_bin().ends_with("linux-x86_64/bin"));
 }
 
@@ -115,10 +99,7 @@ fn absent_sdk_is_unavailable_but_explicit_bad_sdk_is_failed() {
     ));
 
     let mut configured = TestProbeSystem::new("android-sdk-bad");
-    configured.set_var(
-        "ANDROID_HOME",
-        configured.root().join("missing-sdk").into_os_string(),
-    );
+    configured.set_var("ANDROID_HOME", configured.root().join("missing-sdk").into_os_string());
     assert!(matches!(
         android_toolchain_probe_with(&configured),
         ConcreteProbeResult::Failed { .. }
@@ -172,10 +153,7 @@ fn sdk_root_falls_back_to_the_sdk_that_installed_adb_on_path() {
     system.set_var("HOME", home.clone().into_os_string());
     system.add_path_directory(bin.clone());
     system.add_file(sdk.join("platform-tools").join(binary("adb")));
-    system.add_link(
-        bin.join(binary("adb")),
-        sdk.join("platform-tools").join(binary("adb")),
-    );
+    system.add_link(bin.join(binary("adb")), sdk.join("platform-tools").join(binary("adb")));
     let ProbeIssue::Unavailable(reason) = resolve_android_sdk(&system).unwrap_err() else {
         panic!("an adb with no SDK licenses beside it must not name an SDK");
     };
@@ -202,9 +180,7 @@ fn ndk_inventory_accepts_only_numeric_versions() {
 #[test]
 fn ndk_prebuilt_selection_rejects_ambiguous_extra_host_directories() {
     let mut system = installed_android("android-ndk-host");
-    let prebuilt = system
-        .root()
-        .join("sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt");
+    let prebuilt = system.root().join("sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt");
     system.add_dir(prebuilt.join("windows-x86_64/bin"));
     let ConcreteProbeResult::Failed { reason } = android_toolchain_probe_with(&system) else {
         panic!("multiple NDK host prebuilts must fail exact ownership");
@@ -236,13 +212,7 @@ fn selected_ndk_missing_one_required_tool_is_failed() {
 fn corrupt_android_compile_metadata_is_failed() {
     let mut system = installed_android("android-corrupt-rust-metadata");
     let rustc = system.root().join("rust/bin").join(binary("rustc"));
-    system.target_compilation(
-        rustc,
-        ANDROID_RUST_TARGET,
-        true,
-        b"not Rust metadata".to_vec(),
-        "",
-    );
+    system.target_compilation(rustc, ANDROID_RUST_TARGET, true, b"not Rust metadata".to_vec(), "");
 
     let ConcreteProbeResult::Failed { reason } = android_toolchain_probe_with(&system) else {
         panic!("corrupt Android Rust metadata must fail the toolchain probe");
@@ -255,14 +225,8 @@ fn windows_ndk_command_wrappers_are_retained_as_executables() {
     let mut system = TestProbeSystem::new("android-windows-command-wrappers");
     let ndk_bin = system.root().join("ndk/bin");
     for (name, file_name) in [
-        (
-            "aarch64-linux-android26-clang",
-            "aarch64-linux-android26-clang.cmd",
-        ),
-        (
-            "aarch64-linux-android26-clang++",
-            "aarch64-linux-android26-clang++.cmd",
-        ),
+        ("aarch64-linux-android26-clang", "aarch64-linux-android26-clang.cmd"),
+        ("aarch64-linux-android26-clang++", "aarch64-linux-android26-clang++.cmd"),
         ("clang", "clang.exe"),
         ("clang++", "clang++.exe"),
         ("ld.lld", "ld.lld.exe"),
@@ -285,17 +249,8 @@ fn windows_ndk_command_wrappers_are_retained_as_executables() {
         tools.target_clangxx_wrapper.canonical_path(),
         ndk_bin.join("aarch64-linux-android26-clang++.cmd")
     );
-    assert_eq!(
-        tools.clang_driver.canonical_path(),
-        ndk_bin.join("clang.exe")
-    );
-    assert_eq!(
-        tools.clangxx_driver.canonical_path(),
-        ndk_bin.join("clang++.exe")
-    );
-    assert_eq!(
-        tools.lld_linker.canonical_path(),
-        ndk_bin.join("ld.lld.exe")
-    );
+    assert_eq!(tools.clang_driver.canonical_path(), ndk_bin.join("clang.exe"));
+    assert_eq!(tools.clangxx_driver.canonical_path(), ndk_bin.join("clang++.exe"));
+    assert_eq!(tools.lld_linker.canonical_path(), ndk_bin.join("ld.lld.exe"));
     assert_eq!(tools.llvm_ar.canonical_path(), ndk_bin.join("llvm-ar.exe"));
 }

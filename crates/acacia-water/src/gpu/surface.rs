@@ -5,10 +5,9 @@
 use std::f32::consts::{PI, SQRT_2, TAU};
 
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType,
-    BufferDescriptor, BufferUsages, CommandEncoder, ShaderStages, TextureSampleType,
-    TextureViewDescriptor, TextureViewDimension,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, Buffer, BufferBindingType, BufferDescriptor, BufferUsages, CommandEncoder,
+    ShaderStages, TextureSampleType, TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_gpu::{GpuDevice, GpuError};
 use bytemuck::Zeroable;
@@ -111,8 +110,7 @@ fn whitecap_coverage(wind_speed: f32) -> f32 {
 fn normal_cdf(z: f32) -> f32 {
     let x = z.abs() / SQRT_2;
     let t = 1.0 / (1.0 + 0.327_591_1 * x);
-    let series =
-        t * (0.254_829_6 + t * (-0.284_496_7 + t * (1.421_414 + t * (-1.453_152 + t * 1.061_405))));
+    let series = t * (0.254_829_6 + t * (-0.284_496_7 + t * (1.421_414 + t * (-1.453_152 + t * 1.061_405))));
     let erf = 1.0 - series * (-x * x).exp();
     0.5 * (1.0 + erf.copysign(z))
 }
@@ -193,12 +191,7 @@ impl SurfaceBinding {
             .cascades
             .iter()
             .map(|cascade| &cascade.texture)
-            .chain(
-                field
-                    .cascades
-                    .iter()
-                    .map(|cascade| &cascade.previous_texture),
-            )
+            .chain(field.cascades.iter().map(|cascade| &cascade.previous_texture))
             .map(|texture| texture.create_view(&TextureViewDescriptor::default()))
             .collect();
         let mut entries = vec![BindGroupEntry {

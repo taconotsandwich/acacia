@@ -81,11 +81,7 @@ fn parse_variants(text: &str) -> Result<Vec<AudioLanguageVariant>, String> {
 
 /// The field `id` set from `text`. What could never import stops here, before
 /// it reaches the document.
-fn edited(
-    document: &AudioLanguageVariants,
-    id: &str,
-    text: &str,
-) -> Result<AudioLanguageVariants, String> {
+fn edited(document: &AudioLanguageVariants, id: &str, text: &str) -> Result<AudioLanguageVariants, String> {
     let mut document = document.clone();
     match id {
         REFERENCE => document.reference = text.trim().to_owned(),
@@ -116,12 +112,7 @@ fn missing_language_lines(documents: &[(String, AudioLanguageVariants)]) -> Vec<
         let missing: Vec<&str> = languages
             .iter()
             .copied()
-            .filter(|language| {
-                !document
-                    .variants
-                    .iter()
-                    .any(|variant| variant.language == *language)
-            })
+            .filter(|language| !document.variants.iter().any(|variant| variant.language == *language))
             .collect();
         if !missing.is_empty() {
             lines.push(format!("{path}: missing {}", missing.join(", ")));
@@ -156,8 +147,8 @@ fn read_project() -> Result<ProjectLanguages, String> {
         let Ok(text) = String::from_utf8(host::read_bytes(&asset.id)?) else {
             continue;
         };
-        let is_language = toml::from_str::<Header>(&text)
-            .is_ok_and(|header| header.data_type.as_deref() == Some(LANGUAGE_DATA_TYPE));
+        let is_language =
+            toml::from_str::<Header>(&text).is_ok_and(|header| header.data_type.as_deref() == Some(LANGUAGE_DATA_TYPE));
         if !is_language {
             continue;
         }

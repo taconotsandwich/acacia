@@ -4,9 +4,7 @@
 use acacia_scripting_core::abi::{Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
-use acacia_scripting_core::native_script_methods::{
-    NativeMethodFailure, NativeScriptMethods, ScriptMethodMatch,
-};
+use acacia_scripting_core::native_script_methods::{NativeMethodFailure, NativeScriptMethods, ScriptMethodMatch};
 use acacia_scripting_core::script_teardown::is_script_entity_retiring;
 use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, ScriptTypeId, StatusCode, report};
 
@@ -90,10 +88,7 @@ pub unsafe extern "C" fn acacia_native_script_invoke_method(
             .get_resource::<NativeScriptMethods>()
             .map(|methods| methods.invoker())
         else {
-            return Err((
-                StatusCode::ScriptNotFound,
-                "no Rust script methods are installed",
-            ));
+            return Err((StatusCode::ScriptNotFound, "no Rust script methods are installed"));
         };
         invoke(world, entity, ScriptTypeId(script_type.0), method).map_err(failure)
     });
@@ -108,18 +103,9 @@ pub unsafe extern "C" fn acacia_native_script_invoke_method(
 
 fn failure(failure: NativeMethodFailure) -> (StatusCode, &'static str) {
     match failure {
-        NativeMethodFailure::UnknownScript => (
-            StatusCode::ScriptNotFound,
-            "Rust script type is not registered",
-        ),
-        NativeMethodFailure::UnknownMethod => (
-            StatusCode::InvalidArgument,
-            "Rust script type has no such method",
-        ),
-        NativeMethodFailure::MissingScript => (
-            StatusCode::ComponentNotFound,
-            "entity does not have this Rust script",
-        ),
+        NativeMethodFailure::UnknownScript => (StatusCode::ScriptNotFound, "Rust script type is not registered"),
+        NativeMethodFailure::UnknownMethod => (StatusCode::InvalidArgument, "Rust script type has no such method"),
+        NativeMethodFailure::MissingScript => (StatusCode::ComponentNotFound, "entity does not have this Rust script"),
         NativeMethodFailure::Faulted => (StatusCode::InternalError, "Rust script method faulted"),
     }
 }

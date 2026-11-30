@@ -1,8 +1,8 @@
 use crate::{
-    AcceptanceEnvironment, AutomationMode, CapabilityPreflightOutcome, CapabilityPreflightStatus,
-    ExecutionTarget, ScenarioCapability, collect_host_capability_probes,
-    contract::runner_capability, preflight_runner_capability_environment,
-    qualify_quadrant_readback, validate_runner_capability_declaration_environment,
+    AcceptanceEnvironment, AutomationMode, CapabilityPreflightOutcome, CapabilityPreflightStatus, ExecutionTarget,
+    ScenarioCapability, collect_host_capability_probes, contract::runner_capability,
+    preflight_runner_capability_environment, qualify_quadrant_readback,
+    validate_runner_capability_declaration_environment,
 };
 
 mod worker;
@@ -22,12 +22,9 @@ fn gpu_failure_path_closes_the_session_and_preserves_the_retained_lease() {
     assert_eq!(failure, FAILURE_CONTROL);
 
     let (followup, teardown) =
-        crate::scenario::reviewed_gpu::run_with_gpu_lease(&lease, |session| {
-            session.render_quadrants()
-        })
-        .expect("retained GPU lease must remain usable after failure cleanup");
-    qualify_quadrant_readback(&followup)
-        .expect("the follow-up readback must satisfy the independent CPU reference");
+        crate::scenario::reviewed_gpu::run_with_gpu_lease(&lease, |session| session.render_quadrants())
+            .expect("retained GPU lease must remain usable after failure cleanup");
+    qualify_quadrant_readback(&followup).expect("the follow-up readback must satisfy the independent CPU reference");
     assert_eq!(teardown.remaining_texture_count, 0);
     assert!(!teardown.device_lost);
     assert!(teardown.submission_drain_completed);

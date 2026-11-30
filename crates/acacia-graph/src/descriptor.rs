@@ -5,8 +5,8 @@ use bitflags::bitflags;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{
-    GraphDiagnostics, GraphDocument, GraphNode, GraphPort, GraphSchema, GraphValue, PortCapacity,
-    PortDirection, PropertyMap,
+    GraphDiagnostics, GraphDocument, GraphNode, GraphPort, GraphSchema, GraphValue, PortCapacity, PortDirection,
+    PropertyMap,
 };
 
 pub(crate) mod descriptor_ref_serde {
@@ -240,10 +240,7 @@ impl DynamicPortPolicy {
         matches!(
             (self, direction),
             (Self::Inputs | Self::InputsAndOutputs, PortDirection::Input)
-                | (
-                    Self::Outputs | Self::InputsAndOutputs,
-                    PortDirection::Output
-                )
+                | (Self::Outputs | Self::InputsAndOutputs, PortDirection::Output)
         )
     }
 }
@@ -254,10 +251,7 @@ pub enum NodeInstantiateError {
     #[error("node kind '{kind}' must be placed inside one of its semantic parents")]
     ParentRequired { kind: DescriptorKey },
     #[error("node kind '{kind}' cannot be placed inside node kind '{parent}'")]
-    ParentNotAllowed {
-        kind: DescriptorKey,
-        parent: DescriptorKey,
-    },
+    ParentNotAllowed { kind: DescriptorKey, parent: DescriptorKey },
     #[error("node kind '{kind}' declares dynamic port '{port}' outside its {policy:?} policy")]
     DynamicPortNotAllowed {
         kind: DescriptorKey,
@@ -341,9 +335,11 @@ impl NodeKindDescriptor {
             }
             _ => {}
         }
-        if let Some(port) = self.ports.iter().find(|port| {
-            port.flags.contains(PortFlags::DYNAMIC) && !self.dynamic_ports.allows(port.direction)
-        }) {
+        if let Some(port) = self
+            .ports
+            .iter()
+            .find(|port| port.flags.contains(PortFlags::DYNAMIC) && !self.dynamic_ports.allows(port.direction))
+        {
             return Err(NodeInstantiateError::DynamicPortNotAllowed {
                 kind: kind(),
                 port: port.reference.key.clone(),
@@ -352,10 +348,7 @@ impl NodeKindDescriptor {
         }
         Ok(GraphNode {
             id: crate::NodeId::new(),
-            kind: self
-                .instance_kind
-                .clone()
-                .unwrap_or_else(|| self.reference.clone()),
+            kind: self.instance_kind.clone().unwrap_or_else(|| self.reference.clone()),
             kind_version: self.version,
             position,
             authored_size: None,
@@ -433,10 +426,7 @@ pub struct ConnectionEnd<'a> {
 
 /// Refuse a connection from a node to itself. A domain whose edges may loop
 /// allows it in its own [`GraphSchemaProvider::connection_policy`].
-pub fn refuse_self_connection(
-    output: ConnectionEnd<'_>,
-    input: ConnectionEnd<'_>,
-) -> Option<ConnectionDecision> {
+pub fn refuse_self_connection(output: ConnectionEnd<'_>, input: ConnectionEnd<'_>) -> Option<ConnectionDecision> {
     (output.node.id == input.node.id).then(|| ConnectionDecision::Rejected {
         code: "graph.self_connection".to_string(),
         message: "a node cannot connect to itself".to_string(),
@@ -446,10 +436,7 @@ pub fn refuse_self_connection(
 /// Allow a connection between two nodes whose ends carry the same data type. A
 /// domain whose ports accept more decides in its own
 /// [`GraphSchemaProvider::connection_policy`].
-pub fn exact_type_connection(
-    output: ConnectionEnd<'_>,
-    input: ConnectionEnd<'_>,
-) -> ConnectionDecision {
+pub fn exact_type_connection(output: ConnectionEnd<'_>, input: ConnectionEnd<'_>) -> ConnectionDecision {
     if let Some(refused) = refuse_self_connection(output, input) {
         refused
     } else if output.port.data_type == input.port.data_type {

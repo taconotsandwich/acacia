@@ -8,9 +8,7 @@ use acacia_project::{manifest::ProjectManifest, native_plugins::build_runtime_pl
 fn initialize_editor_registry() {
     static INSTALL: std::sync::Once = std::sync::Once::new();
     INSTALL.call_once(|| {
-        acacia_editor_protocol::install_editor_registry(
-            acacia_editor_protocol::EditorRegistry::default(),
-        );
+        acacia_editor_protocol::install_editor_registry(acacia_editor_protocol::EditorRegistry::default());
     });
 }
 
@@ -56,8 +54,7 @@ impl Update for Countdown {{
 
 fn project(root: &Path, first: u32, second: u32) -> PathBuf {
     std::fs::create_dir_all(root).unwrap();
-    acacia_project::cargo_workspace::write_default(root, &["script_first", "script_second"])
-        .unwrap();
+    acacia_project::cargo_workspace::write_default(root, &["script_first", "script_second"]).unwrap();
     let engine = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     for (name, threshold) in [("script_first", first), ("script_second", second)] {
         let crate_root = root.join(name);
@@ -120,8 +117,7 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
     }
     build(&first);
     let image = acacia_project::native_plugins::play_image::ProjectPlayImage::load(&first).unwrap();
-    let metadata: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(&image.manifest).unwrap()).unwrap();
+    let metadata: serde_json::Value = serde_json::from_slice(&std::fs::read(&image.manifest).unwrap()).unwrap();
     assert_eq!(metadata["scripts"].as_array().unwrap().len(), 2);
     for script in metadata["scripts"].as_array().unwrap() {
         assert_eq!(script["fields"][0]["name"], "ticks");
@@ -164,25 +160,18 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
     build(&first);
     backend.enter(&world, &first).unwrap();
     backend.step(1).unwrap();
-    assert!(
-        !has(&backend, "First"),
-        "rebuild must execute the new callback"
-    );
+    assert!(!has(&backend, "First"), "rebuild must execute the new callback");
     backend.exit().unwrap();
 
     build(&second);
     backend.enter(&world, &second).unwrap();
     backend.step(2).unwrap();
-    assert!(
-        has(&backend, "First"),
-        "switching project must select its own code"
-    );
+    assert!(has(&backend, "First"), "switching project must select its own code");
     assert!(has(&backend, "Second"));
     backend.exit().unwrap();
 
     std::fs::write(first.join("script_first/src/lib.rs"), "invalid Rust").unwrap();
-    let before =
-        acacia_project::native_plugins::play_image::ProjectPlayImage::load(&first).unwrap();
+    let before = acacia_project::native_plugins::play_image::ProjectPlayImage::load(&first).unwrap();
     let manifest = ProjectManifest::load(&first).unwrap();
     assert!(build_runtime_plugins(&first, &manifest, &|| false).is_err());
     let after = acacia_project::native_plugins::play_image::ProjectPlayImage::load(&first).unwrap();
@@ -277,13 +266,9 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
 "#,
     )
     .unwrap();
-    let params =
-        acacia_editor::project::prepare_build_scripts_params(root.to_str().unwrap()).unwrap();
-    acacia_editor::project::run_build_scripts_blocking(
-        &params,
-        &acacia_editor::project::BuildCancelHandle::new(),
-    )
-    .unwrap();
+    let params = acacia_editor::project::prepare_build_scripts_params(root.to_str().unwrap()).unwrap();
+    acacia_editor::project::run_build_scripts_blocking(&params, &acacia_editor::project::BuildCancelHandle::new())
+        .unwrap();
     build(&root);
     let world = acacia_node::parse_node_file(&WORLD.replace(
         "[node.scripts.\"script_first::Countdown\"]",

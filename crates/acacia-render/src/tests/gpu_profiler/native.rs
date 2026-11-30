@@ -13,8 +13,7 @@ fn native_collector_preserves_frame_ids_and_recycles_timestamp_slots() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    let required =
-        GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
+    let required = GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
     if !gpu.features().contains(required) {
         eprintln!(
             "SKIP native collector: backend '{}' does not expose encoder timestamp queries",
@@ -30,10 +29,7 @@ fn native_collector_preserves_frame_ids_and_recycles_timestamp_slots() {
     #[cfg(feature = "profiler-tracy-gpu")]
     if gpu.backend().id == acacia_gpu::BackendId::VULKAN {
         assert!(
-            profiler
-                .tracy
-                .as_ref()
-                .is_some_and(|context| context.is_active()),
+            profiler.tracy.as_ref().is_some_and(|context| context.is_active()),
             "native Vulkan startup timestamp calibration must succeed"
         );
     }
@@ -54,10 +50,7 @@ fn native_collector_preserves_frame_ids_and_recycles_timestamp_slots() {
     let mut slots = Vec::new();
     for &(frame_number, names) in &expected[..3] {
         let slot = submit_clears(&gpu, &mut profiler, &buffer, frame_number, names);
-        assert!(
-            !slots.contains(&slot),
-            "pending timestamp slots must stay owned"
-        );
+        assert!(!slots.contains(&slot), "pending timestamp slots must stay owned");
         slots.push(slot);
     }
     assert_eq!(profiler.pending.len(), 3);
@@ -74,11 +67,7 @@ fn native_collector_preserves_frame_ids_and_recycles_timestamp_slots() {
     let reused = submit_clears(&gpu, &mut profiler, &buffer, frame_number, names);
     assert_eq!(reused, available);
     assert!(slots.contains(&reused));
-    assert_eq!(
-        profiler.frames.len(),
-        3,
-        "reuse must not allocate another slot"
-    );
+    assert_eq!(profiler.frames.len(), 3, "reuse must not allocate another slot");
     completed.extend(resolve_pending(&gpu, &mut profiler));
 
     assert_eq!(completed.len(), expected.len());
@@ -96,20 +85,11 @@ fn native_collector_preserves_frame_ids_and_recycles_timestamp_slots() {
     }
     assert!(profiler.pending.is_empty());
     assert_eq!(profiler.free.len(), 3);
-    assert_eq!(
-        profiler.dropped_frames(),
-        1,
-        "completed samples must be valid"
-    );
+    assert_eq!(profiler.dropped_frames(), 1, "completed samples must be valid");
     assert!(!profiler.disabled);
     #[cfg(feature = "profiler-tracy-gpu")]
     if gpu.backend().id == acacia_gpu::BackendId::VULKAN {
-        assert!(
-            profiler
-                .tracy
-                .as_ref()
-                .is_some_and(|context| context.is_active())
-        );
+        assert!(profiler.tracy.as_ref().is_some_and(|context| context.is_active()));
     }
 }
 
@@ -141,8 +121,7 @@ fn submit_clears(
 ) -> usize {
     let frame = profiler.begin_frame(Some(frame_number)).unwrap();
     let packets = names.iter().enumerate().flat_map(|(index, name)| {
-        let mut encoder =
-            gpu.create_command_encoder(&CommandEncoderDescriptor { label: Some(name) });
+        let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor { label: Some(name) });
         encoder.clear_buffer(buffer, index as u64 * 32_768, Some(32_768));
         frame
             .wrap_pass(gpu, index, name, encoder.finish())

@@ -27,10 +27,7 @@ pub fn clip_preview_stale(snapshot: &EditorPanelSnapshot) -> bool {
     }
 }
 
-pub fn selected_clip_bone(
-    snapshot: &EditorPanelSnapshot,
-    preview: &ClipPreviewSnapshot,
-) -> Option<usize> {
+pub fn selected_clip_bone(snapshot: &EditorPanelSnapshot, preview: &ClipPreviewSnapshot) -> Option<usize> {
     let selection = &snapshot.presentation.structure_selection;
     if selection.asset_id != preview.asset_id {
         return None;
@@ -39,10 +36,7 @@ pub fn selected_clip_bone(
 }
 
 /// The name the preview's skeleton goes by, for its button.
-pub fn clip_skeleton_label(
-    snapshot: &EditorPanelSnapshot,
-    preview: &ClipPreviewSnapshot,
-) -> String {
+pub fn clip_skeleton_label(snapshot: &EditorPanelSnapshot, preview: &ClipPreviewSnapshot) -> String {
     let Some(id) = preview.facts.skeleton_id else {
         return "None".to_string();
     };
@@ -70,11 +64,7 @@ pub fn clip_output_rows(snapshot: &EditorPanelSnapshot) -> Vec<ClipOutputRow> {
         rows.push("pose-error", "Pose", error.clone());
     }
     for (index, diagnostic) in facts.diagnostics.iter().enumerate() {
-        rows.push(
-            format!("diagnostic-{index}"),
-            "Compatibility",
-            diagnostic.clone(),
-        );
+        rows.push(format!("diagnostic-{index}"), "Compatibility", diagnostic.clone());
     }
     for (index, notice) in preview.notices.iter().enumerate() {
         rows.push(format!("notice-{index}"), "Reimport", notice.clone());
@@ -100,18 +90,10 @@ pub fn clip_output_rows(snapshot: &EditorPanelSnapshot) -> Vec<ClipOutputRow> {
     });
     match bone {
         Some((name, bone)) => push_bone(&mut rows, &name, bone),
-        None => rows.push(
-            "bone",
-            "Bone",
-            "Select a bone in Asset Structure.".to_string(),
-        ),
+        None => rows.push("bone", "Bone", "Select a bone in Asset Structure.".to_string()),
     }
     for (name, weight) in &frame.morphs {
-        rows.push(
-            format!("morph-{name}"),
-            format!("Morph {name}"),
-            format!("{weight:.3}"),
-        );
+        rows.push(format!("morph-{name}"), format!("Morph {name}"), format!("{weight:.3}"));
     }
     if let Some(root) = &frame.root_motion {
         rows.push(
@@ -138,11 +120,7 @@ pub fn clip_output_rows(snapshot: &EditorPanelSnapshot) -> Vec<ClipOutputRow> {
                 "{:.3} to {:.3} s, {}{payload}",
                 tag.start_time,
                 tag.end_time,
-                if active {
-                    "active here"
-                } else {
-                    "not active here"
-                },
+                if active { "active here" } else { "not active here" },
             ),
         );
     }
@@ -160,11 +138,7 @@ fn push_bone(rows: &mut Rows, name: &str, bone: &ClipBoneOutput) {
     rows.push("bone", "Bone", name.to_string());
     rows.push("bone-local", "Local pose", format_transform(&bone.local));
     rows.push("bone-socket", "Socket frame", format_values(&bone.model));
-    rows.push(
-        "bone-skinning",
-        "Skinning matrix",
-        format_values(&bone.skinning),
-    );
+    rows.push("bone-skinning", "Skinning matrix", format_values(&bone.skinning));
     rows.push(
         "bone-physics",
         "Physics frame",

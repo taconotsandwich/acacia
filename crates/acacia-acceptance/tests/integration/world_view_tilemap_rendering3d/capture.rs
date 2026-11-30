@@ -16,9 +16,7 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
         return;
     };
     let mut renderer = ViewportRenderer::new_with_gpu(32, 32, gpu);
-    renderer
-        .app
-        .add_plugin(acacia_render2d::InterleavedCamera2DPlugin);
+    renderer.app.add_plugin(acacia_render2d::InterleavedCamera2DPlugin);
     let atlas = counter_atlas(&mut renderer);
     let tileset = Handle::new(AssetId::new());
     tileset.set_loading();
@@ -44,14 +42,9 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
             0,
             0,
         );
-        tilemap
-            .set_tile(glam::IVec2::new(0, 0), TileCell::new(0))
-            .unwrap();
+        tilemap.set_tile(glam::IVec2::new(0, 0), TileCell::new(0)).unwrap();
         let entity = renderer.app.world.spawn();
-        renderer
-            .app
-            .world
-            .add_component(entity, GlobalTransform2D::default());
+        renderer.app.world.add_component(entity, GlobalTransform2D::default());
         renderer.app.world.add_component(entity, layers);
         renderer.app.world.add_component(entity, tilemap);
         maps.push(entity);
@@ -67,10 +60,7 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
                 ..Default::default()
             },
         );
-        renderer
-            .app
-            .world
-            .add_component(camera, GlobalTransform2D::default());
+        renderer.app.world.add_component(camera, GlobalTransform2D::default());
         cameras.push(camera);
     }
     // A 3D output does not draw tile contributions. Its prepared tile data
@@ -83,10 +73,7 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
             ..Default::default()
         },
     );
-    renderer
-        .app
-        .world
-        .add_component(camera, GlobalTransform3D::default());
+    renderer.app.world.add_component(camera, GlobalTransform3D::default());
     let counters = |stats: acacia_editor_host::viewport_contract::ViewportDebugStats| {
         [
             stats.prepared_tilemaps,

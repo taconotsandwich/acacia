@@ -1,15 +1,13 @@
 use acacia_graph_view::{
-    GraphViewDiagnosticSeverity, GraphViewEdgeId, GraphViewElementId, GraphViewExecutionStatus,
-    GraphViewGraphId, GraphViewGroupId, GraphViewNodeId, GraphViewNoteId, GraphViewPortCapacity,
-    GraphViewPortDirection, GraphViewPortId, GraphViewRuntimeDiagnostic, GraphViewSelectionMode,
-    GraphViewState, GraphViewStateError, GraphViewTelemetry, GraphViewVariableId,
-    GraphViewVariableScope, decode_graph_view_asset,
+    GraphViewDiagnosticSeverity, GraphViewEdgeId, GraphViewElementId, GraphViewExecutionStatus, GraphViewGraphId,
+    GraphViewGroupId, GraphViewNodeId, GraphViewNoteId, GraphViewPortCapacity, GraphViewPortDirection, GraphViewPortId,
+    GraphViewRuntimeDiagnostic, GraphViewSelectionMode, GraphViewState, GraphViewStateError, GraphViewTelemetry,
+    GraphViewVariableId, GraphViewVariableScope, decode_graph_view_asset,
 };
 use acacia_graph_view_build::{
-    GraphViewDescriptorSnapshot, GraphViewEdgeSnapshot, GraphViewEncodeError,
-    GraphViewEndpointSnapshot, GraphViewGroupSnapshot, GraphViewNodeSnapshot,
-    GraphViewNoteSnapshot, GraphViewPortSnapshot, GraphViewSnapshot, GraphViewVariableSnapshot,
-    encode_graph_view_asset,
+    GraphViewDescriptorSnapshot, GraphViewEdgeSnapshot, GraphViewEncodeError, GraphViewEndpointSnapshot,
+    GraphViewGroupSnapshot, GraphViewNodeSnapshot, GraphViewNoteSnapshot, GraphViewPortSnapshot, GraphViewSnapshot,
+    GraphViewVariableSnapshot, encode_graph_view_asset,
 };
 use uuid::Uuid;
 
@@ -181,13 +179,9 @@ fn transient_state_can_only_target_baked_elements() {
 
     state.set_pan([10.0, -8.0]).unwrap();
     state.set_zoom(1.5).unwrap();
-    state
-        .select(&asset, node, GraphViewSelectionMode::Replace)
-        .unwrap();
+    state.select(&asset, node, GraphViewSelectionMode::Replace).unwrap();
     state.set_hovered(&asset, Some(edge)).unwrap();
-    let diagnostic =
-        GraphViewRuntimeDiagnostic::new(GraphViewDiagnosticSeverity::Warning, "value is clamped")
-            .unwrap();
+    let diagnostic = GraphViewRuntimeDiagnostic::new(GraphViewDiagnosticSeverity::Warning, "value is clamped").unwrap();
     let telemetry = GraphViewTelemetry::new(GraphViewExecutionStatus::Running)
         .with_progress(0.5)
         .unwrap()

@@ -3,12 +3,7 @@ use base64::Engine as _;
 
 const BASE64: base64::engine::GeneralPurpose = base64::engine::general_purpose::STANDARD;
 
-fn write_bytes(
-    host: &mut EditorFixture,
-    path: &str,
-    bytes: &[u8],
-    undo_label: &str,
-) -> EditorHostResponse {
+fn write_bytes(host: &mut EditorFixture, path: &str, bytes: &[u8], undo_label: &str) -> EditorHostResponse {
     host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.WriteBytes")
             .with_argument("path", path.into())
@@ -18,24 +13,16 @@ fn write_bytes(
 }
 
 fn read_bytes(host: &mut EditorFixture, id: &str) -> Vec<u8> {
-    let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.ReadBytes")
-            .with_argument("id", id.into()),
-    );
+    let response = host
+        .dispatch(EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.ReadBytes").with_argument("id", id.into()));
     assert!(response.is_success(), "read failed: {response:?}");
-    BASE64
-        .decode(response.value.unwrap().as_str().unwrap())
-        .unwrap()
+    BASE64.decode(response.value.unwrap().as_str().unwrap()).unwrap()
 }
 
 fn next_undo_label(host: &mut EditorFixture) -> Option<String> {
-    let response = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Undo.EditorUndo.NextUndoLabel",
-    ));
+    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.NextUndoLabel"));
     assert!(response.is_success(), "label query failed: {response:?}");
-    response
-        .value
-        .and_then(|value| value.as_str().map(str::to_string))
+    response.value.and_then(|value| value.as_str().map(str::to_string))
 }
 
 fn dispatch_history(host: &mut EditorFixture, api: &str) {
@@ -44,11 +31,7 @@ fn dispatch_history(host: &mut EditorFixture, api: &str) {
 }
 
 fn has_asset(host: &EditorFixture, path: &str) -> bool {
-    host.session
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == path)
+    host.session.snapshot().assets.iter().any(|asset| asset.path == path)
 }
 
 #[test]
@@ -113,11 +96,7 @@ fn write_bytes_import_failure_removes_new_source_and_restores_previous_source() 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    assert!(
-        session
-            .new_world(Some("assets/source.acacia".into()))
-            .is_success()
-    );
+    assert!(session.new_world(Some("assets/source.acacia".into())).is_success());
     assert!(session.save_world().is_success());
     let valid = std::fs::read(project_dir.join("assets/source.acacia")).unwrap();
     let mut host = EditorFixture::with_session(session);
@@ -130,34 +109,17 @@ fn write_bytes_import_failure_removes_new_source_and_restores_previous_source() 
     let missing = "assets/failed-new.acacia";
     assert!(!project_dir.join(missing).exists());
     for path in [missing, existing] {
-        let failed = write_bytes(
-            &mut host,
-            path,
-            b"[this is not a node document",
-            "Fail source import",
-        );
-        assert!(
-            !failed.is_success(),
-            "malformed source must fail import: {failed:?}"
-        );
+        let failed = write_bytes(&mut host, path, b"[this is not a node document", "Fail source import");
+        assert!(!failed.is_success(), "malformed source must fail import: {failed:?}");
         let failure = format!("{failed:?}");
         assert!(
             failure.contains("Asset write failed") && failure.to_lowercase().contains("parse"),
             "actual source import failure: {failure}"
         );
-        assert!(
-            !project_dir.join(missing).exists(),
-            "failed new source is removed"
-        );
-        assert!(
-            !has_asset(&host, missing),
-            "failed new source is not registered"
-        );
+        assert!(!project_dir.join(missing).exists(), "failed new source is removed");
+        assert!(!has_asset(&host, missing), "failed new source is not registered");
         assert_eq!(std::fs::read(project_dir.join(existing)).unwrap(), valid);
         assert_eq!(read_bytes(&mut host, &id), valid);
-        assert!(
-            !host.session.snapshot().can_undo,
-            "failure creates no undo record"
-        );
+        assert!(!host.session.snapshot().can_undo, "failure creates no undo record");
     }
 }

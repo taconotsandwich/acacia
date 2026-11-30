@@ -25,10 +25,7 @@ fn watcher_detects_file_create() {
 
     let expected = canon(&new_file);
     wait_for_change(&watcher, &expected);
-    assert_eq!(
-        fs::read(&new_file).expect("read created file"),
-        b"new file content"
-    );
+    assert_eq!(fs::read(&new_file).expect("read created file"), b"new file content");
     drop(watcher);
     fs::remove_dir_all(&watch_dir).ok();
 }
@@ -43,18 +40,12 @@ fn watcher_detects_file_modify() {
     fs::write(&file, b"initial content").expect("write initial");
     let expected = canon(&file);
     wait_for_change(&watcher, &expected);
-    assert_eq!(
-        fs::read(&file).expect("read initial file"),
-        b"initial content"
-    );
+    assert_eq!(fs::read(&file).expect("read initial file"), b"initial content");
 
     fs::write(&file, b"modified content").expect("modify file");
 
     wait_for_change(&watcher, &expected);
-    assert_eq!(
-        fs::read(&file).expect("read modified file"),
-        b"modified content"
-    );
+    assert_eq!(fs::read(&file).expect("read modified file"), b"modified content");
     drop(watcher);
     fs::remove_dir_all(&watch_dir).ok();
 }
@@ -75,10 +66,7 @@ fn wait_for_change(watcher: &AssetWatcher, expected: &PathBuf) {
                 return;
             }
         }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "event missing for {expected:?}"
-        );
+        assert!(std::time::Instant::now() < deadline, "event missing for {expected:?}");
         std::thread::sleep(Duration::from_millis(20));
     }
 }

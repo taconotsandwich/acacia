@@ -87,10 +87,7 @@ fn entity_index_above_24_bits_is_masked_consistently() {
     let overflow_input = (1u32 << 24) + 7;
     let key = SortKey::encode(3, 1000, 50, overflow_input);
     let (_, _, _, decoded_index) = key.decode();
-    assert_eq!(
-        decoded_index, 7,
-        "expected masked value (7), got {decoded_index}"
-    );
+    assert_eq!(decoded_index, 7, "expected masked value (7), got {decoded_index}");
 }
 
 #[test]

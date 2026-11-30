@@ -2,9 +2,7 @@ use super::*;
 
 #[test]
 fn collider_constructors() {
-    assert!(
-        matches!(Collider2D::circle(1.5), Collider2D::Circle { radius } if (radius - 1.5).abs() < f32::EPSILON)
-    );
+    assert!(matches!(Collider2D::circle(1.5), Collider2D::Circle { radius } if (radius - 1.5).abs() < f32::EPSILON));
     assert!(
         matches!(Collider2D::rect(Vec2::new(2.0, 3.0)), Collider2D::Box { half_extents } if half_extents == Vec2::new(2.0, 3.0))
     );
@@ -34,11 +32,7 @@ fn collider_2d_polygon_constructor() {
 
 #[test]
 fn collider_2d_edge_constructor() {
-    let points = vec![
-        Vec2::new(-1.0, 0.0),
-        Vec2::new(0.0, 1.0),
-        Vec2::new(1.0, 0.0),
-    ];
+    let points = vec![Vec2::new(-1.0, 0.0), Vec2::new(0.0, 1.0), Vec2::new(1.0, 0.0)];
     let c = Collider2D::edge(points.clone());
     assert!(matches!(c, Collider2D::Edge { points: p } if p == points));
 }
@@ -50,10 +44,7 @@ fn edge_collider_needs_two_points() {
     assert!(!Collider2D::is_valid_edge(&[Vec2::ZERO]));
     assert!(Collider2D::is_valid_edge(&[Vec2::ZERO, Vec2::X]));
     assert!(Collider2D::is_valid_edge(&[Vec2::ZERO, Vec2::X, Vec2::ONE]));
-    assert!(!Collider2D::is_valid_edge(&[
-        Vec2::ZERO,
-        Vec2::new(f32::NAN, 0.0)
-    ]));
+    assert!(!Collider2D::is_valid_edge(&[Vec2::ZERO, Vec2::new(f32::NAN, 0.0)]));
     assert!(!Collider2D::is_valid_edge(&[
         Vec2::ZERO,
         Vec2::X,
@@ -73,10 +64,7 @@ fn collider_props_defaults() {
 
 #[test]
 fn collider_serde_round_trip() {
-    let cases = vec![
-        Collider2D::circle(0.5),
-        Collider2D::rect(Vec2::new(1.0, 2.0)),
-    ];
+    let cases = vec![Collider2D::circle(0.5), Collider2D::rect(Vec2::new(1.0, 2.0))];
     for c in cases {
         let v = acacia_binary::to_value(&c).expect("serialize");
         let back: Collider2D = acacia_binary::from_value(v).expect("deserialize");
@@ -90,16 +78,8 @@ fn collider_2d_serde_round_trip_extended() {
         Collider2D::circle(0.5),
         Collider2D::rect(Vec2::new(1.0, 2.0)),
         Collider2D::capsule(0.4, 0.2),
-        Collider2D::polygon(vec![
-            Vec2::new(0.0, 0.0),
-            Vec2::new(1.0, 0.0),
-            Vec2::new(0.0, 1.0),
-        ]),
-        Collider2D::edge(vec![
-            Vec2::new(-1.0, 0.0),
-            Vec2::new(0.0, 1.0),
-            Vec2::new(1.0, 0.0),
-        ]),
+        Collider2D::polygon(vec![Vec2::new(0.0, 0.0), Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0)]),
+        Collider2D::edge(vec![Vec2::new(-1.0, 0.0), Vec2::new(0.0, 1.0), Vec2::new(1.0, 0.0)]),
     ];
     for c in cases {
         let v = acacia_binary::to_value(&c).expect("serialize");

@@ -54,12 +54,7 @@ pub(crate) fn bind_render_resources(
     for mapping in &abi.extension.bindings {
         let group = required_group(groups, mapping.group);
         let entry = group.entry(mapping.binding);
-        match (
-            &entry.resource,
-            mapping.buffer,
-            mapping.texture,
-            mapping.sampler,
-        ) {
+        match (&entry.resource, mapping.buffer, mapping.texture, mapping.sampler) {
             (NativeBindingResource::Buffer { value, offset, .. }, Some(slot), None, None) => {
                 let offset = group.buffer_offset(mapping.binding, *offset) as usize;
                 // SAFETY: bind group creation and submission validation keep the offset inside the
@@ -67,16 +62,12 @@ pub(crate) fn bind_render_resources(
                 // function takes a buffer at that index.
                 unsafe {
                     match abi.stage {
-                        ShaderStage::Vertex => encoder.setVertexBuffer_offset_atIndex(
-                            Some(value.argument()),
-                            offset,
-                            slot as usize,
-                        ),
-                        ShaderStage::Fragment => encoder.setFragmentBuffer_offset_atIndex(
-                            Some(value.argument()),
-                            offset,
-                            slot as usize,
-                        ),
+                        ShaderStage::Vertex => {
+                            encoder.setVertexBuffer_offset_atIndex(Some(value.argument()), offset, slot as usize)
+                        }
+                        ShaderStage::Fragment => {
+                            encoder.setFragmentBuffer_offset_atIndex(Some(value.argument()), offset, slot as usize)
+                        }
                         ShaderStage::Compute => unreachable!(),
                     }
                 }
@@ -85,12 +76,8 @@ pub(crate) fn bind_render_resources(
             // takes a texture at that index.
             (NativeBindingResource::Texture(value), None, Some(slot), None) => unsafe {
                 match abi.stage {
-                    ShaderStage::Vertex => {
-                        encoder.setVertexTexture_atIndex(Some(value.argument()), slot as usize)
-                    }
-                    ShaderStage::Fragment => {
-                        encoder.setFragmentTexture_atIndex(Some(value.argument()), slot as usize)
-                    }
+                    ShaderStage::Vertex => encoder.setVertexTexture_atIndex(Some(value.argument()), slot as usize),
+                    ShaderStage::Fragment => encoder.setFragmentTexture_atIndex(Some(value.argument()), slot as usize),
                     ShaderStage::Compute => unreachable!(),
                 }
             },
@@ -98,12 +85,8 @@ pub(crate) fn bind_render_resources(
             // takes a sampler at that index.
             (NativeBindingResource::Sampler(value), None, None, Some(slot)) => unsafe {
                 match abi.stage {
-                    ShaderStage::Vertex => {
-                        encoder.setVertexSamplerState_atIndex(Some(value), slot as usize)
-                    }
-                    ShaderStage::Fragment => {
-                        encoder.setFragmentSamplerState_atIndex(Some(value), slot as usize)
-                    }
+                    ShaderStage::Vertex => encoder.setVertexSamplerState_atIndex(Some(value), slot as usize),
+                    ShaderStage::Fragment => encoder.setFragmentSamplerState_atIndex(Some(value), slot as usize),
                     ShaderStage::Compute => unreachable!(),
                 }
             },
@@ -119,9 +102,7 @@ pub(crate) fn bind_render_resources(
         // call returns, at the ABI's sizes-buffer slot.
         unsafe {
             match abi.stage {
-                ShaderStage::Vertex => {
-                    encoder.setVertexBytes_length_atIndex(pointer, sizes.len() * 4, slot as usize)
-                }
+                ShaderStage::Vertex => encoder.setVertexBytes_length_atIndex(pointer, sizes.len() * 4, slot as usize),
                 ShaderStage::Fragment => {
                     encoder.setFragmentBytes_length_atIndex(pointer, sizes.len() * 4, slot as usize)
                 }
@@ -144,12 +125,7 @@ fn bind_render_immediates(
             Err(immediate_size_error(abi, data.len()))
         };
     };
-    if data.len()
-        != abi
-            .extension
-            .immediate_data_size
-            .expect("validated Metal ABI") as usize
-    {
+    if data.len() != abi.extension.immediate_data_size.expect("validated Metal ABI") as usize {
         return Err(immediate_size_error(abi, data.len()));
     }
     let pointer = NonNull::new(data.as_ptr().cast_mut())
@@ -159,12 +135,8 @@ fn bind_render_immediates(
     // returns, at the ABI's immediates slot.
     unsafe {
         match abi.stage {
-            ShaderStage::Vertex => {
-                encoder.setVertexBytes_length_atIndex(pointer, data.len(), slot as usize)
-            }
-            ShaderStage::Fragment => {
-                encoder.setFragmentBytes_length_atIndex(pointer, data.len(), slot as usize)
-            }
+            ShaderStage::Vertex => encoder.setVertexBytes_length_atIndex(pointer, data.len(), slot as usize),
+            ShaderStage::Fragment => encoder.setFragmentBytes_length_atIndex(pointer, data.len(), slot as usize),
             ShaderStage::Compute => unreachable!(),
         }
     }
@@ -186,12 +158,7 @@ pub(crate) fn bind_compute_resources(
     for mapping in &abi.extension.bindings {
         let group = required_group(groups, mapping.group);
         let entry = group.entry(mapping.binding);
-        match (
-            &entry.resource,
-            mapping.buffer,
-            mapping.texture,
-            mapping.sampler,
-        ) {
+        match (&entry.resource, mapping.buffer, mapping.texture, mapping.sampler) {
             // SAFETY: bind group creation and submission validation keep the offset inside the
             // buffer, and the slot comes from the pipeline's validated ABI, whose compiled function
             // takes a buffer at that index.
@@ -227,12 +194,7 @@ pub(crate) fn bind_compute_resources(
         }
     }
     if let Some(slot) = abi.extension.immediates_buffer_slot {
-        if immediate_data.len()
-            != abi
-                .extension
-                .immediate_data_size
-                .expect("validated Metal ABI") as usize
-        {
+        if immediate_data.len() != abi.extension.immediate_data_size.expect("validated Metal ABI") as usize {
             return Err(immediate_size_error(abi, immediate_data.len()));
         }
         let pointer = NonNull::new(immediate_data.as_ptr().cast_mut())
@@ -246,13 +208,7 @@ pub(crate) fn bind_compute_resources(
     } else if !immediate_data.is_empty() {
         return Err(immediate_size_error(abi, immediate_data.len()));
     }
-    for (index, length) in abi
-        .extension
-        .threadgroup_memory_lengths
-        .iter()
-        .copied()
-        .enumerate()
-    {
+    for (index, length) in abi.extension.threadgroup_memory_lengths.iter().copied().enumerate() {
         // SAFETY: ABI validation keeps the entries at most 31 and their total within the entry's
         // threadgroup memory size.
         unsafe {
@@ -262,10 +218,7 @@ pub(crate) fn bind_compute_resources(
     Ok(())
 }
 
-fn sizes_data(
-    abi: &ShaderAbiEntry<MetalEntryPointExtension>,
-    groups: &[Option<BoundGroup>],
-) -> RhiResult<Vec<u32>> {
+fn sizes_data(abi: &ShaderAbiEntry<MetalEntryPointExtension>, groups: &[Option<BoundGroup>]) -> RhiResult<Vec<u32>> {
     abi.extension
         .sized_bindings
         .iter()
@@ -297,11 +250,7 @@ fn required_group(groups: &[Option<BoundGroup>], group: u32) -> &BoundGroup {
         .expect("core validation requires shader bind groups")
 }
 
-fn abi_resource_mismatch(
-    abi: &ShaderAbiEntry<MetalEntryPointExtension>,
-    group: u32,
-    binding: u32,
-) -> RhiError {
+fn abi_resource_mismatch(abi: &ShaderAbiEntry<MetalEntryPointExtension>, group: u32, binding: u32) -> RhiError {
     RhiError::ShaderRejected {
         reason: format!(
             "entry point '{}' Metal ABI disagrees with resource class at ({group}, {binding})",

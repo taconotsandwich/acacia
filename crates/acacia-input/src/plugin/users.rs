@@ -39,9 +39,7 @@ impl InputResource {
 
     pub fn primary_mut(&mut self) -> &mut UserState {
         let primary = self.primary_user();
-        self.users
-            .get_mut(primary)
-            .expect("primary input user always exists")
+        self.users.get_mut(primary).expect("primary input user always exists")
     }
 
     pub fn users(&self) -> impl Iterator<Item = InputUser> + '_ {
@@ -66,9 +64,7 @@ impl InputResource {
 
     pub fn remove_user(&mut self, user: InputUser) -> Result<(), InputUserError> {
         let mut removed = self.users.remove(user)?;
-        removed
-            .rebind_operations
-            .finish(crate::rebind::RebindStatus::Canceled);
+        removed.rebind_operations.finish(crate::rebind::RebindStatus::Canceled);
         self.pending_rebind_finished
             .append(&mut removed.rebind_operations.finished);
         for device in removed.paired_devices() {
@@ -80,12 +76,7 @@ impl InputResource {
 
     pub fn pair(&mut self, user: InputUser, device: DeviceId) -> Result<(), InputUserError> {
         self.user(user)?;
-        if !self
-            .providers
-            .devices()
-            .iter()
-            .any(|info| info.id == device)
-        {
+        if !self.providers.devices().iter().any(|info| info.id == device) {
             return Err(InputUserError::DisconnectedDevice);
         }
         if self.users.owner(device).is_some_and(|owner| owner != user) {
@@ -105,23 +96,14 @@ impl InputResource {
         Ok(())
     }
 
-    pub fn inject_frame_input(
-        &mut self,
-        user: InputUser,
-        frame: FrameInput,
-    ) -> Result<(), InputUserError> {
+    pub fn inject_frame_input(&mut self, user: InputUser, frame: FrameInput) -> Result<(), InputUserError> {
         self.user_mut(user)?.inject_frame_input(frame);
         Ok(())
     }
 
     pub fn set_scheme(&mut self, user: InputUser, name: &str) -> Result<(), InputUserError> {
         self.user(user)?;
-        if !self
-            .action_maps
-            .schemes
-            .iter()
-            .any(|scheme| scheme.name == name)
-        {
+        if !self.action_maps.schemes.iter().any(|scheme| scheme.name == name) {
             return Err(InputUserError::UndeclaredScheme);
         }
         let frame = self.frame;
@@ -150,10 +132,7 @@ impl InputResource {
     }
 
     /// Each device the user may use, with its layout.
-    pub(super) fn scheme_devices(
-        &self,
-        handle: InputUser,
-    ) -> Vec<(DeviceId, std::borrow::Cow<'static, str>)> {
+    pub(super) fn scheme_devices(&self, handle: InputUser) -> Vec<(DeviceId, std::borrow::Cow<'static, str>)> {
         let mut devices = self
             .providers
             .devices()

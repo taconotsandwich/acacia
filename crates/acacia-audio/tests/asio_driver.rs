@@ -95,20 +95,11 @@ fn active_float64_driver_remains_discoverable_and_releases() {
     wait_for_frames(&frames, &failed);
     let active: Vec<_> = host.devices().unwrap().map(|d| d.id().unwrap()).collect();
     println!("ASIO devices during playback: {active:?}");
-    assert!(
-        active.contains(&float_id),
-        "active driver hidden behind busy driver"
-    );
+    assert!(active.contains(&float_id), "active driver hidden behind busy driver");
     assert!(host.device_by_id(&float_id).is_some());
-    assert_eq!(
-        host.default_output_device().unwrap().id().unwrap(),
-        float_id
-    );
+    assert_eq!(host.default_output_device().unwrap().id().unwrap(), float_id);
     drop(output);
-    assert!(
-        host.device_by_id(&first_id).is_some(),
-        "output driver not released"
-    );
+    assert!(host.device_by_id(&first_id).is_some(), "output driver not released");
 
     let frames = Arc::new(AtomicUsize::new(0));
     let count = frames.clone();
@@ -133,10 +124,7 @@ fn active_float64_driver_remains_discoverable_and_releases() {
     input.play().unwrap();
     wait_for_frames(&frames, &failed);
     drop(input);
-    assert!(
-        host.device_by_id(&first_id).is_some(),
-        "input driver not released"
-    );
+    assert!(host.device_by_id(&first_id).is_some(), "input driver not released");
 }
 
 fn build_direction(
@@ -185,25 +173,11 @@ fn exercise_duplex(input_first: bool) {
         let device = host.device_by_id(&id).unwrap();
         let failed = Arc::new(AtomicBool::new(false));
         let first_frames = Arc::new(AtomicUsize::new(0));
-        let first = build_direction(
-            &device,
-            input_first,
-            config,
-            first_frames.clone(),
-            failed.clone(),
-        )
-        .unwrap();
+        let first = build_direction(&device, input_first, config, first_frames.clone(), failed.clone()).unwrap();
         first.play().unwrap();
         wait_for_frames(&first_frames, &failed);
         let second_frames = Arc::new(AtomicUsize::new(0));
-        let second = build_direction(
-            &device,
-            !input_first,
-            config,
-            second_frames.clone(),
-            failed.clone(),
-        )
-        .unwrap();
+        let second = build_direction(&device, !input_first, config, second_frames.clone(), failed.clone()).unwrap();
         second.play().unwrap();
         first_frames.store(0, Ordering::Relaxed);
         wait_for_frames(&first_frames, &failed);
@@ -242,18 +216,11 @@ fn reject_conflicting_channels_and_rates_without_disturbing_active_stream() {
         let device = host.device_by_id(&id).unwrap();
         let frames = Arc::new(AtomicUsize::new(0));
         let failed = Arc::new(AtomicBool::new(false));
-        let active =
-            build_direction(&device, input, config, frames.clone(), failed.clone()).unwrap();
+        let active = build_direction(&device, input, config, frames.clone(), failed.clone()).unwrap();
         active.play().unwrap();
         wait_for_frames(&frames, &failed);
         for (direction, requested) in [
-            (
-                input,
-                StreamConfig {
-                    channels: 3,
-                    ..config
-                },
-            ),
+            (input, StreamConfig { channels: 3, ..config }),
             (
                 input,
                 StreamConfig {
@@ -269,16 +236,8 @@ fn reject_conflicting_channels_and_rates_without_disturbing_active_stream() {
                 },
             ),
         ] {
-            let result = build_direction(
-                &device,
-                direction,
-                requested,
-                frames.clone(),
-                failed.clone(),
-            );
-            assert!(
-                matches!(result, Err(error) if error.kind() == cpal::ErrorKind::UnsupportedConfig)
-            );
+            let result = build_direction(&device, direction, requested, frames.clone(), failed.clone());
+            assert!(matches!(result, Err(error) if error.kind() == cpal::ErrorKind::UnsupportedConfig));
         }
         assert_eq!(
             host.device_by_id(&id)
@@ -311,8 +270,7 @@ fn duplex_default_buffer_preserves_existing_buffer_size() {
         let device = host.device_by_id(&id).unwrap();
         let frames = Arc::new(AtomicUsize::new(0));
         let failed = Arc::new(AtomicBool::new(false));
-        let first =
-            build_direction(&device, input, config, frames.clone(), failed.clone()).unwrap();
+        let first = build_direction(&device, input, config, frames.clone(), failed.clone()).unwrap();
         first.play().unwrap();
         wait_for_frames(&frames, &failed);
         let conflict = build_direction(
@@ -325,9 +283,7 @@ fn duplex_default_buffer_preserves_existing_buffer_size() {
             frames.clone(),
             failed.clone(),
         );
-        assert!(
-            matches!(conflict, Err(error) if error.kind() == cpal::ErrorKind::UnsupportedConfig)
-        );
+        assert!(matches!(conflict, Err(error) if error.kind() == cpal::ErrorKind::UnsupportedConfig));
         let second_frames = Arc::new(AtomicUsize::new(0));
         let second = build_direction(
             &device,

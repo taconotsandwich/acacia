@@ -114,10 +114,7 @@ impl PassDescriptor {
 
     /// All resources this pass reads from.
     pub(crate) fn all_reads(&self) -> impl Iterator<Item = VirtualResourceId> + '_ {
-        self.reads
-            .iter()
-            .copied()
-            .chain(self.buffer_reads.iter().copied())
+        self.reads.iter().copied().chain(self.buffer_reads.iter().copied())
     }
 
     /// The color a color output clears to in place of the graph's.

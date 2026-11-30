@@ -12,9 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_browser_test_support::{
-    Browser, Launch, Missing, chrome_for_testing, serve_isolated, version,
-};
+use acacia_browser_test_support::{Browser, Launch, Missing, chrome_for_testing, serve_isolated, version};
 use serde_json::json;
 
 const INIT_SCRIPT: &str = "globalThis.smokeOrder = ['init'];";
@@ -75,27 +73,17 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
             ..Launch::default()
         },
     );
-    assert!(
-        browser.product().contains(version()),
-        "{}",
-        browser.product()
-    );
+    assert!(browser.product().contains(version()), "{}", browser.product());
     assert_eq!(
         browser.evaluate("[innerWidth, innerHeight, devicePixelRatio]"),
         json!([800, 600, 1])
     );
     let processes = descendants();
-    assert!(
-        !processes.is_empty(),
-        "the browser is not a child of the test"
-    );
+    assert!(!processes.is_empty(), "the browser is not a child of the test");
 
     browser.navigate(server.url());
     browser.wait_for("globalThis.smokeThrown === true", WAIT);
-    assert_eq!(
-        browser.evaluate("globalThis.smokeOrder"),
-        json!(["init", "page"])
-    );
+    assert_eq!(browser.evaluate("globalThis.smokeOrder"), json!(["init", "page"]));
     assert_eq!(browser.evaluate("isSecureContext"), json!(true));
     assert_eq!(browser.evaluate("Promise.resolve(6 * 7)"), json!(42));
     let console = browser.console();
@@ -109,10 +97,7 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
         "{errors:?}"
     );
 
-    assert_eq!(
-        browser.evaluate("globalThis.smokeActivationAtLoad"),
-        json!(false)
-    );
+    assert_eq!(browser.evaluate("globalThis.smokeActivationAtLoad"), json!(false));
     assert_eq!(
         browser.evaluate("navigator.userActivation.hasBeenActive"),
         json!(false),
@@ -120,14 +105,8 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
     );
     browser.click("#target");
     browser.wait_for("globalThis.smokeClick !== undefined", WAIT);
-    assert_eq!(
-        browser.evaluate("globalThis.smokeClick"),
-        json!({ "isTrusted": true })
-    );
-    assert_eq!(
-        browser.evaluate("navigator.userActivation.hasBeenActive"),
-        json!(true)
-    );
+    assert_eq!(browser.evaluate("globalThis.smokeClick"), json!({ "isTrusted": true }));
+    assert_eq!(browser.evaluate("navigator.userActivation.hasBeenActive"), json!(true));
 
     let screenshot = evidence.join("smoke.png");
     browser.screenshot(&screenshot);
@@ -157,11 +136,7 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
     assert!(logged("console.log").contains("log: smoke console 42\n"));
     assert!(logged("errors.log").contains("smoke exception"));
     assert_eq!(logged("protocol.log"), "");
-    assert!(
-        fs::read(failing.join("failed.png"))
-            .unwrap()
-            .starts_with(PNG_SIGNATURE)
-    );
+    assert!(fs::read(failing.join("failed.png")).unwrap().starts_with(PNG_SIGNATURE));
 }
 
 #[derive(Clone)]
@@ -227,11 +202,7 @@ fn processes() -> Vec<Process> {
             let pid = fields.next()?.parse().ok()?;
             let parent = fields.next()?.parse().ok()?;
             let command = fields.collect::<Vec<_>>().join(" ");
-            Some(Process {
-                pid,
-                parent,
-                command,
-            })
+            Some(Process { pid, parent, command })
         })
         .filter(|process| process.pid != lister)
         .collect()

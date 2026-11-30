@@ -33,11 +33,7 @@ const RESOURCE_FILE: &str = "Segmenter.mlmodelc";
 fn write_project(project: &Path, library_file: &str) {
     std::fs::create_dir_all(project.join("assets/worlds")).unwrap();
     std::fs::create_dir_all(project.join("native")).unwrap();
-    std::fs::write(
-        project.join("native").join(library_file),
-        b"payload-library",
-    )
-    .unwrap();
+    std::fs::write(project.join("native").join(library_file), b"payload-library").unwrap();
     std::fs::write(project.join("native").join(RESOURCE_FILE), b"payload-model").unwrap();
     std::fs::write(
         project.join("acacia.toml"),
@@ -105,9 +101,7 @@ fn read_native_path(reader: unsafe extern "C" fn(*mut u8, i32) -> i32) -> PathBu
 fn initialize_editor_registry() {
     static INSTALL: std::sync::Once = std::sync::Once::new();
     INSTALL.call_once(|| {
-        acacia_editor_protocol::install_editor_registry(
-            acacia_editor_protocol::EditorRegistry::default(),
-        );
+        acacia_editor_protocol::install_editor_registry(acacia_editor_protocol::EditorRegistry::default());
     });
 }
 

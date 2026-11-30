@@ -7,8 +7,8 @@ use crate::{AssetRegistryError, Sha256Digest};
 
 use super::ProjectImportStore;
 use super::layout::{
-    GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE, StoreLayout, create_confined_directory,
-    is_ignorable_os_metadata, optional_metadata, sync_directory,
+    GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE, StoreLayout, create_confined_directory, is_ignorable_os_metadata,
+    optional_metadata, sync_directory,
 };
 use super::read::{load_generation, load_head};
 use super::schema::HeadFile;
@@ -100,17 +100,9 @@ fn stage_generation(
     sync_directory(staged)
 }
 
-fn copy_confined_file(
-    project_root: &Path,
-    source: &Path,
-    destination: &Path,
-) -> Result<(), AssetRegistryError> {
-    let mut file = open_confined_regular_file(
-        project_root,
-        source,
-        "project import generation file",
-        FileAccess::Read,
-    )?;
+fn copy_confined_file(project_root: &Path, source: &Path, destination: &Path) -> Result<(), AssetRegistryError> {
+    let mut file =
+        open_confined_regular_file(project_root, source, "project import generation file", FileAccess::Read)?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
     write_exclusive(destination, &bytes)

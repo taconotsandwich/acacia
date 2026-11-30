@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use acacia_rhi::{
-    GraphicsCapabilities, PipelineConstant, PipelineConstantValue, RhiError, RhiResult,
-    ShaderEntryPointId, ShaderStage, ShaderStages,
+    GraphicsCapabilities, PipelineConstant, PipelineConstantValue, RhiError, RhiResult, ShaderEntryPointId,
+    ShaderStage, ShaderStages,
 };
 
 use crate::{shader_artifact::ShaderMetadata, shader_reflection::ShaderEntryInterface};
@@ -86,10 +86,7 @@ pub(crate) fn prepare_shader_stage(
             .map_err(|_| {
                 invalid(
                     object,
-                    format!(
-                        "pipeline constant ID {} is absent from the artifact ABI",
-                        constant.id
-                    ),
+                    format!("pipeline constant ID {} is absent from the artifact ABI", constant.id),
                 )
             })?;
         let expected_type = metadata.override_types[mapping_index];
@@ -121,18 +118,11 @@ pub(crate) fn validate_immediate_size(
     stages: &[(&ShaderMetadata, ShaderStage)],
 ) -> RhiResult<u32> {
     if !requested.is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT) {
-        return Err(invalid(
-            object,
-            "immediate data size is not four-byte aligned",
-        ));
+        return Err(invalid(object, "immediate data size is not four-byte aligned"));
     }
     let mut expected = 0;
     for (metadata, stage) in stages {
-        if metadata
-            .abi
-            .immediate_stages
-            .contains(shader_stage_bits(*stage))
-        {
+        if metadata.abi.immediate_stages.contains(shader_stage_bits(*stage)) {
             let size = metadata.abi.immediate_data_size;
             if expected != 0 && expected != size {
                 return Err(invalid(
@@ -146,9 +136,7 @@ pub(crate) fn validate_immediate_size(
     if requested != expected {
         return Err(invalid(
             object,
-            format!(
-                "immediate data size is {requested}, but selected shader stages require {expected}"
-            ),
+            format!("immediate data size is {requested}, but selected shader stages require {expected}"),
         ));
     }
     if requested > capabilities.limits.max_immediate_data_size {
@@ -188,9 +176,7 @@ fn binary16_to_f64(bits: u16) -> f64 {
         (0, fraction) => sign * f64::from(fraction) * 2.0_f64.powi(-24),
         (0x1f, 0) => sign * f64::INFINITY,
         (0x1f, _) => f64::NAN,
-        (exponent, fraction) => {
-            sign * (1.0 + f64::from(fraction) / 1_024.0) * 2.0_f64.powi(i32::from(exponent) - 15)
-        }
+        (exponent, fraction) => sign * (1.0 + f64::from(fraction) / 1_024.0) * 2.0_f64.powi(i32::from(exponent) - 15),
     }
 }
 

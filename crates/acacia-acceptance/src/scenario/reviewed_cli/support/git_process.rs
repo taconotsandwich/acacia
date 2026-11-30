@@ -12,9 +12,7 @@ use std::{
 use super::inventory::read_bounded_artifact_file;
 use crate::{
     executable_artifact::ExecutableFileIdentity,
-    scenario::{
-        prepare_command_environment, set_controlled_command_path, system_command_directories,
-    },
+    scenario::{prepare_command_environment, set_controlled_command_path, system_command_directories},
 };
 
 const GIT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -22,16 +20,12 @@ const GIT_PATH_ENV: &str = "ACACIA_ACCEPTANCE_GIT_PATH";
 
 pub(in crate::scenario) fn create_isolated_git_config(path: &Path) -> Result<PathBuf, String> {
     if !path.is_absolute() {
-        return Err(format!(
-            "isolated Git config path is not absolute: {}",
-            path.display()
-        ));
+        return Err(format!("isolated Git config path is not absolute: {}", path.display()));
     }
     let parent = path
         .parent()
         .ok_or_else(|| "isolated Git config has no parent directory".to_owned())?;
-    fs::create_dir_all(parent)
-        .map_err(|error| format!("create isolated Git config parent: {error}"))?;
+    fs::create_dir_all(parent).map_err(|error| format!("create isolated Git config parent: {error}"))?;
     let file = OpenOptions::new()
         .create_new(true)
         .write(true)
@@ -46,18 +40,11 @@ pub(in crate::scenario) fn create_isolated_git_config(path: &Path) -> Result<Pat
     }
     file.sync_all()
         .map_err(|error| format!("sync isolated Git config: {error}"))?;
-    path.canonicalize().map_err(|error| {
-        format!(
-            "canonicalize isolated Git config {}: {error}",
-            path.display()
-        )
-    })
+    path.canonicalize()
+        .map_err(|error| format!("canonicalize isolated Git config {}: {error}", path.display()))
 }
 
-pub(in crate::scenario) fn apply_isolated_git_environment(
-    command: &mut Command,
-    global_config: &Path,
-) {
+pub(in crate::scenario) fn apply_isolated_git_environment(command: &mut Command, global_config: &Path) {
     let inherited = std::env::vars_os()
         .map(|(name, _)| name)
         .chain(command.get_envs().map(|(name, _)| name.to_os_string()))
@@ -74,10 +61,7 @@ pub(in crate::scenario) fn apply_isolated_git_environment(
         .env("GIT_TERMINAL_PROMPT", "0");
 }
 
-fn isolated_git_command(
-    repository: &Path,
-    global_config: &Path,
-) -> Result<(Command, ExecutableFileIdentity), String> {
+fn isolated_git_command(repository: &Path, global_config: &Path) -> Result<(Command, ExecutableFileIdentity), String> {
     let executable = controlled_git_executable()?;
     let mut command = Command::new(executable.canonical_path());
     prepare_command_environment(&mut command, repository)?;
@@ -111,14 +95,8 @@ pub(in crate::scenario) fn run_git_bytes_with_environment(
     description: &str,
     environment: &[(&str, &str)],
 ) -> Result<Vec<u8>, String> {
-    run_git_output_with_environment(
-        repository,
-        global_config,
-        arguments,
-        description,
-        environment,
-    )
-    .map(|(stdout, _)| stdout)
+    run_git_output_with_environment(repository, global_config, arguments, description, environment)
+        .map(|(stdout, _)| stdout)
 }
 
 fn run_git_output_with_environment(
@@ -178,10 +156,7 @@ pub(in crate::scenario) fn validate_isolated_git_config(path: &Path) -> Result<(
     if bytes.is_empty() {
         Ok(())
     } else {
-        Err(format!(
-            "isolated Git config {} is not exactly empty",
-            path.display()
-        ))
+        Err(format!("isolated Git config {} is not exactly empty", path.display()))
     }
 }
 
@@ -211,8 +186,7 @@ pub(in crate::scenario) fn run_git_text(
     description: &str,
 ) -> Result<String, String> {
     let bytes = run_git_bytes(repository, global_config, arguments, description)?;
-    let text = String::from_utf8(bytes)
-        .map_err(|_| format!("{description} returned stdout that is not UTF-8"))?;
+    let text = String::from_utf8(bytes).map_err(|_| format!("{description} returned stdout that is not UTF-8"))?;
     let line = text.strip_suffix('\n').unwrap_or(&text);
     let line = line.strip_suffix('\r').unwrap_or(line);
     Ok(line.to_owned())
@@ -226,9 +200,7 @@ pub(in crate::scenario) fn run_git_line(
 ) -> Result<String, String> {
     let line = run_git_text(repository, global_config, arguments, description)?;
     if line.is_empty() || line.contains('\n') || line.contains('\r') {
-        return Err(format!(
-            "{description} did not return one non-empty exact line"
-        ));
+        return Err(format!("{description} did not return one non-empty exact line"));
     }
     Ok(line)
 }
@@ -245,23 +217,13 @@ pub(in crate::scenario) fn read_file_at_commit(
     run_git_bytes(
         repository,
         global_config,
-        &[
-            "-c",
-            "safe.bareRepository=all",
-            "show",
-            &format!("{commit}:{file}"),
-        ],
-        &format!(
-            "read `{file}` at commit `{commit}` in {}",
-            repository.display()
-        ),
+        &["-c", "safe.bareRepository=all", "show", &format!("{commit}:{file}")],
+        &format!("read `{file}` at commit `{commit}` in {}", repository.display()),
     )
 }
 
 fn is_git_environment_variable(name: &OsStr) -> bool {
-    name.to_string_lossy()
-        .to_ascii_uppercase()
-        .starts_with("GIT_")
+    name.to_string_lossy().to_ascii_uppercase().starts_with("GIT_")
 }
 
 #[cfg(test)]

@@ -22,16 +22,10 @@ pub(super) fn callback_slots(ident: &syn::Ident) -> (TokenStream, TokenStream) {
         ("OnDisable", "on_disable_slot"),
         ("OnDestroy", "on_destroy_slot"),
         ("OnApplicationQuit", "on_application_quit_slot"),
-        (
-            "OnApplicationFocusGained",
-            "on_application_focus_gained_slot",
-        ),
+        ("OnApplicationFocusGained", "on_application_focus_gained_slot"),
         ("OnApplicationFocusLost", "on_application_focus_lost_slot"),
     ];
-    let methods: Vec<syn::Ident> = callbacks
-        .iter()
-        .map(|(_, method)| format_ident!("{method}"))
-        .collect();
+    let methods: Vec<syn::Ident> = callbacks.iter().map(|(_, method)| format_ident!("{method}")).collect();
     // Both arms of each probe pair, since method syntax only sees a trait that
     // is in scope. Imported *anonymously*: a named import would bind twenty-two
     // `__private` names in the builder body, and those bindings shadow the
@@ -39,12 +33,7 @@ pub(super) fn callback_slots(ident: &syn::Ident) -> (TokenStream, TokenStream) {
     // below name.
     let probe_traits: Vec<syn::Ident> = callbacks
         .iter()
-        .flat_map(|(callback, _)| {
-            [
-                format_ident!("{callback}Slot"),
-                format_ident!("{callback}SlotFallback"),
-            ]
-        })
+        .flat_map(|(callback, _)| [format_ident!("{callback}Slot"), format_ident!("{callback}SlotFallback")])
         .collect();
     let imports = quote! {
         #( use ::acacia_script_rs::__private::#probe_traits as _; )*
@@ -69,10 +58,7 @@ pub(super) fn callback_slots(ident: &syn::Ident) -> (TokenStream, TokenStream) {
 /// axes emit no static) and the `AccessList` expression the builder passes in.
 pub(super) fn access_axis(name: &str, names: &[String]) -> (TokenStream, TokenStream) {
     if names.is_empty() {
-        return (
-            quote!(),
-            quote!(::acacia_script_rs::__private::EMPTY_ACCESS),
-        );
+        return (quote!(), quote!(::acacia_script_rs::__private::EMPTY_ACCESS));
     }
     let array = format_ident!("{name}");
     let count = names.len();
@@ -95,14 +81,8 @@ pub(super) fn access_axis(name: &str, names: &[String]) -> (TokenStream, TokenSt
 /// record-mutation statements for the builder.
 pub(super) fn layout_claims(input: &ScriptInput) -> (TokenStream, TokenStream) {
     let axes = [
-        (
-            &input.access.resource_reads,
-            quote!(CLAIM_AXIS_RESOURCE_READ),
-        ),
-        (
-            &input.access.resource_writes,
-            quote!(CLAIM_AXIS_RESOURCE_WRITE),
-        ),
+        (&input.access.resource_reads, quote!(CLAIM_AXIS_RESOURCE_READ)),
+        (&input.access.resource_writes, quote!(CLAIM_AXIS_RESOURCE_WRITE)),
         (&input.access.event_reads, quote!(CLAIM_AXIS_EVENT_READ)),
     ];
     let entries: Vec<TokenStream> = axes

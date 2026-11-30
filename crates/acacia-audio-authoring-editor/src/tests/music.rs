@@ -20,9 +20,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankId, AudioBankLoadOptions, AudioClipLoadType, AudioCodec, AudioConfig,
-    AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioNotice,
-    AudioState, BeatClock, Quantization,
+    AudioBankId, AudioBankLoadOptions, AudioClipLoadType, AudioCodec, AudioConfig, AudioEventDefinition, AudioEventId,
+    AudioEvents, AudioInspection, AudioMixer, AudioNotice, AudioState, BeatClock, Quantization,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 
@@ -97,12 +96,7 @@ impl Stage {
             sample_rate: 48_000,
             ..Default::default()
         });
-        let bank = app
-            .world
-            .resource::<AudioState>()
-            .banks()
-            .create("authoring")
-            .unwrap();
+        let bank = app.world.resource::<AudioState>().banks().create("authoring").unwrap();
         Self {
             app,
             bank,
@@ -139,19 +133,13 @@ impl Stage {
     }
 
     pub(super) fn set_bpm(&mut self, bpm: f64) {
-        self.app
-            .world
-            .resource_mut::<BeatClock>()
-            .set_bpm(bpm)
-            .unwrap();
+        self.app.world.resource_mut::<BeatClock>().set_bpm(bpm).unwrap();
     }
 
     fn voices(&self) -> usize {
         let state = self.app.world.resource::<AudioState>();
         let mixer = self.app.world.resource::<AudioMixer>();
-        AudioInspection::capture(&state, &mixer, None, None)
-            .voices
-            .len()
+        AudioInspection::capture(&state, &mixer, None, None).voices.len()
     }
 
     /// Start what the document saved, at the engine's first sample.
@@ -185,10 +173,7 @@ impl Stage {
             return;
         };
         for notice in notices.iter() {
-            if let AudioNotice::Marker {
-                marker, dsp_sample, ..
-            } = notice
-            {
+            if let AudioNotice::Marker { marker, dsp_sample, .. } = notice {
                 self.markers.push((*marker, *dsp_sample));
             }
         }
@@ -199,12 +184,7 @@ impl Stage {
         let mut left = frames;
         while left > 0 {
             let block = left.min(BLOCK);
-            let output = self
-                .app
-                .world
-                .resource::<AudioState>()
-                .render(block)
-                .unwrap();
+            let output = self.app.world.resource::<AudioState>().render(block).unwrap();
             self.heard.extend(
                 output
                     .as_chunks::<2>()

@@ -76,16 +76,8 @@ impl PendingTransition {
                     return Some(voice);
                 }
                 let request = pending.take()?;
-                voices = Some(
-                    request
-                        .old
-                        .iter_mut()
-                        .chain(request.instrument_voice.iter_mut()),
-                );
-                pending = request
-                    .previous
-                    .as_deref_mut()
-                    .map(|previous| &mut **previous);
+                voices = Some(request.old.iter_mut().chain(request.instrument_voice.iter_mut()));
+                pending = request.previous.as_deref_mut().map(|previous| &mut **previous);
             }
         })
     }
@@ -109,10 +101,9 @@ impl PendingTransition {
     }
 
     pub fn planned_destination(&self, rate: u32) -> Option<u64> {
-        self.at.as_ref().map(|at| {
-            at.dsp_sample()
-                .saturating_add(self.bridge_frames(rate).unwrap_or(0))
-        })
+        self.at
+            .as_ref()
+            .map(|at| at.dsp_sample().saturating_add(self.bridge_frames(rate).unwrap_or(0)))
     }
 }
 
@@ -145,13 +136,9 @@ impl AudioEvents {
             .find(|(_, transition)| transition.name == name)
             .ok_or_else(|| invalid("unknown transition"))?;
         if !self.transition_matches(instance, transition) {
-            return Err(invalid(
-                "transition source region or conditions do not match",
-            ));
+            return Err(invalid("transition source region or conditions do not match"));
         }
-        let seconds = transition
-            .destination
-            .resolve(&instance.definition.timeline)?;
+        let seconds = transition.destination.resolve(&instance.definition.timeline)?;
         let mut request = PendingTransition::new(
             seconds,
             transition.quantization,
@@ -178,9 +165,7 @@ impl AudioEvents {
             .and_then(|previous| previous.event.as_mut())
         {
             if jump.stop_sent() {
-                return Err(invalid(
-                    "the source already stops at a scheduled event transition",
-                ));
+                return Err(invalid("the source already stops at a scheduled event transition"));
             }
             if let Some(held) = jump.take_held() {
                 instance.music.superseded = Some(held);
@@ -202,18 +187,16 @@ impl AudioEvents {
                 previous.previous
             };
         }
-        instance.last_transition = Some(
-            acacia_audio_mixer::event::transition_status::TransitionObservation {
-                status: acacia_audio_mixer::event::transition_status::TransitionStatus {
-                    cancellation_requested: false,
-                    phase: acacia_audio_mixer::event::transition_status::TransitionPhase::Preparing,
-                    late_policy: request.late_policy,
-                    destination_seconds: request.seconds,
-                    start_sample: None,
-                },
-                progress: None,
+        instance.last_transition = Some(acacia_audio_mixer::event::transition_status::TransitionObservation {
+            status: acacia_audio_mixer::event::transition_status::TransitionStatus {
+                cancellation_requested: false,
+                phase: acacia_audio_mixer::event::transition_status::TransitionPhase::Preparing,
+                late_policy: request.late_policy,
+                destination_seconds: request.seconds,
+                start_sample: None,
             },
-        );
+            progress: None,
+        });
         instance.transition = Some(request);
         Ok(())
     }
@@ -227,8 +210,7 @@ impl AudioEvents {
                 .iter()
                 .find(|region| region.name == *name)
                 .is_some_and(|region| {
-                    instance.timeline >= f64::from(region.start)
-                        && instance.timeline < f64::from(region.end)
+                    instance.timeline >= f64::from(region.start) && instance.timeline < f64::from(region.end)
                 })
         });
         in_region
@@ -238,10 +220,7 @@ impl AudioEvents {
             })
     }
 
-    pub(super) fn evaluate_transitions(
-        &self,
-        instance: &mut EventInstance,
-    ) -> Result<(), AudioError> {
+    pub(super) fn evaluate_transitions(&self, instance: &mut EventInstance) -> Result<(), AudioError> {
         if instance.paused() {
             return Ok(());
         }
@@ -282,8 +261,7 @@ impl AudioEvents {
     /// The source keeps playing and the event reports why.
     pub(super) fn reject_transition(instance: &mut EventInstance, error: &AudioError) {
         if let Some(observation) = &mut instance.last_transition {
-            observation.status.phase =
-                acacia_audio_mixer::event::transition_status::TransitionPhase::Rejected;
+            observation.status.phase = acacia_audio_mixer::event::transition_status::TransitionPhase::Rejected;
         }
         instance.error = Some(error.to_string());
         instance.transition = instance
@@ -340,10 +318,7 @@ impl AudioEvents {
             if request.pending_instrument.is_none() {
                 request.pending_instrument = Some(resolve(&instrument.clip)?);
             }
-            let handle = request
-                .pending_instrument
-                .as_ref()
-                .expect("requested instrument");
+            let handle = request.pending_instrument.as_ref().expect("requested instrument");
             if matches!(handle.state(), HandleState::Missing | HandleState::Failed) {
                 return Err(invalid("transition instrument clip is unavailable"));
             }
@@ -364,17 +339,9 @@ impl AudioEvents {
         {
             return Ok(());
         }
-        let at = request
-            .at
-            .as_ref()
-            .expect("selected transition boundary")
-            .clone();
-        let (seconds, fade, late_policy, overlap) = (
-            request.seconds,
-            request.fade,
-            request.late_policy,
-            request.overlaps(),
-        );
+        let at = request.at.as_ref().expect("selected transition boundary").clone();
+        let (seconds, fade, late_policy, overlap) =
+            (request.seconds, request.fade, request.late_policy, request.overlaps());
         let bridge_frames = request.bridge_frames(beat.sample_rate());
         let layered = matches!(instance.definition.instrument, Instrument::Layered { .. });
         let mut clips: Vec<_> = if layered {
@@ -430,39 +397,29 @@ impl AudioEvents {
                 layers.map(|layers| &layers[index])
             }
         };
-        let prepared = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(
-            clips.len(),
-            &self.memory,
-            |index| {
-                let clip = &clips[index];
-                let control = layer_index(index)
-                    .map_or(super::layers::LayerControl::NONE, |layer| {
-                        controls.layers[layer]
-                    });
-                let mut voice_options = options.for_layer(control).build(
-                    instance,
-                    clip,
-                    layer_at(index),
-                    glam::Vec3::ZERO,
-                    !layered && index < destination_count,
-                    &self.memory,
-                )?;
-                if index == destination_count {
-                    voice_options.start_seconds = 0.0;
-                    voice_options.loop_region = None;
-                }
-                Ok((clip.as_ref(), voice_options))
-            },
-        )?;
-        let old = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(
-            instance.voices.len(),
-            &self.memory,
-            |index| Ok(instance.voices[index].id),
-        )?;
+        let prepared = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(clips.len(), &self.memory, |index| {
+            let clip = &clips[index];
+            let control = layer_index(index).map_or(super::layers::LayerControl::NONE, |layer| controls.layers[layer]);
+            let mut voice_options = options.for_layer(control).build(
+                instance,
+                clip,
+                layer_at(index),
+                glam::Vec3::ZERO,
+                !layered && index < destination_count,
+                &self.memory,
+            )?;
+            if index == destination_count {
+                voice_options.start_seconds = 0.0;
+                voice_options.loop_region = None;
+            }
+            Ok((clip.as_ref(), voice_options))
+        })?;
+        let old =
+            acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(instance.voices.len(), &self.memory, |index| {
+                Ok(instance.voices[index].id)
+            })?;
         let sample = beat.clock_sample();
-        let ducking = instance
-            .ducking_envelope(sample)
-            .snapshot(sample, beat.sample_rate());
+        let ducking = instance.ducking_envelope(sample).snapshot(sample, beat.sample_rate());
         let mut voices = acacia_audio_core::memory::vector::DspVec::retaining_capacity();
         let storage = voices.prepare_growth(clips.len(), &self.memory)?;
         voices.commit_growth(storage);
@@ -472,9 +429,7 @@ impl AudioEvents {
                 .transition
                 .as_ref()
                 .map_or(0, PendingTransition::retained_voice_count);
-        let retirement = instance
-            .retiring
-            .prepare_growth(retirement_count, &self.memory)?;
+        let retirement = instance.retiring.prepare_growth(retirement_count, &self.memory)?;
         let (ids, progress) = audio.transition_event_group(
             &old,
             &prepared,
@@ -487,28 +442,31 @@ impl AudioEvents {
             bridge_frames,
         )?;
         instance.retiring.commit_growth(retirement);
-        voices.extend_reserved(ids.into_iter().zip(prepared.iter()).enumerate().map(
-            |(index, (id, (_, options)))| EventVoice {
-                listeners: options.listeners,
-                time_stretch: options.time_stretch,
-                ducking_gain: ducking.target,
-                layer_volume: layer_at(index).map_or(1.0, |layer| layer.volume),
-                layer_playback_rate: layer_at(index).map_or(1.0, |layer| layer.playback_rate),
-                layer: layer_index(index).map(|layer| layer as u8),
-                sends: instance.sends,
-                modulators: instance.modulators,
-                id,
-                monitor: audio.voice_monitor(id).expect("accepted transition voice"),
-                volume: options.volume,
-                playback_rate: options.playback_rate,
-                paused: instance.paused(),
-                stop_sent: false,
-                key_off_sent: instance.key_off,
-                dropped_markers: 0,
-                placement: options.placement,
-                offset: glam::Vec3::ZERO,
-            },
-        ));
+        voices.extend_reserved(
+            ids.into_iter()
+                .zip(prepared.iter())
+                .enumerate()
+                .map(|(index, (id, (_, options)))| EventVoice {
+                    listeners: options.listeners,
+                    time_stretch: options.time_stretch,
+                    ducking_gain: ducking.target,
+                    layer_volume: layer_at(index).map_or(1.0, |layer| layer.volume),
+                    layer_playback_rate: layer_at(index).map_or(1.0, |layer| layer.playback_rate),
+                    layer: layer_index(index).map(|layer| layer as u8),
+                    sends: instance.sends,
+                    modulators: instance.modulators,
+                    id,
+                    monitor: audio.voice_monitor(id).expect("accepted transition voice"),
+                    volume: options.volume,
+                    playback_rate: options.playback_rate,
+                    paused: instance.paused(),
+                    stop_sent: false,
+                    key_off_sent: instance.key_off,
+                    dropped_markers: 0,
+                    placement: options.placement,
+                    offset: glam::Vec3::ZERO,
+                }),
+        );
         let instrument_voice = instrument.as_ref().and_then(|_| voices.pop());
         let previous = std::mem::replace(&mut instance.voices, voices);
         let request = instance.transition.as_mut().expect("prepared transition");
@@ -516,11 +474,7 @@ impl AudioEvents {
         request.old = previous;
         request.start = Some(Arc::clone(&progress.start));
         request.progress = Some(Arc::clone(&progress));
-        instance
-            .last_transition
-            .as_mut()
-            .expect("accepted transition")
-            .progress = Some(progress);
+        instance.last_transition.as_mut().expect("accepted transition").progress = Some(progress);
         Ok(())
     }
 }

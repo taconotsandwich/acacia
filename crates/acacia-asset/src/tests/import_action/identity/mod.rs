@@ -23,14 +23,7 @@ fn importer() -> ImporterActionIdentity {
 }
 
 fn target() -> ImportTarget {
-    ImportTarget::new(
-        "linux",
-        "x86_64",
-        ImportRole::Client,
-        TextureFormatOverride::Bc,
-        4096,
-    )
-    .unwrap()
+    ImportTarget::new("linux", "x86_64", ImportRole::Client, TextureFormatOverride::Bc, 4096).unwrap()
 }
 
 #[test]
@@ -47,12 +40,7 @@ fn action_identity_canonicalizes_complete_inputs() {
             ImportSourceInput::new(first_key.clone(), Some(hash_bytes(b"a")), true).unwrap(),
         ],
         vec![
-            ImportAssetDependency::new(
-                second_dependency,
-                None,
-                vec!["project://assets/z.bin".to_owned()],
-            )
-            .unwrap(),
+            ImportAssetDependency::new(second_dependency, None, vec!["project://assets/z.bin".to_owned()]).unwrap(),
             ImportAssetDependency::new(
                 first_dependency,
                 Some(hash_bytes(b"object")),

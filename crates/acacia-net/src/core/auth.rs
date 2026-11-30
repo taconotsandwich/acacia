@@ -37,9 +37,7 @@ impl NetworkCredentials {
         if !(MIN_JOIN_TICKET_BYTES..=MAX_JOIN_TICKET_BYTES).contains(&ticket.len()) {
             return Err(NetworkCredentialsError::InvalidJoinTicketLength);
         }
-        Ok(Self {
-            join_ticket: ticket,
-        })
+        Ok(Self { join_ticket: ticket })
     }
 
     pub fn as_join_ticket(&self) -> &[u8] {

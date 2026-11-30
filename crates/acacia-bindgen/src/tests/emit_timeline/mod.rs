@@ -30,11 +30,7 @@ fn emits_three_files() {
     let names: Vec<_> = files.iter().map(|(p, _)| p.as_str()).collect();
     assert_eq!(
         names,
-        vec![
-            "TrackTypeIds.g.cs",
-            "TrackBinders.g.cs",
-            "TimelineValidator.g.cs",
-        ]
+        vec!["TrackTypeIds.g.cs", "TrackBinders.g.cs", "TimelineValidator.g.cs",]
     );
 }
 
@@ -42,11 +38,7 @@ fn emits_three_files() {
 fn track_type_ids_assign_one_based_values_in_declared_order() {
     let api = sample_api();
     let files = emit(&api);
-    let ids = &files
-        .iter()
-        .find(|(p, _)| p == "TrackTypeIds.g.cs")
-        .unwrap()
-        .1;
+    let ids = &files.iter().find(|(p, _)| p == "TrackTypeIds.g.cs").unwrap().1;
     assert!(ids.contains("TransformPosition = 1"));
     assert!(ids.contains("Activation = 2"));
     assert!(!ids.contains(" = 0"));
@@ -117,9 +109,9 @@ fn transform_binder_reads_the_property_it_writes() {
     // A dead entity or a missing component reads as absent instead of throwing.
     assert!(binders.contains("value = default;\n        return false;"));
     assert!(binders.contains("ITimelineCheckpointBinder"));
-    assert!(binders.contains(
-        "CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless"
-    ));
+    assert!(
+        binders.contains("CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless")
+    );
 }
 
 #[test]
@@ -148,18 +140,21 @@ fn transform2d_binders_drive_the_2d_component_through_its_own_value_types() {
     .unwrap();
     let binders = files_by_name(&emit(&api), "TrackBinders.g.cs");
 
-    assert!(binders.contains(
-        "public sealed class Transform2DPositionBinder : ITrackBinder<Vector2>, ITimelineCheckpointBinder"
-    ));
+    assert!(
+        binders.contains(
+            "public sealed class Transform2DPositionBinder : ITrackBinder<Vector2>, ITimelineCheckpointBinder"
+        )
+    );
     assert!(binders.contains("public string PropertyPath => \"Transform2D.LocalPosition\";"));
     assert!(binders.contains("TimelineCurveClip<Vector2>"));
     assert!(binders.contains("ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>"));
     assert!(binders.contains("transform.LocalPosition = value"));
     assert!(binders.contains("public bool TryRead(EntityRef entity, out Vector2 value)"));
 
-    assert!(binders.contains(
-        "public sealed class Transform2DRotationBinder : ITrackBinder<float>, ITimelineCheckpointBinder"
-    ));
+    assert!(
+        binders
+            .contains("public sealed class Transform2DRotationBinder : ITrackBinder<float>, ITimelineCheckpointBinder")
+    );
     assert!(binders.contains("public string PropertyPath => \"Transform2D.LocalRotation\";"));
     assert!(binders.contains("TimelineCurveClip<float>"));
     assert!(binders.contains("transform.LocalRotation = value"));
@@ -177,12 +172,12 @@ fn activation_binder_uses_node_enabled_with_respect_to_active_when_in_clip() {
 #[test]
 fn activation_binder_restores_the_state_its_first_clip_captured() {
     let binders = activation_binders();
-    assert!(binders.contains(
-        "internal ActivationBinder(Func<EntityRef, bool> getEnabled, Action<EntityRef, bool> setEnabled)"
-    ));
     assert!(
-        binders.contains("capture = (_getEnabled(entity), new List<TimelineActivationClip>());")
+        binders.contains(
+            "internal ActivationBinder(Func<EntityRef, bool> getEnabled, Action<EntityRef, bool> setEnabled)"
+        )
     );
+    assert!(binders.contains("capture = (_getEnabled(entity), new List<TimelineActivationClip>());"));
     assert!(binders.contains("_setEnabled(entity, capture.Enabled);"));
     // An exit restores what the first enter found instead of inverting the clip's own state.
     assert!(!binders.contains("= !activate"));
@@ -213,16 +208,9 @@ fn register_entry_calls_register_for_every_track_type() {
     assert!(binders.contains(
         "TimelineRegistry.Register<TransformPositionBinder>(BuiltinTrackTypeId.TransformPosition.AsHandle())"
     ));
-    assert!(binders.contains(
-        "TimelineRegistry.Register<ActivationBinder>(BuiltinTrackTypeId.Activation.AsHandle())"
-    ));
+    assert!(binders.contains("TimelineRegistry.Register<ActivationBinder>(BuiltinTrackTypeId.Activation.AsHandle())"));
 }
 
 fn files_by_name(files: &[(String, String)], name: &str) -> String {
-    files
-        .iter()
-        .find(|(p, _)| p == name)
-        .expect("expected file")
-        .1
-        .clone()
+    files.iter().find(|(p, _)| p == name).expect("expected file").1.clone()
 }

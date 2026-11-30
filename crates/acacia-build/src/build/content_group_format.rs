@@ -144,44 +144,25 @@ pub(super) fn write_staged_group(
     output_dir: &Path,
     asset_labels: &HashMap<String, Vec<AssetId>>,
 ) -> Result<(Vec<GroupDescriptor>, Vec<CatalogEntry>), CliError> {
-    let (stored, compressible): (Vec<GroupAsset>, Vec<GroupAsset>) =
-        if staged.compression == Compression::None {
-            (Vec::new(), staged.assets)
-        } else {
-            staged
-                .assets
-                .into_iter()
-                .partition(|asset| is_stored_type(&asset.type_name))
-        };
+    let (stored, compressible): (Vec<GroupAsset>, Vec<GroupAsset>) = if staged.compression == Compression::None {
+        (Vec::new(), staged.assets)
+    } else {
+        staged
+            .assets
+            .into_iter()
+            .partition(|asset| is_stored_type(&asset.type_name))
+    };
 
     let mut groups = Vec::new();
     let mut entries = Vec::new();
     for (id, name, compression, assets) in [
-        (
-            staged.id,
-            staged.name.to_string(),
-            staged.compression,
-            compressible,
-        ),
-        (
-            stored_id,
-            stored_group_name(staged.name),
-            Compression::None,
-            stored,
-        ),
+        (staged.id, staged.name.to_string(), staged.compression, compressible),
+        (stored_id, stored_group_name(staged.name), Compression::None, stored),
     ] {
         if assets.is_empty() {
             continue;
         }
-        let (file, written) = write_group_file(
-            id,
-            &name,
-            compression,
-            zstd_level,
-            &assets,
-            output_dir,
-            asset_labels,
-        )?;
+        let (file, written) = write_group_file(id, &name, compression, zstd_level, &assets, output_dir, asset_labels)?;
         groups.push(GroupDescriptor {
             id,
             file: format!("groups/{file}"),
@@ -189,10 +170,7 @@ pub(super) fn write_staged_group(
             always_loaded: staged.always_loaded,
         });
         entries.extend(written);
-        eprintln!(
-            "  group '{name}': {} assets, compression={compression:?}",
-            assets.len(),
-        );
+        eprintln!("  group '{name}': {} assets, compression={compression:?}", assets.len(),);
     }
     Ok((groups, entries))
 }

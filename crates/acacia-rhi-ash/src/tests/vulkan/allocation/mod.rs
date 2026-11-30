@@ -4,10 +4,10 @@ use std::{
 };
 
 use acacia_rhi::{
-    BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, Extent3d,
-    FrameOperation, GraphicsFeatures, MemoryIntent, ObjectHandle, OrderedSubmission, PollMode,
-    RhiDevice, SubmissionId, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
-    TextureViewDescriptor, TransferCommand, TransferPacket,
+    BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, Extent3d, FrameOperation,
+    GraphicsFeatures, MemoryIntent, ObjectHandle, OrderedSubmission, PollMode, RhiDevice, SubmissionId,
+    TextureDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureViewDescriptor, TransferCommand,
+    TransferPacket,
 };
 use ash::vk;
 
@@ -24,44 +24,32 @@ fn only_normalized_allocation_oom_probes_for_loss() {
         allocation_result("allocate", Ok(7), || panic!("success must not wait")).unwrap(),
         7
     );
-    let error =
-        allocation_result::<()>("allocate", Err(vk::Result::ERROR_MEMORY_MAP_FAILED), || {
-            panic!("unrelated failures must not wait")
-        })
-        .unwrap_err();
+    let error = allocation_result::<()>("allocate", Err(vk::Result::ERROR_MEMORY_MAP_FAILED), || {
+        panic!("unrelated failures must not wait")
+    })
+    .unwrap_err();
     assert!(matches!(error, acacia_rhi::RhiError::Backend { .. }));
     for probe in [
         Ok(()),
         Err(vk::Result::ERROR_OUT_OF_HOST_MEMORY),
         Err(vk::Result::ERROR_UNKNOWN),
     ] {
-        let error = allocation_result::<()>(
-            "allocate",
-            Err(vk::Result::ERROR_OUT_OF_DEVICE_MEMORY),
-            || probe,
-        )
-        .unwrap_err();
+        let error =
+            allocation_result::<()>("allocate", Err(vk::Result::ERROR_OUT_OF_DEVICE_MEMORY), || probe).unwrap_err();
         let acacia_rhi::RhiError::ResourceExhausted { reason } = error else {
             panic!("original OOM survives");
         };
-        assert_eq!(
-            reason,
-            format!("allocate: {}", vk::Result::ERROR_OUT_OF_DEVICE_MEMORY)
-        );
+        assert_eq!(reason, format!("allocate: {}", vk::Result::ERROR_OUT_OF_DEVICE_MEMORY));
     }
 }
 
 #[test]
 fn confirmed_device_loss_prevents_transient_retry() {
     let mut probes = 0;
-    let error = allocation_result::<()>(
-        "allocate",
-        Err(vk::Result::ERROR_OUT_OF_DEVICE_MEMORY),
-        || {
-            probes += 1;
-            Err(vk::Result::ERROR_DEVICE_LOST)
-        },
-    )
+    let error = allocation_result::<()>("allocate", Err(vk::Result::ERROR_OUT_OF_DEVICE_MEMORY), || {
+        probes += 1;
+        Err(vk::Result::ERROR_DEVICE_LOST)
+    })
     .unwrap_err();
     assert_eq!(probes, 1);
     assert!(matches!(error, acacia_rhi::RhiError::DeviceLost { .. }));
@@ -98,8 +86,7 @@ fn vma_receives_only_the_policy_selected_type_and_no_automatic_usage() {
         (MemoryIntent::CpuWriteOften, 2),
         (MemoryIntent::CpuReadback, 2),
     ] {
-        let info =
-            allocation_info(&properties, requirements, intent, Resource::Buffer, false).unwrap();
+        let info = allocation_info(&properties, requirements, intent, Resource::Buffer, false).unwrap();
         assert!(matches!(info.usage, vk_mem::MemoryUsage::Unknown));
         assert_eq!(info.memory_type_bits, buffer_bits);
         assert!(info.required_flags.is_empty());
@@ -109,14 +96,7 @@ fn vma_receives_only_the_policy_selected_type_and_no_automatic_usage() {
             buffer_bits == 2,
             "{intent:?}"
         );
-        let mapped = allocation_info(
-            &properties,
-            requirements,
-            intent,
-            Resource::MappedBuffer,
-            false,
-        )
-        .unwrap();
+        let mapped = allocation_info(&properties, requirements, intent, Resource::MappedBuffer, false).unwrap();
         assert_eq!(mapped.memory_type_bits, 2);
         assert_eq!(mapped.required_flags, vk::MemoryPropertyFlags::HOST_VISIBLE);
         assert!(mapped.flags.contains(vk_mem::AllocationCreateFlags::MAPPED));
@@ -125,11 +105,7 @@ fn vma_receives_only_the_policy_selected_type_and_no_automatic_usage() {
 
 /// Allocates on the mapped-VRAM layout, failing the first `full` attempts with
 /// `error`, and returns the result with the memory types tried in order.
-fn allocate_with_full_heaps(
-    resource: Resource,
-    full: usize,
-    error: vk::Result,
-) -> (Result<u32, vk::Result>, Vec<u32>) {
+fn allocate_with_full_heaps(resource: Resource, full: usize, error: vk::Result) -> (Result<u32, vk::Result>, Vec<u32>) {
     let properties = whole_vram_mapped().properties;
     let requirements = vk::MemoryRequirements {
         size: 256,
@@ -146,11 +122,7 @@ fn allocate_with_full_heaps(
         |info| {
             let index = info.memory_type_bits.trailing_zeros();
             tried.push(index);
-            if tried.len() > full {
-                Ok(index)
-            } else {
-                Err(error)
-            }
+            if tried.len() > full { Ok(index) } else { Err(error) }
         },
     )
     .unwrap();
@@ -159,19 +131,15 @@ fn allocate_with_full_heaps(
 
 #[test]
 fn a_full_heap_moves_the_allocation_to_the_next_acceptable_type() {
-    let (result, tried) =
-        allocate_with_full_heaps(Resource::Buffer, 2, vk::Result::ERROR_OUT_OF_DEVICE_MEMORY);
+    let (result, tried) = allocate_with_full_heaps(Resource::Buffer, 2, vk::Result::ERROR_OUT_OF_DEVICE_MEMORY);
     assert_eq!(result, Ok(3));
     assert_eq!(tried, [0, 1, 3]);
 }
 
 #[test]
 fn allocation_reports_exhaustion_only_after_every_acceptable_type() {
-    let (result, tried) = allocate_with_full_heaps(
-        Resource::Buffer,
-        usize::MAX,
-        vk::Result::ERROR_OUT_OF_DEVICE_MEMORY,
-    );
+    let (result, tried) =
+        allocate_with_full_heaps(Resource::Buffer, usize::MAX, vk::Result::ERROR_OUT_OF_DEVICE_MEMORY);
     assert_eq!(result, Err(vk::Result::ERROR_OUT_OF_DEVICE_MEMORY));
     assert_eq!(tried, [0, 1, 3, 4, 2, 5, 6]);
 
@@ -187,8 +155,7 @@ fn allocation_reports_exhaustion_only_after_every_acceptable_type() {
 
 #[test]
 fn only_exhaustion_moves_allocation_to_another_type() {
-    let (result, tried) =
-        allocate_with_full_heaps(Resource::Buffer, 1, vk::Result::ERROR_OUT_OF_HOST_MEMORY);
+    let (result, tried) = allocate_with_full_heaps(Resource::Buffer, 1, vk::Result::ERROR_OUT_OF_HOST_MEMORY);
     assert_eq!(result, Err(vk::Result::ERROR_OUT_OF_HOST_MEMORY));
     assert_eq!(tried, [0]);
 }
@@ -224,8 +191,7 @@ fn live_allocations_map_only_when_their_memory_type_is_host_visible() {
             .unwrap();
         let native = Arc::clone(lock(&device.buffers).get(handle).unwrap());
         let allocation = native.allocation.as_ref().unwrap();
-        let placed = device.owner.memory_properties().memory_types_as_slice()
-            [allocation.info().memory_type as usize]
+        let placed = device.owner.memory_properties().memory_types_as_slice()[allocation.info().memory_type as usize]
             .property_flags;
         assert_eq!(allocation.memory_flags(), placed, "{memory:?}");
         let host_visible = placed.contains(vk::MemoryPropertyFlags::HOST_VISIBLE);
@@ -491,14 +457,7 @@ fn live_texture_views_and_device_shutdown_preserve_allocation_ownership() {
     let buffers = [buffer(&device, 512)];
     device.submit(writes(&buffers)).unwrap();
     drop(device);
-    assert_eq!(
-        weak.upgrade()
-            .unwrap()
-            .memory_statistics()
-            .unwrap()
-            .allocations,
-        1
-    );
+    assert_eq!(weak.upgrade().unwrap().memory_statistics().unwrap().allocations, 1);
     drop(retained);
     assert!(weak.upgrade().is_none());
 }

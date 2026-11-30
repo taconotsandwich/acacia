@@ -29,9 +29,7 @@ impl FrameExecution {
 
     pub(crate) const fn includes(self, phase: Phase) -> bool {
         match phase {
-            Phase::EarlyUpdate | Phase::FixedUpdate | Phase::Update | Phase::LateUpdate => {
-                self.updates()
-            }
+            Phase::EarlyUpdate | Phase::FixedUpdate | Phase::Update | Phase::LateUpdate => self.updates(),
             Phase::PreRender | Phase::Render | Phase::PostRender => self.renders(),
         }
     }

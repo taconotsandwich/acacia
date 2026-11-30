@@ -92,11 +92,7 @@ pub extern "C" fn acacia_screen_capture_size(
 /// `out_ptr` points to `buf_len` writable bytes, or `buf_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_screen_capture_get_data(
-    handle: u64,
-    out_ptr: *mut u8,
-    buf_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_screen_capture_get_data(handle: u64, out_ptr: *mut u8, buf_len: i32) -> StatusCode {
     // SAFETY: C# passes `out_ptr` as `buf_len` writable bytes.
     let out = match unsafe { out_slice(out_ptr, buf_len) } {
         Ok(out) => out,
@@ -150,9 +146,7 @@ fn world_status(status: Option<StatusCode>) -> StatusCode {
 }
 
 fn missing_render_core() -> StatusCode {
-    set_last_error(
-        "screen capture requires the ScreenCaptureRequests and ReadbackRegistry resources",
-    );
+    set_last_error("screen capture requires the ScreenCaptureRequests and ReadbackRegistry resources");
     StatusCode::InternalError
 }
 

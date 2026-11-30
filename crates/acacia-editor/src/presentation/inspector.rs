@@ -30,8 +30,8 @@ impl FieldFeedback {
 use super::assets::{asset_kind_icon, asset_object_label};
 use super::options::entity_label;
 use crate::state::{
-    AssetEntry, EditorPanelSnapshot, FieldHints, InspectorField, InspectorSection, Node,
-    SectionKind, foldout_key, is_transform_group,
+    AssetEntry, EditorPanelSnapshot, FieldHints, InspectorField, InspectorSection, Node, SectionKind, foldout_key,
+    is_transform_group,
 };
 use crate::theme::Rgba8;
 use std::collections::HashSet;
@@ -96,10 +96,7 @@ pub fn is_internal_node_section(section: &InspectorSection) -> bool {
         && section.fields.iter().all(is_internal_node_field)
 }
 
-pub fn inspector_section_rows(
-    section: &InspectorSection,
-    options: &InspectorOptions<'_>,
-) -> Vec<InspectorRow> {
+pub fn inspector_section_rows(section: &InspectorSection, options: &InspectorOptions<'_>) -> Vec<InspectorRow> {
     inspector_section_rows_for_mode(section, options, false)
 }
 
@@ -240,10 +237,7 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
         && field.group != "Asset"
         && !field.field_key.starts_with('/')
         && !field.value.is_empty()
-        && let Some(index) = options
-            .assets
-            .iter()
-            .position(|asset| asset.id == field.value)
+        && let Some(index) = options.assets.iter().position(|asset| asset.id == field.value)
     {
         raw_value = String::from(field.value.as_str());
         value = asset_object_label(&options.assets[index]);
@@ -388,10 +382,7 @@ pub fn section_header_row(section: &InspectorSection) -> InspectorRow {
 /// Whether a collapsed foldout of `section` holds what sits in the foldouts
 /// `path`: one of them, or one they sit in.
 fn folded_within(section: &InspectorSection, path: &[String]) -> bool {
-    section
-        .collapsed_foldouts
-        .iter()
-        .any(|folded| path.starts_with(folded))
+    section.collapsed_foldouts.iter().any(|folded| path.starts_with(folded))
 }
 
 /// Build the pseudo-row that heads `section`'s `Group` foldout at `path`, its
@@ -403,10 +394,7 @@ fn foldout_header_row(section: &InspectorSection, path: &[String]) -> InspectorR
     row.field_key = foldout_key(&section.fold_key, path);
     row.component.clone_from(&section.component);
     row.script = matches!(section.kind, SectionKind::Script);
-    row.collapsed = section
-        .collapsed_foldouts
-        .iter()
-        .any(|folded| folded == path);
+    row.collapsed = section.collapsed_foldouts.iter().any(|folded| folded == path);
     row.hints.foldout = path.to_vec();
     row
 }

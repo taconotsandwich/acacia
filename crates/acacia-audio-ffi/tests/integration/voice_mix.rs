@@ -96,8 +96,7 @@ fn voice_matrix_ffi_owns_start_and_update_data_and_rolls_back_full_queues() {
         // SAFETY: as above; the update copied the gains before this write.
         unsafe { std::slice::from_raw_parts_mut(gains_ptr, 2) }.fill(17.0);
         let AudioCommand::SetVoiceMixMatrix {
-            matrix: Some(updated),
-            ..
+            matrix: Some(updated), ..
         } = rx.recv().unwrap()
         else {
             panic!("matrix update");
@@ -128,10 +127,7 @@ fn voice_matrix_ffi_rejects_bad_descriptors_and_stale_read_capacities() {
                 gains: std::ptr::null(),
                 ..value
             },
-            FfiAudioMixMatrix {
-                gain_count: 1,
-                ..value
-            },
+            FfiAudioMixMatrix { gain_count: 1, ..value },
             FfiAudioMixMatrix {
                 input_channels: 2,
                 output_channels: 1,
@@ -149,8 +145,7 @@ fn voice_matrix_ffi_rejects_bad_descriptors_and_stale_read_capacities() {
         assert_eq!(gains(voice, &mut copied[..1]), StatusCode::InvalidArgument);
         assert_eq!(copied, [7.0; 2]);
         // SAFETY: a null gain array is reported before anything is written.
-        let status =
-            unsafe { acacia_audio_voice_get_mix_matrix_gains(voice, std::ptr::null_mut(), 2) };
+        let status = unsafe { acacia_audio_voice_get_mix_matrix_gains(voice, std::ptr::null_mut(), 2) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "gains: null pointer with length 2");
         assert_eq!(

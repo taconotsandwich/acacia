@@ -22,9 +22,7 @@ fn replacement_formats_convert_without_allocation_or_callback_size_dependence() 
             channels: 2,
         };
         let input: Vec<_> = (0..4096)
-            .flat_map(|frame| {
-                std::iter::repeat_n((frame as f32 * 0.03).sin() * 0.25, usize::from(channels))
-            })
+            .flat_map(|frame| std::iter::repeat_n((frame as f32 * 0.03).sin() * 0.25, usize::from(channels)))
             .collect();
         let mut whole = CaptureAdapter::new(source, destination, None, None).unwrap();
         let mut expected = Vec::with_capacity(32_768);
@@ -52,10 +50,7 @@ fn replacement_formats_convert_without_allocation_or_callback_size_dependence() 
         assert!(actual.len() / 2 > (3800_u64 * 48_000 / u64::from(rate)) as usize);
         for (frame, nanos) in stamps {
             let expected = 1_000_000_000 + frame as u64 * 1_000_000_000 / 48_000;
-            assert!(
-                nanos.abs_diff(expected) <= 2,
-                "rate {rate}: {frame} {nanos} {expected}"
-            );
+            assert!(nanos.abs_diff(expected) <= 2, "rate {rate}: {frame} {nanos} {expected}");
         }
     }
 }
@@ -100,8 +95,7 @@ fn overlapping_host_blocks_keep_delivered_frame_timestamps_monotonic() {
             None,
         )
         .unwrap();
-        let mut continuous =
-            CaptureAdapter::new(adapter.source, adapter.destination, None, None).unwrap();
+        let mut continuous = CaptureAdapter::new(adapter.source, adapter.destination, None, None).unwrap();
         let mut expected_frames = 0;
         continuous.push(&[0.25; 2048], timestamp(0, rate), |samples, _| {
             expected_frames += samples.len();
@@ -115,23 +109,18 @@ fn overlapping_host_blocks_keep_delivered_frame_timestamps_monotonic() {
             // route increases capture latency. Frame times within each block
             // still advance, including partial reads of resampled blocks.
             for (callback, source_frame) in [0, 0, 1024, 1536].into_iter().enumerate() {
-                adapter.push(
-                    &[0.25; 512],
-                    timestamp(source_frame, rate),
-                    |samples, time| {
-                        assert!(
-                            time.host_time_nanos >= end,
-                            "rate={rate}, callback={callback}, start={}, preceding_end={end}",
-                            time.host_time_nanos
-                        );
-                        assert!(samples.iter().all(|sample| (*sample - 0.25).abs() < 1e-5));
-                        end = time.host_time_nanos + samples.len() as u64 * 1_000_000_000 / 48_000;
-                        frames += samples.len();
-                        corrected |=
-                            callback == 1 && time.source == AudioTimestampSource::Estimated;
-                        recovered |= callback == 3 && time.source == AudioTimestampSource::Host;
-                    },
-                );
+                adapter.push(&[0.25; 512], timestamp(source_frame, rate), |samples, time| {
+                    assert!(
+                        time.host_time_nanos >= end,
+                        "rate={rate}, callback={callback}, start={}, preceding_end={end}",
+                        time.host_time_nanos
+                    );
+                    assert!(samples.iter().all(|sample| (*sample - 0.25).abs() < 1e-5));
+                    end = time.host_time_nanos + samples.len() as u64 * 1_000_000_000 / 48_000;
+                    frames += samples.len();
+                    corrected |= callback == 1 && time.source == AudioTimestampSource::Estimated;
+                    recovered |= callback == 3 && time.source == AudioTimestampSource::Host;
+                });
             }
         });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
@@ -166,9 +155,7 @@ fn wide_replacement_capture_preserves_channels_without_callback_allocation() {
             let width = usize::from(channels);
             let input: Vec<_> = (0..2048)
                 .flat_map(|frame| {
-                    (0..width).map(move |channel| {
-                        (frame as f32 * (channel + 1) as f32 * 0.001).sin() * 0.25
-                    })
+                    (0..width).map(move |channel| (frame as f32 * (channel + 1) as f32 * 0.001).sin() * 0.25)
                 })
                 .collect();
             let mut whole = CaptureAdapter::new(source, destination, None, None).unwrap();
@@ -206,11 +193,7 @@ fn wide_replacement_capture_preserves_channels_without_callback_allocation() {
                 assert!((a - b).abs() < 1e-5);
             }
             for channel in 0..width {
-                assert!(
-                    actual
-                        .chunks_exact(width)
-                        .any(|frame| frame[channel].abs() > 0.1)
-                );
+                assert!(actual.chunks_exact(width).any(|frame| frame[channel].abs() > 0.1));
             }
             for (frame, nanos) in stamps {
                 assert!(nanos.abs_diff(1_000_000_000 + frame as u64 * 1_000_000_000 / 48_000) <= 2);
@@ -235,17 +218,16 @@ fn device_capture_conversion_admits_storage_before_allocating() {
             channels: 2,
         };
         let mut bytes = 0;
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                match CaptureAdapter::new(source, destination, None, Some(&memory)) {
-                    Err(acacia_audio_core::AudioError::MemoryBudget {
-                        category: Some(acacia_audio_core::AudioMemoryCategory::Streams),
-                        requested,
-                        available: 0,
-                    }) => bytes = requested,
-                    _ => panic!("capture adapter did not preserve its admission failure"),
-                }
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            match CaptureAdapter::new(source, destination, None, Some(&memory)) {
+                Err(acacia_audio_core::AudioError::MemoryBudget {
+                    category: Some(acacia_audio_core::AudioMemoryCategory::Streams),
+                    requested,
+                    available: 0,
+                }) => bytes = requested,
+                _ => panic!("capture adapter did not preserve its admission failure"),
+            }
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert!(bytes > 0);
         memory
@@ -320,31 +302,16 @@ fn selecting_a_device_channel_preserves_samples_timestamps_and_callback_bounds()
             sample_rate: 48_000,
             channels: 1,
         };
-        let mono: Vec<_> = (0..4096)
-            .map(|frame| (frame as f32 * 0.03).sin() * 0.25)
-            .collect();
-        let device: Vec<_> = mono
-            .iter()
-            .flat_map(|sample| [1.0, -1.0, *sample, -*sample])
-            .collect();
+        let mono: Vec<_> = (0..4096).map(|frame| (frame as f32 * 0.03).sin() * 0.25).collect();
+        let device: Vec<_> = mono.iter().flat_map(|sample| [1.0, -1.0, *sample, -*sample]).collect();
         let mut selected = CaptureAdapter::new(source, destination, Some(2), None).unwrap();
-        let mut reference = CaptureAdapter::new(
-            AudioPcmFormat {
-                channels: 1,
-                ..source
-            },
-            destination,
-            None,
-            None,
-        )
-        .unwrap();
+        let mut reference =
+            CaptureAdapter::new(AudioPcmFormat { channels: 1, ..source }, destination, None, None).unwrap();
         let mut expected = Vec::with_capacity(8192);
         let mut actual = Vec::with_capacity(8192);
         let mut stamps = Vec::with_capacity(8192);
         let operations = measure_memory_operations(|| {
-            reference.push(&mono, timestamp(0, rate), |block, _| {
-                expected.extend_from_slice(block)
-            });
+            reference.push(&mono, timestamp(0, rate), |block, _| expected.extend_from_slice(block));
             for (index, block) in device.chunks(37 * 4).enumerate() {
                 selected.push(block, timestamp(index * 37, rate), |block, time| {
                     stamps.push((actual.len(), time.host_time_nanos));
@@ -354,27 +321,11 @@ fn selecting_a_device_channel_preserves_samples_timestamps_and_callback_bounds()
         });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(actual.len(), expected.len());
-        assert!(
-            actual
-                .iter()
-                .zip(expected)
-                .all(|(a, b)| (a - b).abs() < 1e-5)
-        );
+        assert!(actual.iter().zip(expected).all(|(a, b)| (a - b).abs() < 1e-5));
         for (frame, time) in stamps {
             assert!(time.abs_diff(1_000_000_000 + frame as u64 * 1_000_000_000 / 48_000) <= 2);
         }
-        assert!(
-            CaptureAdapter::new(
-                AudioPcmFormat {
-                    channels: 2,
-                    ..source
-                },
-                destination,
-                Some(2),
-                None
-            )
-            .is_err()
-        );
+        assert!(CaptureAdapter::new(AudioPcmFormat { channels: 2, ..source }, destination, Some(2), None).is_err());
         selected.reset();
         let mut samples = 0;
         selected.push(

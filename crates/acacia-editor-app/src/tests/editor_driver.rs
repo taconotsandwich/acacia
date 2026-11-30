@@ -11,16 +11,13 @@ use acacia_loader::{
 use acacia_runtime::NativeScriptHost;
 use acacia_script_fields::PendingScriptFields;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardResult, WindowCommand,
-    WindowCommands, WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowMenus,
-    WindowState, Windows,
+    PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands, WindowEvent,
+    WindowEventKind, WindowId, WindowInputFrames, WindowMenus, WindowState, Windows,
 };
 use {
     acacia_ui::UiPlugin,
     acacia_ui_core::CompiledUiDocumentLoader,
-    acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore,
-    },
+    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore},
 };
 
 /// The most frames one wake of the editor may run. An editor that draws on
@@ -115,11 +112,7 @@ pub fn host_frame_after(app: &mut App, seconds: f32) -> Vec<WindowCommand> {
 pub fn wait(app: &mut App, seconds: f32) {
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
     host_frame_after(app, seconds);
-    if app
-        .world
-        .resource::<FrameDemand>()
-        .has_untimed_update_work()
-    {
+    if app.world.resource::<FrameDemand>().has_untimed_update_work() {
         run_until_idle(app);
     }
 }
@@ -156,9 +149,7 @@ fn apply_window_command(app: &mut App, command: &WindowCommand) {
         WindowCommand::SetCursorVisible { id, visible } => {
             update_window(app, *id, |state| state.cursor_visible = *visible)
         }
-        WindowCommand::SetCursorGrab { id, mode } => {
-            update_window(app, *id, |state| state.cursor_grab = *mode)
-        }
+        WindowCommand::SetCursorGrab { id, mode } => update_window(app, *id, |state| state.cursor_grab = *mode),
         WindowCommand::SetCursorIcon { id, .. } | WindowCommand::SetCursorImage { id, .. } => {
             update_window(app, *id, |state| state.record_pointer_command(command))
         }
@@ -168,17 +159,14 @@ fn apply_window_command(app: &mut App, command: &WindowCommand) {
         WindowCommand::SetImeCandidateArea { id, area } => {
             update_window(app, *id, |state| state.ime_candidate_area = *area)
         }
-        WindowCommand::ReadClipboardText { id, request }
-        | WindowCommand::WriteClipboardText { id, request, .. } => {
-            app.world
-                .resource_mut::<WindowInputFrames>()
-                .ingest(&WindowEvent {
-                    id: *id,
-                    kind: WindowEventKind::Clipboard(WindowClipboardResult {
-                        request: *request,
-                        outcome: WindowClipboardOutcome::Unavailable,
-                    }),
-                });
+        WindowCommand::ReadClipboardText { id, request } | WindowCommand::WriteClipboardText { id, request, .. } => {
+            app.world.resource_mut::<WindowInputFrames>().ingest(&WindowEvent {
+                id: *id,
+                kind: WindowEventKind::Clipboard(WindowClipboardResult {
+                    request: *request,
+                    outcome: WindowClipboardOutcome::Unavailable,
+                }),
+            });
             app.world.resource::<FrameDemand>().request_frame();
         }
         other => panic!("the editor queued {other:?}, which a headless window cannot carry out"),
@@ -207,8 +195,7 @@ fn published_documents(app: &App) -> Option<(Vec<acacia_ui_script::UiDocumentSna
 fn unread_actions(app: &App) -> bool {
     let (Some(stream), Some(cursor)) = (
         app.world.get_resource::<acacia_ui_mount::UiActionStream>(),
-        app.world
-            .get_resource::<acacia_ui_script::UiScriptActionCursor>(),
+        app.world.get_resource::<acacia_ui_script::UiScriptActionCursor>(),
     ) else {
         return false;
     };
@@ -222,10 +209,7 @@ pub fn compiled_document_bytes(markup: &str) -> Vec<u8> {
     );
     let markup = [
         ("editor.css", include_str!("../../assets/ui/editor.css")),
-        (
-            "animation.css",
-            include_str!("../../assets/ui/animation.css"),
-        ),
+        ("animation.css", include_str!("../../assets/ui/animation.css")),
         ("icons.css", include_str!("../../assets/ui/icons.css")),
     ]
     .into_iter()
@@ -242,8 +226,7 @@ pub fn compiled_document_bytes(markup: &str) -> Vec<u8> {
         .find(|entry| entry.is_file())
         .expect("editor UI source in the workspace");
     let source = acacia_ui_compiler::source::resolve_ui_source(&entry, &markup).unwrap();
-    let compiled =
-        acacia_ui_compiler::compile_ui_source(entry.to_str().unwrap(), &source, &manifest).unwrap();
+    let compiled = acacia_ui_compiler::compile_ui_source(entry.to_str().unwrap(), &source, &manifest).unwrap();
     compiled.to_bytes()
 }
 
@@ -265,10 +248,7 @@ pub fn load_document(markup: &str) -> acacia_ui_core::CompiledUiDocument {
 /// The editor document with one visible text changed, so a reload replaces the
 /// mounted document instead of repeating it.
 pub fn edited_document() -> acacia_ui_core::CompiledUiDocument {
-    load_document(
-        &include_str!("../../assets/ui/editor.html")
-            .replace("Drop panels here", "Drop panels there"),
-    )
+    load_document(&include_str!("../../assets/ui/editor.html").replace("Drop panels here", "Drop panels there"))
 }
 
 pub fn fixture() -> (App, SessionThread, acacia_core::Entity) {
@@ -334,8 +314,7 @@ pub fn service_thread(
 /// that loads C# editor code holds the turn until its session thread stops.
 pub fn managed_session_turn() -> std::sync::MutexGuard<'static, ()> {
     static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    TURN.lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    TURN.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 pub fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::Entity) {
@@ -406,13 +385,11 @@ pub fn fixture_with_document(
     app.add_resource(acacia_window::WindowInputFrames::default());
     NativeScriptHost::expose_resource::<acacia_window::WindowInputFrames>(&mut app).unwrap();
     NativeScriptHost::expose_resource::<acacia_window::TextInputClaims>(&mut app).unwrap();
-    NativeScriptHost::expose_resource::<acacia_editor_ui::game_text::GameTextInput>(&mut app)
-        .unwrap();
+    NativeScriptHost::expose_resource::<acacia_editor_ui::game_text::GameTextInput>(&mut app).unwrap();
     app.add_resource(acacia_input::InputResource::new());
     app.add_resource(thread.handle());
     app.add_resource(acacia_editor_ui::authoring::EditorAuthoring::default());
-    NativeScriptHost::expose_resource::<acacia_editor_ui::authoring::EditorAuthoring>(&mut app)
-        .unwrap();
+    NativeScriptHost::expose_resource::<acacia_editor_ui::authoring::EditorAuthoring>(&mut app).unwrap();
     let mut dock = acacia_editor::dock::controller::DockState::new();
     dock.set_area(1280.0, 674.0);
     dock.resolve();
@@ -421,12 +398,7 @@ pub fn fixture_with_document(
         0,
         acacia_editor_ui::dock::DockFrame {
             owner: acacia_editor::dock::controller::DockWindow::Main,
-            leaves: dock
-                .layout()
-                .leaves
-                .iter()
-                .map(|leaf| dock.leaf(leaf))
-                .collect(),
+            leaves: dock.layout().leaves.iter().map(|leaf| dock.leaf(leaf)).collect(),
             splitters: dock.layout().splitters.clone(),
             menu: dock.window_menu_entries(),
             drop_rect: None,
@@ -437,20 +409,15 @@ pub fn fixture_with_document(
     NativeScriptHost::expose_resource::<acacia_editor_ui::dock::EditorDock>(&mut app).unwrap();
     app.add_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());
     app.add_resource(acacia_editor_ui::thumbnails::EditorThumbnails::default());
-    NativeScriptHost::expose_resource::<acacia_editor_ui::thumbnails::EditorThumbnails>(&mut app)
-        .unwrap();
+    NativeScriptHost::expose_resource::<acacia_editor_ui::thumbnails::EditorThumbnails>(&mut app).unwrap();
     app.add_resource(acacia_editor_ui::workflow::EditorWorkflow::default());
     app.add_resource(acacia_editor_ui::platform::EditorPlatform::default());
     app.add_resource(acacia_editor_ui::profiler::EditorProfiler::default());
-    NativeScriptHost::expose_resource::<acacia_editor_ui::platform::EditorPlatform>(&mut app)
-        .unwrap();
-    NativeScriptHost::expose_resource::<acacia_editor_ui::profiler::EditorProfiler>(&mut app)
-        .unwrap();
+    NativeScriptHost::expose_resource::<acacia_editor_ui::platform::EditorPlatform>(&mut app).unwrap();
+    NativeScriptHost::expose_resource::<acacia_editor_ui::profiler::EditorProfiler>(&mut app).unwrap();
     NativeScriptHost::expose_resource::<SessionHandle>(&mut app).unwrap();
-    NativeScriptHost::expose_resource::<acacia_editor_ui::surfaces::EditorSurfaces>(&mut app)
-        .unwrap();
-    NativeScriptHost::expose_resource::<acacia_editor_ui::workflow::EditorWorkflow>(&mut app)
-        .unwrap();
+    NativeScriptHost::expose_resource::<acacia_editor_ui::surfaces::EditorSurfaces>(&mut app).unwrap();
+    NativeScriptHost::expose_resource::<acacia_editor_ui::workflow::EditorWorkflow>(&mut app).unwrap();
     NativeScriptHost::wire(&mut app).unwrap();
     PendingScriptFields::register(&mut app.world);
     let entity = app.world.spawn();
@@ -486,12 +453,8 @@ pub fn fixture_with_document(
     let area = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::presentation_element_rect(
-            &app.world,
-            document,
-            document.element_handle("dock-area").unwrap(),
-        )
-        .unwrap()
+        acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle("dock-area").unwrap())
+            .unwrap()
     };
     dock.set_area(area.width.get(), area.height.get());
     dock.resolve();
@@ -501,12 +464,7 @@ pub fn fixture_with_document(
         .frames
         .get_mut(&0)
         .unwrap();
-    frame.leaves = dock
-        .layout()
-        .leaves
-        .iter()
-        .map(|leaf| dock.leaf(leaf))
-        .collect();
+    frame.leaves = dock.layout().leaves.iter().map(|leaf| dock.leaf(leaf)).collect();
     frame.splitters = dock.layout().splitters.clone();
     run_until_idle(&mut app);
     (app, thread, entity)

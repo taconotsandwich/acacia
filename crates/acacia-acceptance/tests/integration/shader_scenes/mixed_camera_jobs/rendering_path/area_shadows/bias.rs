@@ -9,19 +9,13 @@ pub(super) fn authored_slope(app: &mut acacia_app::App, slope_bias: f32) {
     let gpu = app.world.resource::<GpuDevice>().clone();
     let mut config = app.world.resource::<ShadowConfig>().clone();
     config.slope_bias = slope_bias;
-    let model_layout = app
-        .world
-        .resource::<ShadowDepthPipelineRes>()
-        .model_bg_layout;
+    let model_layout = app.world.resource::<ShadowDepthPipelineRes>().model_bg_layout;
     let shaders = app
         .world
         .resource::<acacia_shader::ShaderVariantCache>()
         .library()
         .clone();
-    let mut buffers = app
-        .world
-        .remove_resource::<acacia_gpu::BufferStore>()
-        .unwrap();
+    let mut buffers = app.world.remove_resource::<acacia_gpu::BufferStore>().unwrap();
     let pipeline = ShadowDepthPipelineRes::new(
         &gpu,
         &shaders,
@@ -31,10 +25,9 @@ pub(super) fn authored_slope(app: &mut acacia_app::App, slope_bias: f32) {
         &config,
     )
     .unwrap();
-    app.world
-        .insert_resource(acacia_light3d::shadow::ShadowUniformBuffer {
-            buffer: pipeline.shadow_uniform_buffer,
-        });
+    app.world.insert_resource(acacia_light3d::shadow::ShadowUniformBuffer {
+        buffer: pipeline.shadow_uniform_buffer,
+    });
     app.world.insert_resource(pipeline);
     app.world.insert_resource(buffers);
     app.world.insert_resource(config);
@@ -52,21 +45,17 @@ fn thin_pixels(
     face_view(&mut app, camera, 12.0);
     let mut receivers = 0;
     app.world
-        .query_each_mut::<(&MeshRenderer3D, &mut GlobalTransform3D), Active, ()>(
-            |(_, transform)| {
-                transform.scale.z = 0.02;
-                transform.position.z = FACE.z - 0.01;
-                receivers += 1;
-            },
-        );
+        .query_each_mut::<(&MeshRenderer3D, &mut GlobalTransform3D), Active, ()>(|(_, transform)| {
+            transform.scale.z = 0.02;
+            transform.position.z = FACE.z - 0.01;
+            receivers += 1;
+        });
     assert_eq!(receivers, 1);
     let config = app.world.resource_mut::<ShadowConfig>();
     config.filter = filter;
     config.depth_bias = 0.0001;
     if layered {
-        app.world
-            .resource_mut::<ShadowDepthPipelineRes>()
-            .spot_pipeline = None;
+        app.world.resource_mut::<ShadowDepthPipelineRes>().spot_pipeline = None;
     }
     area_light(
         &mut app,
@@ -105,10 +94,7 @@ fn area_bias_keeps_thin_oblique_receivers_lit() {
                     for (index, (lit, shadow)) in unshadowed.into_iter().zip(mapped).enumerate() {
                         assert_eq!(lit[3], 255);
                         assert_eq!(shadow[3], 255);
-                        assert!(
-                            lit[1] >= 128,
-                            "unobstructed receiver must draw lit: {lit:?}"
-                        );
+                        assert!(lit[1] >= 128, "unobstructed receiver must draw lit: {lit:?}");
                         assert!(
                             lit.iter().zip(shadow).all(|(a, b)| a.abs_diff(b) <= 4),
                             "thin receiver self-shadow {shape:?} {filter:?} layered={layered} pixel={index}: lit={lit:?}, mapped={shadow:?}"
@@ -162,10 +148,7 @@ fn area_bias_preserves_authored_slope_control() {
     }
     eprintln!("authored area slope controls: {pixels:?}");
     for (slope, rgba) in &pixels {
-        assert_eq!(
-            rgba[3], 255,
-            "authored slope {slope} must draw the receiver: {rgba:?}"
-        );
+        assert_eq!(rgba[3], 255, "authored slope {slope} must draw the receiver: {rgba:?}");
     }
     let zero = pixels[0].1;
     let default = pixels[1].1;
@@ -180,23 +163,14 @@ fn area_bias_preserves_authored_slope_control() {
     );
 }
 
-fn mixed_pixel(
-    gpu: &GpuDevice,
-    extra: Extra,
-    layered: bool,
-    spot: bool,
-    area: bool,
-    blocked: bool,
-) -> [u8; 4] {
+fn mixed_pixel(gpu: &GpuDevice, extra: Extra, layered: bool, spot: bool, area: bool, blocked: bool) -> [u8; 4] {
     let (mut app, target, camera, _) = world_space_app(gpu, 1, white(), extra);
     face_view(&mut app, camera, 12.0);
     let config = app.world.resource_mut::<ShadowConfig>();
     config.filter = ShadowFilter::Pcss;
     config.depth_bias = 0.0001;
     if layered {
-        app.world
-            .resource_mut::<ShadowDepthPipelineRes>()
-            .spot_pipeline = None;
+        app.world.resource_mut::<ShadowDepthPipelineRes>().spot_pipeline = None;
     }
     if spot {
         let entity = app.world.spawn();
@@ -233,10 +207,7 @@ fn mixed_pixel(
                 power: 4000.0,
             },
         );
-        app.world
-            .get_component_mut::<RectLight>(entity)
-            .unwrap()
-            .color = Vec3::Y;
+        app.world.get_component_mut::<RectLight>(entity).unwrap().color = Vec3::Y;
     }
     if blocked {
         shadow_occluder(&mut app, FACE + Vec3::new(-1.0, 0.0, 1.0), 1.0);
@@ -264,15 +235,11 @@ fn mixed_spot_area_windows_preserve_each_light_shadow() {
                 );
                 if blocked {
                     assert!(
-                        lit[0] >= both[0].saturating_add(64)
-                            && lit[1] >= both[1].saturating_add(64),
+                        lit[0] >= both[0].saturating_add(64) && lit[1] >= both[1].saturating_add(64),
                         "both lights retain close shadows: lit={lit:?}, blocked={both:?}"
                     );
                 } else {
-                    assert!(
-                        both[0] >= 128 && both[1] >= 128,
-                        "both lights draw: {both:?}"
-                    );
+                    assert!(both[0] >= 128 && both[1] >= 128, "both lights draw: {both:?}");
                     lit = both;
                 }
             }

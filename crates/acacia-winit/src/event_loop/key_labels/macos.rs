@@ -126,16 +126,10 @@ fn install_selected(queue: &Mutex<WinitInputQueue>) {
 /// source with no Unicode key layout.
 fn source_labels(source: &CFType, keyboard_type: u32) -> Option<KeyLabels> {
     // SAFETY: the source is live, and the property it returns, if any, lives as long as it.
-    let data =
-        unsafe { TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)?.as_ref() };
-    let layout = data
-        .downcast_ref::<CFData>()?
-        .byte_ptr()
-        .cast::<KeyboardLayout>();
+    let data = unsafe { TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)?.as_ref() };
+    let layout = data.downcast_ref::<CFData>()?.byte_ptr().cast::<KeyboardLayout>();
     // SAFETY: the layout data lives as long as the source.
-    Some(labels_from(|code| unsafe {
-        key_text(layout, keyboard_type, code)
-    }))
+    Some(labels_from(|code| unsafe { key_text(layout, keyboard_type, code) }))
 }
 
 /// The text `code` shows under `layout` with no modifier held.
@@ -143,11 +137,7 @@ fn source_labels(source: &CFType, keyboard_type: u32) -> Option<KeyLabels> {
 /// # Safety
 ///
 /// `layout` points at live `uchr` data.
-unsafe fn key_text(
-    layout: *const KeyboardLayout,
-    keyboard_type: u32,
-    code: KeyCode,
-) -> Option<String> {
+unsafe fn key_text(layout: *const KeyboardLayout, keyboard_type: u32, code: KeyCode) -> Option<String> {
     let virtual_key = u16::try_from(code.to_scancode()?).ok()?;
     let mut dead_key_state = 0;
     let mut text = [0u16; 8];

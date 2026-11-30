@@ -26,11 +26,7 @@ fn collect_world_edges_skips_empty_shape() {
 #[test]
 fn collect_world_edges_emits_closed_loop() {
     let mut out = Vec::new();
-    collect_world_edges(
-        &GlobalTransform2D::identity(),
-        &caster_square(1.0),
-        &mut out,
-    );
+    collect_world_edges(&GlobalTransform2D::identity(), &caster_square(1.0), &mut out);
     assert_eq!(out.len(), 4, "square emits 4 closed edges");
     // Final edge wraps back to vertex 0.
     let last = out.last().unwrap();

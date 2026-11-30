@@ -109,8 +109,7 @@ impl AssetLoader for PrefixLoader {
         if self.reject && bytes == b"reject" {
             return Err(AssetError::Deserialize(REVIEWED_REJECTION.to_owned()));
         }
-        let content = std::str::from_utf8(bytes)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        let content = std::str::from_utf8(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
         Ok(Text {
             text: format!("{}:{content}", self.prefix),
         })

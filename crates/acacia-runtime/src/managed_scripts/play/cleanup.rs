@@ -8,11 +8,9 @@ pub(super) fn finish_initialized_managed_setup<T>(
         Ok(Ok(value)) => Ok(value),
         Ok(Err(error)) => match cleanup() {
             Ok(()) => Err(error),
-            Err(cleanup_error) => Err(
-                acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
-                    "{error}; managed play cleanup also failed: {cleanup_error}"
-                )),
-            ),
+            Err(cleanup_error) => Err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(
+                format!("{error}; managed play cleanup also failed: {cleanup_error}"),
+            )),
         },
         Err(payload) => {
             if let Err(error) = cleanup() {
@@ -34,9 +32,7 @@ pub(super) fn finish_terminal_reload_stage<T>(
             clear_snapshot();
             match cleanup() {
                 Ok(()) => Err(error),
-                Err(cleanup_error) => Err(format!(
-                    "{error}; managed play cleanup also failed: {cleanup_error}"
-                )),
+                Err(cleanup_error) => Err(format!("{error}; managed play cleanup also failed: {cleanup_error}")),
             }
         }
         Err(payload) => {
@@ -49,9 +45,7 @@ pub(super) fn finish_terminal_reload_stage<T>(
     }
 }
 
-pub(super) fn clear_serialized_reload_snapshot(
-    callbacks: &acacia_script_cs::hosting::reload::ReloadCallbacks,
-) {
+pub(super) fn clear_serialized_reload_snapshot(callbacks: &acacia_script_cs::hosting::reload::ReloadCallbacks) {
     // SAFETY: `deserialize_all` is `ReloadBridge.DeserializeAll`, resolved by
     // `ReloadCallbacks::resolve` as its exact `(byte*, int) -> int` signature from the runtime of
     // the `&'static` CoreCLR host, which is never unloaded. A null buffer with length 0 hits its

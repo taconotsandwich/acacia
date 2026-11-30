@@ -74,10 +74,7 @@ fn output_abi_validates_values_and_rejects_released_ids() {
     unsafe {
         assert_eq!(acacia_tween_output_release(lease), StatusCode::Ok);
     }
-    assert!(matches!(
-        registry::resolve(id),
-        Err(TweenError::MissingBinding)
-    ));
+    assert!(matches!(registry::resolve(id), Err(TweenError::MissingBinding)));
 }
 
 #[test]

@@ -93,10 +93,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             adapters: &[ScenarioAdapter::ManagedCoreclr],
             capabilities: MANAGED_CAPABILITIES,
             observations: &[
-                text(
-                    "script.type-name",
-                    "AcaciaAcceptance.ManagedRuntime.FieldBoundaryProbe",
-                ),
+                text("script.type-name", "AcaciaAcceptance.ManagedRuntime.FieldBoundaryProbe"),
                 text("script.type-id", "0xff9c537acb73adec"),
                 text("layout.fingerprint", "0xcd4a516f8e521c96"),
                 bytes("layout.blob-size", 8),

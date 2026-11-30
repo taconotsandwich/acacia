@@ -88,11 +88,7 @@ fn invalid_pins_report_the_source_path() {
 fn cargo_bin(root: &Path) -> PathBuf {
     let bin = root.join("bin");
     fs::create_dir_all(&bin).unwrap();
-    fs::write(
-        bin.join(format!("cargo{}", std::env::consts::EXE_SUFFIX)),
-        "",
-    )
-    .unwrap();
+    fs::write(bin.join(format!("cargo{}", std::env::consts::EXE_SUFFIX)), "").unwrap();
     bin
 }
 
@@ -136,9 +132,6 @@ fn path_is_kept_when_it_finds_cargo_or_rustup_has_none() {
     fs::create_dir_all(&empty).unwrap();
     let path = std::env::join_paths([&empty]).unwrap();
     // `CARGO_HOME` wins over the home directory, as it does for Rustup.
-    assert_eq!(
-        path_with_cargo(Some(&path), Some(empty.as_os_str()), Some(&home)),
-        None
-    );
+    assert_eq!(path_with_cargo(Some(&path), Some(empty.as_os_str()), Some(&home)), None);
     assert_eq!(path_with_cargo(Some(&path), None, None), None);
 }

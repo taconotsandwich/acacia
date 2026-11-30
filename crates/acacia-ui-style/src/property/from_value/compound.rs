@@ -11,99 +11,55 @@ pub(super) fn resolve<'a>(data: UiPropertyValueData, arena: &'a [u8]) -> Option<
     Some(match data {
         UiPropertyValueData::Angle(angle) => TypedValue::Angle(Angle::from_radians(angle.radians)?),
         UiPropertyValueData::Duration(duration) => TypedValue::Duration(finite(duration.seconds)?),
-        UiPropertyValueData::TrackList(reference) => {
-            TypedValue::Tracks(tracks::resolve(reference, arena)?)
-        }
-        UiPropertyValueData::TransformList(reference) => {
-            TypedValue::Transforms(TransformList::new(
-                list(arena, reference.operations)?
-                    .into_iter()
-                    .map(|op| {
-                        Some(match op.data().ok()? {
-                            UiTransformOpData::Translate(position) => {
-                                TransformOp::Translate(axis(position.x)?, axis(position.y)?)
-                            }
-                            UiTransformOpData::Scale(scale) => {
-                                TransformOp::Scale(finite(scale.x)?, finite(scale.y)?)
-                            }
-                            UiTransformOpData::Rotate(radians) => {
-                                TransformOp::Rotate(Angle::from_radians(radians)?)
-                            }
-                            UiTransformOpData::TranslateZ(distance) => {
-                                TransformOp::TranslateZ(finite(distance)?)
-                            }
-                            UiTransformOpData::Scale3d(scale) => TransformOp::Scale3d(
-                                finite(scale.x)?,
-                                finite(scale.y)?,
-                                finite(scale.z)?,
-                            ),
-                            UiTransformOpData::Rotate3d(rotation) => TransformOp::Rotate3d(
-                                [
-                                    finite(rotation.x)?,
-                                    finite(rotation.y)?,
-                                    finite(rotation.z)?,
-                                ],
-                                Angle::from_radians(rotation.radians)?,
-                            ),
-                            UiTransformOpData::Perspective(distance) => {
-                                TransformOp::Perspective(nonnegative(distance)?)
-                            }
-                            UiTransformOpData::Matrix3d(matrix) => {
-                                let columns = [
-                                    matrix.column0,
-                                    matrix.column1,
-                                    matrix.column2,
-                                    matrix.column3,
-                                ];
-                                let entries: [f32; 16] =
-                                    std::array::from_fn(|index| columns[index / 4][index % 4]);
-                                entries
-                                    .iter()
-                                    .all(|entry| entry.is_finite())
-                                    .then_some(())?;
-                                TransformOp::Matrix3d(entries)
-                            }
-                        })
-                    })
-                    .collect::<Option<_>>()?,
-            ))
-        }
-        UiPropertyValueData::FilterList(reference) => TypedValue::Filters(FilterList::new(
-            list(arena, reference.items)?
+        UiPropertyValueData::TrackList(reference) => TypedValue::Tracks(tracks::resolve(reference, arena)?),
+        UiPropertyValueData::TransformList(reference) => TypedValue::Transforms(TransformList::new(
+            list(arena, reference.operations)?
                 .into_iter()
-                .map(|item| {
-                    Some(match item.data().ok()? {
-                        UiFilterItemData::Blur(radius) => {
-                            FilterOp::Blur(nonnegative(pixels(radius)?)?)
+                .map(|op| {
+                    Some(match op.data().ok()? {
+                        UiTransformOpData::Translate(position) => {
+                            TransformOp::Translate(axis(position.x)?, axis(position.y)?)
                         }
-                        UiFilterItemData::Brightness(value) => {
-                            FilterOp::Brightness(nonnegative(value)?)
+                        UiTransformOpData::Scale(scale) => TransformOp::Scale(finite(scale.x)?, finite(scale.y)?),
+                        UiTransformOpData::Rotate(radians) => TransformOp::Rotate(Angle::from_radians(radians)?),
+                        UiTransformOpData::TranslateZ(distance) => TransformOp::TranslateZ(finite(distance)?),
+                        UiTransformOpData::Scale3d(scale) => {
+                            TransformOp::Scale3d(finite(scale.x)?, finite(scale.y)?, finite(scale.z)?)
                         }
-                        UiFilterItemData::Contrast(value) => {
-                            FilterOp::Contrast(nonnegative(value)?)
-                        }
-                        UiFilterItemData::Grayscale(value) => {
-                            FilterOp::Grayscale(nonnegative(value)?.min(1.0))
-                        }
-                        UiFilterItemData::Opacity(value) => {
-                            FilterOp::Opacity(nonnegative(value)?.min(1.0))
-                        }
-                        UiFilterItemData::Saturate(value) => {
-                            FilterOp::Saturate(nonnegative(value)?)
-                        }
-                        UiFilterItemData::DropShadow(shadow) => {
-                            FilterOp::DropShadow(paint::drop_shadow(shadow)?)
+                        UiTransformOpData::Rotate3d(rotation) => TransformOp::Rotate3d(
+                            [finite(rotation.x)?, finite(rotation.y)?, finite(rotation.z)?],
+                            Angle::from_radians(rotation.radians)?,
+                        ),
+                        UiTransformOpData::Perspective(distance) => TransformOp::Perspective(nonnegative(distance)?),
+                        UiTransformOpData::Matrix3d(matrix) => {
+                            let columns = [matrix.column0, matrix.column1, matrix.column2, matrix.column3];
+                            let entries: [f32; 16] = std::array::from_fn(|index| columns[index / 4][index % 4]);
+                            entries.iter().all(|entry| entry.is_finite()).then_some(())?;
+                            TransformOp::Matrix3d(entries)
                         }
                     })
                 })
                 .collect::<Option<_>>()?,
         )),
-        UiPropertyValueData::TimingFunctionList(reference) => TypedValue::Timings(
-            list(arena, reference)?
+        UiPropertyValueData::FilterList(reference) => TypedValue::Filters(FilterList::new(
+            list(arena, reference.items)?
                 .into_iter()
-                .map(timing)
+                .map(|item| {
+                    Some(match item.data().ok()? {
+                        UiFilterItemData::Blur(radius) => FilterOp::Blur(nonnegative(pixels(radius)?)?),
+                        UiFilterItemData::Brightness(value) => FilterOp::Brightness(nonnegative(value)?),
+                        UiFilterItemData::Contrast(value) => FilterOp::Contrast(nonnegative(value)?),
+                        UiFilterItemData::Grayscale(value) => FilterOp::Grayscale(nonnegative(value)?.min(1.0)),
+                        UiFilterItemData::Opacity(value) => FilterOp::Opacity(nonnegative(value)?.min(1.0)),
+                        UiFilterItemData::Saturate(value) => FilterOp::Saturate(nonnegative(value)?),
+                        UiFilterItemData::DropShadow(shadow) => FilterOp::DropShadow(paint::drop_shadow(shadow)?),
+                    })
+                })
                 .collect::<Option<_>>()?,
-        ),
+        )),
+        UiPropertyValueData::TimingFunctionList(reference) => {
+            TypedValue::Timings(list(arena, reference)?.into_iter().map(timing).collect::<Option<_>>()?)
+        }
         UiPropertyValueData::PropertyIdList(reference) => TypedValue::Properties(
             list(arena, reference)?
                 .into_iter()
@@ -128,9 +84,7 @@ pub(super) fn resolve<'a>(data: UiPropertyValueData, arena: &'a [u8]) -> Option<
                 .map(paint::shadow)
                 .collect::<Option<_>>()?,
         ),
-        UiPropertyValueData::Gradient(gradient) => {
-            TypedValue::Gradient(paint::gradient(gradient, arena)?)
-        }
+        UiPropertyValueData::Gradient(gradient) => TypedValue::Gradient(paint::gradient(gradient, arena)?),
         UiPropertyValueData::ClipPath(clip) => TypedValue::Clip(paint::clip(clip, arena)?),
         _ => return None,
     })
@@ -231,9 +185,7 @@ impl FromStyleValue for TextShadow {
         };
         match shadows.as_slice() {
             [] => Some(Self::None),
-            [shadow]
-                if shadow.blur_radius >= 0.0 && shadow.spread_radius == 0.0 && !shadow.inset =>
-            {
+            [shadow] if shadow.blur_radius >= 0.0 && shadow.spread_radius == 0.0 && !shadow.inset => {
                 Some(Self::Offset {
                     x: shadow.offset_x,
                     y: shadow.offset_y,

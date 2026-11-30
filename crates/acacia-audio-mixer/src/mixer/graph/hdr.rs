@@ -43,13 +43,10 @@ pub struct HdrMeter {
 
 impl HdrMeter {
     fn publish(&self, config: Option<HdrConfig>, reduction_db: f32) {
-        let (threshold_db, ratio) =
-            config.map_or((0.0, 0.0), |config| (config.threshold_db, config.ratio));
-        self.threshold_db
-            .store(threshold_db.to_bits(), Ordering::Relaxed);
+        let (threshold_db, ratio) = config.map_or((0.0, 0.0), |config| (config.threshold_db, config.ratio));
+        self.threshold_db.store(threshold_db.to_bits(), Ordering::Relaxed);
         self.ratio.store(ratio.to_bits(), Ordering::Relaxed);
-        self.reduction_db
-            .store(reduction_db.to_bits(), Ordering::Relaxed);
+        self.reduction_db.store(reduction_db.to_bits(), Ordering::Relaxed);
     }
     pub(crate) fn reset(&self) {
         self.publish(None, 0.0);
@@ -104,9 +101,7 @@ impl Window {
         knots[0] = reduction_gain(start);
         for hop in 0..hop_count(frames) {
             let seconds = (hop_end(hop, frames) - hop * HOP_FRAMES) as f32 / rate as f32;
-            let target = self
-                .config
-                .map_or(0.0, |config| target_reduction(&config, levels[hop]));
+            let target = self.config.map_or(0.0, |config| target_reduction(&config, levels[hop]));
             let next = step(&config, self.reduction_db, target, seconds);
             if next == self.reduction_db {
                 knots[hop + 1] = knots[hop];
@@ -130,8 +125,7 @@ impl Window {
 
 fn target_reduction(config: &HdrConfig, level: f32) -> f32 {
     if level > 0.0 {
-        (20.0 * level.min(f32::MAX).log10() - config.threshold_db).max(0.0)
-            * (1.0 - 1.0 / config.ratio)
+        (20.0 * level.min(f32::MAX).log10() - config.threshold_db).max(0.0) * (1.0 - 1.0 / config.ratio)
     } else {
         0.0
     }
@@ -144,9 +138,7 @@ fn step(config: &HdrConfig, current: f32, target: f32, seconds: f32) -> f32 {
         approach(current, target, seconds, config.attack_seconds)
     } else {
         match config.release_mode {
-            HdrReleaseMode::Exponential => {
-                approach(current, target, seconds, config.release_seconds)
-            }
+            HdrReleaseMode::Exponential => approach(current, target, seconds, config.release_seconds),
             HdrReleaseMode::Linear if config.release_seconds > 0.0 => {
                 (current - LINEAR_RELEASE_DB * seconds / config.release_seconds).max(target)
             }
@@ -173,8 +165,7 @@ fn reduction_gain(reduction_db: f32) -> f32 {
 }
 /// The value a fade reaches `frames` from now, leaving the fade where it is.
 pub(crate) fn fade_after(fade: &FadeState, frames: usize) -> f32 {
-    fade.clone()
-        .advance_frames(u32::try_from(frames).unwrap_or(u32::MAX))
+    fade.clone().advance_frames(u32::try_from(frames).unwrap_or(u32::MAX))
 }
 
 fn hop_count(frames: usize) -> usize {
@@ -201,11 +192,7 @@ pub(super) struct HopTables {
 }
 
 impl HopTables {
-    pub(super) fn new(
-        buses: usize,
-        limits: RenderLimits,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub(super) fn new(buses: usize, limits: RenderLimits, memory: &AudioMemory) -> Result<Self, AudioError> {
         let stride = hop_stride(limits);
         Ok(Self {
             knots: DspBuffer::filled(buses * stride, 1.0, memory)?,
@@ -228,11 +215,7 @@ pub struct HdrWindows {
 }
 
 impl HdrWindows {
-    pub(super) fn new(
-        buses: usize,
-        limits: RenderLimits,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub(super) fn new(buses: usize, limits: RenderLimits, memory: &AudioMemory) -> Result<Self, AudioError> {
         Ok(Self {
             windows: DspBuffer::filled(buses, Window::OFF, memory)?,
             tables: HopTables::new(buses, limits, memory)?,
@@ -278,10 +261,7 @@ impl HdrWindows {
 
     /// Pair the windows with the routes their voices climb.
     pub(crate) fn along<'a>(&'a self, routes: &'a [BusRoute]) -> VoiceWindows<'a> {
-        VoiceWindows {
-            windows: self,
-            routes,
-        }
+        VoiceWindows { windows: self, routes }
     }
 
     pub(crate) fn begin_chunk(&mut self, frames: usize) {
@@ -364,13 +344,8 @@ impl BusGraph {
                 &tables.levels[index * stride..][..stride],
                 &mut tables.knots[index * stride..][..stride],
             );
-            self.buses[index]
-                .meter
-                .hdr
-                .publish(window.config, window.reduction_db);
-            active |= window.config.is_some()
-                || window.reduction_db != 0.0
-                || window.gain != WindowGain::Unity;
+            self.buses[index].meter.hdr.publish(window.config, window.reduction_db);
+            active |= window.config.is_some() || window.reduction_db != 0.0 || window.gain != WindowGain::Unity;
             engaged |= window.gain != WindowGain::Unity;
             let Some(parent) = self.layout.routes[index].parent else {
                 continue;

@@ -3,10 +3,7 @@ use std::process::Command;
 pub(super) fn benchmark_command() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_acacia-bench"));
     for (name, _) in std::env::vars_os() {
-        if name
-            .to_str()
-            .is_some_and(|name| name.starts_with("ACACIA_"))
-        {
+        if name.to_str().is_some_and(|name| name.starts_with("ACACIA_")) {
             command.env_remove(name);
         }
     }

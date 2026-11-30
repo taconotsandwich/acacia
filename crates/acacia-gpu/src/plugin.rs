@@ -38,11 +38,7 @@ impl GpuPlugin {
         if app.world.get_resource::<GpuDevice>().is_some() {
             return Ok(());
         }
-        let gpu = match app
-            .world
-            .get_resource::<GraphicsConfig>()
-            .map(|config| config.clone())
-        {
+        let gpu = match app.world.get_resource::<GraphicsConfig>().map(|config| config.clone()) {
             Some(config) => GpuDevice::new_with_config(&config)?,
             None => GpuDevice::new(None)?,
         };
@@ -75,11 +71,8 @@ impl GpuPlugin {
         app.add_resource(RenderTextureRegistry::new());
         app.add_system(Phase::PreRender, texture_pool_evict_system);
         app.add_system(Phase::PreRender, buffer_pool_evict_system);
-        app.schedule.add_system_to_set(
-            Phase::Render,
-            "FlushFrameUploads",
-            flush_frame_uploads_system,
-        );
+        app.schedule
+            .add_system_to_set(Phase::Render, "FlushFrameUploads", flush_frame_uploads_system);
     }
 }
 
@@ -118,11 +111,8 @@ impl Plugin for GpuComputePlugin {
         if app.world.get_resource::<ReadbackRegistry>().is_none() {
             app.add_resource(ReadbackRegistry::new());
         }
-        app.schedule.add_system_to_set(
-            Phase::PreRender,
-            "ComputeDispatch",
-            compute_dispatch_system,
-        );
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "ComputeDispatch", compute_dispatch_system);
         app.schedule
             .configure_set_order(Phase::PreRender, "ComputeDispatch", "FrustumCull");
     }
@@ -130,8 +120,7 @@ impl Plugin for GpuComputePlugin {
 
 impl Plugin for GpuPlugin {
     fn build(&self, app: &mut App) {
-        Self::try_build(app)
-            .unwrap_or_else(|error| panic!("GPU plugin initialization failed: {error}"));
+        Self::try_build(app).unwrap_or_else(|error| panic!("GPU plugin initialization failed: {error}"));
     }
 }
 
@@ -144,9 +133,7 @@ fn buffer_pool_evict_system(mut pool: ResMut<BufferPool>, mut buffers: ResMut<Bu
 }
 
 fn flush_frame_uploads_system(gpu: Res<GpuDevice>, mut uploads: ResMut<FrameUploadBatch>) {
-    uploads
-        .submit(&gpu)
-        .expect("validated frame buffer uploads");
+    uploads.submit(&gpu).expect("validated frame buffer uploads");
 }
 
 #[cfg(feature = "compute")]

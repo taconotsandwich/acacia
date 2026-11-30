@@ -31,10 +31,7 @@ fn standalone_attachment_saves_its_live_fields_without_the_scripting_plugin() {
     world.assign_id(entity);
     PendingScriptFields::register(&mut world);
     let mut pending = PendingScriptFields::default();
-    pending.insert_authored_fields(
-        FIELD_MAP_SCRIPT_NAME.to_owned(),
-        authored_fields("Count = 29\n"),
-    );
+    pending.insert_authored_fields(FIELD_MAP_SCRIPT_NAME.to_owned(), authored_fields("Count = 29\n"));
     world.add_component(entity, pending);
 
     enter_world(&mut world, |scope| {
@@ -42,10 +39,7 @@ fn standalone_attachment_saves_its_live_fields_without_the_scripting_plugin() {
             register_type_with_metadata(TYPE_ID, FIELD_MAP_SCRIPT_NAME, fingerprint),
             StatusCode::Ok
         );
-        assert_eq!(
-            acacia_script_attach(entity.into(), TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity.into(), TYPE_ID, GC_HANDLE), StatusCode::Ok);
         let saved = scope.with_mut(|world| {
             acacia_node::save_node(
                 world,
@@ -70,40 +64,37 @@ fn attach_with_lifecycle_callbacks_rejects_missing_managed_dispatcher() {
     world.insert_resource(ScriptDispatcher::new());
     world.insert_resource(ManagedScriptStore::new());
     enter_world(&mut world, |scope| {
-        let field_map_entry =
-            acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
-                network_schema_id: 0,
-                type_id: TYPE_ID.0,
-                layout_fingerprint: 0,
-                blob_size: 4,
-                blob_alignment: 4,
-                fields: vec![FieldEntry {
-                    former_names: Vec::new(),
-                    replication: Default::default(),
-                    type_tag: DYNAMIC_TAG_I32,
-                    ecs_offset: 0,
-                    name: "Count".to_owned(),
-                }],
-                dynamic_fields: vec![DynamicFieldEntry {
-                    former_names: Vec::new(),
-                    replication: Default::default(),
-                    kind: DynamicFieldKind::Scalar,
-                    element_tag: 0,
-                    key_tag: 0,
-                    value_tag: DYNAMIC_TAG_STRING,
-                    name: "Label".to_owned(),
-                    element_layout: Vec::new(),
-                    key_layout: Vec::new(),
-                    value_layout: Vec::new(),
-                }],
-                default_blob: 11i32.to_le_bytes().to_vec(),
-                dynamic_defaults: Vec::new(),
-            })
-            .expect("seal missing-dispatch attach field map");
+        let field_map_entry = acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            network_schema_id: 0,
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                former_names: Vec::new(),
+                replication: Default::default(),
+                type_tag: DYNAMIC_TAG_I32,
+                ecs_offset: 0,
+                name: "Count".to_owned(),
+            }],
+            dynamic_fields: vec![DynamicFieldEntry {
+                former_names: Vec::new(),
+                replication: Default::default(),
+                kind: DynamicFieldKind::Scalar,
+                element_tag: 0,
+                key_tag: 0,
+                value_tag: DYNAMIC_TAG_STRING,
+                name: "Label".to_owned(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            }],
+            default_blob: 11i32.to_le_bytes().to_vec(),
+            dynamic_defaults: Vec::new(),
+        })
+        .expect("seal missing-dispatch attach field map");
         let layout_fingerprint = field_map_entry.layout_fingerprint;
-        scope.with_mut(|world| {
-            world.insert_resource(FieldMapResource::from_entries(vec![field_map_entry]))
-        });
+        scope.with_mut(|world| world.insert_resource(FieldMapResource::from_entries(vec![field_map_entry])));
         assert_eq!(
             register_type_with_metadata(TYPE_ID, FIELD_MAP_SCRIPT_NAME, layout_fingerprint),
             StatusCode::Ok
@@ -116,12 +107,9 @@ fn attach_with_lifecycle_callbacks_rejects_missing_managed_dispatcher() {
         pending.insert_authored_fields(FIELD_MAP_SCRIPT_NAME.to_owned(), field_payload.clone());
         scope.with_mut(|world| world.add_component(native_entity, pending));
 
-        let dispatch_revision =
-            scope.with_mut(|world| world.resource::<ScriptTypeMap>().dispatch_revision());
+        let dispatch_revision = scope.with_mut(|world| world.resource::<ScriptTypeMap>().dispatch_revision());
         scope.with_mut(|world| {
-            world.insert_resource(crate::systems::ScriptDispatchIndex::empty(
-                dispatch_revision,
-            ));
+            world.insert_resource(crate::systems::ScriptDispatchIndex::empty(dispatch_revision));
         });
 
         assert_eq!(
@@ -136,11 +124,7 @@ fn attach_with_lifecycle_callbacks_rejects_missing_managed_dispatcher() {
             );
         });
         scope.with_mut(|world| {
-            assert!(
-                world
-                    .resource::<crate::systems::ScriptDispatchIndex>()
-                    .is_empty()
-            );
+            assert!(world.resource::<crate::systems::ScriptDispatchIndex>().is_empty());
         });
         assert_eq!(collect_handles(entity), (StatusCode::Ok, Vec::new()));
         scope.with_mut(|world| {
@@ -186,10 +170,7 @@ fn managed_play_teardown_barrier_rejects_attach_without_partial_storage() {
         assert_eq!(ENABLE_COUNT.with(Cell::get), 0);
 
         scope.with_mut(crate::systems::end_managed_play_teardown);
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         assert_eq!(AWAKE_COUNT.with(Cell::get), 1);
         assert_eq!(ENABLE_COUNT.with(Cell::get), 1);
     })

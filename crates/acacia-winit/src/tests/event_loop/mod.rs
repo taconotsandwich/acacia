@@ -53,11 +53,7 @@ fn winit_input_provider_drains_composition_events_separately() {
     let mut controls = Vec::new();
     let mut text_events = Vec::new();
 
-    provider.poll(
-        &mut controls,
-        &mut text_events,
-        &mut ControlPathInterner::new(),
-    );
+    provider.poll(&mut controls, &mut text_events, &mut ControlPathInterner::new());
 
     assert!(controls.is_empty());
     assert_eq!(
@@ -144,10 +140,7 @@ fn moving_focus_between_two_windows_of_this_application_signals_nothing() {
     let mut cursor = ApplicationSignalCursor::new();
 
     set_window_focus(&mut world, primary, true);
-    assert_eq!(
-        cursor.poll_world(&world),
-        [Some(ApplicationSignal::FocusGained), None]
-    );
+    assert_eq!(cursor.poll_world(&world), [Some(ApplicationSignal::FocusGained), None]);
 
     // Both halves of the move land in one frame, so the cursor samples the
     // aggregate only after it has settled back to focused.
@@ -156,10 +149,7 @@ fn moving_focus_between_two_windows_of_this_application_signals_nothing() {
     assert_eq!(cursor.poll_world(&world), [None, None]);
 
     set_window_focus(&mut world, second, false);
-    assert_eq!(
-        cursor.poll_world(&world),
-        [Some(ApplicationSignal::FocusLost), None]
-    );
+    assert_eq!(cursor.poll_world(&world), [Some(ApplicationSignal::FocusLost), None]);
 }
 
 #[test]
@@ -167,19 +157,13 @@ fn closing_the_last_focused_window_loses_application_focus() {
     let (mut world, _primary, second) = world_with_two_windows();
     let mut cursor = ApplicationSignalCursor::new();
     set_window_focus(&mut world, second, true);
-    assert_eq!(
-        cursor.poll_world(&world),
-        [Some(ApplicationSignal::FocusGained), None]
-    );
+    assert_eq!(cursor.poll_world(&world), [Some(ApplicationSignal::FocusGained), None]);
 
     world.resource_mut::<Windows>().remove(second);
     sync_application_focus(&mut world);
 
     assert!(!application_focused(&world));
-    assert_eq!(
-        cursor.poll_world(&world),
-        [Some(ApplicationSignal::FocusLost), None]
-    );
+    assert_eq!(cursor.poll_world(&world), [Some(ApplicationSignal::FocusLost), None]);
 }
 
 #[test]
@@ -256,9 +240,7 @@ fn app_owner_caches_and_observes_shutdown_failure() {
 
     owner.shutdown();
     owner.shutdown();
-    let first = owner
-        .observe_shutdown_failure()
-        .expect("shutdown should fail");
+    let first = owner.observe_shutdown_failure().expect("shutdown should fail");
     let second = owner
         .observe_shutdown_failure()
         .expect("cached shutdown failure should remain observable");
@@ -289,23 +271,13 @@ fn event_loop_failure_combines_with_shutdown_failure() {
     app.add_shutdown_hook("failing shutdown", |_| Err("shutdown failed".to_owned()));
     let mut owner = AppOwner::new(app);
 
-    let error = finish_event_loop_run(
-        &mut owner,
-        Err(winit::error::EventLoopError::RecreationAttempt),
-    )
-    .expect_err("both operations should fail");
+    let error = finish_event_loop_run(&mut owner, Err(winit::error::EventLoopError::RecreationAttempt))
+        .expect_err("both operations should fail");
 
-    let WinitError::EventLoopAndShutdown {
-        event_loop,
-        shutdown,
-    } = error
-    else {
+    let WinitError::EventLoopAndShutdown { event_loop, shutdown } = error else {
         panic!("expected combined event-loop and shutdown error");
     };
-    assert!(matches!(
-        event_loop,
-        winit::error::EventLoopError::RecreationAttempt
-    ));
+    assert!(matches!(event_loop, winit::error::EventLoopError::RecreationAttempt));
     assert_eq!(shutdown.failures()[0].name(), "failing shutdown");
 }
 
@@ -450,14 +422,8 @@ fn web_canvas_scale_factor_tracks_backing_to_css_rect() {
 
 #[test]
 fn web_canvas_scale_factor_uses_available_axis() {
-    assert_eq!(
-        canvas_scale_factor_from_extents(Some(640.0), None, 960, 720),
-        Some(1.5)
-    );
-    assert_eq!(
-        canvas_scale_factor_from_extents(None, Some(480.0), 960, 720),
-        Some(1.5)
-    );
+    assert_eq!(canvas_scale_factor_from_extents(Some(640.0), None, 960, 720), Some(1.5));
+    assert_eq!(canvas_scale_factor_from_extents(None, Some(480.0), 960, 720), Some(1.5));
 }
 
 #[test]
@@ -500,16 +466,8 @@ fn adding_winit_provider_preserves_existing_gamepad_provider() {
     // `poll` refreshes the aggregated device list across providers.
     let mut events = Vec::new();
     let mut text_events = Vec::new();
-    registry.poll(
-        &mut events,
-        &mut text_events,
-        &mut ControlPathInterner::new(),
-    );
-    let layouts: Vec<&str> = registry
-        .devices()
-        .iter()
-        .map(|d| d.layout.as_ref())
-        .collect();
+    registry.poll(&mut events, &mut text_events, &mut ControlPathInterner::new());
+    let layouts: Vec<&str> = registry.devices().iter().map(|d| d.layout.as_ref()).collect();
     assert!(layouts.contains(&"Gamepad"), "gamepad provider was dropped");
     assert!(layouts.contains(&"Keyboard"));
     assert!(layouts.contains(&"Mouse"));
@@ -523,10 +481,7 @@ fn prepare_app_queues_input_only_for_a_registered_consumer() {
     let (_, input_enabled) = prepare_app(&mut input_app);
 
     assert!(input_enabled);
-    assert_eq!(
-        input_app.world.resource::<PendingInputProviders>().0.len(),
-        1
-    );
+    assert_eq!(input_app.world.resource::<PendingInputProviders>().0.len(), 1);
     assert!(input_app.world.get_resource::<CursorState>().is_some());
 
     let mut window_only_app = App::new();
@@ -534,12 +489,7 @@ fn prepare_app_queues_input_only_for_a_registered_consumer() {
 
     assert!(!input_enabled);
     assert!(queue.lock().expect("input queue lock poisoned").is_empty());
-    assert!(
-        window_only_app
-            .world
-            .get_resource::<CursorState>()
-            .is_some()
-    );
+    assert!(window_only_app.world.get_resource::<CursorState>().is_some());
 }
 
 #[test]
@@ -574,10 +524,7 @@ fn a_touch_contact_is_its_own_window_pointer() {
     );
 
     // A move only relocates the contact; the press it already reported stands.
-    assert_eq!(
-        touch_window_events(1, TouchKind::Moved, [13.0, 35.0], None).len(),
-        1
-    );
+    assert_eq!(touch_window_events(1, TouchKind::Moved, [13.0, 35.0], None).len(), 1);
 
     // Ending reports the last position and releases; a cancel only releases,
     // because a canceled contact's location says nothing.

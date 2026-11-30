@@ -49,9 +49,7 @@ fn create_project(root: &Path) -> String {
         .unwrap()
         .parse::<toml_edit::DocumentMut>()
         .unwrap();
-    let enabled = manifest["engine"]["packages"]["enabled"]
-        .as_array_mut()
-        .unwrap();
+    let enabled = manifest["engine"]["packages"]["enabled"].as_array_mut().unwrap();
     for package in ["acacia-audio", "acacia-timeline"] {
         if !enabled.iter().any(|on| on.as_str() == Some(package)) {
             enabled.push(package);
@@ -96,11 +94,7 @@ impl Editor {
             .unwrap();
         asset_preview::show(&mut app, "assets", "timeline");
         run_until_idle(&mut app);
-        Self {
-            app,
-            thread,
-            entity,
-        }
+        Self { app, thread, entity }
     }
 
     fn close(mut self) {
@@ -109,13 +103,7 @@ impl Editor {
     }
 
     fn panel(&self) -> TimelinePanelView {
-        self.thread
-            .handle()
-            .read()
-            .snapshot
-            .timeline_panel
-            .clone()
-            .unwrap()
+        self.thread.handle().read().snapshot.timeline_panel.clone().unwrap()
     }
 
     fn click(&mut self, id: &str) {
@@ -127,13 +115,8 @@ impl Editor {
         let at = {
             let store = self.app.world.resource::<UiDocumentStore>();
             let document = store.get(self.entity).unwrap();
-            let rect =
-                acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)
-                    .unwrap();
-            [
-                rect.x + rect.width.get() / 2.0,
-                rect.y + rect.height.get() / 2.0,
-            ]
+            let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap();
+            [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
         };
         click_at(&mut self.app, at);
     }
@@ -212,18 +195,13 @@ impl Editor {
         self.click_element(picker);
 
         let snapshot = self.thread.handle().read().snapshot;
-        let options =
-            reference_options(&snapshot, "asset", &row.asset_type, "", &Default::default());
+        let options = reference_options(&snapshot, "asset", &row.asset_type, "", &Default::default());
         let offered: Vec<&str> = options
             .iter()
             .filter(|option| !option.is_folder && !option.value.is_empty())
             .map(|option| option.value.as_str())
             .collect();
-        assert_eq!(
-            offered,
-            [sound],
-            "Only the sound in the project is on offer"
-        );
+        assert_eq!(offered, [sound], "Only the sound in the project is on offer");
 
         let key = format!("value\n{sound}");
         let option = self.collection_item("field-options", &key, "field-option");
@@ -252,9 +230,7 @@ impl Editor {
         frames.begin_frame();
         frames.ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
-            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
-                value.into(),
-            )),
+            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(value.into())),
         });
         app.update();
         app.world
@@ -271,33 +247,20 @@ impl Editor {
             let store = self.app.world.resource::<UiDocumentStore>();
             let document = store.get(self.entity).unwrap();
             let ruler = document.element_handle("timeline-ruler").unwrap();
-            let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, ruler)
-                .unwrap();
+            let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, ruler).unwrap();
             let scale = (rect.width.get() - 196.0) / 8.0;
-            [
-                rect.x + 186.0 + time * scale,
-                rect.y + rect.height.get() / 2.0,
-            ]
+            [rect.x + 186.0 + time * scale, rect.y + rect.height.get() / 2.0]
         };
         pointer_frame(&mut self.app, at, true);
         run_until_idle(&mut self.app);
         pointer_frame(&mut self.app, at, false);
         run_until_idle(&mut self.app);
-        let playhead = self
-            .thread
-            .handle()
-            .read()
-            .snapshot
-            .timeline_selection
-            .playhead;
+        let playhead = self.thread.handle().read().snapshot.timeline_selection.playhead;
         assert!((playhead - time).abs() < 0.01, "{playhead} is not {time}");
     }
 
     fn status(&self) -> ScrubStatus {
-        self.thread
-            .handle()
-            .with_services(|_| scrub_status())
-            .unwrap()
+        self.thread.handle().with_services(|_| scrub_status()).unwrap()
     }
 
     /// Scrub to `time` after prior auditions finish, then hear its own grain.
@@ -336,10 +299,7 @@ fn clip_on_disk(source: &Path) -> toml_edit::Table {
         .unwrap()
         .parse::<toml_edit::DocumentMut>()
         .unwrap();
-    document["tracks"][0]["clips"][0]
-        .as_table()
-        .unwrap()
-        .clone()
+    document["tracks"][0]["clips"][0].as_table().unwrap().clone()
 }
 
 #[test]
@@ -368,9 +328,7 @@ fn an_audio_clip_goes_from_the_picker_to_a_reopened_project() {
     let trimmed = editor
         .thread
         .handle()
-        .with_session(move |session| {
-            session.timeline_trim_clip(&asset, &track, &clip, 0.0, CLIP_SECONDS)
-        })
+        .with_session(move |session| session.timeline_trim_clip(&asset, &track, &clip, 0.0, CLIP_SECONDS))
         .unwrap();
     assert!(trimmed.is_success(), "{trimmed:?}");
     run_until_idle(&mut editor.app);
@@ -383,10 +341,7 @@ fn an_audio_clip_goes_from_the_picker_to_a_reopened_project() {
     // The picker offers the project's sounds, and the choice lands on disk.
     editor.pick_sound(&sound);
     assert_eq!(editor.row("sound").1.raw_value, sound);
-    assert_eq!(
-        clip_on_disk(&source)["sound"].as_str(),
-        Some(sound.as_str())
-    );
+    assert_eq!(clip_on_disk(&source)["sound"].as_str(), Some(sound.as_str()));
     assert_eq!(editor.clip_label(), "cue");
     let picked = std::fs::read(&source).unwrap();
 
@@ -397,11 +352,7 @@ fn an_audio_clip_goes_from_the_picker_to_a_reopened_project() {
     let faded = std::fs::read(&source).unwrap();
     editor.edit_row("fade_out", "-1");
     assert_eq!(editor.row("fade_out").1.value, "0.25");
-    assert_eq!(
-        std::fs::read(&source).unwrap(),
-        faded,
-        "A refusal writes nothing"
-    );
+    assert_eq!(std::fs::read(&source).unwrap(), faded, "A refusal writes nothing");
     // Escape leaves the field, whose menu offers no Undo of the project's.
     viewport::keys(&mut editor.app, &[("Escape", true), ("Escape", false)]);
     run_until_idle(&mut editor.app);

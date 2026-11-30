@@ -115,10 +115,7 @@ fn report(run: Result<Vec<Report>, String>) -> Result<(), String> {
             report.package
         ));
     }
-    if let Some(report) = reports
-        .iter()
-        .find(|report| !report.success || report.tests == 0)
-    {
+    if let Some(report) = reports.iter().find(|report| !report.success || report.tests == 0) {
         return Err(format!(
             "miri: the selected suites of {} did not complete successfully",
             report.package
@@ -133,8 +130,7 @@ fn report(run: Result<Vec<Report>, String>) -> Result<(), String> {
 }
 
 fn interpret(root: &Path) -> Result<Vec<Report>, String> {
-    let probe = run("cargo", root, &probe_args())
-        .map_err(|error| format!("miri is unavailable: {error}"))?;
+    let probe = run("cargo", root, &probe_args()).map_err(|error| format!("miri is unavailable: {error}"))?;
     if !probe.status.success() {
         return Err(format!(
             "cargo {} miri --version failed: {}",
@@ -142,8 +138,7 @@ fn interpret(root: &Path) -> Result<Vec<Report>, String> {
             first_line(&combined(&probe))
         ));
     }
-    let host = run("rustc", root, &host_args())
-        .map_err(|error| format!("miri is unavailable: {error}"))?;
+    let host = run("rustc", root, &host_args()).map_err(|error| format!("miri is unavailable: {error}"))?;
     if !host.status.success() {
         return Err(format!(
             "rustc {} --print host-tuple failed: {}",
@@ -228,15 +223,9 @@ fn probe_args() -> Vec<String> {
 
 /// Asks the pinned compiler for its sysroot and host, one per line.
 fn host_args() -> Vec<String> {
-    [
-        toolchain().as_str(),
-        "--print",
-        "sysroot",
-        "--print",
-        "host-tuple",
-    ]
-    .map(str::to_owned)
-    .to_vec()
+    [toolchain().as_str(), "--print", "sysroot", "--print", "host-tuple"]
+        .map(str::to_owned)
+        .to_vec()
 }
 
 /// The runner variable and value that run each interpreted test through
@@ -252,10 +241,7 @@ fn runner(host: &str) -> Result<(String, String), String> {
     let (Some(sysroot), Some(tuple)) = (lines.next(), lines.next()) else {
         return Err(format!("rustc {} printed no sysroot and host", toolchain()));
     };
-    let variable = format!(
-        "CARGO_TARGET_{}_RUNNER",
-        tuple.to_uppercase().replace(['-', '.'], "_")
-    );
+    let variable = format!("CARGO_TARGET_{}_RUNNER", tuple.to_uppercase().replace(['-', '.'], "_"));
     let cargo_miri = Path::new(sysroot)
         .join("bin")
         .join(format!("cargo-miri{}", std::env::consts::EXE_SUFFIX));

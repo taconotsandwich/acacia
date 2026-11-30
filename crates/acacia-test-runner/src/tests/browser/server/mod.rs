@@ -2,9 +2,7 @@ use super::*;
 
 fn http(address: &str, method: &str, path: &str, body: &[u8]) -> Vec<u8> {
     let mut stream = TcpStream::connect(address).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(3)))
-        .unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
     write!(
         stream,
         "{method} {path} HTTP/1.1\r\nHost: {address}\r\nContent-Length: {}\r\n\r\n",
@@ -180,9 +178,7 @@ fn shutdown_interrupts_an_incomplete_http_request() {
 
 #[test]
 fn shutdown_interrupts_an_incomplete_http_body() {
-    assert_shutdown_interrupts(
-        b"POST /__acacia_test/answer HTTP/1.1\r\nContent-Length: 8\r\n\r\n{",
-    );
+    assert_shutdown_interrupts(b"POST /__acacia_test/answer HTTP/1.1\r\nContent-Length: 8\r\n\r\n{");
 }
 
 fn assert_shutdown_interrupts(prefix: &[u8]) {
@@ -215,9 +211,7 @@ fn request_reads_keep_partial_headers_and_bodies_between_cancellation_checks() {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
     let (server, _) = listener.accept().unwrap();
-    server
-        .set_read_timeout(Some(Duration::from_millis(25)))
-        .unwrap();
+    server.set_read_timeout(Some(Duration::from_millis(25))).unwrap();
     let writer = std::thread::spawn(move || {
         for part in [
             &b"POST /__acacia_test/answer HTTP/1.1\r\nContent-Len"[..],
@@ -249,11 +243,7 @@ fn managed_runtime_probe_returns_get_headers_without_a_body() {
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("index.html"), "<canvas></canvas>").unwrap();
     std::fs::create_dir(root.path().join("scripts")).unwrap();
-    std::fs::write(
-        root.path().join("scripts/dotnet.boot.js"),
-        "export default {};",
-    )
-    .unwrap();
+    std::fs::write(root.path().join("scripts/dotnet.boot.js"), "export default {};").unwrap();
     let (mut server, _control, url) = BrowserServer::start(root.path()).unwrap();
     let address = url.trim_start_matches("http://").trim_end_matches('/');
     for path in ["/scripts/dotnet.boot.js?v=123", "/scripts/missing.js"] {
@@ -270,9 +260,7 @@ fn browser_bridge_serves_isolated_assets_and_roundtrips_worker_frames() {
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("index.html"), "<canvas></canvas>").unwrap();
     let (mut server, mut control, url) = BrowserServer::start(root.path()).unwrap();
-    control
-        .set_read_timeout(Some(Duration::from_secs(3)))
-        .unwrap();
+    control.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
     let address = url.trim_start_matches("http://").trim_end_matches('/');
     let index = String::from_utf8(http(address, "GET", "/", &[])).unwrap();
     assert!(index.contains("Cross-Origin-Embedder-Policy: require-corp"));
@@ -282,9 +270,7 @@ fn browser_bridge_serves_isolated_assets_and_roundtrips_worker_frames() {
             .unwrap()
             .starts_with("HTTP/1.1 404")
     );
-    control
-        .write_all(b"{\"id\":7,\"request\":\"Shutdown\"}\n")
-        .unwrap();
+    control.write_all(b"{\"id\":7,\"request\":\"Shutdown\"}\n").unwrap();
     let request = http(address, "GET", "/__acacia_test/next", &[]);
     assert!(request.ends_with(b"{\"id\":7,\"request\":\"Shutdown\"}\n"));
     let reply = b"{\"id\":7,\"response\":{\"Stopped\":{\"Ok\":null}}}";

@@ -35,11 +35,7 @@ impl AudioEvents {
             if instance.nested.pending.is_none() {
                 instance.nested.pending = Some((tick.resolve_event)(path)?);
             }
-            let handle = instance
-                .nested
-                .pending
-                .as_ref()
-                .expect("command event handle");
+            let handle = instance.nested.pending.as_ref().expect("command event handle");
             if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
                 return Err(AudioError::InvalidEvent(handle.error().map_or_else(
                     || "command event asset is missing".into(),
@@ -83,31 +79,20 @@ impl AudioEvents {
                 parameters,
                 start_at,
             )?;
-            self.instances
-                .get_mut(&launched)
-                .expect("launched event")
-                .auto_release = true;
+            self.instances.get_mut(&launched).expect("launched event").auto_release = true;
         } else {
             match command {
                 EventCommand::StopEvent { fade, .. } => {
                     let definition = definition.expect("resolved event");
-                    for target in self
-                        .instances
-                        .values_mut()
-                        .chain(std::iter::once(&mut *instance))
-                    {
-                        if Arc::ptr_eq(&target.definition, &definition)
-                            && target.state != EventState::Stopped
-                        {
+                    for target in self.instances.values_mut().chain(std::iter::once(&mut *instance)) {
+                        if Arc::ptr_eq(&target.definition, &definition) && target.state != EventState::Stopped {
                             target.state = EventState::Stopping;
                             target.stop_fade = *fade;
                             target.reset_parameters();
                         }
                     }
                 }
-                EventCommand::SetParameter {
-                    parameter, value, ..
-                } => {
+                EventCommand::SetParameter { parameter, value, .. } => {
                     let definition = definition.expect("resolved event");
                     let (index, parameter) = definition
                         .parameters
@@ -119,17 +104,9 @@ impl AudioEvents {
                     if parameter.flags.contains(ParameterFlags::GLOBAL) {
                         self.set_global_parameter(&parameter.name, *value)?;
                     } else if parameter.flags.contains(ParameterFlags::OWNER) {
-                        self.set_instance_owner_parameter(
-                            instance.concurrency_owner,
-                            &parameter.name,
-                            *value,
-                        )?;
+                        self.set_instance_owner_parameter(instance.concurrency_owner, &parameter.name, *value)?;
                     } else {
-                        for target in self
-                            .instances
-                            .values_mut()
-                            .chain(std::iter::once(&mut *instance))
-                        {
+                        for target in self.instances.values_mut().chain(std::iter::once(&mut *instance)) {
                             if Arc::ptr_eq(&target.definition, &definition) {
                                 target.parameters[index].set(parameter, *value)?;
                             }
@@ -149,8 +126,7 @@ impl AudioEvents {
         self.update_concurrency_member(id, &mut instance);
         if (instance.released || instance.auto_release) && instance.state == EventState::Stopped {
             if instance.auto_release {
-                self.retired_definitions
-                    .insert_reserved(id, instance.definition);
+                self.retired_definitions.insert_reserved(id, instance.definition);
             }
         } else {
             self.instances.insert_reserved(id, instance);

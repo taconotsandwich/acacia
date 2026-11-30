@@ -7,9 +7,7 @@
 //! [`acacia_script_fixed_fields_publish`], without a packet round trip and
 //! without advancing the storage epoch.
 
-use acacia_script_fields::fixed_field_blob::{
-    current_fixed_field_blob_generation, fixed_field_blob_generation,
-};
+use acacia_script_fields::fixed_field_blob::{current_fixed_field_blob_generation, fixed_field_blob_generation};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::script_host::ScriptTypeId;
@@ -30,9 +28,7 @@ pub const FIXED_FIELD_PUBLISH_RECORD_WORDS: usize = 5;
 /// `out_address` must be null or point to a writable `u64`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_script_fixed_blob_generation_address(
-    out_address: *mut u64,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_script_fixed_blob_generation_address(out_address: *mut u64) -> StatusCode {
     if out_address.is_null() {
         set_last_error("generation address output must be valid");
         return StatusCode::InvalidArgument;
@@ -63,11 +59,7 @@ pub unsafe extern "C" fn acacia_script_fixed_blob_lookup(
     out_len: *mut u32,
     out_generation: *mut u64,
 ) -> StatusCode {
-    if out_address.is_null()
-        || out_len.is_null()
-        || out_generation.is_null()
-        || attachment_identity == 0
-    {
+    if out_address.is_null() || out_len.is_null() || out_generation.is_null() || attachment_identity == 0 {
         set_last_error("blob outputs and attachment identity must be valid");
         return StatusCode::InvalidArgument;
     }
@@ -118,10 +110,7 @@ pub unsafe extern "C" fn acacia_script_fixed_blob_lookup(
 /// `record_count * FIXED_FIELD_PUBLISH_RECORD_WORDS` readable `u64` words.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_script_fixed_fields_publish(
-    records: *const u64,
-    record_count: u32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_script_fixed_fields_publish(records: *const u64, record_count: u32) -> StatusCode {
     if record_count == 0 {
         return StatusCode::Ok;
     }
@@ -139,17 +128,8 @@ pub unsafe extern "C" fn acacia_script_fixed_fields_publish(
         )
     };
     let mut mutations = Vec::with_capacity(records.len());
-    for &[
-        entity_bits,
-        script_type_id,
-        layout_id,
-        attachment_identity,
-        field_id,
-    ] in records
-    {
-        let Ok(owner) =
-            OwnerKey::script(entity_bits, script_type_id, layout_id, attachment_identity)
-        else {
+    for &[entity_bits, script_type_id, layout_id, attachment_identity, field_id] in records {
+        let Ok(owner) = OwnerKey::script(entity_bits, script_type_id, layout_id, attachment_identity) else {
             set_last_error("publish record names an invalid script owner");
             return StatusCode::InvalidArgument;
         };
@@ -179,7 +159,5 @@ fn owner_is_live(world: &acacia_ecs::World, owner: &OwnerKey) -> bool {
     };
     store
         .get(entity, ScriptTypeId(owner.concrete_type_id))
-        .is_some_and(|entry| {
-            entry.slot().gc_handle != 0 && entry.attachment_identity() == owner.table_owner_id
-        })
+        .is_some_and(|entry| entry.slot().gc_handle != 0 && entry.attachment_identity() == owner.table_owner_id)
 }

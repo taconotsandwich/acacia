@@ -5,9 +5,7 @@
 use acacia_core::Entity;
 use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::script_commands::{
-    is_deferred, overlay_get_value, overlay_record_value,
-};
+use acacia_scripting_core::script_commands::{is_deferred, overlay_get_value, overlay_record_value};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 use acacia_tilemap::tilemap3d::{Tilemap3D, Tilemap3DSettingError};
 use glam::Vec3;
@@ -60,12 +58,7 @@ fn write<T: Copy + Send + Sync + 'static>(
 
 /// Write the vector setting `read` returns, or the calling script's pending
 /// value under `key`.
-fn read_vec3(
-    entity: FfiEntity,
-    key: &'static str,
-    read: fn(&Tilemap3D) -> Vec3,
-    out: Out<'_, FfiVec3>,
-) -> StatusCode {
+fn read_vec3(entity: FfiEntity, key: &'static str, read: fn(&Tilemap3D) -> Vec3, out: Out<'_, FfiVec3>) -> StatusCode {
     with_tilemap(entity, |_, e, tilemap| {
         out.write(ffi_vec3(observed(e, key, read(tilemap))));
         StatusCode::Ok
@@ -75,10 +68,7 @@ fn read_vec3(
 /// Read the size of one cell in tilemap-local units.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap3d_get_cell_size(
-    entity: FfiEntity,
-    out_cell_size: Out<'_, FfiVec3>,
-) -> StatusCode {
+pub extern "C" fn acacia_tilemap3d_get_cell_size(entity: FfiEntity, out_cell_size: Out<'_, FfiVec3>) -> StatusCode {
     if out_cell_size.is_null() {
         return report("out_cell_size", ArgError::Null { len: None });
     }
@@ -89,10 +79,7 @@ pub extern "C" fn acacia_tilemap3d_get_cell_size(
 /// zero.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap3d_set_cell_size(
-    entity: FfiEntity,
-    cell_size: FfiVec3,
-) -> StatusCode {
+pub extern "C" fn acacia_tilemap3d_set_cell_size(entity: FfiEntity, cell_size: FfiVec3) -> StatusCode {
     let cell_size = Vec3::new(cell_size.x, cell_size.y, cell_size.z);
     if let Err(err) = Tilemap3DSettingError::check_cell_size(cell_size) {
         return setting_status(Err(err));
@@ -103,10 +90,7 @@ pub extern "C" fn acacia_tilemap3d_set_cell_size(
 /// Read where a tile sits in its cell, as a fraction of the cell size.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap3d_get_tile_anchor(
-    entity: FfiEntity,
-    out_tile_anchor: Out<'_, FfiVec3>,
-) -> StatusCode {
+pub extern "C" fn acacia_tilemap3d_get_tile_anchor(entity: FfiEntity, out_tile_anchor: Out<'_, FfiVec3>) -> StatusCode {
     if out_tile_anchor.is_null() {
         return report("out_tile_anchor", ArgError::Null { len: None });
     }
@@ -116,10 +100,7 @@ pub extern "C" fn acacia_tilemap3d_get_tile_anchor(
 /// Set where a tile sits in its cell; every component must be finite.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap3d_set_tile_anchor(
-    entity: FfiEntity,
-    tile_anchor: FfiVec3,
-) -> StatusCode {
+pub extern "C" fn acacia_tilemap3d_set_tile_anchor(entity: FfiEntity, tile_anchor: FfiVec3) -> StatusCode {
     let tile_anchor = Vec3::new(tile_anchor.x, tile_anchor.y, tile_anchor.z);
     if let Err(err) = Tilemap3DSettingError::check_tile_anchor(tile_anchor) {
         return setting_status(Err(err));
@@ -130,10 +111,7 @@ pub extern "C" fn acacia_tilemap3d_set_tile_anchor(
 /// Read whether the tiles cast shadows: 1 or 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap3d_get_cast_shadows(
-    entity: FfiEntity,
-    out_cast_shadows: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_tilemap3d_get_cast_shadows(entity: FfiEntity, out_cast_shadows: Out<'_, u8>) -> StatusCode {
     if out_cast_shadows.is_null() {
         return report("out_cast_shadows", ArgError::Null { len: None });
     }
@@ -147,10 +125,7 @@ pub extern "C" fn acacia_tilemap3d_get_cast_shadows(
 /// Set whether the tiles cast shadows: any non-zero value turns them on.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap3d_set_cast_shadows(
-    entity: FfiEntity,
-    cast_shadows: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_tilemap3d_set_cast_shadows(entity: FfiEntity, cast_shadows: u8) -> StatusCode {
     write(entity, CAST_SHADOWS, cast_shadows != 0, |tilemap, cast| {
         tilemap.set_cast_shadows(cast);
         Ok(())

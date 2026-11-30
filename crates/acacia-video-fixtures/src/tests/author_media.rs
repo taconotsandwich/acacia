@@ -16,19 +16,14 @@ use crate::spec::{self, AuthorMediaKind, AuthorMediaSpec};
 fn regenerated_author_media_have_the_properties_their_manifest_claims() {
     ff::init().expect("initialize FFmpeg for author fixture inspection");
     let directory = TempDirectory::new("author").expect("create author fixture directory");
-    let generated = crate::author::generate_all(directory.path(), spec::author_media_specs())
-        .expect("generate author media");
+    let generated =
+        crate::author::generate_all(directory.path(), spec::author_media_specs()).expect("generate author media");
     let runtime = GeneratedFixtures {
         fixtures: Vec::new(),
         absent: Vec::new(),
     };
-    manifest::write_manifest(
-        directory.path(),
-        &runtime,
-        &generated,
-        ProfileSet::CheckedIn,
-    )
-    .expect("write author-media manifest");
+    manifest::write_manifest(directory.path(), &runtime, &generated, ProfileSet::CheckedIn)
+        .expect("write author-media manifest");
 
     let manifest = fs::read_to_string(directory.path().join(manifest::MANIFEST_FILE))
         .expect("read regenerated author-media manifest");
@@ -69,19 +64,15 @@ fn regenerated_author_media_have_the_properties_their_manifest_claims() {
         .iter()
         .map(|fixture| format!("{} ({})", fixture.spec.file, fixture.reason))
         .collect::<Vec<_>>();
-    report_test_summary(&regeneration_summary(
-        "author fixture",
-        &regenerated,
-        &declined,
-    ));
+    report_test_summary(&regeneration_summary("author fixture", &regenerated, &declined));
 }
 
 #[test]
 fn checked_in_author_media_match_the_manifest_and_their_declared_properties() {
     ff::init().expect("initialize FFmpeg for checked-in author fixtures");
     let directory = fixture_directory();
-    let manifest = fs::read_to_string(directory.join(manifest::MANIFEST_FILE))
-        .expect("read checked-in fixture manifest");
+    let manifest =
+        fs::read_to_string(directory.join(manifest::MANIFEST_FILE)).expect("read checked-in fixture manifest");
     let entries = author_manifest_entries(&manifest);
     let mut manifested = BTreeSet::new();
     let mut fully_checked = Vec::new();
@@ -115,16 +106,14 @@ fn assert_checked_in_author_fixture(
     spec: &AuthorMediaSpec,
 ) -> Option<String> {
     let path = directory.join(spec.file);
-    let bytes = fs::read(&path)
-        .unwrap_or_else(|error| panic!("read author fixture {}: {error}", path.display()));
+    let bytes = fs::read(&path).unwrap_or_else(|error| panic!("read author fixture {}: {error}", path.display()));
     assert_eq!(
         crate::sha256::digest_hex(&bytes),
         entry.sha256,
         "{} changed without its manifest",
         spec.file
     );
-    let inspection = author_inspect::inspect(&path)
-        .unwrap_or_else(|error| panic!("inspect {}: {error}", spec.file));
+    let inspection = author_inspect::inspect(&path).unwrap_or_else(|error| panic!("inspect {}: {error}", spec.file));
     let outcome = assert_author_properties(spec.kind, &inspection, spec.file);
     let arguments = crate::author::recorded_arguments(spec.kind);
     assert_manifest_claims(entry, spec, &inspection, &arguments);
@@ -151,19 +140,12 @@ fn assert_no_unmanifested_author_files(directory: &Path, manifested: &BTreeSet<S
     let author_directory = directory.join("author");
     for entry in fs::read_dir(&author_directory).expect("the author fixture directory exists") {
         let entry = entry.expect("author fixture entries are readable");
-        if !entry
-            .file_type()
-            .expect("author fixture metadata reads")
-            .is_file()
-        {
+        if !entry.file_type().expect("author fixture metadata reads").is_file() {
             continue;
         }
         let relative = format!(
             "author/{}",
-            entry
-                .file_name()
-                .into_string()
-                .expect("author fixture names are UTF-8")
+            entry.file_name().into_string().expect("author fixture names are UTF-8")
         );
         assert!(
             manifested.contains(&relative),
@@ -202,12 +184,7 @@ fn assert_manifest_claims(
         "{} extension",
         spec.file
     );
-    assert_eq!(
-        entry.container,
-        spec.kind.container(),
-        "{} container",
-        spec.file
-    );
+    assert_eq!(entry.container, spec.kind.container(), "{} container", spec.file);
     assert_eq!(
         entry.container, inspection.container,
         "{} measured container",
@@ -215,8 +192,7 @@ fn assert_manifest_claims(
     );
     assert_eq!(entry.video_codec.as_deref(), spec.kind.video_codec());
     assert_eq!(entry.audio_codec.as_deref(), spec.kind.audio_codec());
-    let expected_profile =
-        (spec.kind == AuthorMediaKind::TenBitAv1WebM).then_some("Main; 10-bit; 4:2:0");
+    let expected_profile = (spec.kind == AuthorMediaKind::TenBitAv1WebM).then_some("Main; 10-bit; 4:2:0");
     assert_eq!(entry.av1_profile.as_deref(), expected_profile);
     assert_eq!(entry.engine_refusal.as_deref(), spec.engine_refusal);
     assert_eq!(
@@ -230,22 +206,10 @@ fn assert_manifest_claims(
     assert_eq!(entry.ffmpeg_arguments, arguments);
 }
 
-fn assert_author_properties(
-    kind: AuthorMediaKind,
-    inspection: &AuthorInspection,
-    file: &str,
-) -> Option<String> {
+fn assert_author_properties(kind: AuthorMediaKind, inspection: &AuthorInspection, file: &str) -> Option<String> {
     assert_eq!(inspection.container, kind.container(), "{file} container");
-    assert_eq!(
-        inspection.video_codec,
-        expected_video_codec(kind),
-        "{file} video codec"
-    );
-    assert_eq!(
-        inspection.audio_codec,
-        expected_audio_codec(kind),
-        "{file} audio codec"
-    );
+    assert_eq!(inspection.video_codec, expected_video_codec(kind), "{file} video codec");
+    assert_eq!(inspection.audio_codec, expected_audio_codec(kind), "{file} audio codec");
 
     let (pixel_format, av1_profile, video_frames) = match &inspection.video {
         AuthorVideoInspection::Absent => {
@@ -315,12 +279,10 @@ fn expected_video_codec(kind: AuthorMediaKind) -> Option<ff::codec::Id> {
 fn expected_audio_codec(kind: AuthorMediaKind) -> Option<ff::codec::Id> {
     match kind {
         AuthorMediaKind::H264AacMp4 => Some(ff::codec::Id::AAC),
-        AuthorMediaKind::Vp9OpusWebM
-        | AuthorMediaKind::AudioOnlyWebM
-        | AuthorMediaKind::WebMNamedMp4 => Some(ff::codec::Id::OPUS),
-        AuthorMediaKind::HevcMp4
-        | AuthorMediaKind::AnimatedGif
-        | AuthorMediaKind::TenBitAv1WebM => None,
+        AuthorMediaKind::Vp9OpusWebM | AuthorMediaKind::AudioOnlyWebM | AuthorMediaKind::WebMNamedMp4 => {
+            Some(ff::codec::Id::OPUS)
+        }
+        AuthorMediaKind::HevcMp4 | AuthorMediaKind::AnimatedGif | AuthorMediaKind::TenBitAv1WebM => None,
     }
 }
 
@@ -355,27 +317,15 @@ fn author_manifest_entries(manifest: &str) -> Vec<AuthorManifestEntry> {
             disposition: required_string(&entry["disposition"], "disposition"),
             libavcodec: required_string(&entry["libraries"]["libavcodec"], "libavcodec"),
             libavformat: required_string(&entry["libraries"]["libavformat"], "libavformat"),
-            ffmpeg_executable: required_string(
-                &entry["libraries"]["ffmpeg_executable"],
-                "ffmpeg_executable",
-            ),
-            file_extension: required_string(
-                &entry["parameters"]["file_extension"],
-                "file_extension",
-            ),
+            ffmpeg_executable: required_string(&entry["libraries"]["ffmpeg_executable"], "ffmpeg_executable"),
+            file_extension: required_string(&entry["parameters"]["file_extension"], "file_extension"),
             container: required_string(&entry["parameters"]["container"], "container"),
             video_codec: optional_string(&entry["parameters"]["video_codec"], "video_codec"),
             audio_codec: optional_string(&entry["parameters"]["audio_codec"], "audio_codec"),
             av1_profile: optional_string(&entry["parameters"]["av1_profile"], "av1_profile"),
-            engine_refusal: optional_string(
-                &entry["parameters"]["engine_refusal"],
-                "engine_refusal",
-            ),
+            engine_refusal: optional_string(&entry["parameters"]["engine_refusal"], "engine_refusal"),
             encoders: required_string_array(&entry["parameters"]["encoders"], "encoders"),
-            ffmpeg_arguments: required_string_array(
-                &entry["parameters"]["ffmpeg_arguments"],
-                "ffmpeg_arguments",
-            ),
+            ffmpeg_arguments: required_string_array(&entry["parameters"]["ffmpeg_arguments"], "ffmpeg_arguments"),
         })
         .collect()
 }

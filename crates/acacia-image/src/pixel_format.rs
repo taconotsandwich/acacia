@@ -47,10 +47,7 @@ impl ImageFormat {
 
     pub fn blocks_for_extent(self, width: u32, height: u32) -> (u32, u32) {
         let (block_width, block_height) = self.block_dimensions();
-        (
-            width.max(1).div_ceil(block_width),
-            height.max(1).div_ceil(block_height),
-        )
+        (width.max(1).div_ceil(block_width), height.max(1).div_ceil(block_height))
     }
 
     pub fn bytes_per_row(self, width: u32) -> u32 {

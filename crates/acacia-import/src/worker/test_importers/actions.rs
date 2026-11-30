@@ -3,13 +3,13 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
-    ImportProgressSink, ImportResult, ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportProgressSink, ImportResult,
+    ImportStage, Importer, ImporterMetadata,
 };
 
 use super::{
-    PACKAGE_CROSS_TARGET_OUTPUT, PACKAGE_HANDOVER_FIRST, PACKAGE_HANDOVER_SECOND,
-    PACKAGE_MUTATING_INPUT, PACKAGE_SETTINGS_PROBE, PACKAGE_SKIP_RACE, source_metadata,
+    PACKAGE_CROSS_TARGET_OUTPUT, PACKAGE_HANDOVER_FIRST, PACKAGE_HANDOVER_SECOND, PACKAGE_MUTATING_INPUT,
+    PACKAGE_SETTINGS_PROBE, PACKAGE_SKIP_RACE, source_metadata,
 };
 
 pub(super) struct MutatingInputImporter;
@@ -23,13 +23,9 @@ impl Importer for MutatingInputImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let input = Path::new(request.source_path()).with_extension("race.input");
-        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_source_inputs(vec![input])?)
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?.with_source_inputs(vec![input])?)
     }
 
     fn execute(
@@ -68,10 +64,7 @@ impl Importer for SkipRaceImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let source = Path::new(request.source_path());
         let sidecar = source.with_extension("skiprace.input");
         let trigger = source.with_extension("skiprace.trigger");
@@ -134,10 +127,7 @@ impl Importer for CrossTargetOutputImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        _request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, _request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
@@ -146,9 +136,9 @@ impl Importer for CrossTargetOutputImporter {
         request: &ImportExecuteRequest,
         _progress: &mut dyn ImportProgressSink,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let project_root = Path::new(request.asset_root()).parent().ok_or_else(|| {
-            AssetRegistryError::Import("test asset root has no project parent".to_string())
-        })?;
+        let project_root = Path::new(request.asset_root())
+            .parent()
+            .ok_or_else(|| AssetRegistryError::Import("test asset root has no project parent".to_string()))?;
         let output_path = project_root.join("outside-savepoint.bin");
         fs::write(&output_path, b"outside savepoint")?;
         Ok(ImportResult::single(
@@ -199,10 +189,7 @@ impl Importer for HandoverImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        _request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, _request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         Ok(ImportAnalysis::new(self.action_variant)?)
     }
 
@@ -255,9 +242,7 @@ pub(crate) fn settings_probe_schema() -> acacia_asset::ImporterSettingsSchema {
                     value: Box::new(acacia_asset::ImporterSettingType::Map {
                         value: Box::new(acacia_asset::ImporterSettingType::String),
                     }),
-                    default: acacia_asset::ImporterSettingValue::Table(
-                        std::collections::BTreeMap::new(),
-                    ),
+                    default: acacia_asset::ImporterSettingValue::Table(std::collections::BTreeMap::new()),
                 },
                 acacia_asset::ImporterSettingValue::Table(std::collections::BTreeMap::new()),
             )
@@ -281,25 +266,17 @@ impl SettingsProbeImporter {
 
 impl Importer for SettingsProbeImporter {
     fn metadata(&self) -> ImporterMetadata {
-        source_metadata(
-            "test-settings-probe",
-            PACKAGE_SETTINGS_PROBE,
-            &["settingsprobe"],
-        )
+        source_metadata("test-settings-probe", PACKAGE_SETTINGS_PROBE, &["settingsprobe"])
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
         settings_probe_schema()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let schema = self.settings_schema();
         schema.validate(request.settings())?;
-        *self.analyzed_settings.lock().expect("settings probe lock") =
-            Some(request.settings().canonical_bytes());
+        *self.analyzed_settings.lock().expect("settings probe lock") = Some(request.settings().canonical_bytes());
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
@@ -311,13 +288,7 @@ impl Importer for SettingsProbeImporter {
         let schema = self.settings_schema();
         schema.validate(request.settings())?;
         let settings = request.settings().canonical_bytes();
-        if self
-            .analyzed_settings
-            .lock()
-            .expect("settings probe lock")
-            .as_deref()
-            != Some(settings.as_slice())
-        {
+        if self.analyzed_settings.lock().expect("settings probe lock").as_deref() != Some(settings.as_slice()) {
             return Err(AssetRegistryError::Import(
                 "execution did not receive analysis settings".to_owned(),
             ));

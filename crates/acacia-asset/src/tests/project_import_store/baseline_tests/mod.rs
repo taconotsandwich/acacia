@@ -50,13 +50,7 @@ impl BaselineProject {
             .registry_mut()
             .register_authored_source("assets/data/item.bin", "TestAsset")
             .expect("register source");
-        add_output(
-            &mut write,
-            &target,
-            "assets/data/item.bin",
-            asset_id,
-            b"payload",
-        );
+        add_output(&mut write, &target, "assets/data/item.bin", asset_id, b"payload");
         let generation = write
             .commit()
             .expect("commit generation")
@@ -67,11 +61,7 @@ impl BaselineProject {
         let live = project.path().join(LIVE_ROOT);
         let baseline = project.path().join(BASELINE_ROOT);
         std::fs::create_dir(&baseline).expect("baseline root");
-        std::fs::copy(
-            live.join("assets.registry"),
-            baseline.join("assets.registry"),
-        )
-        .expect("baseline HEAD");
+        std::fs::copy(live.join("assets.registry"), baseline.join("assets.registry")).expect("baseline HEAD");
         copy_tree(&live.join("generations"), &baseline.join("generations"));
 
         Self {
@@ -110,13 +100,7 @@ impl BaselineProject {
             .registry_mut()
             .register_authored_source("assets/data/next.bin", "TestAsset")
             .expect("register second source");
-        add_output(
-            &mut write,
-            &self.target,
-            "assets/data/next.bin",
-            second_id,
-            b"next",
-        );
+        add_output(&mut write, &self.target, "assets/data/next.bin", second_id, b"next");
         let generation = write
             .commit()
             .expect("commit live generation")
@@ -196,9 +180,7 @@ fn a_baseline_generation_resolves_its_objects_from_the_machine_local_store() {
         output.display()
     );
     assert_eq!(
-        store
-            .read_output(&fixture.target, fixture.asset_id)
-            .expect("read"),
+        store.read_output(&fixture.target, fixture.asset_id).expect("read"),
         Some(b"payload".to_vec())
     );
 }
@@ -234,9 +216,7 @@ fn an_import_against_a_baseline_only_tree_writes_nothing_into_the_baseline() {
 
     let reopened = ProjectImportStore::open(fixture.path()).expect("reopen");
     assert_eq!(
-        reopened
-            .read_output(&fixture.target, second_id)
-            .expect("read"),
+        reopened.read_output(&fixture.target, second_id).expect("read"),
         Some(b"next".to_vec())
     );
 }
@@ -298,8 +278,8 @@ fn a_commit_does_not_require_objects_for_a_target_it_did_not_import() {
 #[test]
 fn a_live_head_takes_precedence_over_the_baseline() {
     let fixture = BaselineProject::create();
-    let baseline_head = std::fs::read(fixture.baseline().join("assets.registry"))
-        .expect("baseline HEAD before the import");
+    let baseline_head =
+        std::fs::read(fixture.baseline().join("assets.registry")).expect("baseline HEAD before the import");
     let (_, live_generation) = fixture.import_second_asset();
 
     let store = ProjectImportStore::open(fixture.path()).expect("open");
@@ -360,9 +340,8 @@ fn recovering_a_baseline_generation_drops_the_live_head() {
     fixture.import_second_asset();
     let before = tree_snapshot(&fixture.baseline());
 
-    let recovered =
-        ProjectImportStore::restore_head_for_recovery(fixture.path(), Some(&fixture.generation))
-            .expect("restore the baseline generation");
+    let recovered = ProjectImportStore::restore_head_for_recovery(fixture.path(), Some(&fixture.generation))
+        .expect("restore the baseline generation");
 
     assert_eq!(recovered.generation_sha256(), Some(&fixture.generation));
     assert!(!fixture.live().join("assets.registry").exists());
@@ -380,15 +359,11 @@ fn publishing_copies_the_generation_and_head_and_nothing_else() {
     let fixture = BaselineProject::create();
     let (_, live_generation) = fixture.import_second_asset();
 
-    let published =
-        ProjectImportStore::publish_baseline(fixture.path()).expect("publish the baseline");
+    let published = ProjectImportStore::publish_baseline(fixture.path()).expect("publish the baseline");
 
     assert_eq!(published.generation_sha256(), &live_generation);
     assert_eq!(published.baseline_root(), canonical(&fixture.baseline()));
-    assert_eq!(
-        entries(&fixture.baseline()),
-        ["assets.registry", "generations"]
-    );
+    assert_eq!(entries(&fixture.baseline()), ["assets.registry", "generations"]);
     assert_eq!(
         std::fs::read(fixture.baseline().join("assets.registry")).expect("baseline HEAD"),
         std::fs::read(fixture.live().join("assets.registry")).expect("live HEAD")
@@ -404,21 +379,14 @@ fn a_second_publish_replaces_the_baseline_generation_instead_of_accumulating() {
     let fixture = BaselineProject::create();
     let (_, first) = fixture.import_second_asset();
     ProjectImportStore::publish_baseline(fixture.path()).expect("publish the first generation");
-    assert_eq!(
-        entries(&fixture.baseline().join("generations")),
-        [first.as_str()]
-    );
+    assert_eq!(entries(&fixture.baseline().join("generations")), [first.as_str()]);
 
     let second = fixture.import_further_asset("assets/data/third.bin", b"third");
-    let published = ProjectImportStore::publish_baseline(fixture.path())
-        .expect("publish the second generation");
+    let published = ProjectImportStore::publish_baseline(fixture.path()).expect("publish the second generation");
 
     assert_ne!(second, first);
     assert_eq!(published.generation_sha256(), &second);
-    assert_eq!(
-        entries(&fixture.baseline().join("generations")),
-        [second.as_str()]
-    );
+    assert_eq!(entries(&fixture.baseline().join("generations")), [second.as_str()]);
 }
 
 #[test]
@@ -512,10 +480,7 @@ fn collect_tree(root: &Path, directory: &Path, files: &mut BTreeMap<PathBuf, Vec
         if entry.file_type().expect("entry type").is_dir() {
             collect_tree(root, &path, files);
         } else {
-            let relative = path
-                .strip_prefix(root)
-                .expect("relative path")
-                .to_path_buf();
+            let relative = path.strip_prefix(root).expect("relative path").to_path_buf();
             files.insert(relative, std::fs::read(&path).expect("read file"));
         }
     }

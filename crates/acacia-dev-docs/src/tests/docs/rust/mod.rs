@@ -38,23 +38,14 @@ pub(super) fn item(name: &str, inner: &Value) -> Value {
 
 /// A crate: the root module `name` (id 0) lists `root_items`, and `items` holds
 /// the rest of the index.
-pub(super) fn named_crate(
-    name: &str,
-    root_items: &[u32],
-    items: Vec<(u32, Value)>,
-    paths: &Value,
-) -> Crate {
+pub(super) fn named_crate(name: &str, root_items: &[u32], items: Vec<(u32, Value)>, paths: &Value) -> Crate {
     let mut index = serde_json::Map::new();
-    index.insert(
-        "0".to_string(),
-        item(name, &json!({"module": {"items": root_items}})),
-    );
+    index.insert("0".to_string(), item(name, &json!({"module": {"items": root_items}})));
     for (id, item) in items {
         index.insert(id.to_string(), item);
     }
     parse_crate(
-        &json!({"format_version": RUSTDOC_FORMAT_VERSION, "root": 0, "index": index, "paths": paths})
-            .to_string(),
+        &json!({"format_version": RUSTDOC_FORMAT_VERSION, "root": 0, "index": index, "paths": paths}).to_string(),
     )
     .unwrap()
 }
@@ -172,12 +163,7 @@ fn every_kind_of_public_item_gets_a_page_and_the_rest_do_not() {
 
     let mut expected: Vec<_> = kinds
         .iter()
-        .map(|(name, _, kind)| {
-            pair(
-                &format!("demo::{name}"),
-                &format!("api/rust/demo/{kind}.{name}.md"),
-            )
-        })
+        .map(|(name, _, kind)| pair(&format!("demo::{name}"), &format!("api/rust/demo/{kind}.{name}.md")))
         .collect();
     expected.sort();
     assert_eq!(listed(&krate), expected);
@@ -228,10 +214,7 @@ fn an_item_reachable_twice_is_listed_once_at_its_shortest_path() {
             (3, "Item", 0, unit_struct()),
         ],
     );
-    assert_eq!(
-        listed(&krate),
-        [pair("demo::Item", "api/rust/demo/struct.Item.md")]
-    );
+    assert_eq!(listed(&krate), [pair("demo::Item", "api/rust/demo/struct.Item.md")]);
 }
 
 #[test]
@@ -244,10 +227,7 @@ fn a_glob_of_a_module_lists_its_items_at_the_glob() {
             (3, "Item", 0, unit_struct()),
         ],
     );
-    assert_eq!(
-        listed(&krate),
-        [pair("demo::Item", "api/rust/demo/struct.Item.md")]
-    );
+    assert_eq!(listed(&krate), [pair("demo::Item", "api/rust/demo/struct.Item.md")]);
 }
 
 #[test]
@@ -262,10 +242,7 @@ fn a_named_reexport_of_a_module_lists_its_items_under_the_new_name() {
     );
     assert_eq!(
         listed(&krate),
-        [pair(
-            "demo::public::Item",
-            "api/rust/demo/public/struct.Item.md"
-        )]
+        [pair("demo::public::Item", "api/rust/demo/public/struct.Item.md")]
     );
 }
 
@@ -319,10 +296,7 @@ fn the_same_name_in_two_modules_gets_two_pages() {
         listed(&krate),
         [
             pair("demo::Descriptor", "api/rust/demo/struct.Descriptor.md"),
-            pair(
-                "demo::api::Descriptor",
-                "api/rust/demo/api/struct.Descriptor.md"
-            ),
+            pair("demo::api::Descriptor", "api/rust/demo/api/struct.Descriptor.md"),
         ]
     );
 }
@@ -331,8 +305,7 @@ fn the_same_name_in_two_modules_gets_two_pages() {
 fn a_root_that_is_not_a_module_is_an_error() {
     let index = json!({"0": item("demo", &unit_struct())});
     let krate = parse_crate(
-        &json!({"format_version": RUSTDOC_FORMAT_VERSION, "root": 0, "index": index, "paths": {}})
-            .to_string(),
+        &json!({"format_version": RUSTDOC_FORMAT_VERSION, "root": 0, "index": index, "paths": {}}).to_string(),
     )
     .unwrap();
     assert!(crate_entries(std::slice::from_ref(&krate)).is_err());
@@ -376,10 +349,7 @@ fn a_doc_link_finds_its_target_in_its_crate_and_in_another() {
     );
 
     let entries = crate_entries(&[demo, other]).unwrap();
-    let linking = entries
-        .iter()
-        .find(|entry| entry.name == "Linking")
-        .unwrap();
+    let linking = entries.iter().find(|entry| entry.name == "Linking").unwrap();
     assert_eq!(
         linking.content.docs,
         "[`Local`](site-root:/api/rust/demo/struct.Local.html) \
@@ -405,9 +375,6 @@ fn the_crates_come_from_the_facade_manifest() {
         crates.get("acacia-script-rs").map(String::as_str),
         Some("acacia_script_rs")
     );
-    assert_eq!(
-        crates.get("acacia-ecs").map(String::as_str),
-        Some("acacia_ecs")
-    );
+    assert_eq!(crates.get("acacia-ecs").map(String::as_str), Some("acacia_ecs"));
     assert!(!crates.contains_key("acacia-dev-docs"));
 }

@@ -11,20 +11,19 @@ mod wire_contract;
 mod world;
 
 pub use apply::{
-    DetachedScriptReferences, PreparedScriptApply, PreparedScriptReferenceApply,
-    PreparedScriptStorageApply, extract_script_snapshot, prepare_script_snapshot,
+    DetachedScriptReferences, PreparedScriptApply, PreparedScriptReferenceApply, PreparedScriptStorageApply,
+    extract_script_snapshot, prepare_script_snapshot,
 };
 pub use catalog::{
-    ReplicatedRecordId, ScriptFieldSchema, ScriptFieldStorage, ScriptRecordSchema,
-    ScriptReplicationCatalog, discover_script_replication_catalog,
+    ReplicatedRecordId, ScriptFieldSchema, ScriptFieldStorage, ScriptRecordSchema, ScriptReplicationCatalog,
+    discover_script_replication_catalog,
 };
 pub use error::ScriptReplicationError;
 #[cfg(feature = "native-script-replication")]
 pub use native::NativeScriptReplication;
 pub use registration::{ScriptReplicationType, ScriptReplicationTypes};
 pub use snapshot::{
-    ScriptFieldRecord, ScriptReferenceAttachment, ScriptSnapshot, decode_script_snapshot,
-    encode_script_snapshot,
+    ScriptFieldRecord, ScriptReferenceAttachment, ScriptSnapshot, decode_script_snapshot, encode_script_snapshot,
 };
 pub use world::discover_world_script_replication_catalog;
 pub(crate) use world::{script_field_map_identity, script_registration_revision};
@@ -35,14 +34,12 @@ use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 
 pub const MAX_SCRIPT_FIELDS_PER_SNAPSHOT: usize = 65_535;
 const ECS_IR_SINGLE_SCRIPT_ENVELOPE_BYTES: usize = 36;
-const MAX_ENVELOPED_SCRIPT_SNAPSHOT_BYTES: usize =
-    MAX_APPLICATION_PAYLOAD_BYTES - ECS_IR_SINGLE_SCRIPT_ENVELOPE_BYTES;
-pub const MAX_SCRIPT_SNAPSHOT_BYTES: usize =
-    if MAX_PACKET_BYTES < MAX_ENVELOPED_SCRIPT_SNAPSHOT_BYTES {
-        MAX_PACKET_BYTES
-    } else {
-        MAX_ENVELOPED_SCRIPT_SNAPSHOT_BYTES
-    };
+const MAX_ENVELOPED_SCRIPT_SNAPSHOT_BYTES: usize = MAX_APPLICATION_PAYLOAD_BYTES - ECS_IR_SINGLE_SCRIPT_ENVELOPE_BYTES;
+pub const MAX_SCRIPT_SNAPSHOT_BYTES: usize = if MAX_PACKET_BYTES < MAX_ENVELOPED_SCRIPT_SNAPSHOT_BYTES {
+    MAX_PACKET_BYTES
+} else {
+    MAX_ENVELOPED_SCRIPT_SNAPSHOT_BYTES
+};
 pub const MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES: usize = MAX_OWNER_PAYLOAD_BYTES;
 
 #[cfg(test)]

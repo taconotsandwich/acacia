@@ -6,18 +6,17 @@ use std::collections::BTreeSet;
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{
-    BindGroup, BindGroupLayout, ColorTargetState, ColorWrites, CompareFunction, ComputePass,
-    DepthBiasState, DepthStencilState, FragmentState, MultisampleState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, PrimitiveState, PrimitiveTopology, RenderPass, RenderPipeline,
-    RenderPipelineDescriptor, ShaderModuleDescriptor, StencilState, VertexState,
+    BindGroup, BindGroupLayout, ColorTargetState, ColorWrites, CompareFunction, ComputePass, DepthBiasState,
+    DepthStencilState, FragmentState, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor,
+    PrimitiveState, PrimitiveTopology, RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
+    StencilState, VertexState,
 };
 use acacia_material::PipelineTarget;
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
 use acacia_render::{
-    PipelineSlot, RenderFeature, RenderGraph, RenderPipeline as FramePipeline, RenderResources,
-    RenderTargetSettings,
+    PipelineSlot, RenderFeature, RenderGraph, RenderPipeline as FramePipeline, RenderResources, RenderTargetSettings,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
@@ -143,18 +142,8 @@ impl SurfacePipeline {
                 })
                 .transpose()?,
             // Over every pixel, leaving the depth to the scene.
-            fog: make(
-                "water fog",
-                ["vs_fog", "fs_fog"],
-                false,
-                CompareFunction::Always,
-            )?,
-            pipeline: make(
-                "water surface",
-                ["vs_main", "fs_main"],
-                true,
-                CompareFunction::Less,
-            )?,
+            fog: make("water fog", ["vs_fog", "fs_fog"], false, CompareFunction::Always)?,
+            pipeline: make("water surface", ["vs_main", "fs_main"], true, CompareFunction::Less)?,
         })
     }
 
@@ -189,10 +178,7 @@ impl SurfacePipeline {
             pass.set_pipeline(pipeline);
             pass.set_bind_group(2, *surface, &[]);
             pass.draw(0..LEVEL_ZERO_VERTICES, 0..1);
-            pass.draw(
-                LEVEL_ZERO_VERTICES..LEVEL_ZERO_VERTICES + RING_VERTICES,
-                0..LEVELS - 1,
-            );
+            pass.draw(LEVEL_ZERO_VERTICES..LEVEL_ZERO_VERTICES + RING_VERTICES, 0..LEVELS - 1);
         }
     }
 }
@@ -271,12 +257,7 @@ impl RenderFeature for WaterFeature {
     }
 }
 
-fn copy_scene(
-    fields: &WaterGpuFields,
-    pass: &mut ComputePass<'_>,
-    resources: &RenderResources<'_>,
-    scene: &str,
-) {
+fn copy_scene(fields: &WaterGpuFields, pass: &mut ComputePass<'_>, resources: &RenderResources<'_>, scene: &str) {
     if let Err(error) = fields.copy_scene(pass, resources, scene, DEPTH_TARGET) {
         tracing::error!("water scene copy failed: {error}");
     }

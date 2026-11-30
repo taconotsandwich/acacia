@@ -5,20 +5,12 @@ use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
-use acacia_audio_voice::{
-    voice::monitor::PlaybackState, voice::monitor::VoiceMonitor, voice::source::VoiceSource,
-};
+use acacia_audio_voice::{voice::monitor::PlaybackState, voice::monitor::VoiceMonitor, voice::source::VoiceSource};
 
 #[test]
 fn manual_calls_render_exactly_the_requested_frames_before_applying_the_next_control() {
     let (producer, consumer, sender, control) = bridge(8);
-    play(
-        &sender,
-        &control,
-        vec![0.5; 512],
-        48_000,
-        VoiceStart::default(),
-    );
+    play(&sender, &control, vec![0.5; 512], 48_000, VoiceStart::default());
     let mut renderer = ManualRenderer { producer, consumer };
     renderer.render_into(&mut []);
     assert_eq!(renderer.producer.mixer.clock.current_samples(), 0);
@@ -105,23 +97,11 @@ fn paused_manual_calls_keep_prepared_pcm_and_clock_until_resume() {
 #[test]
 fn a_new_generation_discards_queued_pcm_without_advancing_the_manual_clock() {
     let (mut producer, mut consumer, sender, control) = bridge(8);
-    play(
-        &sender,
-        &control,
-        vec![0.5; 32],
-        48_000,
-        VoiceStart::default(),
-    );
+    play(&sender, &control, vec![0.5; 32], 48_000, VoiceStart::default());
     producer.pump();
     consumer.render(&mut [0.0; 3]);
     control.begin_generation();
-    play(
-        &sender,
-        &control,
-        vec![0.25; 32],
-        48_000,
-        VoiceStart::default(),
-    );
+    play(&sender, &control, vec![0.25; 32], 48_000, VoiceStart::default());
     let mut renderer = ManualRenderer { producer, consumer };
     let mut output = [0.0; 17];
     renderer.render_into(&mut output);
@@ -223,12 +203,7 @@ fn refused_delivery_storage_preserves_pcm_and_manual_clock_until_retry() {
     assert_eq!(consumer.clock.current_samples(), 0);
     assert_eq!(producer.mixer.clock.current_samples(), 0);
     assert_eq!(
-        producer
-            .mixer
-            .active_voices
-            .get(&VoiceId(1))
-            .unwrap()
-            .playback_position,
+        producer.mixer.active_voices.get(&VoiceId(1)).unwrap().playback_position,
         0
     );
     assert_eq!(monitor.position_seconds(), 0.0);
@@ -315,8 +290,7 @@ fn stop_reuses_consumed_delivery_storage_without_budget_headroom() {
             },
         })
         .unwrap();
-    let operations =
-        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| producer.pump());
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| producer.pump());
     assert_eq!(operations.allocations, 0);
     assert!(producer.pending_command.is_none());
     assert!(producer.mixer.active_voices.is_empty());

@@ -16,7 +16,8 @@ use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
 use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
 use acacia_editor_host::test_support::world_view::TestWorldView;
 
-const MANIFEST: &str = "[project]\nname = \"play-imports\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\"]\n";
+const MANIFEST: &str =
+    "[project]\nname = \"play-imports\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\"]\n";
 const HUD: &str = "assets/ui/hud.html";
 const ELEMENTS: [&str; 2] = ["first", "second"];
 /// A child can take this long to start and load a project on a loaded machine.
@@ -81,10 +82,7 @@ fn play_child() -> PathBuf {
             Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../../target/acacia-dev/play-child-fixture/debug/acacia-play-child")
         });
-    assert!(
-        child.is_file(),
-        "stage the compiled play child at {child:?}"
-    );
+    assert!(child.is_file(), "stage the compiled play child at {child:?}");
     child
 }
 
@@ -147,15 +145,10 @@ fn bind_hud(session: &mut EditorSession) {
         .unwrap_or_else(|| panic!("the project imported {HUD}"))
         .id
         .clone();
-    let created =
-        session.new_world_with_root(Some("assets/worlds/hud.acacia".into()), NodeDimension::D2);
+    let created = session.new_world_with_root(Some("assets/worlds/hud.acacia".into()), NodeDimension::D2);
     assert!(created.is_success(), "{}", created.message);
-    let (created, canvas) = session.create_node_with_options(
-        Some("Hud"),
-        NewNodeParent::TopLevel,
-        None,
-        NodeDimension::D2,
-    );
+    let (created, canvas) =
+        session.create_node_with_options(Some("Hud"), NewNodeParent::TopLevel, None, NodeDimension::D2);
     assert!(created.is_success(), "{}", created.message);
     let canvas = canvas.unwrap();
     let attached = session.attach_component_to_node(&canvas, "UICanvas");
@@ -187,9 +180,7 @@ fn a_file_written_while_play_runs_reaches_the_running_game() {
             bind_hud(session);
             session.set_user_paths(Some(paths));
             session
-                .install_play_backend(
-                    IpcPlayBackend::spawn_with_timeout(&child, CHILD_TIMEOUT).unwrap(),
-                )
+                .install_play_backend(IpcPlayBackend::spawn_with_timeout(&child, CHILD_TIMEOUT).unwrap())
                 .unwrap();
             session.enter_play_mode().unwrap();
             session.pause_play_mode().unwrap();

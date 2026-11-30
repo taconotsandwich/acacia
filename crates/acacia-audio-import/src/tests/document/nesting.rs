@@ -11,9 +11,7 @@ fn event(instrument: &str) -> String {
 
 /// An event that nests the document `name`.
 fn nesting(name: &str) -> String {
-    event(&format!(
-        "type = \"nested\"\nevent = \"project://assets/{name}\"\n"
-    ))
+    event(&format!("type = \"nested\"\nevent = \"project://assets/{name}\"\n"))
 }
 
 fn programmer() -> String {
@@ -36,11 +34,7 @@ fn chain(levels: usize) -> Vec<(String, String)> {
 }
 
 fn project(documents: &[(String, String)]) -> Project {
-    Project::new(
-        documents
-            .iter()
-            .map(|(name, text)| (name.as_str(), text.as_str())),
-    )
+    Project::new(documents.iter().map(|(name, text)| (name.as_str(), text.as_str())))
 }
 
 #[test]
@@ -62,9 +56,7 @@ fn a_cycle_across_documents_is_refused_when_any_of_them_imports() {
         assert_eq!(error.import_field(), Some("instrument"), "{error}");
         let message = error.to_string();
         assert!(
-            message.contains(&format!(
-                "event reference cycle or depth greater than sixteen: {cycle}"
-            )),
+            message.contains(&format!("event reference cycle or depth greater than sixteen: {cycle}")),
             "{message}"
         );
     }
@@ -106,8 +98,7 @@ fn the_sources_of_every_event_nested_below_are_inputs_of_the_import() {
     let documents = chain(4);
     let project = project(&documents);
     let analysis = project.analyze("e00.acaciadata").unwrap();
-    let inputs =
-        ["e01.acaciadata", "e02.acaciadata", "e03.acaciadata"].map(|name| project.path(name));
+    let inputs = ["e01.acaciadata", "e02.acaciadata", "e03.acaciadata"].map(|name| project.path(name));
     assert_eq!(analysis.source_inputs(), inputs);
     assert!(analysis.claimed_sources().is_empty());
 

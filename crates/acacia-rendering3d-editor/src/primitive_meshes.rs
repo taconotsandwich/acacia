@@ -31,11 +31,7 @@ fn primitive_mesh_name(shape: &str) -> &'static str {
 }
 
 /// Create a `shape` mesh asset called `name`; the path it was written to.
-fn create(
-    session: &mut EditorSession,
-    shape: &str,
-    name: &str,
-) -> (EditorCommandResult, Option<String>) {
+fn create(session: &mut EditorSession, shape: &str, name: &str) -> (EditorCommandResult, Option<String>) {
     let outcome = session
         .edit_context()
         .project(|service, state| create_primitive_mesh_asset(service, state, shape, name));
@@ -49,9 +45,7 @@ fn create(
             Some(path),
         ),
         Err(err) => (
-            session
-                .edit_context()
-                .report("Primitive create failed", "assets", err),
+            session.edit_context().report("Primitive create failed", "assets", err),
             None,
         ),
     }
@@ -80,15 +74,13 @@ fn create_primitive_mesh_asset(
     let relative_path = format!("assets/meshes/{stem}.mesh");
     let mesh_path = project_dir.join(&relative_path);
     if mesh_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(
-            mesh_path.display().to_string(),
-        ));
+        return Err(EditorProjectError::AssetPathExists(mesh_path.display().to_string()));
     }
     if let Some(parent) = mesh_path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let bytes = acacia_mesh::encode_mesh(&mesh)
-        .map_err(|error| EditorProjectError::AssetEncodeFailed(error.to_string()))?;
+    let bytes =
+        acacia_mesh::encode_mesh(&mesh).map_err(|error| EditorProjectError::AssetEncodeFailed(error.to_string()))?;
     std::fs::write(&mesh_path, bytes)?;
     let asset_id = match import_project_asset(service, state, &relative_path, false) {
         Ok(id) => id,

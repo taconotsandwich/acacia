@@ -11,10 +11,7 @@ use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 fn command_capture_checkpoint_orders_graph_inputs_against_concurrent_capture_start() {
     for _ in 0..8 {
         let mut run = Run::new();
-        let mut renderer = run
-            .audio
-            .prepare_graph(&graphs::graph(0.5, "gain", 256))
-            .unwrap();
+        let mut renderer = run.audio.prepare_graph(&graphs::graph(0.5, "gain", 256)).unwrap();
         let mut control = renderer.control.take().unwrap();
         run.audio
             .try_send(AudioCommand::PlaySourceGraph {
@@ -31,11 +28,7 @@ fn command_capture_checkpoint_orders_graph_inputs_against_concurrent_capture_sta
                 ready.wait();
                 for index in 0..256 {
                     control
-                        .send(
-                            "gain",
-                            Some(GraphValue::Float(index as f32 / 257.0)),
-                            30 + index / 4,
-                        )
+                        .send("gain", Some(GraphValue::Float(index as f32 / 257.0)), 30 + index / 4)
                         .unwrap();
                 }
             });
@@ -53,21 +46,14 @@ fn command_capture_checkpoint_orders_graph_inputs_against_concurrent_capture_sta
 #[test]
 fn command_capture_graph_history_skips_recorded_controls_already_applied_before_submission() {
     let mut run = Run::new();
-    let mut renderer = run
-        .audio
-        .prepare_graph(&graphs::graph(0.5, "gain", 4))
-        .unwrap();
+    let mut renderer = run.audio.prepare_graph(&graphs::graph(0.5, "gain", 4)).unwrap();
     let mut control = renderer.control.take().unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    control
-        .send("gain", Some(GraphValue::Float(0.3)), 1)
-        .unwrap();
+    control.send("gain", Some(GraphValue::Float(0.3)), 1).unwrap();
     for at in 0..17 {
         renderer.sample(at, 1.0);
     }
-    control
-        .send("gain", Some(GraphValue::Float(0.7)), 23)
-        .unwrap();
+    control.send("gain", Some(GraphValue::Float(0.7)), 23).unwrap();
     run.audio
         .try_send(AudioCommand::PlaySourceGraph {
             voice_id: VoiceId(99),
@@ -225,18 +211,14 @@ fn command_capture_replays_graph_commands_with_preexisting_pending_controls() {
         let source = graphs::graph(0.5, "gain", 8);
         let mut renderer = run.audio.prepare_graph(&source).unwrap();
         let mut control = renderer.control.take().unwrap();
-        control
-            .send("gain", Some(GraphValue::Float(0.8)), 23)
-            .unwrap();
+        control.send("gain", Some(GraphValue::Float(0.8)), 23).unwrap();
         if processed {
             for at in 0..11 {
                 renderer.sample(at, 1.0);
             }
         }
         let capture = run.audio.capture_commands(Default::default()).unwrap();
-        control
-            .send("gain", Some(GraphValue::Float(0.3)), 23)
-            .unwrap();
+        control.send("gain", Some(GraphValue::Float(0.3)), 23).unwrap();
         run.audio
             .try_send(AudioCommand::PlaySourceGraph {
                 voice_id: VoiceId(99),
@@ -245,9 +227,7 @@ fn command_capture_replays_graph_commands_with_preexisting_pending_controls() {
             })
             .unwrap();
         run.render(17);
-        control
-            .send("gain", Some(GraphValue::Float(0.6)), 21)
-            .unwrap();
+        control.send("gain", Some(GraphValue::Float(0.6)), 21).unwrap();
         run.render(37);
         let log = streams::finish(run, capture);
         assert_eq!(log.status.applied_graph_inputs, 2);
@@ -289,7 +269,6 @@ fn command_capture_rejects_conflicting_pending_input_identity_and_missing_order(
     }
     let mut altered = log;
     altered.graph_inputs[1].application.as_mut().unwrap().order += 1;
-    let mut replay =
-        AudioCommandReplay::new(altered, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut replay = AudioCommandReplay::new(altered, &acacia_audio_core::AudioMemory::default()).unwrap();
     assert!(replay.render(&mut [0.0; 128]).is_err());
 }

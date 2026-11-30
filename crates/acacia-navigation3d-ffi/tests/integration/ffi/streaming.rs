@@ -44,42 +44,22 @@ fn tick(handle: u64) -> Option<TickCounts> {
 
 #[test]
 fn set_streaming_policy_rejects_invalid_handle() {
-    assert!(!acacia_tiled_nav_set_streaming_policy(
-        0, 0.0, 0.0, 0.0, 5.0, 4
-    ));
-    assert!(!acacia_tiled_nav_set_streaming_policy(
-        u64::MAX,
-        0.0,
-        0.0,
-        0.0,
-        5.0,
-        4
-    ));
+    assert!(!acacia_tiled_nav_set_streaming_policy(0, 0.0, 0.0, 0.0, 5.0, 4));
+    assert!(!acacia_tiled_nav_set_streaming_policy(u64::MAX, 0.0, 0.0, 0.0, 5.0, 4));
 }
 
 #[test]
 fn set_streaming_policy_rejects_non_finite_args() {
     let h = acacia_tiled_nav_create(10.0, 0);
-    assert!(!acacia_tiled_nav_set_streaming_policy(
-        h,
-        f32::NAN,
-        0.0,
-        0.0,
-        5.0,
-        4
-    ));
-    assert!(!acacia_tiled_nav_set_streaming_policy(
-        h, 0.0, 0.0, 0.0, -1.0, 4
-    ));
+    assert!(!acacia_tiled_nav_set_streaming_policy(h, f32::NAN, 0.0, 0.0, 5.0, 4));
+    assert!(!acacia_tiled_nav_set_streaming_policy(h, 0.0, 0.0, 0.0, -1.0, 4));
     acacia_tiled_nav_destroy(h);
 }
 
 #[test]
 fn set_streaming_policy_accepts_valid_args() {
     let h = acacia_tiled_nav_create(10.0, 0);
-    assert!(acacia_tiled_nav_set_streaming_policy(
-        h, 0.0, 0.0, 0.0, 5.0, 4
-    ));
+    assert!(acacia_tiled_nav_set_streaming_policy(h, 0.0, 0.0, 0.0, 5.0, 4));
     acacia_tiled_nav_destroy(h);
 }
 
@@ -152,9 +132,7 @@ fn tick_streaming_loads_tile_via_filesystem_source() {
         assert!(acacia_tiled_nav_set_filesystem_source(h, dir_cstr.as_ptr()));
     }
     // Anchor inside tile (0, 0).
-    assert!(acacia_tiled_nav_set_streaming_policy(
-        h, 5.0, 0.0, 5.0, 2.0, 16
-    ));
+    assert!(acacia_tiled_nav_set_streaming_policy(h, 5.0, 0.0, 5.0, 2.0, 16));
 
     // Tick until at least one tile loads, with a modest timeout.
     let mut total_loaded = 0_u32;

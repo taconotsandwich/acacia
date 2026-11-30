@@ -1,7 +1,6 @@
 pub use acacia_animation3d::retarget::{
-    BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetError,
-    RetargetGoal, RetargetGoalSpace, RetargetMap, RetargetMapDescriptor, RetargetMapSource,
-    RetargetRootMotion, RetargetTranslation, UnmappedBonePolicy,
+    BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetError, RetargetGoal, RetargetGoalSpace,
+    RetargetMap, RetargetMapDescriptor, RetargetMapSource, RetargetRootMotion, RetargetTranslation, UnmappedBonePolicy,
 };
 pub use acacia_animation3d::{AnimationClip3D, Skeleton};
 use acacia_core::AssetId;
@@ -14,9 +13,7 @@ mod draft;
 pub use draft::{RetargetEditorSession, RetargetEditorSnapshot};
 mod preview;
 pub(crate) use preview::pose_frame;
-pub use preview::{
-    RetargetMotionPreview, RetargetPoseFrame, RetargetPosePreview, RetargetPreviewSnapshot,
-};
+pub use preview::{RetargetMotionPreview, RetargetPoseFrame, RetargetPosePreview, RetargetPreviewSnapshot};
 
 /// An editor draft. Edits do not write files or replace the imported runtime map.
 #[derive(Debug, Clone)]
@@ -96,11 +93,7 @@ impl RetargetMapDocument {
         &self.bytes
     }
 
-    pub fn validate(
-        &self,
-        source: &Skeleton,
-        target: &Skeleton,
-    ) -> Result<RetargetMap, RetargetAuthoringError> {
+    pub fn validate(&self, source: &Skeleton, target: &Skeleton) -> Result<RetargetMap, RetargetAuthoringError> {
         Ok(self.source.map.compile(source, target)?)
     }
 
@@ -138,14 +131,13 @@ impl RetargetMapDocument {
                     .iter()
                     .any(|chain| chain_covers(&chain.target, &bone.path))
             {
-                candidate =
-                    candidate.edited(RetargetMapEdit::AppendMapping(RetargetBoneMapping {
-                        source: BonePath(bone.path.clone()),
-                        target: BonePath(bone.path.clone()),
-                        optional: false,
-                        translation: RetargetTranslation::RestPose,
-                        relative_scale: false,
-                    }))?;
+                candidate = candidate.edited(RetargetMapEdit::AppendMapping(RetargetBoneMapping {
+                    source: BonePath(bone.path.clone()),
+                    target: BonePath(bone.path.clone()),
+                    optional: false,
+                    translation: RetargetTranslation::RestPose,
+                    relative_scale: false,
+                }))?;
             }
         }
         Ok(candidate)
@@ -170,9 +162,7 @@ impl RetargetMapDocument {
         if document.get("map").is_some_and(Item::is_inline_table) {
             let item = document.as_table_mut().remove("map").expect("map exists");
             if let Item::Value(Value::InlineTable(table)) = item {
-                document
-                    .as_table_mut()
-                    .insert("map", Item::Table(table.into_table()));
+                document.as_table_mut().insert("map", Item::Table(table.into_table()));
             }
         }
         let map = document
@@ -180,12 +170,8 @@ impl RetargetMapDocument {
             .and_then(Item::as_table_mut)
             .ok_or_else(|| RetargetAuthoringError::Source("'map' must be a table".into()))?;
         match edit {
-            RetargetMapEdit::SourceSkeleton(id) => {
-                set_value(map, "source_skeleton", id.to_string().into())
-            }
-            RetargetMapEdit::TargetSkeleton(id) => {
-                set_value(map, "target_skeleton", id.to_string().into())
-            }
+            RetargetMapEdit::SourceSkeleton(id) => set_value(map, "source_skeleton", id.to_string().into()),
+            RetargetMapEdit::TargetSkeleton(id) => set_value(map, "target_skeleton", id.to_string().into()),
             RetargetMapEdit::RestAlignment(rotation) => {
                 let mut values = toml_edit::Array::new();
                 for value in rotation.to_array() {
@@ -193,9 +179,7 @@ impl RetargetMapDocument {
                 }
                 set_value(map, "rest_alignment", values.into());
             }
-            RetargetMapEdit::TranslationScale(scale) => {
-                set_value(map, "translation_scale", f64::from(scale).into())
-            }
+            RetargetMapEdit::TranslationScale(scale) => set_value(map, "translation_scale", f64::from(scale).into()),
             RetargetMapEdit::UnmappedBones(policy) => set_value(
                 map,
                 "unmapped_bones",
@@ -205,18 +189,12 @@ impl RetargetMapDocument {
                 }
                 .into(),
             ),
-            RetargetMapEdit::AppendMapping(mapping) => {
-                edit_rows(map, "mappings", None, Some(row_table(&mapping)?))?
-            }
+            RetargetMapEdit::AppendMapping(mapping) => edit_rows(map, "mappings", None, Some(row_table(&mapping)?))?,
             RetargetMapEdit::SetMapping { index, mapping } => {
                 edit_rows(map, "mappings", Some(index), Some(row_table(&mapping)?))?
             }
-            RetargetMapEdit::RemoveMapping { index } => {
-                edit_rows(map, "mappings", Some(index), None)?
-            }
-            RetargetMapEdit::AppendChain(chain) => {
-                edit_rows(map, "chains", None, Some(row_table(&chain)?))?
-            }
+            RetargetMapEdit::RemoveMapping { index } => edit_rows(map, "mappings", Some(index), None)?,
+            RetargetMapEdit::AppendChain(chain) => edit_rows(map, "chains", None, Some(row_table(&chain)?))?,
             RetargetMapEdit::SetChain { index, mapping } => {
                 edit_rows(map, "chains", Some(index), Some(row_table(&mapping)?))?
             }

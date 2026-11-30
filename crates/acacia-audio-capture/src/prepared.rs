@@ -79,9 +79,7 @@ pub(super) type BorrowedPrepared<'a> = RecordedPreparedCommand<
 
 impl<'a> BorrowedPrepared<'a> {
     pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
-        let stretch = |prepared: &'a Option<
-            Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>,
-        >| {
+        let stretch = |prepared: &'a Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>| {
             prepared
                 .as_deref()
                 .map(super::source::BorrowedTimeStretch::capture)
@@ -91,9 +89,7 @@ impl<'a> BorrowedPrepared<'a> {
         Some(match command {
             AudioCommand::ReplaceMidi { voice_id, sampler } => Self::ReplaceMidi {
                 voice_id: *voice_id,
-                sampler: acacia_audio_midi::sampler::recording::BorrowedMidiSampler::capture(
-                    sampler,
-                ),
+                sampler: acacia_audio_midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
             },
             AudioCommand::SetVoiceEffect {
                 voice_id,
@@ -241,9 +237,7 @@ impl RecordedPreparedCommand {
                 }
                 time_stretch.as_ref()
             }
-            Self::SetVoiceTimeStretch {
-                options, prepared, ..
-            } => {
+            Self::SetVoiceTimeStretch { options, prepared, .. } => {
                 options.validate()?;
                 prepared.as_ref()
             }
@@ -253,14 +247,11 @@ impl RecordedPreparedCommand {
                 prepared,
             } => {
                 target.validate_points(points)?;
-                if let acacia_audio_clock::ClockAutomationTarget::EffectParameter { effect, index } =
-                    target
+                if let acacia_audio_clock::ClockAutomationTarget::EffectParameter { effect, index } = target
                     && (effect.slot >= acacia_audio_effects::MAX_EFFECTS
                         || *index >= acacia_audio_effects::dsp::MAX_DSP_PARAMETERS)
                 {
-                    return Err(super::replay::invalid(
-                        "automation effect parameter is out of range",
-                    ));
+                    return Err(super::replay::invalid("automation effect parameter is out of range"));
                 }
                 prepared.as_ref()
             }
@@ -349,9 +340,7 @@ impl RecordedPreparedCommand {
                 effects: (*effects).prepare(memory)?,
                 sends,
                 modulators: *modulators,
-                time_stretch: time_stretch
-                    .map(|prepared| prepared.prepare(memory))
-                    .transpose()?,
+                time_stretch: time_stretch.map(|prepared| prepared.prepare(memory)).transpose()?,
             },
             Self::SetVoiceTimeStretch {
                 voice_id,
@@ -360,9 +349,7 @@ impl RecordedPreparedCommand {
             } => AudioCommand::SetVoiceTimeStretch {
                 voice_id,
                 options,
-                prepared: prepared
-                    .map(|prepared| prepared.prepare(memory))
-                    .transpose()?,
+                prepared: prepared.map(|prepared| prepared.prepare(memory)).transpose()?,
             },
             Self::SetAutomation {
                 target,
@@ -371,9 +358,7 @@ impl RecordedPreparedCommand {
             } => AudioCommand::SetAutomation {
                 target,
                 curve: acacia_audio_clock::AutomationCurve::new(&points, memory)?,
-                prepared: prepared
-                    .map(|prepared| prepared.prepare(memory))
-                    .transpose()?,
+                prepared: prepared.map(|prepared| prepared.prepare(memory)).transpose()?,
             },
             Self::SetVoiceModulator {
                 voice_id,
@@ -386,9 +371,7 @@ impl RecordedPreparedCommand {
                 slot,
                 modulator,
                 initial_control,
-                prepared: prepared
-                    .map(|prepared| prepared.prepare(memory))
-                    .transpose()?,
+                prepared: prepared.map(|prepared| prepared.prepare(memory)).transpose()?,
             },
         })
     }

@@ -15,11 +15,7 @@ fn lerp_test_midpoint() {
             },
         )
         .expect("sample at tick=15");
-    assert!(
-        (v.x - 5.0).abs() < 1e-5,
-        "expected ScalarValue::x ≈ 5.0, got {}",
-        v.x
-    );
+    assert!((v.x - 5.0).abs() < 1e-5, "expected ScalarValue::x ≈ 5.0, got {}", v.x);
 }
 
 // ---------------------------------------------------------------------------

@@ -1,13 +1,13 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use acacia_rhi::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle,
-    QuerySetHandle, RenderPipelineHandle, RhiError, RhiResult, SamplerHandle, ShaderAbiEntry,
-    SubmissionCatalog, TextureHandle, TextureViewHandle,
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle, QuerySetHandle,
+    RenderPipelineHandle, RhiError, RhiResult, SamplerHandle, ShaderAbiEntry, SubmissionCatalog, TextureHandle,
+    TextureViewHandle,
     validation::{
-        ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer, ResolvedComputePipeline,
-        ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture,
-        ResolvedTextureView, ShaderBindingRequirement, TextureSubresourceRange, ValidationResolver,
+        ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer, ResolvedComputePipeline, ResolvedQuerySet,
+        ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture, ResolvedTextureView, ShaderBindingRequirement,
+        TextureSubresourceRange, ValidationResolver,
     },
 };
 
@@ -48,13 +48,11 @@ pub(super) fn pipeline_binding_requirements(
     }
     Ok(merged
         .into_iter()
-        .map(
-            |((group, binding), minimum_buffer_size)| ShaderBindingRequirement {
-                group,
-                binding,
-                minimum_buffer_size,
-            },
-        )
+        .map(|((group, binding), minimum_buffer_size)| ShaderBindingRequirement {
+            group,
+            binding,
+            minimum_buffer_size,
+        })
         .collect::<Vec<_>>()
         .into())
 }
@@ -119,20 +117,14 @@ impl ValidationResolver for MetalDevice {
         Ok(resolved_bind_group(&native))
     }
 
-    fn resolve_bind_group_layout(
-        &self,
-        h: BindGroupLayoutHandle,
-    ) -> RhiResult<ResolvedBindGroupLayout> {
+    fn resolve_bind_group_layout(&self, h: BindGroupLayoutHandle) -> RhiResult<ResolvedBindGroupLayout> {
         let native = self.bind_group_layouts.lock().get(h)?.clone();
         Ok(ResolvedBindGroupLayout {
             descriptor: native.descriptor,
         })
     }
 
-    fn resolve_render_pipeline(
-        &self,
-        h: RenderPipelineHandle,
-    ) -> RhiResult<ResolvedRenderPipeline> {
+    fn resolve_render_pipeline(&self, h: RenderPipelineHandle) -> RhiResult<ResolvedRenderPipeline> {
         let native = self.render_pipelines.lock().get(h)?.clone();
         Ok(ResolvedRenderPipeline {
             descriptor: native.descriptor,
@@ -140,10 +132,7 @@ impl ValidationResolver for MetalDevice {
         })
     }
 
-    fn resolve_compute_pipeline(
-        &self,
-        h: ComputePipelineHandle,
-    ) -> RhiResult<ResolvedComputePipeline> {
+    fn resolve_compute_pipeline(&self, h: ComputePipelineHandle) -> RhiResult<ResolvedComputePipeline> {
         let native = self.compute_pipelines.lock().get(h)?.clone();
         Ok(ResolvedComputePipeline {
             descriptor: native.descriptor,

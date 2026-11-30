@@ -1,9 +1,9 @@
 use acacia_core::Entity;
 use acacia_ui_api::{
-    UiActionBatch, UiActionCursor, UiActionModifiers, UiActionMount, UiActionPayload,
-    UiActionPayloadData, UiActionReadErrorData, UiActionScroll, UiElementId, UiEventId, UiEventKey,
-    UiEventPhase, UiMessage, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
-    UiPointerType, UiPropertyId, UiUnitScalar, UiValue, UiValueData,
+    UiActionBatch, UiActionCursor, UiActionModifiers, UiActionMount, UiActionPayload, UiActionPayloadData,
+    UiActionReadErrorData, UiActionScroll, UiElementId, UiEventId, UiEventKey, UiEventPhase, UiMessage,
+    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiPropertyId, UiUnitScalar, UiValue,
+    UiValueData,
 };
 
 use super::*;
@@ -98,10 +98,7 @@ fn reads_do_not_drain_and_a_cursor_replays_the_same_actions() {
 
     let (error, events, _) = batch(&stream.read(UiActionCursor::new(next), None).expect("reads"));
     assert!(error.is_none());
-    assert!(
-        events.is_empty(),
-        "resuming at the reported cursor yields nothing new"
-    );
+    assert!(events.is_empty(), "resuming at the reported cursor yields nothing new");
 }
 
 #[test]
@@ -123,11 +120,7 @@ fn a_read_narrows_to_one_canvas_without_hiding_it_from_another_reader() {
     let (_, all, _) = batch(&stream.read(UiActionCursor::new(0), None).expect("reads"));
     assert_eq!(mine.len(), 1);
     assert_eq!(theirs.len(), 1);
-    assert_eq!(
-        all.len(),
-        2,
-        "narrowing one reader hides nothing from another"
-    );
+    assert_eq!(all.len(), 2, "narrowing one reader hides nothing from another");
 }
 
 #[test]
@@ -226,11 +219,7 @@ fn a_payload_that_does_not_belong_to_the_kind_is_refused() {
         "a click does not carry scroll facts"
     );
     assert_eq!(stream.iter().count(), 0);
-    assert_eq!(
-        stream.next_cursor(),
-        0,
-        "a refused action consumes no sequence number"
-    );
+    assert_eq!(stream.next_cursor(), 0, "a refused action consumes no sequence number");
 }
 
 #[test]

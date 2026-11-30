@@ -57,11 +57,7 @@ impl EditorState {
     /// Open the settings page whose header has `fold_key`, or leave it when
     /// it is the open one. False when no page has that fold key.
     pub(super) fn toggle_settings_page(&mut self, fold_key: &str) -> bool {
-        let Some(page) = self
-            .settings_pages
-            .iter()
-            .find(|page| page.fold_key() == fold_key)
-        else {
+        let Some(page) = self.settings_pages.iter().find(|page| page.fold_key() == fold_key) else {
             return false;
         };
         self.settings_page = if self.settings_page.as_ref() == Some(&page.path) {
@@ -107,8 +103,7 @@ impl EditorState {
     /// The project-settings target's sections: one per category, then a
     /// header per declared settings page under its path.
     pub(super) fn settings_inspector_sections(&self) -> Vec<InspectorSection> {
-        let mut sections =
-            group_fields_into_sections(self.settings_inspector_fields(), &self.collapsed_sections);
+        let mut sections = group_fields_into_sections(self.settings_inspector_fields(), &self.collapsed_sections);
         sections.extend(self.settings_pages.iter().map(|page| {
             let fold_key = page.fold_key();
             InspectorSection {
@@ -155,8 +150,8 @@ impl EditorState {
     /// row per slot.
     pub(super) fn settings_inspector_fields(&self) -> Vec<InspectorField> {
         use crate::settings_fields::{
-            asset_type_for_settings_field, editor_kind_for_settings_field, indexed_csv_len,
-            indexed_field_key, indexed_label, qualified_field_key,
+            asset_type_for_settings_field, editor_kind_for_settings_field, indexed_csv_len, indexed_field_key,
+            indexed_label, qualified_field_key,
         };
 
         let project_dir = Path::new(&self.project_path);
@@ -181,19 +176,13 @@ impl EditorState {
                         let mut row = InspectorField::new(
                             "Collision Presets",
                             format!("{name} {key}"),
-                            filter
-                                .get(key)
-                                .map(format_settings_value)
-                                .unwrap_or_default(),
+                            filter.get(key).map(format_settings_value).unwrap_or_default(),
                         );
                         row.field_key = format!("collision/presets[{index}].{key}");
                         row.editor_kind = "flags".to_string();
                         row.editable = true;
-                        let mut descriptor = acacia_api_desc::field_descriptor!(
-                            "mask",
-                            "Mask",
-                            acacia_api_desc::FieldType::U32
-                        );
+                        let mut descriptor =
+                            acacia_api_desc::field_descriptor!("mask", "Mask", acacia_api_desc::FieldType::U32);
                         descriptor
                             .attributes
                             .push(acacia_api_desc::FieldAttribute::marker("PhysicsLayers"));
@@ -255,10 +244,7 @@ impl EditorState {
                                 value: slot_value,
                                 raw_value: String::new(),
                                 editable: true,
-                                field_key: qualified_field_key(
-                                    &category.key,
-                                    &indexed_field_key(&field.key, index),
-                                ),
+                                field_key: qualified_field_key(&category.key, &indexed_field_key(&field.key, index)),
                                 // The category lives in `field_key`; `component`
                                 // stays empty so the row groups as a plain
                                 // (non-removable) settings section, not a
@@ -303,9 +289,7 @@ impl EditorState {
                         .as_ref()
                         .and_then(|table| table.get(&field.key))
                         .map(format_settings_value)
-                        .or_else(|| {
-                            crate::editor_preferences::default_value(&category.key, &field.key)
-                        })
+                        .or_else(|| crate::editor_preferences::default_value(&category.key, &field.key))
                         .unwrap_or_default();
                     fields.push(InspectorField {
                         group: category.label.clone(),
@@ -376,25 +360,12 @@ fn settings_collection_rows(
                 if let SettingsFieldType::Record { .. } = element.field_type {
                     element_foldout.push(format!("{label} [{index}]"));
                 }
-                let mut row = settings_row(
-                    group,
-                    &format!("[{index}]"),
-                    &element_path,
-                    &element_foldout,
-                );
+                let mut row = settings_row(group, &format!("[{index}]"), &element_path, &element_foldout);
                 row.array_index = index as i32;
                 row.editable = true;
                 if let SettingsFieldType::Record { .. } = element.field_type {
                     rows.push(row);
-                    settings_collection_rows(
-                        rows,
-                        group,
-                        &element_path,
-                        label,
-                        element,
-                        Some(item),
-                        &element_foldout,
-                    );
+                    settings_collection_rows(rows, group, &element_path, label, element, Some(item), &element_foldout);
                 } else {
                     set_settings_value(&mut row, element, Some(item));
                     rows.push(row);
@@ -418,11 +389,7 @@ fn settings_row(group: &str, label: &str, path: &str, foldout: &[String]) -> Ins
 }
 
 /// `row` showing the value `stored` of the settings `field` in its widget.
-fn set_settings_value(
-    row: &mut InspectorField,
-    field: &SettingsFieldDef,
-    stored: Option<&acacia_binary::Value>,
-) {
+fn set_settings_value(row: &mut InspectorField, field: &SettingsFieldDef, stored: Option<&acacia_binary::Value>) {
     let (editor_kind, enum_variants, _) =
         crate::settings_fields::editor_kind_for_settings_field(&field.field_type, &field.variants);
     row.value = stored.map(format_settings_value).unwrap_or_default();

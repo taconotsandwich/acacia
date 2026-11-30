@@ -11,24 +11,17 @@ pub(super) struct ShapeColliderWarning;
 
 pub fn sync_terrain2d_collider_system(world: &mut World) {
     let mut candidates = Vec::new();
-    world.query_each::<(Entity, &Terrain2D, &Collider2D), Active, ()>(
-        |(entity, terrain, collider)| {
-            if terrain.update_collider && terrain.validate().is_ok() {
-                candidates.push((entity, terrain.clone(), collider.clone()));
-            }
-        },
-    );
+    world.query_each::<(Entity, &Terrain2D, &Collider2D), Active, ()>(|(entity, terrain, collider)| {
+        if terrain.update_collider && terrain.validate().is_ok() {
+            candidates.push((entity, terrain.clone(), collider.clone()));
+        }
+    });
     for (entity, terrain, current) in candidates {
         let supported = matches!(current, Collider2D::Edge { .. })
             || (!terrain.is_open_ended && matches!(current, Collider2D::Polygon { .. }));
         if !supported {
-            if world
-                .get_component::<ShapeColliderWarning>(entity)
-                .is_none()
-            {
-                tracing::warn!(
-                    "Terrain2D requires a polygon collider for a closed shape or an edge collider"
-                );
+            if world.get_component::<ShapeColliderWarning>(entity).is_none() {
+                tracing::warn!("Terrain2D requires a polygon collider for a closed shape or an edge collider");
                 world.add_component(entity, ShapeColliderWarning);
             }
             continue;
@@ -41,10 +34,7 @@ pub fn sync_terrain2d_collider_system(world: &mut World) {
             &mut points,
         );
         points.dedup_by(|a, b| a.distance_squared(*b) <= 1e-12);
-        if !terrain.is_open_ended
-            && points.len() > 1
-            && points[0].distance_squared(points[points.len() - 1]) <= 1e-12
-        {
+        if !terrain.is_open_ended && points.len() > 1 && points[0].distance_squared(points[points.len() - 1]) <= 1e-12 {
             points.pop();
         }
         offset_outline(&mut points, !terrain.is_open_ended, terrain.collider_offset);

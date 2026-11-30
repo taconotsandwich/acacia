@@ -72,10 +72,7 @@ impl UiCompositePipelines {
                 stencil: pipeline("_stencil", Some(super::stencil::test_state()))?,
                 plain: pipeline("", None)?,
                 depth: pipeline("_depth", depth(acacia_gpu::api::CompareFunction::LessEqual))?,
-                depth_always: pipeline(
-                    "_depth_always",
-                    depth(acacia_gpu::api::CompareFunction::Always),
-                )?,
+                depth_always: pipeline("_depth_always", depth(acacia_gpu::api::CompareFunction::Always))?,
             })
         };
         Ok(Self {

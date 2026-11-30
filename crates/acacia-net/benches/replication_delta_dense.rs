@@ -12,9 +12,7 @@ use acacia_net::core::plugin::TransportChoice;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_net::core::transport::loopback::LoopbackFabric;
 #[cfg(not(target_arch = "wasm32"))]
-use acacia_net::replication::{
-    NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationPlugin,
-};
+use acacia_net::replication::{NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationPlugin};
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_net::{NetPlugin, NetworkSession, Replicated};
 #[cfg(not(target_arch = "wasm32"))]
@@ -73,12 +71,7 @@ fn client(fabric: &LoopbackFabric) -> App {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn pump_until(
-    server: &mut App,
-    client: &mut App,
-    limit: usize,
-    condition: impl Fn(&App, &App) -> bool,
-) -> bool {
+fn pump_until(server: &mut App, client: &mut App, limit: usize, condition: impl Fn(&App, &App) -> bool) -> bool {
     for _ in 0..limit {
         server.update();
         client.update();
@@ -99,23 +92,10 @@ fn bench_dense_delta_replication(c: &mut Criterion<acacia_benchmark_support::Ins
     let fabric = LoopbackFabric::new();
     let mut server = server(&fabric);
     let mut client = client(&fabric);
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(7460))
-        .unwrap();
-    assert!(pump_until(
-        &mut server,
-        &mut client,
-        50,
-        |server, _client| {
-            !server
-                .world
-                .resource::<NetworkSession>()
-                .connections()
-                .is_empty()
-        }
-    ));
+    client.world.resource::<NetworkSession>().connect(addr(7460)).unwrap();
+    assert!(pump_until(&mut server, &mut client, 50, |server, _client| {
+        !server.world.resource::<NetworkSession>().connections().is_empty()
+    }));
 
     let mut entities = Vec::with_capacity(ENTITY_COUNT);
     for index in 0..ENTITY_COUNT {
@@ -131,20 +111,13 @@ fn bench_dense_delta_replication(c: &mut Criterion<acacia_benchmark_support::Ins
     }
 
     let connection = server.world.resource::<NetworkSession>().connections()[0];
-    assert!(pump_until(
-        &mut server,
-        &mut client,
-        256,
-        |server, _client| {
-            server
-                .world
-                .resource::<ReplicationAcks>()
-                .get(connection)
-                .is_some_and(|state| {
-                    state.baselines.len() == ENTITY_COUNT && state.pending_records().is_empty()
-                })
-        }
-    ));
+    assert!(pump_until(&mut server, &mut client, 256, |server, _client| {
+        server
+            .world
+            .resource::<ReplicationAcks>()
+            .get(connection)
+            .is_some_and(|state| state.baselines.len() == ENTITY_COUNT && state.pending_records().is_empty())
+    }));
     let client_peer = client.world.resource::<NetworkSession>().connections()[0];
     let probe_entity = {
         let network_id = server
@@ -160,30 +133,26 @@ fn bench_dense_delta_replication(c: &mut Criterion<acacia_benchmark_support::Ins
     };
 
     let mut generation = 0u64;
-    acacia_benchmark_support::criterion_case!(
-        c,
-        "network.replication-delta-encode.16k-dense",
-        |b| {
-            b.iter(|| {
-                generation += 1;
-                for entity in &entities {
-                    server
-                        .world
-                        .get_component_mut::<StressState>(*entity)
-                        .unwrap()
-                        .generation = generation;
-                }
-                server.update();
-                client.update();
-                black_box(
-                    client
-                        .world
-                        .get_component::<StressState>(probe_entity)
-                        .map(|state| state.generation),
-                );
-            });
-        },
-    );
+    acacia_benchmark_support::criterion_case!(c, "network.replication-delta-encode.16k-dense", |b| {
+        b.iter(|| {
+            generation += 1;
+            for entity in &entities {
+                server
+                    .world
+                    .get_component_mut::<StressState>(*entity)
+                    .unwrap()
+                    .generation = generation;
+            }
+            server.update();
+            client.update();
+            black_box(
+                client
+                    .world
+                    .get_component::<StressState>(probe_entity)
+                    .map(|state| state.generation),
+            );
+        });
+    },);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

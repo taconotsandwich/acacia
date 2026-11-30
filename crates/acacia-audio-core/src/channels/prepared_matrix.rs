@@ -20,9 +20,7 @@ impl PreparedMixMatrix {
     }
 
     pub fn copy(matrix: &ChannelMixMatrix, memory: &AudioMemory) -> Result<Self, AudioError> {
-        Self::build(std::mem::size_of_val(matrix.gains()), memory, || {
-            matrix.clone()
-        })
+        Self::build(std::mem::size_of_val(matrix.gains()), memory, || matrix.clone())
     }
 
     pub fn for_layouts(
@@ -30,11 +28,9 @@ impl PreparedMixMatrix {
         output: &SpeakerLayout,
         memory: &AudioMemory,
     ) -> Result<Self, AudioError> {
-        Self::build(
-            input.channels() * output.channels() * size_of::<f32>(),
-            memory,
-            || ChannelMixMatrix::for_layouts(input, output),
-        )
+        Self::build(input.channels() * output.channels() * size_of::<f32>(), memory, || {
+            ChannelMixMatrix::for_layouts(input, output)
+        })
     }
 
     fn build(

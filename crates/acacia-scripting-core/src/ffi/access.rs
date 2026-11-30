@@ -32,9 +32,7 @@ pub fn write_world<T>(f: impl FnOnce(&mut World) -> T) -> Option<T> {
 
 /// Run `f` on the bound world. With no world bound this sets "no world
 /// pointer set" and fails with `InternalError`.
-pub fn with_world_status<T>(
-    f: impl FnOnce(&World) -> Result<T, StatusCode>,
-) -> Result<T, StatusCode> {
+pub fn with_world_status<T>(f: impl FnOnce(&World) -> Result<T, StatusCode>) -> Result<T, StatusCode> {
     with_world(f).unwrap_or_else(|| {
         set_last_error("no world pointer set");
         Err(StatusCode::InternalError)
@@ -80,10 +78,7 @@ pub fn despawn_entity(entity: Entity) -> Result<bool, StatusCode> {
     with_world_mut(|world| world.despawn(entity)).ok_or(StatusCode::InternalError)
 }
 
-pub fn read_component<C: 'static, T>(
-    entity: Entity,
-    f: impl FnOnce(&C) -> T,
-) -> Result<T, StatusCode> {
+pub fn read_component<C: 'static, T>(entity: Entity, f: impl FnOnce(&C) -> T) -> Result<T, StatusCode> {
     with_world(|world| {
         if !world.is_alive(entity) {
             return Err(StatusCode::EntityDead);
@@ -96,10 +91,7 @@ pub fn read_component<C: 'static, T>(
     .unwrap_or(Err(StatusCode::InternalError))
 }
 
-pub fn write_component<C: 'static, T>(
-    entity: Entity,
-    f: impl FnOnce(&mut C) -> T,
-) -> Result<T, StatusCode> {
+pub fn write_component<C: 'static, T>(entity: Entity, f: impl FnOnce(&mut C) -> T) -> Result<T, StatusCode> {
     with_world_mut(|world| {
         if !world.is_alive(entity) {
             return Err(StatusCode::EntityDead);
@@ -184,11 +176,7 @@ pub fn read_dynamic_component(
 
 /// Insert dynamically identified component bytes onto an entity. On an error
 /// the value in `bytes` stays the caller's; on success storage owns it.
-pub fn insert_dynamic_component(
-    entity: Entity,
-    component_id: ComponentTypeId,
-    bytes: &[u8],
-) -> StatusCode {
+pub fn insert_dynamic_component(entity: Entity, component_id: ComponentTypeId, bytes: &[u8]) -> StatusCode {
     with_world_mut(|world| {
         if !world.is_alive(entity) {
             return StatusCode::EntityDead;
@@ -197,9 +185,7 @@ pub fn insert_dynamic_component(
             Ok(()) => StatusCode::Ok,
             Err("entity is dead") => StatusCode::EntityDead,
             Err("component type not registered") => StatusCode::ComponentNotFound,
-            Err("data size mismatch" | "component is not byte accessible") => {
-                StatusCode::InvalidArgument
-            }
+            Err("data size mismatch" | "component is not byte accessible") => StatusCode::InvalidArgument,
             Err(_) => StatusCode::InternalError,
         }
     })
@@ -222,11 +208,7 @@ pub fn remove_dynamic_component(entity: Entity, component_id: ComponentTypeId) -
 
 /// Add another dynamically identified component instance onto an entity. On
 /// an error the value in `bytes` stays the caller's; on success storage owns it.
-pub fn add_dynamic_instance(
-    entity: Entity,
-    component_id: ComponentTypeId,
-    bytes: &[u8],
-) -> Result<usize, StatusCode> {
+pub fn add_dynamic_instance(entity: Entity, component_id: ComponentTypeId, bytes: &[u8]) -> Result<usize, StatusCode> {
     with_world_mut(|world| {
         if !world.is_alive(entity) {
             return Err(StatusCode::EntityDead);
@@ -235,19 +217,14 @@ pub fn add_dynamic_instance(
             Ok(index) => Ok(index),
             Err("entity is dead") => Err(StatusCode::EntityDead),
             Err("component type not registered") => Err(StatusCode::ComponentNotFound),
-            Err("data size mismatch" | "component is not byte accessible") => {
-                Err(StatusCode::InvalidArgument)
-            }
+            Err("data size mismatch" | "component is not byte accessible") => Err(StatusCode::InvalidArgument),
             Err(_) => Err(StatusCode::InternalError),
         }
     })
     .unwrap_or(Err(StatusCode::InternalError))
 }
 
-pub fn dynamic_instance_count(
-    entity: Entity,
-    component_id: ComponentTypeId,
-) -> Result<usize, StatusCode> {
+pub fn dynamic_instance_count(entity: Entity, component_id: ComponentTypeId) -> Result<usize, StatusCode> {
     with_world(|world| Ok(world.get_instance_count_by_id(entity, component_id)))
         .unwrap_or(Err(StatusCode::InternalError))
 }
@@ -267,9 +244,7 @@ pub fn read_dynamic_instance(
         match world.get_instance_by_id(entity, component_id, instance_index) {
             Ok(view) if copy_exact(out, &view).is_complete() => StatusCode::Ok,
             Ok(_) => StatusCode::InvalidArgument,
-            Err(msg) if msg.contains("not found") || msg.contains("not registered") => {
-                StatusCode::ComponentNotFound
-            }
+            Err(msg) if msg.contains("not found") || msg.contains("not registered") => StatusCode::ComponentNotFound,
             Err(msg) if msg.contains("out of range") => StatusCode::InvalidArgument,
             Err(_) => StatusCode::InternalError,
         }
@@ -277,11 +252,7 @@ pub fn read_dynamic_instance(
     .unwrap_or(StatusCode::InternalError)
 }
 
-pub fn remove_dynamic_instance(
-    entity: Entity,
-    component_id: ComponentTypeId,
-    extra_index: usize,
-) -> StatusCode {
+pub fn remove_dynamic_instance(entity: Entity, component_id: ComponentTypeId, extra_index: usize) -> StatusCode {
     with_world_mut(|world| {
         if !world.is_alive(entity) {
             return StatusCode::EntityDead;
@@ -307,21 +278,12 @@ pub fn set_parent(child: Entity, parent: Entity) -> StatusCode {
     .unwrap_or(StatusCode::InternalError)
 }
 
-pub fn validate_parent_assignment(
-    child: Entity,
-    parent: Entity,
-    include_pending: bool,
-) -> StatusCode {
+pub fn validate_parent_assignment(child: Entity, parent: Entity, include_pending: bool) -> StatusCode {
     with_world(|world| parent_assignment_status(world, child, parent, include_pending))
         .unwrap_or(StatusCode::InternalError)
 }
 
-fn parent_assignment_status(
-    world: &World,
-    child: Entity,
-    parent: Entity,
-    include_pending: bool,
-) -> StatusCode {
+fn parent_assignment_status(world: &World, child: Entity, parent: Entity, include_pending: bool) -> StatusCode {
     let validation = if include_pending {
         validate_pending_parent_assignment(world, child, parent)
     } else {
@@ -342,11 +304,7 @@ fn parent_assignment_status(
     StatusCode::Ok
 }
 
-fn validate_pending_parent_assignment(
-    world: &World,
-    child: Entity,
-    parent: Entity,
-) -> Result<(), SetParentError> {
+fn validate_pending_parent_assignment(world: &World, child: Entity, parent: Entity) -> Result<(), SetParentError> {
     if !world.is_alive(child) {
         return Err(SetParentError::ChildNotAlive);
     }
@@ -409,9 +367,7 @@ pub fn enqueue(command: CoreCommand) {
 /// dimensional marker) and the caller should proceed with its insert/enqueue.
 /// `transform_dim` is a [`acacia_script_fields::node_guard`] wire code.
 pub fn guard_transform_insert(entity: Entity, transform_dim: u8) -> Option<StatusCode> {
-    match with_world(|world| {
-        acacia_script_fields::node_guard::transform_insert_allowed(world, entity, transform_dim)
-    }) {
+    match with_world(|world| acacia_script_fields::node_guard::transform_insert_allowed(world, entity, transform_dim)) {
         Some(true) => None,
         Some(false) => {
             crate::error_buffer::set_last_error(

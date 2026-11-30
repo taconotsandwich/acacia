@@ -1,7 +1,5 @@
 use super::runtime::{ExternalPending, Operation, TopOperation};
-use super::{
-    BehaviorOutcome, BehaviorVm, ExecutionId, FeedbackRejected, VmError, VmFeedback, VmYield,
-};
+use super::{BehaviorOutcome, BehaviorVm, ExecutionId, FeedbackRejected, VmError, VmFeedback, VmYield};
 
 /// How many outcomes one execution holds between evaluations before it refuses more.
 pub const FEEDBACK_CAPACITY: usize = 64;
@@ -14,11 +12,7 @@ impl BehaviorVm {
 
     /// Queues an outcome for the start of a later evaluation. This never runs the graph, so it is
     /// safe while a tick is suspended on a leaf or on another outcome.
-    pub fn post_feedback(
-        &mut self,
-        execution: ExecutionId,
-        outcome: BehaviorOutcome,
-    ) -> Result<(), FeedbackRejected> {
+    pub fn post_feedback(&mut self, execution: ExecutionId, outcome: BehaviorOutcome) -> Result<(), FeedbackRejected> {
         if !self.arena.holds_execution(execution) {
             return Err(FeedbackRejected::Stale);
         }
@@ -39,27 +33,17 @@ impl BehaviorVm {
 
     pub(super) fn continue_feedback(&mut self) -> Result<VmYield, VmError> {
         let Some(Operation {
-            top:
-                TopOperation::Feedback {
-                    delta_time,
-                    remaining,
-                },
+            top: TopOperation::Feedback { delta_time, remaining },
             ..
         }) = self.operation.take()
         else {
-            return Err(VmError::RuntimeInvariant(
-                "feedback delivery lost its operation",
-            ));
+            return Err(VmError::RuntimeInvariant("feedback delivery lost its operation"));
         };
         self.pending = None;
         self.deliver_feedback(delta_time, remaining)
     }
 
-    fn deliver_feedback(
-        &mut self,
-        delta_time: f32,
-        mut remaining: usize,
-    ) -> Result<VmYield, VmError> {
+    fn deliver_feedback(&mut self, delta_time: f32, mut remaining: usize) -> Result<VmYield, VmError> {
         while remaining > 0 {
             remaining -= 1;
             let Some(entry) = self.feedback.pop_front() else {
@@ -69,10 +53,7 @@ impl BehaviorVm {
                 self.operation = Some(Operation {
                     current: self.arena.root(),
                     continuations: Vec::new(),
-                    top: TopOperation::Feedback {
-                        delta_time,
-                        remaining,
-                    },
+                    top: TopOperation::Feedback { delta_time, remaining },
                 });
                 self.pending = Some(ExternalPending::Feedback);
                 return Ok(VmYield::Feedback(entry));

@@ -56,10 +56,7 @@ pub(super) fn pane(app: &App, panel: &str) -> [f32; 2] {
         .iter()
         .find(|leaf| leaf.selected_panel == panel)
         .unwrap();
-    [
-        origin[0] + leaf.x + leaf.w / 2.0,
-        origin[1] + leaf.y + leaf.h / 2.0,
-    ]
+    [origin[0] + leaf.x + leaf.w / 2.0, origin[1] + leaf.y + leaf.h / 2.0]
 }
 
 fn f9(app: &mut App) {
@@ -104,10 +101,7 @@ fn declared_shortcut_runs_its_command_only_in_its_window() {
     f9(&mut app);
     let toasts = notifications::toasts(&app, entity);
     assert_eq!(toasts.len(), 1, "{toasts:?}");
-    assert!(
-        toasts[0].0.contains("no executable Rust command handler"),
-        "{toasts:?}"
-    );
+    assert!(toasts[0].0.contains("no executable Rust command handler"), "{toasts:?}");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -277,10 +271,7 @@ fn declared_shortcuts_replace_builtin_chords_and_report_once() {
     }
     let toasts = notifications::toasts(&app, entity);
     for command in ["fixture.duplicate", "fixture.undo"] {
-        assert!(
-            toasts.iter().any(|toast| toast.0.contains(command)),
-            "{toasts:?}"
-        );
+        assert!(toasts.iter().any(|toast| toast.0.contains(command)), "{toasts:?}");
         let reports: Vec<_> = thread
             .handle()
             .read()

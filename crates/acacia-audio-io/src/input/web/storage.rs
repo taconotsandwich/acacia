@@ -11,10 +11,7 @@ pub fn reserve(
 ) -> Result<Rc<MemoryReservation>, AudioError> {
     // The transferable pool owns `buffers` payloads, including the active
     // worklet block. The main-thread copy owns one additional PCM payload.
-    let bytes = u128::from(frames)
-        * u128::from(channels)
-        * (u128::from(buffers) + 1)
-        * size_of::<f32>() as u128
+    let bytes = u128::from(frames) * u128::from(channels) * (u128::from(buffers) + 1) * size_of::<f32>() as u128
         + size_of::<MemoryReservation>() as u128
         + size_of::<[usize; 2]>() as u128;
     if frames == 0 || channels == 0 || channels > 64 || buffers < 2 || bytes > isize::MAX as u128 {
@@ -23,9 +20,7 @@ pub fn reserve(
             reason: "invalid format or allocation capacity overflows",
         });
     }
-    Ok(Rc::new(
-        memory.reserve(AudioMemoryCategory::Streams, bytes as u64)?,
-    ))
+    Ok(Rc::new(memory.reserve(AudioMemoryCategory::Streams, bytes as u64)?))
 }
 
 #[cfg(test)]

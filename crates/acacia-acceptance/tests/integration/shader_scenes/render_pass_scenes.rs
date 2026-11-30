@@ -77,16 +77,11 @@ fn rect_light_frames(
                 && pass_time(&passes, |name| name == "light_clusters") > 0.0,
             "lighting and clusters require timestamps"
         );
-        assert_eq!(
-            app.world.resource::<LightBuffer3D>().count,
-            if enabled { 8 } else { 0 }
-        );
+        assert_eq!(app.world.resource::<LightBuffer3D>().count, if enabled { 8 } else { 0 });
         assert_eq!(app.world.resource::<GpuProfiler>().dropped_frames(), 0);
     }
     let target = app.world.resource::<FrameTarget>();
-    target
-        .render_result()
-        .expect("the timed output must actually render");
+    target.render_result().expect("the timed output must actually render");
     assert_eq!((target.width, target.height), (WIDTH, HEIGHT));
     let textures = app.world.resource::<TextureStore>();
     pollster::block_on(acacia_gpu::read_texture_rgba8(
@@ -111,12 +106,7 @@ fn eight_rect_lights_light_every_pixel_on_the_deferred_and_forward_paths() {
         rect_light_frames(&mut app, &gpu, lights, false, pass);
         assert_eq!(baseline.len(), (WIDTH * HEIGHT * 4) as usize);
         assert_eq!(illuminated.len(), baseline.len());
-        for (plain, lit) in baseline
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .zip(illuminated.as_chunks::<4>().0)
-        {
+        for (plain, lit) in baseline.as_chunks::<4>().0.iter().zip(illuminated.as_chunks::<4>().0) {
             assert_eq!(lit[3], 255);
             assert!(
                 u16::from(lit[1]) >= u16::from(plain[1]) + 16,
@@ -133,11 +123,7 @@ fn the_subsurface_scene_covers_thirty_percent_and_gathers_only_while_it_is_on() 
     };
     let mut app = scenes::subsurface_scene(&gpu);
     coverage::assert_thirty_percent(&mut app, &gpu);
-    let expected = [
-        SCATTER_DISTANCE,
-        SCATTER_DISTANCE * 0.4,
-        SCATTER_DISTANCE * 0.15,
-    ];
+    let expected = [SCATTER_DISTANCE, SCATTER_DISTANCE * 0.4, SCATTER_DISTANCE * 0.15];
     assert!(
         app.world
             .resource::<DiffusionProfileTable>()
@@ -151,19 +137,14 @@ fn the_subsurface_scene_covers_thirty_percent_and_gathers_only_while_it_is_on() 
         for _ in 0..FRAMES {
             let passes = frame_passes(&mut app, &gpu);
             assert!(
-                !passes
-                    .iter()
-                    .any(|(name, _)| name == "subsurface_timing_coverage"),
+                !passes.iter().any(|(name, _)| name == "subsurface_timing_coverage"),
                 "coverage instrumentation must be absent from timed frames"
             );
             let lighting: Vec<_> = passes
                 .iter()
                 .filter(|(name, _)| name.contains("deferred_lighting"))
                 .collect();
-            let scattering: Vec<_> = passes
-                .iter()
-                .filter(|(name, _)| name == "subsurface")
-                .collect();
+            let scattering: Vec<_> = passes.iter().filter(|(name, _)| name == "subsurface").collect();
             assert_eq!(lighting.len(), 1, "one full-resolution deferred output");
             assert_eq!(scattering.len(), usize::from(enabled));
             for (_, us) in lighting.iter().chain(&scattering) {

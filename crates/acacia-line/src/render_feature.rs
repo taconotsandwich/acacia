@@ -1,9 +1,7 @@
 use std::borrow::Cow;
 
 use acacia_ecs::World;
-use acacia_render::{
-    PipelineSlot, RenderFeature, RenderGraph, RenderPipeline, RenderTargetSettings,
-};
+use acacia_render::{PipelineSlot, RenderFeature, RenderGraph, RenderPipeline, RenderTargetSettings};
 
 use crate::gpu::{LineGpuResources, LineRenderTarget, line_color_format};
 
@@ -30,9 +28,7 @@ impl LineRenderFeature {
     }
 
     pub fn with_target(target: impl Into<Cow<'static, str>>) -> Self {
-        Self {
-            target: target.into(),
-        }
+        Self { target: target.into() }
     }
 
     pub fn target(&self) -> &str {
@@ -109,10 +105,7 @@ pub(crate) fn ensure_line_render_feature(world: &mut World) {
         .min()
         .or_else(|| pipeline.feature_index(COMPOSITE_FEATURE_ID))
         .unwrap_or_else(|| pipeline.feature_count());
-    pipeline.insert_feature(
-        insertion_index,
-        Box::new(LineRenderFeature::with_target(target.target)),
-    );
+    pipeline.insert_feature(insertion_index, Box::new(LineRenderFeature::with_target(target.target)));
 }
 
 #[cfg(test)]

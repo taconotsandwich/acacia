@@ -10,9 +10,9 @@ use acacia_script_cs::hosting::hostfxr::Hostfxr;
 use super::*;
 use crate::executable_artifact::{ExecutableLocations, acceptance_test_worker};
 use crate::{
-    CapabilityPreflightOutcome, FixtureSourceKind, FixtureWorkspace, GherkinScenarioId,
-    ProcessContainmentGuarantee, ScenarioExecutionId, ScenarioProcessRegistry,
-    contract::runner_capability, dotnet_tooling::discover_tooling_hostfxr, identify_fixture_source,
+    CapabilityPreflightOutcome, FixtureSourceKind, FixtureWorkspace, GherkinScenarioId, ProcessContainmentGuarantee,
+    ScenarioExecutionId, ScenarioProcessRegistry, contract::runner_capability,
+    dotnet_tooling::discover_tooling_hostfxr, identify_fixture_source,
 };
 
 const WORKER_TIMEOUT: Duration = Duration::from_secs(600);
@@ -41,9 +41,8 @@ fn exact_worker_copy(parent: &Path) -> PathBuf {
 }
 
 fn capability_decision() -> CapabilityExecutionDecision {
-    let execution_id = ScenarioExecutionId::ordinary(
-        GherkinScenarioId::parse("managed-coreclr-adapter-test-001").unwrap(),
-    );
+    let execution_id =
+        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("managed-coreclr-adapter-test-001").unwrap());
     let executable = std::env::current_exe().unwrap().canonicalize().unwrap();
     let native_ffi = CapabilityProbeLease::from_native_ffi_probe(
         "managed-coreclr-native-ffi",
@@ -72,10 +71,10 @@ fn capability_decision() -> CapabilityExecutionDecision {
         hostfxr,
     )
     .unwrap();
-    let containment = CapabilityProbeLease::complete_descendant_containment_for_test(
-        "managed-coreclr-containment",
-        || Some(ProcessContainmentGuarantee::CompleteDescendantTree),
-    );
+    let containment =
+        CapabilityProbeLease::complete_descendant_containment_for_test("managed-coreclr-containment", || {
+            Some(ProcessContainmentGuarantee::CompleteDescendantTree)
+        });
     CapabilityExecutionDecision::for_test(
         execution_id,
         vec![
@@ -120,9 +119,7 @@ fn adapter_hosts_and_runs_one_exact_managed_abi_session() {
     assert_eq!(installation.clock(), InstalledClockControl::None);
     assert_eq!(installation.randomness(), InstalledRandomnessControl::None);
 
-    let mut invocation = adapter
-        .worker_invocation(ManagedWorkerCase::AbiReadiness)
-        .unwrap();
+    let mut invocation = adapter.worker_invocation(ManagedWorkerCase::AbiReadiness).unwrap();
     let mut processes = ScenarioProcessRegistry::default();
     let process = processes
         .spawn("managed-abi-readiness-worker", &mut invocation.command)
@@ -146,10 +143,7 @@ fn adapter_hosts_and_runs_one_exact_managed_abi_session() {
 
 #[test]
 fn managed_lifecycle_clock_is_the_exact_reviewed_fraction() {
-    let installed = installed_clock(ClockControl::Fixed(
-        crate::FixedTimestep::parse("1/60").unwrap(),
-    ))
-    .unwrap();
+    let installed = installed_clock(ClockControl::Fixed(crate::FixedTimestep::parse("1/60").unwrap())).unwrap();
     assert_eq!(
         installed,
         ManagedClockArtifact::reviewed_for(ManagedWorkerCase::Lifecycle)

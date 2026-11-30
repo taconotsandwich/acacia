@@ -1,7 +1,5 @@
 use super::{ProjectedRecord, style};
-use acacia_graph_view::{
-    GraphViewDiagnosticSeverity, GraphViewElementId, GraphViewExecutionStatus, GraphViewState,
-};
+use acacia_graph_view::{GraphViewDiagnosticSeverity, GraphViewElementId, GraphViewExecutionStatus, GraphViewState};
 
 pub(crate) const CLASSES: &[&str] = &[
     "is-selected",
@@ -30,10 +28,7 @@ pub(crate) fn apply(record: &mut ProjectedRecord, state: &GraphViewState, id: Gr
     let color = telemetry.and_then(|value| value.accent_color());
     if let Some(value) = telemetry {
         classes.push("has-telemetry".to_owned());
-        classes.push(format!(
-            "telemetry-{}",
-            status(value.status()).to_lowercase()
-        ));
+        classes.push(format!("telemetry-{}", status(value.status()).to_lowercase()));
         if let Some(diagnostic) = value.diagnostic() {
             classes.push(format!(
                 "diagnostic-{}",
@@ -52,9 +47,7 @@ pub(crate) fn apply(record: &mut ProjectedRecord, state: &GraphViewState, id: Gr
     );
     record.text(
         "status",
-        telemetry
-            .map(|value| status(value.status()))
-            .unwrap_or_default(),
+        telemetry.map(|value| status(value.status())).unwrap_or_default(),
     );
     record.boolean(
         "progress_visible",
@@ -74,9 +67,7 @@ pub(crate) fn apply(record: &mut ProjectedRecord, state: &GraphViewState, id: Gr
     );
     record.text(
         "telemetry_value",
-        telemetry
-            .and_then(|value| value.value_preview())
-            .unwrap_or_default(),
+        telemetry.and_then(|value| value.value_preview()).unwrap_or_default(),
     );
     record.text(
         "diagnostic",
@@ -92,18 +83,12 @@ pub(crate) fn apply(record: &mut ProjectedRecord, state: &GraphViewState, id: Gr
     record.styles.push(style::percent(
         "progress-fill",
         "width",
-        telemetry
-            .and_then(|value| value.progress())
-            .unwrap_or_default()
-            * 100.0,
+        telemetry.and_then(|value| value.progress()).unwrap_or_default() * 100.0,
     ));
     record.styles.push(style::length(
         "activity",
         "width",
-        3.0 + telemetry
-            .and_then(|value| value.activity())
-            .unwrap_or_default()
-            * 15.0,
+        3.0 + telemetry.and_then(|value| value.activity()).unwrap_or_default() * 15.0,
     ));
 }
 

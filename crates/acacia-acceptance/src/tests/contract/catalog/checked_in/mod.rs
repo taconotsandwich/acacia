@@ -7,11 +7,7 @@ fn closed_catalog_is_approved_and_has_exact_policy_cardinality() {
     assert_eq!(
         entries
             .iter()
-            .map(|entry| entry
-                .evidence_policy
-                .observation_contract()
-                .contracts()
-                .len())
+            .map(|entry| entry.evidence_policy.observation_contract().contracts().len())
             .sum::<usize>(),
         232
     );
@@ -37,10 +33,7 @@ fn closed_catalog_is_approved_and_has_exact_policy_cardinality() {
             entry.evidence_id().as_str(),
             format!("acceptance.{}", entry.scenario_id())
         );
-        assert_eq!(
-            entry.evidence_policy.oracle_id().as_str(),
-            entry.scenario_id().as_str()
-        );
+        assert_eq!(entry.evidence_policy.oracle_id().as_str(), entry.scenario_id().as_str());
     }
     assert_checked_in_fixture_authority();
 }
@@ -115,9 +108,7 @@ fn assert_checked_in_fixture_authority() {
         checked_in_scenario_catalog()
             .entries()
             .iter()
-            .filter(|entry| {
-                matches!(entry.input_authority(), ScenarioInputAuthority::Constructed)
-            })
+            .filter(|entry| { matches!(entry.input_authority(), ScenarioInputAuthority::Constructed) })
             .count(),
         18
     );

@@ -20,9 +20,7 @@ use glam::{DMat3, DMat4, DVec2, Quat, Vec2, Vec3};
 
 use super::sky_view::{set_output, spawn_light, sun, towards};
 use super::{execute, read_table, render, worst_error};
-use crate::atmosphere_luts::{
-    AtmosphereLuts, GpuSkyView, SKY_VIEW_LUT, SKY_VIEW_SIZE, prepare_sky_view,
-};
+use crate::atmosphere_luts::{AtmosphereLuts, GpuSkyView, SKY_VIEW_LUT, SKY_VIEW_SIZE, prepare_sky_view};
 use crate::{Atmosphere, AtmosphereMedium, SkyCubemap};
 
 const WIDTH: u32 = 128;
@@ -75,12 +73,7 @@ fn aim(app: &mut App, gpu: &GpuDevice, camera: Entity, position: Vec3, forward: 
     );
     let (near, far) = (0.1, 1000.0);
     let view = look_to_mat4(position, forward, Vec3::Y);
-    let projection = perspective(
-        FIELD_OF_VIEW.to_radians(),
-        WIDTH as f32 / HEIGHT as f32,
-        near,
-        far,
-    );
+    let projection = perspective(FIELD_OF_VIEW.to_radians(), WIDTH as f32 / HEIGHT as f32, near, far);
     let view_proj = projection * view;
     let uniforms = CameraUniforms {
         view: view.to_cols_array_2d(),
@@ -179,9 +172,7 @@ fn pixel_direction(rays: DMat4, x: u32, y: u32) -> Vec3 {
 /// The zenith angle of the horizon from radius `r`, and of `direction`.
 fn zenith_angles(medium: &AtmosphereMedium, r: f32, direction: Vec3) -> (f32, f32, f32) {
     let bottom = medium.bottom_radius;
-    let ground = (((r - bottom) * (r + bottom)).max(0.0).sqrt() / r)
-        .acos()
-        .max(1e-6);
+    let ground = (((r - bottom) * (r + bottom)).max(0.0).sqrt() / r).acos().max(1e-6);
     (PI - ground, ground, direction.y.clamp(-1.0, 1.0).acos())
 }
 
@@ -255,8 +246,7 @@ fn expected(
         }
         if along >= cosine {
             region = Region::Disc;
-            luminance +=
-                light.illuminance() * medium.transmittance_to_top(r, direction.y) / solid_angle;
+            luminance += light.illuminance() * medium.transmittance_to_top(r, direction.y) / solid_angle;
         }
     }
     Some((luminance.min(Vec3::splat(HALF_MAX)), region))
@@ -264,13 +254,7 @@ fn expected(
 
 /// Check the frame against the CPU model, returning the pixels that lie in
 /// a disc.
-fn check_frame(
-    app: &App,
-    frame: &[Vec3],
-    table: &[Vec3],
-    rays: DMat4,
-    scene: &str,
-) -> Vec<[u32; 2]> {
+fn check_frame(app: &App, frame: &[Vec3], table: &[Vec3], rays: DMat4, scene: &str) -> Vec<[u32; 2]> {
     let view = app
         .world
         .resource::<AtmosphereLuts>()
@@ -409,12 +393,7 @@ pub(super) fn check_physical_sky(gpu: &GpuDevice) {
         .rotation = Quat::from_rotation_arc(Vec3::Z, -sun_towards);
     spawn_light(
         &mut app,
-        sun_with_disc(
-            AtmosphereLight::Secondary,
-            Vec3::new(0.8, 0.85, 1.0),
-            50.0,
-            4.0,
-        ),
+        sun_with_disc(AtmosphereLight::Secondary, Vec3::new(0.8, 0.85, 1.0), 50.0, 4.0),
         towards(55.0, 185.0),
     );
     let high = Vec3::new(0.0, 20_000.0, 0.0);

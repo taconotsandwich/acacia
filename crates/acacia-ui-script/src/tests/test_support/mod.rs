@@ -1,6 +1,6 @@
 use acacia_ui_api::{
-    UiCommandId, UiElementId, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
-    UiPointerType, UiUnitScalar,
+    UiCommandId, UiElementId, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType,
+    UiUnitScalar,
 };
 use acacia_window::PRIMARY_WINDOW_ID;
 
@@ -25,12 +25,9 @@ pub fn facts() -> UiPointerFacts {
 
 /// One canonical command batch, as a managed caller writes one.
 pub fn batch(
-    write: impl FnOnce(
-        &mut acacia_ui_api::UiMessageWriter,
-    ) -> Vec<acacia_ui_api::UiPresentationCommandData>,
+    write: impl FnOnce(&mut acacia_ui_api::UiMessageWriter) -> Vec<acacia_ui_api::UiPresentationCommandData>,
 ) -> Vec<u8> {
-    let mut writer =
-        acacia_ui_api::UiMessageWriter::new(acacia_ui_api::UiMessageRootKind::PresentationCommands);
+    let mut writer = acacia_ui_api::UiMessageWriter::new(acacia_ui_api::UiMessageRootKind::PresentationCommands);
     let commands: Vec<_> = write(&mut writer)
         .into_iter()
         .map(acacia_ui_api::UiPresentationCommand::new)
@@ -54,9 +51,7 @@ pub fn write_text(
         command: UiCommandId::new(command),
         element,
         property: acacia_ui_api::UiPropertyId::TEXT,
-        value: acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::String(
-            text,
-        )),
+        value: acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::String(text)),
     })
 }
 

@@ -97,10 +97,6 @@ fn highlight(world: &mut World, rect: Option<[f32; 4]>, color: [f32; 4], thickne
         existing.color = color;
         existing.thickness = thickness;
     } else {
-        world.insert_resource(UiDebugHighlight {
-            rect,
-            color,
-            thickness,
-        });
+        world.insert_resource(UiDebugHighlight { rect, color, thickness });
     }
 }

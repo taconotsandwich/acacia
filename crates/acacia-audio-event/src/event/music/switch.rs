@@ -22,9 +22,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::ConcurrencyPlayback;
-use acacia_audio_event_model::{
-    AudioEventDefinition, Instrument, music_switch::MusicSwitchContainer,
-};
+use acacia_audio_event_model::{AudioEventDefinition, Instrument, music_switch::MusicSwitchContainer};
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 mod handover;
@@ -75,10 +73,7 @@ fn keep_playing(instance: &mut EventInstance, error: AudioError) -> Result<(), A
 }
 
 fn retryable(error: &AudioError) -> bool {
-    matches!(
-        error,
-        AudioError::CommandQueueFull | AudioError::NoVoiceSlot
-    )
+    matches!(error, AudioError::CommandQueueFull | AudioError::NoVoiceSlot)
 }
 
 /// An event's definition, once it has loaded. The handle waits in `pending` until
@@ -89,11 +84,9 @@ fn resolved(
     event: &str,
     what: &str,
 ) -> Result<Option<Arc<AudioEventDefinition>>, AudioError> {
-    let unavailable =
-        |reason: String| AudioError::InvalidEvent(format!("{what} '{event}': {reason}"));
+    let unavailable = |reason: String| AudioError::InvalidEvent(format!("{what} '{event}': {reason}"));
     if pending.is_none() {
-        *pending =
-            Some((tick.resolve_event)(event).map_err(|error| unavailable(error.to_string()))?);
+        *pending = Some((tick.resolve_event)(event).map_err(|error| unavailable(error.to_string()))?);
     }
     let handle = pending.as_ref().expect("resolved event");
     if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
@@ -153,20 +146,14 @@ impl AudioEvents {
             .switch
             .handover
             .as_ref()
-            .map_or([None, None], |handover| {
-                [handover.bridge, handover.destination]
-            });
+            .map_or([None, None], |handover| [handover.bridge, handover.destination]);
         for child in held.into_iter().flatten() {
             self.project_onto(instance, child, on.controls.0, on.controls.1);
         }
         Ok(())
     }
 
-    fn selected_label<'a>(
-        &self,
-        instance: &'a EventInstance,
-        switch: &MusicSwitchContainer,
-    ) -> Option<&'a str> {
+    fn selected_label<'a>(&self, instance: &'a EventInstance, switch: &MusicSwitchContainer) -> Option<&'a str> {
         let (_, definition) = instance.parameter_definition(&switch.parameter)?;
         let ParameterKind::Labeled { labels, .. } = &definition.kind else {
             return None;
@@ -277,8 +264,7 @@ impl AudioEvents {
         let run = &instance.music.switch;
         let rule = switch.rule_for(switch.label_of(run.case), switch.label_of(run.wanted));
         let case = run.wanted;
-        let Some(destination) = resolved(&mut instance.nested.pending, tick, event, "destination")?
-        else {
+        let Some(destination) = resolved(&mut instance.nested.pending, tick, event, "destination")? else {
             return Ok(());
         };
         let bridge = match rule.and_then(|rule| switch.rules[rule].bridge.as_deref()) {
@@ -319,18 +305,13 @@ impl AudioEvents {
         let bridge_seconds = match &bridge {
             Some((name, definition)) => {
                 refuse_cycle(instance, definition)?;
-                entry_seconds(definition, None, 0.0).map_err(|error| {
-                    AudioError::InvalidEvent(format!("bridge '{name}': {error}"))
-                })?
+                entry_seconds(definition, None, 0.0)
+                    .map_err(|error| AudioError::InvalidEvent(format!("bridge '{name}': {error}")))?
             }
             None => 0.0,
         };
         // Room for the playing segment, and for both held ones if they fail.
-        let growth = instance
-            .nested
-            .children
-            .retiring
-            .prepare_growth(3, &self.memory)?;
+        let growth = instance.nested.children.retiring.prepare_growth(3, &self.memory)?;
         instance.nested.children.retiring.commit_growth(growth);
         // What comes next replaces this one, so the two do not compete, and a
         // looped segment fits under its own instance limit.

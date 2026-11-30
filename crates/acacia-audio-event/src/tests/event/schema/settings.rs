@@ -3,14 +3,12 @@ use glam::{Quat, Vec3};
 use super::*;
 use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
 use acacia_audio_mixer::{
-    backend::AudioBackend, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode,
-    schema::output::AmbisonicOrder, schema::output::AudioObjectConfig,
-    schema::output::SecondaryOutputConfig,
+    backend::AudioBackend, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, schema::output::AmbisonicOrder,
+    schema::output::AudioObjectConfig, schema::output::SecondaryOutputConfig,
 };
 use acacia_audio_spatial::{
-    reverb_zone::ReverbZoneBounds, schema::AudioDiffractionSettings, schema::AudioPortal,
-    schema::AudioReflectSettings, schema::AudioRoom, schema::MultiPositionEmitter,
-    schema::MultiPositionMode, spatial::hrtf::Spatializer,
+    reverb_zone::ReverbZoneBounds, schema::AudioDiffractionSettings, schema::AudioPortal, schema::AudioReflectSettings,
+    schema::AudioRoom, schema::MultiPositionEmitter, schema::MultiPositionMode, spatial::hrtf::Spatializer,
 };
 
 fn box_bounds() -> ReverbZoneBounds {
@@ -132,10 +130,7 @@ fn rooms_reject_invalid_data() {
         (|room| room.reverb_level = -1.0, "reverb_level"),
         (|room| room.room_tone = Some(String::new()), "room_tone"),
         (|room| room.room_tone_volume = f32::NAN, "room_tone_volume"),
-        (
-            |room| room.wall_material = Some(String::new()),
-            "wall_material",
-        ),
+        (|room| room.wall_material = Some(String::new()), "wall_material"),
     ];
     for (edit, expected) in cases {
         let mut invalid = room();
@@ -166,15 +161,9 @@ fn portals_reject_invalid_data() {
     let cases: Edits<AudioPortal, 6> = [
         (|portal| portal.name.clear(), "name"),
         (|portal| portal.bounds = invalid_bounds(), "bounds"),
-        (
-            |portal| portal.front_room = Some(String::new()),
-            "front_room",
-        ),
+        (|portal| portal.front_room = Some(String::new()), "front_room"),
         (|portal| portal.front_room = None, "a room on one side"),
-        (
-            |portal| portal.back_room = portal.front_room.clone(),
-            "must differ",
-        ),
+        (|portal| portal.back_room = portal.front_room.clone(), "must differ"),
         (|portal| portal.openness = 1.5, "openness"),
     ];
     for (edit, expected) in cases {
@@ -224,10 +213,7 @@ fn reflections_and_positions_reject_invalid_data() {
     emitter(vec![Vec3::ZERO]).validate().unwrap();
     assert_invalid(emitter(Vec::new()).validate(), "positions");
     assert_invalid(emitter(vec![Vec3::ZERO; 65]).validate(), "positions");
-    assert_invalid(
-        emitter(vec![Vec3::ZERO, Vec3::NAN]).validate(),
-        "positions[1]",
-    );
+    assert_invalid(emitter(vec![Vec3::ZERO, Vec3::NAN]).validate(), "positions[1]");
 }
 
 #[test]
@@ -269,10 +255,7 @@ fn language_variants_reject_invalid_data() {
     language_variants().validate().unwrap();
     let cases: Edits<AudioLanguageVariants, 4> = [
         (|variants| variants.reference.clear(), "reference"),
-        (
-            |variants| variants.variants[0].language.clear(),
-            "variants[0].language",
-        ),
+        (|variants| variants.variants[0].language.clear(), "variants[0].language"),
         (
             |variants| variants.variants[0].reference.clear(),
             "variants[0].reference",

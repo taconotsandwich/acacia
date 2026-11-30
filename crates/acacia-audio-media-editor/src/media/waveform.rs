@@ -93,8 +93,7 @@ impl Peaks {
             for channel in 0..channels {
                 let first = self.buckets[bucket * 2 * channels + channel];
                 let second = self.buckets[(bucket * 2 + 1) * channels + channel];
-                self.buckets[bucket * channels + channel] =
-                    [first[0].min(second[0]), first[1].max(second[1])];
+                self.buckets[bucket * channels + channel] = [first[0].min(second[0]), first[1].max(second[1])];
             }
         }
         self.buckets.truncate(merged * channels);
@@ -124,10 +123,7 @@ impl Peaks {
 
 /// Work out the peaks of everything `decoder` holds, or nothing once `cancel`
 /// is set.
-pub fn compute(
-    decoder: &mut dyn AudioDecoder,
-    cancel: &AtomicBool,
-) -> Result<Option<Peaks>, String> {
+pub fn compute(decoder: &mut dyn AudioDecoder, cancel: &AtomicBool) -> Result<Option<Peaks>, String> {
     let channels = usize::from(decoder.channels());
     if channels == 0 {
         return Err("The clip has no channels.".to_owned());
@@ -214,8 +210,7 @@ impl Waveforms {
         let (send, finished) = mpsc::channel();
         #[cfg(test)]
         let (done, stopped) = mpsc::channel();
-        let (cache, file, stop): (_, PathBuf, _) =
-            (self.cache.clone(), file.to_owned(), cancel.clone());
+        let (cache, file, stop): (_, PathBuf, _) = (self.cache.clone(), file.to_owned(), cancel.clone());
         thread::Builder::new()
             .name("acacia-audio-waveform".to_owned())
             .spawn(move || {
@@ -279,8 +274,7 @@ fn generate(
     if let Some(peaks) = known {
         return Ok(Some((id, peaks)));
     }
-    let mut decoder = open_bytes(codec_of(file)?, &bytes)
-        .map_err(|error| format!("{}: {error}", file.display()))?;
+    let mut decoder = open_bytes(codec_of(file)?, &bytes).map_err(|error| format!("{}: {error}", file.display()))?;
     Ok(compute(decoder.as_mut(), cancel)?.map(|peaks| (id, Arc::new(peaks))))
 }
 

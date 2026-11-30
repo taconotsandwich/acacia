@@ -43,8 +43,7 @@ fn falling_body_world(start_y: f32) -> NodeFile {
     if let Some(transform) = app.world.get_component_mut::<LocalTransform3D>(entity) {
         transform.position.y = start_y;
     }
-    save_world_node(&app.world, Uuid::new_v4(), "FallingWorld", &[entity])
-        .expect("world should serialize")
+    save_world_node(&app.world, Uuid::new_v4(), "FallingWorld", &[entity]).expect("world should serialize")
 }
 
 fn physics_project() -> tempfile::TempDir {

@@ -3,10 +3,7 @@
 
 use std::sync::Arc;
 
-use acacia_audio::{
-    AudioEventDefinition, EventLayer, Instrument, ParameterDefinition, ParameterFlags,
-    ParameterKind,
-};
+use acacia_audio::{AudioEventDefinition, EventLayer, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
 use acacia_editor_rs::{CurveEditor, CurvePoint};
@@ -24,13 +21,7 @@ const SHAPES: [CurveShape; 5] = [
     CurveShape::Constant,
 ];
 
-fn crossfade(
-    start: f32,
-    end: f32,
-    fade_in: f32,
-    fade_out: f32,
-    shape: CurveShape,
-) -> LayerCrossfade {
+fn crossfade(start: f32, end: f32, fade_in: f32, fade_out: f32, shape: CurveShape) -> LayerCrossfade {
     LayerCrossfade {
         parameter: "mix".to_owned(),
         start,
@@ -77,10 +68,7 @@ fn first_crossfade(event: &AudioEventDefinition) -> LayerCrossfade {
     let Instrument::Layered { layers } = &event.instrument else {
         panic!("the event is layered");
     };
-    layers[0]
-        .crossfade
-        .clone()
-        .expect("the layer has a crossfade")
+    layers[0].crossfade.clone().expect("the layer has a crossfade")
 }
 
 #[test]
@@ -132,12 +120,7 @@ fn a_dragged_corner_writes_what_the_runtime_reads() {
     let fade = crossfade(0.0, 1.0, 0.25, 0.25, CurveShape::SCurve);
     let mut event = blended(vec![Some(fade.clone())]);
     let domain = BlendDomain::of(&event, &fade);
-    let mut editor = CurveEditor::new(
-        curve_surface::<BlendDomain>().unwrap(),
-        domain,
-        points_of(&fade),
-    )
-    .unwrap();
+    let mut editor = CurveEditor::new(curve_surface::<BlendDomain>().unwrap(), domain, points_of(&fade)).unwrap();
 
     // The surface is 400 pixels across one unit, so 40 is a tenth.
     assert!(editor.press_point(1, [100.0, 40.0]));
@@ -165,12 +148,7 @@ fn zooming_the_view_leaves_the_values() {
     let fade = crossfade(0.0, 1.0, 0.25, 0.25, CurveShape::Linear);
     let event = blended(vec![Some(fade.clone())]);
     let domain = BlendDomain::of(&event, &fade);
-    let mut editor = CurveEditor::new(
-        curve_surface::<BlendDomain>().unwrap(),
-        domain,
-        points_of(&fade),
-    )
-    .unwrap();
+    let mut editor = CurveEditor::new(curve_surface::<BlendDomain>().unwrap(), domain, points_of(&fade)).unwrap();
     editor.zoom(2.0).unwrap();
     assert_eq!(crossfade_of("mix", editor.points()).unwrap(), fade);
 }
@@ -199,13 +177,7 @@ fn rounding_to_the_runtimes_precision_keeps_the_fades_in_the_range() {
                 CurvePoint::new(top, 1.0, CurveShape::Linear),
                 CurvePoint::new(end, 0.0, CurveShape::Linear),
             ];
-            let mut event = blended(vec![Some(crossfade(
-                0.0,
-                1.0,
-                0.0,
-                0.0,
-                CurveShape::Linear,
-            ))]);
+            let mut event = blended(vec![Some(crossfade(0.0, 1.0, 0.0, 0.0, CurveShape::Linear))]);
             write_points(&mut event, 0, &points).unwrap();
             event.validate().unwrap();
         }
@@ -219,9 +191,7 @@ fn a_shape_is_the_whole_curves_and_persists() {
     let mut curve = BlendCurve::default();
     assert_eq!(
         curve
-            .show(Some(super::super::blend_curve::crossfade_curve(
-                &event, &fade
-            )))
+            .show(Some(super::super::blend_curve::crossfade_curve(&event, &fade)))
             .unwrap(),
         None
     );

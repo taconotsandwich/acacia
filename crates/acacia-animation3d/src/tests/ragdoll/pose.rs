@@ -31,13 +31,7 @@ fn binding(bone: u16, weight: f32) -> RagdollBone {
 fn targets(mapping: &RagdollMapping, skeleton: &Skeleton, global: Mat4) -> Vec<RagdollBodyTarget> {
     let mut targets = Vec::new();
     mapping
-        .body_targets_into(
-            skeleton,
-            &skeleton.rest_pose,
-            global,
-            &mut Vec::new(),
-            &mut targets,
-        )
+        .body_targets_into(skeleton, &skeleton.rest_pose, global, &mut Vec::new(), &mut targets)
         .unwrap();
     targets
 }
@@ -70,11 +64,8 @@ fn blend(
 #[test]
 fn rigid_offsets_round_trip_under_a_transformed_scaled_controller() {
     let skeleton = skeleton();
-    let global = Mat4::from_scale_rotation_translation(
-        Vec3::splat(2.0),
-        Quat::from_rotation_y(0.6),
-        Vec3::new(3.0, 4.0, 5.0),
-    );
+    let global =
+        Mat4::from_scale_rotation_translation(Vec3::splat(2.0), Quat::from_rotation_y(0.6), Vec3::new(3.0, 4.0, 5.0));
     let mut bone = binding(1, 1.0);
     bone.body_from_bone.translation = Vec3::new(0.3, 0.5, -0.2);
     bone.body_from_bone.rotation = Quat::from_rotation_z(0.4);
@@ -177,39 +168,21 @@ fn invalid_pose_or_sheared_physics_frame_fails_before_publication() {
     };
     assert!(
         mapping
-            .body_targets_into(
-                &skeleton,
-                &[],
-                Mat4::IDENTITY,
-                &mut Vec::new(),
-                &mut Vec::new()
-            )
+            .body_targets_into(&skeleton, &[], Mat4::IDENTITY, &mut Vec::new(), &mut Vec::new())
             .is_err()
     );
     let mut shear = Mat4::IDENTITY;
     shear.y_axis.x = 0.5;
     assert!(
         mapping
-            .body_targets_into(
-                &skeleton,
-                &skeleton.rest_pose,
-                shear,
-                &mut Vec::new(),
-                &mut Vec::new()
-            )
+            .body_targets_into(&skeleton, &skeleton.rest_pose, shear, &mut Vec::new(), &mut Vec::new())
             .is_err()
     );
     let mut pose = skeleton.rest_pose.clone();
     pose[1].rotation = Quat::from_xyzw(0.0, 0.0, 0.0, 0.0);
     assert!(
         mapping
-            .body_targets_into(
-                &skeleton,
-                &pose,
-                Mat4::IDENTITY,
-                &mut Vec::new(),
-                &mut Vec::new()
-            )
+            .body_targets_into(&skeleton, &pose, Mat4::IDENTITY, &mut Vec::new(), &mut Vec::new())
             .is_err()
     );
 }

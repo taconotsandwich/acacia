@@ -42,9 +42,7 @@ fn main() {
 "#,
     )
     .unwrap();
-    let binary = directory
-        .path()
-        .join(if cfg!(windows) { "test.exe" } else { "test" });
+    let binary = directory.path().join(if cfg!(windows) { "test.exe" } else { "test" });
     let output = Command::new("rustc")
         .args(["--edition=2024", "-Dwarnings"])
         .arg(&source)
@@ -52,10 +50,6 @@ fn main() {
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     assert!(Command::new(binary).status().unwrap().success());
 }

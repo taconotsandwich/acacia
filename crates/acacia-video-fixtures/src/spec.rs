@@ -10,8 +10,7 @@ const CANONICAL_AUDIO_VIDEO_REQUIREMENTS: FfmpegRequirements = FfmpegRequirement
     &["libsvtav1", "libopus"],
     &["webm"],
 );
-const CANONICAL_MUTATED_REQUIREMENTS: FfmpegRequirements =
-    FfmpegRequirements::new(&[], &["libsvtav1"], &["webm"]);
+const CANONICAL_MUTATED_REQUIREMENTS: FfmpegRequirements = FfmpegRequirements::new(&[], &["libsvtav1"], &["webm"]);
 
 /// Canonical coded width for fixtures whose purpose is unrelated to size.
 pub(super) const DEFAULT_WIDTH: u32 = 64;
@@ -83,9 +82,9 @@ impl fmt::Display for Prediction {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::LowDelay => formatter.write_str("low delay; no deliberate reordering"),
-            Self::ShowExistingFrames => formatter.write_str(
-                "AV1 show_existing_frame reuses a frame decoded earlier; AV1 has no B-frames",
-            ),
+            Self::ShowExistingFrames => {
+                formatter.write_str("AV1 show_existing_frame reuses a frame decoded earlier; AV1 has no B-frames")
+            }
         }
     }
 }
@@ -217,9 +216,7 @@ impl FixtureSpec {
     /// the runtime's container guard before a decoder is ever built, so it has
     /// no decoded output to store and its refusal is the evidence instead.
     pub(super) fn has_decoded_reference(&self) -> bool {
-        self.video.bit_depth == BitDepth::Eight
-            && self.mutation.is_none()
-            && self.metadata_payload_bytes == 0
+        self.video.bit_depth == BitDepth::Eight && self.mutation.is_none() && self.metadata_payload_bytes == 0
     }
 
     fn set_audio(&mut self, audio: AudioSpec) {
@@ -334,10 +331,7 @@ pub(super) fn checked_in_specs() -> Vec<FixtureSpec> {
         "Signals studio-limited luma and chroma sample range in AV1.",
     );
 
-    let mut full = FixtureSpec::new(
-        "full_range.webm",
-        "Signals full luma and chroma sample range in AV1.",
-    );
+    let mut full = FixtureSpec::new("full_range.webm", "Signals full luma and chroma sample range in AV1.");
     full.video.range = ColorRange::Full;
 
     let mut bt601 = FixtureSpec::new(
@@ -469,10 +463,7 @@ fn stereo_audio() -> AudioSpec {
 }
 
 fn timing(pts_ms: i64, duration_ms: i64) -> FrameTiming {
-    FrameTiming {
-        pts_ms,
-        duration_ms,
-    }
+    FrameTiming { pts_ms, duration_ms }
 }
 
 fn shift_video(video: &mut VideoSpec, offset_ms: i64) {

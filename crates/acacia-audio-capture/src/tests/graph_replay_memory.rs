@@ -25,13 +25,7 @@ fn fixture() -> AudioCommandCaptureLog<MixerCaptureDocument> {
                 default: Some(GraphValue::Float(1.0)),
             },
         )
-        .node(
-            3,
-            SourceGraphNodeKind::Gain {
-                channels: 1,
-                gain: 1.0,
-            },
-        )
+        .node(3, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
         .connect(GraphPin::new(1, "audio"), GraphPin::new(3, "audio"))
         .connect(GraphPin::new(2, "out"), GraphPin::new(3, "gain"))
         .output("audio", GraphPin::new(3, "audio"));
@@ -91,9 +85,7 @@ fn replay_input_storage_follows_the_last_consumer_without_callback_allocations()
     let memory = AudioMemory::default();
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     let mut registry = None;
-    let operations = measure_memory_operations(|| {
-        registry = Some(GraphReplayRegistry::new(&log, &memory).unwrap())
-    });
+    let operations = measure_memory_operations(|| registry = Some(GraphReplayRegistry::new(&log, &memory).unwrap()));
     assert_eq!(
         memory.usage(None).reserved_bytes,
         operations.allocated_bytes - operations.deallocated_bytes
@@ -110,11 +102,8 @@ fn replay_input_storage_follows_the_last_consumer_without_callback_allocations()
     );
     let mut actual = None;
     let mut order = 2;
-    let operations = measure_memory_operations(|| {
-        inputs.apply(5, 5, &mut order, |index, value| {
-            actual = Some((index, value))
-        })
-    });
+    let operations =
+        measure_memory_operations(|| inputs.apply(5, 5, &mut order, |index, value| actual = Some((index, value))));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(actual, Some((0, Some(GraphValue::Float(0.25)))));
     assert_eq!(order, 3);

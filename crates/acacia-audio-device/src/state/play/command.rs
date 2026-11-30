@@ -40,11 +40,7 @@ impl AudioState {
         if let StartSource::Granular(clip, options) = source {
             return Ok(AudioCommand::PlayGranular {
                 voice_id,
-                granular: acacia_audio_voice::voice::granular::Granulator::new(
-                    clip,
-                    options,
-                    &self.memory(),
-                )?,
+                granular: acacia_audio_voice::voice::granular::Granulator::new(clip, options, &self.memory())?,
                 start,
             });
         }
@@ -64,11 +60,7 @@ impl AudioState {
                 clip_channels: clip.channels,
                 start,
             }),
-            AudioClipData::Streaming {
-                path,
-                codec,
-                encoded,
-            } => {
+            AudioClipData::Streaming { path, codec, encoded } => {
                 use acacia_audio_codec::stream::source::StreamSource;
                 use acacia_audio_voice::stream::worker::StreamOpen;
                 let driver = self.stream_driver()?;
@@ -111,22 +103,17 @@ impl AudioState {
         graph: &acacia_audio_source_graph::SourceGraph,
     ) -> Result<Box<acacia_audio_source_graph::runtime::GraphRenderer>, AudioError> {
         self.banks.admit(graph.clips())?;
-        let driver = graph
-            .has_streams()
-            .then(|| self.stream_driver())
-            .transpose()?;
+        let driver = graph.has_streams().then(|| self.stream_driver()).transpose()?;
         let memory = self.memory();
-        let context = driver.as_deref().map(|driver| {
-            acacia_audio_voice::stream::restart::GraphStreamContext {
+        let context = driver
+            .as_deref()
+            .map(|driver| acacia_audio_voice::stream::restart::GraphStreamContext {
                 driver,
                 memory: &memory,
                 buffers: self.stream_buffers(),
-            }
-        });
-        let mut renderer =
-            acacia_audio_mixer::graph_runtime::instantiate_source_graph(graph, context, &memory)?;
-        let capture: Arc<dyn acacia_audio_source_graph::GraphInputCapture> =
-            self.command_capture.clone();
+            });
+        let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(graph, context, &memory)?;
+        let capture: Arc<dyn acacia_audio_source_graph::GraphInputCapture> = self.command_capture.clone();
         renderer
             .control_mut()
             .expect("new graph controller")
@@ -134,19 +121,12 @@ impl AudioState {
         Ok(renderer)
     }
 
-    fn stream_driver(
-        &mut self,
-    ) -> Result<Arc<acacia_audio_voice::stream::worker::StreamDriver>, AudioError> {
+    fn stream_driver(&mut self) -> Result<Arc<acacia_audio_voice::stream::worker::StreamDriver>, AudioError> {
         use acacia_audio_voice::stream::worker::StreamDriver;
         if self.streams.is_none() {
             let capacity = self.runtime_config.max_stream_voices as usize;
             let limits = self.render_resources().map_or_else(
-                || {
-                    acacia_audio_core::RenderLimits::new(
-                        self.runtime_config.buffer_size as usize,
-                        2,
-                    )
-                },
+                || acacia_audio_core::RenderLimits::new(self.runtime_config.buffer_size as usize, 2),
                 |resources| resources.limits,
             );
             #[cfg(not(target_arch = "wasm32"))]
@@ -176,8 +156,6 @@ impl AudioState {
                 .expect("stream driver initialized")
                 .configure_buffers(self.stream_buffers())?;
         }
-        Ok(Arc::clone(
-            self.streams.as_ref().expect("stream driver initialized"),
-        ))
+        Ok(Arc::clone(self.streams.as_ref().expect("stream driver initialized")))
     }
 }

@@ -1,17 +1,13 @@
 use crate::{
-    BindGroupDescriptor, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource,
-    BindingType, BufferBindingType, BufferDescriptor, BufferUsages, COPY_BUFFER_ALIGNMENT,
-    FilterMode, GraphicsCapabilities, MipmapFilterMode, RhiError, RhiResult, SamplerBindingType,
-    SamplerDescriptor, TextureAspect, TextureDescriptor, TextureFormat, TextureFormatFeatures,
-    TextureSampleClass, TextureSampleType, TextureUsages, TextureViewDimension,
+    BindGroupDescriptor, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
+    BufferBindingType, BufferDescriptor, BufferUsages, COPY_BUFFER_ALIGNMENT, FilterMode, GraphicsCapabilities,
+    MipmapFilterMode, RhiError, RhiResult, SamplerBindingType, SamplerDescriptor, TextureAspect, TextureDescriptor,
+    TextureFormat, TextureFormatFeatures, TextureSampleClass, TextureSampleType, TextureUsages, TextureViewDimension,
 };
 
 use super::{super::common::invalid_descriptor, super::common::limit, layout::storage_feature};
 
-pub fn ensure_unique_bindings(
-    values: impl Iterator<Item = u32>,
-    object: &'static str,
-) -> RhiResult<()> {
+pub fn ensure_unique_bindings(values: impl Iterator<Item = u32>, object: &'static str) -> RhiResult<()> {
     let mut seen = std::collections::BTreeSet::new();
     if values.into_iter().all(|value| seen.insert(value)) {
         Ok(())
@@ -20,24 +16,16 @@ pub fn ensure_unique_bindings(
     }
 }
 
-pub fn validate_bind_group_shape(
-    value: &BindGroupDescriptor,
-    layout: &BindGroupLayoutDescriptor,
-) -> RhiResult<()> {
+pub fn validate_bind_group_shape(value: &BindGroupDescriptor, layout: &BindGroupLayoutDescriptor) -> RhiResult<()> {
     if value.entries.len() != layout.entries.len() {
-        return Err(invalid_descriptor(
-            "bind group",
-            "entry count differs from its layout",
-        ));
+        return Err(invalid_descriptor("bind group", "entry count differs from its layout"));
     }
     for entry in &value.entries {
         let expected = layout
             .entries
             .iter()
             .find(|candidate| candidate.binding == entry.binding)
-            .ok_or_else(|| {
-                invalid_descriptor("bind group", "entry binding is absent from its layout")
-            })?;
+            .ok_or_else(|| invalid_descriptor("bind group", "entry binding is absent from its layout"))?;
         let (actual_class, actual_count) = binding_resource_shape(&entry.resource);
         if binding_type_class(expected.ty) != actual_class {
             return Err(invalid_descriptor(
@@ -63,15 +51,10 @@ pub fn validate_buffer_binding(
     capabilities: &GraphicsCapabilities,
 ) -> RhiResult<()> {
     let BindingType::Buffer {
-        ty,
-        min_binding_size,
-        ..
+        ty, min_binding_size, ..
     } = entry.ty
     else {
-        return Err(invalid_descriptor(
-            "bind group",
-            "buffer bound to a non-buffer binding",
-        ));
+        return Err(invalid_descriptor("bind group", "buffer bound to a non-buffer binding"));
     };
     let (usage, alignment, maximum) = match ty {
         BufferBindingType::Uniform => (
@@ -97,10 +80,7 @@ pub fn validate_buffer_binding(
         ));
     }
     if size == 0 {
-        return Err(invalid_descriptor(
-            "bind group",
-            "buffer binding range is empty",
-        ));
+        return Err(invalid_descriptor("bind group", "buffer binding range is empty"));
     }
     if size > maximum {
         let name = match ty {
@@ -115,9 +95,7 @@ pub fn validate_buffer_binding(
             "buffer binding size violates its layout or device limit",
         ));
     }
-    if matches!(ty, BufferBindingType::Storage { .. })
-        && !size.is_multiple_of(COPY_BUFFER_ALIGNMENT)
-    {
+    if matches!(ty, BufferBindingType::Storage { .. }) && !size.is_multiple_of(COPY_BUFFER_ALIGNMENT) {
         return Err(invalid_descriptor(
             "bind group",
             "storage buffer binding size is not four-byte aligned",
@@ -126,10 +104,7 @@ pub fn validate_buffer_binding(
     Ok(())
 }
 
-pub fn validate_sampler_binding(
-    entry: &BindGroupLayoutEntry,
-    sampler: &SamplerDescriptor,
-) -> RhiResult<()> {
+pub fn validate_sampler_binding(entry: &BindGroupLayoutEntry, sampler: &SamplerDescriptor) -> RhiResult<()> {
     let BindingType::Sampler(ty) = entry.ty else {
         return Err(invalid_descriptor(
             "bind group",
@@ -141,14 +116,9 @@ pub fn validate_sampler_binding(
             "bind group",
             "comparison binding requires a comparison sampler",
         )),
-        SamplerBindingType::Filtering | SamplerBindingType::NonFiltering
-            if sampler.compare.is_some() =>
-        {
-            Err(invalid_descriptor(
-                "bind group",
-                "non-comparison binding cannot use a comparison sampler",
-            ))
-        }
+        SamplerBindingType::Filtering | SamplerBindingType::NonFiltering if sampler.compare.is_some() => Err(
+            invalid_descriptor("bind group", "non-comparison binding cannot use a comparison sampler"),
+        ),
         SamplerBindingType::NonFiltering
             if sampler.mag_filter != FilterMode::Nearest
                 || sampler.min_filter != FilterMode::Nearest
@@ -188,9 +158,7 @@ pub fn validate_texture_binding(
                 .formats
                 .iter()
                 .find(|candidate| candidate.format == view_format)
-                .ok_or_else(|| {
-                    invalid_descriptor("bind group", "texture view format is not advertised")
-                })?;
+                .ok_or_else(|| invalid_descriptor("bind group", "texture view format is not advertised"))?;
             let sample_type_matches = match (sample_type, view_format.sample_class(view_aspect)) {
                 (TextureSampleType::Float { filterable }, Some(TextureSampleClass::Float)) => {
                     !filterable || format.features.contains(TextureFormatFeatures::FILTERABLE)
@@ -233,9 +201,7 @@ pub fn validate_texture_binding(
             }
             let supports_access = capabilities.formats.iter().any(|candidate| {
                 candidate.format == format
-                    && candidate
-                        .allowed_usages
-                        .contains(TextureUsages::STORAGE_BINDING)
+                    && candidate.allowed_usages.contains(TextureUsages::STORAGE_BINDING)
                     && candidate.features.contains(storage_feature(access))
             });
             if !supports_access {
@@ -276,9 +242,7 @@ fn binding_type_class(value: BindingType) -> ResourceClass {
     match value {
         BindingType::Buffer { .. } => ResourceClass::Buffer,
         BindingType::Sampler(_) => ResourceClass::Sampler,
-        BindingType::Texture { .. } | BindingType::StorageTexture { .. } => {
-            ResourceClass::TextureView
-        }
+        BindingType::Texture { .. } | BindingType::StorageTexture { .. } => ResourceClass::TextureView,
     }
 }
 
@@ -289,8 +253,6 @@ fn binding_resource_shape(value: &BindingResource) -> (ResourceClass, Option<usi
         BindingResource::Sampler(_) => (ResourceClass::Sampler, None),
         BindingResource::SamplerArray(values) => (ResourceClass::Sampler, Some(values.len())),
         BindingResource::TextureView(_) => (ResourceClass::TextureView, None),
-        BindingResource::TextureViewArray(values) => {
-            (ResourceClass::TextureView, Some(values.len()))
-        }
+        BindingResource::TextureViewArray(values) => (ResourceClass::TextureView, Some(values.len())),
     }
 }

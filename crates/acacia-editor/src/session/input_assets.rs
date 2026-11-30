@@ -14,13 +14,7 @@ impl EditorSession {
             Ok(service) => service,
             Err(error) => return self.report_project_error("Input rename failed", "assets", error),
         };
-        match project::rename_input_journaled(
-            &service,
-            &mut self.workspace.state,
-            asset_id,
-            target,
-            new_name,
-        ) {
+        match project::rename_input_journaled(&service, &mut self.workspace.state, asset_id, target, new_name) {
             Ok(operation) => {
                 let refresh_hints = vec![
                     EditorRefreshHint::Assets,
@@ -33,11 +27,7 @@ impl EditorSession {
                     self.workspace.record_asset_operation(operation);
                     EditorCommandResult::succeeded(message, "assets", refresh_hints)
                 } else {
-                    EditorCommandResult::no_op(
-                        format!("{} changes nothing.", operation.label),
-                        "assets",
-                        refresh_hints,
-                    )
+                    EditorCommandResult::no_op(format!("{} changes nothing.", operation.label), "assets", refresh_hints)
                 }
             }
             Err(error) => self.report_project_error("Input rename failed", "assets", error),

@@ -13,11 +13,7 @@ impl LiveRouteServices for NoServices {
         None
     }
 
-    fn managed_tool_query(
-        &self,
-        callback: &str,
-        _request: &EditorHostRequest,
-    ) -> Result<EditorHostValue, String> {
+    fn managed_tool_query(&self, callback: &str, _request: &EditorHostRequest) -> Result<EditorHostValue, String> {
         Err(format!("no managed tool answers {callback}"))
     }
 

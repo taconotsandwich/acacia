@@ -17,8 +17,7 @@ const HV: vk::MemoryPropertyFlags = vk::MemoryPropertyFlags::HOST_VISIBLE;
 const HC: vk::MemoryPropertyFlags = vk::MemoryPropertyFlags::HOST_COHERENT;
 const CACHED: vk::MemoryPropertyFlags = vk::MemoryPropertyFlags::HOST_CACHED;
 const AMD_COHERENT: vk::MemoryPropertyFlags = vk::MemoryPropertyFlags::from_raw(
-    vk::MemoryPropertyFlags::DEVICE_COHERENT_AMD.as_raw()
-        | vk::MemoryPropertyFlags::DEVICE_UNCACHED_AMD.as_raw(),
+    vk::MemoryPropertyFlags::DEVICE_COHERENT_AMD.as_raw() | vk::MemoryPropertyFlags::DEVICE_UNCACHED_AMD.as_raw(),
 );
 const LOCAL_HEAP: vk::MemoryHeapFlags = vk::MemoryHeapFlags::DEVICE_LOCAL;
 const HOST_HEAP: vk::MemoryHeapFlags = vk::MemoryHeapFlags::empty();
@@ -106,17 +105,8 @@ pub(crate) fn discrete_with_256_mib_bar() -> MemoryFixture {
     MemoryFixture {
         device_type: vk::PhysicalDeviceType::DISCRETE_GPU,
         properties: layout(
-            &[
-                (8 << 30, LOCAL_HEAP),
-                (16 << 30, HOST_HEAP),
-                (256 << 20, LOCAL_HEAP),
-            ],
-            &[
-                (DL, 0),
-                (HV | HC, 1),
-                (HV | HC | CACHED, 1),
-                (DL | HV | HC, 2),
-            ],
+            &[(8 << 30, LOCAL_HEAP), (16 << 30, HOST_HEAP), (256 << 20, LOCAL_HEAP)],
+            &[(DL, 0), (HV | HC, 1), (HV | HC | CACHED, 1), (DL | HV | HC, 2)],
         ),
         optimal_image_types: 0b1111,
     }

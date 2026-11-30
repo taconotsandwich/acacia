@@ -13,8 +13,7 @@
 use acacia_core::Entity;
 use acacia_ui_api::{UiActionModifiers, UiElementId};
 use acacia_window::{
-    WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityNodeId,
-    WindowAccessibilityRequest,
+    WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityNodeId, WindowAccessibilityRequest,
 };
 
 use super::publish::{invoke, push_number_changed};
@@ -49,14 +48,7 @@ pub fn ui_accessibility_action_system(world: &mut World) {
         let Some(state) = store.get_mut(entity) else {
             continue;
         };
-        apply(
-            state,
-            stream.as_deref_mut(),
-            entity,
-            node,
-            action.request,
-            covered,
-        );
+        apply(state, stream.as_deref_mut(), entity, node, action.request, covered);
     }
 }
 
@@ -104,8 +96,7 @@ fn apply(
             if covered || !focus::may_take(state.view(), target) {
                 return;
             }
-            if let Some(previous) = seat_focus(state, target, focus::UiFocusModality::Programmatic)
-            {
+            if let Some(previous) = seat_focus(state, target, focus::UiFocusModality::Programmatic) {
                 push_focus_change(
                     stream,
                     entity,

@@ -9,17 +9,17 @@ use crate::core::net::NetworkSession;
 use super::super::net_status;
 use super::super::support::{bad_arg, status_invalid, status_ok};
 use super::{
-    ACTIVE_STANDALONE_SESSION_COUNT, STANDALONE_LIFECYCLE_GATE,
-    STANDALONE_SESSION_INVARIANT_BROKEN, STANDALONE_SESSIONS, StandaloneSession,
-    restore_standalone_session, shutdown_and_drop_standalone_session, standalone_panic_message,
-    take_standalone_session,
+    ACTIVE_STANDALONE_SESSION_COUNT, STANDALONE_LIFECYCLE_GATE, STANDALONE_SESSION_INVARIANT_BROKEN,
+    STANDALONE_SESSIONS, StandaloneSession, restore_standalone_session, shutdown_and_drop_standalone_session,
+    standalone_panic_message, take_standalone_session,
 };
 
 #[cfg(test)]
 #[path = "../../tests/ffi/standalone/teardown/mod.rs"]
 mod tests;
 
-const ACTIVE_BORROW_RETRY: &str = "an active FFI world borrow prevented clearing the world pointer; retry after the active call returns";
+const ACTIVE_BORROW_RETRY: &str =
+    "an active FFI world borrow prevented clearing the world pointer; retry after the active call returns";
 
 struct ClearedStandaloneSession {
     handle: u64,
@@ -48,13 +48,9 @@ fn stop_session(ready: &ClearedStandaloneSession, timeout: Duration, failures: &
         .owner()
         .and_then(|app| app.world.get_resource::<NetworkSession>())
     {
-        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| net.stop_and_wait(timeout)))
-        {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| net.stop_and_wait(timeout))) {
             Ok(Ok(())) => {}
-            Ok(Err(error)) => failures.push(format!(
-                "standalone session {} stop failed: {error}",
-                ready.handle
-            )),
+            Ok(Err(error)) => failures.push(format!("standalone session {} stop failed: {error}", ready.handle)),
             Err(payload) => failures.push(format!(
                 "standalone session {} stop panicked: {}",
                 ready.handle,
@@ -87,8 +83,7 @@ pub(crate) fn stop_and_destroy_all_standalone_sessions(timeout: Duration) -> Res
     let _lifecycle = STANDALONE_LIFECYCLE_GATE
         .lock()
         .map_err(|_| "standalone network lifecycle gate is poisoned".to_string())?;
-    let session =
-        STANDALONE_SESSIONS.with(|registered| std::mem::take(&mut *registered.borrow_mut()));
+    let session = STANDALONE_SESSIONS.with(|registered| std::mem::take(&mut *registered.borrow_mut()));
     let Some((handle, session)) = session else {
         let active = ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst);
         return if active == 0 {

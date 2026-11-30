@@ -82,10 +82,7 @@ fn ffi_from_pending_billboard_renderer(pending: &PendingBillboardRenderer) -> Ff
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_billboard_renderer_get(
-    entity: FfiEntity,
-    out: Out<'_, FfiBillboardRenderer>,
-) -> StatusCode {
+pub extern "C" fn acacia_billboard_renderer_get(entity: FfiEntity, out: Out<'_, FfiBillboardRenderer>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -123,10 +120,7 @@ pub extern "C" fn acacia_billboard_renderer_get(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_billboard_renderer_set(
-    entity: FfiEntity,
-    data: In<'_, FfiBillboardRenderer>,
-) -> StatusCode {
+pub extern "C" fn acacia_billboard_renderer_set(entity: FfiEntity, data: In<'_, FfiBillboardRenderer>) -> StatusCode {
     let ffi_renderer = match required(data) {
         Ok(data) => *data,
         Err(err) => return report("data", err),
@@ -142,10 +136,7 @@ pub extern "C" fn acacia_billboard_renderer_set(
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            crate::overlays::overlay_record_billboard_renderer(
-                e,
-                pending_billboard_renderer_from_ffi(&ffi_renderer),
-            );
+            crate::overlays::overlay_record_billboard_renderer(e, pending_billboard_renderer_from_ffi(&ffi_renderer));
             acacia_scripting_ffi::domain_commands::push_domain_command(
                 crate::commands::Render3dCommand::SetBillboardRenderer {
                     entity: e,

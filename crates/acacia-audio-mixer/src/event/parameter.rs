@@ -42,14 +42,9 @@ pub struct ParameterDefinition {
 impl ParameterDefinition {
     pub fn validate(&self) -> Result<(), AudioError> {
         if self.name.is_empty() {
-            return Err(AudioError::InvalidEvent(
-                "name: must not be empty".to_string(),
-            ));
+            return Err(AudioError::InvalidEvent("name: must not be empty".to_string()));
         }
-        if self
-            .flags
-            .contains(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
-        {
+        if self.flags.contains(ParameterFlags::GLOBAL | ParameterFlags::OWNER) {
             return Err(AudioError::InvalidEvent(
                 "flags: a parameter cannot be both global and owner scoped".to_string(),
             ));
@@ -88,10 +83,7 @@ impl ParameterDefinition {
 }
 
 /// The labels of a parameter that data selects from by name.
-pub fn labeled_parameter<'a>(
-    parameters: &'a [ParameterDefinition],
-    name: &str,
-) -> Result<&'a [String], AudioError> {
+pub fn labeled_parameter<'a>(parameters: &'a [ParameterDefinition], name: &str) -> Result<&'a [String], AudioError> {
     match parameters.iter().find(|parameter| parameter.name == name) {
         Some(ParameterDefinition {
             kind: ParameterKind::Labeled { labels, .. },
@@ -106,15 +98,9 @@ pub fn labeled_parameter<'a>(
     }
 }
 
-fn validate_range<T: PartialOrd + Display + Copy>(
-    min: T,
-    max: T,
-    default: T,
-) -> Result<(), AudioError> {
+fn validate_range<T: PartialOrd + Display + Copy>(min: T, max: T, default: T) -> Result<(), AudioError> {
     if max < min {
-        return Err(AudioError::InvalidEvent(format!(
-            "kind.max: {max} is below min {min}"
-        )));
+        return Err(AudioError::InvalidEvent(format!("kind.max: {max} is below min {min}")));
     }
     if !(min..=max).contains(&default) {
         return Err(AudioError::InvalidEvent(format!(
@@ -135,12 +121,7 @@ pub enum BuiltinParameter {
 }
 
 impl BuiltinParameter {
-    pub const ALL: [Self; 4] = [
-        Self::Distance,
-        Self::Direction,
-        Self::Elevation,
-        Self::Speed,
-    ];
+    pub const ALL: [Self; 4] = [Self::Distance, Self::Direction, Self::Elevation, Self::Speed];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -156,9 +137,7 @@ impl BuiltinParameter {
             .into_iter()
             .find(|builtin| builtin.name() == name)
             .ok_or_else(|| {
-                AudioError::InvalidEvent(format!(
-                    "builtin_parameter.name: unknown built-in parameter '{name}'"
-                ))
+                AudioError::InvalidEvent(format!("builtin_parameter.name: unknown built-in parameter '{name}'"))
             })
     }
 

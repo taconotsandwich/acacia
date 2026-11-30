@@ -14,19 +14,13 @@ fn inspection_of_loaded_plugin_does_not_retain_library_leases() {
     // SAFETY: this test fixture follows the processor SDK contract.
     let plugin = unsafe { registry.load_plugin(&mut audio, &fixture.path) }.unwrap();
     drop(registry);
-    let snapshot = crate::AudioInspection::capture(&audio, &mixer, None, None)
-        .with_processors(Some(&processors));
+    let snapshot = crate::AudioInspection::capture(&audio, &mixer, None, None).with_processors(Some(&processors));
     let inspected = snapshot.processors.as_ref().unwrap();
     assert_eq!(inspected.plugins[0].id, plugin);
     assert_eq!(inspected.plugins[0].name, "fixture");
     assert_eq!(inspected.plugins[0].processors.len(), 2);
     assert_eq!(inspected.factories.len(), 2);
-    assert!(
-        inspected
-            .factories
-            .iter()
-            .all(|factory| factory.live_instances == 0)
-    );
+    assert!(inspected.factories.iter().all(|factory| factory.live_instances == 0));
     processors.lock().unload_plugin(&mut audio, plugin).unwrap();
     assert_eq!(fixture.counts(), [[0, 0, 2, 2]]);
     assert_eq!(

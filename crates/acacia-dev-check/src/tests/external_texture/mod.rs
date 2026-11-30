@@ -64,10 +64,7 @@ fn a_slash_pair_inside_a_literal_does_not_start_a_comment() {
     let plain = "let url = \"https://example.invalid\"; let x = ExternalTexture;\n";
     assert_eq!(names(plain), vec![(1, "ExternalTexture".to_string())]);
     let raw = "let url = r#\"https://a\"#; let x = ExternalTextureDescriptor;\n";
-    assert_eq!(
-        names(raw),
-        vec![(1, "ExternalTextureDescriptor".to_string())]
-    );
+    assert_eq!(names(raw), vec![(1, "ExternalTextureDescriptor".to_string())]);
     let quote = "let q = '\"'; let x = ExternalTexture;\n";
     assert_eq!(names(quote), vec![(1, "ExternalTexture".to_string())]);
 }
@@ -96,12 +93,7 @@ fn a_raw_string_prefix_only_counts_at_an_identifier_boundary() {
 #[test]
 fn the_exempt_crate_list_is_sorted() {
     for pair in UNRELATED_CRATES.windows(2) {
-        assert!(
-            pair[0] < pair[1],
-            "{} must sort before {}",
-            pair[0],
-            pair[1]
-        );
+        assert!(pair[0] < pair[1], "{} must sort before {}", pair[0], pair[1]);
     }
 }
 

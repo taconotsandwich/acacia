@@ -21,9 +21,7 @@ fn declared_tool_icon(
     let snapshot = session.snapshot();
     assert!(snapshot.assets.is_empty());
     let services = crate::editor_services::fixture::services_for_session(session);
-    let state = SessionState::live(
-        Rc::try_unwrap(services).unwrap_or_else(|_| panic!("services are shared")),
-    );
+    let state = SessionState::live(Rc::try_unwrap(services).unwrap_or_else(|_| panic!("services are shared")));
     let wanted = wanted(&[(&project, &[path])]);
     let key = (project, path.to_owned());
     [(); 2].map(|()| {
@@ -86,11 +84,7 @@ fn image_project(temp: &tempfile::TempDir) -> (SessionThread, String, [String; 2
         let (session, _) = EditorSession::open_project(&root).unwrap();
         let mut session = session.with_launcher(LauncherService::with_recents_path(recents));
         for name in ["first", "second"] {
-            assert!(
-                session
-                    .register_asset(&format!("assets/{name}.png"))
-                    .is_success()
-            );
+            assert!(session.register_asset(&format!("assets/{name}.png")).is_success());
         }
         assert!(session.refresh_assets().is_success());
         let (_, logs) = acacia_console::LogCollector::channel();
@@ -177,10 +171,7 @@ fn thumbnails_reuse_the_host_cache_and_reject_stale_projects() {
 
     let both = wanted(&[(project.as_str(), &[first.as_str(), second.as_str()])]);
     let both = made(&handle, &both, |made| made.contains_key(&key(&second)));
-    assert!(
-        Arc::ptr_eq(&both[&key(&first)], &image),
-        "the image was decoded again"
-    );
+    assert!(Arc::ptr_eq(&both[&key(&first)], &image), "the image was decoded again");
 
     let rendered_asset = handle
         .read()
@@ -202,9 +193,7 @@ fn thumbnails_reuse_the_host_cache_and_reject_stale_projects() {
         EditorHostResponse::success(None)
     });
     let only_first = wanted(&[(project.as_str(), &[first.as_str()])]);
-    let rendered = made(&handle, &only_first, |made| {
-        !made.contains_key(&key(&second))
-    });
+    let rendered = made(&handle, &only_first, |made| !made.contains_key(&key(&second)));
     assert_eq!(rendered[&key(&first)].get_pixel(0, 0).0, [0, 255, 0, 255]);
     thread.stop().unwrap();
 }
@@ -302,9 +291,7 @@ fn a_selected_image_asset_reaches_the_asset_preview_as_its_image() {
             started.elapsed() < HANDOFF_TIMEOUT,
             "the Asset Preview never showed the image"
         );
-        if let Some(AssetPreviewPicture::Image(image)) =
-            handle.take_frame().and_then(|frame| frame.asset_preview)
-        {
+        if let Some(AssetPreviewPicture::Image(image)) = handle.take_frame().and_then(|frame| frame.asset_preview) {
             break image;
         }
         std::thread::sleep(Duration::from_millis(2));

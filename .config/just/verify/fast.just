@@ -4,11 +4,11 @@
 fast-rustfmt:
     just lint fmt
 
-# source line cap check
+# source line and column caps check
 [private, group("fast")]
-[metadata("id=fast.line-cap", "timeout=900", "host=dev-only-host")]
-fast-line-cap:
-    just check line-cap
+[metadata("id=fast.source-caps", "timeout=900", "host=dev-only-host")]
+fast-source-caps:
+    just lint caps
 
 # unsafe keyword budget check
 [private, group("fast")]

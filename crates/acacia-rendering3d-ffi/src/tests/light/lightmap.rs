@@ -11,25 +11,20 @@ fn lightmap_asset_values_preserve_dimensions_half_bits_and_buffer_bounds() {
     let handle = Handle::new(acacia_core::AssetId::new());
     handle.set_loading();
     assert!(handle.set_loaded(data));
-    let handle =
-        acacia_scripting_core::assets::alloc_asset_handle(UntypedHandle::from_typed(&handle));
+    let handle = acacia_scripting_core::assets::alloc_asset_handle(UntypedHandle::from_typed(&handle));
     // SAFETY: a null value buffer is a size query; nothing is written there.
-    let (count, dimensions) = out_value(|out| unsafe {
-        acacia_lightmap_data_values(handle, out, std::ptr::null_mut(), 0)
-    });
+    let (count, dimensions) =
+        out_value(|out| unsafe { acacia_lightmap_data_values(handle, out, std::ptr::null_mut(), 0) });
     assert_eq!(dimensions, [2, 3]);
     assert_eq!(count as usize, expected.len());
     let mut values = vec![0; count as usize];
     // SAFETY: `values` holds `count` writable u16 slots.
-    let (written, _) = out_value(|out| unsafe {
-        acacia_lightmap_data_values(handle, out, values.as_mut_ptr(), count)
-    });
+    let (written, _) = out_value(|out| unsafe { acacia_lightmap_data_values(handle, out, values.as_mut_ptr(), count) });
     assert_eq!(written, count);
     assert_eq!(values, expected);
     let mut too_small = [0xbeef];
     // SAFETY: `too_small` holds one writable u16 slot.
-    let status =
-        unsafe { acacia_lightmap_data_values(handle, Out::null(), too_small.as_mut_ptr(), 1) };
+    let status = unsafe { acacia_lightmap_data_values(handle, Out::null(), too_small.as_mut_ptr(), 1) };
     assert_eq!(status, -1);
     assert_eq!(too_small, [0xbeef]);
     assert_eq!(

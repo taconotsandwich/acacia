@@ -14,10 +14,7 @@ fn declared_sources_resolve_internal_links_and_reject_external_links() {
     symlink(outside.path(), project.path().join("external")).unwrap();
     for source in ["internal.so", "directory/lib.so"] {
         assert_eq!(
-            std::fs::read_to_string(
-                declared_source_path(project.path(), "library", source).unwrap()
-            )
-            .unwrap(),
+            std::fs::read_to_string(declared_source_path(project.path(), "library", source).unwrap()).unwrap(),
             "inside"
         );
     }
@@ -51,11 +48,7 @@ fn resource_tree_validates_nested_links_before_copying() {
         std::fs::read_to_string(output.path().join("payload/alias")).unwrap(),
         "internal"
     );
-    symlink(
-        outside.path().join("secret"),
-        project.path().join("tree/external"),
-    )
-    .unwrap();
+    symlink(outside.path().join("secret"), project.path().join("tree/external")).unwrap();
     let clean = output.path().join("clean");
     let error = stage_resources(
         project.path(),
@@ -66,10 +59,7 @@ fn resource_tree_validates_nested_links_before_copying() {
     )
     .unwrap_err();
     assert!(error.to_string().contains("external"));
-    assert!(
-        !clean.exists(),
-        "validate the whole tree before writing its contents"
-    );
+    assert!(!clean.exists(), "validate the whole tree before writing its contents");
     std::fs::remove_file(project.path().join("tree/external")).unwrap();
     symlink(".", project.path().join("tree/cycle")).unwrap();
     assert!(

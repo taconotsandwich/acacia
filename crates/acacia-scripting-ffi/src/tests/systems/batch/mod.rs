@@ -2,10 +2,7 @@ use acacia_ecs::Disabled;
 use acacia_script_fields::fixed_field_blob::current_fixed_field_blob_generation;
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::{ManagedScriptEntry, ScriptTypeMap};
-use {
-    acacia_script_fields::reference_table::GCHandle,
-    acacia_scripting_core::script_host::ScriptTypeId,
-};
+use {acacia_script_fields::reference_table::GCHandle, acacia_scripting_core::script_host::ScriptTypeId};
 
 use super::*;
 use crate::systems::index::{ensure_dispatch_index, index_attached_script};
@@ -19,12 +16,7 @@ fn marking_started_skips_same_key_replacement_attachment() {
     let script_type_id = ScriptTypeId(1);
     let mask = CallbackMask(CallbackMask::CB_START);
     let mut script_types = ScriptTypeMap::new();
-    script_types.register(
-        script_type_id,
-        "Game.Script".to_string(),
-        0x7259_7cc5_c88d_4883,
-        mask,
-    );
+    script_types.register(script_type_id, "Game.Script".to_string(), 0x7259_7cc5_c88d_4883, mask);
     world.insert_resource(script_types);
 
     let original_slot = ScriptSlot::new(GCHandle(11), entity_bits, mask);
@@ -95,12 +87,7 @@ fn update_batch_entries_carry_the_fixed_field_blob() {
     let script_type_id = ScriptTypeId(1);
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
     let mut script_types = ScriptTypeMap::new();
-    script_types.register(
-        script_type_id,
-        "Game.Script".to_string(),
-        0x7259_7cc5_c88d_4883,
-        mask,
-    );
+    script_types.register(script_type_id, "Game.Script".to_string(), 0x7259_7cc5_c88d_4883, mask);
     world.insert_resource(script_types);
     let slot = ScriptSlot::new(GCHandle(11), entity_bits, mask);
     let mut store = ManagedScriptStore::new();

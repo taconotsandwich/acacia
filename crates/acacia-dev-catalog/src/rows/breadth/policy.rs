@@ -86,8 +86,8 @@ pub(super) struct Catalog {
 
 pub(super) fn load(root: &Path) -> Result<Catalog, String> {
     let path = root.join(POLICY_PATH);
-    let source = std::fs::read_to_string(&path)
-        .map_err(|error| format!("read breadth policy {}: {error}", path.display()))?;
+    let source =
+        std::fs::read_to_string(&path).map_err(|error| format!("read breadth policy {}: {error}", path.display()))?;
     parse(Box::leak(source.into_boxed_str()))
 }
 
@@ -118,23 +118,16 @@ pub(super) fn parse(source: &'static str) -> Result<Catalog, String> {
     Ok(catalog)
 }
 
-fn parse_row(
-    catalog: &mut Catalog,
-    line_number: usize,
-    fields: &[&'static str],
-) -> Result<(), String> {
+fn parse_row(catalog: &mut Catalog, line_number: usize, fields: &[&'static str]) -> Result<(), String> {
     let package = fields[3];
     if !valid_package(package) {
         return Err(format!(
             "breadth policy line {line_number} has invalid package `{package}`"
         ));
     }
-    let timeout = fields[6].parse::<u64>().map_err(|_| {
-        format!(
-            "breadth policy line {line_number} has invalid timeout `{}`",
-            fields[6]
-        )
-    })?;
+    let timeout = fields[6]
+        .parse::<u64>()
+        .map_err(|_| format!("breadth policy line {line_number} has invalid timeout `{}`", fields[6]))?;
     if !(30..=1800).contains(&timeout) {
         return Err(format!(
             "breadth policy line {line_number} timeout must be between 30 and 1800 seconds"
@@ -183,9 +176,7 @@ fn parse_row(
             });
         }
         kind => {
-            return Err(format!(
-                "breadth policy line {line_number} has unknown kind `{kind}`"
-            ));
+            return Err(format!("breadth policy line {line_number} has unknown kind `{kind}`"));
         }
     }
     Ok(())
@@ -202,27 +193,19 @@ fn parse_step_id(line_number: usize, value: &'static str) -> Result<&'static str
 
 fn parse_name(line_number: usize, value: &'static str) -> Result<&'static str, String> {
     if value.is_empty() || value == "-" || value.contains('|') || value.contains(';') {
-        return Err(format!(
-            "breadth policy line {line_number} has invalid display name"
-        ));
+        return Err(format!("breadth policy line {line_number} has invalid display name"));
     }
     Ok(value)
 }
 
 fn require_marker(line_number: usize, field: &str, value: &str) -> Result<(), String> {
     if value != "-" {
-        return Err(format!(
-            "breadth policy line {line_number} {field} must be derived"
-        ));
+        return Err(format!("breadth policy line {line_number} {field} must be derived"));
     }
     Ok(())
 }
 
-fn parse_args(
-    line_number: usize,
-    package: &str,
-    value: &'static str,
-) -> Result<Vec<&'static str>, String> {
+fn parse_args(line_number: usize, package: &str, value: &'static str) -> Result<Vec<&'static str>, String> {
     let args = value.split('|').collect::<Vec<_>>();
     if args.iter().any(|argument| argument.is_empty()) || args.first() != Some(&"test") {
         return Err(format!(
@@ -301,9 +284,7 @@ fn parse_fixture(line_number: usize, value: &str) -> Result<Fixture, String> {
         "import-worker" => Ok(Fixture::ImportWorker),
         "import-worker-play-child" => Ok(Fixture::ImportWorkerAndPlayChild),
         "import-worker-managed-editor" => Ok(Fixture::ImportWorkerAndManagedEditor),
-        "import-worker-play-child-managed-editor" => {
-            Ok(Fixture::ImportWorkerPlayChildAndManagedEditor)
-        }
+        "import-worker-play-child-managed-editor" => Ok(Fixture::ImportWorkerPlayChildAndManagedEditor),
         "play-child" => Ok(Fixture::PlayChildOnly),
         "sibling-import-worker" => Ok(Fixture::SiblingImportWorker),
         "acceptance-executables" => Ok(Fixture::AcceptanceExecutables),
@@ -327,10 +308,7 @@ fn parse_capability(line_number: usize, value: &str) -> Result<Capability, Strin
 }
 
 pub(super) fn valid_package(value: &str) -> bool {
-    (value == "acacia"
-        || value
-            .strip_prefix("acacia-")
-            .is_some_and(|suffix| !suffix.is_empty()))
+    (value == "acacia" || value.strip_prefix("acacia-").is_some_and(|suffix| !suffix.is_empty()))
         && value
             .bytes()
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')

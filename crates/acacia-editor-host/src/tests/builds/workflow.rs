@@ -16,8 +16,7 @@ fn render() -> RenderCoordinator {
 }
 
 #[test]
-fn successful_script_completion_reports_warning_and_play_once_but_cancelled_completion_does_neither()
- {
+fn successful_script_completion_reports_warning_and_play_once_but_cancelled_completion_does_neither() {
     crate::initialize_editor_registry();
     for cancelled in [false, true] {
         let session = RefCell::new(EditorSession::new());
@@ -84,10 +83,7 @@ fn follow_up_is_consumed_only_by_its_build_completion() {
     let scripts = EditorJobId::from_u64(12);
     service.follow_up = Some((plugins, BuildFollowUp::ScriptsThenPlay));
     assert_eq!(service.take_follow_up(scripts), BuildFollowUp::None);
-    assert_eq!(
-        service.take_follow_up(plugins),
-        BuildFollowUp::ScriptsThenPlay
-    );
+    assert_eq!(service.take_follow_up(plugins), BuildFollowUp::ScriptsThenPlay);
     assert_eq!(service.take_follow_up(plugins), BuildFollowUp::None);
 }
 
@@ -133,12 +129,7 @@ fn script_rebuild_runs_stop_hooks_before_the_old_editor_code_disconnects() {
     let events = Rc::new(EditorEvents::default());
     let code = Recorder::new(&session);
     events.connect(code.clone(), &session.borrow());
-    let play = PlayPresentation::new(
-        &session,
-        &render,
-        &Rc::new(RefCell::new(DockState::new())),
-        &events,
-    );
+    let play = PlayPresentation::new(&session, &render, &Rc::new(RefCell::new(DockState::new())), &events);
     play.enter(None).unwrap();
     events.deliver(&session);
     code.take();
@@ -168,10 +159,7 @@ fn script_rebuild_runs_stop_hooks_before_the_old_editor_code_disconnects() {
     assert!(session.borrow().play_session_state().can_enter());
     assert_eq!(
         code.take(),
-        [
-            "hook exitingPlayMode in Playing",
-            "hook enteringEditMode in Edit",
-        ]
+        ["hook exitingPlayMode in Playing", "hook enteringEditMode in Edit",]
     );
     update.complete_script_builds(&session, || panic!("the outcome was already completed"));
     play.restore_tab_after_play();
@@ -186,9 +174,7 @@ fn script_outcome() -> BuildOutcome {
     BuildOutcome {
         output_dir: "/tmp/workflow-output".into(),
         behaviors: Vec::new(),
-        reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(
-            &Default::default(),
-        ),
+        reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(&Default::default()),
         info_message: "Built scripts".into(),
         descriptor_warning: None,
         descriptor_level: None,
@@ -203,11 +189,7 @@ fn reload_policies_and_the_reload_lock_do_not_stop_play() {
 
     crate::initialize_editor_registry();
     for (policy, locked, expected) in [
-        (
-            ScriptChangePolicy::ReloadAndContinue,
-            false,
-            ScriptReloadState::Idle,
-        ),
+        (ScriptChangePolicy::ReloadAndContinue, false, ScriptReloadState::Idle),
         (
             ScriptChangePolicy::ReloadAfterPlay,
             false,
@@ -225,10 +207,9 @@ fn reload_policies_and_the_reload_lock_do_not_stop_play() {
         if locked {
             session.borrow_mut().lock_script_reload();
         }
-        let result =
-            crate::script_build::apply_script_build(&session, script_outcome(), false, || {
-                panic!("this policy or reload lock must keep Play running")
-            });
+        let result = crate::script_build::apply_script_build(&session, script_outcome(), false, || {
+            panic!("this policy or reload lock must keep Play running")
+        });
         assert!(result.is_success(), "{result:?}");
         assert!(session.borrow().play_session_state().is_active());
         assert_eq!(session.borrow().script_reload_state(), expected);

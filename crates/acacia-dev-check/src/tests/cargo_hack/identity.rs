@@ -8,10 +8,7 @@ use super::*;
 fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
-        .find(|path| {
-            path.join("crates/acacia-engine-identity/Cargo.toml")
-                .is_file()
-        })
+        .find(|path| path.join("crates/acacia-engine-identity/Cargo.toml").is_file())
         .unwrap();
     let expected = capture::from_source_with(root, Command::output).unwrap();
     let original_lock = fs::read(root.join("Cargo.lock")).unwrap();
@@ -32,11 +29,7 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
                     .collect::<Vec<_>>()
             };
             assert_eq!(receipt(root), receipt(&snapshot.source));
-            for relative in [
-                "LICENSE",
-                "source/xatlas/xatlas.h",
-                "source/xatlas/xatlas.cpp",
-            ] {
+            for relative in ["LICENSE", "source/xatlas/xatlas.h", "source/xatlas/xatlas.cpp"] {
                 assert_eq!(
                     fs::read(root.join("vendor/xatlas").join(relative)).unwrap(),
                     fs::read(snapshot.source.join("vendor/xatlas").join(relative)).unwrap(),
@@ -74,41 +67,30 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
                 line.starts_with("Compiling acacia-engine-identity ")
                     || line.starts_with("Checking acacia-engine-identity ")
             });
-            assert!(
-                !rebuilt,
-                "the second snapshot rebuilt the identity crate: {stderr}"
-            );
+            assert!(!rebuilt, "the second snapshot rebuilt the identity crate: {stderr}");
         }
 
-        let outputs = fs::read_dir(
-            snapshot
-                .target
-                .join("build")
-                .join(target)
-                .join("debug/build"),
-        )
-        .unwrap()
-        .filter_map(Result::ok)
-        .filter(|entry| {
-            entry
-                .file_name()
-                .to_string_lossy()
-                .starts_with("acacia-engine-identity-")
-        })
-        .filter_map(|entry| fs::read_to_string(entry.path().join("output")).ok())
-        .collect::<Vec<_>>();
+        let outputs = fs::read_dir(snapshot.target.join("build").join(target).join("debug/build"))
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("acacia-engine-identity-")
+            })
+            .filter_map(|entry| fs::read_to_string(entry.path().join("output")).ok())
+            .collect::<Vec<_>>();
         assert!(
             outputs.iter().any(|output| {
                 output.contains(&format!(
                     "cargo:rustc-env=ACACIA_ENGINE_VERSION={}\n",
                     expected.version()
-                )) && output.contains(&format!(
-                    "cargo:rustc-env=ACACIA_ENGINE_COMMIT={}\n",
-                    expected.commit()
-                )) && output.contains(&format!(
-                    "cargo:rustc-env=ACACIA_ENGINE_DIRTY={}\n",
-                    expected.is_dirty()
-                ))
+                )) && output.contains(&format!("cargo:rustc-env=ACACIA_ENGINE_COMMIT={}\n", expected.commit()))
+                    && output.contains(&format!(
+                        "cargo:rustc-env=ACACIA_ENGINE_DIRTY={}\n",
+                        expected.is_dirty()
+                    ))
             }),
             "no build-script output carries the caller identity {expected}: {outputs:?}"
         );
@@ -116,28 +98,19 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
         snapshot.finish(true).unwrap();
         assert!(source.is_dir());
         assert_eq!(fs::read(root.join("Cargo.lock")).unwrap(), original_lock);
-        assert_eq!(
-            fs::read(root.join(ENGINE_IDENTITY_FILE)).ok(),
-            original_stamp
-        );
+        assert_eq!(fs::read(root.join(ENGINE_IDENTITY_FILE)).ok(), original_stamp);
     }
 
     for kind in [io::ErrorKind::TimedOut, io::ErrorKind::Interrupted] {
         let error = SourceSnapshot::prepare(root, 1, |command| {
             if command.get_args().any(|arg| arg == "capture-identity") {
                 assert_eq!(command.get_program(), "cargo");
-                return Err(io::Error::new(
-                    kind,
-                    "identity capture stopped by supervisor",
-                ));
+                return Err(io::Error::new(kind, "identity capture stopped by supervisor"));
             }
             command.output()
         })
         .err()
         .unwrap();
-        assert!(
-            error.contains("identity capture stopped by supervisor"),
-            "{error}"
-        );
+        assert!(error.contains("identity capture stopped by supervisor"), "{error}");
     }
 }

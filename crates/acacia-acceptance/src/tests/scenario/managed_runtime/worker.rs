@@ -6,11 +6,10 @@ use std::{
 };
 
 use crate::{
-    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry,
-    identify_fixture_source,
+    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry, identify_fixture_source,
     scenario::reviewed_managed::{
-        MANAGED_CLOCK_ENV, ManagedClockArtifact, ManagedWorkerArtifact, ManagedWorkerCase,
-        RESULT_FILE, read_strict_result, worker_clr_environment,
+        MANAGED_CLOCK_ENV, ManagedClockArtifact, ManagedWorkerArtifact, ManagedWorkerCase, RESULT_FILE,
+        read_strict_result, worker_clr_environment,
     },
 };
 
@@ -36,8 +35,7 @@ impl ManagedWorkerScenario {
             &manifest_dir.join("../../samples"),
         )
         .expect("capture immutable managed-runtime fixture identity");
-        let workspace =
-            FixtureWorkspace::copy_from_identity(&identity).expect("copy managed-runtime fixture");
+        let workspace = FixtureWorkspace::copy_from_identity(&identity).expect("copy managed-runtime fixture");
         Self {
             identity,
             workspace: Some(workspace),
@@ -58,22 +56,18 @@ impl ManagedWorkerScenario {
                 result_path.display()
             ));
         }
-        let log_root = workspace
-            .scenario_root()
-            .join(format!("{}-logs", case.as_str()));
-        fs::create_dir_all(&log_root)
-            .map_err(|error| format!("create managed worker log directory: {error}"))?;
+        let log_root = workspace.scenario_root().join(format!("{}-logs", case.as_str()));
+        fs::create_dir_all(&log_root).map_err(|error| format!("create managed worker log directory: {error}"))?;
         let stdout_path = log_root.join("stdout.log");
         let stderr_path = log_root.join("stderr.log");
-        let stdout = File::create(&stdout_path)
-            .map_err(|error| format!("create managed worker stdout log: {error}"))?;
-        let stderr = File::create(&stderr_path)
-            .map_err(|error| format!("create managed worker stderr log: {error}"))?;
+        let stdout =
+            File::create(&stdout_path).map_err(|error| format!("create managed worker stdout log: {error}"))?;
+        let stderr =
+            File::create(&stderr_path).map_err(|error| format!("create managed worker stderr log: {error}"))?;
         let clock = ManagedClockArtifact::reviewed_for(case);
 
         let mut command = Command::new(
-            std::env::current_exe()
-                .map_err(|error| format!("resolve managed worker test binary: {error}"))?,
+            std::env::current_exe().map_err(|error| format!("resolve managed worker test binary: {error}"))?,
         );
         command
             .args([

@@ -165,10 +165,7 @@ pub trait EditorCode {
     fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, String>;
     /// Run the asset postprocessors after an import; the result lists the
     /// ones that threw.
-    fn run_asset_postprocessors(
-        &self,
-        changes: &ImportedAssetChanges,
-    ) -> Result<Vec<String>, String>;
+    fn run_asset_postprocessors(&self, changes: &ImportedAssetChanges) -> Result<Vec<String>, String>;
 }
 
 /// The CoreCLR editor session.
@@ -180,8 +177,7 @@ impl EditorCode for ManagedEditorCode {
     }
 
     fn raise(&self, event: &EditorEvent) -> Result<(), String> {
-        crate::managed_editor::raise_editor_event(&event.to_json())
-            .map_err(|error| error.to_string())
+        crate::managed_editor::raise_editor_event(&event.to_json()).map_err(|error| error.to_string())
     }
 
     fn disabled_commands(&self) -> Result<Vec<String>, String> {
@@ -189,14 +185,10 @@ impl EditorCode for ManagedEditorCode {
     }
 
     fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, String> {
-        crate::managed_editor::run_build_processors(&stage.to_json())
-            .map_err(|error| error.to_string())
+        crate::managed_editor::run_build_processors(&stage.to_json()).map_err(|error| error.to_string())
     }
 
-    fn run_asset_postprocessors(
-        &self,
-        changes: &ImportedAssetChanges,
-    ) -> Result<Vec<String>, String> {
+    fn run_asset_postprocessors(&self, changes: &ImportedAssetChanges) -> Result<Vec<String>, String> {
         crate::managed_editor::run_asset_postprocessors(&asset_changes_json(changes).to_string())
             .map_err(|error| error.to_string())
     }
@@ -373,11 +365,7 @@ impl EditorEvents {
     /// the code on the next delivery. One that throws does not stop the
     /// others; the console says which and why. They call back into the
     /// editor, so no session borrow may be held.
-    pub fn postprocess_assets(
-        &self,
-        changes: ImportedAssetChanges,
-        session: &RefCell<EditorSession>,
-    ) {
+    pub fn postprocess_assets(&self, changes: ImportedAssetChanges, session: &RefCell<EditorSession>) {
         if changes.is_empty() {
             return;
         }
@@ -457,10 +445,7 @@ impl EditorEvents {
     }
 
     fn code(&self) -> Option<Rc<dyn EditorCode>> {
-        self.connected
-            .borrow()
-            .as_ref()
-            .map(|(code, _)| Rc::clone(code))
+        self.connected.borrow().as_ref().map(|(code, _)| Rc::clone(code))
     }
 }
 

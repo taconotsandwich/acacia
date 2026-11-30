@@ -23,9 +23,7 @@ pub fn format_error_chain(err: &dyn core::error::Error) -> String {
 
 #[derive(Debug, thiserror::Error)]
 pub enum DylibError {
-    #[error(
-        "native plugin import name '{name}' is reserved by the engine; choose a different project key"
-    )]
+    #[error("native plugin import name '{name}' is reserved by the engine; choose a different project key")]
     ReservedImportName { name: String },
     #[cfg(feature = "native-importer")]
     #[error(transparent)]
@@ -50,16 +48,10 @@ pub enum DylibError {
     },
 
     #[error("failed to load library at {path}: {}", format_error_chain(source))]
-    LoadFailed {
-        path: PathBuf,
-        source: libloading::Error,
-    },
+    LoadFailed { path: PathBuf, source: libloading::Error },
 
     #[error("I/O error for dynamic library at {path}: {source}")]
-    Io {
-        path: PathBuf,
-        source: std::io::Error,
-    },
+    Io { path: PathBuf, source: std::io::Error },
 
     #[error("library `{name}` is not loaded")]
     NotLoaded { name: String },
@@ -76,9 +68,7 @@ pub enum DylibError {
     },
 
     #[cfg(feature = "native-importer")]
-    #[error(
-        "native importer library `{library}` at {path} was not loaded with a host-attested digest"
-    )]
+    #[error("native importer library `{library}` at {path} was not loaded with a host-attested digest")]
     UnverifiedNativeImporterLibrary { library: String, path: PathBuf },
 
     #[cfg(feature = "hot-reload")]
@@ -87,11 +77,7 @@ pub enum DylibError {
 
     #[cfg(feature = "native-importer")]
     #[error("native importer ABI mismatch in library `{library}`: expected {expected}, got {got}")]
-    NativeImporterAbiMismatch {
-        library: String,
-        expected: u64,
-        got: u64,
-    },
+    NativeImporterAbiMismatch { library: String, expected: u64, got: u64 },
 
     #[cfg(feature = "native-importer")]
     #[error("invalid native importer capability in library `{library}`: {reason}")]
@@ -110,9 +96,7 @@ pub enum DylibError {
     },
 
     #[cfg(feature = "native-importer")]
-    #[error(
-        "native importer `{importer}` in library `{library}` panicked while releasing `{operation}` response"
-    )]
+    #[error("native importer `{importer}` in library `{library}` panicked while releasing `{operation}` response")]
     NativeImporterReleasePanic {
         library: String,
         importer: String,
@@ -120,9 +104,7 @@ pub enum DylibError {
     },
 
     #[cfg(feature = "native-importer")]
-    #[error(
-        "invalid `{operation}` request for native importer `{importer}` in library `{library}`: {reason}"
-    )]
+    #[error("invalid `{operation}` request for native importer `{importer}` in library `{library}`: {reason}")]
     InvalidNativeImporterRequest {
         library: String,
         importer: String,
@@ -131,9 +113,7 @@ pub enum DylibError {
     },
 
     #[cfg(feature = "native-importer")]
-    #[error(
-        "invalid `{operation}` response from native importer `{importer}` in library `{library}`: {reason}"
-    )]
+    #[error("invalid `{operation}` response from native importer `{importer}` in library `{library}`: {reason}")]
     InvalidNativeImporterResponse {
         library: String,
         importer: String,
@@ -142,9 +122,7 @@ pub enum DylibError {
     },
 
     #[cfg(feature = "native-importer")]
-    #[error(
-        "native importer `{importer}` in library `{library}` failed during `{operation}`: {message}"
-    )]
+    #[error("native importer `{importer}` in library `{library}` failed during `{operation}`: {message}")]
     NativeImporterCallFailed {
         library: String,
         importer: String,

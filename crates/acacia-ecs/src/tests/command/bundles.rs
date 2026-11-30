@@ -4,16 +4,8 @@ use super::*;
 fn world_bundle_uses_one_archetype_transition() {
     let mut world = World::new();
     let entity = world.spawn_bundle((
-        Position {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
-        Velocity {
-            x: 4.0,
-            y: 5.0,
-            z: 6.0,
-        },
+        Position { x: 1.0, y: 2.0, z: 3.0 },
+        Velocity { x: 4.0, y: 5.0, z: 6.0 },
         Health { hp: 70 },
         BundleMarker,
     ));
@@ -26,10 +18,7 @@ fn world_bundle_uses_one_archetype_transition() {
             .find_add_target(ArchetypeId::EMPTY, ComponentTypeId::of::<Position>()),
         None
     );
-    assert_eq!(
-        world.get::<Health>(entity).as_deref(),
-        Some(&Health { hp: 70 })
-    );
+    assert_eq!(world.get::<Health>(entity).as_deref(), Some(&Health { hp: 70 }));
     assert!(world.get::<BundleMarker>(entity).is_some());
 }
 
@@ -48,39 +37,21 @@ fn deferred_bundle_skips_empty_archetype_transition() {
     assert!(queue.apply(&mut world));
     assert_eq!(world.structural_epoch(), 1);
     assert_eq!(world.archetypes().len(), 2);
-    assert_eq!(
-        world.get::<Health>(entity).as_deref(),
-        Some(&Health { hp: 90 })
-    );
+    assert_eq!(world.get::<Health>(entity).as_deref(), Some(&Health { hp: 90 }));
 }
 
 #[test]
 fn bundle_overwrites_and_adds_with_one_transition() {
     let mut world = World::new();
     let entity = world.spawn();
-    world.insert(
-        entity,
-        Position {
-            x: 1.0,
-            y: 1.0,
-            z: 1.0,
-        },
-    );
+    world.insert(entity, Position { x: 1.0, y: 1.0, z: 1.0 });
     let epoch = world.structural_epoch();
 
     world.insert_bundle(
         entity,
         (
-            Position {
-                x: 9.0,
-                y: 8.0,
-                z: 7.0,
-            },
-            Velocity {
-                x: 2.0,
-                y: 3.0,
-                z: 4.0,
-            },
+            Position { x: 9.0, y: 8.0, z: 7.0 },
+            Velocity { x: 2.0, y: 3.0, z: 4.0 },
             Health { hp: 55 },
         ),
     );
@@ -88,36 +59,18 @@ fn bundle_overwrites_and_adds_with_one_transition() {
     assert_eq!(world.structural_epoch(), epoch + 1);
     assert_eq!(world.archetypes().len(), 3);
     assert_eq!(world.get::<Position>(entity).unwrap().x, 9.0);
-    assert_eq!(
-        world.get::<Health>(entity).as_deref(),
-        Some(&Health { hp: 55 })
-    );
+    assert_eq!(world.get::<Health>(entity).as_deref(), Some(&Health { hp: 55 }));
 }
 
 #[test]
 fn bundle_replacement_preserves_added_and_marks_changed() {
     let mut world = World::new();
-    let entity = world.spawn_bundle((Position {
-        x: 1.0,
-        y: 2.0,
-        z: 3.0,
-    },));
+    let entity = world.spawn_bundle((Position { x: 1.0, y: 2.0, z: 3.0 },));
     let reader = ChangeReader::from_cursor(world.change_cursor());
 
     world.insert_bundle(
         entity,
-        (
-            Position {
-                x: 9.0,
-                y: 8.0,
-                z: 7.0,
-            },
-            Velocity {
-                x: 4.0,
-                y: 5.0,
-                z: 6.0,
-            },
-        ),
+        (Position { x: 9.0, y: 8.0, z: 7.0 }, Velocity { x: 4.0, y: 5.0, z: 6.0 }),
     );
 
     let read = world.change_read(&reader);
@@ -137,24 +90,10 @@ fn bundle_replacement_preserves_added_and_marks_changed() {
 fn reserved_bundle_components_are_reported_added() {
     let mut world = World::new();
     let reader = ChangeReader::from_start();
-    let entity = world.spawn_bundle((
-        Position {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
-        Velocity {
-            x: 4.0,
-            y: 5.0,
-            z: 6.0,
-        },
-    ));
+    let entity = world.spawn_bundle((Position { x: 1.0, y: 2.0, z: 3.0 }, Velocity { x: 4.0, y: 5.0, z: 6.0 }));
     let read = world.change_read(&reader);
 
-    for component_id in [
-        ComponentTypeId::of::<Position>(),
-        ComponentTypeId::of::<Velocity>(),
-    ] {
+    for component_id in [ComponentTypeId::of::<Position>(), ComponentTypeId::of::<Velocity>()] {
         let change = world
             .component_change_by_id(entity, component_id, read)
             .expect("bundle component exists");
@@ -273,15 +212,9 @@ fn bundle_in_place_replacement_keeps_structural_epoch() {
     assert_eq!(world.structural_epoch(), epoch);
     assert_eq!(drops.load(Ordering::SeqCst), 1);
     assert_eq!(world.get::<DropTracked>(entity).unwrap().value, 2);
-    assert_eq!(
-        world.get::<Health>(entity).as_deref(),
-        Some(&Health { hp: 2 })
-    );
+    assert_eq!(world.get::<Health>(entity).as_deref(), Some(&Health { hp: 2 }));
     let read = world.change_read(&reader);
-    for component_id in [
-        ComponentTypeId::of::<DropTracked>(),
-        ComponentTypeId::of::<Health>(),
-    ] {
+    for component_id in [ComponentTypeId::of::<DropTracked>(), ComponentTypeId::of::<Health>()] {
         let change = world
             .component_change_by_id(entity, component_id, read)
             .expect("component remains present");
@@ -304,15 +237,11 @@ fn explicit_bundle_value_overrides_requirement_default() {
     let mut world = World::new();
     world.register_component::<RequiredValue>(RequiredValue::name());
     let requires_id = world.register_component::<RequiresValue>(RequiresValue::name());
-    assert!(
-        world
-            .component_registry_mut()
-            .add_required::<RequiredValue>(
-                requires_id,
-                RequiredValue::name(),
-                RemovalPolicy::Prevent,
-            )
-    );
+    assert!(world.component_registry_mut().add_required::<RequiredValue>(
+        requires_id,
+        RequiredValue::name(),
+        RemovalPolicy::Prevent,
+    ));
     world.component_registry_mut().rebuild_required_by();
 
     let hook_order = Arc::new(Mutex::new(Vec::new()));
@@ -335,9 +264,6 @@ fn explicit_bundle_value_overrides_requirement_default() {
     let entity = world.spawn_bundle((RequiresValue, RequiredValue(42)));
 
     assert_eq!(world.get::<RequiredValue>(entity).unwrap().0, 42);
-    assert_eq!(
-        hook_order.lock().unwrap().as_slice(),
-        &["requires", "required"]
-    );
+    assert_eq!(hook_order.lock().unwrap().as_slice(), &["requires", "required"]);
     assert_eq!(world.structural_epoch(), 1);
 }

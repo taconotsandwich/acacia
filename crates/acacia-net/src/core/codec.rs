@@ -26,9 +26,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;
-use crate::core::limits::{
-    MAX_APPLICATION_PAYLOAD_BYTES, MAX_TRANSPORT_FRAME_BYTES, NATIVE_CODEC_HEADER_BYTES,
-};
+use crate::core::limits::{MAX_APPLICATION_PAYLOAD_BYTES, MAX_TRANSPORT_FRAME_BYTES, NATIVE_CODEC_HEADER_BYTES};
 use crate::core::message::{MessageTypeId, NetMessage};
 
 const FLAG_COMPRESSED: u8 = 0b0000_0001;
@@ -67,8 +65,7 @@ pub(crate) enum InternalControlFrame {
 /// cannot alias it with a user message.
 pub(crate) fn encode_assign_client_id(client_id: u64) -> Bytes {
     debug_assert_ne!(client_id, 0, "zero is the offline identity sentinel");
-    let mut frame =
-        BytesMut::with_capacity(FRAME_HEADER_BYTES + CONTROL_ASSIGN_CLIENT_ID_PAYLOAD_LEN);
+    let mut frame = BytesMut::with_capacity(FRAME_HEADER_BYTES + CONTROL_ASSIGN_CLIENT_ID_PAYLOAD_LEN);
     frame.put_u8(FLAG_INTERNAL_CONTROL);
     frame.put_u8(ChannelKind::ReliableOrdered.as_u8());
     frame.put_u64(0);
@@ -79,18 +76,15 @@ pub(crate) fn encode_assign_client_id(client_id: u64) -> Bytes {
 }
 
 #[cfg(feature = "websocket")]
-pub(crate) fn decode_authentication_frame(
-    mut bytes: Bytes,
-) -> Result<zeroize::Zeroizing<Vec<u8>>, NetError> {
-    let frame = try_decode_frame(&mut bytes)?
-        .ok_or_else(|| NetError::Codec("incomplete authentication frame".into()))?;
+pub(crate) fn decode_authentication_frame(mut bytes: Bytes) -> Result<zeroize::Zeroizing<Vec<u8>>, NetError> {
+    let frame =
+        try_decode_frame(&mut bytes)?.ok_or_else(|| NetError::Codec("incomplete authentication frame".into()))?;
     if !bytes.is_empty()
         || frame.header.flags != FLAG_INTERNAL_CONTROL
         || frame.header.channel != ChannelKind::ReliableOrdered
         || frame.header.type_id.raw() != 0
         || frame.payload.first() != Some(&CONTROL_AUTHENTICATE)
-        || !(crate::core::join_ticket::MIN_JOIN_TICKET_BYTES
-            ..=crate::core::join_ticket::MAX_JOIN_TICKET_BYTES)
+        || !(crate::core::join_ticket::MIN_JOIN_TICKET_BYTES..=crate::core::join_ticket::MAX_JOIN_TICKET_BYTES)
             .contains(&frame.payload.len().saturating_sub(1))
     {
         return Err(NetError::Codec("invalid authentication frame".into()));
@@ -109,9 +103,7 @@ pub(crate) fn decode_internal_control(
         return Ok(None);
     }
     if header.flags != FLAG_INTERNAL_CONTROL {
-        return Err(NetError::Codec(
-            "internal control frame has incompatible flags".into(),
-        ));
+        return Err(NetError::Codec("internal control frame has incompatible flags".into()));
     }
     if header.channel != ChannelKind::ReliableOrdered || header.type_id.raw() != 0 {
         return Err(NetError::Codec(
@@ -125,11 +117,7 @@ pub(crate) fn decode_internal_control(
             "internal control frame has invalid assignment payload".into(),
         ));
     }
-    let client_id = u64::from_be_bytes(
-        payload[1..]
-            .try_into()
-            .expect("assignment payload length was checked"),
-    );
+    let client_id = u64::from_be_bytes(payload[1..].try_into().expect("assignment payload length was checked"));
     if client_id == 0 {
         return Err(NetError::Codec(
             "internal control frame assigned the offline identity".into(),
@@ -282,10 +270,7 @@ impl Extend<u8> for VecAppender<'_> {
 /// Append the encoding of `value` to `output`. Used by the derive macro's
 /// per-field delta encoder, which packs several field payloads back to back.
 #[doc(hidden)]
-pub fn encode_bounded_into_str<T: Serialize>(
-    value: &T,
-    output: &mut Vec<u8>,
-) -> Result<(), String> {
+pub fn encode_bounded_into_str<T: Serialize>(value: &T, output: &mut Vec<u8>) -> Result<(), String> {
     postcard::to_extend(value, VecAppender(output))
         .map(|_| ())
         .map_err(|error| error.to_string())

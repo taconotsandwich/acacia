@@ -5,9 +5,7 @@
 //! `serialize.rs`, then verifying decode -> encode is bit-identical.
 
 use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
-use acacia_navigation3d::serialize::{
-    MAGIC, NAVIGATION_MESH_V1, NavMeshDeserializeError, read_navmesh, write_navmesh,
-};
+use acacia_navigation3d::serialize::{MAGIC, NAVIGATION_MESH_V1, NavMeshDeserializeError, read_navmesh, write_navmesh};
 use glam::Vec3;
 
 fn empty_navmesh() -> NavMesh3D {
@@ -30,10 +28,7 @@ fn roundtrip_navmesh_with_polygons() {
     let blob = build_sample_blob();
     let decoded = read_navmesh(&blob).expect("sample blob should decode");
     let reencoded = write_navmesh(&decoded);
-    assert_eq!(
-        blob, reencoded,
-        "decoded -> encoded must produce the same bytes"
-    );
+    assert_eq!(blob, reencoded, "decoded -> encoded must produce the same bytes");
     let decoded_again = read_navmesh(&reencoded).expect("re-encoded blob should decode");
     assert_eq!(decoded, decoded_again);
 
@@ -107,14 +102,8 @@ fn build_sample_blob() -> Vec<u8> {
     write_vec3(&mut buf, Vec3::new(-1.0, 0.0, 1.0));
 
     // 2 polygons (triangles).
-    write_polygon(
-        &mut buf,
-        &triangle_poly([0, 1, 2], [1, u32::MAX, u32::MAX], 0),
-    );
-    write_polygon(
-        &mut buf,
-        &triangle_poly([0, 2, 3], [0, u32::MAX, u32::MAX], 0),
-    );
+    write_polygon(&mut buf, &triangle_poly([0, 1, 2], [1, u32::MAX, u32::MAX], 0));
+    write_polygon(&mut buf, &triangle_poly([0, 2, 3], [0, u32::MAX, u32::MAX], 0));
 
     // 0 detail vertices.
     // detail_tri_count

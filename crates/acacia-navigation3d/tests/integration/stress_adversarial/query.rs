@@ -22,11 +22,7 @@ fn find_path_with_inf_goal_returns_empty_no_panic() {
 #[test]
 fn find_path_with_neg_inf_components_returns_empty_no_panic() {
     let world = loaded_world();
-    let path = world.find_path(
-        Vec3::new(f32::NEG_INFINITY, 0.0, 0.0),
-        Vec3::new(2.0, 0.0, 2.0),
-        0,
-    );
+    let path = world.find_path(Vec3::new(f32::NEG_INFINITY, 0.0, 0.0), Vec3::new(2.0, 0.0, 2.0), 0);
     assert!(path.waypoints().is_empty());
 }
 

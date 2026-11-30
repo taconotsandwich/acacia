@@ -93,13 +93,7 @@ fn a_new_request_replaces_a_destination_still_waiting() {
     h.clips.insert("destination".into(), clip);
     ramp(&mut h, "other", SECOND);
     load(&mut h, "destination", destination());
-    load(
-        &mut h,
-        "other",
-        definition(Instrument::Single {
-            clip: "other".into(),
-        }),
-    );
+    load(&mut h, "other", definition(Instrument::Single { clip: "other".into() }));
     let mut data = source_to("destination", MusicSync::NextBar, Quantization::Immediate);
     let mut second = jump_to("other", MusicSync::NextBeat, Quantization::Immediate);
     second.name = "second".into();
@@ -134,11 +128,7 @@ fn the_source_id_controls_the_whole_chain() {
     h.render(block);
     let frames = h.render(block);
     let expected = (level + 2.0 * block as f32 * (level / (1920.0 + 480.0))) * 0.5;
-    assert!(
-        (frames[0] - expected).abs() < 0.02,
-        "{} {expected}",
-        frames[0]
-    );
+    assert!((frames[0] - expected).abs() < 0.02, "{} {expected}", frames[0]);
 
     h.events.pause(id).unwrap();
     h.tick();

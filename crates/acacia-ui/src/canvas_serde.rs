@@ -66,8 +66,8 @@ fn optional_entity_ref(
     if stored.trim().is_empty() {
         return Ok(None);
     }
-    let id = uuid::Uuid::parse_str(stored)
-        .map_err(|e| ui_canvas_deserialize_error(format!("invalid {field} UUID: {e}")))?;
+    let id =
+        uuid::Uuid::parse_str(stored).map_err(|e| ui_canvas_deserialize_error(format!("invalid {field} UUID: {e}")))?;
     world
         .lookup_by_id(id)
         .ok_or_else(|| ui_canvas_deserialize_error(format!("{field} does not resolve to a node")))
@@ -100,10 +100,7 @@ fn validate_world_placement_component(
         return Ok(());
     }
     #[cfg(feature = "dimension-3d")]
-    if world
-        .get_component::<acacia_ecs::LocalTransform3D>(placement)
-        .is_some()
-    {
+    if world.get_component::<acacia_ecs::LocalTransform3D>(placement).is_some() {
         return Ok(());
     }
     Err(ui_canvas_deserialize_error(
@@ -128,10 +125,7 @@ fn required_vec2(table: &acacia_binary::Table, field: &str) -> Result<[f32; 2], 
     Ok([x, y])
 }
 
-fn validate_target_window(
-    world: &acacia_ecs::World,
-    target_window: WindowId,
-) -> Result<WindowId, NodeError> {
+fn validate_target_window(world: &acacia_ecs::World, target_window: WindowId) -> Result<WindowId, NodeError> {
     if let Some(windows) = world.get_resource::<acacia_window::Windows>() {
         if !windows.contains(target_window) {
             return Err(ui_canvas_deserialize_error("TargetWindow does not exist"));
@@ -144,10 +138,7 @@ fn validate_target_window(
     Ok(target_window)
 }
 
-fn ui_document_handle(
-    world: &acacia_ecs::World,
-    document_id: AssetId,
-) -> Handle<CompiledUiDocument> {
+fn ui_document_handle(world: &acacia_ecs::World, document_id: AssetId) -> Handle<CompiledUiDocument> {
     if document_id == AssetId::NIL {
         return Handle::new(document_id);
     }
@@ -181,19 +172,13 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
             RenderMode::ScreenSpaceCamera => "ScreenSpaceCamera",
             RenderMode::WorldSpace => "WorldSpace",
         };
-        table.insert(
-            "RenderMode".into(),
-            acacia_binary::Value::String(mode_str.into()),
-        );
+        table.insert("RenderMode".into(), acacia_binary::Value::String(mode_str.into()));
         let scale_mode_str = match canvas.scale_mode {
             CanvasScaleMode::ConstantPixelSize => "ConstantPixelSize",
             CanvasScaleMode::ScaleWithScreenSize => "ScaleWithScreenSize",
             CanvasScaleMode::ConstantPhysicalSize => "ConstantPhysicalSize",
         };
-        table.insert(
-            "ScaleMode".into(),
-            acacia_binary::Value::String(scale_mode_str.into()),
-        );
+        table.insert("ScaleMode".into(), acacia_binary::Value::String(scale_mode_str.into()));
         table.insert(
             "TargetWindow".into(),
             acacia_binary::Value::Integer(canvas.target_window.0 as i64),
@@ -253,24 +238,16 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
                 acacia_binary::Value::Float(canvas.world_size[1] as f64),
             ]),
         );
-        table.insert(
-            "DepthTest".into(),
-            acacia_binary::Value::Boolean(canvas.depth_test),
-        );
-        table.insert(
-            "FaceCamera".into(),
-            acacia_binary::Value::Boolean(canvas.face_camera),
-        );
+        table.insert("DepthTest".into(), acacia_binary::Value::Boolean(canvas.depth_test));
+        table.insert("FaceCamera".into(), acacia_binary::Value::Boolean(canvas.face_camera));
         Ok(Some(acacia_binary::Value::Table(table)))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
-        let table = value
-            .as_table()
-            .ok_or_else(|| NodeError::ComponentDeserialize {
-                component: "UICanvas".to_string(),
-                message: "expected value table".to_string(),
-            })?;
+        let table = value.as_table().ok_or_else(|| NodeError::ComponentDeserialize {
+            component: "UICanvas".to_string(),
+            message: "expected value table".to_string(),
+        })?;
 
         let doc_uuid_str = required_str(table, "Document")?;
         let doc_uuid = uuid::Uuid::parse_str(doc_uuid_str)
@@ -283,9 +260,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
             "ScreenSpaceCamera" => RenderMode::ScreenSpaceCamera,
             "WorldSpace" => RenderMode::WorldSpace,
             _ => {
-                return Err(ui_canvas_deserialize_error(format!(
-                    "invalid RenderMode '{mode_str}'"
-                )));
+                return Err(ui_canvas_deserialize_error(format!("invalid RenderMode '{mode_str}'")));
             }
         };
 
@@ -303,14 +278,11 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
 
         let target_window_value = required_i64(table, "TargetWindow")?;
         if target_window_value < 0 {
-            return Err(ui_canvas_deserialize_error(
-                "TargetWindow must be non-negative",
-            ));
+            return Err(ui_canvas_deserialize_error("TargetWindow must be non-negative"));
         }
         let target_window = validate_target_window(world, WindowId(target_window_value as u64))?;
-        let sort_order = i32::try_from(required_i64(table, "SortOrder")?).map_err(|_| {
-            ui_canvas_deserialize_error("SortOrder must fit in a signed 32-bit integer")
-        })?;
+        let sort_order = i32::try_from(required_i64(table, "SortOrder")?)
+            .map_err(|_| ui_canvas_deserialize_error("SortOrder must fit in a signed 32-bit integer"))?;
         let target_camera = optional_entity_ref(world, table, "TargetCamera")?;
         if mode == RenderMode::ScreenSpaceCamera {
             let Some(target_camera) = target_camera else {
@@ -363,11 +335,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
             ));
         }
         let world_size = required_vec2(table, "WorldSize")?;
-        if !world_size[0].is_finite()
-            || !world_size[1].is_finite()
-            || world_size[0] <= 0.0
-            || world_size[1] <= 0.0
-        {
+        if !world_size[0].is_finite() || !world_size[1].is_finite() || world_size[0] <= 0.0 || world_size[1] <= 0.0 {
             return Err(ui_canvas_deserialize_error(
                 "WorldSize must contain finite values greater than zero",
             ));
@@ -412,14 +380,8 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         );
         table.insert("TargetWindow".into(), acacia_binary::Value::Integer(0));
         table.insert("SortOrder".into(), acacia_binary::Value::Integer(0));
-        table.insert(
-            "TargetCamera".into(),
-            acacia_binary::Value::String(String::new()),
-        );
-        table.insert(
-            "WorldPlacement".into(),
-            acacia_binary::Value::String(String::new()),
-        );
+        table.insert("TargetCamera".into(), acacia_binary::Value::String(String::new()));
+        table.insert("WorldPlacement".into(), acacia_binary::Value::String(String::new()));
         table.insert(
             "ReferenceResolution".into(),
             acacia_binary::Value::Array(vec![
@@ -431,17 +393,11 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
             "ScreenMatchMode".into(),
             acacia_binary::Value::String("MatchWidthOrHeight".into()),
         );
-        table.insert(
-            "MatchWidthOrHeight".into(),
-            acacia_binary::Value::Float(0.5),
-        );
+        table.insert("MatchWidthOrHeight".into(), acacia_binary::Value::Float(0.5));
         table.insert("PixelsPerUnit".into(), acacia_binary::Value::Float(100.0));
         table.insert(
             "WorldSize".into(),
-            acacia_binary::Value::Array(vec![
-                acacia_binary::Value::Float(1.0),
-                acacia_binary::Value::Float(1.0),
-            ]),
+            acacia_binary::Value::Array(vec![acacia_binary::Value::Float(1.0), acacia_binary::Value::Float(1.0)]),
         );
         table.insert("DepthTest".into(), acacia_binary::Value::Boolean(true));
         table.insert("FaceCamera".into(), acacia_binary::Value::Boolean(false));
@@ -461,11 +417,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
     )
     .with_icon(desc::EditorIcons::RECTANGLE_GROUP);
     component_descriptor.fields = vec![
-        desc::field_descriptor!(
-            "Document",
-            "Document",
-            desc::FieldType::AssetRef { asset_type: None },
-        ),
+        desc::field_descriptor!("Document", "Document", desc::FieldType::AssetRef { asset_type: None },),
         desc::field_descriptor!(
             "RenderMode",
             "Render Mode",
@@ -487,16 +439,8 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         desc::field_descriptor!("TargetWindow", "Target Window", desc::FieldType::U64),
         desc::field_descriptor!("SortOrder", "Sort Order", desc::FieldType::I32),
         desc::field_descriptor!("TargetCamera", "Target Camera", desc::FieldType::EntityRef),
-        desc::field_descriptor!(
-            "WorldPlacement",
-            "World Placement",
-            desc::FieldType::EntityRef,
-        ),
-        desc::field_descriptor!(
-            "ReferenceResolution",
-            "Reference Resolution",
-            desc::FieldType::Vec2,
-        ),
+        desc::field_descriptor!("WorldPlacement", "World Placement", desc::FieldType::EntityRef,),
+        desc::field_descriptor!("ReferenceResolution", "Reference Resolution", desc::FieldType::Vec2,),
         desc::field_descriptor!(
             "ScreenMatchMode",
             "Screen Match Mode",
@@ -506,11 +450,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
                 "Shrink".to_string(),
             ]),
         ),
-        desc::field_descriptor!(
-            "MatchWidthOrHeight",
-            "Match Width Or Height",
-            desc::FieldType::F32,
-        ),
+        desc::field_descriptor!("MatchWidthOrHeight", "Match Width Or Height", desc::FieldType::F32,),
         desc::field_descriptor!("PixelsPerUnit", "Pixels Per Unit", desc::FieldType::F32),
         desc::field_descriptor!("WorldSize", "World Size", desc::FieldType::Vec2),
         desc::field_descriptor!("DepthTest", "Depth Test", desc::FieldType::Bool),

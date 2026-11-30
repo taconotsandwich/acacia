@@ -59,21 +59,15 @@ fn reason(measured: &Value) -> Option<String> {
 fn intended_eight_job_cpu_work_and_its_load_average_are_not_foreign_activity() {
     assert_eq!(reason(&measured()), None);
     let mut controlled_overhead = measured();
-    controlled_overhead["worker_runs"][0]["result"]["attempts"][0]["cpu_accounting"]["usage_usec"] =
-        json!(79_000_000);
+    controlled_overhead["worker_runs"][0]["result"]["attempts"][0]["cpu_accounting"]["usage_usec"] = json!(79_000_000);
     assert_eq!(reason(&controlled_overhead), None);
 }
 
 #[test]
 fn sustained_foreign_cpu_activity_is_inconclusive() {
     let mut contended = measured();
-    contended["worker_runs"][0]["result"]["attempts"][0]["cpu_accounting"]["usage_usec"] =
-        json!(60_000_000);
-    assert!(
-        reason(&contended)
-            .unwrap()
-            .contains("external CPU activity")
-    );
+    contended["worker_runs"][0]["result"]["attempts"][0]["cpu_accounting"]["usage_usec"] = json!(60_000_000);
+    assert!(reason(&contended).unwrap().contains("external CPU activity"));
 }
 
 #[test]
@@ -163,15 +157,7 @@ fn receipts_must_bind_the_actual_run_contract_source_image_and_attempt() {
         foreign["worker_runs"][0]["result"][field] = value;
         assert!(reason(&foreign).is_some(), "foreign result {field}");
     }
-    for field in [
-        "schema",
-        "run",
-        "input_sha256",
-        "source",
-        "image",
-        "outcome",
-        "attempt",
-    ] {
+    for field in ["schema", "run", "input_sha256", "source", "image", "outcome", "attempt"] {
         let mut foreign = measured();
         foreign["worker_runs"][0]["result"]["attempts"][0][field] = Value::Null;
         assert!(reason(&foreign).is_some(), "missing attempt {field}");
@@ -184,10 +170,7 @@ fn shared_cache_subtracts_both_warmup_and_measured_worker_usage() {
     let after = telemetry(108000, 1010.0);
     let mut shared = json!({"elapsed_nanoseconds":5_000_000_000_u64,
         "worker_runs":[worker("warmup",40_000_000),worker("measured",40_000_000)]});
-    assert_eq!(
-        measurement_reason(&before, &after, &shared, &metadata(), true),
-        None
-    );
+    assert_eq!(measurement_reason(&before, &after, &shared, &metadata(), true), None);
     shared["worker_runs"].as_array_mut().unwrap().remove(0);
     assert!(measurement_reason(&before, &after, &shared, &metadata(), true).is_some());
     shared["worker_runs"] = json!([worker("same", 40_000_000), worker("same", 40_000_000)]);

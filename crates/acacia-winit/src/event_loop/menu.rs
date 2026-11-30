@@ -39,10 +39,7 @@ impl AcaciaApp {
                 .or(self.native_menu.window)
                 .unwrap_or(PRIMARY_WINDOW_ID);
             let text_focused = self.window_text_input_enabled(window);
-            if let Err(error) = self
-                .native_menu
-                .sync(window, menus.get(window), text_focused)
-            {
+            if let Err(error) = self.native_menu.sync(window, menus.get(window), text_focused) {
                 tracing::error!(%error, "could not publish native application menu");
             }
         }
@@ -50,9 +47,7 @@ impl AcaciaApp {
 
     #[cfg(target_os = "macos")]
     pub(super) fn activate_native_menu(&mut self, event: muda::MenuEvent) {
-        if let Some((window, request, command)) =
-            self.native_menu.context_actions.get(&event.id).cloned()
-        {
+        if let Some((window, request, command)) = self.native_menu.context_actions.get(&event.id).cloned() {
             if self.windows.contains_key(&window)
                 && let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>()
                 && menus.finish_context(window, request, Ok(Some(command)))
@@ -111,10 +106,7 @@ mod macos {
             source: &[WindowMenu],
             text_focused: bool,
         ) -> muda::Result<()> {
-            if self.window == Some(window)
-                && self.source == source
-                && self.text_focused == text_focused
-            {
+            if self.window == Some(window) && self.source == source && self.text_focused == text_focused {
                 return Ok(());
             }
             // Build the replacement completely before changing the OS menu.
@@ -155,12 +147,8 @@ mod macos {
         let menu = Submenu::new(&source.label, source.enabled);
         for entry in &source.entries {
             let item = match entry {
-                WindowMenuEntry::Menu(child) => {
-                    MenuItemKind::Submenu(submenu(child, window, text_focused, actions)?)
-                }
-                WindowMenuEntry::Separator => {
-                    MenuItemKind::Predefined(PredefinedMenuItem::separator())
-                }
+                WindowMenuEntry::Menu(child) => MenuItemKind::Submenu(submenu(child, window, text_focused, actions)?),
+                WindowMenuEntry::Separator => MenuItemKind::Predefined(PredefinedMenuItem::separator()),
                 WindowMenuEntry::System(item) => MenuItemKind::Predefined(match item {
                     WindowSystemMenuItem::About => PredefinedMenuItem::about(None, None),
                     WindowSystemMenuItem::Services => PredefinedMenuItem::services(None),
@@ -172,15 +160,10 @@ mod macos {
                     let enabled = item.enabled_for(text_focused);
                     let shortcut = item.shortcut.as_ref().and_then(accelerator);
                     let native = match item.checked {
-                        Some(checked) => MenuItemKind::Check(CheckMenuItem::new(
-                            &item.label,
-                            enabled,
-                            checked,
-                            shortcut,
-                        )),
-                        None => {
-                            MenuItemKind::MenuItem(MenuItem::new(&item.label, enabled, shortcut))
+                        Some(checked) => {
+                            MenuItemKind::Check(CheckMenuItem::new(&item.label, enabled, checked, shortcut))
                         }
+                        None => MenuItemKind::MenuItem(MenuItem::new(&item.label, enabled, shortcut)),
                     };
                     actions.insert(native.id().clone(), (window, item.id.clone()));
                     native
@@ -198,11 +181,7 @@ mod macos {
     }
 
     fn accelerator(shortcut: &WindowShortcut) -> Option<Accelerator> {
-        let code = shortcut
-            .key
-            .strip_prefix("Keyboard/")?
-            .parse::<Code>()
-            .ok()?;
+        let code = shortcut.key.strip_prefix("Keyboard/")?.parse::<Code>().ok()?;
         let mut modifiers = Modifiers::empty();
         if shortcut.primary {
             modifiers |= Modifiers::META;

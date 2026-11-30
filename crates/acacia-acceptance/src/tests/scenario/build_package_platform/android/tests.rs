@@ -67,28 +67,11 @@ fn crafted_shared_object(export_visibility: u8) -> Vec<u8> {
     write_u16(&mut bytes, 56, 2);
 
     let byte_length = u64::try_from(bytes.len()).unwrap();
-    write_program_header(
-        &mut bytes,
-        LOAD_HEADER_OFFSET,
-        PT_LOAD,
-        5,
-        0,
-        byte_length,
-        byte_length,
-    );
-    write_program_header(
-        &mut bytes,
-        120,
-        PT_DYNAMIC,
-        4,
-        DYNAMIC_OFFSET as u64,
-        96,
-        96,
-    );
+    write_program_header(&mut bytes, LOAD_HEADER_OFFSET, PT_LOAD, 5, 0, byte_length, byte_length);
+    write_program_header(&mut bytes, 120, PT_DYNAMIC, 4, DYNAMIC_OFFSET as u64, 96, 96);
 
     let string_table = format!("\0{NATIVE_ACTIVITY_ENTRY_EXPORT}\0");
-    bytes[STRING_TABLE_OFFSET..STRING_TABLE_OFFSET + string_table.len()]
-        .copy_from_slice(string_table.as_bytes());
+    bytes[STRING_TABLE_OFFSET..STRING_TABLE_OFFSET + string_table.len()].copy_from_slice(string_table.as_bytes());
     write_dynamic_entry(&mut bytes, 0, 5, STRING_TABLE_OFFSET as u64);
     write_dynamic_entry(&mut bytes, 1, 10, string_table.len() as u64);
     write_dynamic_entry(&mut bytes, 2, 6, SYMBOL_TABLE_OFFSET as u64);
@@ -125,10 +108,7 @@ fn local_properties_value_keeps_macos_paths_and_escapes_windows_paths() {
     let encoded = encode_java_properties_value(windows);
     assert_eq!(encoded, r"C\:\\Users\\someone\\AppData\\Local\\Android\\Sdk");
     assert_ne!(encoded, windows);
-    assert_eq!(
-        encode_java_properties_value(" leading:=#!"),
-        r"\ leading\:\=\#\!"
-    );
+    assert_eq!(encode_java_properties_value(" leading:=#!"), r"\ leading\:\=\#\!");
 }
 
 #[test]
@@ -157,15 +137,7 @@ fn android_oracle_rejects_fake_and_wrong_architecture_libraries() {
 fn android_oracle_rejects_interpreter_bearing_pie() {
     let mut interpreted = crafted_shared_object(STV_DEFAULT);
     write_u16(&mut interpreted, 56, 3);
-    write_program_header(
-        &mut interpreted,
-        INTERPRETER_HEADER_OFFSET,
-        PT_INTERP,
-        4,
-        240,
-        8,
-        8,
-    );
+    write_program_header(&mut interpreted, INTERPRETER_HEADER_OFFSET, PT_INTERP, 4, 240, 8, 8);
     interpreted[240..248].copy_from_slice(b"/ld.so\0\0");
 
     assert!(
@@ -175,12 +147,7 @@ fn android_oracle_rejects_interpreter_bearing_pie() {
     );
 
     let mut flagged_pie = crafted_shared_object(STV_DEFAULT);
-    write_dynamic_entry(
-        &mut flagged_pie,
-        3,
-        goblin::elf::dynamic::DT_FLAGS_1,
-        DF_1_PIE,
-    );
+    write_dynamic_entry(&mut flagged_pie, 3, goblin::elf::dynamic::DT_FLAGS_1, DF_1_PIE);
     assert!(
         inspect_control(&flagged_pie)
             .unwrap_err()
@@ -251,31 +218,19 @@ fn android_projector_publishes_build_and_artifact_failures_as_mismatches() {
         unreachable!()
     };
 
-    assert_eq!(
-        gradle_project,
-        "platform release build failed: linker error"
-    );
-    assert!(
-        runtime_library_machine.contains("missing"),
-        "{runtime_library_machine}"
-    );
+    assert_eq!(gradle_project, "platform release build failed: linker error");
+    assert!(runtime_library_machine.contains("missing"), "{runtime_library_machine}");
     assert!(
         runtime_library_provenance.contains("missing"),
         "{runtime_library_provenance}"
     );
-    assert_eq!(
-        staging_provenance,
-        "platform release build failed: linker error"
-    );
+    assert_eq!(staging_provenance, "platform release build failed: linker error");
 }
 
 #[test]
 fn android_tool_pins_resolve_from_this_checkout() {
     let (compile_sdk, compile_sdk_minor, build_tools) = android_tool_pins().unwrap();
     assert!(compile_sdk.parse::<u32>().is_ok(), "{compile_sdk}");
-    assert!(
-        compile_sdk_minor.parse::<u32>().is_ok(),
-        "{compile_sdk_minor}"
-    );
+    assert!(compile_sdk_minor.parse::<u32>().is_ok(), "{compile_sdk_minor}");
     assert!(!build_tools.is_empty());
 }

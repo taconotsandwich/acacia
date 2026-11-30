@@ -14,9 +14,7 @@ fn tone(peak: f32) -> Vec<f32> {
 }
 
 fn peak_of(samples: &[f32]) -> f32 {
-    samples
-        .iter()
-        .fold(0.0, |peak, sample| peak.max(sample.abs()))
+    samples.iter().fold(0.0, |peak, sample| peak.max(sample.abs()))
 }
 
 fn normalize(fade_ms: f32, threshold: f32) -> Normalize {
@@ -69,21 +67,14 @@ fn a_louder_passage_pulls_the_gain_down_at_once() {
     assert!(peak_of(&quiet[quiet.len() - 9_600..]) > 0.99);
     let mut loud = tone(0.5);
     effect.process(&mut loud, RATE as usize, 2, RATE, None);
-    assert!(
-        peak_of(&loud) <= 1.0 + 1e-6,
-        "clipped at {}",
-        peak_of(&loud)
-    );
+    assert!(peak_of(&loud) <= 1.0 + 1e-6, "clipped at {}", peak_of(&loud));
     let settled = peak_of(&loud[loud.len() - 9_600..]);
     assert!((settled - 1.0).abs() < 0.01, "settled at {settled}");
     effect.reset();
     let mut again = tone(0.5);
     effect.process(&mut again, RATE as usize, 2, RATE, None);
     let first = peak_of(&again[..96]);
-    assert!(
-        (first - 0.5).abs() < 0.02,
-        "a reset starts from unity: {first}"
-    );
+    assert!((first - 0.5).abs() < 0.02, "a reset starts from unity: {first}");
     let settled = peak_of(&again[again.len() - 9_600..]);
     assert!((settled - 1.0).abs() < 0.01, "and rises again: {settled}");
 }

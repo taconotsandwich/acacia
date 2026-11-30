@@ -1,11 +1,11 @@
 use acacia_rhi::{
-    ColorAttachment, DepthStencilAttachment, Face, FrontFace, IndexFormat, LoadOp,
-    PrimitiveTopology, RhiResult, StoreOp,
+    ColorAttachment, DepthStencilAttachment, Face, FrontFace, IndexFormat, LoadOp, PrimitiveTopology, RhiResult,
+    StoreOp,
 };
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{
-    MTLCullMode, MTLDepthClipMode, MTLIndexType, MTLLoadAction, MTLPrimitiveType,
-    MTLRenderCommandEncoder, MTLRenderPassDescriptor, MTLStoreAction, MTLWinding,
+    MTLCullMode, MTLDepthClipMode, MTLIndexType, MTLLoadAction, MTLPrimitiveType, MTLRenderCommandEncoder,
+    MTLRenderPassDescriptor, MTLStoreAction, MTLWinding,
 };
 
 use super::{
@@ -67,11 +67,7 @@ pub(super) fn apply_pipeline_state(
         .descriptor
         .depth_stencil
         .map_or_else(Default::default, |depth| depth.bias);
-    encoder.setDepthBias_slopeScale_clamp(
-        depth_bias.constant as f32,
-        depth_bias.slope_scale,
-        depth_bias.clamp,
-    );
+    encoder.setDepthBias_slopeScale_clamp(depth_bias.constant as f32, depth_bias.slope_scale, depth_bias.clamp);
 }
 
 pub(super) fn configure_depth_attachment(

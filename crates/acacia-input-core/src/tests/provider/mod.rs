@@ -53,10 +53,7 @@ fn haptics_are_routed_only_to_the_provider_that_owns_the_pad() {
     let mut registry = InputProviderRegistry::new();
     let first = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let second = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    for (id, calls) in [
-        (DeviceId(10), first.clone()),
-        (DeviceId(20), second.clone()),
-    ] {
+    for (id, calls) in [(DeviceId(10), first.clone()), (DeviceId(20), second.clone())] {
         registry.add(Box::new(RumbleProvider {
             inner: MockProvider::with_devices(vec![DeviceInfo {
                 id,
@@ -118,10 +115,7 @@ impl InputProvider for LabelledPadProvider {
 fn display_names_glyphs_and_usage_moves_come_from_the_owning_provider() {
     let mut registry = InputProviderRegistry::new();
     let glyphs = [AssetId::new(), AssetId::new()];
-    for (id, south, glyph) in [
-        (DeviceId(10), "Cross", glyphs[0]),
-        (DeviceId(20), "A", glyphs[1]),
-    ] {
+    for (id, south, glyph) in [(DeviceId(10), "Cross", glyphs[0]), (DeviceId(20), "A", glyphs[1])] {
         registry.add(Box::new(LabelledPadProvider {
             inner: MockProvider::with_devices(vec![DeviceInfo {
                 id,
@@ -136,25 +130,15 @@ fn display_names_glyphs_and_usage_moves_come_from_the_owning_provider() {
     }
     registry.add(Box::new(MockProvider::with_keyboard_and_mouse()));
 
-    let name = |device, control| {
-        registry
-            .display_name(DeviceId(device), control)
-            .map(Cow::into_owned)
-    };
+    let name = |device, control| registry.display_name(DeviceId(device), control).map(Cow::into_owned);
     assert_eq!(name(10, "Gamepad/South").as_deref(), Some("Cross"));
     assert_eq!(name(20, "Gamepad/South").as_deref(), Some("A"));
     assert_eq!(name(20, "Gamepad/East"), None);
     assert_eq!(name(0, "Keyboard/KeyW"), None, "the mock names nothing");
     assert_eq!(name(99, "Gamepad/South"), None, "no provider owns 99");
-    assert_eq!(
-        registry.glyph(DeviceId(20), "Gamepad/South"),
-        Some(glyphs[1])
-    );
+    assert_eq!(registry.glyph(DeviceId(20), "Gamepad/South"), Some(glyphs[1]));
     assert_eq!(registry.glyph(DeviceId(0), "Keyboard/KeyW"), None);
-    assert_eq!(
-        registry.usage_control(DeviceId(10), "Submit"),
-        Some("Gamepad/East")
-    );
+    assert_eq!(registry.usage_control(DeviceId(10), "Submit"), Some("Gamepad/East"));
     assert_eq!(registry.usage_control(DeviceId(0), "Submit"), None);
 }
 

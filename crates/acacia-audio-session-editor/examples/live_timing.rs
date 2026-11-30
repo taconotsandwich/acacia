@@ -4,10 +4,7 @@ use acacia_benchmark_support::{record_measurement, set_case};
 fn pacing(case: &str, result: &Pace) {
     assert!(result.requests > 0, "the pacing workload made no requests");
     set_case(case);
-    record_measurement(
-        "nanoseconds",
-        result.elapsed.as_nanos() as f64 / result.requests as f64,
-    );
+    record_measurement("nanoseconds", result.elapsed.as_nanos() as f64 / result.requests as f64);
     record_measurement("count", result.requests as f64);
 }
 

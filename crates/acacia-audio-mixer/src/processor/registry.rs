@@ -11,9 +11,7 @@ use acacia_audio_effects::validate_processor_name;
 use acacia_audio_plugin_api as sdk;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 pub struct AudioProcessorId(pub u64);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -125,8 +123,7 @@ impl<H: ControlHost> AudioProcessorRegistry<H> {
         let insertion = self.entries.prepare_insert(index, 1, &memory)?;
         let spatializers = audio.prepare_native_spatializers(1)?;
         // SAFETY: the caller upholds the factory constructor's contract.
-        let factory =
-            unsafe { NativeSpatializerFactory::from_descriptor(name, descriptor, &memory)? };
+        let factory = unsafe { NativeSpatializerFactory::from_descriptor(name, descriptor, &memory)? };
         let entries = [(id, AudioProcessor::Spatializer(factory))];
         spatializers.commit(&entries);
         insertion.commit(entries.into_iter());
@@ -135,11 +132,7 @@ impl<H: ControlHost> AudioProcessorRegistry<H> {
 
     /// Remove the registration for future uses and return its owned lease.
     /// Existing instances retain their own leases until render reclamation.
-    pub fn unregister(
-        &mut self,
-        audio: &mut H::State,
-        id: AudioProcessorId,
-    ) -> Result<AudioProcessor, AudioError>
+    pub fn unregister(&mut self, audio: &mut H::State, id: AudioProcessorId) -> Result<AudioProcessor, AudioError>
     where
         H::State: SpatializerHost<AudioProcessorId, AudioProcessor>,
     {

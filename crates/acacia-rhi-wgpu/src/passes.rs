@@ -1,15 +1,13 @@
 use std::num::NonZeroU32;
 
 use acacia_rhi::{
-    AttachmentOps, Color, ComputePassPacket, LoadOp, RenderPassPacket, RhiError, RhiResult,
-    StoreOp, TimestampWrites,
+    AttachmentOps, Color, ComputePassPacket, LoadOp, RenderPassPacket, RhiError, RhiResult, StoreOp, TimestampWrites,
 };
 
 use crate::{
     device::{NativeQuerySet, NativeTextureView, WgpuDevice},
     pass_commands::{
-        encode_compute_commands, encode_render_commands, resolve_compute_commands,
-        resolve_render_commands,
+        encode_compute_commands, encode_render_commands, resolve_compute_commands, resolve_render_commands,
     },
 };
 
@@ -43,14 +41,12 @@ pub(crate) fn encode_render(
     let native_colors: Vec<_> = colors
         .iter()
         .map(|attachment| {
-            attachment
-                .as_ref()
-                .map(|attachment| wgpu::RenderPassColorAttachment {
-                    view: &attachment.view.value,
-                    depth_slice: None,
-                    resolve_target: attachment.resolve.as_ref().map(|view| &view.value),
-                    ops: color_operations(attachment.ops),
-                })
+            attachment.as_ref().map(|attachment| wgpu::RenderPassColorAttachment {
+                view: &attachment.view.value,
+                depth_slice: None,
+                resolve_target: attachment.resolve.as_ref().map(|view| &view.value),
+                ops: color_operations(attachment.ops),
+            })
         })
         .collect();
     let depth = packet
@@ -76,20 +72,16 @@ pub(crate) fn encode_render(
         .map(|handle| owner.query_sets.lock().get_cloned(handle))
         .transpose()?;
     let commands = resolve_render_commands(owner, packet.commands)?;
-    let native_depth = depth
-        .as_ref()
-        .map(|attachment| wgpu::RenderPassDepthStencilAttachment {
-            view: &attachment.view.value,
-            depth_ops: attachment.depth_ops.map(scalar_operations),
-            stencil_ops: attachment.stencil_ops.map(scalar_operations),
-        });
-    let native_timestamp = timestamp
-        .as_ref()
-        .map(|writes| wgpu::RenderPassTimestampWrites {
-            query_set: &writes.query.value,
-            beginning_of_pass_write_index: writes.beginning,
-            end_of_pass_write_index: writes.end,
-        });
+    let native_depth = depth.as_ref().map(|attachment| wgpu::RenderPassDepthStencilAttachment {
+        view: &attachment.view.value,
+        depth_ops: attachment.depth_ops.map(scalar_operations),
+        stencil_ops: attachment.stencil_ops.map(scalar_operations),
+    });
+    let native_timestamp = timestamp.as_ref().map(|writes| wgpu::RenderPassTimestampWrites {
+        query_set: &writes.query.value,
+        beginning_of_pass_write_index: writes.beginning,
+        end_of_pass_write_index: writes.end,
+    });
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: packet.descriptor.label.as_deref(),
         color_attachments: &native_colors,
@@ -112,13 +104,11 @@ pub(crate) fn encode_compute(
         .map(|writes| resolve_timestamps(owner, writes))
         .transpose()?;
     let commands = resolve_compute_commands(owner, packet.commands)?;
-    let native_timestamp = timestamp
-        .as_ref()
-        .map(|writes| wgpu::ComputePassTimestampWrites {
-            query_set: &writes.query.value,
-            beginning_of_pass_write_index: writes.beginning,
-            end_of_pass_write_index: writes.end,
-        });
+    let native_timestamp = timestamp.as_ref().map(|writes| wgpu::ComputePassTimestampWrites {
+        query_set: &writes.query.value,
+        beginning_of_pass_write_index: writes.beginning,
+        end_of_pass_write_index: writes.end,
+    });
     let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
         label: packet.label.as_deref(),
         timestamp_writes: native_timestamp,
@@ -145,10 +135,7 @@ struct PreparedTimestamps {
     end: Option<u32>,
 }
 
-fn resolve_timestamps(
-    owner: &WgpuDevice,
-    writes: TimestampWrites,
-) -> RhiResult<PreparedTimestamps> {
+fn resolve_timestamps(owner: &WgpuDevice, writes: TimestampWrites) -> RhiResult<PreparedTimestamps> {
     let query = owner.query_sets.lock().get_cloned(writes.query_set)?;
     Ok(PreparedTimestamps {
         query,

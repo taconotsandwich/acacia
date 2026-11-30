@@ -88,10 +88,7 @@ fn wrap_mode(breaks: LineBreaks) -> Wrap {
 /// The text `keep_all` shapes, or `None` when the policy or the text leaves the
 /// prepared text unchanged.
 fn keep_all_text(text: &PreparedText, breaks: BreakPolicy) -> Option<PreparedText> {
-    breaks
-        .keep_all
-        .then(|| suppress_word_opportunities(text))
-        .flatten()
+    breaks.keep_all.then(|| suppress_word_opportunities(text)).flatten()
 }
 
 /// Guards the missing-faces warning so it fires once per process rather than
@@ -116,8 +113,8 @@ pub struct TextShaper {
 impl TextShaper {
     pub fn new(font_system: &mut FontSystem, font_size: f32, line_height: f32) -> Self {
         let metrics = Metrics::new(font_size, line_height);
-        let buffer = faces_available_without_warning(font_system)
-            .then(|| Buffer::new(font_system.inner_mut(), metrics));
+        let buffer =
+            faces_available_without_warning(font_system).then(|| Buffer::new(font_system.inner_mut(), metrics));
         Self { buffer, metrics }
     }
 
@@ -133,9 +130,7 @@ impl TextShaper {
         }
 
         let mut attrs = Attrs::new().stretch(attributes.stretch);
-        let resolved_family = attributes
-            .family
-            .and_then(|name| font_system.resolve_family_name(name));
+        let resolved_family = attributes.family.and_then(|name| font_system.resolve_family_name(name));
         let style = font_system.select_style(resolved_family.as_deref(), attributes.style);
         if let Some(name) = resolved_family.as_deref() {
             attrs = attrs.family(Family::Name(name));
@@ -169,12 +164,7 @@ impl TextShaper {
         // The ellipsis goes through the same buffer as the text it may cut, so
         // it is shaped first: once the text is in, the buffer is the only copy
         // of the lines the elision reads.
-        let elision = ellipsis::prepare(
-            buffer,
-            font_system,
-            attributes.overflow,
-            std::slice::from_ref(&attrs),
-        );
+        let elision = ellipsis::prepare(buffer, font_system, attributes.overflow, std::slice::from_ref(&attrs));
         buffer.set_size(shaping_width(max_width), None);
         buffer.set_wrap(wrap_mode(attributes.breaks.breaks));
         // A text that needs one attribute set keeps the plain path it had before
@@ -189,12 +179,7 @@ impl TextShaper {
             buffer.set_text(text.as_str(), &uniform, Shaping::Advanced, None);
             text_ranges::set_line_spans(buffer, &spans, &uniform);
         }
-        let mut shaped = collect_shape(
-            buffer,
-            font_system,
-            &SourceSpans::single(text),
-            elision.as_ref(),
-        );
+        let mut shaped = collect_shape(buffer, font_system, &SourceSpans::single(text), elision.as_ref());
         shaped.ranges = attributes.ranges.iter().map(|range| range.class).collect();
         shaped
     }
@@ -212,10 +197,7 @@ impl TextShaper {
             return empty_shape();
         }
 
-        let joined: Vec<Option<PreparedText>> = spans
-            .iter()
-            .map(|span| keep_all_text(span.text, breaks))
-            .collect();
+        let joined: Vec<Option<PreparedText>> = spans.iter().map(|span| keep_all_text(span.text, breaks)).collect();
         let joined: Vec<&PreparedText> = spans
             .iter()
             .zip(&joined)
@@ -242,9 +224,7 @@ impl TextShaper {
         let faces: Vec<(Option<String>, FontStyle)> = spans
             .iter()
             .map(|span| {
-                let family = span
-                    .family
-                    .and_then(|name| font_system.resolve_family_name(name));
+                let family = span.family.and_then(|name| font_system.resolve_family_name(name));
                 let style = font_system.select_style(family.as_deref(), span.style);
                 (family, style)
             })
@@ -402,11 +382,7 @@ fn push_spacing_spans<'s, 'a>(
         Spacing::None => attrs.clone(),
     };
     let mut run = 0;
-    let mut current = text
-        .chars()
-        .next()
-        .map(spacing_of)
-        .unwrap_or(Spacing::Letter);
+    let mut current = text.chars().next().map(spacing_of).unwrap_or(Spacing::Letter);
     for (offset, character) in text.char_indices() {
         let spacing = spacing_of(character);
         if spacing != current {
@@ -471,8 +447,7 @@ fn collect_shape(
     let mut total_height: f32 = 0.0;
 
     let paragraphs = crate::synthesis::layout_buffer(buffer, font_system);
-    for (source_line, (paragraph, source)) in paragraphs.into_iter().zip(&buffer.lines).enumerate()
-    {
+    for (source_line, (paragraph, source)) in paragraphs.into_iter().zip(&buffer.lines).enumerate() {
         for run in paragraph.lines {
             let line_height = run.line_height_opt.unwrap_or(buffer.metrics().line_height);
             let line_top = total_height;
@@ -483,10 +458,7 @@ fn collect_shape(
             let mut glyphs = Vec::new();
 
             for glyph in run.glyphs.iter() {
-                let cluster = source
-                    .text()
-                    .get(glyph.start..glyph.end)
-                    .unwrap_or_default();
+                let cluster = source.text().get(glyph.start..glyph.end).unwrap_or_default();
                 // A joiner is this crate's own line-break tailoring and a direction
                 // mark its own reading of `direction`, not authored text. They shape
                 // to zero-width glyphs, and letting those glyphs out would give
@@ -497,8 +469,7 @@ fn collect_shape(
                 }
                 let source = sources.resolve(line_start + glyph.start..line_start + glyph.end);
                 if glyph.glyph_id == 0 {
-                    font_system
-                        .report_missing_glyph(glyph.font_id, source.text().unwrap_or(cluster));
+                    font_system.report_missing_glyph(glyph.font_id, source.text().unwrap_or(cluster));
                 }
                 // Placement stays logical: the pen is snapped to the logical pixel
                 // grid here, and the atlas contributes physical bearings converted

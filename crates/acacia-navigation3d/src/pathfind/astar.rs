@@ -48,21 +48,13 @@ pub(crate) fn find_corridor(
     }
 
     // Reject impassable start/goal polygons; treat them as unreachable.
-    if area_costs[polygons[start_idx].area as usize] <= 0.0
-        || area_costs[polygons[goal_idx].area as usize] <= 0.0
-    {
+    if area_costs[polygons[start_idx].area as usize] <= 0.0 || area_costs[polygons[goal_idx].area as usize] <= 0.0 {
         return Corridor::default();
     }
 
-    search(
-        navmesh,
-        area_costs,
-        start_poly,
-        start_pos,
-        goal_poly,
-        goal_pos,
-        |_| true,
-    )
+    search(navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos, |_| {
+        true
+    })
 }
 
 /// A* from `start_poly` to `goal_poly` over the polygons `allowed` admits.
@@ -119,8 +111,7 @@ pub(super) fn search(
     };
     let heuristic = |polygon: u32| centroid(polygon).distance(goal_centroid) * heuristic_scale;
 
-    corridor::find_corridor(start_poly, goal_poly, polygons.len(), neighbours, heuristic)
-        .unwrap_or_default()
+    corridor::find_corridor(start_poly, goal_poly, polygons.len(), neighbours, heuristic).unwrap_or_default()
 }
 
 pub(super) fn heuristic_scale(navmesh: &NavMesh3D, area_costs: &[f32; MAX_AREAS]) -> f32 {

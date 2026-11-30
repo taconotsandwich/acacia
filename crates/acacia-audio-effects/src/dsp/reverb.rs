@@ -1,8 +1,8 @@
 //! An eight-line feedback delay network with damped, orthonormal feedback.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
-    flush_non_finite, frames_for_ms, input_samples, snapshot,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
+    frames_for_ms, input_samples, snapshot,
 };
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
@@ -48,28 +48,21 @@ impl Reverb {
         DspParam::new("decay_seconds", 0.1, 20.0, 1.5),
     ];
 
-    pub fn new(
-        channels: usize,
-        sample_rate: u32,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub fn new(channels: usize, sample_rate: u32, memory: &AudioMemory) -> Result<Self, AudioError> {
         let channels = channels.clamp(1, MAX_CHANNELS);
         let invalid_capacity = || AudioError::InvalidParameter {
             name: "effect history",
             reason: "capacity exceeds the addressable range",
         };
         let rate_scale = sample_rate.max(1) as f32 / REFERENCE_SAMPLE_RATE;
-        let line_capacity = ((BASE_LINE_FRAMES[LINE_COUNT - 1] as f32 * rate_scale).ceil()
-            as usize)
+        let line_capacity = ((BASE_LINE_FRAMES[LINE_COUNT - 1] as f32 * rate_scale).ceil() as usize)
             .checked_add(2)
             .ok_or_else(invalid_capacity)?;
         let pre_delay_capacity = frames_for_ms(MAX_PRE_DELAY_MS, sample_rate)
             .max(1)
             .checked_add(1)
             .ok_or_else(invalid_capacity)?;
-        let line_samples = LINE_COUNT
-            .checked_mul(line_capacity)
-            .ok_or_else(invalid_capacity)?;
+        let line_samples = LINE_COUNT.checked_mul(line_capacity).ok_or_else(invalid_capacity)?;
         let pre_delay_samples = LINE_COUNT
             .checked_mul(pre_delay_capacity)
             .ok_or_else(invalid_capacity)?;
@@ -111,13 +104,13 @@ impl Reverb {
             self.feedback_gains[index] = 10.0f32.powf(-3.0 * delay_seconds / decay_seconds);
         }
         self.damping_coefficient = self.values[Self::DAMPING] * 0.8;
-        self.pre_delay_frames = frames_for_ms(self.values[Self::PRE_DELAY_MS], self.sample_rate)
-            .min(self.pre_delay_capacity - 1);
+        self.pre_delay_frames =
+            frames_for_ms(self.values[Self::PRE_DELAY_MS], self.sample_rate).min(self.pre_delay_capacity - 1);
     }
 
     fn pre_delayed_inputs(&mut self, input: [f32; LINE_COUNT]) -> [f32; LINE_COUNT] {
-        let read = (self.pre_delay_position + self.pre_delay_capacity - self.pre_delay_frames)
-            % self.pre_delay_capacity;
+        let read =
+            (self.pre_delay_position + self.pre_delay_capacity - self.pre_delay_frames) % self.pre_delay_capacity;
         let mut output = input;
         for (line, (output, input)) in output.iter_mut().zip(input).enumerate() {
             let base = line * self.pre_delay_capacity;
@@ -132,17 +125,11 @@ impl Reverb {
     fn process_network(&mut self, input: [f32; LINE_COUNT]) -> [f32; LINE_COUNT] {
         let mut delayed = [0.0; LINE_COUNT];
         let mut feedback_input = [0.0; LINE_COUNT];
-        for (line, (delayed, feedback_input)) in delayed
-            .iter_mut()
-            .zip(feedback_input.iter_mut())
-            .enumerate()
-        {
+        for (line, (delayed, feedback_input)) in delayed.iter_mut().zip(feedback_input.iter_mut()).enumerate() {
             let offset = line * self.line_capacity;
-            let read = (self.line_write + self.line_capacity - self.line_lengths[line])
-                % self.line_capacity;
+            let read = (self.line_write + self.line_capacity - self.line_lengths[line]) % self.line_capacity;
             let value = self.lines[offset + read];
-            let damped = value * (1.0 - self.damping_coefficient)
-                + self.damping_state[line] * self.damping_coefficient;
+            let damped = value * (1.0 - self.damping_coefficient) + self.damping_state[line] * self.damping_coefficient;
             let damped = if damped.is_finite() { damped } else { 0.0 };
             self.damping_state[line] = damped;
             *delayed = damped;
@@ -210,8 +197,7 @@ impl DspEffect for Reverb {
             let input = self.pre_delayed_inputs(encoded);
             let wet = self.process_network(input);
             for (channel, sample) in frame[..active_channels].iter_mut().enumerate() {
-                *sample = *sample * (1.0 - mix)
-                    + wet[channel % LINE_COUNT] * self.channel_gains[channel] * mix;
+                *sample = *sample * (1.0 - mix) + wet[channel % LINE_COUNT] * self.channel_gains[channel] * mix;
             }
             self.advance();
         }

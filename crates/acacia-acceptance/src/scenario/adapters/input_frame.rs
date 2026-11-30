@@ -8,8 +8,8 @@ use std::{
 use acacia_input::{InputResource, config::InputConfig};
 
 use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources, fixed_timestep_seconds,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources,
+    fixed_timestep_seconds,
 };
 use crate::{ClockControl, RandomnessControl, ScenarioAdapter, scenario::ScenarioScope};
 
@@ -39,9 +39,10 @@ pub struct InputFrameAdapter {
 
 impl fmt::Debug for InputFrameAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (open, configured) = self.state.try_borrow().map_or((false, false), |state| {
-            (!state.closed, state.resource.is_some())
-        });
+        let (open, configured) = self
+            .state
+            .try_borrow()
+            .map_or((false, false), |state| (!state.closed, state.resource.is_some()));
         formatter
             .debug_struct("InputFrameAdapter")
             .field("filesystem_root", &self.filesystem_root)
@@ -184,16 +185,12 @@ impl ScenarioScope {
                 .as_ref()
                 .ok_or_else(|| "input-frame installation requires a scenario plan".to_owned())?
                 .metadata();
-            (
-                metadata.adapters.clone(),
-                metadata.clock,
-                metadata.randomness,
-            )
+            (metadata.adapters.clone(), metadata.clock, metadata.randomness)
         };
         if !declared.contains(&ScenarioAdapter::InputFrame) {
-            return Err(self.installed_adapters.reject(
-                "adapter `input-frame` was installed but is not declared by the reviewed scenario",
-            ));
+            return Err(self
+                .installed_adapters
+                .reject("adapter `input-frame` was installed but is not declared by the reviewed scenario"));
         }
         if self.input_frame.is_some() {
             return Err(self
@@ -221,8 +218,7 @@ impl ScenarioScope {
                 return Err(error);
             }
         };
-        self.installed_adapters
-            .record(&declared, ScenarioAdapter::InputFrame)?;
+        self.installed_adapters.record(&declared, ScenarioAdapter::InputFrame)?;
         self.input_frame = Some(adapter);
         Ok(())
     }

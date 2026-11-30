@@ -103,13 +103,7 @@ impl<'a> UiMessage<'a> {
         self.arena_slice("list", reference.offset(), byte_len, T::ABI_ALIGN)
     }
 
-    fn arena_slice(
-        &self,
-        what: &'static str,
-        offset: u32,
-        len: u32,
-        align: u32,
-    ) -> Result<&'a [u8], AbiError> {
+    fn arena_slice(&self, what: &'static str, offset: u32, len: u32, align: u32) -> Result<&'a [u8], AbiError> {
         if len == 0 {
             if offset != 0 {
                 return Err(AbiError::ArenaOutOfBounds { what, offset, len });
@@ -117,17 +111,12 @@ impl<'a> UiMessage<'a> {
             return Ok(&[]);
         }
         if !offset.is_multiple_of(align) {
-            return Err(AbiError::Misaligned {
-                what,
-                offset,
-                align,
-            });
+            return Err(AbiError::Misaligned { what, offset, align });
         }
         let (arena_offset, arena_len) = self.header.arena_range();
-        let end =
-            offset
-                .checked_add(len)
-                .ok_or(AbiError::ArenaOutOfBounds { what, offset, len })?;
+        let end = offset
+            .checked_add(len)
+            .ok_or(AbiError::ArenaOutOfBounds { what, offset, len })?;
         if offset < arena_offset || end > arena_offset + arena_len {
             return Err(AbiError::ArenaOutOfBounds { what, offset, len });
         }

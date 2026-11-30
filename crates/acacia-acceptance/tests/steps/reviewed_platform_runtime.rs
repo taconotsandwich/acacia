@@ -37,25 +37,15 @@ fn launch_android_runtime(world: &mut AcceptanceWorld) {
 
 #[then("the target probe emits the exact reviewed frame and world projection")]
 fn target_probe_projection(world: &mut AcceptanceWorld) {
-    require_reviewed_step(
-        world.record_reviewed_platform_runtime(PlatformRuntimeAssertion::ProbeProjection),
-    );
+    require_reviewed_step(world.record_reviewed_platform_runtime(PlatformRuntimeAssertion::ProbeProjection));
 }
 
-#[then(
-    "the launched package and executable identities exactly match their retained producer artifacts"
-)]
+#[then("the launched package and executable identities exactly match their retained producer artifacts")]
 fn launched_producer_identities(world: &mut AcceptanceWorld) {
-    require_reviewed_step(
-        world.record_reviewed_platform_runtime(PlatformRuntimeAssertion::ProducerArtifacts),
-    );
+    require_reviewed_step(world.record_reviewed_platform_runtime(PlatformRuntimeAssertion::ProducerArtifacts));
 }
 
-#[then(
-    "the execution target and device identity exactly match the retained target-device capability lease"
-)]
+#[then("the execution target and device identity exactly match the retained target-device capability lease")]
 fn target_device_lease(world: &mut AcceptanceWorld) {
-    require_reviewed_step(
-        world.record_reviewed_platform_runtime(PlatformRuntimeAssertion::TargetDevice),
-    );
+    require_reviewed_step(world.record_reviewed_platform_runtime(PlatformRuntimeAssertion::TargetDevice));
 }

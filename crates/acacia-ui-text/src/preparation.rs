@@ -51,10 +51,7 @@ pub struct InlinePreparation {
 /// straddles two fragments still produces exactly one separating space. That
 /// space is emitted into the fragment that authored the white space, which is
 /// what lets every prepared byte map back to source bytes of its own node.
-pub fn prepare_inline_fragments(
-    fragments: &[InlineFragment<'_>],
-    options: InlinePreparation,
-) -> Vec<PreparedText> {
+pub fn prepare_inline_fragments(fragments: &[InlineFragment<'_>], options: InlinePreparation) -> Vec<PreparedText> {
     let mut builders: Vec<PreparedTextBuilder> = fragments
         .iter()
         .map(|fragment| PreparedTextBuilder::new(fragment.text))
@@ -88,12 +85,7 @@ pub fn prepare_inline_fragments(
             }
             if fragment.white_space.preserves_spaces() {
                 state.flush(&mut builders);
-                push_transformed(
-                    &mut builders[index],
-                    &cases[index],
-                    fragment.text,
-                    offset..end,
-                );
+                push_transformed(&mut builders[index], &cases[index], fragment.text, offset..end);
                 state.emitted = true;
                 continue;
             }
@@ -102,12 +94,7 @@ pub fn prepare_inline_fragments(
                 continue;
             }
             state.flush(&mut builders);
-            push_transformed(
-                &mut builders[index],
-                &cases[index],
-                fragment.text,
-                offset..end,
-            );
+            push_transformed(&mut builders[index], &cases[index], fragment.text, offset..end);
             state.emitted = true;
         }
     }
@@ -119,10 +106,7 @@ pub fn prepare_inline_fragments(
         builders[owner].push(range, " ");
     }
 
-    builders
-        .into_iter()
-        .map(PreparedTextBuilder::finish)
-        .collect()
+    builders.into_iter().map(PreparedTextBuilder::finish).collect()
 }
 
 /// Emit the source character at `source` in the case `case` renders it in.
@@ -131,12 +115,7 @@ pub fn prepare_inline_fragments(
 /// untransformed text still maps byte for byte. One the transform rewrites is
 /// pushed as the whole piece it became, however many characters that is, and
 /// stands for the source character it was mapped from.
-fn push_transformed(
-    builder: &mut PreparedTextBuilder,
-    case: &TextCase,
-    text: &str,
-    source: std::ops::Range<usize>,
-) {
+fn push_transformed(builder: &mut PreparedTextBuilder, case: &TextCase, text: &str, source: std::ops::Range<usize>) {
     let character = text[source.clone()]
         .chars()
         .next()

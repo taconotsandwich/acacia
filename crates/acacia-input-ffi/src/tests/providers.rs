@@ -23,14 +23,7 @@ fn binding_panel_calls_the_typed_provider_callback() {
         // SAFETY: `name` borrows the static 3-byte literal `Pad` and its exact length is passed as
         // `name_len`; `device` is a local slot borrowed exclusively for the out parameter.
         let (status, _) = out_value(|out| unsafe {
-            acacia_input_provider_add_device(
-                context,
-                layout,
-                name.as_ptr(),
-                name.len() as i32,
-                0,
-                out,
-            )
+            acacia_input_provider_add_device(context, layout, name.as_ptr(), name.len() as i32, 0, out)
         });
         assert_eq!(status, StatusCode::Ok);
         let mut opened = 0_u8;

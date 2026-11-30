@@ -138,10 +138,7 @@ fn only_a_tag_that_mounts_lists_bindings() {
         elements.partition(|entry| entry.content.docs.contains("# Bindings"));
     assert!(!with.is_empty() && !without.is_empty());
     for entry in with {
-        assert_eq!(
-            authored_element_role(&entry.name),
-            UiAuthoredElementRole::Mounted
-        );
+        assert_eq!(authored_element_role(&entry.name), UiAuthoredElementRole::Mounted);
     }
 }
 
@@ -151,10 +148,7 @@ fn an_element_and_its_bindings_link_both_ways() {
     for element in entries.iter().filter(|entry| entry.kind == "element") {
         for (_, spelling) in binding_attributes() {
             let attribute = page(&entries, Kind::Attribute, spelling);
-            let attribute_entry = entries
-                .iter()
-                .find(|entry| entry.page == attribute)
-                .unwrap();
+            let attribute_entry = entries.iter().find(|entry| entry.page == attribute).unwrap();
             assert_eq!(
                 linked_pages(element).contains(&attribute),
                 linked_pages(attribute_entry).contains(&element.page),
@@ -219,8 +213,5 @@ fn a_shorthand_and_its_longhands_link_both_ways() {
 #[test]
 fn damage_reads_as_words() {
     assert_eq!(damage_text(UiDamage::NONE), "nothing");
-    assert_eq!(
-        damage_text(UiDamage::LAYOUT | UiDamage::PAINT),
-        "layout, paint"
-    );
+    assert_eq!(damage_text(UiDamage::LAYOUT | UiDamage::PAINT), "layout, paint");
 }

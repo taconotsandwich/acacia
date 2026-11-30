@@ -74,9 +74,7 @@ fn area_pixel(gpu: &GpuDevice, samples: u32, scale: f32, extra: Extra, scene: Sc
     config.filter = scene.filter;
     config.depth_bias = 0.0001;
     if scene.layered {
-        app.world
-            .resource_mut::<ShadowDepthPipelineRes>()
-            .spot_pipeline = None;
+        app.world.resource_mut::<ShadowDepthPipelineRes>().spot_pipeline = None;
     }
     area_light(&mut app, scene);
     if let Some((distance, size)) = scene.blocker {
@@ -89,18 +87,13 @@ fn area_pixel(gpu: &GpuDevice, samples: u32, scale: f32, extra: Extra, scene: Sc
 
 fn configs() -> impl Iterator<Item = (u32, f32, Extra, bool)> {
     [1, 4].into_iter().flat_map(|samples| {
-        [
-            (FORWARD, 1.0),
-            (FORWARD, 0.5),
-            (NO_EXTRA, 1.0),
-            (NO_EXTRA, 0.5),
-        ]
-        .into_iter()
-        .flat_map(move |(extra, scale)| {
-            [false, true]
-                .into_iter()
-                .map(move |layered| (samples, scale, extra, layered))
-        })
+        [(FORWARD, 1.0), (FORWARD, 0.5), (NO_EXTRA, 1.0), (NO_EXTRA, 0.5)]
+            .into_iter()
+            .flat_map(move |(extra, scale)| {
+                [false, true]
+                    .into_iter()
+                    .map(move |layered| (samples, scale, extra, layered))
+            })
     })
 }
 
@@ -155,14 +148,8 @@ fn area_pcss_uses_both_rect_dimensions_and_disc_radius() {
     };
     for (samples, scale, extra, layered) in configs() {
         for (small, large) in [
-            (
-                Shape::Rect(Vec2::splat(0.2)),
-                Shape::Rect(Vec2::new(6.0, 0.2)),
-            ),
-            (
-                Shape::Rect(Vec2::splat(0.2)),
-                Shape::Rect(Vec2::new(0.2, 6.0)),
-            ),
+            (Shape::Rect(Vec2::splat(0.2)), Shape::Rect(Vec2::new(6.0, 0.2))),
+            (Shape::Rect(Vec2::splat(0.2)), Shape::Rect(Vec2::new(0.2, 6.0))),
             (Shape::Disc(0.1), Shape::Disc(3.0)),
         ] {
             let scene = Scene {
@@ -175,31 +162,10 @@ fn area_pcss_uses_both_rect_dimensions_and_disc_radius() {
                 power: 4000.0,
             };
             let sharp = area_pixel(&gpu, samples, scale, extra, scene);
-            let sharp_lit = area_pixel(
-                &gpu,
-                samples,
-                scale,
-                extra,
-                Scene {
-                    blocker: None,
-                    ..scene
-                },
-            );
-            let broad = Scene {
-                shape: large,
-                ..scene
-            };
+            let sharp_lit = area_pixel(&gpu, samples, scale, extra, Scene { blocker: None, ..scene });
+            let broad = Scene { shape: large, ..scene };
             let soft = area_pixel(&gpu, samples, scale, extra, broad);
-            let broad_lit = area_pixel(
-                &gpu,
-                samples,
-                scale,
-                extra,
-                Scene {
-                    blocker: None,
-                    ..broad
-                },
-            );
+            let broad_lit = area_pixel(&gpu, samples, scale, extra, Scene { blocker: None, ..broad });
             let close = area_pixel(
                 &gpu,
                 samples,
@@ -210,8 +176,7 @@ fn area_pcss_uses_both_rect_dimensions_and_disc_radius() {
                     ..broad
                 },
             );
-            let visibility =
-                |pixel: [u8; 4], lit: [u8; 4]| f32::from(pixel[1]) / f32::from(lit[1].max(1));
+            let visibility = |pixel: [u8; 4], lit: [u8; 4]| f32::from(pixel[1]) / f32::from(lit[1].max(1));
             assert!(
                 visibility(soft, broad_lit) >= visibility(sharp, sharp_lit) + 0.15,
                 "samples={samples} scale={scale} layered={layered} {small:?}->{large:?}: sharp={sharp:?}/{sharp_lit:?}, soft={soft:?}/{broad_lit:?}"
@@ -353,15 +318,9 @@ fn area_receivers_89_degrees_from_the_emitter_normal_keep_unshadowed_radiance() 
                     ..scene
                 },
             );
+            assert!(lit[1] >= 64, "grazing emission must remain visible: {lit:?}");
             assert!(
-                lit[1] >= 64,
-                "grazing emission must remain visible: {lit:?}"
-            );
-            assert!(
-                shadow
-                    .iter()
-                    .zip(unshadowed)
-                    .all(|(a, b)| a.abs_diff(b) <= 4),
+                shadow.iter().zip(unshadowed).all(|(a, b)| a.abs_diff(b) <= 4),
                 "outside shadow coverage {shape:?}: mapped={shadow:?}, unshadowed={unshadowed:?}"
             );
         }
@@ -378,9 +337,7 @@ fn yaw_for_sample_angle(angle: f32) -> f32 {
         -8.0 + ShadowConfig::default().normal_bias,
     );
     let horizontal = Vec2::new(receiver.x, receiver.z).length();
-    let offset = (angle.cos() * receiver.length() / horizontal)
-        .clamp(-1.0, 1.0)
-        .acos();
+    let offset = (angle.cos() * receiver.length() / horizontal).clamp(-1.0, 1.0).acos();
     receiver.x.atan2(receiver.z) + offset - 3.0 * std::f32::consts::FRAC_PI_4
 }
 
@@ -434,10 +391,7 @@ fn area_shadow_cone_shadows_inside_and_preserves_outside_emission() {
                     },
                 );
                 assert!(
-                    mapped
-                        .iter()
-                        .zip(unshadowed)
-                        .all(|(a, b)| a.abs_diff(b) <= 4),
+                    mapped.iter().zip(unshadowed).all(|(a, b)| a.abs_diff(b) <= 4),
                     "outside cone {shape:?} {filter:?}: mapped={mapped:?}, unshadowed={unshadowed:?}"
                 );
             }

@@ -366,14 +366,7 @@ pub fn build_unlit_batches(
     fallback_view: &acacia_gpu::api::TextureView,
     bindless_layout: &acacia_gpu::api::BindGroupLayout,
 ) -> Option<UnlitBatches> {
-    let res = build_batch_resources(
-        inputs,
-        gpu,
-        buffers,
-        textures,
-        fallback_view,
-        bindless_layout,
-    )?;
+    let res = build_batch_resources(inputs, gpu, buffers, textures, fallback_view, bindless_layout)?;
     Some(UnlitBatches {
         gpu_driven_draw: GpuDrivenDraw {
             enabled: true,
@@ -395,18 +388,12 @@ pub fn build_unlit_batches(
 impl UnlitBatches {
     /// The unified vertex buffer handle (or `None` if somehow homogeneous).
     pub fn vertex_buffer(&self) -> Option<BufferHandle> {
-        self.gpu_driven_draw
-            .batches
-            .as_ref()
-            .map(|b| b.vertex_buffer)
+        self.gpu_driven_draw.batches.as_ref().map(|b| b.vertex_buffer)
     }
 
     /// The unified index buffer handle.
     pub fn index_buffer(&self) -> Option<BufferHandle> {
-        self.gpu_driven_draw
-            .batches
-            .as_ref()
-            .map(|b| b.index_buffer)
+        self.gpu_driven_draw.batches.as_ref().map(|b| b.index_buffer)
     }
 
     /// The minimum `GpuCullFeature::max_instances` the caller must use so every
@@ -416,9 +403,6 @@ impl UnlitBatches {
     /// instance_data buffer; with `max_per_batch = instance count` and
     /// `batch_count >= 1`, that always holds.
     pub fn required_cull_capacity(&self) -> u32 {
-        self.cull
-            .batch_count
-            .saturating_mul(self.cull.max_per_batch)
-            .max(1)
+        self.cull.batch_count.saturating_mul(self.cull.max_per_batch).max(1)
     }
 }

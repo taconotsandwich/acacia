@@ -42,22 +42,14 @@ fn session_with_waves() -> (tempfile::TempDir, EditorSession, std::path::PathBuf
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let scripts = project_dir.join("builds/editor/debug/scripts-native");
     std::fs::create_dir_all(&scripts).unwrap();
-    std::fs::write(
-        scripts.join(crate::data_fields::DATA_MANIFEST_FILE),
-        MANIFEST,
-    )
-    .unwrap();
+    std::fs::write(scripts.join(crate::data_fields::DATA_MANIFEST_FILE), MANIFEST).unwrap();
     let source = project_dir.join("assets/waves.acaciadata");
     std::fs::write(
         &source,
         "type = \"WaveData\"\n\n[[waves]]\ndelay = 1.0\n\n[[waves]]\ndelay = 4.0\n",
     )
     .unwrap();
-    assert!(
-        session
-            .register_asset("assets/waves.acaciadata")
-            .is_success()
-    );
+    assert!(session.register_asset("assets/waves.acaciadata").is_success());
     let id = session
         .snapshot()
         .assets
@@ -80,8 +72,7 @@ fn row(session: &EditorSession, field_key: &str) -> InspectorRow {
 }
 
 fn delays(source: &std::path::Path) -> Vec<f64> {
-    let table: acacia_binary::Table =
-        toml::from_str(&std::fs::read_to_string(source).unwrap()).unwrap();
+    let table: acacia_binary::Table = toml::from_str(&std::fs::read_to_string(source).unwrap()).unwrap();
     table["waves"]
         .as_array()
         .unwrap()
@@ -112,10 +103,7 @@ fn a_data_array_of_tables_edits_through_its_inspector_rows() {
     let header = row(&session, "waves");
     assert!(
         session
-            .edit_inspector_field(
-                &header.stamp,
-                InspectorFieldEdit::Array(ComponentArrayOp::Insert)
-            )
+            .edit_inspector_field(&header.stamp, InspectorFieldEdit::Array(ComponentArrayOp::Insert))
             .is_success()
     );
     assert_eq!(delays(&source), [1.0, 2.5, 0.0]);
@@ -131,10 +119,7 @@ fn a_data_array_of_tables_edits_through_its_inspector_rows() {
     let last = row(&session, "waves[2]");
     assert!(
         session
-            .edit_inspector_field(
-                &last.stamp,
-                InspectorFieldEdit::Array(ComponentArrayOp::Remove(2))
-            )
+            .edit_inspector_field(&last.stamp, InspectorFieldEdit::Array(ComponentArrayOp::Remove(2)))
             .is_success()
     );
     assert_eq!(delays(&source), [2.5, 0.0]);
@@ -166,12 +151,7 @@ fn bus_categories() -> Vec<crate::settings_fields::SettingsCategory> {
         SettingsSchema {
             sections: vec![SettingsSection {
                 title: "Mixer".to_string(),
-                fields: vec![field(
-                    "buses",
-                    SettingsFieldType::List {
-                        element: Box::new(bus),
-                    },
-                )],
+                fields: vec![field("buses", SettingsFieldType::List { element: Box::new(bus) })],
             }],
         },
     )]
@@ -186,18 +166,12 @@ fn a_settings_list_of_records_edits_through_its_inspector_rows() {
     assert!(session.select_project_settings().is_success());
     let path = project_dir.join("settings/project/audio_buses.acaciadata");
     let names = || -> Vec<String> {
-        let table: acacia_binary::Table =
-            toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let table: acacia_binary::Table = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         table["buses"]
             .as_array()
             .unwrap()
             .iter()
-            .map(|bus| {
-                bus.as_table().unwrap()["name"]
-                    .as_str()
-                    .unwrap()
-                    .to_string()
-            })
+            .map(|bus| bus.as_table().unwrap()["name"].as_str().unwrap().to_string())
             .collect()
     };
 
@@ -208,10 +182,7 @@ fn a_settings_list_of_records_edits_through_its_inspector_rows() {
         let header = row(&session, "audio_buses/buses");
         assert!(
             session
-                .edit_inspector_field(
-                    &header.stamp,
-                    InspectorFieldEdit::Array(ComponentArrayOp::Insert)
-                )
+                .edit_inspector_field(&header.stamp, InspectorFieldEdit::Array(ComponentArrayOp::Insert))
                 .is_success()
         );
     }
@@ -262,32 +233,16 @@ fn an_edit_that_stops_importing_marks_its_row_until_it_imports_again() {
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let scripts = project_dir.join("builds/editor/debug/scripts-native");
     std::fs::create_dir_all(&scripts).unwrap();
-    std::fs::write(
-        scripts.join(crate::data_fields::DATA_MANIFEST_FILE),
-        SHADER_MANIFEST,
-    )
-    .unwrap();
-    std::fs::write(
-        project_dir.join("assets/target.acaciadata"),
-        "type = \"Placeholder\"\n",
-    )
-    .unwrap();
-    assert!(
-        session
-            .register_asset("assets/target.acaciadata")
-            .is_success()
-    );
+    std::fs::write(scripts.join(crate::data_fields::DATA_MANIFEST_FILE), SHADER_MANIFEST).unwrap();
+    std::fs::write(project_dir.join("assets/target.acaciadata"), "type = \"Placeholder\"\n").unwrap();
+    assert!(session.register_asset("assets/target.acaciadata").is_success());
     std::fs::write(
         project_dir.join("assets/look.acaciadata"),
         "type = \"acacia.material.materialshader\"\nschema = 1\n\
          shader = \"project://assets/target.acaciadata\"\n",
     )
     .unwrap();
-    assert!(
-        session
-            .register_asset("assets/look.acaciadata")
-            .is_success()
-    );
+    assert!(session.register_asset("assets/look.acaciadata").is_success());
     let id = session
         .snapshot()
         .assets
@@ -309,11 +264,7 @@ fn an_edit_that_stops_importing_marks_its_row_until_it_imports_again() {
             .is_success()
     );
     let refused = row(&session, "shader");
-    assert!(
-        refused.diagnostic.contains("names no asset"),
-        "{}",
-        refused.diagnostic
-    );
+    assert!(refused.diagnostic.contains("names no asset"), "{}", refused.diagnostic);
     assert!(
         session
             .snapshot()

@@ -6,17 +6,16 @@ use super::native_plugins::{
 };
 use super::node_capabilities::{PackedNodeCapabilities, node_reference_cargo_feature};
 use super::runtime::{
-    RUNTIME_BUILD_RECEIPT, RUNTIME_BUILD_RECEIPT_VERSION, RuntimeBuildReceipt,
-    build_features_cargo_features, graphics_backend_cargo_feature, remove_runtime_build_receipt,
-    runtime_target_abi_matches_host, write_runtime_build_receipt,
+    RUNTIME_BUILD_RECEIPT, RUNTIME_BUILD_RECEIPT_VERSION, RuntimeBuildReceipt, build_features_cargo_features,
+    graphics_backend_cargo_feature, remove_runtime_build_receipt, runtime_target_abi_matches_host,
+    write_runtime_build_receipt,
 };
 use super::runtime_toolchain::windows_gnu_cross_toolchain_required;
 use super::*;
 use acacia_core::AssetId;
 use acacia_file_lock::{FileLock, TryLockError};
 use acacia_loader::{
-    BinaryCatalog, Catalog, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
-    catalog::Compression,
+    BinaryCatalog, Catalog, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy, catalog::Compression,
 };
 use acacia_project::{
     manifest::{BuildFeaturesSection, ProjectKind},
@@ -51,8 +50,7 @@ fn fixture_import_worker_path() -> PathBuf {
 }
 
 fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
-    let service =
-        assets::project_import_service_with_worker(ctx, Some(fixture_import_worker_path()))?;
+    let service = assets::project_import_service_with_worker(ctx, Some(fixture_import_worker_path()))?;
     assets::step_import(ctx, &service)
 }
 
@@ -64,9 +62,7 @@ fn step_pack_nodes(ctx: &BuildContext) -> Result<PackedNodeCapabilities, CliErro
     assets::step_pack_nodes_with_catalog(ctx, &acacia_asset::ImporterCatalog::empty())
 }
 
-fn build_and_pack_content_groups(
-    ctx: &BuildContext,
-) -> Result<shader_validation::ShaderBuildOutput, CliError> {
+fn build_and_pack_content_groups(ctx: &BuildContext) -> Result<shader_validation::ShaderBuildOutput, CliError> {
     let target = ctx.import_target()?;
     let store = acacia_asset::ProjectImportStore::open(&ctx.project_dir)?;
     if store.manifest(&target).is_none() {
@@ -153,24 +149,19 @@ fn publish_import_output(
     let prepared = savepoint.prepare(&[staged]).unwrap();
     let prepared_output = prepared.outputs().next().expect("prepared import output");
     let object_sha256 = prepared_output.object_sha256().clone();
-    let source_key =
-        acacia_asset::AssetKey::project(format!("assets/test-{primary_asset_id}.asset")).unwrap();
+    let source_key = acacia_asset::AssetKey::project(format!("assets/test-{primary_asset_id}.asset")).unwrap();
     let record = acacia_asset::ImportRecord {
         action: acacia_asset::ImportActionIdentity::new(
             acacia_asset::ImportPrimaryInput::new(
                 primary_asset_id,
                 source_key,
-                acacia_asset::hash_bytes(
-                    format!("test-{primary_asset_id}-{}", target.cache_key()).as_bytes(),
-                ),
+                acacia_asset::hash_bytes(format!("test-{primary_asset_id}-{}", target.cache_key()).as_bytes()),
             )
             .unwrap(),
             Vec::new(),
             dependencies
                 .iter()
-                .map(|asset_id| {
-                    acacia_asset::ImportAssetDependency::new(*asset_id, None, Vec::new()).unwrap()
-                })
+                .map(|asset_id| acacia_asset::ImportAssetDependency::new(*asset_id, None, Vec::new()).unwrap())
                 .collect(),
             acacia_asset::ImporterSettings::empty(),
             target.clone(),
@@ -295,10 +286,7 @@ fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {
             format!("assets/{path}")
         };
         let type_name = acacia_asset::asset_type_for_path(path);
-        let importer_id = match Path::new(path)
-            .extension()
-            .and_then(|extension| extension.to_str())
-        {
+        let importer_id = match Path::new(path).extension().and_then(|extension| extension.to_str()) {
             Some("png") => "image",
             Some("wav") => "audio",
             Some("glb") => "gltf",

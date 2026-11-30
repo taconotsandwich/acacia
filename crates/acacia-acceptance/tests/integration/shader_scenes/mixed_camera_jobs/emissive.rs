@@ -33,15 +33,10 @@ fn check_same_as_deferred(gpu: &GpuDevice, forward: &PbrMaterial) {
     let deferred = world_space_pixels(gpu, 1, &glowing_blue(), &disabled, NO_EXTRA);
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::Reddish];
     assert!(
-        want.iter()
-            .zip(deferred)
-            .all(|(want, got)| want.matches(got)),
+        want.iter().zip(deferred).all(|(want, got)| want.matches(got)),
         "got {deferred:?} deferred, want {want:?}"
     );
-    assert_eq!(
-        world_space_pixels(gpu, 1, forward, &disabled, NO_EXTRA),
-        deferred
-    );
+    assert_eq!(world_space_pixels(gpu, 1, forward, &disabled, NO_EXTRA), deferred);
 }
 
 #[test]

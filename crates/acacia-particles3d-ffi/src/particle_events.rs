@@ -9,15 +9,12 @@
 use std::mem::MaybeUninit;
 
 use acacia_core::Resource;
-use acacia_particles3d::{
-    ParticleCollisionEvent3D, ParticleDeathEvent3D, ParticleSystemFinishedEvent3D,
-};
+use acacia_particles3d::{ParticleCollisionEvent3D, ParticleDeathEvent3D, ParticleSystemFinishedEvent3D};
 use acacia_script_time::time::TimeResource;
 use acacia_scripting_core::abi::out_slice;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{
-    FfiEntity, FfiParticleCollisionEvent, FfiParticleDeathEvent, FfiParticleSystemFinishedEvent,
-    report,
+    FfiEntity, FfiParticleCollisionEvent, FfiParticleDeathEvent, FfiParticleSystemFinishedEvent, report,
 };
 
 /// One event kind's read position in the current frame.
@@ -77,9 +74,7 @@ fn drain<E: acacia_ecs::Event, F>(
         if world.get_resource::<ParticleEventDrainState>().is_none() {
             world.insert_resource(ParticleEventDrainState::default());
         }
-        let frame = world
-            .get_resource::<TimeResource>()
-            .map_or(0, |time| time.frame_count);
+        let frame = world.get_resource::<TimeResource>().map_or(0, |time| time.frame_count);
         let total = world.read_events::<E>().map_or(0, |events| events.len());
         let start = {
             let cursor = cursor(world.resource_mut::<ParticleEventDrainState>());

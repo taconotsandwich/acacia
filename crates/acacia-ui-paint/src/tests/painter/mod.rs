@@ -73,15 +73,7 @@ fn no_clip_returns_none() {
 fn emit_rect_accumulates() {
     let painter = UiPainter::new();
     let mut list = PaintList::new();
-    painter.emit_rect(
-        &mut list,
-        10.0,
-        20.0,
-        100.0,
-        50.0,
-        [1.0, 0.0, 0.0, 1.0],
-        4.0,
-    );
+    painter.emit_rect(&mut list, 10.0, 20.0, 100.0, 50.0, [1.0, 0.0, 0.0, 1.0], 4.0);
     painter.emit_rect(&mut list, 50.0, 60.0, 80.0, 30.0, [0.0, 1.0, 0.0, 1.0], 0.0);
     painter.emit_rect(&mut list, 0.0, 0.0, 10.0, 10.0, [0.0, 0.0, 1.0, 1.0], 2.0);
     assert_eq!(list.rects.len(), 3);

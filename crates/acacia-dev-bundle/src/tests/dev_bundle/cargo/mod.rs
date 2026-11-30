@@ -3,10 +3,7 @@ use super::*;
 #[test]
 fn import_worker_build_is_exact_and_feature_scoped() {
     assert_eq!(
-        import_worker_cargo_args(
-            true,
-            &["acacia-core".to_string(), "acacia-rendering".to_string()]
-        ),
+        import_worker_cargo_args(true, &["acacia-core".to_string(), "acacia-rendering".to_string()]),
         vec![
             "build",
             "-p",

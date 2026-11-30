@@ -40,10 +40,7 @@ fn playing_arrays() -> (EditorSession, SharedGame) {
 }
 
 fn number(value: f64) -> EditorHostValue {
-    object([
-        ("kind", "Double".into()),
-        ("doubleValue", EditorHostValue::F64(value)),
-    ])
+    object([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(value))])
 }
 
 fn request(api: &str, node: Uuid, path: &str) -> EditorHostRequest {
@@ -53,16 +50,8 @@ fn request(api: &str, node: Uuid, path: &str) -> EditorHostRequest {
         .with_argument("path", path.into())
 }
 
-fn set(
-    session: &mut EditorSession,
-    node: Uuid,
-    path: &str,
-    value: EditorHostValue,
-) -> EditorHostResponse {
-    EditorHost::new().dispatch(
-        session,
-        request("SetValue", node, path).with_argument("value", value),
-    )
+fn set(session: &mut EditorSession, node: Uuid, path: &str, value: EditorHostValue) -> EditorHostResponse {
+    EditorHost::new().dispatch(session, request("SetValue", node, path).with_argument("value", value))
 }
 
 #[test]
@@ -80,10 +69,7 @@ fn host_set_value_edits_uninspected_runtime_nodes_without_authoring_changes() {
                 "samples",
                 object([
                     ("kind", "Array".into()),
-                    (
-                        "items",
-                        EditorHostValue::List(vec![number(5.0), number(9.0)]),
-                    ),
+                    ("items", EditorHostValue::List(vec![number(5.0), number(9.0)])),
                 ]),
                 "samples",
                 Value::Array(vec![Value::Float(5.0), Value::Float(9.0)]),
@@ -126,17 +112,10 @@ fn host_array_edit_reaches_runtime_nodes_and_preserves_their_other_fields() {
         ("insert", vec![], vec![2.0, 4.0, 0.0]),
         (
             "move",
-            vec![
-                ("from", EditorHostValue::U64(2)),
-                ("to", EditorHostValue::U64(0)),
-            ],
+            vec![("from", EditorHostValue::U64(2)), ("to", EditorHostValue::U64(0))],
             vec![0.0, 2.0, 4.0],
         ),
-        (
-            "remove",
-            vec![("index", EditorHostValue::U64(1))],
-            vec![0.0, 4.0],
-        ),
+        ("remove", vec![("index", EditorHostValue::U64(1))], vec![0.0, 4.0]),
     ] {
         let request = arguments.into_iter().fold(
             request("ArrayEdit", bullet, "samples").with_argument("op", op.into()),
@@ -166,11 +145,7 @@ fn host_runtime_value_edits_report_the_games_refusal() {
     game.lock().unwrap().refuses = true;
     assert!(!set(&mut session, bullet, "speed", number(9.0)).is_success());
     let request = request("ArrayEdit", bullet, "samples").with_argument("op", "insert".into());
-    assert!(
-        !EditorHost::new()
-            .dispatch(&mut session, request)
-            .is_success()
-    );
+    assert!(!EditorHost::new().dispatch(&mut session, request).is_success());
     assert_eq!(game_node(&game, bullet), before);
     assert!(sent(&game).is_empty());
     session.exit_play_mode().unwrap();

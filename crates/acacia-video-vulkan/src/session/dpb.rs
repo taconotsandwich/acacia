@@ -2,24 +2,17 @@ use std::collections::BTreeSet;
 
 use ash::vk;
 use ash::vk::native::{
-    StdVideoAV1FrameType_STD_VIDEO_AV1_FRAME_TYPE_INTRA_ONLY,
-    StdVideoAV1FrameType_STD_VIDEO_AV1_FRAME_TYPE_KEY,
+    StdVideoAV1FrameType_STD_VIDEO_AV1_FRAME_TYPE_INTRA_ONLY, StdVideoAV1FrameType_STD_VIDEO_AV1_FRAME_TYPE_KEY,
 };
 
 use super::commands::{ImageSubresourceRecord, PictureResourceRecord, ReferenceRecord};
-use super::{
-    DPB_SLOT_COUNT, DecodeSubmission, REFERENCE_NAME_COUNT, Session, SessionError,
-    validate_picture_extent,
-};
+use super::{DPB_SLOT_COUNT, DecodeSubmission, REFERENCE_NAME_COUNT, Session, SessionError, validate_picture_extent};
 use crate::av1::ReferenceSlotError;
 use crate::probe::DpbLayout;
 
 impl Session {
     /// Resolves a logical DPB slot to its owning image and per-slot view.
-    pub(super) fn dpb_picture_resource(
-        &self,
-        slot: usize,
-    ) -> Result<PictureResourceRecord, SessionError> {
+    pub(super) fn dpb_picture_resource(&self, slot: usize) -> Result<PictureResourceRecord, SessionError> {
         if slot >= DPB_SLOT_COUNT {
             return Err(SessionError::InvalidSubmission(format!(
                 "DPB slot {slot} is outside 0..{DPB_SLOT_COUNT}"
@@ -52,9 +45,7 @@ impl Session {
     }
 
     /// Returns the image ranges transitioned before the first decode.
-    pub(super) fn dpb_initialization_resources(
-        &self,
-    ) -> Result<Vec<ImageSubresourceRecord>, SessionError> {
+    pub(super) fn dpb_initialization_resources(&self) -> Result<Vec<ImageSubresourceRecord>, SessionError> {
         match self.support.dpb_layout {
             DpbLayout::SeparateImages => (0..DPB_SLOT_COUNT)
                 .map(|slot| {
@@ -78,23 +69,16 @@ impl Session {
     }
 
     /// Validates packet ranges before any Vulkan object is mutated.
-    pub(super) fn validate_submission(
-        &self,
-        submission: &DecodeSubmission<'_>,
-    ) -> Result<(), SessionError> {
+    pub(super) fn validate_submission(&self, submission: &DecodeSubmission<'_>) -> Result<(), SessionError> {
         if submission.packet.is_empty() {
-            return Err(SessionError::InvalidSubmission(
-                "bitstream packet is empty".to_owned(),
-            ));
+            return Err(SessionError::InvalidSubmission("bitstream packet is empty".to_owned()));
         }
         validate_picture_extent(
             submission.coded_extent,
             self.support.capabilities.min_coded_extent,
             self.request.max_coded_extent,
         )?;
-        if submission.tile_offsets.len() != submission.tile_sizes.len()
-            || submission.tile_offsets.is_empty()
-        {
+        if submission.tile_offsets.len() != submission.tile_sizes.len() || submission.tile_offsets.is_empty() {
             return Err(SessionError::InvalidSubmission(format!(
                 "tile offset count {} does not match non-zero tile size count {}",
                 submission.tile_offsets.len(),
@@ -108,12 +92,7 @@ impl Session {
                 submission.packet.len()
             )));
         }
-        for (index, (&offset, &size)) in submission
-            .tile_offsets
-            .iter()
-            .zip(submission.tile_sizes)
-            .enumerate()
-        {
+        for (index, (&offset, &size)) in submission.tile_offsets.iter().zip(submission.tile_sizes).enumerate() {
             let end = u64::from(offset) + u64::from(size);
             if end > submission.packet.len() as u64 {
                 return Err(SessionError::InvalidSubmission(format!(
@@ -129,13 +108,7 @@ impl Session {
     pub(super) fn resolve_references(
         &self,
         submission: &DecodeSubmission<'_>,
-    ) -> Result<
-        (
-            [i32; vk::MAX_VIDEO_AV1_REFERENCES_PER_FRAME_KHR],
-            Vec<ReferenceRecord>,
-        ),
-        SessionError,
-    > {
+    ) -> Result<([i32; vk::MAX_VIDEO_AV1_REFERENCES_PER_FRAME_KHR], Vec<ReferenceRecord>), SessionError> {
         let mut name_slots = [-1_i32; vk::MAX_VIDEO_AV1_REFERENCES_PER_FRAME_KHR];
         let frame_type = submission.picture_info.frame_type;
         if frame_type == StdVideoAV1FrameType_STD_VIDEO_AV1_FRAME_TYPE_KEY
@@ -188,10 +161,7 @@ impl Session {
             .show_existing(logical_slot)
             .map_err(reference_slot_error)?;
         if self.slot_states[slot].is_none() {
-            return Err(SessionError::UnfilledDpbSlot {
-                reference_name,
-                slot,
-            });
+            return Err(SessionError::UnfilledDpbSlot { reference_name, slot });
         }
         Ok(slot)
     }
@@ -205,9 +175,7 @@ impl Session {
         (0..DPB_SLOT_COUNT)
             .find(|slot| !occupied.contains(slot))
             .ok_or_else(|| {
-                SessionError::Unsupported(
-                    "all nine AV1 DPB slots are occupied; no setup slot is available".to_owned(),
-                )
+                SessionError::Unsupported("all nine AV1 DPB slots are occupied; no setup slot is available".to_owned())
             })
     }
 }

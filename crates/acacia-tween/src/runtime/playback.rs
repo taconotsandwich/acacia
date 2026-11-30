@@ -62,9 +62,7 @@ impl Node {
     /// Where restoring this leaf writes. Only leaves have baselines to restore.
     pub(super) fn restoration(&self) -> &ResolvedTarget {
         let NodeContent::Leaf {
-            target,
-            restore_target,
-            ..
+            target, restore_target, ..
         } = &self.content
         else {
             unreachable!("only leaves are restored");
@@ -77,18 +75,15 @@ impl Node {
 /// and each later child follows the subtree of the one before.
 pub(super) fn child_nodes(nodes: &[Node], parent: usize) -> impl Iterator<Item = usize> + '_ {
     let end = nodes[parent].subtree_end;
-    std::iter::successors(
-        Some(parent + 1).filter(|&first| first < end),
-        move |&child| Some(nodes[child].subtree_end).filter(|&next| next < end),
-    )
+    std::iter::successors(Some(parent + 1).filter(|&first| first < end), move |&child| {
+        Some(nodes[child].subtree_end).filter(|&next| next < end)
+    })
 }
 
 pub(super) fn prepare_targets(nodes: &mut [Node], world: &mut World) -> Result<(), TweenError> {
     for node in nodes {
         if let NodeContent::Leaf {
-            target,
-            restore_target,
-            ..
+            target, restore_target, ..
         } = &mut node.content
         {
             target.prepare(world)?;
@@ -157,21 +152,14 @@ pub(super) struct Playback {
 
 impl Playback {
     pub(super) fn write_capacity(&self) -> usize {
-        self.nodes.len()
-            + self
-                .nodes
-                .iter()
-                .map(|node| node.offsets.len())
-                .sum::<usize>()
+        self.nodes.len() + self.nodes.iter().map(|node| node.offsets.len()).sum::<usize>()
     }
 
     pub(super) fn new_outputs(&self, queue: &crate::output::queue::OutputQueue) -> usize {
         self.nodes
             .iter()
             .filter(|node| match &node.content {
-                NodeContent::Leaf { target, .. } => target
-                    .output()
-                    .is_some_and(|output| !queue.contains(output.id)),
+                NodeContent::Leaf { target, .. } => target.output().is_some_and(|output| !queue.contains(output.id)),
                 _ => false,
             })
             .count()
@@ -186,7 +174,10 @@ impl Playback {
         }
     }
     pub(super) fn output_count(&self) -> usize {
-        self.nodes.iter().filter(|node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.output().is_some())).count()
+        self.nodes
+            .iter()
+            .filter(|node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.output().is_some()))
+            .count()
     }
     pub(super) fn prepare_targets(&mut self, world: &mut World) -> Result<(), TweenError> {
         prepare_targets(&mut self.nodes, world)
@@ -240,12 +231,7 @@ impl Playback {
         self.validate_now(world, epoch, field_epoch)
     }
 
-    fn validate_now(
-        &mut self,
-        world: &mut World,
-        epoch: u64,
-        field_epoch: u64,
-    ) -> Result<(), TweenOutcome> {
+    fn validate_now(&mut self, world: &mut World, epoch: u64, field_epoch: u64) -> Result<(), TweenOutcome> {
         measure_count!(target_checks);
         self.check_targets(world)?;
         self.mark_checked(epoch, field_epoch);
@@ -279,17 +265,12 @@ impl Playback {
 
     #[inline]
     pub(super) fn next_capture_time(&self) -> Option<f64> {
-        let capture = self
-            .capture_order
-            .get(self.capture_cursor)
-            .map(|event| event.at);
+        let capture = self.capture_order.get(self.capture_cursor).map(|event| event.at);
         let activation = (self.pending_activations != 0)
             .then(|| {
                 self.nodes
                     .iter()
-                    .filter(|node| {
-                        !node.activated && matches!(node.content, NodeContent::Leaf { .. })
-                    })
+                    .filter(|node| !node.activated && matches!(node.content, NodeContent::Leaf { .. }))
                     .map(|node| node.first_start)
                     .min_by(f64::total_cmp)
             })
@@ -302,11 +283,7 @@ impl Playback {
     }
 
     #[inline(always)]
-    pub(super) fn advances_in(
-        &self,
-        clock: crate::TweenClock,
-        phase: crate::TweenUpdatePhase,
-    ) -> bool {
+    pub(super) fn advances_in(&self, clock: crate::TweenClock, phase: crate::TweenUpdatePhase) -> bool {
         !self.paused
             && self.time_scale > 0.0
             && self.clock == clock
@@ -320,20 +297,13 @@ impl Playback {
     }
 
     /// The lease observers share, created the first time something asks for it.
-    pub(super) fn observe(
-        &mut self,
-        callback_budget: &Arc<crate::capacity::CallbackBudget>,
-    ) -> Arc<PlaybackLease> {
+    pub(super) fn observe(&mut self, callback_budget: &Arc<crate::capacity::CallbackBudget>) -> Arc<PlaybackLease> {
         if let Some(lease) = &self.lease {
             return lease.clone();
         }
         let lease = Arc::new(PlaybackLease::new(self.snapshot(), callback_budget.clone()));
         if let Some(retirement) = self.retirement.take() {
-            lease
-                .observers
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .callbacks = retirement.callbacks;
+            lease.observers.lock().unwrap_or_else(|p| p.into_inner()).callbacks = retirement.callbacks;
         }
         self.lease = Some(lease.clone());
         lease
@@ -347,8 +317,7 @@ impl Playback {
         // frozen child's scale affects advancement, not forced completion.
         for (i, node) in self.nodes.iter_mut().enumerate() {
             if node.settings.repeat.legs == 0 {
-                node.settings.repeat.legs =
-                    self.times[i].map_or(1, |time| time.cycle.saturating_add(1));
+                node.settings.repeat.legs = self.times[i].map_or(1, |time| time.cycle.saturating_add(1));
             }
             if node.settings.time_scale == 0.0 {
                 node.settings.time_scale = 1.0;
@@ -372,18 +341,14 @@ impl Playback {
     pub(super) fn prepare_completion(&mut self, limit: usize) -> Result<f64, TweenError> {
         let cursor = self.capture_cursor;
         self.completion_backup.clear();
-        self.completion_backup.extend(self.nodes.iter().map(|node| {
-            (
-                node.settings.repeat.legs,
-                node.settings.time_scale,
-                node.duration,
-            )
-        }));
+        self.completion_backup.extend(
+            self.nodes
+                .iter()
+                .map(|node| (node.settings.repeat.legs, node.settings.time_scale, node.duration)),
+        );
         let duration = self.completion_duration();
         if let Err(error) = self.count_callbacks(self.elapsed, duration, !self.started, limit) {
-            for (node, &(legs, scale, duration)) in
-                self.nodes.iter_mut().zip(&self.completion_backup)
-            {
+            for (node, &(legs, scale, duration)) in self.nodes.iter_mut().zip(&self.completion_backup) {
                 node.settings.repeat.legs = legs;
                 node.settings.time_scale = scale;
                 node.duration = duration;
@@ -429,9 +394,7 @@ impl Playback {
         self.ordered_writes
             .sort_unstable_by_key(|&(_, _, depth, order)| (depth, order));
         for (index, value, _, _) in &self.ordered_writes {
-            self.nodes[*index]
-                .restoration()
-                .write(world, outputs, self.id, value)?;
+            self.nodes[*index].restoration().write(world, outputs, self.id, value)?;
         }
         Ok(())
     }
@@ -521,10 +484,7 @@ impl Playback {
             snapshot.completed_cycles = cycle.completed_legs;
             snapshot.cycle_progress = f64::from(cycle.progress);
             snapshot.is_reversing = cycle.leg % 2 == 1
-                && matches!(
-                    root.settings.repeat.mode,
-                    TweenCycleMode::Yoyo | TweenCycleMode::Rewind
-                );
+                && matches!(root.settings.repeat.mode, TweenCycleMode::Yoyo | TweenCycleMode::Rewind);
         }
         snapshot
     }

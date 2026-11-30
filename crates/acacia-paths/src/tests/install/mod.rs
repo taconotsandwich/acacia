@@ -45,30 +45,18 @@ fn macos_tools_sit_where_the_bundle_is_staged() {
         bundle.tool(Tool::Launcher),
         Path::new("/A/acacia.app/Contents/MacOS/acacia-launcher-app")
     );
-    assert_eq!(
-        bundle.tool(Tool::Cli),
-        Path::new("/A/acacia.app/Contents/MacOS/acacia")
-    );
+    assert_eq!(bundle.tool(Tool::Cli), Path::new("/A/acacia.app/Contents/MacOS/acacia"));
     assert_eq!(
         bundle.tool(Tool::ImportWorker),
         Path::new("/A/acacia.app/Contents/MacOS/acacia-import-worker")
     );
-    assert_eq!(
-        bundle.tool(Tool::Editor),
-        Path::new(helper).join("acacia-editor-app")
-    );
+    assert_eq!(bundle.tool(Tool::Editor), Path::new(helper).join("acacia-editor-app"));
     assert_eq!(
         bundle.tool(Tool::PlayChild),
         Path::new(helper).join("acacia-play-child")
     );
-    assert_eq!(
-        bundle.dotnet_dir(),
-        Path::new("/A/acacia.app/Contents/lib/dotnet")
-    );
-    assert_eq!(
-        bundle.resources_dir(),
-        Path::new("/A/acacia.app/Contents/Resources")
-    );
+    assert_eq!(bundle.dotnet_dir(), Path::new("/A/acacia.app/Contents/lib/dotnet"));
+    assert_eq!(bundle.resources_dir(), Path::new("/A/acacia.app/Contents/Resources"));
 }
 
 #[test]
@@ -95,10 +83,7 @@ fn flat_output_resolves_back_to_its_directory() {
     for tool in Tool::ALL {
         let executable = layout.tool(tool);
         write_file(&executable);
-        assert_eq!(
-            InstallLayout::of_executable(&executable),
-            Some(layout.clone())
-        );
+        assert_eq!(InstallLayout::of_executable(&executable), Some(layout.clone()));
     }
     assert_eq!(layout.bundle(), None);
 }
@@ -115,9 +100,7 @@ fn bundle_shapes_without_the_install_identity_are_flat() {
         write_file(&executable);
         assert_eq!(
             InstallLayout::of_executable(&executable),
-            Some(InstallLayout::Flat(
-                executable.parent().unwrap().to_path_buf()
-            )),
+            Some(InstallLayout::Flat(executable.parent().unwrap().to_path_buf())),
             "{}",
             executable.display()
         );

@@ -30,11 +30,7 @@ impl ShaderModule {
         }
     }
 
-    pub(crate) fn entry(
-        &self,
-        stage: ShaderStage,
-        name: Option<&str>,
-    ) -> Result<ShaderEntryPointId, String> {
+    pub(crate) fn entry(&self, stage: ShaderStage, name: Option<&str>) -> Result<ShaderEntryPointId, String> {
         if let Some(name) = name {
             return self
                 .entries

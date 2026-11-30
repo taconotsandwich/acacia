@@ -4,10 +4,7 @@ use acacia_image::Texture;
 use acacia_shader::Shader;
 
 use super::*;
-use crate::{
-    MaterialInstance, MaterialInstanceTexture, MaterialProperty, MaterialShader,
-    MaterialTextureColorSpace,
-};
+use crate::{MaterialInstance, MaterialInstanceTexture, MaterialProperty, MaterialShader, MaterialTextureColorSpace};
 
 fn bake_asset<T: serde::Serialize>(value: T) -> Vec<u8> {
     let value = acacia_binary::to_value(value).unwrap();
@@ -38,9 +35,7 @@ fn material_shader_loader_declares_shader_and_default_texture_dependencies() {
     };
     let mut ctx = LoadContext::new(AssetId::new());
 
-    let loaded = MaterialShaderLoader
-        .load(&bake_asset(&shader), &mut ctx)
-        .unwrap();
+    let loaded = MaterialShaderLoader.load(&bake_asset(&shader), &mut ctx).unwrap();
 
     assert_eq!(loaded, shader);
     assert_eq!(ctx.dependencies, vec![shader_id, texture_id]);
@@ -65,9 +60,7 @@ fn material_instance_loader_declares_shader_and_bound_texture_dependencies() {
     };
     let mut ctx = LoadContext::new(AssetId::new());
 
-    let loaded = MaterialInstanceLoader
-        .load(&bake_asset(&instance), &mut ctx)
-        .unwrap();
+    let loaded = MaterialInstanceLoader.load(&bake_asset(&instance), &mut ctx).unwrap();
 
     assert_eq!(loaded, instance);
     assert_eq!(ctx.dependencies, vec![shader_id, texture_id]);
@@ -87,9 +80,5 @@ fn authored_material_loaders_reject_unbuilt_payloads() {
         samplers: Vec::new(),
         passes: Vec::new(),
     };
-    assert!(
-        MaterialShaderLoader
-            .load(&bake_asset(shader), &mut ctx)
-            .is_err()
-    );
+    assert!(MaterialShaderLoader.load(&bake_asset(shader), &mut ctx).is_err());
 }

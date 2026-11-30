@@ -8,9 +8,7 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{
-    AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
-};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata};
 
 pub const NODE_IMPORTER_ALGORITHM: &str = "binary-node-magic-record-mask";
 
@@ -35,9 +33,7 @@ impl Importer for NodeImporter {
         &self,
         _request: &acacia_asset::ImportAnalyzeRequest,
     ) -> Result<acacia_asset::ImportAnalysis, AssetRegistryError> {
-        Ok(acacia_asset::ImportAnalysis::new(
-            self.metadata().algorithm_version,
-        )?)
+        Ok(acacia_asset::ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
     fn execute(
@@ -53,12 +49,10 @@ impl Importer for NodeImporter {
             fs::create_dir_all(parent)?;
         }
         let source_text = fs::read_to_string(source)?;
-        let node = acacia_node::parse_node_file(&source_text).map_err(|error| {
-            AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path()))
-        })?;
-        let bytes = acacia_node::binary::write_binary(&node).map_err(|error| {
-            AssetRegistryError::Import(format!("failed to pack '{}': {error}", ctx.source_path()))
-        })?;
+        let node = acacia_node::parse_node_file(&source_text)
+            .map_err(|error| AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path())))?;
+        let bytes = acacia_node::binary::write_binary(&node)
+            .map_err(|error| AssetRegistryError::Import(format!("failed to pack '{}': {error}", ctx.source_path())))?;
         fs::write(&output_path, &bytes)?;
 
         Ok(ImportResult::single(

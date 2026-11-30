@@ -84,10 +84,7 @@ fn in_flight_snapshot_store_cannot_overwrite_a_terminal_result() {
         });
         assert_eq!(lease.snapshot(), terminal, "{outcome:?}");
         assert_eq!(terminal.state, TweenPlaybackState::Terminated);
-        assert_eq!(
-            Pin::new(&mut wait).poll(&mut context),
-            Poll::Ready(terminal.result)
-        );
+        assert_eq!(Pin::new(&mut wait).poll(&mut context), Poll::Ready(terminal.result));
     }
 }
 

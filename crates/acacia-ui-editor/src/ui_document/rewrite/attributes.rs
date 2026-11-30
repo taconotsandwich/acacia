@@ -1,9 +1,6 @@
 use super::*;
 
-pub(super) fn scan_attributes(
-    bytes: &[u8],
-    open_span: &Range<usize>,
-) -> Result<Vec<AttrSpan>, RewriteError> {
+pub(super) fn scan_attributes(bytes: &[u8], open_span: &Range<usize>) -> Result<Vec<AttrSpan>, RewriteError> {
     let start = open_span.start;
     let end = open_span.end;
     let mut pos = start + 1;
@@ -25,10 +22,7 @@ pub(super) fn scan_attributes(
         }
 
         let name_start = pos;
-        while pos < end
-            && !bytes[pos].is_ascii_whitespace()
-            && !matches!(bytes[pos], b'=' | b'>' | b'/')
-        {
+        while pos < end && !bytes[pos].is_ascii_whitespace() && !matches!(bytes[pos], b'=' | b'>' | b'/') {
             pos += 1;
         }
         if pos == name_start {
@@ -55,9 +49,7 @@ pub(super) fn scan_attributes(
                     cursor += 1;
                 }
                 if cursor >= end {
-                    return Err(RewriteError::Scan(
-                        "unterminated attribute value".to_string(),
-                    ));
+                    return Err(RewriteError::Scan("unterminated attribute value".to_string()));
                 }
                 attrs.push(AttrSpan {
                     name_range,
@@ -69,8 +61,7 @@ pub(super) fn scan_attributes(
             } else {
                 let inner_start = vpos;
                 let mut cursor = vpos;
-                while cursor < end && !bytes[cursor].is_ascii_whitespace() && bytes[cursor] != b'>'
-                {
+                while cursor < end && !bytes[cursor].is_ascii_whitespace() && bytes[cursor] != b'>' {
                     cursor += 1;
                 }
                 attrs.push(AttrSpan {
@@ -94,10 +85,7 @@ pub(super) fn scan_attributes(
     Ok(attrs)
 }
 
-pub(super) fn attribute_insert_offset(
-    bytes: &[u8],
-    open_span: &Range<usize>,
-) -> Result<usize, RewriteError> {
+pub(super) fn attribute_insert_offset(bytes: &[u8], open_span: &Range<usize>) -> Result<usize, RewriteError> {
     let gt = open_span.end - 1;
     if bytes.get(gt) != Some(&b'>') {
         return Err(RewriteError::Scan("open tag has no '>'".to_string()));

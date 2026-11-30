@@ -31,30 +31,19 @@ pub struct AudioBusMeterInspection {
     pub error: Option<String>,
 }
 
-pub fn validate_meters(
-    meters: &[AudioBusMeter],
-    parameters: &[ParameterDefinition],
-) -> Result<(), AudioError> {
+pub fn validate_meters(meters: &[AudioBusMeter], parameters: &[ParameterDefinition]) -> Result<(), AudioError> {
     for (index, meter) in meters.iter().enumerate() {
-        let rejected = |field: &str, reason: String| {
-            Err(AudioError::InvalidEvent(format!(
-                "meters[{index}].{field}: {reason}"
-            )))
-        };
+        let rejected =
+            |field: &str, reason: String| Err(AudioError::InvalidEvent(format!("meters[{index}].{field}: {reason}")));
         if meter.bus.is_empty() {
             return rejected("bus", "must not be empty".into());
         }
-        nested_field(
-            &format!("meters[{index}]"),
-            meter.envelope.validate(VALIDATION_RATE),
-        )?;
+        nested_field(&format!("meters[{index}]"), meter.envelope.validate(VALIDATION_RATE))?;
         let name = &meter.parameter;
         let Some(parameter) = parameters.iter().find(|known| known.name == *name) else {
             return rejected(
                 "parameter",
-                format!(
-                    "unknown parameter '{name}'; the table must declare it as a global parameter"
-                ),
+                format!("unknown parameter '{name}'; the table must declare it as a global parameter"),
             );
         };
         if !matches!(parameter.kind, ParameterKind::Continuous { .. }) {
@@ -71,10 +60,7 @@ pub fn validate_meters(
             );
         }
         if earlier.iter().any(|other| other.parameter == *name) {
-            return rejected(
-                "parameter",
-                "another meter already writes this parameter".into(),
-            );
+            return rejected("parameter", "another meter already writes this parameter".into());
         }
     }
     Ok(())

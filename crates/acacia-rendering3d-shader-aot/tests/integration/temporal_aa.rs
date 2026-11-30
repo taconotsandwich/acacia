@@ -98,9 +98,7 @@ struct TemporalView {
 impl TemporalView {
     fn new(gpu: &GpuDevice, samples: u32, scale: f32) -> Self {
         let (mut app, target, camera3d) = composed_mixed_app(gpu, false, &[], true, samples);
-        app.world
-            .resource_mut::<RenderTargetSettings>()
-            .render_scale = scale;
+        app.world.resource_mut::<RenderTargetSettings>().render_scale = scale;
         look_orthographically(&mut app, camera3d);
         {
             // Filters that blend a pixel with its neighbours would blur the
@@ -110,8 +108,7 @@ impl TemporalView {
             pipeline.set_feature_enabled("acacia::bloom", false);
         }
         app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-        app.world
-            .register_component::<MeshRenderer3D>("MeshRenderer3D");
+        app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
         let render_size = (SIZE as f32 * scale).round() as u32;
         let phases = jitter_phase_count((render_size, render_size), (SIZE, SIZE));
         Self {
@@ -160,19 +157,14 @@ impl TemporalView {
     }
 
     fn immediate_frames(&mut self, gpu: &GpuDevice, edge: f32, count: usize) -> Vec<Row> {
-        (0..count)
-            .map(|_| self.immediate_frame(gpu, edge))
-            .collect()
+        (0..count).map(|_| self.immediate_frame(gpu, edge)).collect()
     }
 
     /// Spawn a quad in `material` at depth `z` whose left edge falls `left`
     /// pixels from the view's, and which covers the view right of it.
     fn spawn_quad(&mut self, material: impl Material, left: f32, z: f32) -> Entity {
         let id = MaterialId(AssetId::new());
-        self.app
-            .world
-            .resource_mut::<MaterialStore>()
-            .insert(id, material);
+        self.app.world.resource_mut::<MaterialStore>().insert(id, material);
         let quad = self.app.world.spawn();
         self.app.world.add_component(
             quad,
@@ -193,11 +185,7 @@ impl TemporalView {
     }
 
     fn move_quad(&mut self, quad: Entity, left: f32, z: f32) {
-        *self
-            .app
-            .world
-            .get_component_mut::<GlobalTransform3D>(quad)
-            .unwrap() = covering(left, z);
+        *self.app.world.get_component_mut::<GlobalTransform3D>(quad).unwrap() = covering(left, z);
     }
 
     /// Move the camera so the image moves `pixels` right.
@@ -211,10 +199,7 @@ impl TemporalView {
     }
 
     fn camera(&mut self) -> &mut Camera3D {
-        self.app
-            .world
-            .get_component_mut::<Camera3D>(self.camera3d)
-            .unwrap()
+        self.app.world.get_component_mut::<Camera3D>(self.camera3d).unwrap()
     }
 }
 
@@ -355,10 +340,7 @@ fn a_change_of_exposure_rescales_the_history() {
         // so does the history, from the first frame.
         view.camera().exposure.ev100 -= 2.0;
         let first = view.frame(&gpu);
-        let brighter = (
-            before[RED_COLUMN as usize][0],
-            first[RED_COLUMN as usize][0],
-        );
+        let brighter = (before[RED_COLUMN as usize][0], first[RED_COLUMN as usize][0]);
         assert!(
             brighter.1 > brighter.0 * 1.2,
             "at {config}, the red far from the edge goes from {} to {} with two stops more \
@@ -497,13 +479,7 @@ fn glowing(color: [f32; 3], strength: f32) -> PbrMaterial {
 /// The mean colour of `column` over `frames`.
 fn mean(frames: &[Row], column: u32) -> [f32; 3] {
     let count = frames.len().max(1) as f32;
-    std::array::from_fn(|channel| {
-        frames
-            .iter()
-            .map(|frame| frame[column as usize][channel])
-            .sum::<f32>()
-            / count
-    })
+    std::array::from_fn(|channel| frames.iter().map(|frame| frame[column as usize][channel]).sum::<f32>() / count)
 }
 
 /// The largest difference between `a` and `b` in any channel.
@@ -545,10 +521,7 @@ fn temporal_aa_keeps_render_resolution_when_the_output_is_larger() {
                     let id = resources.resource_names[acacia_post::temporal_aa::TEMPORAL_HDR];
                     let handle = resources.allocations.texture_handle(id).unwrap();
                     let texture = resources.textures.texture(handle).unwrap();
-                    sizes
-                        .lock()
-                        .unwrap()
-                        .push((texture.width(), texture.height()));
+                    sizes.lock().unwrap().push((texture.width(), texture.height()));
                 });
             });
         }
@@ -566,11 +539,7 @@ fn temporal_aa_keeps_render_resolution_when_the_output_is_larger() {
             pipeline.insert_feature(index, Box::new(ResolveSize(Arc::clone(&sizes))));
         }
         for _ in 0..3 {
-            assert_eq!(
-                view.frame(&gpu).len(),
-                SIZE as usize,
-                "the final output stays native"
-            );
+            assert_eq!(view.frame(&gpu).len(), SIZE as usize, "the final output stays native");
         }
         let render_size = (SIZE as f32 * scale).round() as u32;
         assert_eq!(

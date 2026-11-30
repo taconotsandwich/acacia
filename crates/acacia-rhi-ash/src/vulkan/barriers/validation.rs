@@ -1,6 +1,6 @@
 use acacia_rhi::{
-    AccessPlan, BufferAccess, CommandPosition, CommandSite, FrameOperation, OrderedSubmission,
-    RhiError, RhiResult, TextureAccess, TextureAspect,
+    AccessPlan, BufferAccess, CommandPosition, CommandSite, FrameOperation, OrderedSubmission, RhiError, RhiResult,
+    TextureAccess, TextureAspect,
 };
 
 use super::{
@@ -17,10 +17,7 @@ pub(crate) fn render_operation_flags(submission: &OrderedSubmission) -> Vec<bool
         .collect()
 }
 
-pub(crate) fn validate_render_pass_hazards(
-    submission: &OrderedSubmission,
-    plan: &AccessPlan,
-) -> RhiResult<()> {
+pub(crate) fn validate_render_pass_hazards(submission: &OrderedSubmission, plan: &AccessPlan) -> RhiResult<()> {
     let render_operations = render_operation_flags(submission);
     validate_buffer_hazards(&render_operations, &plan.buffers)?;
     validate_texture_hazards(&render_operations, &plan.textures)
@@ -52,10 +49,7 @@ fn validate_buffer_hazards(render_operations: &[bool], accesses: &[BufferAccess]
     Ok(())
 }
 
-fn validate_texture_hazards(
-    render_operations: &[bool],
-    accesses: &[TextureAccess],
-) -> RhiResult<()> {
+fn validate_texture_hazards(render_operations: &[bool], accesses: &[TextureAccess]) -> RhiResult<()> {
     for (current_index, current) in accesses.iter().enumerate() {
         for previous in &accesses[..current_index] {
             let Some((previous_command, current_command)) =
@@ -113,12 +107,7 @@ fn texture_ranges_overlap(previous: &TextureAccess, current: &TextureAccess) -> 
     let current_layer_start = u64::from(current.range.base_array_layer);
     let current_layer_end = current_layer_start + u64::from(current.range.array_layer_count);
     aspects_overlap(previous.aspect, current.aspect)
-        && overlaps(
-            previous_mip_start,
-            previous_mip_end,
-            current_mip_start,
-            current_mip_end,
-        )
+        && overlaps(previous_mip_start, previous_mip_end, current_mip_start, current_mip_end)
         && overlaps(
             previous_layer_start,
             previous_layer_end,

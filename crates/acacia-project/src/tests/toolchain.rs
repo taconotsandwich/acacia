@@ -14,15 +14,10 @@ fn explicit_sdk_errors_are_not_hidden_by_a_valid_cached_sdk() {
     let explicit = temp.path().join("requested");
     let cached = temp.path().join("cached");
     sdk(&cached);
-    let error = sdk_directory(Some(&explicit), &cached)
-        .unwrap_err()
-        .to_string();
+    let error = sdk_directory(Some(&explicit), &cached).unwrap_err().to_string();
     assert!(error.contains("CPAL_ASIO_DIR"));
     assert!(error.contains("common/asio.h"));
-    assert_eq!(
-        sdk_directory(None, &cached).unwrap(),
-        cached.canonicalize().unwrap()
-    );
+    assert_eq!(sdk_directory(None, &cached).unwrap(), cached.canonicalize().unwrap());
     sdk(&explicit);
     assert_eq!(
         sdk_directory(Some(&explicit), &cached).unwrap(),
@@ -115,19 +110,13 @@ fn libclang_uses_its_companion_clang_instead_of_an_unrelated_path_installation()
 
 #[test]
 fn app_commands_resolve_asio_tools_only_for_enabled_windows_client_hosts() {
-    use crate::native_plugins::play_image::{
-        ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode,
-    };
+    use crate::native_plugins::play_image::{ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode};
     const CHILD: &str = "ACACIA_ASIO_COMMAND_FIXTURE";
     if let Ok(scenario) = std::env::var(CHILD) {
         for enabled in [false, true] {
             for server in [false, true] {
                 for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
-                    for target in [
-                        Some("x86_64-pc-windows-msvc"),
-                        Some("aarch64-apple-darwin"),
-                        None,
-                    ] {
+                    for target in [Some("x86_64-pc-windows-msvc"), Some("aarch64-apple-darwin"), None] {
                         let directory = tempfile::tempdir().unwrap();
                         std::fs::write(directory.path().join("acacia.toml"), format!(
                             "[project]\nname = \"asio-host\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-audio\"]\n[build.features]\naudio_asio = {enabled}\n"
@@ -150,9 +139,7 @@ fn app_commands_resolve_asio_tools_only_for_enabled_windows_client_hosts() {
                         let required = enabled
                             && !server
                             && mode == ScriptImageMode::Play
-                            && target.map_or(cfg!(target_os = "windows"), |target| {
-                                target.contains("-windows-")
-                            });
+                            && target.map_or(cfg!(target_os = "windows"), |target| target.contains("-windows-"));
                         let command = build.command();
                         if required && scenario != "valid" {
                             let error = command.unwrap_err().to_string();
@@ -175,9 +162,7 @@ fn app_commands_resolve_asio_tools_only_for_enabled_windows_client_hosts() {
                             if required {
                                 assert_eq!(
                                     Path::new(value.unwrap()),
-                                    Path::new(&std::env::var_os(key).unwrap())
-                                        .canonicalize()
-                                        .unwrap()
+                                    Path::new(&std::env::var_os(key).unwrap()).canonicalize().unwrap()
                                 );
                             } else {
                                 assert!(value.is_none());

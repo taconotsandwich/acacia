@@ -8,11 +8,9 @@ use std::{
 };
 
 use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources,
     platform_build::environment::{
-        prepare_command_environment_with_cargo_home, set_controlled_command_path,
-        validated_scenario_directory,
+        prepare_command_environment_with_cargo_home, set_controlled_command_path, validated_scenario_directory,
     },
     process_boundary::validate_sealed_process_installation,
 };
@@ -50,8 +48,7 @@ const RETAINED_CARGO_PATH: &str = env!("ACACIA_ACCEPTANCE_RETAINED_CARGO_PATH");
 const RETAINED_CARGO_SHA256: &str = env!("ACACIA_ACCEPTANCE_RETAINED_CARGO_SHA256");
 const RETAINED_CARGO_PROFILE_DEV_DEBUG: Option<&str> =
     option_env!("ACACIA_ACCEPTANCE_RETAINED_CARGO_PROFILE_DEV_DEBUG");
-const RETAINED_CARGO_TARGET_ROOT: Option<&str> =
-    option_env!("ACACIA_ACCEPTANCE_RETAINED_CARGO_TARGET_ROOT");
+const RETAINED_CARGO_TARGET_ROOT: Option<&str> = option_env!("ACACIA_ACCEPTANCE_RETAINED_CARGO_TARGET_ROOT");
 const RETAINED_RUSTC_BYTE_LENGTH: &str = env!("ACACIA_ACCEPTANCE_RETAINED_RUSTC_BYTE_LENGTH");
 const RETAINED_RUSTC_PATH: &str = env!("ACACIA_ACCEPTANCE_RETAINED_RUSTC_PATH");
 const RETAINED_RUSTC_SHA256: &str = env!("ACACIA_ACCEPTANCE_RETAINED_RUSTC_SHA256");
@@ -94,26 +91,25 @@ pub struct CargoProcessAdapter {
 
 impl fmt::Debug for CargoProcessAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (open, cargo_home, cargo_target, cargo_profile, cargo, rustc, pkg_config, host_tools) =
-            self.state.try_borrow().map_or(
-                (false, None, None, None, None, None, None, Vec::new()),
-                |state| {
-                    (
-                        !state.closed,
-                        Some(state.cargo_inputs.home().to_path_buf()),
-                        state.cargo_inputs.target_directory().map(Path::to_path_buf),
-                        state.cargo_inputs.profile_dev_debug().map(str::to_owned),
-                        Some(state.toolchain.cargo_path().to_path_buf()),
-                        Some(state.toolchain.rustc_path().to_path_buf()),
-                        Some(state.pkg_config.command_path().to_path_buf()),
-                        state
-                            .host_tools
-                            .iter()
-                            .map(|(variable, tool)| (*variable, tool.command_path().to_path_buf()))
-                            .collect(),
-                    )
-                },
-            );
+        let (open, cargo_home, cargo_target, cargo_profile, cargo, rustc, pkg_config, host_tools) = self
+            .state
+            .try_borrow()
+            .map_or((false, None, None, None, None, None, None, Vec::new()), |state| {
+                (
+                    !state.closed,
+                    Some(state.cargo_inputs.home().to_path_buf()),
+                    state.cargo_inputs.target_directory().map(Path::to_path_buf),
+                    state.cargo_inputs.profile_dev_debug().map(str::to_owned),
+                    Some(state.toolchain.cargo_path().to_path_buf()),
+                    Some(state.toolchain.rustc_path().to_path_buf()),
+                    Some(state.pkg_config.command_path().to_path_buf()),
+                    state
+                        .host_tools
+                        .iter()
+                        .map(|(variable, tool)| (*variable, tool.command_path().to_path_buf()))
+                        .collect(),
+                )
+            });
         formatter
             .debug_struct("CargoProcessAdapter")
             .field("filesystem_root", &self.filesystem_root)
@@ -228,11 +224,7 @@ impl CargoProcessAdapter {
             scenario_root,
             decision,
         )?;
-        let cargo_inputs = RetainedCargoInputs::capture(
-            cargo_home_path,
-            cargo_target_root,
-            cargo_profile_dev_debug,
-        )?;
+        let cargo_inputs = RetainedCargoInputs::capture(cargo_home_path, cargo_target_root, cargo_profile_dev_debug)?;
         outer_owner.validate_unchanged()?;
         pkg_config.validate_unchanged()?;
         for (_, tool) in &host_tools {
@@ -249,9 +241,9 @@ impl CargoProcessAdapter {
         }));
         let close_state = Rc::clone(&state);
         resources.register(RESOURCE_NAME, move || {
-            let mut state = close_state.try_borrow_mut().map_err(|_| {
-                "scenario cargo-process toolchain is still borrowed during close".to_owned()
-            })?;
+            let mut state = close_state
+                .try_borrow_mut()
+                .map_err(|_| "scenario cargo-process toolchain is still borrowed during close".to_owned())?;
             state.close()
         })?;
         Ok(Self {
@@ -272,10 +264,7 @@ impl CargoProcessAdapter {
         )
     }
 
-    pub(in crate::scenario) fn prepare(
-        &self,
-        action: CargoProcessAction,
-    ) -> Result<Command, String> {
+    pub(in crate::scenario) fn prepare(&self, action: CargoProcessAction) -> Result<Command, String> {
         let (
             cargo_home,
             cargo_target,
@@ -352,9 +341,7 @@ impl CargoProcessAdapter {
 
 /// Retains the first of each [`HOST_BUILD_TOOLS`] command on `path`, paired
 /// with the variable that names it to the child.
-fn capture_host_build_tools(
-    path: Option<&OsStr>,
-) -> Result<Vec<(&'static str, RetainedHostCommand)>, String> {
+fn capture_host_build_tools(path: Option<&OsStr>) -> Result<Vec<(&'static str, RetainedHostCommand)>, String> {
     let Some(path) = path else {
         return Ok(Vec::new());
     };

@@ -64,10 +64,7 @@ fn an_authored_mesh_id_round_trips_as_an_asset_id_string() {
         table.get("mesh").and_then(|value| value.as_str()).is_some(),
         "the mesh field must serialize as an asset id string"
     );
-    table.insert(
-        "mesh".to_string(),
-        acacia_binary::Value::String(mesh.to_string()),
-    );
+    table.insert("mesh".to_string(), acacia_binary::Value::String(mesh.to_string()));
 
     assert_eq!(deserialize(table).mesh, mesh);
 }
@@ -125,9 +122,7 @@ fn registers_cloth3d_once() {
     register_cloth_descriptor(&mut registry);
     register_cloth_descriptor(&mut registry);
 
-    let descriptor = registry
-        .get_by_name("Cloth")
-        .expect("Cloth descriptor is registered");
+    let descriptor = registry.get_by_name("Cloth").expect("Cloth descriptor is registered");
     assert_eq!(
         descriptor.component_descriptor.dimension,
         desc::ComponentDimension::Requires3D

@@ -135,10 +135,7 @@ fn inspect(row: Row, frames: &[Frame; 3]) -> Evidence {
     let mut first = None;
     for (index, baseline) in frames[0].pixels.iter().enumerate() {
         let nearest = baseline.nearest();
-        assert_eq!(
-            baseline.model, nearest.model,
-            "legacy nearest-model setup pixel{index}"
-        );
+        assert_eq!(baseline.model, nearest.model, "legacy nearest-model setup pixel{index}");
         assert_eq!(
             baseline.t,
             baseline.legacy_t(row.ordinary),
@@ -158,12 +155,7 @@ fn inspect(row: Row, frames: &[Frame; 3]) -> Evidence {
                     "geometry setup row{row:?} state{state} pixel{index}"
                 );
                 assert_eq!(
-                    [
-                        sample.model[0] & 15,
-                        sample.model[1],
-                        sample.model[2],
-                        sample.model[3]
-                    ],
+                    [sample.model[0] & 15, sample.model[1], sample.model[2], sample.model[3]],
                     [
                         control.model[0] & 15,
                         control.model[1],
@@ -190,11 +182,7 @@ fn inspect(row: Row, frames: &[Frame; 3]) -> Evidence {
                         assert_ne!(profile, 0, "active feature needs an eligible linked sample");
                         evidence.linked_samples += 1;
                     }
-                    assert_eq!(
-                        sample.model[0] & 15,
-                        if row.eye { 2 } else { 0 },
-                        "linked model setup"
-                    );
+                    assert_eq!(sample.model[0] & 15, if row.eye { 2 } else { 0 }, "linked model setup");
                     // Independent authored mask0.5/thickness1 mapping:128*128+127 +1024.
                     assert_eq!(
                         sample.t,
@@ -206,14 +194,8 @@ fn inspect(row: Row, frames: &[Frame; 3]) -> Evidence {
             if state == 0 {
                 continue;
             }
-            let mixed = baseline
-                .samples
-                .iter()
-                .any(|sample| sample.ordinary(row.ordinary))
-                && baseline
-                    .samples
-                    .iter()
-                    .any(|sample| !sample.ordinary(row.ordinary));
+            let mixed = baseline.samples.iter().any(|sample| sample.ordinary(row.ordinary))
+                && baseline.samples.iter().any(|sample| !sample.ordinary(row.ordinary));
             if !mixed {
                 continue;
             }
@@ -223,8 +205,7 @@ fn inspect(row: Row, frames: &[Frame; 3]) -> Evidence {
                 let expected = pixel.legacy_t(row.ordinary);
                 let rgb_bad = frame.rgb[index][..3] != frames[0].rgb[index][..3];
                 evidence.rgb_errors += usize::from(rgb_bad);
-                evidence.lit_ordinary +=
-                    usize::from(frames[0].rgb[index][..3].iter().any(|&channel| channel > 5));
+                evidence.lit_ordinary += usize::from(frames[0].rgb[index][..3].iter().any(|&channel| channel > 5));
                 pixel.t != expected
             } else if selected.covered && selected.model[0] >> 4 != 0 {
                 evidence.linked += 1;
@@ -255,10 +236,7 @@ fn inspect(row: Row, frames: &[Frame; 3]) -> Evidence {
             }
             if nearest.covered
                 && !nearest.ordinary(row.ordinary)
-                && baseline
-                    .samples
-                    .iter()
-                    .any(|sample| sample.ordinary(row.ordinary))
+                && baseline.samples.iter().any(|sample| sample.ordinary(row.ordinary))
             {
                 evidence.linked_ordinary += 1;
             }
@@ -289,15 +267,9 @@ fn inspect(row: Row, frames: &[Frame; 3]) -> Evidence {
             evidence.ordinary_linked > 0,
             "explicit ordinary foreground patch needs ordinary-nearest/linked-covered samples row{row:?}"
         );
-        assert!(
-            evidence.linked > 0,
-            "linked-nearest packed witness setup row{row:?}"
-        );
+        assert!(evidence.linked > 0, "linked-nearest packed witness setup row{row:?}");
     } else {
-        assert!(
-            evidence.ordinary > 0,
-            "ordinary-nearest witness setup row{row:?}"
-        );
+        assert!(evidence.ordinary > 0, "ordinary-nearest witness setup row{row:?}");
     }
     evidence
 }
@@ -321,9 +293,7 @@ pub fn qualify(gpu: &GpuDevice) {
                 linked_near,
                 clear,
             };
-            let frames = std::array::from_fn(|state| {
-                scene::render(gpu, &shaders, &probe, row, state as u32)
-            });
+            let frames = std::array::from_fn(|state| scene::render(gpu, &shaders, &probe, row, state as u32));
             let evidence = inspect(row, &frames);
             reached += 1;
             if evidence.metadata_errors > 0 || evidence.rgb_errors > 0 {

@@ -7,15 +7,15 @@ use std::collections::HashMap;
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphCompileContext, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphEdge,
-    GraphElementId, GraphNode, GraphPort, GraphValue, NodeId, PortDirection, PortId,
+    GraphCompileContext, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphEdge, GraphElementId, GraphNode,
+    GraphPort, GraphValue, NodeId, PortDirection, PortId,
 };
 
 use super::compiler::diagnostic;
 use super::keys::AudioGraphDescriptorKeys as Keys;
 use crate::{
-    GraphConnection, GraphLayout, GraphOutput, GraphPin, GraphSignal, SourceGraphDefinition,
-    SourceGraphNode, SourceGraphNodeKind,
+    GraphConnection, GraphLayout, GraphOutput, GraphPin, GraphSignal, SourceGraphDefinition, SourceGraphNode,
+    SourceGraphNodeKind,
 };
 /// The authored node each runtime node id came from.
 pub(super) type SourceNodes = HashMap<u32, NodeId>;
@@ -87,14 +87,7 @@ pub(super) fn lower(
             let prefix = Keys::port_prefix(kind, port.direction);
             match port.definition.key.as_str().strip_prefix(prefix.as_str()) {
                 Some(pin) => {
-                    ports.insert(
-                        port.id,
-                        PortEnd {
-                            port,
-                            node: end,
-                            pin,
-                        },
-                    );
+                    ports.insert(port.id, PortEnd { port, node: end, pin });
                 }
                 None => out.push(on_port(
                     port,
@@ -108,12 +101,10 @@ pub(super) fn lower(
     let mut output_sources = vec![Vec::new(); output_nodes.len()];
     for edge in &graph.edges {
         match lower_edge(edge, &ports) {
-            Ok((from, NodeEnd::Runtime(node), pin)) => {
-                definition.connections.push(GraphConnection {
-                    from,
-                    to: GraphPin::new(node, pin),
-                })
-            }
+            Ok((from, NodeEnd::Runtime(node), pin)) => definition.connections.push(GraphConnection {
+                from,
+                to: GraphPin::new(node, pin),
+            }),
             Ok((from, NodeEnd::Output(index), _)) => output_sources[index].push(from),
             Err(diagnostic) => out.push(*diagnostic),
         }
@@ -163,10 +154,7 @@ fn silence() -> SourceGraphDefinition {
             },
             SourceGraphNode {
                 id: 2,
-                kind: SourceGraphNodeKind::Gain {
-                    channels: 1,
-                    gain: 0.0,
-                },
+                kind: SourceGraphNodeKind::Gain { channels: 1, gain: 0.0 },
             },
         ],
         connections: vec![GraphConnection {
@@ -191,11 +179,7 @@ fn resolve_table_assets(
         let resolved = reference
             .parse::<AssetId>()
             .map_err(|_| format!("'{reference}' is not an asset id"))
-            .and_then(|asset| {
-                context
-                    .resolve_asset(asset, None)
-                    .map_err(|error| error.to_string())
-            });
+            .and_then(|asset| context.resolve_asset(asset, None).map_err(|error| error.to_string()));
         if let Err(message) = resolved {
             out.push(GraphDiagnostic::error("audio.asset", message));
         }
@@ -239,20 +223,13 @@ pub fn lower_node(
         tag_scalar(&mut fields, field);
     }
     fields.insert("type".to_string(), Value::String(kind.to_string()));
-    let lowered = acacia_binary::from_value(Value::Table(fields)).map_err(|error| {
-        on_node(
-            node,
-            "audio.node_properties",
-            format!("{kind} node: {error}"),
-        )
-    })?;
+    let lowered = acacia_binary::from_value(Value::Table(fields))
+        .map_err(|error| on_node(node, "audio.node_properties", format!("{kind} node: {error}")))?;
     // Internal tagging drops whatever a fieldless variant is given.
     if !node.properties.is_empty()
         && matches!(
             lowered,
-            SourceGraphNodeKind::OnStart
-                | SourceGraphNodeKind::Greater
-                | SourceGraphNodeKind::TriggerGate
+            SourceGraphNodeKind::OnStart | SourceGraphNodeKind::Greater | SourceGraphNodeKind::TriggerGate
         )
     {
         return Err(on_node(
@@ -264,21 +241,14 @@ pub fn lower_node(
     Ok(lowered)
 }
 
-fn lower_value(
-    value: &GraphValue,
-    node: &GraphNode,
-    context: &mut GraphCompileContext<'_>,
-) -> LowerResult<Value> {
+fn lower_value(value: &GraphValue, node: &GraphNode, context: &mut GraphCompileContext<'_>) -> LowerResult<Value> {
     Ok(match value {
         GraphValue::Bool(value) => Value::Boolean(*value),
         GraphValue::I64(value) => Value::Integer(*value),
-        GraphValue::U64(value) => Value::Integer(i64::try_from(*value).map_err(|_| {
-            on_node(
-                node,
-                "audio.property_value",
-                format!("{value} is out of range"),
-            )
-        })?),
+        GraphValue::U64(value) => Value::Integer(
+            i64::try_from(*value)
+                .map_err(|_| on_node(node, "audio.property_value", format!("{value} is out of range")))?,
+        ),
         GraphValue::F64(value) => Value::Float(*value),
         GraphValue::String(value) => Value::String(value.clone()),
         // Enum values are descriptor keys ending in the runtime's serde name.
@@ -287,11 +257,7 @@ fn lower_value(
             Value::String(key.rsplit('.').next().unwrap_or(key).to_string())
         }
         GraphValue::Asset(reference) if reference.asset == AssetId::NIL => {
-            return Err(on_node(
-                node,
-                "audio.asset_unset",
-                "choose an asset for this node",
-            ));
+            return Err(on_node(node, "audio.asset_unset", "choose an asset for this node"));
         }
         GraphValue::Asset(reference) => {
             let asset = context
@@ -312,8 +278,9 @@ fn lower_value(
                 .collect::<LowerResult<_>>()?,
         ),
         // A table the author typed, in the runtime's own form.
-        GraphValue::Opaque(value) => acacia_binary::to_value(value)
-            .map_err(|error| on_node(node, "audio.property_value", error.to_string()))?,
+        GraphValue::Opaque(value) => {
+            acacia_binary::to_value(value).map_err(|error| on_node(node, "audio.property_value", error.to_string()))?
+        }
         other => {
             return Err(on_node(
                 node,
@@ -370,10 +337,7 @@ fn tag_scalar(fields: &mut Table, field: &str) {
 }
 
 /// The source pin of `edge`, and the node end and pin it feeds.
-fn lower_edge<'a>(
-    edge: &GraphEdge,
-    ports: &HashMap<PortId, PortEnd<'a>>,
-) -> LowerResult<(GraphPin, NodeEnd, &'a str)> {
+fn lower_edge<'a>(edge: &GraphEdge, ports: &HashMap<PortId, PortEnd<'a>>) -> LowerResult<(GraphPin, NodeEnd, &'a str)> {
     let on_edge = |code: &str, message: String| {
         Box::new(GraphDiagnostic::error(code, message).with_element(GraphElementId::Edge(edge.id)))
     };
@@ -445,10 +409,7 @@ fn lower_output(node: &GraphNode, sources: &mut Vec<GraphPin>) -> LowerResult<Gr
         return Err(on_node(
             node,
             "audio.output_source",
-            format!(
-                "output '{name}' needs exactly one source, found {}",
-                sources.len()
-            ),
+            format!("output '{name}' needs exactly one source, found {}", sources.len()),
         ));
     }
     Ok(GraphOutput {
@@ -460,11 +421,7 @@ fn lower_output(node: &GraphNode, sources: &mut Vec<GraphPin>) -> LowerResult<Gr
 /// Every declared port against the pin it names: an unconnected port the node
 /// does not have, or one whose type disagrees, would otherwise only surface
 /// once an editor connects it.
-fn check_port_types(
-    ports: &HashMap<PortId, PortEnd<'_>>,
-    layout: &GraphLayout,
-    out: &mut GraphDiagnostics,
-) {
+fn check_port_types(ports: &HashMap<PortId, PortEnd<'_>>, layout: &GraphLayout, out: &mut GraphDiagnostics) {
     for end in ports.values() {
         let NodeEnd::Runtime(id) = end.node else {
             if end.pin != Keys::OUTPUT_PIN || end.port.direction != PortDirection::Input {

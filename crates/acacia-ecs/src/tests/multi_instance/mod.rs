@@ -14,21 +14,13 @@ struct TestComp {
     value: u32,
 }
 
-fn test_info(
-    type_id: ComponentTypeId,
-    drop_fn: Option<DropFn>,
-    clone_fn: Option<CloneFn>,
-) -> ComponentInfo {
+fn test_info(type_id: ComponentTypeId, drop_fn: Option<DropFn>, clone_fn: Option<CloneFn>) -> ComponentInfo {
     let mut registry = acacia_core::ComponentRegistry::new();
     registry.register_by_id(type_id, Layout::new::<u32>(), drop_fn, clone_fn, "TestComp");
     registry.get(type_id).unwrap().clone()
 }
 
-fn owned_test_comp(
-    base: ComponentTypeId,
-    value: TestComp,
-    clone_fn: Option<CloneFn>,
-) -> OwnedValue {
+fn owned_test_comp(base: ComponentTypeId, value: TestComp, clone_fn: Option<CloneFn>) -> OwnedValue {
     OwnedValue::from_bytes(&test_info(base, None, clone_fn), &value.value.to_ne_bytes())
 }
 
@@ -45,14 +37,8 @@ fn push_and_get_extras() {
 
     let a = TestComp { value: 10 };
     let b = TestComp { value: 20 };
-    assert_eq!(
-        map.push_extra_erased(e, base, owned_test_comp(base, a, None)),
-        0
-    );
-    assert_eq!(
-        map.push_extra_erased(e, base, owned_test_comp(base, b, None)),
-        1
-    );
+    assert_eq!(map.push_extra_erased(e, base, owned_test_comp(base, a, None)), 0);
+    assert_eq!(map.push_extra_erased(e, base, owned_test_comp(base, b, None)), 1);
 
     assert_eq!(map.extra_count(e, base), 2);
 
@@ -73,11 +59,7 @@ fn remove_extra_swap_removes() {
         ColumnRegistration::raw(base, Layout::new::<TestComp>(), None, None),
     );
 
-    let vals = [
-        TestComp { value: 1 },
-        TestComp { value: 2 },
-        TestComp { value: 3 },
-    ];
+    let vals = [TestComp { value: 1 }, TestComp { value: 2 }, TestComp { value: 3 }];
     for v in &vals {
         map.push_extra_erased(e, base, owned_test_comp(base, *v, None));
     }
@@ -175,26 +157,15 @@ fn clone_deep_clones_raw_extras() {
     });
     map.register(
         base,
-        ColumnRegistration::raw(
-            base,
-            Layout::new::<TestComp>(),
-            None,
-            Some(clone_fn.clone()),
-        ),
+        ColumnRegistration::raw(base, Layout::new::<TestComp>(), None, Some(clone_fn.clone())),
     );
 
     let value = TestComp { value: 42 };
-    map.push_extra_erased(
-        e,
-        base,
-        owned_test_comp(base, value, Some(clone_fn.clone())),
-    );
+    map.push_extra_erased(e, base, owned_test_comp(base, value, Some(clone_fn.clone())));
 
     let cloned = map.clone_deep();
     assert_eq!(cloned.extra_count(e, base), 1);
-    let cloned_bytes = cloned
-        .get_extra(e, base, 0)
-        .expect("cloned extra must exist");
+    let cloned_bytes = cloned.get_extra(e, base, 0).expect("cloned extra must exist");
     assert_eq!(cloned_bytes, value.value.to_ne_bytes());
 }
 
@@ -218,10 +189,7 @@ fn drop_called_on_remove_entity() {
     );
 
     for _ in 0..3 {
-        let value = OwnedValue::from_bytes(
-            &test_info(base, Some(drop_fn.clone()), None),
-            &0u32.to_ne_bytes(),
-        );
+        let value = OwnedValue::from_bytes(&test_info(base, Some(drop_fn.clone()), None), &0u32.to_ne_bytes());
         map.push_extra_erased(e, base, value);
     }
 

@@ -42,20 +42,8 @@ pub struct WorldViewContext<'a> {
 }
 
 pub trait WorldViewGuidePainter {
-    fn rectangle_2d(
-        &mut self,
-        view: [f32; 4],
-        transform: &GlobalTransform2D,
-        size: Vec2,
-        color: [u8; 4],
-    );
-    fn rectangle_3d(
-        &mut self,
-        transform: &GlobalTransform3D,
-        size: Vec2,
-        view_projection: Mat4,
-        color: [u8; 4],
-    );
+    fn rectangle_2d(&mut self, view: [f32; 4], transform: &GlobalTransform2D, size: Vec2, color: [u8; 4]);
+    fn rectangle_3d(&mut self, transform: &GlobalTransform3D, size: Vec2, view_projection: Mat4, color: [u8; 4]);
     fn segment_3d(&mut self, from: Vec3, to: Vec3, view_projection: Mat4, color: [u8; 4]);
     fn screen_rectangle(&mut self, rect: [u32; 4], color: [u8; 4]);
 }
@@ -89,9 +77,7 @@ impl WorldViewAssetStatus {
             {
                 acacia_loader::HandleState::Loading => self.loading += 1,
                 acacia_loader::HandleState::Failed => self.failed += 1,
-                acacia_loader::HandleState::Missing | acacia_loader::HandleState::NotLoaded => {
-                    self.missing += 1
-                }
+                acacia_loader::HandleState::Missing | acacia_loader::HandleState::NotLoaded => self.missing += 1,
                 acacia_loader::HandleState::Loaded => {}
             }
         }
@@ -133,29 +119,16 @@ pub trait WorldViewExtension {
     }
     /// The topmost entity of the 2D layer at world point `point`, with the
     /// order it draws in, among the entities the view loaded from nodes.
-    fn pick_2d(
-        &self,
-        _context: &WorldViewContext<'_>,
-        _point: Vec2,
-    ) -> Option<(WorldViewPickOrder, Entity)> {
+    fn pick_2d(&self, _context: &WorldViewContext<'_>, _point: Vec2) -> Option<(WorldViewPickOrder, Entity)> {
         None
     }
     fn sprite_at(&self, _context: &WorldViewContext<'_>, _point: Vec2) -> Option<Entity> {
         None
     }
-    fn sprite_corners(
-        &self,
-        _context: &WorldViewContext<'_>,
-        _entity: Entity,
-    ) -> Option<[Vec2; 4]> {
+    fn sprite_corners(&self, _context: &WorldViewContext<'_>, _entity: Entity) -> Option<[Vec2; 4]> {
         None
     }
-    fn pick_ray(
-        &self,
-        _context: &WorldViewContext<'_>,
-        _origin: Vec3,
-        _direction: Vec3,
-    ) -> Option<(f32, Entity)> {
+    fn pick_ray(&self, _context: &WorldViewContext<'_>, _origin: Vec3, _direction: Vec3) -> Option<(f32, Entity)> {
         None
     }
     fn element_at(&self, _context: &WorldViewContext<'_>, _normalized: [f32; 2]) -> Option<String> {
@@ -167,12 +140,7 @@ pub trait WorldViewExtension {
     }
     fn before_update(&mut self, _world: &mut World, _info: WorldViewInfo) {}
     fn navigation_changed(&mut self, _world: &mut World, _info: WorldViewInfo) {}
-    fn draw_guides(
-        &self,
-        _context: &WorldViewContext<'_>,
-        _painter: &mut dyn WorldViewGuidePainter,
-    ) {
-    }
+    fn draw_guides(&self, _context: &WorldViewContext<'_>, _painter: &mut dyn WorldViewGuidePainter) {}
     fn set_screen_preview(&self, _world: &mut World, _preview: Option<WorldViewScreenPreview>) {}
     fn set_project_root(&self, _app: &mut acacia_app::App, _root: &Path) {}
     fn hydrate_assets(
@@ -200,13 +168,7 @@ pub trait WorldViewExtension {
     ) -> Result<(), String> {
         Ok(())
     }
-    fn debug_stats(
-        &self,
-        _world: &World,
-        _status: WorldViewAssetStatus,
-        _stats: &mut ViewportDebugStats,
-    ) {
-    }
+    fn debug_stats(&self, _world: &World, _status: WorldViewAssetStatus, _stats: &mut ViewportDebugStats) {}
     fn startup_stats(&self, _world: &World, _stats: &mut ViewportDebugStats) {}
 }
 
@@ -222,10 +184,7 @@ pub fn create_world_view_extensions() -> Vec<Box<dyn WorldViewExtension>> {
         .iter()
         .collect::<Vec<_>>();
     providers.sort_by_key(|provider| (provider.order, provider.package));
-    providers
-        .into_iter()
-        .map(|provider| (provider.create)())
-        .collect()
+    providers.into_iter().map(|provider| (provider.create)()).collect()
 }
 
 pub fn resolve_world_view_asset<A: acacia_core::Asset>(
@@ -244,11 +203,7 @@ pub fn resolve_world_view_asset<A: acacia_core::Asset>(
     canonical.get()
 }
 
-pub fn keep_world_view_hit(
-    best: &mut Option<(WorldViewPickOrder, Entity)>,
-    key: WorldViewPickOrder,
-    entity: Entity,
-) {
+pub fn keep_world_view_hit(best: &mut Option<(WorldViewPickOrder, Entity)>, key: WorldViewPickOrder, entity: Entity) {
     if best.is_none_or(|best| (key, entity) > best) {
         *best = Some((key, entity));
     }
@@ -266,17 +221,11 @@ impl WorldViewImportStore {
         self.store.read_output(&self.target, id)
     }
 
-    pub fn read_or_record(
-        &self,
-        id: AssetId,
-        error: &std::cell::RefCell<Option<String>>,
-    ) -> Option<Vec<u8>> {
+    pub fn read_or_record(&self, id: AssetId, error: &std::cell::RefCell<Option<String>>) -> Option<Vec<u8>> {
         match self.read(id) {
             Ok(output) => output,
             Err(read_error) => {
-                error
-                    .borrow_mut()
-                    .get_or_insert_with(|| read_error.to_string());
+                error.borrow_mut().get_or_insert_with(|| read_error.to_string());
                 None
             }
         }

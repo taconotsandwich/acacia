@@ -37,8 +37,7 @@ fn play_refuses_history_replay_through_every_host_entry() {
                     let result = if redo { session.redo() } else { session.undo() };
                     assert!(!result.is_success(), "{action}: {result:?}");
                 } else {
-                    let request =
-                        EditorHostRequest::new(format!("Acacia.Editor.Undo.EditorUndo.{action}"));
+                    let request = EditorHostRequest::new(format!("Acacia.Editor.Undo.EditorUndo.{action}"));
                     let host = EditorHost::new();
                     let response = if entry == 1 {
                         host.dispatch(&mut session, request)
@@ -66,18 +65,10 @@ fn play_history_queries_agree_with_the_edit_menu() {
             let request = EditorHostRequest::new(format!("Acacia.Editor.Undo.EditorUndo.{action}"));
             let host = EditorHost::new();
             let response = host.dispatch(&mut session, request.clone());
-            assert_eq!(
-                response.value,
-                Some(EditorHostValue::Bool(false)),
-                "{action}"
-            );
+            assert_eq!(response.value, Some(EditorHostValue::Bool(false)), "{action}");
             let spec = route_spec(&request.api).unwrap();
             let response = host.dispatch_spec_through_session(&mut session, spec, &request);
-            assert_eq!(
-                response.value,
-                Some(EditorHostValue::Bool(false)),
-                "{action}"
-            );
+            assert_eq!(response.value, Some(EditorHostValue::Bool(false)), "{action}");
         }
         session.exit_play_mode().unwrap();
     }

@@ -5,8 +5,7 @@
 use acacia_audio::{AudioConfig, SendTap};
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use acacia_audio_mixer::{
-    config::BusConfig, config::RetiredBusConfig, config::SendConfig, config::SidechainConfig,
-    config::VcaConfig,
+    config::BusConfig, config::RetiredBusConfig, config::SendConfig, config::SidechainConfig, config::VcaConfig,
 };
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 use serde::Deserialize;
@@ -40,9 +39,7 @@ pub fn parse_tap(text: &str) -> Result<SendTap, String> {
     match text.trim() {
         "" | "PostFader" => Ok(SendTap::PostFader),
         "PreFader" => Ok(SendTap::PreFader),
-        other => Err(format!(
-            "'{other}' is not a send tap. Use PreFader or PostFader."
-        )),
+        other => Err(format!("'{other}' is not a send tap. Use PreFader or PostFader.")),
     }
 }
 
@@ -57,10 +54,7 @@ pub fn plan_set_parent(text: &str, bus: &str, parent: &str) -> Result<Vec<FieldE
     };
     config.buses[index].parent = Some(parent.to_string());
     checked(&config)?;
-    Ok(vec![FieldEdit::set(
-        format!("buses[{index}].parent"),
-        parent,
-    )])
+    Ok(vec![FieldEdit::set(format!("buses[{index}].parent"), parent)])
 }
 
 pub fn plan_add_send(text: &str, send: &SendChoice) -> Result<Vec<FieldEdit>, String> {
@@ -69,9 +63,7 @@ pub fn plan_add_send(text: &str, send: &SendChoice) -> Result<Vec<FieldEdit>, St
     config.sends.push(send.config());
     checked(&config)?;
     Ok(vec![
-        FieldEdit::Add {
-            path: "sends".into(),
-        },
+        FieldEdit::Add { path: "sends".into() },
         FieldEdit::set(format!("sends[{index}].source"), &*send.source),
         FieldEdit::set(format!("sends[{index}].target"), &*send.target),
         FieldEdit::set(format!("sends[{index}].level"), send.level.to_string()),
@@ -80,11 +72,7 @@ pub fn plan_add_send(text: &str, send: &SendChoice) -> Result<Vec<FieldEdit>, St
 }
 
 /// Change the send at `index`, editing only the fields that differ.
-pub fn plan_set_send(
-    text: &str,
-    index: usize,
-    send: &SendChoice,
-) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_set_send(text: &str, index: usize, send: &SendChoice) -> Result<Vec<FieldEdit>, String> {
     let mut config = load_mixer(text)?;
     let current = send_at(&config, index)?.clone();
     config.sends[index] = send.config();
@@ -132,11 +120,7 @@ fn tap_text(tap: SendTap) -> &'static str {
 }
 
 /// Duck `bus` by `sidechain`, adding the table when the bus has none.
-pub fn plan_set_sidechain(
-    text: &str,
-    bus: &str,
-    sidechain: &SidechainConfig,
-) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_set_sidechain(text: &str, bus: &str, sidechain: &SidechainConfig) -> Result<Vec<FieldEdit>, String> {
     let mut config = declared_mixer(text)?;
     let index = bus_index(&config, bus)?;
     let path = format!("buses[{index}].sidechain");
@@ -146,10 +130,7 @@ pub fn plan_set_sidechain(
     }
     config.buses[index].sidechain = Some(sidechain.clone());
     checked(&config)?;
-    edits.push(FieldEdit::set(
-        format!("{path}.key_bus"),
-        &*sidechain.key_bus,
-    ));
+    edits.push(FieldEdit::set(format!("{path}.key_bus"), &*sidechain.key_bus));
     for (key, value) in [
         ("threshold_db", sidechain.threshold_db),
         ("ratio", sidechain.ratio),
@@ -167,10 +148,7 @@ pub fn plan_clear_sidechain(text: &str, bus: &str) -> Result<Vec<FieldEdit>, Str
     if config.buses[index].sidechain.is_none() {
         return Err(format!("Bus '{bus}' has no sidechain."));
     }
-    Ok(vec![FieldEdit::set(
-        format!("buses[{index}].sidechain"),
-        "",
-    )])
+    Ok(vec![FieldEdit::set(format!("buses[{index}].sidechain"), "")])
 }
 
 pub fn plan_add_vca(text: &str, name: &str, volume_db: f32) -> Result<Vec<FieldEdit>, String> {
@@ -182,9 +160,7 @@ pub fn plan_add_vca(text: &str, name: &str, volume_db: f32) -> Result<Vec<FieldE
     });
     checked(&config)?;
     Ok(vec![
-        FieldEdit::Add {
-            path: "vcas".into(),
-        },
+        FieldEdit::Add { path: "vcas".into() },
         FieldEdit::set(format!("vcas[{index}].name"), name),
         FieldEdit::set(format!("vcas[{index}].volume_db"), volume_db.to_string()),
     ])
@@ -198,15 +174,8 @@ pub fn plan_remove_vca(text: &str, name: &str) -> Result<Vec<FieldEdit>, String>
         .iter()
         .position(|vca| vca.name == name)
         .ok_or_else(|| format!("The mixer declares no VCA '{name}'."))?;
-    if let Some(member) = config
-        .buses
-        .iter()
-        .find(|bus| bus.vca.as_deref() == Some(name))
-    {
-        return Err(format!(
-            "VCA '{name}' still controls bus '{}'.",
-            member.name
-        ));
+    if let Some(member) = config.buses.iter().find(|bus| bus.vca.as_deref() == Some(name)) {
+        return Err(format!("VCA '{name}' still controls bus '{}'.", member.name));
     }
     config.vcas.remove(index);
     checked(&config)?;
@@ -255,10 +224,7 @@ pub fn removal_consequences(
         lines.push(format!("It leaves VCA '{vca}'."));
     }
     if !declared.effects.is_empty() {
-        lines.push(format!(
-            "Its {} effects are removed with it.",
-            declared.effects.len()
-        ));
+        lines.push(format!("Its {} effects are removed with it.", declared.effects.len()));
     }
     if let Some(sidechain) = &declared.sidechain {
         lines.push(format!(
@@ -266,12 +232,10 @@ pub fn removal_consequences(
             sidechain.key_bus
         ));
     }
-    lines.extend(uses.iter().map(|used| {
-        format!(
-            "{} {} and will no longer find it by name.",
-            used.path, used.what
-        )
-    }));
+    lines.extend(
+        uses.iter()
+            .map(|used| format!("{} {} and will no longer find it by name.", used.path, used.what)),
+    );
     Ok(lines)
 }
 
@@ -319,13 +283,7 @@ impl Routing {
         lines.join("\n")
     }
 
-    fn children_of(
-        &self,
-        parent: &str,
-        depth: usize,
-        placed: &mut [bool],
-        lines: &mut Vec<String>,
-    ) {
+    fn children_of(&self, parent: &str, depth: usize, placed: &mut [bool], lines: &mut Vec<String>) {
         for (index, bus) in self.buses.iter().enumerate() {
             if placed[index] || parent_of(bus) != parent {
                 continue;
@@ -438,9 +396,7 @@ pub fn routing_problems(text: &str) -> Vec<String> {
     for (index, send) in routing.sends.iter().enumerate() {
         for bus in [&send.source, &send.target] {
             if !routing.knows(bus) {
-                problems.push(format!(
-                    "Send {index} names '{bus}', which the mixer does not declare."
-                ));
+                problems.push(format!("Send {index} names '{bus}', which the mixer does not declare."));
             }
         }
     }

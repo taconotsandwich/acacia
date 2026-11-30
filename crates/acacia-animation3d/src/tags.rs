@@ -20,10 +20,7 @@ pub enum TagPayloadValue {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum TagPayload {
     None,
-    Map(
-        #[serde(serialize_with = "crate::state_codec::ordered_map")]
-        HashMap<String, TagPayloadValue>,
-    ),
+    Map(#[serde(serialize_with = "crate::state_codec::ordered_map")] HashMap<String, TagPayloadValue>),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

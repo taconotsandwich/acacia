@@ -2,8 +2,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{ImportAnalyzeRequest, ImportExecuteRequest, ImportTarget, ImporterRequest};
 use acacia_import_protocol::{
-    ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase,
-    NativeImporterArtifact,
+    ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase, NativeImporterArtifact,
 };
 
 use super::WorkerRuntimeInitializationError;
@@ -18,13 +17,13 @@ pub(super) fn exact_artifact_path(
             path,
         });
     }
-    let canonical = path.canonicalize().map_err(|source| {
-        WorkerRuntimeInitializationError::ResolveArtifact {
+    let canonical = path
+        .canonicalize()
+        .map_err(|source| WorkerRuntimeInitializationError::ResolveArtifact {
             artifact_key: artifact.artifact_key().to_string(),
             path: path.clone(),
             source,
-        }
-    })?;
+        })?;
     if canonical != path {
         return Err(WorkerRuntimeInitializationError::NonCanonicalArtifactPath {
             artifact_key: artifact.artifact_key().to_string(),

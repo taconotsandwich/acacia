@@ -12,10 +12,7 @@ use {
 #[test]
 fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
     let markup = MARKUP
-        .replace(
-            "<div id=\"bar\"",
-            "<button id=\"bar\" data-action=\"activate\"",
-        )
+        .replace("<div id=\"bar\"", "<button id=\"bar\" data-action=\"activate\"")
         .replace("</div></ui-template>", "</button></ui-template>")
         .replace("width:1px;", "width:24px;")
         .replace(".bar:nth-child(even) { border-top-width:1px; }", "")
@@ -24,12 +21,7 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
     let retired = item(&canvas(&world, entity), 0);
     let node = canvas(&world, entity).resolve(retired).unwrap();
     let layout = canvas(&world, entity).nodes[node as usize].taffy_node;
-    acacia_ui_mount::replace_presentation_collection(
-        state_mut(&mut world, entity),
-        collection(),
-        vec![],
-    )
-    .unwrap();
+    acacia_ui_mount::replace_presentation_collection(state_mut(&mut world, entity), collection(), vec![]).unwrap();
     settle(&mut world);
     assert_eq!(
         canvas(&world, entity).style(node).display,
@@ -37,12 +29,8 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
         "the free copy has settled its closed visibility gate"
     );
     take();
-    acacia_ui_mount::replace_presentation_collection(
-        state_mut(&mut world, entity),
-        collection(),
-        vec![record(1)],
-    )
-    .unwrap();
+    acacia_ui_mount::replace_presentation_collection(state_mut(&mut world, entity), collection(), vec![record(1)])
+        .unwrap();
     let fresh = item(&canvas(&world, entity), 1);
     assert_eq!(canvas(&world, entity).resolve(fresh), Ok(node));
     assert_eq!(
@@ -52,9 +40,7 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
     settle(&mut world);
     let work = take();
     assert_eq!(
-        work.iter()
-            .filter(|event| **event == Work::Style(node))
-            .count(),
+        work.iter().filter(|event| **event == Work::Style(node)).count(),
         1,
         "reactivation must resolve the retired copy's visibility gate"
     );
@@ -68,10 +54,7 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
     assert_ne!(state.style(node).display, acacia_ui_style::Display::None);
     let rect = acacia_ui_mount::presentation_element_rect(&world, &state, fresh).unwrap();
     assert!(rect.width.get() > 0.0 && rect.height.get() > 0.0);
-    let point = [
-        rect.x + rect.width.get() / 2.0,
-        rect.y + rect.height.get() / 2.0,
-    ];
+    let point = [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0];
     drop(state);
     pointer_frame(&mut world, point, &[]);
     assert_eq!(canvas(&world, entity).hovered_node, Some(node));
@@ -82,8 +65,7 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
             .resource::<UiActionStream>()
             .current_frame_actions()
             .iter()
-            .any(|record| record.node == node
-                && record.event.what() == (UiEventId::Command, UiEventPhase::End))
+            .any(|record| record.node == node && record.event.what() == (UiEventId::Command, UiEventPhase::End))
     );
     assert_eq!(canvas(&world, entity).identify(node), fresh);
 }

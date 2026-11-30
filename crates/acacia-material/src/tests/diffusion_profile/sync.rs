@@ -25,10 +25,7 @@ fn ready_reload_and_retirement_keep_one_stable_profile_table() {
     let slot = world.resource::<DiffusionProfileTable>().slot(handle.id());
     assert_ne!(slot, 0);
     sync_diffusion_profiles(&mut world);
-    assert_eq!(
-        world.resource::<DiffusionProfileTable>().slot(handle.id()),
-        slot
-    );
+    assert_eq!(world.resource::<DiffusionProfileTable>().slot(handle.id()), slot);
     let updated = DiffusionProfile {
         scatter_distance: 0.004,
         ..Default::default()
@@ -41,8 +38,5 @@ fn ready_reload_and_retirement_keep_one_stable_profile_table() {
     );
     world.resource_mut::<MaterialStore>().remove(material);
     sync_diffusion_profiles(&mut world);
-    assert_eq!(
-        world.resource::<DiffusionProfileTable>().slot(handle.id()),
-        0
-    );
+    assert_eq!(world.resource::<DiffusionProfileTable>().slot(handle.id()), 0);
 }

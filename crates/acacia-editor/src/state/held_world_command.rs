@@ -161,20 +161,11 @@ impl EditorState {
 
     /// The fields of `script` on `node_id` as the world shows them, the
     /// same way.
-    pub(crate) fn script_values(
-        &self,
-        node_id: &str,
-        script: &str,
-    ) -> Option<acacia_binary::Table> {
+    pub(crate) fn script_values(&self, node_id: &str, script: &str) -> Option<acacia_binary::Table> {
         self.script_values_in(&self.expanded_nodes, node_id, script)
     }
 
-    fn script_values_in(
-        &self,
-        nodes: &[Node],
-        node_id: &str,
-        script: &str,
-    ) -> Option<acacia_binary::Table> {
+    fn script_values_in(&self, nodes: &[Node], node_id: &str, script: &str) -> Option<acacia_binary::Table> {
         let stored = nodes
             .iter()
             .find(|node| node.id == node_id)?
@@ -185,11 +176,7 @@ impl EditorState {
             .find_script_behavior(script)
             .map(seed_script_table)
             .unwrap_or_default();
-        values.extend(
-            stored
-                .iter()
-                .map(|(key, value)| (key.clone(), value.clone())),
-        );
+        values.extend(stored.iter().map(|(key, value)| (key.clone(), value.clone())));
         Some(values)
     }
 
@@ -226,14 +213,8 @@ impl EditorState {
         }
         next.refresh_inspector_fields();
         if held.expansion.contains_key(node_id) {
-            let (root, overrides) = Self::instance_overrides_holding(
-                held.authored(),
-                &held.expansion,
-                node_id,
-                node,
-                &next,
-                script,
-            )?;
+            let (root, overrides) =
+                Self::instance_overrides_holding(held.authored(), &held.expansion, node_id, node, &next, script)?;
             let root = &mut held.authored_mut()[root];
             root.overrides = overrides;
             root.refresh_inspector_fields();

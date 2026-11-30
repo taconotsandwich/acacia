@@ -7,9 +7,7 @@ use acacia_ecs::schedule::SchedulePanicCleanup;
 mod schedule;
 
 use acacia_scripting_core::dispatch::{ScriptDispatchScope, ScriptDispatcher};
-use acacia_scripting_core::managed_dispatch::{
-    ManagedDispatchState, ManagedDispatchTransactionCleanup,
-};
+use acacia_scripting_core::managed_dispatch::{ManagedDispatchState, ManagedDispatchTransactionCleanup};
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use {
     acacia_script_fields::{PendingScriptFields, ScriptReferenceTable},
@@ -37,9 +35,7 @@ impl Plugin for ScriptingPlugin {
         }
 
         app.add_resource(ScriptDispatcher::new());
-        app.add_resource(ScriptDispatchScope::new(
-            crate::systems::run_script_dispatch_scope_dyn,
-        ));
+        app.add_resource(ScriptDispatchScope::new(crate::systems::run_script_dispatch_scope_dyn));
         app.add_resource(ManagedDispatchState::default());
         app.add_resource(ManagedDispatchTransactionCleanup::new(
             crate::ffi::script::abort_expired_script_transactions,

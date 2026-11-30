@@ -33,10 +33,7 @@ fn synthetic_bold_adds_one_constant_to_each_glyph_advance() {
         );
         assert!((bold.layout_x - regular.layout_x - index as f32).abs() < 0.001);
         assert_eq!(bold.x - regular.x, index as f32);
-        assert_eq!(
-            medium.lines[0].glyphs[index].advance_width,
-            regular.advance_width
-        );
+        assert_eq!(medium.lines[0].glyphs[index].advance_width, regular.advance_width);
     }
 }
 
@@ -144,11 +141,7 @@ fn an_emboldened_ellipsis_uses_the_same_advance_as_the_text_it_ends() {
     );
     let glyphs = &shaped.lines[0].glyphs;
     assert_eq!(glyphs.len(), 3);
-    assert!(
-        glyphs
-            .iter()
-            .all(|glyph| (glyph.advance_width - advance).abs() < 0.001)
-    );
+    assert!(glyphs.iter().all(|glyph| (glyph.advance_width - advance).abs() < 0.001));
     assert_eq!(glyphs.last().unwrap().source_end, 8);
     assert!(shaped.width <= width);
 }
@@ -162,11 +155,7 @@ fn emboldening_preserves_zero_advances_and_grows_spaces_once() {
     assert_eq!(regular.len(), bold.len());
     assert!(regular.iter().any(|glyph| glyph.advance_width == 0.0));
     for (regular, bold) in regular.iter().zip(bold) {
-        let growth = if regular.advance_width == 0.0 {
-            0.0
-        } else {
-            1.0
-        };
+        let growth = if regular.advance_width == 0.0 { 0.0 } else { 1.0 };
         assert!((bold.advance_width - regular.advance_width - growth).abs() < 0.001);
     }
 }

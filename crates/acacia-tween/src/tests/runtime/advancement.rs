@@ -58,10 +58,7 @@ fn a_domain_schedule_lasts_only_until_a_root_changes() {
     }
     fn covered(world: &World) -> bool {
         let runtime = world.get_resource::<runtime::TweenRuntime>().unwrap();
-        let domain = crate::runtime::ordering::DomainOrder::domain(
-            TweenClock::Scaled,
-            TweenUpdatePhase::Update,
-        );
+        let domain = crate::runtime::ordering::DomainOrder::domain(TweenClock::Scaled, TweenUpdatePhase::Update);
         runtime.schedules[domain].covers(runtime.schedule_epoch, FRAME)
     }
     let mut world = World::new();
@@ -128,9 +125,7 @@ fn an_owners_retirement_waker_interrupts_the_remaining_claims() {
         .play(&mut world)
         .unwrap();
         let waker = Waker::from(Arc::new(InterruptOnWake {
-            lease: runtime::observe(&mut world, incoming.id())
-                .unwrap()
-                .unwrap(),
+            lease: runtime::observe(&mut world, incoming.id()).unwrap().unwrap(),
             terminal,
         }));
         let mut wait = first.wait_async(&mut world, None).unwrap();
@@ -196,9 +191,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
                 .play(&mut world)
                 .unwrap();
             let waker = Waker::from(Arc::new(InterruptOnWake {
-                lease: runtime::observe(&mut world, incoming.id())
-                    .unwrap()
-                    .unwrap(),
+                lease: runtime::observe(&mut world, incoming.id()).unwrap().unwrap(),
                 terminal,
             }));
             let mut wait = trigger.wait_async(&mut world, None).unwrap();
@@ -217,10 +210,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
             assert!(owner.is_active(&world));
             assert_eq!(owner.get_snapshot(&world).unwrap(), owner_before);
             assert_eq!(
-                world
-                    .get_component::<LocalTransform3D>(entity)
-                    .unwrap()
-                    .position,
+                world.get_component::<LocalTransform3D>(entity).unwrap().position,
                 Vec3::X
             );
             world.swap_events();
@@ -239,10 +229,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
             assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
             runtime::advance(&mut world, 1., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
             assert_eq!(
-                world
-                    .get_component::<LocalTransform3D>(entity)
-                    .unwrap()
-                    .position,
+                world.get_component::<LocalTransform3D>(entity).unwrap().position,
                 Vec3::X * 2.
             );
         }

@@ -81,10 +81,7 @@ fn dispatches_real_editor_commands_over_the_socket() {
     );
     let value: serde_json::Value = serde_json::from_str(reply.trim()).unwrap();
     assert!(value["error"].is_null(), "unexpected error: {value}");
-    assert!(
-        !value["value"].is_null(),
-        "expected a described route catalog"
-    );
+    assert!(!value["value"].is_null(), "expected a described route catalog");
 
     // A malformed line still gets an error reply (never a dropped connection).
     let bad = round_trip(&socket, "not json");
@@ -148,9 +145,7 @@ fn dropping_guard_cancels_a_response_to_a_non_reading_client() {
 
 fn connect(socket: &std::path::Path) -> UnixStream {
     let stream = UnixStream::connect(socket).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(5)))
-        .unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
     stream
 }
 
@@ -178,10 +173,7 @@ fn a_slow_request_does_not_hold_up_another_connection() {
     let guard = spawn(socket.clone(), move |line, _stop| {
         if line == "slow" {
             entered_tx.lock().unwrap().send(()).unwrap();
-            let _ = released
-                .lock()
-                .unwrap()
-                .recv_timeout(Duration::from_secs(5));
+            let _ = released.lock().unwrap().recv_timeout(Duration::from_secs(5));
         }
         line.to_owned()
     })

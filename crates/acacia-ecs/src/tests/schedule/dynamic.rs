@@ -29,10 +29,7 @@ impl System for DynamicCounterSystem {
     }
 
     fn run_shared(&mut self, world: WorldAccess<'_>) {
-        world
-            .get_resource_mut::<Counter>()
-            .expect("counter resource")
-            .value += 1;
+        world.get_resource_mut::<Counter>().expect("counter resource").value += 1;
     }
 
     fn initialize(&mut self, _world: &mut World) {}
@@ -71,19 +68,14 @@ fn managed_constraint_prefix_can_be_rebuilt_without_stale_edges() {
         world.resource_mut::<Log>().entries.push("first".to_owned());
     });
     schedule.add_exclusive_system_to_set(Phase::Update, "managed::second", |world| {
-        world
-            .resource_mut::<Log>()
-            .entries
-            .push("second".to_owned());
+        world.resource_mut::<Log>().entries.push("second".to_owned());
     });
     schedule.configure_set_order(Phase::Update, "managed::first", "managed::second");
     schedule.clear_set_ordering_with_prefix(Phase::Update, "managed::");
     schedule.configure_set_order(Phase::Update, "managed::second", "managed::first");
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
     schedule.run_once(&mut world);
 
     assert_eq!(world.resource::<Log>().entries, ["second", "first"]);

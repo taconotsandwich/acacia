@@ -36,35 +36,30 @@ pub fn net_interp_ingest(world: &mut World) {
         Inbox(Vec<crate::core::message::NetIncoming<ReplicationMessage>>),
     }
 
-    let source: Source =
-        match world.get_resource::<crate::replication::applied::ReplicationApplied>() {
-            Some(applied) => {
-                // Clone-not-drain: other consumers (prediction bridge,
-                // debug overlays) may read the same fan-out this frame. The
-                // `clear_replication_applied` system clears it in
-                // `LateUpdate`.
-                let cloned: Vec<crate::replication::applied::AppliedMessage> =
-                    applied.iter().cloned().collect();
-                if cloned.is_empty() {
+    let source: Source = match world.get_resource::<crate::replication::applied::ReplicationApplied>() {
+        Some(applied) => {
+            // Clone-not-drain: other consumers (prediction bridge,
+            // debug overlays) may read the same fan-out this frame. The
+            // `clear_replication_applied` system clears it in
+            // `LateUpdate`.
+            let cloned: Vec<crate::replication::applied::AppliedMessage> = applied.iter().cloned().collect();
+            if cloned.is_empty() {
+                return;
+            }
+            Source::FanOut(cloned)
+        }
+        _ => {
+            if world.get_resource::<NetInbox<ReplicationMessage>>().is_some() {
+                let drained = world.resource::<NetInbox<ReplicationMessage>>().drain();
+                if drained.is_empty() {
                     return;
                 }
-                Source::FanOut(cloned)
+                Source::Inbox(drained)
+            } else {
+                return;
             }
-            _ => {
-                if world
-                    .get_resource::<NetInbox<ReplicationMessage>>()
-                    .is_some()
-                {
-                    let drained = world.resource::<NetInbox<ReplicationMessage>>().drain();
-                    if drained.is_empty() {
-                        return;
-                    }
-                    Source::Inbox(drained)
-                } else {
-                    return;
-                }
-            }
-        };
+        }
+    };
 
     // Snapshot the registry's per-type ingest closures so we can
     // release the `&` borrow on the registry before invoking them on
@@ -93,40 +88,38 @@ pub fn net_interp_ingest(world: &mut World) {
     };
 
     // Helper to ingest one message regardless of source.
-    let ingest_one = |world: &mut World,
-                      peer: ConnectionId,
-                      tick: u32,
-                      entries: &[crate::replication::wire::DeltaEntry]| {
-        for entry in entries {
-            let wire_id = ReplicatedTypeId(entry.type_id);
-            let Some((ingest_full, ingest_current, _)) = ingest_table.get(&wire_id) else {
-                continue;
-            };
-            let Some(entity) = world
-                .resource::<crate::replication::entity::NetworkEntityMappings>()
-                .resolve(peer, entry.entity)
-            else {
-                tracing::warn!(
-                    target: "acacia_net::interpolation",
-                    "dropping interpolation entry for unmapped network entity {:?}",
-                    entry.entity
-                );
-                continue;
-            };
-            let result = if entry.full {
-                ingest_full(world, entity, tick, &entry.payload)
-            } else {
-                ingest_current(world, entity, tick)
-            };
-            if let Err(e) = result {
-                tracing::warn!(
-                    target: "acacia_net::interpolation",
-                    "ingest for {:?} (entity={:?}, tick={}): {}",
-                    wire_id, entity, tick, e
-                );
+    let ingest_one =
+        |world: &mut World, peer: ConnectionId, tick: u32, entries: &[crate::replication::wire::DeltaEntry]| {
+            for entry in entries {
+                let wire_id = ReplicatedTypeId(entry.type_id);
+                let Some((ingest_full, ingest_current, _)) = ingest_table.get(&wire_id) else {
+                    continue;
+                };
+                let Some(entity) = world
+                    .resource::<crate::replication::entity::NetworkEntityMappings>()
+                    .resolve(peer, entry.entity)
+                else {
+                    tracing::warn!(
+                        target: "acacia_net::interpolation",
+                        "dropping interpolation entry for unmapped network entity {:?}",
+                        entry.entity
+                    );
+                    continue;
+                };
+                let result = if entry.full {
+                    ingest_full(world, entity, tick, &entry.payload)
+                } else {
+                    ingest_current(world, entity, tick)
+                };
+                if let Err(e) = result {
+                    tracing::warn!(
+                        target: "acacia_net::interpolation",
+                        "ingest for {:?} (entity={:?}, tick={}): {}",
+                        wire_id, entity, tick, e
+                    );
+                }
             }
-        }
-    };
+        };
 
     match source {
         Source::FanOut(msgs) => {
@@ -174,9 +167,7 @@ pub fn net_interp_ingest(world: &mut World) {
                     }
                     continue;
                 }
-                world
-                    .resource_mut::<RenderClock>()
-                    .observe(inc.message.tick);
+                world.resource_mut::<RenderClock>().observe(inc.message.tick);
                 ingest_one(world, inc.from, inc.message.tick, &inc.message.entries);
             }
         }

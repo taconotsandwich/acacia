@@ -172,12 +172,7 @@ impl UiAbiMessageHeader {
 }
 
 /// Check one range against the header, returning its exclusive end.
-fn check_range(
-    what: &'static str,
-    offset: u32,
-    len: u32,
-    header: &UiAbiMessageHeader,
-) -> Result<u32, AbiError> {
+fn check_range(what: &'static str, offset: u32, len: u32, header: &UiAbiMessageHeader) -> Result<u32, AbiError> {
     if offset < UiAbiMessageHeader::BYTE_LEN {
         return Err(AbiError::ArenaOutOfBounds { what, offset, len });
     }

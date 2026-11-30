@@ -15,9 +15,7 @@ pub mod native;
 #[cfg(not(feature = "test-support"))]
 mod native;
 
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 pub struct AudioPluginId(pub u64);
 
 pub struct AudioPlugin {
@@ -57,11 +55,7 @@ impl<H: ControlHost> AudioProcessorRegistry<H> {
     /// # Safety
     /// Loading executes native library initializers. The selected library and its
     /// callbacks must satisfy the processor SDK's pointer and lifetime contracts.
-    pub unsafe fn load_plugin(
-        &mut self,
-        audio: &mut H::State,
-        path: &Path,
-    ) -> Result<AudioPluginId, AudioError>
+    pub unsafe fn load_plugin(&mut self, audio: &mut H::State, path: &Path) -> Result<AudioPluginId, AudioError>
     where
         H::State: SpatializerHost<AudioProcessorId, AudioProcessor>,
     {
@@ -74,19 +68,13 @@ impl<H: ControlHost> AudioProcessorRegistry<H> {
         #[cfg(target_arch = "wasm32")]
         {
             let _ = (audio, path);
-            Err(invalid(
-                "native audio plugin loading is unavailable on Wasm",
-            ))
+            Err(invalid("native audio plugin loading is unavailable on Wasm"))
         }
     }
 
     /// Refuse unload while any instance, prepared command or external factory
     /// lease remains. Successful unload removes all remaining registrations.
-    pub fn unload_plugin(
-        &mut self,
-        audio: &mut H::State,
-        id: AudioPluginId,
-    ) -> Result<(), AudioError>
+    pub fn unload_plugin(&mut self, audio: &mut H::State, id: AudioPluginId) -> Result<(), AudioError>
     where
         H::State: SpatializerHost<AudioProcessorId, AudioProcessor>,
     {
@@ -107,27 +95,17 @@ pub trait AudioProcessorRegistryInternal: Sized {
 
 impl<H: ControlHost> AudioProcessorRegistryInternal for AudioProcessorRegistry<H> {
     type Host = H;
-    fn take_plugin(
-        &mut self,
-        audio: &mut H::State,
-        id: AudioPluginId,
-    ) -> Result<AudioPlugin, AudioError>
+    fn take_plugin(&mut self, audio: &mut H::State, id: AudioPluginId) -> Result<AudioPlugin, AudioError>
     where
         H::State: SpatializerHost<AudioProcessorId, AudioProcessor>,
     {
         let plugin = self.plugin(id)?;
         for (processor_id, processor) in &plugin.processors {
-            let registered = usize::from(
-                self.entries
-                    .iter()
-                    .any(|(current, _)| current == processor_id),
-            );
+            let registered = usize::from(self.entries.iter().any(|(current, _)| current == processor_id));
             let busy = match processor {
                 AudioProcessor::Dsp(factory) => factory.in_use(1 + registered),
-                AudioProcessor::Spatializer(factory) => factory.in_use(
-                    1 + registered
-                        + usize::from(audio.has_native_spatializer(*processor_id, factory.name())),
-                ),
+                AudioProcessor::Spatializer(factory) => factory
+                    .in_use(1 + registered + usize::from(audio.has_native_spatializer(*processor_id, factory.name()))),
             };
             if busy {
                 return Err(invalid(
@@ -142,17 +120,10 @@ impl<H: ControlHost> AudioProcessorRegistryInternal for AudioProcessorRegistry<H
             .expect("plugin was validated");
         let plugin = self.plugins.remove(index).1;
         for (processor_id, _) in &plugin.processors {
-            if self
-                .entries
-                .iter()
-                .any(|(current, _)| current == processor_id)
-            {
+            if self.entries.iter().any(|(current, _)| current == processor_id) {
                 // The plugin's lease keeps callbacks loaded until this value is
                 // dropped, after the FFI caller releases its world guards.
-                drop(
-                    self.unregister(audio, *processor_id)
-                        .expect("registration exists"),
-                );
+                drop(self.unregister(audio, *processor_id).expect("registration exists"));
             }
         }
         Ok(plugin)

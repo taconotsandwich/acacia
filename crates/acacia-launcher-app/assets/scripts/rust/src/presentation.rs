@@ -56,14 +56,7 @@ impl View {
                 UiCollectionRow::new(project.path.to_string_lossy())
                     .text("name", &project.name)
                     .text("path", project.path.display().to_string())
-                    .text(
-                        "status",
-                        if project.external {
-                            "External"
-                        } else {
-                            &project.status
-                        },
-                    )
+                    .text("status", if project.external { "External" } else { &project.status })
                     .text(
                         "class",
                         if selection.is_some_and(|selected| selected.path == project.path) {
@@ -151,11 +144,7 @@ impl View {
             commands.set_binding(document, UiBindingId::from_name(name), value);
         }
         for (name, flag) in self.flags {
-            commands.set_binding(
-                document,
-                UiBindingId::from_name(name),
-                UiValue::boolean(flag),
-            );
+            commands.set_binding(document, UiBindingId::from_name(name), UiValue::boolean(flag));
         }
         for (name, key) in self.keys {
             let value = UiValue::new(UiValueData::CollectionKey(commands.text_key(key)));

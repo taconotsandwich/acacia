@@ -21,10 +21,7 @@ impl TypedDataImporter for ShapeProfileImporter {
         format!("type:{SHAPE_PROFILE_TYPE_NAME}:references-v1")
     }
 
-    fn references(
-        &self,
-        source: AcaciaDataSource<'_>,
-    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
+    fn references(&self, source: AcaciaDataSource<'_>) -> Result<Vec<FieldReference>, AssetRegistryError> {
         shape_profile_references(&source.deserialize()?)
     }
 
@@ -41,9 +38,7 @@ impl TypedDataImporter for ShapeProfileImporter {
 fn shape_profile_references(value: &Value) -> Result<Vec<FieldReference>, AssetRegistryError> {
     let mut references = Vec::new();
     if let Some(fill) = value.get("fill") {
-        let fill = fill
-            .as_table()
-            .ok_or_else(|| field_error("fill", "must be a table"))?;
+        let fill = fill.as_table().ok_or_else(|| field_error("fill", "must be a table"))?;
         reference(fill, "texture", "fill.texture", &mut references)?;
         reference(fill, "normal_map", "fill.normal_map", &mut references)?;
     }
@@ -69,9 +64,7 @@ fn tables<'a>(value: &'a Value, key: &str) -> Result<Vec<&'a Table>, AssetRegist
     let Some(values) = value.get(key) else {
         return Ok(Vec::new());
     };
-    let values = values
-        .as_array()
-        .ok_or_else(|| field_error(key, "must be an array"))?;
+    let values = values.as_array().ok_or_else(|| field_error(key, "must be an array"))?;
     values
         .iter()
         .enumerate()

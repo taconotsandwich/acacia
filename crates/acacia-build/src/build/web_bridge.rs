@@ -2,9 +2,7 @@ use std::path::PathBuf;
 
 use super::{BuildContext, CliError, workspace_root};
 
-pub(super) fn write_web_bridge_artifacts(
-    ctx: &BuildContext,
-) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), CliError> {
+pub(super) fn write_web_bridge_artifacts(ctx: &BuildContext) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), CliError> {
     let model = acacia_bindgen::ApiModel::load_workspace(&workspace_root())
         .map_err(|err| CliError::Other(format!("failed to load Acacia API model: {err}")))?;
 
@@ -14,14 +12,8 @@ pub(super) fn write_web_bridge_artifacts(
     let js_path = bridge_dir.join("acacia_web_bridge.js");
     let host_js_path = bridge_dir.join("acacia_web_host.js");
     let browser_exports_cs_path = bridge_dir.join("AcaciaBrowserExports.g.cs");
-    std::fs::write(
-        &c_path,
-        acacia_bindgen::emit_web_bridge::emit_web_bridge_c(&model),
-    )?;
-    std::fs::write(
-        &js_path,
-        acacia_bindgen::emit_web_bridge::emit_web_bridge_js(&model),
-    )?;
+    std::fs::write(&c_path, acacia_bindgen::emit_web_bridge::emit_web_bridge_c(&model))?;
+    std::fs::write(&js_path, acacia_bindgen::emit_web_bridge::emit_web_bridge_js(&model))?;
     std::fs::write(&host_js_path, "export {};\n")?;
     std::fs::write(
         &browser_exports_cs_path,

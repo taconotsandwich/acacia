@@ -40,12 +40,7 @@ impl Channel {
 
 /// Call `export` with the test triangle and every optional channel present,
 /// except `null`, which is passed as a null pointer with `count` elements.
-fn call_with_null(
-    export: MeshDataExport,
-    bytes: &[u8; 16],
-    null: Channel,
-    count: u32,
-) -> StatusCode {
+fn call_with_null(export: MeshDataExport, bytes: &[u8; 16], null: Channel, count: u32) -> StatusCode {
     let (positions, normals, uvs, indices) = triangle();
     let colors = [1.0f32; 12];
     let pick = |channel: Channel, data: *const f32| {
@@ -114,9 +109,7 @@ fn update_with_null_optional_channel_and_count_keeps_the_mesh() {
         let id = uuid::Uuid::new_v4();
         let bytes = id.into_bytes();
         assert_eq!(create_triangle(&bytes), StatusCode::Ok);
-        let before = scope
-            .with_mut(|world| mesh_for(world, id))
-            .expect("mesh loaded");
+        let before = scope.with_mut(|world| mesh_for(world, id)).expect("mesh loaded");
         let _ = scope.with_mut(|world| world.get_resource::<AssetServer>().unwrap().drain_events());
 
         for channel in CHANNELS {
@@ -128,17 +121,12 @@ fn update_with_null_optional_channel_and_count_keeps_the_mesh() {
             );
         }
 
-        let events =
-            scope.with_mut(|world| world.get_resource::<AssetServer>().unwrap().drain_events());
+        let events = scope.with_mut(|world| world.get_resource::<AssetServer>().unwrap().drain_events());
         assert!(
-            !events
-                .iter()
-                .any(|event| matches!(event, AssetEvent::Reloaded { .. })),
+            !events.iter().any(|event| matches!(event, AssetEvent::Reloaded { .. })),
             "a rejected update must not reload the mesh"
         );
-        let after = scope
-            .with_mut(|world| mesh_for(world, id))
-            .expect("mesh loaded");
+        let after = scope.with_mut(|world| mesh_for(world, id)).expect("mesh loaded");
         assert_eq!(encode_mesh(&after).unwrap(), encode_mesh(&before).unwrap());
     })
     .expect("no world is bound");
@@ -154,9 +142,7 @@ fn null_optional_channel_with_zero_count_is_absent() {
             let bytes = id.into_bytes();
             let status = call_with_null(acacia_mesh_create_from_data, &bytes, channel, 0);
             assert_eq!(status, StatusCode::Ok, "{channel:?}");
-            let mesh = scope
-                .with_mut(|world| mesh_for(world, id))
-                .expect("mesh loaded");
+            let mesh = scope.with_mut(|world| mesh_for(world, id)).expect("mesh loaded");
             let (normals, uvs, colors) = (mesh.normals.len(), mesh.uvs.len(), mesh.colors.len());
             // Without normals the vertex format is position-only, which drops
             // the uvs as well.

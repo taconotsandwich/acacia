@@ -8,14 +8,7 @@ use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
-fn setup(
-    capacity: usize,
-    channels: u16,
-) -> (
-    AudioState,
-    MixerEngine,
-    crossbeam_channel::Receiver<AudioCommand>,
-) {
+fn setup(capacity: usize, channels: u16) -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioConfig {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::for_channels(channels).unwrap()),
         sample_rate: 48_000,
@@ -23,11 +16,7 @@ fn setup(
         ..Default::default()
     };
     let (tx, rx) = crossbeam_channel::bounded(capacity);
-    (
-        AudioState::new(tx, &config),
-        MixerEngine::new_from_config(&config),
-        rx,
-    )
+    (AudioState::new(tx, &config), MixerEngine::new_from_config(&config), rx)
 }
 
 fn options() -> AudioPcmStreamOptions {

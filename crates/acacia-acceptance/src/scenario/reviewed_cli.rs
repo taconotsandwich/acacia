@@ -6,8 +6,8 @@ use std::{
 };
 
 use crate::{
-    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit,
-    ObservationValue, ObservedObservation, ScenarioScope,
+    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit, ObservationValue,
+    ObservedObservation, ScenarioScope,
 };
 
 mod invalid_build;
@@ -77,9 +77,7 @@ impl ReviewedCliScenario {
             "build-host-invalid-request-001" => Ok(Self::InvalidHostBuild),
             "package-diamond-resolution-001" => Ok(Self::PackageDiamond),
             "package-cycle-rejection-001" => Ok(Self::PackageCycle),
-            other => Err(format!(
-                "reviewed CLI binding does not own scenario `{other}`"
-            )),
+            other => Err(format!("reviewed CLI binding does not own scenario `{other}`")),
         }
     }
 
@@ -141,10 +139,7 @@ pub(in crate::scenario) struct DecodedOutput {
 impl DecodedOutput {
     fn from_bytes(bytes: Vec<u8>) -> Self {
         match String::from_utf8(bytes) {
-            Ok(text) => Self {
-                text,
-                valid_utf8: true,
-            },
+            Ok(text) => Self { text, valid_utf8: true },
             Err(error) => Self {
                 text: format!("<non-UTF-8 output: {}>", display_output(error.as_bytes())),
                 valid_utf8: false,
@@ -163,8 +158,7 @@ impl AcceptanceWorld {
             .scope
             .fixture_identity(FixtureSourceKind::Local, scenario.fixture_name())?
             .clone();
-        let workspace =
-            FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
+        let workspace = FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
         self.scope.install_fixture(workspace)?;
         if scenario == ReviewedCliScenario::InvalidHostBuild {
             invalid_build::prepare_host_profiles(&self.scope)?;
@@ -177,22 +171,14 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn execute_reviewed_invalid_build(
-        &mut self,
-        target: &str,
-        profile: &str,
-    ) -> Result<(), String> {
+    pub fn execute_reviewed_invalid_build(&mut self, target: &str, profile: &str) -> Result<(), String> {
         self.require_reviewed_cli_execution(ReviewedCliScenario::InvalidBuild)?;
         let observation = invalid_build::execute(&mut self.scope, target, profile)?;
         self.reviewed_cli.observation = Some(ReviewedCliObservation::InvalidBuild(observation));
         Ok(())
     }
 
-    pub fn execute_reviewed_invalid_host_build(
-        &mut self,
-        flags: &str,
-        manifest_tweak: &str,
-    ) -> Result<(), String> {
+    pub fn execute_reviewed_invalid_host_build(&mut self, flags: &str, manifest_tweak: &str) -> Result<(), String> {
         self.require_reviewed_cli_execution(ReviewedCliScenario::InvalidHostBuild)?;
         let observation = invalid_build::execute_host(&mut self.scope, flags, manifest_tweak)?;
         self.reviewed_cli.observation = Some(ReviewedCliObservation::InvalidBuild(observation));
@@ -204,9 +190,9 @@ impl AcceptanceWorld {
             .reviewed_cli
             .scenario
             .ok_or_else(|| "reviewed package When ran before Given".to_owned())?;
-        let case = scenario.package_case().ok_or_else(|| {
-            "reviewed package When was used for the invalid-build scenario".to_owned()
-        })?;
+        let case = scenario
+            .package_case()
+            .ok_or_else(|| "reviewed package When was used for the invalid-build scenario".to_owned())?;
         if self.reviewed_cli.observation.is_some() {
             return Err("reviewed CLI When executed more than once".to_owned());
         }
@@ -233,11 +219,7 @@ impl AcceptanceWorld {
             None => return Err("invalid-build Then ran before When".to_owned()),
         };
         let value = observation.rejection_value(declared_class, declared_message)?;
-        self.record_reviewed_cli_observations(vec![(
-            "build.error",
-            ObservationUnit::Unitless,
-            value,
-        )])
+        self.record_reviewed_cli_observations(vec![("build.error", ObservationUnit::Unitless, value)])
     }
 
     pub fn record_reviewed_host_rejection(&mut self, declared_message: &str) -> Result<(), String> {
@@ -249,47 +231,35 @@ impl AcceptanceWorld {
             None => return Err("invalid host-build Then ran before When".to_owned()),
         };
         let value = observation.host_rejection_value(declared_message)?;
-        self.record_reviewed_cli_observations(vec![(
-            "build.error",
-            ObservationUnit::Unitless,
-            value,
-        )])
+        self.record_reviewed_cli_observations(vec![("build.error", ObservationUnit::Unitless, value)])
     }
 
     pub fn record_reviewed_cli(&mut self, assertion: ReviewedCliAssertion) -> Result<(), String> {
         let observations = match (&self.reviewed_cli.observation, assertion) {
-            (
-                Some(ReviewedCliObservation::InvalidBuild(observation)),
-                ReviewedCliAssertion::InvalidInventories,
-            ) => observation.inventory_observations(),
-            (
-                Some(ReviewedCliObservation::InvalidBuild(observation)),
-                ReviewedCliAssertion::InvalidPublication,
-            ) => observation.publication_observations(),
-            (
-                Some(ReviewedCliObservation::Package(observation)),
-                ReviewedCliAssertion::DiamondSharedRelease,
-            ) => observation.diamond_shared_release_observation()?,
-            (
-                Some(ReviewedCliObservation::Package(observation)),
-                ReviewedCliAssertion::DiamondGraph,
-            ) => observation.diamond_graph_observations()?,
-            (
-                Some(ReviewedCliObservation::Package(observation)),
-                ReviewedCliAssertion::DiamondStorage,
-            ) => observation.diamond_storage_observations()?,
-            (
-                Some(ReviewedCliObservation::Package(observation)),
-                ReviewedCliAssertion::CycleError,
-            ) => observation.cycle_error_observation()?,
-            (
-                Some(ReviewedCliObservation::Package(observation)),
-                ReviewedCliAssertion::CyclePublication,
-            ) => observation.cycle_publication_observations()?,
-            (
-                Some(ReviewedCliObservation::Package(observation)),
-                ReviewedCliAssertion::CycleInventories,
-            ) => observation.cycle_inventory_observations()?,
+            (Some(ReviewedCliObservation::InvalidBuild(observation)), ReviewedCliAssertion::InvalidInventories) => {
+                observation.inventory_observations()
+            }
+            (Some(ReviewedCliObservation::InvalidBuild(observation)), ReviewedCliAssertion::InvalidPublication) => {
+                observation.publication_observations()
+            }
+            (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::DiamondSharedRelease) => {
+                observation.diamond_shared_release_observation()?
+            }
+            (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::DiamondGraph) => {
+                observation.diamond_graph_observations()?
+            }
+            (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::DiamondStorage) => {
+                observation.diamond_storage_observations()?
+            }
+            (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::CycleError) => {
+                observation.cycle_error_observation()?
+            }
+            (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::CyclePublication) => {
+                observation.cycle_publication_observations()?
+            }
+            (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::CycleInventories) => {
+                observation.cycle_inventory_observations()?
+            }
             (None, _) => return Err("reviewed CLI Then ran before When".to_owned()),
             _ => {
                 return Err(format!(
@@ -322,9 +292,7 @@ impl AcceptanceWorld {
     ) -> Result<(), String> {
         for (id, unit, value) in observations {
             if !self.reviewed_cli.recorded.insert(id.to_owned()) {
-                return Err(format!(
-                    "reviewed CLI observation `{id}` was recorded more than once"
-                ));
+                return Err(format!("reviewed CLI observation `{id}` was recorded more than once"));
             }
             self.scope.record_observation(ObservedObservation::new(
                 ObservationId::parse(id).map_err(|error| error.to_string())?,
@@ -378,13 +346,7 @@ pub(in crate::scenario) fn run_observed_process(
         .take_stderr(process)?
         .ok_or_else(|| format!("{description} stderr pipe was not available"))?;
     let mut capture = BoundedPipeCapture::from_pipes(stdout, stderr, description)?;
-    let wait = wait_for_worker_exit(
-        scope.processes_mut(),
-        process,
-        &mut capture,
-        description,
-        timeout,
-    );
+    let wait = wait_for_worker_exit(scope.processes_mut(), process, &mut capture, description, timeout);
     let output = capture.finish(description);
     let mut failures = output.issues;
     if let Err(error) = &wait {

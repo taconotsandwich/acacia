@@ -3,8 +3,7 @@ use crate::commands::AnimationCommand;
 use crate::ffi_types::FfiClipStreamingBudget;
 use crate::ffi_types::FfiClipStreamingStats;
 use acacia_animation3d::{
-    AnimationEvaluationCadence, Animator3D, AnimatorDebug3D, ClipStreamingBudget,
-    ClipStreamingStats,
+    AnimationEvaluationCadence, Animator3D, AnimatorDebug3D, ClipStreamingBudget, ClipStreamingStats,
 };
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -26,9 +25,7 @@ fn unavailable() -> StatusCode {
 /// `out` must be aligned writable storage for one budget.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animation_get_streaming_budget(
-    out: *mut FfiClipStreamingBudget,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_animation_get_streaming_budget(out: *mut FfiClipStreamingBudget) -> StatusCode {
     guarded(|| {
         if out.is_null() {
             return StatusCode::InvalidArgument;
@@ -54,10 +51,7 @@ pub unsafe extern "C" fn acacia_animation_get_streaming_budget(
 /// Caller must establish a valid scripting world context.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animation_set_streaming_budget(
-    seconds: f32,
-    segments: u32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_animation_set_streaming_budget(seconds: f32, segments: u32) -> StatusCode {
     guarded(|| {
         if !seconds.is_finite() || seconds < 0.0 {
             set_last_error("lookahead must be finite and non-negative");
@@ -90,9 +84,7 @@ pub unsafe extern "C" fn acacia_animation_set_streaming_budget(
 /// `out` must be aligned writable storage for one statistics value.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animation_streaming_stats(
-    out: *mut FfiClipStreamingStats,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_animation_streaming_stats(out: *mut FfiClipStreamingStats) -> StatusCode {
     guarded(|| {
         if out.is_null() {
             return StatusCode::InvalidArgument;
@@ -123,11 +115,7 @@ pub unsafe extern "C" fn acacia_animation_streaming_stats(
 /// `count` one writable i32. Output regions must not overlap.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animation_get_cadence(
-    out: *mut u8,
-    capacity: i32,
-    count: *mut i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_animation_get_cadence(out: *mut u8, capacity: i32, count: *mut i32) -> StatusCode {
     guarded(|| {
         if count.is_null() || capacity < 0 {
             return StatusCode::InvalidArgument;
@@ -180,9 +168,7 @@ pub unsafe extern "C" fn acacia_animation_set_cadence(values: *const u8, count: 
         if values.contains(&0) {
             return StatusCode::InvalidArgument;
         }
-        if with_world(|world| world.get_resource::<AnimationEvaluationCadence>().is_some())
-            != Some(true)
-        {
+        if with_world(|world| world.get_resource::<AnimationEvaluationCadence>().is_some()) != Some(true) {
             return unavailable();
         }
         if acacia_scripting_core::script_commands::is_deferred() {
@@ -201,11 +187,7 @@ pub unsafe extern "C" fn acacia_animation_set_cadence(values: *const u8, count: 
     })
 }
 
-pub(crate) fn configure_diagnostics(
-    world: &mut World,
-    entity: Entity,
-    candidates: Option<usize>,
-) -> StatusCode {
+pub(crate) fn configure_diagnostics(world: &mut World, entity: Entity, candidates: Option<usize>) -> StatusCode {
     if !world.is_alive(entity) {
         return StatusCode::EntityDead;
     }
@@ -231,10 +213,7 @@ pub(crate) fn configure_diagnostics(
 /// Caller must establish a valid scripting world context.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_configure_diagnostics(
-    entity: FfiEntity,
-    candidates: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_animator3d_configure_diagnostics(entity: FfiEntity, candidates: i32) -> StatusCode {
     guarded(|| {
         if !(-1..=256).contains(&candidates) {
             return StatusCode::InvalidArgument;
@@ -249,8 +228,7 @@ pub unsafe extern "C" fn acacia_animator3d_configure_diagnostics(
                 StatusCode::Ok
             })
         } else {
-            with_world_mut(|world| configure_diagnostics(world, entity.into(), count))
-                .unwrap_or_else(unavailable)
+            with_world_mut(|world| configure_diagnostics(world, entity.into(), count)).unwrap_or_else(unavailable)
         }
     })
 }
@@ -261,11 +239,7 @@ pub unsafe extern "C" fn acacia_animator3d_configure_diagnostics(
 /// Non-null `out` must address `capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_diagnostics(
-    entity: FfiEntity,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_animator3d_diagnostics(entity: FfiEntity, out: *mut u8, capacity: i32) -> i32 {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         if capacity < 0 {
             return i32::MIN;

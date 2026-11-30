@@ -130,14 +130,13 @@ fn validate_override_shape(table: &acacia_binary::Table) -> Result<(), NodeError
             let _node_id = node_key
                 .parse::<Uuid>()
                 .map_err(|_| invalid_override_shape(format!("nodes.{node_key}"), "a UUID key"))?;
-            let node = value.as_table().ok_or_else(|| {
-                invalid_override_shape(format!("nodes.{node_key}"), "a node override table")
-            })?;
+            let node = value
+                .as_table()
+                .ok_or_else(|| invalid_override_shape(format!("nodes.{node_key}"), "a node override table"))?;
             let node_path = format!("nodes.{node_key}.");
             validate_owner_sections(node, &node_path)?;
             #[cfg(feature = "dimension-2d")]
-            if let Some(transform) =
-                table_section(node, "transform_2d", &format!("{node_path}transform_2d"))?
+            if let Some(transform) = table_section(node, "transform_2d", &format!("{node_path}transform_2d"))?
                 && transform.contains_key(crate::COMPONENT_METADATA_TABLE)
             {
                 return Err(invalid_override_shape(
@@ -153,8 +152,7 @@ fn validate_override_shape(table: &acacia_binary::Table) -> Result<(), NodeError
                 });
             }
             #[cfg(feature = "dimension-3d")]
-            if let Some(transform) =
-                table_section(node, "transform_3d", &format!("{node_path}transform_3d"))?
+            if let Some(transform) = table_section(node, "transform_3d", &format!("{node_path}transform_3d"))?
                 && transform.contains_key(crate::COMPONENT_METADATA_TABLE)
             {
                 return Err(invalid_override_shape(
@@ -191,15 +189,14 @@ fn validate_override_shape(table: &acacia_binary::Table) -> Result<(), NodeError
             validate_string_array(value, "structural.removed_nodes")?;
             for node in value.as_array().expect("validated as an array") {
                 let node = node.as_str().expect("validated as a string");
-                node.parse::<Uuid>().map_err(|_| {
-                    invalid_override_shape("structural.removed_nodes", "an array of UUID strings")
-                })?;
+                node.parse::<Uuid>()
+                    .map_err(|_| invalid_override_shape("structural.removed_nodes", "an array of UUID strings"))?;
             }
         }
         if let Some(value) = structural.get("added_nodes") {
-            let nodes = value.as_array().ok_or_else(|| {
-                invalid_override_shape("structural.added_nodes", "an array of node tables")
-            })?;
+            let nodes = value
+                .as_array()
+                .ok_or_else(|| invalid_override_shape("structural.added_nodes", "an array of node tables"))?;
             if nodes.iter().any(|node| !node.is_table()) {
                 return Err(invalid_override_shape(
                     "structural.added_nodes",
@@ -245,12 +242,7 @@ impl<'a> OverrideDelta<'a> {
 
     /// Component/script field deltas for a node (`is_root` selects the
     /// top-level section vs the `nodes.<uuid>` section).
-    pub fn section_for(
-        &self,
-        is_root: bool,
-        node_id: Uuid,
-        section: &str,
-    ) -> Option<&'a acacia_binary::Table> {
+    pub fn section_for(&self, is_root: bool, node_id: Uuid, section: &str) -> Option<&'a acacia_binary::Table> {
         if is_root {
             self.root_section(section)
         } else {
@@ -258,12 +250,7 @@ impl<'a> OverrideDelta<'a> {
         }
     }
 
-    pub fn value_for(
-        &self,
-        is_root: bool,
-        node_id: Uuid,
-        name: &str,
-    ) -> Option<&'a acacia_binary::Value> {
+    pub fn value_for(&self, is_root: bool, node_id: Uuid, name: &str) -> Option<&'a acacia_binary::Value> {
         if is_root {
             self.table?.get(name)
         } else {
@@ -273,11 +260,7 @@ impl<'a> OverrideDelta<'a> {
 
     /// Descendant transform_3d override (root placement is the node's own transform).
     #[cfg(feature = "dimension-3d")]
-    pub fn transform_3d_for(
-        &self,
-        is_root: bool,
-        node_id: Uuid,
-    ) -> Option<&'a acacia_binary::Table> {
+    pub fn transform_3d_for(&self, is_root: bool, node_id: Uuid) -> Option<&'a acacia_binary::Table> {
         if is_root {
             None
         } else {
@@ -286,11 +269,7 @@ impl<'a> OverrideDelta<'a> {
     }
 
     #[cfg(feature = "dimension-2d")]
-    pub fn transform_2d_for(
-        &self,
-        is_root: bool,
-        node_id: Uuid,
-    ) -> Option<&'a acacia_binary::Table> {
+    pub fn transform_2d_for(&self, is_root: bool, node_id: Uuid) -> Option<&'a acacia_binary::Table> {
         if is_root {
             None
         } else {
@@ -310,11 +289,7 @@ impl<'a> OverrideDelta<'a> {
             .and_then(acacia_binary::Value::as_table)
             .and_then(|m| m.get(node_key))
             .and_then(acacia_binary::Value::as_array)
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|v| v.as_str().map(str::to_string))
-                    .collect()
-            })
+            .map(|arr| arr.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
             .unwrap_or_default()
     }
 
@@ -324,11 +299,7 @@ impl<'a> OverrideDelta<'a> {
             .and_then(acacia_binary::Value::as_table)
             .and_then(|m| m.get(node_key))
             .and_then(acacia_binary::Value::as_array)
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|v| v.as_str().map(str::to_string))
-                    .collect()
-            })
+            .map(|arr| arr.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
             .unwrap_or_default()
     }
 
@@ -370,9 +341,7 @@ impl<'a> OverrideDelta<'a> {
         }
         if let Some(nodes) = table.get("nodes").and_then(acacia_binary::Value::as_table) {
             for (key, value) in nodes {
-                let is_dim_override = value
-                    .as_table()
-                    .is_some_and(|t| t.contains_key("dimension"));
+                let is_dim_override = value.as_table().is_some_and(|t| t.contains_key("dimension"));
                 if is_dim_override {
                     let node = key.parse::<Uuid>().unwrap_or_else(|_| Uuid::nil());
                     return Err(NodeError::DimensionNotOverridable { node });

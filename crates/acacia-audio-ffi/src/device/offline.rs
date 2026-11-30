@@ -2,10 +2,9 @@ pub mod options;
 
 pub mod readings;
 pub use readings::{
-    acacia_audio_analysis_get_envelope, acacia_audio_analysis_get_loudness,
-    acacia_audio_analysis_get_onset, acacia_audio_analysis_poll_onset,
-    acacia_audio_analysis_read_constant_q, acacia_audio_analysis_read_loudness_histogram,
-    acacia_audio_analysis_read_spectrum,
+    acacia_audio_analysis_get_envelope, acacia_audio_analysis_get_loudness, acacia_audio_analysis_get_onset,
+    acacia_audio_analysis_poll_onset, acacia_audio_analysis_read_constant_q,
+    acacia_audio_analysis_read_loudness_histogram, acacia_audio_analysis_read_spectrum,
 };
 
 use std::sync::{Arc, Mutex, PoisonError};
@@ -107,10 +106,7 @@ pub extern "C" fn acacia_audio_analysis_step(
         Ok(out) => out,
         Err(status) => return status,
     };
-    value::write(
-        out,
-        with_job(id, |job| job.step(max_frames as usize).map(progress)),
-    )
+    value::write(out, with_job(id, |job| job.step(max_frames as usize).map(progress)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -128,27 +124,17 @@ pub extern "C" fn acacia_audio_analysis_get_progress(
 /// `out` must be null or point to at least `capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_analysis_get_error(
-    id: u64,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_analysis_get_error(id: u64, out: *mut u8, capacity: i32) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
     // bytes, as this export's contract states.
     let out = unsafe { abi::query_out_slice(out, capacity) };
-    with_job(id, |job| {
-        Ok(value::copy_text(job.error().unwrap_or(""), out))
-    })
-    .unwrap_or(-1)
+    with_job(id, |job| Ok(value::copy_text(job.error().unwrap_or(""), out))).unwrap_or(-1)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_analysis_release(id: u64) -> StatusCode {
-    let removed = JOBS
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .remove(id);
+    let removed = JOBS.lock().unwrap_or_else(PoisonError::into_inner).remove(id);
     if removed.is_some() {
         StatusCode::Ok
     } else {

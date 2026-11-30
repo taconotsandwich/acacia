@@ -28,16 +28,12 @@ fn px(value: f32) -> UiTrack {
     UiTrack::length(UiLengthPercentage::px(value))
 }
 
-fn declaration(
-    name: &str,
-    values: &[UiTrack],
-) -> Result<crate::property::CssProperty, UiValueRefusal> {
+fn declaration(name: &str, values: &[UiTrack]) -> Result<crate::property::CssProperty, UiValueRefusal> {
     let mut arena = Vec::new();
     let reference = list(&mut arena, values);
-    descriptor_by_name(name).unwrap().declaration_from_value(
-        &UiPropertyValue::new(UiPropertyValueData::TrackList(reference)),
-        &arena,
-    )
+    descriptor_by_name(name)
+        .unwrap()
+        .declaration_from_value(&UiPropertyValue::new(UiPropertyValueData::TrackList(reference)), &arena)
 }
 
 #[test]
@@ -62,10 +58,7 @@ fn flat_composite_tracks_share_the_authored_sizing_model() {
             "repeat(3, minmax(20px, 1fr) fit-content(50%)) 10px",
         );
     }
-    let reference = list(
-        &mut arena,
-        &[minmax(2), fit(), px(20.0), UiTrack::fraction(1.0)],
-    );
+    let reference = list(&mut arena, &[minmax(2), fit(), px(20.0), UiTrack::fraction(1.0)]);
     for name in ["grid-auto-columns", "grid-auto-rows"] {
         equivalent(
             name,
@@ -120,20 +113,9 @@ fn malformed_flat_tracks_and_invalid_grid_grammar_are_refused() {
         ],
         vec![repeat(1, 1, UiTrackRepeatData::Count(65536)), px(20.0)],
         vec![repeat(1, 1, UiTrackRepeatData::Count(10001)), px(20.0)],
-        vec![
-            repeat(1, 1, UiTrackRepeatData::Count(10000)),
-            px(20.0),
-            px(20.0),
-        ],
-        vec![
-            repeat(1, 2, UiTrackRepeatData::Count(65535)),
-            px(20.0),
-            px(20.0),
-        ],
-        vec![
-            repeat(1, 1, UiTrackRepeatData::AutoFill),
-            UiTrack::fraction(1.0),
-        ],
+        vec![repeat(1, 1, UiTrackRepeatData::Count(10000)), px(20.0), px(20.0)],
+        vec![repeat(1, 2, UiTrackRepeatData::Count(65535)), px(20.0), px(20.0)],
+        vec![repeat(1, 1, UiTrackRepeatData::AutoFill), UiTrack::fraction(1.0)],
         vec![repeat(1, 1, UiTrackRepeatData::AutoFill), fit()],
         vec![
             repeat(2, 1, UiTrackRepeatData::AutoFit),
@@ -149,10 +131,7 @@ fn malformed_flat_tracks_and_invalid_grid_grammar_are_refused() {
         vec![px(-1.0)],
     ];
     for values in cases {
-        assert!(
-            declaration("grid-template-columns", &values).is_err(),
-            "{values:?}"
-        );
+        assert!(declaration("grid-template-columns", &values).is_err(), "{values:?}");
     }
     assert!(declaration("grid-template-columns", &[]).is_ok());
     assert!(

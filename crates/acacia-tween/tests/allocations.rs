@@ -31,11 +31,7 @@ fn indexed_replacement_burst_deduplicates_writers_without_allocations() {
     .unwrap();
     let handles: Vec<_> = (0..512).map(|_| clip.play(&mut world).unwrap()).collect();
     runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
-    let incoming = clip
-        .with(Default::default())
-        .unwrap()
-        .play(&mut world)
-        .unwrap();
+    let incoming = clip.with(Default::default()).unwrap().play(&mut world).unwrap();
     let (_, allocations) = allocations_during(|| {
         runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
@@ -43,10 +39,7 @@ fn indexed_replacement_burst_deduplicates_writers_without_allocations() {
     assert_eq!(allocations, 0);
     assert!(incoming.is_active(&world));
     for handle in handles {
-        assert_eq!(
-            reported_outcome(&mut world, &handle),
-            TweenOutcome::Replaced
-        );
+        assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Replaced);
     }
 }
 
@@ -105,13 +98,7 @@ fn audio_target_updates_and_completion_allocate_nothing() {
     receiver.try_iter().for_each(drop);
     let (_, allocations) = allocations_during(|| {
         for _ in 0..128 {
-            runtime::advance(
-                &mut world,
-                1. / 128.,
-                TweenClock::Scaled,
-                TweenUpdatePhase::Update,
-            )
-            .unwrap();
+            runtime::advance(&mut world, 1. / 128., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
             assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
             receiver.try_iter().for_each(drop);
         }
@@ -165,10 +152,7 @@ fn bounded_repeat_delivery_and_overflow_preflight_allocate_nothing() {
             TweenPlugin::advance_manual(&mut world, 1e9),
             Err(TweenError::CapacityExceeded)
         );
-        assert_eq!(
-            handle.complete(&mut world),
-            Err(TweenError::CapacityExceeded)
-        );
+        assert_eq!(handle.complete(&mut world), Err(TweenError::CapacityExceeded));
         handle.kill(&mut world).unwrap();
         assert_eq!(TweenPlugin::drain_callbacks(&mut world).released, 1);
     });
@@ -220,26 +204,13 @@ fn eased_sequence_capture_and_callback_mapping_allocate_nothing_during_ticks() {
     .unwrap();
     let (_, allocations) = allocations_during(|| {
         for _ in 0..16 {
-            runtime::advance(
-                &mut world,
-                0.0625,
-                TweenClock::Scaled,
-                TweenUpdatePhase::Update,
-            )
-            .unwrap();
+            runtime::advance(&mut world, 0.0625, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
             assert!(runtime::dispatch(&mut world).is_empty());
         }
     });
     assert_eq!(allocations, 0);
     assert_eq!(calls.load(Ordering::Relaxed), 5);
-    assert_eq!(
-        world
-            .get_component::<LocalTransform3D>(entity)
-            .unwrap()
-            .position
-            .x,
-        10.
-    );
+    assert_eq!(world.get_component::<LocalTransform3D>(entity).unwrap().position.x, 10.);
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -285,34 +256,14 @@ fn nested_incremental_group_sampling_uses_provisioned_write_storage() {
     let handle = clip.play(&mut world).unwrap();
     let (_, allocations) = allocations_during(|| {
         for _ in 0..32 {
-            runtime::advance(
-                &mut world,
-                0.25,
-                TweenClock::Scaled,
-                TweenUpdatePhase::Update,
-            )
-            .unwrap();
+            runtime::advance(&mut world, 0.25, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
         }
         runtime::dispatch(&mut world);
     });
     assert_eq!(allocations, 0);
     assert!(!handle.is_active(&world));
-    assert_eq!(
-        world
-            .get_component::<LocalTransform3D>(parent)
-            .unwrap()
-            .position
-            .x,
-        8.
-    );
-    assert_eq!(
-        world
-            .get_component::<LocalTransform3D>(child)
-            .unwrap()
-            .position
-            .x,
-        8.
-    );
+    assert_eq!(world.get_component::<LocalTransform3D>(parent).unwrap().position.x, 8.);
+    assert_eq!(world.get_component::<LocalTransform3D>(child).unwrap().position.x, 8.);
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -363,17 +314,13 @@ fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
                 if kill {
                     runtime::kill_all(&mut world, entity);
                 } else {
-                    runtime::advance(&mut world, 1., TweenClock::Scaled, TweenUpdatePhase::Update)
-                        .unwrap();
+                    runtime::advance(&mut world, 1., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
                 }
                 assert!(runtime::dispatch(&mut world).is_empty());
             });
             assert_eq!(allocations, 0, "kill={kill}, wave={wave}");
             assert_eq!(terminations.load(Ordering::Relaxed), 1024 * wave);
-            assert_eq!(
-                markers.load(Ordering::Relaxed),
-                if kill { 0 } else { 1024 * wave }
-            );
+            assert_eq!(markers.load(Ordering::Relaxed), if kill { 0 } else { 1024 * wave });
             assert_eq!(runtime::active_count(&world), 0);
             world.swap_events();
         }
@@ -388,13 +335,7 @@ fn empty_ticks_preserve_resource_allocations() {
     TweenPlugin::initialize(&mut world, 4096).unwrap();
     let (_, allocations) = allocations_during(|| {
         for _ in 0..100 {
-            runtime::advance(
-                &mut world,
-                0.016,
-                TweenClock::Scaled,
-                TweenUpdatePhase::Update,
-            )
-            .unwrap();
+            runtime::advance(&mut world, 0.016, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
         }
     });
     assert_eq!(allocations, 0, "empty updates must not re-box resources");
@@ -430,13 +371,7 @@ fn native_timeline_steady_updates_allocate_nothing_at_sparse_and_dense_occupancy
             // Includes first activation/start capture, rather than warming it away.
             let (_, allocations) = allocations_during(|| {
                 for _ in 0..100 {
-                    runtime::advance(
-                        &mut world,
-                        0.016,
-                        TweenClock::Scaled,
-                        TweenUpdatePhase::Update,
-                    )
-                    .unwrap();
+                    runtime::advance(&mut world, 0.016, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
                     assert!(runtime::dispatch(&mut world).is_empty());
                 }
             });
@@ -453,8 +388,7 @@ fn snapshots_copy_into_caller_storage_without_allocating() {
         TweenClip::delay(1.).unwrap().play(&mut world).unwrap();
     }
     let mut output = [TweenSnapshot::default(); 130];
-    let (written, allocations) =
-        allocations_during(|| TweenPlugin::copy_snapshots(&world, &mut output));
+    let (written, allocations) = allocations_during(|| TweenPlugin::copy_snapshots(&world, &mut output));
     assert_eq!(written, 130);
     assert_eq!(allocations, 0);
 }

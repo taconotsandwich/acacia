@@ -65,9 +65,7 @@ impl GraphInputReceipt {
     }
 
     pub fn discarded(&self) {
-        let _ = self
-            .state
-            .compare_exchange(0, 2, Ordering::Release, Ordering::Relaxed);
+        let _ = self.state.compare_exchange(0, 2, Ordering::Release, Ordering::Relaxed);
     }
 
     pub fn read(&self) -> (GraphInputDisposition, Option<GraphInputApplication>) {
@@ -147,12 +145,7 @@ impl ReplayGraphInputs {
         })
     }
 
-    fn next(
-        &mut self,
-        tick: u64,
-        dsp_sample: u64,
-        order: u64,
-    ) -> Option<(usize, Option<GraphValue>)> {
+    fn next(&mut self, tick: u64, dsp_sample: u64, order: u64) -> Option<(usize, Option<GraphValue>)> {
         let next = self.inputs.get(self.cursor)?;
         if next.application.sample_index > tick {
             return None;
@@ -194,11 +187,7 @@ impl ReplayGraphInputs {
         }
     }
 
-    pub fn restore_position(
-        &mut self,
-        tick: u64,
-        order: u64,
-    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
+    pub fn restore_position(&mut self, tick: u64, order: u64) -> Result<(), acacia_audio_effects::DspSnapshotError> {
         for event in &self.inputs {
             if (event.application.sample_index < tick) != (event.application.order < order) {
                 return Err(acacia_audio_effects::DspSnapshotError::InvalidState);

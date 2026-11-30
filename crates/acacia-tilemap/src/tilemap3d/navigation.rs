@@ -75,15 +75,9 @@ fn add_tilemap(
         let built: Result<Vec<_>, _> = areas
             .into_iter()
             .map(|area| {
-                build_chunk(
-                    tilemap,
-                    &tileset,
-                    server,
-                    transform.scale,
-                    key,
-                    chunk,
-                    |tile| navigation_shape(tile, area),
-                )
+                build_chunk(tilemap, &tileset, server, transform.scale, key, chunk, |tile| {
+                    navigation_shape(tile, area)
+                })
                 .map(|mesh| (area, mesh))
             })
             .collect();

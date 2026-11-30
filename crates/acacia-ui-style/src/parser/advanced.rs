@@ -25,11 +25,7 @@ pub(crate) fn parse_grid_line_value<'i>(input: &mut Parser<'i>) -> Result<Option
         return Ok(None);
     }
     let line = input.expect_integer().map_err(|_| ())?;
-    i16::try_from(line)
-        .ok()
-        .filter(|line| *line != 0)
-        .map(Some)
-        .ok_or(())
+    i16::try_from(line).ok().filter(|line| *line != 0).map(Some).ok_or(())
 }
 
 /// `row | column | dense | row dense | column dense`.
@@ -46,9 +42,7 @@ pub(crate) fn parse_grid_auto_flow<'i>(input: &mut Parser<'i>) -> Result<GridAut
             _ => return Err(()),
         }
     };
-    let dense = input
-        .try_parse(|i| i.expect_ident_matching("dense"))
-        .is_ok();
+    let dense = input.try_parse(|i| i.expect_ident_matching("dense")).is_ok();
     Ok(match (column, dense) {
         (false, false) => GridAutoFlow::Row,
         (false, true) => GridAutoFlow::RowDense,
@@ -181,10 +175,7 @@ pub(crate) fn parse_content<'i>(input: &mut Parser<'i>) -> Result<GeneratedConte
     if let Ok(text) = input.try_parse(|i| i.expect_string().map(|text| text.as_ref().to_owned())) {
         return Ok(GeneratedContent::Text(text));
     }
-    if input
-        .try_parse(|i| i.expect_function_matching("attr"))
-        .is_ok()
-    {
+    if input.try_parse(|i| i.expect_function_matching("attr")).is_ok() {
         let name = input
             .parse_nested_block(|inner| {
                 inner
@@ -202,15 +193,9 @@ pub(crate) fn parse_content<'i>(input: &mut Parser<'i>) -> Result<GeneratedConte
 }
 
 pub(crate) fn parse_background_size<'i>(input: &mut Parser<'i>) -> Result<BackgroundSize, ()> {
-    let size = if input
-        .try_parse(|i| i.expect_ident_matching("cover"))
-        .is_ok()
-    {
+    let size = if input.try_parse(|i| i.expect_ident_matching("cover")).is_ok() {
         BackgroundSize::Cover
-    } else if input
-        .try_parse(|i| i.expect_ident_matching("contain"))
-        .is_ok()
-    {
+    } else if input.try_parse(|i| i.expect_ident_matching("contain")).is_ok() {
         BackgroundSize::Contain
     } else {
         let width = parse_background_size_value(input)?;
@@ -253,13 +238,9 @@ impl BackgroundPositionToken {
     }
 }
 
-pub(crate) fn parse_background_position<'i>(
-    input: &mut Parser<'i>,
-) -> Result<BackgroundPosition, ()> {
+pub(crate) fn parse_background_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPosition, ()> {
     let position = parse_position(input)?;
-    background_value_complete(input)
-        .then_some(position)
-        .ok_or(())
+    background_value_complete(input).then_some(position).ok_or(())
 }
 
 /// `<position>`: the same grammar `background-position` is, read as one value
@@ -285,11 +266,8 @@ pub(crate) fn parse_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPos
     }
 }
 
-fn parse_background_position_token<'i>(
-    input: &mut Parser<'i>,
-) -> Result<BackgroundPositionToken, ()> {
-    if let Ok(ident) = input.try_parse(|i| i.expect_ident().map(|value| value.as_ref().to_owned()))
-    {
+fn parse_background_position_token<'i>(input: &mut Parser<'i>) -> Result<BackgroundPositionToken, ()> {
+    if let Ok(ident) = input.try_parse(|i| i.expect_ident().map(|value| value.as_ref().to_owned())) {
         return match ident.as_str() {
             "left" => Ok(BackgroundPositionToken::Left),
             "right" => Ok(BackgroundPositionToken::Right),
@@ -312,12 +290,8 @@ fn positioned_axis(value: LengthPercentage) -> BackgroundPositionAxis {
 
 fn horizontal_keyword(token: BackgroundPositionToken) -> Option<BackgroundPositionAxis> {
     match token {
-        BackgroundPositionToken::Left => Some(BackgroundPositionAxis::Offset(
-            LengthPercentage::Percent(0.0),
-        )),
-        BackgroundPositionToken::Right => Some(BackgroundPositionAxis::Offset(
-            LengthPercentage::Percent(100.0),
-        )),
+        BackgroundPositionToken::Left => Some(BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0))),
+        BackgroundPositionToken::Right => Some(BackgroundPositionAxis::Offset(LengthPercentage::Percent(100.0))),
         BackgroundPositionToken::Center => Some(centered_axis()),
         _ => None,
     }
@@ -325,12 +299,8 @@ fn horizontal_keyword(token: BackgroundPositionToken) -> Option<BackgroundPositi
 
 fn vertical_keyword(token: BackgroundPositionToken) -> Option<BackgroundPositionAxis> {
     match token {
-        BackgroundPositionToken::Top => Some(BackgroundPositionAxis::Offset(
-            LengthPercentage::Percent(0.0),
-        )),
-        BackgroundPositionToken::Bottom => Some(BackgroundPositionAxis::Offset(
-            LengthPercentage::Percent(100.0),
-        )),
+        BackgroundPositionToken::Top => Some(BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0))),
+        BackgroundPositionToken::Bottom => Some(BackgroundPositionAxis::Offset(LengthPercentage::Percent(100.0))),
         BackgroundPositionToken::Center => Some(centered_axis()),
         _ => None,
     }
@@ -347,10 +317,7 @@ fn parse_one_background_position(token: BackgroundPositionToken) -> Result<Backg
         BackgroundPositionToken::Value(value) => positioned_axis(value),
         _ => horizontal_keyword(token).ok_or(())?,
     };
-    Ok(BackgroundPosition {
-        x,
-        y: centered_axis(),
-    })
+    Ok(BackgroundPosition { x, y: centered_axis() })
 }
 
 fn parse_two_background_positions(
@@ -380,9 +347,7 @@ fn parse_two_background_positions(
     Ok(BackgroundPosition { x, y })
 }
 
-fn parse_edge_offset_background_position(
-    tokens: &[BackgroundPositionToken],
-) -> Result<BackgroundPosition, ()> {
+fn parse_edge_offset_background_position(tokens: &[BackgroundPositionToken]) -> Result<BackgroundPosition, ()> {
     let mut x = None;
     let mut y = None;
     let mut index = 0;
@@ -397,19 +362,11 @@ fn parse_edge_offset_background_position(
                 _ => LengthPercentage::Px(0.0),
             };
             let axis = match token {
-                BackgroundPositionToken::Left | BackgroundPositionToken::Top => {
-                    BackgroundPositionAxis::Start(offset)
-                }
-                BackgroundPositionToken::Right | BackgroundPositionToken::Bottom => {
-                    BackgroundPositionAxis::End(offset)
-                }
+                BackgroundPositionToken::Left | BackgroundPositionToken::Top => BackgroundPositionAxis::Start(offset),
+                BackgroundPositionToken::Right | BackgroundPositionToken::Bottom => BackgroundPositionAxis::End(offset),
                 _ => unreachable!(),
             };
-            let slot = if token.is_horizontal_edge() {
-                &mut x
-            } else {
-                &mut y
-            };
+            let slot = if token.is_horizontal_edge() { &mut x } else { &mut y };
             if slot.replace(axis).is_some() {
                 return Err(());
             }
@@ -436,18 +393,12 @@ fn parse_edge_offset_background_position(
 }
 
 pub(crate) fn parse_background_repeat<'i>(input: &mut Parser<'i>) -> Result<BackgroundRepeat, ()> {
-    let repeat = if input
-        .try_parse(|i| i.expect_ident_matching("repeat-x"))
-        .is_ok()
-    {
+    let repeat = if input.try_parse(|i| i.expect_ident_matching("repeat-x")).is_ok() {
         BackgroundRepeat {
             x: BackgroundRepeatStyle::Repeat,
             y: BackgroundRepeatStyle::NoRepeat,
         }
-    } else if input
-        .try_parse(|i| i.expect_ident_matching("repeat-y"))
-        .is_ok()
-    {
+    } else if input.try_parse(|i| i.expect_ident_matching("repeat-y")).is_ok() {
         BackgroundRepeat {
             x: BackgroundRepeatStyle::NoRepeat,
             y: BackgroundRepeatStyle::Repeat,
@@ -476,8 +427,7 @@ fn background_value_complete<'i>(input: &mut Parser<'i>) -> bool {
         return true;
     }
     let state = input.state();
-    let only_important =
-        input.try_parse(cssparser::parse_important).is_ok() && input.is_exhausted();
+    let only_important = input.try_parse(cssparser::parse_important).is_ok() && input.is_exhausted();
     input.reset(&state);
     only_important
 }
@@ -498,9 +448,7 @@ pub(crate) fn parse_box_shadow<'i>(input: &mut Parser<'i>) -> Result<Vec<BoxShad
 }
 
 pub(crate) fn parse_single_box_shadow<'i>(input: &mut Parser<'i>) -> Result<BoxShadow, ()> {
-    let inset = input
-        .try_parse(|i| i.expect_ident_matching("inset"))
-        .is_ok();
+    let inset = input.try_parse(|i| i.expect_ident_matching("inset")).is_ok();
 
     let offset_x = parse_px_value(input)?;
     let offset_y = parse_px_value(input)?;
@@ -521,9 +469,7 @@ pub(crate) fn parse_single_box_shadow<'i>(input: &mut Parser<'i>) -> Result<BoxS
 pub(crate) fn parse_px_value<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     let token = input.next().map_err(|_| ())?;
     match *token {
-        Token::Dimension {
-            value, ref unit, ..
-        } if unit.eq_ignore_ascii_case("px") => Ok(value),
+        Token::Dimension { value, ref unit, .. } if unit.eq_ignore_ascii_case("px") => Ok(value),
         Token::Number { value: 0.0, .. } => Ok(0.0),
         _ => Err(()),
     }

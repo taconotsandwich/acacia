@@ -4,9 +4,7 @@ use acacia_api_desc as desc;
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_ecs::World;
 
-use super::equivalence::{
-    assert_registrations_equivalent, descriptor_id_report, descriptor_report, value_report,
-};
+use super::equivalence::{assert_registrations_equivalent, descriptor_id_report, descriptor_report, value_report};
 use super::{DescriptorField, NodeComponent};
 use crate::error::NodeError;
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
@@ -57,12 +55,10 @@ impl DerivedProbe {
 /// harness has a hand-written side to compare against.
 fn hand_written_registration() -> NodeComponentDescriptor {
     let deserialize_fn: crate::registry::DeserializeFn = Arc::new(|world, entity, value| {
-        let table = value
-            .as_table()
-            .ok_or_else(|| NodeError::ComponentDeserialize {
-                component: "DerivedProbe".to_string(),
-                message: "expected value table".to_string(),
-            })?;
+        let table = value.as_table().ok_or_else(|| NodeError::ComponentDeserialize {
+            component: "DerivedProbe".to_string(),
+            message: "expected value table".to_string(),
+        })?;
         let clip = match table.get("Clip") {
             Some(value) => AssetId::decode_field("DerivedProbe", "Clip", value)?,
             None => AssetId::NIL,
@@ -110,55 +106,35 @@ fn hand_written_registration() -> NodeComponentDescriptor {
         "Clip",
         desc::FieldType::AssetRef { asset_type: None },
     ));
-    component_descriptor.fields.push(desc::field_descriptor!(
-        "Speed",
-        "Speed",
-        desc::FieldType::F32,
-    ));
-    component_descriptor.fields.push(desc::field_descriptor!(
-        "SortLayer",
-        "Sort Layer",
-        desc::FieldType::U32,
-    ));
+    component_descriptor
+        .fields
+        .push(desc::field_descriptor!("Speed", "Speed", desc::FieldType::F32,));
+    component_descriptor
+        .fields
+        .push(desc::field_descriptor!("SortLayer", "Sort Layer", desc::FieldType::U32,));
     let mask_field = {
         let mut mask_field = desc::field_descriptor!("Mask", "Layer Mask", desc::FieldType::U32);
-        mask_field
-            .attributes
-            .push(desc::FieldAttribute::marker("Flags"));
+        mask_field.attributes.push(desc::FieldAttribute::marker("Flags"));
         mask_field
     };
     component_descriptor.fields.push(mask_field);
-    component_descriptor.fields.push(desc::field_descriptor!(
-        "Label",
-        "Label",
-        desc::FieldType::String,
-    ));
+    component_descriptor
+        .fields
+        .push(desc::field_descriptor!("Label", "Label", desc::FieldType::String,));
 
     let serialize_fn: crate::registry::SerializeFn = Arc::new(|world, entity| {
         let Some(probe) = world.get_component::<DerivedProbe>(entity) else {
             return Ok(None);
         };
         let mut table = acacia_binary::Table::new();
-        table.insert(
-            "Clip".to_string(),
-            acacia_binary::Value::String(probe.clip.to_string()),
-        );
-        table.insert(
-            "Speed".to_string(),
-            acacia_binary::Value::Float(probe.speed as f64),
-        );
+        table.insert("Clip".to_string(), acacia_binary::Value::String(probe.clip.to_string()));
+        table.insert("Speed".to_string(), acacia_binary::Value::Float(probe.speed as f64));
         table.insert(
             "SortLayer".to_string(),
             acacia_binary::Value::Integer(probe.sort_layer as i64),
         );
-        table.insert(
-            "Mask".to_string(),
-            acacia_binary::Value::Integer(probe.mask as i64),
-        );
-        table.insert(
-            "Label".to_string(),
-            acacia_binary::Value::String(probe.label.clone()),
-        );
+        table.insert("Mask".to_string(), acacia_binary::Value::Integer(probe.mask as i64));
+        table.insert("Label".to_string(), acacia_binary::Value::String(probe.label.clone()));
         Ok(Some(acacia_binary::Value::Table(table)))
     });
     let default_fn: crate::registry::DefaultFn = Arc::new(|| {
@@ -170,10 +146,7 @@ fn hand_written_registration() -> NodeComponentDescriptor {
         table.insert("Speed".to_string(), acacia_binary::Value::Float(1.0));
         table.insert("SortLayer".to_string(), acacia_binary::Value::Integer(0));
         table.insert("Mask".to_string(), acacia_binary::Value::Integer(0));
-        table.insert(
-            "Label".to_string(),
-            acacia_binary::Value::String("probe".to_string()),
-        );
+        table.insert("Label".to_string(), acacia_binary::Value::String("probe".to_string()));
         Ok(acacia_binary::Value::Table(table))
     });
 
@@ -229,9 +202,7 @@ fn derived_descriptor_ids_are_seeded_by_the_descriptor_key() {
 fn descriptor_id_report_names_the_key_and_every_field_path_id() {
     let mut descriptor = DerivedProbe::component_descriptor();
     let nested = descriptor.fields[1].clone();
-    descriptor.fields[0].ty = desc::FieldType::Table {
-        fields: vec![nested],
-    };
+    descriptor.fields[0].ty = desc::FieldType::Table { fields: vec![nested] };
     descriptor.fields.truncate(1);
     let key = desc::DescriptorKey::new(KEY).unwrap();
 
@@ -249,11 +220,7 @@ fn descriptor_id_report_names_the_key_and_every_field_path_id() {
 #[test]
 fn skipped_fields_are_absent_from_the_schema_and_both_codecs() {
     let descriptor = DerivedProbe::component_descriptor();
-    let names: Vec<&str> = descriptor
-        .fields
-        .iter()
-        .map(|field| field.name.as_str())
-        .collect();
+    let names: Vec<&str> = descriptor.fields.iter().map(|field| field.name.as_str()).collect();
     assert_eq!(names, ["Clip", "Speed", "SortLayer", "Mask", "Label"]);
 
     let encoded = DerivedProbe::sample(AssetId::new()).encode_component();
@@ -352,19 +319,12 @@ fn typed_asset_references_keep_their_asset_kind_and_round_trip_ids() {
     );
     let id = AssetId::new();
     let reference = AssetRef::<ProbeAsset>::new(id);
-    let decoded =
-        AssetRef::<ProbeAsset>::decode_field("Probe", "Asset", &reference.encode_field()).unwrap();
+    let decoded = AssetRef::<ProbeAsset>::decode_field("Probe", "Asset", &reference.encode_field()).unwrap();
     assert_eq!(decoded.id(), id);
-    let cleared = AssetRef::<ProbeAsset>::decode_field(
-        "Probe",
-        "Asset",
-        &acacia_binary::Value::String(String::new()),
-    )
-    .unwrap();
+    let cleared =
+        AssetRef::<ProbeAsset>::decode_field("Probe", "Asset", &acacia_binary::Value::String(String::new())).unwrap();
     assert!(cleared.is_nil());
-    let zero =
-        AssetRef::<ProbeAsset>::decode_field("Probe", "Asset", &acacia_binary::Value::Integer(0))
-            .unwrap();
+    let zero = AssetRef::<ProbeAsset>::decode_field("Probe", "Asset", &acacia_binary::Value::Integer(0)).unwrap();
     assert!(zero.is_nil());
 }
 
@@ -384,19 +344,14 @@ fn empty_asset_fields_read_as_no_asset() {
 
     let mut table = acacia_binary::Table::new();
     table.insert("Clip".to_string(), empty);
-    let decoded = DerivedProbe::decode_component(&acacia_binary::Value::Table(table))
-        .expect("an empty clip decodes");
+    let decoded = DerivedProbe::decode_component(&acacia_binary::Value::Table(table)).expect("an empty clip decodes");
     assert_eq!(decoded.clip, AssetId::NIL);
 }
 
 #[test]
 fn asset_handle_fields_reject_values_that_are_not_asset_ids() {
-    let error = acacia_loader::Handle::<ProbeAsset>::decode_field(
-        "Probe",
-        "Mesh",
-        &acacia_binary::Value::Integer(1),
-    )
-    .unwrap_err();
+    let error = acacia_loader::Handle::<ProbeAsset>::decode_field("Probe", "Mesh", &acacia_binary::Value::Integer(1))
+        .unwrap_err();
     assert_eq!(
         error.to_string(),
         "component deserialization error: Probe: field 'Mesh' must be an asset id string"
@@ -409,9 +364,9 @@ fn asset_handle_fields_reject_values_that_are_not_asset_ids() {
     )
     .unwrap_err();
     assert!(
-        error.to_string().starts_with(
-            "component deserialization error: Probe: field 'Mesh' must be a valid asset id: "
-        ),
+        error
+            .to_string()
+            .starts_with("component deserialization error: Probe: field 'Mesh' must be a valid asset id: "),
         "unexpected diagnostic: {error}"
     );
 }

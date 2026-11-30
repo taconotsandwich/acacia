@@ -10,9 +10,7 @@ use acacia_render::camera::{CurrentRenderCamera, CurrentRenderView};
 use acacia_render::feature::{PipelineSlot, RenderingPath};
 use acacia_render::motion::MOTION;
 use acacia_render::reactive::REACTIVE;
-use acacia_render::{
-    CurrentViewHistory, RenderFeature, RenderGraph, RenderTargetSettings, ResourceSizing,
-};
+use acacia_render::{CurrentViewHistory, RenderFeature, RenderGraph, RenderTargetSettings, ResourceSizing};
 use acacia_render3d::{Camera3D, CameraEffects};
 use glam::Vec2;
 
@@ -122,9 +120,7 @@ pub(crate) fn current_params(
     let config = config_in_view(world, &camera, config)?;
     let history = world.get_resource::<CurrentViewHistory>()?;
     let view = world.get_resource::<CurrentRenderView>()?;
-    let convergence = history
-        .state()
-        .get_or_default::<acacia_render::RenderConvergence>();
+    let convergence = history.state().get_or_default::<acacia_render::RenderConvergence>();
     if convergence.stable_frames() == 0 {
         convergence.request_frames(1);
     }
@@ -155,20 +151,13 @@ pub(crate) fn current_params(
     })
 }
 
-fn config_in_view(
-    world: &World,
-    camera: &Camera3D,
-    config: MotionBlurConfig,
-) -> Option<MotionBlurConfig> {
+fn config_in_view(world: &World, camera: &Camera3D, config: MotionBlurConfig) -> Option<MotionBlurConfig> {
     if !crate::camera_effect_availability::available_in_view(world) {
         return None;
     }
     crate::zone::in_view(
         world,
-        crate::MotionBlurOverride::inherit(
-            camera.effects.contains(CameraEffects::MOTION_BLUR),
-            config,
-        ),
+        crate::MotionBlurOverride::inherit(camera.effects.contains(CameraEffects::MOTION_BLUR), config),
     )
     .applied_to(config)
 }
@@ -217,10 +206,7 @@ impl RenderFeature for MotionBlurFeature {
         false
     }
     fn requires(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color("hdr".into()),
-            PipelineSlot::Depth(DEPTH.into()),
-        ]
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth(DEPTH.into())]
     }
 
     fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
@@ -243,15 +229,8 @@ impl RenderFeature for MotionBlurFeature {
             .ok_or_else(|| "motion blur: baked shader package is missing".to_owned())?;
         let hdr_format = hdr_format(world);
         for (kind, cell) in PASSES.into_iter().zip(&self.pipelines) {
-            motion_pipeline(
-                cell,
-                &gpu,
-                &package,
-                kind,
-                kind.target_format(hdr_format),
-                1,
-            )
-            .map_err(|error| error.to_string())?;
+            motion_pipeline(cell, &gpu, &package, kind, kind.target_format(hdr_format), 1)
+                .map_err(|error| error.to_string())?;
         }
         Ok(())
     }
@@ -266,14 +245,7 @@ impl RenderFeature for MotionBlurFeature {
         let package = crate::shader_package::fixed(world, "motion_blur").map(Arc::new);
         let hdr_format = hdr_format(world);
         for (kind, cell) in PASSES.into_iter().zip(&self.pipelines) {
-            add_pass(
-                graph,
-                kind,
-                params,
-                hdr_format,
-                Arc::clone(cell),
-                package.clone(),
-            );
+            add_pass(graph, kind, params, hdr_format, Arc::clone(cell), package.clone());
         }
     }
 }
@@ -341,18 +313,11 @@ fn add_pass(
             ) else {
                 return;
             };
-            let Ok(pipeline) = motion_pipeline(
-                &cache,
-                resources.gpu,
-                package,
-                kind,
-                target_format,
-                sample_count,
-            ) else {
+            let Ok(pipeline) = motion_pipeline(&cache, resources.gpu, package, kind, target_format, sample_count)
+            else {
                 return;
             };
-            let Some(group) = gpu::bind_group(resources, &pipeline.layout, kind, &scene, &params)
-            else {
+            let Some(group) = gpu::bind_group(resources, &pipeline.layout, kind, &scene, &params) else {
                 return;
             };
             let pass = context.pass();

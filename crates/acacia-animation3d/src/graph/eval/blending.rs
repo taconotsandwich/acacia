@@ -169,11 +169,7 @@ pub(super) fn synced_follower_cursor(
     cursor
 }
 
-pub(super) fn blend_root_motion(
-    a: RootMotionDelta,
-    b: RootMotionDelta,
-    alpha: f32,
-) -> RootMotionDelta {
+pub(super) fn blend_root_motion(a: RootMotionDelta, b: RootMotionDelta, alpha: f32) -> RootMotionDelta {
     let alpha = alpha.clamp(0.0, 1.0);
     RootMotionDelta {
         translation: a.translation.lerp(b.translation, alpha),
@@ -225,11 +221,7 @@ pub(super) fn get_slot_root_motion(slot_deltas: &[RootMotionDelta], slot: u8) ->
     slot_deltas.get(slot as usize).copied().unwrap_or_default()
 }
 
-pub(super) fn set_slot_root_motion(
-    slot_deltas: &mut Vec<RootMotionDelta>,
-    slot: u8,
-    delta: RootMotionDelta,
-) {
+pub(super) fn set_slot_root_motion(slot_deltas: &mut Vec<RootMotionDelta>, slot: u8, delta: RootMotionDelta) {
     let index = slot as usize;
     if slot_deltas.len() <= index {
         slot_deltas.resize(index + 1, RootMotionDelta::default());
@@ -237,10 +229,7 @@ pub(super) fn set_slot_root_motion(
     slot_deltas[index] = delta;
 }
 
-pub(super) fn get_slot_sampled_clips(
-    slot_samples: &[Vec<SampledClipRange>],
-    slot: u8,
-) -> Vec<SampledClipRange> {
+pub(super) fn get_slot_sampled_clips(slot_samples: &[Vec<SampledClipRange>], slot: u8) -> Vec<SampledClipRange> {
     slot_samples.get(slot as usize).cloned().unwrap_or_default()
 }
 
@@ -256,19 +245,12 @@ pub(super) fn set_slot_sampled_clips(
     slot_samples[index] = samples;
 }
 
-pub(super) fn copy_slot_sampled_clips(
-    slot_samples: &mut Vec<Vec<SampledClipRange>>,
-    source: u8,
-    out: u8,
-) {
+pub(super) fn copy_slot_sampled_clips(slot_samples: &mut Vec<Vec<SampledClipRange>>, source: u8, out: u8) {
     let samples = get_slot_sampled_clips(slot_samples, source);
     set_slot_sampled_clips(slot_samples, out, samples);
 }
 
-pub(super) fn scale_sampled_clips(
-    ranges: &[SampledClipRange],
-    weight: f32,
-) -> Vec<SampledClipRange> {
+pub(super) fn scale_sampled_clips(ranges: &[SampledClipRange], weight: f32) -> Vec<SampledClipRange> {
     if !weight.is_finite() || weight.abs() <= f32::EPSILON {
         return Vec::new();
     }
@@ -299,11 +281,7 @@ pub(super) fn combine_weighted_sampled_clips(
                 }
             })
             .sum();
-        if total > 0.0 && total.is_finite() {
-            total
-        } else {
-            1.0
-        }
+        if total > 0.0 && total.is_finite() { total } else { 1.0 }
     } else {
         1.0
     };

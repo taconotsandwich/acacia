@@ -68,14 +68,8 @@ fn authored_draw_preparation_keeps_ordered_passes_in_each_render_phase() {
 
     assert_eq!(draw_lists.authored_opaque.len(), 1);
     assert_eq!(draw_lists.authored_transparent.len(), 1);
-    assert!(Arc::ptr_eq(
-        &draw_lists.authored_opaque[0].pipelines,
-        &opaque
-    ));
-    assert!(Arc::ptr_eq(
-        &draw_lists.authored_transparent[0].pipelines,
-        &transparent
-    ));
+    assert!(Arc::ptr_eq(&draw_lists.authored_opaque[0].pipelines, &opaque));
+    assert!(Arc::ptr_eq(&draw_lists.authored_transparent[0].pipelines, &transparent));
     assert_eq!(
         draw_lists.authored_transparent[0].sort_key,
         SortKey::encode_transparent(2, 3, 4.0, 17)
@@ -395,9 +389,7 @@ fn partial_camera_viewport_does_not_cover_whole_target() {
     }
     .pixel_rect(1920, 1080);
 
-    assert!(!acacia_render::driver::viewport_covers_target(
-        viewport, 1920, 1080
-    ));
+    assert!(!acacia_render::driver::viewport_covers_target(viewport, 1920, 1080));
     assert!(acacia_render::driver::viewport_covers_target(
         CameraViewport::FULL.pixel_rect(1920, 1080),
         1920,
@@ -414,11 +406,8 @@ fn camera_uniforms_computation() {
         scale: Vec3::ONE,
     };
 
-    let pre_exposure = camera
-        .exposure
-        .exposure_multiplier_at(camera.exposure.ev100);
-    let view =
-        acacia_render3d::current_render_view_from_camera3d(Entity::new(1, 0), &camera, &transform);
+    let pre_exposure = camera.exposure.exposure_multiplier_at(camera.exposure.ev100);
+    let view = acacia_render3d::current_render_view_from_camera3d(Entity::new(1, 0), &camera, &transform);
     let uniforms = camera_uniforms(&camera, &transform, pre_exposure, &view, 0);
 
     assert_eq!(uniforms.camera_position, [0.0, 5.0, 10.0]);
@@ -426,8 +415,8 @@ fn camera_uniforms_computation() {
     assert_eq!(uniforms.far, 100.0);
     assert_eq!(uniforms.pre_exposure, pre_exposure);
 
-    let roundtrip = glam::Mat4::from_cols_array_2d(&uniforms.view_proj)
-        * glam::Mat4::from_cols_array_2d(&uniforms.inv_view_proj);
+    let roundtrip =
+        glam::Mat4::from_cols_array_2d(&uniforms.view_proj) * glam::Mat4::from_cols_array_2d(&uniforms.inv_view_proj);
     for i in 0..4 {
         for j in 0..4 {
             let expected = if i == j { 1.0 } else { 0.0 };
@@ -461,18 +450,13 @@ fn camera_uniforms_draw_through_the_jittered_view_and_keep_the_previous_frame() 
 
     let uniforms = camera_uniforms(&camera, &transform, 1.0, &view, 5);
 
-    let near = |actual: &[[f32; 4]; 4], expected: Mat4| {
-        Mat4::from_cols_array_2d(actual).abs_diff_eq(expected, 1e-5)
-    };
+    let near = |actual: &[[f32; 4]; 4], expected: Mat4| Mat4::from_cols_array_2d(actual).abs_diff_eq(expected, 1e-5);
     assert!(near(&uniforms.view_proj, view.view_projection));
     assert!(near(
         &uniforms.proj,
         Mat4::from_translation(jitter.extend(0.0)) * camera.projection_matrix()
     ));
-    assert!(near(
-        &uniforms.inv_view_proj,
-        view.view_projection.inverse()
-    ));
+    assert!(near(&uniforms.inv_view_proj, view.view_projection.inverse()));
     assert!(near(&uniforms.unjittered_view_proj, unjittered));
     assert!(near(&uniforms.prev_view_proj, previous));
     assert_eq!(uniforms.jitter, [0.01, -0.02]);
@@ -533,24 +517,17 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
 
     let multi_lod = MeshFilter3D {
         mesh: loaded_mesh_handle(3),
-        lod_meshes: vec![
-            loaded_mesh_handle(30),
-            loaded_mesh_handle(60),
-            loaded_mesh_handle(90),
-        ],
+        lod_meshes: vec![loaded_mesh_handle(30), loaded_mesh_handle(60), loaded_mesh_handle(90)],
     };
 
     // Forced LOD index picks the matching LOD mesh's index_count.
-    let lod1 = resolve_lod_gpu_mesh(&multi_lod, 1, &mut store, &gpu, &mut buffers)
-        .expect("LOD 1 mesh resolves");
+    let lod1 = resolve_lod_gpu_mesh(&multi_lod, 1, &mut store, &gpu, &mut buffers).expect("LOD 1 mesh resolves");
     assert_eq!(lod1.index_count, 60, "LOD 1 mesh selected by index");
-    let lod2 = resolve_lod_gpu_mesh(&multi_lod, 2, &mut store, &gpu, &mut buffers)
-        .expect("LOD 2 mesh resolves");
+    let lod2 = resolve_lod_gpu_mesh(&multi_lod, 2, &mut store, &gpu, &mut buffers).expect("LOD 2 mesh resolves");
     assert_eq!(lod2.index_count, 90, "LOD 2 mesh selected by index");
 
     // LOD 0 maps to the first LOD slot (highest detail), not the primary.
-    let lod0 = resolve_lod_gpu_mesh(&multi_lod, 0, &mut store, &gpu, &mut buffers)
-        .expect("LOD 0 mesh resolves");
+    let lod0 = resolve_lod_gpu_mesh(&multi_lod, 0, &mut store, &gpu, &mut buffers).expect("LOD 0 mesh resolves");
     assert_eq!(lod0.index_count, 30, "LOD 0 maps to lod_meshes[0]");
 
     // Out-of-range index falls back to the primary mesh.
@@ -563,12 +540,9 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
         mesh: loaded_mesh_handle(12),
         lod_meshes: Vec::new(),
     };
-    let primary = resolve_lod_gpu_mesh(&no_lod, 3, &mut store, &gpu, &mut buffers)
-        .expect("no-LOD entity resolves primary mesh");
-    assert_eq!(
-        primary.index_count, 12,
-        "empty lod_meshes uses primary mesh"
-    );
+    let primary =
+        resolve_lod_gpu_mesh(&no_lod, 3, &mut store, &gpu, &mut buffers).expect("no-LOD entity resolves primary mesh");
+    assert_eq!(primary.index_count, 12, "empty lod_meshes uses primary mesh");
 
     // Selected LOD asset not yet loaded -> primary mesh fallback (no pop).
     let loading: Handle<Mesh> = Handle::new(AssetId::new());
@@ -626,10 +600,7 @@ fn camera_collection_skips_disabled_renderers() {
     world.set_component_enabled::<BillboardRenderer>(disabled_billboard, false);
 
     // A disabled skin leaves the mesh to draw unskinned.
-    assert_eq!(
-        active_entities::<MeshRows>(&world),
-        vec![mesh, disabled_skin]
-    );
+    assert_eq!(active_entities::<MeshRows>(&world), vec![mesh, disabled_skin]);
     assert_eq!(active_entities::<SkinnedMeshRows>(&world), vec![skinned]);
     assert_eq!(active_entities::<BillboardRows>(&world), vec![billboard]);
 }

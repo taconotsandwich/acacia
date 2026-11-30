@@ -144,13 +144,7 @@ impl Anchors {
     fn next(&mut self, kind: &str, name: &str) -> String {
         let name: String = name
             .chars()
-            .map(|c| {
-                if c.is_ascii_alphanumeric() || c == '_' {
-                    c
-                } else {
-                    '-'
-                }
-            })
+            .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '-' })
             .collect();
         let anchor = format!("{kind}.{name}");
         let count = self.0.entry(anchor.clone()).or_default();
@@ -175,10 +169,7 @@ pub(super) fn docs(args: Vec<String>) -> Result<(), String> {
     entries.extend(ui::entries()?);
     let site = root.join("docs");
     pages::write_site(&site.join("src"), entries)?;
-    run(
-        Command::new("mdbook").arg("build").arg(&site),
-        "mdbook build",
-    )
+    run(Command::new("mdbook").arg("build").arg(&site), "mdbook build")
 }
 
 /// What `mdbook --version` printed, or why it could not run.
@@ -199,9 +190,7 @@ fn check_mdbook(pin: &str, found: &str) -> Result<(), String> {
 }
 
 fn run(command: &mut Command, what: &str) -> Result<(), String> {
-    let status = command
-        .status()
-        .map_err(|error| format!("{what}: {error}"))?;
+    let status = command.status().map_err(|error| format!("{what}: {error}"))?;
     if status.success() {
         Ok(())
     } else {

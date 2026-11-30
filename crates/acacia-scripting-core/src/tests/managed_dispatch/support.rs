@@ -4,10 +4,10 @@ use acacia_ecs::World;
 
 use super::super::*;
 use crate::script_packet::{
-    DispatchCollisionEntry, DispatchContactPoint2D, DispatchContactPoint3D, DispatchControlRecord,
-    DispatchPhaseEntry, DispatchPhaseRecord, DispatchTriggerEntry, Opcode, PACKET_FLAG_FATAL,
-    PACKET_FLAG_RESPONSE, PHASE_ENTRY_FLAG_INVOKE, PacketHeader, PacketStatus, PacketView,
-    RetirementIdentity, ScriptDispatchControl, ScriptStorageEpoch,
+    DispatchCollisionEntry, DispatchContactPoint2D, DispatchContactPoint3D, DispatchControlRecord, DispatchPhaseEntry,
+    DispatchPhaseRecord, DispatchTriggerEntry, Opcode, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE,
+    PHASE_ENTRY_FLAG_INVOKE, PacketHeader, PacketStatus, PacketView, RetirementIdentity, ScriptDispatchControl,
+    ScriptStorageEpoch,
 };
 
 #[derive(Default)]
@@ -46,20 +46,12 @@ pub(super) unsafe extern "C" fn mock_dispatch(packet_ptr: *mut u8, packet_len: u
                 .records::<DispatchPhaseRecord>(header.records_offset, header.record_count, "phase")
                 .expect("phase record")[0];
             let entries = view
-                .records::<DispatchPhaseEntry>(
-                    phase.entries_offset,
-                    phase.entry_count,
-                    "phase entries",
-                )
+                .records::<DispatchPhaseEntry>(phase.entries_offset, phase.entry_count, "phase entries")
                 .expect("phase entries");
             CAPTURE.with(|capture| capture.borrow_mut().phases.push((phase, entries)));
         } else if header.opcode == Opcode::DispatchControl {
             let controls = view
-                .records::<DispatchControlRecord>(
-                    header.records_offset,
-                    header.record_count,
-                    "controls",
-                )
+                .records::<DispatchControlRecord>(header.records_offset, header.record_count, "controls")
                 .expect("control records");
             capture_control_payloads(&view, &controls);
             CAPTURE.with(|capture| capture.borrow_mut().controls.push(controls));
@@ -118,11 +110,7 @@ fn capture_control_payloads(view: &PacketView<'_>, controls: &[DispatchControlRe
                     )
                     .unwrap()[0];
                 let arguments = view
-                    .byte_range(
-                        entry.arguments_offset,
-                        entry.arguments_length,
-                        "method arguments",
-                    )
+                    .byte_range(entry.arguments_offset, entry.arguments_length, "method arguments")
                     .unwrap()
                     .to_vec();
                 CAPTURE.with(|capture| capture.borrow_mut().methods.push((entry, arguments)));
@@ -175,26 +163,15 @@ fn capture_control_payloads(view: &PacketView<'_>, controls: &[DispatchControlRe
             }
             ScriptDispatchControl::Trigger3D | ScriptDispatchControl::Trigger2D => {
                 let entries = view
-                    .records::<DispatchTriggerEntry>(
-                        control.entries_offset,
-                        control.entry_count,
-                        "trigger entries",
-                    )
+                    .records::<DispatchTriggerEntry>(control.entries_offset, control.entry_count, "trigger entries")
                     .expect("trigger entries");
                 CAPTURE.with(|capture| {
-                    capture
-                        .borrow_mut()
-                        .triggers
-                        .push((control.control, entries));
+                    capture.borrow_mut().triggers.push((control.control, entries));
                 });
             }
             ScriptDispatchControl::RetireReferences => {
                 let entries = view
-                    .records::<RetirementIdentity>(
-                        control.entries_offset,
-                        control.entry_count,
-                        "retirement entries",
-                    )
+                    .records::<RetirementIdentity>(control.entries_offset, control.entry_count, "retirement entries")
                     .expect("retirement entries");
                 CAPTURE.with(|capture| {
                     capture
@@ -257,10 +234,7 @@ pub(super) fn world() -> World {
     world.insert_resource(ScriptStorageEpoch::default());
     world.insert_resource(ManagedDispatchState::default());
     world.insert_resource(ManagedDispatchTransactionCleanup::new(|world, serial| {
-        assert_eq!(
-            world.resource::<ActiveManagedDispatchSerial>().get(),
-            serial
-        );
+        assert_eq!(world.resource::<ActiveManagedDispatchSerial>().get(), serial);
         CLEANED_SERIAL.with(|cleaned| cleaned.set(serial));
     }));
     world

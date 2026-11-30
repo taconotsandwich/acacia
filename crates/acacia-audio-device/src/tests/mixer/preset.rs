@@ -9,14 +9,12 @@ use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_audio_mixer_control::control::EffectLoadState;
 
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
-use acacia_audio_core::{
-    AudioError, BusId, RenderLimits, channels::SpeakerLayout, clip::AudioClip,
-};
+use acacia_audio_core::{AudioError, BusId, RenderLimits, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::Modulator,
-    voice::modulation::ModulatorSource, voice::preset::AudioPreset, voice::routing::VoiceSend,
+    voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
+    voice::preset::AudioPreset, voice::routing::VoiceSend,
 };
 
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -51,16 +49,8 @@ impl Harness {
         let dry = mixer.find_bus("dry").unwrap();
         let wet = mixer.find_bus("wet").unwrap();
         let mut engine = MixerEngine::new_from_config(&config);
-        engine
-            .prepare_render(RenderLimits::new(64, 1), 48_000)
-            .unwrap();
-        let clip = AudioClip::buffered(
-            std::sync::Arc::from([1.0; 64]),
-            48_000,
-            1,
-            64,
-            64.0 / 48_000.0,
-        );
+        engine.prepare_render(RenderLimits::new(64, 1), 48_000).unwrap();
+        let clip = AudioClip::buffered(std::sync::Arc::from([1.0; 64]), 48_000, 1, 64, 64.0 / 48_000.0);
         audio
             .play(
                 &clip,
@@ -110,9 +100,7 @@ impl Harness {
 
 fn close(signal: &[f32], expected: f32) {
     assert!(
-        signal
-            .iter()
-            .all(|sample| (*sample - expected).abs() < 1e-5),
+        signal.iter().all(|sample| (*sample - expected).abs() < 1e-5),
         "{signal:?} != {expected}"
     );
 }
@@ -140,9 +128,7 @@ fn bus_preset_installs_effects_modulators_and_sends_in_one_allocation_free_comma
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     close(&output, 0.3125);
-    h.mixer
-        .apply_preset(h.dry, &AudioPreset::default())
-        .unwrap();
+    h.mixer.apply_preset(h.dry, &AudioPreset::default()).unwrap();
     assert!(h.mixer.effect(handle).is_none());
     assert!(h.mixer.modulator_handle(h.dry, 0).unwrap().is_none());
     h.drain();
@@ -179,9 +165,7 @@ fn bus_preset_rejections_preserve_handles_routing_and_rendered_audio() {
 #[test]
 fn bus_preset_cannot_replace_audio_with_a_routing_cycle() {
     let mut h = Harness::new(8);
-    h.mixer
-        .set_send(h.wet, h.dry, 0.5, SendTap::PostFader)
-        .unwrap();
+    h.mixer.set_send(h.wet, h.dry, 0.5, SendTap::PostFader).unwrap();
     h.drain();
     assert!(h.mixer.apply_preset(h.dry, &h.gain()).is_err());
     assert!(h.queue.is_empty());
@@ -192,9 +176,7 @@ fn bus_preset_cannot_replace_audio_with_a_routing_cycle() {
 #[test]
 fn bus_presets_preserve_matching_send_automation_and_retire_replaced_targets() {
     let mut h = Harness::new(8);
-    h.mixer
-        .set_send(h.dry, h.wet, 0.25, SendTap::PostFader)
-        .unwrap();
+    h.mixer.set_send(h.dry, h.wet, 0.25, SendTap::PostFader).unwrap();
     let handle = h
         .mixer
         .schedule_automation(
@@ -269,17 +251,9 @@ fn bus_preset_waits_for_every_asset_and_retries_full_queue_without_partial_insta
     h.mixer.apply_preset(h.dry, &room()).unwrap();
     let second = acacia_loader::Handle::new(acacia_core::AssetId::new());
     second.set_loading();
-    h.mixer.update_impulse_responses(|path| {
-        Ok(if path == "first" {
-            impulse(0.5)
-        } else {
-            second.clone()
-        })
-    });
-    assert_eq!(
-        h.mixer.preset_load_state(h.dry),
-        Some(&EffectLoadState::Loading)
-    );
+    h.mixer
+        .update_impulse_responses(|path| Ok(if path == "first" { impulse(0.5) } else { second.clone() }));
+    assert_eq!(h.mixer.preset_load_state(h.dry), Some(&EffectLoadState::Loading));
     assert_eq!(h.mixer.effect_handle(h.dry, 0), Some(old));
     assert!(h.queue.is_empty());
     close(&h.render(), 0.625);
@@ -291,17 +265,12 @@ fn bus_preset_waits_for_every_asset_and_retries_full_queue_without_partial_insta
         1.0 / 48_000.0,
     ));
     h.mixer.set_bus_muted(h.wet, false).unwrap();
-    h.mixer
-        .update_impulse_responses(|_| panic!("assets retained"));
+    h.mixer.update_impulse_responses(|_| panic!("assets retained"));
     assert_eq!(h.mixer.effect_handle(h.dry, 0), Some(old));
     h.drain();
-    h.mixer
-        .update_impulse_responses(|_| panic!("prepared assets retained"));
+    h.mixer.update_impulse_responses(|_| panic!("prepared assets retained"));
     assert_eq!(h.queue.len(), 1);
-    assert_eq!(
-        h.mixer.preset_load_state(h.dry),
-        Some(&EffectLoadState::Ready)
-    );
+    assert_eq!(h.mixer.preset_load_state(h.dry), Some(&EffectLoadState::Ready));
     assert!(h.mixer.effect(old).is_none());
     let command = h.queue.recv().unwrap();
     let operations = measure_memory_operations(|| {

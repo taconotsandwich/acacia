@@ -92,10 +92,7 @@ fn prepared_graph_retains_registered_schema_and_factory_after_unregister() {
     let (mut audio, processors, id, counts) = registered();
     let definition = definition();
     let binary = definition.to_runtime_bytes().unwrap();
-    assert_eq!(
-        SourceGraphDefinition::from_runtime_bytes(&binary).unwrap(),
-        definition
-    );
+    assert_eq!(SourceGraphDefinition::from_runtime_bytes(&binary).unwrap(), definition);
     let layout = definition.validate(Some(&processors)).unwrap();
     let pins = &layout.nodes[1].inputs;
     assert_eq!(
@@ -118,9 +115,7 @@ fn prepared_graph_retains_registered_schema_and_factory_after_unregister() {
     drop(processors.lock().unregister(&mut audio, id).unwrap());
     assert!(definition.validate(Some(&processors)).is_err());
     assert_eq!(counts.released.load(Ordering::Relaxed), 0);
-    let mut renderer =
-        acacia_audio_mixer::graph_runtime::instantiate_source_graph(&program, None, &memory)
-            .unwrap();
+    let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(&program, None, &memory).unwrap();
     let mut output = [0.0; 8];
     let operations = measure_memory_operations(|| {
         for (frame, sample) in output.iter_mut().enumerate() {

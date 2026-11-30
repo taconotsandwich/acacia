@@ -13,8 +13,7 @@ use objc2_foundation::{NSDictionary, NSError, NSString, ns_string};
 
 use super::status::{Notifications, Status};
 
-pub(crate) type RenderHandler =
-    dyn Fn(*mut Bool, *const AudioTimeStamp, u32, *mut AudioBufferList) -> i32;
+pub(crate) type RenderHandler = dyn Fn(*mut Bool, *const AudioTimeStamp, u32, *mut AudioBufferList) -> i32;
 pub(crate) type RenderBlock = Block<RenderHandler>;
 
 use acacia_audio_mixer::backend::phase::load;
@@ -46,11 +45,10 @@ impl Stream {
                 return Err("PHASE requires planar Float32 PCM".into());
             }
             // SAFETY: as above, a read of the immutable format's layout.
-            let layout = unsafe { format.channelLayout() }
-                .ok_or("PHASE channel mixer requires an explicit channel layout")?;
+            let layout =
+                unsafe { format.channelLayout() }.ok_or("PHASE channel mixer requires an explicit channel layout")?;
             let status = Status::new(wake_failure, memory).map_err(|error| error.to_string())?;
-            let notifications =
-                Notifications::new(&status, memory).map_err(|error| error.to_string())?;
+            let notifications = Notifications::new(&status, memory).map_err(|error| error.to_string())?;
             let engine_class = class(c"PHASEEngine")?;
             let mixer_class = class(c"PHASEChannelMixerDefinition")?;
             let event_class = class(c"PHASESoundEvent")?;

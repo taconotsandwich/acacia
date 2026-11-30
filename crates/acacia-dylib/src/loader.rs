@@ -28,18 +28,14 @@ pub(crate) struct ValidatedPlugin {
 /// Loading runs the library's initializers and its entry function, and the result
 /// can run its `load` and `unload`. `load_path` must name a trusted acacia native
 /// plugin whose initializers and those functions are sound to run.
-pub(crate) unsafe fn load_library(
-    load_path: &Path,
-    source_path: &Path,
-) -> Result<ValidatedPlugin, DylibError> {
+pub(crate) unsafe fn load_library(load_path: &Path, source_path: &Path) -> Result<ValidatedPlugin, DylibError> {
     // SAFETY: the caller vouches that `load_path` is a trusted acacia plugin whose initializers
     // are sound to run, which is all `DynamicLibrary::load` asks; the path is only borrowed for
     // the call.
-    let lib =
-        unsafe { DynamicLibrary::load(load_path) }.map_err(|source| DylibError::LoadFailed {
-            path: load_path.to_path_buf(),
-            source,
-        })?;
+    let lib = unsafe { DynamicLibrary::load(load_path) }.map_err(|source| DylibError::LoadFailed {
+        path: load_path.to_path_buf(),
+        source,
+    })?;
 
     let library = library_name(source_path).ok_or_else(|| DylibError::Io {
         path: source_path.to_path_buf(),
@@ -53,13 +49,11 @@ pub(crate) unsafe fn load_library(
     // signature `extern "C" fn() -> *const PluginInfo`, exactly `EntryFn`; the `Symbol` borrows
     // `lib`, which stays alive until this function returns it, and the name ends with the NUL
     // `format!` appended.
-    let entry: libloading::Symbol<EntryFn> = unsafe {
-        lib.symbol(format!("{symbol}\0").as_bytes())
-    }
-    .map_err(|_| DylibError::EntryNotFound {
-        path: source_path.to_path_buf(),
-        symbol,
-    })?;
+    let entry: libloading::Symbol<EntryFn> =
+        unsafe { lib.symbol(format!("{symbol}\0").as_bytes()) }.map_err(|_| DylibError::EntryNotFound {
+            path: source_path.to_path_buf(),
+            symbol,
+        })?;
 
     // SAFETY: `entry` was resolved with its exact signature, takes no arguments, and `lib`
     // keeps its code mapped for the call. The description it returns lives in this library,
@@ -72,13 +66,11 @@ pub(crate) unsafe fn load_library(
         // SAFETY: the symbol is resolved as `*const ()` only to prove it exists; the value is
         // never dereferenced or called, so no type claim about the export is relied on, and
         // `export_symbol` ends with the NUL `format!` appended.
-        let _symbol: libloading::Symbol<*const ()> = unsafe {
-            lib.symbol(export_symbol.as_bytes())
-        }
-        .map_err(|_| DylibError::SymbolNotFound {
-            library: description.meta.name.clone(),
-            symbol: export.clone(),
-        })?;
+        let _symbol: libloading::Symbol<*const ()> =
+            unsafe { lib.symbol(export_symbol.as_bytes()) }.map_err(|_| DylibError::SymbolNotFound {
+                library: description.meta.name.clone(),
+                symbol: export.clone(),
+            })?;
     }
 
     Ok(ValidatedPlugin {

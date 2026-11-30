@@ -1,7 +1,5 @@
 use super::{UiDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
-use crate::{
-    MountedUiInstance, UiBindingValue, UiCollectionRecord, UiSelectionKey, UiSemanticRole,
-};
+use crate::{MountedUiInstance, UiBindingValue, UiCollectionRecord, UiSelectionKey, UiSemanticRole};
 use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
 
 pub const MARKUP: &str = r#"<html><head><style>
@@ -35,64 +33,38 @@ pub fn record(value: i64, label: &str) -> UiCollectionRecord {
     )
 }
 pub fn fill(state: &mut MountedUiInstance, records: Vec<UiCollectionRecord>) {
-    crate::replace_presentation_collection(state, UiCollectionId::from_name("rows"), records)
-        .unwrap();
+    crate::replace_presentation_collection(state, UiCollectionId::from_name("rows"), records).unwrap();
 }
 pub fn table_virtual_rows_use_the_header_origin_and_shared_column_widths() {
     let (mut world, entity) = input_canvas(MARKUP, 400, 300);
     fill(
-        world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap(),
-        (0..1000)
-            .map(|index| record(index, &index.to_string()))
-            .collect(),
+        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        (0..1000).map(|index| record(index, &index.to_string())).collect(),
     );
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     let stale;
     {
-        let state = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap();
+        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
         let table = state.element_handle("table").unwrap();
         let row = state.collection_item_handle(table, &key(0), "row").unwrap();
-        let label = state
-            .collection_item_handle(table, &key(0), "label")
-            .unwrap();
-        let status = state
-            .collection_item_handle(table, &key(0), "status")
-            .unwrap();
+        let label = state.collection_item_handle(table, &key(0), "label").unwrap();
+        let status = state.collection_item_handle(table, &key(0), "status").unwrap();
         stale = row;
         let rect = |handle| state.layout_rect(state.resolve(handle).unwrap()).unwrap();
         assert_eq!(rect(row).y, 24.0);
         assert_eq!(rect(label).width, 120.0);
         assert_eq!(rect(status).width, 180.0);
-        assert_eq!(
-            rect(status).x,
-            rect(state.element_handle("status-header").unwrap()).x
-        );
-        assert_eq!(
-            state.collections.projection(0).unwrap().rows.total(),
-            20_024.0
-        );
+        assert_eq!(rect(status).x, rect(state.element_handle("status-header").unwrap()).x);
+        assert_eq!(state.collections.projection(0).unwrap().rows.total(), 20_024.0);
         assert!(state.collections.projection(0).unwrap().items.len() <= 8);
         let semantics = state.derive_semantics();
         assert_eq!(semantics.get(table).unwrap().role, UiSemanticRole::Table);
-        assert_eq!(
-            semantics.get(table).unwrap().table.unwrap().row_count,
-            Some(1001)
-        );
+        assert_eq!(semantics.get(table).unwrap().table.unwrap().row_count, Some(1001));
         assert_eq!(semantics.get(status).unwrap().role, UiSemanticRole::Cell);
-        assert_eq!(
-            semantics.get(status).unwrap().table.unwrap().column_index,
-            Some(1)
-        );
+        assert_eq!(semantics.get(status).unwrap().table.unwrap().column_index, Some(1));
         assert_eq!(semantics.get(status).unwrap().parent, Some(row));
-        crate::systems::scroll::scroll_to(state, state.resolve(table).unwrap(), [0.0, 2024.0])
-            .unwrap();
+        crate::systems::scroll::scroll_to(state, state.resolve(table).unwrap(), [0.0, 2024.0]).unwrap();
     }
     ui_layout_system(&mut world);
     let store = world.resource::<UiDocumentStore>();
@@ -101,18 +73,9 @@ pub fn table_virtual_rows_use_the_header_origin_and_shared_column_widths() {
     let row = state
         .collection_item_handle(state.element_handle("table").unwrap(), &key(100), "row")
         .unwrap();
+    assert_eq!(state.layout_rect(state.resolve(row).unwrap()).unwrap().y, 0.0);
     assert_eq!(
-        state.layout_rect(state.resolve(row).unwrap()).unwrap().y,
-        0.0
-    );
-    assert_eq!(
-        state
-            .derive_semantics()
-            .get(row)
-            .unwrap()
-            .table
-            .unwrap()
-            .row_index,
+        state.derive_semantics().get(row).unwrap().table.unwrap().row_index,
         Some(101)
     );
     assert!(state.collections.projection(0).unwrap().items.len() <= 9);

@@ -18,12 +18,8 @@ fn inspector_bindings_are_session_owned_typed_and_revision_checked() {
     let (mut session, _) = EditorSession::open_project(temp.path()).unwrap();
     let result = session.new_world(None);
     assert!(result.is_success(), "{}", result.message);
-    let (result, node_id) = session.create_node_with_options(
-        Some("Hero"),
-        NewNodeParent::TopLevel,
-        None,
-        NodeDimension::D3,
-    );
+    let (result, node_id) =
+        session.create_node_with_options(Some("Hero"), NewNodeParent::TopLevel, None, NodeDimension::D3);
     assert!(result.is_success(), "{}", result.message);
     let node_id = node_id.unwrap();
     let (result, path) = session.create_tween("Move");
@@ -44,11 +40,7 @@ fn inspector_bindings_are_session_owned_typed_and_revision_checked() {
         Default::default(),
     )
     .unwrap();
-    assert!(
-        session
-            .tween_insert_clip(&asset_id, 0, 0., &clip)
-            .is_success()
-    );
+    assert!(session.tween_insert_clip(&asset_id, 0, 0., &clip).is_success());
     assert!(session.select_asset(&asset_id).is_success());
     let snapshot = session.snapshot();
     let revision = snapshot.timeline_panel.as_ref().unwrap().revision.clone();
@@ -89,27 +81,16 @@ fn inspector_bindings_are_session_owned_typed_and_revision_checked() {
             .set_asset_field(&asset_id, &target_key, "Local rotation 2D")
             .is_success()
     );
-    assert!(
-        !session
-            .set_asset_field(&asset_id, &key, "missing")
-            .is_success()
-    );
+    assert!(!session.set_asset_field(&asset_id, &key, "missing").is_success());
     assert!(
         session
             .tween_insert_clip(&asset_id, 0, 2., &TweenClip::delay(1.).unwrap())
             .is_success()
     );
-    assert!(
-        !session
-            .set_asset_field(&asset_id, &key, choice)
-            .is_success()
-    );
+    assert!(!session.set_asset_field(&asset_id, &key, choice).is_success());
     assert!(session.tween_preview_request(&revision).is_err());
     let latest = session.snapshot().timeline_panel.unwrap().revision;
-    assert_eq!(
-        session.tween_preview_request(&latest).unwrap().1[0].node_id,
-        node_id
-    );
+    assert_eq!(session.tween_preview_request(&latest).unwrap().1[0].node_id, node_id);
     let published = session.publish_snapshot();
     std::fs::remove_file(&file).unwrap();
     let rebuilt = session.snapshot_from_published_files();
@@ -130,33 +111,15 @@ fn subsystem_preview_fields_require_complete_bindings_without_editing_the_asset(
     .unwrap();
     let (mut session, _) = EditorSession::open_project(temp.path()).unwrap();
     assert!(session.new_world(None).is_success());
-    let (_, node) = session.create_node_with_options(
-        Some("Preview"),
-        NewNodeParent::TopLevel,
-        None,
-        NodeDimension::D3,
-    );
+    let (_, node) = session.create_node_with_options(Some("Preview"), NewNodeParent::TopLevel, None, NodeDimension::D3);
     let node = node.unwrap();
-    assert!(
-        session
-            .create_and_select_asset(AssetCreation::Tween)
-            .is_success()
-    );
+    assert!(session.create_and_select_asset(AssetCreation::Tween).is_success());
     let id = session.snapshot().selected_asset_id;
-    assert!(
-        session
-            .tween_compose(&id, 0, "Float", "Append", 0.)
-            .is_success()
-    );
+    assert!(session.tween_compose(&id, 0, "Float", "Append", 0.).is_success());
     let snapshot = session.snapshot();
-    let file = temp.path().join(
-        &snapshot
-            .assets
-            .iter()
-            .find(|asset| asset.id == id)
-            .unwrap()
-            .path,
-    );
+    let file = temp
+        .path()
+        .join(&snapshot.assets.iter().find(|asset| asset.id == id).unwrap().path);
     let before = std::fs::read(&file).unwrap();
     let revision = snapshot.timeline_panel.unwrap().revision;
     fn set(session: &mut EditorSession, asset: &str, name: &str, value: &str) {

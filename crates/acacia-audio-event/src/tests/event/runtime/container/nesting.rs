@@ -48,10 +48,7 @@ fn named(name: &str, instrument: Instrument) -> AudioEventDefinition {
 
 /// One layer through an event and one as a clip, summing to `BLEND`.
 fn blend() -> AudioEventDefinition {
-    named(
-        "blend",
-        layered(vec![layer_event("low"), layer_clip("high")]),
-    )
+    named("blend", layered(vec![layer_event("low"), layer_clip("high")]))
 }
 
 fn harness() -> Harness {
@@ -62,14 +59,7 @@ fn harness() -> Harness {
 }
 
 fn layer_child(h: &Harness, root: AudioEventId, index: usize) -> AudioEventId {
-    h.events
-        .instances
-        .get(&root)
-        .unwrap()
-        .nested
-        .children
-        .layers[index]
-        .id
+    h.events.instances.get(&root).unwrap().nested.children.layers[index].id
 }
 
 fn run_until_stopped(h: &mut Harness, id: AudioEventId) {
@@ -94,15 +84,9 @@ fn random_over_sequence_over_blend_renders() {
     asset(
         &mut h,
         "sequence",
-        named(
-            "sequence",
-            multi(SelectionMode::Sequential, &[], &["blend", "low"]),
-        ),
+        named("sequence", multi(SelectionMode::Sequential, &[], &["blend", "low"])),
     );
-    let random = Arc::new(named(
-        "random",
-        multi(SelectionMode::Random, &[], &["sequence"]),
-    ));
+    let random = Arc::new(named("random", multi(SelectionMode::Random, &[], &["sequence"])));
     let root = h.events.create(Arc::clone(&random)).unwrap();
     h.events.start(root, Quantization::Immediate).unwrap();
     h.tick();
@@ -130,20 +114,11 @@ fn random_over_sequence_over_blend_renders() {
 fn a_tree_ends_with_its_leaves() {
     let mut h = harness();
     tone(&mut h, "short", 480, HIGH);
-    let mut short = definition(Instrument::Single {
-        clip: "short".into(),
-    });
+    let mut short = definition(Instrument::Single { clip: "short".into() });
     short.name = "short".into();
     asset(&mut h, "short", short);
-    asset(
-        &mut h,
-        "blend",
-        named("blend", layered(vec![layer_event("short")])),
-    );
-    let root = begin(
-        &mut h,
-        named("root", multi(SelectionMode::Random, &[], &["blend"])),
-    );
+    asset(&mut h, "blend", named("blend", layered(vec![layer_event("short")])));
+    let root = begin(&mut h, named("root", multi(SelectionMode::Random, &[], &["blend"])));
     h.tick();
     assert_eq!(h.events.instances.len(), 3);
     run_until_stopped(&mut h, root);
@@ -156,10 +131,7 @@ fn clips_come_before_events_in_selection_order() {
     let mut h = harness();
     let root = begin(
         &mut h,
-        named(
-            "steps",
-            multi(SelectionMode::Sequential, &["high"], &["low"]),
-        ),
+        named("steps", multi(SelectionMode::Sequential, &["high"], &["low"])),
     );
     for (child, amplitude) in [(false, HIGH), (true, LOW), (false, HIGH)] {
         h.tick();
@@ -178,10 +150,7 @@ fn random_selection_reaches_clips_and_events() {
     leaf(&mut h, "other", 0.5);
     let root = begin(
         &mut h,
-        named(
-            "any",
-            multi(SelectionMode::Random, &["high"], &["low", "other"]),
-        ),
+        named("any", multi(SelectionMode::Random, &["high"], &["low", "other"])),
     );
     let mut seen = [false; 3];
     for _ in 0..64 {
@@ -208,10 +177,7 @@ fn stopping_while_a_chosen_event_loads_ends_the_event_and_selects_again() {
     h.definitions.insert("slow".into(), loading);
     let root = begin(
         &mut h,
-        named(
-            "slow",
-            multi(SelectionMode::Sequential, &[], &["slow", "low"]),
-        ),
+        named("slow", multi(SelectionMode::Sequential, &[], &["slow", "low"])),
     );
     h.tick();
     assert_eq!(h.events.child(root).unwrap(), None);
@@ -227,10 +193,7 @@ fn stopping_while_a_chosen_event_loads_ends_the_event_and_selects_again() {
 #[test]
 fn a_keyed_off_start_still_reaches_the_selected_event() {
     let mut h = harness();
-    let root = begin(
-        &mut h,
-        named("keyed", multi(SelectionMode::Sequential, &[], &["low"])),
-    );
+    let root = begin(&mut h, named("keyed", multi(SelectionMode::Sequential, &[], &["low"])));
     h.events.key_off(root).unwrap();
     h.tick();
     let child = h.events.child(root).unwrap().unwrap();
@@ -246,11 +209,7 @@ fn a_cycle_through_entries_is_rejected() {
         "cycle",
         named("cycle", multi(SelectionMode::Sequential, &[], &["blend"])),
     );
-    asset(
-        &mut h,
-        "blend",
-        named("blend", layered(vec![layer_event("cycle")])),
-    );
+    asset(&mut h, "blend", named("blend", layered(vec![layer_event("cycle")])));
     let cycle = h.definitions["cycle"].get().unwrap();
     let root = h.events.create(cycle).unwrap();
     h.events.start(root, Quantization::Immediate).unwrap();
@@ -289,13 +248,7 @@ fn a_bank_closure_reaches_every_leaf_of_a_nested_container() {
         handle
     }
     fn clip(amplitude: f32) -> Handle<AudioClip> {
-        loaded(AudioClip::buffered(
-            vec![amplitude; 480].into(),
-            48_000,
-            1,
-            480,
-            0.01,
-        ))
+        loaded(AudioClip::buffered(vec![amplitude; 480].into(), 48_000, 1, 480, 0.01))
     }
     let mut h = Harness::new(32);
     let banks = h.audio.banks().clone();
@@ -318,11 +271,7 @@ fn a_bank_closure_reaches_every_leaf_of_a_nested_container() {
         let asset = AudioBankAsset::try_from(handle).unwrap();
         banks.insert(clips, name, asset).unwrap();
     }
-    for (name, handle) in [
-        ("single", &single),
-        ("blend", &inner),
-        ("sequence", &sequence),
-    ] {
+    for (name, handle) in [("single", &single), ("blend", &inner), ("sequence", &sequence)] {
         let asset = AudioBankAsset::try_from(handle).unwrap();
         banks.insert(definitions, name, asset).unwrap();
     }
@@ -384,10 +333,7 @@ fn a_layer_waits_for_every_asset() {
     h.definitions.insert("slow".into(), loading.clone());
     let root = begin(
         &mut h,
-        named(
-            "blend",
-            layered(vec![layer_clip("high"), layer_event("slow")]),
-        ),
+        named("blend", layered(vec![layer_clip("high"), layer_event("slow")])),
     );
     h.tick();
     level(&h.render(64), 0.0);
@@ -476,10 +422,7 @@ fn a_missing_layer_event_stops_the_event_before_any_voice_starts() {
     let mut h = harness();
     let root = begin(
         &mut h,
-        named(
-            "blend",
-            layered(vec![layer_clip("high"), layer_event("absent")]),
-        ),
+        named("blend", layered(vec![layer_clip("high"), layer_event("absent")])),
     );
     h.tick();
     assert!(error_of(&h, root).contains("absent"));
@@ -495,10 +438,7 @@ fn at_capacity_a_blend_stops_with_every_layer_it_started() {
     h.events.capacity = 2;
     let root = begin(
         &mut h,
-        named(
-            "blend",
-            layered(vec![layer_event("low"), layer_event("low")]),
-        ),
+        named("blend", layered(vec![layer_event("low"), layer_event("low")])),
     );
     h.tick();
     let error = error_of(&h, root);
@@ -515,19 +455,11 @@ fn a_layer_child_failing_after_its_start_leaves_the_others_playing() {
     asset(
         &mut h,
         "broken",
-        named(
-            "broken",
-            Instrument::Single {
-                clip: "absent".into(),
-            },
-        ),
+        named("broken", Instrument::Single { clip: "absent".into() }),
     );
     let root = begin(
         &mut h,
-        named(
-            "blend",
-            layered(vec![layer_event("broken"), layer_clip("high")]),
-        ),
+        named("blend", layered(vec![layer_event("broken"), layer_clip("high")])),
     );
     h.tick();
     h.tick();
@@ -535,15 +467,7 @@ fn a_layer_child_failing_after_its_start_leaves_the_others_playing() {
     assert!(error_of(&h, root).contains("absent"));
     level(&h.render(1024), HIGH);
     h.tick();
-    assert!(
-        h.events
-            .instances
-            .get(&root)
-            .unwrap()
-            .nested
-            .children
-            .is_empty()
-    );
+    assert!(h.events.instances.get(&root).unwrap().nested.children.is_empty());
 }
 
 #[test]
@@ -552,10 +476,7 @@ fn an_event_entry_rules_out_seeking_and_authored_transitions() {
     let root = begin(&mut h, blend());
     h.tick();
     let error = h.events.set_timeline_position(root, 0.1).unwrap_err();
-    assert!(
-        error.to_string().contains("no seekable timeline"),
-        "{error}"
-    );
+    assert!(error.to_string().contains("no seekable timeline"), "{error}");
     assert!(!blend().instrument.has_clip_timeline());
     assert!(layered(vec![layer_clip("high")]).has_clip_timeline());
     assert!(layered(vec![layer_clip("high")]).has_seekable_timeline());
@@ -569,10 +490,7 @@ fn a_finished_blend_starts_again() {
     tone(&mut h, "short", 480, HIGH);
     let root = begin(
         &mut h,
-        named(
-            "blend",
-            layered(vec![layer_event("low"), layer_clip("short")]),
-        ),
+        named("blend", layered(vec![layer_event("low"), layer_clip("short")])),
     );
     h.tick();
     let first = layer_child(&h, root, 0);

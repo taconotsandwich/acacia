@@ -62,9 +62,7 @@ impl<'a> TreeReader<'a> {
         let problem = match stored {
             Value::Integer(number) if *number >= 1 => {
                 if *number > i64::from(current) {
-                    format!(
-                        "version {number} is newer than {current}, the newest this build reads."
-                    )
+                    format!("version {number} is newer than {current}, the newest this build reads.")
                 } else {
                     return Ok(Some(i32::try_from(*number).unwrap_or(current)));
                 }
@@ -138,13 +136,7 @@ impl<'a> TreeReader<'a> {
     /// Fails a Strict read of `table` on the first key no field read: `found` keys matched
     /// `known` (field names and former names). `$version` always passes, and so do the
     /// reference keys of a reference object.
-    pub fn end_table(
-        &self,
-        table: &Table,
-        found: usize,
-        known: &[&str],
-        reference: bool,
-    ) -> Result<(), TreeError> {
+    pub fn end_table(&self, table: &Table, found: usize, known: &[&str], reference: bool) -> Result<(), TreeError> {
         if found == table.len() || self.mode == LoadMode::Lenient {
             return Ok(());
         }
@@ -178,20 +170,14 @@ pub fn lookup<'a>(table: &'a Table, key: &str, former: &[&str]) -> Option<&'a Va
 pub fn table_of(value: &Value) -> Result<&Table, TreeError> {
     match value {
         Value::Table(table) => Ok(table),
-        other => Err(TreeError::new(format!(
-            "Expected a table, found {}.",
-            kind(other)
-        ))),
+        other => Err(TreeError::new(format!("Expected a table, found {}.", kind(other)))),
     }
 }
 
 pub fn array_of(value: &Value) -> Result<&[Value], TreeError> {
     match value {
         Value::Array(items) => Ok(items),
-        other => Err(TreeError::new(format!(
-            "Expected an array, found {}.",
-            kind(other)
-        ))),
+        other => Err(TreeError::new(format!("Expected an array, found {}.", kind(other)))),
     }
 }
 
@@ -235,8 +221,7 @@ pub fn uint64_key(key: &str) -> Result<u64, TreeError> {
 
 /// An integer key narrowed to a smaller type, which fails like a checked managed cast.
 pub fn narrow_key<T: TryFrom<i64>>(key: &str) -> Result<T, TreeError> {
-    T::try_from(integer_key(key)?)
-        .map_err(|_| TreeError::new("Arithmetic operation resulted in an overflow."))
+    T::try_from(integer_key(key)?).map_err(|_| TreeError::new("Arithmetic operation resulted in an overflow."))
 }
 
 #[cfg(test)]

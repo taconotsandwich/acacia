@@ -24,10 +24,7 @@ impl Rules {
             lines,
             style: class.text_decoration_style.unwrap_or_default(),
             thickness: class.text_decoration_thickness.unwrap_or_default(),
-            color: linear_rgba(
-                class.text_decoration_color.unwrap_or_default().resolve(ink),
-                opacity,
-            ),
+            color: linear_rgba(class.text_decoration_color.unwrap_or_default().resolve(ink), opacity),
         })
     }
 
@@ -43,15 +40,7 @@ impl Rules {
                 &mut geo.rects
             };
             let height = self.thickness.resolve(from_font);
-            push_rule(
-                bucket,
-                self.style,
-                x,
-                y + top,
-                run.width,
-                height,
-                self.color,
-            );
+            push_rule(bucket, self.style, x, y + top, run.width, height, self.color);
         };
         if self.lines.underline {
             rule(run.underline_top, run.underline_thickness, false);
@@ -90,12 +79,8 @@ pub(super) fn push_rule(
             push(out, x, top, width, thickness, color);
             push(out, x, top + 2.0 * unit, width, thickness, color);
         }
-        TextDecorationStyle::Dotted => {
-            push_pattern(out, x, top, width, thickness, color, unit, 2.0 * unit)
-        }
-        TextDecorationStyle::Dashed => {
-            push_pattern(out, x, top, width, thickness, color, 3.0 * unit, 5.0 * unit)
-        }
+        TextDecorationStyle::Dotted => push_pattern(out, x, top, width, thickness, color, unit, 2.0 * unit),
+        TextDecorationStyle::Dashed => push_pattern(out, x, top, width, thickness, color, 3.0 * unit, 5.0 * unit),
         TextDecorationStyle::Wavy => push_wave(out, x, top, width, thickness, color, unit),
     }
 }
@@ -116,14 +101,7 @@ fn push_pattern(
 ) {
     let mut offset = 0.0;
     while offset < width {
-        push(
-            out,
-            x + offset,
-            top,
-            mark.min(width - offset),
-            thickness,
-            color,
-        );
+        push(out, x + offset, top, mark.min(width - offset), thickness, color);
         offset += period;
     }
 }
@@ -133,15 +111,7 @@ fn push_pattern(
 /// sizes. Its crest is where a solid rule would have been drawn, so a wavy rule
 /// marks the same text from the same placement.
 #[allow(clippy::too_many_arguments)]
-fn push_wave(
-    out: &mut Vec<UiRectInstance>,
-    x: f32,
-    top: f32,
-    width: f32,
-    thickness: f32,
-    color: [f32; 4],
-    unit: f32,
-) {
+fn push_wave(out: &mut Vec<UiRectInstance>, x: f32, top: f32, width: f32, thickness: f32, color: [f32; 4], unit: f32) {
     let mut offset = 0.0;
     let mut step = 0usize;
     while offset < width {
@@ -162,21 +132,9 @@ fn push_wave(
     }
 }
 
-fn push(
-    out: &mut Vec<UiRectInstance>,
-    x: f32,
-    top: f32,
-    width: f32,
-    thickness: f32,
-    color: [f32; 4],
-) {
+fn push(out: &mut Vec<UiRectInstance>, x: f32, top: f32, width: f32, thickness: f32, color: [f32; 4]) {
     if width <= 0.0 || thickness <= 0.0 {
         return;
     }
-    out.push(UiRectInstance::fill(
-        [x, top],
-        [width, thickness],
-        color,
-        [0.0; 4],
-    ));
+    out.push(UiRectInstance::fill([x, top], [width, thickness], color, [0.0; 4]));
 }

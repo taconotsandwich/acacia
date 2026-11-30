@@ -39,10 +39,7 @@ fn native_frame_interval_uncaps_only_when_vsync_is_disabled() {
 #[test]
 fn idle_native_loop_sleeps_until_the_earliest_timed_frame() {
     let now = Instant::now();
-    assert_eq!(
-        idle_control_flow(now, None),
-        winit::event_loop::ControlFlow::Wait
-    );
+    assert_eq!(idle_control_flow(now, None), winit::event_loop::ControlFlow::Wait);
     assert_eq!(
         idle_control_flow(now, Some(Duration::from_millis(250))),
         winit::event_loop::ControlFlow::WaitUntil(now + Duration::from_millis(250))
@@ -52,11 +49,7 @@ fn idle_native_loop_sleeps_until_the_earliest_timed_frame() {
 #[test]
 fn native_frame_due_allows_first_or_uncapped_frame() {
     let now = Instant::now();
-    assert!(native_frame_due(
-        None,
-        now,
-        Some(Duration::from_secs_f64(1.0 / 60.0))
-    ));
+    assert!(native_frame_due(None, now, Some(Duration::from_secs_f64(1.0 / 60.0))));
     assert!(native_frame_due(Some(now), now, None));
 }
 

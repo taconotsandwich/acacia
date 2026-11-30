@@ -22,10 +22,8 @@ fn attach_script_seeds_descriptor_defaults_and_omits_defaultless_fields() {
 
 #[test]
 fn attach_script_undo_reverts_seeded_table() {
-    let (mut state, node_id) = world_with_field_script(
-        "Game.Mover",
-        vec![field_with_default("speed", FieldType::F32, 3.5_f64)],
-    );
+    let (mut state, node_id) =
+        world_with_field_script("Game.Mover", vec![field_with_default("speed", FieldType::F32, 3.5_f64)]);
 
     state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
     assert!(state.nodes[0].scripts.contains_key("Game.Mover"));
@@ -49,11 +47,7 @@ fn script_inspector_fields_are_descriptor_driven_with_default_fallback() {
     );
     state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
 
-    let node = state
-        .expanded_nodes
-        .iter()
-        .find(|n| n.id == node_id)
-        .unwrap();
+    let node = state.expanded_nodes.iter().find(|n| n.id == node_id).unwrap();
     let rows = state.script_inspector_fields(node);
 
     let speed = rows.iter().find(|f| f.name == "speed").expect("speed row");
@@ -63,19 +57,15 @@ fn script_inspector_fields_are_descriptor_driven_with_default_fallback() {
 
     // The default-less field still renders an editable row (the descriptor
     // drives it even though the key is absent from the seeded table).
-    let target = rows
-        .iter()
-        .find(|f| f.name == "target")
-        .expect("target row");
+    let target = rows.iter().find(|f| f.name == "target").expect("target row");
     assert_eq!(target.value, "");
     assert!(target.editable);
 }
 
 #[test]
 fn script_component_reference_row_keeps_component_type_filter() {
-    let component_type = acacia_api_desc::DescriptorRef::new(
-        DescriptorKey::new("script://GameAssembly/Game.Target").unwrap(),
-    );
+    let component_type =
+        acacia_api_desc::DescriptorRef::new(DescriptorKey::new("script://GameAssembly/Game.Target").unwrap());
     let (mut state, node_id) = world_with_field_script(
         "Game.Mover",
         vec![acacia_api_desc::field_descriptor!(
@@ -86,11 +76,7 @@ fn script_component_reference_row_keeps_component_type_filter() {
     );
     state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
 
-    let node = state
-        .expanded_nodes
-        .iter()
-        .find(|node| node.id == node_id)
-        .unwrap();
+    let node = state.expanded_nodes.iter().find(|node| node.id == node_id).unwrap();
     let rows = state.script_inspector_fields(node);
     let target = rows
         .iter()
@@ -99,10 +85,7 @@ fn script_component_reference_row_keeps_component_type_filter() {
 
     assert_eq!(target.editor_kind, "node");
     assert!(target.editable);
-    assert_eq!(
-        target.asset_type.as_deref(),
-        Some("script://GameAssembly/Game.Target")
-    );
+    assert_eq!(target.asset_type.as_deref(), Some("script://GameAssembly/Game.Target"));
 }
 
 #[test]
@@ -150,11 +133,7 @@ fn a_script_enum_field_holds_the_value_of_the_member_chosen_by_name() {
         )],
     );
     let shown = |state: &EditorState| {
-        let node = state
-            .expanded_nodes
-            .iter()
-            .find(|node| node.id == node_id)
-            .unwrap();
+        let node = state.expanded_nodes.iter().find(|node| node.id == node_id).unwrap();
         let rows = state.script_inspector_fields(node);
         let row = rows.iter().find(|row| row.field_key == "mode").unwrap();
         assert_eq!(row.enum_variants, ["Idle", "Run"]);
@@ -170,8 +149,7 @@ fn a_script_enum_field_holds_the_value_of_the_member_chosen_by_name() {
             former_names: Vec::new(),
         }];
         let mut blob = [0; 4];
-        acacia_script_fields::field_map::try_apply_value_table_to_blob(&table, &fields, &mut blob)
-            .unwrap();
+        acacia_script_fields::field_map::try_apply_value_table_to_blob(&table, &fields, &mut blob).unwrap();
         i32::from_le_bytes(blob)
     };
 
@@ -210,11 +188,7 @@ fn script_array_field_expands_into_header_and_element_rows() {
     );
     state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
 
-    let node = state
-        .expanded_nodes
-        .iter()
-        .find(|n| n.id == node_id)
-        .unwrap();
+    let node = state.expanded_nodes.iter().find(|n| n.id == node_id).unwrap();
     let rows = state.script_inspector_fields(node);
     let row = |label: &str| {
         rows.iter()
@@ -258,11 +232,7 @@ fn script_array_element_row_uses_the_element_kind_widget() {
     );
     state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
 
-    let node = state
-        .expanded_nodes
-        .iter()
-        .find(|n| n.id == node_id)
-        .unwrap();
+    let node = state.expanded_nodes.iter().find(|n| n.id == node_id).unwrap();
     let rows = state.script_inspector_fields(node);
     let element = rows
         .iter()
@@ -339,9 +309,7 @@ fn script_array_insert_appends_element_default_and_materializes_absent_field() {
         .unwrap();
     assert_eq!(
         attached_script_table(&state, &node_id, "Game.Mover").get("scores"),
-        Some(&acacia_binary::Value::Array(vec![
-            acacia_binary::Value::Integer(0)
-        ])),
+        Some(&acacia_binary::Value::Array(vec![acacia_binary::Value::Integer(0)])),
         "insert materializes the array and appends the I32 default"
     );
 
@@ -369,12 +337,7 @@ fn script_array_remove_deletes_index_and_rejects_out_of_range() {
     state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
 
     state
-        .mutate_node_script_array(
-            &node_id,
-            "Game.Mover",
-            "scores",
-            ComponentArrayOp::Remove(1),
-        )
+        .mutate_node_script_array(&node_id, "Game.Mover", "scores", ComponentArrayOp::Remove(1))
         .unwrap();
     assert_eq!(
         attached_script_table(&state, &node_id, "Game.Mover").get("scores"),
@@ -385,12 +348,7 @@ fn script_array_remove_deletes_index_and_rejects_out_of_range() {
     );
 
     let err = state
-        .mutate_node_script_array(
-            &node_id,
-            "Game.Mover",
-            "scores",
-            ComponentArrayOp::Remove(9),
-        )
+        .mutate_node_script_array(&node_id, "Game.Mover", "scores", ComponentArrayOp::Remove(9))
         .unwrap_err();
     assert!(
         matches!(err, EditorStateError::InvalidComponentInput { .. }),
@@ -495,22 +453,13 @@ fn script_array_of_unsupported_element_kind_degrades_to_read_only_row() {
     );
     state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
 
-    let node = state
-        .expanded_nodes
-        .iter()
-        .find(|n| n.id == node_id)
-        .unwrap();
+    let node = state.expanded_nodes.iter().find(|n| n.id == node_id).unwrap();
     let rows = state.script_inspector_fields(node);
-    let grid = rows
-        .iter()
-        .find(|f| f.field_key == "grid")
-        .expect("grid row present");
+    let grid = rows.iter().find(|f| f.field_key == "grid").expect("grid row present");
     assert_eq!(grid.editor_kind, "none");
     assert!(!grid.editable);
     assert!(
-        !rows
-            .iter()
-            .any(|f| f.field_key == "grid[0]" || f.name == "[0]"),
+        !rows.iter().any(|f| f.field_key == "grid[0]" || f.name == "[0]"),
         "unsupported-element arrays emit no element rows"
     );
 }
@@ -546,26 +495,19 @@ fn script_array_mutation_without_manifest_is_rejected() {
 fn script_without_manifest_entry_shows_non_blocking_notice() {
     // Attach a manifest-backed script, then drop the manifest so the attached
     // script no longer resolves (mirrors a renamed/not-yet-rebuilt script).
-    let (mut state, node_id) = world_with_field_script(
-        "Game.Mover",
-        vec![field_with_default("speed", FieldType::F32, 1.0_f64)],
-    );
+    let (mut state, node_id) =
+        world_with_field_script("Game.Mover", vec![field_with_default("speed", FieldType::F32, 1.0_f64)]);
     state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
     state.set_script_behavior_manifest(Vec::new(), None);
 
-    let node = state
-        .expanded_nodes
-        .iter()
-        .find(|n| n.id == node_id)
-        .unwrap();
+    let node = state.expanded_nodes.iter().find(|n| n.id == node_id).unwrap();
     let rows = state.script_inspector_fields(node);
 
     // The section still renders (header present) plus a read-only notice row,
     // and the previously seeded value survives as a raw fallback row.
     assert!(rows.iter().any(|f| f.name == "Script"));
     assert!(
-        rows.iter()
-            .any(|f| f.name.contains("not in manifest") && !f.editable),
+        rows.iter().any(|f| f.name.contains("not in manifest") && !f.editable),
         "missing-manifest notice row is present and read-only"
     );
     assert!(
@@ -593,11 +535,9 @@ fn attach_component_seeds_bool_defaults_from_descriptor() {
     enabled.default_value = Some(DescriptorValue::new(true));
     descriptor.fields.push(enabled);
     // No default_value: must fall back to field_type_default_value -> false.
-    descriptor.fields.push(acacia_api_desc::field_descriptor!(
-        "Hidden",
-        "Hidden",
-        FieldType::Bool
-    ));
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("Hidden", "Hidden", FieldType::Bool));
     let mut manifest = DescriptorManifest::new();
     manifest.components.push(descriptor);
 
@@ -607,9 +547,7 @@ fn attach_component_seeds_bool_defaults_from_descriptor() {
     let node_id = Uuid::new_v4().to_string();
     state.set_nodes(vec![Node::new(node_id.clone(), "Player")]);
 
-    state
-        .attach_component_to_node(&node_id, "DefaultedSample")
-        .unwrap();
+    state.attach_component_to_node(&node_id, "DefaultedSample").unwrap();
 
     let node_file = state.to_node_file().unwrap();
     let table = node_file.nodes[0]
@@ -617,12 +555,6 @@ fn attach_component_seeds_bool_defaults_from_descriptor() {
         .get("DefaultedSample")
         .and_then(acacia_binary::Value::as_table)
         .expect("component table");
-    assert_eq!(
-        table.get("Enabled"),
-        Some(&acacia_binary::Value::Boolean(true))
-    );
-    assert_eq!(
-        table.get("Hidden"),
-        Some(&acacia_binary::Value::Boolean(false))
-    );
+    assert_eq!(table.get("Enabled"), Some(&acacia_binary::Value::Boolean(true)));
+    assert_eq!(table.get("Hidden"), Some(&acacia_binary::Value::Boolean(false)));
 }

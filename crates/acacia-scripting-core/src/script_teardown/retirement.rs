@@ -68,23 +68,17 @@ pub fn is_script_attachment_retiring(
     script_type_id: ScriptTypeId,
     attachment_identity: u64,
 ) -> bool {
-    world
-        .get_resource::<ScriptRetirementState>()
-        .is_some_and(|state| {
-            state.entities.contains_key(&entity)
-                || state.attachments.contains_key(&RetiringScriptAttachment {
-                    entity,
-                    script_type_id,
-                    attachment_identity,
-                })
-        })
+    world.get_resource::<ScriptRetirementState>().is_some_and(|state| {
+        state.entities.contains_key(&entity)
+            || state.attachments.contains_key(&RetiringScriptAttachment {
+                entity,
+                script_type_id,
+                attachment_identity,
+            })
+    })
 }
 
-pub fn with_script_entity_retiring<R>(
-    world: &mut World,
-    entity: Entity,
-    operation: impl FnOnce(&mut World) -> R,
-) -> R {
+pub fn with_script_entity_retiring<R>(world: &mut World, entity: Entity, operation: impl FnOnce(&mut World) -> R) -> R {
     ensure_retirement_state(world);
     *world
         .resource_mut::<ScriptRetirementState>()

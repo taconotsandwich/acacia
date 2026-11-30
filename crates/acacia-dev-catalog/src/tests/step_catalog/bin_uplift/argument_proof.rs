@@ -76,9 +76,7 @@ impl Program {
             || !self.external_root(id, "std")
             || !self.external_root(id, "alloc")
             || self.crates[id.0].external_dependencies.contains_key("std")
-            || self.crates[id.0]
-                .external_dependencies
-                .contains_key("alloc")
+            || self.crates[id.0].external_dependencies.contains_key("alloc")
         {
             return false;
         }
@@ -87,32 +85,22 @@ impl Program {
         {
             return true;
         }
-        self.imported_path(id, owner)
-            .is_some_and(|path| path == ["String"])
+        self.imported_path(id, owner).is_some_and(|path| path == ["String"])
             && self.external_root(id, "std")
             && self.external_root(id, "alloc")
             && !self.crates[id.0].external_dependencies.contains_key("std")
-            && !self.crates[id.0]
-                .external_dependencies
-                .contains_key("alloc")
+            && !self.crates[id.0].external_dependencies.contains_key("alloc")
     }
 
     pub(super) fn standard_api(&self, id: Id, path: &[String], expected: &[&str]) -> bool {
         self.imported_path(id, path)
             .is_some_and(|resolved| resolved.as_slice() == expected)
             && expected.first().is_some_and(|root| {
-                self.external_root(id, root)
-                    && !self.crates[id.0].external_dependencies.contains_key(*root)
+                self.external_root(id, root) && !self.crates[id.0].external_dependencies.contains_key(*root)
             })
     }
 
-    pub(super) fn registry_api(
-        &self,
-        id: Id,
-        path: &[String],
-        package: &str,
-        item: &[&str],
-    ) -> bool {
+    pub(super) fn registry_api(&self, id: Id, path: &[String], package: &str, item: &[&str]) -> bool {
         let Some(path) = self.imported_path(id, path) else {
             return false;
         };
@@ -153,8 +141,7 @@ impl Program {
                     .flatten()
                     .any(|(name, target)| {
                         name == "*"
-                            || (logical_name(name) == root
-                                && (name != root || target.len() != 1 || target[0] != root))
+                            || (logical_name(name) == root && (name != root || target.len() != 1 || target[0] != root))
                     })
             })
     }
@@ -168,18 +155,11 @@ impl Program {
             && !item.module.iter().any(|name| name.starts_with("r#"))
             && !item.generics.iter().any(|name| logical_name(name) == first)
             && !self.crates[id.0].unit.items.iter().any(|declared| {
-                declared.name.starts_with("r#")
-                    && path.iter().any(|name| logical_name(&declared.name) == name)
+                declared.name.starts_with("r#") && path.iter().any(|name| logical_name(&declared.name) == name)
             })
-            && item
-                .names
-                .selected(&[], &BTreeSet::new(), None)
-                .iter()
-                .all(|names| {
-                    !names.local_items
-                        && !names.binding_patterns_unknown
-                        && !names.local_bindings.contains(first)
-                })
+            && item.names.selected(&[], &BTreeSet::new(), None).iter().all(|names| {
+                !names.local_items && !names.binding_patterns_unknown && !names.local_bindings.contains(first)
+            })
     }
 
     /// Reuse the existing explicit import path owner. Unknown imports, local
@@ -195,10 +175,7 @@ impl Program {
                 .into_iter()
                 .flatten()
                 .any(|name| logical_name(name) == first)
-            || unit
-                .opaque_imports
-                .iter()
-                .any(|module| item.module.starts_with(module))
+            || unit.opaque_imports.iter().any(|module| item.module.starts_with(module))
         {
             return None;
         }
@@ -210,9 +187,7 @@ impl Program {
                 .get(&item.module[..end])
                 .into_iter()
                 .flatten()
-                .any(|(name, _)| {
-                    name == "*" || (name.starts_with("r#") && logical_name(name) == first)
-                })
+                .any(|(name, _)| name == "*" || (name.starts_with("r#") && logical_name(name) == first))
             {
                 return None;
             }
@@ -289,9 +264,7 @@ impl Program {
                 .get(&item.module[..end])
                 .into_iter()
                 .flatten()
-                .all(|(local, target)| {
-                    logical_name(local) != name || target.as_slice() == canonical
-                })
+                .all(|(local, target)| logical_name(local) != name || target.as_slice() == canonical)
         })
     }
 }
@@ -310,9 +283,7 @@ impl Program {
         }
         let standard = ["std".to_owned(), name.to_owned()];
         self.standard_api(id, path, &["std", name])
-            || (self
-                .imported_path(id, path)
-                .is_some_and(|resolved| resolved == [name])
+            || (self.imported_path(id, path).is_some_and(|resolved| resolved == [name])
                 && self.standard_api(id, &standard, &["std", name]))
     }
 }

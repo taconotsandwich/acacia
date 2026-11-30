@@ -55,17 +55,13 @@ fn rows_must_be_strictly_sorted_unique_and_nonzero() {
 
     assert!(matches!(
         try_schema(vec![ScriptSchemaRow::new(10, 0, 1_000)]),
-        Err(SchemaHandshakeError::ZeroIdentity {
-            field: "layout_id",
-            ..
-        })
+        Err(SchemaHandshakeError::ZeroIdentity { field: "layout_id", .. })
     ));
 }
 
 #[test]
 fn wire_rows_reject_an_over_limit_length_before_allocation() {
-    let bytes =
-        postcard::to_allocvec(&(MAX_SCRIPT_SCHEMA_ROWS + 1)).expect("encode oversized row count");
+    let bytes = postcard::to_allocvec(&(MAX_SCRIPT_SCHEMA_ROWS + 1)).expect("encode oversized row count");
     assert_eq!(bytes, [0x81, 0x80, 0x01]);
     assert!(crate::core::codec::decode_bounded_str::<ScriptSchemaRows>(&bytes).is_err());
 }
@@ -98,10 +94,7 @@ fn peers_become_ready_only_after_an_exact_offer_accept_exchange() {
     let mut client = ScriptSchemaHandshake::new(schema);
 
     let offer = server.offer_for_peer(Peer(7)).unwrap();
-    assert_eq!(
-        server.readiness(Peer(7)),
-        Some(PeerSchemaReadiness::AwaitingAcceptance)
-    );
+    assert_eq!(server.readiness(Peer(7)), Some(PeerSchemaReadiness::AwaitingAcceptance));
     let acceptance = client.accept_offer(Peer(1), &offer).unwrap();
     server.complete_acceptance(Peer(7), acceptance).unwrap();
 
@@ -129,8 +122,7 @@ fn mismatch_is_rejected_without_changing_peer_readiness() {
 #[test]
 fn reference_schema_mismatch_is_rejected_with_identical_script_rows() {
     let server_schema = try_schema(rows()).unwrap();
-    let client_schema =
-        ScriptReplicationSchema::try_new(rows(), ReferenceSchemaDigest::new(91)).unwrap();
+    let client_schema = ScriptReplicationSchema::try_new(rows(), ReferenceSchemaDigest::new(91)).unwrap();
     let mut server = ScriptSchemaHandshake::new(server_schema);
     let mut client = ScriptSchemaHandshake::new(client_schema);
 
@@ -160,8 +152,7 @@ fn reset_advances_generation_and_revokes_all_readiness() {
 #[test]
 fn accept_rejects_stale_peer_generation() {
     let schema = try_schema(rows()).unwrap();
-    let mut remote =
-        ScriptSchemaHandshake::with_generation(schema.clone(), SchemaGeneration::new(5).unwrap());
+    let mut remote = ScriptSchemaHandshake::with_generation(schema.clone(), SchemaGeneration::new(5).unwrap());
     let mut local = ScriptSchemaHandshake::new(schema.clone());
     let current = remote.offer_for_peer(Peer(1)).unwrap();
     local.accept_offer(Peer(7), &current).unwrap();

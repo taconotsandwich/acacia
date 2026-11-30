@@ -1,8 +1,7 @@
 use crate::session::{CssEditing, UiEditing};
 use acacia_editor::package::{
-    AssetInspectorProvider, AssetInspectorRows, AssetStructureAction,
-    AssetStructureEditingProvider, AssetStructureProvider, InspectorActionProvider,
-    InspectorEditProvider, NewAssetProvider, NewAssetTemplateProvider,
+    AssetInspectorProvider, AssetInspectorRows, AssetStructureAction, AssetStructureEditingProvider,
+    AssetStructureProvider, InspectorActionProvider, InspectorEditProvider, NewAssetProvider, NewAssetTemplateProvider,
 };
 use acacia_editor::presentation::asset_structure::{AssetStructureKind, AssetStructurePanel};
 use acacia_editor::presentation::inspector::{InspectorPanel, InspectorRow, InspectorTarget};
@@ -14,20 +13,15 @@ const STRUCTURE: AssetStructureProvider = AssetStructureProvider {
     panel: |snapshot| {
         let asset = acacia_editor::presentation::assets::selected_asset(snapshot)?;
         if crate::authoring_source::is_ui_document_asset(asset) {
-            Some(crate::presentation::asset_structure::ui_document(
-                snapshot, asset,
-            ))
+            Some(crate::presentation::asset_structure::ui_document(snapshot, asset))
         } else if crate::authoring_source::is_css_stylesheet_asset(asset) {
-            Some(crate::presentation::asset_structure::css_stylesheet(
-                snapshot, asset,
-            ))
+            Some(crate::presentation::asset_structure::css_stylesheet(snapshot, asset))
         } else {
             None
         }
     },
     inspector_rows: |snapshot, selected| {
-        crate::presentation::asset_inspector::css_asset_inspector_rows(snapshot, selected)
-            .unwrap_or_default()
+        crate::presentation::asset_inspector::css_asset_inspector_rows(snapshot, selected).unwrap_or_default()
     },
 };
 const INSPECTOR: AssetInspectorProvider = AssetInspectorProvider {
@@ -35,20 +29,16 @@ const INSPECTOR: AssetInspectorProvider = AssetInspectorProvider {
     target_asset: crate::presentation::ui_document::ui_document_target_asset,
     rows: inspector,
 };
-fn inspector(
-    snapshot: &EditorPanelSnapshot,
-    structure: &AssetStructurePanel,
-) -> Option<AssetInspectorRows> {
+fn inspector(snapshot: &EditorPanelSnapshot, structure: &AssetStructurePanel) -> Option<AssetInspectorRows> {
     let view = &snapshot.presentation.inspector.asset_detail;
-    let selection =
-        if structure.kind == AssetStructureKind::Package("UI Document") && structure.authorable {
-            acacia_editor::presentation::AssetElementSelection {
-                asset_id: structure.asset_id.clone(),
-                element_id: structure.selected_id.clone(),
-            }
-        } else {
-            view.selection.clone()
-        };
+    let selection = if structure.kind == AssetStructureKind::Package("UI Document") && structure.authorable {
+        acacia_editor::presentation::AssetElementSelection {
+            asset_id: structure.asset_id.clone(),
+            element_id: structure.selected_id.clone(),
+        }
+    } else {
+        view.selection.clone()
+    };
     let rows = crate::presentation::ui_document::ui_document_inspector_rows(
         snapshot,
         &selection.asset_id,
@@ -115,9 +105,7 @@ fn edit_field(
             session.set_ui_document_stylesheet_field(&row.raw_value, &row.component, field, value)
         }
         "css-stylesheet-field" => {
-            session
-                .presentation_mut()
-                .select_structure(&row.raw_value, field);
+            session.presentation_mut().select_structure(&row.raw_value, field);
             session.set_css_stylesheet_field(&row.raw_value, field, value)
         }
         _ => {
@@ -148,9 +136,7 @@ const STRUCTURE_EDITS: AssetStructureEditingProvider = AssetStructureEditingProv
     rename_element: <EditorSession as UiEditing>::rename_ui_element_id,
     edit: |session, asset, action| match action {
         AssetStructureAction::Insert { parent, template } => {
-            session
-                .insert_ui_document_template(asset, parent, template)
-                .0
+            session.insert_ui_document_template(asset, parent, template).0
         }
         AssetStructureAction::Duplicate(element) => session.duplicate_ui_element(asset, element).0,
         AssetStructureAction::Delete(element) => session.delete_ui_element(asset, element),
@@ -164,12 +150,11 @@ const ACTIONS: InspectorActionProvider = InspectorActionProvider {
     },
 };
 
-const SOURCE: acacia_editor::package::AssetSourceProvider =
-    acacia_editor::package::AssetSourceProvider {
-        package: PACKAGE,
-        kind: "ui-document",
-        path: crate::authoring_source::ui_document_source_path,
-    };
+const SOURCE: acacia_editor::package::AssetSourceProvider = acacia_editor::package::AssetSourceProvider {
+    package: PACKAGE,
+    kind: "ui-document",
+    path: crate::authoring_source::ui_document_source_path,
+};
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(STRUCTURE);

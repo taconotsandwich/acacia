@@ -16,8 +16,7 @@ use glam::Vec2;
 fn editor_2d_gizmo_hit_tests_and_drags_with_the_2d_camera() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
-    let renderer =
-        acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+    let renderer = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, renderer);
     r.set_selection(Some("sprite".to_string()));
     r.configure_editor_camera_2d();
@@ -65,8 +64,7 @@ fn editor_2d_gizmo_hit_tests_and_drags_with_the_2d_camera() {
 fn editor_2d_rotate_tool_draws_and_drags_a_ring_about_z() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
-    let renderer =
-        acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+    let renderer = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, renderer);
     r.set_selection(Some("sprite".to_string()));
     r.configure_editor_camera_2d();

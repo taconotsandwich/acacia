@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
-    PlayCursor, PlayError, PlayInput, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode,
-    PlayStepResult, PlayTextInput, PlayViewport,
+    PlayCursor, PlayError, PlayInput, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult,
+    PlayTextInput, PlayViewport,
 };
 use acacia_node::NodeFile;
 
@@ -43,11 +43,7 @@ impl PlayModeBackend for TickingBackend {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        _world: &NodeFile,
-        _project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
         self.active = true;
         self.frame = 0;
         Ok(PlayStepResult {
@@ -66,9 +62,7 @@ impl PlayModeBackend for TickingBackend {
             let frame = self.frame + 1;
             if self.panic_on_frame == Some(frame) {
                 self.active = false;
-                return Err(PlayError::backend(format!(
-                    "script panic on frame {frame}: boom"
-                )));
+                return Err(PlayError::backend(format!("script panic on frame {frame}: boom")));
             }
             self.frame = frame;
             logs.push(PlayLog::info(format!("frame {frame}")));
@@ -134,12 +128,7 @@ impl Served {
         let (output, output_writer) = io::pipe().expect("an output pipe");
         let (done, finished) = mpsc::channel();
         thread::spawn(move || {
-            let outcome = serve::run(
-                BufReader::new(input_reader),
-                output_writer,
-                &mut backend,
-                None,
-            );
+            let outcome = serve::run(BufReader::new(input_reader), output_writer, &mut backend, None);
             let _ = done.send((outcome, backend));
         });
         let (answered, answers) = mpsc::channel();
@@ -223,23 +212,16 @@ impl Served {
             if finished {
                 return seen;
             }
-            assert!(
-                Instant::now() < deadline,
-                "the loop never got there: {seen:?}"
-            );
+            assert!(Instant::now() < deadline, "the loop never got there: {seen:?}");
             thread::sleep(Duration::from_millis(2));
         }
     }
 
     /// Wait for the loop to end, and hand back the backend it served.
     pub(crate) fn finish(self) -> TickingBackend {
-        let Self {
-            input, finished, ..
-        } = self;
+        let Self { input, finished, .. } = self;
         drop(input);
-        let (outcome, backend) = finished
-            .recv_timeout(ANSWER_TIMEOUT)
-            .expect("the loop must end");
+        let (outcome, backend) = finished.recv_timeout(ANSWER_TIMEOUT).expect("the loop must end");
         outcome.expect("the loop must end without a transport error");
         backend
     }

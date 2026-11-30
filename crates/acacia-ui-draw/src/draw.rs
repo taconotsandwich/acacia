@@ -12,9 +12,7 @@ use acacia_ui_api::{UiDrawKind, UiFillRule};
 use acacia_ui_layout::{DirtyFlags, LayoutResult};
 use acacia_ui_paint::UiTextInstance;
 use acacia_ui_style::{Color, ComputedStyle, FillRule};
-use acacia_ui_text::{
-    FontSystem, GlyphAtlas, PreparedText, ShapedText, TextAttributes, TextShaper,
-};
+use acacia_ui_text::{FontSystem, GlyphAtlas, PreparedText, ShapedText, TextAttributes, TextShaper};
 
 use super::path::{fill_path, stroke_path};
 use super::{MountedDom, NodeGeometry, UiDocumentStore, linear_rgba};
@@ -28,11 +26,7 @@ use acacia_ui_mount::systems::text::{populate_glyph_atlas, refresh_glyph_uvs};
 /// Placing glyphs can grow the atlas and move glyphs placed before, so the
 /// placement is read back only once every list has placed its own; a list whose
 /// glyphs moved is painted again.
-pub(super) fn shape_draw_lists(
-    store: &mut UiDocumentStore,
-    fonts: &mut FontSystem,
-    atlas: &mut GlyphAtlas,
-) {
+pub(super) fn shape_draw_lists(store: &mut UiDocumentStore, fonts: &mut FontSystem, atlas: &mut GlyphAtlas) {
     let faces = fonts.face_count();
     for (_, state) in store.iter_mut() {
         let scale = state.atlas_scale;
@@ -41,11 +35,7 @@ pub(super) fn shape_draw_lists(
                 continue;
             };
             let style = &node.computed_style;
-            let font = (
-                style.font_family.as_str(),
-                style.font_weight,
-                style.line_height,
-            );
+            let font = (style.font_family.as_str(), style.font_weight, style.line_height);
             if list.shapes.as_ref().is_some_and(|shapes| {
                 shapes.scale == scale
                     && shapes.faces == faces
@@ -108,12 +98,7 @@ fn shape(fonts: &mut FontSystem, style: &ComputedStyle, item: &UiDrawItem) -> Sh
     } else {
         f32::INFINITY
     };
-    shaper.shape(
-        fonts,
-        &PreparedText::verbatim(&item.data),
-        attributes,
-        width,
-    )
+    shaper.shape(fonts, &PreparedText::verbatim(&item.data), attributes, width)
 }
 
 /// Emit the draw list of the `<ui-draw>` element at `idx`, if it holds one,
@@ -172,20 +157,13 @@ fn color([r, g, b, a]: [f32; 4]) -> Color {
 }
 
 /// The glyphs of one shaped text item, its first line's top at `origin`.
-fn append_text(
-    geometry: &mut NodeGeometry,
-    shaped: &ShapedText,
-    origin: [f32; 2],
-    color: [f32; 4],
-) {
+fn append_text(geometry: &mut NodeGeometry, shaped: &ShapedText, origin: [f32; 2], color: [f32; 4]) {
     for line in &shaped.lines {
         for glyph in &line.glyphs {
             if glyph.width <= 0.0 || glyph.height <= 0.0 {
                 continue;
             }
-            geometry
-                .text_baselines
-                .insert(geometry.text.len(), origin[1] + line.y);
+            geometry.text_baselines.insert(geometry.text.len(), origin[1] + line.y);
             geometry.text.push(UiTextInstance {
                 position: [
                     origin[0] + glyph.x + glyph.raster_offset[0],

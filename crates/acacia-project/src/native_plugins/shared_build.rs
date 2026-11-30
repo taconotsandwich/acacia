@@ -67,8 +67,7 @@ pub(super) fn select(
     deadline: Option<Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<SharedBuildDir, PlayImageBuildError> {
-    std::fs::create_dir_all(cache)
-        .map_err(|error| format!("create {}: {error}", cache.display()))?;
+    std::fs::create_dir_all(cache).map_err(|error| format!("create {}: {error}", cache.display()))?;
     let lock = cache.join(LOCK);
     match FileLock::try_lock(open(&lock)?) {
         Ok(_exclusive) => prune(cache, key),
@@ -138,10 +137,7 @@ fn prune(cache: &Path, selected: &str) {
 }
 
 fn is_key(name: &str) -> bool {
-    name.len() == 64
-        && name
-            .bytes()
-            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    name.len() == 64 && name.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 fn last_use(directory: &Path) -> SystemTime {
@@ -156,13 +152,7 @@ fn toolchain(
     deadline: Option<Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Toolchain, PlayImageBuildError> {
-    let (rustc, selection) = version(
-        ("RUSTC", "rustc", "-vV"),
-        engine,
-        working_dir,
-        deadline,
-        should_cancel,
-    )?;
+    let (rustc, selection) = version(("RUSTC", "rustc", "-vV"), engine, working_dir, deadline, should_cancel)?;
     let (cargo, _) = version(
         ("CARGO", "cargo", "--version"),
         engine,
@@ -184,22 +174,10 @@ fn toolchain(
     })
 }
 
-fn key(
-    engine: &EngineSource,
-    toolchain: &Toolchain,
-    target: Option<&str>,
-) -> Result<String, PlayImageBuildError> {
-    let source = engine
-        .root
-        .canonicalize()
+fn key(engine: &EngineSource, toolchain: &Toolchain, target: Option<&str>) -> Result<String, PlayImageBuildError> {
+    let source = engine.root.canonicalize().map_err(|error| error.to_string())?;
+    let encoded = serde_json::to_vec(&(&engine.identity, source, toolchain, target.unwrap_or(&toolchain.host)))
         .map_err(|error| error.to_string())?;
-    let encoded = serde_json::to_vec(&(
-        &engine.identity,
-        source,
-        toolchain,
-        target.unwrap_or(&toolchain.host),
-    ))
-    .map_err(|error| error.to_string())?;
     Ok(acacia_asset::hash_bytes(&encoded).to_string())
 }
 

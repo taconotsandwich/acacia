@@ -17,13 +17,7 @@ pub(super) fn run_web(
     port: Option<u16>,
     open_browser: bool,
 ) -> Result<(), CliError> {
-    cmd_build(
-        project_dir,
-        profile,
-        TargetPlatform::Web,
-        ImportRole::Client,
-    )
-    .map_err(CliError::from)?;
+    cmd_build(project_dir, profile, TargetPlatform::Web, ImportRole::Client).map_err(CliError::from)?;
 
     let bundle_dir = project_dir
         .join("builds")
@@ -103,14 +97,7 @@ fn serve_connection(mut stream: TcpStream, root: &Path) -> Result<(), CliError> 
         return Ok(());
     }
     if request_line.len() > 8192 {
-        return write_response(
-            &mut stream,
-            414,
-            "URI Too Long",
-            "text/plain",
-            b"URI too long",
-            false,
-        );
+        return write_response(&mut stream, 414, "URI Too Long", "text/plain", b"URI too long", false);
     }
 
     let mut parts = request_line.split_whitespace();
@@ -177,14 +164,7 @@ fn serve_connection(mut stream: TcpStream, root: &Path) -> Result<(), CliError> 
         }
     };
     let body = fs::read(&path)?;
-    write_response(
-        &mut stream,
-        200,
-        "OK",
-        content_type(&path),
-        &body,
-        head_only,
-    )
+    write_response(&mut stream, 200, "OK", content_type(&path), &body, head_only)
 }
 
 fn write_bad_request(stream: &mut TcpStream) -> Result<(), CliError> {
@@ -253,9 +233,7 @@ fn resolve_request_path(root: &Path, target: &str) -> Result<PathBuf, PathResolu
     }
 
     let candidate = root.join(safe_relative);
-    let candidate = candidate
-        .canonicalize()
-        .map_err(|_| PathResolutionError::NotFound)?;
+    let candidate = candidate.canonicalize().map_err(|_| PathResolutionError::NotFound)?;
     if !candidate.starts_with(root) || !candidate.is_file() {
         return Err(PathResolutionError::Forbidden);
     }
@@ -339,12 +317,7 @@ fn browser_launch_command(os: &str, url: &str) -> Result<BrowserLaunchCommand, C
         },
         "windows" => BrowserLaunchCommand {
             program: "cmd",
-            args: vec![
-                "/C".to_string(),
-                "start".to_string(),
-                String::new(),
-                url.to_string(),
-            ],
+            args: vec!["/C".to_string(), "start".to_string(), String::new(), url.to_string()],
         },
         "linux" | "freebsd" | "openbsd" | "netbsd" | "dragonfly" => BrowserLaunchCommand {
             program: "xdg-open",

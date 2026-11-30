@@ -28,23 +28,17 @@ pub fn record_context(key: &str, value: &str) {
     let Some(path) = std::env::var_os("ACACIA_BENCH_OUTPUT") else {
         return;
     };
-    append(
-        Path::new(&path),
-        &serde_json::json!({"context": key, "value": value}),
-    );
+    append(Path::new(&path), &serde_json::json!({"context": key, "value": value}));
 }
 
 fn append(path: &Path, row: &serde_json::Value) {
     let mut bytes = serde_json::to_vec(row).expect("serialize benchmark record");
     bytes.push(b'\n');
-    let _writer = RECORD_WRITER
-        .lock()
-        .expect("benchmark record writer poisoned");
+    let _writer = RECORD_WRITER.lock().expect("benchmark record writer poisoned");
     let mut file = OpenOptions::new()
         .create(true)
         .append(true)
         .open(path)
         .expect("open benchmark output");
-    file.write_all(&bytes)
-        .expect("append complete benchmark record");
+    file.write_all(&bytes).expect("append complete benchmark record");
 }

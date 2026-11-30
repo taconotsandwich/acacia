@@ -2,8 +2,7 @@ use bitflags::bitflags;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BindGroupLayoutHandle, BufferHandle, SamplerHandle, TextureFormat, TextureViewDimension,
-    TextureViewHandle,
+    BindGroupLayoutHandle, BufferHandle, SamplerHandle, TextureFormat, TextureViewDimension, TextureViewHandle,
 };
 
 bitflags! {

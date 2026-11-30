@@ -16,10 +16,7 @@ impl Windows {
             }
             let title = entry.handle.properties()?.title.clone();
             let title = if title.trim().is_empty() {
-                self.registrations.borrow()[&entry.declaration]
-                    .descriptor
-                    .title
-                    .clone()
+                self.registrations.borrow()[&entry.declaration].descriptor.title.clone()
             } else {
                 title
             };
@@ -36,9 +33,7 @@ impl Windows {
         }
         let _removed = self.open.borrow_mut().remove(entry.handle.id());
         if self.initializing.get() && user {
-            self.closed_initializing
-                .borrow_mut()
-                .insert(entry.handle.id().into());
+            self.closed_initializing.borrow_mut().insert(entry.handle.id().into());
         }
         if self.focused.borrow().as_deref() == Some(entry.handle.id()) {
             self.focused.borrow_mut().take();
@@ -57,9 +52,7 @@ impl Windows {
         self.failures.borrow_mut().extend(entry.gui.clear());
     }
     pub(super) fn complete_close(&self, arguments: &Value) -> Result<(), String> {
-        let decision = arguments["decision"]
-            .as_str()
-            .ok_or("Missing close decision")?;
+        let decision = arguments["decision"].as_str().ok_or("Missing close decision")?;
         if !matches!(decision, "save" | "discard" | "cancel") {
             return Err("Unknown window close decision".into());
         }
@@ -70,9 +63,7 @@ impl Windows {
         let Some(expected) = expected else {
             return Ok(());
         };
-        if expected["instance"] != arguments["instance"]
-            || expected["request"] != arguments["request"]
-        {
+        if expected["instance"] != arguments["instance"] || expected["request"] != arguments["request"] {
             return Ok(());
         }
         entry.pending_close.borrow_mut().take();
@@ -109,9 +100,7 @@ impl Windows {
         if current.is_none() && self.focused.borrow().as_deref() != previous {
             return;
         }
-        let next = current
-            .and_then(|id| self.get(id))
-            .filter(|entry| entry.visible.get());
+        let next = current.and_then(|id| self.get(id)).filter(|entry| entry.visible.get());
         let current = next.as_ref().map(|entry| entry.handle.id());
         if self.focused.borrow().as_deref() == current {
             return;

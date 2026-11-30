@@ -2,8 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetKey, AssetRegistry, ImportManifest, ImportRecord, ImportRole, ImportTarget,
-    ManifestOutput, hash_bytes,
+    AssetKey, AssetRegistry, ImportManifest, ImportRecord, ImportRole, ImportTarget, ManifestOutput, hash_bytes,
 };
 use acacia_core::AssetId;
 use acacia_import::ProjectImportService;
@@ -23,9 +22,7 @@ fn make_temp_dir(label: &str) -> PathBuf {
 fn test_service(asset_dir: &Path) -> ProjectImportService {
     let target = ImportTarget::standard("linux", ImportRole::Client).unwrap();
     support::import_service(
-        asset_dir
-            .parent()
-            .expect("asset directory has project root"),
+        asset_dir.parent().expect("asset directory has project root"),
         target,
         &[],
     )
@@ -60,19 +57,11 @@ fn resolved_output_path(service: &ProjectImportService, asset_id: AssetId) -> Pa
 }
 
 fn registry_snapshot(service: &ProjectImportService) -> AssetRegistry {
-    service
-        .begin()
-        .expect("open import transaction")
-        .registry()
-        .clone()
+    service.begin().expect("open import transaction").registry().clone()
 }
 
 fn manifest_snapshot(service: &ProjectImportService) -> ImportManifest {
-    service
-        .begin()
-        .expect("open import transaction")
-        .manifest()
-        .clone()
+    service.begin().expect("open import transaction").manifest().clone()
 }
 
 include!("integration/importing.rs");

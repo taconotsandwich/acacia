@@ -21,9 +21,7 @@ pub(super) struct PreparedVoice {
 }
 
 impl PreparedVoice {
-    pub(super) fn preset_monitor(
-        &self,
-    ) -> Option<acacia_audio_voice::voice::monitor::VoiceMonitor> {
+    pub(super) fn preset_monitor(&self) -> Option<acacia_audio_voice::voice::monitor::VoiceMonitor> {
         (!self.tracked.monitor.preset_ready()).then(|| self.tracked.monitor.clone())
     }
 
@@ -77,13 +75,12 @@ impl AudioState {
         }
         let mut ambisonic = self.prepare_ambisonic(
             options.ambisonic.or_else(|| {
-                source
-                    .clip()
-                    .and_then(|clip| clip.ambisonic_format())
-                    .map(|format| acacia_audio_spatial::AmbisonicOptions {
+                source.clip().and_then(|clip| clip.ambisonic_format()).map(|format| {
+                    acacia_audio_spatial::AmbisonicOptions {
                         format,
                         ..Default::default()
-                    })
+                    }
+                })
             }),
             source.mix_channels(),
         )?;
@@ -101,8 +98,7 @@ impl AudioState {
             .as_ref()
             .map(|matrix| acacia_audio_core::PreparedMixMatrix::copy(matrix, &self.memory()))
             .transpose()?;
-        let resample_history =
-            acacia_audio_core::PreparedResampleHistory::new(source.mix_channels(), &self.memory())?;
+        let resample_history = acacia_audio_core::PreparedResampleHistory::new(source.mix_channels(), &self.memory())?;
         validate_options(options)?;
         if let Some(at) = &options.start_at {
             at.validate(self)?;
@@ -113,11 +109,8 @@ impl AudioState {
             .preset
             .as_ref()
             .is_some_and(|preset| preset.modulators.iter().flatten().any(|m| m.transposes()));
-        let time_stretch = self.prepare_time_stretch(
-            options.time_stretch,
-            time_stretch_format,
-            requires_transposition,
-        )?;
+        let time_stretch =
+            self.prepare_time_stretch(options.time_stretch, time_stretch_format, requires_transposition)?;
         if options.marker_positions.len() > 4096
             || options
                 .marker_positions
@@ -133,9 +126,7 @@ impl AudioState {
             .clip()
             .filter(|_| options.use_clip_markers && options.marker_positions.is_empty())
             .map(|clip| clip.metadata.cues.as_slice());
-        if cue_markers.is_some_and(|cues| {
-            cues.len() > 4096 || cues.iter().any(|cue| cue.frame > total_frames)
-        }) {
+        if cue_markers.is_some_and(|cues| cues.len() > 4096 || cues.iter().any(|cue| cue.frame > total_frames)) {
             return Err(AudioError::InvalidParameter {
                 name: "clip cues",
                 reason: "at most 4096 cues within the clip are supported",
@@ -147,25 +138,16 @@ impl AudioState {
                 reason: "must be finite",
             });
         }
-        let default_attenuation =
-            acacia_audio_spatial::spatial::attenuation::Attenuation::default();
-        let attenuation =
-            position.map(|_| options.attenuation.as_ref().unwrap_or(&default_attenuation));
+        let default_attenuation = acacia_audio_spatial::spatial::attenuation::Attenuation::default();
+        let attenuation = position.map(|_| options.attenuation.as_ref().unwrap_or(&default_attenuation));
         let (min_distance, max_distance, model) = attenuation
-            .map(|attenuation| {
-                (
-                    attenuation.min_distance,
-                    attenuation.max_distance,
-                    &attenuation.model,
-                )
-            })
+            .map(|attenuation| (attenuation.min_distance, attenuation.max_distance, &attenuation.model))
             .unwrap_or((
                 1.0,
                 100.0,
                 &acacia_audio_spatial::spatial::attenuation::AttenuationModel::Linear,
             ));
-        let attenuation_model =
-            acacia_audio_spatial::spatial::PreparedAttenuation::copy(model, &self.memory())?;
+        let attenuation_model = acacia_audio_spatial::spatial::PreparedAttenuation::copy(model, &self.memory())?;
         let spatial = position.map(|position| SpatialParams {
             position,
             velocity: Vec3::ZERO,
@@ -181,11 +163,8 @@ impl AudioState {
             occlusion: options.occlusion,
         });
         let voice_position = position.unwrap_or(Vec3::ZERO);
-        let playback_rate = options
-            .playback_rate
-            .clamp(MIN_PLAYBACK_RATE, MAX_PLAYBACK_RATE);
-        let mut start_frame =
-            (f64::from(options.start_seconds) * f64::from(sample_rate)).round() as u64;
+        let playback_rate = options.playback_rate.clamp(MIN_PLAYBACK_RATE, MAX_PLAYBACK_RATE);
+        let mut start_frame = (f64::from(options.start_seconds) * f64::from(sample_rate)).round() as u64;
         let loop_region = options
             .loop_region
             .clone()
@@ -201,8 +180,7 @@ impl AudioState {
                 });
             }
             if start_frame >= region.end {
-                start_frame =
-                    region.start + (start_frame - region.start) % (region.end - region.start);
+                start_frame = region.start + (start_frame - region.start) % (region.end - region.start);
             }
         }
         let voice = VirtualVoice {
@@ -224,11 +202,8 @@ impl AudioState {
         let spatializer = if ambisonic.is_some() {
             None
         } else {
-            self.spatializers.prepare(
-                options.spatializer.as_deref(),
-                output_sample_rate,
-                &self.memory(),
-            )?
+            self.spatializers
+                .prepare(options.spatializer.as_deref(), output_sample_rate, &self.memory())?
         };
         let named_spatializer = options
             .spatializer
@@ -286,12 +261,9 @@ impl AudioState {
                 &self.memory(),
             ),
         }?;
-        let allocation = self
-            .voice_pool
-            .allocate_reversible(voice)
-            .inspect_err(|_| {
-                self.diagnostics.reject_voice();
-            })?;
+        let allocation = self.voice_pool.allocate_reversible(voice).inspect_err(|_| {
+            self.diagnostics.reject_voice();
+        })?;
         let voice_id = allocation.id;
         let mut tracked = TrackedVoice {
             #[cfg(feature = "convolution")]
@@ -300,9 +272,7 @@ impl AudioState {
             position: std::sync::Mutex::new(position),
             geometry: None,
             listener_occlusion: Default::default(),
-            ambisonic: ambisonic
-                .as_ref()
-                .map(|value| std::sync::Mutex::new(value.options())),
+            ambisonic: ambisonic.as_ref().map(|value| std::sync::Mutex::new(value.options())),
             named_spatializer,
             mix_channels: source.mix_channels(),
             mix_matrix: mix_matrix.clone(),
@@ -318,9 +288,9 @@ impl AudioState {
             granular: None,
             midi: None,
             tape_speed: 1.0,
-            modulators: preset.modulators.map(|value| {
-                value.map(acacia_audio_voice::voice::modulation::control::ModulatorSlot::new)
-            }),
+            modulators: preset
+                .modulators
+                .map(|value| value.map(acacia_audio_voice::voice::modulation::control::ModulatorSlot::new)),
             oscillator: source.oscillator(),
             automation: Default::default(),
             pcm: std::array::from_fn(|_| None),

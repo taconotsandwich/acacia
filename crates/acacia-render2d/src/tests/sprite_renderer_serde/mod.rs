@@ -19,9 +19,7 @@ fn descriptor_round_trips() {
     world.add_component(e, r);
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
-    let v = (d.serialize_fn.as_ref().unwrap())(&world, e)
-        .unwrap()
-        .unwrap();
+    let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
 
     let loaded = world.spawn();
     (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
@@ -51,8 +49,7 @@ fn empty_sprite_reads_as_no_sprite() {
     table.insert("Sprite".into(), acacia_binary::Value::String(String::new()));
     let entity = world.spawn();
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
-    (d.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table))
-        .expect("an empty sprite decodes");
+    (d.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table)).expect("an empty sprite decodes");
 
     let renderer = world.get_component::<SpriteRenderer>(entity).unwrap();
     assert_eq!(renderer.sprite.id(), AssetId::NIL);

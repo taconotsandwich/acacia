@@ -5,19 +5,16 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, RenderLayers};
 use acacia_gpu::{
-    BindGroupHandle, BindGroupStore, BufferStore, FrameUploadBatch, GpuDevice, SamplerCache,
-    Tex2DRegistry, TextureStore,
+    BindGroupHandle, BindGroupStore, BufferStore, FrameUploadBatch, GpuDevice, SamplerCache, Tex2DRegistry,
+    TextureStore,
 };
 use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView};
-use acacia_render3d::components::{
-    BillboardQuadGpuMesh, BillboardRenderer, MeshFilter3D, MeshRenderer3D,
-};
+use acacia_render3d::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter3D, MeshRenderer3D};
 use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::visibility::{VisibilityBitset3D, bounding_sphere, render_bounding_sphere};
 use acacia_render3d::{
-    Camera3D, CameraOverlayStack, ExclusiveCamera3D, IndirectDrawBuffer, InstanceBuffer,
-    LodCrossfade, LodIndex, MaterialId, MeshGpuStore, MeshVertexOverrideStore, SkinnedMeshGpuStore,
-    SkinnedMeshRenderer3D,
+    Camera3D, CameraOverlayStack, ExclusiveCamera3D, IndirectDrawBuffer, InstanceBuffer, LodCrossfade, LodIndex,
+    MaterialId, MeshGpuStore, MeshVertexOverrideStore, SkinnedMeshGpuStore, SkinnedMeshRenderer3D,
 };
 use glam::{Mat4, Vec2, Vec3};
 
@@ -28,9 +25,7 @@ use crate::draw::{
 };
 use crate::instance_gpu_buffer::InstanceGpuBuffer;
 use crate::material::{AlphaMode, MaterialPassMask, MaterialPipelineKind, MaterialStore};
-use crate::project_material::{
-    AuthoredMaterialGpuStore, AuthoredMaterialPipelines, AuthoredMaterialStore,
-};
+use crate::project_material::{AuthoredMaterialGpuStore, AuthoredMaterialPipelines, AuthoredMaterialStore};
 use crate::sort_key::SortKey;
 use crate::unlit::UnlitPipelineRes;
 
@@ -42,9 +37,7 @@ mod draw_preparation;
 mod frame_plan;
 mod material_assets;
 mod probe_capture;
-pub(crate) use probe_capture::{
-    ProbeFace, plan_probe_face, render_probe_face, with_probe_capture_state,
-};
+pub(crate) use probe_capture::{ProbeFace, plan_probe_face, render_probe_face, with_probe_capture_state};
 mod static_instance_draws;
 
 pub(crate) use static_instance_draws::prepare_static_instance_layout;
@@ -59,28 +52,23 @@ pub use camera_preparation::upload_output_camera_uniforms;
 pub use draw_collection::{collect_draw_lists, prepare_camera_uniforms};
 pub use material_assets::sync_referenced_material_assets;
 
-pub(crate) fn warm_outputs(
-    world: &acacia_ecs::World,
-) -> Vec<acacia_render::RenderOutputDescriptor> {
+pub(crate) fn warm_outputs(world: &acacia_ecs::World) -> Vec<acacia_render::RenderOutputDescriptor> {
     let mut outputs = Vec::new();
-    world.query_each::<(Entity, &Camera3D), acacia_ecs::IncludeInactive, ()>(
-        |(_, (entity, camera))| {
-            let transform = world
-                .get_component::<GlobalTransform3D>(entity)
-                .map(|transform| *transform)
-                .unwrap_or_default();
-            let view =
-                acacia_render3d::current_render_view_from_camera3d(entity, camera, &transform);
-            let job = CameraRenderJob {
-                entity,
-                camera: camera.clone(),
-                transform,
-                settings: camera_settings(world, entity, camera),
-                is_main: true,
-            };
-            outputs.push(job.render_output(Some(view)));
-        },
-    );
+    world.query_each::<(Entity, &Camera3D), acacia_ecs::IncludeInactive, ()>(|(_, (entity, camera))| {
+        let transform = world
+            .get_component::<GlobalTransform3D>(entity)
+            .map(|transform| *transform)
+            .unwrap_or_default();
+        let view = acacia_render3d::current_render_view_from_camera3d(entity, camera, &transform);
+        let job = CameraRenderJob {
+            entity,
+            camera: camera.clone(),
+            transform,
+            settings: camera_settings(world, entity, camera),
+            is_main: true,
+        };
+        outputs.push(job.render_output(Some(view)));
+    });
     if outputs.is_empty() {
         outputs.push(active_camera_settings(world).render_output(None, true, None));
     }

@@ -129,7 +129,5 @@ const UNDOABLE: &[&str] = &[
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(CREATE_ROUTES);
     registry.add(EDIT_ROUTES);
-    registry.add(acacia_editor_protocol::routes::undoable::UndoableRoutes(
-        UNDOABLE,
-    ));
+    registry.add(acacia_editor_protocol::routes::undoable::UndoableRoutes(UNDOABLE));
 }

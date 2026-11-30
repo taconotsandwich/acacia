@@ -8,9 +8,7 @@ pub(super) fn replace(
 ) -> Result<UiCommandResultValue, UiCommandError> {
     let canvas = owner(store, args.element)?;
     let text = arena_text(arena, args.text)?;
-    let state = store
-        .get_mut(canvas)
-        .ok_or(UiCommandError::UnknownElement)?;
+    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
     changed(acacia_ui_mount::try_presentation_replace_selection(
         state,
         stream,

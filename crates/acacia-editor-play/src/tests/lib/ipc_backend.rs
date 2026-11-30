@@ -21,10 +21,10 @@ use crate::backend_contract::{WORLD_NAME, minimal_node, minimal_world};
 use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::ipc_backend::{IpcPlayBackend, REQUEST_TIMEOUT};
 use crate::{
-    FrameDescriptor, InspectionSnapshot, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError,
-    PlayInput, PlayInputState, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionId,
-    PlayStepResult, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
-    ScriptReloadMode, ScriptReloadResult, SharedFrameSlots,
+    FrameDescriptor, InspectionSnapshot, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput,
+    PlayInputState, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionId, PlayStepResult, PlayViewport,
+    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    SharedFrameSlots,
 };
 
 /// A play viewport of the given size, otherwise as a fresh window opens.
@@ -78,8 +78,7 @@ fn serve_peer(peer: UnixStream, answer: Answer) -> Vec<String> {
             Ok(0) | Err(_) => return seen,
             Ok(_) => {}
         }
-        let envelope: RequestEnvelope =
-            ipc::decode(&line).expect("the proxy must send request frames");
+        let envelope: RequestEnvelope = ipc::decode(&line).expect("the proxy must send request frames");
         let Some(id) = envelope.id else {
             seen.push(format!("- {}", label(&envelope.request)));
             continue;
@@ -113,21 +112,14 @@ fn label(request: &Request) -> String {
         Request::SetViewport { viewport } => {
             format!("SetViewport {}x{}", viewport.width, viewport.height)
         }
-        Request::Enter {
-            world,
-            project_root,
-        } => format!("Enter {} at {}", world.header.name, project_root.display()),
+        Request::Enter { world, project_root } => format!("Enter {} at {}", world.header.name, project_root.display()),
         Request::Step { frames } => format!("Step {frames}"),
         Request::Exit => "Exit".to_owned(),
         Request::Snapshot => "Snapshot".to_owned(),
         Request::UiCanvasSnapshots => "UiCanvasSnapshots".to_owned(),
         Request::InputState => "InputState".to_owned(),
         Request::InputStateSince { query } => format!("InputStateSince {query:?}"),
-        Request::SendCommand {
-            script,
-            field,
-            value,
-        } => format!("SendCommand {script}.{field}={value}"),
+        Request::SendCommand { script, field, value } => format!("SendCommand {script}.{field}={value}"),
         Request::Input(PlayInput::KeyLabels(labels)) => format!("Input key labels {labels:?}"),
         Request::Input(PlayInput::Keys(keys)) => format!("Input keys {}", keys.join("+")),
         Request::Input(PlayInput::Text(text)) => format!("Input text {text}"),
@@ -137,11 +129,9 @@ fn label(request: &Request) -> String {
         Request::Input(PlayInput::Scroll { x, y }) => format!("Input scroll {x},{y}"),
         Request::Input(PlayInput::MouseMotion { x, y }) => format!("Input motion {x},{y}"),
         Request::Input(PlayInput::Composition(step)) => format!("Input composition {step:?}"),
-        Request::Input(PlayInput::Gamepad {
-            pad,
-            control,
-            value,
-        }) => format!("Input gamepad {pad} {control} {value:?}"),
+        Request::Input(PlayInput::Gamepad { pad, control, value }) => {
+            format!("Input gamepad {pad} {control} {value:?}")
+        }
         Request::Input(PlayInput::FreeCursor) => "Input free cursor".to_owned(),
         Request::RenderFrame {
             world,
@@ -229,19 +219,15 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
             ..PlayWorldDiff::default()
         })),
         Request::CameraStatus => Response::CameraStatus(Some("Camera3D".to_owned())),
-        Request::InputStateSince { query } => Response::InputDiff(Ok(crate::PlayInputDiff::whole(
-            *query,
-            PlayInputState::default(),
-        ))),
+        Request::InputStateSince { query } => {
+            Response::InputDiff(Ok(crate::PlayInputDiff::whole(*query, PlayInputState::default())))
+        }
         Request::InputState => Response::InputState(Ok(PlayInputState {
             pending_events: 7,
             ..PlayInputState::default()
         })),
         Request::RenderFrame {
-            width,
-            height,
-            output,
-            ..
+            width, height, output, ..
         } => Response::RenderFrame(Ok(RenderedFrame {
             path: output.clone(),
             width: *width,
@@ -358,10 +344,7 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
         .send_command("Chess", "move", "e2e4")
         .expect("a forwarded command must be accepted");
     backend
-        .send_input(PlayInput::Keys(vec![
-            "Space".to_owned(),
-            "ArrowLeft".to_owned(),
-        ]))
+        .send_input(PlayInput::Keys(vec!["Space".to_owned(), "ArrowLeft".to_owned()]))
         .expect("forwarded keys must be queued");
     backend
         .send_input(PlayInput::KeyLabels(vec![
@@ -419,21 +402,13 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
         .set_run_mode(PlayRunMode::Running)
         .expect("a forwarded run mode must be accepted");
     let progress = backend.poll(None).expect("a forwarded poll must answer");
-    assert_eq!(
-        progress.frame, 30,
-        "the progress must be the one the child sent"
-    );
+    assert_eq!(progress.frame, 30, "the progress must be the one the child sent");
     assert_eq!(progress.logs.len(), 1, "the child's logs must come back");
     assert_eq!(backend.target_frame_rate(), Some(24));
     assert!(backend.is_active(), "a Flag(true) answer must read as true");
-    assert!(
-        !backend.scripts_loaded(),
-        "a Flag(false) answer must read as false"
-    );
+    assert!(!backend.scripts_loaded(), "a Flag(false) answer must read as false");
     let ids = vec![minimal_node().id];
-    backend
-        .delete_nodes(&ids)
-        .expect("a forwarded deletion must answer");
+    backend.delete_nodes(&ids).expect("a forwarded deletion must answer");
     assert_eq!(
         backend
             .duplicate_nodes(&ids)
@@ -488,10 +463,7 @@ fn one_way_input_is_never_answered_and_leaves_the_ids_in_step() {
         .send_input(PlayInput::Keys(vec!["Space".to_owned()]))
         .expect("keys must be queued");
     assert_eq!(
-        backend
-            .step(2)
-            .expect("the step behind an input must answer")
-            .frame,
+        backend.step(2).expect("the step behind an input must answer").frame,
         2,
         "the step must read its own answer, not one for the input"
     );
@@ -500,10 +472,7 @@ fn one_way_input_is_never_answered_and_leaves_the_ids_in_step() {
             .send_input(PlayInput::Text(text.to_owned()))
             .expect("text must be queued");
     }
-    assert!(
-        backend.is_active(),
-        "the predicate must read its own answer"
-    );
+    assert!(backend.is_active(), "the predicate must read its own answer");
 
     drop(backend);
     assert_eq!(

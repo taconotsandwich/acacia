@@ -1,17 +1,16 @@
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::{
-    AudioEventDefinition, EventLayer, EventTransition, Instrument, SelectionMode, StealingMode,
-    Timeline, TransitionDestination, child_options::ChildOptions, dialogue::DIALOGUE_WILDCARD,
-    dialogue::DialogueEntry, dialogue::DialogueEvent, layer_crossfade::LayerCrossfade,
-    music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer,
-    music_switch::MusicTransitionRule, playlist::MusicPlaylist, playlist::PlaylistItem,
-    stinger::MusicSync, stinger::Stinger, stinger::StingerTable, switch::SwitchCase,
+    AudioEventDefinition, EventLayer, EventTransition, Instrument, SelectionMode, StealingMode, Timeline,
+    TransitionDestination, child_options::ChildOptions, dialogue::DIALOGUE_WILDCARD, dialogue::DialogueEntry,
+    dialogue::DialogueEvent, layer_crossfade::LayerCrossfade, music_switch::MusicRuleMatch,
+    music_switch::MusicSwitchContainer, music_switch::MusicTransitionRule, playlist::MusicPlaylist,
+    playlist::PlaylistItem, stinger::MusicSync, stinger::Stinger, stinger::StingerTable, switch::SwitchCase,
     switch::SwitchContainer,
 };
 
 use acacia_audio_mixer::{
-    event::TransitionLatePolicy, event::parameter::ParameterDefinition,
-    event::parameter::ParameterFlags, event::parameter::ParameterKind,
+    event::TransitionLatePolicy, event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
+    event::parameter::ParameterKind,
 };
 use std::collections::BTreeMap;
 use std::fmt::Debug;
@@ -178,9 +177,7 @@ fn playlist() -> MusicPlaylist {
 fn music_rule() -> MusicTransitionRule {
     MusicTransitionRule {
         from: MusicRuleMatch::Any,
-        to: MusicRuleMatch::Case {
-            label: "metal".into(),
-        },
+        to: MusicRuleMatch::Case { label: "metal".into() },
         sync: MusicSync::ExitCue,
         fade_out: Fade::linear(0.25),
         fade_in: Fade::linear(0.5),

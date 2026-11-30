@@ -19,10 +19,7 @@ pub struct EntryPointFault;
 /// The entry-point name and panic payload are retained in the plugin's last-error
 /// slot for a host diagnostic.
 #[cfg(feature = "std")]
-pub fn guard_entry_point<R>(
-    entry_point: &str,
-    call: impl FnOnce() -> R,
-) -> Result<R, EntryPointFault> {
+pub fn guard_entry_point<R>(entry_point: &str, call: impl FnOnce() -> R) -> Result<R, EntryPointFault> {
     catch_unwind(AssertUnwindSafe(call)).map_err(|payload| {
         crate::set_last_error(format!(
             "entry point `{entry_point}` panicked: {}",
@@ -34,10 +31,7 @@ pub fn guard_entry_point<R>(
 
 /// The no-std embedded path has no unwinding runtime and cannot load a dylib.
 #[cfg(not(feature = "std"))]
-pub fn guard_entry_point<R>(
-    _entry_point: &str,
-    call: impl FnOnce() -> R,
-) -> Result<R, EntryPointFault> {
+pub fn guard_entry_point<R>(_entry_point: &str, call: impl FnOnce() -> R) -> Result<R, EntryPointFault> {
     Ok(call())
 }
 
@@ -47,10 +41,7 @@ pub fn guard_entry_point<R>(
 /// # Safety
 /// `host` must point to the host table the engine passed to `load`.
 #[doc(hidden)]
-pub unsafe fn run_plugin_load(
-    host: *const PluginHost,
-    load: impl FnOnce(&PluginHost) -> Result<(), String>,
-) -> i32 {
+pub unsafe fn run_plugin_load(host: *const PluginHost, load: impl FnOnce(&PluginHost) -> Result<(), String>) -> i32 {
     // SAFETY: this function's `# Safety` section requires `host` to point to the
     // engine's host table, which outlives the call to `load`.
     let host = unsafe { &*host };

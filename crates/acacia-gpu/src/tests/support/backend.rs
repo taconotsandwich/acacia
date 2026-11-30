@@ -87,11 +87,9 @@ impl Fixture {
     }
 
     pub fn submit(&self, pool: &gpu::TimestampQueryPool, count: u32) -> SubmissionId {
-        let mut encoder = self
-            .gpu
-            .create_command_encoder(&gpu::api::CommandEncoderDescriptor {
-                label: Some("mock timestamp frame"),
-            });
+        let mut encoder = self.gpu.create_command_encoder(&gpu::api::CommandEncoderDescriptor {
+            label: Some("mock timestamp frame"),
+        });
         for index in 0..count {
             pool.write_timestamp(&mut encoder, index);
         }
@@ -100,12 +98,7 @@ impl Fixture {
 
     pub fn assert_no_blocking_calls(&self) {
         let state = self.raw.state();
-        assert!(
-            state
-                .polls
-                .iter()
-                .all(|mode| matches!(mode, PollMode::Poll))
-        );
+        assert!(state.polls.iter().all(|mode| matches!(mode, PollMode::Poll)));
         assert_eq!(
             state.buffer_reads, 0,
             "timestamp collection must not read general GPU buffers"
@@ -164,10 +157,7 @@ impl RhiBackendFactory for Factory {
         self.0.adapter.backend
     }
 
-    fn enumerate_adapters(
-        &self,
-        _: Option<SharedSurfaceTarget>,
-    ) -> RhiFuture<'_, RhiResult<Vec<AdapterInfo>>> {
+    fn enumerate_adapters(&self, _: Option<SharedSurfaceTarget>) -> RhiFuture<'_, RhiResult<Vec<AdapterInfo>>> {
         Box::pin(async { Ok(vec![self.0.adapter.clone()]) })
     }
 
@@ -231,23 +221,14 @@ impl RhiDevice for TestDevice {
                     panic!("unexpected non-timestamp pass")
                 };
                 for command in packet.commands {
-                    let TransferCommand::WriteTimestamp {
-                        query_set,
-                        query_index,
-                    } = command
-                    else {
+                    let TransferCommand::WriteTimestamp { query_set, query_index } = command else {
                         panic!("unexpected transfer command")
                     };
                     assert!(
                         !state.destroyed.contains(&query_set),
                         "query set was destroyed before submission"
                     );
-                    let descriptor = &state
-                        .queries
-                        .iter()
-                        .find(|(handle, _)| *handle == query_set)
-                        .unwrap()
-                        .1;
+                    let descriptor = &state.queries.iter().find(|(handle, _)| *handle == query_set).unwrap().1;
                     assert!(query_index < descriptor.count);
                     writes.push((query_set, query_index));
                 }
@@ -297,11 +278,7 @@ impl RhiDevice for TestDevice {
         })
     }
 
-    fn map_buffer<'a>(
-        &'a self,
-        _: BufferReadback,
-        _: BufferVisit<'a>,
-    ) -> RhiFuture<'a, RhiResult<()>> {
+    fn map_buffer<'a>(&'a self, _: BufferReadback, _: BufferVisit<'a>) -> RhiFuture<'a, RhiResult<()>> {
         self.state().buffer_reads += 1;
         panic!("timestamp collection attempted general buffer readback")
     }
@@ -320,11 +297,7 @@ impl RhiDevice for TestDevice {
     fn create_texture(&self, _: &TextureDescriptor) -> RhiResult<TextureHandle> {
         panic!("unexpected texture allocation")
     }
-    fn create_texture_view(
-        &self,
-        _: TextureHandle,
-        _: &TextureViewDescriptor,
-    ) -> RhiResult<TextureViewHandle> {
+    fn create_texture_view(&self, _: TextureHandle, _: &TextureViewDescriptor) -> RhiResult<TextureViewHandle> {
         panic!("unexpected texture view")
     }
     fn create_sampler(&self, _: &SamplerDescriptor) -> RhiResult<SamplerHandle> {
@@ -333,19 +306,13 @@ impl RhiDevice for TestDevice {
     fn create_shader(&self, _: &ShaderDescriptor) -> RhiResult<ShaderHandle> {
         panic!("unexpected shader")
     }
-    fn create_bind_group_layout(
-        &self,
-        _: &BindGroupLayoutDescriptor,
-    ) -> RhiResult<BindGroupLayoutHandle> {
+    fn create_bind_group_layout(&self, _: &BindGroupLayoutDescriptor) -> RhiResult<BindGroupLayoutHandle> {
         Ok(BindGroupLayoutHandle::from_parts(0, 1).unwrap())
     }
     fn create_bind_group(&self, _: &BindGroupDescriptor) -> RhiResult<BindGroupHandle> {
         panic!("unexpected bind group")
     }
-    fn create_render_pipeline(
-        &self,
-        descriptor: &RenderPipelineDescriptor,
-    ) -> RhiResult<RenderPipelineHandle> {
+    fn create_render_pipeline(&self, descriptor: &RenderPipelineDescriptor) -> RhiResult<RenderPipelineHandle> {
         self.require_live(ObjectHandle::Shader(descriptor.vertex.shader))?;
         if let Some(fragment) = &descriptor.fragment {
             self.require_live(ObjectHandle::Shader(fragment.shader))?;
@@ -355,10 +322,7 @@ impl RhiDevice for TestDevice {
         }
         Ok(RenderPipelineHandle::from_parts(0, 1).unwrap())
     }
-    fn create_compute_pipeline(
-        &self,
-        descriptor: &ComputePipelineDescriptor,
-    ) -> RhiResult<ComputePipelineHandle> {
+    fn create_compute_pipeline(&self, descriptor: &ComputePipelineDescriptor) -> RhiResult<ComputePipelineHandle> {
         self.require_live(ObjectHandle::Shader(descriptor.shader))?;
         for &layout in &descriptor.bind_group_layouts {
             self.require_live(ObjectHandle::BindGroupLayout(layout))?;

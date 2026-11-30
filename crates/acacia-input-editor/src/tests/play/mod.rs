@@ -53,11 +53,7 @@ fn a_forwarded_gamepad_reaches_the_game_as_its_own_pad() {
         .unwrap();
     backend.step(1).unwrap();
     {
-        let input = backend
-            .play_session()
-            .unwrap()
-            .world()
-            .resource::<InputResource>();
+        let input = backend.play_session().unwrap().world().resource::<InputResource>();
         let south = ControlId(input.interner.lookup("Gamepad/South").unwrap());
         let stick = ControlId(input.interner.lookup("Gamepad/LeftStickX").unwrap());
         let pad = input
@@ -105,24 +101,13 @@ fn a_forwarded_scroll_reaches_the_game_as_mouse_scroll_delta() {
             .mouse
             .scroll_delta
     };
-    backend
-        .send_input(PlayInput::Scroll { x: 0.0, y: -1.0 })
-        .unwrap();
-    backend
-        .send_input(PlayInput::Scroll { x: 0.5, y: -2.0 })
-        .unwrap();
+    backend.send_input(PlayInput::Scroll { x: 0.0, y: -1.0 }).unwrap();
+    backend.send_input(PlayInput::Scroll { x: 0.5, y: -2.0 }).unwrap();
     backend.step(1).unwrap();
     assert_eq!(scroll(&backend), [0.5, -3.0], "a frame's wheel adds up");
     backend.step(1).unwrap();
     assert_eq!(scroll(&backend), [0.0, 0.0], "and lasts that frame only");
-    assert!(
-        backend
-            .send_input(PlayInput::Scroll {
-                x: f32::NAN,
-                y: 0.0
-            })
-            .is_err()
-    );
+    assert!(backend.send_input(PlayInput::Scroll { x: f32::NAN, y: 0.0 }).is_err());
     backend.exit().unwrap();
 }
 
@@ -150,12 +135,8 @@ fn locked_cursor_motion_reaches_mouse_delta() {
     };
     backend.send_input(pointer(40.0, 30.0)).unwrap();
     backend.step(1).unwrap();
-    backend
-        .send_input(PlayInput::MouseMotion { x: 3.0, y: -2.0 })
-        .unwrap();
-    backend
-        .send_input(PlayInput::MouseMotion { x: 1.5, y: 0.5 })
-        .unwrap();
+    backend.send_input(PlayInput::MouseMotion { x: 3.0, y: -2.0 }).unwrap();
+    backend.send_input(PlayInput::MouseMotion { x: 1.5, y: 0.5 }).unwrap();
     backend.step(1).unwrap();
     assert_eq!(
         mouse(&backend),
@@ -166,9 +147,7 @@ fn locked_cursor_motion_reaches_mouse_delta() {
     assert_eq!(mouse(&backend).1, [0.0, 0.0], "and lasts that frame only");
 
     backend.send_input(pointer(50.0, 30.0)).unwrap();
-    backend
-        .send_input(PlayInput::MouseMotion { x: 2.0, y: 0.0 })
-        .unwrap();
+    backend.send_input(PlayInput::MouseMotion { x: 2.0, y: 0.0 }).unwrap();
     backend.step(1).unwrap();
     assert_eq!(
         mouse(&backend),
@@ -196,11 +175,7 @@ fn locked_cursor_motion_reaches_mouse_delta() {
 #[test]
 fn one_unknown_key_name_does_not_block_the_others() {
     let mut backend = input_backend();
-    let held = |backend: &RuntimePlayBackend| {
-        debug_state(backend.play_session().unwrap())
-            .unwrap()
-            .keyboard_held
-    };
+    let held = |backend: &RuntimePlayBackend| debug_state(backend.play_session().unwrap()).unwrap().keyboard_held;
     let keys = |names: &[&str]| PlayInput::Keys(names.iter().map(|&name| name.into()).collect());
     let error = backend
         .send_input(keys(&["KeyA", "NoSuchKey", "Space"]))
@@ -235,9 +210,8 @@ fn forwarded_composition_reaches_the_games_keyboard() {
         .world_mut()
         .resource_mut::<InputResource>()
         .set_text_input_claimed(true);
-    let compose = |backend: &mut RuntimePlayBackend, step: PlayComposition| {
-        backend.send_input(PlayInput::Composition(step))
-    };
+    let compose =
+        |backend: &mut RuntimePlayBackend, step: PlayComposition| backend.send_input(PlayInput::Composition(step));
     compose(&mut backend, PlayComposition::Started).unwrap();
     compose(
         &mut backend,
@@ -290,24 +264,15 @@ fn play_child_key_display_name_uses_the_editor_labels() {
     use acacia_input::InputProvider;
     let mut backend = input_backend();
     let label = |backend: &RuntimePlayBackend, key: &str| {
-        let input = backend
-            .play_session()
-            .unwrap()
-            .world()
-            .resource::<InputResource>();
+        let input = backend.play_session().unwrap().world().resource::<InputResource>();
         input
             .providers
             .display_name(DeviceId(u32::MAX), &format!("Keyboard/{key}"))
             .map(|label| label.into_owned())
     };
-    let message = PlayInput::KeyLabels(vec![
-        ("KeyW".into(), "Z".into()),
-        ("Digit2".into(), "é".into()),
-    ]);
+    let message = PlayInput::KeyLabels(vec![("KeyW".into(), "Z".into()), ("Digit2".into(), "é".into())]);
     let encoded = serde_json::to_vec(&message).unwrap();
-    backend
-        .send_input(serde_json::from_slice(&encoded).unwrap())
-        .unwrap();
+    backend.send_input(serde_json::from_slice(&encoded).unwrap()).unwrap();
     backend.step(1).unwrap();
     assert_eq!(label(&backend, "KeyW").as_deref(), Some("Z"));
     assert_eq!(label(&backend, "Digit2").as_deref(), Some("é"));
@@ -331,9 +296,7 @@ fn play_child_key_display_name_uses_the_editor_labels() {
     backend.step(1).unwrap();
     assert_eq!(label(&backend, "KeyW").as_deref(), Some("W"));
     assert_eq!(label(&backend, "KeyQ").as_deref(), Some("A"));
-    backend
-        .send_input(PlayInput::Keys(vec!["KeyW".into()]))
-        .unwrap();
+    backend.send_input(PlayInput::Keys(vec!["KeyW".into()])).unwrap();
     backend.step(1).unwrap();
     assert!(
         debug_state(backend.play_session().unwrap())

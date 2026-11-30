@@ -8,12 +8,7 @@ fn identity(world: &World, entity: Entity) -> GpuEmitterId {
     GpuEmitterId {
         entity,
         dimension: <Emitter as ParticleSystemComponent>::Vec::DIMENSION,
-        instance: world
-            .get_component::<Emitter>(entity)
-            .unwrap()
-            .core()
-            .gpu
-            .instance,
+        instance: world.get_component::<Emitter>(entity).unwrap().core().gpu.instance,
     }
 }
 
@@ -38,9 +33,7 @@ fn replacement_rejects_an_old_readback_and_has_a_different_pool_key() {
     // Replacement happens entirely between executor passes.
     world.remove_component::<Emitter>(entity);
     let effect = CompiledEffect::compile(&crate::test_support::rate_effect(0.0, 10.0));
-    let inputs = || {
-        crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100)
-    };
+    let inputs = || crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
     let mut replacement = Emitter::default();
     replacement.emit(1);
     replacement.simulate_compiled(&effect, 0.1, inputs());
@@ -50,10 +43,7 @@ fn replacement_rejects_an_old_readback_and_has_a_different_pool_key() {
     assert_ne!(old, current);
     assert!(emitter_mut(&mut world, current).is_some());
     let occupied = HashSet::from([old]);
-    assert!(
-        !occupied.contains(&current),
-        "replacement cannot reuse the old slot"
-    );
+    assert!(!occupied.contains(&current), "replacement cannot reuse the old slot");
     for (id, sample) in samples(&[entry], &[0]) {
         assert!(emitter_mut(&mut world, id).is_none());
         if let Some(emitter) = emitter_mut(&mut world, id) {
@@ -84,8 +74,7 @@ fn clear_rejects_readbacks_and_drops_queued_device_work() {
     let old_generation = emitter.clear_generation();
     let effect = crate::test_support::rate_effect(100.0, 10.0);
     let compiled = CompiledEffect::compile(&effect);
-    let inputs =
-        crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
+    let inputs = crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
     emitter.simulate_compiled(&compiled, 0.1, inputs);
     assert!(!emitter.core().gpu.plan.is_empty());
     emitter.clear();
@@ -110,8 +99,7 @@ fn clear_rejects_readbacks_and_drops_queued_device_work() {
 fn cloning_and_deserializing_create_fresh_gpu_instances() {
     let emitter = Emitter::default();
     let clone = emitter.clone();
-    let restored: Emitter =
-        serde_json::from_value(serde_json::to_value(&emitter).unwrap()).unwrap();
+    let restored: Emitter = serde_json::from_value(serde_json::to_value(&emitter).unwrap()).unwrap();
     assert_ne!(emitter.core().gpu.instance, clone.core().gpu.instance);
     assert_ne!(emitter.core().gpu.instance, restored.core().gpu.instance);
 }
@@ -120,8 +108,7 @@ fn cloning_and_deserializing_create_fresh_gpu_instances() {
 fn a_plan_the_executor_could_not_submit_releases_its_reservation() {
     let mut emitter = Emitter::default();
     let effect = CompiledEffect::compile(&crate::test_support::rate_effect(100.0, 10.0));
-    let inputs =
-        crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
+    let inputs = crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
     emitter.simulate_compiled(&effect, 0.1, inputs);
     let plan = emitter.take_gpu_plan();
     assert_eq!(emitter.core().budget_count(), 10);
@@ -133,9 +120,7 @@ fn a_plan_the_executor_could_not_submit_releases_its_reservation() {
 fn an_unsimulated_system_discards_pending_work_but_keeps_executed_particles_charged() {
     let mut emitter = Emitter::default();
     let effect = CompiledEffect::compile(&crate::test_support::rate_effect(100.0, 10.0));
-    let inputs = || {
-        crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100)
-    };
+    let inputs = || crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
     emitter.simulate_compiled(&effect, 0.1, inputs());
     let plan = emitter.take_gpu_plan();
     emitter.record_gpu_execution(plan.frame, &[0.1], 0.1);
@@ -183,8 +168,5 @@ fn a_disabled_or_inactive_emitter_runs_but_is_not_drawn() {
         .map(|frame| (frame.id.entity, frame.drawn))
         .collect();
 
-    assert_eq!(
-        frames,
-        vec![(drawn, true), (disabled, false), (inactive, false)]
-    );
+    assert_eq!(frames, vec![(drawn, true), (disabled, false), (inactive, false)]);
 }

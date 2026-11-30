@@ -19,8 +19,8 @@ fn capability_validation_covers_behavior_only_packages() {
 #[test]
 fn capability_validation_rejects_unknown_engine_packages() {
     let packages = ["acacia-test-import-not-registered".to_string()];
-    let error = validate_engine_package_capabilities_with(&packages, "")
-        .expect_err("unknown engine package must be rejected");
+    let error =
+        validate_engine_package_capabilities_with(&packages, "").expect_err("unknown engine package must be rejected");
     assert_eq!(
         error,
         WorkerEnginePackageCapabilityError::UnknownEnginePackage {
@@ -33,8 +33,7 @@ fn capability_validation_rejects_unknown_engine_packages() {
 #[test]
 fn capability_validation_permits_only_explicit_fixture_packages() {
     let fixture = [super::super::test_importers::PACKAGE_MULTI_OUTPUT.to_string()];
-    validate_engine_package_capabilities_with(&fixture, "")
-        .expect("explicit fixture package should be accepted");
+    validate_engine_package_capabilities_with(&fixture, "").expect("explicit fixture package should be accepted");
 
     let unknown = ["acacia-test-import-not-registered".to_string()];
     assert_eq!(

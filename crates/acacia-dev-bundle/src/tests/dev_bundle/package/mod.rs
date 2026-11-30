@@ -192,11 +192,7 @@ fn an_installed_copy_of_the_staged_app_seals_and_verifies_ad_hoc() {
     let payload = root.join("slot/payload");
     std::fs::create_dir_all(payload.parent().unwrap()).unwrap();
     crate::install_copy::copy_path_following_file_links(&app_dir, &payload).unwrap();
-    std::fs::write(
-        payload.join("Contents/Resources/.acacia-dev-bundle-owner"),
-        b"token\n",
-    )
-    .unwrap();
+    std::fs::write(payload.join("Contents/Resources/.acacia-dev-bundle-owner"), b"token\n").unwrap();
 
     DevSigner::new(root, "-".to_string())
         .unwrap()
@@ -279,10 +275,7 @@ fn tarball_has_versioned_dir_real_exec_files_and_no_symlinks() {
     );
 
     let tarball = package_tarball(root, &bundle_dir, TargetPlatform::Fedora).unwrap();
-    assert_eq!(
-        tarball,
-        root.join("target/dev-package/acacia-0.1.0-fedora.tar.gz")
-    );
+    assert_eq!(tarball, root.join("target/dev-package/acacia-0.1.0-fedora.tar.gz"));
     assert!(tarball.is_file());
 
     // Every entry lives under the single top-level versioned directory and
@@ -316,10 +309,7 @@ fn tarball_has_versioned_dir_real_exec_files_and_no_symlinks() {
         }
     }
     assert!(saw_cli, "the CLI binary must be in the archive");
-    assert!(
-        saw_import_worker,
-        "the import worker binary must be in the archive"
-    );
+    assert!(saw_import_worker, "the import worker binary must be in the archive");
 
     // Extract and confirm the CLI is a real file with its executable bit.
     let extract_dir = root.join("extract");
@@ -333,10 +323,7 @@ fn tarball_has_versioned_dir_real_exec_files_and_no_symlinks() {
         .expect("run tar -xz");
     assert!(extract.success());
     assert_eq!(
-        acacia_engine_identity::capture::read(
-            &extract_dir.join("acacia-0.1.0/resources/engine-build.json")
-        )
-        .unwrap(),
+        acacia_engine_identity::capture::read(&extract_dir.join("acacia-0.1.0/resources/engine-build.json")).unwrap(),
         acacia_engine_identity::compiled()
     );
     let extracted_cli = extract_dir.join("acacia-0.1.0/bin/acacia");

@@ -57,26 +57,17 @@ struct BaselineReferences {
     run: RunReferences,
 }
 
-pub(in crate::bench) fn prune_current_targets(
-    home: &Path,
-    targets: &BTreeSet<String>,
-) -> Result<(), String> {
+pub(in crate::bench) fn prune_current_targets(home: &Path, targets: &BTreeSet<String>) -> Result<(), String> {
     let _shared = namespace::reserve_shared(&namespace::global(home))?;
     let paths = match manifests(&home.join("prepared"), false) {
         Ok(paths) => paths,
         Err(error) => {
-            eprintln!(
-                "SKIP prepared cache collection in {}: {error}",
-                home.display()
-            );
+            eprintln!("SKIP prepared cache collection in {}: {error}", home.display());
             return Ok(());
         }
     };
     for path in paths {
-        let stem = path
-            .file_stem()
-            .and_then(|name| name.to_str())
-            .unwrap_or_default();
+        let stem = path.file_stem().and_then(|name| name.to_str()).unwrap_or_default();
         let obsolete = if let Some(target) = stem.strip_prefix("target-") {
             !targets.contains(target)
         } else if stem.starts_with("set-") {
@@ -117,21 +108,13 @@ struct Reachable {
 }
 
 impl Reachable {
-    fn artifact(
-        &mut self,
-        containers: &[PathBuf],
-        artifact: &ArtifactReferences,
-    ) -> Result<(), String> {
+    fn artifact(&mut self, containers: &[PathBuf], artifact: &ArtifactReferences) -> Result<(), String> {
         identity(&artifact.id)?;
         let valid = containers.iter().any(|container| {
-            artifact
-                .directory
-                .strip_prefix(container)
-                .is_ok_and(|relative| {
-                    let mut components = relative.components();
-                    matches!(components.next(), Some(Component::Normal(_)))
-                        && components.next().is_none()
-                })
+            artifact.directory.strip_prefix(container).is_ok_and(|relative| {
+                let mut components = relative.components();
+                matches!(components.next(), Some(Component::Normal(_))) && components.next().is_none()
+            })
         });
         if !valid {
             return Err(format!(
@@ -179,11 +162,7 @@ pub(in crate::bench) fn prune(home: &Path) -> Result<(), String> {
     let _shared = namespace::reserve_shared(&global)?;
     let (mut namespaces, mut unknown_references) = namespaces(&global, home);
     let mut containers = vec![global.join("baseline-inputs")];
-    containers.extend(
-        namespaces
-            .iter()
-            .map(|scope| scope.directory.join("artifacts")),
-    );
+    containers.extend(namespaces.iter().map(|scope| scope.directory.join("artifacts")));
     let mut reachable = Reachable::default();
     let mut unknown_baselines = false;
     let baseline_paths = match manifests(&global.join("baselines"), true) {
@@ -195,8 +174,8 @@ pub(in crate::bench) fn prune(home: &Path) -> Result<(), String> {
         }
     };
     for path in baseline_paths {
-        if let Err(error) = read::<BaselineReferences>(&path)
-            .and_then(|baseline| reachable.run(&containers, &baseline.run))
+        if let Err(error) =
+            read::<BaselineReferences>(&path).and_then(|baseline| reachable.run(&containers, &baseline.run))
         {
             eprintln!("SKIP baseline {}: {error}", path.display());
             unknown_baselines = true;
@@ -293,10 +272,7 @@ pub(in crate::bench) fn prune(home: &Path) -> Result<(), String> {
 }
 
 fn skip(scope: &mut Namespace, error: &str) {
-    eprintln!(
-        "SKIP benchmark namespace {}: {error}",
-        scope.directory.display()
-    );
+    eprintln!("SKIP benchmark namespace {}: {error}", scope.directory.display());
     scope.skipped = true;
 }
 
@@ -320,9 +296,9 @@ fn namespaces(global: &Path, current: &Path) -> (Vec<Namespace>, bool) {
             _reservation: None,
         };
         let inspect = || -> Result<(Option<FileLock>, bool, bool), String> {
-            let kind = entry.file_type().map_err(|error| {
-                format!("inspect namespace {}: {error}", scope.directory.display())
-            })?;
+            let kind = entry
+                .file_type()
+                .map_err(|error| format!("inspect namespace {}: {error}", scope.directory.display()))?;
             if !kind.is_dir() || kind.is_symlink() {
                 return Err("benchmark namespace is not a real directory".into());
             }
@@ -332,8 +308,7 @@ fn namespaces(global: &Path, current: &Path) -> (Vec<Namespace>, bool) {
                 namespace::try_reserve(&scope.directory)?
             };
             let active = scope.directory != current && reservation.is_none();
-            let stale =
-                scope.directory != current && !active && missing_worktree(&scope.directory)?;
+            let stale = scope.directory != current && !active && missing_worktree(&scope.directory)?;
             Ok((reservation, active, stale))
         };
         match inspect() {
@@ -437,10 +412,7 @@ fn collect_objects(artifact: &Path, objects: &mut BTreeSet<OsString>) -> Result<
     let inventory_objects: BTreeMap<String, String> = read(&inventory)?;
     for object in inventory_objects.values() {
         if object.len() != 64 || !object.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-            return Err(format!(
-                "invalid object identity {object:?} in {}",
-                inventory.display()
-            ));
+            return Err(format!("invalid object identity {object:?} in {}", inventory.display()));
         }
         objects.insert(object.into());
     }
@@ -486,11 +458,7 @@ fn manifests(directory: &Path, recursive: bool) -> Result<Vec<PathBuf>, String> 
         }
         if recursive && kind.is_dir() {
             paths.extend(manifests(&path, true)?);
-        } else if kind.is_file()
-            && path
-                .extension()
-                .is_some_and(|extension| extension == "json")
-        {
+        } else if kind.is_file() && path.extension().is_some_and(|extension| extension == "json") {
             paths.push(path);
         }
     }

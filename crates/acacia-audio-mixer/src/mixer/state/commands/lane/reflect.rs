@@ -37,15 +37,18 @@ impl MixerEngine {
     }
 
     fn retire_reflection_storage(&mut self, storage: Box<ReflectionStorage>) {
-        self.reclaimer.defer(Reclaim::Command(AudioCommand::Reflect(
-            ReflectCommand::Prepare { storage },
-        )));
+        self.reclaimer
+            .defer(Reclaim::Command(AudioCommand::Reflect(ReflectCommand::Prepare {
+                storage,
+            })));
     }
 
     fn retire_voice_taps(&mut self, voice_id: VoiceId, taps: Box<[VoiceTap]>) {
-        self.reclaimer.defer(Reclaim::Command(AudioCommand::Reflect(
-            ReflectCommand::SetVoiceTaps { voice_id, taps },
-        )));
+        self.reclaimer
+            .defer(Reclaim::Command(AudioCommand::Reflect(ReflectCommand::SetVoiceTaps {
+                voice_id,
+                taps,
+            })));
     }
 
     /// Retires at most what this command brought and one older table, which is

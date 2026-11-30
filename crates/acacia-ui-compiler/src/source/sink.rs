@@ -179,22 +179,11 @@ impl TreeSink for SourceSink {
         }
     }
 
-    fn append_based_on_parent_node(
-        &self,
-        element: &usize,
-        _prev_element: &usize,
-        child: NodeOrText<usize>,
-    ) {
+    fn append_based_on_parent_node(&self, element: &usize, _prev_element: &usize, child: NodeOrText<usize>) {
         self.append(element, child);
     }
 
-    fn append_doctype_to_document(
-        &self,
-        _name: StrTendril,
-        _public_id: StrTendril,
-        _system_id: StrTendril,
-    ) {
-    }
+    fn append_doctype_to_document(&self, _name: StrTendril, _public_id: StrTendril, _system_id: StrTendril) {}
 
     fn get_template_contents(&self, target: &usize) -> usize {
         *target
@@ -223,13 +212,9 @@ impl TreeSink for SourceSink {
                     return;
                 }
                 data.nodes[node].parent = Some(parent);
-                data.nodes[parent as usize]
-                    .children
-                    .insert(position, node as u32);
+                data.nodes[parent as usize].children.insert(position, node as u32);
             }
-            NodeOrText::AppendText(text) => {
-                insert_text(&mut data, parent as usize, position, text, self.line.get())
-            }
+            NodeOrText::AppendText(text) => insert_text(&mut data, parent as usize, position, text, self.line.get()),
         }
     }
 
@@ -261,13 +246,7 @@ impl TreeSink for SourceSink {
 
     fn mark_script_already_started(&self, _node: &usize) {}
 
-    fn associate_with_form(
-        &self,
-        _target: &usize,
-        _form: &usize,
-        _nodes: (&usize, Option<&usize>),
-    ) {
-    }
+    fn associate_with_form(&self, _target: &usize, _form: &usize, _nodes: (&usize, Option<&usize>)) {}
 
     fn is_mathml_annotation_xml_integration_point(&self, _handle: &usize) -> bool {
         false

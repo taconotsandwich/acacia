@@ -1,10 +1,6 @@
 use cucumber::gherkin::{Scenario, StepType};
 
-pub(super) fn validate_scenario_step_phases(
-    scenario: &Scenario,
-    location: &str,
-    violations: &mut Vec<String>,
-) {
+pub(super) fn validate_scenario_step_phases(scenario: &Scenario, location: &str, violations: &mut Vec<String>) {
     if scenario.steps.is_empty() {
         violations.push(format!("{location}: scenario has no executable steps"));
         return;

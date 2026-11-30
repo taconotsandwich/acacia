@@ -5,10 +5,7 @@ use acacia_audio_device::AudioState;
 use acacia_audio_midi_io::{MidiFilePlayback, MidiFilePlaybackInternal as _};
 use acacia_scripting_core::ffi::access::read_resource;
 
-fn playback<T>(
-    id: u64,
-    f: impl FnOnce(&mut MidiFilePlayback) -> Result<T, StatusCode>,
-) -> Result<T, StatusCode> {
+fn playback<T>(id: u64, f: impl FnOnce(&mut MidiFilePlayback) -> Result<T, StatusCode>) -> Result<T, StatusCode> {
     change(id, |entry| {
         let Entry::Playback(playback) = entry else {
             return Err(value::invalid("MIDI handle is not file playback"));
@@ -33,11 +30,9 @@ pub extern "C" fn acacia_audio_midi_file_playback_create(
     };
     let result = (|| {
         let timeline = timeline(id, |timeline| Ok(timeline.clone()))?;
-        let at =
-            crate::device::schedule::resolve(time_kind, time).map_err(status_from_audio_error)?;
-        let player =
-            read_resource::<AudioState, _>(|audio| MidiFilePlayback::new(audio, timeline, at))?
-                .map_err(status_from_audio_error)?;
+        let at = crate::device::schedule::resolve(time_kind, time).map_err(status_from_audio_error)?;
+        let player = read_resource::<AudioState, _>(|audio| MidiFilePlayback::new(audio, timeline, at))?
+            .map_err(status_from_audio_error)?;
         insert(Entry::Playback(player))
     })();
     value::write(out, result)
@@ -46,16 +41,13 @@ pub extern "C" fn acacia_audio_midi_file_playback_create(
 /// Writes a handle to an independent copy of the playback's timeline to `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_midi_file_playback_timeline(
-    id: u64,
-    out: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_midi_file_playback_timeline(id: u64, out: Out<'_, u64>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
     };
-    let result = playback(id, |player| Ok(player.timeline().clone()))
-        .and_then(|timeline| insert(Entry::Timeline(timeline)));
+    let result =
+        playback(id, |player| Ok(player.timeline().clone())).and_then(|timeline| insert(Entry::Timeline(timeline)));
     value::write(out, result)
 }
 
@@ -66,10 +58,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_status(
     out: Out<'_, FfiMidiFilePlaybackStatus>,
 ) -> StatusCode {
     let result = playback(id, |player| {
-        player
-            .status()
-            .map(playback_status)
-            .map_err(status_from_audio_error)
+        player.status().map(playback_status).map_err(status_from_audio_error)
     });
     value::write(out, result)
 }
@@ -77,11 +66,9 @@ pub extern "C" fn acacia_audio_midi_file_playback_status(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_playback_seek(id: u64, frame: u64) -> StatusCode {
-    playback(id, |player| {
-        player.seek(frame).map_err(status_from_audio_error)
-    })
-    .err()
-    .unwrap_or(StatusCode::Ok)
+    playback(id, |player| player.seek(frame).map_err(status_from_audio_error))
+        .err()
+        .unwrap_or(StatusCode::Ok)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -91,9 +78,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_pause(id: u64, paused: u8) -> 
         return value::invalid("MIDI paused flag must be zero or one");
     }
     playback(id, |player| {
-        player
-            .set_paused(paused != 0)
-            .map_err(status_from_audio_error)
+        player.set_paused(paused != 0).map_err(status_from_audio_error)
     })
     .err()
     .unwrap_or(StatusCode::Ok)
@@ -106,9 +91,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_loop(id: u64, looping: u8) -> 
         return value::invalid("MIDI looping flag must be zero or one");
     }
     playback(id, |player| {
-        player
-            .set_looping(looping != 0)
-            .map_err(status_from_audio_error)
+        player.set_looping(looping != 0).map_err(status_from_audio_error)
     })
     .err()
     .unwrap_or(StatusCode::Ok)
@@ -129,10 +112,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_stop(id: u64) -> StatusCode {
 /// `info` is untouched when nothing is due.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_midi_file_playback_peek(
-    id: u64,
-    info: Out<'_, FfiMidiFileDispatchInfo>,
-) -> i32 {
+pub extern "C" fn acacia_audio_midi_file_playback_peek(id: u64, info: Out<'_, FfiMidiFileDispatchInfo>) -> i32 {
     if info.is_null() {
         report("info", ArgError::Null { len: None });
         return -1;

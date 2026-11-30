@@ -5,9 +5,7 @@ use acacia_ecs::World;
 use acacia_gpu::api::*;
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_material::CameraUniformBuffer;
-use acacia_render::{
-    EnvironmentEffects, RenderGraph, ResourceSizing, camera::CurrentRenderCameraOutput,
-};
+use acacia_render::{EnvironmentEffects, RenderGraph, ResourceSizing, camera::CurrentRenderCameraOutput};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use super::AtmosphereLuts;
@@ -105,10 +103,7 @@ pub(super) fn build(graph: &mut RenderGraph, world: &World, slices: u32) -> bool
     let Some(lut) = luts.current_gpu() else {
         return false;
     };
-    let Some(camera) = world
-        .get_resource::<CameraUniformBuffer>()
-        .map(|camera| camera.buffer)
-    else {
+    let Some(camera) = world.get_resource::<CameraUniformBuffer>().map(|camera| camera.buffer) else {
         return false;
     };
     luts.build_output_tables(graph);
@@ -158,15 +153,11 @@ pub(super) fn build(graph: &mut RenderGraph, world: &World, slices: u32) -> bool
                         },
                         BindGroupEntry {
                             binding: 3,
-                            resource: BindingResource::TextureView(
-                                resources.textures.view(lut.transmittance)?,
-                            ),
+                            resource: BindingResource::TextureView(resources.textures.view(lut.transmittance)?),
                         },
                         BindGroupEntry {
                             binding: 4,
-                            resource: BindingResource::TextureView(
-                                resources.textures.view(lut.multiscattering)?,
-                            ),
+                            resource: BindingResource::TextureView(resources.textures.view(lut.multiscattering)?),
                         },
                         BindGroupEntry {
                             binding: 5,
@@ -174,15 +165,11 @@ pub(super) fn build(graph: &mut RenderGraph, world: &World, slices: u32) -> bool
                         },
                         BindGroupEntry {
                             binding: 6,
-                            resource: BindingResource::TextureView(
-                                resources.textures.view(luminance)?,
-                            ),
+                            resource: BindingResource::TextureView(resources.textures.view(luminance)?),
                         },
                         BindGroupEntry {
                             binding: 7,
-                            resource: BindingResource::TextureView(
-                                resources.textures.view(transmittance)?,
-                            ),
+                            resource: BindingResource::TextureView(resources.textures.view(transmittance)?),
                         },
                     ],
                 })?;

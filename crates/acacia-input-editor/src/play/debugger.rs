@@ -1,13 +1,9 @@
 use acacia_editor_play::{
-    PlayInputAction, PlayInputContext, PlayInputDevice, PlayInputScheme, PlayInputState,
-    PlayInputUser,
+    PlayInputAction, PlayInputContext, PlayInputDevice, PlayInputScheme, PlayInputState, PlayInputUser,
 };
 use acacia_input::{InputProvider, InputResource};
 
-pub(super) fn state(
-    input: &InputResource,
-    handlers: &[acacia_runtime::InputHandlerInfo],
-) -> PlayInputState {
+pub(super) fn state(input: &InputResource, handlers: &[acacia_runtime::InputHandlerInfo]) -> PlayInputState {
     let mut result = PlayInputState {
         schemes: input
             .action_maps
@@ -58,8 +54,7 @@ pub(super) fn state(
                     .find(|action| action.action_id == intent.action_id)
                     .map(|action| (map.name.clone(), action.name.clone()))
             });
-            let (map, action) =
-                named.unwrap_or_else(|| (String::new(), intent.action_id.0.to_string()));
+            let (map, action) = named.unwrap_or_else(|| (String::new(), intent.action_id.0.to_string()));
             result.trace.push(acacia_editor_play::PlayInputTraceEntry {
                 user: index,
                 sequence: intent.sequence,
@@ -82,9 +77,7 @@ pub(super) fn state(
                     value: format!("{:?}", state.intent_log.current_value(action.action_id)),
                     handlers: handlers
                         .iter()
-                        .filter(|handler| {
-                            handler.user_index == index && handler.action_id == action.action_id.0
-                        })
+                        .filter(|handler| handler.user_index == index && handler.action_id == action.action_id.0)
                         .map(|handler| acacia_editor_play::PlayInputHandler {
                             event: handler.event.clone(),
                             owner: handler.owner.clone(),

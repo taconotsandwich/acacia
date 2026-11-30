@@ -35,9 +35,7 @@ pub(super) fn capabilities() -> Result<AudioInputProcessingCapabilities, AudioEr
 }
 /// A session-wide control must satisfy every capture's hard requirements.
 #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
-pub fn shared_echo_preference(
-    modes: impl Iterator<Item = AudioInputProcessingMode>,
-) -> Result<bool, AudioError> {
+pub fn shared_echo_preference(modes: impl Iterator<Item = AudioInputProcessingMode>) -> Result<bool, AudioError> {
     use acacia_audio_mixer::{
         input::processing::AudioInputProcessingMode::Preferred,
         input::processing::AudioInputProcessingMode::RequireDisabled,

@@ -13,12 +13,10 @@ pub(super) struct Worker {
 
 impl Worker {
     pub fn new(shared: Arc<Shared>, sink: crate::backend::OutputSink) -> Result<Self, AudioError> {
-        let window = web_sys::window().ok_or_else(|| {
-            AudioError::Device("MIDI output requires the browser main thread".into())
-        })?;
-        let bytes = acacia_audio_core::memory::arc_storage_bytes::<
-            RefCell<Option<crate::backend::OutputSink>>,
-        >() + acacia_audio_core::memory::arc_storage_bytes::<Cell<Option<i32>>>();
+        let window = web_sys::window()
+            .ok_or_else(|| AudioError::Device("MIDI output requires the browser main thread".into()))?;
+        let bytes = acacia_audio_core::memory::arc_storage_bytes::<RefCell<Option<crate::backend::OutputSink>>>()
+            + acacia_audio_core::memory::arc_storage_bytes::<Cell<Option<i32>>>();
         let mut storage = shared.storage.reserve_additional(bytes as u64)?;
         let sink = Rc::new(RefCell::new(Some(sink)));
         let timer = Rc::new(Cell::new(None));
@@ -53,10 +51,7 @@ impl Worker {
         storage.grow_to(bytes as u64 + std::mem::size_of_val(&callback) as u64)?;
         let callback = Closure::wrap(Box::new(callback) as Box<dyn FnMut()>);
         let handle = window
-            .set_interval_with_callback_and_timeout_and_arguments_0(
-                callback.as_ref().unchecked_ref(),
-                1,
-            )
+            .set_interval_with_callback_and_timeout_and_arguments_0(callback.as_ref().unchecked_ref(), 1)
             .map_err(|error| AudioError::Device(format!("MIDI timer: {error:?}")))?;
         timer.set(Some(handle));
         Ok(Self {

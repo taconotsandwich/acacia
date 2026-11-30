@@ -2,8 +2,8 @@
 //! off its output. The DSP clock schedules these; the document only says what to.
 
 use acacia_audio::{
-    AudioEventDefinition, EventLayer, Instrument, ParameterDefinition, ParameterFlags,
-    ParameterKind, SelectionMode, TransitionPhase,
+    AudioEventDefinition, EventLayer, Instrument, ParameterDefinition, ParameterFlags, ParameterKind, SelectionMode,
+    TransitionPhase,
 };
 use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSettings};
 use acacia_editor_rs::CurveEditor;
@@ -62,10 +62,7 @@ fn a_saved_transition_lands_on_the_sample_its_quantization_names() {
         stage.set_bpm(bpm);
         let id = stage.play(&text);
         stage.render(LEAD);
-        stage
-            .events()
-            .trigger_transition(id, "to-chorus", None)
-            .unwrap();
+        stage.events().trigger_transition(id, "to-chorus", None).unwrap();
         stage.update();
         let status = stage.events().transition_status(id).unwrap().unwrap();
         assert_eq!(status.start_sample, Some(boundary as u64), "{at} at {bpm}");
@@ -85,10 +82,7 @@ fn a_marker_a_jump_lands_on_fires_on_the_boundary() {
     stage.set_bpm(240.0);
     let id = stage.play(&text);
     stage.render(LEAD);
-    stage
-        .events()
-        .trigger_transition(id, "to-chorus", None)
-        .unwrap();
+    stage.events().trigger_transition(id, "to-chorus", None).unwrap();
     stage.update();
     stage.render(12_000 + 1_024 - LEAD);
     assert_eq!(stage.markers, [(1, LEAD as u64), (0, 12_000)]);
@@ -111,17 +105,11 @@ fn a_saved_transition_fires_only_where_its_region_and_conditions_allow() {
     let (mut stage, text) = saved(eligible);
     let id = stage.play(&text);
     stage.render(1_000);
-    let refused = stage
-        .events()
-        .trigger_transition(id, "to-chorus", None)
-        .unwrap_err();
+    let refused = stage.events().trigger_transition(id, "to-chorus", None).unwrap_err();
     assert!(refused.to_string().contains("do not match"), "{refused}");
     stage.events().set_global_parameter("mode", 0.75).unwrap();
     stage.update();
-    stage
-        .events()
-        .trigger_transition(id, "to-chorus", None)
-        .unwrap();
+    stage.events().trigger_transition(id, "to-chorus", None).unwrap();
 
     // Past its region, nothing does.
     let (mut stage, text) = saved(eligible);
@@ -129,10 +117,7 @@ fn a_saved_transition_fires_only_where_its_region_and_conditions_allow() {
     stage.events().set_global_parameter("mode", 0.75).unwrap();
     stage.update();
     stage.render(13_000);
-    let refused = stage
-        .events()
-        .trigger_transition(id, "to-chorus", None)
-        .unwrap_err();
+    let refused = stage.events().trigger_transition(id, "to-chorus", None).unwrap_err();
     assert!(refused.to_string().contains("do not match"), "{refused}");
     stage.render(2_000);
     assert_eq!(stage.heard[14_999], 14_999);
@@ -141,11 +126,7 @@ fn a_saved_transition_fires_only_where_its_region_and_conditions_allow() {
     let (mut stage, text) = saved(|event| {
         event.parameters.push(global("mode"));
         apply_text(event, MARKERS, "0.6 chorus").unwrap();
-        apply_rows(
-            event,
-            "to-chorus -> marker chorus, when=mode 0.5..1, automatic, fade=0",
-        )
-        .unwrap();
+        apply_rows(event, "to-chorus -> marker chorus, when=mode 0.5..1, automatic, fade=0").unwrap();
     });
     let _id = stage.play(&text);
     stage.render(1_024);
@@ -171,9 +152,7 @@ pub(super) fn every_instrument() -> Vec<Instrument> {
     };
     let parse_instrument = |toml_text: &str| -> Instrument { toml::from_str(toml_text).unwrap() };
     vec![
-        Instrument::Single {
-            clip: "one".to_owned(),
-        },
+        Instrument::Single { clip: "one".to_owned() },
         Instrument::Programmer {
             name: "line".to_owned(),
         },
@@ -234,11 +213,7 @@ fn what_the_panels_refuse_is_what_the_runtime_refuses() {
             position_seconds: 0.1,
         });
         let timeline_refused = marked.validate().is_err();
-        assert_eq!(
-            !holds_voices(&instrument),
-            timeline_refused,
-            "{instrument:?}"
-        );
+        assert_eq!(!holds_voices(&instrument), timeline_refused, "{instrument:?}");
         assert_eq!(
             apply_text(&mut marked.clone(), MARKERS, "0.1 a").is_err(),
             timeline_refused,
@@ -252,8 +227,7 @@ fn what_the_panels_refuse_is_what_the_runtime_refuses() {
             assert_eq!(allowed, plays_own_clips(&instrument), "{instrument:?}");
             if !allowed {
                 assert_eq!(jumping, marked, "a refused row leaves the event as it was");
-                jumping.timeline.transitions =
-                    super::super::transition_rows::parse_transitions(row, &[]).unwrap();
+                jumping.timeline.transitions = super::super::transition_rows::parse_transitions(row, &[]).unwrap();
             }
             assert_eq!(jumping.validate().is_ok(), allowed, "{instrument:?}");
         }
@@ -310,11 +284,7 @@ fn a_seek_back_rearms_the_markers_and_actions_it_passes_again() {
         .iter()
         .rposition(|heard| *heard == 4_800)
         .expect("the clip reached the marker again");
-    assert!(
-        again - 2_400 >= seek,
-        "landed at {} from {seek}",
-        again - 2_400
-    );
+    assert!(again - 2_400 >= seek, "landed at {} from {seek}", again - 2_400);
     assert_eq!(stage.heard[again - 1_000], 3_800);
     assert_eq!(stage.markers, [(0, 4_800), (0, again as u64)]);
     assert_eq!(stage.events().global_parameter("cue"), Some(1.0));
@@ -386,10 +356,7 @@ fn a_tempo_change_moves_the_boundary_a_saved_row_waits_for() {
     let id = stage.play(&text);
     stage.render(LEAD);
     stage.set_bpm(240.0);
-    stage
-        .events()
-        .trigger_transition(id, "to-chorus", None)
-        .unwrap();
+    stage.events().trigger_transition(id, "to-chorus", None).unwrap();
     stage.update();
     let status = stage.events().transition_status(id).unwrap().unwrap();
     assert_eq!(status.start_sample, Some(14_400));
@@ -437,10 +404,7 @@ fn a_cancelled_drag_leaves_the_engine_where_a_finished_one_moves_it() {
         editor.points()[0].x,
         f64::from(event.timeline.markers[0].position_seconds)
     );
-    assert!(
-        editor.release().is_none(),
-        "a cancelled drag writes nothing"
-    );
+    assert!(editor.release().is_none(), "a cancelled drag writes nothing");
     stage.play(&text);
     stage.render(6_000);
     assert_eq!(stage.markers, [(0, 4_800)]);
@@ -480,10 +444,7 @@ fn a_refused_row_changes_nothing_and_a_cancelled_transition_plays_on() {
 
     let id = stage.play(&text);
     stage.render(LEAD);
-    stage
-        .events()
-        .trigger_transition(id, "to-chorus", None)
-        .unwrap();
+    stage.events().trigger_transition(id, "to-chorus", None).unwrap();
     stage.update();
     assert!(stage.events().cancel_transition(id).unwrap());
     stage.update();

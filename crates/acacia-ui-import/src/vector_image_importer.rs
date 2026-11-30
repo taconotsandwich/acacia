@@ -16,9 +16,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{
-    AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
-};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata};
 use acacia_core::Asset;
 use acacia_ui_core::{UI_VECTOR_IMAGE_SCHEMA_VERSION, UiVectorImage, UiVectorShape};
 use usvg::tiny_skia_path::{self, PathSegment, PathStroker};
@@ -44,9 +42,7 @@ impl Importer for VectorImageImporter {
         &self,
         _request: &acacia_asset::ImportAnalyzeRequest,
     ) -> Result<acacia_asset::ImportAnalysis, AssetRegistryError> {
-        Ok(acacia_asset::ImportAnalysis::new(
-            self.metadata().algorithm_version,
-        )?)
+        Ok(acacia_asset::ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
     fn execute(
@@ -87,9 +83,7 @@ impl Importer for VectorImageImporter {
 
 /// The drawing an SVG `source` describes, and what it asked for that has no
 /// runtime fill.
-fn vector_image(
-    source: &[u8],
-) -> Result<(UiVectorImage, BTreeSet<&'static str>), AssetRegistryError> {
+fn vector_image(source: &[u8]) -> Result<(UiVectorImage, BTreeSet<&'static str>), AssetRegistryError> {
     let options = usvg::Options {
         // An import reads one file. An `<image>` is left out rather than read
         // from wherever it points, embedded or not.
@@ -151,23 +145,13 @@ impl Outlines {
             if let Some(fill) = path.fill() {
                 let outline = path.data().clone().transform(transform);
                 let even_odd = fill.rule() == usvg::FillRule::EvenOdd;
-                outlines.shape(
-                    fill.paint(),
-                    fill.opacity().get() * opacity,
-                    even_odd,
-                    outline,
-                );
+                outlines.shape(fill.paint(), fill.opacity().get() * opacity, even_odd, outline);
             }
         };
         let stroke = |outlines: &mut Self| {
             if let Some(stroke) = path.stroke() {
                 let outline = stroke_outline(path.data(), &stroke.to_tiny_skia(), transform);
-                outlines.shape(
-                    stroke.paint(),
-                    stroke.opacity().get() * opacity,
-                    false,
-                    outline,
-                );
+                outlines.shape(stroke.paint(), stroke.opacity().get() * opacity, false, outline);
             }
         };
         match path.paint_order() {
@@ -182,13 +166,7 @@ impl Outlines {
         }
     }
 
-    fn shape(
-        &mut self,
-        paint: &usvg::Paint,
-        alpha: f32,
-        even_odd: bool,
-        outline: Option<tiny_skia_path::Path>,
-    ) {
+    fn shape(&mut self, paint: &usvg::Paint, alpha: f32, even_odd: bool, outline: Option<tiny_skia_path::Path>) {
         let usvg::Paint::Color(color) = paint else {
             self.left_out.insert("gradients and patterns");
             return;
@@ -239,10 +217,9 @@ fn path_data(path: &tiny_skia_path::Path) -> String {
             PathSegment::QuadTo(control, to) => {
                 format!("Q {} {} {} {}", control.x, control.y, to.x, to.y)
             }
-            PathSegment::CubicTo(first, second, to) => format!(
-                "C {} {} {} {} {} {}",
-                first.x, first.y, second.x, second.y, to.x, to.y
-            ),
+            PathSegment::CubicTo(first, second, to) => {
+                format!("C {} {} {} {} {} {}", first.x, first.y, second.x, second.y, to.x, to.y)
+            }
             PathSegment::Close => "Z".to_owned(),
         })
         .collect();

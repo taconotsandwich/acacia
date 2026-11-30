@@ -13,12 +13,7 @@ fn replicated_derive_snapshot_health_full_encode() {
     let mut full = Vec::new();
     h.encode_full_into(&mut full);
     // Lock the postcard encoding: two fixed-width little-endian f32s.
-    assert_eq!(
-        full.len(),
-        8,
-        "two f32s = 8 bytes; got {} bytes",
-        full.len()
-    );
+    assert_eq!(full.len(), 8, "two f32s = 8 bytes; got {} bytes", full.len());
     // 100.0_f32 = 0x42c80000 LE -> [0x00, 0x00, 0xc8, 0x42].
     let expected: [u8; 8] = [
         0x00, 0x00, 0xc8, 0x42, // current
@@ -45,12 +40,7 @@ fn replicated_derive_snapshot_health_delta_one_field() {
     // Layout: 1-byte mask (2 fields fit in 1 byte) + 4 bytes for changed
     // field `current` (50.0_f32). Field 0 is `current` -> bit 0 set -> mask 0x01.
     // 50.0_f32 = 0x42480000 LE -> [0x00, 0x00, 0x48, 0x42].
-    assert_eq!(
-        delta.len(),
-        1 + 4,
-        "mask byte + one f32; got {}",
-        delta.len()
-    );
+    assert_eq!(delta.len(), 1 + 4, "mask byte + one f32; got {}", delta.len());
     let expected: [u8; 5] = [0x01, 0x00, 0x00, 0x48, 0x42];
     assert_eq!(delta.as_slice(), expected.as_slice());
 }

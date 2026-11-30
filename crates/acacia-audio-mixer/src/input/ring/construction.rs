@@ -34,13 +34,8 @@ fn ring(
 ) -> Result<(CaptureWriter, CaptureReader), AudioError> {
     let channels = channels.max(1);
     let capacity_blocks = capacity_blocks.max(1);
-    let samples = capacity_frames
-        .max(1)
-        .checked_mul(channels)
-        .ok_or_else(storage_error)?;
-    let sample_bytes = samples
-        .checked_mul(size_of::<f32>())
-        .ok_or_else(storage_error)?;
+    let samples = capacity_frames.max(1).checked_mul(channels).ok_or_else(storage_error)?;
+    let sample_bytes = samples.checked_mul(size_of::<f32>()).ok_or_else(storage_error)?;
     let block_bytes = capacity_blocks
         .checked_mul(size_of::<CaptureBlock>())
         .ok_or_else(storage_error)?;

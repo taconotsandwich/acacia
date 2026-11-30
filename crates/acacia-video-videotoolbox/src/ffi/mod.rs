@@ -7,9 +7,7 @@ use std::ptr::{self, NonNull};
 use std::sync::{Mutex, MutexGuard};
 
 use acacia_video::VideoError;
-use objc2_core_foundation::{
-    CFArray, CFBoolean, CFData, CFDictionary, CFNumber, CFRetained, CFString, CFType,
-};
+use objc2_core_foundation::{CFArray, CFBoolean, CFData, CFDictionary, CFNumber, CFRetained, CFString, CFType};
 
 use self::bindings as b;
 
@@ -66,19 +64,13 @@ impl Session {
         check_status(status, "create VideoToolbox AV1 decompression session")?;
         // SAFETY: a successful create wrote a session whose Create Rule reference is now ours.
         let raw = unsafe { adopt(raw) }.ok_or_else(|| {
-            VideoError::Decode(
-                "create VideoToolbox AV1 decompression session returned no session".into(),
-            )
+            VideoError::Decode("create VideoToolbox AV1 decompression session returned no session".into())
         })?;
 
         // VideoToolbox retains what it needs from both dictionaries before the
         // create call returns. Their Create Rule references are released here;
         // the format stays owned because each sample buffer also refers to it.
-        Ok(Self {
-            raw,
-            format,
-            output,
-        })
+        Ok(Self { raw, format, output })
     }
 
     pub(crate) fn decode(
@@ -108,8 +100,7 @@ impl Session {
     pub(crate) fn finish(&mut self) -> Result<Vec<Result<RawFrame, VideoError>>, VideoError> {
         // SAFETY: The live session is exclusively owned here. This call also
         // finishes delayed frames and waits until every callback has completed.
-        let status =
-            unsafe { b::vt_decompression_session_wait_for_asynchronous_frames(cf_ptr(&self.raw)) };
+        let status = unsafe { b::vt_decompression_session_wait_for_asynchronous_frames(cf_ptr(&self.raw)) };
         check_status(status, "finish delayed VideoToolbox AV1 frames")?;
         Ok(self.take_outputs())
     }
@@ -120,8 +111,7 @@ impl Session {
         // for every asynchronous callback. Clearing only after it returns
         // discards both delayed and in-flight pre-seek output, so none can
         // arrive after the queue is cleared.
-        let status =
-            unsafe { b::vt_decompression_session_wait_for_asynchronous_frames(cf_ptr(&self.raw)) };
+        let status = unsafe { b::vt_decompression_session_wait_for_asynchronous_frames(cf_ptr(&self.raw)) };
         self.locked_outputs().clear();
         check_status(status, "flush VideoToolbox AV1 decompression session")
     }
@@ -133,9 +123,7 @@ impl Session {
         duration: Option<f64>,
     ) -> Result<CFRetained<CFType>, VideoError> {
         if bytes.is_empty() {
-            return Err(VideoError::Decode(
-                "VideoToolbox received an empty AV1 packet".into(),
-            ));
+            return Err(VideoError::Decode("VideoToolbox received an empty AV1 packet".into()));
         }
 
         let mut block = ptr::null_mut();
@@ -157,19 +145,12 @@ impl Session {
         };
         check_status(status, "allocate CoreMedia AV1 block buffer")?;
         // SAFETY: a successful create wrote a block buffer whose Create Rule reference is now ours.
-        let block = unsafe { adopt(block) }
-            .ok_or_else(|| no_object("allocate CoreMedia AV1 block buffer"))?;
+        let block = unsafe { adopt(block) }.ok_or_else(|| no_object("allocate CoreMedia AV1 block buffer"))?;
 
         // SAFETY: CoreMedia allocated a writable block of exactly bytes.len()
         // bytes, and the source slice remains live for the duration of the copy.
-        let status = unsafe {
-            b::cm_block_buffer_replace_data_bytes(
-                bytes.as_ptr().cast(),
-                cf_ptr(&block),
-                0,
-                bytes.len(),
-            )
-        };
+        let status =
+            unsafe { b::cm_block_buffer_replace_data_bytes(bytes.as_ptr().cast(), cf_ptr(&block), 0, bytes.len()) };
         check_status(status, "copy AV1 packet into CoreMedia block buffer")?;
 
         let timing = b::CMSampleTimingInfo {
@@ -245,11 +226,7 @@ unsafe extern "C" fn output_callback(
             "VideoToolbox AV1 output callback returned no pixel buffer".into(),
         ))
     } else {
-        pixel::copy_pixel_buffer(
-            image_buffer,
-            cm_time_seconds(pts),
-            cm_time_seconds(duration),
-        )
+        pixel::copy_pixel_buffer(image_buffer, cm_time_seconds(pts), cm_time_seconds(duration))
     };
     // SAFETY: Session supplied this pointer from its stable Box<OutputState>,
     // and VideoToolbox cannot invoke the callback after Session invalidates it.
@@ -261,11 +238,7 @@ unsafe extern "C" fn output_callback(
         .push_back(result);
 }
 
-fn format_description(
-    width: u32,
-    height: u32,
-    configuration: &[u8],
-) -> Result<CFRetained<CFType>, VideoError> {
+fn format_description(width: u32, height: u32, configuration: &[u8]) -> Result<CFRetained<CFType>, VideoError> {
     let atom_name = CFString::from_static_str("av1C");
     let record = CFData::from_bytes(configuration);
     let atoms = CFDictionary::from_slices(&[&*atom_name], &[&*record]);
@@ -273,12 +246,10 @@ fn format_description(
     let extension_key = unsafe { b::CM_EXTENSION_SAMPLE_DESCRIPTION_ATOMS };
     let extensions = CFDictionary::from_slices(&[extension_key], &[&*atoms]);
 
-    let width = i32::try_from(width).map_err(|_| {
-        VideoError::Unsupported("AV1 coded width exceeds VideoToolbox limits".into())
-    })?;
-    let height = i32::try_from(height).map_err(|_| {
-        VideoError::Unsupported("AV1 coded height exceeds VideoToolbox limits".into())
-    })?;
+    let width = i32::try_from(width)
+        .map_err(|_| VideoError::Unsupported("AV1 coded width exceeds VideoToolbox limits".into()))?;
+    let height = i32::try_from(height)
+        .map_err(|_| VideoError::Unsupported("AV1 coded height exceeds VideoToolbox limits".into()))?;
     let mut format = ptr::null_mut();
     // SAFETY: The dimensions and AV1 fourcc are valid, the extension dictionary
     // owns its nested values, and `format` is a valid Create Rule output slot.
@@ -317,10 +288,8 @@ fn hardware_decoder_specification() -> CFRetained<CFDictionary<CFString, CFBoole
 /// back what it decoded, and the format that arrives tells the frame path which
 /// range it is in.
 fn image_buffer_attributes() -> CFRetained<CFDictionary<CFString, CFType>> {
-    let formats = CFArray::from_retained_objects(&[
-        CFNumber::new_i32(NV12_VIDEO_RANGE),
-        CFNumber::new_i32(NV12_FULL_RANGE),
-    ]);
+    let formats =
+        CFArray::from_retained_objects(&[CFNumber::new_i32(NV12_VIDEO_RANGE), CFNumber::new_i32(NV12_FULL_RANGE)]);
     let io_surface_properties = CFDictionary::<CFString, CFType>::empty();
     // SAFETY: CoreVideo defines both keys before any code of this process runs and never writes
     // them.

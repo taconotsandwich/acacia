@@ -89,9 +89,7 @@ pub(super) fn type_value(app: &mut App, entity: acacia_core::Entity, id: &str, t
     frames.begin_frame();
     frames.ingest(&acacia_window::WindowEvent {
         id: PRIMARY_WINDOW_ID,
-        kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
-            text.into(),
-        )),
+        kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(text.into())),
     });
     app.update();
     app.world
@@ -186,10 +184,7 @@ fn animation_key_selection_and_scrubbing_do_not_edit_source() {
             .index,
         1
     );
-    assert_eq!(
-        thread.handle().read().snapshot.animation_selection.playhead,
-        0.125
-    );
+    assert_eq!(thread.handle().read().snapshot.animation_selection.playhead, 0.125);
     let (start, end) = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -218,10 +213,7 @@ fn animation_key_selection_and_scrubbing_do_not_edit_source() {
     for focus_lost_mid_drag in [false, true] {
         window_focus(&mut app, focus_lost_mid_drag);
         click_at(&mut app, point);
-        assert_eq!(
-            thread.handle().read().snapshot.animation_selection.playhead,
-            0.125
-        );
+        assert_eq!(thread.handle().read().snapshot.animation_selection.playhead, 0.125);
         pointer_frame(&mut app, start, true);
         if focus_lost_mid_drag {
             window_focus(&mut app, false);
@@ -283,11 +275,7 @@ fn animation_asset_switch_and_ui_reload_discard_old_timing_drafts() {
             assert!(created.is_success(), "{created:?}");
             let path = path.unwrap();
             let snapshot = session.snapshot();
-            let asset = snapshot
-                .assets
-                .iter()
-                .find(|asset| asset.path == path)
-                .unwrap();
+            let asset = snapshot.assets.iter().find(|asset| asset.path == path).unwrap();
             assert!(session.select_asset(&asset.id).is_success());
             std::path::Path::new(&snapshot.project_path).join(path)
         })
@@ -323,12 +311,7 @@ fn animation_asset_switch_and_ui_reload_discard_old_timing_drafts() {
     run_until_idle(&mut app);
     assert_eq!(std::fs::read(&clip).unwrap(), authored);
     type_value(&mut app, entity, "animation-sample-rate", "48");
-    let handle = app
-        .world
-        .get_component::<UICanvas>(entity)
-        .unwrap()
-        .document
-        .clone();
+    let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
     assert!(handle.reload_with(edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });

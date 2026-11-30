@@ -14,9 +14,7 @@ use std::sync::Arc;
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::AssetServer;
 use acacia_ui_style::Cursor;
-use acacia_window::{
-    PointerCapabilities, WindowCommands, WindowCursorIcon, WindowCursorImage, WindowState, Windows,
-};
+use acacia_window::{PointerCapabilities, WindowCommands, WindowCursorIcon, WindowCursorImage, WindowState, Windows};
 
 use super::*;
 
@@ -68,8 +66,7 @@ pub(super) fn window_cursor(state: &MountedUiInstance, node: u32) -> UiWindowCur
 fn cursor_icon(state: &MountedUiInstance, node: u32, cursor: &Cursor) -> WindowCursorIcon {
     match cursor {
         Cursor::Auto
-            if controls::split::is_split(state.view(), node)
-                && !is_within_disabled_control(state.view(), node) =>
+            if controls::split::is_split(state.view(), node) && !is_within_disabled_control(state.view(), node) =>
         {
             if controls::split::axis(state.view(), node) == 0 {
                 WindowCursorIcon::ColResize
@@ -201,25 +198,16 @@ fn cursor_picture(texture: &Texture) -> Option<WindowCursorImage> {
 /// The shape and picture `window`'s pointer holds right now. `None` when the
 /// world knows of no such window, which is every headless test that never
 /// built one.
-fn current_cursor(
-    world: &World,
-    window: WindowId,
-) -> Option<(WindowCursorIcon, Option<WindowCursorImage>)> {
+fn current_cursor(world: &World, window: WindowId) -> Option<(WindowCursorIcon, Option<WindowCursorImage>)> {
     let held = |state: &WindowState| (state.cursor_icon, state.cursor_image.clone());
     let windows = world.get_resource::<Windows>();
-    let known = windows
-        .as_deref()
-        .and_then(|windows| windows.get(window))
-        .map(held);
+    let known = windows.as_deref().and_then(|windows| windows.get(window)).map(held);
     drop(windows);
     if known.is_some() {
         return known;
     }
     let state = world.get_resource::<WindowState>();
-    let fallback = state
-        .as_deref()
-        .filter(|state| state.id == window)
-        .map(held);
+    let fallback = state.as_deref().filter(|state| state.id == window).map(held);
     drop(state);
     fallback
 }

@@ -48,8 +48,7 @@ impl LibWatcher {
             self.watcher.watch(dir, RecursiveMode::NonRecursive)?;
             self.watched_dirs.insert(dir.to_path_buf());
         }
-        self.tracked
-            .insert(dylib_path.to_path_buf(), name.to_owned());
+        self.tracked.insert(dylib_path.to_path_buf(), name.to_owned());
         Ok(())
     }
 
@@ -97,11 +96,7 @@ impl LibWatcher {
         self.poll_batches(self.watcher.drain(), Instant::now())
     }
 
-    fn poll_batches(
-        &mut self,
-        batches: Vec<WatchBatch>,
-        now: Instant,
-    ) -> Result<Vec<WatchEvent>, Vec<notify::Error>> {
+    fn poll_batches(&mut self, batches: Vec<WatchBatch>, now: Instant) -> Result<Vec<WatchEvent>, Vec<notify::Error>> {
         let mut errors = Vec::new();
         for batch in batches {
             match batch {
@@ -116,10 +111,7 @@ impl LibWatcher {
                         }
                         if !matches!(
                             event.kind,
-                            EventKind::Any
-                                | EventKind::Create(_)
-                                | EventKind::Modify(_)
-                                | EventKind::Remove(_)
+                            EventKind::Any | EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_)
                         ) {
                             continue;
                         }
@@ -141,9 +133,7 @@ impl LibWatcher {
                 Ok(()) => {
                     self.rescan_at = None;
                     for path in self.tracked.keys() {
-                        self.pending
-                            .entry(path.clone())
-                            .or_insert(now + QUIET_PERIOD);
+                        self.pending.entry(path.clone()).or_insert(now + QUIET_PERIOD);
                     }
                 }
                 Err(watch_errors) => {
@@ -198,11 +188,7 @@ impl LibWatcher {
 
     fn repair_registrations(&mut self) -> Result<(), Vec<notify::Error>> {
         let mut watcher = EventWatcher::new(QUIET_PERIOD).map_err(|error| vec![error])?;
-        let dirs: HashSet<PathBuf> = self
-            .tracked
-            .keys()
-            .map(|path| parent_dir(path).to_path_buf())
-            .collect();
+        let dirs: HashSet<PathBuf> = self.tracked.keys().map(|path| parent_dir(path).to_path_buf()).collect();
         let mut errors = Vec::new();
         for dir in &dirs {
             if let Err(error) = watcher.watch(dir, RecursiveMode::NonRecursive) {

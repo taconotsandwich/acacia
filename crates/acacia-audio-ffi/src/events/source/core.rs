@@ -175,10 +175,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
         // A disabled source, or one on an inactive entity, stays silent: the
         // call is refused rather than starting a voice nothing owns.
         if world.query_one::<&D::Component, Active, ()>(e).is_none() {
-            set_last_error(&format!(
-                "{} is disabled and cannot play",
-                D::COMPONENT_NAME
-            ));
+            set_last_error(&format!("{} is disabled and cannot play", D::COMPONENT_NAME));
             return StatusCode::InvalidArgument;
         }
         let component_defaults = component.settings();
@@ -225,11 +222,11 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
         };
         resolved.placement = Some(D::placement(e));
         drop(component);
-        if let Err(error) = world.resource_mut::<AudioState>().observe_source_pose(
-            source_key::<D>(e),
-            position,
-            rotation,
-        ) {
+        if let Err(error) =
+            world
+                .resource_mut::<AudioState>()
+                .observe_source_pose(source_key::<D>(e), position, rotation)
+        {
             return status_from_audio_error(error);
         }
 
@@ -252,10 +249,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
     }
 }
 
-pub(super) fn audio_source_set_sound<D: AudioSourceFfiDomain>(
-    entity: FfiEntity,
-    asset_handle: u64,
-) -> StatusCode {
+pub(super) fn audio_source_set_sound<D: AudioSourceFfiDomain>(entity: FfiEntity, asset_handle: u64) -> StatusCode {
     let Some(handle) = typed_asset_handle::<AudioClip>(asset_handle) else {
         set_last_error("asset handle is not an AudioClipAsset");
         return StatusCode::InvalidArgument;
@@ -326,13 +320,11 @@ pub(super) fn audio_source_clear_sound<D: AudioSourceFfiDomain>(entity: FfiEntit
 pub(super) fn audio_source_has_sound<D: AudioSourceFfiDomain>(entity: FfiEntity) -> u8 {
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
-        world.get_component::<D::Component>(e).map(|component| {
-            if component.settings().sound.is_some() {
-                1u8
-            } else {
-                0u8
-            }
-        })
+        world.get_component::<D::Component>(e).map(
+            |component| {
+                if component.settings().sound.is_some() { 1u8 } else { 0u8 }
+            },
+        )
     }) {
         Some(Some(has_sound)) => has_sound,
         Some(None) => {
@@ -386,10 +378,7 @@ pub(super) fn update_all_source_voices<D: AudioSourceFfiDomain>(
     }
 }
 
-pub(super) fn audio_source_stop_all<D: AudioSourceFfiDomain>(
-    entity: FfiEntity,
-    fade_ms: u32,
-) -> StatusCode {
+pub(super) fn audio_source_stop_all<D: AudioSourceFfiDomain>(entity: FfiEntity, fade_ms: u32) -> StatusCode {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {

@@ -1,13 +1,13 @@
 use std::{ops::Range, sync::Arc};
 
 use acacia_rhi::{
-    AccessPlan, BufferHandle, BufferReadback, BufferUsages, BufferVisit, MemoryIntent, PollMode,
-    RhiDevice, RhiError, RhiFuture, RhiResult, SubmissionId, SubmissionProgress,
+    AccessPlan, BufferHandle, BufferReadback, BufferUsages, BufferVisit, MemoryIntent, PollMode, RhiDevice, RhiError,
+    RhiFuture, RhiResult, SubmissionId, SubmissionProgress,
 };
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{
-    MTLBlitCommandEncoder, MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandEncoder,
-    MTLCommandQueue, MTLDevice, MTLResourceOptions, MTLStorageMode,
+    MTLBlitCommandEncoder, MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandEncoder, MTLCommandQueue, MTLDevice,
+    MTLResourceOptions, MTLStorageMode,
 };
 
 use super::{
@@ -16,22 +16,13 @@ use super::{
 };
 
 impl MetalDevice {
-    pub(crate) fn poll_wait_command_buffer(
-        &self,
-        target: SubmissionId,
-    ) -> RhiResult<Option<CommittedCommandBuffer>> {
+    pub(crate) fn poll_wait_command_buffer(&self, target: SubmissionId) -> RhiResult<Option<CommittedCommandBuffer>> {
         self.check_lost()?;
         let submissions = self.submissions.lock();
-        if submissions
-            .latest_submitted
-            .is_none_or(|latest| target > latest)
-        {
+        if submissions.latest_submitted.is_none_or(|latest| target > latest) {
             return Err(RhiError::InvalidDescriptor {
                 object: "submission wait",
-                reason: format!(
-                    "submission {} was not submitted by this device",
-                    target.get()
-                ),
+                reason: format!("submission {} was not submitted by this device", target.get()),
             });
         }
         Ok(submissions
@@ -67,11 +58,7 @@ impl MetalDevice {
         Box::pin(async move { self.map_buffer_sync(request, &mut *visit) })
     }
 
-    fn map_buffer_sync(
-        &self,
-        request: BufferReadback,
-        visit: &mut dyn FnMut(&[u8]),
-    ) -> RhiResult<()> {
+    fn map_buffer_sync(&self, request: BufferReadback, visit: &mut dyn FnMut(&[u8])) -> RhiResult<()> {
         self.poll(PollMode::WaitFor(request.after))?;
         let source = self.serialized(|| self.buffers.lock().get(request.buffer).cloned())?;
         if !source
@@ -129,18 +116,14 @@ impl MetalDevice {
             last_submission: None,
         };
         let command_buffer = self.serialized(|| {
-            let command_buffer =
-                self.queue
-                    .commandBuffer()
-                    .ok_or_else(|| RhiError::DeviceLost {
-                        reason: "Metal could not create a readback command buffer".to_string(),
-                    })?;
-            let encoder =
-                command_buffer
-                    .blitCommandEncoder()
-                    .ok_or_else(|| RhiError::DeviceLost {
-                        reason: "Metal could not create a readback blit encoder".to_string(),
-                    })?;
+            let command_buffer = self.queue.commandBuffer().ok_or_else(|| RhiError::DeviceLost {
+                reason: "Metal could not create a readback command buffer".to_string(),
+            })?;
+            let encoder = command_buffer
+                .blitCommandEncoder()
+                .ok_or_else(|| RhiError::DeviceLost {
+                    reason: "Metal could not create a readback blit encoder".to_string(),
+                })?;
             // SAFETY: the range lies inside the source, checked above, and the destination was
             // allocated `size` bytes long.
             unsafe {
@@ -187,16 +170,13 @@ impl MetalDevice {
                     .get(handle)
                     .map_or(progress.latest_submitted, |buffer| buffer.last_submission);
                 match last {
-                    Some(pending)
-                        if !submission_completed(Some(pending), progress.latest_completed) =>
-                    {
+                    Some(pending) if !submission_completed(Some(pending), progress.latest_completed) => {
                         Ok(HostReadback::Wait(pending))
                     }
                     _ if managed && synchronized != Some(last) => self
                         .synchronize_managed(&source.value)
                         .map(|command_buffer| HostReadback::Synchronize(command_buffer, last)),
-                    _ => visit_bytes(source, range.clone(), &mut *visit)
-                        .map(|()| HostReadback::Visited),
+                    _ => visit_bytes(source, range.clone(), &mut *visit).map(|()| HostReadback::Visited),
                 }
             })?;
             match step {
@@ -215,18 +195,13 @@ impl MetalDevice {
 
     /// Commits a blit that brings the GPU's writes to `buffer` into its managed storage.
     fn synchronize_managed(&self, buffer: &MetalBuffer) -> RhiResult<CommittedCommandBuffer> {
-        let command_buffer = self
-            .queue
-            .commandBuffer()
-            .ok_or_else(|| RhiError::DeviceLost {
-                reason: "Metal could not create a managed-buffer synchronization command buffer"
-                    .to_string(),
-            })?;
+        let command_buffer = self.queue.commandBuffer().ok_or_else(|| RhiError::DeviceLost {
+            reason: "Metal could not create a managed-buffer synchronization command buffer".to_string(),
+        })?;
         let encoder = command_buffer
             .blitCommandEncoder()
             .ok_or_else(|| RhiError::DeviceLost {
-                reason: "Metal could not create a managed-buffer synchronization encoder"
-                    .to_string(),
+                reason: "Metal could not create a managed-buffer synchronization encoder".to_string(),
             })?;
         encoder.synchronizeResource(ProtocolObject::from_ref(buffer.argument()));
         encoder.endEncoding();
@@ -249,8 +224,7 @@ impl MetalDevice {
             while let Some(front) = submissions.inflight.front() {
                 match front.command_buffer.status() {
                     MTLCommandBufferStatus::Completed => {
-                        let mut completed =
-                            submissions.inflight.pop_front().expect("front was present");
+                        let mut completed = submissions.inflight.pop_front().expect("front was present");
                         tracing::trace!(target: "acacia_rhi_metal::surface", submission = completed.id.get(),
                             "retire completed submission");
                         submissions.latest_completed = Some(completed.id);
@@ -289,10 +263,7 @@ impl MetalDevice {
         if !submission_completed(last, self.submissions.lock().latest_completed) {
             self.reap_completed()?;
         }
-        Ok(submission_completed(
-            last,
-            self.submissions.lock().latest_completed,
-        ))
+        Ok(submission_completed(last, self.submissions.lock().latest_completed))
     }
 
     /// Records that submission `id` uses every buffer in `plan`.
@@ -308,10 +279,7 @@ impl MetalDevice {
 }
 
 /// Whether `last`, the latest submission to use a resource, has completed.
-pub(crate) fn submission_completed(
-    last: Option<SubmissionId>,
-    latest_completed: Option<SubmissionId>,
-) -> bool {
+pub(crate) fn submission_completed(last: Option<SubmissionId>, latest_completed: Option<SubmissionId>) -> bool {
     last.is_none_or(|last| latest_completed.is_some_and(|completed| completed >= last))
 }
 
@@ -326,11 +294,7 @@ enum HostReadback {
 }
 
 /// Shows `visit` the bytes of `range` in `buffer`, which the GPU has finished writing.
-fn visit_bytes(
-    buffer: &NativeBuffer,
-    range: Range<u64>,
-    visit: &mut dyn FnMut(&[u8]),
-) -> RhiResult<()> {
+fn visit_bytes(buffer: &NativeBuffer, range: Range<u64>, visit: &mut dyn FnMut(&[u8])) -> RhiResult<()> {
     let bytes = buffer
         .value
         .bytes(range.start as usize..range.end as usize)
@@ -352,12 +316,7 @@ fn check_command_buffer(command_buffer: &CommittedCommandBuffer) -> RhiResult<()
     } else {
         Err(RhiError::DeviceLost {
             reason: command_buffer.error().map_or_else(
-                || {
-                    format!(
-                        "Metal command buffer ended with status {:?}",
-                        command_buffer.status()
-                    )
-                },
+                || format!("Metal command buffer ended with status {:?}", command_buffer.status()),
                 |error| error.to_string(),
             ),
         })

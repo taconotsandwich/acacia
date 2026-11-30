@@ -6,14 +6,8 @@ fn window_locators_and_raw_input_preserve_window_and_item_identity() {
     let mut context = TestContext::default();
     let panel = context.ui_window("Inspector");
     panel.focus(true);
-    panel
-        .element("properties")
-        .item("position", "field")
-        .pointer_down();
-    panel
-        .element("properties")
-        .item(4_i64, "field")
-        .pointer_up();
+    panel.element("properties").item("position", "field").pointer_down();
+    panel.element("properties").item(4_i64, "field").pointer_up();
     panel.resize(900, 600);
     panel.close();
     panel.expect_open(false);
@@ -50,12 +44,7 @@ fn retained_locator_queues_in_order_and_keeps_the_authored_call_site() {
     locator.expect_checked(true);
     let commands = context.drain_commands();
     assert_eq!(commands.len(), 3);
-    let TestCommand::Ui {
-        target,
-        action,
-        source,
-    } = &commands[1]
-    else {
+    let TestCommand::Ui { target, action, source } = &commands[1] else {
         panic!("expected UI command");
     };
     assert_eq!(target, &UiTestTarget::fixture("Hud", "choice"));
@@ -67,10 +56,7 @@ fn retained_locator_queues_in_order_and_keeps_the_authored_call_site() {
         wire["action"],
         serde_json::json!({"kind":"expect_checked","value":false})
     );
-    assert_eq!(
-        serde_json::from_value::<TestCommand>(wire).unwrap(),
-        commands[0]
-    );
+    assert_eq!(serde_json::from_value::<TestCommand>(wire).unwrap(), commands[0]);
     locator.expect_visible(true);
     assert_eq!(context.drain_commands().len(), 1);
     assert!(context.drain_commands().is_empty());

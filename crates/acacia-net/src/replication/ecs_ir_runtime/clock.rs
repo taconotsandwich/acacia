@@ -28,8 +28,7 @@ pub(super) fn poll(world: &mut World, resources: &RuntimeResources) {
     let now = Instant::now();
     for peer in &resources.runtime.initial_state.hydrated {
         if let Some(nonce) = clock.next_probe(*peer, now) {
-            let bytes = encode_ecs_ir_message(&EcsIrMessage::ClockProbe(nonce))
-                .expect("fixed-size clock probe");
+            let bytes = encode_ecs_ir_message(&EcsIrMessage::ClockProbe(nonce)).expect("fixed-size clock probe");
             // Probes are expendable; a full bridge retries on the next interval.
             let _ = resources.bridge.enqueue_outbound(*peer, bytes);
         }
@@ -51,8 +50,7 @@ pub(super) fn respond(
     else {
         return Ok(());
     };
-    let bytes =
-        encode_ecs_ir_message(&EcsIrMessage::ClockSample(sample)).expect("fixed-size clock sample");
+    let bytes = encode_ecs_ir_message(&EcsIrMessage::ClockSample(sample)).expect("fixed-size clock sample");
     // Do not accumulate stale clock replies behind application traffic.
     let _ = resources.bridge.enqueue_outbound(peer, bytes);
     Ok(())

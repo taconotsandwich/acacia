@@ -46,11 +46,8 @@ fn encoded<T: Serialize>(type_name: &'static str, payload: &T) -> Vec<u8> {
 #[test]
 fn saved_scene_lighting_outputs_enter_the_runtime_catalog_through_the_worker() {
     let project = tempfile::tempdir().unwrap();
-    let service = crate::import_support::import_service(
-        project.path(),
-        ImportTarget::default(),
-        &["acacia-rendering3d"],
-    );
+    let service =
+        crate::import_support::import_service(project.path(), ImportTarget::default(), &["acacia-rendering3d"]);
     let scene = Path::new("assets/room.acacia");
     let cube = ReflectionProbePayload {
         face_size: 1,
@@ -68,10 +65,7 @@ fn saved_scene_lighting_outputs_enter_the_runtime_catalog_through_the_worker() {
     // Each source as the bake publishes it, at the key the renderer loads.
     for (relative, text, bytes, type_name) in [
         (
-            scene.with_extension(format!(
-                "lighting-reflection-{}.acaciadata",
-                Uuid::from_u128(1)
-            )),
+            scene.with_extension(format!("lighting-reflection-{}.acaciadata", Uuid::from_u128(1))),
             source(REFLECTION_PROBE_TYPE_NAME, &cube),
             encoded(REFLECTION_PROBE_TYPE_NAME, &cube),
             REFLECTION_PROBE_TYPE_NAME,
@@ -83,10 +77,7 @@ fn saved_scene_lighting_outputs_enter_the_runtime_catalog_through_the_worker() {
             PROBE_VOLUME_TYPE_NAME,
         ),
         (
-            scene.with_extension(format!(
-                "lighting-lightmap-{}.acaciadata",
-                Uuid::from_u128(3)
-            )),
+            scene.with_extension(format!("lighting-lightmap-{}.acaciadata", Uuid::from_u128(3))),
             source(LIGHTMAP_TYPE_NAME, &lightmap),
             encoded(LIGHTMAP_TYPE_NAME, &lightmap),
             LIGHTMAP_TYPE_NAME,
@@ -98,10 +89,7 @@ fn saved_scene_lighting_outputs_enter_the_runtime_catalog_through_the_worker() {
         let imported = service.import_file(&source).unwrap();
         assert!(imported.executed);
         assert_eq!(imported.artifacts.len(), 1);
-        assert_eq!(
-            std::fs::read(&imported.artifacts[0].output_path).unwrap(),
-            bytes
-        );
+        assert_eq!(std::fs::read(&imported.artifacts[0].output_path).unwrap(), bytes);
         let transaction = service.begin().unwrap();
         let entry = transaction
             .registry()

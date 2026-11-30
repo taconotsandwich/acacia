@@ -8,9 +8,8 @@ use crate::core::channel::ChannelKind;
 use crate::core::net::ConnectionId;
 
 use super::budgets::{
-    INBOX_QUEUE_CAPACITY, RAW_INBOX_BYTE_CAPACITY, RAW_INBOX_BYTE_CAPACITY_PER_PEER,
-    RAW_INBOX_GLOBAL_BYTE_CAPACITY, RAW_INBOX_QUEUE_CAPACITY_PER_PEER, release_bytes,
-    try_reserve_bytes,
+    INBOX_QUEUE_CAPACITY, RAW_INBOX_BYTE_CAPACITY, RAW_INBOX_BYTE_CAPACITY_PER_PEER, RAW_INBOX_GLOBAL_BYTE_CAPACITY,
+    RAW_INBOX_QUEUE_CAPACITY_PER_PEER, release_bytes, try_reserve_bytes,
 };
 use super::{RawInboxEntry, RawInboxPush};
 
@@ -117,10 +116,7 @@ impl RawInboxBuffer {
         let peer = self.ready.pop_front()?;
         assert!(self.ready_set.remove(&peer));
         let ((channel, payload), empty) = {
-            let queue = self
-                .peers
-                .get_mut(&peer)
-                .expect("ready raw-inbox peer disappeared");
+            let queue = self.peers.get_mut(&peer).expect("ready raw-inbox peer disappeared");
             let entry = queue
                 .queue
                 .pop_front()
@@ -133,10 +129,7 @@ impl RawInboxBuffer {
         self.bytes -= payload.len();
         self.budget.release(peer, payload.len());
         if empty {
-            let removed = self
-                .peers
-                .remove(&peer)
-                .expect("empty raw-inbox peer disappeared");
+            let removed = self.peers.remove(&peer).expect("empty raw-inbox peer disappeared");
             debug_assert_eq!(removed.bytes, 0);
         } else {
             self.mark_ready(peer);
@@ -144,12 +137,7 @@ impl RawInboxBuffer {
         Some((peer, channel, payload))
     }
 
-    pub(super) fn push(
-        &mut self,
-        from: ConnectionId,
-        channel: ChannelKind,
-        payload: &[u8],
-    ) -> RawInboxPush {
+    pub(super) fn push(&mut self, from: ConnectionId, channel: ChannelKind, payload: &[u8]) -> RawInboxPush {
         let mut outcome = RawInboxPush::default();
         if payload.len() > RAW_INBOX_BYTE_CAPACITY {
             outcome.messages_dropped = 1;
@@ -160,8 +148,7 @@ impl RawInboxBuffer {
         while self.len >= INBOX_QUEUE_CAPACITY
             || self.bytes.saturating_add(payload.len()) > RAW_INBOX_BYTE_CAPACITY
             || self.peer_len(from) >= RAW_INBOX_QUEUE_CAPACITY_PER_PEER
-            || self.peer_bytes(from).saturating_add(payload.len())
-                > RAW_INBOX_BYTE_CAPACITY_PER_PEER
+            || self.peer_bytes(from).saturating_add(payload.len()) > RAW_INBOX_BYTE_CAPACITY_PER_PEER
         {
             if self.lossless {
                 outcome.messages_dropped += 1;
@@ -227,10 +214,7 @@ impl RawInboxBuffer {
         self.bytes -= payload_bytes;
         self.budget.release(peer, payload_bytes);
         if empty {
-            let removed = self
-                .peers
-                .remove(&peer)
-                .expect("empty raw-inbox peer disappeared");
+            let removed = self.peers.remove(&peer).expect("empty raw-inbox peer disappeared");
             debug_assert_eq!(removed.bytes, 0);
             self.ready_set.remove(&peer);
             self.ready.retain(|ready| *ready != peer);

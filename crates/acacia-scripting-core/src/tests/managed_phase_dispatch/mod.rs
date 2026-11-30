@@ -142,13 +142,7 @@ fn failed_dispatch_drains_fatal_before_next_dispatch_on_same_thread() {
     script_fatal::clear();
     let mut packet = ManagedPhasePacket::default();
     let error = packet
-        .dispatch(
-            fatal_error_dispatch,
-            21,
-            ScriptDispatchPhase::Update,
-            0.0,
-            &[],
-        )
+        .dispatch(fatal_error_dispatch, 21, ScriptDispatchPhase::Update, 0.0, &[])
         .unwrap_err();
     let message = error.to_string();
     assert!(message.contains("managed callback failed"));
@@ -166,13 +160,7 @@ fn malformed_response_drains_fatal_before_next_dispatch_on_same_thread() {
     script_fatal::clear();
     let mut packet = ManagedPhasePacket::default();
     let error = packet
-        .dispatch(
-            fatal_malformed_dispatch,
-            22,
-            ScriptDispatchPhase::LateUpdate,
-            0.0,
-            &[],
-        )
+        .dispatch(fatal_malformed_dispatch, 22, ScriptDispatchPhase::LateUpdate, 0.0, &[])
         .unwrap_err();
     let message = error.to_string();
     assert!(message.contains("malformed packet"));

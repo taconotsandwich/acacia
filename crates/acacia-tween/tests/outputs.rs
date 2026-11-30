@@ -85,10 +85,7 @@ fn output_axes_share_native_values_and_preview_restores() {
     let mut world = World::new();
     let values = Arc::new(Mutex::new(Vec::new()));
     let capture = values.clone();
-    let target = TweenTarget::output(glam::Vec2::new(2., 4.), move |_, v| {
-        capture.lock().unwrap().push(v)
-    })
-    .unwrap();
+    let target = TweenTarget::output(glam::Vec2::new(2., 4.), move |_, v| capture.lock().unwrap().push(v)).unwrap();
     let x = TweenClip::to(
         TweenTarget::axis(target.clone(), TweenAxis::X).unwrap(),
         10.,
@@ -108,16 +105,10 @@ fn output_axes_share_native_values_and_preview_restores() {
         let mut preview = TweenPreview::begin(&mut world, &clip, &TweenBindings::new()).unwrap();
         preview.seek(0.5).unwrap();
         TweenPlugin::drain_callbacks(preview.world_mut());
-        assert_eq!(
-            values.lock().unwrap().last(),
-            Some(&glam::Vec2::new(6., 12.))
-        );
+        assert_eq!(values.lock().unwrap().last(), Some(&glam::Vec2::new(6., 12.)));
     }
     TweenPlugin::drain_callbacks(&mut world);
-    assert_eq!(
-        values.lock().unwrap().last(),
-        Some(&glam::Vec2::new(2., 4.))
-    );
+    assert_eq!(values.lock().unwrap().last(), Some(&glam::Vec2::new(2., 4.)));
     assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 0);
 }
 #[test]
@@ -139,10 +130,7 @@ fn output_capacity_recycles_after_kill_reset_and_preview() {
     for _ in 0..128 {
         let handle = clip.play(&mut world).unwrap();
         advance(&mut world, 0.25);
-        assert_eq!(
-            clip.play(&mut world).unwrap_err(),
-            TweenError::CapacityExceeded
-        );
+        assert_eq!(clip.play(&mut world).unwrap_err(), TweenError::CapacityExceeded);
         handle.kill(&mut world).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
         assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 0);

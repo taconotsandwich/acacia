@@ -82,18 +82,12 @@ impl SequenceHeader {
         let max_frame_width_minus_1 =
             u16::try_from(self.max_frame_width - 1).map_err(|_| ParseError::InvalidField {
                 field: "max_frame_width_minus_1",
-                detail: format!(
-                    "{} cannot be represented in StdVideo",
-                    self.max_frame_width - 1
-                ),
+                detail: format!("{} cannot be represented in StdVideo", self.max_frame_width - 1),
             })?;
         let max_frame_height_minus_1 =
             u16::try_from(self.max_frame_height - 1).map_err(|_| ParseError::InvalidField {
                 field: "max_frame_height_minus_1",
-                detail: format!(
-                    "{} cannot be represented in StdVideo",
-                    self.max_frame_height - 1
-                ),
+                detail: format!("{} cannot be represented in StdVideo", self.max_frame_height - 1),
             })?;
         let header = vk::StdVideoAV1SequenceHeader {
             flags,
@@ -112,9 +106,7 @@ impl SequenceHeader {
             seq_force_screen_content_tools: self.seq_force_screen_content_tools,
             reserved1: [0; 5],
             pColorConfig: color_config.as_ref(),
-            pTimingInfo: timing_info
-                .as_deref()
-                .map_or(std::ptr::null(), |timing| timing),
+            pTimingInfo: timing_info.as_deref().map_or(std::ptr::null(), |timing| timing),
         };
         Ok(StdSequenceHeader {
             header,
@@ -173,10 +165,7 @@ impl Picture {
         let tile_info = Box::new(vk::StdVideoAV1TileInfo {
             flags: vk::StdVideoAV1TileInfoFlags {
                 _bitfield_align_1: [],
-                _bitfield_1: vk::StdVideoAV1TileInfoFlags::new_bitfield_1(
-                    u32::from(self.tile_info.uniform_spacing),
-                    0,
-                ),
+                _bitfield_1: vk::StdVideoAV1TileInfoFlags::new_bitfield_1(u32::from(self.tile_info.uniform_spacing), 0),
             },
             TileCols: self.tile_info.cols,
             TileRows: self.tile_info.rows,

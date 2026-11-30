@@ -30,17 +30,15 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput,
-    ImportResult, ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
+    ImportStage, Importer, ImporterMetadata,
 };
 use acacia_render2d::rect2::Rect2;
 use glam::Vec2;
 use image::GenericImageView;
 use serde::Deserialize;
 
-use acacia_import_support::compression::{
-    ATEX_MAGIC, ATEX_V1, InputColorSpace, compress_mip, premultiply_srgb_bytes,
-};
+use acacia_import_support::compression::{ATEX_MAGIC, ATEX_V1, InputColorSpace, compress_mip, premultiply_srgb_bytes};
 use acacia_import_support::sprite_emit::{
     StoredSpriteCommon, emit_sprite_outputs, map_color_space, map_filter, map_wrap,
 };
@@ -91,17 +89,11 @@ impl Importer for SpriteSheetImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let source = Path::new(request.source_path());
         let text = fs::read_to_string(source)?;
         let descriptor = toml::from_str::<SpriteSheetDescriptor>(&text).map_err(|error| {
-            AssetRegistryError::Import(format!(
-                "failed to parse sprite sheet '{}': {error}",
-                source.display()
-            ))
+            AssetRegistryError::Import(format!("failed to parse sprite sheet '{}': {error}", source.display()))
         })?;
         let dir = source
             .parent()
@@ -127,20 +119,13 @@ impl Importer for SpriteSheetImporter {
             .unwrap_or_else(|| PathBuf::from("."));
 
         let toml_text = fs::read_to_string(&source_path)?;
-        let descriptor: SpriteSheetDescriptor = toml::from_str(&toml_text).map_err(|err| {
-            AssetRegistryError::Import(format!(
-                "failed to parse '{}': {err}",
-                source_path.display()
-            ))
-        })?;
+        let descriptor: SpriteSheetDescriptor = toml::from_str(&toml_text)
+            .map_err(|err| AssetRegistryError::Import(format!("failed to parse '{}': {err}", source_path.display())))?;
 
         let image_path = descriptor_dir.join(&descriptor.sheet.image);
         let metadata_path = descriptor_dir.join(&descriptor.sheet.metadata);
         let image_bytes = fs::read(&image_path).map_err(|err| {
-            AssetRegistryError::Import(format!(
-                "failed to read sheet image '{}': {err}",
-                image_path.display()
-            ))
+            AssetRegistryError::Import(format!("failed to read sheet image '{}': {err}", image_path.display()))
         })?;
         let dynamic = image::load_from_memory(&image_bytes).map_err(|err| {
             AssetRegistryError::Import(format!(
@@ -198,10 +183,7 @@ impl Importer for SpriteSheetImporter {
             } else {
                 None
             };
-            let pivot = frame
-                .pivot
-                .map(|p| Vec2::new(p.x, p.y))
-                .unwrap_or(Vec2::new(0.5, 0.5));
+            let pivot = frame.pivot.map(|p| Vec2::new(p.x, p.y)).unwrap_or(Vec2::new(0.5, 0.5));
             let id_basis = sanitize_basis(&frame.filename);
             let name = frame.filename.clone();
             emissions.push(SpriteEmission {
@@ -221,20 +203,14 @@ impl Importer for SpriteSheetImporter {
         let texture_format = ctx.target().texture_format();
         let mut working_bytes = rgba.as_raw().to_vec();
         premultiply_srgb_bytes(&mut working_bytes);
-        let mip = compress_mip(
-            &working_bytes,
-            image_w,
-            image_h,
-            texture_format,
-            InputColorSpace::Srgb,
-        )
-        .map_err(AssetRegistryError::Import)?;
+        let mip = compress_mip(&working_bytes, image_w, image_h, texture_format, InputColorSpace::Srgb)
+            .map_err(AssetRegistryError::Import)?;
         let pixel_format = mip.format;
 
         let texture_path = ctx.output_path(ctx.asset_id());
-        let cache_parent = Path::new(&texture_path).parent().ok_or_else(|| {
-            AssetRegistryError::Import("sprite-sheet cache path has no parent".to_string())
-        })?;
+        let cache_parent = Path::new(&texture_path)
+            .parent()
+            .ok_or_else(|| AssetRegistryError::Import("sprite-sheet cache path has no parent".to_string()))?;
         fs::create_dir_all(cache_parent)?;
 
         let mut tex_data: Vec<u8> = Vec::new();
@@ -329,8 +305,7 @@ struct TpFrameEntry {
 }
 
 pub(crate) fn parse_metadata(text: &str, hint: SheetFormat) -> Result<ParsedSheet, String> {
-    let value: serde_json::Value =
-        serde_json::from_str(text).map_err(|err| format!("invalid JSON: {err}"))?;
+    let value: serde_json::Value = serde_json::from_str(text).map_err(|err| format!("invalid JSON: {err}"))?;
     let frames_val = value.get("frames").ok_or("missing 'frames' field")?;
 
     let resolved = match hint {
@@ -344,15 +319,12 @@ pub(crate) fn parse_metadata(text: &str, hint: SheetFormat) -> Result<ParsedShee
 
     let frames: Vec<ParsedFrame> = match resolved {
         SheetFormat::TexturepackerArray => {
-            let arr: Vec<TpFrameEntry> = serde_json::from_value(frames_val.clone())
-                .map_err(|err| format!("JSON-Array: {err}"))?;
+            let arr: Vec<TpFrameEntry> =
+                serde_json::from_value(frames_val.clone()).map_err(|err| format!("JSON-Array: {err}"))?;
             arr.into_iter()
                 .enumerate()
                 .map(|(idx, entry)| ParsedFrame {
-                    filename: entry
-                        .filename
-                        .clone()
-                        .unwrap_or_else(|| format!("frame_{idx:03}")),
+                    filename: entry.filename.clone().unwrap_or_else(|| format!("frame_{idx:03}")),
                     frame: entry.frame,
                     trimmed: entry.trimmed,
                     sprite_source_size: entry.sprite_source_size,
@@ -362,8 +334,7 @@ pub(crate) fn parse_metadata(text: &str, hint: SheetFormat) -> Result<ParsedShee
         }
         SheetFormat::TexturepackerHash | SheetFormat::ShoeboxJsonHash => {
             let map: std::collections::BTreeMap<String, TpFrameEntry> =
-                serde_json::from_value(frames_val.clone())
-                    .map_err(|err| format!("JSON-Hash: {err}"))?;
+                serde_json::from_value(frames_val.clone()).map_err(|err| format!("JSON-Hash: {err}"))?;
             map.into_iter()
                 .map(|(key, entry)| ParsedFrame {
                     filename: entry.filename.unwrap_or(key),
@@ -384,10 +355,7 @@ pub(crate) fn parse_metadata(text: &str, hint: SheetFormat) -> Result<ParsedShee
 /// `"char/idle_0.png"` -> `"char_idle_0"`. Strips the extension and replaces
 /// path separators with underscores.
 fn sanitize_basis(name: &str) -> String {
-    let trimmed = name
-        .rsplit_once('.')
-        .map(|(stem, _ext)| stem)
-        .unwrap_or(name);
+    let trimmed = name.rsplit_once('.').map(|(stem, _ext)| stem).unwrap_or(name);
     trimmed.replace(['/', '\\', ' '], "_")
 }
 

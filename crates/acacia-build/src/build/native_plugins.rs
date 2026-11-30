@@ -13,8 +13,8 @@ use camino::{Utf8Path, Utf8PathBuf};
 use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
-    BuildContext, CliError, project_play::inspect_project_scripts,
-    runtime_toolchain::configure_runtime_build_env, workspace_root,
+    BuildContext, CliError, project_play::inspect_project_scripts, runtime_toolchain::configure_runtime_build_env,
+    workspace_root,
 };
 
 pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
@@ -109,12 +109,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             }
         })
         .count();
-    validate_rust_script_product(
-        rust_scripting_product,
-        ctx.target,
-        ctx.is_server(),
-        script_host_count,
-    )?;
+    validate_rust_script_product(rust_scripting_product, ctx.target, ctx.is_server(), script_host_count)?;
 
     let script_plugins = plugins
         .iter()
@@ -152,8 +147,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         let library_name = plugin.library_name.as_str();
 
         if embedded {
-            let plugin_crate_dir =
-                std::fs::canonicalize(crate_dir).unwrap_or_else(|_| crate_dir.clone());
+            let plugin_crate_dir = std::fs::canonicalize(crate_dir).unwrap_or_else(|_| crate_dir.clone());
             let host_plugin = super::embedded_host::EmbeddedNativePlugin {
                 key: key.clone(),
                 package_name: package_name.to_string(),
@@ -179,12 +173,8 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             )));
         }
 
-        let target_directory = super::cargo_graph::plugin_target_directory(
-            ctx,
-            &plugin,
-            &target_triple,
-            ctx.is_server(),
-        )?;
+        let target_directory =
+            super::cargo_graph::plugin_target_directory(ctx, &plugin, &target_triple, ctx.is_server())?;
         let artifact_lock = acquire_native_plugin_build_lock(
             target_directory.as_std_path(),
             &target_triple,
@@ -214,13 +204,8 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             profile_subdir,
         )?;
         let filename = dylib_filename_for_target(library_name, ctx.target)?;
-        let relative = stage_native_plugin_artifact(
-            src.as_std_path(),
-            &ctx.build_dir.join("data"),
-            key,
-            &filename,
-        )
-        .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
+        let relative = stage_native_plugin_artifact(src.as_std_path(), &ctx.build_dir.join("data"), key, &filename)
+            .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
         eprintln!("  built native plugin '{key}' -> {relative}");
         outputs.insert(key.clone(), relative);
         drop(artifact_lock);
@@ -230,14 +215,9 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     // compile into the player, so the runtime loads it like a dev plugin.
     for plugin in prebuilt {
         let key = &plugin.key;
-        let filename = plugin
-            .path
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy();
-        let relative =
-            stage_native_plugin_artifact(&plugin.path, &ctx.build_dir.join("data"), key, &filename)
-                .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
+        let filename = plugin.path.file_name().unwrap_or_default().to_string_lossy();
+        let relative = stage_native_plugin_artifact(&plugin.path, &ctx.build_dir.join("data"), key, &filename)
+            .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
         eprintln!("  staged native plugin library '{key}' -> {relative}");
         outputs.insert(key.clone(), relative);
     }
@@ -251,10 +231,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
 
 /// The built libraries the manifest lists for `target_triple`. A player that
 /// links its plugins in cannot load one, so such a target refuses them.
-fn prebuilt_plugins(
-    ctx: &BuildContext,
-    target_triple: &str,
-) -> Result<Vec<PrebuiltNativePlugin>, CliError> {
+fn prebuilt_plugins(ctx: &BuildContext, target_triple: &str) -> Result<Vec<PrebuiltNativePlugin>, CliError> {
     let linked = ctx.host_kind().is_no_std()
         || matches!(
             ctx.target,
@@ -272,8 +249,7 @@ fn prebuilt_plugins(
             "native plugin '{key}' ships a built library, which {target_triple} cannot load: plugins for it are linked into the player"
         )));
     }
-    prebuilt_native_plugins(&ctx.project_dir, &ctx.manifest, target_triple, |_| true)
-        .map_err(CliError::from)
+    prebuilt_native_plugins(&ctx.project_dir, &ctx.manifest, target_triple, |_| true).map_err(CliError::from)
 }
 
 pub(super) fn validate_rust_script_product(
@@ -284,8 +260,7 @@ pub(super) fn validate_rust_script_product(
 ) -> Result<(), CliError> {
     if enabled && target == TargetPlatform::Web {
         return Err(CliError::Other(
-            "Rust scripting products are not supported on web because they require one native plugin host"
-                .to_string(),
+            "Rust scripting products are not supported on web because they require one native plugin host".to_string(),
         ));
     }
     let graph = if server { "server" } else { "client" };
@@ -308,15 +283,11 @@ pub(super) fn validate_rust_script_product(
 /// the native desktop host the way the metadata artifact build always has.
 /// Every other build inspects on the target it is already producing, which for
 /// this step is always a desktop host.
-fn inspection_host(
-    ctx: &BuildContext,
-    target_triple: &str,
-) -> Result<(TargetPlatform, String), CliError> {
+fn inspection_host(ctx: &BuildContext, target_triple: &str) -> Result<(TargetPlatform, String), CliError> {
     if inspection_runs_on_target(ctx.host_kind().is_no_std(), ctx.target) {
         return Ok((ctx.target, target_triple.to_string()));
     }
-    let host =
-        TargetPlatform::detect_native_host().ok_or(CliError::NoStdMetadataHostUnavailable)?;
+    let host = TargetPlatform::detect_native_host().ok_or(CliError::NoStdMetadataHostUnavailable)?;
     let triple = host
         .fixed_rust_target()
         .expect("native desktop hosts have fixed Rust targets")
@@ -353,24 +324,17 @@ pub(super) fn acquire_native_plugin_build_lock(
 ) -> Result<FileLock, CliError> {
     acacia_process_supervisor::check_cancellation("lock native plugin build", deadline, canceled)?;
     std::fs::create_dir_all(target_dir)?;
-    let lock_path = target_dir.join(format!(
-        ".acacia-native-plugin-{}-{profile}.lock",
-        target_triple
-    ));
+    let lock_path = target_dir.join(format!(".acacia-native-plugin-{}-{profile}.lock", target_triple));
     let lock_file = OpenOptions::new()
         .create(true)
         .truncate(false)
         .read(true)
         .write(true)
         .open(&lock_path)?;
-    acacia_process_supervisor::lock_file(lock_file, "lock native plugin build", deadline, canceled)
-        .map_err(Into::into)
+    acacia_process_supervisor::lock_file(lock_file, "lock native plugin build", deadline, canceled).map_err(Into::into)
 }
 
-pub(super) fn snapshot_native_plugin_artifact(
-    source: &Path,
-    destination: &Path,
-) -> Result<PathBuf, CliError> {
+pub(super) fn snapshot_native_plugin_artifact(source: &Path, destination: &Path) -> Result<PathBuf, CliError> {
     if !source.is_file() {
         return Err(CliError::Other(format!(
             "native plugin artifact not found at {}",
@@ -419,10 +383,7 @@ pub(super) fn native_plugin_dylib_output_path(
 
 /// Platform-specific filename of a Rust `cdylib` for `crate_name`.
 /// `-` is replaced by `_`, matching cargo's crate artifact naming.
-pub(super) fn dylib_filename_for_target(
-    crate_name: &str,
-    target: TargetPlatform,
-) -> Result<String, CliError> {
+pub(super) fn dylib_filename_for_target(crate_name: &str, target: TargetPlatform) -> Result<String, CliError> {
     let lib_name = crate_name.replace('-', "_");
     Ok(match target {
         TargetPlatform::Windows => format!("{lib_name}.dll"),
@@ -505,10 +466,7 @@ fn foreign_engine_checkouts(
     cargo_manifest: &toml::Value,
     cli_checkout: &Path,
 ) -> Vec<PathBuf> {
-    let Some(dependencies) = cargo_manifest
-        .get("dependencies")
-        .and_then(toml::Value::as_table)
-    else {
+    let Some(dependencies) = cargo_manifest.get("dependencies").and_then(toml::Value::as_table) else {
         return Vec::new();
     };
     let mut checkouts = Vec::new();
@@ -519,10 +477,7 @@ fn foreign_engine_checkouts(
         let Some(path) = dependency.get("path").and_then(toml::Value::as_str) else {
             continue;
         };
-        let package = dependency
-            .get("package")
-            .and_then(toml::Value::as_str)
-            .unwrap_or(key);
+        let package = dependency.get("package").and_then(toml::Value::as_str).unwrap_or(key);
         if !cli_checkout.join("crates").join(package).is_dir() {
             continue;
         }
@@ -565,8 +520,7 @@ fn plugin_command(
     super::cargo_jobs::apply_cargo_build_settings(&mut command);
     plugin.configure_build(&mut command, ctx.is_server());
     configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
-    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
-        .map_err(CliError::Other)?;
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root).map_err(CliError::Other)?;
     Ok(command)
 }
 

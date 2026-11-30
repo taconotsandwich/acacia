@@ -20,18 +20,9 @@ fn effective_device_format_and_stable_capture_format_cross_the_abi_separately() 
         });
     enter_world(&mut world, |_| {
         let mut format = idle_format();
-        assert_eq!(
-            acacia_audio_input_get_format(session, Out::from(&mut format)),
-            1
-        );
-        assert_eq!(
-            (format.device_sample_rate, format.device_channels),
-            (24_000, 1)
-        );
-        assert_eq!(
-            (format.capture_sample_rate, format.capture_channels),
-            (RATE, 2)
-        );
+        assert_eq!(acacia_audio_input_get_format(session, Out::from(&mut format)), 1);
+        assert_eq!((format.device_sample_rate, format.device_channels), (24_000, 1));
+        assert_eq!((format.capture_sample_rate, format.capture_channels), (RATE, 2));
         assert_eq!((format.sample_rate, format.channels), (RATE, 2));
         assert_eq!(format.buffering.present, 396);
         assert_eq!(format.buffering.callback_frames, 120);
@@ -57,24 +48,14 @@ fn wide_input_format_samples_and_frame_positions_cross_the_abi() {
         writer.write(&samples);
         enter_world(&mut world, |_| {
             let mut format = idle_format();
-            assert_eq!(
-                acacia_audio_input_get_format(session, Out::from(&mut format)),
-                1
-            );
-            assert_eq!(
-                (format.capture_channels, format.channels),
-                (channels, channels)
-            );
+            assert_eq!(acacia_audio_input_get_format(session, Out::from(&mut format)), 1);
+            assert_eq!((format.capture_channels, format.channels), (channels, channels));
             let mut output = vec![0.0; 2 * usize::from(channels)];
             for frames in [2, 1] {
                 let (status, read) = read_into(session, &mut output);
                 assert_eq!(status, StatusCode::Ok);
                 assert_eq!(read.frames, frames);
-                let start = if frames == 2 {
-                    0
-                } else {
-                    2 * usize::from(channels)
-                };
+                let start = if frames == 2 { 0 } else { 2 * usize::from(channels) };
                 assert_eq!(
                     &output[..frames as usize * usize::from(channels)],
                     &samples[start..start + frames as usize * usize::from(channels)]

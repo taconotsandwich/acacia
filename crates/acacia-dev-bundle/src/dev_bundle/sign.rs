@@ -68,10 +68,7 @@ pub(super) fn parse_codesigning_identities(output: &str) -> Vec<String> {
 /// An env override of `-` or `""` is an explicit opt-out (`None`); any other
 /// override is used as-is. With no override, a lone detected identity is used;
 /// zero or 2+ detected identities are ambiguous, so signing is skipped.
-pub(super) fn resolve_signing_identity(
-    env_override: Option<&str>,
-    detected: &[String],
-) -> Option<String> {
+pub(super) fn resolve_signing_identity(env_override: Option<&str>, detected: &[String]) -> Option<String> {
     match env_override {
         Some("-") | Some("") => None,
         Some(identity) => Some(identity.to_string()),
@@ -217,19 +214,10 @@ pub(super) fn sign_dev_binaries(root: &Path, binaries: &[(&Path, &str)]) -> Resu
 pub(super) fn dev_app_signing_plan(app: &Path) -> Vec<(PathBuf, &'static str)> {
     let bundle = Bundle::macos(app.join("Contents"));
     vec![
-        (
-            bundle.tool(Tool::PlayChild),
-            dev_identifier(Tool::PlayChild),
-        ),
-        (
-            macos_editor_helper_app_path(app),
-            dev_identifier(Tool::Editor),
-        ),
+        (bundle.tool(Tool::PlayChild), dev_identifier(Tool::PlayChild)),
+        (macos_editor_helper_app_path(app), dev_identifier(Tool::Editor)),
         (bundle.tool(Tool::Cli), dev_identifier(Tool::Cli)),
-        (
-            bundle.tool(Tool::ImportWorker),
-            dev_identifier(Tool::ImportWorker),
-        ),
+        (bundle.tool(Tool::ImportWorker), dev_identifier(Tool::ImportWorker)),
         (app.to_path_buf(), dev_identifier(Tool::Launcher)),
     ]
 }

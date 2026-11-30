@@ -97,8 +97,5 @@ fn ssao_with_consumer_survives_compilation() {
     let compiled = graph.compile().expect("graph should compile");
     let names = compiled_pass_names(&graph, &compiled);
     assert!(names.contains(&"ssao"), "ssao must be live: {names:?}");
-    assert!(
-        names.contains(&"ssao_blur"),
-        "ssao_blur must be live: {names:?}"
-    );
+    assert!(names.contains(&"ssao_blur"), "ssao_blur must be live: {names:?}");
 }

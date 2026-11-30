@@ -84,10 +84,7 @@ pub(super) fn handle(
                     buffer_position: [x, y],
                 });
                 if let Some(result) = result {
-                    render.refresh_editor(
-                        &mut services.session().borrow_mut(),
-                        &result.refresh_hints,
-                    );
+                    render.refresh_editor(&mut services.session().borrow_mut(), &result.refresh_hints);
                     crate::actions::result(result)
                 } else {
                     Ok(())

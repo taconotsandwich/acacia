@@ -64,11 +64,7 @@ impl<'w> ScriptDispatchWindow<'w> {
         }
         let owns_root = SCRIPT_COMMAND_GUARD_DEPTH.with(|depth| {
             let current = depth.get();
-            depth.set(
-                current
-                    .checked_add(1)
-                    .expect("script command guard depth overflow"),
-            );
+            depth.set(current.checked_add(1).expect("script command guard depth overflow"));
             current == 0
         });
         Some(Self {

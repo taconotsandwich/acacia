@@ -16,8 +16,7 @@ fn render3d_authoring_world() -> NodeFile {
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(acacia_render3d::RenderPlugin3D);
     let entity = create_node(&mut app.world, NodeDimension::D3);
-    app.world
-        .add_component(entity, acacia_render3d::Camera3D::default());
+    app.world.add_component(entity, acacia_render3d::Camera3D::default());
     app.world.add_component(
         entity,
         acacia_light3d::DirectionalLight3D {
@@ -27,15 +26,10 @@ fn render3d_authoring_world() -> NodeFile {
         },
     );
 
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     let mut components = acacia_binary::Table::new();
     for name in ["Camera3D", "DirectionalLight3D"] {
-        let descriptor = registry
-            .get_by_name(name)
-            .expect("render3d descriptor is registered");
+        let descriptor = registry.get_by_name(name).expect("render3d descriptor is registered");
         let serialize = descriptor
             .serialize_fn
             .as_ref()
@@ -82,10 +76,7 @@ fn enter_round_trips_render3d_components_in_headless_play() {
     let result = backend.enter(&world, project.path()).unwrap();
 
     assert!(
-        !result
-            .logs
-            .iter()
-            .any(|log| log.message.contains("Skipped component")),
+        !result.logs.iter().any(|log| log.message.contains("Skipped component")),
         "render3d components must survive canonicalization: {:?}",
         result.logs
     );
@@ -93,9 +84,7 @@ fn enter_round_trips_render3d_components_in_headless_play() {
     let world = backend.play_session().unwrap().world();
     let entity = world.lookup_by_id(node_id).unwrap();
     assert!(
-        world
-            .get_component::<acacia_render3d::Camera3D>(entity)
-            .is_some(),
+        world.get_component::<acacia_render3d::Camera3D>(entity).is_some(),
         "Camera3D must load into the headless play world"
     );
     let light = world
@@ -105,16 +94,9 @@ fn enter_round_trips_render3d_components_in_headless_play() {
     drop(light);
 
     let registry = world.get_resource::<NodeComponentRegistry>().unwrap();
-    let camera_key = acacia_node::file::component_storage_key(
-        registry.get_by_name("Camera3D").unwrap().descriptor.id,
-    );
-    let light_key = acacia_node::file::component_storage_key(
-        registry
-            .get_by_name("DirectionalLight3D")
-            .unwrap()
-            .descriptor
-            .id,
-    );
+    let camera_key = acacia_node::file::component_storage_key(registry.get_by_name("Camera3D").unwrap().descriptor.id);
+    let light_key =
+        acacia_node::file::component_storage_key(registry.get_by_name("DirectionalLight3D").unwrap().descriptor.id);
     drop(registry);
 
     let before_step = backend.snapshot().unwrap();

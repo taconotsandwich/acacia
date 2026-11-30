@@ -54,22 +54,14 @@ pub fn load_all_settings(world: &mut acacia_ecs::World, project_path: &Path) -> 
 
 /// Load authored project settings for editor play and inspection.
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub fn load_all_authored_settings(
-    world: &mut acacia_ecs::World,
-    project_path: &Path,
-) -> SettingsLoadReport {
+pub fn load_all_authored_settings(world: &mut acacia_ecs::World, project_path: &Path) -> SettingsLoadReport {
     let scan = scan_authored_settings_dir_report(project_path);
     load_scanned_settings(world, scan)
 }
 
 #[cfg(feature = "std")]
-fn load_scanned_settings(
-    world: &mut acacia_ecs::World,
-    scan: super::files::SettingsScan,
-) -> SettingsLoadReport {
-    let mut report = SettingsLoadReport {
-        errors: scan.errors,
-    };
+fn load_scanned_settings(world: &mut acacia_ecs::World, scan: super::files::SettingsScan) -> SettingsLoadReport {
+    let mut report = SettingsLoadReport { errors: scan.errors };
     if !report.is_success() {
         report.log_errors();
         return report;
@@ -90,10 +82,7 @@ pub fn load_settings_tables(
     world: &mut acacia_ecs::World,
     files: impl IntoIterator<Item = (String, Table)>,
 ) -> SettingsLoadReport {
-    let report = load_matching_settings_tables(
-        world,
-        files.into_iter().map(|(key, table)| (None, key, table)),
-    );
+    let report = load_matching_settings_tables(world, files.into_iter().map(|(key, table)| (None, key, table)));
     report.log_errors();
     report
 }
@@ -106,9 +95,7 @@ pub fn load_scoped_settings_tables(
 ) -> SettingsLoadReport {
     let report = load_matching_settings_tables(
         world,
-        files
-            .into_iter()
-            .map(|(scope, key, table)| (Some(scope), key, table)),
+        files.into_iter().map(|(scope, key, table)| (Some(scope), key, table)),
     );
     report.log_errors();
     report
@@ -127,12 +114,8 @@ fn load_matching_settings_tables(
             errors: files
                 .into_iter()
                 .map(|(scope, key, _)| {
-                    let scope = scope
-                        .map(SettingsScope::directory_name)
-                        .unwrap_or("unspecified");
-                    format!(
-                        "Cannot load settings '{key}' from scope '{scope}': no SettingsRegistry is installed"
-                    )
+                    let scope = scope.map(SettingsScope::directory_name).unwrap_or("unspecified");
+                    format!("Cannot load settings '{key}' from scope '{scope}': no SettingsRegistry is installed")
                 })
                 .collect(),
         };

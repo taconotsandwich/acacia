@@ -21,9 +21,7 @@ include!("transform3d/global.rs");
 #[path = "../tests/ffi/transform3d/mod.rs"]
 mod tests;
 
-pub(crate) fn teleport_status(
-    result: Result<(), acacia_ecs::TransformTeleportError>,
-) -> StatusCode {
+pub(crate) fn teleport_status(result: Result<(), acacia_ecs::TransformTeleportError>) -> StatusCode {
     match result {
         Ok(()) => StatusCode::Ok,
         Err(error) => {

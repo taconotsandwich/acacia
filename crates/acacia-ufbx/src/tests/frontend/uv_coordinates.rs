@@ -15,8 +15,8 @@ fn ufbx_uvs_are_normalized_to_acacia_texture_row_order() {
     )
     .expect("load asymmetric UV fixture");
     let ctx = execute_request("asymmetric-uv.fbx");
-    let settings = ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
-        .expect("resolve settings");
+    let settings =
+        ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx).expect("resolve settings");
     let mut external = ExternalTextures::new();
     let texture_id = scene
         .textures

@@ -314,8 +314,7 @@ impl Tilemap2D {
         #[cfg(feature = "physics-2d")]
         if self.cell_bounds() == before {
             let local = (cell - before.min()).as_uvec2();
-            self.collision_dirty
-                .mark_tile(local.x, local.y, self.revision);
+            self.collision_dirty.mark_tile(local.x, local.y, self.revision);
         } else {
             self.collision_dirty.mark_all(self.revision);
         }
@@ -352,10 +351,7 @@ impl Tilemap2D {
     }
 
     #[cfg(feature = "physics-2d")]
-    pub(crate) fn collision_invalidation_since(
-        &self,
-        revision: u64,
-    ) -> TilemapCollisionInvalidation {
+    pub(crate) fn collision_invalidation_since(&self, revision: u64) -> TilemapCollisionInvalidation {
         self.collision_dirty.since(revision)
     }
 

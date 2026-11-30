@@ -91,8 +91,7 @@ impl Texture {
         }
 
         self.mips.iter().enumerate().all(|(index, mip)| {
-            let (expected_width, expected_height) =
-                mip_extent(self.width, self.height, (index + 1) as u32);
+            let (expected_width, expected_height) = mip_extent(self.width, self.height, (index + 1) as u32);
             mip.width == expected_width
                 && mip.height == expected_height
                 && mip.data.len() == self.format.data_len_for_extent(mip.width, mip.height)
@@ -130,9 +129,7 @@ impl AssetLoader for ImageLoader {
         let extension = ctx.extension.clone();
         match extension.as_deref() {
             Some("acaciadata") => load_atex(bytes),
-            Some(extension @ ("png" | "jpg" | "jpeg" | "bmp" | "tga" | "gif")) => {
-                load_loose(bytes, ctx, extension)
-            }
+            Some(extension @ ("png" | "jpg" | "jpeg" | "bmp" | "tga" | "gif")) => load_loose(bytes, ctx, extension),
             Some(extension) => Err(AssetError::Deserialize(format!(
                 "image extension '.{extension}' has no decoder and the bytes carry no ATEX magic"
             ))),
@@ -150,11 +147,7 @@ impl AssetLoader for ImageLoader {
 
 /// Decode one exact source-image format to RGBA8 via the `image` crate.
 #[cfg(feature = "codecs")]
-fn load_loose(
-    bytes: &[u8],
-    _ctx: &mut LoadContext,
-    extension: &str,
-) -> Result<Texture, AssetError> {
+fn load_loose(bytes: &[u8], _ctx: &mut LoadContext, extension: &str) -> Result<Texture, AssetError> {
     let format = match extension {
         "png" => image::ImageFormat::Png,
         "jpg" | "jpeg" => image::ImageFormat::Jpeg,
@@ -172,11 +165,7 @@ fn load_loose(
 /// ATEX decode path; a loose source image reaching the loader is a content
 /// error, reported with the asset identity instead of a decode failure.
 #[cfg(not(feature = "codecs"))]
-fn load_loose(
-    _bytes: &[u8],
-    ctx: &mut LoadContext,
-    extension: &str,
-) -> Result<Texture, AssetError> {
+fn load_loose(_bytes: &[u8], ctx: &mut LoadContext, extension: &str) -> Result<Texture, AssetError> {
     Err(AssetError::Deserialize(format!(
         "asset {} (.{extension}) is a source image, but {}",
         ctx.asset_id,
@@ -186,14 +175,10 @@ fn load_loose(
 
 fn load_atex(bytes: &[u8]) -> Result<Texture, AssetError> {
     if bytes.len() < ATEX_HEADER_LEN {
-        return Err(AssetError::Deserialize(
-            "ATEX texture header is truncated".to_string(),
-        ));
+        return Err(AssetError::Deserialize("ATEX texture header is truncated".to_string()));
     }
     if &bytes[..ATEX_MAGIC.len()] != ATEX_MAGIC {
-        return Err(AssetError::Deserialize(
-            "invalid ATEX texture magic".to_string(),
-        ));
+        return Err(AssetError::Deserialize("invalid ATEX texture magic".to_string()));
     }
 
     let mut offset = 4;
@@ -219,18 +204,15 @@ fn load_atex(bytes: &[u8]) -> Result<Texture, AssetError> {
         ));
     }
 
-    let format = ImageFormat::from_stable_id(format_id).ok_or_else(|| {
-        AssetError::Deserialize(format!("unsupported ATEX texture format {format_id}"))
-    })?;
+    let format = ImageFormat::from_stable_id(format_id)
+        .ok_or_else(|| AssetError::Deserialize(format!("unsupported ATEX texture format {format_id}")))?;
 
     let mut data = Vec::new();
     let mut mips = Vec::new();
     for level in 0..mip_count {
         let len = read_u32(bytes, &mut offset)? as usize;
         if bytes.len() < offset + len {
-            return Err(AssetError::Deserialize(format!(
-                "ATEX mip {level} data is truncated"
-            )));
+            return Err(AssetError::Deserialize(format!("ATEX mip {level} data is truncated")));
         }
 
         let (mip_width, mip_height) = mip_extent(width, height, level);
@@ -271,9 +253,7 @@ fn load_atex(bytes: &[u8]) -> Result<Texture, AssetError> {
 
 fn read_u32(bytes: &[u8], offset: &mut usize) -> Result<u32, AssetError> {
     if bytes.len() < *offset + 4 {
-        return Err(AssetError::Deserialize(
-            "ATEX texture header is truncated".to_string(),
-        ));
+        return Err(AssetError::Deserialize("ATEX texture header is truncated".to_string()));
     }
     let value = u32::from_le_bytes(bytes[*offset..*offset + 4].try_into().unwrap());
     *offset += 4;

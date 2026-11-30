@@ -9,9 +9,7 @@ use super::{just, shell};
 fn every_direct_recipe_script_is_executable_in_git_index() {
     let root = acacia_dev_support::workspace_root().unwrap();
     let mut command = Command::new("git");
-    command
-        .current_dir(&root)
-        .args(["ls-files", "--stage", "-z"]);
+    command.current_dir(&root).args(["ls-files", "--stage", "-z"]);
     let output = run_captured_command(&mut command, VERIFIER_HELPER_TIMEOUT).unwrap();
     assert!(output.status.success(), "git ls-files: {:?}", output.status);
     let index = std::str::from_utf8(&output.stdout).unwrap();
@@ -45,8 +43,7 @@ fn every_direct_recipe_script_is_executable_in_git_index() {
             .map(|(key, value)| (key, Some(value)))
             .collect();
         for script in scripts {
-            let commands = shell::commands(&script, &args, &env)
-                .unwrap_or_else(|error| panic!("{name}: {error}"));
+            let commands = shell::commands(&script, &args, &env).unwrap_or_else(|error| panic!("{name}: {error}"));
             for command in commands {
                 let Some(program) = command.words.first() else {
                     continue;
@@ -55,9 +52,7 @@ fn every_direct_recipe_script_is_executable_in_git_index() {
                 if let Some(mode) = modes.get(path)
                     && *mode != "100755"
                 {
-                    failures.push(format!(
-                        "{name}: {path} has git mode {mode}, expected 100755"
-                    ));
+                    failures.push(format!("{name}: {path} has git mode {mode}, expected 100755"));
                 }
             }
         }

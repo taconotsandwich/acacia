@@ -21,9 +21,7 @@ impl AudioEvents {
         if instance.state == EventState::Stopping {
             return self.stop_children(id, instance);
         }
-        let wanted = self
-            .switch_label(instance, switch)
-            .and_then(|label| switch.slot(label));
+        let wanted = self.switch_label(instance, switch).and_then(|label| switch.slot(label));
         if instance.nested.selection.wanted != wanted {
             instance.nested.selection.wanted = wanted;
             instance.nested.pending = None;
@@ -36,11 +34,7 @@ impl AudioEvents {
         }
     }
 
-    fn switch_label<'a>(
-        &self,
-        instance: &'a EventInstance,
-        switch: &SwitchContainer,
-    ) -> Option<&'a str> {
+    fn switch_label<'a>(&self, instance: &'a EventInstance, switch: &SwitchContainer) -> Option<&'a str> {
         let (_, definition) = instance.parameter_definition(&switch.parameter)?;
         let ParameterKind::Labeled { labels, .. } = &definition.kind else {
             return None;

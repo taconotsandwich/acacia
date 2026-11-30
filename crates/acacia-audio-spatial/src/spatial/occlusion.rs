@@ -51,11 +51,7 @@ impl OcclusionFilter {
     }
     pub fn configure(&mut self, params: OcclusionParams, sample_rate: u32) {
         let amount = |value: f32| {
-            if value.is_finite() {
-                value.clamp(0.0, 1.0)
-            } else {
-                0.0
-            }
+            if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.0 }
         };
         let occlusion = amount(params.occlusion);
         let obstruction = amount(params.obstruction);
@@ -63,9 +59,7 @@ impl OcclusionFilter {
         self.coefficient = if occlusion == 0.0 && obstruction == 0.0 {
             0.0
         } else {
-            (-std::f32::consts::TAU * cutoff.min(sample_rate as f32 * 0.49)
-                / sample_rate.max(1) as f32)
-                .exp()
+            (-std::f32::consts::TAU * cutoff.min(sample_rate as f32 * 0.49) / sample_rate.max(1) as f32).exp()
         };
         self.gain = (1.0 - 0.65 * occlusion) * (1.0 - 0.4 * obstruction);
     }

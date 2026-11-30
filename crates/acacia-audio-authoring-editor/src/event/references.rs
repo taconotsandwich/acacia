@@ -6,9 +6,7 @@
 use acacia_audio::AudioEventDefinition;
 
 use acacia_audio_session_editor::document::host::{self, AssetInfo};
-use acacia_audio_session_editor::document::{
-    Diagnostic, DocumentCheck, DocumentSession, checked_path, parse_document,
-};
+use acacia_audio_session_editor::document::{Diagnostic, DocumentCheck, DocumentSession, checked_path, parse_document};
 
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 
@@ -111,8 +109,7 @@ fn is_event(reference: &str) -> Option<bool> {
     let asset = referenced_asset(reference).ok()??;
     Some(
         DocumentSession::open_asset(&asset.id, &asset.path).is_ok_and(|document| {
-            document.data_type() == EVENT_DATA_TYPE
-                && document.read::<AudioEventDefinition>().is_ok()
+            document.data_type() == EVENT_DATA_TYPE && document.read::<AudioEventDefinition>().is_ok()
         }),
     )
 }

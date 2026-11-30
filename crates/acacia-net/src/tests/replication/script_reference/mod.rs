@@ -2,11 +2,10 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_script_fields::field_map::{
-    DYNAMIC_TAG_I32, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
-    DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata,
-    FieldMapResource, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
-    ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy,
-    seal_field_map_metadata_layout_fingerprints,
+    DYNAMIC_TAG_I32, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole,
+    FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource, ReferenceBinding,
+    ReferenceContract, ReferenceContractId, ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry,
+    ReplicationPolicy, seal_field_map_metadata_layout_fingerprints,
 };
 use {
     acacia_script_fields::GCHandle,
@@ -168,20 +167,12 @@ fn source_cycle(schema: Arc<ReferenceSchema>) -> (ScriptReferenceTable, Referenc
         .replace_fixed(second, first.get().to_le_bytes().to_vec())
         .unwrap();
     transaction.commit().unwrap();
-    table
-        .try_install_gc_handle(first, GCHandle(0x1111))
-        .unwrap();
-    table
-        .try_install_gc_handle(second, GCHandle(0x2222))
-        .unwrap();
+    table.try_install_gc_handle(first, GCHandle(0x1111)).unwrap();
+    table.try_install_gc_handle(second, GCHandle(0x2222)).unwrap();
     (table, first, second)
 }
 
-fn source_fields(
-    schema: &ScriptRecordSchema,
-    first: ReferenceId,
-    second: ReferenceId,
-) -> Vec<ScriptFieldRecord> {
+fn source_fields(schema: &ScriptRecordSchema, first: ReferenceId, second: ReferenceId) -> Vec<ScriptFieldRecord> {
     schema
         .fields()
         .iter()
@@ -198,13 +189,7 @@ fn source_fields(
                     bytes
                 }
             };
-            ScriptFieldRecord::try_new(
-                field.field_id().get(),
-                field.storage(),
-                field.policy(),
-                bytes,
-            )
-            .unwrap()
+            ScriptFieldRecord::try_new(field.field_id().get(), field.storage(), field.policy(), bytes).unwrap()
         })
         .collect()
 }
@@ -345,9 +330,7 @@ fn network_identity_reuses_local_ids_across_attachments_and_later_updates() {
     )
     .unwrap();
     let first_local = mappings.resolve(stable_network_id(first).unwrap()).unwrap();
-    let second_local = mappings
-        .resolve(stable_network_id(second).unwrap())
-        .unwrap();
+    let second_local = mappings.resolve(stable_network_id(second).unwrap()).unwrap();
     let revision = destination.revision();
     let graph_revision = destination.graph_revision();
 
@@ -361,14 +344,8 @@ fn network_identity_reuses_local_ids_across_attachments_and_later_updates() {
     )
     .unwrap();
     assert_eq!(first_resolved, second_resolved);
-    assert_eq!(
-        mappings.resolve(stable_network_id(first).unwrap()),
-        Some(first_local)
-    );
-    assert_eq!(
-        mappings.resolve(stable_network_id(second).unwrap()),
-        Some(second_local)
-    );
+    assert_eq!(mappings.resolve(stable_network_id(first).unwrap()), Some(first_local));
+    assert_eq!(mappings.resolve(stable_network_id(second).unwrap()), Some(second_local));
     assert_eq!(destination.revision(), revision);
     assert_eq!(destination.graph_revision(), graph_revision);
 
@@ -392,14 +369,8 @@ fn network_identity_reuses_local_ids_across_attachments_and_later_updates() {
         &mut mappings,
     )
     .unwrap();
-    assert_eq!(
-        mappings.resolve(stable_network_id(first).unwrap()),
-        Some(first_local)
-    );
-    assert_eq!(
-        mappings.resolve(stable_network_id(second).unwrap()),
-        Some(second_local)
-    );
+    assert_eq!(mappings.resolve(stable_network_id(first).unwrap()), Some(first_local));
+    assert_eq!(mappings.resolve(stable_network_id(second).unwrap()), Some(second_local));
     assert_eq!(fixed_target(&destination, first_local), ReferenceId::NULL);
 }
 
@@ -467,13 +438,9 @@ fn network_attachment_rejects_missing_duplicate_zero_and_excess_identities() {
     let (source, first, second) = source_cycle(Arc::clone(&reference_schema));
     let source_fields = source_fields(&script_schema, first, second);
     assert!(matches!(
-        detach_script_reference_field_parts(
-            &script_schema,
-            &source_fields,
-            &reference_schema,
-            &source,
-            &mut |_| None,
-        ),
+        detach_script_reference_field_parts(&script_schema, &source_fields, &reference_schema, &source, &mut |_| {
+            None
+        },),
         Err(ScriptReferenceCompositionError::MissingNetworkReferenceId { .. })
     ));
     let (_, attachment) = detach_script_reference_field_parts(
@@ -506,12 +473,10 @@ fn network_attachment_rejects_missing_duplicate_zero_and_excess_identities() {
     out_of_range[16..24].copy_from_slice(&u64::MAX.to_le_bytes());
     assert!(matches!(
         decode_network_reference_attachment(&out_of_range, &reference_schema),
-        Err(
-            ScriptReferenceCompositionError::NetworkReferenceIdOutOfRange {
-                actual: u64::MAX,
-                maximum: MAX_NETWORK_REFERENCE_ID,
-            }
-        )
+        Err(ScriptReferenceCompositionError::NetworkReferenceIdOutOfRange {
+            actual: u64::MAX,
+            maximum: MAX_NETWORK_REFERENCE_ID,
+        })
     ));
 
     let mut excess = attachment.bytes().to_vec();

@@ -26,10 +26,7 @@ fn array_path_strips_only_a_trailing_index_suffix() {
     // Header rows already carry the bare name and pass through untouched.
     assert_eq!(array_path_from_field_key("waypoints"), "waypoints");
     // Only the trailing index is removed, so nested paths keep their indices.
-    assert_eq!(
-        array_path_from_field_key("path[0].points[3]"),
-        "path[0].points"
-    );
+    assert_eq!(array_path_from_field_key("path[0].points[3]"), "path[0].points");
     assert_eq!(
         array_path_from_field_key("dictionary_targets[2].Value"),
         "dictionary_targets"
@@ -42,19 +39,10 @@ fn array_path_strips_only_a_trailing_index_suffix() {
 
 #[test]
 fn array_op_maps_insert_and_remove() {
-    assert_eq!(
-        component_array_op_from("insert", -1),
-        Some(ComponentArrayOp::Insert)
-    );
+    assert_eq!(component_array_op_from("insert", -1), Some(ComponentArrayOp::Insert));
     // Insert ignores the index entirely (it always appends).
-    assert_eq!(
-        component_array_op_from("insert", 5),
-        Some(ComponentArrayOp::Insert)
-    );
-    assert_eq!(
-        component_array_op_from("remove", 2),
-        Some(ComponentArrayOp::Remove(2))
-    );
+    assert_eq!(component_array_op_from("insert", 5), Some(ComponentArrayOp::Insert));
+    assert_eq!(component_array_op_from("remove", 2), Some(ComponentArrayOp::Remove(2)));
 }
 
 #[test]

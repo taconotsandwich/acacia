@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, HashMap};
 use acacia_graph::{GraphNode, GraphValue, VariableId};
 
 use crate::graph::descriptor::{
-    AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationFBIKEffectorDescriptor,
-    AnimationParameterId, AnimationStateDescriptor,
+    AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationFBIKEffectorDescriptor, AnimationParameterId,
+    AnimationStateDescriptor,
 };
 use crate::graph::node::{AxisLimit, FBIKBoneSetting};
 
@@ -12,11 +12,7 @@ use super::keys::AnimationGraphDescriptorKeys as Keys;
 use super::values::*;
 
 /// The clip of a blend entry. A nil retarget map means the entry has none.
-fn entry_clip(
-    entry: &BTreeMap<String, GraphValue>,
-    node: &GraphNode,
-    path: &str,
-) -> ValueResult<crate::ClipSource> {
+fn entry_clip(entry: &BTreeMap<String, GraphValue>, node: &GraphNode, path: &str) -> ValueResult<crate::ClipSource> {
     Ok(crate::ClipSource {
         clip_id: map_asset(entry, "clip", node, path)?,
         retarget_map: entry
@@ -86,9 +82,7 @@ pub(super) fn states(node: &GraphNode) -> ValueResult<Vec<AnimationStateDescript
                 Some(value) => value_list(value, node, &path)?
                     .iter()
                     .enumerate()
-                    .map(|(tag_index, value)| {
-                        value_string(value, node, &format!("{path}.tags[{tag_index}]"))
-                    })
+                    .map(|(tag_index, value)| value_string(value, node, &format!("{path}.tags[{tag_index}]")))
                     .collect::<ValueResult<_>>()?,
             };
             let name = map_string(state, "name", node, &path)?;
@@ -123,20 +117,8 @@ pub(super) fn effectors(
             let effector = value_map(value, node, &path)?;
             Ok(AnimationFBIKEffectorDescriptor {
                 bone_index: map_u16(effector, "bone_index", node, &path)?,
-                target_position_parameter: map_parameter(
-                    effector,
-                    "target_position_param",
-                    node,
-                    &path,
-                    parameters,
-                )?,
-                target_rotation_parameter: map_parameter(
-                    effector,
-                    "target_rotation_param",
-                    node,
-                    &path,
-                    parameters,
-                )?,
+                target_position_parameter: map_parameter(effector, "target_position_param", node, &path, parameters)?,
+                target_rotation_parameter: map_parameter(effector, "target_rotation_param", node, &path, parameters)?,
                 position_alpha: map_f32(effector, "position_alpha", node, &path)?,
                 rotation_alpha: map_f32(effector, "rotation_alpha", node, &path)?,
                 strength: map_f32(effector, "strength", node, &path)?,

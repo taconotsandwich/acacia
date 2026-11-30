@@ -59,36 +59,28 @@ fn graphics_backends(manifest: &str, root: &Path, target: &str) -> BTreeSet<Stri
     // Development and host build dependencies are not linked into the executable.
     // Other targets' crates may be absent from this host's cache, so Cargo may
     // download them.
-    let output =
-        std::process::Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
-            .args([
-                "tree",
-                "--prefix",
-                "depth",
-                "--edges",
-                "normal",
-                "--format",
-                "{p}",
-                "--target",
-                target,
-                "--manifest-path",
-            ])
-            .arg(probe.path().join("Cargo.toml"))
-            .output()
-            .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    let output = std::process::Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+        .args([
+            "tree",
+            "--prefix",
+            "depth",
+            "--edges",
+            "normal",
+            "--format",
+            "{p}",
+            "--target",
+            target,
+            "--manifest-path",
+        ])
+        .arg(probe.path().join("Cargo.toml"))
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let tree = String::from_utf8(output.stdout).unwrap();
     let mut gpu_depth = None;
     let mut backends = BTreeSet::new();
     for line in tree.lines() {
-        let prefix = line
-            .bytes()
-            .take_while(|byte| byte.is_ascii_digit())
-            .count();
+        let prefix = line.bytes().take_while(|byte| byte.is_ascii_digit()).count();
         if prefix == 0 {
             continue;
         }

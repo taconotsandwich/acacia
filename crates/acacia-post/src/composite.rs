@@ -35,14 +35,11 @@ impl RenderFeature for CompositeFeature {
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color(
-            acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
-        )]
+        vec![PipelineSlot::Color(acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into())]
     }
 
     fn build(&self, graph: &mut RenderGraph, _world: &World) {
-        let (viewport_x, viewport_y, viewport_width, viewport_height) =
-            composite_output_rect(graph);
+        let (viewport_x, viewport_y, viewport_width, viewport_height) = composite_output_rect(graph);
 
         graph.add_pass("composite", |b| {
             let input = if b.has_resource("anti_aliased_ldr") {
@@ -77,27 +74,20 @@ impl RenderFeature for CompositeFeature {
                     .and_then(|handle| res.textures.format(handle).ok())
                     .unwrap_or(acacia_gpu::api::TextureFormat::Rgba8UnormSrgb);
 
-                let Ok(bind_group) =
-                    res.gpu
-                        .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                            label: Some("composite_bg"),
-                            layout: &fs_res.composite_bg_layout,
-                            entries: &[
-                                acacia_gpu::api::BindGroupEntry {
-                                    binding: 0,
-                                    resource: acacia_gpu::api::BindingResource::TextureView(
-                                        ldr_view,
-                                    ),
-                                },
-                                acacia_gpu::api::BindGroupEntry {
-                                    binding: 1,
-                                    resource: acacia_gpu::api::BindingResource::Sampler(
-                                        &fs_res.sampler,
-                                    ),
-                                },
-                            ],
-                        })
-                else {
+                let Ok(bind_group) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                    label: Some("composite_bg"),
+                    layout: &fs_res.composite_bg_layout,
+                    entries: &[
+                        acacia_gpu::api::BindGroupEntry {
+                            binding: 0,
+                            resource: acacia_gpu::api::BindingResource::TextureView(ldr_view),
+                        },
+                        acacia_gpu::api::BindGroupEntry {
+                            binding: 1,
+                            resource: acacia_gpu::api::BindingResource::Sampler(&fs_res.sampler),
+                        },
+                    ],
+                }) else {
                     tracing::warn!("composite: bind group creation failed");
                     return;
                 };

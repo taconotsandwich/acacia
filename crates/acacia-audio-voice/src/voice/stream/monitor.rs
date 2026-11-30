@@ -43,8 +43,7 @@ impl StreamingVoiceMonitor {
 
     /// Returns whether the claimed source is still active.
     pub fn is_active(&self) -> bool {
-        self.ring.consumer_active.load(Ordering::Acquire)
-            || self.ring.pending_playback.load(Ordering::Acquire) != 0
+        self.ring.consumer_active.load(Ordering::Acquire) || self.ring.pending_playback.load(Ordering::Acquire) != 0
     }
 
     /// Returns the generation whose final queued frame the consumer drained.
@@ -80,10 +79,7 @@ impl fmt::Debug for StreamingVoiceMonitor {
             .debug_struct("StreamingVoiceMonitor")
             .field("sample_rate", &self.ring.sample_rate)
             .field("channels", &self.ring.channels)
-            .field(
-                "capacity_frames",
-                &self.ring.capacity_frames.load(Ordering::Acquire),
-            )
+            .field("capacity_frames", &self.ring.capacity_frames.load(Ordering::Acquire))
             .finish()
     }
 }

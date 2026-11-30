@@ -12,8 +12,7 @@ fn running_status_preserves_channel_messages_and_end_silence() {
         0,
         96,
         &[&[
-            0, 0x92, 60, 100, 96, 61, 90, 0, 0xc2, 7, 1, 8, 95, 0x82, 60, 0, 0, 61, 0, 96, 0xff,
-            0x2f, 0,
+            0, 0x92, 60, 100, 96, 61, 90, 0, 0xc2, 7, 1, 8, 95, 0x82, 60, 0, 0, 61, 0, 96, 0xff, 0x2f, 0,
         ]],
     );
     let file = MidiFile::parse(
@@ -51,10 +50,7 @@ fn running_status_preserves_channel_messages_and_end_silence() {
     let timeline = file.timeline(0, 48_000).unwrap();
     assert_eq!(timeline.duration_frames(), 72_000);
     assert_eq!(
-        timeline
-            .events()
-            .map(|event| event.sample)
-            .collect::<Vec<_>>(),
+        timeline.events().map(|event| event.sample).collect::<Vec<_>>(),
         [0, 24_000, 24_000, 24_250, 48_000, 48_000, 72_000]
     );
     assert!(timeline.event(timeline.event_count()).is_none());
@@ -71,15 +67,10 @@ fn conductor_tempo_keeps_fractional_samples_and_orders_simultaneous_tracks() {
         3,
         &[
             &[
-                0, 0xff, 0x51, 4, 7, 0xa1, 0x20, 0x55, 1, 0xff, 0x51, 3, 3, 0xd0, 0x90, 3, 0xff,
-                0x2f, 0,
+                0, 0xff, 0x51, 4, 7, 0xa1, 0x20, 0x55, 1, 0xff, 0x51, 3, 3, 0xd0, 0x90, 3, 0xff, 0x2f, 0,
             ],
-            &[
-                0, 0x90, 60, 100, 1, 61, 100, 1, 62, 100, 1, 63, 100, 1, 0xff, 0x2f, 0,
-            ],
-            &[
-                0, 0xff, 0x51, 3, 0x2d, 0xc6, 0xc0, 3, 0x91, 60, 100, 1, 0xff, 0x2f, 0,
-            ],
+            &[0, 0x90, 60, 100, 1, 61, 100, 1, 62, 100, 1, 63, 100, 1, 0xff, 0x2f, 0],
+            &[0, 0xff, 0x51, 3, 0x2d, 0xc6, 0xc0, 3, 0x91, 60, 100, 1, 0xff, 0x2f, 0],
         ],
     );
     let file = MidiFile::parse(
@@ -111,9 +102,7 @@ fn format_two_has_independent_tempos_and_sequence_lengths() {
         96,
         &[
             &[0, 0x90, 60, 100, 96, 0xff, 0x2f, 0],
-            &[
-                0, 0xff, 0x51, 3, 0x0f, 0x42, 0x40, 0, 0x91, 62, 100, 96, 0xff, 0x2f, 0,
-            ],
+            &[0, 0xff, 0x51, 3, 0x0f, 0x42, 0x40, 0, 0x91, 62, 100, 96, 0xff, 0x2f, 0],
         ],
     );
     let file = MidiFile::parse(
@@ -144,23 +133,14 @@ fn smpte_uses_fixed_time_and_exact_drop_frame_ratio() {
     ] {
         let division = u16::from_be_bytes([rate as u8, 10]);
         let mut track = vec![0, 0xff, 0x51, 3, 0x0f, 0x42, 0x40];
-        track.extend_from_slice(&[
-            (ticks >> 7) as u8 | 0x80,
-            (ticks & 0x7f) as u8,
-            0xff,
-            0x2f,
-            0,
-        ]);
+        track.extend_from_slice(&[(ticks >> 7) as u8 | 0x80, (ticks & 0x7f) as u8, 0xff, 0x2f, 0]);
         let file = MidiFile::parse(
             &acacia_audio_core::AudioMemory::default(),
             &smf(0, division, &[&track]),
             MidiFileOptions::default(),
         )
         .unwrap();
-        assert_eq!(
-            file.timeline(0, 30_000).unwrap().duration_frames(),
-            expected
-        );
+        assert_eq!(file.timeline(0, 30_000).unwrap().duration_frames(), expected);
     }
 }
 
@@ -170,8 +150,8 @@ fn timed_sysex_packets_escape_bytes_and_unknown_metadata_are_preserved() {
         0,
         100,
         &[&[
-            0, 0xf0, 3, 0x43, 0x12, 0, 0x81, 0x48, 0xf7, 3, 0x43, 0x12, 0, 100, 0xf7, 2, 0x43,
-            0xf7, 0, 0xf7, 4, 0xf8, 0xf2, 0, 1, 0, 0xff, 0x70, 3, 0xff, 0x80, 0, 0, 0xff, 0x2f, 0,
+            0, 0xf0, 3, 0x43, 0x12, 0, 0x81, 0x48, 0xf7, 3, 0x43, 0x12, 0, 100, 0xf7, 2, 0x43, 0xf7, 0, 0xf7, 4, 0xf8,
+            0xf2, 0, 1, 0, 0xff, 0x70, 3, 0xff, 0x80, 0, 0, 0xff, 0x2f, 0,
         ]],
     );
     let file = MidiFile::parse(
@@ -206,10 +186,7 @@ fn timed_sysex_packets_escape_bytes_and_unknown_metadata_are_preserved() {
             data: Box::new([0xff, 0x80, 0]),
         }
     );
-    assert_eq!(
-        file.timeline(0, 48_000).unwrap().event(1).unwrap().sample,
-        48_000
-    );
+    assert_eq!(file.timeline(0, 48_000).unwrap().event(1).unwrap().sample, 48_000);
 }
 
 #[test]
@@ -261,12 +238,8 @@ fn malformed_tracks_and_cancellation_of_running_status_are_rejected() {
         &[0, 0xf8, 0, 0xff, 0x2f, 0],
         &[0, 0xff, 0x2f, 0, 0],
         &[0x81, 0x80, 0x80, 0x80, 0, 0xff, 0x2f, 0],
-        &[
-            0, 0x90, 60, 100, 0, 0xff, 1, 0, 0, 61, 100, 0, 0xff, 0x2f, 0,
-        ],
-        &[
-            0, 0x90, 60, 100, 0, 0xf7, 1, 0xf8, 0, 61, 100, 0, 0xff, 0x2f, 0,
-        ],
+        &[0, 0x90, 60, 100, 0, 0xff, 1, 0, 0, 61, 100, 0, 0xff, 0x2f, 0],
+        &[0, 0x90, 60, 100, 0, 0xf7, 1, 0xf8, 0, 61, 100, 0, 0xff, 0x2f, 0],
         &[0, 0xf0, 1, 0x43, 0, 0xff, 0x2f, 0],
         &[0, 0xf0, 1, 0x43, 0, 0x90, 60, 100, 0, 0xff, 0x2f, 0],
         &[0, 0xf0, 1, 0x43, 0, 0xf0, 1, 0xf7, 0, 0xff, 0x2f, 0],
@@ -323,9 +296,7 @@ fn truncation_and_file_track_event_budgets_fail_before_unbounded_allocation() {
             ..Default::default()
         },
     ] {
-        assert!(
-            MidiFile::parse(&acacia_audio_core::AudioMemory::default(), &bytes, options).is_err()
-        );
+        assert!(MidiFile::parse(&acacia_audio_core::AudioMemory::default(), &bytes, options).is_err());
     }
     let multiple = smf(1, 96, &[&[0, 0xff, 0x2f, 0], &[0, 0xff, 0x2f, 0]]);
     assert!(

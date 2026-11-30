@@ -30,10 +30,7 @@ pub fn handle(
 ) -> Response {
     match request {
         Request::SetViewport { viewport } => Response::Ack(backend.set_viewport(viewport)),
-        Request::Enter {
-            world,
-            project_root,
-        } => Response::Step(backend.enter(&world, &project_root)),
+        Request::Enter { world, project_root } => Response::Step(backend.enter(&world, &project_root)),
         Request::Step { frames } => Response::Step(backend.step(frames)),
         Request::Exit => Response::Ack(backend.exit()),
         Request::Snapshot => Response::Snapshot(backend.snapshot()),
@@ -42,11 +39,7 @@ pub fn handle(
         Request::CameraStatus => Response::CameraStatus(backend.camera_status()),
         Request::InputState => Response::InputState(backend.input_state()),
         Request::InputStateSince { query } => Response::InputDiff(backend.input_state_since(query)),
-        Request::SendCommand {
-            script,
-            field,
-            value,
-        } => Response::Ack(backend.send_command(&script, &field, &value)),
+        Request::SendCommand { script, field, value } => Response::Ack(backend.send_command(&script, &field, &value)),
         Request::Input(input) => Response::Ack(backend.send_input(input)),
         Request::RenderFrame {
             world,
@@ -54,13 +47,7 @@ pub fn handle(
             width,
             height,
             output,
-        } => Response::RenderFrame(backend.render_frame(
-            &world,
-            &project_root,
-            width,
-            height,
-            &output,
-        )),
+        } => Response::RenderFrame(backend.render_frame(&world, &project_root, width, height, &output)),
         Request::BakeNavmesh {
             vertices,
             indices,
@@ -69,22 +56,16 @@ pub fn handle(
         Request::ApplyNode { node, edit } => Response::Ack(backend.apply_node(&node, &edit)),
         Request::DeleteNodes { ids } => Response::Ack(backend.delete_nodes(&ids)),
         Request::DuplicateNodes { ids } => Response::NodeIds(backend.duplicate_nodes(&ids)),
-        Request::ReloadScripts { project_root } => {
-            Response::ReloadScripts(backend.reload_scripts(&project_root))
-        }
+        Request::ReloadScripts { project_root } => Response::ReloadScripts(backend.reload_scripts(&project_root)),
         Request::RefreshImports => Response::Ack(backend.refresh_imports()),
         Request::SetPresent { present } => Response::Ack(backend.set_present(present)),
-        Request::ShareFrameSlots { descriptor } => {
-            Response::Ack(share_frame_slots(descriptor, backend, frames))
-        }
+        Request::ShareFrameSlots { descriptor } => Response::Ack(share_frame_slots(descriptor, backend, frames)),
         Request::SetRunMode { mode } => Response::Ack(backend.set_run_mode(mode)),
         Request::Poll { world } => Response::Progress(backend.poll(world)),
         Request::TargetFrameRate => Response::FrameRate(backend.target_frame_rate()),
         Request::InspectionSession => Response::InspectionSession(backend.inspection_session()),
         Request::Inspect { request } => Response::Inspection(backend.inspect(request)),
-        Request::InspectionCommand { request } => {
-            Response::Inspection(backend.inspection_command(request))
-        }
+        Request::InspectionCommand { request } => Response::Inspection(backend.inspection_command(request)),
         Request::IsActive => Response::Flag(backend.is_active()),
         Request::ScriptsLoaded => Response::Flag(backend.scripts_loaded()),
         Request::Shutdown => Response::ShutdownAck,
@@ -98,9 +79,8 @@ fn share_frame_slots(
     backend: &mut dyn PlayModeBackend,
     frames: Option<&mut FrameHandleReceiver>,
 ) -> Result<(), PlayError> {
-    let frames = frames.ok_or_else(|| {
-        PlayError::FramesNotShared("this play child has no frame handle channel".to_string())
-    })?;
+    let frames =
+        frames.ok_or_else(|| PlayError::FramesNotShared("this play child has no frame handle channel".to_string()))?;
     let slots = frames
         .receive(descriptor, FRAME_SLOTS_TIMEOUT)
         .map_err(|error| PlayError::FramesNotShared(error.to_string()))?;

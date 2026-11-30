@@ -1,9 +1,9 @@
 use std::collections::{BTreeMap, HashMap};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
-    ImportProgressSink, ImportResult, ImportStage, ImportTarget, Importer, ImporterCatalog,
-    ImporterImplementation, ImporterMetadata, ImporterRequest, ImporterSettingsSchema,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportProgressSink, ImportResult,
+    ImportStage, ImportTarget, Importer, ImporterCatalog, ImporterImplementation, ImporterMetadata, ImporterRequest,
+    ImporterSettingsSchema,
 };
 use acacia_core::AssetId;
 use acacia_dylib::FunctionRegistry;
@@ -34,10 +34,7 @@ impl Importer for ScopedImporter {
         ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        _request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, _request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         Ok(ImportAnalysis::new("v1")?)
     }
 
@@ -70,9 +67,7 @@ fn scoped_runtime(script_crates: Vec<AssetKey>) -> WorkerRuntime {
             extensions: &["css", "copy"],
         },
     ] {
-        runtime
-            .register(importer, ImporterImplementation::BuiltIn)
-            .unwrap();
+        runtime.register(importer, ImporterImplementation::BuiltIn).unwrap();
     }
     let entries = runtime
         .catalog
@@ -84,9 +79,7 @@ fn scoped_runtime(script_crates: Vec<AssetKey>) -> WorkerRuntime {
                 let extensions = entry.metadata().extensions.clone();
                 entry.with_editor_only_extensions(extensions).unwrap()
             } else if entry.metadata().id == "source-copy" {
-                entry
-                    .with_editor_only_extensions(vec!["css".to_owned()])
-                    .unwrap()
+                entry.with_editor_only_extensions(vec!["css".to_owned()]).unwrap()
             } else {
                 entry
             }
@@ -125,12 +118,8 @@ fn editor_scoped_importers_reject_game_sources_even_when_invoked_by_id() {
     std::fs::create_dir(&assets).unwrap();
     let runtime = scoped_runtime(Vec::new());
     let target = ImportTarget::editor();
-    for (importer, file) in [
-        ("source-document", "game.document"),
-        ("source-copy", "game.css"),
-    ] {
-        let invocation =
-            ImporterInvocation::new(1, importer, analyze_request(&assets, &target, file)).unwrap();
+    for (importer, file) in [("source-document", "game.document"), ("source-copy", "game.css")] {
+        let invocation = ImporterInvocation::new(1, importer, analyze_request(&assets, &target, file)).unwrap();
         let ImporterInvocationOutcome::Failed(failure) = runtime.invoke(invocation, &mut ()) else {
             panic!("{importer} accepted a game source outside its editor-folder scope");
         };
@@ -151,16 +140,11 @@ fn importers_reject_sources_inside_a_script_crate_even_when_invoked_by_id() {
     assert_eq!(runtime.catalog().script_crates(), crates);
     let target = ImportTarget::editor();
     for (importer, file, in_crate) in [
-        (
-            "source-document",
-            "scripts/rust/tests/editor/Stats.document",
-            true,
-        ),
+        ("source-document", "scripts/rust/tests/editor/Stats.document", true),
         ("source-copy", "scripts/rust/target/baseline.copy", true),
         ("source-copy", "scripts/rust.copy", false),
     ] {
-        let invocation =
-            ImporterInvocation::new(1, importer, analyze_request(&assets, &target, file)).unwrap();
+        let invocation = ImporterInvocation::new(1, importer, analyze_request(&assets, &target, file)).unwrap();
         match runtime.invoke(invocation, &mut ()) {
             ImporterInvocationOutcome::Failed(failure) => {
                 assert!(in_crate, "{importer} rejected {file}: {failure}");
@@ -168,10 +152,7 @@ fn importers_reject_sources_inside_a_script_crate_even_when_invoked_by_id() {
                 assert!(failure.message().contains("scope"), "{failure}");
             }
             ImporterInvocationOutcome::Completed(_) => {
-                assert!(
-                    !in_crate,
-                    "{importer} accepted {file} inside a script crate"
-                );
+                assert!(!in_crate, "{importer} accepted {file} inside a script crate");
             }
         }
     }

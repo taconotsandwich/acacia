@@ -32,9 +32,7 @@ fn an_edit_keeps_comments_on_what_it_did_not_touch() {
     );
     let document = MotionDatabaseDocument::parse(source.as_bytes()).unwrap();
 
-    let edited = document
-        .edited(MotionDatabaseEdit::AddTrajectoryTime(0.6))
-        .unwrap();
+    let edited = document.edited(MotionDatabaseEdit::AddTrajectoryTime(0.6)).unwrap();
 
     assert_eq!(edited.source().config.trajectory_times, vec![0.2, 0.4, 0.6]);
     assert!(text(&edited).contains("# Header note"));
@@ -44,10 +42,7 @@ fn an_edit_keeps_comments_on_what_it_did_not_touch() {
 #[test]
 fn a_saved_number_reads_as_it_was_typed() {
     let edited = document()
-        .edited(MotionDatabaseEdit::SetTrajectoryTime {
-            index: 0,
-            time: 0.3,
-        })
+        .edited(MotionDatabaseEdit::SetTrajectoryTime { index: 0, time: 0.3 })
         .unwrap();
 
     assert!(text(&edited).contains("0.3"), "{}", text(&edited));
@@ -105,10 +100,7 @@ fn a_row_that_is_gone_says_so_and_changes_nothing() {
             "pose bone 1 does not exist",
         ),
         (
-            MotionDatabaseEdit::SetTrajectoryTime {
-                index: 2,
-                time: 1.0,
-            },
+            MotionDatabaseEdit::SetTrajectoryTime { index: 2, time: 1.0 },
             "trajectory time 2 does not exist",
         ),
         (
@@ -125,10 +117,7 @@ fn a_changed_saved_source_is_refused() {
     let saved = document();
     let changed = saved.edited(MotionDatabaseEdit::SampleRate(20.0)).unwrap();
 
-    assert!(
-        MotionDatabaseDocument::check_saved_source(saved.source_bytes(), saved.source_bytes())
-            .is_ok()
-    );
+    assert!(MotionDatabaseDocument::check_saved_source(saved.source_bytes(), saved.source_bytes()).is_ok());
     assert!(matches!(
         MotionDatabaseDocument::check_saved_source(saved.source_bytes(), changed.source_bytes()),
         Err(MotionDatabaseAuthoringError::ExternalSourceChange)

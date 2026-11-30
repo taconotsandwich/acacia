@@ -21,14 +21,12 @@ pub(super) fn capture(
     let native = world
         .get_resource::<NativeScriptReplication>()
         .ok_or(EcsIrClientApplyError::MissingScriptTypes)?;
-    let entry = native
-        .registry
-        .get(ScriptTypeId(script.field_map.type_id))
-        .ok_or(EcsIrClientApplyError::MissingScriptMetadata {
+    let entry = native.registry.get(ScriptTypeId(script.field_map.type_id)).ok_or(
+        EcsIrClientApplyError::MissingScriptMetadata {
             script_type_id: script.field_map.type_id,
-        })?;
-    capture_script_fields(world, entity, entry, &script.field_map)
-        .map_err(EcsIrClientApplyError::NativeStorage)
+        },
+    )?;
+    capture_script_fields(world, entity, entry, &script.field_map).map_err(EcsIrClientApplyError::NativeStorage)
 }
 
 pub(super) fn prepare(
@@ -59,16 +57,10 @@ pub(super) fn prepare(
             entity,
             entry,
             &script.field_map,
-            &ScriptFieldSnapshot {
-                fixed,
-                dynamic: fields,
-            },
+            &ScriptFieldSnapshot { fixed, dynamic: fields },
         )
         .map_err(EcsIrClientApplyError::NativeStorage)?;
-        return Ok(ScriptStorageValue::Native {
-            component,
-            instance,
-        });
+        return Ok(ScriptStorageValue::Native { component, instance });
     }
     Ok(ScriptStorageValue::Managed {
         fixed_fields: fixed,

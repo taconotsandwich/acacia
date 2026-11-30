@@ -151,7 +151,6 @@ fn load<T: Serialize + DeserializeOwned>(
     text: &str,
     from_value: fn(acacia_binary::Value) -> Result<T, AudioError>,
 ) -> Result<(), AudioError> {
-    let document =
-        toml::from_str::<T>(text).map_err(|error| AudioError::InvalidEvent(error.to_string()))?;
+    let document = toml::from_str::<T>(text).map_err(|error| AudioError::InvalidEvent(error.to_string()))?;
     from_value(acacia_binary::to_value(&document).unwrap()).map(drop)
 }

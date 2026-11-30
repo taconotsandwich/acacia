@@ -29,11 +29,7 @@ pub(super) fn prepare(world: &mut World, registry: &NativeScriptRegistry, phase:
     batch.tick = BehaviorTick {
         phase,
         frame,
-        ordinal: batch
-            .tick
-            .ordinal
-            .checked_add(1)
-            .expect("behavior tick exhausted"),
+        ordinal: batch.tick.ordinal.checked_add(1).expect("behavior tick exhausted"),
     };
     let tick = batch.tick;
     let entities: Vec<_> = world
@@ -65,17 +61,14 @@ pub(super) fn prepare(world: &mut World, registry: &NativeScriptRegistry, phase:
     for (_, task) in &mut tasks {
         if task.admission.is_none() {
             task.admission = Some(batch.next_task);
-            batch.next_task = batch
-                .next_task
-                .checked_add(1)
-                .expect("behavior admission exhausted");
+            batch.next_task = batch.next_task.checked_add(1).expect("behavior admission exhausted");
         }
     }
     tasks.sort_by_key(|(_, task)| task.admission);
     for (entity, task) in tasks {
-        let declared = registry.iter().any(|entry| {
-            entry.component_type_id() == Some(task.owner) && entry.resolved_access().is_some()
-        });
+        let declared = registry
+            .iter()
+            .any(|entry| entry.component_type_id() == Some(task.owner) && entry.resolved_access().is_some());
         batch
             .groups
             .get_mut()
@@ -84,10 +77,7 @@ pub(super) fn prepare(world: &mut World, registry: &NativeScriptRegistry, phase:
             .push((entity, task));
     }
 }
-pub(super) fn take(
-    world: WorldAccess<'_>,
-    owner: Option<ComponentTypeId>,
-) -> (BehaviorTick, Tasks) {
+pub(super) fn take(world: WorldAccess<'_>, owner: Option<ComponentTypeId>) -> (BehaviorTick, Tasks) {
     let batch = world
         .get_resource::<BehaviorBatch>()
         .expect("behavior preparation must run first");

@@ -24,11 +24,7 @@ struct EventCase {
 }
 
 impl ScriptTest for EventCase {
-    fn before_each(
-        &mut self,
-        cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<(), TestFailure> {
+    fn before_each(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
         let probe = test.watch_events(cx);
         probe.expect_values(&[Delivered(1)])?;
         RETAINED.with(|retained| *retained.borrow_mut() = Some(probe.clone()));
@@ -36,11 +32,7 @@ impl ScriptTest for EventCase {
         Ok(())
     }
 
-    fn resume(
-        &mut self,
-        cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         let probe = self.probe.as_ref().unwrap();
         if test.frame() == 1 {
             return Ok(TestStep::WaitFrames(3));
@@ -53,11 +45,7 @@ impl ScriptTest for EventCase {
         Ok(TestStep::Complete)
     }
 
-    fn after_each(
-        &mut self,
-        _cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<(), TestFailure> {
+    fn after_each(&mut self, _cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
         test.observe("events_in_teardown", self.probe.as_ref().unwrap().count())
     }
 }
@@ -112,12 +100,5 @@ fn cancellation_captures_the_final_batch_and_releases_case_capture() {
     );
     clear().unwrap();
     advance(&mut world, &registry, 3);
-    RETAINED.with(|retained| {
-        retained
-            .borrow_mut()
-            .take()
-            .unwrap()
-            .expect_count(2)
-            .unwrap()
-    });
+    RETAINED.with(|retained| retained.borrow_mut().take().unwrap().expect_count(2).unwrap());
 }

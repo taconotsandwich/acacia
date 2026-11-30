@@ -24,20 +24,12 @@ fn menu() -> WindowMenu {
 #[test]
 fn context_selection_belongs_to_its_request_and_window() {
     let mut menus = WindowMenus::default();
-    assert!(
-        menus
-            .open_context(WindowId(2), [5.0, 9.0], menu(), false)
-            .is_none()
-    );
+    assert!(menus.open_context(WindowId(2), [5.0, 9.0], menu(), false).is_none());
     menus.set_native(true);
-    let first = menus
-        .open_context(WindowId(2), [5.0, 9.0], menu(), false)
-        .unwrap();
+    let first = menus.open_context(WindowId(2), [5.0, 9.0], menu(), false).unwrap();
     assert_eq!(menus.take_context_requests()[0].id, first);
     assert!(menus.take_context_requests().is_empty());
-    let second = menus
-        .open_context(WindowId(2), [7.0, 11.0], menu(), false)
-        .unwrap();
+    let second = menus.open_context(WindowId(2), [7.0, 11.0], menu(), false).unwrap();
     assert_ne!(first, second);
     assert_eq!(
         menus.take_context_results(WindowId(2)),
@@ -63,23 +55,16 @@ fn context_selection_belongs_to_its_request_and_window() {
 fn context_selection_rejects_disabled_commands_and_closed_windows() {
     let mut menus = WindowMenus::default();
     menus.set_native(true);
-    let id = menus
-        .open_context(WindowId(2), [0.0, 0.0], menu(), true)
-        .unwrap();
+    let id = menus.open_context(WindowId(2), [0.0, 0.0], menu(), true).unwrap();
     for command in ["edit", "child", "missing"] {
         assert!(!menus.finish_context(WindowId(2), id, Ok(Some(command.into()))));
     }
     assert!(menus.finish_context(WindowId(2), id, Ok(None)));
     assert_eq!(
         menus.take_context_results(WindowId(2)),
-        vec![WindowContextMenuResult {
-            id,
-            result: Ok(None)
-        }]
+        vec![WindowContextMenuResult { id, result: Ok(None) }]
     );
-    let id = menus
-        .open_context(WindowId(2), [0.0, 0.0], menu(), false)
-        .unwrap();
+    let id = menus.open_context(WindowId(2), [0.0, 0.0], menu(), false).unwrap();
     menus.remove(WindowId(2));
     assert!(!menus.finish_context(WindowId(2), id, Ok(Some("open".into()))));
     assert!(menus.take_context_requests().is_empty());

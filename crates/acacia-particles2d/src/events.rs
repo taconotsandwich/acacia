@@ -74,21 +74,11 @@ impl ParticleEvents for ParticleEvents2D {
     type Finished = ParticleSystemFinishedEvent2D;
 
     fn death(position: Vec3, velocity: Vec3, lifetime: f32) -> Self::Death {
-        ParticleDeathEvent2D::new(
-            Entity::PLACEHOLDER,
-            position.truncate(),
-            velocity.truncate(),
-            lifetime,
-        )
+        ParticleDeathEvent2D::new(Entity::PLACEHOLDER, position.truncate(), velocity.truncate(), lifetime)
     }
 
     fn collision(position: Vec3, normal: Vec3, collided: Option<Entity>) -> Self::Collision {
-        ParticleCollisionEvent2D::new(
-            Entity::PLACEHOLDER,
-            position.truncate(),
-            normal.truncate(),
-            collided,
-        )
+        ParticleCollisionEvent2D::new(Entity::PLACEHOLDER, position.truncate(), normal.truncate(), collided)
     }
 
     fn death_vectors(event: &Self::Death) -> (Vec3, Vec3) {

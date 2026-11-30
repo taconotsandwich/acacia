@@ -147,9 +147,7 @@ impl<const N: usize> CostGroup<N> {
     }
 
     pub fn reset(&self) -> u64 {
-        self.requested
-            .fetch_add(1, Ordering::AcqRel)
-            .wrapping_add(1)
+        self.requested.fetch_add(1, Ordering::AcqRel).wrapping_add(1)
     }
 
     pub fn record_all(&self, window: u64, elapsed: [Option<Duration>; N]) {
@@ -238,8 +236,7 @@ impl CostValues {
         };
         self.avg_nanos.store(avg, Ordering::Relaxed);
         self.max_nanos.store(max.max(nanos), Ordering::Relaxed);
-        self.measurements
-            .store(count.saturating_add(1), Ordering::Relaxed);
+        self.measurements.store(count.saturating_add(1), Ordering::Relaxed);
     }
 
     fn read(&self, window: u64) -> CpuCost {

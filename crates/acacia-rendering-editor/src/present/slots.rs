@@ -60,12 +60,7 @@ impl GpuSlots {
 
     /// Copy `frame` into a free slot and hand the copy to the publisher. With
     /// every slot taken the frame is dropped.
-    pub(super) fn copy(
-        &self,
-        gpu: &GpuDevice,
-        ring: &FrameRing,
-        frame: &Texture,
-    ) -> Result<(), PlayError> {
+    pub(super) fn copy(&self, gpu: &GpuDevice, ring: &FrameRing, frame: &Texture) -> Result<(), PlayError> {
         let Some(slot) = ring.claim_write() else {
             return Ok(());
         };
@@ -163,9 +158,7 @@ impl Publisher {
                     }
                 }
             })
-            .map_err(|error| {
-                PlayError::backend(format!("failed to start the frame publisher: {error}"))
-            })?;
+            .map_err(|error| PlayError::backend(format!("failed to start the frame publisher: {error}")))?;
         Ok(Self {
             jobs: Some(jobs),
             thread: Some(thread),
@@ -187,9 +180,7 @@ impl Publisher {
     }
 
     fn ask(&self, job: Job) -> bool {
-        self.jobs
-            .as_ref()
-            .is_some_and(|jobs| jobs.send(job).is_ok())
+        self.jobs.as_ref().is_some_and(|jobs| jobs.send(job).is_ok())
     }
 }
 

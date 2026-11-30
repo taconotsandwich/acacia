@@ -18,9 +18,7 @@ impl MountedUiInstance {
         let Ok(selection) = self.normalized_selection(idx, selection) else {
             return false;
         };
-        let Some(selection) =
-            crate::systems::controls::panels::normalize(self.view(), idx, selection)
-        else {
+        let Some(selection) = crate::systems::controls::panels::normalize(self.view(), idx, selection) else {
             return false;
         };
         if self.nodes[idx as usize].selection == selection {
@@ -34,11 +32,10 @@ impl MountedUiInstance {
             {
                 pending.selection = selection.clone();
             } else {
-                self.pending_selections
-                    .push(super::keyed::PendingSelection {
-                        element: idx,
-                        selection: selection.clone(),
-                    });
+                self.pending_selections.push(super::keyed::PendingSelection {
+                    element: idx,
+                    selection: selection.clone(),
+                });
             }
         }
         self.nodes[idx as usize].selection = selection;

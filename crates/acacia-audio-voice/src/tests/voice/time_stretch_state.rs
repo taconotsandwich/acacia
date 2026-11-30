@@ -5,10 +5,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 fn save(source: &PreparedTimeStretch) -> Vec<u8> {
     let mut bytes = vec![0; source.snapshot_size().unwrap()];
     let operations = measure_memory_operations(|| {
-        assert_eq!(
-            source.write_snapshot(&mut bytes.as_mut_slice()).unwrap(),
-            bytes.len()
-        );
+        assert_eq!(source.write_snapshot(&mut bytes.as_mut_slice()).unwrap(), bytes.len());
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
@@ -63,33 +60,20 @@ fn time_stretch_snapshots_keep_stream_gaps_loops_mapping_wrap_and_pcm_queues() {
                     transpose_semitones: 7.13,
                     quality,
                 };
-                let mut original = PreparedTimeStretch::new(
-                    options,
-                    channels,
-                    48000,
-                    &acacia_audio_core::AudioMemory::default(),
-                )
-                .unwrap();
+                let mut original =
+                    PreparedTimeStretch::new(options, channels, 48000, &acacia_audio_core::AudioMemory::default())
+                        .unwrap();
                 for _ in 0..warmup {
-                    fill(
-                        &mut original,
-                        113,
-                        if warmup == 1 { 1000 } else { u64::MAX },
-                        true,
-                    );
+                    fill(&mut original, 113, if warmup == 1 { 1000 } else { u64::MAX }, true);
                     original.discard(89);
                 }
                 if warmup == 300 {
                     assert!(original.input_frames > 16_384);
                 }
                 let bytes = save(&original);
-                let mut restored = PreparedTimeStretch::new(
-                    options,
-                    channels,
-                    48000,
-                    &acacia_audio_core::AudioMemory::default(),
-                )
-                .unwrap();
+                let mut restored =
+                    PreparedTimeStretch::new(options, channels, 48000, &acacia_audio_core::AudioMemory::default())
+                        .unwrap();
                 fill(&mut restored, 173, u64::MAX, true);
                 restored.discard(89);
                 restore(&mut restored, &bytes).unwrap();
@@ -106,10 +90,7 @@ fn time_stretch_snapshots_keep_stream_gaps_loops_mapping_wrap_and_pcm_queues() {
                         for frame in 0..original.available_frames() {
                             let position = original.input_position(frame as f64 + 0.37);
                             assert_eq!(restored.input_position(frame as f64 + 0.37), position);
-                            assert_eq!(
-                                original.mapping.position(position),
-                                restored.mapping.position(position)
-                            );
+                            assert_eq!(original.mapping.position(position), restored.mapping.position(position));
                             assert_eq!(
                                 original.mapping.get(position.floor() as u64),
                                 restored.mapping.get(position.floor() as u64)
@@ -133,23 +114,11 @@ fn time_stretch_snapshots_keep_end_draining_and_reset_positions() {
         tempo: 0.7,
         ..Default::default()
     };
-    let mut original = PreparedTimeStretch::new(
-        options,
-        2,
-        48000,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut original = PreparedTimeStretch::new(options, 2, 48000, &acacia_audio_core::AudioMemory::default()).unwrap();
     original.reset(4000);
     fill(&mut original, 173, u64::MAX, false);
     assert!(original.source_end.is_some());
-    let mut restored = PreparedTimeStretch::new(
-        options,
-        2,
-        48000,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut restored = PreparedTimeStretch::new(options, 2, 48000, &acacia_audio_core::AudioMemory::default()).unwrap();
     restore(&mut restored, &save(&original)).unwrap();
     for _ in 0..100 {
         assert_eq!(original.samples(), restored.samples());
@@ -177,13 +146,8 @@ fn time_stretch_snapshots_keep_end_draining_and_reset_positions() {
 
 #[test]
 fn invalid_time_stretch_snapshot_preserves_live_processor_and_mapping() {
-    let mut original = PreparedTimeStretch::new(
-        Default::default(),
-        2,
-        48000,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut original =
+        PreparedTimeStretch::new(Default::default(), 2, 48000, &acacia_audio_core::AudioMemory::default()).unwrap();
     fill(&mut original, 173, u64::MAX, true);
     let bytes = save(&original);
     for fault in 0..15 {
@@ -223,10 +187,7 @@ fn invalid_time_stretch_snapshot_preserves_live_processor_and_mapping() {
     let mut trailing = bytes.clone();
     trailing.push(0);
     for invalid in [&[][..], &bytes[..bytes.len() - 1], &trailing] {
-        assert_eq!(
-            restore(&mut original, invalid),
-            Err(DspSnapshotError::InvalidState)
-        );
+        assert_eq!(restore(&mut original, invalid), Err(DspSnapshotError::InvalidState));
         assert_eq!(save(&original), bytes);
     }
 }
@@ -237,13 +198,7 @@ fn time_stretch_snapshot_rejects_queued_positions_older_than_the_retained_mappin
         quality: TimeStretchQuality::LowLatency,
         ..Default::default()
     };
-    let mut source = PreparedTimeStretch::new(
-        options,
-        2,
-        48000,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut source = PreparedTimeStretch::new(options, 2, 48000, &acacia_audio_core::AudioMemory::default()).unwrap();
     for _ in 0..200 {
         fill(&mut source, 173, u64::MAX, true);
         source.discard(137);
@@ -256,10 +211,7 @@ fn time_stretch_snapshot_rejects_queued_positions_older_than_the_retained_mappin
     json["positions"][0]["frame"] = 0.0.into();
     saved.core = serde_json::from_value(json).unwrap();
     let invalid = postcard::to_stdvec(&saved).unwrap();
-    assert_eq!(
-        restore(&mut source, &invalid),
-        Err(DspSnapshotError::InvalidState)
-    );
+    assert_eq!(restore(&mut source, &invalid), Err(DspSnapshotError::InvalidState));
     assert_eq!(save(&source), before);
 }
 

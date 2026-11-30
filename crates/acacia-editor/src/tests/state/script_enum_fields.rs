@@ -35,13 +35,7 @@ fn stored(state: &EditorState, node_id: &str, field: &str) -> Value {
 }
 
 /// The bytes the fixed-field encoder writes for what the script table holds.
-fn encoded(
-    state: &EditorState,
-    node_id: &str,
-    field: &str,
-    type_tag: u8,
-    size: usize,
-) -> Result<Vec<u8>, String> {
+fn encoded(state: &EditorState, node_id: &str, field: &str, type_tag: u8, size: usize) -> Result<Vec<u8>, String> {
     let fields = [FieldEntry {
         replication: Default::default(),
         type_tag,
@@ -56,11 +50,7 @@ fn encoded(
 }
 
 fn row(state: &EditorState, node_id: &str, key: &str) -> crate::state::InspectorField {
-    let node = state
-        .expanded_nodes
-        .iter()
-        .find(|node| node.id == node_id)
-        .unwrap();
+    let node = state.expanded_nodes.iter().find(|node| node.id == node_id).unwrap();
     state
         .script_inspector_fields(node)
         .into_iter()
@@ -94,9 +84,7 @@ fn a_default_past_the_first_member_is_seeded_and_a_pick_is_undone() {
     assert_eq!(row(&state, &node_id, "mode").value, "Run");
     assert_eq!(row(&state, &node_id, "mode").editor_kind, "enum");
 
-    state
-        .set_node_script_field(&node_id, MOVER, "mode", "Back")
-        .unwrap();
+    state.set_node_script_field(&node_id, MOVER, "mode", "Back").unwrap();
     assert_eq!(
         encoded(&state, &node_id, "mode", I32_TAG, 4).unwrap(),
         (-3i32).to_le_bytes()
@@ -130,9 +118,7 @@ fn a_value_no_member_names_reaches_the_encoder_and_cannot_be_typed() {
         assert!(refused.contains("Idle, Run, Back"), "{refused}");
         assert_eq!(stored(&state, &node_id, "mode"), Value::Integer(unnamed));
 
-        state
-            .set_node_script_field(&node_id, MOVER, "mode", "Run")
-            .unwrap();
+        state.set_node_script_field(&node_id, MOVER, "mode", "Run").unwrap();
         assert_eq!(stored(&state, &node_id, "mode"), Value::Integer(5));
         assert!(state.undo().is_some());
         assert_eq!(row(&state, &node_id, "mode").value, unnamed.to_string());
@@ -147,24 +133,19 @@ fn a_value_past_i64_max_is_the_text_the_u64_encoder_takes() {
         "values": [0, "18446744073709551615"],
     }))
     .unwrap();
-    let (mut state, node_id) =
-        attached_mover(field_with_default("mode", wide, "18446744073709551615"));
+    let (mut state, node_id) = attached_mover(field_with_default("mode", wide, "18446744073709551615"));
     assert_eq!(
         encoded(&state, &node_id, "mode", U64_TAG, 8).unwrap(),
         u64::MAX.to_le_bytes()
     );
     assert_eq!(row(&state, &node_id, "mode").value, "Top");
 
-    state
-        .set_node_script_field(&node_id, MOVER, "mode", "Low")
-        .unwrap();
+    state.set_node_script_field(&node_id, MOVER, "mode", "Low").unwrap();
     assert_eq!(
         encoded(&state, &node_id, "mode", U64_TAG, 8).unwrap(),
         0u64.to_le_bytes()
     );
-    state
-        .set_node_script_field(&node_id, MOVER, "mode", "Top")
-        .unwrap();
+    state.set_node_script_field(&node_id, MOVER, "mode", "Top").unwrap();
     assert_eq!(
         encoded(&state, &node_id, "mode", U64_TAG, 8).unwrap(),
         u64::MAX.to_le_bytes()
@@ -194,11 +175,7 @@ fn array_elements_hold_values_the_dynamic_encoder_takes() {
     let modes = stored(&state, &node_id, "modes");
     assert_eq!(
         modes,
-        Value::Array(vec![
-            Value::Integer(1),
-            Value::Integer(-3),
-            Value::Integer(1),
-        ])
+        Value::Array(vec![Value::Integer(1), Value::Integer(-3), Value::Integer(1),])
     );
     let entry = dynamic_entry(DynamicFieldKind::List, "modes");
     let bytes = dynamic_value_to_binary(&modes, &entry).expect("values encode");
@@ -214,10 +191,7 @@ fn a_dictionary_key_holds_the_value_the_dynamic_encoder_takes() {
         "counts",
         FieldType::Array {
             element: Box::new(FieldType::Table {
-                fields: vec![
-                    visible("Key", mode_type()),
-                    visible("Value", FieldType::I32)
-                ],
+                fields: vec![visible("Key", mode_type()), visible("Value", FieldType::I32)],
             }),
         }
     ));
@@ -233,10 +207,7 @@ fn a_dictionary_key_holds_the_value_the_dynamic_encoder_takes() {
     let bytes = dynamic_value_to_binary(&counts, &entry).expect("a value key encodes");
     let restored = dynamic_binary_to_value(&bytes, &entry).unwrap();
     assert_eq!(
-        restored.as_array().unwrap()[0]
-            .as_table()
-            .unwrap()
-            .get("Key"),
+        restored.as_array().unwrap()[0].as_table().unwrap().get("Key"),
         Some(&Value::Integer(-3))
     );
 }
@@ -270,8 +241,7 @@ fn a_field_of_a_nested_table_holds_its_value() {
 /// the row still shows the name, so picking it again mends the field.
 #[test]
 fn a_world_holding_a_name_is_refused_and_a_new_pick_mends_it() {
-    let (mut state, node_id) =
-        world_with_field_script(MOVER, vec![field_with_default("mode", mode_type(), 5)]);
+    let (mut state, node_id) = world_with_field_script(MOVER, vec![field_with_default("mode", mode_type(), 5)]);
     let mut node = Node::new(node_id.clone(), "Player");
     node.scripts.insert(
         MOVER.to_string(),
@@ -286,9 +256,7 @@ fn a_world_holding_a_name_is_refused_and_a_new_pick_mends_it() {
     assert!(error.contains("field mode must be an i32"), "{error}");
     assert_eq!(row(&state, &node_id, "mode").value, "Run");
 
-    state
-        .set_node_script_field(&node_id, MOVER, "mode", "Run")
-        .unwrap();
+    state.set_node_script_field(&node_id, MOVER, "mode", "Run").unwrap();
     assert_eq!(stored(&state, &node_id, "mode"), Value::Integer(5));
     assert_eq!(
         encoded(&state, &node_id, "mode", I32_TAG, 4).unwrap(),

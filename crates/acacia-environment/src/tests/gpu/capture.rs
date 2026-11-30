@@ -6,23 +6,20 @@ use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::api::{
-    Extent3d, Origin3d, TexelCopyBufferLayout, TexelCopyTextureInfo, TextureAspect,
-    TextureDimension, TextureFormat, TextureUsages,
+    Extent3d, Origin3d, TexelCopyBufferLayout, TexelCopyTextureInfo, TextureAspect, TextureDimension, TextureFormat,
+    TextureUsages,
 };
 use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
 use acacia_light3d::{
-    AtmosphereLight, DirectionalLight3D, EnvironmentLighting, IblPrefilteredEnv,
-    PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT,
+    AtmosphereLight, DirectionalLight3D, EnvironmentLighting, IblPrefilteredEnv, PREFILTER_BASE_SIZE,
+    PREFILTER_MIP_COUNT,
 };
 use acacia_render3d::SkyEnvironmentUpdate;
 use acacia_render3d::skybox::Skybox;
 use glam::{Quat, Vec3};
 
 use super::sky_view::{set_output, spawn_light, sun, towards};
-use super::{
-    BUILD, CAPTURE, atmosphere, read_table, read_texture, reference, render, render_with,
-    worst_error,
-};
+use super::{BUILD, CAPTURE, atmosphere, read_table, read_texture, reference, render, render_with, worst_error};
 use crate::atmosphere_luts::{AtmosphereLuts, GpuSkyLight, GpuSkyView, MULTISCATTERING_SIZE};
 use crate::environment_capture::EnvironmentCapture;
 use crate::{Atmosphere, SkyCubemap};
@@ -138,9 +135,7 @@ fn has_lighting(app: &App) -> bool {
 /// The view the scene's atmosphere is captured from.
 fn capture_view(app: &App) -> GpuSkyView {
     let luts = app.world.resource::<AtmosphereLuts>();
-    let (_, view, _) = luts
-        .capture(&app.world)
-        .expect("the atmosphere is captured");
+    let (_, view, _) = luts.capture(&app.world).expect("the atmosphere is captured");
     view
 }
 
@@ -154,10 +149,9 @@ fn assert_capture_view(view: &GpuSkyView, radius: f32, lights: [GpuSkyLight; 2])
         assert_eq!(actual.disc(), (1.0, 0.0), "the capture leaves discs out");
         assert!(
             actual.direction().abs_diff_eq(expected.direction(), 1e-5)
-                && actual.illuminance().abs_diff_eq(
-                    expected.illuminance(),
-                    1e-5 * expected.illuminance().max_element()
-                ),
+                && actual
+                    .illuminance()
+                    .abs_diff_eq(expected.illuminance(), 1e-5 * expected.illuminance().max_element()),
             "light {actual:?} is not {expected:?}"
         );
     }
@@ -167,11 +161,7 @@ fn assert_capture_view(view: &GpuSkyView, radius: f32, lights: [GpuSkyLight; 2])
 /// it.
 fn sampled(grazing: bool) -> Vec<[u32; 2]> {
     (0..6)
-        .flat_map(|face| {
-            SAMPLED
-                .iter()
-                .flat_map(move |&y| SAMPLED.map(|x| [x, face * SIZE + y]))
-        })
+        .flat_map(|face| SAMPLED.iter().flat_map(move |&y| SAMPLED.map(|x| [x, face * SIZE + y])))
         .filter(|&[x, y]| (cube_direction(x, y).y.abs() < GRAZING) == grazing)
         .collect()
 }
@@ -206,9 +196,7 @@ fn check_sky(app: &App, gpu: &GpuDevice, view: &GpuSkyView) {
         );
     }
     let mirror = read_prefiltered(app, gpu, 0);
-    let (error, at) = worst_error(&mirror, SIZE, &sampled(false), |x, y| {
-        cube[(y * SIZE + x) as usize]
-    });
+    let (error, at) = worst_error(&mirror, SIZE, &sampled(false), |x, y| cube[(y * SIZE + x) as usize]);
     eprintln!("atmosphere mirror: worst error {error} at {at}");
     assert!(
         error <= MIRROR_TOLERANCE,
@@ -277,10 +265,7 @@ pub(super) fn check_atmosphere_capture(gpu: &GpuDevice) {
     assert_eq!(render(&mut app, gpu), [BUILD[0], BUILD[1], CAPTURE]);
     assert!(render(&mut app, gpu).is_empty());
     for _ in 0..2 {
-        assert_eq!(
-            render_with(&mut app, gpu, SkyEnvironmentUpdate::EveryFrame),
-            [CAPTURE]
-        );
+        assert_eq!(render_with(&mut app, gpu, SkyEnvironmentUpdate::EveryFrame), [CAPTURE]);
     }
     assert_eq!(captures(&app), 5);
 
@@ -295,12 +280,7 @@ pub(super) fn check_atmosphere_capture(gpu: &GpuDevice) {
 
 /// A cubemap sky in the world's store, `size` texels across: mip `mip` of
 /// face `face` all `colors[mip][face]`.
-pub(super) fn cubemap(
-    app: &mut App,
-    gpu: &GpuDevice,
-    size: u32,
-    colors: &[[[u8; 4]; 6]],
-) -> TextureHandle {
+pub(super) fn cubemap(app: &mut App, gpu: &GpuDevice, size: u32, colors: &[[[u8; 4]; 6]]) -> TextureHandle {
     let textures = app.world.resource_mut::<TextureStore>();
     let handle = textures.create(
         gpu,
@@ -360,17 +340,9 @@ fn source_face(direction: Vec3) -> (usize, f32) {
     let (face, major, minor) = if size.x >= size.y && size.x >= size.z {
         (usize::from(direction.x < 0.0), size.x, size.y.max(size.z))
     } else if size.y >= size.z {
-        (
-            2 + usize::from(direction.y < 0.0),
-            size.y,
-            size.x.max(size.z),
-        )
+        (2 + usize::from(direction.y < 0.0), size.y, size.x.max(size.z))
     } else {
-        (
-            4 + usize::from(direction.z < 0.0),
-            size.z,
-            size.x.max(size.y),
-        )
+        (4 + usize::from(direction.z < 0.0), size.z, size.x.max(size.y))
     };
     (face, 1.0 - minor / major)
 }
@@ -385,9 +357,7 @@ fn check_turned(app: &App, gpu: &GpuDevice, rotation: f32, luminance: f32) {
         .flat_map(|y| (0..SIZE).map(move |x| [x, y]))
         .filter(|&[x, y]| read(x, y).1 >= EDGE)
         .collect();
-    let (error, at) = worst_error(&cube, SIZE, &texels, |x, y| {
-        color(FACES[read(x, y).0]) * luminance
-    });
+    let (error, at) = worst_error(&cube, SIZE, &texels, |x, y| color(FACES[read(x, y).0]) * luminance);
     let what = format!("cubemap capture ({rotation} degrees, {luminance} cd/m^2)");
     eprintln!("{what}: worst error {error} at {at}");
     assert!(
@@ -433,9 +403,7 @@ fn check_uniform(app: &App, gpu: &GpuDevice, expected: Vec3) {
 }
 
 fn is_black(app: &App, gpu: &GpuDevice) -> bool {
-    read_prefiltered(app, gpu, 0)
-        .iter()
-        .all(|texel| *texel == Vec3::ZERO)
+    read_prefiltered(app, gpu, 0).iter().all(|texel| *texel == Vec3::ZERO)
 }
 
 /// The capture holds the enabled, loaded skybox turned by its rotation and

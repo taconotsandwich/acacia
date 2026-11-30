@@ -133,10 +133,7 @@ impl Drop for NativeOutput {
     }
 }
 
-pub(crate) fn open_output(
-    memory: &AudioMemory,
-    id: &str,
-) -> Result<(MidiPortInfo, OutputSink), AudioError> {
+pub(crate) fn open_output(memory: &AudioMemory, id: &str) -> Result<(MidiPortInfo, OutputSink), AudioError> {
     let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<NativeOutput>() as u64)?;
     let midi = midir::MidiOutput::new("Acacia MIDI output").map_err(error)?;
     let port = midi

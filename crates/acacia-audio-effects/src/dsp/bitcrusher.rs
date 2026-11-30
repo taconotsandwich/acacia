@@ -1,6 +1,5 @@
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
-    input_samples, snapshot,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, input_samples, snapshot,
 };
 
 pub struct Bitcrusher {
@@ -35,24 +34,14 @@ impl Default for Bitcrusher {
 
 impl DspEffect for Bitcrusher {
     fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
-        snapshot::size(
-            self.kind(),
-            (self.values, self.held.as_slice(), self.countdown),
-        )
+        snapshot::size(self.kind(), (self.values, self.held.as_slice(), self.countdown))
     }
     fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
-        snapshot::write(
-            self.kind(),
-            (self.values, self.held.as_slice(), self.countdown),
-            output,
-        )
+        snapshot::write(self.kind(), (self.values, self.held.as_slice(), self.countdown), output)
     }
     fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
-        let (values, held, countdown): ([f32; 3], Vec<f32>, usize) =
-            snapshot::read(self.kind(), input)?;
-        let held: [f32; MAX_CHANNELS] = held
-            .try_into()
-            .map_err(|_| DspSnapshotError::InvalidState)?;
+        let (values, held, countdown): ([f32; 3], Vec<f32>, usize) = snapshot::read(self.kind(), input)?;
+        let held: [f32; MAX_CHANNELS] = held.try_into().map_err(|_| DspSnapshotError::InvalidState)?;
         if !snapshot::parameters(&values, Self::PARAMS)
             || countdown >= 64
             || !held.iter().all(|value| (-1.0..=1.0).contains(value))
@@ -101,14 +90,9 @@ impl DspEffect for Bitcrusher {
         self.tail_samples_with_params(&[])
     }
     fn tail_samples_with_params(&self, ranges: &[super::DspParamRange]) -> usize {
-        super::tail::bounds(
-            Self::PARAMS,
-            ranges,
-            Self::DOWNSAMPLE,
-            self.values[Self::DOWNSAMPLE],
-        )
-        .1
-        .round() as usize
+        super::tail::bounds(Self::PARAMS, ranges, Self::DOWNSAMPLE, self.values[Self::DOWNSAMPLE])
+            .1
+            .round() as usize
     }
     fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {

@@ -32,9 +32,7 @@ pub(crate) struct Acquisition<Q, T> {
 }
 
 impl<Q: Send + 'static, T: Send + 'static> Acquisition<Q, T> {
-    pub(crate) fn new(
-        mut acquire: impl FnMut(Q) -> RhiResult<T> + Send + 'static,
-    ) -> RhiResult<Self> {
+    pub(crate) fn new(mut acquire: impl FnMut(Q) -> RhiResult<T> + Send + 'static) -> RhiResult<Self> {
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
                 generation: 0,
@@ -63,13 +61,12 @@ impl<Q: Send + 'static, T: Send + 'static> Acquisition<Q, T> {
                         state.active = Some(request.0);
                         request
                     };
-                    let result =
-                        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| acquire(request)))
-                            .unwrap_or_else(|_| {
-                                Err(RhiError::DeviceLost {
-                                    reason: "Metal acquisition worker panicked".into(),
-                                })
-                            });
+                    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| acquire(request)))
+                        .unwrap_or_else(|_| {
+                            Err(RhiError::DeviceLost {
+                                reason: "Metal acquisition worker panicked".into(),
+                            })
+                        });
                     let mut state = worker.state.lock();
                     state.active = None;
                     if state.stopped {
@@ -93,10 +90,7 @@ impl<Q: Send + 'static, T: Send + 'static> Acquisition<Q, T> {
 
     pub(crate) fn invalidate(&self) {
         let mut state = self.shared.state.lock();
-        state.generation = state
-            .generation
-            .checked_add(1)
-            .expect("surface generation exhausted");
+        state.generation = state.generation.checked_add(1).expect("surface generation exhausted");
         state.request = None;
         state.result = None;
         state.waker = None;

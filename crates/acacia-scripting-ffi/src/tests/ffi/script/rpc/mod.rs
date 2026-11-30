@@ -22,12 +22,7 @@ fn rpc_registration_rejects_invalid_flags_without_entering_the_world() {
 fn rpc_registration_preserves_full_width_metadata_and_rejects_conflicts() {
     let mut world = World::new();
     let mut types = ScriptTypeMap::new();
-    types.register(
-        ScriptTypeId(u64::MAX),
-        "Game.Actor".into(),
-        3,
-        CallbackMask::NONE,
-    );
+    types.register(ScriptTypeId(u64::MAX), "Game.Actor".into(), 3, CallbackMask::NONE);
     world.insert_resource(types);
     enter_world(&mut world, |scope| {
         assert_eq!(
@@ -42,8 +37,7 @@ fn rpc_registration_preserves_full_width_metadata_and_rejects_conflicts() {
             acacia_script_register_rpc(FfiScriptTypeId(1), 1, 2, 0, 1, 0),
             StatusCode::InvalidArgument
         );
-        let methods: Vec<_> =
-            scope.with_mut(|world| world.resource::<ScriptTypeMap>().rpc_methods().collect());
+        let methods: Vec<_> = scope.with_mut(|world| world.resource::<ScriptTypeMap>().rpc_methods().collect());
         assert_eq!(methods.len(), 1);
         assert_eq!(methods[0].id, u64::MAX);
         assert_eq!(methods[0].signature, u64::MAX - 1);
@@ -63,12 +57,7 @@ fn network_contract_registration_preserves_full_width_ids_and_rejects_duplicates
     let mut world = World::new();
     let mut types = ScriptTypeMap::new();
     for id in [1, 2] {
-        types.register(
-            ScriptTypeId(id),
-            format!("Game.Actor{id}"),
-            3,
-            CallbackMask::NONE,
-        );
+        types.register(ScriptTypeId(id), format!("Game.Actor{id}"), 3, CallbackMask::NONE);
     }
     world.insert_resource(types);
     enter_world(&mut world, |scope| {

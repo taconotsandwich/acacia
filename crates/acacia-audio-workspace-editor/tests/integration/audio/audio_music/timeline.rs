@@ -126,18 +126,13 @@ fn one_drag_on_the_strip_is_one_undo_entry_and_escape_takes_it_back() {
     editor.settle_status("Unsaved changes");
     editor.click(SAVE);
     editor.settle_status("Saved");
-    editor.settle("the strip shows the marker", |editor| {
-        !line(editor).is_empty()
-    });
+    editor.settle("the strip shows the marker", |editor| !line(editor).is_empty());
     let seed = editor.disk(EVENT_PATH);
     let home = handle(&editor);
 
     // The lane runs one second across 400 pixels, so 40 is a tenth.
     let to = drag(&mut editor, POINT, 40.0);
-    assert!(
-        sits_at(&editor, home + 40.0),
-        "the handle previews the gesture"
-    );
+    assert!(sits_at(&editor, home + 40.0), "the handle previews the gesture");
     assert_eq!(editor.disk(EVENT_PATH), seed, "a preview writes nothing");
     assert_ne!(label(&editor), MOVED, "a preview adds no entry");
 
@@ -158,14 +153,9 @@ fn one_drag_on_the_strip_is_one_undo_entry_and_escape_takes_it_back() {
     let to = drag(&mut editor, POINT, 40.0);
     assert!(sits_at(&editor, home + 40.0));
     crate::viewport::keys(&mut editor.app, &[("Escape", true), ("Escape", false)]);
-    editor.settle("Escape puts the handle back", |editor| {
-        sits_at(editor, home)
-    });
+    editor.settle("Escape puts the handle back", |editor| sits_at(editor, home));
     pointer(&mut editor, to, false);
-    assert!(
-        sits_at(&editor, home),
-        "what is left of the gesture does nothing"
-    );
+    assert!(sits_at(&editor, home), "what is left of the gesture does nothing");
     assert_eq!(editor.disk(EVENT_PATH), seed, "Escape writes nothing");
     assert_ne!(label(&editor), MOVED, "Escape adds no entry");
     editor.stop();

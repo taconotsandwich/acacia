@@ -6,11 +6,7 @@ use crate::cargo_inventory::FeaturePredicate;
 /// The names of the tests the root `source`, written beside `files`, holds,
 /// with each workspace library of `libraries` rooted at one of `files`; an
 /// error names the root's directory `<dir>`.
-fn tests(
-    source: &str,
-    files: &[(&str, &str)],
-    libraries: &[(&str, &str)],
-) -> Result<Vec<String>, String> {
+fn tests(source: &str, files: &[(&str, &str)], libraries: &[(&str, &str)]) -> Result<Vec<String>, String> {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("target.rs");
     std::fs::write(&root, source).unwrap();

@@ -41,10 +41,7 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     let load = acacia_node::load::load_node_file(&mut app.world, &registry, &file)
         .expect("load managed reference lifecycle node");
     let source = load.root_entities[0];
-    assert!(
-        crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
-            .expect("initialize managed play runtime")
-    );
+    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play runtime"));
 
     let source_state = managed_reference_script_state(&app.world, source, &script_layout);
     assert_eq!(source_state.root, 1);
@@ -68,10 +65,7 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     assert_ne!(clone_before_attach.owner, source_snapshot.owner);
     assert_eq!(clone_before_attach.entries, source_snapshot.entries);
     assert_eq!(managed_reference_handles(&app.world, clone), vec![0, 0]);
-    assert_eq!(
-        managed_reference_handles(&app.world, source),
-        source_handles
-    );
+    assert_eq!(managed_reference_handles(&app.world, source), source_handles);
     let clone_attach = attach_pending_managed_scripts_report(&mut app.world);
     assert_eq!(clone_attach.attached, 1);
     assert_eq!(clone_attach.failed, 0);
@@ -86,10 +80,7 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
             .iter()
             .all(|handle| *handle != 0)
     );
-    assert_eq!(
-        managed_reference_handles(&app.world, source),
-        source_handles
-    );
+    assert_eq!(managed_reference_handles(&app.world, source), source_handles);
 
     let root_id = acacia_script_fields::ReferenceId::new(1).unwrap();
     let original_payload = app
@@ -113,20 +104,11 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
         .unwrap()
         .replace_payload(
             root_id,
-            acacia_script_fields::ReferencePayload::new(
-                changed_fixed,
-                original_payload.dynamic().clone(),
-            ),
+            acacia_script_fields::ReferencePayload::new(changed_fixed, original_payload.dynamic().clone()),
         )
         .expect("mutate source reference payload");
-    assert_eq!(
-        managed_reference_value(&app.world, source, 1, &reference_layout),
-        33
-    );
-    assert_eq!(
-        managed_reference_value(&app.world, clone, 1, &reference_layout),
-        11
-    );
+    assert_eq!(managed_reference_value(&app.world, source, 1, &reference_layout), 33);
+    assert_eq!(managed_reference_value(&app.world, clone, 1, &reference_layout), 11);
     app.world
         .get_component_mut::<acacia_script_fields::ScriptReferenceTable>(source)
         .unwrap()
@@ -143,24 +125,18 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     .expect("save live managed reference node");
     let text = acacia_node::to_toml_string(&saved).expect("serialize managed reference node text");
     let text_file = acacia_node::parse_node_file(&text).expect("parse managed reference node text");
-    let packed =
-        acacia_node::binary::write_binary(&text_file).expect("pack managed reference node");
-    let packed_file =
-        acacia_node::binary::read_binary(&packed).expect("read packed managed reference node");
+    let packed = acacia_node::binary::write_binary(&text_file).expect("pack managed reference node");
+    let packed_file = acacia_node::binary::read_binary(&packed).expect("read packed managed reference node");
     assert_eq!(packed_file, text_file);
     assert_eq!(packed_file.nodes[0].refs.len(), 2);
-    let round_trip =
-        acacia_node::instantiate_node_file(&mut app.world, &registry, &packed_file, None)
-            .expect("instantiate packed managed reference node");
+    let round_trip = acacia_node::instantiate_node_file(&mut app.world, &registry, &packed_file, None)
+        .expect("instantiate packed managed reference node");
     let packed_entity = round_trip.root_entities[0];
     let packed_before_attach = managed_reference_table_snapshot(&app.world, packed_entity);
     assert_ne!(packed_before_attach.owner, source_snapshot.owner);
     assert_ne!(packed_before_attach.owner, clone_before_attach.owner);
     assert_eq!(packed_before_attach.entries, source_snapshot.entries);
-    assert_eq!(
-        managed_reference_handles(&app.world, packed_entity),
-        vec![0, 0]
-    );
+    assert_eq!(managed_reference_handles(&app.world, packed_entity), vec![0, 0]);
     let packed_attach = attach_pending_managed_scripts_report(&mut app.world);
     assert_eq!(packed_attach.attached, 1);
     assert_eq!(packed_attach.failed, 0);
@@ -174,8 +150,7 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     let entities = [source, clone, packed_entity];
     let states_before_reload =
         entities.map(|entity| managed_reference_script_state(&app.world, entity, &script_layout));
-    let tables_before_reload =
-        entities.map(|entity| managed_reference_table_snapshot(&app.world, entity));
+    let tables_before_reload = entities.map(|entity| managed_reference_table_snapshot(&app.world, entity));
     for entity in entities {
         assert!(
             managed_reference_handles(&app.world, entity)
@@ -189,24 +164,17 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     assert_eq!(reload.detached_scripts, 3);
     assert_eq!(reload.reattached_scripts, 3);
     assert_eq!(MANAGED_REFERENCE_COLLECTION_CALLS.load(Ordering::SeqCst), 3);
-    assert_eq!(
-        MANAGED_REFERENCE_COLLECTION_ENTRIES.load(Ordering::SeqCst),
-        6
-    );
+    assert_eq!(MANAGED_REFERENCE_COLLECTION_ENTRIES.load(Ordering::SeqCst), 6);
     assert!(MANAGED_REFERENCE_COLLECTION_INVARIANT.load(Ordering::SeqCst));
 
-    let states_after_reload =
-        entities.map(|entity| managed_reference_script_state(&app.world, entity, &script_layout));
+    let states_after_reload = entities.map(|entity| managed_reference_script_state(&app.world, entity, &script_layout));
     let fresh_generation = states_after_reload[0].generation;
     assert_ne!(fresh_generation, source_state.generation);
     for index in 0..entities.len() {
         let state = states_after_reload[index];
         assert_eq!(state.root, 1);
         assert_eq!(state.observation, COMPLETE_OBSERVATION);
-        assert_eq!(
-            state.awake_count,
-            states_before_reload[index].awake_count + 1
-        );
+        assert_eq!(state.awake_count, states_before_reload[index].awake_count + 1);
         assert_eq!(state.generation, fresh_generation);
         assert_ne!(state.gc_handle, 0);
         assert_eq!(
@@ -226,10 +194,7 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
         assert!(!app.world.despawn(entity));
     }
     assert_eq!(MANAGED_REFERENCE_COLLECTION_CALLS.load(Ordering::SeqCst), 3);
-    assert_eq!(
-        MANAGED_REFERENCE_COLLECTION_ENTRIES.load(Ordering::SeqCst),
-        6
-    );
+    assert_eq!(MANAGED_REFERENCE_COLLECTION_ENTRIES.load(Ordering::SeqCst), 6);
     assert!(MANAGED_REFERENCE_COLLECTION_INVARIANT.load(Ordering::SeqCst));
     assert_eq!(
         crate::teardown_managed_play(&mut app.world).expect("shutdown managed play runtime"),

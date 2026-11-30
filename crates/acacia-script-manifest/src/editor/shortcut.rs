@@ -92,11 +92,7 @@ impl ShortcutChord {
 /// spellings of one chord read the same.
 impl fmt::Display for ShortcutChord {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for (held, name) in [
-            (self.primary, "Ctrl+"),
-            (self.shift, "Shift+"),
-            (self.alt, "Alt+"),
-        ] {
+        for (held, name) in [(self.primary, "Ctrl+"), (self.shift, "Shift+"), (self.alt, "Alt+")] {
             if held {
                 f.write_str(name)?;
             }
@@ -130,11 +126,7 @@ fn key_name(key: &str) -> Option<String> {
         return Some(format!("F{number}"));
     }
     KEYS.iter()
-        .find(|(spellings, _, _)| {
-            spellings
-                .iter()
-                .any(|spelling| spelling.eq_ignore_ascii_case(key))
-        })
+        .find(|(spellings, _, _)| spellings.iter().any(|spelling| spelling.eq_ignore_ascii_case(key)))
         .map(|(_, control, _)| (*control).to_string())
 }
 

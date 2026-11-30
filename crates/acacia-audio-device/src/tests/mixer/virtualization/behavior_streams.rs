@@ -1,8 +1,7 @@
 use acacia_audio_mixer::event::virtual_behavior::VirtualBehavior;
 use acacia_audio_voice::voice::monitor::PlaybackState;
 use acacia_audio_voice::{
-    voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice,
-    voice::stream::streaming_voice_with_latency,
+    voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice, voice::stream::streaming_voice_with_latency,
 };
 
 use super::*;
@@ -21,10 +20,7 @@ fn ring(samples: &[f32]) -> (StreamingVoiceProducer, StreamingVoiceConsumer) {
 fn play_stream(
     h: &mut Harness,
     settings: VirtualBehavior,
-) -> (
-    StreamingVoiceProducer,
-    acacia_audio_voice::voice::monitor::VoiceMonitor,
-) {
+) -> (StreamingVoiceProducer, acacia_audio_voice::voice::monitor::VoiceMonitor) {
     let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::new(
         &[],
         48_000,
@@ -86,14 +82,7 @@ fn a_stream_freezes_asks_once_and_takes_its_replacement_on_return() {
         h.mixer.advance_clock(128);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    assert!(
-        h.mixer
-            .active_voices
-            .get(&STREAM)
-            .unwrap()
-            .pending_seek
-            .is_none()
-    );
+    assert!(h.mixer.active_voices.get(&STREAM).unwrap().pending_seek.is_none());
     assert_eq!(monitor.position_seconds(), 0.0);
     assert!(!old.consumer_released(), "only the reclaimer lets it go");
     assert_eq!(h.mixer.drain_reclaims(), 1);
@@ -129,14 +118,7 @@ fn returning_before_the_replacement_is_primed_waits_in_silence() {
     h.render(128);
     h.audio.stop(high, Fade::NONE).unwrap();
     assert!(h.render(64).iter().all(|sample| *sample == 0.0));
-    assert!(
-        h.mixer
-            .active_voices
-            .get(&STREAM)
-            .unwrap()
-            .pending_seek
-            .is_some()
-    );
+    assert!(h.mixer.active_voices.get(&STREAM).unwrap().pending_seek.is_some());
 
     new.write_interleaved(&ramp_samples());
     new.prime();
@@ -189,8 +171,7 @@ mod streamed {
     use std::path::PathBuf;
 
     const STREAM_FRAMES: u64 = 48_000;
-    const VIRTUALIZED_STREAM_REFILL_PATIENCE: std::time::Duration =
-        std::time::Duration::from_secs(30);
+    const VIRTUALIZED_STREAM_REFILL_PATIENCE: std::time::Duration = std::time::Duration::from_secs(30);
 
     fn streamed_clip() -> AudioClip {
         let mut bytes = std::io::Cursor::new(Vec::new());
@@ -202,9 +183,7 @@ mod streamed {
         };
         let mut writer = hound::WavWriter::new(&mut bytes, spec).unwrap();
         for frame in 0..STREAM_FRAMES {
-            writer
-                .write_sample((frame + 1) as f32 / STREAM_FRAMES as f32)
-                .unwrap();
+            writer.write_sample((frame + 1) as f32 / STREAM_FRAMES as f32).unwrap();
         }
         writer.finalize().unwrap();
         AudioClip::streaming_encoded(
@@ -219,19 +198,15 @@ mod streamed {
     }
 
     fn until(what: &str, h: &mut Harness, mut done: impl FnMut(&mut Harness) -> bool) {
-        acacia_audio_io::workloads::wait::wait_until(
-            what,
-            Some(VIRTUALIZED_STREAM_REFILL_PATIENCE),
-            || {
-                if done(h) {
-                    return Some(());
-                }
+        acacia_audio_io::workloads::wait::wait_until(what, Some(VIRTUALIZED_STREAM_REFILL_PATIENCE), || {
+            if done(h) {
+                return Some(());
+            }
 
-                h.render(64);
+            h.render(64);
 
-                None
-            },
-        );
+            None
+        });
     }
 
     #[test]
@@ -247,9 +222,7 @@ mod streamed {
             )
             .unwrap();
         let monitor = h.audio.voice_monitor(voice).unwrap();
-        until("the first frames", &mut h, |_| {
-            monitor.position_seconds() > 0.0
-        });
+        until("the first frames", &mut h, |_| monitor.position_seconds() > 0.0);
         let high = h.tone(255);
         h.render(64);
         let frozen = monitor.position_seconds();

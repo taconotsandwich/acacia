@@ -43,9 +43,7 @@ fn baseline_replacement_requires_a_recorded_reason_and_compare_action() {
     assert!(options.set_baseline);
 
     for action in ["list", "check", "build", "run"] {
-        let error =
-            BenchOptions::parse(action, strings(["--set-baseline", "--reason", "reviewed"]))
-                .unwrap_err();
+        let error = BenchOptions::parse(action, strings(["--set-baseline", "--reason", "reviewed"])).unwrap_err();
         assert!(error.contains("only valid with bench compare"), "{error}");
     }
     for args in [
@@ -56,10 +54,7 @@ fn baseline_replacement_requires_a_recorded_reason_and_compare_action() {
         assert!(error.contains("nonempty --reason"), "{error}");
     }
     let error = BenchOptions::parse("compare", strings(["--reason", "reviewed"])).unwrap_err();
-    assert!(
-        error.contains("--reason requires --set-baseline"),
-        "{error}"
-    );
+    assert!(error.contains("--reason requires --set-baseline"), "{error}");
 }
 
 #[test]
@@ -88,8 +83,7 @@ fn baseline_names_cannot_escape_the_machine_baseline_directory() {
 #[test]
 fn repeats_are_bounded_and_single_value_options_cannot_be_repeated() {
     for repeat in ["0", "31", "-1", "NaN", "not-a-number"] {
-        let error =
-            BenchOptions::parse("run", strings([&format!("--repeat={repeat}")])).unwrap_err();
+        let error = BenchOptions::parse("run", strings([&format!("--repeat={repeat}")])).unwrap_err();
         assert!(error.contains("integer from 1 to 30"), "{error}");
     }
     for repeat in [1, 30] {
@@ -130,10 +124,7 @@ fn removed_flags_are_rejected_and_help_needs_no_runtime_or_reason() {
 fn subcommands_reject_unused_options() {
     for action in ["list", "check", "build", "compare"] {
         for flag in ["--repeat=3", "--quiet", "--allow-unavailable=gpu"] {
-            assert!(
-                BenchOptions::parse(action, strings([flag])).is_err(),
-                "{action} {flag}"
-            );
+            assert!(BenchOptions::parse(action, strings([flag])).is_err(), "{action} {flag}");
         }
     }
     for action in ["list", "check", "build"] {

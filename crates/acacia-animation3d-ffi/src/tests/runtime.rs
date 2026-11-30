@@ -15,9 +15,7 @@ fn evaluated_diagnostics_copy_only_with_sufficient_capacity() {
     crate::register();
     use acacia_animation3d::components::{PoseOutput, SkeletonRef};
     use acacia_animation3d::graph::node::{AnimationGraph, GraphNode};
-    use acacia_animation3d::{
-        AnimationRuntimePlugin, BoneTransform, ParameterLayout, Skeleton, SkinningData,
-    };
+    use acacia_animation3d::{AnimationRuntimePlugin, BoneTransform, ParameterLayout, Skeleton, SkinningData};
     use acacia_app::{App, MinimalPlugins};
     use acacia_core::AssetId;
     use acacia_loader::Handle;
@@ -37,10 +35,7 @@ fn evaluated_diagnostics_copy_only_with_sufficient_capacity() {
     graph.set_loading();
     assert!(graph.set_loaded(AnimationGraph {
         skeleton_id: skeleton.id(),
-        nodes: vec![
-            GraphNode::RestPose { out: 0 },
-            GraphNode::Output { input: 0 }
-        ],
+        nodes: vec![GraphNode::RestPose { out: 0 }, GraphNode::Output { input: 0 }],
         parameter_layout: ParameterLayout::default(),
         clip_references: vec![],
         max_concurrent_poses: 1,
@@ -50,8 +45,7 @@ fn evaluated_diagnostics_copy_only_with_sufficient_capacity() {
     let graph_id = graph.id();
     let entity = app.world.spawn();
     app.world.insert(entity, SkeletonRef { skeleton });
-    app.world
-        .insert(entity, Animator3D::from_graph_handle(graph));
+    app.world.insert(entity, Animator3D::from_graph_handle(graph));
     app.world.insert(entity, PoseOutput::new(1));
     app.world.insert(entity, SkinningData { matrices: vec![] });
     app.world.insert(entity, AnimatorDebug3D::default());
@@ -94,22 +88,13 @@ fn budgets_and_cadence_round_trip_direct_and_deferred() {
     });
     // SAFETY: All pointers address initialized, in-scope test storage.
     enter_world(&mut world, |scope| unsafe {
-        assert_eq!(
-            acacia_animation_set_streaming_budget(0.75, 23),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_animation_set_streaming_budget(0.75, 23), StatusCode::Ok);
         let mut budget = FfiClipStreamingBudget {
             lookahead_seconds: 0.0,
             max_prefetch_segments: 0,
         };
-        assert_eq!(
-            acacia_animation_get_streaming_budget(&mut budget),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            (budget.lookahead_seconds, budget.max_prefetch_segments),
-            (0.75, 23)
-        );
+        assert_eq!(acacia_animation_get_streaming_budget(&mut budget), StatusCode::Ok);
+        assert_eq!((budget.lookahead_seconds, budget.max_prefetch_segments), (0.75, 23));
         let mut stats = FfiClipStreamingStats {
             referenced_bytes: 0,
             evicted_segments: 0,
@@ -119,32 +104,17 @@ fn budgets_and_cadence_round_trip_direct_and_deferred() {
             loading_segments: 0,
         };
         assert_eq!(acacia_animation_streaming_stats(&mut stats), StatusCode::Ok);
-        assert_eq!(
-            (stats.referenced_bytes, stats.evicted_segments),
-            (8_000_000_000, 11)
-        );
+        assert_eq!((stats.referenced_bytes, stats.evicted_segments), (8_000_000_000, 11));
         enter_deferred();
-        assert_eq!(
-            acacia_animation_set_streaming_budget(0.5, 2),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_animation_set_cadence([1, 3, 7].as_ptr(), 3),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_animation_set_streaming_budget(0.5, 2), StatusCode::Ok);
+        assert_eq!(acacia_animation_set_cadence([1, 3, 7].as_ptr(), 3), StatusCode::Ok);
         let prefetch = |scope: &mut WorldScope| {
-            scope.with_mut(|world| {
-                world
-                    .resource::<ClipStreamingBudget>()
-                    .max_prefetch_segments
-            })
+            scope.with_mut(|world| world.resource::<ClipStreamingBudget>().max_prefetch_segments)
         };
         assert_eq!(prefetch(scope), 23);
         let commands = acacia_scripting_ffi::domain_commands::take_domain_commands();
         exit_deferred();
-        scope.with_mut(|world| {
-            acacia_scripting_ffi::domain_commands::apply_domain_commands(world, commands)
-        });
+        scope.with_mut(|world| acacia_scripting_ffi::domain_commands::apply_domain_commands(world, commands));
         assert_eq!(prefetch(scope), 2);
         let mut buffer = [99; 4];
         let mut count = 0;
@@ -178,10 +148,7 @@ fn budgets_and_cadence_round_trip_direct_and_deferred() {
             acacia_animation_set_cadence(std::ptr::null(), 257),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_animation_set_cadence(std::ptr::null(), 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_animation_set_cadence(std::ptr::null(), 0), StatusCode::Ok);
     })
     .expect("no world is bound");
 }
@@ -197,10 +164,7 @@ fn unavailable_resources_and_invalid_outputs_are_not_fabricated() {
             lookahead_seconds: 0.0,
             max_prefetch_segments: 0,
         };
-        assert_eq!(
-            acacia_animation_get_streaming_budget(&mut budget),
-            StatusCode::NotReady
-        );
+        assert_eq!(acacia_animation_get_streaming_budget(&mut budget), StatusCode::NotReady);
         assert_eq!(
             acacia_animation_get_streaming_budget(std::ptr::null_mut()),
             StatusCode::InvalidArgument
@@ -233,10 +197,7 @@ fn diagnostics_are_opt_in_and_validate_the_animator_lifetime() {
     );
     // SAFETY: Context is live; null buffers are documented size probes.
     enter_world(&mut world, |scope| unsafe {
-        assert_eq!(
-            acacia_animator3d_diagnostics(entity.into(), std::ptr::null_mut(), 0),
-            0
-        );
+        assert_eq!(acacia_animator3d_diagnostics(entity.into(), std::ptr::null_mut(), 0), 0);
         let debug = |scope: &mut WorldScope| {
             scope.with_mut(|world| {
                 world
@@ -252,9 +213,7 @@ fn diagnostics_are_opt_in_and_validate_the_animator_lifetime() {
         );
         let commands = acacia_scripting_ffi::domain_commands::take_domain_commands();
         exit_deferred();
-        scope.with_mut(|world| {
-            acacia_scripting_ffi::domain_commands::apply_domain_commands(world, commands)
-        });
+        scope.with_mut(|world| acacia_scripting_ffi::domain_commands::apply_domain_commands(world, commands));
         assert_eq!(debug(scope), Some(5));
         assert_eq!(
             acacia_animator3d_configure_diagnostics(entity.into(), 257),

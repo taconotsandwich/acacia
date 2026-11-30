@@ -16,30 +16,17 @@ fn layer_names_reject_wrong_types_and_more_than_32_entries() {
     let mut too_many = Table::new();
     too_many.insert(
         "layer_names".to_string(),
-        Value::String(
-            (0..33)
-                .map(|index| format!("L{index}"))
-                .collect::<Vec<_>>()
-                .join(","),
-        ),
+        Value::String((0..33).map(|index| format!("L{index}")).collect::<Vec<_>>().join(",")),
     );
     assert!(RenderLayerSettings::from_value_table(&too_many).is_err());
 }
 
 #[test]
 fn collision_presets_roundtrip_and_reject_invalid_masks() {
-    let table: Table = toml::from_str(
-        "layer_names = \"Default,Enemy\"\n[presets.Player]\nmembership = 1\nmask = 2\n",
-    )
-    .unwrap();
+    let table: Table =
+        toml::from_str("layer_names = \"Default,Enemy\"\n[presets.Player]\nmembership = 1\nmask = 2\n").unwrap();
     let settings = CollisionSettings::from_value_table(&table).unwrap();
-    assert_eq!(
-        settings.presets["Player"],
-        CollisionFilter {
-            membership: 1,
-            mask: 2
-        }
-    );
+    assert_eq!(settings.presets["Player"], CollisionFilter { membership: 1, mask: 2 });
     assert_eq!(
         CollisionSettings::from_value_table(&settings.to_value_table().unwrap()).unwrap(),
         settings

@@ -13,8 +13,7 @@ pub fn load() -> Result<(), String> {
             let path = Path::new("/System/Library/Frameworks/PHASE.framework/PHASE");
             // SAFETY: the system PHASE framework only registers Objective-C
             // classes when loaded; it runs no initializers that need setup here.
-            unsafe { DynamicLibrary::load(path) }
-                .map_err(|error| format!("PHASE framework unavailable: {error}"))
+            unsafe { DynamicLibrary::load(path) }.map_err(|error| format!("PHASE framework unavailable: {error}"))
         })
         .as_ref()
         .map(|_| ())
@@ -22,7 +21,5 @@ pub fn load() -> Result<(), String> {
 }
 
 pub fn available() -> bool {
-    objc2::rc::autoreleasepool(|_| {
-        load().is_ok() && AnyClass::get(c"PHASEPullStreamNodeDefinition").is_some()
-    })
+    objc2::rc::autoreleasepool(|_| load().is_ok() && AnyClass::get(c"PHASEPullStreamNodeDefinition").is_some())
 }

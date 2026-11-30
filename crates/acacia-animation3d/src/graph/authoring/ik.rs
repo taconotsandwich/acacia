@@ -34,8 +34,7 @@ pub fn is_ik_node(node: &GraphNode) -> bool {
 
 /// The name `node`'s kind goes by.
 pub fn ik_title(node: &GraphNode) -> String {
-    node_kind(node.kind.key.as_str())
-        .map_or_else(|| node.kind.key.to_string(), |kind| kind.title.clone())
+    node_kind(node.kind.key.as_str()).map_or_else(|| node.kind.key.to_string(), |kind| kind.title.clone())
 }
 
 /// What a solve outside any world cannot show of `node`.
@@ -50,7 +49,5 @@ pub fn ik_preview_limit(node: &GraphNode) -> Option<&'static str> {
 /// leave it nil to bind to whichever animator plays it, but that names no bones
 /// to author against.
 pub fn ik_skeleton(document: &GraphDocument) -> Option<AssetId> {
-    skeleton_id(document)
-        .ok()
-        .filter(|skeleton| *skeleton != AssetId::NIL)
+    skeleton_id(document).ok().filter(|skeleton| *skeleton != AssetId::NIL)
 }

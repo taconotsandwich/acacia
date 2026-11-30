@@ -1,6 +1,6 @@
 use super::{
-    LoadMode, Table, TreeCodec, TreeError, TreeObject, TreeReader, TreeWriter, Value,
-    read_table_into, version, write_table,
+    LoadMode, Table, TreeCodec, TreeError, TreeObject, TreeReader, TreeWriter, Value, read_table_into, version,
+    write_table,
 };
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -53,12 +53,7 @@ impl TreeObject for Pair {
         Ok(table)
     }
 
-    fn read_fields<'a>(
-        &mut self,
-        r: &mut TreeReader<'a>,
-        table: &'a Table,
-        reserved: usize,
-    ) -> Result<(), TreeError> {
+    fn read_fields<'a>(&mut self, r: &mut TreeReader<'a>, table: &'a Table, reserved: usize) -> Result<(), TreeError> {
         let Some(_) = r.version(table, Self::VERSION)? else {
             return Ok(());
         };
@@ -73,12 +68,7 @@ impl TreeObject for Pair {
         }
         r.field(table, &mut found, "first", &["one"], &mut self.first)?;
         r.field(table, &mut found, "second", &[], &mut self.second)?;
-        r.end_table(
-            table,
-            found,
-            &["child", "first", "one", "second"],
-            reserved != 0,
-        )
+        r.end_table(table, found, &["child", "first", "one", "second"], reserved != 0)
     }
 }
 
@@ -114,22 +104,14 @@ fn a_missing_key_keeps_the_field_and_a_former_name_reads() {
         second: Count(6),
         child: None,
     };
-    read_table_into(
-        &entries(&[("one", Value::Integer(9))]),
-        &mut pair,
-        LoadMode::Strict,
-    )
-    .expect("reads");
+    read_table_into(&entries(&[("one", Value::Integer(9))]), &mut pair, LoadMode::Strict).expect("reads");
     assert_eq!(pair.first, Count(9));
     assert_eq!(pair.second, Count(6));
 }
 
 #[test]
 fn strict_reads_fail_with_the_path_and_lenient_reads_keep_the_field() {
-    let stored = entries(&[(
-        "child",
-        Value::Table(entries(&[("second", Value::Boolean(true))])),
-    )]);
+    let stored = entries(&[("child", Value::Table(entries(&[("second", Value::Boolean(true))])))]);
     let mut pair = Pair::default();
     let error = read_table_into(&stored, &mut pair, LoadMode::Strict).expect_err("strict");
     assert_eq!(error.to_string(), "child.second: Expected an integer.");
@@ -163,8 +145,7 @@ fn object_nesting_stops_at_sixty_four_levels() {
 #[test]
 fn a_field_list_writes_a_root_tree_and_reads_against_its_known_keys() {
     let mut first = Count(4);
-    let bytes =
-        super::write_fields_with(|w, table| w.field(table, "first", &mut first)).expect("writes");
+    let bytes = super::write_fields_with(|w, table| w.field(table, "first", &mut first)).expect("writes");
     assert_eq!(
         acacia_binary::binary_value::decode_table(&bytes).expect("decodes"),
         entries(&[("first", Value::Integer(4))])
@@ -177,17 +158,12 @@ fn a_field_list_writes_a_root_tree_and_reads_against_its_known_keys() {
     .expect("reads");
     assert_eq!(read, Count(4));
 
-    let error = super::read_fields_with(&bytes, LoadMode::Strict, &[], |_, _, _| Ok(()))
-        .expect_err("unknown key");
+    let error = super::read_fields_with(&bytes, LoadMode::Strict, &[], |_, _, _| Ok(())).expect_err("unknown key");
     assert_eq!(error.to_string(), "first: unknown key.");
-    super::read_fields_with(&bytes, LoadMode::Lenient, &[], |_, _, _| Ok(()))
-        .expect("lenient reads drop the key");
+    super::read_fields_with(&bytes, LoadMode::Lenient, &[], |_, _, _| Ok(())).expect("lenient reads drop the key");
 }
 
 #[test]
 fn type_ids_hash_the_canonical_name() {
-    assert_eq!(
-        Pair::TYPE_ID,
-        xxhash_rust::const_xxh64::xxh64(b"Tests.Pair", 0)
-    );
+    assert_eq!(Pair::TYPE_ID, xxhash_rust::const_xxh64::xxh64(b"Tests.Pair", 0));
 }

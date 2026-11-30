@@ -17,27 +17,13 @@ use acacia_audio_voice::voice::monitor::PlaybackState;
 #[test]
 fn rejection_notices_identify_the_policy_and_attempt_without_mutating_playback() {
     for (rule, protected, reason) in [
-        (
-            ConcurrencyRule::PreventNew,
-            false,
-            ConcurrencyReason::CountLimit,
-        ),
-        (
-            ConcurrencyRule::StopOldest,
-            true,
-            ConcurrencyReason::ProtectedMembers,
-        ),
-        (
-            ConcurrencyRule::StopLowestPriority,
-            false,
-            ConcurrencyReason::Priority,
-        ),
+        (ConcurrencyRule::PreventNew, false, ConcurrencyReason::CountLimit),
+        (ConcurrencyRule::StopOldest, true, ConcurrencyReason::ProtectedMembers),
+        (ConcurrencyRule::StopLowestPriority, false, ConcurrencyReason::Priority),
     ] {
         let mut h = Harness::new(16);
         h.clip("tone", 48_000);
-        h.audio
-            .configure_concurrency("shared", settings(rule))
-            .unwrap();
+        h.audio.configure_concurrency("shared", settings(rule)).unwrap();
         let clip = h.clips["tone"].get().unwrap();
         let voice = h
             .audio
@@ -108,10 +94,7 @@ fn stealing_notices_are_committed_once_and_keep_the_victims_owner() {
         h.audio.play(&*clip, &options),
         Err(AudioError::CommandQueueFull)
     ));
-    assert_eq!(
-        h.audio.concurrency_diagnostics(),
-        ConcurrencyDiagnostics::default()
-    );
+    assert_eq!(h.audio.concurrency_diagnostics(), ConcurrencyDiagnostics::default());
     assert_eq!(h.audio.drain_concurrency_notices().count(), 0);
     h.render(1);
     let voice = h.audio.play(&*clip, &options).unwrap();
@@ -127,10 +110,7 @@ fn stealing_notices_are_committed_once_and_keep_the_victims_owner() {
     assert_eq!(notices.len(), 1);
     assert_eq!(notices[0].kind, ConcurrencyDecisionKind::Stolen);
     assert_eq!(notices[0].playback, ConcurrencyPlayback::Event(first));
-    assert_eq!(
-        notices[0].replacement,
-        Some(ConcurrencyPlayback::Voice(voice))
-    );
+    assert_eq!(notices[0].replacement, Some(ConcurrencyPlayback::Voice(voice)));
     assert_eq!(notices[0].owner, 42);
     assert_eq!(h.audio.concurrency_diagnostics().stolen, 1);
     assert_eq!(h.audio.drain_concurrency_notices().count(), 0);

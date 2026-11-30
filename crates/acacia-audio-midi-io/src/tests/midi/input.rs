@@ -22,18 +22,12 @@ fn input_slots_preserve_timestamps_and_short_reads_without_callback_allocation()
         producer.push(170, &[0x90, 60, 100, 61, 110]);
     });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
-    assert_eq!(
-        (reader.status().buffered, reader.status().buffered_bytes),
-        (2, 6)
-    );
+    assert_eq!((reader.status().buffered, reader.status().buffered_bytes), (2, 6));
     assert_eq!(reader.next_message_bytes(), 3);
     let mut short = [0x77; 2];
     assert!(reader.read(&mut short).is_err());
     assert_eq!(short, [0x77; 2]);
-    assert_eq!(
-        (reader.status().buffered, reader.status().buffered_bytes),
-        (2, 6)
-    );
+    assert_eq!((reader.status().buffered, reader.status().buffered_bytes), (2, 6));
     let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         producer.push(180, &[62, 120]);
     });
@@ -67,10 +61,7 @@ fn input_slots_preserve_timestamps_and_short_reads_without_callback_allocation()
 fn input_decodes_fragments_and_reports_oversized_messages_separately_from_queue_overflow() {
     let (_audio, mut producer, mut reader) = setup(4);
     producer.push(1, &[0xf0, 0x7d, 1, 0xf8]);
-    producer.push(
-        2,
-        &[2, 0xf7, 0xf0, 0x7d, 0, 1, 2, 3, 4, 5, 6, 0xf7, 0x80, 60, 0],
-    );
+    producer.push(2, &[2, 0xf7, 0xf0, 0x7d, 0, 1, 2, 3, 4, 5, 6, 0xf7, 0x80, 60, 0]);
     assert_eq!(reader.status().decoder.oversized, 1);
     assert_eq!(reader.status().dropped, 0);
     let realtime = reader.poll().unwrap();
@@ -108,10 +99,7 @@ fn input_ring_survives_concurrent_producer_and_reader_without_reordering_or_leak
         } else if reader.status().closed && reader.next_message_bytes() == 0 {
             break;
         } else {
-            assert!(
-                std::time::Instant::now() < deadline,
-                "producer did not finish"
-            );
+            assert!(std::time::Instant::now() < deadline, "producer did not finish");
             std::thread::yield_now();
         }
     }

@@ -24,13 +24,11 @@ impl EditorRegistry {
     }
 
     pub fn entries<T: 'static>(&self) -> &[T] {
-        self.entries
-            .get(&std::any::TypeId::of::<T>())
-            .map_or(&[], |entries| {
-                entries
-                    .downcast_ref::<Vec<T>>()
-                    .expect("editor registry entry type matches its key")
-            })
+        self.entries.get(&std::any::TypeId::of::<T>()).map_or(&[], |entries| {
+            entries
+                .downcast_ref::<Vec<T>>()
+                .expect("editor registry entry type matches its key")
+        })
     }
 }
 
@@ -44,9 +42,7 @@ pub fn install_editor_registry(registry: EditorRegistry) {
 }
 
 pub fn editor_registry() -> &'static EditorRegistry {
-    EDITOR_REGISTRY
-        .get()
-        .expect("editor registry is not installed")
+    EDITOR_REGISTRY.get().expect("editor registry is not installed")
 }
 
 #[cfg(test)]
@@ -80,9 +76,7 @@ impl EditorHostValue {
                 }
             }
             serde_json::Value::String(value) => Self::String(value),
-            serde_json::Value::Array(values) => {
-                Self::List(values.into_iter().map(Self::from_json).collect())
-            }
+            serde_json::Value::Array(values) => Self::List(values.into_iter().map(Self::from_json).collect()),
             serde_json::Value::Object(fields) => Self::Object(
                 fields
                     .into_iter()
@@ -143,9 +137,7 @@ impl Serialize for EditorHostValue {
             Self::I64(value) => serializer.serialize_i64(*value),
             Self::U64(value) => serializer.serialize_u64(*value),
             Self::F64(value) if value.is_finite() => serializer.serialize_f64(*value),
-            Self::F64(_) => Err(S::Error::custom(
-                "editor host numbers must be finite JSON values",
-            )),
+            Self::F64(_) => Err(S::Error::custom("editor host numbers must be finite JSON values")),
             Self::String(value) => serializer.serialize_str(value),
             Self::List(values) => values.serialize(serializer),
             Self::Object(fields) => fields.serialize(serializer),

@@ -1,7 +1,6 @@
 use super::context::CommandQueue;
 use crate::{
-    SourceLocation, TestCommand, TestWindow, UiTestAction, UiTestItem, UiTestKey, UiTestTarget,
-    WindowTestAction,
+    SourceLocation, TestCommand, TestWindow, UiTestAction, UiTestItem, UiTestKey, UiTestTarget, WindowTestAction,
 };
 
 pub struct TestUiElement {
@@ -56,9 +55,7 @@ impl TestUiElement {
     }
     #[track_caller]
     pub fn expect_text(&self, value: impl Into<String>) {
-        self.enqueue(UiTestAction::ExpectText {
-            value: value.into(),
-        });
+        self.enqueue(UiTestAction::ExpectText { value: value.into() });
     }
     #[track_caller]
     pub fn expect_visible(&self, value: bool) {

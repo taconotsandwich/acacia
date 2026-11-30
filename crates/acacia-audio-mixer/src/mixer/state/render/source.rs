@@ -4,17 +4,10 @@ use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 pub(super) enum SourceRenderResult {
     Finished,
     Skipped,
-    Rendered {
-        finished: bool,
-        underrun_frames: u64,
-    },
+    Rendered { finished: bool, underrun_frames: u64 },
 }
 
-pub(super) fn voice_doppler(
-    voice: &ActiveVoice,
-    listener: &ListenerSet,
-    speed_of_sound: f32,
-) -> f32 {
+pub(super) fn voice_doppler(voice: &ActiveVoice, listener: &ListenerSet, speed_of_sound: f32) -> f32 {
     match &voice.spatial {
         Some(spatial) => listener
             .select(voice.listeners, spatial.position)
@@ -40,10 +33,7 @@ pub(super) fn render_source(
     scratch: &mut RenderScratch,
     rates: Option<&[f64]>,
 ) -> SourceRenderResult {
-    if !voice
-        .resample_history
-        .supports(usize::from(voice.clip_channels))
-    {
+    if !voice.resample_history.supports(usize::from(voice.clip_channels)) {
         return SourceRenderResult::Skipped;
     }
     if voice
@@ -53,8 +43,7 @@ pub(super) fn render_source(
         .or(voice.mix_matrix.as_deref())
         .or(voice.default_mix_matrix.as_deref())
         .is_some_and(|matrix| {
-            matrix.input_channels() != voice.mix_input_channels()
-                || matrix.output_channels() != shape.channels
+            matrix.input_channels() != voice.mix_input_channels() || matrix.output_channels() != shape.channels
         })
     {
         return SourceRenderResult::Skipped;
@@ -72,9 +61,7 @@ pub(super) fn render_source(
     let progress_start = (voice.playback_position / frame_channels) as f64 + voice.resample_phase;
     let progress_loop = voice.loop_region.clone().or_else(|| {
         if let VoiceSampleSource::Buffer(data) = &voice.sample_source {
-            voice
-                .looping
-                .then_some(0..(data.len() / clip_channels) as u64)
+            voice.looping.then_some(0..(data.len() / clip_channels) as u64)
         } else {
             None
         }
@@ -92,8 +79,7 @@ pub(super) fn render_source(
                 let playback_rate = rates.map_or(playback_rate, |rates| {
                     (rates[frame] / f64::from(voice.clip_sample_rate)) as f32
                 });
-                let stereo =
-                    sampler.sample(shape.dsp_sample.saturating_add(frame as u64), playback_rate);
+                let stereo = sampler.sample(shape.dsp_sample.saturating_add(frame as u64), playback_rate);
                 mix_generated_frame(
                     &stereo,
                     shape.channels,
@@ -140,9 +126,7 @@ pub(super) fn render_source(
                 }
             }
             let frames = (scratch.channel_matched.len() / shape.channels) as u64;
-            voice.playback_position = voice
-                .playback_position
-                .saturating_add(frames * frame_channels);
+            voice.playback_position = voice.playback_position.saturating_add(frames * frame_channels);
             (finished, underruns)
         }
         VoiceSampleSource::Granular(granular) => {
@@ -201,10 +185,7 @@ pub(super) fn render_source(
             let total_frames = (clip_data.len() / clip_channels) as u64;
             let mut start_frame = voice.playback_position / frame_channels;
             let loop_start = voice.loop_region.as_ref().map_or(0, |region| region.start);
-            let loop_end = voice
-                .loop_region
-                .as_ref()
-                .map_or(total_frames, |region| region.end);
+            let loop_end = voice.loop_region.as_ref().map_or(total_frames, |region| region.end);
             if voice.looping {
                 if start_frame >= loop_end {
                     start_frame = loop_start + (start_frame - loop_start) % (loop_end - loop_start);
@@ -213,10 +194,8 @@ pub(super) fn render_source(
                 scratch.clear();
                 return SourceRenderResult::Finished;
             }
-            let source_rates =
-                rates.map_or(effective_src_rate.into(), resample::SourceRates::PerFrame);
-            let input_frames =
-                source_rates.input_frames(source_frames, voice.resample_phase, shape.sample_rate);
+            let source_rates = rates.map_or(effective_src_rate.into(), resample::SourceRates::PerFrame);
+            let input_frames = source_rates.input_frames(source_frames, voice.resample_phase, shape.sample_rate);
             copy_buffer_frames(
                 clip_data,
                 clip_channels,
@@ -259,8 +238,7 @@ pub(super) fn render_source(
             let next_frame = start_frame.saturating_add(consumed_frames as u64);
             voice.playback_position = if voice.looping {
                 if next_frame >= loop_end {
-                    (loop_start + (next_frame - loop_start) % (loop_end - loop_start))
-                        * frame_channels
+                    (loop_start + (next_frame - loop_start) % (loop_end - loop_start)) * frame_channels
                 } else {
                     next_frame * frame_channels
                 }
@@ -272,9 +250,7 @@ pub(super) fn render_source(
         VoiceSampleSource::Stream(_) if effective_src_rate == 0.0 => {
             // A stopped tape holds the stream cursor and decoder ring, while
             // downstream effects continue to render their tails.
-            scratch
-                .channel_matched
-                .resize(source_frames * shape.channels, 0.0);
+            scratch.channel_matched.resize(source_frames * shape.channels, 0.0);
             (false, 0)
         }
         VoiceSampleSource::Stream(_) => {
@@ -317,13 +293,10 @@ pub(super) fn render_source(
             step: effective_src_rate / f64::from(shape.sample_rate) / rate,
             frames: scratch.channel_matched.len() / shape.channels,
             dsp_sample: shape.dsp_sample,
-            loop_region: progress_loop
-                .map(|region| region.start as f64 / rate..region.end as f64 / rate),
+            loop_region: progress_loop.map(|region| region.start as f64 / rate..region.end as f64 / rate),
             looping: voice.looping,
         };
-        if let Some(rates) =
-            rates.filter(|_| matches!(voice.sample_source, VoiceSampleSource::Buffer(_)))
-        {
+        if let Some(rates) = rates.filter(|_| matches!(voice.sample_source, VoiceSampleSource::Buffer(_))) {
             record_playback_rate_progress(
                 monitor,
                 progress,

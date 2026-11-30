@@ -155,11 +155,7 @@ fn agent_reaches_destination_on_flat_navmesh() {
     // Distance from (1,1) to (15,15) is ~19.8 m, so 10 s is plenty.
     tick(&mut app, 600);
 
-    let pos = app
-        .world
-        .get_component::<LocalTransform3D>(entity)
-        .unwrap()
-        .position;
+    let pos = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
     let goal_xz_dist = ((pos.x - 15.0).powi(2) + (pos.z - 15.0).powi(2)).sqrt();
     assert!(
         goal_xz_dist < 1.5,
@@ -170,10 +166,7 @@ fn agent_reaches_destination_on_flat_navmesh() {
         agent.has_reached_destination(),
         "agent should report destination reached"
     );
-    assert!(
-        agent.destination().is_none(),
-        "destination should clear when reached"
-    );
+    assert!(agent.destination().is_none(), "destination should clear when reached");
 }
 
 #[test]
@@ -208,11 +201,7 @@ fn agent_without_destination_does_not_move() {
 
     tick(&mut app, 30);
 
-    let pos = app
-        .world
-        .get_component::<LocalTransform3D>(entity)
-        .unwrap()
-        .position;
+    let pos = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
     let drift = (pos - Vec3::new(2.5, 0.0, 2.5)).length();
     assert!(
         drift < 1e-3,
@@ -241,17 +230,10 @@ fn agent_stops_within_stopping_distance() {
 
     tick(&mut app, 300);
 
-    let pos = app
-        .world
-        .get_component::<LocalTransform3D>(entity)
-        .unwrap()
-        .position;
+    let pos = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
     let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
     let goal_dist = ((pos.x - 8.0).powi(2) + (pos.z - 5.0).powi(2)).sqrt();
-    assert!(
-        agent.has_reached_destination(),
-        "agent should have reported reached"
-    );
+    assert!(agent.has_reached_destination(), "agent should have reported reached");
     assert!(
         goal_dist <= stop + 0.2,
         "agent stopped {goal_dist} away from goal; expected within stopping_distance + slack"
@@ -276,11 +258,7 @@ fn agent_with_unreachable_destination_stops_safely() {
 
     tick(&mut app, 60);
 
-    let pos = app
-        .world
-        .get_component::<LocalTransform3D>(entity)
-        .unwrap()
-        .position;
+    let pos = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
     let drift = (pos - Vec3::new(5.0, 0.0, 5.0)).length();
     assert!(
         drift < 1e-3,
@@ -320,26 +298,12 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
     let mut app = make_test_app();
     install_flat_navmesh(&mut app, 10, 10);
 
-    let disabled = spawn_agent_entity(
-        &mut app,
-        Vec3::new(2.0, 0.0, 2.0),
-        NavMeshAgent3D::default(),
-    );
-    let despawned = spawn_agent_entity(
-        &mut app,
-        Vec3::new(7.0, 0.0, 7.0),
-        NavMeshAgent3D::default(),
-    );
+    let disabled = spawn_agent_entity(&mut app, Vec3::new(2.0, 0.0, 2.0), NavMeshAgent3D::default());
+    let despawned = spawn_agent_entity(&mut app, Vec3::new(7.0, 0.0, 7.0), NavMeshAgent3D::default());
     tick(&mut app, 1);
-    assert_eq!(
-        app.world.resource::<Avoidance3D>().simulation.agent_count(),
-        2
-    );
+    assert_eq!(app.world.resource::<Avoidance3D>().simulation.agent_count(), 2);
 
-    assert!(
-        app.world
-            .set_component_enabled::<NavMeshAgent3D>(disabled, false)
-    );
+    assert!(app.world.set_component_enabled::<NavMeshAgent3D>(disabled, false));
     assert!(app.world.despawn(despawned));
     tick(&mut app, 1);
 
@@ -356,10 +320,7 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
         );
     }
 
-    assert!(
-        app.world
-            .set_component_enabled::<NavMeshAgent3D>(disabled, true)
-    );
+    assert!(app.world.set_component_enabled::<NavMeshAgent3D>(disabled, true));
     tick(&mut app, 1);
     assert!(
         app.world
@@ -376,11 +337,7 @@ fn an_agent_that_opts_out_of_avoidance_leaves_the_simulation() {
     let mut app = make_test_app();
     install_flat_navmesh(&mut app, 10, 10);
 
-    let entity = spawn_agent_entity(
-        &mut app,
-        Vec3::new(2.0, 0.0, 2.0),
-        NavMeshAgent3D::default(),
-    );
+    let entity = spawn_agent_entity(&mut app, Vec3::new(2.0, 0.0, 2.0), NavMeshAgent3D::default());
     tick(&mut app, 1);
     assert!(
         app.world

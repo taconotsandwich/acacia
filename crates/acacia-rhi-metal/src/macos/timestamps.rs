@@ -1,23 +1,20 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    BackendId, FrameOperation, GraphicsFeatures, OrderedSubmission, PollMode, QuerySetDescriptor,
-    RhiError, RhiResult, SubmissionId, TimestampReadback, TimestampResults, TransferCommand,
+    BackendId, FrameOperation, GraphicsFeatures, OrderedSubmission, PollMode, QuerySetDescriptor, RhiError, RhiResult,
+    SubmissionId, TimestampReadback, TimestampResults, TransferCommand,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_foundation::{NSObjectProtocol, NSRange, NSString};
 use objc2_metal::{
-    MTLCommonCounterSetTimestamp, MTLCounterSampleBuffer, MTLCounterSampleBufferDescriptor,
-    MTLCounterSamplingPoint, MTLCounterSet, MTLDevice, MTLResourceOptions, MTLStorageMode,
+    MTLCommonCounterSetTimestamp, MTLCounterSampleBuffer, MTLCounterSampleBufferDescriptor, MTLCounterSamplingPoint,
+    MTLCounterSet, MTLDevice, MTLResourceOptions, MTLStorageMode,
 };
 use parking_lot::Mutex;
 
 use super::{
     device::MetalDevice,
-    resources::{
-        MetalBuffer, MetalCounterSampleBuffer, NativeQuerySet, NativeQueryStorage,
-        NativeTimestampQueries,
-    },
+    resources::{MetalBuffer, MetalCounterSampleBuffer, NativeQuerySet, NativeQueryStorage, NativeTimestampQueries},
 };
 
 mod calibration;
@@ -78,9 +75,7 @@ pub(crate) struct TimestampSupport {
     scratch: Option<MetalBuffer>,
 }
 
-fn supported_mode(
-    device: &ProtocolObject<dyn MTLDevice>,
-) -> Result<SamplingMode, TimestampRejection> {
+fn supported_mode(device: &ProtocolObject<dyn MTLDevice>) -> Result<SamplingMode, TimestampRejection> {
     if !device.respondsToSelector(objc2::sel!(supportsCounterSampling:)) {
         return Err(TimestampRejection::MissingSamplingSelector);
     }
@@ -163,11 +158,7 @@ impl TimestampSupport {
         })
     }
 
-    fn create_query(
-        &self,
-        device: &MetalDevice,
-        descriptor: &QuerySetDescriptor,
-    ) -> RhiResult<NativeQuerySet> {
+    fn create_query(&self, device: &MetalDevice, descriptor: &QuerySetDescriptor) -> RhiResult<NativeQuerySet> {
         let native = MTLCounterSampleBufferDescriptor::new();
         native.setCounterSet(Some(&self.counter_set));
         native.setStorageMode(MTLStorageMode::Shared);
@@ -194,10 +185,7 @@ impl TimestampSupport {
 }
 
 impl MetalDevice {
-    pub(crate) fn create_timestamp_queries(
-        &self,
-        descriptor: &QuerySetDescriptor,
-    ) -> RhiResult<NativeQuerySet> {
+    pub(crate) fn create_timestamp_queries(&self, descriptor: &QuerySetDescriptor) -> RhiResult<NativeQuerySet> {
         self.timestamps
             .as_ref()
             .ok_or(RhiError::Unsupported {
@@ -206,10 +194,7 @@ impl MetalDevice {
             .create_query(self, descriptor)
     }
 
-    pub(crate) fn read_timestamps_impl(
-        &self,
-        request: &TimestampReadback,
-    ) -> RhiResult<Option<TimestampResults>> {
+    pub(crate) fn read_timestamps_impl(&self, request: &TimestampReadback) -> RhiResult<Option<TimestampResults>> {
         self.check_lost()?;
         let query = self.query_sets.lock().get(request.query_set)?.clone();
         request.validate(&query.descriptor, self.submissions.lock().latest_submitted)?;
@@ -264,37 +249,23 @@ impl MetalDevice {
                 }
             }
         };
-        for operation in submission
-            .packets
-            .iter()
-            .flat_map(|packet| &packet.operations)
-        {
+        for operation in submission.packets.iter().flat_map(|packet| &packet.operations) {
             match operation {
                 FrameOperation::Transfer(packet) => {
                     for command in &packet.commands {
-                        if let TransferCommand::WriteTimestamp {
-                            query_set,
-                            query_index,
-                        } = command
-                        {
+                        if let TransferCommand::WriteTimestamp { query_set, query_index } = command {
                             mark(*query_set, &[Some(*query_index)]);
                         }
                     }
                 }
                 FrameOperation::Render(packet) => {
                     if let Some(writes) = packet.descriptor.timestamp_writes {
-                        mark(
-                            writes.query_set,
-                            &[writes.beginning_of_pass, writes.end_of_pass],
-                        );
+                        mark(writes.query_set, &[writes.beginning_of_pass, writes.end_of_pass]);
                     }
                 }
                 FrameOperation::Compute(packet) => {
                     if let Some(writes) = packet.timestamp_writes {
-                        mark(
-                            writes.query_set,
-                            &[writes.beginning_of_pass, writes.end_of_pass],
-                        );
+                        mark(writes.query_set, &[writes.beginning_of_pass, writes.end_of_pass]);
                     }
                 }
             }
@@ -302,10 +273,7 @@ impl MetalDevice {
     }
 }
 
-fn validate_sample_submissions(
-    last_writes: &[Option<SubmissionId>],
-    request: &TimestampReadback,
-) -> RhiResult<()> {
+fn validate_sample_submissions(last_writes: &[Option<SubmissionId>], request: &TimestampReadback) -> RhiResult<()> {
     for index in request.range.clone() {
         match last_writes.get(index as usize).copied().flatten() {
             Some(written) if written <= request.after => {}

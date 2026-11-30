@@ -6,8 +6,8 @@ use crate::{ScenarioScope, scenario::read_bounded_regular_file};
 use super::{
     fixture::WORLD_PATH,
     projection::{
-        ProtocolProjection, SessionProjection, capture_session, expected_protocol_edited,
-        expected_protocol_initial, initial_projection, protocol_projection, qualify_project_root,
+        ProtocolProjection, SessionProjection, capture_session, expected_protocol_edited, expected_protocol_initial,
+        initial_projection, protocol_projection, qualify_project_root,
     },
     protocol,
 };
@@ -40,22 +40,14 @@ impl ParityState {
             adapter.validate_import_worker()?;
             let root = adapter.installation().filesystem_root().to_owned();
             let mut session = adapter.session_mut()?;
-            let setup = qualify_project_root(&session, &root)
-                .err()
-                .into_iter()
-                .collect();
+            let setup = qualify_project_root(&session, &root).err().into_iter().collect();
             let direct_initial_session = capture_session(&session);
             let host = EditorHost::new();
             let response = host.dispatch(&mut session, protocol::snapshot_request());
-            (
-                setup,
-                direct_initial_session,
-                protocol_projection(&response),
-            )
+            (setup, direct_initial_session, protocol_projection(&response))
         };
         scope.editor_ndjson_process()?.validate_executables()?;
-        let ndjson_initial =
-            capture_ndjson_projection(scope.request_editor_ndjson(&protocol::snapshot_request()));
+        let ndjson_initial = capture_ndjson_projection(scope.request_editor_ndjson(&protocol::snapshot_request()));
         Ok(Self {
             setup,
             direct_initial_session,
@@ -68,9 +60,7 @@ impl ParityState {
 
     pub(super) fn prepare_sequence(&mut self) -> Result<(), String> {
         if self.sequence_ready {
-            return Err(
-                "reviewed editor request sequence Given executed more than once".to_owned(),
-            );
+            return Err("reviewed editor request sequence Given executed more than once".to_owned());
         }
         self.sequence_ready = true;
         Ok(())
@@ -97,8 +87,7 @@ impl ParityState {
             (responses, protocol_projection(&snapshot))
         };
         let ndjson_responses = request_sequence(scope, &requests);
-        let ndjson_projection =
-            capture_ndjson_projection(scope.request_editor_ndjson(&protocol::snapshot_request()));
+        let ndjson_projection = capture_ndjson_projection(scope.request_editor_ndjson(&protocol::snapshot_request()));
         let finish = scope.finish_editor_ndjson_process();
         self.result = Some(ParityResult {
             direct_responses,
@@ -161,11 +150,7 @@ impl ParityState {
             .finish
             .as_ref()
             .map_err(|error| format!("finish editor NDJSON process: {error}"))?;
-        expect_protocol_projection(
-            &result.ndjson_projection,
-            &expected_protocol_edited(),
-            "NDJSON final",
-        )
+        expect_protocol_projection(&result.ndjson_projection, &expected_protocol_edited(), "NDJSON final")
     }
 
     pub(super) fn qualify_route_parity(&self) -> Result<(), String> {
@@ -243,17 +228,13 @@ impl MalformedState {
             let root = adapter.installation().filesystem_root().to_owned();
             let session = adapter.session()?;
             (
-                qualify_project_root(&session, &root)
-                    .err()
-                    .into_iter()
-                    .collect(),
+                qualify_project_root(&session, &root).err().into_iter().collect(),
                 capture_session(&session),
             )
         };
         let ndjson_root = scope.editor_ndjson_process()?.filesystem_root().to_owned();
         let disk_before = read_world(&ndjson_root);
-        let before =
-            capture_ndjson_projection(scope.request_editor_ndjson(&protocol::snapshot_request()));
+        let before = capture_ndjson_projection(scope.request_editor_ndjson(&protocol::snapshot_request()));
         Ok(Self {
             ndjson_root,
             setup,
@@ -269,8 +250,7 @@ impl MalformedState {
             return Err("reviewed malformed editor When executed more than once".to_owned());
         }
         let response = scope.request_editor_ndjson(&protocol::malformed_rename_request());
-        let after =
-            capture_ndjson_projection(scope.request_editor_ndjson(&protocol::snapshot_request()));
+        let after = capture_ndjson_projection(scope.request_editor_ndjson(&protocol::snapshot_request()));
         let disk_after = read_world(&self.ndjson_root);
         let finish = scope.finish_editor_ndjson_process();
         self.result = Some(MalformedResult {
@@ -302,11 +282,7 @@ impl MalformedState {
         if !self.setup.is_empty() {
             return Err(self.setup.join("; "));
         }
-        expect_session_projection(
-            &self.direct_initial,
-            &initial_projection(),
-            "direct initial session",
-        )?;
+        expect_session_projection(&self.direct_initial, &initial_projection(), "direct initial session")?;
         let expected = expected_protocol_initial();
         expect_protocol_projection(&self.before, &expected, "recorded pre-request")?;
         let result = self.result()?;
@@ -362,9 +338,7 @@ fn request_sequence(
         .collect()
 }
 
-fn capture_ndjson_projection(
-    response: Result<EditorHostResponse, String>,
-) -> Result<ProtocolProjection, String> {
+fn capture_ndjson_projection(response: Result<EditorHostResponse, String>) -> Result<ProtocolProjection, String> {
     response.and_then(|response| protocol_projection(&response))
 }
 
@@ -397,9 +371,5 @@ fn expect_session_projection(
 }
 
 fn read_world(root: &std::path::Path) -> Result<Vec<u8>, String> {
-    read_bounded_regular_file(
-        &root.join(WORLD_PATH),
-        MAX_WORLD_BYTES,
-        "reviewed editor NDJSON world",
-    )
+    read_bounded_regular_file(&root.join(WORLD_PATH), MAX_WORLD_BYTES, "reviewed editor NDJSON world")
 }

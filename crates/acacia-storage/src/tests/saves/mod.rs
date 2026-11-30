@@ -20,9 +20,7 @@ fn save_round_trip_preserves_data_and_metadata() {
     let manager = PersistenceManager::filesystem(dir.path(), 10);
     let metadata = BTreeMap::from([("character".to_owned(), "Aria".to_owned())]);
 
-    manager
-        .write_save(0, data("forest_temple"), metadata.clone())
-        .unwrap();
+    manager.write_save(0, data("forest_temple"), metadata.clone()).unwrap();
     let document = manager.read_save(0).unwrap().unwrap();
 
     assert_eq!(document.schema_version, SAVE_SCHEMA);
@@ -39,12 +37,8 @@ fn save_slots_are_isolated() {
     let dir = tempfile::tempdir().unwrap();
     let manager = PersistenceManager::filesystem(dir.path(), 5);
 
-    manager
-        .write_save(0, data("first"), BTreeMap::new())
-        .unwrap();
-    manager
-        .write_save(2, data("third"), BTreeMap::new())
-        .unwrap();
+    manager.write_save(0, data("first"), BTreeMap::new()).unwrap();
+    manager.write_save(2, data("third"), BTreeMap::new()).unwrap();
 
     assert!(manager.save_exists(0).unwrap());
     assert!(!manager.save_exists(1).unwrap());
@@ -74,9 +68,7 @@ fn list_save_slots_reports_metadata() {
 fn slot_index_out_of_range_errors_without_writing() {
     let dir = tempfile::tempdir().unwrap();
     let manager = PersistenceManager::filesystem(dir.path(), 1);
-    let error = manager
-        .write_save(1, data("bad"), BTreeMap::new())
-        .unwrap_err();
+    let error = manager.write_save(1, data("bad"), BTreeMap::new()).unwrap_err();
 
     assert!(matches!(error, PersistenceError::InvalidSlot { .. }));
     assert!(manager.list_save_slots().unwrap().is_empty());
@@ -86,9 +78,7 @@ fn slot_index_out_of_range_errors_without_writing() {
 fn delete_save_removes_slot() {
     let dir = tempfile::tempdir().unwrap();
     let manager = PersistenceManager::filesystem(dir.path(), 10);
-    manager
-        .write_save(0, data("level"), BTreeMap::new())
-        .unwrap();
+    manager.write_save(0, data("level"), BTreeMap::new()).unwrap();
 
     manager.delete_save(0).unwrap();
 
@@ -128,10 +118,7 @@ fn read_rejects_text_and_trailing_bytes() {
         .backend()
         .write("saves/slot_0.bin", b"schema_version = 1\n")
         .unwrap();
-    assert!(matches!(
-        manager.read_save(0),
-        Err(PersistenceError::InvalidData(_))
-    ));
+    assert!(matches!(manager.read_save(0), Err(PersistenceError::InvalidData(_))));
 
     let document = SaveDocument {
         schema_version: SAVE_SCHEMA,
@@ -141,12 +128,6 @@ fn read_rejects_text_and_trailing_bytes() {
     };
     let mut encoded = encode_document(&document).unwrap();
     encoded.push(0);
-    manager
-        .backend()
-        .write("saves/slot_0.bin", &encoded)
-        .unwrap();
-    assert!(matches!(
-        manager.read_save(0),
-        Err(PersistenceError::InvalidData(_))
-    ));
+    manager.backend().write("saves/slot_0.bin", &encoded).unwrap();
+    assert!(matches!(manager.read_save(0), Err(PersistenceError::InvalidData(_))));
 }

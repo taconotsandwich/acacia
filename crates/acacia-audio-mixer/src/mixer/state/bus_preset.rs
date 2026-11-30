@@ -30,21 +30,14 @@ impl MixerEngine {
             count += 1;
         }
         if self.graph.layout.replace_sends(bus, &desired[..count]) {
-            for (slot, (before, after)) in previous
-                .iter()
-                .zip(self.graph.layout.sends.iter())
-                .enumerate()
-            {
+            for (slot, (before, after)) in previous.iter().zip(self.graph.layout.sends.iter()).enumerate() {
                 if !same_send(*before, *after) {
-                    std::mem::swap(
-                        &mut retired_sends[slot],
-                        &mut self.graph.send_automation[slot],
-                    );
+                    std::mem::swap(&mut retired_sends[slot], &mut self.graph.send_automation[slot]);
                 }
             }
             if let Some(target) = self.graph.find_bus_mut(bus) {
-                target.modulators = modulators
-                    .map(|m| m.map(acacia_audio_voice::voice::modulation::ModulatorState::new));
+                target.modulators =
+                    modulators.map(|m| m.map(acacia_audio_voice::voice::modulation::ModulatorState::new));
                 std::mem::swap(&mut target.effects, &mut effects);
                 target.effects.sync_modulation(&target.modulators);
                 for meter in &target.meter.effects {
@@ -54,13 +47,12 @@ impl MixerEngine {
         } else {
             self.diagnostics.reject_voice();
         }
-        self.reclaimer
-            .defer(Reclaim::Command(AudioCommand::SetBusPreset {
-                bus,
-                effects,
-                sends,
-                modulators,
-                retired_sends,
-            }));
+        self.reclaimer.defer(Reclaim::Command(AudioCommand::SetBusPreset {
+            bus,
+            effects,
+            sends,
+            modulators,
+            retired_sends,
+        }));
     }
 }

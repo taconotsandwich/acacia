@@ -90,9 +90,7 @@ impl LayoutTree {
     }
 
     pub fn add_child(&mut self, parent: taffy::NodeId, child: taffy::NodeId) {
-        self.inner
-            .add_child(parent, child)
-            .expect("add_child should not fail");
+        self.inner.add_child(parent, child).expect("add_child should not fail");
     }
 
     /// Replace `parent`'s children with `children`, in that order.
@@ -136,32 +134,21 @@ impl LayoutTree {
     }
 
     pub fn set_style(&mut self, node: taffy::NodeId, style: taffy::Style) {
-        self.inner
-            .set_style(node, style)
-            .expect("set_style should not fail");
+        self.inner.set_style(node, style).expect("set_style should not fail");
     }
 
     pub fn mark_dirty(&mut self, node: taffy::NodeId, flags: DirtyFlags) {
-        let data = self
-            .inner
-            .get_node_context_mut(node)
-            .expect("node should exist");
+        let data = self.inner.get_node_context_mut(node).expect("node should exist");
         data.dirty |= flags;
     }
 
     pub fn clear_dirty(&mut self, node: taffy::NodeId) {
-        let data = self
-            .inner
-            .get_node_context_mut(node)
-            .expect("node should exist");
+        let data = self.inner.get_node_context_mut(node).expect("node should exist");
         data.dirty = DirtyFlags::empty();
     }
 
     pub fn is_dirty(&self, node: taffy::NodeId, flags: DirtyFlags) -> bool {
-        let data = self
-            .inner
-            .get_node_context(node)
-            .expect("node should exist");
+        let data = self.inner.get_node_context(node).expect("node should exist");
         data.dirty.intersects(flags)
     }
 
@@ -223,10 +210,7 @@ impl LayoutTree {
                 &mut self.changed,
             );
             for node in resized {
-                let data = self
-                    .inner
-                    .get_node_context_mut(node)
-                    .expect("node should exist");
+                let data = self.inner.get_node_context_mut(node).expect("node should exist");
                 data.size_revision = data
                     .size_revision
                     .checked_add(1)
@@ -258,10 +242,8 @@ impl LayoutTree {
     /// 400px container.
     pub fn content_box(&self, node: taffy::NodeId) -> (f32, f32) {
         let layout = self.final_layout(node);
-        let horizontal =
-            layout.border.left + layout.border.right + layout.padding.left + layout.padding.right;
-        let vertical =
-            layout.border.top + layout.border.bottom + layout.padding.top + layout.padding.bottom;
+        let horizontal = layout.border.left + layout.border.right + layout.padding.left + layout.padding.right;
+        let vertical = layout.border.top + layout.border.bottom + layout.padding.top + layout.padding.bottom;
         (
             (layout.size.width - horizontal).max(0.0),
             (layout.size.height - vertical).max(0.0),
@@ -303,15 +285,11 @@ impl LayoutTree {
     }
 
     pub fn node_data(&self, node: taffy::NodeId) -> &UiNodeData {
-        self.inner
-            .get_node_context(node)
-            .expect("node should exist")
+        self.inner.get_node_context(node).expect("node should exist")
     }
 
     pub fn node_data_mut(&mut self, node: taffy::NodeId) -> &mut UiNodeData {
-        self.inner
-            .get_node_context_mut(node)
-            .expect("node should exist")
+        self.inner.get_node_context_mut(node).expect("node should exist")
     }
 }
 

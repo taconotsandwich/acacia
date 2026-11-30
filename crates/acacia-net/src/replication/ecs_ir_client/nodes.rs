@@ -12,25 +12,18 @@ use crate::core::net::ConnectionId;
 
 fn physical(lease: SpawnLeasePlan) -> Option<Entity> {
     match lease {
-        SpawnLeasePlan::Asset(entity)
-        | SpawnLeasePlan::Reserved(entity)
-        | SpawnLeasePlan::ExistingPhysical(entity) => Some(entity),
+        SpawnLeasePlan::Asset(entity) | SpawnLeasePlan::Reserved(entity) | SpawnLeasePlan::ExistingPhysical(entity) => {
+            Some(entity)
+        }
         SpawnLeasePlan::NewPhysical => None,
     }
 }
 
-pub(super) fn preflight(
-    world: &World,
-    peer: ConnectionId,
-    spawns: &[SpawnPlan],
-) -> Result<(), EcsIrClientApplyError> {
+pub(super) fn preflight(world: &World, peer: ConnectionId, spawns: &[SpawnPlan]) -> Result<(), EcsIrClientApplyError> {
     let mappings = world
         .get_resource::<NetworkEntityMappings>()
         .ok_or(EcsIrClientApplyError::MissingMappings)?;
-    let by_id: BTreeMap<_, _> = spawns
-        .iter()
-        .map(|spawn| (spawn.network_id, spawn))
-        .collect();
+    let by_id: BTreeMap<_, _> = spawns.iter().map(|spawn| (spawn.network_id, spawn)).collect();
     let by_entity: HashMap<_, _> = spawns
         .iter()
         .filter_map(|spawn| physical(spawn.lease).map(|entity| (entity, spawn)))
@@ -92,11 +85,7 @@ pub(super) fn commit(world: &mut World, peer: ConnectionId, spawns: &[SpawnPlan]
                         .expect("node mapping is valid")
                         .expect("node mapping exists after spawn")
                 };
-                (
-                    resolve(node.entity),
-                    node.parent.map(resolve),
-                    node.local_pose,
-                )
+                (resolve(node.entity), node.parent.map(resolve), node.local_pose)
             })
             .collect()
     };
@@ -121,12 +110,11 @@ pub(super) fn commit(world: &mut World, peer: ConnectionId, spawns: &[SpawnPlan]
             }) => {
                 *world
                     .get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
-                    .expect("2D node was initialized") =
-                    acacia_ecs::transform2d::LocalTransform2D {
-                        position: glam::Vec2::from_array(position),
-                        rotation,
-                        scale: glam::Vec2::from_array(scale),
-                    };
+                    .expect("2D node was initialized") = acacia_ecs::transform2d::LocalTransform2D {
+                    position: glam::Vec2::from_array(position),
+                    rotation,
+                    scale: glam::Vec2::from_array(scale),
+                };
             }
             #[cfg(feature = "dimension-3d")]
             Some(SpawnPlacement::D3 {
@@ -136,12 +124,11 @@ pub(super) fn commit(world: &mut World, peer: ConnectionId, spawns: &[SpawnPlan]
             }) => {
                 *world
                     .get_component_mut::<acacia_ecs::transform3d::LocalTransform3D>(entity)
-                    .expect("3D node was initialized") =
-                    acacia_ecs::transform3d::LocalTransform3D {
-                        position: glam::Vec3::from_array(position),
-                        rotation: glam::Quat::from_array(rotation).normalize(),
-                        scale: glam::Vec3::from_array(scale),
-                    };
+                    .expect("3D node was initialized") = acacia_ecs::transform3d::LocalTransform3D {
+                    position: glam::Vec3::from_array(position),
+                    rotation: glam::Quat::from_array(rotation).normalize(),
+                    scale: glam::Vec3::from_array(scale),
+                };
             }
             None => {}
             #[cfg(not(all(feature = "dimension-2d", feature = "dimension-3d")))]

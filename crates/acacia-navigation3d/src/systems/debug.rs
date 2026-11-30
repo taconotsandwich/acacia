@@ -5,9 +5,7 @@ use crate::resources::Avoidance3D;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D};
-use acacia_navigation::debug::{
-    DebugLine, DebugPoint, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags,
-};
+use acacia_navigation::debug::{DebugLine, DebugPoint, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
 use glam::Vec3;
 
 use crate::components::{NavMeshAgent3D, NavMeshObstacle3D};
@@ -22,17 +20,8 @@ const COLOR_OBSTACLE_CARVE: [f32; 4] = [1.0, 0.2, 0.2, 0.4];
 const AGENT_RADIUS_SEGMENTS: usize = 16;
 const OBSTACLE_RING_SEGMENTS: usize = 16;
 
-type AgentDebugQuery<'w> =
-    Query<'w, (Entity, &'static NavMeshAgent3D, &'static GlobalTransform3D), Active>;
-type ObstacleDebugQuery<'w> = Query<
-    'w,
-    (
-        Entity,
-        &'static NavMeshObstacle3D,
-        &'static GlobalTransform3D,
-    ),
-    Active,
->;
+type AgentDebugQuery<'w> = Query<'w, (Entity, &'static NavMeshAgent3D, &'static GlobalTransform3D), Active>;
+type ObstacleDebugQuery<'w> = Query<'w, (Entity, &'static NavMeshObstacle3D, &'static GlobalTransform3D), Active>;
 
 /// Append 3D agent and obstacle primitives after the shared world overlay.
 pub fn nav_debug_draw_3d(
@@ -144,13 +133,7 @@ pub fn nav_debug_draw_3d(
     }
 }
 
-fn push_circle_xz(
-    center: Vec3,
-    radius: f32,
-    segments: usize,
-    color: [f32; 4],
-    output: &mut Vec<DebugLine>,
-) {
+fn push_circle_xz(center: Vec3, radius: f32, segments: usize, color: [f32; 4], output: &mut Vec<DebugLine>) {
     if segments < 3 || radius <= 0.0 {
         return;
     }
@@ -166,12 +149,7 @@ fn push_circle_xz(
     }
 }
 
-fn push_obstacle_carve(
-    center: Vec3,
-    shape: &ObstacleShape3D,
-    agent_radius: f32,
-    output: &mut Vec<DebugLine>,
-) {
+fn push_obstacle_carve(center: Vec3, shape: &ObstacleShape3D, agent_radius: f32, output: &mut Vec<DebugLine>) {
     match *shape {
         ObstacleShape3D::Box { half_extents } => {
             let half_x = half_extents.x.max(0.0) + agent_radius;

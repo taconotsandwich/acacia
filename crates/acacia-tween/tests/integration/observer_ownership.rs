@@ -42,11 +42,7 @@ fn replacing_observers_at_capacity_releases_their_captures() {
 
 #[test]
 fn world_destruction_releases_active_and_queued_observers_even_with_retained_handles() {
-    for outcome in [
-        None,
-        Some(TweenOutcome::Completed),
-        Some(TweenOutcome::Killed),
-    ] {
+    for outcome in [None, Some(TweenOutcome::Completed), Some(TweenOutcome::Killed)] {
         let mut world = World::new();
         let handle = TweenClip::delay(1.0).unwrap().play(&mut world).unwrap();
         let witness = Arc::new(());
@@ -71,14 +67,9 @@ fn world_destruction_releases_active_and_queued_observers_even_with_retained_han
         assert_eq!(Arc::strong_count(&witness), 3);
         drop(world);
         assert_eq!(Arc::strong_count(&witness), 1, "{outcome:?}");
-        let Poll::Ready(Some(result)) =
-            Pin::new(&mut wait).poll(&mut Context::from_waker(Waker::noop()))
-        else {
+        let Poll::Ready(Some(result)) = Pin::new(&mut wait).poll(&mut Context::from_waker(Waker::noop())) else {
             panic!("world destruction settles every wait");
         };
-        assert_eq!(
-            result.outcome,
-            outcome.unwrap_or(TweenOutcome::SessionReset)
-        );
+        assert_eq!(result.outcome, outcome.unwrap_or(TweenOutcome::SessionReset));
     }
 }

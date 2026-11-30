@@ -47,20 +47,8 @@ fn matching_content_is_shared_across_artifacts() {
     let home = &crate::test_support::namespace(temporary.path());
     let first = artifact(home, "first");
     let second = artifact(home, "second");
-    store(
-        home,
-        &home.join("prepared/first.json"),
-        "first".into(),
-        &first,
-    )
-    .unwrap();
-    store(
-        home,
-        &home.join("prepared/second.json"),
-        "second".into(),
-        &second,
-    )
-    .unwrap();
+    store(home, &home.join("prepared/first.json"), "first".into(), &first).unwrap();
+    store(home, &home.join("prepared/second.json"), "second".into(), &second).unwrap();
     assert_eq!(
         fs::read_dir(storage::namespace::global(home).join("objects"))
             .unwrap()
@@ -90,12 +78,9 @@ fn corrupt_shared_objects_are_detected_and_repaired_from_new_preparation() {
     let first_manifest = home.join("prepared/first.json");
     store(home, &first_manifest, "first".into(), &first).unwrap();
     let prepared: Prepared = storage::read(&first_manifest).unwrap();
-    let object = storage::namespace::global(home).join("objects").join(
-        &prepared.files[&Path::new("fixture")
-            .join("input")
-            .to_string_lossy()
-            .into_owned()],
-    );
+    let object = storage::namespace::global(home)
+        .join("objects")
+        .join(&prepared.files[&Path::new("fixture").join("input").to_string_lossy().into_owned()]);
     fs::write(&object, b"corrupted shared input").unwrap();
     assert!(read(home, &first_manifest, "first").unwrap().is_none());
 
@@ -118,11 +103,7 @@ fn corrupt_object_inventory_cannot_validate_a_cached_preparation() {
     let artifact = artifact(home, "prepared-artifact");
     let path = home.join("prepared/workload.json");
     store(home, &path, "configuration".into(), &artifact).unwrap();
-    fs::write(
-        artifact.programs[0].working_directory.join("objects.json"),
-        b"{}",
-    )
-    .unwrap();
+    fs::write(artifact.programs[0].working_directory.join("objects.json"), b"{}").unwrap();
     assert!(read(home, &path, "configuration").unwrap().is_none());
 }
 
@@ -148,30 +129,10 @@ fn executable_permissions_participate_in_object_identity() {
     let home = &crate::test_support::namespace(temporary.path());
     let first = artifact(home, "first");
     let second = artifact(home, "second");
-    fs::set_permissions(
-        &first.programs[0].executable,
-        fs::Permissions::from_mode(0o755),
-    )
-    .unwrap();
-    fs::set_permissions(
-        &second.programs[0].executable,
-        fs::Permissions::from_mode(0o644),
-    )
-    .unwrap();
-    store(
-        home,
-        &home.join("prepared/first.json"),
-        "first".into(),
-        &first,
-    )
-    .unwrap();
-    store(
-        home,
-        &home.join("prepared/second.json"),
-        "second".into(),
-        &second,
-    )
-    .unwrap();
+    fs::set_permissions(&first.programs[0].executable, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::set_permissions(&second.programs[0].executable, fs::Permissions::from_mode(0o644)).unwrap();
+    store(home, &home.join("prepared/first.json"), "first".into(), &first).unwrap();
+    store(home, &home.join("prepared/second.json"), "second".into(), &second).unwrap();
     assert_eq!(
         fs::read_dir(storage::namespace::global(home).join("objects"))
             .unwrap()
@@ -202,20 +163,11 @@ fn absolute_prepared_symlinks_are_rejected() {
     let temporary = tempfile::tempdir().unwrap();
     let home = &crate::test_support::namespace(temporary.path());
     let artifact = artifact(home, "prepared-artifact");
-    std::os::unix::fs::symlink(
-        "/etc/hosts",
-        artifact.programs[0].working_directory.join("external"),
-    )
-    .unwrap();
+    std::os::unix::fs::symlink("/etc/hosts", artifact.programs[0].working_directory.join("external")).unwrap();
     assert!(
-        store(
-            home,
-            &home.join("prepared/workload.json"),
-            "key".into(),
-            &artifact
-        )
-        .unwrap_err()
-        .contains("symlink")
+        store(home, &home.join("prepared/workload.json"), "key".into(), &artifact)
+            .unwrap_err()
+            .contains("symlink")
     );
 }
 
@@ -250,20 +202,9 @@ fn retained_references_check_missing_inputs_and_changed_pool_objects() {
     let prepared: Prepared = storage::read(&manifest).unwrap();
     let input = artifact.programs[0].working_directory.join("fixture/input");
     fs::remove_file(&input).unwrap();
-    assert!(
-        verify_artifact(home, &artifact)
-            .unwrap_err()
-            .contains("input")
-    );
-    let id = &prepared.files[&Path::new("fixture")
-        .join("input")
-        .to_string_lossy()
-        .into_owned()];
-    fs::copy(
-        storage::namespace::global(home).join("objects").join(id),
-        &input,
-    )
-    .unwrap();
+    assert!(verify_artifact(home, &artifact).unwrap_err().contains("input"));
+    let id = &prepared.files[&Path::new("fixture").join("input").to_string_lossy().into_owned()];
+    fs::copy(storage::namespace::global(home).join("objects").join(id), &input).unwrap();
     verify_artifact(home, &artifact).unwrap();
     fs::write(
         storage::namespace::global(home).join("objects").join(id),

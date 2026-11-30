@@ -5,9 +5,7 @@ use glam::Vec3;
 
 use crate::components::character::{CharacterController3D, CharacterShape3D};
 use crate::components::{BodyType3D, Collider3D, ColliderProps3D, Rigidbody3D};
-use crate::resources::debug::{
-    DebugDrawBuffer3D, DebugDrawCommand3D, PhysicsDebugConfig3D, PhysicsDebugFlags3D,
-};
+use crate::resources::debug::{DebugDrawBuffer3D, DebugDrawCommand3D, PhysicsDebugConfig3D, PhysicsDebugFlags3D};
 
 const COLOR_DYNAMIC: [f32; 4] = [0.2, 0.9, 0.2, 0.7];
 const COLOR_KINEMATIC: [f32; 4] = [0.2, 0.5, 1.0, 0.7];
@@ -76,10 +74,7 @@ pub fn physics_debug_draw(
                         color,
                     });
                 }
-                Collider3D::Capsule {
-                    half_height,
-                    radius,
-                } => {
+                Collider3D::Capsule { half_height, radius } => {
                     buffer.push(DebugDrawCommand3D::WireCapsule {
                         center,
                         half_height: *half_height,
@@ -87,10 +82,7 @@ pub fn physics_debug_draw(
                         color,
                     });
                 }
-                Collider3D::Cylinder {
-                    half_height,
-                    radius,
-                } => {
+                Collider3D::Cylinder { half_height, radius } => {
                     buffer.push(DebugDrawCommand3D::WireCylinder {
                         center,
                         half_height: *half_height,
@@ -98,10 +90,7 @@ pub fn physics_debug_draw(
                         color,
                     });
                 }
-                Collider3D::Cone {
-                    half_height,
-                    radius,
-                } => {
+                Collider3D::Cone { half_height, radius } => {
                     buffer.push(DebugDrawCommand3D::WireCone {
                         center,
                         half_height: *half_height,
@@ -117,10 +106,7 @@ pub fn physics_debug_draw(
             && let Some(cc) = character
         {
             match &cc.shape {
-                CharacterShape3D::Capsule {
-                    half_height,
-                    radius,
-                } => {
+                CharacterShape3D::Capsule { half_height, radius } => {
                     buffer.push(DebugDrawCommand3D::WireCapsule {
                         center: transform.position,
                         half_height: *half_height,

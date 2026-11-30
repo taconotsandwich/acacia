@@ -7,8 +7,8 @@ use acacia_net::core::codec::MAX_FRAME_BYTES;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::replication::{
-    NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, Replicated as ReplicatedTrait,
-    ReplicationAcks, ReplicationBudgets, ReplicationMessage, ReplicationPlugin,
+    NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, Replicated as ReplicatedTrait, ReplicationAcks,
+    ReplicationBudgets, ReplicationMessage, ReplicationPlugin,
 };
 use acacia_net::{NetPlugin, NetworkSession, Replicated};
 use serde::{Deserialize, Serialize};
@@ -58,12 +58,7 @@ fn make_client(fabric: &LoopbackFabric, port: u16) -> App {
     app
 }
 
-fn pump_until(
-    server: &mut App,
-    client: &mut App,
-    mut condition: impl FnMut(&App, &App) -> bool,
-    limit: usize,
-) -> bool {
+fn pump_until(server: &mut App, client: &mut App, mut condition: impl FnMut(&App, &App) -> bool, limit: usize) -> bool {
     for _ in 0..limit {
         server.update();
         client.update();
@@ -75,10 +70,7 @@ fn pump_until(
 }
 
 fn mapped_client_entity(server: &App, client: &App, entity: Entity) -> Option<Entity> {
-    let network_id = server
-        .world
-        .resource::<NetworkEntityRegistry>()
-        .id_for(entity)?;
+    let network_id = server.world.resource::<NetworkEntityRegistry>().id_for(entity)?;
     let peer = client
         .world
         .resource::<NetworkSession>()
@@ -96,19 +88,11 @@ fn temporary_frame_budget_defers_then_recovers_without_mutation() {
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7180);
     let mut client = make_client(&fabric, 7181);
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(7180))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(7180)).unwrap();
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .is_empty(),
+        |server, _client| !server.world.resource::<NetworkSession>().connections().is_empty(),
         50,
     ));
 
@@ -124,12 +108,7 @@ fn temporary_frame_budget_defers_then_recovers_without_mutation() {
         .resource_mut::<ReplicationBudgets>()
         .max_frame_bytes_per_message = constrained_frame_bytes;
     let entity = server.world.spawn();
-    server.world.insert(
-        entity,
-        BudgetValue {
-            text: "x".repeat(128),
-        },
-    );
+    server.world.insert(entity, BudgetValue { text: "x".repeat(128) });
 
     for _ in 0..8 {
         server.update();
@@ -161,11 +140,7 @@ fn temporary_frame_budget_defers_then_recovers_without_mutation() {
     ));
     let client_entity = mapped_client_entity(&server, &client, entity).unwrap();
     assert_eq!(
-        client
-            .world
-            .get_component::<BudgetValue>(client_entity)
-            .unwrap()
-            .text,
+        client.world.get_component::<BudgetValue>(client_entity).unwrap().text,
         "x".repeat(128)
     );
 }

@@ -45,9 +45,7 @@ pub use music::TriggerStatus;
 pub use parameters::AudioBusBindingInspection;
 pub use parameters::AudioStateGroupInspection;
 
-pub use parameters::{
-    AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET,
-};
+pub use parameters::{AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET};
 
 #[cfg(test)]
 #[path = "../tests/event/loader/mod.rs"]

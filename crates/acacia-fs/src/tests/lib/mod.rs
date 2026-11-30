@@ -80,24 +80,14 @@ fn symlink_to_file_obeys_each_policy() -> io::Result<()> {
     symlink(&target, &link)?;
 
     assert_eq!(
-        walk_files(
-            &root,
-            WalkOptions::default().symlinks(SymlinkPolicy::AsFile)
-        )?,
+        walk_files(&root, WalkOptions::default().symlinks(SymlinkPolicy::AsFile))?,
         vec![link.clone()]
     );
     assert!(walk_files(&root, WalkOptions::default().symlinks(SymlinkPolicy::Skip))?.is_empty());
 
-    let error = walk_files(
-        &root,
-        WalkOptions::default().symlinks(SymlinkPolicy::Reject),
-    )
-    .unwrap_err();
+    let error = walk_files(&root, WalkOptions::default().symlinks(SymlinkPolicy::Reject)).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::InvalidData);
-    assert_eq!(
-        error.to_string(),
-        format!("noncanonical symlink `{}`", link.display())
-    );
+    assert_eq!(error.to_string(), format!("noncanonical symlink `{}`", link.display()));
     Ok(())
 }
 
@@ -115,24 +105,14 @@ fn symlink_to_directory_obeys_each_policy() -> io::Result<()> {
     symlink(&target, &link)?;
 
     assert_eq!(
-        walk_files(
-            &root,
-            WalkOptions::default().symlinks(SymlinkPolicy::AsFile)
-        )?,
+        walk_files(&root, WalkOptions::default().symlinks(SymlinkPolicy::AsFile))?,
         vec![link.clone()]
     );
     assert!(walk_files(&root, WalkOptions::default().symlinks(SymlinkPolicy::Skip))?.is_empty());
 
-    let error = walk_files(
-        &root,
-        WalkOptions::default().symlinks(SymlinkPolicy::Reject),
-    )
-    .unwrap_err();
+    let error = walk_files(&root, WalkOptions::default().symlinks(SymlinkPolicy::Reject)).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::InvalidData);
-    assert_eq!(
-        error.to_string(),
-        format!("noncanonical symlink `{}`", link.display())
-    );
+    assert_eq!(error.to_string(), format!("noncanonical symlink `{}`", link.display()));
     Ok(())
 }
 
@@ -149,10 +129,7 @@ fn symlink_cycle_is_never_descended_for_any_policy() -> io::Result<()> {
     symlink(&root, &ancestor_link)?;
 
     assert_eq!(
-        walk_files(
-            &root,
-            WalkOptions::default().symlinks(SymlinkPolicy::AsFile)
-        )?,
+        walk_files(&root, WalkOptions::default().symlinks(SymlinkPolicy::AsFile))?,
         vec![ancestor_link.clone(), file.clone()]
     );
     assert_eq!(
@@ -160,11 +137,7 @@ fn symlink_cycle_is_never_descended_for_any_policy() -> io::Result<()> {
         vec![file]
     );
 
-    let error = walk_files(
-        &root,
-        WalkOptions::default().symlinks(SymlinkPolicy::Reject),
-    )
-    .unwrap_err();
+    let error = walk_files(&root, WalkOptions::default().symlinks(SymlinkPolicy::Reject)).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::InvalidData);
     assert_eq!(
         error.to_string(),
@@ -178,10 +151,7 @@ fn skip_dirs_prunes_matching_directories_at_any_depth() -> io::Result<()> {
     let root = tempfile::tempdir()?;
     let root = root.path();
     write_file(&root.join("keep.cs"), b"keep")?;
-    write_file(
-        &root.join("caches/builds/obj/generated.cs"),
-        b"build output",
-    )?;
+    write_file(&root.join("caches/builds/obj/generated.cs"), b"build output")?;
     write_file(&root.join("nested/caches/deep.cs"), b"build output")?;
     write_file(&root.join("nested/kept.cs"), b"keep")?;
 
@@ -240,10 +210,7 @@ fn copy_dir_recursive_reproduces_a_nested_tree() -> io::Result<()> {
     copy_dir_recursive(&src, &dst)?;
 
     assert_eq!(fs::read(dst.join("root.txt"))?, b"root");
-    assert_eq!(
-        fs::read(dst.join("nested/deep/binary.dat"))?,
-        [0, 1, 127, 255]
-    );
+    assert_eq!(fs::read(dst.join("nested/deep/binary.dat"))?, [0, 1, 127, 255]);
     assert!(dst.join("nested/empty").is_dir());
     Ok(())
 }

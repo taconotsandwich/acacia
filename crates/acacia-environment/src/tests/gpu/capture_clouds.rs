@@ -36,10 +36,7 @@ fn check_cube(actual: &[Vec3], clear: &[Vec3], albedo: f32) {
 
 pub(super) fn qualify(gpu: &GpuDevice) {
     let (mut app, camera, cloud, uniform) = fixture(gpu);
-    app.world
-        .get_component_mut::<VolumetricClouds>(cloud)
-        .unwrap()
-        .coverage = 0.0;
+    app.world.get_component_mut::<VolumetricClouds>(cloud).unwrap().coverage = 0.0;
     let sky = cubemap(&mut app, gpu, 16, &[[[128, 192, 255, 255]; 6]]);
     app.world.insert_resource(Skybox {
         cubemap: sky,
@@ -82,10 +79,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             [CAPTURE],
             "replacing noise on the same device must invalidate OnChange capture"
         );
-        assert_eq!(
-            app.world.resource::<EnvironmentCapture>().count(),
-            count + 1
-        );
+        assert_eq!(app.world.resource::<EnvironmentCapture>().count(), count + 1);
         assert_eq!(read_capture(&app, gpu), clear);
         assert!(render(&mut app, gpu).is_empty());
         assert!(app.world.resource::<EnvironmentLighting>().version > version);
@@ -95,10 +89,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
         assert_eq!(restored.key, replacement.key);
         assert!(Arc::ptr_eq(&restored.noise, &original.noise));
         assert_eq!(render(&mut app, gpu), [CAPTURE]);
-        assert_eq!(
-            app.world.resource::<EnvironmentCapture>().count(),
-            count + 2
-        );
+        assert_eq!(app.world.resource::<EnvironmentCapture>().count(), count + 2);
         assert_eq!(read_capture(&app, gpu), absorbing);
         assert!(render(&mut app, gpu).is_empty());
     }
@@ -115,43 +106,20 @@ pub(super) fn qualify(gpu: &GpuDevice) {
 
     let count = app.world.resource::<EnvironmentCapture>().count();
     set_output(&mut app, Some(camera), 0.01);
-    aim(
-        &mut app,
-        gpu,
-        camera,
-        Vec3::new(4500.0, 2000.0, -3000.0),
-        Vec3::X,
-    );
+    aim(&mut app, gpu, camera, Vec3::new(4500.0, 2000.0, -3000.0), Vec3::X);
     app.world
         .resource_mut::<CurrentRenderCameraOutput>()
         .environment_effects = EnvironmentEffects::SKY;
-    assert!(
-        render(&mut app, gpu).is_empty(),
-        "capture is independent of view state"
-    );
+    assert!(render(&mut app, gpu).is_empty(), "capture is independent of view state");
     assert_eq!(app.world.resource::<EnvironmentCapture>().count(), count);
     assert_eq!(read_capture(&app, gpu), scattering);
     for _ in 0..2 {
-        assert_eq!(
-            render_with(&mut app, gpu, SkyEnvironmentUpdate::EveryFrame),
-            [CAPTURE]
-        );
-        assert_eq!(
-            read_capture(&app, gpu),
-            scattering,
-            "cloud ambient cannot feed back"
-        );
+        assert_eq!(render_with(&mut app, gpu, SkyEnvironmentUpdate::EveryFrame), [CAPTURE]);
+        assert_eq!(read_capture(&app, gpu), scattering, "cloud ambient cannot feed back");
     }
-    app.world
-        .get_component_mut::<VolumetricClouds>(cloud)
-        .unwrap()
-        .coverage = 0.0;
+    app.world.get_component_mut::<VolumetricClouds>(cloud).unwrap().coverage = 0.0;
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
-    assert_eq!(
-        read_capture(&app, gpu),
-        clear,
-        "zero coverage restores the sky"
-    );
+    assert_eq!(read_capture(&app, gpu), clear, "zero coverage restores the sky");
     app.world.insert(
         cloud,
         VolumetricClouds {
@@ -163,11 +131,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     assert_eq!(read_capture(&app, gpu), absorbing);
     app.world.remove::<VolumetricClouds>(cloud);
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
-    assert_eq!(
-        read_capture(&app, gpu),
-        clear,
-        "removal cannot retain cloud lighting"
-    );
+    assert_eq!(read_capture(&app, gpu), clear, "removal cannot retain cloud lighting");
 
     let mut server = acacia_loader::AssetServer::new();
     server.register_loader(super::clouds::WeatherLoader);
@@ -186,18 +150,10 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     assert_eq!(read_capture(&app, gpu), absorbing);
     assert!(map.reload_with(super::clouds::weather(&[0, 255, 255, 255])));
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
-    assert_eq!(
-        read_capture(&app, gpu),
-        clear,
-        "weather reload changes capture"
-    );
+    assert_eq!(read_capture(&app, gpu), clear, "weather reload changes capture");
     assert!(map.reload_with(super::clouds::weather(&[])));
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
-    assert_eq!(
-        read_capture(&app, gpu),
-        clear,
-        "invalid weather cannot retain clouds"
-    );
+    assert_eq!(read_capture(&app, gpu), clear, "invalid weather cannot retain clouds");
     assert!(map.reload_with(super::clouds::weather(&[255; 4])));
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
     assert_eq!(read_capture(&app, gpu), absorbing);
@@ -232,11 +188,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     time.advance_seconds_before_schedule(0.0);
     app.world.insert_resource(time);
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
-    assert_eq!(
-        read_capture(&app, gpu),
-        still,
-        "wind replay is deterministic"
-    );
+    assert_eq!(read_capture(&app, gpu), still, "wind replay is deterministic");
 
     super::clouds::noise(&mut app, gpu, [255; 2]);
     app.world.insert(
@@ -259,8 +211,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
         standalone.iter().any(|color| color.min_element() > 0.01),
         "clouds capture sunlight without a sky"
     );
-    app.world
-        .set_component_enabled::<VolumetricClouds>(cloud, false);
+    app.world.set_component_enabled::<VolumetricClouds>(cloud, false);
     assert!(render(&mut app, gpu).is_empty());
     assert!(app.world.get_resource::<EnvironmentLighting>().is_none());
 }

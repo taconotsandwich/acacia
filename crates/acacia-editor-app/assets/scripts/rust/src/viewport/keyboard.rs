@@ -16,10 +16,7 @@ impl Viewport {
         session: &SessionHandle,
         claimed: &crate::key_claims::KeyClaims,
     ) {
-        if self
-            .hovered
-            .is_some_and(|(_, _, element)| !is_live(snapshot, element))
-        {
+        if self.hovered.is_some_and(|(_, _, element)| !is_live(snapshot, element)) {
             self.hovered = None;
         }
         let mut panning_wheel = false;
@@ -55,12 +52,8 @@ impl Viewport {
         };
         let alive = is_live(snapshot, focus.element);
         let frame = frames.get(WindowId(focus.window));
-        let game_stopped =
-            focus.view == View::Game && !session.read().snapshot.play_session_state.is_active();
-        if !alive
-            || game_stopped
-            || frame.is_some_and(|frame| !frame.focused() || frame.focus_lost())
-        {
+        let game_stopped = focus.view == View::Game && !session.read().snapshot.play_session_state.is_active();
+        if !alive || game_stopped || frame.is_some_and(|frame| !frame.focused() || frame.focus_lost()) {
             self.release(session);
             return;
         }
@@ -101,10 +94,7 @@ impl Viewport {
         // game's window takes it, with the deltas the platform reported.
         let wheel = match self.hovered {
             Some((View::Game, window, element))
-                if focus.view == View::Game
-                    && window == focus.window
-                    && element == focus.element
-                    && !panning_wheel =>
+                if focus.view == View::Game && window == focus.window && element == focus.element && !panning_wheel =>
             {
                 frame
                     .pointer(WindowPointerId::MOUSE)
@@ -114,9 +104,7 @@ impl Viewport {
         };
         // A game holding the cursor reads the mouse's raw motion, which goes on
         // where a locked cursor stays put, as a built game's window reads it.
-        let motion = if focus.view == View::Game
-            && self.game_cursor().is_some_and(|cursor| cursor.is_held())
-        {
+        let motion = if focus.view == View::Game && self.game_cursor().is_some_and(|cursor| cursor.is_held()) {
             frame
                 .pointer(WindowPointerId::MOUSE)
                 .map_or([0.0, 0.0], |pointer| pointer.motion())
@@ -127,11 +115,7 @@ impl Viewport {
             return;
         }
         session.with_services(move |services| {
-            if !services
-                .input_focus()
-                .borrow()
-                .owns(&focus.owner, &focus.claim)
-            {
+            if !services.input_focus().borrow().owns(&focus.owner, &focus.claim) {
                 return;
             }
             if focus.view == View::Game {
@@ -156,14 +140,11 @@ impl Viewport {
                 for event in text {
                     let _ = match event {
                         WindowTextEvent::Committed(text) => session.send_play_text(&text).map(drop),
-                        WindowTextEvent::CompositionStarted => {
-                            session.send_play_composition(PlayComposition::Started)
+                        WindowTextEvent::CompositionStarted => session.send_play_composition(PlayComposition::Started),
+                        WindowTextEvent::CompositionUpdated { text, selection } => {
+                            session.send_play_composition(PlayComposition::Updated { text, selection })
                         }
-                        WindowTextEvent::CompositionUpdated { text, selection } => session
-                            .send_play_composition(PlayComposition::Updated { text, selection }),
-                        WindowTextEvent::CompositionEnded => {
-                            session.send_play_composition(PlayComposition::Ended)
-                        }
+                        WindowTextEvent::CompositionEnded => session.send_play_composition(PlayComposition::Ended),
                     };
                 }
                 if wheel != [0.0, 0.0] {
@@ -179,10 +160,9 @@ impl Viewport {
                     };
                     if name == "Escape" && key.pressed {
                         if let Some(result) = services.escape_world_view() {
-                            services.render().refresh_editor(
-                                &mut services.session().borrow_mut(),
-                                &result.refresh_hints,
-                            );
+                            services
+                                .render()
+                                .refresh_editor(&mut services.session().borrow_mut(), &result.refresh_hints);
                         }
                         continue;
                     }
@@ -195,19 +175,17 @@ impl Viewport {
                     if services.extension_tool_key(name, key.pressed, modifiers) {
                         continue;
                     }
-                    let action = services
-                        .viewport_input()
-                        .borrow_mut()
-                        .key(name, key.pressed);
+                    let action = services.viewport_input().borrow_mut().key(name, key.pressed);
                     match action {
                         ViewportKeyAction::Frame => {
                             frame_selection(&mut services.session().borrow_mut(), services.render())
                         }
                         ViewportKeyAction::Tool(tool) => {
                             if let Err(error) = toolbar::tool(services, tool.id()) {
-                                services.session().borrow_mut().push_console_entry(
-                                    acacia_editor::state::ConsoleEntry::error(error, "viewport"),
-                                );
+                                services
+                                    .session()
+                                    .borrow_mut()
+                                    .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "viewport"));
                             }
                         }
                         ViewportKeyAction::None => {}

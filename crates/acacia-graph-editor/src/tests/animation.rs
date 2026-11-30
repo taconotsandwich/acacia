@@ -13,15 +13,15 @@ fn the_package_editor_declares_the_animation_graph_domain() {
     }));
     let session = EditorPluginSession::new(|_, _| Err("no host".into()));
 
-    let reply = session
-        .call("graphSchemas", &serde_json::Value::Null)
-        .unwrap();
+    let reply = session.call("graphSchemas", &serde_json::Value::Null).unwrap();
 
     assert_eq!(reply["failures"], serde_json::json!([]));
     let schemas: Vec<GraphSchema> = serde_json::from_value(reply["schemas"].clone()).unwrap();
-    assert!(schemas.iter().any(
-        |schema| schema.domain.key.as_str() == "acacia.animation3d" && !schema.nodes.is_empty()
-    ));
+    assert!(
+        schemas
+            .iter()
+            .any(|schema| schema.domain.key.as_str() == "acacia.animation3d" && !schema.nodes.is_empty())
+    );
 }
 
 mod choices {
@@ -41,8 +41,8 @@ mod choices {
     use acacia_core::playback::PlaybackStop;
     use acacia_editor_rs::EditorPluginSession;
     use acacia_graph::{
-        GraphDocument, GraphId, GraphSchemaProvider, GraphSourceDocument, GraphValue,
-        GraphVariable, OpaqueTable, VariableId, VariableScope, descriptor,
+        GraphDocument, GraphId, GraphSchemaProvider, GraphSourceDocument, GraphValue, GraphVariable, OpaqueTable,
+        VariableId, VariableScope, descriptor,
     };
     use serde_json::{Value, json};
 
@@ -59,11 +59,7 @@ mod choices {
     }
 
     fn write_graph(directory: &Path) -> PathBuf {
-        let mut graph = GraphDocument::new(
-            GraphId::new(),
-            animation_graph_domain(),
-            ANIMATION_GRAPH_DOMAIN_VERSION,
-        );
+        let mut graph = GraphDocument::new(GraphId::new(), animation_graph_domain(), ANIMATION_GRAPH_DOMAIN_VERSION);
         graph.variables = vec![
             variable("speed", Keys::TYPE_FLOAT, 0),
             variable("grounded", Keys::TYPE_BOOL, 1),
@@ -155,14 +151,8 @@ mod choices {
             ask("parameters", Some("float"), &[&graph, &montage]).unwrap(),
             ["speed"]
         );
-        assert_eq!(
-            ask("parameters", Some("bool"), &[&graph]).unwrap(),
-            ["grounded"]
-        );
-        assert_eq!(
-            ask("parameters", None, &[&montage]).unwrap(),
-            Vec::<String>::new()
-        );
+        assert_eq!(ask("parameters", Some("bool"), &[&graph]).unwrap(), ["grounded"]);
+        assert_eq!(ask("parameters", None, &[&montage]).unwrap(), Vec::<String>::new());
     }
 
     #[test]
@@ -174,10 +164,7 @@ mod choices {
         assert_eq!(ask("slots", None, &[&montage]).unwrap(), ["UpperBody"]);
         assert_eq!(ask("tags", None, &[&montage]).unwrap(), ["hit"]);
         // A task reading from both sees each source's answer, in field order.
-        assert_eq!(
-            ask("slots", None, &[&graph, &montage]).unwrap(),
-            ["Face", "UpperBody"]
-        );
+        assert_eq!(ask("slots", None, &[&graph, &montage]).unwrap(), ["Face", "UpperBody"]);
     }
 
     #[test]

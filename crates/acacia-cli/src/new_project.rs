@@ -6,13 +6,9 @@ use acacia_project::scaffold::ScaffoldOptions;
 use crate::error::CliError;
 
 pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<(), CliError> {
-    let engine_paths =
-        resolve_engine_paths(std::env::var("ACACIA_ENGINE_DIR").ok().map(PathBuf::from));
+    let engine_paths = resolve_engine_paths(std::env::var("ACACIA_ENGINE_DIR").ok().map(PathBuf::from));
     let project_dir = Path::new(name);
-    let project_name = project_dir
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or(name);
+    let project_name = project_dir.file_name().and_then(|n| n.to_str()).unwrap_or(name);
     let options = ScaffoldOptions {
         force,
         template_id: template.to_string(),
@@ -23,9 +19,7 @@ pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<
         .map_err(|e| CliError::Other(e.to_string()))?;
 
     if engine_paths.is_none() {
-        eprintln!(
-            "warning: engine DLLs not found. Set ACACIA_ENGINE_DIR or build the engine to enable C# scripting."
-        );
+        eprintln!("warning: engine DLLs not found. Set ACACIA_ENGINE_DIR or build the engine to enable C# scripting.");
     }
 
     Ok(())
@@ -39,9 +33,7 @@ pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<
 ///    the workspace debug build of the source checkout it was built from
 ///
 /// Source generator is searched in the same directories plus an `analyzers/` subdirectory.
-pub(crate) fn resolve_engine_paths(
-    engine_dir: Option<PathBuf>,
-) -> Option<acacia_project::scaffold::EnginePaths> {
+pub(crate) fn resolve_engine_paths(engine_dir: Option<PathBuf>) -> Option<acacia_project::scaffold::EnginePaths> {
     use acacia_project::scaffold::EnginePaths;
 
     let mut candidates: Vec<PathBuf> = engine_dir.into_iter().collect();
@@ -74,10 +66,7 @@ pub(crate) fn resolve_engine_paths(
 
     let mut source_generator_dll: Option<PathBuf> = None;
     for candidate in &candidates {
-        for sub in &[
-            "Acacia.SourceGenerator.dll",
-            "analyzers/Acacia.SourceGenerator.dll",
-        ] {
+        for sub in &["Acacia.SourceGenerator.dll", "analyzers/Acacia.SourceGenerator.dll"] {
             let path = candidate.join(sub);
             if path.exists() {
                 source_generator_dll = Some(path);
@@ -90,9 +79,7 @@ pub(crate) fn resolve_engine_paths(
     }
 
     if source_generator_dll.is_none() {
-        eprintln!(
-            "warning: Acacia.SourceGenerator.dll not found; source generator will not be available."
-        );
+        eprintln!("warning: Acacia.SourceGenerator.dll not found; source generator will not be available.");
     }
 
     Some(EnginePaths {

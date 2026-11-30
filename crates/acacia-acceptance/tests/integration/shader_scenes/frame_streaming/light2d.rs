@@ -30,8 +30,7 @@ fn sprite_app(gpu: &GpuDevice, lit: bool) -> (App, FrameTarget) {
             ..Default::default()
         },
     );
-    app.world
-        .add_component(camera2d, GlobalTransform2D::default());
+    app.world.add_component(camera2d, GlobalTransform2D::default());
     (app, target)
 }
 
@@ -86,10 +85,7 @@ fn still_frame_writes(gpu: &GpuDevice, lit: bool, lights: bool) -> Vec<(u64, u64
     let written = frame_writes(gpu, FRAMES, || {
         app.run_frame(FrameExecution::UpdateAndRender);
     });
-    written[STILL_FROM..]
-        .iter()
-        .map(|writes| writes.total())
-        .collect()
+    written[STILL_FROM..].iter().map(|writes| writes.total()).collect()
 }
 
 #[test]
@@ -128,11 +124,7 @@ fn a_moving_light_lights_and_shadows_where_each_frame_puts_it() {
     // Pixel 24 sees world x = -7.5 and pixel 40 world x = 8.5: the side the
     // light is on is lit, and the wall shadows the other.
     for frame in 0..FRAMES {
-        let (x, lit, shadowed) = if frame % 2 == 0 {
-            (-8.0, 24, 40)
-        } else {
-            (8.0, 40, 24)
-        };
+        let (x, lit, shadowed) = if frame % 2 == 0 { (-8.0, 24, 40) } else { (8.0, 40, 24) };
         app.world
             .get_component_mut::<GlobalTransform2D>(light)
             .unwrap()

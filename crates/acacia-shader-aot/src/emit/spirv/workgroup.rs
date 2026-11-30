@@ -10,11 +10,7 @@ struct Types<'a> {
 }
 
 impl Types<'_> {
-    fn clone_aggregate(
-        &mut self,
-        ty: u32,
-        declarations: &mut Vec<Instruction>,
-    ) -> Result<u32, String> {
+    fn clone_aggregate(&mut self, ty: u32, declarations: &mut Vec<Instruction>) -> Result<u32, String> {
         if let Some(&clone) = self.clones.get(&ty) {
             return Ok(clone);
         }
@@ -27,8 +23,7 @@ impl Types<'_> {
             }
             Op::TypeStruct => {
                 for member in &mut item.operands {
-                    *member =
-                        Operand::IdRef(self.clone_aggregate(member.unwrap_id_ref(), declarations)?);
+                    *member = Operand::IdRef(self.clone_aggregate(member.unwrap_id_ref(), declarations)?);
                 }
             }
             Op::TypeRuntimeArray => {
@@ -51,9 +46,7 @@ impl Types<'_> {
     }
 
     fn pointee(&self, value: u32, values: &BTreeMap<u32, u32>) -> Result<u32, String> {
-        let ty = values
-            .get(&value)
-            .ok_or("SPIR-V pointer has no result type")?;
+        let ty = values.get(&value).ok_or("SPIR-V pointer has no result type")?;
         pointer(&self.definitions[ty])
             .map(|(_, base)| base)
             .ok_or_else(|| "SPIR-V memory operand is not a pointer".into())
@@ -68,9 +61,7 @@ impl Types<'_> {
                 let length = item.operands[1].unwrap_id_ref();
                 let constant = &self.definitions[&length];
                 match (constant.class.opcode, constant.operands.as_slice()) {
-                    (Op::Constant, [Operand::LiteralBit32(length)]) => {
-                        Ok(vec![base; *length as usize])
-                    }
+                    (Op::Constant, [Operand::LiteralBit32(length)]) => Ok(vec![base; *length as usize]),
                     _ => Err("workgroup array length must be a resolved 32-bit constant".into()),
                 }
             }
@@ -104,8 +95,7 @@ impl Types<'_> {
             return Err("workgroup aggregate conversion changes the member count".into());
         }
         let mut members = Vec::with_capacity(source_members.len());
-        for (index, (source, target)) in source_members.into_iter().zip(target_members).enumerate()
-        {
+        for (index, (source, target)) in source_members.into_iter().zip(target_members).enumerate() {
             let member = self.ids.next();
             body.push(instruction(
                 Op::CompositeExtract,
@@ -116,17 +106,10 @@ impl Types<'_> {
                     Operand::LiteralBit32(u32::try_from(index).expect("composite index fits u32")),
                 ],
             ));
-            members.push(Operand::IdRef(
-                self.convert(body, member, source, target, None)?,
-            ));
+            members.push(Operand::IdRef(self.convert(body, member, source, target, None)?));
         }
         let result = target.unwrap_or_else(|| self.ids.next());
-        body.push(instruction(
-            Op::CompositeConstruct,
-            Some(to),
-            Some(result),
-            members,
-        ));
+        body.push(instruction(Op::CompositeConstruct, Some(to), Some(result), members));
         Ok(result)
     }
 
@@ -167,9 +150,7 @@ impl Types<'_> {
                 let to = self.pointee(target, values)?;
                 if from != to {
                     if item.operands.len() != 2 {
-                        return Err(
-                            "workgroup aggregate CopyMemory has unexpected memory operands".into(),
-                        );
+                        return Err("workgroup aggregate CopyMemory has unexpected memory operands".into());
                     }
                     let loaded = self.ids.next();
                     body.push(instruction(
@@ -213,8 +194,7 @@ pub(super) fn lower(module: &mut Module, ids: &mut Ids) -> Result<(), String> {
         }
         if item.class.opcode == Op::Variable
             && let Some(pointer_type) = item.result_type
-            && let Some((StorageClass::Workgroup, base)) =
-                pointer(&types.definitions[&pointer_type])
+            && let Some((StorageClass::Workgroup, base)) = pointer(&types.definitions[&pointer_type])
             && let Some(Operand::IdRef(initializer)) = item.operands.get(1)
             && types.definitions[initializer].result_type != Some(base)
         {
@@ -222,12 +202,7 @@ pub(super) fn lower(module: &mut Module, ids: &mut Ids) -> Result<(), String> {
                 return Err("workgroup initializer must be the zero-initialized aggregate".into());
             }
             let initialized = types.ids.next();
-            declarations.push(instruction(
-                Op::ConstantNull,
-                Some(base),
-                Some(initialized),
-                Vec::new(),
-            ));
+            declarations.push(instruction(Op::ConstantNull, Some(base), Some(initialized), Vec::new()));
             item.operands[1] = Operand::IdRef(initialized);
         }
         declarations.push(item);
@@ -258,9 +233,7 @@ fn explicit_layout_types(module: &Module) -> BTreeSet<u32> {
                 Op::Decorate,
                 [
                     Operand::IdRef(ty),
-                    Operand::Decoration(
-                        Decoration::ArrayStride | Decoration::Block | Decoration::BufferBlock,
-                    ),
+                    Operand::Decoration(Decoration::ArrayStride | Decoration::Block | Decoration::BufferBlock),
                     ..,
                 ],
             ) => Some(*ty),
@@ -270,10 +243,7 @@ fn explicit_layout_types(module: &Module) -> BTreeSet<u32> {
                     Operand::IdRef(ty),
                     _,
                     Operand::Decoration(
-                        Decoration::Offset
-                        | Decoration::MatrixStride
-                        | Decoration::RowMajor
-                        | Decoration::ColMajor,
+                        Decoration::Offset | Decoration::MatrixStride | Decoration::RowMajor | Decoration::ColMajor,
                     ),
                     ..,
                 ],

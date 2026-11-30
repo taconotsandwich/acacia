@@ -1,9 +1,7 @@
 //! Virtual behaviour and its threshold, through the merge a document stage makes.
 
 use acacia_audio::Instrument;
-use acacia_audio_mixer::{
-    event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings,
-};
+use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
 
 use super::super::virtualization::*;
 use super::{EVENT, authored, parse};
@@ -62,10 +60,7 @@ fn the_rest_of_a_timeline_stays_where_it_is() {
     assert!(text.contains("# The chorus.\n"), "{text}");
     let event = parse(&text);
     assert_eq!(event.timeline.actions.len(), 1);
-    assert_eq!(
-        event.timeline.virtualization.behavior,
-        VirtualBehavior::PlayFromElapsed
-    );
+    assert_eq!(event.timeline.virtualization.behavior, VirtualBehavior::PlayFromElapsed);
 }
 
 #[test]
@@ -73,10 +68,7 @@ fn what_the_runtime_refuses_stays_refused() {
     let mut event = parse(EVENT);
     let before = event.clone();
     assert!(apply_threshold(&mut event, "soft").is_err());
-    assert_eq!(
-        event, before,
-        "a threshold that does not read changes nothing"
-    );
+    assert_eq!(event, before, "a threshold that does not read changes nothing");
 
     assert!(apply_threshold(&mut event, "inf").is_err());
     assert_eq!(event, before, "the field takes only what the runtime would");

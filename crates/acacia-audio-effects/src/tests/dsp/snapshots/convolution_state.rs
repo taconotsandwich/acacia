@@ -8,14 +8,12 @@ fn save(effect: &ConvolutionReverb) -> Vec<u8> {
 
 #[test]
 fn convolution_snapshot_rejects_invalid_partitions_and_cursors_before_restoration() {
-    let mut effect =
-        ConvolutionReverb::new(7, 2, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut effect = ConvolutionReverb::new(7, 2, &acacia_audio_core::AudioMemory::default()).unwrap();
     effect.set_impulse_response(&[0.25; 38], 2).unwrap();
     effect.process(&mut [0.5; 42], 21, 2, 48000, None);
     let before = save(&effect);
     for fault in 0..19 {
-        let (kind, mut state): (u8, ConvolutionState<Vec<f32>, Vec<[f32; 2]>>) =
-            postcard::from_bytes(&before).unwrap();
+        let (kind, mut state): (u8, ConvolutionState<Vec<f32>, Vec<[f32; 2]>>) = postcard::from_bytes(&before).unwrap();
         match fault {
             0 => state.values[0] = f32::NAN,
             1 => state.gain = f32::NAN,
@@ -53,17 +51,12 @@ fn convolution_snapshot_rejects_invalid_partitions_and_cursors_before_restoratio
         assert_eq!(save(&effect), before, "fault {fault}");
     }
     for (frames, channels, impulse_frames) in [(8, 1, 19), (16, 2, 19), (8, 2, 17)] {
-        let mut other =
-            ConvolutionReverb::new(frames, channels, &acacia_audio_core::AudioMemory::default())
-                .unwrap();
+        let mut other = ConvolutionReverb::new(frames, channels, &acacia_audio_core::AudioMemory::default()).unwrap();
         other
             .set_impulse_response(&vec![0.25; impulse_frames * channels], channels)
             .unwrap();
         let unchanged = save(&other);
-        assert_eq!(
-            other.restore_snapshot(&before),
-            Err(DspSnapshotError::InvalidState)
-        );
+        assert_eq!(other.restore_snapshot(&before), Err(DspSnapshotError::InvalidState));
         assert_eq!(save(&other), unchanged);
     }
 }

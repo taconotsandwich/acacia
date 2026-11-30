@@ -6,10 +6,7 @@ use acacia_paths::install::{Bundle, MACOS_EDITOR_HELPER_APP, Tool};
 
 use super::{
     dotnet::copy_dotnet_bundle,
-    file_ops::{
-        copy_dir_contents, ensure_parent, remove_dir_if_exists, symlink_file_replace,
-        write_text_file,
-    },
+    file_ops::{copy_dir_contents, ensure_parent, remove_dir_if_exists, symlink_file_replace, write_text_file},
 };
 
 fn macos_app_bundle(app_dir: &Path) -> Bundle {
@@ -40,13 +37,9 @@ fn stage_tool_link(bundle: &Bundle, tool: Tool, source: &Path) -> Result<(), Str
 }
 
 fn stage_editor_package_manifest(resources_dir: &Path, manifest_path: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(resources_dir)
-        .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
-    std::fs::copy(
-        manifest_path,
-        resources_dir.join("editor-package-build.json"),
-    )
-    .map_err(|err| format!("copy {}: {err}", manifest_path.display()))?;
+    std::fs::create_dir_all(resources_dir).map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
+    std::fs::copy(manifest_path, resources_dir.join("editor-package-build.json"))
+        .map_err(|err| format!("copy {}: {err}", manifest_path.display()))?;
     Ok(())
 }
 
@@ -76,10 +69,7 @@ pub(super) struct AcaciaBundleStage<'a> {
     pub(super) artifacts: &'a [BundleArtifact],
 }
 
-pub(super) fn stage_macos_acacia_bundle(
-    app_dir: &Path,
-    stage: AcaciaBundleStage<'_>,
-) -> Result<(), String> {
+pub(super) fn stage_macos_acacia_bundle(app_dir: &Path, stage: AcaciaBundleStage<'_>) -> Result<(), String> {
     let AcaciaBundleStage {
         identity,
         root,
@@ -95,28 +85,19 @@ pub(super) fn stage_macos_acacia_bundle(
         artifacts,
     } = stage;
     if !launcher_bin.is_file() {
-        return Err(format!(
-            "missing launcher binary: {}",
-            launcher_bin.display()
-        ));
+        return Err(format!("missing launcher binary: {}", launcher_bin.display()));
     }
     if !editor_bin.is_file() {
         return Err(format!("missing editor binary: {}", editor_bin.display()));
     }
     if !play_child_bin.is_file() {
-        return Err(format!(
-            "missing play child binary: {}",
-            play_child_bin.display()
-        ));
+        return Err(format!("missing play child binary: {}", play_child_bin.display()));
     }
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
     }
     if !import_worker_bin.is_file() {
-        return Err(format!(
-            "missing import worker binary: {}",
-            import_worker_bin.display()
-        ));
+        return Err(format!("missing import worker binary: {}", import_worker_bin.display()));
     }
     super::project::validate_payload(editor_payload)?;
     super::project::validate_payload(launcher_payload)?;
@@ -124,8 +105,7 @@ pub(super) fn stage_macos_acacia_bundle(
     let bundle = macos_app_bundle(app_dir);
     let resources_dir = bundle.resources_dir();
     let editor_helper_app = macos_editor_helper_app_path(app_dir);
-    std::fs::create_dir_all(&resources_dir)
-        .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
+    std::fs::create_dir_all(&resources_dir).map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
     // The bundle's CFBundleExecutable (`acacia-launcher-app`) is the launcher
     // binary itself, not a generated shell wrapper: a script main executable
     // can never carry a hardened-runtime signature or be notarized. Staging the
@@ -144,10 +124,7 @@ pub(super) fn stage_macos_acacia_bundle(
     stage_tool_copy(&bundle, Tool::Launcher, launcher_bin)?;
     super::project::stage_payload(launcher_payload, &resources_dir)?;
     stage_tool_copy(&bundle, Tool::Editor, editor_bin)?;
-    super::project::stage_payload(
-        editor_payload,
-        &editor_helper_app.join("Contents/Resources"),
-    )?;
+    super::project::stage_payload(editor_payload, &editor_helper_app.join("Contents/Resources"))?;
     stage_tool_link(&bundle, Tool::PlayChild, play_child_bin)?;
     stage_tool_link(&bundle, Tool::Cli, cli_bin)?;
     stage_tool_link(&bundle, Tool::ImportWorker, import_worker_bin)?;
@@ -164,10 +141,7 @@ pub(super) fn stage_macos_acacia_bundle(
     write_text_file(&app_dir.join("Contents/PkgInfo"), "APPL????\n")
 }
 
-pub(super) fn stage_linux_acacia_bundle(
-    bundle_dir: &Path,
-    stage: AcaciaBundleStage<'_>,
-) -> Result<(), String> {
+pub(super) fn stage_linux_acacia_bundle(bundle_dir: &Path, stage: AcaciaBundleStage<'_>) -> Result<(), String> {
     let AcaciaBundleStage {
         identity,
         root,
@@ -183,44 +157,31 @@ pub(super) fn stage_linux_acacia_bundle(
         artifacts,
     } = stage;
     if !launcher_bin.is_file() {
-        return Err(format!(
-            "missing launcher binary: {}",
-            launcher_bin.display()
-        ));
+        return Err(format!("missing launcher binary: {}", launcher_bin.display()));
     }
     if !editor_bin.is_file() {
         return Err(format!("missing editor binary: {}", editor_bin.display()));
     }
     if !play_child_bin.is_file() {
-        return Err(format!(
-            "missing play child binary: {}",
-            play_child_bin.display()
-        ));
+        return Err(format!("missing play child binary: {}", play_child_bin.display()));
     }
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
     }
     if !import_worker_bin.is_file() {
-        return Err(format!(
-            "missing import worker binary: {}",
-            import_worker_bin.display()
-        ));
+        return Err(format!("missing import worker binary: {}", import_worker_bin.display()));
     }
     super::project::validate_payload(editor_payload)?;
     super::project::validate_payload(launcher_payload)?;
     remove_dir_if_exists(bundle_dir)?;
     let bundle = Bundle::prefix(bundle_dir.to_path_buf());
     let resources_dir = bundle.resources_dir();
-    std::fs::create_dir_all(&resources_dir)
-        .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
+    std::fs::create_dir_all(&resources_dir).map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
     // `bin/acacia` is the real CLI and `bin/acacia-launcher-app` the sole front
     // door; the editor shell is spawned by the launcher. No `acacia-editor`
     // dispatcher binary is staged.
     stage_tool_copy(&bundle, Tool::Launcher, launcher_bin)?;
-    super::project::stage_payload(
-        launcher_payload,
-        &bundle_dir.join("share/acacia-launcher-app"),
-    )?;
+    super::project::stage_payload(launcher_payload, &bundle_dir.join("share/acacia-launcher-app"))?;
     stage_tool_copy(&bundle, Tool::Editor, editor_bin)?;
     super::project::stage_payload(editor_payload, &bundle_dir.join("share/acacia-editor-app"))?;
     stage_tool_link(&bundle, Tool::PlayChild, play_child_bin)?;
@@ -245,16 +206,12 @@ pub(super) fn stage_cli_bundle(
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
     }
     if !import_worker_bin.is_file() {
-        return Err(format!(
-            "missing import worker binary: {}",
-            import_worker_bin.display()
-        ));
+        return Err(format!("missing import worker binary: {}", import_worker_bin.display()));
     }
     remove_dir_if_exists(bundle_dir)?;
     let bundle = Bundle::prefix(bundle_dir.to_path_buf());
     let resources_dir = bundle.resources_dir();
-    std::fs::create_dir_all(&resources_dir)
-        .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
+    std::fs::create_dir_all(&resources_dir).map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
     stage_tool_link(&bundle, Tool::Cli, cli_bin)?;
     stage_tool_link(&bundle, Tool::ImportWorker, import_worker_bin)?;
     copy_dotnet_bundle(root, &bundle.dotnet_dir(), dotnet_config, artifacts)?;

@@ -47,10 +47,7 @@ impl DispatchMethodEntry {
         validate_nonzero(self.gc_handle, "DispatchMethodEntry.gc_handle")?;
         validate_nonzero(self.entity_bits, "DispatchMethodEntry.entity_bits")?;
         validate_nonzero(self.script_type_id, "DispatchMethodEntry.script_type_id")?;
-        validate_nonzero(
-            self.attachment_identity,
-            "DispatchMethodEntry.attachment_identity",
-        )?;
+        validate_nonzero(self.attachment_identity, "DispatchMethodEntry.attachment_identity")?;
         validate_nonzero(self.method_id, "DispatchMethodEntry.method_id")?;
         validate_offset_pair(
             self.arguments_offset,

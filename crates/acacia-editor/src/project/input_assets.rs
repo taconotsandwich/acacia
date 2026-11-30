@@ -15,8 +15,7 @@ use toml_edit::{DocumentMut, Item, Key, TableLike};
 use crate::state::EditorState;
 
 use super::paths::{
-    open_project_dir_from_state, parse_asset_id, resolve_asset_source_file,
-    source_path_from_registry_path,
+    open_project_dir_from_state, parse_asset_id, resolve_asset_source_file, source_path_from_registry_path,
 };
 use super::{AssetFilesystemOperation, EditorProjectError, write_project_asset_bytes_journaled};
 
@@ -63,29 +62,19 @@ pub fn rename_input_journaled(
     }
 
     let new_name = new_name.trim();
-    rename_input(&mut document, target, new_name)
-        .map_err(EditorProjectError::InvalidInputRename)?;
+    rename_input(&mut document, target, new_name).map_err(EditorProjectError::InvalidInputRename)?;
     let label = match target {
         InputRenameTarget::Map(map) => format!("Rename input map {map} to {new_name}"),
         InputRenameTarget::Action { map, action } => {
             format!("Rename input action {map}/{action} to {new_name}")
         }
     };
-    let (operation, _) = write_project_asset_bytes_journaled(
-        service,
-        state,
-        &source_path,
-        document.to_string().as_bytes(),
-        &label,
-    )?;
+    let (operation, _) =
+        write_project_asset_bytes_journaled(service, state, &source_path, document.to_string().as_bytes(), &label)?;
     Ok(operation)
 }
 
-fn rename_input(
-    document: &mut DocumentMut,
-    target: InputRenameTarget<'_>,
-    new_name: &str,
-) -> Result<(), String> {
+fn rename_input(document: &mut DocumentMut, target: InputRenameTarget<'_>, new_name: &str) -> Result<(), String> {
     if new_name.is_empty() {
         return Err("the new name is empty".to_string());
     }
@@ -106,11 +95,7 @@ fn rename_input(
         }
         InputRenameTarget::Action { map, action } => {
             let map_table = child_table(maps, map, "map")?;
-            let map_key = map_table
-                .get("id")
-                .and_then(Item::as_str)
-                .unwrap_or(map)
-                .to_string();
+            let map_key = map_table.get("id").and_then(Item::as_str).unwrap_or(map).to_string();
             let actions = child_table(map_table, "actions", "actions table")?;
             let table = child_table(actions, action, "action")?;
             if action == new_name {
@@ -122,11 +107,7 @@ fn rename_input(
     }
 }
 
-fn child_table<'t>(
-    parent: &'t mut dyn TableLike,
-    name: &str,
-    what: &str,
-) -> Result<&'t mut dyn TableLike, String> {
+fn child_table<'t>(parent: &'t mut dyn TableLike, name: &str, what: &str) -> Result<&'t mut dyn TableLike, String> {
     parent
         .get_mut(name)
         .and_then(Item::as_table_like_mut)
@@ -146,10 +127,7 @@ fn rename_entry(table: &mut dyn TableLike, old: &str, new: &str, what: &str) -> 
     if table.contains_key(new) {
         return Err(format!("an input {what} named '{new}' already exists"));
     }
-    let names = table
-        .iter()
-        .map(|(name, _)| name.to_string())
-        .collect::<Vec<_>>();
+    let names = table.iter().map(|(name, _)| name.to_string()).collect::<Vec<_>>();
     let mut entries = Vec::with_capacity(names.len());
     for name in names {
         let key = match table.key(&name) {

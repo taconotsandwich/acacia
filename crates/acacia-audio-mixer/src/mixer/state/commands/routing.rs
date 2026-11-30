@@ -37,27 +37,17 @@ impl MixerEngine {
                         }
                         None
                     }
-                    ClockAutomationTarget::VoiceGain(id) => {
-                        self.voice_mut(&id).map(|voice| &mut voice.gain_automation)
-                    }
-                    ClockAutomationTarget::VoicePan(id) => {
-                        self.voice_mut(&id).map(|voice| &mut voice.pan_automation)
-                    }
-                    ClockAutomationTarget::VoiceTransposition(id) => {
-                        self.voice_mut(&id).map(|voice| {
-                            voice.install_time_stretch(&mut prepared);
-                            &mut voice.transpose_automation
-                        })
-                    }
-                    ClockAutomationTarget::BusGain(id) => {
-                        self.find_bus_mut(id).map(|bus| &mut bus.gain_automation)
-                    }
-                    ClockAutomationTarget::VoiceSend { voice, bus, tap } => {
-                        self.voice_mut(&voice).and_then(|voice| {
-                            acacia_audio_voice::voice::routing::send_slot(&voice.sends, bus, tap)
-                                .map(|slot| &mut voice.send_automation[slot])
-                        })
-                    }
+                    ClockAutomationTarget::VoiceGain(id) => self.voice_mut(&id).map(|voice| &mut voice.gain_automation),
+                    ClockAutomationTarget::VoicePan(id) => self.voice_mut(&id).map(|voice| &mut voice.pan_automation),
+                    ClockAutomationTarget::VoiceTransposition(id) => self.voice_mut(&id).map(|voice| {
+                        voice.install_time_stretch(&mut prepared);
+                        &mut voice.transpose_automation
+                    }),
+                    ClockAutomationTarget::BusGain(id) => self.find_bus_mut(id).map(|bus| &mut bus.gain_automation),
+                    ClockAutomationTarget::VoiceSend { voice, bus, tap } => self.voice_mut(&voice).and_then(|voice| {
+                        acacia_audio_voice::voice::routing::send_slot(&voice.sends, bus, tap)
+                            .map(|slot| &mut voice.send_automation[slot])
+                    }),
                     ClockAutomationTarget::BusSend {
                         source,
                         destination,
@@ -81,17 +71,11 @@ impl MixerEngine {
                 if self.graph.find_bus_mut(send.bus).is_some()
                     && let Some(voice) = self.voice_mut(&voice_id)
                 {
-                    let previous = acacia_audio_voice::voice::routing::send_slot(
-                        &voice.sends,
-                        send.bus,
-                        send.tap,
-                    );
-                    if acacia_audio_voice::voice::routing::update_send(&mut voice.sends, send)
-                        .is_ok()
+                    let previous = acacia_audio_voice::voice::routing::send_slot(&voice.sends, send.bus, send.tap);
+                    if acacia_audio_voice::voice::routing::update_send(&mut voice.sends, send).is_ok()
                         && send.level == 0.0
                     {
-                        retired =
-                            previous.map(|slot| std::mem::take(&mut voice.send_automation[slot]));
+                        retired = previous.map(|slot| std::mem::take(&mut voice.send_automation[slot]));
                     }
                 }
                 if let Some(curve) = retired {

@@ -1,7 +1,5 @@
 use super::*;
-use crate::spatial::hrtf::{
-    HrtfMeasurement, PanningSpatializer, Spatializer, snapshot, snapshot_tests::save,
-};
+use crate::spatial::hrtf::{HrtfMeasurement, PanningSpatializer, Spatializer, snapshot, snapshot_tests::save};
 
 fn dataset(gain: f32) -> Arc<HrtfDataset> {
     HrtfDataset::new(
@@ -46,21 +44,18 @@ fn measured_snapshot_validates_custom_dataset_and_state_before_mutating() {
         }
         let mut invalid = Vec::new();
         snapshot::write(Spatializer::Hrtf, recorded, &mut invalid).unwrap();
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                assert_eq!(
-                    original.restore_snapshot(&invalid),
-                    Err(DspSnapshotError::InvalidState),
-                    "fault {fault}"
-                );
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            assert_eq!(
+                original.restore_snapshot(&invalid),
+                Err(DspSnapshotError::InvalidState),
+                "fault {fault}"
+            );
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(save(original.as_ref()), bytes);
     }
     assert_eq!(
-        MeasuredHrtf::new(dataset(0.8))
-            .unwrap()
-            .restore_snapshot(&bytes),
+        MeasuredHrtf::new(dataset(0.8)).unwrap().restore_snapshot(&bytes),
         Err(DspSnapshotError::InvalidState)
     );
     assert_eq!(
@@ -88,10 +83,8 @@ fn measured_snapshot_validates_custom_dataset_and_state_before_mutating() {
 
 #[test]
 fn measured_snapshot_rejects_rate_changes_wrong_kind_and_trailing_or_truncated_data() {
-    let mut original = MeasuredHrtf::new(
-        HrtfDataset::kemar(48000, &acacia_audio_core::AudioMemory::default()).unwrap(),
-    )
-    .unwrap();
+    let mut original =
+        MeasuredHrtf::new(HrtfDataset::kemar(48000, &acacia_audio_core::AudioMemory::default()).unwrap()).unwrap();
     original.set_direction(0.3, 0.7);
     original.process([0.3; 2]);
     let bytes = save(original.as_ref());
@@ -102,24 +95,15 @@ fn measured_snapshot_rejects_rate_changes_wrong_kind_and_trailing_or_truncated_d
         extra.as_slice(),
         save(&PanningSpatializer::default()).as_slice(),
     ] {
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                assert_eq!(
-                    original.restore_snapshot(invalid),
-                    Err(DspSnapshotError::InvalidState)
-                );
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            assert_eq!(original.restore_snapshot(invalid), Err(DspSnapshotError::InvalidState));
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(save(original.as_ref()), bytes);
     }
-    let mut other = MeasuredHrtf::new(
-        HrtfDataset::kemar(44100, &acacia_audio_core::AudioMemory::default()).unwrap(),
-    )
-    .unwrap();
+    let mut other =
+        MeasuredHrtf::new(HrtfDataset::kemar(44100, &acacia_audio_core::AudioMemory::default()).unwrap()).unwrap();
     let before = save(other.as_ref());
-    assert_eq!(
-        other.restore_snapshot(&bytes),
-        Err(DspSnapshotError::InvalidState)
-    );
+    assert_eq!(other.restore_snapshot(&bytes), Err(DspSnapshotError::InvalidState));
     assert_eq!(save(other.as_ref()), before);
 }

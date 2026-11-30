@@ -5,12 +5,10 @@
 use std::collections::BTreeMap;
 
 use acacia_audio::{
-    AudioBusBindings, AudioEventDefinition, AudioStateGroup, EventCommand, EventLayer, Instrument,
-    ParameterKind,
+    AudioBusBindings, AudioEventDefinition, AudioStateGroup, EventCommand, EventLayer, Instrument, ParameterKind,
 };
 use acacia_audio_event_model::{
-    dialogue::DIALOGUE_WILDCARD, music_switch::MusicRuleMatch, stinger::StingerTable,
-    switch::SwitchCase,
+    dialogue::DIALOGUE_WILDCARD, music_switch::MusicRuleMatch, stinger::StingerTable, switch::SwitchCase,
 };
 
 use acacia_audio_session_editor::document::FieldEdit;
@@ -27,10 +25,7 @@ pub(super) fn visit_parameters(event: &mut AudioEventDefinition, visit: &mut Vis
         visit(format!("parameters[{index}].name"), &mut parameter.name);
     }
     for (index, automation) in event.automation.iter_mut().enumerate() {
-        visit(
-            format!("automation[{index}].parameter"),
-            &mut automation.parameter,
-        );
+        visit(format!("automation[{index}].parameter"), &mut automation.parameter);
     }
     for (index, action) in event.timeline.actions.iter_mut().enumerate() {
         let field = format!("timeline.actions[{index}].command");
@@ -39,10 +34,7 @@ pub(super) fn visit_parameters(event: &mut AudioEventDefinition, visit: &mut Vis
     for (index, transition) in event.timeline.transitions.iter_mut().enumerate() {
         let field = format!("timeline.transitions[{index}]");
         for (at, condition) in transition.conditions.iter_mut().enumerate() {
-            visit(
-                format!("{field}.conditions[{at}].parameter"),
-                &mut condition.parameter,
-            );
+            visit(format!("{field}.conditions[{at}].parameter"), &mut condition.parameter);
         }
         if let Some(layer) = &mut transition.instrument {
             visit_layer(&format!("{field}.instrument"), layer, visit);
@@ -87,10 +79,7 @@ pub(super) fn visit_parameters(event: &mut AudioEventDefinition, visit: &mut Vis
 /// settings edit takes.
 pub(super) fn visit_binding_parameters(table: &mut AudioBusBindings, visit: &mut Visit<'_>) {
     for (index, parameter) in table.parameters.iter_mut().enumerate() {
-        visit(
-            format!("bus_bindings.parameters[{index}].name"),
-            &mut parameter.name,
-        );
+        visit(format!("bus_bindings.parameters[{index}].name"), &mut parameter.name);
     }
     for (index, binding) in table.bindings.iter_mut().enumerate() {
         visit(
@@ -99,19 +88,13 @@ pub(super) fn visit_binding_parameters(table: &mut AudioBusBindings, visit: &mut
         );
     }
     for (index, meter) in table.meters.iter_mut().enumerate() {
-        visit(
-            format!("bus_bindings.meters[{index}].parameter"),
-            &mut meter.parameter,
-        );
+        visit(format!("bus_bindings.meters[{index}].parameter"), &mut meter.parameter);
     }
 }
 
 fn visit_layer(field: &str, layer: &mut EventLayer, visit: &mut Visit<'_>) {
     if let Some(crossfade) = &mut layer.crossfade {
-        visit(
-            format!("{field}.crossfade.parameter"),
-            &mut crossfade.parameter,
-        );
+        visit(format!("{field}.crossfade.parameter"), &mut crossfade.parameter);
     }
 }
 
@@ -120,8 +103,7 @@ fn visit_command(field: &str, command: &mut EventCommand, visit: &mut Visit<'_>)
         EventCommand::StartEvent { parameters, .. } => {
             visit_overrides(&format!("{field}.parameters"), parameters, visit);
         }
-        EventCommand::SetParameter { parameter, .. }
-        | EventCommand::SetGlobalParameter { parameter, .. } => {
+        EventCommand::SetParameter { parameter, .. } | EventCommand::SetGlobalParameter { parameter, .. } => {
             visit(format!("{field}.parameter"), parameter);
         }
         EventCommand::StopEvent { .. } => {}
@@ -137,11 +119,7 @@ fn visit_overrides(field: &str, overrides: &mut BTreeMap<String, f32>, visit: &m
 }
 
 /// Every label an event holds for `parameter`. A dialogue's wildcard is not a label.
-pub(super) fn visit_labels(
-    event: &mut AudioEventDefinition,
-    parameter: &str,
-    visit: &mut Visit<'_>,
-) {
+pub(super) fn visit_labels(event: &mut AudioEventDefinition, parameter: &str, visit: &mut Visit<'_>) {
     for (index, definition) in event.parameters.iter_mut().enumerate() {
         let ParameterKind::Labeled { labels, .. } = &mut definition.kind else {
             continue;
@@ -217,10 +195,7 @@ pub(super) fn visit_triggers(event: &mut AudioEventDefinition, visit: &mut Visit
 
 fn visit_table(field: &str, table: &mut StingerTable, visit: &mut Visit<'_>) {
     for (index, stinger) in table.entries.iter_mut().enumerate() {
-        visit(
-            format!("{field}.entries[{index}].trigger"),
-            &mut stinger.trigger,
-        );
+        visit(format!("{field}.entries[{index}].trigger"), &mut stinger.trigger);
     }
 }
 
@@ -277,10 +252,7 @@ impl SyncTarget {
             Self::StateGroup(name) if group.name == *name => {
                 visit("name".to_string(), &mut group.name);
             }
-            Self::State {
-                group: owner,
-                state,
-            } if group.name == *owner => {
+            Self::State { group: owner, state } if group.name == *owner => {
                 visit_states(group, &mut |site, name| {
                     if name == state {
                         visit(site, name);

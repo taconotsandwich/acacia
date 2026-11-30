@@ -35,10 +35,7 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
             .get_component::<ScriptReferenceTable>(fixture.entity)
             .is_none()
     );
-    assert_eq!(
-        fixture.world.resource::<ScriptStorageEpoch>().get(),
-        initial_epoch
-    );
+    assert_eq!(fixture.world.resource::<ScriptStorageEpoch>().get(), initial_epoch);
     assert!(drain_mutations(&mut fixture.world).is_empty());
 
     let fetched = exchange(
@@ -59,11 +56,7 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
     assert_eq!(plan.adoptions_offset, 96);
     assert_eq!(fetched.header().payload_offset, 96);
     let adoption = fetched
-        .records::<AdoptionIdentity>(
-            plan.adoptions_offset,
-            plan.adoption_count,
-            "adoption identities",
-        )
+        .records::<AdoptionIdentity>(plan.adoptions_offset, plan.adoption_count, "adoption identities")
         .unwrap()[0];
     assert_eq!(adoption.local_reference_id, 1);
     assert_eq!(adoption.concrete_type_id, REFERENCE_TYPE);
@@ -303,11 +296,7 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
     assert_eq!(plan.retirement_count, 1);
     assert_eq!(plan.retirements_offset, 96);
     let retirement = retirement_plan
-        .records::<RetirementIdentity>(
-            plan.retirements_offset,
-            plan.retirement_count,
-            "retirement identities",
-        )
+        .records::<RetirementIdentity>(plan.retirements_offset, plan.retirement_count, "retirement identities")
         .unwrap()[0];
     assert_eq!(retirement.table_owner_id, adoption.table_owner_id);
     assert_eq!(retirement.reference_id, adoption.final_reference_id);

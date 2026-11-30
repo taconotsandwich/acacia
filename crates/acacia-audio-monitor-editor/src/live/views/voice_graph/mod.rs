@@ -28,11 +28,7 @@ pub struct AudioVoiceGraphWindow {
     shown: Shown,
 }
 
-#[editor_window(
-    id = "acacia-audio.voice-graph",
-    title = "Audio Voice Graph",
-    category = "Audio"
-)]
+#[editor_window(id = "acacia-audio.voice-graph", title = "Audio Voice Graph", category = "Audio")]
 impl EditorWindow for AudioVoiceGraphWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());

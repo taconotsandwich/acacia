@@ -6,12 +6,8 @@ use acacia_ecs::{ComponentTypeId, Entity, World};
 
 pub type ScriptFieldValues = Vec<(String, Value)>;
 pub type PreparedScriptFields = Box<dyn Any + Send + Sync>;
-pub type PrepareScriptFieldsFn = fn(
-    &World,
-    Option<Entity>,
-    ComponentTypeId,
-    &[u8],
-) -> Result<PreparedScriptFields, ScriptFieldAccessError>;
+pub type PrepareScriptFieldsFn =
+    fn(&World, Option<Entity>, ComponentTypeId, &[u8]) -> Result<PreparedScriptFields, ScriptFieldAccessError>;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScriptFieldAccessError {
@@ -24,8 +20,7 @@ pub enum ScriptFieldAccessError {
 /// Generated access to declared fields in a script's actual typed ECS column.
 #[derive(Clone, Copy, Debug)]
 pub struct ScriptFieldAccess {
-    pub capture:
-        fn(&World, Entity, ComponentTypeId) -> Result<ScriptFieldValues, ScriptFieldAccessError>,
+    pub capture: fn(&World, Entity, ComponentTypeId) -> Result<ScriptFieldValues, ScriptFieldAccessError>,
     /// `None` constructs a new script; `Some` stages changes to an existing one.
     /// The returned value is detached. The caller commits it only after the
     /// whole incoming update has passed validation.
@@ -64,14 +59,11 @@ mod generated {
         payload: &[u8],
     ) -> Result<PreparedScriptFields, ScriptFieldAccessError> {
         acacia_dylib::guard_entry_point("prepare script fields", || {
-            let fields = AuthoredScriptFields::parse(payload)
-                .map_err(|_| ScriptFieldAccessError::InvalidPayload)?;
+            let fields = AuthoredScriptFields::parse(payload).map_err(|_| ScriptFieldAccessError::InvalidPayload)?;
             let mut value = match entity {
-                Some(entity) => {
-                    read_component::<T>(WorldAccess::from_shared(world), entity, component)
-                        .ok_or(ScriptFieldAccessError::MissingComponent)?
-                        .clone()
-                }
+                Some(entity) => read_component::<T>(WorldAccess::from_shared(world), entity, component)
+                    .ok_or(ScriptFieldAccessError::MissingComponent)?
+                    .clone(),
                 None => T::default(),
             };
             value

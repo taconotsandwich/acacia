@@ -14,8 +14,7 @@ use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DynamicsBandConfig};
 use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_audio_source_graph::{
-    GraphPin, GraphSignal, GraphValue, ModalMode, ModalOptions, SourceGraph, SourceGraphOptions,
-    WindOptions,
+    GraphPin, GraphSignal, GraphValue, ModalMode, ModalOptions, SourceGraph, SourceGraphOptions, WindOptions,
 };
 
 const RATE: f64 = 48_000.0;
@@ -60,11 +59,7 @@ fn amplitude_at(samples: &[f32], hertz: f64) -> f64 {
 fn amplitude_over(samples: &[f32], hertz: f64) -> f64 {
     let (windows, _) = samples.as_chunks::<8_192>();
     let count = windows.len() as f64;
-    windows
-        .iter()
-        .map(|window| amplitude_at(window, hertz))
-        .sum::<f64>()
-        / count
+    windows.iter().map(|window| amplitude_at(window, hertz)).sum::<f64>() / count
 }
 
 fn left(output: &[f32]) -> Vec<f32> {
@@ -79,10 +74,7 @@ fn rising_crossings(samples: &[f32]) -> usize {
 }
 
 fn rms(samples: &[f32]) -> f64 {
-    let energy: f64 = samples
-        .iter()
-        .map(|sample| f64::from(*sample).powi(2))
-        .sum();
+    let energy: f64 = samples.iter().map(|sample| f64::from(*sample).powi(2)).sum();
     (energy / samples.len() as f64).sqrt()
 }
 
@@ -98,12 +90,7 @@ fn through(bus: &str, effects: Vec<DspEffectConfig>, hertz: f64, amplitude: f32)
         .effects = effects;
     let mut h = Harness::with_config(config, 256);
     sine(&mut h, "tone", hertz, amplitude);
-    let mut data = named(
-        "tone",
-        Instrument::Single {
-            clip: "tone".into(),
-        },
-    );
+    let mut data = named("tone", Instrument::Single { clip: "tone".into() });
     data.bus = bus.into();
     begin(&mut h, Arc::new(data));
     frame(&mut h);
@@ -254,9 +241,7 @@ fn wind_the_game_speeds_up_gets_louder_by_the_authored_amount() {
     let mut h = Harness::new(256);
     let gale = h.audio.play(&wind(), &PlayOptions::default()).unwrap();
     let storm = GraphValue::Float(1.0);
-    h.audio
-        .set_graph_value(gale, "speed", storm, STORM)
-        .unwrap();
+    h.audio.set_graph_value(gale, "speed", storm, STORM).unwrap();
     let heard = left(&play(&mut h, 2 * STORM as usize, 480));
 
     // Wind sits at 35% of its full level standing still and climbs with speed
@@ -308,15 +293,9 @@ fn an_impact_the_game_strikes_rings_from_its_sample_at_its_mode_and_decays_as_au
     // A mode starts from zero, so the strike makes no click: the sample after
     // it is the first one heard.
     let first = heard.iter().position(|sample| *sample != 0.0);
-    assert_eq!(
-        first,
-        Some(STRIKE as usize + 1),
-        "the strike sounds on its sample"
-    );
+    assert_eq!(first, Some(STRIKE as usize + 1), "the strike sounds on its sample");
     let ring = &heard[STRIKE as usize..];
-    let peak = ring[..4_800]
-        .iter()
-        .fold(0.0f32, |peak, s| peak.max(s.abs()));
+    let peak = ring[..4_800].iter().fold(0.0f32, |peak, s| peak.max(s.abs()));
     let full = gain(0.5);
     assert!((peak - full).abs() < full * 0.01, "{peak} != {full}");
     let pitch = rising_crossings(&ring[..24_000]) as f64 * 2.0;

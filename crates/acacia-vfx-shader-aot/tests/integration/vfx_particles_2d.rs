@@ -14,8 +14,8 @@ use acacia_loader::{AssetServer, HandleState};
 use acacia_particles2d::{CpuParticleSystem2D, GpuParticleSystem2D, Particle2D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_vfx::{
-    ColorModifier, DragModifier, EmitterShapeDesc, Gradient, GravityModifier, ModifierDesc,
-    NoiseModifier, ParticleBackend, ParticleColor, ParticleEffect, ParticleValue, SimulationSpace,
+    ColorModifier, DragModifier, EmitterShapeDesc, Gradient, GravityModifier, ModifierDesc, NoiseModifier,
+    ParticleBackend, ParticleColor, ParticleEffect, ParticleValue, SimulationSpace,
 };
 use glam::{Vec2, Vec3, Vec4};
 
@@ -46,9 +46,10 @@ fn spray(shape: EmitterShapeDesc, space: SimulationSpace) -> ParticleEffect {
         ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -4.0, 0.0))),
         ModifierDesc::LinearDrag(DragModifier::new(0.3)),
         ModifierDesc::Noise(noise),
-        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(
-            Gradient::from_pairs([(0.0, Vec4::ONE), (1.0, Vec4::new(0.0, 0.0, 1.0, 0.0))]),
-        ))),
+        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(Gradient::from_pairs([
+            (0.0, Vec4::ONE),
+            (1.0, Vec4::new(0.0, 0.0, 1.0, 0.0)),
+        ])))),
     ];
     effect
 }
@@ -66,18 +67,12 @@ fn fixture(
     app.add_resource(ShaderVariantCache::new(Arc::clone(shaders)));
     app.world.insert_resource(acacia_app::Time::new());
     app.add_plugin(acacia_particles2d::ParticlePlugin2D);
-    app.world
-        .register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     let id = AssetId::new();
     let value = acacia_binary::to_value(effect).expect("the effect serializes");
     let server = app.world.resource_mut::<AssetServer>();
-    let handle =
-        server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
-    assert_eq!(
-        handle.state(),
-        HandleState::Loaded,
-        "the effect loads synchronously"
-    );
+    let handle = server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
+    assert_eq!(handle.state(), HandleState::Loaded, "the effect loads synchronously");
     let entity = app.world.spawn();
     match backend {
         ParticleBackend::Gpu => {
@@ -105,11 +100,7 @@ fn cpu_particles(app: &App, entity: Entity) -> Vec<Particle2D> {
 }
 
 fn sorted(mut particles: Vec<Particle2D>) -> Vec<Particle2D> {
-    particles.sort_by(|a, b| {
-        a.lifetime
-            .total_cmp(&b.lifetime)
-            .then(a.age.total_cmp(&b.age))
-    });
+    particles.sort_by(|a, b| a.lifetime.total_cmp(&b.lifetime).then(a.age.total_cmp(&b.age)));
     particles
 }
 
@@ -123,11 +114,7 @@ fn assert_same(frame: usize, cpu: &Particle2D, gpu: &Particle2D) {
         ("velocity.y", cpu.velocity.y, gpu.velocity.y),
         ("size", cpu.size, gpu.size),
         ("rotation", cpu.rotation, gpu.rotation),
-        (
-            "angular_velocity",
-            cpu.angular_velocity,
-            gpu.angular_velocity,
-        ),
+        ("angular_velocity", cpu.angular_velocity, gpu.angular_velocity),
         ("color.r", cpu.color.x, gpu.color.x),
         ("color.g", cpu.color.y, gpu.color.y),
         ("color.b", cpu.color.z, gpu.color.z),
@@ -172,10 +159,7 @@ fn assert_parity(effect: &ParticleEffect, transform: GlobalTransform2D) {
 
 #[test]
 fn gpu_2d_particles_match_the_cpu_backend_from_a_circle() {
-    let effect = spray(
-        EmitterShapeDesc::Circle { radius: 0.5 },
-        SimulationSpace::World,
-    );
+    let effect = spray(EmitterShapeDesc::Circle { radius: 0.5 }, SimulationSpace::World);
     assert_parity(&effect, GlobalTransform2D::identity());
 }
 
@@ -197,10 +181,7 @@ fn gpu_2d_particles_match_the_cpu_backend_from_a_rectangle_in_a_turned_frame() {
 
 #[test]
 fn gpu_2d_particles_match_the_cpu_backend_from_an_edge() {
-    let effect = spray(
-        EmitterShapeDesc::Edge { length: 2.0 },
-        SimulationSpace::World,
-    );
+    let effect = spray(EmitterShapeDesc::Edge { length: 2.0 }, SimulationSpace::World);
     let transform = GlobalTransform2D {
         position: Vec2::new(-2.0, 1.0),
         rotation: -0.5,

@@ -15,8 +15,7 @@ fn read_asset_words<T: Asset>(words: &[u32]) -> Option<Handle<T>> {
     for (bytes, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(words) {
         bytes.copy_from_slice(&word.to_be_bytes());
     }
-    (!bytes.iter().all(|byte| *byte == 0))
-        .then(|| Handle::new(AssetId::from_uuid(uuid::Uuid::from_bytes(bytes))))
+    (!bytes.iter().all(|byte| *byte == 0)).then(|| Handle::new(AssetId::from_uuid(uuid::Uuid::from_bytes(bytes))))
 }
 
 fn write_samplers(samplers: &[acacia_material::TextureSampler; 10], words: &mut [u32]) {

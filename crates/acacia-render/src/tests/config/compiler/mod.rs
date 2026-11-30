@@ -33,13 +33,10 @@ type = "AcaciaRendererAsset2D"
 feature_assets = ["feature"]
 "#,
     );
-    let error =
-        compile_authored_renderer(&renderer, |_| Ok(table("type = \"AcaciaGBufferFeature\"")))
-            .unwrap_err();
+    let error = compile_authored_renderer(&renderer, |_| Ok(table("type = \"AcaciaGBufferFeature\""))).unwrap_err();
     assert!(error.contains("cannot be used by AcaciaRendererAsset2D"));
 
-    let error = compile_authored_renderer(&renderer, |_| Ok(table("type = \"MysteryFeature\"")))
-        .unwrap_err();
+    let error = compile_authored_renderer(&renderer, |_| Ok(table("type = \"MysteryFeature\""))).unwrap_err();
     assert!(error.contains("unknown type"));
 }
 
@@ -178,9 +175,7 @@ type = "AcaciaRendererAsset3D"
 feature_assets = ["bloom"]
 "#,
     );
-    let config =
-        compile_authored_renderer(&renderer, |_| Ok(table("type = \"AcaciaBloomFeature\"")))
-            .unwrap();
+    let config = compile_authored_renderer(&renderer, |_| Ok(table("type = \"AcaciaBloomFeature\""))).unwrap();
     assert_eq!(
         config.features[0]
             .settings
@@ -189,30 +184,20 @@ feature_assets = ["bloom"]
         Some(6)
     );
 
-    let error = compile_authored_renderer(&renderer, |_| {
-        Ok(table("type = \"AcaciaBloomFeature\"\nscatter = 2.0"))
-    })
-    .unwrap_err();
+    let error = compile_authored_renderer(&renderer, |_| Ok(table("type = \"AcaciaBloomFeature\"\nscatter = 2.0")))
+        .unwrap_err();
     assert!(error.contains("scatter"));
 }
 
-fn try_compile_naming_each(
-    asset_type: &str,
-    feature_types: &[&str],
-) -> Result<PipelineConfig, String> {
+fn try_compile_naming_each(asset_type: &str, feature_types: &[&str]) -> Result<PipelineConfig, String> {
     let references = (0..feature_types.len())
         .map(|index| format!("\"feature{index}\""))
         .collect::<Vec<_>>()
         .join(", ");
-    let renderer = table(&format!(
-        "type = \"{asset_type}\"\nfeature_assets = [{references}]"
-    ));
+    let renderer = table(&format!("type = \"{asset_type}\"\nfeature_assets = [{references}]"));
     compile_authored_renderer(&renderer, |reference| {
         let index: usize = reference.trim_start_matches("feature").parse().unwrap();
-        Ok(table(&format!(
-            "type = \"{}\"\norder = {index}",
-            feature_types[index]
-        )))
+        Ok(table(&format!("type = \"{}\"\norder = {index}", feature_types[index])))
     })
 }
 

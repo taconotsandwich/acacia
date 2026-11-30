@@ -13,10 +13,7 @@ fn level(output: &[f32], amplitude: f32) {
         .iter()
         .enumerate()
         .find(|(_, value)| (*value - expected).abs() >= 1e-6);
-    assert!(
-        mismatch.is_none(),
-        "expected {expected}, first mismatch {mismatch:?}"
-    );
+    assert!(mismatch.is_none(), "expected {expected}, first mismatch {mismatch:?}");
 }
 
 fn start(h: &mut Harness, instrument: Instrument) -> AudioEventId {
@@ -36,9 +33,7 @@ fn start(h: &mut Harness, instrument: Instrument) -> AudioEventId {
 #[test]
 fn quantized_single_and_multi_starts_move_and_report_the_rendered_marker_sample() {
     for instrument in [
-        Instrument::Single {
-            clip: "tone".into(),
-        },
+        Instrument::Single { clip: "tone".into() },
         Instrument::Multi {
             clips: vec!["tone".into()],
             selection: SelectionMode::Sequential,
@@ -145,9 +140,7 @@ fn loading_selects_the_grid_when_ready_and_nested_children_follow_it() {
     h.clips.insert("tone".into(), clip.clone());
     let child = Handle::new(AssetId::new());
     child.set_loading();
-    child.set_loaded(definition(Instrument::Single {
-        clip: "tone".into(),
-    }));
+    child.set_loaded(definition(Instrument::Single { clip: "tone".into() }));
     h.definitions.insert("child".into(), child);
     h.render(1);
     let id = start(
@@ -189,12 +182,7 @@ fn failed_admission_retries_the_grid_and_stopping_before_it_cancels_playback() {
     h.audio
         .try_send(AudioCommand::SetDspClockPause { paused: false })
         .unwrap();
-    let id = start(
-        &mut h,
-        Instrument::Single {
-            clip: "tone".into(),
-        },
-    );
+    let id = start(&mut h, Instrument::Single { clip: "tone".into() });
     assert_eq!(h.events.instance(id).unwrap().spawned, 0);
     h.render(60);
     h.tick();
@@ -209,9 +197,5 @@ fn failed_admission_retries_the_grid_and_stopping_before_it_cancels_playback() {
     let retained: Vec<_> = (0..4096)
         .map(|index| h.beat.schedule_beat(&h.audio, index as f64).unwrap())
         .collect();
-    assert_eq!(
-        retained.len(),
-        4096,
-        "cancelled events release their pending position"
-    );
+    assert_eq!(retained.len(), 4096, "cancelled events release their pending position");
 }

@@ -72,10 +72,7 @@ fn production_ui_effects_and_clips_match_on_camera_and_world_canvases() {
             depth_attachment: true,
         },
     ] {
-        let mut list = scene(&[
-            Vec::new(),
-            vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))],
-        ]);
+        let mut list = scene(&[Vec::new(), vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))]]);
         list.batches[0].clip = list.clips.push_shape(
             ClipId::ROOT,
             ClipShape::Ellipse {
@@ -97,10 +94,7 @@ fn production_ui_layers_follow_viewports_and_world_projection_with_scene_depth()
         return;
     };
     let format = acacia_gpu::TextureFormat::Rgba8Unorm;
-    let effects = [
-        Vec::new(),
-        vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))],
-    ];
+    let effects = [Vec::new(), vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))]];
     let camera = render_in(
         &gpu,
         scene(&effects),
@@ -159,12 +153,11 @@ fn production_ui_stencil_intersects_shapes_without_polygon_or_depth_caps() {
             sibling.clip = ClipId::ROOT;
             sibling.instance_start = 1;
             list.batches.push(sibling);
-            list.rect_instances
-                .push(acacia_ui_paint::UiRectInstance::solid(
-                    [44.0, 16.0],
-                    [12.0, 12.0],
-                    [0.0, 1.0, 0.0, 1.0],
-                ));
+            list.rect_instances.push(acacia_ui_paint::UiRectInstance::solid(
+                [44.0, 16.0],
+                [12.0, 12.0],
+                [0.0, 1.0, 0.0, 1.0],
+            ));
             let pixels = render(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm);
             assert_pixel(&pixels, [17, 17], [0, 0, 0, 255], 1);
             assert_pixel(&pixels, [28, 28], [255, 0, 0, 255], 1);
@@ -229,10 +222,7 @@ fn production_ui_shaders_draw_and_composite_nested_layers() {
 
         let nested = render(
             &gpu,
-            scene(&[
-                vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))],
-                Vec::new(),
-            ]),
+            scene(&[vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))], Vec::new()]),
             format,
         );
         let red = if format.is_srgb() { 188 } else { 128 };
@@ -284,17 +274,13 @@ fn production_ui_filters_clamp_each_operation_and_preserve_blur_order() {
         ],
     ] {
         let mut list = scene(&[ops]);
-        list.rect_instances[0] = acacia_ui_paint::UiRectInstance::solid(
-            [16.0, 16.0],
+        list.rect_instances[0] =
+            acacia_ui_paint::UiRectInstance::solid([16.0, 16.0], [12.0, 24.0], [1.0, 0.0, 0.0, 1.0]);
+        list.rect_instances.push(acacia_ui_paint::UiRectInstance::solid(
+            [28.0, 16.0],
             [12.0, 24.0],
-            [1.0, 0.0, 0.0, 1.0],
-        );
-        list.rect_instances
-            .push(acacia_ui_paint::UiRectInstance::solid(
-                [28.0, 16.0],
-                [12.0, 24.0],
-                [0.0, 0.0, 1.0, 1.0],
-            ));
+            [0.0, 0.0, 1.0, 1.0],
+        ));
         list.batches[0].instance_count = 2;
         values.push(ui_pixels::pixel(&render(&gpu, list, format), [27, 28]));
     }
@@ -356,10 +342,7 @@ fn production_ui_oversized_bounds_keep_effects_and_shaped_clips() {
             depth_attachment: true,
         },
     ] {
-        let mut list = scene(&[
-            Vec::new(),
-            vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))],
-        ]);
+        let mut list = scene(&[Vec::new(), vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))]]);
         let layers: Vec<_> = list.layers.resolve_order().collect();
         for layer in layers.iter().copied() {
             list.layers.grow(layer, [0.0, 0.0, 3.0e38, 3.0e38]);

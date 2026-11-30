@@ -19,9 +19,7 @@ fn a_body_is_an_output_cleanup_a_tool_line_and_a_check() {
     assert_eq!(body.unset, ["A", "B"]);
     assert_eq!(
         body.command,
-        [
-            "cargo", "test", "-p", "fixture", "--", "--exact", "a b", "", "ab cd"
-        ]
+        ["cargo", "test", "-p", "fixture", "--", "--exact", "a b", "", "ab cd"]
     );
 
     for check in [
@@ -43,14 +41,7 @@ fn a_body_is_an_output_cleanup_a_tool_line_and_a_check() {
     );
     assert_eq!(
         command(&["cargo run -p acacia-dev-check -- feature-check"]),
-        [
-            "cargo",
-            "run",
-            "-p",
-            "acacia-dev-check",
-            "--",
-            "feature-check"
-        ]
+        ["cargo", "run", "-p", "acacia-dev-check", "--", "feature-check"]
     );
 }
 
@@ -60,15 +51,9 @@ fn a_body_rejects_what_it_cannot_model() {
         (vec![], "one to three lines"),
         (vec!["a", "b", "c", "d"], "one to three lines"),
         (vec!["cargo build", "cargo test"], "one tool line"),
+        (vec!["rm -f x", "cargo build", "cargo test"], "one tool line"),
         (
-            vec!["rm -f x", "cargo build", "cargo test"],
-            "one tool line",
-        ),
-        (
-            vec![
-                "cargo build",
-                "cargo run --quiet -p acacia-dev-formal -- kani",
-            ],
+            vec!["cargo build", "cargo run --quiet -p acacia-dev-formal -- kani"],
             "one tool line",
         ),
         (vec!["-cargo test"], "may not ignore its failure"),
@@ -95,9 +80,7 @@ fn a_body_rejects_what_it_cannot_model() {
 #[test]
 fn locked_wrappers_keep_the_payload_and_check_lines() {
     assert_eq!(
-        command(&[
-            "cargo run -p acacia-dev-check --locked -- feature-check cargo hack check --locked -p fixture"
-        ]),
+        command(&["cargo run -p acacia-dev-check --locked -- feature-check cargo hack check --locked -p fixture"]),
         ["cargo", "hack", "check", "--locked", "-p", "fixture"]
     );
     assert_eq!(

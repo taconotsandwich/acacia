@@ -23,15 +23,11 @@ fn render_pipeline_settings_round_trip() {
         Some(RenderPipelineSettings::ASSET_TYPE)
     );
     assert_eq!(
-        serialized
-            .get("default_camera3d_renderer")
-            .and_then(Value::as_str),
+        serialized.get("default_camera3d_renderer").and_then(Value::as_str),
         Some("renderer-3d")
     );
     assert_eq!(
-        serialized
-            .get("default_camera2d_renderer")
-            .and_then(Value::as_str),
+        serialized.get("default_camera2d_renderer").and_then(Value::as_str),
         Some("renderer-2d")
     );
 }
@@ -43,10 +39,7 @@ fn render_pipeline_settings_reject_malformed_present_fields() {
     assert!(RenderPipelineSettings::from_value_table(&wrong_renderer_type).is_err());
 
     let mut wrong_asset_type = Table::new();
-    wrong_asset_type.insert(
-        "type".to_string(),
-        Value::String("OtherSettings".to_string()),
-    );
+    wrong_asset_type.insert("type".to_string(), Value::String("OtherSettings".to_string()));
     assert!(RenderPipelineSettings::from_value_table(&wrong_asset_type).is_err());
 }
 
@@ -65,41 +58,17 @@ sample_count = 4
     .unwrap();
     let settings = RenderPipelineSettings::from_value_table(&table).unwrap();
     assert_eq!(settings.render_target.render_scale, Some(0.5));
-    assert_eq!(
-        settings.render_target.hdr_format.as_deref(),
-        Some("rgba32_float")
-    );
-    assert_eq!(
-        settings.render_target.ldr_format.as_deref(),
-        Some("bgra8_unorm")
-    );
-    assert_eq!(
-        settings.render_target.depth_format.as_deref(),
-        Some("depth24_plus")
-    );
+    assert_eq!(settings.render_target.hdr_format.as_deref(), Some("rgba32_float"));
+    assert_eq!(settings.render_target.ldr_format.as_deref(), Some("bgra8_unorm"));
+    assert_eq!(settings.render_target.depth_format.as_deref(), Some("depth24_plus"));
     assert_eq!(settings.render_target.sample_count, Some(4));
 
     let serialized = settings.to_value_table().unwrap();
-    assert_eq!(
-        serialized.get("render_scale").and_then(Value::as_float),
-        Some(0.5)
-    );
-    assert_eq!(
-        serialized.get("hdr_format").and_then(Value::as_integer),
-        Some(1)
-    );
-    assert_eq!(
-        serialized.get("ldr_format").and_then(Value::as_integer),
-        Some(3)
-    );
-    assert_eq!(
-        serialized.get("depth_format").and_then(Value::as_integer),
-        Some(1)
-    );
-    assert_eq!(
-        serialized.get("sample_count").and_then(Value::as_integer),
-        Some(4)
-    );
+    assert_eq!(serialized.get("render_scale").and_then(Value::as_float), Some(0.5));
+    assert_eq!(serialized.get("hdr_format").and_then(Value::as_integer), Some(1));
+    assert_eq!(serialized.get("ldr_format").and_then(Value::as_integer), Some(3));
+    assert_eq!(serialized.get("depth_format").and_then(Value::as_integer), Some(1));
+    assert_eq!(serialized.get("sample_count").and_then(Value::as_integer), Some(4));
     assert!(!serialized.contains_key("render_target"));
 
     let round_tripped = RenderPipelineSettings::from_value_table(&serialized).unwrap();
@@ -167,13 +136,9 @@ fn camera3d_exposure_mode_defaults_to_fixed_unless_the_project_sets_one() {
     assert_eq!(unset.default_camera3d_exposure_mode, ExposureMode::Fixed);
 
     let table: Table =
-        toml::from_str("type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_exposure_mode = 1")
-            .unwrap();
+        toml::from_str("type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_exposure_mode = 1").unwrap();
     let settings = RenderPipelineSettings::from_value_table(&table).unwrap();
-    assert_eq!(
-        settings.default_camera3d_exposure_mode,
-        ExposureMode::Automatic
-    );
+    assert_eq!(settings.default_camera3d_exposure_mode, ExposureMode::Automatic);
     let serialized = settings.to_value_table().unwrap();
     assert_eq!(
         serialized
@@ -181,10 +146,7 @@ fn camera3d_exposure_mode_defaults_to_fixed_unless_the_project_sets_one() {
             .and_then(Value::as_integer),
         Some(1)
     );
-    assert_eq!(
-        RenderPipelineSettings::from_value_table(&serialized).unwrap(),
-        settings
-    );
+    assert_eq!(RenderPipelineSettings::from_value_table(&serialized).unwrap(), settings);
 
     let physical: Table = toml::from_str("default_camera3d_exposure_mode = 2").unwrap();
     assert_eq!(
@@ -220,12 +182,6 @@ fn render_pipeline_settings_schema_offers_every_exposure_mode() {
     assert_eq!(field.field_type, SettingsFieldType::Enum);
     assert_eq!(
         field.variants.as_deref(),
-        Some(
-            &[
-                "Fixed".to_string(),
-                "Automatic".to_string(),
-                "Physical".to_string()
-            ][..]
-        )
+        Some(&["Fixed".to_string(), "Automatic".to_string(), "Physical".to_string()][..])
     );
 }

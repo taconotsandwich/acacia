@@ -10,13 +10,11 @@ use std::{
 };
 
 use acacia_acceptance::{
-    AcceptanceEnvironment, AcceptanceWorld, AutomationMode, ClockControl, ExecutionPartition,
-    ExecutionTarget, FeatureCorpusSnapshot, GherkinScenarioId, OracleClass, OracleIndependence,
-    PlatformTarget, RandomnessControl, RequirementCriticality, RequirementId, ScenarioAdapter,
-    ScenarioCapability, ScenarioMetadata, ScenarioReviewStatus, checked_in_scenario_catalog,
-    default_features_path, default_local_fixtures_path, default_shared_samples_path, load_features,
-    resolve_scenario_fixtures, review_feature_corpus, validate_feature_metadata,
-    validate_feature_suite,
+    AcceptanceEnvironment, AcceptanceWorld, AutomationMode, ClockControl, ExecutionPartition, ExecutionTarget,
+    FeatureCorpusSnapshot, GherkinScenarioId, OracleClass, OracleIndependence, PlatformTarget, RandomnessControl,
+    RequirementCriticality, RequirementId, ScenarioAdapter, ScenarioCapability, ScenarioMetadata, ScenarioReviewStatus,
+    checked_in_scenario_catalog, default_features_path, default_local_fixtures_path, default_shared_samples_path,
+    load_features, resolve_scenario_fixtures, review_feature_corpus, validate_feature_metadata, validate_feature_suite,
 };
 use cucumber::{World, feature::Ext as _};
 
@@ -24,8 +22,7 @@ static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 #[test]
 fn checked_in_features_satisfy_closed_schema_and_exact_step_matches() {
-    let features =
-        load_features(default_features_path()).expect("checked-in Gherkin features must parse");
+    let features = load_features(default_features_path()).expect("checked-in Gherkin features must parse");
     let metadata = validate_feature_suite(&features, &AcceptanceWorld::collection())
         .expect("checked-in Gherkin features must satisfy the acceptance contract");
     assert!(
@@ -54,9 +51,7 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
         .metadata()
         .iter()
         .map(|scenario| match scenario.platform_target {
-            Some(platform_target) => {
-                ExecutionTarget::for_platform(scenario.automation, platform_target)
-            }
+            Some(platform_target) => ExecutionTarget::for_platform(scenario.automation, platform_target),
             None => ExecutionTarget::new(scenario.automation, scenario.environment),
         })
         .collect::<BTreeSet<_>>();
@@ -71,10 +66,8 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
         checked_in_scenario_catalog()
             .entries()
             .iter()
-            .all(
-                |entry| entry.review_status() == ScenarioReviewStatus::Approved
-                    && entry.reviewed_source_digest().is_some()
-            )
+            .all(|entry| entry.review_status() == ScenarioReviewStatus::Approved
+                && entry.reviewed_source_digest().is_some())
     );
     let fixtures = resolve_scenario_fixtures(
         &reviewed,
@@ -85,10 +78,7 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
     assert_eq!(fixtures.len(), 39);
     assert_eq!(fixtures["runtime-play-reset-001"].name, "falling_body");
     assert_eq!(fixtures["runtime-play-lifecycle-001"].name, "sample-core");
-    assert_eq!(
-        fixtures["import-supported-gltf-001"].name,
-        "c9_import_workflows"
-    );
+    assert_eq!(fixtures["import-supported-gltf-001"].name, "c9_import_workflows");
     assert!(
         fixtures["import-supported-gltf-001"]
             .files
@@ -119,17 +109,13 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
         fixtures["managed-sdk-provision-001"]
             .files
             .iter()
-            .any(|file| {
-                file.relative_path
-                    == "managed-project/assets/scripts/csharp/ManagedSdkFixture.csproj"
-            })
+            .any(|file| { file.relative_path == "managed-project/assets/scripts/csharp/ManagedSdkFixture.csproj" })
     );
     assert!(
         fixtures["managed-sdk-provision-001"]
             .files
             .iter()
-            .any(|file| file.relative_path
-                == "managed-project/assets/scripts/csharp/FixtureEntry.cs")
+            .any(|file| file.relative_path == "managed-project/assets/scripts/csharp/FixtureEntry.cs")
     );
     for target in targets {
         let partition = ExecutionPartition::from_reviewed(&reviewed, target).unwrap();
@@ -153,8 +139,7 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
 
 #[test]
 fn scenario_catalog_and_feature_inventory_match() {
-    let features =
-        load_features(default_features_path()).expect("checked-in Gherkin features must parse");
+    let features = load_features(default_features_path()).expect("checked-in Gherkin features must parse");
     let metadata = validate_feature_metadata(&features)
         .expect("checked-in Gherkin metadata must satisfy the closed scenario catalog");
     let catalog = checked_in_scenario_catalog();
@@ -175,10 +160,7 @@ fn scenario_catalog_and_feature_inventory_match() {
         .collect::<BTreeSet<_>>();
     let expected = [
         ("runtime-play-smoke-001", "runtime.play-mode.snapshot"),
-        (
-            "runtime-play-reset-001",
-            "runtime.play-mode.authored-state-reset",
-        ),
+        ("runtime-play-reset-001", "runtime.play-mode.authored-state-reset"),
         ("runtime-play-lifecycle-001", "runtime.play-mode.lifecycle"),
         (
             "runtime-physics-frame-partition-001",
@@ -188,10 +170,7 @@ fn scenario_catalog_and_feature_inventory_match() {
             "runtime-physics-zero-gravity-001",
             "runtime.physics.zero-gravity-invariant",
         ),
-        (
-            "asset-sync-async-parity-001",
-            "runtime.assets.sync-async-parity",
-        ),
+        ("asset-sync-async-parity-001", "runtime.assets.sync-async-parity"),
         (
             "asset-reload-loader-selection-001",
             "runtime.assets.reload-loader-selection",
@@ -236,106 +215,52 @@ fn scenario_catalog_and_feature_inventory_match() {
             "runtime-navigation-sub-unit-costs-001",
             "runtime.navigation.sub-unit-area-costs",
         ),
-        (
-            "runtime-input-frame-routing-001",
-            "runtime.input.frame-routing",
-        ),
+        ("runtime-input-frame-routing-001", "runtime.input.frame-routing"),
         (
             "runtime-input-malformed-rollback-001",
             "runtime.input.malformed-rollback",
         ),
-        (
-            "runtime-ui-semantic-hit-testing-001",
-            "runtime.ui.semantic-hit-testing",
-        ),
+        ("runtime-ui-semantic-hit-testing-001", "runtime.ui.semantic-hit-testing"),
         ("editor-authoring-action-001", "editor.authoring.actions"),
         ("editor-history-undo-redo-001", "editor.history.undo-redo"),
         ("editor-save-reopen-001", "editor.session.save-reopen"),
         ("editor-ndjson-parity-001", "editor.session.ndjson-parity"),
-        (
-            "editor-malformed-route-rollback-001",
-            "editor.route.malformed-rollback",
-        ),
-        (
-            "editor-hierarchy-multiple-roots-001",
-            "editor.hierarchy.multiple-roots",
-        ),
+        ("editor-malformed-route-rollback-001", "editor.route.malformed-rollback"),
+        ("editor-hierarchy-multiple-roots-001", "editor.hierarchy.multiple-roots"),
         (
             "editor-hierarchy-invalid-dimension-001",
             "editor.hierarchy.invalid-dimension",
         ),
         ("import-supported-gltf-001", "editor.import.supported-gltf"),
         ("import-rejected-input-001", "editor.import.rejection"),
-        (
-            "import-settings-reimport-001",
-            "editor.import.settings-reimport",
-        ),
+        ("import-settings-reimport-001", "editor.import.settings-reimport"),
         ("import-noop-reimport-001", "editor.import.noop-reimport"),
         ("managed-abi-marker-001", "managed.runtime.abi-marker"),
         ("managed-lifecycle-001", "managed.runtime.lifecycle"),
-        (
-            "managed-field-boundary-001",
-            "managed.runtime.field-boundary",
-        ),
+        ("managed-field-boundary-001", "managed.runtime.field-boundary"),
         ("managed-sdk-project-pin-001", "managed.sdk.project-pin"),
-        (
-            "managed-sdk-provision-001",
-            "managed.sdk.acacia-owned-provisioning",
-        ),
-        (
-            "managed-sdk-rejection-001",
-            "managed.sdk.untrusted-archive-rejection",
-        ),
-        (
-            "managed-sdk-rust-inert-001",
-            "managed.sdk.rust-project-inert",
-        ),
+        ("managed-sdk-provision-001", "managed.sdk.acacia-owned-provisioning"),
+        ("managed-sdk-rejection-001", "managed.sdk.untrusted-archive-rejection"),
+        ("managed-sdk-rust-inert-001", "managed.sdk.rust-project-inert"),
         ("gpu-quadrant-readback-001", "render.gpu.quadrant-readback"),
         ("gpu-resize-integrity-001", "render.gpu.resize-integrity"),
-        (
-            "build-invalid-request-001",
-            "build.request.invalid-rollback",
-        ),
-        (
-            "build-host-invalid-request-001",
-            "build.host.invalid-rollback",
-        ),
+        ("build-invalid-request-001", "build.request.invalid-rollback"),
+        ("build-host-invalid-request-001", "build.host.invalid-rollback"),
         ("build-android-staging-001", "build.android.staging"),
         ("build-web-export-001", "build.web.export"),
         ("build-nostd-desktop-001", "build.nostd.desktop-packaging"),
         ("build-nostd-bare-001", "build.nostd.bare-packaging"),
-        (
-            "package-diamond-resolution-001",
-            "packages.resolution.diamond",
-        ),
+        ("package-diamond-resolution-001", "packages.resolution.diamond"),
         ("package-cycle-rejection-001", "packages.resolution.cycle"),
         ("rust-facade-core-001", "rust.facade.core-only"),
         ("rust-facade-default-001", "rust.facade.default-selection"),
-        (
-            "rust-facade-dimension-001",
-            "rust.facade.dimension-isolation",
-        ),
-        (
-            "rust-facade-prerequisites-001",
-            "rust.facade.package-prerequisites",
-        ),
+        ("rust-facade-dimension-001", "rust.facade.dimension-isolation"),
+        ("rust-facade-prerequisites-001", "rust.facade.package-prerequisites"),
         ("rust-facade-surface-001", "rust.facade.complete-surface"),
-        (
-            "rust-facade-dual-dimension-001",
-            "rust.facade.dual-dimension-runtime",
-        ),
-        (
-            "platform-windows-runtime-launch-001",
-            "runtime.platform.windows-launch",
-        ),
-        (
-            "platform-ios-runtime-launch-001",
-            "runtime.platform.ios-launch",
-        ),
-        (
-            "platform-android-runtime-launch-001",
-            "runtime.platform.android-launch",
-        ),
+        ("rust-facade-dual-dimension-001", "rust.facade.dual-dimension-runtime"),
+        ("platform-windows-runtime-launch-001", "runtime.platform.windows-launch"),
+        ("platform-ios-runtime-launch-001", "runtime.platform.ios-launch"),
+        ("platform-android-runtime-launch-001", "runtime.platform.android-launch"),
     ]
     .map(|(scenario, requirement)| {
         (
@@ -430,10 +355,7 @@ fn checked_in_metadata_matches_the_exact_closed_schema_lock() {
 
 #[test]
 fn closed_schema_lock_binds_outline_case_membership_labels_and_row_ordinals() {
-    let baseline = outline_metadata_record(
-        "",
-        "      | first-case  | low   |\n      | second-case | high  |\n",
-    );
+    let baseline = outline_metadata_record("", "      | first-case  | low   |\n      | second-case | high  |\n");
     let added = outline_metadata_record(
         "",
         "      | first-case  | low   |\n      | second-case | high  |\n      \
@@ -444,10 +366,7 @@ fn closed_schema_lock_binds_outline_case_membership_labels_and_row_ordinals() {
         "",
         "      | relabelled-case | low  |\n      | second-case     | high |\n",
     );
-    let reordered = outline_metadata_record(
-        "",
-        "      | second-case | high |\n      | first-case  | low  |\n",
-    );
+    let reordered = outline_metadata_record("", "      | second-case | high |\n      | first-case  | low  |\n");
     let separated = outline_metadata_record(
         "",
         "      | first-case  | low   |\n      # comment between rows\n\n      \
@@ -471,10 +390,7 @@ fn closed_schema_lock_binds_outline_case_membership_labels_and_row_ordinals() {
 #[test]
 fn immutable_feature_snapshot_preserves_same_metadata_same_line_step_mutation_boundary() {
     let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let directory = std::env::temp_dir().join(format!(
-        "acacia-feature-identity-{}-{sequence}",
-        std::process::id()
-    ));
+    let directory = std::env::temp_dir().join(format!("acacia-feature-identity-{}-{sequence}", std::process::id()));
     fs::create_dir(&directory).unwrap();
     let path = directory.join("identity.feature");
     let original = "Feature: Identity\n\n  @scenario:runtime-play-smoke-001 \
@@ -488,11 +404,7 @@ fn immutable_feature_snapshot_preserves_same_metadata_same_line_step_mutation_bo
     let before = FeatureCorpusSnapshot::capture(&path).unwrap();
     let before_metadata = validate_feature_metadata(before.features()).unwrap();
 
-    fs::write(
-        &path,
-        original.replace("the original body", "the mutated body"),
-    )
-    .unwrap();
+    fs::write(&path, original.replace("the original body", "the mutated body")).unwrap();
     let after = FeatureCorpusSnapshot::capture(&path).unwrap();
     let after_metadata = validate_feature_metadata(after.features()).unwrap();
     assert_eq!(
@@ -504,14 +416,8 @@ fn immutable_feature_snapshot_preserves_same_metadata_same_line_step_mutation_bo
         after.digest(),
         "step-body mutation must change the immutable corpus identity"
     );
-    assert_eq!(
-        before.features()[0].scenarios[0].steps[2].value,
-        "the original body"
-    );
-    assert_eq!(
-        after.features()[0].scenarios[0].steps[2].value,
-        "the mutated body"
-    );
+    assert_eq!(before.features()[0].scenarios[0].steps[2].value, "the original body");
+    assert_eq!(after.features()[0].scenarios[0].steps[2].value, "the mutated body");
 
     fs::remove_file(path).unwrap();
     fs::remove_dir(directory).unwrap();
@@ -538,10 +444,7 @@ fn feature_corpus_digest_is_independent_of_checkout_location() {
     let first_snapshot = FeatureCorpusSnapshot::capture(&first).unwrap();
     let second_snapshot = FeatureCorpusSnapshot::capture(&second).unwrap();
 
-    assert_ne!(
-        first_snapshot.features()[0].path,
-        second_snapshot.features()[0].path
-    );
+    assert_ne!(first_snapshot.features()[0].path, second_snapshot.features()[0].path);
     assert_eq!(first_snapshot.digest(), second_snapshot.digest());
     fs::remove_dir_all(first).unwrap();
     fs::remove_dir_all(second).unwrap();

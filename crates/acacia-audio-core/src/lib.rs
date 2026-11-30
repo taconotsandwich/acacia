@@ -25,14 +25,10 @@ static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-pub use channels::{
-    AmbisonicFormat, ChannelMixMatrix, MAX_AUDIO_CHANNELS, PreparedMixMatrix, Speaker,
-    SpeakerLayout,
-};
+pub use channels::{AmbisonicFormat, ChannelMixMatrix, MAX_AUDIO_CHANNELS, PreparedMixMatrix, Speaker, SpeakerLayout};
 pub use clip::generated::WaveformInternal;
 pub use clip::{
-    AudioClip, AudioClipData, AudioClipLoadType, AudioClipMetadata, AudioCodec, AudioCue,
-    AudioSampleLoop, Waveform,
+    AudioClip, AudioClipData, AudioClipLoadType, AudioClipMetadata, AudioCodec, AudioCue, AudioSampleLoop, Waveform,
 };
 pub use concurrency::ConcurrencyOptions;
 pub use error::{AudioError, AudioInputPermission, GraphError};

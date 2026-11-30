@@ -12,10 +12,7 @@ fn missing_world_document_loads_an_empty_preview_then_stays_idle() {
         sync_authoring_viewport_preview(&session, &mut renderer, &mut active_key),
         Ok(true)
     );
-    assert_eq!(
-        active_key,
-        Some(ViewportPreviewKey::Empty { context: "world" })
-    );
+    assert_eq!(active_key, Some(ViewportPreviewKey::Empty { context: "world" }));
     assert_eq!(
         sync_authoring_viewport_preview(&session, &mut renderer, &mut active_key),
         Ok(false)

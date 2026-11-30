@@ -8,12 +8,10 @@ use acacia_gpu::{GpuDevice, TextureStore, TextureUsages};
 use acacia_material::{Material, MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{
-    CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings,
-    ScreenSize,
+    CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings, ScreenSize,
 };
 use acacia_render2d::{
-    Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, Rect2, RenderPlugin2D, Sprite,
-    SpritePlugin, SpriteRenderer,
+    Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, Rect2, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer,
 };
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
@@ -90,40 +88,19 @@ pub(super) fn composed_mixed_app(
     sample_count: u32,
 ) -> (App, FrameTarget, Entity) {
     #[cfg(feature = "acacia-lighting2d")]
-    let light2d = lit.then_some((
-        "acacia-light2d",
-        acacia_light2d::shader_registry::VARIANT_SETS,
-    ));
+    let light2d = lit.then_some(("acacia-light2d", acacia_light2d::shader_registry::VARIANT_SETS));
     #[cfg(not(feature = "acacia-lighting2d"))]
     let light2d: Option<(&str, &[ShaderVariantSet])> = {
         assert!(!lit, "lit mixed-camera scenes require acacia-lighting2d");
         None
     };
     let registries = [
-        (
-            "acacia-material",
-            acacia_material::shader_registry::SHADER_VARIANT_SETS,
-        ),
-        (
-            "acacia-light3d",
-            acacia_light3d::shader_registry::VARIANT_SETS,
-        ),
-        (
-            "acacia-render3d",
-            acacia_render3d::shader_registry::VARIANT_SETS,
-        ),
-        (
-            "acacia-render",
-            acacia_render::shader_registry::VARIANT_SETS,
-        ),
-        (
-            "acacia-post",
-            acacia_post::shader_registry::SHARED_VARIANT_SETS,
-        ),
-        (
-            "acacia-post/post3d",
-            acacia_post::shader_registry::POST3D_VARIANT_SETS,
-        ),
+        ("acacia-material", acacia_material::shader_registry::SHADER_VARIANT_SETS),
+        ("acacia-light3d", acacia_light3d::shader_registry::VARIANT_SETS),
+        ("acacia-render3d", acacia_render3d::shader_registry::VARIANT_SETS),
+        ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
+        ("acacia-post", acacia_post::shader_registry::SHARED_VARIANT_SETS),
+        ("acacia-post/post3d", acacia_post::shader_registry::POST3D_VARIANT_SETS),
         ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
     ]
     .into_iter()
@@ -171,8 +148,7 @@ pub(super) fn composed_mixed_app(
     if camera2d_jobs {
         app.add_plugin(InterleavedCamera2DPlugin);
     }
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
         .with_debug_readback()
         .with_usage(TextureUsages::COPY_DST)
@@ -187,8 +163,7 @@ pub(super) fn composed_mixed_app(
             ..Default::default()
         },
     );
-    app.world
-        .add_component(camera3d, GlobalTransform3D::default());
+    app.world.add_component(camera3d, GlobalTransform3D::default());
     (app, target, camera3d)
 }
 
@@ -203,8 +178,7 @@ fn spawn_white_sprite(app: &mut App, gpu: &GpuDevice) -> Entity {
     ));
     let entity = app.world.spawn();
     app.world.add_component(entity, SpriteRenderer::new(sprite));
-    app.world
-        .add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, GlobalTransform2D::default());
     entity
 }
 
@@ -234,16 +208,11 @@ pub(super) fn pixel(pixels: &[u8], x: u32) -> [u8; 4] {
 
 /// For each case, draw a Camera2D of priority 1 over the Camera3D, then check
 /// the pixels left and right of the middle.
-fn check_camera2d_cases(
-    gpu: &GpuDevice,
-    lit: bool,
-    cases: &[(CameraClearMode, [f32; 4], f32, Pixel, Pixel)],
-) {
+fn check_camera2d_cases(gpu: &GpuDevice, lit: bool, cases: &[(CameraClearMode, [f32; 4], f32, Pixel, Pixel)]) {
     let (mut app, target) = mixed_app(gpu, lit);
     let camera2d = app.world.spawn();
     app.world.add_component(camera2d, Camera2D::default());
-    app.world
-        .add_component(camera2d, GlobalTransform2D::default());
+    app.world.add_component(camera2d, GlobalTransform2D::default());
     for &(mode, viewport, x, left, right) in cases {
         *app.world.get_component_mut::<Camera2D>(camera2d).unwrap() = Camera2D {
             priority: 1,
@@ -278,13 +247,7 @@ fn a_camera2d_draws_over_or_clears_the_camera3d_it_follows() {
         false,
         &[
             // Sees world x in [0, 64]: the tile covers the left half.
-            (
-                CameraClearMode::DontClear,
-                FULL,
-                32.0,
-                WHITE,
-                Pixel::Reddish,
-            ),
+            (CameraClearMode::DontClear, FULL, 32.0, WHITE, Pixel::Reddish),
             (CameraClearMode::SolidColor, FULL, 32.0, WHITE, TEAL_PIXEL),
             // Not the first camera on the window, so it clears only its own
             // viewport.
@@ -314,21 +277,9 @@ fn a_lit_camera2d_draws_over_or_clears_the_camera3d_it_follows() {
         &[
             // Sees world x in [0, 64]: the sprite covers the left half.
             (CameraClearMode::DontClear, FULL, 32.0, WHITE, red),
-            (
-                CameraClearMode::DontClear,
-                [0.5, 0.0, 0.5, 1.0],
-                64.0,
-                red,
-                red,
-            ),
+            (CameraClearMode::DontClear, [0.5, 0.0, 0.5, 1.0], 64.0, red, red),
             (CameraClearMode::SolidColor, FULL, 32.0, WHITE, TEAL_PIXEL),
-            (
-                CameraClearMode::SolidColor,
-                [0.5, 0.0, 0.5, 1.0],
-                64.0,
-                red,
-                TEAL_PIXEL,
-            ),
+            (CameraClearMode::SolidColor, [0.5, 0.0, 0.5, 1.0], 64.0, red, TEAL_PIXEL),
         ],
     );
 }
@@ -391,19 +342,15 @@ pub(super) fn world_space_app(
     box_material: impl Material,
     extra: Extra,
 ) -> (App, FrameTarget, Entity, Entity) {
-    let (mut app, target, camera3d) =
-        composed_mixed_app(gpu, false, extra.registries, true, sample_count);
+    let (mut app, target, camera3d) = composed_mixed_app(gpu, false, extra.registries, true, sample_count);
     app.world.register_component::<RenderLayers>("RenderLayers");
     let sprite = spawn_white_sprite(&mut app, gpu);
     app.world.add_component(sprite, RenderLayers(0b10));
     look_at_z0_from_z111(&mut app, camera3d);
     let material = MaterialId(AssetId::new());
-    app.world
-        .resource_mut::<MaterialStore>()
-        .insert(material, box_material);
+    app.world.resource_mut::<MaterialStore>().insert(material, box_material);
     app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world
-        .register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     let blue_box = app.world.spawn();
     app.world.add_component(
         blue_box,
@@ -442,18 +389,13 @@ fn unlit_blue() -> UnlitMaterial {
 /// Put `camera3d` at z = 111 with a 60 degree view, which spans world
 /// [-64, 64] at z = 0, two world units to a pixel.
 pub(super) fn look_at_z0_from_z111(app: &mut App, camera3d: Entity) {
-    app.world
-        .get_component_mut::<Camera3D>(camera3d)
-        .unwrap()
-        .projection = Projection::Perspective {
+    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().projection = Projection::Perspective {
         fov_y: FRAC_PI_3,
         aspect: 1.0,
         near: 0.1,
         far: 1000.0,
     };
-    *app.world
-        .get_component_mut::<GlobalTransform3D>(camera3d)
-        .unwrap() = GlobalTransform3D {
+    *app.world.get_component_mut::<GlobalTransform3D>(camera3d).unwrap() = GlobalTransform3D {
         position: Vec3::new(0.0, 0.0, 111.0),
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
@@ -482,19 +424,13 @@ fn a_camera3d_draws_the_sprites_it_sees_in_world_space_behind_nearer_meshes() {
         "a Camera3D seeing layer 1",
         [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite],
     );
-    app.world
-        .get_component_mut::<Camera3D>(camera3d)
-        .unwrap()
-        .culling_mask = 0b01;
+    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().culling_mask = 0b01;
     check(
         &mut app,
         "a Camera3D not seeing layer 1",
         [Pixel::Reddish, Pixel::Bluish, Pixel::Reddish],
     );
-    app.world
-        .get_component_mut::<Camera3D>(camera3d)
-        .unwrap()
-        .culling_mask = u32::MAX;
+    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().culling_mask = u32::MAX;
     // A Camera2D looking at nothing changes neither what the Camera3D draws
     // nor, since it does not clear, the image.
     let camera2d = app.world.spawn();
@@ -533,17 +469,11 @@ fn a_camera3d_tone_maps_its_sprites_as_it_tone_maps_meshes_of_their_colour() {
         ..Default::default()
     };
     let (mut app, target, _, sprite) = world_space_app(&gpu, 1, box_material, NO_EXTRA);
-    app.world
-        .get_component_mut::<SpriteRenderer>(sprite)
-        .unwrap()
-        .color = [grey, grey, grey, 1.0];
+    app.world.get_component_mut::<SpriteRenderer>(sprite).unwrap().color = [grey, grey, grey, 1.0];
     let pixels = render(&mut app, &target, &gpu);
     let (on_box, on_sprite) = (pixel(&pixels, 24), pixel(&pixels, 40));
     assert!(
-        on_box
-            .iter()
-            .zip(on_sprite)
-            .all(|(a, b)| a.abs_diff(b) <= 1),
+        on_box.iter().zip(on_sprite).all(|(a, b)| a.abs_diff(b) <= 1),
         "got {on_sprite:?} on the sprite, {on_box:?} on the box"
     );
 }
@@ -602,11 +532,7 @@ fn a_forward_camera3d_renders_the_same_under_4x_multisampling() {
     };
     // The forward path, unshadowed: no deferred features, nor the shadow
     // atlas. The box hides the sprite's left half in every sample.
-    let disabled = [
-        "acacia::gbuffer",
-        "acacia::deferred_lighting",
-        "acacia::shadow_csm",
-    ];
+    let disabled = ["acacia::gbuffer", "acacia::deferred_lighting", "acacia::shadow_csm"];
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite];
     check_same_under_4x(&gpu, &unlit_blue(), &disabled, NO_EXTRA, want);
 }

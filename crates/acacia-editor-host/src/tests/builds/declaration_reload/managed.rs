@@ -13,28 +13,20 @@ fn project(marker: &Path) -> tempfile::TempDir {
     let scripts = project.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts).unwrap();
     let editor = crate::managed_editor::fixture::managed_editor_dir().join("Acacia.Editor.dll");
-    let editor = editor
-        .to_str()
-        .unwrap()
-        .replace('&', "&amp;")
-        .replace('<', "&lt;");
+    let editor = editor.to_str().unwrap().replace('&', "&amp;").replace('<', "&lt;");
     std::fs::write(scripts.join("Reload.csproj"), format!(
         "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>\
          <ItemGroup><Reference Include=\"Acacia.Editor\"><HintPath>{editor}</HintPath></Reference></ItemGroup></Project>",
     )).unwrap();
-    std::fs::write(
-        scripts.join("ReloadPlugin.cs"),
-        source(marker, "first", "First"),
-    )
-    .unwrap();
+    std::fs::write(scripts.join("ReloadPlugin.cs"), source(marker, "first", "First")).unwrap();
     project
 }
 
 fn source(marker: &Path, id: &str, title: &str) -> String {
-    PLUGIN.replace("first", id).replace("First", title).replace(
-        "MARKER_PATH",
-        &serde_json::to_string(marker.to_str().unwrap()).unwrap(),
-    )
+    PLUGIN
+        .replace("first", id)
+        .replace("First", title)
+        .replace("MARKER_PATH", &serde_json::to_string(marker.to_str().unwrap()).unwrap())
 }
 
 fn assert_command(marker: &Path, id: &str, title: &str) {
@@ -45,19 +37,14 @@ fn assert_command(marker: &Path, id: &str, title: &str) {
 #[test]
 #[ignore = "rebuilds a real C# project through the editor service completion queue"]
 fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_restart() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let markers = tempfile::tempdir().unwrap();
     let marker = markers.path().join("invocation.txt");
     let project = project(&marker);
     let source_path = project.path().join("assets/scripts/csharp/ReloadPlugin.cs");
     let mut shell = BuildFixtureHost::new(project.path());
 
-    assert_eq!(
-        shell.rebuild(BuildFixture::Scripts),
-        EditorJobStatus::Succeeded
-    );
+    assert_eq!(shell.rebuild(BuildFixture::Scripts), EditorJobStatus::Succeeded);
     shell.assert_generation(Some(("first", "First")));
     assert_command(&marker, "first", "First");
     assert_eq!(
@@ -69,10 +56,7 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
         .unwrap();
 
     std::fs::write(&source_path, source(&marker, "second", "Second")).unwrap();
-    assert_eq!(
-        shell.rebuild(BuildFixture::Scripts),
-        EditorJobStatus::Succeeded
-    );
+    assert_eq!(shell.rebuild(BuildFixture::Scripts), EditorJobStatus::Succeeded);
     shell.assert_generation(Some(("second", "Second")));
     assert_command(&marker, "second", "Second");
     assert!(crate::managed_editor::execute_command("shell.reload.first").is_err());
@@ -85,10 +69,7 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
     let active = shell.declarations.borrow().clone();
 
     std::fs::write(&source_path, "this is not valid C#").unwrap();
-    assert_eq!(
-        shell.rebuild(BuildFixture::Scripts),
-        EditorJobStatus::Failed
-    );
+    assert_eq!(shell.rebuild(BuildFixture::Scripts), EditorJobStatus::Failed);
     assert_eq!(*shell.declarations.borrow(), active);
     shell.assert_generation(Some(("second", "Second")));
     assert_command(&marker, "second", "Second");
@@ -116,10 +97,7 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
         "[MenuItem(\"Managed/Show Managed Editor Info\")] private static void Duplicate() { }",
     );
     std::fs::write(&source_path, rejected).unwrap();
-    assert_eq!(
-        shell.rebuild(BuildFixture::Scripts),
-        EditorJobStatus::Succeeded
-    );
+    assert_eq!(shell.rebuild(BuildFixture::Scripts), EditorJobStatus::Succeeded);
     assert_eq!(*shell.declarations.borrow(), active);
     shell.assert_generation(Some(("second", "Second")));
     assert_command(&marker, "second", "Second");
@@ -127,10 +105,7 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
     assert_eq!(rejected_warning_count(&shell), before_rejection + 1);
 
     std::fs::write(&source_path, "").unwrap();
-    assert_eq!(
-        shell.rebuild(BuildFixture::Scripts),
-        EditorJobStatus::Succeeded
-    );
+    assert_eq!(shell.rebuild(BuildFixture::Scripts), EditorJobStatus::Succeeded);
     shell.assert_generation(None);
     assert!(crate::managed_editor::execute_command("shell.reload.second").is_err());
     assert!(shell.session.borrow().component_editors().is_empty());

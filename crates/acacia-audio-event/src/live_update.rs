@@ -43,16 +43,9 @@ pub struct AudioLiveResponse {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AudioLiveOutcome {
-    Snapshot {
-        snapshot: Box<AudioInspection>,
-    },
-    Applied {
-        result: AudioLiveEditResult,
-    },
-    Error {
-        code: AudioLiveErrorCode,
-        message: String,
-    },
+    Snapshot { snapshot: Box<AudioInspection> },
+    Applied { result: AudioLiveEditResult },
+    Error { code: AudioLiveErrorCode, message: String },
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -88,11 +81,7 @@ impl AudioLiveSession {
 
     /// The returned bytes contain one response, without a transport frame header.
     /// Malformed/oversized requests fail before applying any edit.
-    pub fn process(
-        &mut self,
-        bytes: &[u8],
-        context: &mut AudioLiveContext<'_>,
-    ) -> Result<Vec<u8>, AudioError> {
+    pub fn process(&mut self, bytes: &[u8], context: &mut AudioLiveContext<'_>) -> Result<Vec<u8>, AudioError> {
         if bytes.is_empty() || bytes.len() > MAX_AUDIO_LIVE_REQUEST_BYTES {
             return Err(invalid("live-update request exceeds its byte limit"));
         }
@@ -102,18 +91,9 @@ impl AudioLiveSession {
         encode_response(response)
     }
 
-    pub fn handle(
-        &mut self,
-        request: AudioLiveRequest,
-        context: &mut AudioLiveContext<'_>,
-    ) -> AudioLiveResponse {
+    pub fn handle(&mut self, request: AudioLiveRequest, context: &mut AudioLiveContext<'_>) -> AudioLiveResponse {
         if !same_token(self.token.as_bytes(), request.token.as_bytes()) {
-            return error(
-                request.id,
-                0,
-                AudioLiveErrorCode::Unauthorized,
-                "authentication failed",
-            );
+            return error(request.id, 0, AudioLiveErrorCode::Unauthorized, "authentication failed");
         }
         self.bind_runtime(context);
         let outcome = match request.command {
@@ -141,10 +121,7 @@ impl AudioLiveSession {
                 match edit.apply(context) {
                     Ok(result) => AudioLiveOutcome::Applied { result },
                     Err(error) => AudioLiveOutcome::Error {
-                        code: if matches!(
-                            error,
-                            AudioError::CommandQueueFull | AudioError::NoVoiceSlot
-                        ) {
+                        code: if matches!(error, AudioError::CommandQueueFull | AudioError::NoVoiceSlot) {
                             AudioLiveErrorCode::QueueFull
                         } else {
                             AudioLiveErrorCode::InvalidRequest
@@ -164,12 +141,7 @@ impl AudioLiveSession {
     fn bind_runtime(&mut self, context: &AudioLiveContext<'_>) {
         let clock = context.audio.clock_handle();
         let generation = context.audio.schedule_generation();
-        if self
-            .clock
-            .upgrade()
-            .is_none_or(|old| !Arc::ptr_eq(&old, &clock))
-            || generation != self.generation
-        {
+        if self.clock.upgrade().is_none_or(|old| !Arc::ptr_eq(&old, &clock)) || generation != self.generation {
             static NEXT: AtomicU64 = AtomicU64::new(1);
             self.runtime = NEXT
                 .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))

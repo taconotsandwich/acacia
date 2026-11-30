@@ -5,8 +5,8 @@ use acacia_api_desc::{FieldType, ReferenceContract, ReferenceImplementer};
 use crate::data_fields::{DataAssetManifest, DataTypeSchema, builtin_engine_data_schema};
 use crate::material_fields::is_material_type;
 use crate::state::{
-    InspectorField, asset_type_for_field, editor_kind_for_field, field_label,
-    format_component_value, reference_type_option_values,
+    InspectorField, asset_type_for_field, editor_kind_for_field, field_label, format_component_value,
+    reference_type_option_values,
 };
 
 use super::data_types::package_editor_of_data_type;
@@ -63,10 +63,7 @@ pub(super) fn data_inspector_fields(
 
     // Material, timeline, and engine animation-clip headers are owned by their
     // dedicated inspector sections; never double up on generic data rows.
-    if is_material_type(&type_header)
-        || is_timeline_type(&type_header)
-        || is_animation_clip_data_type(&type_header)
-    {
+    if is_material_type(&type_header) || is_timeline_type(&type_header) || is_animation_clip_data_type(&type_header) {
         return Vec::new();
     }
 
@@ -101,31 +98,20 @@ fn is_engine_data_type(type_header: &str) -> bool {
 /// parsed TOML table, for ANY `.acaciadata` file (material or data). Returns
 /// `None` if the file is not a `.acaciadata`, cannot be read/parsed, or carries
 /// no `type` header.
-pub fn read_data_document(
-    project_dir: &Path,
-    registry_path: &str,
-) -> Option<(String, acacia_binary::Table)> {
+pub fn read_data_document(project_dir: &Path, registry_path: &str) -> Option<(String, acacia_binary::Table)> {
     let source_path = source_path_from_registry_path(registry_path);
     if !source_path.ends_with(".acaciadata") {
         return None;
     }
-    let source_file = resolve_asset_source_file(project_dir, &source_path)
-        .ok()
-        .flatten()?;
+    let source_file = resolve_asset_source_file(project_dir, &source_path).ok().flatten()?;
     let text = std::fs::read_to_string(&source_file).ok()?;
     let table: acacia_binary::Table = toml::from_str(&text).ok()?;
-    let type_header = table
-        .get("type")
-        .and_then(acacia_binary::Value::as_str)?
-        .to_string();
+    let type_header = table.get("type").and_then(acacia_binary::Value::as_str)?.to_string();
     Some((type_header, table))
 }
 
 /// The rows of every harvested field, grouped under the data type's name.
-fn data_schema_inspector_fields(
-    schema: &DataTypeSchema,
-    table: &acacia_binary::Table,
-) -> Vec<InspectorField> {
+fn data_schema_inspector_fields(schema: &DataTypeSchema, table: &acacia_binary::Table) -> Vec<InspectorField> {
     let mut rows = Vec::new();
     for descriptor in &schema.fields {
         data_field_rows(
@@ -159,10 +145,7 @@ fn data_field_rows(
 ) {
     match ty {
         FieldType::Table { fields } => {
-            for field in fields
-                .iter()
-                .filter(|field| field.visibility.editor_visible)
-            {
+            for field in fields.iter().filter(|field| field.visibility.editor_visible) {
                 data_field_rows(
                     rows,
                     group,
@@ -186,24 +169,11 @@ fn data_field_rows(
                 if let FieldType::Table { .. } = element.as_ref() {
                     let mut element_foldout = foldout.to_vec();
                     element_foldout.push(format!("{label} [{index}]"));
-                    let mut row = data_row(
-                        group,
-                        &format!("[{index}]"),
-                        &element_path,
-                        &element_foldout,
-                    );
+                    let mut row = data_row(group, &format!("[{index}]"), &element_path, &element_foldout);
                     row.array_index = index as i32;
                     row.editable = true;
                     rows.push(row);
-                    data_field_rows(
-                        rows,
-                        group,
-                        label,
-                        &element_path,
-                        element,
-                        Some(item),
-                        &element_foldout,
-                    );
+                    data_field_rows(rows, group, label, &element_path, element, Some(item), &element_foldout);
                 } else {
                     let mut row = data_value_row(
                         group,
@@ -288,10 +258,7 @@ fn data_reference_row(
 
 /// The implementation a stored `[Reference]` table names with its `type` key,
 /// by its full name as the picker lists it.
-fn reference_display(
-    contract: &ReferenceContract,
-    stored: Option<&acacia_binary::Value>,
-) -> String {
+fn reference_display(contract: &ReferenceContract, stored: Option<&acacia_binary::Value>) -> String {
     let Some(stored) = stored else {
         return "None".to_string();
     };
@@ -309,13 +276,11 @@ fn reference_display(
 
 /// The implementation `name` means in a data asset's `type` key: its short
 /// name or its full canonical name.
-pub(super) fn implementer_named<'a>(
-    contract: &'a ReferenceContract,
-    name: &str,
-) -> Option<&'a ReferenceImplementer> {
-    contract.implementers.iter().find(|implementer| {
-        implementer.full_name == name || short_type_name(&implementer.full_name) == name
-    })
+pub(super) fn implementer_named<'a>(contract: &'a ReferenceContract, name: &str) -> Option<&'a ReferenceImplementer> {
+    contract
+        .implementers
+        .iter()
+        .find(|implementer| implementer.full_name == name || short_type_name(&implementer.full_name) == name)
 }
 
 /// The short name a data asset's `type` key names an implementation by: the
@@ -357,8 +322,7 @@ fn data_hint_field(type_header: &str, manifest_empty: bool) -> InspectorField {
 /// type is never harvested into the project's script manifest, so a build would
 /// not produce editable rows for it.
 fn engine_data_hint_field(type_header: &str) -> InspectorField {
-    let value =
-        format!("'{type_header}' is an engine-defined data type with no editable schema here.");
+    let value = format!("'{type_header}' is an engine-defined data type with no editable schema here.");
     InspectorField::new(DATA_HINT_GROUP, "Schema", value)
 }
 
@@ -366,8 +330,6 @@ fn engine_data_hint_field(type_header: &str) -> InspectorField {
 /// edit it, in place of fields the Inspector would write past that editor's
 /// checks.
 fn package_editor_hint_field(type_header: &str, editor: &str) -> InspectorField {
-    let value = format!(
-        "'{type_header}' is authored in the {editor} editor. Open the asset to edit it there."
-    );
+    let value = format!("'{type_header}' is authored in the {editor} editor. Open the asset to edit it there.");
     InspectorField::new(DATA_HINT_GROUP, "Schema", value)
 }

@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioEvents, BusId, DspValue, EffectDefinition, EffectPreset, EventLayer, EventState, Fade,
-    FadeShape, Instrument, LayerCrossfade, Quantization, SelectionMode, SendTap, VoiceSend,
+    AudioEvents, BusId, DspValue, EffectDefinition, EffectPreset, EventLayer, EventState, Fade, FadeShape, Instrument,
+    LayerCrossfade, Quantization, SelectionMode, SendTap, VoiceSend,
 };
 
 use super::super::fields::{effect_row, fade_text, layer_row, parse_fade, send_row};
@@ -216,10 +216,7 @@ fn stopping_an_instance_ends_its_voice_in_the_engine() {
     stage.pump(480);
     stage.pump(480);
     assert_eq!(stage.voices(), 1);
-    assert_eq!(
-        stage.app.world.resource::<AudioEvents>().state(id),
-        EventState::Playing
-    );
+    assert_eq!(stage.app.world.resource::<AudioEvents>().state(id), EventState::Playing);
 
     stage
         .app
@@ -230,10 +227,7 @@ fn stopping_an_instance_ends_its_voice_in_the_engine() {
     for _ in 0..8 {
         stage.pump(480);
     }
-    assert_eq!(
-        stage.app.world.resource::<AudioEvents>().state(id),
-        EventState::Stopped
-    );
+    assert_eq!(stage.app.world.resource::<AudioEvents>().state(id), EventState::Stopped);
     assert_eq!(stage.voices(), 0);
 }
 
@@ -242,10 +236,7 @@ fn each_kind_persists_through_the_document_and_validates() {
     let mut text = EVENT.to_owned();
     let authorings: [(&str, &[(&str, &str)]); 4] = [
         (KIND_MULTI, &[(CLIPS, THREE)]),
-        (
-            KIND_SCATTERER,
-            &[(SCATTER_MIN, "0.5"), (SCATTER_COUNT, "3")],
-        ),
+        (KIND_SCATTERER, &[(SCATTER_MIN, "0.5"), (SCATTER_COUNT, "3")]),
         (KIND_LAYERED, &[(LAYERS, "one\ntwo, volume=0.25")]),
         (KIND_SINGLE, &[(CLIPS, "two")]),
     ];
@@ -412,10 +403,7 @@ fn clip_rows_leave_the_nested_entries_of_a_multi_alone() {
 
     // A sequence only holds under sequential selection.
     apply_click(&mut event, SELECT_SHUFFLE).unwrap();
-    assert!(matches!(
-        &event.instrument,
-        Instrument::Multi { sequence: None, .. }
-    ));
+    assert!(matches!(&event.instrument, Instrument::Multi { sequence: None, .. }));
 }
 
 fn gain() -> EffectPreset {

@@ -19,9 +19,7 @@ impl AudioEvents {
         self.inherit_bus(id)?;
         let instance = self.instance_mut(id)?;
         if !matches!(instance.state, EventState::Created | EventState::Stopped) {
-            return Err(invalid(
-                "change bus inheritance before starting or after stopping",
-            ));
+            return Err(invalid("change bus inheritance before starting or after stopping"));
         }
         instance.nested.inherit_bus = enabled;
         Ok(())

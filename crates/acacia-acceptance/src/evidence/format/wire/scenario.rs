@@ -1,6 +1,6 @@
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, NegativeControlId, OracleClass, OracleId,
-    OracleIndependence, RequirementCriticality, RequirementId,
+    EvidenceDefinitionId, EvidenceDigest, NegativeControlId, OracleClass, OracleId, OracleIndependence,
+    RequirementCriticality, RequirementId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -16,9 +16,9 @@ use super::{
     fixture::{WireArtifact, WireFixture},
     observation::{WireRawObservation, WireValidatedObservation},
     scalar::{
-        WireAdapter, WireAutomationMode, WireCapability, WireDeclaredClock, WireDeclaredRandomness,
-        WireDuration, WireEnvironment, WirePlatformTarget, WireReviewStatus, WireScalarError,
-        WireTarget, canonical_relative_path, usize_u64,
+        WireAdapter, WireAutomationMode, WireCapability, WireDeclaredClock, WireDeclaredRandomness, WireDuration,
+        WireEnvironment, WirePlatformTarget, WireReviewStatus, WireScalarError, WireTarget, canonical_relative_path,
+        usize_u64,
     },
 };
 
@@ -45,8 +45,7 @@ impl WireExecutionIdentity {
         crate::GherkinScenarioId::parse(&self.scenario_id)
             .map_err(|error| format!("invalid scenario execution ID: {error}"))?;
         if let Some(case_id) = &self.case_id {
-            crate::ScenarioCaseId::parse(case_id)
-                .map_err(|error| format!("invalid scenario case ID: {error}"))?;
+            crate::ScenarioCaseId::parse(case_id).map_err(|error| format!("invalid scenario case ID: {error}"))?;
         }
         Ok(())
     }
@@ -107,21 +106,14 @@ impl From<InstalledClockControl> for WireInstalledClock {
     fn from(value: InstalledClockControl) -> Self {
         match value {
             InstalledClockControl::None => Self::None,
-            InstalledClockControl::FixedSeconds { seconds_bits } => {
-                Self::FixedSeconds { seconds_bits }
-            }
+            InstalledClockControl::FixedSeconds { seconds_bits } => Self::FixedSeconds { seconds_bits },
             InstalledClockControl::Wall => Self::Wall,
         }
     }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(
-    tag = "kind",
-    content = "seed",
-    rename_all = "kebab-case",
-    deny_unknown_fields
-)]
+#[serde(tag = "kind", content = "seed", rename_all = "kebab-case", deny_unknown_fields)]
 pub(super) enum WireInstalledRandomness {
     None,
     Seed(u64),
@@ -228,12 +220,9 @@ impl WireScenarioBody {
                     .cases
                     .iter()
                     .find(|candidate| candidate.case_id() == case_id)
-                    .ok_or_else(|| {
-                        format!("execution `{execution_id}` has no reviewed case metadata")
-                    })
+                    .ok_or_else(|| format!("execution `{execution_id}` has no reviewed case metadata"))
                     .and_then(|case| {
-                        usize_u64(case.row_ordinal(), "scenario case row ordinal")
-                            .map_err(|error| error.to_string())
+                        usize_u64(case.row_ordinal(), "scenario case row ordinal").map_err(|error| error.to_string())
                     })?,
             ),
             None => None,
@@ -282,12 +271,7 @@ impl WireScenarioBody {
                 clock: metadata.clock.into(),
                 randomness: metadata.randomness.into(),
                 adapters: metadata.adapters.iter().copied().map(Into::into).collect(),
-                capabilities: metadata
-                    .capabilities
-                    .iter()
-                    .copied()
-                    .map(Into::into)
-                    .collect(),
+                capabilities: metadata.capabilities.iter().copied().map(Into::into).collect(),
             },
             execution: WireScenarioExecution {
                 installed_adapters: outcome
@@ -334,10 +318,7 @@ impl WireScenarioBody {
                         Ok(WireScenarioSkip {
                             phase: skip.phase().into(),
                             step_kind: skip.kind().into(),
-                            source_line: usize_u64(
-                                skip.source_line().get(),
-                                "skipped step source line",
-                            )?,
+                            source_line: usize_u64(skip.source_line().get(), "skipped step source line")?,
                             text: skip.text().to_owned(),
                             reason: skip.reason().to_owned(),
                         })
@@ -346,8 +327,7 @@ impl WireScenarioBody {
                     .map_err(|error: WireScalarError| error.to_string())?,
                 attempt: outcome.attempt(),
                 duration: WireDuration::from_duration(outcome.duration()),
-                teardown: WireTeardown::from_evidence(outcome.teardown())
-                    .map_err(|error| error.to_string())?,
+                teardown: WireTeardown::from_evidence(outcome.teardown()).map_err(|error| error.to_string())?,
                 outcome: outcome.outcome().into(),
             },
         })
@@ -358,15 +338,9 @@ impl WireScenarioBody {
     }
 
     #[cfg(test)]
-    pub(super) fn forge_requirement_for_qualification_test(
-        &mut self,
-        requirement_id: RequirementId,
-    ) {
+    pub(super) fn forge_requirement_for_qualification_test(&mut self, requirement_id: RequirementId) {
         self.metadata.requirement_id = requirement_id;
-        self.authority.authority_digest = validation::recomputed_authority_digest(
-            &self.metadata,
-            &self.declared_controls,
-            &self.authority,
-        );
+        self.authority.authority_digest =
+            validation::recomputed_authority_digest(&self.metadata, &self.declared_controls, &self.authority);
     }
 }

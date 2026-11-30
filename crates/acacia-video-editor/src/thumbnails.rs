@@ -28,9 +28,7 @@ fn is_video_asset(kind: &str, path: &str) -> bool {
     path.rsplit('.')
         .next()
         .map(str::to_ascii_lowercase)
-        .is_some_and(|extension| {
-            acacia_video::IMPORTABLE_VIDEO_EXTENSIONS.contains(&extension.as_str())
-        })
+        .is_some_and(|extension| acacia_video::IMPORTABLE_VIDEO_EXTENSIONS.contains(&extension.as_str()))
 }
 
 /// A clip's first frame, decoded through FFmpeg at full size.

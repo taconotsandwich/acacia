@@ -4,20 +4,11 @@ use super::*;
 fn types_csharp_cannot_hand_write_are_rejected() {
     for (source, reason) in [
         ("struct Packed<T> { a: T }", "cannot be generic"),
-        (
-            "struct Packed where u8: Copy { a: u8 }",
-            "cannot be generic",
-        ),
+        ("struct Packed where u8: Copy { a: u8 }", "cannot be generic"),
         ("enum Packed { A }", "are structs"),
         ("union Packed { a: u8 }", "are structs"),
-        (
-            "#[net_serializable(rename = \"X\")] struct Packed;",
-            "expected `name",
-        ),
-        (
-            "#[net_serializable(name = \"\")] struct Packed;",
-            "cannot be empty",
-        ),
+        ("#[net_serializable(rename = \"X\")] struct Packed;", "expected `name"),
+        ("#[net_serializable(name = \"\")] struct Packed;", "cannot be empty"),
         ("#[net_serializable(name = 1)] struct Packed;", "expected"),
     ] {
         let input = syn::parse_str::<DeriveInput>(source).unwrap();
@@ -46,9 +37,7 @@ fn the_signature_names_the_csharp_type() {
     );
     let expanded = expand(unnamed).unwrap().to_string();
     assert!(
-        expanded.contains(
-            "concat ! (\"netserializable<\" , module_path ! () , \"::\" , stringify ! (Packed) , \">\")"
-        ),
+        expanded.contains("concat ! (\"netserializable<\" , module_path ! () , \"::\" , stringify ! (Packed) , \">\")"),
         "{expanded}"
     );
 }

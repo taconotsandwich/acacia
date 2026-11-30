@@ -25,18 +25,14 @@ impl<'a> BorrowedNodeSnapshot<'a> {
         })
     }
 
-    fn oscillator(
-        oscillator: &'a acacia_audio_voice::voice::oscillator::Oscillator,
-    ) -> Result<Self, DspSnapshotError> {
+    fn oscillator(oscillator: &'a acacia_audio_voice::voice::oscillator::Oscillator) -> Result<Self, DspSnapshotError> {
         Ok(Self {
             source: NodeSnapshotSource::Oscillator(oscillator),
             size: oscillator.snapshot_size()?,
         })
     }
 
-    fn granular(
-        granular: &'a acacia_audio_voice::voice::granular::Granulator,
-    ) -> Result<Self, DspSnapshotError> {
+    fn granular(granular: &'a acacia_audio_voice::voice::granular::Granulator) -> Result<Self, DspSnapshotError> {
         Ok(Self {
             source: NodeSnapshotSource::Granular(granular),
             size: granular.snapshot_size()?,
@@ -108,17 +104,13 @@ impl<'a> SavedNode<BorrowedSampleBits<'a>, &'a [ModeState]> {
                 bypass: *bypass,
                 history: BorrowedNodeSnapshot::new(effect.as_ref())?.byte_len(),
             },
-            NodeState::Clip(clip) => {
-                Self::Clip(BorrowedNodeSnapshot::graph_clip(clip.as_ref())?.byte_len())
-            }
+            NodeState::Clip(clip) => Self::Clip(BorrowedNodeSnapshot::graph_clip(clip.as_ref())?.byte_len()),
             // Delay history already contains sample bits; its borrowed view
             // serializes those words directly through the node wrapper below.
             NodeState::Delay(_) => return Err(DspSnapshotError::Unsupported),
             NodeState::OnStart(value) => Self::OnStart(*value),
             NodeState::Interval { phase, .. } => Self::Interval(*phase),
-            NodeState::SampleHold { value, .. } => {
-                Self::SampleHold(values::SavedSample::capture(value))
-            }
+            NodeState::SampleHold { value, .. } => Self::SampleHold(values::SavedSample::capture(value)),
             NodeState::Wind(wind) => Self::Wind(wind.state()),
             NodeState::Modal(modal) => Self::Modal {
                 ringing: modal.ringing(),
@@ -138,9 +130,7 @@ impl Serialize for Nodes<'_> {
                 let value: SavedNode<&[u32]> = SavedNode::Delay(history.recorded());
                 sequence.serialize_element(&value)?;
             } else {
-                sequence.serialize_element(
-                    &SavedNode::capture(&node.state).map_err(serde::ser::Error::custom)?,
-                )?;
+                sequence.serialize_element(&SavedNode::capture(&node.state).map_err(serde::ser::Error::custom)?)?;
             }
         }
         sequence.end()
@@ -148,11 +138,7 @@ impl Serialize for Nodes<'_> {
 }
 
 impl SavedNode {
-    pub(super) fn restore(
-        self,
-        node: &mut NodeState,
-        bytes: &mut &[u8],
-    ) -> Result<(), DspSnapshotError> {
+    pub(super) fn restore(self, node: &mut NodeState, bytes: &mut &[u8]) -> Result<(), DspSnapshotError> {
         match (self, node) {
             (
                 Self::Oscillator { options, history },
@@ -195,33 +181,25 @@ impl SavedNode {
             (
                 Self::Effect { bypass, history },
                 NodeState::Effect {
-                    effect,
-                    bypass: target,
-                    ..
+                    effect, bypass: target, ..
                 },
             ) => {
                 effect.restore_snapshot(take(bytes, history)?)?;
                 *target = bypass;
             }
-            (Self::Clip(history), NodeState::Clip(clip)) => {
-                clip.load_snapshot(take(bytes, history)?)?
-            }
+            (Self::Clip(history), NodeState::Clip(clip)) => clip.load_snapshot(take(bytes, history)?)?,
             (Self::Delay(history), NodeState::Delay(delay)) => delay.restore_recorded(history)?,
             (Self::OnStart(value), NodeState::OnStart(target)) => *target = value,
-            (
-                Self::Interval(phase),
-                NodeState::Interval {
-                    phase: target,
-                    period,
-                },
-            ) if (0.0..=*period).contains(&phase) => *target = phase,
+            (Self::Interval(phase), NodeState::Interval { phase: target, period })
+                if (0.0..=*period).contains(&phase) =>
+            {
+                *target = phase
+            }
             (Self::SampleHold(value), NodeState::SampleHold { value: target, .. }) => {
                 **target = value.prepare(target)?
             }
             (Self::Wind(state), NodeState::Wind(wind)) => wind.restore(state)?,
-            (Self::Modal { ringing, modes }, NodeState::Modal(modal)) => {
-                modal.restore(&modes, ringing)?
-            }
+            (Self::Modal { ringing, modes }, NodeState::Modal(modal)) => modal.restore(&modes, ringing)?,
             (
                 Self::Stateless,
                 NodeState::Input(_)
@@ -240,9 +218,7 @@ impl SavedNode {
     }
 }
 
-pub(super) fn history(
-    node: &NodeState,
-) -> Result<Option<BorrowedNodeSnapshot<'_>>, DspSnapshotError> {
+pub(super) fn history(node: &NodeState) -> Result<Option<BorrowedNodeSnapshot<'_>>, DspSnapshotError> {
     match node {
         NodeState::Oscillator { source, .. } => BorrowedNodeSnapshot::oscillator(source).map(Some),
         NodeState::Granular { source, .. } => BorrowedNodeSnapshot::granular(source).map(Some),
@@ -253,9 +229,7 @@ pub(super) fn history(
 }
 
 fn take<'a>(bytes: &mut &'a [u8], length: usize) -> Result<&'a [u8], DspSnapshotError> {
-    let (state, remaining) = bytes
-        .split_at_checked(length)
-        .ok_or(DspSnapshotError::InvalidState)?;
+    let (state, remaining) = bytes.split_at_checked(length).ok_or(DspSnapshotError::InvalidState)?;
     *bytes = remaining;
     Ok(state)
 }

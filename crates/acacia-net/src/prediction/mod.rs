@@ -59,9 +59,8 @@ pub mod systems;
 
 #[cfg(all(feature = "prediction", feature = "replication"))]
 pub use bridge::{
-    LatestProcessedInput, PredictionInputAck, PredictionReplicationBridge,
-    ServerPredictionAckPlugin, StateExtractor, emit_prediction_input_ack,
-    net_drain_prediction_input_ack,
+    LatestProcessedInput, PredictionInputAck, PredictionReplicationBridge, ServerPredictionAckPlugin, StateExtractor,
+    emit_prediction_input_ack, net_drain_prediction_input_ack,
 };
 pub use buffer::{InputBuffer, InputFrame};
 pub use plugin::{PredictionPlugin, ServerPredictionPlugin};
@@ -69,6 +68,6 @@ pub use predicted::Predicted;
 pub use seq::InputSeq;
 pub use snapshot::ServerSnapshot;
 pub use systems::{
-    InputEnvelope, InputProducer, PredictedState, PredictionConfig, PredictionStats,
-    ServerInputHandler, net_input_recv, net_predict_system, net_reconcile_system,
+    InputEnvelope, InputProducer, PredictedState, PredictionConfig, PredictionStats, ServerInputHandler,
+    net_input_recv, net_predict_system, net_reconcile_system,
 };

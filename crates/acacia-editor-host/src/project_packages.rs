@@ -27,35 +27,26 @@ pub fn validate_startup_editor_package_support(project_root: &Path) -> Result<()
 
 fn startup_editor_package_manifest() -> Result<Option<EditorPackageBuildManifest>, String> {
     if let Some(path) = std::env::var_os("ACACIA_EDITOR_PACKAGE_MANIFEST").map(PathBuf::from) {
-        let text = std::fs::read_to_string(&path)
-            .map_err(|err| format!("read {}: {err}", path.display()))?;
-        let manifest = parse_editor_package_build_manifest_v1(&text)
-            .map_err(|err| format!("parse {}: {err}", path.display()))?;
+        let text = std::fs::read_to_string(&path).map_err(|err| format!("read {}: {err}", path.display()))?;
+        let manifest =
+            parse_editor_package_build_manifest_v1(&text).map_err(|err| format!("parse {}: {err}", path.display()))?;
         return Ok(Some(manifest));
     }
 
-    let executable = std::env::current_exe()
-        .map_err(|err| format!("resolve current editor executable: {err}"))?;
-    let Some(path) = startup_editor_package_manifest_path(&executable).filter(|path| path.exists())
-    else {
+    let executable = std::env::current_exe().map_err(|err| format!("resolve current editor executable: {err}"))?;
+    let Some(path) = startup_editor_package_manifest_path(&executable).filter(|path| path.exists()) else {
         return Ok(None);
     };
-    let text =
-        std::fs::read_to_string(&path).map_err(|err| format!("read {}: {err}", path.display()))?;
-    let manifest = parse_editor_package_build_manifest_v1(&text)
-        .map_err(|err| format!("parse {}: {err}", path.display()))?;
+    let text = std::fs::read_to_string(&path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let manifest =
+        parse_editor_package_build_manifest_v1(&text).map_err(|err| format!("parse {}: {err}", path.display()))?;
     Ok(Some(manifest))
 }
 
 /// The package manifest an installed editor ships; cargo output has none.
 fn startup_editor_package_manifest_path(executable: &Path) -> Option<PathBuf> {
     let layout = InstallLayout::of_executable(executable)?;
-    Some(
-        layout
-            .bundle()?
-            .resources_dir()
-            .join(EDITOR_BUILD_MANIFEST_FILE),
-    )
+    Some(layout.bundle()?.resources_dir().join(EDITOR_BUILD_MANIFEST_FILE))
 }
 
 /// The engine packages a project enables, with the packages they require.

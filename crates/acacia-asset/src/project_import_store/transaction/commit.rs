@@ -49,34 +49,22 @@ impl ProjectImportWrite {
 
         let published = self.publish_generation(&plan.generation_sha256, &staged_generation)?;
         if let Err(error) = self.fail_after_generation_publication() {
-            return Err(self.rollback_unactivated_generation(
-                &plan.generation_sha256,
-                published,
-                error,
-            ));
+            return Err(self.rollback_unactivated_generation(&plan.generation_sha256, published, error));
         }
         let candidate = match load_generation(&self.layout, &plan.generation_sha256) {
             Ok(candidate) => candidate,
             Err(error) => {
-                return Err(self.rollback_unactivated_generation(
-                    &plan.generation_sha256,
-                    published,
-                    error,
-                ));
+                return Err(self.rollback_unactivated_generation(&plan.generation_sha256, published, error));
             }
         };
         match self.write_head(&plan.generation_sha256) {
             Ok(()) => Ok(candidate),
-            Err((error, false)) => {
-                Err(self.rollback_unactivated_generation(&plan.generation_sha256, published, error))
-            }
+            Err((error, false)) => Err(self.rollback_unactivated_generation(&plan.generation_sha256, published, error)),
             Err((error, true)) => Err(error),
         }
     }
 
-    pub(super) fn generation_plan(
-        &self,
-    ) -> Result<ProjectImportGenerationPlan, AssetRegistryError> {
+    pub(super) fn generation_plan(&self) -> Result<ProjectImportGenerationPlan, AssetRegistryError> {
         let registry_source = self.registry.to_toml()?;
         let registry_sha256 = hash_bytes(registry_source.as_bytes());
         let mut manifest_sources = Vec::with_capacity(self.manifests.len());
@@ -138,16 +126,14 @@ impl ProjectImportWrite {
         match self.write_head(generation_sha256) {
             Ok(()) => Ok(candidate),
             Err((error, false)) => Err(error),
-            Err((cause, true)) => {
-                match self.restore_head_for_recovery_inner(self.base_generation_sha256.as_ref()) {
-                    Ok(_) => Err(cause),
-                    Err(recovery) => Err(AssetRegistryError::Import(format!(
-                        "{cause}; failed to restore project import HEAD after generation \
+            Err((cause, true)) => match self.restore_head_for_recovery_inner(self.base_generation_sha256.as_ref()) {
+                Ok(_) => Err(cause),
+                Err(recovery) => Err(AssetRegistryError::Import(format!(
+                    "{cause}; failed to restore project import HEAD after generation \
                          activation failure: target {}, recovery error: {recovery}",
-                        display_generation(self.base_generation_sha256.as_ref())
-                    ))),
-                }
-            }
+                    display_generation(self.base_generation_sha256.as_ref())
+                ))),
+            },
         }
     }
 
@@ -205,11 +191,7 @@ impl ProjectImportWrite {
     /// machine that had imported only one of its targets. The reference is still
     /// checked for confinement; only materialisation is left to the target's own
     /// import, which treats a missing object as stale and rebuilds it.
-    fn validate_manifest_outputs(
-        &self,
-        target_key: &str,
-        manifest: &ImportManifest,
-    ) -> Result<(), AssetRegistryError> {
+    fn validate_manifest_outputs(&self, target_key: &str, manifest: &ImportManifest) -> Result<(), AssetRegistryError> {
         let written = self.written_targets.contains(target_key);
         for record in manifest.all_records() {
             for output in &record.outputs {
@@ -245,22 +227,13 @@ impl ProjectImportWrite {
         registry_source: &str,
         manifests: &[(String, String)],
     ) -> Result<PathBuf, AssetRegistryError> {
-        let generation = self
-            .staging_root
-            .join("generation")
-            .join(generation_sha256.as_str());
+        let generation = self.staging_root.join("generation").join(generation_sha256.as_str());
         let manifest_dir = generation.join(MANIFESTS_DIR);
         create_confined_directory(&self.layout.project_root, &manifest_dir)?;
-        write_exclusive(
-            &generation.join(GENERATION_FILE),
-            &descriptor.canonical_bytes()?,
-        )?;
+        write_exclusive(&generation.join(GENERATION_FILE), &descriptor.canonical_bytes()?)?;
         write_exclusive(&generation.join(REGISTRY_FILE), registry_source.as_bytes())?;
         for (target_key, source) in manifests {
-            write_exclusive(
-                &manifest_dir.join(format!("{target_key}.toml")),
-                source.as_bytes(),
-            )?;
+            write_exclusive(&manifest_dir.join(format!("{target_key}.toml")), source.as_bytes())?;
         }
         sync_directory(&manifest_dir)?;
         sync_directory(&generation)?;
@@ -311,9 +284,7 @@ impl ProjectImportWrite {
         }
     }
 
-    pub(super) fn remove_published_generation_after_rollback(
-        &mut self,
-    ) -> Result<(), AssetRegistryError> {
+    pub(super) fn remove_published_generation_after_rollback(&mut self) -> Result<(), AssetRegistryError> {
         let Some(generation_sha256) = self.published_generation_sha256.as_ref() else {
             return Ok(());
         };
@@ -369,10 +340,7 @@ impl ProjectImportWrite {
         Ok(())
     }
 
-    fn write_head(
-        &self,
-        generation_sha256: &Sha256Digest,
-    ) -> Result<(), (AssetRegistryError, bool)> {
+    fn write_head(&self, generation_sha256: &Sha256Digest) -> Result<(), (AssetRegistryError, bool)> {
         let head = HeadFile::new(generation_sha256.clone());
         let staged_head = self.staging_root.join(format!("HEAD-{}", AssetId::new()));
         let head_bytes = head.canonical_bytes().map_err(|error| (error, false))?;
@@ -405,9 +373,7 @@ impl ProjectImportWrite {
             .is_ok()
         {
             return Err((
-                AssetRegistryError::Import(
-                    "injected failure after project import HEAD replacement".to_string(),
-                ),
+                AssetRegistryError::Import("injected failure after project import HEAD replacement".to_string()),
                 true,
             ));
         }

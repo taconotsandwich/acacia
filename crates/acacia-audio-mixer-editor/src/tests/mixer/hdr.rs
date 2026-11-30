@@ -6,8 +6,8 @@ use acacia_audio::{HdrConfig, HdrReleaseMode};
 use super::console::{AUDITION, BLOCK, Game, NoGame};
 use crate::mixer::MixSource;
 use crate::mixer::hdr::{
-    NO_GAME, live_window_text, parse_release_mode, plan_remove_window, plan_set_window,
-    send_window, window_of, window_view, window_view_text, windows_text,
+    NO_GAME, live_window_text, parse_release_mode, plan_remove_window, plan_set_window, send_window, window_of,
+    window_view, window_view_text, windows_text,
 };
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::FieldEdit;
@@ -31,19 +31,10 @@ fn set(path: &str, value: &str) -> FieldEdit {
 
 fn leaves(path: &str, window: &HdrConfig, mode: &str) -> Vec<FieldEdit> {
     vec![
-        set(
-            &format!("{path}.threshold_db"),
-            &window.threshold_db.to_string(),
-        ),
+        set(&format!("{path}.threshold_db"), &window.threshold_db.to_string()),
         set(&format!("{path}.ratio"), &window.ratio.to_string()),
-        set(
-            &format!("{path}.attack_seconds"),
-            &window.attack_seconds.to_string(),
-        ),
-        set(
-            &format!("{path}.release_seconds"),
-            &window.release_seconds.to_string(),
-        ),
+        set(&format!("{path}.attack_seconds"), &window.attack_seconds.to_string()),
+        set(&format!("{path}.release_seconds"), &window.release_seconds.to_string()),
         set(&format!("{path}.release_mode"), mode),
     ]
 }
@@ -91,10 +82,7 @@ fn removal_takes_the_window_and_refuses_what_is_not_there() {
         plan_remove_window(HELD, "Music").unwrap(),
         vec![set("buses[0].hdr", "")],
     );
-    assert_eq!(
-        plan_remove_window(HELD, "Master").unwrap(),
-        vec![set("master.hdr", "")],
-    );
+    assert_eq!(plan_remove_window(HELD, "Master").unwrap(), vec![set("master.hdr", "")],);
     let none = plan_remove_window(MIXER, "Music").unwrap_err();
     assert!(none.contains("no HDR window"), "{none}");
     assert!(plan_remove_window(MIXER, "Band").is_err());
@@ -111,23 +99,13 @@ fn the_file_reads_back_as_it_was_written() {
     assert_eq!(master.release_seconds, HdrConfig::default().release_seconds);
 
     let shown = windows_text(HELD);
-    assert!(
-        shown.contains("Master: threshold -6 dB, ratio 2"),
-        "{shown}"
-    );
-    assert!(
-        shown.contains("Music: threshold -12 dB, ratio 4"),
-        "{shown}"
-    );
+    assert!(shown.contains("Master: threshold -6 dB, ratio 2"), "{shown}");
+    assert!(shown.contains("Music: threshold -12 dB, ratio 4"), "{shown}");
     assert_eq!(windows_text(MIXER), "No bus has an HDR window.");
 
     let broken = "type = \"AudioMixerSettings\"\n\n[master.hdr]\nratio = 0.5\n";
     assert!(load_mixer(broken).is_err());
-    assert!(
-        windows_text(broken).contains("ratio"),
-        "{}",
-        windows_text(broken)
-    );
+    assert!(windows_text(broken).contains("ratio"), "{}", windows_text(broken));
 
     assert_eq!(parse_release_mode("linear"), Ok(HdrReleaseMode::Linear));
     assert!(parse_release_mode("sudden").is_err());
@@ -153,10 +131,7 @@ fn a_view_is_what_the_runtime_holds_each_level_to() {
         ..WINDOW
     })
     .unwrap();
-    assert!(
-        (slow[4].reduction_db - REDUCTION_DB).abs() < 0.05,
-        "{slow:?}"
-    );
+    assert!((slow[4].reduction_db - REDUCTION_DB).abs() < 0.05, "{slow:?}");
 
     // Over unity too: a window's threshold need not leave headroom.
     let hot = window_view(&HdrConfig {
@@ -169,10 +144,7 @@ fn a_view_is_what_the_runtime_holds_each_level_to() {
     let shown = window_view_text(&WINDOW).unwrap();
     assert!(shown.contains("0.0 dB, 9.0 dB, -9.0 dB"), "{shown}");
 
-    let bad = HdrConfig {
-        ratio: 0.5,
-        ..WINDOW
-    };
+    let bad = HdrConfig { ratio: 0.5, ..WINDOW };
     assert!(window_view(&bad).is_err());
 }
 
@@ -201,10 +173,7 @@ fn a_sent_window_moves_the_game_and_the_files_absence_takes_it_off() {
 
 #[test]
 fn a_window_goes_nowhere_without_a_game_or_its_bus() {
-    assert_eq!(
-        send_window(&NoGame, HELD, "Music"),
-        Err(NO_GAME.to_string())
-    );
+    assert_eq!(send_window(&NoGame, HELD, "Music"), Err(NO_GAME.to_string()));
 
     let game = playing(MIXER);
     let moved = "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Band\"\nid = 1\n";

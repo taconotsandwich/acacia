@@ -4,10 +4,9 @@ use super::{
 };
 use acacia_ecs::World;
 use acacia_ui_api::{
-    AbiError, AbiType, UiClipPath, UiClipPathData, UiClipPolygon, UiCommandResult,
-    UiCommandResultValue, UiCommandResultValueData, UiDirectResult, UiFilterList, UiGradient,
-    UiMessage, UiMessageRootKind, UiMessageWriter, UiPropertyValue, UiPropertyValueData, UiRange,
-    UiSliceRef, UiTransformList,
+    AbiError, AbiType, UiClipPath, UiClipPathData, UiClipPolygon, UiCommandResult, UiCommandResultValue,
+    UiCommandResultValueData, UiDirectResult, UiFilterList, UiGradient, UiMessage, UiMessageRootKind, UiMessageWriter,
+    UiPropertyValue, UiPropertyValueData, UiRange, UiSliceRef, UiTransformList,
 };
 use acacia_ui_mount::{
     UiActionStream, UiDocumentStore,
@@ -52,10 +51,7 @@ pub fn apply_presentation_messages(world: &World, messages: &[Vec<u8>]) {
 
 /// Apply one batch to `world`, answering one result per command and the arena
 /// those results name.
-fn execute(
-    world: &World,
-    input: &[u8],
-) -> Result<(Vec<UiCommandResult>, UiMessageArena), AbiError> {
+fn execute(world: &World, input: &[u8]) -> Result<(Vec<UiCommandResult>, UiMessageArena), AbiError> {
     let message = UiMessage::parse(input)?;
     let commands = message.presentation_commands()?;
     let mut arena = UiMessageArena::new();
@@ -75,10 +71,7 @@ fn execute(
 }
 
 /// The `DirectResult` message answering `results`, owning every byte they name.
-pub(super) fn direct_result(
-    mut results: Vec<UiCommandResult>,
-    arena: &UiMessageArena,
-) -> Result<Vec<u8>, AbiError> {
+pub(super) fn direct_result(mut results: Vec<UiCommandResult>, arena: &UiMessageArena) -> Result<Vec<u8>, AbiError> {
     let mut writer = UiMessageWriter::new(UiMessageRootKind::DirectResult);
     for result in &mut results {
         let value = match result.value.data()? {
@@ -89,9 +82,9 @@ pub(super) fn direct_result(
                 binding.value = rewrite_value(binding.value, arena.bytes(), &mut writer)?;
                 UiCommandResultValueData::Binding(binding)
             }
-            UiCommandResultValueData::Property(value) => UiCommandResultValueData::Property(
-                rewrite_property(value, arena.bytes(), &mut writer)?,
-            ),
+            UiCommandResultValueData::Property(value) => {
+                UiCommandResultValueData::Property(rewrite_property(value, arena.bytes(), &mut writer)?)
+            }
             UiCommandResultValueData::Elements(list) => {
                 UiCommandResultValueData::Elements(rewrite_list(list, arena.bytes(), &mut writer)?)
             }
@@ -123,12 +116,10 @@ fn rewrite_property(
             ..gradient
         }),
         P::ClipPath(clip) => match clip.data()? {
-            UiClipPathData::Polygon(polygon) => {
-                P::ClipPath(UiClipPath::new(UiClipPathData::Polygon(UiClipPolygon {
-                    points: rewrite_list(polygon.points, arena, writer)?,
-                    ..polygon
-                })))
-            }
+            UiClipPathData::Polygon(polygon) => P::ClipPath(UiClipPath::new(UiClipPathData::Polygon(UiClipPolygon {
+                points: rewrite_list(polygon.points, arena, writer)?,
+                ..polygon
+            }))),
             _ => return Ok(value),
         },
         P::FilterList(list) => P::FilterList(UiFilterList {

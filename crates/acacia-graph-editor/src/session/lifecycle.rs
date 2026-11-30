@@ -8,11 +8,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     /// cannot mutate editor authoring state behind the transaction boundary.
     pub fn graph_snapshot(&self) -> Option<GraphEditorSnapshot> {
         let mut snapshot = self.graph().session.as_ref()?.snapshot();
-        snapshot.schema = self
-            .graph()
-            .schemas
-            .shared(&snapshot.document.domain.key)
-            .cloned();
+        snapshot.schema = self.graph().schemas.shared(&snapshot.document.domain.key).cloned();
         Some(snapshot)
     }
 
@@ -43,11 +39,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         for node in &graph.nodes {
             let kind = node.kind.key.to_string();
             options.entry(kind.clone()).or_insert_with(|| {
-                GraphNodeCreateOption::new(
-                    kind,
-                    descriptor_display_label(node.kind.key.as_str()),
-                    "Graph",
-                )
+                GraphNodeCreateOption::new(kind, descriptor_display_label(node.kind.key.as_str()), "Graph")
             });
         }
         options.into_values().collect()
@@ -77,29 +69,19 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         let Some(target) = graph.node(node_id) else {
             return Vec::new();
         };
-        let declared = self
-            .graph()
-            .schemas
-            .declared_property(graph, target, &property_key);
+        let declared = self.graph().schemas.declared_property(graph, target, &property_key);
         if let Some((declared, source)) =
             declared.and_then(|declared| Some((declared, declared.choice_source.as_ref()?)))
         {
             return self.sourced_options(target, declared, source);
         }
-        if let Some(GraphValue::Variable(held)) =
-            self.graph()
-                .schemas
-                .field_value(graph, target, &property_key)
-        {
+        if let Some(GraphValue::Variable(held)) = self.graph().schemas.field_value(graph, target, &property_key) {
             return self.variable_options(graph, held, declared.map(|field| &field.value_type));
         }
         enum_options(
             target.properties.get(&property_key),
             declared,
-            graph
-                .nodes
-                .iter()
-                .filter_map(|node| node.properties.get(&property_key)),
+            graph.nodes.iter().filter_map(|node| node.properties.get(&property_key)),
         )
     }
 }
@@ -108,10 +90,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// Select and open a Graph source. Ordinary runtime assets cannot be opened
     /// through this route even when they were compiled from a Graph.
     pub fn open_graph_asset(&mut self, asset_id: &str) -> EditorCommandResult {
-        self.editor_mut()
-            .edit_context()
-            .state()
-            .select_asset(asset_id);
+        self.editor_mut().edit_context().state().select_asset(asset_id);
         match self.open_graph_session(asset_id, false) {
             Ok(()) => EditorCommandResult::succeeded(
                 format!("Opened Graph asset {asset_id}."),
@@ -132,8 +111,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             .as_ref()
             .map(|session| session.asset_id().to_string())
         else {
-            return self
-                .report_graph_error("Reload Graph failed", GraphAuthoringError::NoOpenGraph);
+            return self.report_graph_error("Reload Graph failed", GraphAuthoringError::NoOpenGraph);
         };
         match self.open_graph_session(&asset_id, true) {
             Ok(()) => EditorCommandResult::succeeded(
@@ -168,28 +146,16 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     pub fn close_graph_asset(&mut self) -> EditorCommandResult {
         let had_session = self.clear_graph_session();
         if had_session {
-            EditorCommandResult::succeeded(
-                "Closed Graph asset.",
-                "graph",
-                GRAPH_REFRESH_HINTS.to_vec(),
-            )
+            EditorCommandResult::succeeded("Closed Graph asset.", "graph", GRAPH_REFRESH_HINTS.to_vec())
         } else {
-            EditorCommandResult::no_op(
-                "No Graph asset is open.",
-                "graph",
-                GRAPH_REFRESH_HINTS.to_vec(),
-            )
+            EditorCommandResult::no_op("No Graph asset is open.", "graph", GRAPH_REFRESH_HINTS.to_vec())
         }
     }
 
     /// Create a Graph asset named `name` from the template `template` that a
     /// domain's schema declares, then select and open it. The creation is one
     /// undo step.
-    pub fn create_graph_from_template(
-        &mut self,
-        template: &str,
-        name: &str,
-    ) -> (EditorCommandResult, Option<String>) {
+    pub fn create_graph_from_template(&mut self, template: &str, name: &str) -> (EditorCommandResult, Option<String>) {
         let Some(template_document) = self.graph_template(template).cloned() else {
             return (
                 self.report_graph_error(
@@ -201,16 +167,15 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 None,
             );
         };
-        match self.editor_mut().edit_context().project(|service, state| {
-            project::create_graph_asset(service, state, name, &template_document)
-        }) {
+        match self
+            .editor_mut()
+            .edit_context()
+            .project(|service, state| project::create_graph_asset(service, state, name, &template_document))
+        {
             Ok((path, asset_id, operation)) => {
                 self.editor_mut().edit_context().record(operation);
                 let asset_id = asset_id.to_string();
-                self.editor_mut()
-                    .edit_context()
-                    .state()
-                    .select_asset(&asset_id);
+                self.editor_mut().edit_context().state().select_asset(&asset_id);
                 match self.open_graph_session(&asset_id, false) {
                     Ok(()) => (
                         EditorCommandResult::succeeded(
@@ -227,13 +192,9 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         }
     }
 
-    pub(super) fn sync_graph_for_selected_asset(
-        &mut self,
-        asset_id: &str,
-    ) -> Result<bool, GraphAuthoringError> {
+    pub(super) fn sync_graph_for_selected_asset(&mut self, asset_id: &str) -> Result<bool, GraphAuthoringError> {
         let is_graph = self.editor().editor_state().assets().iter().any(|asset| {
-            asset.id == asset_id
-                && asset.data_type_name.as_deref() == Some(acacia_graph::GRAPH_SOURCE_TYPE)
+            asset.id == asset_id && asset.data_type_name.as_deref() == Some(acacia_graph::GRAPH_SOURCE_TYPE)
         });
         if !is_graph {
             self.clear_graph_session();
@@ -269,10 +230,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         }
     }
 
-    pub(super) fn reload_graph_after_history_replay(
-        &mut self,
-        replay: Option<&EditorHistoryReplay>,
-    ) {
+    pub(super) fn reload_graph_after_history_replay(&mut self, replay: Option<&EditorHistoryReplay>) {
         let Some(replay) = replay else {
             return;
         };
@@ -291,8 +249,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         };
         let asset_id = session.asset_id();
         let source_path = session.source_path().to_path_buf();
-        let affected = replay.affected_asset_ids.contains(&asset_id)
-            || replay.affected_paths.contains(&source_path);
+        let affected = replay.affected_asset_ids.contains(&asset_id) || replay.affected_paths.contains(&source_path);
         if !affected {
             return;
         }
@@ -311,20 +268,15 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         }
         if let Err(error) = self.open_graph_session(&asset_id, true) {
             self.clear_graph_session();
-            self.editor_mut().edit_context().state().report_warn(
-                format!("Graph session closed after history replay: {error}"),
-                "graph",
-            );
+            self.editor_mut()
+                .edit_context()
+                .state()
+                .report_warn(format!("Graph session closed after history replay: {error}"), "graph");
         }
     }
 
-    fn open_graph_session(
-        &mut self,
-        asset_id: &str,
-        preserve_view: bool,
-    ) -> Result<(), GraphAuthoringError> {
-        let (id, source_path, source) =
-            project::open_graph_asset_source(self.editor().editor_state(), asset_id)?;
+    fn open_graph_session(&mut self, asset_id: &str, preserve_view: bool) -> Result<(), GraphAuthoringError> {
+        let (id, source_path, source) = project::open_graph_asset_source(self.editor().editor_state(), asset_id)?;
         let import_state = self
             .editor()
             .editor_state()
@@ -346,12 +298,11 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         self.graph_mut().session = Some(match existing {
             Some(mut session) if preserve_view && session.asset_id() == id => {
                 let revision = session.revision().saturating_add(1);
-                let import_state =
-                    if session.source_hash() == acacia_asset::hash_bytes(source.source_bytes()) {
-                        session.import_state().clone()
-                    } else {
-                        import_state
-                    };
+                let import_state = if session.source_hash() == acacia_asset::hash_bytes(source.source_bytes()) {
+                    session.import_state().clone()
+                } else {
+                    import_state
+                };
                 session.replace_source(source_path, source, revision, import_state);
                 session
             }
@@ -366,19 +317,14 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         Ok(())
     }
 
-    pub(super) fn report_graph_error(
-        &mut self,
-        prefix: &str,
-        error: GraphAuthoringError,
-    ) -> EditorCommandResult {
+    pub(super) fn report_graph_error(&mut self, prefix: &str, error: GraphAuthoringError) -> EditorCommandResult {
         let kind = match &error {
-            GraphAuthoringError::Project(error) => {
-                acacia_editor::session::project_error_kind(error)
-            }
+            GraphAuthoringError::Project(error) => acacia_editor::session::project_error_kind(error),
             GraphAuthoringError::Io(_) => EditorCommandErrorKind::Io,
             GraphAuthoringError::NoOpenGraph => EditorCommandErrorKind::State,
-            GraphAuthoringError::ExternalSourceChange(_)
-            | GraphAuthoringError::NotGraphAsset(_) => EditorCommandErrorKind::Asset,
+            GraphAuthoringError::ExternalSourceChange(_) | GraphAuthoringError::NotGraphAsset(_) => {
+                EditorCommandErrorKind::Asset
+            }
             GraphAuthoringError::Source(_)
             | GraphAuthoringError::SourceApply(_)
             | GraphAuthoringError::Transaction(_)
@@ -387,10 +333,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             | GraphAuthoringError::InvalidEdit(_) => EditorCommandErrorKind::Validation,
         };
         let message = format!("{prefix}: {error}");
-        self.editor_mut()
-            .edit_context()
-            .state()
-            .report_error(&message, "graph");
+        self.editor_mut().edit_context().state().report_error(&message, "graph");
         EditorCommandResult::failed(message, "graph", kind, GRAPH_REFRESH_HINTS.to_vec())
     }
 }
@@ -453,11 +396,7 @@ pub(super) fn enum_options<'a>(
 fn descriptor_display_label(key: &str) -> String {
     let tail = key.rsplit('.').next().unwrap_or(key);
     let mut label = String::new();
-    for (index, word) in tail
-        .split(['_', '-'])
-        .filter(|word| !word.is_empty())
-        .enumerate()
-    {
+    for (index, word) in tail.split(['_', '-']).filter(|word| !word.is_empty()).enumerate() {
         if index > 0 {
             label.push(' ');
         }
@@ -467,9 +406,5 @@ fn descriptor_display_label(key: &str) -> String {
             label.extend(characters);
         }
     }
-    if label.is_empty() {
-        key.to_string()
-    } else {
-        label
-    }
+    if label.is_empty() { key.to_string() } else { label }
 }

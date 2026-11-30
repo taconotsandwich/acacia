@@ -3,8 +3,8 @@ use std::path::{Component, Path};
 
 use acacia_fs::{WalkOptions, copy_dir_if_exists, walk_files};
 use acacia_project::bundle_staging::{
-    StagedDestinations, native_library_applies, portable_bundle_path, reserve_destination,
-    stage_native_libraries, stage_resources,
+    StagedDestinations, native_library_applies, portable_bundle_path, reserve_destination, stage_native_libraries,
+    stage_resources,
 };
 use acacia_project::manifest::BundleSection;
 
@@ -56,20 +56,12 @@ pub fn bundle_ios(
     std::fs::create_dir_all(&sources_dir)?;
     std::fs::create_dir_all(&xcodeproj_dir)?;
 
-    let runtime = find_named_or_ext(linked_dir, "libacacia_runtime.a", "a").ok_or_else(|| {
-        std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            "missing iOS runtime static library",
-        )
-    })?;
+    let runtime = find_named_or_ext(linked_dir, "libacacia_runtime.a", "a")
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "missing iOS runtime static library"))?;
     let runtime_destination = libraries_dir.join("libacacia_runtime.a");
     std::fs::copy(runtime, &runtime_destination)?;
     let mut destinations = StagedDestinations::new(target.package_token());
-    reserve_destination(
-        &mut destinations,
-        &runtime_destination,
-        "Acacia iOS runtime archive",
-    )?;
+    reserve_destination(&mut destinations, &runtime_destination, "Acacia iOS runtime archive")?;
     // iOS app bundles are flat: resources must land at the `.app` root, not in a
     // `Resources/` subdirectory (that is the macOS layout, which MobileInstallation
     // rejects with "bundle format unrecognized"). Stage `data`/`scripts` directly
@@ -123,8 +115,7 @@ pub fn bundle_ios(
         &bundle_resources_dir,
         &mut StagedDestinations::new(target.package_token()),
     )?;
-    let bundle_resources =
-        ios_bundle_resource_references(&bundle_resources_dir, &staged_resources, app_name)?;
+    let bundle_resources = ios_bundle_resource_references(&bundle_resources_dir, &staged_resources, app_name)?;
     let bundle_id_suffix = identifier_suffix(app_name, project_tests);
 
     std::fs::write(
@@ -146,12 +137,7 @@ int main(int argc, char * argv[]) {
     )?;
     std::fs::write(
         app_dir.join("Info.plist"),
-        build_info_plist(
-            app_name,
-            &bundle_id_suffix,
-            &bundle.ios.info_plist,
-            project_tests,
-        )?,
+        build_info_plist(app_name, &bundle_id_suffix, &bundle.ios.info_plist, project_tests)?,
     )?;
     std::fs::write(
         xcodeproj_dir.join("project.pbxproj"),
@@ -261,12 +247,7 @@ fn build_info_plist(
         <string>UIInterfaceOrientationLandscapeRight</string>
     </array>"#,
     );
-    append_declared_info_plist(
-        &mut plist,
-        declared,
-        &REQUIRED_INFO_PLIST_KEYS,
-        "bundle.ios.info_plist",
-    )?;
+    append_declared_info_plist(&mut plist, declared, &REQUIRED_INFO_PLIST_KEYS, "bundle.ios.info_plist")?;
     plist.push_str("\n</dict>\n</plist>");
     Ok(plist)
 }
@@ -297,19 +278,10 @@ fn stage_ios_managed_link(
     let managed_name = managed
         .file_name()
         .and_then(|n| n.to_str())
-        .ok_or_else(|| {
-            std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                "managed archive has no name",
-            )
-        })?
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "managed archive has no name"))?
         .to_string();
     let managed_destination = libraries_dir.join(&managed_name);
-    reserve_destination(
-        destinations,
-        &managed_destination,
-        "managed NativeAOT archive",
-    )?;
+    reserve_destination(destinations, &managed_destination, "managed NativeAOT archive")?;
     std::fs::copy(&managed, &managed_destination)?;
 
     // `-force_load` keeps the whole managed archive so NativeAOT runtime
@@ -329,11 +301,7 @@ fn stage_ios_managed_link(
             };
             if lib_path.exists() {
                 let destination = libraries_dir.join(name);
-                reserve_destination(
-                    destinations,
-                    &destination,
-                    "managed NativeAOT runtime archive",
-                )?;
+                reserve_destination(destinations, &destination, "managed NativeAOT runtime archive")?;
                 std::fs::copy(lib_path, destination)?;
                 flags.push(format!("$(PROJECT_DIR)/Libraries/{name}"));
             }
@@ -377,19 +345,15 @@ fn stage_ios_declared_archives(
         }
     }
 
-    let archives =
-        stage_native_libraries(project_dir, bundle, platform, libraries_dir, destinations)?;
+    let archives = stage_native_libraries(project_dir, bundle, platform, libraries_dir, destinations)?;
     let mut flags = Vec::with_capacity(archives.len() * 2);
     for archive in archives {
-        let name = archive
-            .file_name()
-            .and_then(|name| name.to_str())
-            .ok_or_else(|| {
-                std::io::Error::new(
-                    std::io::ErrorKind::InvalidData,
-                    "staged iOS native archive has no file name",
-                )
-            })?;
+        let name = archive.file_name().and_then(|name| name.to_str()).ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "staged iOS native archive has no file name",
+            )
+        })?;
         flags.push("-force_load".to_string());
         flags.push(format!("$(PROJECT_DIR)/Libraries/{name}"));
     }
@@ -404,9 +368,7 @@ fn ios_bundle_resource_references(
     let mut resources = BTreeMap::new();
     for destination in staged {
         let relative = destination.strip_prefix(resources_dir).map_err(|error| {
-            std::io::Error::other(format!(
-                "staged iOS bundle resource escaped its resource root: {error}"
-            ))
+            std::io::Error::other(format!("staged iOS bundle resource escaped its resource root: {error}"))
         })?;
         let Some(Component::Normal(top_level)) = relative.components().next() else {
             return Err(std::io::Error::new(
@@ -415,16 +377,12 @@ fn ios_bundle_resource_references(
             ));
         };
         let name = top_level.to_string_lossy().into_owned();
-        if matches!(
-            name.to_lowercase().as_str(),
-            "data" | "scripts" | "info.plist"
-        ) || name.to_lowercase() == app_name.to_lowercase()
+        if matches!(name.to_lowercase().as_str(), "data" | "scripts" | "info.plist")
+            || name.to_lowercase() == app_name.to_lowercase()
         {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
-                format!(
-                    "iOS bundle resource destination '{name}' conflicts with a generated app payload"
-                ),
+                format!("iOS bundle resource destination '{name}' conflicts with a generated app payload"),
             ));
         }
         let path = resources_dir.join(top_level);

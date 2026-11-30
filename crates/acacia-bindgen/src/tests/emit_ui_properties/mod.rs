@@ -7,9 +7,7 @@ use std::path::{Path, PathBuf};
 use acacia_ui_api::STATE_PROPERTIES;
 use acacia_ui_style::{keyword_identity, keyword_spellings, longhands};
 
-use super::{
-    CSHARP_KEYWORD_IDS_PATH, CSHARP_PROPERTY_IDS_PATH, emit_csharp_property_surfaces, pascal_case,
-};
+use super::{CSHARP_KEYWORD_IDS_PATH, CSHARP_PROPERTY_IDS_PATH, emit_csharp_property_surfaces, pascal_case};
 use crate::api_sources::workspace_root;
 use crate::emit_ui_property_accessors::CSHARP_PROPERTY_ACCESSORS_PATH;
 
@@ -64,8 +62,7 @@ fn check_surface(path: &Path, emitted: &str) {
         return;
     }
 
-    let committed =
-        fs::read_to_string(path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+    let committed = fs::read_to_string(path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
     if committed == emitted {
         return;
     }
@@ -92,12 +89,8 @@ fn check_surface(path: &Path, emitted: &str) {
 /// Every property with the name managed code spells it by: the canonical
 /// longhands, then element state.
 fn registry() -> Vec<(u32, String)> {
-    let style = longhands()
-        .iter()
-        .map(|row| (row.id().get(), pascal_case(row.name())));
-    let state = STATE_PROPERTIES
-        .iter()
-        .map(|row| (row.id.get(), pascal_case(row.name)));
+    let style = longhands().iter().map(|row| (row.id().get(), pascal_case(row.name())));
+    let state = STATE_PROPERTIES.iter().map(|row| (row.id.get(), pascal_case(row.name)));
     style.chain(state).collect()
 }
 
@@ -132,14 +125,10 @@ fn the_keyword_enum_carries_one_member_per_spelling() {
 /// hand cannot pass while the generator is correct.
 #[test]
 fn the_committed_enum_agrees_with_the_registry_identifiers() {
-    let committed =
-        fs::read_to_string(committed_path(CSHARP_PROPERTY_IDS_PATH)).expect("read the enum");
+    let committed = fs::read_to_string(committed_path(CSHARP_PROPERTY_IDS_PATH)).expect("read the enum");
     let ids: Vec<u32> = registry().into_iter().map(|(id, _)| id).collect();
     assert_eq!(
-        members(&committed)
-            .into_iter()
-            .map(|(id, _)| id)
-            .collect::<Vec<_>>(),
+        members(&committed).into_iter().map(|(id, _)| id).collect::<Vec<_>>(),
         ids
     );
 }
@@ -151,24 +140,14 @@ fn the_committed_enum_agrees_with_the_registry_identifiers() {
 fn typed_accessors_follow_what_each_row_allows() {
     let accessors = emitted(CSHARP_PROPERTY_ACCESSORS_PATH);
     let has = |member: &str| accessors.contains(member);
-    assert!(has(
-        "bool TryGetChecked(UiElementId element, out bool value)"
-    ));
+    assert!(has("bool TryGetChecked(UiElementId element, out bool value)"));
     assert!(has("bool TrySetChecked(UiElementId element, bool value)"));
     // A value is a number on a range control and text on a text field.
-    assert!(has(
-        "bool TryGetValue(UiElementId element, out double value)"
-    ));
-    assert!(has(
-        "bool TryGetValue(UiElementId element, out string value)"
-    ));
+    assert!(has("bool TryGetValue(UiElementId element, out double value)"));
+    assert!(has("bool TryGetValue(UiElementId element, out string value)"));
     // A selection may hold nothing.
-    assert!(has(
-        "bool TryGetSelectedIndex(UiElementId element, out long? value)"
-    ));
-    assert!(has(
-        "bool TrySetSelectedIndex(UiElementId element, long? value)"
-    ));
+    assert!(has("bool TryGetSelectedIndex(UiElementId element, out long? value)"));
+    assert!(has("bool TrySetSelectedIndex(UiElementId element, long? value)"));
     assert!(has("TryClear(element, UiPropertyId.SelectedIndex)"));
     // An empty list is how several keys hold nothing.
     assert!(!has("TryClear(element, UiPropertyId.SelectedKeys)"));

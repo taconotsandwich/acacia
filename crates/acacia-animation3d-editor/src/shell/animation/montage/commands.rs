@@ -2,9 +2,8 @@
 
 use crate::{
     montage_authoring::{
-        BlendCurve, BlendParams, ClipSource, MontageEdit, MontageEditorSnapshot,
-        MontageEventDescriptor, MontageInterruption, MontagePreviewAction,
-        MontageSectionDescriptor, PlaybackStop, SlotReplacement,
+        BlendCurve, BlendParams, ClipSource, MontageEdit, MontageEditorSnapshot, MontageEventDescriptor,
+        MontageInterruption, MontagePreviewAction, MontageSectionDescriptor, PlaybackStop, SlotReplacement,
     },
     presentation::montage::stamp,
     retarget_authoring::{AnimationClip3D, RetargetMap},
@@ -35,28 +34,15 @@ fn number(value: &str) -> Result<f32, String> {
 }
 
 /// The asset after `current` among those of `kind`, by position in the browser.
-fn next_asset(
-    snapshot: &EditorPanelSnapshot,
-    kind: &str,
-    current: Option<AssetId>,
-) -> Result<Option<AssetId>, String> {
-    let assets: Vec<_> = snapshot
-        .assets
-        .iter()
-        .filter(|asset| asset.kind == kind)
-        .collect();
+fn next_asset(snapshot: &EditorPanelSnapshot, kind: &str, current: Option<AssetId>) -> Result<Option<AssetId>, String> {
+    let assets: Vec<_> = snapshot.assets.iter().filter(|asset| asset.kind == kind).collect();
     let current = current.map(|id| id.to_string());
     let next = current
         .and_then(|id| assets.iter().position(|asset| asset.id == id))
         .map_or(0, |index| index + 1);
     assets
         .get(next)
-        .map(|asset| {
-            asset
-                .id
-                .parse()
-                .map_err(|_| "Invalid asset identity.".to_owned())
-        })
+        .map(|asset| asset.id.parse().map_err(|_| "Invalid asset identity.".to_owned()))
         .transpose()
 }
 
@@ -81,9 +67,7 @@ pub(super) fn command(
         let clip = snapshot
             .assets
             .iter()
-            .find(|asset| {
-                asset.id == snapshot.selected_asset_id && asset.kind == AnimationClip3D::TYPE_NAME
-            })
+            .find(|asset| asset.id == snapshot.selected_asset_id && asset.kind == AnimationClip3D::TYPE_NAME)
             .map(|asset| asset.id.parse().map_err(|_| "Invalid asset identity."))
             .transpose()?;
         let clip = match clip {
@@ -169,9 +153,7 @@ pub(super) fn command(
                 .ok_or("Nothing is playing to queue after.")?
                 .section
                 .clone();
-            return Ok(
-                session.request_montage_preview(MontagePreviewAction::QueueNext { from, to })
-            );
+            return Ok(session.request_montage_preview(MontagePreviewAction::QueueNext { from, to }));
         }
         _ => section_edit(&snapshot, &view, id, row, value)?,
     };
@@ -204,11 +186,7 @@ fn section_at<'a>(
     let index = row
         .and_then(|row| row.parse::<usize>().ok())
         .ok_or("Select a section.")?;
-    let section = view
-        .descriptor
-        .sections
-        .get(index)
-        .ok_or("Section no longer exists.")?;
+    let section = view.descriptor.sections.get(index).ok_or("Section no longer exists.")?;
     Ok((index, section))
 }
 
@@ -236,10 +214,7 @@ fn section_edit(
                 start: 0.0,
                 end,
             };
-            return Ok(MontageEdit::AddEvent {
-                section: index,
-                event,
-            });
+            return Ok(MontageEdit::AddEvent { section: index, event });
         }
         "montage-section-name" => section.name = value.trim().to_owned(),
         "montage-section-start" => section.clip_start = number(value)?,
@@ -276,12 +251,7 @@ fn section_edit(
     Ok(MontageEdit::SetSection { index, section })
 }
 
-fn event_edit(
-    view: &MontageEditorSnapshot,
-    id: &str,
-    row: Option<&str>,
-    value: &str,
-) -> Result<MontageEdit, String> {
+fn event_edit(view: &MontageEditorSnapshot, id: &str, row: Option<&str>, value: &str) -> Result<MontageEdit, String> {
     let (section, index) = row
         .and_then(|row| row.split_once(':'))
         .and_then(|(section, index)| Some((section.parse().ok()?, index.parse().ok()?)))
@@ -302,9 +272,5 @@ fn event_edit(
         "montage-event-end" => event.end = number(value)?,
         _ => return Err("Unknown montage action.".into()),
     }
-    Ok(MontageEdit::SetEvent {
-        section,
-        index,
-        event,
-    })
+    Ok(MontageEdit::SetEvent { section, index, event })
 }

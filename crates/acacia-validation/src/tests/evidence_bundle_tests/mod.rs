@@ -1,8 +1,7 @@
 use crate::{
-    EvidenceArtifact, EvidenceBundle, EvidenceBundleParseError, EvidenceBundleSet,
-    EvidenceBundleSetParseError, EvidenceDefinitionId, EvidenceDigest, EvidenceIssue,
-    EvidenceMapping, EvidenceMergeError, EvidenceMergeMode, EvidenceSubject, GitCommit,
-    NamedDigest, OracleId, RepositoryState, RequirementId, RunIdentity, RunProvenance,
+    EvidenceArtifact, EvidenceBundle, EvidenceBundleParseError, EvidenceBundleSet, EvidenceBundleSetParseError,
+    EvidenceDefinitionId, EvidenceDigest, EvidenceIssue, EvidenceMapping, EvidenceMergeError, EvidenceMergeMode,
+    EvidenceSubject, GitCommit, NamedDigest, OracleId, RepositoryState, RequirementId, RunIdentity, RunProvenance,
     RunProvenanceInput, RunProvenanceParseError, TargetCardinality, ToolVersion, ValidationOutcome,
 };
 
@@ -31,11 +30,7 @@ fn provenance_round_trips_only_in_canonical_order() {
 
     assert_eq!(parsed, provenance);
     assert_eq!(
-        parsed
-            .tool_versions()
-            .iter()
-            .map(ToolVersion::name)
-            .collect::<Vec<_>>(),
+        parsed.tool_versions().iter().map(ToolVersion::name).collect::<Vec<_>>(),
         ["cargo", "rustc"]
     );
     assert_eq!(parsed.features(), ["feature-a", "feature-b"]);
@@ -121,28 +116,19 @@ fn merge_rejects_mixed_commits_catalogs_dirty_release_and_replayed_runs() {
     let first = bundle("run-a", COMMIT_A, false, b"catalog-a");
     let other_revision = bundle("run-b", COMMIT_B, false, b"catalog-a");
     assert!(matches!(
-        EvidenceBundleSet::merge(
-            EvidenceMergeMode::Development,
-            vec![first.clone(), other_revision]
-        ),
+        EvidenceBundleSet::merge(EvidenceMergeMode::Development, vec![first.clone(), other_revision]),
         Err(EvidenceMergeError::MixedCommit { index: 1, .. })
     ));
 
     let other_catalog = bundle("run-b", COMMIT_A, false, b"catalog-b");
     assert!(matches!(
-        EvidenceBundleSet::merge(
-            EvidenceMergeMode::Development,
-            vec![first.clone(), other_catalog]
-        ),
+        EvidenceBundleSet::merge(EvidenceMergeMode::Development, vec![first.clone(), other_catalog]),
         Err(EvidenceMergeError::MixedCatalog { index: 1, .. })
     ));
 
     let dirty = bundle("run-b", COMMIT_A, true, b"catalog-a");
     assert!(matches!(
-        EvidenceBundleSet::merge(
-            EvidenceMergeMode::Release,
-            vec![first.clone(), dirty.clone()]
-        ),
+        EvidenceBundleSet::merge(EvidenceMergeMode::Release, vec![first.clone(), dirty.clone()]),
         Err(EvidenceMergeError::DirtyRelease { index: 1 })
     ));
     EvidenceBundleSet::merge(EvidenceMergeMode::Development, vec![first.clone(), dirty]).unwrap();
@@ -157,18 +143,11 @@ fn merge_rejects_mixed_commits_catalogs_dirty_release_and_replayed_runs() {
 fn merged_bundle_set_has_stable_run_order_and_bound_identity() {
     let first = bundle("run-a", COMMIT_A, false, b"catalog-a");
     let second = bundle("run-b", COMMIT_A, false, b"catalog-a");
-    let merged = EvidenceBundleSet::merge(
-        EvidenceMergeMode::Release,
-        vec![second.clone(), first.clone()],
-    )
-    .unwrap();
+    let merged = EvidenceBundleSet::merge(EvidenceMergeMode::Release, vec![second.clone(), first.clone()]).unwrap();
 
     assert_eq!(merged.mode(), EvidenceMergeMode::Release);
     assert_eq!(merged.repository_commit().as_str(), COMMIT_A);
-    assert_eq!(
-        merged.catalog_digest(),
-        first.run().provenance().catalog_digest()
-    );
+    assert_eq!(merged.catalog_digest(), first.run().provenance().catalog_digest());
     let mut expected_ids = vec![first.run().id(), second.run().id()];
     expected_ids.sort();
     assert_eq!(
@@ -180,10 +159,7 @@ fn merged_bundle_set_has_stable_run_order_and_bound_identity() {
         expected_ids
     );
     assert_eq!(merged.encode_json(), merged.encode_json());
-    assert_eq!(
-        EvidenceBundleSet::parse_json(&merged.encode_json()).unwrap(),
-        merged
-    );
+    assert_eq!(EvidenceBundleSet::parse_json(&merged.encode_json()).unwrap(), merged);
 
     let noncanonical = merged.encode_json().replacen(',', ", ", 1);
     assert!(matches!(
@@ -240,9 +216,7 @@ fn provenance(commit: &str, dirty: bool, catalog: &[u8]) -> RunProvenance {
         ],
         features: vec!["feature-b".to_owned(), "feature-a".to_owned()],
         seed: Some(41),
-        fixture_digests: vec![
-            NamedDigest::new("fixture-a", EvidenceDigest::from_bytes(b"fixture-a")).unwrap(),
-        ],
+        fixture_digests: vec![NamedDigest::new("fixture-a", EvidenceDigest::from_bytes(b"fixture-a")).unwrap()],
         log_digests: vec![NamedDigest::new("log-a", EvidenceDigest::from_bytes(b"log-a")).unwrap()],
     })
     .unwrap()

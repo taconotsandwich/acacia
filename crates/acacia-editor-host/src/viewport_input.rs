@@ -94,11 +94,7 @@ impl ViewportInput {
         self.last = None;
     }
 
-    pub fn begin_gizmo_drag(
-        &mut self,
-        start: Option<(String, TransformValues)>,
-        point: (f32, f32),
-    ) {
+    pub fn begin_gizmo_drag(&mut self, start: Option<(String, TransformValues)>, point: (f32, f32)) {
         self.active = Some(DragMode::Gizmo);
         self.gizmo_start = start;
         self.last = Some(point);
@@ -195,30 +191,23 @@ impl ViewportInput {
 
 /// The selected node's local transform (for seeding a gizmo drag), read from the
 /// session snapshot. `None` when nothing is selected.
-pub fn selected_transform(
-    snapshot: &acacia_editor::state::EditorPanelSnapshot,
-) -> Option<(String, TransformValues)> {
+pub fn selected_transform(snapshot: &acacia_editor::state::EditorPanelSnapshot) -> Option<(String, TransformValues)> {
     let id = snapshot.selected_node_id.clone();
     if id.is_empty() {
         return None;
     }
-    snapshot
-        .nodes
-        .iter()
-        .find(|node| node.id == id)
-        .and_then(|node| {
-            node.transform_3d_shape()
-                .map(|(position, rotation, scale)| {
-                    (
-                        id,
-                        TransformValues {
-                            position,
-                            rotation,
-                            scale,
-                        },
-                    )
-                })
+    snapshot.nodes.iter().find(|node| node.id == id).and_then(|node| {
+        node.transform_3d_shape().map(|(position, rotation, scale)| {
+            (
+                id,
+                TransformValues {
+                    position,
+                    rotation,
+                    scale,
+                },
+            )
         })
+    })
 }
 
 #[cfg(test)]

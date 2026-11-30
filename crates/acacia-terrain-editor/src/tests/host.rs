@@ -35,11 +35,7 @@ impl LiveRouteServices for Editor {
         None
     }
 
-    fn managed_tool_query(
-        &self,
-        callback: &str,
-        request: &EditorHostRequest,
-    ) -> Result<EditorHostValue, String> {
+    fn managed_tool_query(&self, callback: &str, request: &EditorHostRequest) -> Result<EditorHostValue, String> {
         self.queries
             .borrow_mut()
             .push((callback.to_owned(), request.api.clone()));
@@ -132,10 +128,7 @@ fn outline_queries_answer_from_the_request_in_any_session() {
     let answered = dispatch(&mut session, outline, &outline_request());
     assert!(answered.is_success(), "{answered:?}");
     let snapshot = session.snapshot();
-    assert_eq!(
-        query(&snapshot, outline, &outline_request()),
-        Some(answered)
-    );
+    assert_eq!(query(&snapshot, outline, &outline_request()), Some(answered));
 }
 
 #[test]
@@ -146,11 +139,7 @@ fn a_bare_session_has_no_shape_tool() {
     let response = dispatch(&mut session, route(api), &EditorHostRequest::new(api));
     assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::State);
     assert_eq!(
-        query(
-            &session.snapshot(),
-            route(api),
-            &EditorHostRequest::new(api)
-        ),
+        query(&session.snapshot(), route(api), &EditorHostRequest::new(api)),
         None
     );
 }

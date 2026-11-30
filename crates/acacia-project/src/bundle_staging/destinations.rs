@@ -35,15 +35,12 @@ impl StagedDestinations {
                 }
                 return Err(Error::new(
                     ErrorKind::InvalidInput,
-                    format!(
-                        "Windows bundle destination must be relative: '{}'",
-                        path.display()
-                    ),
+                    format!("Windows bundle destination must be relative: '{}'", path.display()),
                 ));
             };
-            let name = name.to_str().ok_or_else(|| {
-                Error::new(ErrorKind::InvalidInput, "bundle destination must be UTF-8")
-            })?;
+            let name = name
+                .to_str()
+                .ok_or_else(|| Error::new(ErrorKind::InvalidInput, "bundle destination must be UTF-8"))?;
             if name.ends_with(['.', ' '])
                 || name.contains([':', '<', '>', '"', '|', '?', '*', '\\'])
                 || name.chars().any(|character| character <= '\u{1f}')
@@ -71,9 +68,9 @@ impl StagedDestinations {
                 }
                 Component::CurDir => {}
                 Component::Normal(name) => {
-                    let name = name.to_str().ok_or_else(|| {
-                        Error::new(ErrorKind::InvalidInput, "bundle destination must be UTF-8")
-                    })?;
+                    let name = name
+                        .to_str()
+                        .ok_or_else(|| Error::new(ErrorKind::InvalidInput, "bundle destination must be UTF-8"))?;
                     result.push(if self.insensitive {
                         name.to_lowercase()
                     } else {
@@ -122,16 +119,13 @@ fn is_windows_device_name(name: &str) -> bool {
         .unwrap_or(name)
         .trim_end_matches(' ')
         .to_ascii_uppercase();
-    matches!(
-        stem.as_str(),
-        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
-    ) || stem
-        .strip_prefix("COM")
-        .or_else(|| stem.strip_prefix("LPT"))
-        .is_some_and(|suffix| {
-            matches!(suffix.as_bytes(), [b'1'..=b'9'])
-                || matches!(suffix, "\u{00b9}" | "\u{00b2}" | "\u{00b3}")
-        })
+    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$")
+        || stem
+            .strip_prefix("COM")
+            .or_else(|| stem.strip_prefix("LPT"))
+            .is_some_and(|suffix| {
+                matches!(suffix.as_bytes(), [b'1'..=b'9']) || matches!(suffix, "\u{00b9}" | "\u{00b2}" | "\u{00b3}")
+            })
 }
 
 pub fn reserve_destination(
@@ -142,19 +136,11 @@ pub fn reserve_destination(
     destinations.reserve(destination, owner, false)
 }
 
-pub fn reserve_directory(
-    destinations: &mut StagedDestinations,
-    destination: &Path,
-    owner: &str,
-) -> Result<(), Error> {
+pub fn reserve_directory(destinations: &mut StagedDestinations, destination: &Path, owner: &str) -> Result<(), Error> {
     destinations.reserve(destination, owner, true)
 }
 
-pub fn reserve_tree(
-    destinations: &mut StagedDestinations,
-    path: &Path,
-    owner: &str,
-) -> Result<(), Error> {
+pub fn reserve_tree(destinations: &mut StagedDestinations, path: &Path, owner: &str) -> Result<(), Error> {
     let metadata = match std::fs::metadata(path) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),

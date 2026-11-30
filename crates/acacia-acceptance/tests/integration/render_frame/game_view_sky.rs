@@ -38,11 +38,7 @@ fn the_game_view_in_play_shows_the_sky_the_built_player_draws() {
 
     let shown = parity.play_in_editor(|_, _, shown| shown);
 
-    assert_same_frame(
-        "the Game View's capture of the sky",
-        &shown,
-        &parity.rendered,
-    );
+    assert_same_frame("the Game View's capture of the sky", &shown, &parity.rendered);
 }
 
 /// A camera that clears to the sky, and a cubemap sky whose six faces are

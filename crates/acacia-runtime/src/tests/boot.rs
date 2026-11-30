@@ -3,10 +3,7 @@ use super::*;
 #[test]
 fn explicit_missing_and_relative_data_paths_fail_before_preparation() {
     let directory = tempfile::tempdir().unwrap();
-    for path in [
-        PathBuf::from("relative/data"),
-        directory.path().join("missing"),
-    ] {
+    for path in [PathBuf::from("relative/data"), directory.path().join("missing")] {
         let mut prepared = false;
         let result = build_app(AppBoot::at(&path).prepare(|_, _| {
             prepared = true;
@@ -17,9 +14,7 @@ fn explicit_missing_and_relative_data_paths_fail_before_preparation() {
             error
                 .to_string()
                 .contains("application data directory must be absolute")
-                || error
-                    .to_string()
-                    .contains("runtime data directory is incomplete")
+                || error.to_string().contains("runtime data directory is incomplete")
         );
         assert!(!prepared);
     }
@@ -29,12 +24,11 @@ fn explicit_missing_and_relative_data_paths_fail_before_preparation() {
 /// script fixture linked into this binary is wired, and the physics one
 /// declares access to `Rigidbody3D`, which only the physics package registers.
 #[cfg(not(feature = "native-plugin-embedded"))]
-const FIXTURE_PACKAGES: &[&str] =
-    if cfg!(all(feature = "scripting-rs", feature = "acacia-physics3d")) {
-        &["acacia-physics3d"]
-    } else {
-        &[]
-    };
+const FIXTURE_PACKAGES: &[&str] = if cfg!(all(feature = "scripting-rs", feature = "acacia-physics3d")) {
+    &["acacia-physics3d"]
+} else {
+    &[]
+};
 
 #[cfg(not(feature = "native-plugin-embedded"))]
 fn fixture() -> tempfile::TempDir {
@@ -62,11 +56,7 @@ fn production_boot_prepares_and_shuts_down_application_services() {
     let cleanup = std::sync::Arc::clone(&shutdowns);
     let mut app = build_app(AppBoot::at(directory.path()).prepare(|app, info| {
         assert_eq!(info.data_dir, directory.path());
-        assert!(
-            app.world
-                .get_resource::<acacia_loader::AssetServer>()
-                .is_some()
-        );
+        assert!(app.world.get_resource::<acacia_loader::AssetServer>().is_some());
         preparation.set(true);
         app.add_shutdown_hook("application-service", move |_| {
             cleanup.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -95,10 +85,7 @@ fn failed_preparation_cleans_up_registered_services() {
         Err("service setup failed".to_owned())
     }));
     let error = result.err().expect("preparation must fail startup");
-    assert!(matches!(
-        error,
-        AppPreparationError::StartupAndShutdown { .. }
-    ));
+    assert!(matches!(error, AppPreparationError::StartupAndShutdown { .. }));
     assert!(error.to_string().contains("service setup failed"));
     assert!(error.to_string().contains("cleanup failed"));
     assert_eq!(shutdowns.load(std::sync::atomic::Ordering::SeqCst), 1);

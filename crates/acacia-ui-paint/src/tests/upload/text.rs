@@ -13,12 +13,7 @@ fn label(scale: f32, transform: Option<[f32; 16]>) -> (UiDrawList, UiGpuUploadSc
         color: [1.0; 4],
     });
     list.text_baselines.insert(0, baseline);
-    for (top, height) in [
-        (10.4, 16.0),
-        (10.4, 16.0),
-        (baseline + 1.3, 1.0),
-        (0.0, 40.0),
-    ] {
+    for (top, height) in [(10.4, 16.0), (10.4, 16.0), (baseline + 1.3, 1.0), (0.0, 40.0)] {
         list.rect_instances
             .push(UiRectInstance::solid([4.25, top], [1.0, height], [1.0; 4]));
     }
@@ -59,10 +54,7 @@ fn label_quads_have_whole_physical_baselines_at_every_window_scale() {
             let glyph = scratch.resolved_text_instances[0];
             let y_offset = transform.map_or(0.0, |matrix| matrix[13]);
             let baseline = (glyph.position[1] + 10.0 / scale + y_offset) * scale + 5.35;
-            assert!(
-                (baseline - baseline.round()).abs() < 0.00001,
-                "{scale}: {baseline}"
-            );
+            assert!((baseline - baseline.round()).abs() < 0.00001, "{scale}: {baseline}");
             assert_eq!(glyph.position[0], list.text_instances[0].position[0]);
             assert_eq!(glyph.size, list.text_instances[0].size);
         }
@@ -74,8 +66,7 @@ fn caret_selection_and_underline_receive_the_glyph_lines_correction() {
     for scale in [1.0, 1.25, 1.5, 2.0] {
         let (list, mut scratch) = label(scale, None);
         resolve_text_instances_into(&World::new(), &list, &mut scratch);
-        let delta =
-            scratch.resolved_text_instances[0].position[1] - list.text_instances[0].position[1];
+        let delta = scratch.resolved_text_instances[0].position[1] - list.text_instances[0].position[1];
         assert!(delta.abs() > 0.01);
         for index in 0..3 {
             let rect = scratch.resolved_rect_instances[index];
@@ -102,8 +93,7 @@ fn lines_in_one_batch_snap_their_own_baselines() {
     let mut second = list.text_instances[0];
     second.position[1] += 16.3;
     list.text_instances.push(second);
-    list.text_baselines
-        .insert(1, list.text_baselines[&0] + 16.3);
+    list.text_baselines.insert(1, list.text_baselines[&0] + 16.3);
     list.batches[0].instance_count = 2;
     resolve_text_instances_into(&World::new(), &list, &mut scratch);
     for glyph in &scratch.resolved_text_instances {
@@ -145,10 +135,7 @@ fn world_label_baselines_follow_each_outputs_projection_and_viewport() {
     world.register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
     let entity = world.spawn();
     world.add_component(entity, acacia_ecs::GlobalTransform2D::identity());
-    world.insert_resource(ScreenSize {
-        width: 64,
-        height: 64,
-    });
+    world.insert_resource(ScreenSize { width: 64, height: 64 });
     let mut providers = acacia_render::CameraViewportProviders::new();
     providers.register_viewport_provider(|world, viewports| {
         let camera = world.resource::<CurrentRenderView>().entity.unwrap();
@@ -195,12 +182,8 @@ fn world_label_baselines_follow_each_outputs_projection_and_viewport() {
         let expected_y_offset = 4.0 + 24.0 * (1.0 - scale + 0.075);
         assert!((grid.offset[1] - expected_y_offset).abs() < 0.00001);
         resolve_text_instances_into(&world, &list, &mut scratch);
-        let baseline = (scratch.resolved_text_instances[0].position[1] + 10.0) * grid.scale[1]
-            + grid.offset[1];
-        assert!(
-            (baseline - baseline.round()).abs() < 0.00001,
-            "{scale}: {baseline}"
-        );
+        let baseline = (scratch.resolved_text_instances[0].position[1] + 10.0) * grid.scale[1] + grid.offset[1];
+        assert!((baseline - baseline.round()).abs() < 0.00001, "{scale}: {baseline}");
     }
     let mut targets = acacia_gpu::RenderTextureRegistry::new();
     let target = targets
@@ -209,9 +192,7 @@ fn world_label_baselines_follow_each_outputs_projection_and_viewport() {
     world.insert_resource(targets);
     world.resource_mut::<CurrentRenderView>().target_texture = Some(target.to_bits());
     assert_eq!(
-        crate::renderer::world_ui_pixel_grid(&world, &entry)
-            .unwrap()
-            .scale,
+        crate::renderer::world_ui_pixel_grid(&world, &entry).unwrap().scale,
         [3.0; 2]
     );
     world.resource_mut::<CurrentRenderView>().view_projection = glam::Mat4::from_rotation_z(0.3);

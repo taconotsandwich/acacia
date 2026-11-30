@@ -33,9 +33,6 @@ fn managed_fixed_time_tracks_the_authoritative_ecs_timestep() {
 
     app.update();
 
-    assert_eq!(
-        app.world.resource::<TimeResource>().fixed_delta_time,
-        fixed_delta
-    );
+    assert_eq!(app.world.resource::<TimeResource>().fixed_delta_time, fixed_delta);
     assert_eq!(app.world.resource::<FixedDeltaObserved>().0, fixed_delta);
 }

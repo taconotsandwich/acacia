@@ -318,8 +318,7 @@ fn update_emits_reloaded_event_but_recreate_does_not() {
         // Re-running create with the SAME id dedups (load_from_bytes returns the
         // existing handle WITHOUT reloading): no Reloaded event.
         assert_eq!(create_triangle(&bytes), StatusCode::Ok);
-        let after_recreate =
-            scope.with_mut(|world| world.get_resource::<AssetServer>().unwrap().drain_events());
+        let after_recreate = scope.with_mut(|world| world.get_resource::<AssetServer>().unwrap().drain_events());
         assert!(
             !after_recreate
                 .iter()
@@ -329,8 +328,7 @@ fn update_emits_reloaded_event_but_recreate_does_not() {
 
         // Update goes through perform_reload, which DOES emit Reloaded.
         assert_eq!(create_update_triangle(&bytes), StatusCode::Ok);
-        let after_update =
-            scope.with_mut(|world| world.get_resource::<AssetServer>().unwrap().drain_events());
+        let after_update = scope.with_mut(|world| world.get_resource::<AssetServer>().unwrap().drain_events());
         assert!(
             after_update
                 .iter()
@@ -397,11 +395,7 @@ fn resident_count_tracks_script_mesh_create_and_release() {
         // Releasing meshes drops the resident count one-for-one.
         for (i, bytes) in ids.iter().enumerate() {
             assert_eq!(acacia_mesh_release(Some(bytes)), StatusCode::Ok);
-            assert_eq!(
-                count(),
-                (ids.len() - i - 1) as i32,
-                "count falls by one per Release"
-            );
+            assert_eq!(count(), (ids.len() - i - 1) as i32, "count falls by one per Release");
         }
 
         assert_eq!(count(), 0);
@@ -556,18 +550,8 @@ fn build_mesh_encodes_deterministically_for_fixed_input() {
             .iter()
             .map(|c| [c[0], c[1], c[2]])
             .collect(),
-        normals: normals
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .map(|c| [c[0], c[1], c[2]])
-            .collect(),
-        uvs: uvs
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|c| [c[0], c[1]])
-            .collect(),
+        normals: normals.as_chunks::<3>().0.iter().map(|c| [c[0], c[1], c[2]]).collect(),
+        uvs: uvs.as_chunks::<2>().0.iter().map(|c| [c[0], c[1]]).collect(),
         colors: Vec::new(),
         indices: indices.clone(),
     };

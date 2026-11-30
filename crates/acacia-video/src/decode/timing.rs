@@ -102,9 +102,7 @@ impl FrameTimeline {
             Some(duration) if duration.is_finite() && duration > 0.0 => duration,
             _ => self.nominal,
         };
-        let stated = pts
-            .filter(|pts| pts.is_finite())
-            .map(|pts| pts - self.origin);
+        let stated = pts.filter(|pts| pts.is_finite()).map(|pts| pts - self.origin);
         let placed = match (stated, self.last) {
             // A timestamp that advances on its predecessor is taken as stated.
             (Some(pts), Some(last)) if pts > last.pts => pts,
@@ -120,10 +118,7 @@ impl FrameTimeline {
             // there is, counted from where a seek left the sequence.
             (None, None) => self.produced as f64 * self.nominal,
         };
-        let placed = Placed {
-            pts: placed,
-            duration,
-        };
+        let placed = Placed { pts: placed, duration };
         self.produced += 1;
         self.last = Some(placed);
         placed

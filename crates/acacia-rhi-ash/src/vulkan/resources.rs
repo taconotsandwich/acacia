@@ -1,13 +1,11 @@
 use std::sync::{Arc, Mutex, atomic::AtomicU64};
 
 use acacia_rhi::{
-    BufferDescriptor, BufferHandle, BufferUsages, GraphicsFeatures, MemoryIntent, ObjectHandle,
-    RhiError, RhiResult, SamplerDescriptor, SamplerHandle, SurfaceFrameHandle, TextureAspect,
-    TextureDescriptor, TextureFormat, TextureHandle, TextureViewDescriptor, TextureViewDimension,
-    TextureViewHandle,
+    BufferDescriptor, BufferHandle, BufferUsages, GraphicsFeatures, MemoryIntent, ObjectHandle, RhiError, RhiResult,
+    SamplerDescriptor, SamplerHandle, SurfaceFrameHandle, TextureAspect, TextureDescriptor, TextureFormat,
+    TextureHandle, TextureViewDescriptor, TextureViewDimension, TextureViewHandle,
     validation::{
-        validate_buffer_descriptor, validate_sampler_descriptor, validate_texture_descriptor,
-        validate_texture_view,
+        validate_buffer_descriptor, validate_sampler_descriptor, validate_texture_descriptor, validate_texture_view,
     },
 };
 use ash::vk;
@@ -105,10 +103,7 @@ impl Drop for NativeSampler {
 }
 
 impl VulkanDevice {
-    pub(super) fn create_buffer_impl(
-        &self,
-        descriptor: &BufferDescriptor,
-    ) -> RhiResult<BufferHandle> {
+    pub(super) fn create_buffer_impl(&self, descriptor: &BufferDescriptor) -> RhiResult<BufferHandle> {
         validate_buffer_descriptor(descriptor, &self.adapter().capabilities)?;
 
         let create_info = vk::BufferCreateInfo::default()
@@ -136,10 +131,7 @@ impl VulkanDevice {
         Ok(lock(&self.buffers).insert(Arc::new(native)))
     }
 
-    pub(super) fn create_texture_impl(
-        &self,
-        descriptor: &TextureDescriptor,
-    ) -> RhiResult<TextureHandle> {
+    pub(super) fn create_texture_impl(&self, descriptor: &TextureDescriptor) -> RhiResult<TextureHandle> {
         validate_texture_descriptor(descriptor, &self.adapter().capabilities)?;
         let format = native_format(&self.owner, descriptor.format, "texture")?;
         let transient = descriptor.memory == MemoryIntent::TransientAttachment;
@@ -174,9 +166,7 @@ impl VulkanDevice {
                 create_info.usage,
                 create_info.flags,
             )
-            .map_err(|error| {
-                resource_error("failed to query exact Vulkan image format support", error)
-            })?;
+            .map_err(|error| resource_error("failed to query exact Vulkan image format support", error))?;
         image::validate_format_properties(
             descriptor,
             &create_info,
@@ -228,9 +218,7 @@ impl VulkanDevice {
         };
         let validated = validate_texture_view(descriptor, &texture_descriptor)?;
         if validated.dimension == TextureViewDimension::CubeArray
-            && !self
-                .enabled_features()
-                .contains(GraphicsFeatures::CUBE_ARRAY_TEXTURES)
+            && !self.enabled_features().contains(GraphicsFeatures::CUBE_ARRAY_TEXTURES)
         {
             return Err(RhiError::RequiredFeatureMissing {
                 feature: "CUBE_ARRAY_TEXTURES",
@@ -258,8 +246,7 @@ impl VulkanDevice {
         );
         if native_view_usage.is_empty() {
             return Err(RhiError::UsageMismatch {
-                reason: "texture view format has no view-capable usage requested by its parent"
-                    .to_string(),
+                reason: "texture view format has no view-capable usage requested by its parent".to_string(),
             });
         }
         let subresource_range = vk::ImageSubresourceRange::default()
@@ -298,10 +285,7 @@ impl VulkanDevice {
         Ok(lock(&self.texture_views).insert(Arc::new(native)))
     }
 
-    pub(super) fn create_sampler_impl(
-        &self,
-        descriptor: &SamplerDescriptor,
-    ) -> RhiResult<SamplerHandle> {
+    pub(super) fn create_sampler_impl(&self, descriptor: &SamplerDescriptor) -> RhiResult<SamplerHandle> {
         validate_sampler_descriptor(descriptor, &self.adapter().capabilities)?;
         let anisotropic = descriptor.max_anisotropy > 1;
         if anisotropic && !self.owner.sampler_anisotropy() {
@@ -329,17 +313,14 @@ impl VulkanDevice {
             .anisotropy_enable(anisotropic)
             .max_anisotropy(f32::from(descriptor.max_anisotropy))
             .compare_enable(descriptor.compare.is_some())
-            .compare_op(
-                descriptor
-                    .compare
-                    .map_or(vk::CompareOp::NEVER, mappings::compare_op),
-            )
+            .compare_op(descriptor.compare.map_or(vk::CompareOp::NEVER, mappings::compare_op))
             .min_lod(descriptor.lod_min_clamp)
             .max_lod(descriptor.lod_max_clamp)
-            .border_color(descriptor.border_color.map_or(
-                vk::BorderColor::FLOAT_TRANSPARENT_BLACK,
-                mappings::border_color,
-            ));
+            .border_color(
+                descriptor
+                    .border_color
+                    .map_or(vk::BorderColor::FLOAT_TRANSPARENT_BLACK, mappings::border_color),
+            );
         self.owner.reserve_sampler()?;
         // SAFETY: every enum and numeric field has passed shared and Vulkan-specific validation.
         let value = match unsafe { self.owner.raw().create_sampler(&create_info, None) } {
@@ -401,11 +382,7 @@ impl VulkanDevice {
     }
 }
 
-pub(super) fn native_format(
-    owner: &DeviceOwner,
-    format: TextureFormat,
-    object: &'static str,
-) -> RhiResult<vk::Format> {
+pub(super) fn native_format(owner: &DeviceOwner, format: TextureFormat, object: &'static str) -> RhiResult<vk::Format> {
     native_texture_format(format, |candidate| owner.format_properties(candidate)).ok_or_else(|| {
         RhiError::InvalidDescriptor {
             object,

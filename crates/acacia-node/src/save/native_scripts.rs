@@ -29,17 +29,12 @@ pub(super) fn collect_native_script_tables(
         let count = captured.len();
         let mut fields: Table = captured.into_iter().collect();
         if fields.len() != count {
-            return Err(error(
-                "native field capture contains duplicate names".into(),
-            ));
+            return Err(error("native field capture contains duplicate names".into()));
         }
-        let enabled = !world.component_is_enableable(*component)
-            || world.is_instance_enabled_by_id(entity, *component, 0);
+        let enabled =
+            !world.component_is_enableable(*component) || world.is_instance_enabled_by_id(entity, *component, 0);
         crate::set_component_table_enabled(&mut fields, enabled);
-        if scripts
-            .insert(reader.name.clone(), Value::Table(fields))
-            .is_some()
-        {
+        if scripts.insert(reader.name.clone(), Value::Table(fields)).is_some() {
             return Err(error(
                 "multiple live stores resolve to the same canonical script name".into(),
             ));

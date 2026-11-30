@@ -17,10 +17,7 @@ pub(super) fn select(
     if state.keyed_view(element).is_none() {
         return;
     }
-    let projection = state
-        .collections
-        .projection(view)
-        .expect("collection projection");
+    let projection = state.collections.projection(view).expect("collection projection");
     let root = projection.items[item].root;
     if nearest_interactive_control(state.view(), target).is_some_and(|control| control != root) {
         return;
@@ -33,10 +30,7 @@ pub(super) fn select(
     if mode == UiSelectionMode::None {
         return;
     }
-    let key = state.nodes[root as usize]
-        .item_key
-        .clone()
-        .expect("projected key");
+    let key = state.nodes[root as usize].item_key.clone().expect("projected key");
     let control = modifiers.contains(acacia_ui_api::UiActionModifiers::CONTROL)
         || modifiers.contains(acacia_ui_api::UiActionModifiers::META);
     let shift = modifiers.contains(acacia_ui_api::UiActionModifiers::SHIFT);
@@ -75,11 +69,7 @@ pub(super) fn select(
         selected = vec![key.clone()];
     }
     if !shift {
-        state
-            .collections
-            .projection_mut(view)
-            .unwrap()
-            .selection_anchor = Some(key);
+        state.collections.projection_mut(view).unwrap().selection_anchor = Some(key);
     }
     state.set_selection_at(
         element,
@@ -130,11 +120,8 @@ pub(super) fn jump(
         StepOp::PageDecrement => (at + page).min(keys.len() - 1),
         _ => return false,
     };
-    let previous = state
-        .focused_node
-        .map(|node| UiActionSource::new(state, node));
-    let Ok(target) = state.materialize_collection_target(focus.view, &keys[index], focus.local)
-    else {
+    let previous = state.focused_node.map(|node| UiActionSource::new(state, node));
+    let Ok(target) = state.materialize_collection_target(focus.view, &keys[index], focus.local) else {
         return true;
     };
     let Some(target) = focus_target(state.view(), target) else {

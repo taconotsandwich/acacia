@@ -124,10 +124,7 @@ struct ExecutionNode {
     set_label: String,
     registration_order: usize,
     // The native parallel executor reads placement.
-    #[cfg_attr(
-        not(all(feature = "parallel", not(target_arch = "wasm32"))),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(all(feature = "parallel", not(target_arch = "wasm32"))), allow(dead_code))]
     placement: ExecutionPlacement,
     access_mode: AccessMode,
     access: Access,
@@ -145,10 +142,7 @@ pub struct PhaseExecutor {
     parallel_scratch: Mutex<ParallelExecutionScratch>,
     #[cfg(test)]
     // The native std run reads parallel under test.
-    #[cfg_attr(
-        not(all(feature = "parallel", not(target_arch = "wasm32"))),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(all(feature = "parallel", not(target_arch = "wasm32"))), allow(dead_code))]
     parallel: bool,
 }
 
@@ -182,10 +176,7 @@ impl PhaseExecutor {
     fn set_ordering_edges(&self) -> Vec<(usize, usize)> {
         let mut indices_by_label: HashMap<&str, Vec<usize>> = HashMap::new();
         for (idx, node) in self.nodes.iter().enumerate() {
-            indices_by_label
-                .entry(node.set_label.as_str())
-                .or_default()
-                .push(idx);
+            indices_by_label.entry(node.set_label.as_str()).or_default().push(idx);
         }
 
         let mut edges = Vec::new();
@@ -227,11 +218,8 @@ impl PhaseExecutor {
 
         let mut nodes: Vec<Option<ExecutionNode>> = self.nodes.drain(..).map(Some).collect();
         for idx in order {
-            self.nodes.push(
-                nodes[idx]
-                    .take()
-                    .expect("topo-sort emits each execution node once"),
-            );
+            self.nodes
+                .push(nodes[idx].take().expect("topo-sort emits each execution node once"));
         }
     }
 

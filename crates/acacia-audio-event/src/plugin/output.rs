@@ -30,11 +30,7 @@ pub fn switch_audio_output_device(
 }
 
 #[cfg(target_arch = "wasm32")]
-fn switch_output(
-    world: &mut World,
-    device: Option<&str>,
-    backend: Option<AudioBackend>,
-) -> Result<(), AudioError> {
+fn switch_output(world: &mut World, device: Option<&str>, backend: Option<AudioBackend>) -> Result<(), AudioError> {
     validate_device_request(device, backend)?;
     let state = world
         .get_resource::<AudioState>()
@@ -61,17 +57,12 @@ fn switch_output(
             .select_device(generation, device.map(str::to_owned), name)
             .map_err(AudioError::Device)
     } else {
-        process::select_web_output(&control, generation, device.map(str::to_owned), name)
-            .map_err(AudioError::Device)
+        process::select_web_output(&control, generation, device.map(str::to_owned), name).map_err(AudioError::Device)
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn switch_output(
-    world: &mut World,
-    device: Option<&str>,
-    backend: Option<AudioBackend>,
-) -> Result<(), AudioError> {
+fn switch_output(world: &mut World, device: Option<&str>, backend: Option<AudioBackend>) -> Result<(), AudioError> {
     validate_device_request(device, backend)?;
     let (control, generation, mut config, clock, previous) = {
         let Some(state) = world.get_resource::<AudioState>() else {
@@ -94,16 +85,14 @@ fn switch_output(
     };
     config.output_device = device.map(str::to_owned);
     config.output_backend = backend;
-    let application_result = world
-        .get_resource::<ApplicationAudioRuntime>()
-        .map(|runtime| {
-            runtime
-                .output
-                .as_ref()
-                .ok_or_else(|| AudioError::Device("audio output owner stopped".into()))?
-                .switch_device(&config)
-                .map_err(AudioError::Device)
-        });
+    let application_result = world.get_resource::<ApplicationAudioRuntime>().map(|runtime| {
+        runtime
+            .output
+            .as_ref()
+            .ok_or_else(|| AudioError::Device("audio output owner stopped".into()))?
+            .switch_device(&config)
+            .map_err(AudioError::Device)
+    });
     if let Some(result) = application_result {
         let format = result?;
         world
@@ -216,9 +205,7 @@ fn install(world: &mut World, handles: AudioRuntimeHandles) {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     {
         spatial_systems::clear_source_instances(world);
-        if let Some(cache) =
-            world.get_resource_mut::<acacia_audio_device::state::AudioSourceVelocityCache>()
-        {
+        if let Some(cache) = world.get_resource_mut::<acacia_audio_device::state::AudioSourceVelocityCache>() {
             cache.voice_updates_internal().clear();
         }
     }
@@ -248,9 +235,7 @@ impl Command for PollOutputRoute {
     fn apply(self: Box<Self>, world: &mut World) {
         let changed = world
             .get_resource::<AudioState>()
-            .filter(|state| {
-                !acacia_audio_io::session::Session::for_clock(&state.clock_handle()).suspended()
-            })
+            .filter(|state| !acacia_audio_io::session::Session::for_clock(&state.clock_handle()).suspended())
             .and_then(|state| state.output_access().ok())
             .is_some_and(|output| output.take_route_change());
         if changed {
@@ -264,10 +249,7 @@ impl Command for PollOutputRoute {
 #[cfg(not(target_arch = "wasm32"))]
 fn refresh_output_route(world: &mut World) {
     let format = if let Some(runtime) = world.get_resource::<ApplicationAudioRuntime>() {
-        let route = runtime
-            .output
-            .as_ref()
-            .and_then(OutputLifetime::current_route);
+        let route = runtime.output.as_ref().and_then(OutputLifetime::current_route);
         route.and_then(|route| {
             let mut format = world.get_resource::<AudioState>()?.output_format()?.clone();
             format.device_id = route.id;
@@ -282,9 +264,7 @@ fn refresh_output_route(world: &mut World) {
             .and_then(|(control, generation)| process::refresh_output_route(&control, generation))
     };
     if let Some(format) = format {
-        world
-            .resource_mut::<AudioState>()
-            .set_output_format(Some(format));
+        world.resource_mut::<AudioState>().set_output_format(Some(format));
     }
 }
 
@@ -317,10 +297,7 @@ impl Command for PollWebSelection {
             return;
         };
         let completion = if let Some(runtime) = world.get_resource::<ApplicationAudioRuntime>() {
-            runtime
-                .output
-                .as_ref()
-                .and_then(OutputLifetime::take_selection)
+            runtime.output.as_ref().and_then(OutputLifetime::take_selection)
         } else {
             process::poll_web_selection(&control, generation)
         };

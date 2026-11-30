@@ -7,9 +7,8 @@ use std::{
 
 use acacia_process_supervisor::LineChannel;
 use acacia_test::{
-    EvidenceRequest, EvidenceResponse, FailureKind, TestFailure, TestLog, TestResult,
-    TestSessionRequest, TestSessionResponse, WorkerRequest, WorkerRequestEnvelope, WorkerResponse,
-    WorkerResponseEnvelope,
+    EvidenceRequest, EvidenceResponse, FailureKind, TestFailure, TestLog, TestResult, TestSessionRequest,
+    TestSessionResponse, WorkerRequest, WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope,
 };
 
 pub(crate) struct WorkerClient {
@@ -51,34 +50,19 @@ impl WorkerClient {
         }
         let (mut channel, lease) = match image.target {
             crate::TestTarget::Native => {
-                let executable = image
-                    .executable
-                    .as_ref()
-                    .ok_or("native image has no executable")?;
+                let executable = image.executable.as_ref().ok_or("native image has no executable")?;
                 let mut command = Command::new(executable);
                 command.arg("--project-tests");
                 (LineChannel::spawn(&mut command, timeout)?, Lease::Native)
             }
             crate::TestTarget::Web => {
-                let (lease, socket) =
-                    crate::browser::BrowserLease::launch(&image.artifact, &canceled, deadline)?;
-                (
-                    LineChannel::over_socket(socket, timeout)?,
-                    Lease::Browser(lease),
-                )
+                let (lease, socket) = crate::browser::BrowserLease::launch(&image.artifact, &canceled, deadline)?;
+                (LineChannel::over_socket(socket, timeout)?, Lease::Browser(lease))
             }
             crate::TestTarget::Android | crate::TestTarget::IosSimulator => {
-                let (lease, socket) = crate::device::DeviceLease::launch(
-                    image,
-                    device,
-                    grant_microphone,
-                    &canceled,
-                    deadline,
-                )?;
-                (
-                    LineChannel::over_socket(socket, timeout)?,
-                    Lease::Device(lease),
-                )
+                let (lease, socket) =
+                    crate::device::DeviceLease::launch(image, device, grant_microphone, &canceled, deadline)?;
+                (LineChannel::over_socket(socket, timeout)?, Lease::Device(lease))
             }
         };
         channel.set_cancellation(canceled);
@@ -127,15 +111,10 @@ impl WorkerClient {
         result: &mut TestResult,
     ) -> Result<(), String> {
         if self.is_remote() {
-            self.channel
-                .set_deadline(Instant::now() + Duration::from_secs(30));
-            let retained = crate::evidence::retain_evidence(
-                project,
-                artifacts,
-                update,
-                result,
-                &mut |request| self.evidence(request),
-            );
+            self.channel.set_deadline(Instant::now() + Duration::from_secs(30));
+            let retained = crate::evidence::retain_evidence(project, artifacts, update, result, &mut |request| {
+                self.evidence(request)
+            });
             self.begin_cleanup();
             retained?;
         }
@@ -143,25 +122,17 @@ impl WorkerClient {
     }
 
     pub(crate) fn begin_cleanup(&mut self) {
-        self.channel
-            .set_cancellation(Arc::new(AtomicBool::new(false)));
-        self.channel
-            .set_deadline(Instant::now() + Duration::from_secs(3));
+        self.channel.set_cancellation(Arc::new(AtomicBool::new(false)));
+        self.channel.set_deadline(Instant::now() + Duration::from_secs(3));
     }
 
-    pub(crate) fn test_session(
-        &mut self,
-        request: TestSessionRequest,
-    ) -> Result<TestSessionResponse, TestFailure> {
-        match self
-            .exchange(WorkerRequest::Session(request))
-            .map_err(infrastructure)?
-        {
+    pub(crate) fn test_session(&mut self, request: TestSessionRequest) -> Result<TestSessionResponse, TestFailure> {
+        match self.exchange(WorkerRequest::Session(request)).map_err(infrastructure)? {
             WorkerResponse::Session(result) => result,
-            response => Err(infrastructure(self.channel.retire(
-                format!("unexpected test session response: {response:?}"),
-                false,
-            ))),
+            response => Err(infrastructure(
+                self.channel
+                    .retire(format!("unexpected test session response: {response:?}"), false),
+            )),
         }
     }
 
@@ -177,9 +148,7 @@ impl WorkerClient {
                 response => Err(format!("unexpected test shutdown response: {response:?}")),
             });
         let cleanup = self.channel.close(None).and_then(|status| {
-            if (self.is_remote() && status.is_none())
-                || status.is_some_and(|status| status.success())
-            {
+            if (self.is_remote() && status.is_none()) || status.is_some_and(|status| status.success()) {
                 Ok(())
             } else {
                 Err(format!("test worker did not exit successfully: {status:?}"))
@@ -206,26 +175,19 @@ impl WorkerClient {
         let platform = self.lease.close();
         match (process, platform) {
             (Ok(()), result) | (result, Ok(())) => result,
-            (Err(process), Err(platform)) => {
-                Err(format!("{process}; platform cleanup: {platform}"))
-            }
+            (Err(process), Err(platform)) => Err(format!("{process}; platform cleanup: {platform}")),
         }
     }
 
     fn exchange(&mut self, request: WorkerRequest) -> Result<WorkerResponse, String> {
         let id = self.next_id;
-        self.next_id = self
-            .next_id
-            .checked_add(1)
-            .ok_or("test request ID exhausted")?;
-        let mut request = serde_json::to_string(&WorkerRequestEnvelope { id, request })
-            .map_err(|error| error.to_string())?;
+        self.next_id = self.next_id.checked_add(1).ok_or("test request ID exhausted")?;
+        let mut request =
+            serde_json::to_string(&WorkerRequestEnvelope { id, request }).map_err(|error| error.to_string())?;
         request.push('\n');
         let (frame, complete) = self.channel.exchange(request)?;
         if !complete {
-            return Err(self
-                .channel
-                .retire("truncated test worker response".to_owned(), false));
+            return Err(self.channel.retire("truncated test worker response".to_owned(), false));
         }
         let response = serde_json::from_str::<WorkerResponseEnvelope>(&frame).map_err(|error| {
             self.channel
@@ -233,10 +195,7 @@ impl WorkerClient {
         })?;
         if response.id != Some(id) {
             return Err(self.channel.retire(
-                format!(
-                    "test response ID {:?} does not match request {id}",
-                    response.id
-                ),
+                format!("test response ID {:?} does not match request {id}", response.id),
                 false,
             ));
         }

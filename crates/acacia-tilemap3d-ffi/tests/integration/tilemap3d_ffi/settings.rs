@@ -2,9 +2,8 @@
 //! coordinates the cell size and the global transform drive.
 
 use acacia_tilemap3d_ffi::{
-    acacia_tilemap3d_get_cast_shadows, acacia_tilemap3d_get_cell_size,
-    acacia_tilemap3d_get_tile_anchor, acacia_tilemap3d_local_to_tile,
-    acacia_tilemap3d_set_tile_anchor, acacia_tilemap3d_tile_to_local,
+    acacia_tilemap3d_get_cast_shadows, acacia_tilemap3d_get_cell_size, acacia_tilemap3d_get_tile_anchor,
+    acacia_tilemap3d_local_to_tile, acacia_tilemap3d_set_tile_anchor, acacia_tilemap3d_tile_to_local,
     acacia_tilemap3d_tile_to_world, acacia_tilemap3d_world_to_tile,
 };
 
@@ -24,10 +23,7 @@ fn ffi_settings_round_trip_and_reject_invalid_values() {
         };
         let shadows = || {
             let mut out = Slot::new(u8::MAX);
-            assert_eq!(
-                acacia_tilemap3d_get_cast_shadows(entity, out.out()),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_tilemap3d_get_cast_shadows(entity, out.out()), StatusCode::Ok);
             out.get()
         };
 
@@ -36,10 +32,7 @@ fn ffi_settings_round_trip_and_reject_invalid_values() {
         assert_eq!(shadows(), 1);
 
         let size = Vec3::new(2.0, 1.0, 0.5);
-        assert_eq!(
-            acacia_tilemap3d_set_cell_size(entity, ffi(size)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_tilemap3d_set_cell_size(entity, ffi(size)), StatusCode::Ok);
         assert_eq!(read(acacia_tilemap3d_get_cell_size), size);
         scope.with_mut(|world| assert_eq!(live(world, entity, Tilemap3D::cell_size), size));
         for bad in [
@@ -60,10 +53,7 @@ fn ffi_settings_round_trip_and_reject_invalid_values() {
             acacia_tilemap3d_set_tile_anchor(entity, ffi(Vec3::new(0.0, -1.0, 2.0))),
             StatusCode::Ok
         );
-        assert_eq!(
-            read(acacia_tilemap3d_get_tile_anchor),
-            Vec3::new(0.0, -1.0, 2.0)
-        );
+        assert_eq!(read(acacia_tilemap3d_get_tile_anchor), Vec3::new(0.0, -1.0, 2.0));
         assert_eq!(
             acacia_tilemap3d_set_tile_anchor(entity, ffi(Vec3::splat(f32::NEG_INFINITY))),
             StatusCode::InvalidArgument
@@ -112,13 +102,7 @@ fn ffi_coordinates_follow_the_cell_size_and_global_transform() {
         let mut cell = Slot::new([i32::MIN; 3]);
         for expected in [IVec3::ZERO, IVec3::new(1, 2, 3), IVec3::new(-4, 7, -1)] {
             assert_eq!(
-                acacia_tilemap3d_tile_to_world(
-                    entity,
-                    expected.x,
-                    expected.y,
-                    expected.z,
-                    out.out()
-                ),
+                acacia_tilemap3d_tile_to_world(entity, expected.x, expected.y, expected.z, out.out()),
                 StatusCode::Ok
             );
             assert_eq!(

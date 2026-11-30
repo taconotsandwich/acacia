@@ -108,10 +108,7 @@ impl ThumbnailQueue {
 
     #[cfg(test)]
     fn pending_ids(&self) -> Vec<String> {
-        self.pending
-            .iter()
-            .map(|target| target.asset_id.clone())
-            .collect()
+        self.pending.iter().map(|target| target.asset_id.clone()).collect()
     }
 }
 
@@ -155,15 +152,9 @@ impl ModelThumbnails {
         }
     }
 
-    pub fn refresh_imported_assets(
-        &mut self,
-        changed: &[AssetId],
-        removed: &[AssetId],
-    ) -> Result<(), String> {
+    pub fn refresh_imported_assets(&mut self, changed: &[AssetId], removed: &[AssetId]) -> Result<(), String> {
         let result = self.renderer.as_mut().map_or(Ok(()), |renderer| {
-            renderer
-                .refresh_imported_assets(changed, removed)
-                .map(|_| ())
+            renderer.refresh_imported_assets(changed, removed).map(|_| ())
         });
         self.queue.invalidate_all();
         self.cached.clear();
@@ -201,10 +192,7 @@ impl ModelThumbnails {
                         let in_flight = queue.in_flight.take().expect("in_flight present");
                         update.completed = finish_capture(queue, in_flight, [width, height]);
                         if let Some(frame) = &update.completed {
-                            cached.insert((
-                                frame.asset_id.clone(),
-                                frame.import_action_sha256.clone(),
-                            ));
+                            cached.insert((frame.asset_id.clone(), frame.import_action_sha256.clone()));
                         }
                     } else {
                         // Kick the next settle frame (readback is now clear).
@@ -270,12 +258,7 @@ fn start_capture(
     }
     let Some(bounds) = renderer.loaded_world_bounds() else {
         // No hydrated mesh: the model would render blank, so skip it.
-        mark_failed(
-            queued,
-            failed,
-            &target,
-            "no renderable mesh geometry".to_string(),
-        );
+        mark_failed(queued, failed, &target, "no renderable mesh geometry".to_string());
         return;
     };
 
@@ -309,11 +292,7 @@ fn mark_failed(
     );
 }
 
-fn finish_capture(
-    queue: &mut ThumbnailQueue,
-    in_flight: InFlight,
-    size: [u32; 2],
-) -> Option<RenderedThumbnail> {
+fn finish_capture(queue: &mut ThumbnailQueue, in_flight: InFlight, size: [u32; 2]) -> Option<RenderedThumbnail> {
     let key = in_flight.target.key();
     queue.queued.remove(&key);
     if let Some(pixels) = in_flight.last_frame {

@@ -19,10 +19,7 @@ fn inactive_tools_ignore_input_and_draw_nothing() {
     );
     assert_eq!(
         session
-            .call(
-                "toolKey",
-                &json!({"key": "KeyP", "pressed": true, "modifiers": {}})
-            )
+            .call("toolKey", &json!({"key": "KeyP", "pressed": true, "modifiers": {}}))
             .unwrap(),
         "ignored"
     );
@@ -30,8 +27,8 @@ fn inactive_tools_ignore_input_and_draw_nothing() {
 }
 
 use crate::{
-    EditorContext, EditorTool, EditorTools, Key, ToolDrawContext, ToolKeyEvent, ToolPointerEvent,
-    ToolResponse, editor_tool,
+    EditorContext, EditorTool, EditorTools, Key, ToolDrawContext, ToolKeyEvent, ToolPointerEvent, ToolResponse,
+    editor_tool,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -49,12 +46,7 @@ fn note(name: &str) -> Result<(), String> {
         .map(|_| ())
 }
 
-#[editor_tool(
-    "fixture.paint",
-    name = "Paint",
-    icon = "assets/icons/paint.png",
-    order = 4
-)]
+#[editor_tool("fixture.paint", name = "Paint", icon = "assets/icons/paint.png", order = 4)]
 impl EditorTool for Paint {
     fn is_available(&self) -> Result<bool, String> {
         Ok(EditorContext::current()?
@@ -118,9 +110,7 @@ fn tool_instances_run_lifecycle_pointer_key_draw_and_availability() {
     let read = Rc::clone(&available);
     let session = EditorPluginSession::new(move |route, arguments| match route {
         "fixture.tool" => {
-            heard
-                .borrow_mut()
-                .push(arguments["name"].as_str().unwrap().to_owned());
+            heard.borrow_mut().push(arguments["name"].as_str().unwrap().to_owned());
             Ok(json!(null))
         }
         "fixture.available" => Ok(json!(read.get())),
@@ -134,25 +124,10 @@ fn tool_instances_run_lifecycle_pointer_key_draw_and_availability() {
     assert!(EditorTools::get_registered_tools().is_err());
     assert!(session.enable_tools().is_empty());
     assert!(session.enable_tools().is_empty());
-    assert_eq!(
-        session.call("hasTool", &json!("fixture.paint")).unwrap(),
-        true
-    );
-    assert_eq!(
-        session
-            .call("toolAvailable", &json!("fixture.paint"))
-            .unwrap(),
-        true
-    );
-    session
-        .call("command", &json!("fixture.activate.paint"))
-        .unwrap();
-    assert_eq!(
-        session
-            .call("activateTool", &json!("fixture.paint"))
-            .unwrap(),
-        true
-    );
+    assert_eq!(session.call("hasTool", &json!("fixture.paint")).unwrap(), true);
+    assert_eq!(session.call("toolAvailable", &json!("fixture.paint")).unwrap(), true);
+    session.call("command", &json!("fixture.activate.paint")).unwrap();
+    assert_eq!(session.call("activateTool", &json!("fixture.paint")).unwrap(), true);
     assert_eq!(
         session
             .call(
@@ -168,10 +143,7 @@ fn tool_instances_run_lifecycle_pointer_key_draw_and_availability() {
     );
     assert_eq!(
         session
-            .call(
-                "toolKey",
-                &json!({"key": "KeyP", "pressed": true, "modifiers": {}})
-            )
+            .call("toolKey", &json!({"key": "KeyP", "pressed": true, "modifiers": {}}))
             .unwrap(),
         "handled"
     );
@@ -198,18 +170,8 @@ fn tool_instances_run_lifecycle_pointer_key_draw_and_availability() {
         }])
     );
     available.set(false);
-    assert_eq!(
-        session
-            .call("toolAvailable", &json!("fixture.paint"))
-            .unwrap(),
-        false
-    );
-    assert_eq!(
-        session
-            .call("activateTool", &json!("fixture.paint"))
-            .unwrap(),
-        false
-    );
+    assert_eq!(session.call("toolAvailable", &json!("fixture.paint")).unwrap(), false);
+    assert_eq!(session.call("activateTool", &json!("fixture.paint")).unwrap(), false);
     assert_eq!(session.call("drawTool", &json!(null)).unwrap(), json!([]));
     assert!(session.shutdown().is_empty());
     assert!(session.shutdown().is_empty());
@@ -226,11 +188,7 @@ fn tool_instances_run_lifecycle_pointer_key_draw_and_availability() {
             "disable"
         ]
     );
-    assert!(
-        session
-            .call("activateTool", &json!("fixture.paint"))
-            .is_err()
-    );
+    assert!(session.call("activateTool", &json!("fixture.paint")).is_err());
 }
 
 #[test]
@@ -243,10 +201,7 @@ fn a_tool_that_fails_enable_has_no_executable_instance() {
     let failures = session.enable_tools();
     assert_eq!(failures.len(), 1);
     assert!(failures[0].contains("enable refused"));
-    assert_eq!(
-        session.call("hasTool", &json!("fixture.paint")).unwrap(),
-        false
-    );
+    assert_eq!(session.call("hasTool", &json!("fixture.paint")).unwrap(), false);
     assert!(
         session
             .call("activateTool", &json!("fixture.paint"))
@@ -276,10 +231,7 @@ fn tool_drawing_writes_each_shape_and_measures_pixels() {
     draw.screen_disc([0.0; 3], 6.0, red).unwrap();
     assert!(draw.screen_square([0.0; 3], -1.0, red).is_err());
     assert!(draw.line([f32::NAN; 3], [0.0; 3], red, true).is_err());
-    assert!(
-        draw.mesh(crate::AssetId::NIL, glam::Mat4::IDENTITY, red)
-            .is_err()
-    );
+    assert!(draw.mesh(crate::AssetId::NIL, glam::Mat4::IDENTITY, red).is_err());
     assert_eq!(draw.pixels_to_world([0.25, 0.0, 0.5]).unwrap(), 0.5);
 
     let mut world = glam::Mat4::IDENTITY.to_cols_array();

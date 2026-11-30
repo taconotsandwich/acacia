@@ -2,18 +2,16 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_validation::{EvidenceDigest, ValidationOutcome};
 
-use super::{
-    AcceptanceAggregateQualification, AcceptanceEvidenceSubmission, AcceptanceQualificationError,
-};
+use super::{AcceptanceAggregateQualification, AcceptanceEvidenceSubmission, AcceptanceQualificationError};
 use crate::{
-    AcceptanceEnvironment, AutomatedEvidenceReport, FixtureIdentity, ManualEvidenceSubmission,
-    ManualJudgment, ManualScenarioJudgment, ScenarioMetadata, contract::TestAuthorityScenario,
+    AcceptanceEnvironment, AutomatedEvidenceReport, FixtureIdentity, ManualEvidenceSubmission, ManualJudgment,
+    ManualScenarioJudgment, ScenarioMetadata, contract::TestAuthorityScenario,
     evidence::AutomatedScenarioEvidenceRecord,
 };
 
 use super::test_support::{
-    TEST_REVISION, TempRepository, automated, completed_outcome_with_result, envelope,
-    envelope_for_reviewed, exact_run_provenance, fixtures, manual, reviewed_corpus, scenario,
+    TEST_REVISION, TempRepository, automated, completed_outcome_with_result, envelope, envelope_for_reviewed,
+    exact_run_provenance, fixtures, manual, reviewed_corpus, scenario,
 };
 
 fn qualify_acceptance_reports(
@@ -46,10 +44,7 @@ fn submission(
     AcceptanceEvidenceSubmission {
         envelope: evidence.envelope,
         authority: evidence.authority,
-        evidence_locator: format!(
-            "evidence-{}-{}.ndjson",
-            metadata.automation, metadata.environment
-        ),
+        evidence_locator: format!("evidence-{}-{}.ndjson", metadata.automation, metadata.environment),
     }
 }
 
@@ -95,10 +90,7 @@ fn submission_with_report(
     AcceptanceEvidenceSubmission {
         envelope: evidence.envelope,
         authority: evidence.authority,
-        evidence_locator: format!(
-            "evidence-{}-{}.ndjson",
-            metadata.automation, metadata.environment
-        ),
+        evidence_locator: format!("evidence-{}-{}.ndjson", metadata.automation, metadata.environment),
     }
 }
 
@@ -145,8 +137,7 @@ fn manual_submission_with_judgment(
         &artifact_digest,
     )
     .unwrap();
-    let formal_catalog =
-        super::acceptance_catalog_digest(&reviewed, TEST_REVISION, target).unwrap();
+    let formal_catalog = super::acceptance_catalog_digest(&reviewed, TEST_REVISION, target).unwrap();
     let fixture_digest = crate::fixture_inventory_digest(&resolved).unwrap();
     ManualEvidenceSubmission::new(
         &reviewed,
@@ -180,12 +171,7 @@ fn aggregate_reports_missing_automated_and_manual_targets_without_fake_passes() 
     let aggregate = qualify_acceptance_reports(
         &repository,
         &resolved,
-        vec![submission(
-            &repository,
-            &resolved,
-            &headless,
-            "headless-run",
-        )],
+        vec![submission(&repository, &resolved, &headless, "headless-run")],
         Vec::new(),
     )
     .unwrap();
@@ -227,11 +213,7 @@ fn aggregate_qualifies_with_distinct_evidence_for_every_authored_target() {
             submission(&repository, &resolved, &headless, "headless-run"),
             submission(&repository, &resolved, &gpu, "gpu-run"),
         ],
-        vec![manual_submission(
-            &repository,
-            &manual_scenario,
-            "manual-run",
-        )],
+        vec![manual_submission(&repository, &manual_scenario, "manual-run")],
     )
     .unwrap();
 
@@ -253,8 +235,7 @@ fn canonical_manual_submission_qualifies_exact_envelope_bytes() {
     let resolved = fixtures(reviewed.metadata());
     let submission = manual_submission(&repository, &metadata, "manual-canonical-run");
 
-    let qualification =
-        super::qualify_manual_evidence(&reviewed, &resolved, &submission, TEST_REVISION).unwrap();
+    let qualification = super::qualify_manual_evidence(&reviewed, &resolved, &submission, TEST_REVISION).unwrap();
 
     assert_eq!(qualification.outcome(), ValidationOutcome::Passed);
     assert!(qualification.qualifies_scope());
@@ -277,8 +258,7 @@ fn manual_nonconformance_is_honestly_red() {
         ManualJudgment::DoesNotConform,
     );
 
-    let qualification =
-        super::qualify_manual_evidence(&reviewed, &resolved, &submission, TEST_REVISION).unwrap();
+    let qualification = super::qualify_manual_evidence(&reviewed, &resolved, &submission, TEST_REVISION).unwrap();
 
     assert_eq!(qualification.outcome(), ValidationOutcome::Failed);
     assert!(!qualification.qualifies_scope());
@@ -293,12 +273,7 @@ fn aggregate_preserves_single_complete_automated_target_gate() {
     let aggregate = qualify_acceptance_reports(
         &repository,
         &resolved,
-        vec![submission(
-            &repository,
-            &resolved,
-            &headless,
-            "headless-only-run",
-        )],
+        vec![submission(&repository, &resolved, &headless, "headless-only-run")],
         Vec::new(),
     )
     .unwrap();
@@ -316,12 +291,7 @@ fn complete_catalog_requires_every_target_and_accepts_qualified_product_red() {
     let missing = super::qualify_complete_acceptance_catalog(
         &reviewed_corpus(&repository),
         &resolved,
-        vec![submission(
-            &repository,
-            &resolved,
-            &headless,
-            "headless-only",
-        )],
+        vec![submission(&repository, &resolved, &headless, "headless-only")],
         TEST_REVISION,
     )
     .unwrap_err();
@@ -335,13 +305,7 @@ fn complete_catalog_requires_every_target_and_accepts_qualified_product_red() {
         &reviewed_corpus(&repository),
         &resolved,
         vec![
-            submission_with_result(
-                &repository,
-                &resolved,
-                &headless,
-                "headless-product-red",
-                false,
-            ),
+            submission_with_result(&repository, &resolved, &headless, "headless-product-red", false),
             submission(&repository, &resolved, &gpu, "gpu-pass"),
         ],
         TEST_REVISION,
@@ -374,12 +338,7 @@ fn complete_catalog_counts_a_skipped_target_as_skipped_without_its_evidence() {
     let qualification = super::aggregate::qualify_complete_acceptance_catalog_skipping(
         &reviewed_corpus(&repository),
         &resolved,
-        vec![submission(
-            &repository,
-            &resolved,
-            &headless,
-            "headless-pass",
-        )],
+        vec![submission(&repository, &resolved, &headless, "headless-pass")],
         TEST_REVISION,
         &skipped,
     )
@@ -439,21 +398,11 @@ fn complete_catalog_rejects_mixed_subjects_and_runner_failures() {
         &resolved,
         vec![
             submission(&repository, &resolved, &headless, "headless-valid"),
-            submission_with_report(
-                &repository,
-                &resolved,
-                &gpu,
-                "gpu-run-failure",
-                true,
-                |report| {
-                    report
-                        .record_run_failure(
-                            "catalog.test-run-failure",
-                            "synthetic aggregate negative control",
-                        )
-                        .unwrap();
-                },
-            ),
+            submission_with_report(&repository, &resolved, &gpu, "gpu-run-failure", true, |report| {
+                report
+                    .record_run_failure("catalog.test-run-failure", "synthetic aggregate negative control")
+                    .unwrap();
+            }),
         ],
         TEST_REVISION,
     )
@@ -475,12 +424,7 @@ fn aggregate_rejects_unauthored_duplicate_and_replayed_submissions() {
     let foreign_repository = TempRepository::new();
     let foreign_gpu = scenario(&foreign_repository, TestAuthorityScenario::Gpu);
     let foreign_fixtures = fixtures(std::slice::from_ref(&foreign_gpu));
-    let unauthored = submission(
-        &foreign_repository,
-        &foreign_fixtures,
-        &foreign_gpu,
-        "unauthored-run",
-    );
+    let unauthored = submission(&foreign_repository, &foreign_fixtures, &foreign_gpu, "unauthored-run");
     assert!(matches!(
         qualify_acceptance_reports(&repository, &resolved, vec![unauthored], Vec::new()),
         Err(AcceptanceQualificationError::InvalidInput(message))
@@ -534,11 +478,7 @@ fn aggregate_rejects_duplicate_manual_target_attestations() {
 fn aggregate_rejects_unauthored_manual_attestations() {
     let manual_repository = TempRepository::new();
     let manual_scenario = scenario(&manual_repository, TestAuthorityScenario::ManualHeadless);
-    let unauthored_manual = manual_submission(
-        &manual_repository,
-        &manual_scenario,
-        "unauthored-manual-run",
-    );
+    let unauthored_manual = manual_submission(&manual_repository, &manual_scenario, "unauthored-manual-run");
 
     let automated_repository = TempRepository::new();
     let automated = scenario(&automated_repository, TestAuthorityScenario::HeadlessA);

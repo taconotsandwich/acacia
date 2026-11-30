@@ -15,14 +15,10 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         let Ok(id) = id.parse::<EdgeId>() else {
             return false;
         };
-        self.graph().session.as_ref().is_some_and(|session| {
-            session
-                .source()
-                .graph()
-                .edges
-                .iter()
-                .any(|edge| edge.id == id)
-        })
+        self.graph()
+            .session
+            .as_ref()
+            .is_some_and(|session| session.source().graph().edges.iter().any(|edge| edge.id == id))
     }
 
     /// The selectable options for an enum-valued edge property, as
@@ -39,43 +35,24 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         let Some(target) = graph.edges.iter().find(|edge| edge.id == id) else {
             return Vec::new();
         };
-        if let Some(GraphValue::Variable(held)) =
-            self.graph().schemas.edge_field_value(graph, target, &key)
-        {
-            let declared = self
-                .graph()
-                .schemas
-                .declared_edge_property(graph, target, &key);
+        if let Some(GraphValue::Variable(held)) = self.graph().schemas.edge_field_value(graph, target, &key) {
+            let declared = self.graph().schemas.declared_edge_property(graph, target, &key);
             return self.variable_options(graph, held, declared.map(|field| &field.value_type));
         }
         enum_options(
             target.properties.get(&key),
-            self.graph()
-                .schemas
-                .declared_edge_property(graph, target, &key),
-            graph
-                .edges
-                .iter()
-                .filter_map(|edge| edge.properties.get(&key)),
+            self.graph().schemas.declared_edge_property(graph, target, &key),
+            graph.edges.iter().filter_map(|edge| edge.properties.get(&key)),
         )
     }
 
     /// The edge `id` names, `property`'s key, and what a field for it edits.
-    fn edge_field(
-        &self,
-        id: &str,
-        property: &str,
-    ) -> Result<(EdgeId, DescriptorKey, GraphValue), GraphAuthoringError> {
+    fn edge_field(&self, id: &str, property: &str) -> Result<(EdgeId, DescriptorKey, GraphValue), GraphAuthoringError> {
         let edge = id
             .parse::<EdgeId>()
             .map_err(|_| GraphAuthoringError::InvalidElementId(id.to_string()))?;
-        let key = DescriptorKey::new(property)
-            .map_err(|error| GraphAuthoringError::InvalidEdit(error.to_string()))?;
-        let session = self
-            .graph()
-            .session
-            .as_ref()
-            .ok_or(GraphAuthoringError::NoOpenGraph)?;
+        let key = DescriptorKey::new(property).map_err(|error| GraphAuthoringError::InvalidEdit(error.to_string()))?;
+        let session = self.graph().session.as_ref().ok_or(GraphAuthoringError::NoOpenGraph)?;
         let graph = session.source().graph();
         let model = graph
             .edges
@@ -86,24 +63,14 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
             .graph()
             .schemas
             .edge_field_value(graph, model, &key)
-            .ok_or_else(|| {
-                GraphAuthoringError::InvalidEdit(format!(
-                    "edge {edge} has no authored property '{key}'"
-                ))
-            })?;
+            .ok_or_else(|| GraphAuthoringError::InvalidEdit(format!("edge {edge} has no authored property '{key}'")))?;
         Ok((edge, key, value))
     }
 
-    fn declared_edge_property(
-        &self,
-        edge: EdgeId,
-        key: &DescriptorKey,
-    ) -> Option<&PropertyDescriptor> {
+    fn declared_edge_property(&self, edge: EdgeId, key: &DescriptorKey) -> Option<&PropertyDescriptor> {
         let graph = self.graph().session.as_ref()?.source().graph();
         let model = graph.edges.iter().find(|candidate| candidate.id == edge)?;
-        self.graph()
-            .schemas
-            .declared_edge_property(graph, model, key)
+        self.graph().schemas.declared_edge_property(graph, model, key)
     }
 }
 
@@ -116,11 +83,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
         self.apply_graph_commands(
             "Set Graph edge property",
-            vec![GraphCommand::SetEdgeProperty {
-                edge,
-                property,
-                value,
-            }],
+            vec![GraphCommand::SetEdgeProperty { edge, property, value }],
         )
     }
 
@@ -132,26 +95,21 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         property: &str,
         value: &str,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
-        let edited = self
-            .edge_field(edge, property)
-            .and_then(|(id, key, current)| {
-                let unsets = value.trim().is_empty()
-                    && self
-                        .declared_edge_property(id, &key)
-                        .is_some_and(|declared| empty_text_unsets(declared, &current));
-                let value = if unsets {
-                    None
-                } else {
-                    Some(parse_graph_value_text(&current, value)?)
-                };
-                Ok((id, key, value))
-            });
+        let edited = self.edge_field(edge, property).and_then(|(id, key, current)| {
+            let unsets = value.trim().is_empty()
+                && self
+                    .declared_edge_property(id, &key)
+                    .is_some_and(|declared| empty_text_unsets(declared, &current));
+            let value = if unsets {
+                None
+            } else {
+                Some(parse_graph_value_text(&current, value)?)
+            };
+            Ok((id, key, value))
+        });
         match edited {
             Ok((edge, property, value)) => self.set_graph_edge_property(edge, property, value),
-            Err(error) => (
-                self.report_graph_error("Graph property edit failed", error),
-                None,
-            ),
+            Err(error) => (self.report_graph_error("Graph property edit failed", error), None),
         }
     }
 
@@ -177,16 +135,14 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         property: &str,
         op: ComponentArrayOp,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
-        let edited = self
-            .edge_field(edge, property)
-            .and_then(|(id, key, current)| {
-                let GraphValue::List(list) = current else {
-                    return Err(not_a_list(id, &key));
-                };
-                let element = new_list_element(self.declared_edge_property(id, &key), &list);
-                let (label, list) = apply_list_op(&key, list, op, element)?;
-                Ok((label, id, key, list))
-            });
+        let edited = self.edge_field(edge, property).and_then(|(id, key, current)| {
+            let GraphValue::List(list) = current else {
+                return Err(not_a_list(id, &key));
+            };
+            let element = new_list_element(self.declared_edge_property(id, &key), &list);
+            let (label, list) = apply_list_op(&key, list, op, element)?;
+            Ok((label, id, key, list))
+        });
         match edited {
             Ok((label, edge, property, list)) => self.apply_graph_commands(
                 label,
@@ -196,10 +152,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                     value: Some(GraphValue::List(list)),
                 }],
             ),
-            Err(error) => (
-                self.report_graph_error("Graph list edit failed", error),
-                None,
-            ),
+            Err(error) => (self.report_graph_error("Graph list edit failed", error), None),
         }
     }
 
@@ -236,13 +189,8 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             .edge_field(edge, property)
             .and_then(|(id, key, current)| Ok((id, key, edit(&current)?)));
         match edited {
-            Ok((edge, property, value)) => {
-                self.set_graph_edge_property(edge, property, Some(value))
-            }
-            Err(error) => (
-                self.report_graph_error("Graph property edit failed", error),
-                None,
-            ),
+            Ok((edge, property, value)) => self.set_graph_edge_property(edge, property, Some(value)),
+            Err(error) => (self.report_graph_error("Graph property edit failed", error), None),
         }
     }
 }

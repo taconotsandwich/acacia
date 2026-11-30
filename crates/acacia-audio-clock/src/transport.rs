@@ -29,9 +29,7 @@ impl<T> RuntimeSender<T> {
         if producer.is_abandoned() {
             return Err(command);
         }
-        producer
-            .push(command)
-            .map_err(|rtrb::PushError::Full(command)| command)
+        producer.push(command).map_err(|rtrb::PushError::Full(command)| command)
     }
 }
 

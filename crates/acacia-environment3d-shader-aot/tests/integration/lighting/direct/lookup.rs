@@ -103,9 +103,7 @@ fn pipeline(
     let module = gpu
         .create_shader_module(&api::ShaderModuleDescriptor {
             label: Some(name),
-            package: shaders
-                .package(&VariantKey::new(name, BTreeSet::new()))
-                .unwrap(),
+            package: shaders.package(&VariantKey::new(name, BTreeSet::new())).unwrap(),
         })
         .unwrap();
     let layout = gpu
@@ -201,11 +199,7 @@ fn check_bytes(gpu: &GpuDevice, lookup: &api::Texture, brdf: &api::Texture) {
             let row = &bytes[at..at + side * 8];
             if y < 64 {
                 let source = (layer * 64 * 64 + y * 64) * 8;
-                same_bytes(
-                    &row[..64 * 8],
-                    &ltc[source..source + 64 * 8],
-                    "LTC source row",
-                );
+                same_bytes(&row[..64 * 8], &ltc[source..source + 64 * 8], "LTC source row");
                 assert!(row[64 * 8..].iter().all(|byte| *byte == 0));
             } else {
                 assert!(row.iter().all(|byte| *byte == 0));
@@ -243,10 +237,7 @@ fn storage(binding: u32, read_only: bool) -> api::BindGroupLayoutEntry {
 fn check(gpu: &GpuDevice, grow: bool) {
     let shaders = build_shader_library(
         &[
-            (
-                "acacia-light3d",
-                acacia_light3d::shader_registry::VARIANT_SETS,
-            ),
+            ("acacia-light3d", acacia_light3d::shader_registry::VARIANT_SETS),
             ("lookup-test", &[PROBE]),
         ],
         &[shader_backend(gpu)],
@@ -436,12 +427,7 @@ fn check(gpu: &GpuDevice, grow: bool) {
             ],
         })
         .unwrap();
-    let pipeline = pipeline(
-        gpu,
-        &shaders,
-        PROBE.name,
-        &[Some(&inputs), Some(&lookup_layout)],
-    );
+    let pipeline = pipeline(gpu, &shaders, PROBE.name, &[Some(&inputs), Some(&lookup_layout)]);
     let mut encoder = gpu.create_command_encoder(&Default::default());
     {
         let mut pass = encoder.begin_compute_pass(&Default::default());
@@ -460,8 +446,7 @@ fn check(gpu: &GpuDevice, grow: bool) {
     let after = gpu
         .submit(command)
         .expect("encoded lookup retains its texture and sampler");
-    let bytes =
-        pollster::block_on(gpu.read_buffer(&output, 0..output.size(), Some(after))).unwrap();
+    let bytes = pollster::block_on(gpu.read_buffer(&output, 0..output.size(), Some(after))).unwrap();
     let values: Vec<[f32; 4]> = bytes
         .as_chunks::<16>()
         .0

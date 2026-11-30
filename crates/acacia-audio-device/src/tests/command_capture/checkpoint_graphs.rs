@@ -24,11 +24,7 @@ use acacia_audio_source_graph::runtime::replacement::GraphVoice;
 use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 use std::sync::Arc;
 
-pub(super) fn source(
-    kind: SourceGraphNodeKind,
-    channels: u16,
-    clip: &Arc<AudioClip>,
-) -> SourceGraph {
+pub(super) fn source(kind: SourceGraphNodeKind, channels: u16, clip: &Arc<AudioClip>) -> SourceGraph {
     let mut definition = SourceGraphDefinition::default();
     definition
         .node(1, kind)
@@ -40,13 +36,7 @@ pub(super) fn source(
                 default: Some(GraphValue::Float(0.73)),
             },
         )
-        .node(
-            3,
-            SourceGraphNodeKind::Gain {
-                channels,
-                gain: 1.0,
-            },
-        )
+        .node(3, SourceGraphNodeKind::Gain { channels, gain: 1.0 })
         .node(
             4,
             SourceGraphNodeKind::Effect {
@@ -192,14 +182,7 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
         let data: Arc<[f32]> = streams::pcm(16000, 1).into();
         let weak = Arc::downgrade(&data);
         let clip = Arc::new(if cached {
-            AudioClip::streaming(
-                Default::default(),
-                AudioCodec::Wav,
-                24000,
-                1,
-                16000,
-                16000.0 / 24000.0,
-            )
+            AudioClip::streaming(Default::default(), AudioCodec::Wav, 24000, 1, 16000, 16000.0 / 24000.0)
         } else {
             AudioClip::buffered(Arc::clone(&data), 24000, 1, 16000, 16000.0 / 24000.0)
         });
@@ -216,14 +199,12 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
                         autoplay,
                         &acacia_audio_core::AudioMemory::default(),
                         || {
-                            Ok(acacia_audio_mixer::mixer::state::VoiceSampleSource::Buffer(
-                                Arc::clone(&data),
-                            ))
+                            Ok(acacia_audio_mixer::mixer::state::VoiceSampleSource::Buffer(Arc::clone(
+                                &data,
+                            )))
                         },
                     )
-                    .map(|clip| {
-                        clip as Box<dyn acacia_audio_source_graph::runtime::clip::GraphClip>
-                    })
+                    .map(|clip| clip as Box<dyn acacia_audio_source_graph::runtime::clip::GraphClip>)
                 },
             )
             .unwrap();
@@ -268,9 +249,7 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
             for _ in 0..3 {
                 let capture = &capture;
                 let bytes = &bytes;
-                scope.spawn(move || {
-                    assert_eq!(*bytes, serde_json::to_vec(&capture.snapshot()).unwrap())
-                });
+                scope.spawn(move || assert_eq!(*bytes, serde_json::to_vec(&capture.snapshot()).unwrap()));
             }
         });
         drop(capture);
@@ -342,16 +321,7 @@ fn command_capture_checkpoint_preserves_graph_streams_across_repeated_recordings
         let log = capture.snapshot();
         assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
         assert_eq!(log.status.unavailable, 0);
-        assert_eq!(
-            log.checkpoint
-                .as_ref()
-                .unwrap()
-                .active
-                .iter()
-                .flatten()
-                .count(),
-            1
-        );
+        assert_eq!(log.checkpoint.as_ref().unwrap().active.iter().flatten().count(), 1);
         assert!(run.samples.iter().any(|sample| sample.abs() > 0.01));
         assert_eq!(replay(log, &[1, 19, 117]), run.samples);
         drop(capture);
@@ -360,13 +330,7 @@ fn command_capture_checkpoint_preserves_graph_streams_across_repeated_recordings
 
 #[test]
 fn command_capture_checkpoint_charges_graph_pcm_before_copying_and_keeps_playback_alive() {
-    let clip = Arc::new(AudioClip::buffered(
-        streams::pcm(96000, 1).into(),
-        48000,
-        1,
-        96000,
-        2.0,
-    ));
+    let clip = Arc::new(AudioClip::buffered(streams::pcm(96000, 1).into(), 48000, 1, 96000, 2.0));
     let source = source(clip_node(), 1, &clip);
     let mut run = Run::new();
     run.audio.play(&source, &PlayOptions::default()).unwrap();
@@ -415,8 +379,6 @@ fn command_capture_checkpoint_charges_graph_pcm_before_copying_and_keeps_playbac
             2 => graph.id = 0,
             _ => unreachable!(),
         }
-        assert!(
-            AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()).is_err()
-        );
+        assert!(AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()).is_err());
     }
 }

@@ -26,10 +26,7 @@ fn config() -> AudioConfig {
     }
 }
 
-fn controls() -> (
-    AudioMixer<MixerHost>,
-    crossbeam_channel::Receiver<AudioCommand>,
-) {
+fn controls() -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
     let config = config();
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let fixture = MixerFixture::new(sender, &config);
@@ -42,11 +39,7 @@ fn take_analyzer(
     expected_slot: usize,
 ) -> Option<Box<dyn AudioAnalyzer>> {
     match receiver.try_recv().expect("an analyzer command") {
-        AudioCommand::SetBusAnalyzer {
-            bus,
-            slot,
-            analyzer,
-        } => {
+        AudioCommand::SetBusAnalyzer { bus, slot, analyzer } => {
             assert_eq!(bus, expected_bus);
             assert_eq!(slot, expected_slot);
             analyzer
@@ -116,11 +109,7 @@ fn metered_dbfs(engine: &MixerEngine, bus: BusId) -> f32 {
 }
 
 /// The mixer side started a tap and handed its analyzer to `engine`.
-fn tapped(
-    receiver: &crossbeam_channel::Receiver<AudioCommand>,
-    bus: BusId,
-    engine: &mut MixerEngine,
-) {
+fn tapped(receiver: &crossbeam_channel::Receiver<AudioCommand>, bus: BusId, engine: &mut MixerEngine) {
     let analyzer = take_analyzer(receiver, bus, SLOT).expect("an analyzer to install");
     engine
         .apply_command(AudioCommand::SetBusAnalyzer {
@@ -146,10 +135,7 @@ fn the_loudness_of_a_playing_voice_reaches_the_game() {
     render(&mut engine, 188);
 
     let level = metered_dbfs(&engine, bus);
-    assert!(
-        level > -30.0 && level < -20.0,
-        "the voice reached the bus: {level}"
-    );
+    assert!(level > -30.0 && level < -20.0, "the voice reached the bus: {level}");
     let snapshot = mixer.loudness(bus).expect("a reading after 100 ms");
     assert_eq!(snapshot.sequence, 20);
     assert_eq!(snapshot.sample_rate, RATE);
@@ -197,30 +183,16 @@ fn a_reset_starts_the_measurement_over() {
     assert_close(after.momentary_lufs, quiet, 0.2, "momentary");
     assert_close(after.integrated_lufs, quiet, 0.2, "integrated");
     assert_close(after.max_momentary_lufs, quiet, 0.2, "max momentary");
-    assert_close(
-        after.true_peak_dbtp,
-        quiet,
-        0.4,
-        "the peak forgot the louder voice",
-    );
+    assert_close(after.true_peak_dbtp, quiet, 0.4, "the peak forgot the louder voice");
     assert!(receiver.is_empty(), "a reset needs no command");
 }
 
 #[test]
 fn unknown_buses_are_refused_and_send_nothing() {
     let (mut mixer, receiver) = controls();
-    assert!(matches!(
-        mixer.start_loudness(BusId(7)),
-        Err(AudioError::InvalidBus(_))
-    ));
-    assert!(matches!(
-        mixer.stop_loudness(BusId(7)),
-        Err(AudioError::InvalidBus(_))
-    ));
-    assert!(matches!(
-        mixer.reset_loudness(BusId(7)),
-        Err(AudioError::InvalidBus(_))
-    ));
+    assert!(matches!(mixer.start_loudness(BusId(7)), Err(AudioError::InvalidBus(_))));
+    assert!(matches!(mixer.stop_loudness(BusId(7)), Err(AudioError::InvalidBus(_))));
+    assert!(matches!(mixer.reset_loudness(BusId(7)), Err(AudioError::InvalidBus(_))));
     assert!(mixer.loudness(BusId(7)).is_none());
     assert!(!mixer.loudness_running(BusId(7)));
     mixer.reset_loudness(BusId(0)).unwrap();
@@ -233,9 +205,7 @@ fn spectrum_and_loudness_taps_share_a_bus() {
     use acacia_audio_analysis::SpectrumOptions;
 
     let (mut mixer, receiver) = controls();
-    mixer
-        .start_spectrum(BusId(0), &SpectrumOptions::default())
-        .unwrap();
+    mixer.start_spectrum(BusId(0), &SpectrumOptions::default()).unwrap();
     mixer.start_loudness(BusId(0)).unwrap();
     assert!(take_analyzer(&receiver, BusId(0), 0).is_some());
     assert!(take_analyzer(&receiver, BusId(0), SLOT).is_some());

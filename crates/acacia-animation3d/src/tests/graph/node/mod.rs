@@ -9,9 +9,7 @@ fn test_graph_node_sample_clip() {
         out: 0,
     };
     match &node {
-        GraphNode::SampleClip {
-            speed_param, out, ..
-        } => {
+        GraphNode::SampleClip { speed_param, out, .. } => {
             assert_eq!(*speed_param, Some(3));
             assert_eq!(*out, 0);
         }

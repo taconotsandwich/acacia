@@ -77,8 +77,7 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
                     Some((
                         _,
                         Expr::Lit(ExprLit {
-                            lit: Lit::Int(value),
-                            ..
+                            lit: Lit::Int(value), ..
                         }),
                     )) => value.base10_parse::<u32>().ok(),
                     Some(_) => None,
@@ -105,10 +104,7 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
     }
 }
 
-fn expand_struct(
-    ident: &Ident,
-    fields: &[(Ident, String, &syn::Type)],
-) -> syn::Result<TokenStream> {
+fn expand_struct(ident: &Ident, fields: &[(Ident, String, &syn::Type)]) -> syn::Result<TokenStream> {
     let wire = quote!(::acacia_net::rpc::wire);
     // The static that holds the shape cannot name `Self`, so field types
     // name the struct instead.
@@ -130,9 +126,7 @@ fn expand_struct(
     let deserialize_guard = guard(quote!(__D::Error as #serde::de::Error));
     let count = fields.len();
     let names: Vec<_> = fields.iter().map(|(name, _, _)| name).collect();
-    let locals: Vec<_> = (0..count)
-        .map(|index| format_ident!("__field_{index}"))
-        .collect();
+    let locals: Vec<_> = (0..count).map(|index| format_ident!("__field_{index}")).collect();
     let indices = 0..count;
     let expecting = format!("struct {ident}");
     Ok(quote! {

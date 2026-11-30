@@ -12,9 +12,7 @@ use std::{
 };
 
 use acacia_dylib::{EDITOR_FAILED, EditorCommandFn, EditorEventFn, EditorV1, PLUGIN_OK};
-use acacia_script_manifest::editor::{
-    CommandDeclaration, ManagedEditorDeclarations, MenuItemDeclaration,
-};
+use acacia_script_manifest::editor::{CommandDeclaration, ManagedEditorDeclarations, MenuItemDeclaration};
 
 use crate::editor_events::{EDITOR_EVENT_KINDS, EditorEvent};
 
@@ -59,9 +57,7 @@ impl PluginCallbacks {
         registrations
             .subscriptions
             .retain(|subscription| subscription.plugin != plugin);
-        registrations
-            .commands
-            .retain(|command| command.plugin != plugin);
+        registrations.commands.retain(|command| command.plugin != plugin);
     }
 
     pub(crate) fn has_subscriptions(&self) -> bool {
@@ -93,11 +89,7 @@ impl PluginCallbacks {
     }
 
     pub(super) fn has_command(&self, id: &str) -> bool {
-        self.0
-            .borrow()
-            .commands
-            .iter()
-            .any(|command| command.id == id)
+        self.0.borrow().commands.iter().any(|command| command.id == id)
     }
 
     /// Run the command `id`, if a plugin added it.
@@ -155,10 +147,7 @@ impl PluginCallbacks {
 }
 
 enum Lifecycle {
-    Loading {
-        plugin: String,
-        callbacks: PluginCallbacks,
-    },
+    Loading { plugin: String, callbacks: PluginCallbacks },
     Unloading,
 }
 
@@ -195,12 +184,12 @@ impl Drop for LifecycleScope {
     }
 }
 
-fn registering(
-    register: impl FnOnce(&str, &PluginCallbacks) -> Result<(), String>,
-) -> Result<(), String> {
+fn registering(register: impl FnOnce(&str, &PluginCallbacks) -> Result<(), String>) -> Result<(), String> {
     LIFECYCLE.with(|current| match &*current.borrow() {
         Some(Lifecycle::Loading { plugin, callbacks }) => register(plugin, callbacks),
-        _ => Err("A native plugin can only register with the editor during its load, on the editor's main thread".to_owned()),
+        _ => Err(
+            "A native plugin can only register with the editor during its load, on the editor's main thread".to_owned(),
+        ),
     })
 }
 
@@ -232,11 +221,7 @@ fn registration(register: impl FnOnce() -> Result<(), String>) -> i32 {
 
 /// # Safety
 /// `kind` must be null or a valid NUL-terminated string.
-unsafe extern "C" fn subscribe(
-    kind: *const c_char,
-    callback: Option<EditorEventFn>,
-    user: *mut c_void,
-) -> i32 {
+unsafe extern "C" fn subscribe(kind: *const c_char, callback: Option<EditorEventFn>, user: *mut c_void) -> i32 {
     registration(|| {
         // SAFETY: the plugin's contract for this call.
         let kind = unsafe { text(kind, "event kind") }?;
@@ -293,11 +278,7 @@ unsafe extern "C" fn add_command(
 /// # Safety
 /// `api` must be a valid NUL-terminated string, `arguments_json` null or one, and
 /// `out_json` null or writable.
-unsafe extern "C" fn call(
-    api: *const c_char,
-    arguments_json: *const c_char,
-    out_json: *mut *const c_char,
-) -> i32 {
+unsafe extern "C" fn call(api: *const c_char, arguments_json: *const c_char, out_json: *mut *const c_char) -> i32 {
     if out_json.is_null() {
         return EDITOR_FAILED;
     }

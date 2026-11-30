@@ -33,20 +33,14 @@ pub enum ClipShape {
     /// A rectangle whose corners are rounded by `[top_left, top_right,
     /// bottom_right, bottom_left]` horizontal/vertical pairs, in pixels. CSS's corner overlap rule is
     /// applied before a shape is built, so the radii here already fit.
-    RoundedRect {
-        rect: [f32; 4],
-        radii: [[f32; 2]; 4],
-    },
+    RoundedRect { rect: [f32; 4], radii: [[f32; 2]; 4] },
     /// An axis-aligned ellipse. A circle is the case where the two radii agree,
     /// so `circle()` and `ellipse()` are one shape with one containment rule
     /// rather than two spellings of it.
     Ellipse { center: [f32; 2], radii: [f32; 2] },
     /// A closed polygon, and the rule that decides which side of its edges is
     /// inside. Fewer than three points enclose nothing.
-    Polygon {
-        points: Vec<[f32; 2]>,
-        even_odd: bool,
-    },
+    Polygon { points: Vec<[f32; 2]>, even_odd: bool },
 }
 
 /// Everything a clip and its ancestors together let through.
@@ -175,10 +169,7 @@ impl ClipTree {
     /// How many of the tree's shapes a stencil cuts, which is how many mask
     /// uniforms the frame needs.
     pub fn mask_count(&self) -> usize {
-        self.nodes
-            .iter()
-            .filter(|node| node.mask_slot.is_some())
-            .count()
+        self.nodes.iter().filter(|node| node.mask_slot.is_some()).count()
     }
 
     /// Every shape a stencil cuts, with the slot it was given.
@@ -299,10 +290,7 @@ impl ClipShape {
     /// however it was written.
     pub fn rounded_rect(rect: [f32; 4], radii: [[f32; 2]; 4]) -> Self {
         let radii = constrain_corner_radii(radii, rect[2], rect[3]);
-        if radii
-            .iter()
-            .all(|radius| radius[0] <= 0.0 || radius[1] <= 0.0)
-        {
+        if radii.iter().all(|radius| radius[0] <= 0.0 || radius[1] <= 0.0) {
             Self::Rect(rect)
         } else {
             Self::RoundedRect { rect, radii }
@@ -420,11 +408,7 @@ fn rounded_rect_contains(rect: [f32; 4], radii: [[f32; 2]; 4], [px, py]: [f32; 2
         return ellipse_contains([x + top_left[0], y + top_left[1]], top_left, [px, py]);
     }
     if px > right - top_right[0] && py < y + top_right[1] {
-        return ellipse_contains(
-            [right - top_right[0], y + top_right[1]],
-            top_right,
-            [px, py],
-        );
+        return ellipse_contains([right - top_right[0], y + top_right[1]], top_right, [px, py]);
     }
     if px > right - bottom_right[0] && py > bottom - bottom_right[1] {
         return ellipse_contains(
@@ -434,11 +418,7 @@ fn rounded_rect_contains(rect: [f32; 4], radii: [[f32; 2]; 4], [px, py]: [f32; 2
         );
     }
     if px < x + bottom_left[0] && py > bottom - bottom_left[1] {
-        return ellipse_contains(
-            [x + bottom_left[0], bottom - bottom_left[1]],
-            bottom_left,
-            [px, py],
-        );
+        return ellipse_contains([x + bottom_left[0], bottom - bottom_left[1]], bottom_left, [px, py]);
     }
     true
 }
@@ -479,11 +459,7 @@ fn polygon_contains(points: &[[f32; 2]], even_odd: bool, [px, py]: [f32; 2]) -> 
             winding += if y1 > y0 { 1 } else { -1 };
         }
     }
-    if even_odd {
-        crossings % 2 == 1
-    } else {
-        winding != 0
-    }
+    if even_odd { crossings % 2 == 1 } else { winding != 0 }
 }
 
 /// The closed outline: every point paired with the one after it, the last with

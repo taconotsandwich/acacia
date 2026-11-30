@@ -1,7 +1,6 @@
 use acacia_graph::{
-    DescriptorRef, DynamicPortPolicy, GraphListValue, GraphValue, NodeCapabilities,
-    NodeKindDescriptor, PortCapacity, PortDescriptor, PortDirection, PortFlags, PortOrientation,
-    PropertyChoice, PropertyDescriptor,
+    DescriptorRef, DynamicPortPolicy, GraphListValue, GraphValue, NodeCapabilities, NodeKindDescriptor, PortCapacity,
+    PortDescriptor, PortDirection, PortFlags, PortOrientation, PropertyChoice, PropertyDescriptor,
 };
 
 use super::super::keys::{BehaviorGraphDescriptorKeys as Keys, key_ref};
@@ -117,9 +116,7 @@ fn seconds_property(default: f64) -> PropertyDescriptor {
 
 fn choice_property(key: &str, name: &str, choices: &[(&str, &str)]) -> PropertyDescriptor {
     PropertyDescriptor {
-        default_value: choices
-            .first()
-            .map(|(value, _)| GraphValue::Enum(key_ref(value).key)),
+        default_value: choices.first().map(|(value, _)| GraphValue::Enum(key_ref(value).key)),
         choices: choices
             .iter()
             .map(|(value, display_name)| PropertyChoice {
@@ -207,10 +204,7 @@ pub(super) fn node_kinds() -> Vec<NodeKindDescriptor> {
                     choice_property(
                         Keys::PROPERTY_COMPLETION,
                         "Completion",
-                        &[
-                            (Keys::COMPLETION_REPEAT, "Repeat"),
-                            (Keys::COMPLETION_FINISH, "Finish"),
-                        ],
+                        &[(Keys::COMPLETION_REPEAT, "Repeat"), (Keys::COMPLETION_FINISH, "Finish")],
                     ),
                     optional_text(Keys::PROPERTY_TARGET_BRAIN, "Target Brain"),
                 ],
@@ -254,12 +248,7 @@ pub(super) fn node_kinds() -> Vec<NodeKindDescriptor> {
             )
         },
         NodeKindDescriptor {
-            ports: vec![transition_port(
-                Keys::PORT_STATE_OUT,
-                "Out",
-                PortDirection::Output,
-                0,
-            )],
+            ports: vec![transition_port(Keys::PORT_STATE_OUT, "Out", PortDirection::Output, 0)],
             ..node_kind(
                 Keys::NODE_ANY_STATE,
                 "Any State",
@@ -367,12 +356,6 @@ pub(super) fn node_kinds() -> Vec<NodeKindDescriptor> {
             tree_parents(),
             vec![leaf_property("Leaf", None)],
         ),
-        node_kind(
-            Keys::NODE_RUN,
-            "Run",
-            CATEGORY_LEAVES,
-            tree_parents(),
-            Vec::new(),
-        ),
+        node_kind(Keys::NODE_RUN, "Run", CATEGORY_LEAVES, tree_parents(), Vec::new()),
     ]
 }

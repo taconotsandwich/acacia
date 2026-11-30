@@ -24,11 +24,7 @@ fn skinned_mesh_import_uses_registered_renderer_key() {
         .get_by_name("SkinnedMeshRenderer3D")
         .expect("registered skinned mesh renderer");
 
-    assert!(
-        components.contains_key(&acacia_node::file::component_storage_key(
-            descriptor.descriptor.id
-        ))
-    );
+    assert!(components.contains_key(&acacia_node::file::component_storage_key(descriptor.descriptor.id)));
 }
 
 #[test]
@@ -180,9 +176,7 @@ fn imported_lights_write_only_fields_their_descriptors_declare() {
         add_light_component(&mut components, &light).expect("light component");
         let descriptor = registry.get_by_name(name).expect("registered light");
         let fields = components
-            .get(&acacia_node::file::component_storage_key(
-                descriptor.descriptor.id,
-            ))
+            .get(&acacia_node::file::component_storage_key(descriptor.descriptor.id))
             .and_then(|payload| payload.get(acacia_node::file::COMPONENT_FIELDS_FIELD))
             .expect("light fields");
 

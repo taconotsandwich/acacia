@@ -4,18 +4,14 @@
 use std::collections::HashSet;
 
 use acacia_audio_session_editor::catalog::{EVENT_DATA_TYPE, SNAPSHOT_DATA_TYPE};
-use acacia_audio_session_editor::document::{
-    CHROME_ACTIONS, DocumentCheck, PanelRegistration, panels_for,
-};
+use acacia_audio_session_editor::document::{CHROME_ACTIONS, DocumentCheck, PanelRegistration, panels_for};
 
 /// A panel document's source, from its `package://acacia-audio/` path.
 fn panel_document(package_path: &str) -> String {
     let relative = package_path
         .strip_prefix("package://acacia-audio/")
         .expect("a panel document lives in this package");
-    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap();
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let package = acacia_engine_packages::package_spec("acacia-audio").unwrap();
     let files = package
         .editor_crates
@@ -23,11 +19,7 @@ fn panel_document(package_path: &str) -> String {
         .map(|owner| crates.join(owner).join("editor-assets").join(relative))
         .filter(|file| file.is_file())
         .collect::<Vec<_>>();
-    assert_eq!(
-        files.len(),
-        1,
-        "{package_path} must have one asset owner: {files:?}"
-    );
+    assert_eq!(files.len(), 1, "{package_path} must have one asset owner: {files:?}");
     std::fs::read_to_string(&files[0]).unwrap()
 }
 
@@ -38,25 +30,13 @@ fn panels_are_unique_and_every_document_carries_the_chrome_and_its_elements() {
     let mut ids = HashSet::new();
     assert!(!panels.is_empty());
     for panel in panels {
-        assert!(
-            ids.insert(panel.id),
-            "panel '{}' is registered twice",
-            panel.id
-        );
+        assert!(ids.insert(panel.id), "panel '{}' is registered twice", panel.id);
         let document = panel_document(panel.document);
         let carries = |id: &str| document.contains(&format!("id=\"{id}\""));
         for id in CHROME_ACTIONS {
-            assert!(
-                carries(id),
-                "{} lacks chrome element '{id}'",
-                panel.document
-            );
+            assert!(carries(id), "{} lacks chrome element '{id}'", panel.document);
         }
-        assert!(
-            carries(panel.landmark),
-            "{} lacks its landmark",
-            panel.document
-        );
+        assert!(carries(panel.landmark), "{} lacks its landmark", panel.document);
         for id in panel.actions {
             assert!(carries(id), "{} lacks element '{id}'", panel.document);
         }

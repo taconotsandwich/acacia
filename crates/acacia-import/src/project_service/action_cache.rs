@@ -38,16 +38,15 @@ pub(super) fn resolve_project_action_cache(
                 error,
             )
         })?;
-    let transport = HttpActionCacheTransport::new(&config.endpoint, bearer_token.as_deref())
-        .map_err(|error| {
-            project_failure(
-                project_root,
-                target,
-                ImportFailurePhase::Preparation,
-                ImportFailureKind::InvalidInput,
-                error,
-            )
-        })?;
+    let transport = HttpActionCacheTransport::new(&config.endpoint, bearer_token.as_deref()).map_err(|error| {
+        project_failure(
+            project_root,
+            target,
+            ImportFailurePhase::Preparation,
+            ImportFailureKind::InvalidInput,
+            error,
+        )
+    })?;
     Ok(Some(Arc::new(transport)))
 }
 
@@ -58,12 +57,8 @@ fn validate_bearer_token_environment(name: &str) -> Result<String, String> {
         .is_some_and(|character| character == '_' || character.is_ascii_alphabetic())
         && characters.all(|character| character == '_' || character.is_ascii_alphanumeric());
     if !canonical {
-        return Err(
-            "action cache bearer_token_env must be a canonical environment variable name"
-                .to_string(),
-        );
+        return Err("action cache bearer_token_env must be a canonical environment variable name".to_string());
     }
-    std::env::var(name).map_err(|error| {
-        format!("action cache bearer token environment variable `{name}` is unavailable: {error}")
-    })
+    std::env::var(name)
+        .map_err(|error| format!("action cache bearer token environment variable `{name}` is unavailable: {error}"))
 }

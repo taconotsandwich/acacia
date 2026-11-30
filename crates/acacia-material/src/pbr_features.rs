@@ -102,19 +102,11 @@ fn draw_pbr<'a>(
 
         if let (Some(indirect_buffer), Some(offset)) = (indirect_args, cmd.indirect_args_offset) {
             let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
-            dispatch_indirect_draws(
-                &mut dispatcher,
-                res.gpu.supports_multi_draw_indirect(),
-                offset,
-                1,
-            );
+            dispatch_indirect_draws(&mut dispatcher, res.gpu.supports_multi_draw_indirect(), offset, 1);
         } else {
             let range = cmd.instances.map_or_else(
                 || {
-                    let index = instance_indices
-                        .get(&cmd.entity_index)
-                        .copied()
-                        .unwrap_or(0);
+                    let index = instance_indices.get(&cmd.entity_index).copied().unwrap_or(0);
                     index..index + 1
                 },
                 |range| range.first..range.end(),

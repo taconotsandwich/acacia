@@ -2,11 +2,7 @@ use crate::ActionValue;
 use crate::control_path::{ControlId, ControlPathInterner};
 use crate::raw::RawDeviceState;
 
-pub fn resolve_control_value(
-    path: &str,
-    raw_state: &RawDeviceState,
-    interner: &ControlPathInterner,
-) -> ActionValue {
+pub fn resolve_control_value(path: &str, raw_state: &RawDeviceState, interner: &ControlPathInterner) -> ActionValue {
     let parts: Vec<&str> = path.splitn(3, '/').collect();
     if parts.len() < 2 {
         return ActionValue::default();
@@ -98,11 +94,9 @@ pub(crate) fn resolve_gamepad_control_value(
     interner: &ControlPathInterner,
 ) -> ActionValue {
     if let Some(axes) = stick_axes(path) {
-        return ActionValue::Vector2(axes.map(|axis| {
-            interner
-                .lookup(axis)
-                .map_or(0.0, |id| gamepad.axis(ControlId(id)))
-        }));
+        return ActionValue::Vector2(
+            axes.map(|axis| interner.lookup(axis).map_or(0.0, |id| gamepad.axis(ControlId(id)))),
+        );
     }
     let Some(id) = interner.lookup(path).map(ControlId) else {
         return ActionValue::Bool(false);

@@ -1,7 +1,6 @@
 use super::*;
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorValue,
-    FieldType,
+    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorValue, FieldType,
 };
 use acacia_editor::presentation::inspector::InspectorRow;
 use acacia_editor::state::{NewNodeParent, NodeDimension};
@@ -16,12 +15,7 @@ fn row(thread: &SessionThread, key: &str) -> InspectorRow {
         .unwrap()
 }
 
-fn scroll_to(
-    app: &mut App,
-    thread: &SessionThread,
-    entity: acacia_core::Entity,
-    key: &str,
-) -> InspectorRow {
+fn scroll_to(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity, key: &str) -> InspectorRow {
     let panel = fields::panel(thread);
     let (index, row) = panel
         .rows
@@ -66,12 +60,8 @@ fn inspector_member_script_fields_show_modified_marks_and_revert() {
         .handle()
         .with_session(|session| {
             assert!(session.reload_native_script_behaviors().is_success());
-            let (result, root) = session.create_node_with_options(
-                Some("Root"),
-                NewNodeParent::TopLevel,
-                None,
-                NodeDimension::General,
-            );
+            let (result, root) =
+                session.create_node_with_options(Some("Root"), NewNodeParent::TopLevel, None, NodeDimension::General);
             assert!(result.is_success(), "{result:?}");
             let root = root.unwrap();
             let (result, child) = session.create_node_with_options(
@@ -85,17 +75,12 @@ fn inspector_member_script_fields_show_modified_marks_and_revert() {
             assert!(session.attach_script_to_node(&child, SCRIPT).is_success());
             let (result, path) = session.create_node_asset(&root, "Script Instance");
             assert!(result.is_success(), "{result:?}");
-            let instance = session
-                .instantiate_node_asset(&path.unwrap(), None)
-                .unwrap();
+            let instance = session.instantiate_node_asset(&path.unwrap(), None).unwrap();
             let member = session
                 .snapshot()
                 .nodes
                 .into_iter()
-                .find(|node| {
-                    node.parent_id.as_deref() == Some(instance.as_str())
-                        && node.name == "Script Member"
-                })
+                .find(|node| node.parent_id.as_deref() == Some(instance.as_str()) && node.name == "Script Member")
                 .unwrap()
                 .id;
             assert!(session.select_node(&member).is_success());
@@ -126,11 +111,8 @@ fn inspector_member_script_fields_show_modified_marks_and_revert() {
     assert!(header.is_modified);
     let mark = fields::element(&app, entity, header, "field-modified");
     assert!(
-        acacia_ui_mount::presentation_visible(
-            app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
-            mark
-        )
-        .unwrap()
+        acacia_ui_mount::presentation_visible(app.world.resource::<UiDocumentStore>().get(entity).unwrap(), mark)
+            .unwrap()
     );
     scroll_to(&mut app, &thread, entity, "speed");
     let point = inspector_actions::row_point(&app, entity, &edited, "field-revert");
@@ -150,12 +132,7 @@ fn inspector_member_script_fields_show_modified_marks_and_revert() {
     assert!(row(&thread, "scores[2]").editable);
     let point = menus::point(&app, entity, "inspector-overrides", None);
     click_at(&mut app, point);
-    let point = menus::point(
-        &app,
-        entity,
-        "inspector-overrides-menu",
-        Some("inspector-revert"),
-    );
+    let point = menus::point(&app, entity, "inspector-overrides-menu", Some("inspector-revert"));
     click_at(&mut app, point);
     assert_eq!(row(&thread, "speed").value, "3.500");
     assert_eq!(row(&thread, "scores").value, "2");

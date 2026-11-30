@@ -83,8 +83,6 @@ fn function_pointer_param_is_a_typed_unmanaged_pointer_in_an_unsafe_method() {
         )),
         "{content}"
     );
-    assert!(
-        content.contains("    private static partial byte acacia_stop_native(ulong context);\n")
-    );
+    assert!(content.contains("    private static partial byte acacia_stop_native(ulong context);\n"));
     assert!(content.contains("    internal static byte acacia_stop(ulong context)\n"));
 }

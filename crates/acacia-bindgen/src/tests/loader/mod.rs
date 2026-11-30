@@ -5,11 +5,7 @@ use std::fs;
 fn invalid_borrowed_memory_descriptors_and_recursive_trees_are_rejected() {
     for (pointer_type, length, borrow) in [
         ("*mut u8", "u32", "{ pointer = 'data', length = 'length' }"),
-        (
-            "*const u8",
-            "f32",
-            "{ pointer = 'data', length = 'length' }",
-        ),
+        ("*const u8", "f32", "{ pointer = 'data', length = 'length' }"),
         ("*const Value", "u32", "{ pointer = 'data' }"),
         ("*const u8", "u32", "{ pointer = 'absent' }"),
     ] {
@@ -400,32 +396,17 @@ fn ffi_group_stamps_functions_from_file() {
 #[test]
 fn resolve_namespace_empty_to_default() {
     assert_eq!(resolve_namespace(""), DEFAULT_NAMESPACE);
-    assert_eq!(
-        resolve_namespace("Acacia.Engine.Physics"),
-        "Acacia.Engine.Physics"
-    );
+    assert_eq!(resolve_namespace("Acacia.Engine.Physics"), "Acacia.Engine.Physics");
 }
 
 #[test]
 fn subfolder_mapping() {
     assert_eq!(namespace_to_subfolder("Acacia.Engine"), "Engine");
     assert_eq!(namespace_to_subfolder(""), "Engine");
-    assert_eq!(
-        namespace_to_subfolder("Acacia.Engine.Physics"),
-        "Engine/Physics"
-    );
-    assert_eq!(
-        namespace_to_subfolder("Acacia.Engine.Rendering"),
-        "Engine/Rendering"
-    );
-    assert_eq!(
-        namespace_to_subfolder("Acacia.Engine.Audio"),
-        "Engine/Audio"
-    );
-    assert_eq!(
-        namespace_to_subfolder("Acacia.Engine.Input"),
-        "Engine/Input"
-    );
+    assert_eq!(namespace_to_subfolder("Acacia.Engine.Physics"), "Engine/Physics");
+    assert_eq!(namespace_to_subfolder("Acacia.Engine.Rendering"), "Engine/Rendering");
+    assert_eq!(namespace_to_subfolder("Acacia.Engine.Audio"), "Engine/Audio");
+    assert_eq!(namespace_to_subfolder("Acacia.Engine.Input"), "Engine/Input");
 }
 
 fn load_callback_param(ty: &str) -> Result<ApiModel, LoadError> {

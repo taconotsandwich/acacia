@@ -43,11 +43,7 @@ fn overrides<const N: usize>(entries: [(&str, &str); N]) -> BTreeMap<String, Str
 /// their own node and derive distinct class names.
 #[test]
 fn two_morph_meshes_derive_distinct_class_names_from_their_node_names() {
-    let doc = document(vec![
-        bone_node("root"),
-        mesh_node("Head", 0),
-        mesh_node("body mesh", 1),
-    ]);
+    let doc = document(vec![bone_node("root"), mesh_node("Head", 0), mesh_node("body mesh", 1)]);
 
     let schemas = build_morph_binding_schemas(
         &doc,
@@ -96,10 +92,7 @@ fn derived_class_names_fold_and_repair_like_the_generator() {
         derive_morph_class_name("hero_avatar", "head-mesh"),
         "HeroAvatarHeadMeshMorphs"
     );
-    assert_eq!(
-        derive_morph_class_name("3d_hero", "head"),
-        "_3dHeroHeadMorphs"
-    );
+    assert_eq!(derive_morph_class_name("3d_hero", "head"), "_3dHeroHeadMorphs");
     assert_eq!(derive_morph_class_name("", ""), "Morphs");
     assert!(is_csharp_identifier(&derive_morph_class_name("9!!", "###")));
 }
@@ -248,19 +241,10 @@ fn descriptor_escapes_quotes_and_backslashes_in_names() {
 
     let rendered = render_morph_binding_descriptor("models\\hero.fbx", &schema);
 
-    assert!(
-        rendered.contains("model = \"models\\\\hero.fbx\"\n"),
-        "{rendered}"
-    );
+    assert!(rendered.contains("model = \"models\\\\hero.fbx\"\n"), "{rendered}");
     assert!(rendered.contains("node = \"He\\\"ad\"\n"), "{rendered}");
-    assert!(
-        rendered.contains("name = \"say \\\"ah\\\"\"\n"),
-        "{rendered}"
-    );
-    assert!(
-        rendered.contains("name = \"back\\\\slash\"\n"),
-        "{rendered}"
-    );
+    assert!(rendered.contains("name = \"say \\\"ah\\\"\"\n"), "{rendered}");
+    assert!(rendered.contains("name = \"back\\\\slash\"\n"), "{rendered}");
 
     let parsed: toml::Value = toml::from_str(&rendered).expect("the descriptor must be valid TOML");
     assert_eq!(parsed["node"].as_str(), Some("He\"ad"));

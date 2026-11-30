@@ -7,10 +7,7 @@ fn nesting_does_not_depend_on_the_block_size() {
         leaf(&mut h, "low", LOW);
         tone(&mut h, "high", 1_000, HIGH);
         asset(&mut h, "blend", blend());
-        begin(
-            &mut h,
-            named("root", multi(SelectionMode::Random, &[], &["blend"])),
-        );
+        begin(&mut h, named("root", multi(SelectionMode::Random, &[], &["blend"])));
         h.tick();
         let mut output = Vec::new();
         while output.len() < 2 * 4_096 {
@@ -44,15 +41,11 @@ fn a_playing_tree_ticks_as_cheaply_as_a_nested_parent() {
     nested.render(64);
     nested.tick();
     nested.render(64);
-    let idle =
-        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
+    let idle = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
 
     let mut h = harness();
     asset(&mut h, "blend", blend());
-    begin(
-        &mut h,
-        named("root", multi(SelectionMode::Random, &[], &["blend"])),
-    );
+    begin(&mut h, named("root", multi(SelectionMode::Random, &[], &["blend"])));
     h.tick();
     h.render(64);
     h.tick();

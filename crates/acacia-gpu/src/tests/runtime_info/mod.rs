@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
-    AddressSpace, BackendId, DeviceClass, Fact, GraphicsCapabilities, GraphicsFeatures,
-    GraphicsLimits, PowerClass, SelectionOutcome,
+    AddressSpace, BackendId, DeviceClass, Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, PowerClass,
+    SelectionOutcome,
 };
 
 fn adapter() -> AdapterInfo {

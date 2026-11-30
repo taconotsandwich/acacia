@@ -31,11 +31,7 @@ pub enum ShaderError {
     #[error(
         "invalid #define name \"{name}\" in \"{file}\" at line {line}: names must be valid identifiers (start with letter or underscore, contain only alphanumeric or underscore)"
     )]
-    InvalidDefine {
-        name: String,
-        file: String,
-        line: u32,
-    },
+    InvalidDefine { name: String, file: String, line: u32 },
 
     #[cfg(feature = "authoring")]
     #[error("shader compilation failed:\n{message}")]

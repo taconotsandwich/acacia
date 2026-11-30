@@ -76,26 +76,19 @@ pub unsafe extern "C" fn acacia_input_fixed_reader_sample(
         let input = world.get_resource_mut::<InputResource>()?;
         let prepared = input.prepare_fixed_frame(reader, tick).ok()?;
         let count = i32::try_from(prepared.frame.actions.len()).ok()?;
-        let required =
-            checked_payload_size(prepared.frame.actions.iter().map(
-                |sample| match &sample.value {
-                    acacia_input::ActionValue::Custom { bytes, .. } => bytes.len(),
-                    _ => 0,
-                },
-            ))?;
+        let required = checked_payload_size(prepared.frame.actions.iter().map(|sample| match &sample.value {
+            acacia_input::ActionValue::Custom { bytes, .. } => bytes.len(),
+            _ => 0,
+        }))?;
         out_tick.write(prepared.frame.tick);
         out_overrun.write(u8::from(prepared.frame.overrun));
         out_payload_required.write(required);
-        if size_query
-            || out.len() < prepared.frame.actions.len()
-            || payload.len() < required as usize
-        {
+        if size_query || out.len() < prepared.frame.actions.len() || payload.len() < required as usize {
             return Some(count);
         }
         let mut payload_cursor = 0;
         for (slot, sample) in out.iter_mut().zip(&prepared.frame.actions) {
-            let (payload_offset, _) =
-                write_custom_payload(&sample.value, payload, &mut payload_cursor);
+            let (payload_offset, _) = write_custom_payload(&sample.value, payload, &mut payload_cursor);
             slot.write(FfiFixedActionSample {
                 action_id: sample.action.0,
                 button_flags: u8::from(sample.button.is_pressed)

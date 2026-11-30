@@ -3,9 +3,7 @@ use std::sync::Arc;
 use super::backend::Av1Backend;
 use super::decoder::{Av1Decoder, color_primaries, transfer_function};
 use crate::decode::budget::DecodeThreads;
-use crate::decode::registry::{
-    BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported,
-};
+use crate::decode::registry::{BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported};
 use crate::decode::{Demuxer, FramePayload, VideoDecoder, VideoError, VideoFrame};
 use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use crate::source::{MemorySource, VideoSource};
@@ -43,23 +41,11 @@ fn assert_planes_cover(frame: &VideoFrame) {
     let height = frame.height as usize;
     let chroma_width = width.div_ceil(2);
     assert!(planes.y_stride >= width, "luma stride {}", planes.y_stride);
-    assert!(
-        planes.uv_stride >= chroma_width,
-        "chroma stride {}",
-        planes.uv_stride
-    );
+    assert!(planes.uv_stride >= chroma_width, "chroma stride {}", planes.uv_stride);
     assert!(planes.y.len() >= (height - 1) * planes.y_stride + width);
     let chroma_bytes = (height.div_ceil(2) - 1) * planes.uv_stride + chroma_width;
-    assert!(
-        planes.u.len() >= chroma_bytes,
-        "Cb plane {}",
-        planes.u.len()
-    );
-    assert!(
-        planes.v.len() >= chroma_bytes,
-        "Cr plane {}",
-        planes.v.len()
-    );
+    assert!(planes.u.len() >= chroma_bytes, "Cb plane {}", planes.u.len());
+    assert!(planes.v.len() >= chroma_bytes, "Cr plane {}", planes.v.len());
 }
 
 /// The whole point of the backend: the canonical profile plays with no FFmpeg
@@ -209,10 +195,7 @@ fn the_backend_declines_what_it_cannot_decode() {
     assert!(backend.probe(&playable).is_ok());
 
     let wrong_codec = DecodeRequest::new(VideoCodec::H264, VideoContainer::Mp4, SIZE, SIZE);
-    assert_eq!(
-        backend.probe(&wrong_codec),
-        Err(Unsupported::Codec(VideoCodec::H264))
-    );
+    assert_eq!(backend.probe(&wrong_codec), Err(Unsupported::Codec(VideoCodec::H264)));
 
     let wrong_container = DecodeRequest::new(VideoCodec::Av1, VideoContainer::Ogg, SIZE, SIZE);
     assert_eq!(
@@ -259,9 +242,7 @@ fn pulling_the_interrupt_handle_stops_the_next_decode_as_interrupted() {
             .is_some(),
         "the decoder was not already at end of stream"
     );
-    let interrupt = decoder
-        .interrupt_handle()
-        .expect("the AV1 backend is interruptible");
+    let interrupt = decoder.interrupt_handle().expect("the AV1 backend is interruptible");
 
     interrupt.interrupt();
 
@@ -291,18 +272,12 @@ fn the_signalled_primaries_choose_a_gamut() {
     ] {
         assert_eq!(color_primaries(signalled), ColorPrimaries::Bt601);
     }
-    assert_eq!(
-        color_primaries(headers::DAV1D_COLOR_PRI_BT2020),
-        ColorPrimaries::Bt2020
-    );
+    assert_eq!(color_primaries(headers::DAV1D_COLOR_PRI_BT2020), ColorPrimaries::Bt2020);
     // Unspecified falls back to the output's own primaries rather than to a
     // resolution heuristic. Dimensions are evidence about what an encoder did
     // with a matrix; they say nothing about which display a colourist graded
     // on, and guessing there rotates a gamut that was never rotated.
-    for signalled in [
-        headers::DAV1D_COLOR_PRI_BT709,
-        headers::DAV1D_COLOR_PRI_UNKNOWN,
-    ] {
+    for signalled in [headers::DAV1D_COLOR_PRI_BT709, headers::DAV1D_COLOR_PRI_UNKNOWN] {
         assert_eq!(color_primaries(signalled), ColorPrimaries::Bt709);
     }
 }
@@ -329,10 +304,7 @@ fn the_signalled_transfer_chooses_a_curve_or_refuses_the_source() {
         headers::DAV1D_TRC_SRGB,
         headers::DAV1D_TRC_UNKNOWN,
     ] {
-        assert_eq!(
-            transfer_function(signalled).expect("SDR"),
-            TransferFunction::Srgb
-        );
+        assert_eq!(transfer_function(signalled).expect("SDR"), TransferFunction::Srgb);
     }
 
     // HDR is refused by name rather than approximated, and the name is the
@@ -360,8 +332,7 @@ fn the_signalled_transfer_chooses_a_curve_or_refuses_the_source() {
 /// ordinary constant-rate check, so it is checked packet by packet.
 #[test]
 fn each_frames_duration_is_the_one_its_packet_stated() {
-    let mut demuxer =
-        Demuxer::open(MemorySource::new(WEBM), Arc::default()).expect("fixture demuxes");
+    let mut demuxer = Demuxer::open(MemorySource::new(WEBM), Arc::default()).expect("fixture demuxes");
     let mut stated = Vec::new();
     while let Some(packet) = demuxer.next_video_packet().expect("packet reads") {
         stated.push(packet.duration.expect("the fixture states durations"));

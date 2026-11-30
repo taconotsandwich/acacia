@@ -39,19 +39,13 @@ impl Storage {
             .checked_mul(size_of::<f32>())
             .and_then(|bytes| bytes.checked_add(size_of::<Block>()))
             .ok_or_else(invalid)?;
-        let free_bytes = capacity
-            .checked_mul(size_of::<Box<Block>>())
-            .ok_or_else(invalid)?;
+        let free_bytes = capacity.checked_mul(size_of::<Box<Block>>()).ok_or_else(invalid)?;
         let queue_bytes = free_bytes
             .checked_add(acacia_audio_core::memory::arc_storage_bytes::<
                 rtrb::RingBuffer<Box<Block>>,
             >())
             .and_then(|bytes| bytes.checked_mul(2))
-            .and_then(|bytes| {
-                bytes.checked_add(acacia_audio_core::memory::arc_storage_bytes::<
-                    MemoryReservation,
-                >())
-            })
+            .and_then(|bytes| bytes.checked_add(acacia_audio_core::memory::arc_storage_bytes::<MemoryReservation>()))
             .ok_or_else(invalid)?;
         let bytes = block_bytes
             .checked_mul(added_blocks)

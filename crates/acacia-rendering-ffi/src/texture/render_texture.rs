@@ -32,10 +32,9 @@ pub extern "C" fn acacia_render_texture_create(
         let mut gpu_resources = RemovedTextureGpuResources::take(world, true);
         let world = &mut *gpu_resources.world;
         let reg = world.resource_mut::<RenderTextureRegistry>();
-        let created = if let (Some(gpu), Some(texture_store)) = (
-            gpu_resources.gpu.as_ref(),
-            gpu_resources.texture_store.as_mut(),
-        ) {
+        let created = if let (Some(gpu), Some(texture_store)) =
+            (gpu_resources.gpu.as_ref(), gpu_resources.texture_store.as_mut())
+        {
             reg.create_with_gpu(width, height, fmt, gpu, texture_store)
         } else {
             reg.create(width, height, fmt)

@@ -13,13 +13,7 @@ impl Panels {
                 .change(|| self.close(arguments.as_str().ok_or("Missing viewport id")?))
                 .map(|()| Value::Null),
             "overlaySnapshot" => {
-                let panels: Vec<_> = self
-                    .viewports
-                    .borrow()
-                    .values()
-                    .flatten()
-                    .cloned()
-                    .collect();
+                let panels: Vec<_> = self.viewports.borrow().values().flatten().cloned().collect();
                 Ok(json!(
                     panels
                         .iter()
@@ -29,24 +23,17 @@ impl Panels {
                                 state["viewport"] = json!(viewport);
                                 state["id"] = json!(id);
                             }
-                            state["visible"] =
-                                json!(panel.invoke(|code| Ok(code.visible())).unwrap_or_else(
-                                    |error| {
-                                        self.failures.borrow_mut().push(error);
-                                        false
-                                    }
-                                ));
+                            state["visible"] = json!(panel.invoke(|code| Ok(code.visible())).unwrap_or_else(|error| {
+                                self.failures.borrow_mut().push(error);
+                                false
+                            }));
                             state
                         })
                         .collect::<Vec<_>>()
                 ))
             }
-            "overlayRegistered" => {
-                serde_json::to_value(self.registered()).map_err(|error| error.to_string())
-            }
-            "settingsShow" => self
-                .change(|| self.show(arguments.as_str()))
-                .map(|()| Value::Null),
+            "overlayRegistered" => serde_json::to_value(self.registered()).map_err(|error| error.to_string()),
+            "settingsShow" => self.change(|| self.show(arguments.as_str())).map(|()| Value::Null),
             "settingsSnapshot" => Ok(self.shown.borrow().as_ref().map_or(Value::Null, |panel| {
                 let mut state = panel.snapshot();
                 if let GuiTarget::SettingsPage { path } = &panel.surface.target {
@@ -56,24 +43,20 @@ impl Panels {
             })),
             "panelFailures" => Ok(json!(std::mem::take(&mut *self.failures.borrow_mut()))),
             "guiOwns" => {
-                let target: GuiTarget = serde_json::from_value(arguments["owner"].clone())
-                    .map_err(|error| error.to_string())?;
-                Ok(json!(self.all().iter().any(|panel| panel.surface.target
-                    == target
+                let target: GuiTarget =
+                    serde_json::from_value(arguments["owner"].clone()).map_err(|error| error.to_string())?;
+                Ok(json!(self.all().iter().any(|panel| panel.surface.target == target
                     && panel.surface.active.get()
-                    && Some(panel.surface.instance)
-                        == arguments["instance"].as_u64()
+                    && Some(panel.surface.instance) == arguments["instance"].as_u64()
                     && panel.gui.canvas.get() != 0
-                    && Some(panel.gui.canvas.get())
-                        == arguments["canvas"].as_u64())))
+                    && Some(panel.gui.canvas.get()) == arguments["canvas"].as_u64())))
             }
             "overlayPresent" => {
                 let canvases: BTreeMap<String, BTreeMap<String, u64>> =
                     serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
                 for panel in self.all() {
                     if let GuiTarget::Overlay { viewport, id } = &panel.surface.target
-                        && let Some(canvas) =
-                            canvases.get(viewport).and_then(|entries| entries.get(id))
+                        && let Some(canvas) = canvases.get(viewport).and_then(|entries| entries.get(id))
                     {
                         self.present(&panel, *canvas);
                     }
@@ -82,15 +65,10 @@ impl Panels {
             }
             "settingsPresent" => {
                 let shown = self.shown.borrow().clone();
-                if let Some(panel) = shown
-                    .filter(|panel| Some(panel.surface.instance) == arguments["instance"].as_u64())
+                if let Some(panel) =
+                    shown.filter(|panel| Some(panel.surface.instance) == arguments["instance"].as_u64())
                 {
-                    self.present(
-                        &panel,
-                        arguments["canvas"]
-                            .as_u64()
-                            .ok_or("Missing settings canvas")?,
-                    );
+                    self.present(&panel, arguments["canvas"].as_u64().ok_or("Missing settings canvas")?);
                 }
                 Ok(Value::Null)
             }

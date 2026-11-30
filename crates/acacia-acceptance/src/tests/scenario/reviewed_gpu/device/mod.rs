@@ -4,19 +4,19 @@ use std::{
 };
 
 use acacia_gpu::api::{
-    BufferInitDescriptor, CommandEncoderDescriptor, RenderPassColorAttachment,
-    RenderPassDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture,
+    BufferInitDescriptor, CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor,
+    TexelCopyBufferInfo, TexelCopyTextureInfo, Texture,
 };
 use acacia_gpu::{
-    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Color, Extent3d, GpuDevice, LoadOp, Operations,
-    Origin3d, StoreOp, TexelCopyBufferLayout, TextureAspect, TextureDescriptor, TextureDimension,
-    TextureFormat, TextureHandle, TextureStore, TextureUsages, read_texture_rgba8,
+    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Color, Extent3d, GpuDevice, LoadOp, Operations, Origin3d, StoreOp,
+    TexelCopyBufferLayout, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle,
+    TextureStore, TextureUsages, read_texture_rgba8,
 };
 
 use super::GpuTeardownArtifact;
 use crate::{
-    CapabilityProbeLease, QuadrantReadbackObservation, ResizeReadbackObservation,
-    Rgba8ReadbackProjection, scenario::panic_payload,
+    CapabilityProbeLease, QuadrantReadbackObservation, ResizeReadbackObservation, Rgba8ReadbackProjection,
+    scenario::panic_payload,
 };
 
 const RGBA8_BYTES_PER_PIXEL: u32 = 4;
@@ -64,10 +64,7 @@ pub(in crate::scenario) fn run_with_gpu_lease<Observation>(
     let mut session = GpuReadbackSession::install(lease)?;
     let observation = match catch_unwind(AssertUnwindSafe(|| run(&mut session))) {
         Ok(result) => result,
-        Err(payload) => Err(format!(
-            "GPU readback session panicked: {}",
-            panic_payload(payload)
-        )),
+        Err(payload) => Err(format!("GPU readback session panicked: {}", panic_payload(payload))),
     };
     let close = match catch_unwind(AssertUnwindSafe(|| session.close())) {
         Ok(result) => result,
@@ -99,9 +96,7 @@ impl GpuReadbackSession {
             .gpu_device()
             .map_err(|error| format!("acquire retained GPU device: {error}"))?;
         if device.is_device_lost() {
-            return Err(
-                "retained GPU device was already lost before the readback session began".to_owned(),
-            );
+            return Err("retained GPU device was already lost before the readback session began".to_owned());
         }
         Ok(Self {
             device,
@@ -111,9 +106,7 @@ impl GpuReadbackSession {
         })
     }
 
-    pub(in crate::scenario) fn render_quadrants(
-        &mut self,
-    ) -> Result<QuadrantReadbackObservation, String> {
+    pub(in crate::scenario) fn render_quadrants(&mut self) -> Result<QuadrantReadbackObservation, String> {
         let target = self.create_texture(
             "reviewed quadrant target",
             QUADRANT_WIDTH,
@@ -145,11 +138,9 @@ impl GpuReadbackSession {
             },
         ];
 
-        let mut encoder = self
-            .device
-            .create_command_encoder(&CommandEncoderDescriptor {
-                label: Some("compose reviewed quadrants"),
-            });
+        let mut encoder = self.device.create_command_encoder(&CommandEncoderDescriptor {
+            label: Some("compose reviewed quadrants"),
+        });
         for (source, destination) in sources.iter().copied().zip(destinations) {
             let source = self
                 .textures
@@ -191,9 +182,7 @@ impl GpuReadbackSession {
         Ok(QuadrantReadbackObservation { tight, padded })
     }
 
-    pub(in crate::scenario) fn render_resize_transition(
-        &mut self,
-    ) -> Result<ResizeReadbackObservation, String> {
+    pub(in crate::scenario) fn render_resize_transition(&mut self) -> Result<ResizeReadbackObservation, String> {
         let before = self.create_texture(
             "resize target before",
             RESIZE_BEFORE_WIDTH,
@@ -236,11 +225,7 @@ impl GpuReadbackSession {
         self.clear_texture(handle, WHITE)
     }
 
-    fn create_quadrant_source(
-        &mut self,
-        label: &str,
-        color: Color,
-    ) -> Result<TextureHandle, String> {
+    fn create_quadrant_source(&mut self, label: &str, color: Color) -> Result<TextureHandle, String> {
         let handle = self.create_texture(
             label,
             QUADRANT_CELL_WIDTH,
@@ -251,13 +236,7 @@ impl GpuReadbackSession {
         Ok(handle)
     }
 
-    fn create_texture(
-        &mut self,
-        label: &str,
-        width: u32,
-        height: u32,
-        usage: TextureUsages,
-    ) -> TextureHandle {
+    fn create_texture(&mut self, label: &str, width: u32, height: u32, usage: TextureUsages) -> TextureHandle {
         let handle = self.textures.create(
             &self.device,
             &TextureDescriptor {
@@ -314,11 +293,9 @@ impl GpuReadbackSession {
                 store: StoreOp::Store,
             },
         })];
-        let mut encoder = self
-            .device
-            .create_command_encoder(&CommandEncoderDescriptor {
-                label: Some("render reviewed solid attachment"),
-            });
+        let mut encoder = self.device.create_command_encoder(&CommandEncoderDescriptor {
+            label: Some("render reviewed solid attachment"),
+        });
         {
             let _pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 label: Some("render reviewed solid attachment"),
@@ -332,10 +309,7 @@ impl GpuReadbackSession {
         Ok(())
     }
 
-    fn capture(
-        &self,
-        handle: TextureHandle,
-    ) -> Result<(Rgba8ReadbackProjection, Rgba8ReadbackProjection), String> {
+    fn capture(&self, handle: TextureHandle) -> Result<(Rgba8ReadbackProjection, Rgba8ReadbackProjection), String> {
         let texture = self
             .textures
             .texture(handle)
@@ -343,8 +317,7 @@ impl GpuReadbackSession {
         let width = texture.width();
         let height = texture.height();
         let padded = self.capture_padded(texture, width, height)?;
-        let tight_bytes =
-            futures::executor::block_on(read_texture_rgba8(&self.device, texture, width, height));
+        let tight_bytes = futures::executor::block_on(read_texture_rgba8(&self.device, texture, width, height));
         let tight = Rgba8ReadbackProjection {
             width,
             height,
@@ -359,12 +332,7 @@ impl GpuReadbackSession {
         Ok((tight, padded))
     }
 
-    fn capture_padded(
-        &self,
-        texture: &Texture,
-        width: u32,
-        height: u32,
-    ) -> Result<Rgba8ReadbackProjection, String> {
+    fn capture_padded(&self, texture: &Texture, width: u32, height: u32) -> Result<Rgba8ReadbackProjection, String> {
         let row_bytes = width
             .checked_mul(RGBA8_BYTES_PER_PIXEL)
             .ok_or_else(|| "padded readback row byte count overflowed".to_owned())?;
@@ -375,8 +343,8 @@ impl GpuReadbackSession {
         let readback_size = u64::from(padded_row_bytes)
             .checked_mul(u64::from(height))
             .ok_or_else(|| "padded readback size overflowed".to_owned())?;
-        let readback_len = usize::try_from(readback_size)
-            .map_err(|_| "padded readback size exceeds usize".to_owned())?;
+        let readback_len =
+            usize::try_from(readback_size).map_err(|_| "padded readback size exceeds usize".to_owned())?;
         let initialized = vec![STAGING_SENTINEL; readback_len];
         let staging = self
             .device
@@ -387,11 +355,9 @@ impl GpuReadbackSession {
             })
             .map_err(|error| format!("create sentinel readback buffer: {error}"))?;
 
-        let mut encoder = self
-            .device
-            .create_command_encoder(&CommandEncoderDescriptor {
-                label: Some("padded texture readback"),
-            });
+        let mut encoder = self.device.create_command_encoder(&CommandEncoderDescriptor {
+            label: Some("padded texture readback"),
+        });
         encoder.copy_texture_to_buffer(
             TexelCopyTextureInfo {
                 texture,
@@ -417,12 +383,8 @@ impl GpuReadbackSession {
             .device
             .submit(encoder.finish())
             .map_err(|error| format!("submit padded texture readback: {error}"))?;
-        let bytes = futures::executor::block_on(self.device.read_buffer(
-            &staging,
-            0..readback_size,
-            Some(submission),
-        ))
-        .map_err(|error| format!("map padded texture readback: {error}"))?;
+        let bytes = futures::executor::block_on(self.device.read_buffer(&staging, 0..readback_size, Some(submission)))
+            .map_err(|error| format!("map padded texture readback: {error}"))?;
 
         Ok(Rgba8ReadbackProjection {
             width,

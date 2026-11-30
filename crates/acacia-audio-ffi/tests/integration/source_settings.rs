@@ -5,8 +5,7 @@
 use acacia_audio::{AudioSource2D, AudioSource3D, AudioSourceSettings, VoiceId};
 use acacia_audio_ffi::ffi_types::FfiAudioSource;
 use acacia_audio_ffi::{
-    acacia_audio_source2d_get, acacia_audio_source2d_set, acacia_audio_source3d_get,
-    acacia_audio_source3d_set,
+    acacia_audio_source2d_get, acacia_audio_source2d_set, acacia_audio_source3d_get, acacia_audio_source3d_set,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
@@ -58,10 +57,7 @@ fn source_set_missing_component_returns_not_found_for_both_domains() {
             acacia_audio_source2d_set(entity, Some(&data)),
             StatusCode::ComponentNotFound
         );
-        assert_eq!(
-            acacia_audio_source3d_set(entity, None),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_source3d_set(entity, None), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "data: null pointer");
         assert_eq!(
             acacia_audio_source2d_get(entity, Out::null()),
@@ -113,10 +109,7 @@ fn source_processing_round_trips_and_invalid_updates_preserve_defaults() {
                     listener_blend: 255,
                     ..valid
                 },
-                FfiAudioSource {
-                    tempo: 0.0,
-                    ..valid
-                },
+                FfiAudioSource { tempo: 0.0, ..valid },
                 FfiAudioSource {
                     transpose_semitones: f32::NAN,
                     ..valid
@@ -154,20 +147,13 @@ fn deferred_source3d_set_reads_through_and_flushes() {
         begin_script_overlay();
 
         let data = ffi_source_data();
-        assert_eq!(
-            acacia_audio_source3d_set(entity, Some(&data)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_source3d_set(entity, Some(&data)), StatusCode::Ok);
 
-        let (status, out) = kept(blank_source_data(), |out| {
-            acacia_audio_source3d_get(entity, out)
-        });
+        let (status, out) = kept(blank_source_data(), |out| acacia_audio_source3d_get(entity, out));
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out.volume, 0.8);
         assert_eq!((out.listener_mask, out.listener_blend), (129, 1));
-        scope.with_mut(|world| {
-            assert_eq!(world.get_component::<AudioSource3D>(e).unwrap().volume, 0.2)
-        });
+        scope.with_mut(|world| assert_eq!(world.get_component::<AudioSource3D>(e).unwrap().volume, 0.2));
 
         end_script_overlay();
         exit_deferred();
@@ -211,21 +197,13 @@ fn deferred_source2d_set_reads_through_and_flushes() {
         begin_script_overlay();
 
         let data = ffi_source_data();
-        assert_eq!(
-            acacia_audio_source2d_set(entity, Some(&data)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_source2d_set(entity, Some(&data)), StatusCode::Ok);
 
-        let (status, out) = kept(blank_source_data(), |out| {
-            acacia_audio_source2d_get(entity, out)
-        });
+        let (status, out) = kept(blank_source_data(), |out| acacia_audio_source2d_get(entity, out));
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out.volume, 0.8);
         scope.with_mut(|world| {
-            assert_eq!(
-                world.get_component::<AudioSource2D>(e).unwrap().volume,
-                0.25
-            );
+            assert_eq!(world.get_component::<AudioSource2D>(e).unwrap().volume, 0.25);
         });
 
         end_script_overlay();

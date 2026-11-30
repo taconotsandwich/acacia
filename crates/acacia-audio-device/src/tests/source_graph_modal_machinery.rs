@@ -19,12 +19,8 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 fn striking_and_rendering_allocate_nothing() {
     let graph = struck_at_start(authored(&AUTHORED));
     let graph = prepared(&graph, 0.1);
-    let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
-        &graph,
-        None,
-        &AudioMemory::default(),
-    )
-    .unwrap();
+    let mut renderer =
+        acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &AudioMemory::default()).unwrap();
     let operations = measure_memory_operations(|| {
         for frame in 0..4_800 {
             renderer.sample(frame, if frame < 2_400 { 1.0 } else { 1.5 });
@@ -54,13 +50,7 @@ fn preparation_charges_the_modes_and_refuses_over_budget_before_building() {
         let modes = vec![AUTHORED[0]; count];
         let memory = AudioMemory::default();
         let graph = struck_at_start(authored(&modes))
-            .prepare(
-                &memory,
-                None,
-                SAMPLE_RATE,
-                SourceGraphOptions::default(),
-                |_| None,
-            )
+            .prepare(&memory, None, SAMPLE_RATE, SourceGraphOptions::default(), |_| None)
             .unwrap();
         (memory.usage(None).reserved_bytes, graph)
     };
@@ -125,12 +115,8 @@ fn a_snapshot_resumes_the_same_samples_mid_ring_through_a_retrigger() {
         .connect(pin(2, "out"), pin(1, "strike"))
         .output("audio", pin(1, "audio"));
     let source = prepared(&definition, 0.05);
-    let mut original = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
-        &source,
-        None,
-        &AudioMemory::default(),
-    )
-    .unwrap();
+    let mut original =
+        acacia_audio_mixer::graph_runtime::instantiate_source_graph(&source, None, &AudioMemory::default()).unwrap();
     for frame in 0..3_711 {
         original.sample(frame, 0.791);
     }
@@ -143,12 +129,8 @@ fn a_snapshot_resumes_the_same_samples_mid_ring_through_a_retrigger() {
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
 
-    let mut restored = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
-        &source,
-        None,
-        &AudioMemory::default(),
-    )
-    .unwrap();
+    let mut restored =
+        acacia_audio_mixer::graph_runtime::instantiate_source_graph(&source, None, &AudioMemory::default()).unwrap();
     restored.load_snapshot(&bytes).unwrap();
     for frame in 3_711..12_000 {
         if frame == 10_000 {
@@ -169,14 +151,10 @@ fn a_snapshot_resumes_the_same_samples_mid_ring_through_a_retrigger() {
     trailing.push(0);
     for invalid in [&bytes[..bytes.len() - 1], &[], &trailing] {
         assert!(
-            acacia_audio_mixer::graph_runtime::instantiate_source_graph(
-                &source,
-                None,
-                &AudioMemory::default()
-            )
-            .unwrap()
-            .load_snapshot(invalid)
-            .is_err()
+            acacia_audio_mixer::graph_runtime::instantiate_source_graph(&source, None, &AudioMemory::default())
+                .unwrap()
+                .load_snapshot(invalid)
+                .is_err()
         );
     }
 }
@@ -188,10 +166,7 @@ fn restore_refuses_state_the_bank_could_not_hold() {
     bank.strike(1.0);
     bank.sample(1.0);
     let good = bank.states().to_vec();
-    let bad = ModeState {
-        re: f64::NAN,
-        im: 0.0,
-    };
+    let bad = ModeState { re: f64::NAN, im: 0.0 };
     assert!(bank.restore(&good[..1], true).is_err());
     assert!(bank.restore(&[good[0], bad], true).is_err());
     assert_eq!(bank.states(), good);
@@ -248,11 +223,7 @@ fn options_out_of_range_are_refused_and_the_pins_are_the_documented_ones() {
     assert_eq!(
         names(kind.output_pins()),
         [
-            (
-                "audio".to_string(),
-                GraphSignal::Audio { channels: 1 },
-                false
-            ),
+            ("audio".to_string(), GraphSignal::Audio { channels: 1 }, false),
             ("finished".to_string(), GraphSignal::Trigger, false),
         ]
     );

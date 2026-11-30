@@ -49,10 +49,7 @@ fn domain_table_registers_every_no_mangle_export() {
     } else {
         &TEST_FIXTURE_EXPORTS
     };
-    assert_eq!(
-        unregistered, expected,
-        "unregistered navigation3d FFI exports"
-    );
+    assert_eq!(unregistered, expected, "unregistered navigation3d FFI exports");
     assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "acacia-navigation3d-ffi");
 }
 
@@ -109,9 +106,5 @@ fn grid_tile_bytes() -> Vec<u8> {
     let bvh = NavBvh::build(&polys, &vertices);
     let mut mesh = NavMesh3D::new(0);
     mesh.set_for_test(vertices, polys, areas, bvh);
-    write_tile(&NavMeshTile::from_navmesh(
-        &mesh,
-        TileCoord::new(0, 0),
-        10.0,
-    ))
+    write_tile(&NavMeshTile::from_navmesh(&mesh, TileCoord::new(0, 0), 10.0))
 }

@@ -1,7 +1,5 @@
 use acacia_core::{Asset, AssetId, Resource};
-use acacia_loader::{
-    AssetError, AssetEvent, AssetLoader, HandleState, LoadContext, Text, TomlCatalog,
-};
+use acacia_loader::{AssetError, AssetEvent, AssetLoader, HandleState, LoadContext, Text, TomlCatalog};
 
 use crate::AssetServerAdapter;
 
@@ -56,11 +54,9 @@ enum ReloadErrorProjection {
 impl ReloadErrorProjection {
     fn describe(&self) -> String {
         match self {
-            Self::TypeMismatch {
-                id,
-                requested,
-                actual,
-            } => format!("TypeMismatch(id={id}, requested={requested}, actual={actual})"),
+            Self::TypeMismatch { id, requested, actual } => {
+                format!("TypeMismatch(id={id}, requested={requested}, actual={actual})")
+            }
             Self::Succeeded => "reload succeeded".to_owned(),
             Self::Other(error) => error.clone(),
         }
@@ -129,11 +125,7 @@ pub(super) fn prepare_selection_loaders(adapter: &AssetServerAdapter) -> Result<
     let mut server = adapter.server_mut()?;
     server.register_loader(PrefixLoader::a());
     server.register_loader(PrefixLoader::b());
-    server.add_catalog(reload_catalog(
-        reload_id()?,
-        "sound.b",
-        "acacia.loader.text",
-    )?);
+    server.add_catalog(reload_catalog(reload_id()?, "sound.b", "acacia.loader.text")?);
     Ok(())
 }
 
@@ -141,24 +133,17 @@ pub(super) fn load_selection_baseline(adapter: &AssetServerAdapter) -> Result<()
     let server = adapter.server_mut()?;
     let id = reload_id()?;
     let handle = server.load_from_bytes::<Text>(id, b"old");
-    if handle.state() != HandleState::Loaded
-        || handle.get().is_none_or(|asset| asset.text != "b:old")
-    {
+    if handle.state() != HandleState::Loaded || handle.get().is_none_or(|asset| asset.text != "b:old") {
         return Err("catalogued sound.b baseline did not load as b:old".to_owned());
     }
     server.drain_events();
     Ok(())
 }
 
-pub(super) fn execute_selection(
-    adapter: &AssetServerAdapter,
-) -> Result<ReloadSelectionResult, String> {
+pub(super) fn execute_selection(adapter: &AssetServerAdapter) -> Result<ReloadSelectionResult, String> {
     let server = adapter.server_mut()?;
     let id = reload_id()?;
-    let reload_error = server
-        .perform_reload(id, b"new")
-        .err()
-        .map(|error| error.to_string());
+    let reload_error = server.perform_reload(id, b"new").err().map(|error| error.to_string());
     let handle = server
         .get_handle::<Text>(id)
         .ok_or_else(|| "catalogued sound.b handle disappeared during reload".to_owned())?;
@@ -181,9 +166,7 @@ pub(super) fn prepare_failure_baseline(adapter: &AssetServerAdapter) -> Result<(
     server.register_loader(IncompatibleLoader);
     server.add_catalog(reload_catalog(id, "asset.b", "acacia.loader.text")?);
     let handle = server.load_from_bytes::<Text>(id, b"old");
-    if handle.state() != HandleState::Loaded
-        || handle.get().is_none_or(|asset| asset.text != "b:old")
-    {
+    if handle.state() != HandleState::Loaded || handle.get().is_none_or(|asset| asset.text != "b:old") {
         return Err("Text failure-control baseline did not load as b:old".to_owned());
     }
     server.drain_events();
@@ -193,11 +176,7 @@ pub(super) fn prepare_failure_baseline(adapter: &AssetServerAdapter) -> Result<(
 pub(super) fn execute_failure(adapter: &AssetServerAdapter) -> Result<ReloadFailureResult, String> {
     let mut server = adapter.server_mut()?;
     let id = reload_id()?;
-    server.add_catalog(reload_catalog(
-        id,
-        "asset.incompatible",
-        INCOMPATIBLE_ASSET_TYPE,
-    )?);
+    server.add_catalog(reload_catalog(id, "asset.incompatible", INCOMPATIBLE_ASSET_TYPE)?);
     let error = match server.perform_reload(id, b"new") {
         Ok(()) => ReloadErrorProjection::Succeeded,
         Err(error) => project_error(&error),
@@ -206,13 +185,9 @@ pub(super) fn execute_failure(adapter: &AssetServerAdapter) -> Result<ReloadFail
         .get_handle::<Text>(id)
         .ok_or_else(|| "Text handle disappeared during incompatible reload".to_owned())?;
     let state = handle.state();
-    let payload = handle.get().map(|asset| {
-        asset
-            .text
-            .strip_prefix("b:")
-            .unwrap_or(&asset.text)
-            .to_owned()
-    });
+    let payload = handle
+        .get()
+        .map(|asset| asset.text.strip_prefix("b:").unwrap_or(&asset.text).to_owned());
     let (reloaded_count, failed_count, event_error) = project_events(server.drain_events());
     Ok(ReloadFailureResult {
         error,
@@ -243,11 +218,7 @@ fn project_events(events: Vec<AssetEvent>) -> (u64, u64, Option<ReloadErrorProje
 
 fn project_error(error: &AssetError) -> ReloadErrorProjection {
     match error {
-        AssetError::TypeMismatch {
-            id,
-            requested,
-            actual,
-        } => ReloadErrorProjection::TypeMismatch {
+        AssetError::TypeMismatch { id, requested, actual } => ReloadErrorProjection::TypeMismatch {
             id: *id,
             requested: requested.clone(),
             actual: actual.clone(),
@@ -310,8 +281,7 @@ impl AssetLoader for PrefixLoader {
     type Asset = Text;
 
     fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<Text, AssetError> {
-        let content = std::str::from_utf8(bytes)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        let content = std::str::from_utf8(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
         Ok(Text {
             text: format!("{}:{content}", self.prefix),
         })

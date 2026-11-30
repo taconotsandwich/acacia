@@ -65,34 +65,23 @@ impl VulkanInstance {
 
         // SAFETY: entry owns the loader for the duration of the query, and ash
         // writes the version into its own temporary output storage.
-        let loader_api_version =
-            unsafe { entry.try_enumerate_instance_version() }.map_err(|error| {
-                VulkanError::from_vk("failed to enumerate the Vulkan loader API version", error)
-            })?;
+        let loader_api_version = unsafe { entry.try_enumerate_instance_version() }
+            .map_err(|error| VulkanError::from_vk("failed to enumerate the Vulkan loader API version", error))?;
         let api_version = negotiate_instance_api_version(loader_api_version)?;
 
         // SAFETY: entry owns the loader for the duration of the query, no layer
         // name pointer is supplied, and ash returns the properties in owned storage.
         let available_extensions = unsafe { entry.enumerate_instance_extension_properties(None) }
-            .map_err(|error| {
-            VulkanError::from_vk("failed to enumerate Vulkan instance extensions", error)
-        })?;
-        let surface_extension_enabled =
-            has_extension(&available_extensions, ash::khr::surface::NAME);
-        let platform_surface_extensions = PlatformSurfaceExtensions::from_available(
-            &available_extensions,
-            surface_extension_enabled,
-        );
+            .map_err(|error| VulkanError::from_vk("failed to enumerate Vulkan instance extensions", error))?;
+        let surface_extension_enabled = has_extension(&available_extensions, ash::khr::surface::NAME);
+        let platform_surface_extensions =
+            PlatformSurfaceExtensions::from_available(&available_extensions, surface_extension_enabled);
 
         // Shader artifacts target Vulkan 1.1 and SPIR-V 1.3. Vulkan 1.1 is the
         // minimum, not an exact instance version, so newer loaders can expose 1.2.
         let application_info = vk::ApplicationInfo::default().api_version(api_version);
-        let extension_names =
-            enabled_surface_extensions(surface_extension_enabled, platform_surface_extensions);
-        let extension_name_ptrs: Vec<_> = extension_names
-            .iter()
-            .map(|extension| extension.as_ptr())
-            .collect();
+        let extension_names = enabled_surface_extensions(surface_extension_enabled, platform_surface_extensions);
+        let extension_name_ptrs: Vec<_> = extension_names.iter().map(|extension| extension.as_ptr()).collect();
         let layer_names = [];
         let create_info = vk::InstanceCreateInfo::default()
             .application_info(&application_info)
@@ -165,10 +154,7 @@ impl PlatformSurfaceExtensions {
     }
 }
 
-fn enabled_surface_extensions(
-    surface: bool,
-    platform: PlatformSurfaceExtensions,
-) -> Vec<&'static CStr> {
+fn enabled_surface_extensions(surface: bool, platform: PlatformSurfaceExtensions) -> Vec<&'static CStr> {
     if !surface {
         return Vec::new();
     }

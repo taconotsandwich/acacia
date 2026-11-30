@@ -69,10 +69,7 @@ impl BehaviorVm {
         pause_policy: PausePolicy,
     ) -> Result<(), VmError> {
         self.require_idle()?;
-        if tick_interval == 0
-            || tick_phase >= tick_interval
-            || (clock == BehaviorClock::Manual && tick_interval != 1)
-        {
+        if tick_interval == 0 || tick_phase >= tick_interval || (clock == BehaviorClock::Manual && tick_interval != 1) {
             return Err(VmError::InvalidTickRate {
                 clock,
                 tick_interval,
@@ -106,12 +103,7 @@ impl BehaviorVm {
     /// Advances an execution from an automatic clock. `step` is that clock's own counter: each
     /// value advances the execution at most once, and a step the tick rate skips only banks its
     /// time for the next evaluation.
-    pub fn begin_step(
-        &mut self,
-        ticked_by: BehaviorClock,
-        step: u64,
-        delta_time: f32,
-    ) -> Result<VmYield, VmError> {
+    pub fn begin_step(&mut self, ticked_by: BehaviorClock, step: u64, delta_time: f32) -> Result<VmYield, VmError> {
         self.require_idle()?;
         require_delta_time(delta_time)?;
         if ticked_by != self.clock.clock || ticked_by == BehaviorClock::Manual {
@@ -125,10 +117,7 @@ impl BehaviorVm {
         }
         self.clock.last_step = Some(step);
         let phased = step.wrapping_add(u64::from(self.clock.tick_phase));
-        self.advance(
-            delta_time,
-            phased % u64::from(self.clock.tick_interval) == 0,
-        )
+        self.advance(delta_time, phased % u64::from(self.clock.tick_interval) == 0)
     }
 
     fn advance(&mut self, delta_time: f32, due: bool) -> Result<VmYield, VmError> {

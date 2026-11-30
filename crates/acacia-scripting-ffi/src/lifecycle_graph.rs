@@ -9,8 +9,8 @@ mod schedule;
 mod system;
 
 pub(crate) use event::{
-    ManagedLifecycleEvent, ManagedLifecycleEventWave, dispatch_lifecycle_event_waves,
-    dispatch_lifecycle_teardown, dispatch_lifecycle_transition,
+    ManagedLifecycleEvent, ManagedLifecycleEventWave, dispatch_lifecycle_event_waves, dispatch_lifecycle_teardown,
+    dispatch_lifecycle_transition,
 };
 pub(crate) use frame::ManagedLifecycleFrame;
 pub(crate) use run::abort_lifecycle_dispatch;

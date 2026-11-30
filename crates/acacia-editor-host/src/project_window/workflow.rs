@@ -2,8 +2,8 @@ use std::path::Path;
 
 use super::{ProjectWindowCoordinator, ProjectWindowError};
 use acacia_editor::{
-    project_paths::project_path_matches_current, recent::RecentProjectStatus,
-    session::EditorSession, state::ConsoleEntry,
+    project_paths::project_path_matches_current, recent::RecentProjectStatus, session::EditorSession,
+    state::ConsoleEntry,
 };
 
 #[derive(Default)]
@@ -39,12 +39,7 @@ impl ProjectWindowCoordinator {
         self.open_from_ui(session, path, false)
     }
 
-    pub fn open_recent(
-        &self,
-        session: &mut EditorSession,
-        path: &Path,
-        current: Option<&Path>,
-    ) -> ProjectUpdate {
+    pub fn open_recent(&self, session: &mut EditorSession, path: &Path, current: Option<&Path>) -> ProjectUpdate {
         if session.validate_recent_project(path) != RecentProjectStatus::Valid {
             if let Err(error) = session.prune_recent_projects() {
                 session.push_console_entry(ConsoleEntry::error(
@@ -71,12 +66,7 @@ impl ProjectWindowCoordinator {
         self.open_from_ui(session, path, true)
     }
 
-    fn open_from_ui(
-        &self,
-        session: &mut EditorSession,
-        path: &Path,
-        recent: bool,
-    ) -> ProjectUpdate {
+    fn open_from_ui(&self, session: &mut EditorSession, path: &Path, recent: bool) -> ProjectUpdate {
         let mut update = ProjectUpdate {
             refresh_recents: true,
             ..Default::default()
@@ -100,10 +90,9 @@ impl ProjectWindowCoordinator {
             Err(ProjectWindowError::Project(error)) => {
                 ConsoleEntry::error(format!("Could not open recent project: {error}"), "project")
             }
-            Err(ProjectWindowError::Spawn { source, .. }) => ConsoleEntry::error(
-                format!("Failed to open a new editor window: {source}"),
-                "project",
-            ),
+            Err(ProjectWindowError::Spawn { source, .. }) => {
+                ConsoleEntry::error(format!("Failed to open a new editor window: {source}"), "project")
+            }
         };
         session.push_console_entry(entry);
         update
@@ -132,10 +121,7 @@ impl ProjectWindowCoordinator {
         };
         let entry = match self.create(session, &validated.project_dir, Some(template.to_owned())) {
             Ok(result) => {
-                let name = result
-                    .project
-                    .map(|entry| entry.name)
-                    .unwrap_or(validated.name);
+                let name = result.project.map(|entry| entry.name).unwrap_or(validated.name);
                 ConsoleEntry::info(
                     format!("Created {name} and opened it in a new editor window."),
                     "project",

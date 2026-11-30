@@ -44,8 +44,7 @@ impl SpriteFrames for EditorSession {
                 Some(path),
             ),
             Err(err) => (
-                self.edit_context()
-                    .report("Create sprite clip failed", "assets", err),
+                self.edit_context().report("Create sprite clip failed", "assets", err),
                 None,
             ),
         }
@@ -71,9 +70,9 @@ impl SpriteFrames for EditorSession {
         let Some((asset_id, after)) = selected_sprite_clip(self, stamp) else {
             return animation_edit_rejected();
         };
-        let outcome = self.edit_context().project(|service, state| {
-            project::sprite_animation_clip_add_frame(service, state, &asset_id, after)
-        });
+        let outcome = self
+            .edit_context()
+            .project(|service, state| project::sprite_animation_clip_add_frame(service, state, &asset_id, after));
         let result = commit_animation_edit(self, outcome, "Add animation frame failed");
         if result.is_success() {
             self.select_animation_key(after.map_or(0, |after| after + 1));
@@ -85,9 +84,9 @@ impl SpriteFrames for EditorSession {
         let Some((asset_id, index)) = selected_sprite_frame(self, stamp) else {
             return animation_edit_rejected();
         };
-        let outcome = self.edit_context().project(|service, state| {
-            project::sprite_animation_clip_remove_frame(service, state, &asset_id, index)
-        });
+        let outcome = self
+            .edit_context()
+            .project(|service, state| project::sprite_animation_clip_remove_frame(service, state, &asset_id, index));
         let result = commit_animation_edit(self, outcome, "Remove animation frame failed");
         if result.is_success() {
             let remaining = self
@@ -104,9 +103,7 @@ impl SpriteFrames for EditorSession {
             return animation_edit_rejected();
         };
         let outcome = self.edit_context().project(|service, state| {
-            project::sprite_animation_clip_set_frame_sprite(
-                service, state, &asset_id, index, sprite,
-            )
+            project::sprite_animation_clip_set_frame_sprite(service, state, &asset_id, index, sprite)
         });
         commit_animation_edit(self, outcome, "Set animation frame sprite failed")
     }
@@ -139,10 +136,7 @@ fn selected_sprite_frame(session: &EditorSession, stamp: &str) -> Option<(String
     if !selection.key_duration_editable || selection.duration_stamp != stamp {
         return None;
     }
-    Some((
-        snapshot.animation_panel?.asset_id,
-        selection.selected?.index,
-    ))
+    Some((snapshot.animation_panel?.asset_id, selection.selected?.index))
 }
 
 /// The clip a clip-wide edit applies to, and its selected frame if any.

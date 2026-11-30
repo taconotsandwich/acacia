@@ -16,9 +16,7 @@ use acacia_audio_mixer::{
 };
 use acacia_audio_spatial::spatial::hrtf::Spatializer;
 
-fn with_state_and_mixer(
-    update: impl FnOnce(&mut AudioState, &mut AudioMixer) -> Result<(), AudioError>,
-) -> StatusCode {
+fn with_state_and_mixer(update: impl FnOnce(&mut AudioState, &mut AudioMixer) -> Result<(), AudioError>) -> StatusCode {
     let result = write_world(|world| {
         let resources = world.resources();
         let mut state = resources.borrow_mut::<AudioState>()?;
@@ -87,10 +85,7 @@ pub unsafe extern "C" fn acacia_audio_output_open_secondary(
 /// `name` must point to `name_len` readable UTF-8 bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_output_close_secondary(
-    name: *const u8,
-    name_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_output_close_secondary(name: *const u8, name_len: i32) -> StatusCode {
     // SAFETY: the caller passes `name` as readable for `name_len` bytes, as
     // this export's contract states.
     let name = match value::name("name", unsafe { abi::utf8(name, name_len) }) {
@@ -173,10 +168,7 @@ pub extern "C" fn acacia_audio_output_clear_objects() -> StatusCode {
 /// The voices kept as objects and folded by the last update.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_output_object_counts(
-    objects: Out<'_, u32>,
-    folded: Out<'_, u32>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_output_object_counts(objects: Out<'_, u32>, folded: Out<'_, u32>) -> StatusCode {
     if objects.is_null() {
         return report("objects", ArgError::Null { len: None });
     }
@@ -227,9 +219,7 @@ pub unsafe extern "C" fn acacia_audio_output_start_haptic(
         release_ms,
         ..Default::default()
     };
-    with_state_and_mixer(|state, mixer| {
-        state.start_haptic_bus(mixer, bus, device, low_gain, high_gain, &envelope)
-    })
+    with_state_and_mixer(|state, mixer| state.start_haptic_bus(mixer, bus, device, low_gain, high_gain, &envelope))
 }
 
 /// Stop driving from a bus. The next drive stops the device.
@@ -239,10 +229,7 @@ pub unsafe extern "C" fn acacia_audio_output_start_haptic(
 /// `bus` must point to `bus_len` readable UTF-8 bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_output_stop_haptic(
-    bus: *const u8,
-    bus_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_output_stop_haptic(bus: *const u8, bus_len: i32) -> StatusCode {
     // SAFETY: the caller passes `bus` as readable for `bus_len` bytes, as
     // this export's contract states.
     let bus = match value::name("bus", unsafe { abi::utf8(bus, bus_len) }) {

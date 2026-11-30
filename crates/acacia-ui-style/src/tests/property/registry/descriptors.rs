@@ -33,11 +33,7 @@ fn computed_snapshots_restore_every_longhand_including_custom_apply_rules() {
         assert_eq!(snapshot.id(), row.id());
         let mut restored = ComputedStyle::default();
         row.apply(&mut restored, &snapshot);
-        assert!(
-            !row.changed(&original, &restored),
-            "{} did not restore",
-            row.name()
-        );
+        assert!(!row.changed(&original, &restored), "{} did not restore", row.name());
     }
 }
 
@@ -45,10 +41,8 @@ fn computed_snapshots_restore_every_longhand_including_custom_apply_rules() {
 fn every_longhand_has_exactly_one_descriptor() {
     assert_eq!(longhands().len(), PINNED.len());
     for (id, name, _) in PINNED {
-        let by_name =
-            descriptor_by_name(name).unwrap_or_else(|| panic!("`{name}` has no descriptor"));
-        let by_id = descriptor(UiPropertyId::new(*id))
-            .unwrap_or_else(|| panic!("`{name}`'s id has no descriptor"));
+        let by_name = descriptor_by_name(name).unwrap_or_else(|| panic!("`{name}` has no descriptor"));
+        let by_id = descriptor(UiPropertyId::new(*id)).unwrap_or_else(|| panic!("`{name}`'s id has no descriptor"));
         assert!(
             std::ptr::eq(by_name, by_id),
             "`{name}` must have one descriptor, not two"
@@ -65,9 +59,9 @@ fn initial_values_round_trip_through_the_grammar_and_the_cascade() {
     for row in longhands() {
         let name = row.name();
         let text = row.initial();
-        let parsed = row.parse_value(text).unwrap_or_else(|error| {
-            panic!("`{name}: {text}` is the initial value and must parse: {error}")
-        });
+        let parsed = row
+            .parse_value(text)
+            .unwrap_or_else(|error| panic!("`{name}: {text}` is the initial value and must parse: {error}"));
         assert_eq!(
             parsed.id(),
             row.id(),
@@ -467,12 +461,7 @@ fn value_kinds_are_declared_and_the_remaining_gaps_are_known() {
     for row in longhands() {
         let kinds = row.value_kinds();
         let unique: std::collections::BTreeSet<_> = kinds.iter().collect();
-        assert_eq!(
-            unique.len(),
-            kinds.len(),
-            "`{}` lists a payload kind twice",
-            row.name()
-        );
+        assert_eq!(unique.len(), kinds.len(), "`{}` lists a payload kind twice", row.name());
     }
 }
 
@@ -529,9 +518,7 @@ fn an_unparsable_value_is_refused() {
     for row in longhands() {
         assert_eq!(
             row.parse_value("!"),
-            Err(UiPropertyParseError::InvalidValue {
-                property: row.name(),
-            })
+            Err(UiPropertyParseError::InvalidValue { property: row.name() })
         );
     }
 }

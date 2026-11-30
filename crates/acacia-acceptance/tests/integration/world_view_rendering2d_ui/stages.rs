@@ -1,8 +1,6 @@
 use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 
-fn shared_stages<'a>(
-    stages: impl IntoIterator<Item = &'a WorldViewStage>,
-) -> Vec<(u16, &'static str)> {
+fn shared_stages<'a>(stages: impl IntoIterator<Item = &'a WorldViewStage>) -> Vec<(u16, &'static str)> {
     let mut actual = stages
         .into_iter()
         .filter(|stage| {
@@ -32,11 +30,7 @@ fn app_stages_keep_the_fixed_world_view_bootstrap_order() {
         (32, "acacia-rendering2d"),
         (34, "acacia-rendering2d"),
     ]);
-    expected.extend([
-        (90, "acacia-rendering"),
-        (100, "acacia-ui"),
-        (110, "acacia-core"),
-    ]);
+    expected.extend([(90, "acacia-rendering"), (100, "acacia-ui"), (110, "acacia-core")]);
     assert_eq!(
         shared_stages(
             acacia_editor_protocol::editor_registry()

@@ -40,9 +40,7 @@ pub(super) fn open_rows(app: &App, config: &AudioConfig) -> Result<(), String> {
     let mut state = resources
         .borrow_mut::<AudioState>()
         .ok_or("The engine has no audio state.")?;
-    let mut mixer = resources
-        .borrow_mut::<AudioMixer>()
-        .ok_or("The engine has no mixer.")?;
+    let mut mixer = resources.borrow_mut::<AudioMixer>().ok_or("The engine has no mixer.")?;
     for row in &config.secondary_outputs {
         row.output_config()
             .and_then(|output| {
@@ -82,10 +80,7 @@ fn check_order(config: &AudioConfig) -> Result<(), String> {
 /// Whether the engine takes every row of the file. A file with none needs no
 /// engine.
 pub(super) fn check_rows(config: &AudioConfig) -> Result<(), String> {
-    if config.secondary_outputs.is_empty()
-        && config.audio_objects.is_empty()
-        && config.haptic_buses.is_empty()
-    {
+    if config.secondary_outputs.is_empty() && config.audio_objects.is_empty() && config.haptic_buses.is_empty() {
         return check_order(config);
     }
     open_rows(&stage(config), config)

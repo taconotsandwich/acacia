@@ -30,10 +30,7 @@ fn inspection_ffi_retains_one_snapshot_across_mutation_and_world_destruction() {
             acacia_audio_inspection_capture(Out::null()),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_audio_inspection_capture(Out::from(&mut handle)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_inspection_capture(Out::from(&mut handle)), StatusCode::Ok);
         // SAFETY: a null `out` is a size query; nothing is written.
         let length = unsafe { acacia_audio_inspection_read(handle, std::ptr::null_mut(), 0) };
         assert!(length > 0);
@@ -41,10 +38,7 @@ fn inspection_ffi_retains_one_snapshot_across_mutation_and_world_destruction() {
         assert_eq!(read(handle, &mut bytes[..1]), length);
         assert!(bytes.iter().all(|&byte| byte == 123));
         scope.with_mut(|world| {
-            world
-                .resource_mut::<AudioState>()
-                .set_master_volume(0.25)
-                .unwrap();
+            world.resource_mut::<AudioState>().set_master_volume(0.25).unwrap();
         });
         (length, bytes)
     })
@@ -59,10 +53,7 @@ fn inspection_ffi_retains_one_snapshot_across_mutation_and_world_destruction() {
     assert!(snapshot.processors.unwrap().factories.is_empty());
     assert_eq!(acacia_audio_inspection_release(handle), StatusCode::Ok);
     assert_eq!(read(handle, &mut bytes), -1);
-    assert_eq!(
-        acacia_audio_inspection_release(handle),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_audio_inspection_release(handle), StatusCode::InvalidArgument);
     assert_eq!(
         acacia_audio_inspection_capture(Out::from(&mut handle)),
         StatusCode::InvalidArgument
@@ -86,15 +77,9 @@ fn inspection_ffi_bounds_retained_snapshots_and_recovers_capacity_after_release(
             assert!(handles.len() <= 16);
         }
         assert!(!handles.is_empty());
-        assert_eq!(
-            acacia_audio_inspection_release(handles.pop().unwrap()),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_inspection_release(handles.pop().unwrap()), StatusCode::Ok);
         let mut handle = 0;
-        assert_eq!(
-            acacia_audio_inspection_capture(Out::from(&mut handle)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_inspection_capture(Out::from(&mut handle)), StatusCode::Ok);
         handles.push(handle);
         for handle in handles {
             assert_eq!(acacia_audio_inspection_release(handle), StatusCode::Ok);

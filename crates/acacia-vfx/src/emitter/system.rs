@@ -12,8 +12,8 @@ use crate::simulate::StepInputs;
 use crate::space::{EmitterTransform, SimVec};
 
 use super::{
-    EmitParams, EmitterCore, EmitterState, Particle, ParticleSystemComponent, ParticleSystemExt,
-    RunState, StopBehavior, draw_random_seed,
+    EmitParams, EmitterCore, EmitterState, Particle, ParticleSystemComponent, ParticleSystemExt, RunState,
+    StopBehavior, draw_random_seed,
 };
 
 /// The runtime state of a new system with the authored `seed`: playing when
@@ -70,11 +70,7 @@ pub fn emit<C: ParticleSystemComponent>(system: &mut C, count: u32) {
     system.core_mut().emit(count);
 }
 
-pub fn emit_with<C: ParticleSystemComponent>(
-    system: &mut C,
-    count: u32,
-    params: EmitParams<C::Vec>,
-) {
+pub fn emit_with<C: ParticleSystemComponent>(system: &mut C, count: u32, params: EmitParams<C::Vec>) {
     reseed_if_stopped(system);
     system.core_mut().emit_with(count, params);
 }
@@ -100,11 +96,7 @@ pub fn playback_time<C: ParticleSystemComponent>(system: &C) -> f32 {
     system.core().playback.time
 }
 
-pub fn set_parameter<C: ParticleSystemComponent>(
-    system: &mut C,
-    name: &str,
-    value: ParameterValue,
-) {
+pub fn set_parameter<C: ParticleSystemComponent>(system: &mut C, name: &str, value: ParameterValue) {
     system.parameters_mut().set(name, value);
     system.core_mut().override_warned = false;
 }
@@ -126,8 +118,7 @@ pub fn parameter<C: ParticleSystemComponent>(system: &C, name: &str) -> Option<P
 
 pub fn has_parameter<C: ParticleSystemComponent>(system: &C, name: &str) -> bool {
     let core = system.core();
-    core.resolved_effect == Some(system.effect_ref().id())
-        && core.declared.iter().any(|decl| decl.name == name)
+    core.resolved_effect == Some(system.effect_ref().id()) && core.declared.iter().any(|decl| decl.name == name)
 }
 
 pub fn reset_parameter<C: ParticleSystemComponent>(system: &mut C, name: &str) -> bool {
@@ -154,21 +145,15 @@ pub fn sub_emitter_particle_count<C: ParticleSystemComponent>(system: &C) -> u32
     system.core().sub_live_count()
 }
 
-pub fn death_events<C: ParticleSystemComponent>(
-    system: &C,
-) -> &[<C::Events as ParticleEvents>::Death] {
+pub fn death_events<C: ParticleSystemComponent>(system: &C) -> &[<C::Events as ParticleEvents>::Death] {
     &system.core().death_events
 }
 
-pub fn collision_events<C: ParticleSystemComponent>(
-    system: &C,
-) -> &[<C::Events as ParticleEvents>::Collision] {
+pub fn collision_events<C: ParticleSystemComponent>(system: &C) -> &[<C::Events as ParticleEvents>::Collision] {
     &system.core().collision_events
 }
 
-pub fn live_particles<C: ParticleSystemComponent>(
-    system: &C,
-) -> impl ExactSizeIterator<Item = Particle<C::Vec>> + '_ {
+pub fn live_particles<C: ParticleSystemComponent>(system: &C) -> impl ExactSizeIterator<Item = Particle<C::Vec>> + '_ {
     system.core().live_particles()
 }
 

@@ -13,11 +13,7 @@ fn packed_delays_preserve_every_channel_and_scalar_bit_pattern() {
     ] {
         let value = |step: usize| match signal {
             GraphSignal::Float => Sample::Float(if step.is_multiple_of(2) { -0.0 } else { -0.125 }),
-            GraphSignal::Integer => Sample::Integer(if step.is_multiple_of(2) {
-                i32::MIN
-            } else {
-                i32::MAX
-            }),
+            GraphSignal::Integer => Sample::Integer(if step.is_multiple_of(2) { i32::MIN } else { i32::MAX }),
             GraphSignal::Boolean => Sample::Boolean(step.is_multiple_of(2)),
             GraphSignal::Trigger => Sample::Trigger(step.is_multiple_of(3)),
             GraphSignal::Audio { channels } => Sample::Audio(std::array::from_fn(|index| {
@@ -76,9 +72,11 @@ fn graph_delay_admits_packed_history_before_allocation_and_releases_it() {
     memory.set_limit(None, bytes).unwrap();
     let mut history = History::new(signal, 7, &memory).unwrap();
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
-    let value = Sample::Audio(std::array::from_fn(|index| {
-        if index < 12 { index as f32 * 0.01 } else { 0.0 }
-    }));
+    let value = Sample::Audio(std::array::from_fn(
+        |index| {
+            if index < 12 { index as f32 * 0.01 } else { 0.0 }
+        },
+    ));
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for _ in 0..7 {
             assert_eq!(history.read(), Sample::zero(signal));

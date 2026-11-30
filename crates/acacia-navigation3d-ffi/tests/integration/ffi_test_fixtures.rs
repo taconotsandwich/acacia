@@ -4,8 +4,8 @@
 use acacia_navigation3d::NavigationWorld3D;
 use acacia_navigation3d_ffi::{
     acacia_test_world_install, acacia_test_world_uninstall, acacia_tiled_nav_bake_test_grid_tile,
-    acacia_tiled_nav_create, acacia_tiled_nav_destroy, acacia_tiled_nav_find_path,
-    acacia_tiled_nav_free_test_bytes, acacia_tiled_nav_load_tile_from_bytes,
+    acacia_tiled_nav_create, acacia_tiled_nav_destroy, acacia_tiled_nav_find_path, acacia_tiled_nav_free_test_bytes,
+    acacia_tiled_nav_load_tile_from_bytes,
 };
 use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::abi::{Out, out_value};
@@ -58,22 +58,14 @@ fn bake_test_grid_tile_supports_cross_tile_path() {
         assert!(acacia_tiled_nav_load_tile_from_bytes(h, p1, len1) >= 0);
     }
 
-    let mut waypoints = [FfiVec3 {
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
-    }; 64];
+    let mut waypoints = [FfiVec3 { x: 0.0, y: 0.0, z: 0.0 }; 64];
     let mut complete = 0_u8;
     let mut length = 0.0_f32;
     // SAFETY: `waypoints` holds `waypoints.len()` writable slots.
     let rc = unsafe {
         acacia_tiled_nav_find_path(
             h,
-            FfiVec3 {
-                x: 1.5,
-                y: 0.0,
-                z: 5.0,
-            },
+            FfiVec3 { x: 1.5, y: 0.0, z: 5.0 },
             FfiVec3 {
                 x: 18.5,
                 y: 0.0,

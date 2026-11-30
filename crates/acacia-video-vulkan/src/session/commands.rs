@@ -102,9 +102,7 @@ impl CommandRecorder<'_> {
         let mut reference_dpb_infos = record
             .references
             .iter()
-            .map(|reference| {
-                vk::VideoDecodeAV1DpbSlotInfoKHR::default().std_reference_info(&reference.info)
-            })
+            .map(|reference| vk::VideoDecodeAV1DpbSlotInfoKHR::default().std_reference_info(&reference.info))
             .collect::<Vec<_>>();
         let reference_slots = record
             .references
@@ -120,8 +118,7 @@ impl CommandRecorder<'_> {
             .collect::<Vec<_>>();
 
         let setup_resource = picture_resource(record.setup.resource, record.setup.extent);
-        let mut setup_dpb_info =
-            vk::VideoDecodeAV1DpbSlotInfoKHR::default().std_reference_info(&record.setup.info);
+        let mut setup_dpb_info = vk::VideoDecodeAV1DpbSlotInfoKHR::default().std_reference_info(&record.setup.info);
         let setup_slot = vk::VideoReferenceSlotInfoKHR::default()
             .slot_index(record.setup.slot_index as i32)
             .picture_resource(&setup_resource)
@@ -142,17 +139,12 @@ impl CommandRecorder<'_> {
         // SAFETY: every pointer reachable from `begin_info`, including the
         // setup and active-reference records, remains alive until the recording
         // call returns; the checked extension proc belongs to this device.
-        unsafe {
-            (self.video_queue.fp().cmd_begin_video_coding_khr)(self.command_buffer, &begin_info)
-        };
+        unsafe { (self.video_queue.fp().cmd_begin_video_coding_khr)(self.command_buffer, &begin_info) };
         if record.reset_session {
-            let control = vk::VideoCodingControlInfoKHR::default()
-                .flags(vk::VideoCodingControlFlagsKHR::RESET);
+            let control = vk::VideoCodingControlInfoKHR::default().flags(vk::VideoCodingControlFlagsKHR::RESET);
             // SAFETY: video coding is active in this command buffer and the
             // control structure contains no borrowed variable-length data.
-            unsafe {
-                (self.video_queue.fp().cmd_control_video_coding_khr)(self.command_buffer, &control)
-            };
+            unsafe { (self.video_queue.fp().cmd_control_video_coding_khr)(self.command_buffer, &control) };
         }
 
         let mut av1_picture = vk::VideoDecodeAV1PictureInfoKHR::default()
@@ -202,10 +194,7 @@ impl CommandRecorder<'_> {
         let dependency = vk::DependencyInfo::default().image_memory_barriers(&barriers);
         // SAFETY: decode has ended, and this same-layout dependency makes the
         // setup write visible before a later coding scope reads or reuses it.
-        unsafe {
-            self.pipeline_barrier2
-                .record(self.command_buffer, &dependency)
-        };
+        unsafe { self.pipeline_barrier2.record(self.command_buffer, &dependency) };
     }
 
     /// On the transfer family: acquires a picture the decode queue released,
@@ -230,14 +219,10 @@ impl CommandRecorder<'_> {
         .src_queue_family_index(handoff.decode_family)
         .dst_queue_family_index(handoff.transfer_family);
         let acquire_barriers = [acquire];
-        let acquire_dependency =
-            vk::DependencyInfo::default().image_memory_barriers(&acquire_barriers);
+        let acquire_dependency = vk::DependencyInfo::default().image_memory_barriers(&acquire_barriers);
         // SAFETY: the matching release was recorded on the decode queue, whose
         // submission signals the semaphore this command buffer's batch waits on.
-        unsafe {
-            self.pipeline_barrier2
-                .record(self.command_buffer, &acquire_dependency)
-        };
+        unsafe { self.pipeline_barrier2.record(self.command_buffer, &acquire_dependency) };
         self.copy_to_buffer(readback);
         let release = image_barrier(
             readback.resource.image_subresource(),
@@ -258,10 +243,7 @@ impl CommandRecorder<'_> {
         // SAFETY: the copy precedes these barriers in this command buffer; the
         // release names the same subresource and layouts as the decode queue's
         // acquire that follows it.
-        unsafe {
-            self.pipeline_barrier2
-                .record(self.command_buffer, &dependency)
-        };
+        unsafe { self.pipeline_barrier2.record(self.command_buffer, &dependency) };
         self.end()
     }
 
@@ -288,10 +270,7 @@ impl CommandRecorder<'_> {
         let dependency = vk::DependencyInfo::default().image_memory_barriers(&barriers);
         // SAFETY: the matching release was recorded on the transfer family,
         // whose submission signals the semaphore this batch waits on.
-        unsafe {
-            self.pipeline_barrier2
-                .record(self.command_buffer, &dependency)
-        };
+        unsafe { self.pipeline_barrier2.record(self.command_buffer, &dependency) };
         self.end()
     }
 
@@ -317,22 +296,15 @@ impl CommandRecorder<'_> {
         let dependency = vk::DependencyInfo::default().image_memory_barriers(&barriers);
         // SAFETY: video coding has ended; the transfer family's acquire names
         // the same subresource and layouts after waiting for this submission.
-        unsafe {
-            self.pipeline_barrier2
-                .record(self.command_buffer, &dependency)
-        };
+        unsafe { self.pipeline_barrier2.record(self.command_buffer, &dependency) };
     }
 
     fn begin(&self) -> Result<(), SessionError> {
-        let begin = vk::CommandBufferBeginInfo::default()
-            .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
+        let begin = vk::CommandBufferBeginInfo::default().flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
         // SAFETY: the command pool was reset, this primary command buffer is
         // idle, and the begin structure remains alive for the call.
-        unsafe {
-            self.device
-                .begin_command_buffer(self.command_buffer, &begin)
-        }
-        .map_err(|result| vk_error("vkBeginCommandBuffer", result))
+        unsafe { self.device.begin_command_buffer(self.command_buffer, &begin) }
+            .map_err(|result| vk_error("vkBeginCommandBuffer", result))
     }
 
     fn end(&self) -> Result<(), SessionError> {
@@ -342,11 +314,7 @@ impl CommandRecorder<'_> {
             .map_err(|result| vk_error("vkEndCommandBuffer", result))
     }
 
-    fn initialize_images(
-        &self,
-        dpb_images: &[ImageSubresourceRecord],
-        output_image: Option<vk::Image>,
-    ) {
+    fn initialize_images(&self, dpb_images: &[ImageSubresourceRecord], output_image: Option<vk::Image>) {
         let mut barriers = dpb_images
             .iter()
             .map(|resource| {
@@ -357,8 +325,7 @@ impl CommandRecorder<'_> {
                     vk::PipelineStageFlags2::TOP_OF_PIPE,
                     vk::PipelineStageFlags2::VIDEO_DECODE_KHR,
                     vk::AccessFlags2::empty(),
-                    vk::AccessFlags2::VIDEO_DECODE_READ_KHR
-                        | vk::AccessFlags2::VIDEO_DECODE_WRITE_KHR,
+                    vk::AccessFlags2::VIDEO_DECODE_READ_KHR | vk::AccessFlags2::VIDEO_DECODE_WRITE_KHR,
                 )
             })
             .collect::<Vec<_>>();
@@ -383,10 +350,7 @@ impl CommandRecorder<'_> {
         let dependency = vk::DependencyInfo::default().image_memory_barriers(&barriers);
         // SAFETY: each image is private to this session, starts in UNDEFINED,
         // and the synchronization2 barriers cover every declared DPB layer.
-        unsafe {
-            self.pipeline_barrier2
-                .record(self.command_buffer, &dependency)
-        };
+        unsafe { self.pipeline_barrier2.record(self.command_buffer, &dependency) };
     }
 
     fn make_host_bitstream_visible(&self, buffer: vk::Buffer, size: vk::DeviceSize) {
@@ -404,10 +368,7 @@ impl CommandRecorder<'_> {
         let dependency = vk::DependencyInfo::default().buffer_memory_barriers(&barriers);
         // SAFETY: the host write is complete before submission and this barrier
         // covers the exact buffer range consumed by video decode.
-        unsafe {
-            self.pipeline_barrier2
-                .record(self.command_buffer, &dependency)
-        };
+        unsafe { self.pipeline_barrier2.record(self.command_buffer, &dependency) };
     }
 
     fn copy_picture_to_readback(&self, readback: ReadbackRecord<'_>) {
@@ -421,8 +382,7 @@ impl CommandRecorder<'_> {
             vk::AccessFlags2::TRANSFER_READ,
         );
         let to_transfer_barriers = [to_transfer];
-        let to_transfer_dependency =
-            vk::DependencyInfo::default().image_memory_barriers(&to_transfer_barriers);
+        let to_transfer_dependency = vk::DependencyInfo::default().image_memory_barriers(&to_transfer_barriers);
         // SAFETY: video coding has ended and the barrier covers the same image
         // subresource that decode produced.
         unsafe {
@@ -446,16 +406,11 @@ impl CommandRecorder<'_> {
             .image_memory_barriers(&image_barriers);
         // SAFETY: the copy command precedes these barriers in the same command
         // buffer; both destination resources and ranges remain alive.
-        unsafe {
-            self.pipeline_barrier2
-                .record(self.command_buffer, &dependency)
-        };
+        unsafe { self.pipeline_barrier2.record(self.command_buffer, &dependency) };
     }
 
     fn copy_to_buffer(&self, readback: ReadbackRecord<'_>) {
-        let regions = readback
-            .layout
-            .regions_for_layer(readback.resource.image_array_layer);
+        let regions = readback.layout.regions_for_layer(readback.resource.image_array_layer);
         // SAFETY: a barrier recorded before this copy moved the picture to
         // TRANSFER_SRC_OPTIMAL on this queue, and the regions fit the buffer.
         unsafe {
@@ -484,10 +439,7 @@ fn host_read_barrier(readback: ReadbackRecord<'_>) -> vk::BufferMemoryBarrier2<'
         .size(readback.layout.byte_len as u64)
 }
 
-fn picture_resource(
-    resource: PictureResourceRecord,
-    extent: vk::Extent2D,
-) -> vk::VideoPictureResourceInfoKHR<'static> {
+fn picture_resource(resource: PictureResourceRecord, extent: vk::Extent2D) -> vk::VideoPictureResourceInfoKHR<'static> {
     vk::VideoPictureResourceInfoKHR::default()
         .coded_offset(vk::Offset2D::default())
         .coded_extent(extent)

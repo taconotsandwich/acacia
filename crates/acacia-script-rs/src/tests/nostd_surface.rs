@@ -55,8 +55,7 @@ fn rust_sources(dir: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     let mut pending = vec![dir.to_path_buf()];
     while let Some(next) = pending.pop() {
-        let entries =
-            fs::read_dir(&next).unwrap_or_else(|err| panic!("read {}: {err}", next.display()));
+        let entries = fs::read_dir(&next).unwrap_or_else(|err| panic!("read {}: {err}", next.display()));
         for entry in entries {
             let path = entry.expect("directory entry").path();
             if path.is_dir() {
@@ -93,10 +92,9 @@ fn indent(line: &str) -> usize {
 /// Whether `haystack` contains `token` as a whole word.
 fn contains_token(haystack: &str, token: &str) -> bool {
     let free = |c: Option<char>| !matches!(c, Some(c) if c.is_alphanumeric() || c == '_');
-    haystack.match_indices(token).any(|(at, _)| {
-        free(haystack[..at].chars().next_back())
-            && free(haystack[at + token.len()..].chars().next())
-    })
+    haystack
+        .match_indices(token)
+        .any(|(at, _)| free(haystack[..at].chars().next_back()) && free(haystack[at + token.len()..].chars().next()))
 }
 
 /// A `cfg` attribute that turns its item on only when `std` is enabled. The
@@ -176,8 +174,7 @@ fn production_sources(root: &Path) -> Vec<(String, String)> {
             if rel.starts_with("tests/") {
                 return None;
             }
-            let text =
-                fs::read_to_string(&file).unwrap_or_else(|err| panic!("read src/{rel}: {err}"));
+            let text = fs::read_to_string(&file).unwrap_or_else(|err| panic!("read src/{rel}: {err}"));
             Some((rel, text))
         })
         .collect()
@@ -298,8 +295,5 @@ fn the_gate_classifier_reads_cfg_attributes() {
 
     assert!(is_test_gate("#[cfg(all(test, feature = \"std\"))]"));
     assert!(!is_test_gate("#[cfg(feature = \"latest\")]"));
-    assert_eq!(
-        code("    let _ = 1; // std::sync mention"),
-        "    let _ = 1; "
-    );
+    assert_eq!(code("    let _ = 1; // std::sync mention"), "    let _ = 1; ");
 }

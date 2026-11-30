@@ -190,12 +190,7 @@ pub fn sphere_mesh(sectors: u32, rings: u32) -> Mesh {
 pub fn plane_mesh() -> Mesh {
     let s = 0.5f32;
     let positions = vec![[-s, 0.0, s], [s, 0.0, s], [s, 0.0, -s], [-s, 0.0, -s]];
-    let normals = vec![
-        [0.0, 1.0, 0.0],
-        [0.0, 1.0, 0.0],
-        [0.0, 1.0, 0.0],
-        [0.0, 1.0, 0.0],
-    ];
+    let normals = vec![[0.0, 1.0, 0.0], [0.0, 1.0, 0.0], [0.0, 1.0, 0.0], [0.0, 1.0, 0.0]];
     let uvs = vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
     let indices = vec![0, 1, 2, 2, 3, 0];
     let tangents = generate_tangents(&positions, &normals, &uvs, &indices);
@@ -277,8 +272,7 @@ pub fn capsule_mesh(sectors: u32, half_stacks: u32) -> Mesh {
 
     // Bottom hemisphere (from equator down to pole)
     for i in 0..=half_stacks {
-        let phi = std::f32::consts::FRAC_PI_2
-            + std::f32::consts::FRAC_PI_2 * i as f32 / half_stacks as f32;
+        let phi = std::f32::consts::FRAC_PI_2 + std::f32::consts::FRAC_PI_2 * i as f32 / half_stacks as f32;
         let sin_phi = phi.sin();
         let cos_phi = phi.cos();
 

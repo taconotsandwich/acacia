@@ -10,10 +10,7 @@ fn write_bundle_manifest(project_dir: &Path, bundle_toml: &str) {
 }
 
 fn fake_linked_executable(project_dir: &Path, target_dir: &str, name: &str) -> PathBuf {
-    let linked = project_dir
-        .join("builds")
-        .join(target_dir)
-        .join("dev/linked");
+    let linked = project_dir.join("builds").join(target_dir).join("dev/linked");
     std::fs::create_dir_all(&linked).unwrap();
     let executable = linked.join(name);
     std::fs::write(&executable, "fake executable").unwrap();
@@ -25,12 +22,7 @@ fn relative_tree(root: &Path) -> Vec<String> {
         for entry in std::fs::read_dir(current).unwrap() {
             let entry = entry.unwrap();
             let path = entry.path();
-            entries.push(
-                path.strip_prefix(root)
-                    .unwrap()
-                    .to_string_lossy()
-                    .replace('\\', "/"),
-            );
+            entries.push(path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"));
             if entry.file_type().unwrap().is_dir() {
                 collect(root, &path, entries);
             }
@@ -72,11 +64,7 @@ fn detects_macho_magics() {
 }
 
 fn read_entitlement_dictionary(path: &Path) -> plist::Dictionary {
-    plist::Value::from_file(path)
-        .unwrap()
-        .as_dictionary()
-        .unwrap()
-        .clone()
+    plist::Value::from_file(path).unwrap().as_dictionary().unwrap().clone()
 }
 
 #[test]
@@ -200,10 +188,7 @@ platforms = ["windows"]
     let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
     let output = temp.path().join("bundle");
 
-    bundle_macos(&output, "TestGame", &executable, None, None, None, &|| {
-        false
-    })
-    .unwrap();
+    bundle_macos(&output, "TestGame", &executable, None, None, None, &|| false).unwrap();
 
     let frameworks = output.join("TestGame.app/Contents/Frameworks");
     assert_eq!(
@@ -232,10 +217,7 @@ destination = "Models/yolo/face.mlmodelc"
     let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
     let output = temp.path().join("bundle");
 
-    bundle_macos(&output, "TestGame", &executable, None, None, None, &|| {
-        false
-    })
-    .unwrap();
+    bundle_macos(&output, "TestGame", &executable, None, None, None, &|| false).unwrap();
 
     let staged = output.join("TestGame.app/Contents/Resources/Models/yolo/face.mlmodelc");
     assert!(staged.is_dir());
@@ -264,15 +246,10 @@ CFBundleExecutable = "WrongExecutable"
     let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
     let output = temp.path().join("bundle");
 
-    bundle_macos(&output, "TestGame", &executable, None, None, None, &|| {
-        false
-    })
-    .unwrap();
+    bundle_macos(&output, "TestGame", &executable, None, None, None, &|| false).unwrap();
 
     let plist = std::fs::read_to_string(output.join("TestGame.app/Contents/Info.plist")).unwrap();
-    assert!(plist.contains(
-        "<key>NSCameraUsageDescription</key>\n    <string>Camera access is required.</string>"
-    ));
+    assert!(plist.contains("<key>NSCameraUsageDescription</key>\n    <string>Camera access is required.</string>"));
     assert!(plist.contains("<key>LSUIElement</key>\n    <true/>"));
     assert_eq!(plist.matches("<key>CFBundleExecutable</key>").count(), 1);
     assert!(plist.contains("<key>CFBundleExecutable</key>\n    <string>TestGame</string>"));
@@ -293,10 +270,7 @@ platforms = ["macos"]
     let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
     let output = temp.path().join("bundle");
 
-    let error = bundle_macos(&output, "TestGame", &executable, None, None, None, &|| {
-        false
-    })
-    .unwrap_err();
+    let error = bundle_macos(&output, "TestGame", &executable, None, None, None, &|| false).unwrap_err();
 
     let crate::BuildError::Io(error) = error else {
         panic!("expected file failure");
@@ -316,16 +290,7 @@ fn zero_declarations_preserve_existing_desktop_bundle_layouts() {
     let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
 
     let macos_output = temp.path().join("macos-bundle");
-    bundle_macos(
-        &macos_output,
-        "TestGame",
-        &executable,
-        None,
-        None,
-        None,
-        &|| false,
-    )
-    .unwrap();
+    bundle_macos(&macos_output, "TestGame", &executable, None, None, None, &|| false).unwrap();
     let app = macos_output.join("TestGame.app");
     assert_eq!(
         relative_tree(&app),
@@ -344,17 +309,11 @@ fn zero_declarations_preserve_existing_desktop_bundle_layouts() {
 
     let windows_output = temp.path().join("windows-bundle");
     bundle_windows(&windows_output, "TestGame", &executable, None, &|| false).unwrap();
-    assert_eq!(
-        relative_tree(&windows_output.join("TestGame")),
-        ["TestGame.exe"]
-    );
+    assert_eq!(relative_tree(&windows_output.join("TestGame")), ["TestGame.exe"]);
 
     let linux_output = temp.path().join("linux-bundle");
     bundle_linux(&linux_output, "TestGame", &executable, None).unwrap();
-    assert_eq!(
-        relative_tree(&linux_output.join("TestGame")),
-        ["TestGame", "launch.sh"]
-    );
+    assert_eq!(relative_tree(&linux_output.join("TestGame")), ["TestGame", "launch.sh"]);
 }
 
 #[cfg(unix)]
@@ -374,10 +333,7 @@ fn linux_launcher_preserves_project_arguments_and_exit_status() {
         .output()
         .unwrap();
     assert_eq!(result.status.code(), Some(27));
-    assert_eq!(
-        result.stdout,
-        format!("{}\0", arguments.join("\0")).as_bytes()
-    );
+    assert_eq!(result.stdout, format!("{}\0", arguments.join("\0")).as_bytes());
 }
 
 #[test]
@@ -385,12 +341,7 @@ fn windows_and_linux_stage_platform_libraries_and_resources_next_to_executable()
     let temp = tempfile::tempdir().unwrap();
     let native = temp.path().join("native");
     std::fs::create_dir_all(native.join("config")).unwrap();
-    for library in [
-        "libAll.bin",
-        "WindowsOnly.dll",
-        "libLinuxOnly.so",
-        "libUbuntuOnly.so",
-    ] {
+    for library in ["libAll.bin", "WindowsOnly.dll", "libLinuxOnly.so", "libUbuntuOnly.so"] {
         std::fs::write(native.join(library), library).unwrap();
     }
     std::fs::write(native.join("config/runtime.json"), "configuration").unwrap();
@@ -418,17 +369,9 @@ destination = "Config/runtime.json"
 "#,
     );
 
-    let windows_executable =
-        fake_linked_executable(temp.path(), "x86_64-pc-windows-msvc", "TestGame.exe");
+    let windows_executable = fake_linked_executable(temp.path(), "x86_64-pc-windows-msvc", "TestGame.exe");
     let windows_output = temp.path().join("windows-bundle");
-    bundle_windows(
-        &windows_output,
-        "TestGame",
-        &windows_executable,
-        None,
-        &|| false,
-    )
-    .unwrap();
+    bundle_windows(&windows_output, "TestGame", &windows_executable, None, &|| false).unwrap();
     let windows = windows_output.join("TestGame");
     assert!(windows.join("libAll.bin").exists());
     assert!(windows.join("WindowsOnly.dll").exists());

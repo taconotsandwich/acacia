@@ -27,15 +27,11 @@ pub(super) fn validate_window_build_config(
 ) -> Result<(), CliError> {
     let linux = matches!(
         target,
-        TargetPlatform::Linux
-            | TargetPlatform::SteamOS
-            | TargetPlatform::Fedora
-            | TargetPlatform::Ubuntu
+        TargetPlatform::Linux | TargetPlatform::SteamOS | TargetPlatform::Fedora | TargetPlatform::Ubuntu
     );
     if linux && windowed && !features.linux_x11 && !features.linux_wayland {
         return Err(CliError::Other(
-            "Linux window builds require build.features.linux_x11 or build.features.linux_wayland"
-                .to_string(),
+            "Linux window builds require build.features.linux_x11 or build.features.linux_wayland".to_string(),
         ));
     }
     Ok(())

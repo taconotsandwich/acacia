@@ -196,11 +196,7 @@ fn joint_to_ffi(joint: &acacia_physics3d::Joint3D) -> FfiJoint {
 
     match &joint.joint_type {
         acacia_physics3d::JointType3D::Fixed => {}
-        acacia_physics3d::JointType3D::Revolute {
-            axis,
-            limits,
-            motor,
-        } => {
+        acacia_physics3d::JointType3D::Revolute { axis, limits, motor } => {
             ffi.axis_x = axis.x;
             ffi.axis_y = axis.y;
             ffi.axis_z = axis.z;
@@ -216,11 +212,7 @@ fn joint_to_ffi(joint: &acacia_physics3d::Joint3D) -> FfiJoint {
                 ffi.max_force = m.max_force;
             }
         }
-        acacia_physics3d::JointType3D::Prismatic {
-            axis,
-            limits,
-            motor,
-        } => {
+        acacia_physics3d::JointType3D::Prismatic { axis, limits, motor } => {
             ffi.axis_x = axis.x;
             ffi.axis_y = axis.y;
             ffi.axis_z = axis.z;
@@ -310,11 +302,7 @@ fn ffi_to_joint(ffi: FfiJoint) -> acacia_physics3d::Joint3D {
         }
     } else if ffi.joint_type == FfiJointType3D::SPHERICAL {
         acacia_physics3d::JointType3D::Spherical {
-            swing_limit: if ffi.has_limits != 0 {
-                Some(ffi.max_limit)
-            } else {
-                None
-            },
+            swing_limit: if ffi.has_limits != 0 { Some(ffi.max_limit) } else { None },
             twist_limits: None,
         }
     } else if ffi.joint_type == FfiJointType3D::GENERIC {

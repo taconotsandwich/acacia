@@ -24,10 +24,7 @@ fn script_former_names_parse() {
 
     for (args, message) in [
         (quote!(formerly_named), "takes string literals"),
-        (
-            quote!(formerly_named = "game::Mover"),
-            "takes string literals",
-        ),
+        (quote!(formerly_named = "game::Mover"), "takes string literals"),
         (quote!(formerly_named()), "takes string literals"),
         (quote!(formerly_named("")), "must not be empty"),
         (
@@ -35,20 +32,11 @@ fn script_former_names_parse() {
             "repeats \"game::Mover\"",
         ),
         (
-            quote!(
-                formerly_named("game::Mover"),
-                formerly_named("game::Runner")
-            ),
+            quote!(formerly_named("game::Mover"), formerly_named("game::Runner")),
             "duplicate `formerly_named`",
         ),
-        (
-            quote!(formerly_named("Mover")),
-            "not a `<crate>::<Type>` name",
-        ),
-        (
-            quote!(formerly_named("Game.Mover")),
-            "not a `<crate>::<Type>` name",
-        ),
+        (quote!(formerly_named("Mover")), "not a `<crate>::<Type>` name"),
+        (quote!(formerly_named("Game.Mover")), "not a `<crate>::<Type>` name"),
         (
             quote!(formerly_named("game::actors::Mover")),
             "not a `<crate>::<Type>` name",

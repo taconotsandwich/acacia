@@ -55,12 +55,7 @@ fn every_lobe_round_trips_and_updates_native_render_routing() {
                     texture[3],
                 ],
             ),
-            (
-                14,
-                vec![
-                    scalar, scalar, texture[0], texture[1], texture[2], texture[3],
-                ],
-            ),
+            (14, vec![scalar, scalar, texture[0], texture[1], texture[2], texture[3]]),
             (
                 15,
                 vec![
@@ -104,21 +99,11 @@ fn every_lobe_round_trips_and_updates_native_render_routing() {
             assert_eq!(mat.attenuation_color, [0.625; 3]);
             assert_eq!(mat.attenuation_distance, 3.0);
             assert_eq!(
-                mat.transmission_texture
-                    .as_ref()
-                    .unwrap()
-                    .id()
-                    .uuid()
-                    .as_bytes(),
-                &[
-                    0, 17, 34, 51, 68, 85, 102, 119, 136, 153, 170, 187, 204, 221, 238, 255
-                ]
+                mat.transmission_texture.as_ref().unwrap().id().uuid().as_bytes(),
+                &[0, 17, 34, 51, 68, 85, 102, 119, 136, 153, 170, 187, 204, 221, 238, 255]
             );
         });
-        assert_eq!(
-            acacia_material_set_alpha_mode(lo, hi, 2, 0.0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_material_set_alpha_mode(lo, hi, 2, 0.0), StatusCode::Ok);
         assert_eq!(read(lo, hi, 16, 1), [3]);
     })
     .expect("no world is bound");
@@ -216,10 +201,7 @@ fn the_hair_model_round_trips_and_keeps_hair_in_the_g_buffer() {
         let (lo, hi) = (95, 17);
         acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5);
         assert_eq!(read(lo, hi, 19, 1), [0]);
-        assert_eq!(
-            read(lo, hi, 20, 3),
-            [0.5_f32.to_bits(), 0.035_f32.to_bits(), 0]
-        );
+        assert_eq!(read(lo, hi, 20, 3), [0.5_f32.to_bits(), 0.035_f32.to_bits(), 0]);
         assert_eq!(write(lo, hi, 19, &[3]), StatusCode::InvalidArgument);
         assert_eq!(write(lo, hi, 19, &[1]), StatusCode::Ok);
         let hair = [0.25_f32, -0.05, 0.75].map(f32::to_bits);
@@ -274,18 +256,7 @@ fn subsurface_profile_round_trips_and_invalid_edits_are_atomic() {
         acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5);
         let default = [0, 0, 0, 0, 1_f32.to_bits(), 1_f32.to_bits(), 0, 0, 0, 0];
         assert_eq!(read(lo, hi, 22, 10), default);
-        let profile = [
-            1,
-            2,
-            3,
-            4,
-            0.625_f32.to_bits(),
-            0.25_f32.to_bits(),
-            5,
-            6,
-            7,
-            8,
-        ];
+        let profile = [1, 2, 3, 4, 0.625_f32.to_bits(), 0.25_f32.to_bits(), 5, 6, 7, 8];
         assert_eq!(write(lo, hi, 22, &profile), StatusCode::Ok);
         assert_eq!(read(lo, hi, 22, 10), profile);
         assert_eq!(read(lo, hi, 18, 1), [0]);

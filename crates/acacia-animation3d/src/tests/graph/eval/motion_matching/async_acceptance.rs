@@ -71,10 +71,7 @@ fn a_result_matching_only_the_previous_query_is_rejected() {
     // The previous boundary asked for STRAFE's frame exactly, which answers it at zero cost.
     let pending = db.frame(strafe).unwrap().to_vec();
     let found = query_database(db, &pending, 0, &config).unwrap();
-    assert_eq!(
-        (found.clip_index, found.time, found.cost),
-        (STRAFE, time, 0.0)
-    );
+    assert_eq!((found.clip_index, found.time, found.cost), (STRAFE, time, 0.0));
 
     assert_eq!(
         complete_at_boundary(&fixture, &history, (WALK, time), pending, 0.0),

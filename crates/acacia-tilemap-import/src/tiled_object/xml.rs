@@ -6,9 +6,7 @@ use quick_xml::{Reader, XmlVersion};
 use super::{ObjectShape, PropertyValue, TiledObject};
 use crate::tiled_map::TiledParseError;
 
-pub(crate) fn parse_object_group_objects(
-    reader: &mut Reader<&[u8]>,
-) -> Result<Vec<TiledObject>, TiledParseError> {
+pub(crate) fn parse_object_group_objects(reader: &mut Reader<&[u8]>) -> Result<Vec<TiledObject>, TiledParseError> {
     let mut objects = Vec::new();
     loop {
         match reader.read_event() {
@@ -27,9 +25,7 @@ pub(crate) fn parse_object_group_objects(
     Ok(objects)
 }
 
-pub(crate) fn parse_object_empty(
-    e: &quick_xml::events::BytesStart<'_>,
-) -> Result<TiledObject, TiledParseError> {
+pub(crate) fn parse_object_empty(e: &quick_xml::events::BytesStart<'_>) -> Result<TiledObject, TiledParseError> {
     let mut id = None;
     let mut name = String::new();
     let mut class = String::new();
@@ -217,9 +213,7 @@ pub(crate) fn parse_object(
 }
 
 /// Parse `points="x1,y1 x2,y2 ..."` attribute into a vec of `[f64; 2]`.
-fn parse_point_attr(
-    e: &quick_xml::events::BytesStart<'_>,
-) -> Result<Vec<[f64; 2]>, TiledParseError> {
+fn parse_point_attr(e: &quick_xml::events::BytesStart<'_>) -> Result<Vec<[f64; 2]>, TiledParseError> {
     for attr in e.attributes() {
         let attr = attr?;
         if attr.key.as_ref() == "points" {
@@ -257,9 +251,7 @@ fn parse_points_str(s: &str) -> Result<Vec<[f64; 2]>, TiledParseError> {
     Ok(pts)
 }
 
-pub(crate) fn parse_properties(
-    reader: &mut Reader<&[u8]>,
-) -> Result<BTreeMap<String, PropertyValue>, TiledParseError> {
+pub(crate) fn parse_properties(reader: &mut Reader<&[u8]>) -> Result<BTreeMap<String, PropertyValue>, TiledParseError> {
     let mut map = BTreeMap::new();
     loop {
         match reader.read_event() {
@@ -287,9 +279,7 @@ pub(crate) fn parse_properties(
     Ok(map)
 }
 
-fn parse_property_attrs(
-    e: &quick_xml::events::BytesStart<'_>,
-) -> Result<(String, PropertyValue), TiledParseError> {
+fn parse_property_attrs(e: &quick_xml::events::BytesStart<'_>) -> Result<(String, PropertyValue), TiledParseError> {
     let mut name = None;
     let mut ptype = "string".to_string();
     let mut value_str = String::new();
@@ -307,37 +297,30 @@ fn parse_property_attrs(
         }
     }
 
-    let pval =
-        match ptype.as_str() {
-            "string" => PropertyValue::String(value_str),
-            "int" => PropertyValue::Int(value_str.parse().map_err(|_| {
-                TiledParseError::InvalidValue {
-                    field: "property int".to_string(),
-                    value: value_str.clone(),
-                }
-            })?),
-            "float" => PropertyValue::Float(value_str.parse().map_err(|_| {
-                TiledParseError::InvalidValue {
-                    field: "property float".to_string(),
-                    value: value_str.clone(),
-                }
-            })?),
-            "bool" => PropertyValue::Bool(parse_xml_bool("property bool", &value_str)?),
-            "file" => PropertyValue::File(value_str),
-            "color" => PropertyValue::Color(value_str),
-            "object" => PropertyValue::Object(value_str.parse().map_err(|_| {
-                TiledParseError::InvalidValue {
-                    field: "property object".to_string(),
-                    value: value_str.clone(),
-                }
-            })?),
-            other => {
-                return Err(TiledParseError::InvalidValue {
-                    field: "property.type".to_string(),
-                    value: other.to_string(),
-                });
-            }
-        };
+    let pval = match ptype.as_str() {
+        "string" => PropertyValue::String(value_str),
+        "int" => PropertyValue::Int(value_str.parse().map_err(|_| TiledParseError::InvalidValue {
+            field: "property int".to_string(),
+            value: value_str.clone(),
+        })?),
+        "float" => PropertyValue::Float(value_str.parse().map_err(|_| TiledParseError::InvalidValue {
+            field: "property float".to_string(),
+            value: value_str.clone(),
+        })?),
+        "bool" => PropertyValue::Bool(parse_xml_bool("property bool", &value_str)?),
+        "file" => PropertyValue::File(value_str),
+        "color" => PropertyValue::Color(value_str),
+        "object" => PropertyValue::Object(value_str.parse().map_err(|_| TiledParseError::InvalidValue {
+            field: "property object".to_string(),
+            value: value_str.clone(),
+        })?),
+        other => {
+            return Err(TiledParseError::InvalidValue {
+                field: "property.type".to_string(),
+                value: other.to_string(),
+            });
+        }
+    };
 
     let name = name.ok_or_else(|| TiledParseError::MissingField("property.name".to_string()))?;
     Ok((name, pval))
@@ -370,10 +353,7 @@ fn parse_xml_bool(field: &str, value: &str) -> Result<bool, TiledParseError> {
 
 /// Read all text content until the closing `end_tag`, consuming any nested
 /// elements (not expected in data/text nodes).
-pub(crate) fn read_text_content(
-    reader: &mut Reader<&[u8]>,
-    end_tag: &str,
-) -> Result<String, TiledParseError> {
+pub(crate) fn read_text_content(reader: &mut Reader<&[u8]>, end_tag: &str) -> Result<String, TiledParseError> {
     let mut buf = String::new();
     loop {
         match reader.read_event() {

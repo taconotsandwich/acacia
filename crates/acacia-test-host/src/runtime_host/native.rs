@@ -74,9 +74,7 @@ pub async fn run_native(
             failure.message.push_str(&format!("; shutdown: {error}"));
         }
         if let Err(error) = native::clear() {
-            failure
-                .message
-                .push_str(&format!("; native cleanup: {error}"));
+            failure.message.push_str(&format!("; native cleanup: {error}"));
         }
         return Err(failure);
     }
@@ -94,8 +92,7 @@ pub(crate) fn append_driver(world: &mut World) {
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields(
         native::NATIVE_TEST_DRIVER_NAME.into(),
-        acacia_binary::binary_value::encode_table(&acacia_binary::Table::new())
-            .expect("an empty table always encodes"),
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).expect("an empty table always encodes"),
     );
     world.add_component(driver, pending);
 }

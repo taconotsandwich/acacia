@@ -27,8 +27,7 @@ fn plugin_metadata_and_library_account_for_all_retained_host_allocations() {
         fixture.path.canonicalize().unwrap()
     );
     assert_eq!(registry.plugin(plugin).unwrap().processors().len(), 2);
-    let operations =
-        measure_memory_operations(|| registry.unload_plugin(&mut audio, plugin).unwrap());
+    let operations = measure_memory_operations(|| registry.unload_plugin(&mut audio, plugin).unwrap());
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocated_bytes, retained - baseline);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);

@@ -11,11 +11,7 @@ fn committed(id: WindowId, value: &str) -> WindowEvent {
     text_event(id, WindowTextEvent::Committed(value.to_owned()))
 }
 
-fn clipboard_answer(
-    id: WindowId,
-    request: WindowClipboardRequestId,
-    outcome: WindowClipboardOutcome,
-) -> WindowEvent {
+fn clipboard_answer(id: WindowId, request: WindowClipboardRequestId, outcome: WindowClipboardOutcome) -> WindowEvent {
     WindowEvent {
         id,
         kind: WindowEventKind::Clipboard(WindowClipboardResult { request, outcome }),
@@ -86,10 +82,7 @@ fn a_clipboard_read_is_queued_for_its_window_and_waits_for_the_answer() {
 
     assert_eq!(
         commands.queue,
-        vec![WindowCommand::ReadClipboardText {
-            id: SECONDARY,
-            request,
-        }]
+        vec![WindowCommand::ReadClipboardText { id: SECONDARY, request }]
     );
     let frame = frames.get(SECONDARY).expect("secondary frame");
     assert!(frame.is_clipboard_pending(request));
@@ -151,11 +144,7 @@ fn clipboard_requests_are_unique_across_windows() {
     assert_ne!(primary, secondary);
 
     // The secondary window's answer never lands on the primary one.
-    frames.ingest(&clipboard_answer(
-        SECONDARY,
-        secondary,
-        WindowClipboardOutcome::Empty,
-    ));
+    frames.ingest(&clipboard_answer(SECONDARY, secondary, WindowClipboardOutcome::Empty));
 
     assert!(
         frames
@@ -196,10 +185,7 @@ fn losing_focus_clears_composition_and_abandons_pending_clipboard_work() {
     let mut frames = WindowInputFrames::default();
     let mut commands = WindowCommands::default();
     let request = frames.read_clipboard_text(PRIMARY_WINDOW_ID, &mut commands);
-    frames.ingest(&text_event(
-        PRIMARY_WINDOW_ID,
-        WindowTextEvent::CompositionStarted,
-    ));
+    frames.ingest(&text_event(PRIMARY_WINDOW_ID, WindowTextEvent::CompositionStarted));
     frames.ingest(&text_event(
         PRIMARY_WINDOW_ID,
         WindowTextEvent::CompositionUpdated {
@@ -213,10 +199,7 @@ fn losing_focus_clears_composition_and_abandons_pending_clipboard_work() {
     assert!(frame.focus_lost());
     assert!(!frame.composition().is_active());
     assert_eq!(frame.composition().preedit(), "");
-    assert_eq!(
-        frame.text_events().last(),
-        Some(&WindowTextEvent::CompositionEnded)
-    );
+    assert_eq!(frame.text_events().last(), Some(&WindowTextEvent::CompositionEnded));
     assert!(!frame.is_clipboard_pending(request));
 
     // The backend answers after focus left; the answer is dropped with the
@@ -256,13 +239,7 @@ fn key_presses_say_how_much_text_arrived_before_them() {
             .expect("primary frame")
             .key_presses()
             .iter()
-            .map(|press| {
-                (
-                    press.control_path.clone(),
-                    press.modifiers.control,
-                    press.text_before,
-                )
-            })
+            .map(|press| (press.control_path.clone(), press.modifiers.control, press.text_before))
             .collect()
     };
 
@@ -292,11 +269,7 @@ fn key_presses_and_text_say_which_button_edges_came_before_them() {
         key(PRIMARY_WINDOW_ID, "Keyboard/KeyB", true),
     ]);
     let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
-    let presses: Vec<usize> = frame
-        .key_presses()
-        .iter()
-        .map(|press| press.pointer_sequence)
-        .collect();
+    let presses: Vec<usize> = frame.key_presses().iter().map(|press| press.pointer_sequence).collect();
     let edges: Vec<usize> = frame
         .pointer(WindowPointerId::MOUSE)
         .expect("mouse")

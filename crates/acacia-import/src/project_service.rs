@@ -2,17 +2,14 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 
-use acacia_asset::{
-    AssetRegistry, ImportTarget, ImporterCatalog, ImporterSettings, ProjectImportStore,
-    Sha256Digest,
-};
+use acacia_asset::{AssetRegistry, ImportTarget, ImporterCatalog, ImporterSettings, ProjectImportStore, Sha256Digest};
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
 use crate::pipeline::failure::project_failure;
 use crate::pipeline::{
-    ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions,
-    ImportOutcome, ImportPipeline, PublishedImportGraph, RegistryValidationMode,
+    ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions, ImportOutcome, ImportPipeline,
+    PublishedImportGraph, RegistryValidationMode,
 };
 use crate::project_catalog::HostPluginRole;
 #[cfg(feature = "import-worker-fixtures")]
@@ -226,10 +223,7 @@ impl ProjectImportService {
         } else {
             path
         };
-        Ok(self
-            .available_catalog()?
-            .default_binding_for_source(path)
-            .is_ok())
+        Ok(self.available_catalog()?.default_binding_for_source(path).is_ok())
     }
 
     pub fn register_imported_source(
@@ -387,24 +381,15 @@ impl ProjectImportService {
         &self,
         generation_sha256: &Sha256Digest,
     ) -> Result<BTreeMap<String, Vec<String>>, ImportFailure> {
-        let generation =
-            ProjectImportStore::open_generation(&self.inner.project_root, generation_sha256)
-                .map_err(|error| {
-                    self.publication_failure(ImportFailureKind::StoreRejected, error)
-                })?;
+        let generation = ProjectImportStore::open_generation(&self.inner.project_root, generation_sha256)
+            .map_err(|error| self.publication_failure(ImportFailureKind::StoreRejected, error))?;
         Ok(self.published_dependency_index(&generation))
     }
 
-    fn published_dependency_index(
-        &self,
-        generation: &ProjectImportStore,
-    ) -> BTreeMap<String, Vec<String>> {
+    fn published_dependency_index(&self, generation: &ProjectImportStore) -> BTreeMap<String, Vec<String>> {
         generation
             .manifest(&self.inner.target)
-            .map(|manifest| {
-                PublishedImportGraph::from_manifest(manifest, generation.registry())
-                    .dependency_index()
-            })
+            .map(|manifest| PublishedImportGraph::from_manifest(manifest, generation.registry()).dependency_index())
             .unwrap_or_default()
     }
 
@@ -453,11 +438,7 @@ impl ProjectImportService {
         self.inner.catalog.clear_poison();
     }
 
-    fn catalog_failure(
-        &self,
-        kind: ImportFailureKind,
-        error: impl std::fmt::Display,
-    ) -> ImportFailure {
+    fn catalog_failure(&self, kind: ImportFailureKind, error: impl std::fmt::Display) -> ImportFailure {
         project_failure(
             &self.inner.project_root,
             &self.inner.target,
@@ -467,11 +448,7 @@ impl ProjectImportService {
         )
     }
 
-    fn publication_failure(
-        &self,
-        kind: ImportFailureKind,
-        error: impl std::fmt::Display,
-    ) -> ImportFailure {
+    fn publication_failure(&self, kind: ImportFailureKind, error: impl std::fmt::Display) -> ImportFailure {
         project_failure(
             &self.inner.project_root,
             &self.inner.target,
@@ -530,11 +507,7 @@ impl ProjectGenerationActivation<'_> {
             .take()
             .expect("a prepared generation activation retains its writer lease");
         let snapshot = write
-            .activate_generation(
-                &self.expected_generation_sha256,
-                &self.generation_sha256,
-                &self.catalog,
-            )
+            .activate_generation(&self.expected_generation_sha256, &self.generation_sha256, &self.catalog)
             .map_err(|error| {
                 project_failure(
                     &self.project_root,

@@ -11,7 +11,8 @@ fn fixture() -> (tempfile::TempDir, BuildContext, PathBuf) {
     std::fs::write(
         directory.path().join("acacia.toml"),
         "[project]\nname = \"wasm-tool-control\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
-    ).unwrap();
+    )
+    .unwrap();
     let mut context = BuildContext::new(
         directory.path(),
         BuildProfile::Dev,

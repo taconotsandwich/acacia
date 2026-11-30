@@ -1,6 +1,6 @@
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, GherkinScenarioId, MutationEvidence, MutationId,
-    MutationOutcome, MutationSource, NegativeControl, NegativeControlId, OracleId,
+    EvidenceDefinitionId, EvidenceDigest, GherkinScenarioId, MutationEvidence, MutationId, MutationOutcome,
+    MutationSource, NegativeControl, NegativeControlId, OracleId,
 };
 
 use crate::{
@@ -9,18 +9,12 @@ use crate::{
 };
 
 use super::{
-    artifact::{
-        ArtifactLogicalPath, ArtifactMediaType, ScenarioArtifact, ScenarioArtifactId,
-        ScenarioArtifactSet,
-    },
-    negative_control::{
-        NegativeControlAttemptEvidence, NegativeControlEvidence, NegativeControlEvidenceError,
-    },
+    artifact::{ArtifactLogicalPath, ArtifactMediaType, ScenarioArtifact, ScenarioArtifactId, ScenarioArtifactSet},
+    negative_control::{NegativeControlAttemptEvidence, NegativeControlEvidence, NegativeControlEvidenceError},
     observation::{
-        ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId,
-        ObservationRequirement, ObservationSetContract, ObservationSetError, ObservationUnit,
-        ObservationValue, ObservationValueKind, ObservationVerdict, ObservedObservation,
-        TypedObservation,
+        ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId, ObservationRequirement,
+        ObservationSetContract, ObservationSetError, ObservationUnit, ObservationValue, ObservationValueKind,
+        ObservationVerdict, ObservedObservation, TypedObservation,
     },
     outcome_tests::{authority as outcome_authority, metadata},
 };
@@ -57,10 +51,7 @@ fn policy() -> ScenarioEvidencePolicy {
         OracleId::parse("physics.reference-model").unwrap(),
         vec![observation_id.clone()],
         ObservationSetContract::new(vec![contract()]).unwrap(),
-        vec![ScenarioNegativeControlBinding::new(
-            control(),
-            observation_id,
-        )],
+        vec![ScenarioNegativeControlBinding::new(control(), observation_id)],
     )
     .unwrap()
 }
@@ -73,9 +64,7 @@ fn relational_policy() -> ScenarioEvidencePolicy {
         ObservationRequirement::Required,
         ObservationUnit::Unitless,
         ObservationExpectation::Exact(ObservationValue::I64(10)),
-        ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(
-            b"reviewed relational reference",
-        )),
+        ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(b"reviewed relational reference")),
     )
     .unwrap();
     let position = ObservationContract::matches_observation(
@@ -108,10 +97,7 @@ fn observed(actual: i64) -> ObservedObservation {
     )
 }
 
-fn observed_attempt(
-    authority: &ScenarioEvidenceAuthority,
-    actual: i64,
-) -> NegativeControlAttemptEvidence {
+fn observed_attempt(authority: &ScenarioEvidenceAuthority, actual: i64) -> NegativeControlAttemptEvidence {
     NegativeControlAttemptEvidence::observed(
         authority,
         &control().id,
@@ -122,18 +108,11 @@ fn observed_attempt(
 }
 
 fn unobserved_attempt(authority: &ScenarioEvidenceAuthority) -> NegativeControlAttemptEvidence {
-    NegativeControlAttemptEvidence::without_observation(
-        authority,
-        &control().id,
-        ScenarioArtifactSet::default(),
-    )
-    .unwrap()
+    NegativeControlAttemptEvidence::without_observation(authority, &control().id, ScenarioArtifactSet::default())
+        .unwrap()
 }
 
-fn relational_attempt(
-    authority: &ScenarioEvidenceAuthority,
-    reference_actual: i64,
-) -> NegativeControlAttemptEvidence {
+fn relational_attempt(authority: &ScenarioEvidenceAuthority, reference_actual: i64) -> NegativeControlAttemptEvidence {
     NegativeControlAttemptEvidence::observed(
         authority,
         &control().id,
@@ -160,17 +139,9 @@ fn artifact_set(bytes: &[u8]) -> ScenarioArtifactSet {
     .unwrap()
 }
 
-fn attempt_with_artifact(
-    authority: &ScenarioEvidenceAuthority,
-    bytes: &[u8],
-) -> NegativeControlAttemptEvidence {
-    NegativeControlAttemptEvidence::observed(
-        authority,
-        &control().id,
-        vec![observed(-10)],
-        artifact_set(bytes),
-    )
-    .unwrap()
+fn attempt_with_artifact(authority: &ScenarioEvidenceAuthority, bytes: &[u8]) -> NegativeControlAttemptEvidence {
+    NegativeControlAttemptEvidence::observed(authority, &control().id, vec![observed(-10)], artifact_set(bytes))
+        .unwrap()
 }
 
 fn mutation(
@@ -189,10 +160,7 @@ fn catalog_mutation(
 ) -> MutationEvidence {
     let catalog = control();
     mutation(
-        authority
-            .policy()
-            .negative_control_source(&catalog.id)
-            .unwrap(),
+        authority.policy().negative_control_source(&catalog.id).unwrap(),
         catalog.mutation_id,
         attempt,
         outcome,
@@ -225,17 +193,12 @@ fn caught_control_requires_the_catalog_bound_mismatch() {
         .unwrap()
         .clone();
     let mutation = catalog_mutation(&authority, &attempt, MutationOutcome::Caught);
-    let evidence =
-        NegativeControlEvidence::new(&authority, &catalog.id, mutation.clone(), attempt.clone())
-            .unwrap();
+    let evidence = NegativeControlEvidence::new(&authority, &catalog.id, mutation.clone(), attempt.clone()).unwrap();
 
     assert_eq!(evidence.control_id(), &catalog.id);
     assert_eq!(evidence.mutation_id(), &catalog.mutation_id);
     assert_eq!(evidence.oracle_id(), &catalog.oracle_id);
-    assert_eq!(
-        evidence.observation_id(),
-        &observation_id("physics.position-y")
-    );
+    assert_eq!(evidence.observation_id(), &observation_id("physics.position-y"));
     assert_eq!(evidence.mutation(), &mutation);
     assert_eq!(evidence.attempt(), &attempt);
     assert_eq!(evidence.observation(), Some(&observed));
@@ -403,10 +366,7 @@ fn mutation_stimulus_and_oracle_input_substitutions_are_rejected() {
             &authority,
             &catalog.id,
             mutation(
-                MutationSource::control_stimulus(
-                    substituted_control_id.clone(),
-                    b"substituted control",
-                ),
+                MutationSource::control_stimulus(substituted_control_id.clone(), b"substituted control",),
                 catalog.mutation_id.clone(),
                 &attempt,
                 MutationOutcome::Caught,
@@ -447,17 +407,13 @@ fn mutation_stimulus_kind_and_digest_are_catalog_bound() {
     )
     .unwrap();
     assert_eq!(
-        NegativeControlEvidence::new(&authority, &catalog.id, code_source, attempt.clone())
-            .unwrap_err(),
+        NegativeControlEvidence::new(&authority, &catalog.id, code_source, attempt.clone()).unwrap_err(),
         NegativeControlEvidenceError::MutationSourceNotControlStimulus
     );
 
     let substituted_stimulus = MutationEvidence::new(
         catalog.mutation_id,
-        MutationSource::control_stimulus(
-            catalog.id.clone(),
-            b"different bytes under the same control ID",
-        ),
+        MutationSource::control_stimulus(catalog.id.clone(), b"different bytes under the same control ID"),
         attempt.digest().clone(),
         MutationOutcome::Caught,
     )
@@ -535,8 +491,7 @@ fn negative_control_attempt_cannot_replay_across_execution_authorities() {
 
     let mut foreign_metadata = metadata();
     foreign_metadata.scenario_id = GherkinScenarioId::parse("outcome-evidence-002").unwrap();
-    let foreign_authority =
-        outcome_authority(&foreign_metadata, &policy, ScenarioReviewStatus::Approved);
+    let foreign_authority = outcome_authority(&foreign_metadata, &policy, ScenarioReviewStatus::Approved);
 
     assert_ne!(
         attempt.execution_id(),
@@ -544,8 +499,7 @@ fn negative_control_attempt_cannot_replay_across_execution_authorities() {
         "the replay control must cross an execution identity"
     );
     assert_eq!(
-        NegativeControlEvidence::new(&foreign_authority, &control().id, mutation, attempt)
-            .unwrap_err(),
+        NegativeControlEvidence::new(&foreign_authority, &control().id, mutation, attempt).unwrap_err(),
         NegativeControlEvidenceError::AttemptAuthorityMismatch
     );
 }

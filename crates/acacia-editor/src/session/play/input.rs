@@ -1,8 +1,6 @@
 use std::sync::Arc;
 
-use crate::play::{
-    PlayError, PlayInput, PlayInputMirror, PlayInputQuery, PlayInputState, PlaySessionState,
-};
+use crate::play::{PlayError, PlayInput, PlayInputMirror, PlayInputQuery, PlayInputState, PlaySessionState};
 use crate::session::EditorSession;
 
 /// The checks of the key names the editor sends a play session: each linked
@@ -57,12 +55,7 @@ impl super::PlayDomain {
     /// Fetch input only while its panel is visible. Inspection failures are
     /// displayed in that panel and do not stop the running game.
     pub(super) fn sync_input(&mut self) -> bool {
-        if !self.input.visible
-            || !matches!(
-                self.session_state,
-                PlaySessionState::Playing | PlaySessionState::Paused
-            )
-        {
+        if !self.input.visible || !matches!(self.session_state, PlaySessionState::Playing | PlaySessionState::Paused) {
             return false;
         }
         let Some(backend) = self.backend.as_mut() else {

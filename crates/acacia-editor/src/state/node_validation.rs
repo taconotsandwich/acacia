@@ -21,9 +21,7 @@ pub(super) fn normalize_script_name(value: &str) -> Result<String, EditorStateEr
 }
 
 pub(super) fn attached_script_key(node: &Node, script_name: &str) -> Option<String> {
-    node.scripts
-        .contains_key(script_name)
-        .then(|| script_name.to_string())
+    node.scripts.contains_key(script_name).then(|| script_name.to_string())
 }
 
 fn is_script_identifier(value: &str) -> bool {
@@ -105,9 +103,7 @@ pub(super) fn transform_2d_from_transform_3d(
 }
 
 /// Lift a 2D transform back into the 3D wire shape the protocol speaks.
-pub(super) fn transform_3d_from_transform_2d(
-    transform: &TransformData2D,
-) -> ([f32; 3], [f32; 4], [f32; 3]) {
+pub(super) fn transform_3d_from_transform_2d(transform: &TransformData2D) -> ([f32; 3], [f32; 4], [f32; 3]) {
     let half = transform.rotation * 0.5;
     (
         [transform.position[0], transform.position[1], 0.0],
@@ -134,10 +130,7 @@ pub(super) fn validate_node_transform(node: &Node) -> Result<(), EditorStateErro
     Ok(())
 }
 
-pub(super) fn validate_node_transform_2d(
-    node_id: &str,
-    transform: &TransformData2D,
-) -> Result<(), EditorStateError> {
+pub(super) fn validate_node_transform_2d(node_id: &str, transform: &TransformData2D) -> Result<(), EditorStateError> {
     validate_finite_vec(node_id, "position", &transform.position)?;
     validate_finite_vec(node_id, "scale", &transform.scale)?;
     if !transform.rotation.is_finite() {
@@ -149,11 +142,7 @@ pub(super) fn validate_node_transform_2d(
     Ok(())
 }
 
-fn validate_finite_vec<const N: usize>(
-    node_id: &str,
-    field: &str,
-    values: &[f32; N],
-) -> Result<(), EditorStateError> {
+fn validate_finite_vec<const N: usize>(node_id: &str, field: &str, values: &[f32; N]) -> Result<(), EditorStateError> {
     for (index, value) in values.iter().enumerate() {
         if !value.is_finite() {
             return Err(EditorStateError::InvalidTransform {

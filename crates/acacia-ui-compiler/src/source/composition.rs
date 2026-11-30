@@ -7,8 +7,8 @@ use crate::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
 /// Read an entry document and its `<link rel="ui-component" href="…">` files.
 /// Imports contribute declarations and styles, never a second mounted body.
 pub fn load_ui_source(path: &Path) -> Result<UiSourceDocument, UiCompileErrors> {
-    let markup = std::fs::read_to_string(path)
-        .map_err(|error| failure(path, UiSourceRange::default(), error.to_string()))?;
+    let markup =
+        std::fs::read_to_string(path).map_err(|error| failure(path, UiSourceRange::default(), error.to_string()))?;
     resolve_ui_source(path, &markup)
 }
 
@@ -43,9 +43,7 @@ impl Loader {
             return Ok(());
         }
         let document = self.source.documents.len() as u32;
-        self.source
-            .documents
-            .push(path.to_string_lossy().into_owned());
+        self.source.documents.push(path.to_string_lossy().into_owned());
         self.active.insert(path.to_owned());
         let stored;
         let markup = match draft {
@@ -83,11 +81,7 @@ impl Loader {
                 .canonicalize()
                 .map_err(|error| failure(path, range, format!("{href}: {error}")))?;
             if self.active.contains(&imported) {
-                return Err(failure(
-                    path,
-                    range,
-                    format!("component import cycle through {href}"),
-                ));
+                return Err(failure(path, range, format!("component import cycle through {href}")));
             }
             self.visit(&imported, None)?;
         }
@@ -116,14 +110,16 @@ fn validate_library(path: &Path, source: &UiSourceDocument) -> Result<(), UiComp
                 let node = source.node(*child).expect("source child");
                 let valid = match &node.kind {
                     UiSourceNodeKind::Text(text) => text.trim().is_empty(),
-                    UiSourceNodeKind::Element(element) => matches!(
-                        element.tag.as_str(),
-                        "ui-component" | "ui-template" | "style" | "link"
-                    ),
+                    UiSourceNodeKind::Element(element) => {
+                        matches!(element.tag.as_str(), "ui-component" | "ui-template" | "style" | "link")
+                    }
                 };
                 if !valid {
-                    return Err(failure(path, node.range(),
-                        "component files may contain component/template declarations, styles, and links".into()));
+                    return Err(failure(
+                        path,
+                        node.range(),
+                        "component files may contain component/template declarations, styles, and links".into(),
+                    ));
                 }
             }
         }

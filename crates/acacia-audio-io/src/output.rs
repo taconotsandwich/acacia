@@ -207,15 +207,10 @@ pub fn observe_web_output_clock(
 
 impl std::fmt::Debug for AudioOutputStream {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("AudioOutputStream")
-            .field("active", &true)
-            .finish()
+        f.debug_struct("AudioOutputStream").field("active", &true).finish()
     }
 }
-pub(crate) fn requested_stream_buffer_size(
-    requested: u32,
-    supported: cpal::SupportedBufferSize,
-) -> cpal::BufferSize {
+pub(crate) fn requested_stream_buffer_size(requested: u32, supported: cpal::SupportedBufferSize) -> cpal::BufferSize {
     let requested = requested.max(1);
     match supported {
         cpal::SupportedBufferSize::Range { min, max } if min <= max => {
@@ -227,16 +222,11 @@ pub(crate) fn requested_stream_buffer_size(
     }
 }
 
-fn warm_callback_frames(
-    buffer_size: cpal::BufferSize,
-    supported: cpal::SupportedBufferSize,
-) -> usize {
+fn warm_callback_frames(buffer_size: cpal::BufferSize, supported: cpal::SupportedBufferSize) -> usize {
     match buffer_size {
         cpal::BufferSize::Fixed(frames) => frames.max(1) as usize,
         cpal::BufferSize::Default => match supported {
-            cpal::SupportedBufferSize::Range { max, .. } => {
-                (max as usize).clamp(1, FALLBACK_MAX_CALLBACK_FRAMES)
-            }
+            cpal::SupportedBufferSize::Range { max, .. } => (max as usize).clamp(1, FALLBACK_MAX_CALLBACK_FRAMES),
             cpal::SupportedBufferSize::Unknown => FALLBACK_MAX_CALLBACK_FRAMES,
         },
     }
@@ -273,9 +263,7 @@ fn build_output_attempt(
     clock: Option<Arc<DspClock>>,
     format: &AudioOutputFormat,
 ) -> Result<BuiltOutput, cpal::Error> {
-    let sample_rate = clock
-        .as_ref()
-        .map_or(config.sample_rate, |clock| clock.sample_rate());
+    let sample_rate = clock.as_ref().map_or(config.sample_rate, |clock| clock.sample_rate());
     let max_callback_frames = acacia_audio_core::resample::streaming_input_frames(
         max_callback_frames,
         1.0,
@@ -307,9 +295,7 @@ fn build_output_attempt(
                 &mut access.producer.lock().expect("new output renderer"),
                 stream.source_frames,
             )
-            .map_err(|error| {
-                cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string())
-            })?;
+            .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string()))?;
     }
     let renderer = RenderWorker::start(access.clone())?;
     Ok(BuiltOutput {
@@ -490,9 +476,7 @@ pub fn probe_default_audio_output_device() -> Result<(), String> {
     let runtime_control = AudioRuntimeControl::new(Default::default());
     runtime_control.begin_generation();
     let (stream, resources) = AudioOutputStream::open(&config, diagnostics, runtime_control, None)
-        .map_err(|err| {
-            format!("default audio output device probe could not open and start: {err}")
-        })?;
+        .map_err(|err| format!("default audio output device probe could not open and start: {err}"))?;
     let clock = &resources.clock;
     let initial_samples = clock.current_samples();
     let deadline = Instant::now() + AUDIO_OUTPUT_PROBE_TIMEOUT;
@@ -501,8 +485,7 @@ pub fn probe_default_audio_output_device() -> Result<(), String> {
         if audio_has_error() {
             drop(stream);
             return Err(
-                "default audio output device reported a stream error before its DSP clock advanced"
-                    .to_string(),
+                "default audio output device reported a stream error before its DSP clock advanced".to_string(),
             );
         }
 
@@ -527,7 +510,10 @@ pub fn probe_default_audio_output_device() -> Result<(), String> {
 /// Report that a synchronous output-device probe cannot run before Web Audio activation.
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub fn probe_default_audio_output_device() -> Result<(), String> {
-    Err("default audio output device probe requires native stream startup; Web Audio requires user activation".to_string())
+    Err(
+        "default audio output device probe requires native stream startup; Web Audio requires user activation"
+            .to_string(),
+    )
 }
 
 impl Drop for AudioOutputStream {

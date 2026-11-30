@@ -1,11 +1,9 @@
 use super::*;
 
-use crate::vulkan::memory_fixtures::{
-    discrete_with_256_mib_bar, llvmpipe, unified_memory, whole_vram_mapped,
-};
+use crate::vulkan::memory_fixtures::{discrete_with_256_mib_bar, llvmpipe, unified_memory, whole_vram_mapped};
 use acacia_rhi::{
-    AstcBlock, AstcChannel, GraphicsLimits, TextureFormat, TextureFormatCapabilities,
-    TextureFormatFeatures, TextureUsages,
+    AstcBlock, AstcChannel, GraphicsLimits, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures,
+    TextureUsages,
 };
 
 fn memory_properties(
@@ -45,18 +43,9 @@ fn every_physical_device_type_maps_to_a_distinct_device_class() {
         device_class(vk::PhysicalDeviceType::DISCRETE_GPU),
         DeviceClass::Discrete
     );
-    assert_eq!(
-        device_class(vk::PhysicalDeviceType::VIRTUAL_GPU),
-        DeviceClass::Virtual
-    );
-    assert_eq!(
-        device_class(vk::PhysicalDeviceType::CPU),
-        DeviceClass::Software
-    );
-    assert_eq!(
-        device_class(vk::PhysicalDeviceType::OTHER),
-        DeviceClass::Other
-    );
+    assert_eq!(device_class(vk::PhysicalDeviceType::VIRTUAL_GPU), DeviceClass::Virtual);
+    assert_eq!(device_class(vk::PhysicalDeviceType::CPU), DeviceClass::Software);
+    assert_eq!(device_class(vk::PhysicalDeviceType::OTHER), DeviceClass::Other);
     assert_eq!(
         device_class(vk::PhysicalDeviceType::from_raw(4_242)),
         DeviceClass::Unknown
@@ -126,18 +115,12 @@ fn one_host_reachable_device_local_heap_among_several_is_a_mixed_address_space()
         ],
     );
 
-    assert_eq!(
-        address_space(DeviceClass::Integrated, &properties),
-        AddressSpace::Mixed
-    );
+    assert_eq!(address_space(DeviceClass::Integrated, &properties), AddressSpace::Mixed);
 }
 
 #[test]
 fn an_adapter_with_no_device_local_heap_has_an_unknown_address_space() {
-    let properties = memory_properties(
-        &[(16 << 30, HOST_HEAP)],
-        &[(vk::MemoryPropertyFlags::HOST_VISIBLE, 0)],
-    );
+    let properties = memory_properties(&[(16 << 30, HOST_HEAP)], &[(vk::MemoryPropertyFlags::HOST_VISIBLE, 0)]);
 
     assert_eq!(
         address_space(DeviceClass::Integrated, &properties),
@@ -170,15 +153,11 @@ fn heaps_report_which_memory_the_host_can_map() {
     let heaps = memory_heaps(&whole_vram_mapped().properties, None);
     assert_eq!(
         heaps[0].properties,
-        MemoryPropertyFlags::HOST_VISIBLE
-            | MemoryPropertyFlags::HOST_COHERENT
-            | MemoryPropertyFlags::HOST_CACHED
+        MemoryPropertyFlags::HOST_VISIBLE | MemoryPropertyFlags::HOST_COHERENT | MemoryPropertyFlags::HOST_CACHED
     );
     assert_eq!(
         heaps[1].properties,
-        MemoryPropertyFlags::DEVICE_LOCAL
-            | MemoryPropertyFlags::HOST_VISIBLE
-            | MemoryPropertyFlags::HOST_COHERENT
+        MemoryPropertyFlags::DEVICE_LOCAL | MemoryPropertyFlags::HOST_VISIBLE | MemoryPropertyFlags::HOST_COHERENT
     );
     let heaps = memory_heaps(&discrete_with_256_mib_bar().properties, None);
     assert_eq!(heaps[0].properties, MemoryPropertyFlags::DEVICE_LOCAL);
@@ -424,10 +403,7 @@ fn subset_device_projection_keeps_only_enabled_feature_backed_capabilities() {
             .any(|capability| capability.format == TextureFormat::Bc1RgbaUnorm)
     );
     assert_eq!(projected.name, "Projection fixture");
-    assert_eq!(
-        projected.capabilities.timestamp_period_picoseconds,
-        Fact::exact(1_000)
-    );
+    assert_eq!(projected.capabilities.timestamp_period_picoseconds, Fact::exact(1_000));
 }
 
 #[test]

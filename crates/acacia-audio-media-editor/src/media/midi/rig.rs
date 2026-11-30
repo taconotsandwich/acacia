@@ -15,10 +15,9 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioMixer, AudioState,
-    MidiBankOptions, MidiDevices, MidiFile, MidiFileOptions, MidiFileTimeline, MidiInput,
-    MidiInputOptions, MidiMessage, MidiPortInfo, MidiSampleBank, MidiSamplerMonitor,
-    MidiSamplerStatus, PlayOptions, VoiceId, VoiceState,
+    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioMixer, AudioState, MidiBankOptions,
+    MidiDevices, MidiFile, MidiFileOptions, MidiFileTimeline, MidiInput, MidiInputOptions, MidiMessage, MidiPortInfo,
+    MidiSampleBank, MidiSamplerMonitor, MidiSamplerStatus, PlayOptions, VoiceId, VoiceState,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 
@@ -136,9 +135,7 @@ impl Audition {
             load_mixer(&load.mixer)?
         };
         let mut app = output.engine(config);
-        output
-            .open(&mut app)
-            .map_err(|error| format!("No sound: {error}"))?;
+        output.open(&mut app).map_err(|error| format!("No sound: {error}"))?;
         let bus = app
             .world
             .resource::<AudioMixer>()
@@ -193,12 +190,7 @@ impl Audition {
     /// Whether the sampler is still going.
     fn pump(&mut self) -> Result<bool, String> {
         if self.manual {
-            let rate = self
-                .app
-                .world
-                .resource::<AudioState>()
-                .clock_handle()
-                .sample_rate();
+            let rate = self.app.world.resource::<AudioState>().clock_handle().sample_rate();
             let frames = (self.rendered_at.elapsed().as_secs_f64() * f64::from(rate)) as usize;
             self.rendered_at = Instant::now();
             self.render(frames)?;
@@ -209,9 +201,7 @@ impl Audition {
         if let Some(input) = &mut self.input {
             while let Some(event) = input.poll() {
                 let at = state.clock_handle().current_samples();
-                state
-                    .send_midi(self.voice, event.message, at)
-                    .map_err(described)?;
+                state.send_midi(self.voice, event.message, at).map_err(described)?;
             }
         }
         Ok(state.voice_state(self.voice) != VoiceState::Inactive)
@@ -226,12 +216,7 @@ impl Audition {
             }
         }
         if self.manual {
-            let rate = self
-                .app
-                .world
-                .resource::<AudioState>()
-                .clock_handle()
-                .sample_rate();
+            let rate = self.app.world.resource::<AudioState>().clock_handle().sample_rate();
             let blocks = RELEASE_WAIT.as_secs_f64() * f64::from(rate) / BLOCK as f64;
             for _ in 0..blocks.ceil() as usize {
                 if self.render(BLOCK).is_err() || self.monitor.read().active_notes == 0 {
@@ -312,19 +297,14 @@ fn load_timeline(state: &AudioState, load: &MidiLoad) -> Result<Option<MidiFileT
     let refused = |error: String| format!("MIDI file {}: {error}", file.display());
     let bytes = fs::read(file).map_err(|error| refused(error.to_string()))?;
     let timeline = MidiFile::parse(&state.memory(), &bytes, MidiFileOptions::default())
-        .and_then(|parsed| {
-            parsed.timeline(load.document.sequence, state.clock_handle().sample_rate())
-        })
+        .and_then(|parsed| parsed.timeline(load.document.sequence, state.clock_handle().sample_rate()))
         .map_err(|error| refused(error.to_string()))?;
     Ok(Some(timeline))
 }
 
 /// Render the document with no device. The same document and plan come to the
 /// same samples, every time. The frames, and the samples interleaved.
-pub(super) fn render_offline(
-    load: &MidiLoad,
-    plan: &RenderPlan,
-) -> Result<(u64, Vec<f32>), String> {
+pub(super) fn render_offline(load: &MidiLoad, plan: &RenderPlan) -> Result<(u64, Vec<f32>), String> {
     let mut audition = Audition::start(load, PreviewOutput::Manual)?;
     let rate = {
         let state = audition.app.world.resource::<AudioState>();

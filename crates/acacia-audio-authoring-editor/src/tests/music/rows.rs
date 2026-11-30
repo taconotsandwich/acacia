@@ -1,20 +1,17 @@
 //! Every table reads back what it shows, and leaves the rest of a document alone.
 
 use acacia_audio::{
-    AudioEventDefinition, EventCommand, EventLayer, EventTransition, Fade, FadeShape, Instrument,
-    Quantization, TimeStretchQuality, TransitionDestination, TransitionLatePolicy,
+    AudioEventDefinition, EventCommand, EventLayer, EventTransition, Fade, FadeShape, Instrument, Quantization,
+    TimeStretchQuality, TransitionDestination, TransitionLatePolicy,
 };
 use acacia_audio_event_model::stinger::MusicSync;
 
-use super::super::fields::{
-    fade_text, parse_fade, parse_quantization, parse_sync, quantization_text, rows, sync_text,
-};
+use super::super::fields::{fade_text, parse_fade, parse_quantization, parse_sync, quantization_text, rows, sync_text};
 use super::super::timeline::{
     ACTIONS, HIGH_QUALITY, LOOP, MARKERS, REGIONS, TEMPO, TRANSPOSE, apply_click, apply_text,
 };
 use super::super::timeline_rows::{
-    actions_text, loop_text, markers_text, parse_actions, parse_loop, parse_markers, parse_regions,
-    regions_text,
+    actions_text, loop_text, markers_text, parse_actions, parse_loop, parse_markers, parse_regions, regions_text,
 };
 use super::super::transition_rows::{parse_transitions, transitions_text};
 use super::super::transitions::apply_rows;
@@ -96,14 +93,8 @@ const BOUNDARIES: &[(&str, Quantization)] = &[
     ("next_beat_multiple 3", Quantization::NextBeatMultiple(3)),
     ("next_whole_note", Quantization::NextWholeNote),
     ("next_quarter_note", Quantization::NextQuarterNote),
-    (
-        "next_dotted_eighth_note",
-        Quantization::NextDottedEighthNote,
-    ),
-    (
-        "next_whole_note_triplet",
-        Quantization::NextWholeNoteTriplet,
-    ),
+    ("next_dotted_eighth_note", Quantization::NextDottedEighthNote),
+    ("next_whole_note_triplet", Quantization::NextWholeNoteTriplet),
     ("next_tick", Quantization::NextTick),
     ("next_note_division 7", Quantization::NextNoteDivision(7)),
 ];
@@ -131,20 +122,12 @@ fn a_fade_and_a_sync_read_back_what_they_show() {
     assert!(parse_fade("f", "0.5 sharp").is_err());
     assert!(parse_fade("f", "0.5 linear more").is_err());
 
-    for text in [
-        "immediate",
-        "next_beat",
-        "next_bar",
-        "next_cue out",
-        "exit_cue",
-    ] {
+    for text in ["immediate", "next_beat", "next_bar", "next_cue out", "exit_cue"] {
         assert_eq!(sync_text(&parse_sync("f", text).unwrap()), text);
     }
     assert_eq!(
         parse_sync("f", "next_cue out").unwrap(),
-        MusicSync::NextCue {
-            name: "out".to_owned()
-        }
+        MusicSync::NextCue { name: "out".to_owned() }
     );
     assert!(parse_sync("f", "next_cue").is_err());
     assert!(parse_sync("f", "next_beat soon").is_err());
@@ -159,10 +142,7 @@ fn a_row_shows_only_what_differs_from_the_runtime_s_defaults() {
         transitions_text(std::slice::from_ref(&minimal)).unwrap(),
         "jump -> marker chorus"
     );
-    assert_eq!(
-        parse_transitions("jump -> marker chorus", &[]).unwrap(),
-        [minimal]
-    );
+    assert_eq!(parse_transitions("jump -> marker chorus", &[]).unwrap(), [minimal]);
 
     let full = [
         "a -> marker chorus, offset=0.5, at=next_bar, from=verse, when=mode 0.5..1, when=my mood 0..0.25, automatic, fade=0.25 s_curve, late=keep_deadline, via=sting, bridge=0.75",
@@ -255,10 +235,7 @@ fn the_panels_touch_only_what_they_model() {
     assert_eq!(after.time_stretch.tempo, 0.5);
     assert_eq!(after.time_stretch.transpose_semitones, 3.0);
     assert_eq!(after.time_stretch.quality, TimeStretchQuality::HighQuality);
-    assert_eq!(
-        after.timeline.transitions[0].quantization,
-        Quantization::NextBar
-    );
+    assert_eq!(after.timeline.transitions[0].quantization, Quantization::NextBar);
 }
 
 #[test]

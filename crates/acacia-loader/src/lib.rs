@@ -45,15 +45,12 @@ pub use binary_catalog::BinaryCatalog;
 #[cfg(all(feature = "std", any(feature = "authoring", test)))]
 pub use binary_catalog::generate_catalog;
 pub use binary_manifest::{
-    BakedRenderer, GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest,
-    SoftwareAdapterPolicy,
+    BakedRenderer, GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest, SoftwareAdapterPolicy,
 };
 #[cfg(all(feature = "std", any(feature = "authoring", test)))]
 pub use catalog::TomlCatalog;
 #[cfg(feature = "std")]
-pub use catalog::{
-    Catalog, CatalogEntry, ComposableCatalog, Compression, GroupDescriptor, GroupId,
-};
+pub use catalog::{Catalog, CatalogEntry, ComposableCatalog, Compression, GroupDescriptor, GroupId};
 #[cfg(feature = "std")]
 pub use compress::decompress;
 #[cfg(all(feature = "std", any(feature = "authoring", test)))]

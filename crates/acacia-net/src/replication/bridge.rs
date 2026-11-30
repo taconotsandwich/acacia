@@ -9,8 +9,8 @@ use crate::core::net::ConnectionId;
 mod state;
 
 use self::state::{
-    clear_protocol_state, ensure_online, mark_inbound_ready, mark_outbound_ready, mint_lease_id,
-    remove_peer_batches, validate_inbound_enqueue, validate_outbound_enqueue,
+    clear_protocol_state, ensure_online, mark_inbound_ready, mark_outbound_ready, mint_lease_id, remove_peer_batches,
+    validate_inbound_enqueue, validate_outbound_enqueue,
 };
 
 pub const MAX_REPLICATION_BRIDGE_PEERS: usize = 1_024;
@@ -194,11 +194,7 @@ impl ReplicationBridgeSession {
         Self::default()
     }
 
-    pub fn transition(
-        &self,
-        role: ReplicationBridgeRole,
-        generation: u64,
-    ) -> Result<(), ReplicationBridgeError> {
+    pub fn transition(&self, role: ReplicationBridgeRole, generation: u64) -> Result<(), ReplicationBridgeError> {
         let mut state = self.state.lock().expect("replication bridge poisoned");
         if state.role == role && state.generation == generation {
             return Ok(());
@@ -212,10 +208,7 @@ impl ReplicationBridgeSession {
         Ok(())
     }
 
-    pub(crate) fn restart(
-        &self,
-        role: ReplicationBridgeRole,
-    ) -> Result<u64, ReplicationBridgeError> {
+    pub(crate) fn restart(&self, role: ReplicationBridgeRole) -> Result<u64, ReplicationBridgeError> {
         let mut state = self.state.lock().expect("replication bridge poisoned");
         let generation = state
             .generation
@@ -227,20 +220,14 @@ impl ReplicationBridgeSession {
         Ok(generation)
     }
 
-    pub fn bind_local_client(
-        &self,
-        client: Option<ConnectionId>,
-    ) -> Result<(), ReplicationBridgeError> {
+    pub fn bind_local_client(&self, client: Option<ConnectionId>) -> Result<(), ReplicationBridgeError> {
         let mut state = self.state.lock().expect("replication bridge poisoned");
         ensure_online(&state)?;
         if state.role == ReplicationBridgeRole::Client {
             let client = client
                 .filter(|id| id.0 != 0)
                 .ok_or(ReplicationBridgeError::InvalidClientIdentity)?;
-            if state
-                .local_client_id
-                .is_some_and(|previous| previous != client)
-            {
+            if state.local_client_id.is_some_and(|previous| previous != client) {
                 return Err(ReplicationBridgeError::InvalidClientIdentity);
             }
             state.local_client_id = Some(client);
@@ -296,8 +283,7 @@ impl ReplicationBridgeSession {
         if !state.peers.contains(&peer) {
             return Err(ReplicationBridgeError::UnknownPeer);
         }
-        let disconnect_count =
-            state.disconnect_requests.len() + usize::from(state.active_disconnect_lease.is_some());
+        let disconnect_count = state.disconnect_requests.len() + usize::from(state.active_disconnect_lease.is_some());
         if disconnect_count >= MAX_REPLICATION_BRIDGE_DISCONNECT_REQUESTS {
             return Err(ReplicationBridgeError::DisconnectCapacity);
         }
@@ -306,17 +292,12 @@ impl ReplicationBridgeSession {
         remove_peer_batches(&mut state, peer);
         state.disconnect_pending.insert(peer);
         state.disconnect_requests.push_back(DisconnectRequest {
-            lease: ReplicationBridgeDisconnectLease {
-                id: request_id,
-                peer,
-            },
+            lease: ReplicationBridgeDisconnectLease { id: request_id, peer },
         });
         Ok(true)
     }
 
-    pub fn lease_disconnect_request(
-        &self,
-    ) -> Result<Option<ReplicationBridgeDisconnectLease>, ReplicationBridgeError> {
+    pub fn lease_disconnect_request(&self) -> Result<Option<ReplicationBridgeDisconnectLease>, ReplicationBridgeError> {
         let mut state = self.state.lock().expect("replication bridge poisoned");
         ensure_online(&state)?;
         if state.active_disconnect_lease.is_some() {
@@ -330,11 +311,7 @@ impl ReplicationBridgeSession {
         Ok(Some(lease))
     }
 
-    pub fn complete_disconnect_request(
-        &self,
-        lease_id: u64,
-        accepted: bool,
-    ) -> Result<(), ReplicationBridgeError> {
+    pub fn complete_disconnect_request(&self, lease_id: u64, accepted: bool) -> Result<(), ReplicationBridgeError> {
         let mut state = self.state.lock().expect("replication bridge poisoned");
         let Some(request) = state.active_disconnect_lease.take() else {
             return Err(ReplicationBridgeError::DisconnectLeaseMismatch);
@@ -351,11 +328,7 @@ impl ReplicationBridgeSession {
         Ok(())
     }
 
-    pub fn push_inbound(
-        &self,
-        peer: ConnectionId,
-        payload: &[u8],
-    ) -> Result<(), ReplicationBridgeError> {
+    pub fn push_inbound(&self, peer: ConnectionId, payload: &[u8]) -> Result<(), ReplicationBridgeError> {
         let mut state = self.state.lock().expect("replication bridge poisoned");
         validate_inbound_enqueue(&state, peer, payload)?;
         state.queued_bytes += payload.len();
@@ -409,11 +382,7 @@ impl ReplicationBridgeSession {
         batches
     }
 
-    pub fn enqueue_outbound(
-        &self,
-        peer: ConnectionId,
-        payload: Vec<u8>,
-    ) -> Result<(), ReplicationBridgeError> {
+    pub fn enqueue_outbound(&self, peer: ConnectionId, payload: Vec<u8>) -> Result<(), ReplicationBridgeError> {
         let mut state = self.state.lock().expect("replication bridge poisoned");
         validate_outbound_enqueue(&state, peer, &payload)?;
         state.queued_bytes += payload.len();
@@ -421,9 +390,7 @@ impl ReplicationBridgeSession {
         let queue = state.outbound.entry(peer).or_default();
         queue.batch_count += 1;
         queue.bytes += payload.len();
-        queue
-            .batches
-            .push_back(ReplicationBridgeBatch { peer, payload });
+        queue.batches.push_back(ReplicationBridgeBatch { peer, payload });
         mark_outbound_ready(&mut state, peer);
         Ok(())
     }
@@ -493,11 +460,7 @@ impl ReplicationBridgeSession {
         Ok(Some(lease))
     }
 
-    pub fn complete_outbound(
-        &self,
-        lease_id: u64,
-        accepted: bool,
-    ) -> Result<(), ReplicationBridgeError> {
+    pub fn complete_outbound(&self, lease_id: u64, accepted: bool) -> Result<(), ReplicationBridgeError> {
         let mut state = self.state.lock().expect("replication bridge poisoned");
         let Some(active) = state.active_lease.take() else {
             return Err(ReplicationBridgeError::LeaseMismatch);

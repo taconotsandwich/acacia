@@ -38,19 +38,12 @@ impl LocalOverrides {
         Self::ensure_file_from_paths(project_dir, &paths)
     }
 
-    pub fn ensure_file_from_paths(
-        project_dir: &Path,
-        paths: &AcaciaPaths,
-    ) -> Result<PathBuf, PkgError> {
+    pub fn ensure_file_from_paths(project_dir: &Path, paths: &AcaciaPaths) -> Result<PathBuf, PkgError> {
         let path = Self::file_path_from_paths(project_dir, paths);
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-        {
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(mut file) => file.write_all(b"[overrides]\n")?,
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(error.into()),
@@ -69,11 +62,10 @@ impl LocalOverrides {
             return Ok(Self::default());
         }
         let content = std::fs::read_to_string(&path)?;
-        let file: LocalOverridesFile =
-            toml::from_str(&content).map_err(|e| PkgError::ManifestParseError {
-                path: path.clone(),
-                reason: e.to_string(),
-            })?;
+        let file: LocalOverridesFile = toml::from_str(&content).map_err(|e| PkgError::ManifestParseError {
+            path: path.clone(),
+            reason: e.to_string(),
+        })?;
         let overrides = file
             .overrides
             .into_iter()

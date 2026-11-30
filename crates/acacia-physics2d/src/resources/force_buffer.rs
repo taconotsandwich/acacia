@@ -12,32 +12,12 @@ use crate::components::ForceMode2D;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ForceEntry2D {
-    Force {
-        entity: Entity,
-        force: Vec2,
-    },
-    Impulse {
-        entity: Entity,
-        impulse: Vec2,
-    },
-    Torque {
-        entity: Entity,
-        torque: f32,
-    },
-    TorqueImpulse {
-        entity: Entity,
-        impulse: f32,
-    },
-    ForceAtPoint {
-        entity: Entity,
-        force: Vec2,
-        point: Vec2,
-    },
-    ImpulseAtPoint {
-        entity: Entity,
-        impulse: Vec2,
-        point: Vec2,
-    },
+    Force { entity: Entity, force: Vec2 },
+    Impulse { entity: Entity, impulse: Vec2 },
+    Torque { entity: Entity, torque: f32 },
+    TorqueImpulse { entity: Entity, impulse: f32 },
+    ForceAtPoint { entity: Entity, force: Vec2, point: Vec2 },
+    ImpulseAtPoint { entity: Entity, impulse: Vec2, point: Vec2 },
 }
 
 impl ForceEntry2D {
@@ -85,24 +65,16 @@ impl ForceBuffer2D {
     }
 
     pub fn add_torque_impulse(&mut self, entity: Entity, impulse: f32) {
-        self.entries
-            .push(ForceEntry2D::TorqueImpulse { entity, impulse });
+        self.entries.push(ForceEntry2D::TorqueImpulse { entity, impulse });
     }
 
     pub fn add_force_at_point(&mut self, entity: Entity, force: Vec2, point: Vec2) {
-        self.entries.push(ForceEntry2D::ForceAtPoint {
-            entity,
-            force,
-            point,
-        });
+        self.entries.push(ForceEntry2D::ForceAtPoint { entity, force, point });
     }
 
     pub fn add_impulse_at_point(&mut self, entity: Entity, impulse: Vec2, point: Vec2) {
-        self.entries.push(ForceEntry2D::ImpulseAtPoint {
-            entity,
-            impulse,
-            point,
-        });
+        self.entries
+            .push(ForceEntry2D::ImpulseAtPoint { entity, impulse, point });
     }
 
     pub fn drain(&mut self) -> Vec<ForceEntry2D> {

@@ -12,8 +12,5 @@ fn generated_coreclr_entitlements_contain_every_required_key() {
 fn the_editor_may_load_plugins_no_team_signed() {
     // Library validation would refuse the native plugins the editor builds on
     // the user's machine.
-    assert!(
-        CORECLR_HARDENED_RUNTIME_ENTITLEMENTS
-            .contains(&"com.apple.security.cs.disable-library-validation")
-    );
+    assert!(CORECLR_HARDENED_RUNTIME_ENTITLEMENTS.contains(&"com.apple.security.cs.disable-library-validation"));
 }

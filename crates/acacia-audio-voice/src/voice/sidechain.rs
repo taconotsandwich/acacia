@@ -15,8 +15,7 @@ pub trait SidechainBus {
 impl SidechainInputs {
     pub fn reserve(&mut self, frames: usize) {
         if self.levels.capacity() < frames {
-            self.levels
-                .reserve_exact(frames.saturating_sub(self.levels.len()));
+            self.levels.reserve_exact(frames.saturating_sub(self.levels.len()));
         }
     }
 
@@ -77,16 +76,8 @@ impl SidechainEnvelope {
             self.attack = acacia_audio_effects::dsp::smoothing_coefficient(attack * 1000.0, rate);
             self.release = acacia_audio_effects::dsp::smoothing_coefficient(release * 1000.0, rate);
         }
-        let input = if input.is_finite() {
-            input.max(0.0)
-        } else {
-            0.0
-        };
-        let coefficient = if input > self.level {
-            self.attack
-        } else {
-            self.release
-        };
+        let input = if input.is_finite() { input.max(0.0) } else { 0.0 };
+        let coefficient = if input > self.level { self.attack } else { self.release };
         self.level = input + coefficient * (self.level - input);
     }
 }

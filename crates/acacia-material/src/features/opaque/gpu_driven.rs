@@ -25,15 +25,13 @@ pub(super) fn draw_gpu_driven_unlit(
             .and_then(|&id| res.allocations.buffer_handle(id))
             .and_then(|handle| res.buffers.get(handle).ok())
     };
-    let shared = draw_lists.unlit.iter().find(|cmd| {
-        cmd.instances.is_none() && !cmd.material_passes.contains(MaterialPassMask::TRANSPARENT)
-    });
+    let shared = draw_lists
+        .unlit
+        .iter()
+        .find(|cmd| cmd.instances.is_none() && !cmd.material_passes.contains(MaterialPassMask::TRANSPARENT));
     // Multi-batch parameters, if the opt-in resource carries them.
-    let batches = world
-        .get_resource::<GpuDrivenDraw>()
-        .and_then(|g| g.batches.clone());
-    let representative_mbg =
-        shared.and_then(|cmd| cmd.material_bind_group_for(MaterialPassMask::FORWARD));
+    let batches = world.get_resource::<GpuDrivenDraw>().and_then(|g| g.batches.clone());
+    let representative_mbg = shared.and_then(|cmd| cmd.material_bind_group_for(MaterialPassMask::FORWARD));
     let homogeneous_index_count = shared.map(|cmd| cmd.gpu_mesh.index_count);
     let bindless_registry = world.get_resource::<crate::bindless::BindlessTextures>();
     let bindless = world
@@ -52,9 +50,10 @@ pub(super) fn draw_gpu_driven_unlit(
         resolve("visible_instances"),
         resolve("indirect_args"),
     ) {
-        let material_ok = bindless.as_ref().map(|(_, group)| *group).or_else(|| {
-            representative_mbg.and_then(|handle| res.bind_groups.get_group(handle).ok())
-        });
+        let material_ok = bindless
+            .as_ref()
+            .map(|(_, group)| *group)
+            .or_else(|| representative_mbg.and_then(|handle| res.bind_groups.get_group(handle).ok()));
         let (vb, ib) = match &batches {
             Some(mb) => (
                 res.buffers.get(mb.vertex_buffer).ok(),
@@ -118,12 +117,7 @@ pub(super) fn draw_gpu_driven_unlit(
                     // to K draw_indexed_indirect calls otherwise --
                     // both reference the same per-batch args range.
                     let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
-                    dispatch_indirect_draws(
-                        &mut dispatcher,
-                        supports_multi_draw,
-                        0,
-                        mb.batch_count,
-                    );
+                    dispatch_indirect_draws(&mut dispatcher, supports_multi_draw, 0, mb.batch_count);
                 }
                 None => {
                     pass.draw_indexed_indirect(indirect_buffer, 0);
@@ -155,9 +149,7 @@ pub(super) fn draw_gpu_driven_lit(
         .filter(|g| g.enabled)
         .and_then(|g| g.batches.clone());
     let bindless_registry = world.get_resource::<crate::bindless::BindlessTextures>();
-    let bindless = bindless_registry
-        .as_deref()
-        .and_then(|registry| registry.bind_group());
+    let bindless = bindless_registry.as_deref().and_then(|registry| registry.bind_group());
     if let (
         Some(bindless_pipeline),
         Some(bindless_bg),

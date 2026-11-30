@@ -54,9 +54,8 @@ fn live_session(temp: &tempfile::TempDir) -> (SessionThread, acacia_console::Log
             world_view::WorldViews,
         };
         use acacia_rendering_editor::viewport::ViewportRenderer;
-        let session = acacia_editor::session::EditorSession::default().with_launcher(
-            acacia_editor::recent::LauncherService::with_recents_path(recents),
-        );
+        let session = acacia_editor::session::EditorSession::default()
+            .with_launcher(acacia_editor::recent::LauncherService::with_recents_path(recents));
         EditorServices::new(EditorServiceInputs {
             session: std::rc::Rc::new(std::cell::RefCell::new(session)),
             managed_editor: std::rc::Rc::default(),
@@ -137,14 +136,12 @@ fn text(world: &World, canvas: Entity, element: UiElementId) -> String {
 fn set_text(element: UiElementId, text: &str) -> Vec<u8> {
     let mut writer = api::UiMessageWriter::new(api::UiMessageRootKind::PresentationCommands);
     let text = writer.push_str(text).unwrap();
-    let command = api::UiPresentationCommand::new(api::UiPresentationCommandData::TrySet(
-        api::UiCommandTargetValue {
-            command: api::UiCommandId::new(1),
-            element,
-            property: api::UiPropertyId::TEXT,
-            value: api::UiPropertyValue::new(api::UiPropertyValueData::String(text)),
-        },
-    ));
+    let command = api::UiPresentationCommand::new(api::UiPresentationCommandData::TrySet(api::UiCommandTargetValue {
+        command: api::UiCommandId::new(1),
+        element,
+        property: api::UiPropertyId::TEXT,
+        value: api::UiPropertyValue::new(api::UiPropertyValueData::String(text)),
+    }));
     let commands = writer.push_list(&[command]).unwrap();
     writer
         .finish(&api::UiPresentationCommands {
@@ -259,10 +256,7 @@ fn a_write_still_waiting_for_its_frame_cannot_take_back_a_later_one() {
     write(&handle, note, "older");
     let started = Instant::now();
     while wakes.count() == woken {
-        assert!(
-            started.elapsed() < HANDOFF_TIMEOUT,
-            "no tick parked the write"
-        );
+        assert!(started.elapsed() < HANDOFF_TIMEOUT, "no tick parked the write");
         std::thread::sleep(TICK);
     }
 
@@ -276,9 +270,7 @@ fn a_write_still_waiting_for_its_frame_cannot_take_back_a_later_one() {
         "the shell's forward brings both writes, oldest first"
     );
 
-    let parked = handle
-        .take_frame()
-        .map_or_else(Vec::new, |frame| frame.presentation);
+    let parked = handle.take_frame().map_or_else(Vec::new, |frame| frame.presentation);
     apply_presentation_messages(&shell, &parked);
     assert_eq!(
         text(&shell, canvas, note),
@@ -302,18 +294,11 @@ fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_sam
     forward_presentation(&mut shell);
     let start = acacia_ui_api::UiActionCursor::new(0);
     let read = handle
-        .with_services(move |_| {
-            UiPresentationProxy::bound()?
-                .read_actions(start, Some(canvas))
-                .ok()
-        })
+        .with_services(move |_| UiPresentationProxy::bound()?.read_actions(start, Some(canvas)).ok())
         .flatten()
         .expect("the session thread reads the canvas's actions");
 
-    let owner = shell
-        .resource::<UiActionStream>()
-        .read(start, Some(canvas))
-        .unwrap();
+    let owner = shell.resource::<UiActionStream>().read(start, Some(canvas)).unwrap();
     assert_eq!(read, owner, "it reads what the shell's world answers");
     let message = acacia_ui_api::UiMessage::parse(&read).unwrap();
     let batch = message.root::<acacia_ui_api::UiActionBatch>().unwrap();
@@ -369,8 +354,7 @@ fn input_no_handler_reads_reaches_a_busy_session_without_holding_up_the_frame() 
     watchdog.join().unwrap();
     assert!(!waited, "the frame waited for the busy session");
 
-    let presents = handle
-        .with_services(move |_| UiPresentationProxy::bound().map(|proxy| proxy.presents(canvas)));
+    let presents = handle.with_services(move |_| UiPresentationProxy::bound().map(|proxy| proxy.presents(canvas)));
     assert_eq!(
         presents,
         Some(Some(false)),

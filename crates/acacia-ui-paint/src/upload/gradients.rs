@@ -11,15 +11,11 @@
 
 use crate::gradient::GradientGeometry;
 use crate::instance::{
-    UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiGradientDrawInstance,
-    UiGradientGpuInstance,
+    UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiGradientDrawInstance, UiGradientGpuInstance,
 };
 
 /// Turn every gradient in a draw list into the instance its shader reads.
-pub(super) fn gradient_gpu_instances_into(
-    instances: &[UiGradientDrawInstance],
-    out: &mut Vec<UiGradientGpuInstance>,
-) {
+pub(super) fn gradient_gpu_instances_into(instances: &[UiGradientDrawInstance], out: &mut Vec<UiGradientGpuInstance>) {
     out.clear();
     out.extend(instances.iter().map(gradient_gpu_instance));
 }

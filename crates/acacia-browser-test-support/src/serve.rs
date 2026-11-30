@@ -103,10 +103,7 @@ fn canonical_root(directory: &Path) -> Result<PathBuf, String> {
         .canonicalize()
         .map_err(|error| format!("open web root {}: {error}", directory.display()))?;
     if !root.is_dir() {
-        return Err(format!(
-            "web root {} is not a directory",
-            directory.display()
-        ));
+        return Err(format!("web root {} is not a directory", directory.display()));
     }
     Ok(root)
 }
@@ -151,13 +148,7 @@ fn serve_connection(mut stream: TcpStream, root: &Path) -> io::Result<()> {
     };
     let head_only = request.method == RequestMethod::Head;
     if request.method == RequestMethod::Unsupported {
-        return write_error(
-            &mut stream,
-            405,
-            "Method Not Allowed",
-            b"method not allowed\n",
-            false,
-        );
+        return write_error(&mut stream, 405, "Method Not Allowed", b"method not allowed\n", false);
     }
 
     let file = match resolve_request_path(root, &request.target) {
@@ -234,8 +225,7 @@ fn read_request(stream: &mut TcpStream) -> io::Result<RequestRead> {
         Err(_) => return Ok(RequestRead::BadRequest),
     };
     let mut parts = request_line.split_ascii_whitespace();
-    let (Some(method), Some(target), Some(version)) = (parts.next(), parts.next(), parts.next())
-    else {
+    let (Some(method), Some(target), Some(version)) = (parts.next(), parts.next(), parts.next()) else {
         return Ok(RequestRead::BadRequest);
     };
     if parts.next().is_some() || !version.starts_with("HTTP/") {
@@ -253,8 +243,7 @@ fn read_request(stream: &mut TcpStream) -> io::Result<RequestRead> {
 }
 
 fn request_head_complete(request: &[u8]) -> bool {
-    request.windows(4).any(|bytes| bytes == b"\r\n\r\n")
-        || request.windows(2).any(|bytes| bytes == b"\n\n")
+    request.windows(4).any(|bytes| bytes == b"\r\n\r\n") || request.windows(2).any(|bytes| bytes == b"\n\n")
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -291,9 +280,7 @@ fn resolve_request_path(root: &Path, target: &str) -> Result<ResolvedFile, PathR
     }
 
     let requested = root.join(relative);
-    let resolved = requested
-        .canonicalize()
-        .map_err(|_| PathResolutionError::NotFound)?;
+    let resolved = requested.canonicalize().map_err(|_| PathResolutionError::NotFound)?;
     if !resolved.starts_with(root) {
         return Err(PathResolutionError::BadRequest);
     }
@@ -302,9 +289,7 @@ fn resolve_request_path(root: &Path, target: &str) -> Result<ResolvedFile, PathR
     } else {
         requested
     };
-    let resolved = content_path
-        .canonicalize()
-        .map_err(|_| PathResolutionError::NotFound)?;
+    let resolved = content_path.canonicalize().map_err(|_| PathResolutionError::NotFound)?;
     if !resolved.starts_with(root) {
         return Err(PathResolutionError::BadRequest);
     }
@@ -356,13 +341,7 @@ fn content_type(path: &Path) -> &'static str {
         .unwrap_or(FALLBACK_CONTENT_TYPE)
 }
 
-fn write_error(
-    stream: &mut TcpStream,
-    status: u16,
-    reason: &str,
-    body: &[u8],
-    head_only: bool,
-) -> io::Result<()> {
+fn write_error(stream: &mut TcpStream, status: u16, reason: &str, body: &[u8], head_only: bool) -> io::Result<()> {
     write_response(stream, status, reason, TEXT_CONTENT_TYPE, body, head_only)
 }
 

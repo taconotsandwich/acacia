@@ -10,8 +10,8 @@ use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::{
-    voice::monitor::PlaybackState, voice::monitor::VoiceStatus,
-    voice::oscillator::OscillatorOptions, voice::source::VoiceState,
+    voice::monitor::PlaybackState, voice::monitor::VoiceStatus, voice::oscillator::OscillatorOptions,
+    voice::source::VoiceState,
 };
 #[path = "virtualization/behaviors.rs"]
 mod behaviors;
@@ -44,11 +44,7 @@ impl Harness {
         let mut mixer = MixerEngine::new_from_config(&config);
         let audio = AudioState::new(sender, &config);
         mixer.clock = audio.clock_handle();
-        Self {
-            audio,
-            mixer,
-            receiver,
-        }
+        Self { audio, mixer, receiver }
     }
 
     fn commands(&mut self) {
@@ -355,19 +351,11 @@ fn virtual_resampling_keeps_fractional_phase_and_loop_history_for_promotion() {
                 h.render(frames);
                 assert_eq!(
                     h.audio.voice_monitor(voice).unwrap().position_seconds(),
-                    reference
-                        .audio
-                        .voice_monitor(expected)
-                        .unwrap()
-                        .position_seconds()
+                    reference.audio.voice_monitor(expected).unwrap().position_seconds()
                 );
             }
             h.audio.stop(high, Fade::NONE).unwrap();
-            assert_eq!(
-                h.render(13),
-                reference.render(13),
-                "rate={rate} looping={looping}"
-            );
+            assert_eq!(h.render(13), reference.render(13), "rate={rate} looping={looping}");
         }
     }
 }

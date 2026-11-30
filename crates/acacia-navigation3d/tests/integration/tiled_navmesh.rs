@@ -9,9 +9,7 @@ use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::bvh::NavBvh;
 use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
-use acacia_navigation3d::tiled::{
-    NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery, read_tile, write_tile,
-};
+use acacia_navigation3d::tiled::{NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery, read_tile, write_tile};
 use glam::Vec3;
 
 /// Build a flat W x H quad grid on the XZ plane occupying the AABB
@@ -175,10 +173,7 @@ fn portal_pairs_match_across_tiles() {
             );
         }
     }
-    assert!(
-        portal_count > 0,
-        "expected non-zero portals across a multi-tile mesh"
-    );
+    assert!(portal_count > 0, "expected non-zero portals across a multi-tile mesh");
 }
 
 fn approx_eq(a: Vec3, b: Vec3) -> bool {
@@ -287,9 +282,7 @@ fn per_tile_anav_round_trip_preserves_path() {
 
     let rebuilt = TiledNavMesh::new(tile_size, 0);
     for (_coord, bytes) in &serialized {
-        let _ = rebuilt
-            .load_tile_from_bytes(bytes)
-            .expect("tile blob must round-trip");
+        let _ = rebuilt.load_tile_from_bytes(bytes).expect("tile blob must round-trip");
     }
     assert_eq!(rebuilt.loaded_tile_count(), 4);
 

@@ -17,9 +17,8 @@ use acacia_particles3d::{CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D,
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::{ShaderBackend, build_shader_library};
 use acacia_vfx::{
-    ColorModifier, Curve, DragModifier, EmitterShapeDesc, EmitterState, Gradient, GravityModifier,
-    ModifierDesc, ParticleBackend, ParticleColor, ParticleEffect, ParticleValue, SimulationSpace,
-    SizeModifier,
+    ColorModifier, Curve, DragModifier, EmitterShapeDesc, EmitterState, Gradient, GravityModifier, ModifierDesc,
+    ParticleBackend, ParticleColor, ParticleEffect, ParticleValue, SimulationSpace, SizeModifier,
 };
 use glam::{Quat, Vec3, Vec4};
 
@@ -64,12 +63,14 @@ fn fountain(space: SimulationSpace) -> ParticleEffect {
     effect.modifiers = vec![
         ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -9.81, 0.0))),
         ModifierDesc::LinearDrag(DragModifier::new(0.5)),
-        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(
-            Gradient::from_pairs([(0.0, Vec4::ONE), (1.0, Vec4::new(1.0, 0.0, 0.0, 0.0))]),
-        ))),
-        ModifierDesc::SizeOverLifetime(SizeModifier::new(ParticleValue::curve(Curve::from_pairs(
-            [(0.0, 1.0), (1.0, 0.25)],
-        )))),
+        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(Gradient::from_pairs([
+            (0.0, Vec4::ONE),
+            (1.0, Vec4::new(1.0, 0.0, 0.0, 0.0)),
+        ])))),
+        ModifierDesc::SizeOverLifetime(SizeModifier::new(ParticleValue::curve(Curve::from_pairs([
+            (0.0, 1.0),
+            (1.0, 0.25),
+        ])))),
     ];
     effect
 }
@@ -87,18 +88,12 @@ fn fixture(
     app.add_resource(ShaderVariantCache::new(Arc::clone(shaders)));
     app.world.insert_resource(Time::new());
     app.add_plugin(acacia_particles3d::ParticlePlugin3D);
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let id = AssetId::new();
     let value = acacia_binary::to_value(effect).expect("the effect serializes");
     let server = app.world.resource_mut::<AssetServer>();
-    let handle =
-        server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
-    assert_eq!(
-        handle.state(),
-        HandleState::Loaded,
-        "the effect loads synchronously"
-    );
+    let handle = server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
+    assert_eq!(handle.state(), HandleState::Loaded, "the effect loads synchronously");
     let entity = app.world.spawn();
     match backend {
         ParticleBackend::Gpu => {
@@ -117,9 +112,7 @@ fn fixture(
 }
 
 pub(super) fn step(app: &mut App) {
-    app.world
-        .resource_mut::<Time>()
-        .advance_seconds_before_schedule(DT);
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(DT);
     app.run_frame(FrameExecution::UpdateOnly);
     acacia_vfx::unstable::run_gpu_particles(&mut app.world);
 }
@@ -134,11 +127,7 @@ fn cpu_particles(app: &App, entity: Entity) -> Vec<Particle3D> {
 }
 
 fn sorted(mut particles: Vec<Particle3D>) -> Vec<Particle3D> {
-    particles.sort_by(|a, b| {
-        a.lifetime
-            .total_cmp(&b.lifetime)
-            .then(a.age.total_cmp(&b.age))
-    });
+    particles.sort_by(|a, b| a.lifetime.total_cmp(&b.lifetime).then(a.age.total_cmp(&b.age)));
     particles
 }
 
@@ -158,11 +147,7 @@ fn assert_same(frame: usize, cpu: &Particle3D, gpu: &Particle3D) {
         ("velocity.z", cpu.velocity.z, gpu.velocity.z),
         ("size", cpu.size, gpu.size),
         ("rotation", cpu.rotation, gpu.rotation),
-        (
-            "angular_velocity",
-            cpu.angular_velocity,
-            gpu.angular_velocity,
-        ),
+        ("angular_velocity", cpu.angular_velocity, gpu.angular_velocity),
         ("color.r", cpu.color.x, gpu.color.x),
         ("color.g", cpu.color.y, gpu.color.y),
         ("color.b", cpu.color.z, gpu.color.z),
@@ -346,8 +331,7 @@ fn a_finite_effect_finishes_on_the_gpu_no_sooner_than_on_the_cpu() {
             }
         }
         let cpu_done = cpu_done.expect("the CPU system finishes");
-        let gpu_done =
-            gpu_done.unwrap_or_else(|| panic!("readback {readback}: the GPU system finishes"));
+        let gpu_done = gpu_done.unwrap_or_else(|| panic!("readback {readback}: the GPU system finishes"));
         assert!(
             gpu_done >= cpu_done,
             "readback {readback}: the GPU system finished at frame {gpu_done}, before the last particle died at frame {cpu_done}"

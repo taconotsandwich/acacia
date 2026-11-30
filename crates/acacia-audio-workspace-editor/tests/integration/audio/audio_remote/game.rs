@@ -5,9 +5,8 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioClip, AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioLiveContext,
-    AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState, PlayOptions,
-    VoiceId,
+    AudioClip, AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioLiveContext, AudioLiveUpdate,
+    AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState, PlayOptions, VoiceId,
 };
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::parse_document;
@@ -107,11 +106,7 @@ impl Game {
     pub(super) fn volume(&self, bus: &str) -> f32 {
         let run = &self.run;
         let mix = AudioInspection::capture(&run.state, &run.mixer, Some(&run.events), None);
-        mix.buses
-            .iter()
-            .find(|held| held.path == bus)
-            .unwrap()
-            .volume
+        mix.buses.iter().find(|held| held.path == bus).unwrap().volume
     }
 
     /// A looping voice.

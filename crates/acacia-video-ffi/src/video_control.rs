@@ -1,8 +1,7 @@
 use std::cell::RefCell;
 
 use crate::ffi_types::{
-    FfiVideoBackend, FfiVideoErrorCategory, FfiVideoFit, FfiVideoPlaybackState, FfiVideoReadiness,
-    FfiVideoSnapshot,
+    FfiVideoBackend, FfiVideoErrorCategory, FfiVideoFit, FfiVideoPlaybackState, FfiVideoReadiness, FfiVideoSnapshot,
 };
 use acacia_scripting_core::abi::{ArgError, Out, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -303,9 +302,7 @@ pub extern "C" fn acacia_video_set_muted(surface: u64, muted: u8) -> StatusCode 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_enabled(surface: u64, enabled: u8) -> StatusCode {
-    with_surface(surface, |mut surface| {
-        surface.set_audio_enabled(enabled != 0)
-    })
+    with_surface(surface, |mut surface| surface.set_audio_enabled(enabled != 0))
 }
 
 /// Set the mixer bus the surface's voice plays on; zero is the master bus.
@@ -352,10 +349,7 @@ pub extern "C" fn acacia_video_set_alignment(surface: u64, x: f32, y: f32) -> St
 /// picture on it.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_video_set_poster_when_stopped(
-    surface: u64,
-    poster_when_stopped: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_video_set_poster_when_stopped(surface: u64, poster_when_stopped: u8) -> StatusCode {
     with_surface(surface, |mut surface| {
         surface.set_poster_when_stopped(poster_when_stopped != 0);
     })
@@ -374,11 +368,7 @@ pub extern "C" fn acacia_video_set_poster_when_stopped(
 /// that is not UTF-8; a null `path` names no still whatever its length.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_video_set_poster(
-    surface: u64,
-    path: *const u8,
-    path_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_video_set_poster(surface: u64, path: *const u8, path_len: i32) -> StatusCode {
     // SAFETY: C# passes `path` as `path_len` readable bytes, or null for no still.
     let poster = match poster_path(unsafe { utf8(path, path_len) }) {
         Ok(poster) => poster,
@@ -398,11 +388,7 @@ pub unsafe extern "C" fn acacia_video_set_poster(
 /// that is not UTF-8; a null `path` names no still whatever its length.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_video_set_error_poster(
-    surface: u64,
-    path: *const u8,
-    path_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_video_set_error_poster(surface: u64, path: *const u8, path_len: i32) -> StatusCode {
     // SAFETY: C# passes `path` as `path_len` readable bytes, or null for no still.
     let poster = match poster_path(unsafe { utf8(path, path_len) }) {
         Ok(poster) => poster,
@@ -440,11 +426,7 @@ fn poster_path(read: Result<&str, ArgError>) -> Result<Option<String>, StatusCod
 /// with the last error set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_video_set_source(
-    surface: u64,
-    src: *const u8,
-    src_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_video_set_source(surface: u64, src: *const u8, src_len: i32) -> StatusCode {
     // SAFETY: C# passes `src` as `src_len` readable bytes.
     let src = match unsafe { utf8(src, src_len) } {
         Ok(src) => src,

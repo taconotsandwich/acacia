@@ -41,9 +41,7 @@ fn the_bridge_outlives_a_connection_the_browser_drops_unused() {
     // Chrome preconnects, then closes the idle socket when it flushes its pool.
     drop(TcpStream::connect(address).unwrap());
     let mut stream = TcpStream::connect(address).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(3)))
-        .unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
     write!(stream, "GET / HTTP/1.1\r\nHost: {address}\r\n\r\n").unwrap();
     let mut response = Vec::new();
     stream.read_to_end(&mut response).unwrap();

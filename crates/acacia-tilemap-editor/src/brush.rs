@@ -44,10 +44,13 @@ impl Tilemap3DBrush {
         if state.tile_id < -1 {
             return Err("Tile ids must be nonnegative or -1".into());
         }
-        decode(self.context.invoke(api::TILEMAP3D_BRUSH_SET_STATE, serde_json::json!({"state": {
-            "tileId": state.tile_id, "orientation": state.orientation.index(), "mode": state.mode as u8,
-            "floorAxis": state.floor_axis as u8, "floorLevel": state.floor_level,
-        }}))?)
+        decode(self.context.invoke(
+            api::TILEMAP3D_BRUSH_SET_STATE,
+            serde_json::json!({"state": {
+                "tileId": state.tile_id, "orientation": state.orientation.index(), "mode": state.mode as u8,
+                "floorAxis": state.floor_axis as u8, "floorLevel": state.floor_level,
+            }}),
+        )?)
     }
     pub fn subscribe_changed(&self, handler: impl Fn() + 'static) -> Result<u64, String> {
         self.context
@@ -69,8 +72,8 @@ struct State {
 }
 
 fn decode(value: serde_json::Value) -> Result<Tilemap3DBrushState, String> {
-    let state: State = serde_json::from_value(value)
-        .map_err(|error| format!("Invalid tilemap brush state: {error}"))?;
+    let state: State =
+        serde_json::from_value(value).map_err(|error| format!("Invalid tilemap brush state: {error}"))?;
     let mode = match state.mode {
         0 => Tilemap3DPaintMode::Paint,
         1 => Tilemap3DPaintMode::Erase,
@@ -84,8 +87,7 @@ fn decode(value: serde_json::Value) -> Result<Tilemap3DBrushState, String> {
     }
     Ok(Tilemap3DBrushState {
         tile_id: state.tile_id,
-        orientation: CellOrientation::new(state.orientation)
-            .ok_or("Invalid tilemap brush orientation")?,
+        orientation: CellOrientation::new(state.orientation).ok_or("Invalid tilemap brush orientation")?,
         mode,
         floor_axis: *CellAxis::ALL
             .get(usize::from(state.floor_axis))

@@ -1,7 +1,7 @@
 use super::*;
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImporterActionIdentity,
-    ImporterImplementation, ImporterSettings, ManifestOutput, hash_bytes,
+    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImporterActionIdentity, ImporterImplementation,
+    ImporterSettings, ManifestOutput, hash_bytes,
 };
 use acacia_core::AssetId;
 
@@ -12,10 +12,7 @@ use std::path::Path;
 fn publish(project: &Path, target: &ImportTarget, bytes: &[u8]) -> (AssetId, ProjectImportStore) {
     let path = "assets/game.acaciadata";
     let mut write = ProjectImportStore::begin_write(project).unwrap();
-    let id = write
-        .registry_mut()
-        .register_authored_source(path, "GameData")
-        .unwrap();
+    let id = write.registry_mut().register_authored_source(path, "GameData").unwrap();
     let savepoint = write.begin_savepoint().unwrap();
     let staged = savepoint.output_dir().join("game.bin");
     std::fs::write(&staged, bytes).unwrap();
@@ -25,8 +22,7 @@ fn publish(project: &Path, target: &ImportTarget, bytes: &[u8]) -> (AssetId, Pro
         .manifest_mut(target)
         .upsert(ImportRecord {
             action: ImportActionIdentity::new(
-                ImportPrimaryInput::new(id, AssetKey::project(path).unwrap(), hash_bytes(bytes))
-                    .unwrap(),
+                ImportPrimaryInput::new(id, AssetKey::project(path).unwrap(), hash_bytes(bytes)).unwrap(),
                 vec![],
                 vec![],
                 ImporterSettings::empty(),
@@ -69,10 +65,7 @@ fn mounted_imports_resolve_the_selected_target_and_keep_their_published_generati
         target.clone(),
     )
     .unwrap();
-    assert_eq!(
-        server.key_to_id("project://assets/game.acaciadata"),
-        Some(id)
-    );
+    assert_eq!(server.key_to_id("project://assets/game.acaciadata"), Some(id));
     assert_eq!(server.type_name_for_id(id).as_deref(), Some("GameData"));
     assert_eq!(server.fetch_raw_bytes(id).unwrap(), b"editor data");
 
@@ -95,11 +88,7 @@ fn mounted_imports_reject_missing_and_corrupt_objects_without_reading_authored_s
         let target = ImportTarget::default();
         let (id, store) = publish(project.path(), &target, b"imported data");
         std::fs::create_dir_all(project.path().join("assets")).unwrap();
-        std::fs::write(
-            project.path().join("assets/game.acaciadata"),
-            b"authored source",
-        )
-        .unwrap();
+        std::fs::write(project.path().join("assets/game.acaciadata"), b"authored source").unwrap();
         let output = store.output_path(&target, id).unwrap().unwrap();
         let mut server = AssetServer::new();
         mount_project_imports(

@@ -172,11 +172,7 @@ fn collect_groups(data_dir: &Path) -> std::io::Result<Vec<GroupEntry>> {
     Ok(groups)
 }
 
-fn collect_groups_inner(
-    base: &Path,
-    dir: &Path,
-    groups: &mut Vec<GroupEntry>,
-) -> std::io::Result<()> {
+fn collect_groups_inner(base: &Path, dir: &Path, groups: &mut Vec<GroupEntry>) -> std::io::Result<()> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         let meta = entry.metadata()?;
@@ -204,8 +200,7 @@ fn print_full_table(scan: &BundleScan, options: &SizeReportOptions) {
 
 fn render_full_table(scan: &BundleScan, options: &SizeReportOptions) -> String {
     let mut output = String::new();
-    writeln!(output, "bundle size report: {}", scan.root.display())
-        .expect("writing to a String cannot fail");
+    writeln!(output, "bundle size report: {}", scan.root.display()).expect("writing to a String cannot fail");
 
     let mut rows: Vec<(String, u64)> = vec![("executable".to_string(), scan.exe_bytes)];
     if let Some(staticlib_bytes) = scan.staticlib_bytes {

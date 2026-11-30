@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest, ImportPrimaryInput,
-    ImportTarget, ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
+    AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest, ImportPrimaryInput, ImportTarget,
+    ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
 };
 use acacia_core::AssetId;
 
@@ -50,9 +50,7 @@ pub fn execute_request_for(
     let relative_source = Path::new(&source_path)
         .strip_prefix(Path::new(&asset_root))
         .expect("test source must be below its asset root");
-    let relative_source = relative_source
-        .to_str()
-        .expect("test source path must be UTF-8");
+    let relative_source = relative_source.to_str().expect("test source path must be UTF-8");
     #[cfg(not(windows))]
     assert!(
         !relative_source.contains('\\'),
@@ -76,16 +74,11 @@ pub fn execute_request_for(
         ImporterImplementation::BuiltIn,
     )
     .unwrap();
-    let action =
-        ImportActionIdentity::new(primary, Vec::new(), Vec::new(), settings, target, importer)
-            .unwrap();
+    let action = ImportActionIdentity::new(primary, Vec::new(), Vec::new(), settings, target, importer).unwrap();
     ImportExecuteRequest::new(action, source_path, output_dir, asset_root).unwrap()
 }
 
-pub fn analyze_request(
-    source_path: impl Into<String>,
-    asset_dir: impl Into<String>,
-) -> ImportAnalyzeRequest {
+pub fn analyze_request(source_path: impl Into<String>, asset_dir: impl Into<String>) -> ImportAnalyzeRequest {
     let asset_id = AssetId::new();
     let source_key = AssetKey::project(format!("assets/test-{asset_id}.source")).unwrap();
     ImportAnalyzeRequest::new(

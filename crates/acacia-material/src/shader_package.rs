@@ -3,10 +3,7 @@ use std::collections::BTreeSet;
 use acacia_gpu::api::ShaderArtifactPackage;
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
-pub(crate) fn fixed(
-    library: &ShaderLibrary,
-    name: &str,
-) -> Result<ShaderArtifactPackage, ShaderError> {
+pub(crate) fn fixed(library: &ShaderLibrary, name: &str) -> Result<ShaderArtifactPackage, ShaderError> {
     variant(library, name, BTreeSet::new())
 }
 

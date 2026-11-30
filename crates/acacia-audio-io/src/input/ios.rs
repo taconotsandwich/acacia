@@ -1,8 +1,6 @@
 //! AVAudioSession configuration for microphone capture on iOS.
 
-use objc2_avf_audio::{
-    AVAudioSession, AVAudioSessionCategoryOptions, AVAudioSessionCategoryPlayAndRecord,
-};
+use objc2_avf_audio::{AVAudioSession, AVAudioSessionCategoryOptions, AVAudioSessionCategoryPlayAndRecord};
 
 use acacia_audio_core::AudioError;
 
@@ -27,12 +25,11 @@ pub(super) fn configure_session() -> Result<(), AudioError> {
     // AVFoundation, and both calls are thread-safe Objective-C messages whose
     // only pointer argument is the category constant the framework exports.
     unsafe {
-        let category = AVAudioSessionCategoryPlayAndRecord.ok_or_else(|| {
-            AudioError::Device("audio session: PlayAndRecord category unavailable".to_string())
-        })?;
+        let category = AVAudioSessionCategoryPlayAndRecord
+            .ok_or_else(|| AudioError::Device("audio session: PlayAndRecord category unavailable".to_string()))?;
         let session = AVAudioSession::sharedInstance();
-        let options = AVAudioSessionCategoryOptions::DefaultToSpeaker
-            | AVAudioSessionCategoryOptions::AllowBluetoothHFP;
+        let options =
+            AVAudioSessionCategoryOptions::DefaultToSpeaker | AVAudioSessionCategoryOptions::AllowBluetoothHFP;
         // Reapplying the same category still posts a route-change notification
         // on iOS. Avoid invalidating the shared unit while another port opens.
         if &*session.category() != category || session.categoryOptions() != options {

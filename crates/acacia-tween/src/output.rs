@@ -27,9 +27,7 @@ impl OutputState {
         Ok(Arc::new(Self {
             id,
             kind: value.kind(),
-            components: value
-                .components()
-                .map(|part| AtomicU32::new(part.to_bits())),
+            components: value.components().map(|part| AtomicU32::new(part.to_bits())),
         }))
     }
     #[inline]
@@ -101,10 +99,7 @@ impl<T: TweenType> TweenTarget<T> {
     /// Outputs coalesce to the latest sample until DrainCallbacks and run before
     /// marker/termination handlers. Seeking and preview also queue value writes.
     /// Reset discards undelivered runtime samples and delivers preview restoration.
-    pub fn output(
-        initial: T,
-        callback: impl Fn(&mut World, T) + Send + Sync + 'static,
-    ) -> Result<Self, TweenError> {
+    pub fn output(initial: T, callback: impl Fn(&mut World, T) + Send + Sync + 'static) -> Result<Self, TweenError> {
         let state = OutputState::new(initial.into_value())?;
         Ok(Self::from_output(OutputTarget::new(
             state,

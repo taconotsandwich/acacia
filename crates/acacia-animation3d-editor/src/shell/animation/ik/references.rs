@@ -51,10 +51,7 @@ impl ReferenceTarget for IkReference {
     fn options(&self, snapshot: &EditorPanelSnapshot) -> Option<Vec<ReferenceOptionRow>> {
         let view = snapshot.extensions.get::<IkPanelView>();
         let row = view.and_then(|view| view.rows.iter().find(|row| row.path == self.path));
-        Some(
-            view.zip(row)
-                .map_or_else(Vec::new, |(view, row)| rows(view, row)),
-        )
+        Some(view.zip(row).map_or_else(Vec::new, |(view, row)| rows(view, row)))
     }
 }
 
@@ -77,10 +74,7 @@ fn rows(view: &IkPanelView, row: &IkRow) -> Vec<ReferenceOptionRow> {
                 })
                 .collect()
         }),
-        IkRowKind::Variable {
-            data_type,
-            required,
-        } => {
+        IkRowKind::Variable { data_type, required } => {
             let none = (!required).then(|| leaf("None", String::new()));
             let variables = view
                 .variables

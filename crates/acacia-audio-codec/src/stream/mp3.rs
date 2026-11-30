@@ -36,9 +36,7 @@ impl MediaSource for UnestimatedSource<'_> {
     }
 }
 
-pub(super) fn open_reader<'a>(
-    source: Box<dyn MediaSource + 'a>,
-) -> Result<MpaReader<'a>, AudioError> {
+pub(super) fn open_reader<'a>(source: Box<dyn MediaSource + 'a>) -> Result<MpaReader<'a>, AudioError> {
     MpaReader::try_new(
         MediaSourceStream::new(
             Box::new(UnestimatedSource(source)),
@@ -98,9 +96,7 @@ pub(super) fn probe_mp3(bytes: &[u8]) -> Result<AudioProbe, AudioError> {
             .checked_add(packet.data.len())
             .ok_or_else(|| decode_error("MP3 frame length overflows the input"))?;
         if bytes.get(offset..end) != Some(packet.data.as_ref()) {
-            return Err(decode_error(
-                "MP3 audio frames are corrupt or discontinuous",
-            ));
+            return Err(decode_error("MP3 audio frames are corrupt or discontinuous"));
         }
         offset = end;
         if let Some(previous) = previous_pts {
@@ -124,9 +120,7 @@ pub(super) fn probe_mp3(bytes: &[u8]) -> Result<AudioProbe, AudioError> {
         .get(offset..)
         .ok_or_else(|| decode_error("MP3 audio offset exceeds the input"))?;
     if !(tail.is_empty() || tail.len() == 128 && tail.starts_with(b"TAG")) {
-        return Err(decode_error(
-            "MP3 has a truncated frame or invalid trailing data",
-        ));
+        return Err(decode_error("MP3 has a truncated frame or invalid trailing data"));
     }
     if packet_count == 0 {
         return Err(decode_error("MP3 stream has no complete audio frames"));

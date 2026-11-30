@@ -10,14 +10,12 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiColor, FfiEntity, StatusCode};
 use acacia_terrain::terrain2d::{
-    ShapeFill, ShapeMeshCache, ShapePoint, ShapeProfile, Terrain2D, TerrainPlugin2D,
-    rebuild_terrain2d_mesh_system,
+    ShapeFill, ShapeMeshCache, ShapePoint, ShapeProfile, Terrain2D, TerrainPlugin2D, rebuild_terrain2d_mesh_system,
 };
 use acacia_terrain2d_ffi::{
-    FfiShapePoint, acacia_shape_outline_compute, acacia_shape_outline_is_clockwise,
-    acacia_terrain2d_get_color, acacia_terrain2d_get_outline, acacia_terrain2d_get_point_count,
-    acacia_terrain2d_get_points, acacia_terrain2d_set_color, acacia_terrain2d_set_point,
-    acacia_terrain2d_set_points,
+    FfiShapePoint, acacia_shape_outline_compute, acacia_shape_outline_is_clockwise, acacia_terrain2d_get_color,
+    acacia_terrain2d_get_outline, acacia_terrain2d_get_point_count, acacia_terrain2d_get_points,
+    acacia_terrain2d_set_color, acacia_terrain2d_set_point, acacia_terrain2d_set_points,
 };
 use glam::Vec2;
 
@@ -96,41 +94,22 @@ fn callback(world: &World, run: impl FnOnce()) {
 #[test]
 fn ffi_set_points_marks_the_mesh_dirty() {
     let (mut app, entity) = setup();
-    let original_revision = app
-        .world
-        .get_component::<ShapeMeshCache>(entity)
-        .unwrap()
-        .revision;
+    let original_revision = app.world.get_component::<ShapeMeshCache>(entity).unwrap().revision;
     let points = square(6.0);
     let native = native_points(&points);
     {
         enter_world(&mut app.world, |_| {
             assert_eq!(
                 // SAFETY: `native` holds the points the call names.
-                unsafe {
-                    acacia_terrain2d_set_points(
-                        FfiEntity::from(entity),
-                        native.as_ptr(),
-                        native.len() as i32,
-                    )
-                },
+                unsafe { acacia_terrain2d_set_points(FfiEntity::from(entity), native.as_ptr(), native.len() as i32,) },
                 StatusCode::Ok
             );
         })
         .expect("no world is bound");
     }
+    assert_eq!(app.world.get_component::<Terrain2D>(entity).unwrap().points(), points);
     assert_eq!(
-        app.world
-            .get_component::<Terrain2D>(entity)
-            .unwrap()
-            .points(),
-        points
-    );
-    assert_eq!(
-        app.world
-            .get_component::<ShapeMeshCache>(entity)
-            .unwrap()
-            .revision,
+        app.world.get_component::<ShapeMeshCache>(entity).unwrap().revision,
         original_revision
     );
     rebuild_terrain2d_mesh_system(&mut app.world);
@@ -141,10 +120,7 @@ fn ffi_set_points_marks_the_mesh_dirty() {
     }
     rebuild_terrain2d_mesh_system(&mut app.world);
     assert_eq!(
-        app.world
-            .get_component::<ShapeMeshCache>(entity)
-            .unwrap()
-            .revision,
+        app.world.get_component::<ShapeMeshCache>(entity).unwrap().revision,
         original_revision + 1
     );
 }
@@ -162,39 +138,21 @@ fn deferred_point_writes_are_visible_inside_the_same_callback() {
             callback(world, || {
                 assert_eq!(
                     // SAFETY: `native` holds the points the call names.
-                    unsafe {
-                        acacia_terrain2d_set_points(
-                            ffi_entity,
-                            native.as_ptr(),
-                            native.len() as i32,
-                        )
-                    },
+                    unsafe { acacia_terrain2d_set_points(ffi_entity, native.as_ptr(), native.len() as i32,) },
                     StatusCode::Ok
                 );
-                assert_eq!(
-                    acacia_terrain2d_set_point(ffi_entity, 2, Some(&edited)),
-                    StatusCode::Ok
-                );
+                assert_eq!(acacia_terrain2d_set_point(ffi_entity, 2, Some(&edited)), StatusCode::Ok);
                 assert_eq!(read_points(ffi_entity), points);
-                assert_eq!(
-                    world.get_component::<Terrain2D>(entity).unwrap().points(),
-                    square(4.0)
-                );
+                assert_eq!(world.get_component::<Terrain2D>(entity).unwrap().points(), square(4.0));
             });
         })
         .expect("read terrain test world");
         scope.with_mut(|world| {
-            assert_eq!(
-                world.get_component::<Terrain2D>(entity).unwrap().points(),
-                square(4.0)
-            );
+            assert_eq!(world.get_component::<Terrain2D>(entity).unwrap().points(), square(4.0));
         });
         scope.with_mut(|world| assert_eq!(flush_core_commands(world), StatusCode::Ok));
         scope.with_mut(|world| {
-            assert_eq!(
-                world.get_component::<Terrain2D>(entity).unwrap().points(),
-                points
-            );
+            assert_eq!(world.get_component::<Terrain2D>(entity).unwrap().points(), points);
         });
     })
     .expect("no world is bound");
@@ -218,23 +176,14 @@ fn consecutive_callbacks_preserve_point_and_color_writes_when_flushed() {
             callback(world, || {
                 assert_eq!(
                     // SAFETY: `native` holds the points the call names.
-                    unsafe {
-                        acacia_terrain2d_set_points(
-                            ffi_entity,
-                            native.as_ptr(),
-                            native.len() as i32,
-                        )
-                    },
+                    unsafe { acacia_terrain2d_set_points(ffi_entity, native.as_ptr(), native.len() as i32,) },
                     StatusCode::Ok
                 );
                 assert_eq!(read_points(ffi_entity), points);
             });
             callback(world, || {
                 assert_eq!(read_points(ffi_entity), square(4.0));
-                assert_eq!(
-                    acacia_terrain2d_set_color(ffi_entity, Some(&color)),
-                    StatusCode::Ok
-                );
+                assert_eq!(acacia_terrain2d_set_color(ffi_entity, Some(&color)), StatusCode::Ok);
                 let mut observed = FfiColor {
                     r: -1.0,
                     g: -1.0,
@@ -245,10 +194,7 @@ fn consecutive_callbacks_preserve_point_and_color_writes_when_flushed() {
                     acacia_terrain2d_get_color(ffi_entity, Out::from(&mut observed)),
                     StatusCode::Ok
                 );
-                assert_eq!(
-                    [observed.r, observed.g, observed.b, observed.a],
-                    expected_color
-                );
+                assert_eq!([observed.r, observed.g, observed.b, observed.a], expected_color);
             });
             let terrain = world.get_component::<Terrain2D>(entity).unwrap();
             assert_eq!(terrain.points(), square(4.0));
@@ -282,15 +228,9 @@ fn point_buffers_report_negative_and_null_lengths() {
                 StatusCode::InvalidArgument
             );
             assert_eq!(peek_last_error(), "points: null pointer with length 3");
-            assert_eq!(
-                acacia_terrain2d_get_points(entity, std::ptr::null_mut(), -1),
-                -1
-            );
+            assert_eq!(acacia_terrain2d_get_points(entity, std::ptr::null_mut(), -1), -1);
             assert_eq!(peek_last_error(), "out_points: negative length -1");
-            assert_eq!(
-                acacia_terrain2d_get_outline(entity, std::ptr::null_mut(), -1),
-                -1
-            );
+            assert_eq!(acacia_terrain2d_get_outline(entity, std::ptr::null_mut(), -1), -1);
             assert_eq!(peek_last_error(), "out_xy: negative length -1");
         }
         assert_eq!(read_points(entity), square(4.0));

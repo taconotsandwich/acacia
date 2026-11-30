@@ -14,9 +14,7 @@ pub(crate) fn parse_number<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     input.expect_number().map_err(|_| ())
 }
 
-pub(crate) fn parse_length_percentage_auto<'i>(
-    input: &mut Parser<'i>,
-) -> Result<LengthPercentageAuto, ()> {
+pub(crate) fn parse_length_percentage_auto<'i>(input: &mut Parser<'i>) -> Result<LengthPercentageAuto, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(LengthPercentageAuto::Auto);
     }
@@ -40,9 +38,7 @@ pub(crate) fn parse_length_percentage<'i>(input: &mut Parser<'i>) -> Result<Leng
     }
     let token = input.next().map_err(|_| ())?;
     match *token {
-        Token::Dimension {
-            value, ref unit, ..
-        } if unit.eq_ignore_ascii_case("px") => Ok(LengthPercentage::Px(value)),
+        Token::Dimension { value, ref unit, .. } if unit.eq_ignore_ascii_case("px") => Ok(LengthPercentage::Px(value)),
         Token::Number { value: 0.0, .. } => Ok(LengthPercentage::Px(0.0)),
         _ => Err(()),
     }
@@ -55,10 +51,7 @@ pub(crate) fn parse_length_percentage<'i>(input: &mut Parser<'i>) -> Result<Leng
 /// it as zero keeps one computed value per axis, so the layout mapping never
 /// re-decides what the keyword meant.
 pub(crate) fn parse_gap<'i>(input: &mut Parser<'i>) -> Result<LengthPercentage, ()> {
-    if input
-        .try_parse(|i| i.expect_ident_matching("normal"))
-        .is_ok()
-    {
+    if input.try_parse(|i| i.expect_ident_matching("normal")).is_ok() {
         return Ok(LengthPercentage::Px(0.0));
     }
     match parse_length_percentage(input)? {
@@ -90,9 +83,7 @@ pub(crate) fn parse_aspect_ratio<'i>(input: &mut Parser<'i>) -> Result<Option<f3
         1.0
     };
     let ratio = width / height;
-    (ratio.is_finite() && ratio > 0.0)
-        .then_some(Some(ratio))
-        .ok_or(())
+    (ratio.is_finite() && ratio > 0.0).then_some(Some(ratio)).ok_or(())
 }
 
 pub(crate) fn parse_nonnegative_number<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
@@ -103,19 +94,14 @@ pub(crate) fn parse_nonnegative_number<'i>(input: &mut Parser<'i>) -> Result<f32
 /// The `flex` shorthand's components: `(grow, shrink, basis)`. The caller
 /// expands them into the three longhands; `flex` itself never survives
 /// parsing.
-pub(crate) fn parse_flex_components<'i>(
-    input: &mut Parser<'i>,
-) -> Result<(f32, f32, LengthPercentageAuto), ()> {
+pub(crate) fn parse_flex_components<'i>(input: &mut Parser<'i>) -> Result<(f32, f32, LengthPercentageAuto), ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok((0.0, 0.0, LengthPercentageAuto::Auto));
     }
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok((1.0, 1.0, LengthPercentageAuto::Auto));
     }
-    if input
-        .try_parse(|i| i.expect_ident_matching("initial"))
-        .is_ok()
-    {
+    if input.try_parse(|i| i.expect_ident_matching("initial")).is_ok() {
         return Ok((0.0, 1.0, LengthPercentageAuto::Auto));
     }
 
@@ -140,10 +126,7 @@ pub(crate) fn parse_flex_components<'i>(
 }
 
 pub(crate) fn parse_line_height<'i>(input: &mut Parser<'i>) -> Result<LineHeight, ()> {
-    if input
-        .try_parse(|i| i.expect_ident_matching("normal"))
-        .is_ok()
-    {
+    if input.try_parse(|i| i.expect_ident_matching("normal")).is_ok() {
         return Ok(LineHeight::Normal);
     }
     if let Ok(value) = input.try_parse(parse_nonnegative_number) {
@@ -157,10 +140,7 @@ pub(crate) fn parse_line_height<'i>(input: &mut Parser<'i>) -> Result<LineHeight
 }
 
 pub(crate) fn parse_text_spacing<'i>(input: &mut Parser<'i>) -> Result<TextSpacing, ()> {
-    if input
-        .try_parse(|i| i.expect_ident_matching("normal"))
-        .is_ok()
-    {
+    if input.try_parse(|i| i.expect_ident_matching("normal")).is_ok() {
         return Ok(TextSpacing::Normal);
     }
     // Neither spacing property has a percentage form: there is no box dimension
@@ -228,8 +208,7 @@ pub(crate) fn parse_color<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
     let token = input.next().map_err(|_| ())?;
     match token {
         Token::Hash(value) | Token::IDHash(value) => {
-            let (r, g, b, a) =
-                cssparser::color::parse_hash_color(value.as_bytes()).map_err(|_| ())?;
+            let (r, g, b, a) = cssparser::color::parse_hash_color(value.as_bytes()).map_err(|_| ())?;
             Ok(Color {
                 r: f32::from(r) / 255.0,
                 g: f32::from(g) / 255.0,
@@ -249,54 +228,46 @@ pub(crate) fn parse_color<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
                 a: 1.0,
             })
         }
-        Token::Function(name)
-            if name.eq_ignore_ascii_case("rgb") || name.eq_ignore_ascii_case("rgba") =>
-        {
-            input
-                .parse_nested_block(|input| {
-                    let r = input.expect_number()?;
-                    input.try_parse(|i| i.expect_comma()).ok();
-                    let g = input.expect_number()?;
-                    input.try_parse(|i| i.expect_comma()).ok();
-                    let b = input.expect_number()?;
-                    let a = if input.try_parse(|i| i.expect_comma()).is_ok()
-                        || input.try_parse(|i| i.expect_delim('/').map(|_| ())).is_ok()
-                    {
-                        parse_alpha_value(input)
-                    } else {
-                        1.0
-                    };
-                    Ok(Color {
-                        r: r / 255.0,
-                        g: g / 255.0,
-                        b: b / 255.0,
-                        a,
-                    })
+        Token::Function(name) if name.eq_ignore_ascii_case("rgb") || name.eq_ignore_ascii_case("rgba") => input
+            .parse_nested_block(|input| {
+                let r = input.expect_number()?;
+                input.try_parse(|i| i.expect_comma()).ok();
+                let g = input.expect_number()?;
+                input.try_parse(|i| i.expect_comma()).ok();
+                let b = input.expect_number()?;
+                let a = if input.try_parse(|i| i.expect_comma()).is_ok()
+                    || input.try_parse(|i| i.expect_delim('/').map(|_| ())).is_ok()
+                {
+                    parse_alpha_value(input)
+                } else {
+                    1.0
+                };
+                Ok(Color {
+                    r: r / 255.0,
+                    g: g / 255.0,
+                    b: b / 255.0,
+                    a,
                 })
-                .map_err(|_: ParseError<()>| ())
-        }
-        Token::Function(name)
-            if name.eq_ignore_ascii_case("hsl") || name.eq_ignore_ascii_case("hsla") =>
-        {
-            input
-                .parse_nested_block(|input| {
-                    let h = input.expect_number()?;
-                    input.try_parse(|i| i.expect_comma()).ok();
-                    let s = input.expect_percentage()?;
-                    input.try_parse(|i| i.expect_comma()).ok();
-                    let l = input.expect_percentage()?;
-                    let a = if input.try_parse(|i| i.expect_comma()).is_ok()
-                        || input.try_parse(|i| i.expect_delim('/').map(|_| ())).is_ok()
-                    {
-                        parse_alpha_value(input)
-                    } else {
-                        1.0
-                    };
-                    let (r, g, b) = hsl_to_rgb(h, s, l);
-                    Ok(Color { r, g, b, a })
-                })
-                .map_err(|_: ParseError<()>| ())
-        }
+            })
+            .map_err(|_: ParseError<()>| ()),
+        Token::Function(name) if name.eq_ignore_ascii_case("hsl") || name.eq_ignore_ascii_case("hsla") => input
+            .parse_nested_block(|input| {
+                let h = input.expect_number()?;
+                input.try_parse(|i| i.expect_comma()).ok();
+                let s = input.expect_percentage()?;
+                input.try_parse(|i| i.expect_comma()).ok();
+                let l = input.expect_percentage()?;
+                let a = if input.try_parse(|i| i.expect_comma()).is_ok()
+                    || input.try_parse(|i| i.expect_delim('/').map(|_| ())).is_ok()
+                {
+                    parse_alpha_value(input)
+                } else {
+                    1.0
+                };
+                let (r, g, b) = hsl_to_rgb(h, s, l);
+                Ok(Color { r, g, b, a })
+            })
+            .map_err(|_: ParseError<()>| ()),
         _ => Err(()),
     }
 }
@@ -409,9 +380,7 @@ fn parse_decoration_keyword<'i>(input: &mut Parser<'i>) -> Result<DecorationKeyw
 ///
 /// The three rules combine in any order and none may repeat, which is what CSS's
 /// `||` means. `none` stands alone.
-pub(crate) fn parse_text_decoration_line<'i>(
-    input: &mut Parser<'i>,
-) -> Result<TextDecorationLine, ()> {
+pub(crate) fn parse_text_decoration_line<'i>(input: &mut Parser<'i>) -> Result<TextDecorationLine, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(TextDecorationLine::NONE);
     }
@@ -437,10 +406,7 @@ pub(crate) fn parse_text_decoration_line<'i>(
 /// defer to the element's own `color`: `text-decoration-color` and
 /// `outline-color` both read it.
 pub(crate) fn parse_color_or_current<'i>(input: &mut Parser<'i>) -> Result<ColorOrCurrent, ()> {
-    if input
-        .try_parse(|i| i.expect_ident_matching("currentcolor"))
-        .is_ok()
-    {
+    if input.try_parse(|i| i.expect_ident_matching("currentcolor")).is_ok() {
         return Ok(ColorOrCurrent::CurrentColor);
     }
     parse_color(input).map(ColorOrCurrent::Color)
@@ -519,9 +485,7 @@ pub(crate) fn parse_outline_style<'i>(input: &mut Parser<'i>) -> Result<OutlineS
 ///
 /// The registry row parses the same list; this is the form the `text-decoration`
 /// shorthand reads, which needs a parser it can rewind past.
-pub(crate) fn parse_text_decoration_style<'i>(
-    input: &mut Parser<'i>,
-) -> Result<TextDecorationStyle, ()> {
+pub(crate) fn parse_text_decoration_style<'i>(input: &mut Parser<'i>) -> Result<TextDecorationStyle, ()> {
     let ident = input.expect_ident_cloned().map_err(|_| ())?;
     match ident.as_ref() {
         "solid" => Ok(TextDecorationStyle::Solid),
@@ -537,9 +501,7 @@ pub(crate) fn parse_text_decoration_style<'i>(
 ///
 /// A percentage has no form here: CSS resolves one against the font size, which
 /// `auto` already follows through the font's own thickness.
-pub(crate) fn parse_text_decoration_thickness<'i>(
-    input: &mut Parser<'i>,
-) -> Result<TextDecorationThickness, ()> {
+pub(crate) fn parse_text_decoration_thickness<'i>(input: &mut Parser<'i>) -> Result<TextDecorationThickness, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(TextDecorationThickness::Auto);
     }

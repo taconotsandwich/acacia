@@ -116,9 +116,7 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
         .expect("tileset output");
     let bytes = fs::read(&tileset_output.output_path).expect("read tileset");
     let mut load_ctx = LoadContext::new(asset_id);
-    let runtime = TilesetLoader
-        .load(&bytes, &mut load_ctx)
-        .expect("load emitted tileset");
+    let runtime = TilesetLoader.load(&bytes, &mut load_ctx).expect("load emitted tileset");
     assert_eq!(runtime.tile_size.x, 8);
     assert_eq!(runtime.tile_size.y, 8);
     assert_eq!(runtime.tiles.len(), 4);
@@ -170,9 +168,7 @@ fn tsx_metadata_resolves_its_image_and_emits_real_assets() {
         cache_dir.to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
-    let result = TilesetImporter
-        .execute(&ctx, &mut ())
-        .expect("import TSX tileset");
+    let result = TilesetImporter.execute(&ctx, &mut ()).expect("import TSX tileset");
 
     for type_name in [
         "acacia.image.texture",
@@ -180,10 +176,7 @@ fn tsx_metadata_resolves_its_image_and_emits_real_assets() {
         "acacia.tilemap.tileset",
     ] {
         assert!(
-            result
-                .outputs
-                .iter()
-                .any(|output| output.type_name == type_name),
+            result.outputs.iter().any(|output| output.type_name == type_name),
             "missing {type_name} output"
         );
     }
@@ -203,9 +196,7 @@ fn tsx_metadata_resolves_its_image_and_emits_real_assets() {
         .expect("tileset output");
     let bytes = fs::read(&tileset_output.output_path).expect("read tileset");
     let mut load_ctx = LoadContext::new(asset_id);
-    let runtime = TilesetLoader
-        .load(&bytes, &mut load_ctx)
-        .expect("load emitted tileset");
+    let runtime = TilesetLoader.load(&bytes, &mut load_ctx).expect("load emitted tileset");
     assert_eq!(
         runtime.tiles[1].properties.get("locked"),
         Some(&acacia_binary::Value::Boolean(true))
@@ -248,9 +239,7 @@ fn tiled_metadata_no_op_reimport_keeps_ids_and_hashes_stable() {
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
-        TilesetImporter
-            .execute(&ctx, &mut ())
-            .expect("import metadata")
+        TilesetImporter.execute(&ctx, &mut ()).expect("import metadata")
     };
     let first = import();
     let second = import();
@@ -338,9 +327,7 @@ fn tiled_metadata_tileset_honors_descriptor_pixels_per_unit() {
         let descriptor_path = dir.join("terrain.tilesetimport");
         fs::write(
             &descriptor_path,
-            format!(
-                "[tileset]\nmode = \"tiled_json\"\nsource = \"terrain.tsj\"\n\n[texture]\n{texture_body}\n"
-            ),
+            format!("[tileset]\nmode = \"tiled_json\"\nsource = \"terrain.tsj\"\n\n[texture]\n{texture_body}\n"),
         )
         .expect("write descriptor");
 
@@ -350,9 +337,7 @@ fn tiled_metadata_tileset_honors_descriptor_pixels_per_unit() {
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
-        let result = TilesetImporter
-            .execute(&ctx, &mut ())
-            .expect("import TSJ tileset");
+        let result = TilesetImporter.execute(&ctx, &mut ()).expect("import TSJ tileset");
         let sprite = result
             .outputs
             .iter()

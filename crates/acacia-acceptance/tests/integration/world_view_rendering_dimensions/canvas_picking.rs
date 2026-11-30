@@ -27,9 +27,6 @@ fn pick_2d_path_does_not_engage_for_3d_world() {
     );
     r.entity_to_node.insert(entity, "cube".to_string());
 
-    assert!(
-        !r.has_2d_editor_surface(),
-        "3D world must not enter 2D mode"
-    );
+    assert!(!r.has_2d_editor_surface(), "3D world must not enter 2D mode");
     assert_eq!(r.pick_node_at(128.0, 128.0).as_deref(), Some("cube"));
 }

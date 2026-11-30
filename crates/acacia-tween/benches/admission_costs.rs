@@ -1,17 +1,12 @@
-use acacia_benchmark_support::{
-    BenchmarkSamples, Instructions, criterion_case, criterion_parameterized_cases,
-};
+use acacia_benchmark_support::{BenchmarkSamples, Instructions, criterion_case, criterion_parameterized_cases};
 use acacia_ecs::{World, transform3d::LocalTransform3D};
-use acacia_tween::{
-    TweenClip, TweenClock, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase,
-};
+use acacia_tween::{TweenClip, TweenClock, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase};
 use criterion::{BatchSize, Criterion, criterion_main};
 use glam::Vec3;
 use std::hint::black_box;
 
 fn advance(world: &mut World, delta: f64) {
-    acacia_tween::runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update)
-        .unwrap();
+    acacia_tween::runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
 }
 
 fn prepared(live: u32, mode: u8, offset: f32) -> World {
@@ -60,17 +55,7 @@ fn suite(c: &mut Criterion<Instructions>) {
     let mut group = c.benchmark_group("tween_admission_costs");
     criterion_case!(group, "tween.definition.construct", |b| {
         let target = TweenTarget::<Vec3>::named("position").unwrap();
-        b.iter(|| {
-            black_box(
-                TweenClip::to(
-                    target.clone(),
-                    Vec3::splat(offset),
-                    1.,
-                    TweenSettings::default(),
-                )
-                .unwrap(),
-            )
-        });
+        b.iter(|| black_box(TweenClip::to(target.clone(), Vec3::splat(offset), 1., TweenSettings::default()).unwrap()));
     });
     criterion_case!(group, "tween.play.reusable-definition", |b| {
         b.iter_batched_ref(

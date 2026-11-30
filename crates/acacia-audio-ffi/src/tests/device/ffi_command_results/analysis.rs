@@ -1,7 +1,7 @@
 use super::*;
 use crate::ffi_types::{
-    FfiAudioConstantQSnapshot, FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot,
-    FfiAudioOnsetEvent, FfiAudioOnsetSnapshot, FfiAudioSpectrumSnapshot,
+    FfiAudioConstantQSnapshot, FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot, FfiAudioOnsetEvent,
+    FfiAudioOnsetSnapshot, FfiAudioSpectrumSnapshot,
 };
 use acacia_audio_analysis::*;
 
@@ -144,13 +144,7 @@ fn command_replay_analysis_matches_live_taps_and_checks_buffers_before_consuming
     let mut header = NO_LOUDNESS;
     // SAFETY: `bins` holds 1000 writable counts, more than the 999 claimed.
     let required = unsafe {
-        acacia_audio_command_replay_read_loudness_histogram(
-            job,
-            ids[1],
-            Out::from(&mut header),
-            bins.as_mut_ptr(),
-            999,
-        )
+        acacia_audio_command_replay_read_loudness_histogram(job, ids[1], Out::from(&mut header), bins.as_mut_ptr(), 999)
     };
     assert_eq!(required, 1000);
     assert_eq!(bins, [u64::MAX; 1000]);
@@ -235,10 +229,7 @@ fn command_replay_analysis_matches_live_taps_and_checks_buffers_before_consuming
         1
     );
     assert_eq!(onset_header.onset_count, onset.onset_count);
-    assert_eq!(
-        acacia_audio_command_replay_poll_onset(job, ids[4], Out::null()),
-        -1
-    );
+    assert_eq!(acacia_audio_command_replay_poll_onset(job, ids[4], Out::null()), -1);
     let mut actual = FfiAudioOnsetEvent {
         dsp_sample: 7,
         strength: 7.0,
@@ -248,10 +239,7 @@ fn command_replay_analysis_matches_live_taps_and_checks_buffers_before_consuming
         acacia_audio_command_replay_poll_onset(job, ids[4], Out::from(&mut actual)),
         1
     );
-    assert_eq!(
-        (actual.dsp_sample, actual.strength),
-        (event.dsp_sample, event.strength)
-    );
+    assert_eq!((actual.dsp_sample, actual.strength), (event.dsp_sample, event.strength));
     assert_eq!(
         acacia_audio_command_replay_poll_onset(job, ids[4], Out::from(&mut actual)),
         0

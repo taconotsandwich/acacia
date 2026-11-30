@@ -69,9 +69,7 @@ impl Notifications {
                     .call_static_method(
                         &class,
                         jni::jni_str!("watch"),
-                        jni::jni_sig!(
-                            "(Landroid/content/Context;J)Lcom/acacia/audio/AudioDevices;"
-                        ),
+                        jni::jni_sig!("(Landroid/content/Context;J)Lcom/acacia/audio/AudioDevices;"),
                         &[activity.into(), JValue::Long(id as i64)],
                     )?
                     .l()?;
@@ -79,12 +77,7 @@ impl Notifications {
                     Ok(global) => Ok((global, vm)),
                     Err(error) => {
                         env.exception_clear();
-                        let _ = env.call_method(
-                            object,
-                            jni::jni_str!("close"),
-                            jni::jni_sig!("()V"),
-                            &[],
-                        );
+                        let _ = env.call_method(object, jni::jni_str!("close"), jni::jni_sig!("()V"), &[]);
                         env.exception_clear();
                         Err(error)
                     }
@@ -110,13 +103,8 @@ impl Drop for Notifications {
             .vm
             .attach_current_thread(|env| {
                 Ok::<_, jni::errors::Error>(call(env, |env| {
-                    env.call_method(
-                        self.object.as_obj(),
-                        jni::jni_str!("close"),
-                        jni::jni_sig!("()V"),
-                        &[],
-                    )
-                    .map(|_| ())
+                    env.call_method(self.object.as_obj(), jni::jni_str!("close"), jni::jni_sig!("()V"), &[])
+                        .map(|_| ())
                 }))
             })
             .map_err(|error| error.to_string())

@@ -8,9 +8,7 @@
 //! double quotes, with `\"`, `\\`, `\n` and `\r` inside them.
 
 use acacia_audio::Fade;
-use acacia_audio_event_model::{
-    music_switch::MusicRuleMatch, music_switch::MusicTransitionRule, stinger::MusicSync,
-};
+use acacia_audio_event_model::{music_switch::MusicRuleMatch, music_switch::MusicTransitionRule, stinger::MusicSync};
 
 use acacia_audio_session_editor::document::Diagnostic;
 
@@ -60,10 +58,7 @@ fn unquoted(text: &str) -> Result<String, Diagnostic> {
             other => name.push(other),
         }
     }
-    Err(error(
-        FIELD,
-        format!("{text} does not end at its closing quote."),
-    ))
+    Err(error(FIELD, format!("{text} does not end at its closing quote.")))
 }
 
 /// `text` divided at each `separator` outside double quotes.
@@ -90,9 +85,7 @@ fn parse_side(text: &str) -> Result<MusicRuleMatch, Diagnostic> {
     if text.trim() == ANY {
         return Ok(MusicRuleMatch::Any);
     }
-    Ok(MusicRuleMatch::Case {
-        label: unquoted(text)?,
-    })
+    Ok(MusicRuleMatch::Case { label: unquoted(text)? })
 }
 
 fn side_text(side: &MusicRuleMatch) -> String {
@@ -104,9 +97,7 @@ fn side_text(side: &MusicRuleMatch) -> String {
 
 fn parse_rule_sync(text: &str) -> Result<MusicSync, Diagnostic> {
     match first_word(text) {
-        ("next_cue", name) if !name.is_empty() => Ok(MusicSync::NextCue {
-            name: unquoted(name)?,
-        }),
+        ("next_cue", name) if !name.is_empty() => Ok(MusicSync::NextCue { name: unquoted(name)? }),
         _ => parse_sync(FIELD, text),
     }
 }
@@ -124,9 +115,7 @@ fn parse_rule(row: &str) -> Result<MusicTransitionRule, Diagnostic> {
     let [from, to] = sides.as_slice() else {
         return Err(error(
             FIELD,
-            format!(
-                "'{row}' is not <from> -> <to>. A label holding a comma or an arrow goes in double quotes."
-            ),
+            format!("'{row}' is not <from> -> <to>. A label holding a comma or an arrow goes in double quotes."),
         ));
     };
     let mut rule = MusicTransitionRule {

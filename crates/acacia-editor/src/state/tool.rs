@@ -166,10 +166,7 @@ pub struct ToolSet {
 impl Default for ToolSet {
     fn default() -> Self {
         Self {
-            entries: BuiltinTool::ALL
-                .into_iter()
-                .map(ToolEntry::builtin)
-                .collect(),
+            entries: BuiltinTool::ALL.into_iter().map(ToolEntry::builtin).collect(),
         }
     }
 }

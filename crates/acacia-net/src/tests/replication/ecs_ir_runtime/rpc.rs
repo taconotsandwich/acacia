@@ -2,20 +2,16 @@ use super::readiness::transfer;
 use super::*;
 use crate::authority::NetworkOwner;
 use crate::replication::NetworkEntityId;
-use crate::rpc::{
-    ScriptRpcCall, ScriptRpcDirection, ScriptRpcInbox, ScriptRpcMethod, queue_script_rpc,
-};
+use crate::rpc::{ScriptRpcCall, ScriptRpcDirection, ScriptRpcInbox, ScriptRpcMethod, queue_script_rpc};
 
 fn replicated_pair() -> (App, App, acacia_core::Entity, NetworkEntityId) {
     use acacia_script_fields::field_map::{
-        DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, ReplicationPolicy,
-        canonical_network_schema_id, canonical_script_layout_fingerprint,
+        DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, ReplicationPolicy, canonical_network_schema_id,
+        canonical_script_layout_fingerprint,
     };
     use {
         acacia_script_fields::GCHandle,
-        acacia_scripting_core::{
-            CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId,
-        },
+        acacia_scripting_core::{CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId},
     };
     let (mut server, mut client) = pair_with_direction(ScriptRpcDirection::Client);
     let mut entry = FieldBlobEntry {
@@ -59,10 +55,7 @@ fn replicated_pair() -> (App, App, acacia_core::Entity, NetworkEntityId) {
         .insert(
             entity,
             ScriptTypeId(2),
-            ManagedScriptEntry::new(
-                ScriptSlot::new(GCHandle(9), bits, CallbackMask::NONE),
-                vec![0; 4],
-            ),
+            ManagedScriptEntry::new(ScriptSlot::new(GCHandle(9), bits, CallbackMask::NONE), vec![0; 4]),
             4,
         )
         .unwrap();
@@ -128,11 +121,9 @@ fn entity_rpc_waits_for_backpressured_spawn_and_preserves_call_order() {
 #[test]
 fn entity_rpc_explicit_target_outside_interest_is_rejected() {
     let (mut server, _, entity, _) = replicated_pair();
-    server
-        .world
-        .insert_resource(crate::interest::InterestTracker::new(
-            crate::interest::InterestConfig::default(),
-        ));
+    server.world.insert_resource(crate::interest::InterestTracker::new(
+        crate::interest::InterestConfig::default(),
+    ));
     assert_eq!(
         queue_script_rpc(
             &mut server.world,
@@ -148,12 +139,7 @@ fn entity_rpc_explicit_target_outside_interest_is_rejected() {
 fn register(app: &mut App, direction: ScriptRpcDirection) {
     use acacia_script_fields::field_map::{FieldBlobEntry, seal_script_layout_fingerprint};
     use acacia_scripting_core::{CallbackMask, ScriptTypeId};
-    if app
-        .world
-        .resource::<FieldMapResource>()
-        .get_by_id(2)
-        .is_none()
-    {
+    if app.world.resource::<FieldMapResource>().get_by_id(2).is_none() {
         let entry = seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: 2,
             layout_fingerprint: 0,
@@ -172,8 +158,7 @@ fn register(app: &mut App, direction: ScriptRpcDirection) {
             entry.layout_fingerprint,
             CallbackMask::NONE,
         );
-        app.world
-            .insert_resource(FieldMapResource::from_entries(vec![entry]));
+        app.world.insert_resource(FieldMapResource::from_entries(vec![entry]));
     }
     app.world
         .resource_mut::<ScriptRpcInbox>()
@@ -242,8 +227,7 @@ pub(super) fn at_fixed_step(app: &mut App, step: u64) {
 
 pub(super) fn target(app: &mut App, owner: u64) -> (acacia_core::Entity, NetworkEntityId) {
     let entity = app.world.spawn();
-    app.world
-        .add_component(entity, NetworkOwner(ConnectionId(owner)));
+    app.world.add_component(entity, NetworkOwner(ConnectionId(owner)));
     let registry = app.world.resource_mut::<NetworkEntityRegistry>();
     registry
         .reconcile_domain(NetworkEntityRegistryDomain::Components, [entity])
@@ -279,18 +263,9 @@ fn entity_rpc_travels_through_the_ready_world_session_and_replay_is_rejected() {
         )
         .unwrap();
     ecs_ir_apply(&mut server.world);
-    assert!(
-        server
-            .world
-            .resource_mut::<ScriptRpcInbox>()
-            .pop()
-            .is_none()
-    );
+    assert!(server.world.resource_mut::<ScriptRpcInbox>().pop().is_none());
     assert_eq!(
-        server
-            .world
-            .resource::<EcsIrReplicationStatus>()
-            .terminal_disconnects(),
+        server.world.resource::<EcsIrReplicationStatus>().terminal_disconnects(),
         1
     );
 }
@@ -307,9 +282,7 @@ fn entity_rpc_dispatch_rechecks_owner_lifetime_and_session() {
         ecs_ir_apply(&mut server.world);
         match change {
             0 => {
-                server
-                    .world
-                    .add_component(server_entity, NetworkOwner(ConnectionId(9)));
+                server.world.add_component(server_entity, NetworkOwner(ConnectionId(9)));
             }
             1 => {
                 server.world.despawn(server_entity);
@@ -369,11 +342,7 @@ fn entity_rpc_contract_mismatch_prevents_peer_readiness() {
                 method.require_owner = false;
             }
         }
-        client
-            .world
-            .resource_mut::<ScriptRpcInbox>()
-            .register(method)
-            .unwrap();
+        client.world.resource_mut::<ScriptRpcInbox>().register(method).unwrap();
         ecs_ir_apply(&mut server.world);
         transfer(&server, &client);
         ecs_ir_apply(&mut client.world);
@@ -384,10 +353,7 @@ fn entity_rpc_contract_mismatch_prevents_peer_readiness() {
                 .peer_ready(ConnectionId(7))
         );
         assert_eq!(
-            client
-                .world
-                .resource::<EcsIrReplicationStatus>()
-                .terminal_disconnects(),
+            client.world.resource::<EcsIrReplicationStatus>().terminal_disconnects(),
             1
         );
     }
@@ -446,18 +412,9 @@ fn entity_rpc_cannot_bypass_readiness_or_ownership() {
             )
             .unwrap();
         ecs_ir_apply(&mut server.world);
-        assert!(
-            server
-                .world
-                .resource_mut::<ScriptRpcInbox>()
-                .pop()
-                .is_none()
-        );
+        assert!(server.world.resource_mut::<ScriptRpcInbox>().pop().is_none());
         assert_eq!(
-            server
-                .world
-                .resource::<EcsIrReplicationStatus>()
-                .terminal_disconnects(),
+            server.world.resource::<EcsIrReplicationStatus>().terminal_disconnects(),
             1
         );
     }

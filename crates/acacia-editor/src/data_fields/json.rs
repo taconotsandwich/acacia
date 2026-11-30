@@ -4,19 +4,14 @@ use acacia_api_desc::{FieldDescriptor, FieldType};
 use serde::Deserialize;
 
 use crate::project::{
-    DATA_MANIFEST_FILE, DATA_MANIFEST_SCHEMA_V1, NATIVE_DATA_MANIFEST_FILE,
-    NATIVE_DATA_MANIFEST_SCHEMA_V1,
+    DATA_MANIFEST_FILE, DATA_MANIFEST_SCHEMA_V1, NATIVE_DATA_MANIFEST_FILE, NATIVE_DATA_MANIFEST_SCHEMA_V1,
 };
 
 use super::{DataAssetManifest, DataFieldDescriptor, DataManifestError, DataTypeSchema};
 
 pub(super) fn decode_managed(text: &str) -> Result<DataAssetManifest, DataManifestError> {
     let file: ManagedManifestFile = parse(text, DATA_MANIFEST_FILE)?;
-    require_version(
-        DATA_MANIFEST_FILE,
-        file.schema_version,
-        DATA_MANIFEST_SCHEMA_V1,
-    )?;
+    require_version(DATA_MANIFEST_FILE, file.schema_version, DATA_MANIFEST_SCHEMA_V1)?;
     let types = file
         .types
         .into_iter()
@@ -76,11 +71,7 @@ where
     })
 }
 
-fn require_version(
-    manifest: &'static str,
-    found: u32,
-    expected: u32,
-) -> Result<(), DataManifestError> {
+fn require_version(manifest: &'static str, found: u32, expected: u32) -> Result<(), DataManifestError> {
     if found == expected {
         return Ok(());
     }

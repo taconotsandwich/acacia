@@ -64,10 +64,7 @@ pub fn select_animation_view_lod(
 }
 
 /// The nearest animation controller at or above `entity`.
-fn owning_animation_controller(
-    entity: Entity,
-    cache: &AnimationControllerOutputCache,
-) -> Option<Entity> {
+fn owning_animation_controller(entity: Entity, cache: &AnimationControllerOutputCache) -> Option<Entity> {
     let mut current = entity;
     for _ in 0..=cache.parents.len() {
         if cache.controller_boundaries.contains(&current) {

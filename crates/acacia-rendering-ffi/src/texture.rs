@@ -8,8 +8,7 @@ pub use image::acacia_texture2d_create_from_image;
 
 mod pixels;
 pub use pixels::{
-    acacia_texture2d_get_pixel, acacia_texture2d_get_pixels, acacia_texture2d_set_pixel,
-    acacia_texture2d_set_pixels,
+    acacia_texture2d_get_pixel, acacia_texture2d_get_pixels, acacia_texture2d_set_pixel, acacia_texture2d_set_pixels,
 };
 
 mod properties;

@@ -81,10 +81,7 @@ pub fn step(state: &mut MountedUiInstance, window_focused: bool, now: f64) -> Op
             let elapsed = (now - blink.since).max(0.0);
             let phase = ((elapsed + EARLY) / HALF_CYCLE).floor();
             let off = phase % 2.0 == 1.0;
-            (
-                off.then_some(watched.node),
-                Some((phase + 1.0) * HALF_CYCLE - elapsed),
-            )
+            (off.then_some(watched.node), Some((phase + 1.0) * HALF_CYCLE - elapsed))
         }
     };
     let was = std::mem::replace(&mut blink.hidden, hidden);

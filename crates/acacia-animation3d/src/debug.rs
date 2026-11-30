@@ -177,10 +177,7 @@ impl AnimatorDebug3D {
             .snapshot
             .get_or_insert_with(|| AnimatorDebugSnapshot::new(graph, parameters));
         snapshot.playback_channels.clear();
-        std::mem::swap(
-            &mut snapshot.motion_matches,
-            &mut self.previous_motion_matches,
-        );
+        std::mem::swap(&mut snapshot.motion_matches, &mut self.previous_motion_matches);
         snapshot.motion_matches.clear();
     }
 
@@ -268,14 +265,7 @@ impl AnimatorDebugSnapshot {
 
 impl ConsumedQuery<'_> {
     fn record(&self, limit: usize, ranked: &mut Vec<MotionMatchResult>) -> MotionQueryDebug {
-        rank_database(
-            self.database,
-            self.features,
-            self.tag_mask,
-            self.config,
-            limit,
-            ranked,
-        );
+        rank_database(self.database, self.features, self.tag_mask, self.config, limit, ranked);
         let candidates = ranked
             .iter()
             .map(|result| MotionCandidateDebug {
@@ -286,11 +276,7 @@ impl ConsumedQuery<'_> {
                 group_costs: self
                     .database
                     .frame(result.frame)
-                    .and_then(|frame| {
-                        self.database
-                            .schema
-                            .group_costs(self.features, frame, self.config)
-                    })
+                    .and_then(|frame| self.database.schema.group_costs(self.features, frame, self.config))
                     .unwrap_or_default(),
             })
             .collect();

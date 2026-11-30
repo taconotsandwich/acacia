@@ -91,10 +91,7 @@ fn get_component_projects_typed_storage() {
     let _debug_scope = debug_access_scope(&access);
 
     let cell = WorldAccess::from_world(&mut world);
-    assert_eq!(
-        cell.get_component::<Position>(entity).as_deref(),
-        Some(&Position(7))
-    );
+    assert_eq!(cell.get_component::<Position>(entity).as_deref(), Some(&Position(7)));
 }
 
 #[test]
@@ -124,10 +121,7 @@ fn component_row_mut_projects_mutable_storage() {
         .expect("position must exist");
     assert!(!row.as_mut_ptr().is_null());
     drop(row);
-    world
-        .get_mut::<Position>(entity)
-        .expect("position must exist")
-        .0 = 9;
+    world.get_mut::<Position>(entity).expect("position must exist").0 = 9;
     assert_eq!(world.get::<Position>(entity).as_deref(), Some(&Position(9)));
 }
 
@@ -217,10 +211,7 @@ fn with_component_mut_marks_row_changed() {
     let reader = crate::ChangeReader::from_cursor(world.change_cursor());
 
     let cell = WorldAccess::from_world(&mut world);
-    assert_eq!(
-        cell.with_component_mut_by_id(entity, id, |_slot| ()),
-        Some(())
-    );
+    assert_eq!(cell.with_component_mut_by_id(entity, id, |_slot| ()), Some(()));
 
     let change = world
         .component_change_by_id(entity, id, world.change_read(&reader))

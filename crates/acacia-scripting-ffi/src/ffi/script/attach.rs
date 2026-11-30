@@ -24,9 +24,8 @@ mod storage;
 
 pub use batch::acacia_script_attach_batch_to_world;
 pub use lifecycle::{
-    acacia_script_detach, acacia_script_detach_for_reload_from_world,
-    acacia_script_detach_from_world, acacia_script_get_enabled,
-    acacia_script_remove_placeholder_from_world, acacia_script_set_enabled,
+    acacia_script_detach, acacia_script_detach_for_reload_from_world, acacia_script_detach_from_world,
+    acacia_script_get_enabled, acacia_script_remove_placeholder_from_world, acacia_script_set_enabled,
 };
 pub use storage::discard_all_managed_script_storage;
 
@@ -52,10 +51,7 @@ struct AttachDispatch {
 }
 
 fn validate_attach_context(world: &acacia_ecs::World) -> Result<(), StatusCode> {
-    if world
-        .get_resource::<ActiveManagedDispatchSerial>()
-        .is_none()
-    {
+    if world.get_resource::<ActiveManagedDispatchSerial>().is_none() {
         return Ok(());
     }
     set_last_error("script attach cannot run during a managed callback dispatch");
@@ -125,24 +121,18 @@ fn attach_script_storage(
 
     let already_attached = world
         .get_resource::<ManagedScriptStore>()
-        .is_some_and(|store| {
-            store
-                .get(e, tid)
-                .is_some_and(|entry| entry.slot().gc_handle != 0)
-        });
+        .is_some_and(|store| store.get(e, tid).is_some_and(|entry| entry.slot().gc_handle != 0));
     if already_attached {
         set_last_error("entity already has a script of this type");
         return Err(StatusCode::AlreadyExists);
     }
 
     for required_type in &required_types {
-        let present = world
-            .get_resource::<ManagedScriptStore>()
-            .is_some_and(|store| {
-                store
-                    .get(e, *required_type)
-                    .is_some_and(|entry| entry.slot().gc_handle != 0)
-            });
+        let present = world.get_resource::<ManagedScriptStore>().is_some_and(|store| {
+            store
+                .get(e, *required_type)
+                .is_some_and(|entry| entry.slot().gc_handle != 0)
+        });
         if !present {
             set_last_error(
                 "a required component is missing; attach all required \
@@ -191,8 +181,7 @@ fn attach_script_storage(
     let has_field_map_entry = world
         .get_resource::<acacia_script_fields::field_map::FieldMapResource>()
         .is_some_and(|field_map| field_map.get_by_id(tid.0).is_some());
-    let resolved_fields = if fixed_blob_size.is_some() || has_dynamic_fields || has_field_map_entry
-    {
+    let resolved_fields = if fixed_blob_size.is_some() || has_dynamic_fields || has_field_map_entry {
         Some(resolve_pending_script_fields(
             world,
             e,
@@ -218,16 +207,9 @@ fn attach_script_storage(
             Ok(true) => false,
             Ok(false) => {
                 store
-                    .insert(
-                        e,
-                        tid,
-                        ManagedScriptEntry::new(slot, fixed),
-                        field_blob_size,
-                    )
+                    .insert(e, tid, ManagedScriptEntry::new(slot, fixed), field_blob_size)
                     .map_err(|error| {
-                        set_last_error(&format!(
-                            "could not attach managed script storage: {error:?}"
-                        ));
+                        set_last_error(&format!("could not attach managed script storage: {error:?}"));
                         StatusCode::InternalError
                     })?;
                 true
@@ -237,9 +219,7 @@ fn attach_script_storage(
                 return Err(StatusCode::AlreadyExists);
             }
             Err(error) => {
-                set_last_error(&format!(
-                    "could not adopt managed script storage: {error:?}"
-                ));
+                set_last_error(&format!("could not adopt managed script storage: {error:?}"));
                 return Err(StatusCode::InternalError);
             }
         };
@@ -279,8 +259,7 @@ fn attach_script_storage(
         enabled,
         call_awake: mask.has(CallbackMask::CB_AWAKE),
         call_enable: lifecycle_active,
-        graph_enable: lifecycle_active
-            && (mask.has(CallbackMask::CB_AWAKE) || mask.has(CallbackMask::CB_ON_ENABLE)),
+        graph_enable: lifecycle_active && (mask.has(CallbackMask::CB_AWAKE) || mask.has(CallbackMask::CB_ON_ENABLE)),
         storage_kind: if inserted {
             AttachedStorageKind::Inserted
         } else {
@@ -326,21 +305,13 @@ pub extern "C" fn acacia_script_attach(
     gc_handle: FfiGCHandle,
 ) -> StatusCode {
     CommandStatusScope::capture(|| {
-        tracing::trace!(
-            "acacia_script_attach called entity={:?} type_id={:?}",
-            entity,
-            type_id
-        );
+        tracing::trace!("acacia_script_attach called entity={:?} type_id={:?}", entity, type_id);
         with_active_world(|world| {
             let dispatch = match attach_script_storage(world, entity, type_id, gc_handle) {
                 Ok(dispatch) => dispatch,
                 Err(status) => return status,
             };
-            match batch::finish_staged_attachments(
-                world,
-                vec![dispatch],
-                batch::AttachPanicCleanup::ReleaseManaged,
-            ) {
+            match batch::finish_staged_attachments(world, vec![dispatch], batch::AttachPanicCleanup::ReleaseManaged) {
                 Ok(()) => StatusCode::Ok,
                 Err(status) => status,
             }

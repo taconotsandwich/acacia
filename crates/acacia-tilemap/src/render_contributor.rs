@@ -1,9 +1,7 @@
 use acacia_ecs::World;
 use acacia_gpu::api::RenderPass;
 use acacia_gpu::{GpuDevice, TextureStore};
-use acacia_render2d::{
-    RenderCamera2D, RenderDraw2D, RenderDrawContributor2D, RenderPassTarget2D, SpriteViewBuffer,
-};
+use acacia_render2d::{RenderCamera2D, RenderDraw2D, RenderDrawContributor2D, RenderPassTarget2D, SpriteViewBuffer};
 use acacia_shader::ShaderVariantCache;
 
 use crate::frame_prep::{TilemapPreparedFrame, prepare_tilemap_frame};
@@ -12,12 +10,9 @@ use crate::render_resources::TilemapRenderResources;
 
 pub const TILEMAP_DRAW_CONTRIBUTOR_ID: &str = "acacia::tilemap";
 
-pub const TILEMAP_DRAW_CONTRIBUTOR: RenderDrawContributor2D = RenderDrawContributor2D::new(
-    TILEMAP_DRAW_CONTRIBUTOR_ID,
-    collect_tilemap_draws,
-    submit_tilemap_draw,
-)
-.with_prepare(prepare_tilemap_camera_job);
+pub const TILEMAP_DRAW_CONTRIBUTOR: RenderDrawContributor2D =
+    RenderDrawContributor2D::new(TILEMAP_DRAW_CONTRIBUTOR_ID, collect_tilemap_draws, submit_tilemap_draw)
+        .with_prepare(prepare_tilemap_camera_job);
 
 fn prepare_tilemap_camera_job(world: &mut World, camera: &RenderCamera2D) {
     prepare_tilemap_frame(world, Some(camera));

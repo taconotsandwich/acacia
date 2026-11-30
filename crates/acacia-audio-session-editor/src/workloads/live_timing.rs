@@ -10,8 +10,7 @@ use std::{
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioLiveContext, AudioLiveEdit, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer,
-    AudioPlugin, AudioState,
+    AudioLiveContext, AudioLiveEdit, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -141,10 +140,7 @@ pub fn inspection_pacing(timed: bool) -> InspectionPacing {
         Duration::from_millis(400),
         timed,
     );
-    InspectionPacing {
-        configured,
-        minimum,
-    }
+    InspectionPacing { configured, minimum }
 }
 
 struct Service {
@@ -197,40 +193,32 @@ impl Service {
         )
         .unwrap();
 
-        acacia_benchmark_support::wait_until(
-            "the first inspection did not arrive",
-            Some(PATIENCE),
-            || {
-                if client.observation().is_some() {
-                    return Some(());
-                }
+        acacia_benchmark_support::wait_until("the first inspection did not arrive", Some(PATIENCE), || {
+            if client.observation().is_some() {
+                return Some(());
+            }
 
-                self.poll();
-                client.update();
+            self.poll();
+            client.update();
 
-                None
-            },
-        );
+            None
+        });
         assert!(matches!(client.status(), LiveStatus::Connected { .. }));
         let first_sequence = client.observation().unwrap().sequence;
         let requests = self.service.status().requests;
         let started = timed.then(Instant::now);
-        acacia_benchmark_support::wait_until(
-            "inspections did not keep arriving",
-            Some(PATIENCE),
-            || {
-                self.poll();
-                client.update();
-                if started.map_or_else(
-                    || client.observation().unwrap().sequence >= first_sequence + 2,
-                    |started| started.elapsed() >= span,
-                ) {
-                    return Some(());
-                }
+        acacia_benchmark_support::wait_until("inspections did not keep arriving", Some(PATIENCE), || {
+            self.poll();
+            client.update();
+            if started.map_or_else(
+                || client.observation().unwrap().sequence >= first_sequence + 2,
+                |started| started.elapsed() >= span,
+            ) {
+                return Some(());
+            }
 
-                None
-            },
-        );
+            None
+        });
         let elapsed = started.map_or(Duration::ZERO, |started| started.elapsed());
         let requests = self.service.status().requests - requests;
         assert!(client.observation().unwrap().sequence > first_sequence);

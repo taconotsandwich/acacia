@@ -95,16 +95,8 @@ impl ZoneOverride for BloomOverride {
     fn parameters(parameters: &mut ZoneParameters<Self>) {
         parameters
             .step("enabled", |zone| &zone.enabled, |zone| &mut zone.enabled)
-            .lerp(
-                "threshold",
-                |zone| &zone.threshold,
-                |zone| &mut zone.threshold,
-            )
-            .lerp(
-                "intensity",
-                |zone| &zone.intensity,
-                |zone| &mut zone.intensity,
-            )
+            .lerp("threshold", |zone| &zone.threshold, |zone| &mut zone.threshold)
+            .lerp("intensity", |zone| &zone.intensity, |zone| &mut zone.intensity)
             .lerp("scatter", |zone| &zone.scatter, |zone| &mut zone.scatter);
     }
 }
@@ -177,16 +169,8 @@ impl ZoneOverride for ColorGradingOverride {
                 |zone| &mut zone.post_exposure,
             )
             .lerp("contrast", |zone| &zone.contrast, |zone| &mut zone.contrast)
-            .lerp(
-                "saturation",
-                |zone| &zone.saturation,
-                |zone| &mut zone.saturation,
-            )
-            .lerp(
-                "temperature",
-                |zone| &zone.temperature,
-                |zone| &mut zone.temperature,
-            )
+            .lerp("saturation", |zone| &zone.saturation, |zone| &mut zone.saturation)
+            .lerp("temperature", |zone| &zone.temperature, |zone| &mut zone.temperature)
             .lerp("tint", |zone| &zone.tint, |zone| &mut zone.tint);
     }
 }

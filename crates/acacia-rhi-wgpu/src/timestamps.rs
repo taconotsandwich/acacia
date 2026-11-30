@@ -23,19 +23,13 @@ impl Drop for PendingTimestampReadback {
 }
 
 impl WgpuDevice {
-    pub(crate) fn read_timestamps_impl(
-        &self,
-        request: &TimestampReadback,
-    ) -> RhiResult<Option<TimestampResults>> {
+    pub(crate) fn read_timestamps_impl(&self, request: &TimestampReadback) -> RhiResult<Option<TimestampResults>> {
         if let Err(error) = self.check_lost() {
             self.timestamp_readbacks.lock().clear();
             return Err(error);
         }
         let query_set = self.query_sets.lock().get_cloned(request.query_set)?;
-        request.validate(
-            &query_set.descriptor,
-            self.submissions.lock().latest_submitted,
-        )?;
+        request.validate(&query_set.descriptor, self.submissions.lock().latest_submitted)?;
         {
             let mut pending = self.timestamp_readbacks.lock();
             match pending.entry(request.query_set.to_bits()) {
@@ -46,8 +40,7 @@ impl WgpuDevice {
                 Entry::Occupied(entry) if entry.get().request != *request => {
                     return Err(RhiError::InvalidDescriptor {
                         object: "timestamp readback",
-                        reason: "query set already has a different pending timestamp readback"
-                            .into(),
+                        reason: "query set already has a different pending timestamp readback".into(),
                     });
                 }
                 Entry::Occupied(_) => {}
@@ -55,9 +48,7 @@ impl WgpuDevice {
         }
         // Drive map callbacks without waiting, including on repeated calls before completion.
         if let Err(error) = self.poll_impl(PollMode::Poll) {
-            self.timestamp_readbacks
-                .lock()
-                .remove(&request.query_set.to_bits());
+            self.timestamp_readbacks.lock().remove(&request.query_set.to_bits());
             return Err(error);
         }
         let mut pending = self.timestamp_readbacks.lock();
@@ -120,22 +111,18 @@ impl WgpuDevice {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("timestamp readback"),
-            });
+        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("timestamp readback"),
+        });
         encoder.resolve_query_set(&query_set.value, request.range.clone(), &resolve, 0);
         encoder.copy_buffer_to_buffer(&resolve, 0, &staging, 0, size);
         // api_gate orders this copy after the validated RHI submission on the same queue.
         self.queue.submit([encoder.finish()]);
         let completion = Arc::new(Mutex::new(None));
         let callback_completion = Arc::clone(&completion);
-        staging
-            .slice(..)
-            .map_async(wgpu::MapMode::Read, move |result| {
-                *callback_completion.lock() = Some(result);
-            });
+        staging.slice(..).map_async(wgpu::MapMode::Read, move |result| {
+            *callback_completion.lock() = Some(result);
+        });
         Ok(PendingTimestampReadback {
             request: request.clone(),
             _query_set: query_set,

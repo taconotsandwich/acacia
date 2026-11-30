@@ -37,10 +37,7 @@ pub(super) fn place_corners(
         if !point.corner || point.height <= 0.0 {
             continue;
         }
-        let (Some(d_in), Some(d_out)) = (
-            segment.last_direction(),
-            outline.segments[outgoing].first_direction(),
-        ) else {
+        let (Some(d_in), Some(d_out)) = (segment.last_direction(), outline.segments[outgoing].first_direction()) else {
             continue;
         };
         let cross = d_in.perp_dot(d_out);
@@ -50,11 +47,7 @@ pub(super) fn place_corners(
         }
         // A convex turn bends toward the inside: left on a counterclockwise
         // closed outline, right on an open one, whose inside lies below.
-        let convex = if outline.closed {
-            cross > 0.0
-        } else {
-            cross < 0.0
-        };
+        let convex = if outline.closed { cross > 0.0 } else { cross < 0.0 };
         let bisector = outer_normal(d_in, outline.closed) + outer_normal(d_out, outline.closed);
         let kind = corner_kind(convex, bisector);
         let Some(frame) = profile.corner_sprite(kind).and_then(frame) else {

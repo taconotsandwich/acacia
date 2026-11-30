@@ -60,8 +60,7 @@ fn detached_references_require_attachment_and_resolve_into_one_atomic_storage_pl
     )
     .unwrap();
     let encoded = encode_script_snapshot(&snapshot).unwrap();
-    let prepared =
-        prepare_script_snapshot(&catalog, decode_script_snapshot(&encoded).unwrap()).unwrap();
+    let prepared = prepare_script_snapshot(&catalog, decode_script_snapshot(&encoded).unwrap()).unwrap();
     assert!(prepared.references().is_some());
     let mut untouched = vec![7; 8];
     assert_eq!(
@@ -78,9 +77,7 @@ fn detached_references_require_attachment_and_resolve_into_one_atomic_storage_pl
         44u64.to_le_bytes().to_vec(),
     )
     .unwrap();
-    let storage = prepared
-        .resolve_references(&catalog, vec![resolved])
-        .unwrap();
+    let storage = prepared.resolve_references(&catalog, vec![resolved]).unwrap();
     let mut fixed = vec![0; 8];
     storage.commit(Some(&mut fixed), None).unwrap();
     assert_eq!(fixed, 44u64.to_le_bytes());

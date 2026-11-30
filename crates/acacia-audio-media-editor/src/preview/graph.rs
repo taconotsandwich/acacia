@@ -13,9 +13,9 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioOutputMode, AudioState,
-    Fade, GraphReplacementState, PlayOptions, SourceGraph, SourceGraphDefinition,
-    SourceGraphOptions, VoiceId, VoiceState, switch_audio_output_mode,
+    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioOutputMode, AudioState, Fade,
+    GraphReplacementState, PlayOptions, SourceGraph, SourceGraphDefinition, SourceGraphOptions, VoiceId, VoiceState,
+    switch_audio_output_mode,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
@@ -45,8 +45,7 @@ pub fn compile_audition(
     let output = AudioGraphCompiler::new()
         .compile_any_asset(graph)
         .map_err(first_error)?;
-    let definition = SourceGraphDefinition::from_runtime_bytes(&output.bytes)
-        .map_err(|error| error.to_string())?;
+    let definition = SourceGraphDefinition::from_runtime_bytes(&output.bytes).map_err(|error| error.to_string())?;
     let mut clips = HashMap::new();
     for key in definition.asset_references() {
         clips.insert(key.to_owned(), locate(key)?);
@@ -91,8 +90,7 @@ impl AuditionEngine {
             .map_err(|error| error.to_string())?;
         let manual = output == PreviewOutput::Manual;
         if !manual {
-            switch_audio_output_mode(&mut app.world, AudioOutputMode::Realtime)
-                .map_err(|error| error.to_string())?;
+            switch_audio_output_mode(&mut app.world, AudioOutputMode::Realtime).map_err(|error| error.to_string())?;
         }
         Ok(Self {
             app,
@@ -116,9 +114,9 @@ impl AuditionEngine {
             return Ok(());
         }
         let graph = self.prepare(&program)?;
-        let playing = self.voice.filter(|voice| {
-            self.app.world.resource::<AudioState>().voice_state(*voice) != VoiceState::Inactive
-        });
+        let playing = self
+            .voice
+            .filter(|voice| self.app.world.resource::<AudioState>().voice_state(*voice) != VoiceState::Inactive);
         let state = self.app.world.resource_mut::<AudioState>();
         match playing {
             Some(voice) => {
@@ -248,12 +246,7 @@ impl AuditionEngine {
 
     #[cfg(test)]
     pub(crate) fn render(&mut self, frames: usize) -> Vec<f32> {
-        let rendered = self
-            .app
-            .world
-            .resource::<AudioState>()
-            .render(frames)
-            .unwrap();
+        let rendered = self.app.world.resource::<AudioState>().render(frames).unwrap();
         self.look_after_voice();
         rendered
     }
@@ -285,10 +278,7 @@ impl Audition {
             .name("acacia-audio-graph-audition".to_owned())
             .spawn(move || {
                 if catch_unwind(AssertUnwindSafe(|| run(output, &inbox, &shared))).is_err() {
-                    publish(
-                        &shared,
-                        "The audition stopped: its engine failed.".to_owned(),
-                    );
+                    publish(&shared, "The audition stopped: its engine failed.".to_owned());
                 }
                 drop(finished);
             })
@@ -317,10 +307,7 @@ impl Audition {
     }
 
     pub fn status(&self) -> String {
-        self.status
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.status.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 }
 

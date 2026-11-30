@@ -11,16 +11,14 @@ use crate::replication::entity::NetworkEntityId;
 use crate::replication::registry::ReplicationRegistry;
 use crate::replication::ticks::{ReplicationClock, ReplicationTicks};
 use crate::replication::wire::{
-    DeltaEntry, MAX_REPLICATION_ENTRIES_PER_MESSAGE, MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
-    ReplicationMessage, varint_len,
+    DeltaEntry, MAX_REPLICATION_ENTRIES_PER_MESSAGE, MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, ReplicationMessage,
+    varint_len,
 };
 
 use super::server_identity;
 use super::server_removal;
 use super::server_send;
-use super::state::{
-    CacheEntry, ReplicationBudgets, ReplicationChangeReader, ReplicationRemovals, ReplicationState,
-};
+use super::state::{CacheEntry, ReplicationBudgets, ReplicationChangeReader, ReplicationRemovals, ReplicationState};
 
 #[cfg(test)]
 pub(super) use super::server_send::send_outbound_with;
@@ -111,18 +109,11 @@ pub(crate) fn net_sync_server(world: &mut World) {
         None => return,
     };
 
-    let removals: Vec<_> = world
-        .resource_mut::<ReplicationRemovals>()
-        .drain()
-        .collect();
+    let removals: Vec<_> = world.resource_mut::<ReplicationRemovals>().drain().collect();
     for key in removals {
         world.resource_mut::<ReplicationState>().invalidate(key);
-        world
-            .resource_mut::<ReplicationTicks>()
-            .remove(key.0, key.1);
-        world
-            .resource_mut::<ReplicationAcks>()
-            .queue_component_removal(key);
+        world.resource_mut::<ReplicationTicks>().remove(key.0, key.1);
+        world.resource_mut::<ReplicationAcks>().queue_component_removal(key);
     }
 
     let mut scratch: Vec<u8> = Vec::new();
@@ -157,10 +148,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
         }
     }
 
-    world
-        .resource_mut::<ReplicationChangeReader>()
-        .0
-        .commit(change_read);
+    world.resource_mut::<ReplicationChangeReader>().0.commit(change_read);
 
     let Some(identity) = server_identity::prepare(world) else {
         return;
@@ -175,11 +163,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
         let acks = world.resource::<ReplicationAcks>();
         connections
             .iter()
-            .filter(|conn| {
-                !acks
-                    .get(**conn)
-                    .is_some_and(|state| state.membership_initialized())
-            })
+            .filter(|conn| !acks.get(**conn).is_some_and(|state| state.membership_initialized()))
             .copied()
             .collect()
     };
@@ -187,8 +171,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
         let membership: Vec<_> = world.resource::<ReplicationState>().keys().collect();
         let acks = world.resource_mut::<ReplicationAcks>();
         for conn in uninitialized_connections {
-            acks.ensure(conn)
-                .initialize_membership(membership.iter().copied());
+            acks.ensure(conn).initialize_membership(membership.iter().copied());
         }
     }
 
@@ -208,8 +191,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
             Some(tracker) => connections
                 .iter()
                 .map(|conn| {
-                    let set: std::collections::HashSet<Entity> =
-                        tracker.client_set(*conn).collect();
+                    let set: std::collections::HashSet<Entity> = tracker.client_set(*conn).collect();
                     (*conn, set)
                 })
                 .collect(),
@@ -256,14 +238,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
     let max_message_frame_bytes = budgets
         .max_frame_bytes_per_message
         .min(crate::core::codec::MAX_FRAME_BYTES);
-    let conn_states: Vec<(
-        crate::core::net::ConnectionId,
-        usize,
-        usize,
-        bool,
-        Vec<_>,
-        Vec<_>,
-    )> = {
+    let conn_states: Vec<(crate::core::net::ConnectionId, usize, usize, bool, Vec<_>, Vec<_>)> = {
         let acks = world.resource_mut::<ReplicationAcks>();
         connections
             .iter()
@@ -276,8 +251,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 let pending_count = state.pending_records().len();
                 let pending_bytes = state.pending_snapshot_bytes();
                 let heartbeat_due = state.heartbeat_due();
-                let candidates =
-                    state.take_dirty_keys(budgets.max_candidates_per_connection_per_tick);
+                let candidates = state.take_dirty_keys(budgets.max_candidates_per_connection_per_tick);
                 let removal_candidates = state.component_removal_keys().collect();
                 (
                     *conn,
@@ -294,15 +268,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
     let mut outbound = Vec::<OutboundBatch>::new();
     let mut dirty_requeues = Vec::new();
 
-    for (
-        conn,
-        pending_count,
-        pending_snapshot_bytes,
-        heartbeat_due,
-        candidates,
-        removal_candidates,
-    ) in &conn_states
-    {
+    for (conn, pending_count, pending_snapshot_bytes, heartbeat_due, candidates, removal_candidates) in &conn_states {
         // Per-connection relevancy filter. None => no interest gating in
         // effect for this conn (either feature off, tracker missing, or
         // the conn has no registered relevancy set). Some(empty) means
@@ -363,11 +329,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
             }
 
             let key = (*entity, *rust_tid);
-            if message.entries.len()
-                >= budgets
-                    .max_entries_per_message
-                    .min(MAX_REPLICATION_ENTRIES_PER_MESSAGE)
-            {
+            if message.entries.len() >= budgets.max_entries_per_message.min(MAX_REPLICATION_ENTRIES_PER_MESSAGE) {
                 deferred_keys.push(key);
                 continue;
             }
@@ -400,9 +362,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
             }
             if !is_spawn
                 && baseline.is_none()
-                && pending_bytes
-                    .as_ref()
-                    .is_some_and(|pending| *pending == current_bytes)
+                && pending_bytes.as_ref().is_some_and(|pending| *pending == current_bytes)
             {
                 continue;
             }
@@ -451,23 +411,14 @@ pub(crate) fn net_sync_server(world: &mut World) {
             let spawn_bytes = if adds_spawn {
                 let next_count = message.spawns.len() + 1;
                 network_id.encoded_len().saturating_add(
-                    varint_len(next_count as u64)
-                        .saturating_sub(varint_len(message.spawns.len() as u64)),
+                    varint_len(next_count as u64).saturating_sub(varint_len(message.spawns.len() as u64)),
                 )
             } else {
                 0
             };
-            let single_entry_frame_bytes = ReplicationMessage::single_entry_frame_len(
-                tick,
-                entry.entity,
-                entry.type_id,
-                entry.payload.len(),
-            )
-            .saturating_add(if adds_spawn {
-                network_id.encoded_len()
-            } else {
-                0
-            });
+            let single_entry_frame_bytes =
+                ReplicationMessage::single_entry_frame_len(tick, entry.entity, entry.type_id, entry.payload.len())
+                    .saturating_add(if adds_spawn { network_id.encoded_len() } else { 0 });
             if single_entry_frame_bytes > crate::core::codec::MAX_FRAME_BYTES {
                 world
                     .resource_mut::<ReplicationAcks>()
@@ -488,8 +439,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 .saturating_add(spawn_bytes)
                 .saturating_add(entry.encoded_len())
                 .saturating_add(
-                    varint_len(next_entry_count as u64)
-                        .saturating_sub(varint_len(message.entries.len() as u64)),
+                    varint_len(next_entry_count as u64).saturating_sub(varint_len(message.entries.len() as u64)),
                 );
             if candidate_frame_bytes > max_message_frame_bytes {
                 deferred_keys.push(key);
@@ -548,21 +498,13 @@ pub(crate) fn net_sync_server(world: &mut World) {
         }
     }
     for batch in outbound {
-        if let Err(error) = server_identity::check_capacity(
-            world,
-            batch.conn,
-            batch.entering.len(),
-            batch.leaving.len(),
-        ) {
+        if let Err(error) =
+            server_identity::check_capacity(world, batch.conn, batch.entering.len(), batch.leaving.len())
+        {
             world
                 .resource_mut::<ReplicationAcks>()
                 .ensure(batch.conn)
-                .requeue_dirty(
-                    batch
-                        .pending
-                        .iter()
-                        .map(|update| (update.entity, update.component)),
-                );
+                .requeue_dirty(batch.pending.iter().map(|update| (update.entity, update.component)));
             tracing::error!(
                 target: "acacia_net::replication",
                 "cannot extend network entity mappings for {:?}: {error}",
@@ -573,13 +515,9 @@ pub(crate) fn net_sync_server(world: &mut World) {
 
         let sent = {
             let state = world.resource_mut::<ReplicationAcks>().ensure(batch.conn);
-            server_send::send_message_with(
-                state,
-                batch.conn,
-                batch.message,
-                batch.pending,
-                |conn, message| sender.send_ref(conn, message),
-            )
+            server_send::send_message_with(state, batch.conn, batch.message, batch.pending, |conn, message| {
+                sender.send_ref(conn, message)
+            })
         };
         let sent = match sent {
             Ok(Some(sent)) => sent,
@@ -610,10 +548,6 @@ pub(crate) fn net_sync_server(world: &mut World) {
             }
         }
         server_send::commit_pending_updates(state, sent.message.tick, sent.pending);
-        state.requeue_dirty(
-            sent.deferred
-                .iter()
-                .map(|update| (update.entity, update.component)),
-        );
+        state.requeue_dirty(sent.deferred.iter().map(|update| (update.entity, update.component)));
     }
 }

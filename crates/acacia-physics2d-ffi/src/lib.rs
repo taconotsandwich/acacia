@@ -40,26 +40,24 @@ use colliders::{
     acacia_collider_props_2d_set,
 };
 use extended_colliders::{
-    acacia_capsule_collider_2d_get, acacia_capsule_collider_2d_set,
-    acacia_edge_collider_2d_get_point_count, acacia_edge_collider_2d_get_points,
-    acacia_edge_collider_2d_set_points, acacia_polygon_collider_2d_get_vertex_count,
-    acacia_polygon_collider_2d_get_vertices, acacia_polygon_collider_2d_set,
+    acacia_capsule_collider_2d_get, acacia_capsule_collider_2d_set, acacia_edge_collider_2d_get_point_count,
+    acacia_edge_collider_2d_get_points, acacia_edge_collider_2d_set_points,
+    acacia_polygon_collider_2d_get_vertex_count, acacia_polygon_collider_2d_get_vertices,
+    acacia_polygon_collider_2d_set,
 };
 use gravity::{acacia_physics_2d_get_gravity, acacia_physics_2d_set_gravity};
 use joints::{acacia_joint_2d_get, acacia_joint_2d_remove, acacia_joint_2d_set};
 use queries::{
-    acacia_physics_2d_overlap_box, acacia_physics_2d_overlap_circle,
-    acacia_physics_2d_point_inside, acacia_physics_2d_raycast, acacia_physics_2d_raycast_all,
-    acacia_physics_2d_shapecast_box, acacia_physics_2d_shapecast_circle,
+    acacia_physics_2d_overlap_box, acacia_physics_2d_overlap_circle, acacia_physics_2d_point_inside,
+    acacia_physics_2d_raycast, acacia_physics_2d_raycast_all, acacia_physics_2d_shapecast_box,
+    acacia_physics_2d_shapecast_circle,
 };
 use rigidbody::{
-    acacia_rigidbody2d_apply_force, acacia_rigidbody2d_apply_force_at_point,
-    acacia_rigidbody2d_apply_impulse, acacia_rigidbody2d_apply_impulse_at_point,
-    acacia_rigidbody2d_apply_torque, acacia_rigidbody2d_apply_torque_impulse,
-    acacia_rigidbody2d_get, acacia_rigidbody2d_get_angular_velocity,
-    acacia_rigidbody2d_get_linear_velocity, acacia_rigidbody2d_set,
-    acacia_rigidbody2d_set_angular_velocity, acacia_rigidbody2d_set_linear_velocity,
-    acacia_rigidbody2d_wake_up,
+    acacia_rigidbody2d_apply_force, acacia_rigidbody2d_apply_force_at_point, acacia_rigidbody2d_apply_impulse,
+    acacia_rigidbody2d_apply_impulse_at_point, acacia_rigidbody2d_apply_torque,
+    acacia_rigidbody2d_apply_torque_impulse, acacia_rigidbody2d_get, acacia_rigidbody2d_get_angular_velocity,
+    acacia_rigidbody2d_get_linear_velocity, acacia_rigidbody2d_set, acacia_rigidbody2d_set_angular_velocity,
+    acacia_rigidbody2d_set_linear_velocity, acacia_rigidbody2d_wake_up,
 };
 use test_fixtures::acacia_physics_2d_test_world_register_components;
 
@@ -119,9 +117,7 @@ acacia_scripting_core::domain_ffi_exports! {
 
 pub fn register() {
     struct Package;
-    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(
-        component_probe::exists,
-    );
+    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
     acacia_scripting_ffi::ffi::collision_events::dispatch::register_collision_dispatch::<Package>(
         acacia_scripting_ffi::ffi::collision_events::dispatch::CollisionDispatchHooks {
             collision_2d: Some(dispatch::dispatch_collision_events_2d),

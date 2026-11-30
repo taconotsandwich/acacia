@@ -4,8 +4,8 @@ use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioConfig};
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::Modulator,
-    voice::modulation::ModulatorSource, voice::source::VoiceSource,
+    voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
+    voice::source::VoiceSource,
 };
 use acacia_benchmark_support::{Instructions, criterion_parameterized_cases, instruction_group};
 use criterion::{Criterion, criterion_main};

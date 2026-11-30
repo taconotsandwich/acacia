@@ -20,14 +20,10 @@ fn traversal_rejection_publishes_nothing_but_has_no_typed_unsafe_path_error() {
     let source = write_buffer_gltf(&model_dir, &["../outside.bin"]);
     let before = PublicationProjection::capture(project.path()).unwrap();
 
-    let error = stage_external_model(project.path(), &source)
-        .expect_err("parent traversal must be rejected before staging");
+    let error =
+        stage_external_model(project.path(), &source).expect_err("parent traversal must be rejected before staging");
 
-    assert_generic_error(
-        &error,
-        OuterErrorProjection::GenericAssetRegistry,
-        "../outside.bin",
-    );
+    assert_generic_error(&error, OuterErrorProjection::GenericAssetRegistry, "../outside.bin");
     assert_no_publication(project.path(), before);
 }
 
@@ -42,8 +38,8 @@ fn absolute_dependency_rejection_is_a_generic_outer_error_without_publication() 
     let source = write_buffer_gltf(external.path(), &[&reference]);
     let before = PublicationProjection::capture(project.path()).unwrap();
 
-    let error = stage_external_model(project.path(), &source)
-        .expect_err("absolute dependency must be rejected before staging");
+    let error =
+        stage_external_model(project.path(), &source).expect_err("absolute dependency must be rejected before staging");
 
     assert_generic_error(&error, OuterErrorProjection::GenericOther, &reference);
     assert_no_publication(project.path(), before);
@@ -61,11 +57,7 @@ fn normalized_collision_rejection_is_generic_and_publishes_nothing() {
     let error = stage_external_model(project.path(), &source)
         .expect_err("normalized dependency collision must fail before staging");
 
-    assert_generic_error(
-        &error,
-        OuterErrorProjection::GenericOther,
-        "nested//data.bin",
-    );
+    assert_generic_error(&error, OuterErrorProjection::GenericOther, "nested//data.bin");
     assert!(
         error.to_string().contains("nested/data.bin"),
         "collision error must name both authored references: {error}"
@@ -82,22 +74,15 @@ fn source_symlink_escape_is_generic_and_publishes_nothing() {
     let external = TestDirectory::empty("source-symlink-model");
     let outside = TestDirectory::empty("source-symlink-outside");
     fs::write(outside.path().join("outside.bin"), [0]).expect("write symlink target");
-    symlink(
-        outside.path().join("outside.bin"),
-        external.path().join("linked.bin"),
-    )
-    .expect("create source dependency symlink");
+    symlink(outside.path().join("outside.bin"), external.path().join("linked.bin"))
+        .expect("create source dependency symlink");
     let source = write_buffer_gltf(external.path(), &["linked.bin"]);
     let before = PublicationProjection::capture(project.path()).unwrap();
 
     let error = stage_external_model(project.path(), &source)
         .expect_err("source dependency symlink escape must fail before staging");
 
-    assert_generic_error(
-        &error,
-        OuterErrorProjection::GenericAssetRegistry,
-        "linked.bin",
-    );
+    assert_generic_error(&error, OuterErrorProjection::GenericAssetRegistry, "linked.bin");
     assert_no_publication(project.path(), before);
 }
 
@@ -115,8 +100,7 @@ fn staging_symlink_escape_is_generic_and_publishes_nothing() {
     fs::write(&source, r#"{"asset":{"version":"2.0"}}"#).expect("write self-contained glTF");
     let before = PublicationProjection::capture(project.path()).unwrap();
 
-    let error = stage_external_model(project.path(), &source)
-        .expect_err("staging path symlink must be rejected");
+    let error = stage_external_model(project.path(), &source).expect_err("staging path symlink must be rejected");
 
     assert_generic_error(
         &error,
@@ -151,11 +135,7 @@ fn write_buffer_gltf(directory: &Path, references: &[&str]) -> std::path::PathBu
     source
 }
 
-fn assert_generic_error(
-    error: &ImportCliError,
-    expected: OuterErrorProjection,
-    named_reference: &str,
-) {
+fn assert_generic_error(error: &ImportCliError, expected: OuterErrorProjection, named_reference: &str) {
     let actual = match error {
         ImportCliError::AssetRegistry(_) => OuterErrorProjection::GenericAssetRegistry,
         ImportCliError::Other(_) => OuterErrorProjection::GenericOther,

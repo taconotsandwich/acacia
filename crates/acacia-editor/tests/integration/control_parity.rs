@@ -2,9 +2,7 @@ use std::{collections::BTreeMap, path::Path};
 
 use acacia_editor::{host::EditorHost, protocol::dispatch_session_line, session::EditorSession};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
-use acacia_editor_test_support::{
-    ObservedNode, WorldAuthoringDriver, WorldAuthoringObservation, run_world_authoring,
-};
+use acacia_editor_test_support::{ObservedNode, WorldAuthoringDriver, WorldAuthoringObservation, run_world_authoring};
 
 trait RequestDispatcher {
     fn dispatch(&mut self, request: EditorHostRequest) -> Result<Option<EditorHostValue>, String>;
@@ -48,11 +46,9 @@ impl NdjsonDriver {
 
 impl RequestDispatcher for NdjsonDriver {
     fn dispatch(&mut self, request: EditorHostRequest) -> Result<Option<EditorHostValue>, String> {
-        let line =
-            acacia_editor_protocol::encode_request(&request).map_err(|err| err.to_string())?;
+        let line = acacia_editor_protocol::encode_request(&request).map_err(|err| err.to_string())?;
         let reply = dispatch_session_line(&self.host, &mut self.session, &line).json;
-        let reply =
-            acacia_editor_protocol::decode_response(&reply).map_err(|err| err.to_string())?;
+        let reply = acacia_editor_protocol::decode_response(&reply).map_err(|err| err.to_string())?;
         response_value(reply)
     }
 }
@@ -71,19 +67,13 @@ impl<D: RequestDispatcher> WorldAuthoringDriver for WorldDriver<D> {
 
     fn create_top_level_general_node(&mut self, name: &str) -> Result<String, Self::Error> {
         let options = object([("name", name.into()), ("dimension", "general".into())]);
-        self.value(
-            "Acacia.Editor.World.WorldNodes.CreateNode",
-            [("options", options)],
-        )?
-        .and_then(|value| value.as_str().map(str::to_string))
-        .ok_or_else(|| "CreateNode did not return a node id".to_string())
+        self.value("Acacia.Editor.World.WorldNodes.CreateNode", [("options", options)])?
+            .and_then(|value| value.as_str().map(str::to_string))
+            .ok_or_else(|| "CreateNode did not return a node id".to_string())
     }
 
     fn select_node(&mut self, node_id: &str) -> Result<(), Self::Error> {
-        self.command(
-            "Acacia.Editor.World.Selection.Set",
-            [("node", node_id.into())],
-        )
+        self.command("Acacia.Editor.World.Selection.Set", [("node", node_id.into())])
     }
 
     fn rename_node(&mut self, node_id: &str, name: &str) -> Result<(), Self::Error> {
@@ -102,10 +92,7 @@ impl<D: RequestDispatcher> WorldAuthoringDriver for WorldDriver<D> {
 
     fn node(&mut self, node_id: &str) -> Result<ObservedNode, Self::Error> {
         let value = self
-            .value(
-                "Acacia.Editor.World.WorldNodes.GetNode",
-                [("node", node_id.into())],
-            )?
+            .value("Acacia.Editor.World.WorldNodes.GetNode", [("node", node_id.into())])?
             .ok_or_else(|| "GetNode returned no value".to_string())?;
         observed_node(value)
     }
@@ -119,9 +106,7 @@ impl<D: RequestDispatcher> WorldAuthoringDriver for WorldDriver<D> {
     }
 
     fn selected_nodes(&mut self) -> Result<Vec<String>, Self::Error> {
-        let Some(EditorHostValue::List(nodes)) =
-            self.value("Acacia.Editor.World.Selection.Nodes", [])?
-        else {
+        let Some(EditorHostValue::List(nodes)) = self.value("Acacia.Editor.World.Selection.Nodes", [])? else {
             return Err("Selection.Nodes did not return a list".to_string());
         };
         nodes
@@ -135,11 +120,7 @@ impl<D: RequestDispatcher> WorldAuthoringDriver for WorldDriver<D> {
 }
 
 impl<D: RequestDispatcher> WorldDriver<D> {
-    fn command<const N: usize>(
-        &mut self,
-        api: &str,
-        arguments: [(&str, EditorHostValue); N],
-    ) -> Result<(), String> {
+    fn command<const N: usize>(&mut self, api: &str, arguments: [(&str, EditorHostValue); N]) -> Result<(), String> {
         let mut request = EditorHostRequest::new(api);
         request.arguments = arguments
             .into_iter()
@@ -201,10 +182,7 @@ fn observed_node(value: EditorHostValue) -> Result<ObservedNode, String> {
     })
 }
 
-fn take_string(
-    fields: &mut BTreeMap<String, EditorHostValue>,
-    name: &str,
-) -> Result<String, String> {
+fn take_string(fields: &mut BTreeMap<String, EditorHostValue>, name: &str) -> Result<String, String> {
     match fields.remove(name) {
         Some(EditorHostValue::String(value)) => Ok(value),
         other => Err(format!("GetNode {name} was {other:?}")),

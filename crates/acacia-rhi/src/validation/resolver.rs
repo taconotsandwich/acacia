@@ -1,11 +1,10 @@
 use std::sync::Arc;
 
 use crate::{
-    BindGroupHandle, BindGroupLayoutDescriptor, BindGroupLayoutHandle, BufferDescriptor,
-    BufferHandle, ComputePipelineDescriptor, ComputePipelineHandle, Extent3d, QuerySetDescriptor,
-    QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle, RhiResult, SamplerDescriptor,
-    SamplerHandle, TextureAspect, TextureDescriptor, TextureFormat, TextureHandle,
-    TextureViewDescriptor, TextureViewDimension, TextureViewHandle,
+    BindGroupHandle, BindGroupLayoutDescriptor, BindGroupLayoutHandle, BufferDescriptor, BufferHandle,
+    ComputePipelineDescriptor, ComputePipelineHandle, Extent3d, QuerySetDescriptor, QuerySetHandle,
+    RenderPipelineDescriptor, RenderPipelineHandle, RhiResult, SamplerDescriptor, SamplerHandle, TextureAspect,
+    TextureDescriptor, TextureFormat, TextureHandle, TextureViewDescriptor, TextureViewDimension, TextureViewHandle,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,15 +100,8 @@ pub trait ValidationResolver: Send + Sync {
     fn resolve_texture_view(&self, h: TextureViewHandle) -> RhiResult<ResolvedTextureView>;
     fn resolve_sampler(&self, h: SamplerHandle) -> RhiResult<ResolvedSampler>;
     fn resolve_bind_group(&self, h: BindGroupHandle) -> RhiResult<ResolvedBindGroup>;
-    fn resolve_bind_group_layout(
-        &self,
-        h: BindGroupLayoutHandle,
-    ) -> RhiResult<ResolvedBindGroupLayout>;
-    fn resolve_render_pipeline(&self, h: RenderPipelineHandle)
-    -> RhiResult<ResolvedRenderPipeline>;
-    fn resolve_compute_pipeline(
-        &self,
-        h: ComputePipelineHandle,
-    ) -> RhiResult<ResolvedComputePipeline>;
+    fn resolve_bind_group_layout(&self, h: BindGroupLayoutHandle) -> RhiResult<ResolvedBindGroupLayout>;
+    fn resolve_render_pipeline(&self, h: RenderPipelineHandle) -> RhiResult<ResolvedRenderPipeline>;
+    fn resolve_compute_pipeline(&self, h: ComputePipelineHandle) -> RhiResult<ResolvedComputePipeline>;
     fn resolve_query_set(&self, h: QuerySetHandle) -> RhiResult<ResolvedQuerySet>;
 }

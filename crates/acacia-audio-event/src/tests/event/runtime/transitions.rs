@@ -43,9 +43,7 @@ fn with_transition(layered: bool) -> AudioEventDefinition {
     let mut definition = if layered {
         super::layer_seek::layered()
     } else {
-        definition(Instrument::Single {
-            clip: "short".into(),
-        })
+        definition(Instrument::Single { clip: "short".into() })
     };
     definition.timeline.markers = vec![
         Marker {
@@ -117,9 +115,7 @@ fn named_quantized_jump_preserves_the_old_timeline_and_both_marker_sequences() {
             .events
             .drain_notices()
             .filter_map(|notice| match notice {
-                AudioNotice::Marker {
-                    marker, dsp_sample, ..
-                } => Some((marker, dsp_sample)),
+                AudioNotice::Marker { marker, dsp_sample, .. } => Some((marker, dsp_sample)),
                 _ => None,
             })
             .collect();
@@ -174,10 +170,7 @@ fn automatic_parameter_transition_triggers_once_per_condition_entry() {
 fn transition_definitions_roundtrip_and_reject_broken_routes_and_conditions() {
     let definition = with_transition(true);
     let encoded = toml::to_string(&definition).unwrap();
-    assert_eq!(
-        toml::from_str::<AudioEventDefinition>(&encoded).unwrap(),
-        definition
-    );
+    assert_eq!(toml::from_str::<AudioEventDefinition>(&encoded).unwrap(), definition);
     assert_eq!(
         AudioEventDefinition::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
         definition
@@ -193,13 +186,11 @@ fn transition_definitions_roundtrip_and_reject_broken_routes_and_conditions() {
             }
             1 => invalid.timeline.transitions[0].source_region = Some("absent".into()),
             2 => invalid.timeline.transitions[0].quantization = Quantization::NextBeatMultiple(0),
-            3 => invalid.timeline.transitions[0]
-                .conditions
-                .push(TransitionCondition {
-                    parameter: "absent".into(),
-                    min: 0.0,
-                    max: 1.0,
-                }),
+            3 => invalid.timeline.transitions[0].conditions.push(TransitionCondition {
+                parameter: "absent".into(),
+                min: 0.0,
+                max: 1.0,
+            }),
             4 => invalid.timeline.transitions[0].fade = Fade::linear(f32::NAN),
             _ => invalid
                 .timeline
@@ -235,9 +226,7 @@ fn immediate_seek_supersedes_a_quantized_jump_and_stopping_cancels_it() {
 fn a_full_queue_retries_without_requantizing_or_moving_the_visible_cursor() {
     let mut h = Harness::new(1);
     let id = begin(&mut h, with_transition(false));
-    h.audio
-        .try_send(AudioCommand::SetMasterVolume { volume: 1.0 })
-        .unwrap();
+    h.audio.try_send(AudioCommand::SetMasterVolume { volume: 1.0 }).unwrap();
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
     assert!(
@@ -263,15 +252,11 @@ fn a_full_queue_retries_without_requantizing_or_moving_the_visible_cursor() {
 fn spatial_updates_reach_the_original_voice_while_a_replacement_waits() {
     let mut h = Harness::new(16);
     let id = begin(&mut h, with_transition(false));
-    h.events
-        .set_placement(id, Placement::At3D(glam::Vec3::Z))
-        .unwrap();
+    h.events.set_placement(id, Placement::At3D(glam::Vec3::Z)).unwrap();
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
     h.render(16);
-    h.events
-        .set_placement(id, Placement::At3D(glam::Vec3::X))
-        .unwrap();
+    h.events.set_placement(id, Placement::At3D(glam::Vec3::X)).unwrap();
     h.tick();
     assert!(h.events.instance(id).unwrap().error().is_none());
     h.render(16);

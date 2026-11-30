@@ -91,12 +91,7 @@ impl RenderTextureRegistry {
     }
 
     /// Create a new render texture. Returns `None` if width or height is zero.
-    pub fn create(
-        &mut self,
-        width: u32,
-        height: u32,
-        format: RenderTextureFormat,
-    ) -> Option<Handle<RenderTexture>> {
+    pub fn create(&mut self, width: u32, height: u32, format: RenderTextureFormat) -> Option<Handle<RenderTexture>> {
         if width == 0 || height == 0 {
             return None;
         }
@@ -143,11 +138,7 @@ impl RenderTextureRegistry {
     }
 
     /// Destroy a render texture and its GPU backing textures, if any.
-    pub fn destroy_with_gpu_textures(
-        &mut self,
-        handle: Handle<RenderTexture>,
-        textures: &mut TextureStore,
-    ) -> bool {
+    pub fn destroy_with_gpu_textures(&mut self, handle: Handle<RenderTexture>, textures: &mut TextureStore) -> bool {
         let Ok(rt) = self.targets.remove(handle) else {
             return false;
         };

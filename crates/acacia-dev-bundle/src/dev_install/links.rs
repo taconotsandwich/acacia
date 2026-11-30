@@ -42,9 +42,7 @@ pub(super) fn replace_command_link(
             if let Err(error) = create_symlink(target, path) {
                 return match restore_quarantined_entry(path, &quarantine) {
                     Ok(()) => Err(error),
-                    Err(restore_error) => {
-                        Err(format!("{error}; link restore failed: {restore_error}"))
-                    }
+                    Err(restore_error) => Err(format!("{error}; link restore failed: {restore_error}")),
                 };
             }
             cleanup_quarantined_link(&quarantine);
@@ -57,11 +55,7 @@ pub(super) fn replace_command_link(
     }
 }
 
-pub(super) fn remove_link_if_target(
-    path: &Path,
-    expected: &Path,
-    token: &str,
-) -> Result<(), String> {
+pub(super) fn remove_link_if_target(path: &Path, expected: &Path, token: &str) -> Result<(), String> {
     if let LinkState::Symlink(target) = read_link_state(path)?
         && target == expected
     {
@@ -99,9 +93,7 @@ pub(super) fn restore_links(
                 (LinkState::Symlink(target), LinkState::Symlink(_)) => {
                     replace_command_link(&snapshot.path, target, token, transaction_state)
                 }
-                (LinkState::Symlink(target), LinkState::Missing) => {
-                    create_symlink(target, &snapshot.path)
-                }
+                (LinkState::Symlink(target), LinkState::Missing) => create_symlink(target, &snapshot.path),
                 (_, LinkState::Other) | (LinkState::Other, _) => Err(format!(
                     "refusing to alter command path while restoring {}",
                     snapshot.path.display()
@@ -120,12 +112,7 @@ pub(super) fn restore_links(
     }
 }
 
-fn take_expected_symlink(
-    path: &Path,
-    expected: &Path,
-    token: &str,
-    kind: &str,
-) -> Result<PathBuf, String> {
+fn take_expected_symlink(path: &Path, expected: &Path, token: &str, kind: &str) -> Result<PathBuf, String> {
     let quarantine = transaction_link_path(path, token, kind)?;
     fs::rename(path, &quarantine).map_err(|err| {
         format!(
@@ -179,8 +166,8 @@ fn restore_quarantined_entry(path: &Path, quarantine: &Path) -> Result<(), Strin
     let metadata = fs::symlink_metadata(quarantine)
         .map_err(|err| format!("inspect preserved entry {}: {err}", quarantine.display()))?;
     if metadata.file_type().is_symlink() {
-        let target = fs::read_link(quarantine)
-            .map_err(|err| format!("read preserved link {}: {err}", quarantine.display()))?;
+        let target =
+            fs::read_link(quarantine).map_err(|err| format!("read preserved link {}: {err}", quarantine.display()))?;
         create_symlink(&target, path)?;
     } else if metadata.is_file() {
         fs::hard_link(quarantine, path).map_err(|err| {
@@ -196,8 +183,7 @@ fn restore_quarantined_entry(path: &Path, quarantine: &Path) -> Result<(), Strin
             quarantine.display()
         ));
     }
-    fs::remove_file(quarantine)
-        .map_err(|err| format!("remove preserved entry {}: {err}", quarantine.display()))
+    fs::remove_file(quarantine).map_err(|err| format!("remove preserved entry {}: {err}", quarantine.display()))
 }
 
 fn cleanup_quarantined_link(path: &Path) {

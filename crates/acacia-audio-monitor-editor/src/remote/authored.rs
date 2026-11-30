@@ -5,9 +5,8 @@ use acacia_audio::{AudioEventDefinition, ParameterDefinition, ParameterKind};
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 
 use acacia_audio_mixer_editor::mixer::{
-    ParamPlace, SendChoice, bus_chain, param_place, plan_add_send, plan_remove_window,
-    plan_set_binding_parameter, plan_set_parameter, plan_set_send, plan_set_vca_volume,
-    plan_set_volume, plan_set_window, window_of,
+    ParamPlace, SendChoice, bus_chain, param_place, plan_add_send, plan_remove_window, plan_set_binding_parameter,
+    plan_set_parameter, plan_set_send, plan_set_vca_volume, plan_set_volume, plan_set_window, window_of,
 };
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::FieldEdit;
@@ -34,11 +33,7 @@ pub fn authored(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>
             let declared = declared.ok_or_else(|| format!("The mixer declares no VCA '{vca}'."))?;
             held(declared.volume_db)
         }
-        RemoteTarget::Send {
-            source,
-            target,
-            tap,
-        } => {
+        RemoteTarget::Send { source, target, tap } => {
             let config = load_mixer(text)?;
             Ok(config
                 .sends
@@ -53,19 +48,14 @@ pub fn authored(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>
         }
         RemoteTarget::SecondaryVolume { name } => {
             let config = load_mixer(text)?;
-            let row = config
-                .secondary_outputs
-                .iter()
-                .find(|row| row.name == *name);
+            let row = config.secondary_outputs.iter().find(|row| row.name == *name);
             let row = row.ok_or_else(|| format!("The mixer has no output '{name}'."))?;
             held(row.volume_db)
         }
         RemoteTarget::EventParameter { parameter, .. } => {
-            let event: AudioEventDefinition =
-                toml::from_str(text).map_err(|error| error.to_string())?;
+            let event: AudioEventDefinition = toml::from_str(text).map_err(|error| error.to_string())?;
             let declared = event.parameters.iter().find(|held| held.name == *parameter);
-            let declared = declared
-                .ok_or_else(|| format!("The event declares no parameter '{parameter}'."))?;
+            let declared = declared.ok_or_else(|| format!("The event declares no parameter '{parameter}'."))?;
             Ok(Some(RemoteValue::Number(match &declared.kind {
                 ParameterKind::Continuous { default, .. } => number(*default),
                 ParameterKind::Discrete { default, .. } => f64::from(*default),
@@ -93,12 +83,7 @@ fn effect_value(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>
     let same_shape = held
         .effects
         .iter()
-        .map(|effect| {
-            effect
-                .get("type")
-                .and_then(toml::Value::as_str)
-                .unwrap_or("")
-        })
+        .map(|effect| effect.get("type").and_then(toml::Value::as_str).unwrap_or(""))
         .eq(chain.iter().map(|kind| kind.name()));
     if !same_shape {
         return Err(format!(
@@ -142,11 +127,7 @@ fn global_parameter(text: &str, name: &str) -> Result<(ParameterDefinition, f32)
 }
 
 /// The edits that put `value` at `target` in the mixer file `text`.
-pub(super) fn plan_mixer(
-    target: &RemoteTarget,
-    value: &RemoteValue,
-    text: &str,
-) -> Result<Vec<FieldEdit>, String> {
+pub(super) fn plan_mixer(target: &RemoteTarget, value: &RemoteValue, text: &str) -> Result<Vec<FieldEdit>, String> {
     let number = match value {
         RemoteValue::Number(number) => *number,
         RemoteValue::Window(window) => {
@@ -162,11 +143,7 @@ pub(super) fn plan_mixer(
     match target {
         RemoteTarget::BusVolume { bus } => plan_set_volume(text, bus, number as f32),
         RemoteTarget::VcaVolume { vca } => plan_set_vca_volume(text, vca, number as f32),
-        RemoteTarget::Send {
-            source,
-            target,
-            tap,
-        } => {
+        RemoteTarget::Send { source, target, tap } => {
             let config = load_mixer(text)?;
             let choice = SendChoice {
                 source: source.clone(),
@@ -174,19 +151,17 @@ pub(super) fn plan_mixer(
                 level: number as f32,
                 tap: *tap,
             };
-            let row = config.sends.iter().position(|send| {
-                send.source == *source && send.target == *target && send.tap == *tap
-            });
+            let row = config
+                .sends
+                .iter()
+                .position(|send| send.source == *source && send.target == *target && send.tap == *tap);
             match row {
                 Some(index) => plan_set_send(text, index, &choice),
                 None => plan_add_send(text, &choice),
             }
         }
         RemoteTarget::EffectParameter {
-            bus,
-            position,
-            name,
-            ..
+            bus, position, name, ..
         } => plan_set_parameter(text, bus, *position, name, number),
         RemoteTarget::SecondaryVolume { name } => {
             let config = load_mixer(text)?;
@@ -225,11 +200,7 @@ pub(super) fn plan_mixer(
 
 /// Put `value` in as the default of `parameter`.
 pub(super) fn set_event_default(event: &mut AudioEventDefinition, parameter: &str, value: f64) {
-    let Some(declared) = event
-        .parameters
-        .iter_mut()
-        .find(|held| held.name == parameter)
-    else {
+    let Some(declared) = event.parameters.iter_mut().find(|held| held.name == parameter) else {
         return;
     };
     match &mut declared.kind {

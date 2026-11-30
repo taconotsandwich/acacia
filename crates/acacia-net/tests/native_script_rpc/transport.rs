@@ -58,20 +58,10 @@ pub(super) fn pair() -> (Fixture, Fixture, ConnectionId, ConnectionId) {
     let peer = server.app.world.resource::<NetworkSession>().connections()[0];
     let upstream = client.app.world.resource::<NetworkSession>().connections()[0];
     assert_eq!(
-        client
-            .app
-            .world
-            .resource::<NetworkSession>()
-            .authoritative_client_id(),
+        client.app.world.resource::<NetworkSession>().authoritative_client_id(),
         Some(peer)
     );
-    assert!(
-        server
-            .app
-            .world
-            .resource::<EcsIrReplicationStatus>()
-            .peer_ready(peer)
-    );
+    assert!(server.app.world.resource::<EcsIrReplicationStatus>().peer_ready(peer));
     assert!(
         client
             .app
@@ -138,12 +128,7 @@ fn native_sessions_drive_script_state_rpc_and_reconnect_without_a_managed_pump()
     assert!(!client.app.world.is_alive(replica));
     assert!(network_input_ack(&client.app.world, replica, script).is_none());
     assert_eq!(
-        client
-            .app
-            .world
-            .resource::<ReplicationBridgeSession>()
-            .status()
-            .role,
+        client.app.world.resource::<ReplicationBridgeSession>().status().role,
         ReplicationBridgeRole::Offline
     );
 
@@ -179,9 +164,7 @@ fn native_sessions_drive_script_state_rpc_and_reconnect_without_a_managed_pump()
     // The server keeps no input progress across the reconnect, so a lower
     // step than the last session's is still taken.
     client.at_fixed_step(0);
-    client.send(next_replica, true, |ctx| {
-        Player::send_input(ctx, 31).unwrap()
-    });
+    client.send(next_replica, true, |ctx| Player::send_input(ctx, 31).unwrap());
     tick(&mut server, &mut client);
     assert_eq!(server.read(entity).number, 31);
     assert_eq!(
@@ -204,31 +187,14 @@ fn malformed_script_traffic_closes_the_native_transport_peer() {
         .resource::<NetworkSession>()
         .send_raw(
             upstream,
-            acacia_net::core::message::MessageTypeId::from_path(
-                "acacia::internal",
-                "EcsReplicationBatch",
-            ),
+            acacia_net::core::message::MessageTypeId::from_path("acacia::internal", "EcsReplicationBatch"),
             acacia_net::core::channel::ChannelKind::ReliableOrdered,
             b"invalid script protocol",
         )
         .unwrap();
     tick(&mut server, &mut client);
-    assert!(
-        server
-            .app
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .is_empty()
-    );
-    assert!(
-        client
-            .app
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .is_empty()
-    );
+    assert!(server.app.world.resource::<NetworkSession>().connections().is_empty());
+    assert!(client.app.world.resource::<NetworkSession>().connections().is_empty());
     stop(&client);
     stop(&server);
 }

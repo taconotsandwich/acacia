@@ -90,9 +90,7 @@ fn with_new_document() -> Documents {
     });
     editor.type_into("midi-new-name", "Piano");
     editor.click("midi-new");
-    editor.settle("the document opens", |editor| {
-        editor.shown("midi-name") == "Piano"
-    });
+    editor.settle("the document opens", |editor| editor.shown("midi-name") == "Piano");
     editor
 }
 
@@ -108,10 +106,9 @@ fn author_tone(editor: &mut Documents) {
 
 fn settle_notes(editor: &mut Documents, notes: u32) {
     let expected = format!("{notes} notes sounding");
-    editor.settle(
-        &format!("{expected}: {}", bound(editor, "midi-message")),
-        |editor| bound(editor, "midi-notes").starts_with(&expected),
-    );
+    editor.settle(&format!("{expected}: {}", bound(editor, "midi-message")), |editor| {
+        bound(editor, "midi-notes").starts_with(&expected)
+    });
 }
 
 fn settle_message(editor: &mut Documents, what: &str) {
@@ -290,9 +287,7 @@ fn the_window_plays_the_document_and_lets_go_when_it_closes() {
     editor.click("midi-note-on");
     settle_notes(&mut editor, 1);
     editor.click("audio-doc-close");
-    editor.settle("the home comes back", |editor| {
-        editor.canvas("midi-new").is_some()
-    });
+    editor.settle("the home comes back", |editor| editor.canvas("midi-new").is_some());
     open_document(&mut editor);
     editor.settle("the document comes back unplayed", |editor| {
         editor.shown("midi-name") == "Piano" && bound(editor, "midi-state") == "Not loaded."

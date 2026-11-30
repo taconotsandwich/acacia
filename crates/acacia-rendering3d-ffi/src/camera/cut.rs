@@ -17,12 +17,11 @@ pub extern "C" fn acacia_camera3d_cut(entity: FfiEntity) -> StatusCode {
 
 fn cut(entity: Entity) -> StatusCode {
     if script_commands::is_deferred() {
-        let status =
-            read_world(|world| validate_camera(world, entity, true)).unwrap_or_else(no_world);
+        let status = read_world(|world| validate_camera(world, entity, true)).unwrap_or_else(no_world);
         if status == StatusCode::Ok {
-            acacia_scripting_ffi::domain_commands::push_domain_command(
-                crate::commands::Render3dCommand::CutCamera3D { entity },
-            );
+            acacia_scripting_ffi::domain_commands::push_domain_command(crate::commands::Render3dCommand::CutCamera3D {
+                entity,
+            });
         }
         return status;
     }
@@ -43,9 +42,7 @@ fn validate_camera(world: &World, entity: Entity, deferred: bool) -> StatusCode 
         set_last_error("entity is not alive");
         return StatusCode::EntityDead;
     }
-    if world
-        .get_component::<acacia_render3d::Camera3D>(entity)
-        .is_none()
+    if world.get_component::<acacia_render3d::Camera3D>(entity).is_none()
         && !(deferred && crate::overlays::overlay_get_camera(entity).is_some())
     {
         set_last_error("entity has no Camera3D");

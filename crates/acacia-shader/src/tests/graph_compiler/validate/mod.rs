@@ -57,13 +57,11 @@ fn flags_two_distinct_edges_into_one_input_port() {
         target_node: 100,
         target_port: 0,
     });
-    assert!(validate_structure(&g).iter().any(|e| matches!(
-        e,
-        CompileError::DuplicateEdge {
-            target: 100,
-            port: 0
-        }
-    )));
+    assert!(
+        validate_structure(&g)
+            .iter()
+            .any(|e| matches!(e, CompileError::DuplicateEdge { target: 100, port: 0 }))
+    );
 }
 
 #[test]

@@ -26,10 +26,8 @@ fn plugin_rebuilds_dirty_line_mesh_on_update() {
 fn plugin_rebuild_uses_main_active_camera_position() {
     let mut app = App::new();
     app.add_plugin(LinePlugin);
-    app.world
-        .register_component::<acacia_render3d::Camera3D>("Camera3D");
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<acacia_render3d::Camera3D>("Camera3D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
 
     let camera = app.world.spawn();
     app.world.add_component(
@@ -118,10 +116,7 @@ fn plugin_clears_stale_line_draws_when_mesh_becomes_empty() {
     app.update();
     assert_eq!(app.world.resource::<LineDrawLists>().transparent.len(), 1);
 
-    let line = app
-        .world
-        .get_component_mut::<LineRendererData>(entity)
-        .unwrap();
+    let line = app.world.get_component_mut::<LineRendererData>(entity).unwrap();
     line.set_point_count(0);
 
     app.update();
@@ -146,13 +141,10 @@ fn plugin_registers_render_feature_during_pre_render() {
 fn plugin_builds_and_collects_trail_ribbon() {
     let mut app = App::new();
     app.add_plugin(LinePlugin);
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let entity = app.world.spawn();
-    app.world
-        .add_component(entity, TrailRendererData::default());
-    app.world
-        .add_component(entity, GlobalTransform3D::default());
+    app.world.add_component(entity, TrailRendererData::default());
+    app.world.add_component(entity, GlobalTransform3D::default());
 
     app.update();
     app.world
@@ -161,10 +153,7 @@ fn plugin_builds_and_collects_trail_ribbon() {
         .position = Vec3::X;
     app.update();
 
-    let trail = app
-        .world
-        .get_component::<TrailRendererData>(entity)
-        .unwrap();
+    let trail = app.world.get_component::<TrailRendererData>(entity).unwrap();
     assert_eq!(trail.mesh.vertices.len(), 22);
     assert_eq!(trail.mesh.indices.len(), 60);
     let lists = app.world.resource::<LineDrawLists>();

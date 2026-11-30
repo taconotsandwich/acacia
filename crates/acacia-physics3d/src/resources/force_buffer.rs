@@ -4,32 +4,12 @@ use glam::Vec3;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ForceEntry3D {
-    Force {
-        entity: Entity,
-        force: Vec3,
-    },
-    Impulse {
-        entity: Entity,
-        impulse: Vec3,
-    },
-    Torque {
-        entity: Entity,
-        torque: Vec3,
-    },
-    TorqueImpulse {
-        entity: Entity,
-        impulse: Vec3,
-    },
-    ForceAtPoint {
-        entity: Entity,
-        force: Vec3,
-        point: Vec3,
-    },
-    ImpulseAtPoint {
-        entity: Entity,
-        impulse: Vec3,
-        point: Vec3,
-    },
+    Force { entity: Entity, force: Vec3 },
+    Impulse { entity: Entity, impulse: Vec3 },
+    Torque { entity: Entity, torque: Vec3 },
+    TorqueImpulse { entity: Entity, impulse: Vec3 },
+    ForceAtPoint { entity: Entity, force: Vec3, point: Vec3 },
+    ImpulseAtPoint { entity: Entity, impulse: Vec3, point: Vec3 },
 }
 
 #[derive(Debug, Clone, Default)]
@@ -55,24 +35,16 @@ impl ForceBuffer3D {
     }
 
     pub fn add_torque_impulse(&mut self, entity: Entity, impulse: Vec3) {
-        self.entries
-            .push(ForceEntry3D::TorqueImpulse { entity, impulse });
+        self.entries.push(ForceEntry3D::TorqueImpulse { entity, impulse });
     }
 
     pub fn add_force_at_point(&mut self, entity: Entity, force: Vec3, point: Vec3) {
-        self.entries.push(ForceEntry3D::ForceAtPoint {
-            entity,
-            force,
-            point,
-        });
+        self.entries.push(ForceEntry3D::ForceAtPoint { entity, force, point });
     }
 
     pub fn add_impulse_at_point(&mut self, entity: Entity, impulse: Vec3, point: Vec3) {
-        self.entries.push(ForceEntry3D::ImpulseAtPoint {
-            entity,
-            impulse,
-            point,
-        });
+        self.entries
+            .push(ForceEntry3D::ImpulseAtPoint { entity, impulse, point });
     }
 
     pub fn drain(&mut self) -> Vec<ForceEntry3D> {

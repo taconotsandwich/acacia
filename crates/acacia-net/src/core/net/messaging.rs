@@ -90,11 +90,7 @@ impl NetworkSession {
     /// for C# types that have no Rust `T`. Only the `by_wire_channel`
     /// map is touched; `by_rust_type` is reserved for typed
     /// registrations.
-    pub(crate) fn register_raw_wire(
-        &self,
-        wire_id: MessageTypeId,
-        kind: ChannelKind,
-    ) -> Result<(), NetError> {
+    pub(crate) fn register_raw_wire(&self, wire_id: MessageTypeId, kind: ChannelKind) -> Result<(), NetError> {
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(existing) = st.by_wire_channel.get(&wire_id)
             && *existing != kind
@@ -125,20 +121,11 @@ impl NetworkSession {
         payload: &[u8],
     ) -> Result<(), NetError> {
         let bytes = encode_raw_frame(type_id, channel, payload)?;
-        self.runtime.send(NetCommand::Send {
-            conn,
-            channel,
-            bytes,
-        })
+        self.runtime.send(NetCommand::Send { conn, channel, bytes })
     }
 
     /// Broadcast variant of [`NetworkSession::send_raw`].
-    pub fn broadcast_raw(
-        &self,
-        type_id: MessageTypeId,
-        channel: ChannelKind,
-        payload: &[u8],
-    ) -> Result<(), NetError> {
+    pub fn broadcast_raw(&self, type_id: MessageTypeId, channel: ChannelKind, payload: &[u8]) -> Result<(), NetError> {
         let bytes = encode_raw_frame(type_id, channel, payload)?;
         self.runtime.send(NetCommand::Broadcast { channel, bytes })
     }
@@ -148,11 +135,7 @@ impl NetworkSession {
     /// sending. Updates the channel-conflict map on the `NetworkSession` resource
     /// so a subsequent typed `open_sender::<T>` with the same id + a
     /// different channel kind fails with `NetError::Conflict`.
-    pub fn register_raw_send(
-        &self,
-        type_id: MessageTypeId,
-        channel: ChannelKind,
-    ) -> Result<(), NetError> {
+    pub fn register_raw_send(&self, type_id: MessageTypeId, channel: ChannelKind) -> Result<(), NetError> {
         self.register_raw_wire(type_id, channel)
     }
 

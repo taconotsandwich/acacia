@@ -1,9 +1,7 @@
 use alloc::{format, vec};
 
 use super::*;
-use crate::binary_manifest::{
-    GraphicsManifest, GraphicsPreference, RendererManifest, SoftwareAdapterPolicy,
-};
+use crate::binary_manifest::{GraphicsManifest, GraphicsPreference, RendererManifest, SoftwareAdapterPolicy};
 
 fn encoded_image() -> Vec<u8> {
     let mut builder = ContentImageBuilder::new(vec![1, 2, 3]);
@@ -95,10 +93,7 @@ fn from_bytes_rejects_unsupported_version() {
     assert_eq!(error, ContentImageError::UnsupportedVersion(u32::MAX));
     assert_eq!(
         error.to_string(),
-        format!(
-            "content image: unsupported version {}; expected 1",
-            u32::MAX
-        )
+        format!("content image: unsupported version {}; expected 1", u32::MAX)
     );
 }
 
@@ -173,15 +168,11 @@ fn builder_rejects_long_paths() {
 fn runtime_manifest_decodes_from_image() {
     let expected = manifest();
     let runtime = binary_manifest::encode(&expected).unwrap();
-    let bytes = ContentImageBuilder::new(runtime)
-        .encode()
-        .expect("image should encode");
+    let bytes = ContentImageBuilder::new(runtime).encode().expect("image should encode");
     let image = ContentImage::from_bytes(&bytes).expect("image should decode");
 
     assert_eq!(
-        image
-            .runtime_manifest()
-            .expect("runtime manifest should decode"),
+        image.runtime_manifest().expect("runtime manifest should decode"),
         expected
     );
 }
@@ -193,9 +184,7 @@ fn lookups_borrow_from_the_image() {
     let image_start = bytes.as_ptr() as usize;
     let image_end = image_start + bytes.len();
 
-    let setting = image
-        .setting("settings/input.bin")
-        .expect("setting should exist");
+    let setting = image.setting("settings/input.bin").expect("setting should exist");
     let node = image.node("nodes/main.bin").expect("node should exist");
     let setting_path = image.settings().next().expect("setting should exist").path;
     let node_path = image.nodes().next().expect("node should exist").path;

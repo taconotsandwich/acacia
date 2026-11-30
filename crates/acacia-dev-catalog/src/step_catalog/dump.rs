@@ -10,8 +10,7 @@ use acacia_dev_support::process::{VERIFIER_HELPER_TIMEOUT, run_captured_command}
 use super::EnvValue;
 
 const METADATA_KEYS: &[&str] = &[
-    "needs", "id", "timeout", "host", "probe", "resource", "kind", "optional", "fixtures",
-    "packages", "rows", "groups",
+    "needs", "id", "timeout", "host", "probe", "resource", "kind", "optional", "fixtures", "packages", "rows", "groups",
 ];
 
 #[derive(Deserialize)]
@@ -68,8 +67,7 @@ pub(super) fn read(root: &Path) -> Result<Dump, String> {
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
-    serde_json::from_slice(&output.stdout)
-        .map_err(|error| format!("read the just verifier catalog: {error}"))
+    serde_json::from_slice(&output.stdout).map_err(|error| format!("read the just verifier catalog: {error}"))
 }
 
 impl Dump {
@@ -96,18 +94,9 @@ impl Dump {
             modules: &'a BTreeMap<String, Module>,
             result: &mut Vec<(String, &'a Recipe)>,
         ) {
-            result.extend(
-                recipes
-                    .iter()
-                    .map(|(name, recipe)| (format!("{prefix}{name}"), recipe)),
-            );
+            result.extend(recipes.iter().map(|(name, recipe)| (format!("{prefix}{name}"), recipe)));
             for (name, module) in modules {
-                collect(
-                    &format!("{prefix}{name}::"),
-                    &module.recipes,
-                    &module.modules,
-                    result,
-                );
+                collect(&format!("{prefix}{name}::"), &module.recipes, &module.modules, result);
             }
         }
         let mut result = Vec::new();
@@ -152,14 +141,10 @@ impl Recipe {
     pub fn env(&self) -> Vec<(String, String)> {
         self.attributes
             .iter()
-            .filter_map(
-                |attribute| match attribute.get("env")?.as_array()?.as_slice() {
-                    [Value::String(key), Value::String(value)] => {
-                        Some((key.clone(), value.clone()))
-                    }
-                    _ => None,
-                },
-            )
+            .filter_map(|attribute| match attribute.get("env")?.as_array()?.as_slice() {
+                [Value::String(key), Value::String(value)] => Some((key.clone(), value.clone())),
+                _ => None,
+            })
             .collect()
     }
 
@@ -190,17 +175,9 @@ impl Recipe {
 fn render(expression: &Value, values: &BTreeMap<String, String>) -> String {
     let parts = expression.as_array().map(Vec::as_slice).unwrap_or_default();
     match parts {
-        [Value::String(call), Value::String(name)]
-            if call == "call" && name == "justfile_directory" =>
-        {
-            String::new()
-        }
-        [Value::String(call), Value::String(name)] if call == "call" && name == "justfile" => {
-            "justfile".to_owned()
-        }
-        [Value::String(call), Value::String(name), inner] if call == "call" && name == "quote" => {
-            render(inner, values)
-        }
+        [Value::String(call), Value::String(name)] if call == "call" && name == "justfile_directory" => String::new(),
+        [Value::String(call), Value::String(name)] if call == "call" && name == "justfile" => "justfile".to_owned(),
+        [Value::String(call), Value::String(name), inner] if call == "call" && name == "quote" => render(inner, values),
         [Value::String(join), first, Value::String(path)] if join == "join" => {
             let first = render(first, values);
             if first.is_empty() {
@@ -209,10 +186,9 @@ fn render(expression: &Value, values: &BTreeMap<String, String>) -> String {
                 format!("{first}/{path}")
             }
         }
-        [Value::String(variable), Value::String(name)] if variable == "variable" => values
-            .get(name)
-            .cloned()
-            .unwrap_or_else(|| "<expression>".to_owned()),
+        [Value::String(variable), Value::String(name)] if variable == "variable" => {
+            values.get(name).cloned().unwrap_or_else(|| "<expression>".to_owned())
+        }
         _ => match expression {
             Value::String(text) => text.clone(),
             _ => "<expression>".to_owned(),
@@ -225,17 +201,13 @@ impl Recipe {
     /// parameterized recipes.
     pub(super) fn check_plain(&self, what: &str) -> Result<(), String> {
         if !self.private {
-            return Err(format!(
-                "{what}: steps, rows and groups recipes are private"
-            ));
+            return Err(format!("{what}: steps, rows and groups recipes are private"));
         }
         if self.shebang {
             return Err(format!("{what}: shebang recipes are not supported"));
         }
         if !self.parameters.is_empty() {
-            return Err(format!(
-                "{what}: steps, rows and groups recipes take no parameters"
-            ));
+            return Err(format!("{what}: steps, rows and groups recipes take no parameters"));
         }
         Ok(())
     }
@@ -245,9 +217,7 @@ impl Recipe {
             .iter()
             .map(|line| match line.as_slice() {
                 [Value::String(text)] => Ok(text.as_str()),
-                _ => Err(format!(
-                    "{what}: a body line is plain text, without interpolation"
-                )),
+                _ => Err(format!("{what}: a body line is plain text, without interpolation")),
             })
             .collect()
     }
@@ -285,18 +255,13 @@ pub(super) fn attributes(name: &str, recipe: &Recipe) -> Result<Attributes, Stri
             ("group", Value::String(group)) => attributes.groups.push(group.clone()),
             ("metadata", Value::Array(entries)) => {
                 for entry in entries {
-                    let Some((key, value)) = entry.as_str().and_then(|entry| entry.split_once('='))
-                    else {
+                    let Some((key, value)) = entry.as_str().and_then(|entry| entry.split_once('=')) else {
                         return Err(format!("{what}: metadata {entry} is not `key=value`"));
                     };
                     if !METADATA_KEYS.contains(&key) {
                         return Err(format!("{what}: unknown metadata key `{key}`"));
                     }
-                    if attributes
-                        .metadata
-                        .insert(key.to_owned(), value.to_owned())
-                        .is_some()
-                    {
+                    if attributes.metadata.insert(key.to_owned(), value.to_owned()).is_some() {
                         return Err(format!("{what}: metadata key `{key}` is given twice"));
                     }
                 }
@@ -310,9 +275,7 @@ pub(super) fn attributes(name: &str, recipe: &Recipe) -> Result<Attributes, Stri
 /// A literal, a path under the justfile's directory, or an `if` on the host
 /// operating system between those.
 pub(super) fn env_value(what: &str, key: &str, value: &Value) -> Result<EnvValue, String> {
-    evaluate(value).ok_or_else(|| {
-        format!("{what}: env `{key}` is neither a literal nor a path under the workspace")
-    })
+    evaluate(value).ok_or_else(|| format!("{what}: env `{key}` is neither a literal nor a path under the workspace"))
 }
 
 fn evaluate(value: &Value) -> Option<EnvValue> {
@@ -338,8 +301,7 @@ fn evaluate(value: &Value) -> Option<EnvValue> {
 }
 
 fn host_condition(condition: &Value) -> Option<bool> {
-    let [Value::String(operator), call, Value::String(os)] = condition.as_array()?.as_slice()
-    else {
+    let [Value::String(operator), call, Value::String(os)] = condition.as_array()?.as_slice() else {
         return None;
     };
     if !is_call(call, "os") {
@@ -366,19 +328,7 @@ pub fn recipe_lines(id: &str) -> Vec<String> {
     let (name, recipe) = module
         .recipes
         .iter()
-        .find(|(name, recipe)| {
-            attributes(name, recipe)
-                .unwrap()
-                .metadata
-                .get("id")
-                .map(String::as_str)
-                == Some(id)
-        })
+        .find(|(name, recipe)| attributes(name, recipe).unwrap().metadata.get("id").map(String::as_str) == Some(id))
         .unwrap_or_else(|| panic!("no verify recipe has id `{id}`"));
-    recipe
-        .lines(name)
-        .unwrap()
-        .into_iter()
-        .map(str::to_owned)
-        .collect()
+    recipe.lines(name).unwrap().into_iter().map(str::to_owned).collect()
 }

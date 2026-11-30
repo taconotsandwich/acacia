@@ -4,9 +4,7 @@ use core::marker::PhantomData;
 
 use acacia_core::Entity;
 
-use super::{
-    CoreCommand, CoreCommandBuffer, enter_deferred_inner, exit_deferred, with_core_commands,
-};
+use super::{CoreCommand, CoreCommandBuffer, enter_deferred_inner, exit_deferred, with_core_commands};
 
 // Checkpoint validation lives beside the checkpoint it reads.
 impl CoreCommandBuffer {
@@ -194,11 +192,7 @@ impl Drop for DeferredCommandScope {
             for command in rollback_core_commands(&self.checkpoint) {
                 // No handle to release through, and this drop may be
                 // unwinding a script panic: leak the reservation.
-                command
-                    .reserved_entities()
-                    .iter()
-                    .copied()
-                    .for_each(leak_reserved_root);
+                command.reserved_entities().iter().copied().for_each(leak_reserved_root);
             }
         }
         exit_deferred();
@@ -228,9 +222,8 @@ impl<'w> DeferredWorldScope<'w> {
     /// Open a deferred window over `world`, owning it until the scope commits
     /// or drops.
     pub fn enter(world: &'w mut acacia_ecs::World) -> Self {
-        let scope = DeferredCommandScope::enter_without_write_access_cell(
-            acacia_ecs::WorldAccess::from_shared(&*world),
-        );
+        let scope =
+            DeferredCommandScope::enter_without_write_access_cell(acacia_ecs::WorldAccess::from_shared(&*world));
         Self { world, scope }
     }
 

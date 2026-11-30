@@ -1,9 +1,8 @@
 use super::*;
 use crate::clip_source::ClipSource;
 use crate::retarget::{
-    BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetGoal,
-    RetargetGoalSpace, RetargetMapDescriptor, RetargetMapLoader, RetargetTranslation,
-    UnmappedBonePolicy,
+    BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetGoal, RetargetGoalSpace,
+    RetargetMapDescriptor, RetargetMapLoader, RetargetTranslation, UnmappedBonePolicy,
 };
 use glam::Quat;
 
@@ -11,9 +10,7 @@ use glam::Quat;
 /// one above the root, then each the next of `segments` further. `extra`
 /// adds a leaf below the tail.
 fn limb(segments: [f32; 2], extra: bool) -> Skeleton {
-    let mut names = ["root", "tail", "c0", "c1", "c2"]
-        .map(str::to_owned)
-        .to_vec();
+    let mut names = ["root", "tail", "c0", "c1", "c2"].map(str::to_owned).to_vec();
     let mut parents = vec![-1, 0, 0, 2, 3];
     let mut offsets = vec![
         Vec3::ZERO,
@@ -46,10 +43,7 @@ fn path(names: &[&str]) -> BonePath {
 /// requires only its tail, and a map from the first, the skeleton asset
 /// `source`, onto the second, `target`, whose goal puts the target chain's
 /// tip at the source chain's.
-pub(super) fn limbs(
-    source: AssetId,
-    target: AssetId,
-) -> (Skeleton, Skeleton, RetargetMapDescriptor) {
+pub(super) fn limbs(source: AssetId, target: AssetId) -> (Skeleton, Skeleton, RetargetMapDescriptor) {
     let mut target_limb = limb([0.6, 1.4], true);
     target_limb.bone_lods = vec![BoneLodLevel {
         required_bones: vec![1],
@@ -135,8 +129,7 @@ fn retarget_goal_chain_the_level_omits_reaches_its_goal() {
         out: 0,
     };
     let run = |lod| {
-        let mut animator =
-            Animator3D::new(AssetId::new(), graph.state_size, &graph.parameter_layout);
+        let mut animator = Animator3D::new(AssetId::new(), graph.state_size, &graph.parameter_layout);
         animator.lod_level = lod;
         let mut scratch = AnimationEntityEvaluationScratch::default();
         let (pose, _) = evaluate(&target, &graph, &mut animator, &mut scratch, Some(&server));
@@ -144,8 +137,7 @@ fn retarget_goal_chain_the_level_omits_reaches_its_goal() {
     };
     let (full, _) = run(0);
     let (compact, scratch) = run(1);
-    let goal =
-        Vec3::Y + Quat::from_rotation_z(0.4) * Vec3::Y + Quat::from_rotation_z(-0.8) * Vec3::Y;
+    let goal = Vec3::Y + Quat::from_rotation_z(0.4) * Vec3::Y + Quat::from_rotation_z(-0.8) * Vec3::Y;
     let tip = model_position(&target, &compact.local_transforms, 4);
     assert!(
         tip.abs_diff_eq(goal, 1e-3),
@@ -153,10 +145,7 @@ fn retarget_goal_chain_the_level_omits_reaches_its_goal() {
     );
     for bone in 0..5 {
         assert!(
-            near(
-                &compact.local_transforms[bone],
-                &full.local_transforms[bone]
-            ),
+            near(&compact.local_transforms[bone], &full.local_transforms[bone]),
             "bone {bone}: {:?} at full detail, {:?} at level 1",
             full.local_transforms[bone],
             compact.local_transforms[bone]

@@ -10,16 +10,14 @@
 use std::collections::BTreeSet;
 
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType,
-    BufferInitDescriptor, ComputePass, ComputePipeline, ComputePipelineDescriptor,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, Sampler, SamplerBindingType,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, Buffer, BufferBindingType, BufferInitDescriptor, ComputePass, ComputePipeline,
+    ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, Sampler, SamplerBindingType,
     ShaderModuleDescriptor, Texture, TextureView, TextureViewDescriptor,
 };
 use acacia_gpu::{
-    AddressMode, BufferUsages, GpuDevice, GpuError, GpuFilterMode, MipmapFilterMode,
-    SamplerDescriptor, ShaderStages, StorageTextureAccess, TextureFormat, TextureSampleType,
-    TextureViewDimension,
+    AddressMode, BufferUsages, GpuDevice, GpuError, GpuFilterMode, MipmapFilterMode, SamplerDescriptor, ShaderStages,
+    StorageTextureAccess, TextureFormat, TextureSampleType, TextureViewDimension,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
@@ -76,14 +74,7 @@ impl IblFilter {
         })?;
         let max_mip = (PREFILTER_MIP_COUNT - 1) as f32;
         let prefilter_params = (0..PREFILTER_MIP_COUNT)
-            .map(|mip| {
-                params_buffer(
-                    gpu,
-                    "ibl_prefilter_params",
-                    prefilter_size(mip),
-                    mip as f32 / max_mip,
-                )
-            })
+            .map(|mip| params_buffer(gpu, "ibl_prefilter_params", prefilter_size(mip), mip as f32 / max_mip))
             .collect::<Result<_, _>>()?;
         Ok(Self {
             prefilter: pipeline(gpu, shaders, &layout, "ibl_prefilter_env")?,
@@ -161,12 +152,7 @@ fn prefilter_size(mip: u32) -> u32 {
     (PREFILTER_BASE_SIZE >> mip).max(1)
 }
 
-fn params_buffer(
-    gpu: &GpuDevice,
-    label: &str,
-    face_size: u32,
-    roughness: f32,
-) -> Result<Buffer, GpuError> {
+fn params_buffer(gpu: &GpuDevice, label: &str, face_size: u32, roughness: f32) -> Result<Buffer, GpuError> {
     let params = FilterParams {
         face_size: face_size as f32,
         roughness,

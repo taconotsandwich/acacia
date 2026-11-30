@@ -63,10 +63,7 @@ fn lifecycle_descriptor_registers_paired_logical_keys() {
             let descriptor = registry
                 .descriptor(ScriptTypeId(TYPE_ID.0), CallbackMask::CB_UPDATE)
                 .unwrap();
-            assert_eq!(
-                descriptor.access_mode(),
-                ManagedLifecycleAccessMode::Declared
-            );
+            assert_eq!(descriptor.access_mode(), ManagedLifecycleAccessMode::Declared);
             assert_eq!(descriptor.writes().len(), 1);
             assert_eq!(descriptor.writes()[0].domain(), MANAGED_SCRIPT_STATE_DOMAIN);
             assert_eq!(descriptor.writes()[0].value(), TYPE_ID.0);

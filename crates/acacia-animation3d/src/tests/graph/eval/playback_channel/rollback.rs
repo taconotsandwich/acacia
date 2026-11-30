@@ -2,9 +2,7 @@ use super::*;
 use crate::components::{Animator3D, AnimatorState, PoseOutput};
 use crate::graph::eval::StateTarget;
 use crate::skinning::SkinningData;
-use crate::systems::{
-    AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_with_outputs,
-};
+use crate::systems::{AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_with_outputs};
 use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStatus};
 use acacia_loader::Handle;
 
@@ -97,12 +95,7 @@ impl Controller {
         )
     }
 
-    fn then(
-        &mut self,
-        predecessor: PlaybackHandle,
-        state: u16,
-        options: FollowOnOptions,
-    ) -> PlaybackHandle {
+    fn then(&mut self, predecessor: PlaybackHandle, state: u16, options: FollowOnOptions) -> PlaybackHandle {
         self.animator.then_state(
             predecessor,
             StateTarget {
@@ -132,11 +125,7 @@ impl Controller {
             .map(|_| {
                 let (pose, state) = self.advance();
                 let status = followed.map(|handle| self.animator.playback_status(handle));
-                Update {
-                    pose,
-                    state,
-                    status,
-                }
+                Update { pose, state, status }
             })
             .collect()
     }
@@ -150,10 +139,7 @@ fn a_checkpoint_taken_mid_transition_replays_the_restarted_states() {
     controller.play(B, 1.0);
     controller.advances(4);
     // `b` restarted when the transition began four steps ago.
-    close(
-        read_f32(&controller.animator.graph_instance.state, b_cursor),
-        4.0 * DT,
-    );
+    close(read_f32(&controller.animator.graph_instance.state, b_cursor), 4.0 * DT);
     let checkpoint = controller.checkpoint();
 
     let expected = controller.script();
@@ -179,11 +165,7 @@ impl Update {
 
 /// `b` plays half a second once on a four-step clock, and `c` loops.
 fn following() -> Controller {
-    Controller::new(
-        [4.0, 0.5, 4.0],
-        [LoopMode::Loop, LoopMode::Once, LoopMode::Loop],
-    )
-    .0
+    Controller::new([4.0, 0.5, 4.0], [LoopMode::Loop, LoopMode::Once, LoopMode::Loop]).0
 }
 
 /// Runs `count` updates, leaves for another state, returns to `checkpoint` and
@@ -213,18 +195,12 @@ fn a_checkpoint_with_a_then_still_queued_replays_its_start() {
     let updates = assert_replays(&mut controller, [b, c], &checkpoint, 8);
     close(updates[2].height(), 2.0);
     assert_eq!(updates[2].status[0].result, PlaybackResult::Active);
-    assert_eq!(
-        updates[2].status[1].contribution,
-        PlaybackContribution::None
-    );
+    assert_eq!(updates[2].status[1].contribution, PlaybackContribution::None);
     // `b`'s fourth step ends it, and that same update starts `c`.
     close(updates[3].height(), 3.0);
     assert_eq!(updates[3].status[0].result, PlaybackResult::Completed);
     assert_eq!(updates[3].status[1].result, PlaybackResult::Active);
-    assert_eq!(
-        updates[3].status[1].contribution,
-        PlaybackContribution::Active
-    );
+    assert_eq!(updates[3].status[1].contribution, PlaybackContribution::Active);
 }
 
 #[test]
@@ -234,10 +210,7 @@ fn a_checkpoint_on_the_update_before_a_clip_ends_replays_the_then_it_starts() {
     let c = controller.then(b, C, FollowOnOptions::default());
     controller.advances(3);
     let checkpoint = controller.checkpoint();
-    assert_eq!(
-        controller.animator.playback_status(b).result,
-        PlaybackResult::Active
-    );
+    assert_eq!(controller.animator.playback_status(b).result, PlaybackResult::Active);
 
     let updates = assert_replays(&mut controller, [b, c], &checkpoint, 6);
     assert_eq!(updates[0].status[0].result, PlaybackResult::Completed);
@@ -267,15 +240,9 @@ fn a_checkpoint_inside_an_early_fade_replays_the_rest_of_it() {
 
     let updates = assert_replays(&mut controller, [b, c], &checkpoint, 5);
     assert!(updates[0].height() < 3.0, "still fading");
-    assert_eq!(
-        updates[0].status[0].contribution,
-        PlaybackContribution::Outgoing
-    );
+    assert_eq!(updates[0].status[0].contribution, PlaybackContribution::Outgoing);
     close(updates[2].height(), 3.0);
-    assert_eq!(
-        updates[2].status[0].contribution,
-        PlaybackContribution::None
-    );
+    assert_eq!(updates[2].status[0].contribution, PlaybackContribution::None);
 }
 
 #[test]

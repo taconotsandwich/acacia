@@ -13,9 +13,7 @@ pub const SHADER_GROUPS: &[ShaderGroup] = &[ShaderGroup {
 }];
 
 pub fn register(registry: &mut ShaderRegistry) {
-    registry
-        .registries
-        .push(("acacia-environment", VARIANT_SETS));
+    registry.registries.push(("acacia-environment", VARIANT_SETS));
     registry.groups.extend_from_slice(SHADER_GROUPS);
 }
 
@@ -66,8 +64,7 @@ const PHYSICAL_SKY_INCLUDES: &[(&str, &str)] = &[
     ),
 ];
 
-const CAPTURE_ATMOSPHERE_INCLUDES: &[(&str, &str)] =
-    &[ATMOSPHERE, CONSTANTS, SKY_LUMINANCE, CUBE_FACE];
+const CAPTURE_ATMOSPHERE_INCLUDES: &[(&str, &str)] = &[ATMOSPHERE, CONSTANTS, SKY_LUMINANCE, CUBE_FACE];
 
 const CAPTURE_SH_INCLUDES: &[(&str, &str)] = &[CONSTANTS, CUBE_FACE, SH_L2];
 

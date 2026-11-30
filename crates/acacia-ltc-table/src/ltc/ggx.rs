@@ -40,17 +40,11 @@ impl Ggx {
         let sum = add(v, l);
         let sum_length = length(sum);
         if sum_length <= 1e-12 {
-            return Eval {
-                value: 0.0,
-                pdf: 0.0,
-            };
+            return Eval { value: 0.0, pdf: 0.0 };
         }
         let h = scale(sum, 1.0 / sum_length);
         if h[2] <= 0.0 {
-            return Eval {
-                value: 0.0,
-                pdf: 0.0,
-            };
+            return Eval { value: 0.0, pdf: 0.0 };
         }
         let d = self.distribution(h[2]);
         let pdf = d * h[2] / (4.0 * dot(v, h));
@@ -132,6 +126,5 @@ impl Ggx {
 /// Cell centres of an n x n grid over the unit square, in a fixed order.
 pub(super) fn grid(n: usize) -> impl Iterator<Item = (f64, f64)> {
     let size = n as f64;
-    (0..n)
-        .flat_map(move |i| (0..n).map(move |j| ((i as f64 + 0.5) / size, (j as f64 + 0.5) / size)))
+    (0..n).flat_map(move |i| (0..n).map(move |j| ((i as f64 + 0.5) / size, (j as f64 + 0.5) / size)))
 }

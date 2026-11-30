@@ -26,16 +26,8 @@ fn compare(front: &super::Frame, off: &super::Frame, back: &super::Frame, case: 
     for y in 12..20 {
         for x in 12..20 {
             for r in (8..16).chain(20..34) {
-                assert_eq!(
-                    front.record(x, y, r),
-                    off.record(x, y, r),
-                    "front/off geometry/camera"
-                );
-                assert_eq!(
-                    back.record(x, y, r),
-                    off.record(x, y, r),
-                    "back/off geometry/camera"
-                );
+                assert_eq!(front.record(x, y, r), off.record(x, y, r), "front/off geometry/camera");
+                assert_eq!(back.record(x, y, r), off.record(x, y, r), "back/off geometry/camera");
             }
             let point = vector(back, x, y, 22);
             let normal = vector(back, x, y, 12).normalize();
@@ -43,18 +35,13 @@ fn compare(front: &super::Frame, off: &super::Frame, back: &super::Frame, case: 
             let exit = normal.dot(view).clamp(0.0, 1.0);
             let incident = case.incident(point, State::Back);
             let entry = (-normal.dot(incident)).clamp(0.0, 1.0);
-            assert!(
-                entry > 0.5 && exit > 0.9,
-                "conditioned interface directions"
-            );
-            let mut through =
-                reference::throughput(d, thickness, tint, f64::from(case.profile.ior), entry, exit);
+            assert!(entry > 0.5 && exit > 0.9, "conditioned interface directions");
+            let mut through = reference::throughput(d, thickness, tint, f64::from(case.profile.ior), entry, exit);
             let mut boundary_relative = 0.0;
             if matches!(case.light, Light::Rect | Light::Disc) {
                 let emitter = Emitter::from_case(case);
                 let (coarse, _) = emitter.mean(point, -normal, f64::from(case.profile.ior), 128);
-                let (mean, positive) =
-                    emitter.mean(point, -normal, f64::from(case.profile.ior), 256);
+                let (mean, positive) = emitter.mean(point, -normal, f64::from(case.profile.ior), 256);
                 assert!(positive > 1000 && mean > 0.9 && (mean - coarse).abs() < 1e-4);
                 let centre = reference::interface(entry, f64::from(case.profile.ior));
                 for value in &mut through {
@@ -70,17 +57,11 @@ fn compare(front: &super::Frame, off: &super::Frame, back: &super::Frame, case: 
             };
             let f0 = front.value(x, y, 11).powi(2);
             let kd = 1.0 - (f0 + (1.0 - f0) * (1.0 - cosine).powi(5));
-            assert!(
-                kd > 0.9,
-                "well-conditioned ordinary front-light calibration"
-            );
+            assert!(kd > 0.9, "well-conditioned ordinary front-light calibration");
             for c in 0..3 {
                 let measured = back.value(x, y, 16 + c) - off.value(x, y, 16 + c);
                 let incident = front.value(x, y, 4 + c) - off.value(x, y, 4 + c);
-                assert!(
-                    incident > 0.0,
-                    "positive front incident light for each light kind"
-                );
+                assert!(incident > 0.0, "positive front incident light for each light kind");
                 // The captured front E/PI already contains mask and exposure once,
                 // before albedo. Mirror placement preserves incident attenuation and
                 // finite-emitter form factor; remove only the ordinary Fresnel kd.
@@ -115,10 +96,7 @@ fn compare(front: &super::Frame, off: &super::Frame, back: &super::Frame, case: 
     }
     for c in 0..3 {
         if expected[c] > 0.0 {
-            assert!(
-                expected[c] > 100.0 * budget[c],
-                "positive well-resolved channel"
-            );
+            assert!(expected[c] > 100.0 * budget[c], "positive well-resolved channel");
         } else {
             assert!(observed[c].abs() <= budget[c]);
         }

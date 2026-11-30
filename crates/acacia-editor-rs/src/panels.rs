@@ -169,11 +169,7 @@ pub(super) struct LivePanel {
     code: Code,
 }
 impl LivePanel {
-    fn new(
-        context: EditorContext,
-        target: crate::native::GuiTarget,
-        code: Code,
-    ) -> Result<Rc<Self>, String> {
+    fn new(context: EditorContext, target: crate::native::GuiTarget, code: Code) -> Result<Rc<Self>, String> {
         let panel = Rc::new(Self {
             surface: Surface::new(context, target)?,
             gui: Rc::default(),
@@ -189,17 +185,11 @@ impl LivePanel {
                 })
                 .err(),
             );
-            return Err(std::iter::once(error)
-                .chain(cleanup)
-                .collect::<Vec<_>>()
-                .join("\n"));
+            return Err(std::iter::once(error).chain(cleanup).collect::<Vec<_>>().join("\n"));
         }
         Ok(panel)
     }
-    fn invoke<R>(
-        &self,
-        callback: impl FnOnce(&mut dyn PanelInstance) -> Result<R, String>,
-    ) -> Result<R, String> {
+    fn invoke<R>(&self, callback: impl FnOnce(&mut dyn PanelInstance) -> Result<R, String>) -> Result<R, String> {
         let mut code = self
             .code
             .try_borrow_mut()

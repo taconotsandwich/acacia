@@ -39,15 +39,9 @@ pub(super) fn open(
                 .unwrap_or_default();
             let sample_rate = renderer.sample_rate();
             let channels = layout.channels() as u16;
-            let selected = acacia_audio_io::device_config::config_at_rate(
-                sample_rate,
-                channels,
-                default,
-                &supported,
-            )
-            .ok_or_else(|| {
-                format!("device has no PCM configuration at the {sample_rate} Hz mix rate")
-            })?;
+            let selected =
+                acacia_audio_io::device_config::config_at_rate(sample_rate, channels, default, &supported)
+                    .ok_or_else(|| format!("device has no PCM configuration at the {sample_rate} Hz mix rate"))?;
             renderer
                 .convert_to(&layout, selected.channels(), &memory)
                 .map_err(|error| error.to_string())?;
@@ -76,10 +70,9 @@ pub(super) fn open(
                 backend: acacia_audio_mixer::backend::AudioBackend::from_host(host.id())
                     .map_err(|error| error.to_string())?,
                 device_id: device.id().map(|id| id.to_string()).unwrap_or_default(),
-                device_name: device.description().map_or_else(
-                    |_| device.to_string(),
-                    |description| description.name().to_owned(),
-                ),
+                device_name: device
+                    .description()
+                    .map_or_else(|_| device.to_string(), |description| description.name().to_owned()),
                 sample_rate: selected.sample_rate(),
                 channels: selected.channels(),
             };

@@ -7,11 +7,7 @@ fn callgrind_reads_ir_column_and_accumulates_disjoint_regions() {
         "events: Dr Ir Dw\nsummary: 0 0 0\ntotals: 5 123 7\n",
     )
     .unwrap();
-    fs::write(
-        dir.path().join("callgrind.1.2"),
-        "events: Ir\ntotals: 456\n",
-    )
-    .unwrap();
+    fs::write(dir.path().join("callgrind.1.2"), "events: Ir\ntotals: 456\n").unwrap();
     fs::write(dir.path().join("stdout.txt"), "unrelated").unwrap();
     assert_eq!(instruction_total(dir.path()).unwrap(), 579);
 }
@@ -42,13 +38,7 @@ fn records_keep_units_and_reject_device_changes() {
     assert_eq!(batch.samples.len(), 2);
     assert_eq!(batch.context["adapter"], "one");
     assert!(measurements(br#"{"context":"adapter","value":"two"}"#, &mut batch).is_err());
-    assert!(
-        measurements(
-            br#"{"case":"render","metric":"bytes","value":-1}"#,
-            &mut batch
-        )
-        .is_err()
-    );
+    assert!(measurements(br#"{"case":"render","metric":"bytes","value":-1}"#, &mut batch).is_err());
 }
 
 #[test]
@@ -70,10 +60,9 @@ metric="count"
     .unwrap();
     let mut target = registry.targets["counter"].clone();
     let extra = Metric::from("resident-bytes");
-    target.metrics.insert(
-        extra.clone(),
-        target.metrics[&Metric::from("bytes")].clone(),
-    );
+    target
+        .metrics
+        .insert(extra.clone(), target.metrics[&Metric::from("bytes")].clone());
     assert_eq!(
         counter_metric(
             &target,
@@ -84,12 +73,10 @@ metric="count"
         .unwrap(),
         Metric::from("bytes")
     );
-    target
-        .required_outputs
-        .push(acacia_bench::registry::Output {
-            case: "counter.case.allocated_bytes".into(),
-            metric: extra.resolve(&target.metrics).unwrap(),
-        });
+    target.required_outputs.push(acacia_bench::registry::Output {
+        case: "counter.case.allocated_bytes".into(),
+        metric: extra.resolve(&target.metrics).unwrap(),
+    });
     assert_eq!(
         counter_metric(
             &target,
@@ -133,14 +120,12 @@ metric="count"
     .remove("counter")
     .unwrap();
     let alias = Metric::from("allocation-events");
-    target.metrics.insert(
-        alias.clone(),
-        target.metrics[&Metric::from("count")].clone(),
-    );
-    target.case_metrics.insert(
-        target.cases[0].clone(),
-        alias.resolve(&target.metrics).unwrap(),
-    );
+    target
+        .metrics
+        .insert(alias.clone(), target.metrics[&Metric::from("count")].clone());
+    target
+        .case_metrics
+        .insert(target.cases[0].clone(), alias.resolve(&target.metrics).unwrap());
     assert_eq!(
         counter_metric(
             &target,
@@ -188,10 +173,9 @@ metric="count"
     definition.counter_fields.clear();
     definition.scale = 1000.0;
     target.metrics.insert(alias.clone(), definition);
-    target.case_metrics.insert(
-        "counter.case".into(),
-        alias.resolve(&target.metrics).unwrap(),
-    );
+    target
+        .case_metrics
+        .insert("counter.case".into(), alias.resolve(&target.metrics).unwrap());
     let mut batch = Batch::default();
     counters(
         &target,
@@ -229,11 +213,7 @@ metric="count"
     definition.scale = 1000.0;
     target.metrics.insert(Metric::from("count"), definition);
     let mut batch = Batch::default();
-    measurements(
-        br#"{"case":"workload.case","metric":"count","value":2000}"#,
-        &mut batch,
-    )
-    .unwrap();
+    measurements(br#"{"case":"workload.case","metric":"count","value":2000}"#, &mut batch).unwrap();
     normalize(&target, &mut batch).unwrap();
     assert_eq!(batch.samples[0].values, [2.0]);
 }
@@ -262,14 +242,10 @@ cases=["native.case"]
     )
     .unwrap();
     let arguments = |id: &str| {
-        callgrind(
-            &registry.targets[id],
-            Path::new("raw"),
-            Path::new("program"),
-        )
-        .get_args()
-        .map(|arg| arg.to_string_lossy().into_owned())
-        .collect::<Vec<_>>()
+        callgrind(&registry.targets[id], Path::new("raw"), Path::new("program"))
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
     };
     let managed = arguments("managed");
     let check = managed
@@ -277,9 +253,5 @@ cases=["native.case"]
         .position(|arg| arg == "--smc-check=all")
         .expect("managed callgrind checks file-backed code");
     assert!(check < managed.iter().position(|arg| arg == "program").unwrap());
-    assert!(
-        !arguments("native")
-            .iter()
-            .any(|arg| arg.starts_with("--smc-check"))
-    );
+    assert!(!arguments("native").iter().any(|arg| arg.starts_with("--smc-check")));
 }

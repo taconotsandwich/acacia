@@ -30,11 +30,8 @@ pub struct AudioCommandReplay {
 }
 impl AudioCommandReplay {
     pub fn new(log: AudioCommandCaptureLog, memory: &AudioMemory) -> Result<Self, AudioError> {
-        acacia_audio_capture::AudioCommandReplay::new(
-            log.rehost::<acacia_audio_source_graph::MixerHost>(),
-            memory,
-        )
-        .map(|inner| Self { inner })
+        acacia_audio_capture::AudioCommandReplay::new(log.rehost::<acacia_audio_source_graph::MixerHost>(), memory)
+            .map(|inner| Self { inner })
     }
     pub fn channels(&self) -> u16 {
         self.inner.channels()
@@ -68,15 +65,11 @@ impl AudioCommandReplay {
         &mut self,
         analyzer: u64,
         path: impl AsRef<std::path::Path>,
-    ) -> Result<acacia_audio_mixer::mixer::capture::AudioCaptureStatus, acacia_audio_core::AudioError>
-    {
+    ) -> Result<acacia_audio_mixer::mixer::capture::AudioCaptureStatus, acacia_audio_core::AudioError> {
         self.inner.export_capture(analyzer, path)
     }
 
-    pub fn recording_status(
-        &self,
-        analyzer: u64,
-    ) -> Option<acacia_audio_pcm::recording::AudioRecordingStatus> {
+    pub fn recording_status(&self, analyzer: u64) -> Option<acacia_audio_pcm::recording::AudioRecordingStatus> {
         self.inner.recording_status(analyzer)
     }
 

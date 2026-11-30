@@ -15,12 +15,7 @@ struct ObjectRef<H: Copy> {
 }
 
 impl<H: Copy> ObjectRef<H> {
-    fn new(
-        raw: H,
-        owner: Arc<dyn RhiDevice>,
-        object: fn(H) -> ObjectHandle,
-        destroy_on_drop: bool,
-    ) -> Arc<Self> {
+    fn new(raw: H, owner: Arc<dyn RhiDevice>, object: fn(H) -> ObjectHandle, destroy_on_drop: bool) -> Arc<Self> {
         Arc::new(Self {
             raw,
             owner,
@@ -130,10 +125,7 @@ impl Buffer {
             Bound::Excluded(value) => *value,
             Bound::Unbounded => self.size,
         };
-        assert!(
-            start <= end && end <= self.size,
-            "buffer slice is out of bounds"
-        );
+        assert!(start <= end && end <= self.size, "buffer slice is out of bounds");
         BufferSlice {
             buffer: self,
             offset: start,
@@ -230,17 +222,7 @@ impl Texture {
         format: TextureFormat,
         usage: TextureUsages,
     ) -> Self {
-        Self::from_raw(
-            raw,
-            owner,
-            size,
-            1,
-            1,
-            TextureDimension::D2,
-            format,
-            usage,
-            false,
-        )
+        Self::from_raw(raw, owner, size, 1, 1, TextureDimension::D2, format, usage, false)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -351,11 +333,7 @@ pub struct TextureView {
 }
 
 impl TextureView {
-    fn new(
-        raw: acacia_rhi::TextureViewHandle,
-        owner: Arc<dyn RhiDevice>,
-        texture: Texture,
-    ) -> Self {
+    fn new(raw: acacia_rhi::TextureViewHandle, owner: Arc<dyn RhiDevice>, texture: Texture) -> Self {
         Self {
             inner: ObjectRef::new(raw, owner, ObjectHandle::TextureView, true),
             texture,
@@ -428,9 +406,7 @@ impl BindGroupLayout {
 
 impl std::fmt::Debug for BindGroupLayout {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("BindGroupLayout")
-            .field(&self.inner.raw)
-            .finish()
+        f.debug_tuple("BindGroupLayout").field(&self.inner.raw).finish()
     }
 }
 impl PartialEq for BindGroupLayout {
@@ -478,10 +454,7 @@ impl BindGroup {
 
 impl std::fmt::Debug for BindGroup {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_tuple("BindGroup")
-            .field(&self.inner.raw)
-            .finish()
+        formatter.debug_tuple("BindGroup").field(&self.inner.raw).finish()
     }
 }
 

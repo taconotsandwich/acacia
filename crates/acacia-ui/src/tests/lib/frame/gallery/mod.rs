@@ -20,12 +20,7 @@ fn every_core_authoring_entry_runs_its_behavior_assertion() {
     let mut executed = BTreeSet::new();
     for scenario in claims::SCENARIOS.iter().chain(selectors::SCENARIOS) {
         (scenario.assert)();
-        executed.extend(
-            scenario
-                .entries
-                .iter()
-                .map(|(kind, name)| (*kind, (*name).to_owned())),
-        );
+        executed.extend(scenario.entries.iter().map(|(kind, name)| (*kind, (*name).to_owned())));
     }
     styles::run(&mut executed);
     let missing: Vec<_> = manifest

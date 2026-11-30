@@ -99,10 +99,7 @@ impl Bulb {
                 },
                 self.transform,
             ),
-            Kind::Sun {
-                illuminance,
-                diameter,
-            } => scene.spawn(
+            Kind::Sun { illuminance, diameter } => scene.spawn(
                 DirectionalLight3D {
                     color,
                     intensity: illuminance,
@@ -121,10 +118,7 @@ impl Bulb {
         let facing = (self.transform.rotation * Vec3::Z).as_dvec3();
         let position = self.transform.position.as_dvec3();
         let (intensity, radius) = match self.kind {
-            Kind::Sun {
-                illuminance,
-                diameter,
-            } => {
+            Kind::Sun { illuminance, diameter } => {
                 return Source {
                     direction: -facing,
                     sin: (f64::from(diameter) / 2.0).to_radians().sin(),
@@ -152,9 +146,7 @@ impl Bulb {
         };
         let to_light = position - point;
         let distance = to_light.length();
-        let window = (1.0 - (distance / f64::from(RANGE)).powi(4))
-            .clamp(0.0, 1.0)
-            .powi(2);
+        let window = (1.0 - (distance / f64::from(RANGE)).powi(4)).clamp(0.0, 1.0).powi(2);
         Source {
             direction: to_light / distance,
             sin: (f64::from(radius) / distance).min(1.0),
@@ -186,10 +178,7 @@ fn round() -> [Bulb; 3] {
                 outer: 1.45,
             },
             color: Vec3::new(0.6, 0.8, 1.0),
-            transform: placed(
-                Vec3::new(-0.3, -0.2, 1.0),
-                Quat::from_rotation_y(std::f32::consts::PI),
-            ),
+            transform: placed(Vec3::new(-0.3, -0.2, 1.0), Quat::from_rotation_y(std::f32::consts::PI)),
         },
         Bulb {
             name: "sun",
@@ -240,14 +229,7 @@ fn compare(gpu: &GpuDevice, bulbs: &[Bulb], finishes: &[Finish], allowance: Allo
                 let want = references
                     .entry((width, index, finish.name))
                     .or_insert_with(|| reference(bulb, finish, width, height));
-                tally.check(
-                    (bulb.name, finish.name),
-                    config,
-                    &lit,
-                    &unlit,
-                    want,
-                    allowance,
-                );
+                tally.check((bulb.name, finish.name), config, &lit, &unlit, want, allowance);
             }
         }
     }
@@ -279,12 +261,7 @@ fn point_lights_keep_the_point_highlight() {
         },
         ..sphere
     };
-    compare(
-        &gpu,
-        &[point],
-        &[FINISHES[0], FINISHES[1], POLISHED_METAL],
-        POINT,
-    );
+    compare(&gpu, &[point], &[FINISHES[0], FINISHES[1], POLISHED_METAL], POINT);
 }
 
 /// Align the light's mirror direction with one fully covered pixel. This
@@ -330,13 +307,9 @@ fn very_glossy_point_highlights_match_the_unclipped_reference() {
             let want = reflected(&bulb.source(point), &surface, DVec3::Z, view);
             let got = super::compare::direct(&lit, &unlit, x, y).as_dvec3();
             let relative = ((got - want) / want).abs().max_element();
-            println!(
-                "{config}, roughness {roughness:.6}: peak {got}, reference {want}, relative {relative:.6}"
-            );
+            println!("{config}, roughness {roughness:.6}: peak {got}, reference {want}, relative {relative:.6}");
             if !got.is_finite() || relative > 0.02 {
-                failures.push(format!(
-                    "{config}, roughness {roughness}: {got}, want {want}"
-                ));
+                failures.push(format!("{config}, roughness {roughness}: {got}, want {want}"));
             }
         }
     }
@@ -378,15 +351,16 @@ fn point_highlights_saturate_only_after_camera_pre_exposure() {
                 }
                 let want = exposed.min(DVec3::splat(65504.0));
                 let got = lit.pixel(x, y).as_dvec3();
-                let finite =
-                    (0..lit.height).all(|y| (0..lit.width).all(|x| lit.pixel(x, y).is_finite()));
+                let finite = (0..lit.height).all(|y| (0..lit.width).all(|x| lit.pixel(x, y).is_finite()));
                 let relative = ((got - want) / want).abs().max_element();
                 println!(
                     "{config}, roughness {roughness}, EV {ev100}, pre-exposure {}: HDR {got}, reference {want}, all finite {finite}",
                     lit.pre_exposure
                 );
                 if !finite || !got.is_finite() || relative > 0.02 {
-                    failures.push(format!("{config}, roughness {roughness}, EV {ev100}: {got}, want {want}, finite {finite}"));
+                    failures.push(format!(
+                        "{config}, roughness {roughness}, EV {ev100}: {got}, want {want}, finite {finite}"
+                    ));
                 }
             }
         }
@@ -416,8 +390,7 @@ fn brushed_peak(bulb: &Bulb, roughness: f32, strength: f32, width: u32, height: 
     surface.roughness = f64::from(roughness);
     let point = wall_point(width / 2, height / 2, width, height).as_dvec3();
     let view = (eye().as_dvec3() - point).normalize();
-    reflected(&bulb.source(point), &surface, DVec3::Z, view)
-        / (1.0 - f64::from(strength) * f64::from(strength))
+    reflected(&bulb.source(point), &surface, DVec3::Z, view) / (1.0 - f64::from(strength) * f64::from(strength))
 }
 
 #[test]
@@ -486,15 +459,16 @@ fn anisotropic_highlights_saturate_only_after_camera_pre_exposure() {
                 }
                 let want = exposed.min(DVec3::splat(65504.0));
                 let got = lit.pixel(x, y).as_dvec3();
-                let finite =
-                    (0..lit.height).all(|y| (0..lit.width).all(|x| lit.pixel(x, y).is_finite()));
+                let finite = (0..lit.height).all(|y| (0..lit.width).all(|x| lit.pixel(x, y).is_finite()));
                 let relative = ((got - want) / want).abs().max_element();
                 println!(
                     "{config}, roughness {roughness}, EV {ev100}, pre-exposure {}: HDR {got}, reference {want}, all finite {finite}",
                     lit.pre_exposure
                 );
                 if !finite || !got.is_finite() || relative > 0.02 {
-                    failures.push(format!("{config}, roughness {roughness}, EV {ev100}: {got}, want {want}, finite {finite}"));
+                    failures.push(format!(
+                        "{config}, roughness {roughness}, EV {ev100}: {got}, want {want}, finite {finite}"
+                    ));
                 }
             }
         }

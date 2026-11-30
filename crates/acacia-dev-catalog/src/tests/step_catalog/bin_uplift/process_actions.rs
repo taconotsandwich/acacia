@@ -22,11 +22,7 @@ impl Sink {
 
 fn inspection_steps() -> [CatalogStep; 2] {
     [
-        step(
-            "read",
-            LINUX,
-            &["cargo", "test", "-p", "fixture", "--test", "model"],
-        ),
+        step("read", LINUX, &["cargo", "test", "-p", "fixture", "--test", "model"]),
         step(
             "writer",
             LINUX,
@@ -40,7 +36,10 @@ fn readonly_source_inspection_does_not_execute_nearby_model_data() {
     for library in [
         INSPECTOR.to_owned(),
         INSPECTOR.replace("format!", "std::format!"),
-        INSPECTOR.replace("Sink::prepare(command);", "#[cfg(unix)] Sink::prepare(command); #[cfg(windows)] Sink::prepare(command); let _ = command;"),
+        INSPECTOR.replace(
+            "Sink::prepare(command);",
+            "#[cfg(unix)] Sink::prepare(command); #[cfg(windows)] Sink::prepare(command); let _ = command;",
+        ),
         INSPECTOR.replace("Sink::prepare(command);", "command.creation_flags(4);")
             + "use std::os::windows::process::CommandExt;",
         INSPECTOR.replace("Sink::prepare(command);", "command.creation_flags(4);")
@@ -78,10 +77,7 @@ fn model_data() {
 fn unknown_or_mutated_inspection_commands_keep_real_target_conflicts() {
     let variants = [
         // Extra recipe arguments are not a proven read-only action.
-        INSPECTOR.replace(
-            "\"--dump-format\", \"json\"",
-            "\"--dump-format\", \"json\", \"run\"",
-        ),
+        INSPECTOR.replace("\"--dump-format\", \"json\"", "\"--dump-format\", \"json\", \"run\""),
         // A forwarded mutable command may not be given new arguments.
         INSPECTOR.replace("Sink::prepare(command);", "command.arg(\"run\");"),
         // A helper returning an I/O setter result leaks a mutable alias.
@@ -94,10 +90,7 @@ fn leak(command: &mut Command) -> &mut Command { command.stdin(Stdio::null()) }
         // An opaque expansion need not spell the command identifier.
         INSPECTOR.replace("Sink::prepare(command);", "opaque::replace!();"),
         // The std formatter cannot hide an opaque nested expansion.
-        INSPECTOR.replace(
-            "format!(\"{_result:?}\")",
-            "format!(\"{:?}\", opaque::replace!())",
-        ),
+        INSPECTOR.replace("format!(\"{_result:?}\")", "format!(\"{:?}\", opaque::replace!())"),
         // An imported formatter spelling is not a standard macro proof.
         INSPECTOR.replace(
             "use std::process::{Command, Stdio};",
@@ -105,14 +98,9 @@ fn leak(command: &mut Command) -> &mut Command { command.stdin(Stdio::null()) }
         ),
         // An unresolved consumer can replace or mutate the command.
         INSPECTOR.replace("Sink::prepare(command);", "unknown(command);"),
-        INSPECTOR.replace("Sink::prepare(command);", "command.creation_flags(4);")
-            + "use opaque::CommandExt;",
-        INSPECTOR.replace("Sink::prepare(command);", "command.creation_flags(4);")
-            + "use opaque::CommandExt as _;",
-        INSPECTOR.replace(
-            "Sink::prepare(command);",
-            "#[opaque] command.stdin(Stdio::null());",
-        ),
+        INSPECTOR.replace("Sink::prepare(command);", "command.creation_flags(4);") + "use opaque::CommandExt;",
+        INSPECTOR.replace("Sink::prepare(command);", "command.creation_flags(4);") + "use opaque::CommandExt as _;",
+        INSPECTOR.replace("Sink::prepare(command);", "#[opaque] command.stdin(Stdio::null());"),
         // Replacing it with a target process remains a real read.
         INSPECTOR.replace(
             "Sink::prepare(command);",
@@ -141,10 +129,7 @@ impl Command {
 "#,
         ),
         // Unknown expression attributes cannot establish the program/argv.
-        INSPECTOR.replace(
-            "Command::new(\"just\")",
-            "Command::new(#[unknown] \"just\")",
-        ),
+        INSPECTOR.replace("Command::new(\"just\")", "Command::new(#[unknown] \"just\")"),
         INSPECTOR.replace(".args([", ".args(#[unknown] ["),
         // Unknown dynamic path callbacks do not establish a readonly builder.
         INSPECTOR.replace("root.join(\"justfile\")", "unknown_path()"),
@@ -210,9 +195,7 @@ fn local_standard_imports_are_not_shadowed_by_sibling_or_outer_types() {
         "mod unrelated { pub struct Command; pub struct Path; pub trait CommandExt {} }",
         "struct Command; struct Path; trait CommandExt {}",
     ] {
-        let fixture = scoped_inspection(&format!(
-            "{declarations}\npub mod inspector {{ {INSPECTOR} }}"
-        ));
+        let fixture = scoped_inspection(&format!("{declarations}\npub mod inspector {{ {INSPECTOR} }}"));
         let steps = inspection_steps();
         let actual = fixture.findings(&steps, true);
         assert!(actual.is_empty(), "{declarations}: {actual:?}");
@@ -239,9 +222,7 @@ fn same_scope_declarations_and_unproven_parent_imports_keep_conflicts() {
         "mod std {}",
     ]
     .into_iter()
-    .map(|declaration| {
-        format!("pub mod inspector {{ #[cfg(feature = \"custom\")] {declaration} {INSPECTOR} }}")
-    })
+    .map(|declaration| format!("pub mod inspector {{ #[cfg(feature = \"custom\")] {declaration} {INSPECTOR} }}"))
     .collect::<Vec<_>>();
     // A child cannot inherit its parent's imports as its own API provenance.
     variants.push(format!(
@@ -249,9 +230,7 @@ fn same_scope_declarations_and_unproven_parent_imports_keep_conflicts() {
         INSPECTOR.replace("use std::process::{Command, Stdio};", "")
     ));
     // Existing glob and opaque import boundaries remain conservative too.
-    variants.push(format!(
-        "use unknown::*; pub mod inspector {{ {INSPECTOR} }}"
-    ));
+    variants.push(format!("use unknown::*; pub mod inspector {{ {INSPECTOR} }}"));
     variants.push(format!(
         "pub mod inspector {{ #[opaque] use unknown::Other; {INSPECTOR} }}"
     ));

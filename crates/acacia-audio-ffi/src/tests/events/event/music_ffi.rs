@@ -31,9 +31,7 @@ fn music_app() -> (App, acacia_audio_core::AudioEventId) {
         priority: 128,
         max_instances: 8,
         stealing: StealingMode::Oldest,
-        instrument: Instrument::Single {
-            clip: "tone".into(),
-        },
+        instrument: Instrument::Single { clip: "tone".into() },
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Timeline {
@@ -106,12 +104,7 @@ fn status_of(event: u32, trigger: &[u8]) -> (StatusCode, FfiAudioMusicTriggerSta
     };
     // SAFETY: `trigger` is readable for the length passed beside it.
     let code = unsafe {
-        acacia_audio_music_get_trigger_status(
-            event,
-            trigger.as_ptr(),
-            trigger.len() as i32,
-            Out::from(&mut status),
-        )
+        acacia_audio_music_get_trigger_status(event, trigger.as_ptr(), trigger.len() as i32, Out::from(&mut status))
     };
     (code, status)
 }
@@ -152,13 +145,7 @@ fn a_trigger_status_crosses_the_c_abi() {
                 0
             );
             assert_eq!(
-                acacia_audio_music_get_trigger_error(
-                    event.0 + 1,
-                    b"hit".as_ptr(),
-                    3,
-                    null_mut(),
-                    0
-                ),
+                acacia_audio_music_get_trigger_error(event.0 + 1, b"hit".as_ptr(), 3, null_mut(), 0),
                 -1,
                 "an unknown event has no status to read"
             );

@@ -14,12 +14,7 @@ fn loaded_host_presence_does_not_hide_an_invalid_managed_session() {
 fn native_dispatch_executes_once_then_copies_the_cached_utf8_response() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     static INVOCATIONS: AtomicUsize = AtomicUsize::new(0);
-    unsafe extern "C" fn dispatch(
-        request: *const u8,
-        len: i32,
-        output: *mut u8,
-        capacity: i32,
-    ) -> i32 {
+    unsafe extern "C" fn dispatch(request: *const u8, len: i32, output: *mut u8, capacity: i32) -> i32 {
         let response = "{\"value\":\"測試\"}".as_bytes();
         if !request.is_null() {
             assert!(len > 0);
@@ -38,10 +33,7 @@ fn native_dispatch_executes_once_then_copies_the_cached_utf8_response() {
         }
         response.len() as i32
     }
-    assert_eq!(
-        dispatch_native(dispatch, "request").unwrap(),
-        "{\"value\":\"測試\"}"
-    );
+    assert_eq!(dispatch_native(dispatch, "request").unwrap(), "{\"value\":\"測試\"}");
     assert_eq!(INVOCATIONS.load(Ordering::SeqCst), 1);
 }
 

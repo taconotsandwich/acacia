@@ -36,11 +36,8 @@ fn run() -> Option<BackendRun> {
 /// the one that ships.
 fn run_forcing(forced: BackendId) -> Option<BackendRun> {
     let hardware = backend()?;
-    let registry = BackendRegistry::new(vec![
-        hardware,
-        Arc::new(Av1Backend) as Arc<dyn DecodeBackend>,
-    ])
-    .expect("VideoToolbox ahead of the terminal software backend is a valid registry");
+    let registry = BackendRegistry::new(vec![hardware, Arc::new(Av1Backend) as Arc<dyn DecodeBackend>])
+        .expect("VideoToolbox ahead of the terminal software backend is a valid registry");
     let suite = ConformanceSuite::new(&registry, BACKEND_TOLERANCES);
     let fixtures = committed_fixtures();
     Some(BackendRun {
@@ -109,8 +106,7 @@ fn the_declared_videotoolbox_tolerance_is_the_delta_this_hardware_measured() {
     let measured = run.measured_max_delta().unwrap_or_else(|| {
         panic!(
             "requires the apple-hardware-av1-decoder capability: videotoolbox measured nothing, {}",
-            run.not_run_reason()
-                .unwrap_or("every committed fixture was a refusal")
+            run.not_run_reason().unwrap_or("every committed fixture was a refusal")
         )
     });
     println!("derived tolerance for videotoolbox: {measured}");

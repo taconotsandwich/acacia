@@ -102,16 +102,9 @@ impl EcsIrServerEmission {
     }
 }
 
-pub(super) fn rotate_ready_peers(
-    peers: &[ConnectionId],
-    cursor: Option<ConnectionId>,
-) -> Vec<ConnectionId> {
+pub(super) fn rotate_ready_peers(peers: &[ConnectionId], cursor: Option<ConnectionId>) -> Vec<ConnectionId> {
     let split = cursor.map_or(0, |cursor| peers.partition_point(|peer| peer.0 <= cursor.0));
-    peers[split..]
-        .iter()
-        .chain(&peers[..split])
-        .copied()
-        .collect()
+    peers[split..].iter().chain(&peers[..split]).copied().collect()
 }
 
 pub(super) fn projected_replacement_count(
@@ -132,13 +125,10 @@ pub(super) enum PeerEmissionErrorDisposition {
     Global,
 }
 
-pub(super) fn peer_emission_error_disposition(
-    error: &EcsIrServerError,
-) -> PeerEmissionErrorDisposition {
+pub(super) fn peer_emission_error_disposition(error: &EcsIrServerError) -> PeerEmissionErrorDisposition {
     match error {
         EcsIrServerError::PeerBridge {
-            source:
-                ReplicationBridgeError::PeerQueueCapacity | ReplicationBridgeError::PeerByteCapacity,
+            source: ReplicationBridgeError::PeerQueueCapacity | ReplicationBridgeError::PeerByteCapacity,
             ..
         } => PeerEmissionErrorDisposition::Resumable,
         EcsIrServerError::PeerBridge {
@@ -158,9 +148,7 @@ pub(super) fn peer_emission_error_disposition(
     }
 }
 
-pub(super) fn global_bridge_backpressure(
-    error: &EcsIrServerError,
-) -> Option<ReplicationBridgeError> {
+pub(super) fn global_bridge_backpressure(error: &EcsIrServerError) -> Option<ReplicationBridgeError> {
     match error {
         EcsIrServerError::PeerBridge {
             source: ReplicationBridgeError::QueueCapacity | ReplicationBridgeError::ByteCapacity,

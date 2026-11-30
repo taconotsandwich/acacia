@@ -10,8 +10,7 @@
 use cssparser::{ParseError, Parser};
 
 use crate::property::{
-    CubicBezier, FillMode, IterationCount, PlayState, PlaybackDirection, StepPosition, Steps,
-    TimingFunction,
+    CubicBezier, FillMode, IterationCount, PlayState, PlaybackDirection, StepPosition, Steps, TimingFunction,
 };
 use crate::transition::TransitionTarget;
 
@@ -37,9 +36,7 @@ pub(crate) fn parse_timing_function<'i>(input: &mut Parser<'i>) -> Result<Timing
 
 /// `cubic-bezier(<x1>, <y1>, <x2>, <y2>)`.
 fn parse_cubic_bezier<'i>(input: &mut Parser<'i>) -> Result<CubicBezier, ()> {
-    input
-        .expect_function_matching("cubic-bezier")
-        .map_err(|_| ())?;
+    input.expect_function_matching("cubic-bezier").map_err(|_| ())?;
     input
         .parse_nested_block(|inner| -> Result<_, ParseError<()>> { Ok(read_cubic_bezier(inner)) })
         .unwrap_or(Err(()))
@@ -129,9 +126,7 @@ fn parse_transition_target<'i>(input: &mut Parser<'i>) -> Result<TransitionTarge
 ///
 /// `none` is the empty list: an element that transitions nothing still has the
 /// three other lists, which say how long a movement it never starts would take.
-pub(crate) fn parse_transition_property<'i>(
-    input: &mut Parser<'i>,
-) -> Result<Vec<TransitionTarget>, ()> {
+pub(crate) fn parse_transition_property<'i>(input: &mut Parser<'i>) -> Result<Vec<TransitionTarget>, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(Vec::new());
     }
@@ -153,9 +148,7 @@ pub(crate) fn parse_transition_delay<'i>(input: &mut Parser<'i>) -> Result<Vec<f
 }
 
 /// `<easing-function>#`: how each movement is paced.
-pub(crate) fn parse_transition_timing_function<'i>(
-    input: &mut Parser<'i>,
-) -> Result<Vec<TimingFunction>, ()> {
+pub(crate) fn parse_transition_timing_function<'i>(input: &mut Parser<'i>) -> Result<Vec<TimingFunction>, ()> {
     comma_list(input, parse_timing_function)
 }
 
@@ -179,9 +172,7 @@ pub(crate) struct TransitionShorthand {
 ///
 /// The shorthand resets all four longhands, so every component it leaves out
 /// is written as its own initial value rather than left as it was.
-pub(crate) fn parse_transition_shorthand<'i>(
-    input: &mut Parser<'i>,
-) -> Result<TransitionShorthand, ()> {
+pub(crate) fn parse_transition_shorthand<'i>(input: &mut Parser<'i>) -> Result<TransitionShorthand, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(TransitionShorthand {
             targets: Vec::new(),
@@ -208,9 +199,7 @@ pub(crate) fn parse_transition_shorthand<'i>(
 
 /// One `<single-transition>`: its four components in any order, each written at
 /// most once, with the ones left out at their initial values.
-fn parse_single_transition<'i>(
-    input: &mut Parser<'i>,
-) -> Result<(TransitionTarget, f32, f32, TimingFunction), ()> {
+fn parse_single_transition<'i>(input: &mut Parser<'i>) -> Result<(TransitionTarget, f32, f32, TimingFunction), ()> {
     let mut target = None;
     let mut duration = None;
     let mut delay = None;
@@ -270,9 +259,7 @@ pub(crate) fn parse_animation_name<'i>(input: &mut Parser<'i>) -> Result<Vec<Opt
 /// The CSS-wide keywords are what a declaration says instead of a value, so
 /// they are not names a `@keyframes` rule can be found by.
 fn parse_single_animation_name<'i>(input: &mut Parser<'i>) -> Result<Option<String>, ()> {
-    if let Ok(quoted) =
-        input.try_parse(|input| input.expect_string().map(|s| s.as_ref().to_owned()))
-    {
+    if let Ok(quoted) = input.try_parse(|input| input.expect_string().map(|s| s.as_ref().to_owned())) {
         return Ok(Some(quoted));
     }
     let ident = input.expect_ident().map_err(|_| ())?.as_ref().to_owned();
@@ -304,9 +291,7 @@ pub(crate) fn parse_animation_delay<'i>(input: &mut Parser<'i>) -> Result<Vec<f3
 }
 
 /// `<single-animation-iteration-count>#`: how many runs each animation has.
-pub(crate) fn parse_animation_iteration_count<'i>(
-    input: &mut Parser<'i>,
-) -> Result<Vec<IterationCount>, ()> {
+pub(crate) fn parse_animation_iteration_count<'i>(input: &mut Parser<'i>) -> Result<Vec<IterationCount>, ()> {
     comma_list(input, parse_iteration_count)
 }
 
@@ -315,22 +300,15 @@ pub(crate) fn parse_animation_iteration_count<'i>(
 /// A negative count is not a number of runs, so it is refused rather than
 /// clamped to one the author did not write.
 fn parse_iteration_count<'i>(input: &mut Parser<'i>) -> Result<IterationCount, ()> {
-    if input
-        .try_parse(|i| i.expect_ident_matching("infinite"))
-        .is_ok()
-    {
+    if input.try_parse(|i| i.expect_ident_matching("infinite")).is_ok() {
         return Ok(IterationCount::Infinite);
     }
     let count = input.expect_number().map_err(|_| ())?;
-    (count >= 0.0)
-        .then_some(IterationCount::Finite(count))
-        .ok_or(())
+    (count >= 0.0).then_some(IterationCount::Finite(count)).ok_or(())
 }
 
 /// `<single-animation-direction>#`: which way round each run plays.
-pub(crate) fn parse_animation_direction<'i>(
-    input: &mut Parser<'i>,
-) -> Result<Vec<PlaybackDirection>, ()> {
+pub(crate) fn parse_animation_direction<'i>(input: &mut Parser<'i>) -> Result<Vec<PlaybackDirection>, ()> {
     comma_list(input, parse_playback_direction)
 }
 
@@ -387,9 +365,7 @@ fn parse_play_state<'i>(input: &mut Parser<'i>) -> Result<PlayState, ()> {
 
 /// `<easing-function>#`: the pacing each animation gives a key that states none
 /// of its own.
-pub(crate) fn parse_animation_timing_function<'i>(
-    input: &mut Parser<'i>,
-) -> Result<Vec<TimingFunction>, ()> {
+pub(crate) fn parse_animation_timing_function<'i>(input: &mut Parser<'i>) -> Result<Vec<TimingFunction>, ()> {
     comma_list(input, parse_timing_function)
 }
 
@@ -410,9 +386,7 @@ pub(crate) struct AnimationShorthand {
 ///
 /// The shorthand resets all eight longhands, so a component it leaves out is
 /// written as its own initial value rather than left as it was.
-pub(crate) fn parse_animation_shorthand<'i>(
-    input: &mut Parser<'i>,
-) -> Result<AnimationShorthand, ()> {
+pub(crate) fn parse_animation_shorthand<'i>(input: &mut Parser<'i>) -> Result<AnimationShorthand, ()> {
     let items = comma_list(input, parse_single_animation)?;
     let mut shorthand = AnimationShorthand {
         names: Vec::with_capacity(items.len()),

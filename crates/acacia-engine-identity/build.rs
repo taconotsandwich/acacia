@@ -19,8 +19,7 @@ fn main() {
             // so the dirty flag refreshes only then: an unstaged edit shows
             // after the next index write, such as a commit, add or checkout.
             // No wall-clock value enters the stamp.
-            let manifest_dir =
-                std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
+            let manifest_dir = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
             let root = manifest_dir.parent().unwrap().parent().unwrap();
             for input in capture::rerun_inputs(root).expect("resolve engine identity inputs") {
                 println!("cargo:rerun-if-changed={}", input.display());
@@ -29,14 +28,8 @@ fn main() {
         }
         Err(error) => panic!("invalid {ENGINE_IDENTITY_ENV}: {error}"),
     };
-    println!(
-        "cargo:rustc-env=ACACIA_ENGINE_VERSION={}",
-        identity.version()
-    );
+    println!("cargo:rustc-env=ACACIA_ENGINE_VERSION={}", identity.version());
     println!("cargo:rustc-env=ACACIA_ENGINE_COMMIT={}", identity.commit());
     println!("cargo:rustc-env=ACACIA_ENGINE_DESCRIPTION={identity}");
-    println!(
-        "cargo:rustc-env=ACACIA_ENGINE_DIRTY={}",
-        identity.is_dirty()
-    );
+    println!("cargo:rustc-env=ACACIA_ENGINE_DIRTY={}", identity.is_dirty());
 }

@@ -56,17 +56,10 @@ fn effect_data_has_one_admitted_copy_shared_through_command_reclamation() {
     let original = h.mixer.effect(effect).unwrap().values[3].clone();
     let baseline = memory.usage(None).reserved_bytes;
     let mut bytes = [3; 16];
-    let operations = measure_memory_operations(|| {
-        h.mixer
-            .set_effect_param(effect, 3, bytes.as_slice())
-            .unwrap()
-    });
+    let operations = measure_memory_operations(|| h.mixer.set_effect_param(effect, 3, bytes.as_slice()).unwrap());
     let charged = memory.usage(None).reserved_bytes - baseline;
     assert_eq!(charged, operations.allocated_bytes);
-    assert_eq!(
-        operations.allocations, 2,
-        "one payload and its shared owner"
-    );
+    assert_eq!(operations.allocations, 2, "one payload and its shared owner");
     bytes.fill(0);
     let command = h.receiver.try_recv().unwrap();
     let AudioCommand::SetBusEffectParam { value, .. } = &command else {
@@ -118,12 +111,8 @@ fn prepared_parameter_clones_keep_the_owner_and_reject_before_copying() {
     memory.set_limit(None, 0).unwrap();
     let input = [9; 1024];
     let value = DspValue::from(input.as_slice());
-    let operations = measure_memory_operations(|| {
-        assert!(matches!(
-            value.prepare(&memory),
-            Err(AudioError::MemoryBudget { .. })
-        ))
-    });
+    let operations =
+        measure_memory_operations(|| assert!(matches!(value.prepare(&memory), Err(AudioError::MemoryBudget { .. }))));
     assert_eq!(operations.allocations, 0);
     memory.set_limit(None, u64::MAX).unwrap();
     let mut prepared = None;

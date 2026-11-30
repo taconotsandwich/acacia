@@ -17,10 +17,7 @@ impl InputResource {
             let holder = self.users.iter().find_map(|(user, state)| {
                 devices
                     .iter()
-                    .any(|other| {
-                        other.platform_user == Some(platform_user)
-                            && state.paired_devices.contains(&other.id)
-                    })
+                    .any(|other| other.platform_user == Some(platform_user) && state.paired_devices.contains(&other.id))
                     .then_some(user)
             });
             if let Some(holder) = holder {

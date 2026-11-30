@@ -37,11 +37,7 @@ fn the_locate_command_builds_the_libtest_hosts_for_the_host() {
     let commands = CORECLR_LIBTEST_HOSTS
         .iter()
         .map(|&(package, hosts)| {
-            host_command_arguments(&locate_coreclr_libtest_hosts(
-                Path::new("/workspace"),
-                package,
-                hosts,
-            ))
+            host_command_arguments(&locate_coreclr_libtest_hosts(Path::new("/workspace"), package, hosts))
         })
         .collect::<Vec<_>>();
     assert_eq!(
@@ -92,10 +88,7 @@ fn the_locate_command_builds_the_libtest_hosts_for_the_host() {
 fn the_worker_is_published_beside_every_libtest_host() {
     let directory = tempfile::tempdir().unwrap();
     let source = staged_source(directory.path());
-    let hosts = BTreeSet::from([
-        directory.path().join("deps"),
-        directory.path().join("other"),
-    ]);
+    let hosts = BTreeSet::from([directory.path().join("deps"), directory.path().join("other")]);
 
     publish_worker_siblings(CORECLR_FIXTURE_LABEL, &source, &hosts).unwrap();
 
@@ -117,9 +110,7 @@ fn publication_fails_when_the_worker_cannot_reach_its_sibling() {
         )
         .is_err()
     );
-    assert!(
-        confirm_staged_worker(CORECLR_FIXTURE_LABEL, &directory.path().join("absent")).is_err()
-    );
+    assert!(confirm_staged_worker(CORECLR_FIXTURE_LABEL, &directory.path().join("absent")).is_err());
     let empty = directory.path().join("empty");
     fs::write(&empty, []).unwrap();
     assert!(confirm_staged_worker(CORECLR_FIXTURE_LABEL, &empty).is_err());
@@ -150,7 +141,5 @@ fn build_fixture_command_requires_its_exact_source() {
         ])
         .is_err()
     );
-    assert!(
-        require_staged_source("build-import-fixture", &[IMPORT_FIXTURE_WORKER.to_owned()]).is_ok()
-    );
+    assert!(require_staged_source("build-import-fixture", &[IMPORT_FIXTURE_WORKER.to_owned()]).is_ok());
 }

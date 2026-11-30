@@ -45,17 +45,11 @@ impl SpatializerHost<(), ()> for NoState {
         match *self {}
     }
 
-    fn validate_native_spatializer_name(
-        &self,
-        _: &str,
-    ) -> Result<(), acacia_audio_core::AudioError> {
+    fn validate_native_spatializer_name(&self, _: &str) -> Result<(), acacia_audio_core::AudioError> {
         match *self {}
     }
 
-    fn prepare_native_spatializers(
-        &mut self,
-        _: usize,
-    ) -> Result<Self::Insertion<'_>, acacia_audio_core::AudioError> {
+    fn prepare_native_spatializers(&mut self, _: usize) -> Result<Self::Insertion<'_>, acacia_audio_core::AudioError> {
         match *self {}
     }
 

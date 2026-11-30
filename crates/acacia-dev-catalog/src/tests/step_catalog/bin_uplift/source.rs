@@ -134,8 +134,7 @@ fn folder(file: &Path) -> PathBuf {
 }
 
 fn parse(file: &Path) -> Result<syn::File, String> {
-    let text = std::fs::read_to_string(file)
-        .map_err(|error| format!("read {}: {error}", file.display()))?;
+    let text = std::fs::read_to_string(file).map_err(|error| format!("read {}: {error}", file.display()))?;
     syn::parse_file(&text).map_err(|error| format!("parse {}: {error}", file.display()))
 }
 
@@ -208,13 +207,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                 .or_default()
                 .insert(name.to_string());
         }
-        let item = |name: String,
-                    owners: Vec<String>,
-                    kind,
-                    test,
-                    generics,
-                    receiver,
-                    mut names: Names| {
+        let item = |name: String, owners: Vec<String>, kind, test, generics, receiver, mut names: Names| {
             names.feature_unknown |= at.api_unknown;
             Item {
                 module: at.module.to_vec(),
@@ -257,21 +250,10 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                     // Rust reads a `#[path]` file as a `mod.rs`: its modules
                     // sit beside it.
                     let target = at.paths.join(file);
-                    visit_file(
-                        &target,
-                        &folder(&target),
-                        &path,
-                        at.test_only,
-                        at.api_unknown,
-                        unit,
-                    )?;
+                    visit_file(&target, &folder(&target), &path, at.test_only, at.api_unknown, unit)?;
                 } else {
                     let flat = at.children.join(format!("{name}.rs"));
-                    let target = if flat.is_file() {
-                        flat
-                    } else {
-                        inner.join("mod.rs")
-                    };
+                    let target = if flat.is_file() { flat } else { inner.join("mod.rs") };
                     visit_file(&target, &inner, &path, at.test_only, at.api_unknown, unit)?;
                 }
             }
@@ -318,16 +300,12 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                 });
             }
             SynItem::Fn(function) => {
-                let mut names =
-                    Names::of(|collector| collector.function(&function.sig, &function.block));
+                let mut names = Names::of(|collector| collector.function(&function.sig, &function.block));
                 if at.api_unknown || !function.attrs.is_empty() {
                     names.directories.clear();
                 }
                 if !at.api_unknown && !unknown_api_attributes(&function.attrs) {
-                    names.process = Some(super::names::process_syntax::function(
-                        &function.sig,
-                        &function.block,
-                    ));
+                    names.process = Some(super::names::process_syntax::function(&function.sig, &function.block));
                 }
                 let test = test_attribute(&function.attrs);
                 let signature = spelled(|spelled| spelled.visit_signature(&function.sig));
@@ -406,10 +384,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
             }
             SynItem::Type(alias) => {
                 let target = spelled(|spelled| spelled.visit_type(&alias.ty));
-                unit.types
-                    .entry(alias.ident.to_string())
-                    .or_default()
-                    .extend(target);
+                unit.types.entry(alias.ident.to_string()).or_default().extend(target);
             }
             SynItem::Impl(block) => {
                 let mut owners = type_name(&block.self_ty).into_iter().collect::<Vec<_>>();
@@ -425,20 +400,13 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                             function.sig.receiver().is_some(),
                             spelled(|spelled| spelled.visit_signature(&function.sig)),
                             {
-                                let mut names =
-                                    Names::of(|collector| collector.visit_block(&function.block));
+                                let mut names = Names::of(|collector| collector.visit_block(&function.block));
                                 if !at.api_unknown && !unknown_api_attributes(&function.attrs) {
-                                    names.process = Some(super::names::process_syntax::function(
-                                        &function.sig,
-                                        &function.block,
-                                    ));
+                                    names.process =
+                                        Some(super::names::process_syntax::function(&function.sig, &function.block));
                                 }
-                                if !at.api_unknown
-                                    && block.attrs.is_empty()
-                                    && function.attrs.is_empty()
-                                {
-                                    names.call_arity =
-                                        super::names::call_syntax::arity(&function.sig);
+                                if !at.api_unknown && block.attrs.is_empty() && function.attrs.is_empty() {
+                                    names.call_arity = super::names::call_syntax::arity(&function.sig);
                                 }
                                 names
                             },
@@ -551,13 +519,7 @@ fn return_path(signature: &syn::Signature) -> Option<Vec<String>> {
             .segments
             .iter()
             .all(|part| matches!(part.arguments, syn::PathArguments::None)))
-    .then(|| {
-        ty.path
-            .segments
-            .iter()
-            .map(|part| part.ident.to_string())
-            .collect()
-    })
+    .then(|| ty.path.segments.iter().map(|part| part.ident.to_string()).collect())
 }
 
 fn parameters(generics: &[&syn::Generics]) -> Vec<String> {
@@ -582,16 +544,14 @@ fn type_name(ty: &syn::Type) -> Option<String> {
 }
 
 fn path_attribute(attributes: &[syn::Attribute]) -> Option<String> {
-    attributes
-        .iter()
-        .find_map(|attribute| match &attribute.meta {
-            Meta::NameValue(value) if value.path.is_ident("path") => match &value.value {
-                Expr::Lit(literal) => match &literal.lit {
-                    Lit::Str(path) => Some(path.value()),
-                    _ => None,
-                },
+    attributes.iter().find_map(|attribute| match &attribute.meta {
+        Meta::NameValue(value) if value.path.is_ident("path") => match &value.value {
+            Expr::Lit(literal) => match &literal.lit {
+                Lit::Str(path) => Some(path.value()),
                 _ => None,
             },
             _ => None,
-        })
+        },
+        _ => None,
+    })
 }

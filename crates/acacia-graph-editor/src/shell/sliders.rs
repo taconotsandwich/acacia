@@ -3,9 +3,7 @@ use crate::snapshot::GraphSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UiElementId, UiEventId, UiEventPhase};
 use acacia_ui_controls::value_edit::ValueContext;
-use acacia_ui_script::{
-    UiActionEvent, UiCollectionRow, UiPresentationCommands, UiPresentationSnapshot,
-};
+use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::WindowInputFrames;
 
 use super::editing::{Target, commit_value};
@@ -71,9 +69,7 @@ impl Sliders {
             .as_ref()
             .is_some_and(|graph| active.target.current(graph))
         {
-            active
-                .slider
-                .cancel(&context(active.bound, &active.target.stamp()));
+            active.slider.cancel(&context(active.bound, &active.target.stamp()));
             let updated = state
                 .snapshot
                 .graph_panel()
@@ -102,12 +98,9 @@ impl Sliders {
         }
         active
             .slider
-            .observe(
-                &context(active.bound, &active.target.stamp()),
-                snapshot,
-                frames,
-                |id| items.get(&format!("graph-items/{}/{id}", active.key)),
-            )
+            .observe(&context(active.bound, &active.target.stamp()), snapshot, frames, |id| {
+                items.get(&format!("graph-items/{}/{id}", active.key))
+            })
             .is_some()
     }
 
@@ -139,9 +132,10 @@ impl Sliders {
             }
             let (owner, property) = key.strip_prefix("property:")?.split_once(':')?;
             let projection = crate::graph_surface::project_graph_snapshot(graph).ok()?;
-            let row = projection.properties.iter().find(|row| {
-                row.owner_id() == owner && row.property == property && row.control_kind == "slider"
-            })?;
+            let row = projection
+                .properties
+                .iter()
+                .find(|row| row.owner_id() == owner && row.property == property && row.control_kind == "slider")?;
             self.active = Some(Active {
                 key: key.into(),
                 target: Target {
@@ -156,13 +150,12 @@ impl Sliders {
             });
         }
         let active = self.active.as_mut()?;
-        active.slider.measure(snapshot, |id| {
-            items.get(&format!("graph-items/{}/{id}", active.key))
-        });
-        let effect =
-            active
-                .slider
-                .handle(event, &context(active.bound, &active.target.stamp()), now);
+        active
+            .slider
+            .measure(snapshot, |id| items.get(&format!("graph-items/{}/{id}", active.key)));
+        let effect = active
+            .slider
+            .handle(event, &context(active.bound, &active.target.stamp()), now);
         let Some(value) = effect.and_then(|effect| effect.commit) else {
             return Some(Ok(()));
         };
@@ -177,19 +170,12 @@ impl Sliders {
         Some(result)
     }
 
-    pub fn row(
-        &self,
-        key: &str,
-        property: Option<&GraphPropertyProjection>,
-        row: UiCollectionRow,
-    ) -> UiCollectionRow {
+    pub fn row(&self, key: &str, property: Option<&GraphPropertyProjection>, row: UiCollectionRow) -> UiCollectionRow {
         let active = self.active.as_ref().filter(|active| active.key == key);
         let bound = property.map_or("", |property| property.value.as_str());
         let value = bound.parse().unwrap_or(0.0);
         let value = active.map_or(value, |active| {
-            active
-                .slider
-                .value(&context(active.bound, &active.target.stamp()))
+            active.slider.value(&context(active.bound, &active.target.stamp()))
         });
         let editing = active.is_some_and(|active| active.slider.editing());
         row.number("slider-value", value.into())
@@ -197,9 +183,7 @@ impl Sliders {
             .flag("slider-sliding", !editing)
             .text(
                 "slider-draft",
-                active
-                    .filter(|_| editing)
-                    .map_or(bound, |active| active.slider.draft()),
+                active.filter(|_| editing).map_or(bound, |active| active.slider.draft()),
             )
     }
 
@@ -210,23 +194,14 @@ impl Sliders {
         commands: &mut UiPresentationCommands,
         items: &CollectionElements,
     ) {
-        let element =
-            |id: &str| -> Option<UiElementId> { items.get(&format!("graph-items/{key}/{id}")) };
+        let element = |id: &str| -> Option<UiElementId> { items.get(&format!("graph-items/{key}/{id}")) };
         if let Some(active) = self.active.as_mut().filter(|active| active.key == key) {
-            active.slider.paint(
-                commands,
-                &context(active.bound, &active.target.stamp()),
-                element,
-            );
+            active
+                .slider
+                .paint(commands, &context(active.bound, &active.target.stamp()), element);
         } else {
             let value = property.value.parse().unwrap_or(0.0);
-            acacia_editor_ui::slider::paint_value(
-                commands,
-                ID,
-                value,
-                &context(value, ""),
-                element,
-            );
+            acacia_editor_ui::slider::paint_value(commands, ID, value, &context(value, ""), element);
         }
     }
 }

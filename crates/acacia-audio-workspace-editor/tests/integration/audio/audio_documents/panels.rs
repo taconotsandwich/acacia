@@ -112,8 +112,6 @@ fn an_unsaved_edit_holds_its_document_open() {
     editor.settle_source(EVENT);
     editor.settle_status("Saved");
     editor.open_asset(SNAPSHOT_PATH);
-    editor.settle("the other document opens", |editor| {
-        editor.has("snapshot-bus-volumes")
-    });
+    editor.settle("the other document opens", |editor| editor.has("snapshot-bus-volumes"));
     editor.stop();
 }

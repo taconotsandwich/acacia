@@ -22,8 +22,7 @@ impl CompensationPreparation {
             || !(1..=MAX_PHYSICAL_VOICES).contains(&self.voices)
             || !(1..=MAX_BUSES).contains(&self.buses)
             || !(super::super::topology::MAX_DYNAMIC_SENDS
-                ..=super::super::topology::MAX_DYNAMIC_SENDS
-                    + super::super::topology::MAX_CONFIG_SENDS)
+                ..=super::super::topology::MAX_DYNAMIC_SENDS + super::super::topology::MAX_CONFIG_SENDS)
                 .contains(&self.send_slots)
         {
             return Err(invalid());
@@ -59,16 +58,12 @@ impl CompensationPreparation {
             + acacia_audio_core::memory::arc_storage_bytes::<CompensationMeter>() as u64
     }
 
-    pub fn build(
-        self,
-        memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<Box<LatencyCompensation>, AudioError> {
+    pub fn build(self, memory: &acacia_audio_core::AudioMemory) -> Result<Box<LatencyCompensation>, AudioError> {
         self.validate()?;
         let count = self.line_count();
         let stride = self.frames as usize * self.channels;
         let samples = self.samples().expect("validated preparation");
-        let meter_bytes =
-            acacia_audio_core::memory::arc_storage_bytes::<CompensationMeter>() as u64;
+        let meter_bytes = acacia_audio_core::memory::arc_storage_bytes::<CompensationMeter>() as u64;
         let bytes = self.storage_bytes();
         let mut storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, bytes)?;
         let meter_storage = storage.split(meter_bytes);

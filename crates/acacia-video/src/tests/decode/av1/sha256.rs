@@ -84,10 +84,7 @@ const ROUND_CONSTANTS: [u32; 64] = [
 
 /// Return the lowercase SHA-256 digest of `bytes`.
 pub(super) fn digest_hex(bytes: &[u8]) -> String {
-    digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn digest(bytes: &[u8]) -> [u8; 32] {
@@ -123,12 +120,10 @@ fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
         *word = u32::from_be_bytes(*bytes);
     }
     for index in 16..64 {
-        let sigma0 = schedule[index - 15].rotate_right(7)
-            ^ schedule[index - 15].rotate_right(18)
-            ^ (schedule[index - 15] >> 3);
-        let sigma1 = schedule[index - 2].rotate_right(17)
-            ^ schedule[index - 2].rotate_right(19)
-            ^ (schedule[index - 2] >> 10);
+        let sigma0 =
+            schedule[index - 15].rotate_right(7) ^ schedule[index - 15].rotate_right(18) ^ (schedule[index - 15] >> 3);
+        let sigma1 =
+            schedule[index - 2].rotate_right(17) ^ schedule[index - 2].rotate_right(19) ^ (schedule[index - 2] >> 10);
         schedule[index] = schedule[index - 16]
             .wrapping_add(sigma0)
             .wrapping_add(schedule[index - 7])

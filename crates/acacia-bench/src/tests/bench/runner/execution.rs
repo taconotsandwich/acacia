@@ -50,8 +50,7 @@ fn fresh_run_builds_and_a_failed_build_publishes_a_failed_sample() {
         targets: vec![target],
         ..Default::default()
     };
-    let options =
-        BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
+    let options = BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
     assert!(!run_at(directory.path(), &selection, &options, home).unwrap());
     let key = "external-set";
     let path = home.join("runs").join(format!("{key}.json"));
@@ -77,20 +76,17 @@ fn single_sample_absolute_failure_is_published_and_fails_the_run() {
     let storage_directory = tempfile::tempdir().unwrap();
     let home_path = crate::test_support::namespace(storage_directory.path());
     let home = home_path.as_path();
-    target
-        .bounds
-        .push(super::super::super::registry::MetricBounds {
-            case: "external.work".into(),
-            metric: crate::test_support::metric("count"),
-            minimum: None,
-            maximum: Some(0.0),
-        });
+    target.bounds.push(super::super::super::registry::MetricBounds {
+        case: "external.work".into(),
+        metric: crate::test_support::metric("count"),
+        minimum: None,
+        maximum: Some(0.0),
+    });
     let selection = BenchmarkSelection {
         targets: vec![target],
         ..Default::default()
     };
-    let options =
-        BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
+    let options = BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
     assert!(
         run_at(directory.path(), &selection, &options, home)
             .unwrap_err()
@@ -126,11 +122,7 @@ fn failed_workloads_publish_completed_targets_and_continue_repeats() {
     after.cases = vec![format!("{}.after", target.cases[0])].into();
     after.source = Some("after.py".into());
     after.build = None;
-    after.command = Some(vec![
-        "python3".into(),
-        "{output}/after.py".into(),
-        "run".into(),
-    ]);
+    after.command = Some(vec!["python3".into(), "{output}/after.py".into(), "run".into()]);
     let script = fs::read_to_string(root.path().join("workload.py"))
         .unwrap()
         .replace(&target.cases[0], &after.cases[0]);
@@ -139,8 +131,7 @@ fn failed_workloads_publish_completed_targets_and_continue_repeats() {
         targets: vec![target.clone(), broken.clone(), after.clone()],
         ..Default::default()
     };
-    let options =
-        BenchOptions::parse("run", vec![target.sets[0].clone(), "--repeat=2".into()]).unwrap();
+    let options = BenchOptions::parse("run", vec![target.sets[0].clone(), "--repeat=2".into()]).unwrap();
     assert!(
         run_at(root.path(), &selection, &options, home)
             .unwrap_err()
@@ -156,18 +147,8 @@ fn failed_workloads_publish_completed_targets_and_continue_repeats() {
         assert_eq!(sample.values, [1.0, 1.0]);
         assert!(sample.failed.is_none());
     }
-    let failure = run
-        .samples
-        .iter()
-        .find(|sample| sample.id == broken.cases[0])
-        .unwrap();
-    assert!(
-        failure
-            .failed
-            .as_ref()
-            .unwrap()
-            .contains("deliberate workload failure")
-    );
+    let failure = run.samples.iter().find(|sample| sample.id == broken.cases[0]).unwrap();
+    assert!(failure.failed.as_ref().unwrap().contains("deliberate workload failure"));
     assert!(failure.inconclusive.is_none());
     for repeat in 0..options.repeat {
         assert!(
@@ -195,8 +176,7 @@ fn a_noisy_run_publishes_a_warmup_failure_and_keeps_measuring() {
     let text = fs::read_to_string(&script).unwrap();
     fs::write(&script, format!("{text}\nif sys.argv[1] == 'timed':\n    marker=Path.cwd() / 'failed-warmup'\n    if not marker.exists():\n        marker.write_text('attempted')\n        raise RuntimeError('deliberate warmup failure')\n")).unwrap();
     let case = target.cases[0].clone();
-    let options =
-        BenchOptions::parse("run", vec![target.sets[0].clone(), "--repeat=2".into()]).unwrap();
+    let options = BenchOptions::parse("run", vec![target.sets[0].clone(), "--repeat=2".into()]).unwrap();
     let selection = BenchmarkSelection {
         targets: vec![target],
         ..Default::default()
@@ -208,13 +188,7 @@ fn a_noisy_run_publishes_a_warmup_failure_and_keeps_measuring() {
     );
     let run: Run = storage::read(&home.join("runs").join(format!("{}.json", options.set))).unwrap();
     let sample = run.samples.iter().find(|sample| sample.id == case).unwrap();
-    assert!(
-        sample
-            .failed
-            .as_ref()
-            .unwrap()
-            .contains("deliberate warmup failure")
-    );
+    assert!(sample.failed.as_ref().unwrap().contains("deliberate warmup failure"));
     assert!(sample.inconclusive.is_some());
     assert_eq!(sample.values.len(), options.repeat);
     assert!(sample.values.iter().all(|value| *value > 0.0));
@@ -247,8 +221,7 @@ fn unavailable_targets_do_not_prevent_other_results_from_being_published() {
         )]),
         ..Default::default()
     };
-    let options =
-        BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
+    let options = BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
     assert!(run_at(directory.path(), &selection, &options, home).unwrap());
     let key = "external-set";
     let run: Run = storage::read(&home.join("runs").join(format!("{key}.json"))).unwrap();
@@ -258,12 +231,7 @@ fn unavailable_targets_do_not_prevent_other_results_from_being_published() {
             .any(|sample| sample.id == "external.work" && sample.values == [1.0])
     );
     assert!(run.samples.iter().any(|sample| {
-        sample.id == "mac.work"
-            && sample
-                .inconclusive
-                .as_ref()
-                .unwrap()
-                .contains("UNAVAILABLE macos")
+        sample.id == "mac.work" && sample.inconclusive.as_ref().unwrap().contains("UNAVAILABLE macos")
     }));
 }
 
@@ -291,8 +259,7 @@ fn timed_targets_execute_without_quiet_and_enforce_both_bounds() {
             targets: vec![target],
             ..Default::default()
         };
-        let options =
-            BenchOptions::parse("run", vec!["timed-set".into(), "--repeat=1".into()]).unwrap();
+        let options = BenchOptions::parse("run", vec!["timed-set".into(), "--repeat=1".into()]).unwrap();
         let result = run_at(root.path(), &selection, &options, home);
         if fails {
             assert!(result.unwrap_err().contains("absolute limit"));
@@ -317,8 +284,7 @@ fn reference_uses_its_own_prepared_directory() {
         targets: vec![target],
         ..Default::default()
     };
-    let mut options =
-        BenchOptions::parse("run", vec!["paired".into(), "--repeat=1".into()]).unwrap();
+    let mut options = BenchOptions::parse("run", vec!["paired".into(), "--repeat=1".into()]).unwrap();
     run_at(root.path(), &selection, &options, home).unwrap();
     let key = "paired";
     storage::compare_run(
@@ -352,24 +318,13 @@ fn command_without_build_is_staged_and_mutation_does_not_change_prepared_inputs(
     let options = BenchOptions::parse("run", vec!["no-build".into(), "--repeat=1".into()]).unwrap();
     assert!(!run_at(root.path(), &selection, &options, home).unwrap());
     let run: Run = storage::read(&home.join("runs/no-build.json")).unwrap();
-    let original = fs::read(
-        run.artifact.programs[0]
-            .working_directory
-            .join("workload.py"),
-    )
-    .unwrap();
-    let workspace =
-        super::super::super::runner::workspace::Workspace::new(home, "private").unwrap();
+    let original = fs::read(run.artifact.programs[0].working_directory.join("workload.py")).unwrap();
+    let workspace = super::super::super::runner::workspace::Workspace::new(home, "private").unwrap();
     let programs = workspace.prepare(home, &run.artifact, "candidate").unwrap();
     let script = programs[0].working_directory.join("workload.py");
     fs::write(&script, "mutated working input").unwrap();
     assert_eq!(
-        fs::read(
-            run.artifact.programs[0]
-                .working_directory
-                .join("workload.py")
-        )
-        .unwrap(),
+        fs::read(run.artifact.programs[0].working_directory.join("workload.py")).unwrap(),
         original
     );
     super::super::super::prepare::cache::verify_artifact(home, &run.artifact).unwrap();
@@ -425,18 +380,11 @@ fn executable_permission_changes_refresh_a_preparation_that_could_not_start() {
         targets: vec![target],
         ..Default::default()
     };
-    let options =
-        BenchOptions::parse("run", vec!["permissions".into(), "--repeat=1".into()]).unwrap();
+    let options = BenchOptions::parse("run", vec!["permissions".into(), "--repeat=1".into()]).unwrap();
     assert!(run_at(root.path(), &selection, &options, home).is_err());
     let failed: Run = storage::read(&home.join("runs/permissions.json")).unwrap();
     assert!(failed.samples[0].values.is_empty());
-    assert!(
-        failed.samples[0]
-            .failed
-            .as_ref()
-            .unwrap()
-            .contains("not executable")
-    );
+    assert!(failed.samples[0].failed.as_ref().unwrap().contains("not executable"));
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
     assert!(!run_at(root.path(), &selection, &options, home).unwrap());
     let run: Run = storage::read(&home.join("runs/permissions.json")).unwrap();
@@ -458,8 +406,7 @@ fn paired_reference_keeps_its_saved_bounds_when_candidate_bounds_change() {
         targets: vec![target],
         ..Default::default()
     };
-    let mut options =
-        BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
+    let mut options = BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
     assert!(!run_at(directory.path(), &selection, &options, &home).unwrap());
     let run: Run = storage::read(&home.join("runs/external-set.json")).unwrap();
     storage::compare_run(

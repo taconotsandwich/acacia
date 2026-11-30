@@ -58,13 +58,7 @@ pub(super) fn push_outline(
     let pattern = match style.outline_style {
         OutlineStyle::None => return,
         OutlineStyle::Solid => {
-            out.push(UiRectInstance::border_ring(
-                origin,
-                size,
-                rgba,
-                radii,
-                [thickness; 4],
-            ));
+            out.push(UiRectInstance::border_ring(origin, size, rgba, radii, [thickness; 4]));
             return;
         }
         OutlineStyle::Dotted => Pattern { mark: 1, period: 2 },
@@ -97,13 +91,7 @@ fn push_marks(
         // A ring thicker than the box it rings has no middle to walk, and a
         // pattern would have nothing to break up: it is a filled area either
         // way, so it is drawn as one.
-        out.push(UiRectInstance::border_ring(
-            origin,
-            size,
-            rgba,
-            radii,
-            [thickness; 4],
-        ));
+        out.push(UiRectInstance::border_ring(origin, size, rgba, radii, [thickness; 4]));
         return;
     }
     let segments = contour(
@@ -133,11 +121,7 @@ enum Segment {
     /// A straight edge.
     Line { from: [f32; 2], to: [f32; 2] },
     /// A quarter turn, swept from `start` radians through a right angle.
-    Arc {
-        centre: [f32; 2],
-        radius: f32,
-        start: f32,
-    },
+    Arc { centre: [f32; 2], radius: f32, start: f32 },
 }
 
 impl Segment {
@@ -158,16 +142,9 @@ impl Segment {
                     from[1] + (to[1] - from[1]) * travelled,
                 ]
             }
-            Self::Arc {
-                centre,
-                radius,
-                start,
-            } => {
+            Self::Arc { centre, radius, start } => {
                 let angle = start + distance / radius.max(f32::EPSILON);
-                [
-                    centre[0] + radius * angle.cos(),
-                    centre[1] + radius * angle.sin(),
-                ]
+                [centre[0] + radius * angle.cos(), centre[1] + radius * angle.sin()]
             }
         }
     }

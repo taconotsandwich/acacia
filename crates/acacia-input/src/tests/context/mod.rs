@@ -1,11 +1,6 @@
 use super::*;
 
-fn descriptor(
-    name: &str,
-    priority: i32,
-    map: &str,
-    blocking: InputBlocking,
-) -> InputContextDescriptor {
+fn descriptor(name: &str, priority: i32, map: &str, blocking: InputBlocking) -> InputContextDescriptor {
     InputContextDescriptor {
         name: name.into(),
         priority,
@@ -28,15 +23,11 @@ fn push_single_context_is_returned() {
 #[test]
 fn contexts_resolve_by_descending_priority_then_newest_first() {
     let mut stack = ContextStack::new();
-    let low = stack
-        .push(descriptor("low", 0, "Low", InputBlocking::None))
-        .unwrap();
+    let low = stack.push(descriptor("low", 0, "Low", InputBlocking::None)).unwrap();
     let first = stack
         .push(descriptor("first", 10, "First", InputBlocking::None))
         .unwrap();
-    let mid = stack
-        .push(descriptor("mid", 5, "Mid", InputBlocking::None))
-        .unwrap();
+    let mid = stack.push(descriptor("mid", 5, "Mid", InputBlocking::None)).unwrap();
     let second = stack
         .push(descriptor("second", 10, "Second", InputBlocking::None))
         .unwrap();
@@ -65,9 +56,7 @@ fn pop_removes_only_the_requested_context() {
 #[test]
 fn all_blocks_lower_and_older_equal_priority_contexts() {
     let mut stack = ContextStack::new();
-    let low = stack
-        .push(descriptor("low", 0, "Low", InputBlocking::None))
-        .unwrap();
+    let low = stack.push(descriptor("low", 0, "Low", InputBlocking::None)).unwrap();
     let older = stack
         .push(descriptor("older", 10, "Older", InputBlocking::None))
         .unwrap();
@@ -104,9 +93,7 @@ fn duplicate_maps_are_selected_once_at_the_highest_context() {
     stack
         .push(descriptor("first", 0, "Gameplay", InputBlocking::None))
         .unwrap();
-    stack
-        .push(descriptor("menu", 5, "Menu", InputBlocking::None))
-        .unwrap();
+    stack.push(descriptor("menu", 5, "Menu", InputBlocking::None)).unwrap();
     stack
         .push(descriptor("second", 10, "Gameplay", InputBlocking::None))
         .unwrap();
@@ -142,9 +129,7 @@ fn failed_push_keeps_existing_contexts_and_allows_a_later_push_after_pop() {
 fn an_empty_map_is_a_recoverable_error() {
     let mut stack = ContextStack::new();
     assert_eq!(
-        stack
-            .push(descriptor("empty", 0, "", InputBlocking::None))
-            .unwrap_err(),
+        stack.push(descriptor("empty", 0, "", InputBlocking::None)).unwrap_err(),
         InputContextError::InvalidMap
     );
     assert!(stack.is_empty());

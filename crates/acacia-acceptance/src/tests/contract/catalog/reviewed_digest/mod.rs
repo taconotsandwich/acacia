@@ -4,9 +4,7 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
-use super::super::{
-    ScenarioCatalog, ScenarioInputAuthority, ScenarioReviewStatus, TestAuthorityScenario,
-};
+use super::super::{ScenarioCatalog, ScenarioInputAuthority, ScenarioReviewStatus, TestAuthorityScenario};
 use crate::FeatureCorpusSnapshot;
 
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -34,9 +32,7 @@ impl Repository {
         fs::create_dir_all(source_path.parent().unwrap()).unwrap();
         fs::write(&source_path, scenario.source()).unwrap();
         let root = fs::canonicalize(root).unwrap();
-        let snapshot =
-            FeatureCorpusSnapshot::capture(root.join("crates/acacia-acceptance/tests/features"))
-                .unwrap();
+        let snapshot = FeatureCorpusSnapshot::capture(root.join("crates/acacia-acceptance/tests/features")).unwrap();
         let mut catalog = ScenarioCatalog::from_test_authority(&[(scenario, status)]).unwrap();
         if let Some(input) = input {
             catalog.entries[0].input_authority = input;

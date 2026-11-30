@@ -29,9 +29,7 @@ fn connection_relevancy_prunes_only_the_tracked_connection() {
 
     for conn in [tracked, untracked] {
         let state = acks.ensure(conn);
-        state
-            .baselines
-            .insert((relevant, component), vec![1].into());
+        state.baselines.insert((relevant, component), vec![1].into());
         state.baselines.insert((absent, component), vec![2].into());
         state.insert_pending(relevant, component, 3, vec![3]);
         state.insert_pending(absent, component, 4, vec![4]);
@@ -131,22 +129,13 @@ fn dirty_admission_is_ordered_and_deduplicated() {
     let mut state = ConnectionAckState::new();
 
     state.initialize_membership([first, second, first, third]);
-    assert_eq!(
-        state.dirty_keys().collect::<Vec<_>>(),
-        vec![first, second, third]
-    );
+    assert_eq!(state.dirty_keys().collect::<Vec<_>>(), vec![first, second, third]);
 
-    assert_eq!(
-        state.take_dirty_keys(usize::MAX),
-        vec![first, second, third]
-    );
+    assert_eq!(state.take_dirty_keys(usize::MAX), vec![first, second, third]);
     assert!(state.dirty_keys().next().is_none());
 
     state.requeue_dirty([second, first, second, third]);
-    assert_eq!(
-        state.dirty_keys().collect::<Vec<_>>(),
-        vec![second, first, third]
-    );
+    assert_eq!(state.dirty_keys().collect::<Vec<_>>(), vec![second, first, third]);
 }
 
 #[test]
@@ -156,21 +145,11 @@ fn available_pending_slots_tracks_the_admission_boundary() {
     assert_eq!(state.available_pending_slots(), MAX_PENDING_PER_CONN);
 
     for index in 0..MAX_PENDING_PER_CONN - 1 {
-        state.insert_pending(
-            Entity::new(index as u32, 1),
-            component,
-            1,
-            vec![index as u8],
-        );
+        state.insert_pending(Entity::new(index as u32, 1), component, 1, vec![index as u8]);
     }
     assert_eq!(state.available_pending_slots(), 1);
 
-    state.insert_pending(
-        Entity::new(MAX_PENDING_PER_CONN as u32, 1),
-        component,
-        1,
-        vec![0xff],
-    );
+    state.insert_pending(Entity::new(MAX_PENDING_PER_CONN as u32, 1), component, 1, vec![0xff]);
     assert_eq!(state.available_pending_slots(), 0);
 }
 
@@ -189,17 +168,8 @@ fn replacing_pending_history_preserves_other_keys_and_capacity() {
     assert_eq!(state.pending.len(), 2);
     assert_eq!(state.pending[&(replaced, component)].tick, 3);
     assert_eq!(state.pending[&(replaced, component)].snapshot.as_ref(), [3]);
-    assert_eq!(
-        state.pending[&(retained, component)].snapshot.as_ref(),
-        [20]
-    );
-    assert_eq!(
-        state
-            .latest_pending_bytes((replaced, component))
-            .unwrap()
-            .as_ref(),
-        [3]
-    );
+    assert_eq!(state.pending[&(retained, component)].snapshot.as_ref(), [20]);
+    assert_eq!(state.latest_pending_bytes((replaced, component)).unwrap().as_ref(), [3]);
     assert_eq!(state.pending_snapshot_bytes(), 2);
 }
 
@@ -214,15 +184,9 @@ fn acknowledged_snapshot_stays_dirty_until_current_value_is_compared() {
     state.advance_ack(4);
 
     assert_eq!(state.baselines[&acknowledged].as_ref(), [4]);
-    assert_eq!(
-        state.dirty_keys().collect::<HashSet<_>>(),
-        HashSet::from([unsent])
-    );
+    assert_eq!(state.dirty_keys().collect::<HashSet<_>>(), HashSet::from([unsent]));
     state.clear_dirty(acknowledged);
-    assert_eq!(
-        state.dirty_keys().collect::<HashSet<_>>(),
-        HashSet::from([unsent])
-    );
+    assert_eq!(state.dirty_keys().collect::<HashSet<_>>(), HashSet::from([unsent]));
 }
 
 #[test]
@@ -290,14 +254,7 @@ fn pending_bytes_bound_257_large_snapshots_without_eviction() {
     state.configure_pending_limits(512, MAX_PENDING_BYTES_PER_CONN);
 
     let accepted = (0..257u32)
-        .filter(|index| {
-            state.insert_pending(
-                Entity::new(*index, 1),
-                component,
-                index + 1,
-                snapshot.clone(),
-            )
-        })
+        .filter(|index| state.insert_pending(Entity::new(*index, 1), component, index + 1, snapshot.clone()))
         .count();
     let expected = MAX_PENDING_BYTES_PER_CONN / snapshot.len();
 
@@ -332,9 +289,7 @@ fn cold_start_16384_keys_is_bounded_and_lossless() {
     const BATCH: usize = 256;
     let component = ComponentTypeId(42);
     let mut state = ConnectionAckState::new();
-    state.initialize_membership(
-        (0..KEY_COUNT).map(|index| (Entity::new(index as u32, 1), component)),
-    );
+    state.initialize_membership((0..KEY_COUNT).map(|index| (Entity::new(index as u32, 1), component)));
 
     let mut seen = HashSet::with_capacity(KEY_COUNT);
     let mut batches = 0;
@@ -469,64 +424,26 @@ fn forget_entity_prunes_every_entity_scoped_state() {
 
     state.forget_entity(target);
 
-    assert!(
-        state
-            .baselines
-            .keys()
-            .all(|(entity, _component)| *entity != target)
-    );
-    assert!(
-        state
-            .pending
-            .keys()
-            .all(|(entity, _component)| *entity != target)
-    );
-    assert!(
-        state
-            .hot_dirty
-            .iter()
-            .all(|(entity, _component)| *entity != target)
-    );
-    assert!(
-        state
-            .hot_order
-            .iter()
-            .all(|(entity, _component)| *entity != target)
-    );
-    assert!(
-        state
-            .cold_dirty
-            .iter()
-            .all(|(entity, _component)| *entity != target)
-    );
-    assert!(
-        state
-            .cold_order
-            .iter()
-            .all(|(entity, _component)| *entity != target)
-    );
+    assert!(state.baselines.keys().all(|(entity, _component)| *entity != target));
+    assert!(state.pending.keys().all(|(entity, _component)| *entity != target));
+    assert!(state.hot_dirty.iter().all(|(entity, _component)| *entity != target));
+    assert!(state.hot_order.iter().all(|(entity, _component)| *entity != target));
+    assert!(state.cold_dirty.iter().all(|(entity, _component)| *entity != target));
+    assert!(state.cold_order.iter().all(|(entity, _component)| *entity != target));
     assert!(
         state
             .dirty_during_flight
             .iter()
             .all(|(entity, _component)| *entity != target)
     );
-    assert!(
-        state
-            .oversized
-            .iter()
-            .all(|(entity, _component)| *entity != target)
-    );
+    assert!(state.oversized.iter().all(|(entity, _component)| *entity != target));
 
     assert_eq!(state.baselines.len(), 2);
     assert_eq!(state.baselines[&retained_baseline].as_ref(), [3, 4]);
     assert_eq!(state.baselines[&retained_in_flight].as_ref(), [6]);
     assert_eq!(state.pending.len(), 2);
     assert_eq!(state.pending[&retained_pending].snapshot.as_ref(), [8; 7]);
-    assert_eq!(
-        state.pending[&retained_in_flight].snapshot.as_ref(),
-        [10; 11]
-    );
+    assert_eq!(state.pending[&retained_in_flight].snapshot.as_ref(), [10; 11]);
     assert_eq!(state.pending_snapshot_bytes(), 18);
     assert_eq!(
         state.dirty_keys().collect::<HashSet<_>>(),

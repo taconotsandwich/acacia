@@ -22,9 +22,7 @@ fn native_registry(world: &mut World) -> (NativeScriptRegistry, acacia_ecs::Comp
     native.register_linked(None).unwrap();
     register_script_components(world, &mut native).unwrap();
     let component = native
-        .get(ScriptTypeId::from_name(
-            "acacia_scripting_ffi::SnapshotNative",
-        ))
+        .get(ScriptTypeId::from_name("acacia_scripting_ffi::SnapshotNative"))
         .unwrap()
         .component_type_id()
         .unwrap();
@@ -89,10 +87,7 @@ fn save_mixed_script_stores_and_reload_native_fields() {
     assert!(world.set_instance_enabled_by_id(entity, component, 0, false));
     let mut pending = PendingScriptFields::default();
     for (name, table) in [
-        (
-            "Game.Pending",
-            Table::from_iter([("count".into(), Value::Integer(3))]),
-        ),
+        ("Game.Pending", Table::from_iter([("count".into(), Value::Integer(3))])),
         (
             "acacia_scripting_ffi::SnapshotNative",
             Table::from_iter([
@@ -101,28 +96,16 @@ fn save_mixed_script_stores_and_reload_native_fields() {
             ]),
         ),
     ] {
-        pending.insert_authored_fields(
-            name.into(),
-            acacia_binary::binary_value::encode_table(&table).unwrap(),
-        );
+        pending.insert_authored_fields(name.into(), acacia_binary::binary_value::encode_table(&table).unwrap());
     }
     PendingScriptFields::register(&mut world);
     world.add_component(entity, pending);
-    let saved = save_node(
-        &world,
-        &registry,
-        Uuid::new_v4(),
-        "Mixed scripts",
-        &[entity],
-    )
-    .unwrap();
+    let saved = save_node(&world, &registry, Uuid::new_v4(), "Mixed scripts", &[entity]).unwrap();
     let scripts = &saved.nodes[0].scripts;
     assert_eq!(scripts.len(), 3);
     assert_eq!(scripts["Game.Managed"]["count"].as_integer(), Some(7));
     assert_eq!(scripts["Game.Pending"]["count"].as_integer(), Some(3));
-    let native = scripts["acacia_scripting_ffi::SnapshotNative"]
-        .as_table()
-        .unwrap();
+    let native = scripts["acacia_scripting_ffi::SnapshotNative"].as_table().unwrap();
     assert_eq!(native["count"].as_integer(), Some(42));
     assert_eq!(native["label"].as_str(), Some("running"));
     assert_eq!(
@@ -138,9 +121,7 @@ fn save_mixed_script_stores_and_reload_native_fields() {
     let entity = loaded.lookup_by_id(id).unwrap();
     let (native_registry, component) = native_registry(&mut loaded);
     let entry = native_registry
-        .get(ScriptTypeId::from_name(
-            "acacia_scripting_ffi::SnapshotNative",
-        ))
+        .get(ScriptTypeId::from_name("acacia_scripting_ffi::SnapshotNative"))
         .unwrap();
     let value = {
         let pending = loaded.get_component::<PendingScriptFields>(entity).unwrap();
@@ -152,18 +133,9 @@ fn save_mixed_script_stores_and_reload_native_fields() {
         )
         .unwrap()
     };
-    loaded
-        .add_boxed_component_by_id(entity, component, value)
-        .unwrap();
+    loaded.add_boxed_component_by_id(entity, component, value).unwrap();
     assert!(loaded.set_instance_enabled_by_id(entity, component, 0, false));
-    let resaved = save_node(
-        &loaded,
-        &registry,
-        saved.header.id,
-        "Mixed scripts",
-        &[entity],
-    )
-    .unwrap();
+    let resaved = save_node(&loaded, &registry, saved.header.id, "Mixed scripts", &[entity]).unwrap();
     assert_eq!(resaved.nodes[0].scripts, saved.nodes[0].scripts);
 }
 
@@ -200,10 +172,8 @@ fn save_rejects_native_capture_errors_and_duplicate_fields() {
             &[entity],
         )
         .unwrap_err();
-        assert!(
-            matches!(error, NodeError::ScriptStorage { script, message, .. }
-            if script == "acacia_scripting_ffi::SnapshotNative" && message.contains(if duplicate { "duplicate" } else { "capture fault" }))
-        );
+        assert!(matches!(error, NodeError::ScriptStorage { script, message, .. }
+            if script == "acacia_scripting_ffi::SnapshotNative" && message.contains(if duplicate { "duplicate" } else { "capture fault" })));
     }
 }
 
@@ -221,9 +191,7 @@ fn save_keeps_only_the_current_key_of_a_renamed_native_field() {
     world.assign_id(entity);
     let (native, _) = native_registry(&mut world);
     let component = native
-        .get(ScriptTypeId::from_name(
-            "acacia_scripting_ffi::RenamedNative",
-        ))
+        .get(ScriptTypeId::from_name("acacia_scripting_ffi::RenamedNative"))
         .unwrap()
         .component_type_id()
         .unwrap();

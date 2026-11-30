@@ -6,9 +6,7 @@ use acacia_script_fields::field_map::FieldMapResource;
 #[cfg(feature = "script-replication")]
 use {
     acacia_script_fields::{GCHandle, ScriptReferenceTable},
-    acacia_scripting_core::{
-        CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId,
-    },
+    acacia_scripting_core::{CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId},
 };
 
 use super::*;
@@ -58,17 +56,15 @@ fn component_replication_registry() -> ReplicationRegistry {
         encode_full: Arc::new(|_, _, _| false),
         encode_delta: Arc::new(|_, _, _| None),
         prepare_full: Arc::new(|_| {
-            let apply: crate::replication::registry::PreparedComponentApply =
-                Box::new(|world, entity| {
-                    world.add_component(entity, ComponentReplica(77));
-                });
+            let apply: crate::replication::registry::PreparedComponentApply = Box::new(|world, entity| {
+                world.add_component(entity, ComponentReplica(77));
+            });
             Ok(apply)
         }),
         prepare_delta: Arc::new(|_, _, _| {
-            let apply: crate::replication::registry::PreparedComponentApply =
-                Box::new(|world, entity| {
-                    world.add_component(entity, ComponentReplica(77));
-                });
+            let apply: crate::replication::registry::PreparedComponentApply = Box::new(|world, entity| {
+                world.add_component(entity, ComponentReplica(77));
+            });
             Ok(apply)
         }),
     });
@@ -105,9 +101,7 @@ fn validation_rejects_duplicate_spawn_identity() {
 fn validation_rejects_unknown_network_and_component_identities() {
     let known_type = ReplicatedTypeId(10);
     let mut registry = ReplicationRegistry::new();
-    registry.insert(replication_record(known_type, ComponentTypeId(10), |_| {
-        Ok(())
-    }));
+    registry.insert(replication_record(known_type, ComponentTypeId(10), |_| Ok(())));
     let mut world = empty_world(registry);
     let peer = ConnectionId(2);
     let mapped_id = network_id(1);
@@ -160,12 +154,7 @@ fn validation_rejects_unknown_network_and_component_identities() {
     let reserved_entity = world.spawn();
     world
         .resource_mut::<NetworkEntityMappings>()
-        .reserve(
-            peer,
-            reserved_id,
-            reserved_entity,
-            InboundEntityDomain::Components,
-        )
+        .reserve(peer, reserved_id, reserved_entity, InboundEntityDomain::Components)
         .unwrap();
     let missing_spawn = ReplicationMessage {
         tick: 1,
@@ -192,9 +181,7 @@ fn validation_dry_runs_every_payload_before_structural_apply() {
     let first_type = ReplicatedTypeId(20);
     let second_type = ReplicatedTypeId(21);
     let mut registry = ReplicationRegistry::new();
-    registry.insert(replication_record(first_type, ComponentTypeId(20), |_| {
-        Ok(())
-    }));
+    registry.insert(replication_record(first_type, ComponentTypeId(20), |_| Ok(())));
     registry.insert(replication_record(second_type, ComponentTypeId(21), |_| {
         Err("invalid payload".to_owned())
     }));
@@ -223,12 +210,7 @@ fn validation_dry_runs_every_payload_before_structural_apply() {
     };
 
     assert!(prepare_message(&world, peer, &message).is_err());
-    assert!(
-        world
-            .resource::<NetworkEntityMappings>()
-            .resolve(peer, id)
-            .is_none()
-    );
+    assert!(world.resource::<NetworkEntityMappings>().resolve(peer, id).is_none());
     assert_eq!(world.resource::<NetworkEntityMappings>().len(), 0);
 }
 
@@ -345,22 +327,12 @@ fn component_domain_release_preserves_ecs_ir_state_until_final_lease() {
     apply_message(&mut world, peer, &removal, prepared).unwrap();
     assert!(world.is_alive(entity));
     assert!(world.get_component::<ComponentReplica>(entity).is_none());
-    assert!(
-        world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, script_type_id)
-    );
-    assert!(
-        world
-            .get_component::<ScriptReferenceTable>(entity)
-            .is_some()
-    );
+    assert!(world.resource::<ManagedScriptStore>().contains(entity, script_type_id));
+    assert!(world.get_component::<ScriptReferenceTable>(entity).is_some());
     assert_eq!(
-        world.resource::<NetworkEntityMappings>().inbound_state(
-            peer,
-            network_id,
-            InboundEntityDomain::Components
-        ),
+        world
+            .resource::<NetworkEntityMappings>()
+            .inbound_state(peer, network_id, InboundEntityDomain::Components),
         Ok(Some(InboundEntityLeaseState::Active))
     );
 
@@ -375,16 +347,8 @@ fn component_domain_release_preserves_ecs_ir_state_until_final_lease() {
     apply_message(&mut world, peer, &despawn, prepared).unwrap();
     assert!(world.is_alive(entity));
     assert!(world.get_component::<ComponentReplica>(entity).is_none());
-    assert!(
-        world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, script_type_id)
-    );
-    assert!(
-        world
-            .get_component::<ScriptReferenceTable>(entity)
-            .is_some()
-    );
+    assert!(world.resource::<ManagedScriptStore>().contains(entity, script_type_id));
+    assert!(world.get_component::<ScriptReferenceTable>(entity).is_some());
     let mappings = world.resource::<NetworkEntityMappings>();
     assert_eq!(
         mappings.inbound_state(peer, network_id, InboundEntityDomain::Components),

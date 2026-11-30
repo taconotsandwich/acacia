@@ -32,9 +32,8 @@ impl SpatialVoiceState {
         rate: u32,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
-        let renderers = acacia_audio_spatial::spatial::renderers::prepare_renderers(|| {
-            hrtf::build(kind, rate, memory)
-        })?;
+        let renderers =
+            acacia_audio_spatial::spatial::renderers::prepare_renderers(|| hrtf::build(kind, rate, memory))?;
         Ok(Self {
             voice: None,
             kind,
@@ -76,20 +75,15 @@ impl SpatialVoiceState {
         for (index, listener, weight) in mix.iter() {
             selected |= 1 << index;
             let state = &mut self.listeners[index];
-            let renderer = custom
-                .as_deref_mut()
-                .map(|custom| custom.renderer_mut(index));
+            let renderer = custom.as_deref_mut().map(|custom| custom.renderer_mut(index));
             state.configure(spatial, &listener.state, rate, renderer);
             if state.path_enabled && occlusion[index].is_none() {
                 state.path_filter.reset();
             }
             state.path_enabled = occlusion[index].is_some();
-            state
-                .path_filter
-                .configure(occlusion[index].unwrap_or_default(), rate);
-            gains[index] = weight
-                * listener.volume
-                * acacia_audio_spatial::spatial::listeners::listener_gain(listener, spatial);
+            state.path_filter.configure(occlusion[index].unwrap_or_default(), rate);
+            gains[index] =
+                weight * listener.volume * acacia_audio_spatial::spatial::listeners::listener_gain(listener, spatial);
         }
         self.retain(selected, custom);
         gains
@@ -110,11 +104,7 @@ impl SpatialVoiceState {
         }
     }
 
-    pub fn tail_frames(
-        &self,
-        mix: &ListenerMix<'_>,
-        custom: Option<&PreparedSpatializers>,
-    ) -> usize {
+    pub fn tail_frames(&self, mix: &ListenerMix<'_>, custom: Option<&PreparedSpatializers>) -> usize {
         mix.iter()
             .map(|(index, _, _)| {
                 custom.map_or_else(
@@ -152,8 +142,7 @@ impl SpatialListenerState {
         rate: u32,
         renderer: Option<&mut dyn HrtfSpatializer>,
     ) {
-        let direction =
-            (spatial.position.as_dvec3() - listener.position.as_dvec3()).normalize_or_zero();
+        let direction = (spatial.position.as_dvec3() - listener.position.as_dvec3()).normalize_or_zero();
         let forward = listener.forward.as_dvec3().normalize_or_zero();
         let right = forward.cross(listener.up.as_dvec3()).normalize_or_zero();
         let up = right.cross(forward).normalize_or_zero();

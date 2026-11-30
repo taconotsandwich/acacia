@@ -115,10 +115,7 @@ fn navmesh_generation_bumps_on_load() {
     assert!(g1 > 0, "load should bump generation");
 
     nav.load_navmesh(0, NavMesh3D::new(0));
-    assert!(
-        nav.navmesh_generation(0) > g1,
-        "second load should bump again"
-    );
+    assert!(nav.navmesh_generation(0) > g1, "second load should bump again");
 }
 
 #[test]
@@ -135,17 +132,11 @@ fn navmesh_generation_bumps_on_recarve_and_clear() {
     ];
     nav.recarve(0, &[ObstacleVolume::unbounded(footprint)]);
     let g_after_recarve = nav.navmesh_generation(0);
-    assert!(
-        g_after_recarve > g_initial,
-        "recarve should bump generation"
-    );
+    assert!(g_after_recarve > g_initial, "recarve should bump generation");
 
     nav.clear_carved(0);
     let g_after_clear = nav.navmesh_generation(0);
-    assert!(
-        g_after_clear > g_after_recarve,
-        "clear_carved should bump generation"
-    );
+    assert!(g_after_clear > g_after_recarve, "clear_carved should bump generation");
 }
 
 #[test]
@@ -163,11 +154,7 @@ fn agent_path_auto_invalidates_when_navmesh_recarved() {
 
     // Tick a few frames so the agent computes a path and starts moving.
     tick(&mut app, 30);
-    let pos_at_start = app
-        .world
-        .get_component::<LocalTransform3D>(entity)
-        .unwrap()
-        .position;
+    let pos_at_start = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
     assert!(pos_at_start.x > 1.5, "agent should have moved off start");
     {
         let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
@@ -213,17 +200,12 @@ fn agent_path_auto_invalidates_when_navmesh_recarved() {
     // Continue driving the agent. It should still reach the goal without
     // crossing the carved hole.
     tick(&mut app, 600);
-    let final_pos = app
-        .world
-        .get_component::<LocalTransform3D>(entity)
-        .unwrap()
-        .position;
+    let final_pos = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
     let goal_dist = ((final_pos.x - 15.0).powi(2) + (final_pos.z - 1.0).powi(2)).sqrt();
     // Either the agent reaches the goal (full carve respected) or stops
     // (path blocked entirely). The critical check: agent never sits in the
     // carved zone (8-12, 0-3) at the end of the run.
-    let in_carve =
-        final_pos.x >= 7.5 && final_pos.x <= 12.5 && final_pos.z >= -0.5 && final_pos.z <= 3.5;
+    let in_carve = final_pos.x >= 7.5 && final_pos.x <= 12.5 && final_pos.z >= -0.5 && final_pos.z <= 3.5;
     assert!(
         !in_carve,
         "agent should not end inside the carved zone; pos = {final_pos:?}",

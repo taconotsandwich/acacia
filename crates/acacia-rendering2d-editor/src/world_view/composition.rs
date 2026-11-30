@@ -9,12 +9,10 @@ use acacia_ecs::{Resource, World};
 use acacia_editor_host::world_view::extensions::{WorldViewExtension, WorldViewExtensionProvider};
 use acacia_project::manifest::ProjectManifest;
 use acacia_render::config::{
-    PipelineConfig, RenderFeatureConstructorRegistry, is_2d_renderer_config,
-    merge_pipeline_config_into,
+    PipelineConfig, RenderFeatureConstructorRegistry, is_2d_renderer_config, merge_pipeline_config_into,
 };
 use acacia_render::{
-    CameraRenderers, CameraSourceKind, ImmediateOverlayFeature, InterleavedCameraJobs,
-    RenderPipeline,
+    CameraRenderers, CameraSourceKind, ImmediateOverlayFeature, InterleavedCameraJobs, RenderPipeline,
 };
 use acacia_render2d::{SPRITES_FEATURE_ID, SpritesFeature};
 
@@ -26,9 +24,7 @@ enum ProjectComposition {
 }
 
 fn project_composition(root: &Path) -> ProjectComposition {
-    let Ok(packages) =
-        ProjectManifest::load(root).and_then(|manifest| manifest.resolve_engine_packages())
-    else {
+    let Ok(packages) = ProjectManifest::load(root).and_then(|manifest| manifest.resolve_engine_packages()) else {
         return ProjectComposition::Overlay;
     };
     if !packages.contains("acacia-rendering2d") || packages.contains("acacia-rendering3d") {
@@ -54,10 +50,7 @@ fn configure_project_composition(app: &mut App, root: &Path) {
     }
     let features = app.world.resource::<RenderPipeline>().feature_info();
     app.add_plugin(acacia_render2d::InterleavedCamera2DPlugin);
-    let jobs = app
-        .world
-        .remove_resource::<InterleavedCameraJobs>()
-        .unwrap();
+    let jobs = app.world.remove_resource::<InterleavedCameraJobs>().unwrap();
     let pipeline = app
         .world
         .resource_mut::<CameraRenderers>()
@@ -87,10 +80,7 @@ pub(super) fn select_project_composition(world: &mut World, enabled: bool) -> bo
 
 /// The pipeline a 2D-only project's 2D cameras draw with under `config`, when
 /// they draw directly.
-pub(super) fn prepare_scene_renderer(
-    world: &World,
-    config: &PipelineConfig,
-) -> Result<Option<RenderPipeline>, String> {
+pub(super) fn prepare_scene_renderer(world: &World, config: &PipelineConfig) -> Result<Option<RenderPipeline>, String> {
     if !is_2d_renderer_config(config) || world.get_resource::<DirectCameraJobs>().is_none() {
         return Ok(None);
     }
@@ -124,11 +114,7 @@ fn place_camera2d_layer(pipeline: &mut RenderPipeline, project_root: &Path) {
         .map(|feature| feature.enabled)
         .unwrap();
     pipeline.remove_feature(SPRITES_FEATURE_ID);
-    let tonemap = if layer < tonemap {
-        tonemap - 1
-    } else {
-        tonemap
-    };
+    let tonemap = if layer < tonemap { tonemap - 1 } else { tonemap };
     let (index, target) = if tone_mapped {
         (tonemap, "hdr")
     } else {

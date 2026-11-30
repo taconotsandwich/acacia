@@ -1,6 +1,6 @@
 use acacia_script_fields::field_map::{
-    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_ASSET_REF,
-    FieldBlobEntry, FieldEntry, FieldMapResource, seal_script_layout_fingerprint,
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_ASSET_REF, FieldBlobEntry,
+    FieldEntry, FieldMapResource, seal_script_layout_fingerprint,
 };
 
 const SCRIPT_NAME: &str = "Game.Jukebox";
@@ -66,12 +66,7 @@ Songs = [{{ Sound = "{CLIP}" }}]
     ))
     .expect("a scene storing former script keys parses");
 
-    let references = crate::scene_assets::collect(
-        &world,
-        &scene,
-        &acacia_node::NodeComponentRegistry::default(),
-        &[],
-    );
+    let references = crate::scene_assets::collect(&world, &scene, &acacia_node::NodeComponentRegistry::default(), &[]);
 
     assert_eq!(references, [MUSIC, CLIP]);
 }

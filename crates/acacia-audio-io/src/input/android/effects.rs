@@ -3,10 +3,8 @@ use jni::objects::{JObject, JValue};
 
 use super::java::{Resource, call};
 use acacia_audio_mixer::{
-    input::processing::AudioInputProcessingCapabilities,
-    input::processing::AudioInputProcessingMode as Mode,
-    input::processing::AudioInputProcessingOptions as Options,
-    input::processing::AudioInputProcessingState as State,
+    input::processing::AudioInputProcessingCapabilities, input::processing::AudioInputProcessingMode as Mode,
+    input::processing::AudioInputProcessingOptions as Options, input::processing::AudioInputProcessingState as State,
     input::processing::AudioInputProcessingStatus as Status,
 };
 
@@ -25,21 +23,12 @@ impl Kind {
             Self::Gain => jni::jni_str!("android/media/audiofx/AutomaticGainControl"),
         };
         call(env, |env| {
-            env.call_static_method(
-                class,
-                jni::jni_str!("isAvailable"),
-                jni::jni_sig!("()Z"),
-                &[],
-            )?
-            .z()
+            env.call_static_method(class, jni::jni_str!("isAvailable"), jni::jni_sig!("()Z"), &[])?
+                .z()
         })
     }
 
-    fn create<'local>(
-        self,
-        env: &mut Env<'local>,
-        session: i32,
-    ) -> Result<JObject<'local>, String> {
+    fn create<'local>(self, env: &mut Env<'local>, session: i32) -> Result<JObject<'local>, String> {
         call(env, |env| {
             match self {
                 Self::Echo => env.call_static_method(
@@ -130,13 +119,12 @@ impl Effects {
                     })
                     .ok()
                 })
-                .map_or(State::Unknown, |enabled| {
-                    if enabled {
-                        State::Enabled
-                    } else {
-                        State::Disabled
-                    }
-                })
+                .map_or(
+                    State::Unknown,
+                    |enabled| {
+                        if enabled { State::Enabled } else { State::Disabled }
+                    },
+                )
         });
         Status {
             echo_cancellation: states[0],

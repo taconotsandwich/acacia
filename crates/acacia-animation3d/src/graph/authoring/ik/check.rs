@@ -34,17 +34,10 @@ impl Issues {
 
 /// Everything wrong with `node` in `document`. `skeleton` is the graph's loaded
 /// skeleton, without which only the rules that need no bones are checked.
-pub fn ik_issues(
-    document: &GraphDocument,
-    node: &GraphNode,
-    skeleton: Option<&Skeleton>,
-) -> Vec<IkIssue> {
+pub fn ik_issues(document: &GraphDocument, node: &GraphNode, skeleton: Option<&Skeleton>) -> Vec<IkIssue> {
     let mut issues = Issues { list: Vec::new() };
     if ik_skeleton(document).is_none() {
-        issues.push(
-            Keys::PROPERTY_SKELETON,
-            "Choose the skeleton in this graph's settings.",
-        );
+        issues.push(Keys::PROPERTY_SKELETON, "Choose the skeleton in this graph's settings.");
     }
     let rows = ik_rows(node);
     for row in &rows {
@@ -63,19 +56,12 @@ pub fn ik_issues(
     issues.list
 }
 
-fn check_row(
-    issues: &mut Issues,
-    document: &GraphDocument,
-    skeleton: Option<&Skeleton>,
-    row: &IkRow,
-) {
+fn check_row(issues: &mut Issues, document: &GraphDocument, skeleton: Option<&Skeleton>, row: &IkRow) {
     match row.kind {
         IkRowKind::Bone => match row.value.parse::<usize>() {
             Err(_) => issues.push(&row.path, format!("{} needs a bone.", row.title)),
             Ok(bone) => {
-                if let Some(skeleton) =
-                    skeleton.filter(|skeleton| bone >= skeleton.bone_names.len())
-                {
+                if let Some(skeleton) = skeleton.filter(|skeleton| bone >= skeleton.bone_names.len()) {
                     issues.push(
                         &row.path,
                         format!(
@@ -87,10 +73,7 @@ fn check_row(
                 }
             }
         },
-        IkRowKind::Variable {
-            data_type,
-            required,
-        } => {
+        IkRowKind::Variable { data_type, required } => {
             if row.value.is_empty() {
                 if required {
                     issues.push(&row.path, format!("{} needs a variable.", row.title));
@@ -180,11 +163,7 @@ impl Form<'_> {
         let prefix = format!("{path}/");
         self.rows
             .iter()
-            .filter(|row| {
-                row.path
-                    .strip_prefix(&prefix)
-                    .is_some_and(|rest| !rest.contains('/'))
-            })
+            .filter(|row| row.path.strip_prefix(&prefix).is_some_and(|rest| !rest.contains('/')))
             .collect()
     }
 
@@ -220,13 +199,7 @@ fn is_below(skeleton: &Skeleton, bone: usize, ancestor: usize) -> bool {
 
 /// Every solver keeps a chain's lengths by rotating each bone about its parent,
 /// which only holds for bones ordered down one branch of the skeleton.
-fn descends(
-    issues: &mut Issues,
-    skeleton: Option<&Skeleton>,
-    path: &str,
-    label: &str,
-    bones: &[usize],
-) {
+fn descends(issues: &mut Issues, skeleton: Option<&Skeleton>, path: &str, label: &str, bones: &[usize]) {
     for (index, bone) in bones.iter().enumerate() {
         if bones[..index].contains(bone) {
             issues.push(path, format!("{label} names bone {bone} twice."));
@@ -242,10 +215,7 @@ fn descends(
             continue;
         };
         if !is_below(skeleton, pair[1], pair[0]) {
-            issues.push(
-                path,
-                format!("{label}: '{lower}' does not hang below '{upper}'."),
-            );
+            issues.push(path, format!("{label}: '{lower}' does not hang below '{upper}'."));
         }
     }
 }
@@ -263,10 +233,7 @@ fn above_zero(issues: &mut Issues, form: &Form<'_>, path: &str, label: &str) {
 }
 
 fn unit(issues: &mut Issues, form: &Form<'_>, path: &str, label: &str) {
-    if form
-        .number(path)
-        .is_some_and(|value| !(0.0..=1.0).contains(&value))
-    {
+    if form.number(path).is_some_and(|value| !(0.0..=1.0).contains(&value)) {
         issues.push(path, format!("{label} must be from 0 to 1."));
     }
 }
@@ -281,13 +248,7 @@ fn two_bone(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skeleton>) {
     .filter_map(|path| form.bone(path))
     .collect();
     if bones.len() == 3 {
-        descends(
-            issues,
-            skeleton,
-            Keys::PROPERTY_MID_BONE,
-            "The two-bone chain",
-            &bones,
-        );
+        descends(issues, skeleton, Keys::PROPERTY_MID_BONE, "The two-bone chain", &bones);
     }
 }
 
@@ -297,25 +258,14 @@ fn chain(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skeleton>) {
         issues.push(path, "Bone Chain needs at least two bones.");
     }
     descends(issues, skeleton, path, "Bone Chain", &form.bones(path));
-    at_least(
-        issues,
-        form,
-        Keys::PROPERTY_MAX_ITERATIONS,
-        "Maximum Iterations",
-        1.0,
-    );
+    at_least(issues, form, Keys::PROPERTY_MAX_ITERATIONS, "Maximum Iterations", 1.0);
     above_zero(
         issues,
         form,
         Keys::PROPERTY_CONVERGENCE_THRESHOLD,
         "Convergence Threshold",
     );
-    unit(
-        issues,
-        form,
-        Keys::PROPERTY_SOFT_REACH,
-        "Soft Reach Fraction",
-    );
+    unit(issues, form, Keys::PROPERTY_SOFT_REACH, "Soft Reach Fraction");
 }
 
 fn look_at(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skeleton>) {
@@ -348,16 +298,8 @@ fn look_at(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skeleton>) {
 fn foot_placement(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skeleton>) {
     let hip = form.bone(Keys::PROPERTY_HIP_BONE);
     for (foot_path, chain_path, side) in [
-        (
-            Keys::PROPERTY_LEFT_FOOT_BONE,
-            Keys::PROPERTY_LEFT_IK_CHAIN,
-            "Left",
-        ),
-        (
-            Keys::PROPERTY_RIGHT_FOOT_BONE,
-            Keys::PROPERTY_RIGHT_IK_CHAIN,
-            "Right",
-        ),
+        (Keys::PROPERTY_LEFT_FOOT_BONE, Keys::PROPERTY_LEFT_IK_CHAIN, "Left"),
+        (Keys::PROPERTY_RIGHT_FOOT_BONE, Keys::PROPERTY_RIGHT_IK_CHAIN, "Right"),
     ] {
         // An unset bone has its own row to speak for it.
         let count = form.list_len(chain_path);
@@ -397,19 +339,8 @@ fn foot_placement(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skelet
             );
         }
     }
-    above_zero(
-        issues,
-        form,
-        Keys::PROPERTY_RAYCAST_DISTANCE,
-        "Raycast Distance",
-    );
-    at_least(
-        issues,
-        form,
-        Keys::PROPERTY_RAYCAST_HEIGHT,
-        "Raycast Height",
-        0.0,
-    );
+    above_zero(issues, form, Keys::PROPERTY_RAYCAST_DISTANCE, "Raycast Distance");
+    at_least(issues, form, Keys::PROPERTY_RAYCAST_HEIGHT, "Raycast Height", 0.0);
     at_least(
         issues,
         form,
@@ -417,12 +348,7 @@ fn foot_placement(issues: &mut Issues, form: &Form<'_>, skeleton: Option<&Skelet
         "Hip Adjustment Speed",
         0.0,
     );
-    above_zero(
-        issues,
-        form,
-        Keys::PROPERTY_MAX_CORRECTION,
-        "Maximum Correction",
-    );
+    above_zero(issues, form, Keys::PROPERTY_MAX_CORRECTION, "Maximum Correction");
 }
 
 fn full_body(issues: &mut Issues, form: &Form<'_>) {
@@ -436,10 +362,7 @@ fn full_body(issues: &mut Issues, form: &Form<'_>) {
         let path = format!("{effectors}/{index}");
         if let Some(bone) = form.bone(&format!("{path}/bone_index")) {
             if bones.contains(&bone) {
-                issues.push(
-                    &path,
-                    format!("Effector {} repeats bone {bone}.", index + 1),
-                );
+                issues.push(&path, format!("Effector {} repeats bone {bone}.", index + 1));
             }
             bones.push(bone);
         }
@@ -478,12 +401,7 @@ fn full_body(issues: &mut Issues, form: &Form<'_>) {
             ("rotation_stiffness", "Rotation Stiffness"),
             ("position_stiffness", "Position Stiffness"),
         ] {
-            unit(
-                issues,
-                form,
-                &format!("{path}/{field}"),
-                &format!("{title} {label}"),
-            );
+            unit(issues, form, &format!("{path}/{field}"), &format!("{title} {label}"));
         }
         for axis in ["x_limit", "y_limit", "z_limit"] {
             let limit = format!("{path}/{axis}");
@@ -503,12 +421,7 @@ fn full_body(issues: &mut Issues, form: &Form<'_>) {
         }
     }
     at_least(issues, form, Keys::PROPERTY_ITERATIONS, "Iterations", 1.0);
-    above_zero(
-        issues,
-        form,
-        Keys::PROPERTY_MASS_MULTIPLIER,
-        "Mass Multiplier",
-    );
+    above_zero(issues, form, Keys::PROPERTY_MASS_MULTIPLIER, "Mass Multiplier");
     above_zero(issues, form, Keys::PROPERTY_MAX_ANGLE, "Maximum Angle");
     let relaxation = Keys::PROPERTY_OVER_RELAXATION;
     if form

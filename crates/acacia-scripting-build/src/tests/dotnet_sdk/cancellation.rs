@@ -69,17 +69,11 @@ fn canceling_a_running_version_probe_preserves_the_sdk_and_cleans_its_child() {
         marker.is_file()
     });
     let error = install::ensure(directory.path(), manifest, &control).unwrap_err();
-    assert!(
-        signal.join().unwrap(),
-        "version probe did not start: {error}"
-    );
+    assert!(signal.join().unwrap(), "version probe did not start: {error}");
     let DotnetSdkError::Process(error) = error else {
         panic!("{error}")
     };
-    assert_eq!(
-        error.kind,
-        acacia_process_supervisor::ProcessRunErrorKind::Canceled
-    );
+    assert_eq!(error.kind, acacia_process_supervisor::ProcessRunErrorKind::Canceled);
     assert!(error.cleanup_complete, "{error}");
     assert!(root.join(".acacia-dotnet-sdk-complete").is_file());
     assert!(

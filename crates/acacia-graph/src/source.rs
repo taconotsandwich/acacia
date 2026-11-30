@@ -10,9 +10,9 @@ use serde::{Deserialize, Serialize};
 use toml_edit::{Document, Item};
 
 use crate::{
-    EdgeId, GRAPH_SCHEMA, GRAPH_SOURCE_TYPE, GraphDocument, GraphEdge, GraphElementId, GraphGroup,
-    GraphId, GraphNode, GraphNote, GraphValidationError, GraphVariable, GroupId, NodeId, NoteId,
-    OpaqueTable, PortId, PropertyMap, VariableId, validate_core_result,
+    EdgeId, GRAPH_SCHEMA, GRAPH_SOURCE_TYPE, GraphDocument, GraphEdge, GraphElementId, GraphGroup, GraphId, GraphNode,
+    GraphNote, GraphValidationError, GraphVariable, GroupId, NodeId, NoteId, OpaqueTable, PortId, PropertyMap,
+    VariableId, validate_core_result,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -109,8 +109,7 @@ impl<'a> GraphSourceEdit<'a> {
     }
 
     pub fn splice(&mut self, range: Range<usize>, replacement: impl Into<Vec<u8>>) -> &mut Self {
-        self.splices
-            .push(GraphSourceSplice::new(range, replacement));
+        self.splices.push(GraphSourceSplice::new(range, replacement));
         self
     }
 
@@ -127,10 +126,7 @@ impl<'a> GraphSourceEdit<'a> {
         Ok(self.splice(span.0.clone(), replacement))
     }
 
-    pub fn remove_block(
-        &mut self,
-        element: GraphElementId,
-    ) -> Result<&mut Self, GraphSourceEditError> {
+    pub fn remove_block(&mut self, element: GraphElementId) -> Result<&mut Self, GraphSourceEditError> {
         self.replace_block(element, Vec::new())
     }
 
@@ -146,9 +142,7 @@ impl<'a> GraphSourceEdit<'a> {
     pub fn candidate_bytes(&self) -> Result<Vec<u8>, GraphSourceEditError> {
         let mut splices = self.splices.clone();
         for splice in &splices {
-            if splice.range.start > splice.range.end
-                || splice.range.end > self.source.original.len()
-            {
+            if splice.range.start > splice.range.end || splice.range.end > self.source.original.len() {
                 return Err(GraphSourceEditError::InvalidRange {
                     start: splice.range.start,
                     end: splice.range.end,
@@ -160,8 +154,7 @@ impl<'a> GraphSourceEdit<'a> {
         for pair in splices.windows(2) {
             let first = &pair[0].range;
             let second = &pair[1].range;
-            let ambiguous_insertions =
-                first.is_empty() && second.is_empty() && first.start == second.start;
+            let ambiguous_insertions = first.is_empty() && second.is_empty() && first.start == second.start;
             if first.end > second.start || ambiguous_insertions {
                 return Err(GraphSourceEditError::OverlappingSplices);
             }
@@ -289,10 +282,7 @@ impl GraphSourceDocument {
     /// point, and the complete result is reparsed and core-validated before it
     /// is returned. Normal authoring therefore preserves comments, formatting,
     /// and unknown data in every untouched block byte-for-byte.
-    pub fn apply_document_change(
-        &self,
-        candidate: &GraphDocument,
-    ) -> Result<Self, GraphDocumentApplyError> {
+    pub fn apply_document_change(&self, candidate: &GraphDocument) -> Result<Self, GraphDocumentApplyError> {
         validate_core_result(candidate).map_err(GraphDocumentApplyError::InvalidDocument)?;
 
         if let Some(source) = self.without_replaced_empty_arrays(candidate)? {
@@ -326,9 +316,7 @@ impl GraphSourceIndex {
             "domain_version",
         ] {
             if let Some(span) = document.get(key).and_then(Item::span) {
-                index
-                    .header_values
-                    .insert(key.to_string(), SourceSpan(span));
+                index.header_values.insert(key.to_string(), SourceSpan(span));
             }
         }
 
@@ -384,10 +372,7 @@ impl GraphSourceIndex {
             }
         }
 
-        let first_block = blocks
-            .first()
-            .map(|(_, start)| *start)
-            .unwrap_or(source.len());
+        let first_block = blocks.first().map(|(_, start)| *start).unwrap_or(source.len());
         index.header = Some(SourceSpan(0..first_block));
         index
     }
@@ -417,10 +402,7 @@ fn table_header_start(source: &str, table: &toml_edit::Table) -> Option<usize> {
 
 fn preceding_header_start(source: &str, before: usize) -> Option<usize> {
     let before = before.min(source.len());
-    let mut line_start = source[..before]
-        .rfind('\n')
-        .map(|position| position + 1)
-        .unwrap_or(0);
+    let mut line_start = source[..before].rfind('\n').map(|position| position + 1).unwrap_or(0);
     loop {
         let line_end = source[line_start..]
             .find('\n')
@@ -482,22 +464,13 @@ fn merge_span(target: &mut Option<Range<usize>>, candidate: Option<Range<usize>>
     }
 }
 
-fn insert_block_id<T: FromStr + Ord>(
-    body: &str,
-    span: SourceSpan,
-    output: &mut BTreeMap<T, SourceSpan>,
-) {
+fn insert_block_id<T: FromStr + Ord>(body: &str, span: SourceSpan, output: &mut BTreeMap<T, SourceSpan>) {
     let id = body.lines().skip(1).find_map(|line| {
         let (key, value) = line.split_once('=')?;
         if key.trim() != "id" {
             return None;
         }
-        value
-            .trim()
-            .strip_prefix('"')?
-            .strip_suffix('"')?
-            .parse()
-            .ok()
+        value.trim().strip_prefix('"')?.strip_suffix('"')?.parse().ok()
     });
     if let Some(id) = id {
         output.insert(id, span);

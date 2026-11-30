@@ -183,12 +183,7 @@ impl<T: Clone> BvhTree<T> {
 
     /// Cast a ray through the BVH and return all elements whose AABBs the ray
     /// intersects, ordered by ascending entry distance.
-    pub fn raycast(
-        &self,
-        origin: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-    ) -> impl Iterator<Item = RayHit<'_, T>> {
+    pub fn raycast(&self, origin: Vec3, direction: Vec3, max_distance: f32) -> impl Iterator<Item = RayHit<'_, T>> {
         query::collect_raycast(self, origin, direction, max_distance).into_iter()
     }
 

@@ -25,8 +25,7 @@ impl<'a> EditorViewportPipeline<'a> {
 pub(super) fn route_editor_viewport_features_through_composite(app: &mut App) {
     acacia_editor_host::world_view::stages::apply_world_view_stages(
         app,
-        acacia_editor_protocol::editor_registry()
-            .entries::<acacia_editor_host::world_view::stages::WorldViewStage>(),
+        acacia_editor_protocol::editor_registry().entries::<acacia_editor_host::world_view::stages::WorldViewStage>(),
     );
 }
 

@@ -13,8 +13,7 @@ pub struct GraphViewUi {
 impl GraphViewUi {
     pub fn new() -> Self {
         let document = Handle::new(AssetId::new());
-        let loaded =
-            document.set_loading() && document.set_loaded(crate::projection::document().clone());
+        let loaded = document.set_loading() && document.set_loaded(crate::projection::document().clone());
         debug_assert!(loaded);
         Self {
             document,

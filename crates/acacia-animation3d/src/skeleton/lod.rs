@@ -23,10 +23,7 @@ pub enum BoneLodError {
 }
 
 impl SkeletonLod {
-    pub fn compile(
-        source: &Skeleton,
-        required: impl IntoIterator<Item = u16>,
-    ) -> Result<Self, BoneLodError> {
+    pub fn compile(source: &Skeleton, required: impl IntoIterator<Item = u16>) -> Result<Self, BoneLodError> {
         source.validate()?;
         let count = source.bone_count as usize;
         let mut retained = vec![false; count];
@@ -72,10 +69,7 @@ impl SkeletonLod {
                     }
                 })
                 .collect(),
-            bones
-                .iter()
-                .map(|&bone| source.rest_pose[bone as usize])
-                .collect(),
+            bones.iter().map(|&bone| source.rest_pose[bone as usize]).collect(),
             bones
                 .iter()
                 .map(|&bone| source.inverse_bind_matrices[bone as usize])
@@ -106,11 +100,7 @@ impl SkeletonLod {
     /// Omitted bones retain their local rest transform and therefore follow the
     /// nearest evaluated ancestor. Full-index consumers never receive stale data.
     pub fn expand(&self, compact: &[BoneTransform], output: &mut Vec<BoneTransform>) {
-        assert_eq!(
-            compact.len(),
-            self.bones.len(),
-            "pose does not match bone LOD layout"
-        );
+        assert_eq!(compact.len(), self.bones.len(), "pose does not match bone LOD layout");
         output.clone_from(&self.source.rest_pose);
         for (&bone, &transform) in self.bones.iter().zip(compact) {
             output[bone as usize] = transform;

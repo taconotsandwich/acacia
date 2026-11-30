@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 
 use acacia_editor::panels::{ASSET_PREVIEW, ASSET_STRUCTURE};
 use acacia_editor::play::{
-    PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionState,
-    PlayStepResult, PlayViewport, PlayWorldDiff, PlayWorldQuery,
+    PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionState, PlayStepResult,
+    PlayViewport, PlayWorldDiff, PlayWorldQuery,
 };
 use acacia_editor::presentation::hierarchy::world_hierarchy_rows;
 use acacia_node::{NodeData, NodeFile};
@@ -37,11 +37,7 @@ fn render() -> RenderCoordinator {
     )
 }
 
-fn tick(
-    render: &RenderCoordinator,
-    session: &mut EditorSession,
-    dock: &DockState,
-) -> EditorFrameUpdate {
+fn tick(render: &RenderCoordinator, session: &mut EditorSession, dock: &DockState) -> EditorFrameUpdate {
     let published = session.publish_snapshot();
     render.tick_visible(
         session,
@@ -145,10 +141,7 @@ impl PlayModeBackend for Looping {
     }
 
     fn poll(&mut self, world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
-        let world = world.map(|query| {
-            self.snapshot_since(query)
-                .map_err(|error| error.to_string())
-        });
+        let world = world.map(|query| self.snapshot_since(query).map_err(|error| error.to_string()));
         let said = std::mem::take(&mut *self.said.lock().unwrap());
         Ok(PlayProgress { world, ..said })
     }
@@ -280,10 +273,7 @@ fn a_game_no_view_draws_still_logs_to_the_console() {
 
     said.lock().unwrap().runtime_error = Some("Spawner.Update threw".to_string());
     let update = tick(&render, &mut session, &dock);
-    let error = update
-        .surfaces
-        .play_error
-        .expect("the error the game stopped on");
+    let error = update.surfaces.play_error.expect("the error the game stopped on");
     assert!(error.contains("Spawner.Update threw"), "{error}");
     assert_ne!(session.play_session_state(), PlaySessionState::Playing);
     session.exit_play_mode().unwrap();
@@ -365,13 +355,7 @@ fn input_debugger_fetches_visible_changes_and_clears_on_exit() {
     assert_eq!(session.play_input_snapshot().trace.len(), 2);
     session.set_play_input_trace_paused(true);
     session.exit_play_mode().unwrap();
-    assert!(
-        session
-            .publish_snapshot()
-            .play_input_state
-            .actions
-            .is_empty()
-    );
+    assert!(session.publish_snapshot().play_input_state.actions.is_empty());
     assert!(session.play_input_snapshot().trace.is_empty());
     assert!(!session.play_input_trace_paused());
     render.shutdown();

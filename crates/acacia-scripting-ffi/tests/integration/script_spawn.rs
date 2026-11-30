@@ -2,9 +2,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodeFile};
 use acacia_node::{NodeInstanceSource, ensure_node_runtime, node_dimension};
-use acacia_scripting_core::script_commands::{
-    CoreCommand, DeferredWorldScope, flush_core_commands, push_command,
-};
+use acacia_scripting_core::script_commands::{CoreCommand, DeferredWorldScope, flush_core_commands, push_command};
 use acacia_scripting_core::{StatusCode, spawn::SpawnOptions};
 use acacia_scripting_ffi::script_spawn::enqueue_node_file;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -38,13 +36,7 @@ fn world() -> World {
 
 fn enqueue(world: &mut World, file: NodeFile, options: SpawnOptions) -> Entity {
     let mut scope = DeferredWorldScope::enter(world);
-    let root = enqueue_node_file(
-        scope.world(),
-        AssetId::from_uuid(Uuid::from_u128(100)),
-        file,
-        options,
-    )
-    .unwrap();
+    let root = enqueue_node_file(scope.world(), AssetId::from_uuid(Uuid::from_u128(100)), file, options).unwrap();
     scope.commit();
     root
 }
@@ -61,18 +53,12 @@ fn spawn_reserves_identity_then_materializes_the_complete_asset() {
     assert!(!world.is_reserved_entity(root));
     assert!(acacia_node::is_node_entity(&world, root));
     let source = world.get_component::<NodeInstanceSource>(root).unwrap();
-    assert_eq!(
-        source.asset_id,
-        Some(AssetId::from_uuid(Uuid::from_u128(100)))
-    );
+    assert_eq!(source.asset_id, Some(AssetId::from_uuid(Uuid::from_u128(100))));
     assert_eq!(source.instance_root, root);
     let children = world.get_component::<acacia_ecs::Children>(root).unwrap();
     assert_eq!(children.0.len(), 1);
     assert_eq!(
-        world
-            .get_component::<acacia_ecs::Parent>(children.0[0])
-            .unwrap()
-            .0,
+        world.get_component::<acacia_ecs::Parent>(children.0[0]).unwrap().0,
         root
     );
 }
@@ -92,10 +78,7 @@ fn callback_rollback_removes_reservations_and_pending_dimensions() {
             )
             .unwrap();
             reserved = Some(root);
-            assert_eq!(
-                node_dimension(scope.world(), root),
-                Some(NodeDimension::General)
-            );
+            assert_eq!(node_dimension(scope.world(), root), Some(NodeDimension::General));
             panic!("callback failed");
         }))
         .is_err()
@@ -118,10 +101,7 @@ fn queued_spawn_can_parent_a_later_spawn_in_the_same_callback() {
         },
     );
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
-    assert_eq!(
-        world.get_component::<acacia_ecs::Parent>(child).unwrap().0,
-        parent
-    );
+    assert_eq!(world.get_component::<acacia_ecs::Parent>(child).unwrap().0, parent);
     assert_eq!(world.alive_count(), 4);
 }
 
@@ -204,12 +184,9 @@ fn materialization_panic_retires_components_and_restores_the_registry() {
     file.nodes[1].components.insert(
         key,
         acacia_binary::Value::Table(
-            [(
-                "fields".into(),
-                acacia_binary::Value::Table(Default::default()),
-            )]
-            .into_iter()
-            .collect(),
+            [("fields".into(), acacia_binary::Value::Table(Default::default()))]
+                .into_iter()
+                .collect(),
         ),
     );
     enqueue(&mut world, file, SpawnOptions::default());
@@ -359,10 +336,7 @@ fn two_dimensional_spawn_under_a_general_parent_is_a_transform_root() {
             },
         );
         assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
-        assert_eq!(
-            world.get_component::<acacia_ecs::Parent>(root).unwrap().0,
-            parent
-        );
+        assert_eq!(world.get_component::<acacia_ecs::Parent>(root).unwrap().0, parent);
         let local = world.get_component::<LocalTransform2D>(root).unwrap();
         assert_eq!(local.position, glam::Vec2::new(120.0, 70.0));
         let global = world.get_component::<GlobalTransform2D>(root).unwrap();

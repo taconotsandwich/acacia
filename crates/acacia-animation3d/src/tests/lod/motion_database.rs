@@ -6,20 +6,8 @@ use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema};
 
 /// A one-frame database of `clip` baked for `skeleton`, the asset `id`, that
 /// matches the positions and velocities of `pose_bones`.
-pub(super) fn database(
-    id: AssetId,
-    skeleton: &Skeleton,
-    clip: AssetId,
-    pose_bones: Vec<u16>,
-) -> MotionDatabase {
-    let schema = MotionFeatureSchema::new(
-        id,
-        skeleton,
-        pose_bones,
-        vec![0.5],
-        FeatureWeights::default(),
-    )
-    .unwrap();
+pub(super) fn database(id: AssetId, skeleton: &Skeleton, clip: AssetId, pose_bones: Vec<u16>) -> MotionDatabase {
+    let schema = MotionFeatureSchema::new(id, skeleton, pose_bones, vec![0.5], FeatureWeights::default()).unwrap();
     let dimension = schema.dimension();
     let mut database = MotionDatabase::new(schema, 30.0);
     database.clips = vec![clip.into()];
@@ -57,8 +45,7 @@ fn motion_query_reads_database_pose_bones_the_level_omits() {
     let skeleton = body();
     let id = AssetId::new();
     let mut scene = Scene::new(server(&skeleton, id));
-    let clip =
-        crate::test_assets::load(scene.server(), AssetId::new(), &animated_clip(id, 10, 0.0));
+    let clip = crate::test_assets::load(scene.server(), AssetId::new(), &animated_clip(id, 10, 0.0));
     let database_id = AssetId::new();
     // Neither level 1 nor the first six bones hold the matched bones.
     crate::test_assets::load(
@@ -70,11 +57,7 @@ fn motion_query_reads_database_pose_bones_the_level_omits() {
     graph.nodes = vec![motion_match(database_id, 0), GraphNode::Output { input: 0 }];
     graph.state_size = 16;
     let graph = loaded_graph(graph);
-    scene
-        .app
-        .world
-        .resource_mut::<MotionMatchLodConfig>()
-        .lod1_query_rate = 1;
+    scene.app.world.resource_mut::<MotionMatchLodConfig>().lod1_query_rate = 1;
     let full = scene.spawn(&graph, id, 0);
     let lod = scene.spawn(&graph, id, 1);
     // The second query encodes the pose the first frame sampled.
@@ -82,9 +65,7 @@ fn motion_query_reads_database_pose_bones_the_level_omits() {
     scene.run();
     let query = |entity| {
         let animator = scene.app.world.get::<Animator3D>(entity).unwrap();
-        animator.graph_instance.runtime.pending_motion_queries[&0]
-            .query
-            .clone()
+        animator.graph_instance.runtime.pending_motion_queries[&0].query.clone()
     };
     let (expected, query) = (query(full), query(lod));
     assert_eq!(query.len(), expected.len());

@@ -49,8 +49,7 @@ fn collect_items(
                 collect_items(state, child, root, width, owners, items);
                 owners.pop();
             }
-        } else if state.inline_layout.box_owner.get(&child) == Some(&root) && in_flow(state, child)
-        {
+        } else if state.inline_layout.box_owner.get(&child) == Some(&root) && in_flow(state, child) {
             items.push(InlineItem::Box {
                 node: child,
                 size: box_size(state, child, width),

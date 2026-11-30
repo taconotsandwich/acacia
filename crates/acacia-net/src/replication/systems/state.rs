@@ -60,10 +60,7 @@ impl ReplicationState {
     }
 
     #[cfg(feature = "interest")]
-    pub(super) fn keys_for_entity(
-        &self,
-        entity: Entity,
-    ) -> impl Iterator<Item = (Entity, ComponentTypeId)> + '_ {
+    pub(super) fn keys_for_entity(&self, entity: Entity) -> impl Iterator<Item = (Entity, ComponentTypeId)> + '_ {
         self.by_entity
             .get(&entity)
             .into_iter()
@@ -73,10 +70,7 @@ impl ReplicationState {
     }
 
     #[cfg(test)]
-    pub(super) fn retain_membership(
-        &mut self,
-        membership: &HashSet<(Entity, ComponentTypeId)>,
-    ) -> usize {
+    pub(super) fn retain_membership(&mut self, membership: &HashSet<(Entity, ComponentTypeId)>) -> usize {
         let removed: Vec<_> = self
             .by_key
             .keys()
@@ -114,8 +108,7 @@ impl Default for ReplicationBudgets {
     fn default() -> Self {
         Self {
             max_pending_entries_per_connection: crate::replication::acks::MAX_PENDING_PER_CONN,
-            max_pending_snapshot_bytes_per_connection:
-                crate::replication::acks::MAX_PENDING_BYTES_PER_CONN,
+            max_pending_snapshot_bytes_per_connection: crate::replication::acks::MAX_PENDING_BYTES_PER_CONN,
             max_candidates_per_connection_per_tick: crate::replication::acks::MAX_PENDING_PER_CONN,
             max_entries_per_message: crate::replication::acks::MAX_PENDING_PER_CONN,
             max_frame_bytes_per_message: crate::core::codec::MAX_FRAME_BYTES,

@@ -13,9 +13,7 @@ use acacia_scripting_core::managed_lifecycle::{
 };
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_host::ScriptTypeId;
-use acacia_scripting_core::script_packet::{
-    DispatchLifecycleEntry, ScriptDispatchControl, ScriptStorageEpoch,
-};
+use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl, ScriptStorageEpoch};
 
 use super::dispatch_scope::with_dispatch_scope;
 use super::event::{ManagedLifecycleEvent, ManagedLifecycleEventWave};
@@ -29,10 +27,7 @@ struct DesiredEventNode {
     descriptor: ManagedLifecycleDescriptor,
 }
 
-pub(super) fn run_lifecycle_event_graph(
-    world: &mut World,
-    waves: &[ManagedLifecycleEventWave],
-) -> bool {
+pub(super) fn run_lifecycle_event_graph(world: &mut World, waves: &[ManagedLifecycleEventWave]) -> bool {
     let ambient_deferred = script_commands::is_deferred_for(world);
     let Some(callback) = world
         .get_resource::<ScriptDispatcher>()
@@ -45,11 +40,7 @@ pub(super) fn run_lifecycle_event_graph(
         return false;
     }
     let storage_epoch = claim_storage_epoch(world);
-    world.insert_resource(ManagedLifecycleEventFrame::new(
-        callback,
-        storage_epoch,
-        entries,
-    ));
+    world.insert_resource(ManagedLifecycleEventFrame::new(callback, storage_epoch, entries));
 
     let mut executor = build_executor(desired);
     let result = catch_unwind(AssertUnwindSafe(|| {
@@ -70,16 +61,11 @@ pub(super) fn run_lifecycle_event_graph(
     true
 }
 
-pub(super) fn run_serial_lifecycle_control_graph(
-    world: &mut World,
-    controls: Vec<DispatchControlBatch>,
-) -> bool {
+pub(super) fn run_serial_lifecycle_control_graph(world: &mut World, controls: Vec<DispatchControlBatch>) -> bool {
     let mut controls = Some(controls);
     let mut executor = PhaseExecutor::new();
     executor.add_exclusive_system(move |world| {
-        let controls = controls
-            .take()
-            .expect("managed teardown graph node ran more than once");
+        let controls = controls.take().expect("managed teardown graph node ran more than once");
         with_dispatch_scope(world, |world| {
             dispatch_controls_unflushed(world, &controls);
         });
@@ -119,10 +105,7 @@ fn collect_nodes(
         .enumerate()
         .flat_map(|(wave, events)| events.events().iter().map(move |event| (wave, event)))
     {
-        grouped
-            .entry(event_node(wave, event))
-            .or_default()
-            .push(event.entry);
+        grouped.entry(event_node(wave, event)).or_default().push(event.entry);
     }
 
     let types = world.get_resource::<ScriptTypeMap>();
@@ -132,9 +115,7 @@ fn collect_nodes(
         .copied()
         .map(|id| DesiredEventNode {
             id,
-            execution_order: types
-                .as_deref()
-                .map_or(0, |map| map.execution_order(id.script_type_id)),
+            execution_order: types.as_deref().map_or(0, |map| map.execution_order(id.script_type_id)),
             registration_index: types
                 .as_deref()
                 .and_then(|map| map.dispatch_registration_index(id.script_type_id))
@@ -173,9 +154,7 @@ fn build_executor(desired: Vec<DesiredEventNode>) -> PhaseExecutor {
             ),
             ManagedLifecycleAccessMode::WorldExclusive => {
                 let id = node.id;
-                executor.add_exclusive_system_to_set(&label, move |world| {
-                    run_fallback_event(world, id)
-                });
+                executor.add_exclusive_system_to_set(&label, move |world| run_fallback_event(world, id));
             }
         }
     }

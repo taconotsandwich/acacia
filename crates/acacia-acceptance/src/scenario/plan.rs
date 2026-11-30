@@ -1,8 +1,8 @@
 use std::fmt;
 
 use crate::{
-    CapabilityExecutionDecision, FixtureIdentity, GherkinScenarioId, ScenarioExecutionId,
-    ScenarioMetadata, contract::ScenarioEvidenceAuthority,
+    CapabilityExecutionDecision, FixtureIdentity, GherkinScenarioId, ScenarioExecutionId, ScenarioMetadata,
+    contract::ScenarioEvidenceAuthority,
 };
 
 use super::{ScenarioCompletionDraft, ScenarioTeardownReport};
@@ -95,13 +95,7 @@ impl ScenarioPlan {
         &self.authority
     }
 
-    pub(super) fn into_completion(
-        self,
-    ) -> (
-        ScenarioExecutionId,
-        CapabilityExecutionDecision,
-        ScenarioCompletionSink,
-    ) {
+    pub(super) fn into_completion(self) -> (ScenarioExecutionId, CapabilityExecutionDecision, ScenarioCompletionSink) {
         (
             self.authority.execution_id().clone(),
             self.capability_decision,
@@ -110,11 +104,8 @@ impl ScenarioPlan {
     }
 }
 
-type CompletionRecorder = dyn FnOnce(
-    &ScenarioExecutionId,
-    ScenarioCompletionDraft,
-    ScenarioTeardownReport,
-) -> Result<(), String>;
+type CompletionRecorder =
+    dyn FnOnce(&ScenarioExecutionId, ScenarioCompletionDraft, ScenarioTeardownReport) -> Result<(), String>;
 
 pub struct ScenarioCompletionSink {
     recorder: Box<CompletionRecorder>,
@@ -122,11 +113,7 @@ pub struct ScenarioCompletionSink {
 
 impl ScenarioCompletionSink {
     pub(crate) fn from_recorder(
-        recorder: impl FnOnce(
-            &ScenarioExecutionId,
-            ScenarioCompletionDraft,
-            ScenarioTeardownReport,
-        ) -> Result<(), String>
+        recorder: impl FnOnce(&ScenarioExecutionId, ScenarioCompletionDraft, ScenarioTeardownReport) -> Result<(), String>
         + 'static,
     ) -> Self {
         Self {
@@ -146,8 +133,6 @@ impl ScenarioCompletionSink {
 
 impl fmt::Debug for ScenarioCompletionSink {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("ScenarioCompletionSink")
-            .finish_non_exhaustive()
+        formatter.debug_struct("ScenarioCompletionSink").finish_non_exhaustive()
     }
 }

@@ -19,14 +19,7 @@ fn hierarchy_parent_children_find_and_is_alive() {
     world.despawn(doomed);
 
     let seams = ScriptSeams::default();
-    let ctx = ScriptCtx::new(
-        root,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(&world),
-        &seams,
-    );
+    let ctx = ScriptCtx::new(root, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
 
     assert_eq!(ctx.parent(child_a), Some(root));
     assert_eq!(ctx.parent(root), None);
@@ -36,10 +29,7 @@ fn hierarchy_parent_children_find_and_is_alive() {
     assert!(kids.contains(&child_a) && kids.contains(&child_b));
     assert!(ctx.children(child_a).is_empty());
 
-    assert_eq!(
-        ctx.find_node("childA", ActivityPolicyKind::Active),
-        Some(child_a)
-    );
+    assert_eq!(ctx.find_node("childA", ActivityPolicyKind::Active), Some(child_a));
     assert_eq!(ctx.find_node("nope", ActivityPolicyKind::Active), None);
 
     assert!(ctx.is_alive(root));
@@ -65,28 +55,15 @@ fn find_node_skips_inactive_nodes_unless_included() {
     world.set_active(parent, false);
 
     let seams = ScriptSeams::default();
-    let ctx = ScriptCtx::new(
-        root,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(&world),
-        &seams,
-    );
+    let ctx = ScriptCtx::new(root, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
 
-    assert_eq!(
-        ctx.find_node("beacon", ActivityPolicyKind::Active),
-        Some(shown)
-    );
+    assert_eq!(ctx.find_node("beacon", ActivityPolicyKind::Active), Some(shown));
     assert_eq!(
         ctx.find_node("beacon", ActivityPolicyKind::IncludeInactive),
         Some(hidden)
     );
     assert_eq!(ctx.find_node("child", ActivityPolicyKind::Active), None);
-    assert_eq!(
-        ctx.find_node("child", ActivityPolicyKind::IncludeInactive),
-        Some(child)
-    );
+    assert_eq!(ctx.find_node("child", ActivityPolicyKind::IncludeInactive), Some(child));
 }
 
 // ---- Structural commands: set_parent (deferred) ----------------------------
@@ -104,14 +81,7 @@ fn set_parent_defers_until_flush() {
 
     let seams = ScriptSeams::default();
     {
-        let mut ctx = ScriptCtx::new(
-            self_entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams,
-        );
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         ctx.set_parent(child, root);
         assert_eq!(ctx.parent(child), None, "not wired before flush");
     }

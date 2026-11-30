@@ -80,8 +80,8 @@ impl AssetLoader for SkeletonLoader {
     type Asset = Skeleton;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Skeleton, AssetError> {
-        let skeleton: Skeleton = crate::asset_codec::decode(bytes)
-            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        let skeleton: Skeleton =
+            crate::asset_codec::decode(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))?;
         skeleton
             .validate()
             .map_err(|err| AssetError::Deserialize(err.to_string()))?;
@@ -117,10 +117,7 @@ impl Skeleton {
 
     /// Look up a bone index by name (linear search).
     pub fn bone_index(&self, name: &str) -> Option<u16> {
-        self.bone_names
-            .iter()
-            .position(|n| n == name)
-            .map(|i| i as u16)
+        self.bone_names.iter().position(|n| n == name).map(|i| i as u16)
     }
 
     /// Returns `true` if every non-root bone has a parent index strictly less

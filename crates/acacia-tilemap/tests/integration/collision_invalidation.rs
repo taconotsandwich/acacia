@@ -8,9 +8,8 @@ use acacia_loader::Handle;
 use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
 use acacia_render2d::{PixelsPerUnit, Rect2, TextureAtlas};
 use acacia_tilemap::{
-    Projection, RectInt, TileCell, TileCollision, TileData, TileDef, Tilemap2D,
-    TilemapColliderChild, TilemapColliderState, TilemapCollisionChunk, Tileset,
-    generate_tilemap_colliders_system,
+    Projection, RectInt, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild,
+    TilemapColliderState, TilemapCollisionChunk, Tileset, generate_tilemap_colliders_system,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -58,12 +57,7 @@ fn grid(size: UVec2) -> RectInt {
     RectInt::new(IVec2::ZERO, size.as_ivec2())
 }
 
-fn spawn_tilemap(
-    world: &mut World,
-    tileset: Handle<Tileset>,
-    size: UVec2,
-    tiles: Vec<TileCell>,
-) -> Entity {
+fn spawn_tilemap(world: &mut World, tileset: Handle<Tileset>, size: UVec2, tiles: Vec<TileCell>) -> Entity {
     let tilemap = Tilemap2D::with_tiles(
         tileset,
         Handle::<TileData>::new(AssetId::new()),
@@ -85,37 +79,25 @@ fn spawn_tilemap(
     entity
 }
 
-fn children_by_chunk(
-    world: &World,
-    tilemap: Entity,
-) -> BTreeMap<TilemapCollisionChunk, BTreeSet<Entity>> {
+fn children_by_chunk(world: &World, tilemap: Entity) -> BTreeMap<TilemapCollisionChunk, BTreeSet<Entity>> {
     let mut children = BTreeMap::new();
     for child in world.collect_descendants(tilemap) {
         let Some(marker) = world.get_component::<TilemapColliderChild>(child) else {
             continue;
         };
         if marker.tilemap == tilemap {
-            children
-                .entry(marker.chunk)
-                .or_insert_with(BTreeSet::new)
-                .insert(child);
+            children.entry(marker.chunk).or_insert_with(BTreeSet::new).insert(child);
         }
     }
     children
 }
 
 fn all_children(world: &World, tilemap: Entity) -> BTreeSet<Entity> {
-    children_by_chunk(world, tilemap)
-        .into_values()
-        .flatten()
-        .collect()
+    children_by_chunk(world, tilemap).into_values().flatten().collect()
 }
 
 fn assert_all_replaced(before: &BTreeSet<Entity>, after: &BTreeSet<Entity>) {
-    assert!(
-        !after.is_empty(),
-        "regeneration should still emit colliders"
-    );
+    assert!(!after.is_empty(), "regeneration should still emit colliders");
     assert!(
         before.is_disjoint(after),
         "full invalidation must replace every generated child"
@@ -125,10 +107,7 @@ fn assert_all_replaced(before: &BTreeSet<Entity>, after: &BTreeSet<Entity>) {
 fn assert_box_geometry(world: &World, tilemap: Entity, size: UVec2, solid: &[bool], ppu: f32) {
     let mut boxes = Vec::new();
     for child in all_children(world, tilemap) {
-        let position = world
-            .get_component::<LocalTransform2D>(child)
-            .unwrap()
-            .position;
+        let position = world.get_component::<LocalTransform2D>(child).unwrap().position;
         let half_extents = match &*world.get_component::<Collider2D>(child).unwrap() {
             Collider2D::Box { half_extents } => *half_extents,
             collider => panic!("expected box collider, got {collider:?}"),
@@ -141,8 +120,7 @@ fn assert_box_geometry(world: &World, tilemap: Entity, size: UVec2, solid: &[boo
         for x in 0..size.x {
             let center = Vec2::new((x as f32 + 0.5) * tile_world, (y as f32 + 0.5) * tile_world);
             let covered = boxes.iter().any(|(position, half_extents)| {
-                (center.x - position.x).abs() < half_extents.x
-                    && (center.y - position.y).abs() < half_extents.y
+                (center.x - position.x).abs() < half_extents.x && (center.y - position.y).abs() < half_extents.y
             });
             assert_eq!(
                 covered,
@@ -230,26 +208,17 @@ fn custom_polygons_remain_one_child_per_tile_across_chunks() {
     let mut world = setup_world();
     let shape = TileCollision::Shape(vec![Vec2::ZERO, Vec2::new(16.0, 0.0), Vec2::new(8.0, 16.0)]);
     let tileset = loaded_tileset(vec![tile_def(shape)]);
-    let entity = spawn_tilemap(
-        &mut world,
-        tileset,
-        UVec2::new(65, 1),
-        vec![TileCell::new(0); 65],
-    );
+    let entity = spawn_tilemap(&mut world, tileset, UVec2::new(65, 1), vec![TileCell::new(0); 65]);
     generate_tilemap_colliders_system(&mut world);
 
     let before = children_by_chunk(&world, entity);
     assert_eq!(all_children(&world, entity).len(), 65);
     assert_eq!(before[&TilemapCollisionChunk { x: 0, y: 0 }].len(), 64);
     assert_eq!(before[&TilemapCollisionChunk { x: 1, y: 0 }].len(), 1);
-    assert!(
-        all_children(&world, entity)
-            .into_iter()
-            .all(|child| matches!(
-                world.get_component::<Collider2D>(child).as_deref(),
-                Some(Collider2D::Polygon { .. })
-            ))
-    );
+    assert!(all_children(&world, entity).into_iter().all(|child| matches!(
+        world.get_component::<Collider2D>(child).as_deref(),
+        Some(Collider2D::Polygon { .. })
+    )));
 
     world
         .get_component_mut::<Tilemap2D>(entity)
@@ -271,12 +240,7 @@ fn full_dependencies_and_bulk_data_replace_all_children() {
     let mut world = setup_world();
     let size = UVec2::new(128, 1);
     let tileset = loaded_tileset(vec![tile_def(TileCollision::Full)]);
-    let entity = spawn_tilemap(
-        &mut world,
-        tileset.clone(),
-        size,
-        vec![TileCell::new(0); 128],
-    );
+    let entity = spawn_tilemap(&mut world, tileset.clone(), size, vec![TileCell::new(0); 128]);
     generate_tilemap_colliders_system(&mut world);
 
     let mut before = all_children(&world, entity);

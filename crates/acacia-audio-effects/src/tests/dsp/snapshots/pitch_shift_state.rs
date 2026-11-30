@@ -4,10 +4,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 fn save(effect: &PitchShift) -> Vec<u8> {
     let mut bytes = vec![0; effect.snapshot_size().unwrap()];
     let operations = measure_memory_operations(|| {
-        assert_eq!(
-            effect.write_snapshot(&mut bytes.as_mut_slice()).unwrap(),
-            bytes.len()
-        );
+        assert_eq!(effect.write_snapshot(&mut bytes.as_mut_slice()).unwrap(), bytes.len());
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
@@ -15,34 +12,22 @@ fn save(effect: &PitchShift) -> Vec<u8> {
 }
 
 fn signal(frames: usize, channels: usize) -> Vec<f32> {
-    (0..frames * channels)
-        .map(|i| (i as f32 * 0.137).sin() * 0.4)
-        .collect()
+    (0..frames * channels).map(|i| (i as f32 * 0.137).sin() * 0.4).collect()
 }
 
 #[test]
 fn pitch_snapshots_keep_dry_delay_phase_history_and_unity_transition() {
     for channels in [1, 2, 8] {
         for semitones in [-24.0, 0.0, 24.0, 7.13] {
-            let mut original =
-                PitchShift::new(channels, 48000, &acacia_audio_core::AudioMemory::default())
-                    .unwrap();
+            let mut original = PitchShift::new(channels, 48000, &acacia_audio_core::AudioMemory::default()).unwrap();
             original.set_param(PitchShift::SEMITONES, semitones.into());
             original.set_param(PitchShift::MIX, 0.4.into());
             let frames = original.latency_frames() + 377;
             original.process(&mut signal(frames, channels), frames, channels, 48000, None);
             let bytes = save(&original);
-            let mut restored =
-                PitchShift::new(channels, 48000, &acacia_audio_core::AudioMemory::default())
-                    .unwrap();
+            let mut restored = PitchShift::new(channels, 48000, &acacia_audio_core::AudioMemory::default()).unwrap();
             restored.set_param(PitchShift::SEMITONES, (-13.7).into());
-            restored.process(
-                &mut signal(frames + 173, channels),
-                frames + 173,
-                channels,
-                48000,
-                None,
-            );
+            restored.process(&mut signal(frames + 173, channels), frames + 173, channels, 48000, None);
             restore(&mut restored, &bytes).unwrap();
             for (frames, shift) in [(37, 0.0f32), (2091, -13.7), (67, 24.0)] {
                 original.set_param(PitchShift::SEMITONES, shift.into());
@@ -83,10 +68,7 @@ fn pitch_snapshot_rejects_corrupt_delay_and_parameters_without_changing_history(
             _ => unreachable!(),
         }
         let invalid = postcard::to_stdvec(&(effect.kind() as u8, state)).unwrap();
-        assert_eq!(
-            restore(&mut effect, &invalid),
-            Err(DspSnapshotError::InvalidState)
-        );
+        assert_eq!(restore(&mut effect, &invalid), Err(DspSnapshotError::InvalidState));
         assert_eq!(save(&effect), original);
     }
     for mut other in [
@@ -94,10 +76,7 @@ fn pitch_snapshot_rejects_corrupt_delay_and_parameters_without_changing_history(
         PitchShift::new(2, 44100, &acacia_audio_core::AudioMemory::default()).unwrap(),
     ] {
         let before = save(&other);
-        assert_eq!(
-            restore(&mut other, &original),
-            Err(DspSnapshotError::InvalidState)
-        );
+        assert_eq!(restore(&mut other, &original), Err(DspSnapshotError::InvalidState));
         assert_eq!(save(&other), before);
     }
 }

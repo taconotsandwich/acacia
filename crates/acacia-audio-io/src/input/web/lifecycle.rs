@@ -36,18 +36,14 @@ impl Gate {
         let active = !ended
             && !self.shared.suspended()
             && self.context.state() == AudioContextState::Running
-            && self
-                .tracks
-                .iter()
-                .all(|track| !track.muted() && track.enabled());
+            && self.tracks.iter().all(|track| !track.muted() && track.enabled());
         let capture_epoch = self.shared.capture_epoch();
         let changed = self.capture_epoch.replace(capture_epoch) != capture_epoch;
         if active != self.active.replace(active) || event || changed {
             let epoch = self.epoch.get().wrapping_add(1);
             self.epoch.set(epoch);
             if self.port.post_message(&epoch.into()).is_err() {
-                self.shared
-                    .report_lost("capture processor reset failed".into());
+                self.shared.report_lost("capture processor reset failed".into());
             }
             self.shared.report_discontinuity(false);
         }
@@ -60,11 +56,7 @@ impl Gate {
     }
 }
 
-type Listener = (
-    web_sys::EventTarget,
-    &'static str,
-    Closure<dyn FnMut(web_sys::Event)>,
-);
+type Listener = (web_sys::EventTarget, &'static str, Closure<dyn FnMut(web_sys::Event)>);
 
 pub(super) struct Lifecycle {
     pub(super) gate: Rc<Gate>,
@@ -124,8 +116,7 @@ impl Lifecycle {
 impl Drop for Lifecycle {
     fn drop(&mut self) {
         for (target, event, listener) in &self.listeners {
-            let _ = target
-                .remove_event_listener_with_callback(event, listener.as_ref().unchecked_ref());
+            let _ = target.remove_event_listener_with_callback(event, listener.as_ref().unchecked_ref());
         }
     }
 }

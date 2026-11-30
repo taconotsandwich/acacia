@@ -5,13 +5,7 @@ use super::*;
 
 /// Shape `text` alone at `font_size` under `letter_spacing`, wrapping at
 /// `max_width`.
-fn shape_spaced(
-    fs: &mut FontSystem,
-    text: &str,
-    font_size: f32,
-    letter_spacing: f32,
-    max_width: f32,
-) -> ShapedText {
+fn shape_spaced(fs: &mut FontSystem, text: &str, font_size: f32, letter_spacing: f32, max_width: f32) -> ShapedText {
     let mut shaper = TextShaper::new(fs, font_size, font_size * 1.25);
     let attributes = TextAttributes {
         letter_spacing,
@@ -33,11 +27,7 @@ fn letter_spacing_lands_in_every_cluster_advance() {
     let before = glyphs(&plain);
     let after = glyphs(&spaced);
     assert_eq!(before.len(), 4, "each letter is one cluster of one glyph");
-    assert_eq!(
-        before.len(),
-        after.len(),
-        "spacing must not change clusters"
-    );
+    assert_eq!(before.len(), after.len(), "spacing must not change clusters");
     for (index, (plain, spaced)) in before.iter().zip(&after).enumerate() {
         assert!(
             (spaced.advance_width - plain.advance_width - 4.0).abs() < 0.01,
@@ -185,10 +175,7 @@ fn word_spacing_widens_only_the_separators() {
         let separator = text[plain.source_start..plain.source_end].starts_with(' ');
         let delta = spaced.advance_width - plain.advance_width;
         if separator {
-            assert!(
-                (delta - 5.0).abs() < 0.01,
-                "separator advance moved by {delta}"
-            );
+            assert!((delta - 5.0).abs() < 0.01, "separator advance moved by {delta}");
             widened += 1;
         } else {
             assert!((delta).abs() < 0.01, "letter advance moved by {delta}");

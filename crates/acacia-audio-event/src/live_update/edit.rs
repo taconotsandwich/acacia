@@ -242,10 +242,7 @@ impl AudioLiveContext<'_> {
 }
 
 impl AudioLiveEdit {
-    pub fn apply(
-        &self,
-        context: &mut AudioLiveContext<'_>,
-    ) -> Result<AudioLiveEditResult, AudioError> {
+    pub fn apply(&self, context: &mut AudioLiveContext<'_>) -> Result<AudioLiveEditResult, AudioError> {
         self.validate(context)?;
         match self {
             Self::GraphDefinition {
@@ -279,15 +276,8 @@ impl AudioLiveEdit {
             }
             Self::MasterVolume { volume } => context.audio.set_master_volume(*volume)?,
             Self::ClockPause { paused } => context.audio.set_paused(*paused)?,
-            Self::VoiceVolume {
-                voice,
-                volume,
-                fade,
-            } => context.audio.set_volume(*voice, *volume, *fade)?,
-            Self::VoiceRate {
-                voice,
-                playback_rate,
-            } => context.audio.set_playback_rate(*voice, *playback_rate)?,
+            Self::VoiceVolume { voice, volume, fade } => context.audio.set_volume(*voice, *volume, *fade)?,
+            Self::VoiceRate { voice, playback_rate } => context.audio.set_playback_rate(*voice, *playback_rate)?,
             Self::VoicePan { voice, pan } => context.audio.set_pan(*voice, *pan)?,
             Self::VoicePause { voice, paused } => {
                 if *paused {
@@ -300,9 +290,7 @@ impl AudioLiveEdit {
             Self::VoiceSeek { voice, seconds } => context.audio.seek(*voice, *seconds)?,
             Self::VoiceLoop { voice, looping } => context.audio.set_looping(*voice, *looping)?,
             Self::VoiceKeyOff { voice } => context.audio.key_off(*voice)?,
-            Self::BusVolume { bus, volume, fade } => {
-                context.mixer.set_bus_volume(*bus, *volume, *fade)?
-            }
+            Self::BusVolume { bus, volume, fade } => context.mixer.set_bus_volume(*bus, *volume, *fade)?,
             Self::BusMute { bus, muted } => context.mixer.set_bus_muted(*bus, *muted)?,
             Self::BusSolo { bus, soloed } => context.mixer.set_bus_soloed(*bus, *soloed)?,
             Self::BusPause { bus, paused } => context.mixer.set_bus_paused(*bus, *paused)?,
@@ -312,9 +300,7 @@ impl AudioLiveEdit {
                 level,
                 tap,
             } => context.mixer.set_send(*source, *target, *level, *tap)?,
-            Self::VcaVolume { vca, volume, fade } => {
-                context.mixer.set_vca_volume(*vca, *volume, *fade)?
-            }
+            Self::VcaVolume { vca, volume, fade } => context.mixer.set_vca_volume(*vca, *volume, *fade)?,
             Self::EffectParameter { .. }
             | Self::EffectBypass { .. }
             | Self::EffectMove { .. }
@@ -349,9 +335,7 @@ impl AudioLiveEdit {
                 graph_id,
                 name,
                 at,
-            } => context
-                .audio
-                .send_graph_edit(*voice, *graph_id, name, None, *at)?,
+            } => context.audio.send_graph_edit(*voice, *graph_id, name, None, *at)?,
             Self::Sync { edit } => return edit.apply(context),
             Self::Mix { edit } => return edit.apply(context),
             Self::Reflect { edit } => return edit.apply(context),
@@ -389,22 +373,13 @@ impl AudioLiveEdit {
         Ok(())
     }
 
-    fn apply_event(
-        &self,
-        context: &mut AudioLiveContext<'_>,
-    ) -> Result<AudioLiveEditResult, AudioError> {
+    fn apply_event(&self, context: &mut AudioLiveContext<'_>) -> Result<AudioLiveEditResult, AudioError> {
         let events = context.events()?;
         match self {
-            Self::EventStart {
-                event,
-                quantization,
-            } => events.start(*event, *quantization)?,
+            Self::EventStart { event, quantization } => events.start(*event, *quantization)?,
             Self::EventStop { event, fade } => events.stop(*event, *fade)?,
             Self::EventVolume { event, volume } => events.set_volume(*event, *volume)?,
-            Self::EventRate {
-                event,
-                playback_rate,
-            } => events.set_playback_rate(*event, *playback_rate)?,
+            Self::EventRate { event, playback_rate } => events.set_playback_rate(*event, *playback_rate)?,
             Self::EventPause { event, paused } => {
                 if *paused {
                     events.pause(*event)?
@@ -414,38 +389,19 @@ impl AudioLiveEdit {
             }
             Self::EventSeek { event, seconds } => events.set_timeline_position(*event, *seconds)?,
             Self::EventKeyOff { event } => events.key_off(*event)?,
-            Self::EventParameter { event, name, value } => {
-                events.set_parameter(*event, name, *value)?
-            }
-            Self::EventLabel { event, name, label } => {
-                events.set_parameter_label(*event, name, label)?
-            }
+            Self::EventParameter { event, name, value } => events.set_parameter(*event, name, *value)?,
+            Self::EventLabel { event, name, label } => events.set_parameter_label(*event, name, label)?,
             Self::GlobalParameter { name, value } => events.set_global_parameter(name, *value)?,
             _ => unreachable!("event edits are routed by apply"),
         }
         Ok(AudioLiveEditResult::Accepted)
     }
 
-    fn apply_effect(
-        &self,
-        context: &mut AudioLiveContext<'_>,
-    ) -> Result<AudioLiveEditResult, AudioError> {
+    fn apply_effect(&self, context: &mut AudioLiveContext<'_>) -> Result<AudioLiveEditResult, AudioError> {
         match self {
-            Self::EffectParameter {
-                effect,
-                index,
-                value,
-            } => match effect.target {
-                EffectTarget::Voice(_) => {
-                    context
-                        .audio
-                        .set_effect_param(*effect, *index, value.borrowed())?
-                }
-                EffectTarget::Bus(_) => {
-                    context
-                        .mixer
-                        .set_effect_param(*effect, *index, value.borrowed())?
-                }
+            Self::EffectParameter { effect, index, value } => match effect.target {
+                EffectTarget::Voice(_) => context.audio.set_effect_param(*effect, *index, value.borrowed())?,
+                EffectTarget::Bus(_) => context.mixer.set_effect_param(*effect, *index, value.borrowed())?,
             },
             Self::EffectBypass { effect, bypass } => match effect.target {
                 EffectTarget::Voice(_) => context.audio.set_effect_bypass(*effect, *bypass)?,

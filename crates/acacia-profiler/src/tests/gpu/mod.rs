@@ -13,8 +13,7 @@ fn reported_width_wraps_but_unknown_width_does_not_guess() {
 #[test]
 fn delayed_results_keep_frame_identity_and_exact_query_count() {
     let labels = vec!["lighting".into(), "post".into()];
-    let frame =
-        GpuFrameTimings::from_timestamps(42, &labels, &[10, 30, 31, 41], None, 2.0).unwrap();
+    let frame = GpuFrameTimings::from_timestamps(42, &labels, &[10, 30, 31, 41], None, 2.0).unwrap();
     assert_eq!(frame.frame_number, 42);
     assert_eq!(frame.passes[0].name, "lighting");
     assert_eq!(frame.passes[0].duration_us, 0.04);

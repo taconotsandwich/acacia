@@ -40,10 +40,7 @@ fn canvas_snapshots(world: &World) -> Result<Vec<PlayUiCanvasSnapshot>, PlayErro
     Ok(snapshots)
 }
 
-fn hydrate_documents(
-    world: &mut World,
-    project_root: &Path,
-) -> Result<usize, acacia_asset::AssetRegistryError> {
+fn hydrate_documents(world: &mut World, project_root: &Path) -> Result<usize, acacia_asset::AssetRegistryError> {
     let mut pending = HashSet::new();
     world.for_each_instance::<acacia_ui_mount::UICanvas>(IncludeInactive, |_entity, canvas| {
         let id = canvas.document.id();

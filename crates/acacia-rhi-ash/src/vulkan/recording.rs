@@ -1,8 +1,8 @@
 use std::{cmp::Ordering, sync::Arc};
 
 use acacia_rhi::{
-    CommandPosition, CommandSite, ComputeCommand, DirectWrite, FrameOperation, OrderedSubmission,
-    RenderPassPacket, RhiResult, TransferCommand,
+    CommandPosition, CommandSite, ComputeCommand, DirectWrite, FrameOperation, OrderedSubmission, RenderPassPacket,
+    RhiResult, TransferCommand,
 };
 use ash::vk;
 
@@ -99,34 +99,21 @@ pub(super) fn record_submission(
 ) -> RhiResult<RecordedSubmission> {
     let mut commands = positioned_commands(submission);
     // The host applies these writes itself, so they record nothing and take no staging.
-    commands.retain(|command| {
-        !direct
-            .iter()
-            .any(|write| write.position == command.position)
-    });
+    commands.retain(|command| !direct.iter().any(|write| write.position == command.position));
     let render_operations = render_operation_flags(submission);
     let barrier_positions: Vec<_> = schedule
         .batches
         .iter()
-        .map(|batch| {
-            barrier_recording_position(batch.position, render_operations[batch.position.operation])
-        })
+        .map(|batch| barrier_recording_position(batch.position, render_operations[batch.position.operation]))
         .collect();
     let command_positions: Vec<_> = commands.iter().map(|command| command.position).collect();
-    let command_pool =
-        OwnedCommandPool::new(Arc::clone(&device.owner), device.owner.queue_family_index())?;
+    let command_pool = OwnedCommandPool::new(Arc::clone(&device.owner), device.owner.queue_family_index())?;
     let command_buffer = command_pool.allocate_primary()?;
-    let begin_info =
-        vk::CommandBufferBeginInfo::default().flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
+    let begin_info = vk::CommandBufferBeginInfo::default().flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
     // SAFETY: command_buffer is a fresh primary buffer from the live, externally synchronized
     // per-submission pool and begin_info contains no dangling pointers.
-    unsafe {
-        device
-            .owner
-            .raw()
-            .begin_command_buffer(command_buffer, &begin_info)
-    }
-    .map_err(|error| backend_error("failed to begin Vulkan command buffer", error))?;
+    unsafe { device.owner.raw().begin_command_buffer(command_buffer, &begin_info) }
+        .map_err(|error| backend_error("failed to begin Vulkan command buffer", error))?;
 
     let mut resources = RecordingResources::default();
     reset_written_queries(
@@ -142,9 +129,7 @@ pub(super) fn record_submission(
         &device.staging,
         &device.owner,
         commands.iter().filter_map(|command| match command.command {
-            SubmissionCommand::Transfer(TransferCommand::WriteBuffer { data, .. }) => {
-                Some(data.len())
-            }
+            SubmissionCommand::Transfer(TransferCommand::WriteBuffer { data, .. }) => Some(data.len()),
             _ => None,
         }),
     )?;
@@ -156,8 +141,7 @@ pub(super) fn record_submission(
             }
             StreamEvent::Command(index) => match commands[index].command {
                 SubmissionCommand::Transfer(command) => {
-                    TransferRecorder::new(device, command_buffer, &mut resources, &mut writes)
-                        .record(command)?;
+                    TransferRecorder::new(device, command_buffer, &mut resources, &mut writes).record(command)?;
                 }
                 SubmissionCommand::Compute { operation, command } => {
                     compute.record(&mut resources, operation, command)?;
@@ -192,11 +176,7 @@ pub(super) fn record_submission(
     // has invalidated command_buffer or its pool.
     unsafe { device.owner.raw().end_command_buffer(command_buffer) }
         .map_err(|error| backend_error("failed to end Vulkan command buffer", error))?;
-    Ok(RecordedSubmission::new(
-        command_pool,
-        command_buffer,
-        resources,
-    ))
+    Ok(RecordedSubmission::new(command_pool, command_buffer, resources))
 }
 
 fn positioned_commands<'a>(submission: &'a OrderedSubmission<'a>) -> Vec<PositionedCommand<'a>> {
@@ -206,26 +186,26 @@ fn positioned_commands<'a>(submission: &'a OrderedSubmission<'a>) -> Vec<Positio
         for frame_operation in &packet.operations {
             match frame_operation {
                 FrameOperation::Transfer(transfer) => {
-                    commands.extend(transfer.commands.iter().enumerate().map(
-                        |(command_index, command)| PositionedCommand {
+                    commands.extend(transfer.commands.iter().enumerate().map(|(command_index, command)| {
+                        PositionedCommand {
                             position: CommandPosition {
                                 operation,
                                 site: CommandSite::Command(command_index),
                             },
                             command: SubmissionCommand::Transfer(command),
-                        },
-                    ));
+                        }
+                    }));
                 }
                 FrameOperation::Compute(compute) => {
-                    commands.extend(compute.commands.iter().enumerate().map(
-                        |(command_index, command)| PositionedCommand {
+                    commands.extend(compute.commands.iter().enumerate().map(|(command_index, command)| {
+                        PositionedCommand {
                             position: CommandPosition {
                                 operation,
                                 site: CommandSite::Command(command_index),
                             },
                             command: SubmissionCommand::Compute { operation, command },
-                        },
-                    ));
+                        }
+                    }));
                 }
                 FrameOperation::Render(render) => commands.push(PositionedCommand {
                     position: CommandPosition {
@@ -241,10 +221,7 @@ fn positioned_commands<'a>(submission: &'a OrderedSubmission<'a>) -> Vec<Positio
     commands
 }
 
-pub(super) fn barrier_recording_position(
-    position: CommandPosition,
-    render_operation: bool,
-) -> CommandPosition {
+pub(super) fn barrier_recording_position(position: CommandPosition, render_operation: bool) -> CommandPosition {
     if !render_operation {
         return position;
     }

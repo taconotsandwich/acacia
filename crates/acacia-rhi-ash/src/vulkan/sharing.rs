@@ -48,8 +48,8 @@ mod opaque_fd {
     };
 
     use acacia_rhi::{
-        RhiError, RhiResult, SharedMemoryHandle, SharedTextureMemory, TextureDescriptor,
-        TextureHandle, validate_shared_texture_descriptor, validation::validate_texture_descriptor,
+        RhiError, RhiResult, SharedMemoryHandle, SharedTextureMemory, TextureDescriptor, TextureHandle,
+        validate_shared_texture_descriptor, validation::validate_texture_descriptor,
     };
     use ash::vk;
     use serde::{Deserialize, Serialize};
@@ -65,8 +65,7 @@ mod opaque_fd {
     };
 
     pub(super) const LAYOUT_TAG: [u8; 4] = *b"AVK1";
-    const HANDLE_TYPE: vk::ExternalMemoryHandleTypeFlags =
-        vk::ExternalMemoryHandleTypeFlags::OPAQUE_FD;
+    const HANDLE_TYPE: vk::ExternalMemoryHandleTypeFlags = vk::ExternalMemoryHandleTypeFlags::OPAQUE_FD;
 
     /// What the importing device checks before it maps exported memory.
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,20 +89,13 @@ mod opaque_fd {
         pub fn decode(bytes: &[u8]) -> RhiResult<Self> {
             match postcard::from_bytes::<Self>(bytes) {
                 Ok(layout) if layout.tag == LAYOUT_TAG => Ok(layout),
-                _ => Err(invalid(
-                    "the shared memory layout was not exported by a Vulkan device",
-                )),
+                _ => Err(invalid("the shared memory layout was not exported by a Vulkan device")),
             }
         }
 
         /// Checks that this device can map the memory into an image made from `descriptor`.
-        pub fn check(
-            &self,
-            identity: &DeviceIdentity,
-            descriptor: &TextureDescriptor,
-        ) -> RhiResult<()> {
-            if self.device_uuid != identity.device_uuid || self.driver_uuid != identity.driver_uuid
-            {
+        pub fn check(&self, identity: &DeviceIdentity, descriptor: &TextureDescriptor) -> RhiResult<()> {
+            if self.device_uuid != identity.device_uuid || self.driver_uuid != identity.driver_uuid {
                 return Err(RhiError::Unsupported {
                     operation: "shared textures from another device or driver",
                 });
@@ -171,11 +163,9 @@ mod opaque_fd {
 
     impl VulkanDevice {
         fn external_memory_fd(&self) -> RhiResult<&ash::khr::external_memory_fd::Device> {
-            self.owner
-                .external_memory_fd()
-                .ok_or(RhiError::Unsupported {
-                    operation: "shared textures",
-                })
+            self.owner.external_memory_fd().ok_or(RhiError::Unsupported {
+                operation: "shared textures",
+            })
         }
 
         fn shared_image(&self, descriptor: &TextureDescriptor) -> SharedImage {
@@ -190,16 +180,11 @@ mod opaque_fd {
             descriptor: &TextureDescriptor,
         ) -> RhiResult<(TextureHandle, SharedTextureMemory)> {
             let loader = self.external_memory_fd()?;
-            let mut native =
-                self.create_external_image(descriptor, vk::ExternalMemoryFeatureFlags::EXPORTABLE)?;
+            let mut native = self.create_external_image(descriptor, vk::ExternalMemoryFeatureFlags::EXPORTABLE)?;
             // SAFETY: the image was created by this logical device and is alive in native.
-            let requirements =
-                unsafe { self.owner.raw().get_image_memory_requirements(native.value) };
-            let memory_type_index = memory_type(
-                self.owner.memory_properties(),
-                requirements.memory_type_bits,
-            )
-            .ok_or_else(|| invalid("no memory type can hold the shared image"))?;
+            let requirements = unsafe { self.owner.raw().get_image_memory_requirements(native.value) };
+            let memory_type_index = memory_type(self.owner.memory_properties(), requirements.memory_type_bits)
+                .ok_or_else(|| invalid("no memory type can hold the shared image"))?;
             let mut export = vk::ExportMemoryAllocateInfo::default().handle_types(HANDLE_TYPE);
             let mut dedicated = vk::MemoryDedicatedAllocateInfo::default().image(native.value);
             let allocate_info = vk::MemoryAllocateInfo::default()
@@ -210,9 +195,7 @@ mod opaque_fd {
             // SAFETY: the chained structures outlive the call, the dedicated image is alive and
             // unbound, and the memory type index comes from the image's requirements.
             let memory = unsafe { self.owner.raw().allocate_memory(&allocate_info, None) }
-                .map_err(|error| {
-                    resource_error("failed to allocate exportable Vulkan image memory", error)
-                })?;
+                .map_err(|error| resource_error("failed to allocate exportable Vulkan image memory", error))?;
             self.bind_shared_memory(&mut native, memory)?;
             self.rest_shared_image(native.value, self.shared_image(descriptor))?;
             let get_info = vk::MemoryGetFdInfoKHR::default()
@@ -254,16 +237,15 @@ mod opaque_fd {
             self.external_memory_fd()?;
             let layout = ExportedLayout::decode(&memory.layout)?;
             layout.check(&DeviceIdentity::of(&self.owner), descriptor)?;
-            let fd = memory.handle.into_fd().map_err(|_| {
-                invalid("a Vulkan device imports shared memory only as a file descriptor")
-            })?;
-            let mut native =
-                self.create_external_image(descriptor, vk::ExternalMemoryFeatureFlags::IMPORTABLE)?;
+            let fd = memory
+                .handle
+                .into_fd()
+                .map_err(|_| invalid("a Vulkan device imports shared memory only as a file descriptor"))?;
+            let mut native = self.create_external_image(descriptor, vk::ExternalMemoryFeatureFlags::IMPORTABLE)?;
             // SAFETY: the image was created by this logical device and is alive in native.
-            let requirements =
-                unsafe { self.owner.raw().get_image_memory_requirements(native.value) };
-            let type_allowed = layout.memory_type_index < 32
-                && requirements.memory_type_bits & (1 << layout.memory_type_index) != 0;
+            let requirements = unsafe { self.owner.raw().get_image_memory_requirements(native.value) };
+            let type_allowed =
+                layout.memory_type_index < 32 && requirements.memory_type_bits & (1 << layout.memory_type_index) != 0;
             if requirements.size > layout.allocation_size || !type_allowed {
                 return Err(invalid("the exported memory cannot hold this image"));
             }
@@ -296,12 +278,9 @@ mod opaque_fd {
             validate_texture_descriptor(descriptor, &self.adapter().capabilities)?;
             validate_shared_texture_descriptor(descriptor)?;
             let format = native_format(&self.owner, descriptor.format, "shared texture")?;
-            let mut external =
-                vk::ExternalMemoryImageCreateInfo::default().handle_types(HANDLE_TYPE);
-            let create_info =
-                image::create_info(descriptor, format, false).push_next(&mut external);
-            let mut external_format =
-                vk::PhysicalDeviceExternalImageFormatInfo::default().handle_type(HANDLE_TYPE);
+            let mut external = vk::ExternalMemoryImageCreateInfo::default().handle_types(HANDLE_TYPE);
+            let create_info = image::create_info(descriptor, format, false).push_next(&mut external);
+            let mut external_format = vk::PhysicalDeviceExternalImageFormatInfo::default().handle_type(HANDLE_TYPE);
             let format_info = vk::PhysicalDeviceImageFormatInfo2::default()
                 .format(create_info.format)
                 .ty(create_info.image_type)
@@ -310,8 +289,7 @@ mod opaque_fd {
                 .flags(create_info.flags)
                 .push_next(&mut external_format);
             let mut external_properties = vk::ExternalImageFormatProperties::default();
-            let mut properties =
-                vk::ImageFormatProperties2::default().push_next(&mut external_properties);
+            let mut properties = vk::ImageFormatProperties2::default().push_next(&mut external_properties);
             // SAFETY: Vulkan 1.1 is the minimum API version; every chained structure outlives
             // this synchronous query of a physical device of the retained instance.
             unsafe {
@@ -333,9 +311,7 @@ mod opaque_fd {
             let format_properties = properties.image_format_properties;
             let memory_properties = external_properties.external_memory_properties;
             if !memory_properties.external_memory_features.contains(feature)
-                || !memory_properties
-                    .compatible_handle_types
-                    .contains(HANDLE_TYPE)
+                || !memory_properties.compatible_handle_types.contains(HANDLE_TYPE)
             {
                 return Err(RhiError::Unsupported {
                     operation: "shared textures of this format and usage",
@@ -364,11 +340,7 @@ mod opaque_fd {
         }
 
         /// Hands `memory` to `native`, which frees it after destroying the image, and binds it.
-        fn bind_shared_memory(
-            &self,
-            native: &mut NativeTexture,
-            memory: vk::DeviceMemory,
-        ) -> RhiResult<()> {
+        fn bind_shared_memory(&self, native: &mut NativeTexture, memory: vk::DeviceMemory) -> RhiResult<()> {
             native.shared = Some(SharedImageMemory {
                 memory,
                 resting: resting_layout(native.descriptor.usage),
@@ -386,17 +358,14 @@ mod opaque_fd {
             let device = self.owner.raw();
             let pool = OwnedCommandPool::new(Arc::clone(&self.owner), shared.queue_family)?;
             let command_buffer = pool.allocate_primary()?;
-            let begin_info = vk::CommandBufferBeginInfo::default()
-                .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
+            let begin_info = vk::CommandBufferBeginInfo::default().flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
             // SAFETY: the command buffer is fresh from a pool only this call uses, and the image is
             // alive and bound. The release follows the transition in a later barrier, as an
             // ownership transfer of a transitioned image must.
             unsafe {
                 device
                     .begin_command_buffer(command_buffer, &begin_info)
-                    .map_err(|error| {
-                        backend_error("failed to begin Vulkan command buffer", error)
-                    })?;
+                    .map_err(|error| backend_error("failed to begin Vulkan command buffer", error))?;
                 device.cmd_pipeline_barrier(
                     command_buffer,
                     vk::PipelineStageFlags::TOP_OF_PIPE,
@@ -427,9 +396,7 @@ mod opaque_fd {
             unsafe {
                 device
                     .queue_submit(self.owner.queue(), &submits, fence.value())
-                    .map_err(|error| {
-                        backend_error("failed to submit Vulkan command buffer", error)
-                    })?;
+                    .map_err(|error| backend_error("failed to submit Vulkan command buffer", error))?;
                 device
                     .wait_for_fences(&[fence.value()], true, u64::MAX)
                     .map_err(|error| backend_error("failed to wait for a Vulkan fence", error))

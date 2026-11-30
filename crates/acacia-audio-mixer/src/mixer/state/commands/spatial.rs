@@ -10,29 +10,18 @@ impl MixerEngine {
             } => {
                 if let Some(voice) = self.voice_mut(&voice_id) {
                     rotate_attached_soundfield(voice, source_rotation);
-                    let spatial = voice
-                        .spatial
-                        .get_or_insert_with(PreparedSpatialParams::default);
+                    let spatial = voice.spatial.get_or_insert_with(PreparedSpatialParams::default);
                     spatial.position = position;
                     spatial.velocity = glam::Vec3::ZERO;
                 }
             }
             AudioCommand::SetVoiceCone { voice_id, cone } => {
-                if let Some(spatial) = self
-                    .voice_mut(&voice_id)
-                    .and_then(|voice| voice.spatial.as_mut())
-                {
+                if let Some(spatial) = self.voice_mut(&voice_id).and_then(|voice| voice.spatial.as_mut()) {
                     spatial.cone = cone;
                 }
             }
-            AudioCommand::SetVoiceOcclusion {
-                voice_id,
-                occlusion,
-            } => {
-                if let Some(spatial) = self
-                    .voice_mut(&voice_id)
-                    .and_then(|voice| voice.spatial.as_mut())
-                {
+            AudioCommand::SetVoiceOcclusion { voice_id, occlusion } => {
+                if let Some(spatial) = self.voice_mut(&voice_id).and_then(|voice| voice.spatial.as_mut()) {
                     spatial.occlusion = occlusion;
                 }
             }
@@ -45,10 +34,7 @@ impl MixerEngine {
                     voice.listener_occlusion[listener] = occlusion;
                 }
             }
-            AudioCommand::SetVoiceListenerOcclusions {
-                voice_id,
-                occlusion,
-            } => {
+            AudioCommand::SetVoiceListenerOcclusions { voice_id, occlusion } => {
                 if let Some(voice) = self.voice_mut(&voice_id) {
                     voice.listener_occlusion = occlusion;
                 }

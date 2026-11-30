@@ -13,10 +13,7 @@ impl CoreClrHost {
         assembly: &Path,
         assembly_stem: &str,
     ) -> Result<(ScriptDispatcher, DataDispatcher, ManagedPlayDispatcher), ScriptingError> {
-        let bootstrap_type = format!(
-            "{}, {assembly_stem}",
-            managed_types::GENERATED_RUNTIME_BOOTSTRAP
-        );
+        let bootstrap_type = format!("{}, {assembly_stem}", managed_types::GENERATED_RUNTIME_BOOTSTRAP);
 
         require_managed_abi(
             &self.runtime,

@@ -114,17 +114,13 @@ pub unsafe extern "C" fn acacia_save_write_async(
     let manager = match async_manager() {
         Some(manager) => manager,
         None => {
-            set_last_error(
-                "persistence manager unavailable (no cached manager and no world pointer set)",
-            );
+            set_last_error("persistence manager unavailable (no cached manager and no world pointer set)");
             return 0;
         }
     };
 
     let data = data.to_vec();
-    start_save_async_op(move || {
-        SaveAsyncResult::Write(manager.write_save(slot_index, data, metadata).map(|_| ()))
-    })
+    start_save_async_op(move || SaveAsyncResult::Write(manager.write_save(slot_index, data, metadata).map(|_| ())))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -133,9 +129,7 @@ pub extern "C" fn acacia_save_read_async(slot_index: u32) -> u64 {
     let manager = match async_manager() {
         Some(manager) => manager,
         None => {
-            set_last_error(
-                "persistence manager unavailable (no cached manager and no world pointer set)",
-            );
+            set_last_error("persistence manager unavailable (no cached manager and no world pointer set)");
             return 0;
         }
     };
@@ -149,9 +143,7 @@ pub extern "C" fn acacia_save_list_slots_async() -> u64 {
     let manager = match async_manager() {
         Some(manager) => manager,
         None => {
-            set_last_error(
-                "persistence manager unavailable (no cached manager and no world pointer set)",
-            );
+            set_last_error("persistence manager unavailable (no cached manager and no world pointer set)");
             return 0;
         }
     };
@@ -165,9 +157,7 @@ pub extern "C" fn acacia_save_delete_async(slot_index: u32) -> u64 {
     let manager = match async_manager() {
         Some(manager) => manager,
         None => {
-            set_last_error(
-                "persistence manager unavailable (no cached manager and no world pointer set)",
-            );
+            set_last_error("persistence manager unavailable (no cached manager and no world pointer set)");
             return 0;
         }
     };
@@ -181,9 +171,7 @@ pub extern "C" fn acacia_save_exists_async(slot_index: u32) -> u64 {
     let manager = match async_manager() {
         Some(manager) => manager,
         None => {
-            set_last_error(
-                "persistence manager unavailable (no cached manager and no world pointer set)",
-            );
+            set_last_error("persistence manager unavailable (no cached manager and no world pointer set)");
             return 0;
         }
     };
@@ -252,9 +240,7 @@ pub unsafe extern "C" fn acacia_save_async_take(
         return report("out_bool", ArgError::Null { len: None });
     }
 
-    let mut ops = save_async_ops()
-        .lock()
-        .expect("save async operation table poisoned");
+    let mut ops = save_async_ops().lock().expect("save async operation table poisoned");
 
     let Some(operation) = ops.get(&handle) else {
         set_last_error("invalid save async operation handle");

@@ -4,10 +4,8 @@ use super::require_text;
 
 pub(super) fn require_absolute_path(value: &str, field: &str) -> Result<(), String> {
     let bytes = value.as_bytes();
-    let windows_drive = bytes.len() >= 3
-        && bytes[0].is_ascii_alphabetic()
-        && bytes[1] == b':'
-        && matches!(bytes[2], b'/' | b'\\');
+    let windows_drive =
+        bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && matches!(bytes[2], b'/' | b'\\');
     let windows_unc = value.starts_with(r"\\") || value.starts_with("//");
     if Path::new(value).is_absolute() || windows_drive || windows_unc {
         Ok(())

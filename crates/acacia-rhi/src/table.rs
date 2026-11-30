@@ -42,8 +42,7 @@ impl<T> Table<T> {
             });
             index
         };
-        Handle::from_parts(index, self.slots[index as usize].generation)
-            .expect("table generations are nonzero")
+        Handle::from_parts(index, self.slots[index as usize].generation).expect("table generations are nonzero")
     }
 
     pub fn get<M>(&self, handle: Handle<M>) -> RhiResult<&T> {
@@ -110,10 +109,7 @@ impl<T> Table<T> {
     }
 
     pub fn any(&self, predicate: impl FnMut(&T) -> bool) -> bool {
-        self.slots
-            .iter()
-            .filter_map(|slot| slot.value.as_ref())
-            .any(predicate)
+        self.slots.iter().filter_map(|slot| slot.value.as_ref()).any(predicate)
     }
 
     #[cfg(test)]

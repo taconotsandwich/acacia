@@ -88,10 +88,7 @@ fn root_removal_is_observed_and_requests_reconciliation() {
         Event::new(EventKind::Remove(RemoveKind::Folder)).add_path("/project/assets".into()),
     );
     assert!(changes.rescan);
-    assert_eq!(
-        changes.paths,
-        vec![("assets".to_string(), EventState::Removed)]
-    );
+    assert_eq!(changes.paths, vec![("assets".to_string(), EventState::Removed)]);
 }
 
 #[test]
@@ -99,9 +96,7 @@ fn errors_and_rescan_flags_survive_without_event_paths() {
     let changes = settled_changes(
         Path::new("/project/assets"),
         vec![
-            Err(vec![acacia_import::watch_notify::Error::generic(
-                "watch lost",
-            )]),
+            Err(vec![acacia_import::watch_notify::Error::generic("watch lost")]),
             Ok(Vec::new()),
         ],
     );
@@ -111,10 +106,7 @@ fn errors_and_rescan_flags_survive_without_event_paths() {
     let mut changes = SettledChanges::default();
     changes.absorb(
         Path::new("/project/assets"),
-        Event::new(EventKind::Access(
-            acacia_import::watch_notify::event::AccessKind::Any,
-        ))
-        .set_flag(Flag::Rescan),
+        Event::new(EventKind::Access(acacia_import::watch_notify::event::AccessKind::Any)).set_flag(Flag::Rescan),
     );
     assert!(changes.rescan);
 }
@@ -122,10 +114,7 @@ fn errors_and_rescan_flags_survive_without_event_paths() {
 #[test]
 fn atomic_save_ignores_scratch_source_and_queues_destination() {
     let mut changes = SettledChanges::default();
-    changes.absorb(
-        Path::new("/project/assets"),
-        rename(".save.tmp", "hero.gltf"),
-    );
+    changes.absorb(Path::new("/project/assets"), rename(".save.tmp", "hero.gltf"));
     assert_eq!(
         changes.paths,
         vec![("assets/hero.gltf".to_string(), EventState::Present)]
@@ -214,8 +203,7 @@ fn unspecified_events_also_report_unsupported_utf8_paths() {
     let mut changes = SettledChanges::default();
     changes.absorb(
         root,
-        Event::new(EventKind::Any)
-            .add_path(root.join(std::ffi::OsString::from_vec(b"bad-\xff.gltf".to_vec()))),
+        Event::new(EventKind::Any).add_path(root.join(std::ffi::OsString::from_vec(b"bad-\xff.gltf".to_vec()))),
     );
     assert!(changes.paths.is_empty());
     assert!(changes.rescan);
@@ -233,10 +221,7 @@ fn unix_backslashes_are_rejected_without_reporting_a_different_resource_path() {
         EventKind::Any,
     ] {
         let mut changes = SettledChanges::default();
-        changes.absorb(
-            root,
-            Event::new(kind).add_path(root.join(r"models\hero.gltf")),
-        );
+        changes.absorb(root, Event::new(kind).add_path(root.join(r"models\hero.gltf")));
         assert!(changes.paths.is_empty());
         assert!(changes.rescan);
         assert_eq!(changes.errors.len(), 1);

@@ -60,10 +60,7 @@ impl UiExtensionAttachments {
 
     /// How many elements are attached across every canvas.
     pub fn len(&self) -> usize {
-        self.canvases
-            .values()
-            .map(|attached| attached.rows.len())
-            .sum()
+        self.canvases.values().map(|attached| attached.rows.len()).sum()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -71,10 +68,7 @@ impl UiExtensionAttachments {
     }
 
     /// The live elements of the extension registered at `extension`.
-    pub(super) fn elements_of(
-        &self,
-        extension: usize,
-    ) -> impl Iterator<Item = UiExtensionElement> + use<'_> {
+    pub(super) fn elements_of(&self, extension: usize) -> impl Iterator<Item = UiExtensionElement> + use<'_> {
         self.canvases
             .values()
             .flat_map(|attached| attached.rows.iter())
@@ -117,12 +111,10 @@ impl UiExtensionAttachments {
                 if !authored.is_element() {
                     continue;
                 }
-                let Some(extension) = extensions.iter().position(|extension| {
-                    extension
-                        .elements()
-                        .iter()
-                        .any(|claimed| *claimed == authored.tag)
-                }) else {
+                let Some(extension) = extensions
+                    .iter()
+                    .position(|extension| extension.elements().iter().any(|claimed| *claimed == authored.tag))
+                else {
                     continue;
                 };
                 rows.push(AttachedRow {

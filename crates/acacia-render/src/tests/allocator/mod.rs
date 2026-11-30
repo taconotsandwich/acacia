@@ -66,8 +66,7 @@ fn render_scale_scales_viewport_relative_allocation_but_not_imported_output() {
                 depth_or_array_layers: 1,
             },
             format: acacia_gpu::TextureFormat::Rgba8Unorm,
-            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
-                | acacia_gpu::TextureUsages::TEXTURE_BINDING,
+            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT | acacia_gpu::TextureUsages::TEXTURE_BINDING,
             mip_level_count: 1,
             sample_count: 1,
             dimension: acacia_gpu::TextureDimension::D2,
@@ -108,15 +107,9 @@ fn render_scale_scales_viewport_relative_allocation_but_not_imported_output() {
     let allocated_hdr_size = textures.size(hdr).unwrap();
     let allocated_swapchain_size = textures.size(swapchain).unwrap();
 
+    assert_eq!((allocated_hdr_size.width, allocated_hdr_size.height), (160, 90));
     assert_eq!(
-        (allocated_hdr_size.width, allocated_hdr_size.height),
-        (160, 90)
-    );
-    assert_eq!(
-        (
-            allocated_swapchain_size.width,
-            allocated_swapchain_size.height
-        ),
+        (allocated_swapchain_size.width, allocated_swapchain_size.height),
         (native_width, native_height)
     );
     assert_eq!(allocs.texture_handle(swapchain_id), Some(swapchain));
@@ -174,12 +167,7 @@ fn fixed_size_allocation() {
 
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_pass("shadow", |b| {
-        b.write_color_fixed(
-            "shadow_map",
-            acacia_gpu::TextureFormat::Depth32Float,
-            2048,
-            2048,
-        );
+        b.write_color_fixed("shadow_map", acacia_gpu::TextureFormat::Depth32Float, 2048, 2048);
     });
     graph.import_texture("swap", TextureHandle::PLACEHOLDER);
     graph.add_pass("out", |b| {
@@ -457,8 +445,7 @@ fn imported_passthrough() {
                 depth_or_array_layers: 1,
             },
             format: acacia_gpu::TextureFormat::Rgba8Unorm,
-            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
-                | acacia_gpu::TextureUsages::TEXTURE_BINDING,
+            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT | acacia_gpu::TextureUsages::TEXTURE_BINDING,
             mip_level_count: 1,
             sample_count: 1,
             dimension: acacia_gpu::TextureDimension::D2,

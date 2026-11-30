@@ -7,9 +7,7 @@ fn host_routes_session_snapshot() {
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let mut host = EditorFixture::with_session(session);
 
-    let response = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.EditorApplication.Session",
-    ));
+    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.Session"));
 
     assert!(response.is_success());
     let value = response.value.unwrap();
@@ -26,38 +24,27 @@ fn application_routes_drive_the_installed_backend_and_session_state() {
         .install_play_backend(LogPlayBackend::new(Vec::new()))
         .unwrap();
 
-    let enter = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.EditorApplication.EnterPlayMode",
-    ));
+    let enter = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.EnterPlayMode"));
     assert!(enter.is_success(), "enter failed: {enter:?}");
     assert_eq!(host.session.play_session_state(), PlaySessionState::Playing);
 
-    let pause = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.EditorApplication.PausePlayMode",
-    ));
+    let pause = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.PausePlayMode"));
     assert!(pause.is_success(), "pause failed: {pause:?}");
     assert_eq!(host.session.play_session_state(), PlaySessionState::Paused);
 
     let step = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.EditorApplication.StepFrame")
-            .with_argument("frames", 3_u64.into()),
+        EditorHostRequest::new("Acacia.Editor.EditorApplication.StepFrame").with_argument("frames", 3_u64.into()),
     );
     assert!(step.is_success(), "step failed: {step:?}");
     assert_eq!(host.session.play_session_state(), PlaySessionState::Paused);
 
-    let exit = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.EditorApplication.ExitPlayMode",
-    ));
+    let exit = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.ExitPlayMode"));
     assert!(exit.is_success(), "exit failed: {exit:?}");
     assert_eq!(host.session.play_session_state(), PlaySessionState::Stopped);
 
-    let state = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.EditorApplication.PlayModeState",
-    ));
+    let state = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.PlayModeState"));
     assert_eq!(
-        state
-            .value
-            .and_then(|value| value.as_str().map(str::to_owned)),
+        state.value.and_then(|value| value.as_str().map(str::to_owned)),
         Some("Edit".to_string())
     );
 }
@@ -104,10 +91,7 @@ fn headless_snapshot_reports_validation_diagnostics() {
     assert_eq!(list_field(&value, "nodeDiagnostics").len(), 1);
     assert_eq!(list_field(&value, "consoleEntries").len(), 1);
     let diagnostic = &list_field(&value, "nodeDiagnostics")[0];
-    assert_eq!(
-        string_field(diagnostic, "code"),
-        "MissingComponentDescriptor"
-    );
+    assert_eq!(string_field(diagnostic, "code"), "MissingComponentDescriptor");
     assert_eq!(string_field(diagnostic, "nodeId"), "player");
     assert_eq!(string_field(diagnostic, "source"), "validation");
 }
@@ -206,24 +190,16 @@ fn error_pause_pauses_play_mode_only_for_runtime_errors() {
     );
     assert!(enable.is_success());
     assert!(
-        host.dispatch(EditorHostRequest::new(
-            "Acacia.Editor.EditorApplication.EnterPlayMode",
-        ))
-        .is_success()
+        host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.EnterPlayMode",))
+            .is_success()
     );
     assert!(
-        host.dispatch(EditorHostRequest::new(
-            "Acacia.Editor.EditorApplication.StepFrame",
-        ))
-        .is_success()
+        host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.StepFrame",))
+            .is_success()
     );
-    let state = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.EditorApplication.PlayModeState",
-    ));
+    let state = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.PlayModeState"));
     assert_eq!(
-        state
-            .value
-            .and_then(|value| value.as_str().map(str::to_string)),
+        state.value.and_then(|value| value.as_str().map(str::to_string)),
         Some("Playing".to_string())
     );
 
@@ -239,24 +215,16 @@ fn error_pause_pauses_play_mode_only_for_runtime_errors() {
     );
     assert!(enable.is_success());
     assert!(
-        host.dispatch(EditorHostRequest::new(
-            "Acacia.Editor.EditorApplication.EnterPlayMode",
-        ))
-        .is_success()
+        host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.EnterPlayMode",))
+            .is_success()
     );
     assert!(
-        host.dispatch(EditorHostRequest::new(
-            "Acacia.Editor.EditorApplication.StepFrame",
-        ))
-        .is_success()
+        host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.StepFrame",))
+            .is_success()
     );
-    let state = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.EditorApplication.PlayModeState",
-    ));
+    let state = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.PlayModeState"));
     assert_eq!(
-        state
-            .value
-            .and_then(|value| value.as_str().map(str::to_string)),
+        state.value.and_then(|value| value.as_str().map(str::to_string)),
         Some("Paused".to_string())
     );
 }
@@ -314,18 +282,12 @@ fn console_sequence_numbers_survive_clearing_and_trimming() {
     );
 
     for index in 0..2_000 {
-        state.push_console_entry(crate::state::ConsoleEntry::info(
-            format!("entry {index}"),
-            "test",
-        ));
+        state.push_console_entry(crate::state::ConsoleEntry::info(format!("entry {index}"), "test"));
     }
     let entries = console_sequences(state, Some(2_000));
     assert_eq!(
         entries,
-        vec![
-            (Some(2_001), "entry 1998".into()),
-            (Some(2_002), "entry 1999".into())
-        ],
+        vec![(Some(2_001), "entry 1998".into()), (Some(2_002), "entry 1999".into())],
         "trimming the oldest entries must not renumber the rest"
     );
 }

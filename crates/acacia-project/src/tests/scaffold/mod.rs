@@ -1,6 +1,5 @@
 fn open_project_import_store(project: &std::path::Path) -> acacia_asset::ProjectImportStore {
-    let store =
-        acacia_asset::ProjectImportStore::open(project).expect("project import store must open");
+    let store = acacia_asset::ProjectImportStore::open(project).expect("project import store must open");
     assert!(
         store.generation_sha256().is_some(),
         "scaffold must copy an active import generation"

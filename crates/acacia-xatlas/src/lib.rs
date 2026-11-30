@@ -43,12 +43,7 @@ unsafe extern "C" {
         result: *mut *mut c_void,
         info: *mut NativeInfo,
     ) -> i32;
-    fn acacia_xatlas_copy(
-        handle: *const c_void,
-        uvs: *mut f32,
-        vertex_sources: *mut u32,
-        indices: *mut u32,
-    );
+    fn acacia_xatlas_copy(handle: *const c_void, uvs: *mut f32, vertex_sources: *mut u32, indices: *mut u32);
     fn acacia_xatlas_destroy(handle: *mut c_void);
 }
 
@@ -94,9 +89,7 @@ pub fn generate(
     }
     let normalized: Vec<[f32; 3]> = positions
         .iter()
-        .map(|point| {
-            std::array::from_fn(|axis| ((f64::from(point[axis]) - min[axis]) / scale) as f32)
-        })
+        .map(|point| std::array::from_fn(|axis| ((f64::from(point[axis]) - min[axis]) / scale) as f32))
         .collect();
     for triangle in indices.as_chunks::<3>().0 {
         let [a, b, c] = [triangle[0], triangle[1], triangle[2]].map(|i| normalized[i as usize]);
@@ -125,11 +118,7 @@ pub fn generate(
         return Err(GenerateError::Parameterization);
     }
     let handle = NativeAtlas(NonNull::new(handle).ok_or(GenerateError::InvalidOutput)?);
-    if info.index_count != index_count
-        || info.vertex_count == 0
-        || info.width == 0
-        || info.height == 0
-    {
+    if info.index_count != index_count || info.vertex_count == 0 || info.width == 0 || info.height == 0 {
         return Err(GenerateError::InvalidOutput);
     }
     let mut atlas = Atlas {
@@ -157,24 +146,12 @@ pub fn generate(
         .iter()
         .flatten()
         .any(|uv| !uv.is_finite() || !(0.0..=1.0).contains(uv))
-        || atlas
-            .vertex_sources
-            .iter()
-            .any(|&source| source >= vertex_count)
-        || atlas
-            .indices
-            .iter()
-            .any(|&index| index >= info.vertex_count)
+        || atlas.vertex_sources.iter().any(|&source| source >= vertex_count)
+        || atlas.indices.iter().any(|&index| index >= info.vertex_count)
     {
         return Err(GenerateError::InvalidOutput);
     }
-    for (triangle, original) in atlas
-        .indices
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .zip(indices.as_chunks::<3>().0)
-    {
+    for (triangle, original) in atlas.indices.as_chunks::<3>().0.iter().zip(indices.as_chunks::<3>().0) {
         if triangle
             .iter()
             .zip(original)
@@ -182,8 +159,7 @@ pub fn generate(
         {
             return Err(GenerateError::InvalidOutput);
         }
-        let [a, b, c] =
-            [triangle[0], triangle[1], triangle[2]].map(|i| atlas.uvs[i as usize].map(f64::from));
+        let [a, b, c] = [triangle[0], triangle[1], triangle[2]].map(|i| atlas.uvs[i as usize].map(f64::from));
         let area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
         if area == 0.0 {
             return Err(GenerateError::InvalidOutput);

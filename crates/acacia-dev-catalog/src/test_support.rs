@@ -5,8 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{
     cargo_inventory::{
-        CargoInventory, FeaturePredicate, GatedModule, InventoryKind, InventoryPackage,
-        InventoryTarget, ModuleTest,
+        CargoInventory, FeaturePredicate, GatedModule, InventoryKind, InventoryPackage, InventoryTarget, ModuleTest,
     },
     step_catalog::CatalogStep,
 };

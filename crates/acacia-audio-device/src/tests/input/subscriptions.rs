@@ -9,8 +9,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 #[test]
 fn input_recording_needs_no_pump_and_keeps_native_pcm_despite_main_reader_overflow() {
     let (mut writer, reader) = ring(1, 2, &clock(24_000));
-    let mut session =
-        AudioInputSession::with_capture(reader, format(24_000, 2, 48_000, 1)).unwrap();
+    let mut session = AudioInputSession::with_capture(reader, format(24_000, 2, 48_000, 1)).unwrap();
     let recording = session
         .start_recording(acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 8 })
         .unwrap();
@@ -23,11 +22,7 @@ fn input_recording_needs_no_pump_and_keeps_native_pcm_despite_main_reader_overfl
     assert!(recording.status().finished);
     let recorded = recording.finish();
     assert_eq!(
-        (
-            recorded.clip.sample_rate,
-            recorded.clip.channels,
-            recorded.clip.frames
-        ),
+        (recorded.clip.sample_rate, recorded.clip.channels, recorded.clip.frames),
         (24_000, 2, 3)
     );
     assert_eq!(recorded.status.dropped_frames, 0);
@@ -42,15 +37,10 @@ fn input_subscribers_keep_native_frames_and_timestamps_without_consuming_the_mai
     let clock = clock(48_000);
     clock.advance(9000);
     let (mut writer, reader) = ring(4, 2, &clock);
-    let mut session =
-        AudioInputSession::with_capture(reader, format(48_000, 2, 48_000, 2)).unwrap();
+    let mut session = AudioInputSession::with_capture(reader, format(48_000, 2, 48_000, 2)).unwrap();
     writer.write(&[0.0; 8]);
-    let mut small = session
-        .subscribe_pcm(AudioPcmOptions { capacity_frames: 2 })
-        .unwrap();
-    let mut large = session
-        .subscribe_pcm(AudioPcmOptions { capacity_frames: 8 })
-        .unwrap();
+    let mut small = session.subscribe_pcm(AudioPcmOptions { capacity_frames: 2 }).unwrap();
+    let mut large = session.subscribe_pcm(AudioPcmOptions { capacity_frames: 8 }).unwrap();
     let time = CaptureTimestamp {
         host_time_nanos: 1_000_000_000,
         callback_delay_nanos: 1_000_000,
@@ -63,10 +53,7 @@ fn input_subscribers_keep_native_frames_and_timestamps_without_consuming_the_mai
     let mut samples = [0.0; 8];
     let read = large.read(&mut samples).unwrap();
     assert_eq!(samples, [0.25; 8]);
-    assert_eq!(
-        (read.frames, read.source_frame, read.dsp_sample),
-        (4, 4, 8952)
-    );
+    assert_eq!((read.frames, read.source_frame, read.dsp_sample), (4, 4, 8952));
     assert_eq!(read.host_time_nanos, time.host_time_nanos);
     assert_eq!(read.timestamp_source, AudioTimestampSource::Host);
     assert!(!read.discontinuous);
@@ -109,8 +96,7 @@ fn subscriber_format_is_native_even_when_the_main_reader_converts() {
 #[test]
 fn retirement_backpressure_delays_installation_without_callback_allocations_or_frees() {
     let (mut writer, reader) = ring(32, 1, &clock(48_000));
-    let mut session =
-        AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
+    let mut session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
     let old: Vec<_> = (0..8)
         .map(|_| session.subscribe_pcm(AudioPcmOptions::default()).unwrap())
         .collect();
@@ -124,10 +110,7 @@ fn retirement_backpressure_delays_installation_without_callback_allocations_or_f
         .collect();
     let operations = measure_memory_operations(|| writer.write(&[1.0; 4]));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    assert!(
-        new.iter()
-            .all(|reader| reader.status().available_frames == 0)
-    );
+    assert!(new.iter().all(|reader| reader.status().available_frames == 0));
     session.read(&mut [0.0; 4]).unwrap();
     let operations = measure_memory_operations(|| writer.write(&[0.5; 4]));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
@@ -143,8 +126,7 @@ fn retirement_backpressure_delays_installation_without_callback_allocations_or_f
 #[test]
 fn stopped_and_pending_subscriptions_finish_on_capture_loss_or_shutdown() {
     let (mut writer, reader) = ring(32, 1, &clock(48_000));
-    let mut session =
-        AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
+    let mut session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
     let installed = session.subscribe_pcm(AudioPcmOptions::default()).unwrap();
     writer.write(&[1.0; 4]);
     let pending = session.subscribe_pcm(AudioPcmOptions::default()).unwrap();
@@ -164,8 +146,7 @@ fn stopped_and_pending_subscriptions_finish_on_capture_loss_or_shutdown() {
 fn registration_racing_source_shutdown_never_leaves_an_unfinished_reader() {
     for _ in 0..32 {
         let (writer, reader) = ring(32, 1, &clock(48_000));
-        let session =
-            AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
+        let session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
         let shutdown = std::thread::spawn(move || drop(writer));
         let subscriber = session.subscribe_pcm(AudioPcmOptions { capacity_frames: 4 });
         shutdown.join().unwrap();

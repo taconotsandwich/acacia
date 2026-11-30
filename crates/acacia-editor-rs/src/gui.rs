@@ -3,10 +3,9 @@ use crate::{
     native::{HostRequest, PresentationOperation},
 };
 use acacia_ui_api::{
-    UiActionBatch, UiActionCursor, UiActionEvent, UiActionReadErrorData, UiCommandCanvas,
-    UiCommandError, UiCommandFindElement, UiCommandId, UiCommandResultValueData,
-    UiCommandTargetValue, UiDirectResult, UiElementId, UiMessage, UiMessageRootKind,
-    UiMessageWriter, UiPresentationCommand, UiPresentationCommandData, UiPropertyId,
+    UiActionBatch, UiActionCursor, UiActionEvent, UiActionReadErrorData, UiCommandCanvas, UiCommandError,
+    UiCommandFindElement, UiCommandId, UiCommandResultValueData, UiCommandTargetValue, UiDirectResult, UiElementId,
+    UiMessage, UiMessageRootKind, UiMessageWriter, UiPresentationCommand, UiPresentationCommandData, UiPropertyId,
     UiPropertyValue, UiPropertyValueData,
 };
 use std::{
@@ -21,8 +20,7 @@ pub(crate) use owner::GuiOwner;
 #[doc(hidden)]
 pub use owner::Surface;
 pub use records::{
-    BindingWrite, CollectionChange, CollectionField, CollectionKey, CollectionRecord,
-    PresentationValue, StyleValue,
+    BindingWrite, CollectionChange, CollectionField, CollectionKey, CollectionRecord, PresentationValue, StyleValue,
 };
 
 type ClearActions = Rc<dyn Fn() -> Vec<String>>;
@@ -100,11 +98,7 @@ impl<T: 'static> EditorGui<T> {
                 })
                 .collect()
         }));
-        Self {
-            owner,
-            state,
-            handlers,
-        }
+        Self { owner, state, handlers }
     }
     pub fn presentation(&self) -> Result<UiPresentation, String> {
         self.owner.check()?;
@@ -124,11 +118,10 @@ impl<T: 'static> EditorGui<T> {
     /// embeds.
     pub fn load(&self, path: &str) -> Result<(), String> {
         self.owner.check()?;
-        if !is_project_relative(path)
-            && acacia_script_manifest::editor::package_asset_path(path).is_none()
-        {
+        if !is_project_relative(path) && acacia_script_manifest::editor::package_asset_path(path).is_none() {
             return Err(
-                "Editor UI documents must use a project-relative path or package://<package>/<path>, separated by '/'".into(),
+                "Editor UI documents must use a project-relative path or package://<package>/<path>, separated by '/'"
+                    .into(),
             );
         }
         *self.state.document.borrow_mut() = Some(path.into());
@@ -143,9 +136,7 @@ impl<T: 'static> EditorGui<T> {
         if element.trim().is_empty() {
             return Err("An action element id must not be empty".into());
         }
-        self.handlers
-            .borrow_mut()
-            .push((element.into(), Rc::new(handler)));
+        self.handlers.borrow_mut().push((element.into(), Rc::new(handler)));
         Ok(())
     }
     pub fn request_repaint(&self) -> Result<(), String> {
@@ -220,10 +211,8 @@ impl UiPresentation {
         .map_err(|error| error.to_string())
     }
     pub fn read_actions(&self, cursor: UiActionCursor) -> Result<Vec<u8>, String> {
-        serde_json::from_value(self.reach(PresentationOperation::ReadActions {
-            cursor: cursor.get(),
-        })?)
-        .map_err(|error| error.to_string())
+        serde_json::from_value(self.reach(PresentationOperation::ReadActions { cursor: cursor.get() })?)
+            .map_err(|error| error.to_string())
     }
     fn command(
         &self,
@@ -231,9 +220,7 @@ impl UiPresentation {
     ) -> Result<Option<UiCommandResultValueData>, String> {
         let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
         let command = UiPresentationCommand::new(build(&mut writer)?);
-        let commands = writer
-            .push_list(&[command])
-            .map_err(|error| error.to_string())?;
+        let commands = writer.push_list(&[command]).map_err(|error| error.to_string())?;
         let bytes = writer
             .finish(&acacia_ui_api::UiPresentationCommands {
                 producing_frame: 0,
@@ -242,31 +229,21 @@ impl UiPresentation {
             .map_err(|error| error.to_string())?;
         let result = self.execute(&bytes)?;
         let message = UiMessage::parse(&result).map_err(|error| error.to_string())?;
-        let root = message
-            .root::<UiDirectResult>()
-            .map_err(|error| error.to_string())?;
-        let results = message
-            .list(root.results)
-            .map_err(|error| error.to_string())?;
+        let root = message.root::<UiDirectResult>().map_err(|error| error.to_string())?;
+        let results = message.list(root.results).map_err(|error| error.to_string())?;
         let result = results.first().ok_or("Missing UI command result")?;
         self.last_error.set(result.error.get());
         if result.error.get().is_some() {
             return Ok(None);
         }
-        result
-            .value
-            .data()
-            .map(Some)
-            .map_err(|error| error.to_string())
+        result.value.data().map(Some).map_err(|error| error.to_string())
     }
     pub fn document_instance(&self) -> Result<Option<acacia_ui_api::UiDocumentInstanceId>, String> {
         match self.command(|_| {
-            Ok(UiPresentationCommandData::TryGetDocumentInstance(
-                UiCommandCanvas {
-                    command: UiCommandId::new(1),
-                    canvas: self.canvas,
-                },
-            ))
+            Ok(UiPresentationCommandData::TryGetDocumentInstance(UiCommandCanvas {
+                command: UiCommandId::new(1),
+                canvas: self.canvas,
+            }))
         })? {
             Some(UiCommandResultValueData::DocumentInstance(instance)) => Ok(Some(instance)),
             None => Ok(None),
@@ -284,13 +261,11 @@ impl UiPresentation {
             return Ok(None);
         };
         match self.command(|writer| {
-            Ok(UiPresentationCommandData::TryFindElement(
-                UiCommandFindElement {
-                    command: UiCommandId::new(1),
-                    document_instance,
-                    authored_id: writer.push_str(id).map_err(|error| error.to_string())?,
-                },
-            ))
+            Ok(UiPresentationCommandData::TryFindElement(UiCommandFindElement {
+                command: UiCommandId::new(1),
+                document_instance,
+                authored_id: writer.push_str(id).map_err(|error| error.to_string())?,
+            }))
         })? {
             Some(UiCommandResultValueData::Element(element)) => Ok(Some(element)),
             None => Ok(None),
@@ -375,9 +350,7 @@ fn action_batch(bytes: &[u8]) -> Result<(UiMessage<'_>, UiActionBatch), String> 
     if message.header().root_kind != UiMessageRootKind::ActionBatch {
         return Err("Expected an action batch".into());
     }
-    let batch = message
-        .root::<UiActionBatch>()
-        .map_err(|error| error.to_string())?;
+    let batch = message.root::<UiActionBatch>().map_err(|error| error.to_string())?;
     Ok((message, batch))
 }
 

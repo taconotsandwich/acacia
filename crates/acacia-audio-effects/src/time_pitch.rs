@@ -5,8 +5,7 @@ use self::vocoder::Vocoder;
 
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::resample::{
-    MAX_FILTER_LOOKAHEAD, ResampleScratch, ResampleSpec, convert_source_format_into,
-    snap_source_frame,
+    MAX_FILTER_LOOKAHEAD, ResampleScratch, ResampleSpec, convert_source_format_into, snap_source_frame,
 };
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 
@@ -63,12 +62,7 @@ pub struct TimePitchProcessor {
 }
 
 impl TimePitchProcessor {
-    pub fn new(
-        channels: usize,
-        sample_rate: u32,
-        window: usize,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub fn new(channels: usize, sample_rate: u32, window: usize, memory: &AudioMemory) -> Result<Self, AudioError> {
         assert!((1..=crate::dsp::MAX_CHANNELS).contains(&channels));
         assert!(matches!(window, 512 | 2048 | 4096));
         let hop = window / 32;
@@ -99,9 +93,7 @@ impl TimePitchProcessor {
             hop,
             vocoders,
             windows: (0..channels).map(|_| vec![0.0; window]).collect(),
-            chunks: (0..channels)
-                .map(|_| Vec::with_capacity(chunk_capacity))
-                .collect(),
+            chunks: (0..channels).map(|_| Vec::with_capacity(chunk_capacity)).collect(),
             filled: 0,
             input_frames: 0,
             stretched: Vec::with_capacity(stretched_capacity),
@@ -179,12 +171,8 @@ impl TimePitchProcessor {
         for sample in frame {
             *sample = self.output.pop_front().expect("complete output frame");
         }
-        let mut position = self
-            .positions
-            .pop_front()
-            .expect("output frame source position");
-        position.step =
-            self.positions.front().expect("next output position").frame - position.frame;
+        let mut position = self.positions.pop_front().expect("output frame source position");
+        position.step = self.positions.front().expect("next output position").frame - position.frame;
         Some(position)
     }
 
@@ -198,8 +186,7 @@ impl TimePitchProcessor {
         self.filled = 0;
         self.input_frames = 0;
         self.stretched.clear();
-        self.stretched
-            .resize(MAX_FILTER_LOOKAHEAD * self.channels, 0.0);
+        self.stretched.resize(MAX_FILTER_LOOKAHEAD * self.channels, 0.0);
         self.synthesis_end = MAX_FILTER_LOOKAHEAD as f64;
         self.output_fraction = 0.0;
         self.segments.clear();
@@ -248,12 +235,9 @@ impl TimePitchProcessor {
     }
 
     fn render_ready(&mut self) {
-        let ready_end =
-            (self.stretched.len() / self.channels).saturating_sub(MAX_FILTER_LOOKAHEAD) as f64;
+        let ready_end = (self.stretched.len() / self.channels).saturating_sub(MAX_FILTER_LOOKAHEAD) as f64;
         while let Some(segment) = self.segments.front_mut() {
-            let available =
-                snap_source_frame((ready_end - segment.position).max(0.0) / segment.pitch).ceil()
-                    as usize;
+            let available = snap_source_frame((ready_end - segment.position).max(0.0) / segment.pitch).ceil() as usize;
             let frames = segment.frames.min(available);
             if frames == 0 {
                 break;

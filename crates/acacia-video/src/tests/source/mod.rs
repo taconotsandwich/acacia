@@ -75,10 +75,7 @@ fn an_empty_or_missing_file_is_rejected_at_open() {
 
     let missing = std::env::temp_dir().join("acacia-video-source-absent");
     std::fs::remove_file(&missing).ok();
-    assert!(matches!(
-        FileSource::open(&missing),
-        Err(VideoError::Decode(_))
-    ));
+    assert!(matches!(FileSource::open(&missing), Err(VideoError::Decode(_))));
 }
 
 #[test]
@@ -93,9 +90,6 @@ fn directories_with_container_extensions_are_rejected_before_opening() {
     for name in ["clip.mp4", "clip.av1"] {
         let path = root.path().join(name);
         std::fs::create_dir(&path).unwrap();
-        assert!(matches!(
-            FileSource::open(&path),
-            Err(VideoError::Unsupported(_))
-        ));
+        assert!(matches!(FileSource::open(&path), Err(VideoError::Unsupported(_))));
     }
 }

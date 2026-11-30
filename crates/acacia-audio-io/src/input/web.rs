@@ -118,9 +118,8 @@ pub(super) fn open(
     if let Some(device) = &options.device {
         acacia_audio_mixer::backend::browser_device(device)?;
     }
-    let window = web_sys::window().ok_or_else(|| {
-        AudioError::Device("microphone capture needs the browser main thread".to_string())
-    })?;
+    let window = web_sys::window()
+        .ok_or_else(|| AudioError::Device("microphone capture needs the browser main thread".to_string()))?;
     let media = window
         .navigator()
         .media_devices()
@@ -150,20 +149,15 @@ pub(super) fn open(
         options.buffer_size
     }
     .clamp(1, u32::try_from(capacity_frames).unwrap_or(u32::MAX));
-    let buffer_count = u32::try_from(capacity_frames.div_ceil(chunk_frames as usize).max(2))
-        .map_err(|_| AudioError::InvalidParameter {
+    let buffer_count = u32::try_from(capacity_frames.div_ceil(chunk_frames as usize).max(2)).map_err(|_| {
+        AudioError::InvalidParameter {
             name: "capture transfer buffers",
             reason: "buffer count exceeds the browser range",
-        })?;
+        }
+    })?;
     let storage = storage::reserve(memory, chunk_frames, channels, buffer_count)?;
     capture.storage = Some(Rc::clone(&storage));
-    let (writer, reader) = capture_ring(
-        capacity_frames,
-        usize::from(channels),
-        device_rate,
-        clock,
-        memory,
-    )?;
+    let (writer, reader) = capture_ring(capacity_frames, usize::from(channels), device_rate, clock, memory)?;
 
     for event in ["pointerdown", "keydown"] {
         let context = context.clone();
@@ -173,9 +167,7 @@ pub(super) fn open(
         });
         window
             .add_event_listener_with_callback(event, listener.as_ref().unchecked_ref())
-            .map_err(|error| {
-                AudioError::Device(format!("capture activation: {}", describe(&error)))
-            })?;
+            .map_err(|error| AudioError::Device(format!("capture activation: {}", describe(&error))))?;
         capture.resume.push((event, listener));
     }
     let id = NEXT_CAPTURE.fetch_add(1, Ordering::Relaxed);
@@ -194,10 +186,7 @@ pub(super) fn open(
         reader,
         device: DeviceFormat {
             buffering: Default::default(),
-            id: options
-                .device
-                .clone()
-                .unwrap_or_else(|| "webaudio:default".to_string()),
+            id: options.device.clone().unwrap_or_else(|| "webaudio:default".to_string()),
             name: String::new(),
             channels: device_channels,
             sample_rate: device_rate,
@@ -206,9 +195,7 @@ pub(super) fn open(
 }
 
 impl Owner {
-    pub(super) fn processing_status(
-        &self,
-    ) -> acacia_audio_mixer::input::processing::AudioInputProcessingStatus {
+    pub(super) fn processing_status(&self) -> acacia_audio_mixer::input::processing::AudioInputProcessingStatus {
         CAPTURES.with(|captures| {
             captures
                 .borrow()
@@ -292,12 +279,7 @@ pub(super) fn describe(error: &JsValue) -> String {
 }
 
 fn context_of(id: u64) -> Option<web_sys::AudioContext> {
-    CAPTURES.with(|captures| {
-        captures
-            .borrow()
-            .get(&id)
-            .map(|capture| capture.context.clone())
-    })
+    CAPTURES.with(|captures| captures.borrow().get(&id).map(|capture| capture.context.clone()))
 }
 
 fn tracks(stream: &web_sys::MediaStream) -> Vec<web_sys::MediaStreamTrack> {
@@ -370,27 +352,20 @@ async fn connect_capture(
     Ok(())
 }
 
-async fn open_stream(
-    media: &web_sys::MediaDevices,
-    request: &StreamRequest,
-) -> Result<web_sys::MediaStream, String> {
+async fn open_stream(media: &web_sys::MediaDevices, request: &StreamRequest) -> Result<web_sys::MediaStream, String> {
     let audio = web_sys::MediaTrackConstraints::new();
     processing::apply(&audio, request.processing);
     if let Some(channel) = request.source_channel {
         let count = js_sys::Object::new();
         js_sys::Reflect::set(&count, &"min".into(), &u32::from(channel + 1).into())
             .map_err(|error| describe(&error))?;
-        js_sys::Reflect::set(&audio, &"channelCount".into(), &count)
-            .map_err(|error| describe(&error))?;
+        js_sys::Reflect::set(&audio, &"channelCount".into(), &count).map_err(|error| describe(&error))?;
     } else {
         audio.set_channel_count_i32(i32::from(request.channels));
     }
     if let Some(device) = &request.device {
         let exact = web_sys::ConstrainDomStringParameters::new();
-        exact.set_exact_str(
-            acacia_audio_mixer::backend::browser_device(device)
-                .map_err(|error| error.to_string())?,
-        );
+        exact.set_exact_str(acacia_audio_mixer::backend::browser_device(device).map_err(|error| error.to_string())?);
         audio.set_device_id_constrain_dom_string_parameters(&exact);
     }
     let constraints = web_sys::MediaStreamConstraints::new();
@@ -477,13 +452,7 @@ fn build_graph(
         .port()
         .map_err(|error| format!("capture port: {}", describe(&error)))?;
     let lifecycle = lifecycle::Lifecycle::new(context, stream, &port, shared.clone())?;
-    let on_block = block_writer(
-        port.clone(),
-        writer,
-        request,
-        context.clone(),
-        lifecycle.gate.clone(),
-    );
+    let on_block = block_writer(port.clone(), writer, request, context.clone(), lifecycle.gate.clone());
     port.set_onmessage(Some(on_block.as_ref().unchecked_ref()));
     let on_error = lost_reporter(&shared, "capture processor failed");
     node.set_onprocessorerror(Some(on_error.as_ref().unchecked_ref()));
@@ -508,10 +477,7 @@ fn build_graph(
     Ok((connected, identity))
 }
 
-fn lost_reporter(
-    shared: &Arc<CaptureShared>,
-    message: &'static str,
-) -> Closure<dyn FnMut(web_sys::Event)> {
+fn lost_reporter(shared: &Arc<CaptureShared>, message: &'static str) -> Closure<dyn FnMut(web_sys::Event)> {
     let shared = Arc::clone(shared);
     Closure::<dyn FnMut(web_sys::Event)>::new(move |_| shared.report_lost(message.to_string()))
 }
@@ -527,8 +493,8 @@ fn block_writer(
     let mut scratch = vec![0.0f32; request.chunk_frames as usize * usize::from(request.channels)];
     Closure::<dyn FnMut(web_sys::MessageEvent)>::new(move |event: web_sys::MessageEvent| {
         let data = event.data();
-        let Ok(block) = js_sys::Reflect::get(&data, &"block".into())
-            .and_then(|value| value.dyn_into::<js_sys::Float32Array>())
+        let Ok(block) =
+            js_sys::Reflect::get(&data, &"block".into()).and_then(|value| value.dyn_into::<js_sys::Float32Array>())
         else {
             return;
         };
@@ -536,8 +502,7 @@ fn block_writer(
             .ok()
             .and_then(|value| value.as_f64());
         if !gate.accepts(epoch) {
-            let _ =
-                port.post_message_with_transferable(&block, &js_sys::Array::of1(&block.buffer()));
+            let _ = port.post_message_with_transferable(&block, &js_sys::Array::of1(&block.buffer()));
             return;
         }
         let Some(time) = js_sys::Reflect::get(&data, &"time".into())
@@ -563,8 +528,7 @@ fn block_writer(
             &scratch,
             CaptureTimestamp {
                 host_time_nanos: (time * 1_000_000_000.0) as u64,
-                callback_delay_nanos: ((context.current_time() - time).max(0.0) * 1_000_000_000.0)
-                    as u64,
+                callback_delay_nanos: ((context.current_time() - time).max(0.0) * 1_000_000_000.0) as u64,
                 source: AudioTimestampSource::AudioContext,
             },
         );

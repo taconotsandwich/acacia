@@ -33,11 +33,7 @@ pub(crate) fn sample_cycles(elapsed: f64, duration: f64, legs: Option<u64>) -> C
 /// `u64` to a float is many instructions on the baseline instruction set.
 #[inline(always)]
 fn total_of_legs(duration: f64, legs: u64) -> f64 {
-    if legs == 1 {
-        duration
-    } else {
-        duration * legs as f64
-    }
+    if legs == 1 { duration } else { duration * legs as f64 }
 }
 
 /// The leg `sample_cycles` would report, without computing its progress.

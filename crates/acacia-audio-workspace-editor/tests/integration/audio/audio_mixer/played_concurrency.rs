@@ -76,9 +76,7 @@ fn saved_mixer(group: Group) -> String {
     }
     editor.click(SET);
     let shown = format!("Steps: at most {}", group.max_count);
-    editor.settle("the group shows", |editor| {
-        editor.shown(GROUPS).contains(&shown)
-    });
+    editor.settle("the group shows", |editor| editor.shown(GROUPS).contains(&shown));
     let saved = editor.disk(MIXER_PATH);
     editor.stop();
     saved
@@ -100,9 +98,7 @@ fn saved_members(mixer: &str, priorities: &[&str]) -> Vec<String> {
         editor.type_into("sync-concurrency-groups", "Steps");
         editor.type_into("sync-concurrency-priority", priority);
         editor.click("sync-concurrency-set");
-        editor.settle("the member saves", |editor| {
-            editor.disk(EVENT_PATH) != opened
-        });
+        editor.settle("the member saves", |editor| editor.disk(EVENT_PATH) != opened);
         saved.push(editor.disk(EVENT_PATH));
     }
     editor.settle("the panel lists the member", |editor| {
@@ -202,11 +198,7 @@ fn a_saved_group_limited_to_its_owner_counts_each_owner_apart() {
     assert_level(stage.rest(1_024), QUIET, "its owner is at the count");
 
     start_as(&mut stage, &second, two, 2);
-    assert_level(
-        stage.rest(1_024),
-        QUIET + LOUD,
-        "the other owner has its own",
-    );
+    assert_level(stage.rest(1_024), QUIET + LOUD, "the other owner has its own");
 }
 
 #[test]
@@ -256,11 +248,7 @@ fn saved_ducking_lowers_the_older_sound_and_lets_it_recover() {
     assert_follows(&heard, 0, ATTACK, |frame| {
         MIDDLE + LOUD * (1.0 - 0.5 * frame as f32 / ATTACK as f32)
     });
-    assert_level(
-        heard[ATTACK + 512],
-        MIDDLE + 0.5 * LOUD,
-        "the older is down",
-    );
+    assert_level(heard[ATTACK + 512], MIDDLE + 0.5 * LOUD, "the older is down");
 
     stage.events().stop(newest, Fade::NONE).unwrap();
     let heard = stage.play(RECOVERY + 2_048);
@@ -309,11 +297,7 @@ fn saved_ducking_by_priority_lowers_the_lower_priority_whatever_its_age() {
     let low = sounding(&stage, &members[1], "low", MIDDLE);
     stage.start(&high, 1);
     stage.start(&low, 2);
-    assert_level(
-        stage.rest(1_024),
-        LOUD + 0.5 * MIDDLE,
-        "the newer is the lower",
-    );
+    assert_level(stage.rest(1_024), LOUD + 0.5 * MIDDLE, "the newer is the lower");
 }
 
 #[test]
@@ -333,10 +317,7 @@ fn a_saved_stop_lowest_priority_group_goes_by_the_priority_each_event_saved() {
     assert_level(stage.rest(1_024), MIDDLE, "the only one");
 
     let higher = stage.create(&high);
-    stage
-        .events()
-        .start(higher, Quantization::Immediate)
-        .unwrap();
+    stage.events().start(higher, Quantization::Immediate).unwrap();
     stage.rest(1_024);
     stage.settle_voices(1);
     assert_level(stage.rest(1_024), LOUD, "the higher takes its place");

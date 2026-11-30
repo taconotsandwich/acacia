@@ -11,11 +11,7 @@ fn audio() -> (TestHost, crossbeam_channel::Receiver<DeadlineUpdate>) {
 fn timeline() -> MidiFileTimeline {
     MidiFile::parse(
         &acacia_audio_core::AudioMemory::default(),
-        &smf(
-            0,
-            24_000,
-            &[&[0, 0x90, 60, 100, 10, 0x80, 60, 0, 10, 0xff, 0x2f, 0]],
-        ),
+        &smf(0, 24_000, &[&[0, 0x90, 60, 100, 10, 0x80, 60, 0, 10, 0xff, 0x2f, 0]]),
         MidiFileOptions::default(),
     )
     .unwrap()
@@ -55,10 +51,7 @@ fn scheduled_start_lateness_and_end_events_are_allocation_free() {
         MidiFileEventKind::Meta { kind: 0x2f, .. }
     ));
     let status = player.status().unwrap();
-    assert_eq!(
-        (status.dispatched, status.late, status.position_frame),
-        (3, 2, 20)
-    );
+    assert_eq!((status.dispatched, status.late, status.position_frame), (3, 2, 20));
     assert!(status.finished);
     assert!(player.pop_due().unwrap().is_none());
 }
@@ -223,14 +216,7 @@ fn invalid_clock_rate_foreign_clock_and_overflow_are_rejected() {
     let (first, _rx) = audio();
     let (second, _rx2) = audio();
     let mut beats = BeatClock::new(first.clock_handle());
-    assert!(
-        MidiFilePlayback::new(
-            &second,
-            timeline(),
-            beats.schedule_beat(&first, 1.0).unwrap()
-        )
-        .is_err()
-    );
+    assert!(MidiFilePlayback::new(&second, timeline(), beats.schedule_beat(&first, 1.0).unwrap()).is_err());
     let wrong = MidiFile::parse(
         &acacia_audio_core::AudioMemory::default(),
         &smf(0, 96, &[&[0, 0xff, 0x2f, 0]]),

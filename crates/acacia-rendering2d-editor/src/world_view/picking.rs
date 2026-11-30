@@ -7,8 +7,8 @@ use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform2D};
 use acacia_editor_host::viewport_contract::world_space_canvases;
 use acacia_editor_host::world_view::extensions::{
-    WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewPickOrder,
-    keep_world_view_hit, resolve_world_view_asset,
+    WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewPickOrder, keep_world_view_hit,
+    resolve_world_view_asset,
 };
 use acacia_render2d::{Sprite, SpriteRenderer, TextureAtlas};
 use glam::Vec2;
@@ -59,24 +59,14 @@ fn place_sprite(
     let atlas = resolve_world_view_asset(context.world, &sprite.atlas)?;
     // Effective pivot follows the render path: the asset's baked pivot when
     // `FLAG_USE_ASSET_PIVOT` is set, else the renderer override.
-    let pivot = if sprite_renderer
-        .flags
-        .get(acacia_render2d::FLAG_USE_ASSET_PIVOT)
-    {
+    let pivot = if sprite_renderer.flags.get(acacia_render2d::FLAG_USE_ASSET_PIVOT) {
         sprite.pivot
     } else {
         sprite_renderer.pivot
     };
     let ppu_s = sprite.pixels_per_unit.max(f32::EPSILON);
     let size = Vec2::new(sprite.rect.width() / ppu_s, sprite.rect.height() / ppu_s);
-    Some((
-        SpriteQuad {
-            transform,
-            size,
-            pivot,
-        },
-        atlas,
-    ))
+    Some((SpriteQuad { transform, size, pivot }, atlas))
 }
 
 /// Resolve the effective, loaded sprite for picking, mirroring the render
@@ -107,11 +97,7 @@ fn resolve_pick_sprite(
 struct SpritePicking;
 
 impl WorldViewExtension for SpritePicking {
-    fn pick_2d(
-        &self,
-        context: &WorldViewContext<'_>,
-        point: Vec2,
-    ) -> Option<(WorldViewPickOrder, Entity)> {
+    fn pick_2d(&self, context: &WorldViewContext<'_>, point: Vec2) -> Option<(WorldViewPickOrder, Entity)> {
         let mut best = None;
         consider_sprites(context, point, &mut |key, entity| {
             keep_world_view_hit(&mut best, key, entity)
@@ -128,11 +114,7 @@ impl WorldViewExtension for SpritePicking {
             };
             // The UI draws a world-space canvas after the 2D pass.
             if canvas2d_world_hit(point, &transform, canvas.world_size) {
-                keep_world_view_hit(
-                    &mut best,
-                    WorldViewPickOrder::Canvas(canvas.sort_order),
-                    canvas.entity,
-                );
+                keep_world_view_hit(&mut best, WorldViewPickOrder::Canvas(canvas.sort_order), canvas.entity);
             }
         }
         best

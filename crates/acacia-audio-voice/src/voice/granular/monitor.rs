@@ -29,10 +29,7 @@ pub struct GranularMonitor(Arc<Shared>);
 
 impl GranularMonitor {
     pub(super) fn new(memory: &AudioMemory) -> Result<Self, AudioError> {
-        let storage = memory.reserve(
-            AudioMemoryCategory::Dsp,
-            arc_storage_bytes::<Shared>() as u64,
-        )?;
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, arc_storage_bytes::<Shared>() as u64)?;
         Ok(Self(Arc::new(Shared {
             sequence: AtomicU32::new(0),
             position: AtomicU64::new(0),
@@ -67,9 +64,7 @@ impl GranularMonitor {
             .position
             .store(status.playhead_seconds.to_bits(), Ordering::Relaxed);
         self.0.active.store(status.active_grains, Ordering::Relaxed);
-        self.0
-            .dropped
-            .store(status.dropped_grains, Ordering::Relaxed);
+        self.0.dropped.store(status.dropped_grains, Ordering::Relaxed);
         self.0.sequence.fetch_add(1, Ordering::Release);
     }
 }

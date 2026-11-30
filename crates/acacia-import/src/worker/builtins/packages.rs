@@ -49,10 +49,7 @@ const PACKAGE_UI: &str = "acacia-ui";
 const PACKAGE_VIDEO: &str = "acacia-video";
 
 #[cfg(any(test, feature = "import-worker"))]
-pub(super) fn register_enabled_importers(
-    registry: &mut impl ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
+pub(super) fn register_enabled_importers(registry: &mut impl ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     crate::acaciadata_importer::register_unconditional_typed_data(registry);
     #[cfg(feature = "acacia-graph")]
     register_graph_importers(registry, &package_enabled);
@@ -120,10 +117,7 @@ pub(super) fn register_enabled_importers(
     }
 }
 
-pub(super) fn register_worker_request_hooks(
-    hooks: &mut WorkerRequestHooks,
-    package_enabled: impl Fn(&str) -> bool,
-) {
+pub(super) fn register_worker_request_hooks(hooks: &mut WorkerRequestHooks, package_enabled: impl Fn(&str) -> bool) {
     #[cfg(feature = "acacia-video")]
     if package_enabled(PACKAGE_VIDEO) {
         acacia_video_import::register_worker_request_hooks(hooks);
@@ -152,10 +146,7 @@ pub(super) fn register_copy_importer_extensions(
 }
 
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-graph"))]
-fn register_graph_importers(
-    registry: &mut impl ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
+fn register_graph_importers(registry: &mut impl ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     if !package_enabled(PACKAGE_GRAPH) {
         acacia_graph_import::register(registry, Default::default());
         return;
@@ -206,19 +197,13 @@ fn register_graph_importers(
 }
 
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-rendering"))]
-fn register_render_importers(
-    registry: &mut impl ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
+fn register_render_importers(registry: &mut impl ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     if !package_enabled(PACKAGE_RENDER) {
         return;
     }
     #[cfg(feature = "acacia-terrain3d")]
     if package_enabled(PACKAGE_TERRAIN) {
-        acacia_rendering_import::register_with_terrain(
-            registry,
-            acacia_terrain3d_import::terrain_image_importer(),
-        );
+        acacia_rendering_import::register_with_terrain(registry, acacia_terrain3d_import::terrain_image_importer());
     } else {
         acacia_rendering_import::register(registry);
     }
@@ -227,50 +212,35 @@ fn register_render_importers(
 }
 
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-import-gltf"))]
-fn register_gltf_importer(
-    registry: &mut impl ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
+fn register_gltf_importer(registry: &mut impl ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     if package_enabled(PACKAGE_IMPORT_GLTF) {
         acacia_gltf::register(registry, package_enabled(PACKAGE_ANIMATION));
     }
 }
 
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-import-fbx"))]
-fn register_fbx_importer(
-    registry: &mut impl ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
+fn register_fbx_importer(registry: &mut impl ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     if package_enabled(PACKAGE_IMPORT_FBX) {
         acacia_fbx::register(registry, package_enabled(PACKAGE_ANIMATION));
     }
 }
 
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-import-obj"))]
-fn register_obj_importer(
-    registry: &mut impl ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
+fn register_obj_importer(registry: &mut impl ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     if package_enabled(PACKAGE_IMPORT_OBJ) {
         acacia_obj::register(registry);
     }
 }
 
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-video"))]
-fn register_video_importers(
-    registry: &mut impl ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
+fn register_video_importers(registry: &mut impl ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     if package_enabled(PACKAGE_VIDEO) {
         acacia_video_import::register(registry);
     }
 }
 
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-tilemap"))]
-fn register_tilemap_importers(
-    registry: &mut impl ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
+fn register_tilemap_importers(registry: &mut impl ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     if !package_enabled(PACKAGE_TILEMAP) {
         return;
     }
@@ -278,20 +248,14 @@ fn register_tilemap_importers(
 }
 
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-terrain3d"))]
-fn register_terrain_importers(
-    registry: &mut impl ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
+fn register_terrain_importers(registry: &mut impl ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     if package_enabled(PACKAGE_TERRAIN) {
         acacia_terrain3d_import::register(registry);
     }
 }
 
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-ui"))]
-fn register_ui_importers(
-    registry: &mut impl ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
+fn register_ui_importers(registry: &mut impl ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     if package_enabled(PACKAGE_UI) {
         acacia_ui_import::register(registry);
     }

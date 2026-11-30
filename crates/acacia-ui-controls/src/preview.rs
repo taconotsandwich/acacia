@@ -97,9 +97,7 @@ impl Preview {
         {
             return None;
         }
-        let fit = (context.viewport[0] / context.image[0])
-            .min(context.viewport[1] / context.image[1])
-            * self.scale;
+        let fit = (context.viewport[0] / context.image[0]).min(context.viewport[1] / context.image[1]) * self.scale;
         let mut normalized = [0.0; 2];
         for axis in 0..2 {
             let drawn = context.image[axis] * fit;

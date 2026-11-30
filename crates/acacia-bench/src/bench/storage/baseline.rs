@@ -27,12 +27,7 @@
 
 use super::*;
 
-pub(super) fn set_baseline(
-    home: &Path,
-    path: &Path,
-    mut run: Run,
-    reason: &str,
-) -> Result<bool, String> {
+pub(super) fn set_baseline(home: &Path, path: &Path, mut run: Run, reason: &str) -> Result<bool, String> {
     if reason.trim().is_empty() {
         return Err("baseline reason must not be empty".into());
     }
@@ -68,8 +63,7 @@ pub(super) fn set_baseline(
             }
         };
         if let Some(reason) = omitted {
-            run.absent
-                .insert(format!("{}:{:?}", sample.id, sample.metric), reason);
+            run.absent.insert(format!("{}:{:?}", sample.id, sample.metric), reason);
         }
     }
     for (sample, reason) in &run.absent {
@@ -93,9 +87,7 @@ pub(super) fn set_baseline(
     });
     run.reference = None;
     let _shared = namespace::reserve_shared(&namespace::global(home))?;
-    let destination = namespace::global(home)
-        .join("baseline-inputs")
-        .join(&run.artifact.id);
+    let destination = namespace::global(home).join("baseline-inputs").join(&run.artifact.id);
     super::super::prepare::cache::pin_at(&mut run.artifact, &destination)?;
     write(
         path,
@@ -124,7 +116,8 @@ pub(super) fn set_baseline(
     println!("BASELINE {} reason={reason}", path.display());
     if had_failures {
         return Err(
-            "benchmark workload failed or absolute limit breached; affected targets recorded as absent in baseline".into(),
+            "benchmark workload failed or absolute limit breached; affected targets recorded as absent in baseline"
+                .into(),
         );
     }
     Ok(false)
@@ -133,9 +126,8 @@ pub(super) fn set_baseline(
 pub(in crate::bench) fn missing_reason(run: &Run, sample: &Sample) -> String {
     let reason = run.absent.iter().find_map(|(key, reason)| {
         let (case, metric) = key.rsplit_once(':')?;
-        (metric == sample.metric.as_str()
-            && super::super::registry::within_cases(&sample.id, &[case]))
-        .then_some(reason.as_str())
+        (metric == sample.metric.as_str() && super::super::registry::within_cases(&sample.id, &[case]))
+            .then_some(reason.as_str())
     });
     let detail = reason.map_or(String::new(), |reason| format!(": {reason}"));
     format!(

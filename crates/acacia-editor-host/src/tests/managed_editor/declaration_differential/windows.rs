@@ -10,9 +10,7 @@ pub(super) fn window_services() -> std::rc::Rc<crate::editor_services::EditorSer
     let renderer = || TestWorldView::new(1, 1);
     std::rc::Rc::new(
         EditorServices::new(EditorServiceInputs {
-            session: std::rc::Rc::new(std::cell::RefCell::new(
-                acacia_editor::session::EditorSession::new(),
-            )),
+            session: std::rc::Rc::new(std::cell::RefCell::new(acacia_editor::session::EditorSession::new())),
             managed_editor: Default::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
             world_views: Some(crate::world_view::WorldViews {
@@ -29,9 +27,7 @@ pub(super) fn window_services() -> std::rc::Rc<crate::editor_services::EditorSer
 
 #[test]
 fn window_hooks_follow_dock_focus_selection_hierarchy_and_asset_changes() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("hooks.txt");
     let source = r#"
@@ -50,10 +46,7 @@ public sealed class Hooks : EditorWindow
     protected override void OnBecameInvisible() => Log("invisible");
 }
 "#
-    .replace(
-        "MARKER",
-        &serde_json::to_string(marker.to_str().unwrap()).unwrap(),
-    );
+    .replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap());
     let assembly = build_fixture_assembly(&managed_editor_dir(), fixture.path(), &source);
     let services = window_services();
     services.session().borrow_mut().new_world(None);
@@ -75,31 +68,20 @@ public sealed class Hooks : EditorWindow
     services.sync_extension_windows();
     services.sync_extension_windows();
     assert_eq!(drain(), "visible\n");
-    services
-        .focus_extension_window(None, Some("hooks"))
-        .unwrap();
-    services
-        .focus_extension_window(None, Some("hooks"))
-        .unwrap();
-    services
-        .focus_extension_window(Some("other"), None)
-        .unwrap();
+    services.focus_extension_window(None, Some("hooks")).unwrap();
+    services.focus_extension_window(None, Some("hooks")).unwrap();
+    services.focus_extension_window(Some("other"), None).unwrap();
     assert_eq!(drain(), "focus\n");
     services.session().borrow_mut().create_node();
     services.deliver_editor_events();
     assert_eq!(drain(), "hierarchy\nselection\n");
     let node = services.session().borrow().selected_node_ids()[0].clone();
-    services.session().borrow_mut().set_node_transform(
-        &node,
-        [1.0, 2.0, 3.0],
-        [0.0, 0.0, 0.0, 1.0],
-        [1.0; 3],
-    );
+    services
+        .session()
+        .borrow_mut()
+        .set_node_transform(&node, [1.0, 2.0, 3.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
     services.deliver_editor_events();
-    assert!(
-        drain().is_empty(),
-        "transform edits do not change the hierarchy"
-    );
+    assert!(drain().is_empty(), "transform edits do not change the hierarchy");
     services.postprocess_assets(crate::import_watcher::ImportedAssetChanges {
         events: vec![crate::import_watcher::AssetChangeEvent::imported(
             acacia_core::AssetId::new(),
@@ -108,10 +90,7 @@ public sealed class Hooks : EditorWindow
     });
     services.deliver_editor_events();
     assert_eq!(drain(), "project\n");
-    services
-        .dock()
-        .borrow_mut()
-        .open_or_select_panel("inspector");
+    services.dock().borrow_mut().open_or_select_panel("inspector");
     services.sync_extension_windows();
     assert_eq!(drain(), "lost\ninvisible\n");
     shutdown_startup_session().unwrap();
@@ -119,9 +98,7 @@ public sealed class Hooks : EditorWindow
 
 #[test]
 fn a_window_registered_at_runtime_can_open_and_keep_its_menu_entry_after_closing() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let fixture = tempfile::tempdir().unwrap();
     let assembly = build_fixture_assembly(
         &managed_editor_dir(),
@@ -155,17 +132,13 @@ public static class RuntimeCommands
             ExtensionProvider::CoreClr,
         ))
         .unwrap();
-    services
-        .execute_extension_command("menu:Tools/Open Runtime")
-        .unwrap();
+    services.execute_extension_command("menu:Tools/Open Runtime").unwrap();
     assert!(
         services.dock().borrow().is_panel_mounted("runtime"),
         "runtime registration reaches the native dock"
     );
     assert!(services.extension_window_error("runtime").is_none());
-    services
-        .execute_extension_command("menu:Tools/Close Runtime")
-        .unwrap();
+    services.execute_extension_command("menu:Tools/Close Runtime").unwrap();
     assert!(!services.dock().borrow().is_panel_mounted("runtime"));
     assert!(
         services
@@ -181,9 +154,7 @@ public static class RuntimeCommands
 
 #[test]
 fn multiple_window_instances_keep_their_panels_and_fields_across_reload() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("values.txt");
     let source = r#"
@@ -204,10 +175,7 @@ public static class PaletteCommands
     public static void NewPalette() => EditorWindows.OpenNew<Palette>().Value = ++created;
 }
 "#
-    .replace(
-        "MARKER",
-        &serde_json::to_string(marker.to_str().unwrap()).unwrap(),
-    );
+    .replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap());
     let assembly = build_fixture_assembly(&managed_editor_dir(), fixture.path(), &source);
     let services = window_services();
     let install = || {
@@ -224,24 +192,15 @@ public static class PaletteCommands
     };
     install();
     for _ in 0..2 {
-        services
-            .execute_extension_command("menu:Tools/New Palette")
-            .unwrap();
+        services.execute_extension_command("menu:Tools/New Palette").unwrap();
     }
     let open = open_windows().unwrap();
     assert_eq!(open.len(), 2);
-    assert!(
-        open.values()
-            .all(|content| content.declaration_id == "palette")
-    );
-    assert!(
-        open.keys()
-            .all(|id| services.dock().borrow().is_panel_mounted(id))
-    );
+    assert!(open.values().all(|content| content.declaration_id == "palette"));
+    assert!(open.keys().all(|id| services.dock().borrow().is_panel_mounted(id)));
     let second = open.keys().find(|id| id.as_str() != "palette").unwrap();
     assert!(services.dock().borrow_mut().float_panel(second));
-    let views =
-        crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(&services);
+    let views = crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(&services);
     assert_eq!(views.windows.len(), 2);
     assert!(
         views
@@ -266,18 +225,13 @@ public static class PaletteCommands
 
 fn source(marker: &Path, generation: &str) -> String {
     include_str!("window_fixture.cs")
-        .replace(
-            "MARKER",
-            &serde_json::to_string(marker.to_str().unwrap()).unwrap(),
-        )
+        .replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap())
         .replace("GENERATION", generation)
 }
 
 #[test]
 fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet = managed_editor_dir();
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("windows.txt");
@@ -312,15 +266,9 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
     services.sync_extension_windows();
     services.dock().borrow_mut().dock_floating_panel("main");
     services.sync_extension_windows();
-    services
-        .dock()
-        .borrow_mut()
-        .open_or_select_panel("inspector");
+    services.dock().borrow_mut().open_or_select_panel("inspector");
     services.sync_extension_windows();
-    assert!(
-        drain().is_empty(),
-        "moving or hiding a tab must preserve its instance"
-    );
+    assert!(drain().is_empty(), "moving or hiding a tab must preserve its instance");
 
     services.execute_extension_command("close").unwrap();
     assert!(!services.dock().borrow().is_panel_mounted("main"));
@@ -334,16 +282,10 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
     services.sync_extension_windows();
     assert_eq!(drain(), "first:main:disable\n");
 
-    services
-        .dock()
-        .borrow_mut()
-        .open_or_select_panel("self-close");
+    services.dock().borrow_mut().open_or_select_panel("self-close");
     services.sync_extension_windows();
     assert!(!services.dock().borrow().is_panel_mounted("self-close"));
-    assert_eq!(
-        drain(),
-        "first:self-close:enable\nfirst:self-close:disable\n"
-    );
+    assert_eq!(drain(), "first:self-close:enable\nfirst:self-close:disable\n");
 
     services.dock().borrow_mut().open_or_select_panel("failure");
     services.sync_extension_windows();
@@ -359,10 +301,7 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
         "first:failure:enable\nfirst:failure:gui\nfirst:failure:disable\n"
     );
     services.sync_extension_windows();
-    assert!(
-        drain().is_empty(),
-        "a failed open must not retry every frame"
-    );
+    assert!(drain().is_empty(), "a failed open must not retry every frame");
     services.dock().borrow_mut().toggle_panel("failure");
     services.sync_extension_windows();
     services.dock().borrow_mut().open_or_select_panel("failure");
@@ -375,10 +314,7 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
     services.execute_extension_command("open").unwrap();
     drain();
 
-    write(
-        &fixture.path().join("FixturePlugin.cs"),
-        &source(&marker, "rejected"),
-    );
+    write(&fixture.path().join("FixturePlugin.cs"), &source(&marker, "rejected"));
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
     assert!(
         CoreClrDeclarationProducer
@@ -394,10 +330,7 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
     );
     assert!(open_windows().unwrap().contains_key("main"));
 
-    write(
-        &fixture.path().join("FixturePlugin.cs"),
-        &source(&marker, "next"),
-    );
+    write(&fixture.path().join("FixturePlugin.cs"), &source(&marker, "next"));
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
     install();
     // The old code stops before the new code starts, and the windows open
@@ -412,18 +345,13 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
     assert_eq!(services.dock().borrow().title_for("main"), "next main");
     shutdown_startup_session().unwrap();
     shutdown_startup_session().unwrap();
-    assert_eq!(
-        drain(),
-        "next:deinitialize\nnext:main:disable\nnext:startup:disable\n"
-    );
+    assert_eq!(drain(), "next:deinitialize\nnext:main:disable\nnext:startup:disable\n");
 }
 
 #[test]
 fn open_window_documents_and_repaints_reach_their_panel_views() {
     use crate::managed_editor::presentation::{EditorDeclarationSnapshot, RegisteredWindowView};
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet = managed_editor_dir();
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("windows.txt");

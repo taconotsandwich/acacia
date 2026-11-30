@@ -6,8 +6,7 @@ use super::*;
 use crate::graph::descriptor::{DescriptorCompileError, ParameterKind, compile_descriptor};
 use crate::graph::node::GraphNode;
 
-const FIXTURE: &[u8] =
-    include_bytes!("../../../../../tests/fixtures/animation-graph-motion-match.bin");
+const FIXTURE: &[u8] = include_bytes!("../../../../../tests/fixtures/animation-graph-motion-match.bin");
 
 /// Every MotionMatch field set to a non-default value.
 fn steering_graph() -> AnimationGraphDescriptor {
@@ -59,12 +58,7 @@ fn the_shared_fixture_decodes_and_re_encodes_byte_for_byte() {
 
 #[test]
 fn steering_fields_survive_round_trip() {
-    for (velocity, facing) in [
-        (None, None),
-        (Some(1), None),
-        (None, Some(2)),
-        (Some(2), Some(1)),
-    ] {
+    for (velocity, facing) in [(None, None), (Some(1), None), (None, Some(2)), (Some(2), Some(1))] {
         let mut graph = steering_graph();
         let config = motion_match(&mut graph);
         config.desired_velocity_parameter = velocity.map(AnimationParameterId);
@@ -99,10 +93,7 @@ fn compilation_rejects_invalid_steering() {
         let error = compile_descriptor(&graph).unwrap_err();
 
         assert!(
-            matches!(
-                error,
-                DescriptorCompileError::InvalidNodeInput { node: 1, .. }
-            ),
+            matches!(error, DescriptorCompileError::InvalidNodeInput { node: 1, .. }),
             "{half_life}: {error}"
         );
     }

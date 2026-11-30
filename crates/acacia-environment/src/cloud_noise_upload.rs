@@ -36,11 +36,7 @@ impl CloudNoiseState {
     }
 }
 
-pub(crate) fn upload_volume(
-    gpu: &GpuDevice,
-    size: u32,
-    data: &[u8],
-) -> Result<api::Texture, GpuError> {
+pub(crate) fn upload_volume(gpu: &GpuDevice, size: u32, data: &[u8]) -> Result<api::Texture, GpuError> {
     let extent = api::Extent3d {
         width: size,
         height: size,
@@ -53,9 +49,7 @@ pub(crate) fn upload_volume(
         sample_count: 1,
         dimension: api::TextureDimension::D3,
         format: api::TextureFormat::Rgba8Unorm,
-        usage: api::TextureUsages::TEXTURE_BINDING
-            | api::TextureUsages::COPY_DST
-            | api::TextureUsages::COPY_SRC,
+        usage: api::TextureUsages::TEXTURE_BINDING | api::TextureUsages::COPY_DST | api::TextureUsages::COPY_SRC,
         view_formats: &[],
     })?;
     gpu.write_texture(

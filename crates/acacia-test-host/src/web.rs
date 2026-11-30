@@ -2,9 +2,8 @@ use std::{cell::RefCell, rc::Rc};
 
 use acacia_runtime::{TestAppMode, TestAppOptions};
 use acacia_test::{
-    FailureKind, TestFailure, TestHost, TestLanguage, TestOptions, TestPresentation,
-    TestSessionRequest, TestSessionResponse, WorkerRequest, WorkerRequestEnvelope, WorkerResponse,
-    WorkerResponseEnvelope,
+    FailureKind, TestFailure, TestHost, TestLanguage, TestOptions, TestPresentation, TestSessionRequest,
+    TestSessionResponse, WorkerRequest, WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope,
 };
 use wasm_bindgen::prelude::*;
 
@@ -58,22 +57,15 @@ impl WebTestWorker {
         let response = match serde_json::from_str::<WorkerRequestEnvelope>(&request) {
             Ok(WorkerRequestEnvelope { id, request }) => {
                 let response = match request {
-                    WorkerRequest::Session(request) => {
-                        WorkerResponse::Session(worker.session(request).await)
-                    }
-                    WorkerRequest::Evidence(request) => {
-                        WorkerResponse::Evidence(if worker.session.is_some() {
-                            Err(setup("evidence transfer requires an idle case"))
-                        } else {
-                            worker.evidence.request(request)
-                        })
-                    }
+                    WorkerRequest::Session(request) => WorkerResponse::Session(worker.session(request).await),
+                    WorkerRequest::Evidence(request) => WorkerResponse::Evidence(if worker.session.is_some() {
+                        Err(setup("evidence transfer requires an idle case"))
+                    } else {
+                        worker.evidence.request(request)
+                    }),
                     WorkerRequest::Shutdown => WorkerResponse::Stopped(worker.shutdown().await),
                 };
-                WorkerResponseEnvelope {
-                    id: Some(id),
-                    response,
-                }
+                WorkerResponseEnvelope { id: Some(id), response }
             }
             Err(error) => WorkerResponseEnvelope {
                 id: None,
@@ -97,16 +89,11 @@ struct WebWorker {
 }
 
 impl WebWorker {
-    async fn session(
-        &mut self,
-        request: TestSessionRequest,
-    ) -> Result<TestSessionResponse, TestFailure> {
+    async fn session(&mut self, request: TestSessionRequest) -> Result<TestSessionResponse, TestFailure> {
         match request {
             TestSessionRequest::Discover { gpu_adapter, .. } => {
                 if gpu_adapter.is_some() {
-                    return Err(capability(
-                        "browser tests cannot enforce a GPU adapter class",
-                    ));
+                    return Err(capability("browser tests cannot enforce a GPU adapter class"));
                 }
                 self.claim_boot()?;
                 let mut tests = Vec::new();
@@ -153,19 +140,13 @@ impl WebWorker {
                 }
             }
             TestSessionRequest::Advance => {
-                let session = self
-                    .session
-                    .as_mut()
-                    .ok_or_else(|| setup("no active browser test"))?;
+                let session = self.session.as_mut().ok_or_else(|| setup("no active browser test"))?;
                 Ok(TestSessionResponse::Progress {
                     state: session.advance(&mut self.host).await,
                 })
             }
             TestSessionRequest::Finish { cancel } => {
-                let session = self
-                    .session
-                    .take()
-                    .ok_or_else(|| setup("no active browser test"))?;
+                let session = self.session.take().ok_or_else(|| setup("no active browser test"))?;
                 let result = session.finish(&mut self.host, cancel).await;
                 self.surface = None;
                 Ok(TestSessionResponse::Finished {
@@ -184,9 +165,7 @@ impl WebWorker {
     ) -> Result<TestSessionResponse, TestFailure> {
         options.validate().map_err(setup)?;
         if options.gpu_adapter.is_some() {
-            return Err(capability(
-                "browser tests cannot enforce a GPU adapter class",
-            ));
+            return Err(capability("browser tests cannot enforce a GPU adapter class"));
         }
         if options.host != TestHost::Player || options.presentation == TestPresentation::Windowed {
             return Err(capability(
@@ -227,9 +206,7 @@ impl WebWorker {
                     .find(|case| case.id == id)
                     .ok_or_else(|| format!("unknown browser test: {id}"))?;
                 if selected.language != TestLanguage::Csharp {
-                    return Err(
-                        "browser test host does not support native script registration".into(),
-                    );
+                    return Err("browser test host does not support native script registration".into());
                 }
                 selected.options = options.clone();
                 descriptor = Some(selected);
@@ -249,10 +226,7 @@ impl WebWorker {
             aliases,
         );
         self.session = Some(session);
-        let session = self
-            .session
-            .as_mut()
-            .expect("test session was just installed");
+        let session = self.session.as_mut().expect("test session was just installed");
         session.start_managed(&mut self.host, None).await?;
         let state = session.progress();
         Ok(TestSessionResponse::Progress { state })
@@ -260,9 +234,7 @@ impl WebWorker {
 
     fn claim_boot(&mut self) -> Result<(), TestFailure> {
         if self.booted {
-            return Err(setup(
-                "open a fresh browser document for each test or discovery",
-            ));
+            return Err(setup("open a fresh browser document for each test or discovery"));
         }
         self.booted = true;
         Ok(())

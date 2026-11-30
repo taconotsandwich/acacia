@@ -2,14 +2,10 @@
 //! that any session answers from the request alone; the shape tool lives in
 //! the managed editor, so only a running editor answers its routes.
 
-use acacia_editor::host::package_routes::{
-    LiveRouteServices, PackageLiveRouteHandler, PackageRouteHandler,
-};
+use acacia_editor::host::package_routes::{LiveRouteServices, PackageLiveRouteHandler, PackageRouteHandler};
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorPanelSnapshot;
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::PackageRoute,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::PackageRoute};
 
 use crate::outline;
 use crate::routes::Terrain2DRoute;
@@ -56,11 +52,7 @@ fn query(
     (!is_shape_tool(route)).then(|| outline::answer(route, request))
 }
 
-fn dispatch(
-    _session: &mut EditorSession,
-    route: PackageRoute,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+fn dispatch(_session: &mut EditorSession, route: PackageRoute, request: &EditorHostRequest) -> EditorHostResponse {
     let Some(operation) = Terrain2DRoute::from_operation(route.operation) else {
         return unknown(route);
     };

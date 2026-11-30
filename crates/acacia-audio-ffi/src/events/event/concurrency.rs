@@ -10,17 +10,11 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
 
-fn change(
-    operation: impl FnOnce(&mut acacia_audio_device::AudioState) -> Result<(), AudioError>,
-) -> StatusCode {
-    match acacia_scripting_core::ffi::access::write_resource::<acacia_audio_device::AudioState, _>(
-        operation,
-    ) {
+fn change(operation: impl FnOnce(&mut acacia_audio_device::AudioState) -> Result<(), AudioError>) -> StatusCode {
+    match acacia_scripting_core::ffi::access::write_resource::<acacia_audio_device::AudioState, _>(operation) {
         Ok(result) => result.map_or_else(status_from_audio_error, |()| StatusCode::Ok),
         Err(status) => {
-            acacia_scripting_core::error_buffer::set_last_error(
-                "AudioState resource or world not found",
-            );
+            acacia_scripting_core::error_buffer::set_last_error("AudioState resource or world not found");
             status
         }
     }
@@ -71,9 +65,7 @@ pub unsafe extern "C" fn acacia_audio_get_concurrency(
     };
     value::write_optional(
         out,
-        crate::device::status::read(|audio| {
-            audio.concurrency_settings(name).map(IntoFfi::into_ffi)
-        }),
+        crate::device::status::read(|audio| audio.concurrency_settings(name).map(IntoFfi::into_ffi)),
     )
 }
 
@@ -100,12 +92,6 @@ pub extern "C" fn acacia_audio_event_set_concurrency_owner(id: u32, owner: u64) 
 /// Writes the event's concurrency owner to `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_get_concurrency_owner(
-    id: u32,
-    out: Out<'_, u64>,
-) -> StatusCode {
-    value::write(
-        out,
-        read(|events| Ok(instance(events, id)?.concurrency_owner())),
-    )
+pub extern "C" fn acacia_audio_event_get_concurrency_owner(id: u32, out: Out<'_, u64>) -> StatusCode {
+    value::write(out, read(|events| Ok(instance(events, id)?.concurrency_owner())))
 }

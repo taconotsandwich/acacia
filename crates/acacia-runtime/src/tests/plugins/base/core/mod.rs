@@ -21,11 +21,7 @@ fn a_2d_runtime_installs_zone2d() {
     let app = core_app();
 
     assert!(registers(&app, "Zone2D"));
-    assert!(
-        app.world
-            .get_resource::<acacia_zone::ZoneOverrideRegistry>()
-            .is_some()
-    );
+    assert!(app.world.get_resource::<acacia_zone::ZoneOverrideRegistry>().is_some());
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -34,9 +30,5 @@ fn a_3d_runtime_installs_zone3d() {
     let app = core_app();
 
     assert!(registers(&app, "Zone3D"));
-    assert!(
-        app.world
-            .get_resource::<acacia_zone::ZoneOverrideRegistry>()
-            .is_some()
-    );
+    assert!(app.world.get_resource::<acacia_zone::ZoneOverrideRegistry>().is_some());
 }

@@ -152,9 +152,7 @@ fn owner_ramps_follow_the_clock_and_not_the_block_size() {
         let definition = gain_event(ParameterFlags::OWNER | ParameterFlags::VELOCITY);
         let owner = h.events.register_audio_owner().unwrap();
         h.start(&definition, owner);
-        h.events
-            .set_owner_parameter_velocity(owner, "gain", 2.0)
-            .unwrap();
+        h.events.set_owner_parameter_velocity(owner, "gain", 2.0).unwrap();
         h.events.set_owner_parameter(owner, "gain", 0.0).unwrap();
         h.tick();
         for frames in blocks {
@@ -290,34 +288,22 @@ fn a_frame_applies_the_owner_value_its_own_sync_tick_advanced() {
     let events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
     app.add_resource(events);
 
-    let mut definition = event(Instrument::Programmer {
-        name: "tone".into(),
-    });
+    let mut definition = event(Instrument::Programmer { name: "tone".into() });
     definition.parameters = vec![continuous(
         "gain",
         ParameterFlags::OWNER | ParameterFlags::VELOCITY,
         1.0,
     )];
-    definition.automation = vec![
-        Automation::new(
-            "gain",
-            AutomationTarget::Volume,
-            vec![(0.0, 0.0), (1.0, 1.0)],
-        )
-        .unwrap(),
-    ];
+    definition.automation =
+        vec![Automation::new("gain", AutomationTarget::Volume, vec![(0.0, 0.0), (1.0, 1.0)]).unwrap()];
     {
         let events = app.world.resource_mut::<AudioEvents>();
         let owner = events.register_audio_owner().unwrap();
         let id = events.create(Arc::new(definition)).unwrap();
         events.set_audio_owner(id, owner).unwrap();
-        events
-            .set_programmer_clip(id, &constant_audio(480_000))
-            .unwrap();
+        events.set_programmer_clip(id, &constant_audio(480_000)).unwrap();
         events.start(id, Quantization::Immediate).unwrap();
-        events
-            .set_owner_parameter_velocity(owner, "gain", 1.0)
-            .unwrap();
+        events.set_owner_parameter_velocity(owner, "gain", 1.0).unwrap();
         events.set_owner_parameter(owner, "gain", 0.0).unwrap();
     }
     app.update();

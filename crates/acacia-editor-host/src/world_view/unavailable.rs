@@ -15,8 +15,8 @@ use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
 use crate::viewport_contract::{
-    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView,
-    TransformValues, ViewportDebugStats, ViewportViewMode,
+    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView, TransformValues,
+    ViewportDebugStats, ViewportViewMode,
 };
 use crate::world_view::{FrameOverride, WorldView};
 
@@ -87,9 +87,7 @@ impl WorldView for UnavailableWorldView {
     }
 
     fn execute_command(&mut self, _input: &str) -> CommandResult {
-        CommandResult::Error(
-            "viewport commands require the acacia-rendering editor package".to_string(),
-        )
+        CommandResult::Error("viewport commands require the acacia-rendering editor package".to_string())
     }
 
     fn reload_world(&mut self, _world: &NodeFile) -> Result<(), String> {
@@ -235,12 +233,7 @@ impl WorldView for UnavailableWorldView {
         self.scale_factor
     }
 
-    fn set_screen_camera_preview_target(
-        &mut self,
-        _width: u32,
-        _height: u32,
-        _scale_factor: f64,
-    ) -> bool {
+    fn set_screen_camera_preview_target(&mut self, _width: u32, _height: u32, _scale_factor: f64) -> bool {
         false
     }
 
@@ -295,12 +288,7 @@ impl WorldView for UnavailableWorldView {
     }
 
     /// This view draws no 3D world to stand them in.
-    fn show_preview_markers(
-        &mut self,
-        _markers: &acacia_editor::package::PreviewMarkers,
-        _frame: bool,
-    ) {
-    }
+    fn show_preview_markers(&mut self, _markers: &acacia_editor::package::PreviewMarkers, _frame: bool) {}
 
     fn shows_ring_frame(&self, _ring: &FrameRing) -> bool {
         false
@@ -317,10 +305,7 @@ impl WorldView for UnavailableWorldView {
     }
 
     fn runtime_camera_status(&self) -> String {
-        format!(
-            "Render package disabled | output {}x{}",
-            self.width, self.height
-        )
+        format!("Render package disabled | output {}x{}", self.width, self.height)
     }
 
     fn orbit_view(&mut self, _dx: f32, _dy: f32) {}

@@ -20,13 +20,7 @@ fn reference_options_switch_source_list_on_kind() {
     // Depth mirrors the asset-browser convention: the implicit root is 0, so a
     // top-level folder ("art") sits at depth 1 and its direct assets at depth 2.
     assert_eq!(
-        ref_option_tree(&reference_options(
-            &snapshot,
-            "asset",
-            "",
-            "",
-            &no_collapsed()
-        )),
+        ref_option_tree(&reference_options(&snapshot, "asset", "", "", &no_collapsed())),
         vec![
             ("None".to_string(), String::new(), 0, false),
             ("art".to_string(), "art".to_string(), 1, true),
@@ -35,13 +29,7 @@ fn reference_options_switch_source_list_on_kind() {
     );
     // "node" -> the node tree (depth-annotated), after the leading None.
     assert_eq!(
-        ref_option_tree(&reference_options(
-            &snapshot,
-            "node",
-            "",
-            "",
-            &HashSet::new()
-        )),
+        ref_option_tree(&reference_options(&snapshot, "node", "", "", &HashSet::new())),
         vec![
             ("None".to_string(), String::new(), 0, false),
             ("Camera".to_string(), "node-1".to_string(), 0, false),
@@ -67,26 +55,14 @@ fn reference_options_filter_is_case_insensitive_substring_and_keeps_none() {
     // The None row is always present; the filter matches the label, ignoring
     // case, as a substring. A filtered node picker flattens to depth-0 leaves.
     assert_eq!(
-        ref_option_pairs(&reference_options(
-            &snapshot,
-            "node",
-            "",
-            "lig",
-            &HashSet::new()
-        )),
+        ref_option_pairs(&reference_options(&snapshot, "node", "", "lig", &HashSet::new())),
         vec![
             ("None".to_string(), String::new()),
             ("Light".to_string(), "node-2".to_string()),
         ]
     );
     assert_eq!(
-        ref_option_pairs(&reference_options(
-            &snapshot,
-            "node",
-            "",
-            "CAM",
-            &HashSet::new()
-        )),
+        ref_option_pairs(&reference_options(&snapshot, "node", "", "CAM", &HashSet::new())),
         vec![
             ("None".to_string(), String::new()),
             ("Camera".to_string(), "node-1".to_string()),
@@ -94,13 +70,7 @@ fn reference_options_filter_is_case_insensitive_substring_and_keeps_none() {
     );
     // A filter that matches nothing still leaves the None row to clear with.
     assert_eq!(
-        ref_option_pairs(&reference_options(
-            &snapshot,
-            "node",
-            "",
-            "zzz",
-            &HashSet::new()
-        )),
+        ref_option_pairs(&reference_options(&snapshot, "node", "", "zzz", &HashSet::new())),
         vec![("None".to_string(), String::new())]
     );
 }
@@ -172,22 +142,13 @@ fn reference_options_filter_assets_by_expected_kind() {
 
     // A "acacia.image.texture" field lists only the two textures, in name order; the
     // material is hidden.
-    let texture = reference_options(
-        &snapshot,
-        "asset",
-        "acacia.image.texture",
-        "",
-        &no_collapsed(),
-    );
+    let texture = reference_options(&snapshot, "asset", "acacia.image.texture", "", &no_collapsed());
     let texture_leaves: Vec<String> = texture
         .iter()
         .filter(|row| !row.is_folder && !row.value.is_empty())
         .map(|row| row.value.to_string())
         .collect();
-    assert_eq!(
-        texture_leaves,
-        vec!["tex-1".to_string(), "tex-2".to_string()]
-    );
+    assert_eq!(texture_leaves, vec!["tex-1".to_string(), "tex-2".to_string()]);
 
     // No expected kind -> every asset (the material reappears), in name order.
     let any = reference_options(&snapshot, "asset", "", "", &no_collapsed());
@@ -198,11 +159,7 @@ fn reference_options_filter_assets_by_expected_kind() {
         .collect();
     assert_eq!(
         any_leaves,
-        vec![
-            "mat-1".to_string(),
-            "tex-1".to_string(),
-            "tex-2".to_string()
-        ]
+        vec!["mat-1".to_string(), "tex-1".to_string(), "tex-2".to_string()]
     );
 }
 
@@ -220,13 +177,7 @@ fn reference_options_kind_filter_stays_empty_when_nothing_matches() {
     )]);
     let snapshot = state.snapshot();
 
-    let rows = reference_options(
-        &snapshot,
-        "asset",
-        "acacia.tilemap.animationclip",
-        "",
-        &no_collapsed(),
-    );
+    let rows = reference_options(&snapshot, "asset", "acacia.tilemap.animationclip", "", &no_collapsed());
     let leaf_values: Vec<String> = rows
         .iter()
         .filter(|row| !row.is_folder && !row.value.is_empty())
@@ -241,12 +192,7 @@ fn reference_options_acacia_data_kind_matches_data_assets() {
     // Data asset shows for an AcaciaData field.
     let mut state = crate::state::EditorState::default();
     state.set_assets(vec![
-        AssetEntry::new(
-            "data-1",
-            "Levels",
-            "acacia.asset.data",
-            "data/levels.acaciadata",
-        ),
+        AssetEntry::new("data-1", "Levels", "acacia.asset.data", "data/levels.acaciadata"),
         AssetEntry::new("tex-1", "Hero", "acacia.image.texture", "art/hero.png"),
     ]);
     let snapshot = state.snapshot();
@@ -264,25 +210,14 @@ fn reference_options_acacia_data_kind_matches_data_assets() {
 fn reference_options_prune_empty_folders_and_honor_collapse() {
     let mut state = crate::state::EditorState::default();
     state.set_assets(vec![
-        AssetEntry::new(
-            "tex-1",
-            "Hero",
-            "acacia.image.texture",
-            "art/sprites/hero.png",
-        ),
+        AssetEntry::new("tex-1", "Hero", "acacia.image.texture", "art/sprites/hero.png"),
         AssetEntry::new("mat-1", "Brick", "Material", "art/mats/brick.acaciadata"),
     ]);
     let snapshot = state.snapshot();
 
     // For a Texture field, only `art/sprites` holds a candidate; `art/mats`
     // (material-only) is pruned from the tree entirely.
-    let full = reference_options(
-        &snapshot,
-        "asset",
-        "acacia.image.texture",
-        "",
-        &no_collapsed(),
-    );
+    let full = reference_options(&snapshot, "asset", "acacia.image.texture", "", &no_collapsed());
     let folder_paths: Vec<String> = full
         .iter()
         .filter(|row| row.is_folder)
@@ -298,12 +233,9 @@ fn reference_options_prune_empty_folders_and_honor_collapse() {
     // branch row itself stays so it can be re-expanded).
     let mut collapsed = HashSet::new();
     collapsed.insert("art/sprites".to_string());
-    let collapsed_rows =
-        reference_options(&snapshot, "asset", "acacia.image.texture", "", &collapsed);
+    let collapsed_rows = reference_options(&snapshot, "asset", "acacia.image.texture", "", &collapsed);
     assert!(
-        collapsed_rows
-            .iter()
-            .all(|row| row.value.as_str() != "tex-1"),
+        collapsed_rows.iter().all(|row| row.value.as_str() != "tex-1"),
         "a collapsed folder must not list its assets"
     );
     assert!(
@@ -343,13 +275,7 @@ fn reference_options_group_subassets_under_their_owning_file_branch() {
     ]);
     let snapshot = state.snapshot();
 
-    let rows = reference_options(
-        &snapshot,
-        "asset",
-        "acacia.render2d.sprite",
-        "",
-        &no_collapsed(),
-    );
+    let rows = reference_options(&snapshot, "asset", "acacia.render2d.sprite", "", &no_collapsed());
     // The folder, two file branches (sorted by file name: agent before
     // clotharmor), and every sprite leaf — never just the lone None row.
     assert_eq!(
@@ -357,12 +283,7 @@ fn reference_options_group_subassets_under_their_owning_file_branch() {
         vec![
             ("None".to_string(), String::new(), 0, false),
             ("sprites".to_string(), "sprites".to_string(), 1, true),
-            (
-                "agent.png".to_string(),
-                "sprites/agent.png".to_string(),
-                2,
-                true
-            ),
+            ("agent.png".to_string(), "sprites/agent.png".to_string(), 2, true),
             ("idle_down_0".to_string(), "spr-2".to_string(), 3, false),
             ("idle_right_0".to_string(), "spr-3".to_string(), 3, false),
             (
@@ -419,29 +340,15 @@ fn reference_options_search_matches_subasset_owner_path() {
     ]);
     let snapshot = state.snapshot();
 
-    let rows = reference_options(
-        &snapshot,
-        "asset",
-        "acacia.render2d.sprite",
-        "goblin",
-        &no_collapsed(),
-    );
+    let rows = reference_options(&snapshot, "asset", "acacia.render2d.sprite", "goblin", &no_collapsed());
     assert_eq!(
         ref_option_tree(&rows),
         vec![
             ("None".to_string(), String::new(), 0, false),
-            (
-                "idle_down_0".to_string(),
-                "spr-goblin".to_string(),
-                0,
-                false
-            ),
+            ("idle_down_0".to_string(), "spr-goblin".to_string(), 0, false),
         ]
     );
-    let sprite = rows
-        .iter()
-        .find(|row| row.value.as_str() == "spr-goblin")
-        .unwrap();
+    let sprite = rows.iter().find(|row| row.value.as_str() == "spr-goblin").unwrap();
     assert_eq!(sprite.path.as_str(), "goblin.png");
 }
 
@@ -487,17 +394,9 @@ fn reference_options_collapse_file_branch_hides_only_its_subassets() {
     // it, while the folder row itself stays.
     let mut folder_collapsed = HashSet::new();
     folder_collapsed.insert("sprites".to_string());
-    let folder_rows = reference_options(
-        &snapshot,
-        "asset",
-        "acacia.render2d.sprite",
-        "",
-        &folder_collapsed,
-    );
+    let folder_rows = reference_options(&snapshot, "asset", "acacia.render2d.sprite", "", &folder_collapsed);
     assert!(
-        folder_rows
-            .iter()
-            .all(|row| !row.value.as_str().contains(".png")),
+        folder_rows.iter().all(|row| !row.value.as_str().contains(".png")),
         "a collapsed folder hides its file branches"
     );
     assert!(
@@ -527,13 +426,7 @@ fn reference_options_keep_folders_with_only_subasset_descendants() {
     ]);
     let snapshot = state.snapshot();
 
-    let rows = reference_options(
-        &snapshot,
-        "asset",
-        "acacia.render2d.sprite",
-        "",
-        &no_collapsed(),
-    );
+    let rows = reference_options(&snapshot, "asset", "acacia.render2d.sprite", "", &no_collapsed());
     let folder_paths: Vec<String> = rows
         .iter()
         .filter(|row| row.is_folder && !row.value.as_str().contains(".png"))

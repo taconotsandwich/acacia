@@ -49,31 +49,19 @@ fn language_variants_round_trip_and_the_report_names_what_is_missing() {
     settle_on(&mut editor, REFERENCE, CLIP);
     settle_on(&mut editor, REPORT, "No document names a language yet.");
     editor.type_into(VARIANTS, &format!("fr={CLIP}"));
-    settle_on(
-        &mut editor,
-        REPORT,
-        "Languages: fr\nEvery document names them all.",
-    );
+    settle_on(&mut editor, REPORT, "Languages: fr\nEvery document names them all.");
     save(&mut editor);
     editor.click(CLOSE);
 
     // The report reads the other document from its file.
     create(&mut editor, "line", CLIP);
     settle_on(&mut editor, REFERENCE, CLIP);
-    settle_on(
-        &mut editor,
-        REPORT,
-        &format!("Languages: fr\n{LINE}: missing fr"),
-    );
+    settle_on(&mut editor, REPORT, &format!("Languages: fr\n{LINE}: missing fr"));
 
     // Both languages reach the file, and read back the same.
     let variants = format!("de={CLIP}, fr={CLIP}");
     editor.type_into(VARIANTS, &variants);
-    settle_on(
-        &mut editor,
-        REPORT,
-        &format!("Languages: de, fr\n{OTHER}: missing de"),
-    );
+    settle_on(&mut editor, REPORT, &format!("Languages: de, fr\n{OTHER}: missing de"));
     save(&mut editor);
     let saved = editor.disk(LINE);
     assert!(saved.contains("\"de\""), "{saved}");
@@ -108,11 +96,7 @@ fn language_variants_round_trip_and_the_report_names_what_is_missing() {
     )
     .unwrap();
     editor.click(REFRESH);
-    settle_on(
-        &mut editor,
-        REPORT,
-        &format!("Languages: de, fr\n{OTHER}: missing fr"),
-    );
+    settle_on(&mut editor, REPORT, &format!("Languages: de, fr\n{OTHER}: missing fr"));
 
     // Opened again from the project, the document is what was saved.
     editor.click(CLOSE);

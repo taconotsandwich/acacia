@@ -3,17 +3,16 @@
 //! depth, a linear sampler and the lens.
 
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType,
-    BufferInitDescriptor, ColorTargetState, FilterMode, FragmentState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
-    SamplerBindingType, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor, TextureSampleType,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, Buffer, BufferBindingType, BufferInitDescriptor, ColorTargetState, FilterMode,
+    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor,
+    Sampler, SamplerBindingType, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor, TextureSampleType,
     TextureView, TextureViewDescriptor, TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
-    BlendComponent, BlendFactor, BlendOperation, BlendState, BufferUsages, ColorWrites, GpuDevice,
-    GpuError, MultisampleState, PrimitiveState, PrimitiveTopology, ShaderArtifactPackage,
-    ShaderStages, TextureAspect, TextureFormat,
+    BlendComponent, BlendFactor, BlendOperation, BlendState, BufferUsages, ColorWrites, GpuDevice, GpuError,
+    MultisampleState, PrimitiveState, PrimitiveTopology, ShaderArtifactPackage, ShaderStages, TextureAspect,
+    TextureFormat,
 };
 use acacia_render::RenderResources;
 
@@ -83,14 +82,7 @@ impl CompositePipeline {
             sample_count,
             blend: Some(blend),
         };
-        let pipeline = render_pipeline(
-            gpu,
-            &module,
-            "dof_composite",
-            &layout,
-            target,
-            "fs_composite",
-        )?;
+        let pipeline = render_pipeline(gpu, &module, "dof_composite", &layout, target, "fs_composite")?;
         Ok(Self { layout, pipeline })
     }
 }
@@ -102,10 +94,7 @@ struct Target {
     blend: Option<BlendState>,
 }
 
-fn shader_module(
-    gpu: &GpuDevice,
-    package: &ShaderArtifactPackage,
-) -> Result<ShaderModule, GpuError> {
+fn shader_module(gpu: &GpuDevice, package: &ShaderArtifactPackage) -> Result<ShaderModule, GpuError> {
     gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some("depth_of_field"),
         package,
@@ -206,10 +195,7 @@ fn render_pipeline(
 
 /// The sampled view of the graph texture `name`, resolved when it is drawn
 /// multisampled.
-pub(super) fn texture_view<'r>(
-    resources: &'r RenderResources<'_>,
-    name: &str,
-) -> Option<&'r TextureView> {
+pub(super) fn texture_view<'r>(resources: &'r RenderResources<'_>, name: &str) -> Option<&'r TextureView> {
     let id = resources.resource_names.get(name)?;
     let handle = resources.allocations.texture_handle(*id)?;
     resources.textures.view(handle).ok()
@@ -238,10 +224,7 @@ pub(super) fn linear_sampler(gpu: &GpuDevice) -> Result<Sampler, GpuError> {
     })
 }
 
-pub(super) fn params_buffer(
-    gpu: &GpuDevice,
-    params: &DepthOfFieldParamsGpu,
-) -> Result<Buffer, GpuError> {
+pub(super) fn params_buffer(gpu: &GpuDevice, params: &DepthOfFieldParamsGpu) -> Result<Buffer, GpuError> {
     gpu.create_buffer_init(&BufferInitDescriptor {
         label: Some("depth_of_field_params"),
         contents: &params.encode(),

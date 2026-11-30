@@ -3,9 +3,9 @@ use std::hint::black_box;
 use acacia_audio_core::{AudioMemory, clip::AudioClip};
 use acacia_audio_midi::sampler::{Sampler, SamplerInternal};
 use acacia_audio_midi::{
-    bank::MidiArticulation, bank::MidiBankOptions, bank::MidiInstrument, bank::MidiKeyRange,
-    bank::MidiRegion, bank::MidiSampleBank, bank::MidiSampleLoop, bank::MidiSampleOptions,
-    file::MidiFile, file::MidiFileOptions, file::MidiFileTimeline, sampler::MidiSamplerOptions,
+    bank::MidiArticulation, bank::MidiBankOptions, bank::MidiInstrument, bank::MidiKeyRange, bank::MidiRegion,
+    bank::MidiSampleBank, bank::MidiSampleLoop, bank::MidiSampleOptions, file::MidiFile, file::MidiFileOptions,
+    file::MidiFileTimeline, sampler::MidiSamplerOptions,
 };
 use acacia_benchmark_support::{Instructions, criterion_parameterized_cases, instruction_group};
 use criterion::{BatchSize, Criterion, criterion_main};

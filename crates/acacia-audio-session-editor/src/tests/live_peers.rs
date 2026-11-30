@@ -41,9 +41,7 @@ fn a_peer_silent_for_too_long_is_left_and_tried_again() {
 
 /// Answers each request with what `answer` makes of it, and closes when told
 /// nothing should follow.
-fn answering_peer(
-    answer: impl Fn(&AudioLiveRequest) -> Option<Vec<u8>> + Send + 'static,
-) -> SocketAddr {
+fn answering_peer(answer: impl Fn(&AudioLiveRequest) -> Option<Vec<u8>> + Send + 'static) -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
     std::thread::spawn(move || {
@@ -172,23 +170,17 @@ fn a_connection_that_ends_loses_the_edit_on_the_wire_and_does_not_resend_it() {
         || {},
         "the client back on its feet",
         |client| {
-            client.observation().unwrap().sequence > sequence
-                && matches!(client.status(), LiveStatus::Connected { .. })
+            client.observation().unwrap().sequence > sequence && matches!(client.status(), LiveStatus::Connected { .. })
         },
     );
-    assert_eq!(
-        edits.load(Ordering::SeqCst),
-        1,
-        "The edit was not sent again"
-    );
+    assert_eq!(edits.load(Ordering::SeqCst), 1, "The edit was not sent again");
 }
 
 #[test]
 fn unanswered_edits_are_bounded() {
     let mut audio = Audio::with_queue(16);
     let mut source = service();
-    let mut client =
-        LiveClient::connect(endpoint(source.status().address, TOKEN), quick()).unwrap();
+    let mut client = LiveClient::connect(endpoint(source.status().address, TOKEN), quick()).unwrap();
     run_until(
         &mut client,
         || {
@@ -204,10 +196,5 @@ fn unanswered_edits_are_bounded() {
         assert!(sent <= 1024, "The queue never filled");
     }
     assert!(sent > 0);
-    assert!(
-        client
-            .send(volume())
-            .unwrap_err()
-            .contains("not answering fast enough")
-    );
+    assert!(client.send(volume()).unwrap_err().contains("not answering fast enough"));
 }

@@ -11,13 +11,10 @@ use super::{
     InstallPlatform,
     activation::{CommandTransition, apply_transition, preflight_transition},
     layout::{BundleLayout, NamedBundleLock, SlotLocations},
-    metadata::{
-        BundleReceipt, BundleShape, COMMANDS, read_active, read_optional_receipt,
-        write_receipt_atomic,
-    },
+    metadata::{BundleReceipt, BundleShape, COMMANDS, read_active, read_optional_receipt, write_receipt_atomic},
     ownership::{
-        path_entry_exists, remove_owned_directory, sibling_transaction_path, transaction_token,
-        validate_owned_payload, write_owner,
+        path_entry_exists, remove_owned_directory, sibling_transaction_path, transaction_token, validate_owned_payload,
+        write_owner,
     },
 };
 
@@ -115,19 +112,12 @@ pub(super) fn install_bundle_slot(
     Ok(slot.payload_dir.clone())
 }
 
-fn preflight_slot(
-    old: Option<&BundleReceipt>,
-    platform: InstallPlatform,
-    slot: &SlotLocations,
-) -> Result<(), String> {
+fn preflight_slot(old: Option<&BundleReceipt>, platform: InstallPlatform, slot: &SlotLocations) -> Result<(), String> {
     let slot_exists = path_entry_exists(&slot.slot_dir)?;
     match old {
         Some(receipt) => {
             if !slot_exists {
-                return Err(format!(
-                    "recorded bundle slot is missing: {}",
-                    slot.slot_dir.display()
-                ));
+                return Err(format!("recorded bundle slot is missing: {}", slot.slot_dir.display()));
             }
             if receipt.platform != platform {
                 return Err(format!(
@@ -164,12 +154,7 @@ fn activate_staged(
         return rollback_install(error, staged, receipt, old, backup, slot, false);
     }
     let transaction_states = if let Some(transition) = transition {
-        match apply_transition(
-            old.map(|old| (slot, old)),
-            (slot, receipt),
-            transition,
-            &receipt.token,
-        ) {
+        match apply_transition(old.map(|old| (slot, old)), (slot, receipt), transition, &receipt.token) {
             Ok(states) => Some(states),
             Err(error) => {
                 return rollback_install(error, staged, receipt, old, backup, slot, true);
@@ -227,10 +212,7 @@ fn rollback_install(
     if rollback_errors.is_empty() {
         Err(error)
     } else {
-        Err(format!(
-            "{error}; rollback failed: {}",
-            rollback_errors.join("; ")
-        ))
+        Err(format!("{error}; rollback failed: {}", rollback_errors.join("; ")))
     }
 }
 

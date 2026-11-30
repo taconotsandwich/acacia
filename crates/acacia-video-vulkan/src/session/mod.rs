@@ -17,13 +17,10 @@ use acacia_gpu::VulkanInterop;
 use acacia_video::decode::InterruptFlag;
 use ash::vk;
 use ash::vk::native::{
-    StdVideoAV1Level, StdVideoAV1SequenceHeader, StdVideoDecodeAV1PictureInfo,
-    StdVideoDecodeAV1ReferenceInfo,
+    StdVideoAV1Level, StdVideoAV1SequenceHeader, StdVideoDecodeAV1PictureInfo, StdVideoDecodeAV1ReferenceInfo,
 };
 
-use self::commands::{
-    CommandRecorder, DecodeRecord, PictureResourceRecord, ReadbackRecord, ReferenceRecord,
-};
+use self::commands::{CommandRecorder, DecodeRecord, PictureResourceRecord, ReadbackRecord, ReferenceRecord};
 pub(crate) use self::error::SessionError;
 use self::handoff::Handoff;
 use self::limits::VideoSessionRequest;
@@ -116,8 +113,7 @@ impl Session {
         request.validate(support.capabilities)?;
         let image_extent = backing_image_extent(max_extent)?;
         let video_queue = ash::khr::video_queue::Device::new(interop.instance(), interop.device());
-        let video_decode =
-            ash::khr::video_decode_queue::Device::new(interop.instance(), interop.device());
+        let video_decode = ash::khr::video_decode_queue::Device::new(interop.instance(), interop.device());
         let pipeline_barrier2 = PipelineBarrier2::load(&interop);
         // SAFETY: the physical device belongs to this live instance.
         let properties = unsafe {
@@ -184,14 +180,11 @@ impl Session {
             self.support.capabilities.min_bitstream_size_alignment,
         )?;
         self.ensure_bitstream_capacity(padded_range)?;
-        let bitstream = self.bitstream.as_ref().ok_or_else(|| {
-            SessionError::Unsupported("bitstream buffer was not created".to_owned())
-        })?;
-        bitstream.write(
-            self.interop.device(),
-            submission.packet,
-            padded_range as usize,
-        )?;
+        let bitstream = self
+            .bitstream
+            .as_ref()
+            .ok_or_else(|| SessionError::Unsupported("bitstream buffer was not created".to_owned()))?;
+        bitstream.write(self.interop.device(), submission.packet, padded_range as usize)?;
 
         let layout = PlaneCopyLayout::new(
             self.support.picture_format.format,
@@ -210,13 +203,12 @@ impl Session {
         };
         let (output, output_layout) = match self.support.output_mode {
             OutputMode::Distinct => {
-                let output = self.output.as_ref().ok_or_else(|| {
-                    SessionError::Unsupported("distinct output image is missing".to_owned())
-                })?;
+                let output = self
+                    .output
+                    .as_ref()
+                    .ok_or_else(|| SessionError::Unsupported("distinct output image is missing".to_owned()))?;
                 let view = output.view(0).ok_or_else(|| {
-                    SessionError::Unsupported(
-                        "distinct output image has no layer-zero view".to_owned(),
-                    )
+                    SessionError::Unsupported("distinct output image has no layer-zero view".to_owned())
                 })?;
                 (
                     PictureResourceRecord {
@@ -288,12 +280,10 @@ impl Session {
                 info: submission.reference_info,
                 extent: submission.coded_extent,
             });
-            self.reference_slots
-                .refresh(refresh_frame_flags, setup_slot);
+            self.reference_slots.refresh(refresh_frame_flags, setup_slot);
         }
         let planes = self.read_planes(&layout)?;
-        self.showable_pictures[setup_slot] =
-            (submission.showable && refresh_frame_flags != 0).then(|| planes.clone());
+        self.showable_pictures[setup_slot] = (submission.showable && refresh_frame_flags != 0).then(|| planes.clone());
         self.release_unshowable_pictures();
         Ok(planes)
     }
@@ -402,11 +392,7 @@ impl Session {
     }
 
     fn ensure_bitstream_capacity(&mut self, size: vk::DeviceSize) -> Result<(), SessionError> {
-        if self
-            .bitstream
-            .as_ref()
-            .is_some_and(|buffer| buffer.capacity >= size)
-        {
+        if self.bitstream.as_ref().is_some_and(|buffer| buffer.capacity >= size) {
             return Ok(());
         }
         let mut av1_profile = profile::av1_profile();
@@ -427,11 +413,7 @@ impl Session {
     }
 
     fn ensure_readback_capacity(&mut self, size: vk::DeviceSize) -> Result<(), SessionError> {
-        if self
-            .readback
-            .as_ref()
-            .is_some_and(|buffer| buffer.capacity >= size)
-        {
+        if self.readback.as_ref().is_some_and(|buffer| buffer.capacity >= size) {
             return Ok(());
         }
         let replacement = BufferResource::create(
@@ -462,8 +444,7 @@ impl Drop for Session {
     fn drop(&mut self) {
         if self.in_flight && self.fence != vk::Fence::null() {
             // SAFETY: querying this owned fence does not wait or mutate it.
-            let finished =
-                unsafe { self.interop.device().get_fence_status(self.fence) }.unwrap_or(false);
+            let finished = unsafe { self.interop.device().get_fence_status(self.fence) }.unwrap_or(false);
             if !finished {
                 // A timed-out queue may still access every object below. Vulkan
                 // provides no cancellation primitive, so sound teardown must
@@ -515,11 +496,7 @@ impl Drop for Session {
                 self.parameters = vk::VideoSessionParametersKHR::null();
             }
             if self.video_session != vk::VideoSessionKHR::null() {
-                (self.video_queue.fp().destroy_video_session_khr)(
-                    device.handle(),
-                    self.video_session,
-                    ptr::null(),
-                );
+                (self.video_queue.fp().destroy_video_session_khr)(device.handle(), self.video_session, ptr::null());
                 self.video_session = vk::VideoSessionKHR::null();
             }
             for memory in self.session_memory.drain(..) {
@@ -533,9 +510,7 @@ impl Drop for Session {
 ///
 /// This padding applies only to image storage. Video session and picture
 /// resources continue to use the exact AV1 coded dimensions.
-pub(crate) fn backing_image_extent(
-    coded_extent: vk::Extent2D,
-) -> Result<vk::Extent2D, SessionError> {
+pub(crate) fn backing_image_extent(coded_extent: vk::Extent2D) -> Result<vk::Extent2D, SessionError> {
     Ok(vk::Extent2D {
         width: round_up_to_even(coded_extent.width, "width")?,
         height: round_up_to_even(coded_extent.height, "height")?,
@@ -550,15 +525,8 @@ fn round_up_to_even(value: u32, axis: &'static str) -> Result<u32, SessionError>
     })
 }
 
-fn validate_picture_extent(
-    extent: vk::Extent2D,
-    min: vk::Extent2D,
-    max: vk::Extent2D,
-) -> Result<(), SessionError> {
-    if extent.width < min.width
-        || extent.height < min.height
-        || extent.width > max.width
-        || extent.height > max.height
+fn validate_picture_extent(extent: vk::Extent2D, min: vk::Extent2D, max: vk::Extent2D) -> Result<(), SessionError> {
+    if extent.width < min.width || extent.height < min.height || extent.width > max.width || extent.height > max.height
     {
         Err(SessionError::InvalidSubmission(format!(
             "picture extent {}x{} is outside device/session range {}x{}..={}x{}",
@@ -575,8 +543,8 @@ fn align_up_u64(value: u64, alignment: u64) -> Result<u64, SessionError> {
     if remainder == 0 {
         Ok(value)
     } else {
-        value.checked_add(alignment - remainder).ok_or_else(|| {
-            SessionError::InvalidSubmission("aligned bitstream size overflows u64".to_owned())
-        })
+        value
+            .checked_add(alignment - remainder)
+            .ok_or_else(|| SessionError::InvalidSubmission("aligned bitstream size overflows u64".to_owned()))
     }
 }

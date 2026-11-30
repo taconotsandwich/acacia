@@ -12,10 +12,7 @@ use acacia_audio_event_model::parameter_value::invalid;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 
 /// Refuse to nest an event under itself.
-pub(super) fn refuse_cycle(
-    source: &EventInstance,
-    definition: &Arc<AudioEventDefinition>,
-) -> Result<(), AudioError> {
+pub(super) fn refuse_cycle(source: &EventInstance, definition: &Arc<AudioEventDefinition>) -> Result<(), AudioError> {
     if Arc::ptr_eq(definition, &source.definition)
         || source
             .nested
@@ -61,12 +58,7 @@ impl AudioEvents {
         for (name, value) in parameters {
             definition.validate_override(name, *value)?;
         }
-        let prepared = super::nested::storage::PreparedReference::new(
-            source,
-            &definition,
-            reference,
-            &self.memory,
-        )?;
+        let prepared = super::nested::storage::PreparedReference::new(source, &definition, reference, &self.memory)?;
         let new_globals = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(
             definition.parameters.len(),
             &self.memory,
@@ -79,13 +71,7 @@ impl AudioEvents {
             },
         )?;
         let child = self.create(Arc::clone(&definition))?;
-        prepared.install(
-            &mut self
-                .instances
-                .get_mut(&child)
-                .expect("created child")
-                .nested,
-        );
+        prepared.install(&mut self.instances.get_mut(&child).expect("created child").nested);
         self.set_concurrency_owner(child, source.concurrency_owner)?;
         for (name, value) in parameters {
             self.set_parameter(child, name, *value)?;
@@ -100,10 +86,8 @@ impl AudioEvents {
             child.inherited = super::nested::InheritedControls {
                 listeners: source.listener_override(),
                 ducking: source.ducking_envelope(self.concurrency.lock().clock.current_samples()),
-                volume: (f64::from(source.volume) * f64::from(source.inherited.volume))
-                    .min(f64::from(f32::MAX)) as f32,
-                playback_rate: (source.playback_rate * source.inherited.playback_rate)
-                    .clamp(1.0 / 16.0, 4.0),
+                volume: (f64::from(source.volume) * f64::from(source.inherited.volume)).min(f64::from(f32::MAX)) as f32,
+                playback_rate: (source.playback_rate * source.inherited.playback_rate).clamp(1.0 / 16.0, 4.0),
                 paused: source.paused(),
                 tempo: time_stretch.tempo,
                 transpose_semitones: time_stretch.transpose_semitones,
@@ -125,10 +109,7 @@ impl AudioEvents {
             }
             return Err(error);
         }
-        let child_instance = self
-            .instances
-            .get_mut(&child)
-            .expect("created referenced event");
+        let child_instance = self.instances.get_mut(&child).expect("created referenced event");
         child_instance.start_at = start_at;
         Ok(child)
     }

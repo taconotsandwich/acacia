@@ -1,8 +1,6 @@
 use std::io::{self, BufRead, Read, Write};
 
-use acacia_test::{
-    ProjectTestWorker, WorkerRequest, WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope,
-};
+use acacia_test::{ProjectTestWorker, WorkerRequest, WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope};
 
 const MAX_REQUEST_BYTES: u64 = 16 * 1024 * 1024;
 
@@ -11,11 +9,7 @@ pub fn serve_stdio(worker: &mut dyn ProjectTestWorker) -> Result<(), String> {
         .map_err(|error| format!("serve project tests: {error}"))
 }
 
-pub fn serve(
-    mut reader: impl BufRead,
-    mut writer: impl Write,
-    worker: &mut dyn ProjectTestWorker,
-) -> io::Result<()> {
+pub fn serve(mut reader: impl BufRead, mut writer: impl Write, worker: &mut dyn ProjectTestWorker) -> io::Result<()> {
     let mut stopped = false;
     let outcome = (|| {
         let mut bytes = Vec::new();
@@ -35,39 +29,25 @@ pub fn serve(
                     "test request exceeds 16 MiB",
                 ));
             }
-            let (id, response, stop) = match serde_json::from_slice::<WorkerRequestEnvelope>(&bytes)
-            {
+            let (id, response, stop) = match serde_json::from_slice::<WorkerRequestEnvelope>(&bytes) {
                 Ok(WorkerRequestEnvelope {
                     id,
                     request: WorkerRequest::Session(request),
-                }) => (
-                    Some(id),
-                    WorkerResponse::Session(worker.test_session(request)),
-                    false,
-                ),
+                }) => (Some(id), WorkerResponse::Session(worker.test_session(request)), false),
                 Ok(WorkerRequestEnvelope {
                     id,
                     request: WorkerRequest::Evidence(request),
-                }) => (
-                    Some(id),
-                    WorkerResponse::Evidence(worker.evidence(request)),
-                    false,
-                ),
+                }) => (Some(id), WorkerResponse::Evidence(worker.evidence(request)), false),
                 Ok(WorkerRequestEnvelope {
                     id,
                     request: WorkerRequest::Shutdown,
                 }) => {
                     stopped = true;
-                    (
-                        Some(id),
-                        WorkerResponse::Stopped(worker.shutdown_test_worker()),
-                        true,
-                    )
+                    (Some(id), WorkerResponse::Stopped(worker.shutdown_test_worker()), true)
                 }
                 Err(error) => (None, WorkerResponse::Invalid(error.to_string()), false),
             };
-            serde_json::to_writer(&mut writer, &WorkerResponseEnvelope { id, response })
-                .map_err(io::Error::other)?;
+            serde_json::to_writer(&mut writer, &WorkerResponseEnvelope { id, response }).map_err(io::Error::other)?;
             writer.write_all(b"\n")?;
             writer.flush()?;
             if stop {

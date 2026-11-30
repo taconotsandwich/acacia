@@ -25,28 +25,16 @@ pub(super) fn test_attribute(attributes: &[syn::Attribute]) -> Option<Test> {
             .unwrap_or_default()
     };
     let named = attributes.iter().any(|attribute| last(attribute) == "test");
-    if !named
-        && !attributes
-            .iter()
-            .any(|attribute| last(attribute).contains("test"))
-    {
+    if !named && !attributes.iter().any(|attribute| last(attribute).contains("test")) {
         return None;
     }
-    let ignored = if attributes
-        .iter()
-        .any(|attribute| attribute.path().is_ident("ignore"))
-    {
+    let ignored = if attributes.iter().any(|attribute| attribute.path().is_ident("ignore")) {
         Ignored::Always
     } else if attributes.iter().any(|attribute| {
         attribute.path().is_ident("cfg_attr")
             && attribute
                 .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
-                .is_ok_and(|metas| {
-                    metas
-                        .iter()
-                        .skip(1)
-                        .any(|meta| meta.path().is_ident("ignore"))
-                })
+                .is_ok_and(|metas| metas.iter().skip(1).any(|meta| meta.path().is_ident("ignore")))
     }) {
         Ignored::Sometimes
     } else {
@@ -79,9 +67,11 @@ pub(super) fn literal_build_script(file: &syn::File) -> bool {
 
 fn plain_path(path: &syn::Path, expected: &[&str]) -> bool {
     path.segments.len() == expected.len()
-        && path.segments.iter().zip(expected).all(|(part, name)| {
-            part.ident == *name && matches!(part.arguments, syn::PathArguments::None)
-        })
+        && path
+            .segments
+            .iter()
+            .zip(expected)
+            .all(|(part, name)| part.ident == *name && matches!(part.arguments, syn::PathArguments::None))
 }
 
 fn literal(expression: &syn::Expr) -> bool {
@@ -92,16 +82,13 @@ fn neutral_condition(expression: &syn::Expr) -> bool {
     let syn::Expr::Binary(compare) = expression else {
         return false;
     };
-    let (syn::Expr::MethodCall(query), syn::Expr::Call(expected)) =
-        (&*compare.left, &*compare.right)
-    else {
+    let (syn::Expr::MethodCall(query), syn::Expr::Call(expected)) = (&*compare.left, &*compare.right) else {
         return false;
     };
     let syn::Expr::Call(environment) = &*query.receiver else {
         return false;
     };
-    let (syn::Expr::Path(function), syn::Expr::Path(ok)) = (&*environment.func, &*expected.func)
-    else {
+    let (syn::Expr::Path(function), syn::Expr::Path(ok)) = (&*environment.func, &*expected.func) else {
         return false;
     };
     compare.attrs.is_empty()
@@ -135,26 +122,18 @@ fn neutral_output(output: &syn::Macro) -> bool {
     if value.chars().any(char::is_control) || value.contains(['{', '}']) {
         return false;
     }
-    let directive = value
-        .strip_prefix("cargo::")
-        .or_else(|| value.strip_prefix("cargo:"));
+    let directive = value.strip_prefix("cargo::").or_else(|| value.strip_prefix("cargo:"));
     directive.is_some_and(|directive| {
         ["rerun-if-env-changed=", "rustc-link-arg-bin="]
             .iter()
-            .any(|prefix| {
-                directive
-                    .strip_prefix(prefix)
-                    .is_some_and(|value| !value.is_empty())
-            })
+            .any(|prefix| directive.strip_prefix(prefix).is_some_and(|value| !value.is_empty()))
     })
 }
 
 fn neutral_expression(expression: &syn::Expr) -> bool {
     match expression {
         syn::Expr::Macro(output) => output.attrs.is_empty() && neutral_output(&output.mac),
-        syn::Expr::Block(block) => {
-            block.attrs.is_empty() && block.label.is_none() && neutral_block(&block.block)
-        }
+        syn::Expr::Block(block) => block.attrs.is_empty() && block.label.is_none() && neutral_block(&block.block),
         syn::Expr::If(branch) => {
             branch.attrs.is_empty()
                 && neutral_condition(&branch.cond)

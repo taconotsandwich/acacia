@@ -1,15 +1,10 @@
 use crate::{
-    AttachmentOps, Color, ColorAttachment, DepthStencilAttachment, Extent3d, LoadOp, StoreOp,
-    TextureAspect, TextureFormat, TextureHandle, TextureViewDimension, TextureViewHandle,
-    access::{
-        CommandPosition, CommandSite, TextureAccess, TextureSubresourceRange, TextureUse,
-        collect_access_plan,
-    },
+    AttachmentOps, Color, ColorAttachment, DepthStencilAttachment, Extent3d, LoadOp, StoreOp, TextureAspect,
+    TextureFormat, TextureHandle, TextureViewDimension, TextureViewHandle,
+    access::{CommandPosition, CommandSite, TextureAccess, TextureSubresourceRange, TextureUse, collect_access_plan},
 };
 
-use super::support::{
-    FakeCatalog, render, render_pass_descriptor, submission, texture_descriptor, texture_view,
-};
+use super::support::{FakeCatalog, render, render_pass_descriptor, submission, texture_descriptor, texture_view};
 
 #[test]
 fn color_load_role_is_held_across_the_pass_regardless_of_store() {
@@ -20,24 +15,10 @@ fn color_load_role_is_held_across_the_pass_regardless_of_store() {
         base_array_layer: 2,
         array_layer_count: 3,
     };
-    let (texture, view) = add_view(
-        &mut catalog,
-        TextureFormat::Rgba8Unorm,
-        TextureAspect::All,
-        range,
-        1,
-    );
+    let (texture, view) = add_view(&mut catalog, TextureFormat::Rgba8Unorm, TextureAspect::All, range, 1);
     let cases = [
-        (
-            LoadOp::Load,
-            StoreOp::Store,
-            TextureUse::ColorAttachmentReadWrite,
-        ),
-        (
-            LoadOp::Load,
-            StoreOp::Discard,
-            TextureUse::ColorAttachmentReadWrite,
-        ),
+        (LoadOp::Load, StoreOp::Store, TextureUse::ColorAttachmentReadWrite),
+        (LoadOp::Load, StoreOp::Discard, TextureUse::ColorAttachmentReadWrite),
         (
             LoadOp::Clear(Color::BLACK),
             StoreOp::Store,

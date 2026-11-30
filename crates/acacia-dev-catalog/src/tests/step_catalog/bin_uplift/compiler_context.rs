@@ -28,11 +28,7 @@ impl Program {
         absence_proven: bool,
     ) -> Option<Features> {
         let mut relevant = BTreeSet::new();
-        for compiled in self
-            .crates
-            .iter()
-            .filter(|compiled| compiled.package == package)
-        {
+        for compiled in self.crates.iter().filter(|compiled| compiled.package == package) {
             for item in &compiled.unit.items {
                 item.names.feature_names(&mut relevant);
             }
@@ -55,11 +51,7 @@ impl Program {
 
     /// Restrict only root-package optional edges whose every activation is
     /// proven disabled. Another alias or transitive path still retains a crate.
-    pub(in super::super) fn compiler_links(
-        &self,
-        root: usize,
-        features: Option<&Features>,
-    ) -> BTreeSet<usize> {
+    pub(in super::super) fn compiler_links(&self, root: usize, features: Option<&Features>) -> BTreeSet<usize> {
         let Some(features) = features else {
             return self.links(root).clone();
         };
@@ -89,9 +81,7 @@ impl Program {
                     self.crates[other]
                         .deps
                         .iter()
-                        .filter(|(alias, target)| {
-                            self.crates[other].normal.contains(*target) && admitted(other, alias)
-                        })
+                        .filter(|(alias, target)| self.crates[other].normal.contains(*target) && admitted(other, alias))
                         .map(|(_, &target)| target),
                 );
             }
@@ -110,10 +100,7 @@ impl Program {
     }
 }
 
-pub(in super::super) fn admitted(
-    gate: &FeaturePredicate,
-    values: &BTreeMap<String, bool>,
-) -> Option<bool> {
+pub(in super::super) fn admitted(gate: &FeaturePredicate, values: &BTreeMap<String, bool>) -> Option<bool> {
     let referenced = gate.referenced_features();
     if !referenced.iter().all(|name| values.contains_key(name)) {
         return None;

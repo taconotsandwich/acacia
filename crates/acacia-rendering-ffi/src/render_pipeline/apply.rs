@@ -15,10 +15,7 @@ use super::hooks::prepare_pipeline_applies;
 /// `config_ptr` points to `config_len` readable bytes, or `config_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_render_pipeline_apply_config(
-    config_ptr: *const u8,
-    config_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_render_pipeline_apply_config(config_ptr: *const u8, config_len: i32) -> StatusCode {
     // SAFETY: C# passes `config_ptr` as `config_len` readable bytes.
     let config_bytes = match unsafe { slice(config_ptr, config_len) } {
         Ok(bytes) => bytes,
@@ -43,9 +40,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_apply_config(
                 );
                 return StatusCode::InvalidArgument;
             };
-            let previous = world
-                .get_resource::<RenderPipeline>()
-                .map(|pipeline| pipeline.clone());
+            let previous = world.get_resource::<RenderPipeline>().map(|pipeline| pipeline.clone());
             match build_pipeline_from_config(&config, previous, |id, settings, context| {
                 registry.construct(id, settings, context)
             }) {

@@ -57,10 +57,7 @@ fn accepts_nonempty_files_reached_without_a_link() {
 fn rejects_a_call_without_paths() {
     let output = Workspace::new().run(&[]);
     assert_eq!(output.status.code(), Some(2));
-    assert_eq!(
-        stderr(&output),
-        "usage: .config/just/require-produced <path>...\n"
-    );
+    assert_eq!(stderr(&output), "usage: .config/just/require-produced <path>...\n");
 }
 
 #[test]

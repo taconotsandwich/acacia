@@ -26,10 +26,7 @@ impl ProcessRetirement {
 
     pub(super) fn complete_if_owned(&self) {
         let callback = {
-            let mut state = self
-                .state
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut state = self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             if state.deferred {
                 None
             } else {
@@ -43,10 +40,7 @@ impl ProcessRetirement {
     }
 
     pub(super) fn complete(&self, outcome: Result<(), String>) {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut state = self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         state.outcome = Some(outcome);
         let callback = state.callback.take();
         drop(state);

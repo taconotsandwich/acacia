@@ -7,9 +7,8 @@ use acacia_project::{manifest::ProjectManifest, scaffold};
 use crate::state::{ConsoleLevel, EditorState, ScriptBehaviorEntry};
 
 use super::{
-    EDITOR_SCRIPT_OUTPUT_DIR, EditorProjectError, descriptor_status_console,
-    load_reference_editor_metadata, load_script_behavior_manifest,
-    scripts::require_csharp_scripting_package,
+    EDITOR_SCRIPT_OUTPUT_DIR, EditorProjectError, descriptor_status_console, load_reference_editor_metadata,
+    load_script_behavior_manifest, scripts::require_csharp_scripting_package,
 };
 
 #[path = "build/managed.rs"]
@@ -21,18 +20,16 @@ mod process;
 pub(in crate::project) use managed::load_metadata_assemblies;
 #[cfg(test)]
 pub(super) use managed::{
-    EditorDotnetToolSource, require_script_metadata_artifacts,
-    resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in,
-    resolve_existing_package_script_projects, workspace_root,
+    EditorDotnetToolSource, require_script_metadata_artifacts, resolve_editor_dotnet_tools_from_candidates,
+    resolve_editor_dotnet_tools_in, resolve_existing_package_script_projects, workspace_root,
 };
 use managed::{
-    EditorDotnetTools, bundled_dotnet_dir, ensure_editor_engine_dll, ensure_weaver_dll,
-    refresh_directory_build_props, reset_metadata_assembly_list, resolve_editor_dotnet_tools,
-    run_script_metadata_extraction,
+    EditorDotnetTools, bundled_dotnet_dir, ensure_editor_engine_dll, ensure_weaver_dll, refresh_directory_build_props,
+    reset_metadata_assembly_list, resolve_editor_dotnet_tools, run_script_metadata_extraction,
 };
 pub(super) use managed::{
-    ensure_source_generator_dll, managed_packages_for_manifest, msbuild_property_arg,
-    resolve_engine_paths, write_directory_build_props_if_available,
+    ensure_source_generator_dll, managed_packages_for_manifest, msbuild_property_arg, resolve_engine_paths,
+    write_directory_build_props_if_available,
 };
 #[cfg(test)]
 pub(super) use platform::run_streaming_command;
@@ -111,15 +108,12 @@ pub fn player_build_args(project_dir: &str, options: &PlayerBuildOptions) -> Vec
 /// editor is `acacia-editor-app` — so the CLI is located with the same
 /// bundle-aware lookup File > Build uses. Returns the last line of the build's log
 /// (which carries `build output: <dir>`), or the captured failure output.
-pub fn build_project_player(
-    state: &EditorState,
-    options: &PlayerBuildOptions,
-) -> Result<String, EditorProjectError> {
+pub fn build_project_player(state: &EditorState, options: &PlayerBuildOptions) -> Result<String, EditorProjectError> {
     if state.project_path().is_empty() {
         return Err(EditorProjectError::NoOpenProject);
     }
-    let cli = platform::resolve_acacia_binary()
-        .map_err(|err| EditorProjectError::PlayerBuildUnavailable(err.to_string()))?;
+    let cli =
+        platform::resolve_acacia_binary().map_err(|err| EditorProjectError::PlayerBuildUnavailable(err.to_string()))?;
     let args = player_build_args(state.project_path(), options);
     let output = Command::new(&cli)
         .args(&args)
@@ -135,9 +129,7 @@ pub fn build_project_player(
             .to_string();
         Ok(summary)
     } else {
-        Err(EditorProjectError::PlayerBuildFailed(
-            stderr.trim().to_string(),
-        ))
+        Err(EditorProjectError::PlayerBuildFailed(stderr.trim().to_string()))
     }
 }
 
@@ -191,9 +183,7 @@ impl BuildOutcome {
         match level {
             ConsoleLevel::Info => state.report_info(message, "scripting"),
             ConsoleLevel::Warn => state.report_warn(message, "scripting"),
-            ConsoleLevel::Error => {
-                state.report_error_once("descriptor-manifest-broken", message, "scripting")
-            }
+            ConsoleLevel::Error => state.report_error_once("descriptor-manifest-broken", message, "scripting"),
         }
     }
 }
@@ -203,9 +193,7 @@ impl BuildOutcome {
 /// so it can run on the UI thread before handing the params to a build thread.
 /// Anything the blocking run derives from the project dir (manifest, csproj,
 /// output dir) is resolved inside [`run_build_scripts_blocking`], off-thread.
-pub fn prepare_build_scripts_params(
-    project_path: &str,
-) -> Result<BuildScriptsParams, EditorProjectError> {
+pub fn prepare_build_scripts_params(project_path: &str) -> Result<BuildScriptsParams, EditorProjectError> {
     if project_path.is_empty() {
         return Err(EditorProjectError::NoOpenProject);
     }
@@ -234,11 +222,7 @@ pub fn run_build_scripts_blocking(
         return Err(EditorProjectError::BuildCancelled);
     }
     let manifest = ProjectManifest::load(project_dir)?;
-    if !manifest
-        .resolve_engine_packages()?
-        .contains("acacia-script-cs")
-        && !manifest.editor_plugins.is_empty()
-    {
+    if !manifest.resolve_engine_packages()?.contains("acacia-script-cs") && !manifest.editor_plugins.is_empty() {
         build_editor_plugins(project_dir, &manifest, cancel)?;
         return script_build_outcome(
             project_dir,
@@ -261,9 +245,7 @@ pub fn run_build_scripts_blocking(
     if editor_dotnet_tools.is_none()
         && let Some(dir) = bundled_dotnet_dir()
     {
-        return Err(EditorProjectError::BundledEngineMissing(
-            dir.display().to_string(),
-        ));
+        return Err(EditorProjectError::BundledEngineMissing(dir.display().to_string()));
     }
     if editor_dotnet_tools
         .as_ref()
@@ -276,8 +258,7 @@ pub fn run_build_scripts_blocking(
         ensure_weaver_dll(cancel)?;
         editor_dotnet_tools = resolve_editor_dotnet_tools();
         if let Some(tools) = editor_dotnet_tools.as_mut() {
-            tools.engine_paths.engine_dll =
-                ensure_editor_engine_dll(cancel, Some(&package_defines))?;
+            tools.engine_paths.engine_dll = ensure_editor_engine_dll(cancel, Some(&package_defines))?;
         }
     }
     // Resolve the entry game csproj honoring `[scripting].entry_assembly`. A
@@ -285,10 +266,7 @@ pub fn run_build_scripts_blocking(
     // the default project-named entry. An ambiguous multi-project layout without
     // the setting is a loud, distinct error (not a silent first-match).
     let scripts_dir = project_dir.join("assets/scripts/csharp");
-    let csproj = match scaffold::resolve_entry_csproj(
-        &scripts_dir,
-        manifest.scripting.entry_assembly.as_deref(),
-    ) {
+    let csproj = match scaffold::resolve_entry_csproj(&scripts_dir, manifest.scripting.entry_assembly.as_deref()) {
         Ok(path) => path.canonicalize().unwrap_or(path),
         Err(scaffold::EntryProjectError::NoCsproj(_)) => {
             let created = scaffold::ensure_csproj(project_dir, &manifest.project.name)?;
@@ -296,12 +274,7 @@ pub fn run_build_scripts_blocking(
         }
         Err(err) => return Err(EditorProjectError::from(err)),
     };
-    refresh_directory_build_props(
-        project_dir,
-        editor_dotnet_tools.as_ref(),
-        &packages,
-        Some(&csproj),
-    )?;
+    refresh_directory_build_props(project_dir, editor_dotnet_tools.as_ref(), &packages, Some(&csproj))?;
     let output_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
     std::fs::create_dir_all(&output_dir)?;
     let metadata_assembly_list =
@@ -349,12 +322,7 @@ pub fn run_build_scripts_blocking(
     )?;
 
     build_editor_plugins(project_dir, &manifest, cancel)?;
-    script_build_outcome(
-        project_dir,
-        output_dir,
-        Some(script_assembly_path),
-        "C# scripts",
-    )
+    script_build_outcome(project_dir, output_dir, Some(script_assembly_path), "C# scripts")
 }
 
 /// The `dotnet` arguments of the editor's own script build. Only this build
@@ -377,16 +345,8 @@ pub(super) fn editor_script_build_args(
         "-p:UseSharedCompilation=false".into(),
         "-p:AcaciaEditor=true".into(),
         msbuild_property_arg("AcaciaEnginePackageDefines", package_defines).into(),
-        msbuild_property_arg(
-            "AcaciaMetadataAssemblyList",
-            &metadata_assembly_list.to_string_lossy(),
-        )
-        .into(),
-        msbuild_property_arg(
-            "DirectoryBuildPropsPath",
-            &directory_build_props.to_string_lossy(),
-        )
-        .into(),
+        msbuild_property_arg("AcaciaMetadataAssemblyList", &metadata_assembly_list.to_string_lossy()).into(),
+        msbuild_property_arg("DirectoryBuildPropsPath", &directory_build_props.to_string_lossy()).into(),
     ]
 }
 
@@ -395,17 +355,15 @@ fn build_editor_plugins(
     manifest: &ProjectManifest,
     cancel: &BuildCancelHandle,
 ) -> Result<(), EditorProjectError> {
-    acacia_project::native_plugins::editor_image::build(project_dir, manifest, &|| {
-        cancel.is_cancelled()
-    })
-    .map(|_| ())
-    .map_err(|error| {
-        if cancel.is_cancelled() {
-            EditorProjectError::BuildCancelled
-        } else {
-            EditorProjectError::RustEditorBuildFailed(error)
-        }
-    })
+    acacia_project::native_plugins::editor_image::build(project_dir, manifest, &|| cancel.is_cancelled())
+        .map(|_| ())
+        .map_err(|error| {
+            if cancel.is_cancelled() {
+                EditorProjectError::BuildCancelled
+            } else {
+                EditorProjectError::RustEditorBuildFailed(error)
+            }
+        })
 }
 
 fn script_build_outcome(

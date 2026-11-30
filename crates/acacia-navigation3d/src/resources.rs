@@ -10,9 +10,7 @@ use glam::Vec3;
 use hashbrown::HashMap;
 
 use crate::bake::carve::carve_navmesh;
-use crate::bake::{
-    BakeError3D, NavMeshBakeSettings3D, NavMeshBuilder3D, add_area_modifiers_from_world,
-};
+use crate::bake::{BakeError3D, NavMeshBakeSettings3D, NavMeshBuilder3D, add_area_modifiers_from_world};
 use crate::navmesh::NavMesh3D;
 use crate::obstacle::ObstacleVolume;
 use crate::path::NavPath3D;
@@ -96,10 +94,7 @@ impl NavigationWorld3D {
     /// `path_generation` to this value and invalidate the path when it
     /// advances. Returns `0` if the agent type has no loaded navmesh.
     pub fn navmesh_generation(&self, agent_type_id: u32) -> u32 {
-        self.navmesh_generations
-            .get(&agent_type_id)
-            .copied()
-            .unwrap_or(0)
+        self.navmesh_generations.get(&agent_type_id).copied().unwrap_or(0)
     }
 
     /// Internal helper to bump the navmesh generation for `agent_type_id`.
@@ -208,12 +203,8 @@ impl NavigationWorld3D {
         // average-tag overhead approximation. Counting just size_of is a
         // safe under-estimate; the editor uses this as a rough indicator.
         let off_mesh_bytes = std::mem::size_of_val(mesh.off_mesh_links()) as u64;
-        let estimated_bytes = vertex_bytes
-            + polygon_bytes
-            + area_bytes
-            + detail_vertex_bytes
-            + detail_triangle_bytes
-            + off_mesh_bytes;
+        let estimated_bytes =
+            vertex_bytes + polygon_bytes + area_bytes + detail_vertex_bytes + detail_triangle_bytes + off_mesh_bytes;
         let (bmin, bmax) = mesh.bounds();
         Some(crate::navmesh::NavMeshStats3D {
             vertex_count,
@@ -287,11 +278,7 @@ impl NavigationWorld3D {
     /// tiled navmesh, if any. The supplied `Arc` is shared with the
     /// scripting FFI handle registry so tile load/unload events on either
     /// side are reflected here without re-registration.
-    pub fn register_tiled_navmesh(
-        &mut self,
-        agent_type_id: u32,
-        mesh: Arc<TiledNavMesh>,
-    ) -> Option<Arc<TiledNavMesh>> {
+    pub fn register_tiled_navmesh(&mut self, agent_type_id: u32, mesh: Arc<TiledNavMesh>) -> Option<Arc<TiledNavMesh>> {
         self.tiled_navmeshes.insert(agent_type_id, mesh)
     }
 
@@ -342,25 +329,14 @@ impl NavigationWorld3D {
     }
 
     /// Find the nearest point on the navmesh to `pos` for the given agent type.
-    pub fn sample_position(
-        &self,
-        pos: Vec3,
-        max_distance: f32,
-        agent_type_id: u32,
-    ) -> Option<NavMeshHit3D> {
+    pub fn sample_position(&self, pos: Vec3, max_distance: f32, agent_type_id: u32) -> Option<NavMeshHit3D> {
         self.get_query(agent_type_id)
             .and_then(|q| q.sample_position(pos, max_distance))
     }
 
     /// Trace a segment over the navmesh for the given agent type.
-    pub fn raycast(
-        &self,
-        start: Vec3,
-        end: Vec3,
-        agent_type_id: u32,
-    ) -> Option<NavMeshRaycastResult3D> {
-        self.get_query(agent_type_id)
-            .map(|query| query.raycast(start, end))
+    pub fn raycast(&self, start: Vec3, end: Vec3, agent_type_id: u32) -> Option<NavMeshRaycastResult3D> {
+        self.get_query(agent_type_id).map(|query| query.raycast(start, end))
     }
 
     /// Whether `goal` is reachable from `start` for the given agent type.
@@ -396,8 +372,7 @@ impl NavigationWorld3D {
             config.agent_types.clone()
         };
         let bake_results = builder.bake_for_agent_types(&agent_types, settings);
-        let mut out: Vec<(u32, Result<(), crate::bake::BakeError3D>)> =
-            Vec::with_capacity(bake_results.len());
+        let mut out: Vec<(u32, Result<(), crate::bake::BakeError3D>)> = Vec::with_capacity(bake_results.len());
         for (id, result) in bake_results {
             match result {
                 Ok(mesh) => {
@@ -445,12 +420,7 @@ fn copy_area_costs(query: &mut NavMeshQuery3D, costs: &[f32; MAX_AREAS]) {
 /// Mirrors the body of [`NavMeshQuery3D::find_path`] but operates on the
 /// cloned navmesh `Arc` so the background thread does not need to borrow the
 /// query.
-fn compute_path(
-    navmesh: &Arc<NavMesh3D>,
-    area_costs: &[f32; MAX_AREAS],
-    start: Vec3,
-    goal: Vec3,
-) -> NavPath3D {
+fn compute_path(navmesh: &Arc<NavMesh3D>, area_costs: &[f32; MAX_AREAS], start: Vec3, goal: Vec3) -> NavPath3D {
     let query = NavMeshQuery3D::new(navmesh.clone());
     let extents = crate::query::default_extents();
     let (start_poly, start_proj) = match query.find_nearest_poly(start, extents) {
@@ -461,9 +431,7 @@ fn compute_path(
         Some(hit) => hit,
         None => return NavPath3D::empty(),
     };
-    pathfind::find_path(
-        navmesh, area_costs, start_poly, start_proj, goal_poly, goal_proj,
-    )
+    pathfind::find_path(navmesh, area_costs, start_poly, start_proj, goal_poly, goal_proj)
 }
 
 /// Handle returned by [`NavigationWorld3D::find_path_async`]. Polled for

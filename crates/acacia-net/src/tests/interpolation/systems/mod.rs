@@ -12,9 +12,7 @@ use crate::interpolation::config::RenderClock;
 use crate::interpolation::registry::{InterpolatedTypeRecord, InterpolationRegistry};
 use crate::replication::applied::{AppliedMessage, ReplicationApplied};
 use crate::replication::entity::{NetworkEntityId, NetworkEntityMappings};
-use crate::replication::wire::{
-    ComponentRemoval, DeltaEntry, ReplicatedTypeId, ReplicationMessage,
-};
+use crate::replication::wire::{ComponentRemoval, DeltaEntry, ReplicatedTypeId, ReplicationMessage};
 use crate::replication::{InboundEntityDomain, InboundEntityLeaseState};
 
 #[derive(Clone, Copy, Debug, PartialEq, acacia_ecs::Component)]
@@ -28,10 +26,7 @@ fn world_with_mappings() -> World {
     world
 }
 
-fn counter_record(
-    wire_id: ReplicatedTypeId,
-    forgotten: Arc<AtomicUsize>,
-) -> InterpolatedTypeRecord {
+fn counter_record(wire_id: ReplicatedTypeId, forgotten: Arc<AtomicUsize>) -> InterpolatedTypeRecord {
     InterpolatedTypeRecord {
         wire_id,
         type_name: "Counter",
@@ -53,11 +48,9 @@ fn fan_out_record() -> InterpolatedTypeRecord {
             let [value] = payload else {
                 return Err("FanOutValue requires one payload byte".to_owned());
             };
-            world.resource_mut::<SnapshotBuffer<FanOutValue>>().push(
-                entity,
-                tick,
-                FanOutValue(*value),
-            );
+            world
+                .resource_mut::<SnapshotBuffer<FanOutValue>>()
+                .push(entity, tick, FanOutValue(*value));
             Ok(())
         }),
         ingest_current: Arc::new(|world, entity, tick| {
@@ -72,14 +65,10 @@ fn fan_out_record() -> InterpolatedTypeRecord {
         }),
         apply_sample: Arc::new(|_, _, _| 0),
         forget_snapshot: Arc::new(|world, entity| {
-            world
-                .resource_mut::<SnapshotBuffer<FanOutValue>>()
-                .remove(entity);
+            world.resource_mut::<SnapshotBuffer<FanOutValue>>().remove(entity);
         }),
         forget_entity: Arc::new(|world, entity| {
-            world
-                .resource_mut::<SnapshotBuffer<FanOutValue>>()
-                .remove(entity);
+            world.resource_mut::<SnapshotBuffer<FanOutValue>>().remove(entity);
             world.remove_component::<FanOutValue>(entity);
         }),
     }
@@ -178,11 +167,9 @@ fn standalone_spawn_hydrates_reserved_local_entity() {
         Some(entity)
     );
     assert_eq!(
-        world.resource::<NetworkEntityMappings>().inbound_state(
-            peer,
-            id,
-            InboundEntityDomain::Components
-        ),
+        world
+            .resource::<NetworkEntityMappings>()
+            .inbound_state(peer, id, InboundEntityDomain::Components),
         Ok(Some(InboundEntityLeaseState::Active))
     );
 }
@@ -261,12 +248,7 @@ fn fan_out_update_then_removal_leaves_no_snapshot() {
 
     net_interp_ingest(&mut world);
 
-    assert!(
-        world
-            .resource::<SnapshotBuffer<FanOutValue>>()
-            .newest(entity)
-            .is_none()
-    );
+    assert!(world.resource::<SnapshotBuffer<FanOutValue>>().newest(entity).is_none());
     assert!(world.get_component::<FanOutValue>(entity).is_none());
 }
 
@@ -311,8 +293,5 @@ fn fan_out_removal_then_readd_starts_a_fresh_snapshot_lifetime() {
         })
     );
     assert!(buffer.oldest(entity).is_none());
-    assert_eq!(
-        *world.get_component::<FanOutValue>(entity).unwrap(),
-        FanOutValue(11)
-    );
+    assert_eq!(*world.get_component::<FanOutValue>(entity).unwrap(), FanOutValue(11));
 }

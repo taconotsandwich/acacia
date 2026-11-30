@@ -167,10 +167,7 @@ fn session_tree_is_wire_free_and_uniquely_owns_play_state() {
     }
 
     for (path, source) in &sources {
-        let compact: String = source
-            .chars()
-            .filter(|character| !character.is_whitespace())
-            .collect();
+        let compact: String = source.chars().filter(|character| !character.is_whitespace()).collect();
         for private_member in [
             ".jobs.snapshots",
             ".jobs.operations",
@@ -225,11 +222,7 @@ fn ffi_handle_owns_the_explicit_host_session_pair() {
         .split_once("\n}\n")
         .unwrap()
         .0;
-    let fields: Vec<_> = body
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .collect();
+    let fields: Vec<_> = body.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
     assert_eq!(fields, ["host: EditorHost,", "session: EditorSession,"]);
     assert!(source.contains("handle.host.dispatch_json(&mut handle.session, request_json)"));
 }

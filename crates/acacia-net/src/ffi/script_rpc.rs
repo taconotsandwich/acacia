@@ -10,10 +10,7 @@ use super::support::bad_arg;
 use crate::{
     core::net::ConnectionId,
     replication::NetworkScriptCommands,
-    rpc::{
-        MAX_SCRIPT_RPC_PAYLOAD_BYTES, RpcTarget, ScriptRpcError, ScriptRpcInbox,
-        script_commands::ScriptRpcRequest,
-    },
+    rpc::{MAX_SCRIPT_RPC_PAYLOAD_BYTES, RpcTarget, ScriptRpcError, ScriptRpcInbox, script_commands::ScriptRpcRequest},
 };
 
 #[repr(C)]
@@ -82,14 +79,11 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
             .and_then(|inbox| inbox.method(method))
             .ok_or(ScriptRpcError::UnknownMethod)?;
         if descriptor.script_type != script_type
-            || world
-                .get_resource::<ManagedScriptStore>()
-                .and_then(|store| {
-                    store.get(entity, ScriptTypeId(script_type)).map(|entry| {
-                        entry.slot().gc_handle != 0 && entry.attachment_identity() == attachment
-                    })
-                })
-                != Some(true)
+            || world.get_resource::<ManagedScriptStore>().and_then(|store| {
+                store
+                    .get(entity, ScriptTypeId(script_type))
+                    .map(|entry| entry.slot().gc_handle != 0 && entry.attachment_identity() == attachment)
+            }) != Some(true)
         {
             return Err(ScriptRpcError::UnknownEntity);
         }
@@ -140,9 +134,9 @@ pub(crate) fn rpc_error(error: ScriptRpcError) -> u32 {
         | ScriptRpcError::SequenceExhausted
         | ScriptRpcError::Replay => super::net_status::Conflict,
         ScriptRpcError::UnknownEntity => StatusCode::EntityDead as u32,
-        ScriptRpcError::InvalidMethod
-        | ScriptRpcError::UnknownMethod
-        | ScriptRpcError::EntityNotNetworked => StatusCode::InvalidArgument as u32,
+        ScriptRpcError::InvalidMethod | ScriptRpcError::UnknownMethod | ScriptRpcError::EntityNotNetworked => {
+            StatusCode::InvalidArgument as u32
+        }
     }
 }
 

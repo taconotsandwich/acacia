@@ -38,10 +38,7 @@ fn layer_names(table: &Table) -> Result<String, SettingsError> {
     let mut used = alloc::collections::BTreeSet::new();
     for name in names.iter().filter(|name| !name.is_empty()) {
         if !used.insert(*name) {
-            return Err(invalid(
-                "layer_names",
-                format!("duplicate layer name '{name}'"),
-            ));
+            return Err(invalid("layer_names", format!("duplicate layer name '{name}'")));
         }
     }
     names.resize(32, "");
@@ -126,10 +123,7 @@ impl SettingsProvider for CollisionSettings {
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let mut presets = BTreeMap::new();
         if let Some(value) = table.get("presets") {
-            for (name, value) in value
-                .as_table()
-                .ok_or_else(|| invalid("presets", "expected a table"))?
-            {
+            for (name, value) in value.as_table().ok_or_else(|| invalid("presets", "expected a table"))? {
                 if name.trim().is_empty() || name != name.trim() || name == "Custom" {
                     return Err(invalid(
                         "presets",
@@ -193,10 +187,7 @@ impl AuthoringSettingsProvider for RenderLayerSettings {
     }
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         let mut table = Table::new();
-        table.insert(
-            "layer_names".to_string(),
-            Value::String(self.layer_names.clone()),
-        );
+        table.insert("layer_names".to_string(), Value::String(self.layer_names.clone()));
         Ok(table)
     }
 }
@@ -208,10 +199,7 @@ impl AuthoringSettingsProvider for ZoneLayerSettings {
     }
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         let mut table = Table::new();
-        table.insert(
-            "layer_names".to_string(),
-            Value::String(self.layer_names.clone()),
-        );
+        table.insert("layer_names".to_string(), Value::String(self.layer_names.clone()));
         Ok(table)
     }
 }
@@ -223,17 +211,11 @@ impl AuthoringSettingsProvider for CollisionSettings {
     }
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         let mut table = Table::new();
-        table.insert(
-            "layer_names".to_string(),
-            Value::String(self.layer_names.clone()),
-        );
+        table.insert("layer_names".to_string(), Value::String(self.layer_names.clone()));
         let mut presets = Table::new();
         for (name, filter) in &self.presets {
             let mut fields = Table::new();
-            fields.insert(
-                "membership".to_string(),
-                Value::Integer(filter.membership.into()),
-            );
+            fields.insert("membership".to_string(), Value::Integer(filter.membership.into()));
             fields.insert("mask".to_string(), Value::Integer(filter.mask.into()));
             presets.insert(name.clone(), Value::Table(fields));
         }

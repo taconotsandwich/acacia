@@ -6,15 +6,10 @@ use crate::host::{command_response, optional_string_arg, string_arg};
 use crate::project::DataFieldEdit;
 use crate::session::EditorSession;
 use crate::state::ComponentArrayOp;
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 impl EditorSession {
-    pub(super) fn edit_asset_fields_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn edit_asset_fields_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let id = match string_arg(request, "id") {
             Ok(id) => id,
             Err(response) => return response,
@@ -33,19 +28,12 @@ impl EditorSession {
         let Some(EditorHostValue::List(items)) = request.arguments.get("edits") else {
             return invalid(request, "requires list argument 'edits'".to_string());
         };
-        let parsed = match items
-            .iter()
-            .map(RouteEdit::parse)
-            .collect::<Result<Vec<_>, _>>()
-        {
+        let parsed = match items.iter().map(RouteEdit::parse).collect::<Result<Vec<_>, _>>() {
             Ok(parsed) => parsed,
             Err(message) => return invalid(request, message),
         };
         let edits = parsed.iter().map(RouteEdit::edit).collect::<Vec<_>>();
-        command_response(
-            self.edit_asset_fields(&id, revision.as_ref(), &label, &edits),
-            None,
-        )
+        command_response(self.edit_asset_fields(&id, revision.as_ref(), &label, &edits), None)
     }
 }
 
@@ -75,9 +63,7 @@ impl RouteEdit {
         let action = match (value, op) {
             (Some(value), None) => RouteAction::Set(value.to_string()),
             (None, Some("add")) => RouteAction::Array(ComponentArrayOp::Insert),
-            (None, Some("remove")) => {
-                RouteAction::Array(ComponentArrayOp::Remove(index(fields, "index", &path)?))
-            }
+            (None, Some("remove")) => RouteAction::Array(ComponentArrayOp::Remove(index(fields, "index", &path)?)),
             (None, Some("move")) => RouteAction::Array(ComponentArrayOp::Move {
                 from: index(fields, "index", &path)?,
                 to: index(fields, "to", &path)?,
@@ -105,11 +91,7 @@ impl RouteEdit {
     }
 }
 
-fn index(
-    fields: &BTreeMap<String, EditorHostValue>,
-    name: &str,
-    path: &str,
-) -> Result<usize, String> {
+fn index(fields: &BTreeMap<String, EditorHostValue>, name: &str, path: &str) -> Result<usize, String> {
     match fields.get(name) {
         Some(EditorHostValue::U64(value)) => usize::try_from(*value).ok(),
         Some(EditorHostValue::I64(value)) => usize::try_from(*value).ok(),

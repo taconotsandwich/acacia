@@ -3,9 +3,7 @@ use acacia_scripting_core::ScriptMutationJournal;
 
 use crate::core::net::ConnectionId;
 
-use super::super::bridge::{
-    ReplicationBridgeError, ReplicationBridgeRole, ReplicationBridgeSession,
-};
+use super::super::bridge::{ReplicationBridgeError, ReplicationBridgeRole, ReplicationBridgeSession};
 use super::super::ecs_ir_server::{EcsIrServerEmission, EcsIrServerError};
 use super::super::ecs_ir_wire::{EcsIrMessage, EcsIrWireError, encode_ecs_ir_message};
 use super::disconnect::{terminal_disconnect, terminal_disconnect_without_world};
@@ -38,11 +36,7 @@ pub(super) fn offer_schema_to_servers(resources: &mut RuntimeResources) {
             .handshake
             .as_mut()
             .ok_or_else(|| "schema handshake is unavailable".to_owned())
-            .and_then(|handshake| {
-                handshake
-                    .offer_for_peer(peer)
-                    .map_err(|error| error.to_string())
-            });
+            .and_then(|handshake| handshake.offer_for_peer(peer).map_err(|error| error.to_string()));
         let offer = match offer {
             Ok(offer) => offer,
             Err(error) => {
@@ -145,9 +139,7 @@ impl EcsIrEnqueueError {
     fn is_global_backpressure(&self) -> bool {
         matches!(
             self,
-            Self::Bridge(
-                ReplicationBridgeError::QueueCapacity | ReplicationBridgeError::ByteCapacity
-            )
+            Self::Bridge(ReplicationBridgeError::QueueCapacity | ReplicationBridgeError::ByteCapacity)
         )
     }
 }
@@ -172,9 +164,7 @@ pub(super) fn send_or_retain_reply(
     }
     match enqueue_message(&resources.bridge, peer, &reply.into_message()) {
         Ok(()) => Ok(()),
-        Err(error) if error.is_global_backpressure() => {
-            retain_reply(&mut resources.runtime, peer, reply)
-        }
+        Err(error) if error.is_global_backpressure() => retain_reply(&mut resources.runtime, peer, reply),
         Err(error) => Err(error.to_string()),
     }
 }
@@ -216,16 +206,9 @@ pub(super) fn flush_pending_replies(world: &mut World, resources: &mut RuntimeRe
                 progressed = true;
                 continue;
             }
-            match enqueue_message(
-                &resources.bridge,
-                pending.peer,
-                &pending.reply.into_message(),
-            ) {
+            match enqueue_message(&resources.bridge, pending.peer, &pending.reply.into_message()) {
                 Ok(()) => {
-                    resources
-                        .runtime
-                        .pending_replies
-                        .complete_front(pending.peer);
+                    resources.runtime.pending_replies.complete_front(pending.peer);
                     progressed = true;
                 }
                 Err(error) if error.is_global_backpressure() => {

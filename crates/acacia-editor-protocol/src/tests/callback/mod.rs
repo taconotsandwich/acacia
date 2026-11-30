@@ -26,13 +26,9 @@ fn copying_a_response_never_replays_a_mutation() {
     // `bytes` is a live, writable `Vec` of `required` bytes and that exact count is passed as
     // `capacity`, with no overlap.
     let copied = unsafe {
-        cache.exchange::<crate::EditorHostRequest>(
-            std::ptr::null(),
-            0,
-            bytes.as_mut_ptr(),
-            required,
-            |_| panic!("copy must not dispatch"),
-        )
+        cache.exchange::<crate::EditorHostRequest>(std::ptr::null(), 0, bytes.as_mut_ptr(), required, |_| {
+            panic!("copy must not dispatch")
+        })
     };
     assert_eq!(copied, required);
     assert_eq!(calls, 1);
@@ -44,13 +40,7 @@ fn copying_a_response_never_replays_a_mutation() {
         // because only non-null pointers must reference bytes; with the cache cleared it returns
         // `-2` without reading or writing any memory.
         unsafe {
-            cache.exchange::<crate::EditorHostRequest>(
-                std::ptr::null(),
-                0,
-                std::ptr::null_mut(),
-                0,
-                |_| unreachable!(),
-            )
+            cache.exchange::<crate::EditorHostRequest>(std::ptr::null(), 0, std::ptr::null_mut(), 0, |_| unreachable!())
         },
         -2
     );

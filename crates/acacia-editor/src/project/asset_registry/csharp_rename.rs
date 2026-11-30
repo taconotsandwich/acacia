@@ -8,14 +8,8 @@ pub(super) struct ScriptClassRenameUpdate {
 
 #[derive(Debug)]
 enum ScriptClassRenameOutcome {
-    Rewritten {
-        old_class: String,
-        new_class: String,
-    },
-    Skipped {
-        target_path: String,
-        reason: String,
-    },
+    Rewritten { old_class: String, new_class: String },
+    Skipped { target_path: String, reason: String },
 }
 
 pub(super) fn prepare_script_class_rename(
@@ -97,25 +91,13 @@ pub(super) fn prepare_script_class_rename(
     })
 }
 
-pub(super) fn report_script_rename_outcome(
-    state: &mut EditorState,
-    update: &ScriptClassRenameUpdate,
-) {
+pub(super) fn report_script_rename_outcome(state: &mut EditorState, update: &ScriptClassRenameUpdate) {
     match &update.outcome {
-        Some(ScriptClassRenameOutcome::Rewritten {
-            old_class,
-            new_class,
-        }) => state.report_info(
-            format!("Renamed C# class {old_class} to {new_class}."),
-            "scripting",
-        ),
-        Some(ScriptClassRenameOutcome::Skipped {
-            target_path,
-            reason,
-        }) => state.report_warn(
-            format!(
-                "Renamed script file to {target_path}, but left the C# class unchanged: {reason}."
-            ),
+        Some(ScriptClassRenameOutcome::Rewritten { old_class, new_class }) => {
+            state.report_info(format!("Renamed C# class {old_class} to {new_class}."), "scripting")
+        }
+        Some(ScriptClassRenameOutcome::Skipped { target_path, reason }) => state.report_warn(
+            format!("Renamed script file to {target_path}, but left the C# class unchanged: {reason}."),
             "scripting",
         ),
         None => {}
@@ -161,10 +143,7 @@ fn plan_csharp_class_rename(text: &str, old_class: &str, new_class: &str) -> CSh
             ),
         };
     }
-    let old_name_uses = tokens
-        .iter()
-        .filter(|token| token.text == old_class)
-        .count();
+    let old_name_uses = tokens.iter().filter(|token| token.text == old_class).count();
     if old_name_uses != 1 {
         return CSharpClassRenamePlan::Skip {
             reason: format!(

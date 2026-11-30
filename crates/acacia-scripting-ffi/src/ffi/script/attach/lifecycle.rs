@@ -3,22 +3,15 @@ use acacia_scripting_core::ffi::world_ptr::with_active_world;
 use acacia_scripting_core::managed_dispatch::DispatchControlBatch;
 use acacia_scripting_core::script_commands::CommandStatusScope;
 use acacia_scripting_core::script_host::ScriptTypeId;
-use acacia_scripting_core::script_packet::{
-    DispatchAttachmentEntry, DispatchLifecycleEntry, ScriptDispatchControl,
-};
+use acacia_scripting_core::script_packet::{DispatchAttachmentEntry, DispatchLifecycleEntry, ScriptDispatchControl};
 use acacia_scripting_core::script_teardown::is_script_attachment_retiring;
-use acacia_scripting_core::{
-    FfiBool, FfiEntity, FfiScriptTypeId, ManagedScriptStore, ScriptTypeMap, StatusCode,
-};
+use acacia_scripting_core::{FfiBool, FfiEntity, FfiScriptTypeId, ManagedScriptStore, ScriptTypeMap, StatusCode};
 
 use crate::lifecycle_graph::{ManagedLifecycleEventWave, dispatch_lifecycle_transition};
 
 mod detach;
 
-pub use detach::{
-    acacia_script_detach, acacia_script_detach_for_reload_from_world,
-    acacia_script_detach_from_world,
-};
+pub use detach::{acacia_script_detach, acacia_script_detach_for_reload_from_world, acacia_script_detach_from_world};
 
 struct EnabledDispatch {
     entity: acacia_core::Entity,
@@ -59,12 +52,9 @@ pub fn acacia_script_remove_placeholder_from_world(
     acacia_scripting_core::managed_component::remove(world, entity, script_type_id);
     crate::systems::remove_indexed_script(world, entity, script_type_id, revisions_before);
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
-    if let Err(error) = super::super::packet::script_owner_removed(
-        world,
-        entity_bits,
-        script_type_id.0,
-        attachment_identity,
-    ) {
+    if let Err(error) =
+        super::super::packet::script_owner_removed(world, entity_bits, script_type_id.0, attachment_identity)
+    {
         set_last_error(&format!(
             "script storage epoch exhausted while removing placeholder: {error}"
         ));
@@ -112,9 +102,7 @@ pub unsafe extern "C" fn acacia_script_get_enabled(
         // call. `FfiBool` is a `repr(transparent)` u8, so the store has no alignment requirement
         // beyond the pointer itself.
         unsafe {
-            *out_enabled =
-                acacia_scripting_core::managed_component::is_enabled(world, entity, script_type)
-                    .into();
+            *out_enabled = acacia_scripting_core::managed_component::is_enabled(world, entity, script_type).into();
         }
         StatusCode::Ok
     })
@@ -138,11 +126,10 @@ pub extern "C" fn acacia_script_set_enabled(
             enabled
         );
         with_active_world(|world| {
-            let dispatch =
-                match set_enabled_storage(world, entity, type_id, attachment_identity, enabled) {
-                    Ok(dispatch) => dispatch,
-                    Err(status) => return status,
-                };
+            let dispatch = match set_enabled_storage(world, entity, type_id, attachment_identity, enabled) {
+                Ok(dispatch) => dispatch,
+                Err(status) => return status,
+            };
             if let Some(mut dispatch) = dispatch {
                 let leading_controls = std::mem::take(&mut dispatch.leading_controls);
                 let wave = std::mem::take(&mut dispatch.wave);
@@ -236,13 +223,8 @@ fn set_enabled_storage(
         return Err(StatusCode::InternalError);
     }
     let new_lifecycle_active = new_enabled && world.is_active_in_hierarchy(entity);
-    acacia_scripting_core::managed_component::set_enabled(
-        world,
-        entity,
-        script_type_id,
-        new_enabled,
-    )
-    .expect("script attachment must have an ECS component");
+    acacia_scripting_core::managed_component::set_enabled(world, entity, script_type_id, new_enabled)
+        .expect("script attachment must have an ECS component");
     let revisions_before = {
         let store = world.resource_mut::<ManagedScriptStore>();
         let revisions_before = store.revisions();
@@ -251,13 +233,7 @@ fn set_enabled_storage(
             .expect("script entry was checked above");
         revisions_before
     };
-    crate::systems::set_indexed_enabled(
-        world,
-        entity,
-        script_type_id,
-        new_enabled,
-        revisions_before,
-    );
+    crate::systems::set_indexed_enabled(world, entity, script_type_id, new_enabled, revisions_before);
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
     let entry = DispatchLifecycleEntry {
         gc_handle,
@@ -290,13 +266,11 @@ fn set_enabled_storage(
 }
 
 fn rollback_enabled_storage(world: &mut acacia_ecs::World, dispatch: &EnabledDispatch) {
-    let exact_attachment = world
-        .get_resource::<ManagedScriptStore>()
-        .is_some_and(|store| {
-            store
-                .get(dispatch.entity, dispatch.script_type_id)
-                .is_some_and(|entry| entry.attachment_identity() == dispatch.attachment_identity)
-        });
+    let exact_attachment = world.get_resource::<ManagedScriptStore>().is_some_and(|store| {
+        store
+            .get(dispatch.entity, dispatch.script_type_id)
+            .is_some_and(|entry| entry.attachment_identity() == dispatch.attachment_identity)
+    });
     if !exact_attachment {
         return;
     }
@@ -311,11 +285,7 @@ fn rollback_enabled_storage(world: &mut acacia_ecs::World, dispatch: &EnabledDis
         let store = world.resource_mut::<ManagedScriptStore>();
         let revisions_before = store.revisions();
         store
-            .set_lifecycle_active(
-                dispatch.entity,
-                dispatch.script_type_id,
-                dispatch.old_lifecycle_active,
-            )
+            .set_lifecycle_active(dispatch.entity, dispatch.script_type_id, dispatch.old_lifecycle_active)
             .expect("validated script attachment disappeared");
         revisions_before
     };

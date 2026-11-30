@@ -42,11 +42,7 @@ fn a_radio_that_is_on_stays_on_when_it_is_pressed_again() {
 fn a_member_that_refuses_input_refuses_the_press() {
     let members = group(&[(true, false), (false, true)]);
     assert_eq!(press(&members, 1), RadioPress::Unchanged);
-    assert_eq!(
-        selected(&members),
-        Some(0),
-        "and the group keeps what it held"
-    );
+    assert_eq!(selected(&members), Some(0), "and the group keeps what it held");
 }
 
 #[test]

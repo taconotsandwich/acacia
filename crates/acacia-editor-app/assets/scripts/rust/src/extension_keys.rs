@@ -7,9 +7,7 @@ use acacia_editor_host::managed_editor::presentation::ShortcutEntry;
 use acacia_script_rs::ScriptCtx;
 use acacia_ui_api::UiElementId;
 use acacia_ui_script::UiPresentationSnapshot;
-use acacia_window::{
-    WindowId, WindowInputFrames, WindowKeyPress, WindowMenu, WindowMenuEntry, WindowMenus, Windows,
-};
+use acacia_window::{WindowId, WindowInputFrames, WindowKeyPress, WindowMenu, WindowMenuEntry, WindowMenus, Windows};
 
 use crate::{
     EditorShell,
@@ -100,11 +98,7 @@ impl EditorShell {
             let input = frames.get(window);
             let active = input
                 .map(|frame| frame.focused() && !frame.focus_lost())
-                .or_else(|| {
-                    cx.resource::<Windows>()?
-                        .get(window)
-                        .map(|state| state.focused)
-                })
+                .or_else(|| cx.resource::<Windows>()?.get(window).map(|state| state.focused))
                 .unwrap_or(false);
             if !active {
                 return None;
@@ -118,14 +112,12 @@ impl EditorShell {
                 .find(|document| document.canvas == cx.entity())
                 .and_then(|document| document.focused.get());
             let panel = self.dock.focused_panel(&snapshot, frame).or_else(|| {
-                crate::dock::PANEL_ELEMENTS
-                    .iter()
-                    .find_map(|(panel, name)| {
-                        snapshot
-                            .element(self.elements.get(name)?)
-                            .filter(|element| element.visible.get() && element.focus_within.get())
-                            .map(|_| *panel)
-                    })
+                crate::dock::PANEL_ELEMENTS.iter().find_map(|(panel, name)| {
+                    snapshot
+                        .element(self.elements.get(name)?)
+                        .filter(|element| element.visible.get() && element.focus_within.get())
+                        .map(|_| *panel)
+                })
             });
             let panel = panel.or_else(|| match &frame.owner {
                 acacia_editor::dock::controller::DockWindow::Floating(panel) => Some(panel),
@@ -150,11 +142,7 @@ impl EditorShell {
             for edge in presses {
                 let [x, y] = edge.sample.position;
                 let at = [x / scale - origin[0], y / scale - origin[1]];
-                if frame
-                    .leaves
-                    .iter()
-                    .any(|leaf| !leaf.empty && contains(leaf, at))
-                {
+                if frame.leaves.iter().any(|leaf| !leaf.empty && contains(leaf, at)) {
                     focus.press = Some(at);
                 }
             }
@@ -333,8 +321,7 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(
-            binding(&authoring, Some("palette-second"), &press)
-                .map(|entry| entry.command_id.as_str()),
+            binding(&authoring, Some("palette-second"), &press).map(|entry| entry.command_id.as_str()),
             Some("palette.next")
         );
         assert!(binding(&authoring, Some("viewport"), &press).is_none());

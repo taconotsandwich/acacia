@@ -16,12 +16,7 @@ fn convolution() -> DspEffectConfig {
         gain_db: 0.0,
     }
 }
-fn controls(
-    capacity: usize,
-) -> (
-    AudioMixer<MixerHost>,
-    crossbeam_channel::Receiver<AudioCommand>,
-) {
+fn controls(capacity: usize) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioConfig {
         master: MasterConfig {
             effects: vec![convolution()],
@@ -46,10 +41,7 @@ fn loaded(samples: &[f32], rate: u32) -> Handle<AudioClip> {
     handle
 }
 fn load_state(mixer: &AudioMixer<MixerHost>) -> &EffectLoadState {
-    &mixer.bus(BusId(0)).unwrap().effects[0]
-        .as_ref()
-        .unwrap()
-        .load_state
+    &mixer.bus(BusId(0)).unwrap().effects[0].as_ref().unwrap().load_state
 }
 
 #[test]
@@ -64,10 +56,7 @@ fn pending_impulse_storage_is_admitted_before_copying_and_released_on_cancellati
     let config = convolution();
     let bytes = (size_of::<((u32, usize), PendingImpulse)>() + "room".len()) as u64;
     memory
-        .set_limit(
-            Some(acacia_audio_core::AudioMemoryCategory::Dsp),
-            dsp + bytes - 1,
-        )
+        .set_limit(Some(acacia_audio_core::AudioMemoryCategory::Dsp), dsp + bytes - 1)
         .unwrap();
     assert!(matches!(
         PendingImpulse::new(&config, &mixer.banks),
@@ -122,11 +111,7 @@ fn deferred_impulse_update_visits_each_slot_once_when_an_earlier_load_waits() {
     let mut calls = Vec::new();
     mixer.update_impulse_responses(|path| {
         calls.push(path.to_owned());
-        Ok(if path == "room" {
-            waiting.clone()
-        } else {
-            ready.clone()
-        })
+        Ok(if path == "room" { waiting.clone() } else { ready.clone() })
     });
     assert_eq!(calls, ["room", "ready"]);
     assert_eq!(load_state(&mixer), &EffectLoadState::Loading);
@@ -255,9 +240,7 @@ fn impulse_is_resampled_to_the_output_rate_before_preparation() {
 fn missing_impulse_surfaces_an_effect_error_and_replacing_it_cancels_pending_work() {
     let (mut mixer, receiver) = controls(8);
     mixer.update_impulse_responses(|_| Err(AudioError::Decode("missing room asset".into())));
-    assert!(
-        matches!(load_state(&mixer), EffectLoadState::Failed(message) if message.contains("missing room"))
-    );
+    assert!(matches!(load_state(&mixer), EffectLoadState::Failed(message) if message.contains("missing room")));
     assert!(receiver.is_empty());
     mixer.set_effect(BusId(0), 0, Some(&convolution())).unwrap();
     mixer
@@ -280,16 +263,12 @@ fn prepared_impulse_survives_queue_backpressure_and_keeps_parameter_edits() {
     mixer.update_impulse_responses(|_| panic!("prepared IR must be reused"));
     assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
     let AudioCommand::SetBusEffect {
-        effect: Some(effect),
-        ..
+        effect: Some(effect), ..
     } = receiver.recv().unwrap()
     else {
         panic!("prepared effect")
     };
-    assert_eq!(
-        effect.effect().param(0).and_then(|value| value.float()),
-        Some(0.5)
-    );
+    assert_eq!(effect.effect().param(0).and_then(|value| value.float()), Some(0.5));
 }
 
 #[test]
@@ -300,8 +279,7 @@ fn completing_an_impulse_load_preserves_live_bypass() {
         .unwrap();
     let handle = loaded(&[0.25], 48_000);
     mixer.update_impulse_responses(|_| Ok(handle.clone()));
-    let mut engine =
-        acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioConfig::default());
     while let Ok(command) = receiver.try_recv() {
         engine.apply_command(command).unwrap();
     }
@@ -372,10 +350,7 @@ fn direct_impulse_assignment_preserves_parameters_bypass_and_rejects_other_effec
         panic!("prepared effect")
     };
     assert!(bypass);
-    assert_eq!(
-        effect.effect().param(0).and_then(|value| value.float()),
-        Some(0.25)
-    );
+    assert_eq!(effect.effect().param(0).and_then(|value| value.float()), Some(0.25));
     let other = mixer
         .add_effect(BusId(0), &DspEffectConfig::Gain { gain_db: 0.0 })
         .unwrap();
@@ -428,19 +403,11 @@ fn impulse_conversion_admits_pcm_before_resampling_and_releases_preparation() {
 #[test]
 fn impulse_conversion_matrix_is_reserved_during_pcm_admission_and_rolls_back() {
     let source = acacia_audio_core::SpeakerLayout::stereo();
-    let destination = acacia_audio_core::SpeakerLayout::new(
-        source.speakers().unwrap().iter().rev().copied().collect(),
-    )
-    .unwrap();
-    let clip = AudioClip::buffered(
-        std::sync::Arc::from([0.25; 4]),
-        24_000,
-        2,
-        2,
-        2.0 / 24_000.0,
-    )
-    .with_speaker_layout(source)
-    .unwrap();
+    let destination =
+        acacia_audio_core::SpeakerLayout::new(source.speakers().unwrap().iter().rev().copied().collect()).unwrap();
+    let clip = AudioClip::buffered(std::sync::Arc::from([0.25; 4]), 24_000, 2, 2, 2.0 / 24_000.0)
+        .with_speaker_layout(source)
+        .unwrap();
     let memory = acacia_audio_core::AudioMemory::default();
     memory
         .set_limit(Some(acacia_audio_core::AudioMemoryCategory::Dsp), 16)
@@ -500,11 +467,7 @@ fn impulse_conversion_refusal_preserves_the_installed_effect_and_allows_retry() 
     assert_eq!(memory.usage(None).reserved_bytes, before);
     let mut signal = [1.0, 1.0];
     original.processor.process(&mut signal, 1, 2, 48_000, None);
-    assert!(
-        signal
-            .into_iter()
-            .all(|sample| (sample - 0.25).abs() < 1e-5)
-    );
+    assert!(signal.into_iter().all(|sample| (sample - 0.25).abs() < 1e-5));
     memory
         .set_limit(Some(acacia_audio_core::AudioMemoryCategory::Dsp), u64::MAX)
         .unwrap();

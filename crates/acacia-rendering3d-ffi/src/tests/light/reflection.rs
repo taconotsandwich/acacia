@@ -48,29 +48,21 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
     };
     let mut data = encode(&authored);
     enter_world(&mut world, |scope| {
-        assert_eq!(
-            acacia_reflection_probe_set(entity.into(), Some(&data)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_reflection_probe_set(entity.into(), Some(&data)), StatusCode::Ok);
         data = get_probe(entity.into());
         assert_eq!(decode(data), Some(authored.clone()));
         scope.with_mut(|world| {
             assert_eq!(
-                acacia_scripting_ffi::ffi::component_probe::managed_component_exists(
-                    world, entity, 70
-                ),
+                acacia_scripting_ffi::ffi::component_probe::managed_component_exists(world, entity, 70),
                 Some(true)
             );
         });
         let count = scope.with_mut(|world| {
-            acacia_scripting_ffi::ffi::component_probe::managed_component_count(world, entity, 0)
-                .unwrap()
+            acacia_scripting_ffi::ffi::component_probe::managed_component_count(world, entity, 0).unwrap()
         });
         scope.with_mut(|world| {
             assert!((0..count).any(|index| {
-                acacia_scripting_ffi::ffi::component_probe::managed_component_at(
-                    world, entity, 0, index,
-                ) == Some(70)
+                acacia_scripting_ffi::ffi::component_probe::managed_component_at(world, entity, 0, index) == Some(70)
             }));
         });
         for invalid in [
@@ -78,10 +70,7 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
                 radius: f32::NAN,
                 ..data
             },
-            FfiReflectionProbe {
-                size_x: 0.0,
-                ..data
-            },
+            FfiReflectionProbe { size_x: 0.0, ..data },
             FfiReflectionProbe {
                 mode: FfiReflectionProbeMode(255),
                 ..data
@@ -106,13 +95,7 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
         let read = get_probe(entity.into());
         assert_eq!(read.importance, 9);
         scope.with_mut(|world| {
-            assert_eq!(
-                world
-                    .get_component::<ReflectionProbe>(entity)
-                    .unwrap()
-                    .importance,
-                5
-            );
+            assert_eq!(world.get_component::<ReflectionProbe>(entity).unwrap().importance, 5);
         });
         script_commands::end_script_overlay();
         script_commands::exit_deferred();
@@ -120,13 +103,7 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
             assert_eq!(script_commands::flush_core_commands(world), StatusCode::Ok);
         });
         scope.with_mut(|world| {
-            assert_eq!(
-                world
-                    .get_component::<ReflectionProbe>(entity)
-                    .unwrap()
-                    .importance,
-                9
-            );
+            assert_eq!(world.get_component::<ReflectionProbe>(entity).unwrap().importance, 9);
         });
     })
     .expect("no world is bound");
@@ -141,26 +118,21 @@ fn reflection_asset_values_preserve_dimensions_half_bits_and_buffer_bounds() {
     let handle = Handle::new(acacia_core::AssetId::new());
     handle.set_loading();
     assert!(handle.set_loaded(data));
-    let handle =
-        acacia_scripting_core::assets::alloc_asset_handle(UntypedHandle::from_typed(&handle));
+    let handle = acacia_scripting_core::assets::alloc_asset_handle(UntypedHandle::from_typed(&handle));
     // SAFETY: a null value buffer is a size query; nothing is written there.
-    let (count, dimensions) = out_value(|out| unsafe {
-        acacia_reflection_probe_data_values(handle, out, std::ptr::null_mut(), 0)
-    });
+    let (count, dimensions) =
+        out_value(|out| unsafe { acacia_reflection_probe_data_values(handle, out, std::ptr::null_mut(), 0) });
     assert_eq!(dimensions, [1, 1]);
     assert_eq!(count as usize, expected.len());
     let mut values = vec![0; count as usize];
     // SAFETY: `values` holds `count` writable u16 slots.
-    let (written, _) = out_value(|out| unsafe {
-        acacia_reflection_probe_data_values(handle, out, values.as_mut_ptr(), count)
-    });
+    let (written, _) =
+        out_value(|out| unsafe { acacia_reflection_probe_data_values(handle, out, values.as_mut_ptr(), count) });
     assert_eq!(written, count);
     assert_eq!(values, expected);
     let mut too_small = [0xbeef];
     // SAFETY: `too_small` holds one writable u16 slot.
-    let status = unsafe {
-        acacia_reflection_probe_data_values(handle, Out::null(), too_small.as_mut_ptr(), 1)
-    };
+    let status = unsafe { acacia_reflection_probe_data_values(handle, Out::null(), too_small.as_mut_ptr(), 1) };
     assert_eq!(status, -1);
     assert_eq!(too_small, [0xbeef]);
     assert_eq!(
@@ -191,14 +163,8 @@ fn reflection_capture_requests_follow_immediate_and_deferred_probe_lifecycle() {
         });
         script_commands::enter_deferred();
         script_commands::begin_script_overlay();
-        assert_eq!(
-            acacia_reflection_probe_set(entity.into(), Some(&data)),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_reflection_probe_request_capture(entity.into()),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_reflection_probe_set(entity.into(), Some(&data)), StatusCode::Ok);
+        assert_eq!(acacia_reflection_probe_request_capture(entity.into()), StatusCode::Ok);
         scope.with_mut(|world| {
             assert!(
                 world
@@ -217,10 +183,7 @@ fn reflection_capture_requests_follow_immediate_and_deferred_probe_lifecycle() {
                 .unwrap()
         });
         assert!(requests.contains(entity));
-        assert_eq!(
-            acacia_reflection_probe_request_capture(entity.into()),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_reflection_probe_request_capture(entity.into()), StatusCode::Ok);
         scope.with_mut(|world| {
             assert!(
                 world
@@ -230,10 +193,7 @@ fn reflection_capture_requests_follow_immediate_and_deferred_probe_lifecycle() {
             );
         });
         data.mode = FfiReflectionProbeMode::BAKED;
-        assert_eq!(
-            acacia_reflection_probe_set(entity.into(), Some(&data)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_reflection_probe_set(entity.into(), Some(&data)), StatusCode::Ok);
         assert_eq!(
             acacia_reflection_probe_request_capture(entity.into()),
             StatusCode::InvalidArgument

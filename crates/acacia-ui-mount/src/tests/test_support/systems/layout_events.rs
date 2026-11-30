@@ -19,11 +19,7 @@ pub fn layout_records(world: &World) -> Vec<u32> {
         .iter()
         .filter(|record| record.event.event == UiEventId::Layout)
         .map(|record| {
-            assert_eq!(
-                record.event.phase,
-                UiEventPhase::End,
-                "layout publishes its end alone"
-            );
+            assert_eq!(record.event.phase, UiEventPhase::End, "layout publishes its end alone");
             record.node
         })
         .collect()

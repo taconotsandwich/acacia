@@ -150,15 +150,10 @@ impl BundleInstallOptions {
         let clap_args = prepare_clap_args(&args, INSTALL_VALUE_OPTIONS);
         let parsed = parse_clap::<BundleInstallArgs>("bundle dev install", &clap_args)?;
         let mut positional = parsed.positional.into_iter();
-        let id = positional
-            .next()
-            .map(|value| BundleId::parse(&value))
-            .transpose()?;
+        let id = positional.next().map(|value| BundleId::parse(&value)).transpose()?;
         let selector = positional.next();
         if let Some(unexpected) = positional.next() {
-            return Err(format!(
-                "unexpected bundle dev install argument '{unexpected}'"
-            ));
+            return Err(format!("unexpected bundle dev install argument '{unexpected}'"));
         }
         if parsed.help {
             return Ok(Self {
@@ -200,9 +195,7 @@ pub(super) fn print_bundle_install_help() {
     println!();
     println!("Build and install a named Acacia development bundle for the host platform.");
     println!("The profile defaults to full; only the installation id is required.");
-    println!(
-        "Installing an inactive id does not activate it; reinstalling an id upgrades that slot."
-    );
+    println!("Installing an inactive id does not activate it; reinstalling an id upgrades that slot.");
     println!();
     println!("Options:");
     println!("  --prefix <absolute-path>      Install under a custom prefix.");
@@ -228,9 +221,7 @@ pub(super) fn print_bundle_list_help() {
 pub(super) fn print_bundle_uninstall_help() {
     println!("Usage: just bundle dev uninstall <id> [--prefix <absolute-path>]");
     println!();
-    println!(
-        "Remove one owned bundle slot. Removing the active slot also clears its command links."
-    );
+    println!("Remove one owned bundle slot. Removing the active slot also clears its command links.");
 }
 
 fn parse_management_args(args: Vec<String>, command: &str) -> Result<ManagementArgs, String> {

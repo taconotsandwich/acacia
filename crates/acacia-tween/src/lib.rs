@@ -59,9 +59,7 @@ pub use curve::{TweenCurve, TweenCurveInterpolation, TweenCurveKey};
 pub use dispatch::{TweenCallbackFailure, TweenDispatchReport};
 pub use effects::{TweenEffectValue, TweenEffects, TweenPunchSettings, TweenShakeSettings};
 pub use error::TweenError;
-pub use handle::{
-    TweenCancellationToken, TweenHandle, TweenPlaybackState, TweenResult, TweenSnapshot,
-};
+pub use handle::{TweenCancellationToken, TweenHandle, TweenPlaybackState, TweenResult, TweenSnapshot};
 pub use id::TweenId;
 pub use lifecycle::{TweenOutcome, TweenTerminated};
 pub use registry::TweenRegistry;
@@ -69,9 +67,7 @@ pub use repeat::TweenRepeat;
 pub use runtime::OneShotSequence;
 pub use runtime::{TweenPreview, diagnostics::TweenAdvanceDiagnostic};
 pub use sequence::TweenSequence;
-pub use settings::{
-    TweenClock, TweenConflictPolicy, TweenCycleMode, TweenSettings, TweenUpdatePhase,
-};
+pub use settings::{TweenClock, TweenConflictPolicy, TweenCycleMode, TweenSettings, TweenUpdatePhase};
 pub use target::{TweenAxis, TweenTarget, TweenType, TweenVector};
 pub use tween::Tween;
 pub use tween_ease::TweenEase;
@@ -92,17 +88,11 @@ impl TweenPlugin {
     }
 
     /// Advance Manual playback in phase order without dispatching user callbacks.
-    pub fn advance_manual(
-        world: &mut acacia_ecs::World,
-        delta_seconds: f64,
-    ) -> Result<(), TweenError> {
+    pub fn advance_manual(world: &mut acacia_ecs::World, delta_seconds: f64) -> Result<(), TweenError> {
         runtime::run_manual(world, delta_seconds)
     }
 
-    pub fn copy_scheduled_diagnostics(
-        world: &acacia_ecs::World,
-        destination: &mut [TweenAdvanceDiagnostic],
-    ) -> usize {
+    pub fn copy_scheduled_diagnostics(world: &acacia_ecs::World, destination: &mut [TweenAdvanceDiagnostic]) -> usize {
         runtime::diagnostics::copy(world, destination)
     }
 
@@ -118,10 +108,7 @@ impl TweenPlugin {
 }
 
 impl TweenPlugin {
-    pub fn initialize(
-        world: &mut acacia_ecs::World,
-        capacity: impl Into<TweenCapacity>,
-    ) -> Result<(), TweenError> {
+    pub fn initialize(world: &mut acacia_ecs::World, capacity: impl Into<TweenCapacity>) -> Result<(), TweenError> {
         let capacity = capacity.into();
         capacity.validate()?;
         let existing = world
@@ -149,14 +136,8 @@ impl TweenPlugin {
             .get_resource::<runtime::TweenRuntime>()
             .expect("initialized runtime")
             .capacity();
-        world
-            .events()
-            .send_queue::<TweenCompleted>()
-            .reserve(capacity);
-        world
-            .events()
-            .send_queue::<TweenTerminated>()
-            .reserve(capacity);
+        world.events().send_queue::<TweenCompleted>().reserve(capacity);
+        world.events().send_queue::<TweenTerminated>().reserve(capacity);
         world
             .get_resource_mut::<CompletionQueueFfi>()
             .expect("initialized queue")
@@ -182,16 +163,13 @@ impl TweenPlugin {
     pub fn get_statistics(world: &acacia_ecs::World) -> TweenStatistics {
         world
             .get_resource::<runtime::TweenRuntime>()
-            .map_or_else(TweenStatistics::default, |runtime| {
-                runtime.statistics(world)
-            })
+            .map_or_else(TweenStatistics::default, |runtime| runtime.statistics(world))
     }
 }
 
 impl Plugin for TweenPlugin {
     fn build(&self, app: &mut App) {
-        Self::initialize(&mut app.world, self.capacity)
-            .expect("valid, matching tween capacity configuration");
+        Self::initialize(&mut app.world, self.capacity).expect("valid, matching tween capacity configuration");
         runtime::schedule::install(app);
     }
 }

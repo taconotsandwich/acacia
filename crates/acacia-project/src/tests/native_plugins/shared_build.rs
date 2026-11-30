@@ -49,10 +49,7 @@ fn selection_keeps_the_newest_build_directories_and_prunes_the_rest() {
         assert!(cache.join(key_of(digit)).is_dir(), "{digit} must be kept");
     }
     for digit in ['2', '5'] {
-        assert!(
-            !cache.join(key_of(digit)).exists(),
-            "{digit} must be pruned"
-        );
+        assert!(!cache.join(key_of(digit)).exists(), "{digit} must be pruned");
     }
     assert!(unrelated.is_dir());
     #[cfg(unix)]
@@ -81,10 +78,7 @@ fn a_held_build_directory_blocks_pruning_until_it_drops() {
         assert!(cache.join(key_of(digit)).is_dir(), "{digit} must be kept");
     }
     for digit in ['1', '2'] {
-        assert!(
-            !cache.join(key_of(digit)).exists(),
-            "{digit} must be pruned"
-        );
+        assert!(!cache.join(key_of(digit)).exists(), "{digit} must be pruned");
     }
 }
 
@@ -123,10 +117,7 @@ fn native_build_keys_separate_engine_toolchain_host_and_target() {
         host: "x86_64-unknown-linux-gnu".into(),
     };
     let original = key(&engine, &toolchain, None).unwrap();
-    assert_eq!(
-        original,
-        key(&engine, &toolchain, Some(&toolchain.host)).unwrap()
-    );
+    assert_eq!(original, key(&engine, &toolchain, Some(&toolchain.host)).unwrap());
     let mut changed = engine.clone();
     changed.identity = EngineBuildIdentity::new("0.1.0".into(), "b".repeat(40), false).unwrap();
     assert_ne!(original, key(&changed, &toolchain, None).unwrap());

@@ -4,13 +4,7 @@ use acacia_editor::state::AssetEntry;
 
 fn skeleton() -> Skeleton {
     Skeleton::new(
-        vec![
-            "root".into(),
-            "left".into(),
-            "right".into(),
-            "tip".into(),
-            "tip".into(),
-        ],
+        vec!["root".into(), "left".into(), "right".into(), "tip".into(), "tip".into()],
         vec![-1, 0, 0, 1, 2],
         vec![BoneTransform::IDENTITY; 5],
         vec![Mat4::IDENTITY; 5],
@@ -26,23 +20,16 @@ fn rest_and_bind_are_independent_model_space_poses() {
     let before = acacia_animation3d::asset_codec::encode(&source).unwrap();
     let view = inspect_skeleton(&source).unwrap();
     assert_eq!(
-        Mat4::from_cols_array(&view.bones[1].rest_model)
-            .w_axis
-            .truncate(),
+        Mat4::from_cols_array(&view.bones[1].rest_model).w_axis.truncate(),
         Vec3::new(1.0, 2.0, 0.0)
     );
     assert_eq!(
-        Mat4::from_cols_array(&view.bones[1].bind_model)
-            .w_axis
-            .truncate(),
+        Mat4::from_cols_array(&view.bones[1].bind_model).w_axis.truncate(),
         Vec3::Z * 3.0
     );
     assert_eq!(view.bounds_min, [0.0, 0.0, 0.0]);
     assert_eq!(view.bounds_max, [1.0, 2.0, 3.0]);
-    assert_eq!(
-        before,
-        acacia_animation3d::asset_codec::encode(&source).unwrap()
-    );
+    assert_eq!(before, acacia_animation3d::asset_codec::encode(&source).unwrap());
 }
 
 #[test]
@@ -58,34 +45,18 @@ fn duplicate_leaf_names_keep_distinct_paths_and_indices() {
 fn malformed_skeletons_explain_the_failure_without_indexing_invalid_arrays() {
     let mut source = skeleton();
     source.parent_indices.pop();
-    assert!(
-        inspect_skeleton(&source)
-            .unwrap_err()
-            .contains("bone arrays")
-    );
+    assert!(inspect_skeleton(&source).unwrap_err().contains("bone arrays"));
     let mut source = skeleton();
     source.parent_indices[1] = 3;
-    assert!(
-        inspect_skeleton(&source)
-            .unwrap_err()
-            .contains("invalid parent 3")
-    );
+    assert!(inspect_skeleton(&source).unwrap_err().contains("invalid parent 3"));
     source.parent_indices[1] = -2;
-    assert!(
-        inspect_skeleton(&source)
-            .unwrap_err()
-            .contains("invalid parent -2")
-    );
+    assert!(inspect_skeleton(&source).unwrap_err().contains("invalid parent -2"));
     let mut source = skeleton();
     source.inverse_bind_matrices[2] = Mat4::ZERO;
     assert!(inspect_skeleton(&source).unwrap_err().contains("Bone 2"));
     source.inverse_bind_matrices[2] = Mat4::IDENTITY;
     source.rest_pose[2].rotation = glam::Quat::from_xyzw(0.0, 0.0, 0.0, 0.0);
-    assert!(
-        inspect_skeleton(&source)
-            .unwrap_err()
-            .contains("non-unit quaternion")
-    );
+    assert!(inspect_skeleton(&source).unwrap_err().contains("non-unit quaternion"));
 }
 
 #[test]
@@ -122,9 +93,8 @@ fn missing_editor_import_is_visible_and_inspection_does_not_write_or_change_hist
 fn inspection_reads_the_requested_import_target_without_changing_its_generation() {
     crate::initialize_editor_registry();
     use acacia_asset::{
-        AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
-        ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput,
-        hash_bytes,
+        AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole, ImporterActionIdentity,
+        ImporterImplementation, ImporterSettings, ManifestOutput, hash_bytes,
     };
 
     let project = tempfile::tempdir().unwrap();
@@ -149,8 +119,7 @@ fn inspection_reads_the_requested_import_target_without_changing_its_generation(
         let prepared = savepoint.prepare(&[staged]).unwrap();
         let digest = prepared.outputs().next().unwrap().object_sha256().clone();
         let action = ImportActionIdentity::new(
-            ImportPrimaryInput::new(id, AssetKey::project(path).unwrap(), hash_bytes(&bytes))
-                .unwrap(),
+            ImportPrimaryInput::new(id, AssetKey::project(path).unwrap(), hash_bytes(&bytes)).unwrap(),
             vec![],
             vec![],
             ImporterSettings::empty(),
@@ -203,9 +172,7 @@ fn inspection_reads_the_requested_import_target_without_changing_its_generation(
     }
     assert_eq!(state.snapshot(), before);
     assert_eq!(
-        ProjectImportStore::open(project.path())
-            .unwrap()
-            .generation_sha256(),
+        ProjectImportStore::open(project.path()).unwrap().generation_sha256(),
         Some(&generation)
     );
 }

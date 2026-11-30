@@ -1,8 +1,6 @@
 use crate::ik_authoring::{IkHandle, IkPanelView};
 use crate::session::IkEditing;
-use acacia_editor_host::{
-    game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle,
-};
+use acacia_editor_host::{game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle};
 use acacia_graph::VariableId;
 use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_ui_script::UiActionEvent;
@@ -50,9 +48,7 @@ impl IkPanel {
         };
         let point = [pointer.window_x, pointer.window_y];
         match event.what() {
-            (UiEventId::Press, UiEventPhase::Start)
-                if pointer.button == UiPointerButton::Primary =>
-            {
+            (UiEventId::Press, UiEventPhase::Start) if pointer.button == UiPointerButton::Primary => {
                 self.grab = press(point, bounds, event.window(), session);
                 self.grab.as_ref().map(|_| Ok(()))
             }
@@ -71,11 +67,7 @@ impl IkPanel {
         }
     }
 
-    pub(super) fn cancel_grab_on_escape(
-        &mut self,
-        frames: &WindowInputFrames,
-        session: &SessionHandle,
-    ) {
+    pub(super) fn cancel_grab_on_escape(&mut self, frames: &WindowInputFrames, session: &SessionHandle) {
         let escaped = self.grab.as_ref().is_some_and(|grab| {
             frames.get(WindowId(grab.window)).is_some_and(|frame| {
                 frame
@@ -126,11 +118,7 @@ fn press(point: [f32; 2], bounds: [f32; 4], window: u64, session: &SessionHandle
         let handle = handles
             .iter()
             .filter(|handle| near(handle).is_some())
-            .min_by(|a, b| {
-                near(a)
-                    .partial_cmp(&near(b))
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            })
+            .min_by(|a, b| near(a).partial_cmp(&near(b)).unwrap_or(std::cmp::Ordering::Equal))
             .cloned();
         handle.map(|handle| (handle, render.asset_preview_ray(x, y)))
     })??;
@@ -143,15 +131,9 @@ fn press(point: [f32; 2], bounds: [f32; 4], window: u64, session: &SessionHandle
     })
 }
 
-fn plane_point(
-    grab: &Grab,
-    point: [f32; 2],
-    bounds: [f32; 4],
-    session: &SessionHandle,
-) -> Option<[f64; 3]> {
+fn plane_point(grab: &Grab, point: [f32; 2], bounds: [f32; 4], session: &SessionHandle) -> Option<[f64; 3]> {
     let [x, y] = buffer_point(point, bounds, session)?;
-    let (origin, direction) =
-        session.with_services(move |services| services.render().asset_preview_ray(x, y))?;
+    let (origin, direction) = session.with_services(move |services| services.render().asset_preview_ray(x, y))?;
     let (origin, direction) = (Vec3::from_array(origin), Vec3::from_array(direction));
     let facing = direction.dot(grab.normal);
     if facing.abs() <= f32::EPSILON {

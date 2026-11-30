@@ -24,9 +24,7 @@ pub(crate) fn exists(
         11 => component_exists!(
             11,
             acacia_cloth::ClothData,
-            world
-                .get_component::<acacia_cloth::ClothData>(entity)
-                .is_some()
+            world.get_component::<acacia_cloth::ClothData>(entity).is_some()
         ),
         _ => None,
     }

@@ -54,12 +54,7 @@ impl Zones {
     /// same rules as [`Zones::evaluate`] for 3D zones. A 2D point never sees
     /// a `Zone3D`, nor a 3D point a `Zone2D`.
     #[cfg(feature = "dimension-2d")]
-    pub fn evaluate_2d<T: ZoneOverride>(
-        world: &World,
-        point: glam::Vec2,
-        layers: u32,
-        base: T,
-    ) -> T {
+    pub fn evaluate_2d<T: ZoneOverride>(world: &World, point: glam::Vec2, layers: u32, base: T) -> T {
         blend::<crate::Zone2D, T>(world, point, layers, base)
     }
 }
@@ -74,32 +69,30 @@ fn blend<Z: Zone, T: ZoneOverride>(world: &World, point: Z::Point, layers: u32, 
     };
 
     let mut contributions = Vec::new();
-    world.query_each::<(Entity, &Z, Option<&Z::Transform>), Active, ()>(
-        |(entity, zone, transform)| {
-            let common = zone.common();
-            if common.layers & layers == 0 {
-                return;
-            }
-            let Some(distance) = zone.distance(point, transform) else {
-                return;
-            };
-            let factor = blend_factor(common.weight, common.blend_distance, distance);
-            // A degenerate transform yields a NaN distance, and so a NaN factor.
-            if factor.is_nan() || factor <= 0.0 {
-                return;
-            }
-            let Some(profile) = common.profile.get() else {
-                return;
-            };
-            contributions.push(Contribution {
-                priority: common.priority,
-                global: zone.is_global(),
-                entity,
-                factor,
-                profile,
-            });
-        },
-    );
+    world.query_each::<(Entity, &Z, Option<&Z::Transform>), Active, ()>(|(entity, zone, transform)| {
+        let common = zone.common();
+        if common.layers & layers == 0 {
+            return;
+        }
+        let Some(distance) = zone.distance(point, transform) else {
+            return;
+        };
+        let factor = blend_factor(common.weight, common.blend_distance, distance);
+        // A degenerate transform yields a NaN distance, and so a NaN factor.
+        if factor.is_nan() || factor <= 0.0 {
+            return;
+        }
+        let Some(profile) = common.profile.get() else {
+            return;
+        };
+        contributions.push(Contribution {
+            priority: common.priority,
+            global: zone.is_global(),
+            entity,
+            factor,
+            profile,
+        });
+    });
     contributions.sort_unstable_by(Contribution::order);
 
     let mut value = base;

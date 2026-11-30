@@ -127,8 +127,8 @@ fn import_rejects_invalid_glb() {
 #[test]
 fn disabled_animation_package_suppresses_animation_outputs() {
     let cache_dir = make_temp_dir();
-    let source_file = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../acacia-gltf/tests/fixtures/SimpleSkinEmbedded.gltf");
+    let source_file =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-gltf/tests/fixtures/SimpleSkinEmbedded.gltf");
     let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
@@ -316,9 +316,7 @@ fn embedded_texture_is_compressed_to_atex_through_wrapper() {
     let bytes = fs::read(&material.output_path).expect("read material artifact");
     let envelope = acacia_binary::binary_value::decode(&bytes).expect("decode material artifact");
     assert_eq!(
-        envelope
-            .get("albedo_texture")
-            .and_then(acacia_binary::Value::as_str),
+        envelope.get("albedo_texture").and_then(acacia_binary::Value::as_str),
         Some(texture.asset_id.to_string().as_str()),
         "material must reference the ATEX texture id"
     );

@@ -24,12 +24,7 @@ struct Allocation {
 pub(crate) struct ResidencyLedger(Mutex<Vec<Allocation>>);
 
 impl ResidencyLedger {
-    pub(crate) fn record<T: Send + Sync + 'static>(
-        &self,
-        id: AssetId,
-        payload: &Arc<T>,
-        footprint: ResidentFootprint,
-    ) {
+    pub(crate) fn record<T: Send + Sync + 'static>(&self, id: AssetId, payload: &Arc<T>, footprint: ResidentFootprint) {
         let erased: Arc<dyn Any + Send + Sync> = payload.clone();
         self.0.lock().push(Allocation {
             id,

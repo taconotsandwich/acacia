@@ -45,8 +45,7 @@ pub fn create_empty_graph(name: &str) -> Result<String, String> {
 
 fn create_from(template: &str, name: &str) -> Result<String, String> {
     let route = api::AUTHORING_GRAPH_CREATE_FROM_TEMPLATE;
-    let reply =
-        EditorContext::current()?.invoke(route, json!({ "template": template, "name": name }))?;
+    let reply = EditorContext::current()?.invoke(route, json!({ "template": template, "name": name }))?;
     reply["assetId"]
         .as_str()
         .map(ToString::to_string)

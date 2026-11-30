@@ -57,10 +57,7 @@ pub(super) fn collect_content_entries(data_dir: &Path) -> Result<ContentEntries,
     })
 }
 
-pub(super) fn write_content_image(
-    data_dir: &Path,
-    out: &Path,
-) -> Result<ContentImageSummary, BuildError> {
+pub(super) fn write_content_image(data_dir: &Path, out: &Path) -> Result<ContentImageSummary, BuildError> {
     let entries = collect_content_entries(data_dir)?;
     let entry_count = 1 + entries.settings.len() + entries.worlds.len();
     let mut builder = ContentImageBuilder::new(entries.runtime);
@@ -107,9 +104,8 @@ fn collect_files(
 }
 
 fn image_path(path: &Path) -> Result<String, BuildError> {
-    let path = Utf8Path::from_path(path).ok_or_else(|| {
-        BuildError::Other(format!("content image entry path is not UTF-8: {path:?}"))
-    })?;
+    let path = Utf8Path::from_path(path)
+        .ok_or_else(|| BuildError::Other(format!("content image entry path is not UTF-8: {path:?}")))?;
     Ok(path.as_str().replace('\\', "/"))
 }
 
@@ -121,12 +117,9 @@ fn atomic_write(out: &Path, bytes: &[u8]) -> Result<(), BuildError> {
         .filter(|path| !path.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
     std::fs::create_dir_all(parent)?;
-    let file_name = out.file_name().ok_or_else(|| {
-        BuildError::Other(format!(
-            "content image output has no file name: {}",
-            out.display()
-        ))
-    })?;
+    let file_name = out
+        .file_name()
+        .ok_or_else(|| BuildError::Other(format!("content image output has no file name: {}", out.display())))?;
     let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
     let mut temp_name = OsString::from(".");
     temp_name.push(file_name);

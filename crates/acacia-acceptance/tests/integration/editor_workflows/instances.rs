@@ -25,10 +25,7 @@ fn headless_node_instance_override_workflow() {
             .with_argument("nodeAssetPath", node_asset_rel.into())
             .with_argument("parent", root_id.into()),
     );
-    assert!(
-        instantiated.is_success(),
-        "instantiate failed: {instantiated:?}"
-    );
+    assert!(instantiated.is_success(), "instantiate failed: {instantiated:?}");
     let instance_id = instantiated
         .value
         .as_ref()
@@ -63,10 +60,7 @@ fn headless_node_instance_override_workflow() {
             .with_argument("path", "gain".into())
             .with_argument(
                 "value",
-                object_value([
-                    ("kind", "Double".into()),
-                    ("doubleValue", EditorHostValue::F64(0.5)),
-                ]),
+                object_value([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(0.5))]),
             ),
     );
     assert!(edit.is_success(), "set value failed: {edit:?}");

@@ -6,23 +6,14 @@ use crate::{ArgError, required};
 fn display_adds_the_offending_value_to_the_reason() {
     let cases = [
         (ArgError::Null { len: None }, "null pointer"),
-        (
-            ArgError::Null { len: Some(3) },
-            "null pointer with length 3",
-        ),
+        (ArgError::Null { len: Some(3) }, "null pointer with length 3"),
         (ArgError::NegativeLength { len: -1 }, "negative length -1"),
         (
             ArgError::TooLarge { len: u64::MAX },
             "length too large: 18446744073709551615",
         ),
-        (
-            ArgError::Misaligned { align: 4 },
-            "misaligned pointer for alignment 4",
-        ),
-        (
-            ArgError::InvalidUtf8 { valid_up_to: 2 },
-            "invalid UTF-8 at byte 2",
-        ),
+        (ArgError::Misaligned { align: 4 }, "misaligned pointer for alignment 4"),
+        (ArgError::InvalidUtf8 { valid_up_to: 2 }, "invalid UTF-8 at byte 2"),
     ];
     for (err, text) in cases {
         assert_eq!(err.to_string(), text);

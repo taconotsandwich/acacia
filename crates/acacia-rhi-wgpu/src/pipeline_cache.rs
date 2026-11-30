@@ -12,16 +12,10 @@ pub(crate) fn create(
     adapter: &wgpu::Adapter,
 ) -> (Option<wgpu::PipelineCache>, Option<Persistence>) {
     let info = adapter.get_info();
-    if info.backend != wgpu::Backend::Vulkan
-        || !device.features().contains(wgpu::Features::PIPELINE_CACHE)
-    {
+    if info.backend != wgpu::Backend::Vulkan || !device.features().contains(wgpu::Features::PIPELINE_CACHE) {
         return (None, None);
     }
-    let identity = format!(
-        "{info:?};{};{}",
-        std::env::consts::OS,
-        std::env::consts::ARCH
-    );
+    let identity = format!("{info:?};{};{}", std::env::consts::OS, std::env::consts::ARCH);
     let disk = DiskPipelineCache::for_device("wgpu-vulkan", identity.as_bytes());
     let data = disk.as_ref().and_then(|disk| disk.load().ok().flatten());
     // SAFETY: only get_data output is written by this store. Its checksum and
@@ -44,9 +38,7 @@ pub(crate) fn create(
 impl Persistence {
     pub fn checkpoint(&mut self, cache: &wgpu::PipelineCache, force: bool) {
         self.dirty += u32::from(!force);
-        if self.dirty != 0
-            && (force || self.dirty >= 16 || self.last_save.elapsed() >= Duration::from_secs(2))
-        {
+        if self.dirty != 0 && (force || self.dirty >= 16 || self.last_save.elapsed() >= Duration::from_secs(2)) {
             self.last_save = Instant::now();
             if let Some(data) = cache.get_data()
                 && self.disk.save(&data).is_ok()

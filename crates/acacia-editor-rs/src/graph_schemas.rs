@@ -62,8 +62,8 @@ fn end(graph: &GraphDocument, port: PortId) -> Result<ConnectionEnd<'_>, String>
 /// The domain's decision on each proposed connection of the graph, in order.
 pub(crate) fn connections(plugins: &PluginScope, arguments: &Value) -> Result<Value, String> {
     let provider = provider(plugins, arguments)?;
-    let graph = GraphDocument::deserialize(&arguments["graph"])
-        .map_err(|error| format!("Invalid graph document: {error}"))?;
+    let graph =
+        GraphDocument::deserialize(&arguments["graph"]).map_err(|error| format!("Invalid graph document: {error}"))?;
     let proposals = Vec::<Proposal>::deserialize(&arguments["proposals"])
         .map_err(|error| format!("Invalid graph connection proposals: {error}"))?;
     let decisions = proposals
@@ -79,8 +79,8 @@ pub(crate) fn connections(plugins: &PluginScope, arguments: &Value) -> Result<Va
 /// What the domain finds wrong with the document.
 pub(crate) fn validate(plugins: &PluginScope, arguments: &Value) -> Result<Value, String> {
     let provider = provider(plugins, arguments)?;
-    let graph = GraphDocument::deserialize(&arguments["graph"])
-        .map_err(|error| format!("Invalid graph document: {error}"))?;
+    let graph =
+        GraphDocument::deserialize(&arguments["graph"]).map_err(|error| format!("Invalid graph document: {error}"))?;
     let diagnostics = catch_callback(|| {
         let mut diagnostics = GraphDiagnostics::new();
         provider.validate(&graph, &mut diagnostics);
@@ -92,20 +92,15 @@ pub(crate) fn validate(plugins: &PluginScope, arguments: &Value) -> Result<Value
 /// What a domain's editor reads from the named files for a sourced property.
 pub(crate) fn property_choices(plugins: &PluginScope, arguments: &Value) -> Result<Value, String> {
     let provider = provider(plugins, arguments)?;
-    let source = arguments["source"]
-        .as_str()
-        .ok_or("Missing choice source")?;
+    let source = arguments["source"].as_str().ok_or("Missing choice source")?;
     let filter = arguments["filter"].as_str();
-    let files = Vec::<PathBuf>::deserialize(&arguments["files"])
-        .map_err(|error| format!("Invalid choice files: {error}"))?;
+    let files =
+        Vec::<PathBuf>::deserialize(&arguments["files"]).map_err(|error| format!("Invalid choice files: {error}"))?;
     let choices = catch_callback(|| provider.property_choices(source, filter, &files))?;
     serde_json::to_value(choices).map_err(|error| error.to_string())
 }
 
-fn provider(
-    plugins: &PluginScope,
-    arguments: &Value,
-) -> Result<Box<dyn GraphSchemaProvider>, String> {
+fn provider(plugins: &PluginScope, arguments: &Value) -> Result<Box<dyn GraphSchemaProvider>, String> {
     let domain = arguments["domain"].as_str().ok_or("Missing graph domain")?;
     let factory = factories(plugins)
         .find(|factory| factory.domain == domain)

@@ -53,9 +53,7 @@ impl ComboList {
             commands.set(
                 popup,
                 acacia_ui_style::longhand_id(name).unwrap(),
-                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
-                    UiLengthPercentage::px(value),
-                )),
+                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(value))),
             );
         }
         commands.set_class(field, "picker-open", true);

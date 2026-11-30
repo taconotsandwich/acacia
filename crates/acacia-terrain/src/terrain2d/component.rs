@@ -4,9 +4,7 @@ use acacia_loader::Handle;
 use acacia_render2d::Rect2;
 use glam::Vec2;
 
-use super::{
-    ShapeMeshSettings, ShapePoint, ShapePointError, ShapeProfile, ShapeTangentMode, outline,
-};
+use super::{ShapeMeshSettings, ShapePoint, ShapePointError, ShapeProfile, ShapeTangentMode, outline};
 
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
 #[node_component(
@@ -113,16 +111,10 @@ impl Terrain2D {
         point.validate()?;
         let previous = self.point(index).ok_or(TerrainError::PointIndex)?;
         if point.mode == ShapeTangentMode::Continuous {
-            if point.right_tangent != previous.right_tangent
-                && point.left_tangent == previous.left_tangent
-            {
-                point.left_tangent =
-                    -point.right_tangent.normalize_or_zero() * point.left_tangent.length();
-            } else if point.left_tangent != previous.left_tangent
-                && point.right_tangent == previous.right_tangent
-            {
-                point.right_tangent =
-                    -point.left_tangent.normalize_or_zero() * point.right_tangent.length();
+            if point.right_tangent != previous.right_tangent && point.left_tangent == previous.left_tangent {
+                point.left_tangent = -point.right_tangent.normalize_or_zero() * point.left_tangent.length();
+            } else if point.left_tangent != previous.left_tangent && point.right_tangent == previous.right_tangent {
+                point.right_tangent = -point.left_tangent.normalize_or_zero() * point.right_tangent.length();
             }
         }
         point.validate()?;
@@ -153,12 +145,7 @@ impl Terrain2D {
     }
 
     pub fn outline(&self, results: &mut Vec<Vec2>) {
-        outline::compute(
-            &self.points,
-            self.is_open_ended,
-            self.spline_detail,
-            results,
-        );
+        outline::compute(&self.points, self.is_open_ended, self.spline_detail, results);
     }
 
     pub fn local_bounds(&self) -> Rect2 {

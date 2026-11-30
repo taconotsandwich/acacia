@@ -5,8 +5,7 @@ use std::{
 
 use acacia_module_files::{DeclaredModule, included_file, is_ident};
 use syn::{
-    AttrStyle, Attribute, Expr, Item, Lit, Meta, MetaList, MetaNameValue, Token, ext::IdentExt,
-    punctuated::Punctuated,
+    AttrStyle, Attribute, Expr, Item, Lit, Meta, MetaList, MetaNameValue, Token, ext::IdentExt, punctuated::Punctuated,
 };
 
 use item_macros::ItemMacros;
@@ -37,10 +36,7 @@ pub(super) struct ParsedSourceFeatureGate {
 }
 
 impl FeaturePredicate {
-    pub(super) fn load(
-        path: &Path,
-        available_features: &BTreeSet<String>,
-    ) -> Result<ParsedSourceFeatureGate, String> {
+    pub(super) fn load(path: &Path, available_features: &BTreeSet<String>) -> Result<ParsedSourceFeatureGate, String> {
         let file = parse_source(path)?;
         let mut spliced = Vec::new();
         spliced_modules(path, &file.items, &[], &mut spliced)?;
@@ -55,9 +51,7 @@ impl FeaturePredicate {
             .collect();
         let inner = file.attrs.iter().filter(|attribute| is_inner(attribute));
         #[cfg(test)]
-        let has_crate_cfg = inner
-            .clone()
-            .any(|attribute| is_ident(attribute.path(), "cfg"));
+        let has_crate_cfg = inner.clone().any(|attribute| is_ident(attribute.path(), "cfg"));
         let predicate = attribute_gate(inner, path, "crate-level")?;
         if let Some(predicate) = &predicate {
             let unknown = undeclared_features(predicate, available_features);
@@ -106,9 +100,7 @@ impl FeaturePredicate {
             let declaration = top
                 .context
                 .declare(module, Path::is_file)
-                .map_err(|error| {
-                    format!("parse Cargo target source {}: {error}", top.file.display())
-                })?;
+                .map_err(|error| format!("parse Cargo target source {}: {error}", top.file.display()))?;
             match declaration.module {
                 DeclaredModule::Inline(_) => reject_inner_gates(&module.attrs, &top.file, &name)?,
                 DeclaredModule::File(module_path, _) => {
@@ -120,12 +112,7 @@ impl FeaturePredicate {
             let tests = module_tests(&top, &macros)?;
             match normalize_all(top.gates.iter().cloned().chain(gate).collect()) {
                 Some(predicate) => {
-                    check_features(
-                        &predicate,
-                        available_features,
-                        path,
-                        &format!("module `{name}`"),
-                    )?;
+                    check_features(&predicate, available_features, path, &format!("module `{name}`"))?;
                     gated.insert(name, GatedModule { predicate, tests });
                 }
                 None => ungated.extend(tests),
@@ -137,12 +124,7 @@ impl FeaturePredicate {
             .chain(&ungated)
             .filter_map(|test| Some((test, test.gate.as_ref()?)))
         {
-            check_features(
-                gate,
-                available_features,
-                path,
-                &format!("test `{}`", test.name),
-            )?;
+            check_features(gate, available_features, path, &format!("test `{}`", test.name))?;
         }
         Ok((gated, ungated))
     }
@@ -151,12 +133,8 @@ impl FeaturePredicate {
         match self {
             Self::Feature(feature) => enabled.contains(feature),
             Self::Not(predicate) => !predicate.matches(enabled),
-            Self::All(predicates) => predicates
-                .iter()
-                .all(|predicate| predicate.matches(enabled)),
-            Self::Any(predicates) => predicates
-                .iter()
-                .any(|predicate| predicate.matches(enabled)),
+            Self::All(predicates) => predicates.iter().all(|predicate| predicate.matches(enabled)),
+            Self::Any(predicates) => predicates.iter().any(|predicate| predicate.matches(enabled)),
         }
     }
 
@@ -254,8 +232,7 @@ fn spliced_modules(
 fn parse_source(path: &Path) -> Result<syn::File, String> {
     let source = std::fs::read_to_string(path)
         .map_err(|error| format!("read Cargo target source {}: {error}", path.display()))?;
-    syn::parse_file(&source)
-        .map_err(|error| format!("parse Cargo target source {}: {error}", path.display()))
+    syn::parse_file(&source).map_err(|error| format!("parse Cargo target source {}: {error}", path.display()))
 }
 
 fn is_inner(attribute: &Attribute) -> bool {
@@ -284,12 +261,8 @@ pub fn attribute_gate<'a>(
                 path.display()
             ));
         };
-        let projection = project_list(list).map_err(|error| {
-            format!(
-                "parse Cargo target source {} {scope} `cfg`: {error}",
-                path.display()
-            )
-        })?;
+        let projection = project_list(list)
+            .map_err(|error| format!("parse Cargo target source {} {scope} `cfg`: {error}", path.display()))?;
         match (projection.predicate, projection.constant) {
             (Some(predicate), None) => predicates.push(predicate),
             (None, Some(true)) | (None, None) => {}
@@ -362,10 +335,7 @@ fn check_features(
     ))
 }
 
-fn undeclared_features(
-    predicate: &FeaturePredicate,
-    available_features: &BTreeSet<String>,
-) -> Vec<String> {
+fn undeclared_features(predicate: &FeaturePredicate, available_features: &BTreeSet<String>) -> Vec<String> {
     predicate
         .referenced_features()
         .difference(available_features)
@@ -416,10 +386,7 @@ fn project_meta(meta: &Meta) -> Result<FeatureProjection, String> {
         Meta::List(list) if is_ident(&list.path, "all") => project_all(list),
         Meta::List(list) if is_ident(&list.path, "any") => project_any(list),
         Meta::List(list) if is_ident(&list.path, "not") => project_not(list),
-        Meta::List(list) => Err(format!(
-            "unmodeled cfg operator `{}`",
-            path_name(&list.path)
-        )),
+        Meta::List(list) => Err(format!("unmodeled cfg operator `{}`", path_name(&list.path))),
     }
 }
 
@@ -477,10 +444,7 @@ fn project_any(list: &MetaList) -> Result<FeatureProjection, String> {
         }
     }
     if has_non_feature && !predicates.is_empty() {
-        return Err(
-            "mixed feature and non-feature branches inside `any(...)` cannot be projected honestly"
-                .to_owned(),
-        );
+        return Err("mixed feature and non-feature branches inside `any(...)` cannot be projected honestly".to_owned());
     }
     let predicate = normalize_any(predicates);
     Ok(FeatureProjection {
@@ -499,15 +463,10 @@ fn project_not(list: &MetaList) -> Result<FeatureProjection, String> {
         ));
     }
     let projection = project_meta(children.first().expect("one not predicate"))?;
-    match (
-        projection.predicate,
-        projection.constant,
-        projection.has_non_feature,
-    ) {
-        (Some(_), None, true) => Err(
-            "mixed feature and non-feature predicates inside `not(...)` cannot be projected honestly"
-                .to_owned(),
-        ),
+    match (projection.predicate, projection.constant, projection.has_non_feature) {
+        (Some(_), None, true) => {
+            Err("mixed feature and non-feature predicates inside `not(...)` cannot be projected honestly".to_owned())
+        }
         (Some(predicate), None, false) => Ok(FeatureProjection {
             predicate: Some(normalize_not(predicate)),
             constant: None,
@@ -578,10 +537,7 @@ fn normalize_any(predicates: Vec<FeaturePredicate>) -> Option<FeaturePredicate> 
     normalize_group(predicates, false)
 }
 
-fn normalize_group(
-    predicates: Vec<FeaturePredicate>,
-    conjunction: bool,
-) -> Option<FeaturePredicate> {
+fn normalize_group(predicates: Vec<FeaturePredicate>, conjunction: bool) -> Option<FeaturePredicate> {
     let mut flattened = Vec::new();
     for predicate in predicates {
         match (conjunction, predicate) {

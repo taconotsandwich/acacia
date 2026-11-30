@@ -4,15 +4,13 @@ use acacia_validation::{EvidenceDigest, MutationOutcome};
 
 use crate::scenario::ScenarioCompletionDraft;
 use crate::{
-    CapabilityExecutionDecision, CapabilityPreflightStatus, InstalledAdapterReport,
-    ScenarioExecutionId, ScenarioReviewStatus, ScenarioTeardownReport,
-    contract::ScenarioEvidenceAuthority,
+    CapabilityExecutionDecision, CapabilityPreflightStatus, InstalledAdapterReport, ScenarioExecutionId,
+    ScenarioReviewStatus, ScenarioTeardownReport, contract::ScenarioEvidenceAuthority,
 };
 
 use super::{
-    CapabilityDecisionEvidence, NegativeControlEvidence, ObservationVerdict, ScenarioArtifactSet,
-    ScenarioFailure, ScenarioFailureCategory, ScenarioSkip, ScenarioTeardownEvidence,
-    TypedObservation,
+    CapabilityDecisionEvidence, NegativeControlEvidence, ObservationVerdict, ScenarioArtifactSet, ScenarioFailure,
+    ScenarioFailureCategory, ScenarioSkip, ScenarioTeardownEvidence, TypedObservation,
 };
 
 mod error;
@@ -23,10 +21,9 @@ pub use error::ScenarioOutcomeEvidenceError;
 pub(crate) use record::ScenarioOutcomeRecord;
 
 use validation::{
-    adapter_contract_failures, canonicalize_observations, canonicalize_partial_observations,
-    missing_negative_controls, reject_duplicate_adapters, reject_duplicate_capabilities,
-    reject_duplicate_controls, reject_duplicate_skips, require_automated,
-    require_exact_capability_inventory, require_review_status, validate_control_bindings,
+    adapter_contract_failures, canonicalize_observations, canonicalize_partial_observations, missing_negative_controls,
+    reject_duplicate_adapters, reject_duplicate_capabilities, reject_duplicate_controls, reject_duplicate_skips,
+    require_automated, require_exact_capability_inventory, require_review_status, validate_control_bindings,
 };
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -174,9 +171,7 @@ impl ScenarioOutcomeEvidence {
         let policy = authority.policy();
         require_automated(metadata)?;
         require_review_status(authority.review_status(), ScenarioReviewStatus::Approved)?;
-        evidence
-            .installed_adapters
-            .sort_by_key(InstalledAdapterReport::adapter);
+        evidence.installed_adapters.sort_by_key(InstalledAdapterReport::adapter);
         reject_duplicate_adapters(&evidence.installed_adapters)?;
         let capability_decisions = require_capability_decision(
             authority,
@@ -214,8 +209,7 @@ impl ScenarioOutcomeEvidence {
             .map_err(ScenarioOutcomeEvidenceError::InvalidDerivedFailure)?,
         );
         if evidence.skips.is_empty() {
-            let missing_negative_controls =
-                missing_negative_controls(policy, &evidence.negative_controls);
+            let missing_negative_controls = missing_negative_controls(policy, &evidence.negative_controls);
             if !missing_negative_controls.is_empty() {
                 evidence.failures.push(
                     ScenarioFailure::evidence_inventory(Vec::new(), missing_negative_controls)
@@ -306,9 +300,7 @@ impl ScenarioOutcomeEvidence {
         )
     }
 
-    pub(crate) fn disputed(
-        authority: &ScenarioEvidenceAuthority,
-    ) -> Result<Self, ScenarioOutcomeEvidenceError> {
+    pub(crate) fn disputed(authority: &ScenarioEvidenceAuthority) -> Result<Self, ScenarioOutcomeEvidenceError> {
         require_automated(authority.metadata())?;
         require_review_status(authority.review_status(), ScenarioReviewStatus::Disputed)?;
         Ok(Self::not_started(
@@ -333,8 +325,7 @@ impl ScenarioOutcomeEvidence {
         {
             return Err(ScenarioOutcomeEvidenceError::MissingHarnessContract);
         }
-        let decisions =
-            require_capability_decision(authority, decision, CapabilityPreflightStatus::Available)?;
+        let decisions = require_capability_decision(authority, decision, CapabilityPreflightStatus::Available)?;
         let teardown = ScenarioTeardownEvidence::harness_failed(decisions.clone())
             .map_err(ScenarioOutcomeEvidenceError::InvalidCapabilityTerminal)?;
         Ok(Self::not_started(
@@ -456,12 +447,8 @@ fn require_capability_terminal(
     require_review_status(authority.review_status(), ScenarioReviewStatus::Approved)?;
     let decisions = require_capability_decision(authority, decision, expected_status)?;
     let teardown = match expected_status {
-        CapabilityPreflightStatus::Unavailable => {
-            ScenarioTeardownEvidence::capability_unavailable(decisions.clone())
-        }
-        CapabilityPreflightStatus::Failed => {
-            ScenarioTeardownEvidence::capability_failed(decisions.clone())
-        }
+        CapabilityPreflightStatus::Unavailable => ScenarioTeardownEvidence::capability_unavailable(decisions.clone()),
+        CapabilityPreflightStatus::Failed => ScenarioTeardownEvidence::capability_failed(decisions.clone()),
         CapabilityPreflightStatus::Available => {
             unreachable!("available capability decisions are not terminal")
         }
@@ -482,12 +469,10 @@ fn require_capability_decision(
     expected_status: CapabilityPreflightStatus,
 ) -> Result<Vec<CapabilityDecisionEvidence>, ScenarioOutcomeEvidenceError> {
     if decision.execution_id() != authority.execution_id() {
-        return Err(
-            ScenarioOutcomeEvidenceError::CapabilityExecutionIdentityMismatch {
-                expected: authority.execution_id().clone(),
-                actual: decision.execution_id().clone(),
-            },
-        );
+        return Err(ScenarioOutcomeEvidenceError::CapabilityExecutionIdentityMismatch {
+            expected: authority.execution_id().clone(),
+            actual: decision.execution_id().clone(),
+        });
     }
     if decision.status() != expected_status {
         return Err(ScenarioOutcomeEvidenceError::CapabilityStatusMismatch {

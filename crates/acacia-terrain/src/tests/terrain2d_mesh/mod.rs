@@ -15,12 +15,7 @@ impl Sprites {
     fn add(&mut self, x: f32, y: f32, width: f32, height: f32, pixels_per_unit: f32) -> AssetId {
         let id = AssetId::new();
         let rect = Rect2::new(Vec2::new(x, y), Vec2::new(x + width, y + height));
-        let sprite = Sprite::from_atlas(
-            Handle::new(AssetId::new()),
-            rect,
-            Vec2::splat(0.5),
-            pixels_per_unit,
-        );
+        let sprite = Sprite::from_atlas(Handle::new(AssetId::new()), rect, Vec2::splat(0.5), pixels_per_unit);
         self.0.insert(id, sprite);
         id
     }
@@ -33,21 +28,13 @@ impl Sprites {
         self.0[&sprite].rect
     }
 
-    fn build(
-        &self,
-        points: &[ShapePoint],
-        settings: &ShapeMeshSettings,
-        profile: &ShapeProfile,
-    ) -> ShapeMesh {
+    fn build(&self, points: &[ShapePoint], settings: &ShapeMeshSettings, profile: &ShapeProfile) -> ShapeMesh {
         ShapeMesh::build(points, settings, profile, |id| self.0.get(&id))
     }
 }
 
 fn linear(points: &[[f32; 2]]) -> Vec<ShapePoint> {
-    points
-        .iter()
-        .map(|&p| ShapePoint::linear(Vec2::from(p)))
-        .collect()
+    points.iter().map(|&p| ShapePoint::linear(Vec2::from(p))).collect()
 }
 
 fn range(start: f32, end: f32, order: i32, sprites: &[AssetId]) -> ShapeAngleRange {
@@ -74,15 +61,11 @@ fn span(vertices: &[ShapeVertex]) -> Rect2 {
 }
 
 fn assert_close(actual: f32, expected: f32) {
-    assert!(
-        (actual - expected).abs() < EPSILON,
-        "expected {expected}, got {actual}"
-    );
+    assert!((actual - expected).abs() < EPSILON, "expected {expected}, got {actual}");
 }
 
 fn assert_rect(actual: Rect2, expected: Rect2) {
-    let near =
-        actual.min.distance(expected.min) < EPSILON && actual.max.distance(expected.max) < EPSILON;
+    let near = actual.min.distance(expected.min) < EPSILON && actual.max.distance(expected.max) < EPSILON;
     assert!(near, "expected {expected:?}, got {actual:?}");
 }
 
@@ -125,10 +108,7 @@ fn square_scene() -> SquareScene {
     // 1 x 1 world unit.
     let corner = sprites.add(0.0, 0.0, 64.0, 64.0, 64.0);
     let profile = ShapeProfile {
-        angle_ranges: vec![
-            range(-45.0, 45.0, 0, &[top]),
-            range(45.0, 135.0, 1, &[wall]),
-        ],
+        angle_ranges: vec![range(-45.0, 45.0, 0, &[top]), range(45.0, 135.0, 1, &[wall])],
         corners: vec![ShapeCornerSprite {
             kind: ShapeCornerKind::OuterTopLeft,
             sprite: Handle::new(corner),
@@ -160,10 +140,7 @@ fn square_fill_has_two_triangles_with_tiled_uvs() {
     assert_close(triangle_area(&mesh.fill_vertices, &mesh.fill_indices), 4.0);
     for vertex in &mesh.fill_vertices {
         // 100 texels per unit by default: the texture repeats every unit.
-        assert!(
-            vertex.uv.distance(vertex.position * 100.0) < EPSILON,
-            "{vertex:?}"
-        );
+        assert!(vertex.uv.distance(vertex.position * 100.0) < EPSILON, "{vertex:?}");
     }
     assert!(mesh.edge_batches.is_empty());
     assert_eq!(mesh.bounds, Rect2::new(Vec2::ZERO, Vec2::splat(2.0)));
@@ -175,10 +152,7 @@ fn square_fill_has_two_triangles_with_tiled_uvs() {
         ..ShapeMeshSettings::default()
     };
     let inset = sprites.build(&points, &settings, &profile);
-    assert_close(
-        triangle_area(&inset.fill_vertices, &inset.fill_indices),
-        1.0,
-    );
+    assert_close(triangle_area(&inset.fill_vertices, &inset.fill_indices), 1.0);
     assert_rect(
         span(&inset.fill_vertices),
         Rect2::new(Vec2::splat(0.5), Vec2::splat(1.5)),
@@ -188,17 +162,10 @@ fn square_fill_has_two_triangles_with_tiled_uvs() {
         .iter()
         .find(|v| v.position.distance(Vec2::splat(1.5)) < EPSILON)
         .expect("inset corner");
-    assert!(
-        corner.uv.distance(Vec2::splat(48.0)) < EPSILON,
-        "{corner:?}"
-    );
+    assert!(corner.uv.distance(Vec2::splat(48.0)) < EPSILON, "{corner:?}");
 
     // A profile without a fill texture has no fill.
-    let bare = sprites.build(
-        &points,
-        &ShapeMeshSettings::default(),
-        &ShapeProfile::default(),
-    );
+    let bare = sprites.build(&points, &ShapeMeshSettings::default(), &ShapeProfile::default());
     assert!(bare.is_empty());
 }
 
@@ -285,10 +252,7 @@ fn run_fits_an_integer_number_of_copies() {
     let mesh = sprites.build(&points, &settings, &profile);
     // Copies 0..=4 start before x = 5; copy 4 spans the joint, so it has
     // a third column there.
-    assert_eq!(
-        batch(&mesh, sprites.atlas(ground)).vertices.len(),
-        4 * 4 + 6
-    );
+    assert_eq!(batch(&mesh, sprites.atlas(ground)).vertices.len(), 4 * 4 + 6);
     assert_eq!(batch(&mesh, sprites.atlas(alternate)).vertices.len(), 5 * 4);
 
     // Signed variants wrap within the same sprite list.
@@ -392,9 +356,7 @@ fn empty_sprite_range_emits_no_edges() {
 #[test]
 fn clockwise_segments_keep_their_starting_sprite_variants() {
     let mut sprites = Sprites::default();
-    let variants: Vec<AssetId> = (0..4)
-        .map(|_| sprites.add(0.0, 0.0, 100.0, 50.0, 100.0))
-        .collect();
+    let variants: Vec<AssetId> = (0..4).map(|_| sprites.add(0.0, 0.0, 100.0, 50.0, 100.0)).collect();
     let profile = ShapeProfile {
         angle_ranges: vec![range(-180.0, 180.0, 0, &variants)],
         ..ShapeProfile::default()
@@ -440,11 +402,7 @@ fn convex_turn_above_threshold_places_an_outer_corner() {
         span(&last.vertices),
         Rect2::new(Vec2::new(-0.5, 3.5), Vec2::new(0.5, 4.5)),
     );
-    assert!(
-        mesh.edge_batches
-            .iter()
-            .all(|batch| batch.order <= last.order)
-    );
+    assert!(mesh.edge_batches.iter().all(|batch| batch.order <= last.order));
     // The top run stops at the quad's right edge.
     let top_batch = batch(&mesh, sprites.atlas(top));
     assert_close(span(&top_batch.vertices).min.x, 0.5);

@@ -8,16 +8,14 @@ use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
-use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text,
-};
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text};
 
 use super::console::{LiveMix, MixSource};
 use super::console_panel::injected_source;
 use super::rack::{descriptors_text, effect_kind};
 use super::voice_rack::{
-    voice_add_builtin, voice_add_registered, voice_chain_text, voice_move, voice_remove,
-    voice_set_bypass, voice_set_parameter,
+    voice_add_builtin, voice_add_registered, voice_chain_text, voice_move, voice_remove, voice_set_bypass,
+    voice_set_parameter,
 };
 
 const CHAIN: &str = "mixer-voice-rack-chain";
@@ -79,9 +77,7 @@ impl VoiceRackPanel {
 
     fn position(&self, id: &str, what: &str) -> Result<usize, String> {
         let value = self.typed(id);
-        value
-            .parse()
-            .map_err(|_| format!("'{value}' is not a {what}."))
+        value.parse().map_err(|_| format!("'{value}' is not a {what}."))
     }
 
     fn number(&self, id: &str) -> Result<f64, String> {
@@ -111,10 +107,7 @@ impl VoiceRackPanel {
                     voice_add_registered(text, processor)?,
                 )
             }
-            REMOVE => (
-                "Remove a voice effect".to_string(),
-                voice_remove(text, index()?)?,
-            ),
+            REMOVE => ("Remove a voice effect".to_string(), voice_remove(text, index()?)?),
             MOVE => (
                 "Move a voice effect".to_string(),
                 voice_move(text, index()?, self.position(TO, "position to move to")?)?,
@@ -131,13 +124,7 @@ impl VoiceRackPanel {
                 let name = self.typed(PARAMETER);
                 (
                     format!("Set {name} of a voice effect"),
-                    voice_set_parameter(
-                        text,
-                        index()?,
-                        name,
-                        self.number(VALUE)?,
-                        registered().as_ref(),
-                    )?,
+                    voice_set_parameter(text, index()?, name, self.number(VALUE)?, registered().as_ref())?,
                 )
             }
             _ => return Err(format!("{id} is not a voice rack command.")),
@@ -157,12 +144,9 @@ impl VoiceRackPanel {
 
 impl AudioPanel for VoiceRackPanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
-        let chain = voice_chain_text(host.document.text(), registered().as_ref())
-            .unwrap_or_else(|problem| problem);
+        let chain = voice_chain_text(host.document.text(), registered().as_ref()).unwrap_or_else(|problem| problem);
         host.set_text(CHAIN, &chain)?;
-        let descriptors = effect_kind(self.typed(KIND))
-            .map(descriptors_text)
-            .unwrap_or_default();
+        let descriptors = effect_kind(self.typed(KIND)).map(descriptors_text).unwrap_or_default();
         host.set_text(DESCRIPTORS, &descriptors)
     }
 

@@ -13,15 +13,14 @@ use crate::montage_authoring::preview_server;
 use crate::motion_database_authoring::{
     FeatureWeights, MotionDatabaseAuthoringError, MotionDatabaseBone, MotionDatabaseBuildConfig,
     MotionDatabaseBuildError, MotionDatabaseCheck, MotionDatabaseClip, MotionDatabaseDiagnostic,
-    MotionDatabaseDocument, MotionDatabasePlayer, MotionDatabaseRetarget, MotionDatabaseSource,
-    MotionDatabaseSubject,
+    MotionDatabaseDocument, MotionDatabasePlayer, MotionDatabaseRetarget, MotionDatabaseSource, MotionDatabaseSubject,
 };
 use acacia_editor::state::EditorState;
 
 use super::retarget::{load_imported, read_imported_bytes};
 use acacia_editor::project::{
-    AssetDocument, AssetFilesystemOperation, EditorProjectError, import_project_asset,
-    normalize_asset_stem, open_project_dir_from_state, resolve_asset_source_file,
+    AssetDocument, AssetFilesystemOperation, EditorProjectError, import_project_asset, normalize_asset_stem,
+    open_project_dir_from_state, resolve_asset_source_file,
 };
 
 const DEFAULT_SAMPLE_RATE: f32 = 30.0;
@@ -42,13 +41,8 @@ pub(crate) fn open_motion_database_source(
     Ok((path, document))
 }
 
-fn editable_source_path(
-    project: &Path,
-    source: &str,
-) -> Result<PathBuf, MotionDatabaseAuthoringError> {
-    if source.contains('#')
-        || Path::new(source).extension().and_then(|ext| ext.to_str()) != Some("acaciadata")
-    {
+fn editable_source_path(project: &Path, source: &str) -> Result<PathBuf, MotionDatabaseAuthoringError> {
+    if source.contains('#') || Path::new(source).extension().and_then(|ext| ext.to_str()) != Some("acaciadata") {
         return Err(MotionDatabaseAuthoringError::Source(
             "only authored .acaciadata motion databases are editable".into(),
         ));
@@ -155,12 +149,7 @@ pub(crate) fn check_motion_database(
     };
     match build_database(source.skeleton, &skeleton, &clips, &source.config) {
         Ok(database) => {
-            check.player = Some(MotionDatabasePlayer::new(
-                server,
-                &database,
-                source.skeleton,
-                skeleton,
-            )?);
+            check.player = Some(MotionDatabasePlayer::new(server, &database, source.skeleton, skeleton)?);
         }
         Err(error) => check.diagnostics.push(build_diagnostic(source, error)),
     }
@@ -174,23 +163,13 @@ fn read_skeleton(
     id: AssetId,
 ) -> Result<Skeleton, MotionDatabaseAuthoringError> {
     let skeleton = read_imported(store, target, id)?;
-    load_imported::<Skeleton, _>(
-        server,
-        store,
-        target,
-        id,
-        MotionDatabaseAuthoringError::Incompatible,
-    )?;
+    load_imported::<Skeleton, _>(server, store, target, id, MotionDatabaseAuthoringError::Incompatible)?;
     Ok(skeleton)
 }
 
 /// Each pose bone says for itself whether the skeleton has it. The rest is the
 /// builder's to judge, which it can do with no clips.
-fn check_config(
-    source: &MotionDatabaseSource,
-    skeleton: &Skeleton,
-    diagnostics: &mut Vec<MotionDatabaseDiagnostic>,
-) {
+fn check_config(source: &MotionDatabaseSource, skeleton: &Skeleton, diagnostics: &mut Vec<MotionDatabaseDiagnostic>) {
     let before = diagnostics.len();
     for (index, bone) in source.config.pose_bones.iter().enumerate() {
         let named = skeleton.bone_names.iter().filter(|name| *name == bone);
@@ -244,28 +223,19 @@ fn check_clip(
         }
         None => None,
     };
-    LoadedClipSource::from_assets(Arc::new(clip), skeleton, retarget)
-        .map_err(|error| Incompatible(error.to_string()))
+    LoadedClipSource::from_assets(Arc::new(clip), skeleton, retarget).map_err(|error| Incompatible(error.to_string()))
 }
 
-fn build_diagnostic(
-    source: &MotionDatabaseSource,
-    error: MotionDatabaseBuildError,
-) -> MotionDatabaseDiagnostic {
+fn build_diagnostic(source: &MotionDatabaseSource, error: MotionDatabaseBuildError) -> MotionDatabaseDiagnostic {
     let row = match &error {
-        MotionDatabaseBuildError::Clip { clip, .. } => {
-            source.clips.iter().position(|entry| entry.clip_id == *clip)
-        }
+        MotionDatabaseBuildError::Clip { clip, .. } => source.clips.iter().position(|entry| entry.clip_id == *clip),
         _ => None,
     };
     let subject = row.map_or(MotionDatabaseSubject::Config, MotionDatabaseSubject::Clip);
     diagnostic(subject, error)
 }
 
-fn diagnostic(
-    subject: MotionDatabaseSubject,
-    message: impl std::fmt::Display,
-) -> MotionDatabaseDiagnostic {
+fn diagnostic(subject: MotionDatabaseSubject, message: impl std::fmt::Display) -> MotionDatabaseDiagnostic {
     MotionDatabaseDiagnostic {
         subject,
         message: message.to_string(),

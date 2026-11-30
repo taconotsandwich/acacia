@@ -38,8 +38,7 @@ pub(crate) fn texture_bytes(
         size,
     );
     let after = gpu.submit(encoder.finish()).unwrap();
-    let bytes =
-        pollster::block_on(gpu.read_buffer(&buffer, 0..buffer.size(), Some(after))).unwrap();
+    let bytes = pollster::block_on(gpu.read_buffer(&buffer, 0..buffer.size(), Some(after))).unwrap();
     bytes
         .chunks(padded as usize)
         .flat_map(|line| line[..row as usize].iter().copied())

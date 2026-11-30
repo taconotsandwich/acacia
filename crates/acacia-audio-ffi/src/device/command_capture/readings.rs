@@ -1,6 +1,6 @@
 use crate::ffi_types::{
-    FfiAudioConstantQSnapshot, FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot,
-    FfiAudioOnsetEvent, FfiAudioOnsetSnapshot, FfiAudioSpectrumSnapshot,
+    FfiAudioConstantQSnapshot, FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot, FfiAudioOnsetEvent,
+    FfiAudioOnsetSnapshot, FfiAudioSpectrumSnapshot,
 };
 use acacia_scripting_core::abi::{self, Out};
 
@@ -31,9 +31,7 @@ pub extern "C" fn acacia_audio_command_replay_get_envelope(
 ) -> i32 {
     value::write_optional(
         out,
-        with_replay(id, |replay| {
-            Ok(replay.envelope(analyzer).map(read::envelope))
-        }),
+        with_replay(id, |replay| Ok(replay.envelope(analyzer).map(read::envelope))),
     )
 }
 
@@ -78,9 +76,7 @@ pub extern "C" fn acacia_audio_command_replay_poll_onset(
     {
         value::write_optional(
             out,
-            with_replay(id, |replay| {
-                Ok(replay.poll_onset(analyzer).map(read::onset_event))
-            }),
+            with_replay(id, |replay| Ok(replay.poll_onset(analyzer).map(read::onset_event))),
         )
     }
     #[cfg(not(feature = "analysis"))]
@@ -108,9 +104,7 @@ pub unsafe extern "C" fn acacia_audio_command_replay_read_loudness_histogram(
     // values, as this export's contract states.
     let counts = unsafe { abi::out_slice(counts, capacity) };
     read::histogram(out, counts, |histogram| {
-        with_replay(id, |replay| {
-            Ok(replay.read_loudness_histogram(analyzer, histogram))
-        })
+        with_replay(id, |replay| Ok(replay.read_loudness_histogram(analyzer, histogram)))
     })
 }
 

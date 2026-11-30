@@ -1,7 +1,5 @@
 use super::*;
-use acacia_editor::presentation::{
-    asset_structure::AssetStructurePanel, inspector::InspectorPanel,
-};
+use acacia_editor::presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel};
 
 #[test]
 fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
@@ -84,8 +82,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
                 "the imported HTML must offer authoring preparation; present={}, row={}, rect={:?}",
                 records
                     .iter()
-                    .any(|record| record.key
-                        == acacia_ui_mount::UiSelectionKey::Text(row.key.clone())),
+                    .any(|record| record.key == acacia_ui_mount::UiSelectionKey::Text(row.key.clone())),
                 panel
                     .rows
                     .iter()
@@ -95,10 +92,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
             )
         });
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, button).unwrap();
-    let point = [
-        rect.x + rect.width.get() / 2.0,
-        rect.y + rect.height.get() / 2.0,
-    ];
+    let point = [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0];
     drop(store);
     click_at(&mut app, point);
     let prepared = std::fs::read_to_string(&source).unwrap();
@@ -182,12 +176,7 @@ fn elements_without_ids_fold_one_at_a_time() {
     click_at(&mut app, point);
     assert_eq!(
         shown(&app),
-        [
-            "unidentified:0",
-            "unidentified:1",
-            "unidentified:3",
-            "unidentified:4"
-        ]
+        ["unidentified:0", "unidentified:1", "unidentified:3", "unidentified:4"]
     );
     click_at(&mut app, point);
     assert_eq!(shown(&app).len(), 5);

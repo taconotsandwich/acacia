@@ -34,10 +34,7 @@ async fn a_new_mcp_connection_observes_retained_job_results_images_and_failures(
             json!({"name":"editor.observe","arguments":{"jobId":id,"waitMs":1000}}),
         )
         .await;
-    assert_eq!(
-        tool_value(&completed["result"])["job"]["status"],
-        "succeeded"
-    );
+    assert_eq!(tool_value(&completed["result"])["job"]["status"], "succeeded");
     assert_eq!(completed["result"]["content"][0]["data"], PNG);
     let failed = client
         .request(
@@ -117,9 +114,7 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
     drop(editor);
     std::fs::remove_file(&path).unwrap();
     let restarted = EditorSocket::start(&path);
-    let reply = client
-        .request("tools/call", json!({ "name": "editor.list" }))
-        .await;
+    let reply = client.request("tools/call", json!({ "name": "editor.list" })).await;
     assert_eq!(reply["result"]["isError"], true);
     assert!(
         reply["result"]["content"][0]["text"]
@@ -135,9 +130,7 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
 async fn stdio_process_reports_missing_editor_as_a_tool_error() {
     let dir = tempfile::tempdir().unwrap();
     let mut client = StdioClient::connect(&dir.path().join("missing.sock")).await;
-    let reply = client
-        .request("tools/call", json!({ "name": "editor.list" }))
-        .await;
+    let reply = client.request("tools/call", json!({ "name": "editor.list" })).await;
     assert!(reply.get("error").is_none(), "{reply}");
     assert_eq!(reply["result"]["isError"], true);
     assert!(
@@ -186,10 +179,7 @@ async fn stdio_process_exits_and_closes_a_stalled_editor_connection_on_eof() {
 #[tokio::test]
 async fn http_process_serves_concurrent_sessions_on_independent_connections() {
     for (version, lifecycle) in [
-        (
-            ProtocolVersion::V_2025_06_18,
-            ClientLifecycleMode::Initialize,
-        ),
+        (ProtocolVersion::V_2025_06_18, ClientLifecycleMode::Initialize),
         (
             ProtocolVersion::V_2026_07_28,
             ClientLifecycleMode::Discover {
@@ -201,10 +191,7 @@ async fn http_process_serves_concurrent_sessions_on_independent_connections() {
     }
 }
 
-async fn assert_http_clients_share_the_editor(
-    version: ProtocolVersion,
-    lifecycle: ClientLifecycleMode,
-) {
+async fn assert_http_clients_share_the_editor(version: ProtocolVersion, lifecycle: ClientLifecycleMode) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("editor.sock");
     let editor = EditorSocket::start(&path);
@@ -213,10 +200,7 @@ async fn assert_http_clients_share_the_editor(
         DEADLINE,
         ClientConfig::default()
             .with_protocol_version(version.clone())
-            .serve_with_lifecycle(
-                StreamableHttpClientTransport::from_uri(uri.clone()),
-                lifecycle.clone(),
-            ),
+            .serve_with_lifecycle(StreamableHttpClientTransport::from_uri(uri.clone()), lifecycle.clone()),
     )
     .await
     .unwrap()
@@ -241,10 +225,7 @@ async fn assert_http_clients_share_the_editor(
         )
     };
     let (left, right) = timeout(DEADLINE, async {
-        tokio::join!(
-            first.call_tool(request("first")),
-            second.call_tool(request("second"))
-        )
+        tokio::join!(first.call_tool(request("first")), second.call_tool(request("second")))
     })
     .await
     .expect("concurrent HTTP sessions must both reach the editor");
@@ -263,13 +244,14 @@ async fn assert_http_clients_share_the_editor(
 async fn http_process_rejects_an_untrusted_host_header() {
     let dir = tempfile::tempdir().unwrap();
     let (process, uri) = McpProcess::http(&dir.path().join("unused.sock")).await;
-    let address = uri
-        .strip_prefix("http://")
-        .unwrap()
-        .strip_suffix("/mcp")
-        .unwrap();
+    let address = uri.strip_prefix("http://").unwrap().strip_suffix("/mcp").unwrap();
     let mut connection = TcpStream::connect(address).await.unwrap();
-    connection.write_all(b"GET /mcp HTTP/1.1\r\nHost: untrusted.invalid\r\nAccept: text/event-stream\r\nConnection: close\r\n\r\n").await.unwrap();
+    connection
+        .write_all(
+            b"GET /mcp HTTP/1.1\r\nHost: untrusted.invalid\r\nAccept: text/event-stream\r\nConnection: close\r\n\r\n",
+        )
+        .await
+        .unwrap();
     let mut response = String::new();
     timeout(DEADLINE, connection.read_to_string(&mut response))
         .await
@@ -283,11 +265,7 @@ async fn http_process_rejects_an_untrusted_host_header() {
 async fn http_process_validates_browser_origins_and_accepts_native_clients() {
     let dir = tempfile::tempdir().unwrap();
     let (process, uri) = McpProcess::http(&dir.path().join("unused.sock")).await;
-    let address = uri
-        .strip_prefix("http://")
-        .unwrap()
-        .strip_suffix("/mcp")
-        .unwrap();
+    let address = uri.strip_prefix("http://").unwrap().strip_suffix("/mcp").unwrap();
     let origin = format!("http://{address}");
     let body = json!({
         "jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -332,10 +310,7 @@ async fn http_process_validates_browser_origins_and_accepts_native_clients() {
 async fn process_rejects_unknown_options_without_starting_a_transport() {
     let dir = tempfile::tempdir().unwrap();
     let mut process = McpProcess::start(&dir.path().join("unused.sock"), &["--unknown"]);
-    let status = timeout(DEADLINE, process.child.wait())
-        .await
-        .unwrap()
-        .unwrap();
+    let status = timeout(DEADLINE, process.child.wait()).await.unwrap().unwrap();
     assert!(!status.success());
     let mut stderr = String::new();
     process

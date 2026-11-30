@@ -53,11 +53,7 @@ pub(crate) enum ResolvedAdapter {
 }
 
 impl ResolvedAdapter {
-    pub(crate) fn new(
-        world: &World,
-        target: &AdapterTarget,
-        kind: TweenValueKind,
-    ) -> Result<Self, TweenError> {
+    pub(crate) fn new(world: &World, target: &AdapterTarget, kind: TweenValueKind) -> Result<Self, TweenError> {
         match target {
             AdapterTarget::Ui {
                 entity,
@@ -67,8 +63,7 @@ impl ResolvedAdapter {
             } => {
                 #[cfg(feature = "ui")]
                 {
-                    ui::UiTarget::resolve(world, *entity, *slot, *generation, *property, kind)
-                        .map(Self::Ui)
+                    ui::UiTarget::resolve(world, *entity, *slot, *generation, *property, kind).map(Self::Ui)
                 }
                 #[cfg(not(feature = "ui"))]
                 {
@@ -83,8 +78,7 @@ impl ResolvedAdapter {
             } => {
                 #[cfg(feature = "material")]
                 {
-                    material::MaterialTarget::resolve(world, *id_lo, *id_hi, parameter, kind)
-                        .map(Self::Material)
+                    material::MaterialTarget::resolve(world, *id_lo, *id_hi, parameter, kind).map(Self::Material)
                 }
                 #[cfg(not(feature = "material"))]
                 {
@@ -103,8 +97,7 @@ impl ResolvedAdapter {
                     Err(TweenError::MissingBinding)
                 }
             }
-            AdapterTarget::CameraFieldOfView { entity }
-            | AdapterTarget::CameraOrthographicSize { entity } => {
+            AdapterTarget::CameraFieldOfView { entity } | AdapterTarget::CameraOrthographicSize { entity } => {
                 #[cfg(any(feature = "camera-2d", feature = "camera-3d"))]
                 {
                     camera::CameraTarget::resolve(

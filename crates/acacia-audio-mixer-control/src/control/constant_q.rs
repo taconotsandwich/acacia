@@ -6,14 +6,9 @@ const SLOT: usize = 3 + acacia_audio_pcm::MAX_SUBSCRIPTIONS;
 impl<H: ControlHost> AudioMixer<H> {
     /// Start post-fader constant-Q analysis, replacing the bus's previous tap.
     /// All kernels are prepared before the render command is sent.
-    pub fn start_constant_q(
-        &mut self,
-        bus: BusId,
-        options: &ConstantQOptions,
-    ) -> Result<(), AudioError> {
+    pub fn start_constant_q(&mut self, bus: BusId, options: &ConstantQOptions) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
-        let analyzer =
-            ConstantQAnalyzer::new(options, self.resources.sample_rate, Some(&self.memory))?;
+        let analyzer = ConstantQAnalyzer::new(options, self.resources.sample_rate, Some(&self.memory))?;
         let shared = analyzer.shared();
         self.sender.send(AudioCommand::SetBusAnalyzer {
             bus,

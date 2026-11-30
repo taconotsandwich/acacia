@@ -6,9 +6,7 @@ use acacia_audio_capture_api::RecordedStreamEvent;
 use acacia_audio_voice::drift::AudioInputDriftOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
-use acacia_audio_voice::{
-    voice::stream::streaming_voice, voice::stream::streaming_voice_with_latency,
-};
+use acacia_audio_voice::{voice::stream::streaming_voice, voice::stream::streaming_voice_with_latency};
 
 use super::streams::{finish, pcm, start};
 use super::*;
@@ -19,8 +17,7 @@ fn command_capture_checkpoint_preserves_stream_lookahead_flushes_underruns_and_e
     for channels in [1, 2, 9, 64] {
         for ended in [false, true] {
             let mut run = Run::new();
-            let (mut producer, consumer) =
-                streaming_voice_with_latency(24000, channels, 20).unwrap();
+            let (mut producer, consumer) = streaming_voice_with_latency(24000, channels, 20).unwrap();
             let mut data = pcm(300, usize::from(channels));
             data[27] = f32::from_bits(0x7fc01234);
             producer.write_interleaved(&data);
@@ -100,9 +97,7 @@ fn command_capture_checkpoint_preserves_unprimed_scheduled_and_paused_streams() 
         run.audio.try_send(command).unwrap();
         run.render(37);
         run.audio
-            .try_send(AudioCommand::PauseVoice {
-                voice_id: VoiceId(41),
-            })
+            .try_send(AudioCommand::PauseVoice { voice_id: VoiceId(41) })
             .unwrap();
         run.render(19);
         let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -111,17 +106,12 @@ fn command_capture_checkpoint_preserves_unprimed_scheduled_and_paused_streams() 
         producer.write_interleaved(&pcm(300, 2));
         producer.prime();
         run.audio
-            .try_send(AudioCommand::ResumeVoice {
-                voice_id: VoiceId(41),
-            })
+            .try_send(AudioCommand::ResumeVoice { voice_id: VoiceId(41) })
             .unwrap();
         run.render(217);
         producer.finish();
         run.render(709);
-        assert_eq!(
-            finish(run, capture).status.checkpoint,
-            AudioCheckpointStatus::Ready
-        );
+        assert_eq!(finish(run, capture).status.checkpoint, AudioCheckpointStatus::Ready);
     }
 }
 
@@ -150,9 +140,7 @@ fn command_capture_checkpoint_preserves_release_streams_before_key_off() {
     run.samples.clear();
     run.render(71);
     run.audio
-        .try_send(AudioCommand::KeyOffVoice {
-            voice_id: VoiceId(41),
-        })
+        .try_send(AudioCommand::KeyOffVoice { voice_id: VoiceId(41) })
         .unwrap();
     run.render(1307);
     let log = finish(run, capture);
@@ -175,18 +163,17 @@ fn command_capture_checkpoint_preserves_release_streams_before_key_off() {
 #[test]
 fn command_capture_checkpoint_records_existing_drift_correction() {
     let mut run = Run::new();
-    let (mut producer, consumer) =
-        acacia_audio_voice::voice::stream::buffer::streaming_voice_with_drift(
-            24000,
-            1,
-            40,
-            Some(AudioInputDriftOptions {
-                response_seconds: 0.1,
-                max_correction_ppm: 5000.0,
-            }),
-            None,
-        )
-        .unwrap();
+    let (mut producer, consumer) = acacia_audio_voice::voice::stream::buffer::streaming_voice_with_drift(
+        24000,
+        1,
+        40,
+        Some(AudioInputDriftOptions {
+            response_seconds: 0.1,
+            max_correction_ppm: 5000.0,
+        }),
+        None,
+    )
+    .unwrap();
     producer.prime();
     run.audio.try_send(start(41, consumer)).unwrap();
     for _ in 0..19 {
@@ -202,7 +189,9 @@ fn command_capture_checkpoint_records_existing_drift_correction() {
     producer.finish();
     run.render(2117);
     let log = finish(run, capture);
-    assert!(log.stream_observations.iter().any(|value| matches!(value.event, RecordedStreamEvent::Rate { source_rate, result, .. } if source_rate != result)));
+    assert!(log.stream_observations.iter().any(
+        |value| matches!(value.event, RecordedStreamEvent::Rate { source_rate, result, .. } if source_rate != result)
+    ));
 }
 
 #[test]
@@ -257,10 +246,7 @@ fn command_capture_checkpoint_handles_a_producer_flushing_at_the_capture_boundar
         running.store(false, Ordering::Release);
     });
     run.render(1301);
-    assert_eq!(
-        finish(run, capture).status.checkpoint,
-        AudioCheckpointStatus::Ready
-    );
+    assert_eq!(finish(run, capture).status.checkpoint, AudioCheckpointStatus::Ready);
 }
 
 #[test]
@@ -345,9 +331,7 @@ fn command_capture_checkpoint_preserves_stream_time_stretch_history_and_release_
         run.render(1777);
         if release_at_boundary {
             run.audio
-                .try_send(AudioCommand::KeyOffVoice {
-                    voice_id: VoiceId(41),
-                })
+                .try_send(AudioCommand::KeyOffVoice { voice_id: VoiceId(41) })
                 .unwrap();
             run.render(2017);
         }
@@ -356,9 +340,7 @@ fn command_capture_checkpoint_preserves_stream_time_stretch_history_and_release_
         run.render(217);
         if !release_at_boundary {
             run.audio
-                .try_send(AudioCommand::KeyOffVoice {
-                    voice_id: VoiceId(41),
-                })
+                .try_send(AudioCommand::KeyOffVoice { voice_id: VoiceId(41) })
                 .unwrap();
         }
         run.render(3731);
@@ -398,10 +380,7 @@ fn command_capture_checkpoint_preserves_stream_time_stretch_history_and_release_
                 voice.release_snapshot = None;
                 voice.stream_routes = [Some(RecordedStreamRoute::Release), None];
             }
-            assert!(
-                AudioCommandReplay::new(invalid, &acacia_audio_core::AudioMemory::default())
-                    .is_err()
-            );
+            assert!(AudioCommandReplay::new(invalid, &acacia_audio_core::AudioMemory::default()).is_err());
         }
     }
 }

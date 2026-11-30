@@ -117,10 +117,7 @@ fn excludes_disabled_overlay_in_stack() {
 
     world.set_component_enabled::<Camera3D>(overlay, false);
     let jobs = camera_render_jobs(&world);
-    assert_eq!(
-        jobs.iter().map(|job| job.entity).collect::<Vec<_>>(),
-        vec![base]
-    );
+    assert_eq!(jobs.iter().map(|job| job.entity).collect::<Vec<_>>(), vec![base]);
 }
 
 /// Only an exclusive camera renders; the cameras it excludes keep their own
@@ -152,10 +149,7 @@ fn renders_only_the_exclusive_camera() {
     world.insert_resource(ExclusiveCamera3D(named));
 
     let jobs = camera_render_jobs(&world);
-    assert_eq!(
-        jobs.iter().map(|job| job.entity).collect::<Vec<_>>(),
-        vec![named]
-    );
+    assert_eq!(jobs.iter().map(|job| job.entity).collect::<Vec<_>>(), vec![named]);
     assert!(jobs[0].is_main);
 
     world.set_component_enabled::<Camera3D>(named, false);
@@ -280,13 +274,8 @@ fn camera_jobs_expose_at_the_adapted_ev100() {
     let entity = world.spawn();
     world.add_component(entity, camera.clone());
     world.add_component(entity, GlobalTransform3D::identity());
-    let authored = camera
-        .exposure
-        .exposure_multiplier_at(camera.exposure.ev100);
-    assert_eq!(
-        camera_render_jobs(&world)[0].settings.pre_exposure,
-        authored
-    );
+    let authored = camera.exposure.exposure_multiplier_at(camera.exposure.ev100);
+    assert_eq!(camera_render_jobs(&world)[0].settings.pre_exposure, authored);
 
     let mut automatic = acacia_render3d::AutomaticExposure::default();
     automatic.set(entity, 6.0);
@@ -311,8 +300,7 @@ fn camera_outputs_keep_their_own_environment_masks() {
         let output = settings.render_output(None, false, None);
         assert_eq!(output.environment_effects, camera.environment_effects);
         assert_eq!(output.draws_sky, bits & EnvironmentEffects::SKY.bits() != 0);
-        let overlay =
-            overlay_camera_settings(&world, entity, &camera).render_output(None, false, None);
+        let overlay = overlay_camera_settings(&world, entity, &camera).render_output(None, false, None);
         assert_eq!(overlay.environment_effects, camera.environment_effects);
         assert!(!overlay.draws_sky);
     }

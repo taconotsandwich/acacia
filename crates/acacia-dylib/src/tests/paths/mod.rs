@@ -27,8 +27,6 @@ fn script_manifest_lands_under_the_plugin_target_directory() {
 fn script_manifest_takes_the_profile_directory_verbatim() {
     assert_eq!(
         script_manifest_output_path(Path::new("plugin"), "aarch64-apple-darwin", "release"),
-        PathBuf::from(
-            "plugin/target/acacia-script-inspect/aarch64-apple-darwin/release/scripts.json"
-        )
+        PathBuf::from("plugin/target/acacia-script-inspect/aarch64-apple-darwin/release/scripts.json")
     );
 }

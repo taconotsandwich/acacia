@@ -6,19 +6,13 @@ fn new_scene_attachment_activates_only_the_designated_key_window() {
         WindowAttachment::for_scene(false, true),
         WindowAttachment::KeyAndVisible
     );
-    assert_eq!(
-        WindowAttachment::for_scene(false, false),
-        WindowAttachment::Visible
-    );
+    assert_eq!(WindowAttachment::for_scene(false, false), WindowAttachment::Visible);
 }
 
 #[test]
 fn repeated_attachment_and_foreground_resume_preserve_native_key_status() {
     for make_key in [false, true] {
-        assert_eq!(
-            WindowAttachment::for_scene(true, make_key),
-            WindowAttachment::Unchanged
-        );
+        assert_eq!(WindowAttachment::for_scene(true, make_key), WindowAttachment::Unchanged);
     }
 }
 
@@ -33,10 +27,7 @@ fn connected(generation: u64, active: bool) -> SceneState {
 #[test]
 fn first_activation_and_repeated_notifications_do_not_duplicate_startup() {
     let mut state = SceneState::default();
-    assert_eq!(
-        state.transition_to(connected(1, false)),
-        Transition::default()
-    );
+    assert_eq!(state.transition_to(connected(1, false)), Transition::default());
     assert_eq!(
         state.transition_to(connected(1, true)),
         Transition {
@@ -44,10 +35,7 @@ fn first_activation_and_repeated_notifications_do_not_duplicate_startup() {
             ..Default::default()
         }
     );
-    assert_eq!(
-        state.transition_to(connected(1, true)),
-        Transition::default()
-    );
+    assert_eq!(state.transition_to(connected(1, true)), Transition::default());
 }
 
 #[test]
@@ -60,10 +48,7 @@ fn background_foreground_preserves_the_connection() {
             ..Default::default()
         }
     );
-    assert_eq!(
-        state.transition_to(connected(1, false)),
-        Transition::default()
-    );
+    assert_eq!(state.transition_to(connected(1, false)), Transition::default());
     assert_eq!(
         state.transition_to(connected(1, true)),
         Transition {
@@ -84,10 +69,7 @@ fn reconnect_releases_old_surface_even_if_intermediate_callbacks_coalesce() {
             resume: true
         }
     );
-    assert_eq!(
-        state.transition_to(connected(2, true)),
-        Transition::default()
-    );
+    assert_eq!(state.transition_to(connected(2, true)), Transition::default());
 }
 
 #[test]
@@ -100,10 +82,7 @@ fn disconnect_before_activation_never_starts_rendering() {
             ..Default::default()
         }
     );
-    assert_eq!(
-        state.transition_to(SceneState::default()),
-        Transition::default()
-    );
+    assert_eq!(state.transition_to(SceneState::default()), Transition::default());
 }
 
 #[test]

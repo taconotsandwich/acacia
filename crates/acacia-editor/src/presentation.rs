@@ -135,8 +135,7 @@ pub struct AssetDetailView {
 impl EditorPresentation {
     pub(crate) fn reconcile_selection(&mut self, snapshot: &crate::state::EditorPanelSnapshot) {
         if self.structure_selection.asset_id != snapshot.selected_asset_id {
-            self.structure_selection
-                .select(&snapshot.selected_asset_id, "");
+            self.structure_selection.select(&snapshot.selected_asset_id, "");
         }
         if let Some(asset) = crate::package::asset_inspectors()
             .into_iter()
@@ -156,10 +155,7 @@ impl EditorPresentation {
 
     pub fn select_asset_element(&mut self, asset_id: &str, element_id: &str) {
         self.select_structure(asset_id, element_id);
-        self.inspector
-            .asset_detail
-            .selection
-            .select(asset_id, element_id);
+        self.inspector.asset_detail.selection.select(asset_id, element_id);
     }
 }
 

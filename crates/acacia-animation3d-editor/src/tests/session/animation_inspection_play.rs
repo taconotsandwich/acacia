@@ -6,12 +6,11 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use acacia_animation3d::inspection::{
-    ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimatorBlending,
-    AnimatorInspection, AnimatorPoseGraph,
+    ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimatorBlending, AnimatorInspection, AnimatorPoseGraph,
 };
 use acacia_core::playback::{
-    PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackContribution, PlaybackHandle,
-    PlaybackHistoryEntry, PlaybackResult, PlaybackRow, SPRITE_PLAYBACK_INSPECTION_DOMAIN,
+    PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackContribution, PlaybackHandle, PlaybackHistoryEntry,
+    PlaybackResult, PlaybackRow, SPRITE_PLAYBACK_INSPECTION_DOMAIN,
 };
 use acacia_graph::NodeId;
 use acacia_node::NodeFile;
@@ -43,11 +42,7 @@ impl PlayModeBackend for RunningGame {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        _world: &NodeFile,
-        _project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
         self.0.lock().unwrap().running = Some(PlaySessionId::fresh());
         Ok(PlayStepResult::default())
     }
@@ -82,14 +77,9 @@ impl PlayModeBackend for RunningGame {
         if let Some(reason) = game.refuses_with.clone() {
             return Err(reason);
         }
-        let answer = game
-            .answers
-            .iter()
-            .find(|(domain, _)| *domain == request.domain);
+        let answer = game.answers.iter().find(|(domain, _)| *domain == request.domain);
         let Some((_, records)) = answer else {
-            return Err(InspectionUnavailable::UnknownDomain {
-                domain: request.domain,
-            });
+            return Err(InspectionUnavailable::UnknownDomain { domain: request.domain });
         };
         Ok(InspectionSnapshot {
             session: game.running.unwrap(),
@@ -110,9 +100,7 @@ struct InspectedPlay {
 fn playing() -> InspectedPlay {
     let mut project = AnimatedProject::new();
     let game = SharedGame::default();
-    project
-        .session
-        .new_world(Some("assets/worlds/play.acacia".to_string()));
+    project.session.new_world(Some("assets/worlds/play.acacia".to_string()));
     project
         .session
         .install_play_backend(RunningGame(Arc::clone(&game)))
@@ -190,9 +178,7 @@ fn animator_record(entity: Uuid, inspection: &AnimatorInspection) -> InspectionR
 fn authored_node(project: &AnimatedProject, of: NodeId) -> u32 {
     let compiled = compile_authored_animation_graph(&project.authored.graph);
     let compiled = compiled.ok().unwrap();
-    (0..64)
-        .find(|node| compiled.source_node(*node) == Some(of))
-        .unwrap()
+    (0..64).find(|node| compiled.source_node(*node) == Some(of)).unwrap()
 }
 
 #[test]
@@ -206,11 +192,7 @@ fn a_reading_of_a_game_gathers_what_both_animation_packages_answer() {
     } = playing;
     let walker = Uuid::new_v4();
     let sprite = Uuid::new_v4();
-    let inspection = animator(
-        project.graph,
-        project.revision(),
-        vec![row(project.clip, None)],
-    );
+    let inspection = animator(project.graph, project.revision(), vec![row(project.clip, None)]);
     let sprite_rows = vec![row(project.clip, None)];
     game.lock().unwrap().answers = vec![
         (
@@ -225,8 +207,7 @@ fn a_reading_of_a_game_gathers_what_both_animation_packages_answer() {
             vec![
                 record(
                     sprite,
-                    acacia_binary::typed_payload::encode(PLAYBACK_ROWS_PAYLOAD, &sprite_rows)
-                        .unwrap(),
+                    acacia_binary::typed_payload::encode(PLAYBACK_ROWS_PAYLOAD, &sprite_rows).unwrap(),
                 ),
                 history_record(&[history_entry(3, sprite)]),
             ],
@@ -252,11 +233,7 @@ fn a_reading_of_a_game_gathers_what_both_animation_packages_answer() {
         }]
     );
     assert_eq!(
-        reading
-            .history
-            .iter()
-            .map(|entry| entry.frame)
-            .collect::<Vec<_>>(),
+        reading.history.iter().map(|entry| entry.frame).collect::<Vec<_>>(),
         [3, 9],
         "the history of both reads in the order it happened"
     );
@@ -266,19 +243,14 @@ fn a_reading_of_a_game_gathers_what_both_animation_packages_answer() {
 #[test]
 fn a_row_of_a_game_leads_to_its_authored_node_while_it_runs_that_revision() {
     let InspectedPlay {
-        mut project,
-        source,
-        ..
+        mut project, source, ..
     } = playing();
     let node = authored_node(&project, project.authored.jump);
     let reading = InspectedAnimator {
         entity: Uuid::new_v4(),
         inspection: animator(project.graph, project.revision(), Vec::new()),
     };
-    let target = reading
-        .inspection
-        .row_target(&row(project.clip, Some(node)))
-        .unwrap();
+    let target = reading.inspection.row_target(&row(project.clip, Some(node))).unwrap();
 
     assert_eq!(
         target,
@@ -288,10 +260,7 @@ fn a_row_of_a_game_leads_to_its_authored_node_while_it_runs_that_revision() {
             node
         }
     );
-    assert_eq!(
-        project.session.navigate_animation_entry(source, target),
-        Ok(())
-    );
+    assert_eq!(project.session.navigate_animation_entry(source, target), Ok(()));
     assert_eq!(
         project.selected_elements(),
         [GraphElementId::Node(project.authored.jump)]
@@ -301,9 +270,7 @@ fn a_row_of_a_game_leads_to_its_authored_node_while_it_runs_that_revision() {
 #[test]
 fn a_node_of_a_revision_the_document_has_left_is_refused() {
     let InspectedPlay {
-        mut project,
-        source,
-        ..
+        mut project, source, ..
     } = playing();
     let node = authored_node(&project, project.authored.jump);
     let authored = project.revision();
@@ -366,9 +333,7 @@ fn entering_play_ends_a_preview() {
     let mut project = AnimatedProject::new();
     let (preview, _) = project.running();
     let game = SharedGame::default();
-    project
-        .session
-        .new_world(Some("assets/worlds/play.acacia".to_string()));
+    project.session.new_world(Some("assets/worlds/play.acacia".to_string()));
     project
         .session
         .install_play_backend(RunningGame(Arc::clone(&game)))
@@ -386,9 +351,7 @@ fn entering_play_ends_a_preview() {
 #[test]
 fn a_preview_waits_for_a_running_game_to_end() {
     let InspectedPlay {
-        mut project,
-        source,
-        ..
+        mut project, source, ..
     } = playing();
 
     assert_eq!(
@@ -420,9 +383,7 @@ fn a_game_with_one_animation_package_still_reads() {
 #[test]
 fn a_game_without_animation_says_so() {
     let InspectedPlay {
-        mut project,
-        source,
-        ..
+        mut project, source, ..
     } = playing();
 
     assert!(matches!(

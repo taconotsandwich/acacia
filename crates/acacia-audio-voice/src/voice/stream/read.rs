@@ -12,32 +12,17 @@ impl StreamingVoiceSource {
         let Some(meter) = &self.ring.drift else {
             return source_rate;
         };
-        let queued = self
-            .ring
-            .buffered_frames()
-            .saturating_add(self.decoded_frames);
-        let correction = if self.input_ended
-            || self.ring.ended_generation.load(Ordering::Acquire) == self.generation
-        {
+        let queued = self.ring.buffered_frames().saturating_add(self.decoded_frames);
+        let correction = if self.input_ended || self.ring.ended_generation.load(Ordering::Acquire) == self.generation {
             f64::from(meter.read().correction_ppm)
         } else {
             self.drift
                 .as_mut()
                 .expect("adaptive stream owns its controller")
-                .update(
-                    meter,
-                    queued,
-                    self.ring.sample_rate,
-                    frames,
-                    output_rate,
-                    dsp_sample,
-                )
+                .update(meter, queued, self.ring.sample_rate, frames, output_rate, dsp_sample)
         };
         let adjusted = (source_rate * (1.0 + correction / 1_000_000.0)).clamp(1.0, max_rate);
-        meter.publish(
-            ((adjusted / source_rate - 1.0) * 1_000_000.0) as f32,
-            queued,
-        );
+        meter.publish(((adjusted / source_rate - 1.0) * 1_000_000.0) as f32, queued);
         adjusted
     }
 
@@ -92,8 +77,7 @@ impl StreamingVoiceSource {
         if self.restart.is_some() {
             return self.pull_restart_input(requested_frames);
         }
-        let requested_frames =
-            requested_frames.min(self.decoded.len() / usize::from(self.ring.channels));
+        let requested_frames = requested_frames.min(self.decoded.len() / usize::from(self.ring.channels));
         let missing_frames = requested_frames.saturating_sub(self.decoded_frames);
         let frames_to_pull = if self.input_ended { 0 } else { missing_frames };
         let channels = usize::from(self.ring.channels);
@@ -142,8 +126,7 @@ impl StreamingVoiceSource {
         let channels = usize::from(self.ring.channels);
         let discarded_samples = frames * channels;
         let retained_samples = self.decoded_frames * channels;
-        self.decoded
-            .copy_within(discarded_samples..retained_samples, 0);
+        self.decoded.copy_within(discarded_samples..retained_samples, 0);
         self.decoded_frames -= frames;
         self.commit_consumed_frames(frames);
     }
@@ -152,34 +135,17 @@ impl StreamingVoiceSource {
         self.input_ended && self.decoded_frames == 0
     }
 
-    pub fn record_resample_underrun(
-        &mut self,
-        missing_output_frames: usize,
-        src_rate: f64,
-        dst_rate: u32,
-    ) {
-        if !self.is_primed()
-            || self.input_ended
-            || missing_output_frames == 0
-            || src_rate <= 0.0
-            || dst_rate == 0
-        {
+    pub fn record_resample_underrun(&mut self, missing_output_frames: usize, src_rate: f64, dst_rate: u32) {
+        if !self.is_primed() || self.input_ended || missing_output_frames == 0 || src_rate <= 0.0 || dst_rate == 0 {
             return;
         }
-        let missing_source_frames =
-            self.underrun_phase + missing_output_frames as f64 * src_rate / dst_rate as f64;
+        let missing_source_frames = self.underrun_phase + missing_output_frames as f64 * src_rate / dst_rate as f64;
         let whole_frames = missing_source_frames.floor() as u64;
         self.underrun_phase = missing_source_frames - whole_frames as f64;
-        self.ring
-            .underrun_frames
-            .fetch_add(whole_frames, Ordering::Relaxed);
+        self.ring.underrun_frames.fetch_add(whole_frames, Ordering::Relaxed);
     }
     #[cfg(any(test, feature = "test-support"))]
-    pub fn read_interleaved(
-        &mut self,
-        output: &mut [f32],
-        requested_frames: usize,
-    ) -> StreamingRead {
+    pub fn read_interleaved(&mut self, output: &mut [f32], requested_frames: usize) -> StreamingRead {
         self.read_interleaved_inner(output, requested_frames, false, true, || {})
     }
 
@@ -274,9 +240,7 @@ impl StreamingVoiceSource {
 
         let mut after_first_frame = Some(after_first_frame);
         for frame in 0..available_frames {
-            let ring_start = self
-                .buffer
-                .slot_start(self.read_position.wrapping_add(frame as u64));
+            let ring_start = self.buffer.slot_start(self.read_position.wrapping_add(frame as u64));
             let output_start = frame * channels;
             for channel in 0..channels {
                 // The Acquire load published this frame and the active control
@@ -290,9 +254,7 @@ impl StreamingVoiceSource {
         }
 
         let new_read_position = self.read_position.wrapping_add(available_frames as u64);
-        self.ring
-            .read_position
-            .store(new_read_position, Ordering::Release);
+        self.ring.read_position.store(new_read_position, Ordering::Release);
         let ended = self.ring.ended_generation.load(Ordering::Acquire) == generation
             && new_read_position == self.ring.write_position.load(Ordering::Acquire);
         if commit_on_read {
@@ -315,9 +277,7 @@ impl StreamingVoiceSource {
                 .fetch_add(missing_frames as u64, Ordering::Relaxed);
         }
         if ended {
-            self.ring
-                .consumer_ended_generation
-                .store(generation, Ordering::Release);
+            self.ring.consumer_ended_generation.store(generation, Ordering::Release);
         }
 
         StreamingRead {
@@ -350,9 +310,7 @@ impl StreamingVoiceSource {
             return;
         }
         let active_read = ActiveRead::new(&self.ring.control);
-        self.ring
-            .consumed_frames
-            .fetch_add(frames as u64, Ordering::Relaxed);
+        self.ring.consumed_frames.fetch_add(frames as u64, Ordering::Relaxed);
         let _ = active_read.finish();
     }
 }

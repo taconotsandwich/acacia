@@ -78,9 +78,7 @@ fn declared_scripts_can_read_the_immutable_graphics_snapshot_only() {
 fn declared_scripts_can_read_the_screen_size_by_its_bare_type_name() {
     let resources = super::wiring::build_resource_access_registry();
     assert_eq!(
-        resources
-            .resolve("ScreenSize")
-            .map(|accessor| accessor.type_id()),
+        resources.resolve("ScreenSize").map(|accessor| accessor.type_id()),
         Some(TypeId::of::<acacia_render::ScreenSize>())
     );
 }
@@ -129,11 +127,7 @@ fn native_scripts_boot_attach_update_and_tear_down() {
     // Boot attach claims the authored name and constructs the instance; no update
     // has run yet.
     run_native_boot_attach(&mut app).expect("boot attach should succeed");
-    assert_eq!(
-        fixtures::update_count(),
-        0,
-        "attach alone must not run Update"
-    );
+    assert_eq!(fixtures::update_count(), 0, "attach alone must not run Update");
 
     // Each frame the installed Update node ticks the attached `Ticker`. The
     // first frame initializes the schedule (`run_once`); later frames just update.
@@ -190,9 +184,7 @@ fn a_rust_only_script_host_drives_the_script_clock() {
     let _ticker = author(&mut app, TICKER, &[]);
     run_native_boot_attach(&mut app).expect("boot attach should succeed");
 
-    app.world
-        .resource_mut::<Time>()
-        .advance_before_schedule(FIRST);
+    app.world.resource_mut::<Time>().advance_before_schedule(FIRST);
     app.run_once();
 
     let time = app.world.resource::<TimeResource>();
@@ -221,17 +213,12 @@ fn a_rust_only_script_host_drives_the_script_clock() {
     );
     drop(time);
 
-    app.world
-        .resource_mut::<Time>()
-        .advance_before_schedule(SECOND);
+    app.world.resource_mut::<Time>().advance_before_schedule(SECOND);
     app.update();
 
     let time = app.world.resource::<TimeResource>();
     assert_eq!(time.delta_time, SECOND.as_secs_f32());
-    assert!(
-        time.elapsed > FIRST.as_secs_f64(),
-        "elapsed must advance across frames"
-    );
+    assert!(time.elapsed > FIRST.as_secs_f64(), "elapsed must advance across frames");
     assert_eq!(time.frame_count, 2);
 }
 

@@ -36,12 +36,7 @@ impl UiRectInstance {
 
     /// A rounded solid fill with per-corner radii
     /// (`[top_left, top_right, bottom_right, bottom_left]`).
-    pub fn fill(
-        position: [f32; 2],
-        size: [f32; 2],
-        color: [f32; 4],
-        corner_radii: [f32; 4],
-    ) -> Self {
+    pub fn fill(position: [f32; 2], size: [f32; 2], color: [f32; 4], corner_radii: [f32; 4]) -> Self {
         Self {
             position,
             size,
@@ -440,12 +435,7 @@ impl UiCompositeUniform {
             uv: content_uv(content, surface),
             mask_uv: [0.0, 0.0, 1.0, 1.0],
             color: effect.color,
-            params: [
-                effect.alpha,
-                effect.mask_mode(),
-                effect.blend.shader_code(),
-                0.0,
-            ],
+            params: [effect.alpha, effect.mask_mode(), effect.blend.shader_code(), 0.0],
             blur: [0.0; 4],
         }
     }
@@ -454,12 +444,7 @@ impl UiCompositeUniform {
     ///
     /// Nothing but `uv` and `blur` is read by it: the pass covers its whole
     /// attachment, so it needs no projection and no destination.
-    pub fn blur(
-        content: (u32, u32),
-        surface: (u32, u32),
-        axis: UiBlurAxis,
-        deviation: f32,
-    ) -> Self {
+    pub fn blur(content: (u32, u32), surface: (u32, u32), axis: UiBlurAxis, deviation: f32) -> Self {
         let reach = (BLUR_REACH * deviation).ceil().max(1.0);
         let spacing = (reach / MAX_BLUR_TAPS).ceil().max(1.0);
         let taps = (reach / spacing).ceil().max(1.0);
@@ -487,12 +472,7 @@ impl UiCompositeUniform {
     /// The pass that lays a blurred coverage, moved by `offset` surface pixels
     /// and painted in straight linear `color`, beneath what was drawn before
     /// the blur.
-    pub fn shadow(
-        content: (u32, u32),
-        surface: (u32, u32),
-        offset: [f32; 2],
-        color: [f32; 4],
-    ) -> Self {
+    pub fn shadow(content: (u32, u32), surface: (u32, u32), offset: [f32; 2], color: [f32; 4]) -> Self {
         let mut tint = crate::layer::COLOR_IDENTITY;
         tint[0] = color;
         Self {

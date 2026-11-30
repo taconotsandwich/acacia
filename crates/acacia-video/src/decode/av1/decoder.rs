@@ -16,9 +16,9 @@ use crate::decode::budget::DecodeThreads;
 use crate::decode::container::obu::next_obu;
 use crate::decode::limits;
 use crate::decode::{
-    ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor,
-    FramePayload, FrameTimeline, InterruptFlag, Packet, SeekLanding, TransferFunction,
-    VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
+    ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor, FramePayload,
+    FrameTimeline, InterruptFlag, Packet, SeekLanding, TransferFunction, VideoAudioMetadata, VideoDecoder, VideoError,
+    VideoFrame, Yuv420Planes,
 };
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::VideoSource;
@@ -60,10 +60,7 @@ pub(crate) struct Av1Decoder {
 }
 
 impl Av1Decoder {
-    pub(crate) fn open(
-        source: Arc<dyn VideoSource>,
-        threads: DecodeThreads,
-    ) -> Result<Self, VideoError> {
+    pub(crate) fn open(source: Arc<dyn VideoSource>, threads: DecodeThreads) -> Result<Self, VideoError> {
         let interrupt = Arc::new(InterruptFlag::default());
         let mut demuxer = Demuxer::open(Arc::clone(&source), Arc::clone(&interrupt))?;
         let track = demuxer.video().clone();
@@ -93,9 +90,7 @@ impl Av1Decoder {
             .and_then(|packet| packet.duration)
             .filter(|duration| duration.is_finite() && *duration > 0.0);
         let origin = first.and_then(|packet| packet.pts).unwrap_or(0.0);
-        let frame_rate = frame_duration.map_or(FrameTimeline::FALLBACK_FRAME_RATE, |duration| {
-            (1.0 / duration) as f32
-        });
+        let frame_rate = frame_duration.map_or(FrameTimeline::FALLBACK_FRAME_RATE, |duration| (1.0 / duration) as f32);
         let timeline = FrameTimeline::new(frame_rate, origin);
         let duration = timeline.track_duration(demuxer.duration().unwrap_or(0.0));
         limits::validate_timing(track.width, track.height, frame_rate, duration)?;
@@ -105,12 +100,8 @@ impl Av1Decoder {
         // video elements would run four times the machine's worth of decode
         // threads. Measured on a 27-processor host: one open decoder took the
         // process from 2 threads to 29.
-        let decoder = NativeDecoder::open(
-            threads.get(),
-            limits::MAX_PIXELS_PER_FRAME,
-            APPLY_FILM_GRAIN,
-        )
-        .map_err(|error| decode_error("open AV1 decoder", error))?;
+        let decoder = NativeDecoder::open(threads.get(), limits::MAX_PIXELS_PER_FRAME, APPLY_FILM_GRAIN)
+            .map_err(|error| decode_error("open AV1 decoder", error))?;
 
         let audio_metadata = demuxer.audio().map(|track| track.metadata.clone());
 
@@ -162,16 +153,13 @@ impl Av1Decoder {
         // picture. Complete OBUs preserve decoder state across calls while
         // giving shutdown a boundary between those frames.
         let remaining = &packet.data[self.packet_offset..];
-        let (_, rest) = next_obu(remaining)
-            .ok_or_else(|| VideoError::Decode("invalid AV1 OBU boundary".into()))?;
+        let (_, rest) = next_obu(remaining).ok_or_else(|| VideoError::Decode("invalid AV1 OBU boundary".into()))?;
         let end = self.packet_offset + remaining.len() - rest.len();
         // Both travel with the packet rather than being re-derived on the way
         // out: rav1d reorders, so by the time a picture emerges the packet it
         // came from is several packets back and a variable-frame-rate clip's
         // durations would be attached to the wrong frames.
-        let timestamp = packet
-            .pts
-            .map(|pts| (pts * TIMESTAMP_TICKS_PER_SECOND).round() as i64);
+        let timestamp = packet.pts.map(|pts| (pts * TIMESTAMP_TICKS_PER_SECOND).round() as i64);
         let duration = packet
             .duration
             .map(|duration| (duration * TIMESTAMP_TICKS_PER_SECOND).round() as i64);
@@ -236,13 +224,7 @@ impl Av1Decoder {
             picture.plane(1, height.div_ceil(2) as usize),
             picture.plane(2, height.div_ceil(2) as usize),
         );
-        let planes = Yuv420Planes::copy_from(
-            y,
-            u,
-            v,
-            picture.0.stride[0] as usize,
-            picture.0.stride[1] as usize,
-        )?;
+        let planes = Yuv420Planes::copy_from(y, u, v, picture.0.stride[0] as usize, picture.0.stride[1] as usize)?;
         let header = picture.header();
 
         Ok(Some(VideoFrame {
@@ -387,10 +369,7 @@ const APPLY_FILM_GRAIN: bool = true;
 const TIMESTAMP_TICKS_PER_SECOND: f64 = 1e6;
 
 fn decode_error(what: &str, error: i32) -> VideoError {
-    VideoError::Decode(format!(
-        "{what}: {}",
-        std::io::Error::from_raw_os_error(-error)
-    ))
+    VideoError::Decode(format!("{what}: {}", std::io::Error::from_raw_os_error(-error)))
 }
 
 /// Guess from dimensions only when metadata is unspecified. An explicit
@@ -457,16 +436,14 @@ pub(super) fn transfer_function(
     transfer: headers::Dav1dTransferCharacteristics,
 ) -> Result<TransferFunction, VideoError> {
     match transfer {
-        headers::DAV1D_TRC_SMPTE2084 | headers::DAV1D_TRC_HLG => {
-            Err(VideoError::Unsupported(format!(
-                "high dynamic range video is not supported: this source signals the {} transfer \
+        headers::DAV1D_TRC_SMPTE2084 | headers::DAV1D_TRC_HLG => Err(VideoError::Unsupported(format!(
+            "high dynamic range video is not supported: this source signals the {} transfer \
              function, which carries absolute luminance an SDR surface cannot show",
-                match transfer {
-                    headers::DAV1D_TRC_SMPTE2084 => "SMPTE ST 2084 (PQ)",
-                    _ => "ARIB STD-B67 (HLG)",
-                }
-            )))
-        }
+            match transfer {
+                headers::DAV1D_TRC_SMPTE2084 => "SMPTE ST 2084 (PQ)",
+                _ => "ARIB STD-B67 (HLG)",
+            }
+        ))),
         headers::DAV1D_TRC_BT470M => Ok(TransferFunction::Gamma22),
         headers::DAV1D_TRC_BT470BG => Ok(TransferFunction::Gamma28),
         headers::DAV1D_TRC_LINEAR => Ok(TransferFunction::Linear),

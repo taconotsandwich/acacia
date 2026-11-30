@@ -22,9 +22,7 @@ use glam::Vec3;
 use uuid::Uuid;
 
 mod clouds;
-pub use clouds::{
-    FfiVolumetricClouds, acacia_environment_clouds_get, acacia_environment_clouds_set,
-};
+pub use clouds::{FfiVolumetricClouds, acacia_environment_clouds_get, acacia_environment_clouds_set};
 
 mod component_probe;
 
@@ -35,10 +33,9 @@ mod medium;
 pub use medium::{
     FfiAtmosphereMedium, FfiMediumSample, acacia_environment_atmosphere_medium,
     acacia_environment_medium_distance_to_ground, acacia_environment_medium_distance_to_top,
-    acacia_environment_medium_earth, acacia_environment_medium_mie_density,
-    acacia_environment_medium_optical_depth, acacia_environment_medium_ozone_density,
-    acacia_environment_medium_ray_hits_ground, acacia_environment_medium_rayleigh_density,
-    acacia_environment_medium_sample, acacia_environment_medium_thickness,
+    acacia_environment_medium_earth, acacia_environment_medium_mie_density, acacia_environment_medium_optical_depth,
+    acacia_environment_medium_ozone_density, acacia_environment_medium_ray_hits_ground,
+    acacia_environment_medium_rayleigh_density, acacia_environment_medium_sample, acacia_environment_medium_thickness,
     acacia_environment_medium_transmittance, acacia_environment_medium_transmittance_to_top,
     acacia_environment_mie_phase, acacia_environment_rayleigh_phase,
 };
@@ -70,11 +67,7 @@ pub struct FfiAtmosphere {
 }
 
 pub(crate) fn ffi_vec3(v: Vec3) -> FfiVec3 {
-    FfiVec3 {
-        x: v.x,
-        y: v.y,
-        z: v.z,
-    }
+    FfiVec3 { x: v.x, y: v.y, z: v.z }
 }
 
 pub(crate) fn vec3(v: FfiVec3) -> Vec3 {
@@ -165,10 +158,7 @@ impl From<FfiSkyCubemap> for SkyCubemap {
 }
 
 /// The component `data` describes, once `validate` accepts it.
-fn checked<F, C: From<F>, E: Display>(
-    data: F,
-    validate: impl FnOnce(&C) -> Result<(), E>,
-) -> Result<C, E> {
+fn checked<F, C: From<F>, E: Display>(data: F, validate: impl FnOnce(&C) -> Result<(), E>) -> Result<C, E> {
     let component = C::from(data);
     validate(&component).map(|()| component)
 }
@@ -176,10 +166,7 @@ fn checked<F, C: From<F>, E: Display>(
 /// Read the entity's [`Atmosphere`] into `out_data`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_environment_atmosphere_get(
-    entity: FfiEntity,
-    out_data: Out<'_, FfiAtmosphere>,
-) -> StatusCode {
+pub extern "C" fn acacia_environment_atmosphere_get(entity: FfiEntity, out_data: Out<'_, FfiAtmosphere>) -> StatusCode {
     get_component(entity, out_data)
 }
 
@@ -187,10 +174,7 @@ pub extern "C" fn acacia_environment_atmosphere_get(
 /// way a scene load does.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_environment_atmosphere_set(
-    entity: FfiEntity,
-    data: In<'_, FfiAtmosphere>,
-) -> StatusCode {
+pub extern "C" fn acacia_environment_atmosphere_set(entity: FfiEntity, data: In<'_, FfiAtmosphere>) -> StatusCode {
     set_component(entity, data, |data| checked(data, Atmosphere::validate))
 }
 
@@ -208,10 +192,7 @@ pub extern "C" fn acacia_environment_sky_cubemap_get(
 /// way a scene load does.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_environment_sky_cubemap_set(
-    entity: FfiEntity,
-    data: In<'_, FfiSkyCubemap>,
-) -> StatusCode {
+pub extern "C" fn acacia_environment_sky_cubemap_set(entity: FfiEntity, data: In<'_, FfiSkyCubemap>) -> StatusCode {
     set_component(entity, data, |data| checked(data, SkyCubemap::validate))
 }
 
@@ -246,9 +227,7 @@ acacia_scripting_core::domain_ffi_exports! {
 
 pub fn register() {
     struct Package;
-    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(
-        component_probe::exists,
-    );
+    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
 }
 
 #[cfg(test)]

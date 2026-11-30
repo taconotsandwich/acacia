@@ -40,12 +40,7 @@ fn check_volume(gpu: &GpuDevice, role: &str) {
         );
         scene.world_mut().remove_resource::<EnvironmentLighting>();
         let removed = scene.render();
-        assert!(
-            removed
-                .pixel(removed.width / 2, removed.height / 2)
-                .max_element()
-                < 0.0001
-        );
+        assert!(removed.pixel(removed.width / 2, removed.height / 2).max_element() < 0.0001);
         println!("li33 {role} {config}: sky-positive and removal-black reached");
 
         let volume = ProbeVolume {
@@ -90,9 +85,7 @@ fn check_volume(gpu: &GpuDevice, role: &str) {
                 instance_root: entity,
             },
         );
-        println!(
-            "li33 {role} {config}: canonical typed probe-volume asset loaded, path-by-id={source_by_id}"
-        );
+        println!("li33 {role} {config}: canonical typed probe-volume asset loaded, path-by-id={source_by_id}");
         let lit = scene.render();
         // The wall faces +Z: L0 + L1z is already irradiance divided by pi.
         let expected = Vec3::new(0.4, 0.6, 2.0) * 0.96 * lit.pre_exposure;
@@ -105,10 +98,7 @@ fn check_volume(gpu: &GpuDevice, role: &str) {
         scene.despawn(entity);
         let removed = scene.render();
         assert!(
-            removed
-                .pixel(removed.width / 2, removed.height / 2)
-                .max_element()
-                < 0.0001,
+            removed.pixel(removed.width / 2, removed.height / 2).max_element() < 0.0001,
             "{role} {config}: removing the volume must remove its baked diffuse"
         );
         println!("li33 {role} {config}: volume removal-black reached");

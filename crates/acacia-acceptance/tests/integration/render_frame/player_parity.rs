@@ -13,12 +13,9 @@ use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_gpu::{GpuDevice, TextureStore, read_texture_rgba8};
 use acacia_gpu_test_support::gpu_or_skip;
 use acacia_loader::{
-    GraphicsManifest, GraphicsPreference, RuntimeManifest,
-    SoftwareAdapterPolicy as ManifestAdapterPolicy,
+    GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy as ManifestAdapterPolicy,
 };
-use acacia_node::{
-    NodeComponentRegistry, NodeFile, canonicalize_node_components, load_node_file_into_world,
-};
+use acacia_node::{NodeComponentRegistry, NodeFile, canonicalize_node_components, load_node_file_into_world};
 use acacia_paths::AcaciaPaths;
 use acacia_render::ScreenSize;
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
@@ -120,10 +117,7 @@ fn render_frame_shows_the_frame_the_built_player_renders() {
         .render_frame(&world, &project, WIDTH, HEIGHT, &output)
         .unwrap_or_else(|error| panic!("render the frame: {error}"));
     assert_eq!((frame.width, frame.height), (WIDTH, HEIGHT));
-    let written = image::open(&output)
-        .expect("open the frame")
-        .to_rgba8()
-        .into_raw();
+    let written = image::open(&output).expect("open the frame").to_rgba8().into_raw();
 
     assert_same_frame("the frame RenderFrame wrote", &written, &rendered);
 }
@@ -133,12 +127,7 @@ fn render_frame_shows_the_frame_the_built_player_renders() {
 pub(super) fn stage_project(root: &Path) -> (PathBuf, Vec<ImportedAsset>) {
     stage_project_with(
         root,
-        &[
-            "acacia-rendering",
-            "acacia-rendering2d",
-            "acacia-ui",
-            "acacia-window",
-        ],
+        &["acacia-rendering", "acacia-rendering2d", "acacia-ui", "acacia-window"],
         fixture_assets(),
     )
 }
@@ -151,11 +140,7 @@ pub(super) fn stage_project_with(
 ) -> (PathBuf, Vec<ImportedAsset>) {
     let project = root.join("project");
     std::fs::create_dir_all(&project).expect("create project");
-    std::fs::write(
-        project.join("acacia.toml"),
-        project_manifest("player-parity", packages),
-    )
-    .expect("write manifest");
+    std::fs::write(project.join("acacia.toml"), project_manifest("player-parity", packages)).expect("write manifest");
     publish(&project, &assets);
     (project, assets)
 }
@@ -319,8 +304,7 @@ fn fixture_assets() -> Vec<ImportedAsset> {
 /// them in.
 fn publish(project: &Path, assets: &[ImportedAsset]) {
     let target = acacia_asset::ImportTarget::editor();
-    let mut write =
-        acacia_asset::ProjectImportStore::begin_write(project).expect("begin project import write");
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project).expect("begin project import write");
     let registry = assets
         .iter()
         .map(|asset| {
@@ -342,8 +326,7 @@ fn publish(project: &Path, assets: &[ImportedAsset]) {
         registry
     };
     *write.registry_mut() =
-        acacia_asset::AssetRegistry::from_toml(&format!("schema = 1\n\n{registry}"))
-            .expect("parse registry");
+        acacia_asset::AssetRegistry::from_toml(&format!("schema = 1\n\n{registry}")).expect("parse registry");
     let savepoint = write.begin_savepoint().expect("begin savepoint");
     let staged = assets
         .iter()
@@ -394,9 +377,7 @@ fn publish(project: &Path, assets: &[ImportedAsset]) {
             })
             .expect("record import");
     }
-    write
-        .publish_savepoint(prepared)
-        .expect("publish import outputs");
+    write.publish_savepoint(prepared).expect("publish import outputs");
     write.commit().expect("commit project import generation");
 }
 
@@ -413,9 +394,8 @@ fn pack(data: &Path, assets: &[ImportedAsset]) {
         .iter()
         .map(|asset| (asset.id, asset.bytes.as_slice()))
         .collect::<Vec<_>>();
-    let group =
-        acacia_asset::encode_asset_group_v1(acacia_asset::AssetGroupCompressionV1::None, &payloads)
-            .expect("encode content group");
+    let group = acacia_asset::encode_asset_group_v1(acacia_asset::AssetGroupCompressionV1::None, &payloads)
+        .expect("encode content group");
     let entries = assets
         .iter()
         .zip(group.records())
@@ -456,8 +436,8 @@ fn present_in_play_child(world: &NodeFile, project: &Path, temp: &Path) -> Vec<u
         FrameStorage::Memory,
     )
     .expect("create ring");
-    let mut backend = RuntimePlayBackend::new(&["acacia-rendering2d"])
-        .with_user_paths(AcaciaPaths::from_root(temp.join("user")));
+    let mut backend =
+        RuntimePlayBackend::new(&["acacia-rendering2d"]).with_user_paths(AcaciaPaths::from_root(temp.join("user")));
     backend
         .set_present(PresentTarget {
             ring_path,
@@ -496,11 +476,7 @@ pub(super) fn render_in_built_player(
 
 /// Tick until a frame `shows` the world and the next frame is the same,
 /// which it is once everything the world names has loaded.
-pub(super) fn settle(
-    side: &str,
-    shows: fn(&[u8]) -> bool,
-    mut next_frame: impl FnMut(Instant) -> Vec<u8>,
-) -> Vec<u8> {
+pub(super) fn settle(side: &str, shows: fn(&[u8]) -> bool, mut next_frame: impl FnMut(Instant) -> Vec<u8>) -> Vec<u8> {
     let deadline = Instant::now() + SETTLE_TIMEOUT;
     let mut previous = next_frame(deadline);
     loop {

@@ -39,8 +39,7 @@ pub(super) struct BenchOptions {
 impl BenchOptions {
     pub(super) fn parse(action: &str, args: Vec<String>) -> Result<Self, String> {
         let clap_args = acacia_dev_support::prepare_clap_args(&args, BENCH_VALUE_OPTIONS);
-        let parsed =
-            acacia_dev_support::parse_clap::<BenchArgs>(&format!("bench {action}"), &clap_args)?;
+        let parsed = acacia_dev_support::parse_clap::<BenchArgs>(&format!("bench {action}"), &clap_args)?;
         if !parsed.help {
             if action != "run" && (parsed.repeat.is_some() || parsed.quiet) {
                 return Err(format!("bench {action} does not use run options"));
@@ -85,10 +84,7 @@ fn parse_repeat(value: &str) -> Result<usize, String> {
 }
 
 fn parse_baseline_name(value: &str) -> Result<String, String> {
-    let starts_with_alphanumeric = value
-        .as_bytes()
-        .first()
-        .is_some_and(u8::is_ascii_alphanumeric);
+    let starts_with_alphanumeric = value.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric);
     if !starts_with_alphanumeric
         || value.contains("..")
         || !value

@@ -64,20 +64,12 @@ pub fn check(wgsl: &str, layouts: &[Layout]) -> String {
         .validate(&compiled)
         .unwrap();
     check_module(&compiled, layouts);
-    let (mut msl, _) =
-        naga::back::msl::write_string(&module, &info, &Default::default(), &Default::default())
-            .unwrap();
+    let (mut msl, _) = naga::back::msl::write_string(&module, &info, &Default::default(), &Default::default()).unwrap();
     for layout in layouts {
         // Naga sanitizes member identifiers (including names ending in digits).
         // Match its emitted members in order, excluding inserted byte gaps.
         let declaration = shader_struct(&msl, layout.name);
-        let body = declaration
-            .split_once('{')
-            .unwrap()
-            .1
-            .split_once('}')
-            .unwrap()
-            .0;
+        let body = declaration.split_once('{').unwrap().1.split_once('}').unwrap().0;
         let members: Vec<_> = body
             .split(';')
             .map(str::trim)
@@ -112,9 +104,5 @@ pub fn compile_msl(source: &str, label: &str) {
         .output()
         .expect("Metal compiler must be installed for this explicit test");
     std::fs::remove_dir_all(dir).unwrap();
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }

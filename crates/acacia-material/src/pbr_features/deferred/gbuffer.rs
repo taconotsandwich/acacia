@@ -1,6 +1,5 @@
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FilterMode,
-    SamplerDescriptor,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FilterMode, SamplerDescriptor,
 };
 use acacia_render::RenderResources;
 

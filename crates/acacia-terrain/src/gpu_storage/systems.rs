@@ -29,21 +29,11 @@ pub fn allocate_terrain_gpu_storage_system(world: &mut World) {
     // the components. Splitting avoids the
     // "cannot borrow World as mutable while GpuDevice is borrowed"
     // conflict.
-    let mut pending: Vec<(
-        acacia_core::Entity,
-        TerrainGpuTextures,
-        TerrainGpuAllocation,
-    )> = Vec::new();
+    let mut pending: Vec<(acacia_core::Entity, TerrainGpuTextures, TerrainGpuAllocation)> = Vec::new();
     {
-        let gpu = world
-            .get_resource::<GpuDevice>()
-            .expect("checked above")
-            .clone();
+        let gpu = world.get_resource::<GpuDevice>().expect("checked above").clone();
         for entity in &terrain_entities {
-            let Some(terrain) = world
-                .get_component::<Terrain3D>(*entity)
-                .map(|terrain| terrain.clone())
-            else {
+            let Some(terrain) = world.get_component::<Terrain3D>(*entity).map(|terrain| terrain.clone()) else {
                 continue;
             };
             let Some(data) = terrain.terrain_data.get() else {
@@ -100,14 +90,12 @@ pub fn allocate_terrain_gpu_storage_system(world: &mut World) {
 /// G-buffer pass: no rendering path but the deferred one draws terrain yet.
 fn warn_if_terrain_is_not_drawn(world: &World) {
     let id = TerrainGBufferFeature.id();
-    let drawn = world
-        .get_resource::<RenderPipeline>()
-        .is_none_or(|pipeline| {
-            pipeline
-                .feature_info()
-                .iter()
-                .any(|feature| feature.id == id && feature.enabled)
-        });
+    let drawn = world.get_resource::<RenderPipeline>().is_none_or(|pipeline| {
+        pipeline
+            .feature_info()
+            .iter()
+            .any(|feature| feature.id == id && feature.enabled)
+    });
     if !drawn {
         tracing::warn!(
             "the scene has terrain, which only the deferred rendering path draws so far; the \
@@ -159,16 +147,10 @@ fn collect_terrains(world: &World) -> Vec<acacia_core::Entity> {
     out
 }
 
-fn tile_capacity_for(
-    terrain: &Terrain3D,
-    _data: &crate::data::TerrainData,
-    gpu: &GpuDevice,
-) -> u32 {
+fn tile_capacity_for(terrain: &Terrain3D, _data: &crate::data::TerrainData, gpu: &GpuDevice) -> u32 {
     let max_layers = gpu.limits().max_texture_array_layers;
     let grid_tiles = terrain.grid_size.x.saturating_mul(terrain.grid_size.y);
     // Start with the whole grid (the simplest "every tile resident"
     // policy) and clamp by the GPU limit + the spec's minimum.
-    grid_tiles
-        .max(MIN_TILE_CAPACITY)
-        .min(max_layers.max(MIN_TILE_CAPACITY))
+    grid_tiles.max(MIN_TILE_CAPACITY).min(max_layers.max(MIN_TILE_CAPACITY))
 }

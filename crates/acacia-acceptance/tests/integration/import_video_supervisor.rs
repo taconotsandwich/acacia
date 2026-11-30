@@ -4,14 +4,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput, ImportProgressSink,
-    ImportTarget, Importer, ImporterActionIdentity, ImporterImplementation, ImporterSettings,
-    hash_file,
+    AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput, ImportProgressSink, ImportTarget,
+    Importer, ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
 };
 use acacia_core::AssetId;
 use acacia_import::{
-    ImportBatchCancellation, ImportFailure, ImportFailureContext, ImportFailureKind,
-    ImportFailurePhase, WorkerPoolConfig, start_importer_registry_fixture_with_config,
+    ImportBatchCancellation, ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase,
+    WorkerPoolConfig, start_importer_registry_fixture_with_config,
 };
 use acacia_import_protocol::WorkerInitialization;
 use acacia_video_import::video_import_settings::video_import_settings_schema;
@@ -77,12 +76,7 @@ fn blocked_stages(cancel: bool) {
         std::fs::write(source.with_extension("block-stage"), stage).unwrap();
         let entered = source.with_extension("entered");
         let _ = std::fs::remove_file(&entered);
-        let request = request(
-            project.path(),
-            &source,
-            transcode,
-            if cancel { 0.0 } else { 2.0 },
-        );
+        let request = request(project.path(), &source, transcode, if cancel { 0.0 } else { 2.0 });
         let output = PathBuf::from(request.output_path(request.asset_id()));
         std::fs::create_dir_all(output.parent().unwrap()).unwrap();
         std::fs::write(&output, b"previous successful artifact").unwrap();
@@ -118,17 +112,11 @@ fn blocked_stages(cancel: bool) {
             },
             &request,
         );
-        assert!(
-            requested.elapsed() < Duration::from_secs(5),
-            "{stage}: {failure}"
-        );
+        assert!(requested.elapsed() < Duration::from_secs(5), "{stage}: {failure}");
         wait_for_process_exit(pid);
         assert!(!pending.exists(), "{stage}: partial artifact survived");
         assert!(!media.exists(), "{stage}: partial media survived");
-        assert_eq!(
-            std::fs::read(&output).unwrap(),
-            b"previous successful artifact"
-        );
+        assert_eq!(std::fs::read(&output).unwrap(), b"previous successful artifact");
         std::fs::remove_file(source.with_extension("block-stage")).unwrap();
     }
     let source = project.path().join("clip.webm");
@@ -138,19 +126,10 @@ fn blocked_stages(cancel: bool) {
         .expect("replacement worker imports normally");
     assert_eq!(result.outputs.len(), 1);
     assert_eq!(result.outputs[0].type_name, "acacia.video.videoclip");
-    assert!(
-        std::fs::metadata(&result.outputs[0].output_path)
-            .unwrap()
-            .len()
-            > 0
-    );
+    assert!(std::fs::metadata(&result.outputs[0].output_path).unwrap().len() > 0);
 }
 
-fn pool_config(
-    max_workers: usize,
-    acquire_timeout: Duration,
-    request_timeout: Duration,
-) -> WorkerPoolConfig {
+fn pool_config(max_workers: usize, acquire_timeout: Duration, request_timeout: Duration) -> WorkerPoolConfig {
     WorkerPoolConfig::new(
         NonZeroUsize::new(max_workers).unwrap(),
         Duration::from_secs(5),
@@ -165,9 +144,7 @@ fn request(project: &Path, source: &Path, transcode: bool, seconds: f64) -> Impo
     let mut settings = video_import_settings_schema().defaults().values().clone();
     settings.insert(
         "mode".into(),
-        acacia_asset::ImporterSettingValue::String(
-            if transcode { "transcode" } else { "preserve" }.into(),
-        ),
+        acacia_asset::ImporterSettingValue::String(if transcode { "transcode" } else { "preserve" }.into()),
     );
     settings.insert(
         "max_import_seconds".into(),
@@ -225,19 +202,12 @@ fn wait_for_pid(path: &Path) -> u32 {
     std::fs::read_to_string(path).unwrap().parse().unwrap()
 }
 
-fn assert_execution_failure(
-    failure: &ImportFailure,
-    kind: ImportFailureKind,
-    request: &ImportExecuteRequest,
-) {
+fn assert_execution_failure(failure: &ImportFailure, kind: ImportFailureKind, request: &ImportExecuteRequest) {
     assert_eq!(failure.phase(), ImportFailurePhase::Execution);
     assert_eq!(failure.kind(), kind);
     assert_eq!(failure.target(), request.target());
     match failure.context() {
-        ImportFailureContext::Action {
-            source_path,
-            action,
-        } => {
+        ImportFailureContext::Action { source_path, action } => {
             assert_eq!(source_path, request.source_path());
             assert_eq!(action.as_ref(), request.identity());
         }

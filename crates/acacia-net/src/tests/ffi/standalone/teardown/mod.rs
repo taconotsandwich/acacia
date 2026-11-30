@@ -4,20 +4,15 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_scripting_core::error_buffer::peek_last_error;
-use acacia_scripting_core::ffi::world_ptr::{
-    current_world_address, enter_world, with_world, with_world_mut,
-};
+use acacia_scripting_core::ffi::world_ptr::{current_world_address, enter_world, with_world, with_world_mut};
 
 use super::super::super::net_status;
 use super::super::super::support::status_ok;
-use super::super::super::tests::{
-    STANDALONE_TEST_GATE, call_standalone_create, call_standalone_destroy,
-};
+use super::super::super::tests::{STANDALONE_TEST_GATE, call_standalone_create, call_standalone_destroy};
 use super::super::{
-    ACTIVE_STANDALONE_SESSION_COUNT, ActiveStandaloneSessionLease,
-    STANDALONE_SESSION_INVARIANT_BROKEN, STANDALONE_SESSIONS, StandaloneSession,
-    begin_managed_play_session, next_standalone_session_id, restore_standalone_session,
-    shutdown_and_drop_standalone_session,
+    ACTIVE_STANDALONE_SESSION_COUNT, ActiveStandaloneSessionLease, STANDALONE_SESSION_INVARIANT_BROKEN,
+    STANDALONE_SESSIONS, StandaloneSession, begin_managed_play_session, next_standalone_session_id,
+    restore_standalone_session, shutdown_and_drop_standalone_session,
 };
 use super::stop_and_destroy_all_standalone_sessions;
 
@@ -117,10 +112,7 @@ fn destroy_all_retains_borrowed_session_until_retry() {
     let retained_handle = register_test_session(retained_app);
 
     let failure = with_world_mut(|world| {
-        assert_eq!(
-            world as *mut acacia_ecs::World as usize,
-            retained_world_address
-        );
+        assert_eq!(world as *mut acacia_ecs::World as usize, retained_world_address);
         let failure = stop_and_destroy_all_standalone_sessions(Duration::from_secs(1));
         assert_eq!(current_world_address(), Some(retained_world_address));
         failure
@@ -129,18 +121,11 @@ fn destroy_all_retains_borrowed_session_until_retry() {
     .expect_err("the borrowed session must request a teardown retry");
 
     assert!(failure.contains(&retained_handle.to_string()), "{failure}");
-    assert!(
-        failure.contains("retry after the active call returns"),
-        "{failure}"
-    );
+    assert!(failure.contains("retry after the active call returns"), "{failure}");
     assert_eq!(retained_shutdowns.load(Ordering::SeqCst), 0);
     STANDALONE_SESSIONS.with(|sessions| {
         let sessions = sessions.borrow();
-        assert!(
-            sessions
-                .as_ref()
-                .is_some_and(|(handle, _)| *handle == retained_handle)
-        );
+        assert!(sessions.as_ref().is_some_and(|(handle, _)| *handle == retained_handle));
     });
     assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 1);
     assert_eq!(current_world_address(), Some(retained_world_address));
@@ -267,12 +252,9 @@ fn bulk_teardown_consumes_local_session_and_reports_foreign_owner() {
     register_test_session(counted_app(&shutdown_calls, "local-owner"));
     assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 2);
 
-    let failure = stop_and_destroy_all_standalone_sessions(Duration::from_secs(1))
-        .expect_err("foreign session must be reported");
-    assert!(
-        failure.contains("1 standalone network session"),
-        "{failure}"
-    );
+    let failure =
+        stop_and_destroy_all_standalone_sessions(Duration::from_secs(1)).expect_err("foreign session must be reported");
+    assert!(failure.contains("1 standalone network session"), "{failure}");
     assert!(STANDALONE_SESSIONS.with(|sessions| sessions.borrow().is_none()));
     assert_eq!(shutdown_calls.load(Ordering::SeqCst), 1);
     assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 1);
@@ -301,10 +283,7 @@ fn retained_session_count_mismatch_poisons_future_admission() {
     })
     .expect("standalone world must be readable")
     .expect_err("retained session with a zero count must fail closed");
-    assert!(
-        failure.contains("count invariant was violated"),
-        "{failure}"
-    );
+    assert!(failure.contains("count invariant was violated"), "{failure}");
     assert!(STANDALONE_SESSIONS.with(|sessions| {
         sessions
             .borrow()
@@ -329,10 +308,7 @@ fn active_session_count_overflow_poison_blocks_future_admission() {
     ACTIVE_STANDALONE_SESSION_COUNT.store(u64::MAX, Ordering::SeqCst);
 
     assert!(ActiveStandaloneSessionLease::acquire().is_err());
-    assert_eq!(
-        ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst),
-        u64::MAX
-    );
+    assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), u64::MAX);
     assert!(STANDALONE_SESSION_INVARIANT_BROKEN.load(Ordering::SeqCst));
     assert_accounting_poison_blocks_admission();
 

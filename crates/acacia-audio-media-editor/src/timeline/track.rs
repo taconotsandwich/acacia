@@ -2,9 +2,7 @@
 //! `TimelineAudioClip`, as the timeline edits and shows them.
 
 use acacia_editor::state::InspectorField;
-use acacia_timeline_editor::project::{
-    TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor,
-};
+use acacia_timeline_editor::project::{TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor};
 
 use super::scrub;
 
@@ -29,12 +27,7 @@ impl TimelineTrackDescriptor for AudioTrack {
         Ok(clip)
     }
 
-    fn edit_clip(
-        &self,
-        clip: &mut toml_edit::Table,
-        field: &str,
-        value: &str,
-    ) -> Result<(), String> {
+    fn edit_clip(&self, clip: &mut toml_edit::Table, field: &str, value: &str) -> Result<(), String> {
         match field {
             SOUND => clip[SOUND] = toml_edit::value(value.trim()),
             FADE_OUT => clip[FADE_OUT] = toml_edit::value(fade_seconds(value)?),
@@ -79,9 +72,7 @@ impl TimelineTrackDescriptor for AudioTrack {
 }
 
 fn sound_of(clip: &TimelineClipTable) -> &str {
-    clip.get(SOUND)
-        .and_then(|sound| sound.as_str())
-        .unwrap_or_default()
+    clip.get(SOUND).and_then(|sound| sound.as_str()).unwrap_or_default()
 }
 
 fn fade_seconds(value: &str) -> Result<f64, String> {

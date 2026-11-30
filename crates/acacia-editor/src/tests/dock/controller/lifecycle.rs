@@ -18,10 +18,7 @@ fn bind_project_restores_viewport_as_authoring_surface() {
 
 #[test]
 fn managed_panels_are_window_menu_entries_and_dock_like_registered_panels() {
-    let mut state = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let mut state = solved(Size { w: 1280.0, h: 720.0 });
     state.set_managed_panels(vec![ManagedPanelDescriptor {
         id: "acacia.tests.plugin.window".to_string(),
         title: "Plugin Window".to_string(),
@@ -47,11 +44,7 @@ fn managed_panels_are_window_menu_entries_and_dock_like_registered_panels() {
         .layout
         .leaves
         .iter()
-        .find(|leaf| {
-            leaf.tabs
-                .iter()
-                .any(|tab| tab == "acacia.tests.plugin.window")
-        })
+        .find(|leaf| leaf.tabs.iter().any(|tab| tab == "acacia.tests.plugin.window"))
         .expect("managed panel should dock into a leaf");
     let slot = state.leaf(leaf);
     let tab = slot
@@ -88,10 +81,7 @@ fn disabled_package_panels_are_not_menu_entries_or_openable() {
 
 #[test]
 fn managed_panels_can_default_to_floating_without_being_remapped() {
-    let mut state = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let mut state = solved(Size { w: 1280.0, h: 720.0 });
     state.set_managed_panels(vec![ManagedPanelDescriptor {
         id: "acacia.tests.floating.window".to_string(),
         title: "Floating Plugin".to_string(),

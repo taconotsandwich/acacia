@@ -78,17 +78,13 @@ impl BehaviorRuntimeSet {
     pub fn get(&self, id: BehaviorInstanceId) -> Option<&BehaviorInstance> {
         let (index, generation) = id.parts()?;
         let slot = self.slots.get(index)?;
-        (slot.generation == generation)
-            .then_some(slot.value.as_ref())
-            .flatten()
+        (slot.generation == generation).then_some(slot.value.as_ref()).flatten()
     }
 
     pub fn get_mut(&mut self, id: BehaviorInstanceId) -> Option<&mut BehaviorInstance> {
         let (index, generation) = id.parts()?;
         let slot = self.slots.get_mut(index)?;
-        (slot.generation == generation)
-            .then_some(slot.value.as_mut())
-            .flatten()
+        (slot.generation == generation).then_some(slot.value.as_mut()).flatten()
     }
 
     pub fn remove(&mut self, id: BehaviorInstanceId) -> Option<BehaviorInstance> {

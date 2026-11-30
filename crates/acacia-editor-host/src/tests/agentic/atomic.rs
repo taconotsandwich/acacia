@@ -58,10 +58,7 @@ fn a_successful_atomic_batch_lands_in_one_tick_as_one_undo_step() {
     assert!(after.contains(&"Second".to_owned()), "{after:?}");
     let job = finish(&services, serde_json::to_value(submitted.value).unwrap());
     assert_eq!(job["status"], "succeeded", "{job}");
-    assert_eq!(
-        job["result"]["value"]["results"].as_array().unwrap().len(),
-        2
-    );
+    assert_eq!(job["result"]["value"]["results"].as_array().unwrap().len(), 2);
 
     let undone = invoke(&services, api::UNDO_EDITOR_UNDO_UNDO, json!({}));
     assert!(undone.is_success(), "{undone:?}");
@@ -185,11 +182,7 @@ fn an_old_revision_is_a_conflict_and_the_current_one_runs() {
     let services = fixture();
     // Events are sampled as a request is delivered.
     invoke(&services, "agentic.list", json!({"limit":1}));
-    let page = invoke(
-        &services,
-        "agentic.observe",
-        json!({"topic":"world.changed"}),
-    );
+    let page = invoke(&services, "agentic.observe", json!({"topic":"world.changed"}));
     let page = serde_json::to_value(page.value).unwrap();
     let revision = page["events"].as_array().unwrap().last().unwrap()["data"]["revision"]
         .as_u64()
@@ -222,10 +215,7 @@ fn an_old_revision_is_a_conflict_and_the_current_one_runs() {
 fn an_open_undo_scope_refuses_an_atomic_batch() {
     let services = fixture();
     let before = names(&services);
-    let scope = services
-        .session()
-        .borrow_mut()
-        .begin_operation_scope("Held open");
+    let scope = services.session().borrow_mut().begin_operation_scope("Held open");
     let job = run(&services, json!({"batch":[create("Never")],"atomic":true}));
     assert_eq!(job["result"]["error"]["code"], "not_atomic", "{job}");
     assert_eq!(names(&services), before);

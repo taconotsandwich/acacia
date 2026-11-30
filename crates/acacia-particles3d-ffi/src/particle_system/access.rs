@@ -15,16 +15,14 @@ macro_rules! with_cpu_particle_system {
         let entity = acacia_core::Entity::from($entity);
         let backend: u8 = $backend;
         match backend {
-            $crate::particle_system::access::CPU => {
-                acacia_scripting_core::ffi::access::$access::<
-                    acacia_particles3d::CpuParticleSystem3D,
-                    _,
-                >(entity, "entity has no CpuParticleSystem3D", |$system| $body)
-                .unwrap_or_else(|status| status)
-            }
-            $crate::particle_system::access::GPU => {
-                $crate::particle_system::access::particles_on_device()
-            }
+            $crate::particle_system::access::CPU => acacia_scripting_core::ffi::access::$access::<
+                acacia_particles3d::CpuParticleSystem3D,
+                _,
+            >(
+                entity, "entity has no CpuParticleSystem3D", |$system| $body
+            )
+            .unwrap_or_else(|status| status),
+            $crate::particle_system::access::GPU => $crate::particle_system::access::particles_on_device(),
             _ => $crate::particle_system::access::unknown_backend(),
         }
     }};
@@ -38,20 +36,20 @@ macro_rules! with_particle_system {
         let entity = acacia_core::Entity::from($entity);
         let backend: u8 = $backend;
         match backend {
-            $crate::particle_system::access::CPU => {
-                acacia_scripting_core::ffi::access::$access::<
-                    acacia_particles3d::CpuParticleSystem3D,
-                    _,
-                >(entity, "entity has no CpuParticleSystem3D", |$system| $body)
-                .unwrap_or_else(|status| status)
-            }
-            $crate::particle_system::access::GPU => {
-                acacia_scripting_core::ffi::access::$access::<
-                    acacia_particles3d::GpuParticleSystem3D,
-                    _,
-                >(entity, "entity has no GpuParticleSystem3D", |$system| $body)
-                .unwrap_or_else(|status| status)
-            }
+            $crate::particle_system::access::CPU => acacia_scripting_core::ffi::access::$access::<
+                acacia_particles3d::CpuParticleSystem3D,
+                _,
+            >(
+                entity, "entity has no CpuParticleSystem3D", |$system| $body
+            )
+            .unwrap_or_else(|status| status),
+            $crate::particle_system::access::GPU => acacia_scripting_core::ffi::access::$access::<
+                acacia_particles3d::GpuParticleSystem3D,
+                _,
+            >(
+                entity, "entity has no GpuParticleSystem3D", |$system| $body
+            )
+            .unwrap_or_else(|status| status),
             _ => $crate::particle_system::access::unknown_backend(),
         }
     }};

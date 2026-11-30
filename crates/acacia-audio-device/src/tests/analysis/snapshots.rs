@@ -1,11 +1,10 @@
 use acacia_audio_analysis::{
-    AudioAnalyzer, EnvelopeAnalyzer, EnvelopeMode, EnvelopeOptions, LoudnessAnalyzer,
-    LoudnessHistogram,
+    AudioAnalyzer, EnvelopeAnalyzer, EnvelopeMode, EnvelopeOptions, LoudnessAnalyzer, LoudnessHistogram,
 };
 #[cfg(feature = "analysis")]
 use acacia_audio_analysis::{
-    ConstantQAnalyzer, ConstantQOptions, ConstantQSnapshot, OnsetAnalyzer, OnsetOptions,
-    SpectrumAnalyzer, SpectrumOptions, SpectrumSnapshot, SpectrumWindow,
+    ConstantQAnalyzer, ConstantQOptions, ConstantQSnapshot, OnsetAnalyzer, OnsetOptions, SpectrumAnalyzer,
+    SpectrumOptions, SpectrumSnapshot, SpectrumWindow,
 };
 use acacia_audio_core::SpeakerLayout;
 use acacia_audio_effects::dsp::DspSnapshotError;
@@ -15,10 +14,7 @@ pub(crate) fn save(analyzer: &dyn AudioAnalyzer) -> Vec<u8> {
     let mut bytes = vec![0; analyzer.snapshot_size().unwrap()];
     let operations = measure_memory_operations(|| {
         assert_eq!(analyzer.snapshot_size().unwrap(), bytes.len());
-        assert_eq!(
-            analyzer.write_snapshot(&mut bytes.as_mut_slice()).unwrap(),
-            bytes.len()
-        );
+        assert_eq!(analyzer.write_snapshot(&mut bytes.as_mut_slice()).unwrap(), bytes.len());
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     bytes
@@ -41,10 +37,7 @@ fn reject_corrupt(analyzer: &mut dyn AudioAnalyzer) {
     let mut wrong_kind = bytes.clone();
     wrong_kind[1] ^= 0x20;
     for bad in [&[][..], &bytes[..bytes.len() - 1], &trailing, &wrong_kind] {
-        assert_eq!(
-            analyzer.restore_snapshot(bad),
-            Err(DspSnapshotError::InvalidState)
-        );
+        assert_eq!(analyzer.restore_snapshot(bad), Err(DspSnapshotError::InvalidState));
         assert_eq!(save(analyzer), bytes);
     }
     let mut short = vec![0; bytes.len() - 1];
@@ -93,10 +86,7 @@ fn analyzer_snapshots_preserve_envelope_history_publication_and_pending_resets()
                 None,
             )
             .unwrap();
-            assert_eq!(
-                wrong.restore_snapshot(&bytes),
-                Err(DspSnapshotError::InvalidState)
-            );
+            assert_eq!(wrong.restore_snapshot(&bytes), Err(DspSnapshotError::InvalidState));
         }
     }
 }
@@ -142,16 +132,9 @@ fn analyzer_snapshots_preserve_loudness_windows_histograms_filters_and_true_peak
             }
             assert_eq!(save(&restored), save(&original));
             reject_corrupt(&mut restored);
-            let mut wrong = LoudnessAnalyzer::new(
-                rate,
-                &SpeakerLayout::discrete((channels + 1) as u16).unwrap(),
-                None,
-            )
-            .unwrap();
-            assert_eq!(
-                wrong.restore_snapshot(&bytes),
-                Err(DspSnapshotError::InvalidState)
-            );
+            let mut wrong =
+                LoudnessAnalyzer::new(rate, &SpeakerLayout::discrete((channels + 1) as u16).unwrap(), None).unwrap();
+            assert_eq!(wrong.restore_snapshot(&bytes), Err(DspSnapshotError::InvalidState));
         }
     }
 }
@@ -200,10 +183,7 @@ fn analyzer_snapshots_preserve_spectrum_windows_phases_and_partial_hops() {
                 None,
             )
             .unwrap();
-            assert_eq!(
-                wrong.restore_snapshot(&bytes),
-                Err(DspSnapshotError::InvalidState)
-            );
+            assert_eq!(wrong.restore_snapshot(&bytes), Err(DspSnapshotError::InvalidState));
         }
     }
 }
@@ -250,10 +230,7 @@ fn analyzer_snapshots_preserve_constant_q_windows_phases_and_partial_hops() {
             None,
         )
         .unwrap();
-        assert_eq!(
-            wrong.restore_snapshot(&bytes),
-            Err(DspSnapshotError::InvalidState)
-        );
+        assert_eq!(wrong.restore_snapshot(&bytes), Err(DspSnapshotError::InvalidState));
     }
 }
 
@@ -306,10 +283,7 @@ fn analyzer_snapshots_preserve_onset_windows_candidates_and_pending_resets() {
             None,
         )
         .unwrap();
-        assert_eq!(
-            wrong.restore_snapshot(&bytes),
-            Err(DspSnapshotError::InvalidState)
-        );
+        assert_eq!(wrong.restore_snapshot(&bytes), Err(DspSnapshotError::InvalidState));
     }
 }
 
@@ -320,17 +294,13 @@ fn analyzer_snapshots_preserve_pcm_tap_timing_and_reject_mismatched_writers() {
         sample_rate: 48000,
     };
     let clock = std::sync::Arc::new(acacia_audio_clock::DspClock::new(48000));
-    let options = acacia_audio_pcm::AudioPcmOptions {
-        capacity_frames: 13,
-    };
-    let (mut original, mut reader) =
-        acacia_audio_pcm::subscribe(format, clock.clone(), options, None).unwrap();
+    let options = acacia_audio_pcm::AudioPcmOptions { capacity_frames: 13 };
+    let (mut original, mut reader) = acacia_audio_pcm::subscribe(format, clock.clone(), options, None).unwrap();
     original.analyze(&signal(37, 2, 101), 2, 48000, 101);
     reader.read(&mut [0.0; 26]).unwrap();
     original.reset();
     let bytes = save(&original);
-    let (mut restored, mut actual) =
-        acacia_audio_pcm::subscribe(format, clock, options, None).unwrap();
+    let (mut restored, mut actual) = acacia_audio_pcm::subscribe(format, clock, options, None).unwrap();
     restored.restore_snapshot(&bytes).unwrap();
     assert_eq!(save(&restored), bytes);
     assert_eq!(actual.status(), reader.status());
@@ -353,10 +323,7 @@ fn analyzer_snapshots_preserve_pcm_tap_timing_and_reject_mismatched_writers() {
     )
     .unwrap();
     let before = save(&wrong);
-    assert_eq!(
-        wrong.restore_snapshot(&bytes),
-        Err(DspSnapshotError::InvalidState)
-    );
+    assert_eq!(wrong.restore_snapshot(&bytes), Err(DspSnapshotError::InvalidState));
     assert_eq!(save(&wrong), before);
 }
 
@@ -367,13 +334,11 @@ fn analyzer_snapshots_preserve_recording_controls_and_reject_live_destination_bu
         sample_rate: 48000,
     };
     let options = acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 97 };
-    let (mut original, reader) =
-        acacia_audio_pcm::recording::start(format, options, None, None).unwrap();
+    let (mut original, reader) = acacia_audio_pcm::recording::start(format, options, None, None).unwrap();
     original.analyze(&signal(37, 2, 101), 2, 48000, 101);
     reader.set_paused(true).unwrap();
     let bytes = save(&original);
-    let (mut restored, actual) =
-        acacia_audio_pcm::recording::start(format, options, None, None).unwrap();
+    let (mut restored, actual) = acacia_audio_pcm::recording::start(format, options, None, None).unwrap();
     restored.restore_snapshot(&bytes).unwrap();
     assert_eq!(save(&restored), bytes);
     assert_eq!(
@@ -395,10 +360,7 @@ fn analyzer_snapshots_preserve_recording_controls_and_reject_live_destination_bu
         }
     );
     let before = save(&restored);
-    assert_eq!(
-        restored.restore_snapshot(&bytes),
-        Err(DspSnapshotError::InvalidState)
-    );
+    assert_eq!(restored.restore_snapshot(&bytes), Err(DspSnapshotError::InvalidState));
     assert_eq!(save(&restored), before);
     reject_corrupt(&mut restored);
 }

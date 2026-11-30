@@ -36,12 +36,7 @@ pub unsafe extern "C" fn acacia_shape_outline_compute(
         return -1;
     };
     let mut results = Vec::new();
-    outline::compute(
-        &points,
-        open_ended != 0,
-        detail.clamp(1, 64) as u32,
-        &mut results,
-    );
+    outline::compute(&points, open_ended != 0, detail.clamp(1, 64) as u32, &mut results);
     // SAFETY: C# passes `out_xy` writable for `capacity` (x, y) pairs, or null
     // to ask for the count.
     let out_xy = match unsafe { query_out_slice(out_xy.cast::<[f32; 2]>(), capacity) } {
@@ -130,12 +125,7 @@ pub unsafe extern "C" fn acacia_shape_outline_find_nearest(
         Ok(points) => points,
         Err(status) => return status,
     };
-    let nearest = outline::find_nearest(
-        &points,
-        open_ended != 0,
-        detail.clamp(1, 64) as u32,
-        Vec2::new(x, y),
-    );
+    let nearest = outline::find_nearest(&points, open_ended != 0, detail.clamp(1, 64) as u32, Vec2::new(x, y));
     let (found, segment, t, distance) = nearest.map_or((0, -1, 0.0, 0.0), |nearest| {
         (1, nearest.segment as i32, nearest.t, nearest.distance)
     });

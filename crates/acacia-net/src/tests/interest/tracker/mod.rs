@@ -58,10 +58,7 @@ fn tracker_replacement_changes_the_client_source_token() {
     let mut replacement = InterestTracker::new(InterestConfig::new(50.0));
     replacement.add_client(client);
 
-    assert_eq!(
-        first.client_revision(client),
-        replacement.client_revision(client)
-    );
+    assert_eq!(first.client_revision(client), replacement.client_revision(client));
     assert_ne!(
         first.client_source_token(client),
         replacement.client_source_token(client)
@@ -109,10 +106,7 @@ fn queue_drains_preserve_pending_capacity() {
     let mut tracker = InterestTracker::new(config);
     tracker.spawn_queue.reserve(4);
     tracker.despawn_queue.reserve(4);
-    let capacities = (
-        tracker.spawn_queue.capacity(),
-        tracker.despawn_queue.capacity(),
-    );
+    let capacities = (tracker.spawn_queue.capacity(), tracker.despawn_queue.capacity());
 
     tracker.spawn_queue.push(SpawnMessage {
         conn: conn(1),
@@ -152,10 +146,7 @@ fn custom_predicate_excludes_entity() {
 
     tracker.tick(&w);
     let spawns = tracker.drain_spawns();
-    assert!(
-        spawns.is_empty(),
-        "entity behind wall should not have spawned"
-    );
+    assert!(spawns.is_empty(), "entity behind wall should not have spawned");
 }
 
 #[test]
@@ -200,9 +191,7 @@ fn owner_only_relevancy() {
     tracker.set_view_origin(other, Vec3::ZERO);
     tracker.track_entity(e, Vec3::new(5.0, 0.0, 0.0));
 
-    tracker
-        .rules_mut()
-        .set_entity_override(e, NetworkRelevancy::OwnerOnly);
+    tracker.rules_mut().set_entity_override(e, NetworkRelevancy::OwnerOnly);
     tracker.rules_mut().set_owner(e, owner);
 
     tracker.tick(&w);
@@ -325,11 +314,7 @@ fn interest_custom_predicate_evaluates_after_update_returns() {
     tracker.apply_update(resolved);
 
     let spawns = tracker.drain_spawns();
-    assert_eq!(
-        spawns.len(),
-        1,
-        "predicate returned true; entity must spawn"
-    );
+    assert_eq!(spawns.len(), 1, "predicate returned true; entity must spawn");
     assert_eq!(spawns[0].conn, c);
     assert_eq!(spawns[0].entity, e);
 }

@@ -77,9 +77,7 @@ fn runtime_shutdown_reports_join_failure_and_caches_result() {
         shutdown_failure_observed: AtomicBool::new(false),
     };
 
-    let failure = owner
-        .shutdown()
-        .expect_err("shutdown must aggregate failures");
+    let failure = owner.shutdown().expect_err("shutdown must aggregate failures");
 
     assert!(
         failure.contains("network driver thread panicked: driver exploded"),
@@ -113,9 +111,7 @@ fn shutdown_preserves_in_flight_command_byte_reservation_until_sender_releases_i
 #[test]
 fn saturated_background_queue_is_discarded_before_driver_join() {
     let (shared, cmd_rx) = create_shared();
-    let handle = NetRuntimeHandle {
-        inner: shared.clone(),
-    };
+    let handle = NetRuntimeHandle { inner: shared.clone() };
     for index in 0..4096 {
         handle
             .send(NetCommand::Broadcast {
@@ -178,10 +174,7 @@ fn engine_event_overflow_is_observable_without_ffi() {
     let factory = EndpointFactory::new(None, None);
     let (handle, owner) = create(factory, true);
     let session = crate::core::net::NetworkSession::new(handle.clone(), owner);
-    handle
-        .inner
-        .engine_events_dropped
-        .store(3, Ordering::Relaxed);
+    handle.inner.engine_events_dropped.store(3, Ordering::Relaxed);
     assert_eq!(session.engine_events_dropped(), 3);
 }
 
@@ -219,11 +212,7 @@ fn raw_inbox_flood_evicts_only_the_offender_and_drains_fairly() {
                 .stored
         );
     }
-    assert!(
-        inbox
-            .push(healthy, ChannelKind::ReliableOrdered, b"healthy")
-            .stored
-    );
+    assert!(inbox.push(healthy, ChannelKind::ReliableOrdered, b"healthy").stored);
 
     let overflow = inbox.push(offender, ChannelKind::ReliableOrdered, b"newest");
 
@@ -313,12 +302,7 @@ fn typed_decode_is_skipped_when_global_wire_budget_is_full() {
         .cloned()
         .unwrap();
     assert!(matches!(
-        decoder(
-            ConnectionId(1),
-            ChannelKind::ReliableOrdered,
-            &header,
-            &payload,
-        ),
+        decoder(ConnectionId(1), ChannelKind::ReliableOrdered, &header, &payload,),
         DecodeOutcome::Dropped
     ));
     assert_eq!(DECODE_CALLS.load(Ordering::Relaxed), 0);
@@ -366,11 +350,7 @@ fn reliable_protocol_inbox_retains_existing_records_until_overflow_disconnect() 
     for value in 0..RAW_INBOX_QUEUE_CAPACITY_PER_PEER {
         assert!(
             inbox
-                .push(
-                    peer,
-                    ChannelKind::ReliableOrdered,
-                    &(value as u64).to_le_bytes()
-                )
+                .push(peer, ChannelKind::ReliableOrdered, &(value as u64).to_le_bytes())
                 .stored
         );
     }

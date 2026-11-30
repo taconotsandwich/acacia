@@ -18,18 +18,12 @@ impl EditorSession {
         let Some(path) = self.game_view_state_path() else {
             return;
         };
-        match crate::presentation::game_view::storage::load(
-            &path,
-            self.workspace.player_window_size(),
-        ) {
+        match crate::presentation::game_view::storage::load(&path, self.workspace.player_window_size()) {
             Ok((view, dropped)) => {
                 self.presentation.game_view = view;
                 if !dropped.is_empty() {
                     self.push_console_entry(crate::state::ConsoleEntry::error(
-                        format!(
-                            "Dropped invalid saved Game View entries: {}",
-                            dropped.join("; ")
-                        ),
+                        format!("Dropped invalid saved Game View entries: {}", dropped.join("; ")),
                         "game view",
                     ));
                 }
@@ -85,10 +79,7 @@ impl EditorSession {
         label: &str,
         size: GameViewSize,
     ) -> Result<(), String> {
-        let index = self
-            .presentation
-            .game_view
-            .upsert_custom(index, label, size)?;
+        let index = self.presentation.game_view.upsert_custom(index, label, size)?;
         self.presentation.game_view.profile_index = index;
         self.presentation.game_view.pan = [0.0; 2];
         self.save_game_view_settings();

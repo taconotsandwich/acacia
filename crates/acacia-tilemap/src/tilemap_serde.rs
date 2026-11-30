@@ -31,13 +31,7 @@ use crate::tileset::Tileset;
 
 const SCHEMA_NAME: &str = "Tilemap2D";
 const DESCRIPTOR_KEY: &str = "acacia.render2d.Tilemap2D";
-const FIELDS: [&str; 5] = [
-    "Tileset",
-    "TileData",
-    "SortLayer",
-    "SortOrder",
-    "Projection",
-];
+const FIELDS: [&str; 5] = ["Tileset", "TileData", "SortLayer", "SortOrder", "Projection"];
 
 pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name(SCHEMA_NAME).is_some() {
@@ -60,14 +54,8 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
             "TileData".into(),
             acacia_binary::Value::String(m.tile_data().id().to_string()),
         );
-        t.insert(
-            "SortLayer".into(),
-            acacia_binary::Value::Integer(m.sort_layer as i64),
-        );
-        t.insert(
-            "SortOrder".into(),
-            acacia_binary::Value::Integer(m.sort_order as i64),
-        );
+        t.insert("SortLayer".into(), acacia_binary::Value::Integer(m.sort_layer as i64));
+        t.insert("SortOrder".into(), acacia_binary::Value::Integer(m.sort_order as i64));
         t.insert(
             "Projection".into(),
             acacia_binary::Value::String(projection_to_str(m.projection()).into()),
@@ -76,12 +64,10 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
-        let t = value
-            .as_table()
-            .ok_or_else(|| NodeError::ComponentDeserialize {
-                component: SCHEMA_NAME.to_string(),
-                message: "expected value table".to_string(),
-            })?;
+        let t = value.as_table().ok_or_else(|| NodeError::ComponentDeserialize {
+            component: SCHEMA_NAME.to_string(),
+            message: "expected value table".to_string(),
+        })?;
         if let Some(unknown) = t.keys().find(|key| !FIELDS.contains(&key.as_str())) {
             return Err(NodeError::ComponentDeserialize {
                 component: SCHEMA_NAME.to_string(),
@@ -92,14 +78,7 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
         let tileset_id = parse_asset_id_field(SCHEMA_NAME, t, "Tileset", AssetId::NIL)?;
         let tile_data_id = parse_asset_id_field(SCHEMA_NAME, t, "TileData", AssetId::NIL)?;
         let sort_layer = int_field(SCHEMA_NAME, t, "SortLayer", 0, 0, u8::MAX as i64)? as u8;
-        let sort_order = int_field(
-            SCHEMA_NAME,
-            t,
-            "SortOrder",
-            0,
-            i16::MIN as i64,
-            i16::MAX as i64,
-        )? as i16;
+        let sort_order = int_field(SCHEMA_NAME, t, "SortOrder", 0, i16::MIN as i64, i16::MAX as i64)? as i16;
         let projection = parse_projection_field(t)?;
 
         // Resolve handles through the `AssetServer` when present so the
@@ -144,10 +123,7 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
     #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut t = acacia_binary::Table::new();
-        t.insert(
-            "Tileset".into(),
-            acacia_binary::Value::String(AssetId::NIL.to_string()),
-        );
+        t.insert("Tileset".into(), acacia_binary::Value::String(AssetId::NIL.to_string()));
         t.insert(
             "TileData".into(),
             acacia_binary::Value::String(AssetId::NIL.to_string()),
@@ -181,16 +157,10 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
             "Tile Data",
             desc::FieldType::AssetRef { asset_type: None },
         ));
-        cd.fields.push(desc::field_descriptor!(
-            "SortLayer",
-            "Sort Layer",
-            desc::FieldType::U32,
-        ));
-        cd.fields.push(desc::field_descriptor!(
-            "SortOrder",
-            "Sort Order",
-            desc::FieldType::I32,
-        ));
+        cd.fields
+            .push(desc::field_descriptor!("SortLayer", "Sort Layer", desc::FieldType::U32,));
+        cd.fields
+            .push(desc::field_descriptor!("SortOrder", "Sort Order", desc::FieldType::I32,));
         cd.fields.push(desc::field_descriptor!(
             "Projection",
             "Projection",
@@ -199,13 +169,8 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
         cd
     };
 
-    let descriptor = NodeComponentDescriptor::with_component_descriptor(
-        SCHEMA_NAME,
-        cd,
-        type_id,
-        deserialize_fn,
-        Vec::new(),
-    );
+    let descriptor =
+        NodeComponentDescriptor::with_component_descriptor(SCHEMA_NAME, cd, type_id, deserialize_fn, Vec::new());
     #[cfg(any(feature = "authoring", test))]
     let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
     registry.register_custom(descriptor);
@@ -222,12 +187,10 @@ fn projection_to_str(p: Projection) -> &'static str {
 
 /// Read the required v1 `Projection` field.
 fn parse_projection_field(t: &acacia_binary::Table) -> Result<Projection, NodeError> {
-    let v = t
-        .get("Projection")
-        .ok_or_else(|| NodeError::ComponentDeserialize {
-            component: SCHEMA_NAME.to_string(),
-            message: "missing required Projection field".to_string(),
-        })?;
+    let v = t.get("Projection").ok_or_else(|| NodeError::ComponentDeserialize {
+        component: SCHEMA_NAME.to_string(),
+        message: "missing required Projection field".to_string(),
+    })?;
     let name = v.as_str().ok_or_else(|| NodeError::ComponentDeserialize {
         component: SCHEMA_NAME.to_string(),
         message: "Projection must be a string".to_string(),
@@ -237,9 +200,7 @@ fn parse_projection_field(t: &acacia_binary::Table) -> Result<Projection, NodeEr
         "Isometric" => Ok(Projection::Isometric),
         other => Err(NodeError::ComponentDeserialize {
             component: SCHEMA_NAME.to_string(),
-            message: format!(
-                "unknown Projection variant '{other}'; expected 'Orthogonal' or 'Isometric'"
-            ),
+            message: format!("unknown Projection variant '{other}'; expected 'Orthogonal' or 'Isometric'"),
         }),
     }
 }

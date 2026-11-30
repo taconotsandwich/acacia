@@ -25,8 +25,7 @@ pub(super) fn create_decal_bind_group_layout(
         label: Some("decal_uniforms"),
         entries: &[acacia_gpu::api::BindGroupLayoutEntry {
             binding: 0,
-            visibility: acacia_gpu::api::ShaderStages::VERTEX
-                | acacia_gpu::api::ShaderStages::FRAGMENT,
+            visibility: acacia_gpu::api::ShaderStages::VERTEX | acacia_gpu::api::ShaderStages::FRAGMENT,
             ty: acacia_gpu::api::BindingType::Buffer {
                 ty: acacia_gpu::api::BufferBindingType::Uniform,
                 has_dynamic_offset: false,
@@ -46,12 +45,11 @@ pub(super) fn create_decal_pipeline(
     sample_count: u32,
     channels: DecalChannels,
 ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
-    let pipeline_layout =
-        device.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-            label: Some("decal_projection_pipeline"),
-            bind_group_layouts: &[Some(camera_layout), Some(depth_layout), Some(decal_layout)],
-            immediate_size: 0,
-        })?;
+    let pipeline_layout = device.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+        label: Some("decal_projection_pipeline"),
+        bind_group_layouts: &[Some(camera_layout), Some(depth_layout), Some(decal_layout)],
+        immediate_size: 0,
+    })?;
 
     device.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
         label: Some("decal_projection"),

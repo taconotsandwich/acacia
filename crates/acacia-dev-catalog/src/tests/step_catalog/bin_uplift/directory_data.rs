@@ -44,18 +44,11 @@ fn staging_directory_prefix_is_data_beside_an_unrelated_process() {
             "fn workspace_root() -> std::path::PathBuf",
         )
         .replace("fs::create_dir_all", "std::fs::create_dir_all");
-    for (name, main) in [
-        ("imported", DIRECTORY_MAIN.to_owned()),
-        ("qualified", qualified),
-    ] {
+    for (name, main) in [("imported", DIRECTORY_MAIN.to_owned()), ("qualified", qualified)] {
         let fixture = directory_fixture(&main);
         let directory = step(name, LINUX, &["target/private/debug/tool"]);
         let effects = fixture.effects(std::slice::from_ref(&directory));
-        assert!(
-            !uses_directory_prefix(&effects[0]),
-            "{name}: {:?}",
-            effects[0].uses
-        );
+        assert!(!uses_directory_prefix(&effects[0]), "{name}: {:?}", effects[0].uses);
         let writer = step("writer", LINUX, &["cargo", "build", "-p", "fixture"]);
         assert!(
             !fixture
@@ -128,14 +121,8 @@ mod configured {
             "use std::{fs, path::PathBuf, process::Command};",
             "use std::{path::PathBuf, process::Command}; use std::fs::create_dir_all as create;",
         )
-        .replace(
-            "    fs::create_dir_all(&root).unwrap();",
-            "    create(&root).unwrap();",
-        )
-        .replace(
-            "    let root =",
-            "    let create = configured_create;\n    let root =",
-        )
+        .replace("    fs::create_dir_all(&root).unwrap();", "    create(&root).unwrap();")
+        .replace("    let root =", "    let create = configured_create;\n    let root =")
         + r#"
 fn configured_create(root: &PathBuf) -> std::io::Result<()> {
     Command::new(root.parent().unwrap()).status()?;
@@ -173,8 +160,7 @@ fn main() {
     std::process::Command::new("echo").status().unwrap();
 }
 "#;
-    let import_attribute =
-        DIRECTORY_MAIN.replace("use std::{fs", "#[unknown_expansion] use std::{fs");
+    let import_attribute = DIRECTORY_MAIN.replace("use std::{fs", "#[unknown_expansion] use std::{fs");
     let local_attribute = DIRECTORY_MAIN.replace("let root =", "#[unknown_expansion] let root =");
     let expression_attribute = DIRECTORY_MAIN.replace(
         "fs::create_dir_all(&root)",
@@ -201,11 +187,7 @@ fn main() {
         let fixture = directory_fixture(&main);
         let reader = step(name, LINUX, &["target/private/debug/tool"]);
         let effects = fixture.effects(std::slice::from_ref(&reader));
-        assert!(
-            uses_directory_prefix(&effects[0]),
-            "{name}: {:?}",
-            effects[0].uses
-        );
+        assert!(uses_directory_prefix(&effects[0]), "{name}: {:?}", effects[0].uses);
         let writer = step("writer", LINUX, &["cargo", "build", "-p", "fixture"]);
         assert!(
             fixture
@@ -219,20 +201,12 @@ fn main() {
         ("missing-provider", None),
         (
             "foreign-provider",
-            Some((
-                "another_package",
-                Some(super::super::workspace::CRATES_IO),
-                true,
-            )),
+            Some(("another_package", Some(super::super::workspace::CRATES_IO), true)),
         ),
         ("local-provider", Some(("tempfile", None, true))),
         (
             "noncanonical-registry",
-            Some((
-                "tempfile",
-                Some("registry+https://untrusted.invalid/index"),
-                true,
-            )),
+            Some(("tempfile", Some("registry+https://untrusted.invalid/index"), true)),
         ),
         (
             "missing-lock-identity",
@@ -252,10 +226,6 @@ fn main() {
             }
         }
         let effects = fixture.effects(&[step(name, LINUX, &["target/private/debug/tool"])]);
-        assert!(
-            uses_directory_prefix(&effects[0]),
-            "{name}: {:?}",
-            effects[0].uses
-        );
+        assert!(uses_directory_prefix(&effects[0]), "{name}: {:?}", effects[0].uses);
     }
 }

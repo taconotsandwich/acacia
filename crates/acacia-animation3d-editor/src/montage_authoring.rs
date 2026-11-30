@@ -1,7 +1,7 @@
 pub use acacia_animation3d::clip_source::ClipSource;
 pub use acacia_animation3d::montage::{
-    BlendCurve, BlendParams, InvalidMontage, Montage, MontageDescriptor, MontageEventDescriptor,
-    MontageInterruption, MontagePhase, MontageSectionDescriptor, MontageSource, SlotReplacement,
+    BlendCurve, BlendParams, InvalidMontage, Montage, MontageDescriptor, MontageEventDescriptor, MontageInterruption,
+    MontagePhase, MontageSectionDescriptor, MontageSource, SlotReplacement,
 };
 pub use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStop};
 use toml_edit::{DocumentMut, Item, Table, Value};
@@ -11,8 +11,7 @@ pub use draft::{MontageEditorSession, MontageEditorSnapshot};
 mod preview;
 pub(crate) use preview::preview_server;
 pub use preview::{
-    MontagePlayer, MontagePreviewAction, MontagePreviewPlayback, MontagePreviewRequest,
-    MontagePreviewSnapshot,
+    MontagePlayer, MontagePreviewAction, MontagePreviewPlayback, MontagePreviewRequest, MontagePreviewSnapshot,
 };
 
 /// An editor draft. Edits do not write files or replace the imported montage.
@@ -145,10 +144,7 @@ impl MontageDocument {
     }
 }
 
-fn apply_edit(
-    descriptor: &mut MontageDescriptor,
-    edit: MontageEdit,
-) -> Result<(), MontageAuthoringError> {
+fn apply_edit(descriptor: &mut MontageDescriptor, edit: MontageEdit) -> Result<(), MontageAuthoringError> {
     let sections = &mut descriptor.sections;
     match edit {
         MontageEdit::Slot(slot) => descriptor.slot = slot,
@@ -193,11 +189,7 @@ fn apply_edit(
                 .events
                 .push(event);
         }
-        MontageEdit::SetEvent {
-            section,
-            index,
-            event,
-        } => {
+        MontageEdit::SetEvent { section, index, event } => {
             *sections
                 .get_mut(section)
                 .ok_or(MontageAuthoringError::SectionIndex(section))?
@@ -256,10 +248,7 @@ fn shorten_float(value: &mut Value) {
     match value {
         Value::Float(float) => {
             let shortest = (*float.value() as f32).to_string();
-            *value = shortest
-                .parse::<f64>()
-                .expect("a printed f32 parses")
-                .into();
+            *value = shortest.parse::<f64>().expect("a printed f32 parses").into();
         }
         Value::Array(array) => array.iter_mut().for_each(shorten_float),
         Value::InlineTable(table) => table.iter_mut().for_each(|(_, value)| shorten_float(value)),
@@ -294,10 +283,7 @@ pub(crate) fn merge_table(current: &mut Table, next: &Table) {
             }
             (Some(Item::Value(current)), Item::Value(next)) => merge_value(current, next),
             (Some(Item::Value(current)), Item::Table(next)) => {
-                merge_value(
-                    current,
-                    &Value::InlineTable(next.clone().into_inline_table()),
-                );
+                merge_value(current, &Value::InlineTable(next.clone().into_inline_table()));
             }
             (_, Item::Table(next)) => {
                 current.insert(key, Item::Table(unplaced_table(next)));

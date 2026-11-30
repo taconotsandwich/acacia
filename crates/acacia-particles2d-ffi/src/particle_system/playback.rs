@@ -40,11 +40,7 @@ pub extern "C" fn acacia_particle_system2d_pause(entity: FfiEntity, backend: u8)
 /// them.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_particle_system2d_stop(
-    entity: FfiEntity,
-    backend: u8,
-    behavior: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_particle_system2d_stop(entity: FfiEntity, backend: u8, behavior: u8) -> StatusCode {
     let behavior = match behavior {
         0 => StopBehavior::StopEmitting,
         1 => StopBehavior::StopEmittingAndClear,
@@ -63,11 +59,7 @@ pub extern "C" fn acacia_particle_system2d_stop(
 /// `keep_seed` is set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_particle_system2d_restart(
-    entity: FfiEntity,
-    backend: u8,
-    keep_seed: FfiBool,
-) -> StatusCode {
+pub extern "C" fn acacia_particle_system2d_restart(entity: FfiEntity, backend: u8, keep_seed: FfiBool) -> StatusCode {
     let keep_seed = bool::from(keep_seed);
     with_particle_system!(write_component_or_report, entity, backend, |system| {
         system.restart(keep_seed);
@@ -109,11 +101,7 @@ pub extern "C" fn acacia_particle_system2d_simulate(
 /// Emit `count` particles on the next step.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_particle_system2d_emit(
-    entity: FfiEntity,
-    backend: u8,
-    count: u32,
-) -> StatusCode {
+pub extern "C" fn acacia_particle_system2d_emit(entity: FfiEntity, backend: u8, count: u32) -> StatusCode {
     with_particle_system!(write_component_or_report, entity, backend, |system| {
         system.emit(count);
         StatusCode::Ok

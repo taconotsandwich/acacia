@@ -57,10 +57,7 @@ fn ray_reports_the_first_occupied_cell_and_its_face() {
     assert_eq!(data.raycast(centre, Vec3::Y, Vec3::ONE, 100.0), None);
     assert_eq!(data.raycast(centre, Vec3::ZERO, Vec3::ONE, 100.0), None);
     assert_eq!(data.raycast(centre, Vec3::X, Vec3::ZERO, 100.0), None);
-    assert_eq!(
-        TileData3D::new().raycast(centre, Vec3::X, Vec3::ONE, 100.0),
-        None
-    );
+    assert_eq!(TileData3D::new().raycast(centre, Vec3::X, Vec3::ONE, 100.0), None);
 }
 
 #[test]
@@ -90,10 +87,7 @@ fn tilemap_ray_walks_in_world_space_and_measures_world_distance() {
     let found = tilemap
         .raycast(Vec3::new(11.0, 0.5, 20.0), Vec3::NEG_Z, 100.0, &turned)
         .expect("the turned tile is hit");
-    assert_eq!(
-        (found.cell, found.normal),
-        (IVec3::new(3, 0, 0), IVec3::NEG_X)
-    );
+    assert_eq!((found.cell, found.normal), (IVec3::new(3, 0, 0), IVec3::NEG_X));
     assert!((found.distance - 26.0).abs() < 1e-4, "{found:?}");
 
     let flat = GlobalTransform3D {
@@ -108,13 +102,8 @@ fn ray_skips_unallocated_chunks() {
     // A thousand empty chunks, and one emptied chunk that stays allocated,
     // between the ray and the far tile.
     let far = IVec3::new(16_000, 0, 0);
-    let mut data = data(&[
-        (IVec3::new(-1, 0, 0), 1),
-        (far, 2),
-        (IVec3::new(8_000, 0, 0), 3),
-    ]);
-    data.set_tile(IVec3::new(8_000, 0, 0), TileCell3D::EMPTY)
-        .unwrap();
+    let mut data = data(&[(IVec3::new(-1, 0, 0), 1), (far, 2), (IVec3::new(8_000, 0, 0), 3)]);
+    data.set_tile(IVec3::new(8_000, 0, 0), TileCell3D::EMPTY).unwrap();
     assert_eq!(
         data.raycast(Vec3::new(0.5, 0.5, 0.5), Vec3::X, Vec3::ONE, f32::INFINITY),
         hit(far, IVec3::NEG_X, 15_999.5, 2)
@@ -131,31 +120,17 @@ fn ray_skips_unallocated_chunks() {
         .expect("the slanted ray reaches the tile");
     assert_eq!(found.cell, target);
     assert_ne!(found.normal, IVec3::ZERO);
-    let entry = scan(
-        &[(target, 7)],
-        origin,
-        aim - origin,
-        Vec3::ONE,
-        f32::INFINITY,
-    )
-    .unwrap();
-    assert!(
-        (found.distance - entry).abs() < 1e-2,
-        "{found:?} vs {entry}"
-    );
+    let entry = scan(&[(target, 7)], origin, aim - origin, Vec3::ONE, f32::INFINITY).unwrap();
+    assert!((found.distance - entry).abs() < 1e-2, "{found:?} vs {entry}");
     // The same ray aimed a tile to the side misses.
     let wide = aim + Vec3::new(0.0, 0.0, 1.0);
-    assert_eq!(
-        data.raycast(origin, wide - origin, Vec3::ONE, f32::INFINITY),
-        None
-    );
+    assert_eq!(data.raycast(origin, wide - origin, Vec3::ONE, f32::INFINITY), None);
 }
 
 /// One tile at `target`, inside bounds that span empty chunks on every axis.
 fn data_with(target: IVec3) -> TileData3D {
     let mut data = data(&[(target, 7), (IVec3::new(-40, 30, -40), 8)]);
-    data.set_tile(IVec3::new(-40, 30, -40), TileCell3D::EMPTY)
-        .unwrap();
+    data.set_tile(IVec3::new(-40, 30, -40), TileCell3D::EMPTY).unwrap();
     data
 }
 
@@ -181,13 +156,7 @@ fn ray_respects_max_distance() {
 
 /// The nearest entry distance of the ray into any occupied cell box,
 /// testing every cell: the walk must agree with it.
-fn scan(
-    cells: &[(IVec3, u32)],
-    origin: Vec3,
-    direction: Vec3,
-    size: Vec3,
-    reach: f32,
-) -> Option<f32> {
+fn scan(cells: &[(IVec3, u32)], origin: Vec3, direction: Vec3, size: Vec3, reach: f32) -> Option<f32> {
     let direction = direction.normalize();
     cells
         .iter()

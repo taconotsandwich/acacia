@@ -1,9 +1,7 @@
 use super::*;
 
 use crate::settings_fields::SettingsCategory;
-use acacia_app::{
-    SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsScope, SettingsSection,
-};
+use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsScope, SettingsSection};
 
 // -- Project-settings inspector target --------------------------------
 
@@ -41,11 +39,7 @@ fn sample_settings_categories() -> Vec<SettingsCategory> {
         SettingsSchema {
             sections: vec![SettingsSection {
                 title: "Layers".to_string(),
-                fields: vec![settings_field(
-                    "layer_names",
-                    "Layer Names",
-                    SettingsFieldType::String,
-                )],
+                fields: vec![settings_field("layer_names", "Layer Names", SettingsFieldType::String)],
             }],
         },
     );
@@ -140,11 +134,7 @@ fn project_settings_value_merges_file_over_default_and_falls_back_when_absent() 
     let temp = tempfile::tempdir().unwrap();
     let settings_dir = temp.path().join("settings/player");
     std::fs::create_dir_all(&settings_dir).unwrap();
-    std::fs::write(
-        settings_dir.join("player.acaciadata"),
-        "default_width = 1280\n",
-    )
-    .unwrap();
+    std::fs::write(settings_dir.join("player.acaciadata"), "default_width = 1280\n").unwrap();
 
     let mut state = state_with_settings(temp.path());
     state.select_project_settings();
@@ -157,10 +147,7 @@ fn project_settings_value_merges_file_over_default_and_falls_back_when_absent() 
         .unwrap();
     assert_eq!(width.value, "1280");
     // Absent key falls back to empty (the schema carries no default).
-    let vsync = fields
-        .iter()
-        .find(|field| field.field_key == "player/vsync")
-        .unwrap();
+    let vsync = fields.iter().find(|field| field.field_key == "player/vsync").unwrap();
     assert_eq!(vsync.value, "");
 }
 

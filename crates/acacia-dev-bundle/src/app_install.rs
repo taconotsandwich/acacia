@@ -39,11 +39,7 @@ fn parse_prefix(value: &str) -> Result<PathBuf, String> {
     Ok(PathBuf::from(value))
 }
 
-pub(crate) fn install(
-    args: Vec<String>,
-    reinstall: bool,
-    overrides: acacia_build::EnvOverrides,
-) -> Result<(), String> {
+pub(crate) fn install(args: Vec<String>, reinstall: bool, overrides: acacia_build::EnvOverrides) -> Result<(), String> {
     let command = if reinstall { "reinstall" } else { "install" };
     let args = prepare_clap_args(&args, &["--prefix", "--signing-identity"]);
     let options: InstallOptions = parse_clap(&format!("bundle {command}"), &args)?;
@@ -90,9 +86,7 @@ pub(crate) fn uninstall(args: Vec<String>) -> Result<(), String> {
         println!();
         println!("Remove the normal Acacia application, its desktop entry, and the");
         println!("~/.local/bin/acacia link it made, while that link still points into it.");
-        println!(
-            "Development slots, their command links, projects, and preferences are preserved."
-        );
+        println!("Development slots, their command links, projects, and preferences are preserved.");
         return Ok(());
     }
     let platform = TargetPlatform::parse(host_target_platform()?)?;
@@ -117,15 +111,11 @@ fn print_install_help(command: &str) {
     println!("Build and install the full release application for this host.");
     println!("macOS: /Applications/acacia.app. Linux: ~/.local/share/acacia/application.");
     println!("Its CLI is linked as ~/.local/bin/acacia unless something else is already there.");
-    println!(
-        "Linux also gets an application-menu entry. Development slots and links are preserved."
-    );
+    println!("Linux also gets an application-menu entry. Development slots and links are preserved.");
     println!("Install also replaces an existing normal installation; reinstall requires one.");
     println!();
     println!("  --prefix <absolute-path>   macOS application directory or Linux install prefix.");
-    println!(
-        "  --signing-identity <id>    macOS codesign identity; overrides ACACIA_CODESIGN_IDENTITY."
-    );
+    println!("  --signing-identity <id>    macOS codesign identity; overrides ACACIA_CODESIGN_IDENTITY.");
     println!("                            Defaults to ad-hoc signing when neither is set.");
     println!("  -h, --help                Show this help.");
 }

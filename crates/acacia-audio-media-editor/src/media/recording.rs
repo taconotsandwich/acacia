@@ -118,10 +118,7 @@ pub(super) fn lines(
             "record-clip",
             form.clip.as_deref().unwrap_or("Choose a clip.").to_owned(),
         ),
-        (
-            "record-bus",
-            form.bus.as_deref().unwrap_or(MASTER_BUS).to_owned(),
-        ),
+        ("record-bus", form.bus.as_deref().unwrap_or(MASTER_BUS).to_owned()),
         ("record-format", format_name(form.format).to_owned()),
         ("record-state", state_line(take)),
         ("record-counters", counters_line(take)),
@@ -157,11 +154,7 @@ pub struct RecordingWindow {
     bindings: Bindings,
 }
 
-#[editor_window(
-    id = "acacia-audio.recording",
-    title = "Audio Recording",
-    category = "Audio"
-)]
+#[editor_window(id = "acacia-audio.recording", title = "Audio Recording", category = "Audio")]
 impl EditorWindow for RecordingWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());

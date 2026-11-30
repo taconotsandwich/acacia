@@ -30,10 +30,7 @@ fn capsule_collider_collision_enter_fires() {
             break;
         }
     }
-    assert!(
-        seen_enter,
-        "ball should Enter contact with the capsule collider"
-    );
+    assert!(seen_enter, "ball should Enter contact with the capsule collider");
 }
 
 // -------------------------------------------------------------------------
@@ -54,8 +51,7 @@ fn polygon_collider_collision_enter_fires() {
     ];
     let polygon = app.world.spawn();
     app.world.insert(polygon, make_static());
-    app.world
-        .insert(polygon, Collider2D::polygon(polygon_verts));
+    app.world.insert(polygon, Collider2D::polygon(polygon_verts));
     insert_transform_2d(&mut app.world, polygon, Vec2::new(0.0, 0.0));
 
     let ball = app.world.spawn();
@@ -74,10 +70,7 @@ fn polygon_collider_collision_enter_fires() {
             break;
         }
     }
-    assert!(
-        seen_enter,
-        "ball should Enter contact with the convex polygon collider"
-    );
+    assert!(seen_enter, "ball should Enter contact with the convex polygon collider");
 }
 
 // -------------------------------------------------------------------------
@@ -91,10 +84,8 @@ fn edge_collider_collision_enter_fires() {
 
     let edge = app.world.spawn();
     app.world.insert(edge, make_static());
-    app.world.insert(
-        edge,
-        Collider2D::edge(vec![Vec2::new(-5.0, 0.0), Vec2::new(5.0, 0.0)]),
-    );
+    app.world
+        .insert(edge, Collider2D::edge(vec![Vec2::new(-5.0, 0.0), Vec2::new(5.0, 0.0)]));
     insert_transform_2d(&mut app.world, edge, Vec2::new(0.0, 0.0));
 
     let ball = app.world.spawn();
@@ -113,10 +104,7 @@ fn edge_collider_collision_enter_fires() {
             break;
         }
     }
-    assert!(
-        seen_enter,
-        "ball should Enter contact with the edge (segment) collider"
-    );
+    assert!(seen_enter, "ball should Enter contact with the edge (segment) collider");
 }
 
 // -------------------------------------------------------------------------
@@ -135,8 +123,7 @@ fn physics_material_2d_restitution_affects_bounce_height() {
         // restitution-combine are `Average`, matching rapier defaults.
         let floor = app.world.spawn();
         app.world.insert(floor, make_static());
-        app.world
-            .insert(floor, Collider2D::rect(Vec2::new(20.0, 0.5)));
+        app.world.insert(floor, Collider2D::rect(Vec2::new(20.0, 0.5)));
         app.world.insert(
             floor,
             ColliderProps2D {
@@ -211,8 +198,7 @@ fn physics_material_2d_friction_affects_deceleration() {
 
         let floor = app.world.spawn();
         app.world.insert(floor, make_static());
-        app.world
-            .insert(floor, Collider2D::rect(Vec2::new(40.0, 0.5)));
+        app.world.insert(floor, Collider2D::rect(Vec2::new(40.0, 0.5)));
         app.world.insert(
             floor,
             ColliderProps2D {
@@ -245,11 +231,9 @@ fn physics_material_2d_friction_affects_deceleration() {
         let start_x = app.world.get::<GlobalTransform2D>(ball).unwrap().position.x;
 
         // Apply a horizontal impulse along +X.
-        app.world.resource_mut::<ForceBuffer2D>().add(
-            ball,
-            Vec2::new(5.0, 0.0),
-            ForceMode2D::Impulse,
-        );
+        app.world
+            .resource_mut::<ForceBuffer2D>()
+            .add(ball, Vec2::new(5.0, 0.0), ForceMode2D::Impulse);
 
         // Run enough ticks for the impulse-driven motion to fully decelerate
         // under contact friction (rapier's tangent friction reduces linear vel).
@@ -300,8 +284,7 @@ fn ccd_prevents_tunneling_through_thin_kinematic_collider() {
                 ..Rigidbody2D::default()
             },
         );
-        app.world
-            .insert(wall, Collider2D::rect(Vec2::new(wall_half_x, 1.0)));
+        app.world.insert(wall, Collider2D::rect(Vec2::new(wall_half_x, 1.0)));
         insert_transform_2d(&mut app.world, wall, Vec2::new(wall_x, 0.0));
 
         // High-speed dynamic body, gravity off so motion is purely along +X.
@@ -401,8 +384,7 @@ fn compound_collider_two_children_form_one_body() {
     // Wide static floor — wide enough to catch both child colliders.
     let floor = app.world.spawn();
     app.world.insert(floor, make_static());
-    app.world
-        .insert(floor, Collider2D::rect(Vec2::new(10.0, 0.5)));
+    app.world.insert(floor, Collider2D::rect(Vec2::new(10.0, 0.5)));
     insert_transform_2d(&mut app.world, floor, Vec2::new(0.0, 0.0));
 
     // Parent: Rigidbody2D + transforms, but NO Collider2D of its own.
@@ -467,12 +449,7 @@ fn compound_collider_two_children_form_one_body() {
     // The parent body must have fallen — it should land near y=0.5 + radius
     // = 0.8 (floor half-extent + circle radius). Just check it dropped from
     // its initial y=5.
-    let parent_y = app
-        .world
-        .get::<GlobalTransform2D>(parent)
-        .unwrap()
-        .position
-        .y;
+    let parent_y = app.world.get::<GlobalTransform2D>(parent).unwrap().position.y;
     assert!(
         parent_y < 5.0,
         "compound parent body should have fallen, got y={}",
@@ -591,9 +568,7 @@ fn compound_collider_rotates_with_parent_body() {
     // Child collider world position via rapier (`Collider::translation()` is
     // world-space for parented colliders).
     let child_world_pos = {
-        let col = backend
-            .get_collider(child)
-            .expect("child collider entity resolves");
+        let col = backend.get_collider(child).expect("child collider entity resolves");
         let t = col.translation();
         Vec2::new(t.x, t.y)
     };

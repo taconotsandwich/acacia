@@ -13,46 +13,31 @@ fn every_fullscreen_upload_byte_matches_shader_words() {
             _padding0: 0.0,
             _padding1: Vec2::ZERO,
         };
-        assert_eq!(
-            tonemap.encode().as_slice(),
-            float_bytes(&[value, 0.0, 0.0, 0.0])
-        );
+        assert_eq!(tonemap.encode().as_slice(), float_bytes(&[value, 0.0, 0.0, 0.0]));
         let prefilter = BloomPrefilterParamsGpu {
             threshold: value,
             knee: 0.5,
             _padding: Vec2::ZERO,
         };
-        assert_eq!(
-            prefilter.encode().as_slice(),
-            float_bytes(&[value, 0.5, 0.0, 0.0])
-        );
+        assert_eq!(prefilter.encode().as_slice(), float_bytes(&[value, 0.5, 0.0, 0.0]));
         let blur = BloomBlurParamsGpu {
             texel_size: Vec2::new(value, 0.25),
             radius: 7.0,
             _padding: 0.0,
         };
-        assert_eq!(
-            blur.encode().as_slice(),
-            float_bytes(&[value, 0.25, 7.0, 0.0])
-        );
+        assert_eq!(blur.encode().as_slice(), float_bytes(&[value, 0.25, 7.0, 0.0]));
         let combine = BloomCombineParamsGpu {
             intensity: value,
             scatter: 0.75,
             _padding: Vec2::ZERO,
         };
-        assert_eq!(
-            combine.encode().as_slice(),
-            float_bytes(&[value, 0.75, 0.0, 0.0])
-        );
+        assert_eq!(combine.encode().as_slice(), float_bytes(&[value, 0.75, 0.0, 0.0]));
         let aa = AntiAliasingParamsGpu {
             texel_size: Vec2::new(value, 0.125),
             quality: 3.0,
             sharpness: 0.375,
         };
-        assert_eq!(
-            aa.encode().as_slice(),
-            float_bytes(&[value, 0.125, 3.0, 0.375])
-        );
+        assert_eq!(aa.encode().as_slice(), float_bytes(&[value, 0.125, 3.0, 0.375]));
         let grading = ColorGradingParamsGpu {
             post_exposure: value,
             contrast: 2.0,
@@ -142,12 +127,7 @@ mod shader_tests {
             layout::Layout {
                 name: "BloomParams",
                 size: BloomBlurParamsGpu::SHADER_SIZE.get(),
-                fields: vec![
-                    ("x", blur[0]),
-                    ("y", blur[0] + 4),
-                    ("z", blur[1]),
-                    ("w", blur[2]),
-                ],
+                fields: vec![("x", blur[0]), ("y", blur[0] + 4), ("z", blur[1]), ("w", blur[2])],
             },
             layout::Layout {
                 name: "BloomParams",
@@ -163,8 +143,7 @@ mod shader_tests {
     }
 
     fn bloom_shader() -> String {
-        layout::registered_struct("bloom_f32", "BloomParams")
-            + "\n@compute @workgroup_size(1) fn main() {}"
+        layout::registered_struct("bloom_f32", "BloomParams") + "\n@compute @workgroup_size(1) fn main() {}"
     }
 
     #[test]

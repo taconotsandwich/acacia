@@ -123,10 +123,7 @@ impl<'a> ReferenceGraph<'a> {
             collect(self.root, &mut sites)?;
             self.sites = Some(sites);
         }
-        Ok(self
-            .sites
-            .as_ref()
-            .and_then(|sites| sites.get(&id).copied()))
+        Ok(self.sites.as_ref().and_then(|sites| sites.get(&id).copied()))
     }
 }
 
@@ -136,15 +133,10 @@ fn collect<'a>(table: &'a Table, sites: &mut BTreeMap<i64, &'a Table>) -> Result
     {
         return Err(TreeError::new(format!("'$id' {id} appears twice.")));
     }
-    table
-        .values()
-        .try_for_each(|value| collect_value(value, sites))
+    table.values().try_for_each(|value| collect_value(value, sites))
 }
 
-fn collect_value<'a>(
-    value: &'a Value,
-    sites: &mut BTreeMap<i64, &'a Table>,
-) -> Result<(), TreeError> {
+fn collect_value<'a>(value: &'a Value, sites: &mut BTreeMap<i64, &'a Table>) -> Result<(), TreeError> {
     match value {
         Value::Table(table) => collect(table, sites),
         Value::Array(items) => items.iter().try_for_each(|item| collect_value(item, sites)),
@@ -188,9 +180,7 @@ impl<'a> TreeReader<'a> {
         }
         match mode {
             LoadMode::Lenient => Ok(Resolution::Resolved(None)),
-            LoadMode::Strict => Err(TreeError::new(format!(
-                "'$ref' {id} names no object in the tree."
-            ))),
+            LoadMode::Strict => Err(TreeError::new(format!("'$ref' {id} names no object in the tree."))),
         }
     }
 
@@ -228,9 +218,7 @@ impl<'a> TreeReader<'a> {
         };
         Ok(implementations
             .iter()
-            .find(|implementation| {
-                implementation.simple_name == name || implementation.name == name
-            })
+            .find(|implementation| implementation.simple_name == name || implementation.name == name)
             .or_else(|| {
                 implementations.iter().find(|implementation| {
                     implementation
@@ -255,9 +243,7 @@ impl<'a> TreeReader<'a> {
         };
         let id = to_i64(stored)?;
         if id <= 0 {
-            return Err(TreeError::new(format!(
-                "'$id' must be positive, found {id}."
-            )));
+            return Err(TreeError::new(format!("'$id' must be positive, found {id}.")));
         }
         match self.graph.objects.entry(id) {
             Entry::Occupied(_) => Err(TreeError::new(format!("'$id' {id} appears twice."))),
@@ -275,16 +261,11 @@ impl<'a> TreeReader<'a> {
 
     /// A first occurrence whose type is no implementation of `contract`: `None` in a
     /// Lenient read.
-    pub(crate) fn unknown_type<S>(
-        &self,
-        type_name: &str,
-        contract: &str,
-    ) -> Result<Option<S>, TreeError> {
+    pub(crate) fn unknown_type<S>(&self, type_name: &str, contract: &str) -> Result<Option<S>, TreeError> {
         if self.mode() == LoadMode::Lenient {
             return Ok(None);
         }
-        let detail =
-            format!("'{type_name}' is not a known [Reference] implementation of '{contract}'.");
+        let detail = format!("'{type_name}' is not a known [Reference] implementation of '{contract}'.");
         Err(if self.is_data_asset() {
             TreeError::at_path(DATA_TYPE_KEY, detail)
         } else {

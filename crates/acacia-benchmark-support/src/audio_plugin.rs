@@ -40,17 +40,8 @@ impl AudioPluginFixture {
             if cfg!(target_os = "macos") {
                 provider.arg("-install_name").arg(&dependency);
             }
-            let output = provider
-                .arg(source)
-                .arg("-o")
-                .arg(&dependency)
-                .output()
-                .unwrap();
-            assert!(
-                output.status.success(),
-                "{}",
-                String::from_utf8_lossy(&output.stderr)
-            );
+            let output = provider.arg(source).arg("-o").arg(&dependency).output().unwrap();
+            assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         }
         command
             .arg(format!("-DMODE={mode}"))
@@ -64,11 +55,7 @@ impl AudioPluginFixture {
             command.arg(&dependency);
         }
         let output = command.output().unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         if mode == 6 {
             std::fs::remove_file(dependency).unwrap();
         }

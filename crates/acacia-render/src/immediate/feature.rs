@@ -42,10 +42,7 @@ impl RenderFeature for ImmediateDepthFeature {
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color("hdr".into()),
-            PipelineSlot::Depth("depth".into()),
-        ]
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
@@ -153,11 +150,7 @@ impl RenderFeature for ImmediateOverlayFeature {
                 let Some(gpu_draw) = world.get_resource::<ImmediateDrawGpu>() else {
                     return;
                 };
-                let Some(target_id) = resources
-                    .resource_names
-                    .get(FRAME_TARGET_GRAPH_OUTPUT)
-                    .copied()
-                else {
+                let Some(target_id) = resources.resource_names.get(FRAME_TARGET_GRAPH_OUTPUT).copied() else {
                     return;
                 };
                 let Some(target_handle) = resources.allocations.texture_handle(target_id) else {

@@ -28,10 +28,7 @@ fn fixture() -> MetalBackendAbi {
                         texture: None,
                         sampler: None,
                     }],
-                    sized_bindings: vec![MetalSizedBinding {
-                        group: 0,
-                        binding: 0,
-                    }],
+                    sized_bindings: vec![MetalSizedBinding { group: 0, binding: 0 }],
                     buffer_binding_requirements: vec![MetalBufferBindingRequirement {
                         group: 0,
                         binding: 0,
@@ -64,10 +61,7 @@ fn decoder_rejects_unsupported_version() {
     encoded[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
     assert_eq!(
         decode_metal_backend_abi(&encoded).unwrap_err().to_string(),
-        format!(
-            "Metal shader ABI: unsupported version {}; expected 1",
-            u32::MAX
-        )
+        format!("Metal shader ABI: unsupported version {}; expected 1", u32::MAX)
     );
 }
 
@@ -149,28 +143,21 @@ fn decoder_rejects_trailing_bytes() {
 #[test]
 fn encoder_rejects_noncanonical_maps_and_baked_constants() {
     let mut abi = fixture();
-    abi.shader.entry_points[0]
-        .extension
-        .bindings
-        .push(MetalBindingMap {
-            group: 0,
-            binding: 0,
-            buffer: None,
-            texture: Some(0),
-            sampler: None,
-        });
+    abi.shader.entry_points[0].extension.bindings.push(MetalBindingMap {
+        group: 0,
+        binding: 0,
+        buffer: None,
+        texture: Some(0),
+        sampler: None,
+    });
     assert!(encode_metal_backend_abi(&abi).is_err());
 
     let mut abi = fixture();
-    abi.shader.entry_points[0]
-        .extension
-        .function_constant_ids
-        .push(11);
+    abi.shader.entry_points[0].extension.function_constant_ids.push(11);
     assert!(encode_metal_backend_abi(&abi).is_err());
 
     let mut abi = fixture();
-    abi.shader.entry_points[0].extension.baked_constants[0].value =
-        PipelineConstantValue::F32(f32::NAN);
+    abi.shader.entry_points[0].extension.baked_constants[0].value = PipelineConstantValue::F32(f32::NAN);
     assert!(encode_metal_backend_abi(&abi).is_err());
 }
 
@@ -178,10 +165,9 @@ fn encoder_rejects_noncanonical_maps_and_baked_constants() {
 fn codec_round_trips_a_sized_member_the_entry_point_does_not_bind() {
     let mut expected = fixture();
     let extension = &mut expected.shader.entry_points[0].extension;
-    extension.sized_bindings.push(MetalSizedBinding {
-        group: 0,
-        binding: 1,
-    });
+    extension
+        .sized_bindings
+        .push(MetalSizedBinding { group: 0, binding: 1 });
 
     let encoded = encode_metal_backend_abi(&expected).unwrap();
     assert_eq!(decode_metal_backend_abi(&encoded).unwrap(), expected);
@@ -198,10 +184,9 @@ fn encoder_rejects_a_sized_member_mapped_to_a_texture() {
         texture: Some(0),
         sampler: None,
     });
-    extension.sized_bindings.push(MetalSizedBinding {
-        group: 0,
-        binding: 1,
-    });
+    extension
+        .sized_bindings
+        .push(MetalSizedBinding { group: 0, binding: 1 });
 
     assert_eq!(
         encode_metal_backend_abi(&abi).unwrap_err().to_string(),

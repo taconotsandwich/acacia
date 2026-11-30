@@ -19,11 +19,7 @@ pub(super) fn apply_direct_import_event(
             if let Some(flight) = in_flight {
                 flight.mark_available(path);
             }
-            direct_targets.extend(direct_event_targets(
-                path,
-                EventState::Present,
-                importable_exts,
-            ));
+            direct_targets.extend(direct_event_targets(path, EventState::Present, importable_exts));
         }
         EventState::Removed => {
             pending_imports.forget(path);
@@ -41,10 +37,8 @@ pub(super) fn retain_importable_queued_paths(
     held_retries: &mut HeldImportRetries,
     importable_exts: &HashSet<String>,
 ) {
-    pending_imports
-        .retain(|path| matches!(classify_event(path, importable_exts), EventClass::Import(_)));
-    held_retries
-        .retain(|path| matches!(classify_event(path, importable_exts), EventClass::Import(_)));
+    pending_imports.retain(|path| matches!(classify_event(path, importable_exts), EventClass::Import(_)));
+    held_retries.retain(|path| matches!(classify_event(path, importable_exts), EventClass::Import(_)));
 }
 
 pub(super) fn note_importable_target(

@@ -1,28 +1,17 @@
 use acacia_asset::{
-    AssetRegistry, ImportStage, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration,
-    ImporterImplementation, ImporterMetadata, ImporterSettingsSchema,
+    AssetRegistry, ImportStage, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation,
+    ImporterMetadata, ImporterSettingsSchema,
 };
 
 use super::resolve_binding;
 
 fn catalog() -> ImporterCatalog {
     let declaration = ImporterDeclaration::new(
-        ImporterMetadata::new(
-            "image",
-            "test-image",
-            "acacia-test",
-            ["png"],
-            ImportStage::Source,
-        ),
+        ImporterMetadata::new("image", "test-image", "acacia-test", ["png"], ImportStage::Source),
         ImporterSettingsSchema::empty(),
     )
     .unwrap();
-    let entry = ImporterCatalogEntry::new(
-        declaration,
-        ImporterImplementation::BuiltIn,
-        "acacia-test-engine",
-    )
-    .unwrap();
+    let entry = ImporterCatalogEntry::new(declaration, ImporterImplementation::BuiltIn, "acacia-test-engine").unwrap();
     ImporterCatalog::new(vec![entry]).unwrap()
 }
 

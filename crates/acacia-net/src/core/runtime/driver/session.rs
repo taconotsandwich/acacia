@@ -4,9 +4,7 @@ use flume::Sender as FlumeSender;
 
 use crate::core::channel::ChannelKind;
 use crate::core::codec;
-use crate::core::net::{
-    ConnectionId, NetEvent, SessionGeneration, SessionRole, SessionState, SessionStatus,
-};
+use crate::core::net::{ConnectionId, NetEvent, SessionGeneration, SessionRole, SessionState, SessionStatus};
 use crate::core::transport::TransportError;
 
 use super::super::NetDriver;
@@ -19,11 +17,10 @@ impl NetDriver {
         authoritative_id: ConnectionId,
     ) -> Result<(), TransportError> {
         let frame = codec::encode_assign_client_id(authoritative_id.0);
-        self.transport.as_mut().ok_or(TransportError::Closed)?.send(
-            transport_conn,
-            ChannelKind::ReliableOrdered,
-            frame,
-        )
+        self.transport
+            .as_mut()
+            .ok_or(TransportError::Closed)?
+            .send(transport_conn, ChannelKind::ReliableOrdered, frame)
     }
 
     pub(super) fn fail_start(
@@ -38,9 +35,7 @@ impl NetDriver {
         self.active_generation = None;
         self.client_authority_conn = None;
         self.pending_client_connected = None;
-        self.shared
-            .authoritative_client_id
-            .store(0, Ordering::Release);
+        self.shared.authoritative_client_id.store(0, Ordering::Release);
         self.shared
             .authenticated_clients
             .lock()
@@ -77,9 +72,7 @@ impl NetDriver {
         self.active_generation = None;
         self.client_authority_conn = None;
         self.pending_client_connected = None;
-        self.shared
-            .authoritative_client_id
-            .store(0, Ordering::Release);
+        self.shared.authoritative_client_id.store(0, Ordering::Release);
         self.shared
             .authenticated_clients
             .lock()
@@ -100,24 +93,11 @@ impl NetDriver {
     }
 
     pub(super) fn session_status(&self) -> SessionStatus {
-        *self
-            .shared
-            .session
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
+        *self.shared.session.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    pub(super) fn set_session_state(
-        &self,
-        generation: SessionGeneration,
-        role: SessionRole,
-        state: SessionState,
-    ) {
-        let mut status = self
-            .shared
-            .session
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+    pub(super) fn set_session_state(&self, generation: SessionGeneration, role: SessionRole, state: SessionState) {
+        let mut status = self.shared.session.lock().unwrap_or_else(|e| e.into_inner());
         if status.generation == generation {
             *status = SessionStatus {
                 role,
@@ -128,33 +108,21 @@ impl NetDriver {
     }
 
     pub(super) fn set_session_stopped_if(&self, generation: SessionGeneration) {
-        let mut status = self
-            .shared
-            .session
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let mut status = self.shared.session.lock().unwrap_or_else(|e| e.into_inner());
         if status.generation == generation {
             *status = SessionStatus {
                 role: SessionRole::Offline,
                 state: SessionState::Stopped,
                 generation,
             };
-            self.shared
-                .authoritative_client_id
-                .store(0, Ordering::Release);
+            self.shared.authoritative_client_id.store(0, Ordering::Release);
         }
     }
 
     pub(super) fn set_session_stopped(&self) {
-        let mut status = self
-            .shared
-            .session
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let mut status = self.shared.session.lock().unwrap_or_else(|e| e.into_inner());
         status.role = SessionRole::Offline;
         status.state = SessionState::Stopped;
-        self.shared
-            .authoritative_client_id
-            .store(0, Ordering::Release);
+        self.shared.authoritative_client_id.store(0, Ordering::Release);
     }
 }

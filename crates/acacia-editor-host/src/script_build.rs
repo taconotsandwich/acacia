@@ -1,8 +1,8 @@
 use acacia_editor::play::ScriptReloadResult;
 use acacia_editor::project::BuildOutcome;
 use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
-    EditorSession, ScriptChangePolicy, ScriptReloadState,
+    EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession,
+    ScriptChangePolicy, ScriptReloadState,
 };
 use acacia_editor::state::ConsoleEntry;
 use std::cell::RefCell;
@@ -44,10 +44,7 @@ pub fn apply_script_build(
             "Script reload is locked; reload remains pending.",
             "script reload pending",
         ));
-        return merge_script_reload_message(
-            build_result,
-            "Script reload pending because reload is locked.",
-        );
+        return merge_script_reload_message(build_result, "Script reload pending because reload is locked.");
     }
 
     match state.script_change_policy() {
@@ -70,10 +67,7 @@ pub fn apply_script_build(
                 "Script reload deferred until play mode exits.",
                 "script reload pending",
             ));
-            merge_script_reload_message(
-                build_result,
-                "Script reload pending until play mode exits.",
-            )
+            merge_script_reload_message(build_result, "Script reload pending until play mode exits.")
         }
         ScriptChangePolicy::StopPlayAndReload => {
             drop(state);
@@ -129,35 +123,25 @@ pub fn reload_play_scripts(session: &mut EditorSession) -> Result<ScriptReloadRe
     }
 
     session.set_script_reload_state(ScriptReloadState::Reloading);
-    session.push_console_entry(ConsoleEntry::info(
-        "Before script reload.",
-        "before script reload",
-    ));
+    session.push_console_entry(ConsoleEntry::info("Before script reload.", "before script reload"));
 
     let outcome = session.reload_active_play_scripts();
     match outcome {
         Ok(result) => {
             session.set_script_reload_state(ScriptReloadState::Idle);
-            session.push_console_entry(ConsoleEntry::info(
-                result.message.clone(),
-                "after script reload",
-            ));
+            session.push_console_entry(ConsoleEntry::info(result.message.clone(), "after script reload"));
             Ok(result)
         }
         Err(err) => {
             let message = err.to_string();
             session.set_script_reload_state(ScriptReloadState::ReloadFailed);
-            session
-                .push_console_entry(ConsoleEntry::error(message.clone(), "script reload failed"));
+            session.push_console_entry(ConsoleEntry::error(message.clone(), "script reload failed"));
             Err(message)
         }
     }
 }
 
-fn merge_script_reload_message(
-    mut result: EditorCommandResult,
-    reload_message: &str,
-) -> EditorCommandResult {
+fn merge_script_reload_message(mut result: EditorCommandResult, reload_message: &str) -> EditorCommandResult {
     result.message = format!("{} {reload_message}", result.message);
     for hint in [
         EditorRefreshHint::Console,
@@ -171,10 +155,7 @@ fn merge_script_reload_message(
     result
 }
 
-pub fn refresh_native_scripts(
-    session: &mut EditorSession,
-    project_dir: &Path,
-) -> Vec<EditorRefreshHint> {
+pub fn refresh_native_scripts(session: &mut EditorSession, project_dir: &Path) -> Vec<EditorRefreshHint> {
     if let Err(error) = acacia_editor_manifest::refresh_native_script_manifest(project_dir) {
         session.push_console_entry(ConsoleEntry::warn(
             format!("Rust script manifest refresh failed: {error}"),

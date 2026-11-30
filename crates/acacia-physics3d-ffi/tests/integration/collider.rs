@@ -2,10 +2,9 @@ use acacia_ecs::world::World;
 
 use acacia_physics3d::{Collider3D, ColliderProps3D};
 use acacia_physics3d_ffi::collider::{
-    COLLIDER_TYPE_BOX, COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_SPHERE, COLLIDER_TYPE_TRIMESH,
-    FfiBoxCollider, FfiColliderProps, FfiSphereCollider, acacia_box_collider_get,
-    acacia_box_collider_set, acacia_collider_get_type, acacia_collider_props_get,
-    acacia_collider_props_set, acacia_heightfield_collider_set, acacia_sphere_collider_set,
+    COLLIDER_TYPE_BOX, COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_SPHERE, COLLIDER_TYPE_TRIMESH, FfiBoxCollider,
+    FfiColliderProps, FfiSphereCollider, acacia_box_collider_get, acacia_box_collider_set, acacia_collider_get_type,
+    acacia_collider_props_get, acacia_collider_props_set, acacia_heightfield_collider_set, acacia_sphere_collider_set,
     acacia_trimesh_collider_set,
 };
 use acacia_scripting_core::abi::Out;
@@ -13,8 +12,7 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred,
-    flush_core_commands,
+    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
 
@@ -50,11 +48,7 @@ fn collider_props_round_trip() {
         let props = FfiColliderProps {
             collision_membership: 1,
             collision_mask: u32::MAX,
-            offset: FfiVec3 {
-                x: 1.0,
-                y: 2.0,
-                z: 3.0,
-            },
+            offset: FfiVec3 { x: 1.0, y: 2.0, z: 3.0 },
             friction: 0.3,
             restitution: 0.8,
             density: 5.0,
@@ -67,10 +61,8 @@ fn collider_props_round_trip() {
         let status = acacia_collider_props_set(entity, Some(&props));
         assert_eq!(status, StatusCode::Ok);
 
-        let out = written(default_props(), |out| {
-            acacia_collider_props_get(entity, out)
-        })
-        .expect("the props were just set");
+        let out =
+            written(default_props(), |out| acacia_collider_props_get(entity, out)).expect("the props were just set");
         assert_eq!(out.offset.x, 1.0);
         assert_eq!(out.offset.y, 2.0);
         assert_eq!(out.offset.z, 3.0);
@@ -91,11 +83,7 @@ fn collider_props_reject_invalid_ffi_values() {
     let mut props = FfiColliderProps {
         collision_membership: 1,
         collision_mask: u32::MAX,
-        offset: FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
+        offset: FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
         friction: 0.3,
         restitution: 0.8,
         density: 5.0,
@@ -133,18 +121,13 @@ fn box_collider_round_trip() {
         let entity = acacia_entity_create();
 
         let data = FfiBoxCollider {
-            half_extents: FfiVec3 {
-                x: 1.0,
-                y: 2.0,
-                z: 3.0,
-            },
+            half_extents: FfiVec3 { x: 1.0, y: 2.0, z: 3.0 },
         };
 
         let status = acacia_box_collider_set(entity, Some(&data));
         assert_eq!(status, StatusCode::Ok);
 
-        let out = written(EMPTY_BOX, |out| acacia_box_collider_get(entity, out))
-            .expect("the box was just set");
+        let out = written(EMPTY_BOX, |out| acacia_box_collider_get(entity, out)).expect("the box was just set");
         assert_eq!(out.half_extents.x, 1.0);
         assert_eq!(out.half_extents.y, 2.0);
         assert_eq!(out.half_extents.z, 3.0);
@@ -165,11 +148,7 @@ fn deferred_box_collider_reads_through_and_flushes() {
         begin_script_overlay();
 
         let data = FfiBoxCollider {
-            half_extents: FfiVec3 {
-                x: 2.0,
-                y: 3.0,
-                z: 4.0,
-            },
+            half_extents: FfiVec3 { x: 2.0, y: 3.0, z: 4.0 },
         };
         let status = acacia_box_collider_set(entity, Some(&data));
         assert_eq!(status, StatusCode::Ok);
@@ -179,8 +158,8 @@ fn deferred_box_collider_reads_through_and_flushes() {
             Ok(COLLIDER_TYPE_BOX)
         );
 
-        let out = written(EMPTY_BOX, |out| acacia_box_collider_get(entity, out))
-            .expect("the deferred box reads through");
+        let out =
+            written(EMPTY_BOX, |out| acacia_box_collider_get(entity, out)).expect("the deferred box reads through");
         assert_eq!(out.half_extents.x, 2.0);
 
         scope.with_mut(|world| {
@@ -197,12 +176,10 @@ fn deferred_box_collider_reads_through_and_flushes() {
         exit_deferred();
         scope.with_mut(flush_core_commands);
 
-        scope.with_mut(
-            |world| match world.get_component::<Collider3D>(e).as_deref() {
-                Some(Collider3D::Box { half_extents }) => assert_eq!(half_extents.x, 2.0),
-                other => panic!("expected flushed box collider, got {other:?}"),
-            },
-        );
+        scope.with_mut(|world| match world.get_component::<Collider3D>(e).as_deref() {
+            Some(Collider3D::Box { half_extents }) => assert_eq!(half_extents.x, 2.0),
+            other => panic!("expected flushed box collider, got {other:?}"),
+        });
 
         reset_dispatch_state();
     })
@@ -248,9 +225,7 @@ fn collider_props_get_no_component_returns_not_found() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = written(default_props(), |out| {
-            acacia_collider_props_get(entity, out)
-        });
+        let status = written(default_props(), |out| acacia_collider_props_get(entity, out));
         assert_eq!(status, Err(StatusCode::ComponentNotFound));
     })
     .expect("no world is bound");
@@ -310,9 +285,7 @@ fn trimesh_collider_set_stores_component() {
 
         // SAFETY: `vertices` holds 3 vertices of three floats and `indices` one
         // triangle of three indices.
-        let status = unsafe {
-            acacia_trimesh_collider_set(entity, vertices.as_ptr(), 3, indices.as_ptr(), 1)
-        };
+        let status = unsafe { acacia_trimesh_collider_set(entity, vertices.as_ptr(), 3, indices.as_ptr(), 1) };
         assert_eq!(status, StatusCode::Ok);
 
         assert_eq!(
@@ -329,14 +302,9 @@ fn trimesh_collider_set_empty_mesh_returns_invalid_argument() {
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         // SAFETY: both counts are zero, so neither pointer is read.
-        let status = unsafe {
-            acacia_trimesh_collider_set(entity, std::ptr::null(), 0, std::ptr::null(), 0)
-        };
+        let status = unsafe { acacia_trimesh_collider_set(entity, std::ptr::null(), 0, std::ptr::null(), 0) };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(
-            peek_last_error(),
-            "trimesh needs at least one vertex and one triangle"
-        );
+        assert_eq!(peek_last_error(), "trimesh needs at least one vertex and one triangle");
     })
     .expect("no world is bound");
 }
@@ -350,9 +318,7 @@ fn heightfield_collider_set_stores_component() {
         let heights: [f32; 4] = [0.0, 1.0, 2.0, 3.0];
 
         // SAFETY: `heights` holds the 2 x 2 grid.
-        let status = unsafe {
-            acacia_heightfield_collider_set(entity, heights.as_ptr(), 2, 2, 10.0, 1.0, 10.0)
-        };
+        let status = unsafe { acacia_heightfield_collider_set(entity, heights.as_ptr(), 2, 2, 10.0, 1.0, 10.0) };
         assert_eq!(status, StatusCode::Ok);
 
         assert_eq!(
@@ -376,13 +342,9 @@ fn heightfield_collider_set_empty_grid_returns_invalid_argument() {
         ] {
             // SAFETY: one dimension is zero, so the export refuses the grid
             // before reading `ptr`.
-            let status =
-                unsafe { acacia_heightfield_collider_set(entity, ptr, rows, cols, 1.0, 1.0, 1.0) };
+            let status = unsafe { acacia_heightfield_collider_set(entity, ptr, rows, cols, 1.0, 1.0, 1.0) };
             assert_eq!(status, StatusCode::InvalidArgument);
-            assert_eq!(
-                peek_last_error(),
-                "heightfield needs at least one row and one column"
-            );
+            assert_eq!(peek_last_error(), "heightfield needs at least one row and one column");
         }
     })
     .expect("no world is bound");
@@ -396,14 +358,9 @@ fn trimesh_collider_set_null_vertices_returns_invalid_argument() {
         let indices: [u32; 3] = [0, 1, 2];
         // SAFETY: `vertices_ptr` is null, which the export refuses before
         // reading; `indices` holds one triangle.
-        let status = unsafe {
-            acacia_trimesh_collider_set(entity, std::ptr::null(), 3, indices.as_ptr(), 1)
-        };
+        let status = unsafe { acacia_trimesh_collider_set(entity, std::ptr::null(), 3, indices.as_ptr(), 1) };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(
-            peek_last_error(),
-            "vertices_ptr: null pointer with length 3"
-        );
+        assert_eq!(peek_last_error(), "vertices_ptr: null pointer with length 3");
     })
     .expect("no world is bound");
 }
@@ -416,22 +373,10 @@ fn heightfield_collider_set_overflowing_size_returns_invalid_argument() {
         let heights = [0.0_f32; 4];
         // SAFETY: `i32::MAX * i32::MAX` heights cannot fit in memory, so the
         // export refuses the size before reading `heights`.
-        let status = unsafe {
-            acacia_heightfield_collider_set(
-                entity,
-                heights.as_ptr(),
-                i32::MAX,
-                i32::MAX,
-                1.0,
-                1.0,
-                1.0,
-            )
-        };
+        let status =
+            unsafe { acacia_heightfield_collider_set(entity, heights.as_ptr(), i32::MAX, i32::MAX, 1.0, 1.0, 1.0) };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(
-            peek_last_error(),
-            "heights_ptr: length too large: 4611686014132420609"
-        );
+        assert_eq!(peek_last_error(), "heights_ptr: length too large: 4611686014132420609");
     })
     .expect("no world is bound");
 }

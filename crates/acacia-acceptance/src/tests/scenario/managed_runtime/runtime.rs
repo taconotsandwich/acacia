@@ -7,15 +7,12 @@ use acacia_app::{App, MinimalPlugins};
 use acacia_binary::{Table, binary_value::encode_table};
 use {
     acacia_script_fields::PendingScriptFields,
-    acacia_scripting_core::{
-        ManagedLifecycleRegistry, ManagedScriptStore, ScriptTypeMap, script_host::ScriptTypeId,
-    },
+    acacia_scripting_core::{ManagedLifecycleRegistry, ManagedScriptStore, ScriptTypeMap, script_host::ScriptTypeId},
 };
 
 use super::fixture::BuiltManagedFixture;
 use crate::scenario::reviewed_managed::{
-    EVIDENCE_FILE, ManagedClockArtifact, ManagedProducerArtifact, ManagedTeardownArtifact,
-    worker_clr_environment,
+    EVIDENCE_FILE, ManagedClockArtifact, ManagedProducerArtifact, ManagedTeardownArtifact, worker_clr_environment,
 };
 
 pub(super) const FIELD_SCRIPT_NAME: &str = "AcaciaAcceptance.ManagedRuntime.FieldBoundaryProbe";
@@ -81,11 +78,7 @@ impl ManagedRuntimeHarness {
         fixed.delta_secs = seconds;
         self.app.update();
         assert_eq!(
-            self.app
-                .world
-                .resource::<acacia_app::Time>()
-                .delta_secs()
-                .to_bits(),
+            self.app.world.resource::<acacia_app::Time>().delta_secs().to_bits(),
             seconds_bits
         );
         let fixed = self.app.world.resource::<acacia_ecs::FixedTimestep>();
@@ -93,11 +86,7 @@ impl ManagedRuntimeHarness {
         assert_eq!(fixed.delta_secs.to_bits(), seconds_bits);
     }
 
-    pub(super) fn stage_script(
-        &mut self,
-        script_name: &str,
-        authored: &Table,
-    ) -> acacia_core::Entity {
+    pub(super) fn stage_script(&mut self, script_name: &str, authored: &Table) -> acacia_core::Entity {
         assert!(!acacia_runtime::managed_play_is_loaded(&self.app.world));
         let entity = acacia_node::create_node(&mut self.app.world, acacia_node::NodeDimension::D3);
         let mut pending = PendingScriptFields::default();
@@ -108,9 +97,8 @@ impl ManagedRuntimeHarness {
     }
 
     pub(super) fn setup(&mut self) {
-        let loaded =
-            acacia_runtime::setup_managed_play(&mut self.app, &self.fixture.scripts_dir(), &[])
-                .expect("initialize production managed play");
+        let loaded = acacia_runtime::setup_managed_play(&mut self.app, &self.fixture.scripts_dir(), &[])
+            .expect("initialize production managed play");
         assert!(loaded, "managed fixture must install one CoreCLR session");
         assert!(acacia_runtime::managed_play_is_loaded(&self.app.world));
     }
@@ -160,9 +148,7 @@ impl ManagedRuntimeHarness {
             .world
             .get_resource::<acacia_script_cs::data_dispatch::DataDispatcher>()
             .is_some_and(|dispatcher| {
-                dispatcher.load.is_some()
-                    && dispatcher.evict.is_some()
-                    && dispatcher.reload.is_some()
+                dispatcher.load.is_some() && dispatcher.evict.is_some() && dispatcher.reload.is_some()
             });
         let play_dispatch_ready = self
             .app
@@ -178,8 +164,8 @@ impl ManagedRuntimeHarness {
     }
 
     pub(super) fn finish(mut self, expected_detached: usize) -> ManagedTeardownArtifact {
-        let detached = acacia_runtime::teardown_managed_play(&mut self.app.world)
-            .expect("tear down production managed play");
+        let detached =
+            acacia_runtime::teardown_managed_play(&mut self.app.world).expect("tear down production managed play");
         assert_eq!(detached, expected_detached);
         let artifact = teardown_projection(&self.app, detached);
         self.finished = true;

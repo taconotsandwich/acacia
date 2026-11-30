@@ -19,8 +19,7 @@ fn compressed_segments_sample_only_retained_bones_at_boundaries_and_reverse_time
                 "acacia.animation3d.clipsegment",
             )],
         );
-        let handle = server
-            .load_from_bytes::<crate::clip::streaming::ClipSegment>(segment.id, &segment.bytes);
+        let handle = server.load_from_bytes::<crate::clip::streaming::ClipSegment>(segment.id, &segment.bytes);
         assert!(handle.get().is_some(), "{:?}", handle.error());
     }
     let clip = crate::test_assets::load(&mut server, owner, &segmented.clip);
@@ -30,9 +29,7 @@ fn compressed_segments_sample_only_retained_bones_at_boundaries_and_reverse_time
     for time in [0.0, 0.4, 0.8, 1.999, 2.0, -0.1, 0.3, -4.0] {
         scratch.streams.begin_frame();
         let mut output = PoseBuffer::new(3);
-        loaded
-            .sample_lod(&lod, time, &mut output, &mut scratch)
-            .unwrap();
+        loaded.sample_lod(&lod, time, &mut output, &mut scratch).unwrap();
         scratch.streams.finish_frame();
         let mut reference = PoseBuffer::from_rest_pose(&skeleton);
         source.sample(time, &skeleton, &mut reference).unwrap();

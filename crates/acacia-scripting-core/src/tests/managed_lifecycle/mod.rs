@@ -25,29 +25,13 @@ fn registration_set_commits_atomically() {
         )
         .unwrap();
 
-    assert!(
-        registry
-            .descriptor(ScriptTypeId(1), CallbackMask::CB_UPDATE)
-            .is_some()
-    );
-    assert!(
-        registry
-            .descriptor(ScriptTypeId(2), CallbackMask::CB_START)
-            .is_none()
-    );
+    assert!(registry.descriptor(ScriptTypeId(1), CallbackMask::CB_UPDATE).is_some());
+    assert!(registry.descriptor(ScriptTypeId(2), CallbackMask::CB_START).is_none());
     assert_eq!(registry.revision(), original_revision);
 
     registry.commit_registration_set();
-    assert!(
-        registry
-            .descriptor(ScriptTypeId(1), CallbackMask::CB_UPDATE)
-            .is_none()
-    );
-    assert!(
-        registry
-            .descriptor(ScriptTypeId(2), CallbackMask::CB_START)
-            .is_some()
-    );
+    assert!(registry.descriptor(ScriptTypeId(1), CallbackMask::CB_UPDATE).is_none());
+    assert!(registry.descriptor(ScriptTypeId(2), CallbackMask::CB_START).is_some());
     assert_ne!(registry.revision(), original_revision);
 }
 
@@ -73,16 +57,8 @@ fn aborted_registration_preserves_active_descriptors() {
         .unwrap();
     registry.abort_registration_set();
 
-    assert!(
-        registry
-            .descriptor(ScriptTypeId(1), CallbackMask::CB_UPDATE)
-            .is_some()
-    );
-    assert!(
-        registry
-            .descriptor(ScriptTypeId(2), CallbackMask::CB_UPDATE)
-            .is_none()
-    );
+    assert!(registry.descriptor(ScriptTypeId(1), CallbackMask::CB_UPDATE).is_some());
+    assert!(registry.descriptor(ScriptTypeId(2), CallbackMask::CB_UPDATE).is_none());
     assert_eq!(registry.revision(), original_revision);
 }
 
@@ -90,10 +66,7 @@ fn aborted_registration_preserves_active_descriptors() {
 fn missing_descriptor_is_world_exclusive() {
     let registry = ManagedLifecycleRegistry::new();
     let descriptor = registry.descriptor_or_fallback(ScriptTypeId(99), CallbackMask::CB_FIXED);
-    assert_eq!(
-        descriptor.access_mode(),
-        ManagedLifecycleAccessMode::WorldExclusive
-    );
+    assert_eq!(descriptor.access_mode(), ManagedLifecycleAccessMode::WorldExclusive);
     assert!(descriptor.reads().is_empty());
     assert!(descriptor.writes().is_empty());
 }
@@ -115,11 +88,7 @@ fn declared_access_rejects_duplicate_and_conflicting_keys() {
 fn registration_rejects_non_lifecycle_bits() {
     let mut registry = ManagedLifecycleRegistry::new();
     assert_eq!(
-        registry.register(
-            ScriptTypeId(1),
-            0,
-            ManagedLifecycleDescriptor::world_exclusive(),
-        ),
+        registry.register(ScriptTypeId(1), 0, ManagedLifecycleDescriptor::world_exclusive(),),
         Err(ManagedLifecycleRegistryError::InvalidCallbackBit(0))
     );
     assert_eq!(

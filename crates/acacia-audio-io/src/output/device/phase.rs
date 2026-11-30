@@ -15,9 +15,10 @@ pub(super) fn build(
     failure: Arc<DeviceFailure>,
 ) -> Result<DeviceStream, cpal::Error> {
     let unsupported = |error| cpal::Error::with_message(cpal::ErrorKind::UnsupportedConfig, error);
-    consumer.session.ensure_platform().map_err(|error| {
-        cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string())
-    })?;
+    consumer
+        .session
+        .ensure_platform()
+        .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string()))?;
     let format = audio_format(config.sample_rate, layout).map_err(unsupported)?;
     let mut adapter = convert::FormatAdapter::with_layout(
         consumer.format,
@@ -33,8 +34,8 @@ pub(super) fn build(
     // PHASE chooses its callback size; this is conversion storage, not a claim
     // that the framework accepted the application's preferred buffer size.
     let source_frames = adapter.source_frames(FALLBACK_MAX_CALLBACK_FRAMES);
-    let mut planar = PlanarBuffer::new(config.channels, 256, &consumer.memory)
-        .map_err(super::build::preparation_error)?;
+    let mut planar =
+        PlanarBuffer::new(config.channels, 256, &consumer.memory).map_err(super::build::preparation_error)?;
     let host_time = HostTime::new().map_err(unsupported)?;
     let on_failure = {
         let consumer = consumer.clone();
@@ -61,8 +62,7 @@ pub(super) fn build(
                 )
             }?;
             if frames != 0
-                && stopwatch.elapsed()
-                    > Duration::from_secs_f64(f64::from(frames) / f64::from(config.sample_rate))
+                && stopwatch.elapsed() > Duration::from_secs_f64(f64::from(frames) / f64::from(config.sample_rate))
             {
                 consumer.diagnostics.record_callback_deadline_miss();
             }
@@ -109,9 +109,7 @@ impl DeviceConsumer {
             consumer.set_host_delay(delay);
             let phase = cursor.phase(consumer.generation());
             // SAFETY: forwarded from this function's own contract.
-            result = unsafe {
-                planar.output(output, frames, |pcm| adapter.render(consumer, cursor, pcm))
-            };
+            result = unsafe { planar.output(output, frames, |pcm| adapter.render(consumer, cursor, pcm)) };
             if result.is_ok() {
                 adapter.request_frames(consumer, phase, frames as usize);
             }

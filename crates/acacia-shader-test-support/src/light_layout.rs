@@ -37,9 +37,7 @@ fn light_struct_layouts(wgsl: &str) -> Vec<(u32, Vec<(String, u32)>)> {
 
 /// Asserts every `GpuLight3D` the named registries declare has the uploaded
 /// layout, and returns the `crate/set` names that declare one.
-pub fn light_declaring_sets(
-    registries: &[(&'static str, &'static [ShaderVariantSet])],
-) -> BTreeSet<String> {
+pub fn light_declaring_sets(registries: &[(&'static str, &'static [ShaderVariantSet])]) -> BTreeSet<String> {
     let expected: Vec<(String, u32)> = LIGHT_MEMBERS
         .iter()
         .map(|(name, offset)| ((*name).to_string(), *offset))

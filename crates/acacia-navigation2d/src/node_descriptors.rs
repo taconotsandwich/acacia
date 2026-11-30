@@ -39,11 +39,7 @@ pub fn register_nav_mesh_surface_2d_descriptor(registry: &mut NodeComponentRegis
                     },
                 ),
                 field("area_override", "Area Override", desc::FieldType::U32),
-                field(
-                    "collect_children",
-                    "Collect Children",
-                    desc::FieldType::Bool,
-                ),
+                field("collect_children", "Collect Children", desc::FieldType::Bool),
                 field(
                     "outline",
                     "Outline",
@@ -65,33 +61,11 @@ pub fn register_nav_mesh_agent_2d_descriptor(registry: &mut NodeComponentRegistr
             vec![
                 field("agent_type_id", "Agent Type ID", desc::FieldType::U32),
                 field_with_range!("speed", "Speed", desc::FieldType::F32, 0.0, 20.0),
-                field_with_range!(
-                    "angular_speed",
-                    "Angular Speed",
-                    desc::FieldType::F32,
-                    0.0,
-                    720.0,
-                ),
-                field_with_range!(
-                    "acceleration",
-                    "Acceleration",
-                    desc::FieldType::F32,
-                    0.0,
-                    30.0,
-                ),
-                field_with_range!(
-                    "stopping_distance",
-                    "Stopping Distance",
-                    desc::FieldType::F32,
-                    0.0,
-                    2.0,
-                ),
+                field_with_range!("angular_speed", "Angular Speed", desc::FieldType::F32, 0.0, 720.0,),
+                field_with_range!("acceleration", "Acceleration", desc::FieldType::F32, 0.0, 30.0,),
+                field_with_range!("stopping_distance", "Stopping Distance", desc::FieldType::F32, 0.0, 2.0,),
                 field_with_range!("radius", "Radius", desc::FieldType::F32, 0.0, 5.0),
-                field(
-                    "avoidance_enabled",
-                    "Avoidance Enabled",
-                    desc::FieldType::Bool,
-                ),
+                field("avoidance_enabled", "Avoidance Enabled", desc::FieldType::Bool),
                 field_with_range!(
                     "avoidance_priority",
                     "Avoidance Priority",
@@ -117,8 +91,7 @@ pub fn register_nav_mesh_obstacle_2d_descriptor(registry: &mut NodeComponentRegi
                     "Shape",
                     desc::FieldType::Custom {
                         descriptor: desc::DescriptorRef::new(
-                            desc::DescriptorKey::new("acacia.navigation2d.ObstacleShape2D")
-                                .unwrap(),
+                            desc::DescriptorKey::new("acacia.navigation2d.ObstacleShape2D").unwrap(),
                         ),
                     },
                 ),
@@ -153,11 +126,7 @@ fn navigation2d_descriptor(
     descriptor
 }
 
-fn field(
-    name: &'static str,
-    _display_name: &'static str,
-    ty: desc::FieldType,
-) -> desc::FieldDescriptor {
+fn field(name: &'static str, _display_name: &'static str, ty: desc::FieldType) -> desc::FieldDescriptor {
     desc::field_descriptor!(name, _display_name, ty)
 }
 

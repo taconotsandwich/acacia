@@ -43,10 +43,7 @@ pub(super) fn record_known_path(known: &mut BTreeSet<String>, path: &str, state:
     }
 }
 
-fn reconcile_paths(
-    project_dir: &Path,
-    paths: BTreeSet<String>,
-) -> Result<Vec<(String, EventState)>, String> {
+fn reconcile_paths(project_dir: &Path, paths: BTreeSet<String>) -> Result<Vec<(String, EventState)>, String> {
     let mut changes = Vec::new();
     for path in paths {
         if !path.starts_with("assets/") || is_ignored_path(&path) {

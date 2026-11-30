@@ -77,8 +77,7 @@ fn command_capture_checkpoint_preserves_both_streaming_graphs_across_repeated_ca
         run.audio
             .try_send(AudioCommand::ReplaceSourceGraph {
                 voice_id: VoiceId(71),
-                replacement: GraphReplacement::new(new, 1000, Fade::ease_in(601.0 / 48000.0))
-                    .unwrap(),
+                replacement: GraphReplacement::new(new, 1000, Fade::ease_in(601.0 / 48000.0)).unwrap(),
             })
             .unwrap();
         run.render(before);
@@ -97,15 +96,7 @@ fn command_capture_checkpoint_preserves_both_streaming_graphs_across_repeated_ca
             let log = capture.snapshot();
             assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
             assert!(!log.stream_observations.is_empty());
-            let voice = log
-                .checkpoint
-                .as_ref()
-                .unwrap()
-                .active
-                .iter()
-                .flatten()
-                .next()
-                .unwrap();
+            let voice = log.checkpoint.as_ref().unwrap().active.iter().flatten().next().unwrap();
             let RecordedSource::Graph {
                 graph,
                 replacement: Some(replacement),
@@ -114,10 +105,7 @@ fn command_capture_checkpoint_preserves_both_streaming_graphs_across_repeated_ca
                 panic!("two recorded graphs")
             };
             assert_ne!(graph.id, replacement.graph.id);
-            assert!(matches!(
-                graph.clip_nodes[0].1,
-                RecordedGraphClipSource::Stream { .. }
-            ));
+            assert!(matches!(graph.clip_nodes[0].1, RecordedGraphClipSource::Stream { .. }));
             assert!(matches!(
                 replacement.graph.clip_nodes[0].1,
                 RecordedGraphClipSource::Stream { .. }

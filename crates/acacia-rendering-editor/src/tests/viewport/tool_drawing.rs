@@ -9,17 +9,9 @@ use super::*;
 
 /// A renderer reading `project`'s import store, which holds a cube mesh.
 #[cfg(feature = "rendering3d-test-support")]
-pub fn renderer_with_cube(
-    mut renderer: ViewportRenderer,
-    project: &Path,
-) -> (ViewportRenderer, AssetId) {
+pub fn renderer_with_cube(mut renderer: ViewportRenderer, project: &Path) -> (ViewportRenderer, AssetId) {
     let mesh = AssetId::new();
-    record_import_output(
-        project,
-        mesh,
-        &encode_mesh(&cube_mesh()).unwrap(),
-        "acacia.mesh.mesh",
-    );
+    record_import_output(project, mesh, &encode_mesh(&cube_mesh()).unwrap(), "acacia.mesh.mesh");
     renderer
         .set_project_import_store(project.to_path_buf(), acacia_asset::ImportTarget::default())
         .unwrap();

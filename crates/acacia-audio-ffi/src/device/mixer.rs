@@ -11,9 +11,7 @@ pub fn mutate(operation: impl FnOnce(&mut AudioMixer) -> Result<(), AudioError>)
     change(operation).map_or_else(|status| status, |()| StatusCode::Ok)
 }
 
-pub fn change<T>(
-    operation: impl FnOnce(&mut AudioMixer) -> Result<T, AudioError>,
-) -> Result<T, StatusCode> {
+pub fn change<T>(operation: impl FnOnce(&mut AudioMixer) -> Result<T, AudioError>) -> Result<T, StatusCode> {
     match write_resource::<AudioMixer, _>(operation) {
         Ok(result) => result.map_err(status_from_audio_error),
         Err(_) => {
@@ -23,9 +21,7 @@ pub fn change<T>(
     }
 }
 
-pub fn read<T>(
-    operation: impl FnOnce(&AudioMixer) -> Result<T, AudioError>,
-) -> Result<T, StatusCode> {
+pub fn read<T>(operation: impl FnOnce(&AudioMixer) -> Result<T, AudioError>) -> Result<T, StatusCode> {
     match read_resource_optional::<AudioMixer, _>(operation) {
         Some(Some(result)) => result.map_err(status_from_audio_error),
         _ => {
@@ -35,10 +31,7 @@ pub fn read<T>(
     }
 }
 
-fn read_bus<T>(
-    bus: u32,
-    read: impl FnOnce(&acacia_audio_mixer_control::control::BusInfo) -> T,
-) -> Option<T> {
+fn read_bus<T>(bus: u32, read: impl FnOnce(&acacia_audio_mixer_control::control::BusInfo) -> T) -> Option<T> {
     match read_resource_optional::<AudioMixer, _>(|mixer| mixer.bus(BusId(bus)).map(read)) {
         Some(Some(Some(value))) => Some(value),
         Some(Some(None)) => {
@@ -54,12 +47,7 @@ fn read_bus<T>(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_mixer_set_bus_volume(
-    bus_id: u32,
-    volume: f32,
-    fade_ms: u32,
-    shape: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_mixer_set_bus_volume(bus_id: u32, volume: f32, fade_ms: u32, shape: u8) -> StatusCode {
     mutate(|mixer| {
         mixer.set_bus_volume(
             BusId(bus_id),

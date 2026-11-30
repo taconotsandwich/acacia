@@ -10,8 +10,7 @@ pub(super) fn resample(pcm: Vec<f32>, channels: usize, from: u32, to: u32) -> Ve
         return pcm;
     }
     let frames = pcm.len() / channels;
-    let output_frames =
-        ((frames as u128 * u128::from(to) + u128::from(from) / 2) / u128::from(from)) as usize;
+    let output_frames = ((frames as u128 * u128::from(to) + u128::from(from) / 2) / u128::from(from)) as usize;
     let step = f64::from(from) / f64::from(to);
     // Below the source rate the filter narrows to the output's Nyquist.
     let cutoff = (f64::from(to) / f64::from(from)).min(1.0);

@@ -13,12 +13,7 @@ pub struct OwnerKey {
 impl OwnerKey {
     pub const SIZE: usize = 48;
 
-    pub fn script(
-        entity_bits: u64,
-        script_type_id: u64,
-        layout_id: u64,
-        attachment_identity: u64,
-    ) -> WireResult<Self> {
+    pub fn script(entity_bits: u64, script_type_id: u64, layout_id: u64, attachment_identity: u64) -> WireResult<Self> {
         let owner = Self {
             owner_kind: OwnerKind::Script,
             entity_bits,
@@ -55,9 +50,7 @@ impl OwnerKey {
             return Err(WireError::InvalidOwnerKey("entity bits are zero"));
         }
         if self.concrete_type_id == 0 {
-            return Err(WireError::InvalidOwnerKey(
-                "concrete/script type ID is zero",
-            ));
+            return Err(WireError::InvalidOwnerKey("concrete/script type ID is zero"));
         }
         if self.layout_id == 0 {
             return Err(WireError::InvalidOwnerKey("layout ID is zero"));
@@ -65,21 +58,15 @@ impl OwnerKey {
         match self.owner_kind {
             OwnerKind::Script => {
                 if self.table_owner_id == 0 {
-                    return Err(WireError::InvalidOwnerKey(
-                        "script owner attachment identity is zero",
-                    ));
+                    return Err(WireError::InvalidOwnerKey("script owner attachment identity is zero"));
                 }
                 if self.reference_id != 0 {
-                    return Err(WireError::InvalidOwnerKey(
-                        "script owner has a reference ID",
-                    ));
+                    return Err(WireError::InvalidOwnerKey("script owner has a reference ID"));
                 }
             }
             OwnerKind::Reference => {
                 if self.table_owner_id == 0 || self.reference_id == 0 {
-                    return Err(WireError::InvalidOwnerKey(
-                        "reference owner identity contains zero",
-                    ));
+                    return Err(WireError::InvalidOwnerKey("reference owner identity contains zero"));
                 }
             }
         }
@@ -134,18 +121,10 @@ impl WireRecord for FetchQuery {
         let bytes = record_input(bytes, Self::SIZE)?;
         let field_ids_offset = read_u32(bytes, 56)?;
         let field_count = read_u16(bytes, 60)?;
-        validate_offset_pair(
-            field_ids_offset,
-            u32::from(field_count),
-            "FetchQuery.field_ids",
-        )?;
+        validate_offset_pair(field_ids_offset, u32::from(field_count), "FetchQuery.field_ids")?;
         ensure_limit(LimitKind::FetchQueries, usize::from(field_count))?;
         let flags = read_u16(bytes, 62)?;
-        validate_known_flags(
-            u64::from(flags),
-            u64::from(FETCH_KNOWN_FLAGS),
-            "fetch query",
-        )?;
+        validate_known_flags(u64::from(flags), u64::from(FETCH_KNOWN_FLAGS), "fetch query")?;
         Ok(Self {
             owner: OwnerKey::decode(bytes)?,
             known_owner_revision: read_u64(bytes, 48)?,
@@ -162,11 +141,7 @@ impl WireRecord for FetchQuery {
             "FetchQuery.field_ids",
         )?;
         ensure_limit(LimitKind::FetchQueries, usize::from(self.field_count))?;
-        validate_known_flags(
-            u64::from(self.flags),
-            u64::from(FETCH_KNOWN_FLAGS),
-            "fetch query",
-        )?;
+        validate_known_flags(u64::from(self.flags), u64::from(FETCH_KNOWN_FLAGS), "fetch query")?;
         let bytes = record_output(bytes, Self::SIZE)?;
         self.owner.encode(bytes)?;
         write_u64(bytes, 48, self.known_owner_revision)?;
@@ -314,11 +289,7 @@ impl DynamicFieldRecord {
             "dynamic field",
         )?;
         validate_nonzero(self.field_revision, "DynamicFieldRecord.field_revision")?;
-        validate_offset_pair(
-            self.data_offset,
-            self.data_length,
-            "DynamicFieldRecord.data",
-        )?;
+        validate_offset_pair(self.data_offset, self.data_length, "DynamicFieldRecord.data")?;
         ensure_limit(LimitKind::DynamicFieldBytes, self.data_length as usize)?;
         Ok(())
     }
@@ -384,10 +355,7 @@ impl WireRecord for ResolvedReferenceRecord {
 
 impl ResolvedReferenceRecord {
     fn validate(&self) -> WireResult<()> {
-        validate_nonzero(
-            u64::from(self.occurrence_id),
-            "ResolvedReferenceRecord.occurrence_id",
-        )?;
+        validate_nonzero(u64::from(self.occurrence_id), "ResolvedReferenceRecord.occurrence_id")?;
         validate_nonzero(u64::from(self.field_id), "ResolvedReferenceRecord.field_id")?;
         validate_known_flags(
             u64::from(self.flags),
@@ -417,23 +385,15 @@ impl ResolvedReferenceRecord {
             return Ok(());
         }
         validate_nonzero(self.reference_id, "ResolvedReferenceRecord.reference_id")?;
-        validate_nonzero(
-            self.table_owner_id,
-            "ResolvedReferenceRecord.table_owner_id",
-        )?;
-        validate_nonzero(
-            self.concrete_type_id,
-            "ResolvedReferenceRecord.concrete_type_id",
-        )?;
+        validate_nonzero(self.table_owner_id, "ResolvedReferenceRecord.table_owner_id")?;
+        validate_nonzero(self.concrete_type_id, "ResolvedReferenceRecord.concrete_type_id")?;
         validate_nonzero(self.layout_id, "ResolvedReferenceRecord.layout_id")?;
         if (self.flags & RESOLVED_REFERENCE_FLAG_HANDLE_PRESENT != 0) != (self.gc_handle != 0) {
             return Err(WireError::InvalidOwnerKey(
                 "resolved reference handle flag does not match handle",
             ));
         }
-        if (self.flags & RESOLVED_REFERENCE_FLAG_NAME_PRESENT != 0)
-            != (self.canonical_name_length != 0)
-        {
+        if (self.flags & RESOLVED_REFERENCE_FLAG_NAME_PRESENT != 0) != (self.canonical_name_length != 0) {
             return Err(WireError::InvalidOwnerKey(
                 "resolved reference name flag does not match name",
             ));

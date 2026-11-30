@@ -9,9 +9,8 @@
 
 use acacia_core::Entity;
 use acacia_ui_api::{
-    UiCollectionChange as WireChange, UiCollectionChangeData, UiCollectionFieldId,
-    UiCollectionFieldValue, UiCollectionId, UiCollectionRecord as WireRecord, UiCommandError,
-    UiCommandResultValue, UiSliceRef,
+    UiCollectionChange as WireChange, UiCollectionChangeData, UiCollectionFieldId, UiCollectionFieldValue,
+    UiCollectionId, UiCollectionRecord as WireRecord, UiCommandError, UiCommandResultValue, UiSliceRef,
 };
 
 use super::arena::arena_slice;
@@ -31,11 +30,8 @@ pub(super) fn replace_collection(
 ) -> Result<UiCommandResultValue, UiCommandError> {
     let canvas = collection_owner(store, document_instance, collection)?;
     let records = decode_records(records, arena)?;
-    let state = store
-        .get_mut(canvas)
-        .ok_or(UiCommandError::UnknownElement)?;
-    replace_presentation_collection(state, collection, records)
-        .map(|_| UiCommandResultValue::none())
+    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
+    replace_presentation_collection(state, collection, records).map(|_| UiCommandResultValue::none())
 }
 
 /// Apply an ordered diff to one collection.
@@ -53,11 +49,8 @@ pub(super) fn apply_collection_diff(
         .map(|change| decode_change(change, arena))
         .collect::<Result<_, _>>()
         .map_err(|_| UiCommandError::TransactionRejected)?;
-    let state = store
-        .get_mut(canvas)
-        .ok_or(UiCommandError::UnknownElement)?;
-    apply_presentation_collection_diff(state, collection, &changes)
-        .map(|_| UiCommandResultValue::none())
+    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
+    apply_presentation_collection_diff(state, collection, &changes).map(|_| UiCommandResultValue::none())
 }
 
 /// The canvas whose mount projects `collection`.
@@ -68,18 +61,13 @@ fn collection_owner(
 ) -> Result<Entity, UiCommandError> {
     store
         .iter()
-        .find(|(_, state)| {
-            state.document_instance() == document_instance && state.declares_collection(collection)
-        })
+        .find(|(_, state)| state.document_instance() == document_instance && state.declares_collection(collection))
         .map(|(&canvas, _)| canvas)
         .ok_or(UiCommandError::UnknownElement)
 }
 
 /// The mounted records a wire record list names.
-fn decode_records(
-    records: UiSliceRef<WireRecord>,
-    arena: &[u8],
-) -> Result<Vec<UiCollectionRecord>, UiCommandError> {
+fn decode_records(records: UiSliceRef<WireRecord>, arena: &[u8]) -> Result<Vec<UiCollectionRecord>, UiCommandError> {
     arena_slice(arena, records)
         .ok_or(UiCommandError::TransactionRejected)?
         .into_iter()
@@ -92,11 +80,7 @@ fn decode_records(
 fn decode_record(record: WireRecord, arena: &[u8]) -> Result<UiCollectionRecord, UiCommandError> {
     Ok(UiCollectionRecord {
         key: selection_key(record.key, arena)?,
-        parent: record
-            .parent
-            .get()
-            .map(|key| selection_key(key, arena))
-            .transpose()?,
+        parent: record.parent.get().map(|key| selection_key(key, arena)).transpose()?,
         fields: decode_fields(record.fields, arena)?,
     })
 }
@@ -135,11 +119,7 @@ fn decode_change(change: WireChange, arena: &[u8]) -> Result<UiCollectionChange,
         },
         UiCollectionChangeData::Move(moved) => UiCollectionChange::Move {
             key: selection_key(moved.key, arena)?,
-            after: moved
-                .after_key
-                .get()
-                .map(|key| selection_key(key, arena))
-                .transpose()?,
+            after: moved.after_key.get().map(|key| selection_key(key, arena)).transpose()?,
         },
         UiCollectionChangeData::Remove(key) => UiCollectionChange::Remove {
             key: selection_key(key, arena)?,

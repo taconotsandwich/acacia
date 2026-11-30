@@ -19,11 +19,7 @@ pub(super) const EASES: &[(&str, &str)] = &[
 
 pub(super) fn fields(fields: &mut Fields<'_>, settings: &Value) {
     fields.value("Delay (s)", "/settings/delay", &settings["delay"]);
-    fields.value(
-        "Time scale",
-        "/settings/time_scale",
-        &settings["time_scale"],
-    );
+    fields.value("Time scale", "/settings/time_scale", &settings["time_scale"]);
     fields.enumeration("Clock", "/settings/clock", &settings["clock"], CLOCKS);
     fields.enumeration(
         "Update phase",
@@ -31,28 +27,14 @@ pub(super) fn fields(fields: &mut Fields<'_>, settings: &Value) {
         &settings["update_phase"],
         PHASES,
     );
-    fields.enumeration(
-        "Conflict",
-        "/settings/conflict",
-        &settings["conflict"],
-        CONFLICTS,
-    );
-    fields.enumeration(
-        "Repeat mode",
-        "@repeat-mode",
-        &settings["cycle_mode"],
-        MODES,
-    );
+    fields.enumeration("Conflict", "/settings/conflict", &settings["conflict"], CONFLICTS);
+    fields.enumeration("Repeat mode", "@repeat-mode", &settings["cycle_mode"], MODES);
     let legs = settings["cycles"].as_u64().expect("cycles");
     fields.boolean("Repeat forever", "@forever", legs == 0);
     if legs != 0 {
         let round_trip = matches!(settings["cycle_mode"].as_u64(), Some(1 | 2));
         fields.value(
-            if round_trip {
-                "Round trips"
-            } else {
-                "Iterations"
-            },
+            if round_trip { "Round trips" } else { "Iterations" },
             "@repeat-count",
             &(legs / if round_trip { 2 } else { 1 }).into(),
         );
@@ -62,26 +44,17 @@ pub(super) fn fields(fields: &mut Fields<'_>, settings: &Value) {
     fields.options(
         "Easing",
         "@ease",
-        EASES
-            .iter()
-            .find(|(_, key)| *key == kind)
-            .expect("ease kind")
-            .0,
+        EASES.iter().find(|(_, key)| *key == kind).expect("ease kind").0,
         &EASES.iter().map(|(label, _)| *label).collect::<Vec<_>>(),
     );
     match kind {
         "built_in" => {
-            let index = ease
-                .as_u64()
-                .or_else(|| ease["ease"].as_u64())
-                .expect("ease") as usize;
+            let index = ease.as_u64().or_else(|| ease["ease"].as_u64()).expect("ease") as usize;
             let options = built_ins();
             fields.options("Function", "@built-in", &options[index], &options);
         }
         "curve" => curve_fields(fields, ease),
-        key if key.ends_with("back") => {
-            fields.value("Overshoot", "/settings/ease/overshoot", &ease["overshoot"])
-        }
+        key if key.ends_with("back") => fields.value("Overshoot", "/settings/ease/overshoot", &ease["overshoot"]),
         _ => {
             fields.value("Amplitude", "/settings/ease/amplitude", &ease["amplitude"]);
             fields.value("Period", "/settings/ease/period", &ease["period"]);
@@ -104,21 +77,14 @@ fn curve_fields(fields: &mut Fields<'_>, ease: &Value) {
         &["Linear", "Cubic Hermite"],
     );
     let keys = ease["keys"].as_array().expect("curve keys");
-    fields.value(
-        "Insert key at",
-        "@insert-key",
-        &Value::String(String::new()),
-    );
+    fields.value("Insert key at", "@insert-key", &Value::String(String::new()));
     let mut actions = vec!["Choose key".to_string()];
     actions.extend((1..keys.len() - 1).map(|i| format!("Key {i}")));
     if actions.len() > 1 {
         fields.options("Remove key", "@remove-key", "Choose key", &actions);
     }
     for (index, key) in keys.iter().enumerate() {
-        for (part, name) in ["Time", "Value", "In tangent", "Out tangent"]
-            .iter()
-            .enumerate()
-        {
+        for (part, name) in ["Time", "Value", "In tangent", "Out tangent"].iter().enumerate() {
             // Endpoints stay at zero and one. Interior times and all values /
             // tangents can be edited without rebuilding or baking the curve.
             if part == 0 && (index == 0 || index == keys.len() - 1) {

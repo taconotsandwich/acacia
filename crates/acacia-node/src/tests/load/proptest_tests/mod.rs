@@ -28,11 +28,7 @@ fn setup_registry() -> NodeComponentRegistry {
     let mut registry = NodeComponentRegistry::new();
     registry.register_with_fields::<TestSpeed>(
         "TestSpeed",
-        vec![acacia_api_desc::field_descriptor!(
-            "value",
-            "Value",
-            FieldType::F32
-        )],
+        vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
     );
     registry
 }

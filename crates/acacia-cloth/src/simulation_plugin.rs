@@ -53,16 +53,10 @@ impl Plugin for ClothSimulationPlugin {
             CLOTH_COLLIDER_SYNC_SET,
             cloth_collider_sync_system,
         );
-        app.schedule.add_system_to_set(
-            Phase::FixedUpdate,
-            CLOTH_SOLVE_SET,
-            cloth_fixed_update_system,
-        );
-        app.schedule.configure_set_order(
-            Phase::FixedUpdate,
-            CLOTH_COLLIDER_SYNC_SET,
-            CLOTH_SOLVE_SET,
-        );
+        app.schedule
+            .add_system_to_set(Phase::FixedUpdate, CLOTH_SOLVE_SET, cloth_fixed_update_system);
+        app.schedule
+            .configure_set_order(Phase::FixedUpdate, CLOTH_COLLIDER_SYNC_SET, CLOTH_SOLVE_SET);
     }
 }
 

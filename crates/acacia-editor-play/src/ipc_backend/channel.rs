@@ -15,10 +15,7 @@ pub(super) struct Channel {
 
 impl Channel {
     pub(super) fn new(transport: LineChannel) -> Self {
-        Self {
-            transport,
-            next_id: 1,
-        }
+        Self { transport, next_id: 1 }
     }
 
     pub(super) fn set_cancellation(&mut self, canceled: Arc<AtomicBool>) {
@@ -53,9 +50,7 @@ impl Channel {
         }
         if envelope.id != Some(id) {
             let reason = match envelope.id {
-                Some(other) => format!(
-                    "the play child answered request {id} with the answer to request {other}"
-                ),
+                Some(other) => format!("the play child answered request {id} with the answer to request {other}"),
                 None => format!("the play child answered request {id} with an untagged answer"),
             };
             return Err(PlayError::backend(self.transport.retire(reason, false)));
@@ -66,19 +61,14 @@ impl Channel {
     /// Queue a request the child never answers. It takes no id, so the ids of
     /// the calls around it stay in step with their answers.
     pub(super) fn send_oneway(&mut self, request: Request) -> Result<(), PlayError> {
-        let frame = ipc::encode(&RequestEnvelope::oneway(request)).map_err(|error| {
-            PlayError::backend(format!("a play request could not be encoded: {error}"))
-        })?;
-        self.transport
-            .send_oneway(frame)
-            .map_err(PlayError::backend)
+        let frame = ipc::encode(&RequestEnvelope::oneway(request))
+            .map_err(|error| PlayError::backend(format!("a play request could not be encoded: {error}")))?;
+        self.transport.send_oneway(frame).map_err(PlayError::backend)
     }
 
     pub(super) fn close(&mut self) -> Result<Option<ExitStatus>, PlayError> {
         let shutdown = self.encode(Request::Shutdown)?;
-        self.transport
-            .close(Some(shutdown))
-            .map_err(PlayError::backend)
+        self.transport.close(Some(shutdown)).map_err(PlayError::backend)
     }
 
     pub(super) fn abort(&mut self) -> Result<(), PlayError> {
@@ -91,9 +81,8 @@ impl Channel {
 
     fn encode(&mut self, request: Request) -> Result<String, PlayError> {
         let id = self.next_id;
-        let frame = ipc::encode(&RequestEnvelope::call(id, request)).map_err(|error| {
-            PlayError::backend(format!("a play request could not be encoded: {error}"))
-        })?;
+        let frame = ipc::encode(&RequestEnvelope::call(id, request))
+            .map_err(|error| PlayError::backend(format!("a play request could not be encoded: {error}")))?;
         self.next_id += 1;
         Ok(frame)
     }

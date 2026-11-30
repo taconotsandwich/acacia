@@ -10,21 +10,17 @@ use crate::{FailureKind, SourceLocation, TestDescriptor, TestFailure, TestLangua
 use acacia_script_rs::ScriptCtx;
 pub use context::{Fixture, TestContext};
 pub use driver::{
-    NATIVE_TEST_DRIVER_NAME, NativeTestSnapshot, begin, cancel, clear, drain_commands,
-    install_editor_host, snapshot,
+    NATIVE_TEST_DRIVER_NAME, NativeTestSnapshot, begin, cancel, clear, drain_commands, install_editor_host, snapshot,
 };
 pub use events::{EventProbe, ObservedEvent};
 pub use expect::Expect;
-pub use faults::{
-    clear_gameplay_fault_observer, drain_gameplay_faults, install_gameplay_fault_observer,
-};
+pub use faults::{clear_gameplay_fault_observer, drain_gameplay_faults, install_gameplay_fault_observer};
 pub use input::TestInput;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 pub use ui::{TestUiElement, TestUiWindow};
 
-pub type EditorRouteCallback =
-    std::rc::Rc<dyn Fn(&str, serde_json::Value) -> Result<serde_json::Value, TestFailure>>;
+pub type EditorRouteCallback = std::rc::Rc<dyn Fn(&str, serde_json::Value) -> Result<serde_json::Value, TestFailure>>;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TestStep {
@@ -42,27 +38,15 @@ pub enum TestPhase {
 }
 
 pub trait ScriptTest: 'static {
-    fn before_each(
-        &mut self,
-        _cx: &mut ScriptCtx<'_>,
-        _test: &mut TestContext,
-    ) -> Result<(), TestFailure> {
+    fn before_each(&mut self, _cx: &mut ScriptCtx<'_>, _test: &mut TestContext) -> Result<(), TestFailure> {
         Ok(())
     }
 
-    fn after_each(
-        &mut self,
-        _cx: &mut ScriptCtx<'_>,
-        _test: &mut TestContext,
-    ) -> Result<(), TestFailure> {
+    fn after_each(&mut self, _cx: &mut ScriptCtx<'_>, _test: &mut TestContext) -> Result<(), TestFailure> {
         Ok(())
     }
 
-    fn resume(
-        &mut self,
-        cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure>;
+    fn resume(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure>;
 }
 
 pub struct TestRegistration {

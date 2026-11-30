@@ -65,24 +65,14 @@ pub(super) struct CloudRayKey {
 
 impl CloudRayKey {
     pub fn new(camera: &acacia_material::CameraUniforms) -> Option<Self> {
-        let matrices = [
-            camera.view,
-            camera.proj,
-            camera.view_proj,
-            camera.inv_view_proj,
-        ];
+        let matrices = [camera.view, camera.proj, camera.view_proj, camera.inv_view_proj];
         let position_near = [
             camera.camera_position[0],
             camera.camera_position[1],
             camera.camera_position[2],
             camera.near,
         ];
-        if !matrices
-            .iter()
-            .flatten()
-            .flatten()
-            .copied()
-            .all(f32::is_finite)
+        if !matrices.iter().flatten().flatten().copied().all(f32::is_finite)
             || !position_near.into_iter().all(f32::is_finite)
             || !camera.far.is_finite()
             || !matrices.iter().all(|matrix| {
@@ -112,8 +102,7 @@ impl CloudRayKey {
             || self.far != previous.far
             || projection[3][3].abs() <= 0.5
             || (0..3).any(|column| projection[column][3] != 0.0)
-            || (0..3)
-                .any(|column| self.matrices[0][column][..3] != previous.matrices[0][column][..3])
+            || (0..3).any(|column| self.matrices[0][column][..3] != previous.matrices[0][column][..3])
         {
             return None;
         }
@@ -129,9 +118,7 @@ impl CloudRayKey {
         (0..3)
             .find(|&axis| {
                 wind[axis] == 0.0
-                    && (0..2).all(|column| {
-                        inverse[column][axis] == 0.0 && old_inverse[column][axis] == 0.0
-                    })
+                    && (0..2).all(|column| inverse[column][axis] == 0.0 && old_inverse[column][axis] == 0.0)
                     && inverse[3][axis].to_bits() == old_inverse[3][axis].to_bits()
             })
             .map(|axis| axis as u32)
@@ -171,8 +158,7 @@ impl CloudFrame {
     }
 
     pub fn requests_animation_frame(&self, previous_time: Option<f64>) -> bool {
-        self.compatibility.wind != Vec2::ZERO
-            && previous_time.is_some_and(|previous| self.time > previous)
+        self.compatibility.wind != Vec2::ZERO && previous_time.is_some_and(|previous| self.time > previous)
     }
 
     pub fn reproject_from(&self, previous: &Self) -> Option<CloudReprojection> {
@@ -195,8 +181,7 @@ impl CloudFrame {
         // A render-only frame can leave time unchanged. Advancing time must
         // match the frame's delta; seeks cannot silently advect old clouds.
         let tolerance = 1.0e-6 + f64::EPSILON * self.time.abs().max(previous.time.abs()) * 4.0;
-        if elapsed < 0.0 || (elapsed != 0.0 && (elapsed - f64::from(self.delta)).abs() > tolerance)
-        {
+        if elapsed < 0.0 || (elapsed != 0.0 && (elapsed - f64::from(self.delta)).abs() > tolerance) {
             return None;
         }
         if !self.pre_exposure.is_finite()
@@ -295,18 +280,8 @@ impl CloudHistoryState {
         self.noise = None;
     }
 
-    fn record(
-        &mut self,
-        frame: CloudFrame,
-        fields: [TextureHandle; 4],
-        attempt: &Arc<CloudAttempt>,
-    ) -> bool {
-        if self
-            .active
-            .as_ref()
-            .is_some_and(|active| Arc::ptr_eq(active, attempt))
-            && attempt.ready(true)
-        {
+    fn record(&mut self, frame: CloudFrame, fields: [TextureHandle; 4], attempt: &Arc<CloudAttempt>) -> bool {
+        if self.active.as_ref().is_some_and(|active| Arc::ptr_eq(active, attempt)) && attempt.ready(true) {
             self.recorded = Some(RecordedCloudFrame {
                 frame,
                 fields,
@@ -318,16 +293,9 @@ impl CloudHistoryState {
         }
     }
 
-    fn previous(
-        &self,
-        history: &CurrentViewHistory,
-        current: &CloudFrame,
-    ) -> Option<PreviousCloudFrame> {
+    fn previous(&self, history: &CurrentViewHistory, current: &CloudFrame) -> Option<PreviousCloudFrame> {
         let recorded = self.recorded.as_ref()?;
-        if !recorded.attempt.complete()
-            || !history.is_valid()
-            || retained_fields(history)? != recorded.fields
-        {
+        if !recorded.attempt.complete() || !history.is_valid() || retained_fields(history)? != recorded.fields {
             return None;
         }
         Some(PreviousCloudFrame {

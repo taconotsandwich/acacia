@@ -29,9 +29,7 @@ impl Processor {
             Processor::StickDeadzone { min, max } => apply_stick_deadzone(*min, *max, value),
             Processor::Normalize => apply_normalize(value),
             Processor::Invert => apply_invert(value),
-            Processor::InvertVector2 { invert_x, invert_y } => {
-                apply_invert_vector2(*invert_x, *invert_y, value)
-            }
+            Processor::InvertVector2 { invert_x, invert_y } => apply_invert_vector2(*invert_x, *invert_y, value),
             Processor::ScaleVector2 { x, y } => apply_scale_vector2(*x, *y, value),
         }
     }
@@ -154,9 +152,7 @@ impl Processor {
 }
 
 pub fn apply_chain(processors: &[Processor], value: ActionValue, frame_delta: f64) -> ActionValue {
-    processors
-        .iter()
-        .fold(value, |v, p| p.apply(v, frame_delta))
+    processors.iter().fold(value, |v, p| p.apply(v, frame_delta))
 }
 
 fn apply_deadzone(min: f32, value: ActionValue) -> ActionValue {
@@ -205,9 +201,7 @@ fn apply_scale(factor: f32, value: ActionValue) -> ActionValue {
         | ActionValue::Custom { .. } => value,
         ActionValue::Axis(v) => ActionValue::Axis(v * factor),
         ActionValue::Vector2([x, y]) => ActionValue::Vector2([x * factor, y * factor]),
-        ActionValue::Vector3([x, y, z]) => {
-            ActionValue::Vector3([x * factor, y * factor, z * factor])
-        }
+        ActionValue::Vector3([x, y, z]) => ActionValue::Vector3([x * factor, y * factor, z * factor]),
     }
 }
 

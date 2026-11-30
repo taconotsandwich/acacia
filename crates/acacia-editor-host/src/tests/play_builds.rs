@@ -44,23 +44,13 @@ fn prompt_preserves_the_reason_for_an_image_built_by_another_engine() {
 
     let check = check_play_builds(&project);
     assert!(check.pending().native_plugins);
-    let prompt = check
-        .prompt()
-        .expect("an outdated image requires rebuilding");
+    let prompt = check.prompt().expect("an outdated image requires rebuilding");
     assert_eq!(prompt.title, "Rebuild Plugins");
     assert!(
         prompt.reason.contains("Native plugin 'sample-plugin'"),
         "{}",
         prompt.reason
     );
-    assert!(
-        prompt.reason.contains("engine identity changed"),
-        "{}",
-        prompt.reason
-    );
-    assert!(
-        !prompt.reason.contains("not been built yet"),
-        "{}",
-        prompt.reason
-    );
+    assert!(prompt.reason.contains("engine identity changed"), "{}", prompt.reason);
+    assert!(!prompt.reason.contains("not been built yet"), "{}", prompt.reason);
 }

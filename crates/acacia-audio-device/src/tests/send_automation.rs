@@ -5,12 +5,10 @@ use acacia_audio_clock::SendTap;
 
 use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, VoiceId, clip::AudioClip};
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions};
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::Modulator,
-    voice::modulation::ModulatorSource, voice::preset::AudioPreset, voice::routing::VoiceSend,
+    voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
+    voice::preset::AudioPreset, voice::routing::VoiceSend,
 };
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
@@ -95,13 +93,9 @@ impl Harness {
     }
     fn set_send(&mut self, voice: bool, tap: SendTap, level: f32) {
         if voice {
-            self.state
-                .set_send(self.voice, BusId(29), level, tap)
-                .unwrap();
+            self.state.set_send(self.voice, BusId(29), level, tap).unwrap();
         } else {
-            self.mixer
-                .set_send(BusId(11), BusId(29), level, tap)
-                .unwrap();
+            self.mixer.set_send(BusId(11), BusId(29), level, tap).unwrap();
         }
     }
     fn schedule(
@@ -163,15 +157,9 @@ fn send_automation_crosses_blocks_and_cancel_restores_the_latest_level() {
             let target = h.target(voice, tap);
             assert!(h.schedule(target, &[point(0, 1.0)]).is_err());
             h.set_send(voice, tap, 0.5);
-            let handle = h
-                .schedule(target, &[point(5, 0.0), point(17, 1.0)])
-                .unwrap();
+            let handle = h.schedule(target, &[point(5, 0.0), point(17, 1.0)]).unwrap();
             let base = if voice {
-                if tap == SendTap::PreFader {
-                    0.25
-                } else {
-                    0.125
-                }
+                if tap == SendTap::PreFader { 0.25 } else { 0.125 }
             } else if tap == SendTap::PreFader {
                 0.125
             } else {
@@ -208,10 +196,7 @@ fn voice_send_automation_multiplies_modulation_and_taps_are_independent() {
     h.set_send(true, SendTap::PreFader, 0.5);
     h.set_send(true, SendTap::PostFader, 1.0);
     let pre = h
-        .schedule(
-            h.target(true, SendTap::PreFader),
-            &[point(0, 0.0), point(8, 1.0)],
-        )
+        .schedule(h.target(true, SendTap::PreFader), &[point(0, 0.0), point(8, 1.0)])
         .unwrap();
     h.schedule(h.target(true, SendTap::PostFader), &[point(0, 0.25)])
         .unwrap();
@@ -233,12 +218,8 @@ fn voice_send_automation_multiplies_modulation_and_taps_are_independent() {
         )
         .unwrap();
     for (frame, sample) in h.render::<12>().iter().enumerate() {
-        let expected =
-            0.125 * (frame as f32 / 8.0).min(1.0) * (frame % 4) as f32 / 4.0 + 0.125 * 0.25;
-        assert!(
-            (sample - expected).abs() < 1e-6,
-            "{frame}: {sample} != {expected}"
-        );
+        let expected = 0.125 * (frame as f32 / 8.0).min(1.0) * (frame % 4) as f32 / 4.0 + 0.125 * 0.25;
+        assert!((sample - expected).abs() < 1e-6, "{frame}: {sample} != {expected}");
     }
     h.cancel(pre).unwrap();
     for (frame, sample) in h.render::<4>().iter().enumerate() {
@@ -260,8 +241,7 @@ fn failed_send_removal_keeps_accepted_automation() {
         let result = if voice {
             h.state.remove_send(h.voice, BusId(29), SendTap::PostFader)
         } else {
-            h.mixer
-                .remove_send(BusId(11), BusId(29), SendTap::PostFader)
+            h.mixer.remove_send(BusId(11), BusId(29), SendTap::PostFader)
         };
         assert!(matches!(result, Err(AudioError::CommandQueueFull)));
         assert_eq!(h.points(handle).unwrap(), &[point(0, 0.25)]);
@@ -275,9 +255,7 @@ fn preset_send_reordering_preserves_route_identity_and_retires_removed_curves() 
     let mut h = Harness::new();
     h.set_send(true, SendTap::PreFader, 0.5);
     h.set_send(true, SendTap::PostFader, 0.8);
-    let pre = h
-        .schedule(h.target(true, SendTap::PreFader), &[point(0, 0.2)])
-        .unwrap();
+    let pre = h.schedule(h.target(true, SendTap::PreFader), &[point(0, 0.2)]).unwrap();
     let post = h
         .schedule(h.target(true, SendTap::PostFader), &[point(0, 0.7)])
         .unwrap();

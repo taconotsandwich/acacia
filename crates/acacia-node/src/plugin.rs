@@ -32,17 +32,15 @@ pub use initialize::{NodeInitializationError, initialize_node, validate_node_ini
 #[cfg(feature = "std")]
 pub use lifecycle::load_node_async;
 pub use lifecycle::{
-    NodeAssetReference, collect_node_asset_references, collect_resolvable_node_asset_references,
-    unload_node,
+    NodeAssetReference, collect_node_asset_references, collect_resolvable_node_asset_references, unload_node,
 };
 pub use registry::{LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimension, NodeMarker};
 #[cfg(feature = "std")]
 pub(crate) use runtime::with_removed_node_component_registry;
 pub use runtime::{
-    InvalidDimensionEdgeKinds, create_node, ensure_node_runtime, is_node_entity,
-    loaded_node_id_for_root, mark_node_entities, mark_node_entity, mark_node_subtree,
-    node_dimension, register_node_runtime_components, remove_loaded_node_owner_subtree,
-    validate_dimension_edge_kinds,
+    InvalidDimensionEdgeKinds, create_node, ensure_node_runtime, is_node_entity, loaded_node_id_for_root,
+    mark_node_entities, mark_node_entity, mark_node_subtree, node_dimension, register_node_runtime_components,
+    remove_loaded_node_owner_subtree, validate_dimension_edge_kinds,
 };
 pub use world_io::{load_node_file_into_world, load_node_file_into_world_with_sources};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
@@ -78,11 +76,7 @@ impl Plugin for NodePlugin {
         ensure_node_runtime(&mut app.world);
         app.add_exclusive_system(Phase::EarlyUpdate, node_load_operation_tick_system);
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-        app.add_exclusive_system_to_set(
-            Phase::PreRender,
-            "PropagateTransforms",
-            propagate_transforms_system,
-        );
+        app.add_exclusive_system_to_set(Phase::PreRender, "PropagateTransforms", propagate_transforms_system);
         app.add_exclusive_system(Phase::PostRender, loaded_node_system);
     }
 }

@@ -3,8 +3,8 @@
 
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_tilemap_ffi::{
-    acacia_tilemap_tile_property_bool, acacia_tilemap_tile_property_f64,
-    acacia_tilemap_tile_property_i64, acacia_tilemap_tile_property_string,
+    acacia_tilemap_tile_property_bool, acacia_tilemap_tile_property_f64, acacia_tilemap_tile_property_i64,
+    acacia_tilemap_tile_property_string,
 };
 
 use crate::property::{scalar, scalar_raw, string, string_raw};
@@ -35,16 +35,10 @@ fn tile_property_lookups_enforce_exact_types() {
 
         // Missing key and type mismatch both report not-found, still Ok.
         assert_eq!(scalar(bool_of, entity, 0, "absent"), Ok(None));
-        assert_eq!(
-            scalar(acacia_tilemap_tile_property_f64, entity, 0, "damage"),
-            Ok(None)
-        );
+        assert_eq!(scalar(acacia_tilemap_tile_property_f64, entity, 0, "damage"), Ok(None));
 
         // Out-of-range tile ids are an error, not a not-found.
-        assert_eq!(
-            scalar(bool_of, entity, 3, "solid"),
-            Err(StatusCode::InvalidArgument)
-        );
+        assert_eq!(scalar(bool_of, entity, 3, "solid"), Err(StatusCode::InvalidArgument));
     })
     .expect("no world is bound");
 }
@@ -63,23 +57,14 @@ fn tile_property_string_probes_then_copies() {
 
         // Too-small buffer: length still reported, bytes untouched.
         let mut small = [0xAAu8; 2];
-        assert_eq!(
-            string(lookup, entity, 0, "kind", Some(&mut small)),
-            Ok((4, 1))
-        );
+        assert_eq!(string(lookup, entity, 0, "kind", Some(&mut small)), Ok((4, 1)));
         assert_eq!(small, [0xAA, 0xAA]);
 
         let mut buf = [0u8; 4];
-        assert_eq!(
-            string(lookup, entity, 0, "kind", Some(&mut buf)),
-            Ok((4, 1))
-        );
+        assert_eq!(string(lookup, entity, 0, "kind", Some(&mut buf)), Ok((4, 1)));
         assert_eq!(&buf, b"lava");
 
-        assert_eq!(
-            string(lookup, entity, 0, "absent", Some(&mut buf)),
-            Ok((0, 0))
-        );
+        assert_eq!(string(lookup, entity, 0, "absent", Some(&mut buf)), Ok((0, 0)));
     })
     .expect("no world is bound");
 }

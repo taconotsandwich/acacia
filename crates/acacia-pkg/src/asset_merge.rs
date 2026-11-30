@@ -98,24 +98,13 @@ pub fn validate_cross_boundary_refs(
 
 /// Extract all string values from an Acacia value table that look like asset references.
 /// Returns `(node_name, reference)` pairs.
-pub fn extract_asset_refs_from_node(
-    node_name: &str,
-    components: &acacia_binary::Table,
-) -> Vec<(String, String)> {
+pub fn extract_asset_refs_from_node(node_name: &str, components: &acacia_binary::Table) -> Vec<(String, String)> {
     let mut refs = Vec::new();
-    collect_string_refs(
-        node_name,
-        &acacia_binary::Value::Table(components.clone()),
-        &mut refs,
-    );
+    collect_string_refs(node_name, &acacia_binary::Value::Table(components.clone()), &mut refs);
     refs
 }
 
-fn collect_string_refs(
-    node_name: &str,
-    value: &acacia_binary::Value,
-    out: &mut Vec<(String, String)>,
-) {
+fn collect_string_refs(node_name: &str, value: &acacia_binary::Value, out: &mut Vec<(String, String)>) {
     match value {
         // Heuristic: references contain a path or a canonical URI scheme.
         acacia_binary::Value::String(s)

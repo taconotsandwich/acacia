@@ -30,19 +30,17 @@ use alloc::vec::Vec;
 use acacia_binary::Value;
 use acacia_script_fields::ScriptReferenceFieldRegistry;
 use acacia_script_manifest::{
-    DataJson, FieldAttributeJson, FieldContainer as DocumentContainer, FieldJson,
-    FieldKind as DocumentFieldKind, LayoutClaimJson, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson,
-    ScriptManifestJson,
+    DataJson, FieldAttributeJson, FieldContainer as DocumentContainer, FieldJson, FieldKind as DocumentFieldKind,
+    LayoutClaimJson, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson, ScriptManifestJson,
 };
 
 use crate::access::AccessAxis;
 use crate::registry::records::{
-    FieldAttribute, FieldContainer, FieldKind, InspectorArgument, InspectorValue,
-    SCRIPT_ABI_REVISION,
+    FieldAttribute, FieldContainer, FieldKind, InspectorArgument, InspectorValue, SCRIPT_ABI_REVISION,
 };
 use crate::registry::{
-    DataTypeEntry, DeclaredLayoutClaim, NativeDataRegistry, NativeScriptRegistry, ScriptFieldInfo,
-    ScriptTypeEntry, node_ref_field,
+    DataTypeEntry, DeclaredLayoutClaim, NativeDataRegistry, NativeScriptRegistry, ScriptFieldInfo, ScriptTypeEntry,
+    node_ref_field,
 };
 
 /// Render two already-registered host tables.
@@ -56,17 +54,9 @@ pub fn render_manifest_from_registries(
     data: &NativeDataRegistry,
 ) -> ScriptManifestJson {
     let mut script_entries: Vec<ScriptJson> = scripts.iter().map(script_json).collect();
-    script_entries.sort_by(|left, right| {
-        left.name
-            .cmp(&right.name)
-            .then(left.type_id.cmp(&right.type_id))
-    });
+    script_entries.sort_by(|left, right| left.name.cmp(&right.name).then(left.type_id.cmp(&right.type_id)));
     let mut data_entries: Vec<DataJson> = data.iter().map(data_json).collect();
-    data_entries.sort_by(|left, right| {
-        left.name
-            .cmp(&right.name)
-            .then(left.type_id.cmp(&right.type_id))
-    });
+    data_entries.sort_by(|left, right| left.name.cmp(&right.name).then(left.type_id.cmp(&right.type_id)));
     ScriptManifestJson {
         schema: SCRIPT_MANIFEST_JSON_SCHEMA,
         abi_revision: SCRIPT_ABI_REVISION,
@@ -81,8 +71,7 @@ pub fn render_manifest_from_registries(
 /// the registries and renders them, with no plugin artifact and no dynamic
 /// loading anywhere in the path.
 #[cfg(feature = "plugin")]
-pub fn render_manifest_from_registry() -> Result<ScriptManifestJson, crate::registry::RegistryError>
-{
+pub fn render_manifest_from_registry() -> Result<ScriptManifestJson, crate::registry::RegistryError> {
     let mut scripts = NativeScriptRegistry::new();
     let mut data = NativeDataRegistry::new();
     crate::registry::register_linked_native(&mut scripts, &mut data, None)?;
@@ -102,9 +91,7 @@ pub fn render_manifest_from_registry() -> Result<ScriptManifestJson, crate::regi
 ///
 /// The scripts are already sorted by name, so the registration order - and with
 /// it the message of a duplicate-name error - is the canonical one.
-pub fn document_script_reference_fields(
-    document: &ScriptManifestJson,
-) -> Result<ScriptReferenceFieldRegistry, String> {
+pub fn document_script_reference_fields(document: &ScriptManifestJson) -> Result<ScriptReferenceFieldRegistry, String> {
     let node_ref = DocumentFieldKind::NodeRef.as_str();
     let mut references = ScriptReferenceFieldRegistry::new();
     for script in &document.scripts {
@@ -182,10 +169,8 @@ pub fn access_axis_name(axis: AccessAxis) -> &'static str {
 }
 
 fn script_json(entry: &ScriptTypeEntry) -> ScriptJson {
-    let mut layout_claims: Vec<LayoutClaimJson> =
-        entry.layout_claims().iter().map(claim_json).collect();
-    layout_claims
-        .sort_by(|left, right| left.axis.cmp(&right.axis).then(left.name.cmp(&right.name)));
+    let mut layout_claims: Vec<LayoutClaimJson> = entry.layout_claims().iter().map(claim_json).collect();
+    layout_claims.sort_by(|left, right| left.axis.cmp(&right.axis).then(left.name.cmp(&right.name)));
     ScriptJson {
         name: entry.name().as_str().to_owned(),
         type_id: entry.type_id().0,
@@ -247,17 +232,9 @@ fn field_json(field: &ScriptFieldInfo) -> FieldJson {
         asset_type: field.asset_type.clone(),
         default: field.default.as_ref().map(authored_json),
         attributes: field.attributes.iter().map(attribute_json).collect(),
-        former_names: field
-            .former_names
-            .iter()
-            .map(|&name| name.to_owned())
-            .collect(),
+        former_names: field.former_names.iter().map(|&name| name.to_owned()).collect(),
         fields: field.children.iter().map(field_json).collect(),
-        variants: field
-            .variants
-            .iter()
-            .map(|&variant| variant.to_owned())
-            .collect(),
+        variants: field.variants.iter().map(|&variant| variant.to_owned()).collect(),
     }
 }
 
@@ -297,8 +274,9 @@ fn inspector_arguments(arguments: &[InspectorArgument]) -> serde_json::Value {
     let value = |value: InspectorValue| match value {
         InspectorValue::Bool(value) => serde_json::Value::Bool(value),
         InspectorValue::Int(value) => serde_json::Value::from(value),
-        InspectorValue::Float(value) => serde_json::Number::from_f64(value)
-            .map_or(serde_json::Value::Null, serde_json::Value::Number),
+        InspectorValue::Float(value) => {
+            serde_json::Number::from_f64(value).map_or(serde_json::Value::Null, serde_json::Value::Number)
+        }
         InspectorValue::Str(value) => serde_json::Value::String(value.to_owned()),
     };
     serde_json::Value::Object(
@@ -340,9 +318,7 @@ fn authored_json(value: &Value) -> serde_json::Value {
             .map(serde_json::Value::Number)
             .unwrap_or_else(|| serde_json::Value::String(value.to_string())),
         Value::String(value) | Value::Datetime(value) => serde_json::Value::String(value.clone()),
-        Value::Array(values) => {
-            serde_json::Value::Array(values.iter().map(authored_json).collect())
-        }
+        Value::Array(values) => serde_json::Value::Array(values.iter().map(authored_json).collect()),
         Value::Table(entries) => serde_json::Value::Object(
             entries
                 .iter()

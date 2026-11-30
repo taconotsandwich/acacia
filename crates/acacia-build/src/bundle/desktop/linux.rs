@@ -12,10 +12,15 @@ pub(super) fn strip_annotations(executable: &Path, target: &str) -> io::Result<(
     if cfg!(target_os = "linux") {
         names.push("objcopy".to_owned());
     }
-    let tool = names.iter()
+    let tool = names
+        .iter()
         .find_map(|name| acacia_fs::find_executable_in(name, dirs.iter().map(|dir| dir.as_path())))
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound,
-            format!("stripped Linux release packaging requires {target}-objcopy or llvm-objcopy on PATH")))?;
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("stripped Linux release packaging requires {target}-objcopy or llvm-objcopy on PATH"),
+            )
+        })?;
     let output = Command::new(&tool)
         .args([
             "--remove-section=.comment",

@@ -15,8 +15,7 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 use acacia_asset::{
-    AssetKey, AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer,
-    ImporterMetadata,
+    AssetKey, AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 use acacia_ui_authoring::ui_authoring_manifest;
 use acacia_ui_compiler::{compile_ui_source, source::load_ui_source};
@@ -24,8 +23,7 @@ use acacia_ui_core::{COMPILED_UI_DECLARATIONS, CompiledUiDocument};
 
 /// Names the stored declarations, so a change to how any declaration is stored
 /// reimports every document compiled before it.
-static ALGORITHM_VERSION: LazyLock<String> =
-    LazyLock::new(|| algorithm_version(COMPILED_UI_DECLARATIONS));
+static ALGORITHM_VERSION: LazyLock<String> = LazyLock::new(|| algorithm_version(COMPILED_UI_DECLARATIONS));
 
 pub struct UIDocumentImporter;
 
@@ -51,15 +49,14 @@ impl Importer for UIDocumentImporter {
         let source = load_ui_source(Path::new(request.source_path()))
             .map_err(|errors| AssetRegistryError::Import(errors.to_string()))?;
         Ok(
-            acacia_asset::ImportAnalysis::new(self.metadata().algorithm_version)?
-                .with_source_inputs(
-                    source
-                        .documents()
-                        .iter()
-                        .skip(1)
-                        .map(std::path::PathBuf::from)
-                        .collect(),
-                )?,
+            acacia_asset::ImportAnalysis::new(self.metadata().algorithm_version)?.with_source_inputs(
+                source
+                    .documents()
+                    .iter()
+                    .skip(1)
+                    .map(std::path::PathBuf::from)
+                    .collect(),
+            )?,
         )
     }
 
@@ -75,9 +72,8 @@ impl Importer for UIDocumentImporter {
         let manifest = ui_authoring_manifest().map_err(|error| {
             AssetRegistryError::Import(format!("the authoring manifest does not assemble: {error}"))
         })?;
-        let document: CompiledUiDocument =
-            compile_ui_source(ctx.source_key().as_str(), &authored, &manifest)
-                .map_err(|errors| AssetRegistryError::Import(errors.to_string()))?;
+        let document: CompiledUiDocument = compile_ui_source(ctx.source_key().as_str(), &authored, &manifest)
+            .map_err(|errors| AssetRegistryError::Import(errors.to_string()))?;
 
         let output_path_str = ctx.output_path(ctx.asset_id());
         let output_path = Path::new(&output_path_str).to_path_buf();
@@ -102,10 +98,7 @@ impl Importer for UIDocumentImporter {
 /// first 16 hex characters of its SHA-256.
 fn algorithm_version(declarations: &str) -> String {
     let digest = acacia_asset::hash_bytes(declarations.as_bytes());
-    format!(
-        "source-composition-1/declarations-{}",
-        &digest.as_str()[..16]
-    )
+    format!("source-composition-1/declarations-{}", &digest.as_str()[..16])
 }
 
 /// The project key of `path`, a canonical file the composition read.

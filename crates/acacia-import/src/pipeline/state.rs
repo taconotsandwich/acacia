@@ -86,9 +86,7 @@ impl ImportPipeline {
         let Some(snapshot) = self.snapshot.as_ref() else {
             return;
         };
-        if let Err(error) =
-            publish_morph_bindings(&self.project_root, &self.target, &self.manifest, snapshot)
-        {
+        if let Err(error) = publish_morph_bindings(&self.project_root, &self.target, &self.manifest, snapshot) {
             tracing::warn!(
                 %error,
                 project_root = %self.project_root.display(),

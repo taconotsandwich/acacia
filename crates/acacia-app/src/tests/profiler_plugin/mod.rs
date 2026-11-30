@@ -91,10 +91,7 @@ fn activation_reserves_unique_ids_only_for_profiled_cpu_frames() {
     assert_eq!(profiler_frame_number(&app.world), Some(2));
     app.update();
     let state = &app.world.resource::<ProfilerStateRes>().0;
-    assert!(
-        state.get(1).is_none(),
-        "the disabled frame must not be relabeled"
-    );
+    assert!(state.get(1).is_none(), "the disabled frame must not be relabeled");
     assert!(state.get(2).is_some());
 }
 
@@ -120,10 +117,7 @@ fn completed_gpu_data_joins_its_reserved_cpu_frame() {
     app.update();
     app.update();
     let state = &app.world.resource::<ProfilerStateRes>().0;
-    assert_eq!(
-        state.get(recorded).unwrap().gpu_passes[0].name,
-        "original frame"
-    );
+    assert_eq!(state.get(recorded).unwrap().gpu_passes[0].name, "original frame");
     assert!(state.latest().unwrap().gpu_passes.is_empty());
 }
 

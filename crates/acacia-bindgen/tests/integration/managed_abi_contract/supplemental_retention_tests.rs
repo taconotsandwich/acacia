@@ -9,10 +9,7 @@ fn no_domain_tables(module: &str) -> Result<Vec<String>, String> {
 /// which domains happen to own a table today.
 fn demo_domain_tables(module: &str) -> Result<Vec<String>, String> {
     match module {
-        "acacia_demo::ffi" => Ok(vec![
-            "acacia_demo_first".to_owned(),
-            "acacia_demo_second".to_owned(),
-        ]),
+        "acacia_demo::ffi" => Ok(vec!["acacia_demo_first".to_owned(), "acacia_demo_second".to_owned()]),
         "acacia_demo::empty" => Ok(Vec::new()),
         "acacia_demo::foreign" => Ok(vec!["demo_unprefixed".to_owned()]),
         other => Err(format!("unregistered domain table {other}")),
@@ -28,9 +25,8 @@ fn supplemental_parser_handles_multiline_paths_and_rejects_truncation() {
     assert_eq!(parsed["acacia_first"], vec![1]);
     assert_eq!(parsed["acacia_second"], vec![2]);
 
-    let error =
-        parse_supplemental_retention("retain!(crate::ffi::acacia_first)", &no_domain_tables)
-            .expect_err("missing semicolon must fail closed");
+    let error = parse_supplemental_retention("retain!(crate::ffi::acacia_first)", &no_domain_tables)
+        .expect_err("missing semicolon must fail closed");
     assert!(error.contains("no semicolon"), "{error}");
 
     let error = parse_supplemental_retention("retain!(crate::ffi::helper);\n", &no_domain_tables)
@@ -51,8 +47,7 @@ fn supplemental_parser_classifies_registration_and_pointer_retention() {
         "retain!(crate::ffi::acacia_second);\n",
         "retain_ffi_symbol(acacia_demo::ffi::retain_domain_ffi_exports as *const () as usize);\n",
     );
-    let parsed = parse_supplemental_retention(source, &demo_domain_tables)
-        .expect("every retention form is classified");
+    let parsed = parse_supplemental_retention(source, &demo_domain_tables).expect("every retention form is classified");
     assert_eq!(
         parsed.rust_entry_points["acacia_script_cs::package_ffi::register"],
         [5, 6]
@@ -85,10 +80,7 @@ fn supplemental_parser_classifies_registration_and_pointer_retention() {
             "retain_ffi_symbol(crate::ffi::helper as *const () as usize);",
             "non-Acacia symbol helper",
         ),
-        (
-            "retain_ffi_symbol(crate::ffi::acacia_first);",
-            "requires a symbol cast",
-        ),
+        ("retain_ffi_symbol(crate::ffi::acacia_first);", "requires a symbol cast"),
         (
             "retain_ffi_symbol(crate::ffi::acacia_first as *const () as usize)",
             "no semicolon",
@@ -201,8 +193,7 @@ fn supplemental_parser_expands_a_retained_domain_export_table() {
 fn domain_export_table_is_read_from_the_owning_crate() {
     let root = acacia_bindgen::api_sources::workspace_root();
 
-    let terrain =
-        domain_table_exports(&root, "acacia_terrain3d_ffi").expect("read the terrain table");
+    let terrain = domain_table_exports(&root, "acacia_terrain3d_ffi").expect("read the terrain table");
     assert!(
         terrain.contains(&"acacia_terrain_create_tile".to_owned()),
         "{terrain:#?}"
@@ -217,10 +208,7 @@ fn domain_export_table_is_read_from_the_owning_crate() {
     );
 
     let tween = domain_table_exports(&root, "acacia_tween_ffi").expect("read the tween table");
-    assert!(
-        tween.contains(&"acacia_tween_init".to_owned()),
-        "{tween:#?}"
-    );
+    assert!(tween.contains(&"acacia_tween_init".to_owned()), "{tween:#?}");
     assert!(
         !tween.iter().any(|export| terrain.contains(export)),
         "each crate's table is read from its own source"
@@ -228,13 +216,9 @@ fn domain_export_table_is_read_from_the_owning_crate() {
 
     for (module, expected) in [
         ("acacia_absent_crate::ffi", "has no source at"),
-        (
-            "acacia_bindgen::api_sources",
-            "declares no domain_ffi_exports! table",
-        ),
+        ("acacia_bindgen::api_sources", "declares no domain_ffi_exports! table"),
     ] {
-        let error = domain_table_exports(&root, module)
-            .expect_err("a module without a domain table must fail closed");
+        let error = domain_table_exports(&root, module).expect_err("a module without a domain table must fail closed");
         assert!(error.contains(expected), "{error}");
     }
 }

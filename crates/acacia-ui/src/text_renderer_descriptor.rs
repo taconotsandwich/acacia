@@ -56,14 +56,11 @@ pub fn register_text_renderer_descriptor(registry: &mut NodeComponentRegistry) {
         Arc::new(|world, entity| {
             world
                 .get_component::<TextRenderer>(entity)
-                .map(|renderer| {
-                    acacia_binary::to_value(&*renderer).map_err(|error| failure(error.to_string()))
-                })
+                .map(|renderer| acacia_binary::to_value(&*renderer).map_err(|error| failure(error.to_string())))
                 .transpose()
         }),
         Some(Arc::new(|| {
-            acacia_binary::to_value(TextRenderer::default())
-                .map_err(|error| failure(error.to_string()))
+            acacia_binary::to_value(TextRenderer::default()).map_err(|error| failure(error.to_string()))
         })),
     );
     registry.register_custom(descriptor);

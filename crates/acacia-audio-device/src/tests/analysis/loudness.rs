@@ -2,9 +2,7 @@ use std::f32::consts::PI;
 use std::sync::Arc;
 
 use acacia_audio_analysis::loudness::filter::KWeighting;
-use acacia_audio_analysis::{
-    AudioAnalyzer, LoudnessAnalyzer, LoudnessHistogram, LoudnessShared, LoudnessSnapshot,
-};
+use acacia_audio_analysis::{AudioAnalyzer, LoudnessAnalyzer, LoudnessHistogram, LoudnessShared, LoudnessSnapshot};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 const RATE: u32 = 48_000;
@@ -16,26 +14,13 @@ fn amplitude(dbfs: f32) -> f32 {
 
 /// `seconds` of a sine at `hz` and `dbfs` peak in the channels `filled`
 /// names, `channels` wide, sampled at `rate`.
-fn tone(
-    hz: f32,
-    dbfs: f32,
-    seconds: f32,
-    channels: usize,
-    filled: &[usize],
-    rate: u32,
-) -> Vec<f32> {
+fn tone(hz: f32, dbfs: f32, seconds: f32, channels: usize, filled: &[usize], rate: u32) -> Vec<f32> {
     let frames = (seconds * rate as f32).round() as usize;
     let peak = amplitude(dbfs);
     (0..frames)
         .flat_map(|frame| {
             let value = peak * (2.0 * PI * hz * frame as f32 / rate as f32).sin();
-            (0..channels).map(move |channel| {
-                if filled.contains(&channel) {
-                    value
-                } else {
-                    0.0
-                }
-            })
+            (0..channels).map(move |channel| if filled.contains(&channel) { value } else { 0.0 })
         })
         .collect()
 }
@@ -48,13 +33,7 @@ fn stereo(dbfs: f32, seconds: f32) -> Vec<f32> {
 
 /// Feed 480-frame blocks like a callback would, from `start`, and return
 /// the clock past the last frame.
-fn feed(
-    analyzer: &mut LoudnessAnalyzer,
-    samples: &[f32],
-    channels: usize,
-    rate: u32,
-    start: u64,
-) -> u64 {
+fn feed(analyzer: &mut LoudnessAnalyzer, samples: &[f32], channels: usize, rate: u32, start: u64) -> u64 {
     let mut clock = start;
     for block in samples.chunks(480 * channels) {
         analyzer.analyze(block, channels, rate, clock);
@@ -100,17 +79,13 @@ fn the_k_weighting_at_48_khz_matches_the_published_coefficients() {
         (weighting.high_pass.a[1], 0.990_072_250_366_21),
     ];
     for (actual, expected) in expected {
-        assert!(
-            (actual - expected).abs() < 1e-6,
-            "{actual} against {expected}"
-        );
+        assert!((actual - expected).abs() < 1e-6, "{actual} against {expected}");
     }
 }
 
 #[test]
 fn a_stereo_sine_at_minus_23_dbfs_reads_minus_23_lufs() {
-    let mut analyzer =
-        LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     assert!(shared.read().is_none());
     let end = feed(&mut analyzer, &stereo(-23.0, 10.0), 2, RATE, 1000);
@@ -129,8 +104,7 @@ fn a_stereo_sine_at_minus_23_dbfs_reads_minus_23_lufs() {
 
 #[test]
 fn readings_wait_for_their_windows() {
-    let mut analyzer =
-        LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     feed(&mut analyzer, &stereo(-23.0, 0.3), 2, RATE, 0);
     let snapshot = read(&shared);
@@ -159,23 +133,13 @@ fn readings_wait_for_their_windows() {
 
 #[test]
 fn silence_never_lowers_the_integrated_loudness() {
-    let mut analyzer =
-        LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     feed(&mut analyzer, &stereo(-23.0, 20.0), 2, RATE, 0);
     feed(&mut analyzer, &vec![0.0; 2 * 3 * RATE as usize], 2, RATE, 0);
     let snapshot = read(&shared);
-    assert!(
-        snapshot.momentary_lufs < -70.0,
-        "{}",
-        snapshot.momentary_lufs
-    );
-    assert_close(
-        snapshot.integrated_lufs,
-        -23.0,
-        0.1,
-        "integrated over silence",
-    );
+    assert!(snapshot.momentary_lufs < -70.0, "{}", snapshot.momentary_lufs);
+    assert_close(snapshot.integrated_lufs, -23.0, 0.1, "integrated over silence");
     feed(&mut analyzer, &stereo(-23.0, 20.0), 2, RATE, 0);
     let snapshot = read(&shared);
     assert_eq!(snapshot.sequence, 430);
@@ -186,8 +150,7 @@ fn silence_never_lowers_the_integrated_loudness() {
 #[test]
 fn quiet_passages_fall_under_the_relative_gate() {
     // EBU Tech 3341 case 3, with the loud passage shortened.
-    let mut analyzer =
-        LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     feed(&mut analyzer, &stereo(-36.0, 2.0), 2, RATE, 0);
     assert_close(read(&shared).integrated_lufs, -36.0, 0.1, "quiet alone");
@@ -209,8 +172,7 @@ fn the_true_peak_sees_between_samples() {
         .collect();
     let sampled = samples.iter().fold(0.0_f32, |top, s| top.max(s.abs()));
     assert!((sampled - peak * 0.5_f32.sqrt()).abs() < 1e-3);
-    let mut analyzer =
-        LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::mono(), None).unwrap();
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::mono(), None).unwrap();
     let shared = analyzer.shared();
     feed(&mut analyzer, &samples, 1, RATE, 0);
     assert_true_peak(read(&shared).true_peak_dbtp, 20.0 * peak.log10());
@@ -224,20 +186,10 @@ fn side_channels_weigh_more_and_the_lfe_nothing() {
         (&[4], -26.0 + 10.0 * 1.41_f32.log10()),
     ];
     for (filled, expected) in cases {
-        let mut analyzer = LoudnessAnalyzer::new(
-            RATE,
-            &acacia_audio_core::SpeakerLayout::surround_5_1(),
-            None,
-        )
-        .unwrap();
+        let mut analyzer =
+            LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::surround_5_1(), None).unwrap();
         let shared = analyzer.shared();
-        feed(
-            &mut analyzer,
-            &tone(HZ, -23.0, 1.0, 6, filled, RATE),
-            6,
-            RATE,
-            0,
-        );
+        feed(&mut analyzer, &tone(HZ, -23.0, 1.0, 6, filled, RATE), 6, RATE, 0);
         let actual = read(&shared).momentary_lufs;
         if expected.is_finite() {
             assert_close(actual, expected, 0.1, &format!("channels {filled:?}"));
@@ -249,17 +201,12 @@ fn side_channels_weigh_more_and_the_lfe_nothing() {
 
 #[test]
 fn a_reset_forgets_what_was_heard() {
-    let mut analyzer =
-        LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     let end = feed(&mut analyzer, &stereo(-23.0, 5.0), 2, RATE, 0);
     assert_close(read(&shared).integrated_lufs, -23.0, 0.1, "before");
     shared.request_reset();
-    assert_eq!(
-        read(&shared).sequence,
-        50,
-        "the reset waits for the render thread"
-    );
+    assert_eq!(read(&shared).sequence, 50, "the reset waits for the render thread");
     feed(&mut analyzer, &stereo(-33.0, 0.05), 2, RATE, end);
     let cleared = read(&shared);
     assert_eq!(
@@ -291,8 +238,7 @@ fn a_reset_forgets_what_was_heard() {
 
 #[test]
 fn a_new_sample_rate_starts_the_measurement_over() {
-    let mut analyzer =
-        LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     feed(&mut analyzer, &stereo(-23.0, 1.0), 2, RATE, 0);
     assert_eq!(read(&shared).sequence, 10);
@@ -315,19 +261,12 @@ fn a_new_sample_rate_starts_the_measurement_over() {
 
 #[test]
 fn measuring_resetting_and_reading_never_allocate() {
-    let mut analyzer =
-        LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     let block = stereo(-23.0, 1.0);
     let none = MemoryOperations::default();
-    assert_eq!(
-        measure_memory_operations(|| analyzer.analyze(&block, 2, RATE, 0)),
-        none
-    );
-    assert_eq!(
-        measure_memory_operations(|| assert!(shared.read().is_some())),
-        none
-    );
+    assert_eq!(measure_memory_operations(|| analyzer.analyze(&block, 2, RATE, 0)), none);
+    assert_eq!(measure_memory_operations(|| assert!(shared.read().is_some())), none);
     let mut histogram = LoudnessHistogram::default();
     assert!(shared.read_histogram(&mut histogram));
     assert_eq!(
@@ -393,12 +332,7 @@ fn readers_never_see_two_publications_mixed() {
         }
         if shared.read_histogram(&mut histogram) {
             let snapshot = histogram.snapshot;
-            assert!(
-                histogram
-                    .counts
-                    .iter()
-                    .all(|count| *count == snapshot.sequence)
-            );
+            assert!(histogram.counts.iter().all(|count| *count == snapshot.sequence));
             assert_eq!(snapshot.percentile_10_lufs, snapshot.sequence as f32);
             assert_eq!(snapshot.percentile_95_lufs, snapshot.sequence as f32);
             assert_eq!(snapshot.dsp_sample, snapshot.sequence * 4800);
@@ -436,8 +370,7 @@ fn loudness_range_matches_the_ebu_3342_generated_signals() {
         (&[-50.0, -35.0, -20.0, -35.0, -50.0], 15.0),
     ];
     for &(levels, expected) in cases {
-        let mut analyzer =
-            LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
+        let mut analyzer = LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
         let shared = analyzer.shared();
         let mut end = 0;
         for repeat in 1..=2 {
@@ -448,12 +381,7 @@ fn loudness_range_matches_the_ebu_3342_generated_signals() {
             assert!(shared.read_histogram(&mut histogram));
             let snapshot = histogram.snapshot;
             assert_eq!(snapshot, read(&shared));
-            assert_close(
-                snapshot.loudness_range_lu,
-                expected,
-                1.0,
-                "EBU loudness range",
-            );
+            assert_close(snapshot.loudness_range_lu, expected, 1.0, "EBU loudness range");
             assert_eq!(
                 snapshot.loudness_range_lu,
                 snapshot.percentile_95_lufs - snapshot.percentile_10_lufs
@@ -468,8 +396,7 @@ fn loudness_range_matches_the_ebu_3342_generated_signals() {
 
 #[test]
 fn histogram_keeps_quiet_windows_that_percentiles_gate_out() {
-    let mut analyzer =
-        LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &acacia_audio_core::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     let end = feed(&mut analyzer, &stereo(-65.0, 20.0), 2, RATE, 0);
     feed(&mut analyzer, &stereo(-20.0, 20.0), 2, RATE, end);
@@ -479,12 +406,7 @@ fn histogram_keeps_quiet_windows_that_percentiles_gate_out() {
     assert_eq!(histogram.counts.iter().sum::<u64>(), 371);
     assert!(histogram.counts[..100].iter().sum::<u64>() >= 170);
     assert!(histogram.snapshot.percentile_10_lufs > -40.0);
-    assert_close(
-        histogram.snapshot.percentile_95_lufs,
-        -20.0,
-        0.1,
-        "upper percentile",
-    );
+    assert_close(histogram.snapshot.percentile_95_lufs, -20.0, 0.1, "upper percentile");
     analyzer.reset();
     feed(&mut analyzer, &stereo(-80.0, 4.0), 2, RATE, 0);
     assert!(shared.read_histogram(&mut histogram));

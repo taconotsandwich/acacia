@@ -16,12 +16,10 @@
 //!
 //! [`edit_ui_element_field`]: super::edit_ui_element_field
 
-use acacia_ui_api::{
-    UiAuthoringEntryKind, UiAuthoringManifest, UiAuthoringObligation, UiPropertyId,
-};
+use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringManifest, UiAuthoringObligation, UiPropertyId};
 use acacia_ui_compiler::{
-    CompiledBindingKind, UiAuthoredElementRole, UiComponentDescription, UiDocumentDescription,
-    UiSourceDocument, authored_element_role, binding_attribute,
+    CompiledBindingKind, UiAuthoredElementRole, UiComponentDescription, UiDocumentDescription, UiSourceDocument,
+    authored_element_role, binding_attribute,
 };
 
 use super::UiElementTemplateRegistry;
@@ -155,10 +153,7 @@ pub struct UiPackageElementControl {
 /// use site happens to pass. Every element offers one control per binding it
 /// can carry, which the engine decides from the tag and the authored selection
 /// mode -- so the inspector offers exactly the bindings the compiler accepts.
-pub fn ui_element_controls(
-    description: &UiDocumentDescription,
-    element: u32,
-) -> Vec<UiElementControl> {
+pub fn ui_element_controls(description: &UiDocumentDescription, element: u32) -> Vec<UiElementControl> {
     let Some(described) = description.element(element) else {
         return Vec::new();
     };
@@ -258,13 +253,9 @@ pub fn ui_package_element_controls(
 pub fn ui_style_property_control(css_name: &str) -> Option<UiAuthoringControl> {
     let field = ui_style_authoring_field(css_name)?;
     Some(match field.control() {
-        UiEditorControl::Keyword => UiAuthoringControl::Keyword(
-            field
-                .keywords()
-                .iter()
-                .map(|word| (*word).to_owned())
-                .collect(),
-        ),
+        UiEditorControl::Keyword => {
+            UiAuthoringControl::Keyword(field.keywords().iter().map(|word| (*word).to_owned()).collect())
+        }
         UiEditorControl::Length => UiAuthoringControl::Length,
         UiEditorControl::Number { min, max } => UiAuthoringControl::Number { min, max },
         UiEditorControl::Integer => UiAuthoringControl::Integer,
@@ -275,10 +266,7 @@ pub fn ui_style_property_control(css_name: &str) -> Option<UiAuthoringControl> {
 
 /// The component `element` expands, when it is a use site naming one the
 /// document declares.
-fn used_component(
-    description: &UiDocumentDescription,
-    element: u32,
-) -> Option<&UiComponentDescription> {
+fn used_component(description: &UiDocumentDescription, element: u32) -> Option<&UiComponentDescription> {
     let named = description
         .element(element)?
         .attribute(COMPONENT_ATTRIBUTE)?
@@ -302,19 +290,15 @@ fn fill_for_slot(source: &UiSourceDocument, element: u32, slot: Option<&str>) ->
             source
                 .node(*child)
                 .and_then(|node| node.element())
-                .is_some_and(|fill| {
-                    fill.tag == "ui-fill" && fill.attribute(SLOT_ATTRIBUTE) == Some(name)
-                })
+                .is_some_and(|fill| fill.tag == "ui-fill" && fill.attribute(SLOT_ATTRIBUTE) == Some(name))
         }),
         None => children
             .iter()
             .any(|child| {
-                source
-                    .node(*child)
-                    .is_some_and(|node| match node.element() {
-                        Some(fill) => fill.tag != "ui-fill",
-                        None => node.text().is_some_and(|text| !text.trim().is_empty()),
-                    })
+                source.node(*child).is_some_and(|node| match node.element() {
+                    Some(fill) => fill.tag != "ui-fill",
+                    None => node.text().is_some_and(|text| !text.trim().is_empty()),
+                })
             })
             .then_some(element),
     }

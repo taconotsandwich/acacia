@@ -89,12 +89,7 @@ impl<'a> Filter<'a> {
         ];
         if self.constant_phase {
             if phase != self.scratch.cached_phase {
-                interpolate_weights(
-                    &mut self.scratch.cached_weights[..count],
-                    kernels,
-                    blend,
-                    self.simd,
-                );
+                interpolate_weights(&mut self.scratch.cached_weights[..count], kernels, blend, self.simd);
                 self.scratch.cached_phase = phase;
             }
             kernels = [&self.scratch.cached_weights[..count]; 2];
@@ -108,10 +103,7 @@ impl<'a> Filter<'a> {
             kernels,
             blend,
             loop_region: self.loop_region,
-            #[cfg(any(
-                target_arch = "x86_64",
-                all(target_arch = "aarch64", target_feature = "neon")
-            ))]
+            #[cfg(any(target_arch = "x86_64", all(target_arch = "aarch64", target_feature = "neon")))]
             simd: self.simd,
         }
     }
@@ -125,10 +117,7 @@ struct Window<'a> {
     kernels: [&'a [f32]; 2],
     blend: f32,
     loop_region: Option<BufferedLoop>,
-    #[cfg(any(
-        target_arch = "x86_64",
-        all(target_arch = "aarch64", target_feature = "neon")
-    ))]
+    #[cfg(any(target_arch = "x86_64", all(target_arch = "aarch64", target_feature = "neon")))]
     simd: bool,
 }
 
@@ -142,8 +131,7 @@ impl Window<'_> {
         if first < 0
             || first + count as isize > frames as isize
             || self.loop_region.is_some_and(|region| {
-                first + count as isize > region.end as isize
-                    || (region.wrapped && first < region.start as isize)
+                first + count as isize > region.end as isize || (region.wrapped && first < region.start as isize)
             })
         {
             return self.short_frame(first, kernels, blend);
@@ -197,12 +185,9 @@ impl Window<'_> {
         let frames = self.input.len() / self.channels;
         let mut end = frames;
         if let Some(region) = self.loop_region {
-            if position >= region.end as isize
-                || (region.wrapped && position < region.start as isize)
-            {
+            if position >= region.end as isize || (region.wrapped && position < region.start as isize) {
                 position = region.start as isize
-                    + (position - region.start as isize)
-                        .rem_euclid((region.end - region.start) as isize);
+                    + (position - region.start as isize).rem_euclid((region.end - region.start) as isize);
             }
             end = region.end;
         }
@@ -238,12 +223,7 @@ impl Window<'_> {
         }
     }
 
-    fn edge_frame<const CHANNELS: usize>(
-        &self,
-        first: isize,
-        kernels: [&[f32]; 2],
-        blend: f32,
-    ) -> [f32; 8] {
+    fn edge_frame<const CHANNELS: usize>(&self, first: isize, kernels: [&[f32]; 2], blend: f32) -> [f32; 8] {
         // Only materialize the window being sampled. Rebuilding both padded
         // clip edges for every changing playback rate value dominates callback cost.
         let mut window = [[0.0; CHANNELS]; TAPS];
@@ -275,9 +255,7 @@ impl Window<'_> {
 fn dot<const CHANNELS: usize>(samples: &[f32], kernels: [&[f32]; 2], blend: f32) -> [f32; 8] {
     // Independent lanes permit SIMD without reassociation/fast-math flags.
     let mut sums = [[0.0_f32; CHANNELS]; 8];
-    let frames = samples[..kernels[0].len() * CHANNELS]
-        .as_chunks::<CHANNELS>()
-        .0;
+    let frames = samples[..kernels[0].len() * CHANNELS].as_chunks::<CHANNELS>().0;
     for ((input, lower), upper) in frames
         .as_chunks::<8>()
         .0
@@ -317,10 +295,7 @@ fn interpolate_weights(output: &mut [f32], kernels: [&[f32]; 2], blend: f32, sim
         unsafe { neon::interpolate(output, kernels, blend) };
         return;
     }
-    #[cfg(not(any(
-        target_arch = "x86_64",
-        all(target_arch = "aarch64", target_feature = "neon")
-    )))]
+    #[cfg(not(any(target_arch = "x86_64", all(target_arch = "aarch64", target_feature = "neon"))))]
     let _ = simd;
     for ((out, a), b) in output
         .as_chunks_mut::<8>()
@@ -337,10 +312,7 @@ fn interpolate_weights(output: &mut [f32], kernels: [&[f32]; 2], blend: f32, sim
 
 #[cfg(all(
     test,
-    any(
-        target_arch = "x86_64",
-        all(target_arch = "aarch64", target_feature = "neon")
-    )
+    any(target_arch = "x86_64", all(target_arch = "aarch64", target_feature = "neon"))
 ))]
 #[path = "../tests/resample/filter/mod.rs"]
 mod tests;

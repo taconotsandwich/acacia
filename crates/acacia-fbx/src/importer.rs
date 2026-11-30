@@ -1,6 +1,6 @@
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, ImportValidateSettingsRequest, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
+    ImportValidateSettingsRequest, Importer, ImporterMetadata,
 };
 use acacia_import_core::ImporterRegistry;
 
@@ -52,8 +52,7 @@ impl Importer for FbxImporter {
         ctx: &ImportExecuteRequest,
         _progress: &mut dyn acacia_asset::ImportProgressSink,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let encoder =
-            acacia_import_core::atex_texture_encoder::AtexTextureEncoder::from_target(ctx.target());
+        let encoder = acacia_import_core::atex_texture_encoder::AtexTextureEncoder::from_target(ctx.target());
         crate::FbxImporter.import_with_encoder_and_animation(ctx, &encoder, self.animation_enabled)
     }
 
@@ -61,23 +60,14 @@ impl Importer for FbxImporter {
         acacia_model_import::model_import_settings_schema(self.capabilities())
     }
 
-    fn validate_settings(
-        &self,
-        request: &ImportValidateSettingsRequest,
-    ) -> Result<(), AssetRegistryError> {
+    fn validate_settings(&self, request: &ImportValidateSettingsRequest) -> Result<(), AssetRegistryError> {
         acacia_model_import::decode_model_import_settings(&request.settings, self.capabilities())?;
         Ok(())
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         Ok(crate::FbxImporter
-            .analyze_with_animation(
-                request,
-                self.animation_enabled && cfg!(feature = "animation"),
-            )?
+            .analyze_with_animation(request, self.animation_enabled && cfg!(feature = "animation"))?
             .with_action_variant(self.metadata().algorithm_version)?)
     }
 }

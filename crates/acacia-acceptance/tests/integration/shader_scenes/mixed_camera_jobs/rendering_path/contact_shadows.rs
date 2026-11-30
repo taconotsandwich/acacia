@@ -12,13 +12,7 @@ struct Scene {
     zone_length: Option<f32>,
 }
 
-fn contact_pixel(
-    gpu: &GpuDevice,
-    scene: Scene,
-    enabled: bool,
-    blocker: bool,
-    transparent: bool,
-) -> [u8; 4] {
+fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, transparent: bool) -> [u8; 4] {
     let material = if transparent {
         PbrMaterial {
             alpha_mode: AlphaMode::Blend,
@@ -28,18 +22,16 @@ fn contact_pixel(
         white()
     };
     let (mut app, target, camera, _) = world_space_app(gpu, scene.samples, material, NO_EXTRA);
-    app.add_plugin(AdvancedRenderingPlugin::with_config(
-        AdvancedRenderingConfig {
-            contact_shadows: Some(ContactShadowConfig {
-                length: 3.0,
-                steps: 64,
-                thickness: 0.4,
-                half_resolution: scene.half,
-                ..Default::default()
-            }),
+    app.add_plugin(AdvancedRenderingPlugin::with_config(AdvancedRenderingConfig {
+        contact_shadows: Some(ContactShadowConfig {
+            length: 3.0,
+            steps: 64,
+            thickness: 0.4,
+            half_resolution: scene.half,
             ..Default::default()
-        },
-    ));
+        }),
+        ..Default::default()
+    }));
     author(&mut app, scene.path, &[]);
     face_view(&mut app, camera, 4.0);
     app.world
@@ -106,12 +98,12 @@ fn contact_pixel(
         app.world.add_component(
             zone,
             acacia_zone::Zone3D {
-                profile: loaded(acacia_zone::ZoneProfile::new().with(
-                    acacia_material::ContactShadowOverride {
+                profile: loaded(
+                    acacia_zone::ZoneProfile::new().with(acacia_material::ContactShadowOverride {
                         length: acacia_zone::ZoneValue::set(length),
                         ..Default::default()
-                    },
-                )),
+                    }),
+                ),
                 ..Default::default()
             },
         );

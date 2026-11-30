@@ -32,11 +32,7 @@ pub(super) fn focus_the_filter(app: &mut App, entity: acacia_core::Entity) -> Ui
     click_at(app, menus::point(app, entity, "hierarchy-filter", None));
     let filter = {
         let store = app.world.resource::<UiDocumentStore>();
-        store
-            .get(entity)
-            .unwrap()
-            .element_handle("hierarchy-filter")
-            .unwrap()
+        store.get(entity).unwrap().element_handle("hierarchy-filter").unwrap()
     };
     assert_eq!(focused(app), Some(filter), "a click focuses the filter");
     filter
@@ -67,11 +63,7 @@ fn a_dock_tab_takes_focus_while_split_handles_and_hierarchy_rows_preserve_it() {
     let at = hierarchy::center(&app, entity, row);
     click_at(&mut app, at);
     assert_eq!(thread.handle().read().snapshot.selected_node_id, second);
-    assert_eq!(
-        focused(&app),
-        Some(filter),
-        "a hierarchy row takes no focus"
-    );
+    assert_eq!(focused(&app), Some(filter), "a hierarchy row takes no focus");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -93,17 +85,9 @@ fn a_press_on_a_log_row_selects_it_and_leaves_the_command_field_focused() {
     run_until_idle(&mut app);
     let field = {
         let store = app.world.resource::<UiDocumentStore>();
-        store
-            .get(entity)
-            .unwrap()
-            .element_handle("console-command")
-            .unwrap()
+        store.get(entity).unwrap().element_handle("console-command").unwrap()
     };
-    assert_eq!(
-        focused(&app),
-        Some(field),
-        "showing the log focuses its field"
-    );
+    assert_eq!(focused(&app), Some(field), "showing the log focuses its field");
     let row = item(&app, entity, "logs", "0", "log-row");
     let at = hierarchy::center(&app, entity, row);
     click_at(&mut app, at);
@@ -138,13 +122,7 @@ fn a_press_on_an_asset_tile_leaves_focus_where_it_was() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
     let filter = focus_the_filter(&mut app, entity);
     let asset = thread.handle().read().snapshot.selected_asset_id.clone();
-    let tile = item(
-        &app,
-        entity,
-        "assets",
-        &format!("asset:{asset}"),
-        "asset-entry",
-    );
+    let tile = item(&app, entity, "assets", &format!("asset:{asset}"), "asset-entry");
     let at = hierarchy::center(&app, entity, tile);
     click_at(&mut app, at);
     assert_eq!(focused(&app), Some(filter));
@@ -194,11 +172,7 @@ fn a_press_or_drag_on_a_channel_axis_label_leaves_focus_where_it_was() {
     let input = fields::element(&app, entity, &row, "field-channel-0");
     let at = hierarchy::center(&app, entity, input);
     click_at(&mut app, at);
-    assert_eq!(
-        focused(&app),
-        Some(input),
-        "the channel input takes a press"
-    );
+    assert_eq!(focused(&app), Some(input), "the channel input takes a press");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

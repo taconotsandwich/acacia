@@ -3,15 +3,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_validation::ValidationOutcome;
 
 use crate::{
-    AutomatedEvidenceEnvelope, AutomatedRunAuthority, AutomationMode, ExecutionTarget,
-    FixtureIdentity, ManualEvidenceSubmission, PlatformTarget, ReviewedFeatureCorpus,
-    ScenarioReviewStatus,
+    AutomatedEvidenceEnvelope, AutomatedRunAuthority, AutomationMode, ExecutionTarget, FixtureIdentity,
+    ManualEvidenceSubmission, PlatformTarget, ReviewedFeatureCorpus, ScenarioReviewStatus,
 };
 
 use super::{
-    AcceptanceQualification, AcceptanceQualificationError, TrustedRepository,
-    catalog_from_metadata, invalid_input, qualify_acceptance_report, qualify_manual_evidence,
-    require_fixture_inventory, require_nonempty,
+    AcceptanceQualification, AcceptanceQualificationError, TrustedRepository, catalog_from_metadata, invalid_input,
+    qualify_acceptance_report, qualify_manual_evidence, require_fixture_inventory, require_nonempty,
 };
 
 pub const COMPLETE_ACCEPTANCE_CATALOG_MARKER: &str = "ACACIA_ACCEPTANCE_CATALOG_COMPLETE";
@@ -110,11 +108,9 @@ impl AcceptanceCatalogCounts {
                 "run failures",
             ),
         ] {
-            *total = total.checked_add(value).ok_or_else(|| {
-                invalid_input(format!(
-                    "complete acceptance catalog {field} count overflowed"
-                ))
-            })?;
+            *total = total
+                .checked_add(value)
+                .ok_or_else(|| invalid_input(format!("complete acceptance catalog {field} count overflowed")))?;
         }
         Ok(())
     }
@@ -209,11 +205,7 @@ impl AcceptanceAggregateQualification {
             ValidationOutcome::Skipped,
             ValidationOutcome::NotRun,
         ] {
-            if self
-                .executions
-                .iter()
-                .any(|execution| execution.outcome == outcome)
-            {
+            if self.executions.iter().any(|execution| execution.outcome == outcome) {
                 return outcome;
             }
         }
@@ -307,9 +299,9 @@ pub(super) fn qualify_complete_acceptance_catalog_skipping(
         )));
     }
 
-    let first = submissions.first().ok_or_else(|| {
-        invalid_input("complete acceptance catalog contains no evidence".to_owned())
-    })?;
+    let first = submissions
+        .first()
+        .ok_or_else(|| invalid_input("complete acceptance catalog contains no evidence".to_owned()))?;
     let first_envelope = &first.envelope;
     let first_run = first_envelope.run();
     let first_provenance = first_envelope.provenance();
@@ -386,12 +378,8 @@ pub(super) fn qualify_complete_acceptance_catalog_skipping(
     if actual_targets != expected_targets {
         return Err(invalid_input(format!(
             "complete acceptance target inventory differs: missing={:?}, unexpected={:?}",
-            expected_targets
-                .difference(&actual_targets)
-                .collect::<Vec<_>>(),
-            actual_targets
-                .difference(&expected_targets)
-                .collect::<Vec<_>>()
+            expected_targets.difference(&actual_targets).collect::<Vec<_>>(),
+            actual_targets.difference(&expected_targets).collect::<Vec<_>>()
         )));
     }
     if actual_execution_ids != expected_execution_ids {
@@ -405,9 +393,7 @@ pub(super) fn qualify_complete_acceptance_catalog_skipping(
                 .collect::<Vec<_>>()
         )));
     }
-    if counts.selected != expected_execution_ids.len() as u64
-        || counts.terminal_count() != Some(counts.selected)
-    {
+    if counts.selected != expected_execution_ids.len() as u64 || counts.terminal_count() != Some(counts.selected) {
         return Err(invalid_input(format!(
             "complete acceptance counts do not account for all {} reviewed cases",
             expected_execution_ids.len()
@@ -417,26 +403,20 @@ pub(super) fn qualify_complete_acceptance_catalog_skipping(
     counts.selected += skipped_cases;
     counts.skipped += skipped_cases;
 
-    let mut aggregate = qualify_acceptance_reports(
-        reviewed,
-        fixtures,
-        submissions,
-        Vec::new(),
-        repository_revision,
-    )?;
+    let mut aggregate = qualify_acceptance_reports(reviewed, fixtures, submissions, Vec::new(), repository_revision)?;
     for execution in &mut aggregate.executions {
         if skipped.contains(&execution.target) {
             execution.outcome = ValidationOutcome::Skipped;
         }
     }
     if !aggregate.disputed_scenario_ids().is_empty()
-        || aggregate.executions().iter().any(|execution| {
-            execution.qualification.is_none() && !skipped.contains(&execution.target)
-        })
+        || aggregate
+            .executions()
+            .iter()
+            .any(|execution| execution.qualification.is_none() && !skipped.contains(&execution.target))
     {
         return Err(invalid_input(
-            "complete acceptance catalog did not qualify every reviewed execution target"
-                .to_owned(),
+            "complete acceptance catalog did not qualify every reviewed execution target".to_owned(),
         ));
     }
     Ok(CompleteAcceptanceCatalogQualification { aggregate, counts })
@@ -460,14 +440,7 @@ pub fn qualify_acceptance_reports(
 
     let repository = TrustedRepository::open(reviewed)?;
     repository.require_complete_inventory(metadata, scenario_catalog)?;
-    catalog_from_metadata(
-        &repository,
-        scenario_catalog,
-        metadata,
-        repository_revision,
-        None,
-    )?
-    .validate()?;
+    catalog_from_metadata(&repository, scenario_catalog, metadata, repository_revision, None)?.validate()?;
     require_fixture_inventory(reviewed, fixtures)?;
 
     let mut disputed_scenario_ids = scenario_catalog
@@ -540,8 +513,7 @@ pub fn qualify_acceptance_reports(
                 });
                 continue;
             };
-            let qualification =
-                qualify_manual_evidence(reviewed, fixtures, submission, repository_revision)?;
+            let qualification = qualify_manual_evidence(reviewed, fixtures, submission, repository_revision)?;
             executions.push(AcceptanceExecutionQualification {
                 target,
                 outcome: qualification.outcome(),

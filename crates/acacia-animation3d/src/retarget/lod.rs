@@ -27,15 +27,8 @@ impl RetargetMap {
             self.bones
                 .iter()
                 .filter(|bone| target.index(bone.target).is_some())
-                .flat_map(|bone| {
-                    std::iter::once(bone.source)
-                        .chain(bone.blend.as_ref().map(|blend| blend.source))
-                })
-                .chain(
-                    goals
-                        .iter()
-                        .flat_map(|goal| [goal.source_root, goal.source_tip]),
-                ),
+                .flat_map(|bone| std::iter::once(bone.source).chain(bone.blend.as_ref().map(|blend| blend.source)))
+                .chain(goals.iter().flat_map(|goal| [goal.source_root, goal.source_tip])),
         )
         .map_err(|error| RetargetError::InvalidMap(error.to_string()))?;
         let source_index = |bone| source_lod.index(bone).unwrap();

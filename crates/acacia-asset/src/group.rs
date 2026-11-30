@@ -88,8 +88,8 @@ pub fn encode_asset_group_v1(
             .ok_or_else(|| format_error("asset group V1 size overflows"))?;
     }
 
-    let asset_count = u32::try_from(assets.len())
-        .map_err(|_| format_error("asset group V1 record count does not fit u32"))?;
+    let asset_count =
+        u32::try_from(assets.len()).map_err(|_| format_error("asset group V1 record count does not fit u32"))?;
     let mut bytes = Vec::new();
     bytes
         .try_reserve_exact(encoded_len)
@@ -228,16 +228,12 @@ impl<'a> AssetGroupV1<'a> {
     }
 
     pub fn record(&self, asset_id: AssetId) -> Option<&AssetGroupRecordV1> {
-        self.records
-            .iter()
-            .find(|record| record.asset_id == asset_id)
+        self.records.iter().find(|record| record.asset_id == asset_id)
     }
 
     pub fn encoded_asset(&self, asset_id: AssetId) -> Option<&'a [u8]> {
         let record = self.record(asset_id)?;
-        let payload_end = record
-            .payload_start
-            .checked_add(record.compressed_size as usize)?;
+        let payload_end = record.payload_start.checked_add(record.compressed_size as usize)?;
         self.bytes.get(record.payload_start..payload_end)
     }
 }

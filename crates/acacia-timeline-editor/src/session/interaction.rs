@@ -1,7 +1,5 @@
 use acacia_editor::presentation::timeline::TimelineSelection;
-use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
-};
+use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 use acacia_tweening_editor::session::TweenControls;
 use acacia_ui_controls::TimeSpanDrag;
 
@@ -48,14 +46,9 @@ impl TimelineGestures for EditorSession {
         anchor: f32,
         pixels_per_second: f32,
     ) -> TimelineSelection {
-        let selection = self.timeline_view().begin_drag(
-            &self.snapshot(),
-            track,
-            clip,
-            mode,
-            anchor,
-            pixels_per_second,
-        );
+        let selection = self
+            .timeline_view()
+            .begin_drag(&self.snapshot(), track, clip, mode, anchor, pixels_per_second);
         self.publish_snapshot();
         selection
     }
@@ -74,19 +67,13 @@ impl TimelineGestures for EditorSession {
 
     fn commit_timeline_drag(&mut self) -> EditorCommandResult {
         let Some(edit) = self.timeline_view().finish_drag(&self.snapshot()) else {
-            return EditorCommandResult::no_op(
-                String::new(),
-                "timeline",
-                vec![EditorRefreshHint::Inspector],
-            );
+            return EditorCommandResult::no_op(String::new(), "timeline", vec![EditorRefreshHint::Inspector]);
         };
         if let Some(view) = self.snapshot().timeline_panel.filter(|view| view.is_tween) {
             return self.move_tween_view_clip(&view, &edit.track, &edit.clip, edit.range.start);
         }
         match edit.mode {
-            TimeSpanDrag::Move => {
-                self.timeline_move_clip(&edit.asset, &edit.track, &edit.clip, edit.range.start)
-            }
+            TimeSpanDrag::Move => self.timeline_move_clip(&edit.asset, &edit.track, &edit.clip, edit.range.start),
             TimeSpanDrag::TrimStart | TimeSpanDrag::TrimEnd => self.timeline_trim_clip(
                 &edit.asset,
                 &edit.track,
@@ -133,9 +120,7 @@ impl TimelineGestures for EditorSession {
     fn timeline_remove_selected_clip(&mut self) -> EditorCommandResult {
         let snapshot = self.snapshot();
         if !snapshot.timeline_selection.can_remove_clip {
-            return timeline_edit_rejected(
-                "Select a clip on an unlocked timeline track to remove it.",
-            );
+            return timeline_edit_rejected("Select a clip on an unlocked timeline track to remove it.");
         }
         let Some(view) = snapshot.timeline_panel else {
             return timeline_edit_rejected("Select a timeline to remove a clip.");

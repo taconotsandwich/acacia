@@ -20,9 +20,7 @@ use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_loader::Handle;
 use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{
-    read_component_or_report, read_world, write_component_or_report,
-};
+use acacia_scripting_core::ffi::access::{read_component_or_report, read_world, write_component_or_report};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_zone::ZoneProfile;
 

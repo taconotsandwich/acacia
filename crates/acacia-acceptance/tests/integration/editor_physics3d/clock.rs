@@ -19,12 +19,7 @@ fn observe_ticks(backend: &mut RuntimePlayBackend) {
 }
 
 fn ticks(backend: &RuntimePlayBackend) -> u32 {
-    backend
-        .play_session()
-        .unwrap()
-        .world()
-        .resource::<FixedTicks>()
-        .0
+    backend.play_session().unwrap().world().resource::<FixedTicks>().0
 }
 
 #[test]
@@ -48,10 +43,7 @@ fn controlled_frames_execute_zero_one_or_multiple_fixed_ticks() {
         assert_eq!(ticks(&backend), expected_ticks);
         let world = backend.play_session().unwrap().world();
         assert_eq!(world.resource::<Time>().delta_secs(), frame_delta_secs);
-        assert_eq!(
-            world.resource::<Time>().total_secs(),
-            f64::from(frame_delta_secs)
-        );
+        assert_eq!(world.resource::<Time>().total_secs(), f64::from(frame_delta_secs));
         assert_eq!(world.resource::<Time>().frame_count(), 1);
         assert_eq!(world.resource::<FixedTimestep>().fixed_delta_secs, 0.03125);
         if expected_ticks == 0 {
@@ -80,9 +72,7 @@ fn controlled_clock_preserves_authored_physics_rate_without_override() {
             fixed_delta_secs: None,
         })
         .unwrap();
-    backend
-        .enter(&falling_body_world(10.0), project.path())
-        .unwrap();
+    backend.enter(&falling_body_world(10.0), project.path()).unwrap();
     observe_ticks(&mut backend);
 
     backend.step(1).unwrap();
@@ -94,9 +84,7 @@ fn controlled_clock_preserves_authored_physics_rate_without_override() {
     let world = backend.play_session().unwrap().world();
     assert_eq!(world.resource::<FixedTimestep>().fixed_delta_secs, 0.03125);
     assert_eq!(
-        world
-            .resource::<acacia_physics3d::PhysicsConfig3D>()
-            .fixed_timestep,
+        world.resource::<acacia_physics3d::PhysicsConfig3D>().fixed_timestep,
         0.03125
     );
     backend.exit().unwrap();
@@ -118,9 +106,7 @@ fn controlled_clock_override_replaces_authored_fixed_rate_only() {
         fixed_delta_secs: Some(0.015625),
     };
     backend.set_controlled_clock(clock).unwrap();
-    backend
-        .enter(&falling_body_world(10.0), project.path())
-        .unwrap();
+    backend.enter(&falling_body_world(10.0), project.path()).unwrap();
     observe_ticks(&mut backend);
 
     backend.step(1).unwrap();
@@ -128,9 +114,7 @@ fn controlled_clock_override_replaces_authored_fixed_rate_only() {
     let world = backend.play_session().unwrap().world();
     assert_eq!(world.resource::<Time>().delta_secs(), 0.0625);
     assert_eq!(
-        world
-            .resource::<acacia_physics3d::PhysicsConfig3D>()
-            .fixed_timestep,
+        world.resource::<acacia_physics3d::PhysicsConfig3D>().fixed_timestep,
         0.015625
     );
     assert!(matches!(
@@ -185,11 +169,7 @@ fn segmented_controlled_steps_preserve_remainder_and_observable_state() {
 fn conflicting_authored_fixed_rates_fail_entry_and_release_the_session() {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(
-        project.path(),
-        &["acacia-physics3d", "acacia-physics2d"],
-        "",
-    );
+    write_test_manifest(project.path(), &["acacia-physics3d", "acacia-physics2d"], "");
     write_test_setting(
         project.path(),
         "settings/project/physics.acaciadata",

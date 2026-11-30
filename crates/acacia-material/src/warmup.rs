@@ -4,9 +4,7 @@ use acacia_core::Entity;
 use acacia_ecs::{IncludeInactive, IntoSystem, Resource, System, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::feature::RenderingPath;
-use acacia_render3d::{
-    BillboardRenderer, MaterialId, MeshFilter3D, MeshRenderer3D, StaticInstanceBatches,
-};
+use acacia_render3d::{BillboardRenderer, MaterialId, MeshFilter3D, MeshRenderer3D, StaticInstanceBatches};
 use std::time::Duration;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
@@ -97,17 +95,13 @@ pub(crate) fn warm_pass(world: &World, pass: WarmPass, path: RenderingPath) -> R
             WarmPass::Pbr(pass) if info.pipeline == MaterialPipelineKind::Pbr => {
                 let selected = match pass {
                     PbrPass::GBuffer => {
-                        path == RenderingPath::Deferred
-                            && info.passes.contains(MaterialPassMask::GBUFFER)
+                        path == RenderingPath::Deferred && info.passes.contains(MaterialPassMask::GBUFFER)
                     }
                     PbrPass::ForwardOpaque => {
                         info.passes.contains(MaterialPassMask::FORWARD_PBR)
-                            || path != RenderingPath::Deferred
-                                && info.passes.contains(MaterialPassMask::GBUFFER)
+                            || path != RenderingPath::Deferred && info.passes.contains(MaterialPassMask::GBUFFER)
                     }
-                    PbrPass::ForwardTransmissive => {
-                        info.passes.contains(MaterialPassMask::FORWARD_TRANSMISSIVE)
-                    }
+                    PbrPass::ForwardTransmissive => info.passes.contains(MaterialPassMask::FORWARD_TRANSMISSIVE),
                     PbrPass::Transparent => blended,
                     PbrPass::DepthNormal => !blended,
                 };
@@ -131,14 +125,10 @@ pub(crate) fn warm_pass(world: &World, pass: WarmPass, path: RenderingPath) -> R
                 for crossfade in crossfades {
                     match info.pipeline {
                         MaterialPipelineKind::Unlit => {
-                            if let Some(pipelines) = world.get_resource::<crate::UnlitPipelineRes>()
-                            {
+                            if let Some(pipelines) = world.get_resource::<crate::UnlitPipelineRes>() {
                                 if usage.instances {
                                     pipelines
-                                        .static_pipeline_for(
-                                            info.alpha_mode,
-                                            material.double_sided(),
-                                        )
+                                        .static_pipeline_for(info.alpha_mode, material.double_sided())
                                         .map_err(|error| error.to_string())?;
                                 } else {
                                     pipelines
@@ -150,16 +140,12 @@ pub(crate) fn warm_pass(world: &World, pass: WarmPass, path: RenderingPath) -> R
                                             .get_resource::<crate::GpuDrivenUnlitConfig>()
                                             .is_some_and(|config| config.enabled)
                                     {
-                                        pipelines
-                                            .gpu_driven_pipeline()
-                                            .map_err(|error| error.to_string())?;
+                                        pipelines.gpu_driven_pipeline().map_err(|error| error.to_string())?;
                                         if world
                                             .get_resource::<crate::draw::BindlessDraw>()
                                             .is_some_and(|draw| draw.enabled)
                                         {
-                                            pipelines
-                                                .bindless_pipeline()
-                                                .map_err(|error| error.to_string())?;
+                                            pipelines.bindless_pipeline().map_err(|error| error.to_string())?;
                                         }
                                     }
                                 }
@@ -180,17 +166,13 @@ pub(crate) fn warm_pass(world: &World, pass: WarmPass, path: RenderingPath) -> R
                                             .get_resource::<crate::GpuDrivenLitConfig>()
                                             .is_some_and(|config| config.enabled)
                                     {
-                                        pipelines
-                                            .bindless_pipeline()
-                                            .map_err(|error| error.to_string())?;
+                                        pipelines.bindless_pipeline().map_err(|error| error.to_string())?;
                                     }
                                 }
                             }
                         }
                         MaterialPipelineKind::Stylized => {
-                            if let Some(pipelines) =
-                                world.get_resource::<crate::StylizedPipelineRes>()
-                            {
+                            if let Some(pipelines) = world.get_resource::<crate::StylizedPipelineRes>() {
                                 pipelines
                                     .pipeline_for_with_crossfade(info.alpha_mode, crossfade)
                                     .map_err(|error| error.to_string())?;
@@ -234,9 +216,7 @@ pub fn warm_scene(world: &mut World) -> Result<(), String> {
     let after = world.resource::<GpuDevice>().pipeline_cache().statistics();
     world.insert_resource(ScenePipelineWarmup {
         elapsed: start.elapsed(),
-        pipelines_created: after.render_builds + after.compute_builds
-            - before.render_builds
-            - before.compute_builds,
+        pipelines_created: after.render_builds + after.compute_builds - before.render_builds - before.compute_builds,
     });
     Ok(())
 }

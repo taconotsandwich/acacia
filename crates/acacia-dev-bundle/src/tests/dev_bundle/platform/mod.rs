@@ -30,14 +30,10 @@ fn explicit_linux_target_overrides_detected_distribution() {
 
 #[test]
 fn cross_os_targets_are_rejected() {
-    let err = HostPlatform::MacOs
-        .target(Some(TargetPlatform::Ubuntu))
-        .unwrap_err();
+    let err = HostPlatform::MacOs.target(Some(TargetPlatform::Ubuntu)).unwrap_err();
     assert!(err.contains("must be built on a Linux host"));
 
-    let err = HostPlatform::Linux
-        .target(Some(TargetPlatform::MacOs))
-        .unwrap_err();
+    let err = HostPlatform::Linux.target(Some(TargetPlatform::MacOs)).unwrap_err();
     assert!(err.contains("must be built on Apple Silicon macOS"));
 }
 

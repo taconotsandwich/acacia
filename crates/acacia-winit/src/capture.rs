@@ -15,13 +15,11 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_gpu::api::{
-    BufferDescriptor, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture,
-};
+use acacia_gpu::api::{BufferDescriptor, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture};
 use acacia_gpu::device::GpuDevice;
 use acacia_gpu::{
-    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, MemoryIntent, Origin3d,
-    TexelCopyBufferLayout, TextureAspect, TextureFormat,
+    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, MemoryIntent, Origin3d, TexelCopyBufferLayout, TextureAspect,
+    TextureFormat,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -83,10 +81,7 @@ impl FrameCapture {
             return false;
         }
         match self.capture(gpu, texture) {
-            Ok(()) => eprintln!(
-                "acacia: captured frame {current} to {}",
-                self.path.display()
-            ),
+            Ok(()) => eprintln!("acacia: captured frame {current} to {}", self.path.display()),
             Err(err) => eprintln!("acacia: frame capture failed: {err}"),
         }
         self.done = true;
@@ -137,8 +132,7 @@ impl FrameCapture {
             },
         );
         let submission = gpu.submit(encoder.finish())?;
-        let data =
-            pollster::block_on(gpu.read_buffer(&staging, 0..readback_size, Some(submission)))?;
+        let data = pollster::block_on(gpu.read_buffer(&staging, 0..readback_size, Some(submission)))?;
         let rgba = pack_rgba(&data, width, height, bytes_per_row, format)?;
 
         write_png(&self.path, width, height, &rgba)

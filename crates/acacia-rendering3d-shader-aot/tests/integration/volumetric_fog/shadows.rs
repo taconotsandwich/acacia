@@ -2,8 +2,8 @@
 //! Opposite depths in unused layers make a wrong layer observably wrong.
 use super::*;
 use acacia_gpu::api::{
-    CommandEncoderDescriptor, LoadOp, Operations, RenderPassDepthStencilAttachment,
-    RenderPassDescriptor, StoreOp, TextureViewDescriptor, TextureViewDimension,
+    CommandEncoderDescriptor, LoadOp, Operations, RenderPassDepthStencilAttachment, RenderPassDescriptor, StoreOp,
+    TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_gpu::{BufferStore, Extent3d, TextureDimension, TextureHandle, TextureUsages};
 use acacia_light3d::shadow::{ShadowBuffer, ShadowUniformBuffer};
@@ -27,20 +27,7 @@ pub(super) fn build(graph: &mut RenderGraph, world: &World) {
     if !maps.clustered {
         return;
     }
-    let params = [
-        SIZE,
-        1,
-        1,
-        1,
-        1,
-        1,
-        SIZE,
-        SIZE,
-        NEAR.to_bits(),
-        FAR.to_bits(),
-        0,
-        0,
-    ];
+    let params = [SIZE, 1, 1, 1, 1, 1, SIZE, SIZE, NEAR.to_bits(), FAR.to_bits(), 0, 0];
     for (name, words) in [
         ("light_cluster_params", params.to_vec()),
         ("light_clusters", vec![0, 1, 0, 0]),
@@ -48,11 +35,7 @@ pub(super) fn build(graph: &mut RenderGraph, world: &World) {
     ] {
         let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         graph.add_compute_pass(name, |b| {
-            b.write_buffer(
-                name,
-                BufferUsages::STORAGE | BufferUsages::COPY_DST,
-                bytes.len() as u64,
-            );
+            b.write_buffer(name, BufferUsages::STORAGE | BufferUsages::COPY_DST, bytes.len() as u64);
             b.set_compute_execute(move |ctx, res| {
                 let id = res.resource_names[name];
                 let handle = res.allocations.buffer_handle(id).unwrap();
@@ -100,11 +83,7 @@ fn depth_array(
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                 view: &view,
                 depth_ops: Some(Operations {
-                    load: LoadOp::Clear(if selected.contains(&layer) {
-                        depth
-                    } else {
-                        1.0 - depth
-                    }),
+                    load: LoadOp::Clear(if selected.contains(&layer) { depth } else { 1.0 - depth }),
                     store: StoreOp::Store,
                 }),
                 stencil_ops: None,
@@ -153,13 +132,8 @@ fn shadowed_fog(
     uniforms.split_depths = [0.0, FAR, FAR, FAR];
     // Every tested froxel projects inside the spot/cascade map at depth 0.5.
     // The point path must instead reconstruct perspective depth from the light.
-    let projection = glam::Mat4::from_cols(
-        Vec4::ZERO,
-        Vec4::ZERO,
-        Vec4::ZERO,
-        Vec4::new(0.0, 0.0, 0.5, 1.0),
-    )
-    .to_cols_array_2d();
+    let projection =
+        glam::Mat4::from_cols(Vec4::ZERO, Vec4::ZERO, Vec4::ZERO, Vec4::new(0.0, 0.0, 0.5, 1.0)).to_cols_array_2d();
     uniforms.light_vp = [projection; 4];
     uniforms.local_light_vp[12] = projection;
     uniforms.local_uv_rects[12] = [1.0, 0.0, 0.0, 0.0];

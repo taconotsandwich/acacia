@@ -87,9 +87,7 @@ fn play_ends_an_audition_and_refuses_a_new_one() {
     settle_status(&mut editor, "Stopped.");
     editor.click(START);
     editor.settle("the window says why", |editor| {
-        editor
-            .shown("graph-status")
-            .contains("wait while the game plays")
+        editor.shown("graph-status").contains("wait while the game plays")
     });
     assert_eq!(editor.shown(STATUS), "Stopped.");
 

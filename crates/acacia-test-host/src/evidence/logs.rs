@@ -24,10 +24,7 @@ pub fn prepare_frame(world: &mut acacia_ecs::World, frame: u64) {
 }
 
 pub fn capture_logs(world: &mut acacia_ecs::World) {
-    let Some(next_id) = world
-        .get_resource::<WorldLogCapture>()
-        .map(|capture| capture.next_id)
-    else {
+    let Some(next_id) = world.get_resource::<WorldLogCapture>().map(|capture| capture.next_id) else {
         return;
     };
     let collected = acacia_app::console_plugin::collect_logs_since(world, next_id);
@@ -36,11 +33,7 @@ pub fn capture_logs(world: &mut acacia_ecs::World) {
         .map_or(0, |fixed| fixed.tick_count);
     let capture = world.resource_mut::<WorldLogCapture>();
     capture.next_id = collected.next_id;
-    let mut sink = capture
-        .sink
-        .0
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut sink = capture.sink.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     sink.frame = capture.frame;
     sink.fixed_tick = fixed_tick;
     sink.incomplete |= !collected.complete;
@@ -80,13 +73,7 @@ impl CapturedLogs {
     }
 
     pub(super) fn collect(&self, logs: &mut Vec<TestLog>) {
-        logs.append(
-            &mut self
-                .0
-                .lock()
-                .unwrap_or_else(|error| error.into_inner())
-                .logs,
-        );
+        logs.append(&mut self.0.lock().unwrap_or_else(|error| error.into_inner()).logs);
     }
 
     pub(super) fn clock(&self) -> (u64, u64) {
@@ -95,10 +82,6 @@ impl CapturedLogs {
     }
 
     pub(super) fn complete(&self) -> bool {
-        !self
-            .0
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .incomplete
+        !self.0.lock().unwrap_or_else(|error| error.into_inner()).incomplete
     }
 }

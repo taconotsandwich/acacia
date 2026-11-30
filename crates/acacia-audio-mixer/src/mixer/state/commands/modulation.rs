@@ -5,11 +5,7 @@ use acacia_audio_voice::voice::modulation::ModulatorInternal;
 impl MixerEngine {
     pub(super) fn apply_modulation_command(&mut self, command: AudioCommand) {
         match command {
-            AudioCommand::SetVoiceTapeSpeed {
-                voice_id,
-                speed,
-                ramp,
-            } => {
+            AudioCommand::SetVoiceTapeSpeed { voice_id, speed, ramp } => {
                 let rate = self.output_sample_rate;
                 if let Some(voice) = self.voice_mut(&voice_id)
                     && matches!(
@@ -17,12 +13,8 @@ impl MixerEngine {
                         VoiceSampleSource::Buffer(_) | VoiceSampleSource::Stream(_)
                     )
                 {
-                    voice.tape = FadeState::new_transition(
-                        voice.tape.current,
-                        speed,
-                        ramp.duration_samples(rate),
-                        ramp.shape,
-                    );
+                    voice.tape =
+                        FadeState::new_transition(voice.tape.current, speed, ramp.duration_samples(rate), ramp.shape);
                 }
             }
             AudioCommand::SetVoiceDucking {
@@ -57,8 +49,7 @@ impl MixerEngine {
                     && let Some(voice) = self.voice_mut(&voice_id)
                 {
                     voice.install_time_stretch(&mut prepared);
-                    voice.modulators[slot] =
-                        modulator.map(acacia_audio_voice::voice::modulation::ModulatorState::new);
+                    voice.modulators[slot] = modulator.map(acacia_audio_voice::voice::modulation::ModulatorState::new);
                     voice.effects.sync_modulation(&voice.modulators);
                     if let Some(modulator) = &mut voice.modulators[slot] {
                         if voice.key_off {
@@ -73,11 +64,7 @@ impl MixerEngine {
                     self.reclaimer.defer(Reclaim::TimeStretch(retired));
                 }
             }
-            AudioCommand::ControlVoiceModulator {
-                voice_id,
-                slot,
-                action,
-            } => {
+            AudioCommand::ControlVoiceModulator { voice_id, slot, action } => {
                 if let Some(modulator) = self
                     .voice_mut(&voice_id)
                     .and_then(|voice| voice.modulators.get_mut(slot))
@@ -86,17 +73,12 @@ impl MixerEngine {
                     modulator.control(action);
                 }
             }
-            AudioCommand::SetBusModulator {
-                bus,
-                slot,
-                modulator,
-            } => {
+            AudioCommand::SetBusModulator { bus, slot, modulator } => {
                 if slot < acacia_audio_voice::voice::modulation::MAX_MODULATORS
                     && modulator.is_none_or(|m| m.validate_bus().is_ok())
                     && let Some(bus) = self.graph.find_bus_mut(bus)
                 {
-                    bus.modulators[slot] =
-                        modulator.map(acacia_audio_voice::voice::modulation::ModulatorState::new);
+                    bus.modulators[slot] = modulator.map(acacia_audio_voice::voice::modulation::ModulatorState::new);
                     bus.effects.sync_modulation(&bus.modulators);
                 }
             }

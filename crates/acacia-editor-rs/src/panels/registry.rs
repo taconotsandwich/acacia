@@ -1,8 +1,6 @@
 use super::*;
 use crate::native::GuiTarget;
-use acacia_script_rs::editor::{
-    EDITOR_DECLARATIONS, EditorDeclarationKind, document::ordered_declarations,
-};
+use acacia_script_rs::editor::{EDITOR_DECLARATIONS, EditorDeclarationKind, document::ordered_declarations};
 use std::{cell::Cell, collections::BTreeMap};
 
 type Factory = Rc<dyn Fn() -> Box<dyn PanelInstance>>;
@@ -67,16 +65,9 @@ impl Panels {
             stopped: Cell::new(false),
         }
     }
-    pub fn register(
-        &self,
-        descriptor: EditorOverlayDeclaration,
-        create: Factory,
-    ) -> Result<(), String> {
+    pub fn register(&self, descriptor: EditorOverlayDeclaration, create: Factory) -> Result<(), String> {
         self.context.check_active()?;
-        if self.stopped.get()
-            || descriptor.id.trim().is_empty()
-            || descriptor.id.trim() != descriptor.id
-        {
+        if self.stopped.get() || descriptor.id.trim().is_empty() || descriptor.id.trim() != descriptor.id {
             return Err("Invalid editor overlay registration".into());
         }
         let mut registrations = self.overlays.borrow_mut();
@@ -93,10 +84,7 @@ impl Panels {
             .map(|entry| entry.descriptor.clone())
             .collect()
     }
-    pub(super) fn change(
-        &self,
-        callback: impl FnOnce() -> Result<(), String>,
-    ) -> Result<(), String> {
+    pub(super) fn change(&self, callback: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
         if self.stopped.get() {
             return Err("The Rust panel session has unloaded".into());
         }
@@ -131,11 +119,7 @@ impl Panels {
                     },
                     code,
                 )?;
-                self.viewports
-                    .borrow_mut()
-                    .get_mut(viewport)
-                    .unwrap()
-                    .push(panel);
+                self.viewports.borrow_mut().get_mut(viewport).unwrap().push(panel);
                 Ok(())
             });
             if let Err(error) = result {
@@ -145,11 +129,7 @@ impl Panels {
         joined(failures)
     }
     pub(super) fn close(&self, viewport: &str) -> Result<(), String> {
-        let panels = self
-            .viewports
-            .borrow_mut()
-            .remove(viewport)
-            .unwrap_or_default();
+        let panels = self.viewports.borrow_mut().remove(viewport).unwrap_or_default();
         let mut failures = vec![];
         for panel in panels.into_iter().rev() {
             failures.extend(panel.retire());
@@ -183,9 +163,7 @@ impl Panels {
                     Some(code) => code,
                     None => {
                         let code = Rc::new(RefCell::new(catch_callback(|| Ok(create()))?));
-                        self.page_instances
-                            .borrow_mut()
-                            .insert(path.into(), code.clone());
+                        self.page_instances.borrow_mut().insert(path.into(), code.clone());
                         code
                     }
                 };

@@ -4,11 +4,7 @@ fn panic_message(payload: Box<dyn core::any::Any + Send>) -> String {
     payload
         .downcast_ref::<String>()
         .cloned()
-        .or_else(|| {
-            payload
-                .downcast_ref::<&str>()
-                .map(|message| (*message).into())
-        })
+        .or_else(|| payload.downcast_ref::<&str>().map(|message| (*message).into()))
         .expect("panic payload is text")
 }
 
@@ -19,15 +15,7 @@ fn exclusive_callback_context_rejects_its_own_script_row() {
     let entity = world.spawn();
     attach_value(&mut world, entity, health_id, Health { hp: 7 });
     let seams = ScriptSeams::default();
-    let ctx = ScriptCtx::new(
-        entity,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(&world),
-        &seams,
-    )
-    .for_instance(health_id);
+    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams).for_instance(health_id);
 
     let payload = catch_unwind(AssertUnwindSafe(|| {
         let _ = ctx.get::<Health>();
@@ -90,14 +78,7 @@ fn seam_is_scanned_at_most_once_per_type() {
     world.add_component(entity, EnginePosition::default());
 
     let seams = ScriptSeams::default();
-    let mut ctx = ScriptCtx::new(
-        entity,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(&world),
-        &seams,
-    );
+    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
 
     assert_eq!(seams.components().scans(), 0);
 
@@ -107,11 +88,7 @@ fn seam_is_scanned_at_most_once_per_type() {
     let _ = ctx.get::<Health>();
     let _ = ctx.get_mut::<Health>();
     let _ = ctx.has::<Health>();
-    assert_eq!(
-        seams.components().scans(),
-        1,
-        "cached type must not re-scan the seam"
-    );
+    assert_eq!(seams.components().scans(), 1, "cached type must not re-scan the seam");
 
     // A distinct type costs exactly one more scan, then also caches.
     let _ = ctx.get::<EnginePosition>();

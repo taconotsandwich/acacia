@@ -2,8 +2,8 @@
 //! tracks, clips, keys and markers, its inspector rows and its scene preview.
 
 use acacia_editor::project::{
-    AssetFilesystemOperation, EditorProjectError, TIMELINE_DATA_TYPE, import_project_asset,
-    normalize_asset_stem, open_project_dir_from_state,
+    AssetFilesystemOperation, EditorProjectError, TIMELINE_DATA_TYPE, import_project_asset, normalize_asset_stem,
+    open_project_dir_from_state,
 };
 use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
@@ -24,8 +24,8 @@ mod sampling;
 mod schema;
 mod view;
 use defaults::{
-    timeline_apply_default_payload, timeline_default_binding_target, timeline_ensure_slot,
-    timeline_release_slot, timeline_scene_transforms, timeline_slot_keys,
+    timeline_apply_default_payload, timeline_default_binding_target, timeline_ensure_slot, timeline_release_slot,
+    timeline_scene_transforms, timeline_slot_keys,
 };
 use descriptor::timeline_apply_descriptor_payload;
 pub(crate) use descriptor::timeline_track_is_registered;
@@ -35,8 +35,8 @@ pub use descriptor::{
 };
 use document::set_project_timeline_field_journaled;
 use document::{
-    edit_timeline_document_journaled, timeline_array_of_tables, timeline_duration_value,
-    timeline_find_track, timeline_generate_id, timeline_time_value, timeline_with_clip,
+    edit_timeline_document_journaled, timeline_array_of_tables, timeline_duration_value, timeline_find_track,
+    timeline_generate_id, timeline_time_value, timeline_with_clip,
 };
 pub use fields::{TimelineFieldTarget, timeline_set_field};
 pub use keys::timeline_edit_key;
@@ -68,9 +68,7 @@ pub fn create_timeline_asset(
     let relative_path = format!("assets/timelines/{stem}.acaciadata");
     let timeline_path = project_dir.join(&relative_path);
     if timeline_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(
-            timeline_path.display().to_string(),
-        ));
+        return Err(EditorProjectError::AssetPathExists(timeline_path.display().to_string()));
     }
     if let Some(parent) = timeline_path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -115,8 +113,7 @@ pub fn timeline_add_track(
     // track name when the scene has no 3D node to drive (still a valid slot id,
     // just not previewable until a matching node exists).
     let schema = schema::track_schema(&type_name);
-    let slot_id =
-        timeline_default_binding_target(state, schema.target).unwrap_or_else(|| name.clone());
+    let slot_id = timeline_default_binding_target(state, schema.target).unwrap_or_else(|| name.clone());
     let op = edit_timeline_document_journaled(
         service,
         state,
@@ -159,12 +156,10 @@ pub fn timeline_remove_track(
         format!("Remove timeline track {track_id}"),
         move |document| {
             let tracks = timeline_array_of_tables(document.as_table_mut(), "tracks")?;
-            let index = timeline_find_track(tracks, &track_key).ok_or(
-                EditorProjectError::TimelineTrackNotFound {
-                    asset,
-                    track: track_key,
-                },
-            )?;
+            let index = timeline_find_track(tracks, &track_key).ok_or(EditorProjectError::TimelineTrackNotFound {
+                asset,
+                track: track_key,
+            })?;
             let removed = tracks.remove(index);
             let mut slots: Vec<String> = removed
                 .get("binding")
@@ -172,10 +167,7 @@ pub fn timeline_remove_track(
                 .map(str::to_string)
                 .into_iter()
                 .collect();
-            if let Some(clips) = removed
-                .get("clips")
-                .and_then(toml_edit::Item::as_array_of_tables)
-            {
+            if let Some(clips) = removed.get("clips").and_then(toml_edit::Item::as_array_of_tables) {
                 slots.extend(clips.iter().flat_map(timeline_slot_keys));
             }
             for slot in slots {
@@ -212,12 +204,11 @@ pub fn timeline_add_clip(
         format!("Add timeline clip {clip_id}"),
         move |document| {
             let tracks = timeline_array_of_tables(document.as_table_mut(), "tracks")?;
-            let index = timeline_find_track(tracks, &track_key).ok_or_else(|| {
-                EditorProjectError::TimelineTrackNotFound {
+            let index =
+                timeline_find_track(tracks, &track_key).ok_or_else(|| EditorProjectError::TimelineTrackNotFound {
                     asset: asset.clone(),
                     track: track_key.clone(),
-                }
-            })?;
+                })?;
             let track = tracks.get_mut(index).expect("track index in range");
             let track_type = track
                 .get("type")
@@ -236,21 +227,10 @@ pub fn timeline_add_clip(
                 clip["duration"] = toml_edit::value(duration);
             }
             let slots = if timeline_track_is_registered(&track_type) {
-                timeline_apply_descriptor_payload(
-                    &mut clip,
-                    &track_type,
-                    binding.as_deref(),
-                    duration,
-                )?;
+                timeline_apply_descriptor_payload(&mut clip, &track_type, binding.as_deref(), duration)?;
                 Vec::new()
             } else {
-                timeline_apply_default_payload(
-                    &mut clip,
-                    &track_type,
-                    binding.as_deref(),
-                    &transforms,
-                    duration,
-                )
+                timeline_apply_default_payload(&mut clip, &track_type, binding.as_deref(), &transforms, duration)
             };
             clips.push(clip);
             for (slot, kind) in slots {
@@ -280,19 +260,16 @@ pub fn timeline_remove_clip(
         format!("Remove timeline clip {clip_id}"),
         move |document| {
             let tracks = timeline_array_of_tables(document.as_table_mut(), "tracks")?;
-            let index = timeline_find_track(tracks, &track_key).ok_or_else(|| {
-                EditorProjectError::TimelineTrackNotFound {
+            let index =
+                timeline_find_track(tracks, &track_key).ok_or_else(|| EditorProjectError::TimelineTrackNotFound {
                     asset: asset.clone(),
                     track: track_key.clone(),
-                }
-            })?;
+                })?;
             let track = tracks.get_mut(index).expect("track index in range");
             let clips = timeline_array_of_tables(track, "clips")?;
             let clip_index = clips
                 .iter()
-                .position(|clip| {
-                    clip.get("id").and_then(toml_edit::Item::as_str) == Some(clip_key.as_str())
-                })
+                .position(|clip| clip.get("id").and_then(toml_edit::Item::as_str) == Some(clip_key.as_str()))
                 .ok_or(EditorProjectError::TimelineClipNotFound {
                     asset,
                     track: track_key,
@@ -418,14 +395,8 @@ pub fn timeline_remove_marker(
             let markers = timeline_array_of_tables(document.as_table_mut(), "markers")?;
             let index = markers
                 .iter()
-                .position(|marker| {
-                    marker.get("id").and_then(toml_edit::Item::as_str) == Some(marker_key.as_str())
-                })
-                .ok_or_else(|| {
-                    EditorProjectError::InvalidTimelineEdit(format!(
-                        "marker '{marker_key}' not found"
-                    ))
-                })?;
+                .position(|marker| marker.get("id").and_then(toml_edit::Item::as_str) == Some(marker_key.as_str()))
+                .ok_or_else(|| EditorProjectError::InvalidTimelineEdit(format!("marker '{marker_key}' not found")))?;
             markers.remove(index);
             Ok(())
         },
@@ -435,11 +406,7 @@ pub fn timeline_remove_marker(
 fn timeline_number_f64(value: Option<&acacia_binary::Value>) -> f64 {
     value
         .and_then(acacia_binary::Value::as_float)
-        .or_else(|| {
-            value
-                .and_then(acacia_binary::Value::as_integer)
-                .map(|v| v as f64)
-        })
+        .or_else(|| value.and_then(acacia_binary::Value::as_integer).map(|v| v as f64))
         .unwrap_or(0.0)
 }
 

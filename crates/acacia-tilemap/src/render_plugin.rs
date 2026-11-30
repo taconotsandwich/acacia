@@ -3,9 +3,7 @@ use acacia_ecs::Phase;
 use acacia_render2d::RenderDrawRegistry2D;
 
 use crate::atlas_upload::register_tilemap_atlas_upload_system;
-use crate::frame_prep::{
-    TilemapFramePrepScratch, TilemapPreparedFrame, prepare_tilemap_frame_system,
-};
+use crate::frame_prep::{TilemapFramePrepScratch, TilemapPreparedFrame, prepare_tilemap_frame_system};
 use crate::gpu_frame::{TilemapGpuPreparedFrame, upload_tilemap_gpu_frame_system};
 use crate::render_contributor::TILEMAP_DRAW_CONTRIBUTOR;
 use crate::render_resources::register_lazy_init_system;
@@ -30,18 +28,10 @@ fn register_tilemap_render_prep(app: &mut App) {
     if app.world.get_resource::<TilemapPreparedFrame>().is_none() {
         app.add_resource(TilemapPreparedFrame::new());
     }
-    if app
-        .world
-        .get_resource::<TilemapFramePrepScratch>()
-        .is_none()
-    {
+    if app.world.get_resource::<TilemapFramePrepScratch>().is_none() {
         app.add_resource(TilemapFramePrepScratch::new());
     }
-    if app
-        .world
-        .get_resource::<TilemapGpuPreparedFrame>()
-        .is_none()
-    {
+    if app.world.get_resource::<TilemapGpuPreparedFrame>().is_none() {
         app.add_resource(TilemapGpuPreparedFrame::new());
     }
 

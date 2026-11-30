@@ -33,10 +33,7 @@ fn descriptor() -> MontageDescriptor {
             replacement: SlotReplacement::Cut,
             on_owner_exit: PlaybackStop::Immediate,
         },
-        sections: vec![
-            section("Intro", Some("Loop")),
-            section("Loop", Some("Loop")),
-        ],
+        sections: vec![section("Intro", Some("Loop")), section("Loop", Some("Loop"))],
     }
 }
 
@@ -59,16 +56,10 @@ fn compiling_keeps_everything_the_runtime_reads() {
     assert_eq!(montage.duration, 1.0);
     let intro = &montage.sections[0];
     assert_eq!(intro.clip, source.sections[0].clip);
-    assert_eq!(
-        (intro.clip_start, intro.clip_end, intro.speed),
-        (0.25, 0.75, 2.0)
-    );
+    assert_eq!((intro.clip_start, intro.clip_end, intro.speed), (0.25, 0.75, 2.0));
     assert_eq!(intro.next_section.as_deref(), Some("Loop"));
     assert_eq!(intro.tags[0].name, "mark");
-    assert_eq!(
-        (intro.tags[0].start_time, intro.tags[0].end_time),
-        (0.5, 0.5)
-    );
+    assert_eq!((intro.tags[0].start_time, intro.tags[0].end_time), (0.5, 0.5));
 }
 
 #[test]
@@ -83,17 +74,11 @@ fn a_section_cannot_outrun_its_clip_or_read_a_missing_one() {
 #[test]
 fn a_document_that_cannot_play_is_refused() {
     for (edit, expected) in [
-        (
-            (|m| m.slot = " ".into()) as fn(&mut MontageDescriptor),
-            "no slot",
-        ),
+        ((|m| m.slot = " ".into()) as fn(&mut MontageDescriptor), "no slot"),
         (|m| m.sections.clear(), "no sections"),
         (|m| m.sections[0].name = String::new(), "has no name"),
         (|m| m.sections[0].name = "Loop".into(), "named twice"),
-        (
-            |m| m.sections[0].next_section = Some("Gone".into()),
-            "does not exist",
-        ),
+        (|m| m.sections[0].next_section = Some("Gone".into()), "does not exist"),
         (|m| m.sections[0].clip_end = 0.25, "start < end"),
         (|m| m.sections[0].clip_start = -1.0, "start < end"),
         (|m| m.sections[0].clip_end = f32::NAN, "start < end"),
@@ -102,10 +87,7 @@ fn a_document_that_cannot_play_is_refused() {
         (|m| m.blend_in.duration = -0.1, "blend-in"),
         (|m| m.blend_out.duration = f32::NAN, "blend-out"),
         (|m| m.blend_out_trigger = -1.0, "trigger"),
-        (
-            |m| m.sections[0].events[0].name = String::new(),
-            "unnamed event",
-        ),
+        (|m| m.sections[0].events[0].name = String::new(), "unnamed event"),
         (|m| m.sections[0].events[0].start = 0.75, "start <= end"),
         (
             |m| {

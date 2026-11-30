@@ -18,10 +18,7 @@ fn fade_snapshots_resume_every_shape_at_partial_complete_and_overshot_positions(
                 recorded.validate().unwrap();
                 let mut restored = recorded.prepare();
                 for frames in [0, 1, 31, 19, 137] {
-                    assert_eq!(
-                        original.advance_frames(frames),
-                        restored.advance_frames(frames)
-                    );
+                    assert_eq!(original.advance_frames(frames), restored.advance_frames(frames));
                     assert_eq!(original.remaining_samples(), restored.remaining_samples());
                 }
             }

@@ -28,10 +28,7 @@ fn record_recent_project_persists_canonical_path_and_dedupes() {
     let projects = load_recent_projects_from_path(&recents);
 
     assert_eq!(projects.len(), 1);
-    assert_eq!(
-        projects[0].path,
-        project.canonicalize().unwrap().display().to_string()
-    );
+    assert_eq!(projects[0].path, project.canonicalize().unwrap().display().to_string());
 }
 
 #[test]

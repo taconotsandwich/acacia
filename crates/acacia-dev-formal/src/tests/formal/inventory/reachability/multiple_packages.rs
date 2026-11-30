@@ -16,27 +16,12 @@ fn explicit_package_selections_reach_each_packages_configurations() {
     let command = ["cargo", "check", "-p", "first", "-p", "second", "--tests"];
     assert!(step_reaches_target(&command, &inventory, "first", &first));
     assert!(step_reaches_target(&command, &inventory, "second", &second));
-    assert!(!step_reaches_target(
-        &command,
-        &inventory,
-        "unselected",
-        &second
-    ));
+    assert!(!step_reaches_target(&command, &inventory, "unselected", &second));
     let mut gated_second = second;
     gated_second.required_features.insert("gated".to_owned());
-    assert!(!step_reaches_target(
-        &command,
-        &inventory,
-        "second",
-        &gated_second
-    ));
+    assert!(!step_reaches_target(&command, &inventory, "second", &gated_second));
     let enabled = [&command[..], &["--features", "gated"]].concat();
-    assert!(step_reaches_target(
-        &enabled,
-        &inventory,
-        "second",
-        &gated_second
-    ));
+    assert!(step_reaches_target(&enabled, &inventory, "second", &gated_second));
     let invalid = [&command[..], &["--features", "missing"]].concat();
     assert!(!step_reaches_target(&invalid, &inventory, "first", &first));
 }
@@ -56,12 +41,9 @@ fn multi_package_compilation_does_not_claim_test_execution() {
         ]),
     };
     for (subcommand, runs) in [("check", false), ("test", true)] {
-        let command = [
-            "cargo", subcommand, "-p", "first", "-p", "second", "--tests",
-        ];
+        let command = ["cargo", subcommand, "-p", "first", "-p", "second", "--tests"];
         let configurations =
-            feature_configurations(&[catalog_step("fixture.step", None, &command)], &inventory)
-                .unwrap();
+            feature_configurations(&[catalog_step("fixture.step", None, &command)], &inventory).unwrap();
         assert_eq!(configurations.len(), 2);
         assert!(
             configurations

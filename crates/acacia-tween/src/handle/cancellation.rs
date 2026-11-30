@@ -42,19 +42,13 @@ impl TweenCancellationToken {
         }
     }
 
-    pub(super) fn register(
-        &self,
-        lease: &Arc<PlaybackLease>,
-    ) -> Result<Option<Subscription>, TweenError> {
+    pub(super) fn register(&self, lease: &Arc<PlaybackLease>) -> Result<Option<Subscription>, TweenError> {
         let mut state = self.0.lock().unwrap_or_else(|p| p.into_inner());
         if state.canceled {
             lease.cancel_requested.store(true, Ordering::Release);
             return Ok(None);
         }
-        let id = state
-            .next
-            .checked_add(1)
-            .ok_or(TweenError::CapacityExceeded)?;
+        let id = state.next.checked_add(1).ok_or(TweenError::CapacityExceeded)?;
         state.next = id;
         state.playbacks.insert(id, Arc::downgrade(lease));
         Ok(Some(Subscription {

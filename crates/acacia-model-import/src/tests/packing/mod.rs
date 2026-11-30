@@ -16,10 +16,7 @@ fn prepacked_asset_supplies_both_channel_sources() {
         Packing::Specular,
         Packing::Volume,
     ] {
-        assert_eq!(
-            pack_slot(&mut textures, Some(0), Some(0), packing).unwrap(),
-            Some(0)
-        );
+        assert_eq!(pack_slot(&mut textures, Some(0), Some(0), packing).unwrap(), Some(0));
     }
     assert_eq!(textures.len(), 1);
 }

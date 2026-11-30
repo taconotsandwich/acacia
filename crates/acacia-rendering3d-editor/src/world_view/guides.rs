@@ -44,21 +44,20 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
 }
 
 fn draw_camera_frustums(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter) {
-    view.world
-        .for_each_instance::<Camera3D>(Active, |entity, camera| {
-            if entity == view.editor_camera {
-                return;
-            }
-            let Some(transform) = view.world.get_component::<GlobalTransform3D>(entity) else {
-                return;
-            };
-            let color = if Some(entity) == view.selected {
-                EDITOR_GUIDE_CAMERA_SELECTED
-            } else {
-                EDITOR_GUIDE_CAMERA
-            };
-            draw_camera3d_frustum(painter, camera, &transform, view.view_proj, color);
-        });
+    view.world.for_each_instance::<Camera3D>(Active, |entity, camera| {
+        if entity == view.editor_camera {
+            return;
+        }
+        let Some(transform) = view.world.get_component::<GlobalTransform3D>(entity) else {
+            return;
+        };
+        let color = if Some(entity) == view.selected {
+            EDITOR_GUIDE_CAMERA_SELECTED
+        } else {
+            EDITOR_GUIDE_CAMERA
+        };
+        draw_camera3d_frustum(painter, camera, &transform, view.view_proj, color);
+    });
 }
 
 fn draw_camera3d_frustum(
@@ -163,12 +162,9 @@ fn draw_light_guides(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePaint
             return;
         };
         let color = area_color(entity);
-        geometry::wire_rect(
-            transform.position,
-            transform.rotation,
-            light.size,
-            &mut |from, to| painter.segment_3d(from, to, view_proj, color),
-        );
+        geometry::wire_rect(transform.position, transform.rotation, light.size, &mut |from, to| {
+            painter.segment_3d(from, to, view_proj, color)
+        });
         draw_light_direction(painter, &transform, view_proj, color);
     });
     world.for_each_instance::<DiscLight>(Active, |entity, light| {
@@ -188,12 +184,7 @@ fn draw_light_guides(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePaint
 
 /// Small wireframe octahedron ("light bulb" marker) centered on `position`,
 /// following the same connect-the-edges template as the camera frustum.
-fn draw_light_icon(
-    painter: &mut dyn WorldViewGuidePainter,
-    position: Vec3,
-    view_proj: Mat4,
-    color: [u8; 4],
-) {
+fn draw_light_icon(painter: &mut dyn WorldViewGuidePainter, position: Vec3, view_proj: Mat4, color: [u8; 4]) {
     let r = LIGHT_ICON_RADIUS;
     let local = [
         Vec3::new(0.0, r, 0.0),  // 0: +Y pole
@@ -205,16 +196,7 @@ fn draw_light_icon(
     ];
     // Each pole connects to every equator point; no equator-to-equator
     // edges, matching a standard octahedron wireframe.
-    const EDGES: [(usize, usize); 8] = [
-        (0, 2),
-        (0, 3),
-        (0, 4),
-        (0, 5),
-        (1, 2),
-        (1, 3),
-        (1, 4),
-        (1, 5),
-    ];
+    const EDGES: [(usize, usize); 8] = [(0, 2), (0, 3), (0, 4), (0, 5), (1, 2), (1, 3), (1, 4), (1, 5)];
     for (a, b) in EDGES {
         painter.segment_3d(position + local[a], position + local[b], view_proj, color);
     }

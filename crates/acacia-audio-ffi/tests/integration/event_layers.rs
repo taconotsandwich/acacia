@@ -73,10 +73,7 @@ volume = 0.25
         let id = create(asset);
         release_asset_handle(asset).unwrap();
         assert_eq!(acacia_audio_event_set_volume(id, 0.5), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_event_set_playback_rate(id, 0.5),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_event_set_playback_rate(id, 0.5), StatusCode::Ok);
         assert_eq!(acacia_audio_event_start(id, 0, 1), StatusCode::Ok);
         scope.with_mut(update);
         assert_eq!(receiver.len(), 1);
@@ -84,9 +81,7 @@ volume = 0.25
         assert!(matches!(&command, AudioCommand::PlayGroup(_)));
         #[cfg(feature = "test-support")]
         {
-            let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(
-                &AudioConfig::default(),
-            );
+            let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioConfig::default());
             engine.apply_command(command).unwrap();
             let mut output = [0.0; 16];
             engine.render(&mut output, 8, 2, 48_000);
@@ -109,19 +104,14 @@ volume = 0.25
                 .try_iter()
                 .all(|command| matches!(command, AudioCommand::ResumeVoice { .. }))
         );
-        assert_eq!(
-            acacia_audio_event_set_timeline_position(id, 0.002),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_event_set_timeline_position(id, 0.002), StatusCode::Ok);
         scope.with_mut(update);
         assert_eq!(acacia_audio_event_get_timeline_position(id), 0.002);
         let transition = receiver.recv().unwrap();
         assert!(matches!(transition, AudioCommand::TransitionGroup(_)));
         #[cfg(feature = "test-support")]
         {
-            let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(
-                &AudioConfig::default(),
-            );
+            let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioConfig::default());
             engine.apply_command(transition).unwrap();
             let mut output = [0.0; 256];
             engine.render(&mut output, 128, 2, 48_000);
@@ -142,16 +132,11 @@ volume = 0.25
         assert_ne!(unknown_policy, StatusCode::Ok);
         for policy in [0, 1, u8::MAX] {
             // SAFETY: the name is a byte string literal of exactly `len` bytes.
-            let status = unsafe {
-                acacia_audio_event_trigger_transition(id, b"to-chorus".as_ptr(), 9, policy)
-            };
+            let status = unsafe { acacia_audio_event_trigger_transition(id, b"to-chorus".as_ptr(), 9, policy) };
             assert_eq!(status, StatusCode::Ok);
         }
         scope.with_mut(update);
-        assert!(matches!(
-            receiver.recv().unwrap(),
-            AudioCommand::TransitionGroup(_)
-        ));
+        assert!(matches!(receiver.recv().unwrap(), AudioCommand::TransitionGroup(_)));
         assert_eq!(acacia_audio_event_stop(id, 0, 0), StatusCode::Ok);
         scope.with_mut(update);
         assert_eq!(receiver.len(), 2);

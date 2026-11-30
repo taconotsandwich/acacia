@@ -16,10 +16,7 @@ pub(crate) fn pin_lod_level(animator: &mut Animator3D, level: u8) {
 /// `out` must be writable and a valid world context must be set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_get_lod_mode(
-    entity: FfiEntity,
-    out: *mut u8,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_animator3d_get_lod_mode(entity: FfiEntity, out: *mut u8) -> StatusCode {
     if out.is_null() {
         set_last_error("null output pointer");
         return StatusCode::InvalidArgument;
@@ -72,10 +69,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_lod_mode(entity: FfiEntity, mode:
 /// `out` must be writable and a valid world context must be set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_get_lod_level(
-    entity: FfiEntity,
-    out: *mut u8,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_animator3d_get_lod_level(entity: FfiEntity, out: *mut u8) -> StatusCode {
     if out.is_null() {
         set_last_error("null output pointer");
         return StatusCode::InvalidArgument;
@@ -93,10 +87,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_lod_level(
 /// Caller must ensure a valid world context is set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_set_lod_level(
-    entity: FfiEntity,
-    level: u8,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_animator3d_set_lod_level(entity: FfiEntity, level: u8) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         return with_animator!(entity, |_animator| {
             push_domain_command(AnimationCommand::SetAnimator3DLodLevel {

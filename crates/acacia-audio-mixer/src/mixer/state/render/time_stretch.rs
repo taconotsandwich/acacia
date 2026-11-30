@@ -18,19 +18,8 @@ pub(super) fn render(
     scratch: &mut RenderScratch,
     rates: Option<&[f64]>,
 ) -> SourceRenderResult {
-    let mut processor = voice
-        .time_stretch
-        .take()
-        .expect("prepared source processor");
-    let result = render_prepared(
-        voice,
-        &mut processor,
-        shape,
-        listener,
-        speed_of_sound,
-        scratch,
-        rates,
-    );
+    let mut processor = voice.time_stretch.take().expect("prepared source processor");
+    let result = render_prepared(voice, &mut processor, shape, listener, speed_of_sound, scratch, rates);
     voice.time_stretch = Some(processor);
     result
 }
@@ -68,9 +57,7 @@ fn render_prepared(
         let mut rate = rates.map_or(base_rate, |rates| rates[frame]);
         if rate == 0.0 {
             publication.flush(voice);
-            scratch
-                .channel_matched
-                .extend(std::iter::repeat_n(0.0, shape.channels));
+            scratch.channel_matched.extend(std::iter::repeat_n(0.0, shape.channels));
             frame += 1;
             continue;
         }
@@ -95,13 +82,9 @@ fn render_prepared(
         } else {
             1
         };
-        let requested =
-            streaming_input_frames(batch, voice.resample_phase, rate, shape.sample_rate);
+        let requested = streaming_input_frames(batch, voice.resample_phase, rate, shape.sample_rate);
         let mut invalidated = false;
-        let transpose = scratch
-            .transpositions
-            .get(shape.control_frame + frame)
-            .copied();
+        let transpose = scratch.transpositions.get(shape.control_frame + frame).copied();
         processor.fill(requested, transpose, |read_frame, samples| {
             read::frame(voice, read_frame, &mut invalidated, samples)
         });
@@ -170,23 +153,15 @@ fn render_prepared(
                 (offset + 1) as f64
             };
             let end = processor.input_position(phase);
-            publication.record(
-                voice,
-                processor,
-                start,
-                end,
-                shape.dsp_sample + (frame + offset) as u64,
-            );
+            publication.record(voice, processor, start, end, shape.dsp_sample + (frame + offset) as u64);
             start = end;
         }
         let end = processor.input_position(next);
         processor.emitted_position = processor.mapping.position(end);
-        voice.playback_position = (processor.emitted_position.floor() as u64)
-            .saturating_mul(u64::from(voice.clip_channels));
+        voice.playback_position =
+            (processor.emitted_position.floor() as u64).saturating_mul(u64::from(voice.clip_channels));
         let consumed = (next.floor() as usize).min(available);
-        voice
-            .resample_history
-            .advance(processor.samples(), consumed, channels);
+        voice.resample_history.advance(processor.samples(), consumed, channels);
         processor.discard(consumed);
         voice.resample_phase = next - consumed as f64;
         scratch.channel_matched.extend_from_slice(&scratch.decoded);

@@ -1,11 +1,7 @@
 use super::*;
 use acacia_ecs::{Component, World};
 
-fn round_trip<T: Component + Clone>(
-    name: &'static str,
-    register: fn(&mut NodeComponentRegistry),
-    value: &T,
-) -> T {
+fn round_trip<T: Component + Clone>(name: &'static str, register: fn(&mut NodeComponentRegistry), value: &T) -> T {
     let mut world = World::new();
     world.register_component::<T>(name);
     let mut registry = NodeComponentRegistry::new();
@@ -112,10 +108,7 @@ fn a_box_decodes_defaults_for_the_keys_it_omits() {
 #[test]
 fn a_bad_shape_or_vector_is_rejected() {
     let mut shape = Table::new();
-    shape.insert(
-        "BoundsShape".to_string(),
-        Value::String("Torus".to_string()),
-    );
+    shape.insert("BoundsShape".to_string(), Value::String("Torus".to_string()));
     assert!(decode(shape).is_err());
 
     let mut center = Table::new();

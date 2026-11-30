@@ -37,16 +37,14 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
             font_assets.catalog_scanned = true;
         }
 
-        world.query_each::<&crate::text_renderer::TextRenderer, IncludeInactive, ()>(
-            |(_, renderer)| {
-                if renderer.font != acacia_core::AssetId::NIL {
-                    font_assets
-                        .handles
-                        .entry(renderer.font)
-                        .or_insert_with(|| server.load::<Font>(renderer.font));
-                }
-            },
-        );
+        world.query_each::<&crate::text_renderer::TextRenderer, IncludeInactive, ()>(|(_, renderer)| {
+            if renderer.font != acacia_core::AssetId::NIL {
+                font_assets
+                    .handles
+                    .entry(renderer.font)
+                    .or_insert_with(|| server.load::<Font>(renderer.font));
+            }
+        });
 
         let mut loaded = Vec::new();
         let mut pending = false;
@@ -128,8 +126,7 @@ fn mark_all_text_dirty(store: &mut UiDocumentStore) {
 fn mark_text_nodes_dirty(state: &mut MountedUiInstance, flags: DirtyFlags) {
     for i in 0..state.node_count() {
         let is_text = state.text_at(i as u32).is_some();
-        let derives_text =
-            !is_text && crate::systems::controls::control_display_text(state, i as u32).is_some();
+        let derives_text = !is_text && crate::systems::controls::control_display_text(state, i as u32).is_some();
         if is_text || derives_text {
             state.nodes[i].mark(flags);
         }
@@ -309,10 +306,7 @@ pub fn refresh_glyph_uvs(shaped: &mut ShapedText, atlas: &GlyphAtlas, target_sca
                 region.width as f32 * logical_per_physical,
                 region.height as f32 * logical_per_physical,
             ],
-            uv_min: [
-                region.x as f32 / atlas_width,
-                region.y as f32 / atlas_height,
-            ],
+            uv_min: [region.x as f32 / atlas_width, region.y as f32 / atlas_height],
             uv_max: [
                 (region.x as f32 + region.width as f32) / atlas_width,
                 (region.y as f32 + region.height as f32) / atlas_height,

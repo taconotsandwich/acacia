@@ -46,8 +46,7 @@ pub(crate) fn active() -> Result<Option<String>, String> {
 
 /// The components `node` holds.
 pub(crate) fn inspected(node: &str) -> Result<Vec<Attached>, String> {
-    let inspected =
-        EditorContext::current()?.invoke(INSPECTION_INSPECTOR_INSPECT, json!({ "node": node }))?;
+    let inspected = EditorContext::current()?.invoke(INSPECTION_INSPECTOR_INSPECT, json!({ "node": node }))?;
     Ok(attached(&inspected))
 }
 
@@ -75,11 +74,7 @@ pub(crate) fn world() -> Result<Vec<WorldNode>, String> {
     Ok(nodes)
 }
 
-fn gather(
-    context: &EditorContext,
-    listed: &Value,
-    nodes: &mut Vec<WorldNode>,
-) -> Result<(), String> {
+fn gather(context: &EditorContext, listed: &Value, nodes: &mut Vec<WorldNode>) -> Result<(), String> {
     for info in listed.as_array().into_iter().flatten() {
         let Some(node) = info["node"].as_str() else {
             continue;
@@ -148,20 +143,13 @@ pub(crate) fn attached(inspected: &Value) -> Vec<Attached> {
 }
 
 /// Write one field, as one undo step.
-pub(crate) fn set_value(
-    node: &str,
-    component: &str,
-    path: &str,
-    value: FieldValue,
-) -> Result<(), String> {
+pub(crate) fn set_value(node: &str, component: &str, path: &str, value: FieldValue) -> Result<(), String> {
     write(node, component, path, PropertyValue::from(value))
 }
 
 /// Write one text field, as one undo step.
 pub(crate) fn set_text(node: &str, component: &str, path: &str, text: &str) -> Result<(), String> {
-    let value = PropertyValue::String {
-        value: text.to_owned(),
-    };
+    let value = PropertyValue::String { value: text.to_owned() };
     write(node, component, path, value)
 }
 

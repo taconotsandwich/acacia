@@ -18,11 +18,7 @@ pub fn compute_selection(
             visible.iter().position(|id| id == anchor),
             visible.iter().position(|id| id == clicked),
         ) {
-            let (low, high) = if start <= end {
-                (start, end)
-            } else {
-                (end, start)
-            };
+            let (low, high) = if start <= end { (start, end) } else { (end, start) };
             return visible[low..=high].to_vec();
         }
         return vec![clicked.to_string()];
@@ -47,11 +43,7 @@ pub fn compute_selection(
 /// picked node, or leaves it unchanged when nothing was picked (today's empty-
 /// click behavior). The caller decides `additive` from `shift || control` (Slint
 /// maps Cmd to `control` on macOS).
-pub fn viewport_selection_toggle(
-    picked: Option<&str>,
-    current: &[String],
-    additive: bool,
-) -> Vec<String> {
+pub fn viewport_selection_toggle(picked: Option<&str>, current: &[String], additive: bool) -> Vec<String> {
     match (additive, picked) {
         (true, Some(picked)) => {
             let mut set = current.to_vec();

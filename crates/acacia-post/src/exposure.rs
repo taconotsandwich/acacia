@@ -21,16 +21,13 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindingResource, BufferInitDescriptor,
-    CommandEncoderDescriptor,
+    BindGroupDescriptor, BindGroupEntry, BindingResource, BufferInitDescriptor, CommandEncoderDescriptor,
 };
 use acacia_gpu::{BufferUsages, GpuDevice, GpuError, SubmissionId};
 use acacia_render::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{CurrentViewHistory, RenderGraph, ViewHistoryStore, ViewKey};
-use acacia_render3d::{
-    Camera3D, ExposureMetering, adapt_automatic_exposure, camera3d_exposure_mode,
-};
+use acacia_render3d::{Camera3D, ExposureMetering, adapt_automatic_exposure, camera3d_exposure_mode};
 use glam::{UVec2, Vec2};
 
 use crate::uniforms::ExposureHistogramParamsGpu;
@@ -195,15 +192,10 @@ pub struct ExposureMeterFeature;
 fn automatic_metering(world: &World) -> Option<ExposureMetering> {
     let entity = world.get_resource::<CurrentRenderCamera>()?.entity?;
     let camera = world.get_component::<Camera3D>(entity)?;
-    (camera3d_exposure_mode(world, &camera) == ExposureMode::Automatic)
-        .then_some(camera.exposure.metering)
+    (camera3d_exposure_mode(world, &camera) == ExposureMode::Automatic).then_some(camera.exposure.metering)
 }
 
-fn exposure_needs_frames(
-    world: &World,
-    history: &CurrentViewHistory,
-    meter: &LuminanceMeter,
-) -> bool {
+fn exposure_needs_frames(world: &World, history: &CurrentViewHistory, meter: &LuminanceMeter) -> bool {
     let Some(entity) = world
         .get_resource::<CurrentRenderCamera>()
         .and_then(|camera| camera.entity)
@@ -214,9 +206,7 @@ fn exposure_needs_frames(
         return false;
     };
     let exposure = acacia_render3d::camera3d_exposure(world, entity, &camera);
-    let convergence = history
-        .state()
-        .get_or_default::<acacia_render::RenderConvergence>();
+    let convergence = history.state().get_or_default::<acacia_render::RenderConvergence>();
     if convergence.stable_frames() <= 1 {
         meter.expect_new_measurement();
     }
@@ -274,9 +264,7 @@ impl RenderFeature for ExposureMeterFeature {
             return;
         };
         let meter = history.state().get_or_default::<LuminanceMeter>();
-        let convergence = history
-            .state()
-            .get_or_default::<acacia_render::RenderConvergence>();
+        let convergence = history.state().get_or_default::<acacia_render::RenderConvergence>();
         convergence.request_frames(u32::from(exposure_needs_frames(world, &history, &meter)));
         let Some(pipeline) = world
             .get_resource::<ExposureMeterPipeline>()
@@ -284,10 +272,7 @@ impl RenderFeature for ExposureMeterFeature {
         else {
             return;
         };
-        let Some(gpu) = world
-            .get_resource::<GpuDevice>()
-            .map(|gpu| GpuDevice::clone(&gpu))
-        else {
+        let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| GpuDevice::clone(&gpu)) else {
             return;
         };
         let pre_exposure = world
@@ -356,11 +341,7 @@ impl RenderFeature for ExposureMeterFeature {
                 let pass = context.pass();
                 pass.set_pipeline(&pipeline.0.pipeline);
                 pass.set_bind_group(0, &bind_group, &[]);
-                pass.dispatch_workgroups(
-                    grid.0.div_ceil(WORKGROUP_SIZE),
-                    grid.1.div_ceil(WORKGROUP_SIZE),
-                    1,
-                );
+                pass.dispatch_workgroups(grid.0.div_ceil(WORKGROUP_SIZE), grid.1.div_ceil(WORKGROUP_SIZE), 1);
                 meter.measured(slot);
             });
         });
@@ -371,10 +352,7 @@ impl RenderFeature for ExposureMeterFeature {
 /// the CPU, and read each measurement the GPU has finished with, without
 /// waiting for the others.
 pub fn read_back_view_luminance(world: &mut World) {
-    let Some(gpu) = world
-        .get_resource::<GpuDevice>()
-        .map(|gpu| GpuDevice::clone(&gpu))
-    else {
+    let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| GpuDevice::clone(&gpu)) else {
         return;
     };
     let meters: Vec<Arc<LuminanceMeter>> = match world.get_resource::<ViewHistoryStore>() {

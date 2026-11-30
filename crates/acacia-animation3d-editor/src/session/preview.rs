@@ -26,9 +26,7 @@ use super::inspection::{
     authored_animation_graph,
 };
 #[cfg(feature = "animation2d")]
-use super::sprite_inspection::{
-    inspect_sprite_preview, interrupt_sprite_preview, sprite_preview_owner,
-};
+use super::sprite_inspection::{inspect_sprite_preview, interrupt_sprite_preview, sprite_preview_owner};
 #[cfg(feature = "animation2d")]
 use super::sprite_preview::SpritePreviewing;
 
@@ -52,11 +50,7 @@ impl std::fmt::Debug for AnimationPreviewSession {
 /// The preview runs in a world of its own, so the document closing around it takes
 /// nothing from it, and following one of its rows to an asset does just that.
 impl PreviewHooks for AnimationPreviewSession {
-    fn on_event(
-        &mut self,
-        event: PreviewEvent,
-        _session: &mut EditorSession,
-    ) -> PreviewDisposition {
+    fn on_event(&mut self, event: PreviewEvent, _session: &mut EditorSession) -> PreviewDisposition {
         if event == PreviewEvent::DocumentClosed {
             return PreviewDisposition::Keep;
         }
@@ -68,10 +62,7 @@ impl PreviewHooks for AnimationPreviewSession {
 pub trait AnimatorPreviewing {
     /// Preview `graph`, replacing any graph preview already open. If the graph cannot
     /// run the open preview stays.
-    fn open_animator_preview(
-        &mut self,
-        graph: AssetId,
-    ) -> Result<PreviewOwnerId, AnimationInspectionError>;
+    fn open_animator_preview(&mut self, graph: AssetId) -> Result<PreviewOwnerId, AnimationInspectionError>;
 
     /// Run the open preview one frame, `delta` seconds after the last.
     fn step_animator_preview(&mut self, delta: f32) -> Result<(), AnimationInspectionError>;
@@ -91,10 +82,7 @@ pub trait AnimatorPreviewing {
 }
 
 impl AnimatorPreviewing for EditorSession {
-    fn open_animator_preview(
-        &mut self,
-        graph: AssetId,
-    ) -> Result<PreviewOwnerId, AnimationInspectionError> {
+    fn open_animator_preview(&mut self, graph: AssetId) -> Result<PreviewOwnerId, AnimationInspectionError> {
         if self.play_inspection_session().is_some() {
             return Err(AnimationInspectionError::PlayRunning);
         }
@@ -106,14 +94,9 @@ impl AnimatorPreviewing for EditorSession {
             if project.is_empty() {
                 return Err("no project is open".to_owned());
             }
-            let store =
-                ProjectImportStore::open(Path::new(&project)).map_err(|error| error.to_string())?;
-            acacia_loader::development::mount_project_imports(
-                server,
-                Arc::new(store),
-                ImportTarget::editor(),
-            )
-            .map_err(|error| error.to_string())
+            let store = ProjectImportStore::open(Path::new(&project)).map_err(|error| error.to_string())?;
+            acacia_loader::development::mount_project_imports(server, Arc::new(store), ImportTarget::editor())
+                .map_err(|error| error.to_string())
         })?;
         if let Some((replaced, _)) = self.preview::<AnimationPreviewSession>() {
             self.close_preview(replaced);
@@ -139,9 +122,7 @@ impl AnimatorPreviewing for EditorSession {
     }
 
     fn close_animator_preview(&mut self) {
-        let preview = self
-            .preview::<AnimationPreviewSession>()
-            .map(|(owner, _)| owner);
+        let preview = self.preview::<AnimationPreviewSession>().map(|(owner, _)| owner);
         if let Some(owner) = preview {
             self.close_preview(owner);
         }
@@ -193,11 +174,8 @@ fn graph_domain(session: &EditorSession, graph: AssetId) -> Option<String> {
     if let Some(document) = graphs.open_graph_document(graph) {
         return Some(document.domain.key.to_string());
     }
-    let (_, _, source) = acacia_graph_editor::project::open_graph_asset_source(
-        session.editor_state(),
-        &graph.to_string(),
-    )
-    .ok()?;
+    let (_, _, source) =
+        acacia_graph_editor::project::open_graph_asset_source(session.editor_state(), &graph.to_string()).ok()?;
     Some(source.graph().domain.key.to_string())
 }
 

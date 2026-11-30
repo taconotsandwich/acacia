@@ -25,11 +25,7 @@ fn command_help_works_without_a_workspace_or_external_tools() {
     ] {
         let mut expected = None;
         for help in [&["--help"][..], &["-h"][..], &["--", "--help"][..]] {
-            let output = bundle(directory.path())
-                .args(&arguments)
-                .args(help)
-                .output()
-                .unwrap();
+            let output = bundle(directory.path()).args(&arguments).args(help).output().unwrap();
 
             let context = format!("{arguments:?} {help:?}");
             let stdout = String::from_utf8_lossy(&output.stdout);
@@ -55,10 +51,7 @@ fn command_help_works_without_a_workspace_or_external_tools() {
 fn slot_commands_are_reached_only_through_dev() {
     let directory = tempfile::tempdir().unwrap();
     for command in ["list", "use"] {
-        let output = bundle(directory.path())
-            .args([command, "--help"])
-            .output()
-            .unwrap();
+        let output = bundle(directory.path()).args([command, "--help"]).output().unwrap();
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!output.status.success(), "{command} succeeded");
         assert!(
@@ -103,17 +96,9 @@ fn normal_uninstall_works_without_build_tools_and_preserves_development_files() 
     .unwrap();
     let dev = prefix.join("share/acacia/dev-bundles/nightly");
     fs::create_dir_all(&dev).unwrap();
-    fs::write(
-        dev.join("receipt.json"),
-        "preserve development installation",
-    )
-    .unwrap();
+    fs::write(dev.join("receipt.json"), "preserve development installation").unwrap();
     let result = invoke("uninstall");
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
     assert!(!app.exists());
     assert!(!receipt.exists());
     assert_eq!(
@@ -121,9 +106,5 @@ fn normal_uninstall_works_without_build_tools_and_preserves_development_files() 
         "preserve development installation"
     );
     let again = invoke("uninstall");
-    assert!(
-        again.status.success(),
-        "{}",
-        String::from_utf8_lossy(&again.stderr)
-    );
+    assert!(again.status.success(), "{}", String::from_utf8_lossy(&again.stderr));
 }

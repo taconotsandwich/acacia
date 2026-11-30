@@ -31,10 +31,7 @@ fn sprite_normal_absent_without_light2d_active() {
         !graph.has_resource(SPRITE_NORMAL_TARGET),
         "without LightActive2D, the sprite pass must not declare {SPRITE_NORMAL_TARGET}"
     );
-    assert!(
-        graph.has_resource("hdr"),
-        "color target must always be declared"
-    );
+    assert!(graph.has_resource("hdr"), "color target must always be declared");
 }
 
 #[test]
@@ -147,15 +144,9 @@ fn frame_prep_both_sprites_land_in_prepared_frame() {
         normal_texture: None,
     };
 
-    let prepared = acacia_render2d::frame_prep::build_prepared_atlases_for_test(
-        &[with_n, without_n],
-        &[atlas_a, atlas_b],
-    );
-    assert_eq!(
-        prepared.len(),
-        2,
-        "both atlases must end up in the prepared frame"
-    );
+    let prepared =
+        acacia_render2d::frame_prep::build_prepared_atlases_for_test(&[with_n, without_n], &[atlas_a, atlas_b]);
+    assert_eq!(prepared.len(), 2, "both atlases must end up in the prepared frame");
     assert_eq!(prepared[0].asset_id, atlas_a);
     assert_eq!(prepared[1].asset_id, atlas_b);
 }

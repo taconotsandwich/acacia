@@ -68,11 +68,7 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                     let Some(shared) = concurrency.as_ref() else {
                         continue;
                     };
-                    value.index = crate::device::concurrency_notices::retain(
-                        shared,
-                        decision,
-                        stored._storage,
-                    );
+                    value.index = crate::device::concurrency_notices::retain(shared, decision, stored._storage);
                 }
                 AudioNotice::Marker {
                     event,
@@ -106,10 +102,7 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                     value.dsp_sample = dsp_sample;
                 }
                 AudioNotice::ProgrammerRequest { event, dsp_sample } => {
-                    if events
-                        .instance(event)
-                        .is_none_or(|instance| instance.is_released())
-                    {
+                    if events.instance(event).is_none_or(|instance| instance.is_released()) {
                         continue;
                     }
                     value.kind = 3;
@@ -119,11 +112,7 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                 AudioNotice::EventStopped { event } => {
                     value.kind = 4;
                     value.instance = event.0;
-                    value.index = u32::from(
-                        events
-                            .instance(event)
-                            .is_none_or(|instance| instance.is_released()),
-                    );
+                    value.index = u32::from(events.instance(event).is_none_or(|instance| instance.is_released()));
                 }
                 AudioNotice::Subdivision {
                     quantization,
@@ -176,12 +165,7 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
 /// `out` must be null or point to at least `capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_event_get_marker_name(
-    id: u32,
-    marker: u32,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_event_get_marker_name(id: u32, marker: u32, out: *mut u8, capacity: i32) -> i32 {
     event::read(|events| {
         let marker = events
             .marker(acacia_audio_core::AudioEventId(id), marker)

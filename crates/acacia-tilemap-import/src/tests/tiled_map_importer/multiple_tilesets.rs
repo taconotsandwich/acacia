@@ -65,9 +65,7 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
     fs::write(&map_path, TMJ_TWO_TILESETS_ONE_LAYER).expect("write tmj");
 
     let ctx = make_ctx(&map_path, &cache_dir);
-    let result = TiledMapImporter
-        .execute(&ctx, &mut ())
-        .expect("import should succeed");
+    let result = TiledMapImporter.execute(&ctx, &mut ()).expect("import should succeed");
 
     // Two TileData outputs: one for each tileset that contributed.
     let tiledata_outputs: Vec<&ImportOutput> = result
@@ -85,26 +83,18 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
     let ts_a_output = result
         .outputs
         .iter()
-        .find(|o| {
-            o.type_name == "acacia.tilemap.tiledata"
-                && o.subasset.as_deref() == Some("tile_data/1/1.acaciadata")
-        })
+        .find(|o| o.type_name == "acacia.tilemap.tiledata" && o.subasset.as_deref() == Some("tile_data/1/1.acaciadata"))
         .expect("tile_data/1/1.acaciadata (first tileset) output");
     let ts_b_output = result
         .outputs
         .iter()
-        .find(|o| {
-            o.type_name == "acacia.tilemap.tiledata"
-                && o.subasset.as_deref() == Some("tile_data/1/5.acaciadata")
-        })
+        .find(|o| o.type_name == "acacia.tilemap.tiledata" && o.subasset.as_deref() == Some("tile_data/1/5.acaciadata"))
         .expect("tile_data/1/5.acaciadata (second tileset) output");
 
     // Decode both blobs through the production loader.
     let ts_a_bytes = fs::read(&ts_a_output.output_path).expect("read ts_a bin");
     let mut lctx_a = LoadContext::new(AssetId::new());
-    let ts_a_data = TileDataLoader
-        .load(&ts_a_bytes, &mut lctx_a)
-        .expect("load ts_a");
+    let ts_a_data = TileDataLoader.load(&ts_a_bytes, &mut lctx_a).expect("load ts_a");
     // Layer data: [1, 5, 0, 8]
     //  - GID 1 -> local 0 in tileset A (first_gid=1)
     //  - GID 5 -> belongs to tileset B → empty in A's slice
@@ -112,20 +102,13 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
     //  - GID 8 -> belongs to tileset B → empty in A's slice
     assert_eq!(
         ts_a_data.tiles(),
-        vec![
-            TileCell::new(0),
-            TileCell::EMPTY,
-            TileCell::EMPTY,
-            TileCell::EMPTY,
-        ],
+        vec![TileCell::new(0), TileCell::EMPTY, TileCell::EMPTY, TileCell::EMPTY,],
         "tileset A slice should carry only the GID=1 cell"
     );
 
     let ts_b_bytes = fs::read(&ts_b_output.output_path).expect("read ts_b bin");
     let mut lctx_b = LoadContext::new(AssetId::new());
-    let ts_b_data = TileDataLoader
-        .load(&ts_b_bytes, &mut lctx_b)
-        .expect("load ts_b");
+    let ts_b_data = TileDataLoader.load(&ts_b_bytes, &mut lctx_b).expect("load ts_b");
     // Layer data: [1, 5, 0, 8]
     //  - GID 1 -> belongs to tileset A → empty in B's slice
     //  - GID 5 -> local 0 in tileset B (first_gid=5)
@@ -133,12 +116,7 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
     //  - GID 8 -> local 3 in tileset B
     assert_eq!(
         ts_b_data.tiles(),
-        vec![
-            TileCell::EMPTY,
-            TileCell::new(0),
-            TileCell::EMPTY,
-            TileCell::new(3),
-        ],
+        vec![TileCell::EMPTY, TileCell::new(0), TileCell::EMPTY, TileCell::new(3),],
         "tileset B slice should carry the GID=5 and GID=8 cells"
     );
 
@@ -185,16 +163,11 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
 
     // Their Tilemap components should point at distinct tileset + tile
     // data asset ids, matching the per-tileset subasset outputs.
-    let tileset_field = FieldId::from_component_field(
-        &DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap(),
-        "Tileset",
-    )
-    .to_string();
-    let tile_data_field = FieldId::from_component_field(
-        &DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap(),
-        "TileData",
-    )
-    .to_string();
+    let tileset_field =
+        FieldId::from_component_field(&DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap(), "Tileset").to_string();
+    let tile_data_field =
+        FieldId::from_component_field(&DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap(), "TileData")
+            .to_string();
 
     let ground_fields = ground_node
         .components
@@ -315,9 +288,7 @@ fn tile_layer_dispatches_across_embedded_and_external_tilesets() {
     .expect("write mixed map");
 
     let ctx = make_ctx(&map_path, &cache_dir);
-    let result = TiledMapImporter
-        .execute(&ctx, &mut ())
-        .expect("import mixed map");
+    let result = TiledMapImporter.execute(&ctx, &mut ()).expect("import mixed map");
     assert_eq!(
         result
             .outputs

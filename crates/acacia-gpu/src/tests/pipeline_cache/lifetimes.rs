@@ -18,9 +18,7 @@ impl CompilerBlock {
             let _ = released.recv();
             Ok(())
         });
-        let blocked = Self {
-            release: Some(release),
-        };
+        let blocked = Self { release: Some(release) };
         running
             .recv_timeout(Duration::from_secs(30))
             .expect("compiler blocker must start");
@@ -123,25 +121,27 @@ fn queued_render_compilation_retains_both_shader_modules() {
     drop(layout);
     drop(binding);
 
-    assert!(
-        vertex_weak.is_live(),
-        "queued compile lost its vertex shader"
-    );
-    assert!(
-        fragment_weak.is_live(),
-        "queued compile lost its fragment shader"
-    );
+    assert!(vertex_weak.is_live(), "queued compile lost its vertex shader");
+    assert!(fragment_weak.is_live(), "queued compile lost its fragment shader");
     assert!(!fixture.raw.state().retired.contains(&binding_raw));
     blocked.release();
     let pipeline = compilation.get(true).expect("render compilation succeeds");
     assert!(!vertex_weak.is_live());
     assert!(!fragment_weak.is_live());
-    assert!(fixture.raw.state().retired.contains(&ObjectHandle::Shader(
-        ShaderHandle::from_parts(0, 1).unwrap()
-    )));
-    assert!(fixture.raw.state().retired.contains(&ObjectHandle::Shader(
-        ShaderHandle::from_parts(1, 1).unwrap()
-    )));
+    assert!(
+        fixture
+            .raw
+            .state()
+            .retired
+            .contains(&ObjectHandle::Shader(ShaderHandle::from_parts(0, 1).unwrap()))
+    );
+    assert!(
+        fixture
+            .raw
+            .state()
+            .retired
+            .contains(&ObjectHandle::Shader(ShaderHandle::from_parts(1, 1).unwrap()))
+    );
     drop(pipeline);
 }
 
@@ -191,16 +191,17 @@ fn queued_compute_compilation_retains_shader_module() {
     drop(layout);
     drop(binding);
 
-    assert!(
-        module_weak.is_live(),
-        "queued compile lost its compute shader"
-    );
+    assert!(module_weak.is_live(), "queued compile lost its compute shader");
     assert!(!fixture.raw.state().retired.contains(&binding_raw));
     blocked.release();
     let pipeline = compilation.get(true).expect("compute compilation succeeds");
     assert!(!module_weak.is_live());
-    assert!(fixture.raw.state().retired.contains(&ObjectHandle::Shader(
-        ShaderHandle::from_parts(0, 1).unwrap()
-    )));
+    assert!(
+        fixture
+            .raw
+            .state()
+            .retired
+            .contains(&ObjectHandle::Shader(ShaderHandle::from_parts(0, 1).unwrap()))
+    );
     drop(pipeline);
 }

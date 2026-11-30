@@ -51,9 +51,7 @@ fn fixture_markup(scale_factor: f64, markup: &str) -> (World, BTreeMap<String, N
     world.insert_resource(UiDocumentStore::new());
     let canvas = world.spawn();
     let node = NodeRef::from_uuid(world.assign_id(canvas));
-    world
-        .resource_mut::<UiDocumentStore>()
-        .insert(canvas, mounted);
+    world.resource_mut::<UiDocumentStore>().insert(canvas, mounted);
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

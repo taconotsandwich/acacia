@@ -14,29 +14,22 @@ use acacia_material::{
 };
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{
-    CameraClearMode, RenderPipeline, RenderPipelineSettings, RenderTargetConfig,
-    RenderTargetSettings,
+    CameraClearMode, RenderPipeline, RenderPipelineSettings, RenderTargetConfig, RenderTargetSettings,
 };
 use acacia_render3d::skybox::Skybox;
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
-use acacia_rendering3d_shader_aot::{
-    compile_material_instance_descriptor, compile_material_shader_descriptor,
-};
+use acacia_rendering3d_shader_aot::{compile_material_instance_descriptor, compile_material_shader_descriptor};
 use acacia_shader::{Shader, ShaderLibrary, ShaderLoader, ShaderVariantCache};
 use acacia_shader_aot::{ProjectShaderSource, SURFACE_SHADER_IMPORT, build_player_shader_library};
 use glam::{Quat, Vec3};
 
 use super::{
-    Extra, NO_EXTRA, Pixel, fill_green, glowing_blue, loaded, pixel, render, shader_backend,
-    unlit_blue, world_space_app, world_space_pixels,
+    Extra, NO_EXTRA, Pixel, fill_green, glowing_blue, loaded, pixel, render, shader_backend, unlit_blue,
+    world_space_app, world_space_pixels,
 };
 
 /// The features an unshadowed forward path draws without.
-const FORWARD: [&str; 3] = [
-    "acacia::gbuffer",
-    "acacia::deferred_lighting",
-    "acacia::shadow_csm",
-];
+const FORWARD: [&str; 3] = ["acacia::gbuffer", "acacia::deferred_lighting", "acacia::shadow_csm"];
 
 /// A red sky in place of the Camera3D's red clear, which a skybox clears
 /// black, so the sky shows only where the skybox pass draws.
@@ -98,10 +91,7 @@ fn check_same_after_switching_to_4x<M: Material + Clone>(
         want.iter().zip(single).all(|(want, got)| want.matches(got)),
         "got {single:?} at 1x, want {want:?}"
     );
-    assert_eq!(
-        pixels_after_switching_to_4x(gpu, box_material, disabled, extra),
-        single
-    );
+    assert_eq!(pixels_after_switching_to_4x(gpu, box_material, disabled, extra), single);
 }
 
 #[test]
@@ -175,8 +165,7 @@ fn red_sky(app: &mut App) {
                 depth_or_array_layers: 6,
             },
             format: acacia_gpu::api::TextureFormat::Rgba8Unorm,
-            usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING
-                | acacia_gpu::api::TextureUsages::COPY_DST,
+            usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST,
             mip_level_count: 1,
             sample_count: 1,
             dimension: acacia_gpu::api::TextureDimension::D2,
@@ -190,11 +179,7 @@ fn red_sky(app: &mut App) {
                 acacia_gpu::api::TexelCopyTextureInfo {
                     texture,
                     mip_level: 0,
-                    origin: acacia_gpu::api::Origin3d {
-                        x: 0,
-                        y: 0,
-                        z: face,
-                    },
+                    origin: acacia_gpu::api::Origin3d { x: 0, y: 0, z: face },
                     aspect: acacia_gpu::api::TextureAspect::All,
                 },
                 &[255, 0, 0, 255],
@@ -280,9 +265,8 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
 "#
         ),
     };
-    let material_shader =
-        compile_material_shader_descriptor(&descriptor, &source, &BTreeMap::new())
-            .unwrap_or_else(|error| panic!("{error}"));
+    let material_shader = compile_material_shader_descriptor(&descriptor, &source, &BTreeMap::new())
+        .unwrap_or_else(|error| panic!("{error}"));
     let gpu = app.world.resource::<GpuDevice>().clone();
     let (project, built) = build_player_shader_library(
         &[],
@@ -305,23 +289,17 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
         )
         .unwrap()
     };
-    app.world
-        .insert_resource(ShaderVariantCache::new(Arc::new(library)));
+    app.world.insert_resource(ShaderVariantCache::new(Arc::new(library)));
     let shader = built.into_iter().find_map(|built| built.asset).unwrap();
     let material_shader_id = AssetId::new();
-    let instance_descriptor: MaterialInstanceDescriptor =
-        serde_json::from_value(serde_json::json!({
-            "schema": 1,
-            "shader": material_shader_id,
-            "properties": {}
-        }))
-        .unwrap();
-    let instance = compile_material_instance_descriptor(
-        &instance_descriptor,
-        material_shader_id,
-        &material_shader,
-    )
-    .unwrap_or_else(|error| panic!("{error}"));
+    let instance_descriptor: MaterialInstanceDescriptor = serde_json::from_value(serde_json::json!({
+        "schema": 1,
+        "shader": material_shader_id,
+        "properties": {}
+    }))
+    .unwrap();
+    let instance = compile_material_instance_descriptor(&instance_descriptor, material_shader_id, &material_shader)
+        .unwrap_or_else(|error| panic!("{error}"));
 
     let instance_id = AssetId::new();
     let shader_id = material_shader.shader.id();

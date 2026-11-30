@@ -11,11 +11,7 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(NAVIGATION_CORE);
 }
 
-fn bake(
-    vertices: &[f32],
-    indices: &[u32],
-    params: &NavBakeParams,
-) -> Result<NavBakeReport, PlayError> {
+fn bake(vertices: &[f32], indices: &[u32], params: &NavBakeParams) -> Result<NavBakeReport, PlayError> {
     use acacia_navigation::agent_type::AgentType;
     use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D};
     use glam::Vec3;
@@ -51,9 +47,7 @@ fn bake(
     let agent = AgentType {
         radius: params.agent_radius.unwrap_or(AgentType::default().radius),
         height: params.agent_height.unwrap_or(AgentType::default().height),
-        step_height: params
-            .agent_step_height
-            .unwrap_or(AgentType::default().step_height),
+        step_height: params.agent_step_height.unwrap_or(AgentType::default().step_height),
         max_slope: params
             .agent_max_slope_degrees
             .map(f32::to_radians)

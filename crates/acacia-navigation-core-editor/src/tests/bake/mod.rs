@@ -6,9 +6,7 @@ fn a_flat_quad_bakes_a_walkable_navmesh() {
     // A 20x20 ground quad on the Y=0 plane (two triangles), wound so the face
     // normals point up (+Y) and the surface is walkable.
     let report = bake(
-        &[
-            -10.0, 0.0, -10.0, 10.0, 0.0, -10.0, 10.0, 0.0, 10.0, -10.0, 0.0, 10.0,
-        ],
+        &[-10.0, 0.0, -10.0, 10.0, 0.0, -10.0, 10.0, 0.0, 10.0, -10.0, 0.0, 10.0],
         &[0, 2, 1, 0, 3, 2],
         &NavBakeParams::default(),
     )

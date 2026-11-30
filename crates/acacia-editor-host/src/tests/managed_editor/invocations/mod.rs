@@ -1,11 +1,7 @@
 use super::*;
 use acacia_script_manifest::editor::DeclarationLevel;
 
-fn levelled(
-    component_type: &str,
-    level: DeclarationLevel,
-    provider: ExtensionProvider,
-) -> LoadedEditorDeclarations {
+fn levelled(component_type: &str, level: DeclarationLevel, provider: ExtensionProvider) -> LoadedEditorDeclarations {
     LoadedEditorDeclarations::from_provider(
         ManagedEditorDeclarations {
             component_editors: vec![super::super::ComponentEditorDeclaration {
@@ -37,11 +33,7 @@ fn the_higher_level_routes_a_component_editor_and_drawer_in_either_order() {
             let (first, second) = if high_first { (high, low) } else { (low, high) };
             let mut loaded = levelled("game.Turret", first.0, first.1);
             loaded
-                .append(
-                    levelled("game.Turret", second.0, second.1),
-                    "first",
-                    "second",
-                )
+                .append(levelled("game.Turret", second.0, second.1), "first", "second")
                 .unwrap();
             let invocations = &loaded.invocations;
             assert_eq!(invocations.component_editor("game.Turret"), Ok(high.1));
@@ -56,18 +48,10 @@ fn the_higher_level_routes_a_component_editor_and_drawer_in_either_order() {
 
 #[test]
 fn one_component_editor_target_at_one_level_in_two_providers_is_refused() {
-    let mut loaded = levelled(
-        "game.Turret",
-        DeclarationLevel::Package,
-        ExtensionProvider::CoreClr,
-    );
+    let mut loaded = levelled("game.Turret", DeclarationLevel::Package, ExtensionProvider::CoreClr);
     let error = loaded
         .append(
-            levelled(
-                "game.Turret",
-                DeclarationLevel::Package,
-                ExtensionProvider::Linked,
-            ),
+            levelled("game.Turret", DeclarationLevel::Package, ExtensionProvider::Linked),
             "managed editor",
             "package editors",
         )
@@ -118,10 +102,7 @@ fn runtime_window_ownership_preserves_other_providers_and_rejects_conflicts_atom
     assert_eq!(routes, before);
     assert!(
         routes
-            .register_windows(
-                &[window("another"), window("managed")],
-                ExtensionProvider::Rust
-            )
+            .register_windows(&[window("another"), window("managed")], ExtensionProvider::Rust)
             .is_err()
     );
     assert_eq!(routes, before);
@@ -152,14 +133,8 @@ fn merged_declarations_retain_their_invocation_provider() {
             "Rust editor",
         )
         .unwrap();
-    assert_eq!(
-        loaded.invocations.command("managed"),
-        Ok(ExtensionProvider::CoreClr)
-    );
-    assert_eq!(
-        loaded.invocations.command("rust"),
-        Ok(ExtensionProvider::Rust)
-    );
+    assert_eq!(loaded.invocations.command("managed"), Ok(ExtensionProvider::CoreClr));
+    assert_eq!(loaded.invocations.command("rust"), Ok(ExtensionProvider::Rust));
     assert!(loaded.invocations.command("absent").is_err());
 }
 
@@ -206,10 +181,7 @@ fn duplicate_settings_paths_keep_the_first_in_one_provider_and_reject_cross_prov
                 )
                 .is_err()
         );
-        assert_eq!(
-            loaded.invocations.settings_page("Project/Shared"),
-            Ok(first)
-        );
+        assert_eq!(loaded.invocations.settings_page("Project/Shared"), Ok(first));
     }
 }
 
@@ -237,10 +209,7 @@ fn only_managed_component_editors_run_their_hooks() {
         )
         .unwrap();
     assert_eq!(
-        loaded
-            .invocations
-            .component_editors(&[])
-            .collect::<Vec<_>>(),
+        loaded.invocations.component_editors(&[]).collect::<Vec<_>>(),
         ["managed"]
     );
 }
@@ -269,19 +238,10 @@ fn only_managed_field_drawers_draw() {
             "Rust editor",
         )
         .unwrap();
-    assert_eq!(
-        loaded.invocations.field_drawers(&[]).collect::<Vec<_>>(),
-        ["managed"]
-    );
-    let mut session = acacia_editor::session::EditorSession::from_state(
-        acacia_editor::state::EditorState::default(),
-    );
+    assert_eq!(loaded.invocations.field_drawers(&[]).collect::<Vec<_>>(), ["managed"]);
+    let mut session = acacia_editor::session::EditorSession::from_state(acacia_editor::state::EditorState::default());
     crate::managed_editor::apply_startup_component_editors(&mut session, &loaded, &[]);
     assert_eq!(session.field_drawers(), ["managed"]);
-    crate::managed_editor::apply_startup_component_editors(
-        &mut session,
-        &LoadedEditorDeclarations::default(),
-        &[],
-    );
+    crate::managed_editor::apply_startup_component_editors(&mut session, &LoadedEditorDeclarations::default(), &[]);
     assert!(session.field_drawers().is_empty());
 }

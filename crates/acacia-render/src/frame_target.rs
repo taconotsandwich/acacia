@@ -2,8 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{
-    Extent3d, GpuDevice, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle,
-    TextureStore, TextureUsages,
+    Extent3d, GpuDevice, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle, TextureStore, TextureUsages,
 };
 
 use crate::RenderGraph;
@@ -75,11 +74,7 @@ pub fn graph_output_format(graph: &RenderGraph, world: &World) -> Option<Texture
     graph
         .imported_texture(FRAME_TARGET_GRAPH_OUTPUT)
         .and_then(|texture| world.get_resource::<TextureStore>()?.format(texture).ok())
-        .or_else(|| {
-            world
-                .get_resource::<FrameTarget>()
-                .map(|target| target.format)
-        })
+        .or_else(|| world.get_resource::<FrameTarget>().map(|target| target.format))
 }
 
 impl FrameTargetDescriptor {
@@ -208,10 +203,7 @@ impl FrameTarget {
     /// The latest frame's result. Failures remain visible even if another
     /// output succeeds later in that frame; the next frame starts fresh.
     pub fn render_result(&self) -> Result<(), String> {
-        let state = self
-            .render_state
-            .lock()
-            .expect("frame render state poisoned");
+        let state = self.render_state.lock().expect("frame render state poisoned");
         if let Some(error) = &state.failure {
             Err(error.clone())
         } else if state.rendered {
@@ -232,17 +224,11 @@ impl FrameTarget {
     }
 
     pub(crate) fn begin_frame(&self) {
-        *self
-            .render_state
-            .lock()
-            .expect("frame render state poisoned") = FrameRenderState::default();
+        *self.render_state.lock().expect("frame render state poisoned") = FrameRenderState::default();
     }
 
     pub(crate) fn record_rendered(&self) {
-        self.render_state
-            .lock()
-            .expect("frame render state poisoned")
-            .rendered = true;
+        self.render_state.lock().expect("frame render state poisoned").rendered = true;
     }
 
     pub fn record_render_failure(&self, error: String) {

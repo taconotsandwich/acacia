@@ -1,11 +1,7 @@
 use super::*;
 use serde_json::json;
 
-fn editor(
-    component: &str,
-    editor_type: &str,
-    level: DeclarationLevel,
-) -> ComponentEditorDeclaration {
+fn editor(component: &str, editor_type: &str, level: DeclarationLevel) -> ComponentEditorDeclaration {
     ComponentEditorDeclaration {
         component_type: component.to_string(),
         editor_type: editor_type.to_string(),
@@ -13,22 +9,14 @@ fn editor(
     }
 }
 
-fn editor_document(
-    component: &str,
-    editor_type: &str,
-    level: DeclarationLevel,
-) -> ManagedEditorDeclarations {
+fn editor_document(component: &str, editor_type: &str, level: DeclarationLevel) -> ManagedEditorDeclarations {
     ManagedEditorDeclarations {
         component_editors: vec![editor(component, editor_type, level)],
         ..ManagedEditorDeclarations::default()
     }
 }
 
-fn drawer_document(
-    attribute: &str,
-    drawer_type: &str,
-    level: DeclarationLevel,
-) -> ManagedEditorDeclarations {
+fn drawer_document(attribute: &str, drawer_type: &str, level: DeclarationLevel) -> ManagedEditorDeclarations {
     ManagedEditorDeclarations {
         field_drawers: vec![FieldDrawerDeclaration {
             attribute: attribute.to_string(),
@@ -46,11 +34,7 @@ fn a_higher_level_editor_or_drawer_replaces_a_lower_one_in_either_order() {
         for higher_first in [false, true] {
             let low = editor_document("game.Turret", "LowEditor", lower);
             let high = editor_document("game.Turret", "HighEditor", higher);
-            let (mut composed, next) = if higher_first {
-                (high, low)
-            } else {
-                (low, high)
-            };
+            let (mut composed, next) = if higher_first { (high, low) } else { (low, high) };
             composed.append(next, "first", "second").unwrap();
             assert_eq!(
                 composed.component_editors,
@@ -60,11 +44,7 @@ fn a_higher_level_editor_or_drawer_replaces_a_lower_one_in_either_order() {
 
             let low = drawer_document("game.Range", "LowDrawer", lower);
             let high = drawer_document("game.Range", "HighDrawer", higher);
-            let (mut composed, next) = if higher_first {
-                (high, low)
-            } else {
-                (low, high)
-            };
+            let (mut composed, next) = if higher_first { (high, low) } else { (low, high) };
             composed.append(next, "first", "second").unwrap();
             assert_eq!(composed.field_drawers.len(), 1);
             assert_eq!(composed.field_drawers[0].drawer_type, "HighDrawer");
@@ -74,25 +54,17 @@ fn a_higher_level_editor_or_drawer_replaces_a_lower_one_in_either_order() {
 
 #[test]
 fn levels_travel_in_the_document_as_camel_case_names() {
-    let document = parse_declarations(
-        r#"{"fieldDrawers":[{"attribute":"game.Range","drawerType":"Drawer","level":"package"}]}"#,
-    )
-    .unwrap();
+    let document =
+        parse_declarations(r#"{"fieldDrawers":[{"attribute":"game.Range","drawerType":"Drawer","level":"package"}]}"#)
+            .unwrap();
     assert_eq!(document.field_drawers[0].level, DeclarationLevel::Package);
-    assert!(
-        parse_declarations(
-            r#"{"fieldDrawers":[{"attribute":"game.Range","drawerType":"Drawer"}]}"#
-        )
-        .is_err()
-    );
+    assert!(parse_declarations(r#"{"fieldDrawers":[{"attribute":"game.Range","drawerType":"Drawer"}]}"#).is_err());
 }
 
 #[test]
 fn asset_postprocessor_lists_survive_decoding_and_composition() {
-    let mut left =
-        parse_declarations(r#"{"assetPostprocessors":[{"typeName":"rules.First"}]}"#).unwrap();
-    let right =
-        parse_declarations(r#"{"assetPostprocessors":[{"typeName":"rules.Second"}]}"#).unwrap();
+    let mut left = parse_declarations(r#"{"assetPostprocessors":[{"typeName":"rules.First"}]}"#).unwrap();
+    let right = parse_declarations(r#"{"assetPostprocessors":[{"typeName":"rules.Second"}]}"#).unwrap();
     left.append(right, "first plugin", "second plugin").unwrap();
     let names: Vec<_> = left
         .asset_postprocessors
@@ -104,30 +76,15 @@ fn asset_postprocessor_lists_survive_decoding_and_composition() {
 
 #[test]
 fn composed_component_editor_conflict_at_one_level_names_both_producers_and_keeps_original() {
-    let mut managed = editor_document(
-        "game.Turret",
-        "Managed.TurretEditor",
-        DeclarationLevel::Package,
-    );
+    let mut managed = editor_document("game.Turret", "Managed.TurretEditor", DeclarationLevel::Package);
     managed.loaded_plugin_assemblies = vec!["managed.dll".to_string()];
     let before = managed.clone();
-    let rust = editor_document(
-        "game.Turret",
-        "Rust.TurretEditor",
-        DeclarationLevel::Package,
-    );
+    let rust = editor_document("game.Turret", "Rust.TurretEditor", DeclarationLevel::Package);
 
-    let error = managed
-        .append(rust, "managed plugin", "Rust plugin")
-        .unwrap_err();
+    let error = managed.append(rust, "managed plugin", "Rust plugin").unwrap_err();
 
     let message = error.to_string();
-    for expected in [
-        "component editor",
-        "game.Turret",
-        "managed plugin",
-        "Rust plugin",
-    ] {
+    for expected in ["component editor", "game.Turret", "managed plugin", "Rust plugin"] {
         assert!(message.contains(expected), "missing {expected}: {message}");
     }
     assert_eq!(managed, before);
@@ -137,21 +94,16 @@ fn composed_component_editor_conflict_at_one_level_names_both_producers_and_keep
 fn append_rejects_duplicates_inside_either_producer_before_mutating() {
     for duplicate_on_left in [false, true] {
         let mut left = editor_document("left.Component", "LeftEditor", DeclarationLevel::Engine);
-        let mut right =
-            editor_document("right.Component", "RightEditor", DeclarationLevel::Project);
+        let mut right = editor_document("right.Component", "RightEditor", DeclarationLevel::Project);
         let (duplicate, owner) = if duplicate_on_left {
             (&mut left, "managed plugin")
         } else {
             (&mut right, "Rust plugin")
         };
-        duplicate
-            .component_editors
-            .push(duplicate.component_editors[0].clone());
+        duplicate.component_editors.push(duplicate.component_editors[0].clone());
         let before = left.clone();
 
-        let error = left
-            .append(right, "managed plugin", "Rust plugin")
-            .unwrap_err();
+        let error = left.append(right, "managed plugin", "Rust plugin").unwrap_err();
 
         assert!(error.to_string().contains(owner), "{error}");
         assert_eq!(left, before);
@@ -216,16 +168,8 @@ fn shared_validator_rejects_each_kind_of_duplicate_identity() {
             "field drawer",
             json!({"attribute":"same","drawerType":"Drawer","level":"project"}),
         ),
-        (
-            "buildProcessors",
-            "build processor",
-            json!({"typeName":"same"}),
-        ),
-        (
-            "assetPostprocessors",
-            "asset postprocessor",
-            json!({"typeName":"same"}),
-        ),
+        ("buildProcessors", "build processor", json!({"typeName":"same"})),
+        ("assetPostprocessors", "asset postprocessor", json!({"typeName":"same"})),
         (
             "settingsPages",
             "settings page",
@@ -260,12 +204,7 @@ fn a_package_and_a_project_cannot_both_provide_one_graph_domain() {
         .unwrap_err();
 
     let message = error.to_string();
-    for expected in [
-        "graph schema",
-        "acacia.shader",
-        "package editors",
-        "Rust editor",
-    ] {
+    for expected in ["graph schema", "acacia.shader", "package editors", "Rust editor"] {
         assert!(message.contains(expected), "missing {expected}: {message}");
     }
     assert_eq!(package, before);
@@ -294,9 +233,7 @@ fn different_commands_cannot_claim_the_same_shortcut_chord() {
         ..ManagedEditorDeclarations::default()
     };
 
-    let error = left
-        .append(right, "managed plugin", "Rust plugin")
-        .unwrap_err();
+    let error = left.append(right, "managed plugin", "Rust plugin").unwrap_err();
 
     let message = error.to_string();
     assert!(message.contains("shortcut chord"), "{message}");
@@ -357,10 +294,7 @@ fn successful_composition_deduplicates_loaded_assemblies() {
     left.append(right, "managed plugin", "Rust plugin").unwrap();
 
     assert_eq!(left.component_editors.len(), 2);
-    assert_eq!(
-        left.loaded_plugin_assemblies,
-        ["managed.dll", "rust.dll", "shared.dll"]
-    );
+    assert_eq!(left.loaded_plugin_assemblies, ["managed.dll", "rust.dll", "shared.dll"]);
 }
 
 #[test]
@@ -412,10 +346,7 @@ fn window_opens_parse_with_defaults_and_need_a_data_type_and_a_bare_extension() 
         ("PaletteData", "a/b"),
     ] {
         let error = document(json!([{"dataType": data_type, "extension": extension}])).unwrap_err();
-        assert!(
-            matches!(error, DeclarationError::InvalidWindowOpens { .. }),
-            "{error}"
-        );
+        assert!(matches!(error, DeclarationError::InvalidWindowOpens { .. }), "{error}");
     }
 }
 
@@ -432,13 +363,8 @@ fn gizmo_drawers_parse_append_in_order_and_need_a_component_and_a_state() {
     )
     .unwrap();
     let mut left = document.clone();
-    left.append(document, "managed plugin", "Rust plugin")
-        .unwrap();
-    let methods: Vec<&str> = left
-        .gizmos
-        .iter()
-        .map(|gizmo| gizmo.method.as_str())
-        .collect();
+    left.append(document, "managed plugin", "Rust plugin").unwrap();
+    let methods: Vec<&str> = left.gizmos.iter().map(|gizmo| gizmo.method.as_str()).collect();
     assert_eq!(methods, ["DrawRange", "DrawAim", "DrawRange", "DrawAim"]);
 
     for (component, selected, not_selected) in [("", true, false), ("Game.Turret", false, false)] {
@@ -461,8 +387,7 @@ fn gizmo_drawers_parse_append_in_order_and_need_a_component_and_a_state() {
 fn settings_page_scope_must_be_project_or_user() {
     for (scope, accepted) in [("project", true), ("user", true), ("player", false)] {
         let document =
-            json!({"settingsPages": [{"path":"Project/Acme","scope":scope,"keywords":["acme"]}]})
-                .to_string();
+            json!({"settingsPages": [{"path":"Project/Acme","scope":scope,"keywords":["acme"]}]}).to_string();
 
         let result = parse_declarations(&document);
 
@@ -477,14 +402,9 @@ fn settings_page_scope_must_be_project_or_user() {
 
 #[test]
 fn tool_icon_must_be_a_project_or_package_asset_path() {
-    let tool = |icon: &str| {
-        json!({"tools":[{"id":"game.paint","displayName":"Paint","icon":icon,"order":0}]})
-            .to_string()
-    };
-    for icon in [
-        "assets/icons/paint.png",
-        "package://acacia-audio/icons/mixer.png",
-    ] {
+    let tool =
+        |icon: &str| json!({"tools":[{"id":"game.paint","displayName":"Paint","icon":icon,"order":0}]}).to_string();
+    for icon in ["assets/icons/paint.png", "package://acacia-audio/icons/mixer.png"] {
         let declarations = parse_declarations(&tool(icon)).unwrap();
         assert_eq!(declarations.tools[0].icon, icon);
     }
@@ -528,10 +448,6 @@ fn builtin_tool_icon_requires_engine_origin() {
             "id":"acacia.shape", "displayName":"Shape", "icon":icon, "order":0, "engine":engine
         }]})
         .to_string();
-        assert_eq!(
-            parse_declarations(&document).is_ok(),
-            accepted,
-            "{document}"
-        );
+        assert_eq!(parse_declarations(&document).is_ok(), accepted, "{document}");
     }
 }

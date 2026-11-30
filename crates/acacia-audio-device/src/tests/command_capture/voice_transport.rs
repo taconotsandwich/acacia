@@ -20,10 +20,7 @@ fn restore(original: &Run) -> Run {
         .prepare(&SpeakerLayout::stereo(), 48000, &mut context(&restored))
         .unwrap();
     restored.mixer.active_voices.insert(voice);
-    restored
-        .mixer
-        .clock
-        .advance(original.mixer.clock.current_samples());
+    restored.mixer.clock.advance(original.mixer.clock.current_samples());
     restored
 }
 
@@ -36,10 +33,7 @@ fn compare(mut original: Run, mut restored: Run) {
         let a = original.mixer.active_voices.get(&VoiceId(77));
         let b = restored.mixer.active_voices.get(&VoiceId(77));
         assert_eq!(a.map(|v| v.state), b.map(|v| v.state));
-        assert_eq!(
-            a.map(|v| v.playback_position),
-            b.map(|v| v.playback_position)
-        );
+        assert_eq!(a.map(|v| v.playback_position), b.map(|v| v.playback_position));
         assert_eq!(a.map(|v| v.tail_remaining), b.map(|v| v.tail_remaining));
     }
 }
@@ -82,9 +76,7 @@ fn command_capture_voice_transport_continues_release_tails() {
     original.render(13);
     original
         .audio
-        .try_send(AudioCommand::KeyOffVoice {
-            voice_id: VoiceId(77),
-        })
+        .try_send(AudioCommand::KeyOffVoice { voice_id: VoiceId(77) })
         .unwrap();
     let mut found_tail = false;
     for _ in 0..1000 {
@@ -176,10 +168,7 @@ fn command_capture_voice_capture_borrows_matrices_and_custom_attenuation() {
     });
     let recorded = record(&original);
     let voice = original.mixer.active_voices.get(&VoiceId(77)).unwrap();
-    assert_eq!(
-        recorded.playback.start.mix_matrix.as_ref(),
-        voice.mix_matrix.as_deref()
-    );
+    assert_eq!(recorded.playback.start.mix_matrix.as_ref(), voice.mix_matrix.as_deref());
     assert_eq!(
         recorded.playback.start.default_mix_matrix.as_ref(),
         voice.default_mix_matrix.as_deref()

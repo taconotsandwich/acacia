@@ -4,8 +4,7 @@ use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AssetKey, ImportActionIdentity, ImportAssetDependency, ImportTarget, Sha256Digest,
-    error::AssetRegistryError,
+    AssetKey, ImportActionIdentity, ImportAssetDependency, ImportTarget, Sha256Digest, error::AssetRegistryError,
 };
 
 pub const IMPORT_MANIFEST_SCHEMA: u32 = 1;
@@ -102,10 +101,7 @@ impl ImportManifest {
         })?)
     }
 
-    pub fn upsert(
-        &mut self,
-        record: ImportRecord,
-    ) -> Result<Option<ImportRecord>, AssetRegistryError> {
+    pub fn upsert(&mut self, record: ImportRecord) -> Result<Option<ImportRecord>, AssetRegistryError> {
         let record = canonicalize_record(record)?;
         self.validate_record(&record)?;
         let key = record.action.primary().source_key().clone();
@@ -116,18 +112,13 @@ impl ImportManifest {
         let moved: Vec<AssetKey> = self
             .records
             .iter()
-            .filter(|(other, existing)| {
-                **other != key && existing.action.primary().asset_id() == primary
-            })
+            .filter(|(other, existing)| **other != key && existing.action.primary().asset_id() == primary)
             .map(|(other, _)| other.clone())
             .collect();
         let mut replacing = moved.clone();
         replacing.push(key.clone());
         self.validate_output_ownership(&record, &replacing)?;
-        let superseded = moved
-            .iter()
-            .filter_map(|other| self.records.remove(other))
-            .last();
+        let superseded = moved.iter().filter_map(|other| self.records.remove(other)).last();
         Ok(self.records.insert(key, record).or(superseded))
     }
 
@@ -145,21 +136,14 @@ impl ImportManifest {
     }
 
     pub fn record_for_output(&self, asset_id: AssetId) -> Option<&ImportRecord> {
-        self.records.values().find(|record| {
-            record
-                .outputs
-                .iter()
-                .any(|output| output.asset_id == asset_id)
-        })
+        self.records
+            .values()
+            .find(|record| record.outputs.iter().any(|output| output.asset_id == asset_id))
     }
 
     pub fn output(&self, asset_id: AssetId) -> Option<&ManifestOutput> {
-        self.record_for_output(asset_id).and_then(|record| {
-            record
-                .outputs
-                .iter()
-                .find(|output| output.asset_id == asset_id)
-        })
+        self.record_for_output(asset_id)
+            .and_then(|record| record.outputs.iter().find(|output| output.asset_id == asset_id))
     }
 
     pub fn dependencies_of(&self, asset_id: AssetId) -> Vec<AssetId> {
@@ -215,9 +199,7 @@ impl ImportManifest {
         self.validate_record(&record)?;
         let key = record.action.primary().source_key().clone();
         if self.records.contains_key(&key) {
-            return Err(AssetRegistryError::Duplicate(format!(
-                "import record for {key}"
-            )));
+            return Err(AssetRegistryError::Duplicate(format!("import record for {key}")));
         }
         self.validate_output_ownership(&record, &[])?;
         self.records.insert(key, record);
@@ -228,8 +210,7 @@ impl ImportManifest {
         if record.action.target() != &self.target {
             return Err(AssetRegistryError::Import(format!(
                 "import record target `{}` does not match manifest target `{}`",
-                serde_json::to_string(record.action.target())
-                    .expect("import target must serialize"),
+                serde_json::to_string(record.action.target()).expect("import target must serialize"),
                 serde_json::to_string(&self.target).expect("import target must serialize")
             )));
         }
@@ -320,18 +301,13 @@ fn validate_output_identities(record: &ImportRecord) -> Result<(), AssetRegistry
                 output.asset_id
             ))
         })?;
-        let subasset_key = primary
-            .source_key()
-            .with_subasset(fragment)
-            .map_err(|error| {
-                AssetRegistryError::Import(format!(
-                    "manifest output {} has invalid subasset fragment `{fragment}`: {error}",
-                    output.asset_id
-                ))
-            })?;
-        let canonical_fragment = subasset_key
-            .fragment()
-            .expect("with_subasset must produce a fragment");
+        let subasset_key = primary.source_key().with_subasset(fragment).map_err(|error| {
+            AssetRegistryError::Import(format!(
+                "manifest output {} has invalid subasset fragment `{fragment}`: {error}",
+                output.asset_id
+            ))
+        })?;
+        let canonical_fragment = subasset_key.fragment().expect("with_subasset must produce a fragment");
         if canonical_fragment != fragment {
             return Err(AssetRegistryError::Import(format!(
                 "manifest output {} subasset fragment `{fragment}` is not canonical",
@@ -365,10 +341,7 @@ fn canonicalize_record(mut record: ImportRecord) -> Result<ImportRecord, AssetRe
             .then_with(|| left.subasset.cmp(&right.subasset))
             .then_with(|| left.object_sha256.cmp(&right.object_sha256))
     });
-    reject_duplicate_asset_ids(
-        record.outputs.iter().map(|output| output.asset_id),
-        "manifest output",
-    )?;
+    reject_duplicate_asset_ids(record.outputs.iter().map(|output| output.asset_id), "manifest output")?;
     Ok(record)
 }
 
@@ -381,10 +354,7 @@ fn validate_canonical_value(name: &str, value: &str) -> Result<(), AssetRegistry
     Ok(())
 }
 
-fn reject_duplicate_asset_ids(
-    ids: impl IntoIterator<Item = AssetId>,
-    name: &str,
-) -> Result<(), AssetRegistryError> {
+fn reject_duplicate_asset_ids(ids: impl IntoIterator<Item = AssetId>, name: &str) -> Result<(), AssetRegistryError> {
     let mut ids: Vec<AssetId> = ids.into_iter().collect();
     let original_len = ids.len();
     normalize_dependencies(&mut ids);

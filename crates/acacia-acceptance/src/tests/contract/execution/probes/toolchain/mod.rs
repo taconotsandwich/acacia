@@ -1,6 +1,6 @@
 use super::{
-    HostProbeSystem, MAX_PROBE_DIRECTORY_ENTRIES, ProbeIssue, ProbeSystem, WEB_RUST_TARGET,
-    resolve_rust_target, test_support::TestProbeSystem,
+    HostProbeSystem, MAX_PROBE_DIRECTORY_ENTRIES, ProbeIssue, ProbeSystem, WEB_RUST_TARGET, resolve_rust_target,
+    test_support::TestProbeSystem,
 };
 
 fn binary(name: &str) -> String {
@@ -20,10 +20,7 @@ fn installed_rust_target(label: &str) -> (TestProbeSystem, std::path::PathBuf) {
         .join(host)
         .join("bin")
         .join(binary("rust-lld"));
-    let target_libdir = sysroot
-        .join("lib/rustlib")
-        .join(WEB_RUST_TARGET)
-        .join("lib");
+    let target_libdir = sysroot.join("lib/rustlib").join(WEB_RUST_TARGET).join("lib");
     system.add_path_directory(path);
     for file in [
         rustc_shim.clone(),
@@ -49,13 +46,7 @@ fn installed_rust_target(label: &str) -> (TestProbeSystem, std::path::PathBuf) {
         &format!("rustc 1.90.0\nhost: {host}\n"),
         "",
     );
-    system.command(
-        rust_lld,
-        &["-flavor", "wasm", "--version"],
-        true,
-        "LLD reviewed\n",
-        "",
-    );
+    system.command(rust_lld, &["-flavor", "wasm", "--version"], true, "LLD reviewed\n", "");
     system.command(
         rustc.clone(),
         &["--target", WEB_RUST_TARGET, "--print", "target-libdir"],
@@ -129,13 +120,7 @@ fn target_library_filenames_cannot_hide_a_compile_failure() {
 fn corrupt_web_compile_output_is_failed() {
     let (mut system, _) = installed_rust_target("corrupt-web-output");
     let rustc = system.root().join("toolchain/bin").join(binary("rustc"));
-    system.target_compilation(
-        rustc,
-        WEB_RUST_TARGET,
-        true,
-        b"not WebAssembly".to_vec(),
-        "",
-    );
+    system.target_compilation(rustc, WEB_RUST_TARGET, true, b"not WebAssembly".to_vec(), "");
 
     let error = resolve_rust_target(&system, WEB_RUST_TARGET).unwrap_err();
     match error {
@@ -181,10 +166,7 @@ fn missing_unconfigured_rustc_is_unavailable() {
 #[test]
 fn configured_but_missing_rustc_is_failed() {
     let mut system = TestProbeSystem::new("bad-rustc");
-    system.set_var(
-        "RUSTC",
-        system.root().join("missing-rustc").into_os_string(),
-    );
+    system.set_var("RUSTC", system.root().join("missing-rustc").into_os_string());
     assert!(matches!(
         resolve_rust_target(&system, WEB_RUST_TARGET),
         Err(ProbeIssue::Failed(_))

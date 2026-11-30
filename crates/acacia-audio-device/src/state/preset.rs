@@ -29,9 +29,7 @@ impl AudioState {
             preset,
             |slot, effect| {
                 let effect = match parameters {
-                    Some(parameters) => {
-                        effect.prepare_resolved(&parameters[slot], limits, rate, &self.memory())
-                    }
+                    Some(parameters) => effect.prepare_resolved(&parameters[slot], limits, rate, &self.memory()),
                     None => effect.prepare(self.processors()?, limits, rate, &self.memory()),
                 }?;
                 self.validate_effect_sidechain_key(effect.effect().sidechain())?;
@@ -43,17 +41,14 @@ impl AudioState {
                 if sends.is_empty() {
                     return Ok(());
                 }
-                acacia_audio_mixer::mixer::topology::GraphLayout::with_config(
-                    &self.runtime_config,
-                    |layout| {
-                        for send in sends {
-                            if layout.index(send.bus).is_none() {
-                                return Err(AudioError::InvalidBus(send.bus.0.to_string()));
-                            }
+                acacia_audio_mixer::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
+                    for send in sends {
+                        if layout.index(send.bus).is_none() {
+                            return Err(AudioError::InvalidBus(send.bus.0.to_string()));
                         }
-                        Ok(())
-                    },
-                )
+                    }
+                    Ok(())
+                })
             },
         )
     }
@@ -75,10 +70,7 @@ impl AudioState {
         } else {
             None
         };
-        let mut application = PresetApplication {
-            prepared,
-            time_stretch,
-        };
+        let mut application = PresetApplication { prepared, time_stretch };
         #[cfg(feature = "convolution")]
         if needs_assets(preset) {
             let load = loading::PresetLoad::new(
@@ -96,25 +88,18 @@ impl AudioState {
             return Ok(());
         }
         let sender = self.command_sink();
-        let tracked = self
-            .tracked_voices
-            .get_mut(&voice)
-            .expect("validated voice");
+        let tracked = self.tracked_voices.get_mut(&voice).expect("validated voice");
         application.submit(voice, tracked, &sender)?;
         #[cfg(feature = "convolution")]
         {
             tracked.preset_load = Default::default();
-            self.pending_voice_impulses
-                .retain(|(id, _), _| *id != voice.0);
+            self.pending_voice_impulses.retain(|(id, _), _| *id != voice.0);
         }
         Ok(())
     }
 
     #[cfg(not(feature = "convolution"))]
-    pub fn preset_load_state(
-        &self,
-        voice: VoiceId,
-    ) -> Option<&acacia_audio_mixer_control::control::EffectLoadState> {
+    pub fn preset_load_state(&self, voice: VoiceId) -> Option<&acacia_audio_mixer_control::control::EffectLoadState> {
         self.tracked_voices
             .get(&voice)
             .map(|_| &acacia_audio_mixer_control::control::EffectLoadState::Ready)
@@ -122,8 +107,7 @@ impl AudioState {
 }
 pub(in crate::state) struct PresetApplication {
     pub(in crate::state) prepared: PreparedPreset,
-    pub(in crate::state) time_stretch:
-        Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
+    pub(in crate::state) time_stretch: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
 }
 
 impl PresetApplication {
@@ -145,9 +129,7 @@ impl PresetApplication {
         };
         if let Err(command) = sender.try_send(command) {
             let AudioCommand::SetVoicePreset {
-                effects,
-                time_stretch,
-                ..
+                effects, time_stretch, ..
             } = command
             else {
                 unreachable!("refused command preserves its payload")
@@ -159,9 +141,9 @@ impl PresetApplication {
         tracked.effect_order = order;
         tracked.effects = std::mem::take(&mut prepared.controls);
         tracked.time_stretch_prepared |= prepared_now;
-        tracked.modulators = prepared.modulators.map(|value| {
-            value.map(acacia_audio_voice::voice::modulation::control::ModulatorSlot::new)
-        });
+        tracked.modulators = prepared
+            .modulators
+            .map(|value| value.map(acacia_audio_voice::voice::modulation::control::ModulatorSlot::new));
         let automation = acacia_audio_voice::voice::routing::remap_send_values(
             &tracked.sends,
             &prepared.sends,

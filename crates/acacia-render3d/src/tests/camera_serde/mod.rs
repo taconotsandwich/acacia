@@ -15,18 +15,12 @@ fn renderer_asset() -> AssetId {
 
 #[test]
 fn camera_descriptor_ids_and_order_are_pinned() {
-    assert_eq!(
-        descriptor_id_report(&Camera3D::component_descriptor()),
-        DESCRIPTOR_PIN
-    );
+    assert_eq!(descriptor_id_report(&Camera3D::component_descriptor()), DESCRIPTOR_PIN);
 }
 
 #[test]
 fn camera_authored_default_is_pinned() {
-    assert_eq!(
-        value_report(&Camera3D::default_component_value()),
-        DEFAULT_VALUE_PIN
-    );
+    assert_eq!(value_report(&Camera3D::default_component_value()), DEFAULT_VALUE_PIN);
 }
 
 #[test]
@@ -57,14 +51,9 @@ fn camera_orthographic_framing_round_trips() {
         .unwrap()
         .expect("Camera3D is present");
     let table = value.as_table().unwrap();
+    assert_eq!(table.get("Aspect").and_then(acacia_binary::Value::as_float), Some(3.0));
     assert_eq!(
-        table.get("Aspect").and_then(acacia_binary::Value::as_float),
-        Some(3.0)
-    );
-    assert_eq!(
-        table
-            .get("OrthographicSize")
-            .and_then(acacia_binary::Value::as_float),
+        table.get("OrthographicSize").and_then(acacia_binary::Value::as_float),
         Some(4.0)
     );
     assert!(!table.contains_key("Fov"));
@@ -98,13 +87,9 @@ fn camera_rejects_invalid_priority() {
     let entity = world.spawn();
     let descriptor = registry.get_by_name("Camera3D").unwrap();
     let mut table = acacia_binary::Table::new();
-    table.insert(
-        "Priority".into(),
-        acacia_binary::Value::String("invalid".into()),
-    );
+    table.insert("Priority".into(), acacia_binary::Value::String("invalid".into()));
 
-    let result =
-        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
+    let result = (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
 
     assert!(result.is_err());
     assert!(world.get_component::<Camera3D>(entity).is_none());
@@ -145,13 +130,9 @@ fn camera_clear_mode_rejects_unknown_value() {
     let entity = world.spawn();
     let descriptor = registry.get_by_name("Camera3D").unwrap();
     let mut table = acacia_binary::Table::new();
-    table.insert(
-        "ClearMode".into(),
-        acacia_binary::Value::String("LegacyClear".into()),
-    );
+    table.insert("ClearMode".into(), acacia_binary::Value::String("LegacyClear".into()));
 
-    let result =
-        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
+    let result = (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
 
     assert!(result.is_err());
     assert!(world.get_component::<Camera3D>(entity).is_none());
@@ -172,8 +153,7 @@ fn camera_projection_type_rejects_unknown_value() {
         acacia_binary::Value::String("LegacyProjection".into()),
     );
 
-    let result =
-        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
+    let result = (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
 
     assert!(result.is_err());
     assert!(world.get_component::<Camera3D>(entity).is_none());
@@ -191,8 +171,7 @@ fn camera_output_metadata_round_trips() {
         entity,
         Camera3D {
             clear_mode: CameraClearMode::SolidColor,
-            environment_effects: acacia_render::EnvironmentEffects::SKY
-                | acacia_render::EnvironmentEffects::FOG,
+            environment_effects: acacia_render::EnvironmentEffects::SKY | acacia_render::EnvironmentEffects::FOG,
             clear_color: [0.2, 0.3, 0.4, 1.0],
             render_type: CameraRenderType::Overlay,
             viewport: CameraViewport {
@@ -234,10 +213,7 @@ fn camera_output_metadata_round_trips() {
         }
     );
     assert_eq!(camera.culling_mask, 0b101);
-    assert_eq!(
-        camera.target_texture, 0,
-        "runtime handles are not authored asset ids"
-    );
+    assert_eq!(camera.target_texture, 0, "runtime handles are not authored asset ids");
     assert_eq!(camera.renderer.asset(), Some(renderer_asset()));
 }
 
@@ -256,10 +232,7 @@ fn unnamed_renderer_reads_as_the_project_default() {
     let empty = acacia_binary::Value::Table(acacia_binary::Table::new());
     (descriptor.deserialize_fn)(&mut world, omitted, &empty).unwrap();
     let mut table = acacia_binary::Table::new();
-    table.insert(
-        "Renderer".into(),
-        acacia_binary::Value::String(String::new()),
-    );
+    table.insert("Renderer".into(), acacia_binary::Value::String(String::new()));
     let cleared = world.spawn();
     (descriptor.deserialize_fn)(&mut world, cleared, &acacia_binary::Value::Table(table)).unwrap();
 
@@ -276,10 +249,7 @@ fn environment_effects_author_independent_enabled_by_default_toggles() {
     let table = defaults.as_table().unwrap();
     for effect in ["Sky", "Fog", "Clouds", "Water"] {
         let key = format!("EnvironmentEffects{effect}");
-        assert!(
-            descriptor.fields.iter().any(|field| field.name == key),
-            "missing {key}"
-        );
+        assert!(descriptor.fields.iter().any(|field| field.name == key), "missing {key}");
         assert_eq!(table.get(&key), Some(&acacia_binary::Value::Boolean(true)));
     }
 }

@@ -16,11 +16,7 @@ pub fn normalize_snapshot(mut value: Value, project_dir: Option<&Path>) -> Value
     value
 }
 
-fn normalize_value(
-    value: &mut Value,
-    project_dir: Option<&str>,
-    ids: &mut BTreeMap<String, String>,
-) {
+fn normalize_value(value: &mut Value, project_dir: Option<&str>, ids: &mut BTreeMap<String, String>) {
     match value {
         Value::Array(items) => {
             for item in items {

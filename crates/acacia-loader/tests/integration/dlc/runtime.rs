@@ -54,10 +54,7 @@ fn dlc_reload_overridden_asset() {
     let has_reloaded_event = events
         .iter()
         .any(|e| matches!(e, AssetEvent::Reloaded { id } if *id == asset_id));
-    assert!(
-        has_reloaded_event,
-        "should have emitted a Reloaded event for the asset"
-    );
+    assert!(has_reloaded_event, "should have emitted a Reloaded event for the asset");
 }
 
 // ---------------------------------------------------------------------------
@@ -196,9 +193,7 @@ fn dlc_multiple_catalogs_layering() {
     composable.add(Box::new(dlc1_catalog));
     composable.add(Box::new(dlc2_catalog));
 
-    let resolved = composable
-        .resolve_id(shared_id)
-        .expect("shared asset should resolve");
+    let resolved = composable.resolve_id(shared_id).expect("shared asset should resolve");
     assert_eq!(
         resolved.compressed_size, 300,
         "DLC2 (last added) should win over DLC1 and base"
@@ -227,11 +222,7 @@ fn dlc_multiple_catalogs_layering() {
     assert!(all_ids.contains(&shared_id));
     assert!(all_ids.contains(&dlc1_only_id));
     assert!(all_ids.contains(&dlc2_only_id));
-    assert_eq!(
-        all.len(),
-        3,
-        "all_entries should deduplicate the shared asset"
-    );
+    assert_eq!(all.len(), 3, "all_entries should deduplicate the shared asset");
 
     let shared_in_all = all.iter().find(|e| e.asset_id == shared_id).unwrap();
     assert_eq!(

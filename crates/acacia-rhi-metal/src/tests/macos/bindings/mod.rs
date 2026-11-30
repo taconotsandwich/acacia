@@ -1,7 +1,6 @@
 use acacia_rhi::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, BufferBinding, BufferBindingType, BufferDescriptor, BufferUsages,
-    MemoryIntent, ShaderEntryPointId, ShaderStages,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
+    BufferBinding, BufferBindingType, BufferDescriptor, BufferUsages, MemoryIntent, ShaderEntryPointId, ShaderStages,
 };
 use objc2_metal::{MTLCopyAllDevices, MTLDevice};
 
@@ -14,14 +13,9 @@ use super::*;
 
 fn open_device() -> MetalDevice {
     let devices = MTLCopyAllDevices();
-    let native = devices
-        .iter()
-        .next()
-        .expect("this host exposes a Metal device");
+    let native = devices.iter().next().expect("this host exposes a Metal device");
     let info = adapter_info(0, &native);
-    let queue = native
-        .newCommandQueue()
-        .expect("Metal allocated a command queue");
+    let queue = native.newCommandQueue().expect("Metal allocated a command queue");
     MetalDevice::new(native, queue, info)
 }
 
@@ -94,14 +88,8 @@ fn sizes_fill_the_members_of_arrays_the_entry_point_does_not_bind() {
                 sampler: None,
             }],
             sized_bindings: vec![
-                MetalSizedBinding {
-                    group: 0,
-                    binding: 0,
-                },
-                MetalSizedBinding {
-                    group: 0,
-                    binding: 1,
-                },
+                MetalSizedBinding { group: 0, binding: 0 },
+                MetalSizedBinding { group: 0, binding: 1 },
             ],
             buffer_binding_requirements: Vec::new(),
             function_constant_ids: Vec::new(),

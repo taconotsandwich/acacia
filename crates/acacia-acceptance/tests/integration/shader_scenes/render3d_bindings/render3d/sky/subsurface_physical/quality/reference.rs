@@ -18,8 +18,8 @@ fn independent_annular_reference_retains_physical_mass_and_moment() {
         let x = r / scale;
         scale.powi(3) * (2.0 - (-x).exp() * (x * x + 2.0 * x + 2.0))
     };
-    let analytic = (integral(distance) + integral(3.0 * distance))
-        / (4.0 * distance * f64::from(DIFFUSION_PROFILE_ENERGY));
+    let analytic =
+        (integral(distance) + integral(3.0 * distance)) / (4.0 * distance * f64::from(DIFFUSION_PROFILE_ENERGY));
     let sampled: f64 = kernel
         .taps
         .iter()
@@ -88,10 +88,7 @@ fn independent_annular_reference_retains_physical_mass_and_moment() {
             );
         }
         let [coarse, fine] = DIVISIONS.map(|divisions| {
-            let index = [256, 512, 1024, 2048]
-                .iter()
-                .position(|&n| n == divisions)
-                .unwrap();
+            let index = [256, 512, 1024, 2048].iter().position(|&n| n == divisions).unwrap();
             moments[index]
         });
         let relative = (fine - coarse).abs() / fine;

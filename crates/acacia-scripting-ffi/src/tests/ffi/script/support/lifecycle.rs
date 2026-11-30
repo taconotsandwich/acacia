@@ -118,10 +118,7 @@ pub(crate) fn mock_awake_reads_native_defaults(gc_handle: u64, entity_bits: u64)
     mock_awake(gc_handle, entity_bits);
 }
 
-pub(crate) unsafe extern "C" fn mock_lifecycle_dispatch_packet(
-    packet_ptr: *mut u8,
-    packet_len: u32,
-) -> u32 {
+pub(crate) unsafe extern "C" fn mock_lifecycle_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     if packet_ptr.is_null() || packet_len < PACKET_HEADER_BYTES as u32 {
         return u32::from(PacketStatus::InvalidPacket);
     }
@@ -139,11 +136,9 @@ pub(crate) unsafe extern "C" fn mock_lifecycle_dispatch_packet(
         Ok(view) => match view.header().opcode {
             Opcode::DispatchControl => dispatch_lifecycle_controls(&view),
             Opcode::DispatchPhase => validate_lifecycle_phase(&view),
-            _ => Err(
-                acacia_scripting_core::script_packet::WireError::InvalidSemantics(
-                    "lifecycle test dispatcher received a non-dispatch opcode",
-                ),
-            ),
+            _ => Err(acacia_scripting_core::script_packet::WireError::InvalidSemantics(
+                "lifecycle test dispatcher received a non-dispatch opcode",
+            )),
         }
         .map_or(PacketStatus::InvalidPacket, |()| PacketStatus::Ok),
         Err(_) => PacketStatus::InvalidPacket,
@@ -172,13 +167,9 @@ pub(crate) unsafe extern "C" fn mock_lifecycle_dispatch_packet(
 pub(crate) fn validate_lifecycle_phase(view: &PacketView<'_>) -> WireResult<()> {
     view.validate_top_level::<DispatchPhaseRecord>()?;
     let header = view.header();
-    let phase =
-        view.records::<DispatchPhaseRecord>(header.records_offset, 1, "lifecycle test phase")?[0];
-    let entries = view.records::<DispatchPhaseEntry>(
-        phase.entries_offset,
-        phase.entry_count,
-        "lifecycle test phase entries",
-    )?;
+    let phase = view.records::<DispatchPhaseRecord>(header.records_offset, 1, "lifecycle test phase")?[0];
+    let entries =
+        view.records::<DispatchPhaseEntry>(phase.entries_offset, phase.entry_count, "lifecycle test phase entries")?;
     phase.validate_entries(&entries)?;
     if let Some(hook) = PHASE_HOOK.with(Cell::get) {
         for entry in entries {
@@ -193,11 +184,8 @@ pub(crate) fn validate_lifecycle_phase(view: &PacketView<'_>) -> WireResult<()> 
 pub(crate) fn dispatch_lifecycle_controls(view: &PacketView<'_>) -> WireResult<()> {
     view.validate_top_level::<DispatchControlRecord>()?;
     let header = view.header();
-    let controls = view.records::<DispatchControlRecord>(
-        header.records_offset,
-        header.record_count,
-        "lifecycle test controls",
-    )?;
+    let controls =
+        view.records::<DispatchControlRecord>(header.records_offset, header.record_count, "lifecycle test controls")?;
     for control in controls {
         if control.control == ScriptDispatchControl::BindAttachment {
             let entries = view.records::<DispatchAttachmentEntry>(
@@ -215,8 +203,7 @@ pub(crate) fn dispatch_lifecycle_controls(view: &PacketView<'_>) -> WireResult<(
             ScriptDispatchControl::Disable => DISABLE_HOOK.with(Cell::get),
             ScriptDispatchControl::Destroy => DESTROY_HOOK.with(Cell::get),
             ScriptDispatchControl::EntityDestroyed => {
-                DESTROYED_ENTITIES
-                    .with(|entities| entities.borrow_mut().push(control.context_entity_bits));
+                DESTROYED_ENTITIES.with(|entities| entities.borrow_mut().push(control.context_entity_bits));
                 None
             }
             ScriptDispatchControl::BeginFrame

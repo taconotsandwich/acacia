@@ -1,7 +1,5 @@
 use acacia_ecs::World;
-use acacia_script_fields::field_map::{
-    FieldBlobEntry, FieldMapResource, seal_script_layout_fingerprint,
-};
+use acacia_script_fields::field_map::{FieldBlobEntry, FieldMapResource, seal_script_layout_fingerprint};
 use acacia_scripting_core::script_packet::wire::OwnerKey;
 use acacia_scripting_core::{
     ScriptMutationJournal, ScriptStorageMutation, begin_script_storage_mutation_publication,
@@ -55,9 +53,7 @@ fn only_a_fixed_commit_advances_the_fixed_revision() {
     let identity = owner(1, 2);
     store.observe(identity, &[(3, 10)]).unwrap();
 
-    let dynamic_only = store
-        .commit_patch(identity, false, &[(3, 11, true)], true)
-        .unwrap();
+    let dynamic_only = store.commit_patch(identity, false, &[(3, 11, true)], true).unwrap();
     assert_eq!(dynamic_only.owner_revision, 2);
     assert_eq!(dynamic_only.fixed_revision, 1);
 
@@ -109,11 +105,7 @@ fn exhaustion_leaves_observation_and_commit_state_unchanged() {
     assert!(store.observe(identity, &[(3, 11)]).is_err());
     assert_eq!(store.owners.get(&identity), Some(&initial));
 
-    assert!(
-        store
-            .commit_patch(identity, true, &[(3, 11, true)], true)
-            .is_err()
-    );
+    assert!(store.commit_patch(identity, true, &[(3, 11, true)], true).is_err());
     assert_eq!(store.owners.get(&identity), Some(&initial));
 }
 
@@ -146,10 +138,7 @@ fn storage_mutation_observer_evicts_only_removed_script_owners() {
     assert!(!store.owners.contains_key(&removed));
     assert!(store.owners.contains_key(&current));
     assert_eq!(
-        world
-            .resource::<ScriptMutationJournal>()
-            .read()
-            .owner_resyncs,
+        world.resource::<ScriptMutationJournal>().read().owner_resyncs,
         vec![updated_key, removed_key]
     );
 }
@@ -186,13 +175,8 @@ fn attachment_revisions_are_isolated_and_stale_removal_preserves_current_owner()
     let mut world = World::new();
     world.insert_resource(store);
     world.insert_resource(fields);
-    super::super::script_owner_removed(
-        &mut world,
-        stale.entity_bits,
-        stale.type_id,
-        stale.attachment_identity,
-    )
-    .unwrap();
+    super::super::script_owner_removed(&mut world, stale.entity_bits, stale.type_id, stale.attachment_identity)
+        .unwrap();
 
     let store = world.resource::<ScriptPacketRevisionStore>();
     assert!(!store.owners.contains_key(&stale));
@@ -216,25 +200,10 @@ fn entity_removals_join_an_active_storage_publication() {
         .unwrap();
     let revision = publication.revision();
 
-    assert_eq!(
-        super::super::script_entity_removed(&mut world, 1).unwrap(),
-        revision
-    );
-    assert_eq!(
-        super::super::script_entity_removed(&mut world, 2).unwrap(),
-        revision
-    );
-    assert!(
-        world
-            .resource::<ScriptPacketRevisionStore>()
-            .owners
-            .is_empty()
-    );
-    assert!(
-        world
-            .resource::<ScriptMutationJournal>()
-            .full_resync_required()
-    );
+    assert_eq!(super::super::script_entity_removed(&mut world, 1).unwrap(), revision);
+    assert_eq!(super::super::script_entity_removed(&mut world, 2).unwrap(), revision);
+    assert!(world.resource::<ScriptPacketRevisionStore>().owners.is_empty());
+    assert!(world.resource::<ScriptMutationJournal>().full_resync_required());
 
     publication.finish(&mut world, &[]);
 }
@@ -250,9 +219,6 @@ fn packet_mutations_advance_an_active_storage_publication() {
     let advanced = super::super::advance_packet_mutation_epoch(&mut world).unwrap();
     assert_ne!(advanced, initial);
     assert_eq!(publication.revision(), advanced);
-    assert_eq!(
-        super::super::advance_storage_epoch(&mut world).unwrap(),
-        advanced
-    );
+    assert_eq!(super::super::advance_storage_epoch(&mut world).unwrap(), advanced);
     publication.finish(&mut world, &[]);
 }

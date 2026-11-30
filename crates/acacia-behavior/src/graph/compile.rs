@@ -3,8 +3,8 @@ use crate::{BtNodeKind, LeafKind};
 use super::binary::{self, RawBtNode, RawFsmRegion, RawGraph, RawRegionBody};
 use super::source::RegionSource;
 use super::{
-    BehaviorGraph, BtNode, FsmRegion, FsmState, FsmTransition, GraphSource, LeafId,
-    LeafRequirement, Region, RegionBody, RegionId, StateId,
+    BehaviorGraph, BtNode, FsmRegion, FsmState, FsmTransition, GraphSource, LeafId, LeafRequirement, Region,
+    RegionBody, RegionId, StateId,
 };
 
 const MAX_REFERENCE_DEPTH: usize = 1024;
@@ -51,18 +51,10 @@ fn compile(raw: RawGraph) -> Result<BehaviorGraph, GraphError> {
     let mut regions = Vec::with_capacity(raw.regions.len());
     for raw_region in &raw.regions {
         let body = match &raw_region.body {
-            RawRegionBody::Fsm(fsm) => RegionBody::Fsm(compile_fsm(
-                &raw,
-                &raw_region.name,
-                fsm,
-                &mut required_leaves,
-            )?),
-            RawRegionBody::BehaviorTree(root) => RegionBody::BehaviorTree(compile_bt(
-                &raw,
-                &raw_region.name,
-                root,
-                &mut required_leaves,
-            )?),
+            RawRegionBody::Fsm(fsm) => RegionBody::Fsm(compile_fsm(&raw, &raw_region.name, fsm, &mut required_leaves)?),
+            RawRegionBody::BehaviorTree(root) => {
+                RegionBody::BehaviorTree(compile_bt(&raw, &raw_region.name, root, &mut required_leaves)?)
+            }
         };
         regions.push(Region {
             name: raw_region.name.clone(),
@@ -130,10 +122,7 @@ fn validate_region_names(raw: &RawGraph) -> Result<(), GraphError> {
             .iter()
             .any(|candidate| candidate.name == region.name)
         {
-            return Err(invalid(format!(
-                "region '{}' is declared more than once",
-                region.name
-            )));
+            return Err(invalid(format!("region '{}' is declared more than once", region.name)));
         }
     }
     Ok(())
@@ -150,10 +139,7 @@ fn compile_fsm(
     }
     for (index, state) in raw.states.iter().enumerate() {
         require_name(&state.name, "state")?;
-        if raw.states[..index]
-            .iter()
-            .any(|candidate| candidate.name == state.name)
-        {
+        if raw.states[..index].iter().any(|candidate| candidate.name == state.name) {
             return Err(invalid(format!(
                 "state '{}' is declared more than once in region '{region_name}'",
                 state.name
@@ -218,13 +204,9 @@ fn compile_fsm(
                 transition.to
             ))
         })?;
-        let condition =
-            compile_optional_leaf(transition.condition.as_deref(), LeafKind::Condition, leaves)?;
-        let guard =
-            compile_optional_leaf(transition.guard.as_deref(), LeafKind::Condition, leaves)?;
-        if transition.on_status.is_some()
-            && (condition.is_some() || guard.is_some() || transition.delay != 0.0)
-        {
+        let condition = compile_optional_leaf(transition.condition.as_deref(), LeafKind::Condition, leaves)?;
+        let guard = compile_optional_leaf(transition.guard.as_deref(), LeafKind::Condition, leaves)?;
+        if transition.on_status.is_some() && (condition.is_some() || guard.is_some() || transition.delay != 0.0) {
             return Err(invalid(format!(
                 "transition '{}' -> '{}' in region '{region_name}' mixes body-status and condition/delay fields",
                 transition.from, transition.to
@@ -248,10 +230,7 @@ fn compile_fsm(
     })
 }
 
-fn compile_actions(
-    names: &[String],
-    leaves: &mut Vec<LeafRequirement>,
-) -> Result<Vec<LeafId>, GraphError> {
+fn compile_actions(names: &[String], leaves: &mut Vec<LeafRequirement>) -> Result<Vec<LeafId>, GraphError> {
     names
         .iter()
         .map(|name| compile_leaf(name, LeafKind::Action, None, leaves))
@@ -357,12 +336,10 @@ fn validate_bt_shape(region_name: &str, node: &RawBtNode) -> Result<(), GraphErr
 }
 
 fn required_leaf_name<'a>(node: &'a RawBtNode, region: &str) -> Result<&'a str, GraphError> {
-    let name = node.leaf_name.as_deref().ok_or_else(|| {
-        invalid(format!(
-            "BT region '{region}' {:?} has no target",
-            node.kind
-        ))
-    })?;
+    let name = node
+        .leaf_name
+        .as_deref()
+        .ok_or_else(|| invalid(format!("BT region '{region}' {:?} has no target", node.kind)))?;
     require_name(name, "behavior-tree target")?;
     Ok(name)
 }
@@ -377,12 +354,7 @@ fn require_no_leaf(region: &str, node: &RawBtNode) -> Result<(), GraphError> {
     Ok(())
 }
 
-fn require_children(
-    region: &str,
-    kind: BtNodeKind,
-    actual: usize,
-    expected: usize,
-) -> Result<(), GraphError> {
+fn require_children(region: &str, kind: BtNodeKind, actual: usize, expected: usize) -> Result<(), GraphError> {
     if actual != expected {
         return Err(invalid(format!(
             "BT region '{region}' {kind:?} requires {expected} child node(s)"
@@ -391,12 +363,7 @@ fn require_children(
     Ok(())
 }
 
-fn require_min_children(
-    region: &str,
-    kind: BtNodeKind,
-    actual: usize,
-    minimum: usize,
-) -> Result<(), GraphError> {
+fn require_min_children(region: &str, kind: BtNodeKind, actual: usize, minimum: usize) -> Result<(), GraphError> {
     if actual < minimum {
         return Err(invalid(format!(
             "BT region '{region}' {kind:?} requires at least {minimum} child node(s)"
@@ -410,8 +377,7 @@ fn compile_optional_leaf(
     kind: LeafKind,
     leaves: &mut Vec<LeafRequirement>,
 ) -> Result<Option<LeafId>, GraphError> {
-    name.map(|name| compile_leaf(name, kind, None, leaves))
-        .transpose()
+    name.map(|name| compile_leaf(name, kind, None, leaves)).transpose()
 }
 
 fn compile_leaf(
@@ -460,12 +426,7 @@ fn validate_reference_cycles(graph: &BehaviorGraph) -> Result<(), GraphError> {
     Ok(())
 }
 
-fn visit_region(
-    graph: &BehaviorGraph,
-    id: RegionId,
-    marks: &mut [u8],
-    depth: usize,
-) -> Result<(), GraphError> {
+fn visit_region(graph: &BehaviorGraph, id: RegionId, marks: &mut [u8], depth: usize) -> Result<(), GraphError> {
     if depth >= MAX_REFERENCE_DEPTH {
         return Err(GraphError::LimitExceeded("region reference depth"));
     }

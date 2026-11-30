@@ -39,11 +39,7 @@ pub(super) fn packed_probes(
 ) -> Vec<ProbeAsset> {
     let source_path = "project://assets/reflection-room.acacianode";
     let nodes: Vec<_> = (0..data.len())
-        .map(|index| {
-            format!("c2202ef2-685e-4a2f-9bc1-{index:012x}")
-                .parse()
-                .unwrap()
-        })
+        .map(|index| format!("c2202ef2-685e-4a2f-9bc1-{index:012x}").parse().unwrap())
         .collect();
     let keys: Vec<_> = nodes
         .iter()
@@ -58,8 +54,7 @@ pub(super) fn packed_probes(
         .map(ReflectionProbeData::encode)
         .collect::<Result<_, _>>()
         .unwrap();
-    let (scene_id, handles) =
-        packed_assets::<ReflectionProbeData>(scene, source_path, &keys, &payloads, 17);
+    let (scene_id, handles) = packed_assets::<ReflectionProbeData>(scene, source_path, &keys, &payloads, 17);
     for (handle, data) in handles.iter().zip(&data) {
         assert_eq!(
             handle.get().as_deref(),
@@ -101,11 +96,7 @@ pub(super) fn install_packed_assets<T: Asset>(
     assert_eq!(keys.len(), payloads.len());
     let scene_id = AssetId::new();
     let ids: Vec<_> = payloads.iter().map(|_| AssetId::new()).collect();
-    let inputs: Vec<_> = ids
-        .iter()
-        .copied()
-        .zip(payloads.iter().map(Vec::as_slice))
-        .collect();
+    let inputs: Vec<_> = ids.iter().copied().zip(payloads.iter().map(Vec::as_slice)).collect();
     let encoded = encode_asset_group_v1(AssetGroupCompressionV1::None, &inputs).unwrap();
     let group = GroupDescriptor {
         id: GroupId(group_id),
@@ -142,10 +133,8 @@ pub(super) fn install_packed_assets<T: Asset>(
         keys: vec![source_path.into()],
         labels: Vec::new(),
     });
-    let catalog = BinaryCatalog::from_bytes(
-        &generate_catalog(&entries, core::slice::from_ref(&group)).unwrap(),
-    )
-    .unwrap();
+    let catalog =
+        BinaryCatalog::from_bytes(&generate_catalog(&entries, core::slice::from_ref(&group)).unwrap()).unwrap();
     let mut provider = PackedMemoryProvider::new();
     provider.insert_group(&group.file, encoded.into_bytes());
     let server = scene.world_mut().resource_mut::<AssetServer>();
@@ -163,10 +152,7 @@ pub(super) fn packed_assets<T: Asset>(
 ) -> (AssetId, Vec<Handle<T>>) {
     let scene_id = install_packed_assets::<T>(scene, source_path, keys, payloads, group_id);
     let server = scene.world_mut().resource_mut::<AssetServer>();
-    let handles: Vec<_> = keys
-        .iter()
-        .map(|key| server.load_key::<T>(key).unwrap())
-        .collect();
+    let handles: Vec<_> = keys.iter().map(|key| server.load_key::<T>(key).unwrap()).collect();
     let deadline = Instant::now() + Duration::from_secs(5);
     while handles.iter().any(|handle| handle.get().is_none()) && Instant::now() < deadline {
         server.process_dependencies();

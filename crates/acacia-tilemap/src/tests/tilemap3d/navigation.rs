@@ -14,8 +14,8 @@ use acacia_navigation3d::bake::{BakeError3D, NavMeshBakeSettings3D, NavMeshBuild
 use glam::{Affine3A, IVec3, Quat, Vec3};
 
 use crate::tilemap3d::{
-    CellOrientation, TileBox3D, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource,
-    TilePart3D, Tilemap3D, TilemapPlugin3D, Tileset3D, add_tilemap3d_navigation_surfaces,
+    CellOrientation, TileBox3D, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tilemap3D,
+    TilemapPlugin3D, Tileset3D, add_tilemap3d_navigation_surfaces,
 };
 
 const UNIT_BOX: TileCollision3D = TileCollision3D::Box(Some(TileBox3D {
@@ -26,8 +26,7 @@ const UNIT_BOX: TileCollision3D = TileCollision3D::Box(Some(TileBox3D {
 fn app() -> App {
     let mut app = App::new();
     app.add_plugin(TilemapPlugin3D);
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     app
 }
 
@@ -46,12 +45,7 @@ fn tile(id: u32, collision: TileCollision3D, navigation: TileNavigationSource) -
 }
 
 /// A tilemap of `tiles` at `position` with each `(cell, tile id)` painted.
-fn spawn_tilemap(
-    world: &mut World,
-    position: Vec3,
-    tiles: Vec<TileDef3D>,
-    cells: &[(IVec3, u32)],
-) -> Entity {
+fn spawn_tilemap(world: &mut World, position: Vec3, tiles: Vec<TileDef3D>, cells: &[(IVec3, u32)]) -> Entity {
     let tileset = Handle::new(AssetId::new());
     tileset.set_loading();
     tileset.set_loaded(Tileset3D::new(tiles).unwrap());
@@ -105,9 +99,7 @@ fn settings() -> NavMeshBakeSettings3D {
 }
 
 fn bake(world: &World) -> NavMeshQuery3D {
-    let navmesh = surfaces(world)
-        .bake(&agent(), &settings())
-        .expect("the tilemap bakes");
+    let navmesh = surfaces(world).bake(&agent(), &settings()).expect("the tilemap bakes");
     NavMeshQuery3D::new(Arc::new(navmesh))
 }
 
@@ -133,8 +125,7 @@ fn painted_floor_bakes_a_walkable_navmesh_with_a_hole_at_an_erased_cell() {
         .unwrap();
 
     let query = bake(world);
-    let walkable = ground(&query, origin + Vec3::new(2.5, 1.0, 2.5))
-        .expect("the floor top is walkable in world space");
+    let walkable = ground(&query, origin + Vec3::new(2.5, 1.0, 2.5)).expect("the floor top is walkable in world space");
     assert!((walkable.y - (origin.y + 1.0)).abs() < 0.25, "{walkable}");
     assert!(
         ground(&query, origin + Vec3::new(0.5, 1.0, 0.5)).is_none(),
@@ -189,12 +180,7 @@ fn mesh_tiles_bake_their_render_meshes_into_their_area() {
         transform: Affine3A::IDENTITY,
     });
     floor_tile.navigation_area = Some(3);
-    spawn_tilemap(
-        world,
-        Vec3::ZERO,
-        vec![floor_tile],
-        &floor(-2..=2, -2..=2, 0),
-    );
+    spawn_tilemap(world, Vec3::ZERO, vec![floor_tile], &floor(-2..=2, -2..=2, 0));
 
     let query = bake(world);
     let walkable = ground(&query, Vec3::new(0.5, 1.0, 0.5)).expect("the cube tops are walkable");

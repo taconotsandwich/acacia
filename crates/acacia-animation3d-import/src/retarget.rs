@@ -28,10 +28,7 @@ impl TypedDataImporter for RetargetMapImporter {
         format!("type:{RETARGET_MAP_TYPE_NAME}:{RETARGET_MAP_ACTION}")
     }
 
-    fn references(
-        &self,
-        source: AcaciaDataSource<'_>,
-    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
+    fn references(&self, source: AcaciaDataSource<'_>) -> Result<Vec<FieldReference>, AssetRegistryError> {
         let map = read_source(source)?.map;
         let mut references = vec![FieldReference::new(
             "map.source_skeleton",
@@ -54,21 +51,15 @@ impl TypedDataImporter for RetargetMapImporter {
         let descriptor = read_source(source)?.map;
         let read_skeleton = |asset| -> Result<acacia_animation3d::Skeleton, AssetRegistryError> {
             let bytes = ctx.read_asset_dependency(asset)?;
-            acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| {
-                AssetRegistryError::Import(format!(
-                    "{} skeleton {asset}: {error}",
-                    ctx.source_path()
-                ))
-            })
+            acacia_animation3d::asset_codec::decode(&bytes)
+                .map_err(|error| AssetRegistryError::Import(format!("{} skeleton {asset}: {error}", ctx.source_path())))
         };
         let map = descriptor
             .compile(
                 &read_skeleton(descriptor.source_skeleton)?,
                 &read_skeleton(descriptor.target_skeleton)?,
             )
-            .map_err(|error| {
-                AssetRegistryError::Import(format!("{}: {error}", ctx.source_path()))
-            })?;
+            .map_err(|error| AssetRegistryError::Import(format!("{}: {error}", ctx.source_path())))?;
         let bytes = acacia_animation3d::asset_codec::encode(&map)
             .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
         let dependencies = ctx

@@ -11,8 +11,7 @@ use super::descriptor::{
     timeline_track_types,
 };
 use super::fields::{
-    TimelineChoices, TimelineSceneNodes, clip_field_views, clip_key_views, marker_views,
-    slot_views, track_field_views,
+    TimelineChoices, TimelineSceneNodes, clip_field_views, clip_key_views, marker_views, slot_views, track_field_views,
 };
 use super::schema::track_schema;
 use super::{timeline_number, timeline_number_f64};
@@ -76,11 +75,7 @@ fn parse_tracks_with(
             .unwrap_or_default()
             .to_string();
         // A track that omits its id still needs a stable lane key for its clips.
-        let lane_id = if id.is_empty() {
-            format!("track-{index}")
-        } else {
-            id
-        };
+        let lane_id = if id.is_empty() { format!("track-{index}") } else { id };
         let locked = track
             .get("locked")
             .and_then(acacia_binary::Value::as_bool)
@@ -113,9 +108,7 @@ fn parse_tracks_with(
                     keys,
                     discrete,
                     curve: schema.curve,
-                    speed: clip
-                        .get("speed")
-                        .map_or(1.0, |speed| timeline_number_f64(Some(speed))),
+                    speed: clip.get("speed").map_or(1.0, |speed| timeline_number_f64(Some(speed))),
                     id: clip_id.to_string(),
                     track_id: lane_id.clone(),
                     start: timeline_number_f64(clip.get("start")),
@@ -148,10 +141,7 @@ fn parse_tracks_with(
                 .get("binding")
                 .and_then(acacia_binary::Value::as_str)
                 .filter(|binding| !binding.trim().is_empty())
-                .map_or_else(
-                    || "Unbound".to_string(),
-                    |binding| format!("Bound: {binding}"),
-                ),
+                .map_or_else(|| "Unbound".to_string(), |binding| format!("Bound: {binding}")),
             muted: track
                 .get("muted")
                 .and_then(acacia_binary::Value::as_bool)
@@ -169,10 +159,7 @@ fn parse_tracks_with(
 /// level of the data envelope, beside the `type = "TimelineAsset"` header.
 /// Returns no rows for any non-timeline asset so the generic Asset/Data sections
 /// own those.
-pub(in crate::project) fn timeline_inspector_fields(
-    project_dir: &Path,
-    registry_path: &str,
-) -> Vec<InspectorField> {
+pub(in crate::project) fn timeline_inspector_fields(project_dir: &Path, registry_path: &str) -> Vec<InspectorField> {
     let Some((type_header, table)) = read_data_document(project_dir, registry_path) else {
         return Vec::new();
     };

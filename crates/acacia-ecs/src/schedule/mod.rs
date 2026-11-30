@@ -162,11 +162,7 @@ impl Schedule {
     }
 
     /// Add a system to the given phase (default set).
-    pub fn add_system<Params>(
-        &mut self,
-        phase: Phase,
-        system: impl IntoSystem<Params, System: 'static>,
-    ) -> &mut Self {
+    pub fn add_system<Params>(&mut self, phase: Phase, system: impl IntoSystem<Params, System: 'static>) -> &mut Self {
         let executor = self.phases.entry(phase).or_default();
         executor.add_system(Box::new(system.into_system()));
         self.initialized = false;
@@ -262,11 +258,7 @@ impl Schedule {
     /// Add an exclusive system to the given phase. Exclusive systems receive
     /// `&mut World` directly and default to the phase tail. Commands from all
     /// ordered predecessors are applied before the callback runs.
-    pub fn add_exclusive_system(
-        &mut self,
-        phase: Phase,
-        system: impl FnMut(&mut World) + Send + 'static,
-    ) -> &mut Self {
+    pub fn add_exclusive_system(&mut self, phase: Phase, system: impl FnMut(&mut World) + Send + 'static) -> &mut Self {
         let executor = self.phases.entry(phase).or_default();
         executor.add_exclusive_system(system);
         self.initialized = false;
@@ -336,10 +328,7 @@ impl Schedule {
     }
 
     /// Configure ordering between typed sets within a phase.
-    pub fn configure_set_order_typed<Before: SystemSet, After: SystemSet>(
-        &mut self,
-        phase: Phase,
-    ) -> &mut Self {
+    pub fn configure_set_order_typed<Before: SystemSet, After: SystemSet>(&mut self, phase: Phase) -> &mut Self {
         let executor = self.phases.entry(phase).or_default();
         executor.configure_set_order_typed::<Before, After>();
         self.initialized = false;

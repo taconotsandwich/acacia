@@ -24,12 +24,7 @@ fn entered(world: &NodeFile) -> RuntimePlayBackend {
 }
 
 fn live_world(backend: &mut RuntimePlayBackend) -> &mut acacia_ecs::World {
-    &mut backend
-        .session
-        .as_mut()
-        .expect("an active session")
-        .app
-        .world
+    &mut backend.session.as_mut().expect("an active session").app.world
 }
 
 #[test]
@@ -60,12 +55,7 @@ fn a_node_the_game_spawns_travels_and_leaves_when_it_is_destroyed() {
     assert!(!spawned.reset, "a spawn is a change, not a new world");
     assert_eq!(ids(&spawned), [id], "only the spawned node travels");
     assert!(
-        backend
-            .snapshot()
-            .unwrap()
-            .nodes
-            .iter()
-            .any(|node| node.id == id),
+        backend.snapshot().unwrap().nodes.iter().any(|node| node.id == id),
         "the whole snapshot holds the spawned node too"
     );
 
@@ -81,10 +71,7 @@ fn a_node_the_game_spawns_travels_and_leaves_when_it_is_destroyed() {
 fn a_diff_needs_a_session() {
     let mut backend = RuntimePlayBackend::new(&[]);
 
-    assert!(matches!(
-        backend.snapshot_since(since(0)),
-        Err(PlayError::NotActive)
-    ));
+    assert!(matches!(backend.snapshot_since(since(0)), Err(PlayError::NotActive)));
 }
 
 #[test]

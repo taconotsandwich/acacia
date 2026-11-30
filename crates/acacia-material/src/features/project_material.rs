@@ -40,12 +40,7 @@ pub(super) fn draw_authored_command(
         pass.set_pipeline(&pipeline);
         if let (Some(indirect), Some(offset)) = (indirect, command.indirect_args_offset) {
             let mut dispatcher = RenderPassDispatcher::new(pass, indirect);
-            dispatch_indirect_draws(
-                &mut dispatcher,
-                resources.gpu.supports_multi_draw_indirect(),
-                offset,
-                1,
-            );
+            dispatch_indirect_draws(&mut dispatcher, resources.gpu.supports_multi_draw_indirect(), offset, 1);
         } else {
             pass.draw_indexed(0..command.gpu_mesh.index_count, 0, 0..1);
         }

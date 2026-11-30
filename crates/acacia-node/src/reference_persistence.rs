@@ -2,12 +2,11 @@ use alloc::collections::BTreeMap;
 
 use acacia_api_desc::{DescriptorId, DescriptorKey, FieldDescriptor, FieldType, ReferenceContract};
 use acacia_script_fields::field_map::{
-    DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry,
-    FieldMapResource, ReferenceFieldRole, SerializedTypeOwnerKind,
+    DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldMapResource,
+    ReferenceFieldRole, SerializedTypeOwnerKind,
 };
 use acacia_script_fields::{
-    ReferenceMark, ReferenceRoleContract, ReferenceRoot, ScriptReferenceTable,
-    encode_owner_payload_from_value,
+    ReferenceMark, ReferenceRoleContract, ReferenceRoot, ScriptReferenceTable, encode_owner_payload_from_value,
 };
 
 use crate::file::{NodeData, decode_component_fields, try_decode_component_payload};
@@ -19,13 +18,7 @@ pub(crate) fn sweep_unreachable_node_references(
     registry: &NodeComponentRegistry,
     mut table: ScriptReferenceTable,
 ) -> Result<ScriptReferenceTable, String> {
-    let mark = mark_reachable_node_references(
-        &node.components,
-        &node.scripts,
-        field_map,
-        registry,
-        &table,
-    )?;
+    let mark = mark_reachable_node_references(&node.components, &node.scripts, field_map, registry, &table)?;
     table.sweep(mark).map_err(|error| error.to_string())?;
     Ok(table)
 }
@@ -141,12 +134,10 @@ fn decode_component_owner(
         return decode_component_fields(&descriptor.component_descriptor, &payload.fields)
             .map_err(|message| format!("component owner {:?}: {message}", descriptor.name));
     }
-    value.as_table().cloned().ok_or_else(|| {
-        format!(
-            "component owner {:?} payload is not a table",
-            descriptor.name
-        )
-    })
+    value
+        .as_table()
+        .cloned()
+        .ok_or_else(|| format!("component owner {:?} payload is not a table", descriptor.name))
 }
 
 fn component_owner_layout<'a>(
@@ -178,10 +169,7 @@ fn layout_contains_references(layout: &FieldBlobEntry) -> bool {
         .fields
         .iter()
         .any(|field| field.type_tag == FIELD_TAG_REFERENCE_RID)
-        || layout
-            .dynamic_fields
-            .iter()
-            .any(|field| field.contains_reference_rid())
+        || layout.dynamic_fields.iter().any(|field| field.contains_reference_rid())
 }
 
 fn validate_component_layout(
@@ -190,11 +178,7 @@ fn validate_component_layout(
     table: &ScriptReferenceTable,
 ) -> Result<(), String> {
     let mut api_contracts = BTreeMap::new();
-    collect_descriptor_reference_contracts(
-        &descriptor.component_descriptor.fields,
-        "",
-        &mut api_contracts,
-    )?;
+    collect_descriptor_reference_contracts(&descriptor.component_descriptor.fields, "", &mut api_contracts)?;
     let roles = table
         .schema()
         .owner_reference_role_contracts(SerializedTypeOwnerKind::Script, layout.type_id)
@@ -225,17 +209,12 @@ fn declaration_role_path(
 ) -> Result<String, String> {
     match role {
         ReferenceFieldRole::Fixed => Ok(field_name.to_string()),
-        ReferenceFieldRole::Dynamic {
-            role,
-            aggregate_path,
-        } => {
+        ReferenceFieldRole::Dynamic { role, aggregate_path } => {
             let field = layout
                 .dynamic_fields
                 .iter()
                 .find(|field| field.name == field_name)
-                .ok_or_else(|| {
-                    format!("field-map reference role names absent dynamic field {field_name:?}")
-                })?;
+                .ok_or_else(|| format!("field-map reference role names absent dynamic field {field_name:?}"))?;
             let mut path = field_name.to_string();
             match (field.kind, role) {
                 (DynamicFieldKind::Scalar, DynamicReferenceRole::Value) => {}
@@ -243,9 +222,7 @@ fn declaration_role_path(
                     DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set,
                     DynamicReferenceRole::Element,
                 ) => path.push_str("[]"),
-                (DynamicFieldKind::Dictionary, DynamicReferenceRole::Value) => {
-                    path.push_str("[].Value")
-                }
+                (DynamicFieldKind::Dictionary, DynamicReferenceRole::Value) => path.push_str("[].Value"),
                 _ => {
                     return Err(format!(
                         "field-map reference role for dynamic field {field_name:?} disagrees with its collection kind"
@@ -288,12 +265,8 @@ fn collect_descriptor_type_contracts<'a>(
                 return Err(format!("API descriptor repeats reference leaf {path:?}"));
             }
         }
-        FieldType::Table { fields } => {
-            collect_descriptor_reference_contracts(fields, path, contracts)?
-        }
-        FieldType::Array { element } => {
-            collect_descriptor_type_contracts(element, &format!("{path}[]"), contracts)?
-        }
+        FieldType::Table { fields } => collect_descriptor_reference_contracts(fields, path, contracts)?,
+        FieldType::Array { element } => collect_descriptor_type_contracts(element, &format!("{path}[]"), contracts)?,
         _ => {}
     }
     Ok(())

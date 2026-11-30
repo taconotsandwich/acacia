@@ -28,15 +28,12 @@ pub(super) fn reviewed_catalog_digest(
                 scenario.scenario_id
             )
         })?;
-        let source_path = source
-            .source_path
-            .strip_prefix(repository_root)
-            .map_err(|_| {
-                format!(
-                    "scenario `{}` source is outside the reviewed catalog repository",
-                    scenario.scenario_id
-                )
-            })?;
+        let source_path = source.source_path.strip_prefix(repository_root).map_err(|_| {
+            format!(
+                "scenario `{}` source is outside the reviewed catalog repository",
+                scenario.scenario_id
+            )
+        })?;
         for execution_id in scenario.execution_ids() {
             let authority = entry.evidence_authority(
                 execution_id,
@@ -54,10 +51,7 @@ pub(super) fn reviewed_catalog_digest(
     for digest in &authority_digests {
         push_field(&mut encoded, digest.as_str().as_bytes());
     }
-    push_field(
-        &mut encoded,
-        &(authority_digests.len() as u64).to_be_bytes(),
-    );
+    push_field(&mut encoded, &(authority_digests.len() as u64).to_be_bytes());
     let mut input_authorities = catalog.entries.iter().collect::<Vec<_>>();
     input_authorities.sort_by_key(|entry| entry.scenario_id());
     for entry in &input_authorities {
@@ -81,10 +75,7 @@ pub(super) fn reviewed_catalog_digest(
             }
         }
     }
-    push_field(
-        &mut encoded,
-        &(input_authorities.len() as u64).to_be_bytes(),
-    );
+    push_field(&mut encoded, &(input_authorities.len() as u64).to_be_bytes());
     Ok(EvidenceDigest::from_bytes(&encoded))
 }
 

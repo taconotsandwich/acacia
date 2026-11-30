@@ -8,21 +8,13 @@ use acacia_audio_voice::{voice::modulation::ModulatorAction, voice::modulation::
 
 /// Install `input` in `slot` of `bus`, returning the status and the handle
 /// written.
-fn set_bus(
-    bus: u32,
-    slot: u32,
-    input: Option<&FfiAudioModulator>,
-) -> (StatusCode, FfiAudioModulatorHandle) {
-    kept(no_handle(), |out| {
-        acacia_audio_bus_set_modulator(bus, slot, input, out)
-    })
+fn set_bus(bus: u32, slot: u32, input: Option<&FfiAudioModulator>) -> (StatusCode, FfiAudioModulatorHandle) {
+    kept(no_handle(), |out| acacia_audio_bus_set_modulator(bus, slot, input, out))
 }
 
 /// The installation handle in `slot` of `bus`.
 fn bus_handle(bus: u32, slot: u32) -> Result<FfiAudioModulatorHandle, StatusCode> {
-    match kept(no_handle(), |out| {
-        acacia_audio_bus_get_modulator(bus, slot, out)
-    }) {
+    match kept(no_handle(), |out| acacia_audio_bus_get_modulator(bus, slot, out)) {
         (StatusCode::Ok, handle) => Ok(handle),
         (status, _) => Err(status),
     }
@@ -51,10 +43,7 @@ fn bus_modulation_ffi_handles_dispatch_controls_and_reject_stale_owners() {
             }
         ));
         let out = definition(first).unwrap();
-        assert_eq!(
-            (out.kind, out.attack, out.sustain, out.release),
-            (2, 0.02, 0.5, 0.1)
-        );
+        assert_eq!((out.kind, out.attack, out.sustain, out.release), (2, 0.02, 0.5, 0.1));
         let owner = scope.with_mut(|world| {
             world
                 .resource::<AudioMixer>()
@@ -89,15 +78,10 @@ fn bus_modulation_ffi_handles_dispatch_controls_and_reject_stale_owners() {
         for invalid in [
             first,
             FfiAudioModulatorHandle { kind: 0, ..current },
-            FfiAudioModulatorHandle {
-                owner: 999,
-                ..current
-            },
+            FfiAudioModulatorHandle { owner: 999, ..current },
             FfiAudioModulatorHandle { slot: 4, ..current },
         ] {
-            let (status, out) = kept(modulator(255), |out| {
-                acacia_audio_modulator_get(Some(&invalid), out)
-            });
+            let (status, out) = kept(modulator(255), |out| acacia_audio_modulator_get(Some(&invalid), out));
             assert_eq!(status, StatusCode::InvalidArgument);
             assert_eq!(out.kind, 255);
             assert_eq!(
@@ -114,16 +98,10 @@ fn bus_modulation_ffi_handles_dispatch_controls_and_reject_stale_owners() {
             );
             assert!(receiver.is_empty());
         }
-        assert_eq!(
-            acacia_audio_modulator_remove(Some(&current)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_modulator_remove(Some(&current)), StatusCode::Ok);
         assert!(matches!(
             receiver.recv().unwrap(),
-            AudioCommand::SetBusModulator {
-                modulator: None,
-                ..
-            }
+            AudioCommand::SetBusModulator { modulator: None, .. }
         ));
         assert_eq!(definition(current).err(), Some(StatusCode::InvalidArgument));
         assert_eq!(bus_handle(0, 3).map(|current| current.id), Ok(0));
@@ -153,16 +131,12 @@ fn bus_modulation_ffi_rejects_invalid_targets_and_preserves_slot_on_queue_failur
             assert_eq!(rejected.id, 0);
         }
         for (bus, slot) in [(999, 0), (0, 8)] {
-            assert_eq!(
-                set_bus(bus, slot, Some(&input)).0,
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(set_bus(bus, slot, Some(&input)).0, StatusCode::InvalidArgument);
         }
         assert!(receiver.is_empty());
         let (status, first) = set_bus(0, 0, Some(&input));
         assert_eq!(status, StatusCode::Ok);
-        let (status, replacement) =
-            kept(first, |out| acacia_audio_bus_set_modulator(0, 0, None, out));
+        let (status, replacement) = kept(first, |out| acacia_audio_bus_set_modulator(0, 0, None, out));
         assert_ne!(status, StatusCode::Ok);
         assert_eq!(replacement.id, first.id);
         assert_ne!(acacia_audio_modulator_restart(Some(&first)), StatusCode::Ok);
@@ -179,8 +153,7 @@ fn bus_modulation_ffi_rejects_invalid_targets_and_preserves_slot_on_queue_failur
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out: null pointer");
-        let (status, replacement) =
-            kept(first, |out| acacia_audio_bus_set_modulator(0, 0, None, out));
+        let (status, replacement) = kept(first, |out| acacia_audio_bus_set_modulator(0, 0, None, out));
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(replacement.id, 0);
         receiver.recv().unwrap();

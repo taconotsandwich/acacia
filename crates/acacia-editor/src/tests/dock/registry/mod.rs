@@ -1,6 +1,6 @@
 use crate::panels::{
-    ANIMATION, ASSET_PREVIEW, ASSET_STRUCTURE, ASSETS, BUILD, DEBUGGER, GAME_VIEW, GRAPH,
-    INSPECTOR, PROFILER, PanelOwner, TIMELINE, VIEWPORT, WORLD_HIERARCHY,
+    ANIMATION, ASSET_PREVIEW, ASSET_STRUCTURE, ASSETS, BUILD, DEBUGGER, GAME_VIEW, GRAPH, INSPECTOR, PROFILER,
+    PanelOwner, TIMELINE, VIEWPORT, WORLD_HIERARCHY,
 };
 
 use super::*;
@@ -36,8 +36,7 @@ fn package_aware_default_tree_mounts_only_available_panels() {
 
 #[test]
 fn render_panels_are_unavailable_without_render_package() {
-    let packages =
-        acacia_engine_packages::resolve_engine_packages(std::iter::empty::<&str>()).unwrap();
+    let packages = acacia_engine_packages::resolve_engine_packages(std::iter::empty::<&str>()).unwrap();
     let availability = PanelAvailability::for_packages(&packages);
     let tree = default_tree_for_availability(&availability);
     let mounted = tree.mounted_panels();
@@ -56,21 +55,14 @@ fn render_panels_are_unavailable_without_render_package() {
 #[test]
 fn default_tree_stacks_authoring_structure_tabs_on_the_left() {
     let tree = default_tree();
-    let DockNode::Split {
-        orientation,
-        children,
-    } = &tree.root
-    else {
+    let DockNode::Split { orientation, children } = &tree.root else {
         panic!("default layout root must be a split");
     };
     assert_eq!(*orientation, Orientation::Horizontal);
     let DockNode::Leaf { tabs, selected } = &children[0].node else {
         panic!("left default layout child must be an authoring tab leaf");
     };
-    assert_eq!(
-        tabs,
-        &vec![WORLD_HIERARCHY.to_string(), ASSET_STRUCTURE.to_string()]
-    );
+    assert_eq!(tabs, &vec![WORLD_HIERARCHY.to_string(), ASSET_STRUCTURE.to_string()]);
     assert_eq!(*selected, 0, "World Hierarchy is the first authoring view");
 }
 
@@ -110,10 +102,7 @@ fn default_tree_keeps_timeline_bottom_and_inspector_right() {
     else {
         panic!("center default layout child must be a vertical split");
     };
-    let DockNode::Leaf {
-        tabs: bottom_tabs, ..
-    } = &center_children[1].node
-    else {
+    let DockNode::Leaf { tabs: bottom_tabs, .. } = &center_children[1].node else {
         panic!("bottom default layout child must be a tab leaf");
     };
     assert_eq!(
@@ -132,10 +121,7 @@ fn default_tree_keeps_timeline_bottom_and_inspector_right() {
         "the bottom tool stack keeps registry order, Timeline included and Inspector out"
     );
 
-    let DockNode::Leaf {
-        tabs: right_tabs, ..
-    } = &children[2].node
-    else {
+    let DockNode::Leaf { tabs: right_tabs, .. } = &children[2].node else {
         panic!("right default layout child must be the Inspector leaf");
     };
     assert_eq!(right_tabs, &vec![INSPECTOR.to_string()]);
@@ -168,14 +154,8 @@ fn descriptor_lookup_and_titles() {
 
 #[test]
 fn debugger_and_profiler_are_editor_owned_panels() {
-    assert_eq!(
-        panels::descriptor(DEBUGGER).unwrap().owner,
-        PanelOwner::Editor
-    );
-    assert_eq!(
-        panels::descriptor(PROFILER).unwrap().owner,
-        PanelOwner::Editor
-    );
+    assert_eq!(panels::descriptor(DEBUGGER).unwrap().owner, PanelOwner::Editor);
+    assert_eq!(panels::descriptor(PROFILER).unwrap().owner, PanelOwner::Editor);
     assert_eq!(
         panels::descriptor(VIEWPORT).unwrap().owner,
         PanelOwner::ProjectPackage("acacia-rendering")

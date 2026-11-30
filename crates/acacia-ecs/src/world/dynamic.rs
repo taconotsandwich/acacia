@@ -1,7 +1,5 @@
 use super::*;
-use crate::column::{
-    BoxedSource, ByteColumn, ByteSource, ComponentSource, OwnedSource, TypedColumn,
-};
+use crate::column::{BoxedSource, ByteColumn, ByteSource, ComponentSource, OwnedSource, TypedColumn};
 use crate::component::Component;
 use crate::query::ActivityPolicyKind;
 
@@ -62,42 +60,26 @@ impl World {
     ///
     /// The pointer remains valid only while the world has not undergone a
     /// structural mutation that can move component storage.
-    pub fn get_component_ptr_by_id(
-        &self,
-        entity: Entity,
-        type_id: ComponentTypeId,
-    ) -> Option<*const u8> {
+    pub fn get_component_ptr_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> Option<*const u8> {
         let (archetype_id, row) = self.entity_location(entity)?;
-        self.archetypes
-            .get(archetype_id)
-            .column_ptr_at(type_id, row)
+        self.archetypes.get(archetype_id).column_ptr_at(type_id, row)
     }
 
     /// Borrow the raw bytes of a byte-registered component. Returns `None` if the
     /// entity is dead, the component is absent, the type is unregistered, or the
     /// component was registered through the static typed path.
-    pub fn get_component_bytes_by_id(
-        &self,
-        entity: Entity,
-        type_id: ComponentTypeId,
-    ) -> Option<Borrow<'_, [u8]>> {
+    pub fn get_component_bytes_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> Option<Borrow<'_, [u8]>> {
         let (archetype_id, row) = self.entity_location(entity)?;
         let info = self.component_registry.get(type_id)?;
         if !info.byte_accessible {
             return None;
         }
-        self.archetypes
-            .get(archetype_id)
-            .byte_slice_by_id(type_id, row)
+        self.archetypes.get(archetype_id).byte_slice_by_id(type_id, row)
     }
 
     /// Exclusive access to the raw bytes of a byte-registered component. Marks the
     /// row changed. Same `None` conditions as `get_component_bytes_by_id`.
-    pub fn get_component_bytes_mut_by_id(
-        &mut self,
-        entity: Entity,
-        type_id: ComponentTypeId,
-    ) -> Option<&mut [u8]> {
+    pub fn get_component_bytes_mut_by_id(&mut self, entity: Entity, type_id: ComponentTypeId) -> Option<&mut [u8]> {
         let (archetype_id, row) = self.entity_location(entity)?;
         let info = self.component_registry.get(type_id)?;
         if !info.byte_accessible {
@@ -207,9 +189,7 @@ impl World {
             let change = self.change_clock.next();
             {
                 let table = self.archetypes.get_mut(archetype_id);
-                let (column, changes) = table
-                    .column_and_changes_mut(type_id)
-                    .expect("column must exist");
+                let (column, changes) = table.column_and_changes_mut(type_id).expect("column must exist");
                 source.swap_into(column.get_mut(), row);
                 changes.mark_changed(row, change);
             }
@@ -228,11 +208,7 @@ impl World {
         let target_id = self.find_or_create_add_target(archetype_id, &all_new_types, true);
         let mut sources: SmallVec<[&mut dyn ComponentSource; 8]> = SmallVec::new();
         sources.push(source);
-        sources.extend(
-            defaults
-                .iter_mut()
-                .map(|source| source as &mut dyn ComponentSource),
-        );
+        sources.extend(defaults.iter_mut().map(|source| source as &mut dyn ComponentSource));
         self.move_entity_to_archetype(
             entity,
             archetype_id,
@@ -264,10 +240,7 @@ impl World {
             return Err("component batch is empty");
         }
         for (index, (type_id, bytes)) in components.iter().copied().enumerate() {
-            if components[..index]
-                .iter()
-                .any(|(earlier, _)| *earlier == type_id)
-            {
+            if components[..index].iter().any(|(earlier, _)| *earlier == type_id) {
                 return Err("component type appears more than once");
             }
             let Some(info) = self.component_registry.get(type_id) else {
@@ -298,11 +271,7 @@ impl World {
     /// component type id. Returns `None` if the entity is dead or does not have
     /// the component. The pointer is valid only while no structural mutation
     /// runs; dereferencing it is the caller's boundary contract.
-    pub fn component_ptr_mut_by_id(
-        &mut self,
-        entity: Entity,
-        type_id: ComponentTypeId,
-    ) -> Option<*mut u8> {
+    pub fn component_ptr_mut_by_id(&mut self, entity: Entity, type_id: ComponentTypeId) -> Option<*mut u8> {
         let (archetype_id, row) = self.entity_location(entity)?;
         if !self.archetypes.get(archetype_id).has_component(type_id) {
             return None;
@@ -320,11 +289,7 @@ impl World {
     /// Returns `Ok(true)` if the component was present and removed,
     /// `Ok(false)` if the component was not present, or `Err` if the entity is
     /// dead.
-    pub fn remove_component_by_id(
-        &mut self,
-        entity: Entity,
-        type_id: ComponentTypeId,
-    ) -> Result<bool, &'static str> {
+    pub fn remove_component_by_id(&mut self, entity: Entity, type_id: ComponentTypeId) -> Result<bool, &'static str> {
         self.remove_component_by_id_internal(entity, type_id, false)
     }
 
@@ -353,8 +318,7 @@ impl World {
         }
 
         let target = self.find_or_create_batch_remove_target(archetype_id, &removed_types);
-        let removed_values =
-            self.move_entity_without_data(entity, archetype_id, row as u32, target);
+        let removed_values = self.move_entity_without_data(entity, archetype_id, row as u32, target);
         self.finish_component_removals(entity, &removed_types, removed_values);
 
         Ok(removed_types.len())
@@ -393,24 +357,18 @@ impl World {
             self.check_removal_guards(entity, type_id)?
         };
 
-        let target_id =
-            if let Some(cached) = self.archetypes.find_remove_target(archetype_id, type_id) {
-                cached
-            } else {
-                let old_types = self.archetypes.get(archetype_id).component_types().to_vec();
-                let retained_types: Vec<ComponentTypeId> = old_types
-                    .iter()
-                    .filter(|tid| **tid != type_id)
-                    .copied()
-                    .collect();
-                let target = self.archetypes.get_or_insert(&retained_types);
-                self.archetypes
-                    .cache_remove_edge(archetype_id, type_id, target);
-                target
-            };
+        let target_id = if let Some(cached) = self.archetypes.find_remove_target(archetype_id, type_id) {
+            cached
+        } else {
+            let old_types = self.archetypes.get(archetype_id).component_types().to_vec();
+            let retained_types: Vec<ComponentTypeId> =
+                old_types.iter().filter(|tid| **tid != type_id).copied().collect();
+            let target = self.archetypes.get_or_insert(&retained_types);
+            self.archetypes.cache_remove_edge(archetype_id, type_id, target);
+            target
+        };
 
-        let removed_values =
-            self.move_entity_without_data(entity, archetype_id, row as u32, target_id);
+        let removed_values = self.move_entity_without_data(entity, archetype_id, row as u32, target_id);
         self.finish_component_removals(entity, &[type_id], removed_values);
 
         // A hook may despawn the entity or restore the removed requirement

@@ -73,9 +73,7 @@ impl Pointing {
                     let read = canvas_pointer_positions(state, frame_context, pointers, None);
                     positions.insert(entity, read);
                 }
-                reading
-                    .reached
-                    .insert(entity, vec![true; pointers.all().len()]);
+                reading.reached.insert(entity, vec![true; pointers.all().len()]);
                 reading.roots.insert(entity, entity);
                 continue;
             }
@@ -143,10 +141,7 @@ impl Reading<'_> {
     /// out through every host it is seen through: inside the content box the
     /// canvas is mounted in, where the host shows the element it is mounted
     /// at.
-    fn hosts(
-        &self,
-        positions: &HashMap<Entity, Vec<Option<[f32; 2]>>>,
-    ) -> HashMap<Entity, Vec<Vec<Reach>>> {
+    fn hosts(&self, positions: &HashMap<Entity, Vec<Option<[f32; 2]>>>) -> HashMap<Entity, Vec<Vec<Reach>>> {
         let mut hosts: HashMap<Entity, Vec<Vec<Reach>>> = HashMap::new();
         let count = self.pointers.all().len();
         let limit = self.store.iter().count();
@@ -171,8 +166,7 @@ impl Reading<'_> {
                             .copied()
                             .flatten()
                     };
-                    let (Some(position), Some(at_host)) = (at(current), at(mount.target.host))
-                    else {
+                    let (Some(position), Some(at_host)) = (at(current), at(mount.target.host)) else {
                         break;
                     };
                     if !(0.0..=placement.size[0]).contains(&position[0])
@@ -216,13 +210,9 @@ impl Reading<'_> {
         let host = mount.target.host;
         let root = self.roots.get(&host).copied().unwrap_or(host);
         self.roots.insert(entity, root);
-        let from_host = mount.placement.and_then(|placement| {
-            Some((
-                placement,
-                placement.to_host.inverse()?,
-                self.store.get(host)?,
-            ))
-        });
+        let from_host = mount
+            .placement
+            .and_then(|placement| Some((placement, placement.to_host.inverse()?, self.store.get(host)?)));
         if let Some((placement, from_host, host_state)) = from_host {
             let at_host = positions.get(&host).cloned().unwrap_or_default();
             let host_reached = self.reached.get(&host).cloned().unwrap_or_default();
@@ -241,9 +231,7 @@ impl Reading<'_> {
                 let layers = mount.layers;
                 let rank = if holds(self.captures, self.window, frame, entity, state) {
                     Rank::Held
-                } else if self
-                    .captures
-                    .is_bound_elsewhere(self.window, frame.pointer, entity)
+                } else if self.captures.is_bound_elsewhere(self.window, frame.pointer, entity)
                     || holds(self.captures, self.window, frame, host, host_state)
                 {
                     continue;
@@ -293,9 +281,7 @@ fn holds(
     state: &MountedUiInstance,
 ) -> bool {
     captures.node_on(window, frame.pointer, canvas).is_some()
-        || state
-            .scrollbar_grab
-            .is_some_and(|grab| grab.pointer == frame.pointer)
+        || state.scrollbar_grab.is_some_and(|grab| grab.pointer == frame.pointer)
 }
 
 /// Whether `host`, at `at` in its own space, is pointing at `node` or at

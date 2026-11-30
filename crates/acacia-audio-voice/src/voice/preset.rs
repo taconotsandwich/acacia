@@ -2,8 +2,7 @@ use crate::voice::routing::VoiceSend;
 use acacia_audio_core::AudioError;
 use acacia_audio_effects::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
 use acacia_audio_effects::{
-    DspEffectConfig, DspEffectConfigInternal, DspEffectKind, DspParam, DspValue,
-    validate_processor_name,
+    DspEffectConfig, DspEffectConfigInternal, DspEffectKind, DspParam, DspValue, validate_processor_name,
 };
 
 use serde::{Deserialize, Serialize};

@@ -2,27 +2,15 @@ use super::*;
 use acacia_editor::presentation::inspector::InspectorRow;
 use acacia_ui_editor::session::UiEditing;
 
-pub(super) fn row_point(
-    app: &App,
-    entity: acacia_core::Entity,
-    row: &InspectorRow,
-    id: &str,
-) -> [f32; 2] {
+pub(super) fn row_point(app: &App, entity: acacia_core::Entity, row: &InspectorRow, id: &str) -> [f32; 2] {
     let element = fields::element(app, entity, row, id);
     let store = app.world.resource::<UiDocumentStore>();
-    let rect =
-        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
-            .unwrap();
-    [
-        rect.x + rect.width.get() / 2.0,
-        rect.y + rect.height.get() / 2.0,
-    ]
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
+    [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
 
 fn counter_manifest() -> acacia_api_manifest::DescriptorManifest {
-    use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
-    };
+    use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
     let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.test.Counter").unwrap(),
         "Counter",
@@ -31,11 +19,9 @@ fn counter_manifest() -> acacia_api_manifest::DescriptorManifest {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    descriptor.fields.push(acacia_api_desc::field_descriptor!(
-        "value",
-        "Value",
-        FieldType::F32
-    ));
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32));
     descriptor.enableable = true;
     let mut tag = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.test.Tag").unwrap(),
@@ -45,11 +31,8 @@ fn counter_manifest() -> acacia_api_manifest::DescriptorManifest {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    tag.fields.push(acacia_api_desc::field_descriptor!(
-        "weight",
-        "Weight",
-        FieldType::F32
-    ));
+    tag.fields
+        .push(acacia_api_desc::field_descriptor!("weight", "Weight", FieldType::F32));
     let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest.components.push(descriptor);
     manifest.components.push(tag);
@@ -65,11 +48,7 @@ fn component_fixture() -> (App, SessionThread, acacia_core::Entity) {
         assert!(session.new_world(None).is_success());
         assert!(session.create_node().is_success());
         let id = session.snapshot().selected_node_id;
-        assert!(
-            session
-                .attach_component_to_node(&id, "Counter")
-                .is_success()
-        );
+        assert!(session.attach_component_to_node(&id, "Counter").is_success());
         assert!(
             session
                 .set_node_component_field(&id, "Counter", "value", "7")
@@ -115,13 +94,7 @@ fn inspector_component_reset_remove_and_native_stale_menu_use_document_history()
     );
     click_at(&mut app, reset);
     assert_ne!(value(&thread).unwrap(), original);
-    assert!(
-        thread
-            .handle()
-            .command(|session| session.undo())
-            .unwrap()
-            .is_success()
-    );
+    assert!(thread.handle().command(|session| session.undo()).unwrap().is_success());
     run_until_idle(&mut app);
     assert_eq!(value(&thread), Some(original.clone()));
     component_menu(&mut app, &thread, entity);
@@ -137,9 +110,7 @@ fn inspector_component_reset_remove_and_native_stale_menu_use_document_history()
     run_until_idle(&mut app);
     assert_eq!(value(&thread), Some(original.clone()));
 
-    app.world
-        .resource_mut::<acacia_window::WindowMenus>()
-        .set_native(true);
+    app.world.resource_mut::<acacia_window::WindowMenus>().set_native(true);
     component_menu(&mut app, &thread, entity);
     let request = app
         .world
@@ -147,25 +118,14 @@ fn inspector_component_reset_remove_and_native_stale_menu_use_document_history()
         .take_context_requests()
         .pop()
         .unwrap();
-    assert!(
-        request
-            .menu
-            .item("inspector-reset-component")
-            .unwrap()
-            .enabled
-    );
+    assert!(request.menu.item("inspector-reset-component").unwrap().enabled);
     let original_node = thread.handle().read().snapshot.selected_node_id.clone();
-    thread
-        .handle()
-        .command(|session| session.create_node())
-        .unwrap();
-    app.world
-        .resource_mut::<acacia_window::WindowMenus>()
-        .finish_context(
-            request.window,
-            request.id,
-            Ok(Some("inspector-remove-component".into())),
-        );
+    thread.handle().command(|session| session.create_node()).unwrap();
+    app.world.resource_mut::<acacia_window::WindowMenus>().finish_context(
+        request.window,
+        request.id,
+        Ok(Some("inspector-remove-component".into())),
+    );
     run_until_idle(&mut app);
     thread
         .handle()
@@ -244,18 +204,12 @@ fn inspector_asset_labels_commit_cancel_and_follow_a_locked_target() {
     thread.stop().unwrap();
 }
 
-fn named_source(
-    app: &App,
-    entity: acacia_core::Entity,
-    id: &str,
-) -> acacia_ui_mount::UiActionSource {
+fn named_source(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_mount::UiActionSource {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     acacia_ui_mount::UiActionSource::new(
         document,
-        document
-            .resolve(document.element_handle(id).unwrap())
-            .unwrap(),
+        document.resolve(document.element_handle(id).unwrap()).unwrap(),
     )
 }
 
@@ -321,9 +275,7 @@ fn inspector_script_enable_and_remove_are_undoable() {
         .path()
         .join("preview/builds/editor/debug/scripts-native/native_behavior_manifest.json");
     std::fs::create_dir_all(manifest.parent().unwrap()).unwrap();
-    use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey,
-    };
+    use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey};
     let descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("script://Rust/test::Mover").unwrap(),
         "Mover",
@@ -394,11 +346,7 @@ fn inspector_override_menu_reverts_applies_and_unpacks_the_displayed_instance() 
             session.set_component_manifest(counter_manifest());
             assert!(session.create_node().is_success());
             let node = session.snapshot().selected_node_id;
-            assert!(
-                session
-                    .attach_component_to_node(&node, "Counter")
-                    .is_success()
-            );
+            assert!(session.attach_component_to_node(&node, "Counter").is_success());
             let (result, path) = session.create_node_asset(&node, "Instance");
             assert!(result.is_success(), "{result:?}");
             let path = path.unwrap();
@@ -458,11 +406,7 @@ fn a_modified_section_header_keeps_its_mark_clear_of_the_enable_toggle() {
             session.set_component_manifest(counter_manifest());
             assert!(session.create_node().is_success());
             let node = session.snapshot().selected_node_id;
-            assert!(
-                session
-                    .attach_component_to_node(&node, "Counter")
-                    .is_success()
-            );
+            assert!(session.attach_component_to_node(&node, "Counter").is_success());
             let (result, path) = session.create_node_asset(&node, "Instance");
             assert!(result.is_success(), "{result:?}");
             let result = session.instantiate_node_asset(&path.unwrap(), None);
@@ -491,17 +435,13 @@ fn a_modified_section_header_keeps_its_mark_clear_of_the_enable_toggle() {
                 acacia_ui_mount::presentation_visible(document, element).unwrap(),
                 "{id}"
             );
-            let rect =
-                acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
+            let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
             (rect.x, rect.x + rect.width.get())
         };
         let mark = shown("field-modified");
         for id in controls {
             let control = shown(id);
-            assert!(
-                mark.1 <= control.0 || control.1 <= mark.0,
-                "{id}: {mark:?} {control:?}"
-            );
+            assert!(mark.1 <= control.0 || control.1 <= mark.0, "{id}: {mark:?} {control:?}");
         }
     };
     clear(&app, &["field-section-enabled", "field-menu"]);

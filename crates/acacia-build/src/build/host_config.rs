@@ -6,16 +6,8 @@ use crate::platform::TargetPlatform;
 use super::context::{BuildContext, OwnedHostSelection};
 use super::no_std_host::NoStdHostShape;
 
-pub(super) fn validate_host_build_config(
-    ctx: &BuildContext,
-    managed_mode_override: bool,
-) -> Result<(), BuildError> {
-    validate_host_build_config_parts(
-        ctx.target,
-        &ctx.host_selection,
-        ctx.is_server(),
-        managed_mode_override,
-    )
+pub(super) fn validate_host_build_config(ctx: &BuildContext, managed_mode_override: bool) -> Result<(), BuildError> {
+    validate_host_build_config_parts(ctx.target, &ctx.host_selection, ctx.is_server(), managed_mode_override)
 }
 
 pub(super) fn validate_host_build_config_parts(

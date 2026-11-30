@@ -25,13 +25,7 @@ impl UiPresentationForward {
         &self.actions
     }
 
-    pub(super) fn into_parts(
-        self,
-    ) -> (
-        Option<Vec<PresentedCanvas>>,
-        UiActionWindow,
-        Vec<UiActionEvent>,
-    ) {
+    pub(super) fn into_parts(self) -> (Option<Vec<PresentedCanvas>>, UiActionWindow, Vec<UiActionEvent>) {
         (self.canvases, self.window, self.actions)
     }
 }
@@ -142,9 +136,7 @@ impl UiPresentationForwarder {
         self.cursor = Some(window.next);
         let actions = stream
             .iter_with_arena()
-            .filter(|(record, _)| {
-                record.event.sequence >= from && self.presented.contains(&record.canvas)
-            })
+            .filter(|(record, _)| record.event.sequence >= from && self.presented.contains(&record.canvas))
             .map(|(record, arena)| UiActionEvent::copied(record, arena))
             .collect();
         (window, actions)

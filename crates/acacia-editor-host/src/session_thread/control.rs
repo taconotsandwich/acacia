@@ -20,12 +20,9 @@ impl SessionHandle {
             if let Some(reply) = handle.answer_snapshot_query(line) {
                 return reply;
             }
-            crate::control::dispatch::dispatch_request(
-                line,
-                stop,
-                Duration::from_secs(10),
-                |request| handle.post_control(request),
-            )
+            crate::control::dispatch::dispatch_request(line, stop, Duration::from_secs(10), |request| {
+                handle.post_control(request)
+            })
         })?;
         let response = self.dispatch(EditorHostRequest::new("agentic.session"));
         if response.is_success() {
@@ -46,25 +43,18 @@ impl SessionHandle {
     fn answer_snapshot_query(&self, line: &str) -> Option<String> {
         let request = acacia_editor_protocol::decode_request(line).ok()?;
         if let Some(response) = self.answer_off_thread(&request) {
-            return Some(acacia_editor_protocol::encode_response_or_fallback(
-                &response,
-            ));
+            return Some(acacia_editor_protocol::encode_response_or_fallback(&response));
         }
         let spec = route_spec(&request.api)?;
         if spec.kind != RouteKind::Query || !matches!(spec.binding, RouteBinding::Host(_)) {
             return None;
         }
         let response = self.queries.dispatch(&request)?;
-        Some(acacia_editor_protocol::encode_response_or_fallback(
-            &response,
-        ))
+        Some(acacia_editor_protocol::encode_response_or_fallback(&response))
     }
 
     /// The reply to an invocation request any thread can answer.
-    pub(super) fn answer_off_thread(
-        &self,
-        request: &EditorHostRequest,
-    ) -> Option<EditorHostResponse> {
+    pub(super) fn answer_off_thread(&self, request: &EditorHostRequest) -> Option<EditorHostResponse> {
         crate::agentic::answer_off_thread(self.board.as_ref()?, &self.read().snapshot, request)
     }
 

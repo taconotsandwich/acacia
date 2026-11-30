@@ -14,12 +14,7 @@ const SETTLE_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Draw `app`'s world at `width` by `height` once every asset it names is in,
 /// and write the frame to `output`.
-pub(crate) fn capture(
-    app: &mut App,
-    width: u32,
-    height: u32,
-    output: &Path,
-) -> Result<RenderedFrame, PlayError> {
+pub(crate) fn capture(app: &mut App, width: u32, height: u32, output: &Path) -> Result<RenderedFrame, PlayError> {
     let gpu = app
         .world
         .get_resource::<GpuDevice>()

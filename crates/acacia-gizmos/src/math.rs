@@ -111,10 +111,8 @@ pub fn gizmo_hit_test(
                 let angle0 = 2.0 * std::f32::consts::PI * i as f32 / segments as f32;
                 let angle1 = 2.0 * std::f32::consts::PI * (i + 1) as f32 / segments as f32;
 
-                let p0 =
-                    entity_pos + (*u_axis * angle0.cos() + *v_axis * angle0.sin()) * gizmo_scale;
-                let p1 =
-                    entity_pos + (*u_axis * angle1.cos() + *v_axis * angle1.sin()) * gizmo_scale;
+                let p0 = entity_pos + (*u_axis * angle0.cos() + *v_axis * angle0.sin()) * gizmo_scale;
+                let p1 = entity_pos + (*u_axis * angle1.cos() + *v_axis * angle1.sin()) * gizmo_scale;
 
                 let s0 = world_to_screen(p0, &vp, width, height);
                 let s1 = world_to_screen(p1, &vp, width, height);
@@ -273,12 +271,7 @@ pub fn project_mouse_onto_plane(
 }
 
 /// Find the point on the axis line closest to the given ray.
-fn closest_point_on_axis(
-    ray_origin: Vec3,
-    ray_dir: Vec3,
-    line_origin: Vec3,
-    line_dir: Vec3,
-) -> Vec3 {
+fn closest_point_on_axis(ray_origin: Vec3, ray_dir: Vec3, line_origin: Vec3, line_dir: Vec3) -> Vec3 {
     let w0 = ray_origin - line_origin;
     let a = ray_dir.dot(ray_dir);
     let b = ray_dir.dot(line_dir);

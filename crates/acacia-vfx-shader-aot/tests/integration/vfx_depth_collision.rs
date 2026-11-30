@@ -22,19 +22,13 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
     let (mut app, _, camera) = bare_vfx_app(gpu);
     app.add_plugin(acacia_particles3d::ParticlePlugin3D);
     app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
-    app.world
-        .get_component_mut::<Camera3D>(camera)
-        .unwrap()
-        .culling_mask = 1;
+    app.world.get_component_mut::<Camera3D>(camera).unwrap().culling_mask = 1;
     app.world.register_component::<RenderLayers>("RenderLayers");
     assert!(
         app.world
             .resource::<acacia_shader::ShaderVariantCache>()
             .library()
-            .package(&acacia_shader::VariantKey::new(
-                "depth_copy",
-                Default::default()
-            ))
+            .package(&acacia_shader::VariantKey::new("depth_copy", Default::default()))
             .is_ok(),
         "the fixture bakes the depth-copy shader"
     );
@@ -53,8 +47,7 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
         .resource_mut::<MaterialStore>()
         .insert(material, PbrMaterial::default());
     app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world
-        .register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     let surface = app.world.spawn();
     app.world.add_component(
         surface,
@@ -100,8 +93,7 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
     app.world.add_component(emitter, particles);
     // Read simulation storage without drawing the emitter into the surface.
     app.world.add_component(emitter, RenderLayers(2));
-    app.world
-        .add_component(emitter, GlobalTransform3D::default());
+    app.world.add_component(emitter, GlobalTransform3D::default());
     (app, emitter)
 }
 
@@ -111,9 +103,7 @@ fn check_response(bounce: f32, dampen: f32, expected_velocity: f32) {
     };
     let (mut app, emitter) = fixture(&gpu, bounce, dampen);
     for _ in 0..4 {
-        app.world
-            .resource_mut::<Time>()
-            .advance_seconds_before_schedule(DT);
+        app.world.resource_mut::<Time>().advance_seconds_before_schedule(DT);
         app.run_frame(FrameExecution::UpdateAndRender);
     }
     app.world
@@ -126,9 +116,7 @@ fn check_response(bounce: f32, dampen: f32, expected_velocity: f32) {
                 .with_velocity(Vec3::new(0.0, 0.0, 3.0)),
         );
     for frame in 0..3 {
-        app.world
-            .resource_mut::<Time>()
-            .advance_seconds_before_schedule(DT);
+        app.world.resource_mut::<Time>().advance_seconds_before_schedule(DT);
         app.run_frame(FrameExecution::UpdateAndRender);
         let pass_names: Vec<String> = {
             let graph = app.world.resource::<RenderGraph>();
@@ -138,18 +126,15 @@ fn check_response(bounce: f32, dampen: f32, expected_velocity: f32) {
                 .map(str::to_owned)
                 .collect()
         };
-        let particles = acacia_particles3d::unstable::read_gpu_particles(&app.world, emitter)
-            .expect("the emitter has a GPU slot");
+        let particles =
+            acacia_particles3d::unstable::read_gpu_particles(&app.world, emitter).expect("the emitter has a GPU slot");
         assert_eq!(particles.len(), 1, "frame {frame}");
         let particle = &particles[0];
         assert!(
             (particle.velocity.z - expected_velocity).abs() < 0.01,
             "frame {frame}: expected z velocity {expected_velocity}, got {particle:?}; passes {pass_names:?}"
         );
-        assert!(
-            particle.position.z < SURFACE_Z,
-            "frame {frame}: {particle:?}"
-        );
+        assert!(particle.position.z < SURFACE_Z, "frame {frame}: {particle:?}");
         if frame == 0 {
             let at = |name| pass_names.iter().position(|pass| pass == name).unwrap();
             assert!(at("depth_copy") < at("vfx_particle_collision"));

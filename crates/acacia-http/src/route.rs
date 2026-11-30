@@ -35,9 +35,7 @@ impl CanonicalPath {
     pub(crate) fn operational_route(&self) -> Option<OperationalRoute> {
         match self.segments.as_slice() {
             [health, live] if health == "health" && live == "live" => Some(OperationalRoute::Live),
-            [health, ready] if health == "health" && ready == "ready" => {
-                Some(OperationalRoute::Ready)
-            }
+            [health, ready] if health == "health" && ready == "ready" => Some(OperationalRoute::Ready),
             [metrics] if metrics == "metrics" => Some(OperationalRoute::Metrics),
             _ => None,
         }
@@ -80,21 +78,12 @@ pub(crate) struct Route {
 }
 
 impl Route {
-    fn parse(
-        id: RouteId,
-        method: Method,
-        template: String,
-        execution: ExecutionKind,
-    ) -> Result<Self, HttpError> {
+    fn parse(id: RouteId, method: Method, template: String, execution: ExecutionKind) -> Result<Self, HttpError> {
         if !template.starts_with('/') {
-            return Err(HttpError::InvalidRoute(
-                "route template must start with '/'".to_owned(),
-            ));
+            return Err(HttpError::InvalidRoute("route template must start with '/'".to_owned()));
         }
         if template.len() > 8 * 1024 {
-            return Err(HttpError::InvalidRoute(
-                "route template exceeds 8192 bytes".to_owned(),
-            ));
+            return Err(HttpError::InvalidRoute("route template exceeds 8192 bytes".to_owned()));
         }
         if template.contains('?') || template.contains('#') {
             return Err(HttpError::InvalidRoute(
@@ -122,9 +111,7 @@ impl Route {
                 };
                 validate_param_name(name)?;
                 if !names.insert(name.to_owned()) {
-                    return Err(HttpError::InvalidRoute(format!(
-                        "duplicate route parameter '{name}'"
-                    )));
+                    return Err(HttpError::InvalidRoute(format!("duplicate route parameter '{name}'")));
                 }
                 if catch_all {
                     if index + 1 != raw_segments.len() {
@@ -150,9 +137,8 @@ impl Route {
                         "route segment '{raw}' must use a whole-segment parameter"
                     )));
                 }
-                let literal = decode_segment(raw).map_err(|message| {
-                    HttpError::InvalidRoute(format!("route segment '{raw}' {message}"))
-                })?;
+                let literal = decode_segment(raw)
+                    .map_err(|message| HttpError::InvalidRoute(format!("route segment '{raw}' {message}")))?;
                 shape.push_str(&literal);
                 specificity += 1_000;
                 segments.push(Segment::Literal(literal));
@@ -230,15 +216,14 @@ impl RouteTable {
         execution: ExecutionKind,
     ) -> Result<RouteId, HttpError> {
         if let Some(existing) = self.routes.iter().find(|existing| {
-            existing.method == method
-                && existing.template == template
-                && existing.execution == execution
+            existing.method == method && existing.template == template && existing.execution == execution
         }) {
             return Ok(existing.id);
         }
-        self.next_id = self.next_id.checked_add(1).ok_or_else(|| {
-            HttpError::InvalidRoute("route identifier space exhausted".to_owned())
-        })?;
+        self.next_id = self
+            .next_id
+            .checked_add(1)
+            .ok_or_else(|| HttpError::InvalidRoute("route identifier space exhausted".to_owned()))?;
         let route = Route::parse(RouteId(self.next_id), method, template, execution)?;
         if self
             .routes
@@ -298,12 +283,8 @@ fn decode_segment(segment: &str) -> Result<String, &'static str> {
             index += 1;
             continue;
         }
-        let high = *input
-            .get(index + 1)
-            .ok_or("has a truncated percent escape")?;
-        let low = *input
-            .get(index + 2)
-            .ok_or("has a truncated percent escape")?;
+        let high = *input.get(index + 1).ok_or("has a truncated percent escape")?;
+        let low = *input.get(index + 2).ok_or("has a truncated percent escape")?;
         let decoded = hex(high)
             .and_then(|high| hex(low).map(|low| (high << 4) | low))
             .ok_or("has an invalid percent escape")?;
@@ -318,14 +299,10 @@ fn decode_segment(segment: &str) -> Result<String, &'static str> {
 
 fn route_operational_route(segments: &[Segment]) -> Option<OperationalRoute> {
     match segments {
-        [Segment::Literal(health), Segment::Literal(live)]
-            if health == "health" && live == "live" =>
-        {
+        [Segment::Literal(health), Segment::Literal(live)] if health == "health" && live == "live" => {
             Some(OperationalRoute::Live)
         }
-        [Segment::Literal(health), Segment::Literal(ready)]
-            if health == "health" && ready == "ready" =>
-        {
+        [Segment::Literal(health), Segment::Literal(ready)] if health == "health" && ready == "ready" => {
             Some(OperationalRoute::Ready)
         }
         [Segment::Literal(metrics)] if metrics == "metrics" => Some(OperationalRoute::Metrics),
@@ -349,9 +326,7 @@ fn validate_param_name(name: &str) -> Result<(), HttpError> {
             "route parameter name cannot be empty".to_owned(),
         ));
     };
-    if !(first == '_' || first.is_ascii_alphabetic())
-        || !chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric())
-    {
+    if !(first == '_' || first.is_ascii_alphabetic()) || !chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric()) {
         return Err(HttpError::InvalidRoute(format!(
             "route parameter '{name}' is not an ASCII identifier"
         )));

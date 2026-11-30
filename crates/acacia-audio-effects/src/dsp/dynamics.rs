@@ -1,9 +1,8 @@
 //! Linked dynamics processors with fixed state and allocation-free callbacks.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, db_to_gain,
-    defaults, flush_non_finite, frames_for_ms, gain_to_db, input_samples, smoothing_coefficient,
-    snapshot,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, db_to_gain, defaults,
+    flush_non_finite, frames_for_ms, gain_to_db, input_samples, smoothing_coefficient, snapshot,
 };
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
@@ -13,9 +12,7 @@ mod state;
 const MAX_LOOKAHEAD_MS: f32 = 5.0;
 
 fn frame_peak(frame: &[f32]) -> f32 {
-    frame
-        .iter()
-        .fold(0.0, |peak, sample| peak.max(sample.abs()))
+    frame.iter().fold(0.0, |peak, sample| peak.max(sample.abs()))
 }
 
 pub struct Compressor {
@@ -53,10 +50,8 @@ impl Compressor {
     }
 
     fn recompute(&mut self) {
-        self.attack_coefficient =
-            smoothing_coefficient(self.values[Self::ATTACK_MS], self.sample_rate);
-        self.release_coefficient =
-            smoothing_coefficient(self.values[Self::RELEASE_MS], self.sample_rate);
+        self.attack_coefficient = smoothing_coefficient(self.values[Self::ATTACK_MS], self.sample_rate);
+        self.release_coefficient = smoothing_coefficient(self.values[Self::RELEASE_MS], self.sample_rate);
     }
 
     fn gain(&self) -> f32 {
@@ -172,11 +167,7 @@ impl Limiter {
         DspParam::new("release_ms", 0.0, 2000.0, 50.0),
     ];
 
-    pub fn new(
-        channels: usize,
-        sample_rate: u32,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub fn new(channels: usize, sample_rate: u32, memory: &AudioMemory) -> Result<Self, AudioError> {
         let channels = channels.clamp(1, MAX_CHANNELS);
         let invalid_capacity = || AudioError::InvalidParameter {
             name: "effect history",
@@ -186,9 +177,7 @@ impl Limiter {
             .max(1)
             .checked_add(1)
             .ok_or_else(invalid_capacity)?;
-        let samples = channels
-            .checked_mul(capacity)
-            .ok_or_else(invalid_capacity)?;
+        let samples = channels.checked_mul(capacity).ok_or_else(invalid_capacity)?;
         let mut limiter = Self {
             values: defaults(Self::PARAMS),
             sample_rate,
@@ -206,10 +195,8 @@ impl Limiter {
     }
 
     fn recompute(&mut self) {
-        self.lookahead_frames =
-            frames_for_ms(self.values[Self::LOOKAHEAD_MS], self.sample_rate).min(self.capacity - 1);
-        self.release_coefficient =
-            smoothing_coefficient(self.values[Self::RELEASE_MS], self.sample_rate);
+        self.lookahead_frames = frames_for_ms(self.values[Self::LOOKAHEAD_MS], self.sample_rate).min(self.capacity - 1);
+        self.release_coefficient = smoothing_coefficient(self.values[Self::RELEASE_MS], self.sample_rate);
     }
 
     fn lookahead_peak(&self, read: usize) -> f32 {
@@ -269,8 +256,7 @@ impl DspEffect for Limiter {
             if target_gain < self.gain {
                 self.gain = target_gain;
             } else {
-                self.gain = self.release_coefficient * self.gain
-                    + (1.0 - self.release_coefficient) * target_gain;
+                self.gain = self.release_coefficient * self.gain + (1.0 - self.release_coefficient) * target_gain;
             }
 
             for (line, sample) in self
@@ -375,10 +361,8 @@ impl Gate {
     }
 
     fn recompute(&mut self) {
-        self.attack_coefficient =
-            smoothing_coefficient(self.values[Self::ATTACK_MS], self.sample_rate);
-        self.release_coefficient =
-            smoothing_coefficient(self.values[Self::RELEASE_MS], self.sample_rate);
+        self.attack_coefficient = smoothing_coefficient(self.values[Self::ATTACK_MS], self.sample_rate);
+        self.release_coefficient = smoothing_coefficient(self.values[Self::RELEASE_MS], self.sample_rate);
         self.hold_frames = frames_for_ms(self.values[Self::HOLD_MS], self.sample_rate);
         self.hold_remaining = self.hold_remaining.min(self.hold_frames);
     }

@@ -22,10 +22,7 @@ albedo_texture = "550e8400-e29b-41d4-a716-446655440000"
     assert_eq!(ctx.dependencies.len(), 1);
     let expected_id: AssetId = "550e8400-e29b-41d4-a716-446655440000".parse().unwrap();
     assert_eq!(ctx.dependencies[0], expected_id);
-    assert_eq!(
-        mat.albedo_texture.as_ref().map(Handle::id),
-        Some(expected_id)
-    );
+    assert_eq!(mat.albedo_texture.as_ref().map(Handle::id), Some(expected_id));
 }
 
 #[test]
@@ -102,9 +99,7 @@ fn double_sided_defaults_false_and_round_trips() {
     assert!(!unlit_default.double_sided);
 
     let mut ctx = LoadContext::new(AssetId::new());
-    let unlit_on = MaterialLoader
-        .load(&bake(b"double_sided = true"), &mut ctx)
-        .unwrap();
+    let unlit_on = MaterialLoader.load(&bake(b"double_sided = true"), &mut ctx).unwrap();
     assert!(unlit_on.double_sided);
 
     let mut ctx = LoadContext::new(AssetId::new());
@@ -112,9 +107,7 @@ fn double_sided_defaults_false_and_round_trips() {
     assert!(!pbr_default.double_sided);
 
     let mut ctx = LoadContext::new(AssetId::new());
-    let pbr_on = PbrMaterialLoader
-        .load(&bake(b"double_sided = true"), &mut ctx)
-        .unwrap();
+    let pbr_on = PbrMaterialLoader.load(&bake(b"double_sided = true"), &mut ctx).unwrap();
     assert!(pbr_on.double_sided);
 }
 

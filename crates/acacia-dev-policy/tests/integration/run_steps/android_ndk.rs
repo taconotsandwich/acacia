@@ -25,10 +25,7 @@ lint:
     .unwrap();
     let sdk = catalog.root().join("sdk");
     fs::create_dir(&sdk).unwrap();
-    let pins = fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/dev-tools.toml"),
-    )
-    .unwrap();
+    let pins = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/dev-tools.toml")).unwrap();
     let pin = pins
         .lines()
         .find_map(|line| {
@@ -71,10 +68,7 @@ lint:
         let steps = plan["steps"].as_array().unwrap();
         assert_eq!(steps.len(), if installed { 2 } else { 1 });
         if installed {
-            let lint = steps
-                .iter()
-                .find(|step| step["id"] == "android.lint")
-                .unwrap();
+            let lint = steps.iter().find(|step| step["id"] == "android.lint").unwrap();
             assert_eq!(lint["tiers"], json!(["android", "feature-isolation"]));
             assert_eq!(plan["left_out"], json!([]));
         } else {

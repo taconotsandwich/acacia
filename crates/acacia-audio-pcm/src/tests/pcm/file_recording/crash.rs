@@ -58,11 +58,7 @@ fn killed_recording_worker_leaves_a_decodable_checkpoint_and_unfinished_journal(
         assert_eq!(actual.unwrap(), signal(sample as u64 / 2, sample % 2));
     }
     let mut confirmed = 0;
-    for (index, line) in std::str::from_utf8(&journal_before)
-        .unwrap()
-        .lines()
-        .enumerate()
-    {
+    for (index, line) in std::str::from_utf8(&journal_before).unwrap().lines().enumerate() {
         let event: AudioFileRecordingEvent = serde_json::from_str(line).unwrap();
         match event {
             AudioFileRecordingEvent::Header { format, .. } => {
@@ -143,14 +139,12 @@ fn recording_crash_child() {
             let text = std::fs::read_to_string(AudioFileRecording::timing_path(path)).unwrap();
             let confirmed = text
                 .lines()
-                .filter_map(|line| {
-                    match serde_json::from_str::<AudioFileRecordingEvent>(line).ok()? {
-                        AudioFileRecordingEvent::Frames { file_frame, read } => {
-                            Some(file_frame + read.frames as u64)
-                        }
+                .filter_map(
+                    |line| match serde_json::from_str::<AudioFileRecordingEvent>(line).ok()? {
+                        AudioFileRecordingEvent::Frames { file_frame, read } => Some(file_frame + read.frames as u64),
                         _ => None,
-                    }
-                })
+                    },
+                )
                 .next_back();
             if confirmed == Some(48_000) {
                 return Some(());

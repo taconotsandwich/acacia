@@ -33,10 +33,7 @@ fn infinite_map_returns_error() {
 
     match err {
         AssetRegistryError::Import(msg) => {
-            assert!(
-                msg.contains("infinite"),
-                "error should mention 'infinite', got: {msg}"
-            );
+            assert!(msg.contains("infinite"), "error should mention 'infinite', got: {msg}");
         }
         other => panic!("unexpected error kind: {other:?}"),
     }
@@ -68,10 +65,7 @@ fn infinite_map_returns_error_tmx() {
 
     match err {
         AssetRegistryError::Import(msg) => {
-            assert!(
-                msg.contains("infinite"),
-                "error should mention 'infinite', got: {msg}"
-            );
+            assert!(msg.contains("infinite"), "error should mention 'infinite', got: {msg}");
         }
         other => panic!("unexpected error kind: {other:?}"),
     }

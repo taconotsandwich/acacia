@@ -48,9 +48,7 @@ fn wav_loader_from_bytes() {
     let bytes = generate_wav_bytes(22050, 1, 256);
     let loader = WavLoader;
     let mut ctx = LoadContext::new(acacia_core::AssetId::new());
-    let clip = loader
-        .load(&bytes, &mut ctx)
-        .expect("should load AudioClip");
+    let clip = loader.load(&bytes, &mut ctx).expect("should load AudioClip");
     assert_eq!(clip.sample_rate, 22050);
     assert_eq!(clip.channels, 1);
     assert_eq!(clip.frames, 256);

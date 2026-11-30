@@ -11,12 +11,9 @@ mod node_component;
 #[proc_macro_attribute]
 pub fn native_export(args: TokenStream, input: TokenStream) -> TokenStream {
     if !args.is_empty() {
-        return syn::Error::new(
-            proc_macro2::Span::call_site(),
-            "native_export takes no arguments",
-        )
-        .to_compile_error()
-        .into();
+        return syn::Error::new(proc_macro2::Span::call_site(), "native_export takes no arguments")
+            .to_compile_error()
+            .into();
     }
     native_export::expand(input.into())
         .unwrap_or_else(syn::Error::into_compile_error)
@@ -90,11 +87,7 @@ struct ComponentDeclaration {
 impl ComponentDeclaration {
     fn parse(input: &DeriveInput) -> syn::Result<Self> {
         let mut declaration = Self::default();
-        for attr in input
-            .attrs
-            .iter()
-            .filter(|attr| attr.path().is_ident("component"))
-        {
+        for attr in input.attrs.iter().filter(|attr| attr.path().is_ident("component")) {
             attr.parse_nested_meta(|meta| {
                 if meta.path.is_ident("enableable") {
                     declaration.enableable = true;
@@ -103,9 +96,7 @@ impl ComponentDeclaration {
                     declaration.name = Some(meta.value()?.parse::<LitStr>()?.value());
                     Ok(())
                 } else {
-                    Err(meta.error(
-                        "unsupported #[component] attribute; expected `enableable` or `name`",
-                    ))
+                    Err(meta.error("unsupported #[component] attribute; expected `enableable` or `name`"))
                 }
             })?;
         }

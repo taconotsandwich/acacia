@@ -73,9 +73,7 @@ pub(in crate::scenario) fn inspect_save(bytes: &[u8]) -> Result<InspectedSave, I
     })
 }
 
-pub(in crate::scenario) fn inspect_reviewed_save(
-    bytes: &[u8],
-) -> Result<InspectedSave, ReviewedSaveError> {
+pub(in crate::scenario) fn inspect_reviewed_save(bytes: &[u8]) -> Result<InspectedSave, ReviewedSaveError> {
     let inspected = inspect_save(bytes).map_err(ReviewedSaveError::Malformed)?;
     if inspected.format != REVIEWED_FORMAT {
         return Err(ReviewedSaveError::UnsupportedFormat {
@@ -117,10 +115,7 @@ impl<'a> Cursor<'a> {
     }
 
     fn array<const N: usize>(&mut self) -> Result<[u8; N], InspectionError> {
-        Ok(self
-            .bytes(N)?
-            .try_into()
-            .expect("requested slice length matches array"))
+        Ok(self.bytes(N)?.try_into().expect("requested slice length matches array"))
     }
 
     fn u32(&mut self) -> Result<u32, InspectionError> {

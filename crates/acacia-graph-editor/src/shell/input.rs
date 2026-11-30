@@ -8,8 +8,7 @@ use crate::{
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton,
-    UiPropertyId,
+    UiActionModifiers, UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton, UiPropertyId,
 };
 use acacia_ui_script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
@@ -63,9 +62,7 @@ impl Input {
     ) -> Option<()> {
         self.release_focus(session);
         let claim_owner = owner.clone();
-        let claim = session.with_services(move |services| {
-            services.claim_input(claim_owner, InputContext::Graph)
-        })?;
+        let claim = session.with_services(move |services| services.claim_input(claim_owner, InputContext::Graph))?;
         self.focus = Some(Focus {
             element,
             window,
@@ -93,9 +90,7 @@ impl Input {
     /// does not starts the count over.
     pub(super) fn second_click(&mut self, now: f64, point: [f32; 2]) -> bool {
         let double = self.last_click.take().is_some_and(|(previous, origin)| {
-            now - previous <= 0.35
-                && (point[0] - origin[0]).abs() <= 4.0
-                && (point[1] - origin[1]).abs() <= 4.0
+            now - previous <= 0.35 && (point[0] - origin[0]).abs() <= 4.0 && (point[1] - origin[1]).abs() <= 4.0
         });
         if !double {
             self.last_click = Some((now, point));
@@ -119,10 +114,7 @@ impl Input {
         changed: bool,
         now: f64,
     ) -> bool {
-        let expired = self
-            .rejected_port
-            .as_ref()
-            .is_some_and(|(_, until)| now >= *until);
+        let expired = self.rejected_port.as_ref().is_some_and(|(_, until)| now >= *until);
         if expired || changed {
             self.rejected_port = None;
         }
@@ -223,19 +215,11 @@ impl Graph {
         {
             return Some(result);
         }
-        let canvas_control = matches!(
-            id,
-            "graph-canvas" | "graph-node" | "graph-port" | "graph-minimap"
-        );
+        let canvas_control = matches!(id, "graph-canvas" | "graph-node" | "graph-port" | "graph-minimap");
         if event.what() == (UiEventId::Hover, UiEventPhase::Start) && canvas_control {
             self.input.hovered = Some((event.window(), event.source()));
             self.input.hovered_port = (id == "graph-port")
-                .then(|| {
-                    event
-                        .item_text_key()?
-                        .strip_prefix("port:")
-                        .map(str::to_owned)
-                })
+                .then(|| event.item_text_key()?.strip_prefix("port:").map(str::to_owned))
                 .flatten();
         }
         if event.what() == (UiEventId::Hover, UiEventPhase::End)
@@ -294,18 +278,13 @@ impl Graph {
                 .claim_focus(event.source(), event.window(), owner?.clone(), session)?;
             return Some(Ok(()));
         }
-        if event.what() == (UiEventId::Command, UiEventPhase::End)
-            || event.changed() == Some(UiPropertyId::VALUE)
-        {
+        if event.what() == (UiEventId::Command, UiEventPhase::End) || event.changed() == Some(UiPropertyId::VALUE) {
             return self.toolbar(event, session);
         }
         let UiActionPayloadData::Pointer(pointer) = event.payload()? else {
             return None;
         };
-        let point = [
-            pointer.window_x - self.bounds[0],
-            pointer.window_y - self.bounds[1],
-        ];
+        let point = [pointer.window_x - self.bounds[0], pointer.window_y - self.bounds[1]];
         if canvas_control {
             self.input.cursor = point;
         }
@@ -327,11 +306,7 @@ impl Graph {
                 (point[1] - panel.pan[1]) / panel.zoom,
             ];
             let blank = session.with_services(move |services| {
-                services
-                    .domain::<GraphSurfaceState>()
-                    .hit_at(surface)
-                    .kind
-                    .is_empty()
+                services.domain::<GraphSurfaceState>().hit_at(surface).kind.is_empty()
             })?;
             if blank && self.input.second_click(now, point) {
                 self.menus.open_create(session, point);
@@ -346,14 +321,10 @@ impl Graph {
             self.input.cancel_capture();
             let owner = owner?.clone();
             let canvas = elements.get("graph-canvas")?;
-            self.input
-                .claim_focus(canvas, event.window(), owner, session)?;
+            self.input.claim_focus(canvas, event.window(), owner, session)?;
             self.input.focus_canvas = Some(canvas);
             let minimap = if id == "graph-minimap" {
-                let rect = snapshot
-                    .element(elements.get("graph-minimap")?)?
-                    .rect
-                    .get()?;
+                let rect = snapshot.element(elements.get("graph-minimap")?)?.rect.get()?;
                 let viewport = GraphRect {
                     x: -panel.pan[0] / panel.zoom,
                     y: -panel.pan[1] / panel.zoom,
@@ -383,16 +354,12 @@ impl Graph {
                     Some(key) if id == "graph-node" => key
                         .strip_prefix("node:")
                         .map_or(GraphPress::Canvas, |node| GraphPress::Node(node.into())),
-                    Some(key) if id == "graph-port" => {
-                        GraphPress::Port(key.strip_prefix("port:")?.into())
-                    }
+                    Some(key) if id == "graph-port" => GraphPress::Port(key.strip_prefix("port:")?.into()),
                     _ => GraphPress::Canvas,
                 },
                 _ => return None,
             };
-            let point = minimap.map_or(point, |map| {
-                map_point(map, [pointer.window_x, pointer.window_y])
-            });
+            let point = minimap.map_or(point, |map| map_point(map, [pointer.window_x, pointer.window_y]));
             let additive = event.modifiers().contains(UiActionModifiers::SHIFT)
                 || event.modifiers().contains(UiActionModifiers::CONTROL);
             let mut gesture = std::mem::take(&mut self.input.gesture);
@@ -413,8 +380,7 @@ impl Graph {
             })?;
             self.input.gesture = gesture;
             self.input.preview = preview;
-            let owns_access =
-                event.source() != canvas && Some(event.source()) != elements.get("graph-minimap");
+            let owns_access = event.source() != canvas && Some(event.source()) != elements.get("graph-minimap");
             self.input.capture = Some(Capture {
                 source: event.source(),
                 window: event.window(),
@@ -432,9 +398,9 @@ impl Graph {
         if capture.source != event.source() || capture.window != event.window() {
             return None;
         }
-        let point = capture.minimap.map_or(point, |map| {
-            map_point(map, [pointer.window_x, pointer.window_y])
-        });
+        let point = capture
+            .minimap
+            .map_or(point, |map| map_point(map, [pointer.window_x, pointer.window_y]));
         let mut gesture = std::mem::take(&mut self.input.gesture);
         if event.what() == (UiEventId::Hover, UiEventPhase::Update) {
             let (gesture, preview) = session.with_services(move |services| {
@@ -444,34 +410,22 @@ impl Graph {
             self.input.gesture = gesture;
             self.input.preview = preview;
             Some(Ok(()))
-        } else if event.what() == (UiEventId::Press, UiEventPhase::End)
-            && pointer.button == capture.button
-        {
+        } else if event.what() == (UiEventId::Press, UiEventPhase::End) && pointer.button == capture.button {
             let end = session.with_services(move |services| {
                 let mut session = services.session().borrow_mut();
-                let end = gesture.finish(
-                    &mut session,
-                    &services.domain::<GraphSurfaceState>(),
-                    point,
-                    false,
-                );
+                let end = gesture.finish(&mut session, &services.domain::<GraphSurfaceState>(), point, false);
                 if let Some(command) = &end.command {
-                    services
-                        .render()
-                        .refresh_editor(&mut session, &command.refresh_hints);
+                    services.render().refresh_editor(&mut session, &command.refresh_hints);
                 }
                 end
             })?;
             self.input.cancel_capture();
             self.input.canvas_click = end.canvas_click;
-            self.input.rejected_port =
-                (!end.rejected_port.is_empty()).then_some((end.rejected_port, now + 0.24));
+            self.input.rejected_port = (!end.rejected_port.is_empty()).then_some((end.rejected_port, now + 0.24));
             if end.context_menu {
                 self.menus.open_context(session, point);
             }
-            let result = end
-                .command
-                .map_or(Ok(()), acacia_editor_ui::actions::result);
+            let result = end.command.map_or(Ok(()), acacia_editor_ui::actions::result);
             Some(match end.node_click {
                 Some(node) if result.is_ok() => self.node_clicked(node, point, now, session),
                 _ => result,
@@ -482,11 +436,7 @@ impl Graph {
         }
     }
 
-    fn toolbar(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    fn toolbar(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         let id = event.authored_id();
         if event.what() == (UiEventId::Command, UiEventPhase::End) {
             let step = match id {
@@ -506,17 +456,12 @@ impl Graph {
         let checked = checked.get();
         match id {
             "graph-snap" => {
-                session.with_services(move |services| {
-                    services
-                        .domain::<GraphSurfaceState>()
-                        .set_snap_enabled(checked)
-                })?;
+                session
+                    .with_services(move |services| services.domain::<GraphSurfaceState>().set_snap_enabled(checked))?;
             }
             "graph-map" => {
                 session.with_services(move |services| {
-                    services
-                        .domain::<GraphSurfaceState>()
-                        .set_minimap_visible(checked)
+                    services.domain::<GraphSurfaceState>().set_minimap_visible(checked)
                 })?;
             }
             _ => return None,
@@ -544,15 +489,10 @@ impl Graph {
         self.input.cancel_capture();
         session
             .with_session(move |session| {
-                let Some(zoom) = session
-                    .graphs()
-                    .graph_snapshot()
-                    .map(|graph| graph.view.zoom)
-                else {
+                let Some(zoom) = session.graphs().graph_snapshot().map(|graph| graph.view.zoom) else {
                     return Ok(());
                 };
-                zoom_graph_at(session, zoom * step, point)
-                    .map_or(Ok(()), acacia_editor_ui::actions::result)
+                zoom_graph_at(session, zoom * step, point).map_or(Ok(()), acacia_editor_ui::actions::result)
             })
             .unwrap_or_else(|| Err("Graph services are unavailable".into()))
     }

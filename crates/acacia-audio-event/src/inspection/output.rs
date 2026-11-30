@@ -81,16 +81,14 @@ pub(super) fn capture(
             }
         })
         .collect();
-    let objects = audio
-        .audio_object_config()
-        .map(|config| AudioObjectInspection {
-            bus: config.bus.clone(),
-            max_objects: config.max_objects,
-            fallback: config.fallback,
-            objects: audio.audio_objects().to_vec(),
-            folded: audio.folded_audio_objects().collect(),
-            error: audio.audio_objects_error().map(str::to_owned),
-        });
+    let objects = audio.audio_object_config().map(|config| AudioObjectInspection {
+        bus: config.bus.clone(),
+        max_objects: config.max_objects,
+        fallback: config.fallback,
+        objects: audio.audio_objects().to_vec(),
+        folded: audio.folded_audio_objects().collect(),
+        error: audio.audio_objects_error().map(str::to_owned),
+    });
     let haptics: Vec<_> = audio
         .haptic_buses()
         .filter_map(|bus| {
@@ -105,11 +103,9 @@ pub(super) fn capture(
             })
         })
         .collect();
-    (!secondaries.is_empty() || objects.is_some() || !haptics.is_empty()).then_some(
-        OutputInspection {
-            secondaries,
-            objects,
-            haptics,
-        },
-    )
+    (!secondaries.is_empty() || objects.is_some() || !haptics.is_empty()).then_some(OutputInspection {
+        secondaries,
+        objects,
+        haptics,
+    })
 }

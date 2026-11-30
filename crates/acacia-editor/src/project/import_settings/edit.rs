@@ -6,12 +6,9 @@ use acacia_import::{ImportOptions, ProjectImportService};
 use crate::state::EditorState;
 
 use super::super::paths::{
-    open_project_dir_from_state, parse_asset_id, resolve_asset_source_file,
-    source_path_from_registry_path,
+    open_project_dir_from_state, parse_asset_id, resolve_asset_source_file, source_path_from_registry_path,
 };
-use super::super::{
-    AssetFilesystemOperation, EditorProjectError, asset_entries_from_import_transaction,
-};
+use super::super::{AssetFilesystemOperation, EditorProjectError, asset_entries_from_import_transaction};
 use super::binding::resolve_binding;
 use super::value::{parse_editor_value, parse_json_pointer, setting_type_at_pointer};
 
@@ -45,22 +42,18 @@ pub(in crate::project) fn set_project_importer_setting_journaled(
             binding.schema.clone(),
         )
     };
-    schema
-        .validate(&current_settings)
-        .map_err(AssetRegistryError::from)?;
+    schema.validate(&current_settings).map_err(AssetRegistryError::from)?;
 
-    let segments = parse_json_pointer(setting_pointer).map_err(|message| {
-        EditorProjectError::InvalidImporterSettingValue {
+    let segments =
+        parse_json_pointer(setting_pointer).map_err(|message| EditorProjectError::InvalidImporterSettingValue {
             path: setting_pointer.to_string(),
             message,
-        }
-    })?;
-    let setting_type = setting_type_at_pointer(&schema, setting_pointer).map_err(|_| {
-        EditorProjectError::UnknownImporterSetting {
+        })?;
+    let setting_type =
+        setting_type_at_pointer(&schema, setting_pointer).map_err(|_| EditorProjectError::UnknownImporterSetting {
             importer_id: importer_id.clone(),
             path: setting_pointer.to_string(),
-        }
-    })?;
+        })?;
     let replacement = parse_editor_value(setting_type, raw_value).map_err(|message| {
         EditorProjectError::InvalidImporterSettingValue {
             path: setting_pointer.to_string(),
@@ -68,12 +61,12 @@ pub(in crate::project) fn set_project_importer_setting_journaled(
         }
     })?;
     let settings = replace_setting(&current_settings, &segments, replacement, setting_pointer)?;
-    schema.validate(&settings).map_err(|error| {
-        EditorProjectError::InvalidImporterSettingValue {
+    schema
+        .validate(&settings)
+        .map_err(|error| EditorProjectError::InvalidImporterSettingValue {
             path: setting_pointer.to_string(),
             message: error.to_string(),
-        }
-    })?;
+        })?;
 
     let label = format!("Edit importer setting {asset_id}{setting_pointer}");
     if settings == current_settings {

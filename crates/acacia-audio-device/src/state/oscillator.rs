@@ -14,10 +14,7 @@ pub(crate) enum StartSource<'a> {
     ),
     Graph(&'a acacia_audio_source_graph::SourceGraph),
     Oscillator(OscillatorOptions),
-    Granular(
-        &'a AudioClip,
-        acacia_audio_voice::voice::granular::GranularOptions,
-    ),
+    Granular(&'a AudioClip, acacia_audio_voice::voice::granular::GranularOptions),
 }
 
 impl<'a> StartSource<'a> {
@@ -31,25 +28,18 @@ impl<'a> StartSource<'a> {
                 .outputs
                 .iter()
                 .find_map(|pin| match (&*pin.name, pin.signal) {
-                    ("audio", acacia_audio_source_graph::GraphSignal::Audio { channels }) => {
-                        Some(channels)
-                    }
+                    ("audio", acacia_audio_source_graph::GraphSignal::Audio { channels }) => Some(channels),
                     _ => None,
                 })
                 .expect("prepared graph has an audio output"),
         }
     }
-    pub(super) fn validate(
-        self,
-        output_rate: u32,
-        options: &PlayOptions,
-    ) -> Result<(), AudioError> {
+    pub(super) fn validate(self, output_rate: u32, options: &PlayOptions) -> Result<(), AudioError> {
         match self {
             Self::Clip(clip) => acacia_audio_core::validate_clip(clip, output_rate),
             Self::Midi(_, timeline, sampler) => {
                 sampler.validate_timeline(timeline, output_rate)?;
-                if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some()
-                {
+                if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some() {
                     return Err(AudioError::InvalidParameter {
                         name: "MIDI sampler",
                         reason: "use MIDI timeline controls for seek and looping",
@@ -73,8 +63,7 @@ impl<'a> StartSource<'a> {
             Self::Granular(clip, granular) => {
                 acacia_audio_voice::voice::granular::validate_clip(clip)?;
                 granular.validate()?;
-                if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some()
-                {
+                if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some() {
                     return Err(acacia_audio_voice::voice::granular::invalid(
                         "granular",
                         "use granular looping and seek controls",
@@ -84,8 +73,7 @@ impl<'a> StartSource<'a> {
             }
             Self::Oscillator(oscillator) => {
                 oscillator.validate(output_rate)?;
-                if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some()
-                {
+                if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some() {
                     return Err(AudioError::InvalidParameter {
                         name: "oscillator",
                         reason: "live oscillators have no clip to seek or loop",
@@ -105,9 +93,7 @@ impl<'a> StartSource<'a> {
                     AudioClipData::Streaming { .. } => clip.frames,
                 },
             ),
-            Self::Oscillator(_) | Self::Granular(..) | Self::Graph(_) | Self::Midi(..) => {
-                (output_rate, 0)
-            }
+            Self::Oscillator(_) | Self::Granular(..) | Self::Graph(_) | Self::Midi(..) => (output_rate, 0),
         }
     }
     pub(super) fn clip(self) -> Option<&'a AudioClip> {
@@ -133,26 +119,17 @@ impl AudioState {
         self.play_source(StartSource::Oscillator(oscillator), options)
     }
     pub fn oscillator(&self, voice: VoiceId) -> Result<OscillatorOptions, AudioError> {
-        self.tracked(voice)?
-            .oscillator
-            .ok_or(AudioError::InvalidParameter {
-                name: "voice",
-                reason: "is not a live oscillator",
-            })
+        self.tracked(voice)?.oscillator.ok_or(AudioError::InvalidParameter {
+            name: "voice",
+            reason: "is not a live oscillator",
+        })
     }
     /// Change the waveform or frequency without restarting phase. Changing
     /// the noise seed restarts only the noise sequence.
-    pub fn set_oscillator(
-        &mut self,
-        voice_id: VoiceId,
-        oscillator: OscillatorOptions,
-    ) -> Result<(), AudioError> {
+    pub fn set_oscillator(&mut self, voice_id: VoiceId, oscillator: OscillatorOptions) -> Result<(), AudioError> {
         oscillator.validate(self.clock.sample_rate())?;
         self.oscillator(voice_id)?;
-        self.send_control(AudioCommand::SetOscillator {
-            voice_id,
-            oscillator,
-        })?;
+        self.send_control(AudioCommand::SetOscillator { voice_id, oscillator })?;
         self.tracked_voices
             .get_mut(&voice_id)
             .expect("validated oscillator")
@@ -163,11 +140,7 @@ impl AudioState {
     /// Set phase to a fraction of one cycle in [0, 1) at the next command boundary.
     /// A scheduled or paused oscillator keeps this phase until it renders again.
     /// Playback position, effect state, and the noise sequence are unchanged.
-    pub fn reset_oscillator_phase(
-        &mut self,
-        voice_id: VoiceId,
-        phase: f64,
-    ) -> Result<(), AudioError> {
+    pub fn reset_oscillator_phase(&mut self, voice_id: VoiceId, phase: f64) -> Result<(), AudioError> {
         acacia_audio_voice::voice::oscillator::Oscillator::validate_phase(phase)?;
         self.oscillator(voice_id)?;
         self.send_control(AudioCommand::ResetOscillatorPhase { voice_id, phase })

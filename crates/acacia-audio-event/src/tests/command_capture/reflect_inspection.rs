@@ -7,9 +7,8 @@ use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::{Placement, PlayOptions};
 use acacia_audio_spatial::spatial::rooms::{ReflectiveRoom, RoomGraph};
 use acacia_audio_spatial::{
-    reverb_zone::ReverbZoneBounds, schema::AudioReflectSettings, schema::AudioRoom,
-    spatial::ListenerState, spatial::attenuation::Attenuation,
-    spatial::attenuation::AttenuationModel, spatial::listeners::AudioListener,
+    reverb_zone::ReverbZoneBounds, schema::AudioReflectSettings, schema::AudioRoom, spatial::ListenerState,
+    spatial::attenuation::Attenuation, spatial::attenuation::AttenuationModel, spatial::listeners::AudioListener,
 };
 use glam::{Quat, Vec3};
 
@@ -45,10 +44,7 @@ fn inspection_and_live_edits_read_and_set_the_settings() {
         processors: None,
         capture: None,
     });
-    assert!(matches!(
-        result,
-        Ok(crate::live_update::AudioLiveEditResult::Accepted)
-    ));
+    assert!(matches!(result, Ok(crate::live_update::AudioLiveEditResult::Accepted)));
     assert_eq!(scene.run.audio.reflection_settings().max_order, 3);
 
     let broken: crate::live_update::AudioLiveEdit = serde_json::from_value(serde_json::json!({
@@ -183,9 +179,7 @@ fn settings(max_order: u8) -> AudioReflectSettings {
 }
 
 fn clip() -> AudioClip {
-    let samples: Vec<_> = (0..256)
-        .map(|index| (index as f32 * 0.37).sin() * 0.4)
-        .collect();
+    let samples: Vec<_> = (0..256).map(|index| (index as f32 * 0.37).sin() * 0.4).collect();
     AudioClip::buffered(samples.into(), 24000, 1, 256, 256.0 / 24000.0)
 }
 

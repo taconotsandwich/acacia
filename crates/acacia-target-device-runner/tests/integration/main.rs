@@ -10,8 +10,7 @@ use acacia_validation::{
     EvidenceDigest,
     target_runtime::{
         CONTROLLED_FRAME_COUNT, PROTOCOL_VERSION, REQUEST_SCHEMA, TargetRuntimeFileIdentity,
-        TargetRuntimeInputArtifact, TargetRuntimeRequest, TargetRuntimeResult,
-        TargetRuntimeWorldProjection,
+        TargetRuntimeInputArtifact, TargetRuntimeRequest, TargetRuntimeResult, TargetRuntimeWorldProjection,
     },
 };
 
@@ -58,11 +57,7 @@ fn misuse_exits_two_without_writing_a_result() {
     fs::write(&result_path, b"claimed").unwrap();
     let output = run(root, &arguments, &[]);
     assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
-    assert!(
-        stderr(&output).contains("claim result"),
-        "{}",
-        stderr(&output)
-    );
+    assert!(stderr(&output).contains("claim result"), "{}", stderr(&output));
     assert_eq!(fs::read(&result_path).unwrap(), b"claimed");
     assert!(!root.join("target-runtime-runner").exists());
 }
@@ -99,19 +94,14 @@ fn a_failed_install_becomes_a_result_with_a_launch_error() {
     .unwrap();
     fs::set_permissions(&adb, fs::Permissions::from_mode(0o755)).unwrap();
     let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-    let options = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated);
-    writer
-        .start_file("lib/arm64-v8a/libprobe.so", options)
-        .unwrap();
+    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    writer.start_file("lib/arm64-v8a/libprobe.so", options).unwrap();
     writer.write_all(b"arm64 executable").unwrap();
     let apk = writer.finish().unwrap().into_inner();
     let package = write(root, "probe.apk", &apk);
     let request = request(root, "android", &package);
     let mut paths = vec![tools.clone()];
-    paths.extend(std::env::split_paths(
-        &std::env::var_os("PATH").unwrap_or_default(),
-    ));
+    paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
     let path = std::env::join_paths(paths).unwrap();
 
     let result = run_request(
@@ -131,11 +121,7 @@ fn a_failed_install_becomes_a_result_with_a_launch_error() {
     assert_eq!(result.launched_executable, request.executable.identity);
 }
 
-fn run_request(
-    root: &Path,
-    request: &TargetRuntimeRequest,
-    environment: &[(&str, &OsStr)],
-) -> TargetRuntimeResult {
+fn run_request(root: &Path, request: &TargetRuntimeRequest, environment: &[(&str, &OsStr)]) -> TargetRuntimeResult {
     let request_path = root.join("request.json");
     let result_path = root.join("result.json");
     fs::write(&request_path, serde_json::to_vec(request).unwrap()).unwrap();

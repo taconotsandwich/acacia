@@ -149,10 +149,7 @@ impl Timeline {
         };
         if elapsed_runs >= runs {
             let (iteration, progress) = self.last_run();
-            return self
-                .fill
-                .fills_after()
-                .then(|| self.directed(iteration, progress));
+            return self.fill.fills_after().then(|| self.directed(iteration, progress));
         }
         let iteration = elapsed_runs.floor();
         Some(self.directed(iteration, elapsed_runs - iteration))

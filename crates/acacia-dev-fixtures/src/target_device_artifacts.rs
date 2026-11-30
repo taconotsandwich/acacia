@@ -74,9 +74,7 @@ impl TargetRuntimeProbe {
     /// arm64 library directory, or inside the iOS app bundle.
     pub const fn executable(self) -> &'static str {
         match self {
-            Self::Android => {
-                "target/acacia-dev/acceptance-target-runtime/android/libacacia_runtime.so"
-            }
+            Self::Android => "target/acacia-dev/acceptance-target-runtime/android/libacacia_runtime.so",
             Self::Ios => "target/acacia-dev/acceptance-target-runtime/ios/targetruntimeprobe",
         }
     }
@@ -95,18 +93,11 @@ pub fn stage_target_runtime_probe(args: Vec<String>) -> Result<(), String> {
     copy_probe_fixture(&root, &project)?;
     // The CLI finds its import worker only beside its own executable.
     let cli = bin.join(format!("acacia{}", std::env::consts::EXE_SUFFIX));
-    publish_executable(
-        "acceptance Acacia CLI",
-        &root.join(ACCEPTANCE_ACACIA_CLI),
-        &cli,
-    )?;
+    publish_executable("acceptance Acacia CLI", &root.join(ACCEPTANCE_ACACIA_CLI), &cli)?;
     publish_executable(
         "import fixture worker",
         &root.join(IMPORT_FIXTURE_WORKER),
-        &bin.join(format!(
-            "acacia-import-worker{}",
-            std::env::consts::EXE_SUFFIX
-        )),
+        &bin.join(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX)),
     )?;
     let artifact = build_probe(&cli, &project, probe)?;
     println!(
@@ -143,9 +134,7 @@ pub fn stage_target_runtime_probe(args: Vec<String>) -> Result<(), String> {
 fn parse_probe_operands(args: &[String]) -> Result<TargetRuntimeProbe, String> {
     let probe = match args {
         [name, cli, worker] if cli == ACCEPTANCE_ACACIA_CLI && worker == IMPORT_FIXTURE_WORKER => {
-            TargetRuntimeProbe::ALL
-                .into_iter()
-                .find(|probe| probe.name() == name)
+            TargetRuntimeProbe::ALL.into_iter().find(|probe| probe.name() == name)
         }
         _ => None,
     };
@@ -162,15 +151,13 @@ fn copy_probe_fixture(root: &Path, project: &Path) -> Result<(), String> {
     for relative in PROBE_FIXTURE_FILES {
         let destination = project.join(relative);
         if let Some(parent) = destination.parent() {
-            fs::create_dir_all(parent)
-                .map_err(|error| format!("create {}: {error}", parent.display()))?;
+            fs::create_dir_all(parent).map_err(|error| format!("create {}: {error}", parent.display()))?;
         }
         fs::copy(fixture.join(relative), &destination)
             .map_err(|error| format!("copy probe fixture file {relative}: {error}"))?;
     }
     let manifest = project.join(PROBE_MANIFEST);
-    let source = fs::read_to_string(&manifest)
-        .map_err(|error| format!("read {}: {error}", manifest.display()))?;
+    let source = fs::read_to_string(&manifest).map_err(|error| format!("read {}: {error}", manifest.display()))?;
     fs::write(&manifest, relocate_path_dependencies(&source)?)
         .map_err(|error| format!("write {}: {error}", manifest.display()))?;
     // The CLI's builds are not locked, so the copy resolves from the
@@ -205,10 +192,7 @@ fn build_probe(cli: &Path, project: &Path, probe: TargetRuntimeProbe) -> Result<
         .map_err(|error| format!("start the {target} probe build: {error}"))?;
     let artifact = probe_artifact(&output.stdout, target)?;
     if !output.status.success() {
-        return Err(format!(
-            "the {target} probe build exited with {}",
-            output.status
-        ));
+        return Err(format!("the {target} probe build exited with {}", output.status));
     }
     contained(&artifact, project, "probe build artifact")
 }
@@ -248,8 +232,7 @@ fn probe_artifact(stdout: &[u8], target: &str) -> Result<PathBuf, String> {
 
 fn extract_apk_library(apk: &Path, name: &str, library: &Path) -> Result<(), String> {
     let entry = format!("lib/arm64-v8a/{name}");
-    let file = fs::File::create(library)
-        .map_err(|error| format!("create {}: {error}", library.display()))?;
+    let file = fs::File::create(library).map_err(|error| format!("create {}: {error}", library.display()))?;
     let status = Command::new("unzip")
         .arg("-p")
         .arg(apk)
@@ -280,10 +263,7 @@ fn archive_app(app: &Path, archive: &Path) -> Result<(), String> {
     if status.success() {
         Ok(())
     } else {
-        Err(format!(
-            "ditto could not archive {} ({status})",
-            app.display()
-        ))
+        Err(format!("ditto could not archive {} ({status})", app.display()))
     }
 }
 

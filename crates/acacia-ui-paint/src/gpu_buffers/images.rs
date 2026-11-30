@@ -15,8 +15,8 @@ impl UiGpuBuffers {
         }
 
         let texture_format = image_wgpu_format(image.format);
-        let required_usages = acacia_gpu::api::TextureUsages::TEXTURE_BINDING
-            | acacia_gpu::api::TextureUsages::COPY_DST;
+        let required_usages =
+            acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
         if !gpu
             .texture_format_capabilities(texture_format)
             .is_some_and(|capabilities| capabilities.allowed_usages.contains(required_usages))
@@ -61,8 +61,7 @@ impl UiGpuBuffers {
         }
 
         let view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
-        let bind_groups =
-            image_source_bind_groups(gpu, pipeline_res, &view, "ui_image_texture_bg")?;
+        let bind_groups = image_source_bind_groups(gpu, pipeline_res, &view, "ui_image_texture_bg")?;
 
         self.sources.insert(
             source.clone(),
@@ -110,8 +109,7 @@ impl UiGpuBuffers {
             if entry.planar.is_some() {
                 continue;
             }
-            entry.bind_groups =
-                image_source_bind_groups(gpu, pipeline_res, &entry.view, "ui_image_texture_bg")?;
+            entry.bind_groups = image_source_bind_groups(gpu, pipeline_res, &entry.view, "ui_image_texture_bg")?;
         }
         Ok(())
     }
@@ -142,10 +140,7 @@ impl UiGpuBuffers {
     /// A mask is bound beside a layer's surface rather than in a group of its
     /// own, so it is the view that is wanted here and not the bind group an
     /// image batch would sample.
-    pub fn image_source_view(
-        &self,
-        source: &UiImageSource,
-    ) -> Option<&acacia_gpu::api::TextureView> {
+    pub fn image_source_view(&self, source: &UiImageSource) -> Option<&acacia_gpu::api::TextureView> {
         self.sources.get(source).map(|entry| &entry.view)
     }
 
@@ -169,13 +164,7 @@ pub(crate) fn image_source_bind_groups(
     label: &'static str,
 ) -> Result<[acacia_gpu::api::BindGroup; 2], acacia_gpu::GpuError> {
     let smooth = image_source_bind_group(gpu, pipeline_res, view, label, &pipeline_res.sampler)?;
-    let pixelated = image_source_bind_group(
-        gpu,
-        pipeline_res,
-        view,
-        label,
-        &pipeline_res.sampler_pixelated,
-    )?;
+    let pixelated = image_source_bind_group(gpu, pipeline_res, view, label, &pipeline_res.sampler_pixelated)?;
     Ok([smooth, pixelated])
 }
 

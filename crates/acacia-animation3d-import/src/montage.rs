@@ -24,10 +24,7 @@ impl TypedDataImporter for MontageImporter {
         MONTAGE_TYPE_NAME
     }
 
-    fn references(
-        &self,
-        source: AcaciaDataSource<'_>,
-    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
+    fn references(&self, source: AcaciaDataSource<'_>) -> Result<Vec<FieldReference>, AssetRegistryError> {
         let montage = read_source(source)?.montage;
         let mut seen = HashSet::new();
         let mut references = Vec::new();
@@ -62,9 +59,7 @@ impl TypedDataImporter for MontageImporter {
                     acacia_animation3d::asset_codec::decode(&bytes).ok()?;
                 Some(clip.duration)
             })
-            .map_err(|error| {
-                AssetRegistryError::Import(format!("{}: {error}", ctx.source_path()))
-            })?;
+            .map_err(|error| AssetRegistryError::Import(format!("{}: {error}", ctx.source_path())))?;
         let bytes = acacia_animation3d::asset_codec::encode(&montage)
             .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
         let dependencies = ctx

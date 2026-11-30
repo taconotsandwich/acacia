@@ -49,10 +49,7 @@ impl LightmapData {
         Ok(Self { size, rgba16_float })
     }
 
-    pub fn from_samples(
-        size: [u32; 2],
-        samples: &[ProbeVolumeSample],
-    ) -> Result<Self, &'static str> {
+    pub fn from_samples(size: [u32; 2], samples: &[ProbeVolumeSample]) -> Result<Self, &'static str> {
         let count = channels(size).ok_or("invalid lightmap dimensions")?;
         let texels = count / (LIGHTMAP_COEFFICIENT_LAYERS * 4);
         if samples.len() != texels {
@@ -73,8 +70,7 @@ impl LightmapData {
             ];
             for (layer, value) in values.into_iter().enumerate() {
                 for (channel, value) in value.to_array().into_iter().enumerate() {
-                    packed[(layer * texels + index) * 4 + channel] =
-                        crate::probe_volume_data::encode_channel(value);
+                    packed[(layer * texels + index) * 4 + channel] = crate::probe_volume_data::encode_channel(value);
                 }
             }
         }
@@ -95,9 +91,7 @@ impl LightmapData {
         }
         let layer = |layer| {
             let at = (layer * texels + index) * 4;
-            let rgb = Vec3::from_array(
-                [0, 1, 2].map(|c| f32::from(f16::from_bits(self.rgba16_float[at + c]))),
-            );
+            let rgb = Vec3::from_array([0, 1, 2].map(|c| f32::from(f16::from_bits(self.rgba16_float[at + c]))));
             (rgb, f32::from(f16::from_bits(self.rgba16_float[at + 3])))
         };
         Some(ProbeVolumeSample {
@@ -128,8 +122,7 @@ impl LightmapData {
     }
 
     pub fn decode(bytes: &[u8]) -> Result<Self, String> {
-        acacia_binary::typed_payload::decode(Self::TYPE_NAME, bytes)
-            .map_err(|error| error.to_string())
+        acacia_binary::typed_payload::decode(Self::TYPE_NAME, bytes).map_err(|error| error.to_string())
     }
 }
 

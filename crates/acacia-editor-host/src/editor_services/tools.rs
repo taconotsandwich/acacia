@@ -33,9 +33,7 @@ impl EditorServices {
         };
         let dimension = snapshot.tool_dimension(self.render.viewport_view_state().0.index());
         if !tool.supports_dimension(dimension) {
-            return self.refuse_tool_activation(format!(
-                "Editor tool '{id}' is not available for {dimension}."
-            ));
+            return self.refuse_tool_activation(format!("Editor tool '{id}' is not available for {dimension}."));
         }
         if tool.id.builtin().is_none() {
             let available = self
@@ -44,13 +42,10 @@ impl EditorServices {
             match available {
                 Ok(true) => {}
                 Ok(false) => {
-                    return self
-                        .refuse_tool_activation(format!("Editor tool '{id}' is not available."));
+                    return self.refuse_tool_activation(format!("Editor tool '{id}' is not available."));
                 }
                 Err(error) => {
-                    return self.refuse_tool_activation(format!(
-                        "Editor tool '{id}' could not activate: {error}"
-                    ));
+                    return self.refuse_tool_activation(format!("Editor tool '{id}' could not activate: {error}"));
                 }
             }
         }
@@ -117,12 +112,10 @@ impl EditorServices {
         match result {
             Ok(true) => self.extension_tool.borrow_mut().active = Some(id.to_owned()),
             Ok(false) => {
-                self.session
-                    .borrow_mut()
-                    .push_console_entry(ConsoleEntry::info(
-                        format!("Editor tool '{id}' is not available, so Select is active."),
-                        "toolbar",
-                    ));
+                self.session.borrow_mut().push_console_entry(ConsoleEntry::info(
+                    format!("Editor tool '{id}' is not available, so Select is active."),
+                    "toolbar",
+                ));
                 self.give_up_tool();
             }
             Err(error) => {
@@ -137,10 +130,7 @@ impl EditorServices {
             ExtensionProvider::CoreClr => Ok(ExtensionProvider::CoreClr),
             provider => {
                 if self.rust_editor(provider).is_some()
-                    && self
-                        .call_rust_editor(provider, "hasTool", id.into())?
-                        .as_bool()
-                        == Some(true)
+                    && self.call_rust_editor(provider, "hasTool", id.into())?.as_bool() == Some(true)
                 {
                     return Ok(provider);
                 }
@@ -202,15 +192,9 @@ impl EditorServices {
     }
 
     pub(crate) fn finish_tool_operation_scope(&self, cause: &str) {
-        let depth = self
-            .extension_tool
-            .borrow_mut()
-            .operation_scope_depth
-            .take();
+        let depth = self.extension_tool.borrow_mut().operation_scope_depth.take();
         if let Some(depth) = depth {
-            self.session
-                .borrow_mut()
-                .close_operation_scopes(depth, cause);
+            self.session.borrow_mut().close_operation_scopes(depth, cause);
         }
     }
 

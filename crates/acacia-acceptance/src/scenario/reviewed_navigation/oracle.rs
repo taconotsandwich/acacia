@@ -83,10 +83,9 @@ impl NavigationObservation {
         format!(
             "public-route independent cost {}, Dijkstra minimum {:.9}, public geometric length \
              {:.9}",
-            self.selected.as_ref().map_or_else(
-                || "unavailable".to_owned(),
-                |selected| format!("{:.9}", selected.cost)
-            ),
+            self.selected
+                .as_ref()
+                .map_or_else(|| "unavailable".to_owned(), |selected| format!("{:.9}", selected.cost)),
             self.expected.cost,
             self.geometric_length,
         )
@@ -154,19 +153,12 @@ pub(in crate::scenario) fn observe_public_query(
 
     let (start_polygon, goal_polygon) = independent_endpoints(mesh)?;
     let expected = independent_dijkstra(mesh, start_polygon, goal_polygon, RouteFilter::All)
-        .ok_or_else(|| {
-            "independent Dijkstra found no route through the reviewed graph".to_owned()
-        })?;
+        .ok_or_else(|| "independent Dijkstra found no route through the reviewed graph".to_owned())?;
     let expected_route = corridor_route(mesh, &expected.corridor);
     let public_path = query.find_path(START, GOAL);
     let waypoints = public_path.waypoints().to_vec();
     let selected_route = waypoint_route(&waypoints);
-    let selected = independent_dijkstra(
-        mesh,
-        start_polygon,
-        goal_polygon,
-        RouteFilter::Only(selected_route),
-    );
+    let selected = independent_dijkstra(mesh, start_polygon, goal_polygon, RouteFilter::Only(selected_route));
 
     Ok(NavigationObservation {
         complete: public_path.is_complete(),
@@ -186,9 +178,7 @@ pub(in crate::scenario) fn qualify_reviewed_graph(mesh: &NavMesh3D) -> Result<()
         (TERMINAL_AREA, TERMINAL_COST),
     ] {
         if !(0.0..1.0).contains(&cost) || cost == 0.0 {
-            return Err(format!(
-                "reviewed passable area {area} has non-sub-unit cost {cost}"
-            ));
+            return Err(format!("reviewed passable area {area} has non-sub-unit cost {cost}"));
         }
     }
     if reviewed_area_cost(BLOCKED_AREA) != 0.0 {
@@ -197,20 +187,10 @@ pub(in crate::scenario) fn qualify_reviewed_graph(mesh: &NavMesh3D) -> Result<()
     let (start_polygon, goal_polygon) = independent_endpoints(mesh)?;
     let minimum = independent_dijkstra(mesh, start_polygon, goal_polygon, RouteFilter::All)
         .ok_or_else(|| "reviewed graph has no independent minimum route".to_owned())?;
-    let direct = independent_dijkstra(
-        mesh,
-        start_polygon,
-        goal_polygon,
-        RouteFilter::Only(Route::Direct),
-    )
-    .ok_or_else(|| "reviewed graph has no direct branch".to_owned())?;
-    let detour = independent_dijkstra(
-        mesh,
-        start_polygon,
-        goal_polygon,
-        RouteFilter::Only(Route::UpperDetour),
-    )
-    .ok_or_else(|| "reviewed graph has no upper-detour branch".to_owned())?;
+    let direct = independent_dijkstra(mesh, start_polygon, goal_polygon, RouteFilter::Only(Route::Direct))
+        .ok_or_else(|| "reviewed graph has no direct branch".to_owned())?;
+    let detour = independent_dijkstra(mesh, start_polygon, goal_polygon, RouteFilter::Only(Route::UpperDetour))
+        .ok_or_else(|| "reviewed graph has no upper-detour branch".to_owned())?;
     if corridor_route(mesh, &minimum.corridor) != Route::UpperDetour {
         return Err("independent Dijkstra did not select the reviewed upper detour".to_owned());
     }
@@ -240,9 +220,7 @@ fn independently_containing_polygon(mesh: &NavMesh3D, point: Vec3) -> Result<u32
         .collect::<Vec<_>>();
     match candidates.as_slice() {
         [polygon] => Ok(*polygon),
-        [] => Err(format!(
-            "independent geometry found no polygon containing {point:?}"
-        )),
+        [] => Err(format!("independent geometry found no polygon containing {point:?}")),
         _ => Err(format!(
             "independent geometry found ambiguous polygons {candidates:?} containing {point:?}"
         )),
@@ -307,8 +285,8 @@ fn independent_dijkstra(
                 continue;
             }
             let neighbor_position = oracle_position(mesh, neighbor, start_polygon, goal_polygon);
-            let candidate = current.cost
-                + current_position.distance(neighbor_position) * reviewed_area_cost(polygon.area);
+            let candidate =
+                current.cost + current_position.distance(neighbor_position) * reviewed_area_cost(polygon.area);
             if candidate < distance[neighbor_index] {
                 distance[neighbor_index] = candidate;
                 predecessor[neighbor_index] = Some(current.polygon);
@@ -322,16 +300,11 @@ fn independent_dijkstra(
     None
 }
 
-fn reconstruct_corridor(
-    predecessor: &[Option<u32>],
-    start_polygon: u32,
-    goal_polygon: u32,
-) -> Vec<u32> {
+fn reconstruct_corridor(predecessor: &[Option<u32>], start_polygon: u32, goal_polygon: u32) -> Vec<u32> {
     let mut corridor = vec![goal_polygon];
     let mut current = goal_polygon;
     while current != start_polygon {
-        current = predecessor[current as usize]
-            .expect("a completed Dijkstra result has a predecessor chain");
+        current = predecessor[current as usize].expect("a completed Dijkstra result has a predecessor chain");
         corridor.push(current);
     }
     corridor.reverse();
@@ -347,11 +320,7 @@ fn oracle_position(mesh: &NavMesh3D, polygon: u32, start_polygon: u32, goal_poly
     }
     let polygon = &mesh.polygons()[polygon as usize];
     let mut sum = Vec3::ZERO;
-    for vertex in polygon
-        .vertex_indices
-        .iter()
-        .take(polygon.vertex_count as usize)
-    {
+    for vertex in polygon.vertex_indices.iter().take(polygon.vertex_count as usize) {
         sum += mesh.vertices()[*vertex as usize];
     }
     sum / f32::from(polygon.vertex_count)
@@ -427,8 +396,7 @@ fn reviewed_cell_area(column: usize, row: usize) -> u8 {
 fn push_cell_polygons(polygons: &mut Vec<NavMeshPolygon3D>, column: usize, row: usize, area: u8) {
     let columns = WIDTH + 1;
     let vertex = |column: usize, row: usize| (row * columns + column) as u32;
-    let triangle =
-        |column: usize, row: usize, upper: usize| ((row * WIDTH + column) * 2 + upper) as u32;
+    let triangle = |column: usize, row: usize, upper: usize| ((row * WIDTH + column) * 2 + upper) as u32;
     let mut lower_neighbors = [NavMeshPolygon3D::SENTINEL; 6];
     if row > 0 {
         lower_neighbors[0] = triangle(column, row - 1, 1);
@@ -438,11 +406,7 @@ fn push_cell_polygons(polygons: &mut Vec<NavMeshPolygon3D>, column: usize, row: 
         lower_neighbors[2] = triangle(column - 1, row, 1);
     }
     polygons.push(triangle_polygon(
-        [
-            vertex(column, row),
-            vertex(column + 1, row),
-            vertex(column, row + 1),
-        ],
+        [vertex(column, row), vertex(column + 1, row), vertex(column, row + 1)],
         lower_neighbors,
         area,
     ));

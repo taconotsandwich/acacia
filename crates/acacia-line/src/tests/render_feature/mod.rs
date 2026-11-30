@@ -52,9 +52,7 @@ fn registration_inserts_before_tonemap() {
     world.insert_resource(LineRenderTarget::default());
     let mut pipeline = RenderPipeline::new();
     pipeline.add_feature(Box::new(TestFeature { id: "opaque" }));
-    pipeline.add_feature(Box::new(TestFeature {
-        id: TONEMAP_FEATURE_ID,
-    }));
+    pipeline.add_feature(Box::new(TestFeature { id: TONEMAP_FEATURE_ID }));
     pipeline.add_feature(Box::new(TestFeature {
         id: COMPOSITE_FEATURE_ID,
     }));

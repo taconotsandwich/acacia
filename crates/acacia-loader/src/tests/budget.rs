@@ -16,10 +16,7 @@ fn referenced_only_pressure_is_reported_without_any_eviction() {
         pressure.current_usage_bytes,
         2 * 1024 * 1024 + core::mem::size_of::<Bytes>() as u64
     );
-    assert_eq!(
-        pressure.overshoot_bytes,
-        pressure.current_usage_bytes - 1024 * 1024
-    );
+    assert_eq!(pressure.overshoot_bytes, pressure.current_usage_bytes - 1024 * 1024);
     assert!(handle.get().is_some());
     assert!(server.get_handle::<Bytes>(id).is_some());
     let reader = handle.get().unwrap();
@@ -97,10 +94,7 @@ fn cache_refresh_uses_new_revision_size_and_release_removes_pool_entries() {
     server.update_eviction_pool();
     server.perform_reload(id, &[0; 256]).unwrap();
     server.update_eviction_pool();
-    assert_eq!(
-        server.eviction_pool_bytes(),
-        256 + core::mem::size_of::<Bytes>() as u64
-    );
+    assert_eq!(server.eviction_pool_bytes(), 256 + core::mem::size_of::<Bytes>() as u64);
     server.release(id);
     assert_eq!(server.eviction_pool_bytes(), 0);
     assert_eq!(server.resident_memory().total_bytes(), 0);

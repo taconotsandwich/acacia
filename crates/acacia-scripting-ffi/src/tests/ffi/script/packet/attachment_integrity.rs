@@ -5,15 +5,10 @@ fn commit_rejects_a_replaced_managed_attachment_with_unchanged_payload() {
     let mut fixture = Fixture::new(false);
     let initial_fixed = fixture.fixed_a();
 
-    let prepare = exchange(
-        &mut fixture.world,
-        prepare_packet(fixture.owner_a, 1, 14, 512),
-    );
+    let prepare = exchange(&mut fixture.world, prepare_packet(fixture.owner_a, 1, 14, 512));
     assert_eq!(prepare.header().status, PacketStatus::Ok);
     let transaction_id = prepare.header().transaction_id;
-    let receipt = prepare
-        .records::<PrepareReceipt>(64, 1, "prepare receipt")
-        .unwrap()[0];
+    let receipt = prepare.records::<PrepareReceipt>(64, 1, "prepare receipt").unwrap()[0];
     let fetched = exchange(
         &mut fixture.world,
         transaction_header(
@@ -42,11 +37,7 @@ fn commit_rejects_a_replaced_managed_attachment_with_unchanged_payload() {
         .adopt_neutralized(
             fixture.entity,
             ScriptTypeId(TYPE_A),
-            ScriptSlot::new(
-                GCHandle(99),
-                FfiEntity::from(fixture.entity).0,
-                CallbackMask::NONE,
-            ),
+            ScriptSlot::new(GCHandle(99), FfiEntity::from(fixture.entity).0, CallbackMask::NONE),
             8,
         )
         .unwrap();
@@ -108,15 +99,10 @@ fn commit_rejects_sibling_attachment_topology_changes_after_prepare() {
         .neutralize(fixture.entity, ScriptTypeId(TYPE_B))
         .unwrap();
 
-    let prepare = exchange(
-        &mut fixture.world,
-        prepare_packet(fixture.owner_a, 1, 17, 512),
-    );
+    let prepare = exchange(&mut fixture.world, prepare_packet(fixture.owner_a, 1, 17, 512));
     assert_eq!(prepare.header().status, PacketStatus::Ok);
     let transaction_id = prepare.header().transaction_id;
-    let receipt = prepare
-        .records::<PrepareReceipt>(64, 1, "prepare receipt")
-        .unwrap()[0];
+    let receipt = prepare.records::<PrepareReceipt>(64, 1, "prepare receipt").unwrap()[0];
     let fetched = exchange(
         &mut fixture.world,
         transaction_header(
@@ -134,11 +120,7 @@ fn commit_rejects_sibling_attachment_topology_changes_after_prepare() {
         .adopt_neutralized(
             fixture.entity,
             ScriptTypeId(TYPE_B),
-            ScriptSlot::new(
-                GCHandle(22),
-                FfiEntity::from(fixture.entity).0,
-                CallbackMask::NONE,
-            ),
+            ScriptSlot::new(GCHandle(22), FfiEntity::from(fixture.entity).0, CallbackMask::NONE),
             8,
         )
         .unwrap();
@@ -213,16 +195,8 @@ fn prepare_preserves_reference_entries_while_a_sibling_script_is_pending() {
     assert_eq!(receipt.retirement_count, 0);
     {
         let registry = fixture.world.resource::<PreparedTransactionRegistry>();
-        let staged = registry
-            .get(transaction_id)
-            .unwrap()
-            .transaction
-            .staged_table();
-        assert!(
-            staged
-                .get(ReferenceId::new(retained.reference_id).unwrap())
-                .is_some()
-        );
+        let staged = registry.get(transaction_id).unwrap().transaction.staged_table();
+        assert!(staged.get(ReferenceId::new(retained.reference_id).unwrap()).is_some());
     }
 
     let aborted = exchange(
@@ -273,16 +247,8 @@ fn prepare_preserves_roots_from_a_neutral_managed_script_entry() {
     assert_eq!(receipt.retirement_count, 0);
     {
         let registry = fixture.world.resource::<PreparedTransactionRegistry>();
-        let staged = registry
-            .get(transaction_id)
-            .unwrap()
-            .transaction
-            .staged_table();
-        assert!(
-            staged
-                .get(ReferenceId::new(retained.reference_id).unwrap())
-                .is_some()
-        );
+        let staged = registry.get(transaction_id).unwrap().transaction.staged_table();
+        assert!(staged.get(ReferenceId::new(retained.reference_id).unwrap()).is_some());
     }
 
     let aborted = exchange(

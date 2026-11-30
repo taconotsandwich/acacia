@@ -14,10 +14,7 @@ impl Reader<'_> {
         test: bool,
         call: &Call<'_>,
     ) -> Compiler {
-        let mut compiler = Compiler {
-            test,
-            features: None,
-        };
+        let mut compiler = Compiler { test, features: None };
         let Build::Cargo { packages, env, .. } = build else {
             return compiler;
         };
@@ -27,9 +24,7 @@ impl Reader<'_> {
         let member = &self.analysis.workspace.members[package];
         if owner != package
             || member.build_script
-            || enabled
-                .iter()
-                .any(|name| name.starts_with('?') || name.contains('/'))
+            || enabled.iter().any(|name| name.starts_with('?') || name.contains('/'))
             || !call.configs.is_empty()
             || env.iter().any(|value| {
                 !value
@@ -48,12 +43,11 @@ impl Reader<'_> {
             .keys()
             .cloned()
             .collect::<BTreeSet<_>>();
-        compiler.features = self.analysis.workspace.program.features(
-            package,
-            enabled,
-            &available,
-            alone && member.feature_absence,
-        );
+        compiler.features =
+            self.analysis
+                .workspace
+                .program
+                .features(package, enabled, &available, alone && member.feature_absence);
         compiler
     }
 }

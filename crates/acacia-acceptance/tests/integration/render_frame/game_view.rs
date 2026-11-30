@@ -23,8 +23,8 @@ use acacia_node::NodeFile;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 
 use super::player_parity::{
-    HEIGHT, ImportedAsset, WIDTH, assert_same_frame, parity_world, render_in_built_player, settle,
-    shows_the_fixture, stage_project,
+    HEIGHT, ImportedAsset, WIDTH, assert_same_frame, parity_world, render_in_built_player, settle, shows_the_fixture,
+    stage_project,
 };
 use super::{one_render_at_a_time, shares_textures};
 
@@ -110,9 +110,7 @@ fn assert_inspector_edit_reaches_frame(request: EditorHostRequest) {
         );
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
         loop {
-            session
-                .step_play_mode(1)
-                .expect("step after Inspector edit");
+            session.step_play_mode(1).expect("step after Inspector edit");
             let pixels = render
                 .capture_session_game_view(session, Some(WIDTH), Some(HEIGHT))
                 .expect("capture the edited Game View")
@@ -123,10 +121,7 @@ fn assert_inspector_edit_reaches_frame(request: EditorHostRequest) {
             std::thread::yield_now();
         }
     });
-    assert!(
-        shown != parity.rendered,
-        "the Inspector edit changed no pixels"
-    );
+    assert!(shown != parity.rendered, "the Inspector edit changed no pixels");
     assert_same_frame("the edited Game View", &shown, &edited_player);
 }
 
@@ -140,11 +135,7 @@ fn the_game_view_in_play_through_memory_shows_the_frame_the_built_player_renders
 
     let shown = parity.play_in_editor_through(FrameStorage::Memory, |_, _, shown| shown);
 
-    assert_same_frame(
-        "the Game View's capture through memory",
-        &shown,
-        &parity.rendered,
-    );
+    assert_same_frame("the Game View's capture through memory", &shown, &parity.rendered);
 }
 
 #[test]
@@ -161,21 +152,11 @@ fn render_frame_in_play_answers_with_the_frame_the_game_view_shows() {
             .render_play_frame(&output, WIDTH, HEIGHT)
             .unwrap_or_else(|error| panic!("render a frame in play: {error}"));
         assert_eq!((frame.width, frame.height), (WIDTH, HEIGHT));
-        let answered = image::open(&output)
-            .expect("open the frame")
-            .to_rgba8()
-            .into_raw();
-        (
-            answered,
-            session.render_play_frame(&output, WIDTH * 2, HEIGHT),
-        )
+        let answered = image::open(&output).expect("open the frame").to_rgba8().into_raw();
+        (answered, session.render_play_frame(&output, WIDTH * 2, HEIGHT))
     });
 
-    assert_same_frame(
-        "the frame RenderFrame wrote in play",
-        &answered,
-        &parity.rendered,
-    );
+    assert_same_frame("the frame RenderFrame wrote in play", &answered, &parity.rendered);
     let refused = refused.expect_err("Play draws no frame at another size than the Game View's");
     assert!(
         refused.contains(&format!("{WIDTH}x{HEIGHT}")),
@@ -203,20 +184,14 @@ fn a_paused_game_view_redraws_at_a_new_size_or_scale_without_advancing_the_game(
                     ..session.play_viewport()
                 })
                 .expect("resize the Game View");
-            let ring = session
-                .play_frames()
-                .expect("the play child presents its frames");
+            let ring = session.play_frames().expect("the play child presents its frames");
             assert_eq!((ring.width(), ring.height()), (width, height));
             assert!(
                 ring.newest_sequence() > 0,
                 "the paused Game View shows no frame at {width}x{height} @ {scale_factor}"
             );
         }
-        assert_eq!(
-            frame_now(session),
-            paused,
-            "a paused resize advanced the game"
-        );
+        assert_eq!(frame_now(session), paused, "a paused resize advanced the game");
     });
 }
 
@@ -229,8 +204,7 @@ fn a_paused_game_view_capture_at_a_new_size_leaves_the_game_on_its_frame() {
     };
 
     let wide = (WIDTH * 2, HEIGHT);
-    let Some(rendered_wide) = parity.render_in_built_player(&temp.path().join("data-wide"), wide)
-    else {
+    let Some(rendered_wide) = parity.render_in_built_player(&temp.path().join("data-wide"), wide) else {
         return;
     };
 
@@ -250,11 +224,7 @@ fn a_paused_game_view_capture_at_a_new_size_leaves_the_game_on_its_frame() {
     });
 
     assert_eq!(advanced, 0, "a paused capture advanced the game");
-    assert_same_frame(
-        "the paused Game View's capture at a new size",
-        &resized,
-        &rendered_wide,
-    );
+    assert_same_frame("the paused Game View's capture at a new size", &resized, &rendered_wide);
     assert_same_frame(
         "the paused Game View's capture at its own size again",
         &restored,
@@ -284,13 +254,7 @@ pub(super) struct Parity {
 fn stage_parity(temp: &Path) -> Option<Parity> {
     let config = super::graphics_config();
     let gpu = gpu_or_skip(GpuDevice::new_with_config(&config))?;
-    Parity::stage(
-        temp,
-        gpu,
-        parity_world(),
-        stage_project(temp),
-        shows_the_fixture,
-    )
+    Parity::stage(temp, gpu, parity_world(), stage_project(temp), shows_the_fixture)
 }
 
 impl Parity {
@@ -304,14 +268,7 @@ impl Parity {
         (project, assets): (PathBuf, Vec<ImportedAsset>),
         shows: fn(&[u8]) -> bool,
     ) -> Option<Self> {
-        let rendered = render_in_built_player(
-            &world,
-            &project,
-            &assets,
-            &temp.join("data"),
-            (WIDTH, HEIGHT),
-            shows,
-        )?;
+        let rendered = render_in_built_player(&world, &project, &assets, &temp.join("data"), (WIDTH, HEIGHT), shows)?;
         assert!(
             std::env::var_os(CHILD_PATH_VAR).is_some(),
             "{CHILD_PATH_VAR} is unset. Build the play child and name it:\n\
@@ -331,14 +288,7 @@ impl Parity {
     /// The frame the built player renders of the staged world at `size`,
     /// booted from runtime data in `data`.
     fn render_in_built_player(&self, data: &Path, size: (u32, u32)) -> Option<Vec<u8>> {
-        render_in_built_player(
-            &self.world,
-            &self.project,
-            &self.assets,
-            data,
-            size,
-            self.shows,
-        )
+        render_in_built_player(&self.world, &self.project, &self.assets, data, size, self.shows)
     }
 
     /// [`Self::play_in_editor_through`] the textures the Game View shares,

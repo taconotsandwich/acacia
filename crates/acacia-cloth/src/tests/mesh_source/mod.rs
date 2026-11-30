@@ -11,12 +11,7 @@ use crate::plugin::ClothPlugin;
 /// interior edge shared by the two triangles.
 fn quad_mesh() -> Mesh {
     Mesh {
-        positions: vec![
-            [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-            [0.0, -1.0, 0.0],
-            [1.0, -1.0, 0.0],
-        ],
+        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [1.0, -1.0, 0.0]],
         normals: vec![[0.0, 0.0, 1.0]; 4],
         uvs: Vec::new(),
         uv_sets: Vec::new(),
@@ -110,12 +105,7 @@ fn the_solver_moves_generated_particles_under_gravity() {
     // ahead of the fixed-update solver in the same frame.
     assert!(cloth.particles[0].position.y < 0.0);
     assert!(cloth.particles[2].position.y < -1.0);
-    assert!(
-        cloth
-            .particles
-            .iter()
-            .all(|particle| particle.velocity.y < 0.0)
-    );
+    assert!(cloth.particles.iter().all(|particle| particle.velocity.y < 0.0));
 }
 
 #[test]
@@ -133,10 +123,7 @@ fn authored_pins_hold_a_generated_cloth_up() {
             solver_frequency: 4,
             use_gravity: true,
             gravity: Vec3::new(0.0, -9.81, 0.0),
-            coefficients: vec![
-                ClothSkinningCoefficient::default(),
-                ClothSkinningCoefficient::default(),
-            ],
+            coefficients: vec![ClothSkinningCoefficient::default(), ClothSkinningCoefficient::default()],
             ..Default::default()
         },
     );
@@ -252,10 +239,7 @@ fn clearing_the_mesh_reference_drops_the_derived_geometry() {
         },
     );
     app.update();
-    assert_eq!(
-        app.world.get::<ClothData>(entity).unwrap().particles.len(),
-        4
-    );
+    assert_eq!(app.world.get::<ClothData>(entity).unwrap().particles.len(), 4);
 
     app.world.get_mut::<ClothData>(entity).unwrap().mesh = AssetId::NIL;
     app.update();
@@ -275,10 +259,7 @@ fn a_cloth_without_a_mesh_keeps_its_authored_particles() {
         entity,
         ClothData {
             use_gravity: false,
-            particles: vec![crate::cloth_data::ClothParticle::new(
-                Vec3::new(3.0, 4.0, 5.0),
-                1.0,
-            )],
+            particles: vec![crate::cloth_data::ClothParticle::new(Vec3::new(3.0, 4.0, 5.0), 1.0)],
             ..Default::default()
         },
     );

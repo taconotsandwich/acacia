@@ -1,10 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_validation::{
-    CatalogCompleteness, Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength,
-    RequiredEvidence, Requirement, RequirementCriticality, RequirementId, RequirementInventory,
-    SourceAuthority, SourceDisposition, SourceProvenance, SourceUse, ValidationCatalog,
-    VerificationBoundary, acceptance_summary::AcceptanceSummary,
+    CatalogCompleteness, Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength, RequiredEvidence,
+    Requirement, RequirementCriticality, RequirementId, RequirementInventory, SourceAuthority, SourceDisposition,
+    SourceProvenance, SourceUse, ValidationCatalog, VerificationBoundary, acceptance_summary::AcceptanceSummary,
 };
 
 use super::bindings::{CatalogEvidenceRecord, formal_evidence_domain};
@@ -166,10 +165,7 @@ pub(super) fn live_catalog_with_summary(
         disposition: SourceDisposition::Accepted,
     });
     if let CatalogCompleteness::Complete { inventory } = &mut verifier.completeness {
-        inventory.provenance.revision = format!(
-            "{CATALOG_REVISION}+acceptance={}",
-            acceptance.acceptance_digest
-        );
+        inventory.provenance.revision = format!("{CATALOG_REVISION}+acceptance={}", acceptance.acceptance_digest);
     }
     verifier
         .validate()
@@ -182,9 +178,7 @@ pub(crate) fn declared_domain_ids() -> BTreeSet<&'static str> {
     DOMAINS.iter().map(|definition| definition.id).collect()
 }
 
-pub(crate) fn catalog_from_records(
-    records: Vec<CatalogEvidenceRecord>,
-) -> Result<ValidationCatalog, String> {
+pub(crate) fn catalog_from_records(records: Vec<CatalogEvidenceRecord>) -> Result<ValidationCatalog, String> {
     let definitions = DOMAINS
         .iter()
         .map(|definition| (definition.id, definition))
@@ -218,10 +212,7 @@ pub(crate) fn catalog_from_records(
             .collect::<Vec<_>>();
         requirements.push(domain_requirement(definition, evidence)?);
     }
-    let expected_requirement_ids = requirements
-        .iter()
-        .map(|requirement| requirement.id.clone())
-        .collect();
+    let expected_requirement_ids = requirements.iter().map(|requirement| requirement.id.clone()).collect();
     let catalog = ValidationCatalog {
         scope: "acacia live verifier and action evidence bindings".to_owned(),
         completeness: CatalogCompleteness::Complete {
@@ -241,10 +232,7 @@ pub(crate) fn catalog_from_records(
     Ok(catalog)
 }
 
-fn domain_requirement(
-    definition: &DomainDefinition,
-    evidence: Vec<RequiredEvidence>,
-) -> Result<Requirement, String> {
+fn domain_requirement(definition: &DomainDefinition, evidence: Vec<RequiredEvidence>) -> Result<Requirement, String> {
     if evidence.is_empty() {
         return Err(format!(
             "formal catalog domain `{}` has no evidence definitions",

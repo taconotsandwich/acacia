@@ -47,9 +47,7 @@ fn audio_editor(packages: &str) -> (tempfile::TempDir, App, SessionThread, acaci
             logs,
         })
         .map(|services| {
-            services.with_linked_editors(std::rc::Rc::new(
-                acacia_editor_rs::LinkedEditorSession::default(),
-            ))
+            services.with_linked_editors(std::rc::Rc::new(acacia_editor_rs::LinkedEditorSession::default()))
         })
     })
     .unwrap();
@@ -120,8 +118,9 @@ fn the_audio_window_mounts_in_the_dock_of_a_project_that_enables_the_package() {
         let bounds = acacia_ui_mount::presentation_element_rect(&app.world, shell, panel).unwrap();
         assert!(bounds.width.get() > 0.0 && bounds.height.get() > 0.0);
         assert!(
-            store.iter().any(|(canvas, document)| *canvas != entity
-                && document.element_handle("audio").is_some()),
+            store
+                .iter()
+                .any(|(canvas, document)| *canvas != entity && document.element_handle("audio").is_some()),
             "no canvas presents {DOCUMENT} in the window's panel"
         );
     }

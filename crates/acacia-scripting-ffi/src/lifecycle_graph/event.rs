@@ -1,7 +1,6 @@
 use acacia_ecs::World;
 use acacia_scripting_core::managed_dispatch::{
-    ActiveManagedDispatchSerial, DispatchControlBatch, dispatch_controls,
-    dispatch_or_defer_controls,
+    ActiveManagedDispatchSerial, DispatchControlBatch, dispatch_controls, dispatch_or_defer_controls,
 };
 use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
 
@@ -42,10 +41,7 @@ impl ManagedLifecycleEventWave {
     }
 }
 
-pub(crate) fn dispatch_lifecycle_event_waves(
-    world: &mut World,
-    waves: &[ManagedLifecycleEventWave],
-) -> bool {
+pub(crate) fn dispatch_lifecycle_event_waves(world: &mut World, waves: &[ManagedLifecycleEventWave]) -> bool {
     dispatch_lifecycle_transition(world, Vec::new(), waves)
 }
 
@@ -54,10 +50,7 @@ pub(crate) fn dispatch_lifecycle_transition(
     mut leading_controls: Vec<DispatchControlBatch>,
     waves: &[ManagedLifecycleEventWave],
 ) -> bool {
-    if world
-        .get_resource::<ActiveManagedDispatchSerial>()
-        .is_some()
-    {
+    if world.get_resource::<ActiveManagedDispatchSerial>().is_some() {
         leading_controls.extend(serial_controls(waves));
         return dispatch_or_defer_controls(world, leading_controls);
     }
@@ -88,9 +81,7 @@ pub(crate) fn dispatch_lifecycle_teardown(
         entries: destroy,
     });
     assert!(
-        world
-            .get_resource::<ActiveManagedDispatchSerial>()
-            .is_none(),
+        world.get_resource::<ActiveManagedDispatchSerial>().is_none(),
         "managed lifecycle teardown cannot remove storage during an active callback dispatch"
     );
     run_serial_lifecycle_control_graph(world, controls)
@@ -100,9 +91,7 @@ fn serial_controls(waves: &[ManagedLifecycleEventWave]) -> Vec<DispatchControlBa
     let mut controls = Vec::new();
     for event in waves.iter().flat_map(ManagedLifecycleEventWave::events) {
         match controls.last_mut() {
-            Some(DispatchControlBatch::Lifecycle { control, entries })
-                if *control == event.control =>
-            {
+            Some(DispatchControlBatch::Lifecycle { control, entries }) if *control == event.control => {
                 entries.push(event.entry);
             }
             _ => controls.push(DispatchControlBatch::Lifecycle {

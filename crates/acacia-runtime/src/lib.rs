@@ -45,10 +45,7 @@ mod logging;
 ))]
 mod managed_scripts;
 mod offscreen_screen;
-#[cfg(any(
-    feature = "scripting",
-    all(not(target_arch = "wasm32"), feature = "scripting-rs")
-))]
+#[cfg(any(feature = "scripting", all(not(target_arch = "wasm32"), feature = "scripting-rs")))]
 mod scene_assets;
 pub use offscreen_screen::{OffscreenScreen, OffscreenScreenPlugin, set_offscreen_screen};
 #[cfg(any(
@@ -144,9 +141,7 @@ mod world_boot;
 
 pub(crate) use config::RuntimeConfig;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
-pub use coreclr_host::{
-    shared_coreclr_engine_bridge_dll, shared_coreclr_host, shared_coreclr_host_with_hostfxr,
-};
+pub use coreclr_host::{shared_coreclr_engine_bridge_dll, shared_coreclr_host, shared_coreclr_host_with_hostfxr};
 pub(crate) use error::RuntimeError;
 #[cfg(feature = "scripting")]
 pub use ffi_exports::retain_managed_pinvoke_exports;
@@ -230,9 +225,8 @@ impl From<AppPreparationError> for HeadlessRunError {
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub use managed_scripts::{
-    InputHandlerInfo, ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport,
-    abort_managed_play, managed_input_handlers, managed_play_is_loaded, reload_managed_play,
-    setup_managed_play, teardown_managed_play,
+    InputHandlerInfo, ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport, abort_managed_play,
+    managed_input_handlers, managed_play_is_loaded, reload_managed_play, setup_managed_play, teardown_managed_play,
 };
 #[cfg(any(
     all(not(target_arch = "wasm32"), feature = "scripting-rs"),
@@ -334,8 +328,7 @@ fn route_pending_scripts(world: &mut acacia_ecs::World) -> Result<(), PendingScr
         }
     }
 
-    pending_script_diagnostics::reject_unrouted_script_fields(world)
-        .map_err(PendingScriptRoutingError::Unroutable)
+    pending_script_diagnostics::reject_unrouted_script_fields(world).map_err(PendingScriptRoutingError::Unroutable)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -366,9 +359,7 @@ impl HeadlessAppOwner {
     }
 
     fn app_mut(&mut self) -> &mut App {
-        self.0
-            .as_mut()
-            .expect("headless app ownership was consumed")
+        self.0.as_mut().expect("headless app ownership was consumed")
     }
 
     fn shutdown(mut self) -> Result<(), ShutdownFailure> {
@@ -391,10 +382,7 @@ impl Drop for HeadlessAppOwner {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn with_headless_shutdown<R>(
-    app: App,
-    operation: impl FnOnce(&mut App) -> R,
-) -> Result<R, ShutdownFailure> {
+fn with_headless_shutdown<R>(app: App, operation: impl FnOnce(&mut App) -> R) -> Result<R, ShutdownFailure> {
     let mut owner = HeadlessAppOwner::new(app);
     let result = operation(owner.app_mut());
     owner.shutdown()?;
@@ -417,8 +405,8 @@ pub fn run_headless_once(boot: AppBoot<'_>) -> Result<i32, HeadlessRunError> {
 #[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
 pub fn run_server(boot: AppBoot<'_>) -> Result<i32, String> {
     init_logging();
-    let report = server_loop::run(build_app(boot).map_err(|error| error.to_string())?)
-        .map_err(|error| error.to_string())?;
+    let report =
+        server_loop::run(build_app(boot).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
     tracing::info!(
         ticks = report.ticks,
         dropped_ticks = report.dropped_ticks,
@@ -485,11 +473,7 @@ pub extern "C" fn acacia_runtime_entry() -> i32 {
     }
 }
 
-#[cfg(all(
-    not(target_os = "android"),
-    not(target_arch = "wasm32"),
-    feature = "internal-window"
-))]
+#[cfg(all(not(target_os = "android"), not(target_arch = "wasm32"), feature = "internal-window"))]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_run_native() -> i32 {

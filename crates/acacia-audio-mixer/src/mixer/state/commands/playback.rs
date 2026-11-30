@@ -30,11 +30,7 @@ impl MixerEngine {
                 self.pause_transition_sources(voice_id, false);
                 let sample = self.clock.current_samples();
                 let scheduled = self.scheduled_voices.get_mut(&voice_id).is_some()
-                    || self
-                        .transitions
-                        .iter()
-                        .flatten()
-                        .any(|group| group.contains(voice_id));
+                    || self.transitions.iter().flatten().any(|group| group.contains(voice_id));
                 if let Some(voice) = self.voice_mut(&voice_id)
                     && voice.state == VoiceState::Paused
                 {
@@ -49,11 +45,7 @@ impl MixerEngine {
                     );
                 }
             }
-            AudioCommand::SetVoiceVolume {
-                voice_id,
-                volume,
-                fade,
-            } => {
+            AudioCommand::SetVoiceVolume { voice_id, volume, fade } => {
                 let output_sample_rate = self.output_sample_rate;
                 if let Some(voice) = self.voice_mut(&voice_id) {
                     let volume = sanitize_volume(volume);

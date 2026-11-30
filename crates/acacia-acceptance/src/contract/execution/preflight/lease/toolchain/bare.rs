@@ -73,9 +73,9 @@ impl BareToolchainOwner {
             ("Rust compiler", &self.rustc),
             ("llvm-nm", &self.llvm_nm),
         ] {
-            executable.validate_unchanged().map_err(|error| {
-                format!("{label} identity changed after bare-toolchain probe: {error}")
-            })?;
+            executable
+                .validate_unchanged()
+                .map_err(|error| format!("{label} identity changed after bare-toolchain probe: {error}"))?;
         }
         Ok(())
     }

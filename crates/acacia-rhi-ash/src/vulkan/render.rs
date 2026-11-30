@@ -73,9 +73,7 @@ impl<'a> RenderRecorder<'a> {
     ) -> RhiResult<()> {
         match command {
             RenderCommand::SetPipeline(handle) => {
-                let selected = self
-                    .resources
-                    .retain_render_pipeline(self.device, *handle)?;
+                let selected = self.resources.retain_render_pipeline(self.device, *handle)?;
                 // SAFETY: the graphics pipeline belongs to this device, was created for dynamic
                 // rendering, and remains retained through submission completion.
                 unsafe {
@@ -92,13 +90,7 @@ impl<'a> RenderRecorder<'a> {
                 index,
                 bind_group,
                 dynamic_offsets,
-            } => state.set_bind_group(
-                self.device,
-                self.resources,
-                *index,
-                *bind_group,
-                dynamic_offsets,
-            )?,
+            } => state.set_bind_group(self.device, self.resources, *index, *bind_group, dynamic_offsets)?,
             RenderCommand::SetVertexBuffer { slot, slice } => {
                 let buffer = self.resources.retain_buffer(self.device, slice.buffer)?;
                 // SAFETY: core validation checked the vertex slice usage, bounds, alignment, and
@@ -142,12 +134,7 @@ impl<'a> RenderRecorder<'a> {
                         .cmd_set_viewport(self.command_buffer, 0, &[viewport]);
                 }
             }
-            RenderCommand::SetScissorRect {
-                x,
-                y,
-                width,
-                height,
-            } => {
+            RenderCommand::SetScissorRect { x, y, width, height } => {
                 let scissor = scissor_rect([*x, *y, *width, *height]);
                 // SAFETY: core validation checked the scissor against the attachment extent, whose
                 // Vulkan limits make the converted signed offsets representable.
@@ -172,11 +159,10 @@ impl<'a> RenderRecorder<'a> {
                 // SAFETY: stencil reference is unrestricted and this dynamic state was enabled on
                 // every graphics pipeline.
                 unsafe {
-                    self.device.owner.raw().cmd_set_stencil_reference(
-                        self.command_buffer,
-                        stencil_faces(),
-                        *reference,
-                    );
+                    self.device
+                        .owner
+                        .raw()
+                        .cmd_set_stencil_reference(self.command_buffer, stencil_faces(), *reference);
                 }
             }
             RenderCommand::SetImmediateData { offset, data } => {
@@ -192,10 +178,7 @@ impl<'a> RenderRecorder<'a> {
                     operation: "Vulkan render EndOcclusionQuery",
                 });
             }
-            RenderCommand::Draw {
-                vertices,
-                instances,
-            } => {
+            RenderCommand::Draw { vertices, instances } => {
                 self.bind_draw_state(pipeline, state);
                 // SAFETY: core validation checked ordered ranges and all draw prerequisites.
                 unsafe {
@@ -231,39 +214,14 @@ impl<'a> RenderRecorder<'a> {
                 self.draw_indirect(*buffer, *offset, 1, INDIRECT_DRAW_STRIDE, pipeline, state)?;
             }
             RenderCommand::DrawIndexedIndirect { buffer, offset } => {
-                self.draw_indexed_indirect(
-                    *buffer,
-                    *offset,
-                    1,
-                    INDIRECT_INDEXED_DRAW_STRIDE,
-                    pipeline,
-                    state,
-                )?;
+                self.draw_indexed_indirect(*buffer, *offset, 1, INDIRECT_INDEXED_DRAW_STRIDE, pipeline, state)?;
             }
-            RenderCommand::MultiDrawIndirect {
-                buffer,
-                offset,
-                count,
-            } => self.draw_indirect(
-                *buffer,
-                *offset,
-                *count,
-                INDIRECT_DRAW_STRIDE,
-                pipeline,
-                state,
-            )?,
-            RenderCommand::MultiDrawIndexedIndirect {
-                buffer,
-                offset,
-                count,
-            } => self.draw_indexed_indirect(
-                *buffer,
-                *offset,
-                *count,
-                INDIRECT_INDEXED_DRAW_STRIDE,
-                pipeline,
-                state,
-            )?,
+            RenderCommand::MultiDrawIndirect { buffer, offset, count } => {
+                self.draw_indirect(*buffer, *offset, *count, INDIRECT_DRAW_STRIDE, pipeline, state)?
+            }
+            RenderCommand::MultiDrawIndexedIndirect { buffer, offset, count } => {
+                self.draw_indexed_indirect(*buffer, *offset, *count, INDIRECT_INDEXED_DRAW_STRIDE, pipeline, state)?
+            }
             RenderCommand::MultiDrawIndirectCount {
                 buffer,
                 offset,
@@ -338,13 +296,10 @@ impl<'a> RenderRecorder<'a> {
         // SAFETY: core validation checked the complete indirect range, usage, feature, and draw
         // state; the barrier schedule and retention cover the native buffer.
         unsafe {
-            self.device.owner.raw().cmd_draw_indirect(
-                self.command_buffer,
-                buffer.value,
-                offset,
-                count,
-                stride,
-            );
+            self.device
+                .owner
+                .raw()
+                .cmd_draw_indirect(self.command_buffer, buffer.value, offset, count, stride);
         }
         Ok(())
     }
@@ -363,13 +318,10 @@ impl<'a> RenderRecorder<'a> {
         // SAFETY: core validation checked the complete indexed-indirect range, usage, feature,
         // bound index state, and pipeline; the native buffer remains retained.
         unsafe {
-            self.device.owner.raw().cmd_draw_indexed_indirect(
-                self.command_buffer,
-                buffer.value,
-                offset,
-                count,
-                stride,
-            );
+            self.device
+                .owner
+                .raw()
+                .cmd_draw_indexed_indirect(self.command_buffer, buffer.value, offset, count, stride);
         }
         Ok(())
     }
@@ -380,12 +332,8 @@ impl<'a> RenderRecorder<'a> {
         pipeline: &Option<Arc<NativeRenderPipeline>>,
         state: &PassState,
     ) -> RhiResult<()> {
-        let buffer = self
-            .resources
-            .retain_buffer(self.device, arguments.buffer)?;
-        let count_buffer = self
-            .resources
-            .retain_buffer(self.device, arguments.count_buffer)?;
+        let buffer = self.resources.retain_buffer(self.device, arguments.buffer)?;
+        let count_buffer = self.resources.retain_buffer(self.device, arguments.count_buffer)?;
         self.bind_draw_state(pipeline, state);
         let stride = if arguments.indexed {
             INDIRECT_INDEXED_DRAW_STRIDE
@@ -449,11 +397,7 @@ impl<'a> RenderRecorder<'a> {
             // point is absent.
             match self.device.owner.dynamic_rendering() {
                 Some(loader) => loader.cmd_begin_rendering(self.command_buffer, info),
-                None => self
-                    .device
-                    .owner
-                    .raw()
-                    .cmd_begin_rendering(self.command_buffer, info),
+                None => self.device.owner.raw().cmd_begin_rendering(self.command_buffer, info),
             }
         }
     }
@@ -475,19 +419,15 @@ impl<'a> RenderRecorder<'a> {
                 .owner
                 .raw()
                 .cmd_set_viewport(self.command_buffer, 0, &[viewport]);
-            self.device
-                .owner
-                .raw()
-                .cmd_set_scissor(self.command_buffer, 0, &[area]);
+            self.device.owner.raw().cmd_set_scissor(self.command_buffer, 0, &[area]);
             self.device
                 .owner
                 .raw()
                 .cmd_set_blend_constants(self.command_buffer, &blend);
-            self.device.owner.raw().cmd_set_stencil_reference(
-                self.command_buffer,
-                stencil_faces(),
-                0,
-            );
+            self.device
+                .owner
+                .raw()
+                .cmd_set_stencil_reference(self.command_buffer, stencil_faces(), 0);
         }
     }
 
@@ -497,11 +437,7 @@ impl<'a> RenderRecorder<'a> {
         unsafe {
             match self.device.owner.dynamic_rendering() {
                 Some(loader) => loader.cmd_end_rendering(self.command_buffer),
-                None => self
-                    .device
-                    .owner
-                    .raw()
-                    .cmd_end_rendering(self.command_buffer),
+                None => self.device.owner.raw().cmd_end_rendering(self.command_buffer),
             }
         }
     }
@@ -542,12 +478,7 @@ pub(super) fn scissor_rect(values: [u32; 4]) -> vk::Rect2D {
 }
 
 fn blend_constants(color: Color) -> [f32; 4] {
-    [
-        color.r as f32,
-        color.g as f32,
-        color.b as f32,
-        color.a as f32,
-    ]
+    [color.r as f32, color.g as f32, color.b as f32, color.a as f32]
 }
 
 const fn stencil_faces() -> vk::StencilFaceFlags {

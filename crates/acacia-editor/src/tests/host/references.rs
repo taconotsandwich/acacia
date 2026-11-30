@@ -51,11 +51,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
                         "Holder",
                         "Holder",
                         FieldType::Table {
-                            fields: vec![acacia_api_desc::field_descriptor!(
-                                "Target",
-                                "Target",
-                                reference_type
-                            )],
+                            fields: vec![acacia_api_desc::field_descriptor!("Target", "Target", reference_type)],
                         },
                     ),
                     acacia_api_desc::field_descriptor!("Weight", "Weight", FieldType::I32),
@@ -78,18 +74,16 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
             ),
             (
                 "aggregate_targets".to_string(),
-                acacia_binary::Value::Array(vec![acacia_binary::Value::Table(
-                    acacia_binary::Table::from_iter([
-                        (
-                            "Holder".to_string(),
-                            acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
-                                "Target".to_string(),
-                                acacia_binary::Value::Integer(0),
-                            )])),
-                        ),
-                        ("Weight".to_string(), acacia_binary::Value::Integer(9)),
-                    ]),
-                )]),
+                acacia_binary::Value::Array(vec![acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+                    (
+                        "Holder".to_string(),
+                        acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
+                            "Target".to_string(),
+                            acacia_binary::Value::Integer(0),
+                        )])),
+                    ),
+                    ("Weight".to_string(), acacia_binary::Value::Integer(9)),
+                ]))]),
             ),
         ])),
     );
@@ -127,10 +121,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
     assert_eq!(u64_field(type_selection, "typeId"), implementer_id);
 
     let owner_ref = object([
-        (
-            "stableId",
-            "script://GameAssembly/Game.Owner".to_string().into(),
-        ),
+        ("stableId", "script://GameAssembly/Game.Owner".to_string().into()),
         ("displayName", "Owner".into()),
     ]);
     let value = host.dispatch(
@@ -155,10 +146,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
             .with_argument("path", "target".into())
             .with_argument(
                 "value",
-                object([
-                    ("kind", "Reference".into()),
-                    ("referenceId", implementer_id.into()),
-                ]),
+                object([("kind", "Reference".into()), ("referenceId", implementer_id.into())]),
             ),
     );
     let error = ambiguous
@@ -174,15 +162,10 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
             .with_argument("path", "target".into())
             .with_argument(
                 "value",
-                object([
-                    ("kind", "ReferenceType".into()),
-                    ("typeId", EditorHostValue::U64(42)),
-                ]),
+                object([("kind", "ReferenceType".into()), ("typeId", EditorHostValue::U64(42))]),
             ),
     );
-    let error = invalid_type
-        .error
-        .expect("a contract-external type ID must fail");
+    let error = invalid_type.error.expect("a contract-external type ID must fail");
     assert_eq!(error.kind, EditorHostErrorKind::State);
     assert!(error.message.contains("is not an implementer"));
     assert!(host.session.snapshot().nodes[0].refs.is_empty());
@@ -194,19 +177,12 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
             .with_argument("path", "target".into())
             .with_argument(
                 "value",
-                object([
-                    ("kind", "ReferenceType".into()),
-                    ("typeId", implementer_id.into()),
-                ]),
+                object([("kind", "ReferenceType".into()), ("typeId", implementer_id.into())]),
             ),
     );
     assert!(created.is_success(), "{:?}", created.error);
     let snapshot = host.session.snapshot();
-    let node = snapshot
-        .nodes
-        .iter()
-        .find(|node| node.id == node_id)
-        .unwrap();
+    let node = snapshot.nodes.iter().find(|node| node.id == node_id).unwrap();
     assert_eq!(
         node.components["Owner"].as_table().unwrap()["target"].as_integer(),
         Some(1)
@@ -226,10 +202,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
     assert_eq!(u64_field(&value, "referenceId"), 1);
     assert_eq!(u64_field(&value, "concreteTypeId"), implementer_id);
 
-    for (path, expected_rid) in [
-        ("targets[0]", 2_u64),
-        ("aggregate_targets[0].Holder.Target", 3_u64),
-    ] {
+    for (path, expected_rid) in [("targets[0]", 2_u64), ("aggregate_targets[0].Holder.Target", 3_u64)] {
         let edited = host.dispatch(
             EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
                 .with_argument("node", node_id.clone().into())
@@ -237,10 +210,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
                 .with_argument("path", path.into())
                 .with_argument(
                     "value",
-                    object([
-                        ("kind", "ReferenceType".into()),
-                        ("typeId", implementer_id.into()),
-                    ]),
+                    object([("kind", "ReferenceType".into()), ("typeId", implementer_id.into())]),
                 ),
         );
         assert!(edited.is_success(), "{path}: {:?}", edited.error);
@@ -256,8 +226,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
         assert_eq!(u64_field(&value, "concreteTypeId"), implementer_id);
     }
     assert_eq!(
-        host.session.snapshot().nodes[0].components["Owner"]["aggregate_targets"][0]["Weight"]
-            .as_integer(),
+        host.session.snapshot().nodes[0].components["Owner"]["aggregate_targets"][0]["Weight"].as_integer(),
         Some(9)
     );
 
@@ -268,10 +237,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
             .with_argument("path", "target".into())
             .with_argument(
                 "value",
-                object([
-                    ("kind", "ReferenceType".into()),
-                    ("typeId", EditorHostValue::U64(0)),
-                ]),
+                object([("kind", "ReferenceType".into()), ("typeId", EditorHostValue::U64(0))]),
             ),
     );
     assert!(cleared.is_success(), "{:?}", cleared.error);

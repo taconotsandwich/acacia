@@ -69,10 +69,7 @@ pub struct FfiAudioPlayOptions {
 /// # Safety
 ///
 /// `positions` points to `count` readable floats, or `count` is 0.
-pub unsafe fn marker_positions<'a>(
-    positions: *const f32,
-    count: u32,
-) -> Result<&'a [f32], StatusCode> {
+pub unsafe fn marker_positions<'a>(positions: *const f32, count: u32) -> Result<&'a [f32], StatusCode> {
     if count > MAX_MARKER_POSITIONS {
         return Err(super::status_from_audio_error(
             acacia_audio_core::AudioError::InvalidParameter {
@@ -150,8 +147,7 @@ pub fn resolve_play_options(
     force_spatial: bool,
     memory: &acacia_audio_core::AudioMemory,
 ) -> Result<ResolvedPlayOptions, acacia_audio_core::AudioError> {
-    let (attenuation, storage) =
-        super::attenuation::resolve(options, curve, defaults.as_ref(), force_spatial, memory)?;
+    let (attenuation, storage) = super::attenuation::resolve(options, curve, defaults.as_ref(), force_spatial, memory)?;
     let mut resolved = ResolvedPlayOptions {
         options: PlayOptions {
             attenuation,
@@ -173,8 +169,7 @@ pub fn resolve_play_options(
         resolved.occlusion = defaults.occlusion;
         resolved.looping = defaults.loop_enabled;
         if let Some(data) = overlay {
-            resolved.listeners =
-                super::listeners::selection(data.listener_mask, data.listener_blend)?;
+            resolved.listeners = super::listeners::selection(data.listener_mask, data.listener_blend)?;
             resolved.bus = acacia_audio_core::BusId(data.bus_id);
             resolved.volume = data.volume;
             resolved.playback_rate = data.playback_rate;
@@ -186,14 +181,12 @@ pub fn resolve_play_options(
                 )?,
             };
             resolved.pan = data.pan;
-            resolved.cone = (data.cone_enabled != 0).then_some(
-                acacia_audio_spatial::spatial::cone::DirectionalCone {
-                    inner_angle: data.cone_inner_angle,
-                    outer_angle: data.cone_outer_angle,
-                    outer_gain: data.cone_outer_gain,
-                    forward: glam::Vec3::Z,
-                },
-            );
+            resolved.cone = (data.cone_enabled != 0).then_some(acacia_audio_spatial::spatial::cone::DirectionalCone {
+                inner_angle: data.cone_inner_angle,
+                outer_angle: data.cone_outer_angle,
+                outer_gain: data.cone_outer_gain,
+                forward: glam::Vec3::Z,
+            });
             resolved.occlusion = acacia_audio_spatial::spatial::occlusion::OcclusionParams {
                 occlusion: data.occlusion,
                 obstruction: data.obstruction,
@@ -210,10 +203,7 @@ pub fn resolve_play_options(
     resolved.concurrency = concurrency;
     resolved.mix_matrix = mix_matrix;
     resolved.ambisonic = super::ambisonics::resolve(ambisonic)?;
-    if markers
-        .iter()
-        .any(|position| !position.is_finite() || *position < 0.0)
-    {
+    if markers.iter().any(|position| !position.is_finite() || *position < 0.0) {
         return Err(acacia_audio_core::AudioError::InvalidParameter {
             name: "marker positions",
             reason: "must be finite and non-negative",
@@ -230,9 +220,7 @@ pub fn resolve_play_options(
         resolved.time_stretch = acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
             tempo: ffi.tempo,
             transpose_semitones: ffi.transpose_semitones,
-            quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::try_from(
-                ffi.time_stretch_quality,
-            )?,
+            quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::try_from(ffi.time_stretch_quality)?,
         };
         resolved.time_stretch.validate()?;
     }

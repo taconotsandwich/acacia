@@ -2,12 +2,10 @@ use acacia_editor::{
     presentation::game_view::{GameViewScale, GameViewSettings, GameViewTransform},
     state::EditorPanelSnapshot,
 };
-use acacia_editor_host::{
-    game_view_metrics::ViewportSurfaceMetrics, session_thread::SessionHandle,
-};
+use acacia_editor_host::{game_view_metrics::ViewportSurfaceMetrics, session_thread::SessionHandle};
 use acacia_ui_api::{
-    UiActionPayloadData, UiBindingId, UiDocumentInstanceId, UiEventId, UiEventPhase,
-    UiPointerButton, UiPropertyId, UiValue, UiValueData,
+    UiActionPayloadData, UiBindingId, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton, UiPropertyId,
+    UiValue, UiValueData,
 };
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
 
@@ -18,13 +16,8 @@ pub(super) struct ScaleControl {
     drag: Option<[f32; 2]>,
 }
 
-fn render_size(
-    view: &GameViewSettings,
-    player: (u32, u32),
-    [width, height, display]: [f32; 3],
-) -> (u32, u32) {
-    let surface = ViewportSurfaceMetrics::from_logical(width, height, display)
-        .map_or((1, 1), |surface| surface.size());
+fn render_size(view: &GameViewSettings, player: (u32, u32), [width, height, display]: [f32; 3]) -> (u32, u32) {
+    let surface = ViewportSurfaceMetrics::from_logical(width, height, display).map_or((1, 1), |surface| surface.size());
     view.size(player)
         .unwrap_or(acacia_editor::presentation::GameViewSize::Free)
         .resolve(surface, display)
@@ -36,22 +29,13 @@ pub(super) fn geometry(
     [width, height, display]: [f32; 3],
 ) -> GameViewTransform {
     let buffer = render_size(view, player, [width, height, display]);
-    GameViewTransform::new(
-        [width * display, height * display],
-        buffer,
-        view.scale,
-        view.pan,
-    )
+    GameViewTransform::new([width * display, height * display], buffer, view.scale, view.pan)
 }
 
 fn fit(snapshot: &EditorPanelSnapshot, stage: [f32; 3]) -> f32 {
     GameViewTransform::fit(
         [stage[0] * stage[2], stage[1] * stage[2]],
-        render_size(
-            &snapshot.presentation.game_view,
-            snapshot.player_window_size,
-            stage,
-        ),
+        render_size(&snapshot.presentation.game_view, snapshot.player_window_size, stage),
     )
 }
 
@@ -70,11 +54,9 @@ impl ScaleControl {
                         .unwrap_or_else(|| Err("Editor session has stopped".into())),
                 );
             }
-            (
-                "game-scale",
-                (UiEventId::Change, UiEventPhase::End),
-                Some(UiActionPayloadData::Value(value)),
-            ) if event.changed() == Some(UiPropertyId::VALUE) => {
+            ("game-scale", (UiEventId::Change, UiEventPhase::End), Some(UiActionPayloadData::Value(value)))
+                if event.changed() == Some(UiPropertyId::VALUE) =>
+            {
                 let Ok(UiValueData::Number(value)) = value.data() else {
                     return None;
                 };
@@ -104,17 +86,10 @@ impl ScaleControl {
             ("game-input", kind, Some(UiActionPayloadData::Pointer(pointer))) => {
                 let stage = stage?;
                 let point = [pointer.window_x, pointer.window_y];
-                if kind == (UiEventId::Press, UiEventPhase::Start)
-                    && pointer.button == UiPointerButton::Auxiliary
-                {
+                if kind == (UiEventId::Press, UiEventPhase::Start) && pointer.button == UiPointerButton::Auxiliary {
                     let snapshot = session.read().snapshot;
-                    let frame = geometry(
-                        &snapshot.presentation.game_view,
-                        snapshot.player_window_size,
-                        stage,
-                    );
-                    if frame.size[0] <= stage[0] * stage[2] && frame.size[1] <= stage[1] * stage[2]
-                    {
+                    let frame = geometry(&snapshot.presentation.game_view, snapshot.player_window_size, stage);
+                    if frame.size[0] <= stage[0] * stage[2] && frame.size[1] <= stage[1] * stage[2] {
                         return None;
                     }
                     self.drag = Some(point);
@@ -129,10 +104,7 @@ impl ScaleControl {
                     return Some(pan(
                         session,
                         stage,
-                        [
-                            (point[0] - previous[0]) * stage[2],
-                            (point[1] - previous[1]) * stage[2],
-                        ],
+                        [(point[0] - previous[0]) * stage[2], (point[1] - previous[1]) * stage[2]],
                     ));
                 } else {
                     return None;

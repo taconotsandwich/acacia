@@ -45,15 +45,8 @@ fn fmt_ms(us: f64) -> String {
 
 /// Timeline bars for the recent frames. Heights normalize to the tallest frame
 /// in the window; over-budget frames flag red; `selected` marks the pinned bar.
-pub fn frame_summary_rows(
-    summaries: &[FrameSummary],
-    selected: Option<u64>,
-) -> Vec<FrameSummaryRow> {
-    let max_us = summaries
-        .iter()
-        .map(|s| s.total_us)
-        .fold(0.0_f64, f64::max)
-        .max(1.0);
+pub fn frame_summary_rows(summaries: &[FrameSummary], selected: Option<u64>) -> Vec<FrameSummaryRow> {
+    let max_us = summaries.iter().map(|s| s.total_us).fold(0.0_f64, f64::max).max(1.0);
     summaries
         .iter()
         .map(|s| FrameSummaryRow {
@@ -67,12 +60,7 @@ pub fn frame_summary_rows(
 
 /// The 7 scheduler phases with bars normalized to the longest phase.
 pub fn phase_rows(detail: &FrameDetail) -> Vec<PhaseRow> {
-    let max_us = detail
-        .phases
-        .iter()
-        .map(|(_, us)| us)
-        .fold(0.0_f64, f64::max)
-        .max(1.0);
+    let max_us = detail.phases.iter().map(|(_, us)| us).fold(0.0_f64, f64::max).max(1.0);
     detail
         .phases
         .iter()
@@ -92,11 +80,7 @@ pub fn system_rows(detail: &FrameDetail) -> Vec<SystemRow> {
             .partial_cmp(&a.duration_us)
             .unwrap_or(std::cmp::Ordering::Equal)
     });
-    let max_us = systems
-        .iter()
-        .map(|s| s.duration_us)
-        .fold(0.0_f64, f64::max)
-        .max(1.0);
+    let max_us = systems.iter().map(|s| s.duration_us).fold(0.0_f64, f64::max).max(1.0);
     systems
         .iter()
         .map(|s| SystemRow {
@@ -141,10 +125,7 @@ pub fn profiler_status(detail: &FrameDetail) -> String {
     } else {
         0.0
     };
-    format!(
-        "Frame {} | {:.2} ms ({:.0} fps)",
-        detail.frame_number, ms, fps
-    )
+    format!("Frame {} | {:.2} ms ({:.0} fps)", detail.frame_number, ms, fps)
 }
 
 #[cfg(test)]

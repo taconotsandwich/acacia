@@ -1,8 +1,6 @@
 use std::hint::black_box;
 
-use acacia_audio_core::resample::{
-    ResampleScratch, ResampleSpec, convert_source_format_into, streaming_input_frames,
-};
+use acacia_audio_core::resample::{ResampleScratch, ResampleSpec, convert_source_format_into, streaming_input_frames};
 use acacia_benchmark_support::{Instructions, criterion_case};
 use criterion::{Bencher, Criterion, criterion_main};
 
@@ -37,24 +35,12 @@ fn measure(bencher: &mut Bencher<'_, Instructions>, source_rate: u32) {
 
 fn benchmark_suite(criterion: &mut Criterion<Instructions>) {
     let mut group = criterion.benchmark_group("audio-resampling");
-    criterion_case!(group, "audio.resample.44100", |bencher| measure(
-        bencher, 44_100
-    ));
-    criterion_case!(group, "audio.resample.96000", |bencher| measure(
-        bencher, 96_000
-    ));
-    criterion_case!(group, "audio.resample.192000", |bencher| measure(
-        bencher, 192_000
-    ));
-    criterion_case!(group, "audio.resample.763200", |bencher| measure(
-        bencher, 763_200
-    ));
-    criterion_case!(group, "audio.resample.765017", |bencher| measure(
-        bencher, 765_017
-    ));
-    criterion_case!(group, "audio.resample.768000", |bencher| measure(
-        bencher, 768_000
-    ));
+    criterion_case!(group, "audio.resample.44100", |bencher| measure(bencher, 44_100));
+    criterion_case!(group, "audio.resample.96000", |bencher| measure(bencher, 96_000));
+    criterion_case!(group, "audio.resample.192000", |bencher| measure(bencher, 192_000));
+    criterion_case!(group, "audio.resample.763200", |bencher| measure(bencher, 763_200));
+    criterion_case!(group, "audio.resample.765017", |bencher| measure(bencher, 765_017));
+    criterion_case!(group, "audio.resample.768000", |bencher| measure(bencher, 768_000));
 }
 
 acacia_benchmark_support::instruction_group!(benches, benchmark_suite);

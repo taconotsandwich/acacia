@@ -3,10 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{ExpectedValueAuthority, ExpectedValueAuthorityKind, ObservationContract};
 
-use super::{
-    WireObservationExpectation, WireObservationRequirement, WireObservationUnit,
-    WireObservationValueKind,
-};
+use super::{WireObservationExpectation, WireObservationRequirement, WireObservationUnit, WireObservationValueKind};
 use crate::evidence::format::wire::fixture::WireArtifact;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -47,9 +44,7 @@ impl WireExpectedValueAuthority {
                 .to_owned()
         };
         match value.kind() {
-            ExpectedValueAuthorityKind::ReviewedLiteral => Self::ReviewedLiteral {
-                source_digest: digest,
-            },
+            ExpectedValueAuthorityKind::ReviewedLiteral => Self::ReviewedLiteral { source_digest: digest },
             ExpectedValueAuthorityKind::FixtureArtifact => Self::FixtureArtifact {
                 artifact_id: artifact(),
                 digest,
@@ -104,9 +99,7 @@ impl WireObservationContract {
             unit: value.unit().into(),
             value_kind: value.value_kind().into(),
             expectation: WireObservationExpectation::from_expectation(value.expectation()),
-            authority: value
-                .authority()
-                .map(WireExpectedValueAuthority::from_authority),
+            authority: value.authority().map(WireExpectedValueAuthority::from_authority),
         }
     }
 
@@ -125,14 +118,9 @@ impl WireObservationContract {
         {
             return Err("non-unitless observation must contain a numeric value".to_owned());
         }
-        let relational = matches!(
-            self.expectation,
-            WireObservationExpectation::MatchesObservation { .. }
-        );
+        let relational = matches!(self.expectation, WireObservationExpectation::MatchesObservation { .. });
         if relational == self.authority.is_some() {
-            return Err(
-                "relational contracts omit authority and literal contracts require it".to_owned(),
-            );
+            return Err("relational contracts omit authority and literal contracts require it".to_owned());
         }
         if let WireObservationExpectation::MatchesObservation {
             reference_observation_id,
@@ -147,31 +135,16 @@ impl WireObservationContract {
         Ok(())
     }
 
-    pub(super) fn validate_authority_binding(
-        &self,
-        artifacts: &[WireArtifact],
-    ) -> Result<(), String> {
+    pub(super) fn validate_authority_binding(&self, artifacts: &[WireArtifact]) -> Result<(), String> {
         let Some(authority) = &self.authority else {
             return Ok(());
         };
         let (artifact_id, digest) = match authority {
             WireExpectedValueAuthority::ReviewedLiteral { .. } => return Ok(()),
-            WireExpectedValueAuthority::FixtureArtifact {
-                artifact_id,
-                digest,
-            }
-            | WireExpectedValueAuthority::IndependentArtifact {
-                artifact_id,
-                digest,
-            }
-            | WireExpectedValueAuthority::ExternalArtifact {
-                artifact_id,
-                digest,
-            }
-            | WireExpectedValueAuthority::HumanJudgmentArtifact {
-                artifact_id,
-                digest,
-            } => (artifact_id, digest),
+            WireExpectedValueAuthority::FixtureArtifact { artifact_id, digest }
+            | WireExpectedValueAuthority::IndependentArtifact { artifact_id, digest }
+            | WireExpectedValueAuthority::ExternalArtifact { artifact_id, digest }
+            | WireExpectedValueAuthority::HumanJudgmentArtifact { artifact_id, digest } => (artifact_id, digest),
         };
         let matches = artifacts
             .iter()

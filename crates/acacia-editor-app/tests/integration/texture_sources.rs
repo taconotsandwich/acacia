@@ -7,8 +7,8 @@ use acacia_editor_host::viewport_contract::Presentation;
 use acacia_gpu::MAX_TEXTURE_EXCHANGE_SLOTS;
 use acacia_ui_api::UiElementId;
 use acacia_ui_paint::{
-    UiDynamicFrame, UiDynamicFramePayload, UiDynamicImageSources, UiDynamicSourceFormat,
-    UiDynamicSourceId, UiDynamicTextureFrame,
+    UiDynamicFrame, UiDynamicFramePayload, UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceId,
+    UiDynamicTextureFrame,
 };
 use acacia_window::WindowId;
 
@@ -24,10 +24,7 @@ fn every_presented_frame_is_a_texture_the_ui_samples() {
     let source = UiDynamicSourceId::new(WindowId(1), UiElementId::new(1, 1));
     let mut sources = UiDynamicImageSources::new();
     sources.register(source, UiDynamicSourceFormat::Texture);
-    for surface in [
-        ViewportSurfaceKind::EditorWorld,
-        ViewportSurfaceKind::RuntimeGameView,
-    ] {
+    for surface in [ViewportSurfaceKind::EditorWorld, ViewportSurfaceKind::RuntimeGameView] {
         let mut renderer = ViewportRenderer::new_with_gpu(WIDTH, HEIGHT, gpu.clone());
         let published = renderer.published_frames();
         // The UI draws every frame it is handed before the next one is drawn.

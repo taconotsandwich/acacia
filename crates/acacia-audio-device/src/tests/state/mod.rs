@@ -17,9 +17,7 @@ fn try_send_returns_original_command_when_queue_is_full() {
     let config = AudioConfig::default();
     let (tx, _rx) = crossbeam_channel::bounded(1);
     let state = AudioState::new(tx, &config);
-    state
-        .try_send(AudioCommand::SetMasterVolume { volume: 0.25 })
-        .unwrap();
+    state.try_send(AudioCommand::SetMasterVolume { volume: 0.25 }).unwrap();
 
     let returned = state
         .try_send(AudioCommand::SetSpeedOfSound { speed: 320.0 })
@@ -60,10 +58,7 @@ fn retired_runtime_generation_rejects_commands_without_filling_the_queue() {
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .expect_err("a retired runtime must reject new commands");
 
-    assert!(matches!(
-        returned,
-        AudioCommand::SetMasterVolume { volume: 0.5 }
-    ));
+    assert!(matches!(returned, AudioCommand::SetMasterVolume { volume: 0.5 }));
     assert!(command_rx.is_empty());
     assert_eq!(state.diagnostics().commands_dropped, 1);
 }
@@ -128,8 +123,7 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
     let config = AudioConfig::default();
     let (old_tx, _old_rx) = crossbeam_channel::bounded(config.command_queue_capacity);
     let mut state = AudioState::new(old_tx, &config);
-    let clip =
-        acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25]), 48_000, 1, 1, 0.0);
+    let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25]), 48_000, 1, 1, 0.0);
     let voice_id = state.play(&clip, &PlayOptions::default()).unwrap();
     crate::state::track_source(
         &mut state,
@@ -190,20 +184,11 @@ fn play_rejects_a_buffer_with_a_partial_interleaved_frame() {
     let config = AudioConfig::default();
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(tx, &config);
-    let clip = acacia_audio_core::AudioClip::buffered(
-        std::sync::Arc::from([0.0, 0.0, 0.0]),
-        48_000,
-        2,
-        1,
-        0.0,
-    );
+    let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.0, 0.0, 0.0]), 48_000, 2, 1, 0.0);
 
     let error = state.play(&clip, &PlayOptions::default()).unwrap_err();
 
-    assert!(matches!(
-        error,
-        acacia_audio_core::AudioError::InvalidClipMetadata
-    ));
+    assert!(matches!(error, acacia_audio_core::AudioError::InvalidClipMetadata));
     assert!(rx.is_empty());
     assert_eq!(state.diagnostics().voices_rejected, 1);
 }
@@ -218,8 +203,7 @@ fn queue_full_play_restores_the_voice_selected_for_eviction() {
     };
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(tx, &config);
-    let clip =
-        acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25]), 48_000, 1, 1, 0.0);
+    let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25]), 48_000, 1, 1, 0.0);
     let low_priority = PlayOptions {
         priority: 10,
         ..PlayOptions::default()
@@ -236,10 +220,7 @@ fn queue_full_play_restores_the_voice_selected_for_eviction() {
 
     let error = state.play(&clip, &high_priority).unwrap_err();
 
-    assert!(matches!(
-        error,
-        acacia_audio_core::AudioError::CommandQueueFull
-    ));
+    assert!(matches!(error, acacia_audio_core::AudioError::CommandQueueFull));
     assert_eq!(state.voice_pool.virtual_voices.len(), 1);
     assert_eq!(state.voice_pool.virtual_voices[0].id, original);
     assert_eq!(state.voice_pool.virtual_voices[0].priority, 10);

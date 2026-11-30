@@ -112,8 +112,7 @@ impl SsaoTemporalState {
         };
         let state = history.state().get_or_default::<Self>();
         let bs = state.build_state();
-        let resolves =
-            history.is_valid() && bs.has_history && bs.width == width && bs.height == height;
+        let resolves = history.is_valid() && bs.has_history && bs.width == width && bs.height == height;
         (Some(state), resolves)
     }
 
@@ -156,16 +155,8 @@ impl SsaoTemporalState {
         }
 
         Ok((
-            inner
-                .ao_history
-                .as_ref()
-                .expect("history allocated")
-                .clone(),
-            inner
-                .prev_depth
-                .as_ref()
-                .expect("history allocated")
-                .clone(),
+            inner.ao_history.as_ref().expect("history allocated").clone(),
+            inner.prev_depth.as_ref().expect("history allocated").clone(),
         ))
     }
 
@@ -180,10 +171,7 @@ impl SsaoTemporalState {
 
     /// Previous frame's `view * projection`, for the temporal uniform.
     pub(crate) fn prev_view_proj(&self) -> Mat4 {
-        self.inner
-            .lock()
-            .expect("ssao temporal state poisoned")
-            .prev_view_proj
+        self.inner.lock().expect("ssao temporal state poisoned").prev_view_proj
     }
 
     /// A clone of the persistent `ao_history` texture (the most recently

@@ -6,9 +6,7 @@ use acacia_core::AssetId;
 
 use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed;
-use acacia_import_core::typed_data::{
-    FieldReference, TypedDataImporter, field_error, resolved_reference,
-};
+use acacia_import_core::typed_data::{FieldReference, TypedDataImporter, field_error, resolved_reference};
 
 pub(super) const MATERIAL_INSTANCE_TYPE_NAME: &str = "acacia.material.materialinstance";
 pub(super) const MATERIAL_INSTANCE_ACTION: &str = "resolved-shader-and-texture-references";
@@ -26,10 +24,7 @@ impl TypedDataImporter for MaterialShaderImporter {
         format!("type:{MATERIAL_SHADER_TYPE_NAME}:{MATERIAL_SHADER_ACTION}")
     }
 
-    fn references(
-        &self,
-        source: AcaciaDataSource<'_>,
-    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
+    fn references(&self, source: AcaciaDataSource<'_>) -> Result<Vec<FieldReference>, AssetRegistryError> {
         material_shader_references(&source.deserialize()?)
     }
 
@@ -53,10 +48,7 @@ impl TypedDataImporter for MaterialInstanceImporter {
         format!("type:{MATERIAL_INSTANCE_TYPE_NAME}:{MATERIAL_INSTANCE_ACTION}")
     }
 
-    fn references(
-        &self,
-        source: AcaciaDataSource<'_>,
-    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
+    fn references(&self, source: AcaciaDataSource<'_>) -> Result<Vec<FieldReference>, AssetRegistryError> {
         material_instance_references(&source.deserialize()?)
     }
 
@@ -78,13 +70,9 @@ fn import_material_shader(
     let shader_id = resolved_reference(ctx, "shader", &references[0].reference)?;
     *value
         .get_mut("shader")
-        .expect("validated material shader reference must remain present") =
-        shader_id.to_string().into();
+        .expect("validated material shader reference must remain present") = shader_id.to_string().into();
 
-    if let Some(properties) = value
-        .get_mut("properties")
-        .and_then(acacia_binary::Value::as_array_mut)
-    {
+    if let Some(properties) = value.get_mut("properties").and_then(acacia_binary::Value::as_array_mut) {
         for (index, property) in properties.iter_mut().enumerate() {
             let Some(property) = property.as_table_mut() else {
                 continue;
@@ -102,12 +90,10 @@ fn import_material_shader(
             if is_nil_reference(&reference) {
                 continue;
             }
-            let texture_id =
-                resolved_reference(ctx, &format!("properties[{index}].default"), &reference)?;
+            let texture_id = resolved_reference(ctx, &format!("properties[{index}].default"), &reference)?;
             *property
                 .get_mut("default")
-                .expect("validated material texture default must remain present") =
-                texture_id.to_string().into();
+                .expect("validated material texture default must remain present") = texture_id.to_string().into();
         }
     }
     typed::write_typed_acaciadata(ctx, MATERIAL_SHADER_TYPE_NAME.to_string(), value)
@@ -122,13 +108,9 @@ fn import_material_instance(
     let shader_id = resolved_reference(ctx, "shader", &references[0].reference)?;
     *value
         .get_mut("shader")
-        .expect("validated material instance shader must remain present") =
-        shader_id.to_string().into();
+        .expect("validated material instance shader must remain present") = shader_id.to_string().into();
 
-    if let Some(properties) = value
-        .get_mut("properties")
-        .and_then(acacia_binary::Value::as_table_mut)
-    {
+    if let Some(properties) = value.get_mut("properties").and_then(acacia_binary::Value::as_table_mut) {
         for (name, property) in properties {
             let Some(reference) = property.as_str().map(str::to_string) else {
                 continue;
@@ -145,9 +127,7 @@ fn import_material_instance(
 }
 
 /// The shader, then each texture default a material shader names.
-fn material_shader_references(
-    value: &acacia_binary::Value,
-) -> Result<Vec<FieldReference>, AssetRegistryError> {
+fn material_shader_references(value: &acacia_binary::Value) -> Result<Vec<FieldReference>, AssetRegistryError> {
     let mut references = vec![required_reference(value, "shader")?];
     let Some(properties) = value.get("properties") else {
         return Ok(references);
@@ -179,9 +159,7 @@ fn material_shader_references(
 }
 
 /// The shader, then each texture property a material instance names.
-fn material_instance_references(
-    value: &acacia_binary::Value,
-) -> Result<Vec<FieldReference>, AssetRegistryError> {
+fn material_instance_references(value: &acacia_binary::Value) -> Result<Vec<FieldReference>, AssetRegistryError> {
     let mut references = vec![required_reference(value, "shader")?];
     let Some(properties) = value.get("properties") else {
         return Ok(references);
@@ -210,10 +188,7 @@ pub(super) fn is_nil_reference(reference: &str) -> bool {
         .is_ok_and(|asset_id| asset_id == AssetId::NIL)
 }
 
-fn required_reference(
-    value: &acacia_binary::Value,
-    field: &str,
-) -> Result<FieldReference, AssetRegistryError> {
+fn required_reference(value: &acacia_binary::Value, field: &str) -> Result<FieldReference, AssetRegistryError> {
     value
         .get(field)
         .and_then(acacia_binary::Value::as_str)

@@ -5,9 +5,8 @@ use crate::graph::node::{AxisLimit, ChainIKSolver, FBIKRootBehavior};
 use crate::pose::BoneMask;
 
 use super::{
-    ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC, AnimationGraphDescriptor,
-    AnimationNodeDescriptor, AnimationNodeId, AnimationParameterDefault,
-    AnimationParameterDescriptor, AnimationParameterId,
+    ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC, AnimationGraphDescriptor, AnimationNodeDescriptor,
+    AnimationNodeId, AnimationParameterDefault, AnimationParameterDescriptor, AnimationParameterId,
 };
 
 struct GraphWriter {
@@ -136,11 +135,7 @@ fn write_node_descriptor(writer: &mut GraphWriter, node: &AnimationNodeDescripto
             write_node_id(writer, *b);
             write_parameter_id(writer, *alpha_parameter);
         }
-        AnimationNodeDescriptor::BlendSpace1D {
-            id,
-            parameter,
-            entries,
-        } => {
+        AnimationNodeDescriptor::BlendSpace1D { id, parameter, entries } => {
             write_node_header(writer, 2, *id);
             write_parameter_id(writer, *parameter);
             writer.write_u32(entries.len() as u32);
@@ -222,11 +217,7 @@ fn write_node_descriptor(writer: &mut GraphWriter, node: &AnimationNodeDescripto
             write_node_id(writer, *input);
             writer.write_asset_id(*mirror_map_id);
         }
-        AnimationNodeDescriptor::Inertialize {
-            id,
-            input,
-            duration,
-        } => {
+        AnimationNodeDescriptor::Inertialize { id, input, duration } => {
             write_node_header(writer, 9, *id);
             write_node_id(writer, *input);
             writer.write_f32(*duration);
@@ -340,12 +331,7 @@ fn write_node_descriptor(writer: &mut GraphWriter, node: &AnimationNodeDescripto
             write_optional_parameter(writer, config.desired_facing_parameter);
             writer.write_f32(config.steering_half_life);
         }
-        AnimationNodeDescriptor::MontageSlot {
-            id,
-            slot,
-            source,
-            mask,
-        } => {
+        AnimationNodeDescriptor::MontageSlot { id, slot, source, mask } => {
             write_node_header(writer, 16, *id);
             writer.write_u32(slot.0);
             write_node_id(writer, *source);

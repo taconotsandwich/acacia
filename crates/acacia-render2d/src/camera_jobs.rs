@@ -4,53 +4,41 @@
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform2D, World};
 use acacia_render::{
-    CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderView, PlannedOutput,
-    RenderOutputDescriptor, RenderPipelineFrame, drive_render_pipeline,
+    CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderView, PlannedOutput, RenderOutputDescriptor,
+    RenderPipelineFrame, drive_render_pipeline,
 };
 
 use crate::camera_selection::{
-    ExclusiveCamera2D, Render2DView, RenderCamera2D, camera2d_job, compare_camera2d_candidates,
-    render2d_view,
+    ExclusiveCamera2D, Render2DView, RenderCamera2D, camera2d_job, compare_camera2d_candidates, render2d_view,
 };
 use crate::camera2d::{Camera2D, PixelsPerUnit, camera2d_target_size};
 use crate::frame_prep::{PreparedRender2DView, SpritePreparedFrame, prepare_sprite_frame};
 use crate::render_feature::{PrepareRenderDraws2D, RenderDrawRegistry2D};
-use crate::view_uniform::{
-    prepare_sprite_view_uniform, prepare_world_sprite_view_uniform, sprite_view_data,
-};
+use crate::view_uniform::{prepare_sprite_view_uniform, prepare_world_sprite_view_uniform, sprite_view_data};
 
 /// Every active `Camera2D` with a transform that an [`ExclusiveCamera2D`]
 /// admits, in render order.
 pub fn camera2d_render_jobs(world: &World) -> Vec<RenderCamera2D> {
     let exclusive = ExclusiveCamera2D::of(world);
     let mut jobs = Vec::new();
-    world.query_each::<(Entity, &Camera2D, &GlobalTransform2D), Active, ()>(
-        |(entity, camera, transform)| {
-            if ExclusiveCamera2D::admits(exclusive.as_ref(), entity)
-                && acacia_render::render_texture_asset::render_texture_ready::<Camera2D>(
-                    world, entity,
-                )
-            {
-                jobs.push(RenderCamera2D {
-                    entity,
-                    camera: *camera,
-                    transform: *transform,
-                });
-            }
-        },
-    );
-    jobs.sort_by(|left, right| {
-        compare_camera2d_candidates(left.entity, &left.camera, right.entity, &right.camera)
+    world.query_each::<(Entity, &Camera2D, &GlobalTransform2D), Active, ()>(|(entity, camera, transform)| {
+        if ExclusiveCamera2D::admits(exclusive.as_ref(), entity)
+            && acacia_render::render_texture_asset::render_texture_ready::<Camera2D>(world, entity)
+        {
+            jobs.push(RenderCamera2D {
+                entity,
+                camera: *camera,
+                transform: *transform,
+            });
+        }
     });
+    jobs.sort_by(|left, right| compare_camera2d_candidates(left.entity, &left.camera, right.entity, &right.camera));
     jobs
 }
 
 /// 2D has no skybox, so a `Skybox` camera clears with its background.
 pub(crate) fn camera2d_clears_color(camera: &Camera2D) -> bool {
-    matches!(
-        camera.clear_mode(),
-        CameraClearMode::SolidColor | CameraClearMode::Sky
-    )
+    matches!(camera.clear_mode(), CameraClearMode::SolidColor | CameraClearMode::Sky)
 }
 
 pub(crate) fn camera2d_render_output(
@@ -140,9 +128,7 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
     };
     #[cfg(feature = "lighting-2d")]
     match view {
-        Render2DView::Camera2D(camera) => {
-            crate::light2d_viewport::prepare_light2d_output(world, &camera)
-        }
+        Render2DView::Camera2D(camera) => crate::light2d_viewport::prepare_light2d_output(world, &camera),
         Render2DView::World3D { .. } => acacia_light2d::frame_prep::prepare_lights_2d(world, None),
     }
     let prepared = world
@@ -151,9 +137,7 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
     if !prepared {
         match view {
             Render2DView::Camera2D(camera) => prepare_camera2d_job(world, &camera),
-            Render2DView::World3D {
-                view_projection, ..
-            } => {
+            Render2DView::World3D { view_projection, .. } => {
                 crate::parallax::prepare_parallax(world, glam::Vec2::ZERO);
                 prepare_world_sprite_view_uniform(world, view_projection);
                 prepare_sprite_frame(world, Some(&view));
@@ -197,17 +181,11 @@ pub(crate) fn interleaved_camera2d_jobs(world: &World) -> Vec<(Entity, i32)> {
 
 /// The output `entity`'s job renders in another kind's frame.
 pub(crate) fn plan_interleaved_camera2d(world: &World, entity: Entity) -> Option<PlannedOutput> {
-    camera2d_job(world, entity)
-        .as_ref()
-        .map(camera2d_planned_output)
+    camera2d_job(world, entity).as_ref().map(camera2d_planned_output)
 }
 
 /// Render `entity`'s job in another kind's frame.
-pub(crate) fn render_interleaved_camera2d(
-    world: &mut World,
-    frame: &mut RenderPipelineFrame<'_>,
-    entity: Entity,
-) {
+pub(crate) fn render_interleaved_camera2d(world: &mut World, frame: &mut RenderPipelineFrame<'_>, entity: Entity) {
     if let Some(job) = camera2d_job(world, entity) {
         render_camera2d_job(world, frame, &job, false);
     }
@@ -215,12 +193,7 @@ pub(crate) fn render_interleaved_camera2d(
 
 /// Render `job`, clearing all of its target when it is the first output
 /// there.
-fn render_camera2d_job(
-    world: &mut World,
-    frame: &mut RenderPipelineFrame<'_>,
-    job: &RenderCamera2D,
-    is_main: bool,
-) {
+fn render_camera2d_job(world: &mut World, frame: &mut RenderPipelineFrame<'_>, job: &RenderCamera2D, is_main: bool) {
     let target = (job.camera.target_texture != 0).then_some(job.camera.target_texture);
     let first_on_target = !frame.has_drawn(target);
     let ppu = world
@@ -229,10 +202,7 @@ fn render_camera2d_job(
         .unwrap_or_default();
     let size = camera2d_target_size(world, &job.camera);
     let (view, _) = sprite_view_data(job, &size, &ppu);
-    frame.render_output(
-        world,
-        camera2d_render_output(job, is_main, first_on_target, view),
-    );
+    frame.render_output(world, camera2d_render_output(job, is_main, first_on_target, view));
 }
 
 #[cfg(test)]

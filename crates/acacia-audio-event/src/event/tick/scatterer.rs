@@ -32,10 +32,8 @@ impl AudioEvents {
                 )?;
                 let angle = self.random.unit() * std::f32::consts::TAU;
                 let radius = self.random.unit().sqrt() * spread;
-                instance.pending_offset =
-                    glam::Vec3::new(angle.cos() * radius, 0.0, angle.sin() * radius);
-                let path =
-                    &clips[selection.choose(SelectionMode::Random, clips.len(), &mut self.random)];
+                instance.pending_offset = glam::Vec3::new(angle.cos() * radius, 0.0, angle.sin() * radius);
+                let path = &clips[selection.choose(SelectionMode::Random, clips.len(), &mut self.random)];
                 instance.pending_clip = Some((tick.resolve_clip)(path)?);
             }
             let Some(clip) = instance.loaded_pending_clip()? else {

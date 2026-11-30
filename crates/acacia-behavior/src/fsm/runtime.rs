@@ -51,14 +51,8 @@ enum Step {
 
 #[derive(Clone, Copy, Debug)]
 enum Pending {
-    Condition {
-        transition: usize,
-        next: EvaluationCursor,
-    },
-    Guard {
-        transition: usize,
-        next: EvaluationCursor,
-    },
+    Condition { transition: usize, next: EvaluationCursor },
+    Guard { transition: usize, next: EvaluationCursor },
     Action,
     StateEntered,
     CreateBody(RegionId),
@@ -71,10 +65,8 @@ impl Pending {
     fn accepts(self, response: FsmResponse) -> bool {
         matches!(
             (self, response),
-            (
-                Self::Condition { .. } | Self::Guard { .. },
-                FsmResponse::Condition(_)
-            ) | (Self::Action, FsmResponse::ActionComplete)
+            (Self::Condition { .. } | Self::Guard { .. }, FsmResponse::Condition(_))
+                | (Self::Action, FsmResponse::ActionComplete)
                 | (Self::StateEntered, FsmResponse::StateEntered)
                 | (Self::CreateBody(_), FsmResponse::BodyCreated)
                 | (Self::TickBody(_), FsmResponse::BodyTicked(_))
@@ -260,8 +252,7 @@ impl FsmRuntime {
                     self.steps.push(Step::Evaluate(next));
                 }
             }
-            (Pending::Action, FsmResponse::ActionComplete)
-            | (Pending::StateEntered, FsmResponse::StateEntered) => {}
+            (Pending::Action, FsmResponse::ActionComplete) | (Pending::StateEntered, FsmResponse::StateEntered) => {}
             (Pending::CreateBody(region), FsmResponse::BodyCreated) => {
                 self.active_body = Some(region);
                 self.body_status = LayerStatus::Running;
@@ -330,36 +321,21 @@ impl FsmRuntime {
 
     fn drive(&mut self) -> Result<FsmRequest, FsmError> {
         loop {
-            let step = self
-                .steps
-                .pop()
-                .expect("active FSM operation lost its continuation");
+            let step = self.steps.pop().expect("active FSM operation lost its continuation");
             match step {
                 Step::TickBody { region, delta_time } => {
-                    return Ok(self.issue(
-                        Pending::TickBody(region),
-                        FsmRequest::TickBody { region, delta_time },
-                    ));
+                    return Ok(self.issue(Pending::TickBody(region), FsmRequest::TickBody { region, delta_time }));
                 }
                 Step::Evaluate(cursor) => {
                     if let Some(request) = self.evaluate(cursor) {
                         return Ok(request);
                     }
                 }
-                Step::Guard {
-                    leaf,
-                    transition,
-                    next,
-                } => {
-                    return Ok(self.issue(
-                        Pending::Guard { transition, next },
-                        FsmRequest::Condition(leaf),
-                    ));
+                Step::Guard { leaf, transition, next } => {
+                    return Ok(self.issue(Pending::Guard { transition, next }, FsmRequest::Condition(leaf)));
                 }
                 Step::AbortBody(region) => {
-                    return Ok(
-                        self.issue(Pending::AbortBody(region), FsmRequest::AbortBody(region))
-                    );
+                    return Ok(self.issue(Pending::AbortBody(region), FsmRequest::AbortBody(region)));
                 }
                 Step::Action(leaf) => {
                     return Ok(self.issue(Pending::Action, FsmRequest::Action(leaf)));
@@ -372,9 +348,7 @@ impl FsmRuntime {
                     return Ok(self.issue(Pending::StateEntered, FsmRequest::StateEntered));
                 }
                 Step::CreateBody(region) => {
-                    return Ok(
-                        self.issue(Pending::CreateBody(region), FsmRequest::CreateBody(region))
-                    );
+                    return Ok(self.issue(Pending::CreateBody(region), FsmRequest::CreateBody(region)));
                 }
                 Step::DeliverStateChange(change) => {
                     let request = FsmRequest::DeliverStateChange(FsmStateChange {
@@ -401,9 +375,7 @@ impl FsmRuntime {
     fn evaluate(&mut self, cursor: EvaluationCursor) -> Option<FsmRequest> {
         let Some(transition_index) = self.transition_at(cursor) else {
             match cursor.bucket {
-                TransitionBucket::State => self
-                    .steps
-                    .push(Step::Evaluate(EvaluationCursor::any_state())),
+                TransitionBucket::State => self.steps.push(Step::Evaluate(EvaluationCursor::any_state())),
                 TransitionBucket::AnyState => self.schedule_update_actions(),
             }
             return None;
@@ -447,9 +419,7 @@ impl FsmRuntime {
         match cursor.bucket {
             TransitionBucket::State => {
                 let state = self.current_state.expect("initialized FSM has a state");
-                self.state_transitions[state.index()]
-                    .get(cursor.position)
-                    .copied()
+                self.state_transitions[state.index()].get(cursor.position).copied()
             }
             TransitionBucket::AnyState => self.any_state_transitions.get(cursor.position).copied(),
         }

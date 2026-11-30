@@ -27,10 +27,7 @@ fn a_snapshot_saves_and_a_nested_instrument_will_not_nest_its_own_document() {
     editor.click(SAVE);
     editor.settle_status("Saved");
     let saved = editor.disk(EVENT_PATH);
-    assert!(
-        saved.starts_with("# Footsteps on every surface.\n"),
-        "{saved}"
-    );
+    assert!(saved.starts_with("# Footsteps on every surface.\n"), "{saved}");
     for part in ["type = \"snapshot\"", SNAPSHOT, "duration_seconds = 2.5"] {
         assert!(saved.contains(part), "{part} in {saved}");
     }
@@ -43,11 +40,7 @@ fn a_snapshot_saves_and_a_nested_instrument_will_not_nest_its_own_document() {
     editor.settle_status("Unsaved changes");
     editor.click(SAVE);
     editor.settle_diagnostic("event reference cycle");
-    assert_eq!(
-        editor.disk(EVENT_PATH),
-        saved,
-        "a refused save writes nothing"
-    );
+    assert_eq!(editor.disk(EVENT_PATH), saved, "a refused save writes nothing");
     editor.stop();
 }
 
@@ -81,8 +74,6 @@ fn a_programmer_audition_says_nothing_answered_and_stops_with_its_panel() {
     editor.choose_panel("General");
     editor.settle("the panel is gone", |editor| !editor.has(KIND));
     editor.open_panel(KIND);
-    editor.settle("nothing runs", |editor| {
-        editor.shown(PROGRAMMER_STATUS).is_empty()
-    });
+    editor.settle("nothing runs", |editor| editor.shown(PROGRAMMER_STATUS).is_empty());
     editor.stop();
 }

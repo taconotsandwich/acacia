@@ -2,8 +2,7 @@
 //! labels and scope.
 
 use acacia_audio::{
-    AudioEventDefinition, BuiltinParameter, Instrument, ParameterDefinition, ParameterFlags,
-    ParameterKind,
+    AudioEventDefinition, BuiltinParameter, Instrument, ParameterDefinition, ParameterFlags, ParameterKind,
 };
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
@@ -131,18 +130,14 @@ impl ParameterForm {
                 let default = labels
                     .iter()
                     .position(|label| *label == self.default)
-                    .ok_or_else(|| {
-                        format!("Default '{}' is not one of the labels.", self.default)
-                    })?;
+                    .ok_or_else(|| format!("Default '{}' is not one of the labels.", self.default))?;
                 ParameterKind::Labeled {
                     labels,
                     default: default as u32,
                 }
             }
             other => {
-                return Err(format!(
-                    "'{other}' is not a kind: use continuous, discrete or labeled."
-                ));
+                return Err(format!("'{other}' is not a kind: use continuous, discrete or labeled."));
             }
         };
         let mut flags = match self.scope.trim() {
@@ -150,18 +145,14 @@ impl ParameterForm {
             "global" => ParameterFlags::GLOBAL,
             "owner" => ParameterFlags::OWNER,
             other => {
-                return Err(format!(
-                    "'{other}' is not a scope: use instance, global or owner."
-                ));
+                return Err(format!("'{other}' is not a scope: use instance, global or owner."));
             }
         };
         for token in self.flags.split_whitespace() {
             let (_, flag) = FLAG_NAMES
                 .iter()
                 .find(|(name, _)| *name == token)
-                .ok_or_else(|| {
-                    format!("'{token}' is not a flag: use read_only, velocity or hold_on_stop.")
-                })?;
+                .ok_or_else(|| format!("'{token}' is not a flag: use read_only, velocity or hold_on_stop."))?;
             flags |= *flag;
         }
         let definition = ParameterDefinition {
@@ -229,11 +220,7 @@ pub(super) fn parameter_line(definition: &ParameterDefinition) -> String {
             labels.get(*default as usize).map_or("", String::as_str)
         ),
     };
-    let mut line = format!(
-        "{}: {kind}, {}",
-        definition.name,
-        scope_name(definition.flags)
-    );
+    let mut line = format!("{}: {kind}, {}", definition.name, scope_name(definition.flags));
     for flag in flag_names(definition.flags) {
         line.push_str(", ");
         line.push_str(flag);
@@ -284,11 +271,7 @@ impl ParameterPanel {
     fn set(&self, host: &mut PanelHost<'_>) -> Result<(), String> {
         let definition = self.form.definition()?;
         write_event(host.document, "Set Parameter", |event| {
-            match event
-                .parameters
-                .iter_mut()
-                .find(|known| known.name == definition.name)
-            {
+            match event.parameters.iter_mut().find(|known| known.name == definition.name) {
                 Some(known) => {
                     match &mut event.instrument {
                         Instrument::Switch(switch) if switch.parameter == known.name => {
@@ -338,10 +321,7 @@ impl AudioPanel for ParameterPanel {
             .or(event.parameters.first())
             .map_or_else(ParameterForm::fresh, ParameterForm::of);
         self.show_form(host)?;
-        let builtins: Vec<&str> = BuiltinParameter::ALL
-            .into_iter()
-            .map(BuiltinParameter::name)
-            .collect();
+        let builtins: Vec<&str> = BuiltinParameter::ALL.into_iter().map(BuiltinParameter::name).collect();
         host.set_text(BUILTINS, &format!("Built-in: {}", builtins.join(", ")))?;
         show_list(host)
     }

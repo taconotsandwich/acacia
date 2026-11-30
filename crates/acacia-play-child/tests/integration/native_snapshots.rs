@@ -1,8 +1,6 @@
 use std::path::Path;
 
-use acacia_editor::presentation::{
-    asset_structure::AssetStructurePanel, inspector::InspectorPanel,
-};
+use acacia_editor::presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel};
 use acacia_editor::session::{EditorSession, InspectorFieldEdit};
 use acacia_editor::state::{EditorState, Node};
 use acacia_editor_play::{PlayChild, PlayWorldView};
@@ -50,9 +48,7 @@ pub(super) fn member_fields_reach_the_live_inspector(project: &Path) {
     let row = panel
         .rows
         .iter()
-        .find(|row| {
-            row.script && row.component == "script_first::Countdown" && row.field_key == "ticks"
-        })
+        .find(|row| row.script && row.component == "script_first::Countdown" && row.field_key == "ticks")
         .expect("active native fields must be visible on an instance member");
     assert!(row.editable);
     assert!(row.value.parse::<u32>().unwrap() >= 10);
@@ -69,17 +65,10 @@ pub(super) fn member_fields_reach_the_live_inspector(project: &Path) {
             .any(|node| node.id.to_string() == member)
     );
     let authored = session.to_node_file().unwrap();
-    let root = authored
-        .nodes
-        .iter()
-        .find(|node| node.id == root_id)
-        .unwrap();
+    let root = authored.nodes.iter().find(|node| node.id == root_id).unwrap();
     assert!(root.scripts.is_empty());
     assert!(root.overrides.is_some());
-    assert_eq!(
-        std::fs::read_to_string(project.join(asset)).unwrap(),
-        source_text
-    );
+    assert_eq!(std::fs::read_to_string(project.join(asset)).unwrap(), source_text);
     session.exit_play_mode().unwrap();
     drop(session);
 }

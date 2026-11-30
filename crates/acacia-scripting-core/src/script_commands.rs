@@ -250,10 +250,7 @@ pub fn preflight_recursive_clone(world: &acacia_ecs::World, source: Entity) -> S
 
 /// Validate a recursive clone without forming a whole-world reference.
 #[doc(hidden)]
-pub fn preflight_recursive_clone_cell(
-    world: acacia_ecs::WorldAccess<'_>,
-    source: Entity,
-) -> StatusCode {
+pub fn preflight_recursive_clone_cell(world: acacia_ecs::WorldAccess<'_>, source: Entity) -> StatusCode {
     if !world.is_alive(source) {
         let error = format!("cannot clone dead source entity {source:?}");
         record_command_failure(StatusCode::EntityDead, error);

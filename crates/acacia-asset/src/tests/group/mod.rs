@@ -52,11 +52,8 @@ fn compact_v1_rejects_trailing_bytes() {
 #[test]
 fn compact_v1_rejects_duplicate_asset_ids() {
     let id = AssetId::new();
-    let error = encode_asset_group_v1(
-        AssetGroupCompressionV1::None,
-        &[(id, b"first"), (id, b"second")],
-    )
-    .unwrap_err()
-    .to_string();
+    let error = encode_asset_group_v1(AssetGroupCompressionV1::None, &[(id, b"first"), (id, b"second")])
+        .unwrap_err()
+        .to_string();
     assert!(error.contains("duplicate asset ID"));
 }

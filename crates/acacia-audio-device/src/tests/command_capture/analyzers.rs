@@ -14,9 +14,8 @@ use acacia_audio_mixer::state::options::PlayOptions;
 
 use super::*;
 use acacia_audio_analysis::{
-    AudioAnalyzer, ConstantQOptions, ConstantQSnapshot, EnvelopeAnalyzer, EnvelopeMode,
-    EnvelopeOptions, LoudnessHistogram, SpectrumAnalyzer, SpectrumOptions, SpectrumSnapshot,
-    SpectrumWindow,
+    AudioAnalyzer, ConstantQOptions, ConstantQSnapshot, EnvelopeAnalyzer, EnvelopeMode, EnvelopeOptions,
+    LoudnessHistogram, SpectrumAnalyzer, SpectrumOptions, SpectrumSnapshot, SpectrumWindow,
 };
 
 fn block(observation: &mut RecordedAnalyzerObservation) -> &mut RecordedAnalyzerBlock {
@@ -47,9 +46,7 @@ fn ids(log: &AudioCommandCaptureLog) -> Vec<u64> {
     log.commands
         .iter()
         .filter_map(|record| match &record.command {
-            RecordedAudioCommand::Analyzer { command } => {
-                command.analyzer.as_ref().map(|analyzer| analyzer.id)
-            }
+            RecordedAudioCommand::Analyzer { command } => command.analyzer.as_ref().map(|analyzer| analyzer.id),
             _ => None,
         })
         .collect()
@@ -173,15 +170,13 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
             1 => malformed.analyzer_observations[0].analyzer = u64::MAX,
             2 => block(&mut malformed.analyzer_observations[0]).samples = usize::MAX,
             3 => {
-                let RecordedAudioCommand::Analyzer { command } = &mut malformed.commands[0].command
-                else {
+                let RecordedAudioCommand::Analyzer { command } = &mut malformed.commands[0].command else {
                     panic!()
                 };
                 command.slot = usize::MAX;
             }
             4 => {
-                let RecordedAudioCommand::Analyzer { command } = &mut malformed.commands[0].command
-                else {
+                let RecordedAudioCommand::Analyzer { command } = &mut malformed.commands[0].command else {
                     panic!()
                 };
                 let RecordedAnalyzerDefinition::Envelope { options, .. } =
@@ -237,13 +232,10 @@ fn command_capture_replays_analyzers_embedded_in_graphs_and_transition_voices() 
     .unwrap();
     let bus_read = analyzer.shared();
     graph.buses[0].analyzers[4] = Some(Box::new(analyzer));
-    run.audio
-        .try_send(AudioCommand::SetBusGraph { graph })
-        .unwrap();
+    run.audio.try_send(AudioCommand::SetBusGraph { graph }).unwrap();
     let old = transitions::old_voice(&mut run);
     run.render(33);
-    let (mut transition, ready, _) =
-        transitions::waiting(old, 81, true, TransitionLatePolicy::WaitForReady);
+    let (mut transition, ready, _) = transitions::waiting(old, 81, true, TransitionLatePolicy::WaitForReady);
     ready.store(true, std::sync::atomic::Ordering::Release);
     let analyzer = SpectrumAnalyzer::new(
         &SpectrumOptions {
@@ -257,9 +249,7 @@ fn command_capture_replays_analyzers_embedded_in_graphs_and_transition_voices() 
     .unwrap();
     let voice_read = analyzer.shared();
     transition.voices[0].as_mut().unwrap().pcm[2] = Some(Box::new(analyzer));
-    run.audio
-        .try_send(AudioCommand::TransitionGroup(transition))
-        .unwrap();
+    run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
     run.render(399);
     bus_read.request_reset();
     run.render(291);
@@ -293,13 +283,8 @@ fn command_capture_replays_analyzers_embedded_in_graphs_and_transition_voices() 
                 .analyzer_observations
                 .push(malformed.analyzer_observations.last().copied().unwrap());
         }
-        let mut replay =
-            AudioCommandReplay::new(malformed, &acacia_audio_core::AudioMemory::default()).unwrap();
-        assert!(
-            replay
-                .render(&mut vec![0.0; run.samples.len() + 2])
-                .is_err()
-        );
+        let mut replay = AudioCommandReplay::new(malformed, &acacia_audio_core::AudioMemory::default()).unwrap();
+        assert!(replay.render(&mut vec![0.0; run.samples.len() + 2]).is_err());
         assert!(replay.render(&mut [0.0; 2]).is_err());
     }
 }

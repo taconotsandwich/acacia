@@ -12,10 +12,7 @@ pub struct SidechainHistory {
 }
 
 impl SidechainHistory {
-    pub fn from_recorded(
-        recorded: RecordedSidechainHistory,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub fn from_recorded(recorded: RecordedSidechainHistory, memory: &AudioMemory) -> Result<Self, AudioError> {
         Ok(Self {
             levels: DspBuffer::copy_from(&recorded.levels, memory)?,
             pcm: DspBuffer::copy_from(&recorded.pcm, memory)?,
@@ -34,12 +31,7 @@ impl SidechainHistory {
             range: self.range.clone(),
         }
     }
-    pub fn prepare(
-        &mut self,
-        frames: usize,
-        channels: usize,
-        memory: &AudioMemory,
-    ) -> Result<(), AudioError> {
+    pub fn prepare(&mut self, frames: usize, channels: usize, memory: &AudioMemory) -> Result<(), AudioError> {
         if frames == 0 || channels == 0 || channels > acacia_audio_core::MAX_AUDIO_CHANNELS {
             return Err(AudioError::InvalidParameter {
                 name: "sidechain history",
@@ -53,12 +45,10 @@ impl SidechainHistory {
                 reason: "capacity exceeds the addressable range",
             })?;
             let levels = DspBuffer::filled(count, 0.0, memory)?;
-            let samples = count
-                .checked_mul(channels)
-                .ok_or(AudioError::InvalidParameter {
-                    name: "sidechain history",
-                    reason: "PCM capacity exceeds the addressable range",
-                })?;
+            let samples = count.checked_mul(channels).ok_or(AudioError::InvalidParameter {
+                name: "sidechain history",
+                reason: "PCM capacity exceeds the addressable range",
+            })?;
             let pcm = DspBuffer::filled(samples, 0.0, memory)?;
             self.levels = levels;
             self.pcm = pcm;

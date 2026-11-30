@@ -1,6 +1,4 @@
-use crate::authoring_source::{
-    is_css_stylesheet_asset, is_ui_document_asset, read_css_asset_source,
-};
+use crate::authoring_source::{is_css_stylesheet_asset, is_ui_document_asset, read_css_asset_source};
 use acacia_editor::package::{AssetPreviewProvider, AssetSourcePreviewProvider};
 use acacia_editor::presentation::preview::UiDocumentPreviewMode;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
@@ -12,14 +10,9 @@ const PREVIEW: AssetPreviewProvider = AssetPreviewProvider {
         if !is_ui_document_asset(asset) && !is_css_stylesheet_asset(asset) {
             return None;
         }
-        let structure =
-            acacia_editor::presentation::asset_structure::AssetStructurePanel::from_snapshot(
-                snapshot,
-            );
+        let structure = acacia_editor::presentation::asset_structure::AssetStructurePanel::from_snapshot(snapshot);
         let (title, detail, _, renders) =
-            acacia_editor::presentation::preview::default_asset_preview_context(
-                snapshot, &structure,
-            );
+            acacia_editor::presentation::preview::default_asset_preview_context(snapshot, &structure);
         Some((
             title,
             detail,
@@ -47,10 +40,7 @@ const SOURCE_PREVIEW_BYTE_CAP: usize = 512 * 1024;
 /// UI documents, and kindless assets are left to their existing previews). A read
 /// failure is surfaced as the message text so the panel explains itself rather
 /// than showing an empty box.
-pub(crate) fn css_source_preview(
-    snapshot: &EditorPanelSnapshot,
-    asset: &AssetEntry,
-) -> Option<String> {
+pub(crate) fn css_source_preview(snapshot: &EditorPanelSnapshot, asset: &AssetEntry) -> Option<String> {
     if !is_css_stylesheet_asset(asset) {
         return None;
     }
@@ -76,15 +66,9 @@ fn truncate_source_preview(mut source: String) -> String {
 
 fn ui_preview_mode_message(mode: UiDocumentPreviewMode) -> String {
     match mode {
-        UiDocumentPreviewMode::Overlay => {
-            "Screen-space overlay preview using the asset preview surface.".to_string()
-        }
-        UiDocumentPreviewMode::Camera2D => {
-            "Screen-space camera preview using a synthetic Camera2D target.".to_string()
-        }
-        UiDocumentPreviewMode::World2D => {
-            "World-space preview using a synthetic 2D placement node.".to_string()
-        }
+        UiDocumentPreviewMode::Overlay => "Screen-space overlay preview using the asset preview surface.".to_string(),
+        UiDocumentPreviewMode::Camera2D => "Screen-space camera preview using a synthetic Camera2D target.".to_string(),
+        UiDocumentPreviewMode::World2D => "World-space preview using a synthetic 2D placement node.".to_string(),
         UiDocumentPreviewMode::Document => {
             "Preview using the matching authored UICanvas target when available.".to_string()
         }

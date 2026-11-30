@@ -17,10 +17,7 @@ fn each_environment_effect_survives_authoring_and_serde_independently() {
             effects
         );
         let encoded = toml::to_string(&Authored { effects }).unwrap();
-        assert_eq!(
-            toml::from_str::<Authored>(&encoded).unwrap().effects,
-            effects
-        );
+        assert_eq!(toml::from_str::<Authored>(&encoded).unwrap().effects, effects);
         assert_eq!((effects | !effects), EnvironmentEffects::ALL);
         assert_eq!((effects & !effects), EnvironmentEffects::NONE);
     }

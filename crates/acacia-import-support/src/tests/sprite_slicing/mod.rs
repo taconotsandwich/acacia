@@ -1,7 +1,5 @@
 use super::*;
-use crate::sprite_settings::{
-    AutomaticSlicing, FrameEntry, GridSlicing, PolygonSlicing, SpriteSettings,
-};
+use crate::sprite_settings::{AutomaticSlicing, FrameEntry, GridSlicing, PolygonSlicing, SpriteSettings};
 
 fn settings(mode: SpriteMode) -> SpriteSettings {
     SpriteSettings {
@@ -54,10 +52,7 @@ fn grid_mode_enumerates_cells() {
     let out = slice_sprites(32, 16, &vec![0; 32 * 16 * 4], &s).expect("slice");
     assert_eq!(out.len(), 2);
     assert_eq!(out[0].rect, Rect2::new(Vec2::ZERO, Vec2::new(16.0, 16.0)));
-    assert_eq!(
-        out[1].rect,
-        Rect2::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0))
-    );
+    assert_eq!(out[1].rect, Rect2::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)));
 }
 
 #[test]
@@ -68,14 +63,8 @@ fn grid_mode_with_offset_and_padding() {
     s.grid.padding = 1;
     let out = slice_sprites(11, 6, &vec![0; 11 * 6 * 4], &s).expect("slice");
     assert_eq!(out.len(), 2);
-    assert_eq!(
-        out[0].rect,
-        Rect2::new(Vec2::new(1.0, 1.0), Vec2::new(5.0, 5.0))
-    );
-    assert_eq!(
-        out[1].rect,
-        Rect2::new(Vec2::new(6.0, 1.0), Vec2::new(10.0, 5.0))
-    );
+    assert_eq!(out[0].rect, Rect2::new(Vec2::new(1.0, 1.0), Vec2::new(5.0, 5.0)));
+    assert_eq!(out[1].rect, Rect2::new(Vec2::new(6.0, 1.0), Vec2::new(10.0, 5.0)));
 }
 
 #[test]
@@ -146,8 +135,5 @@ fn automatic_mode_finds_isolated_regions() {
     let out = slice_sprites(w, h, &rgba, &s).expect("slice");
     assert_eq!(out.len(), 2);
     assert_eq!(out[0].rect, Rect2::new(Vec2::ZERO, Vec2::new(2.0, 4.0)));
-    assert_eq!(
-        out[1].rect,
-        Rect2::new(Vec2::new(6.0, 0.0), Vec2::new(8.0, 4.0))
-    );
+    assert_eq!(out[1].rect, Rect2::new(Vec2::new(6.0, 0.0), Vec2::new(8.0, 4.0)));
 }

@@ -3,13 +3,12 @@ use std::collections::BTreeSet;
 use acacia_validation::{GherkinScenarioId, OracleClass, RequirementCriticality, RequirementId};
 
 use super::{
-    ADAPTER_TAG, CAPABILITY_TAG, CLOCK_TAG, RANDOMNESS_TAG, SEED_TAG, TARGET_TAG, TIMESTEP_TAG,
-    prefixed_values,
+    ADAPTER_TAG, CAPABILITY_TAG, CLOCK_TAG, RANDOMNESS_TAG, SEED_TAG, TARGET_TAG, TIMESTEP_TAG, prefixed_values,
 };
 use crate::contract::metadata::{
-    AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, PlatformTarget,
-    RandomnessControl, ScenarioAdapter, ScenarioCapability, parse_canonical_seed,
-    parse_criticality, parse_independence, platform_binding_violations,
+    AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, PlatformTarget, RandomnessControl,
+    ScenarioAdapter, ScenarioCapability, parse_canonical_seed, parse_criticality, parse_independence,
+    platform_binding_violations,
 };
 
 pub(super) fn parse_scenario_id(
@@ -34,9 +33,7 @@ pub(super) fn parse_requirement_id(
     value.and_then(|value| match RequirementId::parse(value) {
         Ok(id) => Some(id),
         Err(error) => {
-            violations.push(format!(
-                "{location}: malformed requirement ID `{value}`: {error}"
-            ));
+            violations.push(format!("{location}: malformed requirement ID `{value}`: {error}"));
             None
         }
     })
@@ -50,19 +47,13 @@ pub(super) fn parse_criticality_value(
     value.and_then(|value| {
         let parsed = parse_criticality(value);
         if parsed.is_none() {
-            violations.push(format!(
-                "{location}: unknown requirement criticality `{value}`"
-            ));
+            violations.push(format!("{location}: unknown requirement criticality `{value}`"));
         }
         parsed
     })
 }
 
-pub(super) fn parse_oracle(
-    value: Option<&str>,
-    location: &str,
-    violations: &mut Vec<String>,
-) -> Option<OracleClass> {
+pub(super) fn parse_oracle(value: Option<&str>, location: &str, violations: &mut Vec<String>) -> Option<OracleClass> {
     value.and_then(|value| match value.parse::<OracleClass>() {
         Ok(class) => Some(class),
         Err(error) => {
@@ -110,9 +101,7 @@ pub(super) fn parse_environment(
     value.and_then(|value| {
         let parsed = AcceptanceEnvironment::parse(value);
         if parsed.is_none() {
-            violations.push(format!(
-                "{location}: unknown acceptance environment `{value}`"
-            ));
+            violations.push(format!("{location}: unknown acceptance environment `{value}`"));
         }
         parsed
     })
@@ -150,18 +139,12 @@ pub(super) fn validate_platform_target(
     location: &str,
     violations: &mut Vec<String>,
 ) {
-    for violation in
-        platform_binding_violations(environment, platform_target, adapters, capabilities)
-    {
+    for violation in platform_binding_violations(environment, platform_target, adapters, capabilities) {
         violations.push(format!("{location}: {violation}"));
     }
 }
 
-pub(super) fn parse_clock(
-    tags: &[String],
-    location: &str,
-    violations: &mut Vec<String>,
-) -> Option<ClockControl> {
+pub(super) fn parse_clock(tags: &[String], location: &str, violations: &mut Vec<String>) -> Option<ClockControl> {
     let clocks = prefixed_values(tags, CLOCK_TAG);
     let timesteps = prefixed_values(tags, TIMESTEP_TAG);
     if clocks.len() + timesteps.len() != 1 {
@@ -187,9 +170,7 @@ pub(super) fn parse_clock(
     match FixedTimestep::parse(value) {
         Ok(timestep) => Some(ClockControl::Fixed(timestep)),
         Err(error) => {
-            violations.push(format!(
-                "{location}: malformed fixed timestep `{value}`: {error}"
-            ));
+            violations.push(format!("{location}: malformed fixed timestep `{value}`: {error}"));
             None
         }
     }
@@ -235,18 +216,10 @@ pub(super) fn parse_adapters(
 ) -> Option<BTreeSet<ScenarioAdapter>> {
     let values = prefixed_values(tags, ADAPTER_TAG);
     if values.is_empty() {
-        violations.push(format!(
-            "{location}: missing adapter tag `@adapter:<canonical-value>`"
-        ));
+        violations.push(format!("{location}: missing adapter tag `@adapter:<canonical-value>`"));
         return None;
     }
-    parse_set(
-        values,
-        "adapter",
-        ScenarioAdapter::parse,
-        location,
-        violations,
-    )
+    parse_set(values, "adapter", ScenarioAdapter::parse, location, violations)
 }
 
 pub(super) fn parse_capabilities(
@@ -280,9 +253,7 @@ fn parse_set<T: Copy + Ord>(
             continue;
         }
         if !raw.insert(value) {
-            violations.push(format!(
-                "{location}: duplicate {name} tag `@{name}:{value}`"
-            ));
+            violations.push(format!("{location}: duplicate {name} tag `@{name}:{value}`"));
             valid = false;
             continue;
         }

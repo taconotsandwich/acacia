@@ -1,7 +1,7 @@
 use acacia_ecs::Resource;
 use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
-    BufferStore, FrameUploadBatch, GpuDevice, SamplerCache, TextureStore,
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore,
+    FrameUploadBatch, GpuDevice, SamplerCache, TextureStore,
 };
 
 use crate::upload_snapshot::UploadSnapshot;
@@ -95,11 +95,7 @@ impl LightBuffer3D {
         }
     }
 
-    pub fn new(
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-        bind_groups: &mut BindGroupStore,
-    ) -> Self {
+    pub fn new(gpu: &GpuDevice, buffers: &mut BufferStore, bind_groups: &mut BindGroupStore) -> Self {
         let buffer = buffers.create(
             gpu,
             &acacia_gpu::BufferDescriptor {
@@ -119,8 +115,7 @@ impl LightBuffer3D {
                 label: Some("light_buffer"),
                 entries: &[acacia_gpu::api::BindGroupLayoutEntry {
                     binding: 0,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT
-                        | acacia_gpu::api::ShaderStages::COMPUTE,
+                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT | acacia_gpu::api::ShaderStages::COMPUTE,
                     ty: acacia_gpu::api::BindingType::Buffer {
                         ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
                         has_dynamic_offset: false,
@@ -163,10 +158,7 @@ impl LightBuffer3D {
         self.contact_indices = [[0; 4]; 8];
         for (index, light) in lights.iter_mut().enumerate() {
             light.params[1] = LIGHT_PARAM_NONE;
-            if index < MAX_LIGHTS_3D
-                && self.contact_count < 32
-                && light.params[0] & LIGHT_FLAG_CONTACT_SHADOWS != 0
-            {
+            if index < MAX_LIGHTS_3D && self.contact_count < 32 && light.params[0] & LIGHT_FLAG_CONTACT_SHADOWS != 0 {
                 let bit = self.contact_count as usize;
                 light.params[1] = self.contact_count;
                 self.contact_indices[bit / 4][bit % 4] = index as u32;

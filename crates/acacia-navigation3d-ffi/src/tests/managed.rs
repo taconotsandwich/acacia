@@ -14,25 +14,14 @@ fn path_handles_reject_invalid_values() {
     assert!(!acacia_nav3d_path_handle_is_complete(0));
     assert_eq!(
         // SAFETY: a null buffer with capacity zero is a query.
-        unsafe {
-            acacia_nav3d_path_handle_try_take(
-                0,
-                std::ptr::null_mut(),
-                0,
-                Out::null(),
-                Out::null(),
-                Out::null(),
-            )
-        },
+        unsafe { acacia_nav3d_path_handle_try_take(0, std::ptr::null_mut(), 0, Out::null(), Out::null(), Out::null()) },
         ERROR_INVALID_HANDLE
     );
 }
 
 #[test]
 fn status_codes_match_the_managed_contract() {
-    use crate::status::{
-        ERROR_INVALID_ARG, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED,
-    };
+    use crate::status::{ERROR_INVALID_ARG, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED};
     assert_eq!(
         (
             ERROR_INVALID_ARG,

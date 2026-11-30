@@ -3,8 +3,8 @@ use acacia_editor_play::{PlayModeBackend, PlayViewport};
 use acacia_editor_protocol::routes::api;
 use acacia_script_rs::ScriptCtx;
 use acacia_test::{
-    ProjectTestWorker, TestFailure, TestHost, TestOptions, TestPresentation, TestSessionRequest,
-    TestSessionResponse, acacia_test,
+    ProjectTestWorker, TestFailure, TestHost, TestOptions, TestPresentation, TestSessionRequest, TestSessionResponse,
+    acacia_test,
     native::{ScriptTest, TestContext, TestStep},
 };
 use serde_json::json;
@@ -18,11 +18,7 @@ struct AuthoringFrames {
 }
 
 impl ScriptTest for AuthoringFrames {
-    fn resume(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         match test.frame() {
             1 => {
                 test.editor_route(
@@ -53,10 +49,7 @@ impl ScriptTest for AuthoringFrames {
                 test.editor_route(api::UNDO_EDITOR_UNDO_UNDO, json!({}))?;
             }
         }
-        let transform = test.editor_route(
-            api::WORLD_WORLD_NODES_GET_TRANSFORM3_D,
-            json!({"node":self.node}),
-        )?;
+        let transform = test.editor_route(api::WORLD_WORLD_NODES_GET_TRANSFORM3_D, json!({"node":self.node}))?;
         let x = if test.frame() == 2 { 3.0 } else { 0.0 };
         assert_eq!(
             transform,
@@ -76,11 +69,7 @@ impl ScriptTest for AuthoringFrames {
         })
     }
 
-    fn after_each(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<(), TestFailure> {
+    fn after_each(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
         test.capture_frame("authoring-cleanup", None)
     }
 }
@@ -123,12 +112,8 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
                     fixture: "fixture".into(),
                     presentation: TestPresentation::Offscreen,
                     gpu_adapter: match acacia_gpu::test_helpers::gpu_test_adapter_policy() {
-                        acacia_gpu::SoftwareAdapterPolicy::Forbid => {
-                            Some(acacia_test::TestGpuAdapter::Hardware)
-                        }
-                        acacia_gpu::SoftwareAdapterPolicy::Require => {
-                            Some(acacia_test::TestGpuAdapter::Software)
-                        }
+                        acacia_gpu::SoftwareAdapterPolicy::Forbid => Some(acacia_test::TestGpuAdapter::Hardware),
+                        acacia_gpu::SoftwareAdapterPolicy::Require => Some(acacia_test::TestGpuAdapter::Software),
                         acacia_gpu::SoftwareAdapterPolicy::Allow => None,
                     },
                     ..Default::default()
@@ -138,10 +123,7 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
                 update_baselines: false,
             })
             .unwrap();
-        assert!(
-            matches!(response, TestSessionResponse::Progress { .. }),
-            "{response:?}"
-        );
+        assert!(matches!(response, TestSessionResponse::Progress { .. }), "{response:?}");
         let viewport = acacia_editor_runtime::test_support::editor_capture(&backend).unwrap();
         for _ in 0..3 {
             backend.test_session(TestSessionRequest::Advance).unwrap();
@@ -159,15 +141,8 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
             viewport.upgrade().is_none(),
             "the scoped viewport must be released after cleanup"
         );
-        for name in [
-            "authoring-1",
-            "authoring-2",
-            "authoring-3",
-            "authoring-cleanup",
-        ] {
-            let path = project
-                .path()
-                .join(format!("results/images/{name}.actual.png"));
+        for name in ["authoring-1", "authoring-2", "authoring-3", "authoring-cleanup"] {
+            let path = project.path().join(format!("results/images/{name}.actual.png"));
             assert!(path.is_file(), "missing capture {name}");
             assert_eq!(
                 image::image_dimensions(&path).unwrap(),

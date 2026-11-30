@@ -11,11 +11,9 @@ fn section_enable_accepts_every_set_value_component_key() {
         ComponentDimension::Any,
     );
     descriptor.enableable = true;
-    descriptor.fields.push(acacia_api_desc::field_descriptor!(
-        "weight",
-        "Weight",
-        FieldType::F32
-    ));
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("weight", "Weight", FieldType::F32));
     let keys = [
         descriptor.name.clone(),
         descriptor.key.to_string(),
@@ -42,10 +40,7 @@ fn section_enable_accepts_every_set_value_component_key() {
                 .with_argument("path", "weight".into())
                 .with_argument(
                     "value",
-                    object([
-                        ("kind", "Double".into()),
-                        ("doubleValue", EditorHostValue::F64(2.0)),
-                    ]),
+                    object([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(2.0))]),
                 ),
         );
         assert!(value.is_success(), "SetValue {key}: {value:?}");
@@ -56,15 +51,10 @@ fn section_enable_accepts_every_set_value_component_key() {
                     .with_argument("section", key.clone().into())
                     .with_argument("enabled", enabled.into()),
             );
-            assert!(
-                response.is_success(),
-                "SetSectionEnabled {key}: {response:?}"
-            );
+            assert!(response.is_success(), "SetSectionEnabled {key}: {response:?}");
             let snapshot = host.session.snapshot();
             assert_eq!(
-                acacia_node::component_table_enabled(
-                    snapshot.nodes[0].components["Marker"].as_table().unwrap()
-                ),
+                acacia_node::component_table_enabled(snapshot.nodes[0].components["Marker"].as_table().unwrap()),
                 enabled,
             );
             assert!(snapshot.nodes[0].components.contains_key("Marker"));

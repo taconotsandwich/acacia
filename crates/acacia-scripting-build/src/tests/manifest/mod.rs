@@ -20,16 +20,10 @@ fn test_fresh_build_creates_manifest() {
     write(tmp.path(), "Game.cs", "class Game {}");
 
     let manifest = CSharpManifest::new(tmp.path());
-    assert!(
-        manifest.is_stale().unwrap(),
-        "no cache yet -- must be stale"
-    );
+    assert!(manifest.is_stale().unwrap(), "no cache yet -- must be stale");
 
     manifest.save().unwrap();
-    assert!(
-        !manifest.is_stale().unwrap(),
-        "just saved -- must not be stale"
-    );
+    assert!(!manifest.is_stale().unwrap(), "just saved -- must not be stale");
 }
 
 #[test]

@@ -48,10 +48,7 @@ pub fn begin(
         .map_err(|message| TestFailure::new(FailureKind::Setup, message))?;
     ACTIVE.with(|active| {
         let mut active = active.borrow_mut();
-        if active
-            .as_ref()
-            .is_some_and(|test| test.status == TestStatus::Running)
-        {
+        if active.as_ref().is_some_and(|test| test.status == TestStatus::Running) {
             return Err(TestFailure::new(
                 FailureKind::Setup,
                 "a native test is already running on this engine thread",
@@ -61,9 +58,7 @@ pub fn begin(
             .iter()
             .map(|build| build())
             .find(|record| record.descriptor.id == id)
-            .ok_or_else(|| {
-                TestFailure::new(FailureKind::Setup, format!("unknown native test: {id}"))
-            })?;
+            .ok_or_else(|| TestFailure::new(FailureKind::Setup, format!("unknown native test: {id}")))?;
         let mut descriptor = registration.descriptor;
         descriptor.options = options;
         let case = guarded(FailureKind::Setup, || Ok((registration.create)()))?;
@@ -99,15 +94,12 @@ pub fn snapshot() -> Option<NativeTestSnapshot> {
 pub fn install_editor_host(callback: super::EditorRouteCallback) -> Result<(), TestFailure> {
     ACTIVE.with(|active| {
         let mut active = active.borrow_mut();
-        let test = active
-            .as_mut()
-            .filter(|test| !test.started)
-            .ok_or_else(|| {
-                TestFailure::new(
-                    FailureKind::Setup,
-                    "editor host must be installed before the native case starts",
-                )
-            })?;
+        let test = active.as_mut().filter(|test| !test.started).ok_or_else(|| {
+            TestFailure::new(
+                FailureKind::Setup,
+                "editor host must be installed before the native case starts",
+            )
+        })?;
         test.context.editor_host = Some(callback);
         Ok(())
     })
@@ -193,10 +185,7 @@ impl OnDestroy for NativeTestDriver {
 fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
     ACTIVE.with(|active| {
         let mut active = active.borrow_mut();
-        let Some(test) = active
-            .as_mut()
-            .filter(|test| test.status == TestStatus::Running)
-        else {
+        let Some(test) = active.as_mut().filter(|test| test.status == TestStatus::Running) else {
             return;
         };
         if test.owner.is_some_and(|owner| owner != cx.entity()) {
@@ -262,9 +251,7 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
                 return;
             }
             test.started = true;
-            if let Err(mut failure) = guarded(FailureKind::Setup, || {
-                test.case.before_each(cx, &mut test.context)
-            }) {
+            if let Err(mut failure) = guarded(FailureKind::Setup, || test.case.before_each(cx, &mut test.context)) {
                 failure.kind = FailureKind::Setup;
                 test.failures.push(failure);
                 test.finish(cx);
@@ -273,9 +260,7 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
         } else if !test.ready(phase) {
             return;
         }
-        match guarded(FailureKind::Script, || {
-            test.case.resume(cx, &mut test.context)
-        }) {
+        match guarded(FailureKind::Script, || test.case.resume(cx, &mut test.context)) {
             Ok(TestStep::Complete) => test.finish(cx),
             Ok(TestStep::WaitFrames(0) | TestStep::WaitFixedTicks(0)) => {
                 test.failures.push(TestFailure::new(
@@ -287,18 +272,14 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
             Ok(step) => {
                 let (phase, current, count) = match step {
                     TestStep::WaitFrames(count) => (TestPhase::Update, test.context.frame, count),
-                    TestStep::WaitFixedTicks(count) => {
-                        (TestPhase::FixedUpdate, test.context.fixed_tick, count)
-                    }
+                    TestStep::WaitFixedTicks(count) => (TestPhase::FixedUpdate, test.context.fixed_tick, count),
                     TestStep::Complete => unreachable!(),
                 };
                 if let Some(target) = current.checked_add(count) {
                     test.wait = Some((phase, target));
                 } else {
-                    test.failures.push(TestFailure::new(
-                        FailureKind::Script,
-                        "test wait clock overflow",
-                    ));
+                    test.failures
+                        .push(TestFailure::new(FailureKind::Script, "test wait clock overflow"));
                     test.finish(cx);
                 }
             }
@@ -313,9 +294,7 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
 impl ActiveTest {
     fn ready(&mut self, phase: TestPhase) -> bool {
         match self.wait {
-            Some((TestPhase::Update, target)) if phase == TestPhase::Update => {
-                self.context.frame >= target
-            }
+            Some((TestPhase::Update, target)) if phase == TestPhase::Update => self.context.frame >= target,
             Some((TestPhase::FixedUpdate, target)) if phase == TestPhase::FixedUpdate => {
                 self.context.fixed_tick >= target
             }
@@ -337,9 +316,7 @@ impl ActiveTest {
         }
         self.context.phase = TestPhase::Teardown;
         if self.started
-            && let Err(mut failure) = guarded(FailureKind::Teardown, || {
-                self.case.after_each(cx, &mut self.context)
-            })
+            && let Err(mut failure) = guarded(FailureKind::Teardown, || self.case.after_each(cx, &mut self.context))
         {
             failure.kind = FailureKind::Teardown;
             self.failures.push(failure);
@@ -368,22 +345,13 @@ impl ActiveTest {
     }
 }
 
-fn guarded<T>(
-    kind: FailureKind,
-    callback: impl FnOnce() -> Result<T, TestFailure>,
-) -> Result<T, TestFailure> {
+fn guarded<T>(kind: FailureKind, callback: impl FnOnce() -> Result<T, TestFailure>) -> Result<T, TestFailure> {
     catch_unwind(AssertUnwindSafe(callback)).unwrap_or_else(|panic| {
         let message = panic
             .downcast_ref::<String>()
             .cloned()
-            .or_else(|| {
-                panic
-                    .downcast_ref::<&str>()
-                    .map(|message| (*message).to_owned())
-            })
-            .unwrap_or_else(|| {
-                "native test callback panicked with a non-string payload".to_owned()
-            });
+            .or_else(|| panic.downcast_ref::<&str>().map(|message| (*message).to_owned()))
+            .unwrap_or_else(|| "native test callback panicked with a non-string payload".to_owned());
         Err(TestFailure::new(kind, message))
     })
 }

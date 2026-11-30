@@ -45,10 +45,7 @@ fn short_ranges_and_invalid_geometry_do_not_create_invalid_times() {
         start: 0.0,
         duration: 0.01,
     };
-    assert_eq!(
-        drag_time_span(short, 1.0, 0.05, TimeSpanDrag::TrimStart),
-        Some(short)
-    );
+    assert_eq!(drag_time_span(short, 1.0, 0.05, TimeSpanDrag::TrimStart), Some(short));
     for delta in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         assert!(drag_time_span(short, delta, 0.05, TimeSpanDrag::Move).is_none());
     }

@@ -60,16 +60,13 @@ pub fn options(view: MountedDom<'_>, select: u32) -> Vec<u32> {
 }
 
 pub fn key(view: MountedDom<'_>, option: u32) -> UiSelectionKey {
-    view.nodes[option as usize]
-        .item_key
-        .clone()
-        .unwrap_or_else(|| {
-            UiSelectionKey::Text(
-                view.value(option, "value")
-                    .map(str::to_owned)
-                    .unwrap_or_else(|| label(view, option)),
-            )
-        })
+    view.nodes[option as usize].item_key.clone().unwrap_or_else(|| {
+        UiSelectionKey::Text(
+            view.value(option, "value")
+                .map(str::to_owned)
+                .unwrap_or_else(|| label(view, option)),
+        )
+    })
 }
 
 pub fn eligible(view: MountedDom<'_>, select: u32) -> Vec<u32> {
@@ -97,9 +94,7 @@ pub fn display(view: MountedDom<'_>, select: u32) -> String {
         .map(|option| label(view, option))
         .collect();
     if labels.is_empty() {
-        view.value(select, "placeholder")
-            .unwrap_or_default()
-            .to_owned()
+        view.value(select, "placeholder").unwrap_or_default().to_owned()
     } else {
         labels.join(", ")
     }
@@ -114,11 +109,7 @@ pub fn normalize(
 ) -> Result<MountedSelection, UiCommandError> {
     let options = options(view, select);
     let keys: Vec<_> = options.iter().map(|&option| key(view, option)).collect();
-    if keys
-        .iter()
-        .enumerate()
-        .any(|(at, key)| keys[at + 1..].contains(key))
-    {
+    if keys.iter().enumerate().any(|(at, key)| keys[at + 1..].contains(key)) {
         return Err(UiCommandError::WrongValueKind);
     }
     match mode(view, select) {
@@ -144,9 +135,7 @@ pub fn normalize(
             };
             Ok(MountedSelection {
                 index: position.map(|at| at as i64),
-                keys: position
-                    .map(|at| vec![keys[at].clone()])
-                    .unwrap_or_default(),
+                keys: position.map(|at| vec![keys[at].clone()]).unwrap_or_default(),
             })
         }
         UiSelectionMode::Multiple => {
@@ -180,19 +169,11 @@ pub(crate) fn initialize_one(state: &mut MountedUiInstance, select: u32) {
     let mut selected: Vec<_> = options
         .iter()
         .copied()
-        .filter(|&node| {
-            view.value(node, "selected")
-                .is_some_and(|value| value != "false")
-        })
+        .filter(|&node| view.value(node, "selected").is_some_and(|value| value != "false"))
         .collect();
     if mode(view, select) == UiSelectionMode::Single {
         if selected.is_empty() {
-            selected.extend(
-                options
-                    .iter()
-                    .copied()
-                    .find(|&node| !view.is_disabled(node)),
-            );
+            selected.extend(options.iter().copied().find(|&node| !view.is_disabled(node)));
         } else {
             selected = selected.last().copied().into_iter().collect();
         }
@@ -257,15 +238,13 @@ pub(crate) fn append_parts(
     let color = crate::systems::geometry::linear_rgba(color, opacity);
     for step in 0..3 {
         let width = 6.0 - 2.0 * step as f32;
-        geometry
-            .control_rects
-            .push(acacia_ui_paint::UiRectInstance::solid(
-                [
-                    layout.x + layout.width - 8.0 - width * 0.5,
-                    layout.y + layout.height * 0.5 - 1.5 + step as f32,
-                ],
-                [width, 1.0],
-                color,
-            ));
+        geometry.control_rects.push(acacia_ui_paint::UiRectInstance::solid(
+            [
+                layout.x + layout.width - 8.0 - width * 0.5,
+                layout.y + layout.height * 0.5 - 1.5 + step as f32,
+            ],
+            [width, 1.0],
+            color,
+        ));
     }
 }

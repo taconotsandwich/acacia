@@ -6,16 +6,13 @@ use std::sync::Arc;
 
 use acacia_core::AssetId;
 use acacia_core::playback::{
-    PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus,
-    PlaybackStop, PlaybackTable,
+    PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus, PlaybackStop, PlaybackTable,
 };
 use serde::{Deserialize, Serialize};
 
 use super::Animator3D;
 use crate::graph::eval::ActiveMontageSample;
-use crate::montage::{
-    Montage, MontageInstance, MontagePlayOptions, MontageSectionError, SlotReplacement,
-};
+use crate::montage::{Montage, MontageInstance, MontagePlayOptions, MontageSectionError, SlotReplacement};
 
 /// How many fading montages one slot keeps; the oldest beyond this is cut.
 pub const MAX_OUTGOING_MONTAGES_PER_SLOT: usize = 4;
@@ -70,15 +67,12 @@ impl Animator3D {
             return;
         }
         let occupied = self.montage_instances.contains_key(&montage.slot);
-        if montage.sections.is_empty()
-            || (occupied && options.replacement == SlotReplacement::Reject)
-        {
+        if montage.sections.is_empty() || (occupied && options.replacement == SlotReplacement::Reject) {
             self.playbacks.finish(handle, PlaybackResult::Rejected);
             return;
         }
         if let Some(previous) = self.montage_instances.remove(&montage.slot) {
-            self.playbacks
-                .finish(previous.handle, PlaybackResult::Interrupted);
+            self.playbacks.finish(previous.handle, PlaybackResult::Interrupted);
             match options.replacement {
                 SlotReplacement::BlendOut => self.push_outgoing(montage.slot.clone(), previous),
                 SlotReplacement::Reject | SlotReplacement::Cut => self
@@ -88,10 +82,8 @@ impl Animator3D {
         }
         let mut instance = MontageInstance::new(montage, handle, montage_id, options.speed);
         instance.on_owner_exit = options.on_owner_exit;
-        self.montage_instances
-            .insert(montage.slot.clone(), instance);
-        self.playbacks
-            .set_contribution(handle, PlaybackContribution::Active);
+        self.montage_instances.insert(montage.slot.clone(), instance);
+        self.playbacks.set_contribution(handle, PlaybackContribution::Active);
         self.touch_playback();
     }
 
@@ -124,9 +116,7 @@ impl Animator3D {
             self.playbacks.finish(handle, PlaybackResult::Cancelled);
             match stop {
                 PlaybackStop::BlendOut => self.push_outgoing(slot, instance),
-                PlaybackStop::Immediate => self
-                    .playbacks
-                    .set_contribution(handle, PlaybackContribution::None),
+                PlaybackStop::Immediate => self.playbacks.set_contribution(handle, PlaybackContribution::None),
             }
             self.touch_playback();
         } else if !self.stop_channel_playback(handle) && stop == PlaybackStop::Immediate {
@@ -134,8 +124,7 @@ impl Animator3D {
             self.outgoing_montages
                 .retain(|outgoing| outgoing.instance.handle != handle);
             if self.outgoing_montages.len() != before {
-                self.playbacks
-                    .set_contribution(handle, PlaybackContribution::None);
+                self.playbacks.set_contribution(handle, PlaybackContribution::None);
                 self.touch_playback();
             }
         }
@@ -253,11 +242,7 @@ impl Animator3D {
                     continue;
                 }
             };
-            if montage
-                .sections
-                .get(instance.current_section as usize)
-                .is_none()
-            {
+            if montage.sections.get(instance.current_section as usize).is_none() {
                 ended.push((slot.clone(), PlaybackResult::TargetLost));
                 continue;
             }
@@ -278,8 +263,7 @@ impl Animator3D {
             if result == PlaybackResult::Completed && !instance.is_finished() {
                 self.push_outgoing(slot, instance);
             } else {
-                self.playbacks
-                    .set_contribution(handle, PlaybackContribution::None);
+                self.playbacks.set_contribution(handle, PlaybackContribution::None);
             }
         }
     }
@@ -287,26 +271,21 @@ impl Animator3D {
     fn push_outgoing(&mut self, slot: String, mut instance: MontageInstance) {
         instance.stop();
         let handle = instance.handle;
-        self.playbacks
-            .set_contribution(handle, PlaybackContribution::Outgoing);
+        self.playbacks.set_contribution(handle, PlaybackContribution::Outgoing);
         let fading = self
             .outgoing_montages
             .iter()
             .filter(|outgoing| outgoing.slot == slot)
             .count();
         if fading >= MAX_OUTGOING_MONTAGES_PER_SLOT {
-            let oldest = self
-                .outgoing_montages
-                .iter()
-                .position(|outgoing| outgoing.slot == slot);
+            let oldest = self.outgoing_montages.iter().position(|outgoing| outgoing.slot == slot);
             if let Some(oldest) = oldest {
                 let dropped = self.outgoing_montages.remove(oldest);
                 self.playbacks
                     .set_contribution(dropped.instance.handle, PlaybackContribution::None);
             }
         }
-        self.outgoing_montages
-            .push(OutgoingMontage { slot, instance });
+        self.outgoing_montages.push(OutgoingMontage { slot, instance });
     }
 
     fn slot_of(&self, handle: PlaybackHandle) -> Option<String> {
@@ -316,10 +295,7 @@ impl Animator3D {
             .map(|(slot, _)| slot.clone())
     }
 
-    fn active_instance_mut(
-        &mut self,
-        handle: PlaybackHandle,
-    ) -> Result<&mut MontageInstance, MontageSectionError> {
+    fn active_instance_mut(&mut self, handle: PlaybackHandle) -> Result<&mut MontageInstance, MontageSectionError> {
         self.montage_instances
             .values_mut()
             .find(|instance| instance.handle == handle)
@@ -334,11 +310,7 @@ impl Animator3D {
 }
 
 /// Tick one instance and describe its pose, unless it just finished.
-fn advance_instance(
-    instance: &mut MontageInstance,
-    dt: f32,
-    montage: &Montage,
-) -> Option<ActiveMontageSample> {
+fn advance_instance(instance: &mut MontageInstance, dt: f32, montage: &Montage) -> Option<ActiveMontageSample> {
     let previous_cursor = instance.cursor;
     let left_section = instance.tick(dt, montage);
     if instance.is_finished() {
@@ -362,11 +334,7 @@ fn advance_instance(
     })
 }
 
-fn push_sample(
-    samples: &mut HashMap<String, Vec<ActiveMontageSample>>,
-    slot: &str,
-    sample: ActiveMontageSample,
-) {
+fn push_sample(samples: &mut HashMap<String, Vec<ActiveMontageSample>>, slot: &str, sample: ActiveMontageSample) {
     if let Some(slot_samples) = samples.get_mut(slot) {
         slot_samples.push(sample);
     } else {

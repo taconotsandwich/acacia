@@ -9,9 +9,7 @@ use acacia_editor_rs::{CurveEdit, CurvePoint, UiAction};
 
 use crate::curve::{CurveOutcome, parameter_axis};
 use acacia_audio_session_editor::audio_panel;
-use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text,
-};
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text};
 
 use super::blend_curve::{BlendCurve, crossfade_curve, crossfade_of};
 use super::fields::show_part;
@@ -31,11 +29,7 @@ const FIELDS: &str = "blend-part-fields";
 const SHAPES: [(&str, CurveShape, &str); 5] = [
     ("blend-shape-linear", CurveShape::Linear, "linear"),
     ("blend-shape-log", CurveShape::Log, "log"),
-    (
-        "blend-shape-exponential",
-        CurveShape::Exponential,
-        "exponential",
-    ),
+    ("blend-shape-exponential", CurveShape::Exponential, "exponential"),
     ("blend-shape-s-curve", CurveShape::SCurve, "s-curve"),
     ("blend-shape-constant", CurveShape::Constant, "constant"),
 ];
@@ -71,11 +65,7 @@ fn layer_mut(event: &mut AudioEventDefinition, layer: usize) -> Result<&mut Even
 
 /// Give the layer a crossfade over the whole range of `parameter`, or of the
 /// event's first parameter when none is named.
-pub(super) fn add_crossfade(
-    event: &mut AudioEventDefinition,
-    layer: usize,
-    parameter: &str,
-) -> Result<(), String> {
+pub(super) fn add_crossfade(event: &mut AudioEventDefinition, layer: usize, parameter: &str) -> Result<(), String> {
     let parameter = match (parameter.trim(), event.parameters.first()) {
         ("", Some(first)) => first.name.clone(),
         ("", None) => return Err("Name the parameter this layer fades over.".to_owned()),
@@ -93,10 +83,7 @@ pub(super) fn add_crossfade(
     Ok(())
 }
 
-pub(super) fn remove_crossfade(
-    event: &mut AudioEventDefinition,
-    layer: usize,
-) -> Result<(), String> {
+pub(super) fn remove_crossfade(event: &mut AudioEventDefinition, layer: usize) -> Result<(), String> {
     layer_mut(event, layer)?.crossfade = None;
     Ok(())
 }
@@ -184,15 +171,9 @@ impl BlendPanel {
     }
 
     /// Everything but the fields, which may be being typed into.
-    fn show_curve(
-        &mut self,
-        host: &PanelHost<'_>,
-        event: &AudioEventDefinition,
-    ) -> Result<(), String> {
+    fn show_curve(&mut self, host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), String> {
         let crossfade = match &event.instrument {
-            Instrument::Layered { layers } => layers
-                .get(self.layer)
-                .and_then(|layer| layer.crossfade.as_ref()),
+            Instrument::Layered { layers } => layers.get(self.layer).and_then(|layer| layer.crossfade.as_ref()),
             _ => None,
         };
         let refused = self
@@ -224,11 +205,7 @@ impl BlendPanel {
         self.show_curve(host, &event)
     }
 
-    fn commit(
-        &mut self,
-        host: &mut PanelHost<'_>,
-        edit: CurveEdit<CurveShape>,
-    ) -> Result<(), String> {
+    fn commit(&mut self, host: &mut PanelHost<'_>, edit: CurveEdit<CurveShape>) -> Result<(), String> {
         let layer = self.layer;
         host.document.clear_diagnostics();
         let written = write_event(host.document, edit.kind.label(), |event| {
@@ -289,8 +266,8 @@ impl AudioPanel for BlendPanel {
         if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
             return Ok(());
         }
-        let known = matches!(id, LAYER_PREVIOUS | LAYER_NEXT | ADD | REMOVE)
-            || SHAPES.iter().any(|(button, ..)| *button == id);
+        let known =
+            matches!(id, LAYER_PREVIOUS | LAYER_NEXT | ADD | REMOVE) || SHAPES.iter().any(|(button, ..)| *button == id);
         if !known {
             return Ok(());
         }

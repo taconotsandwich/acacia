@@ -14,8 +14,7 @@ use alloc::string::String;
 use core::fmt;
 use std::sync::{OnceLock, RwLock};
 
-static EXPORTS: RwLock<BTreeMap<String, BTreeMap<String, ExportedFunction>>> =
-    RwLock::new(BTreeMap::new());
+static EXPORTS: RwLock<BTreeMap<String, BTreeMap<String, ExportedFunction>>> = RwLock::new(BTreeMap::new());
 static SOURCE: OnceLock<FunctionSource> = OnceLock::new();
 
 /// A function a loaded plugin exports.
@@ -97,11 +96,7 @@ pub fn find_export(plugin: &str, function: &str) -> Option<ExportedFunction> {
 /// The address of a function a loaded plugin exports, if it exports it with
 /// `signature`. Look it up for each call: a hot reload or unload retires the
 /// address, and a reload can change the signature.
-pub fn plugin_function(
-    plugin: &str,
-    function: &str,
-    signature: &str,
-) -> Result<*const (), PluginFunctionError> {
+pub fn plugin_function(plugin: &str, function: &str, signature: &str) -> Result<*const (), PluginFunctionError> {
     let export = find_export(plugin, function).ok_or_else(|| PluginFunctionError::Missing {
         plugin: plugin.into(),
         function: function.into(),
@@ -124,13 +119,8 @@ pub fn plugin_function(
 /// Publish an image's exports. During a hot reload they replace the old image's,
 /// signatures included.
 #[cfg(feature = "host")]
-pub(crate) fn publish<'a>(
-    plugin: &str,
-    exports: impl Iterator<Item = (&'a str, &'a ExportedFunction)>,
-) {
-    let mut table = EXPORTS
-        .write()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+pub(crate) fn publish<'a>(plugin: &str, exports: impl Iterator<Item = (&'a str, &'a ExportedFunction)>) {
+    let mut table = EXPORTS.write().unwrap_or_else(|poisoned| poisoned.into_inner());
     let published = table.entry(plugin.into()).or_default();
     for (name, export) in exports {
         published.insert(name.into(), export.clone());
@@ -140,13 +130,8 @@ pub(crate) fn publish<'a>(
 /// Remove an image's exports. During a hot reload the new image has already replaced
 /// them, so only entries still holding this image's addresses go.
 #[cfg(feature = "host")]
-pub(crate) fn retire<'a>(
-    plugin: &str,
-    exports: impl Iterator<Item = (&'a str, &'a ExportedFunction)>,
-) {
-    let mut table = EXPORTS
-        .write()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+pub(crate) fn retire<'a>(plugin: &str, exports: impl Iterator<Item = (&'a str, &'a ExportedFunction)>) {
+    let mut table = EXPORTS.write().unwrap_or_else(|poisoned| poisoned.into_inner());
     let Some(published) = table.get_mut(plugin) else {
         return;
     };
@@ -187,9 +172,7 @@ pub unsafe extern "C" fn acacia_plugin_check_export(
         )
     };
     let result = match strings {
-        (Some(plugin), Some(function), Some(signature)) => {
-            plugin_function(plugin, function, signature).map(|_| ())
-        }
+        (Some(plugin), Some(function), Some(signature)) => plugin_function(plugin, function, signature).map(|_| ()),
         _ => {
             crate::set_last_error("a native plugin signature check got a null or non-UTF-8 name");
             return -1;

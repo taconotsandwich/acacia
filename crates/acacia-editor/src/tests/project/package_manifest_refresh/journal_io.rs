@@ -24,10 +24,7 @@ fn open_file_identity_rejects_an_identical_replacement() {
 
     std::fs::rename(&path, &retired).unwrap();
     std::fs::write(&path, contents).unwrap();
-    assert_eq!(
-        std::fs::read(&path).unwrap(),
-        std::fs::read(&retired).unwrap()
-    );
+    assert_eq!(std::fs::read(&path).unwrap(), std::fs::read(&retired).unwrap());
     let error = validate_open_file_identity(&path, &file, "validate journal").unwrap_err();
     assert!(error.contains("path changed while it was open"), "{error}");
 }

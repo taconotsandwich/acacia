@@ -71,19 +71,10 @@ fn source_shape(source: &BindingSource) -> &'static str {
 fn each_part_reads_the_matching_authored_field() {
     let expected: &[&[&str]] = &[
         &["Keyboard/Space"],
-        &[
-            "Keyboard/KeyW",
-            "Keyboard/KeyS",
-            "Keyboard/KeyA",
-            "Keyboard/KeyD",
-        ],
+        &["Keyboard/KeyW", "Keyboard/KeyS", "Keyboard/KeyA", "Keyboard/KeyD"],
         &["Keyboard/KeyQ", "Keyboard/KeyE"],
         &["Keyboard/KeyF", "Keyboard/ShiftLeft"],
-        &[
-            "Keyboard/KeyZ",
-            "Keyboard/ControlLeft",
-            "Keyboard/ShiftLeft",
-        ],
+        &["Keyboard/KeyZ", "Keyboard/ControlLeft", "Keyboard/ShiftLeft"],
     ];
 
     for ((source, supported), expected) in sources().into_iter().zip(expected) {
@@ -111,11 +102,7 @@ fn every_supported_part_replaces_only_its_path_and_preserves_the_composite() {
                 } else {
                     path(&source, part)
                 };
-                assert_eq!(
-                    path(&changed, part),
-                    expected,
-                    "{part:?} after {selected:?}"
-                );
+                assert_eq!(path(&changed, part), expected, "{part:?} after {selected:?}");
             }
         }
     }
@@ -175,16 +162,7 @@ fn persistence_names_are_exact_and_the_main_path_has_no_suffix() {
         let name = part_name(part).unwrap();
         assert_eq!(parse_part(name), Some(part));
     }
-    for invalid in [
-        "",
-        "up",
-        "UP",
-        "Modifier1",
-        "modifier2",
-        " Up",
-        "Up ",
-        "Main",
-    ] {
+    for invalid in ["", "up", "UP", "Modifier1", "modifier2", " Up", "Up ", "Main"] {
         assert_eq!(parse_part(invalid), None, "{invalid:?}");
     }
 }

@@ -38,9 +38,7 @@ pub struct PendingSeek {
 }
 
 pub(super) fn seek_ramp_frames(sample_rate: u32) -> u32 {
-    (SEEK_RAMP_SECONDS * f64::from(sample_rate))
-        .round()
-        .max(1.0) as u32
+    (SEEK_RAMP_SECONDS * f64::from(sample_rate)).round().max(1.0) as u32
 }
 
 fn discard_target(target: SeekTarget, reclaimer: &mut Reclaimer) {
@@ -71,11 +69,7 @@ impl ActiveVoice {
         }
     }
 
-    fn replace_midi(
-        &mut self,
-        mut sampler: Box<acacia_audio_midi::sampler::Sampler>,
-        reclaimer: &mut Reclaimer,
-    ) {
+    fn replace_midi(&mut self, mut sampler: Box<acacia_audio_midi::sampler::Sampler>, reclaimer: &mut Reclaimer) {
         if let VoiceSampleSource::Midi(current) = &mut self.sample_source {
             if self.key_off {
                 sampler.key_off();
@@ -92,10 +86,7 @@ impl ActiveVoice {
             self.tail_remaining = None;
             self.routing_epoch = self.routing_epoch.wrapping_add(1);
             if let Some(monitor) = &self.monitor {
-                monitor.rebase(
-                    self.playback_position as f64 / f64::from(self.clip_sample_rate),
-                    0.0,
-                );
+                monitor.rebase(self.playback_position as f64 / f64::from(self.clip_sample_rate), 0.0);
             }
         }
         reclaimer.defer(Reclaim::Midi(sampler));
@@ -107,8 +98,7 @@ impl ActiveVoice {
         if self.time_stretch.is_none()
             && let Some(mut next) = prepared.take()
         {
-            let position = (self.playback_position / u64::from(self.clip_channels)) as f64
-                + self.resample_phase;
+            let position = (self.playback_position / u64::from(self.clip_channels)) as f64 + self.resample_phase;
             next.read_frame = position.floor() as u64;
             next.emitted_position = position;
             self.resample_phase = position.fract() / f64::from(next.options.tempo);
@@ -195,10 +185,7 @@ impl ActiveVoice {
         self.looping = looping;
         self.loop_region = loop_region;
         if let Some(monitor) = &self.monitor {
-            monitor.rebase(
-                start_frame as f64 / f64::from(self.clip_sample_rate),
-                offset_seconds,
-            );
+            monitor.rebase(start_frame as f64 / f64::from(self.clip_sample_rate), offset_seconds);
         }
     }
 
@@ -259,14 +246,12 @@ impl ActiveVoice {
                         let bounds = self.loop_region.clone().unwrap_or(0..total_frames);
                         if position >= bounds.end as f64 {
                             position = bounds.start as f64
-                                + (position - bounds.start as f64)
-                                    % (bounds.end - bounds.start) as f64;
+                                + (position - bounds.start as f64) % (bounds.end - bounds.start) as f64;
                         }
                     }
                     processor.reset(position.floor() as u64);
                     processor.emitted_position = position;
-                    self.playback_position =
-                        (position.floor() as u64).saturating_mul(u64::from(self.clip_channels));
+                    self.playback_position = (position.floor() as u64).saturating_mul(u64::from(self.clip_channels));
                     self.resample_phase = position.fract() / f64::from(processor.options.tempo);
                     self.resample_history.clear();
                 }
@@ -333,10 +318,7 @@ impl MixerEngine {
     }
     /// Seek a buffered voice. Streams move through `queue_stream_replacement`.
     pub(super) fn queue_seek(&mut self, voice_id: VoiceId, frame: u64) {
-        if self
-            .voice_mut(&voice_id)
-            .is_some_and(|voice| voice.is_streamed())
-        {
+        if self.voice_mut(&voice_id).is_some_and(|voice| voice.is_streamed()) {
             return;
         }
         self.queue_transport(voice_id, SeekTarget::Frame(frame));
@@ -350,10 +332,7 @@ impl MixerEngine {
         voice_id: VoiceId,
         stream: StreamingVoiceConsumer,
         release: Option<StreamingVoiceConsumer>,
-        replacement: impl FnOnce(
-            StreamingVoiceSource,
-            Option<StreamingVoiceSource>,
-        ) -> StreamReplacement,
+        replacement: impl FnOnce(StreamingVoiceSource, Option<StreamingVoiceSource>) -> StreamReplacement,
     ) {
         let stream = stream.claim();
         let release = release.map(StreamingVoiceConsumer::claim);
@@ -366,9 +345,7 @@ impl MixerEngine {
         let ramp = seek_ramp_frames(self.output_sample_rate);
         let now = self.clock.current_samples();
         if let Some(scheduled) = self.scheduled_voices.get_mut(&voice_id) {
-            scheduled
-                .voice
-                .apply_seek_target(target, &mut self.reclaimer);
+            scheduled.voice.apply_seek_target(target, &mut self.reclaimer);
             return;
         }
         let Some(voice) = self.active_voices.get_mut(&voice_id) else {
@@ -381,12 +358,7 @@ impl MixerEngine {
                 pending.at
             }
             None => {
-                voice.seek_ramp = FadeState::new_transition(
-                    voice.seek_ramp.current,
-                    0.0,
-                    ramp,
-                    FadeShape::Linear,
-                );
+                voice.seek_ramp = FadeState::new_transition(voice.seek_ramp.current, 0.0, ramp, FadeShape::Linear);
                 now.saturating_add(u64::from(ramp))
             }
         };
@@ -409,10 +381,7 @@ impl MixerEngine {
         let ramp = seek_ramp_frames(self.output_sample_rate);
         let reclaimer = &mut self.reclaimer;
         for voice in self.active_voices.slots_mut().iter_mut().flatten() {
-            let due = voice
-                .pending_seek
-                .as_ref()
-                .is_some_and(|pending| pending.at <= sample);
+            let due = voice.pending_seek.as_ref().is_some_and(|pending| pending.at <= sample);
             if !due || !voice.seek_target_ready() {
                 continue;
             }

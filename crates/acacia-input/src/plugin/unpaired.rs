@@ -2,9 +2,7 @@ use super::*;
 
 impl InputResource {
     pub(super) fn record_unpaired_press(&mut self, event: &RawInputEvent) {
-        if !matches!(event.value, ActionValue::Bool(true))
-            || self.users.owner(event.device_id).is_some()
-        {
+        if !matches!(event.value, ActionValue::Bool(true)) || self.users.owner(event.device_id).is_some() {
             return;
         }
         let Some(device) = self.physical.get(event.device_id) else {
@@ -14,10 +12,9 @@ impl InputResource {
         if crate::raw_control::resolve_control_value(path, &device.raw, &self.interner).as_bool() {
             return;
         }
-        self.pending_unpaired_device_uses
-            .push(InputUnpairedDeviceUse {
-                device: event.device_id,
-                control: event.control,
-            });
+        self.pending_unpaired_device_uses.push(InputUnpairedDeviceUse {
+            device: event.device_id,
+            control: event.control,
+        });
     }
 }

@@ -5,15 +5,15 @@ use super::cargo_manifest::{
     CargoDependencyInfo, CargoManifestInfo, read_cargo_manifest_info, read_target_feature_names,
 };
 use super::contracts::{
-    CrateActivation, FeatureLeaks, activated_crate_target, activated_engine_dependencies,
-    crate_ownership_map, crate_ownership_mismatches, engine_dependency_reachable,
-    package_dependency_closure, package_dependency_closure_for_context,
+    CrateActivation, FeatureLeaks, activated_crate_target, activated_engine_dependencies, crate_ownership_map,
+    crate_ownership_mismatches, engine_dependency_reachable, package_dependency_closure,
+    package_dependency_closure_for_context,
 };
 use super::*;
 use crate::features::features_of;
 use crate::{
-    cargo_features_for_package, catalog, editor_build_profile_root,
-    generated_cargo_feature_entries_for_package, package_spec,
+    cargo_features_for_package, catalog, editor_build_profile_root, generated_cargo_feature_entries_for_package,
+    package_spec,
 };
 
 fn workspace_root() -> PathBuf {
@@ -40,15 +40,11 @@ fn engine_package_contract_report_is_clean_for_workspace() {
         mismatches.join("\n")
     );
     assert!(
-        reports
-            .iter()
-            .any(|report| report.name == "engine-dependency-model"),
+        reports.iter().any(|report| report.name == "engine-dependency-model"),
         "contract report should include engine-dependency-model"
     );
     assert!(
-        reports
-            .iter()
-            .any(|report| report.name == "crate-ownership-closure"),
+        reports.iter().any(|report| report.name == "crate-ownership-closure"),
         "contract report should include crate-ownership-closure"
     );
     assert!(
@@ -112,24 +108,16 @@ fn generated_context_features_cover_catalog_package_surface() {
 
 #[test]
 fn editor_runtime_hydration_follows_the_package_that_owns_each_asset() {
-    let rendering_entries = generated_cargo_feature_entries_for_package(
-        CargoFeatureContext::PlayChild,
-        "acacia-rendering3d",
-    );
-    assert!(
-        rendering_entries
-            .iter()
-            .any(|i| i == "dep:acacia-rendering3d-editor")
-    );
+    let rendering_entries =
+        generated_cargo_feature_entries_for_package(CargoFeatureContext::PlayChild, "acacia-rendering3d");
+    assert!(rendering_entries.iter().any(|i| i == "dep:acacia-rendering3d-editor"));
     assert!(
         rendering_entries
             .iter()
             .any(|i| i == "acacia-rendering3d-editor/runtime")
     );
-    let rendering_manifest = read_cargo_manifest_info(
-        &workspace_root().join("crates/acacia-rendering3d-editor/Cargo.toml"),
-    )
-    .unwrap();
+    let rendering_manifest =
+        read_cargo_manifest_info(&workspace_root().join("crates/acacia-rendering3d-editor/Cargo.toml")).unwrap();
     assert!(
         !rendering_manifest
             .dependencies
@@ -138,29 +126,22 @@ fn editor_runtime_hydration_follows_the_package_that_owns_each_asset() {
             .optional
     );
 
-    let animation_entries = generated_cargo_feature_entries_for_package(
-        CargoFeatureContext::PlayChild,
-        "acacia-animation3d",
-    );
+    let animation_entries =
+        generated_cargo_feature_entries_for_package(CargoFeatureContext::PlayChild, "acacia-animation3d");
     assert!(
         animation_entries
             .iter()
             .any(|i| i == "acacia-animation3d-editor/runtime")
     );
     assert!(
-        !animation_entries
-            .iter()
-            .any(|i| i.contains("acacia-world-hydrate")),
+        !animation_entries.iter().any(|i| i.contains("acacia-world-hydrate")),
         "the animation package hydrates its own assets, without the rendering package's crate"
     );
 }
 
 #[test]
 fn engine_dependency_model_checks_forwarded_features_on_package_id_crates() {
-    let package_ids = catalog()
-        .iter()
-        .map(|spec| spec.id)
-        .collect::<BTreeSet<_>>();
+    let package_ids = catalog().iter().map(|spec| spec.id).collect::<BTreeSet<_>>();
     assert!(package_ids.contains("acacia-tilemap"));
 
     let target = activated_crate_target("acacia-tilemap?/ffi", &package_ids);
@@ -195,18 +176,15 @@ fn engine_dependency_model_checks_forwarded_features_on_package_id_crates() {
     assert_eq!(activated, BTreeSet::from(["acacia-render".to_string()]));
 
     let owners = crate_ownership_map();
-    let mut tilemap_managed =
-        package_dependency_closure_for_context("acacia-tilemap", CargoFeatureContext::Scripting);
+    let mut tilemap_managed = package_dependency_closure_for_context("acacia-tilemap", CargoFeatureContext::Scripting);
     tilemap_managed.insert("acacia-tilemap");
     assert!(
         !engine_dependency_reachable("acacia-render", &tilemap_managed, &owners),
         "Tilemap's managed-requires opt-out must keep its former ffi -> render leak observable"
     );
 
-    let mut render2d_managed = package_dependency_closure_for_context(
-        "acacia-rendering2d",
-        CargoFeatureContext::Scripting,
-    );
+    let mut render2d_managed =
+        package_dependency_closure_for_context("acacia-rendering2d", CargoFeatureContext::Scripting);
     render2d_managed.insert("acacia-rendering2d");
     assert!(
         engine_dependency_reachable("acacia-render", &render2d_managed, &owners),
@@ -220,10 +198,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
     // acacia-rendering2d package activates dep:acacia-tilemap, and the
     // tilemap crate unconditionally linked acacia-physics2d even though
     // physics2d is outside render2d's requires closure.
-    let package_ids = catalog()
-        .iter()
-        .map(|spec| spec.id)
-        .collect::<BTreeSet<_>>();
+    let package_ids = catalog().iter().map(|spec| spec.id).collect::<BTreeSet<_>>();
     assert!(package_ids.contains("acacia-physics2d"));
 
     let pre_fix_tilemap = CargoManifestInfo {
@@ -243,9 +218,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
     let activated = activated_engine_dependencies(
         &pre_fix_tilemap,
         &package_ids,
-        CrateActivation::Full {
-            default_features: true,
-        },
+        CrateActivation::Full { default_features: true },
     );
     assert!(
         activated.contains("acacia-physics2d"),
@@ -263,10 +236,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
     // weak acacia-tilemap?/physics-2d forward attributes exactly the
     // physics2d crate — which its own closure allows.
     let fixed_tilemap = CargoManifestInfo {
-        features: BTreeMap::from([(
-            "physics-2d".to_string(),
-            vec!["dep:acacia-physics2d".to_string()],
-        )]),
+        features: BTreeMap::from([("physics-2d".to_string(), vec!["dep:acacia-physics2d".to_string()])]),
         dependencies: BTreeMap::from([(
             "acacia-physics2d".to_string(),
             CargoDependencyInfo {
@@ -283,17 +253,11 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
         activated_engine_dependencies(
             &fixed_tilemap,
             &package_ids,
-            CrateActivation::Full {
-                default_features: true,
-            },
+            CrateActivation::Full { default_features: true },
         )
         .is_empty()
     );
-    let forwarded = activated_engine_dependencies(
-        &fixed_tilemap,
-        &package_ids,
-        CrateActivation::Feature("physics-2d"),
-    );
+    let forwarded = activated_engine_dependencies(&fixed_tilemap, &package_ids, CrateActivation::Feature("physics-2d"));
     assert_eq!(
         forwarded.into_iter().collect::<Vec<_>>(),
         vec!["acacia-physics2d".to_string()]
@@ -306,10 +270,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
     let default_gated_vfx = CargoManifestInfo {
         features: BTreeMap::from([
             ("default".to_string(), vec!["physics-2d".to_string()]),
-            (
-                "physics-2d".to_string(),
-                vec!["dep:acacia-physics2d".to_string()],
-            ),
+            ("physics-2d".to_string(), vec!["dep:acacia-physics2d".to_string()]),
         ]),
         dependencies: BTreeMap::from([(
             "acacia-physics2d".to_string(),
@@ -327,9 +288,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
         activated_engine_dependencies(
             &default_gated_vfx,
             &package_ids,
-            CrateActivation::Full {
-                default_features: true,
-            },
+            CrateActivation::Full { default_features: true },
         )
         .contains("acacia-physics2d")
     );
@@ -356,10 +315,7 @@ fn activated_engine_dependencies_attributes_weak_forward_to_owned_crate() {
     // branch. Before the fix, an attribution to an owned crate could
     // silently vanish and a catalog edit could attach the forward under an
     // unrelated package without ever being checked.
-    let package_ids = catalog()
-        .iter()
-        .map(|spec| spec.id)
-        .collect::<BTreeSet<_>>();
+    let package_ids = catalog().iter().map(|spec| spec.id).collect::<BTreeSet<_>>();
     let owners = crate_ownership_map();
     assert!(package_ids.contains("acacia-physics3d"));
     assert_eq!(
@@ -369,10 +325,7 @@ fn activated_engine_dependencies_attributes_weak_forward_to_owned_crate() {
     );
 
     let vfx_manifest = CargoManifestInfo {
-        features: BTreeMap::from([(
-            "physics-3d".to_string(),
-            vec!["dep:acacia-physics3d".to_string()],
-        )]),
+        features: BTreeMap::from([("physics-3d".to_string(), vec!["dep:acacia-physics3d".to_string()])]),
         dependencies: BTreeMap::from([(
             "acacia-physics3d".to_string(),
             CargoDependencyInfo {
@@ -385,11 +338,7 @@ fn activated_engine_dependencies_attributes_weak_forward_to_owned_crate() {
         build_dependencies: BTreeMap::new(),
         dev_dependencies: BTreeMap::new(),
     };
-    let activated = activated_engine_dependencies(
-        &vfx_manifest,
-        &package_ids,
-        CrateActivation::Feature("physics-3d"),
-    );
+    let activated = activated_engine_dependencies(&vfx_manifest, &package_ids, CrateActivation::Feature("physics-3d"));
     assert_eq!(
         activated.into_iter().collect::<Vec<_>>(),
         vec!["acacia-physics3d".to_string()],
@@ -423,10 +372,7 @@ fn activated_engine_dependencies_attributes_dep_entry_to_owned_non_package_crate
     // forward, proving attribution is not limited to weak forwards.
     // acacia-mesh is owned by both acacia-rendering and acacia-rendering3d —
     // again never equal to a single package id.
-    let package_ids = catalog()
-        .iter()
-        .map(|spec| spec.id)
-        .collect::<BTreeSet<_>>();
+    let package_ids = catalog().iter().map(|spec| spec.id).collect::<BTreeSet<_>>();
     assert!(!package_ids.contains("acacia-mesh"));
 
     let manifest = CargoManifestInfo {
@@ -446,9 +392,7 @@ fn activated_engine_dependencies_attributes_dep_entry_to_owned_non_package_crate
     let activated = activated_engine_dependencies(
         &manifest,
         &package_ids,
-        CrateActivation::Full {
-            default_features: true,
-        },
+        CrateActivation::Full { default_features: true },
     );
     assert_eq!(
         activated.into_iter().collect::<Vec<_>>(),

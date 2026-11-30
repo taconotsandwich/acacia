@@ -1,8 +1,8 @@
 use acacia_gpu::api::{BufferDescriptor as DeviceBufferDescriptor, CommandEncoderDescriptor};
 use acacia_gpu::{
-    BufferDescriptor, BufferHandle, BufferPool, BufferStore, BufferUsages, Extent3d,
-    TextureDescriptor, TextureDimension, TextureFormat, TextureHandle, TexturePool, TextureStore,
-    TextureUsages, test_helpers::try_init_gpu,
+    BufferDescriptor, BufferHandle, BufferPool, BufferStore, BufferUsages, Extent3d, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureHandle, TexturePool, TextureStore, TextureUsages,
+    test_helpers::try_init_gpu,
 };
 
 #[test]
@@ -123,7 +123,6 @@ fn ordered_packet_burst_keeps_explicit_submission_order() {
         .collect::<Vec<_>>();
 
     let submission = gpu.submit_ordered(packets).expect("submit packet burst");
-    let bytes = pollster::block_on(gpu.read_buffer(&buffer, 0..4, Some(submission)))
-        .expect("read packet burst result");
+    let bytes = pollster::block_on(gpu.read_buffer(&buffer, 0..4, Some(submission))).expect("read packet burst result");
     assert_eq!(u32::from_le_bytes(bytes.try_into().unwrap()), 255);
 }

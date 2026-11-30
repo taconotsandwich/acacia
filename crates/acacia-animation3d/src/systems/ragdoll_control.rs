@@ -18,10 +18,7 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
     world.query_each_mut::<&mut RagdollControl, IncludeInactive, ()>(|(_, control)| {
         control.release_root_motion();
     });
-    world
-        .resource_mut::<AnimationPhysicsCache>()
-        .controlled_ready
-        .clear();
+    world.resource_mut::<AnimationPhysicsCache>().controlled_ready.clear();
     let dt = world
         .get_resource::<FixedTimestep>()
         .map(|fixed| fixed.fixed_delta_secs);
@@ -32,9 +29,7 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
         return;
     }
     let mut entities = Vec::new();
-    world.query_each::<(Entity, &RagdollMapping, &Animator3D), Active, ()>(|(entity, _, _)| {
-        entities.push(entity)
-    });
+    world.query_each::<(Entity, &RagdollMapping, &Animator3D), Active, ()>(|(entity, _, _)| entities.push(entity));
     let mut owners = HashMap::<Entity, usize>::new();
     for &entity in &entities {
         if let Some(mapping) = world.get_component::<RagdollMapping>(entity) {
@@ -46,10 +41,7 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
     let mut plans = Vec::new();
     let mut reports = HashSet::new();
     for entity in entities {
-        let Some(control) = world
-            .get_component::<RagdollControl>(entity)
-            .map(|c| c.clone())
-        else {
+        let Some(control) = world.get_component::<RagdollControl>(entity).map(|c| c.clone()) else {
             continue;
         };
         let fixed = world
@@ -79,10 +71,7 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
     // on the authored binding order when bodies themselves form a hierarchy.
     for plan in &plans {
         for &(body, body_type, global) in &plan.bodies {
-            world
-                .get_component_mut::<Rigidbody3D>(body)
-                .unwrap()
-                .body_type = body_type;
+            world.get_component_mut::<Rigidbody3D>(body).unwrap().body_type = body_type;
             if let Some(global) = global {
                 world.insert(body, global);
             }
@@ -94,16 +83,13 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
                 let parent = parent_global(world, body);
                 let local = world.get_component_mut::<LocalTransform3D>(body).unwrap();
                 local.position = parent.inverse().transform_point3(global.position);
-                local.rotation =
-                    BoneTransform::from_mat4(&parent).rotation.inverse() * global.rotation;
+                local.rotation = BoneTransform::from_mat4(&parent).rotation.inverse() * global.rotation;
             }
         }
     }
     let cache = world.resource_mut::<AnimationPhysicsCache>();
     cache.controlled_ready.clear();
-    cache
-        .controlled_ready
-        .extend(plans.iter().map(|plan| plan.entity));
+    cache.controlled_ready.extend(plans.iter().map(|plan| plan.entity));
     for (entity, message) in &reports {
         if !cache.control_reports.contains(&(*entity, message.clone())) {
             tracing::error!(?entity, "animation ragdoll: {message}");
@@ -143,22 +129,13 @@ fn plan(
         .ok_or_else(|| RagdollError::Transform("missing controller transform".into()))?;
     let matrix = global_transform_to_mat4(*global);
     let mut targets = Vec::new();
-    mapping.body_targets_into(
-        &skeleton,
-        &pose.local_transforms,
-        matrix,
-        &mut Vec::new(),
-        &mut targets,
-    )?;
+    mapping.body_targets_into(&skeleton, &pose.local_transforms, matrix, &mut Vec::new(), &mut targets)?;
     let parent = parent_global(world, entity);
     crate::ragdoll::decompose(parent, "controller parent")?;
     let was_simulating = control.simulating();
     let mut shift = Vec3::ZERO;
     if control.take_recovery()
-        && let Some(scratch) = world
-            .resource::<AnimationPhysicsCache>()
-            .entries
-            .get(&entity)
+        && let Some(scratch) = world.resource::<AnimationPhysicsCache>().entries.get(&entity)
         && scratch.animated.len() == skeleton.bone_count as usize
     {
         let root = control.root_bone();
@@ -199,10 +176,8 @@ fn plan(
         let preserve = entering || (shift != Vec3::ZERO && was_simulating);
         if preserve {
             let simulated = (!entering).then(|| physics.body_pose(body)).flatten();
-            let (position, rotation) = simulated.unwrap_or((
-                target.world_from_body.translation,
-                target.world_from_body.rotation,
-            ));
+            let (position, rotation) =
+                simulated.unwrap_or((target.world_from_body.translation, target.world_from_body.rotation));
             global.position = position;
             global.rotation = rotation;
         }
@@ -235,9 +210,7 @@ fn parent_global(world: &World, entity: Entity) -> Mat4 {
 fn reanchor(world: &mut World, plan: &ControlPlan) {
     let entity = plan.entity;
     let mut global = *world.get_component::<GlobalTransform3D>(entity).unwrap();
-    let local_shift = global_transform_to_mat4(global)
-        .inverse()
-        .transform_vector3(plan.shift);
+    let local_shift = global_transform_to_mat4(global).inverse().transform_vector3(plan.shift);
     global.position += plan.shift;
     let parent = parent_global(world, entity);
     if let Some(local) = world.get_component_mut::<LocalTransform3D>(entity) {
@@ -251,12 +224,7 @@ fn reanchor(world: &mut World, plan: &ControlPlan) {
             }
         }
     };
-    rebase(
-        &mut world
-            .get_component_mut::<PoseOutput>(entity)
-            .unwrap()
-            .local_transforms,
-    );
+    rebase(&mut world.get_component_mut::<PoseOutput>(entity).unwrap().local_transforms);
     if let Some(scratch) = world
         .resource_mut::<AnimationEvaluationCache>()
         .entries

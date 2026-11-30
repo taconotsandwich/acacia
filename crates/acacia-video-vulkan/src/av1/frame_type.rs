@@ -53,9 +53,8 @@ pub(super) fn parse_type_specific_fields(
         // Section 5.9.2 keys `allow_intrabc` to coded and upscaled width
         // equality. For very small pictures super-resolution's minimum-width
         // clamp can preserve equality even when `use_superres` is set.
-        let allow_intrabc = allow_screen_content_tools
-            && size.frame_width == size.upscaled_width
-            && bits.bit("allow_intrabc")?;
+        let allow_intrabc =
+            allow_screen_content_tools && size.frame_width == size.upscaled_width && bits.bit("allow_intrabc")?;
         return Ok(TypeSpecificFields {
             refresh_frame_flags,
             reference_frame_indices: [0; 7],
@@ -84,8 +83,7 @@ pub(super) fn parse_type_specific_fields(
         error_resilient_mode,
         refresh_frame_flags,
     )?;
-    let frame_refs_short_signaling =
-        sequence.enable_order_hint && bits.bit("frame_refs_short_signaling")?;
+    let frame_refs_short_signaling = sequence.enable_order_hint && bits.bit("frame_refs_short_signaling")?;
     let (reference_frame_indices, expected_frame_ids) = parse_reference_indices(
         bits,
         sequence,
@@ -94,15 +92,8 @@ pub(super) fn parse_type_specific_fields(
         order_hint,
         current_frame_id,
     )?;
-    let reference_sizes =
-        (!error_resilient_mode && frame_size_override).then_some(&reference_frame_indices);
-    let size = parse_frame_size(
-        bits,
-        sequence,
-        references,
-        reference_sizes,
-        frame_size_override,
-    )?;
+    let reference_sizes = (!error_resilient_mode && frame_size_override).then_some(&reference_frame_indices);
+    let size = parse_frame_size(bits, sequence, references, reference_sizes, frame_size_override)?;
     let allow_high_precision_mv = !force_integer_mv && bits.bit("allow_high_precision_mv")?;
     let is_filter_switchable = bits.bit("is_filter_switchable")?;
     let interpolation_filter = if is_filter_switchable {
@@ -138,10 +129,7 @@ fn consume_error_resilient_order_hints(
     error_resilient_mode: bool,
     refresh_frame_flags: u8,
 ) -> ParseResult<()> {
-    if !error_resilient_mode
-        || !sequence.enable_order_hint
-        || (frame_type.is_intra() && refresh_frame_flags == 0xff)
-    {
+    if !error_resilient_mode || !sequence.enable_order_hint || (frame_type.is_intra() && refresh_frame_flags == 0xff) {
         return Ok(());
     }
     for slot in 0..8 {

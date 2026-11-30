@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 use acacia_net::ChannelKind;
 
 use crate::{
-    AcceptanceWorld, AppliedReplicationMessageProjection, NetworkHealthProjection, ObservationId,
-    ObservationUnit, ObservationValue, ObservedObservation, OnePumpReplicationObservation,
+    AcceptanceWorld, AppliedReplicationMessageProjection, NetworkHealthProjection, ObservationId, ObservationUnit,
+    ObservationValue, ObservedObservation, OnePumpReplicationObservation,
 };
 
 const SCENARIO_ID: &str = "runtime-network-loopback-replication-001";
@@ -44,9 +44,7 @@ impl AcceptanceWorld {
             return Err("reviewed loopback Given executed more than once".to_owned());
         }
         self.scope.install_constructed_workspace()?;
-        self.scope
-            .loopback()?
-            .start_health_replication(INITIAL_HEALTH)?;
+        self.scope.loopback()?.start_health_replication(INITIAL_HEALTH)?;
         self.reviewed_loopback.prepared = true;
         Ok(())
     }
@@ -70,10 +68,7 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn record_reviewed_loopback_replication(
-        &mut self,
-        assertion: ReviewedLoopbackAssertion,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_loopback_replication(&mut self, assertion: ReviewedLoopbackAssertion) -> Result<(), String> {
         match assertion {
             ReviewedLoopbackAssertion::EntityMapping => {
                 let value = self.loopback_observation()?.state.client_mapping_count as u64;
@@ -98,9 +93,7 @@ impl AcceptanceWorld {
                 let type_id = self
                     .reviewed_loopback
                     .health_component_type_id
-                    .ok_or_else(|| {
-                        "reviewed loopback Health component identity was not captured".to_owned()
-                    })?;
+                    .ok_or_else(|| "reviewed loopback Health component identity was not captured".to_owned())?;
                 let value = unrelated_applied_message_count(self.loopback_observation()?, type_id);
                 self.record_loopback_observation(
                     "client.unrelated-applied-message-count",
@@ -137,18 +130,13 @@ impl AcceptanceWorld {
     }
 }
 
-fn unrelated_applied_message_count(
-    observation: &OnePumpReplicationObservation,
-    health_component_type_id: u64,
-) -> u64 {
+fn unrelated_applied_message_count(observation: &OnePumpReplicationObservation, health_component_type_id: u64) -> u64 {
     let mut retained_expected_delta = false;
     observation
         .applied_messages
         .iter()
         .filter(|message| {
-            if !retained_expected_delta
-                && is_expected_health_delta(message, observation, health_component_type_id)
-            {
+            if !retained_expected_delta && is_expected_health_delta(message, observation, health_component_type_id) {
                 retained_expected_delta = true;
                 false
             } else {

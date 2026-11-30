@@ -30,10 +30,7 @@ impl<T: Asset> Handle<T> {
     pub fn from_loaded(id: AssetId, data: Arc<T>) -> Self {
         let handle = Self::new(id);
         handle.inner.data.store(Some(data));
-        handle
-            .inner
-            .state
-            .store(HandleState::Loaded as u8, Ordering::Release);
+        handle.inner.state.store(HandleState::Loaded as u8, Ordering::Release);
         handle
     }
 }

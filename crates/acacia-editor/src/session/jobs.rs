@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
 use super::{
-    EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
-    EditorSession, merge_refresh_hints,
+    EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession,
+    merge_refresh_hints,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -214,10 +214,7 @@ impl JobDomain {
         let Some(job) = self.job_mut(id) else {
             return Self::missing_job(id);
         };
-        if !matches!(
-            job.status,
-            EditorJobStatus::Queued | EditorJobStatus::Running
-        ) {
+        if !matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running) {
             return Self::already_terminal(id);
         }
 
@@ -241,10 +238,7 @@ impl JobDomain {
         let Some(job) = self.job_mut(id) else {
             return Self::missing_job(id);
         };
-        if !matches!(
-            job.status,
-            EditorJobStatus::Queued | EditorJobStatus::Running
-        ) {
+        if !matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running) {
             return Self::already_terminal(id);
         }
 
@@ -264,10 +258,7 @@ impl JobDomain {
         let Some(job) = self.job_mut(id) else {
             return Self::missing_job(id);
         };
-        if !matches!(
-            job.status,
-            EditorJobStatus::Queued | EditorJobStatus::Running
-        ) {
+        if !matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running) {
             return Self::already_terminal(id);
         }
 
@@ -286,9 +277,7 @@ impl JobDomain {
                 && job.label == label
                 && matches!(
                     job.status,
-                    EditorJobStatus::Succeeded
-                        | EditorJobStatus::Failed
-                        | EditorJobStatus::Cancelled
+                    EditorJobStatus::Succeeded | EditorJobStatus::Failed | EditorJobStatus::Cancelled
                 )
         }) {
             self.snapshots.retain(|job| job.id != id);
@@ -300,21 +289,12 @@ impl JobDomain {
         let active: HashSet<EditorJobId> = self
             .snapshots
             .iter()
-            .filter(|job| {
-                matches!(
-                    job.status,
-                    EditorJobStatus::Queued | EditorJobStatus::Running
-                )
-            })
+            .filter(|job| matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running))
             .map(|job| job.id)
             .collect();
         self.snapshots.retain(|job| active.contains(&job.id));
         self.operations.retain(|(id, _)| active.contains(id));
-        EditorCommandResult::succeeded(
-            "Cleared finished jobs.",
-            "jobs",
-            vec![EditorRefreshHint::Jobs],
-        )
+        EditorCommandResult::succeeded("Cleared finished jobs.", "jobs", vec![EditorRefreshHint::Jobs])
     }
 
     fn job_mut(&mut self, id: EditorJobId) -> Option<&mut EditorJobSnapshot> {
@@ -359,11 +339,7 @@ impl EditorSession {
 
     pub fn run_next_job(&mut self) -> EditorCommandResult {
         let Some(id) = self.jobs.next_queued_id() else {
-            return EditorCommandResult::no_op(
-                "No queued jobs.",
-                "jobs",
-                vec![EditorRefreshHint::Jobs],
-            );
+            return EditorCommandResult::no_op("No queued jobs.", "jobs", vec![EditorRefreshHint::Jobs]);
         };
         self.run_job(id)
     }
@@ -401,11 +377,7 @@ impl EditorSession {
             }
             EditorJobOperation::NoOp => {
                 self.update_job_progress(id, 100, "Job completed.");
-                EditorCommandResult::succeeded(
-                    "Job completed.",
-                    "jobs",
-                    vec![EditorRefreshHint::Jobs],
-                )
+                EditorCommandResult::succeeded("Job completed.", "jobs", vec![EditorRefreshHint::Jobs])
             }
             EditorJobOperation::SaveWorld => self.save_world(),
             EditorJobOperation::BuildScripts => self.build_scripts(),
@@ -438,10 +410,7 @@ impl EditorSession {
                 let operation_refresh_hints = result.refresh_hints;
                 let mut failed = self.fail_job(
                     id,
-                    result
-                        .error_kind
-                        .clone()
-                        .unwrap_or(EditorCommandErrorKind::Unknown),
+                    result.error_kind.clone().unwrap_or(EditorCommandErrorKind::Unknown),
                     result.message,
                 );
                 merge_refresh_hints(&mut failed.refresh_hints, operation_refresh_hints);
@@ -463,11 +432,7 @@ impl EditorSession {
         self.jobs.update_progress(id, progress_percent, message)
     }
 
-    pub fn complete_job(
-        &mut self,
-        id: EditorJobId,
-        message: impl Into<String>,
-    ) -> EditorCommandResult {
+    pub fn complete_job(&mut self, id: EditorJobId, message: impl Into<String>) -> EditorCommandResult {
         self.jobs.complete(id, message)
     }
 

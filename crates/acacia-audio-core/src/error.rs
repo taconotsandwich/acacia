@@ -4,9 +4,7 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum AudioError {
-    #[error(
-        "audio memory budget {category:?} exceeded: requested {requested} bytes, {available} available"
-    )]
+    #[error("audio memory budget {category:?} exceeded: requested {requested} bytes, {available} available")]
     MemoryBudget {
         category: Option<crate::AudioMemoryCategory>,
         requested: u64,
@@ -44,10 +42,7 @@ pub enum AudioError {
     CommandQueueFull,
 
     #[error("invalid audio parameter {name}: {reason}")]
-    InvalidParameter {
-        name: &'static str,
-        reason: &'static str,
-    },
+    InvalidParameter { name: &'static str, reason: &'static str },
     #[error("invalid audio event: {0}")]
     InvalidEvent(String),
 

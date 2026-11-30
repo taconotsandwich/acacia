@@ -2,12 +2,7 @@ use super::{CssEditing, EditorCommandResult, EditorRefreshHint, EditorSession, r
 use crate::project;
 
 impl CssEditing for EditorSession {
-    fn set_css_stylesheet_field(
-        &mut self,
-        asset_id: &str,
-        field: &str,
-        value: &str,
-    ) -> EditorCommandResult {
+    fn set_css_stylesheet_field(&mut self, asset_id: &str, field: &str, value: &str) -> EditorCommandResult {
         match self.edit_context().project(|service, state| {
             project::edit_css_stylesheet_field_journaled(service, state, asset_id, field, value)
         }) {

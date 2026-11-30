@@ -19,9 +19,7 @@ fn project_names_require_lowercase_kebab_case() {
         let manifest = parse_test_manifest(&format!("[project]\nname = {name:?}\n"));
         assert_eq!(manifest.project.name, name);
     }
-    for name in [
-        "", "Game", "my game", "my_game", "-game", "game-", "my--game", "über",
-    ] {
+    for name in ["", "Game", "my game", "my_game", "-game", "game-", "my--game", "über"] {
         let input = with_engine_packages(&format!("[project]\nname = {name:?}\n"));
         assert!(
             matches!(
@@ -71,10 +69,7 @@ entry_assembly = "GameAssembly"
         Some("assets/worlds/main.acacia")
     );
     assert_eq!(manifest.scripting.runtime.as_deref(), Some("nativeaot"));
-    assert_eq!(
-        manifest.scripting.entry_assembly.as_deref(),
-        Some("GameAssembly")
-    );
+    assert_eq!(manifest.scripting.entry_assembly.as_deref(), Some("GameAssembly"));
 }
 
 #[test]
@@ -88,10 +83,7 @@ fn settings_sections_are_rejected_in_manifest() {
 #[test]
 fn missing_engine_packages_returns_error() {
     let result = ProjectManifest::from_toml("");
-    assert!(matches!(
-        result.unwrap_err(),
-        ManifestError::MissingEnginePackages
-    ));
+    assert!(matches!(result.unwrap_err(), ManifestError::MissingEnginePackages));
 }
 
 #[test]
@@ -269,10 +261,7 @@ noise = { path = "plugins/noise", importers = false, editor = true }
     );
     assert!(manifest.native_plugins["pathfinding"].importers);
     assert!(!manifest.native_plugins["pathfinding"].editor);
-    assert_eq!(
-        manifest.native_plugins["noise"].crate_path(),
-        Some("plugins/noise")
-    );
+    assert_eq!(manifest.native_plugins["noise"].crate_path(), Some("plugins/noise"));
     assert!(!manifest.native_plugins["noise"].importers);
     assert!(manifest.native_plugins["noise"].editor);
 }
@@ -392,13 +381,9 @@ enabled = ["acacia-core"]
 
 #[test]
 fn unknown_top_level_table_is_rejected_by_name() {
-    let error = ProjectManifest::from_toml(&with_engine_packages("[unexpected]\nenabled = true\n"))
-        .unwrap_err();
+    let error = ProjectManifest::from_toml(&with_engine_packages("[unexpected]\nenabled = true\n")).unwrap_err();
     assert!(matches!(error, ManifestError::Parse(_)), "{error}");
-    assert!(
-        error.to_string().contains("unknown field `unexpected`"),
-        "{error}"
-    );
+    assert!(error.to_string().contains("unknown field `unexpected`"), "{error}");
 }
 
 #[test]

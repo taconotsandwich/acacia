@@ -1,39 +1,23 @@
 use acacia_asset::registry::AssetRegistry;
 use acacia_asset::{
-    ImportStage, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration,
-    ImporterImplementation, ImporterMetadata, ImporterSettingsSchema,
+    ImportStage, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation, ImporterMetadata,
+    ImporterSettingsSchema,
 };
-use acacia_editor::project::{
-    create_project_into_state, get_project_asset_by_path, import_project_asset,
-};
+use acacia_editor::project::{create_project_into_state, get_project_asset_by_path, import_project_asset};
 
 use super::*;
 
 #[path = "animation/sprite.rs"]
 mod sprite;
 
-fn test_importer_catalog(
-    importer_id: &str,
-    extension: &str,
-    stage: ImportStage,
-) -> ImporterCatalog {
+fn test_importer_catalog(importer_id: &str, extension: &str, stage: ImportStage) -> ImporterCatalog {
     let declaration = ImporterDeclaration::new(
-        ImporterMetadata::new(
-            importer_id,
-            "test-catalog",
-            "acacia-core",
-            [extension],
-            stage,
-        ),
+        ImporterMetadata::new(importer_id, "test-catalog", "acacia-core", [extension], stage),
         ImporterSettingsSchema::empty(),
     )
     .expect("construct test importer declaration");
-    let entry = ImporterCatalogEntry::new(
-        declaration,
-        ImporterImplementation::BuiltIn,
-        "acacia-test-engine",
-    )
-    .expect("construct test importer catalog entry");
+    let entry = ImporterCatalogEntry::new(declaration, ImporterImplementation::BuiltIn, "acacia-test-engine")
+        .expect("construct test importer catalog entry");
     ImporterCatalog::new(vec![entry]).expect("construct test importer catalog")
 }
 
@@ -49,9 +33,7 @@ fn enable_test_engine_package(project_dir: &std::path::Path, package: &str) {
         .unwrap()
         .parse::<toml_edit::DocumentMut>()
         .unwrap();
-    let enabled = manifest["engine"]["packages"]["enabled"]
-        .as_array_mut()
-        .unwrap();
+    let enabled = manifest["engine"]["packages"]["enabled"].as_array_mut().unwrap();
     if !enabled.iter().any(|value| value.as_str() == Some(package)) {
         enabled.push(package);
     }
@@ -76,24 +58,15 @@ fn animation_clip3d_asset_exposes_engine_clip_section() {
 
     let rows = animation_clip_inspector_fields(&project_dir, "assets/animations/idle.acaciadata");
     assert_eq!(
-        rows.iter()
-            .find(|field| field.name == "Status")
-            .unwrap()
-            .value,
+        rows.iter().find(|field| field.name == "Status").unwrap().value,
         "Editable animation clip"
     );
     assert_eq!(
-        rows.iter()
-            .find(|field| field.name == "Duration")
-            .unwrap()
-            .value,
+        rows.iter().find(|field| field.name == "Duration").unwrap().value,
         "2.5 s"
     );
     assert_eq!(
-        rows.iter()
-            .find(|field| field.name == "Sample Rate")
-            .unwrap()
-            .value,
+        rows.iter().find(|field| field.name == "Sample Rate").unwrap().value,
         "24 Hz"
     );
 }
@@ -106,8 +79,7 @@ fn selected_animation_view_opens_empty_animation_clip3d() {
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
-    let relative_path =
-        create_animation_clip_asset(&service, &mut state, "Idle", 2.5, 24.0).unwrap();
+    let relative_path = create_animation_clip_asset(&service, &mut state, "Idle", 2.5, 24.0).unwrap();
     let asset_id = get_project_asset_by_path(&service, &state, &relative_path)
         .expect("asset lookup succeeds")
         .expect("registered animation clip asset")
@@ -216,16 +188,14 @@ fn animation_clip3d_sample_rate_edit_rewrites_sample_rate() {
     enable_test_engine_package(&project_dir, "acacia-animation3d");
     service.reload_importers().unwrap();
 
-    let relative_path =
-        create_animation_clip_asset(&service, &mut state, "Idle", 2.5, 24.0).unwrap();
+    let relative_path = create_animation_clip_asset(&service, &mut state, "Idle", 2.5, 24.0).unwrap();
     let asset_id = get_project_asset_by_path(&service, &state, &relative_path)
         .expect("asset lookup succeeds")
         .expect("registered animation clip asset")
         .id;
     state.select_asset(&asset_id);
 
-    let operation = animation_clip3d_set_sample_rate(&service, &mut state, &asset_id, "60")
-        .expect("edit clip hz");
+    let operation = animation_clip3d_set_sample_rate(&service, &mut state, &asset_id, "60").expect("edit clip hz");
 
     assert!(operation.has_effect());
     let text = std::fs::read_to_string(project_dir.join(relative_path)).unwrap();
@@ -274,14 +244,8 @@ fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
     let EditorProjectError::Import(failure) = err else {
         panic!("reimport failure must preserve the structured import failure");
     };
-    assert_eq!(
-        failure.phase(),
-        acacia_import::ImportFailurePhase::Execution
-    );
-    assert_eq!(
-        failure.kind(),
-        acacia_import::ImportFailureKind::ImporterRejected
-    );
+    assert_eq!(failure.phase(), acacia_import::ImportFailurePhase::Execution);
+    assert_eq!(failure.kind(), acacia_import::ImportFailureKind::ImporterRejected);
     let canonical_source = source.canonicalize().unwrap();
     assert!(
         matches!(
@@ -321,10 +285,7 @@ fn animation_view_is_split_from_animation_authoring() {
         "fn selected_sprite_animation_clip_view(",
         "fn selected_animation_node_view(",
     ] {
-        assert!(
-            view_src.contains(token),
-            "animation view module must own `{token}`"
-        );
+        assert!(view_src.contains(token), "animation view module must own `{token}`");
         assert!(
             !animation_src.contains(token),
             "animation authoring module must not own view token `{token}`"

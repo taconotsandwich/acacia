@@ -65,11 +65,7 @@ fn a_solved_pose_marks_the_bones_the_node_names_and_the_targets_a_drag_can_move(
     let pose = IkPosePreview {
         frame: RetargetPoseFrame {
             parents: vec![None, Some(0), Some(1)],
-            model_matrices: vec![
-                at_matrix(Vec3::ZERO),
-                at_matrix(Vec3::Y),
-                at_matrix(Vec3::Y * 2.0),
-            ],
+            model_matrices: vec![at_matrix(Vec3::ZERO), at_matrix(Vec3::Y), at_matrix(Vec3::Y * 2.0)],
         },
         bones: vec![1, 2, 9],
         handles: vec![IkHandle {
@@ -97,8 +93,7 @@ fn a_solved_pose_marks_the_bones_the_node_names_and_the_targets_a_drag_can_move(
 #[test]
 fn a_clip_frame_draws_the_sampled_pose_and_where_root_motion_has_reached() {
     use crate::clip_preview::{
-        ClipPosePreview, ClipPreviewFacts, ClipPreviewFrame, ClipPreviewSnapshot,
-        ClipRootMotionPreview,
+        ClipPosePreview, ClipPreviewFacts, ClipPreviewFrame, ClipPreviewSnapshot, ClipRootMotionPreview,
     };
     let pose = ClipPosePreview {
         parents: vec![None, Some(0)],
@@ -132,11 +127,7 @@ fn a_clip_frame_draws_the_sampled_pose_and_where_root_motion_has_reached() {
         "the bone sits where the sample put it"
     );
     let on_trail: Vec<_> = markers.iter().filter(|marker| marker.color == 1).collect();
-    assert_eq!(
-        on_trail.len(),
-        3,
-        "two trail steps and the frame's position"
-    );
+    assert_eq!(on_trail.len(), 3, "two trail steps and the frame's position");
     assert_eq!(at(on_trail[2]), Vec3::new(0.0, 0.0, 1.0));
 
     let selected = clip_pose_markers(&preview, &pose, Some(1));

@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioEventDefinition,
-    AudioEventId, AudioEvents, AudioNotice, AudioState, EventState, Fade, Quantization,
+    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioEventDefinition, AudioEventId, AudioEvents,
+    AudioNotice, AudioState, EventState, Fade, Quantization,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_editor_protocol::routes::api;
@@ -53,8 +53,7 @@ impl AuditionState {
         match self {
             Self::Starting => "Starting.".to_owned(),
             Self::Unanswered => {
-                "The instrument asked for its sound and nothing answered. Bind a clip to answer it."
-                    .to_owned()
+                "The instrument asked for its sound and nothing answered. Bind a clip to answer it.".to_owned()
             }
             Self::Playing => "Playing the bound clip.".to_owned(),
             Self::Silent(reason) => format!("Playing the bound clip silently: {reason}"),
@@ -72,9 +71,7 @@ fn load_clip(app: &App, file: &Path) -> Result<AudioClip, String> {
     let codec = codec_of(file)?;
     let state = app.world.resource::<AudioState>();
     let banks = state.banks();
-    let bank = banks
-        .create("audition")
-        .map_err(|error| error.to_string())?;
+    let bank = banks.create("audition").map_err(|error| error.to_string())?;
     banks
         .load_clip(
             bank,
@@ -124,9 +121,7 @@ impl Audition {
         let manual = clip.is_none() || output == PreviewOutput::Manual || silent.is_some();
         let event = {
             let events = app.world.resource_mut::<AudioEvents>();
-            let event = events
-                .create(Arc::new(definition))
-                .map_err(|error| error.to_string())?;
+            let event = events.create(Arc::new(definition)).map_err(|error| error.to_string())?;
             events
                 .start(event, Quantization::Immediate)
                 .map_err(|error| error.to_string())?;
@@ -173,14 +168,11 @@ impl Audition {
     }
 
     fn heard_the_request(&self) -> bool {
-        self.app
-            .world
-            .read_events::<AudioNotice>()
-            .is_some_and(|notices| {
-                notices.iter().any(|notice| {
-                    matches!(notice, AudioNotice::ProgrammerRequest { event, .. } if *event == self.event)
-                })
-            })
+        self.app.world.read_events::<AudioNotice>().is_some_and(|notices| {
+            notices
+                .iter()
+                .any(|notice| matches!(notice, AudioNotice::ProgrammerRequest { event, .. } if *event == self.event))
+        })
     }
 
     pub(super) fn state(&self) -> AuditionState {
@@ -205,12 +197,8 @@ impl Audition {
     /// Stop the event and let go of its instance.
     pub(super) fn stop(&mut self) -> Result<(), String> {
         let events = self.app.world.resource_mut::<AudioEvents>();
-        events
-            .stop(self.event, Fade::NONE)
-            .map_err(|error| error.to_string())?;
-        events
-            .release(self.event)
-            .map_err(|error| error.to_string())
+        events.stop(self.event, Fade::NONE).map_err(|error| error.to_string())?;
+        events.release(self.event).map_err(|error| error.to_string())
     }
 
     /// The voices the engine holds, and whether the event's instance still lives.
@@ -286,18 +274,8 @@ impl Drop for AuditionWorker {
     }
 }
 
-fn run(
-    plan: AuditionPlan,
-    stop: &Receiver<()>,
-    reports: &Sender<AuditionState>,
-    playing: &AtomicBool,
-) {
-    let started = Audition::start(
-        plan.definition,
-        plan.config,
-        plan.clip.as_deref(),
-        plan.output,
-    );
+fn run(plan: AuditionPlan, stop: &Receiver<()>, reports: &Sender<AuditionState>, playing: &AtomicBool) {
+    let started = Audition::start(plan.definition, plan.config, plan.clip.as_deref(), plan.output);
     let mut audition = match started {
         Ok(audition) => audition,
         Err(reason) => {
@@ -347,9 +325,8 @@ impl ProgrammerPreview {
         let clip = match binding.trim() {
             "" => None,
             reference => {
-                let asset = referenced_asset(reference)?.ok_or_else(|| {
-                    format!("Reference '{reference}' names no asset in this project.")
-                })?;
+                let asset = referenced_asset(reference)?
+                    .ok_or_else(|| format!("Reference '{reference}' names no asset in this project."))?;
                 Some(root.join(asset.path))
             }
         };
@@ -369,15 +346,14 @@ impl ProgrammerPreview {
         }
         let playing = Arc::new(AtomicBool::new(false));
         let follow = playing.clone();
-        let subscription =
-            context
-                .events
-                .subscribe(EditorEventKind::PlayModeChanged, move |event| {
-                    follow.store(
-                        event.data.get("state").and_then(|state| state.as_str()) != Some("Edit"),
-                        Ordering::Release,
-                    );
-                })?;
+        let subscription = context
+            .events
+            .subscribe(EditorEventKind::PlayModeChanged, move |event| {
+                follow.store(
+                    event.data.get("state").and_then(|state| state.as_str()) != Some("Edit"),
+                    Ordering::Release,
+                );
+            })?;
         let plan = AuditionPlan {
             definition,
             config,
@@ -385,10 +361,7 @@ impl ProgrammerPreview {
             output: preview_output(),
         };
         match AuditionWorker::spawn(plan, playing) {
-            Ok(worker) => Ok(Self {
-                worker,
-                subscription,
-            }),
+            Ok(worker) => Ok(Self { worker, subscription }),
             Err(reason) => {
                 context.events.unsubscribe(subscription);
                 Err(reason)

@@ -63,17 +63,12 @@ fn completion_marker_does_not_replace_required_sdk_files() {
     let cli_home = directory.path().join("cli-home");
     std::fs::create_dir(&root).unwrap();
     std::fs::create_dir(&cli_home).unwrap();
-    std::fs::write(
-        root.join(".acacia-dotnet-sdk-complete"),
-        install::marker_for(&resolved),
-    )
-    .unwrap();
+    std::fs::write(root.join(".acacia-dotnet-sdk-complete"), install::marker_for(&resolved)).unwrap();
     for missing in [
         root.join(resolved.host.executable_name()),
         root.join("sdk").join(&resolved.version).join("dotnet.dll"),
     ] {
-        let error = install::resolve_for_test(&root, &cli_home, &resolved, &Default::default())
-            .unwrap_err();
+        let error = install::resolve_for_test(&root, &cli_home, &resolved, &Default::default()).unwrap_err();
         let DotnetSdkError::InvalidInstall(message) = error else {
             panic!("expected a missing SDK file, got {error}");
         };
@@ -111,10 +106,7 @@ fn archive_paths_cannot_escape_the_temporary_install() {
     assert!(super::archive::unsafe_path("./sdk/10.0.403/dotnet.dll").is_ok());
     assert!(super::archive::unsafe_path(".").is_ok());
     for path in ["../dotnet", "/tmp/dotnet", "sdk/../dotnet.dll"] {
-        assert!(
-            super::archive::unsafe_path(path).is_err(),
-            "accepted {path}"
-        );
+        assert!(super::archive::unsafe_path(path).is_err(), "accepted {path}");
     }
 }
 
@@ -143,10 +135,7 @@ fn tar_gz_extraction_materializes_only_confined_regular_files() {
     .unwrap();
 
     assert_eq!(std::fs::read(output.join("dotnet")).unwrap(), b"dotnet");
-    assert_eq!(
-        std::fs::read(output.join("sdk/10.0.403/dotnet.dll")).unwrap(),
-        b"sdk"
-    );
+    assert_eq!(std::fs::read(output.join("sdk/10.0.403/dotnet.dll")).unwrap(), b"sdk");
 }
 
 #[test]
@@ -156,13 +145,10 @@ fn zip_extraction_materializes_only_confined_regular_files() {
     let output = temporary.path().join("zip-output");
     std::fs::create_dir(&output).unwrap();
     let mut writer = zip::ZipWriter::new(std::fs::File::create(&archive_path).unwrap());
-    let options = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated);
+    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     writer.start_file("dotnet.exe", options).unwrap();
     writer.write_all(b"dotnet").unwrap();
-    writer
-        .start_file("sdk/10.0.403/dotnet.dll", options)
-        .unwrap();
+    writer.start_file("sdk/10.0.403/dotnet.dll", options).unwrap();
     writer.write_all(b"sdk").unwrap();
     writer.finish().unwrap();
 
@@ -175,10 +161,7 @@ fn zip_extraction_materializes_only_confined_regular_files() {
     .unwrap();
 
     assert_eq!(std::fs::read(output.join("dotnet.exe")).unwrap(), b"dotnet");
-    assert_eq!(
-        std::fs::read(output.join("sdk/10.0.403/dotnet.dll")).unwrap(),
-        b"sdk"
-    );
+    assert_eq!(std::fs::read(output.join("sdk/10.0.403/dotnet.dll")).unwrap(), b"sdk");
 }
 
 #[test]
@@ -192,13 +175,9 @@ fn archive_identity_uses_sha512() {
 #[test]
 fn host_archives_from_the_same_manifest_have_distinct_cache_identities() {
     let linux = manifest::load_embedded(Host::from_os_arch("linux", "x86_64").unwrap()).unwrap();
-    let windows =
-        manifest::load_embedded(Host::from_os_arch("windows", "x86_64").unwrap()).unwrap();
+    let windows = manifest::load_embedded(Host::from_os_arch("windows", "x86_64").unwrap()).unwrap();
     assert_eq!(linux.identity_sha256, windows.identity_sha256);
-    assert_ne!(
-        install::cache_identity(&linux),
-        install::cache_identity(&windows)
-    );
+    assert_ne!(install::cache_identity(&linux), install::cache_identity(&windows));
 }
 
 #[test]
@@ -226,11 +205,7 @@ fn cache_identity_does_not_follow_owned_component_symlinks() {
     let target = temporary.path().join("outside");
     std::fs::create_dir(&target).unwrap();
     let resolved = fixture_resolved();
-    symlink(
-        &target,
-        temporary.path().join(install::cache_identity(&resolved)),
-    )
-    .unwrap();
+    symlink(&target, temporary.path().join(install::cache_identity(&resolved))).unwrap();
 
     assert!(matches!(
         install::ensure(temporary.path(), fixture_resolved(), &Default::default()),
@@ -270,10 +245,7 @@ fn command_uses_only_the_absolute_private_sdk_identity() {
         .get(OsStr::new("PATH"))
         .and_then(Option::as_deref)
         .expect("private PATH");
-    assert_eq!(
-        std::env::split_paths(path).next().as_deref(),
-        Some(sdk.root())
-    );
+    assert_eq!(std::env::split_paths(path).next().as_deref(), Some(sdk.root()));
 }
 
 #[test]
@@ -370,11 +342,7 @@ fn fixture_manifest(url: &str, sha512: &str) -> String {
     )
 }
 
-fn append_tar_file(
-    builder: &mut tar::Builder<flate2::write::GzEncoder<std::fs::File>>,
-    path: &str,
-    bytes: &[u8],
-) {
+fn append_tar_file(builder: &mut tar::Builder<flate2::write::GzEncoder<std::fs::File>>, path: &str, bytes: &[u8]) {
     let mut header = tar::Header::new_gnu();
     header.set_mode(0o755);
     header.set_size(bytes.len() as u64);
@@ -385,19 +353,11 @@ fn append_tar_file(
 #[cfg(unix)]
 fn fixture_resolved() -> ResolvedManifest {
     let bytes = fixture_manifest("http://127.0.0.1:49152/sdk.tar.gz", ZERO_SHA512);
-    manifest::load_fixture(
-        bytes.as_bytes(),
-        Host::from_os_arch("linux", "x86_64").unwrap(),
-    )
-    .unwrap()
+    manifest::load_fixture(bytes.as_bytes(), Host::from_os_arch("linux", "x86_64").unwrap()).unwrap()
 }
 
 #[cfg(unix)]
-fn seed_complete_install(
-    cache_root: &Path,
-    manifest: &ResolvedManifest,
-    reported_version: &str,
-) -> (PathBuf, PathBuf) {
+fn seed_complete_install(cache_root: &Path, manifest: &ResolvedManifest, reported_version: &str) -> (PathBuf, PathBuf) {
     let identity = cache_root.join(install::cache_identity(manifest));
     let root = identity.join("root");
     let cli_home = identity.join("cli-home");
@@ -412,15 +372,7 @@ fn seed_complete_install(
         ),
     );
     std::fs::write(root.join("sdk/10.0.403/dotnet.dll"), b"fixture sdk").unwrap();
-    std::fs::write(
-        root.join("host/fxr/10.0.10/libhostfxr.so"),
-        b"fixture hostfxr",
-    )
-    .unwrap();
-    std::fs::write(
-        root.join(".acacia-dotnet-sdk-complete"),
-        install::marker_for(manifest),
-    )
-    .unwrap();
+    std::fs::write(root.join("host/fxr/10.0.10/libhostfxr.so"), b"fixture hostfxr").unwrap();
+    std::fs::write(root.join(".acacia-dotnet-sdk-complete"), install::marker_for(manifest)).unwrap();
     (root, cli_home)
 }

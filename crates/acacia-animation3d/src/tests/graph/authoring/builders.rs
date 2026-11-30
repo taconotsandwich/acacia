@@ -2,11 +2,11 @@ use std::collections::BTreeMap;
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    DescriptorKey, GraphAssetResolveError, GraphAssetResolver, GraphAssetValue,
-    GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDocument,
-    GraphEdge, GraphEndpoint, GraphId, GraphListValue, GraphMapValue, GraphNode, GraphPort,
-    GraphTargetProfile, GraphValue, GraphVariable, NodeId, NodeKindDescriptor, OpaqueTable,
-    PortCapacity, PortDirection, PortId, PropertyMap, VariableId, VariableScope, descriptor,
+    DescriptorKey, GraphAssetResolveError, GraphAssetResolver, GraphAssetValue, GraphCompileContext,
+    GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDocument, GraphEdge, GraphEndpoint, GraphId,
+    GraphListValue, GraphMapValue, GraphNode, GraphPort, GraphTargetProfile, GraphValue, GraphVariable, NodeId,
+    NodeKindDescriptor, OpaqueTable, PortCapacity, PortDirection, PortId, PropertyMap, VariableId, VariableScope,
+    descriptor,
 };
 
 use crate::graph::authoring::{
@@ -27,23 +27,14 @@ pub(super) struct GraphBuilder {
 
 impl GraphBuilder {
     pub(super) fn new(skeleton: AssetId) -> Self {
-        let mut graph = GraphDocument::new(
-            GraphId::new(),
-            animation_graph_domain(),
-            ANIMATION_GRAPH_DOMAIN_VERSION,
-        );
+        let mut graph = GraphDocument::new(GraphId::new(), animation_graph_domain(), ANIMATION_GRAPH_DOMAIN_VERSION);
         graph
             .settings
             .insert(key(Keys::PROPERTY_SKELETON), asset_value(skeleton));
         Self { graph }
     }
 
-    pub(super) fn variable(
-        &mut self,
-        name: &str,
-        data_type: &str,
-        default_value: Option<GraphValue>,
-    ) -> VariableId {
+    pub(super) fn variable(&mut self, name: &str, data_type: &str, default_value: Option<GraphValue>) -> VariableId {
         let id = VariableId::new();
         self.graph.variables.push(GraphVariable {
             id,
@@ -146,13 +137,7 @@ impl GraphBuilder {
             .expect("node belongs to the graph")
     }
 
-    pub(super) fn connect(
-        &mut self,
-        source: &NodeHandle,
-        target: &NodeHandle,
-        input: &str,
-        order: Option<i32>,
-    ) {
+    pub(super) fn connect(&mut self, source: &NodeHandle, target: &NodeHandle, input: &str, order: Option<i32>) {
         self.graph.edges.push(GraphEdge {
             id: acacia_graph::EdgeId::new(),
             kind: reference(Keys::EDGE_POSE),
@@ -195,17 +180,11 @@ pub(super) fn compile_decode(graph: &GraphDocument) -> AnimationGraphDescriptor 
 }
 
 pub(super) fn props<const N: usize>(values: [(&str, GraphValue); N]) -> PropertyMap {
-    values
-        .into_iter()
-        .map(|(name, value)| (key(name), value))
-        .collect()
+    values.into_iter().map(|(name, value)| (key(name), value)).collect()
 }
 
 pub(super) fn asset_value(asset: AssetId) -> GraphValue {
-    GraphValue::Asset(GraphAssetValue {
-        asset,
-        expected: None,
-    })
+    GraphValue::Asset(GraphAssetValue { asset, expected: None })
 }
 
 pub(super) fn variable_value(variable: VariableId) -> GraphValue {

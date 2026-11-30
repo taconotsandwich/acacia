@@ -44,10 +44,7 @@ pub(super) fn remove_builder(handle: u64) -> bool {
     reg.entries.remove(&handle).is_some()
 }
 
-pub(super) fn with_builder_mut<R>(
-    handle: u64,
-    f: impl FnOnce(&mut NavMeshBuilder3D) -> R,
-) -> Option<R> {
+pub(super) fn with_builder_mut<R>(handle: u64, f: impl FnOnce(&mut NavMeshBuilder3D) -> R) -> Option<R> {
     let mut reg = lock_registry();
     let entry = reg.entries.get_mut(&handle)?;
     Some(f(entry))

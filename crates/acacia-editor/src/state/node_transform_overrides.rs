@@ -1,7 +1,7 @@
 use super::command_state::{EditorCommand, SelectionState, WorldState};
 use super::node_instance_overrides::{
-    prune_overrides, remove_override_transform, set_override_transform,
-    transform_2d_override_table, transform_3d_override_table, v1_override_delta,
+    prune_overrides, remove_override_transform, set_override_transform, transform_2d_override_table,
+    transform_3d_override_table, v1_override_delta,
 };
 use super::node_instances::ExpansionMeta;
 use super::{EditorState, EditorStateError, Node, NodeDimension};
@@ -19,8 +19,8 @@ impl EditorState {
                     && node.position == meta.source_baseline_position
                     && node.rotation == meta.source_baseline_rotation
                     && node.scale == meta.source_baseline_scale;
-                let delta = (!matches_baseline)
-                    .then(|| transform_3d_override_table(node.position, node.rotation, node.scale));
+                let delta =
+                    (!matches_baseline).then(|| transform_3d_override_table(node.position, node.rotation, node.scale));
                 Ok(("transform_3d".to_string(), delta))
             }
             NodeDimension::D2 => {
@@ -48,19 +48,14 @@ impl EditorState {
             return Err(EditorStateError::NoSelectedNode);
         };
         let (transform_key, delta) = self.transform_override_delta_for(meta, node)?;
-        let mut overrides =
-            v1_override_delta(base.nodes[index].overrides.as_ref(), &meta.instance_root_id)?;
+        let mut overrides = v1_override_delta(base.nodes[index].overrides.as_ref(), &meta.instance_root_id)?;
         remove_override_transform(&mut overrides, &meta.source_node_id, "transform_2d");
         remove_override_transform(&mut overrides, &meta.source_node_id, "transform_3d");
         if let Some(delta) = delta {
             set_override_transform(&mut overrides, &meta.source_node_id, &transform_key, delta);
         }
         prune_overrides(&mut overrides);
-        let next_overrides = if overrides.is_empty() {
-            None
-        } else {
-            Some(overrides)
-        };
+        let next_overrides = if overrides.is_empty() { None } else { Some(overrides) };
 
         let mut next_root = base.nodes[index].clone();
         next_root.overrides = next_overrides;

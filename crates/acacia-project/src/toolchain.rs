@@ -67,20 +67,20 @@ fn configure_mingw_headers(command: &mut Command, target: &str) -> Result<(), To
         .env("LC_ALL", "C")
         .stdin(Stdio::null())
         .output()?;
-    let headers = output.status.success()
-        .then(|| windows_headers(&String::from_utf8_lossy(&output.stderr))).flatten()
-        .ok_or_else(|| ToolchainError::Other(format!(
-            "audio_asio could not locate Windows headers through {}; install the complete MinGW-w64 toolchain",
-            compiler.display()
-        )))?;
+    let headers = output
+        .status
+        .success()
+        .then(|| windows_headers(&String::from_utf8_lossy(&output.stderr)))
+        .flatten()
+        .ok_or_else(|| {
+            ToolchainError::Other(format!(
+                "audio_asio could not locate Windows headers through {}; install the complete MinGW-w64 toolchain",
+                compiler.display()
+            ))
+        })?;
     let key = format!("BINDGEN_EXTRA_CLANG_ARGS_{target}");
     let inherited = std::env::var(&key)
-        .or_else(|_| {
-            std::env::var(format!(
-                "BINDGEN_EXTRA_CLANG_ARGS_{}",
-                target.replace('-', "_")
-            ))
-        })
+        .or_else(|_| std::env::var(format!("BINDGEN_EXTRA_CLANG_ARGS_{}", target.replace('-', "_"))))
         .or_else(|_| std::env::var("BINDGEN_EXTRA_CLANG_ARGS"))
         .unwrap_or_default();
     command.env(key, include_args(&inherited, &headers)?);
@@ -100,9 +100,9 @@ fn windows_headers(search: &str) -> Option<PathBuf> {
 }
 
 fn include_args(inherited: &str, path: &Path) -> Result<String, ToolchainError> {
-    let path = path.to_str().ok_or_else(|| {
-        ToolchainError::Other("audio_asio Windows header path must be UTF-8 for bindgen".into())
-    })?;
+    let path = path
+        .to_str()
+        .ok_or_else(|| ToolchainError::Other("audio_asio Windows header path must be UTF-8 for bindgen".into()))?;
     // Bindgen tokenizes this value as shell words; no shell executes it.
     let quoted = path.replace('\\', "\\\\").replace('"', "\\\"");
     Ok(format!("{inherited} -isystem \"{quoted}\""))
@@ -110,10 +110,7 @@ fn include_args(inherited: &str, path: &Path) -> Result<String, ToolchainError> 
 
 fn sdk_directory(explicit: Option<&Path>, cached: &Path) -> Result<PathBuf, ToolchainError> {
     let path = explicit.unwrap_or(cached);
-    let missing: Vec<_> = SDK_FILES
-        .iter()
-        .filter(|file| !path.join(file).is_file())
-        .collect();
+    let missing: Vec<_> = SDK_FILES.iter().filter(|file| !path.join(file).is_file()).collect();
     if !missing.is_empty() {
         return Err(ToolchainError::Other(format!(
             "audio_asio requires the ASIO SDK. Set CPAL_ASIO_DIR to its root directory; {} is missing {}",
@@ -124,15 +121,14 @@ fn sdk_directory(explicit: Option<&Path>, cached: &Path) -> Result<PathBuf, Tool
     Ok(path.canonicalize()?)
 }
 
-fn libclang_directory(
-    explicit: Option<&Path>,
-    candidates: &[PathBuf],
-) -> Result<PathBuf, ToolchainError> {
+fn libclang_directory(explicit: Option<&Path>, candidates: &[PathBuf]) -> Result<PathBuf, ToolchainError> {
     if let Some(path) = explicit {
-        return library_directory(path).ok_or_else(|| ToolchainError::Other(format!(
-            "audio_asio cannot find libclang at LIBCLANG_PATH={}; set it to the LLVM directory containing libclang",
-            path.display()
-        )));
+        return library_directory(path).ok_or_else(|| {
+            ToolchainError::Other(format!(
+                "audio_asio cannot find libclang at LIBCLANG_PATH={}; set it to the LLVM directory containing libclang",
+                path.display()
+            ))
+        });
     }
     candidates.iter().find_map(|path| library_directory(path)).ok_or_else(|| ToolchainError::Other(
         "audio_asio requires LLVM/libclang. Install LLVM and set LIBCLANG_PATH to its library directory (LLVM/bin on Windows).".into()
@@ -142,22 +138,16 @@ fn libclang_directory(
 fn library_directory(path: &Path) -> Option<PathBuf> {
     let matches = |path: &Path| {
         path.is_file()
-            && path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| {
-                    matches!(
-                        name,
-                        "libclang.dll" | "clang.dll" | "libclang.dylib" | "libclang.so"
-                    ) || name.starts_with("libclang.so.")
-                        || name
-                            .strip_prefix("libclang-")
-                            .and_then(|version| version.strip_suffix(".so"))
-                            .is_some_and(|version| {
-                                !version.is_empty()
-                                    && version.chars().all(|c| c.is_ascii_digit() || c == '.')
-                            })
-                })
+            && path.file_name().and_then(|name| name.to_str()).is_some_and(|name| {
+                matches!(name, "libclang.dll" | "clang.dll" | "libclang.dylib" | "libclang.so")
+                    || name.starts_with("libclang.so.")
+                    || name
+                        .strip_prefix("libclang-")
+                        .and_then(|version| version.strip_suffix(".so"))
+                        .is_some_and(|version| {
+                            !version.is_empty() && version.chars().all(|c| c.is_ascii_digit() || c == '.')
+                        })
+            })
     };
     if matches(path) {
         return path.parent()?.canonicalize().ok();
@@ -176,9 +166,7 @@ fn libclang_candidates() -> Vec<PathBuf> {
         .unwrap_or_default();
     let llvm = std::env::var_os("LLVM_CONFIG_PATH")
         .map(PathBuf::from)
-        .or_else(|| {
-            acacia_fs::find_executable_in("llvm-config", paths.iter().map(PathBuf::as_path))
-        });
+        .or_else(|| acacia_fs::find_executable_in("llvm-config", paths.iter().map(PathBuf::as_path)));
     if let Some(output) = llvm.and_then(|llvm| Command::new(llvm).arg("--libdir").output().ok())
         && output.status.success()
     {

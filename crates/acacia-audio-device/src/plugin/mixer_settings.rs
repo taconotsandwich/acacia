@@ -11,11 +11,7 @@ pub fn install_concurrency(world: &mut World) {
 
 /// Bring the groups from `previous` to `next`. A group with members playing
 /// refuses both removal and change, and keeps what it had until they finish.
-fn apply_concurrency(
-    world: &mut World,
-    previous: &[ConcurrencyGroupConfig],
-    next: &[ConcurrencyGroupConfig],
-) {
+fn apply_concurrency(world: &mut World, previous: &[ConcurrencyGroupConfig], next: &[ConcurrencyGroupConfig]) {
     let Some(state) = world.get_resource_mut::<AudioState>() else {
         return;
     };
@@ -39,10 +35,7 @@ fn apply_concurrency(
             continue;
         }
         if let Err(error) = state.configure_concurrency(&group.name, group.settings) {
-            eprintln!(
-                "warning: audio concurrency group '{}' refused: {error}",
-                group.name
-            );
+            eprintln!("warning: audio concurrency group '{}' refused: {error}", group.name);
         }
     }
 }
@@ -76,9 +69,7 @@ fn send_window(world: &mut World, bus: &str, window: Option<HdrConfig>) -> Resul
     let Some(state) = world.get_resource_mut::<AudioState>() else {
         return Ok(());
     };
-    state
-        .set_bus_hdr(id, window)
-        .map_err(|error| error.to_string())
+    state.set_bus_hdr(id, window).map_err(|error| error.to_string())
 }
 
 /// Let go of the rows the mix in the world runs, while it still runs, for
@@ -120,10 +111,7 @@ fn apply_output_rows(world: &World, previous: &AudioConfig, next: &AudioConfig) 
                 .map_err(|error| error.to_string())
         });
         if let Err(error) = opened {
-            eprintln!(
-                "warning: audio secondary output '{}' refused: {error}",
-                row.name
-            );
+            eprintln!("warning: audio secondary output '{}' refused: {error}", row.name);
         }
     }
     if previous.audio_objects != next.audio_objects {

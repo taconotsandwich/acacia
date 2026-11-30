@@ -19,10 +19,7 @@ fn the_emit_option_emits_and_does_not_serve() {
     let dir = tempfile::tempdir().expect("a scratch directory");
     let path = dir.path().join("scripts.json");
     execute(
-        [
-            OsString::from(EMIT_SCRIPT_MANIFESTS),
-            path.clone().into_os_string(),
-        ],
+        [OsString::from(EMIT_SCRIPT_MANIFESTS), path.clone().into_os_string()],
         || panic!("metadata must not start Play"),
     )
     .expect("this image's own manifests must emit");
@@ -48,10 +45,8 @@ fn editor_declarations_are_exported_without_starting_play() {
 
 #[test]
 fn a_rejected_command_line_fails_without_touching_the_backend() {
-    let message = execute(["--nope"], || {
-        panic!("invalid arguments must not start Play")
-    })
-    .expect_err("an unknown option must fail");
+    let message = execute(["--nope"], || panic!("invalid arguments must not start Play"))
+        .expect_err("an unknown option must fail");
 
     assert!(message.contains("--nope"), "{message}");
 }

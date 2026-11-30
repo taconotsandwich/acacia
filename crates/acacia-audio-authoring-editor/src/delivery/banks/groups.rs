@@ -96,8 +96,7 @@ impl GroupClosure {
         let mut assets = Vec::new();
         let mut missing = Vec::new();
         let mut seen: BTreeSet<String> = group.roots.iter().cloned().collect();
-        let mut queue: VecDeque<(String, Option<String>)> =
-            group.roots.iter().map(|id| (id.clone(), None)).collect();
+        let mut queue: VecDeque<(String, Option<String>)> = group.roots.iter().map(|id| (id.clone(), None)).collect();
         while let Some((id, wanted_by)) = queue.pop_front() {
             let Some(asset) = lookup(&id)? else {
                 missing.push(MissingAsset { id, wanted_by });
@@ -110,11 +109,7 @@ impl GroupClosure {
             }
             assets.push(asset);
         }
-        Ok(Self {
-            group,
-            assets,
-            missing,
-        })
+        Ok(Self { group, assets, missing })
     }
 }
 
@@ -137,9 +132,7 @@ impl DeliveryPlan {
     }
 
     pub fn group(&self, name: &str) -> Option<&GroupClosure> {
-        self.groups
-            .iter()
-            .find(|closure| closure.group.name == name)
+        self.groups.iter().find(|closure| closure.group.name == name)
     }
 
     /// How many distinct assets the groups hold between them.
@@ -241,10 +234,7 @@ impl DeliveryPlan {
                             "{group}: {asset} depends on {}, which the project does not hold",
                             missing.id
                         ),
-                        None => format!(
-                            "{group}: a label names {}, which the project does not hold",
-                            missing.id
-                        ),
+                        None => format!("{group}: a label names {}, which the project does not hold", missing.id),
                     }
                 })
             })

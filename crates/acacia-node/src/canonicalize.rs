@@ -17,10 +17,7 @@ use crate::registry::NodeComponentRegistry;
 /// fields violate the descriptor schema, are left out of the result and
 /// reported as issues; callers decide whether issues warn (viewport) or
 /// fail (build).
-pub fn canonicalize_node_components(
-    node_file: &NodeFile,
-    registry: &NodeComponentRegistry,
-) -> (NodeFile, Vec<String>) {
+pub fn canonicalize_node_components(node_file: &NodeFile, registry: &NodeComponentRegistry) -> (NodeFile, Vec<String>) {
     let mut issues = Vec::new();
     let mut out = node_file.clone();
     for node in &mut out.nodes {
@@ -36,18 +33,14 @@ pub fn canonicalize_node_components(
                     .and_then(|key| registry.get_by_descriptor_key(&key))
             });
             match descriptor {
-                Some(descriptor) => {
-                    match encode_component_payload(&descriptor.component_descriptor, value.clone())
-                    {
-                        Ok(payload) => {
-                            canonical
-                                .insert(component_storage_key(descriptor.descriptor.id), payload);
-                        }
-                        Err(err) => {
-                            issues.push(format!("component '{name}' on '{}': {err}", node.name));
-                        }
+                Some(descriptor) => match encode_component_payload(&descriptor.component_descriptor, value.clone()) {
+                    Ok(payload) => {
+                        canonical.insert(component_storage_key(descriptor.descriptor.id), payload);
                     }
-                }
+                    Err(err) => {
+                        issues.push(format!("component '{name}' on '{}': {err}", node.name));
+                    }
+                },
                 None => issues.push(format!(
                     "component '{name}' on '{}': no runtime descriptor registered",
                     node.name

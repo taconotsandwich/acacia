@@ -4,9 +4,8 @@ use acacia_validation::{
 
 use super::{ScenarioEvidencePolicy, ScenarioNegativeControlBinding};
 use crate::evidence::{
-    ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId,
-    ObservationRequirement, ObservationSetContract, ObservationUnit, ObservationValue,
-    ScenarioArtifactId,
+    ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId, ObservationRequirement,
+    ObservationSetContract, ObservationUnit, ObservationValue, ScenarioArtifactId,
 };
 
 #[test]
@@ -224,14 +223,7 @@ fn digest_policy_with_control(
     authority: ExpectedValueAuthority,
     control: NegativeControl,
 ) -> EvidenceDigest {
-    digest_policy_with_binding(
-        unit,
-        expected,
-        tolerance,
-        authority,
-        control,
-        "physics.position-y",
-    )
+    digest_policy_with_binding(unit, expected, tolerance, authority, control, "physics.position-y")
 }
 
 fn digest_policy_with_binding(
@@ -242,15 +234,7 @@ fn digest_policy_with_binding(
     control: NegativeControl,
     control_observation_id: &str,
 ) -> EvidenceDigest {
-    policy_with_binding(
-        unit,
-        expected,
-        tolerance,
-        authority,
-        control,
-        control_observation_id,
-    )
-    .digest()
+    policy_with_binding(unit, expected, tolerance, authority, control, control_observation_id).digest()
 }
 
 fn policy_with_binding(
@@ -301,12 +285,7 @@ fn reviewed_authority(value: &str) -> ExpectedValueAuthority {
     ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(value.as_bytes()))
 }
 
-fn negative_control(
-    id: &str,
-    mutation: &str,
-    oracle: &str,
-    mutation_description: &str,
-) -> NegativeControl {
+fn negative_control(id: &str, mutation: &str, oracle: &str, mutation_description: &str) -> NegativeControl {
     NegativeControl {
         id: NegativeControlId::parse(id).unwrap(),
         oracle_id: OracleId::parse(oracle).unwrap(),

@@ -30,34 +30,21 @@ fn workspace(dependencies: &str) -> tempfile::TempDir {
     std::fs::write(
         directory.path().join("plugin/Cargo.toml"),
         format!("[package]\nname = \"gameplay\"\nversion = \"0.0.0\"\nedition = \"2021\"\n{dependencies}"),
-    ).unwrap();
+    )
+    .unwrap();
     directory
 }
 
-fn classify(
-    directory: &tempfile::TempDir,
-    target: &str,
-    server: bool,
-) -> Result<bool, NativePluginError> {
+fn classify(directory: &tempfile::TempDir, target: &str, server: bool) -> Result<bool, NativePluginError> {
     let manifest = ProjectManifest::from_toml(
         "[project]\nname = \"graph-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\ngame = { path = \"plugin\", importers = false }\n",
     ).unwrap();
-    let plugins = resolve_native_plugins_for_target(
-        directory.path(),
-        &manifest,
-        target,
-        server,
-        None,
-        &|| false,
-    )?;
+    let plugins = resolve_native_plugins_for_target(directory.path(), &manifest, target, server, None, &|| false)?;
     assert_eq!(
         plugins[0].workspace_root.canonicalize().unwrap(),
         directory.path().canonicalize().unwrap()
     );
-    assert_eq!(
-        plugins[0].workspace_root.file_name(),
-        directory.path().file_name()
-    );
+    assert_eq!(plugins[0].workspace_root.file_name(), directory.path().file_name());
     Ok(plugins[0].links_script_api)
 }
 
@@ -66,9 +53,7 @@ fn classify(
 fn non_utf8_cargo_manifests_are_rejected_without_running_cargo() {
     use std::os::unix::ffi::OsStringExt;
 
-    let crate_dir = std::path::PathBuf::from(std::ffi::OsString::from_vec(
-        b"workspace-\xff/plugin".to_vec(),
-    ));
+    let crate_dir = std::path::PathBuf::from(std::ffi::OsString::from_vec(b"workspace-\xff/plugin".to_vec()));
     let plugin = crate::native_plugins::ResolvedNativePlugin {
         key: "game".to_owned(),
         package_name: "gameplay".to_owned(),
@@ -88,10 +73,8 @@ fn non_utf8_cargo_manifests_are_rejected_without_running_cargo() {
         &|| false,
     )
     .unwrap_err();
-    assert!(
-        matches!(error, NativePluginError::ScriptDependencies { message, .. }
-        if message.contains("Cargo manifest path is not UTF-8"))
-    );
+    assert!(matches!(error, NativePluginError::ScriptDependencies { message, .. }
+        if message.contains("Cargo manifest path is not UTF-8")));
 }
 
 #[test]
@@ -121,11 +104,7 @@ fn declared_plugin_features_control_inspection_and_play_dependencies() {
     let directory = workspace(
         "[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\ndefault = [\"scripts\"]\nscripts = [\"dep:script-api\"]\n",
     );
-    for (defaults, features, expected_scripts) in [
-        (true, "", true),
-        (false, "", false),
-        (false, "\"scripts\"", true),
-    ] {
+    for (defaults, features, expected_scripts) in [(true, "", true), (false, "", false), (false, "\"scripts\"", true)] {
         let manifest = ProjectManifest::from_toml(&format!("[project]\nname = \"graph-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\ngame = {{ path = \"plugin\", importers = false, default-features = {defaults}, features = [{features}] }}\n")).unwrap();
         let plugins = resolve_native_plugins_for_target(
             directory.path(),
@@ -137,9 +116,7 @@ fn declared_plugin_features_control_inspection_and_play_dependencies() {
         )
         .unwrap();
         assert_eq!(plugins[0].links_script_api, expected_scripts);
-        let dependencies =
-            crate::native_plugins::image_manifest::script_dependencies(&plugins, false, false)
-                .unwrap();
+        let dependencies = crate::native_plugins::image_manifest::script_dependencies(&plugins, false, false).unwrap();
         let dependency = &dependencies["project_script_0"];
         assert_eq!(
             dependency
@@ -160,9 +137,7 @@ fn declared_plugin_features_control_inspection_and_play_dependencies() {
 
 #[test]
 fn renamed_script_dependency_respects_the_selected_platform() {
-    let directory = workspace(
-        "[target.'cfg(target_os = \"macos\")'.dependencies]\nscript-api.workspace = true\n",
-    );
+    let directory = workspace("[target.'cfg(target_os = \"macos\")'.dependencies]\nscript-api.workspace = true\n");
     assert!(classify(&directory, "aarch64-apple-darwin", false).unwrap());
     assert!(!classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
 }
@@ -208,9 +183,8 @@ fn unrelated_workspace_member_does_not_enable_optional_scripts() {
 
 #[test]
 fn broken_dependency_resolution_is_reported_instead_of_classified() {
-    let directory = workspace(
-        "[dependencies]\nscript-api = { package = \"acacia-script-rs\", path = \"../missing\" }\n",
-    );
+    let directory =
+        workspace("[dependencies]\nscript-api = { package = \"acacia-script-rs\", path = \"../missing\" }\n");
     assert!(matches!(
         classify(&directory, "x86_64-unknown-linux-gnu", false),
         Err(NativePluginError::ScriptDependencies { .. })
@@ -242,13 +216,7 @@ fn optional_test_api_is_selected_without_changing_shipping_classification() {
 
     let mut command = std::process::Command::new("cargo");
     command
-        .args([
-            "tree",
-            "--package",
-            "gameplay",
-            "--features",
-            "acacia-tests",
-        ])
+        .args(["tree", "--package", "gameplay", "--features", "acacia-tests"])
         .current_dir(directory.path());
     let output = acacia_process_supervisor::run_captured(
         &mut command,

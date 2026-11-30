@@ -9,8 +9,8 @@ use super::{ExecutionPartition, ExecutionTarget};
 use crate::{
     FeatureCorpusSnapshot,
     contract::{
-        AcceptanceEnvironment, AutomationMode, ReviewedFeatureCorpus, ScenarioCatalog,
-        ScenarioReviewStatus, TestAuthorityScenario,
+        AcceptanceEnvironment, AutomationMode, ReviewedFeatureCorpus, ScenarioCatalog, ScenarioReviewStatus,
+        TestAuthorityScenario,
     },
 };
 
@@ -21,14 +21,9 @@ struct TempRepository {
 }
 
 impl TempRepository {
-    fn review(
-        scenarios: &[(TestAuthorityScenario, ScenarioReviewStatus)],
-    ) -> (Self, ReviewedFeatureCorpus) {
+    fn review(scenarios: &[(TestAuthorityScenario, ScenarioReviewStatus)]) -> (Self, ReviewedFeatureCorpus) {
         let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "acacia-execution-partition-{}-{sequence}",
-            std::process::id()
-        ));
+        let root = std::env::temp_dir().join(format!("acacia-execution-partition-{}-{sequence}", std::process::id()));
         let inventory = root.join("crates/acacia-acceptance/tests/features");
         fs::create_dir_all(&inventory).unwrap();
         for (scenario, _) in scenarios {
@@ -51,14 +46,8 @@ impl Drop for TempRepository {
 #[test]
 fn reviewed_partition_contains_only_approved_execution_identities() {
     let (_repository, reviewed) = TempRepository::review(&[
-        (
-            TestAuthorityScenario::HeadlessA,
-            ScenarioReviewStatus::Approved,
-        ),
-        (
-            TestAuthorityScenario::HeadlessB,
-            ScenarioReviewStatus::Disputed,
-        ),
+        (TestAuthorityScenario::HeadlessA, ScenarioReviewStatus::Approved),
+        (TestAuthorityScenario::HeadlessB, ScenarioReviewStatus::Disputed),
     ]);
     let target = ExecutionTarget::new(AutomationMode::Automated, AcceptanceEnvironment::Headless);
 
@@ -90,14 +79,8 @@ fn reviewed_partition_contains_only_approved_execution_identities() {
 #[test]
 fn all_disputed_reviewed_target_is_an_exact_empty_partition() {
     let (_repository, reviewed) = TempRepository::review(&[
-        (
-            TestAuthorityScenario::HeadlessA,
-            ScenarioReviewStatus::Disputed,
-        ),
-        (
-            TestAuthorityScenario::HeadlessB,
-            ScenarioReviewStatus::Disputed,
-        ),
+        (TestAuthorityScenario::HeadlessA, ScenarioReviewStatus::Disputed),
+        (TestAuthorityScenario::HeadlessB, ScenarioReviewStatus::Disputed),
     ]);
     let target = ExecutionTarget::new(AutomationMode::Automated, AcceptanceEnvironment::Headless);
 
@@ -110,10 +93,8 @@ fn all_disputed_reviewed_target_is_an_exact_empty_partition() {
 
 #[test]
 fn metadata_partition_still_rejects_an_unmatched_target() {
-    let (_repository, reviewed) = TempRepository::review(&[(
-        TestAuthorityScenario::HeadlessA,
-        ScenarioReviewStatus::Approved,
-    )]);
+    let (_repository, reviewed) =
+        TempRepository::review(&[(TestAuthorityScenario::HeadlessA, ScenarioReviewStatus::Approved)]);
     let target = ExecutionTarget::new(AutomationMode::Automated, AcceptanceEnvironment::Gpu);
 
     let error = ExecutionPartition::from_metadata(reviewed.metadata(), target).unwrap_err();

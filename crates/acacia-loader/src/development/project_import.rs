@@ -29,17 +29,9 @@ pub fn mount_project_imports(
     {
         for output in &record.outputs {
             let source = store.registry().lookup(output.asset_id).ok_or_else(|| {
-                AssetRegistryError::Import(format!(
-                    "imported asset {} has no registry entry",
-                    output.asset_id
-                ))
+                AssetRegistryError::Import(format!("imported asset {} has no registry entry", output.asset_id))
             })?;
-            catalog.register(
-                output.asset_id,
-                &output.type_name,
-                &group,
-                Some(source.key().as_str()),
-            );
+            catalog.register(output.asset_id, &output.type_name, &group, Some(source.key().as_str()));
             let entry = catalog.entries.last_mut().expect("registered entry");
             entry.dependencies = output.dependencies.clone();
             entry.labels = source.labels().to_vec();
@@ -73,9 +65,7 @@ impl AssetProvider for ImportProvider {
     fn fetch(&self, _group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, AssetError> {
         self.store
             .read_output(&self.target, entry.asset_id)
-            .map_err(|error| {
-                AssetError::Provider(format!("read imported asset {}: {error}", entry.asset_id))
-            })?
+            .map_err(|error| AssetError::Provider(format!("read imported asset {}: {error}", entry.asset_id)))?
             .ok_or_else(|| {
                 AssetError::NotFound(format!(
                     "asset {} has no output for {}",

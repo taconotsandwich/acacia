@@ -21,8 +21,7 @@ fn platform_build_passes_profile_overrides_to_the_cli() {
         run: false,
     };
     let mut lines = Vec::new();
-    run_platform_build_blocking(&params, &BuildCancelHandle::new(), |line| lines.push(line))
-        .unwrap();
+    run_platform_build_blocking(&params, &BuildCancelHandle::new(), |line| lines.push(line)).unwrap();
     assert_eq!(
         lines,
         super::super::player_build_args(&root.path().to_string_lossy(), &params.options)

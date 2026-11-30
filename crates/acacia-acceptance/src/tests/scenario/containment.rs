@@ -5,8 +5,7 @@ use std::{
 
 use super::*;
 use crate::{
-    CapabilityPreflightOutcome, CapabilityProbeLease, ProcessContainmentGuarantee,
-    contract::runner_capability,
+    CapabilityPreflightOutcome, CapabilityProbeLease, ProcessContainmentGuarantee, contract::runner_capability,
 };
 
 #[test]
@@ -26,14 +25,10 @@ fn post_reap_containment_drift_is_a_teardown_failure() {
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples"),
     )
     .unwrap();
-    let observed = Rc::new(Cell::new(Some(
-        ProcessContainmentGuarantee::ProcessGroupOnly,
-    )));
+    let observed = Rc::new(Cell::new(Some(ProcessContainmentGuarantee::ProcessGroupOnly)));
     let lease_observation = Rc::clone(&observed);
     let lease =
-        CapabilityProbeLease::complete_descendant_containment_for_test("containment", move || {
-            lease_observation.get()
-        });
+        CapabilityProbeLease::complete_descendant_containment_for_test("containment", move || lease_observation.get());
     let decision = CapabilityExecutionDecision::for_test(
         execution_id.clone(),
         vec![CapabilityPreflightOutcome::Available {
@@ -47,15 +42,7 @@ fn post_reap_containment_drift_is_a_teardown_failure() {
         sink_records.borrow_mut().push((draft, report));
         Ok(())
     });
-    let plan = ScenarioPlan::new(
-        execution_id,
-        metadata,
-        authority,
-        Some(fixture),
-        decision,
-        sink,
-    )
-    .unwrap();
+    let plan = ScenarioPlan::new(execution_id, metadata, authority, Some(fixture), decision, sink).unwrap();
     let mut scope = ScenarioScope::default();
     scope.install(plan).unwrap();
     install_planned_workspace(&mut scope);

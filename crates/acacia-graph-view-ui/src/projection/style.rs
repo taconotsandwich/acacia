@@ -28,11 +28,7 @@ pub(crate) fn percent(local: &'static str, property: &'static str, value: f32) -
     }
 }
 
-pub(crate) fn color(
-    local: &'static str,
-    property: &'static str,
-    value: Option<[f32; 4]>,
-) -> StyleChange {
+pub(crate) fn color(local: &'static str, property: &'static str, value: Option<[f32; 4]>) -> StyleChange {
     StyleChange {
         local,
         property,
@@ -61,9 +57,5 @@ pub(crate) fn border(local: &'static str, rgba: Option<[f32; 4]>) -> Vec<StyleCh
 }
 
 pub(crate) fn finite(value: f32) -> f32 {
-    if value.is_finite() && value != 0.0 {
-        value
-    } else {
-        0.0
-    }
+    if value.is_finite() && value != 0.0 { value } else { 0.0 }
 }

@@ -42,11 +42,7 @@ pub(crate) fn is_direction_mark(character: char) -> bool {
 /// every span of a rich text but the first, because those continue the
 /// paragraph an earlier span opened; a paragraph that opens inside a span is
 /// marked after the line ending that opens it, wherever that falls.
-pub(crate) fn directed_text(
-    text: &PreparedText,
-    direction: Direction,
-    lead: bool,
-) -> Option<PreparedText> {
+pub(crate) fn directed_text(text: &PreparedText, direction: Direction, lead: bool) -> Option<PreparedText> {
     let mark = match direction {
         Direction::Auto => return None,
         Direction::Ltr => LEFT_TO_RIGHT_MARK,

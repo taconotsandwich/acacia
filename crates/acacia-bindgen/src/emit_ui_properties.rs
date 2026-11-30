@@ -51,12 +51,8 @@ pub(crate) fn pascal_case(css_name: &str) -> String {
 /// Every property identifier with the name managed code spells it by, in
 /// identifier order: the canonical longhands, then element state.
 pub(crate) fn property_members() -> Vec<(u32, String)> {
-    let style = longhands()
-        .iter()
-        .map(|row| (row.id().get(), pascal_case(row.name())));
-    let state = STATE_PROPERTIES
-        .iter()
-        .map(|row| (row.id.get(), pascal_case(row.name)));
+    let style = longhands().iter().map(|row| (row.id().get(), pascal_case(row.name())));
+    let state = STATE_PROPERTIES.iter().map(|row| (row.id.get(), pascal_case(row.name)));
     style.chain(state).collect()
 }
 
@@ -71,9 +67,7 @@ pub fn emit_csharp_property_ids() -> (String, String) {
     out.push_str("/// <summary>\n");
     out.push_str("/// Stable identifier of one property of an element: a canonical style\n");
     out.push_str("/// longhand, or a piece of element state from 1000 up. The numbers are the\n");
-    out.push_str(
-        "/// engine's own property ids and never change; shorthands are expanded before\n",
-    );
+    out.push_str("/// engine's own property ids and never change; shorthands are expanded before\n");
     out.push_str("/// the cascade, so they have no identifier and cannot be set at runtime.\n");
     out.push_str("/// </summary>\n");
     out.push_str("public enum UiPropertyId : uint\n{\n");

@@ -126,10 +126,7 @@ pub unsafe extern "C" fn acacia_heightfield_collider_set(
         Err(err) => return report("heights_ptr", err),
     };
     // `cols` is positive here, so the row width is at least one.
-    let heights: Vec<Vec<f32>> = raw
-        .chunks_exact(cols as usize)
-        .map(|row| row.to_vec())
-        .collect();
+    let heights: Vec<Vec<f32>> = raw.chunks_exact(cols as usize).map(|row| row.to_vec()).collect();
     let scale = glam::Vec3::new(scale_x, scale_y, scale_z);
 
     if script_commands::is_deferred() {

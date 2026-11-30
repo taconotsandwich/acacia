@@ -5,9 +5,7 @@ use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
 
 use crate::tiled_map::{TiledMap, TilesetRef};
 use crate::tiled_tileset::TiledTileset;
-use crate::tiled_tileset_emit::{
-    TiledTilesetAssetScope, TiledTilesetTextureSettings, emit_tiled_tileset_assets,
-};
+use crate::tiled_tileset_emit::{TiledTilesetAssetScope, TiledTilesetTextureSettings, emit_tiled_tileset_assets};
 use acacia_import_support::compression::InputColorSpace;
 
 use super::tile_layers::TilesetInfo;
@@ -55,14 +53,7 @@ pub(super) fn emit(
         match reference {
             TilesetRef::Embedded { first_gid, tileset } => {
                 let image_path = map_dir.join(&tileset.image.source);
-                emit_one(
-                    ctx,
-                    *first_gid,
-                    tileset,
-                    &image_path,
-                    &mut outputs,
-                    &mut infos,
-                )?;
+                emit_one(ctx, *first_gid, tileset, &image_path, &mut outputs, &mut infos)?;
             }
             TilesetRef::External { first_gid, source } => {
                 let metadata_path = map_dir.join(source);
@@ -82,14 +73,7 @@ pub(super) fn emit(
                     .parent()
                     .unwrap_or(Path::new("."))
                     .join(&tileset.image.source);
-                emit_one(
-                    ctx,
-                    *first_gid,
-                    &tileset,
-                    &image_path,
-                    &mut outputs,
-                    &mut infos,
-                )?;
+                emit_one(ctx, *first_gid, &tileset, &image_path, &mut outputs, &mut infos)?;
             }
         }
     }

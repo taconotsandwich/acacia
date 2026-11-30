@@ -25,8 +25,7 @@ pub(super) fn load(paths: &AcaciaPaths, project_root: &Path) -> io::Result<BTree
             format!("viewport overlay state {}: {detail}", path.display()),
         )
     };
-    let mut table: toml::Table =
-        toml::from_str(&text).map_err(|error| invalid(error.to_string()))?;
+    let mut table: toml::Table = toml::from_str(&text).map_err(|error| invalid(error.to_string()))?;
     match table.remove("schema").map(|value| value.as_integer()) {
         Some(Some(VIEWPORT_OVERLAYS_SCHEMA_V1)) => {}
         None => return Err(invalid("version is missing".to_string())),
@@ -55,20 +54,13 @@ pub(super) fn load(paths: &AcaciaPaths, project_root: &Path) -> io::Result<BTree
 }
 
 /// Keep the user's choices for the project.
-pub(super) fn save(
-    paths: &AcaciaPaths,
-    project_root: &Path,
-    displayed: &BTreeMap<String, bool>,
-) -> io::Result<()> {
+pub(super) fn save(paths: &AcaciaPaths, project_root: &Path, displayed: &BTreeMap<String, bool>) -> io::Result<()> {
     let path = paths.viewport_overlays_file(project_root);
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
     let mut table = toml::Table::new();
-    table.insert(
-        "schema".to_string(),
-        toml::Value::Integer(VIEWPORT_OVERLAYS_SCHEMA_V1),
-    );
+    table.insert("schema".to_string(), toml::Value::Integer(VIEWPORT_OVERLAYS_SCHEMA_V1));
     table.insert(
         "displayed".to_string(),
         toml::Value::Table(

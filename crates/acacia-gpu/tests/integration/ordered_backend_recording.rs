@@ -43,16 +43,9 @@ fn linked_backend_preserves_concurrently_recorded_packet_order() {
         vec![first.join().unwrap(), second.join().unwrap()]
     });
 
-    let submission = gpu
-        .submit_ordered(command_buffers)
-        .expect("ordered packet submission");
-    let bytes = pollster::block_on(gpu.read_buffer(&buffer, 0..4, Some(submission)))
-        .expect("ordered packet readback");
-    assert_eq!(
-        bytes,
-        [2, 2, 2, 2],
-        "{backend_name} changed explicit packet order"
-    );
+    let submission = gpu.submit_ordered(command_buffers).expect("ordered packet submission");
+    let bytes = pollster::block_on(gpu.read_buffer(&buffer, 0..4, Some(submission))).expect("ordered packet readback");
+    assert_eq!(bytes, [2, 2, 2, 2], "{backend_name} changed explicit packet order");
 }
 
 #[test]
@@ -77,19 +70,9 @@ fn shared_device_keeps_parallel_submission_dependencies_monotonic() {
         .into_iter()
         .max()
         .expect("parallel submission set is nonempty");
-    let progress = gpu
-        .poll_wait()
-        .expect("wait for latest parallel submission");
-    assert!(
-        progress
-            .latest_submitted
-            .is_some_and(|latest| latest >= expected)
-    );
-    assert!(
-        progress
-            .latest_completed
-            .is_some_and(|latest| latest >= expected)
-    );
+    let progress = gpu.poll_wait().expect("wait for latest parallel submission");
+    assert!(progress.latest_submitted.is_some_and(|latest| latest >= expected));
+    assert!(progress.latest_completed.is_some_and(|latest| latest >= expected));
 }
 
 fn submit_marker(gpu: &GpuDevice, index: u32) -> acacia_rhi::SubmissionId {
@@ -104,6 +87,5 @@ fn submit_marker(gpu: &GpuDevice, index: u32) -> acacia_rhi::SubmissionId {
         })
         .expect("parallel submission target buffer");
     encoder.write_buffer(&buffer, 0, &index.to_le_bytes());
-    gpu.submit(encoder.finish())
-        .expect("parallel marker submission")
+    gpu.submit(encoder.finish()).expect("parallel marker submission")
 }

@@ -6,11 +6,7 @@ use crate::state::{AssetEntry, EditorPanelSnapshot};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse};
 
 pub(crate) fn asset_by_path(snapshot: &EditorPanelSnapshot, path: &str) -> Option<AssetEntry> {
-    snapshot
-        .assets
-        .iter()
-        .find(|asset| asset.path == path)
-        .cloned()
+    snapshot.assets.iter().find(|asset| asset.path == path).cloned()
 }
 
 pub(crate) fn asset_by_id(snapshot: &EditorPanelSnapshot, id: &str) -> Option<AssetEntry> {
@@ -46,10 +42,7 @@ pub(crate) fn asset_preview_dimensions(
 pub(crate) fn is_preview_image_path(path: &str) -> bool {
     let path = path.split('#').next().unwrap_or(path);
     matches!(
-        path.rsplit('.')
-            .next()
-            .map(str::to_ascii_lowercase)
-            .as_deref(),
+        path.rsplit('.').next().map(str::to_ascii_lowercase).as_deref(),
         Some("png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr")
     )
 }
@@ -73,10 +66,7 @@ pub(crate) fn read_editor_import_manifest(
         .unwrap_or_else(|| ImportManifest::new(target)))
 }
 
-pub(crate) fn asset_folder_path(
-    snapshot: &EditorPanelSnapshot,
-    folder: &str,
-) -> Result<PathBuf, EditorHostResponse> {
+pub(crate) fn asset_folder_path(snapshot: &EditorPanelSnapshot, folder: &str) -> Result<PathBuf, EditorHostResponse> {
     if folder.is_empty() {
         return Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
@@ -105,7 +95,5 @@ pub(crate) fn asset_folder_path_allow_root(
             format!("Invalid asset folder path '{folder}'."),
         ));
     }
-    Ok(PathBuf::from(&snapshot.project_path)
-        .join("assets")
-        .join(folder))
+    Ok(PathBuf::from(&snapshot.project_path).join("assets").join(folder))
 }

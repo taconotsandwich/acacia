@@ -78,21 +78,11 @@ impl NativeScriptMethods {
     }
 
     /// Register a script type's methods under its `<crate>::<Type>` name.
-    pub fn register(
-        &mut self,
-        full_name: &str,
-        script_type: ScriptTypeId,
-        mut methods: Vec<String>,
-    ) {
+    pub fn register(&mut self, full_name: &str, script_type: ScriptTypeId, mut methods: Vec<String>) {
         methods.sort_unstable();
         methods.dedup();
-        self.by_full_name.insert(
-            full_name.into(),
-            MethodTable {
-                script_type,
-                methods,
-            },
-        );
+        self.by_full_name
+            .insert(full_name.into(), MethodTable { script_type, methods });
         let simple = full_name.rsplit("::").next().unwrap_or(full_name);
         let shared = self
             .by_simple_name
@@ -106,10 +96,7 @@ impl NativeScriptMethods {
         let (matched, table) = match self.by_full_name.get(type_name) {
             Some(table) => (ScriptMethodMatch::FullName, Some(table)),
             None => match self.by_simple_name.get(type_name) {
-                Some(Some(full_name)) => (
-                    ScriptMethodMatch::SimpleName,
-                    self.by_full_name.get(full_name),
-                ),
+                Some(Some(full_name)) => (ScriptMethodMatch::SimpleName, self.by_full_name.get(full_name)),
                 Some(None) => (ScriptMethodMatch::SharedSimpleName, None),
                 None => (ScriptMethodMatch::None, None),
             },
@@ -117,12 +104,8 @@ impl NativeScriptMethods {
         NativeMethodLookup {
             matched,
             script_type: table.map(|table| table.script_type),
-            has_method: table.is_some_and(|table| {
-                table
-                    .methods
-                    .binary_search_by(|name| name.as_str().cmp(method))
-                    .is_ok()
-            }),
+            has_method: table
+                .is_some_and(|table| table.methods.binary_search_by(|name| name.as_str().cmp(method)).is_ok()),
         }
     }
 

@@ -57,11 +57,7 @@ pub struct InvalidVolumetricClouds {
 
 impl fmt::Display for InvalidVolumetricClouds {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "VolumetricClouds {} must be {}",
-            self.field, self.requirement
-        )
+        write!(f, "VolumetricClouds {} must be {}", self.field, self.requirement)
     }
 }
 
@@ -79,10 +75,7 @@ impl VolumetricClouds {
         }
         let top = self.bottom_altitude + self.thickness;
         if !top.is_finite() || top <= self.bottom_altitude {
-            return fail(
-                "thickness",
-                "large enough to form a finite layer above its bottom",
-            );
+            return fail("thickness", "large enough to form a finite layer above its bottom");
         }
         for (field, value) in [
             ("coverage", self.coverage),

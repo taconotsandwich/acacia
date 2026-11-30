@@ -41,10 +41,7 @@ fn every_layer_naming_a_renamed_script_by_its_former_name_applies_to_the_renamed
     added.scripts = scripts(&[(FORMER, 2), (CURRENT, 3)]);
     let mut instance = instance_of("source.acacia", 0xF0);
     instance.overrides = Some(override_delta(table(&[
-        (
-            "scripts",
-            acacia_binary::Value::Table(scripts(&[(FORMER, 9)])),
-        ),
+        ("scripts", acacia_binary::Value::Table(scripts(&[(FORMER, 9)]))),
         (
             "structural",
             acacia_binary::Value::Table(table(&[
@@ -106,11 +103,7 @@ fn removals_naming_a_renamed_script_twice_keep_one_current_name() {
             "removed_scripts",
             acacia_binary::Value::Table(table(&[(
                 SELF_KEY,
-                acacia_binary::Value::Array(vec![
-                    FORMER.into(),
-                    "Game.Other".into(),
-                    CURRENT.into(),
-                ]),
+                acacia_binary::Value::Array(vec![FORMER.into(), "Game.Other".into(), CURRENT.into()]),
             )])),
         )])),
     )])));

@@ -23,12 +23,6 @@ fn registered_probe_exposes_the_2d_tilemap() {
     );
     let bare = world.spawn();
 
-    assert_eq!(
-        managed_component_exists(&world, tilemap, TILEMAP_2D_KIND),
-        Some(true)
-    );
-    assert_eq!(
-        managed_component_exists(&world, bare, TILEMAP_2D_KIND),
-        Some(false)
-    );
+    assert_eq!(managed_component_exists(&world, tilemap, TILEMAP_2D_KIND), Some(true));
+    assert_eq!(managed_component_exists(&world, bare, TILEMAP_2D_KIND), Some(false));
 }

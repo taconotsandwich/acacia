@@ -68,13 +68,7 @@ fn parameter(flags: ParameterFlags) -> ParameterDefinition {
 fn command_launch_survives_source_release_and_retires_at_playback_end() {
     let mut h = Harness::new(1);
     h.clip("tone", 480);
-    asset(
-        &mut h,
-        "sound",
-        definition(Instrument::Single {
-            clip: "tone".into(),
-        }),
-    );
+    asset(&mut h, "sound", definition(Instrument::Single { clip: "tone".into() }));
     let source = begin(&mut h, launch("sound"));
     h.events.release(source).unwrap();
     h.mixer.set_bus_volume(BusId(0), 1.0, Fade::NONE).unwrap();
@@ -101,9 +95,7 @@ fn command_launch_survives_source_release_and_retires_at_playback_end() {
 #[test]
 fn command_target_selection_uses_asset_identity_and_updates_every_matching_instance() {
     let mut h = Harness::new(8);
-    let mut data = definition(Instrument::Programmer {
-        name: "pending".into(),
-    });
+    let mut data = definition(Instrument::Programmer { name: "pending".into() });
     data.parameters.push(parameter(ParameterFlags::empty()));
     let same_name = h.events.create(Arc::new(data.clone())).unwrap();
     let data = asset(&mut h, "target", data);
@@ -142,9 +134,7 @@ fn command_target_selection_uses_asset_identity_and_updates_every_matching_insta
 #[test]
 fn global_commands_validate_before_mutation_and_local_launch_overrides_are_applied() {
     let mut h = Harness::new(8);
-    let mut data = definition(Instrument::Programmer {
-        name: "pending".into(),
-    });
+    let mut data = definition(Instrument::Programmer { name: "pending".into() });
     data.parameters.push(parameter(ParameterFlags::GLOBAL));
     let global = h.events.create(Arc::new(data)).unwrap();
     begin(
@@ -168,9 +158,7 @@ fn global_commands_validate_before_mutation_and_local_launch_overrides_are_appli
     assert_eq!(h.events.state(bad), EventState::Stopped);
     assert!(h.events.instance(bad).unwrap().error().is_some());
     assert_eq!(h.events.parameter(global, "gain"), Some(0.75));
-    let mut data = definition(Instrument::Programmer {
-        name: "local".into(),
-    });
+    let mut data = definition(Instrument::Programmer { name: "local".into() });
     data.parameters.push(parameter(ParameterFlags::empty()));
     asset(&mut h, "local", data);
     let id = begin(
@@ -182,23 +170,14 @@ fn global_commands_validate_before_mutation_and_local_launch_overrides_are_appli
     );
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);
-    assert_eq!(
-        h.events.parameter(launched(&h, "local"), "gain"),
-        Some(0.25)
-    );
+    assert_eq!(h.events.parameter(launched(&h, "local"), "gain"), Some(0.25));
 }
 
 #[test]
 fn command_pause_cancellation_and_quantization_preserve_the_execution_boundary() {
     let mut h = Harness::new(8);
     h.clip("tone", 48);
-    asset(
-        &mut h,
-        "tone",
-        definition(Instrument::Single {
-            clip: "tone".into(),
-        }),
-    );
+    asset(&mut h, "tone", definition(Instrument::Single { clip: "tone".into() }));
     h.engine.advance_clock(100);
     let id = h.events.create(Arc::new(launch("tone"))).unwrap();
     h.events.start(id, Quantization::NextBeat).unwrap();
@@ -211,9 +190,7 @@ fn command_pause_cancellation_and_quantization_preserve_the_execution_boundary()
     assert!(output[..23_900 * 2].iter().all(|value| *value == 0.0));
     assert!(output[23_900 * 2..].iter().any(|value| *value > 0.0));
     h.tick();
-    let mut globals = definition(Instrument::Programmer {
-        name: "globals".into(),
-    });
+    let mut globals = definition(Instrument::Programmer { name: "globals".into() });
     globals.parameters.push(parameter(ParameterFlags::GLOBAL));
     h.events.create(Arc::new(globals)).unwrap();
     let action = command(EventCommand::SetGlobalParameter {
@@ -252,14 +229,7 @@ fn command_loading_failure_and_stop_before_load_leave_no_launched_event() {
     h.tick();
     h.tick();
     assert_eq!(h.events.state(missing), EventState::Stopped);
-    assert!(
-        h.events
-            .instance(missing)
-            .unwrap()
-            .error()
-            .unwrap()
-            .contains("missing")
-    );
+    assert!(h.events.instance(missing).unwrap().error().unwrap().contains("missing"));
 }
 
 #[test]
@@ -270,9 +240,7 @@ fn command_cycles_and_shared_nested_depth_limit_bound_each_update() {
             let mut data = if depth == 1 {
                 launch("event-0")
             } else if i + 1 == depth {
-                definition(Instrument::Programmer {
-                    name: "leaf".into(),
-                })
+                definition(Instrument::Programmer { name: "leaf".into() })
             } else if i % 2 == 0 {
                 launch(&format!("event-{}", i + 1))
             } else {
@@ -286,10 +254,7 @@ fn command_cycles_and_shared_nested_depth_limit_bound_each_update() {
             data.name = format!("event-{i}");
             asset(&mut h, &format!("event-{i}"), data);
         }
-        let root = h
-            .events
-            .create(h.definitions["event-0"].get().unwrap())
-            .unwrap();
+        let root = h.events.create(h.definitions["event-0"].get().unwrap()).unwrap();
         h.events.start(root, Quantization::Immediate).unwrap();
         h.tick();
         h.tick();
@@ -297,10 +262,12 @@ fn command_cycles_and_shared_nested_depth_limit_bound_each_update() {
             let leaf = launched(&h, "event-15");
             assert_eq!(h.events.state(leaf), EventState::Playing);
         } else {
-            assert!(!h.events.instances.values().any(|instance| matches!(
-                instance.definition().instrument,
-                Instrument::Programmer { .. }
-            )));
+            assert!(
+                !h.events
+                    .instances
+                    .values()
+                    .any(|instance| matches!(instance.definition().instrument, Instrument::Programmer { .. }))
+            );
             assert_eq!(h.audio.voice_pool.virtual_count(), 0);
         }
         h.events.stop_all(Fade::NONE).unwrap();
@@ -313,9 +280,7 @@ fn command_cycles_and_shared_nested_depth_limit_bound_each_update() {
 #[test]
 fn command_start_failure_keeps_existing_voices_and_rolls_back_new_globals() {
     let mut h = Harness::new(8);
-    let mut data = definition(Instrument::Programmer {
-        name: "pending".into(),
-    });
+    let mut data = definition(Instrument::Programmer { name: "pending".into() });
     data.max_instances = 1;
     data.stealing = StealingMode::None;
     let existing = h.events.create(Arc::new(data.clone())).unwrap();
@@ -326,14 +291,7 @@ fn command_start_failure_keeps_existing_voices_and_rolls_back_new_globals() {
     h.tick();
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);
-    assert!(
-        h.events
-            .instance(id)
-            .unwrap()
-            .error()
-            .unwrap()
-            .contains("limit")
-    );
+    assert!(h.events.instance(id).unwrap().error().unwrap().contains("limit"));
     assert_eq!(h.events.state(existing), EventState::Playing);
     assert_eq!(h.events.global_parameter("gain"), None);
     assert_eq!(h.events.instances.len(), 2);
@@ -401,21 +359,12 @@ fn command_capacity_failure_and_snapshot_stop_release_runtime_resources() {
     asset(
         &mut h,
         "target",
-        definition(Instrument::Programmer {
-            name: "pending".into(),
-        }),
+        definition(Instrument::Programmer { name: "pending".into() }),
     );
     let source = begin(&mut h, launch("target"));
     h.tick();
     h.tick();
-    assert!(
-        h.events
-            .instance(source)
-            .unwrap()
-            .error()
-            .unwrap()
-            .contains("capacity")
-    );
+    assert!(h.events.instance(source).unwrap().error().unwrap().contains("capacity"));
     assert_eq!(h.events.instances.len(), 1);
     h.events.release(source).unwrap();
     h.events = AudioEvents::new(&h.audio, 512, 0x6163_6163_6961).unwrap();

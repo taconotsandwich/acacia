@@ -5,9 +5,7 @@ use acacia_scripting_core::error_buffer::report;
 use super::{instance, mutate, read};
 
 use acacia_audio_core::AudioEventId;
-use acacia_audio_voice::{
-    voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality,
-};
+use acacia_audio_voice::{voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -65,9 +63,6 @@ pub extern "C" fn acacia_audio_event_set_tempo(id: u32, tempo: f32) -> StatusCod
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_set_transpose_semitones(
-    id: u32,
-    semitones: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_event_set_transpose_semitones(id: u32, semitones: f32) -> StatusCode {
     mutate(|events| events.set_transpose_semitones(AudioEventId(id), semitones))
 }

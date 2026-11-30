@@ -26,20 +26,12 @@ fn stored() -> StoredAnimationClip {
 fn loader_preserves_order_durations_and_playback() {
     let stored = stored();
     let mut ctx = LoadContext::new(AssetId::new());
-    let loaded = AnimationClipLoader
-        .load(&encode(&stored), &mut ctx)
-        .expect("load clip");
+    let loaded = AnimationClipLoader.load(&encode(&stored), &mut ctx).expect("load clip");
 
     assert_eq!(loaded.frames().len(), 2);
-    assert_eq!(
-        loaded.frames()[0].tile_data().id(),
-        stored.frames[0].tile_data
-    );
+    assert_eq!(loaded.frames()[0].tile_data().id(), stored.frames[0].tile_data);
     assert_eq!(loaded.frame_offsets(), &[0.0, 0.1, 0.35]);
-    assert_eq!(
-        loaded.frames()[1].tile_data().id(),
-        stored.frames[1].tile_data
-    );
+    assert_eq!(loaded.frames()[1].tile_data().id(), stored.frames[1].tile_data);
     assert_eq!(loaded.repeat_count(), 3);
     assert_eq!(loaded.direction(), PlaybackDirection::PingPongReverse);
     assert!((loaded.playback_duration().expect("finite") - 0.7).abs() < 1e-6);
@@ -84,9 +76,9 @@ fn stored_shape_rejects_missing_and_unknown_fields() {
     assert!(acacia_binary::from_value::<StoredAnimationClip>(value).is_err());
 
     let mut value = acacia_binary::to_value(stored()).unwrap();
-    value.as_table_mut().unwrap().insert(
-        "schema".into(),
-        acacia_binary::Value::String("other".into()),
-    );
+    value
+        .as_table_mut()
+        .unwrap()
+        .insert("schema".into(), acacia_binary::Value::String("other".into()));
     assert!(acacia_binary::from_value::<StoredAnimationClip>(value).is_err());
 }

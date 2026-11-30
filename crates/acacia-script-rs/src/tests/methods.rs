@@ -2,9 +2,7 @@
 use crate::test_prelude::*;
 
 use super::*;
-use crate::__private::{
-    AuthoredFieldError, AuthoredScriptFields, DeserializeFields, MethodSlot, Probe,
-};
+use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields, MethodSlot, Probe};
 use crate::registry::records::ScriptRecord;
 use crate::test_support::{cid_of, record, registry_of, script, stage, world_with_columns};
 use crate::{NativeScriptRegistry, ScriptTypeId, attach_pending_native_scripts};
@@ -20,10 +18,7 @@ struct Lever {
 }
 
 impl DeserializeFields for Lever {
-    fn acacia_deserialize_fields(
-        &mut self,
-        _: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, _: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         Ok(())
     }
 }
@@ -50,8 +45,7 @@ impl ScriptMethods for Lever {
 
 fn lever_record() -> ScriptRecord {
     let mut record = record!(Lever, NAME);
-    (record.methods, record.invoke_method) =
-        Probe::<Lever>(core::marker::PhantomData).method_slot();
+    (record.methods, record.invoke_method) = Probe::<Lever>(core::marker::PhantomData).method_slot();
     record
 }
 
@@ -61,17 +55,12 @@ fn fixture() -> (World, NativeScriptRegistry, Entity) {
     let prototype = world.spawn();
     let entity = world.spawn();
     stage(&mut world, entity, &[(NAME, b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        1
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 1);
     let access = acacia_ecs::WorldAccess::from_shared(&world);
     let mut row = access
         .component_row_mut_by_id_unasserted(entity, cid_of(&registry, NAME))
         .unwrap();
-    let lever = row
-        .any_mut()
-        .and_then(|value| value.downcast_mut::<Lever>());
+    let lever = row.any_mut().and_then(|value| value.downcast_mut::<Lever>());
     lever.unwrap().prototype = Some(prototype);
     drop(row);
     (world, registry, entity)
@@ -83,23 +72,14 @@ fn invoke(
     entity: Entity,
     method: &str,
 ) -> Result<(), NativeMethodFailure> {
-    invoke_native_method(
-        world,
-        registry,
-        entity,
-        ScriptTypeId::from_name(NAME),
-        method,
-    )
+    invoke_native_method(world, registry, entity, ScriptTypeId::from_name(NAME), method)
 }
 
 #[test]
 fn method_dispatch_runs_on_the_live_instance_and_reports_each_failure() {
     let (mut world, registry, entity) = fixture();
     invoke(&mut world, &registry, entity, "pull").unwrap();
-    assert_eq!(
-        script::<Lever>(&world, entity, cid_of(&registry, NAME)).pulls,
-        1
-    );
+    assert_eq!(script::<Lever>(&world, entity, cid_of(&registry, NAME)).pulls, 1);
     assert_eq!(
         invoke(&mut world, &registry, entity, "push"),
         Err(NativeMethodFailure::UnknownMethod)
@@ -131,10 +111,7 @@ fn method_fault_discards_its_commands_and_the_next_call_runs() {
     assert!(world.is_alive(entity));
     assert!(!acacia_scripting_core::script_commands::is_deferred());
     invoke(&mut world, &registry, entity, "pull").unwrap();
-    assert_eq!(
-        script::<Lever>(&world, entity, cid_of(&registry, NAME)).pulls,
-        1
-    );
+    assert_eq!(script::<Lever>(&world, entity, cid_of(&registry, NAME)).pulls, 1);
 }
 
 #[test]
@@ -169,22 +146,13 @@ fn nested_method_commands_wait_for_the_outer_scope_flush() {
 
 #[test]
 fn registry_rejects_malformed_method_tables() {
-    let tables: [&'static [&'static str]; 4] =
-        [&["pull", "break"], &["pull", "pull"], &["pull-lever"], &[]];
+    let tables: [&'static [&'static str]; 4] = [&["pull", "break"], &["pull", "pull"], &["pull-lever"], &[]];
     for methods in tables {
         let mut record = lever_record();
         record.methods = methods;
-        assert!(
-            NativeScriptRegistry::new()
-                .register_records(&[record], None)
-                .is_err()
-        );
+        assert!(NativeScriptRegistry::new().register_records(&[record], None).is_err());
     }
     let mut record = lever_record();
     record.invoke_method = None;
-    assert!(
-        NativeScriptRegistry::new()
-            .register_records(&[record], None)
-            .is_err()
-    );
+    assert!(NativeScriptRegistry::new().register_records(&[record], None).is_err());
 }

@@ -32,11 +32,7 @@ pub(super) fn scope_editor_ui_importers(
                     .with_editor_only_extensions(extensions)
                     .expect("restricting a built-in importer's declared extensions is valid")
             } else if entry.metadata().id == "copy"
-                && entry
-                    .metadata()
-                    .extensions
-                    .iter()
-                    .any(|extension| extension == "css")
+                && entry.metadata().extensions.iter().any(|extension| extension == "css")
             {
                 entry
                     .with_editor_only_extensions(vec!["css".to_string()])

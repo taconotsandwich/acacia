@@ -19,18 +19,8 @@ fn map_handle(app: &App) -> TextureHandle {
 
 fn set_casts(world: &mut World, entity: Entity, shape: Shape, enabled: bool) {
     match shape {
-        Shape::Rect(_) => {
-            world
-                .get_component_mut::<RectLight>(entity)
-                .unwrap()
-                .casts_shadows = enabled
-        }
-        Shape::Disc(_) => {
-            world
-                .get_component_mut::<DiscLight>(entity)
-                .unwrap()
-                .casts_shadows = enabled
-        }
+        Shape::Rect(_) => world.get_component_mut::<RectLight>(entity).unwrap().casts_shadows = enabled,
+        Shape::Disc(_) => world.get_component_mut::<DiscLight>(entity).unwrap().casts_shadows = enabled,
     }
 }
 
@@ -50,9 +40,7 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
             let config = app.world.resource_mut::<ShadowConfig>();
             config.filter = ShadowFilter::Hard;
             config.depth_bias = 0.0001;
-            app.world
-                .resource_mut::<ShadowDepthPipelineRes>()
-                .spot_pipeline = None;
+            app.world.resource_mut::<ShadowDepthPipelineRes>().spot_pipeline = None;
             let light = area_light(
                 &mut app,
                 Scene {
@@ -103,11 +91,7 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
             assert_eq!(map_handle(&app), handle);
             let mut frame = RenderGraph::frame_scoped(SIZE, SIZE);
             ShadowFeature.build_frame(&mut frame, &app.world);
-            assert_eq!(
-                frame.pass_count(),
-                1,
-                "one area map is drawn for the frame's views"
-            );
+            assert_eq!(frame.pass_count(), 1, "one area map is drawn for the frame's views");
             assert_eq!(frame.imported_texture("shadow_spot_array"), Some(handle));
 
             set_casts(&mut app.world, light, shape, false);
@@ -116,21 +100,12 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
                 near(disabled, lit),
                 "disabled casting must restore light: {disabled:?}, {lit:?}"
             );
-            assert!(
-                app.world
-                    .resource::<ShadowState>()
-                    .slots_of(light, 0)
-                    .is_none()
-            );
+            assert!(app.world.resource::<ShadowState>().slots_of(light, 0).is_none());
             assert_eq!(map_handle(&app), handle);
             set_casts(&mut app.world, light, shape, true);
             let restored = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
             assert!(near(restored, shadowed));
-            let slots = app
-                .world
-                .resource::<ShadowState>()
-                .slots_of(light, 0)
-                .unwrap();
+            let slots = app.world.resource::<ShadowState>().slots_of(light, 0).unwrap();
             assert_eq!((slots.start, slots.count), (0, 1));
             assert_eq!(map_handle(&app), handle);
 
@@ -145,16 +120,8 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
             let resized = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
             assert!(near(resized, lit));
             let resized_handle = map_handle(&app);
-            assert_ne!(
-                resized_handle, handle,
-                "resolution change replaces the owned texture"
-            );
-            assert!(
-                app.world
-                    .resource::<TextureStore>()
-                    .texture(handle)
-                    .is_err()
-            );
+            assert_ne!(resized_handle, handle, "resolution change replaces the owned texture");
+            assert!(app.world.resource::<TextureStore>().texture(handle).is_err());
             assert!(app.world.despawn(light));
             let removed = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
             assert!(lit[1] >= removed[1].saturating_add(64));
@@ -238,12 +205,8 @@ fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow
     };
     let (mut app, target, camera, _) = world_space_app(&gpu, 1, white(), NO_EXTRA);
     face_view(&mut app, camera, 12.0);
-    app.world
-        .resource_mut::<ShadowDepthPipelineRes>()
-        .point_cube_pipeline = None;
-    app.world
-        .resource_mut::<ShadowDepthPipelineRes>()
-        .spot_pipeline = None;
+    app.world.resource_mut::<ShadowDepthPipelineRes>().point_cube_pipeline = None;
+    app.world.resource_mut::<ShadowDepthPipelineRes>().spot_pipeline = None;
     let mut entities = Vec::new();
     let point = spawn_light(
         &mut app,
@@ -298,10 +261,7 @@ fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow
     check_slots(&app, &gpu, &entities);
     let last = *discs.last().unwrap();
     assert!(
-        app.world
-            .resource::<ShadowState>()
-            .slots_of(last, 17)
-            .is_none(),
+        app.world.resource::<ShadowState>().slots_of(last, 17).is_none(),
         "projected overflow remains unshadowed"
     );
     let handle = map_handle(&app);
@@ -312,17 +272,9 @@ fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow
     render(&mut app, &target, &gpu);
     check_slots(&app, &gpu, &entities);
     assert!(
-        app.world
-            .resource::<ShadowState>()
-            .slots_of(last, 17)
-            .is_some(),
+        app.world.resource::<ShadowState>().slots_of(last, 17).is_some(),
         "freed projected layer is reused"
     );
-    assert!(
-        app.world
-            .resource::<ShadowState>()
-            .slots_of(spots[0], 1)
-            .is_none()
-    );
+    assert!(app.world.resource::<ShadowState>().slots_of(spots[0], 1).is_none());
     assert_eq!(map_handle(&app), handle);
 }

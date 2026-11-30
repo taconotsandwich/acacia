@@ -9,8 +9,7 @@ use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 use acacia_scripting_ffi::systems::{
-    ScriptDispatchIndex, script_active_transitions, script_fixed_update, script_late_update,
-    script_update,
+    ScriptDispatchIndex, script_active_transitions, script_fixed_update, script_late_update, script_update,
 };
 use criterion::{Criterion, criterion_main};
 use {
@@ -73,12 +72,7 @@ fn dispatch_world(script_count: usize, sample_seed: u64) -> World {
         slot.started = 1;
         world
             .resource_mut::<ManagedScriptStore>()
-            .insert(
-                entity,
-                script_type_id,
-                ManagedScriptEntry::new(slot, Vec::new()),
-                0,
-            )
+            .insert(entity, script_type_id, ManagedScriptEntry::new(slot, Vec::new()), 0)
             .expect("benchmark script slot");
         acacia_scripting_core::managed_component::attach(&mut world, entity, script_type_id, true);
     }
@@ -147,29 +141,14 @@ fn mixed_dispatch_world(entity_count: usize, sample_seed: u64) -> World {
         let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
         let combination = COMBINATIONS[entity_index % COMBINATIONS.len()];
         for &type_index in combination {
-            let script_type_id =
-                ScriptTypeId(100 + u64::try_from(type_index).expect("benchmark type index"));
-            let mut slot = ScriptSlot::new(
-                GCHandle(next_handle),
-                entity_bits,
-                mixed_callback_mask(type_index),
-            );
+            let script_type_id = ScriptTypeId(100 + u64::try_from(type_index).expect("benchmark type index"));
+            let mut slot = ScriptSlot::new(GCHandle(next_handle), entity_bits, mixed_callback_mask(type_index));
             slot.started = 1;
             world
                 .resource_mut::<ManagedScriptStore>()
-                .insert(
-                    entity,
-                    script_type_id,
-                    ManagedScriptEntry::new(slot, Vec::new()),
-                    0,
-                )
+                .insert(entity, script_type_id, ManagedScriptEntry::new(slot, Vec::new()), 0)
                 .expect("mixed benchmark script slot");
-            acacia_scripting_core::managed_component::attach(
-                &mut world,
-                entity,
-                script_type_id,
-                true,
-            );
+            acacia_scripting_core::managed_component::attach(&mut world, entity, script_type_id, true);
             next_handle += 1;
             expected_slots += 1;
         }
@@ -182,17 +161,11 @@ fn mixed_dispatch_world(entity_count: usize, sample_seed: u64) -> World {
     script_update(&mut world, 1.0 / 60.0);
     script_fixed_update(&mut world, 1.0 / 60.0);
     script_late_update(&mut world, 1.0 / 60.0);
-    assert_eq!(
-        world.resource::<ScriptDispatchIndex>().len(),
-        expected_slots
-    );
+    assert_eq!(world.resource::<ScriptDispatchIndex>().len(), expected_slots);
     world
 }
 
-fn bench_native_dispatch_index(
-    c: &mut Criterion<acacia_benchmark_support::Instructions>,
-    sample_seed: u64,
-) {
+fn bench_native_dispatch_index(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_seed: u64) {
     let mut group = c.benchmark_group("script_dispatch_index_native_stub");
     criterion_parameterized_cases!(
         group,
@@ -209,10 +182,7 @@ fn bench_native_dispatch_index(
     group.finish();
 }
 
-fn bench_mixed_native_dispatch(
-    c: &mut Criterion<acacia_benchmark_support::Instructions>,
-    sample_seed: u64,
-) {
+fn bench_mixed_native_dispatch(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_seed: u64) {
     let mut group = c.benchmark_group("script_dispatch_mixed_product");
     criterion_parameterized_cases!(
         group,

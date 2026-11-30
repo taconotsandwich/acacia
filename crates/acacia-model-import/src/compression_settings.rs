@@ -3,8 +3,7 @@ use std::collections::BTreeMap;
 use acacia_animation3d::clip::streaming::ClipStreamingSettings;
 use acacia_animation3d::{ClipCompressionSettings, TransformErrorBounds};
 use acacia_asset::{
-    AssetRegistryError, ImporterSettingField, ImporterSettingType as Kind,
-    ImporterSettingValue as Value,
+    AssetRegistryError, ImporterSettingField, ImporterSettingType as Kind, ImporterSettingValue as Value,
 };
 
 pub(crate) fn schema() -> ImporterSettingField {
@@ -24,14 +23,8 @@ pub(crate) fn schema() -> ImporterSettingField {
             optional(
                 Kind::Object {
                     fields: BTreeMap::from([
-                        (
-                            "translation".into(),
-                            limit(settings.root_motion.translation),
-                        ),
-                        (
-                            "rotation_radians".into(),
-                            limit(settings.root_motion.rotation_radians),
-                        ),
+                        ("translation".into(), limit(settings.root_motion.translation)),
+                        ("rotation_radians".into(), limit(settings.root_motion.rotation_radians)),
                     ]),
                 },
                 encode(settings.root_motion),
@@ -56,18 +49,14 @@ pub(crate) fn schema() -> ImporterSettingField {
             ),
         ),
     ]);
-    ImporterSettingField::new(
-        optional(Kind::Object { fields }, defaults.clone()),
-        defaults,
-    )
-    .expect("compression settings schema is valid")
+    ImporterSettingField::new(optional(Kind::Object { fields }, defaults.clone()), defaults)
+        .expect("compression settings schema is valid")
 }
 
 pub(crate) fn decode(value: Option<&Value>) -> Result<ClipCompressionSettings, AssetRegistryError> {
     let settings: ClipCompressionSettings = match value {
-        Some(value) => acacia_binary::value::from_value(value.clone()).map_err(|error| {
-            AssetRegistryError::Import(format!("$.animation_compression: {error}"))
-        })?,
+        Some(value) => acacia_binary::value::from_value(value.clone())
+            .map_err(|error| AssetRegistryError::Import(format!("$.animation_compression: {error}")))?,
         None => ClipCompressionSettings::default(),
     };
     settings
@@ -106,13 +95,10 @@ pub(crate) fn streaming_schema() -> ImporterSettingField {
     .expect("streaming defaults form a valid schema")
 }
 
-pub(crate) fn decode_streaming(
-    value: Option<&Value>,
-) -> Result<ClipStreamingSettings, AssetRegistryError> {
+pub(crate) fn decode_streaming(value: Option<&Value>) -> Result<ClipStreamingSettings, AssetRegistryError> {
     let settings: ClipStreamingSettings = match value {
-        Some(value) => acacia_binary::value::from_value(value.clone()).map_err(|error| {
-            AssetRegistryError::Import(format!("$.animation_streaming: {error}"))
-        })?,
+        Some(value) => acacia_binary::value::from_value(value.clone())
+            .map_err(|error| AssetRegistryError::Import(format!("$.animation_streaming: {error}")))?,
         None => Default::default(),
     };
     settings

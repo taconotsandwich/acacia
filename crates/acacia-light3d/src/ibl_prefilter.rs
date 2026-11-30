@@ -3,8 +3,8 @@
 use acacia_ecs::Resource;
 use acacia_gpu::api::{Sampler, Texture, TextureDescriptor, TextureView, TextureViewDescriptor};
 use acacia_gpu::{
-    AddressMode, GpuDevice, GpuError, GpuFilterMode, MipmapFilterMode, SamplerDescriptor,
-    TextureDimension, TextureFormat, TextureUsages, TextureViewDimension,
+    AddressMode, GpuDevice, GpuError, GpuFilterMode, MipmapFilterMode, SamplerDescriptor, TextureDimension,
+    TextureFormat, TextureUsages, TextureViewDimension,
 };
 
 pub const PREFILTER_BASE_SIZE: u32 = 128;
@@ -35,9 +35,7 @@ impl IblPrefilteredEnv {
             sample_count: 1,
             dimension: TextureDimension::D2,
             format: TextureFormat::Rgba16Float,
-            usage: TextureUsages::STORAGE_BINDING
-                | TextureUsages::TEXTURE_BINDING
-                | TextureUsages::COPY_SRC,
+            usage: TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
             view_formats: &[],
         })?;
         let view = texture.create_view(&TextureViewDescriptor {
@@ -57,11 +55,7 @@ impl IblPrefilteredEnv {
             mipmap_filter: MipmapFilterMode::Linear,
             ..Default::default()
         })?;
-        Ok(Self {
-            texture,
-            view,
-            sampler,
-        })
+        Ok(Self { texture, view, sampler })
     }
 }
 

@@ -6,9 +6,9 @@ use acacia_editor_protocol::routes::PlayAction;
 /// Services over a world the test backend can play, with that backend in
 /// place of the play child the services start with.
 pub(super) fn playable_services() -> Result<crate::editor_services::EditorServices, String> {
-    let services = crate::editor_services::fixture::services_for_session(
-        acacia_editor::test_play_backend::session(Backend::default()),
-    );
+    let services = crate::editor_services::fixture::services_for_session(acacia_editor::test_play_backend::session(
+        Backend::default(),
+    ));
     services
         .session()
         .borrow_mut()
@@ -16,10 +16,7 @@ pub(super) fn playable_services() -> Result<crate::editor_services::EditorServic
     std::rc::Rc::try_unwrap(services).map_err(|_| "unexpected fixture service owner".into())
 }
 
-pub(super) fn install(
-    services: &crate::editor_services::EditorServices,
-    assembly: &Path,
-) -> Result<(), String> {
+pub(super) fn install(services: &crate::editor_services::EditorServices, assembly: &Path) -> Result<(), String> {
     let document = CoreClrDeclarationProducer
         .startup_declarations(Some(assembly), None, &[], &|_| Ok(()))
         .map_err(|error| error.to_string())?;
@@ -35,9 +32,7 @@ pub(super) fn literal(path: &Path) -> String {
 
 #[test]
 fn extension_command_runs_during_play() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet = managed_editor_dir();
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("play.txt");
@@ -98,9 +93,7 @@ public static class EventsFixture {{
 
 #[test]
 fn play_mode_hooks_and_editor_events_run_in_order_on_the_session_thread() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet = managed_editor_dir();
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("events.txt");
@@ -124,10 +117,7 @@ fn play_mode_hooks_and_editor_events_run_in_order_on_the_session_thread() {
         })
         .unwrap()
         .unwrap();
-    assert_eq!(
-        read(),
-        "exiting edit mode Edit\nfirst Playing\nsecond Playing\n"
-    );
+    assert_eq!(read(), "exiting edit mode Edit\nfirst Playing\nsecond Playing\n");
 
     handle
         .with_services(|services| {
@@ -155,10 +145,7 @@ fn play_mode_hooks_and_editor_events_run_in_order_on_the_session_thread() {
         })
         .unwrap();
     let events = read();
-    let after_play = events
-        .split_once("second Edit\n")
-        .map(|(_, rest)| rest)
-        .unwrap();
+    let after_play = events.split_once("second Edit\n").map(|(_, rest)| rest).unwrap();
     assert_eq!(after_play, format!("selection 0 -> {node}\nundo\n"));
 
     thread.stop().unwrap();
@@ -195,9 +182,7 @@ public sealed class Stamp : AssetPostprocessor {{
 
 #[test]
 fn asset_postprocessors_run_before_assets_changed_on_the_session_thread() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet = managed_editor_dir();
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("assets.txt");
@@ -215,19 +200,9 @@ fn asset_postprocessors_run_before_assets_changed_on_the_session_thread() {
         .with_services(move |services| {
             services.postprocess_assets(crate::import_watcher::ImportedAssetChanges {
                 events: vec![
-                    crate::import_watcher::AssetChangeEvent::imported(
-                        imported,
-                        "assets/imported.test",
-                    ),
-                    crate::import_watcher::AssetChangeEvent::deleted(
-                        removed,
-                        "assets/deleted.test",
-                    ),
-                    crate::import_watcher::AssetChangeEvent::moved(
-                        moved,
-                        "assets/new.test",
-                        "assets/old.test",
-                    ),
+                    crate::import_watcher::AssetChangeEvent::imported(imported, "assets/imported.test"),
+                    crate::import_watcher::AssetChangeEvent::deleted(removed, "assets/deleted.test"),
+                    crate::import_watcher::AssetChangeEvent::moved(moved, "assets/new.test", "assets/old.test"),
                 ],
             });
             services

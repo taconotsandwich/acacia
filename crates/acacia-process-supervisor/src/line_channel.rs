@@ -57,12 +57,8 @@ impl LineChannel {
         // The command keeps the child's ends until they are replaced, and this
         // side must hold none of them, or it never reads the child's close.
         command.stdin(Stdio::null()).stdout(Stdio::null());
-        let (mut process, containment) = spawned.map_err(|error| {
-            format!(
-                "process {:?} could not be started: {error}",
-                command.get_program()
-            )
-        })?;
+        let (mut process, containment) =
+            spawned.map_err(|error| format!("process {:?} could not be started: {error}", command.get_program()))?;
         let ends = ours
             .try_clone()
             .and_then(|answers| ours.try_clone().map(|requests| (answers, requests)));
@@ -88,17 +84,11 @@ impl LineChannel {
     #[cfg(not(unix))]
     pub fn spawn(command: &mut Command, timeout: Duration) -> Result<Self, String> {
         command.stdin(Stdio::piped()).stdout(Stdio::piped());
-        let (mut process, containment) = ProcessContainment::spawn(command).map_err(|error| {
-            format!(
-                "process {:?} could not be started: {error}",
-                command.get_program()
-            )
-        })?;
+        let (mut process, containment) = ProcessContainment::spawn(command)
+            .map_err(|error| format!("process {:?} could not be started: {error}", command.get_program()))?;
         let (Some(answers), Some(requests)) = (process.stdout.take(), process.stdin.take()) else {
             let cleanup = abort_spawn(&mut process, &containment);
-            return Err(format!(
-                "process started without both pipes; cleanup: {cleanup:?}"
-            ));
+            return Err(format!("process started without both pipes; cleanup: {cleanup:?}"));
         };
         Ok(Self::new(
             Box::new(answers),
@@ -118,8 +108,7 @@ impl LineChannel {
     }
 
     pub fn over_socket(socket: TcpStream, timeout: Duration) -> Result<Self, String> {
-        let socket = InterruptibleTcp::new(socket)
-            .map_err(|error| format!("configure process socket: {error}"))?;
+        let socket = InterruptibleTcp::new(socket).map_err(|error| format!("configure process socket: {error}"))?;
         let answers = socket
             .try_clone()
             .map_err(|error| format!("clone response socket: {error}"))?;
@@ -193,12 +182,9 @@ impl LineChannel {
         if let Some(failure) = &self.failure {
             return Err(failure.clone());
         }
-        self.transport.send(frame, false).map_err(|error| {
-            self.retire(
-                format!("sending a one-way message to the child failed: {error}"),
-                true,
-            )
-        })
+        self.transport
+            .send(frame, false)
+            .map_err(|error| self.retire(format!("sending a one-way message to the child failed: {error}"), true))
     }
 
     pub fn exchange(&mut self, frame: String) -> Result<(String, bool), String> {
@@ -215,10 +201,7 @@ impl LineChannel {
             return Err(self.retire(reason, false));
         }
         if let Err(error) = self.transport.send(frame, true) {
-            return Err(self.retire(
-                format!("sending a process request to the child failed: {error}"),
-                true,
-            ));
+            return Err(self.retire(format!("sending a process request to the child failed: {error}"), true));
         }
         loop {
             if let Some(reason) = self.interrupted(deadline) {
@@ -253,8 +236,7 @@ impl LineChannel {
                     if let Some(child) = &mut self.child {
                         match child.try_wait() {
                             Ok(Some(_)) => {
-                                let failure = self
-                                    .retire("the process exited before answering".to_owned(), true);
+                                let failure = self.retire("the process exited before answering".to_owned(), true);
                                 // Cleanup ends the reader, which first passes on
                                 // what the child wrote just before it exited.
                                 if let Ok(Ok(frame)) = self.transport.receive(Duration::ZERO)
@@ -266,19 +248,15 @@ impl LineChannel {
                             }
                             Ok(None) => {}
                             Err(error) => {
-                                return Err(self.retire(
-                                    format!("querying the process's status failed: {error}"),
-                                    false,
-                                ));
+                                return Err(
+                                    self.retire(format!("querying the process's status failed: {error}"), false)
+                                );
                             }
                         }
                     }
                 }
                 Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                    return Err(self.retire(
-                        "the process transport stopped without answering".to_owned(),
-                        true,
-                    ));
+                    return Err(self.retire("the process transport stopped without answering".to_owned(), true));
                 }
             }
         }
@@ -296,10 +274,7 @@ impl LineChannel {
             return Some(if self.deadline.is_some_and(|limit| limit <= deadline) {
                 "the process exceeded its deadline".to_owned()
             } else {
-                format!(
-                    "the process did not answer within {} ms",
-                    self.timeout.as_millis()
-                )
+                format!("the process did not answer within {} ms", self.timeout.as_millis())
             });
         }
         None
@@ -368,9 +343,7 @@ impl LineChannel {
                     Ok(true) => break,
                     Ok(false) if Instant::now() < cleanup_deadline => std::thread::sleep(EXIT_POLL),
                     Ok(false) => {
-                        errors.push(
-                            "process containment remained populated after termination".to_owned(),
-                        );
+                        errors.push("process containment remained populated after termination".to_owned());
                         break;
                     }
                     Err(error) => {

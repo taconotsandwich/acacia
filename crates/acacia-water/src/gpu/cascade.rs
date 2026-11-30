@@ -66,11 +66,7 @@ impl GpuCascade {
             })
         };
         let bytes = u64::from(resolution) * u64::from(resolution) * 16;
-        let parameters = buffer(
-            "water parameters",
-            16,
-            BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-        )?;
+        let parameters = buffer("water parameters", 16, BufferUsages::UNIFORM | BufferUsages::COPY_DST)?;
         let amplitudes = buffer(
             "water seeded modes",
             bytes,
@@ -100,9 +96,7 @@ impl GpuCascade {
                 sample_count: 1,
                 dimension: TextureDimension::D2,
                 format: TextureFormat::Rgba32Float,
-                usage: TextureUsages::COPY_DST
-                    | TextureUsages::COPY_SRC
-                    | TextureUsages::TEXTURE_BINDING,
+                usage: TextureUsages::COPY_DST | TextureUsages::COPY_SRC | TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
             })
         };
@@ -125,12 +119,7 @@ impl GpuCascade {
         })
     }
 
-    pub(crate) fn encode(
-        &mut self,
-        encoder: &mut CommandEncoder,
-        pipelines: &WavePipelines,
-        time: f64,
-    ) {
+    pub(crate) fn encode(&mut self, encoder: &mut CommandEncoder, pipelines: &WavePipelines, time: f64) {
         let first = self.initial.is_some();
         if !first {
             self.retain_previous(encoder);

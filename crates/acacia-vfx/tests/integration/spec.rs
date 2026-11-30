@@ -1,6 +1,6 @@
 use acacia_vfx::{
-    CAPABILITIES, CollisionMode, ParticleBackend, ParticleDimension, ParticleEffect,
-    ValidationTarget, validate_effect_for,
+    CAPABILITIES, CollisionMode, ParticleBackend, ParticleDimension, ParticleEffect, ValidationTarget,
+    validate_effect_for,
 };
 
 #[test]
@@ -15,12 +15,7 @@ fn the_capability_table_matches_the_validator() {
     collision_events.events.collision = true;
     let mut covered = std::collections::BTreeSet::new();
 
-    for effect in [
-        world_collision,
-        depth_collision,
-        death_events,
-        collision_events,
-    ] {
+    for effect in [world_collision, depth_collision, death_events, collision_events] {
         let capabilities: Vec<_> = CAPABILITIES
             .iter()
             .filter(|capability| capability.is_used_by(&effect))

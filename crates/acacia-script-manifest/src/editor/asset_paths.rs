@@ -58,11 +58,7 @@ fn project_asset_path_error(path: &str) -> Option<&'static str> {
 }
 
 fn text_error(path: &str) -> Option<&'static str> {
-    if path
-        .chars()
-        .any(|c| (c.is_whitespace() && c != ' ') || c.is_control())
-        || path.trim() != path
-    {
+    if path.chars().any(|c| (c.is_whitespace() && c != ' ') || c.is_control()) || path.trim() != path {
         return Some("it has padding or control characters");
     }
     if path.contains('\\') {

@@ -14,11 +14,7 @@ pub struct EditorImage {
     pub library: PathBuf,
     pub declarations: PathBuf,
     project: PathBuf,
-    plugins: Vec<(
-        String,
-        PathBuf,
-        crate::native_plugin_features::NativePluginFeatures,
-    )>,
+    plugins: Vec<(String, PathBuf, crate::native_plugin_features::NativePluginFeatures)>,
     games: Vec<PathBuf>,
 }
 
@@ -33,27 +29,25 @@ impl EditorImage {
         if manifest.editor_plugins.is_empty() || !pointer.exists() {
             return Ok(None);
         }
-        let image: Self =
-            serde_json::from_slice(&std::fs::read(pointer).map_err(|error| error.to_string())?)
-                .map_err(|error| error.to_string())?;
+        let image: Self = serde_json::from_slice(&std::fs::read(pointer).map_err(|error| error.to_string())?)
+            .map_err(|error| error.to_string())?;
         if image.project != project.canonicalize().map_err(|error| error.to_string())?
             || image.plugins != plugin_identities(project, &manifest)?
             || image.games != game_identities(project, &manifest)?
         {
-            return Err("The Rust editor image belongs to a different editor plugin graph; rebuild the project's plugins".into());
+            return Err(
+                "The Rust editor image belongs to a different editor plugin graph; rebuild the project's plugins"
+                    .into(),
+            );
         }
-        let root = image_root(project)
-            .canonicalize()
-            .map_err(|error| error.to_string())?;
+        let root = image_root(project).canonicalize().map_err(|error| error.to_string())?;
         for path in [&image.library, &image.declarations] {
             if !path
                 .canonicalize()
                 .map_err(|error| error.to_string())?
                 .starts_with(&root)
             {
-                return Err(
-                    "The editor image is outside this project's editor build directory".into(),
-                );
+                return Err("The editor image is outside this project's editor build directory".into());
             }
         }
         Ok(Some(image))
@@ -71,11 +65,9 @@ pub fn build(
     let project = project.canonicalize().map_err(|error| error.to_string())?;
     let root = image_root(&project);
     std::fs::create_dir_all(&root).map_err(|error| error.to_string())?;
-    let lock = super::open_build_lock("editor-plugins", &root.join("build.lock"))
+    let lock = super::open_build_lock("editor-plugins", &root.join("build.lock")).map_err(|error| error.to_string())?;
+    let _lock = acacia_process_supervisor::lock_file(lock, "build editor plugins", None, should_cancel)
         .map_err(|error| error.to_string())?;
-    let _lock =
-        acacia_process_supervisor::lock_file(lock, "build editor plugins", None, should_cancel)
-            .map_err(|error| error.to_string())?;
     let engine = super::EngineSource::editor_root()?;
     validate_project_members(&project, &engine, manifest, should_cancel)?;
     let generation = root.join(uuid::Uuid::new_v4().to_string());
@@ -87,8 +79,7 @@ pub fn build(
     std::fs::write(source.join("src/bin/declarations.rs"),
         "fn main() { std::fs::write(std::env::args_os().nth(1).unwrap(), acacia_project_editor_image::declarations().unwrap()).unwrap(); }\n")
         .map_err(|error| error.to_string())?;
-    std::fs::copy(engine.join("Cargo.lock"), source.join("Cargo.lock"))
-        .map_err(|error| error.to_string())?;
+    std::fs::copy(engine.join("Cargo.lock"), source.join("Cargo.lock")).map_err(|error| error.to_string())?;
     let mut metadata = command(&source, &engine)?;
     metadata.args(["metadata", "--format-version", "1"]);
     let output = run(&mut metadata, should_cancel)?;
@@ -98,9 +89,8 @@ pub fn build(
         root: engine.clone(),
         identity: acacia_engine_identity::capture::from_source(&engine)?,
     };
-    let build_dir =
-        super::shared_build::directory(&engine_source, &source, None, None, should_cancel)
-            .map_err(|error| error.to_string())?;
+    let build_dir = super::shared_build::directory(&engine_source, &source, None, None, should_cancel)
+        .map_err(|error| error.to_string())?;
     let mut cargo = command(&source, &engine)?;
     acacia_engine_identity::capture::configure(&mut cargo, &engine_source.identity)?;
     cargo
@@ -122,23 +112,17 @@ pub fn build(
         &image.library,
     )
     .map_err(|error| error.to_string())?;
-    let mut emit =
-        Command::new(output.join(format!("declarations{}", std::env::consts::EXE_SUFFIX)));
+    let mut emit = Command::new(output.join(format!("declarations{}", std::env::consts::EXE_SUFFIX)));
     emit.arg(&image.declarations);
     run(&mut emit, should_cancel)?;
-    let document =
-        std::fs::read_to_string(&image.declarations).map_err(|error| error.to_string())?;
-    acacia_script_manifest::editor::parse_declarations(&document)
-        .map_err(|error| error.to_string())?;
+    let document = std::fs::read_to_string(&image.declarations).map_err(|error| error.to_string())?;
+    acacia_script_manifest::editor::parse_declarations(&document).map_err(|error| error.to_string())?;
     if should_cancel() {
         return Err("Editor plugin build cancelled".into());
     }
     let pointer = root.join("next.json");
-    std::fs::write(
-        &pointer,
-        serde_json::to_vec(&image).map_err(|error| error.to_string())?,
-    )
-    .map_err(|error| error.to_string())?;
+    std::fs::write(&pointer, serde_json::to_vec(&image).map_err(|error| error.to_string())?)
+        .map_err(|error| error.to_string())?;
     std::fs::rename(pointer, root.join("current.json")).map_err(|error| error.to_string())?;
     Ok(Some(image))
 }
@@ -152,8 +136,8 @@ fn validate_project_members(
     crate::cargo_workspace::load(project)?;
     let mut metadata = command(project, engine)?;
     metadata.args(["metadata", "--format-version", "1", "--no-deps"]);
-    let graph: Metadata = serde_json::from_slice(&run(&mut metadata, should_cancel)?)
-        .map_err(|error| error.to_string())?;
+    let graph: Metadata =
+        serde_json::from_slice(&run(&mut metadata, should_cancel)?).map_err(|error| error.to_string())?;
     for (key, path, _) in plugin_identities(project, manifest)? {
         if !graph.packages.iter().any(|package| {
             graph.workspace_members.contains(&package.id)
@@ -176,14 +160,7 @@ fn validate_project_members(
 fn plugin_identities(
     project: &Path,
     manifest: &ProjectManifest,
-) -> Result<
-    Vec<(
-        String,
-        PathBuf,
-        crate::native_plugin_features::NativePluginFeatures,
-    )>,
-    String,
-> {
+) -> Result<Vec<(String, PathBuf, crate::native_plugin_features::NativePluginFeatures)>, String> {
     let mut plugins = manifest
         .editor_plugins
         .iter()
@@ -207,12 +184,7 @@ fn game_identities(project: &Path, manifest: &ProjectManifest) -> Result<Vec<Pat
         .native_plugins
         .values()
         .filter_map(|entry| entry.crate_path())
-        .map(|path| {
-            project
-                .join(path)
-                .canonicalize()
-                .map_err(|error| error.to_string())
-        })
+        .map(|path| project.join(path).canonicalize().map_err(|error| error.to_string()))
         .collect::<Result<Vec<_>, _>>()?;
     games.sort();
     games.dedup();
@@ -229,38 +201,22 @@ fn command(source: &Path, engine: &Path) -> Result<Command, String> {
     Ok(command)
 }
 
-fn run(
-    command: &mut Command,
-    should_cancel: &(dyn Fn() -> bool + Send + Sync),
-) -> Result<Vec<u8>, String> {
-    let output = acacia_process_supervisor::run_captured(
-        command,
-        "build Rust editor code",
-        None,
-        should_cancel,
-    )
-    .map_err(|error| error.to_string())?;
+fn run(command: &mut Command, should_cancel: &(dyn Fn() -> bool + Send + Sync)) -> Result<Vec<u8>, String> {
+    let output = acacia_process_supervisor::run_captured(command, "build Rust editor code", None, should_cancel)
+        .map_err(|error| error.to_string())?;
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr).into_owned());
     }
     Ok(output.stdout)
 }
 
-fn sources(
-    project: &Path,
-    engine: &Path,
-    manifest: &ProjectManifest,
-) -> Result<(String, String), String> {
+fn sources(project: &Path, engine: &Path, manifest: &ProjectManifest) -> Result<(String, String), String> {
     let mut dependencies = toml::Table::new();
     dependencies.insert(
         "acacia-editor-rs".into(),
         toml::Table::from_iter([(
             "path".into(),
-            engine
-                .join("crates/acacia-editor-rs")
-                .display()
-                .to_string()
-                .into(),
+            engine.join("crates/acacia-editor-rs").display().to_string().into(),
         )])
         .into(),
     );
@@ -272,11 +228,9 @@ fn sources(
             .join(&entry.path)
             .canonicalize()
             .map_err(|error| error.to_string())?;
-        let cargo: toml::Value = toml::from_str(
-            &std::fs::read_to_string(directory.join("Cargo.toml"))
-                .map_err(|error| error.to_string())?,
-        )
-        .map_err(|error| error.to_string())?;
+        let cargo: toml::Value =
+            toml::from_str(&std::fs::read_to_string(directory.join("Cargo.toml")).map_err(|error| error.to_string())?)
+                .map_err(|error| error.to_string())?;
         let name = cargo
             .get("package")
             .and_then(|package| package.get("name"))
@@ -310,42 +264,21 @@ fn sources(
         ),
         ("dependencies".into(), dependencies.into()),
     ]);
-    cargo.insert(
-        "profile".into(),
-        crate::cargo_workspace::profiles(project)?.into(),
-    );
-    Ok((
-        toml::to_string(&cargo).map_err(|error| error.to_string())?,
-        library,
-    ))
+    cargo.insert("profile".into(), crate::cargo_workspace::profiles(project)?.into());
+    Ok((toml::to_string(&cargo).map_err(|error| error.to_string())?, library))
 }
 
-fn reject_game_dependencies(
-    project: &Path,
-    manifest: &ProjectManifest,
-    metadata: &Metadata,
-) -> Result<(), String> {
+fn reject_game_dependencies(project: &Path, manifest: &ProjectManifest, metadata: &Metadata) -> Result<(), String> {
     let games: HashSet<_> = manifest
         .native_plugins
         .values()
-        .filter_map(|entry| {
-            project
-                .join(entry.crate_path()?)
-                .join("Cargo.toml")
-                .canonicalize()
-                .ok()
-        })
+        .filter_map(|entry| project.join(entry.crate_path()?).join("Cargo.toml").canonicalize().ok())
         .collect();
     let graph = metadata
         .resolve
         .as_ref()
         .ok_or("Cargo returned no editor dependency graph")?;
-    let mut pending = vec![
-        graph
-            .root
-            .clone()
-            .ok_or("Cargo returned no editor image root")?,
-    ];
+    let mut pending = vec![graph.root.clone().ok_or("Cargo returned no editor image root")?];
     let mut reached = HashSet::new();
     while let Some(id) = pending.pop() {
         if !reached.insert(id.clone()) {
@@ -368,11 +301,7 @@ fn reject_game_dependencies(
             pending.extend(
                 node.deps
                     .iter()
-                    .filter(|edge| {
-                        edge.dep_kinds
-                            .iter()
-                            .any(|kind| kind.kind == DependencyKind::Normal)
-                    })
+                    .filter(|edge| edge.dep_kinds.iter().any(|kind| kind.kind == DependencyKind::Normal))
                     .map(|edge| edge.pkg.clone()),
             );
         }

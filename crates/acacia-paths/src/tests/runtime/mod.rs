@@ -49,10 +49,7 @@ fn a_directory_other_users_can_enter_is_refused() {
     let error = ensure_private(&dir, current_user()).unwrap_err();
 
     assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
-    assert!(
-        error.to_string().contains("accessible to other users"),
-        "{error}"
-    );
+    assert!(error.to_string().contains("accessible to other users"), "{error}");
 }
 
 #[cfg(unix)]
@@ -63,10 +60,7 @@ fn a_directory_another_user_owns_is_refused() {
 
     let error = ensure_private(&dir, current_user().wrapping_add(1)).unwrap_err();
 
-    assert!(
-        error.to_string().contains("owned by another user"),
-        "{error}"
-    );
+    assert!(error.to_string().contains("owned by another user"), "{error}");
 }
 
 #[cfg(unix)]
@@ -96,10 +90,7 @@ fn each_project_gets_a_short_socket_name_of_its_own() {
     std::fs::create_dir(&second).unwrap();
 
     let name = editor_control_socket_name(&first);
-    assert!(
-        name.starts_with("editor-") && name.ends_with(".sock"),
-        "{name}"
-    );
+    assert!(name.starts_with("editor-") && name.ends_with(".sock"), "{name}");
     assert_eq!(name.len(), "editor-".len() + 16 + ".sock".len(), "{name}");
     assert_eq!(name, editor_control_socket_name(&first.join(".")));
     assert_ne!(name, editor_control_socket_name(&second));
@@ -109,25 +100,13 @@ fn each_project_gets_a_short_socket_name_of_its_own() {
 #[test]
 fn only_editor_sockets_are_listed_in_name_order() {
     let temp = tempfile::tempdir().unwrap();
-    for name in [
-        "editor-b.sock",
-        "editor-a.sock",
-        "frames.ring",
-        "editor-c.txt",
-    ] {
+    for name in ["editor-b.sock", "editor-a.sock", "frames.ring", "editor-c.txt"] {
         std::fs::write(temp.path().join(name), b"").unwrap();
     }
 
     assert_eq!(
         editor_control_sockets(temp.path()).unwrap(),
-        [
-            temp.path().join("editor-a.sock"),
-            temp.path().join("editor-b.sock")
-        ]
+        [temp.path().join("editor-a.sock"), temp.path().join("editor-b.sock")]
     );
-    assert!(
-        editor_control_sockets(&temp.path().join("missing"))
-            .unwrap()
-            .is_empty()
-    );
+    assert!(editor_control_sockets(&temp.path().join("missing")).unwrap().is_empty());
 }

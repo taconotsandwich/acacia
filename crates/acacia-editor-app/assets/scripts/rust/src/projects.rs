@@ -9,11 +9,7 @@ use crate::{
 
 #[derive(Clone, Default)]
 pub struct Projects {
-    previous: Option<(
-        acacia_editor_host::new_project::NewProjectDraft,
-        Option<u64>,
-        bool,
-    )>,
+    previous: Option<(acacia_editor_host::new_project::NewProjectDraft, Option<u64>, bool)>,
     templates: Vec<(String, String)>,
 }
 
@@ -32,12 +28,7 @@ impl Projects {
         true
     }
 
-    pub fn command(
-        action: UiActionId,
-        window: u64,
-        platform: &mut EditorPlatform,
-        session: &SessionHandle,
-    ) -> bool {
+    pub fn command(action: UiActionId, window: u64, platform: &mut EditorPlatform, session: &SessionHandle) -> bool {
         let is = |name| action == UiActionId::from_name(name);
         if is("new-project") && !platform.dialog_open {
             let snapshot = session.read();
@@ -49,10 +40,7 @@ impl Projects {
             platform.project_window = Some(window);
             return true;
         }
-        if platform.project_window != Some(window)
-            || !platform.new_project.open
-            || platform.dialog_open
-        {
+        if platform.project_window != Some(window) || !platform.new_project.open || platform.dialog_open {
             return false;
         }
         if is("new-project-cancel") {
@@ -64,9 +52,7 @@ impl Projects {
                 .push(PlatformRequest::CreateProject(platform.new_project.clone()));
             platform.dialog_open = true;
         } else if is("new-project-browse") {
-            platform
-                .requests
-                .push(PlatformRequest::BrowseProjectLocation);
+            platform.requests.push(PlatformRequest::BrowseProjectLocation);
             platform.dialog_open = true;
         } else {
             return false;
@@ -75,10 +61,7 @@ impl Projects {
     }
 
     pub fn handle(event: &UiActionEvent, platform: &mut EditorPlatform) -> bool {
-        if platform.project_window != Some(event.window())
-            || !platform.new_project.open
-            || platform.dialog_open
-        {
+        if platform.project_window != Some(event.window()) || !platform.new_project.open || platform.dialog_open {
             return false;
         }
         match event.payload() {
@@ -122,12 +105,7 @@ impl Projects {
             draft.open && *owner == Some(window),
         );
         presentation::flag(commands, document, "new-project-editable", !busy);
-        presentation::flag(
-            commands,
-            document,
-            "new-project-has-error",
-            !draft.error.is_empty(),
-        );
+        presentation::flag(commands, document, "new-project-has-error", !draft.error.is_empty());
         for (name, value) in [
             ("name", &draft.name),
             ("location", &draft.location),
@@ -142,14 +120,9 @@ impl Projects {
             self.templates
                 .iter()
                 .map(|(id, label)| {
-                    UiCollectionRow::new(id).text("label", label).text(
-                        "class",
-                        if id == &draft.template {
-                            "selected"
-                        } else {
-                            ""
-                        },
-                    )
+                    UiCollectionRow::new(id)
+                        .text("label", label)
+                        .text("class", if id == &draft.template { "selected" } else { "" })
                 })
                 .collect(),
         );

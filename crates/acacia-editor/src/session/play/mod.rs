@@ -3,9 +3,7 @@ use std::sync::Arc;
 
 use acacia_node::NodeData;
 
-use crate::play::{
-    PlayModeBackend, PlayRunMode, PlaySessionState, PlayUiCanvasSnapshot, PlayViewport,
-};
+use crate::play::{PlayModeBackend, PlayRunMode, PlaySessionState, PlayUiCanvasSnapshot, PlayViewport};
 
 mod commands;
 mod domain;

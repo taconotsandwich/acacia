@@ -1,11 +1,10 @@
 use crate::{
-    BehaviorClock, BehaviorGraph, BehaviorVm, BtNodeKind, ExecutionId, ExitCause, LayerStatus,
-    LeafKind, LeafResult, RootCompletion, TaskExit, VmFeedback, VmYield,
+    BehaviorClock, BehaviorGraph, BehaviorVm, BtNodeKind, ExecutionId, ExitCause, LayerStatus, LeafKind, LeafResult,
+    RootCompletion, TaskExit, VmFeedback, VmYield,
 };
 
 use super::{
-    header, write_f32, write_i32, write_node, write_optional_status, write_optional_string,
-    write_string, write_u32,
+    header, write_f32, write_i32, write_node, write_optional_status, write_optional_string, write_string, write_u32,
 };
 
 /// Answers every yield of an operation and writes what happened as readable lines.
@@ -39,9 +38,7 @@ impl Driver {
     }
 
     pub(super) fn name(&self, index: u32) -> String {
-        self.vm.graph().required_leaves()[index as usize]
-            .name()
-            .to_owned()
+        self.vm.graph().required_leaves()[index as usize].name().to_owned()
     }
 
     pub(super) fn pump(&mut self, mut yielded: VmYield) -> LayerStatus {
@@ -60,31 +57,23 @@ impl Driver {
                     self.vm.continue_event().expect("task exit delivered")
                 }
                 VmYield::Feedback(feedback) => {
-                    self.trace
-                        .push(format!("feedback:{}", feedback.outcome.value));
+                    self.trace.push(format!("feedback:{}", feedback.outcome.value));
                     self.feedback.push(feedback);
                     self.vm.continue_event().expect("feedback delivered")
                 }
                 VmYield::Leaf(request) => {
                     let name = self.name(request.index);
                     let result = match request.kind {
-                        LeafKind::Condition => {
-                            LeafResult::Condition(self.true_conditions.contains(&name.as_str()))
-                        }
+                        LeafKind::Condition => LeafResult::Condition(self.true_conditions.contains(&name.as_str())),
                         LeafKind::Action => {
-                            let prefix = if request.exit_action {
-                                "exit"
-                            } else {
-                                "action"
-                            };
+                            let prefix = if request.exit_action { "exit" } else { "action" };
                             self.trace.push(format!("{prefix}:{name}"));
                             LeafResult::Action
                         }
                         LeafKind::Task => {
                             self.trace.push(format!("task:{name}"));
                             let execution = request.execution.expect("task execution");
-                            self.tasks
-                                .push((name.clone(), execution, request.just_entered));
+                            self.tasks.push((name.clone(), execution, request.just_entered));
                             self.task_deltas.push(self.vm.evaluation_delta());
                             LeafResult::Task(if self.failing_tasks.contains(&name.as_str()) {
                                 LayerStatus::Failure
@@ -107,10 +96,7 @@ impl Driver {
     }
 
     pub(super) fn step(&mut self, clock: BehaviorClock, step: u64, delta_time: f32) -> LayerStatus {
-        let first = self
-            .vm
-            .begin_step(clock, step, delta_time)
-            .expect("step begins");
+        let first = self.vm.begin_step(clock, step, delta_time).expect("step begins");
         self.pump(first)
     }
 
@@ -175,13 +161,7 @@ pub(super) fn write_state(
     write_optional_status(bytes, terminal);
 }
 
-pub(super) fn write_transition(
-    bytes: &mut Vec<u8>,
-    from: &str,
-    to: &str,
-    delay: f32,
-    condition: Option<&str>,
-) {
+pub(super) fn write_transition(bytes: &mut Vec<u8>, from: &str, to: &str, delay: f32, condition: Option<&str>) {
     write_string(bytes, from);
     write_string(bytes, to);
     write_i32(bytes, 0);
@@ -221,14 +201,7 @@ pub(super) fn nested_graph() -> Vec<u8> {
     bytes.push(0);
     write_optional_string(&mut bytes, Some("Inner"));
     write_u32(&mut bytes, 1);
-    write_state(
-        &mut bytes,
-        "Inner",
-        &[],
-        &["ExitInner"],
-        Some("InnerTree"),
-        None,
-    );
+    write_state(&mut bytes, "Inner", &[], &["ExitInner"], Some("InnerTree"), None);
     write_u32(&mut bytes, 0);
 
     write_string(&mut bytes, "InnerTree");

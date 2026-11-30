@@ -16,12 +16,7 @@ pub(super) struct Presented {
     readout: Option<String>,
 }
 
-fn pool(
-    ui: &UiPresentation,
-    id: &str,
-    part: &str,
-    count: usize,
-) -> Result<Vec<UiElementId>, String> {
+fn pool(ui: &UiPresentation, id: &str, part: &str, count: usize) -> Result<Vec<UiElementId>, String> {
     (0..count)
         .map(|index| {
             let name = format!("{id}-{part}-{index}");
@@ -135,25 +130,22 @@ where
 {
     let (id, capacity) = (surface.id.as_str(), surface.capacity);
     let commit = Rc::new(commit);
-    let finish = move |window: &mut T,
-                       gui: &EditorGui<T>,
-                       edit: Option<CurveEdit<D::Interpolation>>|
-          -> Result<(), String> {
-        let written = edit.map_or(Ok(()), |edit| {
-            commit(window, gui, &edit).inspect_err(|_| {
-                let _ = editor(window).set_points(edit.previous.clone());
-            })
-        });
-        editor(window).present(&gui.presentation()?)?;
-        written
-    };
+    let finish =
+        move |window: &mut T, gui: &EditorGui<T>, edit: Option<CurveEdit<D::Interpolation>>| -> Result<(), String> {
+            let written = edit.map_or(Ok(()), |edit| {
+                commit(window, gui, &edit).inspect_err(|_| {
+                    let _ = editor(window).set_points(edit.previous.clone());
+                })
+            });
+            editor(window).present(&gui.presentation()?)?;
+            written
+        };
     for index in 0..capacity {
         let finish = finish.clone();
         gui.on_action(
             &format!("{id}-point-{index}"),
-            move |window, gui, action| match gesture(editor(window), action, |editor, at| {
-                editor.press_point(index, at)
-            }) {
+            move |window, gui, action| match gesture(editor(window), action, |editor, at| editor.press_point(index, at))
+            {
                 Gesture::Unrelated => Ok(()),
                 Gesture::Preview => finish(window, gui, None),
                 Gesture::Finished(edit) => finish(window, gui, edit),
@@ -175,8 +167,7 @@ where
     }
     let cancel = finish.clone();
     gui.on_action(&format!("{id}-cancel"), move |window, gui, action| {
-        if action.event.what() == (UiEventId::Command, UiEventPhase::End) && editor(window).cancel()
-        {
+        if action.event.what() == (UiEventId::Command, UiEventPhase::End) && editor(window).cancel() {
             cancel(window, gui, None)?;
         }
         Ok(())
@@ -249,9 +240,7 @@ fn gesture<D: CurveDomain>(
                 Gesture::Unrelated
             }
         }
-        (UiEventId::Press, UiEventPhase::End)
-            if pointer.button == UiPointerButton::Primary && editor.is_dragging() =>
-        {
+        (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary && editor.is_dragging() => {
             editor.drag_to(at);
             Gesture::Finished(editor.release())
         }
@@ -263,8 +252,7 @@ fn gesture<D: CurveDomain>(
 fn pan<D: CurveDomain>(editor: &mut CurveEditor<D>, action: UiAction<'_>) -> bool {
     match action.event.what() {
         (UiEventId::Press, UiEventPhase::Start) => editor.panning = true,
-        (UiEventId::Press, UiEventPhase::End | UiEventPhase::Cancel)
-        | (UiEventId::Mount, UiEventPhase::End) => {
+        (UiEventId::Press, UiEventPhase::End | UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End) => {
             editor.panning = false;
         }
         (UiEventId::Hover, UiEventPhase::Update) if editor.panning => {

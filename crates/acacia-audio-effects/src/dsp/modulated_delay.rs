@@ -2,8 +2,8 @@ use std::f32::consts::TAU;
 use std::marker::PhantomData;
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
-    flush_non_finite, input_samples, snapshot,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
+    input_samples, snapshot,
 };
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
@@ -70,11 +70,7 @@ impl<M: DelayMode> ModulatedDelay<M> {
     pub const MIX: usize = 4;
     pub const PARAMS: &'static [DspParam] = M::PARAMS;
 
-    pub fn new(
-        channels: usize,
-        sample_rate: u32,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub fn new(channels: usize, sample_rate: u32, memory: &AudioMemory) -> Result<Self, AudioError> {
         let invalid_capacity = || AudioError::InvalidParameter {
             name: "effect history",
             reason: "capacity exceeds the addressable range",
@@ -151,16 +147,12 @@ impl<M: DelayMode> DspEffect for ModulatedDelay<M> {
                 .enumerate()
             {
                 let lfo = (TAU * (self.phase + channel as f32 * 0.25)).sin();
-                let delay = ((self.values[Self::DELAY_MS] + lfo * self.values[Self::DEPTH_MS])
-                    * rate
-                    * 0.001)
+                let delay = ((self.values[Self::DELAY_MS] + lfo * self.values[Self::DEPTH_MS]) * rate * 0.001)
                     .clamp(1.0, (self.capacity - 2) as f32);
-                let position =
-                    (self.write as f64 - f64::from(delay)).rem_euclid(self.capacity as f64);
+                let position = (self.write as f64 - f64::from(delay)).rem_euclid(self.capacity as f64);
                 let index = position.floor() as usize % self.capacity;
                 let fraction = position.fract() as f32;
-                let wet =
-                    line[index] + (line[(index + 1) % self.capacity] - line[index]) * fraction;
+                let wet = line[index] + (line[(index + 1) % self.capacity] - line[index]) * fraction;
                 let next = *sample + wet * self.values[Self::FEEDBACK];
                 line[self.write] = if next.is_finite() { next } else { 0.0 };
                 *sample += (wet - *sample) * self.values[Self::MIX];

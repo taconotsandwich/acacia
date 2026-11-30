@@ -1,8 +1,8 @@
 use std::ptr::NonNull;
 
 use acacia_rhi::{
-    Extent3d, MemoryIntent, RhiError, SharedMemoryHandle, TextureDescriptor, TextureDimension,
-    TextureFormat, TextureUsages,
+    Extent3d, MemoryIntent, RhiError, SharedMemoryHandle, TextureDescriptor, TextureDimension, TextureFormat,
+    TextureUsages,
 };
 use objc2_metal::{MTLCopyAllDevices, MTLDevice, MTLOrigin, MTLRegion, MTLSize, MTLTexture};
 
@@ -14,14 +14,9 @@ const HEIGHT: u32 = 4;
 
 fn open_device() -> MetalDevice {
     let devices = MTLCopyAllDevices();
-    let native = devices
-        .iter()
-        .next()
-        .expect("this host exposes a Metal device");
+    let native = devices.iter().next().expect("this host exposes a Metal device");
     let info = adapter_info(0, &native);
-    let queue = native
-        .newCommandQueue()
-        .expect("Metal allocated a command queue");
+    let queue = native.newCommandQueue().expect("Metal allocated a command queue");
     MetalDevice::new(native, queue, info)
 }
 
@@ -37,9 +32,7 @@ fn frame(width: u32) -> TextureDescriptor {
         sample_count: 1,
         dimension: TextureDimension::D2,
         format: TextureFormat::Rgba8Unorm,
-        usage: TextureUsages::RENDER_ATTACHMENT
-            | TextureUsages::TEXTURE_BINDING
-            | TextureUsages::COPY_SRC,
+        usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
         memory: MemoryIntent::GpuOnly,
         view_formats: Vec::new(),
     }

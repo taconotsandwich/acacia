@@ -5,21 +5,12 @@ use acacia_import::{ImportFailure, ImportOutcome};
 use super::{AssetEntry, EditorDiagnostic, EditorState};
 
 impl EditorState {
-    pub(crate) fn set_asset_import_diagnostic(
-        &mut self,
-        asset: &AssetEntry,
-        failure: &ImportFailure,
-    ) {
-        self.asset_import_diagnostics.insert(
-            asset.id.clone(),
-            EditorDiagnostic::asset_import_failure(asset, failure),
-        );
+    pub(crate) fn set_asset_import_diagnostic(&mut self, asset: &AssetEntry, failure: &ImportFailure) {
+        self.asset_import_diagnostics
+            .insert(asset.id.clone(), EditorDiagnostic::asset_import_failure(asset, failure));
     }
 
-    pub(crate) fn clear_asset_import_diagnostics<'a>(
-        &mut self,
-        asset_ids: impl IntoIterator<Item = &'a str>,
-    ) -> bool {
+    pub(crate) fn clear_asset_import_diagnostics<'a>(&mut self, asset_ids: impl IntoIterator<Item = &'a str>) -> bool {
         let before = self.asset_import_diagnostics.len();
         for asset_id in asset_ids {
             self.asset_import_diagnostics.remove(asset_id);
@@ -27,10 +18,7 @@ impl EditorState {
         self.asset_import_diagnostics.len() != before
     }
 
-    pub(crate) fn clear_asset_import_diagnostics_for_outcomes(
-        &mut self,
-        outcomes: &[ImportOutcome],
-    ) -> bool {
+    pub(crate) fn clear_asset_import_diagnostics_for_outcomes(&mut self, outcomes: &[ImportOutcome]) -> bool {
         // A pass that only revalidated up-to-date assets changed nothing on
         // disk, so a failure already reported once is still true. Clearing the
         // once-reported keys there would let it re-emit on the next rebuild,
@@ -46,18 +34,14 @@ impl EditorState {
         let asset_ids = outcomes
             .iter()
             .flat_map(|outcome| {
-                std::iter::once(outcome.asset_id)
-                    .chain(outcome.artifacts.iter().map(|artifact| artifact.asset_id))
+                std::iter::once(outcome.asset_id).chain(outcome.artifacts.iter().map(|artifact| artifact.asset_id))
             })
             .map(|asset_id| asset_id.to_string())
             .collect::<BTreeSet<_>>();
         self.clear_asset_import_diagnostics(asset_ids.iter().map(String::as_str))
     }
 
-    pub(crate) fn clear_asset_import_diagnostics_for_paths(
-        &mut self,
-        source_paths: &[String],
-    ) -> bool {
+    pub(crate) fn clear_asset_import_diagnostics_for_paths(&mut self, source_paths: &[String]) -> bool {
         let asset_ids = self
             .assets
             .iter()

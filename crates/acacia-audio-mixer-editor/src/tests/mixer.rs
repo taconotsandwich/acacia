@@ -69,9 +69,7 @@ fn a_new_bus_takes_an_unused_id_under_master() {
     assert_eq!(
         plan_add_bus(MIXER, "Voice").unwrap(),
         vec![
-            FieldEdit::Add {
-                path: "buses".into()
-            },
+            FieldEdit::Add { path: "buses".into() },
             set("buses[3].name", "Voice"),
             set("buses[3].id", "4"),
             set("buses[3].parent", "Master"),
@@ -81,27 +79,15 @@ fn a_new_bus_takes_an_unused_id_under_master() {
 
 #[test]
 fn a_new_bus_cannot_take_a_name_the_mixer_refuses() {
-    assert!(
-        plan_add_bus(MIXER, "Music")
-            .unwrap_err()
-            .contains("duplicate")
-    );
-    assert!(
-        plan_add_bus(MIXER, "Master")
-            .unwrap_err()
-            .contains("reserved")
-    );
+    assert!(plan_add_bus(MIXER, "Music").unwrap_err().contains("duplicate"));
+    assert!(plan_add_bus(MIXER, "Master").unwrap_err().contains("reserved"));
     assert!(plan_add_bus(MIXER, "").unwrap_err().contains("empty"));
 }
 
 #[test]
 fn a_file_without_buses_refuses_rather_than_writing_an_inline_array() {
     let bare = "type = \"AudioMixerSettings\"\n";
-    assert!(
-        plan_add_bus(bare, "Voice")
-            .unwrap_err()
-            .contains("[[buses]]")
-    );
+    assert!(plan_add_bus(bare, "Voice").unwrap_err().contains("[[buses]]"));
     assert!(
         plan_rename_bus(bare, "Music", "Score")
             .unwrap_err()
@@ -120,16 +106,8 @@ fn volume_goes_to_the_named_bus_or_to_master() {
         plan_set_volume(MIXER, "Master", -3.0).unwrap(),
         vec![set("master.volume_db", "-3")]
     );
-    assert!(
-        plan_set_volume(MIXER, "Nope", 0.0)
-            .unwrap_err()
-            .contains("Nope")
-    );
-    assert!(
-        plan_set_volume(MIXER, "SFX", f32::NAN)
-            .unwrap_err()
-            .contains("finite")
-    );
+    assert!(plan_set_volume(MIXER, "Nope", 0.0).unwrap_err().contains("Nope"));
+    assert!(plan_set_volume(MIXER, "SFX", f32::NAN).unwrap_err().contains("finite"));
 }
 
 #[test]
@@ -182,11 +160,7 @@ fn a_bus_still_named_elsewhere_in_the_mixer_is_not_removed() {
             .unwrap_err()
             .contains("the parent of 'Stems'")
     );
-    assert!(
-        plan_remove_bus(MIXER, &buses, "SFX")
-            .unwrap_err()
-            .contains("a send")
-    );
+    assert!(plan_remove_bus(MIXER, &buses, "SFX").unwrap_err().contains("a send"));
     assert!(
         plan_remove_bus(MIXER, &buses, "Master")
             .unwrap_err()

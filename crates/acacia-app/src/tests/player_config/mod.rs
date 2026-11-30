@@ -20,14 +20,8 @@ fn default_values() {
     assert_eq!(config.color_space, ColorSpace::Linear);
     assert!(config.default_cursor_visible);
     assert_eq!(config.default_cursor_lock_mode, CursorLockMode::None);
-    assert_eq!(
-        config.web_canvas_resize_policy,
-        WebCanvasResizePolicy::Browser
-    );
-    assert_eq!(
-        config.web_render_scale_mode,
-        WebRenderScaleMode::DevicePixelRatio
-    );
+    assert_eq!(config.web_canvas_resize_policy, WebCanvasResizePolicy::Browser);
+    assert_eq!(config.web_render_scale_mode, WebRenderScaleMode::DevicePixelRatio);
     assert_eq!(config.web_fixed_render_scale, 1.0);
     assert_eq!(config.web_max_render_scale, 2.0);
 }
@@ -51,19 +45,10 @@ fn settings_provider_to_value_table() {
     let config = PlayerConfig::default();
     let table = config.to_value_table().unwrap();
     assert_eq!(table.get("default_width").unwrap().as_integer(), Some(1920));
-    assert_eq!(
-        table.get("default_height").unwrap().as_integer(),
-        Some(1080)
-    );
+    assert_eq!(table.get("default_height").unwrap().as_integer(), Some(1080));
     assert_eq!(table.get("vsync").unwrap().as_bool(), Some(true));
-    assert_eq!(
-        table.get("fullscreen_mode").unwrap().as_str(),
-        Some("windowed")
-    );
-    assert_eq!(
-        table.get("web_canvas_resize_policy").unwrap().as_str(),
-        Some("browser")
-    );
+    assert_eq!(table.get("fullscreen_mode").unwrap().as_str(), Some("windowed"));
+    assert_eq!(table.get("web_canvas_resize_policy").unwrap().as_str(), Some("browser"));
     assert_eq!(
         table.get("web_render_scale_mode").unwrap().as_str(),
         Some("device_pixel_ratio")
@@ -117,10 +102,7 @@ fn settings_provider_from_value_table_partial() {
     assert_eq!(config.target_frame_rate, -1);
     assert_eq!(config.frame_update_mode, FrameUpdateMode::Continuous);
     assert_eq!(config.frame_render_mode, FrameRenderMode::Continuous);
-    assert_eq!(
-        config.web_canvas_resize_policy,
-        WebCanvasResizePolicy::Browser
-    );
+    assert_eq!(config.web_canvas_resize_policy, WebCanvasResizePolicy::Browser);
 }
 
 #[test]
@@ -188,16 +170,10 @@ fn enum_serde_lowercase() {
 
 #[test]
 fn frame_modes_reject_unknown_ffi_values() {
-    assert_eq!(
-        FrameUpdateMode::from_u8(0),
-        Some(FrameUpdateMode::Continuous)
-    );
+    assert_eq!(FrameUpdateMode::from_u8(0), Some(FrameUpdateMode::Continuous));
     assert_eq!(FrameUpdateMode::from_u8(1), Some(FrameUpdateMode::OnDemand));
     assert_eq!(FrameUpdateMode::from_u8(2), None);
-    assert_eq!(
-        FrameRenderMode::from_u8(0),
-        Some(FrameRenderMode::Continuous)
-    );
+    assert_eq!(FrameRenderMode::from_u8(0), Some(FrameRenderMode::Continuous));
     assert_eq!(FrameRenderMode::from_u8(1), Some(FrameRenderMode::OnDemand));
     assert_eq!(FrameRenderMode::from_u8(2), None);
 }

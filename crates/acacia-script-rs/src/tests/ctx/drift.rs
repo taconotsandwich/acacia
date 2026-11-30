@@ -70,14 +70,7 @@ fn a_component_layout_drift_panics_at_first_resolution() {
     world.add_component(entity, host_side::ClashComponent::default());
 
     let seams = ScriptSeams::default();
-    let ctx = ScriptCtx::new(
-        entity,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(&world),
-        &seams,
-    );
+    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
     let _ = ctx.get::<plugin_side::ClashComponent>();
 }
 
@@ -91,14 +84,7 @@ fn a_resource_layout_drift_panics_at_first_resolution() {
     let mut resources = ResourceAccessRegistry::new();
     resources.register::<host_side::Clash>();
     let seams = ScriptSeams::new(Arc::new(resources), Arc::new(EventAccessRegistry::new()));
-    let ctx = ScriptCtx::new(
-        entity,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(&world),
-        &seams,
-    );
+    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
     let _ = ctx.resource::<plugin_side::Clash>();
 }
 
@@ -111,14 +97,7 @@ fn an_event_layout_drift_panics_at_first_resolution() {
     let mut events = EventAccessRegistry::new();
     events.register::<host_side::ClashEvent>();
     let seams = ScriptSeams::new(Arc::new(ResourceAccessRegistry::new()), Arc::new(events));
-    let ctx = ScriptCtx::new(
-        entity,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(&world),
-        &seams,
-    );
+    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
     let _ = ctx.events::<plugin_side::ClashEvent>();
 }
 
@@ -137,14 +116,7 @@ fn matching_layouts_resolve_without_tripping_the_handshake() {
     let mut events = EventAccessRegistry::new();
     events.register::<host_side::ClashEvent>();
     let seams = ScriptSeams::new(Arc::new(resources), Arc::new(events));
-    let ctx = ScriptCtx::new(
-        entity,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(&world),
-        &seams,
-    );
+    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
 
     assert_eq!(ctx.get::<host_side::ClashComponent>().unwrap().0, [1, 2]);
     assert_eq!(ctx.resource::<host_side::Clash>().unwrap().value, 3);

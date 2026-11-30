@@ -1,7 +1,6 @@
 use acacia_ui_api::{
-    UiActionPayloadData, UiBindingId, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
-    UiLengthPercentage, UiPointerButton, UiPropertyId, UiPropertyValue, UiPropertyValueData,
-    UiValue, UiValueData,
+    UiActionPayloadData, UiBindingId, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage,
+    UiPointerButton, UiPropertyId, UiPropertyValue, UiPropertyValueData, UiValue, UiValueData,
 };
 use acacia_ui_controls::{
     pointer::{Effect, Event, PointerGesture, Policy},
@@ -62,18 +61,11 @@ impl Slider {
         // Slint tears the inline field down on every close and its focus goes
         // with it, so a field closed under the person never keeps the keyboard
         // -- or what they typed -- while it is hidden.
-        self.blur = self
-            .capture
-            .filter(|_| self.edit.editing)
-            .map(|(_, window)| window);
+        self.blur = self.capture.filter(|_| self.edit.editing).map(|(_, window)| window);
         Some(self.edit.transition(ValueEvent::Cancel, context))
     }
 
-    pub fn measure(
-        &mut self,
-        snapshot: &UiPresentationSnapshot,
-        element: impl Fn(&str) -> Option<UiElementId>,
-    ) {
+    pub fn measure(&mut self, snapshot: &UiPresentationSnapshot, element: impl Fn(&str) -> Option<UiElementId>) {
         self.knob = element(&format!("{}-knob", self.id))
             .and_then(|element| snapshot.element(element))
             .filter(|element| element.visible.get())
@@ -91,9 +83,7 @@ impl Slider {
         self.measure(snapshot, &element);
         let (source, window) = self.capture?;
         let frame = frames.get(WindowId(window));
-        if self.cancelled
-            && frame.is_none_or(|frame| !frame.buttons().contains(WindowMouseButton::Left))
-        {
+        if self.cancelled && frame.is_none_or(|frame| !frame.buttons().contains(WindowMouseButton::Left)) {
             self.cancelled = false;
         }
         let hidden = element(&format!("{}-host", self.id))
@@ -110,30 +100,19 @@ impl Slider {
                         .iter()
                         .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
         });
-        if hidden
-            || cancelled
-            || element(self.id) != Some(source)
-            || self.edit.target != context.target
-        {
+        if hidden || cancelled || element(self.id) != Some(source) || self.edit.target != context.target {
             return self.cancel(context);
         }
         None
     }
 
-    pub fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        context: &ValueContext<'_>,
-        now: f64,
-    ) -> Option<ValueEffect> {
+    pub fn handle(&mut self, event: &UiActionEvent, context: &ValueContext<'_>, now: f64) -> Option<ValueEffect> {
         if event.authored_id() == format!("{}-input", self.id) {
             if !self.edit.editing || self.edit.target != context.target {
                 return None;
             }
             return Some(match event.what() {
-                (UiEventId::Change, UiEventPhase::End)
-                    if event.changed() == Some(UiPropertyId::TEXT) =>
-                {
+                (UiEventId::Change, UiEventPhase::End) if event.changed() == Some(UiPropertyId::TEXT) => {
                     self.draft = event.text()?.into();
                     ValueEffect::default()
                 }
@@ -141,8 +120,7 @@ impl Slider {
                     if event.what() == (UiEventId::Submit, UiEventPhase::End) {
                         self.focus = Some(self.id.into());
                     }
-                    self.edit
-                        .transition(ValueEvent::Submit(&self.draft), context)
+                    self.edit.transition(ValueEvent::Submit(&self.draft), context)
                 }
                 (UiEventId::Submit, UiEventPhase::Cancel) => {
                     self.focus = Some(self.id.into());
@@ -189,25 +167,17 @@ impl Slider {
         };
         let point = [pointer.window_x, pointer.window_y];
         match event.what() {
-            (UiEventId::Press, UiEventPhase::Start)
-                if pointer.button == UiPointerButton::Primary =>
-            {
+            (UiEventId::Press, UiEventPhase::Start) if pointer.button == UiPointerButton::Primary => {
                 self.cancelled = false;
                 self.clicked = false;
                 self.capture = Some((event.source(), event.window()));
                 self.press_point = point;
                 self.hold_value = self.knob.is_some_and(|[x, y, width, height]| {
-                    point[0] >= x
-                        && point[0] <= x + width
-                        && point[1] >= y
-                        && point[1] <= y + height
+                    point[0] >= x && point[0] <= x + width && point[1] >= y && point[1] <= y + height
                 });
                 self.gesture
                     .transition(Event::Press, context.target, point, true, Policy::DOCK);
-                Some(
-                    self.edit
-                        .transition(ValueEvent::Begin(context.value), context),
-                )
+                Some(self.edit.transition(ValueEvent::Begin(context.value), context))
             }
             (UiEventId::Hover, UiEventPhase::Update) if self.edit.dragging => {
                 if point != self.press_point {
@@ -218,13 +188,10 @@ impl Slider {
                 Some(ValueEffect::default())
             }
             (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary => {
-                self.clicked = self.gesture.transition(
-                    Event::Release,
-                    context.target,
-                    point,
-                    true,
-                    Policy::DOCK,
-                ) == Effect::Click;
+                self.clicked = self
+                    .gesture
+                    .transition(Event::Release, context.target, point, true, Policy::DOCK)
+                    == Effect::Click;
                 if !self.clicked {
                     self.last_click = None;
                 }
@@ -259,29 +226,10 @@ impl Slider {
         elements: &Elements,
     ) {
         let value = self.value(context);
-        commands.set_binding(
-            document,
-            UiBindingId::from_name(self.id),
-            UiValue::number(value.into()),
-        );
-        presentation::flag(
-            commands,
-            document,
-            &format!("{}-editing", self.id),
-            self.edit.editing,
-        );
-        presentation::flag(
-            commands,
-            document,
-            &format!("{}-sliding", self.id),
-            !self.edit.editing,
-        );
-        presentation::text(
-            commands,
-            document,
-            &format!("{}-draft", self.id),
-            &self.draft,
-        );
+        commands.set_binding(document, UiBindingId::from_name(self.id), UiValue::number(value.into()));
+        presentation::flag(commands, document, &format!("{}-editing", self.id), self.edit.editing);
+        presentation::flag(commands, document, &format!("{}-sliding", self.id), !self.edit.editing);
+        presentation::text(commands, document, &format!("{}-draft", self.id), &self.draft);
         self.paint(commands, context, |id| elements.get(id));
     }
 
@@ -334,9 +282,9 @@ pub fn paint_value(
             commands.set(
                 element,
                 acacia_ui_style::longhand_id(property).unwrap(),
-                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
-                    UiLengthPercentage::percent(fraction * 100.0),
-                )),
+                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::percent(
+                    fraction * 100.0,
+                ))),
             );
         }
     }

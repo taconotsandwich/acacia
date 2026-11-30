@@ -3,20 +3,15 @@ use acacia_core::AssetId;
 use acacia_loader::{AssetLoader, LoadContext};
 use acacia_mesh::{Mesh, MeshLoader, encode_mesh};
 use acacia_model_import::{
-    ModelDocument, ModelImportCapabilities, ModelMesh, PassthroughEncoder,
-    decode_model_import_settings, emit_model, model_import_settings_schema,
+    ModelDocument, ModelImportCapabilities, ModelMesh, PassthroughEncoder, decode_model_import_settings, emit_model,
+    model_import_settings_schema,
 };
 
 use super::support;
 
 fn tetrahedron() -> ModelMesh {
     ModelMesh {
-        positions: vec![
-            [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-            [0.0, 0.0, 1.0],
-        ],
+        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
         normals: vec![[0.0, 0.0, 1.0]; 4],
         uv_sets: vec![vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]],
         colors: (0..4).map(|i| [i as f32 / 4.0, 0.5, 1.0, 1.0]).collect(),
@@ -30,22 +25,10 @@ fn emit(source: &ModelMesh, enabled: bool) -> (Mesh, Vec<u8>) {
     let temp = tempfile::tempdir().unwrap();
     let source_path = temp.path().join("fixture.gltf");
     let capabilities = ModelImportCapabilities::full();
-    let mut values = model_import_settings_schema(capabilities)
-        .defaults()
-        .values()
-        .clone();
-    values.insert(
-        "generate_lightmap_uvs".into(),
-        ImporterSettingValue::Boolean(enabled),
-    );
-    values.insert(
-        "lightmap_uv_padding".into(),
-        ImporterSettingValue::Integer(4),
-    );
-    values.insert(
-        "lightmap_uv_resolution".into(),
-        ImporterSettingValue::Integer(128),
-    );
+    let mut values = model_import_settings_schema(capabilities).defaults().values().clone();
+    values.insert("generate_lightmap_uvs".into(), ImporterSettingValue::Boolean(enabled));
+    values.insert("lightmap_uv_padding".into(), ImporterSettingValue::Integer(4));
+    values.insert("lightmap_uv_resolution".into(), ImporterSettingValue::Integer(128));
     values
         .get_mut("lod")
         .unwrap()
@@ -104,15 +87,8 @@ fn generated_lightmap_uvs_cover_split_vertices_without_triangle_overlap() {
     let (mesh, _) = emit(&source, true);
     let uv = mesh.lightmap_uvs().expect("generated second UV set");
     assert_eq!(uv.len(), mesh.vertex_count());
-    assert!(
-        mesh.vertex_count() > source.positions.len(),
-        "closed mesh needs seams"
-    );
-    assert!(
-        uv.iter()
-            .flatten()
-            .all(|v| v.is_finite() && (0.0..=1.0).contains(v))
-    );
+    assert!(mesh.vertex_count() > source.positions.len(), "closed mesh needs seams");
+    assert!(uv.iter().flatten().all(|v| v.is_finite() && (0.0..=1.0).contains(v)));
     let triangles: Vec<[[f32; 2]; 3]> = mesh
         .indices
         .as_chunks::<3>()
@@ -121,8 +97,7 @@ fn generated_lightmap_uvs_cover_split_vertices_without_triangle_overlap() {
         .map(|i| [uv[i[0] as usize], uv[i[1] as usize], uv[i[2] as usize]])
         .collect();
     for (index, a) in triangles.iter().enumerate() {
-        let area =
-            (a[1][0] - a[0][0]) * (a[2][1] - a[0][1]) - (a[1][1] - a[0][1]) * (a[2][0] - a[0][0]);
+        let area = (a[1][0] - a[0][0]) * (a[2][1] - a[0][1]) - (a[1][1] - a[0][1]) * (a[2][0] - a[0][0]);
         assert!(area.abs() > 1e-7, "UV triangle must have positive area");
         for b in &triangles[index + 1..] {
             assert!(!positive_overlap(*a, *b), "UV triangle interiors overlap");
@@ -154,11 +129,7 @@ fn lightmap_seams_preserve_tangents_derived_from_the_original_surface() {
     let original = emit(&source, false).0;
     let generated = emit(&source, true).0;
     for (index, position) in generated.positions.iter().enumerate() {
-        let source_index = original
-            .positions
-            .iter()
-            .position(|p| p == position)
-            .unwrap();
+        let source_index = original.positions.iter().position(|p| p == position).unwrap();
         assert_eq!(generated.tangents[index], original.tangents[source_index]);
     }
 }
@@ -171,18 +142,12 @@ fn authored_second_set_and_disabled_generation_preserve_mesh_bytes() {
     assert_eq!(plain.indices, source.indices);
     assert_eq!(plain.uv_sets, source.uv_sets);
     assert!(plain.lightmap_uvs().is_none());
-    source.uv_sets.push(vec![
-        [0.125, 0.25],
-        [0.75, 0.25],
-        [0.125, 0.875],
-        [0.75, 0.875],
-    ]);
+    source
+        .uv_sets
+        .push(vec![[0.125, 0.25], [0.75, 0.25], [0.125, 0.875], [0.75, 0.875]]);
     let (disabled, bytes) = emit(&source, false);
     let (enabled, generated) = emit(&source, true);
     assert_eq!(generated, bytes);
     assert_eq!(enabled.uv_sets, source.uv_sets);
-    assert_eq!(
-        encode_mesh(&enabled).unwrap(),
-        encode_mesh(&disabled).unwrap()
-    );
+    assert_eq!(encode_mesh(&enabled).unwrap(), encode_mesh(&disabled).unwrap());
 }

@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use coreaudio::audio_unit::{AudioUnit, Element, Scope};
 use mach2::mach_time::{mach_absolute_time, mach_timebase_info, mach_timebase_info_data_t};
 use objc2_audio_toolbox::{
-    AURenderCallbackStruct, AudioUnitRender, AudioUnitRenderActionFlags,
-    kAudioOutputUnitProperty_SetInputCallback, kAudioUnitProperty_MaximumFramesPerSlice,
+    AURenderCallbackStruct, AudioUnitRender, AudioUnitRenderActionFlags, kAudioOutputUnitProperty_SetInputCallback,
+    kAudioUnitProperty_MaximumFramesPerSlice,
 };
 use objc2_avf_audio::AVAudioSession;
 use objc2_core_audio_types::{AudioBuffer, AudioBufferList, AudioTimeStamp, AudioTimeStampFlags};
@@ -40,23 +40,15 @@ impl Capture {
         ready: Arc<AtomicBool>,
     ) -> Result<Box<Self>, AudioError> {
         let frames: u32 = unit
-            .get_property(
-                kAudioUnitProperty_MaximumFramesPerSlice,
-                Scope::Global,
-                Element::Output,
-            )
+            .get_property(kAudioUnitProperty_MaximumFramesPerSlice, Scope::Global, Element::Output)
             .map_err(|error| AudioError::Device(error.to_string()))?;
         if frames == 0 || frames > 65_536 {
-            return Err(AudioError::Device(
-                "Apple capture slice capacity is invalid".into(),
-            ));
+            return Err(AudioError::Device("Apple capture slice capacity is invalid".into()));
         }
         let mut timebase = mach_timebase_info_data_t { numer: 0, denom: 0 };
         // SAFETY: the timebase output is writable and remains live for this call.
         if unsafe { mach_timebase_info(&mut timebase) } != 0 || timebase.denom == 0 {
-            return Err(AudioError::Device(
-                "Apple capture host timebase unavailable".into(),
-            ));
+            return Err(AudioError::Device("Apple capture host timebase unavailable".into()));
         }
         let buffers = CaptureBuffers::new(
             frames,
@@ -175,10 +167,7 @@ unsafe extern "C-unwind" fn receive(
     }
     // SAFETY: the unit supplies a live timestamp for the duration of this callback.
     let timestamp = unsafe { timestamp.as_ref() };
-    let (ticks, source) = if timestamp
-        .mFlags
-        .contains(AudioTimeStampFlags::HostTimeValid)
-    {
+    let (ticks, source) = if timestamp.mFlags.contains(AudioTimeStampFlags::HostTimeValid) {
         (timestamp.mHostTime, AudioTimestampSource::Host)
     } else {
         (
@@ -198,11 +187,10 @@ unsafe extern "C-unwind" fn receive(
     };
     for sink in &mut capture.buffers.sinks {
         if let Ok(mut callback) = sink.callback.try_lock() {
-            sink.adapter.push(
-                &capture.buffers.samples[..samples],
-                time,
-                |samples, time| callback(samples, time),
-            );
+            sink.adapter
+                .push(&capture.buffers.samples[..samples], time, |samples, time| {
+                    callback(samples, time)
+                });
         }
     }
     0

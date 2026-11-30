@@ -18,9 +18,7 @@ fn require_matching_binding(
     if morphs.binding_signature() == binding_signature {
         return Ok(());
     }
-    set_last_error(
-        "morph binding signature mismatch; reimport the model to regenerate its bindings",
-    );
+    set_last_error("morph binding signature mismatch; reimport the model to regenerate its bindings");
     Err(StatusCode::InvalidArgument)
 }
 

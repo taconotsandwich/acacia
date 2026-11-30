@@ -3,15 +3,14 @@
 
 use crate::native::{HostRequest, PresentationOperation};
 use crate::ui::{
-    UiActionBatch, UiActionCursor, UiActionCursorOverrun, UiActionEvent, UiActionModifiers,
-    UiActionPayload, UiActionPayloadData, UiActionReadError, UiActionReadErrorData, UiElementId,
-    UiEventId, UiEventPhase, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError,
-    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiSliceRef,
-    UiUnitScalar,
+    UiActionBatch, UiActionCursor, UiActionCursorOverrun, UiActionEvent, UiActionModifiers, UiActionPayload,
+    UiActionPayloadData, UiActionReadError, UiActionReadErrorData, UiElementId, UiEventId, UiEventPhase,
+    UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiPointerButton, UiPointerButtons, UiPointerFacts,
+    UiPointerId, UiPointerType, UiSliceRef, UiUnitScalar,
 };
 use crate::{
-    ComponentEditor, EditorGui, EditorPluginSession, EditorWindow, InspectorGui, SettingsPage,
-    UiAction, Value, component_editor, editor_window, json,
+    ComponentEditor, EditorGui, EditorPluginSession, EditorWindow, InspectorGui, SettingsPage, UiAction, Value,
+    component_editor, editor_window, json,
 };
 use std::{cell::RefCell, rc::Rc};
 
@@ -183,10 +182,7 @@ impl Reader {
             Self::Window => session.call("windowPresent", &json!({"test.action.reads": 1})),
             Self::SettingsPage => {
                 let shown = session.call("settingsSnapshot", &Value::Null).unwrap();
-                session.call(
-                    "settingsPresent",
-                    &json!({"instance": shown["instance"], "canvas": 1}),
-                )
+                session.call("settingsPresent", &json!({"instance": shown["instance"], "canvas": 1}))
             }
             Self::Inspector => session.call("inspectorPresent", &json!({"section": 1})),
         }
@@ -195,9 +191,7 @@ impl Reader {
 
     fn failures(self, session: &EditorPluginSession) -> Vec<String> {
         let failures = match self {
-            Self::Window => {
-                session.call("windowSnapshot", &Value::Null).unwrap()["failures"].clone()
-            }
+            Self::Window => session.call("windowSnapshot", &Value::Null).unwrap()["failures"].clone(),
             Self::SettingsPage => session.call("panelFailures", &Value::Null).unwrap(),
             Self::Inspector => session.call("inspectorFailures", &Value::Null).unwrap(),
         };
@@ -246,11 +240,7 @@ fn a_reader_the_stream_outran_gets_what_is_retained_and_hears_of_the_loss() {
 fn a_reader_that_has_read_nothing_yet_starts_at_the_live_edge_and_lost_nothing() {
     for reader in READERS {
         // What the stream retired or still holds was made before this reader.
-        let stream = Rc::new(RefCell::new(Stream::holding(
-            5,
-            7,
-            &[(5, "kept"), (6, "late")],
-        )));
+        let stream = Rc::new(RefCell::new(Stream::holding(5, 7, &[(5, "kept"), (6, "late")])));
         let session = session(&stream);
         reader.open(&session);
         reader.present(&session);
@@ -279,10 +269,7 @@ fn a_cursor_the_stream_never_issued_is_reported_and_the_reader_recovers() {
         assert_eq!(heard(), [] as [String; 0], "{reader:?}");
         let failures = reader.failures(&session);
         assert_eq!(failures.len(), 1, "{reader:?}: {failures:?}");
-        assert!(
-            failures[0].contains("never issued"),
-            "{reader:?}: {failures:?}"
-        );
+        assert!(failures[0].contains("never issued"), "{reader:?}: {failures:?}");
 
         *stream.borrow_mut() = Stream::holding(0, 3, &[(1, "kept"), (2, "late")]);
         reader.present(&session);

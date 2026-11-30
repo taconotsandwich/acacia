@@ -4,10 +4,7 @@ use acacia_core::{Asset, AssetId};
 use acacia_light3d::ProbeVolumeSample;
 use std::fs;
 
-fn execute(
-    type_name: &str,
-    request: &ImportExecuteRequest,
-) -> Result<ImportResult, AssetRegistryError> {
+fn execute(type_name: &str, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
     let importer = lighting_data()
         .into_iter()
         .find(|importer| importer.type_name() == type_name)
@@ -45,22 +42,14 @@ fn lighting_sources_publish_validated_typed_payloads() {
         let request = acacia_import_test_support::requests::execute_request(
             AssetId::new(),
             path.to_string_lossy().into_owned(),
-            directory
-                .path()
-                .join("cache")
-                .to_string_lossy()
-                .into_owned(),
+            directory.path().join("cache").to_string_lossy().into_owned(),
             acacia_asset::ImporterSettings::empty(),
         );
         let result = execute(type_name, &request).unwrap();
         assert_eq!(result.outputs[0].type_name, type_name);
         assert!(result.outputs[0].output_path.ends_with(".acaciadata"));
         assert_eq!(fs::read(&result.outputs[0].output_path).unwrap(), expected);
-        fs::write(
-            &path,
-            source.replace("rgba16_float = [", "rgba16_float = [70000,"),
-        )
-        .unwrap();
+        fs::write(&path, source.replace("rgba16_float = [", "rgba16_float = [70000,")).unwrap();
         assert!(execute(type_name, &request).is_err());
     }
 }

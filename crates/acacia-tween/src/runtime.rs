@@ -214,9 +214,7 @@ impl TweenRuntime {
         self.playbacks.len()
     }
     pub fn snapshots(&self) -> impl ExactSizeIterator<Item = crate::TweenSnapshot> + '_ {
-        self.playbacks
-            .iter()
-            .map(|(_, playback)| playback.current_snapshot())
+        self.playbacks.iter().map(|(_, playback)| playback.current_snapshot())
     }
 
     /// The live playback an identity names. Retired slots and earlier sessions
@@ -262,11 +260,8 @@ impl TweenRuntime {
             return Ok(());
         }
         let external = ExternalPending::of(world);
-        let reserved =
-            self.active_count() + self.live_callback_nodes + self.outputs.preview_writers * 2;
-        if self.pending_count_with(external) + reserved + additional
-            > self.limits.pending_notifications as usize
-        {
+        let reserved = self.active_count() + self.live_callback_nodes + self.outputs.preview_writers * 2;
+        if self.pending_count_with(external) + reserved + additional > self.limits.pending_notifications as usize {
             Err(TweenError::CapacityExceeded)
         } else {
             Ok(())
@@ -290,12 +285,7 @@ impl TweenRuntime {
 
 /// Advance one time domain and update phase. User callbacks remain queued until
 /// dispatch, allowing all native bookkeeping to finish before reentrant code.
-pub fn advance(
-    world: &mut World,
-    delta: f64,
-    clock: TweenClock,
-    phase: TweenUpdatePhase,
-) -> Result<(), TweenError> {
+pub fn advance(world: &mut World, delta: f64, clock: TweenClock, phase: TweenUpdatePhase) -> Result<(), TweenError> {
     advancement::run(world, delta, clock, phase)
 }
 
@@ -313,11 +303,7 @@ pub(crate) fn preflight(
     };
     // Every live writer needing a new sample is the worst case. Only when that
     // does not fit is it worth counting which writers already have one.
-    if runtime.live_outputs != 0
-        && runtime
-            .require_output_space(world, runtime.live_outputs)
-            .is_err()
-    {
+    if runtime.live_outputs != 0 && runtime.require_output_space(world, runtime.live_outputs).is_err() {
         let outputs = runtime
             .playbacks
             .iter()
@@ -338,8 +324,7 @@ pub(crate) fn preflight(
             continue;
         }
         let end = (playback.elapsed + delta * playback.time_scale).min(f64::MAX);
-        remaining -=
-            playback.count_callbacks(playback.elapsed, end, !playback.started, remaining)?;
+        remaining -= playback.count_callbacks(playback.elapsed, end, !playback.started, remaining)?;
     }
     Ok(())
 }
@@ -486,12 +471,10 @@ fn retire_session(world: &mut World) {
             match event {
                 Notification::Marker { suppressed, .. } => *suppressed = true,
                 Notification::Termination {
-                    suppress_completion,
-                    ..
+                    suppress_completion, ..
                 }
                 | Notification::Retirement {
-                    suppress_completion,
-                    ..
+                    suppress_completion, ..
                 } => {
                     *suppress_completion = true;
                 }

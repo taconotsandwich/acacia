@@ -9,12 +9,11 @@
 //! of UI keyboard or composition state.
 
 use acacia_ui_api::{
-    UiActionModifiers, UiFocusDirection, UiPointerButton, UiPointerButtons, UiPointerId,
-    UiPointerType, UiUnitScalar,
+    UiActionModifiers, UiFocusDirection, UiPointerButton, UiPointerButtons, UiPointerId, UiPointerType, UiUnitScalar,
 };
 use acacia_window::{
-    WindowComposition, WindowInputFrames, WindowMouseButton, WindowPointer, WindowPointerId,
-    WindowPointerKind, WindowPointerSample, WindowTextEvent,
+    WindowComposition, WindowInputFrames, WindowMouseButton, WindowPointer, WindowPointerId, WindowPointerKind,
+    WindowPointerSample, WindowTextEvent,
 };
 
 use super::*;
@@ -200,19 +199,13 @@ pub(super) struct RoutedFrame<'a> {
 
 impl RoutedFrame<'_> {
     pub(super) fn position(&self, pointer: UiPointerId) -> Option<[f32; 2]> {
-        let index = self
-            .pointers
-            .iter()
-            .position(|frame| frame.pointer == pointer)?;
+        let index = self.pointers.iter().position(|frame| frame.pointer == pointer)?;
         self.positions.get(index).copied().flatten()
     }
 
     /// This frame's facts for `pointer`, while the window still reports it.
     pub(super) fn pointer(&self, pointer: UiPointerId) -> Option<PointerFrame> {
-        self.pointers
-            .iter()
-            .find(|frame| frame.pointer == pointer)
-            .copied()
+        self.pointers.iter().find(|frame| frame.pointer == pointer).copied()
     }
 
     /// Whether `pointer` is still held down.
@@ -222,10 +215,7 @@ impl RoutedFrame<'_> {
 
     /// The element `pointer` is over this frame.
     pub(super) fn target(&self, pointer: UiPointerId) -> Option<u32> {
-        let index = self
-            .pointers
-            .iter()
-            .position(|frame| frame.pointer == pointer)?;
+        let index = self.pointers.iter().position(|frame| frame.pointer == pointer)?;
         self.targets[index]
     }
 }
@@ -268,10 +258,7 @@ pub(super) fn read_pointer_frames(
         let button = semantic_button(edge.button);
         let previous = current[index].position;
         let mut frame = pointer_frame(pointers[index], edge.sample, scale);
-        frame.delta = [
-            frame.position[0] - previous[0],
-            frame.position[1] - previous[1],
-        ];
+        frame.delta = [frame.position[0] - previous[0], frame.position[1] - previous[1]];
         if !edge.pressed && frame.delta != [0.0; 2] {
             // Travel that arrives with a release was made with the button
             // still down. It is routed first as a move of the held pointer, so
@@ -312,10 +299,7 @@ pub(super) fn read_pointer_frames(
     for (frame, pointer) in current.iter_mut().zip(pointers.iter().copied()) {
         let previous = frame.position;
         *frame = pointer_frame(pointer, pointer.sample(), scale);
-        frame.delta = [
-            frame.position[0] - previous[0],
-            frame.position[1] - previous[1],
-        ];
+        frame.delta = [frame.position[0] - previous[0], frame.position[1] - previous[1]];
     }
     let mut last = PointerFrames::new(current);
     if let Some(pointer) = pointers.get(last.primary) {
@@ -341,10 +325,7 @@ fn primary_pointer(pointers: &[PointerFrame]) -> Option<usize> {
         if pointer.pointer_type == UiPointerType::Mouse {
             return Some(index);
         }
-        let active = pointer.any_held
-            || pointer.delta != [0.0, 0.0]
-            || pointer.down.is_some()
-            || pointer.up.is_some();
+        let active = pointer.any_held || pointer.delta != [0.0, 0.0] || pointer.down.is_some() || pointer.up.is_some();
         if active && live.is_none_or(|current| pointer.pointer < pointers[current].pointer) {
             live = Some(index);
         }
@@ -392,9 +373,7 @@ fn semantic_button(button: WindowMouseButton) -> UiPointerButton {
         WindowMouseButton::Left => UiPointerButton::Primary,
         WindowMouseButton::Right => UiPointerButton::Secondary,
         WindowMouseButton::Middle => UiPointerButton::Auxiliary,
-        WindowMouseButton::Back | WindowMouseButton::Forward | WindowMouseButton::Other => {
-            UiPointerButton::None
-        }
+        WindowMouseButton::Back | WindowMouseButton::Forward | WindowMouseButton::Other => UiPointerButton::None,
     }
 }
 

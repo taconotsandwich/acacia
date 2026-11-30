@@ -109,8 +109,7 @@ MipStreaming = false
     let descriptor = registry
         .get_by_name("Terrain3D")
         .expect("Terrain3D descriptor registered");
-    (descriptor.deserialize_fn)(&mut world, entity, &value)
-        .expect("descriptor accepts the spec §10 schema");
+    (descriptor.deserialize_fn)(&mut world, entity, &value).expect("descriptor accepts the spec §10 schema");
 
     // Tick the world so the schedule (if any) gets a chance to run —
     // the descriptor's job is done by the deserialize call above; this
@@ -176,8 +175,7 @@ TileWorldSize = 128.0
     let (mut world, registry) = fresh_world_and_registry();
     let entity = world.spawn();
     let descriptor = registry.get_by_name("Terrain3D").unwrap();
-    (descriptor.deserialize_fn)(&mut world, entity, &value)
-        .expect("descriptor accepts the minimal schema");
+    (descriptor.deserialize_fn)(&mut world, entity, &value).expect("descriptor accepts the minimal schema");
 
     let terrain = world.get_component::<Terrain3D>(entity).unwrap();
     assert_eq!(terrain.terrain_data.id(), data_id);

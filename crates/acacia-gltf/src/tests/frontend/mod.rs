@@ -1,7 +1,7 @@
 use super::*;
 use acacia_asset::{
-    ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest, ImportPrimaryInput,
-    ImporterActionIdentity, ImporterImplementation, hash_bytes,
+    ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest, ImportPrimaryInput, ImporterActionIdentity,
+    ImporterImplementation, hash_bytes,
 };
 use acacia_model_import::ModelImportSettings;
 
@@ -173,9 +173,10 @@ fn texture_transform_divergence_is_diagnosed_per_material() {
     assert_eq!(model.materials[0].tiling, [2.0, 2.0]);
     assert_eq!(model.materials[0].offset, [0.1, 0.1]);
     assert!(
-        model.diagnostics.iter().any(|line| {
-            line.contains("metallic_roughness") && line.contains("differs from the base-color slot")
-        }),
+        model
+            .diagnostics
+            .iter()
+            .any(|line| { line.contains("metallic_roughness") && line.contains("differs from the base-color slot") }),
         "expected a divergent-transform diagnostic, got: {:?}",
         model.diagnostics
     );
@@ -213,8 +214,7 @@ fn texture_transform_falls_back_to_normal_without_a_base_texture() {
     assert_eq!(material.offset, [0.2, 0.3]);
     assert_eq!(material.ext.uv_rotation, Some(0.5));
     assert!(model.diagnostics.iter().any(|line| {
-        line.contains("occlusion")
-            && line.contains("normal slot selected because no base-color texture is authored")
+        line.contains("occlusion") && line.contains("normal slot selected because no base-color texture is authored")
     }));
 }
 
@@ -242,9 +242,12 @@ fn explicit_identity_base_texture_blocks_core_transform_fallback() {
 
     assert_eq!(model.materials[0].tiling, [1.0, 1.0]);
     assert_eq!(model.materials[0].offset, [0.0, 0.0]);
-    assert!(model.diagnostics.iter().any(|line| {
-        line.contains("normal") && line.contains("differs from the base-color slot")
-    }));
+    assert!(
+        model
+            .diagnostics
+            .iter()
+            .any(|line| { line.contains("normal") && line.contains("differs from the base-color slot") })
+    );
 }
 
 #[test]
@@ -296,13 +299,7 @@ fn specular_sources_are_preserved_for_channel_packing() {
             }"#,
     );
     let settings = resolved(ModelImportSettings::default());
-    let distinct_model = build_document(
-        &distinct,
-        &[],
-        &[embedded_image(), embedded_image()],
-        &settings,
-    )
-    .unwrap();
+    let distinct_model = build_document(&distinct, &[], &[embedded_image(), embedded_image()], &settings).unwrap();
     assert_ne!(
         distinct_model.materials[0].ext.specular_texture,
         distinct_model.materials[0].ext.specular_color_texture
@@ -367,8 +364,7 @@ fn raw_extension_texture_transform_reports_shared_transform_limit() {
             }"#,
     );
     let settings = resolved(ModelImportSettings::default());
-    let model =
-        build_document(&doc, &[], &[embedded_image(), embedded_image()], &settings).unwrap();
+    let model = build_document(&doc, &[], &[embedded_image(), embedded_image()], &settings).unwrap();
 
     assert!(model.diagnostics.iter().any(|line| {
         line.contains("KHR_materials_clearcoat.clearcoatTexture")
@@ -464,9 +460,7 @@ fn clearcoat_and_sheen_texture_samplers_are_preserved_per_slot() {
     assert_eq!(clearcoat.min, SamplerFilter::Nearest);
     assert_eq!(clearcoat.mip, SamplerFilter::Nearest);
 
-    let clearcoat_roughness = samplers
-        .clearcoat_roughness
-        .expect("clearcoat roughness sampler");
+    let clearcoat_roughness = samplers.clearcoat_roughness.expect("clearcoat roughness sampler");
     assert_eq!(clearcoat_roughness.wrap_u, SamplerWrap::Mirror);
     assert_eq!(clearcoat_roughness.wrap_v, SamplerWrap::Clamp);
     assert_eq!(clearcoat_roughness.mag, SamplerFilter::Linear);
@@ -528,10 +522,7 @@ fn extension_samplers_and_zero_strength_anisotropy_are_preserved_for_packing() {
     assert_eq!(ext.anisotropy_strength, Some(0.0));
     assert!(ext.anisotropy_texture.is_some());
     assert_eq!(
-        ext.samplers
-            .transmission
-            .expect("transmission sampler")
-            .wrap_u,
+        ext.samplers.transmission.expect("transmission sampler").wrap_u,
         SamplerWrap::Clamp
     );
     assert_eq!(
@@ -560,11 +551,7 @@ fn packed_material_uv_set_mismatches_warn_once() {
     )
     .unwrap();
     assert_eq!(
-        model
-            .diagnostics
-            .iter()
-            .filter(|line| line.contains("UV sets"))
-            .count(),
+        model.diagnostics.iter().filter(|line| line.contains("UV sets")).count(),
         1
     );
 }

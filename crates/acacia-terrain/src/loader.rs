@@ -13,9 +13,7 @@ use crate::MAX_RESOLUTION;
 use crate::data::TerrainData;
 use crate::hole_mask::HOLE_SENTINEL_HEIGHT;
 use crate::layer::TerrainLayer;
-use crate::stored::{
-    StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer,
-};
+use crate::stored::{StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
 use crate::{MAX_GRID_AXIS, is_power_of_two_plus_one_resolution};
 
 /// File-name suffix that marks a directory as a terrain composite
@@ -87,15 +85,13 @@ impl TerrainDirectoryLoader {
 
         let toml_path = path.join(ACACIA_TERRAIN_HEADER_FILE);
         let text = std::fs::read_to_string(&toml_path).map_err(|e| match e.kind() {
-            std::io::ErrorKind::NotFound => AssetError::NotFound(format!(
-                "missing `{ACACIA_TERRAIN_HEADER_FILE}` in {}",
-                path.display(),
-            )),
+            std::io::ErrorKind::NotFound => {
+                AssetError::NotFound(format!("missing `{ACACIA_TERRAIN_HEADER_FILE}` in {}", path.display(),))
+            }
             _ => AssetError::Io(e),
         })?;
 
-        let stored: StoredTerrainData =
-            toml::from_str(&text).map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        let stored: StoredTerrainData = toml::from_str(&text).map_err(|e| AssetError::Deserialize(e.to_string()))?;
 
         if stored.layers.len() > TerrainData::MAX_LAYERS {
             return Err(AssetError::Deserialize(format!(
@@ -111,9 +107,7 @@ impl TerrainDirectoryLoader {
         }
 
         let header = stored.terrain;
-        let tile_prefix_path = path
-            .join(ACACIA_TERRAIN_TILES_DIR)
-            .join(ACACIA_TERRAIN_TILE_STEM);
+        let tile_prefix_path = path.join(ACACIA_TERRAIN_TILES_DIR).join(ACACIA_TERRAIN_TILE_STEM);
         let tile_path_prefix = tile_prefix_path.to_string_lossy().into_owned();
 
         let physics = stored.physics;
@@ -175,9 +169,7 @@ fn validate_header(header: &StoredTerrainHeader) -> Result<(), AssetError> {
         ("splatmap_resolution", header.splatmap_resolution),
     ] {
         if res == 0 || res > MAX_RESOLUTION {
-            return Err(fail(format!(
-                "{label} must be in 1..={MAX_RESOLUTION}, got {res}",
-            )));
+            return Err(fail(format!("{label} must be in 1..={MAX_RESOLUTION}, got {res}",)));
         }
     }
     if !is_power_of_two_plus_one_resolution(header.heightmap_resolution) {
@@ -200,14 +192,10 @@ fn validate_header(header: &StoredTerrainHeader) -> Result<(), AssetError> {
     }
     let (min_h, max_h) = (header.height_range[0], header.height_range[1]);
     if !(min_h.is_finite() && max_h.is_finite()) {
-        return Err(fail(format!(
-            "height_range must be finite, got [{min_h}, {max_h}]",
-        )));
+        return Err(fail(format!("height_range must be finite, got [{min_h}, {max_h}]",)));
     }
     if min_h >= max_h {
-        return Err(fail(format!(
-            "height_range min must be < max, got [{min_h}, {max_h}]",
-        )));
+        return Err(fail(format!("height_range min must be < max, got [{min_h}, {max_h}]",)));
     }
     if min_h == HOLE_SENTINEL_HEIGHT {
         return Err(fail(format!(
@@ -274,9 +262,7 @@ fn validate_layer(layer: &StoredTerrainLayer, idx: usize) -> Result<(), AssetErr
     ] {
         let Some(path) = path else { continue };
         if path.is_empty() {
-            return Err(fail(format!(
-                "layer[{idx}].{field} must be a non-empty relative path",
-            )));
+            return Err(fail(format!("layer[{idx}].{field} must be a non-empty relative path",)));
         }
         if path.contains('\\') {
             return Err(fail(format!(

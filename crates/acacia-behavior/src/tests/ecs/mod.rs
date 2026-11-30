@@ -29,9 +29,7 @@ fn leaf_vm(kind: crate::BtNodeKind) -> BehaviorVm {
 
 #[test]
 fn tick_phase_is_stable_for_an_owner_and_spreads_a_crowd() {
-    let owner = |index, generation, attachment| {
-        BehaviorOwner::new(Entity::new(index, generation), 7, attachment)
-    };
+    let owner = |index, generation, attachment| BehaviorOwner::new(Entity::new(index, generation), 7, attachment);
     let phase = owner(12, 1, 3).tick_phase(8);
     assert_eq!(owner(12, 1, 3).tick_phase(8), phase);
     assert_eq!(
@@ -60,10 +58,7 @@ fn leaf_can_mutate_ecs_between_suspended_vm_steps() {
         .register_clonable_component::<LeafSideEffect>("LeafSideEffect");
     let entity = app.world.spawn();
     let mut runtimes = BehaviorRuntimeSet::default();
-    let id = runtimes.insert(BehaviorInstance::new(
-        BehaviorOwner::new(entity, 2, 3),
-        condition_vm(),
-    ));
+    let id = runtimes.insert(BehaviorInstance::new(BehaviorOwner::new(entity, 2, 3), condition_vm()));
     app.world.add_component(entity, runtimes);
     app.world.add_component(entity, LeafSideEffect::default());
 
@@ -144,10 +139,7 @@ fn owner_teardown_releases_active_tasks_without_managed_code() {
         panic!("task should yield a leaf");
     };
     runtimes.insert(BehaviorInstance::new(owner, suspended));
-    runtimes.insert(BehaviorInstance::new(
-        owner,
-        leaf_vm(crate::BtNodeKind::Task),
-    ));
+    runtimes.insert(BehaviorInstance::new(owner, leaf_vm(crate::BtNodeKind::Task)));
 
     let released = runtimes.remove_owner(owner);
 
@@ -159,16 +151,8 @@ fn owner_teardown_releases_active_tasks_without_managed_code() {
             .map(|exit| (Some(exit.execution), exit.status, exit.cause))
             .collect::<Vec<_>>(),
         vec![
-            (
-                started.execution,
-                LayerStatus::Running,
-                ExitCause::OwnerLost
-            ),
-            (
-                in_flight.execution,
-                LayerStatus::Running,
-                ExitCause::OwnerLost
-            ),
+            (started.execution, LayerStatus::Running, ExitCause::OwnerLost),
+            (in_flight.execution, LayerStatus::Running, ExitCause::OwnerLost),
         ]
     );
     assert!(runtimes.is_empty());
@@ -186,10 +170,7 @@ fn entity_clones_do_not_inherit_live_behavior_instances() {
     ));
     app.world.add_component(source, runtimes);
 
-    let cloned = app
-        .world
-        .clone_entity_recursive(source, None)
-        .expect("cloned entity");
+    let cloned = app.world.clone_entity_recursive(source, None).expect("cloned entity");
 
     assert_eq!(
         app.world
@@ -198,11 +179,7 @@ fn entity_clones_do_not_inherit_live_behavior_instances() {
             .len(),
         1
     );
-    assert!(
-        app.world
-            .get_component::<BehaviorRuntimeSet>(cloned)
-            .is_none()
-    );
+    assert!(app.world.get_component::<BehaviorRuntimeSet>(cloned).is_none());
 }
 
 fn leaf_graph(kind: crate::BtNodeKind) -> Vec<u8> {

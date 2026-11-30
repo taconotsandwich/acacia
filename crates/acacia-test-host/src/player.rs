@@ -6,8 +6,8 @@ use std::{
 use acacia_runtime::{EnvOverrides, TestAppMode, TestAppOptions};
 use acacia_script_rs::NodeRef;
 use acacia_test::{
-    FailureKind, ProjectTestWorker, TestFailure, TestHost, TestLanguage, TestOptions,
-    TestPresentation, TestSessionRequest, TestSessionResponse, native,
+    FailureKind, ProjectTestWorker, TestFailure, TestHost, TestLanguage, TestOptions, TestPresentation,
+    TestSessionRequest, TestSessionResponse, native,
 };
 
 use crate::{Host, TestSession, evidence::Evidence};
@@ -52,10 +52,7 @@ impl ProjectTestWorker for PlayerWorker {
             .request(request)
     }
 
-    fn test_session(
-        &mut self,
-        request: TestSessionRequest,
-    ) -> Result<TestSessionResponse, TestFailure> {
+    fn test_session(&mut self, request: TestSessionRequest) -> Result<TestSessionResponse, TestFailure> {
         match request {
             TestSessionRequest::Discover { gpu_adapter, .. } => {
                 self.ensure_idle()?;
@@ -94,14 +91,7 @@ impl ProjectTestWorker for PlayerWorker {
                 update_baselines,
             } => {
                 self.ensure_idle()?;
-                let outcome = self.start(
-                    &project_root,
-                    &id,
-                    options,
-                    artifact_root,
-                    user_root,
-                    update_baselines,
-                );
+                let outcome = self.start(&project_root, &id, options, artifact_root, user_root, update_baselines);
                 match outcome {
                     Ok(response) => Ok(response),
                     Err(failure) => {
@@ -115,19 +105,13 @@ impl ProjectTestWorker for PlayerWorker {
                 }
             }
             TestSessionRequest::Advance => {
-                let session = self
-                    .session
-                    .as_mut()
-                    .ok_or_else(|| setup("no active Player test"))?;
+                let session = self.session.as_mut().ok_or_else(|| setup("no active Player test"))?;
                 Ok(TestSessionResponse::Progress {
                     state: pollster::block_on(session.advance(&mut self.host)),
                 })
             }
             TestSessionRequest::Finish { cancel } => {
-                let session = self
-                    .session
-                    .take()
-                    .ok_or_else(|| setup("no active Player test"))?;
+                let session = self.session.take().ok_or_else(|| setup("no active Player test"))?;
                 Ok(TestSessionResponse::Finished {
                     result: Box::new(pollster::block_on(session.finish(&mut self.host, cancel))),
                 })
@@ -183,10 +167,7 @@ impl PlayerWorker {
             self.user = Some(user);
             (remote.evidence(id, update).map_err(setup)?, user_root)
         } else {
-            (
-                Evidence::new(artifacts, project, id, update).map_err(setup)?,
-                user_root,
-            )
+            (Evidence::new(artifacts, project, id, update).map_err(setup)?, user_root)
         };
         let clock = acacia_app::ControlledClock {
             frame_delta_secs: options.frame_delta_secs,
@@ -204,9 +185,7 @@ impl PlayerWorker {
             |app, info| {
                 evidence.install(app);
                 let managed = boot::managed_tests(&mut app.world)?;
-                if let Err(failure) =
-                    boot::preflight(info, &options, boot::managed_host_loaded(&app.world))
-                {
+                if let Err(failure) = boot::preflight(info, &options, boot::managed_host_loaded(&app.world)) {
                     let message = failure.to_string();
                     rejected = Some(failure);
                     return Err(message);
@@ -221,12 +200,10 @@ impl PlayerWorker {
                 aliases = boot::aliases(&app.world);
                 acacia_runtime::apply_controlled_clock(app, clock)?;
                 if descriptor.language == TestLanguage::Rust {
-                    native::begin(id, aliases.clone(), options.clone())
-                        .map_err(|error| error.to_string())?;
+                    native::begin(id, aliases.clone(), options.clone()).map_err(|error| error.to_string())?;
                     boot::append_driver(&mut app.world);
                 }
-                native::install_gameplay_fault_observer(&mut app.world)
-                    .map_err(|error| error.to_string())?;
+                native::install_gameplay_fault_observer(&mut app.world).map_err(|error| error.to_string())?;
                 Ok(())
             },
         )
@@ -236,10 +213,7 @@ impl PlayerWorker {
         let managed = descriptor.language == TestLanguage::Csharp;
         let session = TestSession::new(descriptor, evidence, aliases);
         self.session = Some(session);
-        let session = self
-            .session
-            .as_mut()
-            .expect("test session was just installed");
+        let session = self.session.as_mut().expect("test session was just installed");
         if managed {
             pollster::block_on(session.start_managed(&mut self.host, None))?;
         }

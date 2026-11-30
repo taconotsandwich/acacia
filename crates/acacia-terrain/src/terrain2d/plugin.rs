@@ -4,8 +4,7 @@ use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 
 use super::{
-    ShapeMeshCache, ShapeProfileLoader, Terrain2D, rebuild_terrain2d_mesh_system,
-    register_terrain2d_descriptor,
+    ShapeMeshCache, ShapeProfileLoader, Terrain2D, rebuild_terrain2d_mesh_system, register_terrain2d_descriptor,
 };
 
 pub struct TerrainPlugin2D;
@@ -18,14 +17,10 @@ impl Plugin for TerrainPlugin2D {
             app.world
                 .register_component::<acacia_physics2d::Collider2D>("Collider2D");
             app.world
-                .register_component::<super::collider::ShapeColliderWarning>(
-                    "ShapeColliderWarning",
-                );
+                .register_component::<super::collider::ShapeColliderWarning>("ShapeColliderWarning");
         }
-        app.world
-            .register_component::<ShapeMeshCache>("ShapeMeshCache");
-        app.world
-            .register_component::<GlobalTransform2D>("GlobalTransform2D");
+        app.world.register_component::<ShapeMeshCache>("ShapeMeshCache");
+        app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_terrain2d_descriptor(registry);
         }

@@ -16,11 +16,7 @@ fn eviction(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
 
         // Only this case includes pool construction/insertion. Drop is excluded.
         group.bench_function(BenchmarkId::new("cold_insert", size), |b| {
-            b.iter_batched(
-                || (),
-                |()| black_box(workload.populate()),
-                BatchSize::NumIterations(64),
-            );
+            b.iter_batched(|| (), |()| black_box(workload.populate()), BatchSize::NumIterations(64));
         });
         let mut pool = workload.populate();
         workload.re_reference_reinsert(&mut pool);

@@ -50,12 +50,7 @@ fn test_bone_transform_trs_roundtrip() {
 
 fn make_test_skeleton() -> Skeleton {
     Skeleton::new(
-        vec![
-            "Root".into(),
-            "Spine".into(),
-            "Head".into(),
-            "LeftArm".into(),
-        ],
+        vec!["Root".into(), "Spine".into(), "Head".into(), "LeftArm".into()],
         vec![-1, 0, 1, 1],
         vec![BoneTransform::IDENTITY; 4],
         vec![Mat4::IDENTITY; 4],

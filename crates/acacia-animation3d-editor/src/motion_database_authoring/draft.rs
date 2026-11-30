@@ -4,8 +4,8 @@ use acacia_core::AssetId;
 
 use super::preview::{MotionDatabasePlayer, MotionDatabasePreviewSnapshot, MotionSearchSettings};
 use super::{
-    MotionDatabaseAuthoringError, MotionDatabaseDiagnostic, MotionDatabaseDocument,
-    MotionDatabaseSource, MotionDatabaseSubject,
+    MotionDatabaseAuthoringError, MotionDatabaseDiagnostic, MotionDatabaseDocument, MotionDatabaseSource,
+    MotionDatabaseSubject,
 };
 
 /// A bone of the database's skeleton, as a pose bone row can name it.
@@ -122,8 +122,7 @@ impl MotionDatabaseEditorSession {
         if document.source_bytes() == self.document.source_bytes() {
             return false;
         }
-        self.undo
-            .push(std::mem::replace(&mut self.document, document));
+        self.undo.push(std::mem::replace(&mut self.document, document));
         self.redo.clear();
         true
     }
@@ -132,8 +131,7 @@ impl MotionDatabaseEditorSession {
         let Some(previous) = self.undo.pop() else {
             return false;
         };
-        self.redo
-            .push(std::mem::replace(&mut self.document, previous));
+        self.redo.push(std::mem::replace(&mut self.document, previous));
         true
     }
 
@@ -164,10 +162,7 @@ impl MotionDatabaseEditorSession {
     }
 
     /// What the current draft bakes to, or why it cannot be asked.
-    pub fn set_checked(
-        &mut self,
-        check: Result<MotionDatabaseCheck, MotionDatabaseAuthoringError>,
-    ) {
+    pub fn set_checked(&mut self, check: Result<MotionDatabaseCheck, MotionDatabaseAuthoringError>) {
         self.revision = self.revision.saturating_add(1);
         let check = check.unwrap_or_else(|error| MotionDatabaseCheck {
             diagnostics: vec![MotionDatabaseDiagnostic {
@@ -194,10 +189,7 @@ impl MotionDatabaseEditorSession {
 
     /// Search settings belong to the graph node that plays a database, so the
     /// ones tried here stay with the preview and are not saved.
-    pub fn set_settings(
-        &mut self,
-        settings: MotionSearchSettings,
-    ) -> Result<bool, MotionDatabaseAuthoringError> {
+    pub fn set_settings(&mut self, settings: MotionSearchSettings) -> Result<bool, MotionDatabaseAuthoringError> {
         settings
             .validate()
             .map_err(MotionDatabaseAuthoringError::Incompatible)?;

@@ -9,11 +9,7 @@ pub fn ui_paint_system(world: &mut World) {
     // world borrow below; absent for shipped games, so this is a no-op for them.
     let selection_highlight = world
         .get_resource::<UiDebugHighlight>()
-        .and_then(|highlight| {
-            highlight
-                .rect
-                .map(|rect| (rect, highlight.color, highlight.thickness))
-        });
+        .and_then(|highlight| highlight.rect.map(|rect| (rect, highlight.color, highlight.thickness)));
     // The rasterized ramps outlive the frame that filled them: a row a gradient
     // was given is still its row next frame, so the store is a resource rather
     // than something the draw list carries. Paint is the first to want one, so
@@ -23,10 +19,7 @@ pub fn ui_paint_system(world: &mut World) {
     }
     // The image masks `hit-test-alpha` reads are asked for here and built by
     // the upload, so they too outlive a frame.
-    if !world
-        .resources()
-        .contains::<acacia_ui_paint::UiImageCoverage>()
-    {
+    if !world.resources().contains::<acacia_ui_paint::UiImageCoverage>() {
         world.insert_resource(acacia_ui_paint::UiImageCoverage::default());
     }
     let frame_context = ui_frame_context(world);
@@ -105,18 +98,14 @@ pub fn ui_paint_system(world: &mut World) {
             overlay_builder.pop_layer();
         }
         let batch_count = overlay_builder.batch_len() - batch_start;
-        let layout_size = state
-            .last_layout_size
-            .unwrap_or_else(|| match state.render_mode {
-                acacia_ui_mount::canvas::RenderMode::WorldSpace => [
-                    (state.world_size[0] * state.pixels_per_unit).max(1.0),
-                    (state.world_size[1] * state.pixels_per_unit).max(1.0),
-                ],
-                acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay
-                | acacia_ui_mount::canvas::RenderMode::ScreenSpaceCamera => {
-                    state.reference_resolution
-                }
-            });
+        let layout_size = state.last_layout_size.unwrap_or_else(|| match state.render_mode {
+            acacia_ui_mount::canvas::RenderMode::WorldSpace => [
+                (state.world_size[0] * state.pixels_per_unit).max(1.0),
+                (state.world_size[1] * state.pixels_per_unit).max(1.0),
+            ],
+            acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay
+            | acacia_ui_mount::canvas::RenderMode::ScreenSpaceCamera => state.reference_resolution,
+        });
         // A canvas whose batches ask to be drawn through a transform needs a
         // view matrix per transform, so a canvas owns a block of views rather
         // than one: its own, then one for each distinct transform it asked for.
@@ -170,12 +159,7 @@ pub fn ui_paint_system(world: &mut World) {
     mounts.restore(&mut store);
 
     if let Some(list) = world_list.as_deref_mut() {
-        super::world_text::append_world_text(
-            prepared_world_text,
-            &mut overlay_builder,
-            list,
-            &mut next_view_index,
-        );
+        super::world_text::append_world_text(prepared_world_text, &mut overlay_builder, list, &mut next_view_index);
     }
 
     let Some(mut gradient_ramps) = resources.borrow_mut::<UiGradientRamps>() else {

@@ -8,9 +8,7 @@
 //! already carries (see `collider_props_from_ffi`).
 
 use acacia_core::Entity;
-use acacia_physics2d::components::{
-    BodyType2D, ColliderProps2D, Interpolation2D, Rigidbody2D, WorldId2D,
-};
+use acacia_physics2d::components::{BodyType2D, ColliderProps2D, Interpolation2D, Rigidbody2D, WorldId2D};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiVec2, StatusCode};
@@ -212,10 +210,7 @@ pub(super) fn vec2_from_ffi_checked(value: FfiVec2, name: &str) -> Result<Vec2, 
     Ok(Vec2::new(value.x, value.y))
 }
 
-pub(super) fn nonzero_vec2_from_ffi_checked(
-    value: FfiVec2,
-    name: &str,
-) -> Result<Vec2, StatusCode> {
+pub(super) fn nonzero_vec2_from_ffi_checked(value: FfiVec2, name: &str) -> Result<Vec2, StatusCode> {
     let value = vec2_from_ffi_checked(value, name)?;
     let length_squared = value.length_squared();
     if !length_squared.is_finite() || length_squared <= 0.0 {
@@ -265,10 +260,7 @@ pub fn rigidbody_from_ffi(ffi: FfiRigidbody2D) -> Result<Rigidbody2D, StatusCode
         freeze_position: glam::BVec2::new(ffi.freeze_position.x != 0, ffi.freeze_position.y != 0),
         ccd_enabled: ffi.ccd_enabled != 0,
         mass_override: if ffi.has_mass_override != 0 {
-            Some(require_positive(
-                ffi.mass_override,
-                "2D rigidbody mass override",
-            )?)
+            Some(require_positive(ffi.mass_override, "2D rigidbody mass override")?)
         } else {
             None
         },
@@ -290,10 +282,7 @@ pub(super) fn collider_props_to_ffi(p: ColliderProps2D) -> FfiColliderProps2D {
 
 /// Build a `ColliderProps2D` from FFI, preserving `material` from an existing
 /// component (when present) since the FFI struct does not carry material data.
-pub(super) fn collider_props_from_ffi(
-    ffi: FfiColliderProps2D,
-    prev: Option<ColliderProps2D>,
-) -> ColliderProps2D {
+pub(super) fn collider_props_from_ffi(ffi: FfiColliderProps2D, prev: Option<ColliderProps2D>) -> ColliderProps2D {
     ColliderProps2D {
         filter: acacia_ecs::CollisionFilter {
             membership: ffi.collision_membership,

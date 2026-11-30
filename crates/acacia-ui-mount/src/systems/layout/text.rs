@@ -3,12 +3,12 @@ use crate::mounted::generated::{GeneratedBox, GeneratedBoxes};
 use crate::mounted::{MountedDom, MountedUiInstance};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
-    ComputedStyle, Direction as AuthoredDirection, FontSizeFit, FontStyle as AuthoredFontStyle,
-    RangeClass, TextOverflow,
+    ComputedStyle, Direction as AuthoredDirection, FontSizeFit, FontStyle as AuthoredFontStyle, RangeClass,
+    TextOverflow,
 };
 use acacia_ui_text::{
-    BreakPolicy, ClassedRange, Direction, FontStyle, FontSystem, InlineFragment, InlinePreparation,
-    LineOverflow, ShapedText, TextAttributes, TextShaper, fitted_size, prepare_inline_fragments,
+    BreakPolicy, ClassedRange, Direction, FontStyle, FontSystem, InlineFragment, InlinePreparation, LineOverflow,
+    ShapedText, TextAttributes, TextShaper, fitted_size, prepare_inline_fragments,
 };
 use std::collections::{HashMap, hash_map::Entry};
 
@@ -66,10 +66,7 @@ fn elide_bucket(overflow: LineOverflow) -> Option<u32> {
 }
 
 /// How the lines of a box `box_width` wide end under `text_overflow`.
-pub(in crate::systems) fn line_overflow(
-    text_overflow: TextOverflow,
-    box_width: f32,
-) -> LineOverflow {
+pub(in crate::systems) fn line_overflow(text_overflow: TextOverflow, box_width: f32) -> LineOverflow {
     match text_overflow {
         TextOverflow::Clip => LineOverflow::Clip,
         TextOverflow::Ellipsis => LineOverflow::Ellipsis {
@@ -170,10 +167,7 @@ pub(super) fn measure_text_node(
     // owner's index, which the owner's own node carries too.
     let derived = generated.at_layout_node(id);
     let (Some(text), style) = (match derived {
-        Some(derived) => (
-            derived.computed_style.content.text(),
-            &derived.computed_style,
-        ),
+        Some(derived) => (derived.computed_style.content.text(), &derived.computed_style),
         None => (view.text(idx), view.style(idx)),
     }) else {
         return taffy::Size::ZERO;
@@ -256,37 +250,17 @@ fn shape_node_text(
     crate::test_support::record(crate::test_support::Work::Shape(u32::MAX));
     let max_width = shaping_width(style, box_width);
     let FontSizeFit::Range { min, max } = style.font_size_fit else {
-        return shape_at(
-            font_system,
-            style,
-            text,
-            style.font_size,
-            max_width,
-            overflow,
-            ranges,
-        );
+        return shape_at(font_system, style, text, style.font_size, max_width, overflow, ranges);
     };
     let (size, whole) = fitted_size(
         min,
         max,
         |shaped: &ShapedText| shaped.width <= box_width,
-        |size| {
-            shape_at(
-                font_system,
-                style,
-                text,
-                size,
-                max_width,
-                LineOverflow::Clip,
-                ranges,
-            )
-        },
+        |size| shape_at(font_system, style, text, size, max_width, LineOverflow::Clip, ranges),
     );
     match overflow {
         LineOverflow::Clip => whole,
-        LineOverflow::Ellipsis { .. } => {
-            shape_at(font_system, style, text, size, max_width, overflow, ranges)
-        }
+        LineOverflow::Ellipsis { .. } => shape_at(font_system, style, text, size, max_width, overflow, ranges),
     }
 }
 
@@ -338,10 +312,7 @@ fn shape_at(
 /// After layout settles, reshape any text node whose final layout width differs
 /// from the width it was last shaped at, so the stored (paint-facing) shape
 /// wraps at the node's actual box width.
-pub(super) fn reshape_text_at_final_widths(
-    state: &mut MountedUiInstance,
-    font_system: &mut FontSystem,
-) {
+pub(super) fn reshape_text_at_final_widths(state: &mut MountedUiInstance, font_system: &mut FontSystem) {
     for i in 0..state.node_count() {
         let idx = i as u32;
         if state.inline_layout.manages(idx) || state.inline_layout.contexts.contains_key(&idx) {
@@ -400,10 +371,7 @@ pub(super) fn reshape_text_at_final_widths(
 /// A control that derives nothing this frame drops any shape left over from the
 /// state it was in before, which is what makes a placeholder disappear the
 /// moment a value or a preedit takes the field's display.
-pub(super) fn reshape_control_display_text(
-    state: &mut MountedUiInstance,
-    font_system: &mut FontSystem,
-) {
+pub(super) fn reshape_control_display_text(state: &mut MountedUiInstance, font_system: &mut FontSystem) {
     for i in 0..state.node_count() {
         let control = i as u32;
         if !crate::systems::controls::is_text_input(state.view(), control)
@@ -420,12 +388,11 @@ pub(super) fn reshape_control_display_text(
         };
         let box_width = state.layout_tree.content_box(taffy_id).0;
         let mut field_style = state.style(control).clone();
-        field_style.white_space =
-            if crate::systems::controls::field_variant::is_multiline(state.view(), control) {
-                acacia_ui_style::WhiteSpace::PreWrap
-            } else {
-                acacia_ui_style::WhiteSpace::Pre
-            };
+        field_style.white_space = if crate::systems::controls::field_variant::is_multiline(state.view(), control) {
+            acacia_ui_style::WhiteSpace::PreWrap
+        } else {
+            acacia_ui_style::WhiteSpace::Pre
+        };
         let style = &field_style;
         // A control is the block container of the text it derives, so it states
         // its own `text-overflow` rather than reading a parent's.
@@ -455,9 +422,11 @@ pub(super) fn reshape_control_display_text(
             }
             continue;
         }
-        let mut shaped = state.measure_cache.get(&key).cloned().unwrap_or_else(|| {
-            shape_node_text(font_system, style, &display, box_width, overflow, &ranges)
-        });
+        let mut shaped = state
+            .measure_cache
+            .get(&key)
+            .cloned()
+            .unwrap_or_else(|| shape_node_text(font_system, style, &display, box_width, overflow, &ranges));
         shaped.ranges = classes;
         state.measure_cache.insert(key.clone(), shaped.clone());
         state.shaped_text_keys.insert(control, key);
@@ -476,11 +445,7 @@ pub(super) fn reshape_control_display_text(
 /// box has no index of its own, and the key already carries the text and every
 /// other thing that decides the shape, so two boxes that would shape alike
 /// share one entry and two that would not never collide.
-fn generated_shape_key(
-    owner: u32,
-    derived: &GeneratedBox,
-    box_width: f32,
-) -> Option<TextMeasureKey> {
+fn generated_shape_key(owner: u32, derived: &GeneratedBox, box_width: f32) -> Option<TextMeasureKey> {
     let style = &derived.computed_style;
     let text = style.content.text()?;
     Some(text_measure_key(
@@ -501,10 +466,7 @@ fn generated_shape_key(
 /// says whether it has to be shaped again. Nothing else about a box is
 /// involved: a box whose text, font and width are all the ones it was last
 /// shaped at keeps the glyphs it already has, atlas placement included.
-pub(super) fn reshape_generated_content(
-    state: &mut MountedUiInstance,
-    font_system: &mut FontSystem,
-) {
+pub(super) fn reshape_generated_content(state: &mut MountedUiInstance, font_system: &mut FontSystem) {
     let MountedUiInstance {
         generated,
         layout_tree,

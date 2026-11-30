@@ -2,9 +2,8 @@ use std::cmp::Ordering;
 use std::sync::Arc;
 
 use acacia_video::{
-    DecodeInterrupt, Demuxer, DisplayGeometry, FramePayload, FrameTimeline, InterruptFlag,
-    SeekLanding, VideoAudioMetadata, VideoCodec, VideoContainer, VideoDecoder, VideoError,
-    VideoFrame, VideoSource, Yuv420Planes,
+    DecodeInterrupt, Demuxer, DisplayGeometry, FramePayload, FrameTimeline, InterruptFlag, SeekLanding,
+    VideoAudioMetadata, VideoCodec, VideoContainer, VideoDecoder, VideoError, VideoFrame, VideoSource, Yuv420Planes,
 };
 
 use crate::ffi::{RawFrame, Session};
@@ -76,9 +75,7 @@ impl VideoToolboxDecoder {
             .and_then(|packet| packet.duration)
             .filter(|duration| duration.is_finite() && *duration > 0.0);
         let origin = first.and_then(|packet| packet.pts).unwrap_or(0.0);
-        let frame_rate = frame_duration.map_or(FrameTimeline::FALLBACK_FRAME_RATE, |duration| {
-            (1.0 / duration) as f32
-        });
+        let frame_rate = frame_duration.map_or(FrameTimeline::FALLBACK_FRAME_RATE, |duration| (1.0 / duration) as f32);
         let timeline = FrameTimeline::new(frame_rate, origin);
         let duration = timeline.track_duration(demuxer.duration().unwrap_or(0.0));
 
@@ -146,9 +143,7 @@ impl VideoToolboxDecoder {
                 self.queue(outputs)?;
                 continue;
             };
-            let outputs = self
-                .session
-                .decode(&packet.data, packet.pts, packet.duration)?;
+            let outputs = self.session.decode(&packet.data, packet.pts, packet.duration)?;
             self.queue(outputs)?;
         }
     }
@@ -157,9 +152,10 @@ impl VideoToolboxDecoder {
         for output in outputs {
             let frame = output?;
             let arrival = self.next_arrival;
-            self.next_arrival = self.next_arrival.checked_add(1).ok_or_else(|| {
-                VideoError::Decode("VideoToolbox output sequence exceeded u64".into())
-            })?;
+            self.next_arrival = self
+                .next_arrival
+                .checked_add(1)
+                .ok_or_else(|| VideoError::Decode("VideoToolbox output sequence exceeded u64".into()))?;
             self.reorder.push(QueuedFrame { frame, arrival });
         }
         Ok(())

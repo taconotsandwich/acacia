@@ -1,9 +1,6 @@
 use super::*;
 
-pub(crate) fn field_map_metadata(
-    script_types: &[u64],
-    include_dynamic_rid_list: bool,
-) -> FieldMapMetadata {
+pub(crate) fn field_map_metadata(script_types: &[u64], include_dynamic_rid_list: bool) -> FieldMapMetadata {
     let scripts = script_types
         .iter()
         .map(|type_id| {

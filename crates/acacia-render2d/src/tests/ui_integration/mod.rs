@@ -28,8 +28,7 @@ fn imported_sprite_resolves_id_only_atlas_and_texture_dependencies() {
         filter_mode: Default::default(),
         alpha_mode: Default::default(),
     };
-    let bytes =
-        acacia_binary::binary_value::encode(&acacia_binary::to_value(stored).unwrap()).unwrap();
+    let bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(stored).unwrap()).unwrap();
     let sprite = Sprite::from_atlas(
         Handle::new(atlas_id),
         crate::Rect2::new(Vec2::new(1.0, 0.0), Vec2::new(2.0, 1.0)),
@@ -37,14 +36,7 @@ fn imported_sprite_resolves_id_only_atlas_and_texture_dependencies() {
         1.0,
     );
     let mut image = b"ATEX".to_vec();
-    for value in [
-        1u32,
-        2,
-        1,
-        acacia_image::ImageFormat::Rgba8.stable_id(),
-        1,
-        8,
-    ] {
+    for value in [1u32, 2, 1, acacia_image::ImageFormat::Rgba8.stable_id(), 1, 8] {
         image.extend_from_slice(&value.to_le_bytes());
     }
     image.extend_from_slice(&[255, 0, 0, 255, 0, 255, 0, 255]);
@@ -54,16 +46,7 @@ fn imported_sprite_resolves_id_only_atlas_and_texture_dependencies() {
     server.process_dependencies();
     assert!(atlas.get().is_some(), "{:?}", atlas.error());
     assert!(sprite.atlas.get().is_none());
-    assert!(
-        atlas
-            .get()
-            .unwrap()
-            .texture
-            .as_ref()
-            .unwrap()
-            .get()
-            .is_none()
-    );
+    assert!(atlas.get().unwrap().texture.as_ref().unwrap().get().is_none());
 
     let (resolved_atlas, resolved_texture) = resolve_sprite_dependencies(&server, &sprite).unwrap();
     assert_eq!(resolved_texture.data, [255, 0, 0, 255, 0, 255, 0, 255]);

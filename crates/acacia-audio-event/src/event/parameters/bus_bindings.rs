@@ -54,13 +54,10 @@ impl AudioEvents {
                 return Err(invalid("conflicting global parameter definitions"));
             }
         }
-        PreparedGlobals::from_parameters(&self.globals, &table.parameters, &self.memory)?
-            .install(&mut self.globals);
+        PreparedGlobals::from_parameters(&self.globals, &table.parameters, &self.memory)?.install(&mut self.globals);
         let syncs = &mut self.syncs.bus_bindings;
         syncs.rows = vec![BindingRow::default(); table.bindings.len()];
-        syncs
-            .meters
-            .replace(&syncs.table.meters, table.meters.len());
+        syncs.meters.replace(&syncs.table.meters, table.meters.len());
         syncs.table = table;
         Ok(())
     }
@@ -71,11 +68,7 @@ impl AudioEvents {
 
     /// Why binding `index` cannot reach its target, `None` for an unknown index.
     pub fn audio_bus_binding_error(&self, index: usize) -> Option<Option<&str>> {
-        self.syncs
-            .bus_bindings
-            .rows
-            .get(index)
-            .map(|row| row.error.as_deref())
+        self.syncs.bus_bindings.rows.get(index).map(|row| row.error.as_deref())
     }
 
     /// Why meter `index` cannot read its bus, `None` for an unknown index.
@@ -109,11 +102,7 @@ impl AudioEvents {
     /// One pass over the table. A target already at its value costs no
     /// command, and a target it cannot reach reports and retries next tick.
     pub(super) fn update_bus_bindings(&mut self, mixer: &mut AudioMixer) {
-        let BusBindingTable {
-            table,
-            rows,
-            meters,
-        } = &mut self.syncs.bus_bindings;
+        let BusBindingTable { table, rows, meters } = &mut self.syncs.bus_bindings;
         meters.update(&table.meters, &mut self.globals, mixer);
         for (binding, row) in table.bindings.iter().zip(rows) {
             let value = self
@@ -174,9 +163,7 @@ fn write_target(
             // The mirror holds the clamped value, so compare against that.
             let wanted = effect.clamp_value(index, value.into())?.float();
             if effect.values.get(index).and_then(|value| value.float()) != wanted {
-                let handle = mixer
-                    .effect_handle(bus, slot)
-                    .expect("the slot holds an effect");
+                let handle = mixer.effect_handle(bus, slot).expect("the slot holds an effect");
                 mixer.set_effect_param(handle, index, value)?;
             }
         }

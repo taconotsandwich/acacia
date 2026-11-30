@@ -115,8 +115,7 @@ fn disconnect_clears_acks_arriving_in_the_same_frame_in_either_plugin_order() {
         let mut app = App::new();
         let entity = app.world.spawn();
         let server = ConnectionId(1);
-        let prediction = PredictionPlugin::new(BridgeState { x: 0 }, || BridgeInput { dx: 0 })
-            .with_server(server);
+        let prediction = PredictionPlugin::new(BridgeState { x: 0 }, || BridgeInput { dx: 0 }).with_server(server);
         let bridge = PredictionReplicationBridge::new(entity, |_, _| None::<BridgeState>);
         if prediction_first {
             app.add_plugin(prediction);

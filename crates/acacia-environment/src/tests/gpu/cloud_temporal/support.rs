@@ -67,11 +67,7 @@ fn support(gpu: &GpuDevice) {
             ..Default::default()
         },
     );
-    assert_eq!(
-        bootstrap.skipped(),
-        0,
-        "a new view must compute every raw cell"
-    );
+    assert_eq!(bootstrap.skipped(), 0, "a new view must compute every raw cell");
     let mut skipped = 0;
     for _ in 0..32 {
         skipped += fixture
@@ -108,18 +104,11 @@ fn support(gpu: &GpuDevice) {
         "no retained cloud segment behind the new foreground may survive"
     );
     assert!(
-        stopped.resolved.as_ref().unwrap()[1]
-            .iter()
-            .any(|pixel| pixel.w < 0.9),
+        stopped.resolved.as_ref().unwrap()[1].iter().any(|pixel| pixel.w < 0.9),
         "background column remains independent for uncovered samples"
     );
     for pixel in stopped.hdr {
-        assert!(
-            (pixel - Vec4::new(8.0, 12.0, 16.0, 0.375))
-                .abs()
-                .max_element()
-                < 0.004
-        );
+        assert!((pixel - Vec4::new(8.0, 12.0, 16.0, 0.375)).abs().max_element() < 0.004);
     }
     let partially_stopped = Options {
         samples: 4,
@@ -141,15 +130,10 @@ fn support(gpu: &GpuDevice) {
             ..partially_stopped
         },
     );
-    same_image(
-        revealed.image(),
-        &revealed.resolved.as_ref().unwrap()[1],
-        0.001,
-    );
+    same_image(revealed.image(), &revealed.resolved.as_ref().unwrap()[1], 0.001);
     let raw_size = revealed.raw_size.unwrap();
     assert!(
-        (0..raw_size.1)
-            .all(|row| revealed.raw.as_ref().unwrap()[3][(row * raw_size.0) as usize].w != -1.0),
+        (0..raw_size.1).all(|row| revealed.raw.as_ref().unwrap()[3][(row * raw_size.0) as usize].w != -1.0),
         "revealed foreground must march instead of inheriting a partially stopped old column"
     );
     let odd = fixture.frame(
@@ -161,11 +145,7 @@ fn support(gpu: &GpuDevice) {
         },
     );
     assert_eq!(odd.raw_size, Some((1, 1)));
-    let history = fixture
-        .scene
-        .app
-        .world
-        .resource::<acacia_render::CurrentViewHistory>();
+    let history = fixture.scene.app.world.resource::<acacia_render::CurrentViewHistory>();
     assert_eq!(
         history
             .state()
@@ -229,10 +209,7 @@ fn support(gpu: &GpuDevice) {
     for _ in 1..32 {
         warm = compensated.frame(gpu, first_view, Options::default());
     }
-    assert!(
-        warm.skipped() > 0,
-        "same-ray positive must actually reuse history"
-    );
+    assert!(warm.skipped() > 0, "same-ray positive must actually reuse history");
     let previous_vp = compensated
         .scene
         .app
@@ -256,11 +233,7 @@ fn support(gpu: &GpuDevice) {
         previous_vp,
         "compensated orthographic change must preserve exact VP"
     );
-    assert_eq!(
-        changed.skipped(),
-        0,
-        "same VP cannot hide a changed actual ray origin"
-    );
+    assert_eq!(changed.skipped(), 0, "same VP cannot hide a changed actual ray origin");
     let mut fresh = Fixture::new(gpu, 1.0, true);
     fresh.clouds().bottom_altitude = 4.0;
     fresh.clouds().thickness = 8.0;

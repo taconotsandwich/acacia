@@ -174,16 +174,10 @@ fn a_graph_keeping_imported_textures_still_clears_its_own_targets() {
         b.read("hdr");
         b.write_to("output");
     });
-    let (hdr, output) = (
-        graph.resource_id("hdr").unwrap(),
-        graph.resource_id("output").unwrap(),
-    );
+    let (hdr, output) = (graph.resource_id("hdr").unwrap(), graph.resource_id("output").unwrap());
     graph.set_clear_color(Color::WHITE);
 
-    assert_eq!(
-        graph.color_load(composite, output),
-        LoadOp::Clear(Color::WHITE)
-    );
+    assert_eq!(graph.color_load(composite, output), LoadOp::Clear(Color::WHITE));
     assert!(graph.clears_color("output"));
     graph.set_allocated_color_clear(Color::WHITE);
     assert_eq!(graph.color_load(draw, hdr), LoadOp::Clear(Color::WHITE));
@@ -316,10 +310,7 @@ fn camera_local_color_clears_preserve_imports_and_follow_explicit_policies() {
         b.write_color_with_clear("normal", TextureFormat::Rgba16Float, Color::TRANSPARENT);
     });
     let normal = graph.resource_names["normal"];
-    assert_eq!(
-        graph.color_load(explicit, normal),
-        LoadOp::Clear(Color::TRANSPARENT)
-    );
+    assert_eq!(graph.color_load(explicit, normal), LoadOp::Clear(Color::TRANSPARENT));
     let overlay = graph.add_pass("overlay", |b| {
         b.write_color_with_clear("normal", TextureFormat::Rgba16Float, Color::BLACK);
     });

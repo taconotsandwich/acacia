@@ -76,13 +76,7 @@ fn malformed_input_is_simply_not_startable() {
     // obu_forbidden_bit set.
     assert!(!is_random_access_point(&[0xff, 0x01, 0x02]));
     // A size that runs past the end of the packet.
-    assert!(!is_random_access_point(&[
-        (FRAME << 3) | 0b10,
-        200,
-        1,
-        2,
-        3
-    ]));
+    assert!(!is_random_access_point(&[(FRAME << 3) | 0b10, 200, 1, 2, 3]));
     // A leb128 that never terminates.
     assert!(!is_random_access_point(&[
         (FRAME << 3) | 0b10,

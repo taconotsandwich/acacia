@@ -23,8 +23,8 @@ pub fn mirror_minified_shaders(src_dir: impl AsRef<Path>, dest_prefix: &str) {
 }
 
 fn mirror_dir(root: &Path, dir: &Path, dest_root: &Path) {
-    let entries = std::fs::read_dir(dir)
-        .unwrap_or_else(|e| panic!("acacia-wgsl-minify: read_dir {}: {e}", dir.display()));
+    let entries =
+        std::fs::read_dir(dir).unwrap_or_else(|e| panic!("acacia-wgsl-minify: read_dir {}: {e}", dir.display()));
     for entry in entries {
         let entry = entry.expect("acacia-wgsl-minify: directory entry");
         let path = entry.path();
@@ -32,17 +32,11 @@ fn mirror_dir(root: &Path, dir: &Path, dest_root: &Path) {
             mirror_dir(root, &path, dest_root);
         } else if path.extension().and_then(|e| e.to_str()) == Some("wgsl") {
             println!("cargo:rerun-if-changed={}", path.display());
-            let rel = path
-                .strip_prefix(root)
-                .expect("acacia-wgsl-minify: path is under root");
+            let rel = path.strip_prefix(root).expect("acacia-wgsl-minify: path is under root");
             let dest = dest_root.join(rel);
             if let Some(parent) = dest.parent() {
-                std::fs::create_dir_all(parent).unwrap_or_else(|e| {
-                    panic!(
-                        "acacia-wgsl-minify: create_dir_all {}: {e}",
-                        parent.display()
-                    )
-                });
+                std::fs::create_dir_all(parent)
+                    .unwrap_or_else(|e| panic!("acacia-wgsl-minify: create_dir_all {}: {e}", parent.display()));
             }
             let src = std::fs::read_to_string(&path)
                 .unwrap_or_else(|e| panic!("acacia-wgsl-minify: read {}: {e}", path.display()));

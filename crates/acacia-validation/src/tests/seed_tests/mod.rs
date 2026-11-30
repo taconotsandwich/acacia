@@ -1,7 +1,7 @@
 use crate::{
-    EvidenceArtifact, EvidenceBundle, EvidenceDigest, EvidenceMapping, EvidenceSubject,
-    MutationEvidence, MutationOutcome, MutationSource, RunIdentity, SourceAuthority,
-    TargetCardinality, ValidationCatalog, ValidationOutcome, representative_catalog,
+    EvidenceArtifact, EvidenceBundle, EvidenceDigest, EvidenceMapping, EvidenceSubject, MutationEvidence,
+    MutationOutcome, MutationSource, RunIdentity, SourceAuthority, TargetCardinality, ValidationCatalog,
+    ValidationOutcome, representative_catalog,
 };
 
 #[test]
@@ -30,11 +30,7 @@ fn representative_seed_is_valid_but_cannot_claim_complete_scope() {
                 .iter()
                 .find(|evidence| evidence.oracle_id == independent_oracle.id)
                 .unwrap();
-            let run = evidence_run_in_environment(
-                requirement.id.as_str(),
-                &catalog,
-                &definition.environment,
-            );
+            let run = evidence_run_in_environment(requirement.id.as_str(), &catalog, &definition.environment);
             let mut mapping = EvidenceMapping::new(
                 &run,
                 EvidenceSubject::new(
@@ -52,10 +48,7 @@ fn representative_seed_is_valid_but_cannot_claim_complete_scope() {
             for control in &requirement.negative_controls {
                 let mutation = MutationEvidence::new(
                     control.mutation_id.clone(),
-                    MutationSource::control_stimulus(
-                        control.id.clone(),
-                        control.mutation.as_bytes(),
-                    ),
+                    MutationSource::control_stimulus(control.id.clone(), control.mutation.as_bytes()),
                     mapping.observation_digest().clone(),
                     MutationOutcome::Caught,
                 )
@@ -91,11 +84,7 @@ fn representative_seed_is_valid_but_cannot_claim_complete_scope() {
     }
 }
 
-fn evidence_run_in_environment(
-    invocation: &str,
-    catalog: &ValidationCatalog,
-    environment: &str,
-) -> RunIdentity {
+fn evidence_run_in_environment(invocation: &str, catalog: &ValidationCatalog, environment: &str) -> RunIdentity {
     RunIdentity::new(
         invocation,
         EvidenceDigest::from_bytes(b"test source tree"),

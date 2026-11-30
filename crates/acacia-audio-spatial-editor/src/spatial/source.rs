@@ -46,12 +46,8 @@ pub(crate) fn source(fields: &Fields, pose: Pose) -> Gizmo {
             max,
         },
     };
-    gizmo
-        .handles
-        .push(distance("MinDistance", min, NEAREST, max));
-    gizmo
-        .handles
-        .push(distance("MaxDistance", max, min, f32::MAX));
+    gizmo.handles.push(distance("MinDistance", min, NEAREST, max));
+    gizmo.handles.push(distance("MaxDistance", max, min, f32::MAX));
     if fields.flag("ConeEnabled") {
         cone(fields, pose, &mut gizmo);
     }

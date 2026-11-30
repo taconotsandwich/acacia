@@ -2,8 +2,7 @@ use std::path::Path;
 
 use crate::play_child::reload_needs_restart;
 use crate::{
-    InspectionRequest, InspectionUnavailable, PlayChild, PlayError, PlayModeBackend, PlaySessionId,
-    PlayViewport,
+    InspectionRequest, InspectionUnavailable, PlayChild, PlayError, PlayModeBackend, PlaySessionId, PlayViewport,
 };
 
 #[test]

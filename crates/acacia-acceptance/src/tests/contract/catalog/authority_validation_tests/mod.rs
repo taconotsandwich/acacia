@@ -1,16 +1,13 @@
 use acacia_validation::{EvidenceDigest, OracleClass, OracleIndependence, RequirementCriticality};
 
 use super::{
-    ScenarioCatalog, ScenarioCatalogEntry, ScenarioEvidenceAuthority, ScenarioEvidencePolicy,
-    ScenarioReviewStatus, TestAuthorityScenario,
-    policy_tests::{
-        catalog_entry, classification, evidence_id, exact_contract, observation_id, oracle_id,
-    },
+    ScenarioCatalog, ScenarioCatalogEntry, ScenarioEvidenceAuthority, ScenarioEvidencePolicy, ScenarioReviewStatus,
+    TestAuthorityScenario,
+    policy_tests::{catalog_entry, classification, evidence_id, exact_contract, observation_id, oracle_id},
 };
 use crate::evidence::{
     ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationRequirement,
-    ObservationSetContract, ObservationUnit, ObservationValue, ObservationValueKind,
-    ScenarioArtifactId,
+    ObservationSetContract, ObservationUnit, ObservationValue, ObservationValueKind, ScenarioArtifactId,
 };
 use crate::{ScenarioCaseId, ScenarioCaseMetadata, ScenarioExecutionId};
 
@@ -147,9 +144,7 @@ fn catalog_joins_oracle_independence_to_exact_expected_value_authority() {
 #[test]
 fn execution_authority_is_sealed_to_one_catalog_entry_and_execution_identity() {
     let scenario = TestAuthorityScenario::HeadlessA;
-    let catalog =
-        ScenarioCatalog::from_test_authority(&[(scenario, ScenarioReviewStatus::Approved)])
-            .unwrap();
+    let catalog = ScenarioCatalog::from_test_authority(&[(scenario, ScenarioReviewStatus::Approved)]).unwrap();
     let metadata = scenario.metadata();
     let execution_id = ScenarioExecutionId::ordinary(metadata.scenario_id.clone());
     let authority = evidence_authority(
@@ -163,9 +158,7 @@ fn execution_authority_is_sealed_to_one_catalog_entry_and_execution_identity() {
     assert_eq!(authority.metadata(), &metadata);
     assert_eq!(authority.review_status(), ScenarioReviewStatus::Approved);
 
-    let disputed_catalog =
-        ScenarioCatalog::from_test_authority(&[(scenario, ScenarioReviewStatus::Disputed)])
-            .unwrap();
+    let disputed_catalog = ScenarioCatalog::from_test_authority(&[(scenario, ScenarioReviewStatus::Disputed)]).unwrap();
     let disputed = evidence_authority(
         &disputed_catalog.entries()[0],
         execution_id.clone(),
@@ -176,9 +169,7 @@ fn execution_authority_is_sealed_to_one_catalog_entry_and_execution_identity() {
     assert_ne!(authority.digest(), disputed.digest());
 
     let mut changed_source = catalog.entries()[0].clone();
-    changed_source.reviewed_source_digest = Some(EvidenceDigest::from_bytes(
-        b"changed reviewed scenario source",
-    ));
+    changed_source.reviewed_source_digest = Some(EvidenceDigest::from_bytes(b"changed reviewed scenario source"));
     let changed_source = evidence_authority(
         &changed_source,
         execution_id.clone(),
@@ -215,14 +206,11 @@ fn execution_authority_is_sealed_to_one_catalog_entry_and_execution_identity() {
 #[test]
 fn execution_authority_rejects_foreign_and_unlisted_execution_identities() {
     let scenario = TestAuthorityScenario::HeadlessA;
-    let catalog =
-        ScenarioCatalog::from_test_authority(&[(scenario, ScenarioReviewStatus::Approved)])
-            .unwrap();
+    let catalog = ScenarioCatalog::from_test_authority(&[(scenario, ScenarioReviewStatus::Approved)]).unwrap();
     let entry = &catalog.entries()[0];
     let metadata = scenario.metadata();
-    let foreign = ScenarioExecutionId::ordinary(
-        acacia_validation::GherkinScenarioId::parse("authority-foreign-001").unwrap(),
-    );
+    let foreign =
+        ScenarioExecutionId::ordinary(acacia_validation::GherkinScenarioId::parse("authority-foreign-001").unwrap());
     assert!(
         evidence_authority(entry, foreign, &metadata, &reviewed_corpus_digest(),)
             .unwrap_err()
@@ -230,9 +218,7 @@ fn execution_authority_rejects_foreign_and_unlisted_execution_identities() {
     );
 
     let mut outline = metadata;
-    outline.cases = vec![
-        ScenarioCaseMetadata::reviewed(ScenarioCaseId::parse("reviewed-row").unwrap(), 1).unwrap(),
-    ];
+    outline.cases = vec![ScenarioCaseMetadata::reviewed(ScenarioCaseId::parse("reviewed-row").unwrap(), 1).unwrap()];
     let unlisted = ScenarioExecutionId::outline(
         outline.scenario_id.clone(),
         ScenarioCaseId::parse("unlisted-row").unwrap(),

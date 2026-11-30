@@ -68,9 +68,7 @@ pub(super) fn forget_peer(
         remove_peer_protocol_state(resources, peer);
         resources.runtime.cleanup_pending_peers.insert(peer);
         let _ = resources.bridge.request_disconnect(peer);
-        return Err(format!(
-            "failed to clean ECS IR state for peer {peer:?}: {error}"
-        ));
+        return Err(format!("failed to clean ECS IR state for peer {peer:?}: {error}"));
     }
     remove_peer_protocol_state(resources, peer);
     resources.runtime.cleanup_pending_peers.remove(&peer);

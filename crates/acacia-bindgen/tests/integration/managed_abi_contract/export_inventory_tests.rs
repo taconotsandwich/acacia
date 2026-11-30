@@ -12,14 +12,7 @@ fn parity_validator_detects_missing_unexpected_and_duplicate_symbols() {
     let direct = BTreeSet::new();
     let dynamic = BTreeSet::new();
     let mut errors = Vec::new();
-    validate_retained_parity(
-        &managed,
-        &generated,
-        &supplemental,
-        &direct,
-        &dynamic,
-        &mut errors,
-    );
+    validate_retained_parity(&managed, &generated, &supplemental, &direct, &dynamic, &mut errors);
     assert!(errors.is_empty(), "{errors:#?}");
 
     let mut empty_managed_errors = Vec::new();
@@ -73,8 +66,7 @@ fn parity_validator_detects_missing_unexpected_and_duplicate_symbols() {
     );
     assert!(
         duplicate_errors.iter().any(|error| {
-            error.contains("acacia_present")
-                && error.contains("retained from 2 sources: generated, supplemental")
+            error.contains("acacia_present") && error.contains("retained from 2 sources: generated, supplemental")
         }),
         "{duplicate_errors:#?}"
     );
@@ -83,10 +75,7 @@ fn parity_validator_detects_missing_unexpected_and_duplicate_symbols() {
 #[test]
 fn parity_validator_reports_one_duplicate_source_error_per_symbol() {
     let managed = BTreeSet::from(["acacia_shared".to_owned(), "acacia_single".to_owned()]);
-    let generated = BTreeMap::from([
-        ("acacia_shared".to_owned(), 1),
-        ("acacia_single".to_owned(), 1),
-    ]);
+    let generated = BTreeMap::from([("acacia_shared".to_owned(), 1), ("acacia_single".to_owned(), 1)]);
     let supplemental = BTreeMap::from([("acacia_shared".to_owned(), vec![12_usize])]);
     let direct = BTreeSet::from(["acacia_shared".to_owned()]);
     let mut errors = Vec::new();
@@ -110,8 +99,7 @@ fn parity_validator_reports_one_duplicate_source_error_per_symbol() {
     );
     assert_eq!(
         duplicates[0],
-        &"retention symbol acacia_shared is retained from 3 sources: generated, supplemental, direct"
-            .to_owned(),
+        &"retention symbol acacia_shared is retained from 3 sources: generated, supplemental, direct".to_owned(),
         "{errors:#?}"
     );
     assert!(
@@ -125,9 +113,7 @@ fn generated_retention_validator_rejects_empty_and_asymmetric_parses() {
     let mut empty_errors = Vec::new();
     validate_generated_retention(&BTreeMap::new(), &BTreeMap::new(), &mut empty_errors);
     assert!(
-        empty_errors
-            .iter()
-            .any(|error| error.contains("found no symbols")),
+        empty_errors.iter().any(|error| error.contains("found no symbols")),
         "{empty_errors:#?}"
     );
 
@@ -167,13 +153,9 @@ fn managed_parser_cannot_succeed_without_parsing_every_attribute() {
         internal static extern void ManagedDllExplicit();
     "#;
     let mut imports = Vec::new();
-    parse_managed_imports(Path::new("fixture.cs"), source, &mut imports)
-        .expect("parse complete fixture");
+    parse_managed_imports(Path::new("fixture.cs"), source, &mut imports).expect("parse complete fixture");
     assert_eq!(
-        imports
-            .iter()
-            .map(|import| import.symbol.as_str())
-            .collect::<Vec<_>>(),
+        imports.iter().map(|import| import.symbol.as_str()).collect::<Vec<_>>(),
         [
             "acacia_library_implicit",
             "acacia_library_explicit",
@@ -183,8 +165,7 @@ fn managed_parser_cannot_succeed_without_parsing_every_attribute() {
     );
     assert!(imports.iter().all(|import| import.cdecl));
 
-    let no_convention =
-        "[DllImport(\"acacia_ffi\")]\ninternal static extern void acacia_default_call();\n";
+    let no_convention = "[DllImport(\"acacia_ffi\")]\ninternal static extern void acacia_default_call();\n";
     let mut default_call = Vec::new();
     parse_managed_imports(Path::new("fixture.cs"), no_convention, &mut default_call)
         .expect("parse DllImport with its default calling convention");
@@ -198,10 +179,7 @@ fn managed_parser_cannot_succeed_without_parsing_every_attribute() {
     ] {
         let error = parse_managed_imports(Path::new("fixture.cs"), truncated, &mut Vec::new())
             .expect_err("unpaired or mismatched declaration must fail closed");
-        assert!(
-            error.contains("incomplete") || error.contains("requires"),
-            "{error}"
-        );
+        assert!(error.contains("incomplete") || error.contains("requires"), "{error}");
     }
 
     let rebound = r#"
@@ -219,10 +197,7 @@ fn managed_parser_cannot_succeed_without_parsing_every_attribute() {
     let non_static = "[DllImport(\"acacia_ffi\")]\ninternal extern void acacia_non_static();\n";
     let error = parse_managed_imports(Path::new("fixture.cs"), non_static, &mut Vec::new())
         .expect_err("native imports must be static");
-    assert!(
-        error.contains("DllImport requires a static declaration"),
-        "{error}"
-    );
+    assert!(error.contains("DllImport requires a static declaration"), "{error}");
 
     let malformed = "[DllImport(\"acacia_ffi\", CallingConvention)]\n";
     let error = parse_managed_imports(Path::new("fixture.cs"), malformed, &mut Vec::new())
@@ -327,10 +302,7 @@ fn managed_parser_still_rejects_unparsed_imports_in_code() {
     "#;
     let error = parse_managed_imports(Path::new("fixture.cs"), source, &mut Vec::new())
         .expect_err("an unsupported declaration layout must still fail closed");
-    assert!(
-        error.contains("1 native import markers but parsed 0"),
-        "{error}"
-    );
+    assert!(error.contains("1 native import markers but parsed 0"), "{error}");
 }
 
 #[test]

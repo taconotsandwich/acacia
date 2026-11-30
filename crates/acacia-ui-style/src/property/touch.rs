@@ -43,11 +43,7 @@ impl TouchAction {
             Self::PanXPinchZoom => (true, false, true),
             Self::PanYPinchZoom => (false, true, true),
         };
-        TouchActionPermissions {
-            pan_x,
-            pan_y,
-            pinch,
-        }
+        TouchActionPermissions { pan_x, pan_y, pinch }
     }
 }
 

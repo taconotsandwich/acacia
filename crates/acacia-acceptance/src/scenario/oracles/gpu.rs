@@ -64,9 +64,7 @@ impl fmt::Display for GpuReadbackOracleError {
 
 impl std::error::Error for GpuReadbackOracleError {}
 
-pub fn qualify_quadrant_readback(
-    observation: &QuadrantReadbackObservation,
-) -> Result<(), GpuReadbackOracleError> {
+pub fn qualify_quadrant_readback(observation: &QuadrantReadbackObservation) -> Result<(), GpuReadbackOracleError> {
     let expected = quadrant_pixels();
     let mut violations = Vec::new();
     qualify_tight_readback(
@@ -88,9 +86,7 @@ pub fn qualify_quadrant_readback(
     finish(violations)
 }
 
-pub fn qualify_resize_readback(
-    observation: &ResizeReadbackObservation,
-) -> Result<(), GpuReadbackOracleError> {
+pub fn qualify_resize_readback(observation: &ResizeReadbackObservation) -> Result<(), GpuReadbackOracleError> {
     let before = solid_pixels(RESIZE_BEFORE_WIDTH, RESIZE_BEFORE_HEIGHT, RED);
     let after = solid_pixels(RESIZE_AFTER_WIDTH, RESIZE_AFTER_HEIGHT, BLUE);
     let mut violations = Vec::new();
@@ -230,18 +226,8 @@ fn qualify_dimensions(
     expected_width: u32,
     expected_height: u32,
 ) {
-    require_equal(
-        violations,
-        &format!("{label} width"),
-        actual.width,
-        expected_width,
-    );
-    require_equal(
-        violations,
-        &format!("{label} height"),
-        actual.height,
-        expected_height,
-    );
+    require_equal(violations, &format!("{label} width"), actual.width, expected_width);
+    require_equal(violations, &format!("{label} height"), actual.height, expected_height);
 }
 
 fn compare_active_pixels(
@@ -270,9 +256,7 @@ fn compare_active_pixels(
         let expected_start = row * active_row_bytes;
         let expected_end = expected_start + active_row_bytes;
         let Some(actual_row) = actual.bytes.get(actual_start..actual_end) else {
-            violations.push(format!(
-                "{label} row {row} is truncated before byte {actual_end}"
-            ));
+            violations.push(format!("{label} row {row} is truncated before byte {actual_end}"));
             continue;
         };
         let expected_row = &expected_pixels[expected_start..expected_end];
@@ -331,9 +315,7 @@ fn active_row_bytes(width: u32) -> Option<usize> {
 }
 
 fn quadrant_pixels() -> Vec<u8> {
-    let mut pixels = Vec::with_capacity(
-        QUADRANT_WIDTH as usize * QUADRANT_HEIGHT as usize * RGBA8_BYTES_PER_PIXEL,
-    );
+    let mut pixels = Vec::with_capacity(QUADRANT_WIDTH as usize * QUADRANT_HEIGHT as usize * RGBA8_BYTES_PER_PIXEL);
     for y in 0..QUADRANT_HEIGHT {
         for x in 0..QUADRANT_WIDTH {
             let color = match (x < QUADRANT_WIDTH / 2, y < QUADRANT_HEIGHT / 2) {
@@ -361,9 +343,7 @@ where
     T: fmt::Debug + PartialEq,
 {
     if actual != expected {
-        violations.push(format!(
-            "{label} differs: expected {expected:?}, observed {actual:?}"
-        ));
+        violations.push(format!("{label} differs: expected {expected:?}, observed {actual:?}"));
     }
 }
 

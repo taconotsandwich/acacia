@@ -9,17 +9,16 @@ use super::{
         failure::WireScenarioFailure,
         fixture::{WireArtifact, WireFixture},
         observation::{
-            WireObservationVerdict, WireRawObservation, WireValidatedObservation,
-            validate_typed_observation_set,
+            WireObservationVerdict, WireRawObservation, WireValidatedObservation, validate_typed_observation_set,
         },
         scalar::{
-            WireAdapter, WireAutomationMode, WireCapability, WireDeclaredClock,
-            WireDeclaredRandomness, WireReviewStatus, WireTarget, canonical_relative_path,
+            WireAdapter, WireAutomationMode, WireCapability, WireDeclaredClock, WireDeclaredRandomness,
+            WireReviewStatus, WireTarget, canonical_relative_path,
         },
     },
-    WireDeclaredControls, WireExecutionIdentity, WireInstalledAdapter, WireInstalledClock,
-    WireInstalledRandomness, WireScenarioAuthority, WireScenarioBody, WireScenarioExecution,
-    WireScenarioMetadata, WireScenarioOutcome, WireScenarioSkip,
+    WireDeclaredControls, WireExecutionIdentity, WireInstalledAdapter, WireInstalledClock, WireInstalledRandomness,
+    WireScenarioAuthority, WireScenarioBody, WireScenarioExecution, WireScenarioMetadata, WireScenarioOutcome,
+    WireScenarioSkip,
     teardown::{WireTeardown, WireTeardownNotStartedReason},
 };
 
@@ -47,10 +46,7 @@ pub(super) fn validate_body(value: &WireScenarioBody, target: &WireTarget) -> Re
     }
     value.declared_controls.clock.validate()?;
     validate_unique(&value.declared_controls.adapters, "declared adapters")?;
-    validate_unique(
-        &value.declared_controls.capabilities,
-        "declared capabilities",
-    )?;
+    validate_unique(&value.declared_controls.capabilities, "declared capabilities")?;
     platform::validate_declared_adapter_inventory(
         &value.declared_controls.adapters,
         target.automation,
@@ -68,10 +64,7 @@ pub(super) fn validate_body(value: &WireScenarioBody, target: &WireTarget) -> Re
     platform::validate_capabilities(&value.execution.capability_decisions, target)?;
     validate_raw_observations(&value.execution.raw_observations)?;
     validate_artifacts(&value.execution.artifacts)?;
-    validate_validated_observations(
-        &value.execution.validated_observations,
-        &value.execution.artifacts,
-    )?;
+    validate_validated_observations(&value.execution.validated_observations, &value.execution.artifacts)?;
     validate_failures(&value.execution.failures)?;
     validate_skips(&value.execution.skips)?;
     validate_controls(
@@ -111,26 +104,18 @@ fn validate_metadata(value: &WireScenarioBody, target: &WireTarget) -> Result<()
         return Err("scenario execution target differs from its subject".to_owned());
     }
     let path = std::path::Path::new(&metadata.reviewed_source_path);
-    let canonical = canonical_relative_path(path, "reviewed scenario source")
-        .map_err(|error| error.to_string())?;
+    let canonical = canonical_relative_path(path, "reviewed scenario source").map_err(|error| error.to_string())?;
     if canonical != metadata.reviewed_source_path {
         return Err("reviewed source path is not canonical".to_owned());
     }
     if value.authority.oracle_observation_ids.is_empty() {
         return Err("scenario authority has no typed oracle observation IDs".to_owned());
     }
-    validate_unique(
-        &value.authority.oracle_observation_ids,
-        "oracle observation IDs",
-    )?;
+    validate_unique(&value.authority.oracle_observation_ids, "oracle observation IDs")?;
     for id in &value.authority.oracle_observation_ids {
-        crate::ObservationId::parse(id)
-            .map_err(|error| format!("invalid oracle observation ID: {error}"))?;
+        crate::ObservationId::parse(id).map_err(|error| format!("invalid oracle observation ID: {error}"))?;
     }
-    validate_unique(
-        &value.authority.negative_control_ids,
-        "declared negative controls",
-    )
+    validate_unique(&value.authority.negative_control_ids, "declared negative controls")
 }
 
 fn validate_terminal(value: &WireScenarioBody) -> Result<(), String> {
@@ -230,27 +215,19 @@ fn require_exact_passed_observations(
     Ok(())
 }
 
-fn require_no_red_observations(
-    observations: &[WireValidatedObservation],
-    terminal: &str,
-) -> Result<(), String> {
+fn require_no_red_observations(observations: &[WireValidatedObservation], terminal: &str) -> Result<(), String> {
     if observations
         .iter()
         .any(|observation| observation.verdict == WireObservationVerdict::Mismatch)
     {
-        Err(format!(
-            "{terminal} carries a mismatching typed observation"
-        ))
+        Err(format!("{terminal} carries a mismatching typed observation"))
     } else {
         Ok(())
     }
 }
 
 fn require_caught_controls(controls: &[WireNegativeControl], terminal: &str) -> Result<(), String> {
-    require_caught_control_outcomes(
-        controls.iter().map(|control| control.mutation.outcome),
-        terminal,
-    )
+    require_caught_control_outcomes(controls.iter().map(|control| control.mutation.outcome), terminal)
 }
 
 fn require_caught_control_outcomes(
@@ -281,20 +258,17 @@ fn validate_failed_terminal(execution: &WireScenarioExecution) -> Result<(), Str
             match reason {
                 WireTeardownNotStartedReason::CapabilityFailed => {
                     if !has_capability_status(execution, CapabilityPreflightStatus::Failed) {
-                        return Err(
-                            "capability-failed scenario has no failed capability decision"
-                                .to_owned(),
-                        );
+                        return Err("capability-failed scenario has no failed capability decision".to_owned());
                     }
                 }
                 WireTeardownNotStartedReason::HarnessFailed => {
                     require_all_capabilities_available(execution)?;
-                    if !execution.failures.iter().any(|failure| {
-                        matches!(failure, WireScenarioFailure::HarnessContract { .. })
-                    }) {
-                        return Err(
-                            "harness-failed scenario has no harness-contract failure".to_owned()
-                        );
+                    if !execution
+                        .failures
+                        .iter()
+                        .any(|failure| matches!(failure, WireScenarioFailure::HarnessContract { .. }))
+                    {
+                        return Err("harness-failed scenario has no harness-contract failure".to_owned());
                     }
                 }
                 WireTeardownNotStartedReason::CapabilityUnavailable
@@ -320,10 +294,7 @@ fn require_all_capabilities_available(execution: &WireScenarioExecution) -> Resu
     }
 }
 
-fn has_capability_status(
-    execution: &WireScenarioExecution,
-    status: CapabilityPreflightStatus,
-) -> bool {
+fn has_capability_status(execution: &WireScenarioExecution, status: CapabilityPreflightStatus) -> bool {
     execution
         .capability_decisions
         .iter()
@@ -344,8 +315,7 @@ fn validate_capability_inventory(value: &WireScenarioBody) -> Result<(), String>
         return Err("capability decisions differ from the declared capability set".to_owned());
     }
     if let WireTeardown::NotStarted {
-        capability_decisions,
-        ..
+        capability_decisions, ..
     } = &value.execution.teardown
         && capability_decisions != &value.execution.capability_decisions
     {
@@ -409,11 +379,7 @@ fn require_exact_passed_controls(value: &WireScenarioBody) -> Result<(), String>
         .iter()
         .map(|control| &control.control_id)
         .collect::<Vec<_>>();
-    let expected = value
-        .authority
-        .negative_control_ids
-        .iter()
-        .collect::<Vec<_>>();
+    let expected = value.authority.negative_control_ids.iter().collect::<Vec<_>>();
     if actual != expected {
         return Err("passed scenario lacks its exact caught negative-control inventory".to_owned());
     }
@@ -430,38 +396,36 @@ fn require_installed_controls(value: &WireScenarioBody) -> Result<(), String> {
     if installed_adapters != value.declared_controls.adapters {
         return Err("installed adapter inventory differs from the declared set".to_owned());
     }
-    let clock_matches =
-        match value.declared_controls.clock {
-            WireDeclaredClock::None => value
+    let clock_matches = match value.declared_controls.clock {
+        WireDeclaredClock::None => value
+            .execution
+            .installed_adapters
+            .iter()
+            .all(|report| report.clock == WireInstalledClock::None),
+        WireDeclaredClock::Wall => {
+            value
                 .execution
                 .installed_adapters
                 .iter()
-                .all(|report| report.clock == WireInstalledClock::None),
-            WireDeclaredClock::Wall => {
-                value.execution.installed_adapters.iter().all(|report| {
-                    matches!(
-                        report.clock,
-                        WireInstalledClock::None | WireInstalledClock::Wall
-                    )
-                }) && value
+                .all(|report| matches!(report.clock, WireInstalledClock::None | WireInstalledClock::Wall))
+                && value
                     .execution
                     .installed_adapters
                     .iter()
                     .any(|report| report.clock == WireInstalledClock::Wall)
-            }
-            WireDeclaredClock::Fixed {
-                numerator,
-                denominator,
-            } => {
-                let seconds_bits = ((numerator as f64 / denominator as f64) as f32).to_bits();
-                value.execution.installed_adapters.iter().all(|report| {
-                    matches!(report.clock, WireInstalledClock::None)
-                        || report.clock == (WireInstalledClock::FixedSeconds { seconds_bits })
-                }) && value.execution.installed_adapters.iter().any(|report| {
-                    report.clock == (WireInstalledClock::FixedSeconds { seconds_bits })
-                })
-            }
-        };
+        }
+        WireDeclaredClock::Fixed { numerator, denominator } => {
+            let seconds_bits = ((numerator as f64 / denominator as f64) as f32).to_bits();
+            value.execution.installed_adapters.iter().all(|report| {
+                matches!(report.clock, WireInstalledClock::None)
+                    || report.clock == (WireInstalledClock::FixedSeconds { seconds_bits })
+            }) && value
+                .execution
+                .installed_adapters
+                .iter()
+                .any(|report| report.clock == (WireInstalledClock::FixedSeconds { seconds_bits }))
+        }
+    };
     let randomness_matches = match value.declared_controls.randomness {
         WireDeclaredRandomness::None => value
             .execution
@@ -486,11 +450,7 @@ fn require_installed_controls(value: &WireScenarioBody) -> Result<(), String> {
 }
 
 fn validate_installed_adapters(values: &[WireInstalledAdapter]) -> Result<(), String> {
-    validate_unique_by(
-        values,
-        |left, right| left.adapter < right.adapter,
-        "installed adapters",
-    )
+    validate_unique_by(values, |left, right| left.adapter < right.adapter, "installed adapters")
 }
 
 fn validate_raw_observations(values: &[WireRawObservation]) -> Result<(), String> {
@@ -515,11 +475,7 @@ fn validate_artifacts(values: &[WireArtifact]) -> Result<(), String> {
             return Err("artifact logical paths must be unique within a scenario".to_owned());
         }
     }
-    validate_unique_by(
-        values,
-        |left, right| left.artifact_id < right.artifact_id,
-        "artifacts",
-    )
+    validate_unique_by(values, |left, right| left.artifact_id < right.artifact_id, "artifacts")
 }
 
 fn validate_failures(values: &[WireScenarioFailure]) -> Result<(), String> {
@@ -537,12 +493,7 @@ fn validate_skips(values: &[WireScenarioSkip]) -> Result<(), String> {
         }
         require_canonical_text(&value.text, "skipped step text")?;
         require_canonical_text(&value.reason, "skipped step reason")?;
-        let identity = (
-            value.phase,
-            value.step_kind,
-            value.source_line,
-            value.text.as_str(),
-        );
+        let identity = (value.phase, value.step_kind, value.source_line, value.text.as_str());
         if !identities.insert(identity) {
             return Err("duplicate skipped-step identity".to_owned());
         }
@@ -556,11 +507,7 @@ fn validate_controls(
     authority: &WireScenarioAuthority,
 ) -> Result<(), String> {
     for value in values {
-        value.validate(
-            execution,
-            &authority.authority_digest,
-            &authority.policy_digest,
-        )?;
+        value.validate(execution, &authority.authority_digest, &authority.policy_digest)?;
         if value.oracle_id != authority.oracle_id {
             return Err("negative-control oracle differs from scenario authority".to_owned());
         }
@@ -616,10 +563,7 @@ fn validate_unique_by<T>(
     is_strictly_ordered: impl Fn(&T, &T) -> bool,
     field: &str,
 ) -> Result<(), String> {
-    if values
-        .windows(2)
-        .all(|pair| is_strictly_ordered(&pair[0], &pair[1]))
-    {
+    if values.windows(2).all(|pair| is_strictly_ordered(&pair[0], &pair[1])) {
         Ok(())
     } else {
         Err(format!("{field} must be strictly ordered and unique"))

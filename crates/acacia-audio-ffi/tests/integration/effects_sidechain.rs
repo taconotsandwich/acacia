@@ -12,16 +12,8 @@ fn external_sidechain_controls_round_trip_both_owners_and_preserve_failed_output
     let config = AudioConfig::default();
     let (tx, rx) = crossbeam_channel::bounded(64);
     let mut audio = AudioState::new(tx, &config);
-    let clip = acacia_audio::AudioClip::buffered(
-        std::sync::Arc::from([1.0; 4]),
-        48_000,
-        1,
-        4,
-        4.0 / 48_000.0,
-    );
-    let voice = audio
-        .play(&clip, &acacia_audio::PlayOptions::default())
-        .unwrap();
+    let clip = acacia_audio::AudioClip::buffered(std::sync::Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
+    let voice = audio.play(&clip, &acacia_audio::PlayOptions::default()).unwrap();
     let mut world = World::new();
     world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
     world.insert_resource(audio);
@@ -43,10 +35,7 @@ fn external_sidechain_controls_round_trip_both_owners_and_preserve_failed_output
             });
             assert_eq!(status, StatusCode::Ok);
             assert_eq!(sidechain(handle), (0, 123));
-            assert_eq!(
-                acacia_audio_effect_set_sidechain(handle, 1, 0),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_audio_effect_set_sidechain(handle, 1, 0), StatusCode::Ok);
             assert_eq!(sidechain(handle), (1, 0));
             assert_eq!(
                 acacia_audio_effect_set_sidechain(handle, 2, 0),
@@ -58,10 +47,7 @@ fn external_sidechain_controls_round_trip_both_owners_and_preserve_failed_output
             );
             assert_eq!(acacia_audio_effect_get_sidechain(handle, Out::null()), -1);
             assert_eq!(sidechain(handle), (1, 0));
-            assert_eq!(
-                acacia_audio_effect_set_sidechain(handle, 0, 0),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_audio_effect_set_sidechain(handle, 0, 0), StatusCode::Ok);
             assert_eq!(sidechain(handle), (0, 123));
             assert_eq!(acacia_audio_effect_remove(handle), StatusCode::Ok);
             assert_eq!(sidechain(handle), (-1, 123));

@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 
 use acacia_editor::project::{self, BuildCancelHandle, BuildOutcome};
 use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorJobId, EditorJobKind, EditorJobStatus,
-    EditorRefreshHint, EditorSession, ScriptReloadState,
+    EditorCommandErrorKind, EditorCommandResult, EditorJobId, EditorJobKind, EditorJobStatus, EditorRefreshHint,
+    EditorSession, ScriptReloadState,
 };
 use acacia_editor::state::ConsoleEntry;
 
@@ -20,9 +20,7 @@ pub(crate) use platform_builder::PlatformBuilder;
 mod play_wait;
 pub(crate) use play_wait::report_play_build_cancelled;
 mod workflow;
-pub use player::{
-    BuildStage, PlayerBuild, PlayerBuildOrigin, PlayerBuildReport, PlayerBuildResult,
-};
+pub use player::{BuildStage, PlayerBuild, PlayerBuildOrigin, PlayerBuildReport, PlayerBuildResult};
 pub use workflow::{BuildFollowUp, BuildUpdate, EditorExtensionReload};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -63,9 +61,9 @@ enum BuildEvent {
 impl BuildEvent {
     pub fn job_id(&self) -> EditorJobId {
         match self {
-            Self::ScriptsBuilt { job_id, .. }
-            | Self::NativePluginsBuilt { job_id }
-            | Self::Finished { job_id } => *job_id,
+            Self::ScriptsBuilt { job_id, .. } | Self::NativePluginsBuilt { job_id } | Self::Finished { job_id } => {
+                *job_id
+            }
         }
     }
 }
@@ -140,15 +138,9 @@ impl BuildService {
         if self.active.is_some() {
             return busy();
         }
-        if !native_changed
-            && !project::project_builds_scripts(Path::new(session.project_path())).unwrap_or(true)
-        {
+        if !native_changed && !project::project_builds_scripts(Path::new(session.project_path())).unwrap_or(true) {
             return ScriptBuildStart {
-                result: EditorCommandResult::succeeded(
-                    project::NO_SCRIPT_BUILD_MESSAGE,
-                    "scripting",
-                    Vec::new(),
-                ),
+                result: EditorCommandResult::succeeded(project::NO_SCRIPT_BUILD_MESSAGE, "scripting", Vec::new()),
                 job_id: None,
                 worker_started: false,
             };
@@ -179,9 +171,7 @@ impl BuildService {
             }
             Err(error) => {
                 let failed = session.apply_script_build_result(Err(error));
-                let kind = failed
-                    .error_kind
-                    .unwrap_or(EditorCommandErrorKind::ExternalTool);
+                let kind = failed.error_kind.unwrap_or(EditorCommandErrorKind::ExternalTool);
                 session.fail_job(job_id, kind.clone(), failed.message);
                 ScriptBuildStart {
                     result: EditorCommandResult::failed(
@@ -197,11 +187,7 @@ impl BuildService {
         }
     }
 
-    pub fn start_native_plugins(
-        &mut self,
-        session: &mut EditorSession,
-        follow_up: BuildFollowUp,
-    ) -> ScriptBuildStart {
+    pub fn start_native_plugins(&mut self, session: &mut EditorSession, follow_up: BuildFollowUp) -> ScriptBuildStart {
         if self.active.is_some() {
             return busy();
         }
@@ -226,21 +212,16 @@ impl BuildService {
 
     /// Why a player build cannot start now, if it cannot: another build
     /// runs, or a pipeline build's project does not enable platform builds.
-    pub fn refuse_platform(
-        &self,
-        session: &EditorSession,
-        origin: PlayerBuildOrigin,
-    ) -> Option<ScriptBuildStart> {
+    pub fn refuse_platform(&self, session: &EditorSession, origin: PlayerBuildOrigin) -> Option<ScriptBuildStart> {
         if self.active.is_some() {
             return Some(busy());
         }
         if origin == PlayerBuildOrigin::Direct {
             return None;
         }
-        let capabilities =
-            acacia_editor::project_capabilities::editor_package_capabilities_for_project(
-                Path::new(session.project_path()),
-            );
+        let capabilities = acacia_editor::project_capabilities::editor_package_capabilities_for_project(Path::new(
+            session.project_path(),
+        ));
         (!capabilities.can_open_build_window).then(|| ScriptBuildStart {
             result: EditorCommandResult::failed(
                 "acacia-platform-build is not enabled.",
@@ -274,21 +255,12 @@ impl BuildService {
             ));
             return refused;
         }
-        let PlayerBuild {
-            target, profile, ..
-        } = &build;
+        let PlayerBuild { target, profile, .. } = &build;
         let run = run && target.run_supported;
-        let label = format!(
-            "{} {} ({profile})",
-            if run { "Run" } else { "Build" },
-            target.label
-        );
+        let label = format!("{} {} ({profile})", if run { "Run" } else { "Build" }, target.label);
         let job_id = session.enqueue_job(EditorJobKind::Custom("PlatformBuild".into()), label);
         session.start_job(job_id);
-        match self
-            .builder
-            .prepare(session.project_path(), target.token, profile, run)
-        {
+        match self.builder.prepare(session.project_path(), target.token, profile, run) {
             Ok(mut params) => {
                 params.options.output_path = build.output_path.clone();
                 params.options.startup_node_asset = build.startup_node_asset.clone();
@@ -326,11 +298,7 @@ impl BuildService {
                 start
             }
             Err(error) => {
-                session.fail_job(
-                    job_id,
-                    EditorCommandErrorKind::ExternalTool,
-                    "Build failed to start.",
-                );
+                session.fail_job(job_id, EditorCommandErrorKind::ExternalTool, "Build failed to start.");
                 self.player_builds.push((
                     Some(job_id),
                     PlayerBuildReport {

@@ -40,10 +40,7 @@ fn panic_in_scripted_step_runs_cleanup_and_shutdown() {
     // Inject a panicking system into the live session's app, then step. The
     // Layer-1 guard must catch it rather than abort the test process.
     {
-        let session = backend
-            .session
-            .as_mut()
-            .expect("session active after enter");
+        let session = backend.session.as_mut().expect("session active after enter");
         session.app.add_resource(PanicMarker);
         session.app.add_resource(CleanupProbe {
             calls: cleanup_calls.clone(),
@@ -53,17 +50,13 @@ fn panic_in_scripted_step_runs_cleanup_and_shutdown() {
         session.app.set_managed_cleanup_for_tests(managed_cleanup);
         session.scripting = Some(ScriptingState::default());
         let shutdown_calls = shutdown_calls.clone();
-        session
-            .app
-            .add_shutdown_hook("panic-cleanup-test-counter", move |_| {
-                shutdown_calls.fetch_add(1, Ordering::SeqCst);
-                Ok(())
-            });
+        session.app.add_shutdown_hook("panic-cleanup-test-counter", move |_| {
+            shutdown_calls.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        });
     }
 
-    let err = backend
-        .step(1)
-        .expect_err("a panicking tick must yield Err, not abort");
+    let err = backend.step(1).expect_err("a panicking tick must yield Err, not abort");
     assert!(
         matches!(err, PlayError::Backend(_)),
         "expected a Backend error carrying the panic, got {err:?}"
@@ -79,16 +72,12 @@ fn panic_in_scripted_step_runs_cleanup_and_shutdown() {
     assert_eq!(cleanup_calls.load(Ordering::SeqCst), 1);
 
     cleanup_fails.store(false, Ordering::SeqCst);
-    backend
-        .exit()
-        .expect("exit should retry poisoned-session cleanup");
+    backend.exit().expect("exit should retry poisoned-session cleanup");
     assert!(!backend.is_active());
     assert_eq!(cleanup_calls.load(Ordering::SeqCst), 2);
     assert_eq!(shutdown_calls.load(Ordering::SeqCst), 1);
 
-    backend
-        .exit()
-        .expect("finished panic cleanup is idempotent");
+    backend.exit().expect("finished panic cleanup is idempotent");
     assert_eq!(shutdown_calls.load(Ordering::SeqCst), 1);
 }
 
@@ -121,22 +110,17 @@ fn failed_cleanup_is_retained_retried_and_blocks_session_driving() {
     let cleanup_fails = Arc::new(AtomicBool::new(true));
     let shutdown_calls = Arc::new(AtomicUsize::new(0));
     {
-        let session = backend
-            .session
-            .as_mut()
-            .expect("session active after enter");
+        let session = backend.session.as_mut().expect("session active after enter");
         session.app.add_resource(CleanupControl {
             calls: cleanup_calls.clone(),
             fail: cleanup_fails.clone(),
         });
         session.app.set_managed_cleanup_for_tests(managed_cleanup);
         let shutdown_calls = shutdown_calls.clone();
-        session
-            .app
-            .add_shutdown_hook("retry-cleanup-test-counter", move |_| {
-                shutdown_calls.fetch_add(1, Ordering::SeqCst);
-                Ok(())
-            });
+        session.app.add_shutdown_hook("retry-cleanup-test-counter", move |_| {
+            shutdown_calls.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        });
     }
 
     let error = backend
@@ -157,10 +141,7 @@ fn failed_cleanup_is_retained_retried_and_blocks_session_driving() {
         Err(PlayError::Backend(_))
     ));
     assert!(matches!(backend.input_state(), Err(PlayError::Backend(_))));
-    assert!(matches!(
-        backend.ui_canvas_snapshots(),
-        Err(PlayError::Backend(_))
-    ));
+    assert!(matches!(backend.ui_canvas_snapshots(), Err(PlayError::Backend(_))));
     assert!(matches!(
         backend.enter(&world, project.path()),
         Err(PlayError::Backend(_))
@@ -168,9 +149,7 @@ fn failed_cleanup_is_retained_retried_and_blocks_session_driving() {
     assert_eq!(cleanup_calls.load(Ordering::SeqCst), 1);
 
     cleanup_fails.store(false, Ordering::SeqCst);
-    backend
-        .exit()
-        .expect("a later exit should retry and complete cleanup");
+    backend.exit().expect("a later exit should retry and complete cleanup");
     assert!(!backend.is_active());
     assert!(backend.cleanup_pending.is_none());
     assert_eq!(cleanup_calls.load(Ordering::SeqCst), 2);
@@ -202,14 +181,10 @@ fn terminal_app_shutdown_failure_releases_the_backend_session() {
             });
     }
 
-    let error = backend
-        .exit()
-        .expect_err("App shutdown failure must be surfaced");
+    let error = backend.exit().expect_err("App shutdown failure must be surfaced");
 
     assert!(
-        error
-            .to_string()
-            .contains("injected terminal shutdown failure"),
+        error.to_string().contains("injected terminal shutdown failure"),
         "got: {error}"
     );
     assert!(!backend.is_active());
@@ -241,32 +216,18 @@ fn failed_enter_finalization_combines_terminal_failure_and_retains_only_cleanup(
     let app = OwnedApp::new(app);
     let mut backend = RuntimePlayBackend::new(&[]);
 
-    let error = backend.finish_failed_enter(
-        app,
-        false,
-        PlayError::backend("injected enter preparation failure"),
-    );
+    let error = backend.finish_failed_enter(app, false, PlayError::backend("injected enter preparation failure"));
     let message = error.to_string();
 
-    assert!(
-        message.contains("injected enter preparation failure"),
-        "got: {message}"
-    );
-    assert!(
-        message.contains("injected enter shutdown failure"),
-        "got: {message}"
-    );
+    assert!(message.contains("injected enter preparation failure"), "got: {message}");
+    assert!(message.contains("injected enter shutdown failure"), "got: {message}");
     assert!(!backend.is_active());
     assert!(backend.cleanup_pending.is_none());
     assert_eq!(shutdown_calls.load(Ordering::SeqCst), 1);
 
     let mut app = OwnedApp::new(App::new());
     app.set_managed_cleanup_for_tests(cleanup_fails);
-    let error = backend.finish_failed_enter(
-        app,
-        false,
-        PlayError::backend("injected retryable enter failure"),
-    );
+    let error = backend.finish_failed_enter(app, false, PlayError::backend("injected retryable enter failure"));
 
     assert!(
         error.to_string().contains("injected enter cleanup failure"),
@@ -314,27 +275,20 @@ fn cleanup_retry_that_reaches_shutdown_failure_releases_the_session() {
     let cleanup_fails = Arc::new(AtomicBool::new(true));
     let shutdown_calls = Arc::new(AtomicUsize::new(0));
     {
-        let session = backend
-            .session
-            .as_mut()
-            .expect("session active after enter");
+        let session = backend.session.as_mut().expect("session active after enter");
         session.app.add_resource(CleanupControl {
             calls: cleanup_calls.clone(),
             fail: cleanup_fails.clone(),
         });
         session.app.set_managed_cleanup_for_tests(managed_cleanup);
         let observed_shutdowns = shutdown_calls.clone();
-        session
-            .app
-            .add_shutdown_hook("retry-terminal-failure", move |_| {
-                observed_shutdowns.fetch_add(1, Ordering::SeqCst);
-                Err("injected shutdown failure after cleanup".to_string())
-            });
+        session.app.add_shutdown_hook("retry-terminal-failure", move |_| {
+            observed_shutdowns.fetch_add(1, Ordering::SeqCst);
+            Err("injected shutdown failure after cleanup".to_string())
+        });
     }
 
-    backend
-        .exit()
-        .expect_err("first cleanup attempt must remain retryable");
+    backend.exit().expect_err("first cleanup attempt must remain retryable");
     assert!(backend.is_active());
     assert!(backend.cleanup_pending.is_some());
     assert_eq!(cleanup_calls.load(Ordering::SeqCst), 1);
@@ -346,9 +300,7 @@ fn cleanup_retry_that_reaches_shutdown_failure_releases_the_session() {
         .expect_err("terminal App shutdown failure must be surfaced after cleanup");
 
     assert!(
-        error
-            .to_string()
-            .contains("injected shutdown failure after cleanup"),
+        error.to_string().contains("injected shutdown failure after cleanup"),
         "got: {error}"
     );
     assert!(!backend.is_active());

@@ -1,6 +1,6 @@
 use acacia_gpu::{
-    BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferStore, GpuDevice, SamplerCache,
-    SamplerHandle, TextureHandle, TextureStore,
+    BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferStore, GpuDevice, SamplerCache, SamplerHandle,
+    TextureHandle, TextureStore,
 };
 use acacia_light3d::shadow::ShadowConfig;
 use acacia_render::RenderTargetSettings;
@@ -135,8 +135,7 @@ pub fn init_gpu_pipeline_resources(
         lighting: lighting_group.layouts,
         model_bg_layout,
     };
-    let lit_pipeline =
-        LitPipelineRes::new(gpu, shaders, bind_groups, forward_layouts, config.target)?;
+    let lit_pipeline = LitPipelineRes::new(gpu, shaders, bind_groups, forward_layouts, config.target)?;
     let (_, default_lit_material_bg) = default_lit_mat.create_bind_group(
         gpu,
         buffers,
@@ -147,23 +146,11 @@ pub fn init_gpu_pipeline_resources(
         white_fallback_texture,
         material_sampler,
     );
-    let pbr_pipeline =
-        PbrPipelineRes::new(gpu, shaders, bind_groups, forward_layouts, config.target)?;
-    let deferred_lighting_pipeline = DeferredLightingPipelineRes::new(
-        gpu,
-        shaders,
-        bind_groups,
-        forward_layouts,
-        config.target,
-    )?;
-    let shadow_depth_pipeline = ShadowDepthPipelineRes::new(
-        gpu,
-        shaders,
-        buffers,
-        bind_groups,
-        model_bg_layout,
-        config.shadow,
-    )?;
+    let pbr_pipeline = PbrPipelineRes::new(gpu, shaders, bind_groups, forward_layouts, config.target)?;
+    let deferred_lighting_pipeline =
+        DeferredLightingPipelineRes::new(gpu, shaders, bind_groups, forward_layouts, config.target)?;
+    let shadow_depth_pipeline =
+        ShadowDepthPipelineRes::new(gpu, shaders, buffers, bind_groups, model_bg_layout, config.shadow)?;
 
     // Default PBR material bind group
     let pbr_material_bg_layout = pbr_pipeline.material_bg_layout;
@@ -180,8 +167,7 @@ pub fn init_gpu_pipeline_resources(
         material_sampler,
     );
     let lit_material_bg_layout = lit_pipeline.material_bg_layout;
-    let stylized_pipeline =
-        StylizedPipelineRes::new(gpu, shaders, bind_groups, forward_layouts, config.target)?;
+    let stylized_pipeline = StylizedPipelineRes::new(gpu, shaders, bind_groups, forward_layouts, config.target)?;
     let stylized_material_bg_layout = stylized_pipeline.material_bg_layout;
     let default_stylized_mat = StylizedMaterial::default();
     let (_, default_stylized_material_bg) = default_stylized_mat.create_bind_group(

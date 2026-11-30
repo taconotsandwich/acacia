@@ -16,14 +16,8 @@ fn overlay_live_transforms_matches_by_id_for_2d_even_with_duplicate_names() {
 
     overlay_live_transforms(&mut authored, &live);
 
-    assert_eq!(
-        authored.nodes[0].transform_2d.as_ref().unwrap().position,
-        [4.0, 5.0]
-    );
-    assert_eq!(
-        authored.nodes[1].transform_2d.as_ref().unwrap().position,
-        [8.0, 8.0]
-    );
+    assert_eq!(authored.nodes[0].transform_2d.as_ref().unwrap().position, [4.0, 5.0]);
+    assert_eq!(authored.nodes[1].transform_2d.as_ref().unwrap().position, [8.0, 8.0]);
 }
 
 #[test]

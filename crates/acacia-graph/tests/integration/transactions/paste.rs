@@ -3,11 +3,7 @@ use super::*;
 #[test]
 fn paste_allocates_and_rewrites_every_internal_identity() {
     let graph = graph();
-    let old_nodes = graph
-        .nodes
-        .iter()
-        .map(|node| node.id)
-        .collect::<HashSet<_>>();
+    let old_nodes = graph.nodes.iter().map(|node| node.id).collect::<HashSet<_>>();
     let old_ports = graph
         .nodes
         .iter()
@@ -61,18 +57,12 @@ fn paste_allocates_and_rewrites_every_internal_identity() {
             .all(|port| !old_ports.contains(&port.id))
     );
 
-    let first_source = new_nodes
-        .iter()
-        .find(|node| node.position == [110.0, 70.0])
-        .unwrap();
+    let first_source = new_nodes.iter().find(|node| node.position == [110.0, 70.0]).unwrap();
     let first_variable = commit
         .after()
         .variables
         .iter()
-        .find(|variable| {
-            variable.id != old_variable
-                && first_ids.contains(&GraphElementId::Variable(variable.id))
-        })
+        .find(|variable| variable.id != old_variable && first_ids.contains(&GraphElementId::Variable(variable.id)))
         .unwrap();
     assert_eq!(
         first_source
@@ -80,10 +70,7 @@ fn paste_allocates_and_rewrites_every_internal_identity() {
             .get(&"acacia.test.variable_ref".parse().unwrap()),
         Some(&GraphValue::Variable(first_variable.id))
     );
-    let first_output = new_nodes
-        .iter()
-        .find(|node| node.position == [400.0, 70.0])
-        .unwrap();
+    let first_output = new_nodes.iter().find(|node| node.position == [400.0, 70.0]).unwrap();
     assert_eq!(
         first_output.ports[0].default_value,
         Some(GraphValue::Node(first_source.id))
@@ -136,14 +123,9 @@ fn from_selection_round_trips_through_paste_with_fresh_ids() {
     assert_eq!(fragment.nodes.len(), 2);
     assert_eq!(fragment.edges.len(), 1);
 
-    let old_nodes = graph
-        .nodes
-        .iter()
-        .map(|node| node.id)
-        .collect::<HashSet<_>>();
+    let old_nodes = graph.nodes.iter().map(|node| node.id).collect::<HashSet<_>>();
 
-    let mut transaction =
-        GraphTransaction::begin(&graph, 9, "paste selection", CoalesceKey::none()).unwrap();
+    let mut transaction = GraphTransaction::begin(&graph, 9, "paste selection", CoalesceKey::none()).unwrap();
     let first = transaction
         .apply(GraphCommand::PasteFragment {
             fragment: fragment.clone(),
@@ -178,14 +160,10 @@ fn from_selection_round_trips_through_paste_with_fresh_ids() {
         .after()
         .variables
         .iter()
-        .find(|candidate| {
-            candidate.id != variable && first_ids.contains(&GraphElementId::Variable(candidate.id))
-        })
+        .find(|candidate| candidate.id != variable && first_ids.contains(&GraphElementId::Variable(candidate.id)))
         .unwrap();
     assert_eq!(
-        pasted_a
-            .properties
-            .get(&"acacia.test.variable_ref".parse().unwrap()),
+        pasted_a.properties.get(&"acacia.test.variable_ref".parse().unwrap()),
         Some(&GraphValue::Variable(pasted_variable.id))
     );
     // The group's top-left corner shifted by the same offset: (0,0) -> (40,40).
@@ -221,8 +199,7 @@ fn from_selection_round_trips_through_paste_with_fresh_ids() {
 fn incompatible_paste_does_not_change_preview() {
     let graph = graph();
     let fragment = GraphFragment::new(descriptor("another.domain").unwrap());
-    let mut transaction =
-        GraphTransaction::begin(&graph, 0, "bad paste", CoalesceKey::none()).unwrap();
+    let mut transaction = GraphTransaction::begin(&graph, 0, "bad paste", CoalesceKey::none()).unwrap();
     assert!(matches!(
         transaction.apply(GraphCommand::PasteFragment {
             fragment,

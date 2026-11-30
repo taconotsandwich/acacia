@@ -1,6 +1,5 @@
 use acacia_rhi::{
-    BufferDataLayout, Extent3d, RhiError, RhiResult, TextureCopyView, TextureDescriptor,
-    TextureDimension,
+    BufferDataLayout, Extent3d, RhiError, RhiResult, TextureCopyView, TextureDescriptor, TextureDimension,
 };
 use ash::vk;
 
@@ -19,9 +18,7 @@ pub(super) fn buffer_image_copy(
     let (block_width, block_height) = descriptor.format.block_dimensions();
     let buffer_row_length = layout.bytes_per_row.map_or(Ok(0), |bytes_per_row| {
         if !bytes_per_row.is_multiple_of(block_bytes) {
-            return Err(layout_error(
-                "buffer row stride is not a whole number of format blocks",
-            ));
+            return Err(layout_error("buffer row stride is not a whole number of format blocks"));
         }
         bytes_per_row
             .checked_div(block_bytes)
@@ -38,12 +35,7 @@ pub(super) fn buffer_image_copy(
         .buffer_offset(layout.offset)
         .buffer_row_length(buffer_row_length)
         .buffer_image_height(buffer_image_height)
-        .image_subresource(image_subresource(
-            descriptor.dimension,
-            descriptor,
-            view,
-            size,
-        ))
+        .image_subresource(image_subresource(descriptor.dimension, descriptor, view, size))
         .image_offset(image_offset(descriptor.dimension, view)?)
         .image_extent(image_extent(descriptor.dimension, extent)))
 }
@@ -65,12 +57,7 @@ pub(super) fn image_copy(
             .min(destination_extent.depth_or_array_layers),
     };
     Ok(vk::ImageCopy::default()
-        .src_subresource(image_subresource(
-            source.dimension,
-            source,
-            source_view,
-            extent,
-        ))
+        .src_subresource(image_subresource(source.dimension, source, source_view, extent))
         .src_offset(image_offset(source.dimension, source_view)?)
         .dst_subresource(image_subresource(
             destination.dimension,
@@ -79,11 +66,7 @@ pub(super) fn image_copy(
             extent,
         ))
         .dst_offset(image_offset(destination.dimension, destination_view)?)
-        .extent(image_extent_for_pair(
-            source.dimension,
-            destination.dimension,
-            extent,
-        )))
+        .extent(image_extent_for_pair(source.dimension, destination.dimension, extent)))
 }
 
 fn image_subresource(
@@ -136,11 +119,7 @@ fn image_extent(dimension: TextureDimension, size: Extent3d) -> vk::Extent3D {
     }
 }
 
-fn image_extent_for_pair(
-    source: TextureDimension,
-    destination: TextureDimension,
-    size: Extent3d,
-) -> vk::Extent3D {
+fn image_extent_for_pair(source: TextureDimension, destination: TextureDimension, size: Extent3d) -> vk::Extent3D {
     let dimension = if source == TextureDimension::D3 || destination == TextureDimension::D3 {
         TextureDimension::D3
     } else if source == TextureDimension::D2 || destination == TextureDimension::D2 {
@@ -151,11 +130,7 @@ fn image_extent_for_pair(
     image_extent(dimension, size)
 }
 
-fn logical_copy_extent(
-    descriptor: &TextureDescriptor,
-    view: TextureCopyView,
-    size: Extent3d,
-) -> Extent3d {
+fn logical_copy_extent(descriptor: &TextureDescriptor, view: TextureCopyView, size: Extent3d) -> Extent3d {
     let width = (descriptor.size.width >> view.mip_level).max(1);
     let height = (descriptor.size.height >> view.mip_level).max(1);
     Extent3d {

@@ -3,9 +3,8 @@ use std::sync::atomic::Ordering;
 #[cfg(feature = "submit-validation")]
 use acacia_rhi::collect_access_plan;
 use acacia_rhi::{
-    BufferDataLayout, BufferTextureCopyView, FrameOperation, GraphicsCapabilities,
-    OrderedSubmission, RhiError, RhiResult, SubmissionCatalog, SubmissionId, TextureCopyView,
-    TransferCommand, TransferCounters, TransferPacket,
+    BufferDataLayout, BufferTextureCopyView, FrameOperation, GraphicsCapabilities, OrderedSubmission, RhiError,
+    RhiResult, SubmissionCatalog, SubmissionId, TextureCopyView, TransferCommand, TransferCounters, TransferPacket,
 };
 
 use crate::{
@@ -40,23 +39,16 @@ impl WgpuDevice {
         for command_packet in submission.packets {
             for operation in command_packet.operations {
                 match operation {
-                    FrameOperation::Transfer(packet) => {
-                        self.encode_transfer(&mut stream, packet)?
-                    }
-                    FrameOperation::Compute(packet) => {
-                        encode_compute(self, stream.encoder(), packet)?
-                    }
-                    FrameOperation::Render(packet) => {
-                        encode_render(self, stream.encoder(), packet)?
-                    }
+                    FrameOperation::Transfer(packet) => self.encode_transfer(&mut stream, packet)?,
+                    FrameOperation::Compute(packet) => encode_compute(self, stream.encoder(), packet)?,
+                    FrameOperation::Render(packet) => encode_render(self, stream.encoder(), packet)?,
                 }
             }
         }
         let native_index = stream.finish();
-        let id =
-            SubmissionId::new(submissions.next_id).ok_or_else(|| RhiError::ResourceExhausted {
-                reason: "submission identifier space is exhausted".into(),
-            })?;
+        let id = SubmissionId::new(submissions.next_id).ok_or_else(|| RhiError::ResourceExhausted {
+            reason: "submission identifier space is exhausted".into(),
+        })?;
         submissions.next_id = submissions.next_id.checked_add(1).unwrap_or(0);
         submissions.latest_submitted = Some(id);
         submissions.native_indices.push_back((id, native_index));
@@ -67,27 +59,15 @@ impl WgpuDevice {
         Ok(id)
     }
 
-    fn encode_transfer(
-        &self,
-        stream: &mut EncoderStream<'_>,
-        packet: TransferPacket,
-    ) -> RhiResult<()> {
+    fn encode_transfer(&self, stream: &mut EncoderStream<'_>, packet: TransferPacket) -> RhiResult<()> {
         for command in packet.commands {
             match command {
-                TransferCommand::WriteBuffer {
-                    buffer,
-                    offset,
-                    data,
-                } => {
+                TransferCommand::WriteBuffer { buffer, offset, data } => {
                     let native = self.buffers.lock().get_cloned(buffer)?;
                     stream.before_queue_write();
                     self.queue.write_buffer(&native.value, offset, &data);
                     stream.mark_queue_write();
-                    count_queue_write(
-                        &self.transfers,
-                        data.len(),
-                        TransferCounters::staged_buffer_write,
-                    );
+                    count_queue_write(&self.transfers, data.len(), TransferCounters::staged_buffer_write);
                 }
                 TransferCommand::WriteTexture {
                     destination,
@@ -104,11 +84,7 @@ impl WgpuDevice {
                         extent(size),
                     );
                     stream.mark_queue_write();
-                    count_queue_write(
-                        &self.transfers,
-                        data.len(),
-                        TransferCounters::staged_texture_write,
-                    );
+                    count_queue_write(&self.transfers, data.len(), TransferCounters::staged_texture_write);
                 }
                 TransferCommand::CopyBufferToBuffer {
                     source,
@@ -133,8 +109,7 @@ impl WgpuDevice {
                     size,
                 } => {
                     let source_buffer = self.buffers.lock().get_cloned(source.buffer)?;
-                    let destination_texture =
-                        self.textures.lock().get_cloned(destination.texture)?;
+                    let destination_texture = self.textures.lock().get_cloned(destination.texture)?;
                     stream.encoder().copy_buffer_to_texture(
                         buffer_copy(&source_buffer, source),
                         texture_copy(&destination_texture, destination),
@@ -160,19 +135,14 @@ impl WgpuDevice {
                     size,
                 } => {
                     let source_texture = self.textures.lock().get_cloned(source.texture)?;
-                    let destination_texture =
-                        self.textures.lock().get_cloned(destination.texture)?;
+                    let destination_texture = self.textures.lock().get_cloned(destination.texture)?;
                     stream.encoder().copy_texture_to_texture(
                         texture_copy(&source_texture, source),
                         texture_copy(&destination_texture, destination),
                         extent(size),
                     );
                 }
-                TransferCommand::ClearBuffer {
-                    buffer,
-                    offset,
-                    size,
-                } => {
+                TransferCommand::ClearBuffer { buffer, offset, size } => {
                     let native = self.buffers.lock().get_cloned(buffer)?;
                     stream.encoder().clear_buffer(&native.value, offset, size);
                 }
@@ -192,10 +162,7 @@ impl WgpuDevice {
                         destination_offset,
                     );
                 }
-                TransferCommand::WriteTimestamp {
-                    query_set,
-                    query_index,
-                } => {
+                TransferCommand::WriteTimestamp { query_set, query_index } => {
                     let query = self.query_sets.lock().get_cloned(query_set)?;
                     stream.encoder().write_timestamp(&query.value, query_index);
                 }
@@ -251,18 +218,14 @@ impl<'a> EncoderStream<'a> {
                 if self.pending_write {
                     self.queue.submit([])
                 } else {
-                    self.last_submission
-                        .unwrap_or_else(|| self.queue.submit([]))
+                    self.last_submission.unwrap_or_else(|| self.queue.submit([]))
                 }
             }
         }
     }
 }
 
-fn buffer_copy(
-    buffer: &NativeBuffer,
-    view: BufferTextureCopyView,
-) -> wgpu::TexelCopyBufferInfo<'_> {
+fn buffer_copy(buffer: &NativeBuffer, view: BufferTextureCopyView) -> wgpu::TexelCopyBufferInfo<'_> {
     wgpu::TexelCopyBufferInfo {
         buffer: &buffer.value,
         layout: data_layout(view.layout),

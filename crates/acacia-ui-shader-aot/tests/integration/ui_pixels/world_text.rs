@@ -21,8 +21,7 @@ fn text_pixels(gpu: &acacia_gpu::GpuDevice, text: &str, visible: bool, viewport:
             app.world = std::mem::replace(world, World::new());
             UiPlugin.build(&mut app);
             let entity = app.world.spawn();
-            app.world
-                .add_component(entity, GlobalTransform2D::identity());
+            app.world.add_component(entity, GlobalTransform2D::identity());
             app.world.add_component(
                 entity,
                 TextRenderer {
@@ -70,12 +69,7 @@ fn standalone_world_text_renders_without_html_or_depth_and_obeys_visibility_and_
     let hidden = text_pixels(&gpu, "120", false, false);
     assert_eq!(empty, hidden);
     let full = text_pixels(&gpu, "120", true, false);
-    let painted: Vec<_> = full
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|pixel| pixel[0] > 0)
-        .collect();
+    let painted: Vec<_> = full.as_chunks::<4>().0.iter().filter(|pixel| pixel[0] > 0).collect();
     assert!(
         painted.len() > 100,
         "standalone TextRenderer must reach real GPU pixels"

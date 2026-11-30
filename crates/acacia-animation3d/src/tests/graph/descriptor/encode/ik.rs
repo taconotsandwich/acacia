@@ -16,22 +16,10 @@ fn ik_graph() -> AnimationGraphDescriptor {
         source_nodes: Vec::new(),
         skeleton_id: asset("skeleton:ik"),
         parameters: vec![
-            parameter(
-                1,
-                "target",
-                AnimationParameterDefault::Vec3(Vec3::new(0.5, 1.5, 0.25)),
-            ),
-            parameter(
-                2,
-                "pole",
-                AnimationParameterDefault::Vec3(Vec3::new(0.0, 1.0, 2.0)),
-            ),
+            parameter(1, "target", AnimationParameterDefault::Vec3(Vec3::new(0.5, 1.5, 0.25))),
+            parameter(2, "pole", AnimationParameterDefault::Vec3(Vec3::new(0.0, 1.0, 2.0))),
             parameter(3, "weight", AnimationParameterDefault::Float(1.0)),
-            parameter(
-                4,
-                "targetRotation",
-                AnimationParameterDefault::Vec3(Vec3::ZERO),
-            ),
+            parameter(4, "targetRotation", AnimationParameterDefault::Vec3(Vec3::ZERO)),
         ],
         slots: Vec::new(),
         nodes: vec![
@@ -74,10 +62,7 @@ fn ik_graph() -> AnimationGraphDescriptor {
                     use_preferred_angles: true,
                     x_limit: AxisLimit::Free,
                     y_limit: AxisLimit::Locked,
-                    z_limit: AxisLimit::Limited {
-                        min: -30.0,
-                        max: 45.0,
-                    },
+                    z_limit: AxisLimit::Limited { min: -30.0, max: 45.0 },
                 }],
                 solver: FBIKSolverSettings {
                     iterations: 10,
@@ -126,10 +111,7 @@ fn pole_and_axis_limits_reach_the_runtime_nodes() {
         [
             AxisLimit::Free,
             AxisLimit::Locked,
-            AxisLimit::Limited {
-                min: -30.0,
-                max: 45.0
-            },
+            AxisLimit::Limited { min: -30.0, max: 45.0 },
         ]
     );
 }
@@ -148,10 +130,7 @@ fn compilation_rejects_invalid_axis_limits() {
         let error = compile_descriptor(&graph).unwrap_err();
 
         assert!(
-            matches!(
-                error,
-                DescriptorCompileError::InvalidNodeInput { node: 3, .. }
-            ),
+            matches!(error, DescriptorCompileError::InvalidNodeInput { node: 3, .. }),
             "[{min}, {max}]: {error}"
         );
     }

@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioEventDefinition, AudioEventInspection, AudioEvents, AudioInspection, AudioLiveContext,
-    AudioLiveEdit, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState,
+    AudioEventDefinition, AudioEventInspection, AudioEvents, AudioInspection, AudioLiveContext, AudioLiveEdit,
+    AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState,
 };
 use acacia_audio_mixer::config::db_to_linear;
 use acacia_loader::AssetLoaderPlugin;
@@ -114,11 +114,7 @@ impl Audio {
 
     fn volume(&self, bus: &str) -> f32 {
         let mix = self.snapshot();
-        mix.buses
-            .iter()
-            .find(|held| held.path == bus)
-            .unwrap()
-            .volume
+        mix.buses.iter().find(|held| held.path == bus).unwrap().volume
     }
 }
 
@@ -175,9 +171,7 @@ fn play(session: &mut RemoteSession, key: &str, value: &str) {
     let observation = session.observation().unwrap().clone();
     let list = controls(&observation.snapshot);
     let control = list.iter().find(|control| control.key == key).unwrap();
-    session
-        .play(control.edit(value).unwrap(), &no_asset)
-        .unwrap();
+    session.play(control.edit(value).unwrap(), &no_asset).unwrap();
 }
 
 fn runtime_of(session: &RemoteSession) -> u64 {
@@ -222,16 +216,10 @@ fn a_voice_played_on_the_real_game_keeps_nothing() {
     };
     let voice = audio.state.play(&clip, &options).unwrap();
     let mut session = connected(&mut audio, &mut game);
-    run_until(
-        &mut session,
-        &mut audio,
-        &mut game,
-        "the voice shows",
-        |session| {
-            let mix = &session.observation().unwrap().snapshot;
-            mix.voices.iter().any(|held| held.id == voice)
-        },
-    );
+    run_until(&mut session, &mut audio, &mut game, "the voice shows", |session| {
+        let mix = &session.observation().unwrap().snapshot;
+        mix.voices.iter().any(|held| held.id == voice)
+    });
     play(&mut session, &format!("voice {}", voice.0), "0.5");
     run_until(&mut session, &mut audio, &mut game, "it plays", |session| {
         session.notes_text().contains("A voice lasts")
@@ -247,13 +235,9 @@ fn a_game_that_restarts_keeps_what_was_played_and_is_sent_nothing_again() {
     let address = game.status().address;
     let mut session = connected(&mut audio, &mut game);
     play(&mut session, "bus Music", "-6.5");
-    run_until(
-        &mut session,
-        &mut audio,
-        &mut game,
-        "it is kept",
-        |session| session.changes().len() == 1,
-    );
+    run_until(&mut session, &mut audio, &mut game, "it is kept", |session| {
+        session.changes().len() == 1
+    });
     let first_run = runtime_of(&session);
     let kept = session.changes()[0].clone();
     assert_eq!(kept.target, music_volume());
@@ -286,15 +270,9 @@ fn a_game_that_restarts_keeps_what_was_played_and_is_sent_nothing_again() {
         ..AudioLiveUpdateOptions::default()
     })
     .unwrap();
-    run_until(
-        &mut session,
-        &mut audio,
-        &mut game,
-        "the new run reports",
-        |session| {
-            session.observation().unwrap().runtime != first_run && session.status_text() == "Live."
-        },
-    );
+    run_until(&mut session, &mut audio, &mut game, "the new run reports", |session| {
+        session.observation().unwrap().runtime != first_run && session.status_text() == "Live."
+    });
     run_until(
         &mut session,
         &mut audio,
@@ -303,23 +281,15 @@ fn a_game_that_restarts_keeps_what_was_played_and_is_sent_nothing_again() {
         |session| !session.notes_text().is_empty(),
     );
     assert_eq!(session.changes(), std::slice::from_ref(&kept));
-    assert!(
-        session
-            .rows_text(&texts())
-            .contains("played on an earlier run")
-    );
+    assert!(session.rows_text(&texts()).contains("played on an earlier run"));
     assert_eq!(audio.volume("Music"), before, "nothing is replayed");
     assert_eq!(session.pending(&texts()), 1);
 
     play(&mut session, "bus Music", "-9");
     let second_run = runtime_of(&session);
-    run_until(
-        &mut session,
-        &mut audio,
-        &mut game,
-        "the row moves",
-        |session| session.changes()[0].value == number(-9.0),
-    );
+    run_until(&mut session, &mut audio, &mut game, "the row moves", |session| {
+        session.changes()[0].value == number(-9.0)
+    });
     assert_eq!(session.changes().len(), 1);
     assert_eq!(session.changes()[0].runtime, second_run);
     assert_eq!(session.changes()[0].base, Some(number(-3.0)));
@@ -344,22 +314,13 @@ fn a_wrong_token_is_refused_and_keeps_nothing() {
             .unwrap_err()
             .contains("nowhere")
     );
-    assert!(
-        session
-            .connect(&address, "", quick())
-            .unwrap_err()
-            .contains("token")
-    );
+    assert!(session.connect(&address, "", quick()).unwrap_err().contains("token"));
     assert_eq!(session.status_text(), "Not connected.");
 
     session.connect(&address, OTHER_TOKEN, quick()).unwrap();
-    run_until(
-        &mut session,
-        &mut audio,
-        &mut game,
-        "the refusal",
-        |session| session.status_text().contains("authentication failed"),
-    );
+    run_until(&mut session, &mut audio, &mut game, "the refusal", |session| {
+        session.status_text().contains("authentication failed")
+    });
     let before = audio.volume("Music");
     let edit = AudioLiveEdit::MasterVolume { volume: 0.5 };
     assert!(session.play(edit, &no_asset).is_err());
@@ -368,22 +329,14 @@ fn a_wrong_token_is_refused_and_keeps_nothing() {
     assert!(!session.status_text().contains(OTHER_TOKEN));
 
     session.connect(&address, TOKEN, quick()).unwrap();
-    run_until(
-        &mut session,
-        &mut audio,
-        &mut game,
-        "the right token",
-        |session| session.observation().is_some(),
-    );
+    run_until(&mut session, &mut audio, &mut game, "the right token", |session| {
+        session.observation().is_some()
+    });
     assert_eq!(audio.volume("Music"), before);
     play(&mut session, "bus Music", "-6.5");
-    run_until(
-        &mut session,
-        &mut audio,
-        &mut game,
-        "it is kept",
-        |session| session.changes().len() == 1,
-    );
+    run_until(&mut session, &mut audio, &mut game, "it is kept", |session| {
+        session.changes().len() == 1
+    });
 }
 
 #[test]
@@ -396,13 +349,9 @@ fn an_edit_the_restarted_game_refuses_keeps_nothing_until_played_again() {
 
     let mut restarted = Audio::new();
     let before = restarted.volume("Music");
-    run_until(
-        &mut session,
-        &mut restarted,
-        &mut game,
-        "the refusal",
-        |session| session.notes_text().contains("restarted before"),
-    );
+    run_until(&mut session, &mut restarted, &mut game, "the refusal", |session| {
+        session.notes_text().contains("restarted before")
+    });
     assert!(session.changes().is_empty());
     assert_eq!(restarted.volume("Music"), before);
 
@@ -414,13 +363,9 @@ fn an_edit_the_restarted_game_refuses_keeps_nothing_until_played_again() {
         |session| session.observation().unwrap().runtime != first_run,
     );
     play(&mut session, "bus Music", "-6.5");
-    run_until(
-        &mut session,
-        &mut restarted,
-        &mut game,
-        "it is kept",
-        |session| session.changes().len() == 1,
-    );
+    run_until(&mut session, &mut restarted, &mut game, "it is kept", |session| {
+        session.changes().len() == 1
+    });
     assert_eq!(session.changes()[0].runtime, runtime_of(&session));
     assert!((restarted.volume("Music") - db_to_linear(-6.5)).abs() < 1e-3);
 }

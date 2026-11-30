@@ -9,11 +9,7 @@ pub(super) fn add_media_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_package("acacia-audio") {
         app.add_plugin(acacia_audio::AudioPlugin::without_output());
     }
-    #[cfg(all(
-        feature = "acacia-audio",
-        feature = "acacia-input",
-        not(feature = "server")
-    ))]
+    #[cfg(all(feature = "acacia-audio", feature = "acacia-input", not(feature = "server")))]
     if config.has_package("acacia-audio") && config.has_package("acacia-input") {
         app.add_system(acacia_ecs::Phase::LateUpdate, drive_haptic_buses);
     }
@@ -52,11 +48,7 @@ pub(crate) fn start_audio_output(app: &mut App, config: &RuntimeConfig) {
 
 /// Runs once a frame however many fixed steps the frame took, and reads the newest
 /// level the mix published, so the motion does not depend on how the mix is blocked.
-#[cfg(all(
-    feature = "acacia-audio",
-    feature = "acacia-input",
-    not(feature = "server")
-))]
+#[cfg(all(feature = "acacia-audio", feature = "acacia-input", not(feature = "server")))]
 fn drive_haptic_buses(
     state: Option<acacia_ecs::ResMut<'_, acacia_audio::AudioState>>,
     mixer: Option<acacia_ecs::Res<'_, acacia_audio::AudioMixer>>,
@@ -69,18 +61,10 @@ fn drive_haptic_buses(
 
 /// The input devices' providers, as the motors a haptic bus moves. Audio names
 /// a device by its input id and leaves reaching it to the host of both packages.
-#[cfg(all(
-    feature = "acacia-audio",
-    feature = "acacia-input",
-    not(feature = "server")
-))]
+#[cfg(all(feature = "acacia-audio", feature = "acacia-input", not(feature = "server")))]
 struct ProviderMotors<'a>(&'a mut acacia_input::InputProviderRegistry);
 
-#[cfg(all(
-    feature = "acacia-audio",
-    feature = "acacia-input",
-    not(feature = "server")
-))]
+#[cfg(all(feature = "acacia-audio", feature = "acacia-input", not(feature = "server")))]
 impl acacia_audio::HapticMotors for ProviderMotors<'_> {
     fn set_haptics(&mut self, device: u32, low: f32, high: f32, lease_seconds: f32) {
         let device = acacia_input::DeviceId(device);
@@ -92,11 +76,6 @@ impl acacia_audio::HapticMotors for ProviderMotors<'_> {
     }
 }
 
-#[cfg(all(
-    test,
-    feature = "acacia-audio",
-    feature = "acacia-input",
-    not(feature = "server")
-))]
+#[cfg(all(test, feature = "acacia-audio", feature = "acacia-input", not(feature = "server")))]
 #[path = "../../tests/plugins/base/media.rs"]
 mod tests;

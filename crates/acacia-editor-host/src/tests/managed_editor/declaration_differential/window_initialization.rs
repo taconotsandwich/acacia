@@ -28,9 +28,7 @@ enum Initialization {
 }
 
 fn assert_initialization_restore(kind: Initialization) {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("initialization.txt");
     let source = r#"
@@ -76,9 +74,7 @@ public sealed class Window : EditorWindow {
             .unwrap();
     };
     install();
-    services
-        .execute_extension_command("menu:Tests/Set")
-        .unwrap();
+    services.execute_extension_command("menu:Tests/Set").unwrap();
     write(&marker, "");
     install();
     let expected = if matches!(kind, Initialization::Close) {

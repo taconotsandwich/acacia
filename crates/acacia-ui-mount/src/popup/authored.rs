@@ -15,9 +15,7 @@
 //! about one popup, readable from the document, with no second model of what is
 //! up.
 
-use acacia_ui_api::{
-    UiLengthPercentage, UiLengthPercentageUnit, UiPopupAlignment, UiPopupPlacement, UiPopupSide,
-};
+use acacia_ui_api::{UiLengthPercentage, UiLengthPercentageUnit, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
 
 use crate::mounted::{MountedDom, MountedUiInstance};
 
@@ -146,10 +144,8 @@ pub fn behavior(view: MountedDom<'_>, node: u32) -> UiPopupBehavior {
 /// their place. A word outside the closed set states nothing, so a typo leaves
 /// the default standing rather than putting the popup somewhere unwritten.
 pub fn placement(view: MountedDom<'_>, node: u32) -> UiPopupPlacement {
-    let (mut side, mut alignment) = tag(view, node)
-        .map_or((UiPopupSide::Bottom, UiPopupAlignment::Start), |tag| {
-            tag.placement()
-        });
+    let (mut side, mut alignment) =
+        tag(view, node).map_or((UiPopupSide::Bottom, UiPopupAlignment::Start), |tag| tag.placement());
     if let Some(stated) = view.value(node, PLACEMENT).and_then(popup_side) {
         side = stated;
     }
@@ -159,10 +155,7 @@ pub fn placement(view: MountedDom<'_>, node: u32) -> UiPopupPlacement {
     UiPopupPlacement {
         side,
         alignment,
-        offset: view
-            .value(node, OFFSET)
-            .and_then(popup_offset)
-            .unwrap_or(NO_OFFSET),
+        offset: view.value(node, OFFSET).and_then(popup_offset).unwrap_or(NO_OFFSET),
     }
 }
 
@@ -187,9 +180,7 @@ pub fn anchor(state: &MountedUiInstance, node: u32) -> Option<UiPopupAnchor> {
             .flatten()
             .map(UiPopupAnchor::Element);
     };
-    state
-        .find_local_node(node, named)
-        .map(UiPopupAnchor::Element)
+    state.find_local_node(node, named).map(UiPopupAnchor::Element)
 }
 
 /// Whether `node` may open on the side opposite the one it prefers when it
@@ -262,13 +253,8 @@ fn popup_offset(value: &str) -> Option<UiLengthPercentage> {
     let value = value.trim();
     let (number, unit) = match value.strip_suffix('%') {
         Some(number) => (number, UiLengthPercentageUnit::Percent),
-        None => (
-            value.strip_suffix("px").unwrap_or(value),
-            UiLengthPercentageUnit::Px,
-        ),
+        None => (value.strip_suffix("px").unwrap_or(value), UiLengthPercentageUnit::Px),
     };
     let value: f32 = number.trim().parse().ok()?;
-    value
-        .is_finite()
-        .then_some(UiLengthPercentage { value, unit })
+    value.is_finite().then_some(UiLengthPercentage { value, unit })
 }

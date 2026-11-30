@@ -39,9 +39,7 @@ impl RestartSignal {
     }
 
     pub fn request(&self) -> u64 {
-        self.requested
-            .fetch_add(1, Ordering::AcqRel)
-            .wrapping_add(1)
+        self.requested.fetch_add(1, Ordering::AcqRel).wrapping_add(1)
     }
 
     pub fn requested(&self) -> u64 {
@@ -79,12 +77,7 @@ impl GraphStreamContext<'_> {
     /// entirely in this cache; long assets keep decoding on the normal worker.
     pub fn open(self, clip: &AudioClip, looping: bool) -> Result<GraphStream, AudioError> {
         self.buffers.validate()?;
-        let AudioClipData::Streaming {
-            path,
-            codec,
-            encoded,
-        } = &clip.data
-        else {
+        let AudioClipData::Streaming { path, codec, encoded } = &clip.data else {
             unreachable!("stream clip")
         };
         let source = encoded.as_ref().map_or_else(
@@ -147,19 +140,16 @@ pub(super) fn decode_prefix(
         return Err(AudioError::InvalidClipMetadata);
     }
     let channels = usize::from(clip.channels);
-    let samples =
-        acacia_audio_codec::stream::buffered::sample_capacity(frames as u64, clip.channels)?;
-    let working = (samples as u64)
-        .checked_mul(8)
-        .ok_or(AudioError::InvalidClipMetadata)?;
+    let samples = acacia_audio_codec::stream::buffered::sample_capacity(frames as u64, clip.channels)?;
+    let working = (samples as u64).checked_mul(8).ok_or(AudioError::InvalidClipMetadata)?;
     let mut read = 0;
     let mut ended = false;
     let metadata = acacia_audio_core::AudioClipMetadata::prepared_default(memory)?;
     let cached = memory.allocate_clip(working, None, || {
         let mut prefix = Vec::new();
-        prefix.try_reserve_exact(samples).map_err(|_| {
-            acacia_audio_core::error::decode_error("graph prefix allocation failed")
-        })?;
+        prefix
+            .try_reserve_exact(samples)
+            .map_err(|_| acacia_audio_core::error::decode_error("graph prefix allocation failed"))?;
         prefix.resize(samples, 0.0);
         while read < frames {
             let count = decoder.decode(&mut prefix[read * channels..], frames - read)?;

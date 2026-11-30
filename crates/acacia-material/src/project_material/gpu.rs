@@ -4,9 +4,8 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Resource};
 use acacia_ecs::World;
 use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
-    BufferStore, GpuDevice, PipelineCache, RenderPipelineHandle, SamplerCache, ShaderModuleHandle,
-    ShaderModuleStore, TextureStore,
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice,
+    PipelineCache, RenderPipelineHandle, SamplerCache, ShaderModuleHandle, ShaderModuleStore, TextureStore,
 };
 use acacia_render::RenderTargetSettings;
 use acacia_render3d::MaterialId;
@@ -90,9 +89,7 @@ impl AuthoredMaterialGpuStore {
     }
 
     pub fn get(&self, material: MaterialId) -> Option<AuthoredMaterialGpu> {
-        self.materials
-            .get(&material)
-            .map(|entry| entry.material.clone())
+        self.materials.get(&material).map(|entry| entry.material.clone())
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -130,14 +127,7 @@ impl AuthoredMaterialGpuStore {
             target,
         )?;
 
-        let resolved = resolve_textures(
-            asset,
-            gpu,
-            textures,
-            material_textures,
-            samplers,
-            white_texture,
-        )?;
+        let resolved = resolve_textures(asset, gpu, textures, material_textures, samplers, white_texture)?;
         let signature = InstanceGpuSignature {
             shader_descriptor_digest: asset.instance.shader_descriptor_digest,
             value_digest: asset.instance.value_digest,
@@ -196,15 +186,8 @@ impl AuthoredMaterialGpuStore {
                 .textures
                 .iter()
                 .zip(&resolved)
-                .find_map(|(texture, resolved)| {
-                    (texture.sampler_binding == sampler.binding).then_some(resolved)
-                })
-                .ok_or_else(|| {
-                    format!(
-                        "material sampler '{}' has no resolved texture user",
-                        sampler.name
-                    )
-                })?;
+                .find_map(|(texture, resolved)| (texture.sampler_binding == sampler.binding).then_some(resolved))
+                .ok_or_else(|| format!("material sampler '{}' has no resolved texture user", sampler.name))?;
             entries.push(BindGroupEntry::Sampler {
                 binding: sampler.binding,
                 handle: resolved.sampler,
@@ -215,14 +198,7 @@ impl AuthoredMaterialGpuStore {
             | BindGroupEntry::TextureView { binding, .. }
             | BindGroupEntry::Sampler { binding, .. } => *binding,
         });
-        let bind_group = match bind_groups.create_group(
-            gpu,
-            shader_gpu.layout,
-            &entries,
-            buffers,
-            textures,
-            samplers,
-        ) {
+        let bind_group = match bind_groups.create_group(gpu, shader_gpu.layout, &entries, buffers, textures, samplers) {
             Ok(bind_group) => bind_group,
             Err(error) => {
                 if let Some(buffer) = buffer {
@@ -384,8 +360,7 @@ impl AuthoredMaterialGpuStore {
         for id in stale_shaders {
             self.invalidate_shader_entry(id, buffers, pipelines, bind_groups);
         }
-        self.reported_failures
-            .retain(|id, _| live_materials.contains(id));
+        self.reported_failures.retain(|id, _| live_materials.contains(id));
     }
 }
 
@@ -442,12 +417,7 @@ fn resolve_textures(
 pub fn prepare_authored_material_gpu(world: &mut World) {
     let assets = world
         .get_resource::<AuthoredMaterialStore>()
-        .map(|store| {
-            store
-                .iter()
-                .map(|(id, asset)| (id, asset.clone()))
-                .collect::<Vec<_>>()
-        })
+        .map(|store| store.iter().map(|(id, asset)| (id, asset.clone())).collect::<Vec<_>>())
         .unwrap_or_default();
     if world.get_resource::<GpuDevice>().is_none()
         || world.get_resource::<BufferStore>().is_none()
@@ -487,9 +457,7 @@ pub fn prepare_authored_material_gpu(world: &mut World) {
     let mut shader_cache = world.remove_resource::<ShaderVariantCache>().unwrap();
     let mut shader_modules = world.remove_resource::<ShaderModuleStore>().unwrap();
     let mut pipelines = world.remove_resource::<PipelineCache>().unwrap();
-    let mut authored_gpu = world
-        .remove_resource::<AuthoredMaterialGpuStore>()
-        .unwrap_or_default();
+    let mut authored_gpu = world.remove_resource::<AuthoredMaterialGpuStore>().unwrap_or_default();
     let live_materials = assets.iter().map(|(id, _)| *id).collect::<HashSet<_>>();
     let live_shaders = assets
         .iter()
@@ -522,10 +490,7 @@ pub fn prepare_authored_material_gpu(world: &mut World) {
                     .get(material_id)
                     .is_none_or(|reported| reported != &error);
                 if changed {
-                    tracing::warn!(
-                        "authored material {} is not GPU-ready: {error}",
-                        material_id.0
-                    );
+                    tracing::warn!("authored material {} is not GPU-ready: {error}", material_id.0);
                     authored_gpu.reported_failures.insert(*material_id, error);
                 }
             }

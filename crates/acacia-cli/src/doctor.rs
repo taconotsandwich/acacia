@@ -18,12 +18,7 @@ struct Diagnostic {
 
 pub fn cmd_doctor(project: Option<&Path>, json: bool) -> Result<(), CliError> {
     let current = std::env::current_dir()?;
-    let project = project.or_else(|| {
-        current
-            .join("acacia.toml")
-            .is_file()
-            .then_some(current.as_path())
-    });
+    let project = project.or_else(|| current.join("acacia.toml").is_file().then_some(current.as_path()));
     let mut checks = Vec::new();
     let mut managed = false;
     if let Some(project) = project {
@@ -42,17 +37,10 @@ pub fn cmd_doctor(project: Option<&Path>, json: bool) -> Result<(), CliError> {
             },
         });
     }
-    for (program, required) in [
-        ("cargo", true),
-        ("rustc", true),
-        ("dotnet", managed),
-        ("git", false),
-    ] {
+    for (program, required) in [("cargo", true), ("rustc", true), ("dotnet", managed), ("git", false)] {
         checks.push(probe(program, required, project.unwrap_or(&current)));
     }
-    let ready = checks
-        .iter()
-        .all(|check| !check.required || check.available);
+    let ready = checks.iter().all(|check| !check.required || check.available);
     if json {
         println!(
             "{}",
@@ -89,17 +77,10 @@ fn probe(program: &str, required: bool, directory: &Path) -> Diagnostic {
         &|| false,
     );
     let (available, detail) = match result {
-        Ok(output) if output.status.success() => (
-            true,
-            String::from_utf8_lossy(&output.stdout).trim().to_owned(),
-        ),
+        Ok(output) if output.status.success() => (true, String::from_utf8_lossy(&output.stdout).trim().to_owned()),
         Ok(output) => (
             false,
-            format!(
-                "{}: {}",
-                output.status,
-                String::from_utf8_lossy(&output.stderr).trim()
-            ),
+            format!("{}: {}", output.status, String::from_utf8_lossy(&output.stderr).trim()),
         ),
         Err(error) => (false, error.to_string()),
     };

@@ -19,12 +19,7 @@ pub fn emit() -> String {
         match entry.shape {
             AbiShape::Record { fields } | AbiShape::Reference { fields } => {
                 for field in fields {
-                    writeln!(
-                        text,
-                        "        internal const int @{} = {};",
-                        field.name, field.offset
-                    )
-                    .unwrap();
+                    writeln!(text, "        internal const int @{} = {};", field.name, field.offset).unwrap();
                 }
             }
             AbiShape::Union {
@@ -32,11 +27,7 @@ pub fn emit() -> String {
                 variants,
                 ..
             } => {
-                writeln!(
-                    text,
-                    "        internal const int Payload = {payload_offset};"
-                )
-                .unwrap();
+                writeln!(text, "        internal const int Payload = {payload_offset};").unwrap();
                 for variant in variants {
                     writeln!(
                         text,

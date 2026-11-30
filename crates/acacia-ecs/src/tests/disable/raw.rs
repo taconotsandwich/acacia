@@ -31,10 +31,7 @@ fn entities_visit_every_live_entity() {
     world.set_active(disabled, false);
     world.set_active(root, false);
 
-    assert_eq!(
-        world.entities().collect::<Vec<_>>(),
-        vec![root, child, lone, disabled]
-    );
+    assert_eq!(world.entities().collect::<Vec<_>>(), vec![root, child, lone, disabled]);
 }
 
 #[test]
@@ -79,10 +76,7 @@ fn rows_visit_inactive_rows_that_an_active_walk_skips_across_chunks() {
         .find(|table| !table.is_empty() && table.has_component(ComponentTypeId::of::<Position>()))
         .expect("children share one table");
     let rows: Vec<(usize, Entity)> = table.rows().collect();
-    assert_eq!(
-        rows,
-        children.iter().copied().enumerate().collect::<Vec<_>>()
-    );
+    assert_eq!(rows, children.iter().copied().enumerate().collect::<Vec<_>>());
 
     let mut visited = Vec::new();
     world.for_each_component::<Position>(Active, |entity, _| visited.push(entity));

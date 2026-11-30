@@ -14,8 +14,7 @@ use acacia_ecs::World;
 use acacia_environment::{Atmosphere, SkyCubemap};
 use acacia_environment3d_ffi::{
     DOMAIN_FFI_EXPORTS, FfiAtmosphere, FfiSkyCubemap, acacia_environment_atmosphere_get,
-    acacia_environment_atmosphere_set, acacia_environment_sky_cubemap_get,
-    acacia_environment_sky_cubemap_set,
+    acacia_environment_atmosphere_set, acacia_environment_sky_cubemap_get, acacia_environment_sky_cubemap_set,
 };
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
@@ -52,11 +51,7 @@ fn set(entity: Entity, data: FfiAtmosphere) -> StatusCode {
 fn hazy() -> FfiAtmosphere {
     FfiAtmosphere {
         haze: 3.0,
-        ground_albedo: FfiVec3 {
-            x: 0.1,
-            y: 0.2,
-            z: 0.3,
-        },
+        ground_albedo: FfiVec3 { x: 0.1, y: 0.2, z: 0.3 },
         ..FfiAtmosphere::from(&Atmosphere::default())
     }
 }
@@ -264,9 +259,7 @@ fn sky_cubemap_round_trips_through_the_ffi() {
     })
     .expect("no world is bound");
     assert_eq!(
-        world
-            .get_component::<SkyCubemap>(entity)
-            .map(|sky| sky.clone()),
+        world.get_component::<SkyCubemap>(entity).map(|sky| sky.clone()),
         Some(dusk())
     );
 }
@@ -295,9 +288,7 @@ fn a_deferred_sky_cubemap_write_reads_through_and_flushes() {
         assert_eq!(get_sky(entity), Ok(dusk()));
         scope.with_mut(|world| {
             assert_eq!(
-                world
-                    .get_component::<SkyCubemap>(entity)
-                    .map(|sky| sky.clone()),
+                world.get_component::<SkyCubemap>(entity).map(|sky| sky.clone()),
                 Some(SkyCubemap::default())
             );
         });
@@ -308,9 +299,7 @@ fn a_deferred_sky_cubemap_write_reads_through_and_flushes() {
 
         scope.with_mut(|world| {
             assert_eq!(
-                world
-                    .get_component::<SkyCubemap>(entity)
-                    .map(|sky| sky.clone()),
+                world.get_component::<SkyCubemap>(entity).map(|sky| sky.clone()),
                 Some(dusk())
             );
         });

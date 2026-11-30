@@ -1,15 +1,13 @@
 use std::collections::HashSet;
 
 use acacia_rhi::{
-    BlendFactor, BlendOperation, ColorWrites, FragmentState, PrimitiveTopology, RhiError,
-    RhiResult, ShaderAbiEntry, StencilFaceState, StencilOperation, TextureFormat,
-    VertexBufferLayout, VertexFormat, VertexStepMode,
+    BlendFactor, BlendOperation, ColorWrites, FragmentState, PrimitiveTopology, RhiError, RhiResult, ShaderAbiEntry,
+    StencilFaceState, StencilOperation, TextureFormat, VertexBufferLayout, VertexFormat, VertexStepMode,
 };
 use objc2::rc::Retained;
 use objc2_metal::{
-    MTLBlendFactor, MTLBlendOperation, MTLColorWriteMask, MTLPrimitiveTopologyClass,
-    MTLRenderPipelineDescriptor, MTLStencilDescriptor, MTLStencilOperation, MTLVertexDescriptor,
-    MTLVertexFormat, MTLVertexStepFunction,
+    MTLBlendFactor, MTLBlendOperation, MTLColorWriteMask, MTLPrimitiveTopologyClass, MTLRenderPipelineDescriptor,
+    MTLStencilDescriptor, MTLStencilOperation, MTLVertexDescriptor, MTLVertexFormat, MTLVertexStepFunction,
 };
 
 use crate::MetalEntryPointExtension;
@@ -88,9 +86,7 @@ pub(super) fn configure_depth_formats(native: &MTLRenderPipelineDescriptor, form
     }
     if matches!(
         format,
-        TextureFormat::Stencil8
-            | TextureFormat::Depth24PlusStencil8
-            | TextureFormat::Depth32FloatStencil8
+        TextureFormat::Stencil8 | TextureFormat::Depth24PlusStencil8 | TextureFormat::Depth32FloatStencil8
     ) {
         native.setStencilAttachmentPixelFormat(metal);
     }
@@ -127,12 +123,8 @@ pub(super) fn stencil_operation(value: StencilOperation) -> MTLStencilOperation 
 pub(super) fn primitive_topology_class(value: PrimitiveTopology) -> MTLPrimitiveTopologyClass {
     match value {
         PrimitiveTopology::PointList => MTLPrimitiveTopologyClass::Point,
-        PrimitiveTopology::LineList | PrimitiveTopology::LineStrip => {
-            MTLPrimitiveTopologyClass::Line
-        }
-        PrimitiveTopology::TriangleList | PrimitiveTopology::TriangleStrip => {
-            MTLPrimitiveTopologyClass::Triangle
-        }
+        PrimitiveTopology::LineList | PrimitiveTopology::LineStrip => MTLPrimitiveTopologyClass::Line,
+        PrimitiveTopology::TriangleList | PrimitiveTopology::TriangleStrip => MTLPrimitiveTopologyClass::Triangle,
     }
 }
 
@@ -238,9 +230,8 @@ pub(super) fn make_vertex_descriptor(
             }
             // SAFETY: the location was checked to be below 31 just above, the length of Metal's
             // attribute array.
-            let native_attribute = unsafe {
-                native_attributes.objectAtIndexedSubscript(attribute.shader_location as usize)
-            };
+            let native_attribute =
+                unsafe { native_attributes.objectAtIndexedSubscript(attribute.shader_location as usize) };
             native_attribute.setFormat(vertex_format(attribute.format));
             // SAFETY: render pipeline validation keeps the attribute aligned and inside the
             // layout's stride, and the buffer index is one of the 31 slots drawn above.

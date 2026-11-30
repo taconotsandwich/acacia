@@ -27,15 +27,9 @@ pub fn namespace_to_subfolder(ns: &str) -> String {
 #[derive(Debug, thiserror::Error)]
 pub enum LoadError {
     #[error("failed to read {path}: {source}")]
-    Io {
-        path: String,
-        source: std::io::Error,
-    },
+    Io { path: String, source: std::io::Error },
     #[error("failed to parse {path}: {source}")]
-    Parse {
-        path: String,
-        source: toml::de::Error,
-    },
+    Parse { path: String, source: toml::de::Error },
     #[error("duplicate descriptor {stem}.toml: registered by {first} and {second}")]
     DuplicateDescriptor {
         stem: String,
@@ -55,11 +49,7 @@ pub enum LoadError {
         second: String,
     },
     #[error("duplicate managed component id: {id} (declared in {first} and {second})")]
-    DuplicateManagedComponentId {
-        id: u32,
-        first: String,
-        second: String,
-    },
+    DuplicateManagedComponentId { id: u32, first: String, second: String },
     #[error("duplicate managed component name: {name} (declared in {first} and {second})")]
     DuplicateManagedComponentName {
         name: String,
@@ -199,16 +189,15 @@ impl ApiModel {
             }
             t
         }));
-        self.functions
-            .extend(file.functions.into_iter().map(|mut f| {
-                if f.namespace.is_empty() {
-                    f.namespace = ns.clone();
-                }
-                if f.ffi_group.is_empty() {
-                    f.ffi_group = ffi_group.clone();
-                }
-                f
-            }));
+        self.functions.extend(file.functions.into_iter().map(|mut f| {
+            if f.namespace.is_empty() {
+                f.namespace = ns.clone();
+            }
+            if f.ffi_group.is_empty() {
+                f.ffi_group = ffi_group.clone();
+            }
+            f
+        }));
         self.managed_components.extend(file.managed_components);
         self.material_slots.extend(file.material_slots);
     }
@@ -260,9 +249,7 @@ impl ApiModel {
                             .iter()
                             .any(|def| def.name == ty && def.kind == TypeKind::Primitive)
                     };
-                    if !callback.params.iter().all(|ty| primitive(ty))
-                        || !primitive(callback.returns)
-                    {
+                    if !callback.params.iter().all(|ty| primitive(ty)) || !primitive(callback.returns) {
                         return Err(LoadError::InvalidFnPointer {
                             function: func.name.clone(),
                             parameter: param.name.clone(),
@@ -280,10 +267,7 @@ impl ApiModel {
                         && param.web_buffer_release.is_none()
                         && func.params.iter().any(|candidate| {
                             candidate.name == *length
-                                && matches!(
-                                    candidate.ty.as_str(),
-                                    "i32" | "u32" | "usize" | "u16" | "u8"
-                                )
+                                && matches!(candidate.ty.as_str(), "i32" | "u32" | "usize" | "u16" | "u8")
                         });
                     if !valid {
                         return Err(LoadError::InvalidWebLength {
@@ -319,10 +303,7 @@ impl ApiModel {
                         && !param.web_single_value
                         && func.params.iter().any(|candidate| {
                             candidate.name == *multiplier
-                                && matches!(
-                                    candidate.ty.as_str(),
-                                    "i32" | "u32" | "usize" | "u16" | "u8"
-                                )
+                                && matches!(candidate.ty.as_str(), "i32" | "u32" | "usize" | "u16" | "u8")
                         });
                     if !valid {
                         return Err(LoadError::InvalidWebLengthMultiplier {
@@ -350,9 +331,9 @@ impl ApiModel {
                                 .is_some_and(|base| base != "void" && known_types.contains(base))
                     })
                     || slice.length.as_ref().is_some_and(|length| {
-                        !ty.fields.iter().any(|field| {
-                            field.name == *length && matches!(field.ty.as_str(), "u32" | "usize")
-                        })
+                        !ty.fields
+                            .iter()
+                            .any(|field| field.name == *length && matches!(field.ty.as_str(), "u32" | "usize"))
                     })
                 {
                     return Err(LoadError::InvalidWebBorrow {
@@ -404,12 +385,7 @@ impl ApiModel {
             return Ok(());
         }
         for field in &ty.fields {
-            if field.ty.starts_with('*')
-                && !ty
-                    .web_borrows
-                    .iter()
-                    .any(|borrow| borrow.pointer == field.name)
-            {
+            if field.ty.starts_with('*') && !ty.web_borrows.iter().any(|borrow| borrow.pointer == field.name) {
                 return Err(LoadError::InvalidWebBorrow {
                     ty: ty.name.clone(),
                     pointer: field.name.clone(),
@@ -418,18 +394,11 @@ impl ApiModel {
             }
         }
         for field in &ty.fields {
-            let borrow = ty
-                .web_borrows
-                .iter()
-                .find(|borrow| borrow.pointer == field.name);
+            let borrow = ty.web_borrows.iter().find(|borrow| borrow.pointer == field.name);
             if field.ty.starts_with('*') && borrow.is_none() {
                 continue;
             }
-            let Some(child) = self
-                .types
-                .iter()
-                .find(|child| child.name == strip_pointer(&field.ty))
-            else {
+            let Some(child) = self.types.iter().find(|child| child.name == strip_pointer(&field.ty)) else {
                 continue;
             };
             if path.len() >= 16 || child.name == ty.name || path.contains(&child.name) {
@@ -480,10 +449,7 @@ impl SymbolOrigins {
             }
         }
         for component in &file.managed_components {
-            if let Some(first) = self
-                .managed_component_ids
-                .insert(component.id, origin.to_owned())
-            {
+            if let Some(first) = self.managed_component_ids.insert(component.id, origin.to_owned()) {
                 return Err(LoadError::DuplicateManagedComponentId {
                     id: component.id,
                     first,

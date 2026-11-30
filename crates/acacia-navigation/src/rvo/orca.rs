@@ -225,15 +225,9 @@ pub(crate) fn compute_obstacle_orca_plane(
         let cross = nearest.perp_dot(self_velocity);
         let r = self_radius;
         let leg_direction = if cross > 0.0 {
-            Vec2::new(
-                nearest.x * leg - nearest.y * r,
-                nearest.x * r + nearest.y * leg,
-            ) / dist_sq
+            Vec2::new(nearest.x * leg - nearest.y * r, nearest.x * r + nearest.y * leg) / dist_sq
         } else {
-            Vec2::new(
-                nearest.x * leg + nearest.y * r,
-                -nearest.x * r + nearest.y * leg,
-            ) / dist_sq
+            Vec2::new(nearest.x * leg + nearest.y * r, -nearest.x * r + nearest.y * leg) / dist_sq
         };
         let dot_dir = self_velocity.dot(leg_direction);
         u = leg_direction * dot_dir - self_velocity;

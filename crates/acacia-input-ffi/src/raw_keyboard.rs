@@ -15,10 +15,7 @@ use acacia_scripting_core::{FfiBool, report};
 /// refused with the last error set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_keyboard_is_down(
-    key_ptr: *const u8,
-    key_len: i32,
-) -> FfiBool {
+pub unsafe extern "C" fn acacia_input_keyboard_is_down(key_ptr: *const u8, key_len: i32) -> FfiBool {
     // SAFETY: C# passes `key_ptr` as `key_len` readable UTF-8 bytes.
     let key = match unsafe { utf8(key_ptr, key_len) } {
         Ok(key) => key,
@@ -45,10 +42,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_down(
 /// refused with the last error set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_keyboard_is_held(
-    key_ptr: *const u8,
-    key_len: i32,
-) -> FfiBool {
+pub unsafe extern "C" fn acacia_input_keyboard_is_held(key_ptr: *const u8, key_len: i32) -> FfiBool {
     // SAFETY: C# passes `key_ptr` as `key_len` readable UTF-8 bytes.
     let key = match unsafe { utf8(key_ptr, key_len) } {
         Ok(key) => key,
@@ -129,11 +123,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_text(out_ptr: *mut u8, out_capaci
 /// `out_ptr` is a size query.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_test_key_name(
-    index: i32,
-    out_ptr: *mut u8,
-    out_capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_input_test_key_name(index: i32, out_ptr: *mut u8, out_capacity: i32) -> i32 {
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
     let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
         Ok(out) => out,
@@ -145,7 +135,5 @@ pub unsafe extern "C" fn acacia_input_test_key_name(
     usize::try_from(index)
         .ok()
         .and_then(|index| acacia_input::raw::KEY_NAMES.get(index))
-        .map_or(0, |name| {
-            copy_truncating(out, name.as_bytes()).required as i32
-        })
+        .map_or(0, |name| copy_truncating(out, name.as_bytes()).required as i32)
 }

@@ -207,23 +207,11 @@ pub const GRAPHICS_FEATURE_NAMES: [(GraphicsFeatures, &str); 26] = [
         "TIMESTAMP_QUERY_INSIDE_ENCODERS",
     ),
     (GraphicsFeatures::MULTIVIEW, "MULTIVIEW"),
-    (
-        GraphicsFeatures::INDIRECT_FIRST_INSTANCE,
-        "INDIRECT_FIRST_INSTANCE",
-    ),
+    (GraphicsFeatures::INDIRECT_FIRST_INSTANCE, "INDIRECT_FIRST_INSTANCE"),
     (GraphicsFeatures::MULTI_DRAW_INDIRECT, "MULTI_DRAW_INDIRECT"),
-    (
-        GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT,
-        "MULTI_DRAW_INDIRECT_COUNT",
-    ),
-    (
-        GraphicsFeatures::TEXTURE_BINDING_ARRAY,
-        "TEXTURE_BINDING_ARRAY",
-    ),
-    (
-        GraphicsFeatures::BUFFER_BINDING_ARRAY,
-        "BUFFER_BINDING_ARRAY",
-    ),
+    (GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT, "MULTI_DRAW_INDIRECT_COUNT"),
+    (GraphicsFeatures::TEXTURE_BINDING_ARRAY, "TEXTURE_BINDING_ARRAY"),
+    (GraphicsFeatures::BUFFER_BINDING_ARRAY, "BUFFER_BINDING_ARRAY"),
     (
         GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY,
         "STORAGE_RESOURCE_BINDING_ARRAY",
@@ -242,24 +230,12 @@ pub const GRAPHICS_FEATURE_NAMES: [(GraphicsFeatures, &str); 26] = [
     ),
     (GraphicsFeatures::DEPTH_CLIP_CONTROL, "DEPTH_CLIP_CONTROL"),
     (GraphicsFeatures::IMMEDIATE_DATA, "IMMEDIATE_DATA"),
-    (
-        GraphicsFeatures::TEXTURE_COMPRESSION_BC,
-        "TEXTURE_COMPRESSION_BC",
-    ),
-    (
-        GraphicsFeatures::TEXTURE_COMPRESSION_ETC2,
-        "TEXTURE_COMPRESSION_ETC2",
-    ),
-    (
-        GraphicsFeatures::TEXTURE_COMPRESSION_ASTC,
-        "TEXTURE_COMPRESSION_ASTC",
-    ),
+    (GraphicsFeatures::TEXTURE_COMPRESSION_BC, "TEXTURE_COMPRESSION_BC"),
+    (GraphicsFeatures::TEXTURE_COMPRESSION_ETC2, "TEXTURE_COMPRESSION_ETC2"),
+    (GraphicsFeatures::TEXTURE_COMPRESSION_ASTC, "TEXTURE_COMPRESSION_ASTC"),
     (GraphicsFeatures::SHADER_F16, "SHADER_F16"),
     (GraphicsFeatures::FLOAT32_FILTERABLE, "FLOAT32_FILTERABLE"),
-    (
-        GraphicsFeatures::TEXTURE_FORMAT_16BIT_NORM,
-        "TEXTURE_FORMAT_16BIT_NORM",
-    ),
+    (GraphicsFeatures::TEXTURE_FORMAT_16BIT_NORM, "TEXTURE_FORMAT_16BIT_NORM"),
     (GraphicsFeatures::CUBE_ARRAY_TEXTURES, "CUBE_ARRAY_TEXTURES"),
     (GraphicsFeatures::COMPARISON_SAMPLERS, "COMPARISON_SAMPLERS"),
     (
@@ -274,10 +250,7 @@ pub const GRAPHICS_FEATURE_NAMES: [(GraphicsFeatures, &str); 26] = [
         GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_BORDER,
         "ADDRESS_MODE_CLAMP_TO_BORDER",
     ),
-    (
-        GraphicsFeatures::DUAL_SOURCE_BLENDING,
-        "DUAL_SOURCE_BLENDING",
-    ),
+    (GraphicsFeatures::DUAL_SOURCE_BLENDING, "DUAL_SOURCE_BLENDING"),
 ];
 
 #[must_use]

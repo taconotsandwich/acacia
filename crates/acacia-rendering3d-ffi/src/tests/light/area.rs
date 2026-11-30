@@ -62,43 +62,25 @@ fn area_lights_round_trip_shape_and_compute_read_only_values() {
             let rust_entity = acacia_core::Entity::from(entity);
             scope.with_mut(|world| {
                 assert_eq!(
-                    acacia_scripting_ffi::ffi::component_probe::managed_component_exists(
-                        world,
-                        rust_entity,
-                        id
-                    ),
+                    acacia_scripting_ffi::ffi::component_probe::managed_component_exists(world, rust_entity, id),
                     Some(true)
                 );
-                let count = acacia_scripting_ffi::ffi::component_probe::managed_component_count(
-                    world,
-                    rust_entity,
-                    0,
-                )
-                .unwrap();
+                let count =
+                    acacia_scripting_ffi::ffi::component_probe::managed_component_count(world, rust_entity, 0).unwrap();
                 assert!((0..count).any(|index| {
-                    acacia_scripting_ffi::ffi::component_probe::managed_component_at(
-                        world,
-                        rust_entity,
-                        0,
-                        index,
-                    ) == Some(id)
+                    acacia_scripting_ffi::ffi::component_probe::managed_component_at(world, rust_entity, 0, index)
+                        == Some(id)
                 }));
             });
             let invalid = if kind == FfiLightType::RECT {
-                FfiLight {
-                    size_x: 0.0,
-                    ..data
-                }
+                FfiLight { size_x: 0.0, ..data }
             } else {
                 FfiLight {
                     radius: f32::NAN,
                     ..data
                 }
             };
-            assert_eq!(
-                acacia_light_set(entity, Some(&invalid)),
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(acacia_light_set(entity, Some(&invalid)), StatusCode::InvalidArgument);
             enter_deferred();
             begin_script_overlay();
             let changed = FfiLight {

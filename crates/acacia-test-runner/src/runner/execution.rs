@@ -31,15 +31,11 @@ impl TestRunner {
             active: &self.active,
             run_id: &run_id,
         };
-        event(TestEvent::RunStarted {
-            run_id: run_id.clone(),
-        });
+        event(TestEvent::RunStarted { run_id: run_id.clone() });
         let outcome = (|| {
             if request.grant_microphone
-                && (!matches!(
-                    request.target,
-                    TestTarget::Android | TestTarget::IosSimulator
-                ) || request.device.is_none())
+                && (!matches!(request.target, TestTarget::Android | TestTarget::IosSimulator)
+                    || request.device.is_none())
             {
                 return Err(TestFailure::new(
                     FailureKind::Capability,
@@ -51,9 +47,7 @@ impl TestRunner {
                 .as_deref()
                 .map(crate::coverage::read_catalog)
                 .transpose()?;
-            if matches!(request.target, TestTarget::Native | TestTarget::Web)
-                && request.device.is_some()
-            {
+            if matches!(request.target, TestTarget::Native | TestTarget::Web) && request.device.is_some() {
                 return Err(TestFailure::new(
                     FailureKind::Capability,
                     "a device selector requires an Android or iOS simulator target",
@@ -75,8 +69,7 @@ impl TestRunner {
                 },
                 &canceled,
             )?;
-            let tests =
-                discover_image(&image, &project, Arc::clone(&canceled), request.gpu_adapter)?;
+            let tests = discover_image(&image, &project, Arc::clone(&canceled), request.gpu_adapter)?;
             for descriptor in &tests {
                 event(TestEvent::Discovered {
                     descriptor: descriptor.clone(),
@@ -113,9 +106,7 @@ impl TestRunner {
             for (index, mut descriptor) in selected.into_iter().enumerate() {
                 if let Some(host) = request.host {
                     descriptor.options.host = host;
-                } else if request.target != TestTarget::Native
-                    || request.runtime != TestRuntime::Default
-                {
+                } else if request.target != TestTarget::Native || request.runtime != TestRuntime::Default {
                     descriptor.options.host = TestHost::Player;
                 }
                 if let Some(presentation) = request.presentation {
@@ -124,9 +115,7 @@ impl TestRunner {
                 if let Some(adapter) = request.gpu_adapter {
                     descriptor.options.gpu_adapter = Some(adapter);
                 }
-                if request.target == TestTarget::Web
-                    && descriptor.language == acacia_test::TestLanguage::Rust
-                {
+                if request.target == TestTarget::Web && descriptor.language == acacia_test::TestLanguage::Rust {
                     event(TestEvent::Started {
                         id: descriptor.id.clone(),
                     });
@@ -137,9 +126,7 @@ impl TestRunner {
                     failure.source = Some(descriptor.source.clone());
                     let mut result = super::case::empty_result(descriptor);
                     result.failures.push(failure);
-                    event(TestEvent::Finished {
-                        result: result.clone(),
-                    });
+                    event(TestEvent::Finished { result: result.clone() });
                     results.push(result);
                     continue;
                 }
@@ -172,9 +159,7 @@ impl TestRunner {
                     request,
                     &mut event,
                 );
-                event(TestEvent::Finished {
-                    result: result.clone(),
-                });
+                event(TestEvent::Finished { result: result.clone() });
                 results.push(result);
             }
             let mut report = TestRunReport {
@@ -190,8 +175,7 @@ impl TestRunner {
                     .map_err(infrastructure)?;
                 report.contract_coverage = Some(coverage);
             }
-            crate::write_json(&report, &report.artifact_root.join("results.json"))
-                .map_err(infrastructure)?;
+            crate::write_json(&report, &report.artifact_root.join("results.json")).map_err(infrastructure)?;
             Ok::<_, TestFailure>(report)
         })();
         match &outcome {

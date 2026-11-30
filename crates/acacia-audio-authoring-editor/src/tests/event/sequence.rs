@@ -9,8 +9,7 @@ use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSetting
 use acacia_audio_session_editor::document::{Diagnostic, DocumentCheck};
 
 use super::super::sequence::{
-    CLIPS, EVENTS, ITEM_CROSSFADE, LOOP_COUNT, MODE_CONTINUOUS, MODE_OFF, MODE_STEP, apply_click,
-    apply_text, note,
+    CLIPS, EVENTS, ITEM_CROSSFADE, LOOP_COUNT, MODE_CONTINUOUS, MODE_OFF, MODE_STEP, apply_click, apply_text, note,
 };
 use super::{EVENT, Runtime, SEED, authored, parse};
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
@@ -28,9 +27,7 @@ fn multi() -> String {
 
 fn sequence_of(event: &AudioEventDefinition) -> (SelectionMode, Option<SequenceSettings>) {
     let Instrument::Multi {
-        selection,
-        sequence,
-        ..
+        selection, sequence, ..
     } = &event.instrument
     else {
         panic!("the event is a multi instrument");
@@ -76,19 +73,11 @@ fn a_continuous_sequence_round_trips_in_the_runtimes_types() {
 fn settings_need_a_sequence_and_a_sequence_needs_a_multi() {
     let mut event = parse(&multi());
     let refused = apply_text(&mut event, LOOP_COUNT, "2").unwrap_err();
-    assert!(
-        refused.message.contains("no sequence"),
-        "{}",
-        refused.message
-    );
+    assert!(refused.message.contains("no sequence"), "{}", refused.message);
 
     apply_click(&mut event, MODE_STEP).unwrap();
     let refused = apply_text(&mut event, LOOP_COUNT, "two").unwrap_err();
-    assert!(
-        refused.message.contains("whole number"),
-        "{}",
-        refused.message
-    );
+    assert!(refused.message.contains("whole number"), "{}", refused.message);
     let refused = apply_text(&mut event, ITEM_CROSSFADE, "-1").unwrap_err();
     assert!(refused.message.contains("negative"), "{}", refused.message);
 

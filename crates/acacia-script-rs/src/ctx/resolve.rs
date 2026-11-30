@@ -59,8 +59,7 @@ use acacia_core::__private::collections::HashMap;
 use acacia_ecs::{Component, ComponentRegistry, ComponentTypeId, Event, Resource};
 
 use crate::access::{
-    EventAccessRegistry, EventAccessor, ResourceAccessRegistry, ResourceAccessor, event_name,
-    resource_name,
+    EventAccessRegistry, EventAccessor, ResourceAccessRegistry, ResourceAccessor, event_name, resource_name,
 };
 use crate::ctx::{AssetSeam, CommandSeam, PersistenceSeam};
 
@@ -102,10 +101,7 @@ impl ComponentIds {
     /// directly rather than a `&World`: the declared-access context projects the
     /// registry out of a `WorldAccess` (no `&World`), while the exclusive
     /// context passes `world.component_registry()` - both hit the same seam.
-    pub(crate) fn resolve_in<T: Component>(
-        &self,
-        registry: &ComponentRegistry,
-    ) -> Option<ComponentTypeId> {
+    pub(crate) fn resolve_in<T: Component>(&self, registry: &ComponentRegistry) -> Option<ComponentTypeId> {
         let key = TypeId::of::<T>();
         // Release the borrow before the miss path (which takes a mutable one).
         let cached = self.cache.borrow().get(&key).copied();

@@ -59,8 +59,7 @@ pub fn set_attribute(
 ) -> Result<String, HtmlSpanError> {
     let tree = scan(original)?;
     let element = require_element(&tree, element_id)?;
-    let result = rewrite::set_attribute(original, element, name, value)
-        .map_err(|err| on_element(err, element_id))?;
+    let result = rewrite::set_attribute(original, element, name, value).map_err(|err| on_element(err, element_id))?;
     validate(path, result, "set_attribute")
 }
 
@@ -74,26 +73,19 @@ pub fn remove_attribute(
 ) -> Result<String, HtmlSpanError> {
     let tree = scan(original)?;
     let element = require_element(&tree, element_id)?;
-    let result = rewrite::remove_attribute(original, element, name)
-        .map_err(|err| on_element(err, element_id))?;
+    let result = rewrite::remove_attribute(original, element, name).map_err(|err| on_element(err, element_id))?;
     validate(path, result, "remove_attribute")
 }
 
 /// Replace the text content of a leaf element. Elements with child elements are
 /// rejected: text is a leaf property in this document model.
-pub fn set_text(
-    path: Option<&Path>,
-    original: &str,
-    element_id: &str,
-    text: &str,
-) -> Result<String, HtmlSpanError> {
+pub fn set_text(path: Option<&Path>, original: &str, element_id: &str, text: &str) -> Result<String, HtmlSpanError> {
     let tree = scan(original)?;
     let element = require_element(&tree, element_id)?;
     if element.holds_elements() {
         return Err(HtmlSpanError::TextWithChildren(element_id.to_string()));
     }
-    let result =
-        rewrite::set_content(original, element, text).map_err(|err| on_element(err, element_id))?;
+    let result = rewrite::set_content(original, element, text).map_err(|err| on_element(err, element_id))?;
     validate(path, result, "set_text")
 }
 
@@ -109,8 +101,7 @@ pub fn insert_element(
 ) -> Result<String, HtmlSpanError> {
     let tree = scan(original)?;
     let target = require_element(&tree, target_id)?;
-    let result = rewrite::insert(original, target, position, fragment)
-        .map_err(|err| on_element(err, target_id))?;
+    let result = rewrite::insert(original, target, position, fragment).map_err(|err| on_element(err, target_id))?;
     validate(path, result, "insert_element")
 }
 
@@ -118,27 +109,19 @@ pub fn insert_element(
 /// body-level counterpart of [`insert_element`] for authored elements that have
 /// no parent element to anchor against; the `<body>` itself carries no
 /// `data-acacia-id`, so it cannot be targeted by id.
-pub fn insert_into_body(
-    path: Option<&Path>,
-    original: &str,
-    fragment: &str,
-) -> Result<String, HtmlSpanError> {
+pub fn insert_into_body(path: Option<&Path>, original: &str, fragment: &str) -> Result<String, HtmlSpanError> {
     let tree = scan(original)?;
     let body = tree
         .find_by_tag(BODY_ELEMENT)
         .ok_or_else(|| HtmlSpanError::MissingElement(BODY_ELEMENT.to_string()))?;
-    let result = rewrite::insert(original, body, InsertPosition::Into, fragment)
-        .map_err(|err| on_element(err, BODY_ELEMENT))?;
+    let result =
+        rewrite::insert(original, body, InsertPosition::Into, fragment).map_err(|err| on_element(err, BODY_ELEMENT))?;
     validate(path, result, "insert_into_body")
 }
 
 /// Delete the element identified by `element_id`, including the leading
 /// whitespace and trailing newline of its own line when it owns a line.
-pub fn delete_element(
-    path: Option<&Path>,
-    original: &str,
-    element_id: &str,
-) -> Result<String, HtmlSpanError> {
+pub fn delete_element(path: Option<&Path>, original: &str, element_id: &str) -> Result<String, HtmlSpanError> {
     let tree = scan(original)?;
     let element = require_element(&tree, element_id)?;
     validate(path, rewrite::remove(original, element), "delete_element")
@@ -157,8 +140,7 @@ pub fn move_element(
     let tree = scan(original)?;
     let source = require_element(&tree, element_id)?;
     let target = require_element(&tree, target_id)?;
-    let result = rewrite::relocate(original, source, target, position)
-        .map_err(|err| on_element(err, element_id))?;
+    let result = rewrite::relocate(original, source, target, position).map_err(|err| on_element(err, element_id))?;
     validate(path, result, "move_element")
 }
 
@@ -198,8 +180,8 @@ pub fn duplicate_element(
         span: LOCAL_ID_ATTRIBUTE,
     })?;
 
-    let result = rewrite::insert(original, source, InsertPosition::After, &copy)
-        .map_err(|err| on_element(err, element_id))?;
+    let result =
+        rewrite::insert(original, source, InsertPosition::After, &copy).map_err(|err| on_element(err, element_id))?;
     Ok((validate(path, result, "duplicate_element")?, root_id))
 }
 
@@ -214,10 +196,7 @@ fn scan(markup: &str) -> Result<SourceTree, HtmlSpanError> {
     SourceTree::scan(markup, authored_element_is_void).map_err(|err| on_element(err, ""))
 }
 
-fn require_element<'a>(
-    tree: &'a SourceTree,
-    element_id: &str,
-) -> Result<&'a Element, HtmlSpanError> {
+fn require_element<'a>(tree: &'a SourceTree, element_id: &str) -> Result<&'a Element, HtmlSpanError> {
     tree.find_by_attribute(LOCAL_ID_ATTRIBUTE, element_id)
         .ok_or_else(|| HtmlSpanError::MissingElement(element_id.to_string()))
 }
@@ -231,9 +210,7 @@ fn on_element(err: RewriteError, element_id: &str) -> HtmlSpanError {
             span,
         },
         RewriteError::InvalidAttributeName(name) => HtmlSpanError::InvalidAttributeName(name),
-        RewriteError::NestedDestination => {
-            HtmlSpanError::MoveIntoOwnSubtree(element_id.to_string())
-        }
+        RewriteError::NestedDestination => HtmlSpanError::MoveIntoOwnSubtree(element_id.to_string()),
     }
 }
 

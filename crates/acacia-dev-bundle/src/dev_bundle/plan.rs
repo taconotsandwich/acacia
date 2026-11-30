@@ -1,11 +1,10 @@
 use std::path::{Path, PathBuf};
 
 use acacia_engine_packages::{
-    BundleArtifact, CargoFeatureContext, EditorBuildPlan, EditorBuildProfileError,
-    EditorPackageBuildManifest, EnginePackageKind, ResolvedEnginePackages,
-    bundle_artifacts_for_packages, cargo_features_for_packages, catalog, editor_build_profile_root,
-    editor_cargo_features_for_packages, list_editor_build_profiles, managed_engine_package_defines,
-    package_spec, resolve_editor_build_plan, resolve_editor_build_profile,
+    BundleArtifact, CargoFeatureContext, EditorBuildPlan, EditorBuildProfileError, EditorPackageBuildManifest,
+    EnginePackageKind, ResolvedEnginePackages, bundle_artifacts_for_packages, cargo_features_for_packages, catalog,
+    editor_build_profile_root, editor_cargo_features_for_packages, list_editor_build_profiles,
+    managed_engine_package_defines, package_spec, resolve_editor_build_plan, resolve_editor_build_profile,
     resolve_editor_engine_packages,
 };
 
@@ -46,11 +45,7 @@ struct ResolvedBundleSelector {
     plan: EditorBuildPlan,
 }
 
-pub(super) fn prepare_bundle_plan(
-    root: &Path,
-    profile: &str,
-    selector: &str,
-) -> Result<BundleBuildPlan, String> {
+pub(super) fn prepare_bundle_plan(root: &Path, profile: &str, selector: &str) -> Result<BundleBuildPlan, String> {
     let editor_profile_root = editor_build_profile_root(root);
     let selection = resolve_bundle_selector(&editor_profile_root, selector)?;
     let plan = selection.plan;
@@ -78,10 +73,7 @@ pub(crate) fn selector_is_current(root: &Path, selector: &str) -> bool {
     resolve_bundle_selector(&editor_build_profile_root(root), selector).is_ok()
 }
 
-fn resolve_bundle_selector(
-    profile_root: &Path,
-    selector: &str,
-) -> Result<ResolvedBundleSelector, String> {
+fn resolve_bundle_selector(profile_root: &Path, selector: &str) -> Result<ResolvedBundleSelector, String> {
     if selector.is_empty() {
         return Err("build selector must not be empty".to_string());
     }
@@ -116,12 +108,7 @@ fn resolve_bundle_selector(
             return Ok(ResolvedBundleSelector {
                 source: BuildSelectorSource::Profile,
                 canonical_selector: mode.clone(),
-                plan: editor_plan(
-                    BuildSelectorSource::Profile,
-                    mode,
-                    profile_name,
-                    resolved.packages,
-                ),
+                plan: editor_plan(BuildSelectorSource::Profile, mode, profile_name, resolved.packages),
             });
         }
         Err(EditorBuildProfileError::MissingProfile(_)) => {}
@@ -140,18 +127,11 @@ fn resolve_bundle_selector(
     Ok(ResolvedBundleSelector {
         source: BuildSelectorSource::Package,
         canonical_selector: package.id.to_string(),
-        plan: editor_plan(
-            BuildSelectorSource::Package,
-            "custom".to_string(),
-            None,
-            packages,
-        ),
+        plan: editor_plan(BuildSelectorSource::Package, "custom".to_string(), None, packages),
     })
 }
 
-fn package_for_selector(
-    selector: &str,
-) -> Option<&'static acacia_engine_packages::EnginePackageSpec> {
+fn package_for_selector(selector: &str) -> Option<&'static acacia_engine_packages::EnginePackageSpec> {
     package_spec(selector)
 }
 

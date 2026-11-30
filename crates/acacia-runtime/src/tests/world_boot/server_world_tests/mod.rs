@@ -26,10 +26,7 @@ scale = [1.0, 1.0]
 "#
     );
     let node_file = acacia_node::parse_node_file(&source).unwrap();
-    (
-        node_id,
-        acacia_node::binary::write_binary(&node_file).unwrap(),
-    )
+    (node_id, acacia_node::binary::write_binary(&node_file).unwrap())
 }
 
 fn mixed_node_binary() -> (Uuid, Vec<u8>) {
@@ -63,9 +60,7 @@ fn mixed_world_keeps_simulation_components_and_strips_presentation() {
 fn stable_presentation_descriptor_ids_are_stripped() {
     let key = acacia_api_desc::DescriptorKey::new("acacia.render2d.Camera2D").unwrap();
     let stable_id = key.descriptor_id().to_string();
-    let (_, bytes) = node_binary(&format!(
-        "[node.components.\"{stable_id}\"]\nfields = {{}}\n"
-    ));
+    let (_, bytes) = node_binary(&format!("[node.components.\"{stable_id}\"]\nfields = {{}}\n"));
     let mut node_file = acacia_node::binary::read_binary(&bytes).unwrap();
 
     let stripped = strip_server_presentation_components(&mut node_file);

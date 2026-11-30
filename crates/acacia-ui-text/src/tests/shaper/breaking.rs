@@ -14,12 +14,7 @@ fn policy(overflow_wrap: OverflowWrap, word_break: WordBreak) -> BreakPolicy {
     BreakPolicy::resolve(WhiteSpace::Normal, overflow_wrap, word_break)
 }
 
-fn shape_broken(
-    fs: &mut FontSystem,
-    text: &str,
-    breaks: BreakPolicy,
-    max_width: f32,
-) -> ShapedText {
+fn shape_broken(fs: &mut FontSystem, text: &str, breaks: BreakPolicy, max_width: f32) -> ShapedText {
     let mut shaper = TextShaper::new(fs, 16.0, 20.0);
     let attributes = TextAttributes {
         breaks,
@@ -35,12 +30,7 @@ fn a_long_unbreakable_token_overflows_until_a_policy_cuts_it() {
     let mut fs = FontSystem::new();
     let token = "supercalifragilistic";
 
-    let intact = shape_broken(
-        &mut fs,
-        token,
-        policy(OverflowWrap::Normal, WordBreak::Normal),
-        NARROW,
-    );
+    let intact = shape_broken(&mut fs, token, policy(OverflowWrap::Normal, WordBreak::Normal), NARROW);
     assert_eq!(intact.lines.len(), 1, "nothing may break inside the word");
     assert!(
         intact.width > NARROW,
@@ -102,23 +92,13 @@ fn a_cjk_run_breaks_between_characters_until_keep_all_stops_it() {
     let mut fs = FontSystem::new();
     let run = "日本語のテキスト";
 
-    let broken = shape_broken(
-        &mut fs,
-        run,
-        policy(OverflowWrap::Normal, WordBreak::Normal),
-        NARROW,
-    );
+    let broken = shape_broken(&mut fs, run, policy(OverflowWrap::Normal, WordBreak::Normal), NARROW);
     assert!(
         broken.lines.len() > 1,
         "Unicode offers an opportunity between each pair"
     );
 
-    let kept = shape_broken(
-        &mut fs,
-        run,
-        policy(OverflowWrap::Normal, WordBreak::KeepAll),
-        NARROW,
-    );
+    let kept = shape_broken(&mut fs, run, policy(OverflowWrap::Normal, WordBreak::KeepAll), NARROW);
     assert_eq!(kept.lines.len(), 1, "keep-all suppressed every opportunity");
     assert!(kept.width > NARROW, "so the run overflows: {}", kept.width);
 
@@ -154,18 +134,8 @@ fn keep_all_leaves_an_authored_break_alone() {
 fn keep_all_reports_only_the_characters_the_author_wrote() {
     let mut fs = FontSystem::new();
     let run = "日本語";
-    let plain = shape_broken(
-        &mut fs,
-        run,
-        policy(OverflowWrap::Normal, WordBreak::Normal),
-        500.0,
-    );
-    let kept = shape_broken(
-        &mut fs,
-        run,
-        policy(OverflowWrap::Normal, WordBreak::KeepAll),
-        500.0,
-    );
+    let plain = shape_broken(&mut fs, run, policy(OverflowWrap::Normal, WordBreak::Normal), 500.0);
+    let kept = shape_broken(&mut fs, run, policy(OverflowWrap::Normal, WordBreak::KeepAll), 500.0);
 
     let spans = |shaped: &ShapedText| -> Vec<(usize, usize)> {
         shaped
@@ -204,11 +174,7 @@ fn a_policy_that_never_breaks_ignores_the_width() {
     let shaped = shape_broken(
         &mut fs,
         "alpha bravo charlie",
-        BreakPolicy::resolve(
-            WhiteSpace::Nowrap,
-            OverflowWrap::Anywhere,
-            WordBreak::BreakAll,
-        ),
+        BreakPolicy::resolve(WhiteSpace::Nowrap, OverflowWrap::Anywhere, WordBreak::BreakAll),
         NARROW,
     );
     assert_eq!(shaped.lines.len(), 1);

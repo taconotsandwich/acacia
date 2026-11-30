@@ -28,8 +28,7 @@ fn dependency_reads_are_pinned_and_locations_are_not_part_of_action_identity() {
         .unwrap();
     assert_eq!(request.identity(), &identity);
     assert_eq!(request.read_asset_dependency(asset).unwrap(), bytes);
-    let decoded: ImportExecuteRequest =
-        serde_json::from_slice(&serde_json::to_vec(&request).unwrap()).unwrap();
+    let decoded: ImportExecuteRequest = serde_json::from_slice(&serde_json::to_vec(&request).unwrap()).unwrap();
     assert_eq!(decoded.read_asset_dependency(asset).unwrap(), bytes);
     std::fs::write(&path, b"changed skeleton").unwrap();
     assert!(

@@ -84,10 +84,7 @@ fn a_missing_file_inside_a_root_is_still_the_root_s() {
     let policy = FilesystemSources::deny_all().allow_root(&dir);
     let absent = dir.join("never-written.webm");
     assert!(!absent.exists());
-    assert_eq!(
-        policy.resolve(&absent.to_string_lossy()),
-        Some(absent.clone())
-    );
+    assert_eq!(policy.resolve(&absent.to_string_lossy()), Some(absent.clone()));
     let outside = std::env::temp_dir().join("acacia-fs-policy-elsewhere.webm");
     assert_eq!(policy.resolve(&outside.to_string_lossy()), None);
 }
@@ -125,10 +122,7 @@ fn a_relative_path_is_answered_against_the_working_directory() {
     let policy = FilesystemSources::deny_all().allow_root(&cwd);
     assert_eq!(
         policy.resolve("Cargo.toml"),
-        Some(
-            std::fs::canonicalize(cwd.join("Cargo.toml"))
-                .unwrap_or_else(|_| cwd.join("Cargo.toml"))
-        )
+        Some(std::fs::canonicalize(cwd.join("Cargo.toml")).unwrap_or_else(|_| cwd.join("Cargo.toml")))
     );
     assert_eq!(policy.resolve("../outside-the-tree.webm"), None);
 }
@@ -143,12 +137,7 @@ fn apply(world: &mut World, roots: &[&str]) -> Result<(), SettingsError> {
     let mut table = Table::new();
     table.insert(
         "roots".to_string(),
-        Value::Array(
-            roots
-                .iter()
-                .map(|root| Value::String((*root).to_string()))
-                .collect(),
-        ),
+        Value::Array(roots.iter().map(|root| Value::String((*root).to_string())).collect()),
     );
     let settings = VideoFilesystemSettings::from_value_table(&table)?;
     let prepared = settings.prepare_apply(world)?;
@@ -222,11 +211,7 @@ fn the_empty_path_is_not_a_root() {
         "the refusal says what an empty root would have approved: {error}"
     );
     assert!(
-        world
-            .resource::<VideoState>()
-            .filesystem_sources()
-            .roots()
-            .is_empty(),
+        world.resource::<VideoState>().filesystem_sources().roots().is_empty(),
         "a refused setting approves nothing"
     );
 }
@@ -255,9 +240,7 @@ fn the_setting_adds_to_a_root_the_host_approved() {
     let authored_clip = file(&authored, "clip.webm");
 
     let mut world = world_with_state();
-    world
-        .resource_mut::<VideoState>()
-        .allow_filesystem_root(&host);
+    world.resource_mut::<VideoState>().allow_filesystem_root(&host);
     apply(&mut world, &[&authored.to_string_lossy()]).expect("a directory is a root");
 
     let sources = world.resource::<VideoState>();

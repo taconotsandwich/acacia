@@ -61,10 +61,7 @@ fn a_negative_length_is_rejected_before_the_pointer() {
     // SAFETY: As above.
     let text = unsafe { utf8(ptr::null(), -2i32) };
     assert_eq!(read.err(), Some(ArgError::NegativeLength { len: -1 }));
-    assert_eq!(
-        read_mut.err(),
-        Some(ArgError::NegativeLength { len: i64::MIN })
-    );
+    assert_eq!(read_mut.err(), Some(ArgError::NegativeLength { len: i64::MIN }));
     assert_eq!(out.err(), Some(ArgError::NegativeLength { len: -5 }));
     assert_eq!(text.err(), Some(ArgError::NegativeLength { len: -2 }));
 }
@@ -82,30 +79,15 @@ fn a_length_past_isize_max_bytes_is_rejected_before_the_pointer() {
     let out = unsafe { out_slice(ptr::null_mut::<u64>(), usize::MAX / 2) };
     // SAFETY: As above.
     let text = unsafe { utf8(buf.as_ptr().cast::<u8>(), usize::MAX) };
-    assert_eq!(
-        read.err(),
-        Some(ArgError::TooLarge {
-            len: just_over as u64
-        })
-    );
-    assert_eq!(
-        read_mut.err(),
-        Some(ArgError::TooLarge {
-            len: usize::MAX as u64
-        })
-    );
+    assert_eq!(read.err(), Some(ArgError::TooLarge { len: just_over as u64 }));
+    assert_eq!(read_mut.err(), Some(ArgError::TooLarge { len: usize::MAX as u64 }));
     assert_eq!(
         out.err(),
         Some(ArgError::TooLarge {
             len: (usize::MAX / 2) as u64
         })
     );
-    assert_eq!(
-        text.err(),
-        Some(ArgError::TooLarge {
-            len: usize::MAX as u64
-        })
-    );
+    assert_eq!(text.err(), Some(ArgError::TooLarge { len: usize::MAX as u64 }));
 }
 
 #[test]

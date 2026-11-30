@@ -53,10 +53,7 @@ fn generated_fragments_cannot_rewrite_their_container() {
     let container = project.path().join("assets/model.fbx");
     std::fs::write(&container, b"synthetic source model").unwrap();
     assert!(editable_source_path(project.path(), "assets/model.fbx#mapping.acaciadata").is_err());
-    assert_eq!(
-        std::fs::read(&container).unwrap(),
-        b"synthetic source model"
-    );
+    assert_eq!(std::fs::read(&container).unwrap(), b"synthetic source model");
 }
 
 #[test]

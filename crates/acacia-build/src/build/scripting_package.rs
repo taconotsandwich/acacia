@@ -65,10 +65,7 @@ fn scripts_dir(ctx: &BuildContext) -> PathBuf {
 /// sources are present (the compile step surfaces that specific error later when
 /// the package is enabled).
 fn csproj_present(ctx: &BuildContext) -> bool {
-    match resolve_entry_csproj(
-        &scripts_dir(ctx),
-        ctx.manifest.scripting.entry_assembly.as_deref(),
-    ) {
+    match resolve_entry_csproj(&scripts_dir(ctx), ctx.manifest.scripting.entry_assembly.as_deref()) {
         Err(EntryProjectError::NoCsproj(_)) => false,
         Ok(_) | Err(_) => true,
     }
@@ -78,8 +75,7 @@ fn csproj_present(ctx: &BuildContext) -> bool {
 /// expensive step) when the combination is dishonest, and emits a one-time hint
 /// when an enabled scripting host has no C# sources to justify it.
 pub(super) fn validate_scripting_package_for_build(ctx: &BuildContext) -> Result<(), CliError> {
-    match validate_scripting_package(&ctx.engine_packages, csproj_present(ctx), &scripts_dir(ctx))?
-    {
+    match validate_scripting_package(&ctx.engine_packages, csproj_present(ctx), &scripts_dir(ctx))? {
         ScriptingValidation::Proceed => {}
         ScriptingValidation::HintHostStrippable => {
             eprintln!(

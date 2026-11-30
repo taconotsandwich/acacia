@@ -8,9 +8,8 @@ use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::schema::SwitchCase;
 use acacia_audio_event_model::{
-    music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer,
-    music_switch::MusicTransitionRule, stinger::MusicSync, stinger::Stinger, stinger::StingerTable,
-    tempo::TimelineTempo,
+    music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer, music_switch::MusicTransitionRule,
+    stinger::MusicSync, stinger::Stinger, stinger::StingerTable, tempo::TimelineTempo,
 };
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;

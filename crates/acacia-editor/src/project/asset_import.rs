@@ -3,8 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_asset::{AssetKey, ImportTarget, ProjectImportStore, Sha256Digest};
 use acacia_core::AssetId;
 use acacia_import::{
-    ImportBatchCancellation, ImportBatchCompletion, ImportOptions, ImportOutcome,
-    ProjectImportService,
+    ImportBatchCancellation, ImportBatchCompletion, ImportOptions, ImportOutcome, ProjectImportService,
 };
 
 use crate::state::EditorState;
@@ -55,10 +54,7 @@ pub fn import_project_asset_with_options(
     state.set_assets(load_asset_registry(service, &project_dir)?);
     state.clear_asset_import_diagnostics_for_outcomes(std::slice::from_ref(&outcome));
     state.report_info(
-        format!(
-            "Imported asset {relative_path} with importer {}.",
-            outcome.importer_id
-        ),
+        format!("Imported asset {relative_path} with importer {}.", outcome.importer_id),
         "assets",
     );
     Ok(outcome)
@@ -66,10 +62,7 @@ pub fn import_project_asset_with_options(
 
 /// The project-relative source file an import of `path` reads, for handing the
 /// import to a worker.
-pub fn project_asset_import_source(
-    state: &EditorState,
-    path: &str,
-) -> Result<String, EditorProjectError> {
+pub fn project_asset_import_source(state: &EditorState, path: &str) -> Result<String, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let relative_path = normalize_asset_path(path)?;
     resolve_asset_source_file(&project_dir, &relative_path)?
@@ -79,10 +72,7 @@ pub fn project_asset_import_source(
 
 /// The project-relative source file `asset_id` was imported from. Reads the
 /// published store: a worker may hold the writer lease.
-pub fn project_asset_reimport_source(
-    state: &EditorState,
-    asset_id: &str,
-) -> Result<String, EditorProjectError> {
+pub fn project_asset_reimport_source(state: &EditorState, asset_id: &str) -> Result<String, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let store = ProjectImportStore::open(&project_dir)?;
     let entry = store
@@ -116,10 +106,7 @@ pub fn reimport_project_asset(
     let downstream = downstream_sources(&service.dependency_index()?, &source_key);
     state.clear_asset_import_diagnostics_for_paths(&downstream);
     state.report_info(
-        format!(
-            "Reimported asset {source_path} with importer {}.",
-            outcome.importer_id
-        ),
+        format!("Reimported asset {source_path} with importer {}.", outcome.importer_id),
         "assets",
     );
     Ok(outcome.asset_id)
@@ -184,10 +171,7 @@ pub fn apply_background_import_outcome(
             ),
             "assets",
         ),
-        many => state.report_info(
-            format!("Reimported {} assets in the background.", many.len()),
-            "assets",
-        ),
+        many => state.report_info(format!("Reimported {} assets in the background.", many.len()), "assets"),
     }
     Ok(())
 }
@@ -206,10 +190,7 @@ pub fn reimport_stale_project_assets(
     if imported.is_empty() {
         state.report_info("No stale assets to reimport.", "assets");
     } else {
-        state.report_info(
-            format!("Reimported {} stale assets.", imported.len()),
-            "assets",
-        );
+        state.report_info(format!("Reimported {} stale assets.", imported.len()), "assets");
     }
     Ok(imported)
 }
@@ -241,12 +222,8 @@ pub(super) fn import_project_asset_sources(
         .map(|(_, source_file)| source_file.clone())
         .collect::<Vec<_>>();
     let cancellation = ImportBatchCancellation::new();
-    let completion = service.import_files_with_progress(
-        &source_files,
-        ImportOptions { force: true },
-        &cancellation,
-        |_| {},
-    )?;
+    let completion =
+        service.import_files_with_progress(&source_files, ImportOptions { force: true }, &cancellation, |_| {})?;
     let (generation_sha256, outcomes) = match completion {
         ImportBatchCompletion::Published {
             generation_sha256,
@@ -272,9 +249,7 @@ pub(super) fn import_project_asset_sources(
     refresh_data_asset_type_names(state, &project_dir);
     let imported = selected
         .iter()
-        .filter_map(|(selected_path, _)| {
-            published_selected_asset_id(&store, service.target(), selected_path)
-        })
+        .filter_map(|(selected_path, _)| published_selected_asset_id(&store, service.target(), selected_path))
         .collect();
     Ok(imported)
 }
@@ -321,13 +296,8 @@ pub(crate) fn preserve_independent_imports(
     if !state.can_preserve_imported_assets(&assets) {
         return Ok(None);
     }
-    let rebased = ProjectImportStore::rebase_independent_history(
-        &project_dir,
-        before,
-        current,
-        generations,
-        protected_sources,
-    )?;
+    let rebased =
+        ProjectImportStore::rebase_independent_history(&project_dir, before, current, generations, protected_sources)?;
     if rebased.is_some() {
         state.preserve_imported_assets(&assets);
     }

@@ -4,14 +4,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_process_supervisor::{
-    ProcessContainment, ProcessContainmentGuarantee, ProcessSpawnError,
-};
+use acacia_process_supervisor::{ProcessContainment, ProcessContainmentGuarantee, ProcessSpawnError};
 
 use super::{CapabilityProbeLease, CapabilityProbeRegistry};
 use crate::contract::{
-    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CompleteDescendantContainmentFacts,
-    ProcessContainmentBackend, ScenarioCapability,
+    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CompleteDescendantContainmentFacts, ProcessContainmentBackend,
+    ScenarioCapability,
 };
 
 const PROBE_ID: &str = "complete-descendant-containment";
@@ -27,8 +25,7 @@ pub(super) fn register_complete_descendant_containment_probe(
         RealContainmentControl::default,
     ) {
         ContainmentProbeResult::Available { facts } => {
-            match CapabilityProbeLease::from_complete_descendant_containment_probe(PROBE_ID, facts)
-            {
+            match CapabilityProbeLease::from_complete_descendant_containment_probe(PROBE_ID, facts) {
                 Ok(lease) => registry.register_available(lease),
                 Err(reason) => registry.register_failed(
                     ScenarioCapability::CompleteDescendantContainment,
@@ -40,11 +37,9 @@ pub(super) fn register_complete_descendant_containment_probe(
         ContainmentProbeResult::InsufficientGuarantee { facts } => {
             registry.register_insufficient_guarantee(PROBE_ID, facts)
         }
-        ContainmentProbeResult::Failed { reason } => registry.register_failed(
-            ScenarioCapability::CompleteDescendantContainment,
-            PROBE_ID,
-            reason,
-        ),
+        ContainmentProbeResult::Failed { reason } => {
+            registry.register_failed(ScenarioCapability::CompleteDescendantContainment, PROBE_ID, reason)
+        }
     }
 }
 
@@ -64,15 +59,9 @@ fn host_backend() -> ProcessContainmentBackend {
 }
 
 enum ContainmentProbeResult {
-    Available {
-        facts: CompleteDescendantContainmentFacts,
-    },
-    InsufficientGuarantee {
-        facts: CompleteDescendantContainmentFacts,
-    },
-    Failed {
-        reason: String,
-    },
+    Available { facts: CompleteDescendantContainmentFacts },
+    InsufficientGuarantee { facts: CompleteDescendantContainmentFacts },
+    Failed { reason: String },
 }
 
 fn complete_descendant_containment_probe<Control: ContainmentControl>(
@@ -124,10 +113,7 @@ fn complete_descendant_containment_probe<Control: ContainmentControl>(
     require_stage!("terminate", control.terminate());
     require_stage!("reap", control.reap());
     require_stage!("drain", control.drain());
-    require_stage!(
-        "post-drain-owner-validation",
-        control.validate_owner(&facts)
-    );
+    require_stage!("post-drain-owner-validation", control.validate_owner(&facts));
     ContainmentProbeResult::Available { facts }
 }
 

@@ -16,10 +16,7 @@ impl CoreClrHost {
             .file_stem()
             .and_then(|value| value.to_str())
             .ok_or_else(|| ScriptingError::AssemblyNotFound(assembly.display().to_string()))?;
-        let bootstrap_type = format!(
-            "{}, {assembly_stem}",
-            managed_types::GENERATED_RUNTIME_BOOTSTRAP
-        );
+        let bootstrap_type = format!("{}, {assembly_stem}", managed_types::GENERATED_RUNTIME_BOOTSTRAP);
         require_managed_abi(
             &self.runtime,
             self.host_kind,
@@ -44,11 +41,7 @@ impl CoreClrHost {
         }
     }
 
-    pub fn initialize_gameplay_assembly(
-        &self,
-        engine_dll: &Path,
-        assembly: &Path,
-    ) -> Result<(), ScriptingError> {
+    pub fn initialize_gameplay_assembly(&self, engine_dll: &Path, assembly: &Path) -> Result<(), ScriptingError> {
         require_managed_abi(
             &self.runtime,
             self.host_kind,
@@ -60,11 +53,8 @@ impl CoreClrHost {
         // `UnmanagedCallersOnly` method taking a UTF-8 path and its length and
         // returning `int`.
         let init: ManagedInitializeGameplayAssemblyFn = unsafe {
-            self.runtime.get_function_pointer(
-                engine_dll,
-                managed_types::RELOAD_BRIDGE,
-                "InitializeGameplayAssembly",
-            )
+            self.runtime
+                .get_function_pointer(engine_dll, managed_types::RELOAD_BRIDGE, "InitializeGameplayAssembly")
         }
         .map_err(callback_error(
             managed_types::RELOAD_BRIDGE,
@@ -74,8 +64,8 @@ impl CoreClrHost {
             .to_str()
             .ok_or_else(|| ScriptingError::AssemblyNotFound(assembly.display().to_string()))?;
         let bytes = assembly_path.as_bytes();
-        let len = i32::try_from(bytes.len())
-            .map_err(|_| ScriptingError::AssemblyNotFound(assembly.display().to_string()))?;
+        let len =
+            i32::try_from(bytes.len()).map_err(|_| ScriptingError::AssemblyNotFound(assembly.display().to_string()))?;
         // SAFETY: The pointer was resolved from an UnmanagedCallersOnly method
         // with the ManagedInitializeGameplayAssemblyFn signature.
         let rc = unsafe { init(bytes.as_ptr(), len) };
@@ -90,16 +80,10 @@ impl CoreClrHost {
         // SAFETY: `ReloadBridge.ShutdownGameplayAssembly` is a parameterless
         // `UnmanagedCallersOnly` method returning `int`.
         let shutdown: ManagedShutdownGameplayAssemblyFn = unsafe {
-            self.runtime.get_function_pointer(
-                engine_dll,
-                managed_types::RELOAD_BRIDGE,
-                "ShutdownGameplayAssembly",
-            )
+            self.runtime
+                .get_function_pointer(engine_dll, managed_types::RELOAD_BRIDGE, "ShutdownGameplayAssembly")
         }
-        .map_err(callback_error(
-            managed_types::RELOAD_BRIDGE,
-            "ShutdownGameplayAssembly",
-        ))?;
+        .map_err(callback_error(managed_types::RELOAD_BRIDGE, "ShutdownGameplayAssembly"))?;
         let rc = shutdown();
         if rc == 0 {
             Ok(())

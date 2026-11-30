@@ -5,8 +5,8 @@ pub fn window_events(
     events: &[PendingInputEvent],
 ) -> impl Iterator<Item = crate::WindowEvent> + '_ {
     use crate::{
-        WindowEvent, WindowEventKind, WindowPointerId, WindowPointerKind, WindowTextEvent,
-        WindowWheelPhase, WindowWheelUnit,
+        WindowEvent, WindowEventKind, WindowPointerId, WindowPointerKind, WindowTextEvent, WindowWheelPhase,
+        WindowWheelUnit,
     };
     events.iter().filter_map(move |event| {
         let kind = match event {
@@ -14,21 +14,15 @@ pub fn window_events(
                 control_path: format!("Keyboard/{name}"),
                 pressed: *pressed,
             },
-            PendingInputEvent::Text(text) => {
-                WindowEventKind::Text(WindowTextEvent::Committed(text.clone()))
-            }
-            PendingInputEvent::CompositionStarted => {
-                WindowEventKind::Text(WindowTextEvent::CompositionStarted)
-            }
+            PendingInputEvent::Text(text) => WindowEventKind::Text(WindowTextEvent::Committed(text.clone())),
+            PendingInputEvent::CompositionStarted => WindowEventKind::Text(WindowTextEvent::CompositionStarted),
             PendingInputEvent::CompositionUpdated { text, selection } => {
                 WindowEventKind::Text(WindowTextEvent::CompositionUpdated {
                     text: text.clone(),
                     selection: *selection,
                 })
             }
-            PendingInputEvent::CompositionEnded => {
-                WindowEventKind::Text(WindowTextEvent::CompositionEnded)
-            }
+            PendingInputEvent::CompositionEnded => WindowEventKind::Text(WindowTextEvent::CompositionEnded),
             PendingInputEvent::Pointer(position) => WindowEventKind::PointerMoved {
                 pointer: WindowPointerId::MOUSE,
                 kind: WindowPointerKind::Mouse,

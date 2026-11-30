@@ -35,11 +35,7 @@ pub fn humanize(name: &str) -> String {
         words.push(current);
     }
 
-    words
-        .iter()
-        .map(|word| title_case(word))
-        .collect::<Vec<_>>()
-        .join(" ")
+    words.iter().map(|word| title_case(word)).collect::<Vec<_>>().join(" ")
 }
 
 /// A component whose name already carries its dimension suffix keeps that name

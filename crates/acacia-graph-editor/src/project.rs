@@ -12,9 +12,7 @@ use acacia_editor::project::{
     AssetDocument, AssetFilesystemOperation, EditorProjectError, normalize_asset_stem,
     write_project_asset_bytes_journaled,
 };
-use acacia_editor::project::{
-    open_project_dir_from_state, resolve_asset_source_file, source_path_from_registry_path,
-};
+use acacia_editor::project::{open_project_dir_from_state, resolve_asset_source_file, source_path_from_registry_path};
 
 pub(crate) struct GraphEditCommit {
     pub(crate) operation: AssetFilesystemOperation,
@@ -70,8 +68,11 @@ pub(crate) fn commit_graph_edit_journaled(
         label,
         source: "graph",
     };
-    let (operation, import_error) = AssetDocument::open(state, &asset_id.to_string())?
-        .rewrite_in_transaction(service, state, edit, |source_file, current_bytes| {
+    let (operation, import_error) = AssetDocument::open(state, &asset_id.to_string())?.rewrite_in_transaction(
+        service,
+        state,
+        edit,
+        |source_file, current_bytes| {
             if source_file != expected_source_path || current_bytes != expected_source_bytes {
                 return Err(GraphAuthoringError::ExternalSourceChange(
                     source_file.display().to_string(),
@@ -82,7 +83,8 @@ pub(crate) fn commit_graph_edit_journaled(
             let bytes = updated.source_bytes().to_vec();
             source = Some(updated);
             Ok(bytes)
-        })?;
+        },
+    )?;
     Ok(GraphEditCommit {
         operation,
         source: source.expect("a committed edit rewrote its source"),

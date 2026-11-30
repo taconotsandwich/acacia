@@ -40,10 +40,7 @@ fn encode(volume: &ProbeVolume) -> FfiProbeVolume {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_probe_volume_get(
-    entity: FfiEntity,
-    out: Out<'_, FfiProbeVolume>,
-) -> StatusCode {
+pub extern "C" fn acacia_probe_volume_get(entity: FfiEntity, out: Out<'_, FfiProbeVolume>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -55,11 +52,7 @@ pub extern "C" fn acacia_probe_volume_get(
         let pending = script_commands::is_deferred()
             .then(|| script_commands::overlay_get_value(entity, KEY))
             .flatten();
-        let value = pending.or_else(|| {
-            world
-                .get_component::<ProbeVolume>(entity)
-                .map(|volume| encode(&volume))
-        });
+        let value = pending.or_else(|| world.get_component::<ProbeVolume>(entity).map(|volume| encode(&volume)));
         if let Some(value) = value {
             out.write(value);
             StatusCode::Ok
@@ -72,10 +65,7 @@ pub extern "C" fn acacia_probe_volume_get(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_probe_volume_set(
-    entity: FfiEntity,
-    data: In<'_, FfiProbeVolume>,
-) -> StatusCode {
+pub extern "C" fn acacia_probe_volume_set(entity: FfiEntity, data: In<'_, FfiProbeVolume>) -> StatusCode {
     let value = match required(data) {
         Ok(data) => *data,
         Err(err) => return report("data", err),
@@ -128,9 +118,7 @@ pub unsafe extern "C" fn acacia_probe_volume_data_values(
             return -1;
         }
     };
-    let Some(data) =
-        acacia_scripting_core::assets::loaded_asset::<acacia_light3d::ProbeVolumeData>(handle)
-    else {
+    let Some(data) = acacia_scripting_core::assets::loaded_asset::<acacia_light3d::ProbeVolumeData>(handle) else {
         set_last_error("handle is not loaded probes data");
         return -1;
     };

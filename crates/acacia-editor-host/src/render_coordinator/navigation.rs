@@ -34,10 +34,7 @@ impl RenderCoordinator {
 
     pub fn viewport_view_state(&self) -> (ViewportViewMode, bool) {
         match self.state().views.as_ref() {
-            Some(views) => (
-                views.viewport.view_mode(),
-                views.viewport.navigation_overlay_visible(),
-            ),
+            Some(views) => (views.viewport.view_mode(), views.viewport.navigation_overlay_visible()),
             None => (ViewportViewMode::D3, false),
         }
     }

@@ -23,10 +23,7 @@ fn skipped_device_steps_cannot_finish_retained_particles_or_release_their_budget
         emitter.return_gpu_plan(plan);
     }
     assert_eq!(emitter.state(), EmitterState::Finishing);
-    assert!(
-        !emitter.is_emitting(),
-        "completion waits after emission ended"
-    );
+    assert!(!emitter.is_emitting(), "completion waits after emission ended");
     assert_eq!(emitter.core().budget_count(), 5);
     for _ in 0..10 {
         let plan = gpu_plan(&mut emitter, &effect, 0.1, true, None);

@@ -2,13 +2,10 @@ use acacia_core::Entity;
 use glam::{BVec3, Quat, Vec3};
 use rapier3d::prelude::*;
 
-use crate::backend::{
-    RapierBackend3D, body_type_to_rapier, build_rapier_body, build_rapier_collider,
-};
+use crate::backend::{RapierBackend3D, body_type_to_rapier, build_rapier_body, build_rapier_collider};
 use acacia_ecs::GlobalTransform3D;
 use acacia_physics3d::{
-    BodyType3D, Collider3D as EcsCollider, ColliderProps3D, PhysicsBackend3D, PhysicsConfig3D,
-    Rigidbody3D,
+    BodyType3D, Collider3D as EcsCollider, ColliderProps3D, PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D,
 };
 
 fn make_transform(pos: Vec3) -> GlobalTransform3D {
@@ -137,10 +134,7 @@ fn build_rapier_collider_with_layers_sets_interaction_groups() {
 #[test]
 fn build_rapier_collider_layer_filtering_uses_own_mask() {
     let props = ColliderProps3D {
-        filter: acacia_ecs::CollisionFilter {
-            membership: 1,
-            mask: 2,
-        },
+        filter: acacia_ecs::CollisionFilter { membership: 1, mask: 2 },
         ..Default::default()
     };
     let collider = EcsCollider::sphere(1.0);
@@ -192,10 +186,7 @@ fn sync_does_not_duplicate_body() {
     assert_eq!(world.body_count(), 1);
 
     let already_has = world.lookup_body(entity).is_some();
-    assert!(
-        already_has,
-        "body already exists, sync should update not insert"
-    );
+    assert!(already_has, "body already exists, sync should update not insert");
     assert_eq!(world.body_count(), 1);
 }
 
@@ -213,10 +204,7 @@ fn ccd_enabled_propagates_to_rapier_body() {
         ..make_dynamic_rb()
     };
     let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &default_config());
-    assert!(
-        body.is_ccd_enabled(),
-        "CCD flag should propagate to Rapier body"
-    );
+    assert!(body.is_ccd_enabled(), "CCD flag should propagate to Rapier body");
 }
 
 #[test]

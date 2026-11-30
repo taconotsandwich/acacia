@@ -15,8 +15,7 @@ struct State<O = ConstantQOptions, R = Vec<f32>> {
 
 impl ConstantQAnalyzer {
     fn options(&self) -> &ConstantQOptions {
-        let RecordedAnalysisDefinition::ConstantQ { options, .. } = self.recording.definition()
-        else {
+        let RecordedAnalysisDefinition::ConstantQ { options, .. } = self.recording.definition() else {
             unreachable!()
         };
         options
@@ -40,19 +39,14 @@ impl ConstantQAnalyzer {
     pub(super) fn saved_size(&self) -> Result<usize, DspSnapshotError> {
         snapshot::size(self.name(), self.snapshot())
     }
-    pub(super) fn write_saved(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, DspSnapshotError> {
+    pub(super) fn write_saved(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
         snapshot::write(self.name(), self.snapshot(), output)
     }
     pub(super) fn restore_saved(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
         let state: State = snapshot::read(self.name(), input)?;
         if state.options != *self.options()
             || state.sample_rate != self.shared.sample_rate
-            || !state
-                .window
-                .valid(self.ring.len(), self.magnitudes.len(), self.hop)
+            || !state.window.valid(self.ring.len(), self.magnitudes.len(), self.hop)
         {
             return Err(DspSnapshotError::InvalidState);
         }
@@ -68,12 +62,8 @@ impl ConstantQAnalyzer {
         for (to, from) in self.shared.phases.iter().zip(&window.phases) {
             to.store(from.to_bits(), Ordering::Relaxed);
         }
-        self.shared
-            .dsp_sample
-            .store(window.dsp_sample, Ordering::Relaxed);
-        self.shared
-            .sequence
-            .store(window.sequence, Ordering::Release);
+        self.shared.dsp_sample.store(window.dsp_sample, Ordering::Relaxed);
+        self.shared.sequence.store(window.sequence, Ordering::Release);
         self.recording.used();
         Ok(())
     }

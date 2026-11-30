@@ -62,17 +62,10 @@ fn scrub_responses_capture_frames_and_restore_authoring_without_editing_it() {
         let value = serde_json::to_value(update.response).unwrap();
         assert_eq!(value["value"]["width"], 16);
         assert_eq!(value["value"]["height"], 16);
-        assert!(
-            value["value"]["pngBase64"]
-                .as_str()
-                .is_some_and(|png| !png.is_empty())
-        );
+        assert!(value["value"]["pngBase64"].as_str().is_some_and(|png| !png.is_empty()));
     }
     let ended = render.scrub_timeline(&session, TimelineScrubAction::End);
-    assert_eq!(
-        serde_json::to_value(ended.response).unwrap()["value"]["restored"],
-        true
-    );
+    assert_eq!(serde_json::to_value(ended.response).unwrap()["value"]["restored"], true);
     assert!(!render.timeline_scrub_active());
     assert!(!render.finish_timeline_scrub(&session).was_scrubbing);
     assert_eq!(session.to_node_file().unwrap(), authored);

@@ -76,10 +76,7 @@ fn get_name_negative_length_writes_nothing_and_reports() {
         let len = unsafe { acacia_entity_get_name(entity, buf.as_mut_ptr(), -1) };
         assert_eq!(len, -5);
         assert_eq!(buf, [0xAA; 8]);
-        assert_eq!(
-            crate::error_buffer::peek_last_error(),
-            "out_buf: negative length -1"
-        );
+        assert_eq!(crate::error_buffer::peek_last_error(), "out_buf: negative length -1");
     })
     .expect("no world is bound");
 }
@@ -171,10 +168,7 @@ fn set_name_invalid_utf8_reports_the_byte() {
         // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe { acacia_entity_set_name(entity, name.as_ptr(), name.len() as i32) };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(
-            crate::error_buffer::peek_last_error(),
-            "name: invalid UTF-8 at byte 2"
-        );
+        assert_eq!(crate::error_buffer::peek_last_error(), "name: invalid UTF-8 at byte 2");
     })
     .expect("no world is bound");
 }
@@ -188,10 +182,7 @@ fn set_name_negative_len_returns_invalid_argument() {
         // SAFETY: the negative length is rejected before the buffer is touched.
         let status = unsafe { acacia_entity_set_name(entity, name.as_ptr(), -1) };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(
-            crate::error_buffer::peek_last_error(),
-            "name: negative length -1"
-        );
+        assert_eq!(crate::error_buffer::peek_last_error(), "name: negative length -1");
     })
     .expect("no world is bound");
 }

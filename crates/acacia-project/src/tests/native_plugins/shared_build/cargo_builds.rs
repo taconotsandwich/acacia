@@ -80,12 +80,7 @@ fn main() {{
     fn engine(&self, commit: char) -> EngineSource {
         EngineSource {
             root: self.path("engine"),
-            identity: EngineBuildIdentity::new(
-                "0.1.0".into(),
-                commit.to_string().repeat(40),
-                false,
-            )
-            .unwrap(),
+            identity: EngineBuildIdentity::new("0.1.0".into(), commit.to_string().repeat(40), false).unwrap(),
         }
     }
 
@@ -125,11 +120,7 @@ fn main() {{
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
-        acacia_engine_identity::toolchain::configure(
-            &mut command,
-            &EngineSource::editor_root().unwrap(),
-        )
-        .unwrap();
+        acacia_engine_identity::toolchain::configure(&mut command, &EngineSource::editor_root().unwrap()).unwrap();
         let mut child = command.spawn().unwrap();
         let stderr = child.stderr.take().unwrap();
         let (sender, lines) = mpsc::channel();
@@ -305,11 +296,7 @@ fn a_new_engine_identity_builds_in_a_fresh_directory() {
         "a new identity must start from an empty directory"
     );
     fixture.build("first", &new_dir).finish();
-    assert_eq!(
-        fixture.runs(),
-        2,
-        "the new identity must build the engine again"
-    );
+    assert_eq!(fixture.runs(), 2, "the new identity must build the engine again");
     assert_eq!(
         contents(&old_path),
         old,

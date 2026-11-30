@@ -58,11 +58,7 @@ fn scaled_panned_clicks_reach_the_same_game_pixel_at_each_display_scale() {
 fn middle(play: &mut Play, point: [f32; 2], held: bool) {
     let frames = play.app.world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();
-    frames.drive_pointer(
-        PRIMARY_WINDOW_ID,
-        point,
-        if held { &["MiddleButton"] } else { &[] },
-    );
+    frames.drive_pointer(PRIMARY_WINDOW_ID, point, if held { &["MiddleButton"] } else { &[] });
     run_until_idle(&mut play.app);
 }
 
@@ -73,14 +69,7 @@ fn middle_drag_and_modified_wheel_pan_without_reaching_game_input_or_resizing() 
     let stage = play.rect("game-stage");
     let point = [stage[0] + stage[2] / 2.0, stage[1] + stage[3] / 2.0];
     play.hover(point);
-    let before = play
-        .thread
-        .handle()
-        .read()
-        .snapshot
-        .presentation
-        .game_view
-        .pan;
+    let before = play.thread.handle().read().snapshot.presentation.game_view.pan;
     let viewport = play
         .thread
         .handle()
@@ -91,13 +80,7 @@ fn middle_drag_and_modified_wheel_pan_without_reaching_game_input_or_resizing() 
     middle(&mut play, [point[0] + 20.0, point[1] + 10.0], true);
     middle(&mut play, [point[0] + 20.0, point[1] + 10.0], false);
     assert_eq!(
-        play.thread
-            .handle()
-            .read()
-            .snapshot
-            .presentation
-            .game_view
-            .pan,
+        play.thread.handle().read().snapshot.presentation.game_view.pan,
         [before[0] + 20.0, before[1] + 10.0]
     );
     assert!(
@@ -109,10 +92,7 @@ fn middle_drag_and_modified_wheel_pan_without_reaching_game_input_or_resizing() 
     play.keys(&[("ShiftLeft", true)]);
     play.sent();
     play.wheel(point, 1.0);
-    assert!(
-        scrolls(play.sent()).is_empty(),
-        "the editor consumes its pan gesture"
-    );
+    assert!(scrolls(play.sent()).is_empty(), "the editor consumes its pan gesture");
     assert_eq!(
         play.thread
             .handle()

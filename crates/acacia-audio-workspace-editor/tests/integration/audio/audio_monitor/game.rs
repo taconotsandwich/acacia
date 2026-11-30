@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioConfig, AudioError,
-    AudioLiveCaptureHost, AudioLiveContext, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer,
-    AudioPlugin, AudioState, Fade, PlayOptions, VoiceId,
+    AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioConfig, AudioError, AudioLiveCaptureHost,
+    AudioLiveContext, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState, Fade, PlayOptions,
+    VoiceId,
 };
 use acacia_audio_session_editor::live::endpoint_path;
 
@@ -20,9 +20,7 @@ pub(in crate::audio_authoring) const RATE: usize = 48_000;
 const TOKEN: &str = "12345678901234567890123456789012";
 
 fn shown_canvas(editor: &mut Documents, id: &str) -> acacia_core::Entity {
-    editor.settle(&format!("{id} is shown"), |editor| {
-        editor.canvas(id).is_some()
-    });
+    editor.settle(&format!("{id} is shown"), |editor| editor.canvas(id).is_some());
     editor.canvas(id).unwrap()
 }
 
@@ -32,8 +30,7 @@ pub(super) fn laid_out_size(editor: &mut Documents, id: &str) -> [f32; 2] {
     let store = editor.app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
     let element = document.element_handle(id).unwrap();
-    let rect =
-        acacia_ui_mount::presentation_element_rect(&editor.app.world, document, element).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&editor.app.world, document, element).unwrap();
     [rect.width.get(), rect.height.get()]
 }
 
@@ -42,10 +39,7 @@ pub(super) fn bound_text(editor: &mut Documents, id: &str, binding: &str) -> Str
     let canvas = shown_canvas(editor, id);
     let store = editor.app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
-    match acacia_ui_mount::presentation_binding(
-        document,
-        acacia_ui_api::UiBindingId::from_name(binding),
-    ) {
+    match acacia_ui_mount::presentation_binding(document, acacia_ui_api::UiBindingId::from_name(binding)) {
         Ok(Some(acacia_ui_mount::UiBindingValue::Text(text))) => text.to_string(),
         _ => String::new(),
     }
@@ -98,8 +92,7 @@ impl AudioLiveCaptureHost for Captures {
         std::fs::create_dir_all(&self.directory).unwrap();
         self.written += 1;
         std::fs::write(
-            self.directory
-                .join(format!("play-{:04}.json", self.written)),
+            self.directory.join(format!("play-{:04}.json", self.written)),
             serde_json::to_vec(&capture.snapshot()).unwrap(),
         )
         .unwrap();
@@ -114,10 +107,7 @@ impl Game {
     }
 
     /// The game of [`Self::start`], on the mix of `config`.
-    pub(in crate::audio_authoring) fn start_on(
-        project: &Path,
-        config: AudioConfig,
-    ) -> RefCell<Self> {
+    pub(in crate::audio_authoring) fn start_on(project: &Path, config: AudioConfig) -> RefCell<Self> {
         let mut app = App::new();
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
         app.add_resource(AudioConfig {
@@ -135,11 +125,7 @@ impl Game {
         let path = endpoint_path(project);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         let address = service.status().address;
-        std::fs::write(
-            path,
-            format!(r#"{{"address":"{address}","token":"{TOKEN}"}}"#),
-        )
-        .unwrap();
+        std::fs::write(path, format!(r#"{{"address":"{address}","token":"{TOKEN}"}}"#)).unwrap();
         RefCell::new(Self {
             _app: app,
             state,
@@ -170,13 +156,7 @@ impl Game {
 
     fn play_looping(&mut self, samples: Arc<[f32]>) -> VoiceId {
         let frames = samples.len();
-        let clip = AudioClip::buffered(
-            samples,
-            RATE as u32,
-            1,
-            frames as u64,
-            frames as f64 / RATE as f64,
-        );
+        let clip = AudioClip::buffered(samples, RATE as u32, 1, frames as u64, frames as f64 / RATE as f64);
         let options = PlayOptions {
             looping: true,
             ..Default::default()
@@ -199,10 +179,7 @@ impl Game {
             beat: None,
             input: None,
             processors: None,
-            capture: self
-                .captures
-                .as_mut()
-                .map(|host| host as &mut dyn AudioLiveCaptureHost),
+            capture: self.captures.as_mut().map(|host| host as &mut dyn AudioLiveCaptureHost),
         };
         self.service.poll(&mut context).unwrap();
     }

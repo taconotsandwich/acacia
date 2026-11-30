@@ -22,16 +22,8 @@ fn artifact_at(global: &Path, container: &Path, id: &str, input: &str) -> Artifa
         .collect();
     fs::create_dir_all(global.join("objects")).unwrap();
     fs::write(global.join("objects").join(&object), input).unwrap();
-    fs::hard_link(
-        global.join("objects").join(&object),
-        directory.join("input"),
-    )
-    .unwrap();
-    write(
-        &directory.join("objects.json"),
-        &BTreeMap::from([("input", object)]),
-    )
-    .unwrap();
+    fs::hard_link(global.join("objects").join(&object), directory.join("input")).unwrap();
+    write(&directory.join("objects.json"), &BTreeMap::from([("input", object)])).unwrap();
     serde_json::from_value(json!({
         "id": id,
         "directory": directory,
@@ -71,10 +63,7 @@ fn worktrees_and_ci_attempts_have_independent_namespaces() {
     assert_ne!(first.directory, second.directory);
     assert_eq!(global(&first.directory), home);
     assert_eq!(global(temporary.path()), temporary.path());
-    assert_ne!(
-        key(&first_root, Some("job-a")),
-        key(&first_root, Some("job-b"))
-    );
+    assert_ne!(key(&first_root, Some("job-a")), key(&first_root, Some("job-b")));
     assert_ne!(key(&first_root, None), key(&first_root, Some("job-a")));
     assert_eq!(worktree(&first.directory).unwrap(), first_root);
 }
@@ -93,11 +82,7 @@ fn a_busy_namespace_records_the_holder_without_locking_other_namespaces() {
     assert_eq!(fs::metadata(&path).unwrap().len(), 0);
     assert_eq!(owner["pid"], std::process::id());
     assert_eq!(owner["operation"], "run");
-    assert!(
-        owner["started"]
-            .as_str()
-            .is_some_and(|value| !value.is_empty())
-    );
+    assert!(owner["started"].as_str().is_some_and(|value| !value.is_empty()));
 }
 
 #[test]
@@ -161,11 +146,7 @@ fn an_unmounted_worktree_is_retained_until_its_shared_git_registration_disappear
     let visible = Namespace::open(&home, &root(temporary.path(), "visible"), "build").unwrap();
     let hidden_root = root(temporary.path(), "hidden");
     let registration = root(temporary.path(), "common-git/worktrees/hidden");
-    fs::write(
-        hidden_root.join(".git"),
-        "gitdir: ../common-git/worktrees/hidden\n",
-    )
-    .unwrap();
+    fs::write(hidden_root.join(".git"), "gitdir: ../common-git/worktrees/hidden\n").unwrap();
     let hidden = Namespace::open(&home, &hidden_root, "run").unwrap();
     let prepared = artifact(&hidden.directory, "retained", "another worktree input");
     write(&hidden.directory.join("prepared/work.json"), &prepared).unwrap();
@@ -231,8 +212,7 @@ fn ci_job_leases_preserve_idle_namespaces_and_release_them_despite_reused_roots(
         let held = FileLock::try_lock(file).unwrap();
         let path = job.directory.join("namespace.json");
         let mut metadata: Metadata = read(&path).unwrap();
-        metadata.job_lease =
-            resolve_job_lease(&home, Some("fixture-job"), Some(lease.as_os_str())).unwrap();
+        metadata.job_lease = resolve_job_lease(&home, Some("fixture-job"), Some(lease.as_os_str())).unwrap();
         write(&path, &metadata).unwrap();
 
         let _current = reserve(&current.directory).unwrap();

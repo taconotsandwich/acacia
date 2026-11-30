@@ -59,12 +59,9 @@ fn setup_populated() -> World {
 fn feature_id(index: i32) -> String {
     let mut buf = [0u8; 128];
     // SAFETY: `buf` is `buf.len()` writable bytes.
-    let len =
-        unsafe { acacia_render_pipeline_get_feature_id(index, buf.as_mut_ptr(), buf.len() as i32) };
+    let len = unsafe { acacia_render_pipeline_get_feature_id(index, buf.as_mut_ptr(), buf.len() as i32) };
     assert!(len > 0);
-    std::str::from_utf8(&buf[..len as usize])
-        .unwrap()
-        .to_string()
+    std::str::from_utf8(&buf[..len as usize]).unwrap().to_string()
 }
 
 /// Bake a readable authoring fixture and apply it through the binary-only FFI.

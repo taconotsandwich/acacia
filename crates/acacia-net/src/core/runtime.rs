@@ -30,9 +30,7 @@ use crate::core::error::NetError;
 use crate::core::message::MessageTypeId;
 #[cfg(test)]
 use crate::core::message::NetMessage;
-use crate::core::net::{
-    ConnectionId, NetEvent, NetStats, SessionGeneration, SessionRole, SessionStatus,
-};
+use crate::core::net::{ConnectionId, NetEvent, NetStats, SessionGeneration, SessionRole, SessionStatus};
 #[cfg(feature = "tap")]
 use crate::core::tap::RawInbound;
 use crate::core::transport::{ActiveTransport, EndpointFactory, TransportChoice};
@@ -68,14 +66,11 @@ pub(crate) struct RawInboxPush {
 use budgets::TAP_QUEUE_BYTE_CAPACITY;
 #[cfg(test)]
 use budgets::{
-    COMMAND_QUEUE_BYTE_CAPACITY, TYPED_INBOX_BYTE_CAPACITY, TYPED_INBOX_GLOBAL_BYTE_CAPACITY,
-    release_bytes, try_reserve_bytes,
+    COMMAND_QUEUE_BYTE_CAPACITY, TYPED_INBOX_BYTE_CAPACITY, TYPED_INBOX_GLOBAL_BYTE_CAPACITY, release_bytes,
+    try_reserve_bytes,
 };
 #[cfg(all(test, feature = "script-bridge"))]
-use budgets::{
-    RAW_INBOX_BYTE_CAPACITY_PER_PEER, RAW_INBOX_GLOBAL_BYTE_CAPACITY,
-    RAW_INBOX_QUEUE_CAPACITY_PER_PEER,
-};
+use budgets::{RAW_INBOX_BYTE_CAPACITY_PER_PEER, RAW_INBOX_GLOBAL_BYTE_CAPACITY, RAW_INBOX_QUEUE_CAPACITY_PER_PEER};
 #[cfg(test)]
 use helpers::bound_event_detail;
 #[cfg(all(test, feature = "tap"))]
@@ -136,9 +131,7 @@ impl NetCommand {
 /// Type-erased decoder: pops a `NetIncoming<T>` into the appropriate
 /// `NetInbox<T>` shared queue. Registered per-`T` when the engine calls
 /// `NetworkSession::open_recv` (or via the plugin builder).
-type DecoderFn = Arc<
-    dyn Fn(ConnectionId, ChannelKind, &FrameHeader, &[u8]) -> DecodeOutcome + Send + Sync + 'static,
->;
+type DecoderFn = Arc<dyn Fn(ConnectionId, ChannelKind, &FrameHeader, &[u8]) -> DecodeOutcome + Send + Sync + 'static>;
 
 pub(crate) enum DecodeOutcome {
     Routed,
@@ -267,25 +260,14 @@ impl std::fmt::Debug for NetCommand {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             NetCommand::Start {
-                generation,
-                role,
-                addr,
-                ..
+                generation, role, addr, ..
             } => write!(f, "Start({generation:?}, {role:?}, {addr})"),
             NetCommand::Stop(generation) => write!(f, "Stop({generation:?})"),
             NetCommand::Connect { addr, .. } => write!(f, "Connect({addr})"),
             NetCommand::CancelConnect(c) => write!(f, "CancelConnect({c:?})"),
             NetCommand::Disconnect(c) => write!(f, "Disconnect({c:?})"),
-            NetCommand::Send {
-                conn,
-                channel,
-                bytes,
-            } => {
-                write!(
-                    f,
-                    "Send(conn={conn:?}, ch={channel:?}, {} bytes)",
-                    bytes.len()
-                )
+            NetCommand::Send { conn, channel, bytes } => {
+                write!(f, "Send(conn={conn:?}, ch={channel:?}, {} bytes)", bytes.len())
             }
             NetCommand::Broadcast { channel, bytes } => {
                 write!(f, "Broadcast(ch={channel:?}, {} bytes)", bytes.len())

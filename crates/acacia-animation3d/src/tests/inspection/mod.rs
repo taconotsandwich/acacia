@@ -2,8 +2,8 @@
 
 use acacia_app::{App, MinimalPlugins, Time};
 use acacia_core::playback::{
-    PlaybackContribution, PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackOwner, PlaybackPhase,
-    PlaybackResult, PlaybackStop,
+    PlaybackContribution, PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackOwner, PlaybackPhase, PlaybackResult,
+    PlaybackStop,
 };
 use acacia_ecs::{Entity, FrameExecution};
 use acacia_loader::{AssetServer, Handle};
@@ -15,9 +15,7 @@ use crate::components::{Animator3D, PoseOutput, SkeletonRef};
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{FollowOnOptions, PlayRestart, PlayStateOptions, StateTarget};
-use crate::montage::{
-    BlendCurve, BlendParams, Montage, MontagePlayOptions, MontageSection, SlotReplacement,
-};
+use crate::montage::{BlendCurve, BlendParams, Montage, MontagePlayOptions, MontageSection, SlotReplacement};
 use crate::runtime_plugin::AnimationRuntimePlugin;
 use crate::skeleton::{BoneTransform, Skeleton};
 use crate::skinning::SkinningData;
@@ -176,15 +174,9 @@ fn scene(inspected: bool) -> Scene {
     assert!(handle.set_loaded(compiled));
     let entity = app.world.spawn();
     app.world.insert(entity, SkeletonRef { skeleton });
-    app.world
-        .insert(entity, Animator3D::from_graph_handle(handle));
+    app.world.insert(entity, Animator3D::from_graph_handle(handle));
     app.world.insert(entity, PoseOutput::new(1));
-    app.world.insert(
-        entity,
-        SkinningData {
-            matrices: Vec::new(),
-        },
-    );
+    app.world.insert(entity, SkinningData { matrices: Vec::new() });
     Scene {
         app,
         entity,
@@ -209,10 +201,7 @@ impl Scene {
     }
 
     fn animator(&mut self) -> &mut Animator3D {
-        self.app
-            .world
-            .get_component_mut::<Animator3D>(self.entity)
-            .unwrap()
+        self.app.world.get_component_mut::<Animator3D>(self.entity).unwrap()
     }
 
     fn play_as(&mut self, target: StateTarget, fade: f32, owner: PlaybackOwner) -> PlaybackHandle {
@@ -253,10 +242,7 @@ impl Scene {
     }
 
     fn events(&self) -> Vec<PlaybackHistoryEvent> {
-        self.history()
-            .into_iter()
-            .map(|entry| entry.event)
-            .collect()
+        self.history().into_iter().map(|entry| entry.event).collect()
     }
 }
 
@@ -303,9 +289,7 @@ fn a_looping_playback_counts_each_pass_from_zero() {
 fn a_queued_playback_names_what_it_will_play() {
     let mut scene = scene(true);
     let jump = scene.play(JUMP, 0.0);
-    let fall = scene
-        .animator()
-        .then_state(jump, FALL, FollowOnOptions::default());
+    let fall = scene.animator().then_state(jump, FALL, FollowOnOptions::default());
     scene.tick(1);
 
     let queued = scene.row(fall);
@@ -335,10 +319,7 @@ fn a_fade_shows_who_contributes_and_how_far_along() {
     };
     assert_eq!(transition.channel, CHANNEL);
     assert_eq!(transition.source_node, Some(CHANNEL));
-    assert_eq!(
-        (transition.from.as_str(), transition.to.as_str()),
-        ("Idle", "Jump")
-    );
+    assert_eq!((transition.from.as_str(), transition.to.as_str()), ("Idle", "Jump"));
     assert_eq!((transition.from_state, transition.to_state), (0, 1));
     near(transition.progress, 0.25);
     assert!(!transition.from_frozen_pose);
@@ -389,21 +370,14 @@ fn a_play_during_a_fade_reads_as_interrupted() {
     let [transition] = reading.blending.transitions.as_slice() else {
         panic!("one transition, not {:?}", reading.blending.transitions);
     };
-    assert_eq!(
-        (transition.from.as_str(), transition.to.as_str()),
-        ("Jump", "Fall")
-    );
+    assert_eq!((transition.from.as_str(), transition.to.as_str()), ("Jump", "Fall"));
     assert!(transition.from_frozen_pose);
     assert!(transition.interrupted);
-    assert!(
-        scene
-            .events()
-            .contains(&PlaybackHistoryEvent::TransitionInterrupted {
-                channel: CHANNEL,
-                from: "Jump".into(),
-                to: "Fall".into(),
-            })
-    );
+    assert!(scene.events().contains(&PlaybackHistoryEvent::TransitionInterrupted {
+        channel: CHANNEL,
+        from: "Jump".into(),
+        to: "Fall".into(),
+    }));
 }
 
 #[test]
@@ -428,15 +402,11 @@ fn a_state_restarting_itself_from_rest_is_no_interruption() {
     assert_eq!(transition.from_state, transition.to_state);
     assert!(transition.from_frozen_pose);
     assert!(!transition.interrupted);
-    assert!(
-        scene
-            .events()
-            .contains(&PlaybackHistoryEvent::TransitionStarted {
-                channel: CHANNEL,
-                from: "Fall".into(),
-                to: "Fall".into(),
-            })
-    );
+    assert!(scene.events().contains(&PlaybackHistoryEvent::TransitionStarted {
+        channel: CHANNEL,
+        from: "Fall".into(),
+        to: "Fall".into(),
+    }));
 }
 
 #[test]
@@ -536,10 +506,7 @@ fn a_graph_revision_follows_what_evaluation_reads() {
             .unwrap()
     };
     assert_eq!(revision(clips), revision(clips));
-    assert_ne!(
-        revision(clips),
-        revision([AssetId::new(), clips[1], clips[2]])
-    );
+    assert_ne!(revision(clips), revision([AssetId::new(), clips[1], clips[2]]));
 }
 
 #[test]

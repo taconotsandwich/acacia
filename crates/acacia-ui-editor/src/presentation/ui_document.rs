@@ -16,18 +16,14 @@ mod style_facts;
 #[path = "ui_document/style_rows.rs"]
 mod style_rows;
 
-pub use outline::{
-    ui_document_error_row, ui_document_prepare_authoring_row, ui_document_target_asset,
-};
+pub use outline::{ui_document_error_row, ui_document_prepare_authoring_row, ui_document_target_asset};
 pub use style_rows::css_swatch_color;
 
 use crate::authoring_source::read_ui_document_source;
 use authoring::ui_document_authoring_rows;
 use linked_stylesheet::ui_document_stylesheet_rows;
 use outline::ui_document_element_detail_rows;
-use outline::{
-    MISSING_AUTHORING_IDS, selected_ui_element, ui_document_element_row, ui_document_header_row,
-};
+use outline::{MISSING_AUTHORING_IDS, selected_ui_element, ui_document_element_row, ui_document_header_row};
 use style_facts::ui_document_style_fact_rows;
 use style_rows::{ui_document_style_property_rows, ui_document_style_sources};
 
@@ -73,20 +69,16 @@ pub fn ui_document_inspector_rows(
                     rows.push(ui_document_error_row(MISSING_AUTHORING_IDS));
                     rows.push(ui_document_prepare_authoring_row(asset));
                 }
-                if let Some(selected) = selected_ui_element(
-                    &outline,
-                    asset.id.as_str(),
-                    requested_asset_id,
-                    requested_element_id,
-                ) {
+                if let Some(selected) =
+                    selected_ui_element(&outline, asset.id.as_str(), requested_asset_id, requested_element_id)
+                {
                     selected_element_id = selected.id.clone();
                     selected_element_label = selected.label.clone();
                     focused_element = requested_asset_id == asset.id
                         && !requested_element_id.trim().is_empty()
                         && selected.id == requested_element_id;
                     let detail_rows = ui_document_element_detail_rows(asset, selected);
-                    let authoring_rows =
-                        ui_document_authoring_rows(asset, selected, &source_file, &markup);
+                    let authoring_rows = ui_document_authoring_rows(asset, selected, &source_file, &markup);
                     // The style sources are read once and shown twice: as the
                     // values that resolve onto this element, and as what the
                     // sheets themselves declare.
@@ -116,9 +108,7 @@ pub fn ui_document_inspector_rows(
                         rows.extend(style_fact_rows);
                     }
                 } else if outline.is_empty() {
-                    rows.push(ui_document_error_row(
-                        "UI document contains no authored elements.",
-                    ));
+                    rows.push(ui_document_error_row("UI document contains no authored elements."));
                 }
             }
             Err(message) => {

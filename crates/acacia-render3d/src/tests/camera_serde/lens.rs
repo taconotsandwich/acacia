@@ -40,15 +40,11 @@ fn camera_lens_shutter_and_exposure_mode_round_trip() {
         .expect("Camera3D is present");
     let table = value.as_table().unwrap();
     assert_eq!(
-        table
-            .get("ExposureMode")
-            .and_then(acacia_binary::Value::as_str),
+        table.get("ExposureMode").and_then(acacia_binary::Value::as_str),
         Some("Physical")
     );
     assert_eq!(
-        table
-            .get("LensBladeCount")
-            .and_then(acacia_binary::Value::as_integer),
+        table.get("LensBladeCount").and_then(acacia_binary::Value::as_integer),
         Some(9)
     );
 
@@ -97,13 +93,9 @@ fn camera_exposure_mode_rejects_unknown_value() {
     let entity = world.spawn();
     let descriptor = registry.get_by_name("Camera3D").unwrap();
     let mut table = acacia_binary::Table::new();
-    table.insert(
-        "ExposureMode".into(),
-        acacia_binary::Value::String("Manual".into()),
-    );
+    table.insert("ExposureMode".into(), acacia_binary::Value::String("Manual".into()));
 
-    let result =
-        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
+    let result = (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
 
     assert!(result.is_err());
     assert!(world.get_component::<Camera3D>(entity).is_none());

@@ -8,9 +8,7 @@ pub(super) fn imported_node_names(doc: &ModelDocument) -> Vec<String> {
     // steal a later sibling's authored name. Existing valid names stay intact.
     for node in &doc.nodes {
         if acacia_node::name::validate(&node.name).is_ok() {
-            used.entry(node.parent)
-                .or_default()
-                .insert(node.name.clone());
+            used.entry(node.parent).or_default().insert(node.name.clone());
         }
     }
     doc.nodes

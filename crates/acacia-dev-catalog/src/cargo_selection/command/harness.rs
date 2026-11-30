@@ -8,13 +8,8 @@ pub(super) fn parse_harness_args<'a>(
     let mut index = 0;
     while index < args.len() {
         let argument = args[index];
-        if dialect == HarnessDialect::Custom
-            && argument != "--tags"
-            && !argument.starts_with("--tags=")
-        {
-            return Err(format!(
-                "custom harness uses unknown or unmodeled option `{argument}`"
-            ));
+        if dialect == HarnessDialect::Custom && argument != "--tags" && !argument.starts_with("--tags=") {
+            return Err(format!("custom harness uses unknown or unmodeled option `{argument}`"));
         }
         if let Some((option, value)) = attached_harness_value(argument) {
             ensure_harness_option_allowed(dialect, option)?;
@@ -32,11 +27,7 @@ pub(super) fn parse_harness_args<'a>(
         match argument {
             "--exact" => set_flag(&mut selection.exact, "--exact", "libtest")?,
             "--ignored" => set_flag(&mut selection.ignored_only, "--ignored", "libtest")?,
-            "--include-ignored" => set_flag(
-                &mut selection.include_ignored,
-                "--include-ignored",
-                "libtest",
-            )?,
+            "--include-ignored" => set_flag(&mut selection.include_ignored, "--include-ignored", "libtest")?,
             "--nocapture" => set_flag(&mut selection.nocapture, "--nocapture", "libtest")?,
             "--bench" | "--exclude-should-panic" => {
                 return Err(format!(
@@ -48,16 +39,12 @@ pub(super) fn parse_harness_args<'a>(
                     "libtest command uses unmodeled harness output mode `{argument}`"
                 ));
             }
-            _ if argument.starts_with("--bench=")
-                || argument.starts_with("--exclude-should-panic=") =>
-            {
+            _ if argument.starts_with("--bench=") || argument.starts_with("--exclude-should-panic=") => {
                 return Err(format!(
                     "libtest command uses unmodeled harness selection mode `{argument}`"
                 ));
             }
-            _ if argument.starts_with("--logfile=")
-                || (argument.starts_with("-Z") && argument.len() > 2) =>
-            {
+            _ if argument.starts_with("--logfile=") || (argument.starts_with("-Z") && argument.len() > 2) => {
                 return Err(format!(
                     "libtest command uses unmodeled harness output mode `{argument}`"
                 ));

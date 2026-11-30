@@ -14,9 +14,7 @@ impl fmt::Display for CatalogParseError {
         match self {
             Self::Json(error) => write!(formatter, "invalid validation catalog JSON: {error}"),
             Self::Validation(error) => error.fmt(formatter),
-            Self::Noncanonical => {
-                formatter.write_str("validation catalog JSON is not canonically encoded")
-            }
+            Self::Noncanonical => formatter.write_str("validation catalog JSON is not canonically encoded"),
         }
     }
 }
@@ -35,9 +33,7 @@ impl ValidationCatalog {
     pub fn canonical_bytes(&self) -> Result<Vec<u8>, crate::CatalogValidationError> {
         self.validate()?;
         let mut canonical = self.clone();
-        canonical
-            .requirements
-            .sort_by(|left, right| left.id.cmp(&right.id));
+        canonical.requirements.sort_by(|left, right| left.id.cmp(&right.id));
         for requirement in &mut canonical.requirements {
             requirement.sources.sort_by(|left, right| {
                 (
@@ -53,12 +49,8 @@ impl ValidationCatalog {
                         right.locator.as_str(),
                     ))
             });
-            requirement
-                .oracles
-                .sort_by(|left, right| left.id.cmp(&right.id));
-            requirement
-                .evidence
-                .sort_by(|left, right| left.id.cmp(&right.id));
+            requirement.oracles.sort_by(|left, right| left.id.cmp(&right.id));
+            requirement.evidence.sort_by(|left, right| left.id.cmp(&right.id));
             requirement
                 .negative_controls
                 .sort_by(|left, right| left.id.cmp(&right.id));
@@ -66,28 +58,21 @@ impl ValidationCatalog {
         if let CatalogCompleteness::Complete { inventory } = &mut canonical.completeness {
             inventory.expected_requirement_ids.sort();
         }
-        Ok(serde_json::to_vec(&canonical)
-            .expect("a validated catalog contains only JSON-serializable values"))
+        Ok(serde_json::to_vec(&canonical).expect("a validated catalog contains only JSON-serializable values"))
     }
 
     pub fn digest(&self) -> Result<EvidenceDigest, crate::CatalogValidationError> {
-        self.canonical_bytes()
-            .map(|bytes| EvidenceDigest::from_bytes(&bytes))
+        self.canonical_bytes().map(|bytes| EvidenceDigest::from_bytes(&bytes))
     }
 
     pub fn encode_json(&self) -> Result<String, CatalogValidationError> {
         let bytes = self.canonical_bytes()?;
-        Ok(
-            String::from_utf8(bytes)
-                .expect("serde_json always serializes a catalog as valid UTF-8"),
-        )
+        Ok(String::from_utf8(bytes).expect("serde_json always serializes a catalog as valid UTF-8"))
     }
 
     pub fn parse_json(encoded: &str) -> Result<Self, CatalogParseError> {
         let parsed = serde_json::from_str::<Self>(encoded).map_err(CatalogParseError::Json)?;
-        let canonical = parsed
-            .encode_json()
-            .map_err(CatalogParseError::Validation)?;
+        let canonical = parsed.encode_json().map_err(CatalogParseError::Validation)?;
         if canonical != encoded {
             return Err(CatalogParseError::Noncanonical);
         }

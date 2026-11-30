@@ -68,10 +68,7 @@ impl GraphRenderer {
         }
         if let Some(remaining) = &mut self.tail_remaining {
             *remaining = remaining.saturating_sub(1);
-        } else if self
-            .completion
-            .is_some_and(|slot| self.values[slot].boolean())
-        {
+        } else if self.completion.is_some_and(|slot| self.values[slot].boolean()) {
             self.begin_tail();
         }
         (
@@ -114,13 +111,7 @@ fn execute(
     };
     let float = |index, default| read(index, Sample::Float(default)).float();
     let trigger = |index| read(index, Sample::Trigger(false)).boolean();
-    let audio = |index| {
-        read(
-            index,
-            Sample::Audio([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]),
-        )
-        .audio()
-    };
+    let audio = |index| read(index, Sample::Audio([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS])).audio();
     let mut finished = Sample::Trigger(false);
     let mut underruns = 0;
     let value = match &mut node.state {
@@ -144,8 +135,7 @@ fn execute(
             if trigger(1) {
                 clip.stop();
             }
-            let (value, ended, missing) =
-                clip.sample(dsp_sample, float(2, 1.0).max(0.0) * playback_rate);
+            let (value, ended, missing) = clip.sample(dsp_sample, float(2, 1.0).max(0.0) * playback_rate);
             underruns = missing;
             finished = Sample::Trigger(ended);
             Sample::Audio(value)
@@ -159,18 +149,10 @@ fn execute(
                 source.key_off();
             }
             if !*playing {
-                return (
-                    Sample::Audio([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]),
-                    finished,
-                    0,
-                );
+                return (Sample::Audio([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]), finished, 0);
             }
             if node.inputs[2].is_some() {
-                source.seek(
-                    f64::from(float(2, 0.0)).clamp(0.0, source.duration()),
-                    0.0,
-                    rate,
-                );
+                source.seek(f64::from(float(2, 0.0)).clamp(0.0, source.duration()), 0.0, rate);
             }
             let mut options = source.options();
             options.grain_pitch = float(3, options.grain_pitch).clamp(-4.0, 4.0);

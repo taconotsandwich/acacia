@@ -50,11 +50,7 @@ fn data_deserialize(inst: &mut dyn core::any::Any, payload: &[u8]) -> Deserializ
     DeserializeStatus::OK
 }
 
-fn data_record(
-    name: &'static str,
-    fields: &'static [FieldMeta],
-    field_defaults: &'static [u8],
-) -> DataRecord {
+fn data_record(name: &'static str, fields: &'static [FieldMeta], field_defaults: &'static [u8]) -> DataRecord {
     DataRecord {
         name,
         size: size_of::<WeaponData>(),
@@ -105,11 +101,7 @@ fn default_payload() -> &'static [u8] {
 
 #[test]
 fn data_records_round_trip_layout_fields_and_defaults() {
-    let records = [data_record(
-        "test_game::WeaponData",
-        &FIELD_METADATA,
-        default_payload(),
-    )];
+    let records = [data_record("test_game::WeaponData", &FIELD_METADATA, default_payload())];
     let mut registry = NativeDataRegistry::new();
     registry
         .register_records(&records)
@@ -173,9 +165,7 @@ fn a_data_name_is_derived_or_a_dotted_managed_name() {
     for name in ["Game..Weapon", "Game.1Weapon", "Weapon", "a::b::C"] {
         let records = [data_record(name, &[], &[])];
         assert!(
-            NativeDataRegistry::new()
-                .register_records(&records)
-                .is_err(),
+            NativeDataRegistry::new().register_records(&records).is_err(),
             "`{name}` must not register"
         );
     }
@@ -186,19 +176,14 @@ fn registered_data_construct_and_deserialize_thunks_work_on_real_storage() {
     let records = [data_record("test_game::WeaponData", &[], &[])];
     let mut registry = NativeDataRegistry::new();
     registry.register_records(&records).unwrap();
-    let entry = registry
-        .get(ScriptTypeId::from_name("test_game::WeaponData"))
-        .unwrap();
+    let entry = registry.get(ScriptTypeId::from_name("test_game::WeaponData")).unwrap();
     let payload = acacia_binary::binary_value::encode_table(&acacia_binary::Table::from([
         ("damage".to_owned(), Value::Integer(99)),
         ("title".to_owned(), Value::String("legendary".to_owned())),
     ]))
     .unwrap();
     let mut instance = (entry.construct())();
-    assert_eq!(
-        instance.downcast_ref::<WeaponData>().unwrap(),
-        &WeaponData::default()
-    );
+    assert_eq!(instance.downcast_ref::<WeaponData>().unwrap(), &WeaponData::default());
     let status = (entry.deserialize())(instance.as_mut(), &payload);
     assert_eq!(status, DeserializeStatus::OK);
     assert_eq!(
@@ -241,8 +226,7 @@ fn cross_kind_collision_rejects_data_after_script_without_mutation() {
     register_native_records(&mut scripts, &mut data, &script_records, &[], None).unwrap();
 
     let data_records = [data_record("test_game::Shared", &[], &[])];
-    let error =
-        register_native_records(&mut scripts, &mut data, &[], &data_records, None).unwrap_err();
+    let error = register_native_records(&mut scripts, &mut data, &[], &data_records, None).unwrap_err();
     assert_cross_kind_error(&error);
     assert_eq!(scripts.len(), 1);
     assert!(data.is_empty());
@@ -256,8 +240,7 @@ fn cross_kind_collision_rejects_script_after_data_without_mutation() {
     register_native_records(&mut scripts, &mut data, &[], &data_records, None).unwrap();
 
     let script_records = [bare_record("test_game::Shared")];
-    let error =
-        register_native_records(&mut scripts, &mut data, &script_records, &[], None).unwrap_err();
+    let error = register_native_records(&mut scripts, &mut data, &script_records, &[], None).unwrap_err();
     assert_cross_kind_error(&error);
     assert!(scripts.is_empty());
     assert_eq!(data.len(), 1);

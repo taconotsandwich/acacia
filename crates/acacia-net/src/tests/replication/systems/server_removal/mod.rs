@@ -19,11 +19,7 @@ fn planning_honors_exact_frame_budget_and_defers_logical_leaving() {
     let identity = identity_for_test(identities);
     let connection = connection_plan_for_test(identities);
     let desired = HashSet::from([first, second]);
-    let candidates = [
-        (logical_leaving, component),
-        (second, component),
-        (first, component),
-    ];
+    let candidates = [(logical_leaving, component), (second, component), (first, component)];
     let wire_ids = HashMap::from([(component, ReplicatedTypeId(30))]);
     let first_removal = ComponentRemoval {
         entity: network_id(2),

@@ -1,6 +1,4 @@
-use crate::retarget_authoring::{
-    BonePath, RetargetEditorSnapshot, UnmappedBonePolicy, chain_covers,
-};
+use crate::retarget_authoring::{BonePath, RetargetEditorSnapshot, UnmappedBonePolicy, chain_covers};
 use acacia_editor::state::{EditorDiagnostic, SkeletonPoseView};
 
 /// One thing the panel has to say about the map's bindings.
@@ -26,10 +24,7 @@ pub fn bone_label(pose: Option<&SkeletonPoseView>, path: &[String]) -> (String, 
         return ("Choose bone".into(), -1);
     }
     match pose.and_then(|pose| pose.bones.iter().find(|bone| bone.path == path)) {
-        Some(bone) => (
-            format!("{}: {}", bone.index, path_label(path)),
-            bone.index as i32,
-        ),
+        Some(bone) => (format!("{}: {}", bone.index, path_label(path)), bone.index as i32),
         None => (format!("Missing: {}", path_label(path)), -1),
     }
 }
@@ -37,10 +32,7 @@ pub fn bone_label(pose: Option<&SkeletonPoseView>, path: &[String]) -> (String, 
 /// What stopped the map's last import, and how its rows bind the skeletons as
 /// they are imported now. The compile error stays the status line's; this names
 /// every row it could be about.
-pub fn diagnostics(
-    view: &RetargetEditorSnapshot,
-    project: &[EditorDiagnostic],
-) -> Vec<RetargetDiagnostic> {
+pub fn diagnostics(view: &RetargetEditorSnapshot, project: &[EditorDiagnostic]) -> Vec<RetargetDiagnostic> {
     let mut rows = Vec::new();
     let map = view.asset_id.to_string();
     if let Some(failure) = project
@@ -76,18 +68,8 @@ pub fn diagnostics(
     for (index, mapping) in descriptor.mappings.iter().enumerate() {
         let row = index + 1;
         let optional = mapping.optional;
-        slot(
-            format!("Mapping {row} source"),
-            source,
-            &mapping.source,
-            optional,
-        );
-        slot(
-            format!("Mapping {row} target"),
-            target,
-            &mapping.target,
-            optional,
-        );
+        slot(format!("Mapping {row} source"), source, &mapping.source, optional);
+        slot(format!("Mapping {row} target"), target, &mapping.target, optional);
     }
     for (index, chain) in descriptor.chains.iter().enumerate() {
         let row = index + 1;
@@ -120,11 +102,7 @@ pub fn diagnostics(
         if !unmapped.is_empty() {
             rows.push(RetargetDiagnostic {
                 id: "unmapped".into(),
-                message: format!(
-                    "Unmapped target bones ({}): {}",
-                    unmapped.len(),
-                    unmapped.join(", ")
-                ),
+                message: format!("Unmapped target bones ({}): {}", unmapped.len(), unmapped.join(", ")),
             });
         }
     }

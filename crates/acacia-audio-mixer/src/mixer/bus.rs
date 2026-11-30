@@ -42,10 +42,7 @@ impl Bus {
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
         let mix_buffer = DspBuffer::filled(buffer_size, 0.0, memory)?;
-        let name_storage = memory.reserve(
-            acacia_audio_core::AudioMemoryCategory::Dsp,
-            name.len() as u64,
-        )?;
+        let name_storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, name.len() as u64)?;
         let meter = BusMeter::new(memory)?;
         Ok(Self {
             sidechain_levels: Default::default(),
@@ -74,8 +71,7 @@ impl Bus {
     pub fn observe(&mut self, samples: usize, channels: usize, rate: u32, start_sample: u64) {
         self.sidechain_levels
             .record(&self.mix_buffer[..samples], channels, start_sample);
-        self.meter
-            .update(&self.mix_buffer[..samples], channels, rate);
+        self.meter.update(&self.mix_buffer[..samples], channels, rate);
         for analyzer in self.analyzers.iter_mut().flatten() {
             analyzer.analyze(&self.mix_buffer[..samples], channels, rate, start_sample);
         }

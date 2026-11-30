@@ -177,12 +177,10 @@ impl Update for EditorShell {
         let mut changed = cx
             .resource::<UiPresentationSnapshot>()
             .is_some_and(|snapshot| self.activity.observe(&snapshot, &self.elements));
-        if dock_frame.as_ref().is_some_and(|frame| {
-            !frame
-                .leaves
-                .iter()
-                .any(|leaf| leaf.selected_panel == "assets")
-        }) {
+        if dock_frame
+            .as_ref()
+            .is_some_and(|frame| !frame.leaves.iter().any(|leaf| leaf.selected_panel == "assets"))
+        {
             changed |= self.assets.cancel(&session);
         }
         changed |= cx
@@ -193,31 +191,17 @@ impl Update for EditorShell {
             .is_some_and(|snapshot| self.inspector.observe(&snapshot, &self.elements));
         changed |= cx
             .resource::<UiPresentationSnapshot>()
-            .is_some_and(|snapshot| {
-                self.hierarchy
-                    .icons
-                    .observe(&snapshot, self.elements.get("hierarchy"))
-            });
+            .is_some_and(|snapshot| self.hierarchy.icons.observe(&snapshot, self.elements.get("hierarchy")));
         let mut cancel_dock = false;
         if let (Some(snapshot), Some(frames)) = (
             cx.resource::<UiPresentationSnapshot>(),
             cx.resource::<WindowInputFrames>(),
         ) {
             cancel_dock = self.dock.lost_capture(&snapshot, &frames);
-            changed |= self
-                .assets
-                .observe(&snapshot, &frames, &self.elements, &session);
-            changed |= self
-                .tree_drag
-                .observe(&snapshot, &frames, &self.elements, &session);
+            changed |= self.assets.observe(&snapshot, &frames, &self.elements, &session);
+            changed |= self.tree_drag.observe(&snapshot, &frames, &self.elements, &session);
             changed |= self.asset_drag.observe(&snapshot, &frames, &session);
-            changed |= self.observe_package_panels(
-                &snapshot,
-                &frames,
-                dock_frame.as_ref(),
-                &session,
-                cx.elapsed(),
-            );
+            changed |= self.observe_package_panels(&snapshot, &frames, dock_frame.as_ref(), &session, cx.elapsed());
         }
         if cancel_dock && let Some(mut dock) = cx.resource_mut::<EditorDock>() {
             changed |= self.dock.cancel(&mut dock);
@@ -231,17 +215,14 @@ impl Update for EditorShell {
         };
         changed |= self.notifications.update(cx.elapsed(), incoming);
         for result in session.take_submitted() {
-            self.notifications
-                .report(cx.elapsed(), actions::result(result));
+            self.notifications.report(cx.elapsed(), actions::result(result));
             changed = true;
         }
         if let Some(authoring) = cx.resource::<EditorAuthoring>() {
             changed |= self.authoring != *authoring;
             self.authoring = authoring.clone();
         }
-        let metrics = cx
-            .resource::<EditorSurfaces>()
-            .map(|surfaces| surfaces.metrics);
+        let metrics = cx.resource::<EditorSurfaces>().map(|surfaces| surfaces.metrics);
         let window = dock_bounds.map(|(window, _)| acacia_window::WindowId(window));
         let native_menus = cx
             .resource::<acacia_window::WindowMenus>()
@@ -255,17 +236,13 @@ impl Update for EditorShell {
         // the window's text input: the game in a Game View that has the
         // keyboard may claim it too, and leaves the editor its shortcuts.
         let text_focused = window.is_some_and(|window| {
-            cx.resource::<TextInputClaims>().is_some_and(|claims| {
-                claims
-                    .get(window, acacia_window::TextInputOwner::Ui)
-                    .is_some()
-            })
+            cx.resource::<TextInputClaims>()
+                .is_some_and(|claims| claims.get(window, acacia_window::TextInputOwner::Ui).is_some())
         });
         changed |= self.menu_text_focused != text_focused;
         self.menu_text_focused = text_focused;
         changed |= self.observe_panel_focus(cx, window);
-        let (menu_changed, claimed) =
-            self.menu_actions(cx, &session, window, text_focused, metrics);
+        let (menu_changed, claimed) = self.menu_actions(cx, &session, window, text_focused, metrics);
         changed |= menu_changed;
         let now = cx.elapsed();
         let events: Vec<_> = cx.events::<UiActionEvent>().iter().cloned().collect();
@@ -284,10 +261,7 @@ impl Update for EditorShell {
             changed |= !native
                 && cx
                     .resource_mut::<UiPresentationCommands>()
-                    .is_some_and(|mut commands| {
-                        self.menus
-                            .observe(event, &self.elements, &mut commands, now)
-                    });
+                    .is_some_and(|mut commands| self.menus.observe(event, &self.elements, &mut commands, now));
             if native {
                 changed = true;
                 continue;
@@ -311,29 +285,22 @@ impl Update for EditorShell {
             }
             if let Some(result) = cx
                 .resource::<UiPresentationSnapshot>()
-                .and_then(|snapshot| {
-                    self.asset_drag
-                        .handle(event, &snapshot, &self.elements, &session)
-                })
+                .and_then(|snapshot| self.asset_drag.handle(event, &snapshot, &self.elements, &session))
             {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
             }
-            let viewport_result = cx
-                .resource::<UiPresentationSnapshot>()
-                .and_then(|snapshot| {
-                    self.viewport.handle(
-                        event,
-                        dock_frame.as_ref().map(|frame| &frame.owner),
-                        &snapshot,
-                        &self.elements,
-                        &session,
-                    )
-                });
-            if let Some(result) =
-                viewport_result.or_else(|| viewport::toolbar::handle(event, &session))
-            {
+            let viewport_result = cx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
+                self.viewport.handle(
+                    event,
+                    dock_frame.as_ref().map(|frame| &frame.owner),
+                    &snapshot,
+                    &self.elements,
+                    &session,
+                )
+            });
+            if let Some(result) = viewport_result.or_else(|| viewport::toolbar::handle(event, &session)) {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
@@ -347,15 +314,12 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            if let Some(result) = cx
-                .resource::<UiPresentationSnapshot>()
-                .and_then(|snapshot| {
-                    let owner = dock_frame.as_ref().map(|frame| &frame.owner);
-                    self.panels.iter_mut().find_map(|panel| {
-                        panel.handle_early(event, owner, &snapshot, &self.elements, &session, now)
-                    })
-                })
-            {
+            if let Some(result) = cx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
+                let owner = dock_frame.as_ref().map(|frame| &frame.owner);
+                self.panels
+                    .iter_mut()
+                    .find_map(|panel| panel.handle_early(event, owner, &snapshot, &self.elements, &session, now))
+            }) {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
@@ -365,24 +329,18 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            let menu_handled =
-                cx.resource_mut::<UiPresentationCommands>()
-                    .is_some_and(|mut commands| {
-                        self.menus
-                            .handle(event, &self.elements, &mut commands, text_focused, now)
-                    });
+            let menu_handled = cx.resource_mut::<UiPresentationCommands>().is_some_and(|mut commands| {
+                self.menus
+                    .handle(event, &self.elements, &mut commands, text_focused, now)
+            });
             self.run_menu_item(cx, &session, acacia_window::WindowId(event.window()));
             if menu_handled {
                 changed = true;
                 continue;
             }
-            if cx
-                .resource_mut::<EditorPlatform>()
-                .is_some_and(|mut platform| {
-                    projects::Projects::handle(event, &mut platform)
-                        || self.inspector.open_help(event, &mut platform)
-                })
-            {
+            if cx.resource_mut::<EditorPlatform>().is_some_and(|mut platform| {
+                projects::Projects::handle(event, &mut platform) || self.inspector.open_help(event, &mut platform)
+            }) {
                 changed = true;
                 continue;
             }
@@ -417,20 +375,14 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            if let Some(result) = self
-                .structure_authoring
-                .handle(event, &session, &self.elements)
-            {
+            if let Some(result) = self.structure_authoring.handle(event, &session, &self.elements) {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
             }
             if let Some(result) = cx
                 .resource::<UiPresentationSnapshot>()
-                .and_then(|snapshot| {
-                    self.tree_drag
-                        .handle(event, &snapshot, &self.elements, &session)
-                })
+                .and_then(|snapshot| self.tree_drag.handle(event, &snapshot, &self.elements, &session))
             {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
@@ -448,10 +400,7 @@ impl Update for EditorShell {
                 .handle(event, &session)
                 .or_else(|| tree_input::blank_click(event, &session))
                 .or_else(|| browser::handle(event, &session))
-                .or_else(|| {
-                    self.assets
-                        .handle(event, &session, &self.elements, cx.elapsed())
-                })
+                .or_else(|| self.assets.handle(event, &session, &self.elements, cx.elapsed()))
                 .or_else(|| asset_structure::handle(event, &session))
             {
                 self.notifications.report(cx.elapsed(), result);
@@ -480,31 +429,22 @@ impl Update for EditorShell {
             }
             let build = {
                 let snapshot = cx.resource::<UiPresentationSnapshot>();
-                cx.resource::<EditorWorkflow>().and_then(|workflow| {
-                    self.build
-                        .handle(event, &session, &workflow, snapshot.as_deref())
-                })
+                cx.resource::<EditorWorkflow>()
+                    .and_then(|workflow| self.build.handle(event, &session, &workflow, snapshot.as_deref()))
             };
             if let Some(result) = build {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
             }
-            if let Some(result) = self
-                .panels
-                .iter_mut()
-                .find_map(|panel| panel.handle(event, &session))
-            {
+            if let Some(result) = self.panels.iter_mut().find_map(|panel| panel.handle(event, &session)) {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
             }
-            if let Some(result) =
-                cx.resource_mut::<UiPresentationCommands>()
-                    .and_then(|mut commands| {
-                        self.inspector
-                            .handle(event, &session, &self.elements, &mut commands)
-                    })
+            if let Some(result) = cx
+                .resource_mut::<UiPresentationCommands>()
+                .and_then(|mut commands| self.inspector.handle(event, &session, &self.elements, &mut commands))
             {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
@@ -561,9 +501,7 @@ impl Update for EditorShell {
         // Nothing but time dismisses a message or ends a flash, so the frame
         // that shows it is asked for ahead, as is the one a submenu opens on.
         let expiry = self.next_frame_expiry(now, &session);
-        if let (Some(left), Some(mut commands)) =
-            (expiry, cx.resource_mut::<UiPresentationCommands>())
-        {
+        if let (Some(left), Some(mut commands)) = (expiry, cx.resource_mut::<UiPresentationCommands>()) {
             commands.request_frame_after(std::time::Duration::from_secs_f64(left));
         }
         let follow_ups = self.follow_up.take();

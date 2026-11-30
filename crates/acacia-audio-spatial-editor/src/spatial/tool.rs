@@ -3,9 +3,7 @@
 //! follows the pointer as a preview and is written on release, because an
 //! undo group cannot span pointer events.
 
-use acacia_editor_rs::{
-    EditorTool, ToolDrawContext, ToolPointerEvent, ToolPointerPhase, ToolResponse, editor_tool,
-};
+use acacia_editor_rs::{EditorTool, ToolDrawContext, ToolPointerEvent, ToolPointerPhase, ToolResponse, editor_tool};
 use glam::Vec3;
 
 use super::{
@@ -124,12 +122,7 @@ impl EditorTool for SpatialTool {
             segments.extend(paths::from_source(selected.pose.position)?);
         }
         for segment in segments {
-            draw.line(
-                segment.from.to_array(),
-                segment.to.to_array(),
-                segment.color,
-                true,
-            )?;
+            draw.line(segment.from.to_array(), segment.to.to_array(), segment.color, true)?;
         }
         Ok(())
     }

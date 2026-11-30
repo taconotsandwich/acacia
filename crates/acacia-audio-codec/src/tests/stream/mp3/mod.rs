@@ -44,19 +44,7 @@ fn random_seeks_match_uninterrupted_pcm_including_gapless_boundaries() {
         let mut decoder = SymphoniaDecoder::new(AudioCodec::Mp3, bytes).unwrap();
         let pcm = decode_all(&mut decoder, 4096);
         let total = pcm.len() / 2;
-        for target in [
-            12_345,
-            0,
-            46,
-            47,
-            48,
-            1151,
-            1152,
-            1153,
-            total - 1,
-            5,
-            total - 97,
-        ] {
+        for target in [12_345, 0, 46, 47, 48, 1151, 1152, 1153, total - 1, 5, total - 97] {
             assert_eq!(decoder.seek(target as u64).unwrap(), target as u64);
             let mut chunk = [0.0; 194];
             let read = decoder.decode(&mut chunk, 97).unwrap();
@@ -80,13 +68,9 @@ fn path_streams_match_embedded_bytes() {
     let file = tempfile::NamedTempFile::new().unwrap();
     std::fs::write(file.path(), VBR_ID3).unwrap();
     let mut file_decoder =
-        SymphoniaDecoder::from_source(AudioCodec::Mp3, StreamSource::Path(file.path().into()))
-            .unwrap();
+        SymphoniaDecoder::from_source(AudioCodec::Mp3, StreamSource::Path(file.path().into())).unwrap();
     let mut byte_decoder = SymphoniaDecoder::new(AudioCodec::Mp3, VBR_ID3).unwrap();
-    assert_eq!(
-        decode_all(&mut file_decoder, 257),
-        decode_all(&mut byte_decoder, 4096)
-    );
+    assert_eq!(decode_all(&mut file_decoder, 257), decode_all(&mut byte_decoder, 4096));
 }
 
 #[test]
@@ -96,9 +80,7 @@ fn truncated_mp3_is_rejected_by_buffer_and_path_decoders() {
     }
     let file = tempfile::NamedTempFile::new().unwrap();
     std::fs::write(file.path(), &CBR[..CBR.len() - 1]).unwrap();
-    let mut decoder =
-        SymphoniaDecoder::from_source(AudioCodec::Mp3, StreamSource::Path(file.path().into()))
-            .unwrap();
+    let mut decoder = SymphoniaDecoder::from_source(AudioCodec::Mp3, StreamSource::Path(file.path().into())).unwrap();
     assert!(decoder.decode(&mut [0.0; 65_536], 32_768).is_err());
 }
 

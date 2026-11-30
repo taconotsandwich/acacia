@@ -25,10 +25,8 @@ fn write_solid_png(path: &Path, w: u32, h: u32, color: [u8; 4]) {
 
 fn read_stored_sprite(path: &str) -> acacia_render2d::sprite_asset::StoredSprite {
     let bytes = fs::read(path).expect("read sprite cache");
-    acacia_binary::from_value(
-        acacia_binary::binary_value::decode(&bytes).expect("decode sprite AVAL"),
-    )
-    .expect("convert sprite value")
+    acacia_binary::from_value(acacia_binary::binary_value::decode(&bytes).expect("decode sprite AVAL"))
+        .expect("convert sprite value")
 }
 
 /// Import a 2x2 grid tileset whose descriptor carries `texture_body` in its
@@ -69,8 +67,7 @@ fn grid_tileset_pixels_per_unit(texture_body: &str) -> Result<f32, AssetRegistry
 #[test]
 fn tileset_descriptor_sets_pixels_per_unit() {
     assert_eq!(
-        grid_tileset_pixels_per_unit("pixels_per_unit = 16.0")
-            .expect("an explicit pixels_per_unit must import"),
+        grid_tileset_pixels_per_unit("pixels_per_unit = 16.0").expect("an explicit pixels_per_unit must import"),
         16.0
     );
     assert_eq!(
@@ -120,9 +117,7 @@ cell_size = [16, 16]
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let result = TilesetImporter
-        .execute(&ctx, &mut ())
-        .expect("import should succeed");
+    let result = TilesetImporter.execute(&ctx, &mut ()).expect("import should succeed");
 
     // Count by type_name: 1 Texture + 16 Sprite + 1 TextureAtlas + 1 Tileset = 19
     let texture_count = result
@@ -200,16 +195,12 @@ walkable = false
     let asset_id = AssetId::new();
     let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
-        dir.join("tiles.tilesetimport")
-            .to_string_lossy()
-            .to_string(),
+        dir.join("tiles.tilesetimport").to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let result = TilesetImporter
-        .execute(&ctx, &mut ())
-        .expect("import should succeed");
+    let result = TilesetImporter.execute(&ctx, &mut ()).expect("import should succeed");
 
     let tileset_output = result
         .outputs
@@ -272,16 +263,12 @@ anchor = [32.0, 176.0]
     let asset_id = AssetId::new();
     let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
-        dir.join("tiles.tilesetimport")
-            .to_string_lossy()
-            .to_string(),
+        dir.join("tiles.tilesetimport").to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let result = TilesetImporter
-        .execute(&ctx, &mut ())
-        .expect("import should succeed");
+    let result = TilesetImporter.execute(&ctx, &mut ()).expect("import should succeed");
 
     let tileset_output = result
         .outputs
@@ -325,9 +312,7 @@ rect = [0, 0, 16, 16]
     let asset_id = AssetId::new();
     let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
-        dir.join("tiles.tilesetimport")
-            .to_string_lossy()
-            .to_string(),
+        dir.join("tiles.tilesetimport").to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
@@ -357,11 +342,7 @@ fn source_image_is_declared_as_an_action_input() {
     fs::write(&png_path, b"fake").expect("write fake png");
 
     let descriptor_path = dir.join("terrain.tilesetimport");
-    fs::write(
-        &descriptor_path,
-        "[tileset]\nmode = \"grid\"\ncell_size = [16, 16]\n",
-    )
-    .expect("write descriptor");
+    fs::write(&descriptor_path, "[tileset]\nmode = \"grid\"\ncell_size = [16, 16]\n").expect("write descriptor");
 
     let analysis = TilesetImporter
         .analyze(&acacia_import_test_support::requests::analyze_request(
@@ -441,10 +422,7 @@ fn missing_mode_returns_required_error() {
         .expect_err("expected mode-required error");
 
     let msg = err.to_string();
-    assert!(
-        msg.contains("mode"),
-        "expected error mentioning `mode`, got: {msg}"
-    );
+    assert!(msg.contains("mode"), "expected error mentioning `mode`, got: {msg}");
 
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -469,9 +447,7 @@ fn missing_source_image_returns_error() {
     let asset_id = AssetId::new();
     let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
-        dir.join("ghost.tilesetimport")
-            .to_string_lossy()
-            .to_string(),
+        dir.join("ghost.tilesetimport").to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
@@ -513,23 +489,17 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
     let make_ctx = || {
         acacia_import_test_support::requests::execute_request(
             asset_id,
-            dir.join("tiles.tilesetimport")
-                .to_string_lossy()
-                .to_string(),
+            dir.join("tiles.tilesetimport").to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         )
     };
 
     let ctx1 = make_ctx();
-    let result1 = TilesetImporter
-        .execute(&ctx1, &mut ())
-        .expect("first import");
+    let result1 = TilesetImporter.execute(&ctx1, &mut ()).expect("first import");
 
     let ctx2 = make_ctx();
-    let result2 = TilesetImporter
-        .execute(&ctx2, &mut ())
-        .expect("second import");
+    let result2 = TilesetImporter.execute(&ctx2, &mut ()).expect("second import");
 
     assert_eq!(
         acacia_asset::hash_file(Path::new(&result1.outputs[0].output_path)).unwrap(),

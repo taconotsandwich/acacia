@@ -3,9 +3,8 @@ use std::collections::VecDeque;
 use crate::presentation::asset_structure::AssetStructurePanel;
 use crate::presentation::preview::asset_preview_context;
 use crate::presentation::preview::provider::{
-    AssetPreviewBackend, AssetPreviewOutcome, AssetPreviewOwner, AssetPreviewProvider,
-    AssetPreviewReply, AssetPreviewRequest, AssetPreviewStatus, AssetPreviewTarget,
-    AssetPreviewToken, asset_preview_provider_for,
+    AssetPreviewBackend, AssetPreviewOutcome, AssetPreviewOwner, AssetPreviewProvider, AssetPreviewReply,
+    AssetPreviewRequest, AssetPreviewStatus, AssetPreviewTarget, AssetPreviewToken, asset_preview_provider_for,
 };
 use crate::state::{AssetEntry, EditorState};
 
@@ -35,20 +34,11 @@ impl FakeBackend {
 }
 
 impl AssetPreviewBackend for FakeBackend {
-    fn open(
-        &mut self,
-        provider: &str,
-        token: AssetPreviewToken,
-        request: &AssetPreviewRequest,
-    ) -> AssetPreviewReply {
-        self.opened
-            .push((provider.to_owned(), token, request.clone()));
+    fn open(&mut self, provider: &str, token: AssetPreviewToken, request: &AssetPreviewRequest) -> AssetPreviewReply {
+        self.opened.push((provider.to_owned(), token, request.clone()));
         AssetPreviewReply {
             token,
-            outcome: self
-                .open_outcomes
-                .pop_front()
-                .unwrap_or(AssetPreviewOutcome::Pending),
+            outcome: self.open_outcomes.pop_front().unwrap_or(AssetPreviewOutcome::Pending),
         }
     }
 
@@ -65,12 +55,7 @@ impl AssetPreviewBackend for FakeBackend {
     }
 }
 
-fn provider(
-    id: &str,
-    data_types: &[&str],
-    extensions: &[&str],
-    order: i32,
-) -> AssetPreviewProvider {
+fn provider(id: &str, data_types: &[&str], extensions: &[&str], order: i32) -> AssetPreviewProvider {
     crate::initialize_editor_registry();
     AssetPreviewProvider {
         id: id.to_owned(),
@@ -82,8 +67,7 @@ fn provider(
 }
 
 fn typed_asset(id: &str, data_type: &str) -> AssetEntry {
-    AssetEntry::new(id, id, "acacia.data", format!("assets/{id}.acaciadata"))
-        .with_data_type_name(data_type)
+    AssetEntry::new(id, id, "acacia.data", format!("assets/{id}.acaciadata")).with_data_type_name(data_type)
 }
 
 fn ready(detail: &str) -> AssetPreviewOutcome {
@@ -115,9 +99,8 @@ fn a_typed_asset_selects_its_provider_by_data_type_alone() {
         provider("bank", &[BANK], &[], 1),
         provider("wave", &[WAVE], &[], 2),
     ];
-    let selected = |asset: &AssetEntry| {
-        asset_preview_provider_for(&providers, asset, false).map(|provider| provider.id.clone())
-    };
+    let selected =
+        |asset: &AssetEntry| asset_preview_provider_for(&providers, asset, false).map(|provider| provider.id.clone());
     assert_eq!(selected(&typed_asset("a", WAVE)).as_deref(), Some("wave"));
     assert_eq!(selected(&typed_asset("b", BANK)).as_deref(), Some("bank"));
     assert_eq!(selected(&typed_asset("c", "Acacia.Other")), None);
@@ -150,15 +133,11 @@ fn the_lowest_order_then_the_lowest_id_previews_an_asset() {
         provider("a-tied", &[WAVE], &[], 9),
     ];
     assert_eq!(
-        asset_preview_provider_for(&providers, &asset, false)
-            .unwrap()
-            .id,
+        asset_preview_provider_for(&providers, &asset, false).unwrap().id,
         "z-first"
     );
     assert_eq!(
-        asset_preview_provider_for(&providers[2..], &asset, false)
-            .unwrap()
-            .id,
+        asset_preview_provider_for(&providers[2..], &asset, false).unwrap().id,
         "a-tied"
     );
 }
@@ -308,18 +287,12 @@ fn a_pending_preview_is_polled_until_it_finishes_and_then_left_alone() {
     let mut backend = FakeBackend::default();
     let mut owner = wave_owner(&mut backend);
     owner.sync(&target("/p", Some(&asset)), &mut backend);
-    assert_eq!(
-        owner.status().unwrap().outcome,
-        AssetPreviewOutcome::Pending
-    );
+    assert_eq!(owner.status().unwrap().outcome, AssetPreviewOutcome::Pending);
     assert!(backend.polled.is_empty());
 
     owner.sync(&target("/p", Some(&asset)), &mut backend);
     assert_eq!(backend.polled, vec![backend.token(0)]);
-    assert_eq!(
-        owner.status().unwrap().outcome,
-        AssetPreviewOutcome::Pending
-    );
+    assert_eq!(owner.status().unwrap().outcome, AssetPreviewOutcome::Pending);
 
     backend.poll_replies.push_back(AssetPreviewReply {
         token: backend.token(0),
@@ -351,19 +324,13 @@ fn a_late_completion_cannot_replace_the_current_preview() {
     };
     assert!(!owner.complete("wave", late.clone(), &mut backend));
     assert_eq!(owner.status().unwrap().asset_id, "second");
-    assert_eq!(
-        owner.status().unwrap().outcome,
-        AssetPreviewOutcome::Pending
-    );
+    assert_eq!(owner.status().unwrap().outcome, AssetPreviewOutcome::Pending);
     assert_eq!(backend.released, vec![old, old]);
 
     // Answering a poll of the current preview: refused the same way.
     backend.poll_replies.push_back(late.clone());
     owner.sync(&target("/p", Some(&second)), &mut backend);
-    assert_eq!(
-        owner.status().unwrap().outcome,
-        AssetPreviewOutcome::Pending
-    );
+    assert_eq!(owner.status().unwrap().outcome, AssetPreviewOutcome::Pending);
     assert_eq!(backend.released, vec![old, old, old]);
 
     // The current preview still completes.
@@ -448,10 +415,7 @@ fn a_provider_failure_appears_in_the_panel_and_leaves_the_editor_usable() {
     // Moving on releases it, and the next asset previews as usual.
     owner.sync(&target("/p", Some(&working)), &mut backend);
     assert_eq!(backend.released, vec![backend.token(0)]);
-    assert_eq!(
-        owner.status().unwrap().outcome,
-        AssetPreviewOutcome::Pending
-    );
+    assert_eq!(owner.status().unwrap().outcome, AssetPreviewOutcome::Pending);
 
     // So does a failure while polling.
     backend.poll_replies.push_back(AssetPreviewReply {
@@ -499,27 +463,19 @@ fn the_panel_shows_a_providers_text_only_for_the_asset_it_previews() {
     // the selection, stays out of the panel.
     let (detail, _, _) = panel_text(
         &state,
-        Some(status(
-            "b",
-            AssetPreviewOutcome::Failed("no decoder".to_owned()),
-        )),
+        Some(status("b", AssetPreviewOutcome::Failed("no decoder".to_owned()))),
     );
     assert!(!detail.contains("no decoder"), "{detail}");
 }
 
 #[test]
 fn repeated_open_and_close_returns_every_preview_it_took() {
-    let assets: Vec<_> = (0..4)
-        .map(|index| typed_asset(&format!("a{index}"), WAVE))
-        .collect();
+    let assets: Vec<_> = (0..4).map(|index| typed_asset(&format!("a{index}"), WAVE)).collect();
     let mut backend = FakeBackend::default();
     let mut owner = wave_owner(&mut backend);
 
     for round in 0..50 {
-        owner.sync(
-            &target("/p", Some(&assets[round % assets.len()])),
-            &mut backend,
-        );
+        owner.sync(&target("/p", Some(&assets[round % assets.len()])), &mut backend);
         if round % 7 == 0 {
             owner.sync(&target("", None), &mut backend);
         }

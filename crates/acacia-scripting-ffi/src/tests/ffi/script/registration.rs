@@ -15,9 +15,7 @@ fn register_field_blob_aligns_user_field_size() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
         assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
-        let status = scope.with_mut(|world| {
-            register_field_blob_layout(world, ScriptTypeId::from(TYPE_ID), 1, 16)
-        });
+        let status = scope.with_mut(|world| register_field_blob_layout(world, ScriptTypeId::from(TYPE_ID), 1, 16));
         assert_eq!(status, StatusCode::Ok);
 
         let tid = ScriptTypeId::from(TYPE_ID);
@@ -36,9 +34,7 @@ fn register_field_blob_zero_size_registers_no_storage_layout() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
         assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
-        let status = scope.with_mut(|world| {
-            register_field_blob_layout(world, ScriptTypeId::from(TYPE_ID), 0, 16)
-        });
+        let status = scope.with_mut(|world| register_field_blob_layout(world, ScriptTypeId::from(TYPE_ID), 0, 16));
         assert_eq!(status, StatusCode::Ok);
 
         let tid = ScriptTypeId::from(TYPE_ID);
@@ -71,8 +67,7 @@ fn identical_type_reregistration_reuses_native_storage_metadata() {
                 .expect("managed script entry")
                 .copy_from_slice(&fixed);
         });
-        let schema =
-            scope.with_mut(|world| world.resource::<FieldMapResource>().reference_schema());
+        let schema = scope.with_mut(|world| world.resource::<FieldMapResource>().reference_schema());
         scope.with_mut(ScriptReferenceTable::register);
         scope.with_mut(|world| world.add_component(entity, ScriptReferenceTable::new(schema)));
         let reference_owner = scope.with_mut(|world| {
@@ -211,9 +206,8 @@ fn register_type_null_ptr_returns_invalid_argument() {
         // SAFETY: the `# Safety` contract does not list a null `name_ptr`, but the export's first
         // argument check (`name_ptr.is_null() || name_len <= 0`) returns `InvalidArgument` before
         // the pointer is turned into a slice, so the null pointer and zero length are never read.
-        let status = unsafe {
-            acacia_script_register_type(TYPE_ID, TEST_LAYOUT_FINGERPRINT, std::ptr::null(), 0, 0xFF)
-        };
+        let status =
+            unsafe { acacia_script_register_type(TYPE_ID, TEST_LAYOUT_FINGERPRINT, std::ptr::null(), 0, 0xFF) };
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -227,9 +221,7 @@ fn register_type_negative_len_returns_invalid_argument() {
         // SAFETY: `name` is a live one-byte literal, but the `# Safety` contract requires a
         // non-negative `name_len`; the export's `name_len <= 0` check returns `InvalidArgument`
         // before any read, so the -1 length is never used to build a slice.
-        let status = unsafe {
-            acacia_script_register_type(TYPE_ID, TEST_LAYOUT_FINGERPRINT, name.as_ptr(), -1, 0xFF)
-        };
+        let status = unsafe { acacia_script_register_type(TYPE_ID, TEST_LAYOUT_FINGERPRINT, name.as_ptr(), -1, 0xFF) };
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -240,23 +232,19 @@ fn field_map_load_rejects_nonempty_metadata_before_script_registration() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
         let type_id = field_map_script_type_id();
-        let entry =
-            acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
-                type_id: type_id.0,
-                layout_fingerprint: 0,
-                network_schema_id: 0,
-                blob_size: 12,
-                blob_alignment: 16,
-                fields: Vec::new(),
-                dynamic_fields: Vec::new(),
-                default_blob: vec![0; 12],
-                dynamic_defaults: Vec::new(),
-            })
-            .expect("seal canonical v1 field-map fixture");
-        let path = write_field_map(
-            std::slice::from_ref(&entry),
-            &[(FIELD_MAP_SCRIPT_NAME, type_id.0)],
-        );
+        let entry = acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: type_id.0,
+            layout_fingerprint: 0,
+            network_schema_id: 0,
+            blob_size: 12,
+            blob_alignment: 16,
+            fields: Vec::new(),
+            dynamic_fields: Vec::new(),
+            default_blob: vec![0; 12],
+            dynamic_defaults: Vec::new(),
+        })
+        .expect("seal canonical v1 field-map fixture");
+        let path = write_field_map(std::slice::from_ref(&entry), &[(FIELD_MAP_SCRIPT_NAME, type_id.0)]);
         let status = call_field_map_load(&path);
         remove_field_map_pair(&path);
         assert_eq!(status, StatusCode::InternalError);
@@ -270,31 +258,25 @@ fn field_map_load_after_register_updates_layout() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
         let type_id = field_map_script_type_id();
-        let entry =
-            acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
-                type_id: type_id.0,
-                layout_fingerprint: 0,
-                network_schema_id: 0,
-                blob_size: 32,
-                blob_alignment: 32,
-                fields: Vec::new(),
-                dynamic_fields: Vec::new(),
-                default_blob: vec![0; 32],
-                dynamic_defaults: Vec::new(),
-            })
-            .expect("seal canonical v1 field-map fixture");
+        let entry = acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: type_id.0,
+            layout_fingerprint: 0,
+            network_schema_id: 0,
+            blob_size: 32,
+            blob_alignment: 32,
+            fields: Vec::new(),
+            dynamic_fields: Vec::new(),
+            default_blob: vec![0; 32],
+            dynamic_defaults: Vec::new(),
+        })
+        .expect("seal canonical v1 field-map fixture");
         assert_eq!(
             register_type_with_metadata(type_id, FIELD_MAP_SCRIPT_NAME, entry.layout_fingerprint),
             StatusCode::Ok
         );
         let tid = ScriptTypeId::from(type_id);
-        scope.with_mut(|world| {
-            assert_eq!(world.resource::<ScriptTypeMap>().user_field_size(tid), 0)
-        });
-        let path = write_field_map(
-            std::slice::from_ref(&entry),
-            &[(FIELD_MAP_SCRIPT_NAME, type_id.0)],
-        );
+        scope.with_mut(|world| assert_eq!(world.resource::<ScriptTypeMap>().user_field_size(tid), 0));
+        let path = write_field_map(std::slice::from_ref(&entry), &[(FIELD_MAP_SCRIPT_NAME, type_id.0)]);
         let status = call_field_map_load(&path);
         remove_field_map_pair(&path);
         assert_eq!(
@@ -311,12 +293,7 @@ fn field_map_load_after_register_updates_layout() {
             assert_eq!(map.field_blob_size(tid), expected_total);
         });
         scope.with_mut(|world| {
-            assert!(
-                world
-                    .resource::<FieldMapResource>()
-                    .get_by_name("TestScript")
-                    .is_some()
-            );
+            assert!(world.resource::<FieldMapResource>().get_by_name("TestScript").is_some());
         });
     })
     .expect("no world is bound");

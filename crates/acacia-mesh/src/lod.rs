@@ -55,9 +55,7 @@ pub struct LodGenError {
 
 impl LodGenError {
     fn invalid(reason: impl Into<String>) -> Self {
-        Self {
-            reason: reason.into(),
-        }
+        Self { reason: reason.into() }
     }
 }
 
@@ -129,10 +127,7 @@ pub fn generate_lods(base: &Mesh, cfg: &LodGenConfig) -> Result<LodGroup, LodGen
 
         // Skip levels that are degenerate or not strictly coarser than the
         // previous emitted level (this also drops duplicate results).
-        if simplified.len() < 3
-            || !simplified.len().is_multiple_of(3)
-            || simplified.len() >= prev_index_count
-        {
+        if simplified.len() < 3 || !simplified.len().is_multiple_of(3) || simplified.len() >= prev_index_count {
             continue;
         }
 
@@ -178,9 +173,7 @@ fn validate_lod_config(cfg: &LodGenConfig) -> Result<(), LodGenError> {
     validate_lod_sequence("target ratios", &cfg.target_ratios)?;
     validate_lod_sequence("screen thresholds", &cfg.screen_thresholds)?;
     if !cfg.target_error.is_finite() || cfg.target_error <= 0.0 {
-        return Err(LodGenError::invalid(
-            "LOD target error must be positive and finite",
-        ));
+        return Err(LodGenError::invalid("LOD target error must be positive and finite"));
     }
     Ok(())
 }
@@ -195,9 +188,7 @@ fn validate_lod_sequence(name: &str, values: &[f32]) -> Result<(), LodGenError> 
         )));
     }
     if values.windows(2).any(|pair| pair[0] <= pair[1]) {
-        return Err(LodGenError::invalid(format!(
-            "LOD {name} must be strictly decreasing"
-        )));
+        return Err(LodGenError::invalid(format!("LOD {name} must be strictly decreasing")));
     }
     Ok(())
 }

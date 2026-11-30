@@ -43,15 +43,7 @@ pub(super) fn fixture_folder(step: &CatalogStep) -> Option<&'static str> {
 fn fixture(step: &CatalogStep) -> Option<&'static Fixture> {
     let command = super::body::cargo_words(&step.command);
     match command.as_slice() {
-        [
-            "cargo",
-            "run",
-            "-p",
-            "acacia-dev-fixtures",
-            "--",
-            "fixture",
-            name,
-        ] => Fixture::named(name),
+        ["cargo", "run", "-p", "acacia-dev-fixtures", "--", "fixture", name] => Fixture::named(name),
         _ => None,
     }
 }
@@ -73,9 +65,9 @@ pub(super) fn exclusive_folders<'a>(
     let shared = folders
         .into_iter()
         .filter(|folder| {
-            steps.iter().any(|step| {
-                users.get(step.id.as_str()) != Some(folder) && mentions(root, step, folder)
-            })
+            steps
+                .iter()
+                .any(|step| users.get(step.id.as_str()) != Some(folder) && mentions(root, step, folder))
         })
         .collect::<BTreeSet<_>>();
     users
@@ -90,12 +82,7 @@ pub(super) fn mentions(root: &Path, step: &CatalogStep, folder: &str) -> bool {
         let relative = path.strip_prefix(root).unwrap_or(path);
         relative.starts_with(folder)
     };
-    let words = step
-        .lines
-        .iter()
-        .flatten()
-        .chain(&step.command)
-        .map(String::as_str);
+    let words = step.lines.iter().flatten().chain(&step.command).map(String::as_str);
     let values = step.env.values().map(|value| match value {
         EnvValue::Literal(value) | EnvValue::Workspace(value) => value.as_str(),
     });
@@ -126,39 +113,21 @@ const HIDDEN: &[(&str, &[&str])] = &[
         "target/acacia-dev/managed-contract/tool",
         &["fast.managed-package-contract"],
     ),
-    (
-        "target/acacia-dev/managed-native-ffi",
-        &["fast.managed-native-ffi"],
-    ),
-    (
-        "target/acacia-dev/managed-network-ffi",
-        &["net.managed-native-ffi"],
-    ),
+    ("target/acacia-dev/managed-native-ffi", &["fast.managed-native-ffi"]),
+    ("target/acacia-dev/managed-network-ffi", &["net.managed-native-ffi"]),
     (
         "target/acacia-dev/backend-conformance-cli",
         &["dogfood.backend-conformance", "net.impairment"],
     ),
-    (
-        "target/acacia-video/packed-lifecycle-cli",
-        &["video.packed-lifecycle"],
-    ),
-    (
-        "target/acacia-dev/audio-web-input-check",
-        &["web.audio-input-state"],
-    ),
-    (
-        "target/acacia-dev/audio-web-output-check",
-        &["web.audio-output-state"],
-    ),
+    ("target/acacia-video/packed-lifecycle-cli", &["video.packed-lifecycle"]),
+    ("target/acacia-dev/audio-web-input-check", &["web.audio-input-state"]),
+    ("target/acacia-dev/audio-web-output-check", &["web.audio-output-state"]),
 ];
 
 /// Every producer and consumer of an explicitly owned tree, across all tiers.
 /// Published fixture paths are derived from the fixture definitions, so a
 /// renamed output cannot leave its consumers in the old folder group.
-pub(super) fn consumed_folders<'a>(
-    root: &Path,
-    steps: &'a [CatalogStep],
-) -> BTreeMap<&'a str, BTreeSet<String>> {
+pub(super) fn consumed_folders<'a>(root: &Path, steps: &'a [CatalogStep]) -> BTreeMap<&'a str, BTreeSet<String>> {
     let publications = FIXTURES.map(|fixture| {
         let folder = Path::new(fixture.published)
             .components()
@@ -197,10 +166,7 @@ pub(super) fn consumed_folders<'a>(
                     .iter()
                     .any(|(path, ids)| *path == folder && ids.contains(&step.id.as_str()))
                 || producers.contains(step.id.as_str())
-                || step
-                    .dependencies
-                    .iter()
-                    .any(|id| producers.contains(id.as_str()))
+                || step.dependencies.iter().any(|id| producers.contains(id.as_str()))
                 || mentions(root, step, folder)
             {
                 users.entry(&step.id).or_default().insert(folder.to_owned());

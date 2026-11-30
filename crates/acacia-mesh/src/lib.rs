@@ -15,8 +15,7 @@ pub use loader::MeshLoader;
 pub use lod::{LodGenConfig, LodGenError, LodGroup, LodLevel, generate_lods};
 pub use primitives::{capsule_mesh, cube_mesh, plane_mesh, sphere_mesh};
 pub use vertex::{
-    SURFACE_VERTEX_STRIDE, SurfaceVertex, VertexFormat, generate_normals, generate_tangents,
-    orthonormalize_tangent,
+    SURFACE_VERTEX_STRIDE, SurfaceVertex, VertexFormat, generate_normals, generate_tangents, orthonormalize_tangent,
 };
 
 // ---------------------------------------------------------------------------
@@ -109,13 +108,8 @@ struct MeshBodyPayload {
 #[derive(Serialize, Deserialize)]
 enum MeshVertexAttributes {
     Position,
-    PositionNormal {
-        normals: Vec<[f32; 3]>,
-    },
-    PositionNormalUv {
-        normals: Vec<[f32; 3]>,
-        uvs: Vec<[f32; 2]>,
-    },
+    PositionNormal { normals: Vec<[f32; 3]> },
+    PositionNormalUv { normals: Vec<[f32; 3]>, uvs: Vec<[f32; 2]> },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -151,9 +145,7 @@ impl From<MeshPayload> for Mesh {
         mesh.lods = match payload.lods {
             MeshLodPayload::None => Vec::new(),
             MeshLodPayload::Embedded(levels) => levels.into_iter().map(Into::into).collect(),
-            MeshLodPayload::Reference(thresholds) => {
-                thresholds.into_iter().map(reference_lod).collect()
-            }
+            MeshLodPayload::Reference(thresholds) => thresholds.into_iter().map(reference_lod).collect(),
         };
         mesh
     }
@@ -187,12 +179,8 @@ impl From<MeshBodyPayload> for Mesh {
     fn from(payload: MeshBodyPayload) -> Self {
         let (vertex_format, normals, uvs) = match payload.attributes {
             MeshVertexAttributes::Position => (VertexFormat::Position, Vec::new(), Vec::new()),
-            MeshVertexAttributes::PositionNormal { normals } => {
-                (VertexFormat::PositionNormal, normals, Vec::new())
-            }
-            MeshVertexAttributes::PositionNormalUv { normals, uvs } => {
-                (VertexFormat::PositionNormalUv, normals, uvs)
-            }
+            MeshVertexAttributes::PositionNormal { normals } => (VertexFormat::PositionNormal, normals, Vec::new()),
+            MeshVertexAttributes::PositionNormalUv { normals, uvs } => (VertexFormat::PositionNormalUv, normals, uvs),
         };
         Self {
             positions: payload.positions,
@@ -257,10 +245,7 @@ pub fn encode_mesh(mesh: &Mesh) -> Result<Vec<u8>, acacia_binary::BinaryError> {
 ///
 /// The base mesh's own geometry is written, but its `lods` field is ignored.
 /// Each threshold represents geometry stored in a separate subasset.
-pub fn encode_mesh_with_lod_refs(
-    base: &Mesh,
-    thresholds: &[f32],
-) -> Result<Vec<u8>, acacia_binary::BinaryError> {
+pub fn encode_mesh_with_lod_refs(base: &Mesh, thresholds: &[f32]) -> Result<Vec<u8>, acacia_binary::BinaryError> {
     let payload = MeshPayload {
         base: base.into(),
         lods: MeshLodPayload::Reference(thresholds.to_vec()),

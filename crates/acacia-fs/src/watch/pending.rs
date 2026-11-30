@@ -61,10 +61,7 @@ impl PendingEvents {
                 }
                 Message::Batch(Ok(events)) => {
                     for event in &events {
-                        if matches!(
-                            event.kind,
-                            EventKind::Modify(ModifyKind::Name(RenameMode::Both))
-                        ) {
+                        if matches!(event.kind, EventKind::Modify(ModifyKind::Name(RenameMode::Both))) {
                             add_link(&mut self.links, event.paths.clone());
                         }
                     }
@@ -90,18 +87,15 @@ impl PendingEvents {
                 .iter()
                 .filter(|(path, _)| paths.iter().any(|root| path.starts_with(root)))
                 .map(|(_, at)| *at)
-                .chain(self.structural.iter().filter_map(|(root, at)| {
-                    paths
+                .chain(
+                    self.structural
                         .iter()
-                        .any(|path| path.starts_with(root))
-                        .then_some(*at)
-                }))
+                        .filter_map(|(root, at)| paths.iter().any(|path| path.starts_with(root)).then_some(*at)),
+                )
                 .fold(event.time, Instant::max);
-            let overtakes = paths.iter().any(|path| {
-                blocked
-                    .iter()
-                    .any(|earlier: &PathBuf| overlaps(path, earlier))
-            });
+            let overtakes = paths
+                .iter()
+                .any(|path| blocked.iter().any(|earlier: &PathBuf| overlaps(path, earlier)));
             if !overtakes && now.saturating_duration_since(seen) >= self.quiet {
                 ready.push(event.clone());
                 false
@@ -121,11 +115,7 @@ impl PendingEvents {
                 .keys()
                 .chain(self.structural.keys())
                 .cloned()
-                .chain(
-                    self.events
-                        .iter()
-                        .flat_map(|event| event.paths.iter().cloned()),
-                ),
+                .chain(self.events.iter().flat_map(|event| event.paths.iter().cloned())),
             &self.links,
         );
         self.links
@@ -146,10 +136,7 @@ fn add_link(links: &mut Vec<Vec<PathBuf>>, mut paths: Vec<PathBuf>) {
     }
 }
 
-fn related_paths(
-    paths: impl IntoIterator<Item = PathBuf>,
-    links: &[Vec<PathBuf>],
-) -> HashSet<PathBuf> {
+fn related_paths(paths: impl IntoIterator<Item = PathBuf>, links: &[Vec<PathBuf>]) -> HashSet<PathBuf> {
     let mut paths: HashSet<_> = paths.into_iter().collect();
     loop {
         let previous = paths.len();

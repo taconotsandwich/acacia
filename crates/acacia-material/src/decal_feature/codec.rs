@@ -31,44 +31,35 @@ pub(super) fn build(graph: &mut RenderGraph, world: &World, decode: bool) {
     }
     let package = world
         .get_resource::<acacia_shader::ShaderVariantCache>()
-        .and_then(|cache| {
-            crate::shader_package::variant(cache.library(), "decal_codec", defines).ok()
-        });
-    graph.add_pass(
-        if decode {
-            "decal_decode"
-        } else {
-            "decal_encode"
-        },
-        |b| {
-            let inputs = if decode { &PACKED[..] } else { &SCRATCH[..] };
-            for &(name, _) in inputs {
-                if multisampled {
-                    b.read_multisampled(name);
-                } else {
-                    b.read(name);
-                }
-            }
-            let outputs = if decode { &SCRATCH[..] } else { &PACKED[..] };
-            for &(name, format) in outputs {
-                b.write_color(name, format);
-            }
-            if decode {
-                b.read_depth("depth");
+        .and_then(|cache| crate::shader_package::variant(cache.library(), "decal_codec", defines).ok());
+    graph.add_pass(if decode { "decal_decode" } else { "decal_encode" }, |b| {
+        let inputs = if decode { &PACKED[..] } else { &SCRATCH[..] };
+        for &(name, _) in inputs {
+            if multisampled {
+                b.read_multisampled(name);
             } else {
-                b.set_packed_normal_source("normal", "decal_normal");
+                b.read(name);
             }
-            b.set_execute_with_world(move |ctx, _, resources| {
-                let Some(package) = package.as_ref() else {
-                    tracing::warn!("decal codec package missing");
-                    return;
-                };
-                if let Err(error) = draw(ctx, resources, package, settings, decode) {
-                    tracing::warn!("decal codec failed: {error}");
-                }
-            });
-        },
-    );
+        }
+        let outputs = if decode { &SCRATCH[..] } else { &PACKED[..] };
+        for &(name, format) in outputs {
+            b.write_color(name, format);
+        }
+        if decode {
+            b.read_depth("depth");
+        } else {
+            b.set_packed_normal_source("normal", "decal_normal");
+        }
+        b.set_execute_with_world(move |ctx, _, resources| {
+            let Some(package) = package.as_ref() else {
+                tracing::warn!("decal codec package missing");
+                return;
+            };
+            if let Err(error) = draw(ctx, resources, package, settings, decode) {
+                tracing::warn!("decal codec failed: {error}");
+            }
+        });
+    });
 }
 
 fn draw(

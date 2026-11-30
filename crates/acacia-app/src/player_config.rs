@@ -14,8 +14,7 @@ use acacia_ecs::Resource;
 use crate::FrameDemand;
 #[cfg(any(feature = "authoring", test))]
 use crate::settings::{
-    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema,
-    SettingsSection,
+    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema, SettingsSection,
 };
 use crate::settings::{PreparedSettingsApply, SettingsError, SettingsProvider};
 
@@ -169,13 +168,8 @@ impl SettingsProvider for PlayerConfig {
         config.validate_web_scaling()
     }
 
-    fn prepare_apply(
-        self,
-        world: &acacia_ecs::World,
-    ) -> Result<PreparedSettingsApply, SettingsError> {
-        let demand = world
-            .get_resource::<FrameDemand>()
-            .map(|demand| demand.clone());
+    fn prepare_apply(self, world: &acacia_ecs::World) -> Result<PreparedSettingsApply, SettingsError> {
+        let demand = world.get_resource::<FrameDemand>().map(|demand| demand.clone());
         let update_mode = self.frame_update_mode;
         let render_mode = self.frame_render_mode;
         Ok(alloc::boxed::Box::new(move |world| {

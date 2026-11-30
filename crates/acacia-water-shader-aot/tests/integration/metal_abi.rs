@@ -4,9 +4,7 @@ use acacia_water_shader_aot::VARIANT_SETS;
 
 #[test]
 fn water_fft_abi_allocates_every_threadgroup_argument() {
-    let variant = acacia_shader::validate_variant_set(&VARIANT_SETS[0])
-        .unwrap()
-        .remove(0);
+    let variant = acacia_shader::validate_variant_set(&VARIANT_SETS[0]).unwrap().remove(0);
     let variant = prepare_variant(variant).unwrap();
     let (source, abi) = emit_variant(&variant).unwrap();
     let source = String::from_utf8(source).unwrap();
@@ -21,9 +19,6 @@ fn water_fft_abi_allocates_every_threadgroup_argument() {
             expected.len()
         );
         assert_eq!(entry.extension.threadgroup_memory_lengths, expected);
-        assert_eq!(
-            entry.extension.workgroup_memory_size,
-            expected.iter().sum::<u32>()
-        );
+        assert_eq!(entry.extension.workgroup_memory_size, expected.iter().sum::<u32>());
     }
 }

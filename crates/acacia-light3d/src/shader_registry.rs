@@ -22,8 +22,7 @@ use acacia_shader::ShaderVariantSet;
 const CUBE_FACE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/cube_face.wgsl"));
 
 const IBL_BRDF_LUT: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ibl/brdf_lut.wgsl"));
-const IBL_PREFILTER_ENV: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/ibl/prefilter_env.wgsl"));
+const IBL_PREFILTER_ENV: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ibl/prefilter_env.wgsl"));
 
 pub const IBL_BRDF_LUT_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ibl_brdf_lut",

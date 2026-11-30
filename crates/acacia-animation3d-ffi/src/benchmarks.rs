@@ -33,10 +33,7 @@ pub(crate) fn scene() -> Scene {
     crate::register();
     let mut world = Box::new(World::new());
     let entity = world.spawn();
-    world.insert(
-        entity,
-        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
-    );
+    world.insert(entity, Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()));
     let Ok(world) = InstalledWorld::install(world, |world| world) else {
         panic!("a world is already bound on this thread");
     };
@@ -63,9 +60,7 @@ impl Scene {
         out: *mut FfiPlaybackHandle,
     ) -> StatusCode {
         // SAFETY: every caller passes a writable handle or a null it expects refused.
-        unsafe {
-            acacia_animator3d_play_state(self.ffi(), CHANNEL, 1, fade, curve, restart, sync, 0, out)
-        }
+        unsafe { acacia_animator3d_play_state(self.ffi(), CHANNEL, 1, fade, curve, restart, sync, 0, out) }
     }
 
     #[cfg(test)]
@@ -87,28 +82,13 @@ impl Scene {
         out: *mut FfiPlaybackHandle,
     ) -> StatusCode {
         // SAFETY: every caller passes a writable handle or a null it expects refused.
-        unsafe {
-            acacia_animator3d_then_state(
-                self.ffi(),
-                predecessor,
-                CHANNEL,
-                2,
-                fade,
-                curve,
-                early_fade,
-                sync,
-                out,
-            )
-        }
+        unsafe { acacia_animator3d_then_state(self.ffi(), predecessor, CHANNEL, 2, fade, curve, early_fade, sync, out) }
     }
 
     #[cfg(test)]
     pub(crate) fn then(&self, predecessor: FfiPlaybackHandle) -> FfiPlaybackHandle {
         let mut out = FfiPlaybackHandle { id: 0 };
-        assert_eq!(
-            self.then_raw(predecessor, 0.1, 0, 0.0, 0, &mut out),
-            StatusCode::Ok
-        );
+        assert_eq!(self.then_raw(predecessor, 0.1, 0, 0.0, 0, &mut out), StatusCode::Ok);
         assert_ne!(out.id, 0);
         out
     }
@@ -126,9 +106,7 @@ impl Scene {
 
     /// Lend the world to host code, as the engine does between script calls.
     pub(crate) fn host<R>(&mut self, f: impl FnOnce(&mut World) -> R) -> R {
-        self.world
-            .with_owner(f)
-            .expect("the scene's world is installed")
+        self.world.with_owner(f).expect("the scene's world is installed")
     }
 
     pub(crate) fn flush(&mut self) {
@@ -150,19 +128,12 @@ impl AnimationDispatchWorkload {
             .map(|_| {
                 scene.host(|world| {
                     let entity = world.spawn();
-                    world.insert(
-                        entity,
-                        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
-                    );
+                    world.insert(entity, Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()));
                     entity.into()
                 })
             })
             .collect();
-        let mut workload = Self {
-            scene,
-            crowd,
-            deferred,
-        };
+        let mut workload = Self { scene, crowd, deferred };
         if deferred {
             enter_deferred();
         }

@@ -18,8 +18,8 @@
 use std::path::{Path, PathBuf};
 
 use syn::{
-    BinOp, Block, ExprBinary, ExprForLoop, ExprIf, ExprLoop, ExprMatch, ExprTry, ExprWhile,
-    ImplItemFn, ItemFn, ItemImpl, ItemTrait, Local, Macro, TraitItemFn, Type,
+    BinOp, Block, ExprBinary, ExprForLoop, ExprIf, ExprLoop, ExprMatch, ExprTry, ExprWhile, ImplItemFn, ItemFn,
+    ItemImpl, ItemTrait, Local, Macro, TraitItemFn, Type,
     visit::{self, Visit},
 };
 
@@ -30,10 +30,7 @@ const COMPLEXITY_CEILING: usize = 86;
 
 // These trees are written by acacia-bindgen and verified by
 // `just check bindgen`; legitimate regeneration must never trip this ratchet.
-const GENERATED_ROOTS: [&str; 2] = [
-    "bindings/output",
-    "crates/acacia-scripting-core/src/generated",
-];
+const GENERATED_ROOTS: [&str; 2] = ["bindings/output", "crates/acacia-scripting-core/src/generated"];
 
 // Functions that predate the complexity gate and still exceed its ceiling.
 // Each entry freezes the function at its exact current complexity: growth and
@@ -92,10 +89,8 @@ fn workspace_measurements(root: &Path) -> Result<Vec<FunctionMeasurement>, Strin
     let mut measurements = Vec::new();
     for relative in source_files(root)? {
         let path = root.join(&relative);
-        let source = std::fs::read_to_string(&path)
-            .map_err(|error| format!("read {}: {error}", path.display()))?;
-        let syntax = syn::parse_file(&source)
-            .map_err(|error| format!("parse {}: {error}", relative.display()))?;
+        let source = std::fs::read_to_string(&path).map_err(|error| format!("read {}: {error}", path.display()))?;
+        let syntax = syn::parse_file(&source).map_err(|error| format!("parse {}: {error}", relative.display()))?;
         measurements.extend(measure_file(&relative, &source, &syntax));
     }
     Ok(measurements)
@@ -125,9 +120,7 @@ fn violations(measurements: &[FunctionMeasurement]) -> Vec<String> {
         if let Some(index) = index {
             seen[index] = true;
         }
-        if let Some(message) =
-            verdict_message(measurement, verdict_for(index, measurement.complexity))
-        {
+        if let Some(message) = verdict_message(measurement, verdict_for(index, measurement.complexity)) {
             violations.push(message);
         }
     }
@@ -191,9 +184,7 @@ fn stale_entries(seen: &[bool]) -> Vec<(&'static str, &'static str)> {
 fn legacy_index(path: &Path, name: &str) -> Option<usize> {
     LEGACY_OVER_CEILING
         .iter()
-        .position(|(entry_path, entry_name, _)| {
-            path == Path::new(entry_path) && name == *entry_name
-        })
+        .position(|(entry_path, entry_name, _)| path == Path::new(entry_path) && name == *entry_name)
 }
 
 fn source_files(root: &Path) -> Result<Vec<PathBuf>, String> {
@@ -206,9 +197,7 @@ fn source_files(root: &Path) -> Result<Vec<PathBuf>, String> {
         |relative| {
             let relative = PathBuf::from(relative);
             (root.join(&relative).is_file()
-                && relative
-                    .extension()
-                    .is_some_and(|extension| extension == "rs")
+                && relative.extension().is_some_and(|extension| extension == "rs")
                 && !is_exempt(&relative))
             .then_some(relative)
         },
@@ -397,9 +386,7 @@ fn declaration_lines(source: &str) -> Vec<(String, usize)> {
             let after = &remainder[position + 3..];
             let name = after
                 .chars()
-                .take_while(|character| {
-                    *character == '#' || *character == '_' || character.is_alphanumeric()
-                })
+                .take_while(|character| *character == '#' || *character == '_' || character.is_alphanumeric())
                 .collect::<String>();
             if !follows_identifier && !name.is_empty() {
                 declarations.push((name, index + 1));

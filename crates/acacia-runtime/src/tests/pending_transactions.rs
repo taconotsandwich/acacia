@@ -83,21 +83,20 @@ fn registered_script_scope_poison_rejects_the_next_callback_before_invocation() 
     let fatal_scope = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         crate::managed_scripts::run_registered_script_dispatch_scope(&mut world, |_| {
             fatal_callback_count += 1;
-            acacia_scripting_core::script_fatal::report(
-                acacia_scripting_core::script_fatal::EngineAccessFatal {
-                    violation:
-                        acacia_scripting_core::script_fatal::EngineAccessViolation::NoActiveWorld,
-                    entity_bits: 0x1_0000_0007,
-                    script_type_id: 0xA11C_E001,
-                    message: "registered scope reported a fatal".to_owned(),
-                },
-            );
+            acacia_scripting_core::script_fatal::report(acacia_scripting_core::script_fatal::EngineAccessFatal {
+                violation: acacia_scripting_core::script_fatal::EngineAccessViolation::NoActiveWorld,
+                entity_bits: 0x1_0000_0007,
+                script_type_id: 0xA11C_E001,
+                message: "registered scope reported a fatal".to_owned(),
+            });
         })
     }));
 
     assert!(fatal_scope.is_err());
     assert_eq!(fatal_callback_count, 1);
-    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&world));
+    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(
+        &world
+    ));
     assert!(!acacia_scripting_core::script_fatal::is_pending());
 
     let mut rejected_callback_count = 0usize;
@@ -109,11 +108,15 @@ fn registered_script_scope_poison_rejects_the_next_callback_before_invocation() 
 
     assert!(rejected_scope.is_err());
     assert_eq!(rejected_callback_count, 0);
-    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&world));
+    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(
+        &world
+    ));
     assert!(!acacia_scripting_core::script_fatal::is_pending());
 
     acacia_scripting_core::managed_dispatch::reset_managed_dispatch_after_play_exit(&mut world);
-    assert!(!acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&world));
+    assert!(!acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(
+        &world
+    ));
 }
 
 #[test]
@@ -170,10 +173,7 @@ fn attach_pending_managed_scripts_poison_on_malformed_managed_response() {
     let entity = world.spawn();
     world.register_component::<acacia_script_fields::PendingScriptFields>("PendingScriptFields");
     let mut pending = acacia_script_fields::PendingScriptFields::default();
-    pending.insert_authored_fields(
-        "Game.Scripts.Malformed".to_owned(),
-        empty_test_authored_fields(),
-    );
+    pending.insert_authored_fields("Game.Scripts.Malformed".to_owned(), empty_test_authored_fields());
     world.add_component(entity, pending);
 
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -182,7 +182,9 @@ fn attach_pending_managed_scripts_poison_on_malformed_managed_response() {
 
     assert!(result.is_err());
     assert_eq!(FREE_CALLS.load(Ordering::SeqCst), 1);
-    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&world));
+    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(
+        &world
+    ));
     assert!(
         world
             .get_component::<acacia_script_fields::PendingScriptFields>(entity)
@@ -251,10 +253,7 @@ fn attach_pending_managed_scripts_poison_on_zero_managed_handle() {
     let entity = world.spawn();
     world.register_component::<acacia_script_fields::PendingScriptFields>("PendingScriptFields");
     let mut pending = acacia_script_fields::PendingScriptFields::default();
-    pending.insert_authored_fields(
-        "Game.Scripts.ZeroHandle".to_owned(),
-        empty_test_authored_fields(),
-    );
+    pending.insert_authored_fields("Game.Scripts.ZeroHandle".to_owned(), empty_test_authored_fields());
     world.add_component(entity, pending);
 
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -263,7 +262,9 @@ fn attach_pending_managed_scripts_poison_on_zero_managed_handle() {
 
     assert!(result.is_err());
     assert_eq!(FREE_CALLS.load(Ordering::SeqCst), 1);
-    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&world));
+    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(
+        &world
+    ));
     assert!(
         world
             .get_component::<acacia_script_fields::PendingScriptFields>(entity)

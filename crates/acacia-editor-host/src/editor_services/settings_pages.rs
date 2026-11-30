@@ -96,9 +96,9 @@ impl EditorServices {
         };
         match read {
             Ok(live) => self.settings_pages.borrow_mut().live = live,
-            Err(error) => self.report_settings_page_error(format!(
-                "The shown settings page could not be read: {error}"
-            )),
+            Err(error) => {
+                self.report_settings_page_error(format!("The shown settings page could not be read: {error}"))
+            }
         }
     }
 

@@ -4,8 +4,8 @@ use acacia_gpu::{TextureHandle, TexturePool};
 use acacia_render::debug::{compiled_pass_names, compiled_to_dot};
 use acacia_render::feature::PipelineSlot;
 use acacia_render::{
-    CameraSourceKind, CompiledGraph, CurrentRenderView, CurrentViewHistory, FrameTargetKind,
-    RenderPipeline, RenderViewSpace, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
+    CameraSourceKind, CompiledGraph, CurrentRenderView, CurrentViewHistory, FrameTargetKind, RenderPipeline,
+    RenderViewSpace, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
 };
 use encase::ShaderSize;
 use glam::Quat;
@@ -126,10 +126,7 @@ fn ssr_appears_in_compiled_graph() {
     assert!(names.contains(&"ssr_hiz"));
     assert!(names.contains(&"ssr"));
 
-    let dl_pos = names
-        .iter()
-        .position(|&n| n == "deferred_lighting")
-        .unwrap();
+    let dl_pos = names.iter().position(|&n| n == "deferred_lighting").unwrap();
     let dc_pos = names.iter().position(|&n| n == "depth_copy").unwrap();
     let hiz_pos = names.iter().position(|&n| n == "ssr_hiz").unwrap();
     let ssr_pos = names.iter().position(|&n| n == "ssr").unwrap();
@@ -190,13 +187,7 @@ fn diffused_frame_pipeline() -> RenderPipeline {
 }
 
 /// Whether `reader` takes `resource` from `writer` in the compiled graph.
-fn feeds(
-    graph: &RenderGraph,
-    compiled: &CompiledGraph,
-    writer: &str,
-    resource: &str,
-    reader: &str,
-) -> bool {
+fn feeds(graph: &RenderGraph, compiled: &CompiledGraph, writer: &str, resource: &str, reader: &str) -> bool {
     let id = |name: &str| {
         compiled
             .pass_order
@@ -206,9 +197,7 @@ fn feeds(
             .index()
     };
     let edge = format!("p{} -> p{} [label=\"{resource}\"];", id(writer), id(reader));
-    compiled_to_dot(graph, compiled)
-        .lines()
-        .any(|line| line.trim() == edge)
+    compiled_to_dot(graph, compiled).lines().any(|line| line.trim() == edge)
 }
 
 /// SSR has no same-frame path to the scene colour: it traces the snapshot of
@@ -264,31 +253,15 @@ fn reflections_trace_the_scene_colour_published_after_diffusion() {
     );
     assert_eq!(graph.scene_color(), "sss_hdr");
     assert!(feeds(&graph, &compiled, "ssr", "ssr_result", "lighting"));
-    assert!(feeds(
-        &graph,
-        &compiled,
-        "diffusion",
-        "sss_hdr",
-        "ssr_scene_history"
-    ));
-    assert!(!feeds(
-        &graph,
-        &compiled,
-        "lighting",
-        "hdr",
-        "ssr_scene_history"
-    ));
+    assert!(feeds(&graph, &compiled, "diffusion", "sss_hdr", "ssr_scene_history"));
+    assert!(!feeds(&graph, &compiled, "lighting", "hdr", "ssr_scene_history"));
     assert_eq!(graph.imported_texture("ssr_source_previous"), None);
 
     // What the frame's passes record once they have encoded on the GPU. The
     // rendered regressions cover that recording; the sentinel stands for the
     // texture the graph kept.
     let attempt = SsrTemporalState::attempt(&world, &graph).unwrap();
-    for producer in [
-        SsrProducer::DepthCopy,
-        SsrProducer::GBuffer,
-        SsrProducer::Subsurface,
-    ] {
+    for producer in [SsrProducer::DepthCopy, SsrProducer::GBuffer, SsrProducer::Subsurface] {
         SsrTemporalState::producer_attempt(&world, &graph, producer)
             .unwrap()
             .producer_encoded(producer);
@@ -302,11 +275,7 @@ fn reflections_trace_the_scene_colour_published_after_diffusion() {
         .get::<SsrTemporalState>()
         .unwrap()
         .record_source(&attempt, kept, SIZE.0, SIZE.1);
-    store.keep(
-        view,
-        vec![("ssr_scene_color".into(), kept)],
-        &mut TexturePool::new(),
-    );
+    store.keep(view, vec![("ssr_scene_color".into(), kept)], &mut TexturePool::new());
     store.end_frame(&mut TexturePool::new());
 
     let (_, graph) = frame(&mut store);

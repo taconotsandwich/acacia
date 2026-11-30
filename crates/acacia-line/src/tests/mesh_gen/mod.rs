@@ -75,9 +75,7 @@ fn vertex_count_correctness() {
 
 #[test]
 fn uv_stretch_monotonic_and_bounds() {
-    let points: Vec<Vec3> = (0..10)
-        .map(|i| Vec3::new(i as f32, (i as f32).sin(), 0.0))
-        .collect();
+    let points: Vec<Vec3> = (0..10).map(|i| Vec3::new(i as f32, (i as f32).sin(), 0.0)).collect();
     let widths = vec![1.0; 10];
     let colors = vec![[1.0; 4]; 10];
     let camera = Vec3::new(0.0, 0.0, 10.0);
@@ -98,16 +96,10 @@ fn uv_stretch_monotonic_and_bounds() {
     // Should start at 0.0
     assert!((uvs[0] - 0.0).abs() < 1e-6, "first UV.x should be 0.0");
     // Should end at 1.0
-    assert!(
-        (uvs[uvs.len() - 1] - 1.0).abs() < 1e-6,
-        "last UV.x should be 1.0"
-    );
+    assert!((uvs[uvs.len() - 1] - 1.0).abs() < 1e-6, "last UV.x should be 1.0");
     // Should be monotonically non-decreasing
     for i in 1..uvs.len() {
-        assert!(
-            uvs[i] >= uvs[i - 1] - 1e-6,
-            "UV.x should be monotonic at i={i}"
-        );
+        assert!(uvs[i] >= uvs[i - 1] - 1e-6, "UV.x should be monotonic at i={i}");
     }
 }
 
@@ -171,20 +163,13 @@ fn billboard_faces_camera() {
         let face_normal = (v1 - v0).cross(v2 - v0).normalize_or_zero();
 
         let dot = face_normal.dot(view_dir).abs();
-        assert!(
-            dot > 0.9,
-            "face normal should roughly face camera, got dot={dot}"
-        );
+        assert!(dot > 0.9, "face normal should roughly face camera, got dot={dot}");
     }
 }
 
 #[test]
 fn width_interpolation() {
-    let points = vec![
-        Vec3::ZERO,
-        Vec3::new(1.0, 0.0, 0.0),
-        Vec3::new(2.0, 0.0, 0.0),
-    ];
+    let points = vec![Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0), Vec3::new(2.0, 0.0, 0.0)];
     let widths = interpolate_widths(&points, 2.0, 0.0);
     assert_eq!(widths.len(), 3);
     assert!((widths[0] - 2.0).abs() < 1e-6);
@@ -362,10 +347,7 @@ fn rounded_caps_add_fans_beyond_line_endpoints() {
 
     assert_eq!(vertices.len(), 14);
     assert_eq!(indices.len(), 24);
-    let positions: Vec<Vec3> = vertices
-        .iter()
-        .map(|vertex| Vec3::from(vertex.position))
-        .collect();
+    let positions: Vec<Vec3> = vertices.iter().map(|vertex| Vec3::from(vertex.position)).collect();
     assert!(positions.iter().any(|position| position.x < -0.42));
     assert!(positions.iter().any(|position| position.x > 1.42));
 }

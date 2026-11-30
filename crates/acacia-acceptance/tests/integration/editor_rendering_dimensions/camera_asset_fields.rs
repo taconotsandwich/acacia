@@ -41,11 +41,7 @@ impl PlayModeBackend for RecordingBackend {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        world: &NodeFile,
-        _project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
         self.active = true;
         self.world = Some(world.clone());
         Ok(PlayStepResult {
@@ -104,10 +100,7 @@ fn target_row(session: &EditorSession) -> InspectorRow {
 #[test]
 fn camera_target_textures_use_the_asset_picker_and_undoable_asset_writes() {
     crate::initialize_editor_registry();
-    for (camera, dimension) in [
-        ("Camera2D", NodeDimension::D2),
-        ("Camera3D", NodeDimension::D3),
-    ] {
+    for (camera, dimension) in [("Camera2D", NodeDimension::D2), ("Camera3D", NodeDimension::D3)] {
         let mut state = EditorState::default();
         let project = tempfile::tempdir().unwrap();
         state.set_project("Camera", project.path().to_str().unwrap(), "Loaded");
@@ -179,17 +172,11 @@ fn camera_target_textures_use_the_asset_picker_and_undoable_asset_writes() {
         );
         assert_eq!(
             *edits.lock().unwrap(),
-            [(
-                "Camera".into(),
-                LiveNodeEdit::ComponentFields(camera.into())
-            )]
+            [("Camera".into(), LiveNodeEdit::ComponentFields(camera.into()))]
         );
         let sent = received.lock().unwrap();
         let sent = sent.last().unwrap();
-        assert_eq!(
-            sent.components[camera]["TargetTexture"].as_str(),
-            Some(id.as_str())
-        );
+        assert_eq!(sent.components[camera]["TargetTexture"].as_str(), Some(id.as_str()));
         session.exit_play_mode().unwrap();
     }
 }
@@ -203,9 +190,7 @@ fn every_builtin_asset_field_displays_nil_as_none_with_asset_metadata() {
         let assets = descriptor
             .fields
             .iter()
-            .filter(|field| {
-                field.visibility.editor_visible && matches!(field.ty, FieldType::AssetRef { .. })
-            })
+            .filter(|field| field.visibility.editor_visible && matches!(field.ty, FieldType::AssetRef { .. }))
             .collect::<Vec<_>>();
         if assets.is_empty() {
             continue;
@@ -218,38 +203,27 @@ fn every_builtin_asset_field_displays_nil_as_none_with_asset_metadata() {
         let mut node = Node::new_with_dimension("node", "Node", dimension);
         node.components.insert(
             descriptor.name.clone(),
-            acacia_binary::Value::Table(acacia_binary::Table::from_iter(assets.iter().map(
-                |field| {
-                    (
-                        field.name.clone(),
-                        acacia_binary::Value::String(acacia_core::AssetId::NIL.to_string()),
-                    )
-                },
-            ))),
+            acacia_binary::Value::Table(acacia_binary::Table::from_iter(assets.iter().map(|field| {
+                (
+                    field.name.clone(),
+                    acacia_binary::Value::String(acacia_core::AssetId::NIL.to_string()),
+                )
+            }))),
         );
         let mut state = EditorState::default();
         state.set_component_manifest(manifest.clone());
         state.set_nodes(vec![node]);
         state.select_node("node");
         let snapshot = state.snapshot();
-        let panel = InspectorPanel::from_snapshot(
-            &snapshot,
-            &AssetStructurePanel::from_snapshot(&snapshot),
-        );
+        let panel = InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
         for field in assets {
             let row = panel
                 .rows
                 .iter()
                 .find(|row| row.component == descriptor.name && row.field_key == field.name)
                 .unwrap();
-            assert_eq!(
-                row.editor_kind, "asset",
-                "{}.{}",
-                descriptor.name, field.name
-            );
-            if field.name != "Renderer"
-                || !matches!(descriptor.name.as_str(), "Camera2D" | "Camera3D")
-            {
+            assert_eq!(row.editor_kind, "asset", "{}.{}", descriptor.name, field.name);
+            if field.name != "Renderer" || !matches!(descriptor.name.as_str(), "Camera2D" | "Camera3D") {
                 assert_eq!(row.value, "None", "{}.{}", descriptor.name, field.name);
             }
             assert!(row.raw_value.is_empty());

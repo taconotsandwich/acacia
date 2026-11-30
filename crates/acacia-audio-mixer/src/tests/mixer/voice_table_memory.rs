@@ -16,9 +16,7 @@ fn voice_tables_refuse_before_allocating_and_retain_their_original_budget_owner(
         ));
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let active = VoiceTable::new(9, &memory).unwrap();
     let scheduled = ScheduledTable::new(9, &memory).unwrap();
     let expected = 9 * (size_of::<Option<ActiveVoice>>() + size_of::<Option<ScheduledVoice>>());
@@ -51,10 +49,7 @@ fn table_checkpoint_overlap_is_reserved_before_allocating_and_released_after_rep
     memory.set_limit(None, retained).unwrap();
     let original = active.slots.as_ptr();
     let operations = measure_memory_operations(|| {
-        assert!(matches!(
-            active.reserve_restore(),
-            Err(AudioError::MemoryBudget { .. })
-        ));
+        assert!(matches!(active.reserve_restore(), Err(AudioError::MemoryBudget { .. })));
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(active.slots.as_ptr(), original);

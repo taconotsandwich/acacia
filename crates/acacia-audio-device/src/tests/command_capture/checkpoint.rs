@@ -51,10 +51,7 @@ fn command_capture_checkpoint_includes_prior_queued_controls_and_records_without
     run.render(117);
     run.audio.set_master_volume(0.37).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    assert_eq!(
-        capture.snapshot().status.checkpoint,
-        AudioCheckpointStatus::Pending
-    );
+    assert_eq!(capture.snapshot().status.checkpoint, AudioCheckpointStatus::Pending);
     run.samples.clear();
     run.render(19);
     run.render(113);
@@ -114,11 +111,7 @@ fn command_capture_checkpoint_preserves_idle_rendering_and_no_render_captures() 
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     begin(&run.rx, &mut run.mixer);
     capture.stop();
-    let replay = AudioCommandReplay::new(
-        capture.snapshot(),
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let replay = AudioCommandReplay::new(capture.snapshot(), &acacia_audio_core::AudioMemory::default()).unwrap();
     assert!(replay.is_finished());
     assert_eq!(replay.total_frames(), 0);
 }
@@ -147,9 +140,7 @@ fn command_capture_checkpoint_restores_scheduled_voices_and_holes_in_the_voice_t
     run.samples.clear();
     run.render(7);
     voice(&mut run, 0.13, None);
-    run.audio
-        .stop_at(first, 133.into(), Fade::linear(0.001))
-        .unwrap();
+    run.audio.stop_at(first, 133.into(), Fade::linear(0.001)).unwrap();
     run.render(311);
     let log = finish(run, capture);
     let state = log.checkpoint.unwrap();
@@ -299,10 +290,7 @@ fn command_capture_checkpoint_bounds_storage() {
     run.render(71);
     capture.stop();
     let log = capture.snapshot();
-    assert_eq!(
-        log.status.checkpoint,
-        AudioCheckpointStatus::CapacityExceeded
-    );
+    assert_eq!(log.status.checkpoint, AudioCheckpointStatus::CapacityExceeded);
     assert_eq!(log.status.checkpoint_bytes, 256);
     assert!(log.checkpoint.is_none());
     assert!(run.samples.iter().any(|value| value.abs() > 0.01));
@@ -320,23 +308,14 @@ fn command_capture_checkpoint_queue_refusal_and_discard_are_explicit() {
     mixer.apply_command(rx.recv().unwrap()).unwrap();
     assert_eq!(mixer.master_volume, 0.3);
     let capture = audio.capture_commands(Default::default()).unwrap();
-    assert_eq!(
-        capture.snapshot().status.checkpoint,
-        AudioCheckpointStatus::Pending
-    );
+    assert_eq!(capture.snapshot().status.checkpoint, AudioCheckpointStatus::Pending);
     drop(rx.recv().unwrap());
     capture.stop();
-    assert_eq!(
-        capture.snapshot().status.checkpoint,
-        AudioCheckpointStatus::Discarded
-    );
+    assert_eq!(capture.snapshot().status.checkpoint, AudioCheckpointStatus::Discarded);
     let next = audio.capture_commands(Default::default()).unwrap();
     begin(&rx, &mut mixer);
     next.stop();
-    assert_eq!(
-        next.snapshot().status.checkpoint,
-        AudioCheckpointStatus::Ready
-    );
+    assert_eq!(next.snapshot().status.checkpoint, AudioCheckpointStatus::Ready);
 }
 
 #[test]
@@ -361,15 +340,8 @@ fn command_capture_checkpoint_rejects_invalid_slots_filters_formats_and_position
             }
             5 => state.scheduled[0] = state.active[0].clone(),
             6 => state.active[0].as_mut().unwrap().physical_slot = Some(999),
-            7 => state.spatial[0].as_mut().unwrap().listeners[0]
-                .filter
-                .history
-                .clear(),
-            8 => {
-                state.spatial[0].as_mut().unwrap().listeners[0]
-                    .path_filter
-                    .gain = f32::NAN
-            }
+            7 => state.spatial[0].as_mut().unwrap().listeners[0].filter.history.clear(),
+            8 => state.spatial[0].as_mut().unwrap().listeners[0].path_filter.gain = f32::NAN,
             9 => state.spatial[0].as_mut().unwrap().listeners[0].direction = glam::Vec3::ZERO,
             10 => state.position.render_frame += 1,
             11 => state.position.render_block += 1,

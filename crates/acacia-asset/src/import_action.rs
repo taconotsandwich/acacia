@@ -12,8 +12,8 @@ mod identity;
 mod path_scope;
 pub use execute::{ImportExecuteRequest, ImportExecuteRequestError, ImportOutput, ImportResult};
 pub use identity::{
-    ImportActionIdentity, ImportActionIdentityError, ImportAssetDependency, ImportPrimaryInput,
-    ImportSourceInput, ImporterActionIdentity, ImporterImplementation,
+    ImportActionIdentity, ImportActionIdentityError, ImportAssetDependency, ImportPrimaryInput, ImportSourceInput,
+    ImporterActionIdentity, ImporterImplementation,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -23,10 +23,7 @@ pub struct ImportValidateSettingsRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    try_from = "ImportAnalyzeRequestFields",
-    into = "ImportAnalyzeRequestFields"
-)]
+#[serde(try_from = "ImportAnalyzeRequestFields", into = "ImportAnalyzeRequestFields")]
 pub struct ImportAnalyzeRequest {
     asset_id: AssetId,
     source_key: AssetKey,
@@ -131,12 +128,13 @@ impl ImportAnalyzeRequest {
                 source_key: self.source_key.to_string(),
             });
         }
-        path_scope::validate_scoped_path(Path::new(&self.source_path), Path::new(&self.asset_root))
-            .map_err(|reason| ImportAnalyzeRequestError::InvalidSourcePath {
+        path_scope::validate_scoped_path(Path::new(&self.source_path), Path::new(&self.asset_root)).map_err(
+            |reason| ImportAnalyzeRequestError::InvalidSourcePath {
                 source_path: PathBuf::from(&self.source_path),
                 asset_root: PathBuf::from(&self.asset_root),
                 reason,
-            })?;
+            },
+        )?;
         if self.source_key.fragment().is_some() {
             return Err(ImportAnalyzeRequestError::SourceHasFragment {
                 source_key: self.source_key.to_string(),
@@ -194,9 +192,7 @@ pub enum ImportAnalyzeRequestError {
     EmptyAssetRoot,
     #[error("import analysis source key `{source_key}` must use the project scheme")]
     SourceNotProject { source_key: String },
-    #[error(
-        "import analysis source path `{source_path}` is invalid for asset root `{asset_root}`: {reason}"
-    )]
+    #[error("import analysis source path `{source_path}` is invalid for asset root `{asset_root}`: {reason}")]
     InvalidSourcePath {
         source_path: PathBuf,
         asset_root: PathBuf,
@@ -245,10 +241,7 @@ impl ImportAnalysis {
         )
     }
 
-    pub fn with_source_inputs(
-        self,
-        source_inputs: Vec<PathBuf>,
-    ) -> Result<Self, ImportAnalysisError> {
+    pub fn with_source_inputs(self, source_inputs: Vec<PathBuf>) -> Result<Self, ImportAnalysisError> {
         Self::from_parts(
             self.action_variant,
             source_inputs,
@@ -258,10 +251,7 @@ impl ImportAnalysis {
         )
     }
 
-    pub fn with_claimed_sources(
-        self,
-        claimed_sources: Vec<PathBuf>,
-    ) -> Result<Self, ImportAnalysisError> {
+    pub fn with_claimed_sources(self, claimed_sources: Vec<PathBuf>) -> Result<Self, ImportAnalysisError> {
         Self::from_parts(
             self.action_variant,
             self.source_inputs,
@@ -271,10 +261,7 @@ impl ImportAnalysis {
         )
     }
 
-    pub fn with_asset_dependencies(
-        self,
-        dependencies: Vec<AssetId>,
-    ) -> Result<Self, ImportAnalysisError> {
+    pub fn with_asset_dependencies(self, dependencies: Vec<AssetId>) -> Result<Self, ImportAnalysisError> {
         Self::from_parts(
             self.action_variant,
             self.source_inputs,
@@ -329,10 +316,7 @@ impl ImportAnalysis {
         )
     }
 
-    pub fn with_action_variant(
-        self,
-        action_variant: impl Into<String>,
-    ) -> Result<Self, ImportAnalysisError> {
+    pub fn with_action_variant(self, action_variant: impl Into<String>) -> Result<Self, ImportAnalysisError> {
         Self::from_parts(
             action_variant.into(),
             self.source_inputs,
@@ -382,22 +366,15 @@ impl ImportAnalysis {
         }
         for asset_id in &self.asset_dependencies {
             if *asset_id == request.asset_id {
-                return Err(ImportAnalysisError::SourceDependsOnItself {
-                    asset_id: *asset_id,
-                });
+                return Err(ImportAnalysisError::SourceDependsOnItself { asset_id: *asset_id });
             }
-            if !request
-                .asset_ids_by_key
-                .values()
-                .any(|known| known == asset_id)
+            if !request.asset_ids_by_key.values().any(|known| known == asset_id)
                 && !self
                     .resolved_asset_references
                     .values()
                     .any(|resolved| resolved == asset_id)
             {
-                return Err(ImportAnalysisError::UnknownAssetDependency {
-                    asset_id: *asset_id,
-                });
+                return Err(ImportAnalysisError::UnknownAssetDependency { asset_id: *asset_id });
             }
         }
         for (reference, asset_id) in &self.resolved_asset_references {
@@ -434,12 +411,12 @@ impl ImportAnalysis {
             return Err(ImportAnalysisError::NonCanonicalActionVariant);
         }
         source_inputs.sort();
-        reject_duplicate_paths(&source_inputs, |path| {
-            ImportAnalysisError::DuplicateSourceInput { path }
+        reject_duplicate_paths(&source_inputs, |path| ImportAnalysisError::DuplicateSourceInput {
+            path,
         })?;
         claimed_sources.sort();
-        reject_duplicate_paths(&claimed_sources, |path| {
-            ImportAnalysisError::DuplicateClaimedSource { path }
+        reject_duplicate_paths(&claimed_sources, |path| ImportAnalysisError::DuplicateClaimedSource {
+            path,
         })?;
         for path in &claimed_sources {
             if source_inputs.binary_search(path).is_err() {
@@ -512,9 +489,7 @@ pub enum ImportAnalysisError {
     DuplicateClaimedSource { path: PathBuf },
     #[error("import analysis claims source `{path}` without declaring it as a source input")]
     ClaimedSourceNotDeclared { path: PathBuf },
-    #[error(
-        "import analysis filesystem input `{path}` is invalid for asset root `{asset_root}`: {reason}"
-    )]
+    #[error("import analysis filesystem input `{path}` is invalid for asset root `{asset_root}`: {reason}")]
     InvalidFilesystemInput {
         path: PathBuf,
         asset_root: PathBuf,
@@ -528,13 +503,8 @@ pub enum ImportAnalysisError {
     UnknownAssetDependency { asset_id: AssetId },
     #[error("import analysis contains an empty resolved asset reference")]
     EmptyResolvedAssetReference,
-    #[error(
-        "import analysis resolves `{reference}` to {asset_id} without declaring it as a dependency"
-    )]
-    ReferenceDependencyNotDeclared {
-        reference: String,
-        asset_id: AssetId,
-    },
+    #[error("import analysis resolves `{reference}` to {asset_id} without declaring it as a dependency")]
+    ReferenceDependencyNotDeclared { reference: String, asset_id: AssetId },
     #[error("import analysis could not resolve declared asset reference `{reference}`")]
     UnresolvedAssetReference { reference: String },
     #[error(
@@ -561,12 +531,7 @@ fn reject_duplicate_paths(
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[allow(clippy::large_enum_variant)]
-#[serde(
-    tag = "action",
-    content = "request",
-    rename_all = "snake_case",
-    deny_unknown_fields
-)]
+#[serde(tag = "action", content = "request", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ImporterRequest {
     ValidateSettings(ImportValidateSettingsRequest),
     Analyze(ImportAnalyzeRequest),
@@ -574,12 +539,7 @@ pub enum ImporterRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    tag = "action",
-    content = "response",
-    rename_all = "snake_case",
-    deny_unknown_fields
-)]
+#[serde(tag = "action", content = "response", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ImporterResponse {
     SettingsValidated,
     Analyzed(ImportAnalysis),

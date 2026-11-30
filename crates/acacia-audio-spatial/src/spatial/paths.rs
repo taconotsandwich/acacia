@@ -108,10 +108,7 @@ pub trait VoicePathsInternal: Sized {
 
     /// `base` with what each route adds. A route that adds nothing leaves its
     /// slot exactly as it was.
-    fn occlusion(
-        &self,
-        base: &[Option<OcclusionParams>; MAX_LISTENERS],
-    ) -> [Option<OcclusionParams>; MAX_LISTENERS];
+    fn occlusion(&self, base: &[Option<OcclusionParams>; MAX_LISTENERS]) -> [Option<OcclusionParams>; MAX_LISTENERS];
 }
 
 impl VoicePathsInternal for VoicePaths {
@@ -134,14 +131,10 @@ impl VoicePathsInternal for VoicePaths {
 
     /// `base` with what each route adds. A route that adds nothing leaves its
     /// slot exactly as it was.
-    fn occlusion(
-        &self,
-        base: &[Option<OcclusionParams>; MAX_LISTENERS],
-    ) -> [Option<OcclusionParams>; MAX_LISTENERS] {
+    fn occlusion(&self, base: &[Option<OcclusionParams>; MAX_LISTENERS]) -> [Option<OcclusionParams>; MAX_LISTENERS] {
         let mut combined = *base;
         for (slot, path) in combined.iter_mut().zip(&self.0) {
-            let Some(path) = path.filter(|path| path.occlusion != OcclusionParams::default())
-            else {
+            let Some(path) = path.filter(|path| path.occlusion != OcclusionParams::default()) else {
                 continue;
             };
             *slot = Some(slot.map_or(path.occlusion, |value| accumulate(value, path.occlusion)));

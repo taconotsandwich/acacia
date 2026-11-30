@@ -1,9 +1,7 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_editor_play::{PlayError, ScriptReloadMode, ScriptReloadResult};
-use acacia_node::{
-    NodeFile, component_fields_without_metadata, component_table_enabled, save_world_node,
-};
+use acacia_node::{NodeFile, component_fields_without_metadata, component_table_enabled, save_world_node};
 use {acacia_script_fields::PendingScriptFields, acacia_scripting_core::ManagedScriptStore};
 
 use super::session::PlaySession;
@@ -86,16 +84,10 @@ fn count_live_managed_script_slots(world: &World) -> usize {
     let Some(store) = world.get_resource::<ManagedScriptStore>() else {
         return 0;
     };
-    store
-        .iter()
-        .filter(|(_, _, entry)| entry.slot().gc_handle != 0)
-        .count()
+    store.iter().filter(|(_, _, entry)| entry.slot().gc_handle != 0).count()
 }
 
-fn stage_reload_pending_script_fields(
-    world: &mut World,
-    snapshot: &NodeFile,
-) -> Result<usize, PlayError> {
+fn stage_reload_pending_script_fields(world: &mut World, snapshot: &NodeFile) -> Result<usize, PlayError> {
     let mut staged = 0usize;
     for node in &snapshot.nodes {
         if node.scripts.is_empty() {
@@ -113,12 +105,11 @@ fn stage_reload_pending_script_fields(
             let (bytes, enabled) = match value.as_table() {
                 Some(script_table) => {
                     let fields = component_fields_without_metadata(script_table);
-                    let bytes =
-                        acacia_binary::binary_value::encode_table(&fields).map_err(|error| {
-                            PlayError::backend(format!(
-                                "reload fields for script '{script_name}' cannot be encoded: {error}"
-                            ))
-                        })?;
+                    let bytes = acacia_binary::binary_value::encode_table(&fields).map_err(|error| {
+                        PlayError::backend(format!(
+                            "reload fields for script '{script_name}' cannot be encoded: {error}"
+                        ))
+                    })?;
                     (bytes, component_table_enabled(script_table))
                 }
                 None => {

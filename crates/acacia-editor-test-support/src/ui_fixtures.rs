@@ -1,11 +1,7 @@
 use acacia_core::{AssetId, Entity};
 use acacia_loader::Handle;
 
-pub fn world_space_canvas(
-    placement: Entity,
-    world_size: [f32; 2],
-    sort_order: i32,
-) -> acacia_ui_mount::UICanvas {
+pub fn world_space_canvas(placement: Entity, world_size: [f32; 2], sort_order: i32) -> acacia_ui_mount::UICanvas {
     acacia_ui_mount::UICanvas {
         document: Handle::<acacia_ui_core::CompiledUiDocument>::new(AssetId::new()),
         mode: acacia_ui_mount::RenderMode::WorldSpace,
@@ -24,9 +20,7 @@ pub fn world_space_canvas(
     }
 }
 
-pub fn screen_space_canvas(
-    document: Handle<acacia_ui_core::CompiledUiDocument>,
-) -> acacia_ui_mount::UICanvas {
+pub fn screen_space_canvas(document: Handle<acacia_ui_core::CompiledUiDocument>) -> acacia_ui_mount::UICanvas {
     acacia_ui_mount::UICanvas {
         document,
         mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
@@ -92,9 +86,7 @@ pub fn preview_canvas_state(
     let store = world
         .get_resource::<acacia_ui_mount::UiDocumentStore>()
         .expect("UI document store");
-    acacia_ecs::Borrow::map(store, |store| {
-        store.get(entity).expect("mounted preview canvas")
-    })
+    acacia_ecs::Borrow::map(store, |store| store.get(entity).expect("mounted preview canvas"))
 }
 
 pub fn preview_dom_index(state: &acacia_ui_mount::MountedUiInstance, acacia_id: &str) -> u32 {
@@ -112,10 +104,7 @@ pub fn preview_dom_index(state: &acacia_ui_mount::MountedUiInstance, acacia_id: 
 /// root -> element (matching `hit_test_node`), then divided by the canvas layout
 /// size; for both overlay and full-window screen-camera previews this equals the
 /// fraction of the preview window the panel maps a click to.
-pub fn preview_normalized_center(
-    state: &acacia_ui_mount::MountedUiInstance,
-    acacia_id: &str,
-) -> [f32; 2] {
+pub fn preview_normalized_center(state: &acacia_ui_mount::MountedUiInstance, acacia_id: &str) -> [f32; 2] {
     let dom_index = preview_dom_index(state, acacia_id);
     let mut path = Vec::new();
     let mut cursor = Some(dom_index);
@@ -148,10 +137,7 @@ pub const PREVIEW_PICK_FIXTURE: &str = concat!(
 
 /// Absolute layout rect `[x, y, width, height]` of an element, accumulated from
 /// taffy origins root -> element, mirroring the production highlight derivation.
-pub fn preview_element_rect(
-    state: &acacia_ui_mount::MountedUiInstance,
-    acacia_id: &str,
-) -> [f32; 4] {
+pub fn preview_element_rect(state: &acacia_ui_mount::MountedUiInstance, acacia_id: &str) -> [f32; 4] {
     let dom_index = preview_dom_index(state, acacia_id);
     let mut path = Vec::new();
     let mut cursor = Some(dom_index);

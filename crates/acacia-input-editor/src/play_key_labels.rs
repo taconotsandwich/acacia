@@ -13,11 +13,8 @@ pub fn install(app: &mut acacia_app::App) {
         .add_exclusive_system_to_set(Phase::EarlyUpdate, "editor_key_labels", sync);
     app.schedule
         .configure_set_order(Phase::EarlyUpdate, "input_poll", "editor_key_labels");
-    app.schedule.configure_set_order(
-        Phase::EarlyUpdate,
-        "editor_key_labels",
-        "script_network_pump",
-    );
+    app.schedule
+        .configure_set_order(Phase::EarlyUpdate, "editor_key_labels", "script_network_pump");
 }
 
 fn sync(world: &mut World) {

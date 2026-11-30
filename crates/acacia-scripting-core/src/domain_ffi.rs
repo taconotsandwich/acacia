@@ -254,14 +254,10 @@ pub fn unregistered_domain_ffi_exports_excluding(
 ) -> Result<Vec<String>, DomainFfiScanError> {
     let mut unregistered: Vec<String> = Vec::new();
     for path in rust_sources(source_root)? {
-        if excluded_source_roots
-            .iter()
-            .any(|excluded| path.starts_with(excluded))
-        {
+        if excluded_source_roots.iter().any(|excluded| path.starts_with(excluded)) {
             continue;
         }
-        let source =
-            fs::read_to_string(&path).map_err(|error| DomainFfiScanError::new(&path, error))?;
+        let source = fs::read_to_string(&path).map_err(|error| DomainFfiScanError::new(&path, error))?;
         for name in no_mangle_exports_in_source(&source) {
             if !exports.contains(name) && !unregistered.iter().any(|found| found == name) {
                 unregistered.push(name.to_string());
@@ -276,8 +272,7 @@ fn rust_sources(root: &Path) -> Result<Vec<PathBuf>, DomainFfiScanError> {
     let mut sources = Vec::new();
     let mut pending = vec![root.to_path_buf()];
     while let Some(directory) = pending.pop() {
-        let entries =
-            fs::read_dir(&directory).map_err(|error| DomainFfiScanError::new(&directory, error))?;
+        let entries = fs::read_dir(&directory).map_err(|error| DomainFfiScanError::new(&directory, error))?;
         for entry in entries {
             let entry = entry.map_err(|error| DomainFfiScanError::new(&directory, error))?;
             let path = entry.path();

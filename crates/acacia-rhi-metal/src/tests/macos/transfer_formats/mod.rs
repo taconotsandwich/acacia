@@ -23,15 +23,10 @@ fn depth24plus_copy_footprint_regression_is_rejected() {
     // Old wgpu rejected depth24plus copies without a block size; old Metal reported a four-byte depth footprint and allowed them.
     assert!(copy_block_info(TextureFormat::Depth24Plus, TextureAspect::All).is_err());
     assert!(copy_block_info(TextureFormat::Depth24Plus, TextureAspect::DepthOnly).is_err());
-    assert!(
-        copy_block_info(TextureFormat::Depth24PlusStencil8, TextureAspect::DepthOnly,).is_err()
-    );
+    assert!(copy_block_info(TextureFormat::Depth24PlusStencil8, TextureAspect::DepthOnly,).is_err());
     assert_eq!(
-        copy_block_info(
-            TextureFormat::Depth24PlusStencil8,
-            TextureAspect::StencilOnly,
-        )
-        .expect("the stencil aspect has a portable one-byte copy footprint"),
+        copy_block_info(TextureFormat::Depth24PlusStencil8, TextureAspect::StencilOnly,)
+            .expect("the stencil aspect has a portable one-byte copy footprint"),
         (1, 1, 1),
     );
 }

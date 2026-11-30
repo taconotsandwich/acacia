@@ -8,9 +8,8 @@ use super::layout::StoreLayout;
 use super::process_gate::{WaiterKind, wait_for_waiter};
 use super::*;
 use crate::{
-    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, Sha256Digest,
-    hash_bytes,
+    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings, ManifestOutput, Sha256Digest, hash_bytes,
 };
 
 pub(super) fn target(platform: &str) -> ImportTarget {
@@ -24,12 +23,7 @@ pub(super) fn action(
     bytes: &[u8],
 ) -> ImportActionIdentity {
     ImportActionIdentity::new(
-        ImportPrimaryInput::new(
-            asset_id,
-            AssetKey::project(source_path).unwrap(),
-            hash_bytes(bytes),
-        )
-        .unwrap(),
+        ImportPrimaryInput::new(asset_id, AssetKey::project(source_path).unwrap(), hash_bytes(bytes)).unwrap(),
         Vec::new(),
         Vec::new(),
         ImporterSettings::empty(),
@@ -75,9 +69,7 @@ pub(super) fn add_output(
             }],
         })
         .expect("upsert manifest record");
-    write
-        .publish_savepoint(prepared)
-        .expect("publish savepoint");
+    write.publish_savepoint(prepared).expect("publish savepoint");
     object_sha256
 }
 
@@ -95,13 +87,7 @@ fn fresh_store_and_first_generation_round_trip() {
         .registry_mut()
         .register_authored_source("assets/data/item.bin", "TestAsset")
         .expect("register source");
-    add_output(
-        &mut write,
-        &active,
-        "assets/data/item.bin",
-        asset_id,
-        b"payload",
-    );
+    add_output(&mut write, &active, "assets/data/item.bin", asset_id, b"payload");
     let committed = write.commit().expect("commit generation");
     assert_eq!(
         committed.read_output(&active, asset_id).expect("read"),
@@ -125,25 +111,13 @@ fn store_ignores_os_metadata_regular_file() {
         .registry_mut()
         .register_authored_source("assets/data/item.bin", "TestAsset")
         .expect("register source");
-    add_output(
-        &mut write,
-        &active,
-        "assets/data/item.bin",
-        asset_id,
-        b"payload",
-    );
+    add_output(&mut write, &active, "assets/data/item.bin", asset_id, b"payload");
     let committed = write.commit().expect("commit generation");
-    let before = committed
-        .read_output(&active, asset_id)
-        .expect("read before");
-    std::fs::write(committed.root().join(".DS_Store"), b"finder metadata")
-        .expect("write metadata file");
+    let before = committed.read_output(&active, asset_id).expect("read before");
+    std::fs::write(committed.root().join(".DS_Store"), b"finder metadata").expect("write metadata file");
 
     let reopened = ProjectImportStore::open(project.path()).expect("reopen with metadata file");
-    assert_eq!(
-        reopened.read_output(&active, asset_id).expect("read after"),
-        before
-    );
+    assert_eq!(reopened.read_output(&active, asset_id).expect("read after"), before);
 }
 
 #[test]
@@ -158,11 +132,7 @@ fn store_rejects_os_metadata_directory() {
     let error = ProjectImportStore::open(project.path())
         .err()
         .expect("reject metadata directory");
-    assert!(
-        error
-            .to_string()
-            .contains("unknown project import store entry")
-    );
+    assert!(error.to_string().contains("unknown project import store entry"));
 }
 
 #[test]
@@ -172,10 +142,7 @@ fn immutable_open_validates_store_without_creating_writer_lock() {
         .expect("begin")
         .commit()
         .expect("commit");
-    let expected_generation = committed
-        .generation_sha256()
-        .expect("generation")
-        .to_owned();
+    let expected_generation = committed.generation_sha256().expect("generation").to_owned();
     let lock = project.path().join("caches/imports/.writer.lock");
     std::fs::remove_file(&lock).expect("remove writer lock");
 
@@ -192,10 +159,7 @@ fn unchanged_state_reuses_deterministic_generation_digest() {
         .expect("begin")
         .commit()
         .expect("commit");
-    let digest = first
-        .generation_sha256()
-        .expect("generation digest")
-        .to_owned();
+    let digest = first.generation_sha256().expect("generation digest").to_owned();
     let second = ProjectImportStore::begin_write(project.path())
         .expect("begin")
         .commit()
@@ -221,13 +185,7 @@ fn target_update_preserves_other_manifest_and_registry_only_changes() {
         .registry_mut()
         .register_authored_source("assets/android.bin", "TestAsset")
         .expect("android source");
-    add_output(
-        &mut second,
-        &android,
-        "assets/android.bin",
-        android_id,
-        b"android",
-    );
+    add_output(&mut second, &android, "assets/android.bin", android_id, b"android");
     second.commit().expect("second commit");
 
     let mut registry_only = ProjectImportStore::begin_write(project.path()).expect("begin");
@@ -277,11 +235,7 @@ fn savepoint_prepare_rejects_duplicate_escape_and_nonregular_outputs() {
     let duplicate = write.begin_savepoint().expect("savepoint");
     let duplicate_path = duplicate.output_dir().join("same.bin");
     std::fs::write(&duplicate_path, b"same").expect("duplicate fixture");
-    assert!(
-        duplicate
-            .prepare(&[duplicate_path.clone(), duplicate_path])
-            .is_err()
-    );
+    assert!(duplicate.prepare(&[duplicate_path.clone(), duplicate_path]).is_err());
 
     let escaped = write.begin_savepoint().expect("savepoint");
     let outside = project.path().join("outside.bin");
@@ -347,11 +301,7 @@ fn prepared_savepoint_and_transaction_drop_remove_staging() {
         .join("caches/imports/staging")
         .join(write.transaction_id());
     let savepoint = write.begin_savepoint().expect("savepoint");
-    let savepoint_root = savepoint
-        .output_dir()
-        .parent()
-        .expect("savepoint root")
-        .to_path_buf();
+    let savepoint_root = savepoint.output_dir().parent().expect("savepoint root").to_path_buf();
     let staged = savepoint.output_dir().join("output.bin");
     std::fs::write(&staged, b"output").expect("staged fixture");
     let prepared = savepoint.prepare(&[staged]).expect("prepare");
@@ -368,10 +318,7 @@ fn abandoned_transaction_does_not_change_prior_head() {
         .expect("begin")
         .commit()
         .expect("baseline");
-    let baseline_sha = baseline
-        .generation_sha256()
-        .expect("baseline generation")
-        .to_owned();
+    let baseline_sha = baseline.generation_sha256().expect("baseline generation").to_owned();
     let mut abandoned = ProjectImportStore::begin_write(project.path()).expect("begin");
     abandoned
         .registry_mut()
@@ -380,12 +327,7 @@ fn abandoned_transaction_does_not_change_prior_head() {
     drop(abandoned);
     let reopened = ProjectImportStore::open(project.path()).expect("reopen prior state");
     assert_eq!(reopened.generation_sha256(), Some(&baseline_sha));
-    assert!(
-        reopened
-            .registry()
-            .lookup_by_path("assets/abandoned.bin")
-            .is_none()
-    );
+    assert!(reopened.registry().lookup_by_path("assets/abandoned.bin").is_none());
 }
 
 #[test]
@@ -406,30 +348,15 @@ fn removing_source_records_preserves_unmaterialized_outputs_of_other_targets() {
         .unwrap();
     add_output(&mut write, &linux, deleted_path, deleted, b"linux deleted");
     add_output(&mut write, &web, deleted_path, deleted, b"web deleted");
-    add_output(
-        &mut write,
-        &linux,
-        survivor_path,
-        survivor,
-        b"linux survivor",
-    );
+    add_output(&mut write, &linux, survivor_path, survivor, b"linux survivor");
     let absent = add_output(&mut write, &web, survivor_path, survivor, b"web survivor");
     let baseline = write.commit().unwrap();
     std::fs::remove_file(baseline.object_path(&absent)).unwrap();
 
     let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
     write.remove_source_records(&AssetKey::project(deleted_path).unwrap());
-    write
-        .registry_mut()
-        .remove_source_or_subasset(deleted)
-        .unwrap();
-    add_output(
-        &mut write,
-        &linux,
-        survivor_path,
-        survivor,
-        b"linux survivor updated",
-    );
+    write.registry_mut().remove_source_or_subasset(deleted).unwrap();
+    add_output(&mut write, &linux, survivor_path, survivor, b"linux survivor updated");
     let after = write
         .commit()
         .expect("removing records does not materialize an unrelated target");
@@ -443,12 +370,7 @@ fn removing_source_records_preserves_unmaterialized_outputs_of_other_targets() {
         Some(b"linux survivor updated".to_vec())
     );
     assert_eq!(
-        after
-            .manifest(&web)
-            .unwrap()
-            .output(survivor)
-            .unwrap()
-            .object_sha256,
+        after.manifest(&web).unwrap().output(survivor).unwrap().object_sha256,
         absent
     );
     assert!(!after.object_path(&absent).exists());

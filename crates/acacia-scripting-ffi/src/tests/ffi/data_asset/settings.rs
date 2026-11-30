@@ -2,9 +2,7 @@ use super::*;
 
 #[test]
 fn managed_settings_receive_the_tables_applied_to_the_native_world() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     reset_for_test();
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("player.acaciadata");
@@ -26,10 +24,7 @@ fn managed_settings_receive_the_tables_applied_to_the_native_world() {
             .map(|file| (file.scope, file.key.clone(), file.data.clone())),
     );
     assert!(report.is_success(), "{}", report.summary());
-    assert_eq!(
-        world.resource::<acacia_app::PlayerConfig>().default_width,
-        1280
-    );
+    assert_eq!(world.resource::<acacia_app::PlayerConfig>().default_width, 1280);
     install_test_data_bridge(&mut world, &["PlayerSettings"]);
 
     // A changed source file must not give C# settings from a different load.
@@ -41,17 +36,12 @@ fn managed_settings_receive_the_tables_applied_to_the_native_world() {
         calls[0].0,
         acacia_core::AssetId::from_stable_name("settings://player").to_string()
     );
-    assert_eq!(
-        decode_table(&calls[0].1)["default_width"].as_integer(),
-        Some(1280)
-    );
+    assert_eq!(decode_table(&calls[0].1)["default_width"].as_integer(), Some(1280));
 }
 
 #[test]
 fn managed_settings_decoder_failure_releases_world_scope() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     reset_for_test();
     let mut world = acacia_ecs::World::new();
     let mut registry = acacia_app::SettingsRegistry::new();
@@ -77,9 +67,7 @@ fn managed_settings_decoder_failure_releases_world_scope() {
 
 #[test]
 fn pre_cache_project_settings_missing_dir_is_noop() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     reset_for_test();
 
     let dir = tempfile::tempdir().unwrap();
@@ -92,9 +80,7 @@ fn pre_cache_project_settings_missing_dir_is_noop() {
 
 #[test]
 fn pre_cache_project_settings_caches_under_stable_settings_id() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     reset_for_test();
 
     let dir = tempfile::tempdir().unwrap();
@@ -132,9 +118,7 @@ fn pre_cache_project_settings_caches_under_stable_settings_id() {
 
 #[test]
 fn pre_cache_project_settings_rejects_scope_mismatch() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
 
     let dir = tempfile::tempdir().unwrap();
@@ -159,9 +143,7 @@ fn pre_cache_project_settings_rejects_scope_mismatch() {
 
 #[test]
 fn pre_cache_project_settings_excludes_native_only_provider() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
 
     let dir = tempfile::tempdir().unwrap();
@@ -179,18 +161,13 @@ fn pre_cache_project_settings_excludes_native_only_provider() {
     world.insert_resource(registry);
     install_test_data_bridge(&mut world, &[]);
 
-    assert_eq!(
-        pre_cache_project_settings(&mut world, dir.path()).unwrap(),
-        0
-    );
+    assert_eq!(pre_cache_project_settings(&mut world, dir.path()).unwrap(), 0);
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
 }
 
 #[test]
 fn pre_cache_project_settings_rejects_ambiguous_managed_only_keys() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
 
     let dir = tempfile::tempdir().unwrap();

@@ -19,10 +19,7 @@ fn placement_preserves_every_map_without_a_fixed_map_count_limit() {
     assert_eq!(positions.len(), 70);
     for row in layout.rows() {
         assert_eq!(&row.rect[2..], &[1, 1]);
-        assert_eq!(
-            row.layers,
-            [0, layout.extent.width, layout.extent.height, 4]
-        );
+        assert_eq!(row.layers, [0, layout.extent.width, layout.extent.height, 4]);
         assert!(row.rect[0] < layout.extent.width);
         assert!(row.rect[1] < layout.extent.height);
     }

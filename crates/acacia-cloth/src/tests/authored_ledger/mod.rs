@@ -65,15 +65,11 @@ type Entry = (&'static str, Claim);
 const CLOTH_CLAIMS: &[Entry] = &[
     (
         "bend_constraints",
-        Claim::Consumed(
-            "solver::simulate solves them each substep through constraint::solve_bend_constraints",
-        ),
+        Claim::Consumed("solver::simulate solves them each substep through constraint::solve_bend_constraints"),
     ),
     (
         "bend_stiffness",
-        Claim::Consumed(
-            "solver::simulate hands it to constraint::solve_bend_constraints as the correction share",
-        ),
+        Claim::Consumed("solver::simulate hands it to constraint::solve_bend_constraints as the correction share"),
     ),
     (
         "coefficients",
@@ -97,9 +93,7 @@ const CLOTH_CLAIMS: &[Entry] = &[
     ),
     (
         "gravity",
-        Claim::Consumed(
-            "solver::simulate adds it to the per-substep acceleration when use_gravity is set",
-        ),
+        Claim::Consumed("solver::simulate adds it to the per-substep acceleration when use_gravity is set"),
     ),
     (
         "mesh",
@@ -109,9 +103,7 @@ const CLOTH_CLAIMS: &[Entry] = &[
     ),
     (
         "particles",
-        Claim::Consumed(
-            "solver::simulate integrates them; generate::apply_pinning fixes the pinned ones",
-        ),
+        Claim::Consumed("solver::simulate integrates them; generate::apply_pinning fixes the pinned ones"),
     ),
     (
         "self_collision_distance",
@@ -125,15 +117,11 @@ const CLOTH_CLAIMS: &[Entry] = &[
     ),
     (
         "stretch_constraints",
-        Claim::Consumed(
-            "solver::simulate solves them each substep through constraint::solve_distance_constraints",
-        ),
+        Claim::Consumed("solver::simulate solves them each substep through constraint::solve_distance_constraints"),
     ),
     (
         "stretch_stiffness",
-        Claim::Consumed(
-            "solver::simulate hands it to constraint::solve_distance_constraints as the correction share",
-        ),
+        Claim::Consumed("solver::simulate hands it to constraint::solve_distance_constraints as the correction share"),
     ),
     (
         "use_gravity",
@@ -141,9 +129,7 @@ const CLOTH_CLAIMS: &[Entry] = &[
     ),
     (
         "world_collision_distance",
-        Claim::Consumed(
-            "solver::simulate carries it into ContactParams as the collider skin thickness",
-        ),
+        Claim::Consumed("solver::simulate carries it into ContactParams as the collider skin thickness"),
     ),
 ];
 
@@ -176,10 +162,7 @@ struct Surface {
 
 fn surfaces() -> Vec<Surface> {
     let mut surfaces = registered_component_surfaces();
-    let mut coefficient = document_keys(
-        &ClothSkinningCoefficient::default(),
-        "ClothSkinningCoefficient",
-    );
+    let mut coefficient = document_keys(&ClothSkinningCoefficient::default(), "ClothSkinningCoefficient");
     coefficient.extend(nested_table_fields("coefficients"));
     surfaces.push(surface(
         "ClothSkinningCoefficient",
@@ -213,9 +196,7 @@ fn registered_component_surfaces() -> Vec<Surface> {
 fn component_document_keys(subject: &str) -> BTreeSet<String> {
     match subject {
         "Cloth" => document_keys(&ClothData::default(), subject),
-        other => panic!(
-            "the consumption ledger has no authored document for the registered component `{other}`"
-        ),
+        other => panic!("the consumption ledger has no authored document for the registered component `{other}`"),
     }
 }
 
@@ -245,11 +226,7 @@ fn registry() -> NodeComponentRegistry {
     registry
 }
 
-fn surface(
-    subject: &'static str,
-    authored: BTreeSet<String>,
-    ledger: BTreeMap<&'static str, Claim>,
-) -> Surface {
+fn surface(subject: &'static str, authored: BTreeSet<String>, ledger: BTreeMap<&'static str, Claim>) -> Surface {
     Surface {
         subject,
         authored,
@@ -292,11 +269,7 @@ fn validated(blocks: &[&[Entry]], subject: &str) -> BTreeMap<&'static str, Claim
 fn every_authored_field_carries_exactly_one_consumption_claim() {
     for surface in surfaces() {
         let subject = surface.subject;
-        let claimed: BTreeSet<String> = surface
-            .ledger
-            .keys()
-            .map(|field| (*field).to_owned())
-            .collect();
+        let claimed: BTreeSet<String> = surface.ledger.keys().map(|field| (*field).to_owned()).collect();
         let unclaimed: Vec<&String> = surface.authored.difference(&claimed).collect();
         assert!(
             unclaimed.is_empty(),

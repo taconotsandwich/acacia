@@ -43,15 +43,11 @@ fn build_desktop_probe() -> Result<PathBuf, String> {
         return Err(format_command_failure("desktop probe cargo build", &output));
     }
 
-    let probe = support::target_dir().join("release").join(format!(
-        "acacia-runtime-desktop-probe{}",
-        env::consts::EXE_SUFFIX
-    ));
+    let probe = support::target_dir()
+        .join("release")
+        .join(format!("acacia-runtime-desktop-probe{}", env::consts::EXE_SUFFIX));
     if !probe.is_file() {
-        return Err(format!(
-            "desktop probe was not produced at {}",
-            probe.display()
-        ));
+        return Err(format!("desktop probe was not produced at {}", probe.display()));
     }
     Ok(probe)
 }
@@ -80,10 +76,8 @@ fn format_command_failure(description: &str, output: &Output) -> String {
 #[test]
 fn desktop_probe_runs_the_behavior_sequence_and_returns_its_exit_code() {
     let data_dir = tempfile::tempdir().expect("temporary data directory should be created");
-    let image =
-        acacia_boot::test_fixtures::scripted_content_image_with_u32_field(SCRIPT_NAME, "limit", 3);
-    fs::write(data_dir.path().join("content.image"), image)
-        .expect("content image should be written");
+    let image = acacia_boot::test_fixtures::scripted_content_image_with_u32_field(SCRIPT_NAME, "limit", 3);
+    fs::write(data_dir.path().join("content.image"), image).expect("content image should be written");
 
     let output = run_probe(data_dir.path());
     assert_eq!(
@@ -109,11 +103,8 @@ fn desktop_probe_reports_missing_image() {
 #[test]
 fn desktop_probe_reports_bad_image_magic() {
     let data_dir = tempfile::tempdir().expect("temporary data directory should be created");
-    fs::write(
-        data_dir.path().join("content.image"),
-        b"not an acacia image",
-    )
-    .expect("corrupt content image should be written");
+    fs::write(data_dir.path().join("content.image"), b"not an acacia image")
+        .expect("corrupt content image should be written");
 
     let output = run_probe(data_dir.path());
     let stderr = String::from_utf8_lossy(&output.stderr);

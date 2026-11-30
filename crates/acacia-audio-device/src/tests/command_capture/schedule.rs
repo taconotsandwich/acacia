@@ -28,13 +28,11 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
             )
             .unwrap(),
         };
-        let (encoded, _) =
-            acacia_audio_capture::commands::encode(&command, 4096, &run.audio.memory()).unwrap();
+        let (encoded, _) = acacia_audio_capture::commands::encode(&command, 4096, &run.audio.memory()).unwrap();
         let acacia_audio_capture::RecordedAudioCommand::Timed { command } = encoded.decode() else {
             panic!("timed MIDI command")
         };
-        let AudioCommand::SendMidi { voice_id, packet } =
-            command.prepare(&mut schedule, &run.audio.memory()).unwrap()
+        let AudioCommand::SendMidi { voice_id, packet } = command.prepare(&mut schedule, &run.audio.memory()).unwrap()
         else {
             panic!("MIDI command")
         };
@@ -45,18 +43,15 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     }
     beats.set_bpm(60.0).unwrap();
     let update = run.rx.recv().unwrap();
-    let (encoded, _) =
-        acacia_audio_capture::commands::encode(&update, 4096, &run.audio.memory()).unwrap();
+    let (encoded, _) = acacia_audio_capture::commands::encode(&update, 4096, &run.audio.memory()).unwrap();
     let acacia_audio_capture::RecordedAudioCommand::Timed { command } = encoded.decode() else {
         panic!("timed update")
     };
-    let AudioCommand::UpdateMusicalDeadlines(update) =
-        command.prepare(&mut schedule, &run.audio.memory()).unwrap()
+    let AudioCommand::UpdateMusicalDeadlines(update) = command.prepare(&mut schedule, &run.audio.memory()).unwrap()
     else {
         panic!("deadline update")
     };
-    let memory =
-        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| update.apply());
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| update.apply());
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     assert!(recorded.iter().all(|at| at.dsp_sample() == 48000));
     for invalid in ["[]", "[144,60]", "[144,128,1]", "[240,1,2]"] {
@@ -88,9 +83,7 @@ fn command_capture_replay_retimes_shared_musical_starts_and_stops() {
     let first = play_at(&mut run, start.clone(), 0.3);
     let second = play_at(&mut run, start.offset_frames(37), 0.5);
     let absolute = play_at(&mut run, 240.into(), 0.2);
-    run.audio
-        .stop_at(first, stop.clone(), Fade::linear(0.001))
-        .unwrap();
+    run.audio.stop_at(first, stop.clone(), Fade::linear(0.001)).unwrap();
     run.audio.stop_at(second, stop, Fade::NONE).unwrap();
     run.audio.stop_at(absolute, 910.into(), Fade::NONE).unwrap();
     run.render(120);
@@ -104,11 +97,7 @@ fn command_capture_replay_retimes_shared_musical_starts_and_stops() {
     let log = capture.snapshot();
     assert_eq!(log.status.unavailable, 0);
     assert!(run.samples[..240].iter().all(|sample| *sample == 0.0));
-    assert!(
-        run.samples[500..1000]
-            .iter()
-            .any(|sample| sample.abs() > 0.01)
-    );
+    assert!(run.samples[500..1000].iter().any(|sample| sample.abs() > 0.01));
     drop(clock);
     drop(start);
     assert_eq!(replay(log, &[1, 37, 127]), run.samples);
@@ -127,9 +116,7 @@ fn command_capture_replay_does_not_overwrite_a_queued_tempo_edit_with_old_start_
     assert_eq!(start.dsp_sample(), 480);
     assert!(run.samples[..960].iter().all(|sample| *sample == 0.0));
     assert!(run.samples[960..].iter().any(|sample| sample.abs() > 0.01));
-    run.audio
-        .stop_at(voice, start.offset_frames(300), Fade::NONE)
-        .unwrap();
+    run.audio.stop_at(voice, start.offset_frames(300), Fade::NONE).unwrap();
     run.render(300);
     capture.stop();
     let log = capture.snapshot();
@@ -138,8 +125,7 @@ fn command_capture_replay_does_not_overwrite_a_queued_tempo_edit_with_old_start_
 }
 
 #[test]
-fn command_capture_replay_snapshot_trigger_freezes_a_shared_voice_deadline_before_late_tempo_dispatch()
- {
+fn command_capture_replay_snapshot_trigger_freezes_a_shared_voice_deadline_before_late_tempo_dispatch() {
     use acacia_audio_mixer::mixer::snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp};
     let mut run = Run::new();
     let mut clock = BeatClock::new(run.audio.clock_handle());

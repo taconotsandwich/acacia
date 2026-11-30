@@ -13,14 +13,7 @@ fn destroy_requires_and_uses_callback_deferral() {
     script_commands::enter_deferred();
     let seams = ScriptSeams::default();
     {
-        let mut ctx = ScriptCtx::new(
-            self_entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams,
-        );
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         ctx.destroy(victim);
         assert!(ctx.is_alive(victim), "deferred destroy waits for flush");
     }
@@ -34,14 +27,7 @@ fn destroy_requires_and_uses_callback_deferral() {
     assert!(!script_commands::is_deferred());
     let seams2 = ScriptSeams::default();
     let result = catch_unwind(AssertUnwindSafe(|| {
-        let mut ctx = ScriptCtx::new(
-            self_entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams2,
-        );
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams2);
         ctx.destroy(victim2);
     }));
     assert!(result.is_err());
@@ -60,21 +46,11 @@ fn destroy_delayed_fires_after_delay_and_non_positive_is_immediate() {
     let seams = ScriptSeams::default();
     script_commands::enter_deferred();
     {
-        let mut ctx = ScriptCtx::new(
-            self_entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams,
-        );
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         ctx.destroy_delayed(delayed, 0.5);
         assert!(ctx.is_alive(delayed), "alive right after scheduling");
         ctx.destroy_delayed(now, 0.0);
-        assert!(
-            ctx.is_alive(now),
-            "non-positive delay waits for the callback flush"
-        );
+        assert!(ctx.is_alive(now), "non-positive delay waits for the callback flush");
     }
     script_commands::flush_core_commands(&mut world);
     script_commands::exit_deferred();
@@ -98,14 +74,7 @@ fn destroy_delayed_covers_a_child_reparented_earlier_in_the_callback() {
     let seams = ScriptSeams::default();
     script_commands::enter_deferred();
     {
-        let mut ctx = ScriptCtx::new(
-            self_entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams,
-        );
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         // The reparent is queued ahead of the destroy, so the subtree the
         // destroy collects at the flush already holds `child`.
         ctx.set_parent(child, root);
@@ -131,14 +100,7 @@ fn destroy_delayed_non_finite_delay_destroys_at_the_flush() {
     let seams = ScriptSeams::default();
     script_commands::enter_deferred();
     {
-        let mut ctx = ScriptCtx::new(
-            self_entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams,
-        );
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         ctx.destroy_delayed(nan, f32::NAN);
         ctx.destroy_delayed(forever, f32::INFINITY);
         assert!(ctx.is_alive(nan), "waits for the callback flush");
@@ -148,10 +110,7 @@ fn destroy_delayed_non_finite_delay_destroys_at_the_flush() {
 
     // Gone at the flush with no tick: a NaN or infinite timer would never fire.
     assert!(!world.is_alive(nan), "NaN delay destroys at the flush");
-    assert!(
-        !world.is_alive(forever),
-        "infinite delay destroys at the flush"
-    );
+    assert!(!world.is_alive(forever), "infinite delay destroys at the flush");
 }
 
 // ---- Structural commands: set_enabled --------------------------------------
@@ -166,14 +125,7 @@ fn set_enabled_toggles_disabled_marker() {
 
     let seams = ScriptSeams::default();
     {
-        let mut ctx = ScriptCtx::new(
-            self_entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams,
-        );
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         ctx.set_enabled(node, false);
         assert!(ctx.is_alive(node));
     }
@@ -185,14 +137,7 @@ fn set_enabled_toggles_disabled_marker() {
 
     let seams2 = ScriptSeams::default();
     {
-        let mut ctx = ScriptCtx::new(
-            self_entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams2,
-        );
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams2);
         ctx.set_enabled(node, true);
     }
     script_commands::flush_core_commands(&mut world);
@@ -207,11 +152,7 @@ fn set_enabled_toggles_disabled_marker() {
 
 /// Apply the callback barrier.
 fn land(world: &mut World) {
-    crate::transitions::land_pending_enables(
-        world,
-        &ScriptSeams::default(),
-        crate::invoke::FrameTiming::default(),
-    );
+    crate::transitions::land_pending_enables(world, &ScriptSeams::default(), crate::invoke::FrameTiming::default());
 }
 
 /// Apply the callback barrier and read the ECS bit.
@@ -234,15 +175,8 @@ fn set_script_enabled_updates_the_ecs_bit_at_the_callback_barrier() {
 
     let seams = ScriptSeams::default();
     {
-        let mut ctx = ScriptCtx::new(
-            entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams,
-        )
-        .for_instance(health_id);
+        let mut ctx =
+            ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams).for_instance(health_id);
         ctx.set_script_enabled(false);
     }
     assert!(
@@ -252,15 +186,8 @@ fn set_script_enabled_updates_the_ecs_bit_at_the_callback_barrier() {
 
     let seams2 = ScriptSeams::default();
     {
-        let mut ctx = ScriptCtx::new(
-            entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams2,
-        )
-        .for_instance(health_id);
+        let mut ctx =
+            ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams2).for_instance(health_id);
         ctx.set_script_enabled(true);
     }
     assert!(script_enabled(&mut world, entity, health_id));
@@ -273,14 +200,7 @@ fn set_script_enabled_outside_a_dispatch_panics() {
     let entity = world.spawn();
     let seams = ScriptSeams::default();
     // No `for_instance`: nothing names which of the entity's instances `self` is.
-    let mut ctx = ScriptCtx::new(
-        entity,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(&world),
-        &seams,
-    );
+    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
     ctx.set_script_enabled(false);
 }
 
@@ -299,14 +219,7 @@ fn component_toggle_waits_for_the_barrier_and_only_changes_its_target() {
     world.insert_resource(NativeScriptStates::new());
     let seams = ScriptSeams::default();
     {
-        let mut ctx = ScriptCtx::new(
-            entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams,
-        );
+        let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         assert!(ctx.set_component_enabled::<EnginePosition>(other, false));
         assert!(!ctx.set_component_enabled::<Health>(other, false));
         assert!(world.is_component_enabled::<EnginePosition>(other));

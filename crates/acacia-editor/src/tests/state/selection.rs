@@ -4,10 +4,7 @@ use uuid::Uuid;
 fn multi_selected_state() -> EditorState {
     let ids = [Uuid::new_v4().to_string(), Uuid::new_v4().to_string()];
     let mut state = EditorState::default();
-    state.set_nodes(vec![
-        Node::new(ids[0].clone(), "A"),
-        Node::new(ids[1].clone(), "B"),
-    ]);
+    state.set_nodes(vec![Node::new(ids[0].clone(), "A"), Node::new(ids[1].clone(), "B")]);
     state.select_nodes(&ids);
     state
 }

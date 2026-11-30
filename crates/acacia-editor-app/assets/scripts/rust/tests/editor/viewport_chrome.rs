@@ -44,23 +44,13 @@ fn project(packages: &[&str]) -> (tempfile::TempDir, App, SessionThread, acacia_
 fn rect(app: &App, entity: acacia_core::Entity, id: &str) -> UiElementRect {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui_mount::presentation_element_rect(
-        &app.world,
-        document,
-        document.element_handle(id).unwrap(),
-    )
-    .unwrap()
+    acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(id).unwrap()).unwrap()
 }
 
 /// Where `id` sits in `outer`, and its size.
 fn place(app: &App, entity: acacia_core::Entity, id: &str, outer: UiElementRect) -> [f32; 4] {
     let rect = rect(app, entity, id);
-    [
-        rect.x - outer.x,
-        rect.y - outer.y,
-        rect.width.get(),
-        rect.height.get(),
-    ]
+    [rect.x - outer.x, rect.y - outer.y, rect.width.get(), rect.height.get()]
 }
 
 /// Whether `id` shows, takes presses, and shows the active chip.
@@ -98,13 +88,7 @@ fn host_view(thread: &SessionThread) -> i32 {
 }
 
 fn profile_index(thread: &SessionThread) -> i32 {
-    thread
-        .handle()
-        .read()
-        .snapshot
-        .presentation
-        .game_view
-        .profile_index
+    thread.handle().read().snapshot.presentation.game_view.profile_index
 }
 
 fn popup_open(app: &App, entity: acacia_core::Entity) -> bool {
@@ -153,11 +137,7 @@ fn hint(app: &mut App, entity: acacia_core::Entity, id: &str) -> Option<String> 
 
 #[test]
 fn world_tools_float_in_a_pill_over_the_world_view() {
-    let (_temp, mut app, thread, entity) = project(&[
-        "acacia-rendering",
-        "acacia-rendering2d",
-        "acacia-rendering3d",
-    ]);
+    let (_temp, mut app, thread, entity) = project(&["acacia-rendering", "acacia-rendering2d", "acacia-rendering3d"]);
     let panel = rect(&app, entity, "world-panel");
     let view = rect(&app, entity, "world-input");
     assert_eq!(
@@ -165,10 +145,7 @@ fn world_tools_float_in_a_pill_over_the_world_view() {
         (panel.x, panel.y),
         "no title or toolbar row sits over the view"
     );
-    assert_eq!(
-        place(&app, entity, "viewport-tools", view),
-        [8.0, 8.0, 175.0, 24.0]
-    );
+    assert_eq!(place(&app, entity, "viewport-tools", view), [8.0, 8.0, 175.0, 24.0]);
     let pill = rect(&app, entity, "viewport-tools");
     for (id, x) in [
         ("viewport-tool-select", 2.0),
@@ -203,15 +180,9 @@ fn world_tools_float_in_a_pill_over_the_world_view() {
 fn a_project_without_rendering_has_no_view_chips() {
     let (_temp, mut app, thread, entity) = project(&[]);
     let view = rect(&app, entity, "world-input");
-    assert_eq!(
-        place(&app, entity, "viewport-tools", view),
-        [8.0, 8.0, 110.0, 24.0]
-    );
+    assert_eq!(place(&app, entity, "viewport-tools", view), [8.0, 8.0, 110.0, 24.0]);
     let pill = rect(&app, entity, "viewport-tools");
-    assert_eq!(
-        place(&app, entity, "viewport-frame", pill),
-        [88.0, 2.0, 20.0, 20.0]
-    );
+    assert_eq!(place(&app, entity, "viewport-frame", pill), [88.0, 2.0, 20.0, 20.0]);
     assert!(!state(&app, entity, "viewport-view-3d").0);
     assert!(!state(&app, entity, "viewport-view-2d").0);
     assert_eq!(
@@ -229,10 +200,7 @@ fn a_project_without_rendering_has_no_view_chips() {
     run_until_idle(&mut app);
     assert_eq!(state(&app, entity, "viewport-frame"), (true, true, false));
     press(&mut app, entity, "viewport-tool-move");
-    assert_eq!(
-        state(&app, entity, "viewport-tool-move"),
-        (true, true, true)
-    );
+    assert_eq!(state(&app, entity, "viewport-tool-move"), (true, true, true));
     assert!(!state(&app, entity, "viewport-tool-select").2);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -242,21 +210,14 @@ fn a_project_without_rendering_has_no_view_chips() {
 /// view the host refuses leaves them as they were.
 #[test]
 fn view_chips_follow_the_host_view_even_when_it_refuses_one() {
-    let (temp, mut app, thread, entity) = project(&[
-        "acacia-rendering",
-        "acacia-rendering2d",
-        "acacia-rendering3d",
-    ]);
+    let (temp, mut app, thread, entity) = project(&["acacia-rendering", "acacia-rendering2d", "acacia-rendering3d"]);
     assert_eq!(host_view(&thread), 0);
     assert!(state(&app, entity, "viewport-view-3d").2);
     assert!(!state(&app, entity, "viewport-view-2d").2);
 
     press(&mut app, entity, "viewport-view-2d");
     assert_eq!(host_view(&thread), 1);
-    assert!(
-        state(&app, entity, "viewport-view-3d").2,
-        "the chip waits for the host"
-    );
+    assert!(state(&app, entity, "viewport-view-3d").2, "the chip waits for the host");
     app.world.resource_mut::<EditorSurfaces>().viewport_view = (1, false);
     run_until_idle(&mut app);
     assert!(state(&app, entity, "viewport-view-2d").2);
@@ -289,14 +250,8 @@ fn game_view_toolbar_follows_slint() {
     let (_temp, mut app, thread, entity) = project(&[]);
     activity::show(&mut app, "game-view");
     let panel = rect(&app, entity, "game-panel");
-    assert_eq!(
-        place(&app, entity, "game-profile", panel),
-        [8.0, 2.0, 168.0, 22.0]
-    );
-    assert_eq!(
-        place(&app, entity, "game-stats", panel),
-        [327.0, 2.0, 28.0, 22.0]
-    );
+    assert_eq!(place(&app, entity, "game-profile", panel), [8.0, 2.0, 168.0, 22.0]);
+    assert_eq!(place(&app, entity, "game-stats", panel), [327.0, 2.0, 28.0, 22.0]);
     let stage = place(&app, entity, "game-stage", panel);
     assert_eq!(stage[1], 26.0, "the stage starts under the toolbar");
     assert_eq!(
@@ -332,10 +287,7 @@ fn game_view_toolbar_follows_slint() {
     let frame = rect(&app, entity, "game-input");
     let stats = rect(&app, entity, "game-stats-overlay");
     assert_eq!(stats.x, frame.x + 8.0);
-    assert_eq!(
-        stats.y + stats.height.get(),
-        frame.y + frame.height.get() - 8.0
-    );
+    assert_eq!(stats.y + stats.height.get(), frame.y + frame.height.get() - 8.0);
     assert_eq!(
         (stats.width.get(), stats.height.get()),
         ((frame.width.get() - 16.0).min(460.0), 30.0)
@@ -357,9 +309,7 @@ fn letterboxed(stage: UiElementRect) -> [f32; 2] {
 
 /// Gives the Game View's dock leaf `height`, as dragging a splitter does.
 fn resize_game_view(app: &mut App, height: f32) {
-    let dock = app
-        .world
-        .resource_mut::<acacia_editor_ui::dock::EditorDock>();
+    let dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
     let leaf = dock
         .frames
         .get_mut(&0)
@@ -381,18 +331,8 @@ fn the_game_stage_letterboxes_the_frame_at_the_players_aspect() {
     activity::show(&mut app, "game-view");
     choose_profile(&mut app, entity, "1");
     assert_eq!(profile_index(&thread), 1);
-    assert_eq!(
-        text(&app, entity, "game-profile-value"),
-        "Player (640 x 360)"
-    );
-    for height in [
-        None,
-        Some(400.0),
-        Some(401.0),
-        Some(402.0),
-        Some(601.0),
-        Some(602.0),
-    ] {
+    assert_eq!(text(&app, entity, "game-profile-value"), "Player (640 x 360)");
+    for height in [None, Some(400.0), Some(401.0), Some(402.0), Some(601.0), Some(602.0)] {
         if let Some(height) = height {
             resize_game_view(&mut app, height);
             run_until_idle(&mut app);
@@ -449,10 +389,7 @@ fn camera_effects_chip_follows_the_host_and_project_capability() {
     assert!(!follows());
     press(&mut app, entity, id);
     assert!(follows(), "the authored action reaches viewport state");
-    assert!(
-        !state(&app, entity, id).2,
-        "the chip waits for the host frame"
-    );
+    assert!(!state(&app, entity, id).2, "the chip waits for the host frame");
     app.world
         .resource_mut::<EditorSurfaces>()
         .viewport_follows_game_camera_effects = follows();

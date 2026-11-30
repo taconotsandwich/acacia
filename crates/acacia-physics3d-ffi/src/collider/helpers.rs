@@ -79,9 +79,7 @@ impl From<ColliderProps3D> for FfiColliderProps {
     }
 }
 
-pub(super) fn collider_props_from_ffi(
-    ffi: FfiColliderProps,
-) -> Result<ColliderProps3D, StatusCode> {
+pub(super) fn collider_props_from_ffi(ffi: FfiColliderProps) -> Result<ColliderProps3D, StatusCode> {
     Ok(ColliderProps3D {
         filter: acacia_ecs::CollisionFilter {
             membership: ffi.collision_membership,

@@ -10,9 +10,7 @@ mod parse;
 pub fn acacia_test(args: TokenStream, item: TokenStream) -> TokenStream {
     let args = parse_macro_input!(args as parse::Options);
     let item = parse_macro_input!(item as ItemStruct);
-    expand(args, item)
-        .unwrap_or_else(syn::Error::into_compile_error)
-        .into()
+    expand(args, item).unwrap_or_else(syn::Error::into_compile_error).into()
 }
 
 fn expand(options: parse::Options, mut item: ItemStruct) -> syn::Result<proc_macro2::TokenStream> {
@@ -59,15 +57,8 @@ fn expand(options: parse::Options, mut item: ItemStruct) -> syn::Result<proc_mac
                     }
                 };
                 for (name, _) in &case.fields {
-                    if !fields
-                        .named
-                        .iter()
-                        .any(|field| field.ident.as_ref() == Some(name))
-                    {
-                        return Err(syn::Error::new_spanned(
-                            name,
-                            "parameter does not name a case field",
-                        ));
+                    if !fields.named.iter().any(|field| field.ident.as_ref() == Some(name)) {
+                        return Err(syn::Error::new_spanned(name, "parameter does not name a case field"));
                     }
                 }
                 let (names, values): (Vec<_>, Vec<_>) = case.fields.into_iter().unzip();
@@ -138,12 +129,9 @@ pub fn after_each(args: TokenStream, item: TokenStream) -> TokenStream {
 
 fn hook(args: TokenStream, item: TokenStream, name: &str) -> TokenStream {
     if !args.is_empty() {
-        return syn::Error::new(
-            proc_macro2::Span::call_site(),
-            "hook attributes take no arguments",
-        )
-        .into_compile_error()
-        .into();
+        return syn::Error::new(proc_macro2::Span::call_site(), "hook attributes take no arguments")
+            .into_compile_error()
+            .into();
     }
     let mut function = parse_macro_input!(item as ItemFn);
     function.sig.ident = format_ident!("{name}");

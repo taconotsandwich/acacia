@@ -6,9 +6,7 @@ use acacia_node::node_component::{field_error, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 use glam::{Quat, Vec3};
 
-use crate::{
-    AudioPortal, AudioRoom, AudioSurface, MultiPositionEmitter, MultiPositionMode, ReverbZoneBounds,
-};
+use crate::{AudioPortal, AudioRoom, AudioSurface, MultiPositionEmitter, MultiPositionMode, ReverbZoneBounds};
 
 /// Register the node descriptor and codecs for `AudioRoom`.
 pub fn register_audio_room_descriptor(registry: &mut NodeComponentRegistry) {
@@ -68,23 +66,14 @@ fn floats<const N: usize>(values: [f32; N]) -> Value {
     Value::Array(values.map(|value| Value::Float(f64::from(value))).to_vec())
 }
 
-fn vector<const N: usize>(
-    component: &str,
-    key: &str,
-    table: &Table,
-    default: [f32; N],
-) -> Result<[f32; N], NodeError> {
+fn vector<const N: usize>(component: &str, key: &str, table: &Table, default: [f32; N]) -> Result<[f32; N], NodeError> {
     let Some(value) = table.get(key) else {
         return Ok(default);
     };
     numbers(component, key, value)
 }
 
-fn numbers<const N: usize>(
-    component: &str,
-    key: &str,
-    value: &Value,
-) -> Result<[f32; N], NodeError> {
+fn numbers<const N: usize>(component: &str, key: &str, value: &Value) -> Result<[f32; N], NodeError> {
     let message = || field_error(component, key, format!("must hold {N} numbers"));
     let values = value
         .as_array()
@@ -112,9 +101,7 @@ impl DescriptorFieldGroup for BoundsFields {
             ("Rotation", desc::FieldType::Quat),
         ]
         .into_iter()
-        .map(|(suffix, ty)| {
-            desc::field_descriptor!(key(field, suffix), format!("{_display} {suffix}"), ty)
-        })
+        .map(|(suffix, ty)| desc::field_descriptor!(key(field, suffix), format!("{_display} {suffix}"), ty))
         .collect()
     }
 
@@ -149,12 +136,7 @@ impl DescriptorFieldGroup for BoundsFields {
             }),
             "Box" => Ok(ReverbZoneBounds::Box {
                 center,
-                half_extents: Vec3::from_array(vector(
-                    component,
-                    &key(field, "HalfExtents"),
-                    table,
-                    [5.0; 3],
-                )?),
+                half_extents: Vec3::from_array(vector(component, &key(field, "HalfExtents"), table, [5.0; 3])?),
                 rotation: Quat::from_array(vector(
                     component,
                     &key(field, "Rotation"),
@@ -185,10 +167,7 @@ impl DescriptorFieldGroup for EmitterPositions {
     }
 
     fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
-        let positions = value
-            .iter()
-            .map(|position| floats(position.to_array()))
-            .collect();
+        let positions = value.iter().map(|position| floats(position.to_array())).collect();
         table.insert(field.to_string(), Value::Array(positions));
     }
 
@@ -229,11 +208,7 @@ impl DescriptorField for MultiPositionMode {
         match value.as_str() {
             Some("SingleSource") => Ok(Self::SingleSource),
             Some("MultiSource") => Ok(Self::MultiSource),
-            _ => Err(field_error(
-                component,
-                field,
-                "must be SingleSource or MultiSource",
-            )),
+            _ => Err(field_error(component, field, "must be SingleSource or MultiSource")),
         }
     }
 }

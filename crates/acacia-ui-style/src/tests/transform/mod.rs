@@ -10,9 +10,7 @@ use crate::computed::ComputedStyle;
 use crate::dimension::Angle;
 use crate::property::LengthPercentage;
 use crate::property::registry::descriptor_by_name;
-use crate::transform::{
-    Perspective, Scale, Transform, TransformList, TransformOp, TransformOrigin, Translate,
-};
+use crate::transform::{Perspective, Scale, Transform, TransformList, TransformOp, TransformOrigin, Translate};
 
 /// Two points are the same place, to within the error a few float multiplies
 /// leave behind.
@@ -30,10 +28,7 @@ fn the_identity_transform_moves_nothing_and_says_so() {
     assert!(identity.is_identity());
     assert_eq!(identity, Transform::default());
     assert_eq!(identity.apply([12.0, -4.0]), [12.0, -4.0]);
-    assert_eq!(
-        identity.map_rect([3.0, 5.0, 20.0, 10.0]),
-        [3.0, 5.0, 20.0, 10.0]
-    );
+    assert_eq!(identity.map_rect([3.0, 5.0, 20.0, 10.0]), [3.0, 5.0, 20.0, 10.0]);
     assert!(
         !Transform::translation(1.0, 0.0).is_identity(),
         "a transform that moves something is not the identity"
@@ -83,11 +78,7 @@ fn a_transform_about_a_point_leaves_that_point_where_it_was() {
     assert_at(grown.apply(centre), centre, "scale about a point");
     // A quarter turn clockwise takes the point to the right of the centre to
     // the point below it, because the canvas counts y downwards.
-    assert_at(
-        turned.apply([60.0, 20.0]),
-        [50.0, 30.0],
-        "a quarter turn clockwise",
-    );
+    assert_at(turned.apply([60.0, 20.0]), [50.0, 30.0], "a quarter turn clockwise");
 }
 
 #[test]
@@ -129,20 +120,13 @@ fn mapping_a_rectangle_is_exact_when_axis_aligned_and_bounds_when_not() {
     let turned = Transform::rotation(std::f32::consts::FRAC_PI_4);
     let [x, y, width, height] = turned.map_rect([-5.0, -5.0, 10.0, 10.0]);
     let diagonal = 10.0 * std::f32::consts::SQRT_2;
-    assert_at(
-        [width, height],
-        [diagonal, diagonal],
-        "the diamond's bounds",
-    );
+    assert_at([width, height], [diagonal, diagonal], "the diamond's bounds");
     assert_at([x, y], [-diagonal / 2.0, -diagonal / 2.0], "centred bounds");
 }
 
 #[test]
 fn an_origin_resolves_against_the_border_box_and_defaults_to_its_centre() {
-    assert_eq!(
-        TransformOrigin::default().resolve([80.0, 40.0]),
-        [40.0, 20.0]
-    );
+    assert_eq!(TransformOrigin::default().resolve([80.0, 40.0]), [40.0, 20.0]);
     let corner = TransformOrigin {
         x: LengthPercentage::Px(0.0),
         y: LengthPercentage::Percent(100.0),
@@ -206,11 +190,7 @@ fn a_percentage_inside_a_transform_resolves_against_the_border_box() {
 fn the_individual_properties_apply_outside_the_transform_list() {
     let style = styled(&[("transform", "translate(10px)"), ("scale", "2")]);
 
-    assert_eq!(
-        style.scale,
-        Scale { x: 2.0, y: 2.0 },
-        "one number scales both"
-    );
+    assert_eq!(style.scale, Scale { x: 2.0, y: 2.0 }, "one number scales both");
     // CSS composes `translate * rotate * scale * transform`, so the list moves
     // the point first and the individual scale grows what the list produced.
     assert_at(
@@ -326,10 +306,7 @@ fn the_3d_functions_are_stored_one_way_each() {
         "a tilt leaves the plane"
     );
 
-    let identity = styled(&[(
-        "transform",
-        "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)",
-    )]);
+    let identity = styled(&[("transform", "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)")]);
     assert!(identity.resolved_transform([10.0, 10.0]).is_identity());
     assert_eq!(
         styled(&[("perspective", "250px"), ("backface-visibility", "hidden")]).perspective,
@@ -359,9 +336,6 @@ fn a_3d_function_written_wrongly_is_refused() {
     }
     let perspective = descriptor_by_name("perspective").expect("`perspective` is a longhand");
     for refused in ["-4px", "10%", "auto"] {
-        assert!(
-            perspective.parse_value(refused).is_err(),
-            "`perspective: {refused}`"
-        );
+        assert!(perspective.parse_value(refused).is_err(), "`perspective: {refused}`");
     }
 }

@@ -41,40 +41,26 @@ fn typed_edits_preserve_unrelated_comments_and_validate_with_the_runtime_compile
     let original = document();
     let text = String::from_utf8(original.bytes)
         .unwrap()
-        .replace(
-            "translation_scale = 1.0",
-            "translation_scale = 1.0 # project units",
-        )
-        .replace(
-            "[[map.mappings]]",
-            "# root motion ownership\n[[map.mappings]]",
-        );
+        .replace("translation_scale = 1.0", "translation_scale = 1.0 # project units")
+        .replace("[[map.mappings]]", "# root motion ownership\n[[map.mappings]]");
     let original = RetargetMapDocument::parse(text.as_bytes()).unwrap();
-    let changed = original
-        .edited(RetargetMapEdit::TranslationScale(2.0))
-        .unwrap();
+    let changed = original.edited(RetargetMapEdit::TranslationScale(2.0)).unwrap();
     let text = std::str::from_utf8(changed.source_bytes()).unwrap();
     assert!(text.contains("translation_scale = 2.0 # project units"));
     assert!(text.contains("# root motion ownership\n[[map.mappings]]"));
     assert_eq!(original.descriptor().translation_scale, 1.0);
     assert_eq!(changed.descriptor().translation_scale, 2.0);
     changed.validate(&skeleton(), &skeleton()).unwrap();
-    let invalid = changed
-        .edited(RetargetMapEdit::TranslationScale(0.0))
-        .unwrap();
+    let invalid = changed.edited(RetargetMapEdit::TranslationScale(0.0)).unwrap();
     assert!(invalid.validate(&skeleton(), &skeleton()).is_err());
 }
 
 #[test]
 fn mapping_edits_round_trip_empty_and_populated_tables_without_mutating_the_original() {
     let original = document();
-    let changed = original
-        .edited(RetargetMapEdit::RemoveMapping { index: 0 })
-        .unwrap();
+    let changed = original.edited(RetargetMapEdit::RemoveMapping { index: 0 }).unwrap();
     assert!(changed.descriptor().mappings.is_empty());
-    let changed = changed
-        .edited(RetargetMapEdit::AppendMapping(mapping()))
-        .unwrap();
+    let changed = changed.edited(RetargetMapEdit::AppendMapping(mapping())).unwrap();
     assert_eq!(changed.descriptor().mappings.len(), 1);
     changed.validate(&skeleton(), &skeleton()).unwrap();
     let mut replacement = mapping();
@@ -85,10 +71,7 @@ fn mapping_edits_round_trip_empty_and_populated_tables_without_mutating_the_orig
             mapping: replacement,
         })
         .unwrap();
-    assert_eq!(
-        changed.descriptor().mappings[0].source.0,
-        ["root", "hand/left"]
-    );
+    assert_eq!(changed.descriptor().mappings[0].source.0, ["root", "hand/left"]);
     assert!(changed.validate(&skeleton(), &skeleton()).is_err());
     assert_eq!(original.descriptor().mappings[0].source.0, ["root"]);
     assert!(matches!(
@@ -116,9 +99,7 @@ fn chain() -> RetargetChainMapping {
 
 #[test]
 fn chain_edits_keep_the_row_comments_and_a_cleared_goal_leaves_the_source() {
-    let appended = document()
-        .edited(RetargetMapEdit::AppendChain(chain()))
-        .unwrap();
+    let appended = document().edited(RetargetMapEdit::AppendChain(chain())).unwrap();
     assert_eq!(appended.descriptor().chains, [chain()]);
     let text = std::str::from_utf8(appended.source_bytes())
         .unwrap()
@@ -156,9 +137,7 @@ fn chain_edits_keep_the_row_comments_and_a_cleared_goal_leaves_the_source() {
         cleared.edited(RetargetMapEdit::RemoveChain { index: 1 }),
         Err(RetargetAuthoringError::MappingIndex(1))
     ));
-    let removed = cleared
-        .edited(RetargetMapEdit::RemoveChain { index: 0 })
-        .unwrap();
+    let removed = cleared.edited(RetargetMapEdit::RemoveChain { index: 0 }).unwrap();
     assert!(removed.descriptor().chains.is_empty());
     assert_eq!(removed.descriptor().mappings, [mapping()]);
     let reread = RetargetMapDocument::parse(removed.source_bytes()).unwrap();
@@ -172,9 +151,7 @@ fn root_motion_requires_an_explicit_mapped_pair_and_can_be_removed_again() {
         source: BonePath::new(["root"]),
         target: BonePath::new(["root"]),
     };
-    let changed = original
-        .edited(RetargetMapEdit::RootMotion(Some(pair)))
-        .unwrap();
+    let changed = original.edited(RetargetMapEdit::RootMotion(Some(pair))).unwrap();
     assert!(
         changed
             .validate(&skeleton(), &skeleton())
@@ -196,8 +173,7 @@ fn saved_source_conflicts_are_detected_even_when_a_draft_is_valid() {
     let changed = original
         .edited(RetargetMapEdit::UnmappedBones(UnmappedBonePolicy::RestPose))
         .unwrap();
-    RetargetMapDocument::check_saved_source(original.source_bytes(), original.source_bytes())
-        .unwrap();
+    RetargetMapDocument::check_saved_source(original.source_bytes(), original.source_bytes()).unwrap();
     assert!(matches!(
         RetargetMapDocument::check_saved_source(original.source_bytes(), changed.source_bytes()),
         Err(RetargetAuthoringError::ExternalSourceChange)
@@ -248,20 +224,14 @@ fn exact_path_matching_does_not_guess_leaf_names_or_ambiguous_paths() {
             .iter()
             .map(|mapping| mapping.target.0.clone())
             .collect::<Vec<_>>(),
-        vec![
-            vec!["root"],
-            vec!["root", "left", "tip"],
-            vec!["root", "right", "tip"]
-        ]
+        vec![vec!["root"], vec!["root", "left", "tip"], vec!["root", "right", "tip"]]
     );
     assert_eq!(original.descriptor().mappings.len(), 1);
     let repeat = changed.match_exact_paths(&source, &target).unwrap();
     assert_eq!(repeat.source_bytes(), changed.source_bytes());
 
     // A bone a chain walks through is already driven.
-    let without_root = original
-        .edited(RetargetMapEdit::RemoveMapping { index: 0 })
-        .unwrap();
+    let without_root = original.edited(RetargetMapEdit::RemoveMapping { index: 0 }).unwrap();
     let mut left = chain();
     left.source = RetargetChain {
         root: BonePath::new(["root"]),
@@ -312,8 +282,7 @@ fn unapplied_history_restores_exact_bytes_and_apply_starts_a_new_draft_history()
 
 #[test]
 fn draft_branching_discards_only_redo_and_noop_edits_leave_history_alone() {
-    let mut session =
-        RetargetEditorSession::new(AssetId::new(), "map.acaciadata".into(), document());
+    let mut session = RetargetEditorSession::new(AssetId::new(), "map.acaciadata".into(), document());
     assert!(!session.replace_draft(session.document().clone()));
     assert!(!session.snapshot().can_undo);
     let changed = session

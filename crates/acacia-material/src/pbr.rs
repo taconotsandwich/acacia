@@ -4,9 +4,8 @@ use std::collections::BTreeSet;
 use acacia_core::Asset;
 use acacia_ecs::Resource;
 use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
-    BufferStore, GpuDevice, Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle,
-    TextureHandle, TextureStore,
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice,
+    Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle, TextureHandle, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
@@ -14,9 +13,9 @@ use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 
 use crate::material::{
-    AlphaMode, AssetTextureSource, BaseTextureSource, ForwardPipelineLayouts, Material,
-    MaterialGpuSignature, MaterialPipelineKind, MaterialTextureBindings, MaterialTextureSources,
-    PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_SLOT_COUNT, PbrTextureSources, TextureSampler,
+    AlphaMode, AssetTextureSource, BaseTextureSource, ForwardPipelineLayouts, Material, MaterialGpuSignature,
+    MaterialPipelineKind, MaterialTextureBindings, MaterialTextureSources, PBR_TEXTURE_BASE_COLOR,
+    PBR_TEXTURE_SLOT_COUNT, PbrTextureSources, TextureSampler,
 };
 
 mod bind_group;
@@ -26,8 +25,7 @@ mod parameters {
     include!("../../../bindings/output/pbr_parameters.rs");
 }
 pub use parameters::{
-    Anisotropy, Clearcoat, Eye, Hair, ShadingModel, ShadingPath, Sheen, Specular, Subsurface,
-    Transmission,
+    Anisotropy, Clearcoat, Eye, Hair, ShadingModel, ShadingPath, Sheen, Specular, Subsurface, Transmission,
 };
 #[cfg(feature = "shader-authoring")]
 mod shader_sources;

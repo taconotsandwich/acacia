@@ -49,20 +49,8 @@ fn a_case_only_page_clash_fails_the_build() {
 #[test]
 fn groups_folding_to_one_page_fail_the_build() {
     let error = check_pages(&[
-        entry(
-            Language::CSharp,
-            "A.Io",
-            "X",
-            "A.Io.X",
-            "api/csharp/A.Io/X.md",
-        ),
-        entry(
-            Language::CSharp,
-            "A.IO",
-            "Y",
-            "A.IO.Y",
-            "api/csharp/A.IO/Y.md",
-        ),
+        entry(Language::CSharp, "A.Io", "X", "A.Io.X", "api/csharp/A.Io/X.md"),
+        entry(Language::CSharp, "A.IO", "Y", "A.IO.Y", "api/csharp/A.IO/Y.md"),
     ])
     .unwrap_err();
     assert!(error.contains("`A.Io` and `A.IO`"), "{error}");
@@ -157,8 +145,7 @@ fn a_page_lists_its_members_and_leaves_out_what_is_empty() {
 fn a_link_to_the_site_is_relative_to_the_page_it_is_on() {
     let mut entry = with_members();
     entry.content.docs = format!("See [`Other`]({SITE_ROOT}api/rust/x/struct.Other.html#field.a).");
-    entry.content.sections[1].members[0].docs =
-        format!("<a href=\"{SITE_ROOT}api/csharp/A/B.html\">B</a>");
+    entry.content.sections[1].members[0].docs = format!("<a href=\"{SITE_ROOT}api/csharp/A/B.html\">B</a>");
 
     let page = render_page(&entry);
 
@@ -257,10 +244,7 @@ fn the_script_crate_comes_ahead_of_the_engine_crates() {
     );
     let summary = fs::read_to_string(source.join("SUMMARY.md")).unwrap();
     let script = summary.find("# Script API").unwrap();
-    assert!(
-        script < summary.find("# Engine crates").unwrap(),
-        "{summary}"
-    );
+    assert!(script < summary.find("# Engine crates").unwrap(), "{summary}");
     fs::remove_dir_all(&source).unwrap();
 }
 

@@ -7,9 +7,7 @@ use super::*;
 #[test]
 fn authored_2d_physics_rate_configures_the_canonical_clock() {
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = acacia_app::SettingsScope::Project
-        .directory(dir.path(), None)
-        .unwrap();
+    let settings_dir = acacia_app::SettingsScope::Project.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("physics2d.acaciadata"),
@@ -29,12 +27,8 @@ fn authored_2d_physics_rate_configures_the_canonical_clock() {
     configure_fixed_timestep(&mut app, &config.engine_packages).unwrap();
 
     assert_eq!(
-        app.world
-            .resource::<acacia_ecs::FixedTimestep>()
-            .fixed_delta_secs,
-        app.world
-            .resource::<acacia_physics2d::PhysicsConfig2D>()
-            .fixed_timestep
+        app.world.resource::<acacia_ecs::FixedTimestep>().fixed_delta_secs,
+        app.world.resource::<acacia_physics2d::PhysicsConfig2D>().fixed_timestep
     );
 }
 
@@ -42,9 +36,7 @@ fn authored_2d_physics_rate_configures_the_canonical_clock() {
 #[test]
 fn authored_3d_physics_rate_configures_the_canonical_clock() {
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = acacia_app::SettingsScope::Project
-        .directory(dir.path(), None)
-        .unwrap();
+    let settings_dir = acacia_app::SettingsScope::Project.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("physics.acaciadata"),
@@ -64,12 +56,8 @@ fn authored_3d_physics_rate_configures_the_canonical_clock() {
     configure_fixed_timestep(&mut app, &config.engine_packages).unwrap();
 
     assert_eq!(
-        app.world
-            .resource::<acacia_ecs::FixedTimestep>()
-            .fixed_delta_secs,
-        app.world
-            .resource::<acacia_physics3d::PhysicsConfig3D>()
-            .fixed_timestep
+        app.world.resource::<acacia_ecs::FixedTimestep>().fixed_delta_secs,
+        app.world.resource::<acacia_physics3d::PhysicsConfig3D>().fixed_timestep
     );
 }
 
@@ -78,11 +66,10 @@ fn authored_3d_physics_rate_configures_the_canonical_clock() {
 fn invalid_3d_physics_rate_names_the_real_settings_file() {
     let mut app = App::new();
     app.add_plugins(DefaultPlugins);
-    app.world
-        .insert_resource(acacia_physics3d::PhysicsConfig3D {
-            fixed_timestep: 0.2,
-            ..Default::default()
-        });
+    app.world.insert_resource(acacia_physics3d::PhysicsConfig3D {
+        fixed_timestep: 0.2,
+        ..Default::default()
+    });
     let config = RuntimeConfig {
         engine_packages: vec!["acacia-physics3d".to_string()],
         ..RuntimeConfig::default()
@@ -112,10 +99,7 @@ fn conflicting_physics_rates_are_rejected() {
     };
     app.world.insert_resource(physics3d);
     let config = RuntimeConfig {
-        engine_packages: vec![
-            "acacia-physics2d".to_string(),
-            "acacia-physics3d".to_string(),
-        ],
+        engine_packages: vec!["acacia-physics2d".to_string(), "acacia-physics3d".to_string()],
         ..RuntimeConfig::default()
     };
 

@@ -3,21 +3,12 @@ use super::*;
 const I32: fn() -> WireShape = || WireShape::Text("i32");
 
 // a { Inner: seq<b> }, b { Inner: option<a> }.
-static A: WireStruct = WireStruct::new(
-    "a",
-    &[("Inner", || WireShape::Seq(|| WireShape::Struct(&B)))],
-);
-static B: WireStruct = WireStruct::new(
-    "b",
-    &[("Inner", || WireShape::Option(|| WireShape::Struct(&A)))],
-);
+static A: WireStruct = WireStruct::new("a", &[("Inner", || WireShape::Seq(|| WireShape::Struct(&B)))]);
+static B: WireStruct = WireStruct::new("b", &[("Inner", || WireShape::Option(|| WireShape::Struct(&A)))]);
 
 // outer { Inner: tree }, tree { Inner: seq<tree> }.
 static OUTER: WireStruct = WireStruct::new("outer", &[("Inner", || WireShape::Struct(&TREE))]);
-static TREE: WireStruct = WireStruct::new(
-    "tree",
-    &[("Inner", || WireShape::Seq(|| WireShape::Struct(&TREE)))],
-);
+static TREE: WireStruct = WireStruct::new("tree", &[("Inner", || WireShape::Seq(|| WireShape::Struct(&TREE)))]);
 
 // grid { Inner: seq<i32> }.
 static GRID: WireStruct = WireStruct::new("grid", &[("Inner", || WireShape::Seq(I32))]);
@@ -64,29 +55,16 @@ fn each_argument_starts_outside_every_struct() {
 }
 
 // chain { Next: option<chain> }, which C# rejects as a struct layout cycle.
-static CHAIN: WireStruct = WireStruct::new(
-    "chain",
-    &[("Next", || WireShape::Option(|| WireShape::Struct(&CHAIN)))],
-);
+static CHAIN: WireStruct = WireStruct::new("chain", &[("Next", || WireShape::Option(|| WireShape::Struct(&CHAIN)))]);
 
 // ping { Next: option<pong> }, pong { Back: option<ping> }.
-static PING: WireStruct = WireStruct::new(
-    "ping",
-    &[("Next", || WireShape::Option(|| WireShape::Struct(&PONG)))],
-);
-static PONG: WireStruct = WireStruct::new(
-    "pong",
-    &[("Back", || WireShape::Option(|| WireShape::Struct(&PING)))],
-);
+static PING: WireStruct = WireStruct::new("ping", &[("Next", || WireShape::Option(|| WireShape::Struct(&PONG)))]);
+static PONG: WireStruct = WireStruct::new("pong", &[("Back", || WireShape::Option(|| WireShape::Struct(&PING)))]);
 
 // rope { Knots: seq<chain> }: the Vec is outside the cycle, so it does not count.
-static ROPE: WireStruct = WireStruct::new(
-    "rope",
-    &[("Knots", || WireShape::Seq(|| WireShape::Struct(&CHAIN)))],
-);
+static ROPE: WireStruct = WireStruct::new("rope", &[("Knots", || WireShape::Seq(|| WireShape::Struct(&CHAIN)))]);
 
-const ONLY_OPTION: &str =
-    "holds itself through an Option alone; a struct cycle must pass through a Vec";
+const ONLY_OPTION: &str = "holds itself through an Option alone; a struct cycle must pass through a Vec";
 
 #[test]
 #[should_panic(expected = "`chain` holds itself through an Option alone")]

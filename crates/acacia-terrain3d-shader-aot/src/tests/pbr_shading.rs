@@ -30,18 +30,11 @@ fn terrain_forward_selected_entries_match_shared_bindings_and_portable_limits() 
     let mut covered = BTreeSet::new();
     for variant in validate_variant_set(terrain_forward()).unwrap() {
         let module = naga::front::wgsl::parse_str(&variant.wgsl).unwrap();
-        let info = naga::valid::Validator::new(
-            naga::valid::ValidationFlags::all(),
-            naga::valid::Capabilities::all(),
-        )
-        .validate(&module)
-        .unwrap();
+        let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+            .validate(&module)
+            .unwrap();
         let used = |name: &str| {
-            let index = module
-                .entry_points
-                .iter()
-                .position(|entry| entry.name == name)
-                .unwrap();
+            let index = module.entry_points.iter().position(|entry| entry.name == name).unwrap();
             let entry = info.get_entry_point(index);
             module
                 .global_variables
@@ -63,10 +56,7 @@ fn terrain_forward_selected_entries_match_shared_bindings_and_portable_limits() 
             "terrain must use the same actual current-output camera ABI as mesh lighting"
         );
         for binding in [(0, 0), (2, 0), (2, 1), (3, 0), (3, 1), (3, 7), (3, 9)] {
-            assert!(
-                vertex.contains_key(&binding),
-                "vertex misses {binding:?}: {vertex:?}"
-            );
+            assert!(vertex.contains_key(&binding), "vertex misses {binding:?}: {vertex:?}");
         }
         for binding in [0, 1, 2, 3, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 22] {
             assert!(
@@ -113,8 +103,7 @@ fn terrain_forward_selected_entries_match_shared_bindings_and_portable_limits() 
                     matches!(
                         module.types[module.global_variables[**handle].ty].inner,
                         naga::TypeInner::Image {
-                            class: naga::ImageClass::Sampled { .. }
-                                | naga::ImageClass::Depth { .. },
+                            class: naga::ImageClass::Sampled { .. } | naga::ImageClass::Depth { .. },
                             ..
                         }
                     )

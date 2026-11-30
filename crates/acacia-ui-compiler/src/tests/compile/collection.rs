@@ -22,9 +22,7 @@ fn virtual_list_configuration_is_typed_and_rejects_invalid_extents() {
     let markup = |attributes: &str| {
         document(
             ROW,
-            &format!(
-                "<list-view data-items=\"rows\" data-item-template=\"row\" {attributes}></list-view>"
-            ),
+            &format!("<list-view data-items=\"rows\" data-item-template=\"row\" {attributes}></list-view>"),
         )
     };
     let compiled = compile(&markup("item-height=\"32\" overscan=\"3\"")).unwrap();
@@ -64,11 +62,7 @@ fn template_local_ids_are_scoped_to_their_definition() {
 
 /// The sources every binding of `compiled` reads, in compiled order.
 fn sources(compiled: &CompiledUiDocument) -> Vec<CompiledItemSource> {
-    compiled
-        .item_bindings()
-        .iter()
-        .map(|binding| binding.source)
-        .collect()
+    compiled.item_bindings().iter().map(|binding| binding.source).collect()
 }
 
 #[test]
@@ -82,10 +76,7 @@ fn a_template_compiles_once_where_the_document_root_does_not_reach_it() {
         None,
         "a template is copied per record, never walked to from the root"
     );
-    assert_eq!(
-        compiled.string(compiled.element(template.root).unwrap().tag),
-        "div"
-    );
+    assert_eq!(compiled.string(compiled.element(template.root).unwrap().tag), "div");
 
     let view = compiled.collection_views()[0];
     assert_eq!(view.element, body_children(&compiled)[0]);
@@ -118,12 +109,7 @@ fn a_template_binding_reads_a_field_a_key_or_a_position() {
         ],
         "a binding is recorded once the element that carries it is compiled"
     );
-    assert!(
-        compiled
-            .item_bindings()
-            .iter()
-            .all(|binding| binding.template == 0)
-    );
+    assert!(compiled.item_bindings().iter().all(|binding| binding.template == 0));
 
     let field = compiled.collection_fields()[0];
     assert_eq!(field.id, label);
@@ -193,11 +179,8 @@ fn a_declared_slot_name_inside_a_template_is_refused() {
 
 #[test]
 fn a_record_reference_outside_a_template_is_refused() {
-    let errors = compile(&document(
-        ROW,
-        "<label data-bind-text=\"$item.label\"></label>",
-    ))
-    .expect_err("nothing outside a template is projected from a record");
+    let errors = compile(&document(ROW, "<label data-bind-text=\"$item.label\"></label>"))
+        .expect_err("nothing outside a template is projected from a record");
 
     assert_eq!(
         kinds(&errors),
@@ -262,9 +245,7 @@ fn a_template_states_its_identity_on_its_root_and_only_there() {
     .expect_err("a record needs a key");
     assert_eq!(
         kinds(&missing),
-        [UiCompileErrorKind::MissingItemKey {
-            name: "row".to_owned()
-        }]
+        [UiCompileErrorKind::MissingItemKey { name: "row".to_owned() }]
     );
 
     let inner = compile(&document(
@@ -280,10 +261,7 @@ fn a_template_states_its_identity_on_its_root_and_only_there() {
 
     let outside = compile(&document(ROW, "<div data-item-key=\"$key\"></div>"))
         .expect_err("nothing outside a template stands for a record");
-    assert_eq!(
-        kinds(&outside),
-        [UiCompileErrorKind::ItemKeyOutsideTemplate]
-    );
+    assert_eq!(kinds(&outside), [UiCompileErrorKind::ItemKeyOutsideTemplate]);
 }
 
 #[test]
@@ -293,12 +271,8 @@ fn a_template_holds_exactly_the_one_element_a_record_is_projected_as() {
     assert_eq!(
         kinds(&empty),
         [
-            UiCompileErrorKind::EmptyItemTemplate {
-                name: "row".to_owned()
-            },
-            UiCompileErrorKind::UnknownItemTemplate {
-                name: "row".to_owned()
-            },
+            UiCompileErrorKind::EmptyItemTemplate { name: "row".to_owned() },
+            UiCompileErrorKind::UnknownItemTemplate { name: "row".to_owned() },
         ]
     );
 
@@ -317,9 +291,7 @@ fn a_template_holds_exactly_the_one_element_a_record_is_projected_as() {
                 name: "row".to_owned(),
                 count: 2,
             },
-            UiCompileErrorKind::UnknownItemTemplate {
-                name: "row".to_owned()
-            },
+            UiCompileErrorKind::UnknownItemTemplate { name: "row".to_owned() },
         ]
     );
 }
@@ -331,10 +303,7 @@ fn a_template_does_not_project_a_collection_of_its_own() {
          </ui-template>";
     let errors = compile(&document(markup, LIST)).expect_err("a template repeats nothing itself");
 
-    assert_eq!(
-        kinds(&errors),
-        [UiCompileErrorKind::CollectionInsideTemplate]
-    );
+    assert_eq!(kinds(&errors), [UiCompileErrorKind::CollectionInsideTemplate]);
 }
 
 #[test]
@@ -364,8 +333,6 @@ fn a_template_is_declared_once() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::DuplicateItemTemplate {
-            name: "row".to_owned()
-        }]
+        [UiCompileErrorKind::DuplicateItemTemplate { name: "row".to_owned() }]
     );
 }

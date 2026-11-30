@@ -3,9 +3,8 @@ use std::num::NonZeroU32;
 use acacia_rhi::{PipelineConstant, PipelineConstantType, PipelineConstantValue};
 
 use super::{
-    BindGroupLayout, ColorTargetState, ComputePipeline, DepthStencilState, MultisampleState,
-    PipelineLayout, PrimitiveState, RenderPipeline, ShaderModule, ShaderStage, VertexAttribute,
-    VertexStepMode,
+    BindGroupLayout, ColorTargetState, ComputePipeline, DepthStencilState, MultisampleState, PipelineLayout,
+    PrimitiveState, RenderPipeline, ShaderModule, ShaderStage, VertexAttribute, VertexStepMode,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -54,8 +53,7 @@ impl PipelineLayoutDescriptor<'_> {
             .iter()
             .enumerate()
             .map(|(index, layout)| {
-                let layout = layout
-                    .ok_or_else(|| format!("pipeline bind group layout {index} is absent"))?;
+                let layout = layout.ok_or_else(|| format!("pipeline bind group layout {index} is absent"))?;
                 if layout.is_destroyed() {
                     return Err(format!("pipeline bind group layout {index} is destroyed"));
                 }
@@ -111,10 +109,7 @@ impl RenderPipelineDescriptor<'_> {
             .ok_or_else(|| "Acacia pipelines require an explicit layout".to_string())?;
         let vertex = acacia_rhi::VertexState {
             shader: self.vertex.module.raw(),
-            entry_point: self
-                .vertex
-                .module
-                .entry(ShaderStage::Vertex, self.vertex.entry_point)?,
+            entry_point: self.vertex.module.entry(ShaderStage::Vertex, self.vertex.entry_point)?,
             buffers: self
                 .vertex
                 .buffers
@@ -122,24 +117,16 @@ impl RenderPipelineDescriptor<'_> {
                 .copied()
                 .map(VertexBufferLayout::to_rhi)
                 .collect(),
-            constants: pipeline_constants(
-                self.vertex.module,
-                self.vertex.compilation_options.constants,
-            )?,
+            constants: pipeline_constants(self.vertex.module, self.vertex.compilation_options.constants)?,
         };
         let fragment = self
             .fragment
             .map(|fragment| {
                 Ok::<_, String>(acacia_rhi::FragmentState {
                     shader: fragment.module.raw(),
-                    entry_point: fragment
-                        .module
-                        .entry(ShaderStage::Fragment, fragment.entry_point)?,
+                    entry_point: fragment.module.entry(ShaderStage::Fragment, fragment.entry_point)?,
                     targets: fragment.targets.to_vec(),
-                    constants: pipeline_constants(
-                        fragment.module,
-                        fragment.compilation_options.constants,
-                    )?,
+                    constants: pipeline_constants(fragment.module, fragment.compilation_options.constants)?,
                 })
             })
             .transpose()?;
@@ -186,10 +173,7 @@ impl ComputePipelineDescriptor<'_> {
 #[derive(Debug)]
 pub struct PipelineCacheData;
 
-fn pipeline_constants(
-    shader: &ShaderModule,
-    values: &[(&str, f64)],
-) -> Result<Vec<PipelineConstant>, String> {
+fn pipeline_constants(shader: &ShaderModule, values: &[(&str, f64)]) -> Result<Vec<PipelineConstant>, String> {
     let mut constants = values
         .iter()
         .map(|(name, value)| {
@@ -225,29 +209,20 @@ fn constant_value(ty: PipelineConstantType, value: f64) -> Result<PipelineConsta
         return Err("pipeline constant is not finite".to_string());
     }
     match ty {
-        PipelineConstantType::Bool if value == 0.0 || value == 1.0 => {
-            Ok(PipelineConstantValue::Bool(value != 0.0))
-        }
-        PipelineConstantType::I32
-            if value.fract() == 0.0 && value >= i32::MIN as f64 && value <= i32::MAX as f64 =>
-        {
+        PipelineConstantType::Bool if value == 0.0 || value == 1.0 => Ok(PipelineConstantValue::Bool(value != 0.0)),
+        PipelineConstantType::I32 if value.fract() == 0.0 && value >= i32::MIN as f64 && value <= i32::MAX as f64 => {
             Ok(PipelineConstantValue::I32(value as i32))
         }
-        PipelineConstantType::U32
-            if value.fract() == 0.0 && value >= 0.0 && value <= u32::MAX as f64 =>
-        {
+        PipelineConstantType::U32 if value.fract() == 0.0 && value >= 0.0 && value <= u32::MAX as f64 => {
             Ok(PipelineConstantValue::U32(value as u32))
         }
         PipelineConstantType::F32 if value >= f32::MIN as f64 && value <= f32::MAX as f64 => {
             Ok(PipelineConstantValue::F32(value as f32))
         }
-        PipelineConstantType::F16 => Err(
-            "f16 pipeline constants must be baked into the shader artifact at build time"
-                .to_string(),
-        ),
-        _ => Err(format!(
-            "pipeline constant value {value} cannot represent {ty:?}"
-        )),
+        PipelineConstantType::F16 => {
+            Err("f16 pipeline constants must be baked into the shader artifact at build time".to_string())
+        }
+        _ => Err(format!("pipeline constant value {value} cannot represent {ty:?}")),
     }
 }
 

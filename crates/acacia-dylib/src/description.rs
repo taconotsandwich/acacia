@@ -81,10 +81,7 @@ impl DescribedPlugin {
 /// `info` must be null or point to the description of a trusted acacia plugin
 /// whose `load` and `unload` are sound to run, and the description and the code
 /// it names must stay valid while the plugin is loaded.
-pub(crate) unsafe fn read_description(
-    info: *const PluginInfo,
-    library: &str,
-) -> Result<DescribedPlugin, PluginFault> {
+pub(crate) unsafe fn read_description(info: *const PluginInfo, library: &str) -> Result<DescribedPlugin, PluginFault> {
     let invalid = |reason: &str| PluginFault::InvalidPlugin {
         library: library.to_owned(),
         reason: reason.to_owned(),
@@ -115,11 +112,9 @@ pub(crate) unsafe fn read_description(
     // SAFETY: under `PLUGIN_ABI`, `name` and `version` are null or NUL-terminated
     // strings in the plugin's static data, valid with its description;
     // `read_c_str` handles the null case.
-    let name =
-        unsafe { read_c_str(info.name) }.ok_or_else(|| invalid("its name is null or not UTF-8"))?;
+    let name = unsafe { read_c_str(info.name) }.ok_or_else(|| invalid("its name is null or not UTF-8"))?;
     // SAFETY: as for `name` above.
-    let version = unsafe { read_c_str(info.version) }
-        .ok_or_else(|| invalid("its version is null or not UTF-8"))?;
+    let version = unsafe { read_c_str(info.version) }.ok_or_else(|| invalid("its version is null or not UTF-8"))?;
 
     if info.export_count == 0 && info.load.is_none() && info.unload.is_none() {
         return Err(PluginFault::EmptyPlugin { library: name });
@@ -141,8 +136,8 @@ pub(crate) unsafe fn read_description(
     for export in exports {
         // SAFETY: each export's `name` comes from the table read above: null or a
         // NUL-terminated static string in the plugin, as `read_c_str` requires.
-        let export_name = unsafe { read_c_str(export.name) }
-            .ok_or_else(|| invalid("an export's name is null or not UTF-8"))?;
+        let export_name =
+            unsafe { read_c_str(export.name) }.ok_or_else(|| invalid("an export's name is null or not UTF-8"))?;
         if export.function.is_null() {
             return Err(invalid("an export has a null function"));
         }
@@ -151,10 +146,7 @@ pub(crate) unsafe fn read_description(
         } else {
             // SAFETY: a non-null signature is, like the name, a NUL-terminated
             // static string in the plugin.
-            Some(
-                unsafe { read_c_str(export.signature) }
-                    .ok_or_else(|| invalid("an export's signature is not UTF-8"))?,
-            )
+            Some(unsafe { read_c_str(export.signature) }.ok_or_else(|| invalid("an export's signature is not UTF-8"))?)
         };
         export_names.push(export_name);
         functions.push(ExportedFunction {

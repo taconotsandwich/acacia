@@ -1,9 +1,7 @@
 use super::{AudioEvents, EventInstance};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_spatial::{
-    spatial::listeners::ListenerSelection, spatial::listeners::ListenerSet,
-};
+use acacia_audio_spatial::{spatial::listeners::ListenerSelection, spatial::listeners::ListenerSet};
 
 impl EventInstance {
     /// Local selection copied from the definition when the event is created.
@@ -33,21 +31,14 @@ impl EventInstance {
                 #[cfg(feature = "dimension-3d")]
                 acacia_audio_mixer::state::options::Placement::At3D(position) => Some(position),
                 #[cfg(feature = "dimension-2d")]
-                acacia_audio_mixer::state::options::Placement::At2D(position) => {
-                    Some(position.extend(0.0))
-                }
+                acacia_audio_mixer::state::options::Placement::At2D(position) => Some(position.extend(0.0)),
                 _ => self.position,
             })
     }
 
     pub(super) fn refresh_listener_builtins(&mut self, listeners: &ListenerSet, speed: f32) {
         self.builtins = self.spatial_position().map_or([0.0; 4], |position| {
-            super::automation_runtime::spatial_builtins(
-                listeners,
-                self.effective_listeners(),
-                position,
-                speed,
-            )
+            super::automation_runtime::spatial_builtins(listeners, self.effective_listeners(), position, speed)
         });
     }
 }
@@ -55,11 +46,7 @@ impl EventInstance {
 impl AudioEvents {
     /// Change desired listener assignment. Existing, scheduled and retiring
     /// voices retry the change during update when the command queue is full.
-    pub fn set_listeners(
-        &mut self,
-        id: AudioEventId,
-        selection: Option<ListenerSelection>,
-    ) -> Result<(), AudioError> {
+    pub fn set_listeners(&mut self, id: AudioEventId, selection: Option<ListenerSelection>) -> Result<(), AudioError> {
         let listeners = self.concurrency.lock().listeners;
         let instance = self.instance_mut(id)?;
         instance.listeners = selection;

@@ -3,8 +3,7 @@ use super::*;
 
 #[test]
 fn exact_multiple_root_callback_observation_qualifies() {
-    qualify_multiple_root_drag(&exact_observation())
-        .expect("exact multiple-root callback observation should qualify");
+    qualify_multiple_root_drag(&exact_observation()).expect("exact multiple-root callback observation should qualify");
 }
 
 #[test]
@@ -19,8 +18,7 @@ fn wrong_root_order_is_rejected() {
         .expect("World projection")
         .order = 0;
 
-    let error =
-        qualify_multiple_root_drag(&observation).expect_err("a wrong root order must not qualify");
+    let error = qualify_multiple_root_drag(&observation).expect_err("a wrong root order must not qualify");
 
     assert!(
         error
@@ -42,8 +40,7 @@ fn damaged_world_subtree_is_rejected() {
         .expect("World child projection")
         .parent_id = None;
 
-    let error = qualify_multiple_root_drag(&observation)
-        .expect_err("a damaged World subtree must not qualify");
+    let error = qualify_multiple_root_drag(&observation).expect_err("a damaged World subtree must not qualify");
 
     assert!(
         error
@@ -59,8 +56,7 @@ fn missing_camera_selection_is_rejected() {
     observation.after.selection.node_id.clear();
     observation.after.selection.node_ids.clear();
 
-    let error = qualify_multiple_root_drag(&observation)
-        .expect_err("missing Camera selection must not qualify");
+    let error = qualify_multiple_root_drag(&observation).expect_err("missing Camera selection must not qualify");
 
     assert!(
         error
@@ -73,17 +69,15 @@ fn missing_camera_selection_is_rejected() {
 #[test]
 fn successful_drop_with_appended_error_is_rejected() {
     let mut observation = exact_observation();
-    observation
-        .appended_diagnostics
-        .push(UiDiagnosticProjection {
-            level: "Error".to_owned(),
-            summary: "unexpected".to_owned(),
-            detail: "unexpected".to_owned(),
-            source: "world nodes".to_owned(),
-        });
+    observation.appended_diagnostics.push(UiDiagnosticProjection {
+        level: "Error".to_owned(),
+        summary: "unexpected".to_owned(),
+        detail: "unexpected".to_owned(),
+        source: "world nodes".to_owned(),
+    });
 
-    let error = qualify_multiple_root_drag(&observation)
-        .expect_err("an unexpected success-path diagnostic must not qualify");
+    let error =
+        qualify_multiple_root_drag(&observation).expect_err("an unexpected success-path diagnostic must not qualify");
 
     assert!(
         error

@@ -5,21 +5,19 @@
 use crate::SsrConfig;
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::ssr_temporal::{
-    DISOCCLUSION_TOLERANCE, HISTORY_ENCODED, HIZ_ENCODED, RESOLVE_ENCODED, SsrTemporalState,
-    TRACE_ENCODED,
+    DISOCCLUSION_TOLERANCE, HISTORY_ENCODED, HIZ_ENCODED, RESOLVE_ENCODED, SsrTemporalState, TRACE_ENCODED,
 };
 use crate::uniforms::{HiZParamsGpu, SsrParamsGpu, SsrTemporalParamsGpu};
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, BufferBindingType, ComputePass,
-    ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, ShaderModuleDescriptor, StorageTextureAccess, TextureSampleType,
-    TextureView, TextureViewDescriptor, TextureViewDimension,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, BufferBindingType, ComputePass, ComputePipeline, ComputePipelineDescriptor,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor, StorageTextureAccess,
+    TextureSampleType, TextureView, TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_gpu::{
-    BufferUsages, GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages, StreamedBuffer,
-    StreamedBuffers, TextureFormat,
+    BufferUsages, GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages, StreamedBuffer, StreamedBuffers,
+    TextureFormat,
 };
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::graph::RenderGraph;
@@ -126,10 +124,9 @@ impl RenderFeature for SsrFeature {
             .as_ref()
             .ok_or_else(|| "baked depth history-copy package missing".to_string())?;
         self.pipelines
-            .get_or_try_build(
-                PostPipelineKey::variant_only(supports_f16, gpu.id()),
-                || SsrPipelines::build(&gpu, trace),
-            )
+            .get_or_try_build(PostPipelineKey::variant_only(supports_f16, gpu.id()), || {
+                SsrPipelines::build(&gpu, trace)
+            })
             .map_err(|error| error.to_string())?;
         build_ssr_hiz_pipelines(&gpu, hiz).map_err(|error| error.to_string())?;
         build_ssr_temporal_pipeline(&gpu, temporal).map_err(|error| error.to_string())?;
@@ -177,9 +174,10 @@ fn store_ssr_history(
 
     // Resolved SSR -> ssr_history (Rgba16Float, full-res).
     let history_view = ssr_history.create_view(&TextureViewDescriptor::default());
-    let history_copy = shader_packages.history_copy.as_ref().ok_or_else(|| {
-        GpuError::ShaderCompilation("baked SSR history-copy package missing".to_string())
-    })?;
+    let history_copy = shader_packages
+        .history_copy
+        .as_ref()
+        .ok_or_else(|| GpuError::ShaderCompilation("baked SSR history-copy package missing".to_string()))?;
     run_texture_copy(
         gpu,
         pass,
@@ -195,9 +193,10 @@ fn store_ssr_history(
     // This frame's depth -> prev_depth (R32Float, full-res), reusing the SSAO
     // R32 copy shader.
     let prev_depth_view = prev_depth.create_view(&TextureViewDescriptor::default());
-    let depth_copy = shader_packages.depth_copy.as_ref().ok_or_else(|| {
-        GpuError::ShaderCompilation("baked depth history-copy package missing".to_string())
-    })?;
+    let depth_copy = shader_packages
+        .depth_copy
+        .as_ref()
+        .ok_or_else(|| GpuError::ShaderCompilation("baked depth history-copy package missing".to_string()))?;
     run_texture_copy(
         gpu,
         pass,

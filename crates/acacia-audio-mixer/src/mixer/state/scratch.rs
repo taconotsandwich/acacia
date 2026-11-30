@@ -74,25 +74,19 @@ impl Shape {
     fn bytes(self) -> Result<u64, AudioError> {
         let allocations = [
             bytes::<f32>(self.decoded)?,
-            bytes::<f32>(self.samples)?
-                .checked_mul(3)
-                .ok_or_else(overflow)?,
-            bytes::<f32>(self.source)?
-                .checked_mul(3)
-                .ok_or_else(overflow)?,
+            bytes::<f32>(self.samples)?.checked_mul(3).ok_or_else(overflow)?,
+            bytes::<f32>(self.source)?.checked_mul(3).ok_or_else(overflow)?,
             bytes::<f64>(self.frames)?,
-            bytes::<f32>(self.frames)?
-                .checked_mul(2)
-                .ok_or_else(overflow)?,
+            bytes::<f32>(self.frames)?.checked_mul(2).ok_or_else(overflow)?,
             bytes::<[f32; reverb_zones::MAX_ROUTE_SENDS]>(self.frames)?,
             bytes::<[f32; acacia_audio_voice::voice::modulation::MAX_MODULATORS]>(self.frames)?
                 .checked_mul(2)
                 .ok_or_else(overflow)?,
             acacia_audio_core::resample::ResampleScratch::storage_bytes() as u64,
         ];
-        allocations.into_iter().try_fold(0_u64, |total, value| {
-            total.checked_add(value).ok_or_else(overflow)
-        })
+        allocations
+            .into_iter()
+            .try_fold(0_u64, |total, value| total.checked_add(value).ok_or_else(overflow))
     }
 }
 
@@ -121,8 +115,7 @@ impl RenderScratch {
         let resample = acacia_audio_core::resample::ResampleScratch::new(memory)?;
         let mut sidechain_inputs = acacia_audio_voice::voice::sidechain::SidechainInputs::default();
         sidechain_inputs.reserve(shape.frames);
-        let mut effect_modulation =
-            acacia_audio_voice::voice::modulation::block::ModulationBlock::default();
+        let mut effect_modulation = acacia_audio_voice::voice::modulation::block::ModulationBlock::default();
         effect_modulation.reserve(shape.frames);
         Ok(Self {
             speaker_output: None,

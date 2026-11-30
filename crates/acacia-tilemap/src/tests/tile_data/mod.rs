@@ -48,19 +48,9 @@ fn all_cell_state_and_bounds_round_trip() {
 
 #[test]
 fn new_rejects_cells_that_do_not_fill_the_bounds() {
-    let err = TileData::new(rect(0, 0, 2, 2), vec![TileCell::EMPTY; 3])
-        .expect_err("three cells for four");
-    assert_eq!(
-        err,
-        TileDataLenMismatch {
-            expected: 4,
-            actual: 3
-        }
-    );
-    assert_eq!(
-        err.to_string(),
-        "3 tile cells do not fill bounds of 4 cells"
-    );
+    let err = TileData::new(rect(0, 0, 2, 2), vec![TileCell::EMPTY; 3]).expect_err("three cells for four");
+    assert_eq!(err, TileDataLenMismatch { expected: 4, actual: 3 });
+    assert_eq!(err.to_string(), "3 tile cells do not fill bounds of 4 cells");
 }
 
 #[test]
@@ -96,10 +86,7 @@ fn payload_bounds_must_be_representable() {
         )
         .unwrap();
         let error = load(&bytes).expect_err("unrepresentable bounds must fail");
-        assert!(
-            error.to_string().contains("are not representable"),
-            "{error}"
-        );
+        assert!(error.to_string().contains("are not representable"), "{error}");
     }
 }
 
@@ -122,8 +109,7 @@ fn payloads_without_bounds_are_refused() {
         vec![occupied(0); 6],
         vec![None, occupied(300)],
     ] {
-        let bytes =
-            typed_payload::encode(TileData::TYPE_NAME, &UnboundedTileData { tiles }).unwrap();
+        let bytes = typed_payload::encode(TileData::TYPE_NAME, &UnboundedTileData { tiles }).unwrap();
         assert!(load(&bytes).is_err(), "a payload without bounds must fail");
     }
 }
@@ -193,10 +179,7 @@ fn set_tile_grows_the_bounds_and_reports_whether_the_cell_changed() {
 
     assert_eq!(data.set_tile(IVec2::new(4, -2), TileCell::new(3)), Ok(true));
     assert_eq!(data.cell_bounds(), rect(4, -2, 1, 1));
-    assert_eq!(
-        data.set_tile(IVec2::new(4, -2), TileCell::new(3)),
-        Ok(false)
-    );
+    assert_eq!(data.set_tile(IVec2::new(4, -2), TileCell::new(3)), Ok(false));
 
     assert_eq!(data.set_tile(IVec2::new(1, 0), TileCell::new(5)), Ok(true));
     assert_eq!(data.cell_bounds(), rect(1, -2, 4, 3));

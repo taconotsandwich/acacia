@@ -1,8 +1,8 @@
 use acacia_ecs::World;
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyTextureInfo};
 use acacia_gpu::{
-    Extent3d, GpuDevice, Origin3d, TextureAspect, TextureDimension, TextureHandle, TexturePool,
-    TextureStore, TextureUsages,
+    Extent3d, GpuDevice, Origin3d, TextureAspect, TextureDimension, TextureHandle, TexturePool, TextureStore,
+    TextureUsages,
 };
 
 use crate::{CameraViewportPixels, RenderGraph};
@@ -54,25 +54,13 @@ fn copy_scene(
     target: TextureHandle,
     viewport: CameraViewportPixels,
 ) -> Result<(), String> {
-    let (Some(gpu), Some(textures)) = (
-        world.get_resource::<GpuDevice>(),
-        world.get_resource::<TextureStore>(),
-    ) else {
+    let (Some(gpu), Some(textures)) = (world.get_resource::<GpuDevice>(), world.get_resource::<TextureStore>()) else {
         return Ok(());
     };
-    let source = textures
-        .texture(source)
-        .map_err(|error| error.to_string())?;
-    let target = textures
-        .texture(target)
-        .map_err(|error| error.to_string())?;
-    if source.format() != target.format()
-        || source.sample_count() != 1
-        || target.sample_count() != 1
-    {
-        return Err(
-            "scene color and capture target must share a format and be single-sampled".into(),
-        );
+    let source = textures.texture(source).map_err(|error| error.to_string())?;
+    let target = textures.texture(target).map_err(|error| error.to_string())?;
+    if source.format() != target.format() || source.sample_count() != 1 || target.sample_count() != 1 {
+        return Err("scene color and capture target must share a format and be single-sampled".into());
     }
     if source.dimension() != TextureDimension::D2
         || target.dimension() != TextureDimension::D2
@@ -85,9 +73,7 @@ fn copy_scene(
     {
         return Err("scene color must cover exactly the capture viewport".into());
     }
-    if !source.usage().contains(TextureUsages::COPY_SRC)
-        || !target.usage().contains(TextureUsages::COPY_DST)
-    {
+    if !source.usage().contains(TextureUsages::COPY_SRC) || !target.usage().contains(TextureUsages::COPY_DST) {
         return Err("capture textures require copy source and destination usage".into());
     }
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {

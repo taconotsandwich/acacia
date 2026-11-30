@@ -1,11 +1,7 @@
 use super::*;
 
 impl BuildService {
-    pub(super) fn drain_scripts(
-        &mut self,
-        session: &mut EditorSession,
-        update: &mut BuildCompletions,
-    ) {
+    pub(super) fn drain_scripts(&mut self, session: &mut EditorSession, update: &mut BuildCompletions) {
         while let Ok(completion) = self.script_rx.try_recv() {
             let job_id = match &completion {
                 BuildScriptsCompletion::Success { job_id, .. }
@@ -19,13 +15,11 @@ impl BuildService {
             update.native_scripts_failed |= self.native_script_build
                 && (cancelled || !matches!(&completion, BuildScriptsCompletion::Success { .. }));
             let event = match completion {
-                BuildScriptsCompletion::Success { outcome, .. } if !cancelled => {
-                    BuildEvent::ScriptsBuilt {
-                        job_id,
-                        outcome: *outcome,
-                        native_changed: self.native_script_build,
-                    }
-                }
+                BuildScriptsCompletion::Success { outcome, .. } if !cancelled => BuildEvent::ScriptsBuilt {
+                    job_id,
+                    outcome: *outcome,
+                    native_changed: self.native_script_build,
+                },
                 completion => {
                     match completion {
                         BuildScriptsCompletion::Cancelled { .. } if !cancelled => {
@@ -34,9 +28,7 @@ impl BuildService {
                         }
                         BuildScriptsCompletion::Failure { error, .. } if !cancelled => {
                             let failed = session.apply_script_build_result(Err(*error));
-                            let kind = failed
-                                .error_kind
-                                .unwrap_or(EditorCommandErrorKind::ExternalTool);
+                            let kind = failed.error_kind.unwrap_or(EditorCommandErrorKind::ExternalTool);
                             session.fail_job(job_id, kind, failed.message);
                         }
                         _ => {}
@@ -46,18 +38,11 @@ impl BuildService {
             };
             self.finish(job_id);
             update.events.push(event);
-            changed(
-                update,
-                &[EditorRefreshHint::Jobs, EditorRefreshHint::Console],
-            );
+            changed(update, &[EditorRefreshHint::Jobs, EditorRefreshHint::Console]);
         }
     }
 
-    pub(super) fn drain_native_plugins(
-        &mut self,
-        session: &mut EditorSession,
-        update: &mut BuildCompletions,
-    ) {
+    pub(super) fn drain_native_plugins(&mut self, session: &mut EditorSession, update: &mut BuildCompletions) {
         while let Ok(completion) = self.native_plugin_rx.try_recv() {
             let job_id = match &completion {
                 NativePluginBuildCompletion::Success { job_id, .. }
@@ -94,18 +79,11 @@ impl BuildService {
             } else {
                 BuildEvent::Finished { job_id }
             });
-            changed(
-                update,
-                &[EditorRefreshHint::Jobs, EditorRefreshHint::Console],
-            );
+            changed(update, &[EditorRefreshHint::Jobs, EditorRefreshHint::Console]);
         }
     }
 
-    pub(super) fn drain_platform(
-        &mut self,
-        session: &mut EditorSession,
-        update: &mut BuildCompletions,
-    ) {
+    pub(super) fn drain_platform(&mut self, session: &mut EditorSession, update: &mut BuildCompletions) {
         const MAX_BUILD_LINES_PER_TICK: usize = 512;
         let mut line_count = 0;
         while line_count < MAX_BUILD_LINES_PER_TICK {
@@ -146,17 +124,14 @@ impl BuildService {
                 if !self.owns(job_id, BuildKind::Platform) {
                     return;
                 }
-                let (ended, errors) = if job_status(session, job_id)
-                    == Some(EditorJobStatus::Cancelled)
-                {
+                let (ended, errors) = if job_status(session, job_id) == Some(EditorJobStatus::Cancelled) {
                     (PlayerBuildResult::Cancelled, Vec::new())
                 } else {
                     changed(update, &[EditorRefreshHint::Console]);
                     match result {
                         Ok(summary) => {
                             let message = format!("Build succeeded: {}.", summary.label);
-                            session
-                                .push_console_entry(ConsoleEntry::info(message.clone(), "build"));
+                            session.push_console_entry(ConsoleEntry::info(message.clone(), "build"));
                             session.complete_job(job_id, message);
                             (PlayerBuildResult::Succeeded, Vec::new())
                         }
@@ -166,13 +141,8 @@ impl BuildService {
                         }
                         Err(error) => {
                             let message = error.to_string();
-                            session
-                                .push_console_entry(ConsoleEntry::error(message.clone(), "build"));
-                            session.fail_job(
-                                job_id,
-                                EditorCommandErrorKind::ExternalTool,
-                                message.clone(),
-                            );
+                            session.push_console_entry(ConsoleEntry::error(message.clone(), "build"));
+                            session.fail_job(job_id, EditorCommandErrorKind::ExternalTool, message.clone());
                             (PlayerBuildResult::Failed, vec![message])
                         }
                     }

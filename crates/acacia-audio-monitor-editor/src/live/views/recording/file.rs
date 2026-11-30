@@ -32,10 +32,7 @@ pub fn newest_capture(project_root: &Path) -> Option<PathBuf> {
                 .file_name()
                 .and_then(|name| name.to_str())
                 .is_some_and(|name| name.starts_with(CAPTURE_PREFIX));
-            named
-                && path
-                    .extension()
-                    .is_some_and(|extension| extension == EXTENSION)
+            named && path.extension().is_some_and(|extension| extension == EXTENSION)
         })
         .max()
 }

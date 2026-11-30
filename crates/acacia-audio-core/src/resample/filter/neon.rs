@@ -18,12 +18,7 @@ pub(super) unsafe fn interpolate(output: &mut [f32], kernels: [&[f32]; 2], blend
 }
 
 #[target_feature(enable = "neon")]
-pub(super) unsafe fn dot(
-    input: &[f32],
-    kernels: [&[f32]; 2],
-    blend: f32,
-    channels: usize,
-) -> [f32; 8] {
+pub(super) unsafe fn dot(input: &[f32], kernels: [&[f32]; 2], blend: f32, channels: usize) -> [f32; 8] {
     // SAFETY: channels is one or two, input covers both kernels' frames,
     // and their matching tap counts are divisible by eight.
     unsafe {

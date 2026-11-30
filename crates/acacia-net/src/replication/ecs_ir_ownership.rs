@@ -10,10 +10,7 @@ pub struct EcsIrEntityOwner {
 }
 
 impl EcsIrEntityOwner {
-    pub fn new(
-        entity: NetworkEntityId,
-        owner: Option<ConnectionId>,
-    ) -> Result<Self, EcsIrWireError> {
+    pub fn new(entity: NetworkEntityId, owner: Option<ConnectionId>) -> Result<Self, EcsIrWireError> {
         if owner == Some(ConnectionId(0)) {
             return Err(EcsIrWireError::ZeroOwnerIdentity);
         }

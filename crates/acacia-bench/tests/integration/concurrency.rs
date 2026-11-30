@@ -35,10 +35,7 @@ impl Process {
     fn finish(mut self) -> Output {
         let deadline = Instant::now() + DEADLINE;
         while self.running() {
-            assert!(
-                Instant::now() < deadline,
-                "benchmark process exceeded deadline"
-            );
+            assert!(Instant::now() < deadline, "benchmark process exceeded deadline");
             thread::sleep(Duration::from_millis(10));
         }
         self.child.take().unwrap().wait_with_output().unwrap()
@@ -71,10 +68,7 @@ fn success(output: Output) {
 
 fn command(root: &Path, home: &Path, arguments: &[&str]) -> Command {
     let mut command = benchmark_command();
-    command
-        .current_dir(root)
-        .env("ACACIA_BENCH_HOME", home)
-        .args(arguments);
+    command.current_dir(root).env("ACACIA_BENCH_HOME", home).args(arguments);
     command
 }
 
@@ -165,14 +159,8 @@ fn separate_benchmark_processes_share_inputs_without_pruning_an_active_namespace
     let mut first = Process::start(first_command);
     let deadline = Instant::now() + DEADLINE;
     while !ready.is_file() {
-        assert!(
-            first.running(),
-            "first benchmark ended before reaching its barrier"
-        );
-        assert!(
-            Instant::now() < deadline,
-            "first benchmark never reached its barrier"
-        );
+        assert!(first.running(), "first benchmark ended before reaching its barrier");
+        assert!(Instant::now() < deadline, "first benchmark never reached its barrier");
         thread::sleep(Duration::from_millis(10));
     }
 
@@ -190,18 +178,11 @@ fn separate_benchmark_processes_share_inputs_without_pruning_an_active_namespace
 
     let second = Process::start(command(&second_root, &home, &["build", "fixture"]));
     success(second.finish());
-    assert!(
-        first.running(),
-        "second build waited for the first run to end"
-    );
+    assert!(first.running(), "second build waited for the first run to end");
     let second_namespace = namespace(&home, &second_root);
     assert_ne!(first_namespace, second_namespace);
     for path in first_artifacts.iter().chain(&first_objects) {
-        assert!(
-            path.exists(),
-            "second build pruned active input {}",
-            path.display()
-        );
+        assert!(path.exists(), "second build pruned active input {}", path.display());
     }
     assert!(first_namespace.join("prepared/set-fixture.json").is_file());
     assert!(second_namespace.join("prepared/set-fixture.json").is_file());
@@ -228,11 +209,7 @@ fn separate_benchmark_processes_share_inputs_without_pruning_an_active_namespace
                 "Verify independent process namespaces sharing a store",
             ],
         );
-        invoke(
-            root,
-            &home,
-            &["run", "fixture", "--repeat=1", "--baseline", baseline],
-        );
+        invoke(root, &home, &["run", "fixture", "--repeat=1", "--baseline", baseline]);
         let retained = read(&latest);
         assert_eq!(retained["samples"][0]["values"][0], expected);
         assert_eq!(retained["reference"][0]["values"][0], expected);

@@ -107,8 +107,7 @@ fn mesh_renderer_shadow_flag_rejects_integer() {
     let mut table = acacia_binary::Table::new();
     table.insert("CastsShadows".into(), acacia_binary::Value::Integer(1));
 
-    let result =
-        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
+    let result = (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
 
     assert!(result.is_err());
     assert!(world.get_component::<MeshRenderer3D>(entity).is_none());
@@ -141,8 +140,5 @@ fn renderer_authored_gi_selection_survives_loading_and_saving() {
         encoded.get("GlobalIllumination"),
         Some(&acacia_binary::Value::String("Lightmap".into()))
     );
-    assert_eq!(
-        encoded.get("LightmapScale"),
-        Some(&acacia_binary::Value::Float(2.5))
-    );
+    assert_eq!(encoded.get("LightmapScale"), Some(&acacia_binary::Value::Float(2.5)));
 }

@@ -52,38 +52,31 @@ pub(crate) mod worker;
 
 #[cfg(any(feature = "authoring", feature = "ui"))]
 pub use authoring::{
-    VIDEO_AUTHORING_OWNER, VIDEO_AUTHORING_SCHEMA_VERSION, VIDEO_RUNTIME_EXTENSION,
-    video_authoring_fragment,
+    VIDEO_AUTHORING_OWNER, VIDEO_AUTHORING_SCHEMA_VERSION, VIDEO_RUNTIME_EXTENSION, video_authoring_fragment,
 };
 #[cfg(any(test, feature = "counter-benchmarks"))]
 #[path = "tests/test_allocation/mod.rs"]
 mod test_allocation;
 
 pub use artifact::{
-    CANONICAL_VIDEO_ARTIFACT_MAGIC, CANONICAL_VIDEO_ARTIFACT_V1,
-    canonical_video_artifact_header_v1, encode_canonical_video_artifact_v1,
-    parse_canonical_video_artifact,
+    CANONICAL_VIDEO_ARTIFACT_MAGIC, CANONICAL_VIDEO_ARTIFACT_V1, canonical_video_artifact_header_v1,
+    encode_canonical_video_artifact_v1, parse_canonical_video_artifact,
 };
 pub use audio_settings::VideoAudioSettings;
-pub use clip::{
-    IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS, VideoClip, VideoClipLoader, VideoMetadata,
-};
+pub use clip::{IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS, VideoClip, VideoClipLoader, VideoMetadata};
 pub use control::VideoSurface;
 pub use decode::registry::{
-    BackendId, BackendPolicy, BackendRegistry, DeclineReason, Declined, DecodeBackend,
-    DecodeOptions, DecodeRequest, Selection, SelectionError, Unsupported,
-    VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_V1,
+    BackendId, BackendPolicy, BackendRegistry, DeclineReason, Declined, DecodeBackend, DecodeOptions, DecodeRequest,
+    Selection, SelectionError, Unsupported, VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_V1,
 };
 pub use decode::{
-    AudioTrack, ColorMatrix, ColorPrimaries, ColorRange, CropRect, DecodeInterrupt, Demuxer,
-    DisplayGeometry, FrameColor, FramePayload, FrameTimeline, InterruptFlag, Packet, Placed,
-    PlaneError, Rotation, SeekLanding, TransferFunction, VideoAudioMetadata, VideoDecoder,
-    VideoError, VideoFrame, VideoTrack, Yuv420Planes, default_registry, install_backends,
+    AudioTrack, ColorMatrix, ColorPrimaries, ColorRange, CropRect, DecodeInterrupt, Demuxer, DisplayGeometry,
+    FrameColor, FramePayload, FrameTimeline, InterruptFlag, Packet, Placed, PlaneError, Rotation, SeekLanding,
+    TransferFunction, VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame, VideoTrack, Yuv420Planes,
+    default_registry, install_backends,
 };
 pub use error::{PlaybackError, VideoErrorCategory};
-pub use events::{
-    VIDEO_EVENT_CAPACITY, VIDEO_EVENT_DISCRIMINANTS_V1, VideoEvent, VideoEventKind, VideoEventQueue,
-};
+pub use events::{VIDEO_EVENT_CAPACITY, VIDEO_EVENT_DISCRIMINANTS_V1, VideoEvent, VideoEventKind, VideoEventQueue};
 pub use filesystem::{FilesystemSources, VideoFilesystemSettings};
 pub use format::{VideoAudioCodec, VideoCodec, VideoContainer};
 pub use instance::{SourceRequest, VideoState, VideoSurfaceId, VideoSurfaceToken};
@@ -92,9 +85,7 @@ pub use presentation::{VideoFit, VideoPresentation};
 #[cfg(feature = "audio")]
 pub use session::AudioRoute;
 pub use session::clock::{ClockSource, ClockStep, Motion, PlaybackClock};
-pub use session::{
-    AudioTick, PlaybackSession, PlaybackState, PresentedFrame, Readiness, SessionUpdate,
-};
+pub use session::{AudioTick, PlaybackSession, PlaybackState, PresentedFrame, Readiness, SessionUpdate};
 pub use snapshot::VideoSnapshot;
 pub use source::{FileSource, MemorySource, VideoSource};
 pub use stream::StreamState;

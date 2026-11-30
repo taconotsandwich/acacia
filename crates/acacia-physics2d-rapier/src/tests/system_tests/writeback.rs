@@ -9,9 +9,7 @@ use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
 use glam::Vec2;
 
 use acacia_physics2d::components::{PrevGlobalTransform2D, Rigidbody2D};
-use acacia_physics2d::systems::writeback::{
-    PhysicsWritebackScratch2D, collect_writeback_data_into,
-};
+use acacia_physics2d::systems::writeback::{PhysicsWritebackScratch2D, collect_writeback_data_into};
 use acacia_physics2d::{PhysicsBackend2D, PhysicsWorlds2D};
 
 use crate::backend::RapierBackend2D;
@@ -24,9 +22,7 @@ fn writeback_scratch_reuses_snapshot_capacity() {
     world.register_component::<LocalTransform2D>("LocalTransform2D");
     world.register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");
     world.insert_resource(PhysicsWorlds2D::from_backend_factory(
-        Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> {
-            Box::new(RapierBackend2D::new())
-        }),
+        Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
         Vec2::new(0.0, -9.81),
     ));
 
@@ -40,10 +36,7 @@ fn writeback_scratch_reuses_snapshot_capacity() {
     worlds
         .get_or_default(rb.world)
         .sync_entity(entity, &rb, Vec2::ZERO, 0.0, None, None);
-    worlds
-        .get_mut(rb.world)
-        .unwrap()
-        .set_linear_velocity(entity, Vec2::X);
+    worlds.get_mut(rb.world).unwrap().set_linear_velocity(entity, Vec2::X);
 
     let mut scratch = PhysicsWritebackScratch2D::default();
     scratch.snapshots.reserve(4);
@@ -66,9 +59,7 @@ fn writeback_skips_a_disabled_body() {
     world.register_component::<LocalTransform2D>("LocalTransform2D");
     world.register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");
     world.insert_resource(PhysicsWorlds2D::from_backend_factory(
-        Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> {
-            Box::new(RapierBackend2D::new())
-        }),
+        Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
         Vec2::new(0.0, -9.81),
     ));
 

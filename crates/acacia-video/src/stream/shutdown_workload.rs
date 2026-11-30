@@ -18,10 +18,7 @@ use std::{
 };
 
 pub(crate) fn clip() -> Arc<VideoClip> {
-    Arc::new(
-        VideoClip::from_bytes(include_bytes!("../decode/fixtures/stereo_audio.webm"))
-            .expect("clip loads"),
-    )
+    Arc::new(VideoClip::from_bytes(include_bytes!("../decode/fixtures/stereo_audio.webm")).expect("clip loads"))
 }
 
 pub(crate) fn budget() -> Arc<DecodeBudget> {
@@ -46,10 +43,7 @@ impl Gate {
         state.entered = true;
         self.changed.notify_all();
         while !state.released {
-            state = self
-                .changed
-                .wait(state)
-                .expect("gate mutex is not poisoned");
+            state = self.changed.wait(state).expect("gate mutex is not poisoned");
         }
     }
 
@@ -75,10 +69,7 @@ impl DecodeInterrupt for Gate {
     }
 
     fn is_interrupted(&self) -> bool {
-        self.state
-            .lock()
-            .expect("gate mutex is not poisoned")
-            .released
+        self.state.lock().expect("gate mutex is not poisoned").released
     }
 }
 
@@ -207,21 +198,16 @@ pub(crate) fn gated_stream_for_clip(
     (stream, gate, dropped, returned_frame)
 }
 
-pub(super) fn blocking_stream(
-    interruptible: bool,
-) -> (StreamState, Arc<Gate>, Arc<AtomicBool>, Arc<DecodeBudget>) {
+pub(super) fn blocking_stream(interruptible: bool) -> (StreamState, Arc<Gate>, Arc<AtomicBool>, Arc<DecodeBudget>) {
     let budget = budget();
-    let (stream, gate, dropped, _returned_frame) =
-        blocking_stream_over(clip(), &budget, interruptible, None, None);
+    let (stream, gate, dropped, _returned_frame) = blocking_stream_over(clip(), &budget, interruptible, None, None);
     (stream, gate, dropped, budget)
 }
 
 /// A blocking stream whose decoder reports, as it drops, how many decoders its
 /// budget still counts.
 #[cfg(test)]
-pub(super) fn witnessed_stream(
-    interruptible: bool,
-) -> (StreamState, Arc<Gate>, mpsc::Receiver<u32>) {
+pub(super) fn witnessed_stream(interruptible: bool) -> (StreamState, Arc<Gate>, mpsc::Receiver<u32>) {
     let (report, live_at_drop) = mpsc::channel();
     let (stream, gate, _dropped, _returned_frame) =
         blocking_stream_over(clip(), &budget(), interruptible, None, Some(report));
@@ -335,10 +321,7 @@ pub(crate) fn failure_races(timed: bool) -> Duration {
             gate.release();
             let deadline = Instant::now() + HANG_DEADLINE;
             while failures.load(Ordering::SeqCst) <= race {
-                assert!(
-                    Instant::now() < deadline,
-                    "shutdown race {race} never reported failure"
-                );
+                assert!(Instant::now() < deadline, "shutdown race {race} never reported failure");
                 std::thread::yield_now();
             }
         }

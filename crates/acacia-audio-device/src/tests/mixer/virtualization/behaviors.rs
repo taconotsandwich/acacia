@@ -3,9 +3,7 @@ use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::command::DuckingRamp;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::{
-    event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings,
-};
+use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
 use acacia_audio_voice::voice::monitor::PlaybackState;
 use std::f32::consts::FRAC_1_SQRT_2;
 
@@ -45,9 +43,7 @@ fn threshold(behavior: VirtualBehavior, db: f32) -> VirtualSettings {
 
 /// Sample `n` holds `(n + 1) / FRAMES`, so the output shows the position.
 fn ramp_samples() -> Vec<f32> {
-    (0..FRAMES)
-        .map(|frame| (frame + 1) as f32 / FRAMES as f32)
-        .collect()
+    (0..FRAMES).map(|frame| (frame + 1) as f32 / FRAMES as f32).collect()
 }
 
 fn ramp_clip() -> AudioClip {
@@ -83,10 +79,7 @@ fn left(output: &[f32]) -> Vec<f32> {
 }
 
 fn close(actual: f32, expected: f32) {
-    assert!(
-        (actual - expected).abs() < 1e-6,
-        "{actual} is not {expected}"
-    );
+    assert!((actual - expected).abs() < 1e-6, "{actual} is not {expected}");
 }
 
 fn at_frame(frame: usize) -> f32 {
@@ -282,11 +275,7 @@ fn threshold_virtualizes_with_spare_slots_and_returns_when_volume_rises() {
         looping: true,
         ..Default::default()
     };
-    let filtered = play(
-        &mut h,
-        quiet.clone(),
-        threshold(VirtualBehavior::Continue, -20.0),
-    );
+    let filtered = play(&mut h, quiet.clone(), threshold(VirtualBehavior::Continue, -20.0));
     let plain = h.audio.play(&ramp_clip(), &quiet).unwrap();
     let filtered_monitor = h.audio.voice_monitor(filtered).unwrap();
     let plain_monitor = h.audio.voice_monitor(plain).unwrap();
@@ -324,11 +313,7 @@ fn a_threshold_just_under_the_volume_stays_physical() {
         ..Default::default()
     };
     let db = 20.0 * 0.5f32.log10();
-    let voice = play(
-        &mut h,
-        options,
-        threshold(VirtualBehavior::Continue, db - 0.01),
-    );
+    let voice = play(&mut h, options, threshold(VirtualBehavior::Continue, db - 0.01));
     let monitor = h.audio.voice_monitor(voice).unwrap();
     h.render(16);
     assert_eq!(monitor.read().state, PlaybackState::Playing);
@@ -337,11 +322,7 @@ fn a_threshold_just_under_the_volume_stays_physical() {
 #[test]
 fn kill_ends_a_voice_under_its_threshold_with_slots_spare() {
     let mut h = Harness::new(4, 4);
-    let voice = play(
-        &mut h,
-        PlayOptions::default(),
-        threshold(VirtualBehavior::Kill, -20.0),
-    );
+    let voice = play(&mut h, PlayOptions::default(), threshold(VirtualBehavior::Kill, -20.0));
     let monitor = h.audio.voice_monitor(voice).unwrap();
     h.render(16);
     assert_eq!(monitor.read().state, PlaybackState::Playing);
@@ -390,12 +371,11 @@ fn every_behavior_leaves_and_returns_without_allocating() {
     let highs = [h.tone(255), h.tone(255), h.tone(255), h.tone(255)];
     let measured = |h: &mut Harness| {
         let mut output = [0.0; 32];
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                h.commands();
-                h.mixer.render(&mut output, 16, 2, 48_000);
-                h.mixer.advance_clock(16);
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            h.commands();
+            h.mixer.render(&mut output, 16, 2, 48_000);
+            h.mixer.advance_clock(16);
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     };
     measured(&mut h);

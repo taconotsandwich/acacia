@@ -1,36 +1,21 @@
 use crate::host::object_string_field;
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
-pub(super) fn node_targets_arg(
-    request: &EditorHostRequest,
-) -> Result<Vec<String>, EditorHostResponse> {
-    match (
-        request.arguments.get("node"),
-        request.arguments.get("nodes"),
-    ) {
+pub(super) fn node_targets_arg(request: &EditorHostRequest) -> Result<Vec<String>, EditorHostResponse> {
+    match (request.arguments.get("node"), request.arguments.get("nodes")) {
         (Some(_), Some(_)) => Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
-            format!(
-                "Route '{}' accepts either 'node' or 'nodes', not both.",
-                request.api
-            ),
+            format!("Route '{}' accepts either 'node' or 'nodes', not both.", request.api),
         )),
         (Some(EditorHostValue::String(node)), None) if !node.is_empty() => Ok(vec![node.clone()]),
         (Some(_), None) => Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
-            format!(
-                "Route '{}' requires 'node' to be a non-empty string.",
-                request.api
-            ),
+            format!("Route '{}' requires 'node' to be a non-empty string.", request.api),
         )),
-        (None, Some(EditorHostValue::List(nodes))) if nodes.is_empty() => {
-            Err(EditorHostResponse::error(
-                EditorHostErrorKind::InvalidArguments,
-                format!("Route '{}' requires 'nodes' not to be empty.", request.api),
-            ))
-        }
+        (None, Some(EditorHostValue::List(nodes))) if nodes.is_empty() => Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!("Route '{}' requires 'nodes' not to be empty.", request.api),
+        )),
         (None, Some(EditorHostValue::List(nodes))) => nodes
             .iter()
             .map(|node| {
@@ -54,17 +39,12 @@ pub(super) fn node_targets_arg(
         )),
         (None, None) => Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
-            format!(
-                "Route '{}' requires exactly one of 'node' or 'nodes'.",
-                request.api
-            ),
+            format!("Route '{}' requires exactly one of 'node' or 'nodes'.", request.api),
         )),
     }
 }
 
-pub(super) fn component_type_arg(
-    request: &EditorHostRequest,
-) -> Result<String, EditorHostResponse> {
+pub(super) fn component_type_arg(request: &EditorHostRequest) -> Result<String, EditorHostResponse> {
     let Some(value) = request.arguments.get("componentType") else {
         return Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
@@ -99,10 +79,7 @@ pub(super) fn property_path_arg(request: &EditorHostRequest) -> Result<String, E
     let Some(value) = request.arguments.get("path") else {
         return Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
-            format!(
-                "Route '{}' requires property path argument 'path'.",
-                request.api
-            ),
+            format!("Route '{}' requires property path argument 'path'.", request.api),
         ));
     };
     property_path_value(value)

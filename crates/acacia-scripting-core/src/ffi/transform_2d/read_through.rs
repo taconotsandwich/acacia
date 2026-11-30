@@ -107,10 +107,7 @@ fn overlaid_local_2d(world: &World, entity: Entity) -> LocalTransform2D {
 ///
 /// Returns `None` when not in deferred mode, when neither `entity` nor any
 /// ancestor is overlay-dirty, or when `entity` has no live `GlobalTransform2D`.
-pub(super) fn overlaid_global_transform_2d(
-    world: &World,
-    entity: Entity,
-) -> Option<GlobalTransform2D> {
+pub(super) fn overlaid_global_transform_2d(world: &World, entity: Entity) -> Option<GlobalTransform2D> {
     if !crate::script_commands::is_deferred() {
         return None;
     }

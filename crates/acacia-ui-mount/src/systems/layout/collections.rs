@@ -21,18 +21,15 @@ pub fn prepare(state: &mut MountedUiInstance) {
         let spacer_style = taffy::Style {
             size: taffy::Size {
                 width: taffy::Dimension::length(0.0),
-                height: taffy::Dimension::length(
-                    (projection.rows.total() - projection.rows.origin).max(0.0),
-                ),
+                height: taffy::Dimension::length((projection.rows.total() - projection.rows.origin).max(0.0)),
             },
             flex_shrink: 0.0,
             ..Default::default()
         };
-        let spacer = *projection.rows.spacer.get_or_insert_with(|| {
-            state
-                .layout_tree
-                .add_node(spacer_style.clone(), view.element)
-        });
+        let spacer = *projection
+            .rows
+            .spacer
+            .get_or_insert_with(|| state.layout_tree.add_node(spacer_style.clone(), view.element));
         state.layout_tree.set_style(spacer, spacer_style);
         let authored = &state.authored_children[view.element as usize];
         let mut children: Vec<_> = authored
@@ -57,8 +54,7 @@ pub fn prepare(state: &mut MountedUiInstance) {
             let mut style = computed_to_taffy(&node.computed_style);
             style.position = taffy::Position::Absolute;
             style.inset.top = taffy::LengthPercentageAuto::length(projection.rows.offsets[logical]);
-            style.inset.left =
-                taffy::LengthPercentageAuto::length(node.item_depth.unwrap_or(0) as f32 * 16.0);
+            style.inset.left = taffy::LengthPercentageAuto::length(node.item_depth.unwrap_or(0) as f32 * 16.0);
             if node.item_depth.is_some() {
                 let padding = match node.computed_style.padding.left {
                     acacia_ui_style::LengthPercentage::Px(px) => px,
@@ -110,10 +106,7 @@ pub fn settle(state: &mut MountedUiInstance) -> bool {
                 changed = true;
             }
         }
-        let records = state
-            .collection_records(view.collection)
-            .unwrap_or_default()
-            .to_vec();
+        let records = state.collection_records(view.collection).unwrap_or_default().to_vec();
         let Some(template) = templates.get(view.template as usize) else {
             continue;
         };

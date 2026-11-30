@@ -32,11 +32,7 @@ pub(crate) fn ffmpeg(arguments: &[&str], output: &Path) {
         .arg(output)
         .output()
         .expect("reference acceptance tests require ffmpeg with libopus");
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }
 
 pub(crate) fn write_signal(path: &Path, rate: u32, channels: u16) {
@@ -113,11 +109,8 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
         "codec fixtures are not prepared"
     );
     let diagnostics = acacia_audio_voice::stream::diagnostics::AudioDiagnostics::default();
-    let (_reclaim_tx, reclaim_rx) = acacia_audio_mixer::mixer::reclaim::reclaim_channel(
-        2,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let (_reclaim_tx, reclaim_rx) =
+        acacia_audio_mixer::mixer::reclaim::reclaim_channel(2, &acacia_audio_core::AudioMemory::default()).unwrap();
     let driver = StreamDriver::new(
         2,
         diagnostics.clone(),
@@ -148,11 +141,9 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
     let monitor = steady.monitor();
     let mut reader = steady.claim();
 
-    crate::workloads::wait::wait_until(
-        "steady stream did not fill",
-        Some(LARGE_CODEC_SEEK_PATIENCE),
-        || (monitor.buffered_frames() >= 36_000).then_some(()),
-    );
+    crate::workloads::wait::wait_until("steady stream did not fill", Some(LARGE_CODEC_SEEK_PATIENCE), || {
+        (monitor.buffered_frames() >= 36_000).then_some(())
+    });
     let started = timed.then(Instant::now);
     let deadline = Instant::now() + LARGE_CODEC_SEEK_PATIENCE;
     let (seeked, _) = driver
@@ -196,11 +187,7 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
         }
         let read = reader.read_interleaved(&mut output, 512);
         missing += 512 - read.frames_read;
-        assert!(
-            output[..read.frames_read * 2]
-                .iter()
-                .all(|sample| sample.is_finite())
-        );
+        assert!(output[..read.frames_read * 2].iter().all(|sample| sample.is_finite()));
         if !timed {
             assert_eq!(read.frames_read, 512);
         }

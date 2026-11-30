@@ -1,8 +1,7 @@
 use std::path::Path;
 
 use crate::{
-    CompleteAcceptanceCatalogQualification, PublishedAcceptanceCatalogArtifact,
-    qualify_published_acceptance_catalog,
+    CompleteAcceptanceCatalogQualification, PublishedAcceptanceCatalogArtifact, qualify_published_acceptance_catalog,
 };
 
 const ACCEPTANCE_CATALOG_PATHS: [&str; 7] = [
@@ -26,10 +25,7 @@ pub fn check_catalog_evidence(args: &[String]) -> Result<String, String> {
     Ok(qualification.marker())
 }
 
-fn qualify_paths(
-    repository_root: &Path,
-    paths: &[&str],
-) -> Result<CompleteAcceptanceCatalogQualification, String> {
+fn qualify_paths(repository_root: &Path, paths: &[&str]) -> Result<CompleteAcceptanceCatalogQualification, String> {
     require_exact_paths(paths)?;
     let artifacts = paths
         .iter()
@@ -45,9 +41,8 @@ fn qualify_paths(
             }
             let bytes = std::fs::read(&path)
                 .map_err(|error| format!("read acceptance evidence {}: {error}", path.display()))?;
-            let after = std::fs::metadata(&path).map_err(|error| {
-                format!("reinspect acceptance evidence {}: {error}", path.display())
-            })?;
+            let after = std::fs::metadata(&path)
+                .map_err(|error| format!("reinspect acceptance evidence {}: {error}", path.display()))?;
             if before.len() != after.len() || after.len() != bytes.len() as u64 {
                 return Err(format!(
                     "acceptance evidence {} changed while it was read",

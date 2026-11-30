@@ -178,11 +178,7 @@ struct ParsedStruct {
 
 /// Parse and validate the struct shape both attributes share, while keeping
 /// each diagnostic tied to the attribute the author actually wrote.
-fn parse_struct(
-    item: TokenStream,
-    attribute: &str,
-    generic_reason: &str,
-) -> syn::Result<ParsedStruct> {
+fn parse_struct(item: TokenStream, attribute: &str, generic_reason: &str) -> syn::Result<ParsedStruct> {
     let mut input: DeriveInput = syn::parse2(item)?;
     reject_generics(&input, attribute, generic_reason)?;
     reject_stray_field_attr(&input.attrs, &input.ident)?;
@@ -208,10 +204,7 @@ fn reject_generics(input: &DeriveInput, attribute: &str, reason: &str) -> syn::R
 }
 
 /// Require a struct and strip its member-level `#[field]` markers.
-fn require_struct_and_strip_fields(
-    input: &mut DeriveInput,
-    attribute: &str,
-) -> syn::Result<Vec<FieldSpec>> {
+fn require_struct_and_strip_fields(input: &mut DeriveInput, attribute: &str) -> syn::Result<Vec<FieldSpec>> {
     match &mut input.data {
         Data::Struct(data) => strip_field_markers(data.fields.iter_mut()),
         Data::Enum(_) | Data::Union(_) => Err(syn::Error::new_spanned(
@@ -242,10 +235,7 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
                     ..
                 }) = value.value
                 else {
-                    return Err(syn::Error::new_spanned(
-                        value,
-                        "network_contract requires a string",
-                    ));
+                    return Err(syn::Error::new_spanned(value, "network_contract requires a string"));
                 };
                 if network_contract.is_some() || name.value().trim().is_empty() {
                     return Err(syn::Error::new_spanned(
@@ -270,10 +260,7 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
             }
             Meta::List(list) if list.path.is_ident("execution_order") => {
                 if execution_order.is_some() {
-                    return Err(syn::Error::new_spanned(
-                        &list.path,
-                        "duplicate `execution_order`",
-                    ));
+                    return Err(syn::Error::new_spanned(&list.path, "duplicate `execution_order`"));
                 }
                 execution_order = Some(parse_execution_order(&list)?);
             }
@@ -306,9 +293,7 @@ fn check_former_script_names(names: &[syn::LitStr]) -> syn::Result<()> {
             .chars()
             .next()
             .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
-            && segment
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && segment.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
     };
     match names.iter().find(|name| {
         !name
@@ -356,8 +341,7 @@ fn parse_requires(list: &syn::MetaList) -> syn::Result<Vec<Path>> {
 /// an `i32`.
 fn parse_execution_order(list: &syn::MetaList) -> syn::Result<i32> {
     const USAGE: &str = "`execution_order` takes one integer literal, e.g. `execution_order(-10)`";
-    let expr: syn::Expr =
-        syn::parse2(list.tokens.clone()).map_err(|_| syn::Error::new_spanned(&list.path, USAGE))?;
+    let expr: syn::Expr = syn::parse2(list.tokens.clone()).map_err(|_| syn::Error::new_spanned(&list.path, USAGE))?;
     int_literal(&expr, USAGE, "`execution_order`")
 }
 
@@ -382,9 +366,8 @@ pub(crate) fn int_literal(expr: &syn::Expr, usage: &str, name: &str) -> syn::Res
     };
     let magnitude: i64 = int.base10_parse()?;
     let value = if negated { -magnitude } else { magnitude };
-    i32::try_from(value).map_err(|_| {
-        syn::Error::new_spanned(int, format!("{name} must fit in a 32-bit signed integer"))
-    })
+    i32::try_from(value)
+        .map_err(|_| syn::Error::new_spanned(int, format!("{name} must fit in a 32-bit signed integer")))
 }
 
 /// Parse `access(read(..), write(..), resource_read(..), resource_write(..),
@@ -483,9 +466,7 @@ fn path_to_string(path: &Path) -> syn::Result<String> {
 /// Strip `#[field]` markers off each field and return the marked fields (name,
 /// type and inspector arguments), for the derive to emit the authored-field
 /// metadata and deserialize impl from.
-fn strip_field_markers<'a>(
-    fields: impl Iterator<Item = &'a mut Field>,
-) -> syn::Result<Vec<FieldSpec>> {
+fn strip_field_markers<'a>(fields: impl Iterator<Item = &'a mut Field>) -> syn::Result<Vec<FieldSpec>> {
     let mut marked = Vec::new();
     for field in fields {
         let mut is_field = false;
@@ -569,12 +550,9 @@ fn reject_claimed_former_names(fields: &[FieldSpec]) -> syn::Result<()> {
         for name in &field.former_names {
             let value = name.value();
             let claimed_by_name = fields.iter().any(|other| other.ident == value);
-            let claimed_by_former = fields[..index].iter().any(|other| {
-                other
-                    .former_names
-                    .iter()
-                    .any(|former| former.value() == value)
-            });
+            let claimed_by_former = fields[..index]
+                .iter()
+                .any(|other| other.former_names.iter().any(|former| former.value() == value));
             if claimed_by_name || claimed_by_former {
                 return Err(syn::Error::new_spanned(
                     name,

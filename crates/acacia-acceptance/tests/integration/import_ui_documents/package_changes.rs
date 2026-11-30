@@ -20,19 +20,13 @@ fn game_document_outside_an_editor_folder_stays_unimported_without_the_ui_packag
         };
         write_source(&root, path, contents);
     }
-    let service =
-        support::project_import_service(&root, HostPluginRole::Client, &ImportTarget::editor());
+    let service = support::project_import_service(&root, HostPluginRole::Client, &ImportTarget::editor());
     for path in paths {
         assert!(
-            !service
-                .has_importer_for_file(std::path::Path::new(path))
-                .unwrap(),
+            !service.has_importer_for_file(std::path::Path::new(path)).unwrap(),
             "{path}"
         );
-        assert!(
-            !service.has_importer_for_file(&root.join(path)).unwrap(),
-            "{path}"
-        );
+        assert!(!service.has_importer_for_file(&root.join(path)).unwrap(), "{path}");
     }
     assert!(service.import_all().unwrap().is_empty());
     service.shutdown().unwrap();
@@ -53,23 +47,18 @@ fn ui_package_round_trip_preserves_game_document_ids_and_skips_them_while_disabl
     let game = "assets/ui/hud.html";
     let css = "assets/ui/hud.css";
     for path in [editor, game] {
-        write_source(
-            root,
-            path,
-            "<html><body><button>Paint</button></body></html>",
-        );
+        write_source(root, path, "<html><body><button>Paint</button></body></html>");
     }
     write_source(root, css, "button { color: red; }");
     let target = ImportTarget::editor();
-    let service =
-        acacia_import::ProjectImportService::open_with_worker_and_registry_validation_mode(
-            root,
-            HostPluginRole::Client,
-            &target,
-            &support::fixture_worker_path(),
-            acacia_import::RegistryValidationMode::TolerateUnbound,
-        )
-        .unwrap();
+    let service = acacia_import::ProjectImportService::open_with_worker_and_registry_validation_mode(
+        root,
+        HostPluginRole::Client,
+        &target,
+        &support::fixture_worker_path(),
+        acacia_import::RegistryValidationMode::TolerateUnbound,
+    )
+    .unwrap();
     service.import_all().unwrap();
     let store = ProjectImportStore::open(root).unwrap();
     let editor_id = store.registry().lookup_by_path(editor).unwrap().id();
@@ -95,11 +84,7 @@ fn ui_package_round_trip_preserves_game_document_ids_and_skips_them_while_disabl
 
     write_manifest(root, false);
     service.reload_importers().unwrap();
-    write_source(
-        root,
-        game,
-        "<html><body><button>Updated</button></body></html>",
-    );
+    write_source(root, game, "<html><body><button>Updated</button></body></html>");
     write_source(root, css, "button { color: blue; }");
     let imported = service.import_all().unwrap();
     assert!(
@@ -117,10 +102,7 @@ fn ui_package_round_trip_preserves_game_document_ids_and_skips_them_while_disabl
     assert!(store.read_output(&target, css_id).unwrap().is_some());
     assert_eq!(service.skipped_unbound_asset_paths().unwrap(), [css, game]);
     assert!(service.stale_assets().unwrap().is_empty());
-    assert_eq!(
-        store.registry().lookup_by_path(editor).unwrap().id(),
-        editor_id
-    );
+    assert_eq!(store.registry().lookup_by_path(editor).unwrap().id(), editor_id);
     assert!(store.read_output(&target, editor_id).unwrap().is_some());
 
     write_manifest(root, true);
@@ -141,12 +123,7 @@ fn ui_package_round_trip_preserves_game_document_ids_and_skips_them_while_disabl
             .any(|outcome| outcome.asset_id == css_id && outcome.executed)
     );
     assert_eq!(store.registry().lookup_by_path(css), Some(&css_entry));
-    assert!(
-        store
-            .read_output(&target, reimported.asset_id)
-            .unwrap()
-            .is_some()
-    );
+    assert!(store.read_output(&target, reimported.asset_id).unwrap().is_some());
     assert_eq!(
         store.read_output(&target, css_id).unwrap().unwrap(),
         b"button { color: blue; }"

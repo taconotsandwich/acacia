@@ -27,10 +27,7 @@ pub(crate) fn write_graph(world: &mut acacia_ecs::World, entity: acacia_core::En
 /// handle. `asset_id_ptr` holds the UUID bytes in RFC 4122 byte order.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator3d_set_graph(
-    entity: FfiEntity,
-    asset_id_ptr: IdIn<'_>,
-) -> StatusCode {
+pub extern "C" fn acacia_animator3d_set_graph(entity: FfiEntity, asset_id_ptr: IdIn<'_>) -> StatusCode {
     let id = match required(asset_id_ptr) {
         Ok(bytes) => AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes)),
         Err(err) => return report("asset_id_ptr", err),
@@ -88,10 +85,7 @@ pub extern "C" fn acacia_animator3d_set_graph(
 /// An animator with no graph bound writes the nil asset id.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator3d_graph(
-    entity: FfiEntity,
-    out_asset_id_ptr: IdOut<'_>,
-) -> StatusCode {
+pub extern "C" fn acacia_animator3d_graph(entity: FfiEntity, out_asset_id_ptr: IdOut<'_>) -> StatusCode {
     if out_asset_id_ptr.is_null() {
         return report("out_asset_id_ptr", ArgError::Null { len: None });
     }

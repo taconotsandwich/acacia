@@ -5,9 +5,7 @@ use acacia_app::App;
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
-use acacia_material::{
-    DiffusionProfile, MaterialPipelineKind, MaterialStore, PbrMaterial, SubsurfaceFeature,
-};
+use acacia_material::{DiffusionProfile, MaterialPipelineKind, MaterialStore, PbrMaterial, SubsurfaceFeature};
 use acacia_render::{RenderPipeline, RenderingPath};
 use glam::Vec3;
 
@@ -37,18 +35,9 @@ fn setup(app: &mut App, enabled: bool, distance: f32) {
         data: pixels,
         mips: Vec::new(),
     });
-    let ids: Vec<_> = app
-        .world
-        .resource::<MaterialStore>()
-        .iter()
-        .map(|(id, _)| id)
-        .collect();
+    let ids: Vec<_> = app.world.resource::<MaterialStore>().iter().map(|(id, _)| id).collect();
     for id in ids {
-        if let Some(material) = app
-            .world
-            .resource_mut::<MaterialStore>()
-            .get_mut::<PbrMaterial>(id)
-        {
+        if let Some(material) = app.world.resource_mut::<MaterialStore>().get_mut::<PbrMaterial>(id) {
             material.diffusion_profile = Some(profile.clone());
             material.normal_texture = Some(normal.clone());
             material.roughness = 1.0;
@@ -57,10 +46,7 @@ fn setup(app: &mut App, enabled: bool, distance: f32) {
     let pipeline = app.world.resource_mut::<RenderPipeline>();
     pipeline.shape_for(Some(RenderingPath::Deferred));
     if enabled {
-        acacia_render::config::insert_feature_in_canonical_order(
-            pipeline,
-            Box::new(SubsurfaceFeature::new()),
-        );
+        acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(SubsurfaceFeature::new()));
     }
 }
 
@@ -82,12 +68,7 @@ pub fn diffusion_spreads_incident_light(gpu: &GpuDevice) {
         assert_eq!(narrow.len(), 32 * 32 * 4);
         assert_eq!(wide.len(), narrow.len());
         let columns: Vec<f32> = (12..20)
-            .map(|x| {
-                (12..20)
-                    .map(|y| f32::from(narrow[(y * 32 + x) * 4]))
-                    .sum::<f32>()
-                    / 8.0
-            })
+            .map(|x| (12..20).map(|y| f32::from(narrow[(y * 32 + x) * 4])).sum::<f32>() / 8.0)
             .collect();
         let darkest = columns.iter().copied().fold(f32::INFINITY, f32::min);
         let brightest = columns.iter().copied().fold(0.0, f32::max);
@@ -103,11 +84,7 @@ pub fn diffusion_spreads_incident_light(gpu: &GpuDevice) {
             .zip(wide.as_chunks::<4>().0.iter())
             .filter(|(a, b)| a[..3] != b[..3])
             .count();
-        let total: u32 = narrow
-            .iter()
-            .zip(&wide)
-            .map(|(a, b)| u32::from(a.abs_diff(*b)))
-            .sum();
+        let total: u32 = narrow.iter().zip(&wide).map(|(a, b)| u32::from(a.abs_diff(*b))).sum();
         eprintln!("SSS {samples}x: profile-dependent pixels={changed}, total difference={total}");
         assert!(
             changed >= 16 && total >= 100,

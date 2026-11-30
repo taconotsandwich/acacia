@@ -14,10 +14,7 @@ fn main() {
         ("pointer identity", scenarios::pointers),
         ("focus loss", scenarios::focus_loss),
         ("controller mapping", controller::conformance),
-        (
-            "navigation and accessibility",
-            scenarios::navigation_and_accessibility,
-        ),
+        ("navigation and accessibility", scenarios::navigation_and_accessibility),
         ("disposal", scenarios::disposal),
     ];
     let mut failures = 0;

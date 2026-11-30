@@ -6,49 +6,39 @@ pub(super) struct ManagedNativeRuntimeResource {
 
 impl acacia_ecs::Resource for ManagedNativeRuntimeResource {}
 
-pub(super) fn load_native_scripts(
-    app: &mut App,
-    scripts_dir: &std::path::Path,
-) -> Result<bool, String> {
+pub(super) fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) -> Result<bool, String> {
     // `acacia_managed_init` loads the paired ECS field map from the path the
     // host staged it at; a user's `ACACIA_MANAGED_FIELD_MAP_PATH` still wins.
     let field_map = Some(scripts_dir.join("field_map.bin")).filter(|path| path.exists());
     let Some((runtime_result, source)) = open_native_runtime(scripts_dir) else {
         return Ok(false);
     };
-    let runtime =
-        runtime_result.map_err(|error| format!("failed to load NativeAOT scripts: {error}"))?;
+    let runtime = runtime_result.map_err(|error| format!("failed to load NativeAOT scripts: {error}"))?;
     runtime
         .validate_abi(acacia_script_cs::hosting::abi::ManagedHostKind::Player)
         .map_err(|error| format!("failed to validate NativeAOT scripts: {error}"))?;
     let owner = super::play::begin_managed_play_session()
         .map_err(|error| format!("failed to begin NativeAOT managed play session: {error}"))?;
-    app.world
-        .insert_resource(super::play::ManagedPlaySessionOwner(owner));
+    app.world.insert_resource(super::play::ManagedPlaySessionOwner(owner));
     super::play::register_packaged_managed_play_shutdown(app);
 
     let play_dispatcher = runtime.play_dispatcher();
     let (register, unregister) = runtime.plugin_library_hooks();
     #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
-    app.connect_plugin_library_notifier(acacia_app::app::PluginLibraryNotifier {
-        register,
-        unregister,
-    });
+    app.connect_plugin_library_notifier(acacia_app::app::PluginLibraryNotifier { register, unregister });
     #[cfg(not(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded")))]
     let _ = (register, unregister);
     app.world.insert_resource(play_dispatcher);
     app.world.insert_resource(ManagedNativeRuntimeResource {
         runtime: std::sync::Arc::new(runtime),
     });
-    let runtime =
-        std::sync::Arc::clone(&app.world.resource::<ManagedNativeRuntimeResource>().runtime);
+    let runtime = std::sync::Arc::clone(&app.world.resource::<ManagedNativeRuntimeResource>().runtime);
 
     // The runtime is reached through its own handle, so no borrow of the world
     // is live while managed initialization re-enters it.
     let loaded = acacia_script_cs::ffi::world_ptr::enter_world(&mut app.world, |scope| {
-        super::play::activate_managed_play_generation(scope).map_err(|error| {
-            format!("failed to activate NativeAOT managed play generation: {error}")
-        })?;
+        super::play::activate_managed_play_generation(scope)
+            .map_err(|error| format!("failed to activate NativeAOT managed play generation: {error}"))?;
         runtime
             .initialize(
                 acacia_script_cs::hosting::abi::ManagedHostKind::Player,
@@ -79,9 +69,7 @@ pub(super) fn load_native_scripts(
                 .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
             app.world.remove_resource::<ManagedNativeRuntimeResource>();
             super::play::cancel_managed_play_session_start(&mut app.world, owner);
-            return Err(
-                "failed to load NativeAOT scripts: world pointer is unavailable".to_string(),
-            );
+            return Err("failed to load NativeAOT scripts: world pointer is unavailable".to_string());
         }
     };
     app.world.insert_resource(dispatcher);
@@ -92,10 +80,7 @@ pub(super) fn load_native_scripts(
 }
 
 type NativeRuntimeLoad = (
-    Result<
-        acacia_script_cs::hosting::nativeaot::NativeAotRuntime,
-        acacia_script_cs::hosting::runtime::ScriptingError,
-    >,
+    Result<acacia_script_cs::hosting::nativeaot::NativeAotRuntime, acacia_script_cs::hosting::runtime::ScriptingError>,
     String,
 );
 
@@ -145,9 +130,8 @@ fn first_native_script_library(scripts_dir: &std::path::Path) -> Option<std::pat
     // payload: they are only produced when the project actually has scripts.
     #[cfg(target_os = "android")]
     {
-        (scripts_dir.join("field_map.bin").exists()
-            || scripts_dir.join("behavior_manifest.json").exists())
-        .then(|| std::path::PathBuf::from(ANDROID_MANAGED_SONAME))
+        (scripts_dir.join("field_map.bin").exists() || scripts_dir.join("behavior_manifest.json").exists())
+            .then(|| std::path::PathBuf::from(ANDROID_MANAGED_SONAME))
     }
 
     #[cfg(not(target_os = "android"))]

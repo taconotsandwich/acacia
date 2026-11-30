@@ -7,9 +7,7 @@ use crate::core::auth::NetworkCredentials;
 pub enum JoinTicketIssueError {
     #[error("join-ticket subject must not be empty")]
     EmptySubject,
-    #[error(
-        "join-ticket lifetime must be positive and at most {MAX_JOIN_TICKET_LIFETIME_SECONDS} seconds"
-    )]
+    #[error("join-ticket lifetime must be positive and at most {MAX_JOIN_TICKET_LIFETIME_SECONDS} seconds")]
     InvalidLifetime,
     #[error("join-ticket claims exceed {MAX_JOIN_TICKET_CLAIMS_BYTES} bytes")]
     ClaimsTooLarge,
@@ -24,10 +22,7 @@ pub struct JoinTicketIssuer {
 }
 
 impl JoinTicketIssuer {
-    pub fn new(
-        key: JoinTicketSigningKey,
-        audience: impl AsRef<str>,
-    ) -> Result<Self, JoinTicketConfigError> {
+    pub fn new(key: JoinTicketSigningKey, audience: impl AsRef<str>) -> Result<Self, JoinTicketConfigError> {
         let audience = audience.as_ref().trim().as_bytes().to_vec();
         JoinTicketValidationOptions::new(audience.clone()).validate()?;
         Ok(Self { key, audience })
@@ -47,13 +42,7 @@ impl JoinTicketIssuer {
             .duration_since(UNIX_EPOCH)
             .map_err(|_| JoinTicketIssueError::InvalidSystemClock)?
             .as_secs();
-        self.issue_at(
-            subject,
-            lifetime,
-            claims,
-            now,
-            uuid::Uuid::new_v4().into_bytes(),
-        )
+        self.issue_at(subject, lifetime, claims, now, uuid::Uuid::new_v4().into_bytes())
     }
 
     pub(super) fn issue_at(
@@ -77,15 +66,7 @@ impl JoinTicketIssuer {
         let expires_at = issued_at
             .checked_add(seconds)
             .ok_or(JoinTicketIssueError::InvalidSystemClock)?;
-        let bytes = encode_ticket(
-            &self.key,
-            issued_at,
-            expires_at,
-            nonce,
-            subject,
-            &self.audience,
-            claims,
-        );
+        let bytes = encode_ticket(&self.key, issued_at, expires_at, nonce, subject, &self.audience, claims);
         Ok(IssuedJoinTicket {
             bytes: Zeroizing::new(bytes),
             identity: JoinTicketIdentity {
@@ -115,8 +96,7 @@ impl IssuedJoinTicket {
     }
 
     pub fn credentials(&self) -> NetworkCredentials {
-        NetworkCredentials::join_ticket(self.bytes.to_vec())
-            .expect("issued ticket has validated lengths")
+        NetworkCredentials::join_ticket(self.bytes.to_vec()).expect("issued ticket has validated lengths")
     }
 }
 

@@ -85,30 +85,21 @@ fn spawn_child(world: &mut World, tilemap_entity: Entity, generated: GeneratedCo
 }
 
 fn clear_if_generated(world: &mut World, tilemap_entity: Entity) {
-    if world
-        .get_component::<TilemapColliderState>(tilemap_entity)
-        .is_none()
-    {
+    if world.get_component::<TilemapColliderState>(tilemap_entity).is_none() {
         return;
     }
     despawn_prior_children(world, tilemap_entity);
     world.remove_component::<TilemapColliderState>(tilemap_entity);
 }
 
-fn despawn_dirty_children(
-    world: &mut World,
-    tilemap_entity: Entity,
-    chunks: &[TilemapCollisionChunk],
-) {
+fn despawn_dirty_children(world: &mut World, tilemap_entity: Entity, chunks: &[TilemapCollisionChunk]) {
     let descendants = world.collect_descendants(tilemap_entity);
     let to_despawn: Vec<Entity> = descendants
         .into_iter()
         .filter(|child| {
             world
                 .get_component::<TilemapColliderChild>(*child)
-                .is_some_and(|marker| {
-                    marker.tilemap == tilemap_entity && chunks.contains(&marker.chunk)
-                })
+                .is_some_and(|marker| marker.tilemap == tilemap_entity && chunks.contains(&marker.chunk))
         })
         .collect();
     for child in to_despawn {

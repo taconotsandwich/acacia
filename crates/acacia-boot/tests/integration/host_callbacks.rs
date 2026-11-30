@@ -19,9 +19,7 @@ extern "C" fn acacia_host_on_panic(_message: *const u8, _length: usize) {
 fn invalid_bare_host_content_reaches_the_hosts_log_callback() {
     let content = b"not an acacia content image";
     // SAFETY: content stays readable and the null seed requests the default seed.
-    let status = unsafe {
-        acacia_boot::ffi::acacia_host_init(content.as_ptr(), content.len(), std::ptr::null())
-    };
+    let status = unsafe { acacia_boot::ffi::acacia_host_init(content.as_ptr(), content.len(), std::ptr::null()) };
     assert_eq!(status, acacia_boot::ffi::ACACIA_HOST_ERR_BOOT);
     let messages = LOG_MESSAGES.lock().unwrap();
     assert_eq!(messages.len(), 1);

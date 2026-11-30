@@ -1,18 +1,17 @@
 use crate::{
-    BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, BufferBinding,
-    BufferBindingType, BufferHandle, BufferUsages, ComputeCommand, Extent3d, RenderCommand,
-    SamplerBindingType, SamplerHandle, StorageTextureAccess, TextureAspect, TextureDimension,
-    TextureFormat, TextureHandle, TextureViewDimension, TextureViewHandle,
+    BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, BufferBinding, BufferBindingType, BufferHandle,
+    BufferUsages, ComputeCommand, Extent3d, RenderCommand, SamplerBindingType, SamplerHandle, StorageTextureAccess,
+    TextureAspect, TextureDimension, TextureFormat, TextureHandle, TextureViewDimension, TextureViewHandle,
     access::{
-        AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite,
-        TextureAccess, TextureSubresourceRange, TextureUse, collect_access_plan,
+        AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite, TextureAccess,
+        TextureSubresourceRange, TextureUse, collect_access_plan,
     },
     validation::DynamicBinding,
 };
 
 use super::support::{
-    FakeCatalog, compute, compute_pipeline, layout_entry, render, render_pass_descriptor,
-    render_pipeline, submission, texture_descriptor, texture_view,
+    FakeCatalog, compute, compute_pipeline, layout_entry, render, render_pass_descriptor, render_pipeline, submission,
+    texture_descriptor, texture_view,
 };
 
 fn buffer_declaration(
@@ -44,19 +43,10 @@ fn storage_texture_declaration(binding: u32, access: StorageTextureAccess) -> Bi
     )
 }
 
-fn buffer_entry(
-    binding: u32,
-    buffer: BufferHandle,
-    offset: u64,
-    size: Option<u64>,
-) -> BindGroupEntry {
+fn buffer_entry(binding: u32, buffer: BufferHandle, offset: u64, size: Option<u64>) -> BindGroupEntry {
     BindGroupEntry {
         binding,
-        resource: BindingResource::Buffer(BufferBinding {
-            buffer,
-            offset,
-            size,
-        }),
+        resource: BindingResource::Buffer(BufferBinding { buffer, offset, size }),
     }
 }
 
@@ -117,10 +107,7 @@ fn compute_plan(catalog: &FakeCatalog, commands: Vec<ComputeCommand>) -> AccessP
 
 fn render_plan(catalog: &FakeCatalog, commands: Vec<RenderCommand>) -> AccessPlan {
     collect_access_plan(
-        &submission(vec![render(
-            render_pass_descriptor(Vec::new(), None),
-            commands,
-        )]),
+        &submission(vec![render(render_pass_descriptor(Vec::new(), None), commands)]),
         catalog,
     )
     .unwrap()
@@ -131,12 +118,7 @@ fn buffer_array_elements_expand_at_the_dispatch() {
     let mut catalog = FakeCatalog::new();
     let first = catalog.add_buffer(256, BufferUsages::UNIFORM);
     let second = catalog.add_buffer(256, BufferUsages::UNIFORM);
-    let layout = catalog.add_bind_group_layout(vec![buffer_declaration(
-        4,
-        BufferBindingType::Uniform,
-        false,
-        Some(2),
-    )]);
+    let layout = catalog.add_bind_group_layout(vec![buffer_declaration(4, BufferBindingType::Uniform, false, Some(2))]);
     let group = catalog.add_bind_group(
         layout,
         vec![BindGroupEntry {
@@ -185,12 +167,7 @@ fn buffer_array_elements_expand_at_the_dispatch() {
 fn dynamic_offsets_shift_the_bound_range_at_the_dispatch() {
     let mut catalog = FakeCatalog::new();
     let buffer = catalog.add_buffer(1_024, BufferUsages::UNIFORM);
-    let layout = catalog.add_bind_group_layout(vec![buffer_declaration(
-        7,
-        BufferBindingType::Uniform,
-        true,
-        None,
-    )]);
+    let layout = catalog.add_bind_group_layout(vec![buffer_declaration(7, BufferBindingType::Uniform, true, None)]);
     let group = catalog.add_bind_group(
         layout,
         vec![buffer_entry(7, buffer, 32, Some(96))],
@@ -219,13 +196,7 @@ fn dynamic_offsets_shift_the_bound_range_at_the_dispatch() {
 
     assert_eq!(
         plan.buffers,
-        vec![buffer_access(
-            2,
-            buffer,
-            288,
-            Some(96),
-            BufferUse::UniformRead,
-        )]
+        vec![buffer_access(2, buffer, 288, Some(96), BufferUse::UniformRead,)]
     );
 }
 
@@ -234,22 +205,9 @@ fn rebinding_a_group_changes_the_resource_used_by_the_next_draw() {
     let mut catalog = FakeCatalog::new();
     let first = catalog.add_buffer(128, BufferUsages::UNIFORM);
     let second = catalog.add_buffer(128, BufferUsages::UNIFORM);
-    let layout = catalog.add_bind_group_layout(vec![buffer_declaration(
-        0,
-        BufferBindingType::Uniform,
-        false,
-        None,
-    )]);
-    let first_group = catalog.add_bind_group(
-        layout,
-        vec![buffer_entry(0, first, 0, Some(64))],
-        Vec::new(),
-    );
-    let second_group = catalog.add_bind_group(
-        layout,
-        vec![buffer_entry(0, second, 16, Some(48))],
-        Vec::new(),
-    );
+    let layout = catalog.add_bind_group_layout(vec![buffer_declaration(0, BufferBindingType::Uniform, false, None)]);
+    let first_group = catalog.add_bind_group(layout, vec![buffer_entry(0, first, 0, Some(64))], Vec::new());
+    let second_group = catalog.add_bind_group(layout, vec![buffer_entry(0, second, 16, Some(48))], Vec::new());
     let pipeline = catalog.add_render_pipeline(render_pipeline(vec![layout], Vec::new()));
 
     let plan = render_plan(
@@ -296,16 +254,8 @@ fn pipeline_rebinding_exposes_a_write_then_read_storage_hazard() {
         false,
         None,
     )]);
-    let write_group = catalog.add_bind_group(
-        write_layout,
-        vec![buffer_entry(0, buffer, 0, Some(128))],
-        Vec::new(),
-    );
-    let read_group = catalog.add_bind_group(
-        read_layout,
-        vec![buffer_entry(0, buffer, 0, Some(128))],
-        Vec::new(),
-    );
+    let write_group = catalog.add_bind_group(write_layout, vec![buffer_entry(0, buffer, 0, Some(128))], Vec::new());
+    let read_group = catalog.add_bind_group(read_layout, vec![buffer_entry(0, buffer, 0, Some(128))], Vec::new());
     let write_pipeline = catalog.add_compute_pipeline(compute_pipeline(vec![write_layout]));
     let read_pipeline = catalog.add_compute_pipeline(compute_pipeline(vec![read_layout]));
 
@@ -342,17 +292,9 @@ fn pipeline_rebinding_exposes_a_write_then_read_storage_hazard() {
 fn groups_beyond_the_pipeline_layout_contribute_no_accesses() {
     let mut catalog = FakeCatalog::new();
     let buffer = catalog.add_buffer(64, BufferUsages::UNIFORM);
-    let unused_layout = catalog.add_bind_group_layout(vec![buffer_declaration(
-        0,
-        BufferBindingType::Uniform,
-        false,
-        None,
-    )]);
-    let unused_group = catalog.add_bind_group(
-        unused_layout,
-        vec![buffer_entry(0, buffer, 0, Some(64))],
-        Vec::new(),
-    );
+    let unused_layout =
+        catalog.add_bind_group_layout(vec![buffer_declaration(0, BufferBindingType::Uniform, false, None)]);
+    let unused_group = catalog.add_bind_group(unused_layout, vec![buffer_entry(0, buffer, 0, Some(64))], Vec::new());
     let pipeline = catalog.add_compute_pipeline(compute_pipeline(Vec::new()));
 
     let plan = compute_plan(

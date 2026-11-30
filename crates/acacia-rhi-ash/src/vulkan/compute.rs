@@ -59,13 +59,9 @@ impl<'a> ComputeRecorder<'a> {
                 index,
                 bind_group,
                 dynamic_offsets,
-            } => self.state.set_bind_group(
-                self.device,
-                resources,
-                *index,
-                *bind_group,
-                dynamic_offsets,
-            ),
+            } => self
+                .state
+                .set_bind_group(self.device, resources, *index, *bind_group, dynamic_offsets),
             ComputeCommand::SetImmediateData { offset, data } => {
                 self.state.set_immediate_data(*offset, data);
                 Ok(())
@@ -75,12 +71,10 @@ impl<'a> ComputeRecorder<'a> {
                 // SAFETY: core validation checked nonzero workgroup counts against device limits
                 // and requires a compatible active pipeline and bind groups.
                 unsafe {
-                    self.device.owner.raw().cmd_dispatch(
-                        self.command_buffer,
-                        size[0],
-                        size[1],
-                        size[2],
-                    );
+                    self.device
+                        .owner
+                        .raw()
+                        .cmd_dispatch(self.command_buffer, size[0], size[1], size[2]);
                 }
                 Ok(())
             }
@@ -90,11 +84,10 @@ impl<'a> ComputeRecorder<'a> {
                 // SAFETY: core validation checked the indirect range and usage; the barrier
                 // schedule established indirect-read access and the buffer remains retained.
                 unsafe {
-                    self.device.owner.raw().cmd_dispatch_indirect(
-                        self.command_buffer,
-                        buffer.value,
-                        *offset,
-                    );
+                    self.device
+                        .owner
+                        .raw()
+                        .cmd_dispatch_indirect(self.command_buffer, buffer.value, *offset);
                 }
                 Ok(())
             }

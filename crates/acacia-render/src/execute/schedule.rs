@@ -26,11 +26,7 @@ impl<J, O> Default for ReadyExecutor<J, O> {
 }
 
 impl<J, O> ReadyExecutor<J, O> {
-    pub(crate) fn prepare(
-        &mut self,
-        jobs: impl ExactSizeIterator<Item = J>,
-        initial_dependencies: &[u32],
-    ) {
+    pub(crate) fn prepare(&mut self, jobs: impl ExactSizeIterator<Item = J>, initial_dependencies: &[u32]) {
         let count = jobs.len();
         assert_eq!(count, initial_dependencies.len());
 
@@ -53,21 +49,14 @@ impl<J, O> ReadyExecutor<J, O> {
             let result_slot = self.results[index]
                 .get_mut()
                 .expect("render recording result lock must not be poisoned");
-            assert!(
-                result_slot.is_none(),
-                "previous render result was not consumed"
-            );
+            assert!(result_slot.is_none(), "previous render result was not consumed");
             self.remaining[index].store(initial_dependencies[index], Ordering::Relaxed);
         }
         self.ready.clear();
     }
 
-    pub(crate) fn execute<F>(
-        &mut self,
-        dependents: &[Vec<usize>],
-        maximum_frontier_width: usize,
-        execute: F,
-    ) where
+    pub(crate) fn execute<F>(&mut self, dependents: &[Vec<usize>], maximum_frontier_width: usize, execute: F)
+    where
         J: Send,
         O: Send,
         F: Fn(J) -> O + Sync,
@@ -79,8 +68,7 @@ impl<J, O> ReadyExecutor<J, O> {
 
         #[cfg(feature = "parallel")]
         {
-            let nested_single_worker =
-                rayon::current_thread_index().is_some() && rayon::current_num_threads() == 1;
+            let nested_single_worker = rayon::current_thread_index().is_some() && rayon::current_num_threads() == 1;
             if maximum_frontier_width > 1 && !nested_single_worker {
                 self.execute_parallel(dependents, &execute);
                 return;

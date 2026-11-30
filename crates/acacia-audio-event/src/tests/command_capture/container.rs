@@ -27,8 +27,7 @@ use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
-    event::parameter::ParameterKind,
+    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
 };
 use acacia_core::AssetId;
 use acacia_loader::Handle;
@@ -58,18 +57,16 @@ impl Run {
 
     fn render(&mut self, frames: usize) {
         for command in self.rx.try_iter() {
-            let operations =
-                acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                    self.mixer.apply_command(command).unwrap();
-                });
+            let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                self.mixer.apply_command(command).unwrap();
+            });
             assert_eq!(operations.allocations, 0);
             assert_eq!(operations.deallocations, 0);
         }
         let mut samples = vec![0.0; frames * 2];
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                self.mixer.render(&mut samples, frames, 2, 48000);
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            self.mixer.render(&mut samples, frames, 2, 48000);
+        });
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
         self.mixer.clock.advance(frames as u64);
@@ -81,8 +78,7 @@ impl Run {
 fn replay(log: AudioCommandCaptureLog, chunks: &[usize]) -> Vec<f32> {
     let serialized = serde_json::to_vec(&log).unwrap();
     let restored = serde_json::from_slice(&serialized).unwrap();
-    let mut replay =
-        AudioCommandReplay::new(restored, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut replay = AudioCommandReplay::new(restored, &acacia_audio_core::AudioMemory::default()).unwrap();
     let mut samples = Vec::new();
     let mut index = 0;
     while !replay.is_finished() {
@@ -237,19 +233,12 @@ fn replay_of_a_switch_reselect_matches_the_live_render() {
         },
         flags: ParameterFlags::empty(),
     }];
-    let capture = session
-        .run
-        .audio
-        .capture_commands(Default::default())
-        .unwrap();
+    let capture = session.run.audio.capture_commands(Default::default()).unwrap();
     let root = session.events.create(Arc::new(definition)).unwrap();
     session.events.start(root, Quantization::Immediate).unwrap();
     session.tick();
     session.run.render(128);
-    session
-        .events
-        .set_parameter_label(root, "surface", "stone")
-        .unwrap();
+    session.events.set_parameter_label(root, "surface", "stone").unwrap();
     for _ in 0..50 {
         session.tick();
         session.run.render(64);
@@ -284,11 +273,7 @@ fn replay_of_a_nested_blend_matches_the_live_render() {
             ],
         }),
     );
-    let capture = session
-        .run
-        .audio
-        .capture_commands(Default::default())
-        .unwrap();
+    let capture = session.run.audio.capture_commands(Default::default()).unwrap();
     let root = session
         .events
         .create(Arc::new(event(Instrument::Multi {
@@ -326,11 +311,7 @@ fn replay_of_a_crossfaded_sequence_matches_the_live_render() {
     let mut session = Session::new();
     session.clip("first", 4_800, 0.5);
     session.clip("second", 4_800, 0.25);
-    let capture = session
-        .run
-        .audio
-        .capture_commands(Default::default())
-        .unwrap();
+    let capture = session.run.audio.capture_commands(Default::default()).unwrap();
     let root = session
         .events
         .create(Arc::new(event(Instrument::Multi {
@@ -400,18 +381,11 @@ fn replay_of_a_parameter_sweep_over_a_blend_matches_the_live_render() {
         },
         flags: ParameterFlags::empty(),
     }];
-    let capture = session
-        .run
-        .audio
-        .capture_commands(Default::default())
-        .unwrap();
+    let capture = session.run.audio.capture_commands(Default::default()).unwrap();
     let root = session.events.create(Arc::new(blend)).unwrap();
     session.events.start(root, Quantization::Immediate).unwrap();
     for step in 0..=8 {
-        session
-            .events
-            .set_parameter(root, "mix", step as f32 / 8.0)
-            .unwrap();
+        session.events.set_parameter(root, "mix", step as f32 / 8.0).unwrap();
         session.tick();
         session.run.render(64);
     }

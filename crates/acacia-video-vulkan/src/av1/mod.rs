@@ -29,38 +29,18 @@ type ParseResult<T> = Result<T, ParseError>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ParseError {
-    Truncated {
-        field: &'static str,
-    },
-    InvalidField {
-        field: &'static str,
-        detail: String,
-    },
-    InvalidObu {
-        offset: usize,
-        detail: String,
-    },
+    Truncated { field: &'static str },
+    InvalidField { field: &'static str, detail: String },
+    InvalidObu { offset: usize, detail: String },
     InvalidConfiguration(String),
     UnsupportedSequence(String),
     MissingSequenceHeader,
     MissingPrimaryReference,
-    UnfilledReferenceMetadata {
-        slot: u8,
-    },
-    ReferenceFrameIdMismatch {
-        slot: u8,
-        expected: u32,
-        actual: u32,
-    },
+    UnfilledReferenceMetadata { slot: u8 },
+    ReferenceFrameIdMismatch { slot: u8, expected: u32, actual: u32 },
     UnexpectedTileGroup,
-    IncompleteTileSet {
-        expected: usize,
-        actual: usize,
-    },
-    OutOfOrderTileGroup {
-        expected: u16,
-        actual: u16,
-    },
+    IncompleteTileSet { expected: usize, actual: usize },
+    OutOfOrderTileGroup { expected: u16, actual: u16 },
     ShowExistingInFrameObu,
 }
 
@@ -80,40 +60,25 @@ impl Display for ParseError {
             Self::UnsupportedSequence(detail) => {
                 write!(formatter, "unsupported AV1 sequence: {detail}")
             }
-            Self::MissingSequenceHeader => formatter.write_str(
-                "AV1 frame appeared before a sequence header in the configuration or packet",
-            ),
-            Self::MissingPrimaryReference => {
-                formatter.write_str("AV1 frame requires missing primary-reference state")
+            Self::MissingSequenceHeader => {
+                formatter.write_str("AV1 frame appeared before a sequence header in the configuration or packet")
             }
+            Self::MissingPrimaryReference => formatter.write_str("AV1 frame requires missing primary-reference state"),
             Self::UnfilledReferenceMetadata { slot } => {
-                write!(
-                    formatter,
-                    "AV1 frame references unfilled header-state slot {slot}"
-                )
+                write!(formatter, "AV1 frame references unfilled header-state slot {slot}")
             }
-            Self::ReferenceFrameIdMismatch {
-                slot,
-                expected,
-                actual,
-            } => write!(
+            Self::ReferenceFrameIdMismatch { slot, expected, actual } => write!(
                 formatter,
                 "AV1 reference slot {slot} has frame id {actual}, expected {expected}"
             ),
-            Self::UnexpectedTileGroup => {
-                formatter.write_str("AV1 tile group appeared without a pending frame header")
+            Self::UnexpectedTileGroup => formatter.write_str("AV1 tile group appeared without a pending frame header"),
+            Self::IncompleteTileSet { expected, actual } => {
+                write!(formatter, "AV1 frame ended with {actual} of {expected} tiles")
             }
-            Self::IncompleteTileSet { expected, actual } => write!(
-                formatter,
-                "AV1 frame ended with {actual} of {expected} tiles"
-            ),
-            Self::OutOfOrderTileGroup { expected, actual } => write!(
-                formatter,
-                "AV1 tile group starts at tile {actual}, expected {expected}"
-            ),
-            Self::ShowExistingInFrameObu => {
-                formatter.write_str("AV1 OBU_FRAME illegally carries show_existing_frame")
+            Self::OutOfOrderTileGroup { expected, actual } => {
+                write!(formatter, "AV1 tile group starts at tile {actual}, expected {expected}")
             }
+            Self::ShowExistingInFrameObu => formatter.write_str("AV1 OBU_FRAME illegally carries show_existing_frame"),
         }
     }
 }
@@ -148,10 +113,7 @@ impl Parser {
     }
 
     /// Parses every configuration OBU and installs the active sequence header.
-    pub(crate) fn parse_configuration(
-        &mut self,
-        configuration: &[u8],
-    ) -> ParseResult<Vec<SequenceHeader>> {
+    pub(crate) fn parse_configuration(&mut self, configuration: &[u8]) -> ParseResult<Vec<SequenceHeader>> {
         let configuration = codec_configuration(configuration)?;
         let obus = scan_obus(configuration.obus)?;
 
@@ -207,15 +169,11 @@ impl Parser {
                         continue;
                     }
                     finish_pending(&pending)?;
-                    let sequence = self
-                        .sequence
-                        .as_ref()
-                        .ok_or(ParseError::MissingSequenceHeader)?;
-                    let frame_header_offset =
-                        u32::try_from(obu.offset).map_err(|_| ParseError::InvalidField {
-                            field: "frameHeaderOffset",
-                            detail: format!("{} exceeds u32", obu.offset),
-                        })?;
+                    let sequence = self.sequence.as_ref().ok_or(ParseError::MissingSequenceHeader)?;
+                    let frame_header_offset = u32::try_from(obu.offset).map_err(|_| ParseError::InvalidField {
+                        field: "frameHeaderOffset",
+                        detail: format!("{} exceeds u32", obu.offset),
+                    })?;
                     match parse_frame_header(
                         obu.payload,
                         frame_header_offset,
@@ -233,10 +191,8 @@ impl Parser {
                             parsed.frames.push(ParsedFrame::ShowExisting(existing));
                         }
                         ParsedHeader::Picture(mut picture) if obu.kind == ObuType::Frame => {
-                            let tile_group_offset = validate_frame_obu_byte_alignment(
-                                obu.payload,
-                                picture.header_bits,
-                            )?;
+                            let tile_group_offset =
+                                validate_frame_obu_byte_alignment(obu.payload, picture.header_bits)?;
                             let group = parse_tile_group(
                                 obu.payload,
                                 obu.payload_offset,
@@ -256,8 +212,7 @@ impl Parser {
                 }
                 ObuType::TileGroup => {
                     let picture = pending.as_mut().ok_or(ParseError::UnexpectedTileGroup)?;
-                    let group =
-                        parse_tile_group(obu.payload, obu.payload_offset, 0, &picture.tile_info)?;
+                    let group = parse_tile_group(obu.payload, obu.payload_offset, 0, &picture.tile_info)?;
                     append_tile_group(picture, group)?;
                     if picture.tiles.len() == picture.tile_info.tile_count() {
                         let picture = pending.take().ok_or(ParseError::UnexpectedTileGroup)?;
@@ -266,8 +221,7 @@ impl Parser {
                     }
                 }
                 ObuType::TemporalDelimiter => finish_pending(&pending)?,
-                ObuType::Metadata | ObuType::TileList | ObuType::Padding | ObuType::Reserved(_) => {
-                }
+                ObuType::Metadata | ObuType::TileList | ObuType::Padding | ObuType::Reserved(_) => {}
             }
         }
         finish_pending(&pending)?;
@@ -279,11 +233,7 @@ impl Parser {
     }
 
     fn install_sequence(&mut self, sequence: SequenceHeader) {
-        if self
-            .sequence
-            .as_ref()
-            .is_some_and(|active| active != &sequence)
-        {
+        if self.sequence.as_ref().is_some_and(|active| active != &sequence) {
             self.references.clear();
         }
         self.sequence = Some(sequence);
@@ -305,8 +255,7 @@ impl Parser {
             // refresh using the state loaded from the named reference.
             let mut metadata = self.references.get(existing.slot)?.clone();
             metadata.showable_frame = false;
-            self.references
-                .refresh(existing.refresh_frame_flags, metadata);
+            self.references.refresh(existing.refresh_frame_flags, metadata);
         }
         Ok(())
     }
@@ -316,9 +265,10 @@ fn validate_configuration_sequence(
     configuration: &CodecConfiguration<'_>,
     sequence: &SequenceHeader,
 ) -> ParseResult<()> {
-    let operating_point = sequence.operating_points.first().ok_or_else(|| {
-        ParseError::InvalidConfiguration("sequence has no operating point 0".to_owned())
-    })?;
+    let operating_point = sequence
+        .operating_points
+        .first()
+        .ok_or_else(|| ParseError::InvalidConfiguration("sequence has no operating point 0".to_owned()))?;
     let sequence_high_bitdepth = sequence.color_config.bit_depth > 8;
     let sequence_twelve_bit = sequence.color_config.bit_depth == 12;
     let checks = [

@@ -8,8 +8,8 @@ mod fixtures;
 #[path = "pass_ordering.rs"]
 mod pass_ordering;
 use fixtures::{
-    Work, assert_samples, initialize, open_device, query, read_buffer, read_completed, resolve,
-    resolve_buffer, submit, transfer, write,
+    Work, assert_samples, initialize, open_device, query, read_buffer, read_completed, resolve, resolve_buffer, submit,
+    transfer, write,
 };
 
 #[test]
@@ -91,10 +91,7 @@ fn render_compute_work(with_timestamps: bool) {
         "resolve changed bytes before its destination offset"
     );
     if let Some(cpu) = cpu {
-        assert_eq!(
-            super::super::decode_results(&bytes[256..], 6).unwrap(),
-            cpu.values
-        );
+        assert_eq!(super::super::decode_results(&bytes[256..], 6).unwrap(), cpu.values);
     } else {
         assert!(bytes[256..].iter().all(|value| *value == 0xA5));
     }
@@ -126,18 +123,10 @@ fn standalone_samples(with_gpu_resolve: bool) {
     let cpu = read_completed(&device, query_set, 6, id);
     assert_samples(&cpu, 6);
     assert!(cpu.values.windows(2).all(|pair| pair[1] >= pair[0]));
-    let bytes = read_buffer(
-        &device,
-        resolved,
-        0..if with_gpu_resolve { 304 } else { 512 },
-        id,
-    );
+    let bytes = read_buffer(&device, resolved, 0..if with_gpu_resolve { 304 } else { 512 }, id);
     if with_gpu_resolve {
         assert!(bytes[..256].iter().all(|value| *value == 0xA5));
-        assert_eq!(
-            super::super::decode_results(&bytes[256..], 6).unwrap(),
-            cpu.values
-        );
+        assert_eq!(super::super::decode_results(&bytes[256..], 6).unwrap(), cpu.values);
     } else {
         assert!(bytes.iter().all(|value| *value == 0xA5));
     }
@@ -149,10 +138,7 @@ fn native_timestamp_requests_validate_type_range_and_submission() {
         return;
     };
     let query_set = query(&device, 2);
-    let id = submit(
-        &device,
-        vec![transfer(vec![write(query_set, 0), write(query_set, 1)])],
-    );
+    let id = submit(&device, vec![transfer(vec![write(query_set, 0), write(query_set, 1)])]);
     assert!(
         device
             .read_timestamps(&TimestampReadback {
@@ -197,10 +183,7 @@ fn native_timestamp_requests_validate_type_range_and_submission() {
             .is_err()
     );
     let first = read_completed(&device, query_set, 2, id);
-    let next = submit(
-        &device,
-        vec![transfer(vec![write(query_set, 0), write(query_set, 1)])],
-    );
+    let next = submit(&device, vec![transfer(vec![write(query_set, 0), write(query_set, 1)])]);
     assert!(
         device
             .read_timestamps(&TimestampReadback {
@@ -222,19 +205,13 @@ fn native_timestamp_requests_validate_type_range_and_submission() {
 fn completed_timestamps_do_not_wait_for_an_unrelated_later_submission() {
     use crate::macos::{device::InflightSubmission, resources::CommittedCommandBuffer};
     use objc2::runtime::ProtocolObject;
-    use objc2_metal::{
-        MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandQueue, MTLDevice, MTLEvent,
-        MTLSharedEvent,
-    };
+    use objc2_metal::{MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandQueue, MTLDevice, MTLEvent, MTLSharedEvent};
 
     let Some(device) = open_device() else {
         return;
     };
     let query_set = query(&device, 2);
-    let first = submit(
-        &device,
-        vec![transfer(vec![write(query_set, 0), write(query_set, 1)])],
-    );
+    let first = submit(&device, vec![transfer(vec![write(query_set, 0), write(query_set, 1)])]);
     device.poll(PollMode::WaitFor(first)).unwrap();
     let event = device
         .native
@@ -297,16 +274,17 @@ fn timestamp_storage_survives_destroy_until_its_submission_retires() {
         return;
     };
     let query_set = query(&device, 2);
-    let id = submit(
-        &device,
-        vec![transfer(vec![write(query_set, 0), write(query_set, 1)])],
-    );
+    let id = submit(&device, vec![transfer(vec![write(query_set, 0), write(query_set, 1)])]);
     device.destroy(ObjectHandle::QuerySet(query_set)).unwrap();
     assert!(device.query_sets.lock().get(query_set).is_err());
-    assert!(device.deferred.lock().iter().any(|object| {
-        object.retire_after == Some(id) && matches!(&object._resource,
+    assert!(
+        device.deferred.lock().iter().any(|object| {
+            object.retire_after == Some(id)
+                && matches!(&object._resource,
             DeferredResource::QuerySet(query) if matches!(&query.storage, NativeQueryStorage::Timestamp(_)))
-    }), "native counter storage must remain retained after its public handle is destroyed");
+        }),
+        "native counter storage must remain retained after its public handle is destroyed"
+    );
     device.poll(PollMode::WaitFor(id)).unwrap();
     assert!(device.deferred.lock().is_empty());
 }

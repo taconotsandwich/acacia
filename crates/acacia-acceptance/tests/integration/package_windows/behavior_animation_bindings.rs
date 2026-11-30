@@ -80,10 +80,7 @@ fn a_parameter_is_picked_from_the_graph_the_task_references_and_reaches_the_runt
         let mut session = reopened.session().borrow_mut();
         let opened = session.graphs_mut().open_graph_asset(&asset.to_string());
         assert!(opened.is_success(), "{}", opened.message);
-        assert_eq!(
-            session.graphs().graph_snapshot().unwrap().document,
-            authored
-        );
+        assert_eq!(session.graphs().graph_snapshot().unwrap().document, authored);
         let offered = session
             .graphs()
             .graph_node_property_options(&task.to_string(), &field("Parameter"));
@@ -99,8 +96,7 @@ fn a_parameter_is_picked_from_the_graph_the_task_references_and_reaches_the_runt
 
     // What the import committed carries the picked name and the reference in the
     // task's config, on the leaf the runtime calls.
-    let graph =
-        BehaviorGraph::from_runtime_bytes(&imported_runtime_bytes(&project.root, asset)).unwrap();
+    let graph = BehaviorGraph::from_runtime_bytes(&imported_runtime_bytes(&project.root, asset)).unwrap();
     let leaf = graph
         .required_leaves()
         .iter()
@@ -122,11 +118,7 @@ fn a_name_its_assets_no_longer_offer_is_located_on_its_row_and_stays_held() {
     assert!(raised(&session, "graph.choice_missing").is_empty());
 
     // The graph renames the parameter. Editing the behavior graph looks again.
-    write_animation_graph(
-        &project.root,
-        project.stand_in,
-        &[("rate", AnimationKeys::TYPE_FLOAT)],
-    );
+    write_animation_graph(&project.root, project.stand_in, &[("rate", AnimationKeys::TYPE_FLOAT)]);
     pick(&mut session, task, "Value", "2");
     assert_eq!(
         raised(&session, "graph.choice_missing"),
@@ -151,11 +143,7 @@ fn a_name_its_assets_no_longer_offer_is_located_on_its_row_and_stays_held() {
     assert!(raised(&session, "graph.choice_missing").is_empty());
 
     // The name of another type does not satisfy the filter either.
-    write_animation_graph(
-        &project.root,
-        project.stand_in,
-        &[("rate", AnimationKeys::TYPE_BOOL)],
-    );
+    write_animation_graph(&project.root, project.stand_in, &[("rate", AnimationKeys::TYPE_BOOL)]);
     pick(&mut session, task, "Value", "3");
     assert_eq!(
         raised(&session, "graph.choice_missing"),
@@ -241,10 +229,7 @@ fn a_referenced_asset_that_is_gone_or_of_another_type_is_located_on_its_row() {
 
     pick_asset(&mut session, task, "Montage", project.montage);
     assert!(raised(&session, "graph.asset_type").is_empty());
-    assert_eq!(
-        row(&session, task, "Montage").value,
-        project.montage.to_string()
-    );
+    assert_eq!(row(&session, task, "Montage").value, project.montage.to_string());
     assert_eq!(errors(&session), Vec::<String>::new());
 
     std::fs::remove_file(project.root.join(MONTAGE_PATH)).unwrap();
@@ -272,8 +257,7 @@ fn a_target_no_runtime_id_can_name_fails_the_import_on_its_row() {
         property_key(&field("Target")),
         Some(GraphValue::U64(u64::from(u32::MAX) + 1)),
     );
-    let GraphImportState::Failed(failure) = session.graphs().graph_snapshot().unwrap().import_state
-    else {
+    let GraphImportState::Failed(failure) = session.graphs().graph_snapshot().unwrap().import_state else {
         panic!("a target no id can name fails the import");
     };
     assert!(failure.contains("behavior.task_value"), "{failure}");
@@ -333,8 +317,7 @@ fn gameplay_and_body_regions_or_sibling_states_claiming_one_thing_do_not_warn() 
             .children(Some(machine))
             .into_iter()
             .find(|node| {
-                node.properties.get(&property_key(Keys::PROPERTY_NAME))
-                    == Some(&GraphValue::String("Idle".to_string()))
+                node.properties.get(&property_key(Keys::PROPERTY_NAME)) == Some(&GraphValue::String("Idle".to_string()))
             })
             .unwrap()
             .id;
@@ -412,12 +395,7 @@ fn an_asset_lists_the_behavior_graph_that_references_it() {
     let task = create(&mut session, PLAY_MONTAGE).id;
     pick_asset(&mut session, task, "Montage", project.montage);
     imported(&session);
-    let behavior = session
-        .graphs()
-        .graph_snapshot()
-        .unwrap()
-        .asset_id
-        .to_string();
+    let behavior = session.graphs().graph_snapshot().unwrap().asset_id.to_string();
 
     let dependencies = |session: &mut EditorSession, asset: String| {
         let response = EditorHost::new().dispatch(

@@ -61,8 +61,8 @@ mod tests;
 use core::cell::Cell;
 
 use acacia_ecs::{
-    Access, Borrow, BorrowMut, Component, ComponentRegistry, ComponentRowMut, ComponentTypeId,
-    Entity, Resource, World, WorldAccess,
+    Access, Borrow, BorrowMut, Component, ComponentRegistry, ComponentRowMut, ComponentTypeId, Entity, Resource, World,
+    WorldAccess,
 };
 
 use crate::access::{read_component, read_resource, resource_name, write_resource};
@@ -71,15 +71,11 @@ use crate::mask::Callback;
 use declared_view::DeclaredView;
 use violation::INSTANTIATE_GUIDANCE;
 
-pub use assets::{
-    AssetError, AssetHandle, AssetSeam, AssetState, DataError, NodeAsset, SpawnOptions,
-    SpawnPlacement,
-};
+pub use assets::{AssetError, AssetHandle, AssetSeam, AssetState, DataError, NodeAsset, SpawnOptions, SpawnPlacement};
 pub use commands::CommandSeam;
 pub use events::EventStream;
 pub use persistence::{
-    OptionsStore, PersistenceError, PersistenceSeam, SaveMetadata, SaveSlot, Saves, StoreError,
-    StoredSave,
+    OptionsStore, PersistenceError, PersistenceSeam, SaveMetadata, SaveSlot, Saves, StoreError, StoredSave,
 };
 pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};
 
@@ -331,12 +327,7 @@ impl<'w> ScriptCtx<'w> {
     /// The guard holds `id`'s column read-borrowed for as long as the caller
     /// keeps it and cannot outlive `&self`, so the projection is covered by the
     /// ECS's own cell for every read through it.
-    fn component_ref<T: 'static>(
-        &self,
-        node: Entity,
-        id: ComponentTypeId,
-        name: &str,
-    ) -> Option<Borrow<'_, T>> {
+    fn component_ref<T: 'static>(&self, node: Entity, id: ComponentTypeId, name: &str) -> Option<Borrow<'_, T>> {
         self.assert_not_self_row(node, id, name);
         if let CtxWorld::Declared(view) = self.world {
             // An undeclared read is refused before the column is touched; a
@@ -357,21 +348,14 @@ impl<'w> ScriptCtx<'w> {
     /// borrowed for the whole write and any overlapping borrow of it raises the
     /// cell's designed panic. The reference keeps `*self` exclusively borrowed,
     /// which is what stops the parked guard being released while it lives.
-    fn component_mut_ref<T: 'static>(
-        &mut self,
-        node: Entity,
-        id: ComponentTypeId,
-        name: &str,
-    ) -> Option<&mut T> {
+    fn component_mut_ref<T: 'static>(&mut self, node: Entity, id: ComponentTypeId, name: &str) -> Option<&mut T> {
         self.assert_not_self_row(node, id, name);
         self.release_component_borrow();
         let row = match self.world {
             // Exclusive dispatch owns every column, so no declaration gates the
             // borrow; taking it still marks the row changed and refuses a
             // column some other caller is holding.
-            CtxWorld::Exclusive(_) => self
-                .world_access()
-                .component_row_mut_by_id_unasserted(node, id),
+            CtxWorld::Exclusive(_) => self.world_access().component_row_mut_by_id_unasserted(node, id),
             CtxWorld::Declared(view) => {
                 view.require_writable(id, name);
                 // The write is declared, so the scheduler makes this the unique
@@ -437,9 +421,7 @@ impl<'w> ScriptCtx<'w> {
     /// flight raises the cell's designed `already borrowed` panic. Returning
     /// `&mut NativeScriptStates` cannot do that - the guard would drop at the
     /// end of this function and leave the reference covered by no lock at all.
-    fn native_script_states_mut(
-        &mut self,
-    ) -> Option<BorrowMut<'_, crate::lifecycle::NativeScriptStates>> {
+    fn native_script_states_mut(&mut self) -> Option<BorrowMut<'_, crate::lifecycle::NativeScriptStates>> {
         // The guard borrows `self`, so the world outlives it.
         self.world_access()
             .resources()

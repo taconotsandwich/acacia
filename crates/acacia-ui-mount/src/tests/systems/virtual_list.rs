@@ -3,36 +3,24 @@ use crate::UiCollectionRecord;
 use acacia_ui_api::UiCollectionId;
 
 #[test]
-pub(in crate::systems) fn fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices()
-{
+pub(in crate::systems) fn fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices() {
     crate::test_support::systems::virtual_list::fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices();
 }
 
 #[test]
 fn virtual_list_reorder_keeps_the_visible_key_and_offset_within_it() {
     let (mut world, entity) = input_canvas(&markup("item-height=\"20\" overscan=\"1\""), 300, 200);
-    fill(
-        world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap(),
-    );
+    fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     {
-        let state = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap();
+        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
         crate::systems::scroll::scroll_to(state, list(state), [0.0, 2007.0]).unwrap();
     }
     ui_layout_system(&mut world);
     let before;
     {
-        let state = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap();
+        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
         before = state
             .collection_item_handle(state.identify(list(state)), &key(100), "row")
             .unwrap();
@@ -51,10 +39,7 @@ fn virtual_list_reorder_keeps_the_visible_key_and_offset_within_it() {
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
     assert_eq!(state.nodes[list(state) as usize].scroll_offset[1], 1987.0);
-    assert_eq!(
-        state.layout_rect(state.resolve(before).unwrap()).unwrap().y,
-        -7.0
-    );
+    assert_eq!(state.layout_rect(state.resolve(before).unwrap()).unwrap().y, -7.0);
     let position = state
         .collection_item_handle(state.identify(list(state)), &key(100), "position")
         .unwrap();
@@ -62,27 +47,18 @@ fn virtual_list_reorder_keeps_the_visible_key_and_offset_within_it() {
 }
 
 #[test]
-pub(in crate::systems) fn variable_virtual_list_corrects_estimates_without_moving_the_visible_record()
- {
+pub(in crate::systems) fn variable_virtual_list_corrects_estimates_without_moving_the_visible_record() {
     crate::test_support::systems::virtual_list::variable_virtual_list_corrects_estimates_without_moving_the_visible_record();
 }
 
 #[test]
 fn virtual_list_relayouts_extent_changes_outside_the_visible_window() {
     let (mut world, entity) = input_canvas(&markup("item-height=\"20\" overscan=\"1\""), 300, 200);
-    fill(
-        world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap(),
-    );
+    fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     {
-        let state = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap();
+        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
         crate::apply_presentation_collection_diff(
             state,
             UiCollectionId::from_name("rows"),
@@ -101,19 +77,13 @@ fn virtual_list_relayouts_extent_changes_outside_the_visible_window() {
     let projection = state.collections.projection(0).unwrap();
     assert_eq!(projection.rows.total(), 25_020.0);
     assert_eq!(
-        state
-            .layout_tree
-            .layout(projection.rows.spacer.unwrap())
-            .height,
+        state.layout_tree.layout(projection.rows.spacer.unwrap()).height,
         25_020.0
     );
     let row = state
         .collection_item_handle(state.identify(list(state)), &key(1), "row")
         .unwrap();
-    assert_eq!(
-        state.layout_rect(state.resolve(row).unwrap()).unwrap().y,
-        25.0
-    );
+    assert_eq!(state.layout_rect(state.resolve(row).unwrap()).unwrap().y, 25.0);
 }
 
 use crate::test_support::systems::virtual_list::{fill, key, list, markup};

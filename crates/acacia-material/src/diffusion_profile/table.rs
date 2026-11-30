@@ -34,12 +34,7 @@ impl From<&DiffusionProfile> for GpuDiffusionProfile {
         Self {
             scatter: distances.extend(radius).to_array(),
             transmission: profile.transmission_tint.extend(profile.ior).to_array(),
-            thickness: [
-                profile.thickness_range.x,
-                profile.thickness_range.y,
-                0.0,
-                0.0,
-            ],
+            thickness: [profile.thickness_range.x, profile.thickness_range.y, 0.0, 0.0],
         }
     }
 }

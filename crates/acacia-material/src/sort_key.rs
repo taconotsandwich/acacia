@@ -43,12 +43,7 @@ impl SortKey {
     /// The returned key sorts near-to-far with normal ordering. Transparent
     /// passes iterate the sorted list in reverse so farther draws are submitted
     /// first.
-    pub fn encode_transparent(
-        sort_layer: u8,
-        sort_order: u16,
-        camera_distance: f32,
-        entity_index: u32,
-    ) -> Self {
+    pub fn encode_transparent(sort_layer: u8, sort_order: u16, camera_distance: f32, entity_index: u32) -> Self {
         let distance = if camera_distance.is_finite() {
             camera_distance.max(0.0)
         } else {

@@ -5,16 +5,15 @@ use std::{
 };
 
 use acacia_rhi::{
-    ArtifactFormatId, BackendId, BindGroupDescriptor, BindGroupEntry, BindGroupHandle,
-    BindGroupLayoutDescriptor, BindGroupLayoutHandle, BindingResource, BindingType, BufferBinding,
-    BufferDescriptor, BufferHandle, MemoryIntent, QuerySetDescriptor, QuerySetHandle, QueryType,
-    RhiError, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle,
-    TextureDescriptor, TextureHandle, TextureUsages, TextureViewDescriptor, TextureViewHandle,
+    ArtifactFormatId, BackendId, BindGroupDescriptor, BindGroupEntry, BindGroupHandle, BindGroupLayoutDescriptor,
+    BindGroupLayoutHandle, BindingResource, BindingType, BufferBinding, BufferDescriptor, BufferHandle, MemoryIntent,
+    QuerySetDescriptor, QuerySetHandle, QueryType, RhiError, RhiResult, SamplerDescriptor, SamplerHandle,
+    ShaderDescriptor, ShaderHandle, TextureDescriptor, TextureHandle, TextureUsages, TextureViewDescriptor,
+    TextureViewHandle,
     validation::{
-        BoundBufferSizes, ensure_unique_bindings, validate_bind_group_layout,
-        validate_bind_group_shape, validate_buffer_binding, validate_buffer_descriptor,
-        validate_query_set_descriptor, validate_sampler_binding, validate_sampler_descriptor,
-        validate_texture_binding, validate_texture_descriptor, validate_texture_view,
+        BoundBufferSizes, ensure_unique_bindings, validate_bind_group_layout, validate_bind_group_shape,
+        validate_buffer_binding, validate_buffer_descriptor, validate_query_set_descriptor, validate_sampler_binding,
+        validate_sampler_descriptor, validate_texture_binding, validate_texture_descriptor, validate_texture_view,
     },
 };
 
@@ -22,12 +21,11 @@ use crate::{
     binding_map::{address_mode, binding_type, border_color, filter_mode, mipmap_filter_mode},
     descriptor_map::{compare_function, extent, shader_stages},
     device::{
-        NativeBindGroup, NativeBindGroupLayout, NativeBuffer, NativeQuerySet, NativeSampler,
-        NativeShader, NativeTexture, NativeTextureView, WgpuDevice,
+        NativeBindGroup, NativeBindGroupLayout, NativeBuffer, NativeQuerySet, NativeSampler, NativeShader,
+        NativeTexture, NativeTextureView, WgpuDevice,
     },
     formats::{
-        buffer_usages, texture_aspect, texture_dimension, texture_format, texture_usages,
-        texture_view_dimension,
+        buffer_usages, texture_aspect, texture_dimension, texture_format, texture_usages, texture_view_dimension,
     },
     shader_artifact::{enabled_naga_capabilities, validate_shader_artifact},
 };
@@ -37,10 +35,7 @@ mod prepared;
 use prepared::{PreparedBuffer, PreparedResource, invalid};
 
 impl WgpuDevice {
-    pub(crate) fn create_buffer_impl(
-        &self,
-        descriptor: &BufferDescriptor,
-    ) -> RhiResult<BufferHandle> {
+    pub(crate) fn create_buffer_impl(&self, descriptor: &BufferDescriptor) -> RhiResult<BufferHandle> {
         self.check_lost()?;
         validate_buffer_descriptor(descriptor, &self.info.capabilities)?;
         let value = self.device.create_buffer(&wgpu::BufferDescriptor {
@@ -55,10 +50,7 @@ impl WgpuDevice {
         }))
     }
 
-    pub(crate) fn create_texture_impl(
-        &self,
-        descriptor: &TextureDescriptor,
-    ) -> RhiResult<TextureHandle> {
+    pub(crate) fn create_texture_impl(&self, descriptor: &TextureDescriptor) -> RhiResult<TextureHandle> {
         self.check_lost()?;
         validate_texture_descriptor(descriptor, &self.info.capabilities)?;
         if descriptor
@@ -84,10 +76,7 @@ impl WgpuDevice {
             .find(|capabilities| capabilities.format == descriptor.format)
             .expect("texture format was validated against advertised capabilities");
         if descriptor.usage.contains(TextureUsages::STORAGE_BINDING)
-            && self
-                .device
-                .features()
-                .contains(wgpu::Features::TEXTURE_ATOMIC)
+            && self.device.features().contains(wgpu::Features::TEXTURE_ATOMIC)
             && format_capabilities
                 .features
                 .contains(acacia_rhi::TextureFormatFeatures::STORAGE_ATOMIC)
@@ -97,12 +86,7 @@ impl WgpuDevice {
         if descriptor.memory == MemoryIntent::TransientAttachment {
             usage |= wgpu::TextureUsages::TRANSIENT_ATTACHMENT;
         }
-        let view_formats: Vec<_> = descriptor
-            .view_formats
-            .iter()
-            .copied()
-            .map(texture_format)
-            .collect();
+        let view_formats: Vec<_> = descriptor.view_formats.iter().copied().map(texture_format).collect();
         let value = self.device.create_texture(&wgpu::TextureDescriptor {
             label: descriptor.label.as_deref(),
             size: extent(descriptor.size),
@@ -139,19 +123,17 @@ impl WgpuDevice {
                 feature: "CUBE_ARRAY_TEXTURES",
             });
         }
-        let value = texture_native
-            .value
-            .create_view(&wgpu::TextureViewDescriptor {
-                label: descriptor.label.as_deref(),
-                format: descriptor.format.map(texture_format),
-                dimension: descriptor.dimension.map(texture_view_dimension),
-                usage: None,
-                aspect: texture_aspect(descriptor.aspect),
-                base_mip_level: descriptor.base_mip_level,
-                mip_level_count: descriptor.mip_level_count,
-                base_array_layer: descriptor.base_array_layer,
-                array_layer_count: descriptor.array_layer_count,
-            });
+        let value = texture_native.value.create_view(&wgpu::TextureViewDescriptor {
+            label: descriptor.label.as_deref(),
+            format: descriptor.format.map(texture_format),
+            dimension: descriptor.dimension.map(texture_view_dimension),
+            usage: None,
+            aspect: texture_aspect(descriptor.aspect),
+            base_mip_level: descriptor.base_mip_level,
+            mip_level_count: descriptor.mip_level_count,
+            base_array_layer: descriptor.base_array_layer,
+            array_layer_count: descriptor.array_layer_count,
+        });
         Ok(self.texture_views.lock().insert(NativeTextureView {
             value,
             texture,
@@ -163,10 +145,7 @@ impl WgpuDevice {
         }))
     }
 
-    pub(crate) fn create_sampler_impl(
-        &self,
-        descriptor: &SamplerDescriptor,
-    ) -> RhiResult<SamplerHandle> {
+    pub(crate) fn create_sampler_impl(&self, descriptor: &SamplerDescriptor) -> RhiResult<SamplerHandle> {
         self.check_lost()?;
         validate_sampler_descriptor(descriptor, &self.info.capabilities)?;
         let value = self.device.create_sampler(&wgpu::SamplerDescriptor {
@@ -189,46 +168,30 @@ impl WgpuDevice {
         }))
     }
 
-    pub(crate) fn create_shader_impl(
-        &self,
-        descriptor: &ShaderDescriptor,
-    ) -> RhiResult<ShaderHandle> {
+    pub(crate) fn create_shader_impl(&self, descriptor: &ShaderDescriptor) -> RhiResult<ShaderHandle> {
         self.check_lost()?;
         if descriptor.artifact.backend != BackendId::WGPU {
             return Err(RhiError::ShaderRejected {
-                reason: format!(
-                    "artifact targets backend {:?}, not wgpu",
-                    descriptor.artifact.backend
-                ),
+                reason: format!("artifact targets backend {:?}, not wgpu", descriptor.artifact.backend),
             });
         }
         if descriptor.artifact.format != ArtifactFormatId::WGPU_WGSL {
             return Err(RhiError::ShaderRejected {
-                reason: format!(
-                    "unsupported wgpu artifact format {:?}",
-                    descriptor.artifact.format
-                ),
+                reason: format!("unsupported wgpu artifact format {:?}", descriptor.artifact.format),
             });
         }
-        let source = std::str::from_utf8(&descriptor.artifact.payload).map_err(|error| {
-            RhiError::ShaderRejected {
-                reason: format!("WGSL payload is not UTF-8: {error}"),
-            }
+        let source = std::str::from_utf8(&descriptor.artifact.payload).map_err(|error| RhiError::ShaderRejected {
+            reason: format!("WGSL payload is not UTF-8: {error}"),
         })?;
         let metadata = validate_shader_artifact(
             descriptor,
             source,
-            enabled_naga_capabilities(
-                self.device.features(),
-                self.adapter.get_downlevel_capabilities().flags,
-            ),
+            enabled_naga_capabilities(self.device.features(), self.adapter.get_downlevel_capabilities().flags),
         )?;
-        let value = self
-            .device
-            .create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: descriptor.label.as_deref(),
-                source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(source)),
-            });
+        let value = self.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: descriptor.label.as_deref(),
+            source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(source)),
+        });
         Ok(self.shaders.lock().insert(NativeShader { value, metadata }))
     }
 
@@ -246,40 +209,26 @@ impl WgpuDevice {
                     binding: entry.binding,
                     visibility: shader_stages(entry.visibility),
                     ty: binding_type(entry.ty)?,
-                    count: entry.count.map(|count| {
-                        NonZeroU32::new(count).expect("binding array count was validated")
-                    }),
+                    count: entry
+                        .count
+                        .map(|count| NonZeroU32::new(count).expect("binding array count was validated")),
                 })
             })
             .collect();
-        let value = self
-            .device
-            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: descriptor.label.as_deref(),
-                entries: &entries?,
-            });
-        Ok(self
-            .bind_group_layouts
-            .lock()
-            .insert(NativeBindGroupLayout {
-                value,
-                descriptor: Arc::new(descriptor.clone()),
-            }))
+        let value = self.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: descriptor.label.as_deref(),
+            entries: &entries?,
+        });
+        Ok(self.bind_group_layouts.lock().insert(NativeBindGroupLayout {
+            value,
+            descriptor: Arc::new(descriptor.clone()),
+        }))
     }
 
-    pub(crate) fn create_bind_group_impl(
-        &self,
-        descriptor: &BindGroupDescriptor,
-    ) -> RhiResult<BindGroupHandle> {
+    pub(crate) fn create_bind_group_impl(&self, descriptor: &BindGroupDescriptor) -> RhiResult<BindGroupHandle> {
         self.check_lost()?;
-        ensure_unique_bindings(
-            descriptor.entries.iter().map(|entry| entry.binding),
-            "bind group",
-        )?;
-        let layout = self
-            .bind_group_layouts
-            .lock()
-            .get_cloned(descriptor.layout)?;
+        ensure_unique_bindings(descriptor.entries.iter().map(|entry| entry.binding), "bind group")?;
+        let layout = self.bind_group_layouts.lock().get_cloned(descriptor.layout)?;
         validate_bind_group_shape(descriptor, &layout.descriptor)?;
         let prepared: RhiResult<Vec<_>> = descriptor
             .entries
@@ -295,14 +244,8 @@ impl WgpuDevice {
             })
             .collect();
         let prepared = prepared?;
-        let buffer_arrays: Vec<_> = prepared
-            .iter()
-            .map(PreparedResource::buffer_array)
-            .collect();
-        let sampler_arrays: Vec<_> = prepared
-            .iter()
-            .map(PreparedResource::sampler_array)
-            .collect();
+        let buffer_arrays: Vec<_> = prepared.iter().map(PreparedResource::buffer_array).collect();
+        let sampler_arrays: Vec<_> = prepared.iter().map(PreparedResource::sampler_array).collect();
         let view_arrays: Vec<_> = prepared.iter().map(PreparedResource::view_array).collect();
         let entries: RhiResult<Vec<_>> = descriptor
             .entries
@@ -347,8 +290,7 @@ impl WgpuDevice {
                     ..
                 }
             ) {
-                dynamic_bindings
-                    .push(prepared[index].dynamic_binding(layout_entry, &self.info.capabilities)?);
+                dynamic_bindings.push(prepared[index].dynamic_binding(layout_entry, &self.info.capabilities)?);
             }
         }
         dynamic_bindings.sort_unstable_by_key(|binding| binding.binding);
@@ -369,10 +311,7 @@ impl WgpuDevice {
         }))
     }
 
-    pub(crate) fn create_query_set_impl(
-        &self,
-        descriptor: &QuerySetDescriptor,
-    ) -> RhiResult<QuerySetHandle> {
+    pub(crate) fn create_query_set_impl(&self, descriptor: &QuerySetDescriptor) -> RhiResult<QuerySetHandle> {
         self.check_lost()?;
         validate_query_set_descriptor(descriptor, &self.info.capabilities)?;
         // The upper bound stays native: wgpu publishes one, Metal advertises no
@@ -380,10 +319,7 @@ impl WgpuDevice {
         if descriptor.count > wgpu::QUERY_SET_MAX_QUERIES {
             return Err(invalid(
                 "query set",
-                format!(
-                    "query count must be between 1 and {}",
-                    wgpu::QUERY_SET_MAX_QUERIES
-                ),
+                format!("query count must be between 1 and {}", wgpu::QUERY_SET_MAX_QUERIES),
             ));
         }
         let ty = match descriptor.ty {
@@ -407,9 +343,7 @@ impl WgpuDevice {
         expected: &acacia_rhi::BindGroupLayoutEntry,
     ) -> RhiResult<PreparedResource> {
         match &entry.resource {
-            BindingResource::Buffer(binding) => Ok(PreparedResource::Buffer(
-                self.resolve_buffer(*binding, expected)?,
-            )),
+            BindingResource::Buffer(binding) => Ok(PreparedResource::Buffer(self.resolve_buffer(*binding, expected)?)),
             BindingResource::BufferArray(bindings) => bindings
                 .iter()
                 .copied()
@@ -461,10 +395,7 @@ impl WgpuDevice {
             )
             .ok_or_else(|| invalid("bind group", "buffer binding range overflows"))?;
         if binding.offset >= buffer.descriptor.size || end > buffer.descriptor.size {
-            return Err(invalid(
-                "bind group",
-                "buffer binding range is out of bounds",
-            ));
+            return Err(invalid("bind group", "buffer binding range is out of bounds"));
         }
         let effective_size = end - binding.offset;
         validate_buffer_binding(

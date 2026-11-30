@@ -12,9 +12,7 @@ use acacia_behavior::authoring::{BehaviorGraphDescriptorKeys as Keys, authored_r
 use acacia_behavior::inspection::BEHAVIOR_INSPECTION_DOMAIN;
 use acacia_editor::host::EditorHost;
 use acacia_editor::play::ipc_backend::IpcPlayBackend;
-use acacia_editor::presentation::{
-    asset_structure::AssetStructurePanel, inspector::InspectorPanel,
-};
+use acacia_editor::presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel};
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_graph::{GraphElementId, GraphNode, GraphValue, NodeId};
@@ -23,9 +21,7 @@ use serde_json::{Value, json};
 
 use super::behavior_graphs::{connect, enter, errors, imported, named, property_key, set_text};
 use super::graph_schemas::{GRAPH_EDITOR, create, project_session, services};
-use acacia_editor_host::editor_services::fixture::{
-    install_linked_editors, update_extension_windows,
-};
+use acacia_editor_host::editor_services::fixture::{install_linked_editors, update_extension_windows};
 
 const WINDOW: &str = "acacia.behavior.inspector";
 const DOCUMENT: &str = "package://acacia-graph/behavior-inspector.html";
@@ -58,18 +54,13 @@ fn the_inspector_opens_on_the_document_its_package_embeds() {
     install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
 
     // The editor app decodes the window from the bytes its package embeds.
-    acacia_ui_core::CompiledUiDocument::from_bytes(&services.package_asset(DOCUMENT).unwrap())
-        .unwrap();
+    acacia_ui_core::CompiledUiDocument::from_bytes(&services.package_asset(DOCUMENT).unwrap()).unwrap();
 
     services.execute_extension_command(MENU).unwrap();
     services.sync_extension_windows();
 
     assert_eq!(
-        services
-            .extension_window_content(WINDOW)
-            .unwrap()
-            .document
-            .as_deref(),
+        services.extension_window_content(WINDOW).unwrap().document.as_deref(),
         Some(DOCUMENT)
     );
     assert_eq!(services.extension_window_error(WINDOW), None);
@@ -88,10 +79,7 @@ fn play_child() -> PathBuf {
             Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../../target/acacia-dev/play-child-fixture/debug/acacia-play-child")
         });
-    assert!(
-        child.is_file(),
-        "stage the compiled play child at {child:?}"
-    );
+    assert!(child.is_file(), "stage the compiled play child at {child:?}");
     child
 }
 
@@ -101,8 +89,7 @@ fn routed(request: EditorHostRequest, session: &mut EditorSession) -> Result<Val
     if let Some(error) = response.error {
         return Err(error.message);
     }
-    serde_json::to_value(response.value.unwrap_or(EditorHostValue::Null))
-        .map_err(|error| error.to_string())
+    serde_json::to_value(response.value.unwrap_or(EditorHostValue::Null)).map_err(|error| error.to_string())
 }
 
 fn request(route: &str, arguments: Value) -> EditorHostRequest {
@@ -140,9 +127,7 @@ fn author(session: &mut EditorSession) -> Authored {
     });
     assert!(created.is_success(), "{}", created.message);
     let snapshot = session.graphs().graph_snapshot().unwrap();
-    let state_of = |region: &GraphNode| -> GraphNode {
-        snapshot.document.children(Some(region.id))[0].clone()
-    };
+    let state_of = |region: &GraphNode| -> GraphNode { snapshot.document.children(Some(region.id))[0].clone() };
     let gameplay = named(&snapshot.document, "Gameplay");
     let body = named(&snapshot.document, "Body");
     let idle = state_of(&gameplay);
@@ -172,12 +157,7 @@ fn author(session: &mut EditorSession) -> Authored {
     imported(session);
     assert_eq!(errors(session), Vec::<String>::new());
     Authored {
-        asset: session
-            .graphs()
-            .graph_snapshot()
-            .unwrap()
-            .asset_id
-            .to_string(),
+        asset: session.graphs().graph_snapshot().unwrap().asset_id.to_string(),
         gameplay: gameplay.id,
         idle: idle.id,
         attacking: attacking.id,
@@ -195,14 +175,12 @@ fn enter_paused(session: &mut EditorSession) {
 }
 
 pub(super) fn row<'a>(rows: &'a [InspectorRow], start: &str) -> &'a InspectorRow {
-    rows.iter()
-        .find(|row| row.text.contains(start))
-        .unwrap_or_else(|| {
-            panic!(
-                "no row holding {start:?} in {:#?}",
-                rows.iter().map(|row| &row.text).collect::<Vec<_>>()
-            )
-        })
+    rows.iter().find(|row| row.text.contains(start)).unwrap_or_else(|| {
+        panic!(
+            "no row holding {start:?} in {:#?}",
+            rows.iter().map(|row| &row.text).collect::<Vec<_>>()
+        )
+    })
 }
 
 pub(super) fn console(session: &EditorSession) -> Vec<String> {
@@ -219,8 +197,7 @@ fn assert_inspector_assigns_the_graph(session: &mut EditorSession, asset: &str) 
     let selected = session.select_node("00000000-0000-0000-0000-0000000000a1");
     assert!(selected.is_success(), "{}", selected.message);
     let snapshot = session.snapshot();
-    let panel =
-        InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
+    let panel = InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
     let row = |field: &str| {
         panel
             .rows
@@ -244,18 +221,11 @@ fn a_running_session_answers_for_the_authored_parallel_graph() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("inspected-project");
-    let session = project_session(
-        &project,
-        &["acacia-graph", "acacia-behavior", "acacia-script-cs"],
-    );
+    let session = project_session(&project, &["acacia-graph", "acacia-behavior", "acacia-script-cs"]);
     acacia_gpu_test_support::play_project_on_linked_gpu(&project);
     let services = acacia_editor_host::editor_services::fixture::services_for_session(session);
     std::fs::create_dir_all(project.join("assets/scripts/csharp")).unwrap();
-    std::fs::write(
-        project.join("assets/scripts/csharp/InspectedBrain.cs"),
-        BRAIN,
-    )
-    .unwrap();
+    std::fs::write(project.join("assets/scripts/csharp/InspectedBrain.cs"), BRAIN).unwrap();
     {
         let mut session = services.session().borrow_mut();
         let built = session.build_scripts();
@@ -292,44 +262,20 @@ _graph = "{}"
         assert!(opened.is_success(), "{}", opened.message);
         assert_inspector_assigns_the_graph(&mut session, &authored.asset);
         session
-            .install_play_backend(
-                IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT).unwrap(),
-            )
+            .install_play_backend(IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT).unwrap())
             .unwrap();
         enter_paused(&mut session);
         authored
     };
-    let document = services
-        .session()
-        .borrow()
-        .graphs()
-        .graph_snapshot()
-        .unwrap()
-        .document;
+    let document = services.session().borrow().graphs().graph_snapshot().unwrap().document;
     let revision = authored_revision(&document).expect("the document compiles");
 
-    let routes = |route: &str, arguments: Value| {
-        routed(
-            request(route, arguments),
-            &mut services.session().borrow_mut(),
-        )
-    };
+    let routes =
+        |route: &str, arguments: Value| routed(request(route, arguments), &mut services.session().borrow_mut());
     let step = |frames: u32| {
-        services
-            .session()
-            .borrow_mut()
-            .step_play_mode(frames)
-            .unwrap();
+        services.session().borrow_mut().step_play_mode(frames).unwrap();
     };
-    let view = || {
-        services
-            .session()
-            .borrow()
-            .graphs()
-            .graph_snapshot()
-            .unwrap()
-            .view
-    };
+    let view = || services.session().borrow().graphs().graph_snapshot().unwrap().view;
 
     // Both machines of the one graph answer: states and tasks, each with its execution, its
     // authored node and the revision it was compiled from.
@@ -345,16 +291,10 @@ _graph = "{}"
     assert!(idle.execution.unwrap() > 0, "{idle:?}");
     assert_eq!(idle.source_node(), Some(authored.idle.to_string().as_str()));
     let moving = row(inspection.rows(), "Body: Idle").clone();
-    assert_eq!(
-        moving.source_node(),
-        Some(authored.moving.to_string().as_str())
-    );
+    assert_eq!(moving.source_node(), Some(authored.moving.to_string().as_str()));
     assert_ne!(moving.execution, idle.execution);
     let strike = row(inspection.rows(), "Strike running").clone();
-    assert_eq!(
-        strike.source_node(),
-        Some(authored.strike.to_string().as_str())
-    );
+    assert_eq!(strike.source_node(), Some(authored.strike.to_string().as_str()));
     assert!(strike.execution.unwrap() > 0);
     let walk = row(inspection.rows(), "Walk running").clone();
     assert_eq!(walk.source_node(), Some(authored.walk.to_string().as_str()));
@@ -370,14 +310,8 @@ _graph = "{}"
         view().selection,
         BTreeSet::from([GraphElementId::Node(authored.strike)])
     );
-    assert_eq!(
-        inspection.select(&started, &routes),
-        Ok(RowSelection::Shown)
-    );
-    assert_eq!(
-        view().selection,
-        BTreeSet::from([GraphElementId::Node(authored.walk)])
-    );
+    assert_eq!(inspection.select(&started, &routes), Ok(RowSelection::Shown));
+    assert_eq!(view().selection, BTreeSet::from([GraphElementId::Node(authored.walk)]));
 
     // Forcing the condition takes the transition the brain's own answer never would.
     let ready = inspection
@@ -391,31 +325,16 @@ _graph = "{}"
     step(2);
     inspection.refresh(&routes).unwrap();
     let attacking = row(inspection.rows(), "Gameplay: Attacking").clone();
-    assert_eq!(
-        attacking.source_node(),
-        Some(authored.attacking.to_string().as_str())
-    );
-    row(
-        inspection.history(),
-        "transition Gameplay: Idle -> Attacking",
-    );
+    assert_eq!(attacking.source_node(), Some(authored.attacking.to_string().as_str()));
+    row(inspection.history(), "transition Gameplay: Idle -> Attacking");
     // The state's task left with the transition, and says why.
     let left = row(inspection.history(), "task_exited IdleTree: Strike").clone();
     assert!(left.text.contains("Preempted"), "{}", left.text);
-    assert_eq!(
-        left.source_node(),
-        Some(authored.strike.to_string().as_str())
-    );
+    assert_eq!(left.source_node(), Some(authored.strike.to_string().as_str()));
     // The other machine went on undisturbed.
-    assert_eq!(
-        row(inspection.rows(), "Walk running").execution,
-        walk.execution
-    );
+    assert_eq!(row(inspection.rows(), "Walk running").execution, walk.execution);
 
-    assert_eq!(
-        inspection.select(&attacking, &routes),
-        Ok(RowSelection::Shown)
-    );
+    assert_eq!(inspection.select(&attacking, &routes), Ok(RowSelection::Shown));
     assert_eq!(view().region.last(), Some(&authored.gameplay));
     assert_eq!(
         view().selection,
@@ -427,12 +346,7 @@ _graph = "{}"
     // is refused during Play.
     {
         let mut session = services.session().borrow_mut();
-        set_text(
-            &mut session,
-            authored.attacking,
-            Keys::PROPERTY_NAME,
-            "Swinging",
-        );
+        set_text(&mut session, authored.attacking, Keys::PROPERTY_NAME, "Swinging");
         imported(&session);
         assert_ne!(
             authored_revision(&session.graphs().graph_snapshot().unwrap().document),
@@ -440,19 +354,11 @@ _graph = "{}"
         );
     }
     let stood_at = view();
-    assert_eq!(
-        inspection.select(&idle, &routes),
-        Ok(RowSelection::OldRevision)
-    );
+    assert_eq!(inspection.select(&idle, &routes), Ok(RowSelection::OldRevision));
     assert_eq!(view().selection, stood_at.selection);
     {
         let mut session = services.session().borrow_mut();
-        set_text(
-            &mut session,
-            authored.attacking,
-            Keys::PROPERTY_NAME,
-            "Attacking",
-        );
+        set_text(&mut session, authored.attacking, Keys::PROPERTY_NAME, "Attacking");
         imported(&session);
     }
     assert_eq!(inspection.select(&idle, &routes), Ok(RowSelection::Shown));
@@ -476,10 +382,7 @@ _graph = "{}"
         );
         enter_paused(&mut session);
     }
-    assert_eq!(
-        inspection.select(&idle, &routes),
-        Ok(RowSelection::OldSession)
-    );
+    assert_eq!(inspection.select(&idle, &routes), Ok(RowSelection::OldSession));
     let stale = routes(
         PLAY_INSPECT,
         json!({ "session": old, "domain": BEHAVIOR_INSPECTION_DOMAIN }),

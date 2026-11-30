@@ -78,12 +78,7 @@ impl Buttons {
 /// How the two buttons of the bar along `axis` are drawn, start then end, as
 /// `hover` has the bar: a button at rest, one the pointer is on, and one held
 /// down, which shrinks to its pressed width and keeps its shape.
-pub fn icons(
-    style: &ScrollbarStyle,
-    axis: usize,
-    buttons: Option<&Buttons>,
-    hover: Option<BarHover>,
-) -> [Icon; 2] {
+pub fn icons(style: &ScrollbarStyle, axis: usize, buttons: Option<&Buttons>, hover: Option<BarHover>) -> [Icon; 2] {
     let Some(buttons) = buttons else {
         return [Icon::default(); 2];
     };
@@ -118,13 +113,7 @@ pub fn icons(
 
 /// Hand `push` the shapes of the two buttons in `rects` of the bar along
 /// `axis`, each drawn as its `icons` entry says, centred in its box.
-pub fn paint(
-    axis: usize,
-    buttons: &Buttons,
-    rects: [[f32; 4]; 2],
-    icons: [Icon; 2],
-    push: &mut impl FnMut(BarPaint),
-) {
+pub fn paint(axis: usize, buttons: &Buttons, rects: [[f32; 4]; 2], icons: [Icon; 2], push: &mut impl FnMut(BarPaint)) {
     let natural = buttons.natural(axis);
     if natural[0] <= 0.0 || natural[1] <= 0.0 {
         return;
@@ -153,16 +142,9 @@ pub fn paint(
         let circles: [([f32; 2], f32); 3] = std::array::from_fn(|corner| {
             let (along, across) = corners[corner];
             let along = if end == 0 { length - along } else { along };
-            let local = if axis == 1 {
-                [across, along]
-            } else {
-                [along, across]
-            };
+            let local = if axis == 1 { [across, along] } else { [along, across] };
             (
-                [
-                    origin[0] + local[0] * scale[0],
-                    origin[1] + local[1] * scale[1],
-                ],
+                [origin[0] + local[0] * scale[0], origin[1] + local[1] * scale[1]],
                 radii[corner] * scale[0].min(scale[1]),
             )
         });
@@ -179,11 +161,7 @@ pub fn paint(
 /// lies wholly inside; a strip along each side reaches a pixel past the
 /// tangent the side runs along; and a fan round each corner closes the gap
 /// between the strips either side of it.
-fn rounded_triangle(
-    circles: [([f32; 2], f32); 3],
-    color: [f32; 4],
-    push: &mut impl FnMut(BarPaint),
-) {
+fn rounded_triangle(circles: [([f32; 2], f32); 3], color: [f32; 4], push: &mut impl FnMut(BarPaint)) {
     let [a, b, c] = circles.map(|(centre, _)| centre);
     let cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     if cross.abs() <= f32::EPSILON {
@@ -200,10 +178,7 @@ fn rounded_triangle(
         }));
     };
     let reach = |centre: [f32; 2], normal: [f32; 2], distance: f32| {
-        [
-            centre[0] + normal[0] * distance,
-            centre[1] + normal[1] * distance,
-        ]
+        [centre[0] + normal[0] * distance, centre[1] + normal[1] * distance]
     };
 
     for (centre, _) in circles {
@@ -221,10 +196,7 @@ fn rounded_triangle(
         // The tangent both circles share leans toward the smaller one.
         let lean = ((from_radius - to_radius) / span).clamp(-1.0, 1.0);
         let square = (1.0 - lean * lean).sqrt();
-        let normal = [
-            along[0] * lean + out[0] * square,
-            along[1] * lean + out[1] * square,
-        ];
+        let normal = [along[0] * lean + out[0] * square, along[1] * lean + out[1] * square];
         normals[side] = normal;
         let from_out = reach(from, normal, from_radius + 1.0);
         let to_out = reach(to, normal, to_radius + 1.0);

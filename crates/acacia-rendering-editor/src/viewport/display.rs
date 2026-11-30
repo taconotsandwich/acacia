@@ -12,12 +12,7 @@ pub(super) fn sanitize_scale_factor(scale_factor: f64) -> f64 {
     }
 }
 
-pub(super) fn sync_display_resources(
-    world: &mut World,
-    width: u32,
-    height: u32,
-    scale_factor: f64,
-) {
+pub(super) fn sync_display_resources(world: &mut World, width: u32, height: u32, scale_factor: f64) {
     let width = width.max(1);
     let height = height.max(1);
     world.insert_resource(ScreenSize { width, height });

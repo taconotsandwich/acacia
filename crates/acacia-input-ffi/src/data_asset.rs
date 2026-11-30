@@ -52,18 +52,14 @@ pub(crate) fn apply(world: &mut World, prepared: Option<PreparedAssetMaps>) {
 
 pub(crate) fn register() {
     struct InputAssets;
-    acacia_scripting_ffi::package_hooks::data_assets::register::<InputAssets>(
-        |world, asset_id, type_name, payload| {
-            Ok(prepare(world, asset_id, type_name, payload)?
-                .map(|prepared| PreparedDataAsset::new(move |world| apply(world, Some(prepared)))))
-        },
-    );
+    acacia_scripting_ffi::package_hooks::data_assets::register::<InputAssets>(|world, asset_id, type_name, payload| {
+        Ok(prepare(world, asset_id, type_name, payload)?
+            .map(|prepared| PreparedDataAsset::new(move |world| apply(world, Some(prepared)))))
+    });
 }
 /// Decode a binary `AVAL` input payload into an [`acacia_input::config::InputConfig`], dropping the root
 /// `type` envelope field before deserializing the remaining table.
-pub(crate) fn input_config_from_binary(
-    bytes: &[u8],
-) -> Result<acacia_input::config::InputConfig, String> {
+pub(crate) fn input_config_from_binary(bytes: &[u8]) -> Result<acacia_input::config::InputConfig, String> {
     let mut table = acacia_scripting_ffi::ffi::data_asset::envelope::decode_binary_table(bytes)?;
     table.remove("type");
     acacia_binary::from_value(acacia_binary::Value::Table(table))

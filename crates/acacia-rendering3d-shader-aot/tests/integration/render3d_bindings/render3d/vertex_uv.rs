@@ -1,35 +1,28 @@
 use std::sync::Arc;
 
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, FrameUploadBatch, GpuDevice, PipelineCache,
-    SamplerCache, TexturePool, TextureStore, api::*,
+    BindGroupStore, BufferPool, BufferStore, FrameUploadBatch, GpuDevice, PipelineCache, SamplerCache, TexturePool,
+    TextureStore, api::*,
 };
 use acacia_render::{RenderFeature, RenderGraph};
 use acacia_render3d::{
-    SKINNED_DEFORMATION_READY, SkinInfluence, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu,
-    SkinnedMeshGpuStore, SkinnedMeshRenderer3D,
+    SKINNED_DEFORMATION_READY, SkinInfluence, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore,
+    SkinnedMeshRenderer3D,
 };
 use acacia_shader_groups::ShaderRegistry;
 
 pub(crate) fn qualify(gpu: &GpuDevice) {
     let registry = ShaderRegistry {
-        registries: vec![(
-            "acacia-render3d",
-            acacia_render3d::shader_registry::VARIANT_SETS,
-        )],
+        registries: vec![("acacia-render3d", acacia_render3d::shader_registry::VARIANT_SETS)],
         groups: Vec::new(),
     };
-    let library = acacia_shader_test_support::shared_library(
-        &registry,
-        acacia_shader_test_support::shader_backend(gpu),
-    );
+    let library =
+        acacia_shader_test_support::shared_library(&registry, acacia_shader_test_support::shader_backend(gpu));
     let mut mesh = acacia_mesh::cube_mesh();
     let count = mesh.vertex_count();
     mesh.uv_sets = vec![
         mesh.uvs.clone(),
-        (0..count)
-            .map(|index| [index as f32 / count as f32, 0.75])
-            .collect(),
+        (0..count).map(|index| [index as f32 / count as f32, 0.75]).collect(),
     ];
     let source = mesh.surface_vertices();
     let mut buffers = BufferStore::new();
@@ -94,17 +87,10 @@ pub(crate) fn qualify(gpu: &GpuDevice) {
     for (index, (actual, source)) in deformed.iter().zip(&source).enumerate() {
         assert_eq!(
             actual.position,
-            [
-                source.position[0] + 2.0,
-                source.position[1],
-                source.position[2]
-            ],
+            [source.position[0] + 2.0, source.position[1], source.position[2]],
             "vertex {index} deforms with the canonical stride"
         );
-        assert_eq!(
-            actual.uv, source.uv,
-            "material UV remains intact at vertex {index}"
-        );
+        assert_eq!(actual.uv, source.uv, "material UV remains intact at vertex {index}");
         assert_eq!(
             actual.lightmap_uv, source.lightmap_uv,
             "lightmap UV remains intact at vertex {index}"

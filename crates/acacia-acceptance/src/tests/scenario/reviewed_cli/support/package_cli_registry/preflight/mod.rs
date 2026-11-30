@@ -85,11 +85,7 @@ fn index_file_count_accepts_the_limit_and_rejects_the_next_file() {
     let exact = [("a", b"".as_slice()), ("b", b"".as_slice())];
     preflight_registry_snapshot(b"", &exact, limits).unwrap();
 
-    let over = [
-        ("a", b"".as_slice()),
-        ("b", b"".as_slice()),
-        ("c", b"".as_slice()),
-    ];
+    let over = [("a", b"".as_slice()), ("b", b"".as_slice()), ("c", b"".as_slice())];
     let error = preflight_registry_snapshot(b"", &over, limits).unwrap_err();
     assert!(error.contains("3 index files"));
 }
@@ -105,8 +101,7 @@ fn entry_counts_accept_per_index_and_total_limits_then_reject_next() {
     preflight_registry_snapshot(b"", &exact, limits).unwrap();
 
     let per_index_over = joined(&[entry(0), entry(0), entry(0)]);
-    let error =
-        preflight_registry_snapshot(b"", &[("a", per_index_over.as_bytes())], limits).unwrap_err();
+    let error = preflight_registry_snapshot(b"", &[("a", per_index_over.as_bytes())], limits).unwrap_err();
     assert!(error.contains("per-index limit"));
 
     let total_over = [("a", two.as_bytes()), ("b", two.as_bytes())];
@@ -125,8 +120,7 @@ fn dependency_counts_accept_per_entry_and_total_limits_then_reject_next() {
     preflight_registry_snapshot(b"", &exact, limits).unwrap();
 
     let per_entry_over = entry(3);
-    let error =
-        preflight_registry_snapshot(b"", &[("a", per_entry_over.as_bytes())], limits).unwrap_err();
+    let error = preflight_registry_snapshot(b"", &[("a", per_entry_over.as_bytes())], limits).unwrap_err();
     assert!(error.contains("per-entry limit"));
 
     let total_over = [("a", two.as_bytes()), ("b", two.as_bytes())];
@@ -138,8 +132,7 @@ fn dependency_counts_accept_per_entry_and_total_limits_then_reject_next() {
 fn all_entry_counts_are_bounded_before_json_preflight() {
     let mut limits = broad_limits();
     limits.max_total_entries = 1;
-    let error = preflight_registry_snapshot(b"", &[("a", b"not-json\nstill-not-json")], limits)
-        .unwrap_err();
+    let error = preflight_registry_snapshot(b"", &[("a", b"not-json\nstill-not-json")], limits).unwrap_err();
 
     assert!(error.contains("2 entries"));
     assert!(!error.contains("JSON"));

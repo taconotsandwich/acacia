@@ -120,15 +120,9 @@ impl Preview {
         self.settle_before(what, done, Instant::now() + PATIENCE);
     }
 
-    fn settle_before(
-        &self,
-        what: &str,
-        done: impl Fn(&PreviewCounters) -> bool,
-        deadline: Instant,
-    ) {
+    fn settle_before(&self, what: &str, done: impl Fn(&PreviewCounters) -> bool, deadline: Instant) {
         assert!(
-            self.counters
-                .wait_until(deadline, || done(&self.counters())),
+            self.counters.wait_until(deadline, || done(&self.counters())),
             "Never saw {what}: {:?}",
             self.counters()
         );
@@ -162,11 +156,7 @@ impl Preview {
         self.counters.status()
     }
 
-    pub(super) fn settle_status(
-        &self,
-        what: &str,
-        done: impl Fn(&AuditionStatus) -> bool,
-    ) -> AuditionStatus {
+    pub(super) fn settle_status(&self, what: &str, done: impl Fn(&AuditionStatus) -> bool) -> AuditionStatus {
         let mut answer = None;
         assert!(
             self.counters.wait_until(Instant::now() + PATIENCE, || {
@@ -199,11 +189,7 @@ impl Preview {
 #[test]
 fn repeated_previews_and_switches_return_to_the_baseline() {
     let mut preview = Preview::new();
-    assert_eq!(
-        preview.counters().auditions,
-        0,
-        "Starting the thread plays nothing"
-    );
+    assert_eq!(preview.counters().auditions, 0, "Starting the thread plays nothing");
     for round in 0..8u64 {
         let path = if round % 2 == 0 {
             "assets/long.wav"
@@ -252,9 +238,7 @@ fn a_clip_that_has_played_out_lets_go_without_a_release() {
     });
     assert!(over.clip.is_some(), "The clip stays open to play again");
     preview.play();
-    preview.settle("the voice started again", |counters| {
-        counters.auditions == 2
-    });
+    preview.settle("the voice started again", |counters| counters.auditions == 2);
     preview.settle_idle();
     assert!(
         preview.worker().send(Command::Release(request)),
@@ -363,13 +347,8 @@ fn event(instrument: &str) -> Vec<u8> {
 #[test]
 fn an_event_auditions_the_clip_it_names() {
     let mut preview = Preview::new();
-    let event_open = |preview: &mut Preview| {
-        preview.open(
-            "assets/step.acaciadata",
-            Subject::Event,
-            PreviewOutput::Manual,
-        )
-    };
+    let event_open =
+        |preview: &mut Preview| preview.open("assets/step.acaciadata", Subject::Event, PreviewOutput::Manual);
 
     preview.write(
         "assets/step.acaciadata",
@@ -379,10 +358,7 @@ fn an_event_auditions_the_clip_it_names() {
     let (answered, detail, message) = preview.ready();
     assert_eq!(answered, request);
     assert_eq!(detail, "60.00 s, 48000 Hz, 1 channel");
-    assert_eq!(
-        message,
-        "assets/long.wav: play it from the Clip Audition window."
-    );
+    assert_eq!(message, "assets/long.wav: play it from the Clip Audition window.");
     assert_eq!(preview.status().clip.unwrap().path, "assets/long.wav");
     preview.play();
     preview.settle_playing();
@@ -435,11 +411,7 @@ fn an_event_naming_its_clip_by_id_asks_where_it_is() {
         &event("[instrument]\ntype = \"single\"\nclip = \"the-id\"\n"),
     );
     let open = |preview: &mut Preview| {
-        let request = preview.open(
-            "assets/step.acaciadata",
-            Subject::Event,
-            PreviewOutput::Manual,
-        );
+        let request = preview.open("assets/step.acaciadata", Subject::Event, PreviewOutput::Manual);
         assert_eq!(
             preview.report(),
             Report::Resolve {
@@ -457,10 +429,7 @@ fn an_event_naming_its_clip_by_id_asks_where_it_is() {
     }));
     let (answered, _, message) = preview.ready();
     assert_eq!(answered, request);
-    assert_eq!(
-        message,
-        "assets/long.wav: play it from the Clip Audition window."
-    );
+    assert_eq!(message, "assets/long.wav: play it from the Clip Audition window.");
     preview.play();
     preview.settle_playing();
     assert!(preview.worker().send(Command::Release(request)));

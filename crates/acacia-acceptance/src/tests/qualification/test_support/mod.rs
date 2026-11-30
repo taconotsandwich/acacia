@@ -8,24 +8,20 @@ use std::{
 };
 
 use acacia_validation::{
-    EvidenceDigest, GitCommit, NamedDigest, RepositoryState, RunIdentity, RunProvenance,
-    RunProvenanceInput, ToolVersion,
+    EvidenceDigest, GitCommit, NamedDigest, RepositoryState, RunIdentity, RunProvenance, RunProvenanceInput,
+    ToolVersion,
 };
 
 use super::{AcceptanceQualification, AcceptanceQualificationError, INVENTORY_DOCUMENT};
 use crate::{
-    AcceptanceEnvironment, AutomatedEvidenceEnvelope, AutomatedEvidenceReport,
-    AutomatedRunAuthority, AutomatedRunSubject, AutomationMode, CapabilityExecutionDecision,
-    ClockControl, ExecutionTarget, FeatureCorpusSnapshot, FixtureFileIdentity, FixtureIdentity,
-    FixtureSourceKind, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ObservationId, ObservationUnit, ObservationValue, ObservedObservation, RandomnessControl,
-    ReviewedFeatureCorpus, ScenarioArtifactSet, ScenarioCatalog, ScenarioMetadata,
-    ScenarioReviewStatus, ScenarioTeardownReport,
+    AcceptanceEnvironment, AutomatedEvidenceEnvelope, AutomatedEvidenceReport, AutomatedRunAuthority,
+    AutomatedRunSubject, AutomationMode, CapabilityExecutionDecision, ClockControl, ExecutionTarget,
+    FeatureCorpusSnapshot, FixtureFileIdentity, FixtureIdentity, FixtureSourceKind, InstalledAdapterReport,
+    InstalledClockControl, InstalledRandomnessControl, ObservationId, ObservationUnit, ObservationValue,
+    ObservedObservation, RandomnessControl, ReviewedFeatureCorpus, ScenarioArtifactSet, ScenarioCatalog,
+    ScenarioMetadata, ScenarioReviewStatus, ScenarioTeardownReport,
     contract::TestAuthorityScenario,
-    evidence::{
-        AutomatedScenarioEvidenceRecord, ScenarioOutcomeEvidence,
-        outcome::CompletedScenarioEvidence,
-    },
+    evidence::{AutomatedScenarioEvidenceRecord, ScenarioOutcomeEvidence, outcome::CompletedScenarioEvidence},
     fixture::fixture_content_digest,
     scenario::ScenarioCompletionDraft,
 };
@@ -83,10 +79,7 @@ impl Drop for TempRepository {
     }
 }
 
-pub(super) fn scenario(
-    repository: &TempRepository,
-    scenario: TestAuthorityScenario,
-) -> ScenarioMetadata {
+pub(super) fn scenario(repository: &TempRepository, scenario: TestAuthorityScenario) -> ScenarioMetadata {
     repository.install(scenario)
 }
 
@@ -111,12 +104,7 @@ pub(super) fn fixture(scenario_id: &str) -> FixtureIdentity {
 pub(super) fn fixtures(metadata: &[ScenarioMetadata]) -> BTreeMap<String, FixtureIdentity> {
     metadata
         .iter()
-        .map(|scenario| {
-            (
-                scenario.scenario_id.to_string(),
-                fixture(scenario.scenario_id.as_str()),
-            )
-        })
+        .map(|scenario| (scenario.scenario_id.to_string(), fixture(scenario.scenario_id.as_str())))
         .collect()
 }
 
@@ -167,12 +155,7 @@ pub(super) fn automated_report(
     fixtures: &BTreeMap<String, FixtureIdentity>,
     target: ExecutionTarget,
 ) -> AutomatedEvidenceReport {
-    automated_report_with_catalog_digest(
-        reviewed,
-        fixtures,
-        target,
-        reviewed.catalog_digest().clone(),
-    )
+    automated_report_with_catalog_digest(reviewed, fixtures, target, reviewed.catalog_digest().clone())
 }
 
 pub(super) fn automated_report_with_catalog_digest(
@@ -212,9 +195,7 @@ pub(super) fn automated_report_with_catalog_digest(
     AutomatedEvidenceReport::new(target, catalog_digest, expected, records, Vec::new()).unwrap()
 }
 
-fn completed_outcome(
-    authority: &crate::contract::ScenarioEvidenceAuthority,
-) -> ScenarioOutcomeEvidence {
+fn completed_outcome(authority: &crate::contract::ScenarioEvidenceAuthority) -> ScenarioOutcomeEvidence {
     completed_outcome_with_result(authority, true)
 }
 
@@ -227,9 +208,7 @@ pub(super) fn completed_outcome_with_result(
     let installed_clock = match metadata.clock {
         ClockControl::None => InstalledClockControl::None,
         ClockControl::Fixed(timestep) => InstalledClockControl::FixedSeconds {
-            seconds_bits: crate::scenario::fixed_timestep_seconds(timestep)
-                .unwrap()
-                .to_bits(),
+            seconds_bits: crate::scenario::fixed_timestep_seconds(timestep).unwrap().to_bits(),
         },
         ClockControl::Wall => InstalledClockControl::Wall,
     };
@@ -305,8 +284,7 @@ pub(super) fn envelope_for_reviewed(
         TEST_REVISION,
     );
     let payload = AutomatedEvidenceEnvelope::canonical_payload_digest(&report, &subject).unwrap();
-    let formal_catalog =
-        super::acceptance_catalog_digest(reviewed, TEST_REVISION, report.target()).unwrap();
+    let formal_catalog = super::acceptance_catalog_digest(reviewed, TEST_REVISION, report.target()).unwrap();
     let run = RunIdentity::new(
         invocation,
         payload.clone(),
@@ -317,10 +295,7 @@ pub(super) fn envelope_for_reviewed(
     .unwrap();
     let authority = AutomatedRunAuthority::new(subject.clone(), run.clone());
     let envelope = AutomatedEvidenceEnvelope::new(report, run, subject).unwrap();
-    TestAutomatedEvidence {
-        envelope,
-        authority,
-    }
+    TestAutomatedEvidence { envelope, authority }
 }
 
 pub(super) fn exact_run_provenance(
@@ -347,18 +322,10 @@ pub(super) fn qualify(
     fixtures: &BTreeMap<String, FixtureIdentity>,
 ) -> Result<AcceptanceQualification, AcceptanceQualificationError> {
     let reviewed = reviewed_corpus(repository);
-    let target = ExecutionTarget::from_metadata(
-        metadata
-            .first()
-            .expect("qualification test metadata must not be empty"),
-    );
+    let target =
+        ExecutionTarget::from_metadata(metadata.first().expect("qualification test metadata must not be empty"));
     let captured_fixtures = self::fixtures(metadata);
-    let evidence = envelope(
-        repository,
-        &captured_fixtures,
-        target,
-        "acceptance-qualification-test",
-    );
+    let evidence = envelope(repository, &captured_fixtures, target, "acceptance-qualification-test");
     super::qualify_acceptance_report(
         &reviewed,
         fixtures,

@@ -4,14 +4,7 @@ use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
-fn setup(
-    capacity: usize,
-    channels: u16,
-) -> (
-    AudioState,
-    MixerEngine,
-    crossbeam_channel::Receiver<AudioCommand>,
-) {
+fn setup(capacity: usize, channels: u16) -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioConfig {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::for_channels(channels).unwrap()),
         sample_rate: 48_000,
@@ -19,11 +12,7 @@ fn setup(
         ..Default::default()
     };
     let (tx, rx) = crossbeam_channel::bounded(capacity);
-    (
-        AudioState::new(tx, &config),
-        MixerEngine::new_from_config(&config),
-        rx,
-    )
+    (AudioState::new(tx, &config), MixerEngine::new_from_config(&config), rx)
 }
 
 fn apply(mixer: &mut MixerEngine, rx: &crossbeam_channel::Receiver<AudioCommand>) {
@@ -46,23 +35,15 @@ fn pcm_push_ffi_roundtrip(channels: u16) {
     use acacia_scripting_core::ffi::world_ptr::enter_world;
 
     use crate::device::pcm_stream::{
-        acacia_audio_pcm_stream_finish, acacia_audio_pcm_stream_flush,
-        acacia_audio_pcm_stream_get_status, acacia_audio_pcm_stream_open,
-        acacia_audio_pcm_stream_release, acacia_audio_pcm_stream_try_resize_buffer,
+        acacia_audio_pcm_stream_finish, acacia_audio_pcm_stream_flush, acacia_audio_pcm_stream_get_status,
+        acacia_audio_pcm_stream_open, acacia_audio_pcm_stream_release, acacia_audio_pcm_stream_try_resize_buffer,
         acacia_audio_pcm_stream_write,
     };
     use acacia_audio_pcm::managed::ManagedSubscriptions;
 
     fn write(handle: u64, samples: &[f32], written: &mut u32) -> StatusCode {
         // SAFETY: `samples` holds `samples.len()` readable floats.
-        unsafe {
-            acacia_audio_pcm_stream_write(
-                handle,
-                samples.as_ptr(),
-                samples.len() as i32,
-                Out::from(written),
-            )
-        }
+        unsafe { acacia_audio_pcm_stream_write(handle, samples.as_ptr(), samples.len() as i32, Out::from(written)) }
     }
 
     let (audio, mut mixer, rx) = setup(8, channels);
@@ -152,28 +133,18 @@ fn pcm_push_ffi_roundtrip(channels: u16) {
             acacia_audio_pcm_stream_try_resize_buffer(handle, 96, Out::from(&mut resized)),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            write(handle, &[], &mut written),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_audio_pcm_stream_release(handle),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(write(handle, &[], &mut written), StatusCode::InvalidArgument);
+        assert_eq!(acacia_audio_pcm_stream_release(handle), StatusCode::InvalidArgument);
         handle
     })
     .expect("no world is bound");
     let mut output = vec![0.0; 32 * usize::from(channels)];
-    let memory =
-        measure_memory_operations(|| mixer.render(&mut output, 32, usize::from(channels), 48_000));
+    let memory = measure_memory_operations(|| mixer.render(&mut output, 32, usize::from(channels), 48_000));
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     assert_eq!(&output[..samples.len()], samples);
     assert!(output[samples.len()..].iter().all(|sample| *sample == 0.0));
     enter_world(&mut world, |_| {
-        assert_eq!(
-            acacia_audio_pcm_stream_finish(handle),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_pcm_stream_finish(handle), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
 }

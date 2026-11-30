@@ -74,9 +74,7 @@ impl Shared {
         self.wake.notify_one();
     }
     fn lock(&self) -> MutexGuard<'_, State> {
-        self.state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 
@@ -91,14 +89,8 @@ pub struct MidiOutput {
 }
 
 impl MidiOutput {
-    pub fn open(
-        audio: &impl MidiHost,
-        port_id: &str,
-        options: MidiQueueOptions,
-    ) -> Result<Self, AudioError> {
-        Self::connect(audio, options, || {
-            super::backend::open_output(&audio.memory(), port_id)
-        })
+    pub fn open(audio: &impl MidiHost, port_id: &str, options: MidiQueueOptions) -> Result<Self, AudioError> {
+        Self::connect(audio, options, || super::backend::open_output(&audio.memory(), port_id))
     }
 
     fn connect(
@@ -148,11 +140,7 @@ impl MidiOutput {
         &self.port
     }
 
-    pub fn schedule(
-        &self,
-        at: impl Into<ScheduledTime>,
-        message: MidiMessage,
-    ) -> Result<MidiScheduleId, AudioError> {
+    pub fn schedule(&self, at: impl Into<ScheduledTime>, message: MidiMessage) -> Result<MidiScheduleId, AudioError> {
         self.with_scheduler(|scheduler| scheduler.schedule(at, message))
     }
 
@@ -192,10 +180,7 @@ impl MidiOutput {
             failed: state.failed,
             closed: state.closed,
             connected: state.connected && !state.stopping,
-            last_error: state
-                .last_error
-                .as_ref()
-                .map(|error| error.as_str().to_owned()),
+            last_error: state.last_error.as_ref().map(|error| error.as_str().to_owned()),
         }
     }
 
@@ -219,18 +204,13 @@ impl MidiOutput {
 
 #[cfg(feature = "script-bridge")]
 pub trait MidiOutputInternal: Sized {
-    fn schedule_bytes(&self, at: ScheduledTime, bytes: &[u8])
-    -> Result<MidiScheduleId, AudioError>;
+    fn schedule_bytes(&self, at: ScheduledTime, bytes: &[u8]) -> Result<MidiScheduleId, AudioError>;
     fn send_bytes(&self, bytes: &[u8]) -> Result<MidiScheduleId, AudioError>;
 }
 
 #[cfg(feature = "script-bridge")]
 impl MidiOutputInternal for MidiOutput {
-    fn schedule_bytes(
-        &self,
-        at: ScheduledTime,
-        bytes: &[u8],
-    ) -> Result<MidiScheduleId, AudioError> {
+    fn schedule_bytes(&self, at: ScheduledTime, bytes: &[u8]) -> Result<MidiScheduleId, AudioError> {
         self.with_scheduler(|scheduler| scheduler.schedule_bytes(at, bytes))
     }
 

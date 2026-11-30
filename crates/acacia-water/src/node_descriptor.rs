@@ -8,10 +8,7 @@ pub fn register_water_surface_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name("WaterSurface").is_some() {
         return;
     }
-    registry.register_with_default_component_descriptor::<WaterSurface>(
-        "WaterSurface",
-        water_surface_descriptor(),
-    );
+    registry.register_with_default_component_descriptor::<WaterSurface>("WaterSurface", water_surface_descriptor());
 }
 
 /// Register the authoring descriptor of [`Buoyancy`], once.
@@ -19,8 +16,7 @@ pub fn register_buoyancy_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name("Buoyancy").is_some() {
         return;
     }
-    registry
-        .register_with_default_component_descriptor::<Buoyancy>("Buoyancy", buoyancy_descriptor());
+    registry.register_with_default_component_descriptor::<Buoyancy>("Buoyancy", buoyancy_descriptor());
 }
 
 fn water_surface_descriptor() -> desc::ComponentDescriptor {

@@ -4,11 +4,7 @@ use super::*;
 
 #[test]
 fn a_completed_run_passes() {
-    let run = read(
-        "acacia-ffi-abi",
-        "test result: ok. 13 passed; 0 failed\n",
-        true,
-    );
+    let run = read("acacia-ffi-abi", "test result: ok. 13 passed; 0 failed\n", true);
     assert_eq!(run.tests, 13);
     report(Ok(vec![run])).unwrap();
 }
@@ -20,20 +16,12 @@ fn undefined_behavior_fails_even_if_the_process_reports_success() {
         "error: Undefined Behavior: invalid access\ntest result: ok. 1 passed; 0 failed\n",
         true,
     );
-    assert!(
-        report(Ok(vec![run]))
-            .unwrap_err()
-            .contains("undefined-behavior")
-    );
+    assert!(report(Ok(vec![run])).unwrap_err().contains("undefined-behavior"));
 }
 
 #[test]
 fn unsupported_coverage_is_incomplete_instead_of_passing() {
-    let run = read(
-        "acacia-ffi-abi",
-        "unsupported operation: extern static\n",
-        false,
-    );
+    let run = read("acacia-ffi-abi", "unsupported operation: extern static\n", false);
     assert!(report(Ok(vec![run])).unwrap_err().contains("incomplete"));
 }
 
@@ -41,11 +29,7 @@ fn unsupported_coverage_is_incomplete_instead_of_passing() {
 fn failed_tests_and_empty_selections_cannot_pass() {
     for run in [
         read("acacia-ffi-abi", "assertion failed\n", false),
-        read(
-            "acacia-ffi-abi",
-            "test result: ok. 0 passed; 0 failed\n",
-            true,
-        ),
+        read("acacia-ffi-abi", "test result: ok. 0 passed; 0 failed\n", true),
     ] {
         assert!(report(Ok(vec![run])).is_err());
     }
@@ -53,33 +37,18 @@ fn failed_tests_and_empty_selections_cannot_pass() {
 
 #[test]
 fn one_failing_package_fails_the_run() {
-    let passed = read(
-        "acacia-ffi-abi",
-        "test result: ok. 9 passed; 0 failed\n",
-        true,
-    );
-    let empty = read(
-        "acacia-script-rs",
-        "test result: ok. 0 passed; 0 failed\n",
-        true,
-    );
+    let passed = read("acacia-ffi-abi", "test result: ok. 9 passed; 0 failed\n", true);
+    let empty = read("acacia-script-rs", "test result: ok. 0 passed; 0 failed\n", true);
     let error = report(Ok(vec![passed.clone(), empty])).unwrap_err();
     assert!(error.contains("acacia-script-rs"));
-    let finding = read(
-        "acacia-script-rs",
-        "error: Undefined Behavior: invalid access\n",
-        true,
-    );
+    let finding = read("acacia-script-rs", "error: Undefined Behavior: invalid access\n", true);
     let error = report(Ok(vec![passed, finding])).unwrap_err();
     assert!(error.contains("undefined-behavior"));
 }
 
 #[test]
 fn every_package_runs_its_own_library_selection() {
-    let names = PACKAGES
-        .iter()
-        .map(|package| package.name)
-        .collect::<Vec<_>>();
+    let names = PACKAGES.iter().map(|package| package.name).collect::<Vec<_>>();
     assert!(names.is_sorted(), "{names:?} stays sorted");
     let args = |name: &str| {
         let package = PACKAGES.iter().find(|package| package.name == name);
@@ -99,11 +68,7 @@ fn every_package_runs_its_own_library_selection() {
                 .collect::<Vec<_>>()
         )
     );
-    assert!(
-        SCRIPT_RS_SUITES
-            .iter()
-            .all(|suite| !suite.starts_with("parallel::"))
-    );
+    assert!(SCRIPT_RS_SUITES.iter().all(|suite| !suite.starts_with("parallel::")));
 }
 
 #[test]
@@ -132,10 +97,7 @@ fn miri_runs_without_a_compiler_wrapper() {
 fn miri_builds_without_the_dev_opt_level() {
     let command = command("cargo", Path::new("/workspace"), &test_args(&PACKAGES[0]));
     let envs = command.get_envs().collect::<Vec<_>>();
-    assert!(envs.contains(&(
-        OsStr::new("CARGO_PROFILE_DEV_OPT_LEVEL"),
-        Some(OsStr::new("0"))
-    )));
+    assert!(envs.contains(&(OsStr::new("CARGO_PROFILE_DEV_OPT_LEVEL"), Some(OsStr::new("0")))));
 }
 
 #[test]

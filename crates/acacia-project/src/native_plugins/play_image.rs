@@ -55,16 +55,13 @@ pub struct ProjectPlayImage {
 
 impl ProjectPlayImage {
     pub fn load(project_root: &Path) -> Result<Self, String> {
-        let project_root = project_root
-            .canonicalize()
-            .map_err(|error| error.to_string())?;
+        let project_root = project_root.canonicalize().map_err(|error| error.to_string())?;
         let path = image_root(&project_root).join("current.json");
-        let bytes = std::fs::read(&path)
-            .map_err(|error| format!("read project Play image {}: {error}", path.display()))?;
+        let bytes =
+            std::fs::read(&path).map_err(|error| format!("read project Play image {}: {error}", path.display()))?;
         let mut image: Self = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
         image.engine_source.require_current()?;
-        let manifest = crate::manifest::ProjectManifest::load(&project_root)
-            .map_err(|error| error.to_string())?;
+        let manifest = crate::manifest::ProjectManifest::load(&project_root).map_err(|error| error.to_string())?;
         let expected = super::resolve_native_plugins(&project_root, &manifest, None, &|| false)
             .map_err(|error| error.to_string())?
             .into_iter()
@@ -75,14 +72,8 @@ impl ProjectPlayImage {
             .join("images")
             .canonicalize()
             .map_err(|error| error.to_string())?;
-        image.executable = image
-            .executable
-            .canonicalize()
-            .map_err(|error| error.to_string())?;
-        image.manifest = image
-            .manifest
-            .canonicalize()
-            .map_err(|error| error.to_string())?;
+        image.executable = image.executable.canonicalize().map_err(|error| error.to_string())?;
+        image.manifest = image.manifest.canonicalize().map_err(|error| error.to_string())?;
         image.editor_declarations = image
             .editor_declarations
             .canonicalize()
@@ -98,7 +89,9 @@ impl ProjectPlayImage {
             || !image.manifest.is_file()
             || !image.editor_declarations.is_file()
         {
-            return Err("project Play image is missing or belongs to a different project; rebuild native scripts".to_owned());
+            return Err(
+                "project Play image is missing or belongs to a different project; rebuild native scripts".to_owned(),
+            );
         }
         Ok(image)
     }
@@ -146,30 +139,15 @@ impl ProjectImageBuild {
             mode,
             tests,
         } = options;
-        let project_root = project_root
-            .canonicalize()
-            .map_err(|error| error.to_string())?;
+        let project_root = project_root.canonicalize().map_err(|error| error.to_string())?;
         let (root, lock) = lock_build(&project_root, mode, tests, deadline, should_cancel)?;
         let source = root.join("source/src");
-        let engine_source = EngineSource::resolve(
-            &project_root,
-            &root,
-            plugins,
-            options,
-            deadline,
-            should_cancel,
-        )?;
+        let engine_source = EngineSource::resolve(&project_root, &root, plugins, options, deadline, should_cancel)?;
         let engine_root = engine_source.root.clone();
         let engine_identity = engine_source.identity.clone();
-        let build_dir = super::shared_build::directory(
-            &engine_source,
-            &project_root,
-            target,
-            deadline,
-            should_cancel,
-        )?;
-        let project_manifest = crate::manifest::ProjectManifest::load(&project_root)
-            .map_err(|error| error.to_string())?;
+        let build_dir = super::shared_build::directory(&engine_source, &project_root, target, deadline, should_cancel)?;
+        let project_manifest =
+            crate::manifest::ProjectManifest::load(&project_root).map_err(|error| error.to_string())?;
         let (manifest, main) = render(
             &project_root,
             &engine_root,
@@ -202,10 +180,7 @@ impl ProjectImageBuild {
             server,
             tests,
             audio_asio: project_manifest.build.features.audio_asio,
-            script_crates: plugins
-                .iter()
-                .map(|plugin| plugin.crate_dir.clone())
-                .collect(),
+            script_crates: plugins.iter().map(|plugin| plugin.crate_dir.clone()).collect(),
         })
     }
 
@@ -260,18 +235,12 @@ impl ProjectImageBuild {
         deadline: Option<Instant>,
         should_cancel: &(dyn Fn() -> bool + Send + Sync),
     ) -> Result<ProjectPlayImage, PlayImageBuildError> {
-        acacia_process_supervisor::check_cancellation(
-            "publish project Play image",
-            deadline,
-            should_cancel,
-        )?;
+        acacia_process_supervisor::check_cancellation("publish project Play image", deadline, should_cancel)?;
         capture::require_unchanged(&self.engine_root, &self.engine_identity)?;
         let digest = hash_file(&self.binary).map_err(|error| error.to_string())?;
         let worker = (self.tests && self.mode == ScriptImageMode::Play).then(|| {
-            self.binary.with_file_name(format!(
-                "{IMPORT_WORKER_NAME}{}",
-                std::env::consts::EXE_SUFFIX
-            ))
+            self.binary
+                .with_file_name(format!("{IMPORT_WORKER_NAME}{}", std::env::consts::EXE_SUFFIX))
         });
         let worker_digest = worker
             .as_deref()
@@ -284,17 +253,10 @@ impl ProjectImageBuild {
         };
         let directory = self.root.join("images").join(image_key);
         std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-        let executable = directory.join(format!(
-            "{}{}",
-            self.mode.name(),
-            std::env::consts::EXE_SUFFIX
-        ));
+        let executable = directory.join(format!("{}{}", self.mode.name(), std::env::consts::EXE_SUFFIX));
         publish_executable(&self.binary, &executable, &digest)?;
         if let (Some(worker), Some(worker_digest)) = (worker, worker_digest) {
-            let destination = directory.join(format!(
-                "{IMPORT_WORKER_NAME}{}",
-                std::env::consts::EXE_SUFFIX
-            ));
+            let destination = directory.join(format!("{IMPORT_WORKER_NAME}{}", std::env::consts::EXE_SUFFIX));
             publish_executable(&worker, &destination, &worker_digest)?;
         }
         let manifest = directory.join("scripts.json");
@@ -306,8 +268,7 @@ impl ProjectImageBuild {
             deadline,
             should_cancel,
         )?;
-        let bytes = std::fs::read(&pending_manifest)
-            .map_err(|error| format!("read project Play metadata: {error}"))?;
+        let bytes = std::fs::read(&pending_manifest).map_err(|error| format!("read project Play metadata: {error}"))?;
         serde_json::from_slice::<acacia_script_manifest::ScriptManifestJson>(&bytes)
             .map_err(|error| format!("invalid project Play metadata: {error}"))?;
         let editor_declarations = directory.join("editor-declarations.json");
@@ -336,14 +297,9 @@ impl ProjectImageBuild {
                     .into());
             }
         }
-        acacia_process_supervisor::check_cancellation(
-            "publish project Play metadata",
-            deadline,
-            should_cancel,
-        )?;
+        acacia_process_supervisor::check_cancellation("publish project Play metadata", deadline, should_cancel)?;
         std::fs::rename(pending_manifest, &manifest).map_err(|error| error.to_string())?;
-        std::fs::rename(pending_declarations, &editor_declarations)
-            .map_err(|error| error.to_string())?;
+        std::fs::rename(pending_declarations, &editor_declarations).map_err(|error| error.to_string())?;
         let image = ProjectPlayImage {
             executable,
             manifest,
@@ -361,8 +317,7 @@ impl ProjectImageBuild {
         let bytes = serde_json::to_vec(&image).map_err(|error| error.to_string())?;
         let pending = self.root.join("current.pending");
         std::fs::write(&pending, bytes).map_err(|error| error.to_string())?;
-        std::fs::rename(pending, self.root.join("current.json"))
-            .map_err(|error| error.to_string())?;
+        std::fs::rename(pending, self.root.join("current.json")).map_err(|error| error.to_string())?;
         Ok(image)
     }
 
@@ -407,22 +362,14 @@ fn lock_build(
 ) -> Result<(PathBuf, acacia_file_lock::FileLock), PlayImageBuildError> {
     let mut root = match mode {
         ScriptImageMode::Play => image_root(project_root),
-        ScriptImageMode::Inspection => {
-            acacia_paths::project_cache_dir(project_root).join("script-inspection")
-        }
+        ScriptImageMode::Inspection => acacia_paths::project_cache_dir(project_root).join("script-inspection"),
     };
     if tests {
         root.push("tests");
     }
     std::fs::create_dir_all(root.join("source/src")).map_err(|error| error.to_string())?;
-    let lock = super::open_build_lock("project-play", &root.join("build.lock"))
-        .map_err(|error| error.to_string())?;
-    let lock = acacia_process_supervisor::lock_file(
-        lock,
-        "lock project Play build",
-        deadline,
-        should_cancel,
-    )?;
+    let lock = super::open_build_lock("project-play", &root.join("build.lock")).map_err(|error| error.to_string())?;
+    let lock = acacia_process_supervisor::lock_file(lock, "lock project Play build", deadline, should_cancel)?;
     Ok((root, lock))
 }
 
@@ -430,11 +377,7 @@ pub fn image_root(project_root: &Path) -> PathBuf {
     acacia_paths::project_cache_dir(project_root).join("play")
 }
 
-fn publish_executable(
-    source: &Path,
-    destination: &Path,
-    digest: &Sha256Digest,
-) -> Result<(), String> {
+fn publish_executable(source: &Path, destination: &Path, digest: &Sha256Digest) -> Result<(), String> {
     if !destination.is_file() {
         let pending = destination.with_extension("pending");
         std::fs::copy(source, &pending).map_err(|error| error.to_string())?;
@@ -456,9 +399,7 @@ pub(super) fn refresh_cargo_lock(engine_lock: &Path, source: &Path) -> Result<()
     let cargo_lock = source.join("Cargo.lock");
     // Cargo adds project dependencies and prunes unused engine packages. Keep
     // those resolutions until the engine lockfile used to seed them changes.
-    if cargo_lock.is_file()
-        && std::fs::read_to_string(&receipt).ok().as_deref() == Some(digest.as_str())
-    {
+    if cargo_lock.is_file() && std::fs::read_to_string(&receipt).ok().as_deref() == Some(digest.as_str()) {
         return Ok(());
     }
     let pending = source.join("Cargo.lock.pending");

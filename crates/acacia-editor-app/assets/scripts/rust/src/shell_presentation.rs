@@ -11,12 +11,7 @@ pub(super) struct PresentationFrame {
 }
 
 impl EditorShell {
-    pub(super) fn publish_shell(
-        &mut self,
-        cx: &mut ScriptCtx,
-        session: &SessionHandle,
-        frame: PresentationFrame,
-    ) {
+    pub(super) fn publish_shell(&mut self, cx: &mut ScriptCtx, session: &SessionHandle, frame: PresentationFrame) {
         let PresentationFrame {
             found,
             mut changed,
@@ -25,15 +20,13 @@ impl EditorShell {
             window,
             text_focused,
         } = frame;
-        let document = cx
-            .resource::<UiPresentationSnapshot>()
-            .and_then(|snapshot| {
-                snapshot
-                    .documents()
-                    .iter()
-                    .find(|document| document.canvas == cx.entity())
-                    .map(|document| (document.document_instance, document.generation))
-            });
+        let document = cx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
+            snapshot
+                .documents()
+                .iter()
+                .find(|document| document.canvas == cx.entity())
+                .map(|document| (document.document_instance, document.generation))
+        });
         let Some((document, generation)) = document else {
             return;
         };
@@ -127,22 +120,15 @@ impl EditorShell {
         if native_menus {
             menu_model.insert(0, menus::model::application_menu());
         }
-        let focused = dock_frame
-            .as_ref()
-            .and_then(|frame| self.panel_focus.panel(frame));
+        let focused = dock_frame.as_ref().and_then(|frame| self.panel_focus.panel(frame));
         let reports = cx
             .resource_mut::<EditorAuthoring>()
-            .map(|mut authoring| {
-                extension_keys::configure(&mut authoring, &mut menu_model, focused)
-            })
+            .map(|mut authoring| extension_keys::configure(&mut authoring, &mut menu_model, focused))
             .unwrap_or_default();
         if !reports.is_empty() {
             session.with_session(move |session| {
                 for message in reports {
-                    session.push_console_entry(acacia_editor::state::ConsoleEntry::warn(
-                        message,
-                        "shortcuts",
-                    ));
+                    session.push_console_entry(acacia_editor::state::ConsoleEntry::warn(message, "shortcuts"));
                 }
             });
         }
@@ -155,9 +141,7 @@ impl EditorShell {
                 menu.enabled = false;
             }
         }
-        if let (Some(window), Some(mut menus)) =
-            (window, cx.resource_mut::<acacia_window::WindowMenus>())
-        {
+        if let (Some(window), Some(mut menus)) = (window, cx.resource_mut::<acacia_window::WindowMenus>()) {
             menus.set(window, menu_model.clone());
         }
         let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
@@ -223,21 +207,14 @@ impl EditorShell {
             &mut self.collections,
             &self.elements,
         );
-        self.viewport.game.fit(
-            &mut commands,
-            document,
-            &snapshot.snapshot,
-            game_stage,
-            &self.elements,
-        );
+        self.viewport
+            .game
+            .fit(&mut commands, document, &snapshot.snapshot, game_stage, &self.elements);
         // A floating panel window keeps its menus, so their shortcuts still
         // work there, but only the main window shows a menu bar.
-        let floating = dock_frame.as_ref().is_some_and(|frame| {
-            matches!(
-                frame.owner,
-                acacia_editor::dock::controller::DockWindow::Floating(_)
-            )
-        });
+        let floating = dock_frame
+            .as_ref()
+            .is_some_and(|frame| matches!(frame.owner, acacia_editor::dock::controller::DockWindow::Floating(_)));
         self.menus.publish(
             &mut commands,
             document,
@@ -297,19 +274,13 @@ impl EditorShell {
             &mut self.collections,
         );
         self.asset_drag.publish(&mut commands);
-        self.rename
-            .publish(&mut commands, &snapshot.snapshot, &self.elements);
+        self.rename.publish(&mut commands, &snapshot.snapshot, &self.elements);
         let skeleton = self
             .panels
             .iter()
             .any(|panel| panel.preview_shows_skeleton(&snapshot.snapshot));
-        self.asset_preview.publish(
-            &mut commands,
-            document,
-            &snapshot.snapshot,
-            &self.elements,
-            skeleton,
-        );
+        self.asset_preview
+            .publish(&mut commands, document, &snapshot.snapshot, &self.elements, skeleton);
         for panel in self.panels.iter_mut() {
             panel.publish(
                 &mut commands,
@@ -320,8 +291,7 @@ impl EditorShell {
                 &mut self.collections,
             );
         }
-        self.inspector
-            .park(&snapshot.snapshot, window, text_focused);
+        self.inspector.park(&snapshot.snapshot, window, text_focused);
         self.inspector.publish(
             &mut commands,
             document,
@@ -370,8 +340,7 @@ impl EditorShell {
         let log_shown = dock_frame
             .as_ref()
             .is_some_and(|frame| frame.leaves.iter().any(|leaf| leaf.selected_panel == "log"));
-        self.activity
-            .reveal(&mut commands, log_shown, &self.elements);
+        self.activity.reveal(&mut commands, log_shown, &self.elements);
         if settled && !self.presented {
             presentation::text(&mut commands, document, "editor-class", "presented");
             self.presented = true;

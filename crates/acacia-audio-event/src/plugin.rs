@@ -62,9 +62,7 @@ mod source_start;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod spatial_systems;
 #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
-use spatial_systems::{
-    AudioCleanupScratch, audio_source_cleanup, audio_source_spatial_update, update_source_spatial,
-};
+use spatial_systems::{AudioCleanupScratch, audio_source_cleanup, audio_source_spatial_update, update_source_spatial};
 
 mod mix;
 mod mixer_settings;
@@ -161,17 +159,13 @@ impl Plugin for AudioPluginWithoutOutput {
 
 fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
     #[cfg(feature = "dimension-3d")]
-    app.world
-        .register_component::<AudioSource3D>("AudioSource3D");
+    app.world.register_component::<AudioSource3D>("AudioSource3D");
     #[cfg(feature = "dimension-3d")]
-    app.world
-        .register_component::<AudioListener3D>("AudioListener3D");
+    app.world.register_component::<AudioListener3D>("AudioListener3D");
     #[cfg(feature = "dimension-2d")]
-    app.world
-        .register_component::<AudioSource2D>("AudioSource2D");
+    app.world.register_component::<AudioSource2D>("AudioSource2D");
     #[cfg(feature = "dimension-2d")]
-    app.world
-        .register_component::<AudioListener2D>("AudioListener2D");
+    app.world.register_component::<AudioListener2D>("AudioListener2D");
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     register_audio_node_components(app);
 
@@ -179,11 +173,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         app.register_settings::<AudioConfig>();
     }
 
-    if app
-        .world
-        .get_resource::<AudioAssetLoadersRegistered>()
-        .is_none()
-    {
+    if app.world.get_resource::<AudioAssetLoadersRegistered>().is_none() {
         let server = app
             .world
             .get_resource_mut::<AssetServer>()
@@ -244,17 +234,12 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
             .expect("audio runtime control storage"),
         );
         app.add_resource(AudioClock(runtime.clock));
-        app.world
-            .resource_mut::<AudioState>()
-            .set_output_format(runtime.output);
+        app.world.resource_mut::<AudioState>().set_output_format(runtime.output);
         app.world
             .resource_mut::<AudioState>()
             .set_output_error(runtime.output_error);
     } else if output_mode == RuntimeOwnership::ProcessLifetime
-        && app
-            .world
-            .get_resource::<ApplicationAudioRuntime>()
-            .is_some()
+        && app.world.get_resource::<ApplicationAudioRuntime>().is_some()
     {
         let runtime = audio_runtime(app, &config, output_mode);
         effective_config = runtime.effective_config;
@@ -319,9 +304,8 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
     spatial_systems::ensure_resources(app);
 
     if app.world.get_resource::<crate::AudioEvents>().is_none() {
-        let events =
-            crate::AudioEvents::new(&app.world.resource::<AudioState>(), 512, 0x6163_6163_6961)
-                .expect("audio event controller");
+        let events = crate::AudioEvents::new(&app.world.resource::<AudioState>(), 512, 0x6163_6163_6961)
+            .expect("audio event controller");
         app.add_resource(events);
     }
     mixer_settings::install_bus_bindings(&mut app.world);
@@ -329,15 +313,8 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
     acacia_audio_device::plugin::mixer_settings::install_output_rows(&mut app.world);
     if app.schedule.insert_marker::<AudioSystemsRegistered>() {
         app.add_event::<acacia_audio_device::AudioNotice>();
-        app.add_system(
-            acacia_ecs::Phase::EarlyUpdate,
-            crate::session::audio_session_watch,
-        );
-        if app
-            .world
-            .get_resource::<acacia_audio_io::AudioDevices>()
-            .is_none()
-        {
+        app.add_system(acacia_ecs::Phase::EarlyUpdate, crate::session::audio_session_watch);
+        if app.world.get_resource::<acacia_audio_io::AudioDevices>().is_none() {
             app.add_resource(acacia_audio_io::AudioDevices::new());
         }
         app.add_system(
@@ -345,25 +322,15 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
             acacia_audio_device::notices::audio_device_watch,
         );
         app.add_system(acacia_ecs::Phase::EarlyUpdate, output::audio_output_switch);
-        if app
-            .world
-            .get_resource::<acacia_audio_io::AudioInput>()
-            .is_none()
-        {
+        if app.world.get_resource::<acacia_audio_io::AudioInput>().is_none() {
             app.add_resource(acacia_audio_io::AudioInput::new());
         }
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,
             acacia_audio_device::notices::audio_input_watch,
         );
-        app.add_system(
-            acacia_ecs::Phase::Update,
-            crate::event::systems::audio_event_update,
-        );
-        app.add_system(
-            acacia_ecs::Phase::Update,
-            crate::event::forward::audio_notice_forward,
-        );
+        app.add_system(acacia_ecs::Phase::Update, crate::event::systems::audio_event_update);
+        app.add_system(acacia_ecs::Phase::Update, crate::event::forward::audio_notice_forward);
         #[cfg(target_arch = "wasm32")]
         app.add_system(acacia_ecs::Phase::EarlyUpdate, audio_stream_pump);
         #[cfg(feature = "convolution")]
@@ -375,10 +342,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
             acacia_ecs::Phase::LateUpdate,
             crate::event::systems::audio_snapshot_update,
         );
-        app.add_system(
-            acacia_ecs::Phase::LateUpdate,
-            drain_no_output_audio_commands,
-        );
+        app.add_system(acacia_ecs::Phase::LateUpdate, drain_no_output_audio_commands);
         app.add_system(acacia_ecs::Phase::LateUpdate, drain_audio_reclaims);
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,
@@ -417,10 +381,7 @@ fn register_process_audio_lifecycle(app: &mut App, control: AudioRuntimeControl,
         lifecycle.generation = generation;
         return;
     }
-    app.add_resource(ProcessAudioRuntimeLifecycle {
-        control,
-        generation,
-    });
+    app.add_resource(ProcessAudioRuntimeLifecycle { control, generation });
     app.add_shutdown_hook("audio-reclaims", |world| {
         if let Some(state) = world.get_resource::<AudioState>() {
             state.request_stop_all();
@@ -448,9 +409,7 @@ fn refresh_audio_mixer_state_with_config(world: &mut acacia_ecs::World, config: 
         let Some(state) = world.get_resource::<AudioState>() else {
             return;
         };
-        if let Some(processors) =
-            world.get_resource::<acacia_audio_device::processor::AudioProcessors>()
-        {
+        if let Some(processors) = world.get_resource::<acacia_audio_device::processor::AudioProcessors>() {
             state
                 .bind_processors(&processors)
                 .expect("shared audio processor registry");
@@ -463,17 +422,10 @@ fn refresh_audio_mixer_state_with_config(world: &mut acacia_ecs::World, config: 
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn register_audio_node_components(app: &mut App) {
-    if app
-        .world
-        .get_resource::<acacia_node::NodeComponentRegistry>()
-        .is_none()
-    {
-        app.world
-            .insert_resource(acacia_node::NodeComponentRegistry::new());
+    if app.world.get_resource::<acacia_node::NodeComponentRegistry>().is_none() {
+        app.world.insert_resource(acacia_node::NodeComponentRegistry::new());
     }
-    let registry = app
-        .world
-        .resource_mut::<acacia_node::NodeComponentRegistry>();
+    let registry = app.world.resource_mut::<acacia_node::NodeComponentRegistry>();
     #[cfg(feature = "dimension-3d")]
     {
         register_audio_source3d_descriptor(registry);
@@ -486,17 +438,11 @@ fn register_audio_node_components(app: &mut App) {
     }
 }
 
-fn audio_runtime(
-    app: &mut App,
-    config: &AudioConfig,
-    output_mode: RuntimeOwnership,
-) -> AudioRuntimeHandles {
+fn audio_runtime(app: &mut App, config: &AudioConfig, output_mode: RuntimeOwnership) -> AudioRuntimeHandles {
     match output_mode {
         RuntimeOwnership::ProcessLifetime => process_lifetime_audio_runtime(
             config,
-            app.world
-                .get_resource::<AudioState>()
-                .map(|state| state.memory()),
+            app.world.get_resource::<AudioState>().map(|state| state.memory()),
         ),
         RuntimeOwnership::Application => {
             let mut config = config.clone();
@@ -508,13 +454,9 @@ fn audio_runtime(
                 .store(true, std::sync::atomic::Ordering::Release);
             let generation = runtime_control.begin_generation();
             let diagnostics = AudioDiagnostics::default();
-            let (output, resources) = acacia_audio_io::output::open_output(
-                &config,
-                diagnostics.clone(),
-                runtime_control.clone(),
-                None,
-            )
-            .expect("validated manual audio runtime");
+            let (output, resources) =
+                acacia_audio_io::output::open_output(&config, diagnostics.clone(), runtime_control.clone(), None)
+                    .expect("validated manual audio runtime");
             app.add_resource(ApplicationAudioRuntime {
                 output: Some(output),
                 #[cfg(not(target_arch = "wasm32"))]
@@ -548,12 +490,7 @@ pub fn stop_active_audio_voices(world: &mut acacia_ecs::World) -> usize {
     let mut stopped = HashSet::new();
 
     if let Some(state) = world.get_resource_mut::<AudioState>() {
-        let mut voice_ids: Vec<VoiceId> = state
-            .tracked_audio_sources
-            .values()
-            .flatten()
-            .copied()
-            .collect();
+        let mut voice_ids: Vec<VoiceId> = state.tracked_audio_sources.values().flatten().copied().collect();
         voice_ids.extend(state.voice_pool.virtual_voices.iter().map(|voice| voice.id));
         for voice_id in voice_ids {
             if stop_voice_once(state, &mut attempted, voice_id) {
@@ -572,11 +509,7 @@ pub fn stop_active_audio_voices(world: &mut acacia_ecs::World) -> usize {
     stopped.len()
 }
 
-fn stop_voice_once(
-    state: &mut AudioState,
-    attempted: &mut HashSet<VoiceId>,
-    voice_id: VoiceId,
-) -> bool {
+fn stop_voice_once(state: &mut AudioState, attempted: &mut HashSet<VoiceId>, voice_id: VoiceId) -> bool {
     if !attempted.insert(voice_id) {
         return false;
     }

@@ -195,9 +195,7 @@ pub extern "C" fn acacia_environment_medium_sample(
     altitude: f32,
     out: Out<'_, FfiMediumSample>,
 ) -> StatusCode {
-    query(data, out, |medium| {
-        FfiMediumSample::from(medium.sample(altitude))
-    })
+    query(data, out, |medium| FfiMediumSample::from(medium.sample(altitude)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -242,9 +240,7 @@ pub extern "C" fn acacia_environment_medium_optical_depth(
     distance: f32,
     out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    query(data, out, |medium| {
-        ffi_vec3(medium.optical_depth(r, mu, distance))
-    })
+    query(data, out, |medium| ffi_vec3(medium.optical_depth(r, mu, distance)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -256,9 +252,7 @@ pub extern "C" fn acacia_environment_medium_transmittance(
     distance: f32,
     out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    query(data, out, |medium| {
-        ffi_vec3(medium.transmittance(r, mu, distance))
-    })
+    query(data, out, |medium| ffi_vec3(medium.transmittance(r, mu, distance)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -269,7 +263,5 @@ pub extern "C" fn acacia_environment_medium_transmittance_to_top(
     mu: f32,
     out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    query(data, out, |medium| {
-        ffi_vec3(medium.transmittance_to_top(r, mu))
-    })
+    query(data, out, |medium| ffi_vec3(medium.transmittance_to_top(r, mu)))
 }

@@ -160,11 +160,7 @@ fn test_animator_montage_play_stop() {
 
     assert!(!animator.is_montage_active("UpperBody"));
 
-    let handle = animator.play_montage(
-        &montage,
-        AssetId::NIL,
-        MontagePlayOptions::new(SlotReplacement::Reject),
-    );
+    let handle = animator.play_montage(&montage, AssetId::NIL, MontagePlayOptions::new(SlotReplacement::Reject));
     assert!(animator.is_montage_active("UpperBody"));
     assert!(!animator.is_montage_active("LowerBody"));
 
@@ -172,10 +168,7 @@ fn test_animator_montage_play_stop() {
     assert!(!animator.is_montage_active("UpperBody"));
     let outgoing = &animator.outgoing_montages()[0];
     assert_eq!(outgoing.slot, "UpperBody");
-    assert_eq!(
-        outgoing.instance.phase,
-        crate::montage::MontagePhase::BlendOut
-    );
+    assert_eq!(outgoing.instance.phase, crate::montage::MontagePhase::BlendOut);
 }
 
 #[test]

@@ -15,8 +15,7 @@ fn fft_plan_storage_bounds_include_planners_tables_and_preparation_overlap() {
                 plans = Some((forward, inverse));
             });
             assert!(
-                operations.allocated_bytes
-                    <= plan_storage_bytes(length, directions).unwrap() as u64,
+                operations.allocated_bytes <= plan_storage_bytes(length, directions).unwrap() as u64,
                 "{length} frames/{directions} directions: {operations:?}"
             );
             drop(plans);

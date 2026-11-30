@@ -34,11 +34,9 @@ const HAPTIC_MODE: &str = "output-haptic-mode";
 const HAPTIC_SET: &str = "output-haptic-set";
 const HAPTIC_REMOVE: &str = "output-haptic-remove";
 const TAKEN: &str = "The engine takes these rows.";
-const SECONDARY_LINE: &str =
-    "Secondary output Monitor on Music: device default, backend default, -3 dB";
+const SECONDARY_LINE: &str = "Secondary output Monitor on Music: device default, backend default, -3 dB";
 const OBJECTS_LINE: &str = "Audio objects on Stems: up to 8, then Panning";
-const HAPTIC_LINE: &str =
-    "Haptic bus Music: device 1, low 0.5, high 1.5, attack 5 ms, release 50 ms, hop 128, Rms";
+const HAPTIC_LINE: &str = "Haptic bus Music: device 1, low 0.5, high 1.5, attack 5 ms, release 50 ms, hop 128, Rms";
 
 fn set_inputs(editor: &mut Documents, inputs: &[(&str, &str)]) {
     for (id, value) in inputs {
@@ -165,12 +163,7 @@ fn output_rows_are_written_undone_and_read_back_from_the_mixer_settings() {
     editor.choose_panel("Buses");
     editor.settle("the panel is left", |editor| editor.canvas(ROWS).is_none());
     editor.open_panel(ROWS);
-    for line in [
-        "Ambisonic order 3",
-        SECONDARY_LINE,
-        OBJECTS_LINE,
-        HAPTIC_LINE,
-    ] {
+    for line in ["Ambisonic order 3", SECONDARY_LINE, OBJECTS_LINE, HAPTIC_LINE] {
         settle_in(&mut editor, ROWS, line);
     }
     settle_on(&mut editor, CHECK, TAKEN);
@@ -233,10 +226,7 @@ fn a_row_the_engine_refuses_leaves_the_file_and_a_row_can_be_replaced_or_removed
     editor.click(SECONDARY_SET);
     settle_in(&mut editor, ROWS, "Secondary output Stream on Stems");
     settle_in(&mut editor, ROWS, SECONDARY_LINE);
-    set_inputs(
-        &mut editor,
-        &[(SECONDARY_NAME, "Monitor"), (SECONDARY_VOLUME, "-9")],
-    );
+    set_inputs(&mut editor, &[(SECONDARY_NAME, "Monitor"), (SECONDARY_VOLUME, "-9")]);
     editor.click(SECONDARY_SET);
     settle_in(&mut editor, ROWS, "Secondary output Monitor on Stems");
     settle_without(&mut editor, SECONDARY_LINE);

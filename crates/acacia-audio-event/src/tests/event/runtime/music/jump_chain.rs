@@ -34,8 +34,7 @@ fn hop(h: &mut Harness, root: AudioEventId, block: usize) -> u64 {
     let mut worst = 0;
     while h.beat.clock_sample() < boundary + 2 * block as u64 {
         h.render(block);
-        let measured =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
+        let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
         worst = worst.max(measured.allocations);
     }
     let settled = status(h, root);
@@ -51,8 +50,7 @@ fn idle_tick_allocations(block: usize) -> u64 {
     let mut worst = 0;
     while h.beat.clock_sample() < 2 * SECOND as u64 {
         h.render(block);
-        let measured =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
+        let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
         worst = worst.max(measured.allocations);
     }
     worst
@@ -85,21 +83,11 @@ fn a_long_chain_stays_flat_and_returns_its_memory() {
             "hop {hop_index}: the chain must not deepen"
         );
         assert_eq!(
-            h.events
-                .instance(root)
-                .unwrap()
-                .nested
-                .children
-                .retiring
-                .len(),
+            h.events.instance(root).unwrap().nested.children.retiring.len(),
             0,
             "hop {hop_index}: the predecessor must be released"
         );
-        assert_eq!(
-            memory.usage(None).reserved_bytes,
-            reserved,
-            "hop {hop_index}"
-        );
+        assert_eq!(memory.usage(None).reserved_bytes, reserved, "hop {hop_index}");
     }
     assert_eq!(h.events.state(root), EventState::Playing);
     let output = h.render(block);

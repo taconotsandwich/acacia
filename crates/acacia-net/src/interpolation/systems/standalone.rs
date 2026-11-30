@@ -7,8 +7,8 @@ use crate::core::net::ConnectionId;
 use crate::interpolation::registry::InterpolationRegistry;
 use crate::replication::entity::NetworkEntityId;
 use crate::replication::wire::{
-    MAX_COMPONENT_REMOVALS_PER_MESSAGE, MAX_REPLICATION_ENTRIES_PER_MESSAGE,
-    MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, ReplicatedTypeId, ReplicationMessage,
+    MAX_COMPONENT_REMOVALS_PER_MESSAGE, MAX_REPLICATION_ENTRIES_PER_MESSAGE, MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
+    ReplicatedTypeId, ReplicationMessage,
 };
 use crate::replication::{InboundEntityDomain, InboundEntityLeaseState};
 
@@ -54,11 +54,7 @@ pub(super) fn apply_standalone_structures(
                 .hydrate_reserved(peer, *network_id, InboundEntityDomain::Components)
                 .map_err(|error| error.to_string())?
                 .ok_or_else(|| format!("spawn reservation {network_id:?} disappeared"))?;
-            spawned.push((
-                *network_id,
-                entity,
-                StandaloneSpawnAcquisition::HydratedReservation,
-            ));
+            spawned.push((*network_id, entity, StandaloneSpawnAcquisition::HydratedReservation));
             continue;
         }
         let existing = world
@@ -143,9 +139,7 @@ fn validate_standalone_structures(
             return Err(format!("duplicate despawn identity {network_id:?}"));
         }
         if spawns.contains(network_id) {
-            return Err(format!(
-                "identity {network_id:?} is both spawned and despawned"
-            ));
+            return Err(format!("identity {network_id:?} is both spawned and despawned"));
         }
         match mappings
             .inbound_state(peer, *network_id, InboundEntityDomain::Components)
@@ -158,9 +152,7 @@ fn validate_standalone_structures(
                 ));
             }
             None => {
-                return Err(format!(
-                    "despawn identity {network_id:?} has no component-domain lease"
-                ));
+                return Err(format!("despawn identity {network_id:?} has no component-domain lease"));
             }
         }
         let entity = mappings
@@ -174,11 +166,7 @@ fn validate_standalone_structures(
         }
         removed_physical_count += usize::from(
             mappings
-                .inbound_release_removes_physical(
-                    peer,
-                    *network_id,
-                    InboundEntityDomain::Components,
-                )
+                .inbound_release_removes_physical(peer, *network_id, InboundEntityDomain::Components)
                 .map_err(|error| error.to_string())?,
         );
     }
@@ -199,11 +187,7 @@ fn validate_standalone_structures(
         }
         let registered = world
             .get_resource::<InterpolationRegistry>()
-            .is_some_and(|registry| {
-                registry
-                    .by_wire(ReplicatedTypeId(removal.type_id))
-                    .is_some()
-            });
+            .is_some_and(|registry| registry.by_wire(ReplicatedTypeId(removal.type_id)).is_some());
         if !registered {
             return Err(format!(
                 "component removal wire id 0x{:016x} is not registered",
@@ -231,12 +215,7 @@ fn validate_standalone_structures(
         let entity = mappings
             .resolve_inbound(peer, removal.entity)
             .map_err(|error| error.to_string())?
-            .ok_or_else(|| {
-                format!(
-                    "component removal identity {:?} is not mapped",
-                    removal.entity
-                )
-            })?;
+            .ok_or_else(|| format!("component removal identity {:?} is not mapped", removal.entity))?;
         if !world.is_alive(entity) {
             return Err(format!(
                 "component removal identity {:?} resolves to dead local entity {entity:?}",
@@ -298,9 +277,7 @@ fn validate_standalone_structures(
         }
     }
     if let Some(unhydrated) = spawns.difference(&hydrated).next() {
-        return Err(format!(
-            "spawn identity {unhydrated:?} has no full component hydration"
-        ));
+        return Err(format!("spawn identity {unhydrated:?} has no full component hydration"));
     }
 
     mappings
@@ -321,8 +298,7 @@ fn rollback_standalone_spawns(
                     .restore_reservation(peer, *network_id, InboundEntityDomain::Components);
                 debug_assert_eq!(restored, Ok(true));
             }
-            StandaloneSpawnAcquisition::AddedDomain
-            | StandaloneSpawnAcquisition::CreatedPhysical => {
+            StandaloneSpawnAcquisition::AddedDomain | StandaloneSpawnAcquisition::CreatedPhysical => {
                 let release = world
                     .resource_mut::<crate::replication::entity::NetworkEntityMappings>()
                     .release_inbound(peer, *network_id, InboundEntityDomain::Components)

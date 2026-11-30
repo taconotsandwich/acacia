@@ -45,13 +45,8 @@ fn resolves_literal_project_relative_path() {
     std::fs::write(node_dir.join("hero.acacia"), authored_node_toml("Hero")).unwrap();
 
     let mut cache = HashMap::new();
-    let resolved = resolve_node_asset(
-        &project.path().to_string_lossy(),
-        &mut cache,
-        "world/hero.acacia",
-        &[],
-    )
-    .expect("literal path resolves");
+    let resolved = resolve_node_asset(&project.path().to_string_lossy(), &mut cache, "world/hero.acacia", &[])
+        .expect("literal path resolves");
     assert_eq!(resolved.header.name, "Hero");
     assert_eq!(resolved.nodes.len(), 1);
 }
@@ -67,13 +62,8 @@ fn resolves_registered_imported_primary_as_packed_node() {
     );
 
     let mut cache = HashMap::new();
-    let resolved = resolve_node_asset(
-        &project.path().to_string_lossy(),
-        &mut cache,
-        "assets/hero.fbx",
-        &[],
-    )
-    .expect("registered imported primary resolves from packed output");
+    let resolved = resolve_node_asset(&project.path().to_string_lossy(), &mut cache, "assets/hero.fbx", &[])
+        .expect("registered imported primary resolves from packed output");
     assert_eq!(resolved.header.name, "ImportedPrimary");
 }
 
@@ -137,13 +127,8 @@ fn fragment_path_requires_exact_registry_spelling() {
         "project:///assets/hero.fbx#node.acacia",
         "other://assets/hero.fbx#node.acacia",
     ] {
-        let error = resolve_node_asset(
-            &project.path().to_string_lossy(),
-            &mut cache,
-            alternate,
-            &[],
-        )
-        .expect_err("alternate registry spelling must be rejected");
+        let error = resolve_node_asset(&project.path().to_string_lossy(), &mut cache, alternate, &[])
+            .expect_err("alternate registry spelling must be rejected");
         assert!(matches!(error, NodeError::Io(_)));
     }
 }

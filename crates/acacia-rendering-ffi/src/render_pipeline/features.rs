@@ -17,11 +17,7 @@ pub extern "C" fn acacia_render_pipeline_get_feature_count() -> i32 {
 /// Copy the text `text` picks from the feature at `index` whole into `out`:
 /// the bytes written, the negated size when `out` is a size query or too
 /// small, or 0 when `index` is out of range.
-fn copy_feature_text(
-    index: i32,
-    out: &mut [MaybeUninit<u8>],
-    text: fn(&FeatureInfo) -> &str,
-) -> i32 {
+fn copy_feature_text(index: i32, out: &mut [MaybeUninit<u8>], text: fn(&FeatureInfo) -> &str) -> i32 {
     with_world(|world| {
         let info = world.resource::<RenderPipeline>().feature_info();
         let idx = index as usize;
@@ -48,11 +44,7 @@ fn copy_feature_text(
 /// `out_buf` points to `buf_len` writable bytes, or is null.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_render_pipeline_get_feature_id(
-    index: i32,
-    out_buf: *mut u8,
-    buf_len: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_render_pipeline_get_feature_id(index: i32, out_buf: *mut u8, buf_len: i32) -> i32 {
     // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the size.
     let out = match unsafe { query_out_slice(out_buf, buf_len) } {
         Ok(out) => out,
@@ -73,11 +65,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_get_feature_id(
 /// `out_buf` points to `buf_len` writable bytes, or is null.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_render_pipeline_get_feature_name(
-    index: i32,
-    out_buf: *mut u8,
-    buf_len: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_render_pipeline_get_feature_name(index: i32, out_buf: *mut u8, buf_len: i32) -> i32 {
     // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the size.
     let out = match unsafe { query_out_slice(out_buf, buf_len) } {
         Ok(out) => out,

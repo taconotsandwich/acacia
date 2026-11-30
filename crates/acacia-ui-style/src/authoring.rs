@@ -29,15 +29,7 @@ const CASCADE_SCENARIO: &str = "ui_style_cascade";
 const SELECTOR_SCENARIO: &str = "ui_style_selectors";
 
 /// Selector constructs the matcher supports.
-const SELECTORS: &[&str] = &[
-    "type",
-    "class",
-    "id",
-    "universal",
-    "attribute",
-    "descendant",
-    "child",
-];
+const SELECTORS: &[&str] = &["type", "class", "id", "universal", "attribute", "descendant", "child"];
 
 /// Pseudo-classes the matcher supports, in [`crate::selector::PseudoClass`]
 /// order.
@@ -74,11 +66,7 @@ pub fn style_authoring_fragment() -> UiAuthoringFragment {
     let mut fragment = UiAuthoringFragment::new(owner, STYLE_AUTHORING_SCHEMA_VERSION);
     for descriptor in longhands() {
         fragment = fragment
-            .core_entry(
-                UiAuthoringEntryKind::Property,
-                descriptor.name(),
-                CASCADE_SCENARIO,
-            )
+            .core_entry(UiAuthoringEntryKind::Property, descriptor.name(), CASCADE_SCENARIO)
             .expect("longhand names are descriptor keys");
     }
     for name in shorthand_css_names() {
@@ -103,11 +91,7 @@ pub fn style_authoring_fragment() -> UiAuthoringFragment {
     }
     for name in PSEUDO_ELEMENTS {
         fragment = fragment
-            .core_entry(
-                UiAuthoringEntryKind::PseudoElement,
-                *name,
-                SELECTOR_SCENARIO,
-            )
+            .core_entry(UiAuthoringEntryKind::PseudoElement, *name, SELECTOR_SCENARIO)
             .expect("pseudo-element names are descriptor keys");
     }
     fragment

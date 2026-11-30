@@ -10,12 +10,7 @@ impl MixerEngine {
         self.voice_ranking.clear();
         for (index, voice) in self.active_voices.slots().iter().enumerate() {
             let Some(voice) = voice else { continue };
-            if voice.preset_pending
-                || voice
-                    .group_start
-                    .as_ref()
-                    .is_some_and(|group| group.sample().is_none())
-            {
+            if voice.preset_pending || voice.group_start.as_ref().is_some_and(|group| group.sample().is_none()) {
                 continue;
             }
             let volume = voice.audibility(&self.listeners, sample);
@@ -56,18 +51,12 @@ impl MixerEngine {
             voice.physical_slot = None;
         }
         for &(index, _) in &self.voice_ranking {
-            let voice = self.active_voices.slots_mut()[index]
-                .as_mut()
-                .expect("ranked voice");
+            let voice = self.active_voices.slots_mut()[index].as_mut().expect("ranked voice");
             let slot = self
                 .spatial_voices
                 .iter()
                 .position(|spatial| spatial.voice == Some(voice.id))
-                .or_else(|| {
-                    self.spatial_voices
-                        .iter()
-                        .position(|spatial| spatial.voice.is_none())
-                })
+                .or_else(|| self.spatial_voices.iter().position(|spatial| spatial.voice.is_none()))
                 .expect("one spatial slot per physical voice");
             self.spatial_voices[slot].bind(voice.id);
             voice.physical_slot = Some(slot);
@@ -88,10 +77,7 @@ impl MixerEngine {
                 || voice.preset_pending
                 || voice.state == VoiceState::Paused
                 || self.graph.paused(voice.bus)
-                || voice
-                    .group_start
-                    .as_ref()
-                    .is_some_and(|group| group.sample().is_none())
+                || voice.group_start.as_ref().is_some_and(|group| group.sample().is_none())
             {
                 continue;
             }
@@ -158,9 +144,7 @@ impl ActiveVoice {
     /// Gain this voice reaches the listeners with at `sample`, from its own
     /// fade, automation, and listener attenuation. Bus gains are not included.
     pub(super) fn audibility(&self, listeners: &ListenerSet, sample: u64) -> f32 {
-        self.volume_fade.current
-            * self.gain_automation.value_at(sample).unwrap_or(1.0)
-            * self.attenuation(listeners)
+        self.volume_fade.current * self.gain_automation.value_at(sample).unwrap_or(1.0) * self.attenuation(listeners)
     }
 
     pub(super) fn attenuation(&self, listeners: &ListenerSet) -> f32 {

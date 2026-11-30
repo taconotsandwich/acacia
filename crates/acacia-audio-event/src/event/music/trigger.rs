@@ -16,9 +16,7 @@ use acacia_audio_clock::{Quantization, ScheduledTime};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::vector::DspVec;
-use acacia_audio_event_model::{
-    AudioEventDefinition, Instrument, stinger::MusicSync, stinger::Stinger,
-};
+use acacia_audio_event_model::{AudioEventDefinition, Instrument, stinger::MusicSync, stinger::Stinger};
 
 /// What a trigger posted on an event has done so far.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -88,13 +86,8 @@ impl AudioEvents {
         let stinger = self
             .stinger_for(instance, trigger)
             .cloned()
-            .ok_or_else(|| {
-                AudioError::InvalidEvent(format!("no stinger for trigger '{trigger}'"))
-            })?;
-        let post = StingerPost {
-            stinger,
-            handle: None,
-        };
+            .ok_or_else(|| AudioError::InvalidEvent(format!("no stinger for trigger '{trigger}'")))?;
+        let post = StingerPost { stinger, handle: None };
         let entries = &mut self
             .instances
             .get_mut(&id)
@@ -121,11 +114,7 @@ impl AudioEvents {
 
     /// What `trigger` has done on `id` since the event started. A trigger never
     /// posted reads as the default.
-    pub fn trigger_status(
-        &self,
-        id: AudioEventId,
-        trigger: &str,
-    ) -> Result<TriggerStatus, AudioError> {
+    pub fn trigger_status(&self, id: AudioEventId, trigger: &str) -> Result<TriggerStatus, AudioError> {
         let instance = self
             .instance(id)
             .filter(|instance| !instance.released)
@@ -145,20 +134,14 @@ impl AudioEvents {
 
     /// Start what the event's posts ask for. A failure belongs to its trigger,
     /// and the music goes on.
-    pub(in crate::event) fn update_triggers(
-        &mut self,
-        instance: &mut EventInstance,
-        tick: &mut EventTick<'_>,
-    ) {
+    pub(in crate::event) fn update_triggers(&mut self, instance: &mut EventInstance, tick: &mut EventTick<'_>) {
         if instance.music.triggers.entries.is_empty() {
             return;
         }
         let mut triggers = std::mem::take(&mut instance.music.triggers);
         if instance.state == EventState::Stopping {
             self.drop_waiting_stingers(&mut triggers, tick.beat.clock_sample());
-        } else if matches!(instance.state, EventState::Playing | EventState::Sustaining)
-            && !instance.paused()
-        {
+        } else if matches!(instance.state, EventState::Playing | EventState::Sustaining) && !instance.paused() {
             for entry in triggers.entries.iter_mut() {
                 if entry.post.is_none() {
                     continue;
@@ -196,23 +179,13 @@ impl AudioEvents {
             return Ok(());
         };
         let sample = at.dsp_sample();
-        let quiet =
-            f64::from(post.stinger.dont_repeat_seconds) * f64::from(tick.beat.sample_rate());
-        let repeats = entry.last_start.is_some_and(|last| {
-            sample == last || sample < last.saturating_add(quiet.round() as u64)
-        });
+        let quiet = f64::from(post.stinger.dont_repeat_seconds) * f64::from(tick.beat.sample_rate());
+        let repeats = entry
+            .last_start
+            .is_some_and(|last| sample == last || sample < last.saturating_add(quiet.round() as u64));
         if !repeats {
-            let child = self.start_referenced(
-                instance,
-                definition,
-                &post.stinger.event,
-                &BTreeMap::new(),
-                Some(at),
-            )?;
-            self.instances
-                .get_mut(&child)
-                .expect("started stinger")
-                .auto_release = true;
+            let child = self.start_referenced(instance, definition, &post.stinger.event, &BTreeMap::new(), Some(at))?;
+            self.instances.get_mut(&child).expect("started stinger").auto_release = true;
             entry.last_start = Some(sample);
             entry.started = Some(child);
         }
@@ -230,9 +203,7 @@ impl AudioEvents {
     ) -> Result<Option<ScheduledTime>, AudioError> {
         let segment = self.playing_segment(instance);
         let instrument = &segment.definition.instrument;
-        if matches!(sync, MusicSync::NextCue { .. } | MusicSync::ExitCue)
-            && !instrument.has_clip_timeline()
-        {
+        if matches!(sync, MusicSync::NextCue { .. } | MusicSync::ExitCue) && !instrument.has_clip_timeline() {
             if instrument.owns_voices() {
                 return Err(AudioError::InvalidEvent(
                     "a stinger on a cue needs a segment with a clip timeline".into(),
@@ -240,13 +211,7 @@ impl AudioEvents {
             }
             return Ok(None);
         }
-        music_boundary(
-            segment,
-            sync,
-            Quantization::Immediate,
-            tick.audio,
-            tick.beat,
-        )
+        music_boundary(segment, sync, Quantization::Immediate, tick.audio, tick.beat)
     }
 
     /// A stopped event's posts go with it, and so does a stinger still waiting
@@ -268,11 +233,7 @@ impl AudioEvents {
     }
 
     /// The stinger for `trigger`, deepest table first.
-    fn stinger_for<'a>(
-        &'a self,
-        instance: &'a EventInstance,
-        trigger: &str,
-    ) -> Option<&'a Stinger> {
+    fn stinger_for<'a>(&'a self, instance: &'a EventInstance, trigger: &str) -> Option<&'a Stinger> {
         let mut found = stinger_in(&instance.definition, trigger);
         let mut segment = instance;
         while let Some(child) = self.playing_child(segment) {

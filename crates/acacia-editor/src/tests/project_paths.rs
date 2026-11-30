@@ -5,10 +5,7 @@ use std::path::{Path, PathBuf};
 fn project_relative_path_rebases_paths_inside_the_project() {
     let root = PathBuf::from("/projects/samples/sample-3d-minimal");
     let picked = root.join("assets/x.wav");
-    assert_eq!(
-        project_relative_path(&root, &picked),
-        Some("assets/x.wav".to_string())
-    );
+    assert_eq!(project_relative_path(&root, &picked), Some("assets/x.wav".to_string()));
 }
 
 #[test]

@@ -8,17 +8,12 @@ use super::{ArchetypeTable, Archetypes};
 use crate::change_detection::RowChange;
 use crate::column::{ByteSource, ColumnRegistration, TypedColumn, TypedSource};
 
-fn test_info<T: Send + Sync + 'static>(
-    _name: &'static str,
-) -> (ComponentTypeId, ColumnRegistration) {
+fn test_info<T: Send + Sync + 'static>(_name: &'static str) -> (ComponentTypeId, ColumnRegistration) {
     (ComponentTypeId::of::<T>(), ColumnRegistration::typed::<T>())
 }
 
 fn unchanged(ids: &[ComponentTypeId]) -> Vec<(ComponentTypeId, RowChange)> {
-    ids.iter()
-        .copied()
-        .map(|id| (id, RowChange::default()))
-        .collect()
+    ids.iter().copied().map(|id| (id, RowChange::default())).collect()
 }
 
 // --- empty_archetype_is_valid ---
@@ -81,12 +76,8 @@ fn second_exclusive_column_borrow_panics() {
     let registrations = HashMap::from([(u32_tid, u32_info)]);
     let table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid], &registrations);
 
-    let _first = table
-        .borrow_typed_slice_mut::<u32>()
-        .expect("u32 column missing");
-    let _second = table
-        .borrow_typed_slice_mut::<u32>()
-        .expect("u32 column missing");
+    let _first = table.borrow_typed_slice_mut::<u32>().expect("u32 column missing");
+    let _second = table.borrow_typed_slice_mut::<u32>().expect("u32 column missing");
 }
 
 // --- swap_remove_preserves_data ---
@@ -166,11 +157,7 @@ fn all_columns_same_length() {
         let f = i as f32;
         let mut i = TypedSource::new(i);
         let mut f = TypedSource::new(f);
-        table.push_row(
-            entity,
-            &mut [&mut i, &mut f],
-            &unchanged(&[u32_tid, f32_tid]),
-        );
+        table.push_row(entity, &mut [&mut i, &mut f], &unchanged(&[u32_tid, f32_tid]));
     }
 
     let n = table.len();
@@ -221,10 +208,7 @@ fn direct_transfer_allocates_no_retained_staging_buffers() {
     assert!(removed.is_empty());
     assert!(archetypes.get(source).is_empty());
     assert_eq!(archetypes.get(target).entity_at(new_row), entity);
-    let retained = archetypes
-        .get(target)
-        .typed_slice::<u32>()
-        .expect("retained column");
+    let retained = archetypes.get(target).typed_slice::<u32>().expect("retained column");
     assert_eq!(retained[new_row], 99);
 }
 
@@ -252,11 +236,7 @@ fn change_trackers_follow_live_rows_after_high_water_churn() {
     for index in 0..1024u32 {
         let value = index;
         let mut source = TypedSource::new(value);
-        table.push_row(
-            Entity::new(index, 1),
-            &mut [&mut source],
-            &unchanged(&[u32_tid]),
-        );
+        table.push_row(Entity::new(index, 1), &mut [&mut source], &unchanged(&[u32_tid]));
     }
     assert_eq!(table.change_tracker_len(u32_tid), Some(1024));
 
@@ -267,11 +247,7 @@ fn change_trackers_follow_live_rows_after_high_water_churn() {
 
     let value = 7u32;
     let mut source = TypedSource::new(value);
-    table.push_row(
-        Entity::new(2048, 1),
-        &mut [&mut source],
-        &unchanged(&[u32_tid]),
-    );
+    table.push_row(Entity::new(2048, 1), &mut [&mut source], &unchanged(&[u32_tid]));
     assert_eq!(table.change_tracker_len(u32_tid), Some(1));
 }
 
@@ -308,10 +284,7 @@ fn graph_edge_caching() {
 
     archetypes.cache_add_edge(ArchetypeId::EMPTY, u32_tid, target);
 
-    assert_eq!(
-        archetypes.find_add_target(ArchetypeId::EMPTY, u32_tid),
-        Some(target),
-    );
+    assert_eq!(archetypes.find_add_target(ArchetypeId::EMPTY, u32_tid), Some(target),);
     assert_eq!(
         archetypes.find_remove_target(ArchetypeId::EMPTY, u32_tid),
         None,
@@ -378,10 +351,7 @@ fn scoped_slot_projects_typed_row_and_returns_closure_result() {
     let (u32_tid, _, table) = u32_f32_table(&[(10, 0.5), (20, 1.5)]);
 
     let doubled = table.with_column_slot_mut(u32_tid, 1, |mut slot| {
-        assert!(
-            slot.bytes_mut().is_none(),
-            "typed rows never project as bytes"
-        );
+        assert!(slot.bytes_mut().is_none(), "typed rows never project as bytes");
         let value = slot.typed_mut::<u32>().expect("u32 row");
         *value *= 2;
         *value
@@ -413,11 +383,7 @@ fn scoped_slot_projects_byte_rows() {
     let mut table = ArchetypeTable::new(ArchetypeId(1), &[type_id], &registrations);
     let bytes = 7u32.to_ne_bytes();
     let mut source = ByteSource::new(type_id, &bytes);
-    table.push_row(
-        Entity::new(0, 1),
-        &mut [&mut source],
-        &unchanged(&[type_id]),
-    );
+    table.push_row(Entity::new(0, 1), &mut [&mut source], &unchanged(&[type_id]));
 
     let previous = table.with_column_slot_mut(type_id, 0, |mut slot| {
         assert!(
@@ -511,10 +477,7 @@ fn column_set_holds_a_write_beside_a_read_and_matches_the_pointer_path() {
     let result = table.with_column_set(&set, 1, |mut view| {
         let float = view.read(f32_tid).expect("f32 slot");
         assert!(float.bytes().is_none(), "typed rows never project as bytes");
-        assert!(
-            float.typed::<u32>().is_none(),
-            "a slot projects only its own type"
-        );
+        assert!(float.typed::<u32>().is_none(), "a slot projects only its own type");
         assert_eq!(float.as_ptr(), pointer_path);
         let float = float.typed::<f32>().expect("f32 row");
         let int = view
@@ -540,11 +503,7 @@ fn column_set_projects_byte_rows_through_a_shared_slot() {
     let mut table = ArchetypeTable::new(ArchetypeId(1), &[type_id], &registrations);
     let bytes = 7u32.to_ne_bytes();
     let mut source = ByteSource::new(type_id, &bytes);
-    table.push_row(
-        Entity::new(0, 1),
-        &mut [&mut source],
-        &unchanged(&[type_id]),
-    );
+    table.push_row(Entity::new(0, 1), &mut [&mut source], &unchanged(&[type_id]));
     let set = crate::column::ColumnSet::declared([], [type_id]);
 
     let value = table.with_column_set(&set, 0, |view| {

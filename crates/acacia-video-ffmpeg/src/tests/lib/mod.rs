@@ -8,12 +8,10 @@ use acacia_video::{VideoAudioCodec, VideoCodec, VideoContainer, VideoError};
 /// The fixture is read out of `acacia-video`'s tree rather than copied here.
 /// The point of a second decoder reading it is that it is the same bytes: a
 /// copy that drifted would still pass, and would be saying nothing.
-pub(crate) const WEBM: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
+pub(crate) const WEBM: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
 /// AAC in MP4, which no engine backend decodes. This is the shape of file the
 /// editor exists to look at.
-pub(crate) const MP4: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4");
+pub(crate) const MP4: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4");
 /// The ordinary profile's generated frame count, recorded in the adjacent manifest.
 pub(crate) const WEBM_FRAMES: usize = 3;
 
@@ -72,10 +70,7 @@ fn a_poster_frame_is_the_first_frame() {
 /// same answer as the byte variant rather than a nearly-identical one.
 #[test]
 fn the_path_variants_answer_exactly_as_the_byte_variants_do() {
-    let dir = std::env::temp_dir().join(format!(
-        "acacia-video-ffmpeg-{}",
-        uuid::Uuid::new_v4().simple()
-    ));
+    let dir = std::env::temp_dir().join(format!("acacia-video-ffmpeg-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(&dir).expect("create temp dir");
     let file = dir.join("clip.webm");
     std::fs::write(&file, WEBM).expect("write fixture");
@@ -106,10 +101,7 @@ fn the_path_variants_answer_exactly_as_the_byte_variants_do() {
 /// the engine's own answer instead, and the same one as each other.
 #[test]
 fn an_empty_source_is_refused_by_name_however_it_arrives() {
-    let dir = std::env::temp_dir().join(format!(
-        "acacia-video-ffmpeg-empty-{}",
-        uuid::Uuid::new_v4().simple()
-    ));
+    let dir = std::env::temp_dir().join(format!("acacia-video-ffmpeg-empty-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(&dir).expect("create temp dir");
     let file = dir.join("empty.webm");
     std::fs::write(&file, b"").expect("write empty file");
@@ -176,10 +168,7 @@ fn an_inspection_reports_what_the_container_states() {
     assert_eq!((inspection.width, inspection.height), (64, 64));
     assert_eq!(inspection.codec, VideoCodec::Av1);
     assert_eq!(inspection.container, VideoContainer::WebM);
-    assert_eq!(
-        inspection.streams, 2,
-        "one picture track and one soundtrack"
-    );
+    assert_eq!(inspection.streams, 2, "one picture track and one soundtrack");
 
     let audio = inspection.audio.expect("the container carries audio");
     assert_eq!(audio.codec, VideoAudioCodec::Opus);
@@ -229,10 +218,7 @@ fn an_inspection_and_a_probe_answer_alike() {
 
     assert_eq!(inspection.codec, probed.codec);
     assert_eq!(inspection.container, probed.container);
-    assert_eq!(
-        (inspection.width, inspection.height),
-        (probed.width, probed.height)
-    );
+    assert_eq!((inspection.width, inspection.height), (probed.width, probed.height));
     assert_eq!(inspection.frame_rate, probed.frame_rate);
     assert_eq!(inspection.duration, probed.duration);
     assert_eq!(inspection.audio, probed.audio);
@@ -244,7 +230,6 @@ fn an_inspection_and_a_probe_answer_alike() {
 fn the_derived_numbers_are_the_stated_ones_multiplied_out() {
     let inspection = inspect(WEBM).expect("the header reads");
     assert_eq!(inspection.pixels(), 64 * 64);
-    let expected =
-        inspection.duration * f64::from(inspection.frame_rate) * inspection.pixels() as f64;
+    let expected = inspection.duration * f64::from(inspection.frame_rate) * inspection.pixels() as f64;
     assert_eq!(inspection.decode_work(), expected);
 }

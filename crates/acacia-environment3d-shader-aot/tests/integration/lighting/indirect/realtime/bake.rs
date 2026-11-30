@@ -4,14 +4,8 @@ use acacia_material::{ReflectionBakeError, ReflectionBakeEvent, ReflectionBakeRe
 use std::sync::mpsc::TryRecvError;
 
 fn request(scene: &mut LitScene, entity: Entity) -> acacia_material::ReflectionBakeTicket {
-    if scene
-        .world_mut()
-        .get_resource::<ReflectionBakeRequests>()
-        .is_none()
-    {
-        scene
-            .world_mut()
-            .insert_resource(ReflectionBakeRequests::default());
+    if scene.world_mut().get_resource::<ReflectionBakeRequests>().is_none() {
+        scene.world_mut().insert_resource(ReflectionBakeRequests::default());
     }
     scene
         .world_mut()
@@ -65,10 +59,7 @@ fn check_editor_bake(gpu: &GpuDevice) {
                         faces = count;
                     }
                     Ok(ReflectionBakeEvent::Finished(Ok(result))) => {
-                        assert!(
-                            frame >= 6,
-                            "publication requires all six successful faces and readback"
-                        );
+                        assert!(frame >= 6, "publication requires all six successful faces and readback");
                         data = Some(result);
                         break;
                     }
@@ -102,11 +93,7 @@ fn check_editor_bake(gpu: &GpuDevice) {
                 .all(|&value| half::f16::from_bits(value).is_finite())
         );
         assert_eq!(
-            scene
-                .world_mut()
-                .get_component::<ReflectionProbe>(entity)
-                .unwrap()
-                .mode,
+            scene.world_mut().get_component::<ReflectionProbe>(entity).unwrap().mode,
             ReflectionProbeMode::Baked
         );
 
@@ -134,8 +121,7 @@ fn check_editor_bake(gpu: &GpuDevice) {
 }
 
 #[test]
-fn explicit_editor_reflection_bake_reads_all_faces_outside_runtime_slots_and_cancels_without_partial_data()
- {
+fn explicit_editor_reflection_bake_reads_all_faces_outside_runtime_slots_and_cancels_without_partial_data() {
     let mut adapters = 0;
     for gpu in [
         acacia_gpu_test_support::linked_gpu(),
@@ -147,8 +133,5 @@ fn explicit_editor_reflection_bake_reads_all_faces_outside_runtime_slots_and_can
         adapters += 1;
         check_editor_bake(&gpu);
     }
-    assert!(
-        adapters > 0,
-        "the owning GPU test requires an actual adapter"
-    );
+    assert!(adapters > 0, "the owning GPU test requires an actual adapter");
 }

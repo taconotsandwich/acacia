@@ -9,15 +9,13 @@ use smallvec::SmallVec;
 use uuid::Uuid;
 
 use acacia_core::{
-    ArchetypeId, CloneFn, ComponentRegistry, ComponentTypeId, DropFn, Entity, EntityMeta,
-    RemovalPolicy, RequiredDefaultFn, TypedComponentTypeId,
+    ArchetypeId, CloneFn, ComponentRegistry, ComponentTypeId, DropFn, Entity, EntityMeta, RemovalPolicy,
+    RequiredDefaultFn, TypedComponentTypeId,
 };
 
 use crate::archetype::Archetypes;
 use crate::borrow::Borrow;
-use crate::change_detection::{
-    ChangeClock, ChangeCursor, ChangeRead, ChangeReader, ComponentChange, RowChange,
-};
+use crate::change_detection::{ChangeClock, ChangeCursor, ChangeRead, ChangeReader, ComponentChange, RowChange};
 use crate::column::{ColumnRegistration, OwnedColumn};
 use crate::component::Component;
 use crate::event::{Event, Events};
@@ -59,8 +57,7 @@ impl ComponentRegistryMut<'_> {
         name: &'static str,
         removal_policy: RemovalPolicy,
     ) -> bool {
-        self.registry
-            .add_required::<R>(component_id, name, removal_policy)
+        self.registry.add_required::<R>(component_id, name, removal_policy)
     }
 
     /// Add a dynamically identified required component to a registration.
@@ -73,13 +70,8 @@ impl ComponentRegistryMut<'_> {
         default_fn: Option<RequiredDefaultFn>,
         removal_policy: RemovalPolicy,
     ) -> bool {
-        self.registry.add_required_by_id(
-            component_id,
-            required_id,
-            name,
-            default_fn,
-            removal_policy,
-        )
+        self.registry
+            .add_required_by_id(component_id, required_id, name, default_fn, removal_policy)
     }
 
     pub fn rebuild_required_by(&mut self) {
@@ -110,10 +102,7 @@ impl ComponentRegistryMut<'_> {
         type_id
     }
 
-    pub fn get_or_register_clone<T: Component + Clone>(
-        &mut self,
-        name: &'static str,
-    ) -> ComponentTypeId {
+    pub fn get_or_register_clone<T: Component + Clone>(&mut self, name: &'static str) -> ComponentTypeId {
         let type_id = self.registry.get_or_register_clone::<T>(name);
         let registration = if self
             .registry
@@ -143,10 +132,8 @@ impl ComponentRegistryMut<'_> {
         clone_fn: Option<CloneFn>,
         name: &'static str,
     ) -> ComponentTypeId {
-        let registration =
-            ColumnRegistration::raw(type_id, layout, drop_fn.clone(), clone_fn.clone());
-        self.registry
-            .register_by_id(type_id, layout, drop_fn, clone_fn, name);
+        let registration = ColumnRegistration::raw(type_id, layout, drop_fn.clone(), clone_fn.clone());
+        self.registry.register_by_id(type_id, layout, drop_fn, clone_fn, name);
         self.archetypes.register_column(type_id, registration);
         type_id
     }
@@ -183,18 +170,10 @@ impl ComponentRegistryMut<'_> {
         let registered = self
             .registry
             .get_or_register_by_id(type_id, layout, drop_fn, clone_fn, name);
-        let info = self
-            .registry
-            .get(registered)
-            .expect("component was just registered");
+        let info = self.registry.get(registered).expect("component was just registered");
         self.archetypes.register_column(
             registered,
-            ColumnRegistration::raw(
-                registered,
-                info.layout,
-                info.drop_fn.clone(),
-                info.clone_fn.clone(),
-            ),
+            ColumnRegistration::raw(registered, info.layout, info.drop_fn.clone(), info.clone_fn.clone()),
         );
         registered
     }

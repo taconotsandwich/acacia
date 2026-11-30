@@ -18,13 +18,7 @@ impl Reader<'_> {
         depth: usize,
     ) -> bool {
         if slot.bin != "acacia-dev-fixtures"
-            || self
-                .analysis
-                .workspace
-                .bins
-                .get(&slot.bin)
-                .map(String::as_str)
-                != Some("acacia-dev-fixtures")
+            || self.analysis.workspace.bins.get(&slot.bin).map(String::as_str) != Some("acacia-dev-fixtures")
         {
             return false;
         }
@@ -43,11 +37,7 @@ impl Reader<'_> {
                 .build_env()
                 .map(|(name, value)| (name.to_owned(), Some(value.to_owned()))),
         );
-        let mut args = fixture
-            .build_args()
-            .into_iter()
-            .map(str::to_owned)
-            .collect::<Vec<_>>();
+        let mut args = fixture.build_args().into_iter().map(str::to_owned).collect::<Vec<_>>();
         args.push("--message-format=json-render-diagnostics".to_owned());
         self.cargo(&args, &child_env, effects, depth + 1);
         match Slot::target(fixture.published) {
@@ -89,11 +79,7 @@ fn a_selected_fixture_keeps_its_build_publication_and_real_conflicts() {
     assert!(errors.is_empty(), "{errors:?}");
     let selected = &effects[0];
     assert_eq!(
-        selected
-            .uses
-            .keys()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>(),
+        selected.uses.keys().map(ToString::to_string).collect::<Vec<_>>(),
         ["target/debug/acacia-dev-fixtures"]
     );
     let child = format!("{FIXTURE_TARGET}/debug/acacia-target-device-runner");
@@ -143,9 +129,8 @@ fn a_selected_fixture_keeps_its_build_publication_and_real_conflicts() {
     let (effects, errors) = live.effects(&steps);
     assert!(errors.is_empty(), "{errors:?}");
     assert!(
-        findings(&steps, &effects, true).contains(
-            &"stage and different-dev-build: target/debug/acacia-dev-fixtures".to_owned()
-        )
+        findings(&steps, &effects, true)
+            .contains(&"stage and different-dev-build: target/debug/acacia-dev-fixtures".to_owned())
     );
 
     let reader = Reader {
@@ -179,19 +164,13 @@ fn host_breadth_waits_for_the_compiled_child_it_executes() {
         .find(|step| step.id == "editor.play-child-fixture")
         .unwrap();
     assert!(host.dependencies.contains(&producer.id));
-    assert!(
-        host.dependencies
-            .iter()
-            .any(|id| id == "import.fixture-worker")
-    );
+    assert!(host.dependencies.iter().any(|id| id == "import.fixture-worker"));
     assert_eq!(host.probes, ["gpu-adapter-hardware"]);
     assert!(host.resources.iter().any(|resource| resource == "gpu"));
     assert_eq!(
         host.env.get("ACACIA_PLAY_CHILD_PATH"),
         Some(&crate::step_catalog::EnvValue::Workspace(
-            acacia_dev_fixtures::fixtures::PLAY_CHILD
-                .published
-                .to_owned()
+            acacia_dev_fixtures::fixtures::PLAY_CHILD.published.to_owned()
         ))
     );
     assert_eq!(beside(host, producer, &before(&steps)), (false, false));
@@ -199,13 +178,8 @@ fn host_breadth_waits_for_the_compiled_child_it_executes() {
     // Removing this real producer edge restores overlap on both hosts.
     let mut missing = steps.clone();
     let host_at = missing.iter().position(|step| step.id == host.id).unwrap();
-    missing[host_at]
-        .dependencies
-        .retain(|id| id != &producer.id);
-    assert_eq!(
-        beside(&missing[host_at], producer, &before(&missing)),
-        (true, true)
-    );
+    missing[host_at].dependencies.retain(|id| id != &producer.id);
+    assert_eq!(beside(&missing[host_at], producer, &before(&missing)), (true, true));
 }
 
 #[test]
@@ -221,9 +195,7 @@ fn cli_breadth_waits_for_the_play_child_its_tests_launch() {
     assert_eq!(
         cli.env.get("ACACIA_PLAY_CHILD_PATH"),
         Some(&crate::step_catalog::EnvValue::Workspace(
-            acacia_dev_fixtures::fixtures::PLAY_CHILD
-                .published
-                .to_owned()
+            acacia_dev_fixtures::fixtures::PLAY_CHILD.published.to_owned()
         ))
     );
 }
@@ -250,12 +222,7 @@ fn cli_session_breadth_waits_for_the_managed_editor_its_sessions_load() {
             "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug".to_owned()
         ))
     );
-    assert!(
-        sessions
-            .resources
-            .iter()
-            .any(|resource| resource == "dotnet-output")
-    );
+    assert!(sessions.resources.iter().any(|resource| resource == "dotnet-output"));
 }
 
 #[test]
@@ -263,18 +230,17 @@ fn ui_breadth_waits_for_the_worker_and_managed_editor_its_tests_read() {
     use crate::step_catalog::EnvValue;
 
     let steps = live_catalog_steps();
-    for ui in steps.iter().filter(|step| {
-        step.id == "breadth.acacia-editor-ui" || step.id.starts_with("breadth.acacia-editor-ui.")
-    }) {
+    for ui in steps
+        .iter()
+        .filter(|step| step.id == "breadth.acacia-editor-ui" || step.id.starts_with("breadth.acacia-editor-ui."))
+    {
         for producer in ["import.fixture-worker", "editor.managed-declarations"] {
             assert!(ui.dependencies.iter().any(|id| id == producer));
         }
         assert_eq!(
             ui.env.get("ACACIA_IMPORT_FIXTURE_WORKER_PATH"),
             Some(&EnvValue::Workspace(
-                acacia_dev_fixtures::fixtures::IMPORT_WORKER
-                    .published
-                    .to_owned()
+                acacia_dev_fixtures::fixtures::IMPORT_WORKER.published.to_owned()
             ))
         );
         assert_eq!(
@@ -284,17 +250,14 @@ fn ui_breadth_waits_for_the_worker_and_managed_editor_its_tests_read() {
             ))
         );
         assert_eq!(
-        ui.env.get("ACACIA_EDITOR_SOURCE_GENERATOR_PATH"),
-        Some(&EnvValue::Workspace(
-            "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll".to_owned()
-        ))
-    );
+            ui.env.get("ACACIA_EDITOR_SOURCE_GENERATOR_PATH"),
+            Some(&EnvValue::Workspace(
+                "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll"
+                    .to_owned()
+            ))
+        );
         // The declarations step removes the output these tests load while it
         // rebuilds it, and the tests start dotnet builds of their own.
-        assert!(
-            ui.resources
-                .iter()
-                .any(|resource| resource == "dotnet-output")
-        );
+        assert!(ui.resources.iter().any(|resource| resource == "dotnet-output"));
     }
 }

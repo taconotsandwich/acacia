@@ -7,11 +7,10 @@ pub(super) fn collect_active_tile_data(
     terrain_entity: acacia_core::Entity,
 ) -> Vec<(UVec2, ActiveTileSample)> {
     let mut out = Vec::new();
-    let child_entities: Vec<acacia_core::Entity> =
-        match world.get_component::<Children>(terrain_entity) {
-            Some(children) => children.0.iter().copied().collect(),
-            None => return out,
-        };
+    let child_entities: Vec<acacia_core::Entity> = match world.get_component::<Children>(terrain_entity) {
+        Some(children) => children.0.iter().copied().collect(),
+        None => return out,
+    };
     for child in child_entities {
         let Some(tile) = world.get_component::<TerrainTile>(child) else {
             continue;
@@ -41,11 +40,10 @@ pub(super) fn collect_active_tile_data_with_splat(
     terrain_entity: acacia_core::Entity,
 ) -> Vec<(UVec2, ActiveTileSplatSample)> {
     let mut out = Vec::new();
-    let child_entities: Vec<acacia_core::Entity> =
-        match world.get_component::<Children>(terrain_entity) {
-            Some(children) => children.0.iter().copied().collect(),
-            None => return out,
-        };
+    let child_entities: Vec<acacia_core::Entity> = match world.get_component::<Children>(terrain_entity) {
+        Some(children) => children.0.iter().copied().collect(),
+        None => return out,
+    };
     for child in child_entities {
         let Some(tile) = world.get_component::<TerrainTile>(child) else {
             continue;

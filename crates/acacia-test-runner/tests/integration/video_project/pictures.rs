@@ -7,10 +7,7 @@ type Colors = [[u8; 3]; 4];
 pub const CAPTURES: [(&str, Colors); 3] = [
     ("playing", [[255, 0, 0], [255; 3], [0; 3], [255, 255, 0]]),
     ("seek", [[0, 255, 0], [255; 3], [0; 3], [255, 255, 0]]),
-    (
-        "replacement",
-        [[0, 0, 255], [255; 3], [0; 3], [255, 0, 255]],
-    ),
+    ("replacement", [[0, 0, 255], [255; 3], [0; 3], [255, 0, 255]]),
 ];
 
 pub fn check(image: &RgbImage, colors: Colors) -> Result<(), String> {

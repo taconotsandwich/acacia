@@ -11,12 +11,7 @@ fn provider_keys_preserve_foreign_payloads_even_when_instance_ids_match() {
     let location = EditorWindowStateLocation {
         project_identity: "project".into(),
         ignore_saved_state: false,
-        file: directory
-            .path()
-            .join("window-state.bin")
-            .to_str()
-            .unwrap()
-            .into(),
+        file: directory.path().join("window-state.bin").to_str().unwrap().into(),
     };
     let managed = Entry {
         provider: "CoreClr".into(),
@@ -42,29 +37,15 @@ fn rust_providers_keep_their_own_windows_under_one_instance_id() {
     let location = EditorWindowStateLocation {
         project_identity: "project".into(),
         ignore_saved_state: false,
-        file: directory
-            .path()
-            .join("window-state.bin")
-            .to_str()
-            .unwrap()
-            .into(),
+        file: directory.path().join("window-state.bin").to_str().unwrap().into(),
     };
     let window = |title: &str| json!({"windows": [{"id": "panel:7", "declarationId": "panel", "fields": no_fields(), "title": title, "minSize": [240,120], "maxSize": [null,null], "unsaved": false, "updateInterval": {"secs": 0, "nanos": 100_000_000}}]});
     write(&location, "Rust", &window("Project")).unwrap();
     write(&location, "Linked", &window("Package")).unwrap();
-    assert_eq!(
-        read(&location, "Rust").unwrap(),
-        (window("Project"), vec![])
-    );
-    assert_eq!(
-        read(&location, "Linked").unwrap(),
-        (window("Package"), vec![])
-    );
+    assert_eq!(read(&location, "Rust").unwrap(), (window("Project"), vec![]));
+    assert_eq!(read(&location, "Linked").unwrap(), (window("Package"), vec![]));
     write(&location, "Linked", &json!({"windows": []})).unwrap();
-    assert_eq!(
-        read(&location, "Rust").unwrap(),
-        (window("Project"), vec![])
-    );
+    assert_eq!(read(&location, "Rust").unwrap(), (window("Project"), vec![]));
     assert_eq!(read(&location, "Linked").unwrap().0, json!({"windows": []}));
 }
 
@@ -74,12 +55,7 @@ fn invalid_or_unsupported_entries_are_ignored_once_without_loading_their_payload
     let location = EditorWindowStateLocation {
         project_identity: "project".into(),
         ignore_saved_state: false,
-        file: directory
-            .path()
-            .join("window-state.bin")
-            .to_str()
-            .unwrap()
-            .into(),
+        file: directory.path().join("window-state.bin").to_str().unwrap().into(),
     };
     for (payload, reason) in [
         (vec![1, 2], None),
@@ -114,12 +90,7 @@ fn checksum_project_identity_and_file_version_are_checked_before_entries() {
     let location = EditorWindowStateLocation {
         project_identity: "project".into(),
         ignore_saved_state: false,
-        file: directory
-            .path()
-            .join("window-state.bin")
-            .to_str()
-            .unwrap()
-            .into(),
+        file: directory.path().join("window-state.bin").to_str().unwrap().into(),
     };
     write_entries(&location, &[]).unwrap();
     let valid = std::fs::read(&location.file).unwrap();
@@ -158,12 +129,7 @@ fn a_failed_pending_write_preserves_the_previous_foreign_snapshot() {
     let directory = tempfile::tempdir().unwrap();
     let location = EditorWindowStateLocation {
         project_identity: "project".into(),
-        file: directory
-            .path()
-            .join("window-state.bin")
-            .to_str()
-            .unwrap()
-            .into(),
+        file: directory.path().join("window-state.bin").to_str().unwrap().into(),
         ignore_saved_state: false,
     };
     let managed = Entry {
@@ -185,12 +151,7 @@ fn corrupt_rust_entry_metadata_is_ignored_before_it_reaches_plugin_startup() {
     let directory = tempfile::tempdir().unwrap();
     let location = EditorWindowStateLocation {
         project_identity: "project".into(),
-        file: directory
-            .path()
-            .join("window-state.bin")
-            .to_str()
-            .unwrap()
-            .into(),
+        file: directory.path().join("window-state.bin").to_str().unwrap().into(),
         ignore_saved_state: false,
     };
     let mut payload = b"ARWS\x01\x00".to_vec();

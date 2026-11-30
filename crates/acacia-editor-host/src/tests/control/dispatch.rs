@@ -9,9 +9,7 @@ fn expired_queued_request_never_executes() {
         Ok(())
     });
     assert!(response.contains("queued request cancelled"));
-    queued
-        .unwrap()
-        .execute(|_| panic!("an expired edit must not run"));
+    queued.unwrap().execute(|_| panic!("an expired edit must not run"));
 }
 
 #[test]
@@ -32,18 +30,13 @@ fn shutdown_cancels_work_already_in_the_native_queue() {
 #[test]
 fn dispatch_returns_the_owner_threads_response() {
     let ran = Cell::new(false);
-    let response = dispatch_request(
-        "request",
-        &AtomicBool::new(false),
-        Duration::from_secs(10),
-        |request| {
-            request.execute(|line| {
-                ran.set(true);
-                format!("reply to {line}")
-            });
-            Ok(())
-        },
-    );
+    let response = dispatch_request("request", &AtomicBool::new(false), Duration::from_secs(10), |request| {
+        request.execute(|line| {
+            ran.set(true);
+            format!("reply to {line}")
+        });
+        Ok(())
+    });
     assert!(ran.get());
     assert_eq!(response, "reply to request");
 }
@@ -65,15 +58,10 @@ fn owner_thread_checks_deadline_before_claiming_work() {
 #[test]
 fn post_failure_cancels_a_request_retained_by_the_adapter() {
     let mut queued = None;
-    let response = dispatch_request(
-        "edit",
-        &AtomicBool::new(false),
-        Duration::from_secs(10),
-        |request| {
-            queued = Some(request);
-            Err("event loop unavailable".into())
-        },
-    );
+    let response = dispatch_request("edit", &AtomicBool::new(false), Duration::from_secs(10), |request| {
+        queued = Some(request);
+        Err("event loop unavailable".into())
+    });
     assert!(response.contains("event loop unavailable"));
     queued
         .unwrap()

@@ -49,9 +49,7 @@ impl Terrain2DShapeTool {
 
     pub fn subscribe_selection_changed(&self, handler: impl Fn() + 'static) -> Result<u64, String> {
         self.context
-            .subscribe(EditorEventKind::Terrain2DPointSelectionChanged, move |_| {
-                handler()
-            })
+            .subscribe(EditorEventKind::Terrain2DPointSelectionChanged, move |_| handler())
     }
 
     pub fn unsubscribe_selection_changed(&self, subscription: u64) {
@@ -62,8 +60,7 @@ impl Terrain2DShapeTool {
         let value = self
             .context
             .invoke(api::TERRAIN2D_SHAPE_TOOL_GET_STATE, serde_json::json!({}))?;
-        serde_json::from_value(value)
-            .map_err(|error| format!("Invalid terrain tool state: {error}"))
+        serde_json::from_value(value).map_err(|error| format!("Invalid terrain tool state: {error}"))
     }
 }
 

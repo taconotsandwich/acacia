@@ -46,9 +46,9 @@ fn rejects_rehashed_out_of_bounds_offsets() {
     for offset in [36, 40, 44, 48] {
         let mut bytes = encoded.as_bytes().to_vec();
         bytes[offset..offset + 4].copy_from_slice(&0xfffffffcu32.to_le_bytes());
-        let hash = bytes[8..].iter().fold(2166136261u32, |hash, b| {
-            (hash ^ u32::from(*b)).wrapping_mul(16777619)
-        });
+        let hash = bytes[8..]
+            .iter()
+            .fold(2166136261u32, |hash, b| (hash ^ u32::from(*b)).wrapping_mul(16777619));
         bytes[4..8].copy_from_slice(&hash.to_le_bytes());
         assert!(Keyframes::from_bytes(&bytes).is_err());
     }
@@ -78,10 +78,7 @@ fn clones_keep_storage_alive_across_threads() {
 #[cfg(feature = "authoring")]
 #[test]
 fn validates_authoring_inputs() {
-    assert_eq!(
-        Keyframes::encode(&[], 3, 0.01).unwrap_err(),
-        Error::InvalidInput
-    );
+    assert_eq!(Keyframes::encode(&[], 3, 0.01).unwrap_err(), Error::InvalidInput);
     for components in [0, 5, usize::MAX] {
         assert_eq!(
             Keyframes::encode(&[[0.0; 4]], components, 0.01).unwrap_err(),
@@ -112,10 +109,7 @@ fn accepts_the_key_limit_and_rejects_the_next_key_before_native_encoding() {
     assert_eq!(encoded.len(), values.len());
     assert_eq!(encoded.key(values.len() - 1).unwrap()[0], 1.0);
     values.push([1.0, 0.0, 0.0, 0.0]);
-    assert_eq!(
-        Keyframes::encode(&values, 1, 0.01).unwrap_err(),
-        Error::InvalidInput
-    );
+    assert_eq!(Keyframes::encode(&values, 1, 0.01).unwrap_err(), Error::InvalidInput);
 }
 
 proptest::proptest! {

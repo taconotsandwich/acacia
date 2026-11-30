@@ -67,32 +67,19 @@ impl ManagedEditorDeclarations {
     /// Compose `other` after this document. A name either declares is
     /// rejected before anything changes; a component editor or field drawer
     /// for one target is chosen by its [`DeclarationLevel`].
-    pub fn append(
-        &mut self,
-        other: Self,
-        producer: &str,
-        other_producer: &str,
-    ) -> Result<(), DeclarationError> {
+    pub fn append(&mut self, other: Self, producer: &str, other_producer: &str) -> Result<(), DeclarationError> {
         validate_declaration_values(self)?;
         validate_declaration_values(&other)?;
         validate_declarations_as(self, producer)?;
         validate_declarations_as(&other, other_producer)?;
-        validate_declaration_identities(
-            [(self as &Self, producer), (&other, other_producer)],
-            false,
-        )?;
+        validate_declaration_identities([(self as &Self, producer), (&other, other_producer)], false)?;
         let component_editors = levels::merged(
             &self.component_editors,
             other.component_editors,
             producer,
             other_producer,
         )?;
-        let field_drawers = levels::merged(
-            &self.field_drawers,
-            other.field_drawers,
-            producer,
-            other_producer,
-        )?;
+        let field_drawers = levels::merged(&self.field_drawers, other.field_drawers, producer, other_producer)?;
         self.component_editors = component_editors;
         self.field_drawers = field_drawers;
         self.windows.extend(other.windows);
@@ -103,8 +90,7 @@ impl ManagedEditorDeclarations {
         self.node_creations.extend(other.node_creations);
         self.tools.extend(other.tools);
         self.asset_actions.extend(other.asset_actions);
-        self.asset_preview_providers
-            .extend(other.asset_preview_providers);
+        self.asset_preview_providers.extend(other.asset_preview_providers);
         self.overlays.extend(other.overlays);
         self.build_processors.extend(other.build_processors);
         self.asset_postprocessors.extend(other.asset_postprocessors);
@@ -112,8 +98,7 @@ impl ManagedEditorDeclarations {
         self.gizmos.extend(other.gizmos);
         self.settings_pages.extend(other.settings_pages);
         self.graph_schemas.extend(other.graph_schemas);
-        self.loaded_plugin_assemblies
-            .extend(other.loaded_plugin_assemblies);
+        self.loaded_plugin_assemblies.extend(other.loaded_plugin_assemblies);
         self.loaded_plugin_assemblies.sort();
         self.loaded_plugin_assemblies.dedup();
         Ok(())
@@ -385,19 +370,14 @@ pub fn parse_declarations(json: &str) -> Result<ManagedEditorDeclarations, Decla
     Ok(declarations)
 }
 
-pub fn validate_declarations(
-    declarations: &ManagedEditorDeclarations,
-) -> Result<(), DeclarationError> {
+pub fn validate_declarations(declarations: &ManagedEditorDeclarations) -> Result<(), DeclarationError> {
     validate_declaration_values(declarations)?;
     validate_declarations_as(declarations, "startup document")
 }
 
 /// One producer declares each name, component editor target and field drawer
 /// target once.
-fn validate_declarations_as(
-    declarations: &ManagedEditorDeclarations,
-    producer: &str,
-) -> Result<(), DeclarationError> {
+fn validate_declarations_as(declarations: &ManagedEditorDeclarations, producer: &str) -> Result<(), DeclarationError> {
     validate_declaration_identities([(declarations, producer)], true)
 }
 
@@ -415,9 +395,7 @@ pub fn window_opens_error(data_type: &str, extension: &str) -> Option<&'static s
     None
 }
 
-fn validate_declaration_values(
-    declarations: &ManagedEditorDeclarations,
-) -> Result<(), DeclarationError> {
+fn validate_declaration_values(declarations: &ManagedEditorDeclarations) -> Result<(), DeclarationError> {
     for tool in &declarations.agentic_tools {
         if tool.name.is_empty()
             || tool.name.len() > 160
@@ -497,15 +475,12 @@ fn validate_declaration_values(
     }
     for declaration in &declarations.tools {
         let builtin = declaration.engine
-            && declaration
-                .icon
-                .strip_prefix("builtin:")
-                .is_some_and(|name| {
-                    !name.is_empty()
-                        && name
-                            .bytes()
-                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
-                });
+            && declaration.icon.strip_prefix("builtin:").is_some_and(|name| {
+                !name.is_empty()
+                    && name
+                        .bytes()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+            });
         if let Some(reason) = tool_icon_error(&declaration.icon).filter(|_| !builtin) {
             return Err(DeclarationError::UnsupportedToolIcon {
                 id: declaration.id.clone(),
@@ -536,18 +511,14 @@ pub enum DeclarationError {
     UnsupportedDimension { id: String, dimension: String },
     #[error("editor window '{id}' has unsupported dock area '{area}'")]
     UnsupportedDockArea { id: String, area: String },
-    #[error(
-        "editor window '{id}' opens '{data_type}' assets with extension '{extension}': {reason}"
-    )]
+    #[error("editor window '{id}' opens '{data_type}' assets with extension '{extension}': {reason}")]
     InvalidWindowOpens {
         id: String,
         data_type: String,
         extension: String,
         reason: &'static str,
     },
-    #[error(
-        "editor tool '{id}' has icon '{icon}', which is not a project or package asset path: {reason}"
-    )]
+    #[error("editor tool '{id}' has icon '{icon}', which is not a project or package asset path: {reason}")]
     UnsupportedToolIcon {
         id: String,
         icon: String,
@@ -567,15 +538,11 @@ pub enum DeclarationError {
         method: String,
         kind: String,
     },
-    #[error(
-        "gizmo drawer '{type_name}.{method}' must name a component and draw when selected, not selected or both"
-    )]
+    #[error("gizmo drawer '{type_name}.{method}' must name a component and draw when selected, not selected or both")]
     UnsupportedGizmoDrawer { type_name: String, method: String },
     #[error("editor settings page '{path}' has unsupported scope '{scope}'")]
     UnsupportedSettingsScope { path: String, scope: String },
-    #[error(
-        "duplicate editor {kind} identity '{id}' declared by '{first_producer}' and '{second_producer}'"
-    )]
+    #[error("duplicate editor {kind} identity '{id}' declared by '{first_producer}' and '{second_producer}'")]
     DuplicateIdentity {
         kind: &'static str,
         id: String,

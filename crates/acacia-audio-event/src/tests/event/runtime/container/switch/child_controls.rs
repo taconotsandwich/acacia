@@ -14,9 +14,7 @@ fn child_options_reach_each_selected_child() {
         256,
     );
     leaf(&mut h, "stone", 0.25);
-    let mut stone = definition(Instrument::Single {
-        clip: "stone".into(),
-    });
+    let mut stone = definition(Instrument::Single { clip: "stone".into() });
     stone.parameters = vec![
         surface(),
         ParameterDefinition {
@@ -63,8 +61,7 @@ fn a_stable_label_costs_what_a_nested_parent_costs() {
     nested.render(64);
     nested.tick();
     nested.render(64);
-    let idle =
-        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
+    let idle = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
 
     let mut h = harness();
     let (root, child) = playing(&mut h);

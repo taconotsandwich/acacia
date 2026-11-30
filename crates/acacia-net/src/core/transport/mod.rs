@@ -18,10 +18,8 @@ use std::time::Duration;
 fn next_connection_id() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(1);
-    NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
-        value.checked_add(1)
-    })
-    .expect("transport connection identity space exhausted")
+    NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |value| value.checked_add(1))
+        .expect("transport connection identity space exhausted")
 }
 
 use bytes::Bytes;
@@ -105,12 +103,7 @@ pub trait Transport: Send + 'static {
     /// progresses internal I/O.
     fn poll(&mut self, ctx: &mut TransportContext<Self::ConnectionId>);
 
-    fn send(
-        &mut self,
-        conn: Self::ConnectionId,
-        channel: ChannelKind,
-        payload: Bytes,
-    ) -> Result<(), TransportError>;
+    fn send(&mut self, conn: Self::ConnectionId, channel: ChannelKind, payload: Bytes) -> Result<(), TransportError>;
 
     fn disconnect(&mut self, conn: Self::ConnectionId);
 
@@ -155,21 +148,12 @@ impl TransportConfig {
         identity: quic::QuicServerIdentity,
         authenticator: std::sync::Arc<dyn AuthHandler>,
     ) -> Self {
-        Self::Quic(quic::QuicEndpointConfig::server_authenticated(
-            identity,
-            authenticator,
-        ))
+        Self::Quic(quic::QuicEndpointConfig::server_authenticated(identity, authenticator))
     }
 
     /// Verified QUIC client configuration with an explicit ACJT credential.
-    pub fn quic_client_authenticated(
-        trust: quic::QuicClientTrust,
-        credentials: NetworkCredentials,
-    ) -> Self {
-        Self::Quic(quic::QuicEndpointConfig::client_authenticated(
-            trust,
-            credentials,
-        ))
+    pub fn quic_client_authenticated(trust: quic::QuicClientTrust, credentials: NetworkCredentials) -> Self {
+        Self::Quic(quic::QuicEndpointConfig::client_authenticated(trust, credentials))
     }
 }
 
@@ -207,25 +191,11 @@ impl From<TransportConfig> for TransportChoice {
             #[cfg(any(feature = "quic", feature = "websocket"))]
             TransportConfig::Listeners(listeners) => Self::Listeners(listeners),
             #[cfg(feature = "websocket")]
-            TransportConfig::WebSocket {
-                config,
-                authenticator,
-            } => Self::WebSocket {
-                config,
-                authenticator,
-            },
+            TransportConfig::WebSocket { config, authenticator } => Self::WebSocket { config, authenticator },
             #[cfg(feature = "quic")]
             TransportConfig::Quic(config) => Self::Quic(config),
             TransportConfig::Loopback { fabric, local } => Self::Loopback { fabric, local },
-            TransportConfig::FaultyLoopback {
-                fabric,
-                local,
-                faults,
-            } => Self::FaultyLoopback {
-                fabric,
-                local,
-                faults,
-            },
+            TransportConfig::FaultyLoopback { fabric, local, faults } => Self::FaultyLoopback { fabric, local, faults },
         }
     }
 }
@@ -265,12 +235,7 @@ impl ActiveTransport {
         }
     }
 
-    pub(crate) fn send(
-        &mut self,
-        conn: u64,
-        channel: ChannelKind,
-        payload: Bytes,
-    ) -> Result<(), TransportError> {
+    pub(crate) fn send(&mut self, conn: u64, channel: ChannelKind, payload: Bytes) -> Result<(), TransportError> {
         match self {
             #[cfg(any(feature = "quic", feature = "websocket"))]
             Self::Listeners(transport) => transport.send(conn, channel, payload),
@@ -361,44 +326,31 @@ struct QuicEndpointChoice {
 }
 
 impl EndpointFactory {
-    pub(crate) fn new(
-        choice: Option<TransportChoice>,
-        auth: Option<std::sync::Arc<dyn AuthHandler>>,
-    ) -> Self {
+    pub(crate) fn new(choice: Option<TransportChoice>, auth: Option<std::sync::Arc<dyn AuthHandler>>) -> Self {
         let choice = match choice {
             #[cfg(any(feature = "quic", feature = "websocket"))]
             Some(TransportChoice::Listeners(listeners)) => EndpointChoice::Listeners(listeners),
             #[cfg(feature = "websocket")]
-            Some(TransportChoice::WebSocket {
-                config,
-                authenticator,
-            }) => EndpointChoice::WebSocket {
-                config,
-                authenticator,
-            },
+            Some(TransportChoice::WebSocket { config, authenticator }) => {
+                EndpointChoice::WebSocket { config, authenticator }
+            }
             None => EndpointChoice::Unconfigured,
             #[cfg(feature = "quic")]
-            Some(TransportChoice::Quic(config)) => {
-                EndpointChoice::Quic(Box::new(QuicEndpointChoice {
-                    server: None,
-                    server_identity: config.server_identity,
-                    client: None,
-                    client_trust: config.client_trust,
-                    server_authenticator: config.server_authenticator,
-                    client_credentials: config.client_credentials,
-                    insecure_client: false,
-                }))
-            }
+            Some(TransportChoice::Quic(config)) => EndpointChoice::Quic(Box::new(QuicEndpointChoice {
+                server: None,
+                server_identity: config.server_identity,
+                client: None,
+                client_trust: config.client_trust,
+                server_authenticator: config.server_authenticator,
+                client_credentials: config.client_credentials,
+                insecure_client: false,
+            })),
             Some(TransportChoice::Loopback { fabric, local }) => EndpointChoice::Loopback {
                 fabric,
                 local,
                 faults: None,
             },
-            Some(TransportChoice::FaultyLoopback {
-                fabric,
-                local,
-                faults,
-            }) => EndpointChoice::Loopback {
+            Some(TransportChoice::FaultyLoopback { fabric, local, faults }) => EndpointChoice::Loopback {
                 fabric,
                 local,
                 faults: Some(faults),
@@ -428,31 +380,20 @@ impl EndpointFactory {
         }
     }
 
-    pub(crate) fn open(
-        &mut self,
-        mode: EndpointMode,
-        addr: SocketAddr,
-    ) -> Result<ActiveTransport, TransportError> {
+    pub(crate) fn open(&mut self, mode: EndpointMode, addr: SocketAddr) -> Result<ActiveTransport, TransportError> {
         match &mut self.choice {
             #[cfg(any(feature = "quic", feature = "websocket"))]
             EndpointChoice::Listeners(listeners) => match mode {
                 EndpointMode::Server => listeners.open().map(ActiveTransport::Listeners),
-                EndpointMode::Client => Err(TransportError::Other(
-                    "server listeners cannot start a client".into(),
-                )),
+                EndpointMode::Client => Err(TransportError::Other("server listeners cannot start a client".into())),
             },
             #[cfg(feature = "websocket")]
-            EndpointChoice::WebSocket {
-                config,
-                authenticator,
-            } => match mode {
-                EndpointMode::Server => Ok(ActiveTransport::WebSocket(
-                    websocket::WebSocketTransport::listen(
-                        addr,
-                        config.clone(),
-                        authenticator.clone(),
-                    )?,
-                )),
+            EndpointChoice::WebSocket { config, authenticator } => match mode {
+                EndpointMode::Server => Ok(ActiveTransport::WebSocket(websocket::WebSocketTransport::listen(
+                    addr,
+                    config.clone(),
+                    authenticator.clone(),
+                )?)),
                 EndpointMode::Client => Err(TransportError::Other(
                     "WebSocket listeners cannot start as clients".into(),
                 )),
@@ -470,17 +411,11 @@ impl EndpointFactory {
                             )
                         })?;
                     let transport = match config.server.clone() {
-                        Some(config) => quic::QuicTransport::listen_with_config(
-                            addr,
-                            config,
-                            authenticator.clone(),
-                        )?,
+                        Some(config) => quic::QuicTransport::listen_with_config(addr, config, authenticator.clone())?,
                         None => match config.server_identity.as_ref() {
-                            Some(identity) => quic::QuicTransport::listen_with_identity_and_auth(
-                                addr,
-                                identity,
-                                authenticator,
-                            )?,
+                            Some(identity) => {
+                                quic::QuicTransport::listen_with_identity_and_auth(addr, identity, authenticator)?
+                            }
                             None => {
                                 return Err(TransportError::Other(
                                     "QUIC server identity required; configure an authenticated server endpoint".into(),
@@ -493,17 +428,12 @@ impl EndpointFactory {
                 EndpointMode::Client => {
                     let credentials = config.client_credentials.clone().ok_or_else(|| {
                         TransportError::Other(
-                            "QUIC client credentials required; configure an explicit join ticket"
-                                .into(),
+                            "QUIC client credentials required; configure an explicit join ticket".into(),
                         )
                     })?;
                     let transport = match config.client.clone() {
                         Some(client) => {
-                            quic::QuicTransport::client_with_config_and_credentials_for_peer(
-                                client,
-                                addr,
-                                credentials,
-                            )?
+                            quic::QuicTransport::client_with_config_and_credentials_for_peer(client, addr, credentials)?
                         }
                         _ => {
                             if let Some(trust) = config.client_trust.as_ref() {
@@ -516,9 +446,9 @@ impl EndpointFactory {
                                 #[cfg(any(test, feature = "insecure-skip-verify"))]
                                 {
                                     quic::QuicTransport::client_with_insecure_verifier_and_credentials_for_peer(
-                                addr,
-                                credentials,
-                            )?
+                                        addr,
+                                        credentials,
+                                    )?
                                 }
                                 #[cfg(not(any(test, feature = "insecure-skip-verify")))]
                                 {
@@ -527,29 +457,20 @@ impl EndpointFactory {
                                     ));
                                 }
                             } else {
-                                quic::QuicTransport::client_with_credentials_for_peer(
-                                    addr,
-                                    credentials,
-                                )?
+                                quic::QuicTransport::client_with_credentials_for_peer(addr, credentials)?
                             }
                         }
                     };
                     Ok(ActiveTransport::Quic(transport))
                 }
             },
-            EndpointChoice::Loopback {
-                fabric,
-                local,
-                faults,
-            } => {
+            EndpointChoice::Loopback { fabric, local, faults } => {
                 let bind = match mode {
                     EndpointMode::Client => *local,
                     EndpointMode::Server => addr,
                 };
                 match faults {
-                    Some(faults) => Ok(ActiveTransport::FaultyLoopback(
-                        fabric.faulty_endpoint(bind, *faults),
-                    )),
+                    Some(faults) => Ok(ActiveTransport::FaultyLoopback(fabric.faulty_endpoint(bind, *faults))),
                     None => Ok(ActiveTransport::Loopback(fabric.endpoint(bind))),
                 }
             }

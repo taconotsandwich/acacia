@@ -32,15 +32,10 @@ fn doctored_bad_variants_aggregate_with_context() {
         },
     ];
 
-    let err = validate_registries(&[("doctored-crate", DOCTORED)])
-        .expect_err("doctored registry must fail");
+    let err = validate_registries(&[("doctored-crate", DOCTORED)]).expect_err("doctored registry must fail");
 
     assert_eq!(err.failures.len(), 2, "both broken sets must be reported");
-    assert!(
-        err.failures
-            .iter()
-            .all(|f| f.crate_name == "doctored-crate")
-    );
+    assert!(err.failures.iter().all(|f| f.crate_name == "doctored-crate"));
 
     let syntax = &err.failures[0];
     assert_eq!(syntax.error.set_name, "broken_syntax");

@@ -29,10 +29,7 @@ fn repeated_annotations_preserve_descriptor_identity_and_marker_order() {
     assert_eq!(descriptor.id, key.descriptor_id());
     assert_eq!(descriptor.key, key);
     assert_eq!(descriptor.name, "AttributeSyntax");
-    assert_eq!(
-        descriptor.category,
-        ComponentCategory::Custom("terrain".into())
-    );
+    assert_eq!(descriptor.category, ComponentCategory::Custom("terrain".into()));
     assert_eq!(
         descriptor
             .fields

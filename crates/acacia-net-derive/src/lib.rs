@@ -128,10 +128,7 @@ impl WireAttributes {
     fn message_type_id(&self, type_name: &str) -> proc_macro2::TokenStream {
         match &self.namespace {
             Some(namespace) => {
-                let name = syn::LitStr::new(
-                    &format!("{}.{}", namespace.value(), type_name),
-                    namespace.span(),
-                );
+                let name = syn::LitStr::new(&format!("{}.{}", namespace.value(), type_name), namespace.span());
                 quote! { ::acacia_net::core::message::MessageTypeId::from_type_name(#name) }
             }
             None => quote! {
@@ -141,11 +138,7 @@ impl WireAttributes {
     }
 }
 
-fn parse_wire_attrs(
-    input: &DeriveInput,
-    attr_name: &str,
-    allow_compress: bool,
-) -> Result<WireAttributes, syn::Error> {
+fn parse_wire_attrs(input: &DeriveInput, attr_name: &str, allow_compress: bool) -> Result<WireAttributes, syn::Error> {
     let mut compress = false;
     let mut namespace = None;
     let mut error: Option<syn::Error> = None;
@@ -164,9 +157,7 @@ fn parse_wire_attrs(
             }
             if meta.path.is_ident("compress") {
                 if !allow_compress {
-                    return Err(
-                        meta.error(format!("`compress` is not supported on #[{attr_name}]"))
-                    );
+                    return Err(meta.error(format!("`compress` is not supported on #[{attr_name}]")));
                 }
                 compress = true;
                 return Ok(());
@@ -183,10 +174,7 @@ fn parse_wire_attrs(
 
     match error {
         Some(e) => Err(e),
-        None => Ok(WireAttributes {
-            compress,
-            namespace,
-        }),
+        None => Ok(WireAttributes { compress, namespace }),
     }
 }
 
@@ -233,31 +221,22 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
                 .into();
             }
             Fields::Unit => {
-                return syn::Error::new_spanned(
-                    ident,
-                    "Replicated requires at least one field (got unit struct)",
-                )
-                .to_compile_error()
-                .into();
+                return syn::Error::new_spanned(ident, "Replicated requires at least one field (got unit struct)")
+                    .to_compile_error()
+                    .into();
             }
         },
         Data::Enum(_) | Data::Union(_) => {
-            return syn::Error::new_spanned(
-                ident,
-                "Replicated only supports structs with named fields",
-            )
-            .to_compile_error()
-            .into();
+            return syn::Error::new_spanned(ident, "Replicated only supports structs with named fields")
+                .to_compile_error()
+                .into();
         }
     };
 
     if fields.len() > 64 {
-        return syn::Error::new_spanned(
-            ident,
-            "Replicated supports at most 64 fields per type (W4 limit)",
-        )
-        .to_compile_error()
-        .into();
+        return syn::Error::new_spanned(ident, "Replicated supports at most 64 fields per type (W4 limit)")
+            .to_compile_error()
+            .into();
     }
     if fields.is_empty() {
         return syn::Error::new_spanned(ident, "Replicated requires at least one field")

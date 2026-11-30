@@ -43,10 +43,7 @@ fn canonical_transaction_bytes_and_xxh3_digests_are_frozen() {
     let table_owner = ReferenceOwnerId::new(0x0102_0304_0506_0708).unwrap();
     let payload = ReferencePayload::new(
         vec![0xaa, 0xbb, 0xcc],
-        BTreeMap::from([
-            ("alpha".to_owned(), vec![0x01, 0x02]),
-            ("z".to_owned(), vec![0xff]),
-        ]),
+        BTreeMap::from([("alpha".to_owned(), vec![0x01, 0x02]), ("z".to_owned(), vec![0xff])]),
     );
     let adoptions = [
         PreparedAdoption {
@@ -180,9 +177,7 @@ fn full_commit_handle_identity_and_global_aliases_are_rejected() {
 
 #[test]
 fn commit_validation_is_stateful_and_digest_exact() {
-    let table = ScriptReferenceTable::new(
-        acacia_script_fields::field_map::FieldMapResource::new().reference_schema(),
-    );
+    let table = ScriptReferenceTable::new(acacia_script_fields::field_map::FieldMapResource::new().reference_schema());
     let owner = table.owner();
     let retirements = Vec::new();
     let retirement_digest = digest_retirements(PlanDigest::new(1, 2), &retirements).unwrap();
@@ -221,9 +216,7 @@ fn commit_validation_is_stateful_and_digest_exact() {
 
 #[test]
 fn validated_commit_leaves_the_retryable_transaction_fetched() {
-    let table = ScriptReferenceTable::new(
-        acacia_script_fields::field_map::FieldMapResource::new().reference_schema(),
-    );
+    let table = ScriptReferenceTable::new(acacia_script_fields::field_map::FieldMapResource::new().reference_schema());
     let owner = table.owner();
     let retirements = Vec::new();
     let digest = PlanDigest::new(1, 2);
@@ -243,17 +236,11 @@ fn validated_commit_leaves_the_retryable_transaction_fetched() {
     };
     transaction.mark_fetched().unwrap();
 
-    let validated = transaction
-        .validated_commit(digest, retirement_digest, 0, &[])
-        .unwrap();
+    let validated = transaction.validated_commit(digest, retirement_digest, 0, &[]).unwrap();
 
     assert_eq!(transaction.state(), PreparedTransactionState::Fetched);
     assert_eq!(validated.state(), PreparedTransactionState::Ready);
-    assert!(
-        transaction
-            .validated_commit(digest, retirement_digest, 0, &[])
-            .is_ok()
-    );
+    assert!(transaction.validated_commit(digest, retirement_digest, 0, &[]).is_ok());
 }
 
 #[test]

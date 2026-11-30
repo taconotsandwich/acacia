@@ -1,7 +1,5 @@
 use super::*;
-use crate::cloth_data::{
-    CapsuleColliderDef, ClothData, ClothParticle, ClothSkinningCoefficient, SphereColliderDef,
-};
+use crate::cloth_data::{CapsuleColliderDef, ClothData, ClothParticle, ClothSkinningCoefficient, SphereColliderDef};
 use crate::solver::simulate;
 use glam::Vec3;
 

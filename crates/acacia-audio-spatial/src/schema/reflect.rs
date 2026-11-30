@@ -44,8 +44,7 @@ impl AudioReflectSettings {
 
     /// Decode the binary value form and validate it.
     pub fn from_value(value: Value) -> Result<Self, AudioError> {
-        let settings: Self =
-            acacia_binary::from_value(value).map_err(|error| invalid(error.to_string()))?;
+        let settings: Self = acacia_binary::from_value(value).map_err(|error| invalid(error.to_string()))?;
         settings.validate()?;
         Ok(settings)
     }

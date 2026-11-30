@@ -9,8 +9,8 @@ use acacia_shader::{ComposedVariant, ShaderVariantSet, validate_variant_set};
 fn compose_all() -> Vec<ComposedVariant> {
     let mut variants = Vec::new();
     for set in VARIANT_SETS {
-        let composed = validate_variant_set(set)
-            .unwrap_or_else(|e| panic!("registry set '{}' failed validation:\n{e}", set.name));
+        let composed =
+            validate_variant_set(set).unwrap_or_else(|e| panic!("registry set '{}' failed validation:\n{e}", set.name));
         assert_eq!(
             composed.len(),
             set.define_sets.len(),
@@ -58,10 +58,7 @@ fn volumetric_scatter_define_selects_clustered_path() {
     let clustered_defines: BTreeSet<String> = ["CLUSTERED_LIGHTS".to_string()].into();
 
     let plain = composed.iter().find(|v| v.defines.is_empty()).unwrap();
-    let clustered = composed
-        .iter()
-        .find(|v| v.defines == clustered_defines)
-        .unwrap();
+    let clustered = composed.iter().find(|v| v.defines == clustered_defines).unwrap();
 
     assert!(clustered.wgsl.contains("struct ForwardPlusParams"));
     assert!(clustered.wgsl.contains("forward_plus_clusters"));

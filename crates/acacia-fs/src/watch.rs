@@ -50,10 +50,7 @@ impl EventWatcher {
     }
 
     pub fn watch(&mut self, path: &Path, mode: notify::RecursiveMode) -> notify::Result<()> {
-        self.debouncer
-            .as_mut()
-            .expect("live watcher")
-            .watch(path, mode)
+        self.debouncer.as_mut().expect("live watcher").watch(path, mode)
     }
 
     pub fn unwatch(&mut self, path: &Path) -> notify::Result<()> {
@@ -61,10 +58,7 @@ impl EventWatcher {
     }
 
     pub fn drain(&self) -> Vec<WatchBatch> {
-        self.pending
-            .lock()
-            .expect("watch queue poisoned")
-            .drain(Instant::now())
+        self.pending.lock().expect("watch queue poisoned").drain(Instant::now())
     }
 }
 

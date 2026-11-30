@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use super::*;
 use crate::field_map::{
-    DYNAMIC_TAG_I32, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
-    DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata,
-    FieldMapResource, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
-    ReferenceImplementer, ReferenceTypeEntry, seal_field_map_metadata_layout_fingerprints,
+    DYNAMIC_TAG_I32, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole,
+    FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource, ReferenceBinding,
+    ReferenceContract, ReferenceContractId, ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry,
+    seal_field_map_metadata_layout_fingerprints,
 };
 use crate::reference_table::GCHandle;
 
@@ -143,12 +143,8 @@ fn source_cycle() -> (ScriptReferenceTable, ReferenceId, ReferenceId) {
         .replace_fixed(second, first.get().to_le_bytes().to_vec())
         .unwrap();
     transaction.commit().unwrap();
-    table
-        .try_install_gc_handle(first, GCHandle(0x1111))
-        .unwrap();
-    table
-        .try_install_gc_handle(second, GCHandle(0x2222))
-        .unwrap();
+    table.try_install_gc_handle(first, GCHandle(0x1111)).unwrap();
+    table.try_install_gc_handle(second, GCHandle(0x2222)).unwrap();
     (table, first, second)
 }
 
@@ -240,17 +236,11 @@ fn detached_graph_round_trip_preserves_alias_cycle_and_allocates_fresh_ids() {
     let (source, first, second) = source_cycle();
     let roots = [first, second, first, ReferenceId::NULL];
     let raw_graph = source.detach_reference_graph(&roots, limits()).unwrap();
-    let (graph, source_ids) = source
-        .detach_reference_graph_with_sources(&roots, limits())
-        .unwrap();
+    let (graph, source_ids) = source.detach_reference_graph_with_sources(&roots, limits()).unwrap();
     assert_eq!(graph, raw_graph);
     assert_eq!(source_ids, vec![first, second]);
     assert_eq!(
-        graph
-            .roots()
-            .iter()
-            .map(|root| root.get())
-            .collect::<Vec<_>>(),
+        graph.roots().iter().map(|root| root.get()).collect::<Vec<_>>(),
         vec![1, 2, 1, 0]
     );
     assert_eq!(graph.nodes().len(), 2);
@@ -271,19 +261,10 @@ fn detached_graph_round_trip_preserves_alias_cycle_and_allocates_fresh_ids() {
     assert_eq!(prepared.roots()[3], ReferenceId::NULL);
     assert_ne!(prepared.roots()[0], first);
     assert_ne!(prepared.roots()[1], second);
-    assert_eq!(
-        read_fixed_rid(&transaction, prepared.roots()[0]),
-        prepared.roots()[1]
-    );
-    assert_eq!(
-        read_fixed_rid(&transaction, prepared.roots()[1]),
-        prepared.roots()[0]
-    );
+    assert_eq!(read_fixed_rid(&transaction, prepared.roots()[0]), prepared.roots()[1]);
+    assert_eq!(read_fixed_rid(&transaction, prepared.roots()[1]), prepared.roots()[0]);
     for adopted in prepared.adopted() {
-        assert_eq!(
-            transaction.get(adopted.id()).unwrap().gc_handle(),
-            GCHandle(0)
-        );
+        assert_eq!(transaction.get(adopted.id()).unwrap().gc_handle(), GCHandle(0));
     }
     transaction.commit().unwrap();
     assert_eq!(destination.len(), 7);
@@ -385,9 +366,7 @@ fn graph_limits_are_enforced_before_export_or_decode_allocation() {
 #[test]
 fn null_only_graph_round_trips_without_allocating_references() {
     let source = ScriptReferenceTable::new(schema());
-    let graph = source
-        .detach_reference_graph(&[ReferenceId::NULL], limits())
-        .unwrap();
+    let graph = source.detach_reference_graph(&[ReferenceId::NULL], limits()).unwrap();
     assert!(graph.nodes().is_empty());
     let encoded = graph.encode(source.schema(), limits()).unwrap();
     let decoded = DetachedReferenceGraph::decode(&encoded, source.schema(), limits()).unwrap();

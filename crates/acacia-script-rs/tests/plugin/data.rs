@@ -9,9 +9,7 @@ use acacia_binary::{Table, Value};
 use acacia_core::{Asset, AssetRef};
 use acacia_script_rs::__private::{AuthoredScriptFields, DATA_RECORD_BUILDERS, DeserializeFields};
 use acacia_script_rs::tree::{self, TreeObject};
-use acacia_script_rs::{
-    DataRecord, FieldContainer, FieldKind, NativeDataRegistry, ScriptTypeId, data,
-};
+use acacia_script_rs::{DataRecord, FieldContainer, FieldKind, NativeDataRegistry, ScriptTypeId, data};
 
 use super::derived;
 
@@ -81,18 +79,13 @@ struct ShadowedData {
 /// the process so the borrowed slice matches what the registry sees.
 fn data_records() -> &'static [DataRecord] {
     static RECORDS: OnceLock<Vec<DataRecord>> = OnceLock::new();
-    let records =
-        RECORDS.get_or_init(|| DATA_RECORD_BUILDERS.iter().map(|build| build()).collect());
+    let records = RECORDS.get_or_init(|| DATA_RECORD_BUILDERS.iter().map(|build| build()).collect());
     assert_eq!(records.len(), 5);
     records
 }
 
 fn data_record(ty: &str) -> &'static DataRecord {
-    let expected = if ty.contains('.') {
-        ty.to_owned()
-    } else {
-        derived(ty)
-    };
+    let expected = if ty.contains('.') { ty.to_owned() } else { derived(ty) };
     data_records()
         .iter()
         .find(|record| record.name == expected)
@@ -117,13 +110,7 @@ fn a_data_record_carries_derived_name_layout_and_fields() {
     let fields: Vec<(&str, FieldKind, bool)> = record
         .fields
         .iter()
-        .map(|field| {
-            (
-                field.name,
-                field.kind,
-                field.container == FieldContainer::List,
-            )
-        })
+        .map(|field| (field.name, field.kind, field.container == FieldContainer::List))
         .collect();
     assert_eq!(
         fields,
@@ -169,12 +156,7 @@ fn the_data_macro_records_round_trip_through_the_native_registry() {
                 false,
                 Some(&Value::String("starter".to_owned()))
             ),
-            (
-                "critical",
-                FieldKind::Bool,
-                false,
-                Some(&Value::Boolean(true))
-            ),
+            ("critical", FieldKind::Bool, false, Some(&Value::Boolean(true))),
             (
                 "levels",
                 FieldKind::U32,
@@ -233,9 +215,7 @@ fn a_named_data_type_reads_its_payload_with_the_managed_rules() {
     let kept: Sword = tree::read_data_asset(&Table::new()).unwrap();
     assert_eq!(kept, Sword::default());
 
-    let error =
-        tree::read_data_asset::<Sword>(&Table::from([("bogus".to_owned(), Value::Integer(1))]))
-            .unwrap_err();
+    let error = tree::read_data_asset::<Sword>(&Table::from([("bogus".to_owned(), Value::Integer(1))])).unwrap_err();
     assert!(error.to_string().contains("bogus"), "{error}");
 }
 
@@ -255,18 +235,14 @@ fn data_asset_ref_field_carries_target_type_through_record_and_registry() {
     let entry = registry
         .get(ScriptTypeId::from_name(&derived("WeaponLoadout")))
         .expect("WeaponLoadout must be registered");
-    assert_eq!(
-        entry.fields()[0].asset_type.as_deref(),
-        Some(WeaponStats::TYPE_NAME)
-    );
+    assert_eq!(entry.fields()[0].asset_type.as_deref(), Some(WeaponStats::TYPE_NAME));
 
     let payload = encode_table(&Table::from([(
         "stats".to_owned(),
         Value::String(AUTHORED_UUID.to_owned()),
     )]))
     .unwrap();
-    let authored =
-        AuthoredScriptFields::parse(&payload).expect("authored asset reference must parse");
+    let authored = AuthoredScriptFields::parse(&payload).expect("authored asset reference must parse");
     let mut value = WeaponLoadout::default();
     value
         .acacia_deserialize_fields(&authored)
@@ -279,8 +255,7 @@ fn data_asset_ref_field_carries_target_type_through_record_and_registry() {
 fn data_defaults_blob_matches_default_values() {
     let record = data_record("WeaponStats");
     assert!(!record.field_defaults.is_empty());
-    let defaults =
-        decode_table(record.field_defaults).expect("macro defaults must be a valid AVAL table");
+    let defaults = decode_table(record.field_defaults).expect("macro defaults must be a valid AVAL table");
     let value = WeaponStats::default();
     assert_eq!(
         defaults,
@@ -324,10 +299,7 @@ fn data_construct_and_deserialize_thunks_round_trip() {
     .unwrap();
 
     let mut instance = (record.construct)();
-    assert_eq!(
-        instance.downcast_ref::<WeaponStats>().unwrap(),
-        &WeaponStats::default()
-    );
+    assert_eq!(instance.downcast_ref::<WeaponStats>().unwrap(), &WeaponStats::default());
     let status = (record.deserialize)(instance.as_mut(), &payload);
     assert!(status.is_ok());
     let value = instance.downcast_ref::<WeaponStats>().unwrap();

@@ -14,10 +14,7 @@ pub(crate) fn decode(source: &str) -> (Vec<(String, String)>, Vec<InputOverrideI
         Err(error) => return (Vec::new(), vec![issue("", error.to_string())]),
     };
     let toml::Value::Table(mut root) = parsed else {
-        return (
-            Vec::new(),
-            vec![issue("", "override document must be a table")],
-        );
+        return (Vec::new(), vec![issue("", "override document must be a table")]);
     };
 
     let overrides = root.remove("overrides");
@@ -48,20 +45,13 @@ pub(crate) fn decode(source: &str) -> (Vec<(String, String)>, Vec<InputOverrideI
             continue;
         };
         if !valid_path(&path) {
-            issues.push(issue(
-                &key,
-                "override path must contain nonempty layout/control parts",
-            ));
+            issues.push(issue(&key, "override path must contain nonempty layout/control parts"));
             continue;
         }
         entries.push((key, path));
     }
     entries.sort();
-    issues.sort_by(|left, right| {
-        left.key
-            .cmp(&right.key)
-            .then(left.reason.cmp(&right.reason))
-    });
+    issues.sort_by(|left, right| left.key.cmp(&right.key).then(left.reason.cmp(&right.reason)));
     (entries, issues)
 }
 
@@ -103,8 +93,7 @@ fn validate_key(key: &str) -> Result<(), &'static str> {
         }
         None => binding,
     };
-    let named = binding.chars().next().is_some_and(char::is_alphabetic)
-        && !binding.contains(['@', '#', '.']);
+    let named = binding.chars().next().is_some_and(char::is_alphabetic) && !binding.contains(['@', '#', '.']);
     let indexed = !binding.is_empty()
         && binding.bytes().all(|character| character.is_ascii_digit())
         && binding.parse::<u32>().is_ok();

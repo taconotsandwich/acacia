@@ -2,8 +2,7 @@ use super::*;
 
 #[test]
 fn workload_cases_accept_arbitrary_ids_and_reject_unknown_or_empty_fields() {
-    let cases =
-        parse_cases(r#"{"arbitrarily-renamed":{"backend":"container","warmup":true}}"#).unwrap();
+    let cases = parse_cases(r#"{"arbitrarily-renamed":{"backend":"container","warmup":true}}"#).unwrap();
     assert!(cases["arbitrarily-renamed"].warmup);
     for text in [
         r#"{}"#,
@@ -38,12 +37,7 @@ fn generic_protocol_preserves_unavailable_measurements_noise_and_context() {
     assert_eq!(rows.len(), 3);
     assert_eq!(rows[0]["case"], "unavailable.case");
     assert!(rows[0]["value"].is_null());
-    assert!(
-        rows[0]["inconclusive"]
-            .as_str()
-            .unwrap()
-            .contains("reservation")
-    );
+    assert!(rows[0]["inconclusive"].as_str().unwrap().contains("reservation"));
     assert_eq!(rows[1]["metric"], "nanoseconds");
     assert_eq!(rows[1]["value"], 1234.0);
     assert_eq!(rows[1]["inconclusive"], "external activity");
@@ -89,13 +83,7 @@ fn unavailable_worker_evidence_has_no_passing_measurement() {
     assert_eq!(batch.samples.len(), 1);
     let sample = &batch.samples[0];
     assert!(sample.values.is_empty());
-    assert!(
-        sample
-            .inconclusive
-            .as_ref()
-            .unwrap()
-            .contains("no reservation")
-    );
+    assert!(sample.inconclusive.as_ref().unwrap().contains("no reservation"));
     assert_eq!(sample.metric, "nanoseconds");
 }
 
@@ -106,8 +94,7 @@ fn dropping_a_reservation_releases_its_lock_and_only_its_own_marker() {
         let path = directory.path().join("benchmark-reservation.json");
         fs::write(
             &path,
-            serde_json::to_vec(&serde_json::json!({"token":if matches {"mine"} else {"other"}}))
-                .unwrap(),
+            serde_json::to_vec(&serde_json::json!({"token":if matches {"mine"} else {"other"}})).unwrap(),
         )
         .unwrap();
         let file = OpenOptions::new()
@@ -145,10 +132,7 @@ fn reserved_ci_workloads_execute_even_with_invalid_or_missing_telemetry() {
                     "tests::reserved_ci_workloads_execute_even_with_invalid_or_missing_telemetry",
                 ])
                 .env("ACACIA_CI_TELEMETRY_TEST", mode)
-                .env(
-                    "ACACIA_BENCH_CI_RESERVATION",
-                    "Exercise reserved local fixture workers",
-                )
+                .env("ACACIA_BENCH_CI_RESERVATION", "Exercise reserved local fixture workers")
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
@@ -191,8 +175,7 @@ _benchmark-verify-reservation directory token:
     let prepared = root.join("ci.json");
     std::fs::write(
         &prepared,
-        serde_json::to_vec(&serde_json::json!({"schema":1,"ci_state":root,"spec":{"cpus":1}}))
-            .unwrap(),
+        serde_json::to_vec(&serde_json::json!({"schema":1,"ci_state":root,"spec":{"cpus":1}})).unwrap(),
     )
     .unwrap();
     let cases = std::collections::BTreeMap::from([(
@@ -255,8 +238,7 @@ _benchmark-verify-reservation directory token:
     let prepared = root.join("ci.json");
     fs::write(
         &prepared,
-        serde_json::to_vec(&serde_json::json!({"schema":1,"ci_state":root,"spec":{"cpus":1}}))
-            .unwrap(),
+        serde_json::to_vec(&serde_json::json!({"schema":1,"ci_state":root,"spec":{"cpus":1}})).unwrap(),
     )
     .unwrap();
     let cases = parse_cases(r#"{"a.success":{"backend":"container","warmup":false},"b.failure":{"backend":"container","warmup":false},"c.success":{"backend":"container","warmup":false}}"#).unwrap();
@@ -272,13 +254,7 @@ _benchmark-verify-reservation directory token:
     for sample in &batch.samples {
         if sample.id == "b.failure" {
             assert!(sample.values.is_empty());
-            assert!(
-                sample
-                    .failed
-                    .as_ref()
-                    .unwrap()
-                    .contains("deliberate case failure")
-            );
+            assert!(sample.failed.as_ref().unwrap().contains("deliberate case failure"));
             assert!(sample.inconclusive.is_none());
         } else {
             assert_eq!(sample.values, [1234.0]);
@@ -296,11 +272,6 @@ _benchmark-verify-reservation directory token:
     assert_eq!(rows.len(), cases.len());
     assert_eq!(rows[0]["value"], 1234.0);
     assert!(rows[1]["value"].is_null());
-    assert!(
-        rows[1]["failed"]
-            .as_str()
-            .unwrap()
-            .contains("deliberate case failure")
-    );
+    assert!(rows[1]["failed"].as_str().unwrap().contains("deliberate case failure"));
     assert_eq!(rows[2]["value"], 1234.0);
 }

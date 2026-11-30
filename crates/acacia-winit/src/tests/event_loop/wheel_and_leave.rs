@@ -1,6 +1,6 @@
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowMouseButton,
-    WindowPointerId, WindowPointerKind, WindowWheelPhase, WindowWheelUnit,
+    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowMouseButton, WindowPointerId,
+    WindowPointerKind, WindowWheelPhase, WindowWheelUnit,
 };
 use winit::dpi::PhysicalPosition;
 use winit::event::{MouseScrollDelta, TouchPhase};
@@ -86,21 +86,12 @@ fn a_wheel_report_keeps_the_gesture_phase_winit_gave_it() {
 fn a_wheel_notch_and_a_trackpad_swipe_each_travel_slints_distance() {
     // X11 reports one notch of button 4 as a line up: winit's positive y, which
     // moves the content down by Slint's 60 logical pixels at any scale.
-    assert_eq!(
-        travel(MouseScrollDelta::LineDelta(0.0, 1.0), 1.0),
-        [0.0, 60.0]
-    );
-    assert_eq!(
-        travel(MouseScrollDelta::LineDelta(0.0, -1.0), 2.0),
-        [0.0, -60.0]
-    );
+    assert_eq!(travel(MouseScrollDelta::LineDelta(0.0, 1.0), 1.0), [0.0, 60.0]);
+    assert_eq!(travel(MouseScrollDelta::LineDelta(0.0, -1.0), 2.0), [0.0, -60.0]);
     // A pixel delta is physical, so it covers half as many logical pixels on a
     // window drawn at twice the scale.
     assert_eq!(
-        travel(
-            MouseScrollDelta::PixelDelta(PhysicalPosition::new(-30.0, 240.0)),
-            2.0
-        ),
+        travel(MouseScrollDelta::PixelDelta(PhysicalPosition::new(-30.0, 240.0)), 2.0),
         [-15.0, 120.0]
     );
 }

@@ -1,11 +1,10 @@
 use acacia_ui_paint::{
     UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize,
-    UiBackgroundSizeValue, UiImageLength, UiImageSampler, UiObjectFit, UiObjectImageLayout,
-    UiTextInstance,
+    UiBackgroundSizeValue, UiImageLength, UiImageSampler, UiObjectFit, UiObjectImageLayout, UiTextInstance,
 };
 use acacia_ui_style::{
-    BackgroundImage, BackgroundPositionAxis, BackgroundRepeatStyle, BackgroundSize,
-    BackgroundSizeValue, ComputedStyle, ImageRendering, LengthPercentage, ObjectFit,
+    BackgroundImage, BackgroundPositionAxis, BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, ComputedStyle,
+    ImageRendering, LengthPercentage, ObjectFit,
 };
 
 use super::boxes::background_paint_box;
@@ -26,12 +25,8 @@ fn ui_background_size_value(value: BackgroundSizeValue) -> UiBackgroundSizeValue
 
 fn ui_background_position_axis(value: BackgroundPositionAxis) -> UiBackgroundPositionAxis {
     match value {
-        BackgroundPositionAxis::Offset(value) => {
-            UiBackgroundPositionAxis::Offset(ui_image_length(value))
-        }
-        BackgroundPositionAxis::Start(value) => {
-            UiBackgroundPositionAxis::Start(ui_image_length(value))
-        }
+        BackgroundPositionAxis::Offset(value) => UiBackgroundPositionAxis::Offset(ui_image_length(value)),
+        BackgroundPositionAxis::Start(value) => UiBackgroundPositionAxis::Start(ui_image_length(value)),
         BackgroundPositionAxis::End(value) => UiBackgroundPositionAxis::End(ui_image_length(value)),
     }
 }
@@ -137,8 +132,7 @@ impl crate::MountedUiInstance {
                 height,
             };
             let area = background_paint_box(style, &bounds, [0.; 4]).rect;
-            Ok(ui_background_image_layout(style)
-                .position_offset(natural, [area.width, area.height]))
+            Ok(ui_background_image_layout(style).position_offset(natural, [area.width, area.height]))
         } else {
             let natural = if let Some(source) = view.image_source(index) {
                 metrics.and_then(|m| m.source_size(source))

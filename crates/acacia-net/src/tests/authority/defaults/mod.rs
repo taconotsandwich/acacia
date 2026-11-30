@@ -122,10 +122,7 @@ fn health_validator_clamps_above_max() {
     let world = World::new();
     let prev = Health::full(100.0);
     let curr = Health::new(250.0, 100.0);
-    assert_eq!(
-        curr.validate(&prev, 1.0, &ctx(&world)),
-        Err(ViolationKind::HealthRange)
-    );
+    assert_eq!(curr.validate(&prev, 1.0, &ctx(&world)), Err(ViolationKind::HealthRange));
     let clamped = curr.clamp(&prev, &ctx(&world));
     assert_eq!(clamped.current, 100.0);
 }

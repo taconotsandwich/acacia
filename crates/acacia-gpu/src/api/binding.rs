@@ -2,8 +2,8 @@ use std::num::{NonZeroU32, NonZeroU64};
 
 use super::object::BindGroupResource;
 use super::{
-    BindGroupLayout, Buffer, Sampler, ShaderStages, StorageTextureAccess, TextureFormat,
-    TextureSampleType, TextureView, TextureViewDimension,
+    BindGroupLayout, Buffer, Sampler, ShaderStages, StorageTextureAccess, TextureFormat, TextureSampleType,
+    TextureView, TextureViewDimension,
 };
 
 pub use acacia_rhi::{BufferBindingType, SamplerBindingType};
@@ -111,12 +111,7 @@ impl BindGroupLayoutDescriptor<'_> {
     pub(crate) fn to_rhi(self) -> acacia_rhi::BindGroupLayoutDescriptor {
         acacia_rhi::BindGroupLayoutDescriptor {
             label: self.label.map(str::to_string),
-            entries: self
-                .entries
-                .iter()
-                .copied()
-                .map(BindGroupLayoutEntry::to_rhi)
-                .collect(),
+            entries: self.entries.iter().copied().map(BindGroupLayoutEntry::to_rhi).collect(),
         }
     }
 }
@@ -152,17 +147,17 @@ impl BindingResource<'_> {
     fn to_rhi(&self) -> acacia_rhi::BindingResource {
         match self {
             Self::Buffer(value) => acacia_rhi::BindingResource::Buffer(value.to_rhi()),
-            Self::BufferArray(values) => acacia_rhi::BindingResource::BufferArray(
-                values.iter().copied().map(BufferBinding::to_rhi).collect(),
-            ),
+            Self::BufferArray(values) => {
+                acacia_rhi::BindingResource::BufferArray(values.iter().copied().map(BufferBinding::to_rhi).collect())
+            }
             Self::Sampler(value) => acacia_rhi::BindingResource::Sampler(value.raw()),
-            Self::SamplerArray(values) => acacia_rhi::BindingResource::SamplerArray(
-                values.iter().map(|value| value.raw()).collect(),
-            ),
+            Self::SamplerArray(values) => {
+                acacia_rhi::BindingResource::SamplerArray(values.iter().map(|value| value.raw()).collect())
+            }
             Self::TextureView(value) => acacia_rhi::BindingResource::TextureView(value.raw()),
-            Self::TextureViewArray(values) => acacia_rhi::BindingResource::TextureViewArray(
-                values.iter().map(|value| value.raw()).collect(),
-            ),
+            Self::TextureViewArray(values) => {
+                acacia_rhi::BindingResource::TextureViewArray(values.iter().map(|value| value.raw()).collect())
+            }
         }
     }
 
@@ -171,19 +166,15 @@ impl BindingResource<'_> {
             Self::Buffer(value) => retained.push(BindGroupResource::Buffer {
                 _buffer: value.buffer.clone(),
             }),
-            Self::BufferArray(values) => {
-                retained.extend(values.iter().map(|value| BindGroupResource::Buffer {
-                    _buffer: value.buffer.clone(),
-                }))
-            }
+            Self::BufferArray(values) => retained.extend(values.iter().map(|value| BindGroupResource::Buffer {
+                _buffer: value.buffer.clone(),
+            })),
             Self::Sampler(value) => retained.push(BindGroupResource::Sampler {
                 _sampler: (*value).clone(),
             }),
-            Self::SamplerArray(values) => {
-                retained.extend(values.iter().map(|value| BindGroupResource::Sampler {
-                    _sampler: (**value).clone(),
-                }))
-            }
+            Self::SamplerArray(values) => retained.extend(values.iter().map(|value| BindGroupResource::Sampler {
+                _sampler: (**value).clone(),
+            })),
             Self::TextureView(value) => {
                 retained.push(BindGroupResource::TextureView {
                     _view: (*value).clone(),

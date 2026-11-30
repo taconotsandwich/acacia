@@ -53,9 +53,7 @@ use crate::data::TerrainData;
 use crate::debug::{TerrainDebugSettings, TerrainRenderSettings};
 use crate::gpu_storage::TerrainGpuStorage;
 use crate::grid_mesh::rendered_base_resolution;
-use crate::pipeline::{
-    GBufferTargets, LayerParams, LayerParamsUniform, RingUniform, TerrainFrameUniform,
-};
+use crate::pipeline::{GBufferTargets, LayerParams, LayerParamsUniform, RingUniform, TerrainFrameUniform};
 use crate::render_resources::{TerrainRenderResources, TerrainUniformStreams};
 use crate::view_buffer::{active_camera_frustum, active_camera_world_position};
 
@@ -129,10 +127,7 @@ impl RenderFeature for TerrainGBufferFeature {
         graph.add_pass(TERRAIN_GBUFFER_PASS, |b| {
             b.write_color(resources::ALBEDO, targets.albedo_format);
             b.write_color(resources::NORMAL, targets.normal_format);
-            b.write_color(
-                resources::METALLIC_ROUGHNESS,
-                targets.metallic_roughness_format,
-            );
+            b.write_color(resources::METALLIC_ROUGHNESS, targets.metallic_roughness_format);
             b.write_color(resources::EMISSIVE, targets.emissive_format);
             b.write_color(resources::MODEL, targets.model_format);
             // Over what `acacia-material::GBufferFeature` drew when it ran
@@ -158,15 +153,7 @@ impl RenderFeature for TerrainGBufferFeature {
                 let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
                     return;
                 };
-                draw_terrain_passes(
-                    ctx,
-                    world,
-                    &resources,
-                    res.gpu,
-                    TerrainPassKind::GBuffer,
-                    None,
-                    None,
-                );
+                draw_terrain_passes(ctx, world, &resources, res.gpu, TerrainPassKind::GBuffer, None, None);
             });
         });
     }
@@ -223,11 +210,7 @@ pub(crate) enum TerrainPassKind<'a> {
     Debug(TextureFormat),
 }
 
-fn frustum_for_pass(
-    world: &World,
-    kind: TerrainPassKind<'_>,
-    shadow_view_proj: Option<Mat4>,
-) -> Option<Frustum> {
+fn frustum_for_pass(world: &World, kind: TerrainPassKind<'_>, shadow_view_proj: Option<Mat4>) -> Option<Frustum> {
     match kind {
         TerrainPassKind::Shadow { .. } => shadow_view_proj.map(Frustum::from_view_proj),
         TerrainPassKind::Forward(_) | TerrainPassKind::GBuffer | TerrainPassKind::Debug(_) => {

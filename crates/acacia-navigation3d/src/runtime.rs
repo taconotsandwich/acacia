@@ -4,15 +4,14 @@
 use acacia_app::App;
 use acacia_ecs::Phase;
 use acacia_navigation::runtime::{
-    NAV_AGENT_UPDATE_SET, NAV_CONFIG_INIT_SET, NAV_DEBUG_DRAW_SET, NAV_OBSTACLE_CARVE_SET,
-    NAV_RVO_STEP_SET, install_navigation_runtime,
+    NAV_AGENT_UPDATE_SET, NAV_CONFIG_INIT_SET, NAV_DEBUG_DRAW_SET, NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET,
+    install_navigation_runtime,
 };
 
 use crate::config::NavigationConfig3D;
 use crate::events::OffMeshLinkTraversal;
 use crate::obstacle::{
-    NavigationObstacleObservations, apply_navigation_obstacles_system,
-    reset_navigation_obstacles_system,
+    NavigationObstacleObservations, apply_navigation_obstacles_system, reset_navigation_obstacles_system,
 };
 use crate::resources::{Avoidance3D, NavigationWorld3D};
 use crate::systems::{nav_debug_draw_navmesh_3d, rvo_step_system_3d, sync_area_costs_system_3d};
@@ -38,11 +37,8 @@ pub(crate) fn install_navigation_world(app: &mut App) {
 
     // Added after the shared config system, so the world copies the costs
     // the settings wrote in the same tick.
-    app.schedule.add_system_to_set(
-        Phase::EarlyUpdate,
-        NAV_CONFIG_INIT_SET,
-        sync_area_costs_system_3d,
-    );
+    app.schedule
+        .add_system_to_set(Phase::EarlyUpdate, NAV_CONFIG_INIT_SET, sync_area_costs_system_3d);
     app.schedule.add_system_to_set(
         Phase::FixedUpdate,
         NAV_OBSTACLE_RESET_SET,
@@ -55,25 +51,13 @@ pub(crate) fn install_navigation_world(app: &mut App) {
     );
     app.schedule
         .add_system_to_set(Phase::FixedUpdate, NAV_RVO_STEP_SET, rvo_step_system_3d);
-    app.schedule.configure_set_order(
-        Phase::FixedUpdate,
-        NAV_OBSTACLE_RESET_SET,
-        NAV_OBSTACLE_CARVE_SET,
-    );
-    app.schedule.configure_set_order(
-        Phase::FixedUpdate,
-        NAV_OBSTACLE_CARVE_SET,
-        NAV_OBSTACLE_APPLY_SET,
-    );
-    app.schedule.configure_set_order(
-        Phase::FixedUpdate,
-        NAV_OBSTACLE_APPLY_SET,
-        NAV_AGENT_UPDATE_SET,
-    );
+    app.schedule
+        .configure_set_order(Phase::FixedUpdate, NAV_OBSTACLE_RESET_SET, NAV_OBSTACLE_CARVE_SET);
+    app.schedule
+        .configure_set_order(Phase::FixedUpdate, NAV_OBSTACLE_CARVE_SET, NAV_OBSTACLE_APPLY_SET);
+    app.schedule
+        .configure_set_order(Phase::FixedUpdate, NAV_OBSTACLE_APPLY_SET, NAV_AGENT_UPDATE_SET);
     // The shared installer put the clear system first in this set.
-    app.schedule.add_system_to_set(
-        Phase::PreRender,
-        NAV_DEBUG_DRAW_SET,
-        nav_debug_draw_navmesh_3d,
-    );
+    app.schedule
+        .add_system_to_set(Phase::PreRender, NAV_DEBUG_DRAW_SET, nav_debug_draw_navmesh_3d);
 }

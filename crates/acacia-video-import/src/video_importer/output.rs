@@ -8,10 +8,7 @@ pub(super) struct PendingVideoOutput {
 }
 
 impl PendingVideoOutput {
-    pub(super) fn new(
-        output_path: PathBuf,
-        asset_id: acacia_core::AssetId,
-    ) -> std::io::Result<Self> {
+    pub(super) fn new(output_path: PathBuf, asset_id: acacia_core::AssetId) -> std::io::Result<Self> {
         let temporary_path = temporary_output_path(&output_path, asset_id);
         let transcoded_media_path = temporary_transcoded_media_path(&output_path, asset_id);
         remove_stale_file(&temporary_path)?;

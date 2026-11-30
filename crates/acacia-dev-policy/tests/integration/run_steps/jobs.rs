@@ -40,11 +40,7 @@ recipe:
 
 fn assert_jobs_exported(catalog: &Catalog, expected: &str) {
     for state in ["generator-jobs", "recipe-jobs", "row-jobs"] {
-        assert_eq!(
-            catalog.state(state).unwrap(),
-            format!("{expected}\n"),
-            "{state}"
-        );
+        assert_eq!(catalog.state(state).unwrap(), format!("{expected}\n"), "{state}");
     }
 }
 
@@ -155,10 +151,7 @@ fn assert_lane_taken_in_turn(output: &Output) {
             .position(|step| step == id)
             .unwrap_or_else(|| panic!("{id} did not finish: {ran:?}"))
     };
-    assert!(
-        position("jobs.lane-first") < position("jobs.lane-second"),
-        "{ran:?}"
-    );
+    assert!(position("jobs.lane-first") < position("jobs.lane-second"), "{ran:?}");
 }
 
 #[test]
@@ -170,12 +163,7 @@ fn jobs_starts_a_consumer_only_once_its_producer_is_done() {
     finished.sort();
     assert_eq!(
         finished,
-        [
-            "deps.consumer",
-            "deps.other",
-            "deps.producer",
-            "deps.second"
-        ]
+        ["deps.consumer", "deps.other", "deps.producer", "deps.second"]
     );
     let runs = catalog.state("runs").unwrap();
     let lines = runs.lines().collect::<Vec<_>>();
@@ -231,23 +219,16 @@ fn jobs_takes_a_positive_whole_number() {
 #[test]
 fn a_signal_stops_every_running_step_and_then_the_runner() {
     let catalog = Catalog::new();
-    let child = catalog
-        .command(&["check", "signal", "--jobs", "2"])
-        .spawn()
-        .unwrap();
+    let child = catalog.command(&["check", "signal", "--jobs", "2"]).spawn().unwrap();
     let deadline = Instant::now() + Duration::from_secs(30);
-    while (catalog.state("signal.pid").is_none() || catalog.state("beside.pid").is_none())
-        && Instant::now() < deadline
+    while (catalog.state("signal.pid").is_none() || catalog.state("beside.pid").is_none()) && Instant::now() < deadline
     {
         thread::sleep(Duration::from_millis(50));
     }
     terminate(child.id());
     let output = child.wait_with_output().unwrap();
     assert_exit(&output, 143);
-    for (id, state) in [
-        ("signal.wait", "signal.pid"),
-        ("signal.beside", "beside.pid"),
-    ] {
+    for (id, state) in [("signal.wait", "signal.pid"), ("signal.beside", "beside.pid")] {
         let pid = catalog
             .state(state)
             .unwrap_or_else(|| panic!("{id} never started:\n{}", stderr(&output)));

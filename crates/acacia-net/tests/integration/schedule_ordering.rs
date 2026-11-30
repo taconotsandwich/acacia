@@ -145,21 +145,15 @@ fn all_plugins_late_update_marker_order_is_canonical() {
     let net_validate_idx = observed
         .iter()
         .position(|s| *s == "net_validate")
-        .unwrap_or_else(|| {
-            panic!("expected net_validate marker to fire; observed sequence: {observed:?}")
-        });
+        .unwrap_or_else(|| panic!("expected net_validate marker to fire; observed sequence: {observed:?}"));
     let net_interest_idx = observed
         .iter()
         .position(|s| *s == "net_interest")
-        .unwrap_or_else(|| {
-            panic!("expected net_interest marker to fire; observed sequence: {observed:?}")
-        });
+        .unwrap_or_else(|| panic!("expected net_interest marker to fire; observed sequence: {observed:?}"));
     let net_sync_idx = observed
         .iter()
         .position(|s| *s == "net_sync")
-        .unwrap_or_else(|| {
-            panic!("expected net_sync marker to fire; observed sequence: {observed:?}")
-        });
+        .unwrap_or_else(|| panic!("expected net_sync marker to fire; observed sequence: {observed:?}"));
     // net_flush is registered by NetPlugin; just assert presence.
     assert!(
         observed.contains(&"net_flush"),
@@ -169,9 +163,7 @@ fn all_plugins_late_update_marker_order_is_canonical() {
     let net_flush_idx = observed
         .iter()
         .position(|s| *s == "net_flush")
-        .unwrap_or_else(|| {
-            panic!("expected net_flush marker to fire; observed sequence: {observed:?}")
-        });
+        .unwrap_or_else(|| panic!("expected net_flush marker to fire; observed sequence: {observed:?}"));
 
     // The set-ordering edges installed by Authority, Interest, and
     // Replication demand that validate and interest both run before sync, and
@@ -237,8 +229,7 @@ fn all_plugins_update_marker_order_runs_replication_before_interpolation() {
     fn peer_net_interp(log: ResMut<OrderingLog>) {
         log.0.lock().unwrap().push("net_interp");
     }
-    app.schedule
-        .add_system_to_set(Phase::Update, "net_sync", peer_net_sync);
+    app.schedule.add_system_to_set(Phase::Update, "net_sync", peer_net_sync);
     app.schedule
         .add_system_to_set(Phase::Update, "net_interp", peer_net_interp);
 
@@ -249,15 +240,11 @@ fn all_plugins_update_marker_order_runs_replication_before_interpolation() {
     let net_sync_idx = observed
         .iter()
         .position(|s| *s == "net_sync")
-        .unwrap_or_else(|| {
-            panic!("expected net_sync marker to fire; observed sequence: {observed:?}")
-        });
+        .unwrap_or_else(|| panic!("expected net_sync marker to fire; observed sequence: {observed:?}"));
     let net_interp_idx = observed
         .iter()
         .position(|s| *s == "net_interp")
-        .unwrap_or_else(|| {
-            panic!("expected net_interp marker to fire; observed sequence: {observed:?}")
-        });
+        .unwrap_or_else(|| panic!("expected net_interp marker to fire; observed sequence: {observed:?}"));
 
     assert!(
         net_sync_idx < net_interp_idx,

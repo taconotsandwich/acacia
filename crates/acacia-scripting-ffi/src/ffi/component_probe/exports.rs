@@ -4,8 +4,8 @@ use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::{
-    managed_component_at, managed_component_category_exists, managed_component_count,
-    managed_component_exists, managed_component_first,
+    managed_component_at, managed_component_category_exists, managed_component_count, managed_component_exists,
+    managed_component_first,
 };
 
 /// Return `Ok` when the entity has the requested managed component wrapper.
@@ -52,11 +52,7 @@ pub extern "C" fn acacia_component_exists(entity: FfiEntity, kind: u32) -> Statu
 /// 0 = Component, followed by generated base categories such as Renderer, Collider, and Joint.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_component_first(
-    entity: FfiEntity,
-    category: u32,
-    out_kind: Out<'_, u32>,
-) -> StatusCode {
+pub extern "C" fn acacia_component_first(entity: FfiEntity, category: u32, out_kind: Out<'_, u32>) -> StatusCode {
     if out_kind.is_null() {
         return report("out_kind", ArgError::Null { len: None });
     }
@@ -92,11 +88,7 @@ pub extern "C" fn acacia_component_first(
 /// Count native managed-component wrapper kinds on an entity within a category.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_component_count(
-    entity: FfiEntity,
-    category: u32,
-    out_count: Out<'_, u32>,
-) -> StatusCode {
+pub extern "C" fn acacia_component_count(entity: FfiEntity, category: u32, out_count: Out<'_, u32>) -> StatusCode {
     if out_count.is_null() {
         return report("out_count", ArgError::Null { len: None });
     }

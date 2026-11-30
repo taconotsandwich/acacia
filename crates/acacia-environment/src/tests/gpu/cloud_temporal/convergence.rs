@@ -102,20 +102,15 @@ fn clear_gaps(reference: &[Vec4]) -> (f32, Vec<usize>) {
 
 fn keeps_gaps(actual: &[Vec4], reference: &[Vec4]) -> bool {
     let (peak, gaps) = clear_gaps(reference);
-    gaps.iter().all(|index| {
-        actual[*index].w > 0.98 && actual[*index].truncate().max_element() < peak * 0.08
-    })
+    gaps.iter()
+        .all(|index| actual[*index].w > 0.98 && actual[*index].truncate().max_element() < peak * 0.08)
 }
 
 fn keeps_detail(actual: &[Vec4], reference: &[Vec4]) -> bool {
     let (width, height) = Options::default().size;
     [10, 12].into_iter().all(|x| {
-        let column = |pixels: &[Vec4]| {
-            (0..height)
-                .map(|y| pixels[(y * width + x) as usize])
-                .sum::<Vec4>()
-                / height as f32
-        };
+        let column =
+            |pixels: &[Vec4]| (0..height).map(|y| pixels[(y * width + x) as usize]).sum::<Vec4>() / height as f32;
         let expected = column(reference);
         let observed = column(actual);
         let radiance = expected.truncate().max_element();
@@ -282,8 +277,7 @@ fn convergence(gpu: &GpuDevice) {
         "cloud convergence Reference refinement={refinement:?} history_off={off_error:?} demanded20percent={demanded_improvement:?} accumulated={final_error:?}"
     );
     assert!(
-        refinement.0 < demanded_improvement.0 * 0.25
-            && refinement.1 < demanded_improvement.1 * 0.25,
+        refinement.0 < demanded_improvement.0 * 0.25 && refinement.1 < demanded_improvement.1 * 0.25,
         "Reference refinement uncertainty must be small beside the demanded gain"
     );
     assert!(

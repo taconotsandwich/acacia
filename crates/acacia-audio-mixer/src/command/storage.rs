@@ -24,35 +24,20 @@ pub trait VoiceGroupStorageInternal {
 }
 impl VoiceGroupStorageInternal for super::VoiceGroup {
     fn reserve(count: usize, memory: &AudioMemory) -> Result<MemoryReservation, AudioError> {
-        reserve(
-            memory,
-            0,
-            [(count, size_of::<Option<super::AudioCommand>>())],
-        )
+        reserve(memory, 0, [(count, size_of::<Option<super::AudioCommand>>())])
     }
 }
 
 pub trait VoiceTransitionStorageInternal {
-    fn reserve(
-        voices: usize,
-        old: usize,
-        memory: &AudioMemory,
-    ) -> Result<MemoryReservation, AudioError>;
+    fn reserve(voices: usize, old: usize, memory: &AudioMemory) -> Result<MemoryReservation, AudioError>;
 }
 impl VoiceTransitionStorageInternal for super::VoiceTransition {
-    fn reserve(
-        voices: usize,
-        old: usize,
-        memory: &AudioMemory,
-    ) -> Result<MemoryReservation, AudioError> {
+    fn reserve(voices: usize, old: usize, memory: &AudioMemory) -> Result<MemoryReservation, AudioError> {
         reserve(
             memory,
             size_of::<Self>(),
             [
-                (
-                    voices,
-                    size_of::<Option<crate::mixer::state::ActiveVoice>>(),
-                ),
+                (voices, size_of::<Option<crate::mixer::state::ActiveVoice>>()),
                 (old, size_of::<acacia_audio_core::VoiceId>()),
             ],
         )

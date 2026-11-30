@@ -21,8 +21,7 @@ fn changed_runtime_context_skips_its_reference_and_preserves_independent_compari
     let mut selection = selection(root.path(), &marker);
     let device = selection.targets[0].id.clone();
     let independent = selection.targets[1].id.clone();
-    let options =
-        BenchOptions::parse("run", vec!["context-set".into(), "--repeat=2".into()]).unwrap();
+    let options = BenchOptions::parse("run", vec!["context-set".into(), "--repeat=2".into()]).unwrap();
     assert!(!run_at(root.path(), &selection, &options, &home).unwrap());
     let path = home.join("runs/context-set.json");
     let baseline: Run = storage::read(&path).unwrap();
@@ -39,11 +38,7 @@ fn changed_runtime_context_skips_its_reference_and_preserves_independent_compari
     );
 
     let target = &mut selection.targets[0];
-    target
-        .metrics
-        .get_mut(&Metric::from("nanoseconds"))
-        .unwrap()
-        .quiet = true;
+    target.metrics.get_mut(&Metric::from("nanoseconds")).unwrap().quiet = true;
     target.metric = target.metric.resolve(&target.metrics).unwrap();
     fs::write(root.path().join("device/value.txt"), "44100").unwrap();
     fs::write(&marker, "").unwrap();
@@ -64,19 +59,12 @@ fn changed_runtime_context_skips_its_reference_and_preserves_independent_compari
         .find(|sample| run.sample_targets[&sample.id] == device)
         .unwrap();
     let reason = device_sample.inconclusive.as_ref().unwrap();
-    let key = format!(
-        "{}audio-sample-rate",
-        storage::target_prefix("runtime", &device)
-    );
+    let key = format!("{}audio-sample-rate", storage::target_prefix("runtime", &device));
     assert!(reason.contains(&key), "{reason}");
-    assert!(
-        reason.contains("48000") && reason.contains("44100"),
-        "{reason}"
-    );
+    assert!(reason.contains("48000") && reason.contains("44100"), "{reason}");
     assert!(device_sample.failed.is_none());
     assert_eq!(device_sample.values, [100.0, 100.0]);
-    let context_reason =
-        storage::environment_difference(&run.artifact, &baseline.artifact, &device, true).unwrap();
+    let context_reason = storage::environment_difference(&run.artifact, &baseline.artifact, &device, true).unwrap();
     assert!(reason.contains(&context_reason), "{reason}");
     assert!(reason.contains("--quiet"), "{reason}");
     let independent_sample = run
@@ -100,10 +88,7 @@ fn changed_runtime_context_skips_its_reference_and_preserves_independent_compari
         .collect::<Vec<_>>();
     assert_eq!(calls.len(), 7);
     assert_eq!(
-        calls
-            .iter()
-            .filter(|call| call["sample_rate"] == "44100")
-            .count(),
+        calls.iter().filter(|call| call["sample_rate"] == "44100").count(),
         3,
         "candidate warmup and two candidate measurements must run"
     );
@@ -112,10 +97,7 @@ fn changed_runtime_context_skips_its_reference_and_preserves_independent_compari
         "changed context must skip reference warmup and measurements: {calls:?}"
     );
     assert_eq!(
-        calls
-            .iter()
-            .filter(|call| call["sample_rate"] == "independent")
-            .count(),
+        calls.iter().filter(|call| call["sample_rate"] == "independent").count(),
         4,
         "the independent target must run both candidate and reference twice"
     );
@@ -176,10 +158,7 @@ with open(os.environ["ACACIA_BENCH_OUTPUT"], "a") as output:
     )
     .unwrap();
     let target = registry.targets.get_mut("device").unwrap();
-    let definition = target
-        .metrics
-        .get_mut(&Metric::from("nanoseconds"))
-        .unwrap();
+    let definition = target.metrics.get_mut(&Metric::from("nanoseconds")).unwrap();
     definition.quiet = false;
     definition.paired = false;
     definition.minimum_repeats = 1;

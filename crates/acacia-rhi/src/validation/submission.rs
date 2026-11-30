@@ -1,16 +1,12 @@
 use crate::{CommandPacket, FrameOperation, GraphicsCapabilities, OrderedSubmission, RhiResult};
 
 use super::{
-    common::validate_timestamps, compute::validate_compute, render::validate_render,
-    resolver::ValidationResolver, transfer::validate_transfer,
+    common::validate_timestamps, compute::validate_compute, render::validate_render, resolver::ValidationResolver,
+    transfer::validate_transfer,
 };
 
 impl CommandPacket<'_> {
-    pub fn validate(
-        &self,
-        capabilities: &GraphicsCapabilities,
-        resolver: &dyn ValidationResolver,
-    ) -> RhiResult<()> {
+    pub fn validate(&self, capabilities: &GraphicsCapabilities, resolver: &dyn ValidationResolver) -> RhiResult<()> {
         self.validate_from(capabilities, resolver, 0)
     }
 
@@ -45,11 +41,7 @@ impl CommandPacket<'_> {
 }
 
 impl OrderedSubmission<'_> {
-    pub fn validate(
-        &self,
-        capabilities: &GraphicsCapabilities,
-        resolver: &dyn ValidationResolver,
-    ) -> RhiResult<()> {
+    pub fn validate(&self, capabilities: &GraphicsCapabilities, resolver: &dyn ValidationResolver) -> RhiResult<()> {
         let mut operation_base = 0;
         for packet in &self.packets {
             packet.validate_from(capabilities, resolver, operation_base)?;

@@ -94,13 +94,7 @@ fn round_up(value: u32, align: u32) -> u32 {
 fn sanitize(name: &str) -> String {
     let mut s: String = name
         .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '_' {
-                c
-            } else {
-                '_'
-            }
-        })
+        .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' })
         .collect();
     if s.is_empty() {
         s.push('_');
@@ -172,11 +166,7 @@ pub fn compute_layout(graph: &GraphIR) -> GraphMaterialLayout {
         }
     }
 
-    let uniform_size = if uniforms.is_empty() {
-        0
-    } else {
-        round_up(cursor, 16)
-    };
+    let uniform_size = if uniforms.is_empty() { 0 } else { round_up(cursor, 16) };
 
     GraphMaterialLayout {
         master: graph.master_type,

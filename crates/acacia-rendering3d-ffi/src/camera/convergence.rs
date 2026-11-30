@@ -6,10 +6,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 /// Read whether this camera's rendered outputs need further temporal frames.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_camera3d_get_convergence(
-    entity: FfiEntity,
-    out: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_camera3d_get_convergence(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -19,10 +16,7 @@ pub extern "C" fn acacia_camera3d_get_convergence(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if world
-            .get_component::<acacia_render3d::Camera3D>(entity)
-            .is_none()
-        {
+        if world.get_component::<acacia_render3d::Camera3D>(entity).is_none() {
             set_last_error("component has no Camera3D");
             return StatusCode::ComponentNotFound;
         }

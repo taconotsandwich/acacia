@@ -69,10 +69,7 @@ impl EditorSession {
     /// Read the recents again if their file changed since the session last
     /// read it: another window can rewrite it, and a launcher call here does.
     pub(super) fn reread_recents(&mut self) {
-        if let Some(recents) = self
-            .launcher
-            .recent_projects_if_changed(&mut self.recents_stamp)
-        {
+        if let Some(recents) = self.launcher.recent_projects_if_changed(&mut self.recents_stamp) {
             self.recent_projects = recents;
         }
     }

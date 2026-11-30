@@ -4,9 +4,7 @@ use acacia_audio_device::{AudioBankAsset, AudioBanks};
 use acacia_audio_event_model::schema::AudioLanguageVariants;
 use acacia_binary::{binary_value, to_value};
 use acacia_core::Asset;
-use acacia_loader::{
-    AssetLoader, AssetLoaderPlugin, AssetServer, Handle, HandleState, LoadContext,
-};
+use acacia_loader::{AssetLoader, AssetLoaderPlugin, AssetServer, Handle, HandleState, LoadContext};
 
 use crate::AudioPlugin;
 use acacia_audio_bank::AudioBankAssetKind;
@@ -67,16 +65,12 @@ fn a_document_picks_the_variant_of_a_language_or_its_reference() {
 
 #[test]
 fn the_audio_plugin_loads_documents_and_the_loader_validates_them() {
-    assert_eq!(
-        AudioLanguageVariants::TYPE_NAME,
-        "acacia.audio.audiolanguagevariants"
-    );
+    assert_eq!(AudioLanguageVariants::TYPE_NAME, "acacia.audio.audiolanguagevariants");
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(AudioPlugin::without_output());
     let server = app.world.resource::<AssetServer>();
-    let handle =
-        server.load_from_bytes::<AudioLanguageVariants>(AssetId::new(), &bytes(&variants()));
+    let handle = server.load_from_bytes::<AudioLanguageVariants>(AssetId::new(), &bytes(&variants()));
     assert_eq!(handle.state(), HandleState::Loaded);
     assert_eq!(*handle.get().unwrap(), variants());
 
@@ -152,15 +146,9 @@ fn a_document_naming_nothing_resident_fails_rather_than_falling_through_to_the_s
     let (unknown, asset) = document_of(&format!("bank:{}/missing", bank.0));
     banks.insert(bank, "unknown", asset).unwrap();
 
-    let error = banks
-        .resolve::<AudioClip>(&absent.to_string())
-        .unwrap()
-        .unwrap_err();
+    let error = banks.resolve::<AudioClip>(&absent.to_string()).unwrap().unwrap_err();
     assert!(error.to_string().contains("language asset is not resident"));
-    let error = banks
-        .resolve::<AudioClip>(&unknown.to_string())
-        .unwrap()
-        .unwrap_err();
+    let error = banks.resolve::<AudioClip>(&unknown.to_string()).unwrap().unwrap_err();
     assert!(error.to_string().contains("unknown bank asset"));
     assert!(banks.switch_language("en").is_err());
     assert_eq!(banks.language(), None);
@@ -191,10 +179,7 @@ fn a_used_language_target_is_the_last_trimmed() {
     let (id, asset) = document_of(&banks.asset_reference(target, "clip").unwrap());
     banks.insert(documents, "line", asset).unwrap();
     banks.insert(other, "clip", clip()).unwrap();
-    banks
-        .resolve::<AudioClip>(&id.to_string())
-        .unwrap()
-        .unwrap();
+    banks.resolve::<AudioClip>(&id.to_string()).unwrap().unwrap();
 
     // Only the first candidate goes. Before the resolve that was `target`.
     let one_clip = banks.memory().samples().resident_bytes() / 3;

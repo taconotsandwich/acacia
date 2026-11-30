@@ -55,14 +55,9 @@ impl EditorState {
             .node_asset_root_dimension(node_asset_path)
             .unwrap_or(NodeDimension::D3);
         if let Some(asset_dim) = self.node_asset_root_dimension(node_asset_path)
-            && let Err(err) = self.check_dimension_edge(
-                DimensionEdgeFraming::Create,
-                asset_dim,
-                parent_id.as_deref(),
-            )
+            && let Err(err) = self.check_dimension_edge(DimensionEdgeFraming::Create, asset_dim, parent_id.as_deref())
         {
-            self.console_entries
-                .push(ConsoleEntry::warn(err.to_string(), "world"));
+            self.console_entries.push(ConsoleEntry::warn(err.to_string(), "world"));
             return Err(err);
         }
         let new_id = Uuid::new_v4().to_string();
@@ -103,9 +98,7 @@ impl EditorState {
 
     /// Whether `entity` is part of a node instance, and the node_asset path if so.
     pub fn instance_info(&self, entity: &str) -> Option<&str> {
-        self.expansion
-            .get(entity)
-            .map(|meta| meta.source_path.as_str())
+        self.expansion.get(entity).map(|meta| meta.source_path.as_str())
     }
 
     pub fn node_data_for_live_edit(&self, node_id: &str) -> Result<NodeData, EditorStateError> {
@@ -141,10 +134,7 @@ impl EditorState {
         state
     }
 
-    pub(super) fn resolve_node_asset_source(
-        &mut self,
-        path: &str,
-    ) -> Result<NodeFile, EditorStateError> {
+    pub(super) fn resolve_node_asset_source(&mut self, path: &str) -> Result<NodeFile, EditorStateError> {
         resolve_node_asset(
             self.project_path.as_str(),
             &mut self.node_asset_sources,

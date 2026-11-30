@@ -46,8 +46,7 @@ fn plugin_registers_resources_and_features() {
     let temporal = pos("acacia::temporal_aa").expect("temporal resolve registered");
     let tonemap = pos("acacia::tonemap").expect("tonemap pass registered");
     let composite = pos("acacia::composite").expect("composite pass registered");
-    let immediate_overlay =
-        pos("acacia::immediate_overlay").expect("immediate overlay pass registered");
+    let immediate_overlay = pos("acacia::immediate_overlay").expect("immediate overlay pass registered");
     assert!(
         deformation < shadows
             && shadows < clusters
@@ -71,8 +70,7 @@ fn plugin_registers_resources_and_features() {
     // shows the sky) and the transmissive pass must sit between the
     // snapshot and the transparent pass.
     let snapshot = pos("acacia::scene_color_copy").expect("scene_color_copy registered");
-    let transmissive =
-        pos("acacia::forward_transmissive").expect("forward_transmissive registered");
+    let transmissive = pos("acacia::forward_transmissive").expect("forward_transmissive registered");
     assert!(
         skybox < snapshot && snapshot < transmissive && transmissive < transparent,
         "snapshot/transmissive must register between skybox and transparent; got {ids:?}"
@@ -117,10 +115,8 @@ fn the_plugin_loads_diffusion_profiles_and_holds_their_table() {
     app.add_plugin(UnlitPlugin);
     assert!(app.world.resource::<DiffusionProfileTable>().is_empty());
 
-    let value = toml::from_str::<acacia_binary::Value>(
-        "type = \"acacia.material.diffusionprofile\"\nior = 1.5\n",
-    )
-    .expect("profile fixture parses");
+    let value = toml::from_str::<acacia_binary::Value>("type = \"acacia.material.diffusionprofile\"\nior = 1.5\n")
+        .expect("profile fixture parses");
     let bytes = acacia_binary::binary_value::encode(&value).unwrap();
     let profile = app
         .world

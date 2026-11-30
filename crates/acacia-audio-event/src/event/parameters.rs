@@ -3,8 +3,7 @@ use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::parameter_value::{invalid, label_index};
 use acacia_audio_mixer::{
-    event::parameter::BuiltinParameter, event::parameter::ParameterFlags,
-    event::parameter::ParameterKind,
+    event::parameter::BuiltinParameter, event::parameter::ParameterFlags, event::parameter::ParameterKind,
 };
 
 pub(super) mod bus_bindings;
@@ -14,9 +13,7 @@ pub(super) mod state_groups;
 
 pub use bus_bindings::AudioBusBindingInspection;
 
-pub use owners::{
-    AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET,
-};
+pub use owners::{AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET};
 pub use state_groups::AudioStateGroupInspection;
 
 /// Game sync state of `AudioEvents`. It lives on the main thread, so the audio
@@ -29,12 +26,7 @@ pub(super) struct GameSyncs {
 }
 
 impl AudioEvents {
-    pub fn set_parameter(
-        &mut self,
-        id: AudioEventId,
-        name: &str,
-        value: f32,
-    ) -> Result<(), AudioError> {
+    pub fn set_parameter(&mut self, id: AudioEventId, name: &str, value: f32) -> Result<(), AudioError> {
         let instance = self.instance_mut(id)?;
         let (index, definition) = instance
             .parameter_definition(name)
@@ -71,12 +63,7 @@ impl AudioEvents {
             .map(|index| instance.builtins[index])
     }
 
-    pub fn set_parameter_label(
-        &mut self,
-        id: AudioEventId,
-        name: &str,
-        label: &str,
-    ) -> Result<(), AudioError> {
+    pub fn set_parameter_label(&mut self, id: AudioEventId, name: &str, label: &str) -> Result<(), AudioError> {
         let instance = self.instance_mut(id)?;
         let (_, definition) = instance
             .parameter_definition(name)
@@ -91,9 +78,7 @@ impl AudioEvents {
         let ParameterKind::Labeled { labels, .. } = &definition.kind else {
             return None;
         };
-        labels
-            .get(self.parameter(id, name)? as usize)
-            .map(String::as_str)
+        labels.get(self.parameter(id, name)? as usize).map(String::as_str)
     }
 
     pub fn set_parameter_velocity(
@@ -107,8 +92,7 @@ impl AudioEvents {
         let (index, definition) = instance
             .parameter_definition(name)
             .ok_or_else(|| invalid("unknown parameter"))?;
-        if !definition.flags.contains(ParameterFlags::VELOCITY)
-            || definition.flags.contains(ParameterFlags::READ_ONLY)
+        if !definition.flags.contains(ParameterFlags::VELOCITY) || definition.flags.contains(ParameterFlags::READ_ONLY)
         {
             return Err(invalid("parameter velocity is not writable"));
         }
@@ -134,11 +118,7 @@ impl AudioEvents {
         let global = self.globals.get(name)?;
         Some(global.value.read(&global.definition.kind))
     }
-    pub fn set_global_parameter_velocity(
-        &mut self,
-        name: &str,
-        units_per_second: f32,
-    ) -> Result<(), AudioError> {
+    pub fn set_global_parameter_velocity(&mut self, name: &str, units_per_second: f32) -> Result<(), AudioError> {
         validate_velocity(units_per_second)?;
         let global = self
             .globals
@@ -181,9 +161,7 @@ impl AudioEvents {
         let sample = audio.clock_handle().current_samples();
         let banks = audio.banks().clone();
         self.syncs.state_groups.update(sample, mixer, |path: &str| {
-            banks
-                .resolve(path)
-                .unwrap_or_else(|| resolve_snapshot(path))
+            banks.resolve(path).unwrap_or_else(|| resolve_snapshot(path))
         });
     }
 }

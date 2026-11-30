@@ -33,12 +33,7 @@ impl BufferPool {
         }
     }
 
-    pub fn acquire(
-        &mut self,
-        buffers: &mut BufferStore,
-        gpu: &GpuDevice,
-        desc: &BufferDescriptor,
-    ) -> BufferHandle {
+    pub fn acquire(&mut self, buffers: &mut BufferStore, gpu: &GpuDevice, desc: &BufferDescriptor) -> BufferHandle {
         let key = PoolKey {
             size: desc.size,
             usage: desc.usage,
@@ -58,10 +53,10 @@ impl BufferPool {
 
     pub fn release(&mut self, handle: BufferHandle) {
         if let Some(key) = self.in_use.remove(&handle) {
-            self.available.entry(key).or_default().push(PoolEntry {
-                handle,
-                idle_frames: 0,
-            });
+            self.available
+                .entry(key)
+                .or_default()
+                .push(PoolEntry { handle, idle_frames: 0 });
         }
     }
 

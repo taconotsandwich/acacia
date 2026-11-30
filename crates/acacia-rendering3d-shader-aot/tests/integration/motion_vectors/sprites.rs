@@ -68,13 +68,8 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
         (true, 1, 0.5),
         (true, 4, 0.5),
     ] {
-        let (mut app, target, camera) = composed_mixed_app(
-            &gpu,
-            lit,
-            &[("motion-vectors-test", TEST_SHADERS)],
-            true,
-            samples,
-        );
+        let (mut app, target, camera) =
+            composed_mixed_app(&gpu, lit, &[("motion-vectors-test", TEST_SHADERS)], true, samples);
         look_orthographically(&mut app, camera);
         if lit {
             let light = app.world.spawn();
@@ -91,10 +86,7 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
         let other = app.world.spawn();
         let mut other_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
         other_camera.priority += 1;
-        let other_transform = *app
-            .world
-            .get_component::<GlobalTransform3D>(camera)
-            .unwrap();
+        let other_transform = *app.world.get_component::<GlobalTransform3D>(camera).unwrap();
         app.world.add_component(other, other_camera);
         app.world.add_component(other, other_transform);
         install_probe(&mut app, &gpu);
@@ -115,9 +107,7 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
         let (first_color, first) = render_probed(&mut app, &target, &gpu);
         let offset = ((16 * SIZE + 12) * 4) as usize;
         assert!(
-            first_color[offset..offset + 3]
-                .iter()
-                .all(|value| *value > 128),
+            first_color[offset..offset + 3].iter().all(|value| *value > 128),
             "the opaque sprite must be visible before checking motion"
         );
         motion_at(&first, scale, Vec2::new(12.0, 16.0), Some(Vec2::ZERO));
@@ -146,32 +136,20 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
             motion_at(&moved, scale, point, Some(Vec2::new(4.0, -2.0)));
         }
         motion_at(&moved, scale, Vec2::new(48.0, 16.0), None);
-        motion_at(
-            &moved,
-            scale,
-            Vec2::new(16.0, 48.0),
-            Some(Vec2::new(-2.0, 0.0)),
-        );
+        motion_at(&moved, scale, Vec2::new(16.0, 48.0), Some(Vec2::new(-2.0, 0.0)));
         let second = other_image(&app, &gpu, other_probe);
         for point in [Vec2::new(12.0, 16.0), Vec2::new(44.0, 48.0)] {
             motion_at(&second, scale, point, Some(Vec2::new(0.0, -2.0)));
         }
 
-        motion_at(
-            &second,
-            scale,
-            Vec2::new(12.0, 48.0),
-            Some(Vec2::new(-6.0, 0.0)),
-        );
+        motion_at(&second, scale, Vec2::new(12.0, 48.0), Some(Vec2::new(-6.0, 0.0)));
 
         let (_, stopped) = render_probed(&mut app, &target, &gpu);
         motion_at(&stopped, scale, Vec2::new(16.0, 16.0), Some(Vec2::ZERO));
         let second = other_image(&app, &gpu, other_probe);
         motion_at(&second, scale, Vec2::new(12.0, 16.0), Some(Vec2::ZERO));
         assert_ne!(
-            app.world
-                .resource::<acacia_render::CurrentRenderView>()
-                .jitter,
+            app.world.resource::<acacia_render::CurrentRenderView>().jitter,
             Vec2::ZERO,
             "the sprite motion must be checked under temporal jitter"
         );
@@ -193,12 +171,7 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
             .position
             .x += 4.0;
         let (_, resumed) = render_probed(&mut app, &target, &gpu);
-        motion_at(
-            &resumed,
-            scale,
-            Vec2::new(24.0, 16.0),
-            Some(Vec2::new(4.0, 0.0)),
-        );
+        motion_at(&resumed, scale, Vec2::new(24.0, 16.0), Some(Vec2::new(4.0, 0.0)));
 
         let reset_scale = if scale == 1.0 { 0.5 } else { 1.0 };
         app.world

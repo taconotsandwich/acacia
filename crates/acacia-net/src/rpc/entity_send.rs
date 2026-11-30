@@ -9,8 +9,8 @@ use acacia_ecs::World;
 
 use crate::core::net::ConnectionId;
 use crate::replication::{
-    EcsIrMessage, EcsIrServerReplication, NetworkEntityId, NetworkScriptCommands,
-    ReplicationBridgeSession, encode_ecs_ir_message, network_identity,
+    EcsIrMessage, EcsIrServerReplication, NetworkEntityId, NetworkScriptCommands, ReplicationBridgeSession,
+    encode_ecs_ir_message, network_identity,
 };
 
 use super::RpcTarget;
@@ -103,8 +103,7 @@ pub(crate) fn queue_reserved_rpc(
         .get_resource::<ScriptRpcInbox>()
         .and_then(|inbox| inbox.method(method))
         .ok_or(ScriptRpcError::UnknownMethod)?;
-    let recipients =
-        SendState::from_world(world, &bridge, entity).recipients(entity, method_info, target)?;
+    let recipients = SendState::from_world(world, &bridge, entity).recipients(entity, method_info, target)?;
     if recipients.is_empty() {
         return Ok(());
     }
@@ -123,16 +122,9 @@ pub(crate) fn queue_reserved_rpc(
     inbox.synchronize(status.generation, &bridge.peers());
     let sequence = inbox.allocate_sequence()?;
     let input_tick = input_tick(world);
-    let call = ScriptRpcCall::new(
-        identity.network_id,
-        method,
-        sequence,
-        input_tick,
-        payload.to_vec(),
-    )
-    .map_err(|_| ScriptRpcError::Capacity)?;
-    let bytes =
-        encode_ecs_ir_message(&EcsIrMessage::Rpc(call)).map_err(|_| ScriptRpcError::Capacity)?;
+    let call = ScriptRpcCall::new(identity.network_id, method, sequence, input_tick, payload.to_vec())
+        .map_err(|_| ScriptRpcError::Capacity)?;
+    let bytes = encode_ecs_ir_message(&EcsIrMessage::Rpc(call)).map_err(|_| ScriptRpcError::Capacity)?;
     let permit = Arc::new(permit);
     let prediction_cancelled = if method_info.predict {
         Some(super::prediction::queue(
@@ -185,8 +177,7 @@ pub(crate) fn flush_script_rpcs(world: &mut World) {
         {
             continue;
         }
-        if network_identity(world, pending.entity)
-            .is_none_or(|identity| identity.network_id != pending.network_entity)
+        if network_identity(world, pending.entity).is_none_or(|identity| identity.network_id != pending.network_entity)
         {
             continue;
         }
@@ -212,10 +203,7 @@ pub(crate) fn flush_script_rpcs(world: &mut World) {
                 remaining.push(peer);
                 continue;
             }
-            if bridge
-                .enqueue_outbound(peer, pending.bytes.clone())
-                .is_err()
-            {
+            if bridge.enqueue_outbound(peer, pending.bytes.clone()).is_err() {
                 blocked.insert(peer);
                 remaining.push(peer);
             }

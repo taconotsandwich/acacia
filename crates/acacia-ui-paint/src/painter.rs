@@ -1,7 +1,6 @@
 use crate::clip::{ClipId, ClipTree};
 use crate::instance::{
-    UiImageInstance, UiImagePlacement, UiImageSampler, UiImageSource, UiRectInstance,
-    UiShadowInstance, UiTextInstance,
+    UiImageInstance, UiImagePlacement, UiImageSampler, UiImageSource, UiRectInstance, UiShadowInstance, UiTextInstance,
 };
 use crate::paint_list::PaintList;
 
@@ -47,28 +46,15 @@ impl UiPainter {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn emit_rect(
-        &self,
-        list: &mut PaintList,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        color: [f32; 4],
-        corner_radius: f32,
-    ) {
+    pub fn emit_rect(&self, list: &mut PaintList, x: f32, y: f32, w: f32, h: f32, color: [f32; 4], corner_radius: f32) {
         if color[3] <= 0.0 || w <= 0.0 || h <= 0.0 {
             return;
         }
         if self.clipped_out([x, y, w, h]) {
             return;
         }
-        list.rects.push(UiRectInstance::fill(
-            [x, y],
-            [w, h],
-            color,
-            [corner_radius; 4],
-        ));
+        list.rects
+            .push(UiRectInstance::fill([x, y], [w, h], color, [corner_radius; 4]));
     }
 
     #[allow(clippy::too_many_arguments)]

@@ -56,8 +56,7 @@ impl Detector {
             held: 0,
             sensitivity: options.sensitivity,
             silence: 10.0_f32.powf(options.silence_db / 20.0),
-            min_interval: (f64::from(options.min_interval_ms) * f64::from(sample_rate) / 1000.0)
-                .ceil() as u64,
+            min_interval: (f64::from(options.min_interval_ms) * f64::from(sample_rate) / 1000.0).ceil() as u64,
             window_half: options.window_size as u64 / 2,
             sample_rate,
             start: 0,
@@ -83,11 +82,7 @@ impl Detector {
             *previous = current;
         }
         let flux = (flux / (magnitudes.len() - 1) as f64) as f32;
-        let mean = self.history[..self.held]
-            .iter()
-            .map(|v| f64::from(*v))
-            .sum::<f64>()
-            / self.held.max(1) as f64;
+        let mean = self.history[..self.held].iter().map(|v| f64::from(*v)).sum::<f64>() / self.held.max(1) as f64;
         let variance = self.history[..self.held]
             .iter()
             .map(|v| (f64::from(*v) - mean).powi(2))
@@ -103,9 +98,7 @@ impl Detector {
             // A note ending spreads energy into side bins too. Reject a
             // declining RMS window; 1% tolerance permits cycle-to-cycle
             // variation and equal-energy timbre changes.
-            energy_rising: self
-                .candidate
-                .is_none_or(|previous| rms >= previous.rms * 0.99),
+            energy_rising: self.candidate.is_none_or(|previous| rms >= previous.rms * 0.99),
         });
         self.history[self.history_head] = flux;
         self.history_head = (self.history_head + 1) % self.history.len();
@@ -143,12 +136,12 @@ impl Detector {
                     sample_rate: self.sample_rate,
                 };
                 let events = &self.events;
-                if !self.recording.onset(
-                    event.dsp_sample,
-                    event.strength,
-                    event.sample_rate,
-                    || events.try_send(event).is_ok(),
-                ) {
+                if !self
+                    .recording
+                    .onset(event.dsp_sample, event.strength, event.sample_rate, || {
+                        events.try_send(event).is_ok()
+                    })
+                {
                     self.dropped = self.dropped.saturating_add(1);
                 }
             }

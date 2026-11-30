@@ -4,10 +4,9 @@ use crate::fixture::ConstructedWorkspace;
 use crate::{FixtureWorkspace, ScenarioAdapterResources};
 
 use super::adapters::{
-    AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, EditorUiAdapter,
-    GpuReadbackAdapter, ImportProcessAdapter, InputFrameAdapter, InstalledAdapterRegistry,
-    LoopbackAdapter, ManagedCoreclrAdapter, NavigationQueryAdapter, PersistenceStoreAdapter,
-    PlatformBuildAdapter, RuntimePlayAdapter, SemanticUiAdapter,
+    AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, EditorUiAdapter, GpuReadbackAdapter,
+    ImportProcessAdapter, InputFrameAdapter, InstalledAdapterRegistry, LoopbackAdapter, ManagedCoreclrAdapter,
+    NavigationQueryAdapter, PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter, SemanticUiAdapter,
 };
 #[cfg(unix)]
 use super::adapters::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
@@ -160,11 +159,7 @@ impl ScenarioTeardownReport {
     }
 
     #[cfg(test)]
-    pub(crate) fn failed_for_test(
-        failed_phase: ScenarioTeardownPhase,
-        resource: &str,
-        message: &str,
-    ) -> Self {
+    pub(crate) fn failed_for_test(failed_phase: ScenarioTeardownPhase, resource: &str, message: &str) -> Self {
         let mut report = Self::new();
         for phase in [
             ScenarioTeardownPhase::ExitPlay,
@@ -205,12 +200,7 @@ impl fmt::Display for ScenarioTeardownReport {
         }
         let failures = self
             .failures()
-            .map(|failure| {
-                format!(
-                    "{} `{}`: {}",
-                    failure.phase, failure.resource, failure.message
-                )
-            })
+            .map(|failure| format!("{} `{}`: {}", failure.phase, failure.resource, failure.message))
             .collect::<Vec<_>>()
             .join("; ");
         formatter.write_str(&failures)

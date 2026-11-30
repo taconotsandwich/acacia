@@ -12,10 +12,7 @@ pub enum ResourceSizing {
     /// Fraction of the native output viewport, independent of render scale.
     OutputRelative(f32),
     /// Match another texture's width and height, including imported textures.
-    Matching {
-        resource: VirtualResourceId,
-        scale: f32,
-    },
+    Matching { resource: VirtualResourceId, scale: f32 },
     /// Absolute pixel dimensions.
     Fixed { width: u32, height: u32 },
 }

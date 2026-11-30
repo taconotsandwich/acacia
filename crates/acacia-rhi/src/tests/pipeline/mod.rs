@@ -1,14 +1,10 @@
 use super::{
-    ColorWrites, CompareFunction, MultisampleState, PrimitiveState, StencilFaceState, StencilState,
-    VertexFormat,
+    ColorWrites, CompareFunction, MultisampleState, PrimitiveState, StencilFaceState, StencilState, VertexFormat,
 };
 
 fn expected_vertex_size(format: VertexFormat) -> u64 {
     match format {
-        VertexFormat::Uint8x2
-        | VertexFormat::Sint8x2
-        | VertexFormat::Unorm8x2
-        | VertexFormat::Snorm8x2 => 2,
+        VertexFormat::Uint8x2 | VertexFormat::Sint8x2 | VertexFormat::Unorm8x2 | VertexFormat::Snorm8x2 => 2,
         VertexFormat::Uint8x4
         | VertexFormat::Sint8x4
         | VertexFormat::Unorm8x4

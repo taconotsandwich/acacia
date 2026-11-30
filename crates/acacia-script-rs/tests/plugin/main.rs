@@ -13,9 +13,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_ecs::{Entity, World, WorldAccess};
 use acacia_script_rs::{
-    AccessAxis, Awake, Callback, FixedUpdate, LateUpdate, NativeScriptRegistry, NodeRef,
-    OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy, OnDisable,
-    OnEnable, ScriptCtx, ScriptName, ScriptSeams, Start, Update, combine, script, script_methods,
+    AccessAxis, Awake, Callback, FixedUpdate, LateUpdate, NativeScriptRegistry, NodeRef, OnApplicationFocusGained,
+    OnApplicationFocusLost, OnApplicationQuit, OnDestroy, OnDisable, OnEnable, ScriptCtx, ScriptName, ScriptSeams,
+    Start, Update, combine, script, script_methods,
 };
 use acacia_scripting_core::glam::Vec3;
 
@@ -383,11 +383,7 @@ fn construct_and_drop_thunks_round_trip() {
     DROP_COUNT.store(0, Ordering::SeqCst);
     let instance = (spy.construct())();
     assert!(instance.is::<Spy>());
-    assert_eq!(
-        DROP_COUNT.load(Ordering::SeqCst),
-        0,
-        "not dropped after construct"
-    );
+    assert_eq!(DROP_COUNT.load(Ordering::SeqCst), 0, "not dropped after construct");
     drop(instance);
     assert_eq!(DROP_COUNT.load(Ordering::SeqCst), 1, "dropped exactly once");
 }
@@ -441,12 +437,7 @@ fn resource_and_event_access_bakes_layout_claims() {
     assert_eq!(
         claims,
         [
-            (
-                "Time",
-                AccessAxis::ResourceRead,
-                size_of::<Time>(),
-                align_of::<Time>()
-            ),
+            ("Time", AccessAxis::ResourceRead, size_of::<Time>(), align_of::<Time>()),
             (
                 "Score",
                 AccessAxis::ResourceWrite,

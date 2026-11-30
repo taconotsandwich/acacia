@@ -27,10 +27,7 @@ fn assert_recorded_process_is_gone(pid_file: &Path) {
             );
             return;
         }
-        assert!(
-            Instant::now() < deadline,
-            "descendant PID {process_id} is still alive"
-        );
+        assert!(Instant::now() < deadline, "descendant PID {process_id} is still alive");
         std::thread::sleep(Duration::from_millis(20));
     }
 }
@@ -53,10 +50,7 @@ struct SignalHelperGuard {
 #[cfg(unix)]
 impl SignalHelperGuard {
     fn new(child: std::process::Child) -> Self {
-        Self {
-            child,
-            reaped: false,
-        }
+        Self { child, reaped: false }
     }
 
     fn mark_reaped(&mut self) {
@@ -202,11 +196,7 @@ fn signal_during_spawn_is_cleaned_after_registration() {
         // reads `errno` without allocating.
         unsafe {
             command.pre_exec(move || {
-                let descriptor = libc::open(
-                    ready.as_ptr(),
-                    libc::O_WRONLY | libc::O_CREAT | libc::O_TRUNC,
-                    0o600,
-                );
+                let descriptor = libc::open(ready.as_ptr(), libc::O_WRONLY | libc::O_CREAT | libc::O_TRUNC, 0o600);
                 if descriptor == -1 {
                     return Err(std::io::Error::last_os_error());
                 }
@@ -351,10 +341,8 @@ fn termination_signal_cleans_all_concurrent_process_groups() {
                 std::env::var_os(MULTI_SIGNAL_SECOND_PID_ENV).expect("second PID file"),
             );
         std::thread::scope(|scope| {
-            let first =
-                scope.spawn(|| run_captured_command(&mut first_command, Duration::from_secs(60)));
-            let second =
-                scope.spawn(|| run_captured_command(&mut second_command, Duration::from_secs(60)));
+            let first = scope.spawn(|| run_captured_command(&mut first_command, Duration::from_secs(60)));
+            let second = scope.spawn(|| run_captured_command(&mut second_command, Duration::from_secs(60)));
             let first_error = first
                 .join()
                 .unwrap()
@@ -397,10 +385,7 @@ fn termination_signal_cleans_all_concurrent_process_groups() {
         .unwrap()
         .expect("multi-process signal helper did not terminate");
     helper.mark_reaped();
-    assert!(
-        status.success(),
-        "multi-process signal helper failed: {status}"
-    );
+    assert!(status.success(), "multi-process signal helper failed: {status}");
     assert_recorded_process_is_gone(&first_pid);
     assert_recorded_process_is_gone(&second_pid);
 }
@@ -452,21 +437,13 @@ fn captured_output_is_bounded_and_drains_both_streams() {
         Err(_) => {}
     }
 
-    let output = run_captured_command(
-        &mut capture_output_test_command("large"),
-        Duration::from_secs(10),
-    )
-    .unwrap();
+    let output = run_captured_command(&mut capture_output_test_command("large"), Duration::from_secs(10)).unwrap();
     assert!(output.status.success());
     assert!(output.stdout.windows(64).any(|window| window == [b'o'; 64]));
     assert!(output.stderr.windows(64).any(|window| window == [b'e'; 64]));
 
     let started = Instant::now();
-    let error = run_captured_command(
-        &mut capture_output_test_command("hang"),
-        Duration::from_millis(100),
-    )
-    .unwrap_err();
+    let error = run_captured_command(&mut capture_output_test_command("hang"), Duration::from_millis(100)).unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
     assert!(
         started.elapsed() < Duration::from_secs(3),

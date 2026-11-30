@@ -7,18 +7,8 @@ fn sphere_overlap_handles_inside_outside() {
     let tile_min = Vec3::new(0.0, 0.0, 0.0);
     let tile_max = Vec3::new(10.0, 0.0, 10.0);
     assert!(sphere_overlaps_tile_xz((5.0, 5.0), 1.0, tile_min, tile_max));
-    assert!(sphere_overlaps_tile_xz(
-        (-1.0, 5.0),
-        2.0,
-        tile_min,
-        tile_max
-    ));
-    assert!(!sphere_overlaps_tile_xz(
-        (50.0, 50.0),
-        1.0,
-        tile_min,
-        tile_max
-    ));
+    assert!(sphere_overlaps_tile_xz((-1.0, 5.0), 2.0, tile_min, tile_max));
+    assert!(!sphere_overlaps_tile_xz((50.0, 50.0), 1.0, tile_min, tile_max));
 }
 
 #[test]

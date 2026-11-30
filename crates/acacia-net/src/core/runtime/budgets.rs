@@ -30,16 +30,9 @@ pub(super) fn release_bytes(counter: &AtomicUsize, bytes: usize) {
     debug_assert!(previous >= bytes, "network byte budget underflow");
 }
 
-pub(super) fn reconcile_typed_wire_budget(
-    queue_len: usize,
-    budget: &mut TypedWireBudget,
-    global_bytes: &AtomicUsize,
-) {
+pub(super) fn reconcile_typed_wire_budget(queue_len: usize, budget: &mut TypedWireBudget, global_bytes: &AtomicUsize) {
     while budget.sizes.len() > queue_len {
-        let released = budget
-            .sizes
-            .pop_front()
-            .expect("typed budget length was checked");
+        let released = budget.sizes.pop_front().expect("typed budget length was checked");
         budget.bytes -= released;
         release_bytes(global_bytes, released);
     }
@@ -88,14 +81,12 @@ pub(super) const COMMAND_QUEUE_BYTE_CAPACITY: usize = 64 * 1024 * 1024;
 
 /// A typed inbox may retain one protocol-maximum frame; all typed inboxes in a
 /// session share a 64 MiB encoded-wire budget.
-pub(super) const TYPED_INBOX_BYTE_CAPACITY: usize =
-    crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
+pub(super) const TYPED_INBOX_BYTE_CAPACITY: usize = crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 pub(super) const TYPED_INBOX_GLOBAL_BYTE_CAPACITY: usize = 64 * 1024 * 1024;
 
 /// Raw FFI inboxes use the same per-type/global wire-byte policy.
 #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
-pub(super) const RAW_INBOX_BYTE_CAPACITY: usize =
-    crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
+pub(super) const RAW_INBOX_BYTE_CAPACITY: usize = crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 pub(super) const RAW_INBOX_GLOBAL_BYTE_CAPACITY: usize = 64 * 1024 * 1024;
 #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
@@ -107,5 +98,4 @@ pub(super) const RAW_INBOX_BYTE_CAPACITY_PER_PEER: usize = RAW_INBOX_BYTE_CAPACI
 pub(super) const TAP_QUEUE_CAPACITY: usize = 1_024;
 
 #[cfg(feature = "tap")]
-pub(super) const TAP_QUEUE_BYTE_CAPACITY: usize =
-    crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
+pub(super) const TAP_QUEUE_BYTE_CAPACITY: usize = crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;

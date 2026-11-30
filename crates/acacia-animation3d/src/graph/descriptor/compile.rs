@@ -3,9 +3,7 @@ use super::*;
 
 mod ownership;
 
-pub fn compile_descriptor(
-    descriptor: &AnimationGraphDescriptor,
-) -> Result<AnimationGraph, DescriptorCompileError> {
+pub fn compile_descriptor(descriptor: &AnimationGraphDescriptor) -> Result<AnimationGraph, DescriptorCompileError> {
     if descriptor.nodes.is_empty() {
         return Err(DescriptorCompileError::EmptyGraph);
     }
@@ -89,13 +87,7 @@ pub fn compile_descriptor(
 
 fn build_parameter_layout(
     parameters: &[AnimationParameterDescriptor],
-) -> Result<
-    (
-        ParameterLayout,
-        HashMap<AnimationParameterId, ParameterBinding>,
-    ),
-    DescriptorCompileError,
-> {
+) -> Result<(ParameterLayout, HashMap<AnimationParameterId, ParameterBinding>), DescriptorCompileError> {
     let mut layout = ParameterLayout::default();
     let mut bindings = HashMap::new();
     let mut names = HashSet::new();
@@ -105,9 +97,7 @@ fn build_parameter_layout(
             return Err(DescriptorCompileError::DuplicateParameterId(parameter.id.0));
         }
         if parameter.name.trim().is_empty() || !names.insert(parameter.name.clone()) {
-            return Err(DescriptorCompileError::DuplicateParameterName(
-                parameter.name.clone(),
-            ));
+            return Err(DescriptorCompileError::DuplicateParameterName(parameter.name.clone()));
         }
 
         let binding = match &parameter.default_value {
@@ -162,9 +152,7 @@ fn build_parameter_layout(
     Ok((layout, bindings))
 }
 
-fn build_slots(
-    slots: &[AnimationSlotDescriptor],
-) -> Result<HashMap<AnimationSlotId, String>, DescriptorCompileError> {
+fn build_slots(slots: &[AnimationSlotDescriptor]) -> Result<HashMap<AnimationSlotId, String>, DescriptorCompileError> {
     let mut ids = HashMap::new();
     let mut names = HashSet::new();
     for slot in slots {
@@ -223,9 +211,7 @@ fn topological_sort(
         sorted.push(id);
         if let Some(children) = dependents.get(&id) {
             for child in children {
-                let count = dependency_count
-                    .get_mut(child)
-                    .expect("known dependent node");
+                let count = dependency_count.get_mut(child).expect("known dependent node");
                 *count -= 1;
                 if *count == 0 {
                     ready.push(*child);
@@ -247,13 +233,10 @@ fn node_dependencies(node: &AnimationNodeDescriptor) -> Vec<AnimationNodeId> {
         | AnimationNodeDescriptor::RestPose { .. }
         | AnimationNodeDescriptor::MotionMatch { .. } => Vec::new(),
         AnimationNodeDescriptor::Blend { a, b, .. } => vec![*a, *b],
-        AnimationNodeDescriptor::BlendSpace1D { .. }
-        | AnimationNodeDescriptor::BlendSpace2D { .. } => Vec::new(),
+        AnimationNodeDescriptor::BlendSpace1D { .. } | AnimationNodeDescriptor::BlendSpace2D { .. } => Vec::new(),
         AnimationNodeDescriptor::AdditiveBlend { base, additive, .. } => vec![*base, *additive],
         AnimationNodeDescriptor::LayerBlend { base, overlay, .. } => vec![*base, *overlay],
-        AnimationNodeDescriptor::PlaybackChannel { states, .. } => {
-            states.iter().map(|state| state.pose).collect()
-        }
+        AnimationNodeDescriptor::PlaybackChannel { states, .. } => states.iter().map(|state| state.pose).collect(),
         AnimationNodeDescriptor::Select { branches, .. } => branches.clone(),
         AnimationNodeDescriptor::Mirror { input, .. }
         | AnimationNodeDescriptor::Inertialize { input, .. }

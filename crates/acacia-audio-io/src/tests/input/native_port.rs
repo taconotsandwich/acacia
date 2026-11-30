@@ -14,22 +14,10 @@ fn timestamp() -> CaptureTimestamp {
 #[test]
 fn server_route_notices_preserve_capture_and_reject_retired_ports() {
     let clock = Arc::new(acacia_audio_clock::DspClock::new(48_000));
-    let (writer, mut reader) = capture_ring(
-        32,
-        1,
-        48_000,
-        clock.clone(),
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let (writer, mut reader) =
+        capture_ring(32, 1, 48_000, clock.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
     let (wake, events) = crossbeam_channel::bounded(1);
-    let port = CapturePort::new(
-        writer,
-        None,
-        crate::session::Session::for_clock(&clock).clone(),
-        wake,
-    )
-    .unwrap();
+    let port = CapturePort::new(writer, None, crate::session::Session::for_clock(&clock).clone(), wake).unwrap();
     let old = port.next_id();
     port.activate(old, port.session.device_epoch());
     port.write(old, &[0.25], timestamp());
@@ -76,13 +64,7 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
     )
     .unwrap();
     let (wake, _) = crossbeam_channel::bounded(1);
-    let port = CapturePort::new(
-        writer,
-        None,
-        crate::session::Session::for_clock(&clock).clone(),
-        wake,
-    )
-    .unwrap();
+    let port = CapturePort::new(writer, None, crate::session::Session::for_clock(&clock).clone(), wake).unwrap();
     let mut session = AudioInputSession::with_capture(
         reader,
         AudioInputFormat {
@@ -99,15 +81,12 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
     )
     .unwrap();
     let mut subscriber = session
-        .subscribe_pcm(acacia_audio_pcm::AudioPcmOptions {
-            capacity_frames: 4096,
-        })
+        .subscribe_pcm(acacia_audio_pcm::AudioPcmOptions { capacity_frames: 4096 })
         .unwrap();
     let recording = session
         .start_recording(acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 4096 })
         .unwrap();
-    let (producer, monitor) =
-        acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 100).unwrap();
+    let (producer, monitor) = acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 100).unwrap();
     port.shared.install_monitor(producer);
     let old = port.next_id();
     port.activate(old, port.session.device_epoch());
@@ -135,15 +114,9 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     let format = session.format().unwrap();
-    assert_eq!(
-        (format.device_sample_rate, format.device_channels),
-        (24_000, 2)
-    );
+    assert_eq!((format.device_sample_rate, format.device_channels), (24_000, 2));
     assert_eq!(format.device_id, "replacement");
-    assert_eq!(
-        (format.capture_sample_rate, format.capture_channels),
-        (48_000, 1)
-    );
+    assert_eq!((format.capture_sample_rate, format.capture_channels), (48_000, 1));
     assert_eq!((format.sample_rate, format.channels), (48_000, 1));
     let captured = session.position().captured;
     assert!(captured > 1600);
@@ -167,22 +140,10 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
 #[test]
 fn reset_rejects_old_capture_even_if_the_owner_has_not_serviced_its_wakeup() {
     let clock = Arc::new(acacia_audio_clock::DspClock::new(48_000));
-    let (writer, mut reader) = capture_ring(
-        32,
-        1,
-        48_000,
-        clock.clone(),
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let (writer, mut reader) =
+        capture_ring(32, 1, 48_000, clock.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
     let (wake, _) = crossbeam_channel::bounded(1);
-    let port = CapturePort::new(
-        writer,
-        None,
-        crate::session::Session::for_clock(&clock).clone(),
-        wake,
-    )
-    .unwrap();
+    let port = CapturePort::new(writer, None, crate::session::Session::for_clock(&clock).clone(), wake).unwrap();
     let old = port.next_id();
     port.activate(old, port.session.device_epoch());
     port.write(old, &[0.1, 0.2], timestamp());
@@ -209,22 +170,10 @@ fn reset_rejects_old_capture_even_if_the_owner_has_not_serviced_its_wakeup() {
 #[test]
 fn active_route_change_rejects_old_pcm_and_old_errors_before_the_owner_rebuilds() {
     let clock = Arc::new(acacia_audio_clock::DspClock::new(48_000));
-    let (writer, mut reader) = capture_ring(
-        32,
-        1,
-        48_000,
-        clock.clone(),
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let (writer, mut reader) =
+        capture_ring(32, 1, 48_000, clock.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
     let (wake, _) = crossbeam_channel::bounded(1);
-    let port = CapturePort::new(
-        writer,
-        None,
-        crate::session::Session::for_clock(&clock).clone(),
-        wake,
-    )
-    .unwrap();
+    let port = CapturePort::new(writer, None, crate::session::Session::for_clock(&clock).clone(), wake).unwrap();
     let old = port.next_id();
     port.activate(old, port.session.device_epoch());
     port.write(old, &[0.1], timestamp());
@@ -257,27 +206,14 @@ fn active_route_change_rejects_old_pcm_and_old_errors_before_the_owner_rebuilds(
 fn capture_failure_during_interruption_is_recoverable_but_live_unplug_is_terminal() {
     for interrupted in [false, true] {
         let clock = Arc::new(acacia_audio_clock::DspClock::new(48_000));
-        let (writer, _) = capture_ring(
-            32,
-            1,
-            48_000,
-            clock.clone(),
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .unwrap();
+        let (writer, _) =
+            capture_ring(32, 1, 48_000, clock.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
         let (wake, events) = crossbeam_channel::bounded(1);
-        let port = CapturePort::new(
-            writer,
-            None,
-            crate::session::Session::for_clock(&clock).clone(),
-            wake,
-        )
-        .unwrap();
+        let port = CapturePort::new(writer, None, crate::session::Session::for_clock(&clock).clone(), wake).unwrap();
         let id = port.next_id();
         port.activate(id, port.session.device_epoch());
         if interrupted {
-            port.session
-                .interrupted(crate::AudioSessionReason::Interruption);
+            port.session.interrupted(crate::AudioSessionReason::Interruption);
         }
         port.error(
             id,
@@ -293,31 +229,17 @@ fn capture_failure_during_interruption_is_recoverable_but_live_unplug_is_termina
 #[test]
 fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
     let clock = Arc::new(acacia_audio_clock::DspClock::new(48_000));
-    let (writer, mut reader) = capture_ring(
-        32,
-        1,
-        48_000,
-        clock.clone(),
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let (writer, mut reader) =
+        capture_ring(32, 1, 48_000, clock.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
     let (wake, events) = crossbeam_channel::bounded(1);
-    let port = CapturePort::new(
-        writer,
-        None,
-        crate::session::Session::for_clock(&clock).clone(),
-        wake,
-    )
-    .unwrap();
+    let port = CapturePort::new(writer, None, crate::session::Session::for_clock(&clock).clone(), wake).unwrap();
     let mut subscriber = port
         .shared
         .attach_pcm(|format, clock| {
             acacia_audio_pcm::subscribe(
                 format,
                 clock,
-                acacia_audio_pcm::AudioPcmOptions {
-                    capacity_frames: 16,
-                },
+                acacia_audio_pcm::AudioPcmOptions { capacity_frames: 16 },
                 None,
             )
         })
@@ -333,8 +255,7 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
             )
         })
         .unwrap();
-    let (producer, consumer) =
-        acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 10).unwrap();
+    let (producer, consumer) = acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 10).unwrap();
     port.shared.install_monitor(producer);
     let old = port.next_id();
     port.activate(old, port.session.device_epoch());
@@ -371,10 +292,7 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
     assert_eq!(next.frames, 2);
     assert!(next.discontinuous);
     assert_eq!(&samples[..2], &[0.5, 0.6]);
-    assert_eq!(
-        (reader.position().captured, reader.position().consumed),
-        (4, 4)
-    );
+    assert_eq!((reader.position().captured, reader.position().consumed), (4, 4));
     assert!(!subscriber.status().finished);
     assert_eq!(subscriber.read(&mut samples).unwrap().frames, 2);
     assert_eq!(&samples[..2], &[0.1, 0.2]);
@@ -394,22 +312,10 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
 #[test]
 fn callback_never_waits_for_a_replacement_and_marks_the_gap() {
     let clock = Arc::new(acacia_audio_clock::DspClock::new(48_000));
-    let (writer, mut reader) = capture_ring(
-        8,
-        1,
-        48_000,
-        clock.clone(),
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let (writer, mut reader) =
+        capture_ring(8, 1, 48_000, clock.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
     let (wake, _) = crossbeam_channel::bounded(1);
-    let port = CapturePort::new(
-        writer,
-        None,
-        crate::session::Session::for_clock(&clock).clone(),
-        wake,
-    )
-    .unwrap();
+    let port = CapturePort::new(writer, None, crate::session::Session::for_clock(&clock).clone(), wake).unwrap();
     let id = port.next_id();
     port.activate(id, port.session.device_epoch());
     let guard = port.writer.lock().unwrap();
@@ -424,10 +330,7 @@ fn callback_never_waits_for_a_replacement_and_marks_the_gap() {
         cpal::Error::with_message(cpal::ErrorKind::DeviceNotAvailable, "removed"),
     );
     assert!(port.terminal());
-    assert!(
-        !port.shared.lost(),
-        "only the owner publishes terminal loss"
-    );
+    assert!(!port.shared.lost(), "only the owner publishes terminal loss");
     assert!(port.take_error().unwrap().contains("removed"));
 }
 
@@ -442,12 +345,7 @@ fn capture_port_budget_refusal_and_last_callback_owner_release() {
         .unwrap();
     let (wake, _) = crossbeam_channel::bounded(1);
     assert!(matches!(
-        CapturePort::new(
-            writer,
-            None,
-            crate::session::Session::for_clock(&clock).clone(),
-            wake
-        ),
+        CapturePort::new(writer, None, crate::session::Session::for_clock(&clock).clone(), wake),
         Err(AudioError::MemoryBudget {
             category: Some(AudioMemoryCategory::Streams),
             available: 0,
@@ -458,18 +356,10 @@ fn capture_port_budget_refusal_and_last_callback_owner_release() {
     drop(reader);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 
-    memory
-        .set_limit(Some(AudioMemoryCategory::Streams), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Streams), u64::MAX).unwrap();
     let (writer, reader) = capture_ring(32, 1, 48_000, clock.clone(), &memory).unwrap();
     let (wake, _) = crossbeam_channel::bounded(1);
-    let port = CapturePort::new(
-        writer,
-        None,
-        crate::session::Session::for_clock(&clock).clone(),
-        wake,
-    )
-    .unwrap();
+    let port = CapturePort::new(writer, None, crate::session::Session::for_clock(&clock).clone(), wake).unwrap();
     let callback = port.clone();
     let all_bytes = memory.usage(None).reserved_bytes;
     assert!(all_bytes > ring_bytes);

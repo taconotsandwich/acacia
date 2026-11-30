@@ -1,21 +1,12 @@
 use super::*;
 use acacia_editor::presentation::asset_structure::AssetStructurePanel;
 
-fn row_source(
-    app: &App,
-    entity: acacia_core::Entity,
-    key: &str,
-    local: &str,
-) -> acacia_ui_mount::UiActionSource {
+fn row_source(app: &App, entity: acacia_core::Entity, key: &str, local: &str) -> acacia_ui_mount::UiActionSource {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let tree = document.element_handle("asset-structure").unwrap();
     let element = document
-        .collection_item_handle(
-            tree,
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
-            local,
-        )
+        .collection_item_handle(tree, &acacia_ui_mount::UiSelectionKey::Text(key.into()), local)
         .unwrap();
     acacia_ui_mount::UiActionSource::new(document, document.resolve(element).unwrap())
 }
@@ -25,12 +16,8 @@ fn context(app: &mut App, entity: acacia_core::Entity, key: &str) {
     let point = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, source.element)
-            .unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, source.element).unwrap();
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
@@ -77,9 +64,7 @@ fn command(app: &mut App, entity: acacia_core::Entity, id: &str) {
 fn native_structure_menu_inserts_through_document_history() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
     asset_preview::show(&mut app, "world-hierarchy", "asset-structure");
-    app.world
-        .resource_mut::<acacia_window::WindowMenus>()
-        .set_native(true);
+    app.world.resource_mut::<acacia_window::WindowMenus>().set_native(true);
     run_until_idle(&mut app);
     let panel = AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot);
     let before = panel.rows.len();
@@ -91,13 +76,11 @@ fn native_structure_menu_inserts_through_document_history() {
         .pop()
         .unwrap();
     assert!(request.menu.item("structure-insert-label").unwrap().enabled);
-    app.world
-        .resource_mut::<acacia_window::WindowMenus>()
-        .finish_context(
-            request.window,
-            request.id,
-            Ok(Some("structure-insert-label".into())),
-        );
+    app.world.resource_mut::<acacia_window::WindowMenus>().finish_context(
+        request.window,
+        request.id,
+        Ok(Some("structure-insert-label".into())),
+    );
     run_until_idle(&mut app);
     assert_eq!(
         AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot)
@@ -192,23 +175,13 @@ fn inline_structure_rename_edits_html_id_and_escape_discards_the_draft() {
     let snapshot = thread.handle().read().snapshot;
     let panel = AssetStructurePanel::from_snapshot(&snapshot);
     let target = panel.selected_id;
-    let asset = snapshot
-        .assets
-        .iter()
-        .find(|asset| asset.id == panel.asset_id)
-        .unwrap();
+    let asset = snapshot.assets.iter().find(|asset| asset.id == panel.asset_id).unwrap();
     let source_file = std::path::Path::new(&snapshot.project_path).join(&asset.path);
     let before = std::fs::read_to_string(&source_file).unwrap();
     context(&mut app, entity, &target);
     command(&mut app, entity, "structure-rename");
     assert!(
-        thread
-            .handle()
-            .read()
-            .snapshot
-            .presentation
-            .rename
-            .is_some(),
+        thread.handle().read().snapshot.presentation.rename.is_some(),
         "rename did not start: {:?}",
         thread
             .handle()
@@ -275,19 +248,12 @@ fn escape_in_the_structure_filter_keeps_the_filter_and_drops_focus() {
             acacia_ui_api::UiCollectionId::from_name("structure-rows"),
         )
         .map_or(0, |rows| rows.len());
-        (
-            acacia_ui_mount::presentation_text(document, field).unwrap(),
-            rows,
-        )
+        (acacia_ui_mount::presentation_text(document, field).unwrap(), rows)
     };
     let all = shown(&app).1;
     let filter = {
         let store = app.world.resource::<UiDocumentStore>();
-        store
-            .get(entity)
-            .unwrap()
-            .element_handle("structure-filter")
-            .unwrap()
+        store.get(entity).unwrap().element_handle("structure-filter").unwrap()
     };
     let at = menus::point(&app, entity, "structure-filter", None);
     click_at(&mut app, at);

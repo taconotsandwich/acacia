@@ -89,9 +89,7 @@ fn a_buffer_is_idle_once_the_gpu_is_done_with_it() {
             Some(MemoryIntent::CpuWriteOften),
         )
         .unwrap();
-    let copied = gpu
-        .create_buffer(&descriptor(BufferUsages::COPY_DST))
-        .unwrap();
+    let copied = gpu.create_buffer(&descriptor(BufferUsages::COPY_DST)).unwrap();
     assert_eq!(gpu.buffer_idle(&written).unwrap(), tracked);
 
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {

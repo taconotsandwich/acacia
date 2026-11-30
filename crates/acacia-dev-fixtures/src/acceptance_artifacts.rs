@@ -3,18 +3,14 @@ use std::{collections::BTreeSet, fs, path::Path, process::Command};
 use acacia_dev_support::workspace_artifacts::{ArtifactKind, require_produced};
 
 #[cfg(windows)]
-pub const ACCEPTANCE_TEST_WORKER: &str =
-    "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test.exe";
+pub const ACCEPTANCE_TEST_WORKER: &str = "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test.exe";
 #[cfg(not(windows))]
-pub const ACCEPTANCE_TEST_WORKER: &str =
-    "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test";
+pub const ACCEPTANCE_TEST_WORKER: &str = "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test";
 
 #[cfg(windows)]
-pub const ACCEPTANCE_WASM_BINDGEN: &str =
-    "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen.exe";
+pub const ACCEPTANCE_WASM_BINDGEN: &str = "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen.exe";
 #[cfg(not(windows))]
-pub const ACCEPTANCE_WASM_BINDGEN: &str =
-    "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen";
+pub const ACCEPTANCE_WASM_BINDGEN: &str = "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen";
 
 /// The folder the CLI installs into, and its build folder, which no other
 /// command reads or writes.
@@ -28,8 +24,8 @@ const WASM_BINDGEN_PACKAGE: &str = "wasm-bindgen";
 pub fn stage_wasm_bindgen(args: Vec<String>) -> Result<(), String> {
     require_no_args("acceptance-wasm-bindgen", &args)?;
     let root = acacia_dev_support::workspace_root()?;
-    let lock = fs::read_to_string(root.join("Cargo.lock"))
-        .map_err(|error| format!("read workspace Cargo.lock: {error}"))?;
+    let lock =
+        fs::read_to_string(root.join("Cargo.lock")).map_err(|error| format!("read workspace Cargo.lock: {error}"))?;
     let version = locked_wasm_bindgen_version(&lock)?;
     let executable = root.join(ACCEPTANCE_WASM_BINDGEN);
     if validate_wasm_bindgen(&executable, &version).is_err() {
@@ -67,9 +63,7 @@ fn install_wasm_bindgen(root: &Path, version: &str) -> Result<(), String> {
     if status.success() {
         Ok(())
     } else {
-        Err(format!(
-            "install wasm-bindgen-cli {version} failed with {status}"
-        ))
+        Err(format!("install wasm-bindgen-cli {version} failed with {status}"))
     }
 }
 
@@ -82,24 +76,20 @@ pub fn require_no_args(command: &str, args: &[String]) -> Result<(), String> {
 }
 
 fn locked_wasm_bindgen_version(lock: &str) -> Result<String, String> {
-    let document = toml::from_str::<toml::Value>(lock)
-        .map_err(|error| format!("parse workspace Cargo.lock: {error}"))?;
+    let document =
+        toml::from_str::<toml::Value>(lock).map_err(|error| format!("parse workspace Cargo.lock: {error}"))?;
     let packages = document
         .get("package")
         .and_then(toml::Value::as_array)
         .ok_or_else(|| "workspace Cargo.lock has no package inventory".to_owned())?;
     let versions = packages
         .iter()
-        .filter(|package| {
-            package.get("name").and_then(toml::Value::as_str) == Some(WASM_BINDGEN_PACKAGE)
-        })
+        .filter(|package| package.get("name").and_then(toml::Value::as_str) == Some(WASM_BINDGEN_PACKAGE))
         .filter_map(|package| package.get("version").and_then(toml::Value::as_str))
         .map(str::to_owned)
         .collect::<BTreeSet<_>>();
     if versions.len() != 1 {
-        return Err(
-            "workspace Cargo.lock must bind exactly one wasm-bindgen package version".to_owned(),
-        );
+        return Err("workspace Cargo.lock must bind exactly one wasm-bindgen package version".to_owned());
     }
     Ok(versions
         .into_iter()
@@ -108,12 +98,8 @@ fn locked_wasm_bindgen_version(lock: &str) -> Result<String, String> {
 }
 
 fn validate_wasm_bindgen(executable: &Path, version: &str) -> Result<(), String> {
-    let metadata = fs::metadata(executable).map_err(|error| {
-        format!(
-            "inspect installed wasm-bindgen {}: {error}",
-            executable.display()
-        )
-    })?;
+    let metadata = fs::metadata(executable)
+        .map_err(|error| format!("inspect installed wasm-bindgen {}: {error}", executable.display()))?;
     if !metadata.is_file() || metadata.len() == 0 {
         return Err(format!(
             "installed wasm-bindgen {} is not a nonempty regular file",

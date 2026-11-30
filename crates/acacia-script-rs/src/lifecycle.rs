@@ -60,9 +60,7 @@ impl Resource for NativeScriptStates {}
 
 impl NativeScriptStates {
     pub fn attachment_identity(&self, entity: Entity, component: ComponentTypeId) -> Option<u64> {
-        self.states
-            .get(&(entity, component))
-            .map(|state| state.identity)
+        self.states.get(&(entity, component)).map(|state| state.identity)
     }
 
     pub(crate) fn remove_instance(&mut self, entity: Entity, component: ComponentTypeId) {
@@ -117,23 +115,13 @@ impl NativeScriptStates {
     /// Whether this instance is lifecycle-active (its `OnEnable` fired and no
     /// `OnDisable` has fired since). Absent state reads as `false`.
     pub(crate) fn is_lifecycle_active(&self, entity: Entity, cid: ComponentTypeId) -> bool {
-        self.states
-            .get(&(entity, cid))
-            .is_some_and(|s| s.lifecycle_active)
+        self.states.get(&(entity, cid)).is_some_and(|s| s.lifecycle_active)
     }
 
     /// Record that this instance just crossed an enable/disable transition
     /// (creating the entry if absent - a clone's first `OnEnable`).
-    pub(crate) fn set_lifecycle_active(
-        &mut self,
-        entity: Entity,
-        cid: ComponentTypeId,
-        active: bool,
-    ) {
-        self.states
-            .entry((entity, cid))
-            .or_default()
-            .lifecycle_active = active;
+    pub(crate) fn set_lifecycle_active(&mut self, entity: Entity, cid: ComponentTypeId, active: bool) {
+        self.states.entry((entity, cid)).or_default().lifecycle_active = active;
     }
 
     /// Drop every entry for `entity` (across all its script columns). Called by
@@ -189,15 +177,8 @@ pub(crate) enum StateWriteKind {
 /// A toggle lands here and fires the transition it causes. A
 /// `lifecycle_active` advance re-settles its instance, because an earlier
 /// node's toggle may have landed against the value this one replaces.
-pub(crate) fn apply_state_writes(
-    world: &mut World,
-    seams: &ScriptSeams,
-    writes: Vec<DeferredStateWrite>,
-) {
-    let live: Vec<DeferredStateWrite> = writes
-        .into_iter()
-        .filter(|w| world.is_alive(w.entity))
-        .collect();
+pub(crate) fn apply_state_writes(world: &mut World, seams: &ScriptSeams, writes: Vec<DeferredStateWrite>) {
+    let live: Vec<DeferredStateWrite> = writes.into_iter().filter(|w| world.is_alive(w.entity)).collect();
     if live.is_empty() {
         return;
     }
@@ -259,16 +240,10 @@ pub(crate) fn push_declared_toggle(entity: Entity, cid: ComponentTypeId, enabled
 /// instance, not yet landed.
 pub(crate) fn declared_toggle(entity: Entity, cid: ComponentTypeId) -> Option<bool> {
     with_declared_toggles(|queue| {
-        queue
-            .borrow()
-            .iter()
-            .rev()
-            .find_map(|write| match write.kind {
-                StateWriteKind::Enabled(enabled) if write.entity == entity && write.cid == cid => {
-                    Some(enabled)
-                }
-                _ => None,
-            })
+        queue.borrow().iter().rev().find_map(|write| match write.kind {
+            StateWriteKind::Enabled(enabled) if write.entity == entity && write.cid == cid => Some(enabled),
+            _ => None,
+        })
     })
 }
 

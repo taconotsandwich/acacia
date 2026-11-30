@@ -7,11 +7,7 @@ use acacia_render::CameraViewportProviders;
 use crate::Camera2D;
 
 pub(crate) fn register(app: &mut App) {
-    if app
-        .world
-        .get_resource::<CameraViewportProviders>()
-        .is_none()
-    {
+    if app.world.get_resource::<CameraViewportProviders>().is_none() {
         app.add_resource(CameraViewportProviders::new());
     }
     app.world

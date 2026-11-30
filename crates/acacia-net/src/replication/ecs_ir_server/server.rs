@@ -7,9 +7,7 @@ use acacia_scripting_core::ScriptMutationBatch;
 
 use crate::core::net::ConnectionId;
 
-use super::super::bridge::{
-    MAX_REPLICATION_BRIDGE_PEERS, ReplicationBridgeRole, ReplicationBridgeSession,
-};
+use super::super::bridge::{MAX_REPLICATION_BRIDGE_PEERS, ReplicationBridgeRole, ReplicationBridgeSession};
 use super::super::entity::{MAX_ACTIVE_NETWORK_ENTITIES, NetworkEntityRegistry};
 use super::super::script::ScriptReplicationCatalog;
 use super::baseline::{PeerBaseline, SnapshotMaterializationCache};
@@ -18,18 +16,14 @@ use super::current::collect_native_dirty_scripts;
 use super::current::{collect_current_scripts, collect_dirty_scripts};
 use super::emission::emit_peer;
 use super::errors::EcsIrServerError;
-use super::membership::{
-    ServerEmitWork, ServerMembershipCache, desired_peer_membership, peer_interest_source,
-};
+use super::membership::{ServerEmitWork, ServerMembershipCache, desired_peer_membership, peer_interest_source};
 use super::references::ServerReferenceIdentities;
 use super::report::{
     EcsIrServerEmission, EcsIrServerPeerFailure, PeerEmission, PeerEmissionErrorDisposition,
-    global_bridge_backpressure, peer_emission_error_disposition, projected_replacement_count,
-    rotate_ready_peers,
+    global_bridge_backpressure, peer_emission_error_disposition, projected_replacement_count, rotate_ready_peers,
 };
 use super::{
-    MAX_ECS_IR_SERVER_RETAINED_ENTITIES, MAX_ECS_IR_SERVER_RETAINED_SCRIPT_FINGERPRINTS,
-    MAX_ECS_IR_SERVER_SCRIPTS,
+    MAX_ECS_IR_SERVER_RETAINED_ENTITIES, MAX_ECS_IR_SERVER_RETAINED_SCRIPT_FINGERPRINTS, MAX_ECS_IR_SERVER_SCRIPTS,
 };
 
 #[derive(Default)]
@@ -74,11 +68,7 @@ impl EcsIrServerReplication {
     }
 
     fn recompute_retained_counts(&mut self) {
-        self.retained_entities = self
-            .peers
-            .values()
-            .map(|baseline| baseline.known_entities.len())
-            .sum();
+        self.retained_entities = self.peers.values().map(|baseline| baseline.known_entities.len()).sum();
         self.retained_script_fingerprints = self
             .peers
             .values()
@@ -99,11 +89,8 @@ impl EcsIrServerReplication {
         if target_scripts > MAX_ECS_IR_SERVER_SCRIPTS {
             return Err(EcsIrServerError::PeerScriptBaselineLimit);
         }
-        let projected_entities = projected_replacement_count(
-            self.retained_entities,
-            baseline.known_entities.len(),
-            target_entities,
-        )?;
+        let projected_entities =
+            projected_replacement_count(self.retained_entities, baseline.known_entities.len(), target_entities)?;
         if projected_entities > MAX_ECS_IR_SERVER_RETAINED_ENTITIES {
             return Err(EcsIrServerError::AggregatePeerEntityBaselineLimit {
                 peer,
@@ -126,12 +113,7 @@ impl EcsIrServerReplication {
         Ok(())
     }
 
-    fn replace_retained_counts(
-        &mut self,
-        entities_before: usize,
-        scripts_before: usize,
-        baseline: &PeerBaseline,
-    ) {
+    fn replace_retained_counts(&mut self, entities_before: usize, scripts_before: usize, baseline: &PeerBaseline) {
         self.retained_entities = self
             .retained_entities
             .checked_sub(entities_before)
@@ -179,19 +161,14 @@ impl EcsIrServerReplication {
             );
         }
         for baseline in self.peers.values() {
-            dirty.extend(
-                baseline
-                    .script_fingerprints
-                    .iter()
-                    .filter_map(|(key, fingerprint)| {
-                        (fingerprint.input_ack.is_some()
-                            && current.scripts.contains_key(key)
-                            && world
-                                .get_resource::<super::super::ScriptInputProgress>()
-                                .is_none_or(|inputs| !inputs.server.contains_key(key)))
-                        .then_some(*key)
-                    }),
-            );
+            dirty.extend(baseline.script_fingerprints.iter().filter_map(|(key, fingerprint)| {
+                (fingerprint.input_ack.is_some()
+                    && current.scripts.contains_key(key)
+                    && world
+                        .get_resource::<super::super::ScriptInputProgress>()
+                        .is_none_or(|inputs| !inputs.server.contains_key(key)))
+                .then_some(*key)
+            }));
         }
         let native_read = world.change_read(&self.native_changes);
         #[cfg(feature = "native-script-replication")]
@@ -211,8 +188,7 @@ impl EcsIrServerReplication {
         for peer in ordered_peers {
             let mut baseline = self.peers.remove(&peer).unwrap_or_default();
             let interest_source = peer_interest_source(world, peer);
-            let peer_current = baseline.fully_emitted_membership_revision
-                == Some(membership_revision)
+            let peer_current = baseline.fully_emitted_membership_revision == Some(membership_revision)
                 && baseline.fully_emitted_interest_source == Some(interest_source)
                 && interest_source.is_stable();
             if peer_current
@@ -230,19 +206,14 @@ impl EcsIrServerReplication {
                 continue;
             }
 
-            let desired = (!peer_current)
-                .then(|| desired_peer_membership(world, peer, &current, interest_source));
+            let desired = (!peer_current).then(|| desired_peer_membership(world, peer, &current, interest_source));
             let entities_before = baseline.known_entities.len();
             let scripts_before = baseline.script_fingerprints.len();
             let target_entities = desired
                 .as_ref()
                 .map_or(entities_before, |desired| desired.entities.len());
-            let target_scripts = desired
-                .as_ref()
-                .map_or(scripts_before, |desired| desired.scripts.len());
-            if let Err(error) =
-                self.preflight_peer_baseline(peer, &baseline, target_entities, target_scripts)
-            {
+            let target_scripts = desired.as_ref().map_or(scripts_before, |desired| desired.scripts.len());
+            if let Err(error) = self.preflight_peer_baseline(peer, &baseline, target_entities, target_scripts) {
                 self.peers.insert(peer, baseline);
                 match peer_emission_error_disposition(&error) {
                     PeerEmissionErrorDisposition::Resumable => blocked_peers.push(peer),
@@ -264,10 +235,7 @@ impl EcsIrServerReplication {
                 continue;
             }
             let retained_before = baseline.last_retained_sequence;
-            let mut report = PeerEmission {
-                chunks: 0,
-                bytes: 0,
-            };
+            let mut report = PeerEmission { chunks: 0, bytes: 0 };
             let result = emit_peer(
                 peer,
                 &mut baseline,
@@ -343,11 +311,7 @@ impl EcsIrServerReplication {
         })
     }
 
-    pub fn acknowledge(
-        &mut self,
-        peer: ConnectionId,
-        sequence: NonZeroU64,
-    ) -> Result<bool, EcsIrServerError> {
+    pub fn acknowledge(&mut self, peer: ConnectionId, sequence: NonZeroU64) -> Result<bool, EcsIrServerError> {
         let baseline = self
             .peers
             .get_mut(&peer)
@@ -404,16 +368,10 @@ impl EcsIrServerReplication {
     }
 
     pub fn initial_state_emitted(&self, peer: ConnectionId) -> bool {
-        self.peers
-            .get(&peer)
-            .is_some_and(|baseline| baseline.initialized)
+        self.peers.get(&peer).is_some_and(|baseline| baseline.initialized)
     }
 
-    pub(crate) fn peer_knows_entity(
-        &self,
-        peer: ConnectionId,
-        entity: super::super::NetworkEntityId,
-    ) -> bool {
+    pub(crate) fn peer_knows_entity(&self, peer: ConnectionId, entity: super::super::NetworkEntityId) -> bool {
         self.peers
             .get(&peer)
             .is_some_and(|baseline| baseline.known_entities.contains(&entity))
@@ -427,10 +385,7 @@ impl EcsIrServerReplication {
         registry_instance: u64,
     ) -> Result<Vec<ConnectionId>, EcsIrServerError> {
         let status = bridge.status();
-        if !matches!(
-            status.role,
-            ReplicationBridgeRole::Server | ReplicationBridgeRole::Host
-        ) {
+        if !matches!(status.role, ReplicationBridgeRole::Server | ReplicationBridgeRole::Host) {
             return Err(EcsIrServerError::InvalidBridgeRole { role: status.role });
         }
         if status.generation == 0 {

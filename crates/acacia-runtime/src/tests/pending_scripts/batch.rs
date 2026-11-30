@@ -3,14 +3,13 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use acacia_scripting_core::managed_dispatch::ManagedDispatchState;
 use acacia_scripting_core::script_packet::{
-    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketStatus,
-    PacketView, ScriptDispatchControl,
+    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketStatus, PacketView,
+    ScriptDispatchControl,
 };
 use {
     acacia_script_fields::GCHandle,
     acacia_scripting_core::{
-        CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptSlot,
-        ScriptTypeId, ScriptTypeMap,
+        CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptSlot, ScriptTypeId, ScriptTypeMap,
     },
 };
 
@@ -51,16 +50,13 @@ unsafe extern "C" fn create_two_scripts(
         offset += 2;
         let name = std::str::from_utf8(&request[offset..offset + name_len]).unwrap();
         offset += name_len;
-        let fields_len =
-            u32::from_le_bytes(request[offset..offset + 4].try_into().unwrap()) as usize;
+        let fields_len = u32::from_le_bytes(request[offset..offset + 4].try_into().unwrap()) as usize;
         offset += 4 + fields_len;
 
         response.extend_from_slice(&entity_bits.to_le_bytes());
         response.extend_from_slice(&script_type_id_from_name(name).to_le_bytes());
         response.extend_from_slice(&next_handle.to_le_bytes());
-        response.extend_from_slice(
-            &(CallbackMask::CB_AWAKE | CallbackMask::CB_ON_ENABLE).to_le_bytes(),
-        );
+        response.extend_from_slice(&(CallbackMask::CB_AWAKE | CallbackMask::CB_ON_ENABLE).to_le_bytes());
         response.extend_from_slice(&[0; 6]);
         next_handle += 1;
     }
@@ -114,10 +110,8 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
         )
         .unwrap();
     let fail = controls.iter().any(|control| {
-        (control.control == ScriptDispatchControl::Awake
-            && FAIL_ON_AWAKE.swap(false, Ordering::AcqRel))
-            || (control.control == ScriptDispatchControl::BindAttachment
-                && FAIL_ON_BIND.swap(false, Ordering::AcqRel))
+        (control.control == ScriptDispatchControl::Awake && FAIL_ON_AWAKE.swap(false, Ordering::AcqRel))
+            || (control.control == ScriptDispatchControl::BindAttachment && FAIL_ON_BIND.swap(false, Ordering::AcqRel))
     });
     let mut observed = OBSERVED.lock().unwrap();
     for control in controls {
@@ -129,11 +123,7 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
                     "batch test attachments",
                 )
                 .unwrap();
-            observed.extend(
-                entries
-                    .iter()
-                    .map(|entry| (control.control, entry.script_type_id)),
-            );
+            observed.extend(entries.iter().map(|entry| (control.control, entry.script_type_id)));
         } else {
             let entries = request
                 .records::<DispatchLifecycleEntry>(
@@ -142,11 +132,7 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
                     "batch test lifecycle entries",
                 )
                 .unwrap();
-            observed.extend(
-                entries
-                    .iter()
-                    .map(|entry| (control.control, entry.script_type_id)),
-            );
+            observed.extend(entries.iter().map(|entry| (control.control, entry.script_type_id)));
         }
     }
     drop(observed);
@@ -156,13 +142,7 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
     } else {
         PacketStatus::Ok
     };
-    crate::managed_scripts::test_support::write_test_dispatch_response(
-        packet,
-        request_header,
-        status,
-        false,
-        "",
-    )
+    crate::managed_scripts::test_support::write_test_dispatch_response(packet, request_header, status, false, "")
 }
 
 fn test_world() -> acacia_ecs::World {
@@ -210,9 +190,7 @@ fn test_world() -> acacia_ecs::World {
 }
 
 fn add_pending(world: &mut acacia_ecs::World, entity: acacia_core::Entity, script_name: &str) {
-    if let Some(pending) =
-        world.get_component_mut::<acacia_script_fields::PendingScriptFields>(entity)
-    {
+    if let Some(pending) = world.get_component_mut::<acacia_script_fields::PendingScriptFields>(entity) {
         pending.insert_authored_fields(
             script_name.to_owned(),
             acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),
@@ -366,9 +344,7 @@ fn register_listener(world: &mut acacia_ecs::World) {
         "Listener",
         acacia_core::ComponentTypeId::of::<Listener>(),
         std::sync::Arc::new(
-            |world: &mut acacia_ecs::World,
-             entity: acacia_core::Entity,
-             _: &acacia_binary::Value| {
+            |world: &mut acacia_ecs::World, entity: acacia_core::Entity, _: &acacia_binary::Value| {
                 world.add_component(entity, Listener);
                 Ok(())
             },
@@ -392,12 +368,7 @@ fn runtime_attach_adds_a_missing_required_script() {
 
     let report = attach_pending_managed_scripts_report(&mut world);
 
-    assert_eq!(
-        (report.attached, report.failed),
-        (2, 0),
-        "{:?}",
-        report.failed_details
-    );
+    assert_eq!((report.attached, report.failed), (2, 0), "{:?}", report.failed_details);
     let store = world.resource::<ManagedScriptStore>();
     assert!(store.contains(entity, a));
     assert!(store.contains(entity, b));
@@ -423,12 +394,7 @@ fn runtime_attach_adds_a_missing_required_native_component() {
 
     let report = attach_pending_managed_scripts_report(&mut world);
 
-    assert_eq!(
-        (report.attached, report.failed),
-        (2, 0),
-        "{:?}",
-        report.failed_details
-    );
+    assert_eq!((report.attached, report.failed), (2, 0), "{:?}", report.failed_details);
     assert!(world.get_component::<Listener>(entity).is_some());
     assert!(world.resource::<ManagedScriptStore>().contains(entity, b));
 }
@@ -447,10 +413,7 @@ fn runtime_attach_fails_a_script_whose_requirement_cannot_be_added() {
 
     let report = attach_pending_managed_scripts_report(&mut world);
 
-    assert_eq!(
-        (report.attempted, report.attached, report.failed),
-        (1, 0, 1)
-    );
+    assert_eq!((report.attempted, report.attached, report.failed), (1, 0, 1));
     assert_eq!(report.missing_scripts, 0);
     assert!(
         report.failed_details[0].contains("acacia.component.Missing"),

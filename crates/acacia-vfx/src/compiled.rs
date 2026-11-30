@@ -17,8 +17,8 @@ use crate::budget::CullingConfig;
 use crate::buffer::TRAIL_SAMPLES;
 use crate::curve::{Curve, Gradient};
 use crate::effect::{
-    EmitFrom, EmitterShapeDesc, InheritModeDesc, ModifierDesc, ParticleEffect, RenderConfig,
-    RenderMode, ShapeOptions, SimulationSpace, SubEmitterDesc,
+    EmitFrom, EmitterShapeDesc, InheritModeDesc, ModifierDesc, ParticleEffect, RenderConfig, RenderMode, ShapeOptions,
+    SimulationSpace, SubEmitterDesc,
 };
 use crate::events::{CollisionConfig, CollisionMode, EventConfig, ParticleDimension};
 use crate::lod::LodConfig;
@@ -131,23 +131,14 @@ impl CompiledEffect {
         let lifecycle = CompiledLifecycle {
             duration: effect.lifecycle.cycle_length(),
             looping: effect.lifecycle.looping,
-            start_delay: CompiledValue::compile(
-                &effect.lifecycle.start_delay,
-                &mut luts,
-                params,
-                0.0,
-            ),
-            prewarm: effect.lifecycle.prewarm
-                && effect.lifecycle.looping
-                && effect.lifecycle.cycle_length().is_some(),
+            start_delay: CompiledValue::compile(&effect.lifecycle.start_delay, &mut luts, params, 0.0),
+            prewarm: effect.lifecycle.prewarm && effect.lifecycle.looping && effect.lifecycle.cycle_length().is_some(),
             local: effect.lifecycle.simulation_space == SimulationSpace::Local,
             max_particles: effect.lifecycle.max_particles,
         };
         let emission = &effect.emission;
-        let rate_over_time =
-            CompiledValue::compile(&emission.rate_over_time, &mut luts, params, 0.0);
-        let rate_over_distance =
-            CompiledValue::compile(&emission.rate_over_distance, &mut luts, params, 0.0);
+        let rate_over_time = CompiledValue::compile(&emission.rate_over_time, &mut luts, params, 0.0);
+        let rate_over_distance = CompiledValue::compile(&emission.rate_over_distance, &mut luts, params, 0.0);
         let bursts = emission
             .bursts
             .iter()
@@ -165,12 +156,7 @@ impl CompiledEffect {
             speed: CompiledValue::compile(&init.speed, &mut luts, params, 0.0),
             size: CompiledValue::compile(&init.size, &mut luts, params, 1.0),
             rotation: CompiledValue::compile(&init.rotation, &mut luts, params, 0.0),
-            angular_velocity: CompiledValue::compile(
-                &init.angular_velocity,
-                &mut luts,
-                params,
-                0.0,
-            ),
+            angular_velocity: CompiledValue::compile(&init.angular_velocity, &mut luts, params, 0.0),
             color: CompiledColor::compile(&init.color, &mut luts, params, Vec4::ONE),
         };
         let ops = CompiledOps::compile(&effect.modifiers, &mut luts, params);
@@ -178,10 +164,8 @@ impl CompiledEffect {
         let trail_width = CompiledValue::compile(&trail.width, &mut luts, params, 1.0);
         let trail_interval = sanitized(trail.lifetime, 0.0).max(0.0) / (TRAIL_SAMPLES - 1) as f32;
         let layout = BufferLayout {
-            color: initial.color.as_constant() != Some(Vec4::ONE)
-                || ops.any(|op| matches!(op, Op::Color { .. })),
-            size: initial.size.as_constant() != Some(1.0)
-                || ops.any(|op| matches!(op, Op::Size { .. })),
+            color: initial.color.as_constant() != Some(Vec4::ONE) || ops.any(|op| matches!(op, Op::Color { .. })),
+            size: initial.size.as_constant() != Some(1.0) || ops.any(|op| matches!(op, Op::Size { .. })),
             rotation: initial.rotation.as_constant() != Some(0.0)
                 || initial.angular_velocity.as_constant() != Some(0.0)
                 || ops.any(|op| matches!(op, Op::Rotation { .. })),
@@ -278,12 +262,7 @@ impl CompiledEffectCache {
     /// Warn, once per effect and target, about the features of `effect` (the
     /// asset `id`, already compiled by [`get`](Self::get)) that `target`
     /// does not run. The runtime skips them.
-    pub(crate) fn report_capabilities(
-        &mut self,
-        id: AssetId,
-        effect: &ParticleEffect,
-        target: ValidationTarget,
-    ) {
+    pub(crate) fn report_capabilities(&mut self, id: AssetId, effect: &ParticleEffect, target: ValidationTarget) {
         let Some(entry) = self.entries.get_mut(&id) else {
             return;
         };
@@ -302,8 +281,7 @@ impl CompiledEffectCache {
 
     /// Drop entries whose asset is no longer loaded.
     pub fn prune(&mut self) {
-        self.entries
-            .retain(|_, entry| entry.source.strong_count() > 0);
+        self.entries.retain(|_, entry| entry.source.strong_count() > 0);
     }
 }
 

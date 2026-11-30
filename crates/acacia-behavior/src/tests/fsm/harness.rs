@@ -1,8 +1,6 @@
 use std::collections::HashMap;
 
-use super::super::{
-    FsmCompletion, FsmError, FsmRequest, FsmResponse, FsmRuntime, FsmStateChange, FsmTimerSnapshot,
-};
+use super::super::{FsmCompletion, FsmError, FsmRequest, FsmResponse, FsmRuntime, FsmStateChange, FsmTimerSnapshot};
 use crate::{BehaviorGraph, FsmRegion, LayerStatus, RegionBody, StateId};
 
 #[derive(Clone, Debug)]
@@ -128,11 +126,7 @@ pub(super) struct Harness {
 }
 
 impl Harness {
-    pub(super) fn new(
-        initial: &'static str,
-        states: &[StateSpec],
-        transitions: &[TransitionSpec],
-    ) -> Self {
+    pub(super) fn new(initial: &'static str, states: &[StateSpec], transitions: &[TransitionSpec]) -> Self {
         let graph = compile_graph(initial, states, transitions);
         let region = graph.root_region();
         let RegionBody::Fsm(definition) = graph.region(region).body() else {
@@ -293,11 +287,7 @@ impl Harness {
     }
 }
 
-fn compile_graph(
-    initial: &str,
-    states: &[StateSpec],
-    transitions: &[TransitionSpec],
-) -> BehaviorGraph {
+fn compile_graph(initial: &str, states: &[StateSpec], transitions: &[TransitionSpec]) -> BehaviorGraph {
     let mut bodies = Vec::new();
     for body in states.iter().filter_map(|state| state.body) {
         if !bodies.contains(&body) {

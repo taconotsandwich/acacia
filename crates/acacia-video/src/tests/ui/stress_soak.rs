@@ -98,9 +98,7 @@ fn rapid_source_replacement_64_times_discards_in_flight_frames() {
         let stale_range = stale_frame.color.range;
         let (stream, decode_gate, old_decoder_dropped, stale_frame_returned) =
             crate::stream::tests::gated_stream_for_clip(current_clip, &decode_budget, stale_frame);
-        let held_stale = stream
-            .current()
-            .expect("controlled stream holds stale frame");
+        let held_stale = stream.current().expect("controlled stream holds stale frame");
         assert_eq!(held_stale.pts, stale_pts);
         assert_eq!(held_stale.color.range, stale_range);
         {
@@ -163,10 +161,7 @@ fn rapid_source_replacement_64_times_discards_in_flight_frames() {
                 );
                 break;
             }
-            assert!(
-                Instant::now() < deadline,
-                "replacement player did not settle"
-            );
+            assert!(Instant::now() < deadline, "replacement player did not settle");
             std::thread::sleep(Duration::from_millis(1));
         }
     }
@@ -204,10 +199,7 @@ fn playing_file_hot_reload_16_times_replaces_the_live_clip() {
         (
             id.clone(),
             session.clip().clone(),
-            state
-                .snapshot(id.token())
-                .expect("initial snapshot")
-                .generation,
+            state.snapshot(id.token()).expect("initial snapshot").generation,
         )
     };
     let decode_budget = world.resource::<VideoState>().budget();
@@ -229,29 +221,21 @@ fn playing_file_hot_reload_16_times_replaces_the_live_clip() {
             let replacement = handle.get().expect("hot-reloaded clip");
             let replacement_visible = !Arc::ptr_eq(&previous_clip, &replacement);
             let state = world.resource::<VideoState>();
-            let session = state
-                .sessions
-                .get(&id)
-                .expect("playing file session survives");
-            let presented_matches = session.presented().is_some_and(|presented| {
-                presented.frame.color.range == expected_range && presented.frame.pts <= 1e-9
-            });
+            let session = state.sessions.get(&id).expect("playing file session survives");
+            let presented_matches = session
+                .presented()
+                .is_some_and(|presented| presented.frame.color.range == expected_range && presented.frame.pts <= 1e-9);
             if replacement_visible && session.presented().is_some() && !presented_matches {
                 stale_frame_observations += 1;
             }
             let ready = session.state() == PlaybackState::Playing
-                && session
-                    .stream()
-                    .is_some_and(|stream| stream.matches_clip(&replacement))
+                && session.stream().is_some_and(|stream| stream.matches_clip(&replacement))
                 && presented_matches;
             if replacement_visible && ready && decode_budget.live_decoders() == 1 {
                 previous_clip = replacement;
                 break;
             }
-            assert!(
-                Instant::now() < deadline,
-                "filesystem hot reload did not settle"
-            );
+            assert!(Instant::now() < deadline, "filesystem hot reload did not settle");
             std::thread::sleep(Duration::from_millis(1));
         }
         let generation = world

@@ -197,11 +197,7 @@ pub enum SnapshotError {
     HeightmapSizeMismatch { before: usize, after: usize },
     /// `before` and `after` splatmap buffers differed in length.
     #[error("splatmap chunk {chunk} before/after size mismatch: before={before}, after={after}")]
-    SplatmapSizeMismatch {
-        chunk: usize,
-        before: usize,
-        after: usize,
-    },
+    SplatmapSizeMismatch { chunk: usize, before: usize, after: usize },
     /// `before` and `after` hole-mask buffers differed in length.
     #[error("hole-mask before/after size mismatch: before={before}, after={after}")]
     HolesSizeMismatch { before: usize, after: usize },
@@ -309,12 +305,7 @@ impl Default for UndoStack {
 /// zero-filled — the loader validates resolution so this should not
 /// happen at runtime, but the function stays defensive for hand-built
 /// `TileData`.
-pub fn crop_heightmap(
-    heightmap: &[u8],
-    resolution: u32,
-    region: TexelRect,
-    bytes_per_texel: usize,
-) -> Vec<u8> {
+pub fn crop_heightmap(heightmap: &[u8], resolution: u32, region: TexelRect, bytes_per_texel: usize) -> Vec<u8> {
     let region = region.clip_to(resolution);
     if region.is_empty() {
         return Vec::new();
@@ -387,9 +378,7 @@ pub fn crop_hole_mask(mask: &HoleMask, region: TexelRect) -> Vec<u32> {
         for x in region.x..region.x_end() {
             // The clip above guarantees `(x, y)` is inside the mask
             // so `is_hole` cannot fail.
-            let bit = mask
-                .is_hole(x, y)
-                .expect("clipped indices are inside the mask");
+            let bit = mask.is_hole(x, y).expect("clipped indices are inside the mask");
             if bit {
                 out[bit_idx / 32] |= 1u32 << (bit_idx % 32);
             }

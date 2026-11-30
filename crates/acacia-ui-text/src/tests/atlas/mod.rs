@@ -6,12 +6,7 @@ mod stroke;
 
 /// A key for a glyph of a face that is drawn upright and not instanced to a
 /// weight, which every test here that is not about those inputs wants.
-fn upright(
-    font_id: cosmic_text::fontdb::ID,
-    glyph_id: u16,
-    font_size: f32,
-    target_scale: f32,
-) -> GlyphKey {
+fn upright(font_id: cosmic_text::fontdb::ID, glyph_id: u16, font_size: f32, target_scale: f32) -> GlyphKey {
     GlyphKey::new(
         font_id,
         glyph_id,
@@ -126,10 +121,7 @@ fn test_atlas(width: u32, height: u32) -> GlyphAtlas {
 }
 
 fn write_region(atlas: &mut GlyphAtlas, region: AtlasRegion, pixels: &[u8]) {
-    assert_eq!(
-        pixels.len(),
-        (region.width as usize) * (region.height as usize)
-    );
+    assert_eq!(pixels.len(), (region.width as usize) * (region.height as usize));
     let mut src = 0;
     for row in 0..region.height as u32 {
         let dst_start = ((region.y as u32 + row) * atlas.width + region.x as u32) as usize;
@@ -184,14 +176,8 @@ fn atlas_growth_relocates_cached_glyph_pixels() {
 
     assert_eq!(atlas.width(), 16);
     assert_eq!(atlas.height(), 16);
-    assert_eq!(
-        read_region(&atlas, *atlas.lookup(&key_a).unwrap()),
-        pixels_a.to_vec()
-    );
-    assert_eq!(
-        read_region(&atlas, *atlas.lookup(&key_b).unwrap()),
-        pixels_b.to_vec()
-    );
+    assert_eq!(read_region(&atlas, *atlas.lookup(&key_a).unwrap()), pixels_a.to_vec());
+    assert_eq!(read_region(&atlas, *atlas.lookup(&key_b).unwrap()), pixels_b.to_vec());
     assert!(atlas.is_dirty());
 }
 
@@ -249,10 +235,7 @@ fn atlas_insert_and_growth_preserve_transparent_gutters_and_glyph_metrics() {
     let mut atlas = test_atlas(32, 32);
     let original = atlas.get_or_insert(&mut fonts, key, cache_key).unwrap();
     let pixels = read_region(&atlas, original);
-    assert_eq!(
-        pixels[0], 255,
-        "the fallback outline touches its bitmap edge"
-    );
+    assert_eq!(pixels[0], 255, "the fallback outline touches its bitmap edge");
     assert_gutter(&atlas, original);
     assert_eq!(atlas.placement_revision(), 0);
 
@@ -269,20 +252,10 @@ fn atlas_insert_and_growth_preserve_transparent_gutters_and_glyph_metrics() {
 }
 
 #[cfg(feature = "embedded-font")]
-fn shape(
-    font_system: &mut FontSystem,
-    text: &str,
-    font_size: f32,
-    line_height: f32,
-) -> crate::shaped_text::ShapedText {
+fn shape(font_system: &mut FontSystem, text: &str, font_size: f32, line_height: f32) -> crate::shaped_text::ShapedText {
     let mut shaper = crate::shaper::TextShaper::new(font_system, font_size, line_height);
     let prepared = crate::prepared_text::PreparedText::verbatim(text);
-    shaper.shape(
-        font_system,
-        &prepared,
-        crate::shaper::TextAttributes::default(),
-        500.0,
-    )
+    shaper.shape(font_system, &prepared, crate::shaper::TextAttributes::default(), 500.0)
 }
 
 #[cfg(feature = "embedded-font")]
@@ -495,10 +468,7 @@ fn ink_at_weight(weight: u16) -> (u32, u16, f32) {
     let region = atlas
         .get_or_insert(&mut font_system, key, cache_key)
         .expect("embedded font rasterizes H");
-    let ink = read_region(&atlas, region)
-        .iter()
-        .map(|&alpha| u32::from(alpha))
-        .sum();
+    let ink = read_region(&atlas, region).iter().map(|&alpha| u32::from(alpha)).sum();
     (ink, region.width, glyph.advance_width)
 }
 
@@ -510,17 +480,11 @@ fn bold_asked_of_a_regular_face_is_drawn_emboldened() {
     let (regular, regular_width, regular_advance) = ink_at_weight(400);
     let (medium, _, _) = ink_at_weight(500);
     let (bold, bold_width, bold_advance) = ink_at_weight(700);
-    assert_eq!(
-        medium, regular,
-        "a weight below bold draws the regular face"
-    );
+    assert_eq!(medium, regular, "a weight below bold draws the regular face");
     assert!(
         bold as f32 >= regular as f32 * 1.15,
         "bold lays down more ink than regular: {bold} against {regular}"
     );
-    assert!(
-        bold_width >= regular_width,
-        "emboldening never narrows a glyph"
-    );
+    assert!(bold_width >= regular_width, "emboldening never narrows a glyph");
     assert!((bold_advance - regular_advance - 16.0 / 24.0).abs() < 0.001);
 }

@@ -4,9 +4,7 @@ use acacia_api_desc::{DescriptorValue, FieldDescriptor, FieldType};
 use acacia_node::SerializedReferenceTable;
 
 use crate::host::{object_bool_field, object_f64_field, object_i64_field, object_string_field};
-use crate::state::{
-    EditorStateError, format_component_json, format_component_value, parse_component_field_value,
-};
+use crate::state::{EditorStateError, format_component_json, format_component_value, parse_component_field_value};
 use acacia_editor_protocol::EditorHostValue;
 
 pub(in crate::host::routes::inspection) fn property_value_for_field(
@@ -27,9 +25,7 @@ fn property_value_from_toml(
     refs: Option<&SerializedReferenceTable>,
 ) -> EditorHostValue {
     match ty {
-        FieldType::Bool => {
-            property_scalar_value("Bool", "boolValue", value.as_bool().unwrap_or(false).into())
-        }
+        FieldType::Bool => property_scalar_value("Bool", "boolValue", value.as_bool().unwrap_or(false).into()),
         FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => property_scalar_value(
             "Int64",
             "int64Value",
@@ -41,15 +37,9 @@ fn property_value_from_toml(
             EditorHostValue::F64(toml_number(value).unwrap_or(0.0)),
         ),
         FieldType::String => property_text_value("String", value.as_str().unwrap_or_default()),
-        FieldType::Vec2 => {
-            property_vector_value("Vector2", "vector2Value", toml_number_list(value, 2))
-        }
-        FieldType::Vec3 => {
-            property_vector_value("Vector3", "vector3Value", toml_number_list(value, 3))
-        }
-        FieldType::Vec4 => {
-            property_vector_value("Vector4", "vector4Value", toml_number_list(value, 4))
-        }
+        FieldType::Vec2 => property_vector_value("Vector2", "vector2Value", toml_number_list(value, 2)),
+        FieldType::Vec3 => property_vector_value("Vector3", "vector3Value", toml_number_list(value, 3)),
+        FieldType::Vec4 => property_vector_value("Vector4", "vector4Value", toml_number_list(value, 4)),
         FieldType::Quat => property_vector_value(
             "Quaternion",
             "quaternionValue",
@@ -83,10 +73,9 @@ fn property_value_from_toml(
             "nodeValue",
             value.as_str().unwrap_or_default().to_string().into(),
         ),
-        FieldType::ComponentRef { component_type } => property_component_ref_value(
-            value.as_str().unwrap_or_default(),
-            component_type.key.as_str(),
-        ),
+        FieldType::ComponentRef { component_type } => {
+            property_component_ref_value(value.as_str().unwrap_or_default(), component_type.key.as_str())
+        }
         FieldType::Reference { contract } => {
             let reference_id = value
                 .as_integer()
@@ -124,18 +113,15 @@ fn property_value_from_toml(
 
 fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> EditorHostValue {
     match ty {
-        FieldType::Bool => {
-            property_scalar_value("Bool", "boolValue", value.as_bool().unwrap_or(false).into())
-        }
+        FieldType::Bool => property_scalar_value("Bool", "boolValue", value.as_bool().unwrap_or(false).into()),
         FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => property_scalar_value(
             "Int64",
             "int64Value",
-            EditorHostValue::I64(value.as_i64().unwrap_or_else(|| {
+            EditorHostValue::I64(
                 value
-                    .as_u64()
-                    .and_then(|value| i64::try_from(value).ok())
-                    .unwrap_or(0)
-            })),
+                    .as_i64()
+                    .unwrap_or_else(|| value.as_u64().and_then(|value| i64::try_from(value).ok()).unwrap_or(0)),
+            ),
         ),
         FieldType::F32 | FieldType::F64 => property_scalar_value(
             "Double",
@@ -143,15 +129,9 @@ fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> Editor
             EditorHostValue::F64(value.as_f64().unwrap_or(0.0)),
         ),
         FieldType::String => property_text_value("String", value.as_str().unwrap_or_default()),
-        FieldType::Vec2 => {
-            property_vector_value("Vector2", "vector2Value", json_number_list(value, 2))
-        }
-        FieldType::Vec3 => {
-            property_vector_value("Vector3", "vector3Value", json_number_list(value, 3))
-        }
-        FieldType::Vec4 => {
-            property_vector_value("Vector4", "vector4Value", json_number_list(value, 4))
-        }
+        FieldType::Vec2 => property_vector_value("Vector2", "vector2Value", json_number_list(value, 2)),
+        FieldType::Vec3 => property_vector_value("Vector3", "vector3Value", json_number_list(value, 3)),
+        FieldType::Vec4 => property_vector_value("Vector4", "vector4Value", json_number_list(value, 4)),
         FieldType::Quat => property_vector_value(
             "Quaternion",
             "quaternionValue",
@@ -185,10 +165,9 @@ fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> Editor
             "nodeValue",
             value.as_str().unwrap_or_default().to_string().into(),
         ),
-        FieldType::ComponentRef { component_type } => property_component_ref_value(
-            value.as_str().unwrap_or_default(),
-            component_type.key.as_str(),
-        ),
+        FieldType::ComponentRef { component_type } => {
+            property_component_ref_value(value.as_str().unwrap_or_default(), component_type.key.as_str())
+        }
         FieldType::Reference { contract } => {
             property_reference_value(value.as_u64().unwrap_or(0), None, &contract.declared_type)
         }
@@ -203,14 +182,10 @@ fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> Editor
                 })
                 .unwrap_or_default(),
         ),
-        FieldType::Table { fields } => {
-            property_table_value(fields, |field| match value.get(&field.name) {
-                Some(item) => property_value_from_json(&field.ty, item),
-                None => {
-                    property_value_for_field(&field.ty, None, field.default_value.as_ref(), None)
-                }
-            })
-        }
+        FieldType::Table { fields } => property_table_value(fields, |field| match value.get(&field.name) {
+            Some(item) => property_value_from_json(&field.ty, item),
+            None => property_value_for_field(&field.ty, None, field.default_value.as_ref(), None),
+        }),
         FieldType::Bytes | FieldType::Custom { .. } => property_null_value(),
     }
 }
@@ -221,29 +196,16 @@ fn property_default_value(ty: &FieldType) -> EditorHostValue {
         FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => {
             property_scalar_value("Int64", "int64Value", EditorHostValue::I64(0))
         }
-        FieldType::F32 | FieldType::F64 => {
-            property_scalar_value("Double", "doubleValue", EditorHostValue::F64(0.0))
-        }
+        FieldType::F32 | FieldType::F64 => property_scalar_value("Double", "doubleValue", EditorHostValue::F64(0.0)),
         FieldType::String => property_text_value("String", ""),
         FieldType::Vec2 => property_vector_value("Vector2", "vector2Value", Some(vec![0.0, 0.0])),
-        FieldType::Vec3 => {
-            property_vector_value("Vector3", "vector3Value", Some(vec![0.0, 0.0, 0.0]))
+        FieldType::Vec3 => property_vector_value("Vector3", "vector3Value", Some(vec![0.0, 0.0, 0.0])),
+        FieldType::Vec4 => property_vector_value("Vector4", "vector4Value", Some(vec![0.0, 0.0, 0.0, 0.0])),
+        FieldType::Quat => property_vector_value("Quaternion", "quaternionValue", Some(vec![0.0, 0.0, 0.0, 1.0])),
+        FieldType::Color => property_vector_value("Color", "colorValue", Some(vec![0.0, 0.0, 0.0, 1.0])),
+        FieldType::Enum { variants, .. } => {
+            property_text_value("Enum", variants.first().map(String::as_str).unwrap_or_default())
         }
-        FieldType::Vec4 => {
-            property_vector_value("Vector4", "vector4Value", Some(vec![0.0, 0.0, 0.0, 0.0]))
-        }
-        FieldType::Quat => property_vector_value(
-            "Quaternion",
-            "quaternionValue",
-            Some(vec![0.0, 0.0, 0.0, 1.0]),
-        ),
-        FieldType::Color => {
-            property_vector_value("Color", "colorValue", Some(vec![0.0, 0.0, 0.0, 1.0]))
-        }
-        FieldType::Enum { variants, .. } => property_text_value(
-            "Enum",
-            variants.first().map(String::as_str).unwrap_or_default(),
-        ),
         FieldType::AssetRef { asset_type } => {
             let mut fields = property_value_fields("Asset");
             fields.insert("assetValue".to_string(), String::new().into());
@@ -257,12 +219,8 @@ fn property_default_value(ty: &FieldType) -> EditorHostValue {
             EditorHostValue::Object(fields)
         }
         FieldType::EntityRef => property_scalar_value("Node", "nodeValue", String::new().into()),
-        FieldType::ComponentRef { component_type } => {
-            property_component_ref_value("", component_type.key.as_str())
-        }
-        FieldType::Reference { contract } => {
-            property_reference_value(0, None, &contract.declared_type)
-        }
+        FieldType::ComponentRef { component_type } => property_component_ref_value("", component_type.key.as_str()),
+        FieldType::Reference { contract } => property_reference_value(0, None, &contract.declared_type),
         FieldType::Array { .. } => property_array_value(Vec::new()),
         FieldType::Table { fields } => property_table_value(fields, |field| {
             property_value_for_field(&field.ty, None, field.default_value.as_ref(), None)
@@ -291,20 +249,13 @@ fn property_table_value(
     fields: &[FieldDescriptor],
     member: impl Fn(&FieldDescriptor) -> EditorHostValue,
 ) -> EditorHostValue {
-    let members = fields
-        .iter()
-        .map(|field| (field.name.clone(), member(field)))
-        .collect();
+    let members = fields.iter().map(|field| (field.name.clone(), member(field))).collect();
     let mut value = property_value_fields("Table");
     value.insert("fields".to_string(), EditorHostValue::Object(members));
     EditorHostValue::Object(value)
 }
 
-fn property_scalar_value(
-    kind: &'static str,
-    field: &'static str,
-    value: EditorHostValue,
-) -> EditorHostValue {
+fn property_scalar_value(kind: &'static str, field: &'static str, value: EditorHostValue) -> EditorHostValue {
     let mut fields = property_value_fields(kind);
     fields.insert(field.to_string(), value);
     EditorHostValue::Object(fields)
@@ -344,12 +295,10 @@ pub(in crate::host::routes::inspection) fn property_value_to_reference_type(
     value: &EditorHostValue,
 ) -> Result<Option<u64>, String> {
     let EditorHostValue::Object(fields) = value else {
-        return Err(
-            "Reference selection requires a ReferenceType property value object.".to_string(),
-        );
+        return Err("Reference selection requires a ReferenceType property value object.".to_string());
     };
-    let kind = object_string_field(fields, "kind")
-        .ok_or_else(|| "Reference selection requires field 'kind'.".to_string())?;
+    let kind =
+        object_string_field(fields, "kind").ok_or_else(|| "Reference selection requires field 'kind'.".to_string())?;
     if kind != "ReferenceType" {
         return Err(format!(
             "Reference selection requires kind 'ReferenceType', got '{kind}'; referenceId is a RID and cannot be used as a concrete type ID."
@@ -358,9 +307,7 @@ pub(in crate::host::routes::inspection) fn property_value_to_reference_type(
     let type_id = fields
         .get("typeId")
         .and_then(EditorHostValue::as_u64)
-        .ok_or_else(|| {
-            "ReferenceType property value requires non-negative 'typeId'.".to_string()
-        })?;
+        .ok_or_else(|| "ReferenceType property value requires non-negative 'typeId'.".to_string())?;
     Ok((type_id != 0).then_some(type_id))
 }
 
@@ -375,11 +322,7 @@ fn asset_reference_text(value: &str) -> &str {
     }
 }
 
-fn property_vector_value(
-    kind: &'static str,
-    field: &'static str,
-    values: Option<Vec<f64>>,
-) -> EditorHostValue {
+fn property_vector_value(kind: &'static str, field: &'static str, values: Option<Vec<f64>>) -> EditorHostValue {
     let mut fields = property_value_fields(kind);
     fields.insert(field.to_string(), f64_values(values.unwrap_or_default()));
     EditorHostValue::Object(fields)
@@ -488,16 +431,11 @@ fn f64_values(values: Vec<f64>) -> EditorHostValue {
 
 /// Whether a property value carries structure (an array or a table), which
 /// is written as a value rather than through a text form.
-pub(in crate::host::routes::inspection) fn is_structured_property_value(
-    value: &EditorHostValue,
-) -> bool {
+pub(in crate::host::routes::inspection) fn is_structured_property_value(value: &EditorHostValue) -> bool {
     let EditorHostValue::Object(fields) = value else {
         return false;
     };
-    matches!(
-        object_string_field(fields, "kind").as_deref(),
-        Some("Array" | "Table")
-    )
+    matches!(object_string_field(fields, "kind").as_deref(), Some("Array" | "Table"))
 }
 
 /// Converts a property value into the stored value for a field of type `ty`,
@@ -519,34 +457,21 @@ pub(in crate::host::routes::inspection) fn property_value_to_field_value(
     };
     match ty {
         FieldType::Array { element } => {
-            let EditorHostValue::List(items) =
-                structured_member(value, "Array", "items").map_err(invalid)?
-            else {
-                return Err(invalid(
-                    "Array property value 'items' must be a list.".into(),
-                ));
+            let EditorHostValue::List(items) = structured_member(value, "Array", "items").map_err(invalid)? else {
+                return Err(invalid("Array property value 'items' must be a list.".into()));
             };
             items
                 .iter()
                 .enumerate()
                 .map(|(index, item)| {
-                    property_value_to_field_value(
-                        element,
-                        item,
-                        component,
-                        &format!("{path}[{index}]"),
-                    )
+                    property_value_to_field_value(element, item, component, &format!("{path}[{index}]"))
                 })
                 .collect::<Result<Vec<_>, _>>()
                 .map(acacia_binary::Value::Array)
         }
         FieldType::Table { fields } => {
-            let EditorHostValue::Object(members) =
-                structured_member(value, "Table", "fields").map_err(invalid)?
-            else {
-                return Err(invalid(
-                    "Table property value 'fields' must be an object.".into(),
-                ));
+            let EditorHostValue::Object(members) = structured_member(value, "Table", "fields").map_err(invalid)? else {
+                return Err(invalid("Table property value 'fields' must be an object.".into()));
             };
             if let Some(unknown) = members
                 .keys()
@@ -557,12 +482,8 @@ pub(in crate::host::routes::inspection) fn property_value_to_field_value(
             let mut table = acacia_binary::Table::new();
             for field in fields {
                 if let Some(member) = members.get(&field.name) {
-                    let stored = property_value_to_field_value(
-                        &field.ty,
-                        member,
-                        component,
-                        &format!("{path}.{}", field.name),
-                    )?;
+                    let stored =
+                        property_value_to_field_value(&field.ty, member, component, &format!("{path}.{}", field.name))?;
                     table.insert(field.name.clone(), stored);
                 }
             }
@@ -576,11 +497,7 @@ pub(in crate::host::routes::inspection) fn property_value_to_field_value(
 }
 
 /// The `member` of a structured property value, checking its kind.
-fn structured_member<'a>(
-    value: &'a EditorHostValue,
-    kind: &str,
-    member: &str,
-) -> Result<&'a EditorHostValue, String> {
+fn structured_member<'a>(value: &'a EditorHostValue, kind: &str, member: &str) -> Result<&'a EditorHostValue, String> {
     let EditorHostValue::Object(fields) = value else {
         return Err(format!("Expected a {kind} property value object."));
     };

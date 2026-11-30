@@ -16,9 +16,7 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
     fs::write(&map_path, TMJ_TWO_TILE_LAYERS).expect("write tmj");
 
     let ctx = make_ctx(&map_path, &cache_dir);
-    let result = TiledMapImporter
-        .execute(&ctx, &mut ())
-        .expect("import should succeed");
+    let result = TiledMapImporter.execute(&ctx, &mut ()).expect("import should succeed");
 
     let node_count = result
         .outputs
@@ -49,14 +47,8 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
     assert_eq!(node_count, 1, "expected 1 Node output");
     assert_eq!(texture_count, 1, "expected 1 Texture output");
     assert_eq!(tileset_count, 1, "expected 1 Tileset output");
-    assert_eq!(
-        sprite_count, 4,
-        "expected 4 Sprite outputs (2x2 grid = 4 tiles)"
-    );
-    assert_eq!(
-        tiledata_count, 2,
-        "expected 2 TileData outputs (one per layer)"
-    );
+    assert_eq!(sprite_count, 4, "expected 4 Sprite outputs (2x2 grid = 4 tiles)");
+    assert_eq!(tiledata_count, 2, "expected 2 TileData outputs (one per layer)");
 
     // Decode the emitted packed Node and verify its structure.
     let node_output = result
@@ -70,11 +62,7 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
         .expect("emitted node file passes strict v1 dimension validation");
 
     // 1 root + 2 tile layer children = 3 nodes
-    assert_eq!(
-        node_file.nodes.len(),
-        3,
-        "expected 3 nodes (1 root + 2 tile layers)"
-    );
+    assert_eq!(node_file.nodes.len(), 3, "expected 3 nodes (1 root + 2 tile layers)");
 
     // Root has no parent.
     let root = &node_file.nodes[0];
@@ -89,10 +77,7 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
 
     // Each layer node has a Tilemap component.
     for (idx, node) in layer_nodes.iter().enumerate() {
-        assert!(
-            !node.components.is_empty(),
-            "layer node should have components"
-        );
+        assert!(!node.components.is_empty(), "layer node should have components");
         // The component key is the descriptor id for acacia.render2d.Tilemap.
         let tilemap_key = {
             let key = DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap();
@@ -106,23 +91,15 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
 
         // The cell bounds travel in the TileData payload, not on the node.
         for removed in ["SizeX", "SizeY"] {
-            let key = FieldId::from_component_field(
-                &DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap(),
-                removed,
-            )
-            .to_string();
-            assert!(
-                fields.get(&key).is_none(),
-                "{removed} is no longer a Tilemap2D field"
-            );
+            let key = FieldId::from_component_field(&DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap(), removed)
+                .to_string();
+            assert!(fields.get(&key).is_none(), "{removed} is no longer a Tilemap2D field");
         }
 
         // SortOrder should match layer index.
-        let sort_order_key = FieldId::from_component_field(
-            &DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap(),
-            "SortOrder",
-        )
-        .to_string();
+        let sort_order_key =
+            FieldId::from_component_field(&DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap(), "SortOrder")
+                .to_string();
         assert_eq!(
             fields.get(&sort_order_key).and_then(|v| v.as_integer()),
             Some(idx as i64),

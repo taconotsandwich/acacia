@@ -4,8 +4,8 @@ use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureSt
 use acacia_light3d::shadow::{ShadowConfig, ShadowFilter, ShadowQuality, ShadowUniformBuffer};
 use acacia_material::{DefaultMaterialBindGroups, MaterialBindGroupStore, ShadowDepthPipelineRes};
 use acacia_render::config::settings::{
-    setting_f32_in_range, setting_non_negative_f32, setting_positive_f32, setting_u32,
-    setting_u32_at_least, setting_u32_in_range,
+    setting_f32_in_range, setting_non_negative_f32, setting_positive_f32, setting_u32, setting_u32_at_least,
+    setting_u32_in_range,
 };
 use acacia_render::{PipelineConfig, RenderTargetSettings};
 use acacia_render3d::{IndirectDrawBuffer, indirect_draw_config_from_settings};
@@ -49,8 +49,8 @@ fn rebuild_shadow_depth_pipeline(world: &mut World, shadow_config: &ShadowConfig
     world.insert_resource(gpu);
     world.insert_resource(buffers);
     world.insert_resource(bind_groups);
-    let shadow_depth_pipeline = shadow_depth_pipeline
-        .unwrap_or_else(|error| panic!("shadow pipeline rejected baked shader packages: {error}"));
+    let shadow_depth_pipeline =
+        shadow_depth_pipeline.unwrap_or_else(|error| panic!("shadow pipeline rejected baked shader packages: {error}"));
     let shadow_uniform_handle = shadow_depth_pipeline.shadow_uniform_buffer;
     world.insert_resource(shadow_depth_pipeline);
     world.insert_resource(ShadowUniformBuffer {
@@ -103,9 +103,7 @@ fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &Rend
     world.insert_resource(bind_groups);
     world.insert_resource(samplers);
 
-    let init = init.unwrap_or_else(|error| {
-        panic!("material pipelines rejected baked shader packages: {error}")
-    });
+    let init = init.unwrap_or_else(|error| panic!("material pipelines rejected baked shader packages: {error}"));
     let default_materials = DefaultMaterialBindGroups {
         unlit: init.default_material_bg,
         lit: init.default_lit_material_bg,

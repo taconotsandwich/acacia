@@ -95,9 +95,7 @@ fn nested_children_inherit_owner_before_admission_and_rejection_cleans_up() {
 fn a_command_in_flight_retains_its_reservation_until_execution_finishes() {
     for rule in [ConcurrencyRule::PreventNew, ConcurrencyRule::StopOldest] {
         let mut h = Harness::new(8);
-        h.audio
-            .configure_concurrency("shared", settings(rule))
-            .unwrap();
+        h.audio.configure_concurrency("shared", settings(rule)).unwrap();
         let handle = Handle::new(AssetId::new());
         handle.set_loading();
         handle.set_loaded(event("launched", &["shared"]));
@@ -119,12 +117,7 @@ fn a_command_in_flight_retains_its_reservation_until_execution_finishes() {
             assert!(h.events.instance(command).unwrap().error().is_some());
             assert_eq!(h.events.instances.len(), 1);
         } else {
-            let (_, launched) = h
-                .events
-                .instances
-                .iter()
-                .find(|(id, _)| **id != command)
-                .unwrap();
+            let (_, launched) = h.events.instances.iter().find(|(id, _)| **id != command).unwrap();
             assert_eq!(launched.state(), EventState::Playing);
             assert_eq!(launched.concurrency_owner(), 42);
             assert!(h.events.instance(command).unwrap().error().is_none());
@@ -164,10 +157,7 @@ fn stopping_a_parent_stolen_by_its_child_does_not_leave_orphaned_reservations() 
 fn a_nested_child_uses_inherited_position_for_its_initial_admission() {
     let mut h = Harness::new(8);
     h.audio
-        .configure_concurrency(
-            "shared",
-            settings(ConcurrencyRule::StopFarthestThenPreventNew),
-        )
+        .configure_concurrency("shared", settings(ConcurrencyRule::StopFarthestThenPreventNew))
         .unwrap();
     let current = create(&mut h, "current", &["shared"]);
     h.events

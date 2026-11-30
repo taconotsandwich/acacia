@@ -23,18 +23,12 @@ fn partial_reads_preserve_pcm_and_exact_dsp_time() {
     let mut output = [0.0; 4];
     let first = reader.read(&mut output).unwrap();
     assert_eq!(output, [1.0, -1.0, 2.0, -2.0]);
-    assert_eq!(
-        (first.frames, first.source_frame, first.dsp_sample),
-        (2, 0, 500)
-    );
+    assert_eq!((first.frames, first.source_frame, first.dsp_sample), (2, 0, 500));
     assert_eq!(first.host_time_nanos, 500_000_000);
     assert_eq!(first.timestamp_source, AudioTimestampSource::Dsp);
     assert_eq!(reader.status().available_frames, 1);
     let second = reader.read(&mut output).unwrap();
-    assert_eq!(
-        (second.frames, second.source_frame, second.dsp_sample),
-        (1, 2, 502)
-    );
+    assert_eq!((second.frames, second.source_frame, second.dsp_sample), (1, 2, 502));
     assert_eq!(second.host_time_nanos, 502_000_000);
     assert_eq!(output[..2], [3.0, -3.0]);
     assert!(!second.discontinuous);
@@ -48,10 +42,7 @@ fn overflow_and_clock_discontinuities_are_reported_once() {
     assert_eq!(reader.read(&mut [0.0; 8]).unwrap().frames, 2);
     tap.analyze(&[2.0; 4], 2, 1000, 104);
     let gap = reader.read(&mut [0.0; 2]).unwrap();
-    assert_eq!(
-        (gap.source_frame, gap.dsp_sample, gap.dropped_frames),
-        (4, 104, 2)
-    );
+    assert_eq!((gap.source_frame, gap.dsp_sample, gap.dropped_frames), (4, 104, 2));
     assert!(gap.discontinuous);
     let rest = reader.read(&mut [0.0; 2]).unwrap();
     assert!(!rest.discontinuous);

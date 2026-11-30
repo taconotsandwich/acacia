@@ -3,10 +3,7 @@ use acacia_play_child as runtime_api;
 #[cfg(unix)]
 #[cfg_attr(
     test,
-    expect(
-        dead_code,
-        reason = "the shared fixture also defines unit-test launch helpers"
-    )
+    expect(dead_code, reason = "the shared fixture also defines unit-test launch helpers")
 )]
 #[path = "support/inspection.rs"]
 mod fixture;

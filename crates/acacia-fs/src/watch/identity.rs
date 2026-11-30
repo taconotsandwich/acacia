@@ -27,9 +27,7 @@ impl FileIdCache for ObservedCache {
         // Reuse the identities upstream consults when resolving a rename.
         // This extends readiness across its paths without resolving renames
         // ourselves or changing the coalescer's event stream.
-        let _ = self
-            .sender
-            .send(Message::Identity(path.to_owned(), *id.as_ref()));
+        let _ = self.sender.send(Message::Identity(path.to_owned(), *id.as_ref()));
         Some(id)
     }
 

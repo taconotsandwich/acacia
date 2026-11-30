@@ -31,17 +31,13 @@ fn published_data_keeps_asset_types_lists_and_defaults() {
     let output = tempfile::tempdir().unwrap();
     write_documents(&[document("asset_ref")], output.path()).unwrap();
     let json: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(output.path().join(DATA_FILE_NAME)).unwrap())
-            .unwrap();
+        serde_json::from_slice(&std::fs::read(output.path().join(DATA_FILE_NAME)).unwrap()).unwrap();
     let field = &json["types"][0]["fields"][0];
     assert_eq!(json["types"][0]["name"], "Palette");
     assert_eq!(json["types"][0]["fullName"], "Project.Art.Palette");
     assert_eq!(field["ty"]["kind"], "array");
     assert_eq!(field["ty"]["element"]["kind"], "assetRef");
-    assert_eq!(
-        field["ty"]["element"]["asset_type"]["key"],
-        "acacia.image.texture"
-    );
+    assert_eq!(field["ty"]["element"]["asset_type"]["key"], "acacia.image.texture");
     assert_eq!(field["defaultValue"], serde_json::json!(["texture-id"]));
 }
 
@@ -120,10 +116,7 @@ fn native_script_entry_keeps_its_former_names() {
         serde_json::json!(["project::Walker", "old_project::Mover"])
     );
     assert!(
-        behavior_entry(mover())
-            .unwrap()
-            .get("formerNames")
-            .is_none(),
+        behavior_entry(mover()).unwrap().get("formerNames").is_none(),
         "a script without former names writes none"
     );
 }
@@ -146,8 +139,7 @@ fn native_script_entry_carries_its_classification() {
     assert_eq!(descriptor["category"], "scripting");
     assert_eq!(descriptor["dimension"], "any");
     assert_eq!(descriptor["fields"][0]["name"], "speed");
-    let parsed: acacia_api_desc::ComponentDescriptor =
-        serde_json::from_value(descriptor.clone()).unwrap();
+    let parsed: acacia_api_desc::ComponentDescriptor = serde_json::from_value(descriptor.clone()).unwrap();
     parsed.validate().unwrap();
 }
 
@@ -171,11 +163,7 @@ fn native_script_field_keeps_its_former_names() {
 #[test]
 fn native_script_requires_lowers_to_required_descriptors() {
     let descriptor = behavior_descriptor(ScriptJson {
-        requires: vec![
-            "project::Armor".into(),
-            "NavMeshAgent3D".into(),
-            "Listener".into(),
-        ],
+        requires: vec!["project::Armor".into(), "NavMeshAgent3D".into(), "Listener".into()],
         ..mover()
     })
     .unwrap();
@@ -193,12 +181,7 @@ fn native_script_requires_lowers_to_required_descriptors() {
             "acacia.component.Listener",
         ]
     );
-    assert!(
-        behavior_descriptor(mover())
-            .unwrap()
-            .get("required")
-            .is_none()
-    );
+    assert!(behavior_descriptor(mover()).unwrap().get("required").is_none());
 
     for name in ["", "Bad Name", "acacia.core.Transform3D", "9Lives"] {
         let error = behavior_descriptor(ScriptJson {
@@ -258,10 +241,7 @@ fn native_script_menu_path_lowers_to_category_and_name() {
         ..mover()
     })
     .unwrap();
-    assert_eq!(
-        placed["category"],
-        serde_json::json!({ "custom": "Gameplay/Movement" })
-    );
+    assert_eq!(placed["category"], serde_json::json!({ "custom": "Gameplay/Movement" }));
     assert_eq!(placed["displayName"], "Walker");
     assert_eq!(placed["name"], "Mover");
     assert_eq!(placed["menuOrder"], -3);
@@ -292,22 +272,13 @@ fn native_script_menu_path_lowers_to_category_and_name() {
     );
     assert_eq!(hidden["displayName"], "Mover");
 
-    for menu in [
-        "",
-        "Gameplay/",
-        "/Walker",
-        "Gameplay//Walker",
-        " Gameplay/Walker",
-    ] {
+    for menu in ["", "Gameplay/", "/Walker", "Gameplay//Walker", " Gameplay/Walker"] {
         let error = behavior_descriptor(ScriptJson {
             menu: Some(menu.into()),
             ..mover()
         })
         .unwrap_err();
-        assert!(
-            error.contains("empty or padded segment"),
-            "{menu:?}: {error}"
-        );
+        assert!(error.contains("empty or padded segment"), "{menu:?}: {error}");
     }
     let error = behavior_descriptor(ScriptJson {
         menu: Some("Gameplay/Walker".into()),
@@ -365,12 +336,7 @@ fn rust_field_attributes_match_csharp_descriptor() {
     };
     let expected = fixture["fields"].as_array().unwrap();
     let actual = descriptor["fields"].as_array().unwrap();
-    let names = |fields: &[serde_json::Value]| {
-        fields
-            .iter()
-            .map(|field| field["name"].clone())
-            .collect::<Vec<_>>()
-    };
+    let names = |fields: &[serde_json::Value]| fields.iter().map(|field| field["name"].clone()).collect::<Vec<_>>();
     assert_eq!(names(actual), names(expected));
     for (actual, expected) in actual.iter().zip(expected) {
         let name = &expected["name"];
@@ -496,18 +462,14 @@ fn rust_struct_and_enum_fields_lower_to_table_and_enum() {
     assert_eq!(fields[0]["ty"]["fields"][0]["name"], "hp");
     assert_eq!(fields[0]["ty"]["fields"][0]["ty"]["kind"], "i32");
     assert_eq!(fields[0]["ty"]["fields"][1]["ty"]["kind"], "table");
-    assert_eq!(
-        fields[0]["ty"]["fields"][1]["ty"]["fields"][0]["ty"]["kind"],
-        "f32"
-    );
+    assert_eq!(fields[0]["ty"]["fields"][1]["ty"]["fields"][0]["ty"]["kind"], "f32");
     assert_eq!(
         fields[1]["ty"],
         serde_json::json!({"kind": "enum", "variants": ["Calm", "Angry"]})
     );
     assert_eq!(fields[2]["ty"]["kind"], "array");
     assert_eq!(fields[2]["ty"]["element"]["kind"], "enum");
-    let parsed: acacia_api_desc::ComponentDescriptor =
-        serde_json::from_value(descriptor.clone()).unwrap();
+    let parsed: acacia_api_desc::ComponentDescriptor = serde_json::from_value(descriptor.clone()).unwrap();
     parsed.validate().unwrap();
 }
 
@@ -548,7 +510,6 @@ fn rust_set_and_dictionary_fields_lower_to_arrays_of_elements_and_rows() {
     assert_eq!(row["fields"][0]["ty"]["kind"], "string");
     assert_eq!(row["fields"][1]["name"], "Value");
     assert_eq!(row["fields"][1]["ty"]["kind"], "i32");
-    let parsed: acacia_api_desc::ComponentDescriptor =
-        serde_json::from_value(descriptor.clone()).unwrap();
+    let parsed: acacia_api_desc::ComponentDescriptor = serde_json::from_value(descriptor.clone()).unwrap();
     parsed.validate().unwrap();
 }

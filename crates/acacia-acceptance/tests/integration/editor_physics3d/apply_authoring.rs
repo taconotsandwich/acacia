@@ -24,10 +24,7 @@ fn apply_node_keeps_the_runtime_pose_when_another_component_is_edited() {
         );
     });
     backend
-        .apply_node(
-            &edit,
-            &LiveNodeEdit::ComponentFields("Collider3D".to_string()),
-        )
+        .apply_node(&edit, &LiveNodeEdit::ComponentFields("Collider3D".to_string()))
         .unwrap();
 
     assert_eq!(body_y(&backend.snapshot().unwrap()), fallen);
@@ -59,10 +56,7 @@ fn apply_node_sets_only_the_enable_bit_of_the_named_component() {
         let world = backend.play_session().unwrap().world();
         let entity = world.lookup_by_id(node_id).unwrap();
         (
-            world
-                .get_component::<Collider3D>(entity)
-                .as_deref()
-                .cloned(),
+            world.get_component::<Collider3D>(entity).as_deref().cloned(),
             world.is_component_enabled::<Collider3D>(entity),
         )
     };
@@ -74,10 +68,7 @@ fn apply_node_sets_only_the_enable_bit_of_the_named_component() {
         acacia_node::set_component_table_enabled(collider, false);
     });
     backend
-        .apply_node(
-            &edit,
-            &LiveNodeEdit::ComponentEnabled("Collider3D".to_string()),
-        )
+        .apply_node(&edit, &LiveNodeEdit::ComponentEnabled("Collider3D".to_string()))
         .unwrap();
 
     assert_eq!(live_collider(&backend), (collider, false));
@@ -115,10 +106,7 @@ fn apply_node_removes_the_named_component_from_the_live_node() {
 
         let world = backend.play_session().unwrap().world();
         let entity = world.lookup_by_id(node_id).unwrap();
-        assert!(
-            world.get_component::<Collider3D>(entity).is_none(),
-            "removed by {key}"
-        );
+        assert!(world.get_component::<Collider3D>(entity).is_none(), "removed by {key}");
     }
 }
 

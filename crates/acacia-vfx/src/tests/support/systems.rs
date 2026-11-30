@@ -7,16 +7,12 @@ use glam::Vec3;
 
 use crate::VfxBudget;
 use crate::unstable::component_kit::{
-    CompiledEffectCache, ParticleOutputs, ParticleSystemComponent, SimulationInputs,
-    SimulationResources, simulate_particle_system,
+    CompiledEffectCache, ParticleOutputs, ParticleSystemComponent, SimulationInputs, SimulationResources,
+    simulate_particle_system,
 };
 
 pub(crate) fn simulate_fixture<C: ParticleSystemComponent<Vec = Vec3, Events = TestEvents>>(
-    mut emitters: Query<
-        '_,
-        (Entity, &'static mut C, Option<&'static GlobalTransform3D>),
-        IncludeInactive,
-    >,
+    mut emitters: Query<'_, (Entity, &'static mut C, Option<&'static GlobalTransform3D>), IncludeInactive>,
     (time, server): (Option<Res<'_, Time>>, Option<Res<'_, AssetServer>>),
     mut budget: Option<ResMut<'_, VfxBudget>>,
     mut effects: ResMut<'_, CompiledEffectCache>,

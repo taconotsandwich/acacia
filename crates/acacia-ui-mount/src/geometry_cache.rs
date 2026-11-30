@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use acacia_ui_paint::{
-    NineSliceSource, UiEffect, UiGradientQuad, UiImageInstance, UiImageSampler, UiRectInstance,
-    UiShadowInstance, UiTextInstance,
+    NineSliceSource, UiEffect, UiGradientQuad, UiImageInstance, UiImageSampler, UiRectInstance, UiShadowInstance,
+    UiTextInstance,
 };
 
 /// A nine-slice (`border-image`) draw: nine destination quads in row-major order
@@ -71,16 +71,8 @@ impl NodeGeometry {
     pub fn append(&mut self, mut other: NodeGeometry) {
         let first_text = self.text.len();
         for (target, source, offset) in [
-            (
-                &mut self.text_baselines,
-                &other.text_baselines,
-                self.text.len(),
-            ),
-            (
-                &mut self.rect_baselines,
-                &other.rect_baselines,
-                self.rects.len(),
-            ),
+            (&mut self.text_baselines, &other.text_baselines, self.text.len()),
+            (&mut self.rect_baselines, &other.rect_baselines, self.rects.len()),
             (
                 &mut self.control_rect_baselines,
                 &other.control_rect_baselines,
@@ -92,11 +84,7 @@ impl NodeGeometry {
                 self.over_text_rects.len(),
             ),
         ] {
-            target.extend(
-                source
-                    .iter()
-                    .map(|(&index, &baseline)| (index + offset, baseline)),
-            );
+            target.extend(source.iter().map(|(&index, &baseline)| (index + offset, baseline)));
         }
         self.shadows.append(&mut other.shadows);
         self.rects.append(&mut other.rects);
@@ -106,13 +94,10 @@ impl NodeGeometry {
         self.nine_slices.append(&mut other.nine_slices);
         self.control_rects.append(&mut other.control_rects);
         self.text.append(&mut other.text);
-        self.text_effect = self
-            .text_effect
-            .take()
-            .or(other.text_effect.map(|cast| TextEffect {
-                glyphs: cast.glyphs.start + first_text..cast.glyphs.end + first_text,
-                ..cast
-            }));
+        self.text_effect = self.text_effect.take().or(other.text_effect.map(|cast| TextEffect {
+            glyphs: cast.glyphs.start + first_text..cast.glyphs.end + first_text,
+            ..cast
+        }));
         self.over_text_rects.append(&mut other.over_text_rects);
         self.outline_rects.append(&mut other.outline_rects);
     }
@@ -244,9 +229,7 @@ pub struct GeometryCache {
 
 impl GeometryCache {
     pub fn new() -> Self {
-        Self {
-            nodes: HashMap::new(),
-        }
+        Self { nodes: HashMap::new() }
     }
 
     pub fn get(&self, idx: u32) -> Option<&NodeGeometry> {

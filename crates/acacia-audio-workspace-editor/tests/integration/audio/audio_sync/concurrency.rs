@@ -35,24 +35,15 @@ fn concurrency_settings_round_trip_and_their_conflicts_show() {
     assert_eq!(document.shown(MAX_INSTANCES), "4");
     assert_eq!(document.shown(PRIORITY), "128");
     document.settle_shown(KNOWN, "Music: footstep");
-    document.settle_shown(
-        PROBLEMS,
-        "footstep_twin.acaciadata is also named 'footstep'",
-    );
+    document.settle_shown(PROBLEMS, "footstep_twin.acaciadata is also named 'footstep'");
     document.settle_shown(PROBLEMS, "a limit of 9 and oldest stealing");
     let opened = document.disk();
 
     // What the runtime refuses never reaches the file.
     for (fields, reason) in [
         ([(MAX_INSTANCES, "0"), (GROUPS, "")], "max_instances"),
-        (
-            [(MAX_INSTANCES, "300"), (GROUPS, "")],
-            "'300' is not a whole number",
-        ),
-        (
-            [(MAX_INSTANCES, "4"), (GROUPS, "music\nmusic")],
-            "duplicate",
-        ),
+        ([(MAX_INSTANCES, "300"), (GROUPS, "")], "'300' is not a whole number"),
+        ([(MAX_INSTANCES, "4"), (GROUPS, "music\nmusic")], "duplicate"),
     ] {
         set(&mut document, &fields);
         document.settle_diagnostic(reason);
@@ -103,11 +94,7 @@ fn concurrency_settings_round_trip_and_their_conflicts_show() {
     // Settings that agree with the other event no longer conflict.
     set(
         &mut document,
-        &[
-            (GROUPS, "Music"),
-            (MAX_INSTANCES, "9"),
-            (STEALING, "oldest"),
-        ],
+        &[(GROUPS, "Music"), (MAX_INSTANCES, "9"), (STEALING, "oldest")],
     );
     document.settle_absent(PROBLEMS, "also named");
     document.settle_absent(PROBLEMS, "looks like");

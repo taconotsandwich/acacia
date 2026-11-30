@@ -27,9 +27,7 @@ impl EditorSession {
         let Some(asset) = asset else {
             return false;
         };
-        self.workspace
-            .state
-            .set_asset_import_diagnostic(&asset, failure);
+        self.workspace.state.set_asset_import_diagnostic(&asset, failure);
         true
     }
 
@@ -57,10 +55,7 @@ fn import_failure_asset<'a>(
             source_key.as_ref(),
             project_relative_path(project_root, source_path).as_deref(),
         ),
-        ImportFailureContext::Action {
-            source_path,
-            action,
-        } => find_asset(
+        ImportFailureContext::Action { source_path, action } => find_asset(
             assets,
             Some(action.primary().asset_id().to_string()).as_deref(),
             Some(action.primary().source_key()),
@@ -81,16 +76,9 @@ fn find_asset<'a>(
         .or_else(|| {
             source_key
                 .filter(|key| key.scheme() == "project")
-                .and_then(|key| {
-                    assets
-                        .iter()
-                        .find(|asset| asset.path == key.path_without_scheme())
-                })
+                .and_then(|key| assets.iter().find(|asset| asset.path == key.path_without_scheme()))
         })
-        .or_else(|| {
-            source_path
-                .and_then(|source_path| assets.iter().find(|asset| asset.path == source_path))
-        })
+        .or_else(|| source_path.and_then(|source_path| assets.iter().find(|asset| asset.path == source_path)))
 }
 
 fn project_relative_path(project_root: &str, source_path: &str) -> Option<String> {

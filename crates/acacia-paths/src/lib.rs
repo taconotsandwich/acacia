@@ -34,9 +34,7 @@ pub const PROJECT_CACHE_DIR: &str = "builds";
 /// metadata, the package-refresh journal -- so deleting it costs a rebuild and
 /// nothing else. Nothing under it is ever tracked.
 pub fn project_cache_dir(project_root: &Path) -> PathBuf {
-    project_root
-        .join(PROJECT_MACHINE_LOCAL_DIR)
-        .join(PROJECT_CACHE_DIR)
+    project_root.join(PROJECT_MACHINE_LOCAL_DIR).join(PROJECT_CACHE_DIR)
 }
 
 /// Name of the package checkout root inside [`PROJECT_MACHINE_LOCAL_DIR`].
@@ -48,9 +46,7 @@ pub const PROJECT_PACKAGES_DIR: &str = "packages";
 /// `packages.lock` names, so the whole tree is reproducible from the lockfile
 /// and is never tracked. A developer who deletes it pays a re-checkout.
 pub fn project_packages_dir(project_root: &Path) -> PathBuf {
-    project_root
-        .join(PROJECT_MACHINE_LOCAL_DIR)
-        .join(PROJECT_PACKAGES_DIR)
+    project_root.join(PROJECT_MACHINE_LOCAL_DIR).join(PROJECT_PACKAGES_DIR)
 }
 
 /// Name of the generated-binding root inside [`PROJECT_MACHINE_LOCAL_DIR`].
@@ -66,9 +62,7 @@ pub const PROJECT_BINDINGS_DIR: &str = "bindings";
 /// new assets and import them right back. They are republished from the import
 /// store on demand, so the tree is disposable and never tracked.
 pub fn project_bindings_dir(project_root: &Path) -> PathBuf {
-    project_root
-        .join(PROJECT_MACHINE_LOCAL_DIR)
-        .join(PROJECT_BINDINGS_DIR)
+    project_root.join(PROJECT_MACHINE_LOCAL_DIR).join(PROJECT_BINDINGS_DIR)
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -183,9 +177,7 @@ impl AcaciaPaths {
     }
 
     pub fn project_state_dir(&self, project_root: &Path) -> PathBuf {
-        self.state_dir
-            .join("projects")
-            .join(project_path_key(project_root))
+        self.state_dir.join("projects").join(project_path_key(project_root))
     }
 
     pub fn dock_layout_file(&self, project_root: &Path) -> PathBuf {
@@ -211,14 +203,11 @@ impl AcaciaPaths {
     /// The current user's settings for the project at `project_root`, kept
     /// outside the project.
     pub fn project_settings_dir(&self, project_root: &Path) -> PathBuf {
-        self.settings_dir
-            .join("projects")
-            .join(project_path_key(project_root))
+        self.settings_dir.join("projects").join(project_path_key(project_root))
     }
 
     pub fn package_overrides_file(&self, project_root: &Path) -> PathBuf {
-        self.project_settings_dir(project_root)
-            .join("package-overrides.toml")
+        self.project_settings_dir(project_root).join("package-overrides.toml")
     }
 
     pub fn package_git_cache_dir(&self) -> PathBuf {
@@ -239,9 +228,7 @@ pub fn project_path_key(project_root: &Path) -> String {
         .canonicalize()
         .unwrap_or_else(|_| project_root.to_path_buf());
     let identity = project_identity_bytes(&normalized);
-    Uuid::new_v5(&Uuid::NAMESPACE_URL, &identity)
-        .simple()
-        .to_string()
+    Uuid::new_v5(&Uuid::NAMESPACE_URL, &identity).simple().to_string()
 }
 
 fn project_identity_bytes(path: &Path) -> Vec<u8> {
@@ -260,11 +247,7 @@ fn project_identity_bytes(path: &Path) -> Vec<u8> {
 #[cfg(target_os = "macos")]
 fn platform_logs_dir(state_dir: &Path) -> PathBuf {
     dirs::home_dir()
-        .map(|home| {
-            home.join("Library")
-                .join("Logs")
-                .join(APPLICATION_DIRECTORY)
-        })
+        .map(|home| home.join("Library").join("Logs").join(APPLICATION_DIRECTORY))
         .unwrap_or_else(|| state_dir.join("logs"))
 }
 

@@ -32,10 +32,7 @@ pub unsafe fn main_program_symbol_value<T: Copy>(symbol: &[u8]) -> Result<Option
     {
         #[cfg_attr(any(target_os = "linux", target_os = "android"), link(name = "dl"))]
         unsafe extern "C" {
-            fn dlsym(
-                handle: *mut core::ffi::c_void,
-                symbol: *const core::ffi::c_char,
-            ) -> *mut core::ffi::c_void;
+            fn dlsym(handle: *mut core::ffi::c_void, symbol: *const core::ffi::c_char) -> *mut core::ffi::c_void;
         }
 
         #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -61,10 +58,7 @@ pub unsafe fn main_program_symbol_value<T: Copy>(symbol: &[u8]) -> Result<Option
         #[link(name = "kernel32")]
         unsafe extern "system" {
             fn GetModuleHandleW(name: *const u16) -> *mut core::ffi::c_void;
-            fn GetProcAddress(
-                module: *mut core::ffi::c_void,
-                symbol: *const u8,
-            ) -> *mut core::ffi::c_void;
+            fn GetProcAddress(module: *mut core::ffi::c_void, symbol: *const u8) -> *mut core::ffi::c_void;
         }
 
         // SAFETY: a null module name asks for the calling process's own

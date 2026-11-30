@@ -8,9 +8,7 @@ use cssparser::Parser;
 
 use super::advanced::parse_px_value;
 use super::values::{parse_color, parse_color_or_current, parse_length_percentage};
-use crate::property::{
-    Color, ColorOrCurrent, CssProperty, FontSizeFit, LengthPercentage, TextShadow,
-};
+use crate::property::{Color, ColorOrCurrent, CssProperty, FontSizeFit, LengthPercentage, TextShadow};
 
 /// `text-stroke-width`: `<length [0,inf]>` in pixels.
 ///

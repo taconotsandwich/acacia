@@ -17,16 +17,9 @@ static NEXT_CONTEXT: AtomicU64 = AtomicU64::new(1);
 static NEXT_DEVICE: AtomicU32 = AtomicU32::new(u32::MAX - 2);
 
 pub(super) fn stream(context: u64, device: u32) -> Option<Shared> {
-    read_resource::<Providers, _>(|providers| {
-        providers
-            .contexts
-            .get(&context)?
-            .devices
-            .get(&device)
-            .cloned()
-    })
-    .ok()
-    .flatten()
+    read_resource::<Providers, _>(|providers| providers.contexts.get(&context)?.devices.get(&device).cloned())
+        .ok()
+        .flatten()
 }
 
 /// Whether managed code holds an open provider context, so a provider poll has
@@ -42,10 +35,7 @@ pub(crate) fn has_open_provider_contexts(world: &acacia_ecs::world::World) -> bo
 /// outside world borrows.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_input_provider_create(
-    resolution: u8,
-    panel: Option<PanelCallback>,
-) -> u64 {
+pub extern "C" fn acacia_input_provider_create(resolution: u8, panel: Option<PanelCallback>) -> u64 {
     let resolution = match resolution {
         0 => acacia_input::InputResolution::Bindings,
         1 => acacia_input::InputResolution::Actions,
@@ -58,9 +48,7 @@ pub extern "C" fn acacia_input_provider_create(
         if world.get_resource::<Providers>().is_none() {
             world.insert_resource(Providers::default());
         }
-        let Ok(id) =
-            NEXT_CONTEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
-        else {
+        let Ok(id) = NEXT_CONTEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1)) else {
             return 0;
         };
         world.resource_mut::<Providers>().contexts.insert(
@@ -136,9 +124,7 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
         {
             return StatusCode::InvalidHandle;
         }
-        let session = world.resource::<Providers>().contexts[&context]
-            .state
-            .clone();
+        let session = world.resource::<Providers>().contexts[&context].state.clone();
         let input = world.resource_mut::<InputResource>();
         let Some(layout) = name(input, layout_id).and_then(|name| input.layouts().get(name)) else {
             return StatusCode::InvalidArgument;
@@ -164,12 +150,7 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
             }) else {
                 return StatusCode::InvalidHandle;
             };
-            if !input
-                .providers
-                .devices()
-                .iter()
-                .any(|device| device.id.0 == id)
-            {
+            if !input.providers.devices().iter().any(|device| device.id.0 == id) {
                 break id;
             }
         };
@@ -217,10 +198,7 @@ pub extern "C" fn acacia_input_provider_remove_device(context: u64, device: u32)
             return StatusCode::InvalidHandle;
         }
 
-        world
-            .resource_mut::<InputResource>()
-            .providers
-            .remove(DeviceId(device));
+        world.resource_mut::<InputResource>().providers.remove(DeviceId(device));
         StatusCode::Ok
     })
     .unwrap_or(StatusCode::InternalError)

@@ -52,12 +52,7 @@ impl EditorShell {
                     continue;
                 }
             }
-            if let Some(result) = self.command(
-                acacia_ui_api::UiActionId::from_name(&action),
-                cx,
-                session,
-                metrics,
-            ) {
+            if let Some(result) = self.command(acacia_ui_api::UiActionId::from_name(&action), cx, session, metrics) {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
             }
@@ -84,9 +79,7 @@ impl EditorShell {
             .unwrap_or(0);
         if cx
             .resource_mut::<EditorPlatform>()
-            .is_some_and(|mut platform| {
-                projects::Projects::command(action, window, &mut platform, session)
-            })
+            .is_some_and(|mut platform| projects::Projects::command(action, window, &mut platform, session))
         {
             return Some(Ok(()));
         }
@@ -115,10 +108,8 @@ impl EditorShell {
                 platform.notifications.push(notification);
             }
             if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
-                self.follow_up.request(
-                    &mut commands,
-                    "the save notification shows on the next frame",
-                );
+                self.follow_up
+                    .request(&mut commands, "the save notification shows on the next frame");
             }
             return Some(Ok(()));
         }
@@ -134,9 +125,7 @@ impl EditorShell {
         ] {
             if action == acacia_ui_api::UiActionId::from_name(name) {
                 return Some(asset_actions::execute(key, session).map(|request| {
-                    if let (Some(request), Some(mut platform)) =
-                        (request, cx.resource_mut::<EditorPlatform>())
-                    {
+                    if let (Some(request), Some(mut platform)) = (request, cx.resource_mut::<EditorPlatform>()) {
                         platform.requests.push(request);
                     }
                 }));
@@ -150,10 +139,9 @@ impl EditorShell {
         }
         if action == acacia_ui_api::UiActionId::from_name("open-build") {
             let snapshot = session.read();
-            let capabilities =
-                acacia_editor::project_capabilities::editor_package_capabilities_for_project(
-                    std::path::Path::new(&snapshot.snapshot.project_path),
-                );
+            let capabilities = acacia_editor::project_capabilities::editor_package_capabilities_for_project(
+                std::path::Path::new(&snapshot.snapshot.project_path),
+            );
             if capabilities.can_open_build_window
                 && !snapshot.snapshot.play_session_state.is_active()
                 && !cx
@@ -186,11 +174,7 @@ impl EditorShell {
         if let Some(result) = tree_input::command(action, session) {
             return Some(result);
         }
-        if let Some(result) = self
-            .panels
-            .iter_mut()
-            .find_map(|panel| panel.command(action, session))
-        {
+        if let Some(result) = self.panels.iter_mut().find_map(|panel| panel.command(action, session)) {
             return Some(result);
         }
         actions::execute(action, session)

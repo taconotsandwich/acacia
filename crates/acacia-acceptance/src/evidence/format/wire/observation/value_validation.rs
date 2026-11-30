@@ -1,9 +1,6 @@
 use super::WireObservationValue;
 
-pub(super) fn less_than_or_equal(
-    left: &WireObservationValue,
-    right: &WireObservationValue,
-) -> bool {
+pub(super) fn less_than_or_equal(left: &WireObservationValue, right: &WireObservationValue) -> bool {
     match (left, right) {
         (WireObservationValue::I64(left), WireObservationValue::I64(right)) => left <= right,
         (WireObservationValue::U64(left), WireObservationValue::U64(right)) => left <= right,

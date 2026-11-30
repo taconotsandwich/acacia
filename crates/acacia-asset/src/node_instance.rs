@@ -59,11 +59,9 @@ pub fn resolve_node_instance_source(
             .and_then(|extension| extension.to_str())
             == Some("acacia")
     {
-        return std::fs::read_to_string(project_root.join(file_part))
-            .map(ResolvedNodeInstanceSource::AuthoredToml);
+        return std::fs::read_to_string(project_root.join(file_part)).map(ResolvedNodeInstanceSource::AuthoredToml);
     }
-    read_imported_node_output(store, target, source_path)
-        .map(ResolvedNodeInstanceSource::ImportedPacked)
+    read_imported_node_output(store, target, source_path).map(ResolvedNodeInstanceSource::ImportedPacked)
 }
 
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
@@ -88,17 +86,15 @@ fn read_imported_node_output(
             format!("no import manifest for imported node source '{source_path}'"),
         )
     })?;
-    let record = manifest
-        .record_for_output(asset_id)
-        .ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::NotFound,
-                format!(
-                    "import manifest has no output for imported node source '{source_path}' ({asset_id}) in target '{}'",
-                    target.cache_key()
-                ),
-            )
-        })?;
+    let record = manifest.record_for_output(asset_id).ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::NotFound,
+            format!(
+                "import manifest has no output for imported node source '{source_path}' ({asset_id}) in target '{}'",
+                target.cache_key()
+            ),
+        )
+    })?;
     let output = record
         .outputs
         .iter()
@@ -118,17 +114,13 @@ fn read_imported_node_output(
         .map_err(|error| {
             io::Error::new(
                 io::ErrorKind::InvalidData,
-                format!(
-                    "cannot read imported node source '{source_path}' from project import store ({error})"
-                ),
+                format!("cannot read imported node source '{source_path}' from project import store ({error})"),
             )
         })?
         .ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::NotFound,
-                format!(
-                    "project import store has no bytes for imported node source '{source_path}' ({asset_id})"
-                ),
+                format!("project import store has no bytes for imported node source '{source_path}' ({asset_id})"),
             )
         })
 }

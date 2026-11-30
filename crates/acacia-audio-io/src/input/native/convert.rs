@@ -1,9 +1,7 @@
 use acacia_audio_core::PreparedResampleHistoryInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
-use acacia_audio_core::resample::{
-    self, PreparedResampleHistory, ResampleHistory, ResampleScratch, ResampleSpec,
-};
+use acacia_audio_core::resample::{self, PreparedResampleHistory, ResampleHistory, ResampleScratch, ResampleSpec};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::AudioTimestampSource;
@@ -45,9 +43,7 @@ impl OutputTime {
         // until the host catches up; never relabel it as a fresh host timestamp.
         let floor = (self.next / u128::from(rate)).min(u128::from(u64::MAX)) as u64;
         if time.host_time_nanos < floor {
-            let callback = time
-                .host_time_nanos
-                .saturating_add(time.callback_delay_nanos);
+            let callback = time.host_time_nanos.saturating_add(time.callback_delay_nanos);
             time.host_time_nanos = floor;
             time.callback_delay_nanos = callback.saturating_sub(floor);
             time.source = AudioTimestampSource::Estimated;
@@ -85,20 +81,12 @@ impl CaptureAdapter {
             });
         }
         let source = AudioPcmFormat {
-            channels: if source_channel.is_some() {
-                1
-            } else {
-                device_channels
-            },
+            channels: if source_channel.is_some() { 1 } else { device_channels },
             ..source
         };
-        let capacity_frames = resample::streaming_input_frames(
-            CHUNK,
-            1.0,
-            source.sample_rate as f64,
-            destination.sample_rate,
-        )
-        .saturating_add(CHUNK);
+        let capacity_frames =
+            resample::streaming_input_frames(CHUNK, 1.0, source.sample_rate as f64, destination.sample_rate)
+                .saturating_add(CHUNK);
         if capacity_frames > 65_536 {
             return Err(AudioError::InvalidParameter {
                 name: "capture conversion",
@@ -126,18 +114,16 @@ impl CaptureAdapter {
         let scratch = converting
             .then(|| {
                 let mut scratch = ResampleScratch::new(&memory.cloned().unwrap_or_default())?;
-                scratch.prepare_rate(
-                    f64::from(source.sample_rate) / f64::from(destination.sample_rate),
-                );
+                scratch.prepare_rate(f64::from(source.sample_rate) / f64::from(destination.sample_rate));
                 Ok::<_, AudioError>(scratch)
             })
             .transpose()?;
         let history = if converting {
             PreparedResampleHistory::from_admitted(
                 source.channels,
-                reservation.as_mut().map(|storage| {
-                    storage.split(PreparedResampleHistory::storage_bytes(source.channels) as u64)
-                }),
+                reservation
+                    .as_mut()
+                    .map(|storage| storage.split(PreparedResampleHistory::storage_bytes(source.channels) as u64)),
             )?
         } else {
             PreparedResampleHistory::default()
@@ -169,12 +155,7 @@ impl CaptureAdapter {
         self.consumed = 0;
         self.output_time = OutputTime::default();
     }
-    pub fn push(
-        &mut self,
-        input: &[f32],
-        time: CaptureTimestamp,
-        mut write: impl FnMut(&[f32], CaptureTimestamp),
-    ) {
+    pub fn push(&mut self, input: &[f32], time: CaptureTimestamp, mut write: impl FnMut(&[f32], CaptureTimestamp)) {
         if let Some(channel) = self.source_channel {
             let channels = usize::from(self.device_channels);
             let input = &input[..input.len() / channels * channels];
@@ -217,13 +198,10 @@ impl CaptureAdapter {
         }
         self.origin = Some((
             time.host_time_nanos,
-            self.consumed
-                .saturating_add((self.staged.len() / channels) as u64),
+            self.consumed.saturating_add((self.staged.len() / channels) as u64),
         ));
         self.timestamp_source = time.source;
-        let callback_time = time
-            .host_time_nanos
-            .saturating_add(time.callback_delay_nanos);
+        let callback_time = time.host_time_nanos.saturating_add(time.callback_delay_nanos);
         while !input.is_empty() {
             let room = self.capacity_frames * channels - self.staged.len();
             let take = room.min(input.len());
@@ -233,11 +211,7 @@ impl CaptureAdapter {
             debug_assert!(self.staged.len() < self.capacity_frames * channels);
         }
     }
-    fn convert(
-        &mut self,
-        callback_time: u64,
-        write: &mut impl FnMut(&[f32], CaptureTimestamp),
-    ) -> bool {
+    fn convert(&mut self, callback_time: u64, write: &mut impl FnMut(&[f32], CaptureTimestamp)) -> bool {
         let channels = usize::from(self.source.channels);
         let source_rate = f64::from(self.source.sample_rate);
         let frames = self.staged.len() / channels;
@@ -246,20 +220,10 @@ impl CaptureAdapter {
             self.destination.sample_rate,
             self.phase,
         ));
-        let mut count = resample::available_output_frames(
-            usable,
-            self.phase,
-            source_rate,
-            self.destination.sample_rate,
-        )
-        .min(CHUNK);
+        let mut count =
+            resample::available_output_frames(usable, self.phase, source_rate, self.destination.sample_rate).min(CHUNK);
         while count > 0
-            && resample::streaming_input_frames(
-                count,
-                self.phase,
-                source_rate,
-                self.destination.sample_rate,
-            ) > frames
+            && resample::streaming_input_frames(count, self.phase, source_rate, self.destination.sample_rate) > frames
         {
             count -= 1;
         }
@@ -270,8 +234,7 @@ impl CaptureAdapter {
         let offset = (i128::from(self.consumed) - i128::from(anchor_frame)) * 1_000_000_000
             / i128::from(self.source.sample_rate);
         let fractional = (self.phase * 1_000_000_000.0 / source_rate).round() as i128;
-        let host_time_nanos =
-            (i128::from(anchor) + offset + fractional).clamp(0, i128::from(u64::MAX)) as u64;
+        let host_time_nanos = (i128::from(anchor) + offset + fractional).clamp(0, i128::from(u64::MAX)) as u64;
         let next = resample::convert_source_format_into(
             &self.staged,
             ResampleSpec {
@@ -286,9 +249,7 @@ impl CaptureAdapter {
                 max_output_frames: count,
             },
             &mut self.output,
-            self.scratch
-                .as_mut()
-                .expect("conversion scratch was prepared"),
+            self.scratch.as_mut().expect("conversion scratch was prepared"),
         );
         let time = self.output_time.stamp(
             CaptureTimestamp {
@@ -303,8 +264,7 @@ impl CaptureAdapter {
         let consumed = next.floor() as usize;
         self.history.advance(&self.staged, consumed, channels);
         self.staged.copy_within(consumed * channels.., 0);
-        self.staged
-            .truncate(self.staged.len() - consumed * channels);
+        self.staged.truncate(self.staged.len() - consumed * channels);
         self.consumed = self.consumed.saturating_add(consumed as u64);
         self.phase = next - consumed as f64;
         true

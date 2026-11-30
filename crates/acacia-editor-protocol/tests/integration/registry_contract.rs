@@ -2,10 +2,7 @@ use std::collections::BTreeMap;
 
 use acacia_editor_protocol::{
     EditorHostValue,
-    routes::{
-        LiveArguments, RouteKind, api, job_finished_value, job_start_value, route_spec,
-        validate_live_arguments,
-    },
+    routes::{LiveArguments, RouteKind, api, job_finished_value, job_start_value, route_spec, validate_live_arguments},
 };
 
 #[test]
@@ -70,10 +67,7 @@ fn live_input_empty_string_releases_every_key() {
 fn command_value_metadata_matches_live_success_values() {
     crate::initialize_editor_registry();
     for (api, result) in [
-        (
-            api::GAME_VIEW_SEND_TEXT,
-            "object { queuedText: string, playing: bool }",
-        ),
+        (api::GAME_VIEW_SEND_TEXT, "object { queuedText: string, playing: bool }"),
         (
             api::GAME_VIEW_SEND_INPUT,
             "object { queuedKeys: list<string>, playing: bool }",
@@ -107,8 +101,7 @@ fn job_routes_answer_with_one_shape_on_every_surface() {
         let spec = route_spec(api).unwrap();
         assert_eq!(spec.kind, RouteKind::Job, "{api}");
         assert!(
-            spec.result
-                .starts_with("object { jobId: u64 | null, message: string"),
+            spec.result.starts_with("object { jobId: u64 | null, message: string"),
             "{api}: {}",
             spec.result
         );

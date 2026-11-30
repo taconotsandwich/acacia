@@ -9,10 +9,7 @@ fn atmosphere_roles_round_trip_through_scene_serialization() {
     app.add_plugin(LightPlugin3D);
     let source = app.world.spawn();
     let target = app.world.spawn();
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     let descriptor = registry.get_by_name("DirectionalLight3D").unwrap();
     for role in [
         AtmosphereLight::None,
@@ -30,10 +27,7 @@ fn atmosphere_roles_round_trip_through_scene_serialization() {
             .unwrap()
             .unwrap();
         (descriptor.deserialize_fn)(&mut app.world, target, &data).unwrap();
-        let light = app
-            .world
-            .get_component::<DirectionalLight3D>(target)
-            .unwrap();
+        let light = app.world.get_component::<DirectionalLight3D>(target).unwrap();
         assert_eq!(light.atmosphere_light, role);
         assert_eq!(light.angular_diameter, 0.53);
     }
@@ -136,10 +130,7 @@ fn area_light_shapes_and_settings_round_trip_through_node_descriptors() {
     };
     app.world.add_component(source, rect.clone());
     app.world.add_component(source, disc.clone());
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     for name in ["RectLight", "DiscLight"] {
         let descriptor = registry.get_by_name(name).unwrap();
         let data = descriptor.serialize_fn.as_ref().unwrap()(&app.world, source)
@@ -147,14 +138,8 @@ fn area_light_shapes_and_settings_round_trip_through_node_descriptors() {
             .unwrap();
         (descriptor.deserialize_fn)(&mut app.world, target, &data).unwrap();
     }
-    assert_eq!(
-        app.world.get_component::<RectLight>(target).as_deref(),
-        Some(&rect)
-    );
-    assert_eq!(
-        app.world.get_component::<DiscLight>(target).as_deref(),
-        Some(&disc)
-    );
+    assert_eq!(app.world.get_component::<RectLight>(target).as_deref(), Some(&rect));
+    assert_eq!(app.world.get_component::<DiscLight>(target).as_deref(), Some(&disc));
 }
 
 #[test]
@@ -191,9 +176,7 @@ fn reflection_probe_data_round_trips_and_is_keyed_by_scene_and_node() {
     let path = ReflectionProbeData::baked_path(std::path::Path::new("scenes/room.acacia"), node);
     assert_eq!(
         path,
-        std::path::Path::new(
-            "scenes/room.lighting-reflection-d30d537a-dc23-42ba-a417-063c6158d05a.acaciadata"
-        )
+        std::path::Path::new("scenes/room.lighting-reflection-d30d537a-dc23-42ba-a417-063c6158d05a.acaciadata")
     );
     let pixels = vec![0x3c00; (4 + 1) * 6 * 4];
     let data = ReflectionProbeData::new(2, 2, pixels).unwrap();
@@ -205,10 +188,7 @@ fn reflection_probe_data_round_trips_and_is_keyed_by_scene_and_node() {
         .unwrap(),
         data
     );
-    assert_eq!(
-        ReflectionProbeData::decode(&data.encode().unwrap()).unwrap(),
-        data
-    );
+    assert_eq!(ReflectionProbeData::decode(&data.encode().unwrap()).unwrap(), data);
     assert!(ReflectionProbeData::new(2, 2, vec![0; 24]).is_err());
     let mut trailing = data.encode().unwrap();
     trailing.push(0);
@@ -252,19 +232,14 @@ fn reflection_probe_settings_round_trip_through_the_scene_descriptor() {
         culling_mask: 0x1234,
     };
     app.world.add_component(source, probe.clone());
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     let descriptor = registry.get_by_name("ReflectionProbe").unwrap();
     let data = descriptor.serialize_fn.as_ref().unwrap()(&app.world, source)
         .unwrap()
         .unwrap();
     (descriptor.deserialize_fn)(&mut app.world, target, &data).unwrap();
     assert_eq!(
-        app.world
-            .get_component::<ReflectionProbe>(target)
-            .as_deref(),
+        app.world.get_component::<ReflectionProbe>(target).as_deref(),
         Some(&probe)
     );
 }
@@ -282,27 +257,16 @@ fn missing_atmosphere_role_defaults_through_scene_deserialization() {
         ..Default::default()
     };
     app.world.add_component(source, expected.clone());
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     let descriptor = registry.get_by_name("DirectionalLight3D").unwrap();
     let mut data = descriptor.serialize_fn.as_ref().unwrap()(&app.world, source)
         .unwrap()
         .unwrap();
-    assert!(
-        data.as_table_mut()
-            .unwrap()
-            .remove("atmosphere_light")
-            .is_some()
-    );
+    assert!(data.as_table_mut().unwrap().remove("atmosphere_light").is_some());
 
-    (descriptor.deserialize_fn)(&mut app.world, target, &data)
-        .expect("a scene without an atmosphere role loads");
+    (descriptor.deserialize_fn)(&mut app.world, target, &data).expect("a scene without an atmosphere role loads");
     assert_eq!(
-        app.world
-            .get_component::<DirectionalLight3D>(target)
-            .as_deref(),
+        app.world.get_component::<DirectionalLight3D>(target).as_deref(),
         Some(&expected)
     );
 }

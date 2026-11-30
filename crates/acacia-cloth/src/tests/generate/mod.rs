@@ -4,12 +4,7 @@ use super::*;
 /// unique edges, one interior edge.
 fn quad() -> (Vec<[f32; 3]>, Vec<u32>) {
     (
-        vec![
-            [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-            [0.0, -1.0, 0.0],
-            [1.0, -1.0, 0.0],
-        ],
+        vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [1.0, -1.0, 0.0]],
         vec![0, 1, 2, 1, 3, 2],
     )
 }
@@ -29,14 +24,7 @@ fn grid_5x5() -> (Vec<[f32; 3]>, Vec<u32>) {
             let top_right = top_left + 1;
             let bottom_left = top_left + 5;
             let bottom_right = bottom_left + 1;
-            indices.extend_from_slice(&[
-                top_left,
-                top_right,
-                bottom_left,
-                top_right,
-                bottom_right,
-                bottom_left,
-            ]);
+            indices.extend_from_slice(&[top_left, top_right, bottom_left, top_right, bottom_right, bottom_left]);
         }
     }
 
@@ -46,8 +34,7 @@ fn grid_5x5() -> (Vec<[f32; 3]>, Vec<u32>) {
 #[test]
 fn quad_topology_yields_the_expected_counts() {
     let (positions, indices) = quad();
-    let geometry = ClothGeometry::from_topology(&positions, &indices)
-        .expect("a two-triangle quad is usable geometry");
+    let geometry = ClothGeometry::from_topology(&positions, &indices).expect("a two-triangle quad is usable geometry");
 
     assert_eq!(geometry.positions().len(), 4);
     assert_eq!(geometry.stretch_constraints().len(), 5);
@@ -79,13 +66,7 @@ fn degenerate_topology_yields_no_geometry() {
     assert!(ClothGeometry::from_topology(&[[0.0, 0.0, 0.0]], &[]).is_none());
     // An index past the end of the vertex list would panic inside the
     // constraint generators.
-    assert!(
-        ClothGeometry::from_topology(
-            &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-            &[0, 1, 7],
-        )
-        .is_none()
-    );
+    assert!(ClothGeometry::from_topology(&[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], &[0, 1, 7],).is_none());
 }
 
 #[test]
@@ -148,14 +129,9 @@ fn flat_grid_at_rest_stays_at_rest_with_bending() {
         crate::solver::simulate(&mut cloth, 1.0 / 60.0);
     }
 
-    for (index, (particle, rest_position)) in
-        cloth.particles.iter().zip(geometry.positions()).enumerate()
-    {
+    for (index, (particle, rest_position)) in cloth.particles.iter().zip(geometry.positions()).enumerate() {
         let drift = particle.position.distance(*rest_position);
-        assert!(
-            drift < 1e-4,
-            "particle {index} drifted {drift} from its rest position"
-        );
+        assert!(drift < 1e-4, "particle {index} drifted {drift} from its rest position");
     }
 }
 

@@ -28,9 +28,7 @@ fn a_sine_has_the_asked_frequency_and_peak() {
     let data = samples(&clip);
     assert_eq!(data.len(), RATE as usize);
     assert_eq!(rising_crossings(data), 440);
-    let peak = data
-        .iter()
-        .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
+    let peak = data.iter().fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
     assert!((peak - 0.5).abs() < 1e-3, "peak {peak}");
 }
 
@@ -40,10 +38,7 @@ fn the_other_shapes_cycle_at_the_frequency_inside_the_peak() {
         let clip = AudioClip::generated(waveform, 100.0, 1.0, RATE);
         let data = samples(&clip);
         let crossings = rising_crossings(data);
-        assert!(
-            (99..=100).contains(&crossings),
-            "{waveform:?}: {crossings} cycles"
-        );
+        assert!((99..=100).contains(&crossings), "{waveform:?}: {crossings} cycles");
         let (low, high) = data.iter().fold((0.0_f32, 0.0_f32), |(low, high), sample| {
             (low.min(*sample), high.max(*sample))
         });

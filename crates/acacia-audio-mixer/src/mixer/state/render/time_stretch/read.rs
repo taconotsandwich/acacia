@@ -25,12 +25,7 @@ pub(super) fn frame(
             InputFrame::Frame { position }
         }
         VoiceSampleSource::Stream(stream) => {
-            if !voice.looping
-                && voice
-                    .loop_region
-                    .as_ref()
-                    .is_some_and(|region| *cursor >= region.end)
-            {
+            if !voice.looping && voice.loop_region.as_ref().is_some_and(|region| *cursor >= region.end) {
                 let Some(release) = &mut voice.release_source else {
                     return InputFrame::End;
                 };

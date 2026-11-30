@@ -68,10 +68,7 @@ pub(super) fn root_placement(
             #[cfg(not(feature = "dimension-2d"))]
             {
                 let _ = (position, rotation, scale);
-                return Err(failure(
-                    StatusCode::DimensionMismatch,
-                    "2D package is unavailable",
-                ));
+                return Err(failure(StatusCode::DimensionMismatch, "2D package is unavailable"));
             }
         }
         Some(SpawnPlacement::D3 {
@@ -96,10 +93,7 @@ pub(super) fn root_placement(
             #[cfg(not(feature = "dimension-3d"))]
             {
                 let _ = (position, rotation, scale);
-                return Err(failure(
-                    StatusCode::DimensionMismatch,
-                    "3D package is unavailable",
-                ));
+                return Err(failure(StatusCode::DimensionMismatch, "3D package is unavailable"));
             }
         }
         None => None,
@@ -119,9 +113,7 @@ pub(super) fn root_placement(
         acacia_node::NodeDimension::General => Ok(None),
         #[cfg(feature = "dimension-2d")]
         acacia_node::NodeDimension::D2 => {
-            use acacia_ecs::transform2d::{
-                GlobalTransform2D, LocalTransform2D, decompose_affine_2d,
-            };
+            use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D, decompose_affine_2d};
             let pose = match placement {
                 Some(NodeRootPlacement::D2(pose)) => pose,
                 _ => acacia_node::load::local_transform_2d_from_data(
@@ -132,12 +124,7 @@ pub(super) fn root_placement(
             };
             let parent_pose = world
                 .get_component::<GlobalTransform2D>(parent)
-                .ok_or_else(|| {
-                    failure(
-                        StatusCode::ComponentNotFound,
-                        "spawn parent has no 2D world pose",
-                    )
-                })?;
+                .ok_or_else(|| failure(StatusCode::ComponentNotFound, "spawn parent has no 2D world pose"))?;
             let affine = parent_pose.affine();
             if !affine.is_finite() || affine.matrix2.determinant() == 0.0 {
                 return Err(failure(
@@ -176,12 +163,7 @@ pub(super) fn root_placement(
             };
             let parent_pose = world
                 .get_component::<GlobalTransform3D>(parent)
-                .ok_or_else(|| {
-                    failure(
-                        StatusCode::ComponentNotFound,
-                        "spawn parent has no 3D world pose",
-                    )
-                })?;
+                .ok_or_else(|| failure(StatusCode::ComponentNotFound, "spawn parent has no 3D world pose"))?;
             let affine = glam::Affine3A::from_scale_rotation_translation(
                 parent_pose.scale,
                 parent_pose.rotation,
@@ -193,13 +175,8 @@ pub(super) fn root_placement(
                     "spawn parent world pose is singular",
                 ));
             }
-            let desired = glam::Affine3A::from_scale_rotation_translation(
-                pose.scale,
-                pose.rotation,
-                pose.position,
-            );
-            let (scale, rotation, position) =
-                (affine.inverse() * desired).to_scale_rotation_translation();
+            let desired = glam::Affine3A::from_scale_rotation_translation(pose.scale, pose.rotation, pose.position);
+            let (scale, rotation, position) = (affine.inverse() * desired).to_scale_rotation_translation();
             let local = acacia_node::load::validate_root_transform_override(
                 root.id,
                 LocalTransform3D {

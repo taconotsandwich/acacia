@@ -7,11 +7,10 @@ mod response;
 mod support;
 
 pub use self::lifecycle::{
-    acacia_http_server_begin_stop, acacia_http_server_bound_address,
-    acacia_http_server_clear_routes, acacia_http_server_register_pump_callback,
-    acacia_http_server_register_route, acacia_http_server_report_fatal_error,
-    acacia_http_server_set_ready, acacia_http_server_start, acacia_http_server_stats,
-    acacia_http_server_status, acacia_http_server_stop,
+    acacia_http_server_begin_stop, acacia_http_server_bound_address, acacia_http_server_clear_routes,
+    acacia_http_server_register_pump_callback, acacia_http_server_register_route,
+    acacia_http_server_report_fatal_error, acacia_http_server_set_ready, acacia_http_server_start,
+    acacia_http_server_stats, acacia_http_server_status, acacia_http_server_stop,
 };
 pub use self::request::{
     acacia_http_server_aborted_drain, acacia_http_server_complete, acacia_http_server_request_copy,

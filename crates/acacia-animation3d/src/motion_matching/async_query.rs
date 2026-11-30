@@ -102,12 +102,7 @@ impl MotionMatchAsyncQueries {
         .unwrap_or_else(|| request.run(database))
     }
 
-    pub fn request(
-        &self,
-        key: MotionMatchQueryKey,
-        database: Arc<MotionDatabase>,
-        request: &MotionMatchRequest,
-    ) {
+    pub fn request(&self, key: MotionMatchQueryKey, database: Arc<MotionDatabase>, request: &MotionMatchRequest) {
         let workers = self.workers.get_or_init(MotionMatchWorkers::start);
         if workers.count == 0 {
             return;
@@ -158,9 +153,7 @@ impl MotionMatchAsyncQueries {
     }
 
     fn lock_slots(&self) -> MutexGuard<'_, MotionMatchAsyncSlots> {
-        self.slots
-            .lock()
-            .expect("motion match async query lock poisoned")
+        self.slots.lock().expect("motion match async query lock poisoned")
     }
 }
 

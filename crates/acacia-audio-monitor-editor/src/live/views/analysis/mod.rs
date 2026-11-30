@@ -34,11 +34,7 @@ pub struct AudioAnalysisWindow {
 }
 
 impl AudioAnalysisWindow {
-    fn bind_field(
-        gui: &EditorGui<Self>,
-        id: &str,
-        field: fn(&mut AnalysisView) -> &mut String,
-    ) -> Result<(), String> {
+    fn bind_field(gui: &EditorGui<Self>, id: &str, field: fn(&mut AnalysisView) -> &mut String) -> Result<(), String> {
         gui.on_action(id, move |window, _, action| {
             if let Some(text) = action_text(&action)? {
                 *field(&mut window.view) = text;
@@ -47,11 +43,7 @@ impl AudioAnalysisWindow {
         })
     }
 
-    fn bind_click(
-        gui: &EditorGui<Self>,
-        id: &str,
-        act: fn(&mut Self) -> Result<(), String>,
-    ) -> Result<(), String> {
+    fn bind_click(gui: &EditorGui<Self>, id: &str, act: fn(&mut Self) -> Result<(), String>) -> Result<(), String> {
         gui.on_action(id, move |window, _, action| {
             if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
                 act(window)?;
@@ -93,11 +85,7 @@ impl AudioAnalysisWindow {
     }
 }
 
-#[editor_window(
-    id = "acacia-audio.analysis",
-    title = "Audio Analysis",
-    category = "Audio"
-)]
+#[editor_window(id = "acacia-audio.analysis", title = "Audio Analysis", category = "Audio")]
 impl EditorWindow for AudioAnalysisWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());
@@ -107,9 +95,7 @@ impl EditorWindow for AudioAnalysisWindow {
         gui.load(DOCUMENT)?;
         Self::bind_field(gui, "analysis-bus", |view| &mut view.bus_field)?;
         Self::bind_field(gui, "analysis-clip", |view| &mut view.clip_field)?;
-        Self::bind_field(gui, "analysis-window-size", |view| {
-            &mut view.fields.window_size
-        })?;
+        Self::bind_field(gui, "analysis-window-size", |view| &mut view.fields.window_size)?;
         Self::bind_field(gui, "analysis-window", |view| &mut view.fields.window)?;
         Self::bind_field(gui, "analysis-hop", |view| &mut view.fields.hop_size)?;
         Self::bind_field(gui, "analysis-min-hz", |view| &mut view.fields.min_hz)?;

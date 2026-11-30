@@ -30,8 +30,7 @@ fn prepare_lights_uploads_cloud_cookie_only_for_the_exact_selected_directional_e
         assert_eq!(lights.len(), count);
         let mut owners = 0;
         for light in lights {
-            let selected = light.direction_type[3] == 0.0
-                && selected_intensity == Some(light.color_intensity[3]);
+            let selected = light.direction_type[3] == 0.0 && selected_intensity == Some(light.color_intensity[3]);
             assert_eq!(
                 light.params[3],
                 if selected {
@@ -44,10 +43,7 @@ fn prepare_lights_uploads_cloud_cookie_only_for_the_exact_selected_directional_e
             owners += usize::from(selected);
             if light.direction_type[3] == 0.0 {
                 assert_eq!(light.params[2], 1);
-                assert_eq!(
-                    light.params[0],
-                    LIGHT_FLAG_CASTS_SHADOWS | LIGHT_FLAG_CONTACT_SHADOWS
-                );
+                assert_eq!(light.params[0], LIGHT_FLAG_CASTS_SHADOWS | LIGHT_FLAG_CONTACT_SHADOWS);
             }
         }
         assert_eq!(owners, usize::from(selected_intensity.is_some()));

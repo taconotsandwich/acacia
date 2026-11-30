@@ -1,8 +1,6 @@
 use crate::memory::AudioMemoryInternal;
 use crate::{AudioClipMetadata, WavMetadataInternal};
-use acacia_benchmark_support::wav_fixture::{
-    chunk, extensible_wav, metadata, wav, wav_data, words,
-};
+use acacia_benchmark_support::wav_fixture::{chunk, extensible_wav, metadata, wav, wav_data, words};
 
 #[test]
 fn malformed_lengths_counts_positions_and_duplicate_ids_are_rejected() {
@@ -18,14 +16,8 @@ fn malformed_lengths_counts_positions_and_duplicate_ids_are_rejected() {
         chunk(b"cue ", &words(&[u32::MAX])),
         chunk(b"cue ", &words(&[1, 1, 0, data, 0, 0, 100])),
         chunk(b"cue ", &words(&[1, 1, 0, data, 1, 0, 0])),
-        chunk(
-            b"cue ",
-            &words(&[2, 1, 0, data, 0, 0, 10, 1, 0, data, 0, 0, 20]),
-        ),
-        chunk(
-            b"smpl",
-            &words(&[0, 0, 0, 60, 0, 0, 0, 1, 0, 1, 0, 40, 100, 0, 0]),
-        ),
+        chunk(b"cue ", &words(&[2, 1, 0, data, 0, 0, 10, 1, 0, data, 0, 0, 20])),
+        chunk(b"smpl", &words(&[0, 0, 0, 60, 0, 0, 0, 1, 0, 1, 0, 40, 100, 0, 0])),
         chunk(b"smpl", &words(&[0, 0, 0, 60, 0, 0, 0, 0, 1])),
     ] {
         assert!(AudioClipMetadata::from_wav(&wav(&extra), 100).is_err());
@@ -55,9 +47,7 @@ fn wav_metadata_preflight_and_budget_refusal_do_not_allocate_storage() {
         });
         assert_eq!(operations, MemoryOperations::default());
         let memory = crate::AudioMemory::default();
-        memory
-            .set_limit(Some(crate::AudioMemoryCategory::Dsp), 0)
-            .unwrap();
+        memory.set_limit(Some(crate::AudioMemoryCategory::Dsp), 0).unwrap();
         let plan = plan.unwrap();
         let operations = measure_memory_operations(|| {
             assert!(matches!(
@@ -65,11 +55,7 @@ fn wav_metadata_preflight_and_budget_refusal_do_not_allocate_storage() {
                 Err(crate::AudioError::MemoryBudget { .. })
             ));
             assert!(matches!(
-                AudioClipMetadata::from_wav_reader(
-                    &mut std::io::Cursor::new(&source),
-                    100,
-                    &memory
-                ),
+                AudioClipMetadata::from_wav_reader(&mut std::io::Cursor::new(&source), 100, &memory),
                 Err(crate::AudioError::MemoryBudget { .. })
             ));
         });
@@ -90,14 +76,8 @@ fn wav_metadata_reader_accounts_for_retention_and_skips_audio_payload_storage() 
         assert_eq!(memory.usage(None).reserved_bytes, 0);
         let mut parsed = None;
         let operations = measure_memory_operations(|| {
-            parsed = Some(
-                AudioClipMetadata::from_wav_reader(
-                    &mut std::io::Cursor::new(&source),
-                    16_384,
-                    &memory,
-                )
-                .unwrap(),
-            );
+            parsed =
+                Some(AudioClipMetadata::from_wav_reader(&mut std::io::Cursor::new(&source), 16_384, &memory).unwrap());
         });
         let parsed = parsed.unwrap();
         assert_eq!(*parsed, expected);
@@ -126,9 +106,7 @@ fn wav_metadata_reader_admits_at_its_preparation_boundary_and_rolls_back_below_i
     use acacia_benchmark_support::counting_alloc::measure_memory_operations;
     let source = wav(&metadata());
     let measured = crate::AudioMemory::default();
-    let parsed =
-        AudioClipMetadata::from_wav_reader(&mut std::io::Cursor::new(&source), 100, &measured)
-            .unwrap();
+    let parsed = AudioClipMetadata::from_wav_reader(&mut std::io::Cursor::new(&source), 100, &measured).unwrap();
     let peak = measured.usage(None).peak_bytes;
     drop(parsed);
     assert_eq!(measured.usage(None).reserved_bytes, 0);
@@ -137,11 +115,7 @@ fn wav_metadata_reader_admits_at_its_preparation_boundary_and_rolls_back_below_i
         memory.set_limit(category, peak - 1).unwrap();
         let operations = measure_memory_operations(|| {
             assert!(matches!(
-                AudioClipMetadata::from_wav_reader(
-                    &mut std::io::Cursor::new(&source),
-                    100,
-                    &memory
-                ),
+                AudioClipMetadata::from_wav_reader(&mut std::io::Cursor::new(&source), 100, &memory),
                 Err(crate::AudioError::MemoryBudget { .. })
             ));
         });
@@ -149,9 +123,7 @@ fn wav_metadata_reader_admits_at_its_preparation_boundary_and_rolls_back_below_i
         assert_eq!(operations.allocated_bytes, operations.deallocated_bytes);
         assert_eq!(memory.usage(None).reserved_bytes, 0);
         memory.set_limit(category, peak).unwrap();
-        let parsed =
-            AudioClipMetadata::from_wav_reader(&mut std::io::Cursor::new(&source), 100, &memory)
-                .unwrap();
+        let parsed = AudioClipMetadata::from_wav_reader(&mut std::io::Cursor::new(&source), 100, &memory).unwrap();
         assert_eq!(parsed.cues[1].label, "Chorus");
         assert_eq!(memory.usage(None).peak_bytes, peak);
         drop(parsed);
@@ -184,9 +156,7 @@ fn wav_metadata_text_preserves_lossy_utf8_and_rejects_duplicate_orphan_labels() 
         let direct = AudioClipMetadata::from_wav(&source, 100).unwrap();
         assert_eq!(direct.cues[0].label, expected);
         let memory = crate::AudioMemory::default();
-        let prepared =
-            AudioClipMetadata::from_wav_reader(&mut std::io::Cursor::new(&source), 100, &memory)
-                .unwrap();
+        let prepared = AudioClipMetadata::from_wav_reader(&mut std::io::Cursor::new(&source), 100, &memory).unwrap();
         assert_eq!(*prepared, direct);
         drop(prepared);
         assert_eq!(memory.usage(None).reserved_bytes, 0);
@@ -200,10 +170,7 @@ fn wav_metadata_text_preserves_lossy_utf8_and_rejects_duplicate_orphan_labels() 
         let source = wav(&chunk(b"LIST", &list));
         assert!(AudioClipMetadata::from_wav(&source, 100).is_err());
         let memory = crate::AudioMemory::default();
-        assert!(
-            AudioClipMetadata::from_wav_reader(&mut std::io::Cursor::new(&source), 100, &memory)
-                .is_err()
-        );
+        assert!(AudioClipMetadata::from_wav_reader(&mut std::io::Cursor::new(&source), 100, &memory).is_err());
         assert_eq!(memory.usage(None).reserved_bytes, 0);
     }
 }

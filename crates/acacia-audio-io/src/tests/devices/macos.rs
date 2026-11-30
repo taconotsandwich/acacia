@@ -18,11 +18,9 @@ impl Drop for Aggregate {
 }
 
 fn wait_for(mut condition: impl FnMut() -> bool) {
-    crate::workloads::wait::wait_until(
-        "CoreAudio notification did not arrive before polling",
-        None,
-        || (condition()).then_some(()),
-    );
+    crate::workloads::wait::wait_until("CoreAudio notification did not arrive before polling", None, || {
+        (condition()).then_some(())
+    });
 }
 
 #[test]
@@ -62,14 +60,8 @@ fn coreaudio_notifications_report_addition_and_removal_before_polling() {
     wait_for(|| devices.list().iter().any(|device| device.name == name));
     let change = devices.take_change().unwrap();
     assert!(change.added().any(|device| device.name == name));
-    assert_eq!(
-        devices.default_input().map(|device| device.id),
-        default_input
-    );
-    assert_eq!(
-        devices.default_output().map(|device| device.id),
-        default_output
-    );
+    assert_eq!(devices.default_input().map(|device| device.id), default_input);
+    assert_eq!(devices.default_output().map(|device| device.id), default_output);
 
     drop(aggregate);
     wait_for(|| devices.list().iter().all(|device| device.name != name));

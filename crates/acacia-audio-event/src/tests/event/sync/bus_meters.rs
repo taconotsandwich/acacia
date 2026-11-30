@@ -99,10 +99,7 @@ fn reading(h: &Harness) -> f32 {
 }
 
 fn near(left: f32, right: f32) {
-    assert!(
-        (left - right).abs() < TOLERANCE_DB,
-        "{left} dB against {right} dB"
-    );
+    assert!((left - right).abs() < TOLERANCE_DB, "{left} dB against {right} dB");
 }
 
 #[test]
@@ -114,9 +111,7 @@ fn a_known_tone_drives_the_expected_value() {
     ] {
         let mut h = Harness::new();
         play(&mut h, &clip, "SFX");
-        h.events
-            .set_audio_bus_bindings(metered("SFX", envelope))
-            .unwrap();
+        h.events.set_audio_bus_bindings(metered("SFX", envelope)).unwrap();
         h.tick();
         let output = render_blocks(&mut h, 48_000, 256);
         h.tick();
@@ -125,10 +120,7 @@ fn a_known_tone_drives_the_expected_value() {
         let peak = output[output.len() / 2..]
             .iter()
             .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
-        assert!(
-            (peak - amplitude).abs() < 1e-3,
-            "{peak} against {amplitude}"
-        );
+        assert!((peak - amplitude).abs() < 1e-3, "{peak} against {amplitude}");
         near(reading(&h), expected_db);
         let row = &h.events.audio_bus_meter_inspection()[0];
         assert_eq!(row.level_db, Some(reading(&h)));
@@ -155,10 +147,7 @@ fn the_reading_does_not_depend_on_block_size() {
     let (small, small_sample) = read(64);
     let (large, large_sample) = read(1024);
     assert_eq!(small_sample, large_sample);
-    assert!(
-        (small - large).abs() < 1e-3,
-        "{small} dB against {large} dB"
-    );
+    assert!((small - large).abs() < 1e-3, "{small} dB against {large} dB");
     assert!(small > -40.0 && small < -10.0, "{small}");
 }
 
@@ -238,18 +227,14 @@ fn a_running_envelope_is_read_and_left_running() {
         ..Default::default()
     };
     h.mixer.start_envelope(bus, &theirs).unwrap();
-    h.events
-        .set_audio_bus_bindings(metered("SFX", RMS))
-        .unwrap();
+    h.events.set_audio_bus_bindings(metered("SFX", RMS)).unwrap();
     assert_eq!(sent_by_tick(&mut h), 0);
     h.render(1024);
     h.tick();
     near(reading(&h), -9.03);
     assert!(!h.events.audio_bus_meter_inspection()[0].started_envelope);
 
-    h.events
-        .set_audio_bus_bindings(AudioBusBindings::default())
-        .unwrap();
+    h.events.set_audio_bus_bindings(AudioBusBindings::default()).unwrap();
     assert_eq!(sent_by_tick(&mut h), 0);
     assert!(h.mixer.envelope_running(bus));
 }
@@ -265,15 +250,11 @@ fn a_replaced_table_stops_the_envelope_it_started() {
     assert!(h.mixer.envelope_running(bus));
 
     // Still metering this bus, with other ballistics, swaps the analyzer.
-    h.events
-        .set_audio_bus_bindings(metered("SFX", PEAK))
-        .unwrap();
+    h.events.set_audio_bus_bindings(metered("SFX", PEAK)).unwrap();
     assert_eq!(sent_by_tick(&mut h), 2);
     assert!(h.mixer.envelope_running(bus));
 
-    h.events
-        .set_audio_bus_bindings(AudioBusBindings::default())
-        .unwrap();
+    h.events.set_audio_bus_bindings(AudioBusBindings::default()).unwrap();
     assert_eq!(sent_by_tick(&mut h), 1);
     assert!(!h.mixer.envelope_running(bus));
     assert_eq!(sent_by_tick(&mut h), 0);
@@ -341,11 +322,7 @@ fn bad_meters_are_rejected_by_name() {
             meters,
             ..Default::default()
         };
-        let error = h
-            .events
-            .set_audio_bus_bindings(table)
-            .unwrap_err()
-            .to_string();
+        let error = h.events.set_audio_bus_bindings(table).unwrap_err().to_string();
         assert!(error.contains(expected), "{error}");
     }
 
@@ -385,12 +362,7 @@ fn an_unknown_bus_reports_on_its_row() {
 fn a_binding_follows_the_meter_in_the_same_frame() {
     let mut h = Harness::new();
     play(&mut h, &constant_audio(48_000), "SFX");
-    let duck = Automation::new(
-        "loudness",
-        volume_of("Music"),
-        vec![(-100.0, 1.0), (0.0, 0.0)],
-    )
-    .unwrap();
+    let duck = Automation::new("loudness", volume_of("Music"), vec![(-100.0, 1.0), (0.0, 0.0)]).unwrap();
     h.events
         .set_audio_bus_bindings(AudioBusBindings {
             bindings: vec![duck],
@@ -437,9 +409,7 @@ fn a_velocity_parameter_moves_at_its_velocity() {
             ..metered("SFX", PEAK)
         })
         .unwrap();
-    h.events
-        .set_global_parameter_velocity("loudness", 10.0)
-        .unwrap();
+    h.events.set_global_parameter_velocity("loudness", 10.0).unwrap();
     h.tick();
     render_blocks(&mut h, 4_800, 256);
     h.tick();
@@ -453,12 +423,7 @@ fn replay_matches_the_metered_render() {
     let mut h = Harness::new();
     play(&mut h, &sine(0.25), "SFX");
     let capture = h.audio.capture_commands(Default::default()).unwrap();
-    let duck = Automation::new(
-        "loudness",
-        volume_of("SFX"),
-        vec![(-100.0, 1.0), (0.0, 0.25)],
-    )
-    .unwrap();
+    let duck = Automation::new("loudness", volume_of("SFX"), vec![(-100.0, 1.0), (0.0, 0.25)]).unwrap();
     h.events
         .set_audio_bus_bindings(AudioBusBindings {
             bindings: vec![duck],
@@ -471,9 +436,7 @@ fn replay_matches_the_metered_render() {
         h.tick();
         expected.extend(h.render(1024));
     }
-    h.events
-        .set_audio_bus_bindings(AudioBusBindings::default())
-        .unwrap();
+    h.events.set_audio_bus_bindings(AudioBusBindings::default()).unwrap();
     h.tick();
     expected.extend(h.render(1024));
     capture.stop();
@@ -517,20 +480,15 @@ fn a_metered_bus_costs_the_callback_no_allocation() {
 
 #[test]
 fn a_table_without_meters_still_loads_and_meters_round_trip() {
-    let table: AudioBusBindings =
-        serde_json::from_str(r#"{"parameters":[],"bindings":[]}"#).unwrap();
+    let table: AudioBusBindings = serde_json::from_str(r#"{"parameters":[],"bindings":[]}"#).unwrap();
     assert!(table.meters.is_empty());
 
-    let row: AudioBusMeter =
-        serde_json::from_str(r#"{"bus":"SFX","parameter":"loudness"}"#).unwrap();
+    let row: AudioBusMeter = serde_json::from_str(r#"{"bus":"SFX","parameter":"loudness"}"#).unwrap();
     assert_eq!(row.envelope, EnvelopeOptions::default());
 
     let table = metered("SFX", RMS);
     let text = serde_json::to_string(&table).unwrap();
-    assert_eq!(
-        serde_json::from_str::<AudioBusBindings>(&text).unwrap(),
-        table
-    );
+    assert_eq!(serde_json::from_str::<AudioBusBindings>(&text).unwrap(), table);
 }
 
 #[test]

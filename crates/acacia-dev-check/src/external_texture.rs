@@ -30,13 +30,9 @@ const FORBIDDEN_IDENTIFIERS: [&str; 3] = [
 // exemption safe. Only the `ExternalTexture*` family is excused here -- the
 // unambiguously wgpu and WGSL spellings below stay forbidden everywhere.
 //
-// A ratchet like .config/line-cap.tsv: a crate that stops using the name must
+// A ratchet like .config/source-caps.tsv: a crate that stops using the name must
 // lose its entry, or the gate fails. Keep sorted.
-const UNRELATED_CRATES: [&str; 3] = [
-    "crates/acacia-fbx/",
-    "crates/acacia-obj/",
-    "crates/acacia-ufbx/",
-];
+const UNRELATED_CRATES: [&str; 3] = ["crates/acacia-fbx/", "crates/acacia-obj/", "crates/acacia-ufbx/"];
 
 pub(super) fn external_texture(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
@@ -47,8 +43,7 @@ pub(super) fn external_texture(args: Vec<String>) -> Result<(), String> {
     let mut seen = [false; UNRELATED_CRATES.len()];
     for relative in source_files(&root)? {
         let path = root.join(&relative);
-        let contents = std::fs::read_to_string(&path)
-            .map_err(|err| format!("read {}: {err}", path.display()))?;
+        let contents = std::fs::read_to_string(&path).map_err(|err| format!("read {}: {err}", path.display()))?;
         for (line, identifier) in occurrences(&contents) {
             match unrelated_index(&relative, &identifier) {
                 Some(index) => seen[index] = true,
@@ -75,10 +70,7 @@ pub(super) fn external_texture(args: Vec<String>) -> Result<(), String> {
     for message in &violations {
         eprintln!("{message}");
     }
-    Err(format!(
-        "{} external-texture violation(s)",
-        violations.len()
-    ))
+    Err(format!("{} external-texture violation(s)", violations.len()))
 }
 
 fn is_forbidden(identifier: &str) -> bool {

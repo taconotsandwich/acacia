@@ -56,18 +56,12 @@ fn edit_fields(
 }
 
 fn enemies(file: &std::path::Path) -> Vec<String> {
-    let table: acacia_binary::Table =
-        toml::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let table: acacia_binary::Table = toml::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
     table["waves"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|wave| {
-            wave.as_table().unwrap()["enemy"]
-                .as_str()
-                .unwrap()
-                .to_string()
-        })
+        .map(|wave| wave.as_table().unwrap()["enemy"].as_str().unwrap().to_string())
         .collect()
 }
 
@@ -78,11 +72,7 @@ fn an_extension_edits_data_fields_as_one_step_against_the_revision_it_read() {
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let scripts = project_dir.join("builds/editor/debug/scripts-native");
     std::fs::create_dir_all(&scripts).unwrap();
-    std::fs::write(
-        scripts.join(crate::data_fields::DATA_MANIFEST_FILE),
-        MANIFEST,
-    )
-    .unwrap();
+    std::fs::write(scripts.join(crate::data_fields::DATA_MANIFEST_FILE), MANIFEST).unwrap();
     let mut host = EditorFixture::with_session(session);
     let path = "assets/waves.acaciadata";
     let file = project_dir.join(path);
@@ -125,19 +115,14 @@ fn an_extension_edits_data_fields_as_one_step_against_the_revision_it_read() {
     );
     assert!(added.is_success(), "{added:?}");
     assert_eq!(enemies(&file), ["bat", "slime"]);
-    let label = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Undo.EditorUndo.NextUndoLabel",
-    ));
+    let label = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.NextUndoLabel"));
     assert_eq!(label.value.unwrap().as_str(), Some("Add a wave"));
 
     let stale = edit_fields(
         &mut host,
         &id,
         Some(&revision),
-        vec![edit(&[
-            ("path", "waves[0].enemy".into()),
-            ("value", "ghost".into()),
-        ])],
+        vec![edit(&[("path", "waves[0].enemy".into()), ("value", "ghost".into())])],
     );
     assert!(!stale.is_success(), "{stale:?}");
     let malformed = edit_fields(

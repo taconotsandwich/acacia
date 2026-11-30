@@ -6,9 +6,7 @@ use acacia_benchmark_support::{record_measurement, set_case};
 fn main() -> Result<(), String> {
     let arguments = std::env::args().skip(1).collect::<Vec<_>>();
     match arguments.as_slice() {
-        [action, _root, destination] if action == "prepare" => {
-            midi::close_workload::prepare(Path::new(destination))
-        }
+        [action, _root, destination] if action == "prepare" => midi::close_workload::prepare(Path::new(destination)),
         [action, destination] if action == "run" => {
             let destination = Path::new(destination);
             let closing = midi::close_workload::long_release(destination, true);

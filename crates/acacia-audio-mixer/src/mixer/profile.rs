@@ -46,10 +46,7 @@ impl RenderProfile {
         self.inclusive.fill(0);
         for (index, bus) in buses.iter().enumerate().take(self.count) {
             self.reachable[index] = 1 << index;
-            self.windows[index] = (
-                bus.meter.exclusive_cost.window(),
-                bus.meter.inclusive_cost.window(),
-            );
+            self.windows[index] = (bus.meter.exclusive_cost.window(), bus.meter.inclusive_cost.window());
         }
         for &source in layout.order[..self.count].iter().rev() {
             let source = usize::from(source);
@@ -104,14 +101,12 @@ impl RenderProfile {
     }
     pub fn publish(&mut self, buses: &[Bus]) {
         for (index, bus) in buses.iter().enumerate() {
-            bus.meter.exclusive_cost.record(
-                self.windows[index].0,
-                Duration::from_nanos(self.exclusive[index]),
-            );
-            bus.meter.inclusive_cost.record(
-                self.windows[index].1,
-                Duration::from_nanos(self.inclusive[index]),
-            );
+            bus.meter
+                .exclusive_cost
+                .record(self.windows[index].0, Duration::from_nanos(self.exclusive[index]));
+            bus.meter
+                .inclusive_cost
+                .record(self.windows[index].1, Duration::from_nanos(self.inclusive[index]));
         }
         self.recording = false;
     }

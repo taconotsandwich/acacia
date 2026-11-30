@@ -120,11 +120,7 @@ fn element(world: &World, canvas: acacia_core::Entity, id: &str) -> UiElementId 
 
 /// Mount a canvas of [`CHILD_DOC`] at `element` of `host`, and run the frame
 /// that places it.
-fn mount_child(
-    world: &mut World,
-    host: acacia_core::Entity,
-    element: UiElementId,
-) -> acacia_core::Entity {
+fn mount_child(world: &mut World, host: acacia_core::Entity, element: UiElementId) -> acacia_core::Entity {
     let child = world.spawn();
     world.add_component(child, overlay(loaded(CHILD_DOC), OTHER_WINDOW));
     world.add_component(child, UICanvasMount { host, element });
@@ -163,10 +159,7 @@ fn a_mounted_canvas_is_laid_out_in_the_content_box_of_its_element() {
     // The panel is 400 by 300 at (80, 60); its border and padding leave a
     // content box of 376 by 276 at (92, 72).
     assert_eq!(layout_size(&world, child), Some([376.0, 276.0]));
-    assert_eq!(
-        rect_of(&world, child, "#fill"),
-        Some([0.0, 0.0, 376.0, 276.0])
-    );
+    assert_eq!(rect_of(&world, child, "#fill"), Some([0.0, 0.0, 376.0, 276.0]));
     assert_eq!(
         rect_of(&world, child, "#half").map(|rect| rect[2]),
         Some(188.0),
@@ -192,24 +185,16 @@ fn a_mounted_canvas_follows_its_element_in_the_frame_the_host_resizes() {
     let child = mount_child(&mut world, host, panel);
 
     world.insert_resource(window(1000, 800));
-    world
-        .resource_mut::<acacia_window::Windows>()
-        .insert(WindowState {
-            id: PRIMARY_WINDOW_ID,
-            ..window(1000, 800)
-        });
+    world.resource_mut::<acacia_window::Windows>().insert(WindowState {
+        id: PRIMARY_WINDOW_ID,
+        ..window(1000, 800)
+    });
     frame(&mut world);
 
     // The panel is now 500 by 400 at (100, 80).
     assert_eq!(layout_size(&world, child), Some([476.0, 376.0]));
-    assert_eq!(
-        rect_of(&world, child, "#fill"),
-        Some([0.0, 0.0, 476.0, 376.0])
-    );
-    assert_eq!(
-        rect_of(&world, child, "#half").map(|rect| rect[2]),
-        Some(238.0)
-    );
+    assert_eq!(rect_of(&world, child, "#fill"), Some([0.0, 0.0, 476.0, 376.0]));
+    assert_eq!(rect_of(&world, child, "#half").map(|rect| rect[2]), Some(238.0));
     assert_eq!(
         window_rect_of(&world, child, "#fill"),
         Some([112.0, 92.0, 476.0, 376.0])
@@ -221,10 +206,7 @@ fn a_mounted_canvas_moves_with_its_element_when_the_host_scrolls() {
     let (mut world, host) = host_world();
     let inner = element(&world, host, "inner");
     let child = mount_child(&mut world, host, inner);
-    assert_eq!(
-        window_rect_of(&world, child, "#fill"),
-        Some([600.0, 80.0, 100.0, 60.0])
-    );
+    assert_eq!(window_rect_of(&world, child, "#fill"), Some([600.0, 80.0, 100.0, 60.0]));
 
     {
         let store = world.resource_mut::<UiDocumentStore>();

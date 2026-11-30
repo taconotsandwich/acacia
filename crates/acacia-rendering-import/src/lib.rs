@@ -13,10 +13,7 @@ pub fn register(registry: &mut impl ImporterRegistry) {
     registry.register_builtin(shader_importer::ShaderImporter);
 }
 
-pub fn register_with_terrain(
-    registry: &mut impl ImporterRegistry,
-    terrain_importer: impl TerrainImageImporter,
-) {
+pub fn register_with_terrain(registry: &mut impl ImporterRegistry, terrain_importer: impl TerrainImageImporter) {
     registry.register_builtin(ImageImporter::default().with_terrain_importer(terrain_importer));
     registry.register_builtin(shader_importer::ShaderImporter);
 }

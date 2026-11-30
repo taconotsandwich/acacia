@@ -1,19 +1,12 @@
-use acacia_editor::{
-    host::EditorHost, session::EditorSession, settings_fields::SettingsCategory,
-    state::ConsoleEntry,
-};
-use acacia_editor_manifest::{
-    NativeScriptManifestRefresh, build_builtin_manifest, build_project_component_manifest,
-};
+use acacia_editor::{host::EditorHost, session::EditorSession, settings_fields::SettingsCategory, state::ConsoleEntry};
+use acacia_editor_manifest::{NativeScriptManifestRefresh, build_builtin_manifest, build_project_component_manifest};
 use std::path::Path;
 
 /// Build the in-process editor host from the startup project. The built-in
 /// component manifest is injected after construction so the inspector renders
 /// typed component rows, and it is re-applied by the host across project
 /// open/create. Opening is read-only display; the world is never saved.
-pub fn open_project(
-    project_root: &Path,
-) -> Result<(EditorHost, EditorSession), Box<dyn std::error::Error>> {
+pub fn open_project(project_root: &Path) -> Result<(EditorHost, EditorSession), Box<dyn std::error::Error>> {
     #[cfg(test)]
     crate::initialize_editor_registry();
     // A project's Rust scripts reach the inspector through the native behaviour
@@ -39,10 +32,7 @@ pub fn open_project(
 /// Console the outcome of the pre-open manifest refresh. Only a hard failure is a
 /// warning: a project with no plugins, or with plugins nobody has built yet, is a
 /// normal state the play flow already prompts about.
-fn report_native_script_refresh(
-    session: &mut EditorSession,
-    refresh: Result<NativeScriptManifestRefresh, String>,
-) {
+fn report_native_script_refresh(session: &mut EditorSession, refresh: Result<NativeScriptManifestRefresh, String>) {
     match refresh {
         Ok(NativeScriptManifestRefresh::NoPlugins)
         | Ok(NativeScriptManifestRefresh::NoScripts)
@@ -85,9 +75,7 @@ pub fn project_settings_categories() -> Vec<SettingsCategory> {
             schema: metadata.schema,
             type_name: metadata.type_name.map(str::to_owned),
         })
-        .chain(std::iter::once(
-            acacia_editor::editor_preferences::settings_category(),
-        ))
+        .chain(std::iter::once(acacia_editor::editor_preferences::settings_category()))
         .collect()
 }
 

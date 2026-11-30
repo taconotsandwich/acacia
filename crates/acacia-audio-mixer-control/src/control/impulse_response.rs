@@ -20,19 +20,11 @@ pub fn next_pending(
 ) -> Option<(u32, usize)> {
     use std::ops::Bound::{Excluded, Unbounded};
     let lower = after.map_or(Unbounded, Excluded);
-    pending
-        .range((lower, Unbounded))
-        .next()
-        .map(|(key, _)| *key)
+    pending.range((lower, Unbounded)).next().map(|(key, _)| *key)
 }
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub(super) fn queue_impulse_response(
-        &mut self,
-        bus: BusId,
-        slot: usize,
-        config: Option<&DspEffectConfig>,
-    ) {
+    pub(super) fn queue_impulse_response(&mut self, bus: BusId, slot: usize, config: Option<&DspEffectConfig>) {
         self.pending_impulses.remove(&(bus.0, slot));
         if let Some(config @ DspEffectConfig::ConvolutionReverb { ir, .. }) = config {
             if ir.is_empty() {
@@ -71,24 +63,14 @@ impl<H: ControlHost> AudioMixer<H> {
         }
     }
 
-    pub fn update_impulse_responses(
-        &mut self,
-        mut resolve: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
-    ) {
+    pub fn update_impulse_responses(&mut self, mut resolve: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>) {
         let banks = self.banks.clone();
-        let mut resolve = |reference: &str| {
-            banks
-                .resolve(reference)
-                .unwrap_or_else(|| resolve(reference))
-        };
+        let mut resolve = |reference: &str| banks.resolve(reference).unwrap_or_else(|| resolve(reference));
         self.update_bus_presets(&mut resolve);
         let mut after = None;
         while let Some(key @ (bus, slot)) = next_pending(&self.pending_impulses, after) {
             after = Some(key);
-            let mut pending = self
-                .pending_impulses
-                .remove(&key)
-                .expect("pending impulse response");
+            let mut pending = self.pending_impulses.remove(&key).expect("pending impulse response");
             match self.prepare_impulse(BusId(bus), slot, &mut pending, &mut resolve) {
                 Ok(true) => self.set_effect_load_state(BusId(bus), slot, EffectLoadState::Ready),
                 Ok(false) => {
@@ -116,9 +98,7 @@ impl<H: ControlHost> AudioMixer<H> {
         else {
             return Ok(false);
         };
-        let handle = self
-            .effect_handle(bus, slot)
-            .expect("pending convolution effect");
+        let handle = self.effect_handle(bus, slot).expect("pending convolution effect");
         match self.submit_impulse(handle, effect) {
             Ok(()) => Ok(true),
             Err(effect) => {
@@ -128,17 +108,10 @@ impl<H: ControlHost> AudioMixer<H> {
         }
     }
 
-    pub fn set_impulse_response(
-        &mut self,
-        handle: EffectHandle,
-        clip: &AudioClip,
-    ) -> Result<(), AudioError> {
+    pub fn set_impulse_response(&mut self, handle: EffectHandle, clip: &AudioClip) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         if self.effect_kind(handle) != Some(DspEffectKind::ConvolutionReverb) {
-            return Err(invalid(
-                "effect",
-                "impulse response requires a convolution effect",
-            ));
+            return Err(invalid("effect", "impulse response requires a convolution effect"));
         }
         let config = DspEffectConfig::for_kind(DspEffectKind::ConvolutionReverb)?;
         let effect = prepare_impulse_clip(
@@ -156,42 +129,28 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    fn submit_impulse(
-        &self,
-        handle: EffectHandle,
-        mut effect: PreparedEffect,
-    ) -> Result<(), PreparedEffect> {
+    fn submit_impulse(&self, handle: EffectHandle, mut effect: PreparedEffect) -> Result<(), PreparedEffect> {
         let (bus, slot) = self
             .validate_effect_handle(handle)
             .expect("validated convolution effect");
-        let control = self
-            .effect(handle)
-            .expect("validated pending convolution slot");
+        let control = self.effect(handle).expect("validated pending convolution slot");
         for (index, value) in control.values.iter().enumerate() {
             effect.set_param(
                 index,
-                (self.snapshot_effect_value(
-                    bus,
-                    slot,
-                    index,
-                    value.float().expect("convolution float parameter"),
-                ))
-                .into(),
+                (self.snapshot_effect_value(bus, slot, index, value.float().expect("convolution float parameter")))
+                    .into(),
             );
         }
         self.sender
             .try_send(AudioCommand::SetBusEffect {
                 bus,
                 slot,
-                effect: Some(acacia_audio_mixer::dsp::chain::PreparedEffect::reload(
-                    effect,
-                )),
+                effect: Some(acacia_audio_mixer::dsp::chain::PreparedEffect::reload(effect)),
                 bypass: control.bypass,
             })
             .map_err(|command| match command {
                 AudioCommand::SetBusEffect {
-                    effect: Some(effect),
-                    ..
+                    effect: Some(effect), ..
                 } => effect,
                 _ => unreachable!("refused command preserves its payload"),
             })
@@ -225,21 +184,13 @@ impl<H: ControlHost> AudioMixer<H> {
 pub(crate) mod tests;
 
 impl PendingImpulse {
-    pub fn new<H: ControlHost>(
-        config: &DspEffectConfig,
-        banks: &AudioBanks<H>,
-    ) -> Result<Self, AudioError> {
+    pub fn new<H: ControlHost>(config: &DspEffectConfig, banks: &AudioBanks<H>) -> Result<Self, AudioError> {
         let DspEffectConfig::ConvolutionReverb { ir, .. } = config else {
             return Err(invalid("impulse response", "requires a convolution effect"));
         };
         let bytes = size_of::<((u32, usize), Self)>()
             .checked_add(ir.len())
-            .ok_or_else(|| {
-                invalid(
-                    "impulse response",
-                    "pending storage exceeds the addressable range",
-                )
-            })?;
+            .ok_or_else(|| invalid("impulse response", "pending storage exceeds the addressable range"))?;
         let storage = banks
             .memory()
             .reserve(acacia_audio_core::AudioMemoryCategory::Dsp, bytes as u64)?;

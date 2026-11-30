@@ -3,12 +3,7 @@ use std::{cell::Cell, path::Path, path::PathBuf, rc::Rc};
 use super::*;
 use crate::executable_artifact::ExecutableFileIdentity;
 
-fn target_device_lease(
-    target: PlatformTarget,
-    probe_id: &str,
-    runner: &Path,
-    device_id: &str,
-) -> CapabilityProbeLease {
+fn target_device_lease(target: PlatformTarget, probe_id: &str, runner: &Path, device_id: &str) -> CapabilityProbeLease {
     let adb = (target == PlatformTarget::Android).then(|| {
         let adb = test_adb(runner);
         executable(&adb);
@@ -41,11 +36,7 @@ fn decision_with_leases(leases: Vec<CapabilityProbeLease>) -> CapabilityExecutio
     CapabilityExecutionDecision::for_test(execution_id, outcomes)
 }
 
-fn target_device_decision(
-    target: PlatformTarget,
-    runner: &Path,
-    device_id: &str,
-) -> CapabilityExecutionDecision {
+fn target_device_decision(target: PlatformTarget, runner: &Path, device_id: &str) -> CapabilityExecutionDecision {
     decision_with_leases(vec![
         target_device_lease(target, "target-device-probe", runner, device_id),
         containment_lease(),
@@ -79,14 +70,8 @@ fn windows_ios_and_android_install_with_exact_target_device_configuration() {
         let runner = target_runner(&fixture);
         let decision = target_device_decision(target, &runner, device_id);
         let mut resources = ScenarioAdapterResources::default();
-        let adapter = PlatformBuildAdapter::install(
-            target,
-            fixed_clock(),
-            &decision,
-            fixture.path(),
-            &mut resources,
-        )
-        .unwrap();
+        let adapter =
+            PlatformBuildAdapter::install(target, fixed_clock(), &decision, fixture.path(), &mut resources).unwrap();
 
         assert_eq!(adapter.target(), target);
         assert_eq!(adapter.probe_id().unwrap(), "target-device-probe");
@@ -99,12 +84,8 @@ fn windows_ios_and_android_install_with_exact_target_device_configuration() {
             b"reviewed platform tool executable".len() as u64
         );
         assert_eq!(configuration.device_id(), device_id);
-        let expected_seconds =
-            fixed_timestep_seconds(crate::FixedTimestep::parse("1/60").unwrap()).unwrap();
-        assert_eq!(
-            configuration.timestep_seconds_bits(),
-            expected_seconds.to_bits()
-        );
+        let expected_seconds = fixed_timestep_seconds(crate::FixedTimestep::parse("1/60").unwrap()).unwrap();
+        assert_eq!(configuration.timestep_seconds_bits(), expected_seconds.to_bits());
         assert_eq!(configuration.timestep_seconds(), expected_seconds);
         assert_eq!(
             adapter.installation().clock(),
@@ -139,9 +120,7 @@ fn windows_ios_and_android_install_with_exact_target_device_configuration() {
             environment
                 .get(OsStr::new(TARGET_DEVICE_TIMESTEP_BITS_ENV))
                 .and_then(|value| value.as_deref()),
-            Some(OsStr::new(
-                format!("{:#010x}", expected_seconds.to_bits()).as_str()
-            ))
+            Some(OsStr::new(format!("{:#010x}", expected_seconds.to_bits()).as_str()))
         );
         assert!(!environment.contains_key(OsStr::new(PLATFORM_EXECUTABLE_IDENTITY_ENV)));
         let path = environment
@@ -198,8 +177,7 @@ fn target_device_install_rejects_facts_for_a_different_target() {
 fn target_device_and_artifact_targets_reject_the_wrong_clock_class() {
     let target_fixture = TestRoot::new("target-clock");
     let runner = target_runner(&target_fixture);
-    let target_decision =
-        target_device_decision(PlatformTarget::Windows, &runner, "windows-device-01");
+    let target_decision = target_device_decision(PlatformTarget::Windows, &runner, "windows-device-01");
     for clock in [ClockControl::None, ClockControl::Wall] {
         let error = PlatformBuildAdapter::install(
             PlatformTarget::Windows,
@@ -243,11 +221,7 @@ fn target_device_install_rejects_duplicate_and_unexpected_leases() {
             "duplicate `target-device` leases",
         ),
         (
-            decision_with_leases(vec![
-                target.clone(),
-                containment.clone(),
-                containment.clone(),
-            ]),
+            decision_with_leases(vec![target.clone(), containment.clone(), containment.clone()]),
             "duplicate `complete-descendant-containment` leases",
         ),
         (
@@ -306,12 +280,11 @@ fn target_device_configuration_revalidates_the_retained_containment_lease() {
     let runner = target_runner(&fixture);
     let complete = Rc::new(Cell::new(true));
     let observed = Rc::clone(&complete);
-    let containment =
-        CapabilityProbeLease::complete_descendant_containment_for_test("containment", move || {
-            observed
-                .get()
-                .then_some(crate::ProcessContainmentGuarantee::CompleteDescendantTree)
-        });
+    let containment = CapabilityProbeLease::complete_descendant_containment_for_test("containment", move || {
+        observed
+            .get()
+            .then_some(crate::ProcessContainmentGuarantee::CompleteDescendantTree)
+    });
     let decision = decision_with_leases(vec![
         target_device_lease(
             PlatformTarget::Windows,
@@ -359,10 +332,7 @@ fn target_device_close_revalidates_the_exact_runner() {
         report.failures[0].message.contains("target-device runner"),
         "{report:#?}"
     );
-    assert!(
-        report.failures[0].message.contains("changed"),
-        "{report:#?}"
-    );
+    assert!(report.failures[0].message.contains("changed"), "{report:#?}");
 }
 
 #[test]
@@ -384,8 +354,5 @@ fn android_target_device_close_revalidates_the_retained_adb() {
     let report = resources.close_all();
 
     assert_eq!(report.failures.len(), 1);
-    assert!(
-        report.failures[0].message.contains("Android SDK adb"),
-        "{report:#?}"
-    );
+    assert!(report.failures[0].message.contains("Android SDK adb"), "{report:#?}");
 }

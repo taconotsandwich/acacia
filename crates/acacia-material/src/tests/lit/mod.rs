@@ -95,6 +95,5 @@ fn bindless_shader_variant_preprocesses_with_group3_bindings() {
 #[test]
 #[cfg(feature = "shader-authoring")]
 fn lit_shader_variants_are_valid_wgsl() {
-    acacia_shader::validate_variant_set(&crate::shader_registry::LIT_FORWARD)
-        .unwrap_or_else(|e| panic!("{e}"));
+    acacia_shader::validate_variant_set(&crate::shader_registry::LIT_FORWARD).unwrap_or_else(|e| panic!("{e}"));
 }

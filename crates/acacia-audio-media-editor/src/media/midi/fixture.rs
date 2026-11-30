@@ -49,10 +49,7 @@ pub(super) fn load(samples: Vec<PathBuf>, instruments: Vec<MidiInstrument>) -> M
     let document: MidiSamplerDocument = parse_document(&sampler_template("Test")).unwrap();
     MidiLoad {
         document: MidiSamplerDocument {
-            samples: samples
-                .iter()
-                .map(|file| file.display().to_string())
-                .collect(),
+            samples: samples.iter().map(|file| file.display().to_string()).collect(),
             instruments,
             ..document
         },

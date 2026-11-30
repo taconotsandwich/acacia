@@ -26,9 +26,7 @@ fn hrtf_dataset_admission_matches_retained_allocations_and_follows_final_owner()
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     memory.set_limit(None, u64::MAX).unwrap();
-    let dataset = admitted(&memory, || {
-        HrtfDataset::new(48000, &measurements, &memory).unwrap()
-    });
+    let dataset = admitted(&memory, || HrtfDataset::new(48000, &measurements, &memory).unwrap());
     let bytes = memory.usage(None).reserved_bytes;
     let retained = Arc::clone(&dataset);
     drop(dataset);
@@ -66,9 +64,7 @@ fn kemar_cache_shares_only_within_its_budget_and_releases_unused_datasets() {
         ));
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    other
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    other.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let independent = admitted(&other, || HrtfDataset::kemar(44100, &other).unwrap());
     assert!(!Arc::ptr_eq(&dataset, &independent));
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
@@ -135,9 +131,7 @@ fn hrtf_resampling_budgets_temporary_overlap_and_preserves_source_on_refusal() {
     assert_eq!(memory.usage(None).reserved_bytes, base);
     assert_eq!(source.responses[0].samples[0], [0.5, 0.0]);
     memory.set_limit(None, peak).unwrap();
-    drop(admitted(&memory, || {
-        source.resampled(96000, &memory).unwrap()
-    }));
+    drop(admitted(&memory, || source.resampled(96000, &memory).unwrap()));
     drop(source);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

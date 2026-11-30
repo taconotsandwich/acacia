@@ -12,9 +12,7 @@ use acacia_editor_runtime::RuntimePlayBackend;
 
 use super::{enter, output_turn, write_manifest};
 
-use acacia_audio::{
-    AudioClip, AudioMixer, AudioOutputMode, AudioState, EnvelopeOptions, PlayOptions,
-};
+use acacia_audio::{AudioClip, AudioMixer, AudioOutputMode, AudioState, EnvelopeOptions, PlayOptions};
 use acacia_input::control_path::DeviceId;
 use acacia_input::provider::{DeviceInfo, RawInputEvent};
 use acacia_input::raw::TextInputEvent;
@@ -113,9 +111,7 @@ fn play_moves_a_pad_with_a_bus_envelope_and_stopping_the_bus_stops_it() {
     let _turn = output_turn();
     let project = tempfile::tempdir().unwrap();
     write_manifest(project.path(), &["acacia-audio", "acacia-input"], "");
-    let mixer = project
-        .path()
-        .join("settings/project/audio_mixer.acaciadata");
+    let mixer = project.path().join("settings/project/audio_mixer.acaciadata");
     std::fs::create_dir_all(mixer.parent().unwrap()).unwrap();
     std::fs::write(mixer, "output_mode = \"manual\"\n").unwrap();
     let mut backend = RuntimePlayBackend::new(&["acacia-audio"]);
@@ -165,11 +161,7 @@ fn play_moves_a_pad_with_a_bus_envelope_and_stopping_the_bus_stops_it() {
     };
     assert_eq!(device, PAD);
     assert!((low - known).abs() < 1e-4, "{low} != {known}");
-    assert!(
-        (high - known * 0.5).abs() < 1e-4,
-        "{high} != {}",
-        known * 0.5
-    );
+    assert!((high - known * 0.5).abs() < 1e-4, "{high} != {}", known * 0.5);
 
     {
         let resources = backend.session_world().unwrap().resources();

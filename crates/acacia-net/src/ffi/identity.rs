@@ -8,8 +8,8 @@ use acacia_scripting_core::{
 
 use crate::core::net::ConnectionId;
 use crate::replication::{
-    NetworkEntityId, NetworkIdentityError, NetworkScriptCommands, disconnect_network_peer,
-    network_entity, network_identity, set_network_owner,
+    NetworkEntityId, NetworkIdentityError, NetworkScriptCommands, disconnect_network_peer, network_entity,
+    network_identity, set_network_owner,
 };
 
 use super::net_status;
@@ -32,9 +32,7 @@ pub extern "C" fn acacia_net_peer_ready(peer: u64) -> u8 {
                 .is_some_and(|bridge| {
                     world
                         .get_resource::<crate::replication::EcsIrReplicationStatus>()
-                        .is_some_and(|status| {
-                            status.current_peer_ready(&bridge, ConnectionId(peer))
-                        })
+                        .is_some_and(|status| status.current_peer_ready(&bridge, ConnectionId(peer)))
                 }),
         )
     })
@@ -62,10 +60,7 @@ pub extern "C" fn acacia_net_entity_find(id: u64, out_entity: Out<'_, FfiEntity>
 /// Read the current world identity. A zero network id means the live entity is not replicated.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_net_entity_identity(
-    entity: FfiEntity,
-    out_identity: Out<'_, FfiNetworkIdentity>,
-) -> u32 {
+pub extern "C" fn acacia_net_entity_identity(entity: FfiEntity, out_identity: Out<'_, FfiNetworkIdentity>) -> u32 {
     if out_identity.is_null() {
         return bad_arg("out_identity", ArgError::Null { len: None });
     }
@@ -76,11 +71,9 @@ pub extern "C" fn acacia_net_entity_identity(
             return Err(StatusCode::EntityDead as u32);
         }
         Ok(
-            network_identity(world, entity).map_or(FfiNetworkIdentity::default(), |identity| {
-                FfiNetworkIdentity {
-                    network_id: identity.network_id.get(),
-                    owner: identity.owner.map_or(0, |owner| owner.0),
-                }
+            network_identity(world, entity).map_or(FfiNetworkIdentity::default(), |identity| FfiNetworkIdentity {
+                network_id: identity.network_id.get(),
+                owner: identity.owner.map_or(0, |owner| owner.0),
             }),
         )
     })
@@ -103,11 +96,7 @@ pub extern "C" fn acacia_net_entity_set_owner(entity: FfiEntity, owner: u64) -> 
     let owner = (owner != 0).then_some(ConnectionId(owner));
     let result = if is_deferred() {
         read_world(|world| {
-            let generation = crate::replication::identity::validate_world_owner_change(
-                world,
-                entity.into(),
-                owner,
-            )?;
+            let generation = crate::replication::identity::validate_world_owner_change(world, entity.into(), owner)?;
             world
                 .get_resource::<NetworkScriptCommands>()
                 .ok_or(NetworkIdentityError::CommandsUnavailable)?
@@ -131,8 +120,7 @@ pub extern "C" fn acacia_net_peer_disconnect(peer: u64) -> u32 {
     let peer = ConnectionId(peer);
     let result = if is_deferred() {
         read_world(|world| {
-            let (generation, connected) =
-                crate::replication::identity::validate_world_peer_disconnect(world, peer)?;
+            let (generation, connected) = crate::replication::identity::validate_world_peer_disconnect(world, peer)?;
             if !connected {
                 return Ok(());
             }

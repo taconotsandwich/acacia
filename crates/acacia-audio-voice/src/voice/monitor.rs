@@ -46,10 +46,7 @@ impl PlaybackState {
     }
 
     pub fn is_terminal(self) -> bool {
-        matches!(
-            self,
-            Self::Finished | Self::Stopped | Self::Rejected | Self::Evicted
-        )
+        matches!(self, Self::Finished | Self::Stopped | Self::Rejected | Self::Evicted)
     }
 }
 
@@ -90,14 +87,8 @@ struct MonitorData {
 
 impl Default for VoiceMonitor {
     fn default() -> Self {
-        Self::new(
-            &[],
-            48_000,
-            0.0,
-            0.0,
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .expect("unlimited standalone voice monitor")
+        Self::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default())
+            .expect("unlimited standalone voice monitor")
     }
 }
 
@@ -156,10 +147,8 @@ impl VoiceMonitor {
             acacia_audio_core::AudioMemoryCategory::Dsp,
             acacia_audio_core::memory::arc_storage_bytes::<MonitorData>() as u64,
         )?;
-        let delivery_storage = memory.reserve(
-            acacia_audio_core::AudioMemoryCategory::Dsp,
-            delivery::storage_bytes(),
-        )?;
+        let delivery_storage =
+            memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, delivery::storage_bytes())?;
         let timeline = PlaybackTimeline::from_frames(positions, rate, start, offset, memory)?;
         Ok(Self(
             Arc::new(MonitorData {
@@ -179,13 +168,7 @@ impl VoiceMonitor {
     /// the voice's gains and `output` the block after them. Peak and RMS take
     /// every channel, and peak falls at a bus meter's rate. Gain is the ratio of
     /// the two blocks' energy, so a silent input leaves it as it was.
-    pub fn record_contribution(
-        &self,
-        input: &[f32],
-        output: &[f32],
-        channels: usize,
-        sample_rate: u32,
-    ) {
+    pub fn record_contribution(&self, input: &[f32], output: &[f32], channels: usize, sample_rate: u32) {
         let meter = &self.0.contribution;
         let frames = output.len() / channels;
         let decay = 10.0_f32.powf(-12.0 * frames as f32 / sample_rate as f32 / 20.0);
@@ -193,10 +176,7 @@ impl VoiceMonitor {
         let (peak, energy_out) = block_levels(output);
         let (_, energy_in) = block_levels(input);
         store_finite(&meter.peak, peak.max(held));
-        store_finite(
-            &meter.rms,
-            (energy_out / output.len().max(1) as f64).sqrt() as f32,
-        );
+        store_finite(&meter.rms, (energy_out / output.len().max(1) as f64).sqrt() as f32);
         if energy_in > 0.0 {
             store_finite(&meter.rendered_gain, (energy_out / energy_in).sqrt() as f32);
         }
@@ -259,9 +239,7 @@ mod storage_tests;
 pub trait VoiceMonitorInternal: Sized {
     fn contribution(&self) -> VoiceContribution;
 
-    fn effect_meters(
-        &self,
-    ) -> &[acacia_audio_effects::cost::EffectMeter; acacia_audio_effects::MAX_EFFECTS];
+    fn effect_meters(&self) -> &[acacia_audio_effects::cost::EffectMeter; acacia_audio_effects::MAX_EFFECTS];
 
     fn from_cues(
         cues: &[acacia_audio_core::AudioCue],
@@ -301,9 +279,7 @@ impl VoiceMonitorInternal for VoiceMonitor {
         }
     }
 
-    fn effect_meters(
-        &self,
-    ) -> &[acacia_audio_effects::cost::EffectMeter; acacia_audio_effects::MAX_EFFECTS] {
+    fn effect_meters(&self) -> &[acacia_audio_effects::cost::EffectMeter; acacia_audio_effects::MAX_EFFECTS] {
         &self.0.effect_meters
     }
 
@@ -333,12 +309,10 @@ impl VoiceMonitorInternal for VoiceMonitor {
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
         Self::from_frames(
-            markers.iter().enumerate().map(|(index, position)| {
-                (
-                    (f64::from(*position) * f64::from(rate)).round(),
-                    index as u32,
-                )
-            }),
+            markers
+                .iter()
+                .enumerate()
+                .map(|(index, position)| ((f64::from(*position) * f64::from(rate)).round(), index as u32)),
             rate,
             start,
             offset,
@@ -356,8 +330,7 @@ impl VoiceMonitorInternal for VoiceMonitor {
     }
 
     fn take_rewind(&self) -> bool {
-        self.0.rewind_requested.load(Ordering::Relaxed)
-            && self.0.rewind_requested.swap(false, Ordering::AcqRel)
+        self.0.rewind_requested.load(Ordering::Relaxed) && self.0.rewind_requested.swap(false, Ordering::AcqRel)
     }
 
     fn update(&self, state: PlaybackState, sample: u64) {
@@ -368,8 +341,7 @@ impl VoiceMonitorInternal for VoiceMonitor {
         let mut current = self.0.status.load(Ordering::Acquire);
         loop {
             let old_state = current & 15;
-            if PlaybackState::from_code(old_state as u8).is_terminal() || old_state == state as u64
-            {
+            if PlaybackState::from_code(old_state as u8).is_terminal() || old_state == state as u64 {
                 return;
             }
             match self

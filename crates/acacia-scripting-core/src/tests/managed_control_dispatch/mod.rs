@@ -22,19 +22,11 @@ unsafe extern "C" fn echo_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 
     let view = PacketView::decode_request(packet).unwrap();
     let request = view.header();
     let records = view
-        .records::<DispatchControlRecord>(
-            request.records_offset,
-            request.record_count,
-            "lifecycle controls",
-        )
+        .records::<DispatchControlRecord>(request.records_offset, request.record_count, "lifecycle controls")
         .unwrap();
     assert_eq!(records.len(), 1);
     let entries = view
-        .records::<DispatchLifecycleEntry>(
-            records[0].entries_offset,
-            records[0].entry_count,
-            "lifecycle entries",
-        )
+        .records::<DispatchLifecycleEntry>(records[0].entries_offset, records[0].entry_count, "lifecycle entries")
         .unwrap();
     assert!(!entries.is_empty());
     OBSERVED.with_borrow_mut(|observed| {
@@ -69,17 +61,10 @@ unsafe extern "C" fn worker_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u3
     let view = PacketView::decode_request(packet).unwrap();
     let request = view.header();
     let records = view
-        .records::<DispatchControlRecord>(
-            request.records_offset,
-            request.record_count,
-            "lifecycle controls",
-        )
+        .records::<DispatchControlRecord>(request.records_offset, request.record_count, "lifecycle controls")
         .unwrap();
     assert_eq!(records.len(), 1);
-    WORKER_SERIALS
-        .lock()
-        .unwrap()
-        .push(records[0].dispatch_serial);
+    WORKER_SERIALS.lock().unwrap().push(records[0].dispatch_serial);
     packet.fill(0);
     PacketHeader {
         opcode: request.opcode,
@@ -145,12 +130,7 @@ fn lifecycle_packet_round_trips_without_world_state() {
     OBSERVED.with_borrow_mut(Vec::clear);
     let mut packet = ManagedControlPacket::default();
     packet
-        .dispatch(
-            echo_dispatch,
-            17,
-            ScriptDispatchControl::Awake,
-            &[entry(1), entry(4)],
-        )
+        .dispatch(echo_dispatch, 17, ScriptDispatchControl::Awake, &[entry(1), entry(4)])
         .unwrap();
 
     assert_eq!(packet.crossing_count(), 1);
@@ -168,12 +148,7 @@ fn worker_owned_packets_receive_distinct_dispatch_serials() {
         .map(|value| {
             std::thread::spawn(move || {
                 ManagedControlPacket::default()
-                    .dispatch(
-                        worker_dispatch,
-                        23,
-                        ScriptDispatchControl::Enable,
-                        &[entry(value)],
-                    )
+                    .dispatch(worker_dispatch, 23, ScriptDispatchControl::Enable, &[entry(value)])
                     .unwrap();
             })
         })
@@ -217,12 +192,7 @@ fn lifecycle_packet_rejects_response_identity_mismatch() {
     }
 
     let error = ManagedControlPacket::default()
-        .dispatch(
-            wrong_identity,
-            9,
-            ScriptDispatchControl::Destroy,
-            &[entry(7)],
-        )
+        .dispatch(wrong_identity, 9, ScriptDispatchControl::Destroy, &[entry(7)])
         .unwrap_err();
     assert!(error.to_string().contains("identity"));
 }
@@ -233,12 +203,7 @@ fn panicking_dispatch_drains_fatal_before_next_dispatch_on_same_thread() {
     let mut packet = ManagedControlPacket::default();
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         packet
-            .dispatch(
-                fatal_ok_dispatch,
-                29,
-                ScriptDispatchControl::Enable,
-                &[entry(11)],
-            )
+            .dispatch(fatal_ok_dispatch, 29, ScriptDispatchControl::Enable, &[entry(11)])
             .unwrap();
     }));
     let payload = result.expect_err("reported fatal must panic after an OK response");
@@ -251,12 +216,7 @@ fn panicking_dispatch_drains_fatal_before_next_dispatch_on_same_thread() {
     assert!(!script_fatal::is_pending());
 
     packet
-        .dispatch(
-            echo_dispatch,
-            29,
-            ScriptDispatchControl::Enable,
-            &[entry(11)],
-        )
+        .dispatch(echo_dispatch, 29, ScriptDispatchControl::Enable, &[entry(11)])
         .unwrap();
     assert!(!script_fatal::is_pending());
 }

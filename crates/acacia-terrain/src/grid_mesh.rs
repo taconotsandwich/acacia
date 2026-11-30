@@ -90,8 +90,7 @@ impl ClipmapGridMesh {
             let index_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                 label: Some("acacia.terrain.clipmap_grid_indices_u16"),
                 contents: bytemuck::cast_slice(&indices),
-                usage: acacia_gpu::api::BufferUsages::INDEX
-                    | acacia_gpu::api::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::INDEX | acacia_gpu::api::BufferUsages::COPY_DST,
             })?;
             Ok(Self {
                 index_buffer,
@@ -105,8 +104,7 @@ impl ClipmapGridMesh {
             let index_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                 label: Some("acacia.terrain.clipmap_grid_indices_u32"),
                 contents: bytemuck::cast_slice(&indices),
-                usage: acacia_gpu::api::BufferUsages::INDEX
-                    | acacia_gpu::api::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::INDEX | acacia_gpu::api::BufferUsages::COPY_DST,
             })?;
             Ok(Self {
                 index_buffer,

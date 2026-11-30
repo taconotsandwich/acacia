@@ -13,9 +13,7 @@ use glam::Vec3;
 use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin, MixerEngine};
 use acacia_audio_core::{AudioClip, SpeakerLayout};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
-use acacia_audio_mixer::{
-    config::AudioConfig, state::options::Placement, state::options::PlayOptions,
-};
+use acacia_audio_mixer::{config::AudioConfig, state::options::Placement, state::options::PlayOptions};
 use acacia_audio_spatial::spatial::hrtf::HrtfSpatializer;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -132,13 +130,7 @@ fn voice(tone: f32, priority: u8, position: Vec3) -> TestVoice {
         .map(|frame| (frame as f32 * tone * std::f32::consts::TAU / 48_000.0).sin() * 0.2)
         .collect();
     TestVoice {
-        clip: AudioClip::buffered(
-            pcm.into(),
-            48_000,
-            1,
-            frames as u64,
-            frames as f64 / 48_000.0,
-        ),
+        clip: AudioClip::buffered(pcm.into(), 48_000, 1, frames as u64, frames as f64 / 48_000.0),
         priority,
         position,
     }
@@ -227,11 +219,7 @@ fn a_voice_stays_an_object_inside_the_budget() {
     let queued = engine.commands.len();
     engine.audio.service_audio_objects();
     assert_eq!(engine.audio.folded_audio_objects().count(), 0);
-    assert_eq!(
-        engine.commands.len(),
-        queued,
-        "nothing over budget, nothing to send"
-    );
+    assert_eq!(engine.commands.len(), queued, "nothing over budget, nothing to send");
     let expected = sum(&voices.each_ref().map(|voice| solo(voice, None, 1_024)));
     assert_close(&engine.render(1_024, 64), &expected, "unfolded mix");
 }
@@ -345,9 +333,7 @@ fn clearing_returns_every_folded_voice() {
     engine.audio.service_audio_objects();
     assert_eq!(engine.audio.folded_audio_objects().count(), 0);
     let output = engine.render(2_048 + 256, 64);
-    let expected = sum(&voices
-        .each_ref()
-        .map(|voice| solo(voice, None, 256 + 2_048 + 256)));
+    let expected = sum(&voices.each_ref().map(|voice| solo(voice, None, 256 + 2_048 + 256)));
     let tail = 1_024 * 2;
     assert_close(
         &output[output.len() - tail..],
@@ -368,10 +354,7 @@ fn a_voice_that_named_a_spatializer_returns_to_it_after_a_fold() {
     let low = engine.play(&voices[0], Some("named"));
     engine.objects(1);
     engine.audio.service_audio_objects();
-    assert_eq!(
-        engine.audio.folded_audio_objects().collect::<Vec<_>>(),
-        [low]
-    );
+    assert_eq!(engine.audio.folded_audio_objects().collect::<Vec<_>>(), [low]);
     let output = engine.render(frames, 64);
     let folded = sum(&[
         solo(&voices[1], None, frames),
@@ -453,12 +436,7 @@ fn a_bad_configuration_is_refused_and_changes_nothing() {
             max_objects,
             fallback,
         };
-        assert!(
-            engine
-                .audio
-                .set_audio_objects(&engine.control, &config)
-                .is_err()
-        );
+        assert!(engine.audio.set_audio_objects(&engine.control, &config).is_err());
     };
     refused(&mut engine, "Nowhere", 4, Spatializer::Panning);
     refused(&mut engine, "Master", 0, Spatializer::Panning);
@@ -489,11 +467,7 @@ fn app() -> App {
 
 fn place(app: &mut App, tone: f32, priority: u8) -> VoiceId {
     let clip = voice(tone, priority, Vec3::ZERO).clip;
-    let bus = app
-        .world
-        .resource::<AudioMixer>()
-        .find_bus("Music")
-        .unwrap();
+    let bus = app.world.resource::<AudioMixer>().find_bus("Music").unwrap();
     app.world
         .resource_mut::<AudioState>()
         .play(
@@ -514,8 +488,7 @@ fn place(app: &mut App, tone: f32, priority: u8) -> VoiceId {
 #[test]
 fn the_plugin_ranks_every_frame_and_edits_and_inspection_reach_it() {
     fn apply(app: &mut App, edit: &str) -> Result<(), AudioError> {
-        let edit: AudioLiveEdit =
-            serde_json::from_str(&format!(r#"{{"operation":"output","edit":{edit}}}"#)).unwrap();
+        let edit: AudioLiveEdit = serde_json::from_str(&format!(r#"{{"operation":"output","edit":{edit}}}"#)).unwrap();
         let resources = app.world.resources();
         let mut audio = resources.borrow_mut::<AudioState>().unwrap();
         let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
@@ -556,11 +529,13 @@ fn the_plugin_ranks_every_frame_and_edits_and_inspection_reach_it() {
     assert_eq!(inspection.folded, [folded]);
     assert_eq!(inspection.error, None);
 
-    assert!(apply(
-        &mut app,
-        r#"{"operation":"set_objects","config":{"bus":"Nowhere","max_objects":1,"fallback":"Panning"}}"#,
-    )
-    .is_err());
+    assert!(
+        apply(
+            &mut app,
+            r#"{"operation":"set_objects","config":{"bus":"Nowhere","max_objects":1,"fallback":"Panning"}}"#,
+        )
+        .is_err()
+    );
     assert_eq!(inspect(&app).output.unwrap().objects.unwrap().bus, "Music");
 
     apply(&mut app, r#"{"operation":"clear_objects"}"#).unwrap();

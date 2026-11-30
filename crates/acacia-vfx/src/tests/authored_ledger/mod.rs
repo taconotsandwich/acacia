@@ -29,8 +29,8 @@ use serde::Serialize;
 
 use crate::budget::CullingConfig;
 use crate::effect::{
-    Burst, EmissionConfig, InitialValues, LifecycleConfig, MeshRef, ModifierDesc, ParticleEffect,
-    RenderConfig, ShapeOptions, StretchConfig, SubEmitterDesc, TrailConfig,
+    Burst, EmissionConfig, InitialValues, LifecycleConfig, MeshRef, ModifierDesc, ParticleEffect, RenderConfig,
+    ShapeOptions, StretchConfig, SubEmitterDesc, TrailConfig,
 };
 use crate::events::{CollisionConfig, EventConfig};
 use crate::lod::LodConfig;
@@ -121,15 +121,11 @@ const LIFECYCLE_CLAIMS: &[Entry] = &[
 const EMISSION_CLAIMS: &[Entry] = &[
     (
         "bursts",
-        Claim::Consumed(
-            "emitter::playback::fire_burst, from both the CPU simulate step and the GPU spawn step",
-        ),
+        Claim::Consumed("emitter::playback::fire_burst, from both the CPU simulate step and the GPU spawn step"),
     ),
     (
         "rate_over_distance",
-        Claim::Consumed(
-            "emitter::playback::plan spawns by the distance the emitter moved, on both backends",
-        ),
+        Claim::Consumed("emitter::playback::plan spawns by the distance the emitter moved, on both backends"),
     ),
     (
         "rate_over_time",
@@ -144,9 +140,7 @@ const BURST_CLAIMS: &[Entry] = &[
     ),
     (
         "cycles",
-        Claim::Consumed(
-            "emitter::playback::fire_burst fires that many times in all (0 repeats forever)",
-        ),
+        Claim::Consumed("emitter::playback::fire_burst fires that many times in all (0 repeats forever)"),
     ),
     (
         "interval",
@@ -171,10 +165,7 @@ const SHAPE_OPTION_CLAIMS: &[Entry] = &[
         "emit_from",
         Claim::Consumed("compiled::shape picks volume, shell or edge draws by it"),
     ),
-    (
-        "offset",
-        Claim::Consumed("compiled::shape moves every spawn by it"),
-    ),
+    ("offset", Claim::Consumed("compiled::shape moves every spawn by it")),
     (
         "randomize_direction",
         Claim::Consumed("compiled::shape blends each direction toward a random one by it"),
@@ -183,10 +174,7 @@ const SHAPE_OPTION_CLAIMS: &[Entry] = &[
         "rotation",
         Claim::Consumed("compiled::shape turns every spawn and direction by it"),
     ),
-    (
-        "scale",
-        Claim::Consumed("compiled::shape scales every spawn by it"),
-    ),
+    ("scale", Claim::Consumed("compiled::shape scales every spawn by it")),
     (
         "spherize_direction",
         Claim::Consumed("compiled::shape blends each direction toward the outward one by it"),
@@ -233,24 +221,18 @@ const SUB_EMITTER_CLAIMS: &[Entry] = &[
     ),
     (
         "effect",
-        Claim::Consumed(
-            "sub_emitter::sync_states resolves the child asset each release spawns from",
-        ),
+        Claim::Consumed("sub_emitter::sync_states resolves the child asset each release spawns from"),
     ),
     (
         "event",
-        Claim::Consumed(
-            "sub_emitter::authored_events selects which parent-particle events are recorded",
-        ),
+        Claim::Consumed("sub_emitter::authored_events selects which parent-particle events are recorded"),
     ),
 ];
 
 const PARAMETER_CLAIMS: &[Entry] = &[
     (
         "default",
-        Claim::Consumed(
-            "compiled::CompiledEffect stores it in the parameter slot every Binding reads",
-        ),
+        Claim::Consumed("compiled::CompiledEffect stores it in the parameter slot every Binding reads"),
     ),
     (
         "name",
@@ -261,15 +243,11 @@ const PARAMETER_CLAIMS: &[Entry] = &[
 const LOD_CLAIMS: &[Entry] = &[
     (
         "factor",
-        Claim::Consumed(
-            "lod::lod_spawn_scale returns it as the spawn multiplier in the reduced band",
-        ),
+        Claim::Consumed("lod::lod_spawn_scale returns it as the spawn multiplier in the reduced band"),
     ),
     (
         "far",
-        Claim::Consumed(
-            "lod::lod_spawn_scale ends the reduced band at it, so nothing spawns past it",
-        ),
+        Claim::Consumed("lod::lod_spawn_scale ends the reduced band at it, so nothing spawns past it"),
     ),
     (
         "near",
@@ -300,9 +278,7 @@ const COLLISION_CLAIMS: &[Entry] = &[
 
 const CULLING_CLAIMS: &[Entry] = &[(
     "simulate_off_screen",
-    Claim::Consumed(
-        "budget::should_simulate_while_culled decides whether a culled emitter keeps simulating",
-    ),
+    Claim::Consumed("budget::should_simulate_while_culled decides whether a culled emitter keeps simulating"),
 )];
 
 /// The authored surface that is not fully consumed, as
@@ -316,9 +292,7 @@ const UNCONSUMED_SURFACE: &[(&str, &str, &str)] = &[];
 fn full_effect() -> ParticleEffect {
     let mut effect = ParticleEffect::default();
     effect.parameters = vec![ParameterDecl::new("p", ParameterValue::Float(1.0))];
-    effect.modifiers = vec![ModifierDesc::LinearDrag(crate::effect::DragModifier::new(
-        1.0,
-    ))];
+    effect.modifiers = vec![ModifierDesc::LinearDrag(crate::effect::DragModifier::new(1.0))];
     effect.lod = Some(LodConfig::default());
     effect.sub_emitters = vec![SubEmitterDesc::default()];
     effect.render = full_render();
@@ -482,25 +456,13 @@ fn registered_component_surfaces() -> Vec<Surface> {
 /// is a component that was registered without being brought into this ledger.
 fn component_document_keys(subject: &str) -> BTreeSet<String> {
     match subject {
-        "TestCpuSystem" => document_keys(
-            &crate::test_support::components::TestCpuSystem::default(),
-            subject,
-        ),
-        "TestGpuSystem" => document_keys(
-            &crate::test_support::components::TestGpuSystem::default(),
-            subject,
-        ),
-        other => panic!(
-            "the consumption ledger has no authored document for the registered component `{other}`"
-        ),
+        "TestCpuSystem" => document_keys(&crate::test_support::components::TestCpuSystem::default(), subject),
+        "TestGpuSystem" => document_keys(&crate::test_support::components::TestGpuSystem::default(), subject),
+        other => panic!("the consumption ledger has no authored document for the registered component `{other}`"),
     }
 }
 
-fn surface(
-    subject: &'static str,
-    authored: BTreeSet<String>,
-    ledger: BTreeMap<&'static str, Claim>,
-) -> Surface {
+fn surface(subject: &'static str, authored: BTreeSet<String>, ledger: BTreeMap<&'static str, Claim>) -> Surface {
     Surface {
         subject,
         authored,
@@ -543,11 +505,7 @@ fn validated(blocks: &[&[Entry]], subject: &str) -> BTreeMap<&'static str, Claim
 fn every_authored_field_carries_exactly_one_consumption_claim() {
     for surface in surfaces() {
         let subject = surface.subject;
-        let claimed: BTreeSet<String> = surface
-            .ledger
-            .keys()
-            .map(|field| (*field).to_owned())
-            .collect();
+        let claimed: BTreeSet<String> = surface.ledger.keys().map(|field| (*field).to_owned()).collect();
         let unclaimed: Vec<&String> = surface.authored.difference(&claimed).collect();
         assert!(
             unclaimed.is_empty(),

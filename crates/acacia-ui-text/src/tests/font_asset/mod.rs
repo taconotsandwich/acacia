@@ -18,14 +18,8 @@ fn font_preserves_bytes_and_family_used_by_the_shared_shaper() {
 #[test]
 fn typed_fonts_select_their_real_faces_within_one_family() {
     let fonts = [
-        Font::from_bytes(include_bytes!(
-            "../fixtures/font-face/NotoSerif-Regular.ttf"
-        ))
-        .unwrap(),
-        Font::from_bytes(include_bytes!(
-            "../fixtures/font-face/NotoSerif-BoldItalic.ttf"
-        ))
-        .unwrap(),
+        Font::from_bytes(include_bytes!("../fixtures/font-face/NotoSerif-Regular.ttf")).unwrap(),
+        Font::from_bytes(include_bytes!("../fixtures/font-face/NotoSerif-BoldItalic.ttf")).unwrap(),
     ];
     assert_eq!(fonts[0].family, fonts[1].family);
     assert_eq!((fonts[0].weight, fonts[0].style), (400, FontStyle::Normal));
@@ -51,11 +45,7 @@ fn typed_fonts_select_their_real_faces_within_one_family() {
             assert_eq!(face.weight.0, font.weight);
             assert_eq!(FontStyle::of_face(face.style), font.style);
             assert_eq!(face.stretch, font.stretch);
-            assert!(
-                !glyph
-                    .cache_key_flags
-                    .contains(cosmic_text::CacheKeyFlags::FAKE_ITALIC)
-            );
+            assert!(!glyph.cache_key_flags.contains(cosmic_text::CacheKeyFlags::FAKE_ITALIC));
             selected = Some(face.id);
         }
         selected_faces.push(selected.unwrap());

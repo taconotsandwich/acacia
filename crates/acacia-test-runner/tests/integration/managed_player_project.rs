@@ -18,27 +18,17 @@ fn managed_cases_execute_in_the_nativeaot_player_with_packed_assets() {
 }
 
 fn qualify_player(runtime: TestRuntime, environment: &str) {
-    let temporary =
-        project_support::QualificationDirectory::new(environment, "managed-test-project");
+    let temporary = project_support::QualificationDirectory::new(environment, "managed-test-project");
     let project = &temporary.project;
     managed_project::create_project(project);
     eprintln!("Managed Player qualification: {}", project.display());
     let runner = project_support::runner();
     managed_project::discover(&runner, project);
     stage_fresh_import_worker(project);
-    managed_project::run_cases(
-        &runner,
-        project,
-        TestHost::Player,
-        runtime,
-        TestTarget::Native,
-    );
+    managed_project::run_cases(&runner, project, TestHost::Player, runtime, TestTarget::Native);
 
     let target = acacia_build::TargetPlatform::detect_host();
-    let built = project
-        .join("builds/tests")
-        .join(target.as_str())
-        .join("release");
+    let built = project.join("builds/tests").join(target.as_str()).join("release");
     assert!(built.join("data/runtime.bin").is_file());
     assert!(built.join("data/catalog.bin").is_file());
     assert!(project.join("fixture-ran.txt").is_file());

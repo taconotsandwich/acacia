@@ -1,10 +1,7 @@
 use acacia_editor::{host::EditorHost, session::EditorSession};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue, routes::api};
 
-fn dispatch(
-    services: &crate::editor_services::EditorServices,
-    request: EditorHostRequest,
-) -> EditorHostResponse {
+fn dispatch(services: &crate::editor_services::EditorServices, request: EditorHostRequest) -> EditorHostResponse {
     services.dispatch(
         &EditorHost::new(),
         crate::render_coordinator::tick::EditorSurfaceMetrics {
@@ -40,54 +37,18 @@ fn execute_applies_and_records_one_step_and_joins_an_open_scope() {
     let snapshot = services.session().borrow().snapshot();
     assert_eq!(snapshot.nodes.len(), before + 1);
     assert_eq!(snapshot.undo_label, "Add logic");
-    assert!(
-        dispatch(
-            &services,
-            EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)
-        )
-        .is_success()
-    );
+    assert!(dispatch(&services, EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)).is_success());
     assert_eq!(services.session().borrow().snapshot().nodes.len(), before);
-    assert!(
-        dispatch(
-            &services,
-            EditorHostRequest::new(api::UNDO_EDITOR_UNDO_REDO)
-        )
-        .is_success()
-    );
-    assert_eq!(
-        services.session().borrow().snapshot().nodes.len(),
-        before + 1
-    );
+    assert!(dispatch(&services, EditorHostRequest::new(api::UNDO_EDITOR_UNDO_REDO)).is_success());
+    assert_eq!(services.session().borrow().snapshot().nodes.len(), before + 1);
 
-    let scope = services
-        .session()
-        .borrow_mut()
-        .begin_operation_scope("Two logic nodes");
+    let scope = services.session().borrow_mut().begin_operation_scope("Two logic nodes");
     assert!(dispatch(&services, create()).is_success());
     assert!(dispatch(&services, create()).is_success());
-    assert!(
-        services
-            .session()
-            .borrow_mut()
-            .end_operation_scope(scope)
-            .is_success()
-    );
-    assert_eq!(
-        services.session().borrow().snapshot().undo_label,
-        "Two logic nodes"
-    );
-    assert!(
-        dispatch(
-            &services,
-            EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)
-        )
-        .is_success()
-    );
-    assert_eq!(
-        services.session().borrow().snapshot().nodes.len(),
-        before + 1
-    );
+    assert!(services.session().borrow_mut().end_operation_scope(scope).is_success());
+    assert_eq!(services.session().borrow().snapshot().undo_label, "Two logic nodes");
+    assert!(dispatch(&services, EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)).is_success());
+    assert_eq!(services.session().borrow().snapshot().nodes.len(), before + 1);
     services.shutdown();
 }
 
@@ -118,32 +79,14 @@ fn execute_uses_the_actual_before_state_and_failed_edits_leave_history_alone() {
     let executed = dispatch(&services, rename("Renamed"));
     assert!(executed.is_success(), "{executed:?}");
     assert!(executed.refresh_hints.iter().any(|hint| hint == "History"));
-    assert_eq!(
-        services.session().borrow().snapshot().nodes[0].name,
-        "Renamed"
-    );
-    assert!(
-        dispatch(
-            &services,
-            EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)
-        )
-        .is_success()
-    );
+    assert_eq!(services.session().borrow().snapshot().nodes[0].name, "Renamed");
+    assert!(dispatch(&services, EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)).is_success());
     assert_eq!(
         services.session().borrow().snapshot().nodes[0].name,
         before.nodes[0].name
     );
-    assert!(
-        dispatch(
-            &services,
-            EditorHostRequest::new(api::UNDO_EDITOR_UNDO_REDO)
-        )
-        .is_success()
-    );
-    assert_eq!(
-        services.session().borrow().snapshot().nodes[0].name,
-        "Renamed"
-    );
+    assert!(dispatch(&services, EditorHostRequest::new(api::UNDO_EDITOR_UNDO_REDO)).is_success());
+    assert_eq!(services.session().borrow().snapshot().nodes[0].name, "Renamed");
     services.shutdown();
 }
 
@@ -204,48 +147,18 @@ fn recorded_rename(new_name: &str) -> EditorHostRequest {
 #[test]
 fn record_preserves_the_applied_edit_and_adds_its_undo_and_redo_to_a_scope() {
     let services = applied_rename_services();
-    let scope = services
-        .session()
-        .borrow_mut()
-        .begin_operation_scope("External edit");
+    let scope = services.session().borrow_mut().begin_operation_scope("External edit");
     let before = services.session().borrow().snapshot();
     let response = dispatch(&services, recorded_rename("After"));
     assert!(response.is_success(), "record: {response:?}");
     assert_eq!(services.session().borrow().snapshot().nodes, before.nodes);
-    assert!(
-        services
-            .session()
-            .borrow_mut()
-            .end_operation_scope(scope)
-            .is_success()
-    );
-    assert_eq!(
-        services.session().borrow().snapshot().undo_label,
-        "External edit"
-    );
-    assert!(
-        dispatch(
-            &services,
-            EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)
-        )
-        .is_success()
-    );
-    assert_eq!(
-        services.session().borrow().snapshot().nodes[0].name,
-        "Before"
-    );
+    assert!(services.session().borrow_mut().end_operation_scope(scope).is_success());
+    assert_eq!(services.session().borrow().snapshot().undo_label, "External edit");
+    assert!(dispatch(&services, EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)).is_success());
+    assert_eq!(services.session().borrow().snapshot().nodes[0].name, "Before");
     assert!(!services.session().borrow().snapshot().can_undo);
-    assert!(
-        dispatch(
-            &services,
-            EditorHostRequest::new(api::UNDO_EDITOR_UNDO_REDO)
-        )
-        .is_success()
-    );
-    assert_eq!(
-        services.session().borrow().snapshot().nodes[0].name,
-        "After"
-    );
+    assert!(dispatch(&services, EditorHostRequest::new(api::UNDO_EDITOR_UNDO_REDO)).is_success());
+    assert_eq!(services.session().borrow().snapshot().nodes[0].name, "After");
     services.shutdown();
 }
 
@@ -253,13 +166,7 @@ fn record_preserves_the_applied_edit_and_adds_its_undo_and_redo_to_a_scope() {
 fn record_requires_an_applied_edit_and_invalidates_redo_only_on_success() {
     let services = applied_rename_services();
     services.session().borrow_mut().activate_tool("move");
-    assert!(
-        dispatch(
-            &services,
-            EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)
-        )
-        .is_success()
-    );
+    assert!(dispatch(&services, EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)).is_success());
     let before = services.session().borrow().snapshot();
     assert!(before.can_redo);
     let invalid = dispatch(&services, recorded_rename("Not applied"));
@@ -314,47 +221,20 @@ fn clear_empties_both_stacks_without_reverting_the_current_edit() {
     let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
     services.session().borrow_mut().activate_tool("move");
     services.session().borrow_mut().activate_tool("rotate");
-    assert!(
-        dispatch(
-            &services,
-            EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)
-        )
-        .is_success()
-    );
+    assert!(dispatch(&services, EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)).is_success());
     let before = services.session().borrow().snapshot();
     assert!(before.can_undo && before.can_redo);
-    let cleared = dispatch(
-        &services,
-        EditorHostRequest::new(api::UNDO_EDITOR_UNDO_CLEAR),
-    );
+    let cleared = dispatch(&services, EditorHostRequest::new(api::UNDO_EDITOR_UNDO_CLEAR));
     assert!(cleared.is_success(), "clear: {cleared:?}");
     assert!(cleared.refresh_hints.iter().any(|hint| hint == "History"));
     let after = services.session().borrow().snapshot();
     assert_eq!(after.active_tool, before.active_tool);
     assert!(!after.can_undo && !after.can_redo);
     assert!(after.undo_label.is_empty() && after.redo_label.is_empty());
-    assert_eq!(
-        services.session().borrow().undo_history_head(),
-        (None, None)
-    );
-    assert!(
-        dispatch(
-            &services,
-            EditorHostRequest::new(api::UNDO_EDITOR_UNDO_CLEAR)
-        )
-        .is_success()
-    );
-    assert!(
-        dispatch(
-            &services,
-            EditorHostRequest::new(api::UNDO_EDITOR_UNDO_REDO)
-        )
-        .is_success()
-    );
-    assert_eq!(
-        services.session().borrow().snapshot().active_tool,
-        before.active_tool
-    );
+    assert_eq!(services.session().borrow().undo_history_head(), (None, None));
+    assert!(dispatch(&services, EditorHostRequest::new(api::UNDO_EDITOR_UNDO_CLEAR)).is_success());
+    assert!(dispatch(&services, EditorHostRequest::new(api::UNDO_EDITOR_UNDO_REDO)).is_success());
+    assert_eq!(services.session().borrow().snapshot().active_tool, before.active_tool);
     services.shutdown();
 }
 
@@ -363,55 +243,26 @@ fn clear_is_refused_in_an_open_scope_and_preserves_the_collected_edits() {
     crate::initialize_editor_registry();
     let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
     services.session().borrow_mut().activate_tool("move");
-    let scope = services
-        .session()
-        .borrow_mut()
-        .begin_operation_scope("Pending tool");
+    let scope = services.session().borrow_mut().begin_operation_scope("Pending tool");
     services.session().borrow_mut().activate_tool("rotate");
     let head = services.session().borrow().undo_history_head();
-    let refused = dispatch(
-        &services,
-        EditorHostRequest::new(api::UNDO_EDITOR_UNDO_CLEAR),
-    );
+    let refused = dispatch(&services, EditorHostRequest::new(api::UNDO_EDITOR_UNDO_CLEAR));
     let error = refused.error.expect("clear inside a scope is refused");
-    assert_eq!(
-        error.kind,
-        acacia_editor_protocol::EditorHostErrorKind::State
-    );
+    assert_eq!(error.kind, acacia_editor_protocol::EditorHostErrorKind::State);
     assert!(error.message.contains("Pending tool"), "{error:?}");
     assert_eq!(services.session().borrow().operation_scope_depth(), 1);
     assert_eq!(services.session().borrow().undo_history_head(), head);
-    assert!(
-        services
-            .session()
-            .borrow_mut()
-            .end_operation_scope(scope)
-            .is_success()
-    );
-    assert_eq!(
-        services.session().borrow().snapshot().undo_label,
-        "Pending tool"
-    );
-    assert!(
-        dispatch(
-            &services,
-            EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)
-        )
-        .is_success()
-    );
-    assert_eq!(
-        services.session().borrow().snapshot().active_tool.as_str(),
-        "move"
-    );
+    assert!(services.session().borrow_mut().end_operation_scope(scope).is_success());
+    assert_eq!(services.session().borrow().snapshot().undo_label, "Pending tool");
+    assert!(dispatch(&services, EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)).is_success());
+    assert_eq!(services.session().borrow().snapshot().active_tool.as_str(), "move");
     services.shutdown();
 }
 
 fn assert_refused_during_play(api_name: &str) {
     for paused in [false, true] {
         let services = crate::editor_services::fixture::services_for_session(
-            acacia_editor::test_play_backend::session(
-                acacia_editor::test_play_backend::Backend::default(),
-            ),
+            acacia_editor::test_play_backend::session(acacia_editor::test_play_backend::Backend::default()),
         );
         services
             .session()
@@ -420,13 +271,7 @@ fn assert_refused_during_play(api_name: &str) {
             .unwrap();
         services.session().borrow_mut().activate_tool("move");
         services.session().borrow_mut().activate_tool("rotate");
-        assert!(
-            dispatch(
-                &services,
-                EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)
-            )
-            .is_success()
-        );
+        assert!(dispatch(&services, EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)).is_success());
         let snapshot = services.session().borrow().snapshot();
         let node = snapshot.nodes[0].id.clone();
         let current_name = snapshot.nodes[0].name.clone();
@@ -448,9 +293,7 @@ fn assert_refused_during_play(api_name: &str) {
         let before = services.session().borrow().snapshot();
         let head = services.session().borrow().undo_history_head();
         let response = dispatch(&services, request.clone());
-        let error = response
-            .error
-            .expect("undo API must be refused during Play");
+        let error = response.error.expect("undo API must be refused during Play");
         assert_eq!(
             error.kind,
             acacia_editor_protocol::EditorHostErrorKind::State,

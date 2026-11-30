@@ -14,12 +14,10 @@ fn independent_inspector_rejects_trailing_bytes() {
 
     assert!(matches!(
         inspect_reviewed_save(&bytes),
-        Err(ReviewedSaveError::Malformed(
-            InspectionError::TrailingBytes {
-                context: "save container",
-                count: 1,
-            }
-        ))
+        Err(ReviewedSaveError::Malformed(InspectionError::TrailingBytes {
+            context: "save container",
+            count: 1,
+        }))
     ));
 }
 

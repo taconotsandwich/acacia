@@ -22,9 +22,8 @@ use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use bytemuck::cast_slice;
 
 use crate::pipeline::{
-    SpritePipelineDescriptor, SpriteTargetSpace, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
-    atlas_bind_group_layout, compile_sprite_shader, create_sprite_fill_pipeline,
-    create_sprite_pipeline, view_bind_group_layout,
+    SpritePipelineDescriptor, SpriteTargetSpace, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES, atlas_bind_group_layout,
+    compile_sprite_shader, create_sprite_fill_pipeline, create_sprite_pipeline, view_bind_group_layout,
 };
 #[cfg(feature = "lighting-2d")]
 use crate::pipeline::{compile_sprite_lit_shader, normal_bind_group_layout};
@@ -145,12 +144,11 @@ impl SpriteRenderResources {
             SpriteTargetSpace::Display,
         )?;
 
-        let quad_vertex_buffer =
-            gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-                label: Some("acacia.render2d.unit_quad_vb"),
-                contents: cast_slice(&UNIT_QUAD_VERTICES),
-                usage: acacia_gpu::api::BufferUsages::VERTEX,
-            })?;
+        let quad_vertex_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+            label: Some("acacia.render2d.unit_quad_vb"),
+            contents: cast_slice(&UNIT_QUAD_VERTICES),
+            usage: acacia_gpu::api::BufferUsages::VERTEX,
+        })?;
         let quad_index_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("acacia.render2d.unit_quad_ib"),
             contents: cast_slice(&UNIT_QUAD_INDICES),
@@ -271,10 +269,7 @@ impl SpriteRenderResources {
         if target == (self.color_format, None, 1, SpriteTargetSpace::Display) {
             return Some(self.pipelines.clone());
         }
-        let mut targets = self
-            .other_targets
-            .lock()
-            .expect("sprite pipeline cache poisoned");
+        let mut targets = self.other_targets.lock().expect("sprite pipeline cache poisoned");
         if let Some(pipelines) = targets.get(&target) {
             return pipelines.clone();
         }
@@ -286,24 +281,16 @@ impl SpriteRenderResources {
             #[cfg(feature = "lighting-2d")]
             lighting: &self.lighting_bgl,
         };
-        let pipelines = SpritePipelines::new(
-            gpu,
-            shaders?,
-            layouts,
-            color_format,
-            sample_count,
-            depth_format,
-            space,
-        )
-        .inspect_err(|error| {
-            tracing::error!(
-                %error,
-                ?color_format,
-                sample_count,
-                "failed to build sprite pipelines"
-            );
-        })
-        .ok();
+        let pipelines = SpritePipelines::new(gpu, shaders?, layouts, color_format, sample_count, depth_format, space)
+            .inspect_err(|error| {
+                tracing::error!(
+                    %error,
+                    ?color_format,
+                    sample_count,
+                    "failed to build sprite pipelines"
+                );
+            })
+            .ok();
         targets.insert(target, pipelines.clone());
         pipelines
     }
@@ -327,10 +314,7 @@ impl SpriteRenderResources {
 /// attachment. Falls back to `RenderTargetSettings.hdr_format` for headless
 /// builds (tests, server, editor offscreen) where no swapchain exists yet.
 pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::World) {
-    let Some(settings) = world
-        .get_resource::<RenderTargetSettings>()
-        .map(|settings| *settings)
-    else {
+    let Some(settings) = world.get_resource::<RenderTargetSettings>().map(|settings| *settings) else {
         // Without target settings we can't know the format; defer until
         // `RenderCorePlugin` (which inserts `RenderTargetSettings`) is
         // available.
@@ -399,9 +383,11 @@ fn sprite_target_format(
         {
             return settings.hdr_format;
         }
-        if feature.produces.iter().any(
-            |slot| matches!(slot, PipelineSlot::Color(name) if name == FRAME_TARGET_GRAPH_OUTPUT),
-        ) {
+        if feature
+            .produces
+            .iter()
+            .any(|slot| matches!(slot, PipelineSlot::Color(name) if name == FRAME_TARGET_GRAPH_OUTPUT))
+        {
             return world
                 .get_resource::<FrameTarget>()
                 .map(|ft| ft.format)
@@ -423,10 +409,7 @@ fn sprite_target_format(
 /// `Rgba8UnormSrgb` would gamma-decode the bytes and produce a non-unit
 /// normal.
 #[cfg(feature = "lighting-2d")]
-fn create_default_normal_texture(
-    gpu: &GpuDevice,
-    textures: &mut TextureStore,
-) -> Result<TextureHandle, GpuError> {
+fn create_default_normal_texture(gpu: &GpuDevice, textures: &mut TextureStore) -> Result<TextureHandle, GpuError> {
     let handle = textures.create(
         gpu,
         &TextureDescriptor {
@@ -437,8 +420,7 @@ fn create_default_normal_texture(
                 depth_or_array_layers: 1,
             },
             format: acacia_gpu::api::TextureFormat::Rgba8Unorm,
-            usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING
-                | acacia_gpu::api::TextureUsages::COPY_DST,
+            usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST,
             mip_level_count: 1,
             sample_count: 1,
             dimension: TextureDimension::D2,
@@ -468,10 +450,7 @@ fn create_default_normal_texture(
 /// the sprite view and frame data, not during simulation where FrameTarget
 /// can be absent while a surface acquisition is pending.
 pub(crate) fn register_lazy_init_system(app: &mut App) {
-    app.add_exclusive_system(
-        acacia_ecs::Phase::PreRender,
-        prepare_sprite_render_resources_system,
-    );
+    app.add_exclusive_system(acacia_ecs::Phase::PreRender, prepare_sprite_render_resources_system);
 }
 
 #[cfg(test)]

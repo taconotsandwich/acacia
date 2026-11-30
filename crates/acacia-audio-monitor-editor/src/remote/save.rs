@@ -7,9 +7,7 @@ use acacia_audio::{AudioEventDefinition, AudioEventInspection};
 
 use acacia_audio_session_editor::catalog::project_events;
 use acacia_audio_session_editor::catalog::{MIXER_CATEGORY, MIXER_DATA_TYPE};
-use acacia_audio_session_editor::document::{
-    DocumentSession, MIXER_SETTINGS_PATH, UndoGroup, host,
-};
+use acacia_audio_session_editor::document::{DocumentSession, MIXER_SETTINGS_PATH, UndoGroup, host};
 
 use super::authored::{plan_mixer, set_event_default};
 use super::changes::{RemoteChange, Standing};
@@ -25,11 +23,7 @@ pub(super) struct Sources {
 impl Sources {
     pub(super) fn open() -> Result<Self, String> {
         Ok(Self {
-            mixer: DocumentSession::open_settings(
-                MIXER_CATEGORY,
-                MIXER_SETTINGS_PATH,
-                MIXER_DATA_TYPE,
-            )?,
+            mixer: DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)?,
             assets: HashMap::new(),
         })
     }
@@ -70,10 +64,7 @@ impl Sources {
     }
 
     fn write(&mut self, row: &RemoteChange, label: &str) -> Result<(), String> {
-        if let RemoteTarget::EventParameter {
-            asset, parameter, ..
-        } = &row.target
-        {
+        if let RemoteTarget::EventParameter { asset, parameter, .. } = &row.target {
             let RemoteValue::Number(value) = row.value else {
                 return Err(format!("{} holds a number.", row.target.text()));
             };
@@ -107,11 +98,7 @@ fn reasons(document: &DocumentSession) -> String {
 
 /// Save `rows`. A row that cannot be saved as asked refuses them all, with
 /// nothing written.
-pub(super) fn save(
-    session: &RemoteSession,
-    sources: &mut Sources,
-    rows: &[usize],
-) -> Result<String, String> {
+pub(super) fn save(session: &RemoteSession, sources: &mut Sources, rows: &[usize]) -> Result<String, String> {
     let texts = sources.texts(&session.homes())?;
     let mut writes = Vec::new();
     for index in rows {

@@ -48,20 +48,13 @@ fn empty_world_completes_readiness_and_disconnect_resets_it() {
     assert_eq!(ffi_ready(&mut server), 0);
     ecs_ir_apply(&mut server.world);
     assert!(!ready(&server));
-    assert_eq!(
-        server
-            .world
-            .resource::<EcsIrReplicationStatus>()
-            .connected_peers(),
-        0
-    );
+    assert_eq!(server.world.resource::<EcsIrReplicationStatus>().connected_peers(), 0);
 }
 
 #[cfg(feature = "script-bridge")]
 fn ffi_ready(app: &mut App) -> u8 {
     use acacia_scripting_core::ffi::world_ptr::enter_world;
-    enter_world(&mut app.world, |_| crate::ffi::acacia_net_peer_ready(7))
-        .expect("no world is bound")
+    enter_world(&mut app.world, |_| crate::ffi::acacia_net_peer_ready(7)).expect("no world is bound")
 }
 
 #[test]
@@ -123,10 +116,7 @@ fn unsolicited_ready_is_rejected_before_schema_or_state_delivery() {
     ecs_ir_apply(&mut server.world);
     assert!(!ready(&server));
     assert_eq!(
-        server
-            .world
-            .resource::<EcsIrReplicationStatus>()
-            .terminal_disconnects(),
+        server.world.resource::<EcsIrReplicationStatus>().terminal_disconnects(),
         1
     );
 }
@@ -143,19 +133,13 @@ fn completion_sequence_must_match_the_applied_snapshot() {
         .resource::<ReplicationBridgeSession>()
         .push_inbound(
             ConnectionId(7),
-            &encode_ecs_ir_message(&EcsIrMessage::InitialStateComplete(Some(
-                std::num::NonZeroU64::MIN,
-            )))
-            .unwrap(),
+            &encode_ecs_ir_message(&EcsIrMessage::InitialStateComplete(Some(std::num::NonZeroU64::MIN))).unwrap(),
         )
         .unwrap();
     ecs_ir_apply(&mut client.world);
     assert!(!ready(&client));
     assert_eq!(
-        client
-            .world
-            .resource::<EcsIrReplicationStatus>()
-            .terminal_disconnects(),
+        client.world.resource::<EcsIrReplicationStatus>().terminal_disconnects(),
         1
     );
 }

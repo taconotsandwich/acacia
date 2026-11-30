@@ -37,14 +37,7 @@ impl StylizedPipelineRes {
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let material_bg_layout = StylizedMaterial::bind_group_layout(gpu, bind_groups);
-        Self::build(
-            gpu,
-            shaders,
-            bind_groups,
-            layouts,
-            material_bg_layout,
-            target_settings,
-        )
+        Self::build(gpu, shaders, bind_groups, layouts, material_bg_layout, target_settings)
     }
 
     /// These pipelines rebuilt for the targets of `target_settings`. They
@@ -60,14 +53,7 @@ impl StylizedPipelineRes {
         let (layouts, material_bg_layout) = (self.layouts, self.material_bg_layout);
         // The stale pipelines go before their replacements are built.
         drop(self);
-        Self::build(
-            gpu,
-            shaders,
-            bind_groups,
-            layouts,
-            material_bg_layout,
-            target_settings,
-        )
+        Self::build(gpu, shaders, bind_groups, layouts, material_bg_layout, target_settings)
     }
 
     fn build(
@@ -86,13 +72,11 @@ impl StylizedPipelineRes {
 
         let mut crossfade_defines = BTreeSet::new();
         crossfade_defines.insert("LOD_CROSSFADE".to_string());
-        let crossfade_package =
-            crate::shader_package::variant(shaders, "stylized_forward", crossfade_defines)?;
-        let crossfade_shader_module =
-            gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                label: Some("stylized_shader_crossfade"),
-                package: &crossfade_package,
-            })?;
+        let crossfade_package = crate::shader_package::variant(shaders, "stylized_forward", crossfade_defines)?;
+        let crossfade_shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+            label: Some("stylized_shader_crossfade"),
+            package: &crossfade_package,
+        })?;
 
         let camera_layout = bind_groups.get_layout(layouts.camera_bg_layout).unwrap();
         let light_layout = bind_groups.get_layout(layouts.lighting.lights)?;
@@ -132,11 +116,7 @@ impl StylizedPipelineRes {
                 }),
                 vertex: acacia_gpu::api::VertexState {
                     module,
-                    entry_point: Some(if blend.is_some() {
-                        "vs_media"
-                    } else {
-                        "vs_main"
-                    }),
+                    entry_point: Some(if blend.is_some() { "vs_media" } else { "vs_main" }),
                     buffers: std::slice::from_ref(&vertex_layout),
                     compilation_options: Default::default(),
                 },
@@ -206,10 +186,7 @@ impl StylizedPipelineRes {
         })
     }
 
-    pub fn pipeline_for(
-        &self,
-        alpha_mode: AlphaMode,
-    ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
+    pub fn pipeline_for(&self, alpha_mode: AlphaMode) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
         self.pipeline_for_with_crossfade(alpha_mode, false)
     }
 

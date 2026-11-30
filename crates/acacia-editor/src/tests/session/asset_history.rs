@@ -8,11 +8,7 @@ fn asset_journal_matches_transaction_id_not_duplicate_label() {
     let fixture_file = project_dir.join("assets/editor/journal.txt");
     std::fs::create_dir_all(fixture_file.parent().unwrap()).unwrap();
     std::fs::write(&fixture_file, "white\n").unwrap();
-    assert!(
-        service
-            .register_asset("assets/editor/journal.txt")
-            .is_success()
-    );
+    assert!(service.register_asset("assets/editor/journal.txt").is_success());
     let import_service = service.project_import_service().unwrap();
     let asset_id = service
         .snapshot()
@@ -56,11 +52,7 @@ fn asset_journal_matches_transaction_id_not_duplicate_label() {
             .unwrap()
             .is_empty()
     );
-    assert!(
-        std::fs::read_to_string(&fixture_file)
-            .unwrap()
-            .contains("#bbb")
-    );
+    assert!(std::fs::read_to_string(&fixture_file).unwrap().contains("#bbb"));
 }
 
 #[test]
@@ -189,11 +181,7 @@ fn a_background_import_drops_the_asset_steps_whose_source_changed() {
     let custom = project_dir.join("assets/custom");
     std::fs::create_dir_all(&custom).unwrap();
     std::fs::write(custom.join("player.txt"), "player").unwrap();
-    assert!(
-        session
-            .import_asset("assets/custom/player.txt")
-            .is_success()
-    );
+    assert!(session.import_asset("assets/custom/player.txt").is_success());
     let player = session
         .snapshot()
         .assets
@@ -264,9 +252,8 @@ fn undo_and_redo_with_nothing_to_replay_do_not_report_success() {
     assert_nothing_replayed(session.redo(), "Nothing to redo.");
 
     // Nothing went wrong, so the menu and script routes see no error.
-    let request = acacia_editor_protocol::EditorHostRequest::new(
-        acacia_editor_protocol::routes::api::UNDO_EDITOR_UNDO_REDO,
-    );
+    let request =
+        acacia_editor_protocol::EditorHostRequest::new(acacia_editor_protocol::routes::api::UNDO_EDITOR_UNDO_REDO);
     let response = crate::host::EditorHost::new().dispatch(&mut session, request);
     assert!(response.is_success(), "{response:?}");
     assert_eq!(response.message, "Nothing to redo.");
@@ -314,10 +301,7 @@ fn delayed_background_completion(undo_before_completion: bool) {
     else {
         panic!("the background import publishes a generation");
     };
-    assert_eq!(
-        generation_sha256, expected,
-        "an unchanged source import is a no-op"
-    );
+    assert_eq!(generation_sha256, expected, "an unchanged source import is a no-op");
 
     // The worker has finished, but its completion waits in the UI queue while
     // another command changes HEAD and the corresponding asset history.
@@ -367,12 +351,8 @@ fn unrelated_import_preserves_curve_undo_and_redo() {
     let curve = folder.join("curve.txt");
     std::fs::write(&curve, "Linear\n0 0\n1 1\n").unwrap();
     assert!(session.import_asset("assets/editor/curve.txt").is_success());
-    for (bytes, label) in [
-        ("Step\n0 0\n1 1\n", "Step curve"),
-        ("Linear\n0 0\n1 2\n", "Move point"),
-    ] {
-        let (result, _) =
-            session.write_asset_bytes("assets/editor/curve.txt", bytes.as_bytes(), label);
+    for (bytes, label) in [("Step\n0 0\n1 1\n", "Step curve"), ("Linear\n0 0\n1 2\n", "Move point")] {
+        let (result, _) = session.write_asset_bytes("assets/editor/curve.txt", bytes.as_bytes(), label);
         assert!(result.is_success(), "{result:?}");
     }
     assert!(session.undo().is_success());
@@ -403,12 +383,7 @@ fn unrelated_import_preserves_curve_undo_and_redo() {
         let store = acacia_asset::ProjectImportStore::open(&project_dir).unwrap();
         assert_eq!(store.generation_sha256(), Some(&generation_sha256));
         let key = acacia_asset::AssetKey::project("assets/editor/unrelated.txt").unwrap();
-        let imported = store
-            .manifest(service.target())
-            .unwrap()
-            .get(&key)
-            .unwrap()
-            .clone();
+        let imported = store.manifest(service.target()).unwrap().get(&key).unwrap().clone();
         assert_eq!(session.snapshot().undo_label, "Step curve");
         assert_eq!(session.snapshot().redo_label, "Move point");
         for (undo, expected) in [
@@ -427,10 +402,7 @@ fn unrelated_import_preserves_curve_undo_and_redo() {
                     .lookup_by_path("assets/editor/unrelated.txt")
                     .is_some()
             );
-            assert_eq!(
-                replayed.manifest(service.target()).unwrap().get(&key),
-                Some(&imported)
-            );
+            assert_eq!(replayed.manifest(service.target()).unwrap().get(&key), Some(&imported));
             assert!(
                 session
                     .snapshot()

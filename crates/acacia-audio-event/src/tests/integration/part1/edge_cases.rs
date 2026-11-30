@@ -11,41 +11,23 @@ fn stop_voice_applies_fade() {
     let mut fade = FadeState::new_fade_out(duration_samples, acacia_audio_clock::FadeShape::Linear);
 
     assert!(fade.active, "fade should be active after creation");
-    assert!(
-        (fade.current - 1.0).abs() < f32::EPSILON,
-        "fade should start at 1.0"
-    );
-    assert!(
-        (fade.target - 0.0).abs() < f32::EPSILON,
-        "fade target should be 0.0"
-    );
+    assert!((fade.current - 1.0).abs() < f32::EPSILON, "fade should start at 1.0");
+    assert!((fade.target - 0.0).abs() < f32::EPSILON, "fade target should be 0.0");
 
     for _ in 0..(duration_samples / 2) {
         fade.advance();
     }
 
     assert!(fade.active, "fade should still be active at halfway point");
-    assert!(
-        fade.current > 0.0,
-        "current gain should still be above 0 at halfway"
-    );
-    assert!(
-        fade.current < 1.0,
-        "current gain should have decreased from 1.0"
-    );
+    assert!(fade.current > 0.0, "current gain should still be above 0 at halfway");
+    assert!(fade.current < 1.0, "current gain should have decreased from 1.0");
 
     for _ in 0..=(duration_samples / 2) {
         fade.advance();
     }
 
-    assert!(
-        fade.is_complete(),
-        "fade should be complete after full duration"
-    );
-    assert!(
-        (fade.current - 0.0).abs() < f32::EPSILON,
-        "final gain should be 0.0"
-    );
+    assert!(fade.is_complete(), "fade should be complete after full duration");
+    assert!((fade.current - 0.0).abs() < f32::EPSILON, "final gain should be 0.0");
 }
 
 // Test 17: corrupt_ogg_decode_error
@@ -103,11 +85,7 @@ fn bus_id_out_of_range_no_panic() {
         .unwrap();
 
     for bus in &mixer.graph.buses {
-        assert!(
-            !bus.muted,
-            "bus {} should not be muted after invalid command",
-            bus.id
-        );
+        assert!(!bus.muted, "bus {} should not be muted after invalid command", bus.id);
     }
 
     let listener = ListenerState::default();
@@ -116,15 +94,7 @@ fn bus_id_out_of_range_no_panic() {
         Vec3::ZERO,
         "default listener position must be at origin"
     );
-    assert_eq!(
-        listener.velocity,
-        Vec3::ZERO,
-        "default listener velocity must be zero"
-    );
-    assert_eq!(
-        listener.forward,
-        Vec3::Z,
-        "default listener forward must be +Z"
-    );
+    assert_eq!(listener.velocity, Vec3::ZERO, "default listener velocity must be zero");
+    assert_eq!(listener.forward, Vec3::Z, "default listener forward must be +Z");
     assert_eq!(listener.up, Vec3::Y, "default listener up must be +Y");
 }

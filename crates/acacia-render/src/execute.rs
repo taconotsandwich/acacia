@@ -5,8 +5,8 @@ use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
 use acacia_ecs::World;
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, SubmissionId,
-    TexturePool, TextureStore,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, SubmissionId, TexturePool,
+    TextureStore,
 };
 
 mod record;
@@ -159,15 +159,8 @@ impl RenderGraph {
         let depth_resolve = depth_resolve.as_deref();
 
         // 2. Allocate physical resources
-        let mut allocations = ResourceAllocations::allocate(
-            &compiled,
-            self,
-            pool,
-            buffer_pool,
-            textures,
-            buffers,
-            gpu,
-        )?;
+        let mut allocations =
+            ResourceAllocations::allocate(&compiled, self, pool, buffer_pool, textures, buffers, gpu)?;
 
         // 3. Assign profiling slots in stable topological order.
         let timed_pass_count = timestamp_pool
@@ -187,20 +180,15 @@ impl RenderGraph {
         // pass starts immediately after its own prerequisites finish, while
         // results remain indexed by stable topological order for submission.
         let mut recording_executor = std::mem::take(&mut self.recording_executor);
-        let jobs = compiled
-            .pass_order
-            .iter()
-            .copied()
-            .enumerate()
-            .map(|(index, pass_id)| {
-                let depth_resolves = compiled
-                    .depth_resolves
-                    .iter()
-                    .filter(|resolve| resolve.position == index)
-                    .copied()
-                    .collect();
-                PassJob::take(self, pass_id, depth_resolves)
-            });
+        let jobs = compiled.pass_order.iter().copied().enumerate().map(|(index, pass_id)| {
+            let depth_resolves = compiled
+                .depth_resolves
+                .iter()
+                .filter(|resolve| resolve.position == index)
+                .copied()
+                .collect();
+            PassJob::take(self, pass_id, depth_resolves)
+        });
         recording_executor.prepare(jobs, &compiled.recording_schedule.initial_dependencies);
         recording_executor.execute(
             &compiled.recording_schedule.dependents,

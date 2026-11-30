@@ -69,20 +69,12 @@ impl UiGradientImage {
     /// linear alpha exactly as the ramp store holds them.
     pub fn rasterize(&self) -> Vec<u8> {
         let ramp: Vec<[f32; 4]> = (0..RAMP_WIDTH)
-            .map(|texel| {
-                sample(
-                    self.gradient.stops(),
-                    (texel as f32 + 0.5) / RAMP_WIDTH as f32,
-                )
-            })
+            .map(|texel| sample(self.gradient.stops(), (texel as f32 + 0.5) / RAMP_WIDTH as f32))
             .collect();
         let geometry = self.gradient.geometry();
         let line = geometry.line(self.extent);
         let [width, height] = self.size;
-        let scale = [
-            self.extent[0] / width as f32,
-            self.extent[1] / height as f32,
-        ];
+        let scale = [self.extent[0] / width as f32, self.extent[1] / height as f32];
         let mut texels = Vec::with_capacity(width as usize * height as usize * 4);
         for row in 0..height {
             for column in 0..width {

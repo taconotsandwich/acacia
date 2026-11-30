@@ -5,9 +5,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_light3d::{
-    LightingBakeProfile, LightmapData, ProbeVolume, ProbeVolumeData, ReflectionProbe,
-};
+use acacia_light3d::{LightingBakeProfile, LightmapData, ProbeVolume, ProbeVolumeData, ReflectionProbe};
 use acacia_loader::AssetServer;
 use acacia_material::{ReflectionBakeRequests, ReflectionBakeTicket};
 use acacia_node::NodeInstanceSource;
@@ -27,10 +25,7 @@ pub(crate) fn request_reflection_bakes(
     let world = view.world().ok_or(NOT_READY)?;
     let mut probes = Vec::new();
     world.query_each::<(Entity, &ReflectionProbe), acacia_ecs::Active, ()>(|(entity, _)| {
-        if let Some(id) = view
-            .entity_node(entity)
-            .and_then(|id| uuid::Uuid::parse_str(id).ok())
-        {
+        if let Some(id) = view.entity_node(entity).and_then(|id| uuid::Uuid::parse_str(id).ok()) {
             probes.push((id, entity));
         }
     });
@@ -53,11 +48,7 @@ pub(crate) fn request_reflection_bakes(
 
 /// What the inspector says of the baked lighting of authoring node `node`
 /// in the world `view` shows, under `profile`.
-pub(crate) fn lighting_status(
-    view: &dyn WorldView,
-    profile: &LightingBakeProfile,
-    node: &str,
-) -> String {
+pub(crate) fn lighting_status(view: &dyn WorldView, profile: &LightingBakeProfile, node: &str) -> String {
     let (Some(world), Some(entity)) = (view.world(), view.node_entity(node)) else {
         return String::new();
     };
@@ -66,10 +57,7 @@ pub(crate) fn lighting_status(
         let baked = baked_data::<ProbeVolumeData>(world, entity, ProbeVolumeData::baked_path)
             .map(|data| {
                 let valid = (0..data.probe_count())
-                    .filter(|&index| {
-                        data.sample(index)
-                            .is_some_and(|sample| sample.validity > 0.0)
-                    })
+                    .filter(|&index| data.sample(index).is_some_and(|sample| sample.validity > 0.0))
                     .count();
                 format!(
                     "baked validity: {valid}/{} (up to 512 nominal-grid markers)",
@@ -77,10 +65,7 @@ pub(crate) fn lighting_status(
                 )
             })
             .unwrap_or_else(|| "no ready baked probe data".into());
-        return format!(
-            "Probe grid: {} x {} x {}; {baked}",
-            counts[0], counts[1], counts[2]
-        );
+        return format!("Probe grid: {} x {} x {}; {baked}", counts[0], counts[1], counts[2]);
     }
     if world.get_component::<ReflectionProbe>(entity).is_some() {
         return baked_data::<acacia_light3d::ReflectionProbeData>(
@@ -88,13 +73,7 @@ pub(crate) fn lighting_status(
             entity,
             acacia_light3d::ReflectionProbeData::baked_path,
         )
-        .map(|data| {
-            format!(
-                "Baked reflection: {} px, {} mips",
-                data.face_size(),
-                data.mip_count()
-            )
-        })
+        .map(|data| format!("Baked reflection: {} px, {} mips", data.face_size(), data.mip_count()))
         .unwrap_or_else(|| "No ready baked reflection data.".into());
     }
     let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
@@ -109,11 +88,8 @@ pub(crate) fn lighting_status(
     let Some(transform) = world.get_component::<acacia_ecs::GlobalTransform3D>(entity) else {
         return String::new();
     };
-    let matrix = glam::Affine3A::from_scale_rotation_translation(
-        transform.scale,
-        transform.rotation,
-        transform.position,
-    );
+    let matrix =
+        glam::Affine3A::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
     let mode = match renderer.global_illumination {
         GlobalIllumination::Lightmap => "Lightmap",
         GlobalIllumination::ProbeVolumes => "Probe volumes",
@@ -167,11 +143,7 @@ impl acacia_ecs::Resource for LightingGuideView {}
 
 /// Let `view` draw the lighting guides of `profile`, with the texel density
 /// when `density` says so. Whether that changed what it draws.
-pub(crate) fn set_lighting_guide_view(
-    view: &mut dyn WorldView,
-    profile: LightingBakeProfile,
-    density: bool,
-) -> bool {
+pub(crate) fn set_lighting_guide_view(view: &mut dyn WorldView, profile: LightingBakeProfile, density: bool) -> bool {
     let Some(world) = view.world_mut() else {
         return false;
     };

@@ -12,8 +12,7 @@ use acacia_script_cs::ffi::transform3d::acacia_entity_set_transform_3d;
 use acacia_script_cs::ffi::world_ptr::enter_world;
 use acacia_script_cs::status::StatusCode;
 use acacia_script_cs::types::{
-    FfiBool, FfiComponentTypeId, FfiEntity, FfiGCHandle, FfiQuat, FfiScriptTypeId, FfiTransform3D,
-    FfiVec3,
+    FfiBool, FfiComponentTypeId, FfiEntity, FfiGCHandle, FfiQuat, FfiScriptTypeId, FfiTransform3D, FfiVec3,
 };
 
 const TEST_LAYOUT_FINGERPRINT: u64 = 0x9a6d_4467_667b_832d;
@@ -40,31 +39,15 @@ fn component_registration_uniqueness() {
         // and a non-negative `name_len`. `name` is the `&'static str` "MyScript", so its pointer
         // and its 8-byte length satisfy both.
         let status_first = unsafe {
-            acacia_script_register_type(
-                type_id,
-                TEST_LAYOUT_FINGERPRINT,
-                name.as_ptr(),
-                name.len() as i32,
-                0xFF,
-            )
+            acacia_script_register_type(type_id, TEST_LAYOUT_FINGERPRINT, name.as_ptr(), name.len() as i32, 0xFF)
         };
-        assert_eq!(
-            status_first,
-            StatusCode::Ok,
-            "first registration must succeed",
-        );
+        assert_eq!(status_first, StatusCode::Ok, "first registration must succeed",);
 
         // SAFETY: The second registration passes the same `&'static str` "MyScript":
         // `name.as_ptr()` addresses 8 UTF-8 bytes and `name.len()` is that non-negative length, as
         // the register contract requires.
         let status_second = unsafe {
-            acacia_script_register_type(
-                type_id,
-                TEST_LAYOUT_FINGERPRINT,
-                name.as_ptr(),
-                name.len() as i32,
-                0xFF,
-            )
+            acacia_script_register_type(type_id, TEST_LAYOUT_FINGERPRINT, name.as_ptr(), name.len() as i32, 0xFF)
         };
         assert_eq!(
             status_second,
@@ -76,16 +59,9 @@ fn component_registration_uniqueness() {
 
     let registered = world
         .get_resource::<acacia_scripting_core::ScriptTypeMap>()
-        .map(|m| {
-            m.is_registered(acacia_scripting_core::script_host::ScriptTypeId(
-                0xCAFE_BABE_1234_5678,
-            ))
-        })
+        .map(|m| m.is_registered(acacia_scripting_core::script_host::ScriptTypeId(0xCAFE_BABE_1234_5678)))
         .unwrap_or(false);
-    assert!(
-        registered,
-        "type must remain registered after duplicate call"
-    );
+    assert!(registered, "type must remain registered after duplicate call");
 }
 
 /// Snapshot the ABI layout of every repr(C) type.
@@ -171,11 +147,7 @@ fn get_component_dead_entity() {
     let mut world = setup_world();
     let result = enter_world(&mut world, |_| {
         let ffi_entity = acacia_entity_create();
-        assert_ne!(
-            ffi_entity,
-            FfiEntity(0),
-            "spawn must produce a valid entity"
-        );
+        assert_ne!(ffi_entity, FfiEntity(0), "spawn must produce a valid entity");
 
         let status = acacia_entity_destroy(ffi_entity);
         assert_eq!(status, StatusCode::Ok, "despawn must succeed");
@@ -222,14 +194,7 @@ fn hot_reload_non_serializable() {
     extern "C" fn mock_get_mode() -> i32 {
         1
     }
-    extern "C" fn mock_apply_patch(
-        _: *const u8,
-        _: i32,
-        _: *const u8,
-        _: i32,
-        _: *const u8,
-        _: i32,
-    ) -> i32 {
+    extern "C" fn mock_apply_patch(_: *const u8, _: i32, _: *const u8, _: i32, _: *const u8, _: i32) -> i32 {
         0
     }
 
@@ -266,22 +231,14 @@ fn get_component_on_dead_entity_returns_entity_dead() {
 
         // Add a LocalTransform3D component via set_transform.
         let transform = FfiTransform3D {
-            position: FfiVec3 {
-                x: 1.0,
-                y: 2.0,
-                z: 3.0,
-            },
+            position: FfiVec3 { x: 1.0, y: 2.0, z: 3.0 },
             rotation: FfiQuat {
                 x: 0.0,
                 y: 0.0,
                 z: 0.0,
                 w: 1.0,
             },
-            scale: FfiVec3 {
-                x: 1.0,
-                y: 1.0,
-                z: 1.0,
-            },
+            scale: FfiVec3 { x: 1.0, y: 1.0, z: 1.0 },
         };
         acacia_entity_set_transform_3d(entity, Some(&transform));
 
@@ -290,9 +247,8 @@ fn get_component_on_dead_entity_returns_entity_dead() {
         assert_eq!(status, StatusCode::Ok, "despawn must succeed");
 
         // Attempt to get the component from the dead entity.
-        let type_id = FfiComponentTypeId(
-            acacia_core::ComponentTypeId::of::<acacia_ecs::transform3d::LocalTransform3D>().0,
-        );
+        let type_id =
+            FfiComponentTypeId(acacia_core::ComponentTypeId::of::<acacia_ecs::transform3d::LocalTransform3D>().0);
         let mut buf = [0u8; 256];
         // SAFETY: `acacia_entity_get_component` requires `out_buf` to have at least `buf_len`
         // writable bytes. `buf` is a live 256-byte stack array and its own length, 256, is the

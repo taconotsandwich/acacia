@@ -28,8 +28,7 @@ unsafe impl GlobalAlloc for LibcAllocator {
 
         let mut allocation = ptr::null_mut();
         // SAFETY: Layout alignments are powers of two and alignments above 16 exceed pointer size.
-        let result =
-            unsafe { libc::posix_memalign(&mut allocation, layout.align(), layout.size()) };
+        let result = unsafe { libc::posix_memalign(&mut allocation, layout.align(), layout.size()) };
         if result == 0 {
             allocation.cast()
         } else {
@@ -46,13 +45,7 @@ unsafe impl GlobalAlloc for LibcAllocator {
 pub fn write_stderr(mut bytes: &[u8]) {
     while !bytes.is_empty() {
         // SAFETY: bytes names readable storage for the duration of this write call.
-        let written = unsafe {
-            libc::write(
-                libc::STDERR_FILENO,
-                bytes.as_ptr().cast::<c_void>(),
-                bytes.len(),
-            )
-        };
+        let written = unsafe { libc::write(libc::STDERR_FILENO, bytes.as_ptr().cast::<c_void>(), bytes.len()) };
         if written <= 0 {
             return;
         }
@@ -89,13 +82,7 @@ pub fn read_file(path: &CStr) -> Option<Vec<u8>> {
     let mut chunk = [0u8; 8 * 1024];
     loop {
         // SAFETY: descriptor is open and chunk is writable for its full length.
-        let count = unsafe {
-            libc::read(
-                descriptor.0,
-                chunk.as_mut_ptr().cast::<c_void>(),
-                chunk.len(),
-            )
-        };
+        let count = unsafe { libc::read(descriptor.0, chunk.as_mut_ptr().cast::<c_void>(), chunk.len()) };
         if count > 0 {
             bytes.extend_from_slice(&chunk[..count as usize]);
         } else if count == 0 {
@@ -142,10 +129,7 @@ impl fmt::Display for ParseArgsError {
 /// `argv` must be the C runtime's argument vector for `argc`: null, or `argc`
 /// readable pointers that are each null or point at a NUL-terminated string,
 /// all valid and unmodified for the call.
-pub unsafe fn parse_args(
-    argc: c_int,
-    argv: *const *const c_char,
-) -> Result<ShellArgs, ParseArgsError> {
+pub unsafe fn parse_args(argc: c_int, argv: *const *const c_char) -> Result<ShellArgs, ParseArgsError> {
     // SAFETY: parse_args has the same argc/argv contract as Argv::new.
     let argv = unsafe { Argv::new(argc, argv) }?;
     parse_argv(&argv)
@@ -165,17 +149,11 @@ fn parse_argv(argv: &Argv<'_>) -> Result<ShellArgs, ParseArgsError> {
         match option.as_str() {
             "--ticks" => {
                 let value = next_value(argv, &mut index, "--ticks")?;
-                parsed.ticks = Some(
-                    value
-                        .parse()
-                        .map_err(|_| ParseArgsError::InvalidValue("--ticks"))?,
-                );
+                parsed.ticks = Some(value.parse().map_err(|_| ParseArgsError::InvalidValue("--ticks"))?);
             }
             "--delta-ns" => {
                 let value = next_value(argv, &mut index, "--delta-ns")?;
-                parsed.delta_ns = value
-                    .parse()
-                    .map_err(|_| ParseArgsError::InvalidValue("--delta-ns"))?;
+                parsed.delta_ns = value.parse().map_err(|_| ParseArgsError::InvalidValue("--delta-ns"))?;
             }
             "--data-dir" => {
                 parsed.data_dir = Some(next_value(argv, &mut index, "--data-dir")?);
@@ -242,17 +220,12 @@ pub fn seed_from_env_or_clock() -> [u8; 16] {
         return seed;
     }
 
-    let mut now = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
+    let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
     // SAFETY: now points to writable timespec storage.
     let _ = unsafe { libc::clock_gettime(libc::CLOCK_REALTIME, &mut now) };
     // SAFETY: getpid has no preconditions.
     let process = unsafe { libc::getpid() } as u64;
-    let mut state = (now.tv_sec as u64).rotate_left(17)
-        ^ (now.tv_nsec as u64).rotate_left(41)
-        ^ process.rotate_left(7);
+    let mut state = (now.tv_sec as u64).rotate_left(17) ^ (now.tv_nsec as u64).rotate_left(41) ^ process.rotate_left(7);
     let first = splitmix64(&mut state).to_le_bytes();
     let second = splitmix64(&mut state).to_le_bytes();
     let mut seed = [0u8; 16];
@@ -271,8 +244,7 @@ pub fn seed_from_env_or_clock() -> [u8; 16] {
 /// all valid and unmodified for the call.
 pub unsafe fn run(argc: c_int, argv: *const *const c_char) -> c_int {
     // SAFETY: run has the same argc/argv contract as Argv::new.
-    let parsed =
-        unsafe { Argv::new(argc, argv) }.and_then(|argv| Ok((parse_argv(&argv)?, argv.cstr(0)?)));
+    let parsed = unsafe { Argv::new(argc, argv) }.and_then(|argv| Ok((parse_argv(&argv)?, argv.cstr(0)?)));
     let (args, argv0) = match parsed {
         Ok(parsed) => parsed,
         Err(error) => {
@@ -296,16 +268,13 @@ pub unsafe fn run(argc: c_int, argv: *const *const c_char) -> c_int {
 
     let result = match args.ticks {
         None => run_headless_once(&image, args.seed),
-        Some(ticks) => run_ticks(
-            &image,
-            args.seed,
-            ticks as usize,
-            Duration::from_nanos(args.delta_ns),
-        )
-        .map(|status| match status {
-            TickStatus::Running => 0,
-            TickStatus::Exit(code) => code,
-        }),
+        Some(ticks) => {
+            run_ticks(&image, args.seed, ticks as usize, Duration::from_nanos(args.delta_ns)).map(|status| match status
+            {
+                TickStatus::Running => 0,
+                TickStatus::Exit(code) => code,
+            })
+        }
     };
     match result {
         Ok(code) => code,
@@ -358,11 +327,7 @@ fn report(prefix: &str, error: &impl fmt::Display) {
     write_stderr(message.as_bytes());
 }
 
-fn next_value(
-    argv: &Argv<'_>,
-    index: &mut usize,
-    option: &'static str,
-) -> Result<String, ParseArgsError> {
+fn next_value(argv: &Argv<'_>, index: &mut usize, option: &'static str) -> Result<String, ParseArgsError> {
     if *index >= argv.len() {
         return Err(ParseArgsError::MissingValue(option));
     }
@@ -447,10 +412,7 @@ fn environment_value(name: &'static [u8]) -> Option<String> {
         return None;
     }
     // SAFETY: getenv returns a NUL-terminated value valid until the environment changes.
-    unsafe { CStr::from_ptr(value) }
-        .to_str()
-        .ok()
-        .map(str::to_string)
+    unsafe { CStr::from_ptr(value) }.to_str().ok().map(str::to_string)
 }
 
 fn join_path(directory: &str, suffix: &str) -> String {

@@ -2,13 +2,11 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
-    ImportProgressSink, ImportResult, ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportProgressSink, ImportResult,
+    ImportStage, Importer, ImporterMetadata,
 };
 
-use super::{
-    PACKAGE_EDITOR_DEPENDENCY, PACKAGE_EDITOR_LIFECYCLE, PACKAGE_SELECTION_GRAPH, source_metadata,
-};
+use super::{PACKAGE_EDITOR_DEPENDENCY, PACKAGE_EDITOR_LIFECYCLE, PACKAGE_SELECTION_GRAPH, source_metadata};
 
 pub(super) struct EditorDependencyImporter;
 
@@ -27,10 +25,7 @@ impl Importer for EditorDependencyImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let asset_root = Path::new(request.asset_root());
         let shared = asset_root.join("shared.bin");
         let missing_claimed = asset_root.join("missing.claimed");
@@ -60,21 +55,14 @@ pub(super) struct EditorLifecycleImporter;
 
 impl Importer for EditorLifecycleImporter {
     fn metadata(&self) -> ImporterMetadata {
-        source_metadata(
-            "test-editor-lifecycle",
-            PACKAGE_EDITOR_LIFECYCLE,
-            &["lifecycletest"],
-        )
+        source_metadata("test-editor-lifecycle", PACKAGE_EDITOR_LIFECYCLE, &["lifecycletest"])
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let sidecar = Path::new(request.source_path()).with_extension("lifecycletest.sidecar");
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
             .with_source_inputs(vec![sidecar.clone()])?
@@ -104,21 +92,14 @@ pub(super) struct SelectionClaimOwnerImporter;
 
 impl Importer for SelectionClaimOwnerImporter {
     fn metadata(&self) -> ImporterMetadata {
-        source_metadata(
-            "test-selection-claim-owner",
-            PACKAGE_SELECTION_GRAPH,
-            &["selectowner"],
-        )
+        source_metadata("test-selection-claim-owner", PACKAGE_SELECTION_GRAPH, &["selectowner"])
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let mode = fs::read(request.source_path())?;
         if mode == b"release" {
             return Ok(ImportAnalysis::new(self.metadata().algorithm_version)?);
@@ -157,10 +138,7 @@ impl Importer for SelectionOrdinaryConsumerImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let mode = fs::read(request.source_path())?;
         let (shared_path, shared_reference) = if mode == b"asset-dependency-auxiliary" {
             (
@@ -173,8 +151,7 @@ impl Importer for SelectionOrdinaryConsumerImporter {
                 (mode == b"asset-dependency").then_some("project://assets/shared.txt"),
             )
         };
-        let analysis = ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_source_inputs(vec![shared_path])?;
+        let analysis = ImportAnalysis::new(self.metadata().algorithm_version)?.with_source_inputs(vec![shared_path])?;
         if let Some(reference) = shared_reference {
             return Ok(analysis.with_resolved_asset_references(request, [reference])?);
         }
@@ -190,10 +167,7 @@ impl Importer for SelectionOrdinaryConsumerImporter {
     }
 }
 
-fn copy_primary_output(
-    request: &ImportExecuteRequest,
-    type_name: &str,
-) -> Result<ImportResult, AssetRegistryError> {
+fn copy_primary_output(request: &ImportExecuteRequest, type_name: &str) -> Result<ImportResult, AssetRegistryError> {
     let output_path = request.output_path(request.asset_id());
     if let Some(parent) = Path::new(&output_path).parent() {
         fs::create_dir_all(parent)?;

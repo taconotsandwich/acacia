@@ -10,9 +10,7 @@ use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_loader::Handle;
-use acacia_render2d::sprite_asset::{
-    AlphaMode, AtlasSpriteEntry, FilterMode, Sprite, TextureAtlas,
-};
+use acacia_render2d::sprite_asset::{AlphaMode, AtlasSpriteEntry, FilterMode, Sprite, TextureAtlas};
 use acacia_render2d::{Camera2D, Rect2, ScreenSize, SpritePlugin, SpriteRenderer, collect_sprites};
 use glam::Vec2;
 
@@ -99,8 +97,7 @@ fn collect_clones_animator_resolved_sprite() {
     let animated = loaded_sprite(atlas);
 
     let entity = app.world.spawn();
-    app.world
-        .add_component(entity, SpriteRenderer::new(authored.clone()));
+    app.world.add_component(entity, SpriteRenderer::new(authored.clone()));
     app.world.add_component(entity, make_global(Vec2::ZERO));
     app.world
         .add_component(entity, Animator2D::new(one_frame_clip(animated)));
@@ -129,8 +126,7 @@ fn collect_uses_animator_override_for_collected_atlas() {
     let animated = loaded_sprite(animated_atlas);
 
     let entity = app.world.spawn();
-    app.world
-        .add_component(entity, SpriteRenderer::new(authored));
+    app.world.add_component(entity, SpriteRenderer::new(authored));
     app.world.add_component(entity, make_global(Vec2::ZERO));
     app.world
         .add_component(entity, Animator2D::new(one_frame_clip(animated)));

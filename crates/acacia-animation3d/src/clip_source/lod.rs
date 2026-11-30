@@ -16,19 +16,14 @@ impl LoadedClipSource<'_> {
         output: &mut PoseBuffer,
         scratch: &mut ClipSamplingScratch,
     ) -> Result<(), ClipSampleError> {
-        let tracks = self
-            .clip
-            .resolve_tracks(self.server, time, &mut scratch.streams)?;
+        let tracks = self.clip.resolve_tracks(self.server, time, &mut scratch.streams)?;
         let time = self.clip.wrap_time(time);
         if let Some((map, source)) = &self.retarget {
             let cached = scratch
                 .lod_bindings
                 .binding(map, source, target, || {
                     let (source_lod, projected) = map.project_lod(source, target)?;
-                    Ok(RetargetLodBinding {
-                        source_lod,
-                        projected,
-                    })
+                    Ok(RetargetLodBinding { source_lod, projected })
                 })
                 .as_ref()
                 .map_err(Clone::clone)?;
@@ -43,13 +38,12 @@ impl LoadedClipSource<'_> {
             };
             tracks
                 .tracks()
-                .sample_mapped(time, source, &mut pose, |bone| {
-                    cached.source_lod.index(bone)
-                });
-            let result = cached
-                .projected
-                .bind_validated(source, target.skeleton())
-                .apply(&pose, output, &mut scratch.retarget);
+                .sample_mapped(time, source, &mut pose, |bone| cached.source_lod.index(bone));
+            let result =
+                cached
+                    .projected
+                    .bind_validated(source, target.skeleton())
+                    .apply(&pose, output, &mut scratch.retarget);
             scratch.source_pose = pose.transforms;
             result?;
         } else {

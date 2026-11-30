@@ -28,10 +28,7 @@ pub struct CameraDescriber {
 /// The camera the game draws its `width` by `height` frames with, by the
 /// runtime's own selection rules.
 pub(super) fn describe(world: &World, width: u32, height: u32) -> String {
-    let output = format!(
-        "{width}x{height} ({:.2}:1)",
-        width as f32 / height.max(1) as f32
-    );
+    let output = format!("{width}x{height} ({:.2}:1)", width as f32 / height.max(1) as f32);
     let linked = in_order(acacia_editor_protocol::editor_registry().entries::<CameraDescriber>());
     if let Some(camera) = linked
         .iter()
@@ -41,12 +38,7 @@ pub(super) fn describe(world: &World, width: u32, height: u32) -> String {
     }
     let mut status = String::from("No enabled runtime camera");
     for describer in linked {
-        let _ = write!(
-            status,
-            " | {} {}",
-            describer.camera,
-            (describer.count)(world)
-        );
+        let _ = write!(status, " | {} {}", describer.camera, (describer.count)(world));
     }
     format!("{status} | output {output}")
 }

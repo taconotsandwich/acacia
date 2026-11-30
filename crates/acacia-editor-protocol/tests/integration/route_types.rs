@@ -61,18 +61,12 @@ fn the_grammar_covers_what_the_registry_writes() {
             "string: Edit | Playing",
             json!({"type":"string","enum":["Edit","Playing"]}),
         ),
-        (
-            "\"2d\" | \"3d\"",
-            json!({"type":"string","enum":["2d","3d"]}),
-        ),
+        ("\"2d\" | \"3d\"", json!({"type":"string","enum":["2d","3d"]})),
         (
             "ScanOnly | ImportStale",
             json!({"type":"string","enum":["ScanOnly","ImportStale"]}),
         ),
-        (
-            "string|null",
-            json!({"anyOf":[{"type":"string"},{"type":"null"}]}),
-        ),
+        ("string|null", json!({"anyOf":[{"type":"string"},{"type":"null"}]})),
         (
             "[f64;2]",
             json!({"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2}),
@@ -85,10 +79,7 @@ fn the_grammar_covers_what_the_registry_writes() {
             "vec3",
             json!({"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}),
         ),
-        (
-            "list<string NodeId>",
-            json!({"type":"array","items":{"type":"string"}}),
-        ),
+        ("list<string NodeId>", json!({"type":"array","items":{"type":"string"}})),
         ("command result", json!({"type":"null"})),
         ("object EditorOperation", json!({"type":"object"})),
         ("Graph snapshot object", json!({"type":"object"})),
@@ -148,24 +139,15 @@ fn objects_check_what_they_name_and_allow_the_rest() {
     let ty = RouteType::parse("object { name?: string, dimension: \"2d\" | \"3d\" }");
     assert!(ty.accepts(&value(json!({"dimension":"2d"}))));
     assert!(ty.accepts(&value(json!({"dimension":"3d","name":"Hero","extra":1}))));
-    assert!(
-        !ty.accepts(&value(json!({"name":"Hero"}))),
-        "required field"
-    );
-    assert!(
-        !ty.accepts(&value(json!({"dimension":"4d"}))),
-        "unknown value"
-    );
+    assert!(!ty.accepts(&value(json!({"name":"Hero"}))), "required field");
+    assert!(!ty.accepts(&value(json!({"dimension":"4d"}))), "unknown value");
     assert!(!ty.accepts(&value(json!({"dimension":"2d","name":7}))));
     assert!(!ty.accepts(&value(json!("2d"))));
     assert!(
         ty.accepts(&value(json!({"dimension":"2d","name":null}))),
         "optional null"
     );
-    assert!(
-        !ty.accepts(&value(json!({"dimension":null}))),
-        "required null"
-    );
+    assert!(!ty.accepts(&value(json!({"dimension":null}))), "required null");
 }
 
 #[test]

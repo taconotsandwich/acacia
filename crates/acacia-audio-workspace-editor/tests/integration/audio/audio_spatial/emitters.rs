@@ -21,8 +21,7 @@ impl Spatial {
     fn insert_position(&self, value: [&str; 3]) {
         let stamp = self.row(EMITTER, POSITIONS).stamp;
         let edited = self.session(move |session| {
-            session
-                .edit_inspector_field(&stamp, InspectorFieldEdit::Array(ComponentArrayOp::Insert))
+            session.edit_inspector_field(&stamp, InspectorFieldEdit::Array(ComponentArrayOp::Insert))
         });
         assert!(edited.is_success(), "{edited:?}");
         let last = self.snapshot_positions_len() - 1;
@@ -34,10 +33,7 @@ impl Spatial {
     /// How many positions the selected node's rows list.
     fn snapshot_positions_len(&self) -> usize {
         let snapshot = self.snapshot();
-        let panel = InspectorPanel::from_snapshot(
-            &snapshot,
-            &AssetStructurePanel::from_snapshot(&snapshot),
-        );
+        let panel = InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
         let prefix = format!("{POSITIONS}[");
         panel
             .rows
@@ -54,10 +50,7 @@ fn emptied() -> Spatial {
         spatial.select(&spatial.node(name));
         let stamp = spatial.row(EMITTER, POSITIONS).stamp;
         let edited = spatial.session(move |session| {
-            session.edit_inspector_field(
-                &stamp,
-                InspectorFieldEdit::Array(ComponentArrayOp::Remove(0)),
-            )
+            session.edit_inspector_field(&stamp, InspectorFieldEdit::Array(ComponentArrayOp::Remove(0)))
         });
         assert!(edited.is_success(), "{edited:?}");
     }
@@ -156,8 +149,7 @@ fn positions_and_mode_reach_the_runtime_as_authored() {
             node.components[EMITTER].clone()
         }
     });
-    let decoded =
-        <MultiPositionEmitter as acacia_node::NodeComponent>::decode_component(&stored).unwrap();
+    let decoded = <MultiPositionEmitter as acacia_node::NodeComponent>::decode_component(&stored).unwrap();
     assert_eq!(decoded.mode, MultiPositionMode::MultiSource);
     let positions: Vec<Vec3> = decoded.positions.iter().map(|at| at.to_array()).collect();
     assert_eq!(positions, [[0.0, 2.0, 0.0], [0.0, 0.0, 3.0]]);

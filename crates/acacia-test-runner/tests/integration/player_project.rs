@@ -22,20 +22,14 @@ fn native_cases_execute_on_mobile_player_with_packed_assets() {
         .expect("select android or ios-simulator with ACACIA_MOBILE_TEST_TARGET")
         .parse()
         .unwrap();
-    assert!(matches!(
-        target,
-        TestTarget::Android | TestTarget::IosSimulator
-    ));
-    let device = std::env::var("ACACIA_MOBILE_TEST_DEVICE")
-        .expect("select the owned device with ACACIA_MOBILE_TEST_DEVICE");
+    assert!(matches!(target, TestTarget::Android | TestTarget::IosSimulator));
+    let device =
+        std::env::var("ACACIA_MOBILE_TEST_DEVICE").expect("select the owned device with ACACIA_MOBILE_TEST_DEVICE");
     qualify_player(target, Some(device));
 }
 
 fn qualify_player(target: TestTarget, device: Option<String>) {
-    let directory = project_support::QualificationDirectory::new(
-        "ACACIA_PLAYER_TEST_PROJECT",
-        "player-conformance",
-    );
+    let directory = project_support::QualificationDirectory::new("ACACIA_PLAYER_TEST_PROJECT", "player-conformance");
     let project = &directory.project;
     write_project(project, target);
     let runner = project_support::runner();
@@ -43,11 +37,7 @@ fn qualify_player(target: TestTarget, device: Option<String>) {
         .discover(project, Default::default())
         .expect("discover native Player cases");
     assert_eq!(cases.len(), 3);
-    assert!(
-        cases
-            .iter()
-            .all(|case| case.options.host == TestHost::Player)
-    );
+    assert!(cases.iter().all(|case| case.options.host == TestHost::Player));
     assert!(!project.join("test-constructed").exists());
     assert!(!project.join("gameplay-updated").exists());
     stage_fresh_import_worker(project);
@@ -56,9 +46,7 @@ fn qualify_player(target: TestTarget, device: Option<String>) {
     request.target = target;
     request.device = device;
     request.artifact_root = Some(project.join(format!("artifacts-{}", uuid::Uuid::new_v4())));
-    let report = runner
-        .run(&request, |_| {})
-        .expect("run actual packaged Player");
+    let report = runner.run(&request, |_| {}).expect("run actual packaged Player");
     assert_eq!(report.results.len(), 3, "{report:#?}");
     let pass = report
         .results
@@ -123,10 +111,7 @@ fn qualify_player(target: TestTarget, device: Option<String>) {
         TestTarget::IosSimulator => acacia_build::TargetPlatform::IosSimulator,
         TestTarget::Web => unreachable!(),
     };
-    let built = project
-        .join("builds/tests")
-        .join(target.as_str())
-        .join("debug");
+    let built = project.join("builds/tests").join(target.as_str()).join("debug");
     assert!(built.join("data/runtime.bin").is_file());
     assert!(built.join("data/catalog.bin").is_file());
 }

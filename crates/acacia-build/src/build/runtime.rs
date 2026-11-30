@@ -4,8 +4,7 @@ use std::{
 };
 
 use acacia_engine_packages::{
-    ResolvedEnginePackages, runtime_cargo_features_for_package,
-    server_runtime_cargo_features_for_package,
+    ResolvedEnginePackages, runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
 };
 use acacia_project::manifest::{BuildFeaturesSection, ProjectKind, TracingLevel};
 
@@ -53,12 +52,7 @@ pub(super) fn step_compile_runtime(
     }
     super::gamepad::report(&ctx.manifest.build.features, ctx.profile, ctx.target);
     let plugins = ctx.host_plugins.clone();
-    super::embedded_host::compile_embedded_host_runtime(
-        ctx,
-        &plugins,
-        shader_library,
-        node_capabilities,
-    )
+    super::embedded_host::compile_embedded_host_runtime(ctx, &plugins, shader_library, node_capabilities)
 }
 
 pub(super) fn remove_runtime_build_receipt(build_dir: &Path) -> Result<(), CliError> {
@@ -107,10 +101,7 @@ pub(super) fn runtime_uses_host_target(target: TargetPlatform, server: bool) -> 
     platform_matches && runtime_target_abi_matches_host(target, host_rust_target_environment())
 }
 
-pub(super) fn runtime_target_abi_matches_host(
-    target: TargetPlatform,
-    host_environment: &str,
-) -> bool {
+pub(super) fn runtime_target_abi_matches_host(target: TargetPlatform, host_environment: &str) -> bool {
     target != TargetPlatform::Windows || host_environment == "gnu"
 }
 
@@ -144,10 +135,7 @@ pub(super) fn snapshot_host_runtime_artifact(
     Ok(snapshot)
 }
 
-pub(super) fn runtime_engine_package_ids_for_build(
-    packages: &ResolvedEnginePackages,
-    headless: bool,
-) -> Vec<&str> {
+pub(super) fn runtime_engine_package_ids_for_build(packages: &ResolvedEnginePackages, headless: bool) -> Vec<&str> {
     packages
         .enabled()
         .iter()
@@ -190,14 +178,9 @@ pub(super) fn runtime_cargo_features_for_build(
 
 /// The `acacia-runtime` feature that links wgpu next to the target's native
 /// backend, for a project that links more than the player's one backend.
-pub(super) fn graphics_backend_cargo_feature(
-    target: TargetPlatform,
-    kind: ProjectKind,
-) -> Option<&'static str> {
+pub(super) fn graphics_backend_cargo_feature(target: TargetPlatform, kind: ProjectKind) -> Option<&'static str> {
     let wgpu_is_extra = target.graphics_backend() != GraphicsBackend::Wgpu
-        && target
-            .linked_graphics_backends(kind)
-            .contains(&GraphicsBackend::Wgpu);
+        && target.linked_graphics_backends(kind).contains(&GraphicsBackend::Wgpu);
     wgpu_is_extra.then_some("wgpu-alternative")
 }
 
@@ -296,12 +279,7 @@ pub(super) fn build_features_cargo_features(
         // small scenes down.
         list.push("physics3d-parallel".to_string());
     }
-    list.extend(
-        features
-            .audio_backend_cargo_features()
-            .into_iter()
-            .map(str::to_owned),
-    );
+    list.extend(features.audio_backend_cargo_features().into_iter().map(str::to_owned));
     if !release {
         // RUST_LOG env-filter for the boot subscriber. Dev-only, not a
         // [build.features] knob: a shipped game has no dev shell to set
@@ -361,9 +339,7 @@ pub(super) fn runtime_cargo_subcommand(target: TargetPlatform) -> Result<&'stati
     })
 }
 
-pub(super) fn runtime_cargo_target_args(
-    target: TargetPlatform,
-) -> Result<Vec<&'static str>, CliError> {
+pub(super) fn runtime_cargo_target_args(target: TargetPlatform) -> Result<Vec<&'static str>, CliError> {
     Ok(match target {
         // iOS links the runtime statically into the app binary (the Xcode
         // project force-loads `libacacia_runtime.a`), so only the staticlib is

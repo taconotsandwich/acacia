@@ -17,9 +17,7 @@
 //! ring belongs to focus a person navigated to rather than to focus a pointer
 //! put somewhere, so the two are never the same field.
 
-use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase, UiOptionElementId,
-};
+use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase, UiOptionElementId};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{Display, Visibility};
 
@@ -100,11 +98,10 @@ pub fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
             tab_index(view, node).is_some()
                 || view.nodes[node as usize].item_depth.is_some()
                 || (view.nodes[node as usize].item_key.is_some()
-                    && view.parent(node).is_some_and(|parent| {
-                        matches!(view.node(parent).tag.as_str(), "list-view" | "table-view")
-                    }))
-                || (view.node(node).tag == "table-column"
-                    && matches!(view.value(node, "sortable"), Some("" | "true")))
+                    && view
+                        .parent(node)
+                        .is_some_and(|parent| matches!(view.node(parent).tag.as_str(), "list-view" | "table-view")))
+                || (view.node(node).tag == "table-column" && matches!(view.value(node, "sortable"), Some("" | "true")))
                 || control_kind(view, node).is_some_and(|kind| kind != ControlKind::Option)
         }
     }
@@ -315,8 +312,7 @@ pub(crate) fn hand_focus(
     // not, because the press said where -- except on a control that is about
     // to receive typed characters, which has to show where they will go.
     state.focus_visible = target.is_some_and(|node| {
-        modality != UiFocusModality::Pointer
-            || control_kind(state.view(), node) == Some(ControlKind::TextInput)
+        modality != UiFocusModality::Pointer || control_kind(state.view(), node) == Some(ControlKind::TextInput)
     });
     Some(previous)
 }

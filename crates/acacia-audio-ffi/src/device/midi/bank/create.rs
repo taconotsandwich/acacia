@@ -40,20 +40,16 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_create(
             || region_count > limits.max_regions
             || name_bytes > instrument_count * 4096
         {
-            return Err(value::invalid(
-                "MIDI bank creation arrays exceed their budgets",
-            ));
+            return Err(value::invalid("MIDI bank creation arrays exceed their budgets"));
         }
         // SAFETY: the caller passes each array as readable for its count, as
         // this export's contract states.
-        let samples =
-            unsafe { abi::slice(samples, sample_count) }.map_err(|err| report("samples", err))?;
+        let samples = unsafe { abi::slice(samples, sample_count) }.map_err(|err| report("samples", err))?;
         // SAFETY: as for `samples`.
-        let instruments = unsafe { abi::slice(instruments, instrument_count) }
-            .map_err(|err| report("instruments", err))?;
+        let instruments =
+            unsafe { abi::slice(instruments, instrument_count) }.map_err(|err| report("instruments", err))?;
         // SAFETY: as for `samples`.
-        let regions =
-            unsafe { abi::slice(regions, region_count) }.map_err(|err| report("regions", err))?;
+        let regions = unsafe { abi::slice(regions, region_count) }.map_err(|err| report("regions", err))?;
         // SAFETY: as for `samples`.
         let names = unsafe { abi::slice(names, name_bytes) }.map_err(|err| report("names", err))?;
         let mut total_regions = 0u32;
@@ -73,9 +69,7 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_create(
                     .checked_add(instrument.name_length)
                     .is_none_or(|end| end > name_bytes)
             {
-                return Err(value::invalid(
-                    "MIDI instrument region or name range is invalid",
-                ));
+                return Err(value::invalid("MIDI instrument region or name range is invalid"));
             }
         }
         let memory = crate::device::memory::resolve(memory)?;
@@ -108,9 +102,7 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_create(
                 .map_err(|_| value::invalid("MIDI instrument name must be UTF-8"))?
                 .to_owned();
             let mut parsed = Vec::with_capacity(instrument.region_count as usize);
-            for region in
-                &regions[instrument.first_region as usize..][..instrument.region_count as usize]
-            {
+            for region in &regions[instrument.first_region as usize..][..instrument.region_count as usize] {
                 parsed.push(resolve_region(*region)?);
             }
             definitions.push(acacia_audio_midi::bank::MidiInstrument {
@@ -122,8 +114,8 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_create(
                 articulation: resolve_articulation(instrument.articulation)?,
             });
         }
-        let bank = MidiSampleBank::prepared(&memory, clips, definitions, limits, storage)
-            .map_err(status_from_audio_error)?;
+        let bank =
+            MidiSampleBank::prepared(&memory, clips, definitions, limits, storage).map_err(status_from_audio_error)?;
         insert(Entry::Bank(bank))
     })();
     value::write(out, result)

@@ -42,11 +42,7 @@ pub struct BehaviorReport {
     pub failures: Vec<BehaviorFailure>,
 }
 
-pub fn pump_behaviors(
-    world: &mut World,
-    registry: &NativeScriptRegistry,
-    phase: BehaviorPhase,
-) -> BehaviorReport {
+pub fn pump_behaviors(world: &mut World, registry: &NativeScriptRegistry, phase: BehaviorPhase) -> BehaviorReport {
     batch::prepare(world, registry, phase);
     let mut report = BehaviorReport {
         phase,
@@ -96,18 +92,7 @@ pub(super) fn run_tasks(
     let timing = FrameTiming::read_cell(world.view());
     let seams = registry.seams();
     for (entity, mut task) in tasks {
-        let result = guard(|| {
-            run_task(
-                world,
-                registry,
-                &seams,
-                entity,
-                &mut task,
-                tick,
-                timing,
-                &mut report,
-            )
-        });
+        let result = guard(|| run_task(world, registry, &seams, entity, &mut task, tick, timing, &mut report));
         match result {
             Ok(Ok(())) => {}
             Ok(Err(fault)) => task.handle.fault(fault),
@@ -126,19 +111,14 @@ pub(super) fn run_tasks(
         match handle.status() {
             BehaviorStatus::Completed => report.completed += 1,
             BehaviorStatus::Cancelled => report.cancelled += 1,
-            BehaviorStatus::Faulted(fault) => {
-                record_fault(registry, entity, owner, fault, &mut report)
-            }
+            BehaviorStatus::Faulted(fault) => record_fault(registry, entity, owner, fault, &mut report),
             BehaviorStatus::Running => {}
         }
     }
     report
 }
 #[allow(clippy::too_many_arguments)]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the script lifecycle owns script enable state"
-)]
+#[expect(clippy::disallowed_methods, reason = "the script lifecycle owns script enable state")]
 fn run_task(
     world: &mut WorldService<'_>,
     registry: &NativeScriptRegistry,
@@ -157,12 +137,7 @@ fn run_task(
             task.handle.cancel();
             return Ok(());
         }
-        if !world.is_active(entity)
-            || !world
-                .view()
-                .world()
-                .is_instance_enabled_by_id(entity, task.owner, 0)
-        {
+        if !world.is_active(entity) || !world.view().world().is_instance_enabled_by_id(entity, task.owner, 0) {
             task.ready = true;
             report.paused += 1;
             return Ok(());
@@ -210,9 +185,5 @@ pub(super) fn record_fault(
         .find(|entry| entry.component_type_id() == Some(owner))
         .map_or("unknown script", |entry| entry.name().as_str())
         .to_string();
-    report.failures.push(BehaviorFailure {
-        entity,
-        script,
-        fault,
-    });
+    report.failures.push(BehaviorFailure { entity, script, fault });
 }

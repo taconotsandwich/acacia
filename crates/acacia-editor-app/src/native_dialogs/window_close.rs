@@ -29,24 +29,20 @@ pub(super) fn decision(response: rfd::MessageDialogResult) -> SaveDecision {
     }
 }
 
-pub(super) fn decide(
-    world: &mut World,
-    session: &SessionHandle,
-    prompt: WindowClosePrompt,
-    decision: SaveDecision,
-) {
+pub(super) fn decide(world: &mut World, session: &SessionHandle, prompt: WindowClosePrompt, decision: SaveDecision) {
     let title = prompt.title.clone();
-    let closed = session.with_services(move |services| {
-        match services.complete_window_close(&prompt, decision) {
+    let closed = session.with_services(
+        move |services| match services.complete_window_close(&prompt, decision) {
             Ok(()) => true,
             Err(message) => {
-                services.session().borrow_mut().push_console_entry(
-                    acacia_editor::state::ConsoleEntry::error(message, "editor windows"),
-                );
+                services
+                    .session()
+                    .borrow_mut()
+                    .push_console_entry(acacia_editor::state::ConsoleEntry::error(message, "editor windows"));
                 false
             }
-        }
-    });
+        },
+    );
     if closed == Some(false) {
         world
             .resource_mut::<EditorPlatform>()

@@ -87,18 +87,14 @@ fn flags_round_trip_as_flag_names() {
     let value = to_value(&parameter).expect("parameter serializes");
     assert_eq!(value["flags"], Value::from("GLOBAL | HOLD_ON_STOP"));
     assert_eq!(value["kind"]["type"], Value::from("continuous"));
-    let round_tripped: ParameterDefinition =
-        acacia_binary::from_value(value).expect("value decodes");
+    let round_tripped: ParameterDefinition = acacia_binary::from_value(value).expect("value decodes");
     assert_eq!(round_tripped, parameter);
 }
 
 #[test]
 fn flags_default_to_empty_when_absent() {
     let mut value = to_value(continuous(0.0, 1.0, 0.5)).expect("parameter serializes");
-    value
-        .as_table_mut()
-        .expect("parameter is a table")
-        .remove("flags");
+    value.as_table_mut().expect("parameter is a table").remove("flags");
     let parameter: ParameterDefinition = acacia_binary::from_value(value).expect("value decodes");
     assert_eq!(parameter.flags, ParameterFlags::empty());
 }

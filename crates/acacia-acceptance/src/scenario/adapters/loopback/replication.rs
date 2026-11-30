@@ -7,16 +7,15 @@ use acacia_net::{
     ChannelKind, NetMessage, NetPlugin, NetworkSession, Replicated, SessionState,
     core::{plugin::TransportChoice, transport::loopback::LoopbackFabric},
     replication::{
-        NetworkEntityMappings, NetworkEntityRegistry, Replicated as ReplicatedTrait,
-        ReplicationAcks, ReplicationApplied, ReplicationMessage, ReplicationPlugin,
+        NetworkEntityMappings, NetworkEntityRegistry, Replicated as ReplicatedTrait, ReplicationAcks,
+        ReplicationApplied, ReplicationMessage, ReplicationPlugin,
     },
 };
 use serde::{Deserialize, Serialize};
 
 use crate::scenario::oracles::{
-    AppliedComponentRemovalProjection, AppliedReplicationEntryProjection,
-    AppliedReplicationMessageProjection, MalformedPacketCounterObservation,
-    NetworkHealthProjection, NetworkStateProjection, OnePumpReplicationObservation,
+    AppliedComponentRemovalProjection, AppliedReplicationEntryProjection, AppliedReplicationMessageProjection,
+    MalformedPacketCounterObservation, NetworkHealthProjection, NetworkStateProjection, OnePumpReplicationObservation,
 };
 
 const CAPTURE_SET: &str = "acceptance_network_capture";
@@ -104,15 +103,10 @@ impl std::fmt::Debug for LoopbackReplicationSession {
 }
 
 impl LoopbackReplicationSession {
-    pub(super) fn start(
-        fabric: &LoopbackFabric,
-        initial_health: NetworkHealthProjection,
-    ) -> Result<Self, String> {
+    pub(super) fn start(fabric: &LoopbackFabric, initial_health: NetworkHealthProjection) -> Result<Self, String> {
         let mut server = build_server(fabric)?;
         let server_entity = server.world.spawn();
-        server
-            .world
-            .insert(server_entity, LoopbackHealth::from(initial_health));
+        server.world.insert(server_entity, LoopbackHealth::from(initial_health));
 
         let client = build_client(fabric);
         let client_connection = client
@@ -207,10 +201,7 @@ impl LoopbackReplicationSession {
         })
     }
 
-    pub fn replicate_health_once(
-        &mut self,
-        current: u32,
-    ) -> Result<OnePumpReplicationObservation, String> {
+    pub fn replicate_health_once(&mut self, current: u32) -> Result<OnePumpReplicationObservation, String> {
         self.require_unused_action("replicate health")?;
         let server_entity = self.server_entity;
         self.server_mut()?
@@ -234,9 +225,7 @@ impl LoopbackReplicationSession {
     ) -> Result<MalformedPacketCounterObservation, String> {
         self.require_unused_action("inject malformed replication payload")?;
         if payload.is_empty() {
-            return Err(
-                "malformed replication injection requires a non-empty truncated payload".to_owned(),
-            );
+            return Err("malformed replication injection requires a non-empty truncated payload".to_owned());
         }
         let before = self.state_projection()?;
         let typed_decode_errors_before = self.client_stats()?.typed_decode_errors;
@@ -271,10 +260,7 @@ impl LoopbackReplicationSession {
         })
     }
 
-    pub(super) fn shutdown(
-        &mut self,
-        close_trace: &mut Vec<LoopbackCloseStep>,
-    ) -> Result<(), String> {
+    pub(super) fn shutdown(&mut self, close_trace: &mut Vec<LoopbackCloseStep>) -> Result<(), String> {
         let mut failures = Vec::new();
         if let Some(mut client) = self.client.take() {
             match client.shutdown() {
@@ -298,28 +284,21 @@ impl LoopbackReplicationSession {
     fn establish_acknowledged_baseline(&mut self) -> Result<(), String> {
         self.pump_ordered_pair()?;
         self.verify_client_dial_processed()?;
-        self.setup_trace
-            .push(LoopbackSetupTransition::ClientDialProcessed);
+        self.setup_trace.push(LoopbackSetupTransition::ClientDialProcessed);
 
         self.pump_ordered_pair()?;
         self.verify_initial_snapshot_applied()?;
-        self.setup_trace
-            .push(LoopbackSetupTransition::InitialSnapshotApplied);
+        self.setup_trace.push(LoopbackSetupTransition::InitialSnapshotApplied);
 
         self.pump_ordered_pair()?;
         self.verify_baseline_acknowledged()?;
-        self.setup_trace
-            .push(LoopbackSetupTransition::BaselineAcknowledged);
+        self.setup_trace.push(LoopbackSetupTransition::BaselineAcknowledged);
         Ok(())
     }
 
     fn verify_client_dial_processed(&self) -> Result<(), String> {
         let projection = self.state_projection()?;
-        let server_connections = self
-            .server()?
-            .world
-            .resource::<NetworkSession>()
-            .connections();
+        let server_connections = self.server()?.world.resource::<NetworkSession>().connections();
         let client = self.client()?;
         let client_net = client.world.resource::<NetworkSession>();
         if !server_connections.is_empty()
@@ -354,8 +333,7 @@ impl LoopbackReplicationSession {
             && messages.len() == 1
             && message.is_some_and(|message| {
                 message.channel == ChannelKind::ReliableOrdered
-                    && message.spawns
-                        == projection.mapped_network_id.into_iter().collect::<Vec<_>>()
+                    && message.spawns == projection.mapped_network_id.into_iter().collect::<Vec<_>>()
                     && message.despawns.is_empty()
                     && message.removals.is_empty()
                     && message.entries.len() == 1
@@ -484,15 +462,12 @@ fn build_client(fabric: &LoopbackFabric) -> App {
     app.add_plugin(replication);
     app.world.insert_resource(ReplicationCapture::default());
     app.add_exclusive_system_to_set(Phase::Update, CAPTURE_SET, capture_applied_messages);
-    app.schedule
-        .configure_set_order(Phase::Update, "net_sync", CAPTURE_SET);
+    app.schedule.configure_set_order(Phase::Update, "net_sync", CAPTURE_SET);
     app.run_once();
     app
 }
 
-fn project_message(
-    applied: &acacia_net::replication::AppliedMessage,
-) -> AppliedReplicationMessageProjection {
+fn project_message(applied: &acacia_net::replication::AppliedMessage) -> AppliedReplicationMessageProjection {
     AppliedReplicationMessageProjection {
         source: applied.from,
         channel: applied.channel,

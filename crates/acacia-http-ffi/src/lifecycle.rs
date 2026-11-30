@@ -6,14 +6,10 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use http::Method;
 
 use crate::HttpPumpCallback;
-use acacia_http::{
-    ExecutionKind, HttpError, HttpLimits, HttpServer, HttpServerConfig, HttpServerState,
-};
+use acacia_http::{ExecutionKind, HttpError, HttpLimits, HttpServer, HttpServerConfig, HttpServerState};
 
 use super::support::{bad_arg, invalid, ok, text_len, with_server};
-use super::{
-    FfiHttpServerConfig, FfiHttpServerStatus, FfiHttpStartInfo, FfiHttpStats, http_status,
-};
+use super::{FfiHttpServerConfig, FfiHttpServerStatus, FfiHttpStartInfo, FfiHttpStats, http_status};
 
 /// Register or clear the per-frame managed HTTP world-request pump.
 ///
@@ -28,9 +24,7 @@ use super::{
 /// process.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_http_server_register_pump_callback(
-    callback: Option<HttpPumpCallback>,
-) -> u32 {
+pub extern "C" fn acacia_http_server_register_pump_callback(callback: Option<HttpPumpCallback>) -> u32 {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         with_server(|_| Ok(()))?;
         acacia_scripting_core::ffi::access::write_world(|world| {
@@ -188,10 +182,7 @@ pub extern "C" fn acacia_http_server_begin_stop() -> u32 {
 ///
 /// When `message_len` is above zero, `message_ptr` must point to that many
 /// readable bytes.
-pub unsafe extern "C" fn acacia_http_server_report_fatal_error(
-    message_ptr: *const u8,
-    message_len: i32,
-) -> u32 {
+pub unsafe extern "C" fn acacia_http_server_report_fatal_error(message_ptr: *const u8, message_len: i32) -> u32 {
     let message_len = match text_len("message", message_len, 8 * 1024) {
         Ok(len) => len,
         Err(code) => return code,
@@ -304,51 +295,24 @@ pub extern "C" fn acacia_http_server_stats(out_stats: Out<'_, FfiHttpStats>) -> 
     }
 }
 
-fn ffi_config(
-    config: &FfiHttpServerConfig,
-    bind_addr: SocketAddr,
-) -> Result<HttpServerConfig, String> {
+fn ffi_config(config: &FfiHttpServerConfig, bind_addr: SocketAddr) -> Result<HttpServerConfig, String> {
     let value = |name: &str, value: u64| {
         usize::try_from(value).map_err(|_| format!("{name} does not fit the current platform"))
     };
     Ok(HttpServerConfig {
         bind_addr,
         limits: HttpLimits {
-            max_request_target_bytes: value(
-                "max_request_target_bytes",
-                config.limits.max_request_target_bytes,
-            )?,
+            max_request_target_bytes: value("max_request_target_bytes", config.limits.max_request_target_bytes)?,
             max_request_headers: value("max_request_headers", config.limits.max_request_headers)?,
-            max_request_header_bytes: value(
-                "max_request_header_bytes",
-                config.limits.max_request_header_bytes,
-            )?,
-            max_request_body_bytes: value(
-                "max_request_body_bytes",
-                config.limits.max_request_body_bytes,
-            )?,
-            max_response_headers: value(
-                "max_response_headers",
-                config.limits.max_response_headers,
-            )?,
-            max_response_header_bytes: value(
-                "max_response_header_bytes",
-                config.limits.max_response_header_bytes,
-            )?,
-            max_response_body_bytes: value(
-                "max_response_body_bytes",
-                config.limits.max_response_body_bytes,
-            )?,
-            max_pending_requests: value(
-                "max_pending_requests",
-                config.limits.max_pending_requests,
-            )?,
+            max_request_header_bytes: value("max_request_header_bytes", config.limits.max_request_header_bytes)?,
+            max_request_body_bytes: value("max_request_body_bytes", config.limits.max_request_body_bytes)?,
+            max_response_headers: value("max_response_headers", config.limits.max_response_headers)?,
+            max_response_header_bytes: value("max_response_header_bytes", config.limits.max_response_header_bytes)?,
+            max_response_body_bytes: value("max_response_body_bytes", config.limits.max_response_body_bytes)?,
+            max_pending_requests: value("max_pending_requests", config.limits.max_pending_requests)?,
             max_pending_bytes: value("max_pending_bytes", config.limits.max_pending_bytes)?,
             max_connections: value("max_connections", config.limits.max_connections)?,
-            max_concurrent_requests: value(
-                "max_concurrent_requests",
-                config.limits.max_concurrent_requests,
-            )?,
+            max_concurrent_requests: value("max_concurrent_requests", config.limits.max_concurrent_requests)?,
             request_timeout: Duration::from_millis(config.limits.request_timeout_ms),
         },
         shutdown_grace: Duration::from_millis(config.shutdown_grace_ms),

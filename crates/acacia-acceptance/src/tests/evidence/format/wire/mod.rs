@@ -5,10 +5,7 @@ use serde_json::json;
 
 use super::{
     capability::{WireCapabilityDecision, WireCapabilityFacts, WireCapabilityResult},
-    control::{
-        WireMutation, WireMutationOutcome, WireMutationSource, WireNegativeControl,
-        WireNegativeControlAttempt,
-    },
+    control::{WireMutation, WireMutationOutcome, WireMutationSource, WireNegativeControl, WireNegativeControlAttempt},
     fixture::{WireArtifact, WireFixture, WireFixtureFile, WireFixtureSourceKind},
     observation::{WireValidatedObservation, validate_typed_observation_set},
     scalar::{WireBytes, WireCapability, canonical_relative_path},
@@ -179,19 +176,9 @@ fn unix_editor_host_capability_is_typed_and_closed_on_the_wire() {
     );
 
     decision.capability = WireCapability::Gpu;
-    assert!(
-        decision
-            .validate()
-            .unwrap_err()
-            .contains("canonical mapping")
-    );
+    assert!(decision.validate().unwrap_err().contains("canonical mapping"));
     decision.environment_variable = crate::GPU_CAPABILITY_ENV.to_owned();
-    assert!(
-        decision
-            .validate()
-            .unwrap_err()
-            .contains("different capability")
-    );
+    assert!(decision.validate().unwrap_err().contains("different capability"));
 }
 
 #[test]
@@ -199,10 +186,7 @@ fn bytes_reject_unknown_fields_and_content_tampering() {
     let bytes = WireBytes::from_bytes(b"wire evidence");
     assert!(bytes.validate().is_ok());
     let mut encoded = serde_json::to_value(&bytes).unwrap();
-    encoded
-        .as_object_mut()
-        .unwrap()
-        .insert("extra".to_owned(), json!(true));
+    encoded.as_object_mut().unwrap().insert("extra".to_owned(), json!(true));
     assert!(serde_json::from_value::<WireBytes>(encoded).is_err());
 
     let mut tampered = bytes;
@@ -225,11 +209,7 @@ fn fixture_binds_name_inventory_mode_path_and_bytes_without_host_path() {
     };
 
     assert!(fixture.validate().is_ok());
-    assert!(
-        !serde_json::to_string(&fixture)
-            .unwrap()
-            .contains("source_path")
-    );
+    assert!(!serde_json::to_string(&fixture).unwrap().contains("source_path"));
 
     let mut tampered = fixture;
     tampered.files[0].permission_mode = 0o755;
@@ -251,11 +231,7 @@ fn typed_verdict_is_rederived_from_its_contract() {
         "match",
     );
     assert!(matching.validate().is_ok());
-    assert!(
-        matching
-            .validate_typed_verdict(std::slice::from_ref(&matching))
-            .is_ok()
-    );
+    assert!(matching.validate_typed_verdict(std::slice::from_ref(&matching)).is_ok());
 
     let forged = typed_observation(
         "scenario.result",
@@ -265,11 +241,7 @@ fn typed_verdict_is_rederived_from_its_contract() {
         3,
         "mismatch",
     );
-    assert!(
-        forged
-            .validate_typed_verdict(std::slice::from_ref(&forged))
-            .is_err()
-    );
+    assert!(forged.validate_typed_verdict(std::slice::from_ref(&forged)).is_err());
 }
 
 #[test]

@@ -1,6 +1,4 @@
-use acacia_asset::{
-    AssetRegistryError, ImportActionIdentity, ImportAnalyzeRequest, ImportManifest, ImportRecord,
-};
+use acacia_asset::{AssetRegistryError, ImportActionIdentity, ImportAnalyzeRequest, ImportManifest, ImportRecord};
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
@@ -81,11 +79,7 @@ impl ImporterRegistry {
 }
 
 fn primary_output_matches(record: &ImportRecord, primary_asset_id: AssetId) -> bool {
-    let mut primary_outputs = record
-        .outputs
-        .iter()
-        .filter(|output| output.subasset.is_none());
+    let mut primary_outputs = record.outputs.iter().filter(|output| output.subasset.is_none());
     let primary = primary_outputs.next();
-    primary_outputs.next().is_none()
-        && primary.is_some_and(|output| output.asset_id == primary_asset_id)
+    primary_outputs.next().is_none() && primary.is_some_and(|output| output.asset_id == primary_asset_id)
 }

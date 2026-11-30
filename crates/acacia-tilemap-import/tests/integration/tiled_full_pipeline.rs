@@ -77,9 +77,7 @@ const TMJ_MAP_WITH_OBJECTS: &str = r#"{
 
 fn unique_tmp(prefix: &str) -> PathBuf {
     let id = AssetId::new();
-    let dir = std::env::temp_dir()
-        .join(format!("{prefix}-{id}"))
-        .join("assets");
+    let dir = std::env::temp_dir().join(format!("{prefix}-{id}")).join("assets");
     fs::create_dir_all(&dir).expect("create tmpdir");
     dir
 }
@@ -141,10 +139,7 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
         .iter()
         .find(|output| output.type_name == "acacia.node.nodeasset")
         .expect("Tiled map emits a Node output");
-    assert_eq!(
-        node_output.asset_id, asset_id,
-        "Node output is the source asset"
-    );
+    assert_eq!(node_output.asset_id, asset_id, "Node output is the source asset");
     let node_path = Path::new(&node_output.output_path);
     assert!(
         node_path.exists(),
@@ -155,8 +150,7 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
     // Decode the exact packed representation consumed by NodeAssetLoader, then
     // run the strict typed-dimension validation used by instance expansion.
     let node_bytes = fs::read(node_path).expect("read packed Node file");
-    let node_file: NodeFile =
-        acacia_node::binary::read_binary(&node_bytes).expect("decode packed NodeFile");
+    let node_file: NodeFile = acacia_node::binary::read_binary(&node_bytes).expect("decode packed NodeFile");
     let dimensions = acacia_node::load::resolve_typed_node_dimensions(&node_file)
         .expect("emitted node file passes strict v1 dimension validation");
     assert!(
@@ -221,9 +215,7 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
         .get(&tilemap_field_key("Tileset"))
         .and_then(|v| v.as_str())
         .expect("Tileset field is a string asset id");
-    let tileset_id: AssetId = tileset_id_str
-        .parse()
-        .expect("Tileset asset id parses as UUID");
+    let tileset_id: AssetId = tileset_id_str.parse().expect("Tileset asset id parses as UUID");
     assert_ne!(
         tileset_id,
         AssetId::NIL,
@@ -234,9 +226,7 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
         .get(&tilemap_field_key("TileData"))
         .and_then(|v| v.as_str())
         .expect("TileData field is a string asset id");
-    let tile_data_id: AssetId = tile_data_id_str
-        .parse()
-        .expect("TileData asset id parses as UUID");
+    let tile_data_id: AssetId = tile_data_id_str.parse().expect("TileData asset id parses as UUID");
     assert_ne!(
         tile_data_id,
         AssetId::NIL,

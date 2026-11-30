@@ -2,10 +2,9 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
 use acacia_ui_paint::{
-    UiDrawList, UiDynamicFramePumps, UiDynamicImageSources, UiGpuBuffers, UiImageResolvers,
-    UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList, ensure_ui_camera_viewports,
-    insert_ui_features, install_authored_feature_constructors, register_ui_image_loader,
-    ui_gpu_upload_system,
+    UiDrawList, UiDynamicFramePumps, UiDynamicImageSources, UiGpuBuffers, UiImageResolvers, UiOverlayDrawList,
+    UiScreenCameraDrawList, UiWorldSpaceDrawList, ensure_ui_camera_viewports, insert_ui_features,
+    install_authored_feature_constructors, register_ui_image_loader, ui_gpu_upload_system,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::WindowAccessibility;
@@ -14,12 +13,8 @@ use acacia_ui_core::CompiledUiDocumentLoader;
 use acacia_ui_core::css_loader::CssLoader;
 use acacia_ui_mount::action_stream::UiActionStream;
 use acacia_ui_mount::canvas_state::{UiDocumentAssets, UiFontAssets};
-use acacia_ui_mount::element_image::{
-    UiElementImages, ui_element_image_pump, ui_element_image_system,
-};
-use acacia_ui_mount::extension::{
-    UiExtensionAttachments, UiMountedExtensions, ui_extension_system,
-};
+use acacia_ui_mount::element_image::{UiElementImages, ui_element_image_pump, ui_element_image_system};
+use acacia_ui_mount::extension::{UiExtensionAttachments, UiMountedExtensions, ui_extension_system};
 use acacia_ui_mount::mounted::UiDocumentStore;
 use acacia_ui_script::{
     UiPresentationCommands, UiPresentationSnapshot, UiScriptActionCursor, UiScriptCommandResults,
@@ -28,25 +23,19 @@ use acacia_ui_script::{
 use {
     acacia_ui_draw::ui_paint_system, acacia_ui_input::UiPointerCapture,
     acacia_ui_input::ui_accessibility_action_system, acacia_ui_input::ui_input_system,
-    acacia_ui_mount::systems::UiFrameContext,
-    acacia_ui_mount::systems::accessibility::ui_accessibility_publish_system,
+    acacia_ui_mount::systems::UiFrameContext, acacia_ui_mount::systems::accessibility::ui_accessibility_publish_system,
     acacia_ui_mount::systems::animation::ui_animation_system,
-    acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system,
-    acacia_ui_mount::systems::layout::ui_layout_system,
+    acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system, acacia_ui_mount::systems::layout::ui_layout_system,
     acacia_ui_mount::systems::motion::ui_motion_frame_system,
-    acacia_ui_mount::systems::popup::ui_popup_placement_system,
-    acacia_ui_mount::systems::popup::ui_popup_state_system,
-    acacia_ui_mount::systems::semantics::ui_semantics_system,
-    acacia_ui_mount::systems::style::ui_css_load_system,
+    acacia_ui_mount::systems::popup::ui_popup_placement_system, acacia_ui_mount::systems::popup::ui_popup_state_system,
+    acacia_ui_mount::systems::semantics::ui_semantics_system, acacia_ui_mount::systems::style::ui_css_load_system,
     acacia_ui_mount::systems::style::ui_css_restyle_system,
     acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::surface::ui_surface_layout_system,
-    acacia_ui_mount::systems::text::ui_font_asset_sync_system,
-    acacia_ui_mount::systems::text::ui_text_shaping_system,
+    acacia_ui_mount::systems::text::ui_font_asset_sync_system, acacia_ui_mount::systems::text::ui_text_shaping_system,
     acacia_ui_mount::systems::transitions::UiTransitionScratch,
     acacia_ui_mount::systems::transitions::ui_transition_system,
-    acacia_ui_mount::systems::ui_action_stream_begin_frame_system,
-    acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::ui_action_stream_begin_frame_system, acacia_ui_mount::systems::ui_frame_context_system,
 };
 
 pub struct UiPlugin;
@@ -84,10 +73,7 @@ impl Plugin for UiPluginWithOverlayTarget {
 }
 
 fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
-    acacia_node::plugin::SceneAssetReferences::register(
-        &mut app.world,
-        crate::scene_assets::collect,
-    );
+    acacia_node::plugin::SceneAssetReferences::register(&mut app.world, crate::scene_assets::collect);
     app.add_resource(UiDocumentStore::new());
     app.add_resource(UiActionStream::new());
     app.add_resource(UiPointerCapture::new());
@@ -100,8 +86,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_resource(UiPresentationSnapshot::new());
     app.add_resource(UiScriptActionCursor::new());
     app.add_resource(UiScriptCommandResults::default());
-    app.world
-        .register_event::<acacia_ui_script::UiActionEvent>();
+    app.world.register_event::<acacia_ui_script::UiActionEvent>();
     if app.world.get_resource::<UiDocumentAssets>().is_none() {
         app.add_resource(UiDocumentAssets::new());
     }
@@ -118,11 +103,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // window backend still owns the frame, so an injected pointer -- the
     // editor's play viewport, an agent, a test -- takes the same path a
     // platform event does.
-    if app
-        .world
-        .get_resource::<acacia_window::WindowInputFrames>()
-        .is_none()
-    {
+    if app.world.get_resource::<acacia_window::WindowInputFrames>().is_none() {
         app.add_resource(acacia_window::WindowInputFrames::default());
     }
     app.add_resource(UiTransitionScratch::default());
@@ -282,10 +263,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
             ui_gpu_upload_system,
         );
 
-    if let Some(registry) = app
-        .world
-        .get_resource_mut::<acacia_node::NodeComponentRegistry>()
-    {
+    if let Some(registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
         crate::canvas_serde::register_ui_canvas_descriptor(registry);
         crate::register_text_renderer_descriptor(registry);
     }

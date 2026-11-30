@@ -4,8 +4,7 @@ use std::{
 };
 
 use self::protocol::{
-    DriverErrorCode, DriverErrorProjection, HierarchyCallbackRequest, HierarchyCallbackResponse,
-    PROTOCOL_VERSION,
+    DriverErrorCode, DriverErrorProjection, HierarchyCallbackRequest, HierarchyCallbackResponse, PROTOCOL_VERSION,
 };
 
 mod execute;
@@ -42,12 +41,7 @@ fn read_request() -> Result<HierarchyCallbackRequest, DriverErrorProjection> {
         .lock()
         .take((MAX_REQUEST_BYTES + 1) as u64)
         .read_to_end(&mut bytes)
-        .map_err(|error| {
-            fault(
-                DriverErrorCode::InvalidNdjson,
-                format!("failed to read stdin: {error}"),
-            )
-        })?;
+        .map_err(|error| fault(DriverErrorCode::InvalidNdjson, format!("failed to read stdin: {error}")))?;
     if bytes.len() > MAX_REQUEST_BYTES {
         return Err(fault(
             DriverErrorCode::RequestTooLarge,

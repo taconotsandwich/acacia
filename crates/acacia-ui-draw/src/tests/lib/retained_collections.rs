@@ -23,14 +23,8 @@ fn retained_collections_warmed_stream_allocates_no_layout_nodes_or_scaffolds() {
     }
     let work = take();
     assert_eq!(canvas(&world, entity).node_count(), nodes);
-    let allocations = work
-        .iter()
-        .filter(|work| matches!(work, Work::LayoutNode(_)))
-        .count();
-    let scaffolds = work
-        .iter()
-        .filter(|work| matches!(work, Work::Scaffold))
-        .count();
+    let allocations = work.iter().filter(|work| matches!(work, Work::LayoutNode(_))).count();
+    let scaffolds = work.iter().filter(|work| matches!(work, Work::Scaffold)).count();
     assert_eq!(
         (allocations, scaffolds),
         (0, 0),
@@ -47,10 +41,7 @@ fn retained_collections_settle_structural_damage_once_after_ordered_writes() {
         replace_oldest(&mut world, entity, oldest, 600);
         let state = canvas(&world, entity);
         assert!(state.resolve(kept).is_ok());
-        assert_eq!(
-            state.resolve(retired),
-            Err(acacia_ui_mount::UiHandleRefusal::Stale)
-        );
+        assert_eq!(state.resolve(retired), Err(acacia_ui_mount::UiHandleRefusal::Stale));
         assert!(state.resolve(item(&state, oldest + 600)).is_ok());
     }
     let immediate = take();
@@ -65,17 +56,11 @@ fn retained_collections_settle_structural_damage_once_after_ordered_writes() {
         "writes change logical identity immediately; physical topology settles at the frame boundary"
     );
     assert_eq!(
-        settled
-            .iter()
-            .filter(|work| matches!(work, Work::Structure(_)))
-            .count(),
+        settled.iter().filter(|work| matches!(work, Work::Structure(_))).count(),
         1
     );
     assert_eq!(
-        settled
-            .iter()
-            .filter(|work| matches!(work, Work::Children(_)))
-            .count(),
+        settled.iter().filter(|work| matches!(work, Work::Children(_))).count(),
         1,
         "the four chart edits patch one final child list"
     );
@@ -103,10 +88,7 @@ fn retained_collections_chart_updates_leave_unrelated_text_and_damage_alone() {
     replace_oldest(&mut world, entity, 0, 600);
     settle(&mut world);
     let work = take();
-    let shapes = work
-        .iter()
-        .filter(|work| matches!(work, Work::Shape(_)))
-        .count();
+    let shapes = work.iter().filter(|work| matches!(work, Work::Shape(_))).count();
     assert_eq!(
         shapes, 0,
         "a chart without text must not reshape hierarchy or inspector text"
@@ -142,8 +124,7 @@ fn retained_collections_chart_updates_leave_unrelated_text_and_damage_alone() {
     for work in &work {
         if let Work::Layout(node) = *work {
             assert!(
-                ancestors.contains(&node)
-                    || canvas(&world, entity).view().parent(node) == Some(chart),
+                ancestors.contains(&node) || canvas(&world, entity).view().parent(node) == Some(chart),
                 "layout damage follows changed copies and their ancestors"
             );
         }

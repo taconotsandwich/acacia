@@ -33,15 +33,9 @@ fn the_render_core_installs_screen_capture_and_keeps_a_readback_registry() {
 
     app.add_plugin(RenderCorePlugin);
 
-    assert!(
-        !app.world
-            .resource::<crate::ScreenCaptureRequests>()
-            .is_waiting()
-    );
+    assert!(!app.world.resource::<crate::ScreenCaptureRequests>().is_waiting());
     assert_eq!(
-        app.world
-            .resource::<acacia_gpu::ReadbackRegistry>()
-            .status(earlier),
+        app.world.resource::<acacia_gpu::ReadbackRegistry>().status(earlier),
         Some(acacia_gpu::ReadbackStatus::Pending)
     );
 }

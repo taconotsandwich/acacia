@@ -58,11 +58,7 @@ fn audio_backends_are_opt_in_and_survive_runtime_feature_forwarding() {
     ] {
         for profile in [BuildProfile::Dev, BuildProfile::Release] {
             for target in targets {
-                let default = build_features_cargo_features(
-                    &BuildFeaturesSection::default(),
-                    profile,
-                    *target,
-                );
+                let default = build_features_cargo_features(&BuildFeaturesSection::default(), profile, *target);
                 assert!(!default.iter().any(|feature| feature == name));
                 let features = build_features_cargo_features(&enabled, profile, *target);
                 assert!(features.iter().any(|feature| feature == name));

@@ -91,9 +91,7 @@ pub struct RenderClock {
 
 impl RenderClock {
     pub const fn new() -> Self {
-        Self {
-            latest_server_tick: 0,
-        }
+        Self { latest_server_tick: 0 }
     }
 
     /// Advance the clock to `tick` if it is newer.

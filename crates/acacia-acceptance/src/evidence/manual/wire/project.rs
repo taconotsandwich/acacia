@@ -5,10 +5,7 @@ use crate::evidence::ObservationId;
 
 use super::{
     ManualWireDocument, WireManualJudgment,
-    validate::{
-        decoded_artifact, decoded_fixture, decoded_run, parsed_controls, parsed_execution,
-        parsed_target,
-    },
+    validate::{decoded_artifact, decoded_fixture, decoded_run, parsed_controls, parsed_execution, parsed_target},
 };
 use crate::evidence::manual::{
     ManualJudgment, ManualReviewerIdentityBasis,
@@ -19,9 +16,7 @@ use crate::evidence::manual::{
     },
 };
 
-pub(super) fn semantic_projection(
-    document: &ManualWireDocument,
-) -> Result<ManualQualificationProjection, String> {
+pub(super) fn semantic_projection(document: &ManualWireDocument) -> Result<ManualQualificationProjection, String> {
     document.validate()?;
     let parts = document.parts()?;
     let target = parsed_target(&parts.subject.target)?;
@@ -37,8 +32,7 @@ pub(super) fn semantic_projection(
                 platform_target: scenario.metadata.platform_target.clone(),
             })?;
             let (clock, randomness, adapters, capabilities) = parsed_controls(&scenario.metadata)?;
-            let (source_kind, files) =
-                decoded_fixture(&scenario.fixture, execution_id.scenario_id().as_str())?;
+            let (source_kind, files) = decoded_fixture(&scenario.fixture, execution_id.scenario_id().as_str())?;
             let oracle_observation_ids = scenario
                 .authority
                 .oracle_observation_ids
@@ -94,9 +88,8 @@ pub(super) fn semantic_projection(
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
-    let payload_bytes =
-        crate::evidence::format::encode_canonical_document(&document.records[..parts.run_index])
-            .map_err(|error| error.to_string())?;
+    let payload_bytes = crate::evidence::format::encode_canonical_document(&document.records[..parts.run_index])
+        .map_err(|error| error.to_string())?;
     Ok(ManualQualificationProjection {
         subject: ManualQualificationSubject {
             target,
@@ -125,9 +118,7 @@ pub(super) fn semantic_projection(
     })
 }
 
-fn project_fixture_files(
-    files: Vec<crate::FixtureFileIdentity>,
-) -> Vec<ManualQualificationFixtureFile> {
+fn project_fixture_files(files: Vec<crate::FixtureFileIdentity>) -> Vec<ManualQualificationFixtureFile> {
     files
         .into_iter()
         .map(|file| ManualQualificationFixtureFile {

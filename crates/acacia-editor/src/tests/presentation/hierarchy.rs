@@ -16,14 +16,7 @@ fn flatten_is_pre_order_depth_annotated_and_order_respecting() {
         node("grandchild", "Grandchild", Some("child-b"), 0),
     ];
 
-    let rows = flatten_hierarchy(
-        &nodes,
-        "",
-        &HashSet::new(),
-        &HashSet::new(),
-        "",
-        &HashMap::new(),
-    );
+    let rows = flatten_hierarchy(&nodes, "", &HashSet::new(), &HashSet::new(), "", &HashMap::new());
 
     let observed = rows
         .iter()
@@ -40,36 +33,20 @@ fn flatten_is_pre_order_depth_annotated_and_order_respecting() {
         "expected pre-order traversal with siblings sorted by order and correct depths"
     );
     // Index mirrors visible position; has-children is set on the branch nodes.
-    assert_eq!(
-        rows.iter().map(|row| row.index).collect::<Vec<_>>(),
-        vec![0, 1, 2, 3]
-    );
+    assert_eq!(rows.iter().map(|row| row.index).collect::<Vec<_>>(), vec![0, 1, 2, 3]);
     let has_children = rows
         .iter()
         .filter(|row| row.has_children)
         .map(|row| row.id.as_str().to_string())
         .collect::<Vec<_>>();
-    assert_eq!(
-        has_children,
-        vec!["root".to_string(), "child-b".to_string()]
-    );
+    assert_eq!(has_children, vec!["root".to_string(), "child-b".to_string()]);
 }
 
 #[test]
 fn flatten_marks_selected_node() {
-    let nodes = vec![
-        node("root", "Root", None, 0),
-        node("child", "Child", Some("root"), 0),
-    ];
+    let nodes = vec![node("root", "Root", None, 0), node("child", "Child", Some("root"), 0)];
 
-    let rows = flatten_hierarchy(
-        &nodes,
-        "child",
-        &HashSet::new(),
-        &HashSet::new(),
-        "",
-        &HashMap::new(),
-    );
+    let rows = flatten_hierarchy(&nodes, "child", &HashSet::new(), &HashSet::new(), "", &HashMap::new());
 
     let selected = rows
         .iter()
@@ -90,20 +67,11 @@ fn flatten_skips_collapsed_subtrees() {
 
     let rows = flatten_hierarchy(&nodes, "", &collapsed, &HashSet::new(), "", &HashMap::new());
 
-    let ids = rows
-        .iter()
-        .map(|row| row.id.as_str().to_string())
-        .collect::<Vec<_>>();
+    let ids = rows.iter().map(|row| row.id.as_str().to_string()).collect::<Vec<_>>();
     assert_eq!(ids, vec!["root".to_string(), "branch".to_string()]);
     let branch = rows.iter().find(|row| row.id.as_str() == "branch").unwrap();
-    assert!(
-        branch.has_children,
-        "a collapsed node still reports it has children"
-    );
-    assert!(
-        !branch.expanded,
-        "the collapsed node is marked not-expanded"
-    );
+    assert!(branch.has_children, "a collapsed node still reports it has children");
+    assert!(!branch.expanded, "the collapsed node is marked not-expanded");
 }
 
 #[test]
@@ -119,25 +87,11 @@ fn flatten_carries_node_issue_summary_in_tree_and_filter_modes() {
     let snapshot = state.snapshot();
     let issues = hierarchy_issue_summaries(&snapshot.diagnostics);
 
-    let rows = flatten_hierarchy(
-        &snapshot.nodes,
-        "",
-        &HashSet::new(),
-        &HashSet::new(),
-        "",
-        &issues,
-    );
+    let rows = flatten_hierarchy(&snapshot.nodes, "", &HashSet::new(), &HashSet::new(), "", &issues);
     assert_eq!(rows[0].issue_count, 1);
     assert!(rows[0].issue_tooltip.contains("SpriteRenderer"));
 
-    let filtered = flatten_hierarchy(
-        &snapshot.nodes,
-        "",
-        &HashSet::new(),
-        &HashSet::new(),
-        "root",
-        &issues,
-    );
+    let filtered = flatten_hierarchy(&snapshot.nodes, "", &HashSet::new(), &HashSet::new(), "root", &issues);
     assert_eq!(filtered[0].issue_count, 1);
     assert!(filtered[0].issue_tooltip.contains("SpriteRenderer"));
 }
@@ -189,14 +143,7 @@ fn flatten_filter_matches_name_and_scripts_as_flat_list() {
     ];
 
     // Name substring (case-insensitive), flattened to depth 0.
-    let rows = flatten_hierarchy(
-        &nodes,
-        "",
-        &HashSet::new(),
-        &HashSet::new(),
-        "cam",
-        &HashMap::new(),
-    );
+    let rows = flatten_hierarchy(&nodes, "", &HashSet::new(), &HashSet::new(), "cam", &HashMap::new());
     let ids = rows
         .iter()
         .map(|row| (row.id.as_str().to_string(), row.depth))
@@ -204,18 +151,8 @@ fn flatten_filter_matches_name_and_scripts_as_flat_list() {
     assert_eq!(ids, vec![("cam".to_string(), 0)]);
 
     // `s:` prefix matches attached script names.
-    let rows = flatten_hierarchy(
-        &nodes,
-        "",
-        &HashSet::new(),
-        &HashSet::new(),
-        "s:light",
-        &HashMap::new(),
-    );
-    let ids = rows
-        .iter()
-        .map(|row| row.id.as_str().to_string())
-        .collect::<Vec<_>>();
+    let rows = flatten_hierarchy(&nodes, "", &HashSet::new(), &HashSet::new(), "s:light", &HashMap::new());
+    let ids = rows.iter().map(|row| row.id.as_str().to_string()).collect::<Vec<_>>();
     assert_eq!(ids, vec!["light".to_string()]);
 }
 
@@ -269,14 +206,7 @@ fn flatten_filter_still_honors_multi_selection_highlight() {
 
     // Filter narrows to the two "alpha*" matches; the multi-selection set is
     // honored within the filtered flat list when active is a member.
-    let rows = flatten_hierarchy(
-        &nodes,
-        "ax",
-        &HashSet::new(),
-        &selected,
-        "alpha",
-        &HashMap::new(),
-    );
+    let rows = flatten_hierarchy(&nodes, "ax", &HashSet::new(), &selected, "alpha", &HashMap::new());
     let highlighted = rows
         .iter()
         .filter(|row| row.selected)
@@ -314,14 +244,7 @@ fn flatten_hierarchy_rows_carry_the_node_kind_icon_token() {
         Node::new_with_dimension("d3", "Node", NodeDimension::D3).with_order(2),
     ];
     for filter in ["", "node"] {
-        let rows = flatten_hierarchy(
-            &nodes,
-            "",
-            &HashSet::new(),
-            &HashSet::new(),
-            filter,
-            &HashMap::new(),
-        );
+        let rows = flatten_hierarchy(&nodes, "", &HashSet::new(), &HashSet::new(), filter, &HashMap::new());
         let icons = rows
             .iter()
             .map(|row| (row.id.as_str(), row.icon_token.as_str()))

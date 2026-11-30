@@ -8,20 +8,10 @@ use crate::scenario::{
 
 #[derive(Debug)]
 pub(super) enum ManagedSdkExecution {
-    PackagePin {
-        scaffold: CliOutput,
-    },
-    Provision {
-        first: CliOutput,
-        second: CliOutput,
-    },
-    Rejection {
-        build: CliOutput,
-    },
-    RustInert {
-        scaffold: CliOutput,
-        build: CliOutput,
-    },
+    PackagePin { scaffold: CliOutput },
+    Provision { first: CliOutput, second: CliOutput },
+    Rejection { build: CliOutput },
+    RustInert { scaffold: CliOutput, build: CliOutput },
 }
 
 pub(super) fn scaffold_csharp_package(
@@ -32,8 +22,7 @@ pub(super) fn scaffold_csharp_package(
     let parent = package
         .parent()
         .ok_or_else(|| format!("managed SDK package {} has no parent", package.display()))?;
-    std::fs::create_dir_all(parent)
-        .map_err(|error| format!("create managed SDK package parent: {error}"))?;
+    std::fs::create_dir_all(parent).map_err(|error| format!("create managed SDK package parent: {error}"))?;
     let mut command = scope.cli_process()?.command()?;
     fixture.configure_command(&mut command, false)?;
     command.arg("pkg").arg("new").arg(&package);
@@ -99,13 +88,7 @@ pub(super) fn rust_inert(
     let scaffold = scaffold_rust_project(scope, fixture)?;
     require_success("Rust-only scaffold", &scaffold)?;
     make_rust_project_asset_free(&fixture.rust_project())?;
-    let build = managed_build(
-        scope,
-        fixture,
-        &fixture.rust_project(),
-        false,
-        "managed-sdk-rust-build",
-    )?;
+    let build = managed_build(scope, fixture, &fixture.rust_project(), false, "managed-sdk-rust-build")?;
     let sdk_requests = fixture.request_count()?;
     if sdk_requests != 0 {
         return Err(format!(
@@ -124,16 +107,12 @@ pub(super) fn rust_inert(
     Ok(ManagedSdkExecution::RustInert { scaffold, build })
 }
 
-fn scaffold_rust_project(
-    scope: &mut ScenarioScope,
-    fixture: &ManagedSdkFixture,
-) -> Result<CliOutput, String> {
+fn scaffold_rust_project(scope: &mut ScenarioScope, fixture: &ManagedSdkFixture) -> Result<CliOutput, String> {
     let project = fixture.rust_project();
     let parent = project
         .parent()
         .ok_or_else(|| format!("managed SDK project {} has no parent", project.display()))?;
-    std::fs::create_dir_all(parent)
-        .map_err(|error| format!("create managed SDK project parent: {error}"))?;
+    std::fs::create_dir_all(parent).map_err(|error| format!("create managed SDK project parent: {error}"))?;
     let mut command = scope.cli_process()?.command()?;
     fixture.configure_command(&mut command, false)?;
     command
@@ -142,33 +121,26 @@ fn scaffold_rust_project(
         .arg("--template")
         .arg("sample-nostd-minimal")
         .arg("--no-git");
-    run_cli(
-        scope,
-        "managed-sdk-rust-scaffold",
-        "managed-sdk-rust-scaffold",
-        command,
-    )
+    run_cli(scope, "managed-sdk-rust-scaffold", "managed-sdk-rust-scaffold", command)
 }
 
 fn make_rust_project_asset_free(project: &Path) -> Result<(), String> {
     for directory in [project.join("assets"), project.join("imports")] {
-        std::fs::remove_dir_all(&directory)
-            .map_err(|error| format!("remove {}: {error}", directory.display()))?;
+        std::fs::remove_dir_all(&directory).map_err(|error| format!("remove {}: {error}", directory.display()))?;
     }
     let manifest_path = project.join("acacia.toml");
     let text = std::fs::read_to_string(&manifest_path)
         .map_err(|error| format!("read {}: {error}", manifest_path.display()))?;
-    let mut manifest = toml::from_str::<toml::Value>(&text)
-        .map_err(|error| format!("parse {}: {error}", manifest_path.display()))?;
+    let mut manifest =
+        toml::from_str::<toml::Value>(&text).map_err(|error| format!("parse {}: {error}", manifest_path.display()))?;
     manifest
         .as_table_mut()
         .ok_or_else(|| format!("{} is not a TOML table", manifest_path.display()))?
         .remove("build")
         .ok_or_else(|| format!("{} has no build table", manifest_path.display()))?;
-    let text = toml::to_string_pretty(&manifest)
-        .map_err(|error| format!("serialize {}: {error}", manifest_path.display()))?;
-    std::fs::write(&manifest_path, text)
-        .map_err(|error| format!("write {}: {error}", manifest_path.display()))
+    let text =
+        toml::to_string_pretty(&manifest).map_err(|error| format!("serialize {}: {error}", manifest_path.display()))?;
+    std::fs::write(&manifest_path, text).map_err(|error| format!("write {}: {error}", manifest_path.display()))
 }
 
 fn managed_build(

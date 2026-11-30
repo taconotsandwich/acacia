@@ -103,10 +103,7 @@ fn json_roundtrip() {
     let mut dc = DynamicComponents::default();
     dc.set(
         "Health".into(),
-        make_table(&[
-            ("hp", Value::Integer(100)),
-            ("name", Value::String("hero".into())),
-        ]),
+        make_table(&[("hp", Value::Integer(100)), ("name", Value::String("hero".into()))]),
     );
     dc.set("Speed".into(), make_table(&[("value", Value::Float(3.5))]));
 
@@ -116,21 +113,11 @@ fn json_roundtrip() {
     assert!(restored.has("Health"));
     assert!(restored.has("Speed"));
     assert_eq!(
-        restored
-            .get("Health")
-            .unwrap()
-            .get("hp")
-            .unwrap()
-            .as_integer(),
+        restored.get("Health").unwrap().get("hp").unwrap().as_integer(),
         Some(100)
     );
     assert_eq!(
-        restored
-            .get("Speed")
-            .unwrap()
-            .get("value")
-            .unwrap()
-            .as_float(),
+        restored.get("Speed").unwrap().get("value").unwrap().as_float(),
         Some(3.5)
     );
 }

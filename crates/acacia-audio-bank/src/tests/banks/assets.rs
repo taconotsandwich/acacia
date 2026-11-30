@@ -28,22 +28,11 @@ fn original_identity_resolves_after_source_handle_is_cleared_and_one_bank_unload
         .unwrap();
     source.set_missing();
     banks.unload(first).unwrap();
-    let retained = banks
-        .resolve::<AudioClip>(&identity.to_string())
-        .unwrap()
-        .unwrap();
+    let retained = banks.resolve::<AudioClip>(&identity.to_string()).unwrap().unwrap();
     assert_eq!(retained.id(), identity);
-    assert!(Arc::ptr_eq(
-        &retained.get().unwrap(),
-        &version.upgrade().unwrap()
-    ));
+    assert!(Arc::ptr_eq(&retained.get().unwrap(), &version.upgrade().unwrap()));
     assert_eq!(retained.get().unwrap().frames, 16);
-    assert!(
-        banks
-            .resolve::<SnapshotData>(&identity.to_string())
-            .unwrap()
-            .is_err()
-    );
+    assert!(banks.resolve::<SnapshotData>(&identity.to_string()).unwrap().is_err());
     assert_eq!(banks.memory().samples().pcm_bytes, 64);
     banks.unload(second).unwrap();
     assert!(banks.resolve::<AudioClip>(&identity.to_string()).is_none());
@@ -79,12 +68,7 @@ fn conflicting_versions_and_duplicate_identity_aliases_reject_without_partial_in
         .insert(second, "new", AudioBankAsset::try_from(&source).unwrap())
         .unwrap();
     assert_eq!(
-        banks
-            .asset::<AudioClip>(second, "new")
-            .unwrap()
-            .get()
-            .unwrap()
-            .frames,
+        banks.asset::<AudioClip>(second, "new").unwrap().get().unwrap().frames,
         32
     );
     assert_eq!(banks.memory().samples().pcm_bytes, 128);
@@ -191,10 +175,7 @@ fn a_language_document_reaches_a_surface_material_in_its_closure() {
     let identity = document.id().to_string();
     banks.insert(documents, "document", document).unwrap();
 
-    let resolved = banks
-        .resolve::<AudioSurfaceMaterial>(&identity)
-        .unwrap()
-        .unwrap();
+    let resolved = banks.resolve::<AudioSurfaceMaterial>(&identity).unwrap().unwrap();
     assert_eq!(*resolved.get().unwrap(), surface(0.5));
     let leases = banks.retain_references([identity.as_str()], &[]).unwrap();
     assert_eq!(leases.len(), 2);

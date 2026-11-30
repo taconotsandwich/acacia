@@ -5,13 +5,11 @@ use acacia_audio_device::processor::AudioProcessors;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_io::input::inspection::AudioInputInternal as _;
 use acacia_audio_mixer::{
-    processor::plugin::AudioPluginId, processor::registry::AudioProcessor,
-    processor::registry::AudioProcessorId, processor::registry::AudioProcessorKind,
+    processor::plugin::AudioPluginId, processor::registry::AudioProcessor, processor::registry::AudioProcessorId,
+    processor::registry::AudioProcessorKind,
 };
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
-use acacia_audio_mixer_control::inspection::{
-    AudioBusInspection, AudioVcaInspection, AudioVoiceInspection,
-};
+use acacia_audio_mixer_control::inspection::{AudioBusInspection, AudioVcaInspection, AudioVoiceInspection};
 
 use serde::{Deserialize, Serialize};
 
@@ -28,13 +26,11 @@ mod delivery;
 pub use delivery::DeliveryInspection;
 mod mix;
 pub use mix::{
-    BusAnalysisInspection, LoudnessInspection, MAX_SPECTRUM_BANDS, MixInspection,
-    SpectrumInspection, VoiceContributionInspection, VoicePathInspection,
+    BusAnalysisInspection, LoudnessInspection, MAX_SPECTRUM_BANDS, MixInspection, SpectrumInspection,
+    VoiceContributionInspection, VoicePathInspection,
 };
 mod output;
-pub use output::{
-    AudioObjectInspection, HapticBusInspection, OutputInspection, SecondaryOutputInspection,
-};
+pub use output::{AudioObjectInspection, HapticBusInspection, OutputInspection, SecondaryOutputInspection};
 mod reflect;
 pub use reflect::ReflectInspection;
 mod sync;

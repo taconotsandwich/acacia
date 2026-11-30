@@ -5,8 +5,8 @@ use super::*;
 use crate::graph::descriptor::{
     AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationChainIKDescriptor,
     AnimationFBIKEffectorDescriptor, AnimationLookAtDescriptor, AnimationMotionMatchDescriptor,
-    AnimationSlotDescriptor, AnimationSlotId, AnimationStateDescriptor,
-    AnimationTwoBoneIKDescriptor, decode_animation_graph_descriptor,
+    AnimationSlotDescriptor, AnimationSlotId, AnimationStateDescriptor, AnimationTwoBoneIKDescriptor,
+    decode_animation_graph_descriptor,
 };
 use crate::graph::node::{AxisLimit, FBIKBoneSetting, FBIKSolverSettings, FootPlacementConfig};
 
@@ -17,11 +17,7 @@ fn asset(name: &str) -> AssetId {
     AssetId::from_stable_name(name)
 }
 
-fn parameter(
-    id: u32,
-    name: &str,
-    default_value: AnimationParameterDefault,
-) -> AnimationParameterDescriptor {
+fn parameter(id: u32, name: &str, default_value: AnimationParameterDefault) -> AnimationParameterDescriptor {
     AnimationParameterDescriptor {
         id: AnimationParameterId(id),
         name: name.to_string(),
@@ -35,11 +31,7 @@ fn parameters() -> Vec<AnimationParameterDescriptor> {
         parameter(2, "grounded", AnimationParameterDefault::Bool(true)),
         parameter(3, "stance", AnimationParameterDefault::Int(-2)),
         parameter(4, "jump", AnimationParameterDefault::Trigger),
-        parameter(
-            5,
-            "target",
-            AnimationParameterDefault::Vec3(Vec3::new(1.0, 2.0, 3.0)),
-        ),
+        parameter(5, "target", AnimationParameterDefault::Vec3(Vec3::new(1.0, 2.0, 3.0))),
     ]
 }
 
@@ -185,11 +177,7 @@ fn select_node() -> AnimationNodeDescriptor {
     AnimationNodeDescriptor::Select {
         id: AnimationNodeId(8),
         condition_parameter: AnimationParameterId(3),
-        branches: vec![
-            AnimationNodeId(28),
-            AnimationNodeId(29),
-            AnimationNodeId(30),
-        ],
+        branches: vec![AnimationNodeId(28), AnimationNodeId(29), AnimationNodeId(30)],
     }
 }
 
@@ -423,9 +411,8 @@ macro_rules! parameter_round_trip_test {
                 nodes: vec![clip_node()],
                 output: AnimationNodeId(1),
             };
-            let decoded =
-                decode_animation_graph_descriptor(&encode_animation_graph_descriptor(&graph))
-                    .expect("decode encoded parameter");
+            let decoded = decode_animation_graph_descriptor(&encode_animation_graph_descriptor(&graph))
+                .expect("decode encoded parameter");
             assert_eq!(decoded, graph);
         }
     };
@@ -504,8 +491,7 @@ fn a_binary_of_an_earlier_version_is_rejected() {
 
 #[test]
 fn retargeted_clip_reference_round_trips_and_declares_map_dependencies() {
-    let source =
-        crate::ClipSource::retargeted(asset("clip:source"), asset("retarget:source-target"));
+    let source = crate::ClipSource::retargeted(asset("clip:source"), asset("retarget:source-target"));
     let graph = descriptor(vec![AnimationNodeDescriptor::Clip {
         id: AnimationNodeId(1),
         clip: source,
@@ -517,9 +503,7 @@ fn retargeted_clip_reference_round_trips_and_declares_map_dependencies() {
     assert!(dependencies.contains(&source.clip_id));
     assert!(dependencies.contains(&source.retarget_map.unwrap()));
     let compiled = crate::graph::descriptor::compile_descriptor(&graph).unwrap();
-    assert!(
-        matches!(compiled.nodes[0], crate::graph::node::GraphNode::SampleClip { clip, .. } if clip == source)
-    );
+    assert!(matches!(compiled.nodes[0], crate::graph::node::GraphNode::SampleClip { clip, .. } if clip == source));
 }
 
 #[test]
@@ -541,8 +525,8 @@ fn ik_chain_pole_parameter_survives_round_trip() {
     };
     config.pole_parameter = Some(AnimationParameterId(5));
 
-    let decoded = decode_animation_graph_descriptor(&encode_animation_graph_descriptor(&graph))
-        .expect("decode encoded IK chain");
+    let decoded =
+        decode_animation_graph_descriptor(&encode_animation_graph_descriptor(&graph)).expect("decode encoded IK chain");
     assert_eq!(decoded, graph);
 }
 
@@ -552,15 +536,9 @@ fn full_body_ik_axis_limits_survive_round_trip() {
     let AnimationNodeDescriptor::FullBodyIK { bone_settings, .. } = &mut graph.nodes[0] else {
         unreachable!();
     };
-    bone_settings[0].x_limit = AxisLimit::Limited {
-        min: -35.0,
-        max: 50.0,
-    };
+    bone_settings[0].x_limit = AxisLimit::Limited { min: -35.0, max: 50.0 };
     bone_settings[0].y_limit = AxisLimit::Locked;
-    bone_settings[0].z_limit = AxisLimit::Limited {
-        min: -10.0,
-        max: 15.0,
-    };
+    bone_settings[0].z_limit = AxisLimit::Limited { min: -10.0, max: 15.0 };
 
     let decoded = decode_animation_graph_descriptor(&encode_animation_graph_descriptor(&graph))
         .expect("decode encoded full-body IK");

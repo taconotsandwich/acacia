@@ -54,10 +54,8 @@ fn audio_plugin_registers_the_document_loaders() {
     let server = app.world.resource::<AssetServer>();
 
     let group = server.load_from_bytes::<AudioStateGroup>(AssetId::new(), &bytes(&state_group()));
-    let surface =
-        server.load_from_bytes::<AudioSurfaceMaterial>(AssetId::new(), &bytes(&material()));
-    let conversion =
-        server.load_from_bytes::<AudioConversionProfile>(AssetId::new(), &bytes(&profile()));
+    let surface = server.load_from_bytes::<AudioSurfaceMaterial>(AssetId::new(), &bytes(&material()));
+    let conversion = server.load_from_bytes::<AudioConversionProfile>(AssetId::new(), &bytes(&profile()));
 
     assert_eq!(group.state(), HandleState::Loaded);
     assert_eq!(surface.state(), HandleState::Loaded);
@@ -76,14 +74,6 @@ fn document_loaders_read_acaciadata_and_validate_what_they_decode() {
     let mut invalid = material();
     invalid.absorption[0] = 2.0;
     let mut ctx = LoadContext::new(AssetId::new());
-    assert!(
-        AudioSurfaceMaterialLoader
-            .load(&bytes(&invalid), &mut ctx)
-            .is_err()
-    );
-    assert!(
-        AudioStateGroupLoader
-            .load(b"not a value", &mut ctx)
-            .is_err()
-    );
+    assert!(AudioSurfaceMaterialLoader.load(&bytes(&invalid), &mut ctx).is_err());
+    assert!(AudioStateGroupLoader.load(b"not a value", &mut ctx).is_err());
 }

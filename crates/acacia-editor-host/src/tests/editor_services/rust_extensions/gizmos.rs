@@ -9,10 +9,7 @@ fn native_drawers_paint_authored_targets_without_loading_game_code() {
     crate::initialize_editor_registry();
     let fixture = Fixture::new();
     writeln!(
-        std::fs::OpenOptions::new()
-            .append(true)
-            .open(&fixture.source)
-            .unwrap(),
+        std::fs::OpenOptions::new().append(true).open(&fixture.source).unwrap(),
         "{}",
         include_str!("../rust_gizmo_fixture.rs")
     )
@@ -33,17 +30,12 @@ fn native_drawers_paint_authored_targets_without_loading_game_code() {
     other.id = "6f1c3a52-6d0e-4f43-9d1a-0b6a3b1e7a03".into();
     other.position = [10.0, 0.0, 0.0];
     let mut state = EditorState::default();
-    state.set_project(
-        "rust-editor",
-        fixture.project.path().display().to_string(),
-        "ready",
-    );
+    state.set_project("rust-editor", fixture.project.path().display().to_string(), "ready");
     state.new_world("assets/worlds/main.acacia");
     state.set_nodes(vec![first, other]);
     state.select_node(selected);
-    let services = crate::editor_services::fixture::services_for_session(
-        acacia_editor::session::EditorSession::from_state(state),
-    );
+    let services =
+        crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::from_state(state));
     fixture.install(&services);
     let declarations = services.managed_editor.borrow();
     let mut gizmos = ExtensionGizmos::new(

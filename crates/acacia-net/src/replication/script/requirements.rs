@@ -7,8 +7,7 @@ use super::error::ScriptReplicationError;
 
 const NETWORK_COMPOSITION_DOMAIN: &[u8] = b"acacia.script-network-composition\0v1";
 const NETWORK_COMPOSITION_NODE_DOMAIN: &[u8] = b"acacia.script-network-composition-node\0v1";
-const NETWORK_COMPOSITION_IDENTITY_DOMAIN: &[u8] =
-    b"acacia.script-network-composition-identity\0v1";
+const NETWORK_COMPOSITION_IDENTITY_DOMAIN: &[u8] = b"acacia.script-network-composition-identity\0v1";
 
 pub(super) struct RequiredCompositionPlan {
     pub(super) digests: std::collections::HashMap<u64, u64>,
@@ -16,11 +15,7 @@ pub(super) struct RequiredCompositionPlan {
 }
 
 impl RequiredCompositionPlan {
-    pub(super) fn effective_schema_id(
-        &self,
-        root: u64,
-        field_schema_id: u64,
-    ) -> Result<u64, ScriptReplicationError> {
+    pub(super) fn effective_schema_id(&self, root: u64, field_schema_id: u64) -> Result<u64, ScriptReplicationError> {
         let composition_digest = self.digests.get(&root).copied().ok_or_else(|| {
             ScriptReplicationError::InvalidMetadata(format!(
                 "script network composition has no compiled root {root:#018x}"
@@ -194,8 +189,7 @@ pub(super) fn compile_required_compositions(
     roots.sort_unstable();
     roots.dedup();
 
-    let mut visits =
-        std::collections::HashMap::<u64, RequiredCompositionVisit>::with_capacity(roots.len());
+    let mut visits = std::collections::HashMap::<u64, RequiredCompositionVisit>::with_capacity(roots.len());
     let mut digests = std::collections::HashMap::<u64, u64>::with_capacity(roots.len());
     let mut requirements = std::collections::HashMap::<u64, Vec<u64>>::with_capacity(roots.len());
     let mut discovered = 0usize;
@@ -236,10 +230,7 @@ pub(super) fn compile_required_compositions(
                         "script requirement graph exceeds {MAX_SCRIPT_SCHEMA_ROWS} types"
                     )));
                 }
-                let node = validate_required_composition_node(
-                    required_type_id,
-                    node_for(required_type_id)?,
-                )?;
+                let node = validate_required_composition_node(required_type_id, node_for(required_type_id)?)?;
                 discovered += 1;
                 visits.insert(required_type_id, RequiredCompositionVisit::Visiting);
                 stack.push(RequiredCompositionFrame {
@@ -274,8 +265,5 @@ pub(super) fn compile_required_compositions(
         }
     }
 
-    Ok(RequiredCompositionPlan {
-        digests,
-        requirements,
-    })
+    Ok(RequiredCompositionPlan { digests, requirements })
 }

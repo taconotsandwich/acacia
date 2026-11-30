@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use acacia_editor::presentation::inspector::InspectorRow;
 use acacia_editor::state::FieldRange;
 use acacia_ui_api::{
-    UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage, UiPointerButton,
-    UiPropertyId, UiPropertyValue, UiPropertyValueData, UiValueData,
+    UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage, UiPointerButton, UiPropertyId,
+    UiPropertyValue, UiPropertyValueData, UiValueData,
 };
 use acacia_ui_controls::value_edit::{ValueContext, ValueEdit, ValueEvent};
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
@@ -98,10 +98,7 @@ impl Ranges {
                     .filter(|record| record.visible.get())?
                     .rect
                     .get()?;
-                Some((
-                    key.into(),
-                    [rect.x, rect.y, rect.width.get(), rect.height.get()],
-                ))
+                Some((key.into(), [rect.x, rect.y, rect.width.get(), rect.height.get()]))
             })
             .collect();
     }
@@ -124,19 +121,13 @@ impl Ranges {
         let context = context(row);
         let drag = self.drag.as_mut().filter(|drag| drag.key == row.key);
         let fraction = match (event.what(), event.payload(), drag) {
-            (
-                (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End),
-                _,
-                _,
-            ) => {
+            ((UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End), _, _) => {
                 self.drag = None;
                 None
             }
-            (
-                (UiEventId::Change, UiEventPhase::End),
-                Some(UiActionPayloadData::Value(value)),
-                drag,
-            ) if event.changed() == Some(UiPropertyId::VALUE) => {
+            ((UiEventId::Change, UiEventPhase::End), Some(UiActionPayloadData::Value(value)), drag)
+                if event.changed() == Some(UiPropertyId::VALUE) =>
+            {
                 let Ok(UiValueData::Number(value)) = value.data() else {
                     return None;
                 };
@@ -147,27 +138,20 @@ impl Ranges {
                         None
                     }
                     Some(drag) => {
-                        drag.edit
-                            .transition(ValueEvent::Move(value as f32), &context);
+                        drag.edit.transition(ValueEvent::Move(value as f32), &context);
                         None
                     }
                     // A change no press made, such as an arrow key's step.
                     None => Some(value as f32).filter(|value| *value != context.value),
                 }
             }
-            (
-                (UiEventId::Press, UiEventPhase::Start),
-                Some(UiActionPayloadData::Pointer(pointer)),
-                _,
-            ) if pointer.button == UiPointerButton::Primary => {
+            ((UiEventId::Press, UiEventPhase::Start), Some(UiActionPayloadData::Pointer(pointer)), _)
+                if pointer.button == UiPointerButton::Primary =>
+            {
                 let point = [pointer.window_x, pointer.window_y];
-                let on_knob = self
-                    .knobs
-                    .get(&row.key)
-                    .is_some_and(|[x, y, width, height]| {
-                        (*x..=x + width).contains(&point[0])
-                            && (*y..=y + height).contains(&point[1])
-                    });
+                let on_knob = self.knobs.get(&row.key).is_some_and(|[x, y, width, height]| {
+                    (*x..=x + width).contains(&point[0]) && (*y..=y + height).contains(&point[1])
+                });
                 let mut edit = ValueEdit::default();
                 edit.transition(ValueEvent::Begin(context.value), &context);
                 self.drag = Some(Drag {
@@ -177,21 +161,15 @@ impl Ranges {
                 });
                 None
             }
-            (
-                (UiEventId::Hover, UiEventPhase::Update),
-                Some(UiActionPayloadData::Pointer(pointer)),
-                Some(drag),
-            ) => {
+            ((UiEventId::Hover, UiEventPhase::Update), Some(UiActionPayloadData::Pointer(pointer)), Some(drag)) => {
                 if drag.hold != Some([pointer.window_x, pointer.window_y]) {
                     drag.hold = None;
                 }
                 None
             }
-            (
-                (UiEventId::Press, UiEventPhase::End),
-                Some(UiActionPayloadData::Pointer(pointer)),
-                Some(_),
-            ) if pointer.button == UiPointerButton::Primary => {
+            ((UiEventId::Press, UiEventPhase::End), Some(UiActionPayloadData::Pointer(pointer)), Some(_))
+                if pointer.button == UiPointerButton::Primary =>
+            {
                 let mut drag = self.drag.take()?;
                 drag.edit.transition(ValueEvent::Release, &context).commit
             }
@@ -244,11 +222,10 @@ impl Ranges {
             };
             commands.set(
                 element,
-                acacia_ui_style::longhand_id(if part == "fill" { "width" } else { "left" })
-                    .unwrap(),
-                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
-                    UiLengthPercentage::percent(fraction * 100.0),
-                )),
+                acacia_ui_style::longhand_id(if part == "fill" { "width" } else { "left" }).unwrap(),
+                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::percent(
+                    fraction * 100.0,
+                ))),
             );
             true
         });

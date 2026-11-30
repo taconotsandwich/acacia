@@ -95,17 +95,9 @@ fn warming_uninstalled_output_keeps_updates_callbacks_and_clock_private() {
     assert_eq!(clock.output_latency_frames(), 123);
 
     let consumer = &prepared.access.consumer;
-    consumer.activate(
-        501,
-        crate::session::Session::for_clock(&clock).device_epoch(),
-    );
-    let mut adapter = convert::FormatAdapter::new(
-        consumer.format,
-        consumer.format,
-        &consumer.mix_layout,
-        &control.memory,
-    )
-    .unwrap();
+    consumer.activate(501, crate::session::Session::for_clock(&clock).device_epoch());
+    let mut adapter =
+        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout, &control.memory).unwrap();
     let mut output = [1.0; 8];
     assert_eq!(consumer.render(501, &mut adapter, &mut output), 0);
     assert_eq!(output, [0.0; 8]);

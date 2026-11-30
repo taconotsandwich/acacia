@@ -8,8 +8,8 @@ use {
 };
 
 use crate::managed_scripts::play::session::{
-    ManagedPlaySessionOwner, ManagedWebRuntimeResource, activate_managed_play_generation,
-    begin_managed_play_session, invoke_managed_play_administration,
+    ManagedPlaySessionOwner, ManagedWebRuntimeResource, activate_managed_play_generation, begin_managed_play_session,
+    invoke_managed_play_administration,
 };
 use crate::managed_scripts::play::{
     ManagedScriptRetrySnapshot, cleanup_loaded_managed_play_setup, teardown_managed_play,
@@ -81,8 +81,7 @@ fn prepare_test_generation(world: &mut acacia_ecs::World) -> u64 {
 }
 
 fn activate_prepared_test_generation(world: &mut acacia_ecs::World) -> Result<(), String> {
-    acacia_script_cs::ffi::world_ptr::enter_world(world, activate_managed_play_generation)
-        .expect("no world is bound")
+    acacia_script_cs::ffi::world_ptr::enter_world(world, activate_managed_play_generation).expect("no world is bound")
 }
 
 fn start_test_generation(world: &mut acacia_ecs::World) -> u64 {
@@ -133,10 +132,7 @@ fn managed_play_administration_owns_world_context_for_the_operation() {
     let mut world = acacia_ecs::World::new();
     let world_address = &raw const world as usize;
 
-    assert_eq!(
-        acacia_script_cs::ffi::world_ptr::current_world_address(),
-        None
-    );
+    assert_eq!(acacia_script_cs::ffi::world_ptr::current_world_address(), None);
     assert_eq!(
         invoke_managed_play_administration(&mut world, world_context_probe)
             .expect("invoke managed play administration"),
@@ -146,10 +142,7 @@ fn managed_play_administration_owns_world_context_for_the_operation() {
         acacia_script_cs::ffi::world_ptr::current_world_address(),
         Some(world_address)
     );
-    assert_eq!(
-        acacia_script_cs::ffi::world_ptr::current_world_address(),
-        None
-    );
+    assert_eq!(acacia_script_cs::ffi::world_ptr::current_world_address(), None);
 }
 
 #[test]
@@ -169,10 +162,7 @@ fn managed_play_administration_rejects_reentrant_world_context() {
         );
     })
     .expect("no world is bound");
-    assert_eq!(
-        acacia_script_cs::ffi::world_ptr::current_world_address(),
-        None
-    );
+    assert_eq!(acacia_script_cs::ffi::world_ptr::current_world_address(), None);
 }
 
 #[test]
@@ -195,22 +185,13 @@ fn failed_exit_retries_then_allows_a_second_managed_generation() {
             placeholder_entity,
             placeholder_type,
             ManagedScriptEntry::new(
-                ScriptSlot::new(
-                    GCHandle(0),
-                    entity_bits(placeholder_entity),
-                    CallbackMask::NONE,
-                ),
+                ScriptSlot::new(GCHandle(0), entity_bits(placeholder_entity), CallbackMask::NONE),
                 Vec::new(),
             ),
             0,
         )
         .expect("insert generation-one placeholder");
-    acacia_scripting_core::managed_component::attach(
-        &mut world,
-        placeholder_entity,
-        placeholder_type,
-        true,
-    );
+    acacia_scripting_core::managed_component::attach(&mut world, placeholder_entity, placeholder_type, true);
 
     assert_eq!(
         teardown_managed_play(&mut world),

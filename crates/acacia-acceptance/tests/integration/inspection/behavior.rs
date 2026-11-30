@@ -2,13 +2,13 @@
 //! an entity. Real sessions are covered by the play child's and the editor's own tests.
 
 use acacia_behavior::authoring::{
-    BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphCompiler, BehaviorGraphDescriptorKeys as Keys,
-    BehaviorGraphSchema, BehaviorTaskCatalog, authored_revision, behavior_graph_domain,
+    BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphCompiler, BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema,
+    BehaviorTaskCatalog, authored_revision, behavior_graph_domain,
 };
 use acacia_behavior::inspection::{BEHAVIOR_INSPECTION_DOMAIN, BehaviorCommand, BehaviorRecord};
 use acacia_behavior::{
-    BehaviorGraph, BehaviorInstance, BehaviorInstanceId, BehaviorOwner, BehaviorRuntimeSet,
-    BehaviorVm, LayerStatus, LeafKind, LeafResult, VmYield,
+    BehaviorGraph, BehaviorInstance, BehaviorInstanceId, BehaviorOwner, BehaviorRuntimeSet, BehaviorVm, LayerStatus,
+    LeafKind, LeafResult, VmYield,
 };
 use acacia_binary::binary_value;
 use acacia_binary::value::Value;
@@ -17,9 +17,8 @@ use acacia_ecs::World;
 use acacia_editor_play::{GraphRevision, InspectionRecord};
 use acacia_editor_runtime::InspectionProvider;
 use acacia_graph::{
-    DescriptorKey, DescriptorRef, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext,
-    GraphCompiler, GraphDocument, GraphId, GraphSchema, GraphSchemaProvider, GraphTargetProfile,
-    GraphValue, NodeId, descriptor,
+    DescriptorKey, DescriptorRef, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompiler,
+    GraphDocument, GraphId, GraphSchema, GraphSchemaProvider, GraphTargetProfile, GraphValue, NodeId, descriptor,
 };
 use base64::Engine;
 use uuid::Uuid;
@@ -66,21 +65,13 @@ impl Author {
 
     fn named(&mut self, kind: &str, parent: NodeId, name: &str) -> NodeId {
         let node = self.add(kind, Some(parent));
-        self.set(
-            node,
-            Keys::PROPERTY_NAME,
-            GraphValue::String(name.to_owned()),
-        );
+        self.set(node, Keys::PROPERTY_NAME, GraphValue::String(name.to_owned()));
         node
     }
 
     fn leaf(&mut self, kind: &str, parent: NodeId, leaf: &str, order: i32) -> NodeId {
         let node = self.add(kind, Some(parent));
-        self.set(
-            node,
-            Keys::PROPERTY_LEAF,
-            GraphValue::String(leaf.to_owned()),
-        );
+        self.set(node, Keys::PROPERTY_LEAF, GraphValue::String(leaf.to_owned()));
         self.order(node, order);
         node
     }
@@ -95,13 +86,7 @@ impl Author {
     }
 
     /// A Run holding a state machine whose one state runs a tree. Returns the state and the tree.
-    fn run_state_machine(
-        &mut self,
-        parallel: NodeId,
-        order: i32,
-        name: &str,
-        state: &str,
-    ) -> (NodeId, NodeId) {
+    fn run_state_machine(&mut self, parallel: NodeId, order: i32, name: &str, state: &str) -> (NodeId, NodeId) {
         let run = self.add(Keys::NODE_RUN, Some(parallel));
         self.order(run, order);
         let machine = self.named(Keys::NODE_FSM, run, name);
@@ -125,11 +110,7 @@ struct Settled {
 fn settled() -> Settled {
     let mut author = Author {
         schema: BehaviorGraphSchema::new(BehaviorTaskCatalog::absent()).schema(),
-        document: GraphDocument::new(
-            GraphId::new(),
-            behavior_graph_domain(),
-            BEHAVIOR_GRAPH_DOMAIN_VERSION,
-        ),
+        document: GraphDocument::new(GraphId::new(), behavior_graph_domain(), BEHAVIOR_GRAPH_DOMAIN_VERSION),
     };
     let root = author.add(Keys::NODE_ROOT, None);
     let tree = author.named(Keys::NODE_BT, root, "Root");
@@ -196,8 +177,7 @@ struct Running {
 
 impl Running {
     fn new(document: &GraphDocument) -> Self {
-        let graph =
-            BehaviorGraph::from_runtime_bytes(&runtime_bytes(document)).expect("the graph loads");
+        let graph = BehaviorGraph::from_runtime_bytes(&runtime_bytes(document)).expect("the graph loads");
         let mut world = World::new();
         world.register_clonable_component::<BehaviorRuntimeSet>("BehaviorRuntimeSet");
         let entity = world.spawn();
@@ -250,9 +230,7 @@ impl Running {
     }
 
     fn capture(&self) -> Vec<InspectionRecord> {
-        inspector()
-            .capture(&self.world, &[])
-            .expect("the capture succeeds")
+        inspector().capture(&self.world, &[]).expect("the capture succeeds")
     }
 
     fn force(&self, revision: Option<u64>, leaf: u32, value: Option<bool>) -> Vec<u8> {
@@ -300,15 +278,10 @@ fn every_state_and_task_under_run_carries_all_four_identities() {
         revision: authored_revision(&settled.document).expect("the document compiles"),
     });
 
-    for (name, node) in [
-        ("Grounded", settled.grounded),
-        ("Locomotion", settled.locomotion),
-    ] {
+    for (name, node) in [("Grounded", settled.grounded), ("Locomotion", settled.locomotion)] {
         let state = records
             .iter()
-            .find(|record| {
-                matches!(payload(record), BehaviorRecord::State { state, .. } if state == name)
-            })
+            .find(|record| matches!(payload(record), BehaviorRecord::State { state, .. } if state == name))
             .unwrap_or_else(|| panic!("{name} is reported"));
         assert_eq!(state.identity.entity, running.id);
         assert_eq!(state.identity.graph_revision, revision);
@@ -321,10 +294,7 @@ fn every_state_and_task_under_run_carries_all_four_identities() {
     assert_eq!(walk.identity.graph_revision, revision);
     assert!(walk.identity.execution.is_some());
     assert_eq!(walk.identity.source_node, Some(settled.walk.uuid()));
-    assert!(
-        task_named(&records, "Strike").is_none(),
-        "Ready has not held"
-    );
+    assert!(task_named(&records, "Strike").is_none(), "Ready has not held");
 
     assert!(records.iter().any(|record| {
         record.identity.source_node == Some(settled.walk.uuid())

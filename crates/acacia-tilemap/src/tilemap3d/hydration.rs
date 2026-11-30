@@ -61,9 +61,7 @@ pub fn hydrate_tilemap3d_cells_system(world: &mut World) {
         let Some(tilemap) = world.get_component::<Tilemap3D>(entity) else {
             continue;
         };
-        let marker = Tilemap3DHydrationState {
-            tile_data: handle.id(),
-        };
+        let marker = Tilemap3DHydrationState { tile_data: handle.id() };
         if tilemap.cells() == &*loaded {
             drop(tilemap);
             world.add_component(entity, marker);

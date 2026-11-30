@@ -33,10 +33,7 @@ fn entries_match_only_the_current_render_window() {
 
     assert!(entry_targets_render_window(&primary, PRIMARY_WINDOW_ID));
     assert!(!entry_targets_render_window(&secondary, PRIMARY_WINDOW_ID));
-    assert!(entry_targets_render_window(
-        &secondary,
-        acacia_window::WindowId(7)
-    ));
+    assert!(entry_targets_render_window(&secondary, acacia_window::WindowId(7)));
 }
 
 #[test]
@@ -48,30 +45,15 @@ fn missing_current_render_window_defaults_to_primary() {
 #[test]
 fn scissor_rects_are_clamped_to_the_render_target() {
     assert_eq!(
-        clamp_scissor_to_render_target(
-            [0.0, 2.0, 392.0, 30.0],
-            [0.0, 0.0],
-            [1.0; 2],
-            Some([0, 0, 390, 844])
-        ),
+        clamp_scissor_to_render_target([0.0, 2.0, 392.0, 30.0], [0.0, 0.0], [1.0; 2], Some([0, 0, 390, 844])),
         Some([0, 2, 390, 30])
     );
     assert_eq!(
-        clamp_scissor_to_render_target(
-            [400.0, 0.0, 10.0, 10.0],
-            [0.0, 0.0],
-            [1.0; 2],
-            Some([0, 0, 320, 180])
-        ),
+        clamp_scissor_to_render_target([400.0, 0.0, 10.0, 10.0], [0.0, 0.0], [1.0; 2], Some([0, 0, 320, 180])),
         None
     );
     assert_eq!(
-        clamp_scissor_to_render_target(
-            [0.0, 200.0, 10.0, 10.0],
-            [0.0, 0.0],
-            [1.0; 2],
-            Some([0, 0, 320, 180])
-        ),
+        clamp_scissor_to_render_target([0.0, 200.0, 10.0, 10.0], [0.0, 0.0], [1.0; 2], Some([0, 0, 320, 180])),
         None
     );
     assert_eq!(
@@ -86,31 +68,16 @@ fn scissor_rects_are_clamped_to_the_render_target() {
 #[test]
 fn a_layers_scissor_is_its_clip_moved_into_the_surface() {
     assert_eq!(
-        clamp_scissor_to_render_target(
-            [100.0, 60.0, 40.0, 30.0],
-            [90.0, 50.0],
-            [1.0; 2],
-            Some([0, 0, 64, 64])
-        ),
+        clamp_scissor_to_render_target([100.0, 60.0, 40.0, 30.0], [90.0, 50.0], [1.0; 2], Some([0, 0, 64, 64])),
         Some([10, 10, 40, 30])
     );
     assert_eq!(
-        clamp_scissor_to_render_target(
-            [100.0, 60.0, 40.0, 30.0],
-            [90.0, 50.0],
-            [1.0; 2],
-            Some([0, 0, 32, 32])
-        ),
+        clamp_scissor_to_render_target([100.0, 60.0, 40.0, 30.0], [90.0, 50.0], [1.0; 2], Some([0, 0, 32, 32])),
         Some([10, 10, 22, 22]),
         "a clip reaching past the surface is cut to it"
     );
     assert_eq!(
-        clamp_scissor_to_render_target(
-            [10.0, 10.0, 20.0, 20.0],
-            [90.0, 50.0],
-            [1.0; 2],
-            Some([0, 0, 64, 64])
-        ),
+        clamp_scissor_to_render_target([10.0, 10.0, 20.0, 20.0], [90.0, 50.0], [1.0; 2], Some([0, 0, 64, 64])),
         None,
         "a clip entirely above and left of the layer cuts everything away"
     );
@@ -197,9 +164,7 @@ fn a_camera_canvas_on_another_window_is_not_drawn_by_this_one() {
         screen_rect: Some([0, 0, 320, 180]),
         ..elsewhere.clone()
     };
-    assert!(screen_camera_entry_targets_current_camera(
-        &previewed, None, None, true
-    ));
+    assert!(screen_camera_entry_targets_current_camera(&previewed, None, None, true));
     assert!(!entry_targets_render_window(&previewed, PRIMARY_WINDOW_ID));
 }
 
@@ -274,10 +239,7 @@ fn world_text_raster_density_tracks_dpi_and_camera_extent_without_changing_world
         glam::Quat::IDENTITY,
         None,
     ));
-    world.insert_resource(ScreenSize {
-        width: 64,
-        height: 64,
-    });
+    world.insert_resource(ScreenSize { width: 64, height: 64 });
     assert_eq!(crate::world_ui_raster_scale(&world, &entry), Some(1.0));
     world.insert_resource(ScreenSize {
         width: 128,

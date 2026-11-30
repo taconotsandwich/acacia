@@ -155,10 +155,7 @@ fn build_instances_reads_optional_fields_when_enabled() {
 
     let instances = build_instances(&buf, None);
     assert_eq!(instances[0].size, 3.5);
-    assert_eq!(
-        instances[0].color,
-        pack_color(Vec4::new(1.0, 0.0, 0.0, 1.0))
-    );
+    assert_eq!(instances[0].color, pack_color(Vec4::new(1.0, 0.0, 0.0, 1.0)));
     assert_eq!(instances[0].rotation, 0.75);
 }
 

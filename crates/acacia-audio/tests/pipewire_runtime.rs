@@ -21,9 +21,7 @@ static SERVER_TEST: Mutex<()> = Mutex::new(());
 #[ignore = "requires the isolated PipeWire fixture"]
 fn acacia_default_route_changes_deliver_notices_and_keep_duplex_playing() {
     use acacia_audio::{AudioBackend, AudioClock, AudioNotice, PlaybackState};
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     control(json!({"action": "create_sink", "name": "acacia_second"}));
     let (mut app, mut capture, monitor) = backend_signal::duplex(
         AudioBackend::PipeWire,
@@ -54,39 +52,31 @@ fn wait_for_notice(app: &mut acacia_app::App, expected: acacia_audio::AudioNotic
 
 fn wait_for_notices(app: &mut acacia_app::App, expected: &[acacia_audio::AudioNotice]) {
     let mut seen = vec![false; expected.len()];
-    crate::workloads::wait_until(
-        &format!("PipeWire did not deliver notices {expected:?}"),
-        None,
-        || {
-            app.update();
-            if let Some(notices) = app.world.read_events::<acacia_audio::AudioNotice>() {
-                for (index, notice) in expected.iter().enumerate() {
-                    seen[index] |= notices.contains(notice);
-                }
+    crate::workloads::wait_until(&format!("PipeWire did not deliver notices {expected:?}"), None, || {
+        app.update();
+        if let Some(notices) = app.world.read_events::<acacia_audio::AudioNotice>() {
+            for (index, notice) in expected.iter().enumerate() {
+                seen[index] |= notices.contains(notice);
             }
-            if seen.iter().all(|found| *found) {
-                return Some(());
-            }
+        }
+        if seen.iter().all(|found| *found) {
+            return Some(());
+        }
 
-            None
-        },
-    )
+        None
+    })
 }
 
 #[test]
 #[ignore = "requires the isolated PipeWire fixture"]
 fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
     use acacia_audio::{
-        AudioBackend, AudioClock, AudioInput, AudioInputOptions, AudioNotice, AudioState,
-        PlaybackState,
+        AudioBackend, AudioClock, AudioInput, AudioInputOptions, AudioNotice, AudioState, PlaybackState,
     };
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let device = "pipewire:acacia_removable";
     control(json!({"action": "create_sink", "name": "acacia_removable"}));
-    let (mut app, mut capture, monitor) =
-        backend_signal::duplex(AudioBackend::PipeWire, device, device);
+    let (mut app, mut capture, monitor) = backend_signal::duplex(AudioBackend::PipeWire, device, device);
     backend_signal::read_signal(&mut app, &mut capture);
     control(json!({"action": "create_sink", "name": "acacia_unrelated"}));
     control(json!({"action": "remove_sink", "name": "acacia_unrelated"}));
@@ -101,9 +91,7 @@ fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
         &mut app,
         &[
             AudioNotice::OutputDeviceFailed,
-            AudioNotice::InputDeviceLost {
-                session: capture.id(),
-            },
+            AudioNotice::InputDeviceLost { session: capture.id() },
         ],
     );
     assert!(capture.error().is_some());
@@ -117,11 +105,7 @@ fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
         .unwrap();
     wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);
     assert_eq!(
-        app.world
-            .resource::<AudioState>()
-            .output_format()
-            .unwrap()
-            .device_id,
+        app.world.resource::<AudioState>().output_format().unwrap().device_id,
         device
     );
     let mut capture = app
@@ -155,14 +139,9 @@ fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
 #[ignore = "requires the isolated PipeWire fixture"]
 fn acacia_live_graph_rate_changes_preserve_client_pcm_and_stream_identity() {
     use acacia_audio::{AudioBackend, AudioClock, AudioState, PlaybackState};
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
-    let (mut app, mut capture, monitor) = backend_signal::duplex(
-        AudioBackend::PipeWire,
-        "pipewire:acacia_sink",
-        "pipewire:acacia_sink",
-    );
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
+    let (mut app, mut capture, monitor) =
+        backend_signal::duplex(AudioBackend::PipeWire, "pipewire:acacia_sink", "pipewire:acacia_sink");
     backend_signal::read_signal(&mut app, &mut capture);
     let nodes = control(json!({"action": "inspect"}))["nodes"].clone();
     for rate in [44100, 48000, 44100, 48000] {
@@ -193,14 +172,9 @@ fn acacia_live_graph_rate_changes_preserve_client_pcm_and_stream_identity() {
 #[ignore = "requires the isolated PipeWire fixture"]
 fn acacia_duplex_recovers_across_server_rates_without_restarting_the_voice() {
     use acacia_audio::{AudioBackend, AudioClock, AudioNotice, AudioState, PlaybackState};
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
-    let (mut app, mut capture, monitor) = backend_signal::duplex(
-        AudioBackend::PipeWire,
-        "pipewire:acacia_sink",
-        "pipewire:acacia_sink",
-    );
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
+    let (mut app, mut capture, monitor) =
+        backend_signal::duplex(AudioBackend::PipeWire, "pipewire:acacia_sink", "pipewire:acacia_sink");
     backend_signal::read_signal(&mut app, &mut capture);
     for rate in [44100, 48000] {
         let clock = app.world.resource::<AudioClock>().0.current_samples();
@@ -232,15 +206,10 @@ fn acacia_duplex_recovers_across_server_rates_without_restarting_the_voice() {
 #[ignore = "requires the isolated PipeWire fixture"]
 fn acacia_duplex_preserves_stereo_through_quantum_changes_and_releases_nodes() {
     use acacia_audio::{AudioBackend, PlaybackState};
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     for _ in 0..3 {
-        let (mut app, mut capture, monitor) = backend_signal::duplex(
-            AudioBackend::PipeWire,
-            "pipewire:acacia_sink",
-            "pipewire:acacia_sink",
-        );
+        let (mut app, mut capture, monitor) =
+            backend_signal::duplex(AudioBackend::PipeWire, "pipewire:acacia_sink", "pipewire:acacia_sink");
         backend_signal::read_signal(&mut app, &mut capture);
         for frames in [512, 128, 256] {
             let captured = capture.position().captured;
@@ -258,9 +227,7 @@ fn acacia_duplex_preserves_stereo_through_quantum_changes_and_releases_nodes() {
 #[test]
 #[ignore = "requires the isolated PipeWire fixture"]
 fn disconnected_stream_handles_stay_invalid_after_the_server_restarts() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     for _ in 0..3 {
         restart_with_live_streams();
     }
@@ -269,9 +236,7 @@ fn disconnected_stream_handles_stay_invalid_after_the_server_restarts() {
 #[test]
 #[ignore = "requires the isolated PipeWire fixture"]
 fn pinned_handles_cannot_attach_to_a_recreated_node_with_the_same_name() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     for removed_before_open in [false, true] {
         control(json!({"action": "create_sink", "name": "acacia_identity"}));
         let host = cpal::host_from_id(cpal::HostId::PipeWire).unwrap();
@@ -299,9 +264,7 @@ fn pinned_handles_cannot_attach_to_a_recreated_node_with_the_same_name() {
                 .recv_timeout(deadline.saturating_duration_since(Instant::now()))
                 .expect("both streams must reject the removed node identity");
             match error {
-                cpal::ErrorKind::DeviceNotAvailable => {
-                    lost[usize::from(direction == "output")] = true
-                }
+                cpal::ErrorKind::DeviceNotAvailable => lost[usize::from(direction == "output")] = true,
                 cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied => {}
                 error => panic!("{direction} reported {error:?} instead of node loss"),
             }
@@ -361,11 +324,7 @@ fn restart_with_live_streams() {
         crate::workloads::wait_until(
             &format!("stream quantum did not change to {frames} frames"),
             None,
-            || {
-                ((input.buffer_size().unwrap() == frames)
-                    && (output.buffer_size().unwrap() == frames))
-                    .then_some(())
-            },
+            || ((input.buffer_size().unwrap() == frames) && (output.buffer_size().unwrap() == frames)).then_some(()),
         );
     }
     control(json!({"action": "stop", "crash": true}));

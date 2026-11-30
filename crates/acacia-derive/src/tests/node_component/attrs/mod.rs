@@ -56,10 +56,7 @@ fn container_scalars_take_the_last_value_across_blocks() {
     assert_eq!(attrs.key.value(), "final");
     assert_eq!(attrs.name, "NewName");
     assert_eq!(attrs.display_name, "New display");
-    assert_eq!(
-        tokens(attrs.category),
-        tokens(quote!(Custom("terrain".to_string())))
-    );
+    assert_eq!(tokens(attrs.category), tokens(quote!(Custom("terrain".to_string()))));
     assert_eq!(attrs.classification, "hidden_serializable");
     assert_eq!(attrs.dimension, "Requires3D");
 }
@@ -107,10 +104,7 @@ fn attributed_expressions_can_be_overridden() {
         default = 1
     )))
     .unwrap();
-    assert_eq!(
-        tokens(attrs[0].default.as_ref().unwrap()),
-        tokens(quote!(1))
-    );
+    assert_eq!(tokens(attrs[0].default.as_ref().unwrap()), tokens(quote!(1)));
 }
 
 #[test]
@@ -128,16 +122,9 @@ fn field_scalars_override_and_markers_accumulate_in_source_order() {
     let attrs = &attrs[0];
     assert_eq!(attrs.wire_name, "Final");
     assert_eq!(attrs.display_name, "Final display");
+    assert_eq!(tokens(attrs.default.as_ref().unwrap()), tokens(quote!({ 2 + 3 })));
     assert_eq!(
-        tokens(attrs.default.as_ref().unwrap()),
-        tokens(quote!({ 2 + 3 }))
-    );
-    assert_eq!(
-        attrs
-            .attributes
-            .iter()
-            .map(syn::LitStr::value)
-            .collect::<Vec<_>>(),
+        attrs.attributes.iter().map(syn::LitStr::value).collect::<Vec<_>>(),
         ["First", "Second", "First"]
     );
 }
@@ -179,10 +166,7 @@ fn skip_is_a_repeatable_bare_flag_and_can_have_a_default() {
     };
     let attrs = parse_fields(&input).unwrap();
     assert!(attrs[0].skip);
-    assert_eq!(
-        tokens(attrs[0].default.as_ref().unwrap()),
-        tokens(quote!("literal"))
-    );
+    assert_eq!(tokens(attrs[0].default.as_ref().unwrap()), tokens(quote!("literal")));
     for options in [
         quote!(skip = true),
         quote!(skip = false),
@@ -198,12 +182,7 @@ fn malformed_earlier_scalar_values_are_not_hidden_by_overrides() {
     for options in [
         quote!(key = 1, key = "valid", category = Core),
         quote!(key = "valid", name = 1, name = "Valid", category = Core),
-        quote!(
-            key = "valid",
-            display = false,
-            display = "Valid",
-            category = Core
-        ),
+        quote!(key = "valid", display = false, display = "Valid", category = Core),
         quote!(key = "valid", category = @, category = Core),
         quote!(
             key = "valid",
@@ -211,12 +190,7 @@ fn malformed_earlier_scalar_values_are_not_hidden_by_overrides() {
             classification = "authoring",
             classification = authoring
         ),
-        quote!(
-            key = "valid",
-            category = Core,
-            dimension = module::Any,
-            dimension = Any
-        ),
+        quote!(key = "valid", category = Core, dimension = module::Any, dimension = Any),
     ] {
         assert!(parse_container(&container(options)).is_err());
     }
@@ -261,32 +235,22 @@ fn option_value_syntax_is_strict() {
 
 #[test]
 fn required_options_keep_the_domain_explanation() {
-    let error = parse_container(&container(quote!(category = Core)))
-        .err()
-        .unwrap();
+    let error = parse_container(&container(quote!(category = Core))).err().unwrap();
     assert!(error.to_string().contains("stable UUIDv5 seed"));
-    let error = parse_container(&container(quote!(key = "probe")))
-        .err()
-        .unwrap();
+    let error = parse_container(&container(quote!(key = "probe"))).err().unwrap();
     assert!(error.to_string().contains("a ComponentCategory variant"));
 }
 
 #[test]
 fn group_and_skip_restrictions_keep_the_domain_explanation() {
     for (options, expected) in [
-        (
-            quote!(skip, attribute = "Marker"),
-            "cannot carry attributes",
-        ),
+        (quote!(skip, attribute = "Marker"), "cannot carry attributes"),
         (quote!(skip, group = Keys), "no group to describe it"),
         (
             quote!(group = Keys, attribute = "Marker"),
             "cannot spell attributes of its own",
         ),
-        (
-            quote!(group = Keys, default = 1),
-            "field cannot spell one of its own",
-        ),
+        (quote!(group = Keys, default = 1), "field cannot spell one of its own"),
     ] {
         let error = parse_fields(&field(options)).err().unwrap();
         assert!(error.to_string().contains(expected), "{error}");

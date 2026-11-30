@@ -37,14 +37,8 @@ fn a_source_draws_its_distances_and_offers_them_as_handles() {
     let (near_sphere, far_sphere) = gizmo.segments.split_at(gizmo.segments.len() / 2);
     assert!(all_on_sphere(near_sphere, center, 2.0));
     assert!(all_on_sphere(far_sphere, center, 10.0));
-    assert!(near(
-        handle(&gizmo, "MinDistance").at,
-        center + Vec3::X * 2.0
-    ));
-    assert!(near(
-        handle(&gizmo, "MaxDistance").at,
-        center + Vec3::X * 10.0
-    ));
+    assert!(near(handle(&gizmo, "MinDistance").at, center + Vec3::X * 2.0));
+    assert!(near(handle(&gizmo, "MaxDistance").at, center + Vec3::X * 10.0));
 }
 
 #[test]
@@ -73,13 +67,9 @@ fn a_cone_handle_gives_the_full_angle_around_forward() {
     let inner = handle(&gizmo, "ConeInnerAngle");
     let outer = handle(&gizmo, "ConeOuterAngle");
     let half = 30f32.to_radians();
-    assert!(near(
-        inner.at,
-        Vec3::new(half.sin(), 0.0, half.cos()) * 10.0
-    ));
+    assert!(near(inner.at, Vec3::new(half.sin(), 0.0, half.cos()) * 10.0));
     // A ray down +Y reaches the handle's plane, the source's XZ.
-    let through =
-        |x: f32, z: f32| Ray::new([x, -20.0, z], [0.0, 1.0, 0.0]).expect("the ray has a direction");
+    let through = |x: f32, z: f32| Ray::new([x, -20.0, z], [0.0, 1.0, 0.0]).expect("the ray has a direction");
     assert!((scalar(inner.value(through(1.0, 1.0))) - 90.0).abs() < 1e-3);
     assert_eq!(
         scalar(inner.value(through(1.0, -1.0))),

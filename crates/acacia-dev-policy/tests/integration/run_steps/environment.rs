@@ -9,7 +9,9 @@ jq -cn --arg executable "$RUN_STEPS_CHECKER" '{reason:"compiler-artifact",target
 "#).unwrap();
     fs::set_permissions(cargo, fs::Permissions::from_mode(0o755)).unwrap();
     let checker = root.join("checker");
-    fs::write(&checker, r#"#!/bin/sh
+    fs::write(
+        &checker,
+        r#"#!/bin/sh
 for need in "$@"; do
     if [ -n "${RUN_STEPS_UNMET-}" ] && [ "$need" = "$RUN_STEPS_UNMET" ]; then
         jq -cn --arg need "$need" '[{need:$need,reason:"fixture tool is missing",fix:"install fixture tool"}]'
@@ -17,7 +19,9 @@ for need in "$@"; do
     fi
 done
 printf '[]\n'
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     fs::set_permissions(checker, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
@@ -75,11 +79,7 @@ fn unselected_and_other_host_needs_do_not_block_the_run() {
         (vec!["check", "environment", "--only", "plain"], "dotnet"),
         (vec!["check", "environment"], "node"),
     ] {
-        let output = catalog
-            .command(&args)
-            .env("RUN_STEPS_UNMET", unmet)
-            .output()
-            .unwrap();
+        let output = catalog.command(&args).env("RUN_STEPS_UNMET", unmet).output().unwrap();
         assert_exit(&output, 0);
         assert!(ran(&output).contains(&"environment.plain".to_owned()));
         assert!(catalog.state("other").is_none());
@@ -92,10 +92,7 @@ fn met_needs_allow_the_selected_steps_to_run() {
     let output = catalog.run(&["plan", "environment", "--json"]);
     assert_exit(&output, 0);
     let plan: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(
-        plan["steps"][0]["needs"],
-        json!(["dotnet", "mdbook", "sccache"])
-    );
+    assert_eq!(plan["steps"][0]["needs"], json!(["dotnet", "mdbook", "sccache"]));
     let output = catalog.run(&["check", "environment"]);
     assert_exit(&output, 0);
     assert!(stdout(&output).contains("satisfy environment requirements"));
@@ -144,22 +141,16 @@ fn invalid_row_and_family_needs_are_catalog_errors() {
     for (family, needs, expected) in [
         ("", json!("dotnet"), "needs must be an array of strings"),
         ("", json!(["unknown"]), "unknown need `unknown`"),
-        (
-            "",
-            json!(["dotnet", "dotnet"]),
-            "need `dotnet` is named twice",
-        ),
+        ("", json!(["dotnet", "dotnet"]), "need `dotnet` is named twice"),
         (", \"needs=unknown\"", json!([]), "unknown need `unknown`"),
-        (
-            ", \"needs=dotnet,dotnet\"",
-            json!([]),
-            "need `dotnet` is named twice",
-        ),
+        (", \"needs=dotnet,dotnet\"", json!([]), "need `dotnet` is named twice"),
     ] {
         let catalog = Catalog::new();
-        fs::write(catalog.root().join("justfile"), format!(
-            "[group(\"environment\")]\n[metadata(\"rows=fixture\"{family})]\nrows:\n    @cat rows.jsonl\n"
-        )).unwrap();
+        fs::write(
+            catalog.root().join("justfile"),
+            format!("[group(\"environment\")]\n[metadata(\"rows=fixture\"{family})]\nrows:\n    @cat rows.jsonl\n"),
+        )
+        .unwrap();
         fs::write(
             catalog.root().join("rows.jsonl"),
             json!({

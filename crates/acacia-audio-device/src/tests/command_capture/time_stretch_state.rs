@@ -70,16 +70,7 @@ fn command_capture_restores_prepared_time_stretch_pcm_and_source_mapping() {
     let RecordedAudioCommand::Playback { playback } = &mut missing.commands[0].command else {
         panic!()
     };
-    assert!(
-        playback
-            .start
-            .time_stretch
-            .as_mut()
-            .unwrap()
-            .snapshot
-            .take()
-            .is_some()
-    );
+    assert!(playback.start.time_stretch.as_mut().unwrap().snapshot.take().is_some());
     assert_ne!(replay(missing, &[1, 13, 199]), run.samples);
     for fault in 0..3 {
         let mut invalid = log.clone();
@@ -95,8 +86,7 @@ fn command_capture_restores_prepared_time_stretch_pcm_and_source_mapping() {
             2 => stretch.options.quality = TimeStretchQuality::HighQuality,
             _ => unreachable!(),
         }
-        let mut replay =
-            AudioCommandReplay::new(invalid, &acacia_audio_core::AudioMemory::default()).unwrap();
+        let mut replay = AudioCommandReplay::new(invalid, &acacia_audio_core::AudioMemory::default()).unwrap();
         let mut output = [99.0; 64];
         assert!(replay.render(&mut output).is_err());
         assert!(output.iter().all(|sample| *sample == 0.0));
@@ -106,13 +96,7 @@ fn command_capture_restores_prepared_time_stretch_pcm_and_source_mapping() {
 #[test]
 fn command_capture_bounds_prepared_time_stretch_state_without_losing_live_installation() {
     let mut run = Run::new();
-    let source = AudioClip::buffered(
-        streams::pcm(4096, 2).into(),
-        48000,
-        2,
-        4096,
-        4096.0 / 48000.0,
-    );
+    let source = AudioClip::buffered(streams::pcm(4096, 2).into(), 48000, 2, 4096, 4096.0 / 48000.0);
     let voice = run.audio.play(&source, &Default::default()).unwrap();
     run.render(31);
     let capture = run
@@ -135,35 +119,17 @@ fn command_capture_bounds_prepared_time_stretch_state_without_losing_live_instal
     let log = capture.snapshot();
     assert_eq!(log.status.missed_commands, 1);
     assert_eq!(log.status.payload_bytes, 0);
-    assert!(
-        run.mixer
-            .active_voices
-            .get(&voice)
-            .unwrap()
-            .time_stretch
-            .is_some()
-    );
+    assert!(run.mixer.active_voices.get(&voice).unwrap().time_stretch.is_some());
     assert!(AudioCommandReplay::new(log, &acacia_audio_core::AudioMemory::default()).is_err());
 }
 
 #[test]
 fn time_stretch_admission_failure_preserves_live_playback_and_control_state() {
     let mut run = Run::new();
-    let source = AudioClip::buffered(
-        streams::pcm(4096, 2).into(),
-        48000,
-        2,
-        4096,
-        4096.0 / 48000.0,
-    );
+    let source = AudioClip::buffered(streams::pcm(4096, 2).into(), 48000, 2, 4096, 4096.0 / 48000.0);
     let voice = run.audio.play(&source, &Default::default()).unwrap();
     run.render(31);
-    let before = run
-        .mixer
-        .active_voices
-        .get(&voice)
-        .unwrap()
-        .playback_position;
+    let before = run.mixer.active_voices.get(&voice).unwrap().playback_position;
     let memory = run.audio.memory();
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
@@ -179,10 +145,7 @@ fn time_stretch_admission_failure_preserves_live_playback_and_control_state() {
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
-    assert_eq!(
-        run.audio.time_stretch(voice).unwrap(),
-        TimeStretchOptions::default()
-    );
+    assert_eq!(run.audio.time_stretch(voice).unwrap(), TimeStretchOptions::default());
     assert_eq!(run.audio.time_stretch_lookahead_frames(voice).unwrap(), 0);
     run.render(37);
     let active = run.mixer.active_voices.get(&voice).unwrap();
@@ -192,12 +155,5 @@ fn time_stretch_admission_failure_preserves_live_playback_and_control_state() {
     run.audio.set_time_stretch(voice, options).unwrap();
     run.render(37);
     assert_eq!(run.audio.time_stretch(voice).unwrap(), options);
-    assert!(
-        run.mixer
-            .active_voices
-            .get(&voice)
-            .unwrap()
-            .time_stretch
-            .is_some()
-    );
+    assert!(run.mixer.active_voices.get(&voice).unwrap().time_stretch.is_some());
 }

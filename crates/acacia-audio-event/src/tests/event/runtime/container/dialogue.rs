@@ -7,9 +7,7 @@ use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::dialogue::DialogueEventInternal as _;
 use acacia_audio_event_model::selection::Random;
-use acacia_audio_event_model::{
-    dialogue::DIALOGUE_WILDCARD as WILD, dialogue::DialogueEntry, dialogue::DialogueEvent,
-};
+use acacia_audio_event_model::{dialogue::DIALOGUE_WILDCARD as WILD, dialogue::DialogueEntry, dialogue::DialogueEvent};
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
@@ -95,9 +93,7 @@ fn seeded(seed: u64) -> Harness {
 
 /// Start `root` with these labels and let it pick.
 fn say(h: &mut Harness, root: AudioEventId, speaker: &str, mood: &str) {
-    h.events
-        .set_parameter_label(root, "speaker", speaker)
-        .unwrap();
+    h.events.set_parameter_label(root, "speaker", speaker).unwrap();
     h.events.set_parameter_label(root, "mood", mood).unwrap();
     h.events.start(root, Quantization::Immediate).unwrap();
     h.tick();
@@ -329,17 +325,12 @@ fn no_match_and_no_fallback_fails_only_its_own_instance() {
 fn a_label_set_after_the_start_waits_for_the_next_start() {
     let mut h = harness();
     let dialogue = lines(
-        vec![
-            entry("hero", "calm", "hero_calm"),
-            entry("villain", "calm", "any_calm"),
-        ],
+        vec![entry("hero", "calm", "hero_calm"), entry("villain", "calm", "any_calm")],
         None,
     );
     let root = speak(&mut h, dialogue, "hero", "calm");
     let child = h.events.child(root).unwrap().unwrap();
-    h.events
-        .set_parameter_label(root, "speaker", "villain")
-        .unwrap();
+    h.events.set_parameter_label(root, "speaker", "villain").unwrap();
     for _ in 0..3 {
         h.tick();
         assert_eq!(h.events.child(root).unwrap(), Some(child));
@@ -363,16 +354,7 @@ fn a_loading_line_holds_the_pick_and_draws_once() {
         "hero",
         "calm",
     );
-    let wanted = |h: &Harness| {
-        h.events
-            .instances
-            .get(&root)
-            .unwrap()
-            .nested
-            .selection
-            .wanted
-            .unwrap()
-    };
+    let wanted = |h: &Harness| h.events.instances.get(&root).unwrap().nested.selection.wanted.unwrap();
     let picked = wanted(&h);
     for _ in 0..8 {
         h.tick();
@@ -442,9 +424,7 @@ fn a_paused_start_picks_when_it_resumes() {
 fn the_event_ends_with_its_line_and_the_next_start_picks_again() {
     let mut h = harness();
     tone(&mut h, "short", 480, 0.5);
-    let mut short = definition(Instrument::Single {
-        clip: "short".into(),
-    });
+    let mut short = definition(Instrument::Single { clip: "short".into() });
     short.name = "short".into();
     asset(&mut h, "short", short);
     let root = speak(
@@ -534,13 +514,7 @@ fn a_pick_does_not_allocate() {
     let mut random = Random::new(SEED);
     let pick = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         let path = dialogue
-            .best_path(|argument| {
-                Some(if argument == "speaker" {
-                    "hero"
-                } else {
-                    "calm"
-                })
-            })
+            .best_path(|argument| Some(if argument == "speaker" { "hero" } else { "calm" }))
             .unwrap();
         std::hint::black_box(dialogue.weighted_entry(path, &mut random));
     });
@@ -564,16 +538,12 @@ fn a_playing_line_costs_what_a_nested_parent_costs() {
     nested.render(64);
     nested.tick();
     nested.render(64);
-    let idle =
-        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
+    let idle = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
 
     let mut h = harness();
     let root = speak(
         &mut h,
-        lines(
-            vec![weighted("hero_calm", 1.0), weighted("hero_any", 1.0)],
-            None,
-        ),
+        lines(vec![weighted("hero_calm", 1.0), weighted("hero_any", 1.0)], None),
         "hero",
         "calm",
     );

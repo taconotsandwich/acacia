@@ -53,11 +53,7 @@ pub fn playback_frame_at(
     } else {
         let playback_duration = playback_repeat_duration(frame_offsets, repeat_count, direction)?;
         if time >= playback_duration {
-            return Some(final_frame_index(
-                timing.frame_count,
-                repeat_count,
-                direction,
-            ));
+            return Some(final_frame_index(timing.frame_count, repeat_count, direction));
         }
         time.max(0.0).rem_euclid(cycle_duration)
     };
@@ -75,9 +71,7 @@ pub fn playback_frame_at(
         PlaybackDirection::PingPongReverse if cycle_time < timing.traversal_duration => {
             preceding_time(timing.traversal_duration - cycle_time)
         }
-        PlaybackDirection::PingPongReverse => {
-            frame_offsets[1] + (cycle_time - timing.traversal_duration)
-        }
+        PlaybackDirection::PingPongReverse => frame_offsets[1] + (cycle_time - timing.traversal_duration),
     };
     Some(frame_index_at(frame_offsets, sample_time))
 }
@@ -89,14 +83,10 @@ pub fn playback_cycle_duration(frame_offsets: &[f32], direction: PlaybackDirecti
     let timing = validate_frame_offsets(frame_offsets)?;
     let duration = match direction {
         PlaybackDirection::Forward | PlaybackDirection::Reverse => timing.traversal_duration,
-        PlaybackDirection::PingPong | PlaybackDirection::PingPongReverse
-            if timing.frame_count > 1 =>
-        {
+        PlaybackDirection::PingPong | PlaybackDirection::PingPongReverse if timing.frame_count > 1 => {
             timing.traversal_duration + (frame_offsets[timing.frame_count - 1] - frame_offsets[1])
         }
-        PlaybackDirection::PingPong | PlaybackDirection::PingPongReverse => {
-            timing.traversal_duration
-        }
+        PlaybackDirection::PingPong | PlaybackDirection::PingPongReverse => timing.traversal_duration,
     };
     (duration.is_finite() && duration > 0.0).then_some(duration)
 }
@@ -105,22 +95,14 @@ pub fn playback_cycle_duration(frame_offsets: &[f32], direction: PlaybackDirecti
 ///
 /// A ping-pong repeat is one directional traversal. `repeat_count == 0` is
 /// indefinite and therefore has no finite duration.
-pub fn playback_repeat_duration(
-    frame_offsets: &[f32],
-    repeat_count: u32,
-    direction: PlaybackDirection,
-) -> Option<f32> {
+pub fn playback_repeat_duration(frame_offsets: &[f32], repeat_count: u32, direction: PlaybackDirection) -> Option<f32> {
     if repeat_count == 0 {
         return None;
     }
     let timing = validate_frame_offsets(frame_offsets)?;
     let duration = match direction {
-        PlaybackDirection::Forward | PlaybackDirection::Reverse => {
-            timing.traversal_duration * repeat_count as f32
-        }
-        PlaybackDirection::PingPong | PlaybackDirection::PingPongReverse
-            if timing.frame_count == 1 =>
-        {
+        PlaybackDirection::Forward | PlaybackDirection::Reverse => timing.traversal_duration * repeat_count as f32,
+        PlaybackDirection::PingPong | PlaybackDirection::PingPongReverse if timing.frame_count == 1 => {
             timing.traversal_duration * repeat_count as f32
         }
         PlaybackDirection::PingPong | PlaybackDirection::PingPongReverse => {
@@ -132,8 +114,7 @@ pub fn playback_repeat_duration(
             } else {
                 timing.last_frame_duration
             };
-            playback_cycle_duration(frame_offsets, direction)? * complete_cycles as f32
-                + tail_duration
+            playback_cycle_duration(frame_offsets, direction)? * complete_cycles as f32 + tail_duration
         }
     };
     (duration.is_finite() && duration > 0.0).then_some(duration)

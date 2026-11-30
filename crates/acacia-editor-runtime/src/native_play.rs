@@ -46,23 +46,18 @@ pub(super) fn load_and_wire(
                 crate_dir: plugin.crate_dir.clone(),
             });
         }
-        app.load_dylib_plugin(&plugin.key, &dylib)
-            .map_err(|error| {
-                PlayError::backend(format!(
-                    "load native plugin '{name}' from {}: {error}",
-                    dylib.display()
-                ))
-            })?;
+        app.load_dylib_plugin(&plugin.key, &dylib).map_err(|error| {
+            PlayError::backend(format!("load native plugin '{name}' from {}: {error}", dylib.display()))
+        })?;
     }
     for plugin in prebuilt {
-        app.load_dylib_plugin(&plugin.key, &plugin.path)
-            .map_err(|error| {
-                PlayError::backend(format!(
-                    "load native plugin '{}' from {}: {error}",
-                    plugin.key,
-                    plugin.path.display()
-                ))
-            })?;
+        app.load_dylib_plugin(&plugin.key, &plugin.path).map_err(|error| {
+            PlayError::backend(format!(
+                "load native plugin '{}' from {}: {error}",
+                plugin.key,
+                plugin.path.display()
+            ))
+        })?;
     }
 
     NativeScriptHost::wire(app).map_err(PlayError::backend)?;

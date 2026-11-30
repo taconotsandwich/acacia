@@ -103,10 +103,7 @@ impl<'a> ImportBatchProgressReporter<'a> {
         cancellation: &'a ImportBatchCancellation,
         progress: &'a mut dyn FnMut(ImportBatchProgress),
     ) -> Self {
-        Self {
-            cancellation,
-            progress,
-        }
+        Self { cancellation, progress }
     }
 
     pub(crate) fn emit(&mut self, event: ImportBatchProgress) {
@@ -117,10 +114,7 @@ impl<'a> ImportBatchProgressReporter<'a> {
         &'reporter mut self,
         action: &'reporter ImportBatchAction,
     ) -> ImportBatchActionProgressSink<'reporter, 'a> {
-        ImportBatchActionProgressSink {
-            reporter: self,
-            action,
-        }
+        ImportBatchActionProgressSink { reporter: self, action }
     }
 
     pub(crate) fn is_cancelled(&self) -> bool {

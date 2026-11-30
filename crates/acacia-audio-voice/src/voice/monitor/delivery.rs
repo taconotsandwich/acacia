@@ -45,15 +45,12 @@ impl std::ops::Deref for MarkerDelivery {
 pub(super) fn storage_bytes() -> u64 {
     (acacia_audio_core::memory::arc_storage_bytes::<DeliveryRoute>()
         + acacia_audio_core::memory::arc_storage_bytes::<MarkerDelivery>()
-        + acacia_audio_core::memory::arc_storage_bytes::<
-            acacia_audio_core::memory::MemoryReservation,
-        >()) as u64
+        + acacia_audio_core::memory::arc_storage_bytes::<acacia_audio_core::memory::MemoryReservation>()) as u64
 }
 
 impl Default for DeliveryQueue {
     fn default() -> Self {
-        Self::new(&acacia_audio_core::AudioMemory::default())
-            .expect("unlimited standalone delivery queue")
+        Self::new(&acacia_audio_core::AudioMemory::default()).expect("unlimited standalone delivery queue")
     }
 }
 
@@ -73,9 +70,7 @@ enum Publication {
 }
 
 impl DeliveryQueue {
-    pub fn new(
-        memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<Self, acacia_audio_core::AudioError> {
+    pub fn new(memory: &acacia_audio_core::AudioMemory) -> Result<Self, acacia_audio_core::AudioError> {
         let storage = memory.reserve(
             acacia_audio_core::AudioMemoryCategory::Dsp,
             acacia_audio_core::memory::arc_storage_bytes::<DeliveryData>() as u64,
@@ -91,16 +86,8 @@ impl DeliveryQueue {
     }
 
     /// Admit both payload arrays before commands or source reads can publish.
-    pub fn prepare(
-        &self,
-        publications: usize,
-        streams: usize,
-    ) -> Result<(), acacia_audio_core::AudioError> {
-        let mut pending = self
-            .0
-            .publications
-            .lock()
-            .expect("audio publication admission");
+    pub fn prepare(&self, publications: usize, streams: usize) -> Result<(), acacia_audio_core::AudioError> {
+        let mut pending = self.0.publications.lock().expect("audio publication admission");
         let mut playback = self.0.streams.lock().expect("stream playback admission");
         let pending_growth = pending.prepare_growth(publications, &self.0._memory)?;
         let playback_growth = playback.prepare_growth(streams, &self.0._memory)?;
@@ -123,11 +110,7 @@ impl DeliveryQueue {
 
     pub fn retire(&self, sample: u64) {
         self.0.generation.fetch_add(1, Ordering::Relaxed);
-        self.0
-            .streams
-            .lock()
-            .expect("stream playback retirement")
-            .clear();
+        self.0.streams.lock().expect("stream playback retirement").clear();
         for publication in self
             .0
             .publications
@@ -136,9 +119,7 @@ impl DeliveryQueue {
             .drain()
         {
             let monitor = match publication {
-                Publication::State { monitor, .. } | Publication::Progress { monitor, .. } => {
-                    monitor
-                }
+                Publication::State { monitor, .. } | Publication::Progress { monitor, .. } => monitor,
             };
             monitor.update(PlaybackState::Stopped, sample);
         }
@@ -199,36 +180,25 @@ impl VoiceMonitor {
         // misses its deadline, the next copied block still publishes playback.
         if !PlaybackState::from_code(previous).is_terminal() {
             route.state.store(state as u8, Ordering::Relaxed);
-            let mut publications = route
-                .queue
-                .0
-                .publications
-                .lock()
-                .expect("audio status staging");
+            let mut publications = route.queue.0.publications.lock().expect("audio status staging");
             // A voice cancelled before rendering owns no queued PCM. Retire it
             // now, even while globally paused, so play/stop loops do not retain
             // an unlimited number of unheard monitors behind the frozen clock.
             if state.is_terminal() && !route.rendered.load(Ordering::Relaxed) {
-                publications.retain(|publication| {
-                    !matches!(publication, Publication::State { monitor, .. } if monitor == self)
-                });
-                Self(Arc::clone(&self.0), None)
-                    .update(state, route.queue.0.consumed.load(Ordering::Relaxed));
+                publications.retain(
+                    |publication| !matches!(publication, Publication::State { monitor, .. } if monitor == self),
+                );
+                Self(Arc::clone(&self.0), None).update(state, route.queue.0.consumed.load(Ordering::Relaxed));
                 return true;
             }
             // Multiple controls at the same render boundary have no audio
             // between them; only the final state at that sample is observable.
-            let pending = publications
-                .iter_mut()
-                .rev()
-                .find(|publication| match publication {
-                    Publication::State {
-                        monitor,
-                        sample: at,
-                        ..
-                    } => monitor == self && *at == sample,
-                    Publication::Progress { .. } => false,
-                });
+            let pending = publications.iter_mut().rev().find(|publication| match publication {
+                Publication::State {
+                    monitor, sample: at, ..
+                } => monitor == self && *at == sample,
+                Publication::Progress { .. } => false,
+            });
             if let Some(Publication::State { state: queued, .. }) = pending {
                 *queued = state;
             } else {

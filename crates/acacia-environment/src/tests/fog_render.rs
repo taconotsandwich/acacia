@@ -24,24 +24,14 @@ fn selected_enabled_fog_reaches_the_renderer_and_removal_clears_it() {
     );
     app.update();
     assert_eq!(app.world.resource::<VolumetricMedium>().anisotropy, 0.5);
-    app.world
-        .set_component_enabled::<VolumetricFog>(first, false);
+    app.world.set_component_enabled::<VolumetricFog>(first, false);
     app.update();
     assert_eq!(app.world.resource::<VolumetricMedium>().density, 0.3);
-    app.world
-        .get_component_mut::<VolumetricFog>(second)
-        .unwrap()
-        .anisotropy = f32::NAN;
+    app.world.get_component_mut::<VolumetricFog>(second).unwrap().anisotropy = f32::NAN;
     app.update();
-    assert_eq!(
-        *app.world.resource::<VolumetricMedium>(),
-        VolumetricMedium::default()
-    );
+    assert_eq!(*app.world.resource::<VolumetricMedium>(), VolumetricMedium::default());
     app.world.despawn(first);
     app.world.despawn(second);
     app.update();
-    assert_eq!(
-        *app.world.resource::<VolumetricMedium>(),
-        VolumetricMedium::default()
-    );
+    assert_eq!(*app.world.resource::<VolumetricMedium>(), VolumetricMedium::default());
 }

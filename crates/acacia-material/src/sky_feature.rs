@@ -43,11 +43,7 @@ impl SkyFeature {
         }
         Ok(Self {
             aerial_slices: setting_u32_in_range(settings, "aerial_slices", 32, 1, 128)?,
-            environment_update: SkyEnvironmentUpdate::try_from(setting_u32(
-                settings,
-                "environment_update",
-                0,
-            )?)?,
+            environment_update: SkyEnvironmentUpdate::try_from(setting_u32(settings, "environment_update", 0)?)?,
             clouds_quality: CloudQuality::try_from(setting_u32(settings, "clouds_quality", 0)?)?,
         })
     }
@@ -67,10 +63,7 @@ impl RenderFeature for SkyFeature {
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color("hdr".into()),
-            PipelineSlot::Depth("depth".into()),
-        ]
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
@@ -89,23 +82,17 @@ impl RenderFeature for SkyFeature {
         }
     }
 
-    fn warm(
-        &self,
-        world: &World,
-        _path: acacia_render::feature::RenderingPath,
-    ) -> Result<(), String> {
+    fn warm(&self, world: &World, _path: acacia_render::feature::RenderingPath) -> Result<(), String> {
         acacia_post::atmosphere_apply::warm_atmosphere_apply(world)
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let draws_sky = world
-            .get_resource::<CurrentRenderCameraOutput>()
-            .is_some_and(|output| {
-                output.draws_sky
-                    && output
-                        .environment_effects
-                        .contains(acacia_render::EnvironmentEffects::SKY)
-            });
+        let draws_sky = world.get_resource::<CurrentRenderCameraOutput>().is_some_and(|output| {
+            output.draws_sky
+                && output
+                    .environment_effects
+                    .contains(acacia_render::EnvironmentEffects::SKY)
+        });
         let passes = world
             .get_resource::<EnvironmentPasses>()
             .map(|passes| Arc::clone(&passes.0));
@@ -187,9 +174,7 @@ impl SkyFeature {
 /// Depth state for the skybox pipeline. The shader emits clip depth 1.0
 /// (the far plane), so LessEqual passes only where no geometry wrote a
 /// closer depth; Always here would paint the sky over the whole frame.
-fn skybox_depth_stencil(
-    depth_format: acacia_gpu::api::TextureFormat,
-) -> acacia_gpu::api::DepthStencilState {
+fn skybox_depth_stencil(depth_format: acacia_gpu::api::TextureFormat) -> acacia_gpu::api::DepthStencilState {
     acacia_gpu::api::DepthStencilState {
         format: depth_format,
         depth_write_enabled: Some(false),
@@ -199,9 +184,7 @@ fn skybox_depth_stencil(
     }
 }
 
-fn skybox_multisample_state(
-    target_settings: &RenderTargetSettings,
-) -> acacia_gpu::api::MultisampleState {
+fn skybox_multisample_state(target_settings: &RenderTargetSettings) -> acacia_gpu::api::MultisampleState {
     acacia_gpu::api::MultisampleState {
         count: target_settings.sample_count(),
         ..Default::default()
@@ -250,42 +233,37 @@ impl SkyboxPipelineRes {
         rotation: f32,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
-        let bg_layout =
-            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("skybox"),
-                entries: &[
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Texture {
-                            sample_type: acacia_gpu::api::TextureSampleType::Float {
-                                filterable: true,
-                            },
-                            view_dimension: acacia_gpu::api::TextureViewDimension::Cube,
-                            multisampled: false,
-                        },
-                        count: None,
+        let bg_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+            label: Some("skybox"),
+            entries: &[
+                acacia_gpu::api::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                    ty: acacia_gpu::api::BindingType::Texture {
+                        sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: true },
+                        view_dimension: acacia_gpu::api::TextureViewDimension::Cube,
+                        multisampled: false,
                     },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Sampler(
-                            acacia_gpu::api::SamplerBindingType::Filtering,
-                        ),
-                        count: None,
+                    count: None,
+                },
+                acacia_gpu::api::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                    ty: acacia_gpu::api::BindingType::Sampler(acacia_gpu::api::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                acacia_gpu::api::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                    ty: acacia_gpu::api::BindingType::Buffer {
+                        ty: acacia_gpu::api::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
                     },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 2,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Buffer {
-                            ty: acacia_gpu::api::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                ],
-            })?;
+                    count: None,
+                },
+            ],
+        })?;
 
         let (rotation_sin, rotation_cos) = rotation.rem_euclid(360.0).to_radians().sin_cos();
         let params = SkyboxParams {
@@ -328,13 +306,7 @@ impl SkyboxPipelineRes {
         })?;
 
         Ok(Self {
-            pipeline: skybox_pipeline(
-                gpu,
-                shaders,
-                camera_bg_layout_ref,
-                &bg_layout,
-                target_settings,
-            )?,
+            pipeline: skybox_pipeline(gpu, shaders, camera_bg_layout_ref, &bg_layout, target_settings)?,
             bind_group,
             bg_layout,
             params_buffer,
@@ -363,13 +335,7 @@ impl SkyboxPipelineRes {
         // The stale pipeline goes before its replacement is built.
         drop(pipeline);
         Ok(Self {
-            pipeline: skybox_pipeline(
-                gpu,
-                shaders,
-                &camera_bg_layout,
-                &bg_layout,
-                target_settings,
-            )?,
+            pipeline: skybox_pipeline(gpu, shaders, &camera_bg_layout, &bg_layout, target_settings)?,
             bind_group,
             bg_layout,
             params_buffer,
@@ -412,43 +378,40 @@ fn skybox_pipeline(
         package: &shader_package,
     })?;
 
-    let pipeline_layout =
-        gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-            label: Some("skybox_pipeline"),
-            bind_group_layouts: &[Some(camera_bg_layout), Some(bg_layout)],
-            immediate_size: 0,
-        })?;
+    let pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+        label: Some("skybox_pipeline"),
+        bind_group_layouts: &[Some(camera_bg_layout), Some(bg_layout)],
+        immediate_size: 0,
+    })?;
 
-    Ok(
-        gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
-            label: Some("skybox_pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: acacia_gpu::api::VertexState {
-                module: &shader_module,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(acacia_gpu::api::FragmentState {
-                module: &shader_module,
-                entry_point: Some("fs_main"),
-                targets: &[Some(acacia_gpu::api::ColorTargetState {
-                    format: target_settings.hdr_format,
-                    blend: None,
-                    write_mask: acacia_gpu::api::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: acacia_gpu::api::PrimitiveState {
-                topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                ..Default::default()
-            },
-            depth_stencil: Some(skybox_depth_stencil(target_settings.depth_format)),
-            multisample: skybox_multisample_state(target_settings),
-            multiview_mask: None,
-            cache: None,
-        })?,
-    )
+    Ok(gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
+        label: Some("skybox_pipeline"),
+        layout: Some(&pipeline_layout),
+        vertex: acacia_gpu::api::VertexState {
+            module: &shader_module,
+            entry_point: Some("vs_main"),
+            buffers: &[],
+            compilation_options: Default::default(),
+        },
+        fragment: Some(acacia_gpu::api::FragmentState {
+            module: &shader_module,
+            entry_point: Some("fs_main"),
+            targets: &[Some(acacia_gpu::api::ColorTargetState {
+                format: target_settings.hdr_format,
+                blend: None,
+                write_mask: acacia_gpu::api::ColorWrites::ALL,
+            })],
+            compilation_options: Default::default(),
+        }),
+        primitive: acacia_gpu::api::PrimitiveState {
+            topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+            ..Default::default()
+        },
+        depth_stencil: Some(skybox_depth_stencil(target_settings.depth_format)),
+        multisample: skybox_multisample_state(target_settings),
+        multiview_mask: None,
+        cache: None,
+    })?)
 }
 
 // Compile-time size assertion for SkyboxParams (must be 16 bytes / vec4 aligned)

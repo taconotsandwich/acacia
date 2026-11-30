@@ -17,9 +17,7 @@ path="Keyboard/Space"
     let prepared = input.prepare_asset_maps("fixture", &asset).unwrap();
     input.apply_prepared_asset_maps(prepared);
     let action = input.action_maps.maps["Gameplay"].actions["Jump"].action_id;
-    input.set_provider(Box::new(
-        acacia_input::provider::MockProvider::with_keyboard_and_mouse(),
-    ));
+    input.set_provider(Box::new(acacia_input::provider::MockProvider::with_keyboard_and_mouse()));
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_resource(input);
@@ -29,17 +27,8 @@ path="Keyboard/Space"
         let mut key = super::super::bindings::empty_key();
         // SAFETY: `scheme_len` is 0, the documented case in which `scheme_ptr` may be null, so the
         // export reads no scheme bytes; `key` is a local borrowed exclusively for the out slot.
-        let status = unsafe {
-            acacia_input_binding_resolve(
-                0,
-                action.0,
-                std::ptr::null(),
-                0,
-                0,
-                0,
-                Out::from(&mut key),
-            )
-        };
+        let status =
+            unsafe { acacia_input_binding_resolve(0, action.0, std::ptr::null(), 0, 0, 0, Out::from(&mut key)) };
         assert_eq!(status, StatusCode::Ok);
         acacia_input_rebind_start(Some(&key), 0, 0.0, 0)
     })
@@ -67,10 +56,7 @@ path="Keyboard/Space"
     })
     .expect("no world is bound");
     assert_eq!((first, second, state.status), (1, 1, 1));
-    let events = app
-        .world
-        .read_events::<acacia_input::InputRebindFinished>()
-        .unwrap();
+    let events = app.world.read_events::<acacia_input::InputRebindFinished>().unwrap();
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].rebind.id(), handle);
     assert_eq!(

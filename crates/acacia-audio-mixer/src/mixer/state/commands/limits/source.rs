@@ -7,17 +7,14 @@ impl MixerEngine {
         if let AudioCommand::SetVoiceTapeSpeed { speed, ramp, .. } = command {
             return !speed.is_finite() || !(0.0..=1.0).contains(speed) || ramp.validate().is_err();
         }
-        if let AudioCommand::PlayMidi { sampler, .. } | AudioCommand::ReplaceMidi { sampler, .. } =
-            command
-        {
+        if let AudioCommand::PlayMidi { sampler, .. } | AudioCommand::ReplaceMidi { sampler, .. } = command {
             return sampler.sample_rate() != self.output_sample_rate;
         }
         if let AudioCommand::PlaySourceGraph { graph, .. } = command {
             return graph.sample_rate() != self.output_sample_rate || graph.has_control();
         }
         if let AudioCommand::ReplaceSourceGraph { replacement, .. } = command {
-            return replacement.sample_rate() != self.output_sample_rate
-                || replacement.has_control();
+            return replacement.sample_rate() != self.output_sample_rate || replacement.has_control();
         }
         if let AudioCommand::SetGranular { options, .. } = command {
             return options.validate().is_err();
@@ -33,8 +30,8 @@ impl MixerEngine {
                 || !interpolation_seconds.is_finite()
                 || !(0.0..=600.0).contains(interpolation_seconds);
         }
-        if let AudioCommand::PlayOscillator { oscillator, .. }
-        | AudioCommand::SetOscillator { oscillator, .. } = command
+        if let AudioCommand::PlayOscillator { oscillator, .. } | AudioCommand::SetOscillator { oscillator, .. } =
+            command
         {
             return oscillator.validate(self.output_sample_rate).is_err();
         }
@@ -53,10 +50,7 @@ impl MixerEngine {
         }
         let stream_shape = match command {
             AudioCommand::PlayStream {
-                stream,
-                release,
-                start,
-                ..
+                stream, release, start, ..
             } => Some((stream, release.as_ref(), start.loop_region.as_ref())),
             AudioCommand::ReplaceStream {
                 stream,
@@ -84,8 +78,7 @@ impl MixerEngine {
                 return true;
             }
             if loop_region.is_some_and(|region| {
-                region.start >= region.end
-                    || region.end > u64::MAX / u64::from(stream.channels().max(1))
+                region.start >= region.end || region.end > u64::MAX / u64::from(stream.channels().max(1))
             }) {
                 return true;
             }
@@ -102,8 +95,7 @@ impl MixerEngine {
                 }
                 (*clip_sample_rate, *clip_channels)
             }
-            AudioCommand::PlayStream { stream, .. }
-            | AudioCommand::ReplaceStream { stream, .. } => {
+            AudioCommand::PlayStream { stream, .. } | AudioCommand::ReplaceStream { stream, .. } => {
                 let stream = stream.monitor();
                 (stream.sample_rate(), stream.channels())
             }
@@ -112,7 +104,6 @@ impl MixerEngine {
         if sample_rate == 0 || channels == 0 || channels > self.render_limits.max_source_channels {
             return true;
         }
-        sample_rate as f64 / self.output_sample_rate as f64
-            > f64::from(self.render_limits.max_rate_ratio)
+        sample_rate as f64 / self.output_sample_rate as f64 > f64::from(self.render_limits.max_rate_ratio)
     }
 }

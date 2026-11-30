@@ -30,19 +30,14 @@ impl GraphScratch {
             name: "graph buffers",
             reason: "capacity exceeds the addressable range",
         };
-        let samples = limits
-            .max_frames
-            .checked_mul(limits.out_channels)
-            .ok_or_else(invalid)?;
+        let samples = limits.max_frames.checked_mul(limits.out_channels).ok_or_else(invalid)?;
         samples
             .checked_mul(size_of::<f32>())
             .filter(|bytes| *bytes <= isize::MAX as usize)
             .ok_or_else(invalid)?;
         let modulation_bytes = limits
             .max_frames
-            .checked_mul(size_of::<
-                [f32; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
-            >())
+            .checked_mul(size_of::<[f32; acacia_audio_voice::voice::modulation::MAX_MODULATORS]>())
             .and_then(|bytes| bytes.checked_mul(2))
             .filter(|bytes| *bytes <= isize::MAX as usize)
             .ok_or_else(invalid)?;
@@ -101,11 +96,7 @@ impl BusGraph {
             };
             let mut effects = EffectChain::from_config(config, limits, sample_rate, memory)?;
             effects.sync_modulation(&self.buses[index].modulators);
-            Ok(BusPreparation {
-                mix,
-                history,
-                effects,
-            })
+            Ok(BusPreparation { mix, history, effects })
         })?;
         let hdr = HopTables::new(self.buses.len(), limits, memory)?;
         let vcas = DspBuffer::try_from_fn(self.vcas.len(), memory, |index| {

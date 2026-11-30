@@ -40,12 +40,7 @@ use acacia_api_desc::ComponentCategory;
 
 mod script_reference_options;
 
-pub(in crate::presentation) fn node(
-    id: &str,
-    name: &str,
-    parent: Option<&str>,
-    order: i32,
-) -> Node {
+pub(in crate::presentation) fn node(id: &str, name: &str, parent: Option<&str>, order: i32) -> Node {
     Node::new(id, name)
         .with_parent_id(parent.map(str::to_string))
         .with_order(order)
@@ -68,26 +63,15 @@ pub(in crate::presentation) fn node_with_scripts(
     node
 }
 
-pub(in crate::presentation) fn ref_option_pairs(
-    rows: &[ReferenceOptionRow],
-) -> Vec<(String, String)> {
+pub(in crate::presentation) fn ref_option_pairs(rows: &[ReferenceOptionRow]) -> Vec<(String, String)> {
     rows.iter()
         .map(|row| (row.label.to_string(), row.value.to_string()))
         .collect()
 }
 
-pub(in crate::presentation) fn ref_option_tree(
-    rows: &[ReferenceOptionRow],
-) -> Vec<(String, String, i32, bool)> {
+pub(in crate::presentation) fn ref_option_tree(rows: &[ReferenceOptionRow]) -> Vec<(String, String, i32, bool)> {
     rows.iter()
-        .map(|row| {
-            (
-                row.label.to_string(),
-                row.value.to_string(),
-                row.depth,
-                row.is_folder,
-            )
-        })
+        .map(|row| (row.label.to_string(), row.value.to_string(), row.depth, row.is_folder))
         .collect()
 }
 
@@ -120,10 +104,7 @@ fn the_game_view_offers_a_free_size_and_the_players_window_size() {
     };
     let sizes = GameViewSettings::sizes((640, 360));
     assert_eq!(sizes[..2], [GameViewSize::Free, player]);
-    assert_eq!(
-        GameViewSettings::default().size((640, 360)),
-        Some(GameViewSize::Free)
-    );
+    assert_eq!(GameViewSettings::default().size((640, 360)), Some(GameViewSize::Free));
     let chosen = |profile_index| {
         let mut settings = GameViewSettings::default();
         settings.profile_index = profile_index;
@@ -133,19 +114,11 @@ fn the_game_view_offers_a_free_size_and_the_players_window_size() {
     assert_eq!(chosen(12), None);
     assert_eq!(chosen(-1), None);
     assert_eq!(
-        sizes[..2]
-            .iter()
-            .copied()
-            .map(GameViewSize::label)
-            .collect::<Vec<_>>(),
+        sizes[..2].iter().copied().map(GameViewSize::label).collect::<Vec<_>>(),
         ["Free", "Player (640 x 360)"]
     );
     assert_eq!(
-        sizes[..2]
-            .iter()
-            .copied()
-            .map(GameViewSize::aspect)
-            .collect::<Vec<_>>(),
+        sizes[..2].iter().copied().map(GameViewSize::aspect).collect::<Vec<_>>(),
         [None, Some(16.0 / 9.0)]
     );
 }

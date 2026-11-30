@@ -11,10 +11,7 @@ pub enum ReflectLiveEdit {
 }
 
 impl ReflectLiveEdit {
-    pub(super) fn apply(
-        &self,
-        context: &mut AudioLiveContext<'_>,
-    ) -> Result<AudioLiveEditResult, AudioError> {
+    pub(super) fn apply(&self, context: &mut AudioLiveContext<'_>) -> Result<AudioLiveEditResult, AudioError> {
         match self {
             Self::Settings { settings } => context.audio.set_reflection_settings(*settings)?,
         }

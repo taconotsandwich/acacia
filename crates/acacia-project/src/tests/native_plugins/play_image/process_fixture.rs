@@ -8,9 +8,7 @@ const STARTED_ENV: &str = "ACACIA_PLAY_IMAGE_FIXTURE_STARTED";
 
 pub(super) fn run_in_subprocess() -> bool {
     let thread = std::thread::current();
-    let name = thread
-        .name()
-        .expect("the test runner names each test thread");
+    let name = thread.name().expect("the test runner names each test thread");
     if std::env::var(TEST_ENV).ok().as_deref() == Some(name) {
         let started = std::env::var_os(STARTED_ENV).expect("parent supplies the start marker");
         std::fs::write(started, name).unwrap();

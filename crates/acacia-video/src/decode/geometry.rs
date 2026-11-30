@@ -204,14 +204,7 @@ impl DisplayGeometry {
         let column = |vector: [f32; 2]| [vector[0] * mirror * scale[0], vector[1] * scale[1]];
         let [ax, ay] = column(along_x);
         let [bx, by] = column(along_y);
-        [
-            ax,
-            ay,
-            bx,
-            by,
-            x + coded_x(origin[0]) * width,
-            y + origin[1] * height,
-        ]
+        [ax, ay, bx, by, x + coded_x(origin[0]) * width, y + origin[1] * height]
     }
 }
 

@@ -1,7 +1,7 @@
 use super::{RpcTarget, ScriptRpcError, ScriptRpcInbox, script_commands::ScriptRpcRequest};
 use crate::replication::{
-    EcsIrReplicationStatus, NetworkEntityMappings, NetworkEntityRegistry, NetworkScriptCommands,
-    NetworkScriptExt, ReplicationBridgeSession, script::NativeScriptReplication,
+    EcsIrReplicationStatus, NetworkEntityMappings, NetworkEntityRegistry, NetworkScriptCommands, NetworkScriptExt,
+    ReplicationBridgeSession, script::NativeScriptReplication,
 };
 use acacia_ecs::Component;
 use acacia_script_rs::rpc::{ScriptRpcInvocationError, ScriptRpcMethods};
@@ -66,9 +66,7 @@ pub fn decode_arguments<T: DeserializeOwned>(
     arguments: &[u8],
 ) -> Result<T, ScriptRpcInvocationError> {
     super::wire::decode_with_entities(arguments, |id| {
-        if ctx.resource::<NetworkEntityRegistry>().is_none()
-            && ctx.resource::<NetworkEntityMappings>().is_none()
-        {
+        if ctx.resource::<NetworkEntityRegistry>().is_none() && ctx.resource::<NetworkEntityMappings>().is_none() {
             tracing::warn!(
                 "an EntityRef RPC argument cannot be resolved: the host exposes neither \
                  NetworkEntityRegistry nor NetworkEntityMappings to scripts"
@@ -95,11 +93,7 @@ pub fn send<T: Component + ScriptRpcMethods>(
         .iter()
         .find(|entry| entry.id == method)
         .ok_or(ScriptRpcError::UnknownMethod)?;
-    if ctx
-        .resource::<ScriptRpcInbox>()
-        .and_then(|inbox| inbox.method(method))
-        != Some(*expected)
-    {
+    if ctx.resource::<ScriptRpcInbox>().and_then(|inbox| inbox.method(method)) != Some(*expected) {
         return Err(ScriptRpcError::UnknownMethod);
     }
     let script_type = acacia_scripting_core::ScriptTypeId(expected.script_type);

@@ -34,11 +34,7 @@ fn rejected_commit_is_abortable_and_preserves_world_handles_revisions_and_epoch(
         .records::<PreparedPlanHeader>(64, 1, "rejected prepared plan")
         .unwrap()[0];
     let adoption = fetched
-        .records::<AdoptionIdentity>(
-            plan.adoptions_offset,
-            plan.adoption_count,
-            "rejected adoption identity",
-        )
+        .records::<AdoptionIdentity>(plan.adoptions_offset, plan.adoption_count, "rejected adoption identity")
         .unwrap()[0];
     let retirement_digest = fixture
         .world
@@ -87,10 +83,7 @@ fn rejected_commit_is_abortable_and_preserves_world_handles_revisions_and_epoch(
             .get_component::<ScriptReferenceTable>(fixture.entity)
             .is_none()
     );
-    assert_eq!(
-        fixture.world.resource::<ScriptStorageEpoch>().get(),
-        initial_epoch
-    );
+    assert_eq!(fixture.world.resource::<ScriptStorageEpoch>().get(), initial_epoch);
     assert!(drain_mutations(&mut fixture.world).is_empty());
     let aborted = exchange(
         &mut fixture.world,
@@ -147,11 +140,7 @@ fn created_table_commit_writes_fixed_and_dynamic_sources_before_archetype_move()
         .records::<PreparedPlanHeader>(64, 1, "fixed/dynamic prepared plan")
         .unwrap()[0];
     let adoption = fetched
-        .records::<AdoptionIdentity>(
-            plan.adoptions_offset,
-            plan.adoption_count,
-            "fixed/dynamic adoption",
-        )
+        .records::<AdoptionIdentity>(plan.adoptions_offset, plan.adoption_count, "fixed/dynamic adoption")
         .unwrap()[0];
     let retirement_digest = fixture
         .world

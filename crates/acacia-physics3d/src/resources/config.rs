@@ -1,7 +1,6 @@
 #[cfg(any(feature = "authoring", test))]
 use acacia_app::{
-    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema,
-    SettingsSection,
+    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema, SettingsSection,
 };
 use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
 use acacia_binary::Table;
@@ -114,9 +113,7 @@ impl PhysicsConfig3D {
     pub(crate) fn fixed_update_delta(&self, clock: Option<&FixedTimestep>) -> f32 {
         self.validate()
             .unwrap_or_else(|error| panic!("invalid PhysicsConfig3D: {error}"));
-        let delta = clock
-            .map(|clock| clock.fixed_delta_secs)
-            .unwrap_or(self.fixed_timestep);
+        let delta = clock.map(|clock| clock.fixed_delta_secs).unwrap_or(self.fixed_timestep);
         assert!(
             delta.is_finite() && (1e-5..=0.1).contains(&delta),
             "FixedTimestep.fixed_delta_secs must be finite and between 0.00001 and 0.1, found {delta}"
@@ -136,10 +133,7 @@ impl SettingsProvider for PhysicsConfig3D {
         Ok(config)
     }
 
-    fn prepare_apply(
-        self,
-        _world: &acacia_ecs::World,
-    ) -> Result<PreparedSettingsApply, SettingsError> {
+    fn prepare_apply(self, _world: &acacia_ecs::World) -> Result<PreparedSettingsApply, SettingsError> {
         self.validate()?;
         Ok(Box::new(move |world| {
             world.insert_resource(self);
@@ -163,10 +157,7 @@ impl AuthoringSettingsProvider for PhysicsConfig3D {
                 Value::Float(self.gravity.z as f64),
             ]),
         );
-        table.insert(
-            "fixed_timestep".to_string(),
-            Value::Float(self.fixed_timestep as f64),
-        );
+        table.insert("fixed_timestep".to_string(), Value::Float(self.fixed_timestep as f64));
         table.insert(
             "velocity_iterations".to_string(),
             Value::Integer(self.velocity_iterations as i64),
@@ -175,10 +166,7 @@ impl AuthoringSettingsProvider for PhysicsConfig3D {
             "position_iterations".to_string(),
             Value::Integer(self.position_iterations as i64),
         );
-        table.insert(
-            "max_velocity".to_string(),
-            Value::Float(self.max_velocity as f64),
-        );
+        table.insert("max_velocity".to_string(), Value::Float(self.max_velocity as f64));
         table.insert(
             "linear_sleep_threshold".to_string(),
             Value::Float(self.linear_sleep_threshold as f64),
@@ -219,10 +207,7 @@ impl AuthoringSettingsProvider for PhysicsConfig3D {
                             label: "Fixed Timestep".to_string(),
                             field_type: SettingsFieldType::Float,
                             tooltip: Some("Physics update interval in seconds".to_string()),
-                            range: Some(SettingsRange {
-                                min: 0.001,
-                                max: 0.1,
-                            }),
+                            range: Some(SettingsRange { min: 0.001, max: 0.1 }),
                             variants: None,
                         },
                         SettingsFieldDef {
@@ -245,9 +230,7 @@ impl AuthoringSettingsProvider for PhysicsConfig3D {
                             key: "ccd_enabled".to_string(),
                             label: "CCD Enabled".to_string(),
                             field_type: SettingsFieldType::Bool,
-                            tooltip: Some(
-                                "Global continuous collision detection toggle".to_string(),
-                            ),
+                            tooltip: Some("Global continuous collision detection toggle".to_string()),
                             range: None,
                             variants: None,
                         },
@@ -255,10 +238,7 @@ impl AuthoringSettingsProvider for PhysicsConfig3D {
                             key: "queries_hit_triggers".to_string(),
                             label: "Queries Hit Triggers".to_string(),
                             field_type: SettingsFieldType::Bool,
-                            tooltip: Some(
-                                "Whether physics queries include trigger colliders by default"
-                                    .to_string(),
-                            ),
+                            tooltip: Some("Whether physics queries include trigger colliders by default".to_string()),
                             range: None,
                             variants: None,
                         },
@@ -271,9 +251,7 @@ impl AuthoringSettingsProvider for PhysicsConfig3D {
                             key: "linear_sleep_threshold".to_string(),
                             label: "Linear Threshold".to_string(),
                             field_type: SettingsFieldType::Float,
-                            tooltip: Some(
-                                "Linear velocity below which bodies can sleep".to_string(),
-                            ),
+                            tooltip: Some("Linear velocity below which bodies can sleep".to_string()),
                             range: None,
                             variants: None,
                         },
@@ -281,9 +259,7 @@ impl AuthoringSettingsProvider for PhysicsConfig3D {
                             key: "angular_sleep_threshold".to_string(),
                             label: "Angular Threshold".to_string(),
                             field_type: SettingsFieldType::Float,
-                            tooltip: Some(
-                                "Angular velocity below which bodies can sleep".to_string(),
-                            ),
+                            tooltip: Some("Angular velocity below which bodies can sleep".to_string()),
                             range: None,
                             variants: None,
                         },
@@ -291,10 +267,7 @@ impl AuthoringSettingsProvider for PhysicsConfig3D {
                             key: "sleep_time_threshold".to_string(),
                             label: "Time Threshold".to_string(),
                             field_type: SettingsFieldType::Float,
-                            tooltip: Some(
-                                "Duration (seconds) below velocity threshold before sleeping"
-                                    .to_string(),
-                            ),
+                            tooltip: Some("Duration (seconds) below velocity threshold before sleeping".to_string()),
                             range: None,
                             variants: None,
                         },

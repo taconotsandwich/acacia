@@ -46,9 +46,9 @@ pub(super) fn recover_pending_locked(
     let journal_root = journal_directory(project_root);
     let staging_root = staging_directory(project_root);
     if entry_exists(&journal_root)? || entry_exists(&staging_root)? {
-        write_fence.mark_pending().map_err(|error| {
-            format!("failed to publish project import recovery marker: {error}")
-        })?;
+        write_fence
+            .mark_pending()
+            .map_err(|error| format!("failed to publish project import recovery marker: {error}"))?;
     }
     cleanup_retired_directories(project_root)?;
     if entry_exists(&staging_root)? {
@@ -56,9 +56,9 @@ pub(super) fn recover_pending_locked(
     }
     if !entry_exists(&journal_root)? {
         if write_fence.recovery_pending() {
-            write_fence.authorize_pending_recovery().map_err(|error| {
-                format!("failed to authorize marker-only package recovery: {error}")
-            })?;
+            write_fence
+                .authorize_pending_recovery()
+                .map_err(|error| format!("failed to authorize marker-only package recovery: {error}"))?;
         }
         return Ok(PackageRefreshRecoveryOutcome::None);
     }
@@ -89,9 +89,7 @@ pub(super) fn recover_pending_locked(
         if let Some(candidate_head) = candidate_head.as_ref() {
             write_fence
                 .open_generation(candidate_head)
-                .map_err(|error| {
-                    format!("failed to validate committed project import generation: {error}")
-                })?;
+                .map_err(|error| format!("failed to validate committed project import generation: {error}"))?;
         }
         write_fence
             .authorize_pending_recovery()
@@ -108,9 +106,7 @@ pub(super) fn recover_pending_locked(
                 Ok((_store, lease)) => lease,
                 Err(failure) => {
                     let (error, _lease) = failure.into_error_and_lease();
-                    return Err(format!(
-                        "failed to restore committed project import HEAD: {error}"
-                    ));
+                    return Err(format!("failed to restore committed project import HEAD: {error}"));
                 }
             }
         } else {
@@ -170,11 +166,7 @@ fn recover_uncommitted(
     };
     let head_is_original = current_head == original_head;
     let head_is_candidate = candidate_head.as_ref() == Some(&current_head);
-    if !head_is_original
-        && candidate_head.is_some()
-        && !head_is_candidate
-        && current_manifest != original_manifest
-    {
+    if !head_is_original && candidate_head.is_some() && !head_is_candidate && current_manifest != original_manifest {
         return Err(format!(
             "project import HEAD changed outside the pending package refresh: \
              original {}, candidate {}, current {}",

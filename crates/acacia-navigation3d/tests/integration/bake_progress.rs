@@ -80,10 +80,7 @@ fn progress_callback_fractions_are_monotonically_increasing() {
     let observed = fractions.lock().unwrap().clone();
     assert_eq!(observed.len(), 6);
     for pair in observed.windows(2) {
-        assert!(
-            pair[1] > pair[0],
-            "fractions must be strictly increasing: {observed:?}"
-        );
+        assert!(pair[1] > pair[0], "fractions must be strictly increasing: {observed:?}");
     }
     assert_eq!(observed[0], 0.0);
     assert_eq!(observed[5], 1.0);
@@ -103,10 +100,7 @@ fn bake_async_progress_callback_runs_on_worker_thread() {
     let handle = builder.bake_async(&AgentType::default(), &small_quad_settings());
     let _ = handle.wait().expect("async bake should succeed");
     let observed = *worker_thread.lock().unwrap();
-    assert!(
-        observed.is_some(),
-        "callback should have fired at least once"
-    );
+    assert!(observed.is_some(), "callback should have fired at least once");
     assert_ne!(
         observed.unwrap(),
         main_thread,

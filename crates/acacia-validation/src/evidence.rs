@@ -1,9 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    EvidenceBundle, EvidenceDefinitionId, EvidenceDigest, MutationEvidence, MutationOutcome,
-    NegativeControlId, OracleId, RequirementId, RunProvenance, TargetCardinality,
-    ValidationOutcome,
+    EvidenceBundle, EvidenceDefinitionId, EvidenceDigest, MutationEvidence, MutationOutcome, NegativeControlId,
+    OracleId, RequirementId, RunProvenance, TargetCardinality, ValidationOutcome,
     evidence_digest::canonical_digest,
     evidence_error::{EvidenceIssue, EvidenceValidationError, ObservationKind, finish_validation},
     evidence_validation::{digest_is_well_formed, validate_digest},
@@ -166,13 +165,7 @@ impl EvidenceArtifact {
                 });
             }
         }
-        validate_digest(
-            &self.digest,
-            "artifact",
-            Some(mapping_index),
-            Some(observation),
-            issues,
-        );
+        validate_digest(&self.digest, "artifact", Some(mapping_index), Some(observation), issues);
         if self.byte_len != self.content.len() {
             issues.push(EvidenceIssue::ArtifactLengthMismatch {
                 mapping_index,
@@ -181,9 +174,7 @@ impl EvidenceArtifact {
                 actual: self.content.len(),
             });
         }
-        if digest_is_well_formed(&self.digest)
-            && self.digest != EvidenceDigest::from_bytes(&self.content)
-        {
+        if digest_is_well_formed(&self.digest) && self.digest != EvidenceDigest::from_bytes(&self.content) {
             issues.push(EvidenceIssue::ArtifactDigestMismatch {
                 mapping_index,
                 observation,
@@ -351,12 +342,7 @@ impl EvidenceObservation {
             observed_count.as_bytes(),
             target_list_len.as_bytes(),
         ];
-        fields.extend(
-            self.targets
-                .observed_targets
-                .iter()
-                .map(|target| target.as_bytes()),
-        );
+        fields.extend(self.targets.observed_targets.iter().map(|target| target.as_bytes()));
         canonical_digest("acacia-validation-observation", fields)
     }
 }
@@ -482,8 +468,7 @@ impl EvidenceMapping {
             mutation,
             observation,
         });
-        self.negative_controls
-            .sort_by(|left, right| left.id.cmp(&right.id));
+        self.negative_controls.sort_by(|left, right| left.id.cmp(&right.id));
         let bundle = EvidenceBundle {
             run: run.clone(),
             mappings: vec![self.clone()],
@@ -536,8 +521,7 @@ impl EvidenceMapping {
     }
 
     pub(crate) fn canonicalize(&mut self) {
-        self.negative_controls
-            .sort_by(|left, right| left.id.cmp(&right.id));
+        self.negative_controls.sort_by(|left, right| left.id.cmp(&right.id));
     }
 
     pub(crate) fn expected_evidence_id(&self) -> EvidenceDigest {

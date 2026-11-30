@@ -1,15 +1,12 @@
 use super::{
-    AudioConfig, BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig,
-    VcaConfig, deserialize_device_id, deserialize_finite_float,
+    AudioConfig, BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig, VcaConfig,
+    deserialize_device_id, deserialize_finite_float,
 };
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test, feature = "test-support"))]
 use serde::Serialize;
 #[derive(Deserialize)]
-#[cfg_attr(
-    any(feature = "authoring", test, feature = "test-support"),
-    derive(Serialize)
-)]
+#[cfg_attr(any(feature = "authoring", test, feature = "test-support"), derive(Serialize))]
 #[serde(default)]
 pub(super) struct AudioConfigTable {
     sample_rate: u32,

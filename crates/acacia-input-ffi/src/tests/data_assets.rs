@@ -1,9 +1,5 @@
-use acacia_scripting_core::{
-    StatusCode, data_dispatch::DataDispatcher, data_store::DataAssetStore,
-};
-use acacia_scripting_ffi::ffi::data_asset::{
-    acacia_data_evict, acacia_data_load, acacia_data_reload,
-};
+use acacia_scripting_core::{StatusCode, data_dispatch::DataDispatcher, data_store::DataAssetStore};
+use acacia_scripting_ffi::ffi::data_asset::{acacia_data_evict, acacia_data_load, acacia_data_reload};
 use std::sync::Mutex;
 static PRE_CACHE_TEST_LOCK: Mutex<()> = Mutex::new(());
 static LOAD_CALLS: Mutex<Vec<(String, Vec<u8>)>> = Mutex::new(Vec::new());
@@ -84,28 +80,13 @@ path = "Keyboard/Space"
     ))
 }
 
-fn dispatch_input_asset(
-    world: &mut acacia_ecs::World,
-    id: &str,
-    payload: &[u8],
-    reload: bool,
-) -> StatusCode {
+fn dispatch_input_asset(world: &mut acacia_ecs::World, id: &str, payload: &[u8], reload: bool) -> StatusCode {
     // SAFETY: `id` and `payload` are live for their whole lengths.
     acacia_scripting_core::ffi::world_ptr::enter_world(world, |_| unsafe {
         if reload {
-            acacia_data_reload(
-                id.as_ptr(),
-                id.len() as i32,
-                payload.as_ptr(),
-                payload.len() as i32,
-            )
+            acacia_data_reload(id.as_ptr(), id.len() as i32, payload.as_ptr(), payload.len() as i32)
         } else {
-            acacia_data_load(
-                id.as_ptr(),
-                id.len() as i32,
-                payload.as_ptr(),
-                payload.len() as i32,
-            )
+            acacia_data_load(id.as_ptr(), id.len() as i32, payload.as_ptr(), payload.len() as i32)
         }
     })
     .expect("no world is bound")
@@ -113,38 +94,24 @@ fn dispatch_input_asset(
 
 #[test]
 fn duplicate_action_key_across_assets_is_a_config_error_before_managed_load() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
     let mut world = acacia_ecs::World::new();
     install_test_data_bridge(&mut world, &["InputActionMapAsset"]);
     let first = input_asset_payload("Gameplay", "gameplay", "shared-action");
     let duplicate = input_asset_payload("Menu", "menu", "shared-action");
-    assert_eq!(
-        dispatch_input_asset(&mut world, "first", &first, false),
-        StatusCode::Ok
-    );
+    assert_eq!(dispatch_input_asset(&mut world, "first", &first, false), StatusCode::Ok);
     let status = dispatch_input_asset(&mut world, "second", &duplicate, false);
     assert_eq!(status, StatusCode::InternalError);
     assert_eq!(LOAD_CALLS.lock().unwrap().len(), 1);
     assert!(world.resource::<DataAssetStore>().get("second").is_none());
-    assert_eq!(
-        world
-            .resource::<DataAssetStore>()
-            .get("first")
-            .unwrap()
-            .payload,
-        first
-    );
+    assert_eq!(world.resource::<DataAssetStore>().get("first").unwrap().payload, first);
     assert_eq!(world.resource::<InputResource>().action_maps.maps.len(), 1);
 }
 
 #[test]
 fn duplicate_map_key_across_assets_is_a_config_error_before_managed_reload() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
     let mut world = acacia_ecs::World::new();
     install_test_data_bridge(&mut world, &["InputActionMapAsset"]);
@@ -152,10 +119,7 @@ fn duplicate_map_key_across_assets_is_a_config_error_before_managed_reload() {
     let first = input_asset_payload("Gameplay", "shared-map", "first-action");
     let second = input_asset_payload("Menu", "menu", "second-action");
     let duplicate = input_asset_payload("RenamedMenu", "shared-map", "second-action");
-    assert_eq!(
-        dispatch_input_asset(&mut world, "first", &first, false),
-        StatusCode::Ok
-    );
+    assert_eq!(dispatch_input_asset(&mut world, "first", &first, false), StatusCode::Ok);
     assert_eq!(
         dispatch_input_asset(&mut world, "second", &second, false),
         StatusCode::Ok
@@ -166,11 +130,7 @@ fn duplicate_map_key_across_assets_is_a_config_error_before_managed_reload() {
     );
     assert_eq!(LOAD_CALLS.lock().unwrap().len(), 2);
     assert_eq!(
-        world
-            .resource::<DataAssetStore>()
-            .get("second")
-            .unwrap()
-            .payload,
+        world.resource::<DataAssetStore>().get("second").unwrap().payload,
         second
     );
     let input = world.resource::<InputResource>();
@@ -181,9 +141,7 @@ fn duplicate_map_key_across_assets_is_a_config_error_before_managed_reload() {
 
 #[test]
 fn replacing_one_asset_removes_only_its_old_maps() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     for reload in [false, true] {
         reset_for_test();
         let mut world = acacia_ecs::World::new();
@@ -192,10 +150,7 @@ fn replacing_one_asset_removes_only_its_old_maps() {
         let first = input_asset_payload("Gameplay", "gameplay", "first-action");
         let second = input_asset_payload("Menu", "menu", "second-action");
         let replacement = input_asset_payload("Movement", "gameplay", "first-action");
-        assert_eq!(
-            dispatch_input_asset(&mut world, "first", &first, false),
-            StatusCode::Ok
-        );
+        assert_eq!(dispatch_input_asset(&mut world, "first", &first, false), StatusCode::Ok);
         assert_eq!(
             dispatch_input_asset(&mut world, "second", &second, false),
             StatusCode::Ok
@@ -211,19 +166,11 @@ fn replacing_one_asset_removes_only_its_old_maps() {
         assert!(input.action_maps.maps.contains_key("Menu"));
         drop(input);
         assert_eq!(
-            world
-                .resource::<DataAssetStore>()
-                .get("first")
-                .unwrap()
-                .payload,
+            world.resource::<DataAssetStore>().get("first").unwrap().payload,
             replacement
         );
         assert_eq!(
-            world
-                .resource::<DataAssetStore>()
-                .get("second")
-                .unwrap()
-                .payload,
+            world.resource::<DataAssetStore>().get("second").unwrap().payload,
             second
         );
     }
@@ -231,18 +178,13 @@ fn replacing_one_asset_removes_only_its_old_maps() {
 
 #[test]
 fn failed_managed_load_keeps_native_maps_and_cached_payload_unchanged() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
     let mut world = acacia_ecs::World::new();
     install_test_data_bridge(&mut world, &["InputActionMapAsset"]);
     let first = input_asset_payload("Gameplay", "gameplay", "first-action");
     let replacement = input_asset_payload("Movement", "gameplay", "first-action");
-    assert_eq!(
-        dispatch_input_asset(&mut world, "first", &first, false),
-        StatusCode::Ok
-    );
+    assert_eq!(dispatch_input_asset(&mut world, "first", &first, false), StatusCode::Ok);
     world.resource_mut::<DataDispatcher>().load = Some(failing_load_fn);
     assert_eq!(
         dispatch_input_asset(&mut world, "first", &replacement, false),
@@ -252,30 +194,18 @@ fn failed_managed_load_keeps_native_maps_and_cached_payload_unchanged() {
     assert_eq!(input.action_maps.maps.len(), 1);
     assert!(input.action_maps.maps.contains_key("Gameplay"));
     drop(input);
-    assert_eq!(
-        world
-            .resource::<DataAssetStore>()
-            .get("first")
-            .unwrap()
-            .payload,
-        first
-    );
+    assert_eq!(world.resource::<DataAssetStore>().get("first").unwrap().payload, first);
 }
 
 #[test]
 fn evicting_an_asset_frees_only_its_owned_map_identities() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
     let mut world = acacia_ecs::World::new();
     install_test_data_bridge(&mut world, &["InputActionMapAsset"]);
     let first = input_asset_payload("Gameplay", "gameplay", "first-action");
     let second = input_asset_payload("Menu", "menu", "second-action");
-    assert_eq!(
-        dispatch_input_asset(&mut world, "first", &first, false),
-        StatusCode::Ok
-    );
+    assert_eq!(dispatch_input_asset(&mut world, "first", &first, false), StatusCode::Ok);
     assert_eq!(
         dispatch_input_asset(&mut world, "second", &second, false),
         StatusCode::Ok
@@ -287,13 +217,7 @@ fn evicting_an_asset_frees_only_its_owned_map_identities() {
     .expect("no world is bound");
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(world.resource::<InputResource>().action_maps.maps.len(), 1);
-    assert!(
-        world
-            .resource::<InputResource>()
-            .action_maps
-            .maps
-            .contains_key("Menu")
-    );
+    assert!(world.resource::<InputResource>().action_maps.maps.contains_key("Menu"));
     assert!(world.resource::<DataAssetStore>().get("first").is_none());
     assert_eq!(
         dispatch_input_asset(&mut world, "new-owner", &first, false),
@@ -307,9 +231,7 @@ extern "C" fn failing_evict_input(_id: *const u8, _len: i32) -> i32 {
 
 #[test]
 fn failed_managed_eviction_keeps_owned_maps_and_cached_payload() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
     let mut world = acacia_ecs::World::new();
     install_test_data_bridge(&mut world, &["InputActionMapAsset"]);
@@ -333,11 +255,7 @@ fn failed_managed_eviction_keeps_owned_maps_and_cached_payload() {
             .contains_key("Gameplay")
     );
     assert_eq!(
-        world
-            .resource::<DataAssetStore>()
-            .get("first")
-            .unwrap()
-            .payload,
+        world.resource::<DataAssetStore>().get("first").unwrap().payload,
         payload
     );
 }

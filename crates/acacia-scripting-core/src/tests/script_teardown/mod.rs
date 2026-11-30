@@ -7,9 +7,8 @@ use super::*;
 use crate::dispatch::ScriptDispatcher;
 use crate::managed_dispatch::ManagedDispatchState;
 use crate::script_packet::{
-    DispatchControlRecord, DispatchLifecycleEntry, Opcode, PACKET_FLAG_RESPONSE,
-    PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl,
-    ScriptStorageEpoch,
+    DispatchControlRecord, DispatchLifecycleEntry, Opcode, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader,
+    PacketStatus, PacketView, ScriptDispatchControl, ScriptStorageEpoch,
 };
 use crate::{ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeMap};
 use {
@@ -34,11 +33,7 @@ unsafe extern "C" fn capture_teardown(packet_ptr: *mut u8, packet_len: u32) -> u
         let request = view.header();
         assert_eq!(request.opcode, Opcode::DispatchControl);
         let controls = view
-            .records::<DispatchControlRecord>(
-                request.records_offset,
-                request.record_count,
-                "teardown controls",
-            )
+            .records::<DispatchControlRecord>(request.records_offset, request.record_count, "teardown controls")
             .expect("teardown control records");
         for control in controls {
             let entries = view
@@ -50,11 +45,9 @@ unsafe extern "C" fn capture_teardown(packet_ptr: *mut u8, packet_len: u32) -> u
                 .expect("teardown lifecycle entries");
             for entry in entries {
                 LIFECYCLE.with(|capture| {
-                    capture.borrow_mut().push((
-                        control.control,
-                        entry.script_type_id,
-                        entry.gc_handle,
-                    ));
+                    capture
+                        .borrow_mut()
+                        .push((control.control, entry.script_type_id, entry.gc_handle));
                 });
             }
         }
@@ -95,21 +88,12 @@ fn teardown_world() -> World {
 }
 
 fn register_type(world: &mut World, type_id: ScriptTypeId, name: &str, mask: CallbackMask) {
-    world.resource_mut::<ScriptTypeMap>().register(
-        type_id,
-        name.to_owned(),
-        0x8cf6_3e21_f2a1_4d09,
-        mask,
-    );
+    world
+        .resource_mut::<ScriptTypeMap>()
+        .register(type_id, name.to_owned(), 0x8cf6_3e21_f2a1_4d09, mask);
 }
 
-fn insert_script(
-    world: &mut World,
-    entity: Entity,
-    type_id: ScriptTypeId,
-    handle: u64,
-    mask: CallbackMask,
-) {
+fn insert_script(world: &mut World, entity: Entity, type_id: ScriptTypeId, handle: u64, mask: CallbackMask) {
     let bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
     world
         .resource_mut::<ManagedScriptStore>()
@@ -153,12 +137,8 @@ fn teardown_uses_execution_order_and_disables_before_destroying() {
     register_type(&mut world, first, "First", destroy);
     register_type(&mut world, second, "Second", destroy);
     register_type(&mut world, third, "Third", destroy);
-    world
-        .resource_mut::<ScriptTypeMap>()
-        .set_execution_order(first, 100);
-    world
-        .resource_mut::<ScriptTypeMap>()
-        .set_execution_order(third, -100);
+    world.resource_mut::<ScriptTypeMap>().set_execution_order(first, 100);
+    world.resource_mut::<ScriptTypeMap>().set_execution_order(third, -100);
 
     insert_script(&mut world, entity, third, 33, destroy);
     insert_script(&mut world, entity, orphan, 99, destroy);
@@ -306,22 +286,16 @@ fn retirement_scopes_clear_after_panics() {
     let attachment_identity = 41;
 
     let attachment_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        with_script_attachment_retiring(
-            &mut world,
-            entity,
-            script_type_id,
-            attachment_identity,
-            |world| {
-                assert!(is_script_attachment_retiring(
-                    world,
-                    entity,
-                    script_type_id,
-                    attachment_identity
-                ));
-                assert!(!is_script_entity_retiring(world, entity));
-                panic!("attachment retirement panic");
-            },
-        );
+        with_script_attachment_retiring(&mut world, entity, script_type_id, attachment_identity, |world| {
+            assert!(is_script_attachment_retiring(
+                world,
+                entity,
+                script_type_id,
+                attachment_identity
+            ));
+            assert!(!is_script_entity_retiring(world, entity));
+            panic!("attachment retirement panic");
+        });
     }));
     assert!(attachment_result.is_err());
     assert!(!is_script_attachment_retiring(

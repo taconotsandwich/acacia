@@ -1,6 +1,6 @@
 use crate::{
-    BufferDataLayout, Extent3d, Origin3d, RhiResult, TextureCopySide, TextureCopyView,
-    TextureDescriptor, TextureDimension,
+    BufferDataLayout, Extent3d, Origin3d, RhiResult, TextureCopySide, TextureCopyView, TextureDescriptor,
+    TextureDimension,
 };
 
 use super::super::common::invalid;
@@ -60,11 +60,7 @@ pub(super) fn validate_texture_range(
         return Err(invalid(operation, command, "texture copy extent is empty"));
     }
     if view.mip_level >= descriptor.mip_level_count {
-        return Err(invalid(
-            operation,
-            command,
-            "texture copy mip level is out of bounds",
-        ));
+        return Err(invalid(operation, command, "texture copy mip level is out of bounds"));
     }
     if !descriptor.format.supports_aspect(view.aspect) {
         return Err(invalid(
@@ -75,10 +71,7 @@ pub(super) fn validate_texture_range(
     }
     let physical = physical_mip_extent(descriptor, view.mip_level);
     if (descriptor.format.is_depth_stencil() || descriptor.sample_count > 1)
-        && (view.origin.x != 0
-            || view.origin.y != 0
-            || size.width != physical.width
-            || size.height != physical.height)
+        && (view.origin.x != 0 || view.origin.y != 0 || size.width != physical.width || size.height != physical.height)
     {
         return Err(invalid(
             operation,
@@ -102,11 +95,7 @@ pub(super) fn validate_texture_range(
             .checked_add(size.depth_or_array_layers)
             .is_none_or(|end| end > physical.depth_or_array_layers)
     {
-        return Err(invalid(
-            operation,
-            command,
-            "texture copy extent is out of bounds",
-        ));
+        return Err(invalid(operation, command, "texture copy extent is out of bounds"));
     }
     let (block_width, block_height) = descriptor.format.block_dimensions();
     if !view.origin.x.is_multiple_of(block_width)
@@ -114,11 +103,7 @@ pub(super) fn validate_texture_range(
         || !size.width.is_multiple_of(block_width)
         || !size.height.is_multiple_of(block_height)
     {
-        return Err(invalid(
-            operation,
-            command,
-            "texture copy region is not block aligned",
-        ));
+        return Err(invalid(operation, command, "texture copy region is not block aligned"));
     }
     Ok(())
 }
@@ -198,11 +183,7 @@ pub(super) fn validate_texel_layout(
     let bytes_per_row = match layout.bytes_per_row {
         Some(value) if value >= bytes_in_row => value,
         Some(_) => {
-            return Err(invalid(
-                operation,
-                command,
-                "bytes_per_row is smaller than a texel row",
-            ));
+            return Err(invalid(operation, command, "bytes_per_row is smaller than a texel row"));
         }
         None if image_rows > 1 || size.depth_or_array_layers > 1 => {
             return Err(invalid(
@@ -243,11 +224,7 @@ pub(super) fn validate_texel_layout(
         .and_then(|bytes| bytes.checked_add(layout.offset))
         .ok_or_else(|| invalid(operation, command, "texel copy byte range overflows"))?;
     if required_end > available_bytes {
-        return Err(invalid(
-            operation,
-            command,
-            "texel copy data or buffer is too short",
-        ));
+        return Err(invalid(operation, command, "texel copy data or buffer is too short"));
     }
     Ok(())
 }
@@ -286,12 +263,7 @@ pub(super) fn validate_texture_to_texture(
     }
     if source_view.texture == destination_view.texture
         && source_view.mip_level == destination_view.mip_level
-        && texture_copy_regions_overlap(
-            source.dimension,
-            source_view.origin,
-            destination_view.origin,
-            size,
-        )
+        && texture_copy_regions_overlap(source.dimension, source_view.origin, destination_view.origin, size)
     {
         return Err(invalid(
             operation,

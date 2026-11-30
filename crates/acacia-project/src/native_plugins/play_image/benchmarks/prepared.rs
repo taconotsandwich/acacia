@@ -7,12 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const FILES: [&str; 4] = [
-    "Cargo.toml",
-    "acacia.toml",
-    "scripts/Cargo.toml",
-    "scripts/src/lib.rs",
-];
+const FILES: [&str; 4] = ["Cargo.toml", "acacia.toml", "scripts/Cargo.toml", "scripts/src/lib.rs"];
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -66,10 +61,9 @@ impl Prepared {
     }
 
     pub fn load(destination: &Path) -> Result<Self, String> {
-        let mut prepared: Self = serde_json::from_slice(
-            &fs::read(destination.join("manifest.json")).map_err(|e| e.to_string())?,
-        )
-        .map_err(|e| e.to_string())?;
+        let mut prepared: Self =
+            serde_json::from_slice(&fs::read(destination.join("manifest.json")).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
         if prepared.version != 1
             || prepared.engine.root != Path::new("engine")
             || prepared.fixtures.len() != FILES.len() * 2
@@ -106,9 +100,7 @@ impl Prepared {
             || current.identity != self.engine.identity
             || inventory(&current.root)? != self.sources
         {
-            return Err(
-                "the prepared Play image source changed; rebuild its benchmark fixture".into(),
-            );
+            return Err("the prepared Play image source changed; rebuild its benchmark fixture".into());
         }
         Ok(())
     }
@@ -126,16 +118,12 @@ impl Prepared {
     }
 
     pub fn source_digest(&self) -> String {
-        acacia_asset::hash_bytes(
-            &serde_json::to_vec(&(&self.engine.identity, &self.sources, &self.fixtures)).unwrap(),
-        )
-        .to_string()
+        acacia_asset::hash_bytes(&serde_json::to_vec(&(&self.engine.identity, &self.sources, &self.fixtures)).unwrap())
+            .to_string()
     }
 
     pub fn run(&self, destination: &Path, home: &Path) -> [Build; 2] {
-        let cache = acacia_paths::AcaciaPaths::discover()
-            .unwrap()
-            .native_build_cache_dir();
+        let cache = acacia_paths::AcaciaPaths::discover().unwrap().native_build_cache_dir();
         assert!(
             cache.starts_with(home),
             "the benchmark must not use the real user cache"

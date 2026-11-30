@@ -13,18 +13,17 @@ pub(super) fn patch_reference(
     let (entry, blob, field_ids, graph_revision) = {
         let table = world
             .get_component::<ScriptReferenceTable>(entity)
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::NotFound, "reference table is absent")
-            })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference table is absent"))?;
         if table.owner().get() != request.owner.table_owner_id {
             return Err(PacketFailure::new(
                 PacketStatus::IdentityMismatch,
                 "reference table owner identity changed",
             ));
         }
-        let entry = table.get(reference_id).cloned().ok_or_else(|| {
-            PacketFailure::new(PacketStatus::NotFound, "reference owner is absent")
-        })?;
+        let entry = table
+            .get(reference_id)
+            .cloned()
+            .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference owner is absent"))?;
         if entry.concrete_type_id() != request.owner.concrete_type_id
             || entry.layout_id().get() != request.owner.layout_id
         {
@@ -36,9 +35,7 @@ pub(super) fn patch_reference(
         let fields = world.resource::<FieldMapResource>();
         let blob = fields
             .reference_type_by_id(entry.concrete_type_id())
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::Internal, "reference metadata is absent")
-            })?
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "reference metadata is absent"))?
             .field_blob
             .clone();
         let ids = fields
@@ -63,26 +60,21 @@ pub(super) fn patch_reference(
         match assignment.storage {
             FieldStorage::Fixed => {
                 if patch.wire.expected_field_revision != entry.fixed_revision() {
-                    return Err(revision_conflict(
-                        "reference fixed revision changed before patch",
-                    ));
+                    return Err(revision_conflict("reference fixed revision changed before patch"));
                 }
                 let metadata = blob
                     .fields
                     .iter()
                     .find(|field| field.name == assignment.canonical_name)
-                    .ok_or_else(|| {
-                        PacketFailure::new(PacketStatus::Internal, "fixed field metadata is absent")
-                    })?;
+                    .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "fixed field metadata is absent"))?;
                 if metadata.type_tag == FIELD_TAG_REFERENCE_RID {
                     return Err(PacketFailure::new(
                         PacketStatus::InvalidPacket,
                         "PATCH_NON_REFERENCE cannot write a RID field",
                     ));
                 }
-                let width = element_fixed_size(metadata.type_tag).ok_or_else(|| {
-                    PacketFailure::new(PacketStatus::Internal, "fixed field tag has no width")
-                })?;
+                let width = element_fixed_size(metadata.type_tag)
+                    .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "fixed field tag has no width"))?;
                 if patch.value.len() != width {
                     return Err(PacketFailure::new(
                         PacketStatus::InvalidPacket,
@@ -90,12 +82,12 @@ pub(super) fn patch_reference(
                     ));
                 }
                 let start = usize::from(metadata.ecs_offset);
-                let end = start.checked_add(width).ok_or_else(|| {
-                    PacketFailure::new(PacketStatus::Internal, "fixed field range overflow")
-                })?;
-                let target = fixed.get_mut(start..end).ok_or_else(|| {
-                    PacketFailure::new(PacketStatus::Internal, "fixed field lies outside its blob")
-                })?;
+                let end = start
+                    .checked_add(width)
+                    .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "fixed field range overflow"))?;
+                let target = fixed
+                    .get_mut(start..end)
+                    .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "fixed field lies outside its blob"))?;
                 if target != patch.value {
                     target.copy_from_slice(&patch.value);
                     fixed_changed = true;
@@ -105,19 +97,15 @@ pub(super) fn patch_reference(
             FieldStorage::Dynamic => {
                 let revision = entry
                     .dynamic_revision(&assignment.canonical_name)
-                    .ok_or_else(|| {
-                        PacketFailure::new(PacketStatus::Internal, "dynamic revision is absent")
-                    })?;
+                    .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "dynamic revision is absent"))?;
                 if patch.wire.expected_field_revision != revision {
-                    return Err(revision_conflict(
-                        "reference dynamic revision changed before patch",
-                    ));
+                    return Err(revision_conflict("reference dynamic revision changed before patch"));
                 }
                 let metadata = dynamic_metadata(&blob, &assignment.canonical_name)?;
                 validate_dynamic_patch(metadata, &patch.value)?;
-                let current = dynamic.get(&metadata.name).ok_or_else(|| {
-                    PacketFailure::new(PacketStatus::Internal, "reference dynamic field is absent")
-                })?;
+                let current = dynamic
+                    .get(&metadata.name)
+                    .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "reference dynamic field is absent"))?;
                 if current != &patch.value {
                     dynamic.insert(metadata.name.clone(), patch.value.clone());
                     dynamic_changed = true;
@@ -132,9 +120,7 @@ pub(super) fn patch_reference(
         let (expected_owner, expected_revision, mut staged) = {
             let table = world
                 .get_component::<ScriptReferenceTable>(entity)
-                .ok_or_else(|| {
-                    PacketFailure::new(PacketStatus::NotFound, "reference table is absent")
-                })?;
+                .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference table is absent"))?;
             (table.owner(), table.revision(), table.staged_snapshot())
         };
         staged
@@ -150,18 +136,10 @@ pub(super) fn patch_reference(
     }
     let table = world
         .get_component::<ScriptReferenceTable>(entity)
-        .ok_or_else(|| {
-            PacketFailure::new(
-                PacketStatus::NotFound,
-                "reference table is absent after patch",
-            )
-        })?;
-    let entry = table.get(reference_id).ok_or_else(|| {
-        PacketFailure::new(
-            PacketStatus::NotFound,
-            "reference owner is absent after patch",
-        )
-    })?;
+        .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference table is absent after patch"))?;
+    let entry = table
+        .get(reference_id)
+        .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference owner is absent after patch"))?;
     let mut results = Vec::with_capacity(patches.len());
     for patch in patches {
         let assignment = assignment(&field_ids, patch.wire.field_id)?;
@@ -171,9 +149,7 @@ pub(super) fn patch_reference(
                 FieldStorage::Fixed => entry.fixed_revision(),
                 FieldStorage::Dynamic => entry
                     .dynamic_revision(&assignment.canonical_name)
-                    .ok_or_else(|| {
-                        PacketFailure::new(PacketStatus::Internal, "dynamic revision is absent")
-                    })?,
+                    .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "dynamic revision is absent"))?,
             },
         });
     }

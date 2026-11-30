@@ -8,10 +8,7 @@ fn every_wave_number_belongs_to_exactly_one_ocean_cascade() {
     }
     for step in 1..4000 {
         let k = step as f32 * 0.01;
-        let owners = OCEAN_CASCADES
-            .iter()
-            .filter(|cascade| cascade.carries(k))
-            .count();
+        let owners = OCEAN_CASCADES.iter().filter(|cascade| cascade.carries(k)).count();
         assert_eq!(owners, 1, "k = {k}");
     }
     assert!(OCEAN_CASCADES.iter().all(|cascade| !cascade.carries(0.0)));

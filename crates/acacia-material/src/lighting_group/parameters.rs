@@ -26,25 +26,14 @@ impl LightingParameters {
         })
     }
 
-    pub fn replace_lookup_extent(
-        &mut self,
-        gpu: &GpuDevice,
-        extent: [u32; 2],
-    ) -> Result<(), GpuError> {
+    pub fn replace_lookup_extent(&mut self, gpu: &GpuDevice, extent: [u32; 2]) -> Result<(), GpuError> {
         let environment = environment_buffers(gpu, extent)?;
         self.environment = environment;
         Ok(())
     }
 
-    pub fn transmittance(
-        &self,
-        gpu: &GpuDevice,
-        value: AtmosphereTransmittance,
-    ) -> Result<Buffer, GpuError> {
-        let mut slot = self
-            .transmittance
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+    pub fn transmittance(&self, gpu: &GpuDevice, value: AtmosphereTransmittance) -> Result<Buffer, GpuError> {
+        let mut slot = self.transmittance.lock().unwrap_or_else(PoisonError::into_inner);
         if slot.0 != value {
             *slot = (value, transmittance_buffer(gpu, &value)?);
         }
@@ -52,10 +41,7 @@ impl LightingParameters {
     }
 }
 
-fn transmittance_buffer(
-    gpu: &GpuDevice,
-    value: &AtmosphereTransmittance,
-) -> Result<Buffer, GpuError> {
+fn transmittance_buffer(gpu: &GpuDevice, value: &AtmosphereTransmittance) -> Result<Buffer, GpuError> {
     gpu.create_buffer_init(&BufferInitDescriptor {
         label: Some("lighting_atmosphere_transmittance"),
         contents: bytemuck::bytes_of(value),

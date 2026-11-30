@@ -5,8 +5,8 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::{config::AudioConfig, config::ConcurrencyGroupConfig};
 use acacia_audio_mixer::{
-    event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings,
-    event::ducking::ConcurrencyDucking, event::ducking::DuckingMode,
+    event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings, event::ducking::ConcurrencyDucking,
+    event::ducking::DuckingMode,
 };
 
 fn group(name: &str) -> ConcurrencyGroupConfig {
@@ -58,8 +58,7 @@ fn a_mixer_with_no_groups_writes_no_key() {
 
 #[test]
 fn a_group_may_leave_out_what_has_a_default() {
-    let table =
-        acacia_app::decode_authored_settings_table(b"[[concurrency]]\nname = \"Steps\"\n").unwrap();
+    let table = acacia_app::decode_authored_settings_table(b"[[concurrency]]\nname = \"Steps\"\n").unwrap();
     let config = AudioConfig::from_value_table(&table).unwrap();
     assert_eq!(config.concurrency, vec![group("Steps")]);
 
@@ -69,10 +68,7 @@ fn a_group_may_leave_out_what_has_a_default() {
     .unwrap();
     let config = AudioConfig::from_value_table(&partial).unwrap();
     assert_eq!(config.concurrency[0].settings.max_count, 2);
-    assert_eq!(
-        config.concurrency[0].settings.rule,
-        ConcurrencyRule::PreventNew
-    );
+    assert_eq!(config.concurrency[0].settings.rule, ConcurrencyRule::PreventNew);
 }
 
 #[test]

@@ -6,9 +6,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 use glam::Vec3;
 
-use super::{
-    Containers, aabb_from_ffi, fill, validate_aabb, validate_non_negative_radius, vec3_is_finite,
-};
+use super::{Containers, aabb_from_ffi, fill, validate_aabb, validate_non_negative_radius, vec3_is_finite};
 
 static MAPS: Containers<SpatialMap<u64>> = Containers::new();
 
@@ -26,11 +24,7 @@ fn spatial_handle_to_ffi(h: SpatialHandle) -> FfiSpatialHandle {
 /// the last error; dispose with [`acacia_collections_spatial_map_dispose`].
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_new(
-    bounds: FfiAabb3D,
-    max_leaf_elements: u32,
-    max_depth: u32,
-) -> u64 {
+pub extern "C" fn acacia_collections_spatial_map_new(bounds: FfiAabb3D, max_leaf_elements: u32, max_depth: u32) -> u64 {
     if !validate_aabb(bounds) {
         return 0;
     }
@@ -112,11 +106,7 @@ pub extern "C" fn acacia_collections_spatial_map_remove(
 /// or a `map` that is not live.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_spatial_map_update(
-    map: u64,
-    handle: FfiSpatialHandle,
-    new_aabb: FfiAabb3D,
-) {
+pub extern "C" fn acacia_collections_spatial_map_update(map: u64, handle: FfiSpatialHandle, new_aabb: FfiAabb3D) {
     MAPS.with(map, |map| {
         if validate_aabb(new_aabb) {
             map.update(spatial_handle_from_ffi(handle), aabb_from_ffi(new_aabb));

@@ -5,9 +5,9 @@ use std::{
 };
 
 use acacia_validation::{
-    CompletenessInventory, CompletenessRatchet, EvidenceBundle, EvidenceBundleSet, EvidenceDigest,
-    EvidenceMergeMode, SpecificationCandidate, SpecificationScanner, SpecificationSnapshot,
-    SpecificationSnapshotSource, ValidationCatalog, ValidationOutcome,
+    CompletenessInventory, CompletenessRatchet, EvidenceBundle, EvidenceBundleSet, EvidenceDigest, EvidenceMergeMode,
+    SpecificationCandidate, SpecificationScanner, SpecificationSnapshot, SpecificationSnapshotSource,
+    ValidationCatalog, ValidationOutcome,
 };
 use serde_json::{Value, json};
 
@@ -44,11 +44,7 @@ pub(super) fn execute(command: ValidationCommand) -> Result<VerdictReport, CliEr
     }
 }
 
-fn check_structure(
-    catalog_path: &Path,
-    inventory_path: &Path,
-    report_only: bool,
-) -> Result<VerdictReport, CliError> {
+fn check_structure(catalog_path: &Path, inventory_path: &Path, report_only: bool) -> Result<VerdictReport, CliError> {
     let catalog = read_catalog(catalog_path)?;
     let inventory = read_inventory(inventory_path)?;
     let digest = require_inventory_catalog_match(&catalog, &inventory)?;
@@ -169,13 +165,8 @@ struct InventoryIdentity {
     provenance: Value,
 }
 
-fn inventory_identity(
-    path: &Path,
-    inventory: &CompletenessInventory,
-) -> Result<InventoryIdentity, CliError> {
-    let digest = inventory
-        .digest()
-        .map_err(|error| CliError::new(error.to_string()))?;
+fn inventory_identity(path: &Path, inventory: &CompletenessInventory) -> Result<InventoryIdentity, CliError> {
+    let digest = inventory.digest().map_err(|error| CliError::new(error.to_string()))?;
     Ok(InventoryIdentity {
         digest: digest.as_str().to_owned(),
         provenance: json!({
@@ -218,8 +209,7 @@ fn merge_bundles(
         }
     };
     let encoded = merged.encode_json();
-    let bundle_set = serde_json::from_str::<Value>(&encoded)
-        .expect("a canonical evidence bundle set is valid JSON");
+    let bundle_set = serde_json::from_str::<Value>(&encoded).expect("a canonical evidence bundle set is valid JSON");
     Ok(VerdictReport::new(
         "merge",
         true,
@@ -236,21 +226,15 @@ fn merge_bundles(
     ))
 }
 
-fn spec_diff(
-    repository: &Path,
-    from: &str,
-    target: SpecTarget,
-    report_only: bool,
-) -> Result<VerdictReport, CliError> {
-    let base = SpecificationScanner::scan_revision(repository, from)
-        .map_err(|error| CliError::new(error.to_string()))?;
+fn spec_diff(repository: &Path, from: &str, target: SpecTarget, report_only: bool) -> Result<VerdictReport, CliError> {
+    let base =
+        SpecificationScanner::scan_revision(repository, from).map_err(|error| CliError::new(error.to_string()))?;
     let target = match target {
-        SpecTarget::Revision(revision) => {
-            SpecificationScanner::scan_revision(repository, &revision)
-                .map_err(|error| CliError::new(error.to_string()))?
-        }
-        SpecTarget::Worktree(path) => SpecificationScanner::scan_worktree(path)
+        SpecTarget::Revision(revision) => SpecificationScanner::scan_revision(repository, &revision)
             .map_err(|error| CliError::new(error.to_string()))?,
+        SpecTarget::Worktree(path) => {
+            SpecificationScanner::scan_worktree(path).map_err(|error| CliError::new(error.to_string()))?
+        }
     };
     ensure_comparable_sources(&base.source, &target.source)?;
     let base_candidates = candidate_index(&base);
@@ -319,9 +303,7 @@ fn require_inventory_catalog_match(
     catalog: &ValidationCatalog,
     inventory: &CompletenessInventory,
 ) -> Result<EvidenceDigest, CliError> {
-    let actual = catalog
-        .digest()
-        .map_err(|error| CliError::new(error.to_string()))?;
+    let actual = catalog.digest().map_err(|error| CliError::new(error.to_string()))?;
     if inventory.catalog_digest() != &actual {
         return Err(CliError::new(format!(
             "completeness inventory is bound to catalog digest {}, but the loaded catalog digest is {}",
@@ -333,12 +315,8 @@ fn require_inventory_catalog_match(
 }
 
 fn read_text(path: &Path, label: &str) -> Result<String, CliError> {
-    fs::read_to_string(path).map_err(|error| {
-        CliError::new(format!(
-            "could not read {label} {}: {error}",
-            path.display()
-        ))
-    })
+    fs::read_to_string(path)
+        .map_err(|error| CliError::new(format!("could not read {label} {}: {error}", path.display())))
 }
 
 fn merge_mode_name(mode: EvidenceMergeMode) -> &'static str {
@@ -370,9 +348,7 @@ fn ensure_comparable_sources(
     let base_repository = source_repository(base);
     let target_repository = source_repository(target);
     if base_repository != target_repository {
-        return Err(CliError::new(
-            "spec-diff inputs resolve to different repositories",
-        ));
+        return Err(CliError::new("spec-diff inputs resolve to different repositories"));
     }
     if let SpecificationSnapshotSource::Worktree {
         repository,
@@ -381,9 +357,7 @@ fn ensure_comparable_sources(
     } = target
         && selected_path != repository
     {
-        return Err(CliError::new(
-            "spec-diff worktree path must select the repository root",
-        ));
+        return Err(CliError::new("spec-diff worktree path must select the repository root"));
     }
     Ok(())
 }

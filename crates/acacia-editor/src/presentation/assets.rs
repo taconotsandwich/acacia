@@ -25,10 +25,7 @@ pub fn asset_kind_icon(kind: &str) -> &'static str {
         // id, or a never-built game file inferred from its extension).
         "acacia.asset.data" | "acaciadata" | "acacia.animation3d.motiondatabase" => "circle-stack",
         // 2D image-family assets: textures, sprites, atlases, raw images.
-        "acacia.image.texture"
-        | "acacia.render2d.sprite"
-        | "acacia.render2d.textureatlas"
-        | "Image" => "photo",
+        "acacia.image.texture" | "acacia.render2d.sprite" | "acacia.render2d.textureatlas" | "Image" => "photo",
         // 3D geometry.
         "acacia.mesh.mesh" | "acacia.asset.model" => "cube",
         // Audio clips.
@@ -112,10 +109,7 @@ pub fn reference_asset_matches(asset: &AssetEntry, filter: &str) -> bool {
 
 /// Build the collapsible folder-tree rows for the asset picker from the already
 /// kind-filtered candidate set.
-pub fn asset_folder_tree_rows(
-    assets: &[&AssetEntry],
-    collapsed: &HashSet<String>,
-) -> Vec<ReferenceOptionRow> {
+pub fn asset_folder_tree_rows(assets: &[&AssetEntry], collapsed: &HashSet<String>) -> Vec<ReferenceOptionRow> {
     let owned: Vec<AssetEntry> = assets.iter().map(|asset| (*asset).clone()).collect();
     let subassets = subassets_by_owner(&owned);
     let mut tree_input: Vec<AssetEntry> = owned
@@ -142,11 +136,7 @@ pub fn asset_folder_tree_rows(
             .collect();
         file_branches.sort_by(|a, b| owner_file_name(a).cmp(owner_file_name(b)));
         if !folder.path.is_empty() {
-            rows.push(picker_folder_row(
-                folder,
-                expanded,
-                !file_branches.is_empty(),
-            ));
+            rows.push(picker_folder_row(folder, expanded, !file_branches.is_empty()));
         }
         if expanded {
             let mut direct = asset_tree::assets_in_folder(&owned, &folder.path, false);
@@ -212,11 +202,7 @@ fn folder_chain_visible(path: &str, collapsed: &HashSet<String>) -> bool {
     true
 }
 
-fn picker_folder_row(
-    folder: &FolderNode,
-    expanded: bool,
-    has_subasset_files: bool,
-) -> ReferenceOptionRow {
+fn picker_folder_row(folder: &FolderNode, expanded: bool, has_subasset_files: bool) -> ReferenceOptionRow {
     ReferenceOptionRow {
         label: String::from(folder.name.as_str()),
         value: String::from(folder.path.as_str()),
@@ -282,11 +268,7 @@ pub fn search_asset_leaf_row(asset: &AssetEntry) -> ReferenceOptionRow {
 /// recursively, so the root scope reads as the entire project. Search layers a
 /// name/path substring match over that same recursive scope. Folder tiles
 /// (see [`child_folder_nodes`]) stay direct children for navigation.
-pub fn filtered_assets_in_folder<'a>(
-    assets: &'a [AssetEntry],
-    folder: &str,
-    filter: &str,
-) -> Vec<&'a AssetEntry> {
+pub fn filtered_assets_in_folder<'a>(assets: &'a [AssetEntry], folder: &str, filter: &str) -> Vec<&'a AssetEntry> {
     let needle = filter.trim().to_lowercase();
     let mut rows = asset_tree::assets_in_folder(assets, folder, true)
         .into_iter()
@@ -308,9 +290,7 @@ pub fn child_folder_nodes(assets: &[AssetEntry], folder: &str) -> Vec<FolderNode
     let selected = asset_tree::normalize_folder_arg(folder);
     asset_tree::folder_tree(assets)
         .into_iter()
-        .filter(|node| {
-            !node.path.is_empty() && asset_tree::asset_parent_folder(&node.path) == selected
-        })
+        .filter(|node| !node.path.is_empty() && asset_tree::asset_parent_folder(&node.path) == selected)
         .collect()
 }
 

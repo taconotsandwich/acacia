@@ -51,13 +51,7 @@ fn hierarchy_draws_the_main_component_editor_icon() {
     let (_temp, mut app, thread, entity) = fixture_icon(EditorIcons::CAMERA, true);
     run_until_idle(&mut app);
     let selected = thread.handle().read().snapshot.selected_node_id.clone();
-    let icon = item(
-        &app,
-        entity,
-        "hierarchy",
-        &selected,
-        "hierarchy-icon-default",
-    );
+    let icon = item(&app, entity, "hierarchy", &selected, "hierarchy-icon-default");
     assert_icon(&app, entity, icon, "camera", 12.0);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -75,13 +69,7 @@ fn hierarchy_draws_project_icons_at_the_row_icon_size() {
         &snapshot.selected_node_id,
         "hierarchy-icon-image",
     );
-    let container = item(
-        &app,
-        entity,
-        "hierarchy",
-        &snapshot.selected_node_id,
-        "hierarchy-icon",
-    );
+    let container = item(&app, entity, "hierarchy", &snapshot.selected_node_id, "hierarchy-icon");
     let asset = snapshot
         .assets
         .iter()
@@ -138,11 +126,9 @@ fn hierarchy_refreshes_project_icon_handles_after_virtual_scrolling() {
                 .write_style(
                     view,
                     acacia_ui_style::longhand_id(property).unwrap(),
-                    &acacia_ui_api::UiPropertyValue::new(
-                        acacia_ui_api::UiPropertyValueData::LengthPercentage(
-                            acacia_ui_api::UiLengthPercentage::px(60.0),
-                        ),
-                    ),
+                    &acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::LengthPercentage(
+                        acacia_ui_api::UiLengthPercentage::px(60.0),
+                    )),
                     &[],
                 )
                 .unwrap();

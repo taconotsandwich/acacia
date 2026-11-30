@@ -12,11 +12,7 @@ mod tests {
     use core::sync::atomic::{AtomicUsize, Ordering};
     use std::panic::catch_unwind;
 
-    fn column_for(
-        layout: Layout,
-        drop_fn: Option<DropFn>,
-        clone_fn: Option<CloneFn>,
-    ) -> ByteColumn {
+    fn column_for(layout: Layout, drop_fn: Option<DropFn>, clone_fn: Option<CloneFn>) -> ByteColumn {
         ByteColumn::new(ComponentTypeId::next_dynamic(), layout, drop_fn, clone_fn)
     }
 
@@ -186,8 +182,7 @@ mod tests {
         let mut v = column_for(layout, None, None);
 
         for row_index in 0..6 {
-            let row: [u8; 97] =
-                core::array::from_fn(|byte_index| (row_index * 17 + byte_index) as u8);
+            let row: [u8; 97] = core::array::from_fn(|byte_index| (row_index * 17 + byte_index) as u8);
             v.push_bytes(&row);
         }
 
@@ -361,8 +356,7 @@ mod tests {
         }
 
         for index in 0..200usize {
-            let expected: [u8; 24] =
-                core::array::from_fn(|offset| ((index * 31 + offset) % 256) as u8);
+            let expected: [u8; 24] = core::array::from_fn(|offset| ((index * 31 + offset) % 256) as u8);
             assert_eq!(v.row(index), expected);
             assert_eq!(v.row(index).as_ptr().addr() % 64, 0);
         }

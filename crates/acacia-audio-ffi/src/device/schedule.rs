@@ -35,9 +35,7 @@ pub(crate) fn resolve(kind: u8, value: u64) -> Result<ScheduledTime, AudioError>
             .get(&value)
             .cloned()
             .ok_or_else(|| invalid("handle is invalid or released")),
-        _ => Err(invalid(
-            "time kind must be sample (0) or musical schedule (1)",
-        )),
+        _ => Err(invalid("time kind must be sample (0) or musical schedule (1)")),
     }
 }
 
@@ -53,11 +51,7 @@ pub extern "C" fn acacia_audio_clock_schedule_beat(beat: f64, out: Out<'_, u64>)
 /// Immediate (kind 0) is not a grid and is rejected.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_clock_schedule_quantized(
-    kind: u8,
-    multiple: u8,
-    out: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_clock_schedule_quantized(kind: u8, multiple: u8, out: Out<'_, u64>) -> StatusCode {
     let quantization = match super::clock::quantization(kind, multiple) {
         Ok(value) => value,
         Err(status) => return status,
@@ -65,10 +59,7 @@ pub extern "C" fn acacia_audio_clock_schedule_quantized(
     create_schedule(out, |clock| clock.quantized_beat(quantization))
 }
 
-fn create_schedule(
-    out: Out<'_, u64>,
-    beat: impl FnOnce(&BeatClock) -> Result<f64, AudioError>,
-) -> StatusCode {
+fn create_schedule(out: Out<'_, u64>, beat: impl FnOnce(&BeatClock) -> Result<f64, AudioError>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,

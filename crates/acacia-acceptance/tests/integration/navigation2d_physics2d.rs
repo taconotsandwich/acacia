@@ -8,8 +8,8 @@ use acacia_navigation2d::{NavMeshSurface2D, NavigationPlugin2D, NavigationWorld2
 use acacia_physics2d::{BodyType2D, Rigidbody2D};
 use acacia_render2d::{PixelsPerUnit, Rect2, TextureAtlas};
 use acacia_tilemap::{
-    RectInt, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild,
-    TilemapPlugin, Tileset, generate_tilemap_colliders_system,
+    RectInt, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset,
+    generate_tilemap_colliders_system,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -55,8 +55,7 @@ fn tilemap_generated_colliders_block_the_xy_navmesh_under_their_static_parent() 
         scale: Vec2::new(2.0, 1.0),
     };
     app.world.add_component(entity, transform);
-    app.world
-        .add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, GlobalTransform2D::default());
     app.world.add_component(
         entity,
         Rigidbody2D {
@@ -81,11 +80,11 @@ fn tilemap_generated_colliders_block_the_xy_navmesh_under_their_static_parent() 
     app.world.propagate_transforms_2d();
     let children = app.world.collect_descendants(entity);
     assert_eq!(children.len(), 2);
-    assert!(children.iter().all(|&child| {
-        app.world
-            .get_component::<TilemapColliderChild>(child)
-            .is_some()
-    }));
+    assert!(
+        children
+            .iter()
+            .all(|&child| { app.world.get_component::<TilemapColliderChild>(child).is_some() })
+    );
     NavigationWorld2D::bake_scene(&mut app.world, 0).unwrap();
     let full_center = transform.affine().transform_point2(Vec2::splat(0.5));
     let polygon_center = transform.affine().transform_point2(Vec2::new(1.2, 0.2));
@@ -98,10 +97,7 @@ fn tilemap_generated_colliders_block_the_xy_navmesh_under_their_static_parent() 
         assert!(mesh.locate(polygon_bay).is_some());
         assert!(mesh.locate(Vec2::ZERO).is_some());
     }
-    app.world
-        .get_component_mut::<Rigidbody2D>(entity)
-        .unwrap()
-        .body_type = BodyType2D::Dynamic;
+    app.world.get_component_mut::<Rigidbody2D>(entity).unwrap().body_type = BodyType2D::Dynamic;
     NavigationWorld2D::bake_scene(&mut app.world, 0).unwrap();
     let nav = app.world.resource::<NavigationWorld2D>();
     let mesh = nav.get_query(0).unwrap().navmesh();

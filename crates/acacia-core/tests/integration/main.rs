@@ -2,9 +2,7 @@ static FRESH_ID_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[test]
 fn fresh_ids_differ() {
-    let _guard = FRESH_ID_TEST_LOCK
-        .lock()
-        .expect("fresh ID test lock poisoned");
+    let _guard = FRESH_ID_TEST_LOCK.lock().expect("fresh ID test lock poisoned");
     acacia_core::set_fresh_id_seed([0; 16]);
 
     assert_ne!(
@@ -15,13 +13,9 @@ fn fresh_ids_differ() {
 
 #[test]
 fn fresh_ids_are_pairwise_distinct() {
-    let _guard = FRESH_ID_TEST_LOCK
-        .lock()
-        .expect("fresh ID test lock poisoned");
+    let _guard = FRESH_ID_TEST_LOCK.lock().expect("fresh ID test lock poisoned");
     acacia_core::set_fresh_id_seed([0; 16]);
-    let mut ids: Vec<_> = (0..10_000)
-        .map(|_| acacia_core::__private::fresh_uuid())
-        .collect();
+    let mut ids: Vec<_> = (0..10_000).map(|_| acacia_core::__private::fresh_uuid()).collect();
     ids.sort_unstable();
 
     assert!(ids.windows(2).all(|pair| pair[0] != pair[1]));
@@ -30,9 +24,7 @@ fn fresh_ids_are_pairwise_distinct() {
 #[test]
 #[cfg(not(feature = "std"))]
 fn fresh_id_seed_replays_the_sequence() {
-    let _guard = FRESH_ID_TEST_LOCK
-        .lock()
-        .expect("fresh ID test lock poisoned");
+    let _guard = FRESH_ID_TEST_LOCK.lock().expect("fresh ID test lock poisoned");
     let seed = [0x5A; 16];
     acacia_core::set_fresh_id_seed(seed);
     let first = acacia_core::__private::fresh_uuid();
@@ -44,9 +36,7 @@ fn fresh_id_seed_replays_the_sequence() {
 #[test]
 #[cfg(not(feature = "std"))]
 fn fresh_id_sequence_is_stable() {
-    let _guard = FRESH_ID_TEST_LOCK
-        .lock()
-        .expect("fresh ID test lock poisoned");
+    let _guard = FRESH_ID_TEST_LOCK.lock().expect("fresh ID test lock poisoned");
     for (seed, expected) in [
         (
             [0; 16],
@@ -76,14 +66,10 @@ fn fresh_id_sequence_is_stable() {
 #[test]
 #[cfg(not(feature = "std"))]
 fn concurrent_fresh_ids_cover_the_sequential_sequence() {
-    let _guard = FRESH_ID_TEST_LOCK
-        .lock()
-        .expect("fresh ID test lock poisoned");
+    let _guard = FRESH_ID_TEST_LOCK.lock().expect("fresh ID test lock poisoned");
     let seed = [0x7B; 16];
     acacia_core::set_fresh_id_seed(seed);
-    let mut expected: Vec<_> = (0..2048)
-        .map(|_| acacia_core::__private::fresh_uuid())
-        .collect();
+    let mut expected: Vec<_> = (0..2048).map(|_| acacia_core::__private::fresh_uuid()).collect();
     acacia_core::set_fresh_id_seed(seed);
     let mut actual = std::thread::scope(|scope| {
         let workers: Vec<_> = (0..8)
@@ -107,9 +93,7 @@ fn concurrent_fresh_ids_cover_the_sequential_sequence() {
 
 #[test]
 fn fresh_ids_have_v4_version_and_rfc4122_variant() {
-    let _guard = FRESH_ID_TEST_LOCK
-        .lock()
-        .expect("fresh ID test lock poisoned");
+    let _guard = FRESH_ID_TEST_LOCK.lock().expect("fresh ID test lock poisoned");
     acacia_core::set_fresh_id_seed([0; 16]);
     let id = acacia_core::__private::fresh_uuid();
 

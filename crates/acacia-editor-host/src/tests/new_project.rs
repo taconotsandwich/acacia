@@ -3,10 +3,7 @@ use super::*;
 #[test]
 fn draft_cancel_and_reopen_discard_old_values_and_errors() {
     let mut draft = NewProjectDraft::default();
-    draft.begin(
-        Some(Path::new("/projects/current")),
-        PathBuf::from("/fallback"),
-    );
+    draft.begin(Some(Path::new("/projects/current")), PathBuf::from("/fallback"));
     assert_eq!(draft.location, "/projects");
     draft.edit("name", "draft");
     draft.error = "invalid".into();
@@ -77,8 +74,7 @@ fn rejects_existing_target_dir() {
 #[test]
 fn accepts_valid_request_and_trims_name() {
     let parent = temp_dir();
-    let validated =
-        validate_new_project("  my-game  ", &parent.path().display().to_string()).unwrap();
+    let validated = validate_new_project("  my-game  ", &parent.path().display().to_string()).unwrap();
     assert_eq!(validated.name, "my-game");
     assert_eq!(validated.project_dir, parent.path().join("my-game"));
 }

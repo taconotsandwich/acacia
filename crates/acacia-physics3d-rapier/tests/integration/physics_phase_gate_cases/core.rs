@@ -36,10 +36,7 @@ fn gravity_trace_300_ticks() {
     }
 
     let final_y = *samples.last().unwrap();
-    assert!(
-        final_y < 50.0,
-        "final y={final_y} should be well below starting y=100"
-    );
+    assert!(final_y < 50.0, "final y={final_y} should be well below starting y=100");
 
     let mut app2 = new_app();
     let e2 = app2.world.spawn();
@@ -86,10 +83,7 @@ fn collision_event_correctness() {
         app.update();
         for ev in collision_events(&app).as_deref().unwrap_or_default() {
             let ids = [ev.entity_a, ev.entity_b];
-            if ids.contains(&entity_a)
-                && ids.contains(&entity_b)
-                && ev.kind == CollisionEventKind3D::Enter
-            {
+            if ids.contains(&entity_a) && ids.contains(&entity_b) && ev.kind == CollisionEventKind3D::Enter {
                 collision_found = true;
                 assert!(!ev.contact_points.is_empty() || ev.total_normal_impulse >= 0.0);
                 break;
@@ -166,10 +160,7 @@ fn revolute_joint_constrains_to_axis() {
     }
 
     let pw = app.world.resource::<PhysicsWorld3D>();
-    assert!(
-        pw.has_joint(joint_entity),
-        "revolute joint should still be tracked"
-    );
+    assert!(pw.has_joint(joint_entity), "revolute joint should still be tracked");
     let backend = pw
         .backend_as_any()
         .downcast_ref::<RapierBackend3D>()
@@ -183,8 +174,7 @@ fn static_body_acts_as_floor() {
 
     let floor = app.world.spawn();
     app.world.insert(floor, make_static());
-    app.world
-        .insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
+    app.world.insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
     insert_transform(&mut app.world, floor, Vec3::new(0.0, 0.0, 0.0));
 
     let ball = app.world.spawn();
@@ -242,8 +232,7 @@ fn multi_body_stability_1000_ticks() {
     for i in 0..3 {
         let e = app.world.spawn();
         app.world.insert(e, make_static());
-        app.world
-            .insert(e, Collider3D::cuboid(Vec3::new(0.5, 0.5, 0.5)));
+        app.world.insert(e, Collider3D::cuboid(Vec3::new(0.5, 0.5, 0.5)));
         insert_transform(&mut app.world, e, Vec3::new(i as f32 * 4.0, -2.0, 0.0));
         static_entities.push((e, Vec3::new(i as f32 * 4.0, -2.0, 0.0)));
     }
@@ -307,10 +296,7 @@ fn force_collision_event_pipeline() {
         app.update();
         for ev in collision_events(&app).as_deref().unwrap_or_default() {
             let ids = [ev.entity_a, ev.entity_b];
-            if ids.contains(&body_a)
-                && ids.contains(&body_b)
-                && ev.kind == CollisionEventKind3D::Enter
-            {
+            if ids.contains(&body_a) && ids.contains(&body_b) && ev.kind == CollisionEventKind3D::Enter {
                 collision_found = true;
                 break;
             }

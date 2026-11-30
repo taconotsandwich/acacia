@@ -1,8 +1,8 @@
 use std::fmt;
 
 use acacia_validation::{
-    EvidenceDigest, MutationEvidence, MutationEvidenceError, MutationId, MutationOutcome,
-    MutationSource, NegativeControlId, OracleId,
+    EvidenceDigest, MutationEvidence, MutationEvidenceError, MutationId, MutationOutcome, MutationSource,
+    NegativeControlId, OracleId,
 };
 
 use crate::{ScenarioExecutionId, contract::ScenarioEvidenceAuthority};
@@ -10,8 +10,8 @@ use crate::{ScenarioExecutionId, contract::ScenarioEvidenceAuthority};
 use super::{
     ScenarioArtifactSet,
     observation::{
-        ObservationContract, ObservationId, ObservationSetError, ObservationValue,
-        ObservationVerdict, ObservedObservation, TypedObservation, TypedObservationSet,
+        ObservationContract, ObservationId, ObservationSetError, ObservationValue, ObservationVerdict,
+        ObservedObservation, TypedObservation, TypedObservationSet,
     },
 };
 
@@ -69,12 +69,7 @@ impl NegativeControlAttemptEvidence {
                 control_id: control_id.clone(),
             }
         })?;
-        let digest = attempt_digest(
-            authority,
-            binding.negative_control().id.clone(),
-            None,
-            &artifacts,
-        );
+        let digest = attempt_digest(authority, binding.negative_control().id.clone(), None, &artifacts);
         Ok(Self {
             execution_id: authority.execution_id().clone(),
             authority_digest: authority.digest().clone(),
@@ -158,25 +153,20 @@ impl NegativeControlEvidence {
             }
         })?;
         let mutation_id = binding.negative_control().mutation_id.clone();
-        let source = policy.negative_control_source(control_id).ok_or_else(|| {
-            NegativeControlEvidenceError::UnknownControl {
-                control_id: control_id.clone(),
-            }
-        })?;
+        let source =
+            policy
+                .negative_control_source(control_id)
+                .ok_or_else(|| NegativeControlEvidenceError::UnknownControl {
+                    control_id: control_id.clone(),
+                })?;
         let attempt = match observations {
-            Some(observations) => NegativeControlAttemptEvidence::observed(
-                authority,
-                control_id,
-                observations,
-                artifacts,
-            )?,
-            None => NegativeControlAttemptEvidence::without_observation(
-                authority, control_id, artifacts,
-            )?,
+            Some(observations) => {
+                NegativeControlAttemptEvidence::observed(authority, control_id, observations, artifacts)?
+            }
+            None => NegativeControlAttemptEvidence::without_observation(authority, control_id, artifacts)?,
         };
-        let mutation =
-            MutationEvidence::new(mutation_id, source, attempt.digest().clone(), outcome)
-                .map_err(NegativeControlEvidenceError::InvalidMutationEvidence)?;
+        let mutation = MutationEvidence::new(mutation_id, source, attempt.digest().clone(), outcome)
+            .map_err(NegativeControlEvidenceError::InvalidMutationEvidence)?;
         Self::new(authority, control_id, mutation, attempt)
     }
 
@@ -294,10 +284,7 @@ fn attempt_digest(
 ) -> EvidenceDigest {
     let mut encoded = Vec::new();
     push_text(&mut encoded, "acacia-negative-control-attempt");
-    push_text(
-        &mut encoded,
-        authority.execution_id().scenario_id().as_str(),
-    );
+    push_text(&mut encoded, authority.execution_id().scenario_id().as_str());
     push_text(
         &mut encoded,
         authority
@@ -454,24 +441,18 @@ impl fmt::Display for NegativeControlEvidenceError {
                 "negative-control ID `{control_id}` is absent from the scenario evidence policy"
             ),
             Self::InvalidObservationSet(error) => {
-                write!(
-                    formatter,
-                    "invalid negative-control observation set: {error}"
-                )
+                write!(formatter, "invalid negative-control observation set: {error}")
             }
             Self::InvalidMutationEvidence(error) => {
-                write!(
-                    formatter,
-                    "invalid negative-control mutation evidence: {error}"
-                )
+                write!(formatter, "invalid negative-control mutation evidence: {error}")
             }
             Self::MutationIdMismatch { catalog, evidence } => write!(
                 formatter,
                 "negative-control mutation ID `{evidence}` does not match catalog ID `{catalog}`"
             ),
-            Self::MutationSourceNotControlStimulus => formatter.write_str(
-                "negative-control evidence must use the catalogued control stimulus source",
-            ),
+            Self::MutationSourceNotControlStimulus => {
+                formatter.write_str("negative-control evidence must use the catalogued control stimulus source")
+            }
             Self::ControlIdMismatch { catalog, evidence } => write!(
                 formatter,
                 "mutation stimulus control ID `{evidence}` does not match catalog ID `{catalog}`"
@@ -480,9 +461,9 @@ impl fmt::Display for NegativeControlEvidenceError {
                 formatter,
                 "negative-control attempt `{evidence}` does not match catalog ID `{catalog}`"
             ),
-            Self::AttemptAuthorityMismatch => formatter.write_str(
-                "negative-control attempt does not match the sealed scenario evidence authority",
-            ),
+            Self::AttemptAuthorityMismatch => {
+                formatter.write_str("negative-control attempt does not match the sealed scenario evidence authority")
+            }
             Self::ObservationRequired { outcome } => write!(
                 formatter,
                 "negative-control outcome `{outcome}` requires a typed observation"

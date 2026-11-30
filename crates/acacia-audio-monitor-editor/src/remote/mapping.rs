@@ -4,8 +4,8 @@
 
 use acacia_audio::HdrConfig;
 use acacia_audio::{
-    AudioEventId, AudioEventInspection, AudioInspection, AudioLiveEdit, BusId, DspEffectKind,
-    DspValue, EffectHandle, EffectTarget, ParameterKind, SendTap,
+    AudioEventId, AudioEventInspection, AudioInspection, AudioLiveEdit, BusId, DspEffectKind, DspValue, EffectHandle,
+    EffectTarget, ParameterKind, SendTap,
 };
 use serde_json::Value;
 
@@ -76,11 +76,7 @@ impl RemoteTarget {
         match self {
             Self::BusVolume { bus } => format!("bus {bus} volume"),
             Self::VcaVolume { vca } => format!("VCA {vca} volume"),
-            Self::Send {
-                source,
-                target,
-                tap,
-            } => format!("send {source} > {target} {tap:?}"),
+            Self::Send { source, target, tap } => format!("send {source} > {target} {tap:?}"),
             Self::EffectParameter {
                 bus,
                 chain,
@@ -89,9 +85,7 @@ impl RemoteTarget {
             } => format!("{} {position} on {bus}, {name}", chain[*position].name()),
             Self::BusWindow { bus } => format!("HDR window on {bus}"),
             Self::SecondaryVolume { name } => format!("output {name} volume"),
-            Self::EventParameter {
-                event, parameter, ..
-            } => format!("event {event} parameter {parameter} default"),
+            Self::EventParameter { event, parameter, .. } => format!("event {event} parameter {parameter} default"),
             Self::GlobalParameter { name } => format!("global {name} default"),
         }
     }
@@ -110,10 +104,7 @@ impl RemoteValue {
         match self {
             Self::Number(number) => number.to_string(),
             Self::Window(None) => "off".to_owned(),
-            Self::Window(Some(window)) => format!(
-                "threshold {} dB, ratio {}",
-                window.threshold_db, window.ratio
-            ),
+            Self::Window(Some(window)) => format!("threshold {} dB, ratio {}", window.threshold_db, window.ratio),
         }
     }
 }
@@ -162,9 +153,7 @@ pub fn map_edit(
         }),
         Edit::VcaVolume { vca, volume, .. } => match mix.vcas.iter().find(|held| held.id == *vca) {
             Some(held) => Mapped::Persistent {
-                target: RemoteTarget::VcaVolume {
-                    vca: held.name.clone(),
-                },
+                target: RemoteTarget::VcaVolume { vca: held.name.clone() },
                 value: RemoteValue::Number(number(gain_db(*volume))),
             },
             None => transient("The game has no such VCA."),
@@ -185,26 +174,17 @@ pub fn map_edit(
             },
             _ => transient("The game has no such bus."),
         },
-        Edit::EffectParameter {
-            effect,
-            index,
-            value,
-        } => map_effect(mix, effect, *index, value),
-        Edit::EventParameter { event, name, value } => {
-            map_event(mix, *event, name, event_asset, |kind| match kind {
-                ParameterKind::Continuous { .. } => Some(number(*value)),
-                _ => Some(f64::from(value.round())),
-            })
-        }
-        Edit::EventLabel { event, name, label } => {
-            map_event(mix, *event, name, event_asset, |kind| match kind {
-                ParameterKind::Labeled { labels, .. } => labels
-                    .iter()
-                    .position(|held| held == label)
-                    .map(|index| index as f64),
-                _ => None,
-            })
-        }
+        Edit::EffectParameter { effect, index, value } => map_effect(mix, effect, *index, value),
+        Edit::EventParameter { event, name, value } => map_event(mix, *event, name, event_asset, |kind| match kind {
+            ParameterKind::Continuous { .. } => Some(number(*value)),
+            _ => Some(f64::from(value.round())),
+        }),
+        Edit::EventLabel { event, name, label } => map_event(mix, *event, name, event_asset, |kind| match kind {
+            ParameterKind::Labeled { labels, .. } => {
+                labels.iter().position(|held| held == label).map(|index| index as f64)
+            }
+            _ => None,
+        }),
         Edit::GlobalParameter { name, value } => Mapped::Persistent {
             target: RemoteTarget::GlobalParameter { name: name.clone() },
             value: RemoteValue::Number(number(*value)),
@@ -219,14 +199,11 @@ pub fn map_edit(
         | Edit::VoiceSeek { .. }
         | Edit::VoiceLoop { .. }
         | Edit::VoiceKeyOff { .. } => transient(VOICE),
-        Edit::GraphDefinition { .. } | Edit::GraphValue { .. } | Edit::GraphTrigger { .. } => {
-            transient(GRAPH)
-        }
+        Edit::GraphDefinition { .. } | Edit::GraphValue { .. } | Edit::GraphTrigger { .. } => transient(GRAPH),
         Edit::BusMute { .. } | Edit::BusSolo { .. } | Edit::BusPause { .. } => transient(SWITCH),
-        Edit::EffectBypass { .. }
-        | Edit::EffectMove { .. }
-        | Edit::EffectRemove { .. }
-        | Edit::EffectAdd { .. } => transient(CHAIN),
+        Edit::EffectBypass { .. } | Edit::EffectMove { .. } | Edit::EffectRemove { .. } | Edit::EffectAdd { .. } => {
+            transient(CHAIN)
+        }
         Edit::EventStart { .. }
         | Edit::EventStop { .. }
         | Edit::EventVolume { .. }
@@ -245,11 +222,7 @@ fn bus_name(mix: &AudioInspection, bus: BusId) -> Option<String> {
         .map(|held| held.path.clone())
 }
 
-fn bus_target(
-    mix: &AudioInspection,
-    bus: BusId,
-    make: impl FnOnce(String) -> (RemoteTarget, RemoteValue),
-) -> Mapped {
+fn bus_target(mix: &AudioInspection, bus: BusId, make: impl FnOnce(String) -> (RemoteTarget, RemoteValue)) -> Mapped {
     match bus_name(mix, bus) {
         Some(name) => {
             let (target, value) = make(name);
@@ -259,12 +232,7 @@ fn bus_target(
     }
 }
 
-fn map_effect(
-    mix: &AudioInspection,
-    handle: &EffectHandle,
-    index: usize,
-    value: &DspValue<'static>,
-) -> Mapped {
+fn map_effect(mix: &AudioInspection, handle: &EffectHandle, index: usize, value: &DspValue<'static>) -> Mapped {
     let EffectTarget::Bus(id) = handle.target else {
         return transient(VOICE);
     };
@@ -279,9 +247,7 @@ fn map_effect(
         return transient("This effect has no such parameter.");
     };
     let name = parameter.descriptor.name.to_string();
-    if effect.kind == DspEffectKind::Custom
-        || param_place(effect.kind, &name) == ParamPlace::NotStored
-    {
+    if effect.kind == DspEffectKind::Custom || param_place(effect.kind, &name) == ParamPlace::NotStored {
         return transient("The file has no key for this control, so it stays on the game.");
     }
     let number = match value {
@@ -315,10 +281,7 @@ fn map_event(
     let Some(instance) = instance else {
         return transient("The game has no such event.");
     };
-    let parameter = instance
-        .parameters
-        .iter()
-        .find(|held| held.definition.name == name);
+    let parameter = instance.parameters.iter().find(|held| held.definition.name == name);
     let Some(parameter) = parameter else {
         return transient("This event has no such parameter.");
     };

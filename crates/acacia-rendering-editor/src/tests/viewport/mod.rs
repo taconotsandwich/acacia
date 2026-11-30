@@ -9,23 +9,14 @@ use acacia_editor_test_support::world_view::{at, node_3d};
 use acacia_editor_test_support::world_view::{node_2d, test_world};
 #[cfg(feature = "rendering3d-test-support")]
 use acacia_light3d::PointLight3D;
-#[cfg(any(
-    feature = "rendering2d-test-support",
-    feature = "rendering3d-test-support"
-))]
+#[cfg(any(feature = "rendering2d-test-support", feature = "rendering3d-test-support"))]
 use acacia_loader::Handle;
-#[cfg(all(
-    feature = "rendering2d-test-support",
-    feature = "rendering3d-test-support"
-))]
+#[cfg(all(feature = "rendering2d-test-support", feature = "rendering3d-test-support"))]
 use acacia_material::{MaterialStore, UnlitMaterial};
 #[cfg(feature = "rendering3d-test-support")]
 use acacia_mesh::{Mesh, cube_mesh, encode_mesh};
 use acacia_node::{NodeData, NodeFile, NodeHeader};
-#[cfg(all(
-    feature = "rendering2d-test-support",
-    feature = "rendering3d-test-support"
-))]
+#[cfg(all(feature = "rendering2d-test-support", feature = "rendering3d-test-support"))]
 use acacia_render3d::components::MaterialId;
 #[cfg(feature = "rendering3d-test-support")]
 use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};

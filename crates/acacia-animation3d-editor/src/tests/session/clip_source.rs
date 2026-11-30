@@ -136,20 +136,13 @@ fn a_copy_plays_what_its_source_plays_and_is_made_only_once() {
     }
 
     let path = studio.file(copy);
-    assert!(
-        path.ends_with("assets/animations/hero_0_edit.acaciadata"),
-        "{path:?}"
-    );
+    assert!(path.ends_with("assets/animations/hero_0_edit.acaciadata"), "{path:?}");
     studio.set_key_value(LAST_KEY, "[0, 5, 0]");
     let edited = std::fs::read(&path).unwrap();
     open_clip(&mut studio.session, studio.imported);
     let again = studio.session.make_editable_clip_copy();
     assert!(!again.is_success(), "{again:?}");
-    assert_eq!(
-        std::fs::read(&path).unwrap(),
-        edited,
-        "nothing overwrote it"
-    );
+    assert_eq!(std::fs::read(&path).unwrap(), edited, "nothing overwrote it");
 }
 
 #[test]
@@ -187,11 +180,7 @@ fn a_reimport_leaves_the_copy_until_someone_refreshes_it() {
 
     let undone = studio.session.undo();
     assert!(undone.is_success(), "{undone:?}");
-    assert_eq!(
-        std::fs::read(&path).unwrap(),
-        edited,
-        "a refresh can be undone"
-    );
+    assert_eq!(std::fs::read(&path).unwrap(), edited, "a refresh can be undone");
     assert!(near(studio.joint(1.0), 5.0));
     assert_eq!(studio.source().action, ClipSourceAction::RefreshFromSource);
 }
@@ -308,9 +297,7 @@ fn a_copy_keeps_every_channel_of_a_compressed_streamed_clip() {
     let copy = studio
         .session
         .edit_context()
-        .project(|service, state| {
-            crate::project::make_editable_clip_copy(service, state, &original)
-        })
+        .project(|service, state| crate::project::make_editable_clip_copy(service, state, &original))
         .unwrap();
 
     let service = studio.session.project_import_service().unwrap();
@@ -322,15 +309,9 @@ fn a_copy_keeps_every_channel_of_a_compressed_streamed_clip() {
     assert_eq!(right.clip().duration, left.clip().duration);
     assert_eq!(right.clip().skeleton_id, left.clip().skeleton_id);
     assert_eq!(right.clip().loop_mode, left.clip().loop_mode);
-    let events = |clip: &acacia_animation3d::AnimationClip3D| {
-        format!("{:?} {:?}", clip.tags, clip.sync_markers)
-    };
+    let events = |clip: &acacia_animation3d::AnimationClip3D| format!("{:?} {:?}", clip.tags, clip.sync_markers);
     assert_eq!(events(right.clip()), events(left.clip()));
-    assert!(
-        left.facts().storage.contains("streamed"),
-        "{:?}",
-        left.facts()
-    );
+    assert!(left.facts().storage.contains("streamed"), "{:?}", left.facts());
     for time in [0.0, 0.1, 0.3, 0.5, 0.8, 1.0] {
         let (from, to) = (left.sample(time), right.sample(time));
         let pose = |frame: &crate::clip_preview::ClipPreviewFrame| -> Vec<BoneTransform> {
@@ -390,10 +371,7 @@ fn the_keys_of_a_copy_move_and_a_curve_keeps_its_last() {
         let cycled = studio.session.cycle_animation_key_interpolation();
         assert!(cycled.is_success(), "{cycled:?}");
     }
-    assert_eq!(
-        studio.session.snapshot().animation_selection.interpolation,
-        "Step"
-    );
+    assert_eq!(studio.session.snapshot().animation_selection.interpolation, "Step");
     assert!(near(studio.joint(0.99), 1.0));
     let undone = studio.session.undo();
     assert!(undone.is_success(), "{undone:?}");
@@ -411,9 +389,6 @@ fn the_keys_of_a_copy_move_and_a_curve_keeps_its_last() {
     let bytes = std::fs::read(&path).unwrap();
     let refused = studio.session.remove_animation_key();
     assert!(!refused.is_success(), "{refused:?}");
-    assert!(
-        format!("{refused:?}").contains("at least 1 key"),
-        "{refused:?}"
-    );
+    assert!(format!("{refused:?}").contains("at least 1 key"), "{refused:?}");
     assert_eq!(std::fs::read(&path).unwrap(), bytes);
 }

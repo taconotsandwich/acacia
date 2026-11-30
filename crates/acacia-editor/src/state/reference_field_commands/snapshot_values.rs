@@ -29,12 +29,7 @@ impl EditorState {
 
     fn component_declares_a_reference_field(&self, component: &str) -> bool {
         self.find_component_descriptor(component)
-            .is_some_and(|descriptor| {
-                descriptor
-                    .fields
-                    .iter()
-                    .any(|field| field.ty.contains_reference())
-            })
+            .is_some_and(|descriptor| descriptor.fields.iter().any(|field| field.ty.contains_reference()))
     }
 
     fn node_component_reference_values(
@@ -51,11 +46,7 @@ impl EditorState {
                 let value = SerializedReferenceFieldValue {
                     reference_id: role.target,
                     concrete_type_id: (role.target != 0)
-                        .then(|| {
-                            node.refs
-                                .get(role.target)
-                                .map(SerializedReferenceEntry::type_id)
-                        })
+                        .then(|| node.refs.get(role.target).map(SerializedReferenceEntry::type_id))
                         .flatten(),
                     declared_type: role.declared_type,
                 };

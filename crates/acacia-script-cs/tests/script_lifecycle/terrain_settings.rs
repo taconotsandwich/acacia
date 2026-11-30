@@ -47,11 +47,7 @@ fn settings_of(terrain: &Terrain3D) -> [f32; 8] {
 fn script_reads_and_writes_its_terrains_settings_on_the_native_component() {
     let (assembly_dll, _) = build_and_get_paths();
     let (_serial, mut world) = setup_world_with_fixture_dispatcher(&assembly_dll);
-    let probe = ProbeExports::resolve(
-        shared_host().runtime(),
-        &assembly_dll,
-        "TerrainSettingsProbe",
-    );
+    let probe = ProbeExports::resolve(shared_host().runtime(), &assembly_dll, "TerrainSettingsProbe");
     // A 32-texel heightmap admits the probe's 16-vertex collider.
     let data = TerrainData {
         heightmap_resolution: 32,

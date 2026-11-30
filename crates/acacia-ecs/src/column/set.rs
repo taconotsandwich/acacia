@@ -91,10 +91,7 @@ impl<'a> SplitBorrow<'a> {
     /// any other id, including one declared for writing, and for a declared
     /// read column the entity lacks.
     pub fn read(&self, type_id: ComponentTypeId) -> Option<ComponentSlot<'a>> {
-        self.reads
-            .iter()
-            .find(|(id, _)| *id == type_id)
-            .map(|(_, slot)| *slot)
+        self.reads.iter().find(|(id, _)| *id == type_id).map(|(_, slot)| *slot)
     }
 
     /// Every read slot the entity has, keyed by component id.

@@ -85,10 +85,7 @@ pub(crate) fn mask_paths(path: &str) -> Vec<String> {
         Some((paths, None)) => paths.iter().map(|path| (*path).to_owned()).collect(),
         Some((paths, Some(axis))) => vec![paths[axis + 1].to_owned(), paths[axis + 4].to_owned()],
         None => match gamepad_control(path) {
-            Some(control) => vec![
-                format!("Gamepad/{control}"),
-                format!("Gamepad/axis/{control}"),
-            ],
+            Some(control) => vec![format!("Gamepad/{control}"), format!("Gamepad/axis/{control}")],
             None => vec![path.to_owned()],
         },
     }
@@ -116,8 +113,9 @@ pub(crate) fn candidate_for_path(
         return None;
     }
     match (target_axis, incoming_axis, &event.value) {
-        (None, Some(_), ActionValue::Axis(_)) => stick_value(incoming, event, previous, interner)
-            .map(|(_, value)| ActionValue::Vector2(value)),
+        (None, Some(_), ActionValue::Axis(_)) => {
+            stick_value(incoming, event, previous, interner).map(|(_, value)| ActionValue::Vector2(value))
+        }
         (Some(axis), None, ActionValue::Vector2(value)) => Some(ActionValue::Axis(value[axis])),
         _ => None,
     }

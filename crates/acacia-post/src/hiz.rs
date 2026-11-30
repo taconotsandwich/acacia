@@ -4,13 +4,11 @@
 
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
-    BufferBindingType, ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureViewDimension,
+    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType, BufferBindingType,
+    ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor,
+    ShaderModuleDescriptor, TextureSampleType, TextureViewDimension,
 };
-use acacia_gpu::{
-    BufferUsages, GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages, StreamedBuffers,
-};
+use acacia_gpu::{BufferUsages, GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages, StreamedBuffers};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 
@@ -179,9 +177,7 @@ impl RenderFeature for HiZBuildFeature {
                     tracing::warn!("hiz_build: baked shader package missing");
                     return;
                 };
-                let Ok((layout, mip0_pipeline, down_pipeline)) =
-                    build_hiz_pipelines(device, shader_package)
-                else {
+                let Ok((layout, mip0_pipeline, down_pipeline)) = build_hiz_pipelines(device, shader_package) else {
                     return;
                 };
 
@@ -206,33 +202,29 @@ impl RenderFeature for HiZBuildFeature {
                         dst_dims: [dst_w, dst_h].into(),
                     };
                     let streamed = params_streams.get(level as usize);
-                    let Ok(params_buffer) =
-                        streamed.write(device, &params.encode(), |buffer, bytes| {
-                            ctx.write_buffer(buffer, 0, bytes);
-                        })
-                    else {
+                    let Ok(params_buffer) = streamed.write(device, &params.encode(), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    }) else {
                         return;
                     };
-                    let Ok(bind_group) =
-                        device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                            label: Some("hiz_build_bg"),
-                            layout: &layout,
-                            entries: &[
-                                acacia_gpu::api::BindGroupEntry {
-                                    binding: 0,
-                                    resource: params_buffer.as_entire_binding(),
-                                },
-                                acacia_gpu::api::BindGroupEntry {
-                                    binding: 1,
-                                    resource: pyramid_buffer.as_entire_binding(),
-                                },
-                                acacia_gpu::api::BindGroupEntry {
-                                    binding: 2,
-                                    resource: BindingResource::TextureView(depth_view),
-                                },
-                            ],
-                        })
-                    else {
+                    let Ok(bind_group) = device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                        label: Some("hiz_build_bg"),
+                        layout: &layout,
+                        entries: &[
+                            acacia_gpu::api::BindGroupEntry {
+                                binding: 0,
+                                resource: params_buffer.as_entire_binding(),
+                            },
+                            acacia_gpu::api::BindGroupEntry {
+                                binding: 1,
+                                resource: pyramid_buffer.as_entire_binding(),
+                            },
+                            acacia_gpu::api::BindGroupEntry {
+                                binding: 2,
+                                resource: BindingResource::TextureView(depth_view),
+                            },
+                        ],
+                    }) else {
                         return;
                     };
                     bind_groups.push((bind_group, dst_w.div_ceil(8), dst_h.div_ceil(8)));
@@ -249,10 +241,7 @@ impl RenderFeature for HiZBuildFeature {
                     pass.dispatch_workgroups(*wg_x, *wg_y, 1);
                 }
 
-                tracing::trace!(
-                    "hiz_build: dispatched {} mips ({vp_width}x{vp_height})",
-                    levels,
-                );
+                tracing::trace!("hiz_build: dispatched {} mips ({vp_width}x{vp_height})", levels,);
             });
         });
     }

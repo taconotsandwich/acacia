@@ -112,10 +112,7 @@ impl ReplicationPlugin {
         T: Replicated + Component + Clone,
     {
         let rec = build_record::<T>();
-        self.types
-            .lock()
-            .expect("replication types poisoned")
-            .push(rec);
+        self.types.lock().expect("replication types poisoned").push(rec);
         self
     }
 }
@@ -171,9 +168,9 @@ impl Plugin for ReplicationPlugin {
                     ComponentHook {
                         label: "replication_membership_removed",
                         callback: Arc::new(move |world, entity| {
-                            if let Some(removals) = world.get_resource_mut::<
-                                crate::replication::systems::ReplicationRemovals,
-                            >() {
+                            if let Some(removals) =
+                                world.get_resource_mut::<crate::replication::systems::ReplicationRemovals>()
+                            {
                                 removals.record(entity, component);
                             }
                         }),
@@ -198,23 +195,11 @@ impl Plugin for ReplicationPlugin {
         // 3) Install systems.
         match self.role {
             ReplicationRole::Server => {
-                app.add_exclusive_system_to_set(
-                    Phase::LateUpdate,
-                    "net_sync",
-                    systems::net_sync_server,
-                );
-                app.add_exclusive_system_to_set(
-                    Phase::EarlyUpdate,
-                    "net_sync",
-                    systems::net_recv_acks,
-                );
+                app.add_exclusive_system_to_set(Phase::LateUpdate, "net_sync", systems::net_sync_server);
+                app.add_exclusive_system_to_set(Phase::EarlyUpdate, "net_sync", systems::net_recv_acks);
                 // Per-connection cleanup on disconnect (W4.5 B2):
                 // drops `ReplicationAcks::by_conn[conn]` for departed clients.
-                app.add_exclusive_system_to_set(
-                    Phase::EarlyUpdate,
-                    "net_sync",
-                    systems::net_recv_disconnect,
-                );
+                app.add_exclusive_system_to_set(Phase::EarlyUpdate, "net_sync", systems::net_recv_disconnect);
             }
             ReplicationRole::Client => {
                 // W6 INTEGRATION NOTE: install the per-frame fan-out
@@ -222,26 +207,14 @@ impl Plugin for ReplicationPlugin {
                 // system populates it; interpolation / prediction
                 // bridge read it. See `replication/applied.rs`.
                 app.add_resource(crate::replication::applied::ReplicationApplied::new());
-                app.add_exclusive_system_to_set(
-                    Phase::Update,
-                    "net_sync",
-                    systems::net_apply_client,
-                );
-                app.add_exclusive_system_to_set(
-                    Phase::LateUpdate,
-                    "net_sync",
-                    systems::net_send_acks,
-                );
+                app.add_exclusive_system_to_set(Phase::Update, "net_sync", systems::net_apply_client);
+                app.add_exclusive_system_to_set(Phase::LateUpdate, "net_sync", systems::net_send_acks);
                 app.add_exclusive_system_to_set(
                     Phase::LateUpdate,
                     "net_sync",
                     crate::replication::applied::clear_replication_applied,
                 );
-                app.add_exclusive_system_to_set(
-                    Phase::EarlyUpdate,
-                    "net_sync",
-                    systems::net_recv_disconnect_client,
-                );
+                app.add_exclusive_system_to_set(Phase::EarlyUpdate, "net_sync", systems::net_recv_disconnect_client);
             }
         }
 
@@ -297,12 +270,11 @@ where
         });
 
     let prepare_full: crate::replication::registry::PrepareFullFn = Arc::new(|bytes: &[u8]| {
-        let value: T = T::decode_full(bytes)
-            .map_err(|error| format!("decode_full({}): {error}", T::wire_type_name()))?;
-        let apply: crate::replication::registry::PreparedComponentApply =
-            Box::new(move |world, entity| {
-                world.insert(entity, value);
-            });
+        let value: T =
+            T::decode_full(bytes).map_err(|error| format!("decode_full({}): {error}", T::wire_type_name()))?;
+        let apply: crate::replication::registry::PreparedComponentApply = Box::new(move |world, entity| {
+            world.insert(entity, value);
+        });
         Ok(apply)
     });
 
@@ -322,10 +294,9 @@ where
             value
                 .apply_delta(bytes)
                 .map_err(|error| format!("prepare_delta({}): {error}", T::wire_type_name()))?;
-            let apply: crate::replication::registry::PreparedComponentApply =
-                Box::new(move |world, entity| {
-                    world.insert(entity, value);
-                });
+            let apply: crate::replication::registry::PreparedComponentApply = Box::new(move |world, entity| {
+                world.insert(entity, value);
+            });
             Ok(apply)
         });
 

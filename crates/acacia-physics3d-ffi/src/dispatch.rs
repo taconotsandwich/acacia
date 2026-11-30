@@ -1,11 +1,7 @@
 use acacia_ecs::world::World;
 use acacia_physics3d::PhysicsWorld3D;
-use acacia_physics3d::events::{
-    CollisionEvent3D, CollisionEventKind3D, TriggerEvent3D, TriggerEventKind3D,
-};
-use acacia_scripting_core::managed_dispatch::{
-    DispatchCollisionBatchEntry, DispatchControlBatch, dispatch_controls,
-};
+use acacia_physics3d::events::{CollisionEvent3D, CollisionEventKind3D, TriggerEvent3D, TriggerEventKind3D};
+use acacia_scripting_core::managed_dispatch::{DispatchCollisionBatchEntry, DispatchControlBatch, dispatch_controls};
 use acacia_scripting_core::script_packet::{DispatchContactPoint3D, DispatchTriggerEntry};
 use acacia_scripting_ffi::ffi::collision_events::dispatch::{
     enabled_script_handles, entity_bits, has_managed_dispatch,
@@ -55,8 +51,7 @@ pub(crate) fn dispatch_collision_events_3d(world: &mut World) {
                 impulse: contact.impulse,
             })
             .collect::<Vec<_>>();
-        let contacts_count =
-            u32::try_from(event_contacts.len()).expect("3D contact count exceeds u32");
+        let contacts_count = u32::try_from(event_contacts.len()).expect("3D contact count exceeds u32");
         let kind = collision_event_kind_3d_to_u8(event.kind);
         let entity_a_bits = entity_bits(event.entity_a);
         let entity_b_bits = entity_bits(event.entity_b);
@@ -81,10 +76,7 @@ pub(crate) fn dispatch_collision_events_3d(world: &mut World) {
     if entries.is_empty() {
         return;
     }
-    dispatch_controls(
-        world,
-        &[DispatchControlBatch::Collision3D { entries, contacts }],
-    );
+    dispatch_controls(world, &[DispatchControlBatch::Collision3D { entries, contacts }]);
 }
 
 pub(crate) fn dispatch_trigger_events_3d(world: &mut World) {

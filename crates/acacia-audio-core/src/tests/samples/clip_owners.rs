@@ -17,10 +17,7 @@ fn prepared_clip_owner_retains_its_charge_until_the_last_shared_handle_drops() {
         prepared = Some(memory.allocate_clip_owner(|| Ok(source)).unwrap());
     });
     let retained = memory.usage(None).reserved_bytes;
-    assert_eq!(
-        retained,
-        operations.allocated_bytes - operations.deallocated_bytes
-    );
+    assert_eq!(retained, operations.allocated_bytes - operations.deallocated_bytes);
     assert_eq!(memory.samples().resident_bytes(), 0);
     let prepared = prepared.unwrap();
     let other = Arc::clone(&prepared);

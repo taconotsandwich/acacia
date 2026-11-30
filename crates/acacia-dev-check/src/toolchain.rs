@@ -106,12 +106,9 @@ impl ToolchainPins {
     fn load(root: &Path) -> Result<Self, String> {
         let rust_path = root.join("rust-toolchain.toml");
         let rust_file = read_text(&rust_path)?;
-        let rust_config: RustToolchainFile = toml::from_str(&rust_file)
-            .map_err(|error| format!("parse {}: {error}", rust_path.display()))?;
-        let rust = Version::parse(
-            &rust_config.toolchain.channel,
-            "rust-toolchain.toml channel",
-        )?;
+        let rust_config: RustToolchainFile =
+            toml::from_str(&rust_file).map_err(|error| format!("parse {}: {error}", rust_path.display()))?;
+        let rust = Version::parse(&rust_config.toolchain.channel, "rust-toolchain.toml channel")?;
         require_pinned_entries(
             &rust_path,
             "targets",
@@ -127,8 +124,8 @@ impl ToolchainPins {
 
         let dotnet_path = root.join("global.json");
         let dotnet_file = read_text(&dotnet_path)?;
-        let dotnet_config: GlobalJson = serde_json::from_str(&dotnet_file)
-            .map_err(|error| format!("parse {}: {error}", dotnet_path.display()))?;
+        let dotnet_config: GlobalJson =
+            serde_json::from_str(&dotnet_file).map_err(|error| format!("parse {}: {error}", dotnet_path.display()))?;
         if dotnet_config.sdk.roll_forward != "disable" {
             return Err(format!(
                 "{} must set sdk.rollForward to `disable`, found `{}`",
@@ -146,8 +143,8 @@ impl ToolchainPins {
 
         let nextest_path = root.join(".config/nextest.toml");
         let nextest_file = read_text(&nextest_path)?;
-        let nextest_config: NextestConfig = toml::from_str(&nextest_file)
-            .map_err(|error| format!("parse {}: {error}", nextest_path.display()))?;
+        let nextest_config: NextestConfig =
+            toml::from_str(&nextest_file).map_err(|error| format!("parse {}: {error}", nextest_path.display()))?;
 
         Ok(Self {
             rust,
@@ -204,16 +201,11 @@ pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
         miri,
         probe(
             &root,
-            command(
-                "rustup",
-                &["component", "list", "--installed", "--toolchain", miri],
-            ),
+            command("rustup", &["component", "list", "--installed", "--toolchain", miri]),
         ),
     ));
     checks.push(check_node(probe(&root, command("node", &["--version"]))));
-    checks.push(check_chrome_for_testing(
-        acacia_chrome_for_testing::chrome_for_testing(),
-    ));
+    checks.push(check_chrome_for_testing(acacia_chrome_for_testing::chrome_for_testing()));
     println!("{}", report(checks)?);
     println!(
         "rust-toolchain.toml pins all {} required targets and {} required components",
@@ -223,12 +215,7 @@ pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
     Ok(())
 }
 
-fn require_pinned_entries(
-    path: &Path,
-    field: &str,
-    required: &[&str],
-    pinned: &[String],
-) -> Result<(), String> {
+fn require_pinned_entries(path: &Path, field: &str, required: &[&str], pinned: &[String]) -> Result<(), String> {
     let missing = required
         .iter()
         .copied()
@@ -252,17 +239,11 @@ fn read_text(path: &Path) -> Result<String, String> {
 fn parse_rustc_output(output: &str) -> Result<Version, String> {
     let mut words = output.split_whitespace();
     if words.next() != Some("rustc") {
-        return Err(format!(
-            "unexpected rustc version output `{}`",
-            output.trim()
-        ));
+        return Err(format!("unexpected rustc version output `{}`", output.trim()));
     }
-    let version = words.next().ok_or_else(|| {
-        format!(
-            "rustc version output omitted a version: `{}`",
-            output.trim()
-        )
-    })?;
+    let version = words
+        .next()
+        .ok_or_else(|| format!("rustc version output omitted a version: `{}`", output.trim()))?;
     Version::parse(version, "active rustc version")
 }
 
@@ -352,13 +333,8 @@ fn check_tool(tool: &str, pin: &str, output: Result<String, String>) -> Result<S
     }
 }
 
-fn check_cargo_executable(
-    tool: &str,
-    pin: &str,
-    output: Result<String, String>,
-) -> Result<String, String> {
-    check_tool(tool, pin, output)
-        .map_err(|error| format!("{error}; cargo install --locked {tool} --version {pin}"))
+fn check_cargo_executable(tool: &str, pin: &str, output: Result<String, String>) -> Result<String, String> {
+    check_tool(tool, pin, output).map_err(|error| format!("{error}; cargo install --locked {tool} --version {pin}"))
 }
 
 fn check_kani(pin: &str, output: Result<String, String>) -> Result<String, String> {
@@ -385,10 +361,7 @@ fn check_miri(toolchain: &str, output: Result<String, String>) -> Result<String,
     if missing.is_empty() {
         Ok(format!("miri toolchain {toolchain}"))
     } else {
-        Err(format!(
-            "miri toolchain {toolchain}: missing {}",
-            missing.join(", ")
-        ))
+        Err(format!("miri toolchain {toolchain}: missing {}", missing.join(", ")))
     }
 }
 
@@ -401,9 +374,7 @@ fn check_node(output: Result<String, String>) -> Result<String, String> {
 
 /// The browser tests' Chrome for Testing: `ACACIA_CHROME_FOR_TESTING_PATH`
 /// must name the pinned build. The failure names the variable and the version.
-fn check_chrome_for_testing(
-    located: Result<PathBuf, acacia_chrome_for_testing::Missing>,
-) -> Result<String, String> {
+fn check_chrome_for_testing(located: Result<PathBuf, acacia_chrome_for_testing::Missing>) -> Result<String, String> {
     let version = acacia_chrome_for_testing::version();
     located
         .map(|_| format!("Chrome for Testing {version}"))

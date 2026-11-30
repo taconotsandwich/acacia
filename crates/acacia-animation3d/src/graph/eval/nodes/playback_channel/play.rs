@@ -10,10 +10,7 @@ impl Evaluation<'_, '_, '_, '_> {
     }
 
     /// The node's channel and where to report what happens to its playbacks.
-    fn channel_mut(
-        &mut self,
-        node: &ChannelNode<'_>,
-    ) -> Option<(&mut PlayChannel, &mut Vec<PlaybackOutcome>)> {
+    fn channel_mut(&mut self, node: &ChannelNode<'_>) -> Option<(&mut PlayChannel, &mut Vec<PlaybackOutcome>)> {
         let runtime = self.runtime.as_deref_mut()?;
         let channel = runtime.playback_channels.get_mut(&node.id)?;
         Some((channel, &mut runtime.playback_outcomes))
@@ -32,10 +29,7 @@ impl Evaluation<'_, '_, '_, '_> {
     /// Moves the shown state's clips, before they advance by this update's
     /// delta. A seek that names any other state does nothing.
     pub(super) fn apply_seek(&mut self, node: &ChannelNode<'_>) {
-        let Some(seek) = self
-            .channel_mut(node)
-            .and_then(|(channel, _)| channel.seek.take())
-        else {
+        let Some(seek) = self.channel_mut(node).and_then(|(channel, _)| channel.seek.take()) else {
             return;
         };
         if usize::from(seek.state) != self.shown_state(node) {
@@ -59,9 +53,7 @@ impl Evaluation<'_, '_, '_, '_> {
         for node in &nodes[range] {
             match node {
                 GraphNode::SampleClip {
-                    clip,
-                    cursor_offset,
-                    ..
+                    clip, cursor_offset, ..
                 } => self.place_clip(clip, *cursor_offset, normalized),
                 GraphNode::BlendSpace1D { entries, .. } => {
                     for entry in entries {
@@ -94,11 +86,7 @@ impl Evaluation<'_, '_, '_, '_> {
         self.reconcile_channel(node);
         while let Some(command) = self.next_command(node) {
             match command {
-                ChannelCommand::PlayNow {
-                    handle,
-                    state,
-                    options,
-                } => self.apply_play(node, handle, state, options),
+                ChannelCommand::PlayNow { handle, state, options } => self.apply_play(node, handle, state, options),
                 ChannelCommand::Then {
                     predecessor,
                     handle,
@@ -116,13 +104,7 @@ impl Evaluation<'_, '_, '_, '_> {
         (!channel.commands.is_empty()).then(|| channel.commands.remove(0))
     }
 
-    fn apply_play(
-        &mut self,
-        node: &ChannelNode<'_>,
-        handle: PlaybackHandle,
-        state: u16,
-        options: PlayStateOptions,
-    ) {
+    fn apply_play(&mut self, node: &ChannelNode<'_>, handle: PlaybackHandle, state: u16, options: PlayStateOptions) {
         let known = usize::from(state) < node.states.len();
         let Some((channel, outcomes)) = self.channel_mut(node) else {
             return;
@@ -137,15 +119,8 @@ impl Evaluation<'_, '_, '_, '_> {
 
     /// Gives the channel to `handle`, showing `state`. What held it no longer
     /// plays, and stays in the pose for as long as the fade shows it.
-    fn hand_over(
-        &mut self,
-        node: &ChannelNode<'_>,
-        handle: PlaybackHandle,
-        state: u16,
-        options: PlayStateOptions,
-    ) {
-        let continued = options.restart == PlayRestart::Continue
-            && usize::from(state) == self.shown_state(node);
+    fn hand_over(&mut self, node: &ChannelNode<'_>, handle: PlaybackHandle, state: u16, options: PlayStateOptions) {
+        let continued = options.restart == PlayRestart::Continue && usize::from(state) == self.shown_state(node);
         if !continued {
             let time = match options.sync {
                 PlaySync::None => None,
@@ -158,10 +133,7 @@ impl Evaluation<'_, '_, '_, '_> {
             return;
         };
         if let Some(previous) = channel.active.take() {
-            outcomes.push(PlaybackOutcome::Finished(
-                previous.handle,
-                PlaybackResult::Interrupted,
-            ));
+            outcomes.push(PlaybackOutcome::Finished(previous.handle, PlaybackResult::Interrupted));
             if fading {
                 channel.push_outgoing(previous.handle, outcomes);
             } else {
@@ -182,18 +154,14 @@ impl Evaluation<'_, '_, '_, '_> {
             state,
             ended: false,
         });
-        outcomes.push(PlaybackOutcome::Contribution(
-            handle,
-            PlaybackContribution::Active,
-        ));
+        outcomes.push(PlaybackOutcome::Contribution(handle, PlaybackContribution::Active));
     }
 
     /// The normalized time the shown state's heaviest clip had before this
     /// update advanced it.
     fn synced_time(&self, node: &ChannelNode<'_>) -> Option<f32> {
         let heaviest = self.heaviest_clip(node, self.shown_state(node))?;
-        let clip = resolve_clip_asset(self.ctx.asset_server, heaviest.clip_id)
-            .filter(|clip| clip.duration > 0.0)?;
+        let clip = resolve_clip_asset(self.ctx.asset_server, heaviest.clip_id).filter(|clip| clip.duration > 0.0)?;
         Some(clip.wrap_time(heaviest.previous_cursor) / clip.duration)
     }
 
@@ -217,11 +185,7 @@ impl Evaluation<'_, '_, '_, '_> {
                 .map(|active| active.handle),
         };
         if known && last == Some(predecessor) && channel.follow_ons.len() < MAX_FOLLOW_ONS {
-            channel.follow_ons.push(FollowOn {
-                handle,
-                state,
-                options,
-            });
+            channel.follow_ons.push(FollowOn { handle, state, options });
         } else {
             outcomes.push(PlaybackOutcome::Finished(handle, PlaybackResult::Rejected));
         }
@@ -266,23 +230,14 @@ impl Evaluation<'_, '_, '_, '_> {
         let Some((channel, outcomes)) = self.channel_mut(node) else {
             return;
         };
-        channel.active = Some(ChannelPlayback {
-            ended: true,
-            ..active
-        });
-        outcomes.push(PlaybackOutcome::Finished(
-            active.handle,
-            PlaybackResult::Completed,
-        ));
+        channel.active = Some(ChannelPlayback { ended: true, ..active });
+        outcomes.push(PlaybackOutcome::Finished(active.handle, PlaybackResult::Completed));
         if channel.follow_ons.is_empty() {
             return;
         }
         let follow = channel.follow_ons.remove(0);
         if usize::from(follow.state) >= node.states.len() {
-            outcomes.push(PlaybackOutcome::Finished(
-                follow.handle,
-                PlaybackResult::TargetLost,
-            ));
+            outcomes.push(PlaybackOutcome::Finished(follow.handle, PlaybackResult::TargetLost));
             channel.cancel_follow_ons(0, outcomes);
             return;
         }

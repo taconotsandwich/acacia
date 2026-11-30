@@ -57,10 +57,7 @@ fn decal_descriptor_ids_are_unchanged() {
 
 #[test]
 fn decal_authored_default_is_unchanged() {
-    assert_eq!(
-        value_report(&Decal::default_component_value()),
-        DECAL_DEFAULT_VALUE_PIN
-    );
+    assert_eq!(value_report(&Decal::default_component_value()), DECAL_DEFAULT_VALUE_PIN);
 }
 
 #[test]
@@ -118,10 +115,7 @@ fn decal_descriptor_round_trips_runtime_component() {
     let entity = world.spawn();
     let descriptor = registry.get_by_name("Decal").unwrap();
     let mut table = acacia_binary::Table::new();
-    table.insert(
-        "material".into(),
-        acacia_binary::Value::String(material.to_string()),
-    );
+    table.insert("material".into(), acacia_binary::Value::String(material.to_string()));
     table.insert("priority".into(), acacia_binary::Value::Integer(3));
     table.insert("layer_mask".into(), acacia_binary::Value::Integer(0b101));
     table.insert("channels".into(), acacia_binary::Value::Integer(0b011));
@@ -132,10 +126,7 @@ fn decal_descriptor_round_trips_runtime_component() {
     assert_eq!(decal.material, material);
     assert_eq!(decal.priority, 3);
     assert_eq!(decal.layer_mask, 0b101);
-    assert_eq!(
-        decal.channels,
-        DecalChannels::ALBEDO | DecalChannels::NORMAL
-    );
+    assert_eq!(decal.channels, DecalChannels::ALBEDO | DecalChannels::NORMAL);
 
     let serialized = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
         .unwrap()
@@ -143,15 +134,11 @@ fn decal_descriptor_round_trips_runtime_component() {
     let serialized = serialized.as_table().unwrap();
     let material_text = material.to_string();
     assert_eq!(
-        serialized
-            .get("material")
-            .and_then(acacia_binary::Value::as_str),
+        serialized.get("material").and_then(acacia_binary::Value::as_str),
         Some(material_text.as_str())
     );
     assert_eq!(
-        serialized
-            .get("channels")
-            .and_then(acacia_binary::Value::as_integer),
+        serialized.get("channels").and_then(acacia_binary::Value::as_integer),
         Some(0b011)
     );
 }
@@ -168,9 +155,7 @@ fn decal_channels_reject_bits_beyond_a_byte() {
     let mut table = acacia_binary::Table::new();
     table.insert("channels".into(), acacia_binary::Value::Integer(256));
 
-    let error =
-        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table))
-            .unwrap_err();
+    let error = (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table)).unwrap_err();
 
     assert_eq!(
         error.to_string(),

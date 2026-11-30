@@ -54,35 +54,25 @@ impl Recorder {
 
     #[cfg(test)]
     pub(crate) fn fail_builds(&self, failures: &[&str]) {
-        *self.build_failures.borrow_mut() =
-            failures.iter().map(|failure| failure.to_string()).collect();
+        *self.build_failures.borrow_mut() = failures.iter().map(|failure| failure.to_string()).collect();
     }
 
     #[cfg(test)]
     pub(crate) fn fail_assets(&self, failures: &[&str]) {
-        *self.asset_failures.borrow_mut() =
-            failures.iter().map(|failure| failure.to_string()).collect();
+        *self.asset_failures.borrow_mut() = failures.iter().map(|failure| failure.to_string()).collect();
     }
 
     fn jobs(&self) -> serde_json::Value {
         self.session
             .try_borrow_mut()
-            .map_or(serde_json::Value::Null, |session| {
-                session.jobs().len().into()
-            })
+            .map_or(serde_json::Value::Null, |session| session.jobs().len().into())
     }
 }
 
 impl EditorCode for Recorder {
     fn run_hooks(&self, hook: PlayModeHook) -> Result<(), String> {
-        let mode = self
-            .session
-            .borrow()
-            .play_session_state()
-            .editor_mode_name();
-        self.heard
-            .borrow_mut()
-            .push(format!("hook {} in {mode}", hook.name()));
+        let mode = self.session.borrow().play_session_state().editor_mode_name();
+        self.heard.borrow_mut().push(format!("hook {} in {mode}", hook.name()));
         if self.fail {
             return Err("the hook threw".into());
         }
@@ -115,10 +105,7 @@ impl EditorCode for Recorder {
         Ok(self.build_failures.borrow().clone())
     }
 
-    fn run_asset_postprocessors(
-        &self,
-        changes: &ImportedAssetChanges,
-    ) -> Result<Vec<String>, String> {
+    fn run_asset_postprocessors(&self, changes: &ImportedAssetChanges) -> Result<Vec<String>, String> {
         let heard = serde_json::json!({
             "stage": "postprocessAllAssets",
             "changes": asset_changes_json(changes),

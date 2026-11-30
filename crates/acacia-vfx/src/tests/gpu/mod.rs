@@ -16,10 +16,8 @@ fn parsed_modules() -> Vec<Parsed> {
             let artifact = package
                 .artifact(acacia_gpu::BackendId::WGPU)
                 .expect("the baked package contains WGSL");
-            let wgsl = std::str::from_utf8(&artifact.artifact.payload)
-                .expect("the Wgpu artifact is UTF-8 WGSL");
-            let module = naga::front::wgsl::parse_str(wgsl)
-                .unwrap_or_else(|error| panic!("{}: {error}", key.shader));
+            let wgsl = std::str::from_utf8(&artifact.artifact.payload).expect("the Wgpu artifact is UTF-8 WGSL");
+            let module = naga::front::wgsl::parse_str(wgsl).unwrap_or_else(|error| panic!("{}: {error}", key.shader));
             let mut layouter = naga::proc::Layouter::default();
             layouter
                 .update(module.to_ctx())
@@ -88,12 +86,9 @@ fn wgsl_structs_match_their_rust_layouts() {
 fn every_entry_point_binds_at_most_four_storage_buffers() {
     let mut entry_points = 0;
     for parsed in parsed_modules() {
-        let info = naga::valid::Validator::new(
-            naga::valid::ValidationFlags::all(),
-            naga::valid::Capabilities::all(),
-        )
-        .validate(&parsed.module)
-        .unwrap_or_else(|error| panic!("{}: {error:?}", parsed.name));
+        let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+            .validate(&parsed.module)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", parsed.name));
         for (index, entry) in parsed.module.entry_points.iter().enumerate() {
             let function = info.get_entry_point(index);
             let storage = parsed
@@ -101,8 +96,7 @@ fn every_entry_point_binds_at_most_four_storage_buffers() {
                 .global_variables
                 .iter()
                 .filter(|(handle, global)| {
-                    matches!(global.space, naga::AddressSpace::Storage { .. })
-                        && !function[*handle].is_empty()
+                    matches!(global.space, naga::AddressSpace::Storage { .. }) && !function[*handle].is_empty()
                 })
                 .count();
             assert!(

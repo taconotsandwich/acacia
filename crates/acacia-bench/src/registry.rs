@@ -298,10 +298,7 @@ impl BenchmarkTarget {
         !self.instructions()
             && matches!(
                 self.runner,
-                Runner::Command
-                    | Runner::CargoExample
-                    | Runner::CargoCounter
-                    | Runner::DotnetExample
+                Runner::Command | Runner::CargoExample | Runner::CargoCounter | Runner::DotnetExample
             )
     }
     pub fn instructions(&self) -> bool {
@@ -351,8 +348,8 @@ impl BenchmarkSelection {
 impl BenchmarkRegistry {
     pub fn load(root: &Path) -> Result<Self, String> {
         let path = root.join("benchmarks.toml");
-        let text = fs::read_to_string(&path)
-            .map_err(|err| format!("read benchmark registry {}: {err}", path.display()))?;
+        let text =
+            fs::read_to_string(&path).map_err(|err| format!("read benchmark registry {}: {err}", path.display()))?;
         let mut registry = Self::parse(&text)?;
         registry.cargo = if root.join("Cargo.toml").is_file() {
             cargo::CargoWorkspace::load(root)?
@@ -364,8 +361,7 @@ impl BenchmarkRegistry {
     }
 
     pub fn parse(text: &str) -> Result<Self, String> {
-        let file: RegistryFile =
-            toml::from_str(text).map_err(|err| format!("parse benchmarks.toml: {err}"))?;
+        let file: RegistryFile = toml::from_str(text).map_err(|err| format!("parse benchmarks.toml: {err}"))?;
         if file.schema_version != BENCHMARK_MANIFEST_SCHEMA_V1 {
             return Err(format!(
                 "benchmark registry: unsupported version {}; expected {BENCHMARK_MANIFEST_SCHEMA_V1}",
@@ -515,11 +511,7 @@ impl BenchmarkRegistry {
             {
                 return Err(format!("capability {id}: unknown probe {probe}"));
             }
-            if capability
-                .tools
-                .keys()
-                .any(|program| program.trim().is_empty())
-            {
+            if capability.tools.keys().any(|program| program.trim().is_empty()) {
                 return Err(format!("capability {id}: empty tool program"));
             }
         }

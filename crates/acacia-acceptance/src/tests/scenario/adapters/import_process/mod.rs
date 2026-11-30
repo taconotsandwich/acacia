@@ -57,9 +57,8 @@ impl Drop for TestRoot {
 }
 
 fn capability_decision() -> CapabilityExecutionDecision {
-    let execution_id = ScenarioExecutionId::ordinary(
-        GherkinScenarioId::parse("import-process-adapter-test-001").unwrap(),
-    );
+    let execution_id =
+        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("import-process-adapter-test-001").unwrap());
     let operating_system = "macos".to_owned();
     let architecture = "aarch64".to_owned();
     let unix_host = CapabilityProbeLease::from_unix_editor_host_probe(
@@ -72,10 +71,9 @@ fn capability_decision() -> CapabilityExecutionDecision {
         architecture,
     )
     .unwrap();
-    let containment =
-        CapabilityProbeLease::complete_descendant_containment_for_test("containment", || {
-            Some(crate::ProcessContainmentGuarantee::CompleteDescendantTree)
-        });
+    let containment = CapabilityProbeLease::complete_descendant_containment_for_test("containment", || {
+        Some(crate::ProcessContainmentGuarantee::CompleteDescendantTree)
+    });
     CapabilityExecutionDecision::for_test(
         execution_id,
         vec![
@@ -114,9 +112,7 @@ fn adapter_hosts_and_revalidates_the_exact_import_worker() {
     assert_eq!(installation.randomness(), InstalledRandomnessControl::None);
     assert_eq!(
         adapter.worker_path().unwrap(),
-        fixture
-            .scenario_root
-            .join(ExecutableRole::ImportWorker.file_name())
+        fixture.scenario_root.join(ExecutableRole::ImportWorker.file_name())
     );
 
     let close = resources.close_all();

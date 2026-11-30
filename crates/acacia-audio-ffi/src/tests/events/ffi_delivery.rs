@@ -43,11 +43,7 @@ fn set_language_selects_a_language_and_reports_each_refusal() {
     let bank = banks.create("documents").unwrap();
     let clip = AudioClip::buffered(vec![0.5; 16].into(), 48_000, 1, 16, 16.0 / 48_000.0);
     banks
-        .insert(
-            bank,
-            "clip",
-            AudioBankAsset::Clip(AssetId::new(), Arc::new(clip)),
-        )
+        .insert(bank, "clip", AudioBankAsset::Clip(AssetId::new(), Arc::new(clip)))
         .unwrap();
     let id = AssetId::new();
     let document = AudioLanguageVariants {
@@ -58,17 +54,10 @@ fn set_language_selects_a_language_and_reports_each_refusal() {
         }],
     };
     banks
-        .insert(
-            bank,
-            "line",
-            AudioBankAsset::LanguageVariants(id, Arc::new(document)),
-        )
+        .insert(bank, "line", AudioBankAsset::LanguageVariants(id, Arc::new(document)))
         .unwrap();
     let status = enter_world(&mut world, |_| set(b"fr")).expect("no world is bound");
     assert_ne!(status, StatusCode::Ok);
-    assert_eq!(
-        world.resource::<AudioState>().language().as_deref(),
-        Some("de")
-    );
+    assert_eq!(world.resource::<AudioState>().language().as_deref(), Some("de"));
     assert_eq!(banks.info(bank).unwrap().residency_leases, 0);
 }

@@ -53,14 +53,10 @@ impl DrawListKind {
             MaterialPipelineKind::Unlit => Self::Unlit,
             MaterialPipelineKind::Lit => Self::Lit,
             MaterialPipelineKind::Stylized => Self::Stylized,
-            MaterialPipelineKind::Pbr
-                if passes.contains(MaterialPassMask::FORWARD_TRANSMISSIVE) =>
-            {
+            MaterialPipelineKind::Pbr if passes.contains(MaterialPassMask::FORWARD_TRANSMISSIVE) => {
                 Self::ForwardTransmissive
             }
-            MaterialPipelineKind::Pbr if passes.contains(MaterialPassMask::FORWARD_PBR) => {
-                Self::ForwardPbr
-            }
+            MaterialPipelineKind::Pbr if passes.contains(MaterialPassMask::FORWARD_PBR) => Self::ForwardPbr,
             MaterialPipelineKind::Pbr => Self::GBuffer,
         }
     }
@@ -229,10 +225,7 @@ pub(super) fn prepare_material_draw(
     };
 
     Some(PreparedRendererMaterial::Builtin(PreparedMaterialDraw {
-        material_bind_groups: MaterialPassBindGroups::for_passes(
-            material_info.passes,
-            material_bind_group,
-        ),
+        material_bind_groups: MaterialPassBindGroups::for_passes(material_info.passes, material_bind_group),
         alpha_mode: material_info.alpha_mode,
         pipeline_kind: material_info.pipeline,
         material_passes: material_info.passes,
@@ -254,18 +247,13 @@ pub(super) fn resolve_lod_gpu_mesh(
     buffers: &mut BufferStore,
 ) -> Option<GpuMesh> {
     let selected = mesh_filter.lod_mesh(level);
-    if let Some(mesh) = mesh_gpu_store
-        .get_or_upload(selected, gpu, buffers)
-        .cloned()
-    {
+    if let Some(mesh) = mesh_gpu_store.get_or_upload(selected, gpu, buffers).cloned() {
         return Some(mesh);
     }
     if selected.id() == mesh_filter.mesh.id() {
         return None;
     }
-    mesh_gpu_store
-        .get_or_upload(&mesh_filter.mesh, gpu, buffers)
-        .cloned()
+    mesh_gpu_store.get_or_upload(&mesh_filter.mesh, gpu, buffers).cloned()
 }
 
 pub(super) fn safe_normalize(value: Vec3, fallback: Vec3) -> Vec3 {
@@ -277,21 +265,14 @@ pub(super) fn safe_normalize(value: Vec3, fallback: Vec3) -> Vec3 {
     }
 }
 
-pub(super) fn billboard_basis(
-    camera_transform: &GlobalTransform3D,
-    center: Vec3,
-) -> (Vec3, Vec3, Vec3) {
+pub(super) fn billboard_basis(camera_transform: &GlobalTransform3D, center: Vec3) -> (Vec3, Vec3, Vec3) {
     let camera_forward = camera_transform.rotation * Vec3::Z;
     let normal = safe_normalize(
         camera_transform.position - center,
         safe_normalize(-camera_forward, Vec3::Z),
     );
     let up_hint = camera_transform.rotation * Vec3::Y;
-    let fallback_up = if normal.y.abs() < 0.95 {
-        Vec3::Y
-    } else {
-        Vec3::X
-    };
+    let fallback_up = if normal.y.abs() < 0.95 { Vec3::Y } else { Vec3::X };
     let fallback_right = safe_normalize(fallback_up.cross(normal), Vec3::X);
     let right = safe_normalize(up_hint.cross(normal), fallback_right);
     let up = safe_normalize(normal.cross(right), Vec3::Y);
@@ -300,16 +281,8 @@ pub(super) fn billboard_basis(
 
 pub(super) fn sanitized_size(size: Vec2) -> Vec2 {
     Vec2::new(
-        if size.x.is_finite() {
-            size.x.abs()
-        } else {
-            1.0
-        },
-        if size.y.is_finite() {
-            size.y.abs()
-        } else {
-            1.0
-        },
+        if size.x.is_finite() { size.x.abs() } else { 1.0 },
+        if size.y.is_finite() { size.y.abs() } else { 1.0 },
     )
     .max(Vec2::splat(0.001))
 }
@@ -333,15 +306,8 @@ pub(super) fn billboard_model_matrix(
     )
 }
 
-pub(super) fn push_draw_command(
-    draw_lists: &mut DrawLists,
-    command: DrawCommand,
-    list: DrawListKind,
-) {
-    if command
-        .material_passes
-        .contains(MaterialPassMask::TRANSPARENT)
-    {
+pub(super) fn push_draw_command(draw_lists: &mut DrawLists, command: DrawCommand, list: DrawListKind) {
+    if command.material_passes.contains(MaterialPassMask::TRANSPARENT) {
         draw_lists.transparent.push(command);
         return;
     }

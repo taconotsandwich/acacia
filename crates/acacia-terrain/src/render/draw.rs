@@ -132,22 +132,15 @@ pub(crate) fn draw_terrain_passes(
         // "everything off, threshold 0.5, sharpness 4.0" so the
         // GBuffer fragment shader keeps the planar XZ sample path
         // unless the resource flips a flag on.
-        let frame = build_frame_uniform(
-            &terrain,
-            &terrain_data,
-            &storage,
-            render_settings,
-            pre_exposure,
-        );
+        let frame = build_frame_uniform(&terrain, &terrain_data, &storage, render_settings, pre_exposure);
         let frame_bytes = bytemuck::bytes_of(&frame);
-        let frame_buffer =
-            match stream_uniform(context, gpu, &uniforms.frame, uniform_index, frame_bytes) {
-                Ok(buffer) => buffer,
-                Err(error) => {
-                    tracing::warn!(%error, "failed to allocate terrain frame uniform");
-                    continue;
-                }
-            };
+        let frame_buffer = match stream_uniform(context, gpu, &uniforms.frame, uniform_index, frame_bytes) {
+            Ok(buffer) => buffer,
+            Err(error) => {
+                tracing::warn!(%error, "failed to allocate terrain frame uniform");
+                continue;
+            }
+        };
 
         // Build per-ring uniforms, packed with dynamic-offset
         // alignment so a single bind group + dynamic offset can
@@ -175,14 +168,13 @@ pub(crate) fn draw_terrain_passes(
             let bytes = bytemuck::bytes_of(&ring_uniform);
             ring_bytes[offset..offset + bytes.len()].copy_from_slice(bytes);
         }
-        let ring_buffer =
-            match stream_uniform(context, gpu, &uniforms.ring, uniform_index, &ring_bytes) {
-                Ok(buffer) => buffer,
-                Err(error) => {
-                    tracing::warn!(%error, "failed to allocate terrain ring uniform");
-                    continue;
-                }
-            };
+        let ring_buffer = match stream_uniform(context, gpu, &uniforms.ring, uniform_index, &ring_bytes) {
+            Ok(buffer) => buffer,
+            Err(error) => {
+                tracing::warn!(%error, "failed to allocate terrain ring uniform");
+                continue;
+            }
+        };
 
         // Per-terrain layer params uniform: feeds the fragment-shader
         // height-weighted blend (`height_blend` in `terrain_fragment.wgsl`).
@@ -198,14 +190,13 @@ pub(crate) fn draw_terrain_passes(
             };
         }
         let layer_bytes = bytemuck::bytes_of(&layer_params_uniform);
-        let layer_params_buffer =
-            match stream_uniform(context, gpu, &resources.layer_params, index, layer_bytes) {
-                Ok(buffer) => buffer,
-                Err(error) => {
-                    tracing::warn!(%error, "failed to allocate terrain layer parameters");
-                    continue;
-                }
-            };
+        let layer_params_buffer = match stream_uniform(context, gpu, &resources.layer_params, index, layer_bytes) {
+            Ok(buffer) => buffer,
+            Err(error) => {
+                tracing::warn!(%error, "failed to allocate terrain layer parameters");
+                continue;
+            }
+        };
 
         // group 1: frame uniform (binding 0, fixed) + ring uniform
         // (binding 1, dynamic offset) + layer params uniform
@@ -220,17 +211,13 @@ pub(crate) fn draw_terrain_passes(
                 },
                 acacia_gpu::api::BindGroupEntry {
                     binding: 1,
-                    resource: acacia_gpu::api::BindingResource::Buffer(
-                        acacia_gpu::api::BufferBinding {
-                            buffer: &ring_buffer,
-                            offset: 0,
-                            // Only one ring is visible at a time via the
-                            // dynamic offset; size matches one ring.
-                            size: acacia_gpu::api::BufferSize::new(
-                                std::mem::size_of::<RingUniform>() as u64,
-                            ),
-                        },
-                    ),
+                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
+                        buffer: &ring_buffer,
+                        offset: 0,
+                        // Only one ring is visible at a time via the
+                        // dynamic offset; size matches one ring.
+                        size: acacia_gpu::api::BufferSize::new(std::mem::size_of::<RingUniform>() as u64),
+                    }),
                 },
                 acacia_gpu::api::BindGroupEntry {
                     binding: 2,
@@ -249,38 +236,30 @@ pub(crate) fn draw_terrain_passes(
         // albedo/normal) + samplers. Identical layout for every
         // pass — the shadow pipeline only reads bindings 0+1 but
         // binds the rest for layout compatibility.
-        let heightmap_view =
-            textures
-                .heightmap
-                .create_view(&acacia_gpu::api::TextureViewDescriptor {
-                    label: Some("acacia.terrain.heightmap.view"),
-                    dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
-                    ..Default::default()
-                });
-        let splatmap_view =
-            textures
-                .splatmap
-                .create_view(&acacia_gpu::api::TextureViewDescriptor {
-                    label: Some("acacia.terrain.splatmap.view"),
-                    dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
-                    ..Default::default()
-                });
-        let layer_albedo_view =
-            textures
-                .layer_albedo
-                .create_view(&acacia_gpu::api::TextureViewDescriptor {
-                    label: Some("acacia.terrain.layer_albedo.view"),
-                    dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
-                    ..Default::default()
-                });
-        let layer_normal_view =
-            textures
-                .layer_normal
-                .create_view(&acacia_gpu::api::TextureViewDescriptor {
-                    label: Some("acacia.terrain.layer_normal.view"),
-                    dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
-                    ..Default::default()
-                });
+        let heightmap_view = textures.heightmap.create_view(&acacia_gpu::api::TextureViewDescriptor {
+            label: Some("acacia.terrain.heightmap.view"),
+            dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        let splatmap_view = textures.splatmap.create_view(&acacia_gpu::api::TextureViewDescriptor {
+            label: Some("acacia.terrain.splatmap.view"),
+            dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        let layer_albedo_view = textures
+            .layer_albedo
+            .create_view(&acacia_gpu::api::TextureViewDescriptor {
+                label: Some("acacia.terrain.layer_albedo.view"),
+                dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
+                ..Default::default()
+            });
+        let layer_normal_view = textures
+            .layer_normal
+            .create_view(&acacia_gpu::api::TextureViewDescriptor {
+                label: Some("acacia.terrain.layer_normal.view"),
+                dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
+                ..Default::default()
+            });
         // Per-tile precomputed world-space normal map (spec §5 / §11
         // `TERRAIN_PRECOMPUTED_NORMALS`). Same per-tile array-layer
         // layout as the heightmap so the vertex stage's
@@ -290,14 +269,13 @@ pub(crate) fn draw_terrain_passes(
         // `frame.use_precomputed_normals` (set elsewhere in this
         // function based on whether any slot has uploaded data), so
         // sampling the zero-init memory never happens.
-        let terrain_normal_view =
-            textures
-                .terrain_normal
-                .create_view(&acacia_gpu::api::TextureViewDescriptor {
-                    label: Some("acacia.terrain.terrain_normal.view"),
-                    dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
-                    ..Default::default()
-                });
+        let terrain_normal_view = textures
+            .terrain_normal
+            .create_view(&acacia_gpu::api::TextureViewDescriptor {
+                label: Some("acacia.terrain.terrain_normal.view"),
+                dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
+                ..Default::default()
+            });
         // The slot map buffer must exist (rebuilt by the upload
         // system after slot writes). If it's missing, skip this
         // terrain — the BGL binding 7 has no fallback.
@@ -380,9 +358,7 @@ pub(crate) fn draw_terrain_passes(
             }
         };
 
-        context
-            .pass()
-            .set_bind_group(texture_group, &texture_bg, &[]);
+        context.pass().set_bind_group(texture_group, &texture_bg, &[]);
         context
             .pass()
             .set_index_buffer(grid_mesh.index_buffer.slice(..), grid_mesh.index_format);
@@ -402,9 +378,7 @@ pub(crate) fn draw_terrain_passes(
             context
                 .pass()
                 .set_bind_group(frame_group, &frame_ring_bg, &[dyn_offset]);
-            context
-                .pass()
-                .draw_indexed(0..grid_mesh.index_count, 0, 0..1);
+            context.pass().draw_indexed(0..grid_mesh.index_count, 0, 0..1);
         }
     }
 }

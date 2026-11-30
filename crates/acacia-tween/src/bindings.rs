@@ -61,11 +61,7 @@ impl TweenBindings {
         Ok(self)
     }
 
-    pub(crate) fn target(
-        &self,
-        target: &TargetBinding,
-        kind: TweenValueKind,
-    ) -> Result<TargetBinding, TweenError> {
+    pub(crate) fn target(&self, target: &TargetBinding, kind: TweenValueKind) -> Result<TargetBinding, TweenError> {
         match target {
             TargetBinding::Channels {
                 source,
@@ -77,8 +73,7 @@ impl TweenBindings {
                 mask: *mask,
             }),
             TargetBinding::Named(name) => {
-                let (bound_kind, binding) =
-                    self.targets.get(name).ok_or(TweenError::MissingBinding)?;
+                let (bound_kind, binding) = self.targets.get(name).ok_or(TweenError::MissingBinding)?;
                 if *bound_kind != kind {
                     return Err(TweenError::TypeMismatch);
                 }
@@ -93,11 +88,7 @@ impl TweenBindings {
             ClipCallback::Native(callback) => Ok(ResolvedCallback::Native(callback.clone())),
             #[cfg(feature = "script-bridge")]
             ClipCallback::Managed(id) => Ok(ResolvedCallback::Managed(*id)),
-            ClipCallback::Named(name) => self
-                .callbacks
-                .get(name)
-                .cloned()
-                .ok_or(TweenError::MissingBinding),
+            ClipCallback::Named(name) => self.callbacks.get(name).cloned().ok_or(TweenError::MissingBinding),
         }
     }
 }

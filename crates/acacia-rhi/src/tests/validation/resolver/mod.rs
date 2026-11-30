@@ -1,20 +1,17 @@
 use std::sync::Arc;
 
 use crate::{
-    BindGroupHandle, BindGroupLayoutDescriptor, BindGroupLayoutHandle, BufferDescriptor,
-    BufferHandle, BufferUsages, ComputePipelineDescriptor, ComputePipelineHandle, Extent3d, Handle,
-    MemoryIntent, ObjectKind, QuerySetDescriptor, QuerySetHandle, QueryType,
-    RenderPipelineDescriptor, RenderPipelineHandle, RhiError, RhiResult, SamplerDescriptor,
-    SamplerHandle, ShaderEntryPointId, ShaderHandle, TextureAspect, TextureDescriptor,
-    TextureDimension, TextureFormat, TextureHandle, TextureUsages, TextureViewDescriptor,
-    TextureViewDimension, TextureViewHandle, VertexState,
+    BindGroupHandle, BindGroupLayoutDescriptor, BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferUsages,
+    ComputePipelineDescriptor, ComputePipelineHandle, Extent3d, Handle, MemoryIntent, ObjectKind, QuerySetDescriptor,
+    QuerySetHandle, QueryType, RenderPipelineDescriptor, RenderPipelineHandle, RhiError, RhiResult, SamplerDescriptor,
+    SamplerHandle, ShaderEntryPointId, ShaderHandle, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
+    TextureHandle, TextureUsages, TextureViewDescriptor, TextureViewDimension, TextureViewHandle, VertexState,
 };
 
 use super::{
     BoundBufferSizes, DynamicBinding, ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer,
-    ResolvedComputePipeline, ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler,
-    ResolvedTexture, ResolvedTextureView, ShaderBindingRequirement, TextureSubresourceRange,
-    ValidationResolver,
+    ResolvedComputePipeline, ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture,
+    ResolvedTextureView, ShaderBindingRequirement, TextureSubresourceRange, ValidationResolver,
 };
 
 const LIVE_INDEX: u32 = 3;
@@ -178,12 +175,7 @@ impl FakeResolver {
         }
     }
 
-    fn project<M, T: Clone>(
-        &self,
-        handle: Handle<M>,
-        kind: ObjectKind,
-        record: &T,
-    ) -> RhiResult<T> {
+    fn project<M, T: Clone>(&self, handle: Handle<M>, kind: ObjectKind, record: &T) -> RhiResult<T> {
         if handle.index() == LIVE_INDEX && handle.generation() == LIVE_GENERATION {
             Ok(record.clone())
         } else {
@@ -216,24 +208,15 @@ impl ValidationResolver for FakeResolver {
         self.project(h, ObjectKind::BindGroup, &self.bind_group)
     }
 
-    fn resolve_bind_group_layout(
-        &self,
-        h: BindGroupLayoutHandle,
-    ) -> RhiResult<ResolvedBindGroupLayout> {
+    fn resolve_bind_group_layout(&self, h: BindGroupLayoutHandle) -> RhiResult<ResolvedBindGroupLayout> {
         self.project(h, ObjectKind::BindGroupLayout, &self.bind_group_layout)
     }
 
-    fn resolve_render_pipeline(
-        &self,
-        h: RenderPipelineHandle,
-    ) -> RhiResult<ResolvedRenderPipeline> {
+    fn resolve_render_pipeline(&self, h: RenderPipelineHandle) -> RhiResult<ResolvedRenderPipeline> {
         self.project(h, ObjectKind::RenderPipeline, &self.render_pipeline)
     }
 
-    fn resolve_compute_pipeline(
-        &self,
-        h: ComputePipelineHandle,
-    ) -> RhiResult<ResolvedComputePipeline> {
+    fn resolve_compute_pipeline(&self, h: ComputePipelineHandle) -> RhiResult<ResolvedComputePipeline> {
         self.project(h, ObjectKind::ComputePipeline, &self.compute_pipeline)
     }
 
@@ -254,19 +237,13 @@ fn fake_resolver_projects_every_normalized_record() {
     assert!(buffer.mapped);
 
     let texture = object_safe.resolve_texture(live()).unwrap();
-    assert!(Arc::ptr_eq(
-        &texture.descriptor,
-        &resolver.texture.descriptor
-    ));
+    assert!(Arc::ptr_eq(&texture.descriptor, &resolver.texture.descriptor));
     assert_eq!(texture.descriptor.label.as_deref(), Some("texture"));
     assert_eq!(texture.descriptor.size.width, 64);
 
     let view = object_safe.resolve_texture_view(live()).unwrap();
     assert_eq!(view.texture, live());
-    assert!(Arc::ptr_eq(
-        &view.descriptor,
-        &resolver.texture_view.descriptor
-    ));
+    assert!(Arc::ptr_eq(&view.descriptor, &resolver.texture_view.descriptor));
     assert_eq!(view.descriptor.label.as_deref(), Some("texture view"));
     assert_eq!(view.format, TextureFormat::Rgba8UnormSrgb);
     assert_eq!(view.dimension, TextureViewDimension::D2Array);
@@ -290,22 +267,13 @@ fn fake_resolver_projects_every_normalized_record() {
     );
 
     let sampler = object_safe.resolve_sampler(live()).unwrap();
-    assert!(Arc::ptr_eq(
-        &sampler.descriptor,
-        &resolver.sampler.descriptor
-    ));
+    assert!(Arc::ptr_eq(&sampler.descriptor, &resolver.sampler.descriptor));
     assert_eq!(sampler.descriptor.label.as_deref(), Some("sampler"));
     assert_eq!(sampler.descriptor.max_anisotropy, 4);
 
     let layout = object_safe.resolve_bind_group_layout(live()).unwrap();
-    assert!(Arc::ptr_eq(
-        &layout.descriptor,
-        &resolver.bind_group_layout.descriptor
-    ));
-    assert_eq!(
-        layout.descriptor.label.as_deref(),
-        Some("bind group layout")
-    );
+    assert!(Arc::ptr_eq(&layout.descriptor, &resolver.bind_group_layout.descriptor));
+    assert_eq!(layout.descriptor.label.as_deref(), Some("bind group layout"));
 
     let bind_group = object_safe.resolve_bind_group(live()).unwrap();
     assert_eq!(bind_group.layout, live());
@@ -329,10 +297,7 @@ fn fake_resolver_projects_every_normalized_record() {
     );
 
     let render = object_safe.resolve_render_pipeline(live()).unwrap();
-    assert!(Arc::ptr_eq(
-        &render.descriptor,
-        &resolver.render_pipeline.descriptor
-    ));
+    assert!(Arc::ptr_eq(&render.descriptor, &resolver.render_pipeline.descriptor));
     assert_eq!(render.descriptor.label.as_deref(), Some("render pipeline"));
     assert_eq!(render.descriptor.immediate_data_size, 12);
     assert_eq!(
@@ -345,14 +310,8 @@ fn fake_resolver_projects_every_normalized_record() {
     );
 
     let compute = object_safe.resolve_compute_pipeline(live()).unwrap();
-    assert!(Arc::ptr_eq(
-        &compute.descriptor,
-        &resolver.compute_pipeline.descriptor
-    ));
-    assert_eq!(
-        compute.descriptor.label.as_deref(),
-        Some("compute pipeline")
-    );
+    assert!(Arc::ptr_eq(&compute.descriptor, &resolver.compute_pipeline.descriptor));
+    assert_eq!(compute.descriptor.label.as_deref(), Some("compute pipeline"));
     assert_eq!(compute.descriptor.immediate_data_size, 20);
     assert_eq!(
         compute.binding_requirements.as_ref(),
@@ -364,10 +323,7 @@ fn fake_resolver_projects_every_normalized_record() {
     );
 
     let query_set = object_safe.resolve_query_set(live()).unwrap();
-    assert!(Arc::ptr_eq(
-        &query_set.descriptor,
-        &resolver.query_set.descriptor
-    ));
+    assert!(Arc::ptr_eq(&query_set.descriptor, &resolver.query_set.descriptor));
     assert_eq!(query_set.descriptor.label.as_deref(), Some("query set"));
     assert_eq!(query_set.descriptor.ty, QueryType::Timestamp);
     assert_eq!(query_set.descriptor.count, 24);
@@ -386,11 +342,7 @@ fn assert_invalid(error: RhiError, expected_kind: ObjectKind, expected_bits: u64
 macro_rules! assert_invalid_resolutions {
     ($resolver:expr, $method:ident, $kind:expr, $handle:ty) => {{
         let stale = <$handle>::from_parts(LIVE_INDEX, LIVE_GENERATION + 1).unwrap();
-        assert_invalid(
-            ($resolver).$method(stale).unwrap_err(),
-            $kind,
-            stale.to_bits(),
-        );
+        assert_invalid(($resolver).$method(stale).unwrap_err(), $kind, stale.to_bits());
 
         let out_of_range = <$handle>::from_parts(LIVE_INDEX + 1, LIVE_GENERATION).unwrap();
         assert_invalid(
@@ -406,30 +358,15 @@ fn fake_resolver_preserves_invalid_handle_kind_and_bits() {
     let resolver = FakeResolver::new();
 
     assert_invalid_resolutions!(resolver, resolve_buffer, ObjectKind::Buffer, BufferHandle);
-    assert_invalid_resolutions!(
-        resolver,
-        resolve_texture,
-        ObjectKind::Texture,
-        TextureHandle
-    );
+    assert_invalid_resolutions!(resolver, resolve_texture, ObjectKind::Texture, TextureHandle);
     assert_invalid_resolutions!(
         resolver,
         resolve_texture_view,
         ObjectKind::TextureView,
         TextureViewHandle
     );
-    assert_invalid_resolutions!(
-        resolver,
-        resolve_sampler,
-        ObjectKind::Sampler,
-        SamplerHandle
-    );
-    assert_invalid_resolutions!(
-        resolver,
-        resolve_bind_group,
-        ObjectKind::BindGroup,
-        BindGroupHandle
-    );
+    assert_invalid_resolutions!(resolver, resolve_sampler, ObjectKind::Sampler, SamplerHandle);
+    assert_invalid_resolutions!(resolver, resolve_bind_group, ObjectKind::BindGroup, BindGroupHandle);
     assert_invalid_resolutions!(
         resolver,
         resolve_bind_group_layout,
@@ -448,10 +385,5 @@ fn fake_resolver_preserves_invalid_handle_kind_and_bits() {
         ObjectKind::ComputePipeline,
         ComputePipelineHandle
     );
-    assert_invalid_resolutions!(
-        resolver,
-        resolve_query_set,
-        ObjectKind::QuerySet,
-        QuerySetHandle
-    );
+    assert_invalid_resolutions!(resolver, resolve_query_set, ObjectKind::QuerySet, QuerySetHandle);
 }

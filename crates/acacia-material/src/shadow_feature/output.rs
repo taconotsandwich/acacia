@@ -18,10 +18,7 @@ pub(crate) fn prepare_shadow_output(world: &mut World) {
     else {
         return;
     };
-    let Some(config) = world
-        .get_resource::<ShadowConfig>()
-        .map(|config| config.clone())
-    else {
+    let Some(config) = world.get_resource::<ShadowConfig>().map(|config| config.clone()) else {
         return;
     };
     if world.get_resource::<ShadowState>().is_none()
@@ -61,10 +58,7 @@ fn upload_current_state(world: &mut World) {
     else {
         return;
     };
-    let Some(config) = world
-        .get_resource::<ShadowConfig>()
-        .map(|config| config.clone())
-    else {
+    let Some(config) = world.get_resource::<ShadowConfig>().map(|config| config.clone()) else {
         return;
     };
     if world.get_resource::<ShadowState>().is_none()
@@ -80,16 +74,8 @@ fn upload_current_state(world: &mut World) {
         let state = world.resource::<ShadowState>();
         let buffers = world.resource::<BufferStore>();
         let gpu = world.resource::<GpuDevice>();
-        pipeline.upload_shadow_uniforms(
-            &mut uploads,
-            &buffers,
-            &state,
-            &config,
-            setup.cascade_array,
-        );
-        uploads
-            .submit(&gpu)
-            .expect("validated per-output shadow uploads");
+        pipeline.upload_shadow_uniforms(&mut uploads, &buffers, &state, &config, setup.cascade_array);
+        uploads.submit(&gpu).expect("validated per-output shadow uploads");
     }
     world.insert_resource(pipeline);
     world.insert_resource(uploads);
@@ -107,8 +93,7 @@ fn fit_cascades(
     }
     let near = camera.near();
     let far = camera.far().min(config.max_distance).max(near + 0.001);
-    let splits =
-        compute_cascade_splits(near, far, setup.cascade_count, config.cascade_split_lambda);
+    let splits = compute_cascade_splits(near, far, setup.cascade_count, config.cascade_split_lambda);
     let projection = camera.projection_matrix();
     let inverse = view_projection.inverse();
     for i in 0..setup.cascade_count as usize {

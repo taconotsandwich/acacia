@@ -12,10 +12,7 @@ fn ecs_ir_bridge_ffi_preserves_outbound_until_transport_accepts_it() {
     enter_world(&mut app.world, |scope| {
         assert_ne!(ffi::acacia_net_ecs_ir_message_type_id(), 0);
         assert_eq!(ffi::acacia_net_ecs_ir_set_session(2), StatusCode::Ok as u32);
-        assert_eq!(
-            ffi::acacia_net_ecs_ir_peer_connected(7, 0),
-            StatusCode::Ok as u32
-        );
+        assert_eq!(ffi::acacia_net_ecs_ir_peer_connected(7, 0), StatusCode::Ok as u32);
         scope.with_mut(|world| {
             world
                 .resource::<ReplicationBridgeSession>()
@@ -24,10 +21,7 @@ fn ecs_ir_bridge_ffi_preserves_outbound_until_transport_accepts_it() {
         });
 
         let mut next_len = 0;
-        assert_eq!(
-            call_ecs_ir_outbound_next_len(&mut next_len),
-            StatusCode::Ok as u32
-        );
+        assert_eq!(call_ecs_ir_outbound_next_len(&mut next_len), StatusCode::Ok as u32);
         assert_eq!(next_len, 6);
 
         let mut bytes = [0_u8; 6];
@@ -44,10 +38,7 @@ fn ecs_ir_bridge_ffi_preserves_outbound_until_transport_accepts_it() {
             ffi::acacia_net_ecs_ir_outbound_complete(lease.lease_id, 0),
             StatusCode::Ok as u32
         );
-        assert_eq!(
-            call_ecs_ir_outbound_next_len(&mut next_len),
-            StatusCode::Ok as u32
-        );
+        assert_eq!(call_ecs_ir_outbound_next_len(&mut next_len), StatusCode::Ok as u32);
         assert_eq!(next_len, 6);
     })
     .expect("no world is bound");
@@ -60,18 +51,11 @@ fn ecs_ir_bridge_ffi_routes_bounded_inbound_to_the_world() {
     let mut app = boot_app(16_002, &fabric);
     enter_world(&mut app.world, |scope| {
         assert_eq!(ffi::acacia_net_ecs_ir_set_session(1), StatusCode::Ok as u32);
-        assert_eq!(
-            ffi::acacia_net_ecs_ir_peer_connected(9, 41),
-            StatusCode::Ok as u32
-        );
+        assert_eq!(ffi::acacia_net_ecs_ir_peer_connected(9, 41), StatusCode::Ok as u32);
 
         let bytes = b"snapshot";
         assert_eq!(call_ecs_ir_push_inbound(9, bytes), StatusCode::Ok as u32);
-        let inbound = scope.with_mut(|world| {
-            world
-                .resource::<ReplicationBridgeSession>()
-                .drain_inbound(1)
-        });
+        let inbound = scope.with_mut(|world| world.resource::<ReplicationBridgeSession>().drain_inbound(1));
         assert_eq!(inbound.len(), 1);
         assert_eq!(inbound[0].peer, ConnectionId(9));
         assert_eq!(inbound[0].payload, bytes);
@@ -86,23 +70,14 @@ fn ecs_ir_bridge_ffi_contains_a_saturated_inbound_peer() {
     let mut app = boot_app(16_005, &fabric);
     enter_world(&mut app.world, |scope| {
         assert_eq!(ffi::acacia_net_ecs_ir_set_session(2), StatusCode::Ok as u32);
-        assert_eq!(
-            ffi::acacia_net_ecs_ir_peer_connected(7, 0),
-            StatusCode::Ok as u32
-        );
-        assert_eq!(
-            ffi::acacia_net_ecs_ir_peer_connected(8, 0),
-            StatusCode::Ok as u32
-        );
+        assert_eq!(ffi::acacia_net_ecs_ir_peer_connected(7, 0), StatusCode::Ok as u32);
+        assert_eq!(ffi::acacia_net_ecs_ir_peer_connected(8, 0), StatusCode::Ok as u32);
         for _ in 0..MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER {
             assert_eq!(call_ecs_ir_push_inbound(7, &[]), StatusCode::Ok as u32);
         }
 
         assert_eq!(call_ecs_ir_push_inbound(7, &[]), StatusCode::Ok as u32);
-        assert_eq!(
-            call_ecs_ir_push_inbound(8, b"healthy"),
-            StatusCode::Ok as u32
-        );
+        assert_eq!(call_ecs_ir_push_inbound(8, b"healthy"), StatusCode::Ok as u32);
 
         scope.with_mut(|world| {
             let bridge = world.resource::<ReplicationBridgeSession>();
@@ -128,10 +103,7 @@ fn ecs_ir_bridge_ffi_retries_terminal_disconnect_until_transport_accepts_it() {
     let mut app = boot_app(16_003, &fabric);
     enter_world(&mut app.world, |scope| {
         assert_eq!(ffi::acacia_net_ecs_ir_set_session(2), StatusCode::Ok as u32);
-        assert_eq!(
-            ffi::acacia_net_ecs_ir_peer_connected(11, 0),
-            StatusCode::Ok as u32
-        );
+        assert_eq!(ffi::acacia_net_ecs_ir_peer_connected(11, 0), StatusCode::Ok as u32);
         scope.with_mut(|world| {
             world
                 .resource::<ReplicationBridgeSession>()
@@ -140,10 +112,7 @@ fn ecs_ir_bridge_ffi_retries_terminal_disconnect_until_transport_accepts_it() {
         });
 
         let mut lease = FfiReplicationBridgeDisconnectLease::default();
-        assert_eq!(
-            call_ecs_ir_disconnect_lease(&mut lease),
-            StatusCode::Ok as u32
-        );
+        assert_eq!(call_ecs_ir_disconnect_lease(&mut lease), StatusCode::Ok as u32);
         assert_ne!(lease.request_id, 0);
         assert_eq!(lease.peer, 11);
         assert_eq!(
@@ -152,10 +121,7 @@ fn ecs_ir_bridge_ffi_retries_terminal_disconnect_until_transport_accepts_it() {
         );
         let first_request_id = lease.request_id;
         lease = FfiReplicationBridgeDisconnectLease::default();
-        assert_eq!(
-            call_ecs_ir_disconnect_lease(&mut lease),
-            StatusCode::Ok as u32
-        );
+        assert_eq!(call_ecs_ir_disconnect_lease(&mut lease), StatusCode::Ok as u32);
         assert_eq!(lease.request_id, first_request_id);
         assert_eq!(lease.peer, 11);
         assert_eq!(
@@ -166,10 +132,7 @@ fn ecs_ir_bridge_ffi_retries_terminal_disconnect_until_transport_accepts_it() {
             request_id: u64::MAX,
             peer: u64::MAX,
         };
-        assert_eq!(
-            call_ecs_ir_disconnect_lease(&mut lease),
-            StatusCode::Ok as u32
-        );
+        assert_eq!(call_ecs_ir_disconnect_lease(&mut lease), StatusCode::Ok as u32);
         assert_eq!(lease, FfiReplicationBridgeDisconnectLease::default());
     })
     .expect("no world is bound");
@@ -184,8 +147,7 @@ fn disconnect_ffi_propagates_native_command_backpressure() {
         let type_id = MessageTypeId::from_path("acacia::test", "DisconnectPressure");
         scope.with_mut(|world| {
             let net = world.resource::<NetworkSession>();
-            net.register_raw_send(type_id, ChannelKind::ReliableOrdered)
-                .unwrap();
+            net.register_raw_send(type_id, ChannelKind::ReliableOrdered).unwrap();
 
             let mut accepted = 0;
             loop {

@@ -9,9 +9,7 @@ const BLANK_USAGE: FfiAudioMemoryUsage = FfiAudioMemoryUsage {
 };
 
 fn usage(memory: u64, category: i32) -> u64 {
-    let (status, value) = kept(BLANK_USAGE, |out| {
-        acacia_audio_memory_usage(memory, category, out)
-    });
+    let (status, value) = kept(BLANK_USAGE, |out| acacia_audio_memory_usage(memory, category, out));
     assert_eq!(status, StatusCode::Ok);
     value.reserved_bytes
 }
@@ -21,9 +19,7 @@ fn build(memory: u64, import: bool, source: &Sample, out: Out<'_, u64>) -> Statu
     if import {
         let bytes = dls::simple();
         // SAFETY: `bytes` is a live slice of the length passed with it.
-        unsafe {
-            acacia_audio_midi_bank_from_dls(memory, bytes.as_ptr(), bytes.len() as u32, None, out)
-        }
+        unsafe { acacia_audio_midi_bank_from_dls(memory, bytes.as_ptr(), bytes.len() as u32, None, out) }
     } else {
         let definitions = [instrument()];
         let regions = [region()];
@@ -52,10 +48,7 @@ fn midi_bank_memory_handles_admit_both_constructors_and_preserve_exported_sample
     for import in [false, true] {
         let memory = independent_memory();
         let source = sample();
-        assert_eq!(
-            acacia_audio_set_memory_limit(memory.0, 4, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_set_memory_limit(memory.0, 4, 0), StatusCode::Ok);
         let unavailable = import && !cfg!(feature = "wav");
         let (code, handle) = kept(99, |out| build(memory.0, import, &source, out));
         if unavailable {
@@ -64,10 +57,7 @@ fn midi_bank_memory_handles_admit_both_constructors_and_preserve_exported_sample
             assert_eq!((code, handle), (StatusCode::PoolFull, 99));
         }
         assert_eq!(usage(memory.0, -1), 0);
-        assert_eq!(
-            acacia_audio_set_memory_limit(memory.0, 4, u64::MAX),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_set_memory_limit(memory.0, 4, u64::MAX), StatusCode::Ok);
         let (code, id) = kept(99, |out| build(memory.0, import, &source, out));
         if unavailable {
             assert_dls_unavailable(code, id);

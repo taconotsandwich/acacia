@@ -8,11 +8,7 @@ use crate::{host_frame, run_until_idle};
 pub(crate) fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
-    frames.drive_pointer(
-        PRIMARY_WINDOW_ID,
-        position,
-        if pressed { &["LeftButton"] } else { &[] },
-    );
+    frames.drive_pointer(PRIMARY_WINDOW_ID, position, if pressed { &["LeftButton"] } else { &[] });
     host_frame(app);
 }
 
@@ -39,8 +35,7 @@ pub(crate) fn type_field(
     value: &str,
 ) {
     let store = app.world.resource_mut::<UiDocumentStore>();
-    acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value)
-        .unwrap();
+    acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value).unwrap();
     let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
     stream.begin_frame();
     let value = stream.push_text(value).unwrap();
@@ -50,9 +45,9 @@ pub(crate) fn type_field(
         0,
         acacia_ui_api::UiEventKey::change(acacia_ui_api::UiPropertyId::TEXT),
         acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(
-            acacia_ui_api::UiValue::text(value)
-        ))
+        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(acacia_ui_api::UiValue::text(
+            value
+        )))
     ));
     run_until_idle(app);
 }
@@ -63,17 +58,8 @@ pub(crate) mod asset_preview {
     use acacia_editor_ui::dock::EditorDock;
 
     pub(crate) fn show(app: &mut App, old: &str, panel: &str) {
-        let frame = app
-            .world
-            .resource_mut::<EditorDock>()
-            .frames
-            .get_mut(&0)
-            .unwrap();
-        let leaf = frame
-            .leaves
-            .iter_mut()
-            .find(|leaf| leaf.selected_panel == old)
-            .unwrap();
+        let frame = app.world.resource_mut::<EditorDock>().frames.get_mut(&0).unwrap();
+        let leaf = frame.leaves.iter_mut().find(|leaf| leaf.selected_panel == old).unwrap();
         leaf.selected_panel = panel.into();
         run_until_idle(app);
     }
@@ -131,32 +117,19 @@ pub(crate) mod menus {
     use super::*;
     use acacia_ui_mount::UiSelectionKey;
 
-    pub(crate) fn point(
-        app: &App,
-        entity: acacia_core::Entity,
-        popup: &str,
-        item: Option<&str>,
-    ) -> [f32; 2] {
+    pub(crate) fn point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<&str>) -> [f32; 2] {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let element = document.element_handle(popup).unwrap();
         let element = item
             .map(|key| {
                 document
-                    .collection_item_handle(
-                        element,
-                        &UiSelectionKey::Text(key.into()),
-                        "menu-command",
-                    )
+                    .collection_item_handle(element, &UiSelectionKey::Text(key.into()), "menu-command")
                     .unwrap()
             })
             .unwrap_or(element);
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     }
 
     pub(crate) fn open(app: &mut App, entity: acacia_core::Entity, name: &str) {

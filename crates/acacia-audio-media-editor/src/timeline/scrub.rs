@@ -16,8 +16,8 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioInspection, AudioMixer,
-    AudioOutputMode, AudioState, Fade, PlayOptions, VoiceId, VoiceState,
+    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioInspection, AudioMixer, AudioOutputMode,
+    AudioState, Fade, PlayOptions, VoiceId, VoiceState,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_editor_rs::{EditorContext, EditorEventKind};
@@ -125,11 +125,7 @@ pub(super) fn detach() {
     }
 }
 
-pub(super) fn install(
-    project: PathBuf,
-    sounds: HashMap<String, String>,
-    subscription: Option<u64>,
-) {
+pub(super) fn install(project: PathBuf, sounds: HashMap<String, String>, subscription: Option<u64>) {
     let scrub = Scrub {
         project,
         sounds,
@@ -239,10 +235,7 @@ impl Worker {
         // Publication takes the same lock, so it cannot acknowledge a request
         // before it is counted, even if the worker receives it immediately.
         let mut status = lock(&self.status);
-        let sent = self
-            .grains
-            .as_ref()
-            .is_some_and(|grains| grains.send(grain).is_ok());
+        let sent = self.grains.as_ref().is_some_and(|grains| grains.send(grain).is_ok());
         if sent {
             status.pending_grains += 1;
         }
@@ -336,9 +329,7 @@ struct Rendered {
 impl Rendered {
     fn add(&mut self, output: &[f32], frames: usize) {
         self.frames += frames as u64;
-        self.peak = output
-            .iter()
-            .fold(self.peak, |peak, sample| peak.max(sample.abs()));
+        self.peak = output.iter().fold(self.peak, |peak, sample| peak.max(sample.abs()));
     }
 }
 
@@ -407,9 +398,7 @@ impl OpenSound {
             start_seconds: at,
             ..PlayOptions::default()
         };
-        let voice = state
-            .play(&self.clip, &options)
-            .map_err(|error| error.to_string())?;
+        let voice = state.play(&self.clip, &options).map_err(|error| error.to_string())?;
         self.voice = Some(voice);
         self.until = Instant::now() + STREAM_PATIENCE;
         self.sounded = false;
@@ -467,28 +456,15 @@ impl OpenSound {
     /// what comes out.
     #[cfg(test)]
     pub(super) fn render(&mut self, frames: usize) -> Vec<f32> {
-        acacia_benchmark_support::wait_until(
-            "stream did not supply the next render block",
-            None,
-            || {
-                let buffers = self
-                    .app
-                    .world
-                    .resource::<AudioState>()
-                    .stream_buffer_status();
-                if buffers.active_decoders == 0 || buffers.buffered_frames >= frames as u64 {
-                    return Some(());
-                }
+        acacia_benchmark_support::wait_until("stream did not supply the next render block", None, || {
+            let buffers = self.app.world.resource::<AudioState>().stream_buffer_status();
+            if buffers.active_decoders == 0 || buffers.buffered_frames >= frames as u64 {
+                return Some(());
+            }
 
-                None
-            },
-        );
-        let output = self
-            .app
-            .world
-            .resource::<AudioState>()
-            .render(frames)
-            .unwrap();
+            None
+        });
+        let output = self.app.world.resource::<AudioState>().render(frames).unwrap();
         self.app.update();
         output
     }
@@ -496,9 +472,8 @@ impl OpenSound {
     /// Whether the voice has reached its end, for a test.
     #[cfg(test)]
     pub(super) fn voice_ended(&self) -> bool {
-        self.voice.is_none_or(|voice| {
-            self.app.world.resource::<AudioState>().voice_state(voice) == VoiceState::Inactive
-        })
+        self.voice
+            .is_none_or(|voice| self.app.world.resource::<AudioState>().voice_state(voice) == VoiceState::Inactive)
     }
 
     fn hold(&self, status: &mut ScrubStatus) {

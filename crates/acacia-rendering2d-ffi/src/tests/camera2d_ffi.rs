@@ -5,9 +5,7 @@ use acacia_ecs::world::World;
 use acacia_render::Renderer2DId;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::script_commands::{
-    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
-};
+use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred};
 use acacia_scripting_core::types::FfiVec2;
 use acacia_scripting_ffi::domain_commands::{flush_domain_commands, take_domain_commands};
 
@@ -217,14 +215,8 @@ fn deferred_camera_2d_write_becomes_live_after_flush() {
     flush_domain_commands(&mut world);
 
     let after = live_camera(&world, entity);
-    assert_eq!(
-        after.zoom, 4.25,
-        "next phase must observe the flushed write"
-    );
-    assert_eq!(
-        after.priority, 8,
-        "next phase must observe the flushed write"
-    );
+    assert_eq!(after.zoom, 4.25, "next phase must observe the flushed write");
+    assert_eq!(after.priority, 8, "next phase must observe the flushed write");
     assert_eq!(
         after.background_color,
         [0.4, 0.5, 0.6, 1.0],
@@ -350,18 +342,12 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
 fn camera_2d_null_arguments_report_uniform_errors() {
     let (mut world, entity) = setup();
     enter_world(&mut world, |_| {
-        assert_eq!(
-            acacia_camera2d_get(entity, Out::null()),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_camera2d_get(entity, Out::null()), StatusCode::InvalidArgument);
         assert_eq!(
             acacia_scripting_core::error_buffer::peek_last_error(),
             "out: null pointer"
         );
-        assert_eq!(
-            acacia_camera2d_set(entity, None),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_camera2d_set(entity, None), StatusCode::InvalidArgument);
         assert_eq!(
             acacia_scripting_core::error_buffer::peek_last_error(),
             "data: null pointer"
@@ -382,10 +368,7 @@ fn camera_2d_projection_rejects_null_arguments_by_name() {
     enter_world(&mut world, |_| {
         let expect = |status: StatusCode, message: &str| {
             assert_eq!(status, StatusCode::InvalidArgument, "{message}");
-            assert_eq!(
-                acacia_scripting_core::error_buffer::peek_last_error(),
-                message
-            );
+            assert_eq!(acacia_scripting_core::error_buffer::peek_last_error(), message);
         };
         expect(
             acacia_camera2d_screen_to_world(entity, None, Out::from(&mut out)),

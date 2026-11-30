@@ -90,11 +90,7 @@ impl RunKey {
 ///
 /// A glyph whose face cannot be read draws no rule: it rasterizes nothing
 /// either, so there is no text under it to mark.
-pub fn line_runs(
-    glyphs: &[ShapedGlyph],
-    baseline: f32,
-    font_system: &mut FontSystem,
-) -> Vec<DecorationRun> {
+pub fn line_runs(glyphs: &[ShapedGlyph], baseline: f32, font_system: &mut FontSystem) -> Vec<DecorationRun> {
     let mut runs: Vec<DecorationRun> = Vec::new();
     let mut open: Option<RunKey> = None;
     let mut cached: Option<(RunKey, Option<FaceMetrics>)> = None;
@@ -142,9 +138,7 @@ pub fn line_runs(
 /// The decoration metrics of the face `key` names, or `None` when the face
 /// cannot be read or states no em to scale by.
 fn face_metrics(font_system: &mut FontSystem, key: RunKey) -> Option<FaceMetrics> {
-    let font = font_system
-        .inner_mut()
-        .get_font(key.font_id, key.font_weight)?;
+    let font = font_system.inner_mut().get_font(key.font_id, key.font_weight)?;
     let metrics = font.metrics();
     let units_per_em = f32::from(metrics.units_per_em);
     if units_per_em <= 0.0 {

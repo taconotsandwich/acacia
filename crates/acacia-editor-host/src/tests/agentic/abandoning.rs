@@ -61,11 +61,7 @@ fn run_stubborn(services: &Rc<EditorServices>) -> Value {
 fn settled(services: &Rc<EditorServices>, submitted: &Value) -> Value {
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
-        let response = invoke(
-            services,
-            "agentic.observe",
-            json!({"jobId":submitted["jobId"]}),
-        );
+        let response = invoke(services, "agentic.observe", json!({"jobId":submitted["jobId"]}));
         let job = serde_json::to_value(response.value).unwrap()["job"].clone();
         if !matches!(job["status"].as_str(), Some("queued" | "running")) {
             return job;

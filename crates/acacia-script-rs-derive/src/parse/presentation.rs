@@ -107,9 +107,7 @@ impl PresentationArgs {
                         {
                             return Err(syn::Error::new_spanned(
                                 path,
-                                format!(
-                                    "`icon` is not a project asset path or editor icon: {reason}"
-                                ),
+                                format!("`icon` is not a project asset path or editor icon: {reason}"),
                             ));
                         }
                     }
@@ -158,11 +156,7 @@ fn duplicate(path: &Path) -> syn::Error {
 }
 
 /// The string `value` assigns. `usage` is the error for any other value.
-fn string_argument(
-    value: &syn::MetaNameValue,
-    repeated: bool,
-    usage: &str,
-) -> syn::Result<syn::LitStr> {
+fn string_argument(value: &syn::MetaNameValue, repeated: bool, usage: &str) -> syn::Result<syn::LitStr> {
     if repeated {
         return Err(duplicate(&value.path));
     }
@@ -191,10 +185,7 @@ fn menu_path_error(path: &str) -> Option<&'static str> {
 /// whitespace or control character. The component descriptor applies the same
 /// rule when the editor loads it.
 fn is_absolute_http_url(url: &str) -> bool {
-    let Some(rest) = url
-        .strip_prefix("https://")
-        .or_else(|| url.strip_prefix("http://"))
-    else {
+    let Some(rest) = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://")) else {
         return false;
     };
     let host_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
@@ -206,11 +197,7 @@ fn is_absolute_http_url(url: &str) -> bool {
 /// component descriptor applies the same rule; whether the asset exists is
 /// checked when the editor loads the script.
 fn project_asset_path_error(path: &str) -> Option<&'static str> {
-    if path
-        .chars()
-        .any(|c| (c.is_whitespace() && c != ' ') || c.is_control())
-        || path.trim() != path
-    {
+    if path.chars().any(|c| (c.is_whitespace() && c != ' ') || c.is_control()) || path.trim() != path {
         return Some("it has padding or control characters");
     }
     if path.contains('\\') {

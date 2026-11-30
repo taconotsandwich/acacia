@@ -79,8 +79,7 @@ impl Reverb {
             || saved.pre_delay_capacity != self.pre_delay_capacity
             || saved.pre_delay_position >= saved.pre_delay_capacity
             || saved.pre_delay_frames
-                != frames_for_ms(saved.values[Self::PRE_DELAY_MS], saved.sample_rate)
-                    .min(saved.pre_delay_capacity - 1)
+                != frames_for_ms(saved.values[Self::PRE_DELAY_MS], saved.sample_rate).min(saved.pre_delay_capacity - 1)
         {
             return Err(DspSnapshotError::InvalidState);
         }

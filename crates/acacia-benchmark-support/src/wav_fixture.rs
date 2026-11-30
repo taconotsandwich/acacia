@@ -9,10 +9,7 @@ pub fn chunk(id: &[u8; 4], data: &[u8]) -> Vec<u8> {
 }
 
 pub fn words(values: &[u32]) -> Vec<u8> {
-    values
-        .iter()
-        .flat_map(|value| value.to_le_bytes())
-        .collect()
+    values.iter().flat_map(|value| value.to_le_bytes()).collect()
 }
 
 pub fn wav(extra: &[u8]) -> Vec<u8> {

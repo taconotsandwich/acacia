@@ -1,6 +1,5 @@
 use crate::{
-    EditorContext, EditorGui, EditorOverlay, EditorOverlayDeclaration, EditorOverlayRegistry,
-    SettingsPage, Value,
+    EditorContext, EditorGui, EditorOverlay, EditorOverlayDeclaration, EditorOverlayRegistry, SettingsPage, Value,
 };
 use crate::{EditorPluginSession, json};
 use std::{cell::RefCell, rc::Rc};
@@ -8,14 +7,8 @@ use std::{cell::RefCell, rc::Rc};
 #[test]
 fn a_new_editor_session_has_no_live_panels() {
     let session = EditorPluginSession::new(|_, _| Ok(json!(null)));
-    assert_eq!(
-        session.call("overlaySnapshot", &json!(null)).unwrap(),
-        json!([])
-    );
-    assert_eq!(
-        session.call("settingsSnapshot", &json!(null)).unwrap(),
-        json!(null)
-    );
+    assert_eq!(session.call("overlaySnapshot", &json!(null)).unwrap(), json!([]));
+    assert_eq!(session.call("settingsSnapshot", &json!(null)).unwrap(), json!(null));
 }
 
 fn log(message: Value) -> Result<Value, String> {
@@ -72,34 +65,20 @@ fn session(fail_gui: bool) -> (EditorPluginSession, Rc<RefCell<Vec<Value>>>) {
 #[test]
 fn settings_pages_reuse_values_with_a_fresh_gui_and_ignore_old_showings() {
     let (session, log) = session(false);
-    session
-        .call("settingsShow", &json!("Tests/Retained"))
-        .unwrap();
+    session.call("settingsShow", &json!("Tests/Retained")).unwrap();
     let first = session.call("settingsSnapshot", &Value::Null).unwrap();
-    session
-        .call("settingsShow", &json!("Tests/Retained"))
-        .unwrap();
+    session.call("settingsShow", &json!("Tests/Retained")).unwrap();
     assert_eq!(*log.borrow(), [json!(["gui", 1])]);
     session.call("settingsShow", &Value::Null).unwrap();
-    session
-        .call("command", &json!("menu:Tests/Retired Page GUI"))
-        .unwrap();
-    session
-        .call("settingsShow", &json!("Tests/Retained"))
-        .unwrap();
+    session.call("command", &json!("menu:Tests/Retired Page GUI")).unwrap();
+    session.call("settingsShow", &json!("Tests/Retained")).unwrap();
     let second = session.call("settingsSnapshot", &Value::Null).unwrap();
     assert_ne!(first["instance"], second["instance"]);
     assert_eq!(second["repaints"], 1);
     session
-        .call(
-            "settingsPresent",
-            &json!({"instance": first["instance"], "canvas": 12}),
-        )
+        .call("settingsPresent", &json!({"instance": first["instance"], "canvas": 12}))
         .unwrap();
-    assert_eq!(
-        session.call("panelFailures", &Value::Null).unwrap(),
-        json!([])
-    );
+    assert_eq!(session.call("panelFailures", &Value::Null).unwrap(), json!([]));
     assert_eq!(session.call("guiOwns", &json!({"owner": {"kind": "settingsPage", "path": "Tests/Retained"}, "instance": second["instance"], "canvas": 12})).unwrap(), false);
     assert_eq!(
         *log.borrow(),
@@ -119,20 +98,9 @@ fn failed_settings_gui_deactivates_and_drops_actions_before_retrying() {
             .unwrap_err()
             .contains("page GUI failed")
     );
-    assert!(
-        session
-            .call("settingsSnapshot", &Value::Null)
-            .unwrap()
-            .is_null()
-    );
-    session
-        .call("command", &json!("menu:Tests/Retired Page GUI"))
-        .unwrap();
-    assert!(
-        session
-            .call("settingsShow", &json!("Tests/Retained"))
-            .is_err()
-    );
+    assert!(session.call("settingsSnapshot", &Value::Null).unwrap().is_null());
+    session.call("command", &json!("menu:Tests/Retired Page GUI")).unwrap();
+    assert!(session.call("settingsShow", &json!("Tests/Retained")).is_err());
     assert_eq!(
         *log.borrow(),
         [
@@ -182,9 +150,7 @@ fn register_panels() {
 #[test]
 fn overlay_panels_construct_in_order_keep_successes_and_destroy_in_reverse() {
     let (session, log) = session(false);
-    session
-        .call("command", &json!("menu:Tests/Register Panels"))
-        .unwrap();
+    session.call("command", &json!("menu:Tests/Register Panels")).unwrap();
     assert!(
         session
             .call("overlayOpen", &json!("viewport"))
@@ -239,22 +205,16 @@ impl SettingsPage for DuplicateSecond {
 
 #[test]
 fn duplicate_settings_paths_use_the_first_declaration_and_its_exact_factory() {
-    use acacia_script_rs::editor::{
-        EDITOR_DECLARATIONS, EditorDeclarationKind, document::ordered_declarations,
-    };
+    use acacia_script_rs::editor::{EDITOR_DECLARATIONS, EditorDeclarationKind, document::ordered_declarations};
     let expected = ordered_declarations(&EDITOR_DECLARATIONS)
         .iter()
         .find_map(|entry| match &entry.kind {
-            EditorDeclarationKind::SettingsPage(page) if page.path == "Tests/Duplicate" => {
-                Some(page.keywords[0])
-            }
+            EditorDeclarationKind::SettingsPage(page) if page.path == "Tests/Duplicate" => Some(page.keywords[0]),
             _ => None,
         })
         .unwrap();
     let (session, log) = session(false);
-    session
-        .call("settingsShow", &json!("Tests/Duplicate"))
-        .unwrap();
+    session.call("settingsShow", &json!("Tests/Duplicate")).unwrap();
     assert_eq!(*log.borrow(), [json!(expected)]);
     assert!(session.call("settingsShow", &json!("missing")).is_err());
     assert_eq!(
@@ -266,13 +226,9 @@ fn duplicate_settings_paths_use_the_first_declaration_and_its_exact_factory() {
 #[test]
 fn shutdown_destroys_viewport_panels_before_deactivating_the_settings_page() {
     let (session, log) = session(false);
-    session
-        .call("command", &json!("menu:Tests/Register Panels"))
-        .unwrap();
+    session.call("command", &json!("menu:Tests/Register Panels")).unwrap();
     assert!(session.call("overlayOpen", &json!("viewport")).is_err());
-    session
-        .call("settingsShow", &json!("Tests/Retained"))
-        .unwrap();
+    session.call("settingsShow", &json!("Tests/Retained")).unwrap();
     log.borrow_mut().clear();
     assert!(session.shutdown().is_empty());
     assert_eq!(

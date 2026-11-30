@@ -23,7 +23,9 @@ pub static EDITOR_PACKAGE_ASSETS: [PackageAsset] = [..];
 macro_rules! package_asset {
     ($path:literal) => {
         const _: () = {
-            #[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_PACKAGE_ASSETS)]
+            #[::acacia_script_rs::editor::linkme::distributed_slice(
+                ::acacia_editor_rs::__private::EDITOR_PACKAGE_ASSETS
+            )]
             #[linkme(crate = ::acacia_script_rs::editor::linkme)]
             static ASSET: ::acacia_editor_rs::__private::PackageAsset = ::acacia_editor_rs::__private::PackageAsset {
                 plugin: ::core::env!("CARGO_CRATE_NAME"),
@@ -43,17 +45,12 @@ macro_rules! package_asset {
 }
 
 /// The embedded asset `uri` names among the assets of the admitted plugins.
-pub(crate) fn find(
-    plugins: &crate::plugins::PluginScope,
-    uri: &str,
-) -> Result<&'static [u8], String> {
-    let (package, path) = package_asset_path(uri)
-        .ok_or_else(|| format!("'{uri}' does not name a package://<package>/<path> asset"))?;
+pub(crate) fn find(plugins: &crate::plugins::PluginScope, uri: &str) -> Result<&'static [u8], String> {
+    let (package, path) =
+        package_asset_path(uri).ok_or_else(|| format!("'{uri}' does not name a package://<package>/<path> asset"))?;
     EDITOR_PACKAGE_ASSETS
         .iter()
-        .find(|asset| {
-            plugins.admits(asset.plugin) && asset.package == package && asset.path == path
-        })
+        .find(|asset| plugins.admits(asset.plugin) && asset.package == package && asset.path == path)
         .map(|asset| asset.bytes)
         .ok_or_else(|| format!("No package editor this project runs embeds '{uri}'"))
 }

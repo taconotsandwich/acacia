@@ -28,10 +28,7 @@ fn final_render_transition_is_an_epilogue_with_the_last_attachment_write() {
     let store = BarrierStateStore::default();
     let handle = texture(1);
     let mut lowering = store
-        .lower(
-            &texture_plan(handle, TextureUse::ColorAttachmentWrite),
-            &FakeResources,
-        )
+        .lower(&texture_plan(handle, TextureUse::ColorAttachmentWrite), &FakeResources)
         .unwrap();
     let command_barriers = lowering.schedule.batches.len();
     lowering
@@ -47,10 +44,7 @@ fn final_render_transition_is_an_epilogue_with_the_last_attachment_write() {
         final_barrier.image.old_layout,
         vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL
     );
-    assert_eq!(
-        final_barrier.image.new_layout,
-        vk::ImageLayout::PRESENT_SRC_KHR
-    );
+    assert_eq!(final_barrier.image.new_layout, vk::ImageLayout::PRESENT_SRC_KHR);
     assert_eq!(
         final_barrier.image.src_access_mask,
         vk::AccessFlags::COLOR_ATTACHMENT_WRITE
@@ -62,50 +56,22 @@ fn final_render_transition_is_an_epilogue_with_the_last_attachment_write() {
 fn capture_transitions_from_rendering_to_copy_then_presentation() {
     let store = BarrierStateStore::default();
     let handle = texture(1);
-    lower(
-        &store,
-        &texture_plan(handle, TextureUse::ColorAttachmentWrite),
-    );
+    lower(&store, &texture_plan(handle, TextureUse::ColorAttachmentWrite));
     let mut copy = store
-        .lower(
-            &texture_plan(handle, TextureUse::TransferSource),
-            &FakeResources,
-        )
+        .lower(&texture_plan(handle, TextureUse::TransferSource), &FakeResources)
         .unwrap();
-    copy.finish_surface(synchronization(handle), &FakeResources)
-        .unwrap();
+    copy.finish_surface(synchronization(handle), &FakeResources).unwrap();
     let before_copy = &copy.schedule.batches[0].images[0];
-    assert_eq!(
-        before_copy.old_layout,
-        vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL
-    );
-    assert_eq!(
-        before_copy.new_layout,
-        vk::ImageLayout::TRANSFER_SRC_OPTIMAL
-    );
+    assert_eq!(before_copy.old_layout, vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL);
+    assert_eq!(before_copy.new_layout, vk::ImageLayout::TRANSFER_SRC_OPTIMAL);
     let final_barrier = &copy.schedule.presentations[0];
-    assert_eq!(
-        final_barrier.image.old_layout,
-        vk::ImageLayout::TRANSFER_SRC_OPTIMAL
-    );
-    assert_eq!(
-        final_barrier.image.new_layout,
-        vk::ImageLayout::PRESENT_SRC_KHR
-    );
-    assert_eq!(
-        final_barrier.source_stages,
-        vk::PipelineStageFlags::TRANSFER
-    );
-    assert_eq!(
-        final_barrier.image.src_access_mask,
-        vk::AccessFlags::TRANSFER_READ
-    );
+    assert_eq!(final_barrier.image.old_layout, vk::ImageLayout::TRANSFER_SRC_OPTIMAL);
+    assert_eq!(final_barrier.image.new_layout, vk::ImageLayout::PRESENT_SRC_KHR);
+    assert_eq!(final_barrier.source_stages, vk::PipelineStageFlags::TRANSFER);
+    assert_eq!(final_barrier.image.src_access_mask, vk::AccessFlags::TRANSFER_READ);
     store.commit(copy);
     let next = store
-        .lower(
-            &texture_plan(handle, TextureUse::ColorAttachmentWrite),
-            &FakeResources,
-        )
+        .lower(&texture_plan(handle, TextureUse::ColorAttachmentWrite), &FakeResources)
         .unwrap();
     assert_eq!(
         next.schedule.batches[0].images[0].old_layout,
@@ -113,10 +79,7 @@ fn capture_transitions_from_rendering_to_copy_then_presentation() {
     );
     store.remove_texture(handle);
     let retired = store
-        .lower(
-            &texture_plan(handle, TextureUse::ColorAttachmentWrite),
-            &FakeResources,
-        )
+        .lower(&texture_plan(handle, TextureUse::ColorAttachmentWrite), &FakeResources)
         .unwrap();
     assert_eq!(
         retired.schedule.batches[0].images[0].old_layout,

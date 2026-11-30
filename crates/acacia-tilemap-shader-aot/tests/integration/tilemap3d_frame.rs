@@ -19,8 +19,8 @@ use acacia_render3d::{Camera3D, MaterialId, Projection, StaticInstanceBatches};
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::ShaderBackend;
 use acacia_tilemap::tilemap3d::{
-    CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D,
-    Tilemap3D, TilemapPlugin3D, TilemapRenderPlugin3D, Tileset3D,
+    CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tilemap3D,
+    TilemapPlugin3D, TilemapRenderPlugin3D, Tileset3D,
 };
 use glam::{Affine3A, IVec3, Quat, Vec3};
 
@@ -43,30 +43,12 @@ fn shader_library(gpu: &GpuDevice) -> ShaderVariantCache {
     };
     let shaders = acacia_shader_aot::build_shader_library(
         &[
-            (
-                "acacia-material",
-                acacia_material::shader_registry::SHADER_VARIANT_SETS,
-            ),
-            (
-                "acacia-light3d",
-                acacia_light3d::shader_registry::VARIANT_SETS,
-            ),
-            (
-                "acacia-render3d",
-                acacia_render3d::shader_registry::VARIANT_SETS,
-            ),
-            (
-                "acacia-render",
-                acacia_render::shader_registry::VARIANT_SETS,
-            ),
-            (
-                "acacia-post",
-                acacia_post::shader_registry::SHARED_VARIANT_SETS,
-            ),
-            (
-                "acacia-post/post3d",
-                acacia_post::shader_registry::POST3D_VARIANT_SETS,
-            ),
+            ("acacia-material", acacia_material::shader_registry::SHADER_VARIANT_SETS),
+            ("acacia-light3d", acacia_light3d::shader_registry::VARIANT_SETS),
+            ("acacia-render3d", acacia_render3d::shader_registry::VARIANT_SETS),
+            ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
+            ("acacia-post", acacia_post::shader_registry::SHARED_VARIANT_SETS),
+            ("acacia-post/post3d", acacia_post::shader_registry::POST3D_VARIANT_SETS),
         ],
         &[backend],
     )
@@ -133,8 +115,7 @@ impl Scene {
             width: SIZE,
             height: SIZE,
         });
-        app.world
-            .register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         app.world.register_component::<RenderLayers>("RenderLayers");
         let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
             .with_debug_readback()
@@ -192,11 +173,7 @@ impl Scene {
         let tileset = Handle::new(AssetId::new());
         tileset.set_loading();
         tileset.set_loaded(
-            Tileset3D::new(vec![
-                tile(0, cube, red, half),
-                tile(1, cube, green, Affine3A::IDENTITY),
-            ])
-            .unwrap(),
+            Tileset3D::new(vec![tile(0, cube, red, half), tile(1, cube, green, Affine3A::IDENTITY)]).unwrap(),
         );
 
         let mut tilemap = Tilemap3D::new();
@@ -273,15 +250,10 @@ fn assert_row(pixels: &[u8], expected: &[(u32, Option<usize>)]) {
             None => got == [0, 0, 0, 255],
             Some(channel) => {
                 got[channel] > 64
-                    && (0..3).all(|other| {
-                        other == channel || u16::from(got[channel]) > u16::from(got[other]) + 32
-                    })
+                    && (0..3).all(|other| other == channel || u16::from(got[channel]) > u16::from(got[other]) + 32)
             }
         };
-        assert!(
-            ok,
-            "column {x}: {got:?}, want {channel:?}; lit columns: {row:?}"
-        );
+        assert!(ok, "column {x}: {got:?}, want {channel:?}; lit columns: {row:?}");
     }
 }
 

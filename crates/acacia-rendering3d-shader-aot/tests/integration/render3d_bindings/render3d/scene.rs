@@ -67,16 +67,10 @@ pub fn clustered_lit_and_transmission_use_the_scene_group(fixture: &mut Fixture)
         },
     );
     let groups = [
-        fixture
-            .groups
-            .get_group(fixture.init.camera_ub.bind_group)
-            .unwrap(),
+        fixture.groups.get_group(fixture.init.camera_ub.bind_group).unwrap(),
         &lighting,
         fixture.groups.get_group(model).unwrap(),
-        fixture
-            .groups
-            .get_group(fixture.init.default_lit_material_bg)
-            .unwrap(),
+        fixture.groups.get_group(fixture.init.default_lit_material_bg).unwrap(),
     ];
     let lit_pipeline = fixture
         .init
@@ -95,21 +89,15 @@ pub fn clustered_lit_and_transmission_use_the_scene_group(fixture: &mut Fixture)
             ..clusters.sources(fixture)
         },
     );
-    gpu.submit(fixture.encode(
-        &target,
-        &lit_pipeline,
-        [groups[0], &scene, groups[2], groups[3]],
-        0..1,
-    ))
-    .unwrap();
+    gpu.submit(fixture.encode(&target, &lit_pipeline, [groups[0], &scene, groups[2], groups[3]], 0..1))
+        .unwrap();
     assert_eq!(
         target.center(gpu),
         baseline,
         "an empty cluster keeps the same sky irradiance"
     );
 
-    let pyramid =
-        acacia_material::SceneColorTarget::new(gpu, &fixture.shaders, SIZE, SIZE).unwrap();
+    let pyramid = acacia_material::SceneColorTarget::new(gpu, &fixture.shaders, SIZE, SIZE).unwrap();
     let glass = acacia_material::PbrMaterial {
         transmission: 1.0,
         lobe_flags: acacia_material::material::MATERIAL_FLAG_TRANSMISSION,
@@ -265,8 +253,7 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
     reference.thickness *= sample(8, 1);
     reference.anisotropy_strength *= sample(9, 2);
     reference.anisotropy_rotation = (sample(9, 1) * 2.0 - 1.0).atan2(sample(9, 0) * 2.0 - 1.0);
-    let ready =
-        (1 << PBR_TEXTURE_SLOT_COUNT) - 1 - PBR_TEXTURE_NORMAL - PBR_TEXTURE_CLEARCOAT_NORMAL;
+    let ready = (1 << PBR_TEXTURE_SLOT_COUNT) - 1 - PBR_TEXTURE_NORMAL - PBR_TEXTURE_CLEARCOAT_NORMAL;
     let (_, packed_group) = PbrMaterial::create_bind_group_raw_full(
         gpu,
         &mut fixture.buffers,
@@ -321,8 +308,7 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
         &glam::Mat4::IDENTITY,
         fixture.init.instance_gpu_buffer.buffer,
     );
-    let pyramid =
-        acacia_material::SceneColorTarget::new(gpu, &fixture.shaders, SIZE, SIZE).unwrap();
+    let pyramid = acacia_material::SceneColorTarget::new(gpu, &fixture.shaders, SIZE, SIZE).unwrap();
     let background = sampled_texture(gpu, [80, 160, 240, 255]);
     let mut encoder = gpu.create_command_encoder(&api::CommandEncoderDescriptor::default());
     {
@@ -368,12 +354,7 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
             0..1,
         ))
         .unwrap();
-        pollster::block_on(acacia_gpu::read_texture_rgba8(
-            gpu,
-            &target.color,
-            SIZE,
-            SIZE,
-        ))
+        pollster::block_on(acacia_gpu::read_texture_rgba8(gpu, &target.color, SIZE, SIZE))
     };
     let packed = render(packed_group);
     let scalar = render(scalar_group);

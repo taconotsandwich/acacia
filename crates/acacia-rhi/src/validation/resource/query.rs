@@ -1,6 +1,4 @@
-use crate::{
-    GraphicsCapabilities, GraphicsFeatures, QuerySetDescriptor, QueryType, RhiError, RhiResult,
-};
+use crate::{GraphicsCapabilities, GraphicsFeatures, QuerySetDescriptor, QueryType, RhiError, RhiResult};
 
 pub fn validate_query_set_descriptor(
     descriptor: &QuerySetDescriptor,
@@ -12,11 +10,7 @@ pub fn validate_query_set_descriptor(
             reason: "query count must be nonzero".to_string(),
         });
     }
-    if descriptor.ty == QueryType::Timestamp
-        && !capabilities
-            .features
-            .contains(GraphicsFeatures::TIMESTAMP_QUERY)
-    {
+    if descriptor.ty == QueryType::Timestamp && !capabilities.features.contains(GraphicsFeatures::TIMESTAMP_QUERY) {
         return Err(RhiError::RequiredFeatureMissing {
             feature: "TIMESTAMP_QUERY",
         });

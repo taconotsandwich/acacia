@@ -2,9 +2,9 @@ use acacia_validation::EvidenceDigest;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ProcessExitTerminal, ProcessFailureOutcomeView, ScenarioAdapterFailurePhase,
-    ScenarioArtifactFailureKind, ScenarioFailure, ScenarioFailureView, ScenarioHookErrorKind,
-    ScenarioHookPhase, ScenarioStepErrorKind, ScenarioStepKind, ScenarioStepPhase,
+    ProcessExitTerminal, ProcessFailureOutcomeView, ScenarioAdapterFailurePhase, ScenarioArtifactFailureKind,
+    ScenarioFailure, ScenarioFailureView, ScenarioHookErrorKind, ScenarioHookPhase, ScenarioStepErrorKind,
+    ScenarioStepKind, ScenarioStepPhase,
 };
 
 use super::{
@@ -297,10 +297,7 @@ impl WireScenarioFailure {
             ScenarioFailureView::Capability(decision) => Self::Capability {
                 decision: WireCapabilityDecision::from_evidence(decision)?,
             },
-            ScenarioFailureView::Process {
-                process_name,
-                outcome,
-            } => Self::Process {
+            ScenarioFailureView::Process { process_name, outcome } => Self::Process {
                 process_name: process_name.to_owned(),
                 terminal: match outcome {
                     ProcessFailureOutcomeView::Exited(ProcessExitTerminal::Code(code)) => {
@@ -309,9 +306,7 @@ impl WireScenarioFailure {
                     ProcessFailureOutcomeView::Exited(ProcessExitTerminal::Signal(signal)) => {
                         WireProcessTerminal::Signal { signal }
                     }
-                    ProcessFailureOutcomeView::Exited(ProcessExitTerminal::Unknown) => {
-                        WireProcessTerminal::Unknown
-                    }
+                    ProcessFailureOutcomeView::Exited(ProcessExitTerminal::Unknown) => WireProcessTerminal::Unknown,
                     ProcessFailureOutcomeView::TimedOut(timeout) => WireProcessTerminal::TimedOut {
                         timeout: WireDuration::from_duration(timeout),
                     },
@@ -392,22 +387,11 @@ impl WireScenarioFailure {
                     crate::ObservationId::parse(id)
                         .map_err(|error| format!("invalid missing observation ID: {error}"))?;
                 }
-                if !missing_observations
-                    .windows(2)
-                    .all(|pair| pair[0] < pair[1])
-                {
-                    return Err(
-                        "missing observation IDs must be strictly ordered and unique".to_owned(),
-                    );
+                if !missing_observations.windows(2).all(|pair| pair[0] < pair[1]) {
+                    return Err("missing observation IDs must be strictly ordered and unique".to_owned());
                 }
-                if !missing_negative_controls
-                    .windows(2)
-                    .all(|pair| pair[0] < pair[1])
-                {
-                    return Err(
-                        "missing negative-control IDs must be strictly ordered and unique"
-                            .to_owned(),
-                    );
+                if !missing_negative_controls.windows(2).all(|pair| pair[0] < pair[1]) {
+                    return Err("missing negative-control IDs must be strictly ordered and unique".to_owned());
                 }
             }
             Self::NegativeControl { outcome, .. } => {
@@ -421,10 +405,7 @@ impl WireScenarioFailure {
                     return Err("capability failure records an available decision".to_owned());
                 }
             }
-            Self::Process {
-                process_name,
-                terminal,
-            } => {
+            Self::Process { process_name, terminal } => {
                 require_nonblank(process_name, "process name")?;
                 match terminal {
                     WireProcessTerminal::ExitCode { code: 0 } => {
@@ -504,11 +485,7 @@ fn require_nonblank(value: &str, field: &str) -> Result<(), String> {
 fn require_teardown_phase(value: &str) -> Result<(), String> {
     if matches!(
         value,
-        "exit-play"
-            | "terminate-process-trees"
-            | "reap-processes"
-            | "close-adapters"
-            | "remove-workspace"
+        "exit-play" | "terminate-process-trees" | "reap-processes" | "close-adapters" | "remove-workspace"
     ) {
         Ok(())
     } else {

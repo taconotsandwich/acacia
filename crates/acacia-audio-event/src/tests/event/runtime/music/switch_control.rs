@@ -223,11 +223,7 @@ fn a_destination_refused_after_its_bridge_started_keeps_the_segment() {
     h.events.capacity = capacity;
     output.extend(render_to(&mut h, BEAT + 4_800, 480));
     assert_plays_on(&output, 0, BEAT + 4_800, "the segment");
-    assert_eq!(
-        h.events.child(root).unwrap(),
-        child,
-        "until a new selection"
-    );
+    assert_eq!(h.events.child(root).unwrap(), child, "until a new selection");
     assert_eq!(h.events.instances.len(), 2, "the bridge went");
 
     select(&mut h, root, "water");
@@ -520,11 +516,7 @@ fn child_options_reach_each_segment() {
         }
         let child = h.events.child(root).unwrap().unwrap();
         assert_eq!(h.events.parameter(child, "weight"), Some(0.75), "{label:?}");
-        assert_eq!(
-            h.events.instance(child).unwrap().bus(),
-            "Music",
-            "{label:?}"
-        );
+        assert_eq!(h.events.instance(child).unwrap().bus(), "Music", "{label:?}");
         h.render(480);
         h.tick();
     }
@@ -568,15 +560,10 @@ fn rendering_the_departure_and_the_arrival_allocates_nothing() {
         render_to(&mut h, boundary - 480, 480);
         h.render(480 - 16);
         let mut output = [0.0; 128];
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                h.engine.render(&mut output, 64, 2, 48_000);
-            });
-        assert_eq!(
-            (operations.allocations, operations.deallocations),
-            (0, 0),
-            "{boundary}"
-        );
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            h.engine.render(&mut output, 64, 2, 48_000);
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0), "{boundary}");
         h.engine.advance_clock(64);
         h.tick();
     }

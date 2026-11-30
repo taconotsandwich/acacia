@@ -44,8 +44,7 @@ impl LauncherController {
             open: true,
             ..Default::default()
         };
-        let loaded = default_template_id()
-            .and_then(|id| packages_for_template(&id).map(|packages| (id, packages)));
+        let loaded = default_template_id().and_then(|id| packages_for_template(&id).map(|packages| (id, packages)));
         if let Ok((id, packages)) = &loaded {
             self.wizard.template_id = id.clone();
             self.wizard.packages = packages.iter().cloned().collect();
@@ -108,12 +107,7 @@ impl LauncherController {
                 &self.wizard.packages.iter().cloned().collect::<Vec<_>>(),
             )
         } else {
-            create_project_from_template(
-                &self.store,
-                &mut self.config,
-                name,
-                &self.wizard.template_id,
-            )
+            create_project_from_template(&self.store, &mut self.config, name, &self.wizard.template_id)
         }?;
         self.wizard.open = false;
         self.selected = Some(project.path.clone());
@@ -215,11 +209,7 @@ pub fn package_action(package: &ProjectPackageInfo) -> &'static str {
         // packages (e.g. Acacia Core): always on, never a user choice. Give
         // them a static label instead of a blank button so the row doesn't
         // look broken.
-        if package.enabled {
-            "Included"
-        } else {
-            "Unavailable"
-        }
+        if package.enabled { "Included" } else { "Unavailable" }
     } else if package.requested {
         "Remove"
     } else if package.enabled {

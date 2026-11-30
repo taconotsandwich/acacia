@@ -17,9 +17,7 @@ pub const NAV_DEBUG_DRAW_SET: &str = "NavDebugDraw";
 /// Errors reported while installing dimension-owned navigation descriptors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum NavigationPluginError {
-    #[error(
-        "NodeComponentRegistry is unavailable while installing navigation component serialization"
-    )]
+    #[error("NodeComponentRegistry is unavailable while installing navigation component serialization")]
     MissingNodeComponentRegistry,
 }
 
@@ -37,16 +35,10 @@ pub fn install_navigation_runtime(app: &mut App) {
     app.add_resource(NavDebugConfig::default());
     app.add_resource(NavDebugDrawBuffer::new());
 
-    app.schedule.add_system_to_set(
-        Phase::EarlyUpdate,
-        NAV_CONFIG_INIT_SET,
-        apply_config_area_costs_system,
-    );
-    app.schedule.configure_set_order(
-        Phase::FixedUpdate,
-        NAV_OBSTACLE_CARVE_SET,
-        NAV_AGENT_UPDATE_SET,
-    );
+    app.schedule
+        .add_system_to_set(Phase::EarlyUpdate, NAV_CONFIG_INIT_SET, apply_config_area_costs_system);
+    app.schedule
+        .configure_set_order(Phase::FixedUpdate, NAV_OBSTACLE_CARVE_SET, NAV_AGENT_UPDATE_SET);
     app.schedule
         .configure_set_order(Phase::FixedUpdate, NAV_AGENT_UPDATE_SET, NAV_RVO_STEP_SET);
     // The clear system goes in first: systems in one set run in insertion

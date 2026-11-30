@@ -25,8 +25,8 @@ impl LinkedDeclarations {
         let document = editors
             .declarations(&plugins)
             .map_err(ManagedEditorLoadError::Project)?;
-        let document = serde_json::from_value(document)
-            .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
+        let document =
+            serde_json::from_value(document).map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
         Ok(Self { plugins, document })
     }
 }
@@ -41,11 +41,7 @@ pub fn load_builtin_editor_declarations(
         ExtensionProvider::CoreClr,
     );
 
-    declarations.append(
-        linked_editor_declarations(linked),
-        "managed editor",
-        "package editors",
-    )?;
+    declarations.append(linked_editor_declarations(linked), "managed editor", "package editors")?;
     Ok(declarations)
 }
 
@@ -55,8 +51,7 @@ fn linked_editor_declarations(linked: &LinkedDeclarations) -> LoadedEditorDeclar
     if linked.plugins.is_empty() {
         return LoadedEditorDeclarations::default();
     }
-    let mut declarations =
-        LoadedEditorDeclarations::from_provider(linked.document.clone(), ExtensionProvider::Linked);
+    let mut declarations = LoadedEditorDeclarations::from_provider(linked.document.clone(), ExtensionProvider::Linked);
     declarations.linked_plugins = linked.plugins.clone();
     declarations
 }
@@ -91,8 +86,9 @@ pub fn load_project_startup_declarations(
     let rust_image = acacia_project::native_plugins::editor_image::EditorImage::load(project_root)
         .map_err(ManagedEditorLoadError::Project)?;
     if let Some(image) = &rust_image {
-        let editor = RustDeclarationProducer::new(image.declarations.clone())
-            .startup_declarations(None, None, &[], &|_| Ok(()))?;
+        let editor =
+            RustDeclarationProducer::new(image.declarations.clone())
+                .startup_declarations(None, None, &[], &|_| Ok(()))?;
         // SAFETY: The separate editor builder publishes this image and its
         // generated C ABI. Validate its document before retiring old code.
         let executable = unsafe { acacia_editor_rs::LoadedEditorImage::load(&image.library) }
@@ -100,8 +96,8 @@ pub fn load_project_startup_declarations(
         let actual = executable
             .call("declarations", serde_json::Value::Null, None)
             .map_err(ManagedEditorLoadError::Project)?;
-        let actual: ManagedEditorDeclarations = serde_json::from_value(actual)
-            .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
+        let actual: ManagedEditorDeclarations =
+            serde_json::from_value(actual).map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
         if actual != editor {
             return Err(ManagedEditorLoadError::Project(
                 "The Rust editor image does not match its declaration artifact".into(),
@@ -127,11 +123,7 @@ pub fn load_project_startup_declarations(
                     .map_err(ManagedEditorLoadError::Project)?,
                 &|candidate| {
                     let mut composed = candidate.clone();
-                    composed.append(
-                        linked.document.clone(),
-                        "managed editor",
-                        "package editors",
-                    )?;
+                    composed.append(linked.document.clone(), "managed editor", "package editors")?;
                     composed.append(rust.clone(), "managed and package editors", "Rust editor")?;
                     if !retired.replace(true) {
                         retire_rust()?;
@@ -169,12 +161,7 @@ pub fn apply_startup_component_editors(
     rust: &[RustEditor],
 ) -> acacia_editor::session::EditorCommandResult {
     let executable: Vec<_> = rust.iter().map(RustEditor::provider).collect();
-    session.replace_field_drawers(
-        loaded
-            .invocations
-            .field_drawers(&executable)
-            .map(str::to_owned),
-    );
+    session.replace_field_drawers(loaded.invocations.field_drawers(&executable).map(str::to_owned));
     let component_types: Vec<String> = loaded
         .invocations
         .component_editors(&executable)

@@ -10,9 +10,8 @@ use super::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_event_model::{
     EventLayer, SelectionMode, StealingMode, Timeline, TimelineAction, child_options::ChildOptions,
-    dialogue::DialogueEntry, dialogue::DialogueEvent, playlist::MusicPlaylist,
-    playlist::PlaylistItem, stinger::MusicSync, stinger::Stinger, stinger::StingerTable,
-    switch::SwitchCase, switch::SwitchContainer,
+    dialogue::DialogueEntry, dialogue::DialogueEvent, playlist::MusicPlaylist, playlist::PlaylistItem,
+    stinger::MusicSync, stinger::Stinger, stinger::StingerTable, switch::SwitchCase, switch::SwitchContainer,
 };
 
 fn definition(instrument: Instrument) -> AudioEventDefinition {
@@ -60,11 +59,7 @@ fn start(event: &str) -> EventCommand {
 
 /// What the rule says of `event`, the document `own`, in a project that also
 /// holds `project`.
-fn nesting(
-    own: &str,
-    event: &AudioEventDefinition,
-    project: &[(&str, AudioEventDefinition)],
-) -> Result<(), String> {
+fn nesting(own: &str, event: &AudioEventDefinition, project: &[(&str, AudioEventDefinition)]) -> Result<(), String> {
     let mut documents: HashMap<&str, &AudioEventDefinition> =
         project.iter().map(|(path, event)| (*path, event)).collect();
     documents.insert(own, event);
@@ -80,9 +75,7 @@ fn nesting(
 fn an_event_that_nests_itself_is_refused_in_the_runtime_s_words() {
     let error = nesting("a", &nested("a"), &[]).unwrap_err();
     assert!(
-        error.ends_with(
-            "instrument: event reference cycle or depth greater than sixteen: a starts a"
-        ),
+        error.ends_with("instrument: event reference cycle or depth greater than sixteen: a starts a"),
         "{error}"
     );
 }
@@ -109,9 +102,7 @@ fn every_way_of_starting_an_event_counts_toward_a_cycle() {
         events: vec!["a".into()],
         sequence: None,
     });
-    let command = definition(Instrument::Command {
-        command: start("a"),
-    });
+    let command = definition(Instrument::Command { command: start("a") });
     let switch = |cases: Vec<SwitchCase>, default_event: Option<String>| {
         definition(Instrument::Switch(SwitchContainer {
             parameter: "surface".into(),
@@ -230,9 +221,8 @@ fn sixteen_levels_pass_and_seventeen_are_refused() {
     assert_eq!(nests(16), Ok(()));
     let error = nests(17).unwrap_err();
     assert!(
-        error.ends_with(
-            "instrument: event reference cycle or depth greater than sixteen: e0 nests 17 levels of events"
-        ),
+        error
+            .ends_with("instrument: event reference cycle or depth greater than sixteen: e0 nests 17 levels of events"),
         "{error}"
     );
 }
@@ -265,9 +255,7 @@ fn dialogue(line: &str, fallback: Option<&str>) -> AudioEventDefinition {
 /// name events, and a `.unknown` one names what it cannot tell.
 fn targets(event: &AudioEventDefinition) -> Result<(), String> {
     event
-        .validate_event_targets(|reference| {
-            (!reference.ends_with(".unknown")).then(|| reference.ends_with(".event"))
-        })
+        .validate_event_targets(|reference| (!reference.ends_with(".unknown")).then(|| reference.ends_with(".event")))
         .map_err(|error| error.to_string())
 }
 
@@ -285,10 +273,7 @@ fn a_stinger_that_names_no_event_is_refused_on_the_table_that_holds_it() {
         child: ChildOptions::default(),
     }));
     for (event, refusal) in [
-        (
-            timed,
-            "timeline.stingers.entries[0].event: 'step.wav' is not an event",
-        ),
+        (timed, "timeline.stingers.entries[0].event: 'step.wav' is not an event"),
         (
             playlist,
             "instrument.stingers.entries[0].event: 'muffled.snapshot' is not an event",
@@ -296,28 +281,19 @@ fn a_stinger_that_names_no_event_is_refused_on_the_table_that_holds_it() {
     ] {
         let error = targets(&event).unwrap_err();
         assert!(error.contains(refusal), "{error}");
-        assert!(
-            error.ends_with("and a stinger plays only an event"),
-            "{error}"
-        );
+        assert!(error.ends_with("and a stinger plays only an event"), "{error}");
     }
 }
 
 #[test]
 fn a_dialogue_line_that_names_no_event_is_refused_wherever_it_stands() {
     for (event, field) in [
-        (
-            dialogue("a.wav", Some("b.event")),
-            "instrument.entries[0].event",
-        ),
+        (dialogue("a.wav", Some("b.event")), "instrument.entries[0].event"),
         (dialogue("a.event", Some("b.wav")), "instrument.fallback"),
     ] {
         let error = targets(&event).unwrap_err();
         assert!(error.contains(&format!("{field}: '")), "{error}");
-        assert!(
-            error.ends_with("and a dialogue line plays only an event"),
-            "{error}"
-        );
+        assert!(error.ends_with("and a dialogue line plays only an event"), "{error}");
     }
 }
 

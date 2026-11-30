@@ -19,8 +19,8 @@ impl EditorState {
         if !node.scripts.contains_key(script) {
             return Ok(false);
         }
-        let segments = parse_field_path(field)
-            .ok_or_else(|| invalid_script_field(script, field, "", "malformed field path"))?;
+        let segments =
+            parse_field_path(field).ok_or_else(|| invalid_script_field(script, field, "", "malformed field path"))?;
         let defaults = self
             .find_script_behavior(script)
             .map(seed_script_table)
@@ -39,10 +39,8 @@ impl EditorState {
             }
         }
         let source = field_path_value(&baseline, &segments).cloned();
-        let missing_element = source.is_none()
-            && segments
-                .iter()
-                .any(|segment| matches!(segment, FieldPathSeg::Index(_)));
+        let missing_element =
+            source.is_none() && segments.iter().any(|segment| matches!(segment, FieldPathSeg::Index(_)));
         if !missing_element && self.try_revert_instance_script_reference(entity, script, field)? {
             return Ok(true);
         }
@@ -53,10 +51,9 @@ impl EditorState {
         {
             let mut source_node = node.clone();
             source_node.scripts = meta.source_baseline_scripts.clone();
-            source_node.scripts.insert(
-                script.to_string(),
-                acacia_binary::Value::Table(baseline.clone()),
-            );
+            source_node
+                .scripts
+                .insert(script.to_string(), acacia_binary::Value::Table(baseline.clone()));
             source_node.refs = meta.source_baseline_refs.clone();
             let FieldPathSeg::Key(root) = &segments[0] else {
                 return Err(invalid_script_field(

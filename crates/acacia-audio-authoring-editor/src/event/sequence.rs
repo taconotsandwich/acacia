@@ -37,20 +37,12 @@ audio_panel! {
     make: || Box::new(SequencePanel),
 }
 
-fn set_mode(
-    event: &mut AudioEventDefinition,
-    mode: Option<SequenceMode>,
-) -> Result<(), Diagnostic> {
+fn set_mode(event: &mut AudioEventDefinition, mode: Option<SequenceMode>) -> Result<(), Diagnostic> {
     let Instrument::Multi {
-        selection,
-        sequence,
-        ..
+        selection, sequence, ..
     } = &mut event.instrument
     else {
-        return Err(error(
-            "sequence",
-            "Only a multi instrument plays in sequence.",
-        ));
+        return Err(error("sequence", "Only a multi instrument plays in sequence."));
     };
     match mode {
         None => *sequence = None,
@@ -83,11 +75,7 @@ fn settings(event: &mut AudioEventDefinition) -> Result<&mut SequenceSettings, D
 }
 
 /// The text of a field.
-pub(super) fn apply_text(
-    event: &mut AudioEventDefinition,
-    id: &str,
-    text: &str,
-) -> Result<(), Diagnostic> {
+pub(super) fn apply_text(event: &mut AudioEventDefinition, id: &str, text: &str) -> Result<(), Diagnostic> {
     match id {
         LOOP_COUNT => settings(event)?.loop_count = whole("loop_count", text)?,
         ITEM_CROSSFADE => settings(event)?.item_crossfade = parse_fade("item_crossfade", text)?,

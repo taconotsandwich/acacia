@@ -23,10 +23,7 @@ fn rust_sources(root: &Path) -> Vec<(PathBuf, String)> {
             if path.is_dir() {
                 visit(&path, sources);
             } else if path.extension().and_then(|extension| extension.to_str()) == Some("rs") {
-                sources.push((
-                    path.clone(),
-                    std::fs::read_to_string(&path).expect("read Rust source"),
-                ));
+                sources.push((path.clone(), std::fs::read_to_string(&path).expect("read Rust source")));
             }
         }
     }
@@ -97,9 +94,7 @@ fn type_aliases(source: &str) -> Vec<String> {
 }
 
 fn contains_wire_type(source: &str) -> bool {
-    WIRE_TYPES
-        .iter()
-        .any(|wire_type| source.contains(wire_type))
+    WIRE_TYPES.iter().any(|wire_type| source.contains(wire_type))
 }
 
 #[test]

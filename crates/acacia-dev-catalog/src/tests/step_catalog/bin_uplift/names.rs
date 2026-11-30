@@ -24,10 +24,7 @@ use vector_tracking::Vector;
 pub(super) enum Argument {
     Process(Vec<String>),
     Parameter(usize),
-    StringAsStr {
-        value: Box<Argument>,
-        owner: Vec<String>,
-    },
+    StringAsStr { value: Box<Argument>, owner: Vec<String> },
 }
 
 #[derive(Clone, Debug)]
@@ -131,10 +128,7 @@ pub(super) fn logical_name(name: &str) -> &str {
 }
 
 fn segments(path: &syn::Path) -> Vec<String> {
-    path.segments
-        .iter()
-        .map(|segment| segment.ident.to_string())
-        .collect()
+    path.segments.iter().map(|segment| segment.ident.to_string()).collect()
 }
 
 /// The string literals a pattern is made of: `"a"`, `"a" | "b"` or
@@ -171,12 +165,7 @@ impl<'ast> Visit<'ast> for Collector {
     fn visit_attribute(&mut self, attribute: &'ast syn::Attribute) {
         self.names.method_syntax_unknown = true;
         self.names.feature_unknown |= !attribute.path().is_ident("cfg")
-            || attribute_gate(
-                [attribute],
-                std::path::Path::new("<source reach>"),
-                "attribute",
-            )
-            .is_err();
+            || attribute_gate([attribute], std::path::Path::new("<source reach>"), "attribute").is_err();
         visit::visit_attribute(self, attribute);
     }
 
@@ -193,11 +182,7 @@ impl<'ast> Visit<'ast> for Collector {
     }
 
     fn visit_block(&mut self, block: &'ast syn::Block) {
-        let (arguments, bindings, vectors) = (
-            self.arguments.clone(),
-            self.bindings.clone(),
-            self.vectors.clone(),
-        );
+        let (arguments, bindings, vectors) = (self.arguments.clone(), self.bindings.clone(), self.vectors.clone());
         visit::visit_block(self, block);
         self.arguments = arguments;
         self.bindings = bindings;
@@ -208,10 +193,7 @@ impl<'ast> Visit<'ast> for Collector {
     }
 
     fn visit_local(&mut self, local: &'ast syn::Local) {
-        let known = local
-            .init
-            .as_ref()
-            .and_then(|init| self.first_argument(&init.expr));
+        let known = local.init.as_ref().and_then(|init| self.first_argument(&init.expr));
         let vector = local.init.as_ref().and_then(|init| self.vector(&init.expr));
         visit::visit_local(self, local);
         let Some(binding) = vector_tracking::binding(&local.pat) else {
@@ -282,11 +264,7 @@ impl<'ast> Visit<'ast> for Collector {
 
     fn visit_path(&mut self, path: &'ast syn::Path) {
         let path_segments = segments(path);
-        *self
-            .names
-            .references
-            .entry(path_segments.clone())
-            .or_default() += 1;
+        *self.names.references.entry(path_segments.clone()).or_default() += 1;
         self.names.paths.insert(path_segments);
         visit::visit_path(self, path);
     }
@@ -327,8 +305,7 @@ impl<'ast> Visit<'ast> for Collector {
             if spawns(&segments(&function.path)) {
                 let program = match call.args.first() {
                     Some(syn::Expr::Lit(syn::ExprLit {
-                        lit: Lit::Str(text),
-                        ..
+                        lit: Lit::Str(text), ..
                     })) => text.value(),
                     _ => String::new(),
                 };
@@ -341,13 +318,10 @@ impl<'ast> Visit<'ast> for Collector {
 
     fn visit_item_const(&mut self, item: &'ast syn::ItemConst) {
         if let syn::Expr::Lit(syn::ExprLit {
-            lit: Lit::Str(text),
-            ..
+            lit: Lit::Str(text), ..
         }) = &*item.expr
         {
-            self.names
-                .consts
-                .insert(item.ident.to_string(), text.value());
+            self.names.consts.insert(item.ident.to_string(), text.value());
         }
         visit::visit_item_const(self, item);
     }
@@ -373,9 +347,7 @@ impl<'ast> Visit<'ast> for Collector {
     fn visit_item_use(&mut self, declaration: &'ast syn::ItemUse) {
         let mut uses = Vec::new();
         flatten(&declaration.tree, &mut Vec::new(), &mut uses);
-        self.names
-            .paths
-            .extend(uses.into_iter().map(|(_, path)| path));
+        self.names.paths.extend(uses.into_iter().map(|(_, path)| path));
     }
 
     fn visit_expr_match(&mut self, expr: &'ast syn::ExprMatch) {
@@ -396,10 +368,7 @@ impl<'ast> Visit<'ast> for Collector {
                 guard.is_none()
                     && (literal_pattern(pattern).is_some()
                         || (at + 1 == expr.arms.len()
-                            && matches!(
-                                pattern,
-                                Pat::Wild(_) | Pat::Ident(syn::PatIdent { subpat: None, .. })
-                            )))
+                            && matches!(pattern, Pat::Wild(_) | Pat::Ident(syn::PatIdent { subpat: None, .. }))))
             })
         });
         self.visit_expr(&expr.expr);
@@ -411,18 +380,11 @@ impl<'ast> Visit<'ast> for Collector {
                 for attribute in &arm.attrs {
                     collector.visit_attribute(attribute);
                 }
-                if arm
-                    .attrs
-                    .iter()
-                    .all(|attribute| attribute.path().is_ident("cfg"))
-                {
-                    collector.names.feature_gate = attribute_gate(
-                        arm.attrs.iter(),
-                        std::path::Path::new("<source reach>"),
-                        "match arm",
-                    )
-                    .ok()
-                    .flatten();
+                if arm.attrs.iter().all(|attribute| attribute.path().is_ident("cfg")) {
+                    collector.names.feature_gate =
+                        attribute_gate(arm.attrs.iter(), std::path::Path::new("<source reach>"), "match arm")
+                            .ok()
+                            .flatten();
                 }
                 collector
                     .names
@@ -436,10 +398,7 @@ impl<'ast> Visit<'ast> for Collector {
             });
             arms.push((literal_pattern(pattern).unwrap_or_default(), names));
         }
-        self.names.matches.push(StringMatch {
-            first_argument,
-            arms,
-        });
+        self.names.matches.push(StringMatch { first_argument, arms });
         self.vectors.clear();
     }
 }
@@ -451,8 +410,7 @@ fn spawns(path: &[String]) -> bool {
 
 /// Whether the macro `path` reads a variable while the crate compiles.
 fn reads_env(path: &[String]) -> bool {
-    path.last()
-        .is_some_and(|last| last == "env" || last == "option_env")
+    path.last().is_some_and(|last| last == "env" || last == "option_env")
 }
 
 /// The string literal a token stream starts with.
@@ -487,11 +445,7 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
             *reading = reads_env(&taken);
             names.macros.insert(taken);
         } else if method && taken.len() == 1 {
-            names
-                .methods
-                .entry(taken[0].clone())
-                .or_default()
-                .insert(arity);
+            names.methods.entry(taken[0].clone()).or_default().insert(arity);
         } else {
             *names.references.entry(taken.clone()).or_default() += 1;
             names.paths.insert(taken);
@@ -514,23 +468,13 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
         } else if let Some((punct, next)) = cursor.punct() {
             names.method_syntax_unknown |= matches!(punct.as_char(), '!' | '#');
             let colon = punct.as_char() == ':';
-            let pair = colon
-                && next
-                    .punct()
-                    .is_some_and(|(second, _)| second.as_char() == ':');
+            let pair = colon && next.punct().is_some_and(|(second, _)| second.as_char() == ':');
             if pair && !path.is_empty() {
                 separated = true;
                 cursor = next.punct().map_or(next, |(_, after)| after);
                 continue;
             }
-            flush(
-                &mut path,
-                names,
-                &mut reading,
-                punct.as_char() == '!',
-                method,
-                None,
-            );
+            flush(&mut path, names, &mut reading, punct.as_char() == '!', method, None);
             method = false;
             separated = false;
             after_dot = punct.as_char() == '.';
@@ -591,11 +535,7 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
 }
 
 /// A `use` tree's imports as (local name, path), a glob as (`*`, path).
-pub(super) fn flatten(
-    tree: &UseTree,
-    prefix: &mut Vec<String>,
-    uses: &mut Vec<(String, Vec<String>)>,
-) {
+pub(super) fn flatten(tree: &UseTree, prefix: &mut Vec<String>, uses: &mut Vec<(String, Vec<String>)>) {
     match tree {
         UseTree::Path(path) => {
             prefix.push(path.ident.to_string());

@@ -70,10 +70,9 @@ fn assert_closed_binding_error(
 ) {
     let violations = binding_violations(environment, target, adapters, capabilities);
     assert!(
-        violations.iter().any(
-            |violation| violation.contains("closed adapter/target binding")
-                && violation.contains(expected)
-        ),
+        violations
+            .iter()
+            .any(|violation| violation.contains("closed adapter/target binding") && violation.contains(expected)),
         "missing closed binding error containing `{expected}` for adapters={adapters:?}, \
          capabilities={capabilities:?}, target={target:?}; violations={violations:?}"
     );
@@ -244,10 +243,7 @@ fn concrete_boundary_adapters_require_their_exact_capability_sets() {
                 ScenarioCapability::CompleteDescendantContainment,
             ],
         ),
-        (
-            &[ScenarioAdapter::EditorSession],
-            &[ScenarioCapability::UnixEditorHost],
-        ),
+        (&[ScenarioAdapter::EditorSession], &[ScenarioCapability::UnixEditorHost]),
         (
             &[ScenarioAdapter::EditorNdjsonProcess],
             &[
@@ -273,12 +269,7 @@ fn concrete_boundary_adapters_require_their_exact_capability_sets() {
         ),
     ];
     for (adapters, capabilities) in cases {
-        assert_valid_binding(
-            AcceptanceEnvironment::Headless,
-            None,
-            adapters,
-            capabilities,
-        );
+        assert_valid_binding(AcceptanceEnvironment::Headless, None, adapters, capabilities);
         for missing in *capabilities {
             let incomplete = capabilities
                 .iter()
@@ -313,10 +304,7 @@ fn concrete_boundary_adapters_require_their_exact_capability_sets() {
 #[test]
 fn platform_build_toolchains_are_exact_for_structural_build_targets() {
     for (target, required) in [
-        (
-            PlatformTarget::AndroidArm64,
-            ScenarioCapability::AndroidToolchain,
-        ),
+        (PlatformTarget::AndroidArm64, ScenarioCapability::AndroidToolchain),
         (PlatformTarget::WebWasm32, ScenarioCapability::WebToolchain),
     ] {
         assert_valid_binding(
@@ -333,20 +321,14 @@ fn platform_build_toolchains_are_exact_for_structural_build_targets() {
             required.as_str(),
         );
         for extra in ALL_CAPABILITIES {
-            if matches!(extra, ScenarioCapability::CompleteDescendantContainment)
-                || extra == required
-            {
+            if matches!(extra, ScenarioCapability::CompleteDescendantContainment) || extra == required {
                 continue;
             }
             assert_closed_binding_error(
                 AcceptanceEnvironment::Platform,
                 Some(target),
                 &[ScenarioAdapter::PlatformBuild],
-                &[
-                    required,
-                    ScenarioCapability::CompleteDescendantContainment,
-                    extra,
-                ],
+                &[required, ScenarioCapability::CompleteDescendantContainment, extra],
                 extra.as_str(),
             );
         }
@@ -355,11 +337,7 @@ fn platform_build_toolchains_are_exact_for_structural_build_targets() {
 
 #[test]
 fn target_device_is_an_authored_platform_launch_distinction() {
-    for target in [
-        PlatformTarget::Windows,
-        PlatformTarget::Ios,
-        PlatformTarget::Android,
-    ] {
+    for target in [PlatformTarget::Windows, PlatformTarget::Ios, PlatformTarget::Android] {
         assert_valid_binding(
             AcceptanceEnvironment::Platform,
             Some(target),
@@ -385,8 +363,7 @@ fn target_device_is_an_authored_platform_launch_distinction() {
         for extra in ALL_CAPABILITIES {
             if matches!(
                 extra,
-                ScenarioCapability::CompleteDescendantContainment
-                    | ScenarioCapability::TargetDevice
+                ScenarioCapability::CompleteDescendantContainment | ScenarioCapability::TargetDevice
             ) {
                 continue;
             }

@@ -4,11 +4,7 @@ use super::*;
 fn viewport_mounted_reflects_the_tree() {
     let mut state = DockState::new();
     assert!(state.is_viewport_mounted());
-    assert!(
-        state.is_viewport_visible()
-            || state.is_asset_preview_visible()
-            || state.is_game_view_visible()
-    );
+    assert!(state.is_viewport_visible() || state.is_asset_preview_visible() || state.is_game_view_visible());
     state.tree.close_panel(VIEWPORT);
     state.tree.close_panel(ASSET_PREVIEW);
     state.tree.close_panel(GAME_VIEW);
@@ -47,12 +43,7 @@ fn toggle_panel_closes_then_reopens_a_closable_panel() {
     state.toggle_panel(INSPECTOR);
     assert!(state.tree.is_mounted(INSPECTOR), "toggle should reopen it");
     // Reopened exactly once.
-    let count = state
-        .tree
-        .mounted_panels()
-        .iter()
-        .filter(|p| *p == INSPECTOR)
-        .count();
+    let count = state.tree.mounted_panels().iter().filter(|p| *p == INSPECTOR).count();
     assert_eq!(count, 1);
 }
 
@@ -99,10 +90,7 @@ fn float_panel_detaches_from_tree_and_keeps_menu_open() {
 /// its own, must not.
 #[test]
 fn leaf_slots_mark_registered_panels_known_and_managed_panels_unknown() {
-    let mut state = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let mut state = solved(Size { w: 1280.0, h: 720.0 });
 
     for descriptor in crate::panels::PANELS {
         assert!(

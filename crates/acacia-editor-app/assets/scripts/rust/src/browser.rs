@@ -4,8 +4,7 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton,
-    UiPropertyId,
+    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton, UiPropertyId,
 };
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
 use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
@@ -57,27 +56,14 @@ pub fn publish(
                 ""
             };
             UiCollectionRow::new(&row.id)
-                .text(
-                    "icon",
-                    component_icons::token(&row.icon_token, EditorIcons::DOCUMENT),
-                )
+                .text("icon", component_icons::token(&row.icon_token, EditorIcons::DOCUMENT))
                 .text("name", &row.name)
                 .text("fill", fill)
                 .text("indent", format!("depth-{}", row.depth.clamp(0, DEPTHS)))
                 .text("tone", if row.active { "" } else { "inactive" })
                 .text("tooltip", row_tooltip(row))
-                .text(
-                    "chevron-tooltip",
-                    if row.expanded { "Collapse" } else { "Expand" },
-                )
-                .text(
-                    "chevron",
-                    if row.expanded {
-                        "expanded"
-                    } else {
-                        "collapsed"
-                    },
-                )
+                .text("chevron-tooltip", if row.expanded { "Collapse" } else { "Expand" })
+                .text("chevron", if row.expanded { "expanded" } else { "collapsed" })
                 .text(
                     "rename-text",
                     rename
@@ -101,8 +87,7 @@ pub fn publish(
             image: "hierarchy-icon-image",
             container: "hierarchy-icon",
         },
-        rows.iter()
-            .map(|row| (row.id.as_str(), row.icon_token.as_str())),
+        rows.iter().map(|row| (row.id.as_str(), row.icon_token.as_str())),
         &snapshot.assets,
         refresh,
     );
@@ -136,21 +121,16 @@ pub(crate) fn row_tooltip(row: &hierarchy::HierarchyRow) -> String {
 
 pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
     match (event.authored_id(), event.payload()?) {
-        ("hierarchy-filter", UiActionPayloadData::Value(_))
-            if event.changed() == Some(UiPropertyId::TEXT) =>
-        {
+        ("hierarchy-filter", UiActionPayloadData::Value(_)) if event.changed() == Some(UiPropertyId::TEXT) => {
             let text = event.text()?.to_owned();
-            session
-                .with_session(move |session| session.presentation_mut().hierarchy.filter = text)?;
+            session.with_session(move |session| session.presentation_mut().hierarchy.filter = text)?;
         }
         // The chevron folds its row, as Slint's DisclosureChevron does.
         ("hierarchy-disclosure", UiActionPayloadData::Pointer(pointer))
-            if event.what() == (UiEventId::Click, UiEventPhase::End)
-                && pointer.button == UiPointerButton::Primary =>
+            if event.what() == (UiEventId::Click, UiEventPhase::End) && pointer.button == UiPointerButton::Primary =>
         {
             let key = event.item_text_key()?.to_owned();
-            session
-                .with_session(move |session| session.presentation_mut().hierarchy.toggle(&key))?;
+            session.with_session(move |session| session.presentation_mut().hierarchy.toggle(&key))?;
         }
         _ => return None,
     }

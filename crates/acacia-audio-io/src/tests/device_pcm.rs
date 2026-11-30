@@ -83,18 +83,12 @@ fn saturation<T: SizedSample + PartialEq + std::fmt::Debug>(minimum: T, maximum:
 fn integer_full_scale_saturates_and_nonfinite_values_do_not_wrap_or_break_unsigned_silence() {
     saturation::<i8>(i8::MIN, i8::MAX);
     saturation::<i16>(i16::MIN, i16::MAX);
-    saturation::<cpal::I24>(
-        cpal::I24::new(-8_388_608).unwrap(),
-        cpal::I24::new(8_388_607).unwrap(),
-    );
+    saturation::<cpal::I24>(cpal::I24::new(-8_388_608).unwrap(), cpal::I24::new(8_388_607).unwrap());
     saturation::<i32>(i32::MIN, i32::MAX);
     saturation::<i64>(i64::MIN, i64::MAX);
     saturation::<u8>(u8::MIN, u8::MAX);
     saturation::<u16>(u16::MIN, u16::MAX);
-    saturation::<cpal::U24>(
-        cpal::U24::new(0).unwrap(),
-        cpal::U24::new(16_777_215).unwrap(),
-    );
+    saturation::<cpal::U24>(cpal::U24::new(0).unwrap(), cpal::U24::new(16_777_215).unwrap());
     saturation::<u32>(u32::MIN, u32::MAX);
     saturation::<u64>(u64::MIN, u64::MAX);
 }
@@ -152,21 +146,14 @@ fn capture_chunks_advance_host_time_but_keep_the_original_callback_time() {
             advanced.host_time_nanos,
             4_000_000_000 + frames as u64 * 1_000_000_000 / 48_000
         );
-        assert_eq!(
-            advanced.host_time_nanos + advanced.callback_delay_nanos,
-            4_100_000_000
-        );
+        assert_eq!(advanced.host_time_nanos + advanced.callback_delay_nanos, 4_100_000_000);
         assert_eq!(advanced.source, timestamp.source);
     }
 }
 
 #[test]
 fn unsupported_dsd_and_invalid_channels_are_rejected_before_opening() {
-    for format in [
-        SampleFormat::DsdU8,
-        SampleFormat::DsdU16,
-        SampleFormat::DsdU32,
-    ] {
+    for format in [SampleFormat::DsdU8, SampleFormat::DsdU16, SampleFormat::DsdU32] {
         assert!(matches!(
             DevicePcm::new(2, format, None),
             Err(AudioError::InvalidParameter {
@@ -182,22 +169,16 @@ fn unsupported_dsd_and_invalid_channels_are_rejected_before_opening() {
 #[test]
 fn device_pcm_admission_precedes_integer_scratch_and_follows_its_lifetime() {
     let memory = AudioMemory::default();
-    memory
-        .set_limit(Some(AudioMemoryCategory::Streams), 0)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Streams), 0).unwrap();
     let bytes = (CHUNK_FRAMES * 64 * size_of::<f32>()) as u64;
     let operations = measure_memory_operations(|| {
-        assert!(
-            matches!(DevicePcm::new(64, SampleFormat::I16, Some(&memory)),
-            Err(AudioError::MemoryBudget { requested, available: 0, .. }) if requested == bytes)
-        );
+        assert!(matches!(DevicePcm::new(64, SampleFormat::I16, Some(&memory)),
+            Err(AudioError::MemoryBudget { requested, available: 0, .. }) if requested == bytes));
         let _pass = DevicePcm::new(64, SampleFormat::F32, Some(&memory)).unwrap();
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Streams), bytes)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Streams), bytes).unwrap();
     let pcm = DevicePcm::new(64, SampleFormat::I16, Some(&memory)).unwrap();
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
     assert!(matches!(

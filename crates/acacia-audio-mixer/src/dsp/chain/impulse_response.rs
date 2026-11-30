@@ -54,9 +54,7 @@ pub fn prepare_impulse_clip(
             acacia_audio_core::AudioMemoryCategory::Dsp,
             (source.channels() * layout.channels() * size_of::<f32>()) as u64,
         )?);
-        Some(acacia_audio_core::ChannelMixMatrix::for_layouts(
-            &source, layout,
-        ))
+        Some(acacia_audio_core::ChannelMixMatrix::for_layouts(&source, layout))
     } else {
         _matrix_storage = None;
         None
@@ -81,8 +79,7 @@ pub fn prepare_impulse_clip(
             .checked_mul(size_of::<f32>())
             .filter(|bytes| *bytes <= isize::MAX as usize)
             .ok_or_else(too_large)?;
-        _conversion_storage =
-            Some(memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, bytes as u64)?);
+        _conversion_storage = Some(memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, bytes as u64)?);
         resampled = Vec::with_capacity(count);
         acacia_audio_core::resample::convert_source_format_into(
             samples,
@@ -112,6 +109,5 @@ pub fn prepare_impulse_clip(
     if let Some(error) = error {
         return Err(error);
     }
-    PreparedEffect::configured(effect, config, limits, rate, memory)?
-        .with_impulse(samples, channels)
+    PreparedEffect::configured(effect, config, limits, rate, memory)?.with_impulse(samples, channels)
 }

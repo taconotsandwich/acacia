@@ -33,11 +33,9 @@ impl ShaderGroup {
     /// Whether every clause has one of its packages among the enabled ones.
     pub fn selected_by<S: AsRef<str>>(&self, enabled_packages: &[S]) -> bool {
         self.requires.iter().all(|clause| {
-            clause.iter().any(|required| {
-                enabled_packages
-                    .iter()
-                    .any(|enabled| enabled.as_ref() == *required)
-            })
+            clause
+                .iter()
+                .any(|required| enabled_packages.iter().any(|enabled| enabled.as_ref() == *required))
         })
     }
 }

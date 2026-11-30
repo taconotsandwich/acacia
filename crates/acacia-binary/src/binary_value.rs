@@ -71,12 +71,7 @@ impl ValueDecode<'_> {
         self.decode_at(bytes, position, 0)
     }
 
-    fn decode_at(
-        &self,
-        bytes: &[u8],
-        position: &mut usize,
-        depth: u32,
-    ) -> Result<Value, BinaryError> {
+    fn decode_at(&self, bytes: &[u8], position: &mut usize, depth: u32) -> Result<Value, BinaryError> {
         let tag_position = *position;
         if depth > MAX_DEPTH {
             return Err(BinaryError::Deserialize(format!(
@@ -133,9 +128,7 @@ impl ValueDecode<'_> {
         let text_bytes = match self.entries {
             Some(entries) if encoded & VALUE_REFERENCE_BIT != 0 => entries
                 .resolve(encoded & VALUE_REFERENCE_MASK)
-                .map_err(|error| {
-                    BinaryError::Deserialize(format!("byte {length_position}: {error}"))
-                })?,
+                .map_err(|error| BinaryError::Deserialize(format!("byte {length_position}: {error}")))?,
             _ => {
                 let len = usize::try_from(encoded).map_err(|_| {
                     BinaryError::Deserialize(format!(
@@ -147,11 +140,7 @@ impl ValueDecode<'_> {
         };
         core::str::from_utf8(text_bytes)
             .map(ToString::to_string)
-            .map_err(|error| {
-                BinaryError::Deserialize(format!(
-                    "byte {length_position}: string is not UTF-8: {error}"
-                ))
-            })
+            .map_err(|error| BinaryError::Deserialize(format!("byte {length_position}: string is not UTF-8: {error}")))
     }
 }
 
@@ -184,9 +173,7 @@ pub fn encode_table(table: &Table) -> Result<Vec<u8>, BinaryError> {
 /// key, or trailing bytes after the single top-level value.
 pub fn decode(bytes: &[u8]) -> Result<Value, BinaryError> {
     if bytes.len() < 4 || bytes[0..4] != MAGIC {
-        return Err(BinaryError::Deserialize(
-            "binary value: bad magic".to_string(),
-        ));
+        return Err(BinaryError::Deserialize("binary value: bad magic".to_string()));
     }
     let mut pos = 4;
 
@@ -302,25 +289,19 @@ fn read_value_u8(bytes: &[u8], position: &mut usize, label: &str) -> Result<u8, 
 
 fn read_value_u32(bytes: &[u8], position: &mut usize, label: &str) -> Result<u32, BinaryError> {
     Ok(u32::from_le_bytes(
-        read_value_bytes(bytes, position, 4, label)?
-            .try_into()
-            .unwrap(),
+        read_value_bytes(bytes, position, 4, label)?.try_into().unwrap(),
     ))
 }
 
 fn read_value_i64(bytes: &[u8], position: &mut usize, label: &str) -> Result<i64, BinaryError> {
     Ok(i64::from_le_bytes(
-        read_value_bytes(bytes, position, 8, label)?
-            .try_into()
-            .unwrap(),
+        read_value_bytes(bytes, position, 8, label)?.try_into().unwrap(),
     ))
 }
 
 fn read_value_f64(bytes: &[u8], position: &mut usize, label: &str) -> Result<f64, BinaryError> {
     Ok(f64::from_le_bytes(
-        read_value_bytes(bytes, position, 8, label)?
-            .try_into()
-            .unwrap(),
+        read_value_bytes(bytes, position, 8, label)?.try_into().unwrap(),
     ))
 }
 
@@ -331,9 +312,9 @@ fn read_value_bytes<'a>(
     label: &str,
 ) -> Result<&'a [u8], BinaryError> {
     let start = *position;
-    let end = start.checked_add(len).ok_or_else(|| {
-        BinaryError::Deserialize(format!("byte {start}: {label} range overflows"))
-    })?;
+    let end = start
+        .checked_add(len)
+        .ok_or_else(|| BinaryError::Deserialize(format!("byte {start}: {label} range overflows")))?;
     let value = bytes.get(start..end).ok_or_else(|| {
         BinaryError::Deserialize(format!(
             "byte {start}: truncated {label}; need {len} byte(s), have {}",

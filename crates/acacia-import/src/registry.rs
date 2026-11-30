@@ -2,14 +2,13 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{
     AssetRegistry, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
-    ImportExecuteRequest, ImportManifest, ImportProgressSink, ImportResult, ImportTarget,
-    ImporterCatalog, ImporterCatalogEntry, ImporterRequest, ImporterResponse, ImporterSettings,
-    RegistryEntry, normalize_importer_extension,
+    ImportExecuteRequest, ImportManifest, ImportProgressSink, ImportResult, ImportTarget, ImporterCatalog,
+    ImporterCatalogEntry, ImporterRequest, ImporterResponse, ImporterSettings, RegistryEntry,
+    normalize_importer_extension,
 };
 use acacia_core::AssetId;
 use acacia_import_protocol::{
-    ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase,
-    WorkerInitialization,
+    ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase, WorkerInitialization,
 };
 
 use crate::worker::{WorkerPoolConfig, WorkerStartupError, WorkerSupervisor, worker_request_hooks};
@@ -44,12 +43,7 @@ impl ImporterRegistry {
         initialization: &WorkerInitialization,
         control: crate::ImportPreparationControl,
     ) -> Result<Self, WorkerStartupError> {
-        Self::start_worker_with_config(
-            executable,
-            initialization,
-            WorkerPoolConfig::default(),
-            control,
-        )
+        Self::start_worker_with_config(executable, initialization, WorkerPoolConfig::default(), control)
     }
 
     pub(crate) fn start_worker_with_config(
@@ -59,8 +53,7 @@ impl ImporterRegistry {
         control: crate::ImportPreparationControl,
     ) -> Result<Self, WorkerStartupError> {
         let hooks = worker_request_hooks(initialization);
-        let (worker, catalog) =
-            WorkerSupervisor::start(executable, initialization, config, hooks, control)?;
+        let (worker, catalog) = WorkerSupervisor::start(executable, initialization, config, hooks, control)?;
         Ok(Self {
             target: initialization.target().clone(),
             catalog,
@@ -72,33 +65,26 @@ impl ImporterRegistry {
         &self,
         path: &Path,
     ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
-        let extension =
-            path.extension()
-                .ok_or_else(|| ImporterResolutionError::MissingExtension {
-                    path: path.to_path_buf(),
-                })?;
-        let extension =
-            extension
-                .to_str()
-                .ok_or_else(|| ImporterResolutionError::NonUtf8Extension {
-                    path: path.to_path_buf(),
-                })?;
-        let normalized = normalize_importer_extension(extension).ok_or_else(|| {
-            ImporterResolutionError::MalformedExtension {
+        let extension = path
+            .extension()
+            .ok_or_else(|| ImporterResolutionError::MissingExtension {
+                path: path.to_path_buf(),
+            })?;
+        let extension = extension
+            .to_str()
+            .ok_or_else(|| ImporterResolutionError::NonUtf8Extension {
+                path: path.to_path_buf(),
+            })?;
+        let normalized =
+            normalize_importer_extension(extension).ok_or_else(|| ImporterResolutionError::MalformedExtension {
                 extension: extension.to_string(),
-            }
-        })?;
+            })?;
         self.catalog
             .entry_for_source(path)
-            .ok_or(ImporterResolutionError::UnknownExtension {
-                extension: normalized,
-            })
+            .ok_or(ImporterResolutionError::UnknownExtension { extension: normalized })
     }
 
-    pub fn catalog_entry_by_id(
-        &self,
-        id: &str,
-    ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
+    pub fn catalog_entry_by_id(&self, id: &str) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
         self.catalog
             .importers()
             .iter()
@@ -106,16 +92,11 @@ impl ImporterRegistry {
             .ok_or_else(|| ImporterResolutionError::UnknownImporterId { id: id.to_string() })
     }
 
-    pub fn analyze(
-        &self,
-        importer_id: &str,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, ImportFailure> {
-        match self.worker.invoke(
-            importer_id,
-            ImporterRequest::Analyze(request.clone()),
-            &mut (),
-        )? {
+    pub fn analyze(&self, importer_id: &str, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, ImportFailure> {
+        match self
+            .worker
+            .invoke(importer_id, ImporterRequest::Analyze(request.clone()), &mut ())?
+        {
             ImporterResponse::Analyzed(analysis) => Ok(analysis),
             _ => unreachable!("worker client validates importer response operations"),
         }
@@ -127,11 +108,10 @@ impl ImporterRegistry {
         request: &ImportExecuteRequest,
         progress: &mut dyn ImportProgressSink,
     ) -> Result<ImportResult, ImportFailure> {
-        match self.worker.invoke(
-            importer_id,
-            ImporterRequest::Execute(request.clone()),
-            progress,
-        )? {
+        match self
+            .worker
+            .invoke(importer_id, ImporterRequest::Execute(request.clone()), progress)?
+        {
             ImporterResponse::Executed(result) => Ok(result),
             _ => unreachable!("worker client validates importer response operations"),
         }
@@ -141,10 +121,7 @@ impl ImporterRegistry {
         self.worker.capacity()
     }
 
-    pub fn materialize_registry_defaults(
-        &self,
-        registry: &mut AssetRegistry,
-    ) -> Result<usize, AssetRegistryError> {
+    pub fn materialize_registry_defaults(&self, registry: &mut AssetRegistry) -> Result<usize, AssetRegistryError> {
         self.catalog.materialize_registry_defaults(registry)
     }
 
@@ -158,8 +135,7 @@ impl ImporterRegistry {
         id: AssetId,
         settings: ImporterSettings,
     ) -> Result<(), AssetRegistryError> {
-        self.catalog
-            .replace_registry_importer_settings(registry, id, settings)
+        self.catalog.replace_registry_importer_settings(registry, id, settings)
     }
 
     pub fn materialize_action(
@@ -178,42 +154,19 @@ impl ImporterRegistry {
         importer_id: &str,
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, ImportFailure> {
-        let entry = self.catalog_entry_by_id(importer_id).map_err(|error| {
-            analysis_failure(
-                request,
-                importer_id,
-                ImportFailureKind::ImporterUnavailable,
-                error,
-            )
-        })?;
-        crate::pipeline::validate_action_request(request).map_err(|error| {
-            analysis_failure(
-                request,
-                importer_id,
-                ImportFailureKind::InvalidAction,
-                error,
-            )
-        })?;
+        let entry = self
+            .catalog_entry_by_id(importer_id)
+            .map_err(|error| analysis_failure(request, importer_id, ImportFailureKind::ImporterUnavailable, error))?;
+        crate::pipeline::validate_action_request(request)
+            .map_err(|error| analysis_failure(request, importer_id, ImportFailureKind::InvalidAction, error))?;
         entry
             .settings_schema()
             .validate(request.settings())
-            .map_err(|error| {
-                analysis_failure(
-                    request,
-                    importer_id,
-                    ImportFailureKind::InvalidAction,
-                    error,
-                )
-            })?;
+            .map_err(|error| analysis_failure(request, importer_id, ImportFailureKind::InvalidAction, error))?;
         let analysis = self.analyze(importer_id, request)?;
-        analysis.validate_for(request).map_err(|error| {
-            analysis_failure(
-                request,
-                importer_id,
-                ImportFailureKind::InvalidAction,
-                error,
-            )
-        })?;
+        analysis
+            .validate_for(request)
+            .map_err(|error| analysis_failure(request, importer_id, ImportFailureKind::InvalidAction, error))?;
         Ok(analysis)
     }
 
@@ -225,50 +178,20 @@ impl ImporterRegistry {
         manifest: &ImportManifest,
     ) -> Result<ImportActionIdentity, ImportFailure> {
         validate_manifest_target(importer_id, request, manifest)?;
-        let entry = self.catalog_entry_by_id(importer_id).map_err(|error| {
-            analysis_failure(
-                request,
-                importer_id,
-                ImportFailureKind::ImporterUnavailable,
-                error,
-            )
-        })?;
-        let validated = crate::pipeline::validate_action_request(request).map_err(|error| {
-            analysis_failure(
-                request,
-                importer_id,
-                ImportFailureKind::InvalidAction,
-                error,
-            )
-        })?;
+        let entry = self
+            .catalog_entry_by_id(importer_id)
+            .map_err(|error| analysis_failure(request, importer_id, ImportFailureKind::ImporterUnavailable, error))?;
+        let validated = crate::pipeline::validate_action_request(request)
+            .map_err(|error| analysis_failure(request, importer_id, ImportFailureKind::InvalidAction, error))?;
         entry
             .settings_schema()
             .validate(request.settings())
-            .map_err(|error| {
-                analysis_failure(
-                    request,
-                    importer_id,
-                    ImportFailureKind::InvalidAction,
-                    error,
-                )
-            })?;
-        analysis.validate_for(request).map_err(|error| {
-            analysis_failure(
-                request,
-                importer_id,
-                ImportFailureKind::InvalidAction,
-                error,
-            )
-        })?;
+            .map_err(|error| analysis_failure(request, importer_id, ImportFailureKind::InvalidAction, error))?;
+        analysis
+            .validate_for(request)
+            .map_err(|error| analysis_failure(request, importer_id, ImportFailureKind::InvalidAction, error))?;
         crate::pipeline::materialize_import_action(request, analysis, entry, manifest, validated)
-            .map_err(|error| {
-                analysis_failure(
-                    request,
-                    importer_id,
-                    ImportFailureKind::InvalidAction,
-                    error,
-                )
-            })
+            .map_err(|error| analysis_failure(request, importer_id, ImportFailureKind::InvalidAction, error))
     }
 
     pub fn register_imported_source(
@@ -277,8 +200,7 @@ impl ImporterRegistry {
         path: &str,
         type_name: impl Into<String>,
     ) -> Result<AssetId, AssetRegistryError> {
-        self.catalog
-            .register_imported_source(registry, path, type_name)
+        self.catalog.register_imported_source(registry, path, type_name)
     }
 
     pub fn has_importer_for_file(&self, path: &Path) -> bool {

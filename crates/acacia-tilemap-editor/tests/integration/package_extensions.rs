@@ -26,20 +26,14 @@ fn set_enabled(session: &mut EditorSession, enabled: &[&str]) {
 fn tilemap_surfaces(services: &EditorServices) -> (bool, bool) {
     let declarations = services.managed_editor().borrow();
     (
-        declarations
-            .overlays
-            .iter()
-            .any(|overlay| overlay.id == OVERLAY),
+        declarations.overlays.iter().any(|overlay| overlay.id == OVERLAY),
         declarations.tools.iter().any(|tool| tool.id == TOOL),
     )
 }
 
 /// Run the frame's background tick and extension step until the
 /// extensions load again.
-fn tick_until_extensions_reload<I: Clone>(
-    services: &Rc<EditorServices>,
-    thumbnails: &ThumbnailCache<I>,
-) {
+fn tick_until_extensions_reload<I: Clone>(services: &Rc<EditorServices>, thumbnails: &ThumbnailCache<I>) {
     let deadline = Instant::now() + Duration::from_secs(120);
     loop {
         assert!(
@@ -63,24 +57,18 @@ fn tick_until_extensions_reload<I: Clone>(
 #[test]
 fn changing_enabled_packages_reloads_their_editor_surfaces() {
     crate::initialize_editor_registry();
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     managed_editor_dir();
     let directory = tempfile::tempdir().unwrap();
     let project = directory.path().join("project");
-    let (mut session, _) =
-        EditorSession::create_project(&project, Some("sample-core".into())).unwrap();
+    let (mut session, _) = EditorSession::create_project(&project, Some("sample-core".into())).unwrap();
     set_enabled(&mut session, &["acacia-ui"]);
     let services = services_for_session(session);
     services.initialize_extensions(true).unwrap();
     let thumbnails = ThumbnailCache::new(|image| image);
     assert_eq!(tilemap_surfaces(&services), (false, false));
 
-    set_enabled(
-        &mut services.session().borrow_mut(),
-        &["acacia-tilemap3d", "acacia-ui"],
-    );
+    set_enabled(&mut services.session().borrow_mut(), &["acacia-tilemap3d", "acacia-ui"]);
     tick_until_extensions_reload(&services, &thumbnails);
     assert_eq!(
         tilemap_surfaces(&services),

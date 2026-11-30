@@ -27,9 +27,7 @@ pub(super) fn event(flow: &mut Flow) {
     editor.type_into("event-clip", SOUND_REFERENCE);
     editor.settle_status("Unsaved changes");
     editor.type_into("event-bus", "Music");
-    editor.settle("the panel names the bus", |editor| {
-        editor.shown("event-bus") == "Music"
-    });
+    editor.settle("the panel names the bus", |editor| editor.shown("event-bus") == "Music");
     editor.save();
 
     let saved = flow.editor.disk(EVENT_PATH);
@@ -43,10 +41,9 @@ pub(super) fn event(flow: &mut Flow) {
 }
 
 fn settle_audition(flow: &mut Flow, status: &str) {
-    flow.editor
-        .settle(&format!("the audition says {status}"), |editor| {
-            editor.shown(AUDITION_STATUS) == status
-        });
+    flow.editor.settle(&format!("the audition says {status}"), |editor| {
+        editor.shown(AUDITION_STATUS) == status
+    });
 }
 
 /// What the graph saved at `GRAPH_PATH` renders on the bus `on`.
@@ -84,9 +81,7 @@ fn graph_on(flow: &Flow, on: &str) -> Vec<f32> {
 }
 
 fn peak(samples: &[f32]) -> f32 {
-    samples
-        .iter()
-        .fold(0.0, |peak, sample| sample.abs().max(peak))
+    samples.iter().fold(0.0, |peak, sample| sample.abs().max(peak))
 }
 
 /// How many times a second the samples rise through nothing.
@@ -105,12 +100,7 @@ pub(super) fn source_graph(flow: &mut Flow) {
     connect(&flow.editor, (oscillator, "audio"), (output, "in"));
     flow.editor.click("graph-audition-start");
     settle_audition(flow, "Playing version 1.");
-    set_text(
-        &flow.editor,
-        oscillator,
-        "options.frequency",
-        &FREQUENCY.to_string(),
-    );
+    set_text(&flow.editor, oscillator, "options.frequency", &FREQUENCY.to_string());
     settle_audition(flow, "Playing version 2.");
     flow.editor.click("graph-audition-stop");
     settle_audition(flow, "Stopped.");

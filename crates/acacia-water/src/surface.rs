@@ -108,11 +108,7 @@ pub struct InvalidWaterSurface {
 
 impl fmt::Display for InvalidWaterSurface {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "WaterSurface {} must be {}",
-            self.field, self.requirement
-        )
+        write!(f, "WaterSurface {} must be {}", self.field, self.requirement)
     }
 }
 
@@ -122,10 +118,7 @@ impl WaterSurface {
     /// Check every field against what the waves accept.
     pub fn validate(&self) -> Result<(), InvalidWaterSurface> {
         let fail = |field, requirement| Err(InvalidWaterSurface { field, requirement });
-        for (field, value) in [
-            ("wind_speed", self.wind_speed),
-            ("choppiness", self.choppiness),
-        ] {
+        for (field, value) in [("wind_speed", self.wind_speed), ("choppiness", self.choppiness)] {
             if !value.is_finite() || value < 0.0 {
                 return fail(field, "finite and non-negative");
             }
@@ -136,10 +129,7 @@ impl WaterSurface {
         if !self.fetch.is_finite() || self.fetch <= 0.0 {
             return fail("fetch", "finite and greater than zero");
         }
-        for (field, value) in [
-            ("absorption", self.absorption),
-            ("scattering", self.scattering),
-        ] {
+        for (field, value) in [("absorption", self.absorption), ("scattering", self.scattering)] {
             if !value.is_finite() || value.min_element() < 0.0 {
                 return fail(field, "finite and non-negative");
             }

@@ -12,14 +12,9 @@ fn assigning_speaker_layout_shares_audio_but_keeps_metadata_independent() {
         .clone()
         .with_speaker_layout(crate::SpeakerLayout::surround_5_1())
         .unwrap();
-    assert_eq!(
-        assigned.speaker_layout().unwrap(),
-        crate::SpeakerLayout::surround_5_1()
-    );
+    assert_eq!(assigned.speaker_layout().unwrap(), crate::SpeakerLayout::surround_5_1());
     assert!(clip.metadata.speaker_layout.is_none());
-    let (AudioClipData::Buffer(original), AudioClipData::Buffer(shared)) =
-        (&clip.data, &assigned.data)
-    else {
+    let (AudioClipData::Buffer(original), AudioClipData::Buffer(shared)) = (&clip.data, &assigned.data) else {
         panic!("buffered data")
     };
     assert!(Arc::ptr_eq(original, shared));
@@ -51,13 +46,7 @@ fn audio_clip_is_asset() {
 
 #[test]
 fn buffered_clip_metadata_matches_data() {
-    let clip = AudioClip::buffered(
-        Arc::from([0.0f32, 0.0].as_slice()),
-        48_000,
-        1,
-        2,
-        2.0 / 48_000.0,
-    );
+    let clip = AudioClip::buffered(Arc::from([0.0f32, 0.0].as_slice()), 48_000, 1, 2, 2.0 / 48_000.0);
 
     assert_eq!(clip.load_type, AudioClipLoadType::Buffer);
     assert!(clip.load_type_matches_data());
@@ -65,14 +54,7 @@ fn buffered_clip_metadata_matches_data() {
 
 #[test]
 fn streaming_wav_clip_metadata_matches_data() {
-    let clip = AudioClip::streaming(
-        PathBuf::from("music.wav"),
-        AudioCodec::Wav,
-        48_000,
-        2,
-        96_000,
-        2.0,
-    );
+    let clip = AudioClip::streaming(PathBuf::from("music.wav"), AudioCodec::Wav, 48_000, 2, 96_000, 2.0);
 
     assert_eq!(clip.load_type, AudioClipLoadType::Streaming);
     assert!(clip.load_type_matches_data());
@@ -87,14 +69,7 @@ fn streaming_wav_clip_metadata_matches_data() {
 
 #[test]
 fn streaming_vorbis_clip_metadata_matches_data() {
-    let clip = AudioClip::streaming(
-        PathBuf::from("music.ogg"),
-        AudioCodec::Vorbis,
-        48_000,
-        2,
-        96_000,
-        2.0,
-    );
+    let clip = AudioClip::streaming(PathBuf::from("music.ogg"), AudioCodec::Vorbis, 48_000, 2, 96_000, 2.0);
 
     assert_eq!(clip.load_type, AudioClipLoadType::Streaming);
     assert!(clip.load_type_matches_data());

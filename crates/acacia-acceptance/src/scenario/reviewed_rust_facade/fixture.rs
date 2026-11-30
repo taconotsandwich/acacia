@@ -30,11 +30,8 @@ pub(super) fn materialize(
         .workspace_paths()
         .ok_or_else(|| "Rust facade probe has no installed fixture workspace".to_owned())?;
     let reviewed_lock_path = workspace_lock_path()?;
-    let reviewed_lock_bytes = read_bounded_regular_file(
-        &reviewed_lock_path,
-        TEXT_LIMIT,
-        "reviewed workspace Cargo lockfile",
-    )?;
+    let reviewed_lock_bytes =
+        read_bounded_regular_file(&reviewed_lock_path, TEXT_LIMIT, "reviewed workspace Cargo lockfile")?;
     let reviewed_lock = parse_lockfile_bytes(
         &reviewed_lock_bytes,
         &reviewed_lock_path,
@@ -50,11 +47,7 @@ pub(super) fn materialize(
         .join(", ");
     let manifest = replace_once(
         replace_once(
-            replace_once(
-                template,
-                "__ACACIA_PATH__",
-                &toml_string_fragment(&facade_root)?,
-            )?,
+            replace_once(template, "__ACACIA_PATH__", &toml_string_fragment(&facade_root)?)?,
             "__DEFAULT_FEATURES__",
             if default_features { "true" } else { "false" },
         )?,
@@ -77,12 +70,8 @@ pub(super) fn materialize(
     require_absent(&manifest_path, "materialized Rust facade manifest")?;
     require_absent(&lock_path, "materialized Rust facade lockfile")?;
     require_absent(&source_root, "materialized Rust facade source directory")?;
-    fs::create_dir(&source_root).map_err(|error| {
-        format!(
-            "create Rust facade source directory {}: {error}",
-            source_root.display()
-        )
-    })?;
+    fs::create_dir(&source_root)
+        .map_err(|error| format!("create Rust facade source directory {}: {error}", source_root.display()))?;
     fs::write(&manifest_path, manifest).map_err(|error| {
         format!(
             "write materialized Rust facade manifest {}: {error}",
@@ -95,22 +84,12 @@ pub(super) fn materialize(
             lock_path.display()
         )
     })?;
-    fs::write(&main_path, source.as_bytes()).map_err(|error| {
-        format!(
-            "write materialized Rust facade probe {}: {error}",
-            main_path.display()
-        )
-    })?;
-    Ok(MaterializedProbe {
-        source,
-        reviewed_lock,
-    })
+    fs::write(&main_path, source.as_bytes())
+        .map_err(|error| format!("write materialized Rust facade probe {}: {error}", main_path.display()))?;
+    Ok(MaterializedProbe { source, reviewed_lock })
 }
 
-pub(super) fn validate_resolved_lock(
-    scope: &ScenarioScope,
-    reviewed: &ReviewedLockSnapshot,
-) -> Result<(), String> {
+pub(super) fn validate_resolved_lock(scope: &ScenarioScope, reviewed: &ReviewedLockSnapshot) -> Result<(), String> {
     let (workspace_root, _) = scope
         .workspace_paths()
         .ok_or_else(|| "Rust facade probe has no installed fixture workspace".to_owned())?;
@@ -119,10 +98,7 @@ pub(super) fn validate_resolved_lock(
     validate_lock_graph(&resolved, reviewed)
 }
 
-fn validate_lock_graph(
-    resolved: &ReviewedLockSnapshot,
-    reviewed: &ReviewedLockSnapshot,
-) -> Result<(), String> {
+fn validate_lock_graph(resolved: &ReviewedLockSnapshot, reviewed: &ReviewedLockSnapshot) -> Result<(), String> {
     if resolved.version != reviewed.version {
         return Err(format!(
             "resolved Rust facade lock version {} differs from reviewed workspace lock version {}",
@@ -135,10 +111,7 @@ fn validate_lock_graph(
         if is_exact_probe_package(package) {
             probe_count += 1;
         } else if !has_reviewed_package_identity(package, &reviewed.packages) {
-            let name = package
-                .get("name")
-                .and_then(toml::Value::as_str)
-                .unwrap_or("<unnamed>");
+            let name = package.get("name").and_then(toml::Value::as_str).unwrap_or("<unnamed>");
             let version = package
                 .get("version")
                 .and_then(toml::Value::as_str)
@@ -189,15 +162,11 @@ fn parse_lockfile(path: &Path, label: &str) -> Result<ReviewedLockSnapshot, Stri
     parse_lockfile_bytes(&bytes, path, label)
 }
 
-fn parse_lockfile_bytes(
-    bytes: &[u8],
-    path: &Path,
-    label: &str,
-) -> Result<ReviewedLockSnapshot, String> {
-    let source = std::str::from_utf8(bytes)
-        .map_err(|error| format!("{label} {} was not UTF-8: {error}", path.display()))?;
-    let document = toml::from_str::<toml::Value>(source)
-        .map_err(|error| format!("parse {label} {}: {error}", path.display()))?;
+fn parse_lockfile_bytes(bytes: &[u8], path: &Path, label: &str) -> Result<ReviewedLockSnapshot, String> {
+    let source =
+        std::str::from_utf8(bytes).map_err(|error| format!("{label} {} was not UTF-8: {error}", path.display()))?;
+    let document =
+        toml::from_str::<toml::Value>(source).map_err(|error| format!("parse {label} {}: {error}", path.display()))?;
     let version = document
         .get("version")
         .and_then(toml::Value::as_integer)
@@ -220,9 +189,7 @@ fn is_exact_probe_package(package: &toml::Value) -> bool {
         && table
             .get("dependencies")
             .and_then(toml::Value::as_array)
-            .is_some_and(|dependencies| {
-                dependencies.as_slice() == [toml::Value::String("acacia".to_owned())]
-            })
+            .is_some_and(|dependencies| dependencies.as_slice() == [toml::Value::String("acacia".to_owned())])
 }
 
 pub(super) fn parse_feature_set(value: &str) -> Result<BTreeSet<String>, String> {
@@ -278,12 +245,7 @@ pub(super) fn crates_root() -> Result<PathBuf, String> {
     let root = manifest_dir
         .parent()
         .ok_or_else(|| "acacia-acceptance manifest directory has no crates parent".to_owned())?;
-    fs::canonicalize(root).map_err(|error| {
-        format!(
-            "canonicalize Acacia crates root {}: {error}",
-            root.display()
-        )
-    })
+    fs::canonicalize(root).map_err(|error| format!("canonicalize Acacia crates root {}: {error}", root.display()))
 }
 
 pub(super) fn declared_facade_features() -> Result<BTreeSet<String>, String> {
@@ -326,20 +288,14 @@ pub(super) fn facade_owned_declaration_count() -> Result<u64, String> {
     Ok(source
         .lines()
         .map(str::trim)
-        .filter(|line| {
-            !line.starts_with("//") && prefixes.iter().any(|prefix| line.starts_with(prefix))
-        })
+        .filter(|line| !line.starts_with("//") && prefixes.iter().any(|prefix| line.starts_with(prefix)))
         .count() as u64)
 }
 
 fn facade_root() -> Result<PathBuf, String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia");
-    let root = fs::canonicalize(&root).map_err(|error| {
-        format!(
-            "canonicalize acacia facade crate root {}: {error}",
-            root.display()
-        )
-    })?;
+    let root = fs::canonicalize(&root)
+        .map_err(|error| format!("canonicalize acacia facade crate root {}: {error}", root.display()))?;
     if !root.join("Cargo.toml").is_file() || !root.join("src/lib.rs").is_file() {
         return Err(format!(
             "acacia facade crate root {} lacks Cargo.toml or src/lib.rs",
@@ -356,31 +312,20 @@ fn workspace_lock_path() -> Result<PathBuf, String> {
         .and_then(Path::parent)
         .ok_or_else(|| "acacia-acceptance manifest directory has no workspace root".to_owned())?;
     let lock = workspace_root.join("Cargo.lock");
-    let metadata = lock.symlink_metadata().map_err(|error| {
-        format!(
-            "inspect reviewed workspace lock {}: {error}",
-            lock.display()
-        )
-    })?;
+    let metadata = lock
+        .symlink_metadata()
+        .map_err(|error| format!("inspect reviewed workspace lock {}: {error}", lock.display()))?;
     if !metadata.file_type().is_file() {
-        return Err(format!(
-            "reviewed workspace lock {} is not a real file",
-            lock.display()
-        ));
+        return Err(format!("reviewed workspace lock {} is not a real file", lock.display()));
     }
-    let canonical = fs::canonicalize(&lock).map_err(|error| {
-        format!(
-            "canonicalize reviewed workspace lock {}: {error}",
-            lock.display()
-        )
-    })?;
+    let canonical = fs::canonicalize(&lock)
+        .map_err(|error| format!("canonicalize reviewed workspace lock {}: {error}", lock.display()))?;
     Ok(canonical)
 }
 
 fn read_utf8(path: &Path, label: &str) -> Result<String, String> {
     let bytes = read_bounded_regular_file(path, TEXT_LIMIT, label)?;
-    String::from_utf8(bytes)
-        .map_err(|error| format!("{label} {} was not UTF-8: {error}", path.display()))
+    String::from_utf8(bytes).map_err(|error| format!("{label} {} was not UTF-8: {error}", path.display()))
 }
 
 fn replace_once(source: String, marker: &str, replacement: &str) -> Result<String, String> {

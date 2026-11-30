@@ -107,16 +107,15 @@ pub use crate::core::auth::{
 pub use crate::core::channel::ChannelKind;
 pub use crate::core::error::{DisconnectReason, NetError};
 pub use crate::core::join_ticket::{
-    IssuedJoinTicket, JoinTicketAuthenticator, JoinTicketConfigError, JoinTicketIdentity,
-    JoinTicketIssueError, JoinTicketIssuer, JoinTicketSigningKey, JoinTicketValidationError,
-    JoinTicketValidationOptions, MAX_JOIN_TICKET_AUDIENCE_BYTES, MAX_JOIN_TICKET_BYTES,
-    MAX_JOIN_TICKET_CLAIMS_BYTES, MAX_JOIN_TICKET_REPLAY_CAPACITY,
+    IssuedJoinTicket, JoinTicketAuthenticator, JoinTicketConfigError, JoinTicketIdentity, JoinTicketIssueError,
+    JoinTicketIssuer, JoinTicketSigningKey, JoinTicketValidationError, JoinTicketValidationOptions,
+    MAX_JOIN_TICKET_AUDIENCE_BYTES, MAX_JOIN_TICKET_BYTES, MAX_JOIN_TICKET_CLAIMS_BYTES,
+    MAX_JOIN_TICKET_REPLAY_CAPACITY,
 };
 pub use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 pub use crate::core::message::{MessageTypeId, NetInbox, NetIncoming, NetMessage};
 pub use crate::core::net::{
-    ConnectionId, NetEvent, NetStats, NetworkSession, SessionGeneration, SessionRole, SessionState,
-    SessionStatus,
+    ConnectionId, NetEvent, NetStats, NetworkSession, SessionGeneration, SessionRole, SessionState, SessionStatus,
 };
 pub use crate::core::plugin::NetPlugin;
 pub use crate::core::sender::Sender;
@@ -125,16 +124,14 @@ pub use crate::core::transport::TransportConfig;
 pub use crate::core::transport::listeners::{ServerListener, ServerListeners};
 #[cfg(feature = "quic")]
 pub use crate::core::transport::quic::{
-    QuicClientTrust, QuicConfigError, QuicEndpointConfig, QuicLocalDevelopmentIdentity,
-    QuicServerIdentity,
+    QuicClientTrust, QuicConfigError, QuicEndpointConfig, QuicLocalDevelopmentIdentity, QuicServerIdentity,
 };
 pub use crate::plugins::AllPlugins;
 
 #[cfg(feature = "authority")]
 pub use crate::authority::{
-    AuthorityPlugin, Health, NET_VALIDATE_SET, NetworkAuthorityScope, NetworkOwner,
-    NetworkValidator, ValidationBaseline, ValidationCtx, ValidationOutcome, ValidationStats,
-    ValidatorRegistry, Velocity, ViolationKind,
+    AuthorityPlugin, Health, NET_VALIDATE_SET, NetworkAuthorityScope, NetworkOwner, NetworkValidator,
+    ValidationBaseline, ValidationCtx, ValidationOutcome, ValidationStats, ValidatorRegistry, Velocity, ViolationKind,
 };
 
 #[cfg(feature = "tap")]
@@ -159,9 +156,8 @@ pub use acacia_net_derive::{ClientRpc, ServerRpc};
 
 #[cfg(feature = "rpc")]
 pub use crate::rpc::{
-    ClientRpcMarker, ClientRpcSender, RpcDispatchError, RpcPlugin, RpcRole, RpcTarget,
-    ServerRpcMarker, broadcast_rpc, client_rpc_sender_for, register_client_rpc,
-    register_server_rpc, send_rpc,
+    ClientRpcMarker, ClientRpcSender, RpcDispatchError, RpcPlugin, RpcRole, RpcTarget, ServerRpcMarker, broadcast_rpc,
+    client_rpc_sender_for, register_client_rpc, register_server_rpc, send_rpc,
 };
 
 #[cfg(all(feature = "rpc", feature = "authority"))]
@@ -169,8 +165,8 @@ pub use crate::rpc::{ServerRpcDropReason, enforce_owner, validate_server_rpc};
 
 #[cfg(feature = "interpolation")]
 pub use crate::interpolation::{
-    Interpolate, Interpolated, InterpolationConfig, InterpolationPlugin, InterpolationRegistry,
-    NET_INTERP_SET, RenderClock, SnapshotBuffer, SnapshotEntry,
+    Interpolate, Interpolated, InterpolationConfig, InterpolationPlugin, InterpolationRegistry, NET_INTERP_SET,
+    RenderClock, SnapshotBuffer, SnapshotEntry,
 };
 
 // W6: replication-side fan-out resource (resolves the NetInbox dual-consumer
@@ -184,16 +180,15 @@ pub use crate::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus};
 
 #[cfg(feature = "prediction")]
 pub use crate::prediction::{
-    InputBuffer, InputEnvelope, InputFrame, InputProducer, InputSeq, Predicted, PredictedState,
-    PredictionConfig, PredictionPlugin, PredictionStats, ServerInputHandler,
-    ServerPredictionPlugin, ServerSnapshot,
+    InputBuffer, InputEnvelope, InputFrame, InputProducer, InputSeq, Predicted, PredictedState, PredictionConfig,
+    PredictionPlugin, PredictionStats, ServerInputHandler, ServerPredictionPlugin, ServerSnapshot,
 };
 
 // W6: prediction <-> replication bridge.
 #[cfg(all(feature = "prediction", feature = "replication"))]
 pub use crate::prediction::{
-    LatestProcessedInput, PredictionInputAck, PredictionReplicationBridge,
-    ServerPredictionAckPlugin, emit_prediction_input_ack,
+    LatestProcessedInput, PredictionInputAck, PredictionReplicationBridge, ServerPredictionAckPlugin,
+    emit_prediction_input_ack,
 };
 
 #[cfg(all(test, feature = "script-replication"))]

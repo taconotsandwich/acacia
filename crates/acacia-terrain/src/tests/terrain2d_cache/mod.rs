@@ -44,25 +44,16 @@ fn setup(terrain: Terrain2D) -> (App, Entity) {
 fn editing_a_point_rebuilds_the_mesh_once() {
     let (mut app, entity) = setup(terrain());
     rebuild_terrain2d_mesh_system(&mut app.world);
-    let revision = app
-        .world
-        .get_component::<ShapeMeshCache>(entity)
-        .unwrap()
-        .revision;
+    let revision = app.world.get_component::<ShapeMeshCache>(entity).unwrap().revision;
     rebuild_terrain2d_mesh_system(&mut app.world);
     assert_eq!(
-        app.world
-            .get_component::<ShapeMeshCache>(entity)
-            .unwrap()
-            .revision,
+        app.world.get_component::<ShapeMeshCache>(entity).unwrap().revision,
         revision
     );
 
     {
         let terrain = app.world.get_component_mut::<Terrain2D>(entity).unwrap();
-        terrain
-            .set_point(2, ShapePoint::linear(Vec2::splat(6.0)))
-            .unwrap();
+        terrain.set_point(2, ShapePoint::linear(Vec2::splat(6.0))).unwrap();
     }
     rebuild_terrain2d_mesh_system(&mut app.world);
     let cache = app.world.get_component::<ShapeMeshCache>(entity).unwrap();
@@ -71,10 +62,7 @@ fn editing_a_point_rebuilds_the_mesh_once() {
     drop(cache);
     rebuild_terrain2d_mesh_system(&mut app.world);
     assert_eq!(
-        app.world
-            .get_component::<ShapeMeshCache>(entity)
-            .unwrap()
-            .revision,
+        app.world.get_component::<ShapeMeshCache>(entity).unwrap().revision,
         revision + 1
     );
 }
@@ -115,9 +103,7 @@ fn replacing_the_component_rebuilds_changed_points() {
     let (mut app, entity) = setup(original.clone());
     rebuild_terrain2d_mesh_system(&mut app.world);
     let mut replacement = original;
-    replacement
-        .set_point(2, ShapePoint::linear(Vec2::splat(8.0)))
-        .unwrap();
+    replacement.set_point(2, ShapePoint::linear(Vec2::splat(8.0))).unwrap();
     let points = replacement.points().to_vec();
     let profile = replacement.profile;
     let mut replacement = Terrain2D::default();
@@ -146,13 +132,7 @@ fn reloading_a_profile_rebuilds_the_mesh_once() {
     assert_eq!(cache.mesh.bounds.min, Vec2::splat(0.5));
     drop(cache);
     rebuild_terrain2d_mesh_system(&mut app.world);
-    assert_eq!(
-        app.world
-            .get_component::<ShapeMeshCache>(entity)
-            .unwrap()
-            .revision,
-        2
-    );
+    assert_eq!(app.world.get_component::<ShapeMeshCache>(entity).unwrap().revision, 2);
 }
 
 #[test]
@@ -160,28 +140,15 @@ fn replacing_equivalent_component_restores_cached_local_bounds() {
     let original = terrain();
     let (mut app, entity) = setup(original.clone());
     rebuild_terrain2d_mesh_system(&mut app.world);
-    let bounds = app
-        .world
-        .get_component::<Terrain2D>(entity)
-        .unwrap()
-        .local_bounds();
+    let bounds = app.world.get_component::<Terrain2D>(entity).unwrap().local_bounds();
     assert_eq!(bounds.max, Vec2::splat(4.0));
     app.world.add_component(entity, original);
     rebuild_terrain2d_mesh_system(&mut app.world);
     assert_eq!(
-        app.world
-            .get_component::<Terrain2D>(entity)
-            .unwrap()
-            .local_bounds(),
+        app.world.get_component::<Terrain2D>(entity).unwrap().local_bounds(),
         bounds
     );
-    assert_eq!(
-        app.world
-            .get_component::<ShapeMeshCache>(entity)
-            .unwrap()
-            .revision,
-        1
-    );
+    assert_eq!(app.world.get_component::<ShapeMeshCache>(entity).unwrap().revision, 1);
 }
 
 #[test]
@@ -312,11 +279,7 @@ fn point_descriptor_defaults_match_a_new_shape_point() {
     use acacia_node::NodeComponent as _;
 
     let descriptor = Terrain2D::component_descriptor();
-    let points = descriptor
-        .fields
-        .iter()
-        .find(|field| field.name == "Points")
-        .unwrap();
+    let points = descriptor.fields.iter().find(|field| field.name == "Points").unwrap();
     let FieldType::Array { element } = &points.ty else {
         panic!("Points must describe an array");
     };

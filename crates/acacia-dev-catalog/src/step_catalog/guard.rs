@@ -18,8 +18,7 @@ use super::{
 pub fn validate(inventory: &CargoInventory, steps: &[CatalogStep]) -> Result<(), String> {
     let errors = match cargo_tests(inventory, steps) {
         Ok(tests) => {
-            let errors =
-                validate_deferred_target_ledger(inventory, &covered_targets(inventory, &tests));
+            let errors = validate_deferred_target_ledger(inventory, &covered_targets(inventory, &tests));
             if errors.is_empty() {
                 [
                     group_coverage(inventory, &tests),
@@ -51,10 +50,7 @@ pub fn validate(inventory: &CargoInventory, steps: &[CatalogStep]) -> Result<(),
 /// test:target tests (gate)` for those outside the gated modules. It is
 /// checked once the ledger check passes, when the targets no step executes
 /// are exactly the deferred ones, so a deferred target is exempt.
-fn group_coverage(
-    inventory: &CargoInventory,
-    tests: &BTreeMap<&str, CargoTest>,
-) -> Result<(), String> {
+fn group_coverage(inventory: &CargoInventory, tests: &BTreeMap<&str, CargoTest>) -> Result<(), String> {
     let reached = tests
         .values()
         .flat_map(|test| {
@@ -66,11 +62,7 @@ fn group_coverage(
     let mut unreached = BTreeSet::new();
     for test in tests.values() {
         for target in &inventory.packages[&test.package].targets {
-            if !test
-                .targets
-                .iter()
-                .any(|executed| target_matches(executed, target))
-            {
+            if !test.targets.iter().any(|executed| target_matches(executed, target)) {
                 continue;
             }
             for group in test_groups(target) {
@@ -80,17 +72,10 @@ fn group_coverage(
                 }
                 let module = group
                     .module
-                    .map(|(name, module)| {
-                        format!(" module {name} ({})", module.predicate.canonical())
-                    })
+                    .map(|(name, module)| format!(" module {name} ({})", module.predicate.canonical()))
                     .unwrap_or_default();
-                let gate = gate
-                    .map(|gate| format!(" tests ({gate})"))
-                    .unwrap_or_default();
-                unreached.insert(format!(
-                    "{} test:{}{module}{gate}",
-                    test.package, target.name
-                ));
+                let gate = gate.map(|gate| format!(" tests ({gate})")).unwrap_or_default();
+                unreached.insert(format!("{} test:{}{module}{gate}", test.package, target.name));
             }
         }
     }
@@ -130,10 +115,7 @@ fn package_coverage(
 }
 
 /// What the breadth check reads of each `breadth.` step.
-pub(super) fn breadth_steps<'a>(
-    steps: &'a [CatalogStep],
-    tests: &BTreeMap<&str, CargoTest>,
-) -> Vec<BreadthStep<'a>> {
+pub(super) fn breadth_steps<'a>(steps: &'a [CatalogStep], tests: &BTreeMap<&str, CargoTest>) -> Vec<BreadthStep<'a>> {
     steps
         .iter()
         .filter(|step| step.id.starts_with("breadth."))
@@ -162,10 +144,7 @@ pub(super) fn named_step_packages(tests: &BTreeMap<&str, CargoTest>) -> BTreeSet
         .collect()
 }
 
-fn validate_named_step_execution(
-    named: &BTreeSet<String>,
-    executed: &BTreeSet<String>,
-) -> Result<(), String> {
+fn validate_named_step_execution(named: &BTreeSet<String>, executed: &BTreeSet<String>) -> Result<(), String> {
     let unproven = named.difference(executed).cloned().collect::<Vec<_>>();
     if !unproven.is_empty() {
         return Err(format!(
@@ -186,15 +165,9 @@ pub(super) struct BreadthStep<'a> {
 
 /// Every breadth step runs one breadth package's libtest suites, and every
 /// breadth package has one.
-fn validate_breadth_steps(
-    breadth_packages: &BTreeSet<String>,
-    steps: &[BreadthStep<'_>],
-) -> Result<(), String> {
+fn validate_breadth_steps(breadth_packages: &BTreeSet<String>, steps: &[BreadthStep<'_>]) -> Result<(), String> {
     let active = active_breadth_packages(breadth_packages, steps)?;
-    let missing = breadth_packages
-        .difference(&active)
-        .cloned()
-        .collect::<Vec<_>>();
+    let missing = breadth_packages.difference(&active).cloned().collect::<Vec<_>>();
     if !missing.is_empty() {
         return Err(format!(
             "generated breadth steps do not execute every breadth package; missing={missing:?}"
@@ -211,9 +184,7 @@ pub(super) fn active_breadth_packages(
     for step in steps {
         let id = step.id;
         if !step.libtest {
-            return Err(format!(
-                "breadth step `{id}` must use existing exact libtest evidence"
-            ));
+            return Err(format!("breadth step `{id}` must use existing exact libtest evidence"));
         }
         let packages = step
             .packages

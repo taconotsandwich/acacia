@@ -98,30 +98,20 @@ fn sfield<'a>(world: &'a NodeFile, name: &str) -> Option<&'a acacia_binary::Valu
 
 fn ffloat(world: &NodeFile, name: &str) -> f64 {
     sfield(world, name)
-        .and_then(|value| {
-            value
-                .as_float()
-                .or_else(|| value.as_integer().map(|i| i as f64))
-        })
+        .and_then(|value| value.as_float().or_else(|| value.as_integer().map(|i| i as f64)))
         .unwrap_or(0.0)
 }
 
 fn fbool(world: &NodeFile, name: &str) -> bool {
-    sfield(world, name)
-        .and_then(|value| value.as_bool())
-        .unwrap_or(false)
+    sfield(world, name).and_then(|value| value.as_bool()).unwrap_or(false)
 }
 
 fn fint(world: &NodeFile, name: &str) -> i64 {
-    sfield(world, name)
-        .and_then(|value| value.as_integer())
-        .unwrap_or(0)
+    sfield(world, name).and_then(|value| value.as_integer()).unwrap_or(0)
 }
 
 fn fstr<'a>(world: &'a NodeFile, name: &str) -> &'a str {
-    sfield(world, name)
-        .and_then(|value| value.as_str())
-        .unwrap_or("")
+    sfield(world, name).and_then(|value| value.as_str()).unwrap_or("")
 }
 
 /// Hold `keys` for one tick, advance one frame, and read the probe back.
@@ -133,22 +123,14 @@ fn drive(backend: &mut RuntimePlayBackend, keys: &[&str]) -> NodeFile {
 }
 
 fn drive_text(backend: &mut RuntimePlayBackend, text: &str) -> NodeFile {
-    backend
-        .send_input(PlayInput::Text(text.to_owned()))
-        .unwrap();
+    backend.send_input(PlayInput::Text(text.to_owned())).unwrap();
     backend.step(1).unwrap();
     backend.snapshot().unwrap()
 }
 
 fn drive_pointer(backend: &mut RuntimePlayBackend, x: f32, y: f32, buttons: &[&str]) -> NodeFile {
     let owned: Vec<String> = buttons.iter().map(|button| button.to_string()).collect();
-    backend
-        .send_input(PlayInput::Pointer {
-            x,
-            y,
-            buttons: owned,
-        })
-        .unwrap();
+    backend.send_input(PlayInput::Pointer { x, y, buttons: owned }).unwrap();
     backend.step(1).unwrap();
     backend.snapshot().unwrap()
 }
@@ -183,10 +165,7 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
             .with_argument("path", project.display().to_string().into()),
     );
     assert!(opened.is_success(), "open project: {opened:?}");
-    let built = host.dispatch(
-        &mut session,
-        EditorHostRequest::new("Acacia.Editor.Build.BuildScripts"),
-    );
+    let built = host.dispatch(&mut session, EditorHostRequest::new("Acacia.Editor.Build.BuildScripts"));
     if !built.is_success() {
         let _ = std::fs::remove_dir_all(&project);
         skip_or_fail(format!("dotnet build unavailable: {built:?}"));
@@ -194,14 +173,10 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
     }
 
     let world = session.to_node_file().unwrap();
-    let mut backend =
-        RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post", "acacia-input"]);
+    let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post", "acacia-input"]);
     let enter = backend.enter(&world, &project).unwrap();
     assert!(
-        enter
-            .logs
-            .iter()
-            .any(|l| l.message.contains("Loaded C# scripts")),
+        enter.logs.iter().any(|l| l.message.contains("Loaded C# scripts")),
         "scripts should load: {:?}",
         enter.logs
     );
@@ -212,17 +187,11 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
     assert!(fbool(&s, "RightHeld"), "ArrowRight should read as held");
     assert!((ffloat(&s, "X") - 1.0).abs() < 1e-3, "X after 1 held tick");
     let s = drive(&mut backend, &["ArrowRight"]);
-    assert!(
-        (ffloat(&s, "X") - 2.0).abs() < 1e-3,
-        "held key keeps moving"
-    );
+    assert!((ffloat(&s, "X") - 2.0).abs() < 1e-3, "held key keeps moving");
 
     // Release: dropping the key from the set stops movement immediately.
     let s = drive(&mut backend, &[]);
-    assert!(
-        !fbool(&s, "RightHeld"),
-        "released key should not read as held"
-    );
+    assert!(!fbool(&s, "RightHeld"), "released key should not read as held");
     assert!(
         (ffloat(&s, "X") - 2.0).abs() < 1e-3,
         "no drift after release, X = {}",
@@ -240,25 +209,13 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
     assert!(fbool(&s, "SpaceHeld"));
     assert_eq!(fint(&s, "SpacePresses"), 1, "first Space press is an edge");
     let s = drive(&mut backend, &["Space"]);
-    assert_eq!(
-        fint(&s, "SpacePresses"),
-        1,
-        "holding Space is not a new edge"
-    );
+    assert_eq!(fint(&s, "SpacePresses"), 1, "holding Space is not a new edge");
     drive(&mut backend, &[]); // release
     let s = drive(&mut backend, &["Space"]);
-    assert_eq!(
-        fint(&s, "SpacePresses"),
-        2,
-        "re-press after release is a new edge"
-    );
+    assert_eq!(fint(&s, "SpacePresses"), 2, "re-press after release is a new edge");
 
     let s = drive_text(&mut backend, "Hero");
-    assert_eq!(
-        fstr(&s, "Text"),
-        "Hero",
-        "text injection reaches the text session"
-    );
+    assert_eq!(fstr(&s, "Text"), "Hero", "text injection reaches the text session");
     assert_eq!(fint(&s, "TextEvents"), 1, "text arrives in one event");
     let s = drive_text(&mut backend, "");
     assert_eq!(fstr(&s, "Text"), "Hero", "text does not repeat");
@@ -280,10 +237,7 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
         .unwrap();
     backend.step(1).unwrap();
     let s = backend.snapshot().unwrap();
-    assert!(
-        fbool(&s, "MouseLeftStarted"),
-        "fast pointer click exposes a down edge"
-    );
+    assert!(fbool(&s, "MouseLeftStarted"), "fast pointer click exposes a down edge");
     assert!(
         !fbool(&s, "MouseLeftHeld"),
         "fast pointer click is not held once its release is applied"
@@ -292,14 +246,8 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
         fbool(&s, "MouseLeftCanceled"),
         "fast pointer click exposes its release in the same frame"
     );
-    assert!(
-        (ffloat(&s, "MouseX") - 320.0).abs() < 1e-3,
-        "mouse x forwarded"
-    );
-    assert!(
-        (ffloat(&s, "MouseY") - 240.0).abs() < 1e-3,
-        "mouse y forwarded"
-    );
+    assert!((ffloat(&s, "MouseX") - 320.0).abs() < 1e-3, "mouse x forwarded");
+    assert!((ffloat(&s, "MouseY") - 240.0).abs() < 1e-3, "mouse y forwarded");
     backend.step(1).unwrap();
     let s = backend.snapshot().unwrap();
     assert!(
@@ -310,10 +258,7 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
         !fbool(&s, "MouseLeftCanceled"),
         "fast pointer click does not repeat its release"
     );
-    assert!(
-        !fbool(&s, "MouseLeftHeld"),
-        "fast pointer click stays released"
-    );
+    assert!(!fbool(&s, "MouseLeftHeld"), "fast pointer click stays released");
 
     let s = drive_pointer(&mut backend, 100.0, 50.0, &[]);
     assert!(
@@ -328,40 +273,22 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
     let before_reload = drive(&mut backend, &[]);
     let reloaded = backend.reload_scripts(&project).unwrap();
     assert_eq!(reloaded.mode, acacia_editor_play::ScriptReloadMode::Full);
-    assert!(
-        backend.scripts_loaded(),
-        "the reloaded script stays attached"
-    );
+    assert!(backend.scripts_loaded(), "the reloaded script stays attached");
     let s = backend.snapshot().unwrap();
     assert_eq!(ffloat(&s, "X"), ffloat(&before_reload, "X"));
     assert_eq!(fstr(&s, "Text"), fstr(&before_reload, "Text"));
-    assert_eq!(
-        fint(&s, "SpacePresses"),
-        fint(&before_reload, "SpacePresses")
-    );
+    assert_eq!(fint(&s, "SpacePresses"), fint(&before_reload, "SpacePresses"));
 
     let s = drive(&mut backend, &["ArrowRight"]);
-    assert!(
-        fbool(&s, "RightHeld"),
-        "the reloaded script reads held input"
-    );
+    assert!(fbool(&s, "RightHeld"), "the reloaded script reads held input");
     assert!((ffloat(&s, "X") - ffloat(&before_reload, "X") - 1.0).abs() < 1e-3);
     let s = drive(&mut backend, &[]);
-    assert!(
-        !fbool(&s, "RightHeld"),
-        "release reaches the reloaded script"
-    );
+    assert!(!fbool(&s, "RightHeld"), "release reaches the reloaded script");
     let s = drive(&mut backend, &["Space"]);
-    assert_eq!(
-        fint(&s, "SpacePresses"),
-        fint(&before_reload, "SpacePresses") + 1
-    );
+    assert_eq!(fint(&s, "SpacePresses"), fint(&before_reload, "SpacePresses") + 1);
     let s = drive_text(&mut backend, "Reloaded");
     assert_eq!(fstr(&s, "Text"), "HeroReloaded");
-    assert_eq!(
-        fint(&s, "TextEvents"),
-        fint(&before_reload, "TextEvents") + 1
-    );
+    assert_eq!(fint(&s, "TextEvents"), fint(&before_reload, "TextEvents") + 1);
     let s = drive_pointer(&mut backend, 80.0, 40.0, &["LeftButton"]);
     assert!(fbool(&s, "MouseLeftStarted"));
     assert!(fbool(&s, "MouseLeftHeld"));

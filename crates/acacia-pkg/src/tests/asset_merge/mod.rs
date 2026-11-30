@@ -34,9 +34,7 @@ fn merged_package_id_is_deterministic_from_package_key() {
     merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg).unwrap();
 
     let key = AssetKey::package("pixel-fx", "effects/bloom.wgsl").unwrap();
-    let entry = project_reg
-        .lookup_by_path("pkg://pixel-fx/effects/bloom.wgsl")
-        .unwrap();
+    let entry = project_reg.lookup_by_path("pkg://pixel-fx/effects/bloom.wgsl").unwrap();
     assert_eq!(entry.id(), key.deterministic_id());
     assert_eq!(project_reg.lookup_by_key(&key).unwrap().id(), entry.id());
 }
@@ -77,25 +75,11 @@ fn merge_multiple_packages() {
     merge_package_assets(&mut project_reg, "pkg-a", &pkg_a).unwrap();
     merge_package_assets(&mut project_reg, "pkg-b", &pkg_b).unwrap();
 
-    assert!(
-        project_reg
-            .lookup_by_path("pkg://pkg-a/effect.wgsl")
-            .is_some()
-    );
-    assert!(
-        project_reg
-            .lookup_by_path("pkg://pkg-b/effect.wgsl")
-            .is_some()
-    );
+    assert!(project_reg.lookup_by_path("pkg://pkg-a/effect.wgsl").is_some());
+    assert!(project_reg.lookup_by_path("pkg://pkg-b/effect.wgsl").is_some());
     assert_ne!(
-        project_reg
-            .lookup_by_path("pkg://pkg-a/effect.wgsl")
-            .unwrap()
-            .id(),
-        project_reg
-            .lookup_by_path("pkg://pkg-b/effect.wgsl")
-            .unwrap()
-            .id(),
+        project_reg.lookup_by_path("pkg://pkg-a/effect.wgsl").unwrap().id(),
+        project_reg.lookup_by_path("pkg://pkg-b/effect.wgsl").unwrap().id(),
     );
 }
 
@@ -139,11 +123,7 @@ fn snapshot_merged_catalog_keys() {
 
     merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg).unwrap();
 
-    let mut keys: Vec<&str> = project_reg
-        .all_entries()
-        .iter()
-        .map(|entry| entry.path())
-        .collect();
+    let mut keys: Vec<&str> = project_reg.all_entries().iter().map(|entry| entry.path()).collect();
     keys.sort();
 
     insta::assert_json_snapshot!("merged_catalog_keys", keys);
@@ -160,14 +140,8 @@ fn cross_boundary_bare_ref_is_violation() {
 #[test]
 fn cross_boundary_namespaced_ref_is_rejected() {
     let refs = vec![
-        (
-            "player".to_string(),
-            "pixel-fx::textures/hero.png".to_string(),
-        ),
-        (
-            "player".to_string(),
-            "other-pkg::shared/effect.wgsl".to_string(),
-        ),
+        ("player".to_string(), "pixel-fx::textures/hero.png".to_string()),
+        ("player".to_string(), "other-pkg::shared/effect.wgsl".to_string()),
     ];
     let violations = validate_cross_boundary_refs("pixel-fx", &refs);
     assert_eq!(violations.len(), 2);
@@ -183,10 +157,7 @@ fn cross_boundary_assets_scheme_is_rejected() {
 #[test]
 fn cross_boundary_canonical_package_refs_are_ok() {
     let refs = vec![
-        (
-            "player".to_string(),
-            "pkg://pixel-fx/textures/hero.png".to_string(),
-        ),
+        ("player".to_string(), "pkg://pixel-fx/textures/hero.png".to_string()),
         ("player".to_string(), "builtin://meshes/cube".to_string()),
     ];
     let violations = validate_cross_boundary_refs("pixel-fx", &refs);
@@ -209,10 +180,7 @@ fn extract_refs_from_components() {
         acacia_binary::Value::String("meshes/hero.glb".to_string()),
     );
     mesh_renderer.insert("enabled".to_string(), acacia_binary::Value::Boolean(true));
-    components.insert(
-        "MeshRenderer3D".to_string(),
-        acacia_binary::Value::Table(mesh_renderer),
-    );
+    components.insert("MeshRenderer3D".to_string(), acacia_binary::Value::Table(mesh_renderer));
 
     let refs = extract_asset_refs_from_node("player", &components);
     assert_eq!(refs.len(), 1);

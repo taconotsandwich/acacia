@@ -46,9 +46,7 @@ fn material_slots_keep_distinct_instances_of_the_same_texture_alive() {
         ..Default::default()
     };
     let mut store = MaterialBindGroupStore::new();
-    let mut upload = |store: &mut MaterialBindGroupStore,
-                      material: &StylizedMaterial,
-                      textures: &mut TextureStore| {
+    let mut upload = |store: &mut MaterialBindGroupStore, material: &StylizedMaterial, textures: &mut TextureStore| {
         store
             .get_or_update(
                 material_id,

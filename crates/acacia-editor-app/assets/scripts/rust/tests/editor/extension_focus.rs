@@ -31,13 +31,7 @@ fn show_window(app: &mut App, thread: &SessionThread) {
     run_until_idle(app);
 }
 
-fn item(
-    app: &App,
-    entity: acacia_core::Entity,
-    collection: &str,
-    key: &str,
-    id: &str,
-) -> UiElementId {
+fn item(app: &App, entity: acacia_core::Entity, collection: &str, key: &str, id: &str) -> UiElementId {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -61,13 +55,7 @@ fn focused(app: &App, entity: acacia_core::Entity) -> Option<UiElementId> {
 fn focus(app: &mut App, entity: acacia_core::Entity, element: UiElementId) {
     {
         let store = app.world.resource_mut::<UiDocumentStore>();
-        acacia_ui_mount::try_presentation_focus(
-            store.get_mut(entity).unwrap(),
-            None,
-            entity,
-            element,
-        )
-        .unwrap();
+        acacia_ui_mount::try_presentation_focus(store.get_mut(entity).unwrap(), None, entity, element).unwrap();
     }
     run_until_idle(app);
     assert_eq!(focused(app, entity), Some(element));
@@ -83,11 +71,7 @@ fn window_shortcuts_follow_keyboard_focus_instead_of_the_last_press() {
     assert_eq!(notifications::toasts(&app, entity).len(), 1);
     let world = {
         let store = app.world.resource::<UiDocumentStore>();
-        store
-            .get(entity)
-            .unwrap()
-            .element_handle("world-input")
-            .unwrap()
+        store.get(entity).unwrap().element_handle("world-input").unwrap()
     };
 
     focus(&mut app, entity, world);
@@ -172,10 +156,7 @@ fn a_floating_window_uses_native_keyboard_focus_without_a_pointer_press() {
             ..Default::default()
         },
     );
-    app.world
-        .get_component_mut::<UICanvas>(entity)
-        .unwrap()
-        .target_window = window;
+    app.world.get_component_mut::<UICanvas>(entity).unwrap().target_window = window;
     {
         let dock = app.world.resource_mut::<EditorDock>();
         let mut frame = dock.frames.remove(&0).unwrap();
@@ -185,22 +166,18 @@ fn a_floating_window_uses_native_keyboard_focus_without_a_pointer_press() {
         frame.splitters.clear();
         dock.frames.insert(window.0, frame);
     }
-    app.world
-        .resource_mut::<WindowInputFrames>()
-        .ingest(&WindowEvent {
-            id: window,
-            kind: WindowEventKind::Focused(true),
-        });
+    app.world.resource_mut::<WindowInputFrames>().ingest(&WindowEvent {
+        id: window,
+        kind: WindowEventKind::Focused(true),
+    });
     run_until_idle(&mut app);
     run_until_idle(&mut app);
     viewport::keys_in(&mut app, window, &[("F9", true), ("F9", false)]);
     assert_eq!(notifications::toasts(&app, entity).len(), 1);
-    app.world
-        .resource_mut::<WindowInputFrames>()
-        .ingest(&WindowEvent {
-            id: window,
-            kind: WindowEventKind::Focused(false),
-        });
+    app.world.resource_mut::<WindowInputFrames>().ingest(&WindowEvent {
+        id: window,
+        kind: WindowEventKind::Focused(false),
+    });
     run_until_idle(&mut app);
     viewport::keys_in(&mut app, window, &[("F9", true), ("F9", false)]);
     assert_eq!(notifications::toasts(&app, entity).len(), 1);
@@ -212,8 +189,7 @@ fn a_floating_window_uses_native_keyboard_focus_without_a_pointer_press() {
 fn native_menu_accelerators_follow_the_focused_declared_binding() {
     use acacia_editor_host::managed_editor::{
         CommandDeclaration, EditorWindowDeclaration, ExtensionProvider, LoadedEditorDeclarations,
-        ManagedEditorDeclarations, MenuItemDeclaration, ShortcutDeclaration,
-        presentation::EditorDeclarationSnapshot,
+        ManagedEditorDeclarations, MenuItemDeclaration, ShortcutDeclaration, presentation::EditorDeclarationSnapshot,
     };
     use acacia_editor_ui::authoring::EditorAuthoring;
     use acacia_window::WindowMenus;
@@ -295,11 +271,7 @@ fn native_menu_accelerators_follow_the_focused_declared_binding() {
     );
     let world = {
         let store = app.world.resource::<UiDocumentStore>();
-        store
-            .get(entity)
-            .unwrap()
-            .element_handle("world-input")
-            .unwrap()
+        store.get(entity).unwrap().element_handle("world-input").unwrap()
     };
     focus(&mut app, entity, world);
     assert!(accelerator(&app).is_some());
@@ -312,9 +284,7 @@ fn mounted_child_control_focus_belongs_to_its_host_window_without_declared_child
     let (mut app, thread, entity) = service_fixture();
     show_window(&mut app, &thread);
     let window = item(&app, entity, "dock-extensions", WINDOW, "dock-extension");
-    let document = acacia_loader::Handle::<acacia_ui_core::CompiledUiDocument>::new(
-        acacia_core::AssetId::new(),
-    );
+    let document = acacia_loader::Handle::<acacia_ui_core::CompiledUiDocument>::new(acacia_core::AssetId::new());
     assert!(document.set_loading());
     assert!(document.set_loaded(load_document(
         r#"<html><body>

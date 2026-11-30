@@ -88,9 +88,7 @@ pub extern "C" fn acacia_input_rebind_get_state(
         };
         let candidate = input.rebind_candidate(handle).unwrap_or("").to_owned();
         let swapped = input.rebind_swapped_with(handle).cloned();
-        let swapped = swapped
-            .as_ref()
-            .map_or_else(empty_key, |slot| encode(input, slot));
+        let swapped = swapped.as_ref().map_or_else(empty_key, |slot| encode(input, slot));
         out_state.write(FfiInputRebindState {
             status,
             candidate: intern(input, &candidate),

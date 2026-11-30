@@ -47,11 +47,7 @@ fn restarting_a_state_drops_its_held_pose_while_the_first_segment_is_pending() {
     assert_eq!(pending.state(), HandleState::Loading);
     crate::test_assets::add_asset_catalog(
         &mut server,
-        &[(
-            "project://second.acaciadata",
-            second.id,
-            ClipSegment::TYPE_NAME,
-        )],
+        &[("project://second.acaciadata", second.id, ClipSegment::TYPE_NAME)],
     );
     assert!(
         server
@@ -60,11 +56,7 @@ fn restarting_a_state_drops_its_held_pose_while_the_first_segment_is_pending() {
             .is_some()
     );
 
-    let graph = compile(
-        Vec::new(),
-        vec![clip(1, id), channel(2, vec![state("a", 1)])],
-        2,
-    );
+    let graph = compile(Vec::new(), vec![clip(1, id), channel(2, vec![state("a", 1)])], 2);
     let mut player = Player::new(server, graph);
     let mut scratch = ClipSamplingScratch::default();
     close(step_streamed(&mut player, &mut scratch), 0.0);
@@ -91,9 +83,7 @@ fn step_streamed(player: &mut Player, scratch: &mut ClipSamplingScratch) -> f32 
         &mut arena,
         &ctx,
     );
-    let x = arena
-        .slot(result.output_slot.expect("graph output"))
-        .transforms[0]
+    let x = arena.slot(result.output_slot.expect("graph output")).transforms[0]
         .translation
         .x;
     *scratch = ctx.sampling.into_scratch();

@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use acacia_import_protocol::ImportFailure;
 
 use crate::pipeline::{
-    ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress,
-    ImportBatchProgressReporter, ImportBatchRun, ImportOptions,
+    ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportBatchProgressReporter, ImportBatchRun,
+    ImportOptions,
 };
 
 use super::ProjectImportService;
@@ -38,9 +38,7 @@ impl ProjectImportService {
                 if callback_panic.is_some() {
                     continue;
                 }
-                if let Err(payload) =
-                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| progress(event)))
-                {
+                if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| progress(event))) {
                     cancellation.cancel();
                     callback_panic = Some(payload);
                 }

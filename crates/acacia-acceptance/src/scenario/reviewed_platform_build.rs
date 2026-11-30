@@ -6,12 +6,10 @@ use std::collections::BTreeSet;
 
 pub(in crate::scenario) use super::reviewed_cli::{artifact, inventory};
 use crate::{
-    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit,
-    ObservationValue, ObservedObservation,
+    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit, ObservationValue,
+    ObservedObservation,
 };
-pub(in crate::scenario) use artifact::{
-    PlatformBuildArtifact, PlatformBuildCase, PlatformBuildObservations,
-};
+pub(in crate::scenario) use artifact::{PlatformBuildArtifact, PlatformBuildCase, PlatformBuildObservations};
 pub(in crate::scenario) use process::PlatformBuildWorkerOwnership;
 
 pub(in crate::scenario) const RESULT_FILE: &str = "platform-build-result.json";
@@ -74,8 +72,7 @@ impl AcceptanceWorld {
             .scope
             .fixture_identity(FixtureSourceKind::Local, FIXTURE_NAME)?
             .clone();
-        let workspace =
-            FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
+        let workspace = FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
         self.scope.install_fixture(workspace)?;
         self.reviewed_platform_build.scenario = Some(scenario);
         Ok(())
@@ -94,10 +91,7 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn record_reviewed_platform_build(
-        &mut self,
-        assertion: ReviewedPlatformBuildAssertion,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_platform_build(&mut self, assertion: ReviewedPlatformBuildAssertion) -> Result<(), String> {
         let scenario = self
             .reviewed_platform_build
             .scenario
@@ -152,9 +146,7 @@ fn projected_observations(
         (
             ReviewedPlatformBuildScenario::Android,
             ReviewedPlatformBuildAssertion::AndroidStaging,
-            PlatformBuildObservations::Android {
-                staging_provenance, ..
-            },
+            PlatformBuildObservations::Android { staging_provenance, .. },
         ) => Ok(vec![text("staging.provenance", staging_provenance)]),
         (
             ReviewedPlatformBuildScenario::Web,
@@ -168,16 +160,11 @@ fn projected_observations(
                 javascript_runtime_call,
                 ..
             },
-        ) => Ok(vec![text(
-            "javascript.runtime-call",
-            javascript_runtime_call,
-        )]),
+        ) => Ok(vec![text("javascript.runtime-call", javascript_runtime_call)]),
         (
             ReviewedPlatformBuildScenario::Web,
             ReviewedPlatformBuildAssertion::WebBundle,
-            PlatformBuildObservations::Web {
-                bundle_projection, ..
-            },
+            PlatformBuildObservations::Web { bundle_projection, .. },
         ) => Ok(vec![text("bundle.projection", bundle_projection)]),
         (
             ReviewedPlatformBuildScenario::Web,

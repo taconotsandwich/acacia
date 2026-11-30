@@ -4,9 +4,7 @@ use crate::{
     session::{EditorSession, InspectorNodeAction},
     state::{EditorPanelSnapshot, Node},
 };
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 pub(super) fn script_name_arg(request: &EditorHostRequest) -> Result<String, EditorHostResponse> {
     optional_string_arg(request, "script").ok_or_else(|| {
@@ -20,17 +18,11 @@ pub(super) fn script_name_arg(request: &EditorHostRequest) -> Result<String, Edi
 impl EditorSession {
     /// Delegates to the snapshot answer so the session surface and the
     /// snapshot-handle surface cannot return different script lists.
-    pub(super) fn inspector_attachable_scripts_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn inspector_attachable_scripts_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         super::queries::attachable_scripts(&self.snapshot(), request)
     }
 
-    pub(super) fn inspector_attach_script_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn inspector_attach_script_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
@@ -43,10 +35,7 @@ impl EditorSession {
         command_response(self.act_on_node(&entity, action), None)
     }
 
-    pub(super) fn inspector_detach_script_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn inspector_detach_script_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
@@ -59,10 +48,7 @@ impl EditorSession {
         command_response(self.act_on_node(&entity, action), None)
     }
 
-    pub(super) fn inspector_set_section_enabled_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn inspector_set_section_enabled_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
@@ -90,10 +76,7 @@ impl EditorSession {
 /// The C# scripts attached to all of `targets` (intersection by script key),
 /// each as `{ scriptType, fields }`. Scripts serialize separately from native
 /// components, so the inspector context exposes them under their own key.
-pub(super) fn node_scripts_value(
-    snapshot: &EditorPanelSnapshot,
-    targets: &[String],
-) -> EditorHostValue {
+pub(super) fn node_scripts_value(snapshot: &EditorPanelSnapshot, targets: &[String]) -> EditorHostValue {
     let target_nodes: Vec<&Node> = targets
         .iter()
         .filter_map(|id| snapshot.nodes.iter().find(|node| node.id == *id))
@@ -104,10 +87,7 @@ pub(super) fn node_scripts_value(
     let scripts = first
         .scripts
         .iter()
-        .filter(|(name, _)| {
-            rest.iter()
-                .all(|node| node.scripts.contains_key(name.as_str()))
-        })
+        .filter(|(name, _)| rest.iter().all(|node| node.scripts.contains_key(name.as_str())))
         .map(|(name, fields)| script_state_value(snapshot, name, fields, &first.refs))
         .collect();
     EditorHostValue::List(scripts)
@@ -148,10 +128,7 @@ fn script_state_value(
         })
         .unwrap_or_default();
     object([
-        (
-            "scriptType",
-            EditorHostValue::String(script_name.to_string()),
-        ),
+        ("scriptType", EditorHostValue::String(script_name.to_string())),
         ("manifestKnown", EditorHostValue::Bool(behavior.is_some())),
         ("fields", toml_to_host_value(fields)),
         ("properties", EditorHostValue::List(properties)),
@@ -167,9 +144,7 @@ fn toml_to_host_value(value: &acacia_binary::Value) -> EditorHostValue {
         acacia_binary::Value::Float(value) => EditorHostValue::F64(*value),
         acacia_binary::Value::Boolean(value) => EditorHostValue::Bool(*value),
         acacia_binary::Value::Datetime(value) => EditorHostValue::String(value.to_string()),
-        acacia_binary::Value::Array(items) => {
-            EditorHostValue::List(items.iter().map(toml_to_host_value).collect())
-        }
+        acacia_binary::Value::Array(items) => EditorHostValue::List(items.iter().map(toml_to_host_value).collect()),
         acacia_binary::Value::Table(table) => EditorHostValue::Object(
             table
                 .iter()

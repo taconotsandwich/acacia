@@ -1,9 +1,7 @@
-use acacia_gpu::api::{
-    BufferDescriptor, CommandEncoderDescriptor, TexelCopyTextureInfo, TextureDescriptor,
-};
+use acacia_gpu::api::{BufferDescriptor, CommandEncoderDescriptor, TexelCopyTextureInfo, TextureDescriptor};
 use acacia_gpu::{
-    BufferUsages, Extent3d, GpuDevice, Origin3d, TexelCopyBufferLayout, TextureAspect,
-    TextureDimension, TextureFormat, TextureUsages,
+    BufferUsages, Extent3d, GpuDevice, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDimension, TextureFormat,
+    TextureUsages,
     test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter},
 };
 

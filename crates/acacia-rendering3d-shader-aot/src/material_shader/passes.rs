@@ -22,18 +22,12 @@ pub(super) fn compile_passes(
     for pass in descriptors {
         super::validate_name("material pass", &pass.name)?;
         if !names.insert(pass.name.as_str()) {
-            return Err(format!(
-                "material pass '{}' is declared more than once",
-                pass.name
-            ));
+            return Err(format!("material pass '{}' is declared more than once", pass.name));
         }
         require_entry(&entries, &pass.vertex_entry, ShaderStage::Vertex)?;
         if let Some(fragment) = &pass.fragment_entry {
             require_entry(&entries, fragment, ShaderStage::Fragment)?;
-        } else if matches!(
-            pass.phase,
-            MaterialPassPhase::Opaque | MaterialPassPhase::Transparent
-        ) {
+        } else if matches!(pass.phase, MaterialPassPhase::Opaque | MaterialPassPhase::Transparent) {
             return Err(format!(
                 "{:?} material pass '{}' requires a fragment entry point",
                 pass.phase, pass.name
@@ -48,20 +42,14 @@ pub(super) fn compile_passes(
             cull: pass.cull,
             front_face: pass.front_face,
             depth_compare: pass.depth_compare,
-            depth_write: pass
-                .depth_write
-                .unwrap_or_else(|| pass.phase.default_depth_write()),
+            depth_write: pass.depth_write.unwrap_or_else(|| pass.phase.default_depth_write()),
             blend: pass.blend,
         });
     }
     Ok(compiled)
 }
 
-fn require_entry(
-    entries: &HashMap<&str, ShaderStage>,
-    name: &str,
-    expected: ShaderStage,
-) -> Result<(), String> {
+fn require_entry(entries: &HashMap<&str, ShaderStage>, name: &str, expected: ShaderStage) -> Result<(), String> {
     match entries.get(name) {
         Some(stage) if *stage == expected => Ok(()),
         Some(stage) => Err(format!(

@@ -59,8 +59,7 @@ use acacia_audio_core::resample;
 use resample::{ResampleSpec, convert_source_format_into, streaming_input_frames};
 
 fn source_frame_limit(voice: &ActiveVoice, frames: usize) -> usize {
-    let stop =
-        (voice.state == VoiceState::Stopping).then_some(voice.fade.remaining_samples() as usize);
+    let stop = (voice.state == VoiceState::Stopping).then_some(voice.fade.remaining_samples() as usize);
     let transition = voice
         .transition_out
         .then_some(voice.seek_ramp.remaining_samples() as usize);
@@ -135,8 +134,7 @@ impl MixerEngine {
             for next_sample in boundaries.into_iter().flatten() {
                 let frames_until = next_sample.saturating_sub(dispatch_sample);
                 if frames_until != 0 {
-                    chunk_frames =
-                        chunk_frames.min(usize::try_from(frames_until).unwrap_or(usize::MAX));
+                    chunk_frames = chunk_frames.min(usize::try_from(frames_until).unwrap_or(usize::MAX));
                 }
             }
             let sample_start = frame_offset * channels;
@@ -152,12 +150,8 @@ impl MixerEngine {
             frame_offset += chunk_frames;
         }
         self.reclaimer.retry_pending();
-        self.diagnostics.record_render_cost(
-            cost_window,
-            stopwatch.elapsed(),
-            render_frames,
-            sample_rate,
-        );
+        self.diagnostics
+            .record_render_cost(cost_window, stopwatch.elapsed(), render_frames, sample_rate);
         self.command_position.finish_render(ticket);
     }
 
@@ -177,11 +171,8 @@ impl MixerEngine {
         self.prepare_groups(dispatch_sample, render_frame);
         self.select_physical_voices(dispatch_sample);
         self.prepare_reverb_zones(sample_rate);
-        self.graph.solo =
-            crate::mixer::solo::SoloRouting::prepare(&self.graph, &self.active_voices);
-        self.graph
-            .profile
-            .begin(&self.graph.layout, &self.graph.buses);
+        self.graph.solo = crate::mixer::solo::SoloRouting::prepare(&self.graph, &self.active_voices);
+        self.graph.profile.begin(&self.graph.layout, &self.graph.buses);
         let sample_count = frames * channels;
         for bus in &mut self.graph.buses {
             bus.mix_buffer[..sample_count].fill(0.0);

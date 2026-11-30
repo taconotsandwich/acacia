@@ -21,9 +21,9 @@ pub struct MeasuredHrtf {
 impl MeasuredHrtf {
     /// The dataset must already match the output sample rate.
     pub fn new(dataset: Arc<HrtfDataset>) -> Result<Box<Self>, acacia_audio_core::AudioError> {
-        let storage = dataset.storage.reserve_additional(
-            (size_of::<Self>() + 3 * dataset.frames * size_of::<[f32; 2]>()) as u64,
-        )?;
+        let storage = dataset
+            .storage
+            .reserve_additional((size_of::<Self>() + 3 * dataset.frames * size_of::<[f32; 2]>()) as u64)?;
         let zeros = || vec![[0.0; 2]; dataset.frames].into_boxed_slice();
         Ok(Box::new(Self {
             filter: zeros(),
@@ -71,11 +71,7 @@ impl HrtfSpatializer for MeasuredHrtf {
             let sum: f32 = nearest.iter().map(|(distance, _)| distance.recip()).sum();
             for (distance, index) in nearest {
                 let weight = distance.recip() / sum;
-                for (target, sample) in self
-                    .target
-                    .iter_mut()
-                    .zip(&self.dataset.responses[index].samples)
-                {
+                for (target, sample) in self.target.iter_mut().zip(&self.dataset.responses[index].samples) {
                     for ear in 0..2 {
                         target[ear] += sample[ear] * weight;
                     }
@@ -96,8 +92,7 @@ impl HrtfSpatializer for MeasuredHrtf {
         for tap in 0..self.filter.len() {
             if self.transition > 0 {
                 for ear in 0..2 {
-                    self.filter[tap][ear] +=
-                        (self.target[tap][ear] - self.filter[tap][ear]) / self.transition as f32;
+                    self.filter[tap][ear] += (self.target[tap][ear] - self.filter[tap][ear]) / self.transition as f32;
                 }
             }
             let input = self.history[(self.cursor + self.history.len() - tap) % self.history.len()];
@@ -121,16 +116,10 @@ impl HrtfSpatializer for MeasuredHrtf {
     fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         super::snapshot::size(super::Spatializer::Hrtf, self.snapshot_state())
     }
-    fn write_snapshot(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         super::snapshot::write(super::Spatializer::Hrtf, self.snapshot_state(), output)
     }
-    fn restore_snapshot(
-        &mut self,
-        input: &[u8],
-    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), acacia_audio_effects::DspSnapshotError> {
         self.restore_state(input)
     }
 }

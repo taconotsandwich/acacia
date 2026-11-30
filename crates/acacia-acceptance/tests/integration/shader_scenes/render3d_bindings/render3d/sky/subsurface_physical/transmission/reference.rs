@@ -48,12 +48,10 @@ fn thin_slab_reference_preserves_units_and_interfaces() {
     let numerical = |distance: f64, thickness: f64| {
         let steps = 8192;
         let h = 120.0 * distance / f64::from(steps);
-        let density =
-            |s: f64| ((-s / distance).exp() + (-s / (3.0 * distance)).exp()) / (4.0 * distance);
+        let density = |s: f64| ((-s / distance).exp() + (-s / (3.0 * distance)).exp()) / (4.0 * distance);
         let mut total = density(thickness) + density(thickness + 120.0 * distance);
         for i in 1..steps {
-            total +=
-                f64::from(if i % 2 == 0 { 2 } else { 4 }) * density(thickness + f64::from(i) * h);
+            total += f64::from(if i % 2 == 0 { 2 } else { 4 }) * density(thickness + f64::from(i) * h);
         }
         total * h / 3.0
     };
@@ -74,17 +72,12 @@ fn thin_slab_reference_preserves_units_and_interfaces() {
     assert_eq!(interface(0.0, 1.5), 0.0);
     assert!((interface(1.0, 1.5) - 0.96).abs() < 1e-14);
     assert_eq!(throughput([0.0; 3], 0.0, [1.0; 3], 1.0, 1.0, 1.0), [1.0; 3]);
-    assert_eq!(
-        throughput([0.01; 3], 0.01, [0.0; 3], 1.5, 1.0, 1.0),
-        [0.0; 3]
-    );
+    assert_eq!(throughput([0.01; 3], 0.01, [0.0; 3], 1.5, 1.0, 1.0), [0.0; 3]);
     let tint = [0.8, 0.5, 0.25];
     let value = throughput([0.05, 0.02, 0.0075], 0.0125, tint, 1.4, 1.0, 1.0);
     assert!(value[0] > value[1] && value[1] > value[2] && value[2] > 0.0);
     for c in 0..3 {
         assert!(value[c] < tint[c]);
     }
-    eprintln!(
-        "thin slab independent numerical15, unit15, endpoint/interface controls; throughput={value:?}"
-    );
+    eprintln!("thin slab independent numerical15, unit15, endpoint/interface controls; throughput={value:?}");
 }

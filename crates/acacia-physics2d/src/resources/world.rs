@@ -66,12 +66,7 @@ impl PhysicsWorld2D {
     }
 
     /// Rebuild the collider for an entity whose shape or props changed.
-    pub fn rebuild_collider(
-        &mut self,
-        entity: Entity,
-        collider: &Collider2D,
-        props: Option<&ColliderProps2D>,
-    ) {
+    pub fn rebuild_collider(&mut self, entity: Entity, collider: &Collider2D, props: Option<&ColliderProps2D>) {
         self.backend.rebuild_collider(entity, collider, props);
     }
 
@@ -87,14 +82,8 @@ impl PhysicsWorld2D {
         local_pos: Vec2,
         local_rot: f32,
     ) {
-        self.backend.sync_child_collider(
-            child_entity,
-            parent_entity,
-            collider,
-            props,
-            local_pos,
-            local_rot,
-        );
+        self.backend
+            .sync_child_collider(child_entity, parent_entity, collider, props, local_pos, local_rot);
     }
 
     /// Remove a body and its attached colliders.
@@ -181,13 +170,7 @@ impl PhysicsWorld2D {
 
     /// Build and insert the backend joint connecting two bodies. No-op when
     /// either body is absent or a joint already exists for the entity.
-    pub fn sync_joint(
-        &mut self,
-        joint_entity: Entity,
-        body_a: Entity,
-        body_b: Entity,
-        joint: &Joint2D,
-    ) {
+    pub fn sync_joint(&mut self, joint_entity: Entity, body_a: Entity, body_b: Entity, joint: &Joint2D) {
         self.backend.sync_joint(joint_entity, body_a, body_b, joint);
     }
 
@@ -242,29 +225,15 @@ impl PhysicsWorld2D {
         drained
     }
 
-    pub(crate) fn drain_joint_break_events_iter(
-        &mut self,
-    ) -> std::vec::Drain<'_, JointBreakEvent2D> {
+    pub(crate) fn drain_joint_break_events_iter(&mut self) -> std::vec::Drain<'_, JointBreakEvent2D> {
         self.pending_joint_break_events.drain(..)
     }
 
-    pub fn raycast(
-        &self,
-        origin: Vec2,
-        dir: Vec2,
-        max_distance: f32,
-        query: PhysicsQuery2D,
-    ) -> Option<PhysicsHit2D> {
+    pub fn raycast(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQuery2D) -> Option<PhysicsHit2D> {
         self.backend.raycast(origin, dir, max_distance, query)
     }
 
-    pub fn raycast_all(
-        &self,
-        origin: Vec2,
-        dir: Vec2,
-        max_distance: f32,
-        query: PhysicsQuery2D,
-    ) -> Vec<PhysicsHit2D> {
+    pub fn raycast_all(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQuery2D) -> Vec<PhysicsHit2D> {
         self.backend.raycast_all(origin, dir, max_distance, query)
     }
 
@@ -277,8 +246,7 @@ impl PhysicsWorld2D {
         max_distance: f32,
         query: PhysicsQuery2D,
     ) -> Option<PhysicsHit2D> {
-        self.backend
-            .shapecast(shape, origin, angle, dir, max_distance, query)
+        self.backend.shapecast(shape, origin, angle, dir, max_distance, query)
     }
 
     /// Compute the minimal translation that pushes a query shape out of any
@@ -291,16 +259,10 @@ impl PhysicsWorld2D {
         skin_width: f32,
         query: PhysicsQuery2D,
     ) -> Vec2 {
-        self.backend
-            .depenetration(shape, origin, angle, skin_width, query)
+        self.backend.depenetration(shape, origin, angle, skin_width, query)
     }
 
-    pub fn overlap_circle(
-        &self,
-        center: Vec2,
-        radius: f32,
-        query: PhysicsQuery2D,
-    ) -> Vec<OverlapHit2D> {
+    pub fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQuery2D) -> Vec<OverlapHit2D> {
         self.backend.overlap_circle(center, radius, query)
     }
 

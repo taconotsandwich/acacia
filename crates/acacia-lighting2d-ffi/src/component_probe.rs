@@ -24,9 +24,7 @@ pub(crate) fn exists(
         37 => component_exists!(
             37,
             acacia_light2d::PointLight2D,
-            world
-                .get_component::<acacia_light2d::PointLight2D>(entity)
-                .is_some()
+            world.get_component::<acacia_light2d::PointLight2D>(entity).is_some()
         ),
         38 => component_exists!(
             38,
@@ -38,16 +36,12 @@ pub(crate) fn exists(
         39 => component_exists!(
             39,
             acacia_light2d::AmbientLight2D,
-            world
-                .get_component::<acacia_light2d::AmbientLight2D>(entity)
-                .is_some()
+            world.get_component::<acacia_light2d::AmbientLight2D>(entity).is_some()
         ),
         40 => component_exists!(
             40,
             acacia_light2d::ShadowCaster2D,
-            world
-                .get_component::<acacia_light2d::ShadowCaster2D>(entity)
-                .is_some()
+            world.get_component::<acacia_light2d::ShadowCaster2D>(entity).is_some()
         ),
         _ => None,
     }

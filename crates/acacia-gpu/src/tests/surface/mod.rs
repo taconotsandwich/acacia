@@ -4,10 +4,7 @@ fn capabilities() -> SurfaceCapabilities {
     SurfaceCapabilities {
         formats: vec![TextureFormat::Bgra8UnormSrgb],
         present_modes: vec![PresentMode::Fifo],
-        alpha_modes: vec![
-            CompositeAlphaMode::Opaque,
-            CompositeAlphaMode::Premultiplied,
-        ],
+        alpha_modes: vec![CompositeAlphaMode::Opaque, CompositeAlphaMode::Premultiplied],
         usages: TextureUsages::RENDER_ATTACHMENT,
         max_frame_latency: Some(2),
     }
@@ -47,10 +44,7 @@ fn ordinary_surface_prefers_opaque_alpha() {
 
 #[test]
 fn window_transparency_maps_onto_the_alpha_intent() {
-    assert_eq!(
-        SurfaceAlpha::from_transparency(true),
-        SurfaceAlpha::Transparent
-    );
+    assert_eq!(SurfaceAlpha::from_transparency(true), SurfaceAlpha::Transparent);
     assert_eq!(SurfaceAlpha::from_transparency(false), SurfaceAlpha::Opaque);
 }
 
@@ -100,10 +94,7 @@ fn surface_without_srgb_takes_its_first_format_in_either_color_space() {
     let offered = [TextureFormat::Bgra8Unorm, TextureFormat::Rgba16Float];
 
     for color_space in [ColorSpace::Linear, ColorSpace::Gamma] {
-        assert_eq!(
-            configured_format(&offered, color_space),
-            TextureFormat::Bgra8Unorm
-        );
+        assert_eq!(configured_format(&offered, color_space), TextureFormat::Bgra8Unorm);
     }
 }
 

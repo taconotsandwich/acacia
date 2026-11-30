@@ -28,10 +28,7 @@ fn a_layer_is_numbered_above_the_one_that_composites_it() {
         "every layer is resolved before the one that composites it, and the \
          root -- which has no surface -- is not resolved at all"
     );
-    assert_eq!(
-        tree.children(UiLayerId::ROOT).collect::<Vec<_>>(),
-        vec![outer, sibling]
-    );
+    assert_eq!(tree.children(UiLayerId::ROOT).collect::<Vec<_>>(), vec![outer, sibling]);
 }
 
 #[test]
@@ -210,9 +207,7 @@ fn only_the_layers_something_composites_are_listed() {
 #[test]
 fn a_masks_image_is_named_the_way_every_image_is() {
     assert_eq!(
-        cutout(UiMaskMode::Alpha)
-            .image_source()
-            .and_then(|s| s.asset_key()),
+        cutout(UiMaskMode::Alpha).image_source().and_then(|s| s.asset_key()),
         Some("cutout")
     );
     assert_eq!(UiEffect::Backdrop.image_source(), None);
@@ -232,11 +227,7 @@ fn a_chain_carries_its_steps_in_order_and_filters_ask_for_no_image() {
     tree.set_chain(filtered, chain.clone());
 
     assert_eq!(tree.chain(filtered), chain);
-    let sources: Vec<_> = tree
-        .chain(filtered)
-        .iter()
-        .filter_map(UiEffect::image_source)
-        .collect();
+    let sources: Vec<_> = tree.chain(filtered).iter().filter_map(UiEffect::image_source).collect();
     assert_eq!(
         sources.len(),
         1,
@@ -294,10 +285,7 @@ fn effect_ids_are_fixed() {
         color: [0.0, 0.0, 0.0, 1.0],
     };
     assert_eq!(shadow.id(), UiEffectId::DROP_SHADOW);
-    assert_eq!(
-        UiEffect::Blend(UiBlendMode::Multiply).id(),
-        UiEffectId::BLEND
-    );
+    assert_eq!(UiEffect::Blend(UiBlendMode::Multiply).id(), UiEffectId::BLEND);
 }
 
 #[test]

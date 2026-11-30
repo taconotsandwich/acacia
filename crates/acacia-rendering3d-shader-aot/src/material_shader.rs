@@ -1,15 +1,14 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use acacia_material::{
-    MATERIAL_SHADER_SCHEMA, MaterialProperty, MaterialPropertyDescriptor, MaterialSampler,
-    MaterialShader, MaterialShaderDescriptor,
+    MATERIAL_SHADER_SCHEMA, MaterialProperty, MaterialPropertyDescriptor, MaterialSampler, MaterialShader,
+    MaterialShaderDescriptor,
 };
 use acacia_rhi::{ShaderStage, ShaderStages};
 use sha2::{Digest, Sha256};
 
 use acacia_shader_aot::{
-    PreparedVariant, ProjectShaderSource, compose_project_shader, prepare_variant,
-    project_shader_abi_digest,
+    PreparedVariant, ProjectShaderSource, compose_project_shader, prepare_variant, project_shader_abi_digest,
 };
 
 mod passes;
@@ -37,12 +36,7 @@ pub(super) fn compile(
     let (uniform_size, uniform_visibility, properties, claimed_bindings) =
         compile_properties(descriptor, &prepared, &visibility)?;
     let (samplers, sampler_bindings) = compile_samplers(descriptor, &prepared, &visibility)?;
-    validate_material_binding_coverage(
-        &prepared,
-        &claimed_bindings,
-        &sampler_bindings,
-        &visibility,
-    )?;
+    validate_material_binding_coverage(&prepared, &claimed_bindings, &sampler_bindings, &visibility)?;
     let abi_digest = project_shader_abi_digest();
     let descriptor_digest = descriptor_digest(descriptor, abi_digest, prepared.interface_digest)?;
 
@@ -160,10 +154,7 @@ fn compile_properties(
         .collect::<Vec<_>>();
     let uniform = material_uniform(prepared)?;
     if !numeric.is_empty() && uniform.is_none() {
-        return Err(
-            "numeric material properties require @group(3) @binding(0) var<uniform> material"
-                .to_string(),
-        );
+        return Err("numeric material properties require @group(3) @binding(0) var<uniform> material".to_string());
     }
 
     let mut compiled = Vec::with_capacity(descriptor.properties.len());
@@ -171,31 +162,30 @@ fn compile_properties(
     let mut claimed_bindings = HashSet::new();
     let mut uniform_size = 0;
     let mut uniform_visibility = ShaderStages::empty();
-    let uniform_members: HashMap<String, (u32, naga::Handle<naga::Type>)> =
-        if let Some((ty, binding)) = uniform {
-            claimed_bindings.insert(binding);
-            uniform_visibility = binding_visibility(visibility, binding, "material uniform")?;
-            let mut layouter = naga::proc::Layouter::default();
-            layouter
-                .update(prepared.module.to_ctx())
-                .map_err(|error| format!("material uniform layout failed: {error}"))?;
-            uniform_size = layouter[ty].size;
-            let naga::TypeInner::Struct { members, .. } = &prepared.module.types[ty].inner else {
-                return Err("material uniform binding must use a struct type".to_string());
-            };
-            members
-                .iter()
-                .map(|member| {
-                    let name = member
-                        .name
-                        .clone()
-                        .ok_or_else(|| "material uniform contains an unnamed field".to_string())?;
-                    Ok((name, (member.offset, member.ty)))
-                })
-                .collect::<Result<HashMap<_, _>, String>>()?
-        } else {
-            HashMap::new()
+    let uniform_members: HashMap<String, (u32, naga::Handle<naga::Type>)> = if let Some((ty, binding)) = uniform {
+        claimed_bindings.insert(binding);
+        uniform_visibility = binding_visibility(visibility, binding, "material uniform")?;
+        let mut layouter = naga::proc::Layouter::default();
+        layouter
+            .update(prepared.module.to_ctx())
+            .map_err(|error| format!("material uniform layout failed: {error}"))?;
+        uniform_size = layouter[ty].size;
+        let naga::TypeInner::Struct { members, .. } = &prepared.module.types[ty].inner else {
+            return Err("material uniform binding must use a struct type".to_string());
         };
+        members
+            .iter()
+            .map(|member| {
+                let name = member
+                    .name
+                    .clone()
+                    .ok_or_else(|| "material uniform contains an unnamed field".to_string())?;
+                Ok((name, (member.offset, member.ty)))
+            })
+            .collect::<Result<HashMap<_, _>, String>>()?
+    } else {
+        HashMap::new()
+    };
 
     for property in &descriptor.properties {
         match property {
@@ -214,11 +204,7 @@ fn compile_properties(
                     name: name.clone(),
                     binding,
                     sampler_binding,
-                    visibility: binding_visibility(
-                        visibility,
-                        binding,
-                        &format!("material texture '{name}'"),
-                    )?,
+                    visibility: binding_visibility(visibility, binding, &format!("material texture '{name}'"))?,
                     color_space: *color_space,
                     default: *default,
                 });
@@ -239,18 +225,14 @@ fn compile_properties(
 
     for name in uniform_members.keys() {
         if !name.starts_with('_') && !claimed_fields.contains(name.as_str()) {
-            return Err(format!(
-                "material uniform field '{name}' has no property descriptor"
-            ));
+            return Err(format!("material uniform field '{name}' has no property descriptor"));
         }
     }
 
     Ok((uniform_size, uniform_visibility, compiled, claimed_bindings))
 }
 
-fn material_uniform(
-    prepared: &PreparedVariant,
-) -> Result<Option<(naga::Handle<naga::Type>, u32)>, String> {
+fn material_uniform(prepared: &PreparedVariant) -> Result<Option<(naga::Handle<naga::Type>, u32)>, String> {
     let mut found = None;
     for (_, variable) in prepared.module.global_variables.iter() {
         let Some(binding) = variable.binding else {
@@ -262,13 +244,8 @@ fn material_uniform(
         if found.is_some() {
             return Err("material uniform binding is declared more than once".to_string());
         }
-        if variable.name.as_deref() != Some("material")
-            || variable.space != naga::AddressSpace::Uniform
-        {
-            return Err(
-                "@group(3) @binding(0) must be var<uniform> material with a struct type"
-                    .to_string(),
-            );
+        if variable.name.as_deref() != Some("material") || variable.space != naga::AddressSpace::Uniform {
+            return Err("@group(3) @binding(0) must be var<uniform> material with a struct type".to_string());
         }
         found = Some((variable.ty, binding.binding));
     }
@@ -326,16 +303,11 @@ fn named_material_binding<'a>(
         .ok_or_else(|| format!("shader has no @group(3) resource named '{name}'"))
 }
 
-fn validate_sampler_declared(
-    descriptor: &MaterialShaderDescriptor,
-    sampler: &str,
-) -> Result<(), String> {
+fn validate_sampler_declared(descriptor: &MaterialShaderDescriptor, sampler: &str) -> Result<(), String> {
     if descriptor.samplers.iter().any(|item| item.name == sampler) {
         Ok(())
     } else {
-        Err(format!(
-            "material texture references undeclared sampler '{sampler}'"
-        ))
+        Err(format!("material texture references undeclared sampler '{sampler}'"))
     }
 }
 
@@ -374,11 +346,7 @@ fn compile_samplers(
         compiled.push(MaterialSampler {
             name: sampler.name.clone(),
             binding,
-            visibility: binding_visibility(
-                visibility,
-                binding,
-                &format!("material sampler '{}'", sampler.name),
-            )?,
+            visibility: binding_visibility(visibility, binding, &format!("material sampler '{}'", sampler.name))?,
             state: sampler.state,
         });
     }
@@ -402,35 +370,22 @@ fn validate_material_binding_coverage(
             continue;
         }
         let name = variable.name.as_deref().unwrap_or("<unnamed>");
-        if !property_bindings.contains(&binding.binding)
-            && !sampler_bindings.contains(&binding.binding)
-        {
+        if !property_bindings.contains(&binding.binding) && !sampler_bindings.contains(&binding.binding) {
             return Err(format!(
                 "@group(3) @binding({}) resource '{name}' has no property or sampler descriptor",
                 binding.binding
             ));
         }
-        binding_visibility(
-            visibility,
-            binding.binding,
-            &format!("material resource '{name}'"),
-        )?;
+        binding_visibility(visibility, binding.binding, &format!("material resource '{name}'"))?;
     }
     Ok(())
 }
 
-fn validate_uniform_property_type(
-    property: &MaterialPropertyDescriptor,
-    ty: &naga::TypeInner,
-) -> Result<(), String> {
+fn validate_uniform_property_type(property: &MaterialPropertyDescriptor, ty: &naga::TypeInner) -> Result<(), String> {
     let valid = match property {
         MaterialPropertyDescriptor::Float { .. } => scalar(ty, naga::ScalarKind::Float),
-        MaterialPropertyDescriptor::Vec2 { .. } => {
-            vector(ty, naga::VectorSize::Bi, naga::ScalarKind::Float)
-        }
-        MaterialPropertyDescriptor::Vec3 { .. } => {
-            vector(ty, naga::VectorSize::Tri, naga::ScalarKind::Float)
-        }
+        MaterialPropertyDescriptor::Vec2 { .. } => vector(ty, naga::VectorSize::Bi, naga::ScalarKind::Float),
+        MaterialPropertyDescriptor::Vec3 { .. } => vector(ty, naga::VectorSize::Tri, naga::ScalarKind::Float),
         MaterialPropertyDescriptor::Vec4 { .. } | MaterialPropertyDescriptor::Color { .. } => {
             vector(ty, naga::VectorSize::Quad, naga::ScalarKind::Float)
         }
@@ -467,8 +422,7 @@ fn validate_property_default(property: &MaterialPropertyDescriptor) -> Result<()
         MaterialPropertyDescriptor::Float { default, .. } => default.is_finite(),
         MaterialPropertyDescriptor::Vec2 { default, .. } => default.iter().all(|v| v.is_finite()),
         MaterialPropertyDescriptor::Vec3 { default, .. } => default.iter().all(|v| v.is_finite()),
-        MaterialPropertyDescriptor::Vec4 { default, .. }
-        | MaterialPropertyDescriptor::Color { default, .. } => {
+        MaterialPropertyDescriptor::Vec4 { default, .. } | MaterialPropertyDescriptor::Color { default, .. } => {
             default.iter().all(|v| v.is_finite())
         }
         MaterialPropertyDescriptor::Sint { .. }
@@ -486,10 +440,7 @@ fn validate_property_default(property: &MaterialPropertyDescriptor) -> Result<()
     }
 }
 
-fn compile_uniform_property(
-    property: &MaterialPropertyDescriptor,
-    offset: u32,
-) -> MaterialProperty {
+fn compile_uniform_property(property: &MaterialPropertyDescriptor, offset: u32) -> MaterialProperty {
     match property {
         MaterialPropertyDescriptor::Float { name, default } => MaterialProperty::Float {
             name: name.clone(),
@@ -542,9 +493,7 @@ fn validate_name(kind: &str, name: &str) -> Result<(), String> {
     let Some(first) = chars.next() else {
         return Err(format!("{kind} name must not be empty"));
     };
-    if !(first == '_' || first.is_ascii_alphabetic())
-        || !chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric())
-    {
+    if !(first == '_' || first.is_ascii_alphabetic()) || !chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric()) {
         return Err(format!("{kind} name '{name}' must be a WGSL identifier"));
     }
     Ok(())

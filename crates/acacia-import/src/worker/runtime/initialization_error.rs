@@ -12,17 +12,13 @@ pub(in crate::worker) enum WorkerRuntimeInitializationError {
     EnginePackageCapability(#[from] WorkerEnginePackageCapabilityError),
     #[error("native importer artifact `{artifact_key}` path must be absolute: `{path}`")]
     RelativeArtifactPath { artifact_key: String, path: PathBuf },
-    #[error(
-        "failed to canonicalize native importer artifact `{artifact_key}` at `{path}`: {source}"
-    )]
+    #[error("failed to canonicalize native importer artifact `{artifact_key}` at `{path}`: {source}")]
     ResolveArtifact {
         artifact_key: String,
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error(
-        "native importer artifact `{artifact_key}` path `{path}` is not its canonical path `{canonical}`"
-    )]
+    #[error("native importer artifact `{artifact_key}` path `{path}` is not its canonical path `{canonical}`")]
     NonCanonicalArtifactPath {
         artifact_key: String,
         path: PathBuf,
@@ -34,13 +30,9 @@ pub(in crate::worker) enum WorkerRuntimeInitializationError {
         path: PathBuf,
         source: Box<DylibError>,
     },
-    #[error(
-        "native importer artifact `{artifact_key}` does not export the `_acacia_importers` capability"
-    )]
+    #[error("native importer artifact `{artifact_key}` does not export the `_acacia_importers` capability")]
     MissingCapability { artifact_key: String },
-    #[error(
-        "failed to register native importer `{importer_id}` from artifact `{artifact_key}`: {source}"
-    )]
+    #[error("failed to register native importer `{importer_id}` from artifact `{artifact_key}`: {source}")]
     RegisterImporter {
         artifact_key: String,
         importer_id: String,

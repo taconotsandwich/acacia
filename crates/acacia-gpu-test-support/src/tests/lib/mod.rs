@@ -12,10 +12,7 @@ const FAILURE_CLASSES: [GpuProbeFailureClass; 5] = [
 
 #[test]
 fn strict_requirement_parser_is_shared_from_the_owning_crate() {
-    assert_eq!(
-        parse_gpu_requirement(None).unwrap(),
-        GpuRequirement::Optional
-    );
+    assert_eq!(parse_gpu_requirement(None).unwrap(), GpuRequirement::Optional);
     assert_eq!(
         parse_gpu_requirement(Some(OsStr::new("0"))).unwrap(),
         GpuRequirement::Optional

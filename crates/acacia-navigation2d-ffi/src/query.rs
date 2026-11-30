@@ -16,8 +16,7 @@ use acacia_scripting_core::{FfiVec2, report};
 
 use crate::agent::{vec2_from_ffi, vec2_to_ffi, write_path2d_into_buffer};
 use crate::status::{
-    ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE,
-    FFI_TRUE, ffi_bool,
+    ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE, FFI_TRUE, ffi_bool,
 };
 
 /// The C layout of [`acacia_navigation2d::NavMeshHit2D`] for the managed side.
@@ -108,8 +107,7 @@ pub unsafe extern "C" fn acacia_nav2d_find_path(
             return ERROR_INVALID_ARG;
         }
     };
-    match query_world(|nav| nav.find_path(vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id))
-    {
+    match query_world(|nav| nav.find_path(vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id)) {
         Ok(path) => write_path2d_into_buffer(
             &path,
             out_waypoints,
@@ -126,14 +124,8 @@ pub unsafe extern "C" fn acacia_nav2d_find_path(
 /// is missing.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav2d_find_path_async(
-    start: FfiVec2,
-    goal: FfiVec2,
-    agent_type_id: u32,
-) -> u64 {
-    match query_world(|nav| {
-        nav.find_path_async(vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id)
-    }) {
+pub extern "C" fn acacia_nav2d_find_path_async(start: FfiVec2, goal: FfiVec2, agent_type_id: u32) -> u64 {
+    match query_world(|nav| nav.find_path_async(vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id)) {
         Ok(handle) => lock_registry().insert(handle),
         Err(_) => 0,
     }
@@ -221,9 +213,7 @@ pub extern "C" fn acacia_nav2d_sample_position(
         report("out_hit", ArgError::Null { len: None });
         return FFI_ERROR;
     }
-    match query_world(|nav| {
-        nav.sample_position(vec2_from_ffi(world_pos), max_distance, agent_type_id)
-    }) {
+    match query_world(|nav| nav.sample_position(vec2_from_ffi(world_pos), max_distance, agent_type_id)) {
         Ok(Some(hit)) => {
             out_hit.write(FfiNavMeshHit2D {
                 position: vec2_to_ffi(hit.position),
@@ -275,11 +265,7 @@ pub extern "C" fn acacia_nav2d_raycast(
 /// Whether `goal` is reachable from `start` for the agent type.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav2d_is_reachable(
-    start: FfiVec2,
-    goal: FfiVec2,
-    agent_type_id: u32,
-) -> u8 {
+pub extern "C" fn acacia_nav2d_is_reachable(start: FfiVec2, goal: FfiVec2, agent_type_id: u32) -> u8 {
     query_world(|nav| nav.is_reachable(vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id))
         .map_or(FFI_ERROR, ffi_bool)
 }

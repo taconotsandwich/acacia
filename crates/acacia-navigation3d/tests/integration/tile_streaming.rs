@@ -21,8 +21,7 @@ use std::time::Duration;
 
 use acacia_navigation3d::tiled::{NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery};
 use acacia_navigation3d::{
-    FilesystemTileSource, TileRetryPolicy, TileSource, TileSourceError, TileStreamingPolicy,
-    write_tile,
+    FilesystemTileSource, TileRetryPolicy, TileSource, TileSourceError, TileStreamingPolicy, write_tile,
 };
 use glam::Vec3;
 use tempfile::TempDir;
@@ -44,15 +43,9 @@ fn write_grid_tiles_to_tempdir() -> TempDir {
         for tz in 0..3 {
             let coord = TileCoord::new(tx, tz);
             let tile = NavMeshTile::from_navmesh(&parent_mesh, coord, TILE_SIZE);
-            assert!(
-                tile.polygon_count() > 0,
-                "tile {:?} unexpectedly empty",
-                coord
-            );
+            assert!(tile.polygon_count() > 0, "tile {:?} unexpectedly empty", coord);
             let bytes = write_tile(&tile);
-            let path = dir
-                .path()
-                .join(format!("tile_{}_{}.atil", coord.x, coord.z));
+            let path = dir.path().join(format!("tile_{}_{}.atil", coord.x, coord.z));
             std::fs::write(&path, bytes).expect("write tile");
         }
     }
@@ -137,11 +130,7 @@ fn build_runtime() -> tokio::runtime::Runtime {
 /// counters across ticks. Wrapped in a single `block_on` so the sleep
 /// between ticks is driven by the same runtime context the spawned
 /// futures live in.
-fn drive_until_idle(
-    rt: &tokio::runtime::Runtime,
-    tiled: &TiledNavMesh,
-    max_ticks: usize,
-) -> (u32, u32, u32, u32) {
+fn drive_until_idle(rt: &tokio::runtime::Runtime, tiled: &TiledNavMesh, max_ticks: usize) -> (u32, u32, u32, u32) {
     rt.block_on(async {
         let mut total_loaded = 0_u32;
         let mut total_unloaded = 0_u32;
@@ -167,10 +156,7 @@ struct CountingSource {
 }
 
 impl TileSource for CountingSource {
-    fn load_tile_bytes(
-        &self,
-        coord: TileCoord,
-    ) -> acacia_navigation3d::tiled_streaming::TileLoadFuture {
+    fn load_tile_bytes(&self, coord: TileCoord) -> acacia_navigation3d::tiled_streaming::TileLoadFuture {
         self.counter.lock().unwrap().push(coord);
         Box::pin(async move { Err(TileSourceError::NotFound) })
     }

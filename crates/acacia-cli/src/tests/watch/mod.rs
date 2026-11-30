@@ -28,11 +28,7 @@ fn a_project_is_its_manifest_and_the_trees_it_has() {
 fn output_tools_leave_beside_the_sources_is_not_a_change() {
     // Hidden directories above the tree do not count, only those inside it.
     let tree = Input::Tree(PathBuf::from("/home/.cache/game/assets"));
-    for source in [
-        "a.acacia",
-        "scripts/csharp/Actor.cs",
-        "scripts/rust/src/lib.rs",
-    ] {
+    for source in ["a.acacia", "scripts/csharp/Actor.cs", "scripts/rust/src/lib.rs"] {
         assert!(tree.covers(&Path::new("/home/.cache/game/assets").join(source)));
     }
     for generated in [
@@ -73,10 +69,9 @@ fn a_running_command_is_stopped_and_started_again_when_an_input_changes() {
             run_until_stopped(
                 || {
                     let mut command = Command::new("sh");
-                    command.arg("-c").arg(format!(
-                        "echo started >> '{}'; exec sleep 60",
-                        log.display()
-                    ));
+                    command
+                        .arg("-c")
+                        .arg(format!("echo started >> '{}'; exec sleep 60", log.display()));
                     command
                 },
                 &inputs,

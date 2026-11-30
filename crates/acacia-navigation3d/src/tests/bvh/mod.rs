@@ -23,11 +23,7 @@ fn empty_bvh_has_no_nodes() {
 
 #[test]
 fn single_polygon_is_a_leaf() {
-    let verts = vec![
-        Vec3::ZERO,
-        Vec3::new(1.0, 0.0, 0.0),
-        Vec3::new(0.0, 0.0, 1.0),
-    ];
+    let verts = vec![Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0)];
     let polys = vec![make_triangle([0, 1, 2])];
     let bvh = NavBvh::build(&polys, &verts);
     assert_eq!(bvh.nodes.len(), 1);

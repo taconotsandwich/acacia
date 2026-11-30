@@ -3,9 +3,8 @@
 //! it, and each default is the value lowering assumes when it is absent.
 
 use acacia_graph::{
-    GRAPH_REQUIRED_PROPERTY, GraphDiagnostic, GraphElementId, GraphPort, GraphValue,
-    NodeKindDescriptor, OpaqueTable, PortCapacity, PortDescriptor, PortDirection, PortId,
-    PropertyDescriptor,
+    GRAPH_REQUIRED_PROPERTY, GraphDiagnostic, GraphElementId, GraphPort, GraphValue, NodeKindDescriptor, OpaqueTable,
+    PortCapacity, PortDescriptor, PortDirection, PortId, PropertyDescriptor,
 };
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
@@ -164,9 +163,7 @@ fn only_optional_references_go_without_a_default() {
                 assert!(
                     matches!(
                         property.value_type.key.as_str(),
-                        Keys::TYPE_RETARGET_MAP
-                            | Keys::TYPE_FLOAT_PARAMETER
-                            | Keys::TYPE_VEC3_PARAMETER
+                        Keys::TYPE_RETARGET_MAP | Keys::TYPE_FLOAT_PARAMETER | Keys::TYPE_VEC3_PARAMETER
                     ),
                     "{context} is optional but has no default"
                 );
@@ -262,19 +259,11 @@ fn ports_must_keep_their_declared_capacity_and_type() {
                 PortCapacity::Single => PortCapacity::Multi,
                 _ => PortCapacity::Single,
             };
-            assert_port_error(
-                &graph,
-                port_id(&graph, declared),
-                "animation3d.port_mismatch",
-            );
+            assert_port_error(&graph, port_id(&graph, declared), "animation3d.port_mismatch");
 
             let mut graph = KindGraph::complete(&kind);
             port(&mut graph, declared).data_type = reference(Keys::TYPE_FLOAT);
-            assert_port_error(
-                &graph,
-                port_id(&graph, declared),
-                "animation3d.port_mismatch",
-            );
+            assert_port_error(&graph, port_id(&graph, declared), "animation3d.port_mismatch");
         }
     }
 }
@@ -305,14 +294,9 @@ fn undeclared_and_repeated_ports_are_rejected() {
     assert_port_error(&graph, repeated_id, "animation3d.port_duplicate");
 }
 
-fn declared<'a>(
-    kind: &'a NodeKindDescriptor,
-    diagnostic: &GraphDiagnostic,
-) -> Option<&'a PropertyDescriptor> {
+fn declared<'a>(kind: &'a NodeKindDescriptor, diagnostic: &GraphDiagnostic) -> Option<&'a PropertyDescriptor> {
     let named = diagnostic.property.as_ref()?;
-    kind.properties
-        .iter()
-        .find(|property| &property.reference == named)
+    kind.properties.iter().find(|property| &property.reference == named)
 }
 
 fn element_type(list_type: &str) -> Option<&'static str> {
@@ -343,11 +327,7 @@ fn port_id(graph: &KindGraph, declared: &PortDescriptor) -> PortId {
         .builder
         .graph
         .node(graph.node)
-        .and_then(|node| {
-            node.ports
-                .iter()
-                .find(|port| port.definition == declared.reference)
-        })
+        .and_then(|node| node.ports.iter().find(|port| port.definition == declared.reference))
         .expect("instantiated node has every declared port")
         .id
 }
@@ -360,20 +340,11 @@ fn first_error(graph: &KindGraph) -> GraphDiagnostic {
         .remove(0)
 }
 
-fn assert_property_invalid(
-    kind: &NodeKindDescriptor,
-    graph: &KindGraph,
-    property: &PropertyDescriptor,
-) {
+fn assert_property_invalid(kind: &NodeKindDescriptor, graph: &KindGraph, property: &PropertyDescriptor) {
     assert_property_error(kind, graph, property, "animation3d.property_invalid");
 }
 
-fn assert_property_error(
-    kind: &NodeKindDescriptor,
-    graph: &KindGraph,
-    property: &PropertyDescriptor,
-    code: &str,
-) {
+fn assert_property_error(kind: &NodeKindDescriptor, graph: &KindGraph, property: &PropertyDescriptor, code: &str) {
     let failure = compile(&graph.builder.graph).expect_err("graph should fail compilation");
     assert!(
         failure.diagnostics.iter().any(|diagnostic| {

@@ -19,11 +19,7 @@ impl DeliveryQueue {
     pub fn recycle(&self, batch: &mut PlaybackBatch) {
         batch.finish();
         reuse(
-            &mut self
-                .0
-                .publications
-                .lock()
-                .expect("audio publication recycling"),
+            &mut self.0.publications.lock().expect("audio publication recycling"),
             &mut batch.publications,
         );
         reuse(
@@ -36,11 +32,7 @@ impl DeliveryQueue {
         batch.finish();
         std::mem::swap(
             &mut batch.publications,
-            &mut self
-                .0
-                .publications
-                .lock()
-                .expect("audio publication staging"),
+            &mut self.0.publications.lock().expect("audio publication staging"),
         );
         std::mem::swap(
             &mut batch.streams,
@@ -111,10 +103,10 @@ impl PlaybackBatch {
                     consumed: Some(range),
                 } => {
                     if let Some(part) = progress.slice(range.start, range.end) {
-                        monitor.0.timeline.record_markers(
-                            part,
-                            writer.lock().expect("audio marker delivery").as_mut(),
-                        );
+                        monitor
+                            .0
+                            .timeline
+                            .record_markers(part, writer.lock().expect("audio marker delivery").as_mut());
                     }
                 }
                 Publication::State {

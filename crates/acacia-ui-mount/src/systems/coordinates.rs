@@ -113,11 +113,7 @@ pub(super) fn placed_coordinates(
     // A popup's arrow is projected along its edge to point at the anchor.
     let placed = view.popups.origin(idx);
     let nudge = view.popups.nudge(idx).unwrap_or([0.0, 0.0]);
-    let parent = if placed.is_some() {
-        ChildSpace::root()
-    } else {
-        parent
-    };
+    let parent = if placed.is_some() { ChildSpace::root() } else { parent };
     let border_box = LayoutResult {
         x: placed.map_or(parent.origin[0] + layout.x + nudge[0], |origin| origin[0]),
         y: placed.map_or(parent.origin[1] + layout.y + nudge[1], |origin| origin[1]),
@@ -169,15 +165,10 @@ pub(super) fn placed_coordinates(
 /// The eye `style`'s `perspective` puts in front of the children of a box at
 /// `border_box`, looking at its `perspective-origin`.
 fn child_perspective(style: &ComputedStyle, border_box: LayoutResult) -> Transform {
-    style
-        .perspective
-        .matrix()
-        .map_or(Transform::IDENTITY, |eye| {
-            let origin = style
-                .perspective_origin
-                .resolve([border_box.width, border_box.height]);
-            eye.about([border_box.x + origin[0], border_box.y + origin[1]])
-        })
+    style.perspective.matrix().map_or(Transform::IDENTITY, |eye| {
+        let origin = style.perspective_origin.resolve([border_box.width, border_box.height]);
+        eye.about([border_box.x + origin[0], border_box.y + origin[1]])
+    })
 }
 
 /// One node's border box in canvas space, through every ancestor's scroll
@@ -194,14 +185,8 @@ pub fn absolute_layout_rect(
     inline_layout: &InlineLayoutState,
     idx: u32,
 ) -> Option<LayoutResult> {
-    let [x, y, width, height] =
-        absolute_node_coordinates(view, layout_tree, inline_layout, idx)?.canvas_border_box();
-    Some(LayoutResult {
-        x,
-        y,
-        width,
-        height,
-    })
+    let [x, y, width, height] = absolute_node_coordinates(view, layout_tree, inline_layout, idx)?.canvas_border_box();
+    Some(LayoutResult { x, y, width, height })
 }
 
 pub fn absolute_node_coordinates(
@@ -232,11 +217,7 @@ pub fn absolute_node_coordinates(
 
 /// A node's own text uses the same resolved content box that Taffy gives its
 /// children, including percentage padding and border widths.
-pub fn content_rect(
-    layout_tree: &LayoutTree,
-    node: taffy::NodeId,
-    border: LayoutResult,
-) -> LayoutResult {
+pub fn content_rect(layout_tree: &LayoutTree, node: taffy::NodeId, border: LayoutResult) -> LayoutResult {
     let (x, y) = layout_tree.content_origin(node);
     let (width, height) = layout_tree.content_box(node);
     LayoutResult {
@@ -265,8 +246,8 @@ pub fn field_text_rect(
 ) -> LayoutResult {
     use crate::systems::controls::{field_variant, is_text_input, select};
     let content = content_rect(layout_tree, node, border);
-    let single_line = (is_text_input(view, idx) && !field_variant::is_multiline(view, idx))
-        || select::is_select(view, idx);
+    let single_line =
+        (is_text_input(view, idx) && !field_variant::is_multiline(view, idx)) || select::is_select(view, idx);
     if !single_line {
         return content;
     }

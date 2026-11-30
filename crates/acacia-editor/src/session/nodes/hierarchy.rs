@@ -122,11 +122,7 @@ impl EditorSession {
         let Some(asset_id) = asset_id else {
             return (asset_result, None);
         };
-        match self
-            .workspace
-            .state
-            .create_primitive_mesh_node(base_name, &asset_id)
-        {
+        match self.workspace.state.create_primitive_mesh_node(base_name, &asset_id) {
             Ok(node_id) => {
                 let mut refresh_hints = asset_result.refresh_hints;
                 for hint in [
@@ -155,12 +151,7 @@ impl EditorSession {
                     refresh_hints.push(EditorRefreshHint::Console);
                 }
                 (
-                    EditorCommandResult::failed(
-                        message,
-                        "world nodes",
-                        EditorCommandErrorKind::State,
-                        refresh_hints,
-                    ),
+                    EditorCommandResult::failed(message, "world nodes", EditorCommandErrorKind::State, refresh_hints),
                     None,
                 )
             }
@@ -181,11 +172,11 @@ impl EditorSession {
         mesh_asset_id: &str,
         parent: crate::state::NewNodeParent<'_>,
     ) -> (EditorCommandResult, Option<String>) {
-        match self.workspace.state.create_mesh_node_for_existing_asset(
-            base_name,
-            mesh_asset_id,
-            parent,
-        ) {
+        match self
+            .workspace
+            .state
+            .create_mesh_node_for_existing_asset(base_name, mesh_asset_id, parent)
+        {
             Ok(node_id) => self.mesh_node_created_result(base_name, node_id),
             Err(err) => self.mesh_node_failed_result(err),
         }
@@ -199,21 +190,17 @@ impl EditorSession {
         mesh_asset_id: &str,
         position: [f32; 3],
     ) -> (EditorCommandResult, Option<String>) {
-        match self.workspace.state.create_mesh_node_for_existing_asset_at(
-            base_name,
-            mesh_asset_id,
-            position,
-        ) {
+        match self
+            .workspace
+            .state
+            .create_mesh_node_for_existing_asset_at(base_name, mesh_asset_id, position)
+        {
             Ok(node_id) => self.mesh_node_created_result(base_name, node_id),
             Err(err) => self.mesh_node_failed_result(err),
         }
     }
 
-    fn mesh_node_created_result(
-        &self,
-        base_name: &str,
-        node_id: String,
-    ) -> (EditorCommandResult, Option<String>) {
+    fn mesh_node_created_result(&self, base_name: &str, node_id: String) -> (EditorCommandResult, Option<String>) {
         (
             EditorCommandResult::succeeded(
                 format!("Instantiated {base_name}."),
@@ -266,11 +253,7 @@ impl EditorSession {
         let new_ids = self.workspace.state.duplicate_nodes(ids);
         if new_ids.is_empty() {
             return (
-                EditorCommandResult::no_op(
-                    "No nodes duplicated.",
-                    "world nodes",
-                    vec![EditorRefreshHint::Console],
-                ),
+                EditorCommandResult::no_op("No nodes duplicated.", "world nodes", vec![EditorRefreshHint::Console]),
                 Vec::new(),
             );
         }
@@ -342,18 +325,9 @@ impl EditorSession {
     /// the hierarchy panel's drag-and-drop reorder. Rejected moves (cycles or
     /// forbidden parent/child dimension edges) come back as a `Failed` result
     /// whose hints still refresh the console.
-    pub fn move_node(
-        &mut self,
-        source_id: &str,
-        target_id: &str,
-        position: DropPosition,
-    ) -> EditorCommandResult {
+    pub fn move_node(&mut self, source_id: &str, target_id: &str, position: DropPosition) -> EditorCommandResult {
         let before_nodes = self.snapshot().nodes;
-        match self
-            .workspace
-            .state
-            .move_node(source_id, target_id, position)
-        {
+        match self.workspace.state.move_node(source_id, target_id, position) {
             Ok(()) => {
                 if self.snapshot().nodes == before_nodes {
                     return EditorCommandResult::no_op(
@@ -402,12 +376,9 @@ impl EditorSession {
     pub fn rename_node(&mut self, node_id: &str, name: &str) -> EditorCommandResult {
         let named = Some(crate::play::LiveNodeEdit::Name);
         if self.is_running_only_node(node_id) {
-            return self
-                .edit_running_node(node_id, named, |state| state.rename_node(node_id, name));
+            return self.edit_running_node(node_id, named, |state| state.rename_node(node_id, name));
         }
-        self.acting_on_game(node_id, named, |session| {
-            session.rename_authored_node(node_id, name)
-        })
+        self.acting_on_game(node_id, named, |session| session.rename_authored_node(node_id, name))
     }
 
     fn rename_authored_node(&mut self, node_id: &str, name: &str) -> EditorCommandResult {
@@ -435,11 +406,7 @@ impl EditorSession {
         }
     }
 
-    pub fn reparent_node(
-        &mut self,
-        child_id: &str,
-        new_parent_id: Option<&str>,
-    ) -> EditorCommandResult {
+    pub fn reparent_node(&mut self, child_id: &str, new_parent_id: Option<&str>) -> EditorCommandResult {
         let before_nodes = self.snapshot().nodes;
         match self.workspace.state.reparent_node(child_id, new_parent_id) {
             Ok(()) => {
@@ -523,9 +490,7 @@ impl EditorSession {
             ),
             Err(err) => {
                 let message = format!("Active state edit blocked: {err}");
-                self.workspace
-                    .state
-                    .report_error(&message, "world hierarchy");
+                self.workspace.state.report_error(&message, "world hierarchy");
                 EditorCommandResult::failed(
                     message,
                     "world hierarchy",

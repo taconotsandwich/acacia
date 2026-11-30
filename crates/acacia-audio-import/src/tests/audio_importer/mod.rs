@@ -13,25 +13,13 @@ const TONE_OPUS: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../acacia-audio-codec/src/tests/stream/fixtures/tone.opus"
 ));
-const TONE_QOA: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/fixtures/tone.qoa"
-));
-const TONE_VORBIS: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/fixtures/tone.ogg"
-));
+const TONE_QOA: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/tone.qoa"));
+const TONE_VORBIS: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/tone.ogg"));
 
 fn settings(load_type: &str, streaming_threshold_seconds: f64) -> ImporterSettings {
     ImporterSettings::new([
-        (
-            "ambisonic_format",
-            ImporterSettingValue::String("auto".into()),
-        ),
-        (
-            "load_type",
-            ImporterSettingValue::String(load_type.to_string()),
-        ),
+        ("ambisonic_format", ImporterSettingValue::String("auto".into())),
+        ("load_type", ImporterSettingValue::String(load_type.to_string())),
         (
             "streaming_threshold_seconds",
             ImporterSettingValue::Float(streaming_threshold_seconds),
@@ -72,11 +60,7 @@ fn generate_wav_bytes(sample_rate: u32, channels: u16, frames: usize) -> Vec<u8>
     bytes
 }
 
-fn import_audio(
-    file_name: &str,
-    source_bytes: &[u8],
-    importer_settings: ImporterSettings,
-) -> ImportedAudioBytes {
+fn import_audio(file_name: &str, source_bytes: &[u8], importer_settings: ImporterSettings) -> ImportedAudioBytes {
     let source_dir = make_temp_dir();
     let cache_dir = make_temp_dir();
     let source_file = source_dir.join(file_name);
@@ -88,9 +72,7 @@ fn import_audio(
         cache_dir.to_string_lossy().to_string(),
         importer_settings,
     );
-    let result = AudioImporter
-        .execute(&ctx, &mut ())
-        .expect("import audio fixture");
+    let result = AudioImporter.execute(&ctx, &mut ()).expect("import audio fixture");
     let cached = fs::read(&result.outputs[0].output_path).expect("read imported audio");
     let imported = parse_imported_audio(&cached)
         .expect("importer writes the native audio magic")
@@ -124,10 +106,7 @@ fn assert_imported_audio(
 fn extensions_list_every_supported_audio_format() {
     let importer = AudioImporter;
     let exts = importer.metadata().extensions;
-    assert_eq!(
-        exts,
-        ["wav", "ogg", "flac", "opus", "qoa", "mp3"].map(str::to_string)
-    );
+    assert_eq!(exts, ["wav", "ogg", "flac", "opus", "qoa", "mp3"].map(str::to_string));
 }
 
 #[test]
@@ -142,9 +121,7 @@ fn catalog_defaults_select_duration_based_loading() {
     );
     assert_eq!(
         defaults.get("streaming_threshold_seconds"),
-        Some(&ImporterSettingValue::Float(
-            DEFAULT_STREAMING_THRESHOLD_SECONDS
-        ))
+        Some(&ImporterSettingValue::Float(DEFAULT_STREAMING_THRESHOLD_SECONDS))
     );
 }
 
@@ -182,18 +159,13 @@ fn import_wav_writes_header() {
         default_settings(),
     );
 
-    let result = AudioImporter
-        .execute(&ctx, &mut ())
-        .expect("import should succeed");
+    let result = AudioImporter.execute(&ctx, &mut ()).expect("import should succeed");
 
     assert!(result.outputs[0].output_path.ends_with(".acaciadata"));
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
     assert_eq!(&cached[..4], b"AAUD");
     let version = u32::from_le_bytes(cached[4..8].try_into().unwrap());
-    assert_eq!(
-        version,
-        acacia_audio_codec::stream::imported::IMPORTED_AUDIO_VERSION
-    );
+    assert_eq!(version, acacia_audio_codec::stream::imported::IMPORTED_AUDIO_VERSION);
     let codec = u32::from_le_bytes(cached[8..12].try_into().unwrap());
     assert_eq!(codec, 0);
     let load_type = u32::from_le_bytes(cached[12..16].try_into().unwrap());
@@ -222,9 +194,7 @@ fn import_accepts_uppercase_wav_extension() {
         cache_dir.to_string_lossy().to_string(),
         default_settings(),
     );
-    let result = AudioImporter
-        .execute(&ctx, &mut ())
-        .expect("uppercase WAV imports");
+    let result = AudioImporter.execute(&ctx, &mut ()).expect("uppercase WAV imports");
 
     assert_eq!(result.outputs[0].type_name, "acacia.audio.audioclip");
     fs::remove_dir_all(source_dir).ok();
@@ -246,9 +216,7 @@ fn import_wav_settings_force_streaming() {
         settings("streaming", 2.0),
     );
 
-    let result = AudioImporter
-        .execute(&ctx, &mut ())
-        .expect("import should succeed");
+    let result = AudioImporter.execute(&ctx, &mut ()).expect("import should succeed");
 
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
     let load_type = u32::from_le_bytes(cached[12..16].try_into().unwrap());
@@ -275,10 +243,7 @@ fn import_ogg_rejects_invalid_payload() {
     );
 
     let result = AudioImporter.execute(&ctx, &mut ());
-    assert!(
-        result.is_err(),
-        "invalid Ogg should fail metadata inspection"
-    );
+    assert!(result.is_err(), "invalid Ogg should fail metadata inspection");
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -287,73 +252,25 @@ fn import_ogg_rejects_invalid_payload() {
 #[test]
 fn imports_flac_opus_and_qoa_fixtures_as_streaming_clips() {
     for (file_name, source_bytes, codec, sample_rate, channels, frames, duration) in [
-        (
-            "tone.flac",
-            TONE_FLAC,
-            AudioCodec::Flac,
-            44_100,
-            2,
-            22_050,
-            0.5,
-        ),
-        (
-            "tone.opus",
-            TONE_OPUS,
-            AudioCodec::Opus,
-            48_000,
-            1,
-            48_000,
-            1.0,
-        ),
-        (
-            "tone.qoa",
-            TONE_QOA,
-            AudioCodec::Qoa,
-            44_100,
-            2,
-            22_050,
-            0.5,
-        ),
+        ("tone.flac", TONE_FLAC, AudioCodec::Flac, 44_100, 2, 22_050, 0.5),
+        ("tone.opus", TONE_OPUS, AudioCodec::Opus, 48_000, 1, 48_000, 1.0),
+        ("tone.qoa", TONE_QOA, AudioCodec::Qoa, 44_100, 2, 22_050, 0.5),
     ] {
         let imported = import_audio(file_name, source_bytes, settings("streaming", 2.0));
-        assert_imported_audio(
-            &imported,
-            source_bytes,
-            codec,
-            sample_rate,
-            channels,
-            frames,
-            duration,
-        );
+        assert_imported_audio(&imported, source_bytes, codec, sample_rate, channels, frames, duration);
     }
 }
 
 #[test]
 fn ogg_opus_is_tagged_from_its_payload() {
     let imported = import_audio("tone.ogg", TONE_OPUS, settings("streaming", 2.0));
-    assert_imported_audio(
-        &imported,
-        TONE_OPUS,
-        AudioCodec::Opus,
-        48_000,
-        1,
-        48_000,
-        1.0,
-    );
+    assert_imported_audio(&imported, TONE_OPUS, AudioCodec::Opus, 48_000, 1, 48_000, 1.0);
 }
 
 #[test]
 fn imports_ogg_vorbis_through_the_probe() {
     let imported = import_audio("tone.ogg", TONE_VORBIS, settings("streaming", 2.0));
-    assert_imported_audio(
-        &imported,
-        TONE_VORBIS,
-        AudioCodec::Vorbis,
-        32_000,
-        2,
-        8_000,
-        0.25,
-    );
+    assert_imported_audio(&imported, TONE_VORBIS, AudioCodec::Vorbis, 32_000, 2, 8_000, 0.25);
 }
 
 #[test]
@@ -396,9 +313,7 @@ fn auto_load_type_uses_the_configured_threshold() {
         cache_dir.to_string_lossy().to_string(),
         settings("auto", 0.001),
     );
-    let result = AudioImporter
-        .execute(&ctx, &mut ())
-        .expect("auto settings import");
+    let result = AudioImporter.execute(&ctx, &mut ()).expect("auto settings import");
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
 
     assert_eq!(u32::from_le_bytes(cached[12..16].try_into().unwrap()), 1);

@@ -11,9 +11,7 @@ fn history_tells_how_each_playback_went() {
     scene.tick(6);
     let fall = scene.play(FALL, 0.0);
     scene.tick(1);
-    scene
-        .animator()
-        .stop_playback(fall, PlaybackStop::Immediate);
+    scene.animator().stop_playback(fall, PlaybackStop::Immediate);
     scene.tick(1);
 
     assert_eq!(
@@ -58,9 +56,11 @@ fn history_tells_how_each_playback_went() {
         ]
     );
     let history = scene.history();
-    assert!(history.windows(2).all(|pair| {
-        pair[0].sequence + 1 == pair[1].sequence && pair[0].frame <= pair[1].frame
-    }));
+    assert!(
+        history
+            .windows(2)
+            .all(|pair| { pair[0].sequence + 1 == pair[1].sequence && pair[0].frame <= pair[1].frame })
+    );
     let id = scene.app.world.get_entity_id(scene.entity).unwrap();
     assert!(history.iter().all(|entry| entry.entity == id));
 }
@@ -81,18 +81,8 @@ fn a_playback_its_owner_ended_between_two_readings_tells_how_it_ended() {
     assert_eq!(scene.events().last(), Some(&ended));
 
     scene.tick(1);
-    assert!(
-        scene
-            .reading()
-            .playbacks
-            .iter()
-            .all(|row| row.handle != fall)
-    );
-    let told = scene
-        .events()
-        .iter()
-        .filter(|event| **event == ended)
-        .count();
+    assert!(scene.reading().playbacks.iter().all(|row| row.handle != fall));
+    let told = scene.events().iter().filter(|event| **event == ended).count();
     assert_eq!(told, 1);
 }
 

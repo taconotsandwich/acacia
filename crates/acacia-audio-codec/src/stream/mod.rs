@@ -64,13 +64,9 @@ mod clip_loader {
         };
         let clip = match imported.as_ref() {
             None => decode_clip(bytes, 0, 0, name, open),
-            Some(imported) if imported.load_type == AudioClipLoadType::Buffer => decode_clip(
-                &imported.encoded,
-                imported.sample_rate,
-                imported.channels,
-                name,
-                open,
-            ),
+            Some(imported) if imported.load_type == AudioClipLoadType::Buffer => {
+                decode_clip(&imported.encoded, imported.sample_rate, imported.channels, name, open)
+            }
             Some(imported) => Ok(AudioClip::streaming_encoded(
                 imported_audio_path(ctx, extension),
                 codec,
@@ -85,9 +81,7 @@ mod clip_loader {
         let clip = {
             let mut clip = clip;
             if codec == AudioCodec::Wav {
-                let payload = imported
-                    .as_ref()
-                    .map_or(bytes, |imported| &imported.encoded);
+                let payload = imported.as_ref().map_or(bytes, |imported| &imported.encoded);
                 clip.metadata = Arc::new(
                     acacia_audio_core::AudioClipMetadata::from_wav(payload, clip.frames)
                         .map_err(|e| AssetError::Deserialize(e.to_string()))?,
@@ -95,8 +89,7 @@ mod clip_loader {
             }
             clip
         };
-        let clip = if let Some(format) = imported.as_ref().and_then(|value| value.ambisonic_format)
-        {
+        let clip = if let Some(format) = imported.as_ref().and_then(|value| value.ambisonic_format) {
             clip.with_ambisonic_format(Some(format))
                 .map_err(|error| AssetError::Deserialize(error.to_string()))?
         } else {

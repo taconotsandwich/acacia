@@ -21,10 +21,8 @@ pub unsafe fn resolve_options(
         return Err(invalid_options());
     }
     // SAFETY: the caller's contract covers the group array.
-    let groups = unsafe { abi::slice(options.groups, options.group_count) }
-        .map_err(|_| invalid_options())?;
-    let invalid_name =
-        || AudioError::InvalidEvent("concurrency names need 1 to 256 UTF-8 bytes".into());
+    let groups = unsafe { abi::slice(options.groups, options.group_count) }.map_err(|_| invalid_options())?;
+    let invalid_name = || AudioError::InvalidEvent("concurrency names need 1 to 256 UTF-8 bytes".into());
     let mut names = Vec::with_capacity(groups.len());
     for group in groups {
         if group.length == 0 || group.length > 256 {
@@ -32,8 +30,8 @@ pub unsafe fn resolve_options(
         }
         // SAFETY: the caller's contract covers each group's name bytes.
         let bytes = unsafe { abi::slice(group.name, group.length) }.map_err(|_| invalid_name())?;
-        let name = std::str::from_utf8(bytes)
-            .map_err(|_| AudioError::InvalidEvent("concurrency name is not UTF-8".into()))?;
+        let name =
+            std::str::from_utf8(bytes).map_err(|_| AudioError::InvalidEvent("concurrency name is not UTF-8".into()))?;
         names.push(name.to_owned());
     }
     let resolved = acacia_audio_core::ConcurrencyOptions {

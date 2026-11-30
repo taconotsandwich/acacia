@@ -1,6 +1,4 @@
-use acacia_scripting_core::abi::{
-    ArgError, In, Out, copy_exact, out_slice, query_out_slice, required, slice, utf8,
-};
+use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, out_slice, query_out_slice, required, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     read_component_or_report, read_world as with_world, write_world as with_world_mut,
@@ -12,18 +10,15 @@ mod helpers;
 
 pub use helpers::{FfiUiCanvas, FfiUiCanvasMount};
 use helpers::{
-    bits_to_optional_entity, optional_entity_to_bits, render_mode_to_u8, require_canvas,
-    scale_mode_to_u8, screen_match_mode_to_u8, u8_to_render_mode, u8_to_scale_mode,
-    u8_to_screen_match_mode, ui_document_handle, validate_canvas_world_settings,
-    validate_screen_space_camera_target, validate_target_camera, validate_target_window,
-    validate_world_placement, validate_world_space_placement,
+    bits_to_optional_entity, optional_entity_to_bits, render_mode_to_u8, require_canvas, scale_mode_to_u8,
+    screen_match_mode_to_u8, u8_to_render_mode, u8_to_scale_mode, u8_to_screen_match_mode, ui_document_handle,
+    validate_canvas_world_settings, validate_screen_space_camera_target, validate_target_camera,
+    validate_target_window, validate_world_placement, validate_world_space_placement,
 };
 
 #[path = "ui/canvas.rs"]
 mod canvas;
-pub use canvas::{
-    acacia_ui_canvas_add, acacia_ui_canvas_get, acacia_ui_canvas_remove, acacia_ui_canvas_set,
-};
+pub use canvas::{acacia_ui_canvas_add, acacia_ui_canvas_get, acacia_ui_canvas_remove, acacia_ui_canvas_set};
 
 #[path = "ui/mount.rs"]
 mod mount;
@@ -44,9 +39,8 @@ pub use direct::{acacia_ui_presentation_execute, acacia_ui_presentation_result_r
 #[path = "ui/text_renderer.rs"]
 mod text_renderer;
 pub use text_renderer::{
-    FfiTextRenderer, acacia_ui_text_renderer_add, acacia_ui_text_renderer_get,
-    acacia_ui_text_renderer_remove, acacia_ui_text_renderer_set, acacia_ui_text_renderer_text_read,
-    acacia_ui_text_renderer_text_set,
+    FfiTextRenderer, acacia_ui_text_renderer_add, acacia_ui_text_renderer_get, acacia_ui_text_renderer_remove,
+    acacia_ui_text_renderer_set, acacia_ui_text_renderer_text_read, acacia_ui_text_renderer_text_set,
 };
 
 pub fn register() {
@@ -56,29 +50,23 @@ pub fn register() {
             20 => {
                 const _: () = assert!(
                     <acacia_ui_mount::UICanvas as acacia_ecs::Component>::ENABLEABLE
-                        == acacia_scripting_ffi::ffi::component_probe::managed_component_enableable(
-                            20,
-                        )
+                        == acacia_scripting_ffi::ffi::component_probe::managed_component_enableable(20,)
                 );
                 Some((
                     acacia_core::ComponentTypeId::of::<acacia_ui_mount::UICanvas>(),
-                    world
-                        .get_component::<acacia_ui_mount::UICanvas>(entity)
-                        .is_some(),
+                    world.get_component::<acacia_ui_mount::UICanvas>(entity).is_some(),
                 ))
             }
             _ => None,
         },
     );
     struct TextRenderer;
-    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<TextRenderer>(
-        |world, entity, kind| match kind {
+    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<TextRenderer>(|world, entity, kind| {
+        match kind {
             65 => {
                 const _: () = assert!(
                     <acacia_ui_mount::TextRenderer as acacia_ecs::Component>::ENABLEABLE
-                        == acacia_scripting_ffi::ffi::component_probe::managed_component_enableable(
-                            65,
-                        )
+                        == acacia_scripting_ffi::ffi::component_probe::managed_component_enableable(65,)
                 );
                 Some((
                     acacia_core::ComponentTypeId::of::<acacia_ui_mount::TextRenderer>(),
@@ -86,8 +74,8 @@ pub fn register() {
                 ))
             }
             _ => None,
-        },
-    );
+        }
+    });
     retain_domain_ffi_exports();
 }
 

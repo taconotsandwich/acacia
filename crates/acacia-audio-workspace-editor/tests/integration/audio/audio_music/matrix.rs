@@ -152,10 +152,7 @@ fn heard_moving_to(saved: &str, label: &str) -> Vec<u32> {
     let id = stage.play(&playable);
     while stage.heard.len() < BAR + 4_000 {
         if stage.heard.len() == LEAD.next_multiple_of(BLOCK) {
-            stage
-                .events()
-                .set_parameter_label(id, "surface", label)
-                .unwrap();
+            stage.events().set_parameter_label(id, "surface", label).unwrap();
             stage.update();
         }
         stage.render(BLOCK);
@@ -200,9 +197,7 @@ fn a_rule_typed_here_saves_reopens_and_fires_in_an_engine_at_its_sync_point() {
 
     editor.type_into(RULES, ROWS);
     editor.settle_status("Unsaved changes");
-    editor.settle("the refusal clears", |editor| {
-        editor.shown(DIAGNOSTICS).is_empty()
-    });
+    editor.settle("the refusal clears", |editor| editor.shown(DIAGNOSTICS).is_empty());
     assert_eq!(editor.disk(EVENT_PATH), SEED);
 
     // The runtime's order: both labels first, then the list among equals.
@@ -241,14 +236,10 @@ fn a_rule_typed_here_saves_reopens_and_fires_in_an_engine_at_its_sync_point() {
     }
 
     editor.click(CLOSE);
-    editor.settle("the document closes", |editor| {
-        editor.shown(STATUS).is_empty()
-    });
+    editor.settle("the document closes", |editor| editor.shown(STATUS).is_empty());
     editor.open_asset(EVENT_PATH);
     editor.open_panel(RULES);
-    editor.settle("the rows come back as typed", |editor| {
-        editor.shown(RULES) == ROWS
-    });
+    editor.settle("the rows come back as typed", |editor| editor.shown(RULES) == ROWS);
     assert_eq!(editor.disk(EVENT_PATH), saved);
 
     // The file this window wrote, in a real engine: the winner's next beat, not
@@ -300,9 +291,7 @@ fn a_renamed_label_follows_into_the_cases_and_every_rule_naming_it() {
     editor.type_into("sync-parameter-default", "moss");
     editor.click("sync-parameter-set");
     editor.settle("the list reads the new labels", |editor| {
-        editor
-            .shown("sync-parameter-list")
-            .contains("surface: labeled")
+        editor.shown("sync-parameter-list").contains("surface: labeled")
     });
     editor.open_panel(RULES);
     let respelled = renamed.replace("stone", "granite");
@@ -373,10 +362,7 @@ fn an_override_a_segment_lacks_is_refused_with_its_reason_until_every_segment_ta
             assert!(result.is_success(), "{path}: {result:?}");
         }
     });
-    let seed = SEED
-        .replace(GRASS, HIT)
-        .replace(STONE, HIT)
-        .replace(BRIDGE, PLAIN);
+    let seed = SEED.replace(GRASS, HIT).replace(STONE, HIT).replace(BRIDGE, PLAIN);
     editor.write_outside(EVENT_PATH, &seed);
     editor.open_asset(EVENT_PATH);
     editor.open_panel(CHILD_PARAMETERS);
@@ -393,13 +379,8 @@ fn an_override_a_segment_lacks_is_refused_with_its_reason_until_every_segment_ta
     assert_eq!(editor.disk(EVENT_PATH), seed);
 
     // Once every segment has the parameter, the same override saves.
-    editor.type_into(
-        CASES,
-        &format!("{WET} = {HIT}\nstone = {HIT}\nwater = {HIT}"),
-    );
-    editor.settle("the refusal clears", |editor| {
-        editor.shown(DIAGNOSTICS).is_empty()
-    });
+    editor.type_into(CASES, &format!("{WET} = {HIT}\nstone = {HIT}\nwater = {HIT}"));
+    editor.settle("the refusal clears", |editor| editor.shown(DIAGNOSTICS).is_empty());
     editor.click(SAVE);
     editor.settle_status("Saved");
     assert!(editor.shown(DIAGNOSTICS).is_empty());

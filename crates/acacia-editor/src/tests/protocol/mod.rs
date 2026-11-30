@@ -41,10 +41,6 @@ fn parse_refresh_hints_round_trips_every_variant() {
         EditorRefreshHint::Jobs,
     ] {
         let name = format!("{hint:?}");
-        assert_eq!(
-            parse_refresh_hints(std::slice::from_ref(&name)),
-            vec![hint],
-            "{name}"
-        );
+        assert_eq!(parse_refresh_hints(std::slice::from_ref(&name)), vec![hint], "{name}");
     }
 }

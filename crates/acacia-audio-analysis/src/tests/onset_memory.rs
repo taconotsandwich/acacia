@@ -6,9 +6,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 fn onset_rejection_is_allocation_free_and_failed_preparation_releases_its_charge() {
     let options = OnsetOptions::default();
     let memory = AudioMemory::default();
-    memory
-        .set_limit(Some(AudioMemoryCategory::Analysis), 0)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Analysis), 0).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
             OnsetAnalyzer::new(&options, 48_000, Some(&memory)),
@@ -17,9 +15,7 @@ fn onset_rejection_is_allocation_free_and_failed_preparation_releases_its_charge
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Analysis), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Analysis), u64::MAX).unwrap();
     let analyzer = OnsetAnalyzer::new(&options, 48_000, Some(&memory)).unwrap();
     let required = memory.usage(None).reserved_bytes;
     drop(analyzer);

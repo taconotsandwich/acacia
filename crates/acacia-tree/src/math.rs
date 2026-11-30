@@ -7,8 +7,7 @@ use crate::error::TreeError;
 use crate::leaves::leaf_codec;
 use crate::text::round_trip_single;
 use crate::values::{
-    byte_item, int32s, integers_value, out_of_range, require_array_between, singles, singles_value,
-    to_finite_single,
+    byte_item, int32s, integers_value, out_of_range, require_array_between, singles, singles_value, to_finite_single,
 };
 use acacia_binary::Value;
 use alloc::format;
@@ -56,12 +55,7 @@ pub struct Rect {
 
 impl Rect {
     pub const fn new(x: f32, y: f32, width: f32, height: f32) -> Self {
-        Self {
-            x,
-            y,
-            width,
-            height,
-        }
+        Self { x, y, width, height }
     }
 }
 
@@ -108,15 +102,14 @@ leaf_codec!(Vec4, |value| singles_value(&value.to_array()), |tree| {
     singles(tree, "ToVector4", ["x", "y", "z", "w"]).map(Vec4::from_array)
 });
 
-leaf_codec!(Quat, |value| write_rotation(*value), |tree| read_rotation(
-    tree
-));
+leaf_codec!(Quat, |value| write_rotation(*value), |tree| read_rotation(tree));
 
-leaf_codec!(
-    Mat4,
-    |value| singles_value(&value.to_cols_array()),
-    |tree| singles(tree, "ToMatrix4x4", MATRIX_LABELS).map(|items| Mat4::from_cols_array(&items))
-);
+leaf_codec!(Mat4, |value| singles_value(&value.to_cols_array()), |tree| singles(
+    tree,
+    "ToMatrix4x4",
+    MATRIX_LABELS
+)
+.map(|items| Mat4::from_cols_array(&items)));
 
 leaf_codec!(
     IVec2,
@@ -168,12 +161,7 @@ fn read_rotation(tree: &Value) -> Result<Quat, TreeError> {
     }
     let length = libm::sqrtf(length_squared(components));
     let [x, y, z, w] = components;
-    Ok(Quat::from_xyzw(
-        x / length,
-        y / length,
-        z / length,
-        w / length,
-    ))
+    Ok(Quat::from_xyzw(x / length, y / length, z / length, w / length))
 }
 
 fn unit_interval(value: f32) -> bool {
@@ -181,12 +169,7 @@ fn unit_interval(value: f32) -> bool {
 }
 
 fn channels(value: &Color) -> [(f32, &'static str); 4] {
-    [
-        (value.r, "r"),
-        (value.g, "g"),
-        (value.b, "b"),
-        (value.a, "a"),
-    ]
+    [(value.r, "r"), (value.g, "g"), (value.b, "b"), (value.a, "a")]
 }
 
 leaf_codec!(Color, |value| write_color(value), |tree| read_color(tree));
@@ -196,9 +179,7 @@ fn write_color(value: &Color) -> Result<Value, TreeError> {
         .into_iter()
         .find(|(channel, _)| !unit_interval(*channel))
     {
-        return Err(TreeError::new(format!(
-            "{name} must be finite and in [0, 1]."
-        )));
+        return Err(TreeError::new(format!("{name} must be finite and in [0, 1].")));
     }
     singles_value(&[value.r, value.g, value.b, value.a])
 }
@@ -266,10 +247,7 @@ fn rect_int_problem(position: IVec2, size: IVec2) -> Option<String> {
     } else if i64::from(position.x) + i64::from(size.x) > i64::from(i32::MAX)
         || i64::from(position.y) + i64::from(size.y) > i64::from(i32::MAX)
     {
-        Some(format!(
-            "{} + size overflows int.",
-            vector2_int_text(position)
-        ))
+        Some(format!("{} + size overflows int.", vector2_int_text(position)))
     } else {
         None
     }
@@ -307,10 +285,7 @@ leaf_codec!(
 
 leaf_codec!(
     RangeInt,
-    |value| Ok(integers_value(&[
-        i64::from(value.start),
-        i64::from(value.length)
-    ])),
+    |value| Ok(integers_value(&[i64::from(value.start), i64::from(value.length)])),
     |tree| {
         let [start, length] = int32s(tree, "ToRangeInt", ["start", "length"])?;
         Ok(RangeInt::new(start, length))

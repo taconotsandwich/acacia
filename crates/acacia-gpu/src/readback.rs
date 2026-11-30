@@ -2,24 +2,17 @@ mod registry;
 pub use registry::{ReadbackHandle, ReadbackRegistry, ReadbackRequest, ReadbackStatus};
 
 use crate::api::{
-    Buffer, BufferDescriptor, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo,
-    Texture,
+    Buffer, BufferDescriptor, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture,
 };
 use crate::device::GpuDevice;
 use crate::error::GpuError;
 use crate::{
-    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, Origin3d, SubmissionId,
-    TexelCopyBufferLayout, TextureAspect,
+    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, Origin3d, SubmissionId, TexelCopyBufferLayout, TextureAspect,
 };
 
 const BYTES_PER_PIXEL: u32 = 4;
 
-pub async fn read_texture_rgba8(
-    gpu: &GpuDevice,
-    texture: &Texture,
-    width: u32,
-    height: u32,
-) -> Vec<u8> {
+pub async fn read_texture_rgba8(gpu: &GpuDevice, texture: &Texture, width: u32, height: u32) -> Vec<u8> {
     let row_bytes = (width * BYTES_PER_PIXEL) as usize;
     let mut result = vec![0; row_bytes * height as usize];
     read_texture_rgba8_into(gpu, texture, width, height, &mut result, row_bytes)
@@ -67,12 +60,7 @@ pub(crate) struct TextureCopy {
 impl TextureCopy {
     /// Encode and submit a copy of `width` x `height` pixels from the origin
     /// of the first mip of `texture`.
-    pub(crate) fn submit(
-        gpu: &GpuDevice,
-        texture: &Texture,
-        width: u32,
-        height: u32,
-    ) -> Result<Self, GpuError> {
+    pub(crate) fn submit(gpu: &GpuDevice, texture: &Texture, width: u32, height: u32) -> Result<Self, GpuError> {
         let padded_row_bytes = padded_row_bytes(width);
         let staging = gpu.create_buffer(&BufferDescriptor {
             label: Some("read texture rgba8"),
@@ -137,14 +125,7 @@ impl TextureCopy {
             0..self.staging.size(),
             Some(self.submission),
             |rows: &[u8]| {
-                unpad_rows(
-                    rows,
-                    padded_row_bytes,
-                    row_bytes,
-                    out,
-                    row_stride,
-                    swap_red_blue,
-                );
+                unpad_rows(rows, padded_row_bytes, row_bytes, out, row_stride, swap_red_blue);
             },
         )
         .await
@@ -171,10 +152,7 @@ fn unpad_rows(
         out[..rows.len()].copy_from_slice(rows);
         return;
     }
-    for (source, target) in rows
-        .chunks_exact(padded_row_bytes)
-        .zip(out.chunks_mut(row_stride))
-    {
+    for (source, target) in rows.chunks_exact(padded_row_bytes).zip(out.chunks_mut(row_stride)) {
         let target = &mut target[..row_bytes];
         target.copy_from_slice(&source[..row_bytes]);
         if swap_red_blue {

@@ -9,10 +9,7 @@ fn processed_removals_prune_known_subtrees_without_forgetting_siblings() {
         "assets/group-sibling/b.gltf".to_string(),
     ]);
     record_known_path(&mut known, "assets/group", EventState::Removed);
-    assert_eq!(
-        known,
-        BTreeSet::from(["assets/group-sibling/b.gltf".to_string()])
-    );
+    assert_eq!(known, BTreeSet::from(["assets/group-sibling/b.gltf".to_string()]));
     record_known_path(&mut known, "assets/renamed/a.gltf", EventState::Present);
     record_known_path(&mut known, "assets/renamed", EventState::Removed);
     record_known_path(&mut known, "assets/final/a.gltf", EventState::Present);
@@ -36,10 +33,7 @@ fn indexed_missing_paths_are_reconciled_without_becoming_permanent_known_history
     let mut candidates = known.clone();
     candidates.insert("assets/indexed-missing.bin".to_string());
     let changes = reconcile_paths(project.path(), candidates).expect("reconcile indexed input");
-    assert!(changes.contains(&(
-        "assets/indexed-missing.bin".to_string(),
-        EventState::Removed
-    )));
+    assert!(changes.contains(&("assets/indexed-missing.bin".to_string(), EventState::Removed)));
     for (path, state) in changes {
         record_known_path(&mut known, &path, state);
     }
@@ -69,11 +63,5 @@ fn reconciliation_includes_current_sources_and_missing_indexed_inputs() {
 fn an_unreadable_scan_is_not_reported_as_a_missing_source() {
     let project = tempfile::tempdir().expect("project");
     std::fs::write(project.path().join("assets"), "not a directory").expect("block directory");
-    assert!(
-        reconcile_paths(
-            project.path(),
-            BTreeSet::from(["assets/hero.gltf".to_string(),])
-        )
-        .is_err()
-    );
+    assert!(reconcile_paths(project.path(), BTreeSet::from(["assets/hero.gltf".to_string(),])).is_err());
 }

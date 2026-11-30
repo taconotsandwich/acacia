@@ -38,13 +38,7 @@ impl ImmediateDrawQueue {
         self.push_line_to(ImmediateDrawLayer::Overlay, start, end, color);
     }
 
-    pub fn push_line_to(
-        &mut self,
-        layer: ImmediateDrawLayer,
-        start: [f32; 3],
-        end: [f32; 3],
-        color: [f32; 4],
-    ) {
+    pub fn push_line_to(&mut self, layer: ImmediateDrawLayer, start: [f32; 3], end: [f32; 3], color: [f32; 4]) {
         let lines = &mut self.batch_mut(layer).lines;
         lines.push(ImmediateVertex::new(start, color));
         lines.push(ImmediateVertex::new(end, color));
@@ -56,28 +50,15 @@ impl ImmediateDrawQueue {
         self.push_vertex_to(ImmediateDrawLayer::DepthTested, position, color);
     }
 
-    pub fn push_vertex_to(
-        &mut self,
-        layer: ImmediateDrawLayer,
-        position: [f32; 3],
-        color: [f32; 4],
-    ) {
-        self.batch_mut(layer)
-            .lines
-            .push(ImmediateVertex::new(position, color));
+    pub fn push_vertex_to(&mut self, layer: ImmediateDrawLayer, position: [f32; 3], color: [f32; 4]) {
+        self.batch_mut(layer).lines.push(ImmediateVertex::new(position, color));
     }
 
     pub fn push_triangle(&mut self, a: [f32; 3], b: [f32; 3], c: [f32; 3], color: [f32; 4]) {
         self.push_triangle_to(ImmediateDrawLayer::DepthTested, a, b, c, color);
     }
 
-    pub fn push_overlay_triangle(
-        &mut self,
-        a: [f32; 3],
-        b: [f32; 3],
-        c: [f32; 3],
-        color: [f32; 4],
-    ) {
+    pub fn push_overlay_triangle(&mut self, a: [f32; 3], b: [f32; 3], c: [f32; 3], color: [f32; 4]) {
         self.push_triangle_to(ImmediateDrawLayer::Overlay, a, b, c, color);
     }
 
@@ -104,13 +85,7 @@ impl ImmediateDrawQueue {
         self.push_wire_box_to(ImmediateDrawLayer::Overlay, min, max, color);
     }
 
-    pub fn push_wire_box_to(
-        &mut self,
-        layer: ImmediateDrawLayer,
-        min: [f32; 3],
-        max: [f32; 3],
-        color: [f32; 4],
-    ) {
+    pub fn push_wire_box_to(&mut self, layer: ImmediateDrawLayer, min: [f32; 3], max: [f32; 3], color: [f32; 4]) {
         let corners = [
             [min[0], min[1], min[2]],
             [max[0], min[1], min[2]],

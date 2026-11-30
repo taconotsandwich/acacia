@@ -55,11 +55,7 @@ fn tick_streaming_unloads_tiles_outside_radius() {
     });
     let rt = build_runtime();
     let r = rt.block_on(async { tiled.tick_streaming(&tokio::runtime::Handle::current()) });
-    assert_eq!(
-        r.unloaded, 9,
-        "every tile must be evicted (loaded={})",
-        r.loaded
-    );
+    assert_eq!(r.unloaded, 9, "every tile must be evicted (loaded={})", r.loaded);
     assert_eq!(tiled.loaded_tile_count(), 0);
 }
 
@@ -255,10 +251,7 @@ fn tick_streaming_handles_corrupt_bytes() {
     let (loaded, _, pending, failed) = drive_until_idle(&rt, &tiled, 20);
     assert_eq!(loaded, 0, "corrupt tile must not be loaded");
     assert_eq!(pending, 0, "pending must drain even on decode failure");
-    assert!(
-        failed >= 1,
-        "decode failure should increment failed counter"
-    );
+    assert!(failed >= 1, "decode failure should increment failed counter");
     assert!(
         !tiled.is_loaded(TileCoord::new(0, 0)),
         "corrupt tile must not be present in the loaded set"

@@ -18,10 +18,7 @@ pub enum InterestError {
 
 impl InterestTracker {
     pub(crate) fn synchronize_peers(&mut self, generation: u64, peers: &[ConnectionId]) {
-        if self
-            .bridge_generation
-            .is_some_and(|previous| previous != generation)
-        {
+        if self.bridge_generation.is_some_and(|previous| previous != generation) {
             let clients: Vec<_> = self.client_sets.keys().copied().collect();
             for client in clients {
                 self.remove_client(client);
@@ -40,35 +37,25 @@ impl InterestTracker {
         for &peer in peers {
             if !self.has_client(peer) {
                 self.add_client(peer);
-                self.set_client_view(peer, None)
-                    .expect("newly registered client");
+                self.set_client_view(peer, None).expect("newly registered client");
             }
         }
     }
 
     /// Select a spatial view, or `None` for explicit subscriptions only.
-    pub fn set_client_view(
-        &mut self,
-        client: ConnectionId,
-        view: Option<(Vec3, f32)>,
-    ) -> Result<(), InterestError> {
+    pub fn set_client_view(&mut self, client: ConnectionId, view: Option<(Vec3, f32)>) -> Result<(), InterestError> {
         if !self.has_client(client) {
             return Err(InterestError::UnknownClient);
         }
         if let Some((origin, radius)) = view {
-            if !origin.is_finite()
-                || !radius.is_finite()
-                || radius < 0.0
-                || radius > self.config.cell_size * 16.0
-            {
+            if !origin.is_finite() || !radius.is_finite() || radius < 0.0 || radius > self.config.cell_size * 16.0 {
                 return Err(InterestError::InvalidView);
             }
             self.view_origins.insert(client, origin);
         } else {
             self.view_origins.remove(&client);
         }
-        self.client_radii
-            .insert(client, view.map(|(_, radius)| radius));
+        self.client_radii.insert(client, view.map(|(_, radius)| radius));
         Ok(())
     }
 
@@ -108,9 +95,7 @@ impl InterestTracker {
         if !position.is_finite() {
             return Err(InterestError::InvalidView);
         }
-        if self.grid.len() >= crate::replication::MAX_ACTIVE_NETWORK_ENTITIES
-            && !self.grid.contains(entity)
-        {
+        if self.grid.len() >= crate::replication::MAX_ACTIVE_NETWORK_ENTITIES && !self.grid.contains(entity) {
             return Err(InterestError::EntityLimit);
         }
         if self.grid.contains(entity) {

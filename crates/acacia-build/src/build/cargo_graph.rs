@@ -41,12 +41,7 @@ fn plugin_metadata_command(
     let manifest_path = crate_dir.join("Cargo.toml");
     let mut command = cargo_metadata_command(engine_root, &manifest_path, target_triple)?;
     command.current_dir(crate_dir);
-    acacia_project::native_plugins::configure_native_plugin_build(
-        &mut command,
-        cargo_manifest,
-        features,
-        server,
-    );
+    acacia_project::native_plugins::configure_native_plugin_build(&mut command, cargo_manifest, features, server);
     Ok(command)
 }
 
@@ -62,23 +57,14 @@ fn plugin_target_directory_from_command(
         command,
         &format!("native plugin '{package_name}' dependency graph"),
     )
-    .map_err(|error| {
-        super::native_plugins::explain_engine_checkout(crate_dir.as_std_path(), error)
-    })?;
+    .map_err(|error| super::native_plugins::explain_engine_checkout(crate_dir.as_std_path(), error))?;
     package_id(&metadata, &manifest_path, package_name)?;
     Ok(metadata.target_directory)
 }
 
-pub(super) fn validate_generated_host_graph(
-    ctx: &BuildContext,
-    host_manifest_path: &Path,
-) -> Result<(), CliError> {
+pub(super) fn validate_generated_host_graph(ctx: &BuildContext, host_manifest_path: &Path) -> Result<(), CliError> {
     let host_manifest_path = cargo_path(host_manifest_path)?;
-    let mut command = cargo_metadata_command(
-        &super::workspace_root(),
-        host_manifest_path,
-        ctx.rust_target(),
-    )?;
+    let mut command = cargo_metadata_command(&super::workspace_root(), host_manifest_path, ctx.rust_target())?;
     let metadata = run_cargo_metadata(ctx, &mut command, "generated release host graph")?;
     package_id(&metadata, host_manifest_path, "acacia-runtime-host")?;
     let mut graph = release_graph_from_cargo_tree(ctx, host_manifest_path, ctx.rust_target())?;
@@ -94,8 +80,7 @@ pub(super) fn validate_generated_host_graph(
 }
 
 fn cargo_path(path: &Path) -> Result<&Utf8Path, CliError> {
-    Utf8Path::from_path(path)
-        .ok_or_else(|| CliError::Other(format!("Cargo path is not UTF-8: {path:?}")))
+    Utf8Path::from_path(path).ok_or_else(|| CliError::Other(format!("Cargo path is not UTF-8: {path:?}")))
 }
 
 fn cargo_metadata_command(
@@ -117,8 +102,7 @@ fn cargo_metadata_command(
 
 fn cargo_command(engine_root: &Path) -> Result<Command, CliError> {
     let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
-        .map_err(CliError::Other)?;
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root).map_err(CliError::Other)?;
     Ok(command)
 }
 
@@ -140,11 +124,7 @@ fn release_graph_from_cargo_tree(
     parse_release_graph(&String::from_utf8_lossy(&output.stdout))
 }
 
-fn run_cargo_metadata(
-    ctx: &BuildContext,
-    command: &mut Command,
-    description: &str,
-) -> Result<Metadata, CliError> {
+fn run_cargo_metadata(ctx: &BuildContext, command: &mut Command, description: &str) -> Result<Metadata, CliError> {
     let output = ctx.run_command(command, description)?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -160,11 +140,7 @@ fn run_cargo_metadata(
     })
 }
 
-fn package_id(
-    metadata: &Metadata,
-    manifest_path: &Utf8Path,
-    package_name: &str,
-) -> Result<PackageId, CliError> {
+fn package_id(metadata: &Metadata, manifest_path: &Utf8Path, package_name: &str) -> Result<PackageId, CliError> {
     let expected = manifest_path
         .canonicalize()
         .unwrap_or_else(|_| manifest_path.as_std_path().to_path_buf());
@@ -255,16 +231,12 @@ fn parse_release_graph(output: &str) -> Result<ReleaseGraph, CliError> {
             )));
         }
 
-        graph
-            .packages
-            .entry(package_name.to_string())
-            .or_default()
-            .extend(
-                feature_list
-                    .split(',')
-                    .filter(|feature| !feature.is_empty())
-                    .map(str::to_string),
-            );
+        graph.packages.entry(package_name.to_string()).or_default().extend(
+            feature_list
+                .split(',')
+                .filter(|feature| !feature.is_empty())
+                .map(str::to_string),
+        );
     }
     Ok(graph)
 }
@@ -283,9 +255,7 @@ fn validate_release_graph(
                 TargetPlatform::MacOS | TargetPlatform::Linux | TargetPlatform::Windows
             ))
     {
-        return Err(CliError::Other(
-            "tool projects require a desktop std host".to_owned(),
-        ));
+        return Err(CliError::Other("tool projects require a desktop std host".to_owned()));
     }
     if host_kind.is_no_std() {
         validate_no_std_graph(graph, target)?;
@@ -312,10 +282,7 @@ fn validate_release_graph(
             let forbidden = feature == "authoring"
                 || feature == "hot-reload"
                 || feature.starts_with("editor-")
-                || (package_name == "acacia-dylib"
-                    && feature == "loader"
-                    && !managed_loader
-                    && !dylib_plugins)
+                || (package_name == "acacia-dylib" && feature == "loader" && !managed_loader && !dylib_plugins)
                 || (matches!(package_name.as_str(), "acacia-app" | "acacia-runtime")
                     && feature == "native-plugin-dylib"
                     && !dylib_plugins);
@@ -338,19 +305,14 @@ fn validate_release_graph(
         // Authoring tools can open additional offscreen devices through explicit
         // backend factories. The application's default device still uses the
         // platform backend, enforced above and by its presence below.
-        if project_kind == ProjectKind::Runtime
-            && package != expected_backend
-            && graph.packages.contains_key(package)
-        {
+        if project_kind == ProjectKind::Runtime && package != expected_backend && graph.packages.contains_key(package) {
             return release_graph_error(&format!(
                 "GPU backend '{package}' on a target that links '{expected_backend}'"
             ));
         }
     }
     if graph.packages.contains_key("acacia-gpu") && !graph.packages.contains_key(expected_backend) {
-        return release_graph_error(&format!(
-            "GPU graph without the target backend '{expected_backend}'"
-        ));
+        return release_graph_error(&format!("GPU graph without the target backend '{expected_backend}'"));
     }
     Ok(())
 }
@@ -400,11 +362,7 @@ fn forbidden_release_package(name: &str) -> Option<&'static str> {
         Some("editor")
     } else if matches!(
         name,
-        "acacia-build"
-            | "acacia-import"
-            | "acacia-import-cli"
-            | "acacia-import-support"
-            | "acacia-project"
+        "acacia-build" | "acacia-import" | "acacia-import-cli" | "acacia-import-support" | "acacia-project"
     ) {
         Some("authoring")
     } else {
@@ -428,11 +386,7 @@ fn no_std_graph_error(finding: &str) -> Result<(), CliError> {
 #[path = "../tests/build/cargo_graph/mod.rs"]
 mod tests;
 
-fn tree_command(
-    engine_root: &Path,
-    manifest_path: &Utf8Path,
-    target_triple: &str,
-) -> Result<Command, CliError> {
+fn tree_command(engine_root: &Path, manifest_path: &Utf8Path, target_triple: &str) -> Result<Command, CliError> {
     let mut command = cargo_command(engine_root)?;
     command
         .arg("tree")

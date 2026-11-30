@@ -135,9 +135,7 @@ impl SkyGpu {
                 },
                 BindGroupEntry {
                     binding: 2,
-                    resource: BindingResource::TextureView(
-                        resources.textures.view(lut.transmittance)?,
-                    ),
+                    resource: BindingResource::TextureView(resources.textures.view(lut.transmittance)?),
                 },
                 BindGroupEntry {
                     binding: 3,

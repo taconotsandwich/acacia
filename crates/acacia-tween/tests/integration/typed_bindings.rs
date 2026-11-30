@@ -2,8 +2,8 @@ use super::outcomes::reported_outcome;
 use acacia_core::ComponentTypeId;
 use acacia_ecs::World;
 use acacia_tween::{
-    Tween, TweenBinding, TweenClip, TweenClock, TweenError, TweenOutcome, TweenSettings,
-    TweenTarget, TweenUpdatePhase, runtime,
+    Tween, TweenBinding, TweenClip, TweenClock, TweenError, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase,
+    runtime,
 };
 use glam::{Quat, Vec2, Vec3, Vec4};
 use std::{alloc::Layout, mem::offset_of};
@@ -12,13 +12,9 @@ use std::{alloc::Layout, mem::offset_of};
 fn offset_destinations_require_registered_metadata_and_match_its_value_type() {
     let mut world = World::new();
     let id = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        id,
-        Layout::from_size_align(32, 4).unwrap(),
-        None,
-        None,
-        "Bytes",
-    );
+    world
+        .component_registry_mut()
+        .register_by_id(id, Layout::from_size_align(32, 4).unwrap(), None, None, "Bytes");
     let entity = world.spawn();
     world.add_component_by_id(entity, id, &[0; 32]).unwrap();
     let scalar = TweenClip::to(
@@ -28,15 +24,9 @@ fn offset_destinations_require_registered_metadata_and_match_its_value_type() {
         Default::default(),
     )
     .unwrap();
-    assert!(matches!(
-        scalar.play(&mut world),
-        Err(TweenError::MissingBinding)
-    ));
+    assert!(matches!(scalar.play(&mut world), Err(TweenError::MissingBinding)));
     TweenBinding::<Vec3>::register(&mut world, id, "vector", 4).unwrap();
-    assert!(matches!(
-        scalar.play(&mut world),
-        Err(TweenError::TypeMismatch)
-    ));
+    assert!(matches!(scalar.play(&mut world), Err(TweenError::TypeMismatch)));
     let handle = TweenClip::to(
         TweenTarget::<Vec3>::field(entity, id, 4).unwrap(),
         Vec3::ONE,
@@ -172,23 +162,16 @@ fn native_fields_use_typed_accessors_for_every_supported_value() {
     scalar.pause(&mut world).unwrap();
     world.remove_component::<Values>(e);
     tick(&mut world);
-    assert_eq!(
-        reported_outcome(&mut world, &scalar),
-        TweenOutcome::BindingInvalidated
-    );
+    assert_eq!(reported_outcome(&mut world, &scalar), TweenOutcome::BindingInvalidated);
 }
 
 #[test]
 fn byte_field_metadata_validates_layout_and_rejects_redefinition() {
     let mut world = World::new();
     let id = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        id,
-        Layout::from_size_align(32, 4).unwrap(),
-        None,
-        None,
-        "Bytes",
-    );
+    world
+        .component_registry_mut()
+        .register_by_id(id, Layout::from_size_align(32, 4).unwrap(), None, None, "Bytes");
     let binding = TweenBinding::<Vec3>::register(&mut world, id, "nested.vector", 4).unwrap();
     assert_eq!(binding.byte_offset(), 4);
     assert_eq!(
@@ -203,13 +186,7 @@ fn byte_field_metadata_validates_layout_and_rejects_redefinition() {
         TweenBinding::<f32>::register(&mut world, id, "nested.vector", 4),
         Err(TweenError::TypeMismatch)
     );
-    for (path, offset) in [
-        ("", 0),
-        ("a..b", 0),
-        ("bad", 2),
-        ("large", 28),
-        ("overflow", u32::MAX),
-    ] {
+    for (path, offset) in [("", 0), ("a..b", 0), ("bad", 2), ("large", 28), ("overflow", u32::MAX)] {
         assert!(TweenBinding::<Vec3>::register(&mut world, id, path, offset).is_err());
     }
     let e = world.spawn();

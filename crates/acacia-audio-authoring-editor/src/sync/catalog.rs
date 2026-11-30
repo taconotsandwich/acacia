@@ -4,15 +4,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_audio::{
-    AudioEventDefinition, BuiltinParameter, Instrument, ParameterDefinition, ParameterFlags,
-    ParameterKind,
+    AudioEventDefinition, BuiltinParameter, Instrument, ParameterDefinition, ParameterFlags, ParameterKind,
 };
 use acacia_audio_event_model::dialogue::DIALOGUE_WILDCARD;
 
 use super::modulator_form::named;
-use super::names::{
-    SyncTarget, visit_binding_parameters, visit_labels, visit_parameters, visit_triggers,
-};
+use super::names::{SyncTarget, visit_binding_parameters, visit_labels, visit_parameters, visit_triggers};
 use super::parameters::scope_name;
 use acacia_audio_session_editor::catalog::ProjectDocuments;
 use acacia_audio_session_editor::document::MIXER_SETTINGS_PATH;
@@ -83,27 +80,17 @@ fn parameter_entries(documents: &ProjectDocuments) -> Vec<SyncEntry> {
             });
         });
     }
-    visit_binding_parameters(
-        &mut documents.mixer.bus_bindings.clone(),
-        &mut |site, name| {
-            uses.entry(name.clone()).or_default().push(SyncUse {
-                path: MIXER_SETTINGS_PATH.to_string(),
-                site,
-            });
-        },
-    );
+    visit_binding_parameters(&mut documents.mixer.bus_bindings.clone(), &mut |site, name| {
+        uses.entry(name.clone()).or_default().push(SyncUse {
+            path: MIXER_SETTINGS_PATH.to_string(),
+            site,
+        });
+    });
     uses.into_iter()
         .map(|(name, uses)| {
-            let switch = documents
-                .events
-                .iter()
-                .any(|(_, event)| selects_by_label(event, &name));
+            let switch = documents.events.iter().any(|(_, event)| selects_by_label(event, &name));
             SyncEntry {
-                kind: if switch {
-                    SyncKind::Switch
-                } else {
-                    SyncKind::Rtpc
-                },
+                kind: if switch { SyncKind::Switch } else { SyncKind::Rtpc },
                 scope: scope_of(documents, &name),
                 values: if switch {
                     label_values(documents, &name)
@@ -118,9 +105,10 @@ fn parameter_entries(documents: &ProjectDocuments) -> Vec<SyncEntry> {
 }
 
 fn selects_by_label(event: &AudioEventDefinition, name: &str) -> bool {
-    let labeled = event.parameters.iter().any(|definition| {
-        definition.name == name && matches!(definition.kind, ParameterKind::Labeled { .. })
-    });
+    let labeled = event
+        .parameters
+        .iter()
+        .any(|definition| definition.name == name && matches!(definition.kind, ParameterKind::Labeled { .. }));
     labeled
         || match &event.instrument {
             Instrument::Switch(switch) => switch.parameter == name,
@@ -252,10 +240,7 @@ pub(super) fn matches_search(entry: &SyncEntry, search: &str) -> bool {
     search.is_empty()
         || holds(&entry.name)
         || entry.values.iter().any(|value| holds(value))
-        || entry
-            .uses
-            .iter()
-            .any(|used| holds(&used.path) || holds(&used.site))
+        || entry.uses.iter().any(|used| holds(&used.path) || holds(&used.site))
 }
 
 /// What is wrong across the project, one line each.
@@ -279,10 +264,7 @@ pub(super) fn project_problems(documents: &ProjectDocuments) -> Vec<String> {
             let scopes: Vec<String> = declarations(documents, name)
                 .map(|(path, definition)| format!("{} in {path}", scope_name(definition.flags)))
                 .collect();
-            problems.push(format!(
-                "'{name}' has more than one scope: {}.",
-                scopes.join(", ")
-            ));
+            problems.push(format!("'{name}' has more than one scope: {}.", scopes.join(", ")));
         }
     }
     for (index, (path, group)) in documents.state_groups.iter().enumerate() {
@@ -302,12 +284,8 @@ pub(super) fn project_problems(documents: &ProjectDocuments) -> Vec<String> {
 }
 
 /// Two documents whose shared declarations of `name` the runtime would refuse.
-fn shared_conflict<'a>(
-    documents: &'a ProjectDocuments,
-    name: &'a str,
-) -> Option<(&'a str, &'a str)> {
-    let mut shared = declarations(documents, name)
-        .filter(|(_, definition)| definition.flags.intersects(SCOPE_FLAGS));
+fn shared_conflict<'a>(documents: &'a ProjectDocuments, name: &'a str) -> Option<(&'a str, &'a str)> {
+    let mut shared = declarations(documents, name).filter(|(_, definition)| definition.flags.intersects(SCOPE_FLAGS));
     let (first, definition) = shared.next()?;
     shared
         .find(|(_, other)| *other != definition)
@@ -424,9 +402,7 @@ pub(super) fn check_scope(
     }
     let mut declared = declarations(documents, name);
     let Some((first, definition)) = declared.next() else {
-        return Err(format!(
-            "No event declares '{name}', so it has no scope to set."
-        ));
+        return Err(format!("No event declares '{name}', so it has no scope to set."));
     };
     if flags.is_empty() {
         return Ok(flags);

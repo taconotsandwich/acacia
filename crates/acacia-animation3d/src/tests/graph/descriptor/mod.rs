@@ -78,10 +78,7 @@ fn animation_graph_loader_decodes_runtime_binary_shape() {
     assert_eq!(compiled.parameter_layout.float_index("speed"), Some(0));
     assert_eq!(compiled.clip_references, vec![clip_id]);
     assert_eq!(ctx.dependencies, vec![clip_id]);
-    assert!(matches!(
-        compiled.nodes.last(),
-        Some(GraphNode::Output { .. })
-    ));
+    assert!(matches!(compiled.nodes.last(), Some(GraphNode::Output { .. })));
     assert!(compiled.nodes.iter().any(|node| {
         matches!(
             node,
@@ -189,10 +186,7 @@ fn compile_descriptor_builds_typed_graph() {
     assert_eq!(compiled.parameter_layout.trigger_index("jump"), Some(0));
     assert_eq!(compiled.max_concurrent_poses, 5);
     assert_eq!(compiled.clip_references.len(), 3);
-    assert!(matches!(
-        compiled.nodes.last(),
-        Some(GraphNode::Output { .. })
-    ));
+    assert!(matches!(compiled.nodes.last(), Some(GraphNode::Output { .. })));
     let state_node = compiled
         .nodes
         .iter()
@@ -292,13 +286,7 @@ fn compile_descriptor_allocates_look_at_state_per_chain_bone() {
     let compiled = compile_descriptor(&descriptor).expect("compile look-at descriptor");
 
     assert_eq!(compiled.state_size, 48);
-    assert!(matches!(
-        &compiled.nodes[1],
-        GraphNode::LookAt {
-            state_offset: 0,
-            ..
-        }
-    ));
+    assert!(matches!(&compiled.nodes[1], GraphNode::LookAt { state_offset: 0, .. }));
 }
 
 #[test]

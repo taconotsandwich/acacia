@@ -5,10 +5,7 @@ use serde_json::Value;
 use super::{ObjectShape, PropertyValue, TiledObject};
 use crate::tiled_map::TiledParseError;
 
-fn parse_property_value(
-    ptype: &str,
-    pval: Option<&Value>,
-) -> Result<PropertyValue, TiledParseError> {
+fn parse_property_value(ptype: &str, pval: Option<&Value>) -> Result<PropertyValue, TiledParseError> {
     match ptype {
         "string" | "unset" => Ok(PropertyValue::String(property_string(pval)?)),
         "int" => Ok(PropertyValue::Int(property_i64(pval)?)),
@@ -94,19 +91,15 @@ fn parse_point_list(arr: &[Value]) -> Result<Vec<[f64; 2]>, TiledParseError> {
         .collect()
 }
 
-pub(crate) fn parse_properties(
-    v: Option<&Value>,
-) -> Result<BTreeMap<String, PropertyValue>, TiledParseError> {
+pub(crate) fn parse_properties(v: Option<&Value>) -> Result<BTreeMap<String, PropertyValue>, TiledParseError> {
     let mut map = BTreeMap::new();
     let Some(value) = v else {
         return Ok(map);
     };
-    let arr = value
-        .as_array()
-        .ok_or_else(|| TiledParseError::InvalidValue {
-            field: "properties".to_string(),
-            value: value.to_string(),
-        })?;
+    let arr = value.as_array().ok_or_else(|| TiledParseError::InvalidValue {
+        field: "properties".to_string(),
+        value: value.to_string(),
+    })?;
     for prop in arr {
         let name = required_string(prop, "name", "property.name")?;
         let ptype = optional_string(prop, "type", "string", "property.type")?;
@@ -134,12 +127,7 @@ fn required_string(value: &Value, key: &str, field: &str) -> Result<String, Tile
         .ok_or_else(|| invalid(field, value))
 }
 
-fn optional_string(
-    value: &Value,
-    key: &str,
-    default: &str,
-    field: &str,
-) -> Result<String, TiledParseError> {
+fn optional_string(value: &Value, key: &str, default: &str, field: &str) -> Result<String, TiledParseError> {
     match value.get(key) {
         None => Ok(default.to_string()),
         Some(value) => value
@@ -166,24 +154,14 @@ fn required_f64(value: &Value, key: &str, field: &str) -> Result<f64, TiledParse
     value.as_f64().ok_or_else(|| invalid(field, value))
 }
 
-fn optional_f64(
-    value: &Value,
-    key: &str,
-    default: f64,
-    field: &str,
-) -> Result<f64, TiledParseError> {
+fn optional_f64(value: &Value, key: &str, default: f64, field: &str) -> Result<f64, TiledParseError> {
     match value.get(key) {
         None => Ok(default),
         Some(value) => value.as_f64().ok_or_else(|| invalid(field, value)),
     }
 }
 
-fn optional_bool(
-    value: &Value,
-    key: &str,
-    default: bool,
-    field: &str,
-) -> Result<bool, TiledParseError> {
+fn optional_bool(value: &Value, key: &str, default: bool, field: &str) -> Result<bool, TiledParseError> {
     match value.get(key) {
         None => Ok(default),
         Some(value) => value.as_bool().ok_or_else(|| invalid(field, value)),
@@ -197,10 +175,7 @@ pub(crate) fn optional_array<'a>(
 ) -> Result<Option<&'a Vec<Value>>, TiledParseError> {
     match value.get(key) {
         None => Ok(None),
-        Some(value) => value
-            .as_array()
-            .map(Some)
-            .ok_or_else(|| invalid(field, value)),
+        Some(value) => value.as_array().map(Some).ok_or_else(|| invalid(field, value)),
     }
 }
 
@@ -217,27 +192,21 @@ fn property_string(value: Option<&Value>) -> Result<String, TiledParseError> {
 fn property_i64(value: Option<&Value>) -> Result<i64, TiledParseError> {
     match value {
         None => Ok(0),
-        Some(value) => value
-            .as_i64()
-            .ok_or_else(|| invalid("property.value", value)),
+        Some(value) => value.as_i64().ok_or_else(|| invalid("property.value", value)),
     }
 }
 
 fn property_f64(value: Option<&Value>) -> Result<f64, TiledParseError> {
     match value {
         None => Ok(0.0),
-        Some(value) => value
-            .as_f64()
-            .ok_or_else(|| invalid("property.value", value)),
+        Some(value) => value.as_f64().ok_or_else(|| invalid("property.value", value)),
     }
 }
 
 fn property_bool(value: Option<&Value>) -> Result<bool, TiledParseError> {
     match value {
         None => Ok(false),
-        Some(value) => value
-            .as_bool()
-            .ok_or_else(|| invalid("property.value", value)),
+        Some(value) => value.as_bool().ok_or_else(|| invalid("property.value", value)),
     }
 }
 

@@ -30,8 +30,7 @@ fn orientation_table_is_the_rotation_group() {
     for o in &all {
         let m = o.rows();
         assert_eq!(product(m, transpose(m)), identity, "{o:?} is orthonormal");
-        let det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
-            - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+        let det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
             + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
         assert_eq!(det, 1, "{o:?} is a rotation, not a reflection");
         assert_eq!(*o * o.inverse(), CellOrientation::IDENTITY);
@@ -49,10 +48,7 @@ fn orientation_table_matches_the_shared_fixture() {
         .lines()
         .filter(|line| !line.starts_with('#') && !line.trim().is_empty())
         .map(|line| {
-            let v: Vec<i32> = line
-                .split_whitespace()
-                .map(|s| s.parse().unwrap())
-                .collect();
+            let v: Vec<i32> = line.split_whitespace().map(|s| s.parse().unwrap()).collect();
             assert_eq!(v.len(), 10, "{line}");
             let m = std::array::from_fn(|r| std::array::from_fn(|c| v[1 + 3 * r + c]));
             (v[0] as u8, m)
@@ -60,26 +56,13 @@ fn orientation_table_matches_the_shared_fixture() {
         .collect();
     assert_eq!(rows.len(), 24);
     for (index, m) in rows {
-        assert_eq!(
-            CellOrientation::new(index).unwrap().rows(),
-            m,
-            "row {index}"
-        );
+        assert_eq!(CellOrientation::new(index).unwrap().rows(), m, "row {index}");
     }
 
     let identity = CellOrientation::IDENTITY;
-    assert_eq!(
-        identity.rotate_x(1).rows(),
-        [[1, 0, 0], [0, 0, -1], [0, 1, 0]]
-    );
-    assert_eq!(
-        identity.rotate_y(1).rows(),
-        [[0, 0, 1], [0, 1, 0], [-1, 0, 0]]
-    );
-    assert_eq!(
-        identity.rotate_z(1).rows(),
-        [[0, -1, 0], [1, 0, 0], [0, 0, 1]]
-    );
+    assert_eq!(identity.rotate_x(1).rows(), [[1, 0, 0], [0, 0, -1], [0, 1, 0]]);
+    assert_eq!(identity.rotate_y(1).rows(), [[0, 0, 1], [0, 1, 0], [-1, 0, 0]]);
+    assert_eq!(identity.rotate_z(1).rows(), [[0, -1, 0], [1, 0, 0], [0, 0, 1]]);
     let tilts = [
         identity,
         identity.rotate_x(2),
@@ -106,22 +89,13 @@ fn from_rotation_snaps_to_the_nearest_orientation() {
     for o in all() {
         assert_eq!(CellOrientation::from_rotation(o.to_quat()), o);
         assert_eq!(CellOrientation::from_rotation(wobble * o.to_quat()), o);
-        assert_eq!(
-            CellOrientation::from_rotation(o.to_quat() * wobble.inverse()),
-            o
-        );
+        assert_eq!(CellOrientation::from_rotation(o.to_quat() * wobble.inverse()), o);
     }
     let identity = CellOrientation::IDENTITY;
     let degrees = |d: f32| Quat::from_rotation_y(d.to_radians());
     assert_eq!(CellOrientation::from_rotation(degrees(40.0)), identity);
-    assert_eq!(
-        CellOrientation::from_rotation(degrees(50.0)),
-        identity.rotate_y(1)
-    );
-    assert_eq!(
-        CellOrientation::from_rotation(degrees(-50.0)),
-        identity.rotate_y(-1)
-    );
+    assert_eq!(CellOrientation::from_rotation(degrees(50.0)), identity.rotate_y(1));
+    assert_eq!(CellOrientation::from_rotation(degrees(-50.0)), identity.rotate_y(-1));
     let nan = Quat::from_xyzw(f32::NAN, 0.0, 0.0, 1.0);
     assert_eq!(CellOrientation::from_rotation(nan), identity);
 }

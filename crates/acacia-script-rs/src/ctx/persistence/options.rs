@@ -59,16 +59,12 @@ impl<'a> OptionsStore<'a> {
     ///
     /// `field` is the stored key, as the managed `Options.Reset(fieldName)`
     /// takes it.
-    pub fn reset_field<T: TreeObject>(
-        &self,
-        options: &mut T,
-        field: &str,
-    ) -> Result<(), StoreError> {
+    pub fn reset_field<T: TreeObject>(&self, options: &mut T, field: &str) -> Result<(), StoreError> {
         require_name(field, "An options field name")?;
         let mut defaults = tree::write_table(&mut T::default())?;
-        let value = defaults.remove(field).ok_or_else(|| {
-            StoreError::InvalidArgument(format!("{} stores no field '{field}'.", T::NAME))
-        })?;
+        let value = defaults
+            .remove(field)
+            .ok_or_else(|| StoreError::InvalidArgument(format!("{} stores no field '{field}'.", T::NAME)))?;
         let mut one = Table::new();
         one.insert(field.to_string(), value);
         // The current version, so an upgrade does not take the one field for an

@@ -236,11 +236,7 @@ fn project_settings_rows_reach_the_bridge_editable_with_qualified_keys() {
             "settings row {} must carry no component",
             row.field_key
         );
-        assert!(
-            !row.script,
-            "settings row {} must not be a script row",
-            row.field_key
-        );
+        assert!(!row.script, "settings row {} must not be a script row", row.field_key);
         assert!(
             row.field_key.as_str().starts_with("physics/"),
             "settings row field_key must be category-qualified, got {}",
@@ -255,16 +251,10 @@ fn project_settings_rows_reach_the_bridge_editable_with_qualified_keys() {
             .unwrap_or_else(|| panic!("missing settings row for {field_key}"))
     };
     assert_eq!(key_of("physics/gravity").editor_kind.as_str(), "vec3");
-    assert_eq!(
-        key_of("physics/fixed_timestep").editor_kind.as_str(),
-        "text"
-    );
+    assert_eq!(key_of("physics/fixed_timestep").editor_kind.as_str(), "text");
     assert_eq!(key_of("physics/ccd_enabled").editor_kind.as_str(), "bool");
     assert_eq!(key_of("physics/alpha_mode").editor_kind.as_str(), "enum");
-    assert_eq!(
-        key_of("physics/default_renderer").editor_kind.as_str(),
-        "asset"
-    );
+    assert_eq!(key_of("physics/default_renderer").editor_kind.as_str(), "asset");
     assert_eq!(
         key_of("physics/default_renderer").asset_type.as_str(),
         "AcaciaRendererAsset3D"
@@ -450,10 +440,7 @@ fn reference_type_row_keeps_display_names_and_type_ids_in_exact_parallel_models(
     assert_eq!(row.variants.first().unwrap().as_str(), "None");
     assert_eq!(row.variants.get(1).unwrap().as_str(), "Game.EnemyTarget");
     assert_eq!(row.option_values.first().unwrap().as_str(), "0");
-    assert_eq!(
-        row.option_values.get(1).unwrap().as_str(),
-        "12751021375793990662"
-    );
+    assert_eq!(row.option_values.get(1).unwrap().as_str(), "12751021375793990662");
 }
 
 #[test]
@@ -463,11 +450,7 @@ fn flags_row_decodes_mask_into_summary_and_raw_value() {
     // through `raw_value` (for the checklist popup to decode per bit) and shows
     // the decoded summary in `value`, keeping the "flags" kind for the widget.
     let mut field = ref_field("flags", "5");
-    field.enum_variants = vec![
-        "Default".to_string(),
-        "Player".to_string(),
-        "Enemy".to_string(),
-    ];
+    field.enum_variants = vec!["Default".to_string(), "Player".to_string(), "Enemy".to_string()];
     let row = inspector_row(&field, &options(&[], &[]));
     assert_eq!(row.editor_kind.as_str(), "flags");
     // bits 0 and 2 set -> "Default" plus one overflow.

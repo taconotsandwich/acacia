@@ -13,20 +13,12 @@ fn encode_full_cache_invalidates_on_entity_despawn() {
     let mut server = make_server(&fabric, 7100);
     let mut client = make_client(&fabric, 7101);
 
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(7100))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(7100)).unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s
-                .world
-                .resource::<NetworkSession>()
-                .connections()
-                .is_empty(),
+            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
             50,
         ),
         "server never observed client connection"
@@ -85,16 +77,8 @@ fn encode_full_cache_invalidates_on_entity_despawn() {
     );
     let acks = server.world.resource::<ReplicationAcks>();
     let ack_state = acks.get(connection).unwrap();
-    assert!(
-        !ack_state
-            .baselines
-            .contains_key(&(server_entity, health_type))
-    );
-    assert!(
-        !ack_state
-            .pending_records()
-            .contains_key(&(server_entity, health_type))
-    );
+    assert!(!ack_state.baselines.contains_key(&(server_entity, health_type)));
+    assert!(!ack_state.pending_records().contains_key(&(server_entity, health_type)));
 }
 
 #[test]
@@ -104,19 +88,11 @@ fn removed_component_state_is_bounded_across_readd_churn() {
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7170);
     let mut client = make_client(&fabric, 7171);
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(7170))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(7170)).unwrap();
     assert!(pump_until(
         &mut server,
         &mut client,
-        |s, _c| !s
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .is_empty(),
+        |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
         50,
     ));
 
@@ -161,21 +137,11 @@ fn removed_component_state_is_bounded_across_readd_churn() {
             let acks = server.world.resource::<ReplicationAcks>();
             let state = acks.get(connection).unwrap();
             assert!(!state.baselines.contains_key(&(server_entity, health_type)));
-            assert!(
-                !state
-                    .pending_records()
-                    .contains_key(&(server_entity, health_type))
-            );
+            assert!(!state.pending_records().contains_key(&(server_entity, health_type)));
         }
 
         let current = cycle as f32 * 10.0;
-        server.world.insert(
-            server_entity,
-            Health {
-                current,
-                max: 100.0,
-            },
-        );
+        server.world.insert(server_entity, Health { current, max: 100.0 });
         server.update();
         assert_eq!(server.world.resource::<ReplicationState>().len(), 1);
 
@@ -189,9 +155,7 @@ fn removed_component_state_is_bounded_across_readd_churn() {
                 let acks = s.world.resource::<ReplicationAcks>();
                 let state = acks.get(connection).unwrap();
                 let acked = state.baselines.contains_key(&(server_entity, health_type));
-                let pending = state
-                    .pending_records()
-                    .contains_key(&(server_entity, health_type));
+                let pending = state.pending_records().contains_key(&(server_entity, health_type));
                 client_current == Some(current) && acked && !pending
             },
             30,
@@ -204,19 +168,11 @@ fn removing_one_component_preserves_the_mapped_entity_and_other_state() {
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7180);
     let mut client = make_client(&fabric, 7181);
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(7180))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(7180)).unwrap();
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .is_empty(),
+        |server, _client| !server.world.resource::<NetworkSession>().connections().is_empty(),
         50,
     ));
 
@@ -228,9 +184,7 @@ fn removing_one_component_preserves_the_mapped_entity_and_other_state() {
             max: 100.0,
         },
     );
-    server
-        .world
-        .insert(server_entity, SecondaryState { value: 7 });
+    server.world.insert(server_entity, SecondaryState { value: 7 });
     let connection = server.world.resource::<NetworkSession>().connections()[0];
     let health_type = ComponentTypeId::of::<Health>();
     let secondary_type = ComponentTypeId::of::<SecondaryState>();
@@ -245,9 +199,7 @@ fn removing_one_component_preserves_the_mapped_entity_and_other_state() {
                 .get(connection)
                 .is_some_and(|state| {
                     state.baselines.contains_key(&(server_entity, health_type))
-                        && state
-                            .baselines
-                            .contains_key(&(server_entity, secondary_type))
+                        && state.baselines.contains_key(&(server_entity, secondary_type))
                 });
             acknowledged
                 && mapped_client_entity(server, client, server_entity).is_some_and(|entity| {
@@ -268,10 +220,7 @@ fn removing_one_component_preserves_the_mapped_entity_and_other_state() {
         &mut client,
         |server, client| {
             mapped_client_entity(server, client, server_entity) == Some(client_entity)
-                && client
-                    .world
-                    .get_component::<Health>(client_entity)
-                    .is_none()
+                && client.world.get_component::<Health>(client_entity).is_none()
                 && client
                     .world
                     .get_component::<SecondaryState>(client_entity)

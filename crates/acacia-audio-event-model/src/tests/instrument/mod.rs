@@ -38,9 +38,7 @@ fn empty_clip_lists_are_rejected() {
     let text = invalid_event_text(instrument.validate().unwrap_err());
     assert!(text.contains("clips"), "{text}");
 
-    let instrument = Instrument::Single {
-        clip: String::new(),
-    };
+    let instrument = Instrument::Single { clip: String::new() };
     let text = invalid_event_text(instrument.validate().unwrap_err());
     assert!(text.contains("clip"), "{text}");
 }

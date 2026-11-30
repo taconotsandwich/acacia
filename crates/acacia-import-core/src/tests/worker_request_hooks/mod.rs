@@ -21,11 +21,7 @@ fn cleanup_failure(_: &acacia_asset::ImportExecuteRequest) -> Result<(), String>
 #[test]
 fn registered_hooks_limit_execute_timeout_and_clean_up_only_their_importer() {
     let mut hooks = WorkerRequestHooks::default();
-    hooks.register(WorkerRequestHook::new(
-        "test",
-        short_timeout,
-        cleanup_failure,
-    ));
+    hooks.register(WorkerRequestHook::new("test", short_timeout, cleanup_failure));
     let directory = tempfile::tempdir().unwrap();
     let source = directory.path().join("asset.test");
     std::fs::write(&source, b"test").unwrap();

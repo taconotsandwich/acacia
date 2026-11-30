@@ -43,9 +43,7 @@ fn clip_document(frames: &[(&str, f64)]) -> String {
          direction = \"forward\"\n",
     );
     for (sprite, duration) in frames {
-        document.push_str(&format!(
-            "[[frames]]\nsprite = \"{sprite}\"\nduration = {duration}\n"
-        ));
+        document.push_str(&format!("[[frames]]\nsprite = \"{sprite}\"\nduration = {duration}\n"));
     }
     document
 }
@@ -145,11 +143,7 @@ fn fixture() -> SpriteProject {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(
             path,
-            clip_document(&[
-                (&sprites[0].1, 0.1),
-                (&sprites[1].1, 0.2),
-                (&sprites[2].1, 0.3),
-            ]),
+            clip_document(&[(&sprites[0].1, 0.1), (&sprites[1].1, 0.2), (&sprites[2].1, 0.3)]),
         )
         .unwrap();
         let registered = session.register_asset(CLIP);
@@ -196,21 +190,11 @@ impl SpriteProject {
 
     fn selected(&self) -> usize {
         let snapshot = self.thread.handle().read().snapshot;
-        snapshot
-            .animation_selection
-            .selected
-            .as_ref()
-            .unwrap()
-            .index
+        snapshot.animation_selection.selected.as_ref().unwrap().index
     }
 
     fn playhead(&self) -> f32 {
-        self.thread
-            .handle()
-            .read()
-            .snapshot
-            .animation_selection
-            .playhead
+        self.thread.handle().read().snapshot.animation_selection.playhead
     }
 
     fn source(&self) -> Vec<u8> {
@@ -243,8 +227,7 @@ impl SpriteProject {
     fn shown(&self, id: &str) -> bool {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui_mount::presentation_visible(document, document.element_handle(id).unwrap())
-            .unwrap()
+        acacia_ui_mount::presentation_visible(document, document.element_handle(id).unwrap()).unwrap()
     }
 
     fn has_class(&self, element: acacia_ui_api::UiElementId, class: &str) -> bool {
@@ -297,8 +280,7 @@ impl SpriteProject {
         let point = {
             let store = self.app.world.resource::<UiDocumentStore>();
             let document = store.get(self.entity).unwrap();
-            let rect =
-                acacia_ui_mount::presentation_element_rect(&self.app.world, document, key).unwrap();
+            let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, key).unwrap();
             // A frame with no duration sits on the panel's edge, half clipped.
             [rect.x + 6.0, rect.y + rect.height.get() / 2.0]
         };
@@ -325,21 +307,13 @@ impl SpriteProject {
     }
 
     fn undo(&mut self) {
-        let result = self
-            .thread
-            .handle()
-            .command(|session| session.undo())
-            .unwrap();
+        let result = self.thread.handle().command(|session| session.undo()).unwrap();
         assert!(result.is_success(), "{result:?}");
         run_until_idle(&mut self.app);
     }
 
     fn redo(&mut self) {
-        let result = self
-            .thread
-            .handle()
-            .command(|session| session.redo())
-            .unwrap();
+        let result = self.thread.handle().command(|session| session.redo()).unwrap();
         assert!(result.is_success(), "{result:?}");
         run_until_idle(&mut self.app);
     }

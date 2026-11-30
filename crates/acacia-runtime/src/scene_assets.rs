@@ -21,8 +21,7 @@ pub(crate) fn collect(
     if let Some(registry) = crate::rust_scripts::native_script_registry_for_world(world) {
         for node in &scene.nodes {
             for (name, table) in &node.scripts {
-                let Some(entry) = registry.iter().find(|entry| entry.name().as_str() == name)
-                else {
+                let Some(entry) = registry.iter().find(|entry| entry.name().as_str() == name) else {
                     continue;
                 };
                 let Some(table) = table.as_table() else {

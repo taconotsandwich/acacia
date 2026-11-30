@@ -48,14 +48,7 @@ fn local_comparisons_fail_every_conclusive_regression() {
             let home = home_path.as_path();
             candidate(home, metric.clone(), os, None);
             assert_eq!(
-                compare_run(
-                    home,
-                    "core",
-                    "source-inputs",
-                    "reviewed",
-                    None,
-                    ComparisonGate::All
-                ),
+                compare_run(home, "core", "source-inputs", "reviewed", None, ComparisonGate::All),
                 Err("benchmark regression".into()),
                 "{os} {metric:?}"
             );
@@ -104,12 +97,7 @@ fn ci_advisories_do_not_reclassify_noisy_measurements() {
         let storage_directory = tempfile::tempdir().unwrap();
         let home_path = crate::test_support::namespace(storage_directory.path());
         let home = home_path.as_path();
-        candidate(
-            home,
-            metric.clone(),
-            "linux",
-            Some("busy qualification host"),
-        );
+        candidate(home, metric.clone(), "linux", Some("busy qualification host"));
         assert_eq!(
             compare_run(
                 home,
@@ -156,14 +144,7 @@ fn comparison_gate_parsing_is_explicit_and_rejects_unknown_values() {
         ComparisonGate::parse(Some("linux-instructions")),
         Ok(ComparisonGate::LinuxInstructions)
     );
-    for value in [
-        "",
-        "ci",
-        "linux",
-        "instructions",
-        "ALL",
-        " linux-instructions",
-    ] {
+    for value in ["", "ci", "linux", "instructions", "ALL", " linux-instructions"] {
         assert!(
             ComparisonGate::parse(Some(value))
                 .unwrap_err()
@@ -178,13 +159,8 @@ fn shared_ci_worker_entrypoint_exports_the_instruction_gate_to_its_workload() {
     let input = tempfile::tempdir().unwrap();
     let runtime = input.path().join("recipes/runtime");
     fs::create_dir_all(&runtime).unwrap();
-    fs::write(
-        runtime.join("_worker"),
-        "printf '%s' \"$ACACIA_BENCH_GATE\"\n",
-    )
-    .unwrap();
-    let entrypoint =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/ci/worker-runtime");
+    fs::write(runtime.join("_worker"), "printf '%s' \"$ACACIA_BENCH_GATE\"\n").unwrap();
+    let entrypoint = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/ci/worker-runtime");
     let output = std::process::Command::new("bash")
         .arg(entrypoint)
         .arg("_worker")
@@ -192,10 +168,6 @@ fn shared_ci_worker_entrypoint_exports_the_instruction_gate_to_its_workload() {
         .env("ACACIA_BENCH_GATE", "all")
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     assert_eq!(output.stdout, b"linux-instructions");
 }

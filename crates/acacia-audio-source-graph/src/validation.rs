@@ -59,9 +59,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
 
     pub(super) fn validate_layout(
         &self,
-        mut input_pins: impl FnMut(
-            &super::definition::SourceGraphNode<H>,
-        ) -> Result<Vec<super::GraphNodePin>, GraphError>,
+        mut input_pins: impl FnMut(&super::definition::SourceGraphNode<H>) -> Result<Vec<super::GraphNodePin>, GraphError>,
     ) -> Result<GraphLayout, GraphError> {
         use SourceGraphNodeKind as Kind;
         let fail = |message| GraphError::new(None, None, message);
@@ -85,11 +83,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
             validate_kind(node.id, &node.kind)?;
             if let Kind::Input { name, signal, .. } = &node.kind {
                 if !names.insert(name) {
-                    return Err(GraphError::new(
-                        Some(node.id),
-                        Some("name"),
-                        "duplicate input name",
-                    ));
+                    return Err(GraphError::new(Some(node.id), Some("name"), "duplicate input name"));
                 }
                 inputs.push(GraphInterfacePin {
                     name: name.clone(),
@@ -102,9 +96,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
                     GraphSignal::Audio { channels } => usize::from(*channels),
                     _ => 1,
                 };
-                let samples = usize::try_from(*frames)
-                    .ok()
-                    .and_then(|n| n.checked_mul(channels));
+                let samples = usize::try_from(*frames).ok().and_then(|n| n.checked_mul(channels));
                 delay_samples = samples
                     .and_then(|n| delay_samples.checked_add(n))
                     .filter(|&n| n <= super::MAX_GRAPH_DELAY_SAMPLES)
@@ -120,24 +112,13 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
         if inputs.len() > super::MAX_GRAPH_INTERFACE_PINS {
             return Err(fail("at most 64 named inputs are supported"));
         }
-        let input_pins: Vec<_> = self
-            .nodes
-            .iter()
-            .map(&mut input_pins)
-            .collect::<Result<_, _>>()?;
-        let output_pins: Vec<_> = self
-            .nodes
-            .iter()
-            .map(|node| node.kind.output_pins())
-            .collect();
+        let input_pins: Vec<_> = self.nodes.iter().map(&mut input_pins).collect::<Result<_, _>>()?;
+        let output_pins: Vec<_> = self.nodes.iter().map(|node| node.kind.output_pins()).collect();
         let resolve = |reference: &GraphPin, output: bool| {
-            let index = indices.get(&reference.node).copied().ok_or_else(|| {
-                GraphError::new(
-                    Some(reference.node),
-                    Some(&reference.pin),
-                    "node does not exist",
-                )
-            })?;
+            let index = indices
+                .get(&reference.node)
+                .copied()
+                .ok_or_else(|| GraphError::new(Some(reference.node), Some(&reference.pin), "node does not exist"))?;
             let pins = if output {
                 &output_pins[index]
             } else {
@@ -230,10 +211,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
             )
         })?;
         Ok(GraphLayout {
-            execution_order: order
-                .into_iter()
-                .map(|index| self.nodes[index].id)
-                .collect(),
+            execution_order: order.into_iter().map(|index| self.nodes[index].id).collect(),
             inputs,
             outputs,
             delay_samples,
@@ -255,11 +233,7 @@ fn validate_kind<H: ControlHost>(id: u32, kind: &SourceGraphNodeKind<H>) -> Resu
     use SourceGraphNodeKind as Kind;
     let fail = |pin, message| GraphError::new(Some(id), Some(pin), message);
     match kind {
-        Kind::Input {
-            name,
-            signal,
-            default,
-        } => {
+        Kind::Input { name, signal, default } => {
             if !valid_name(name) {
                 return Err(fail("name", "requires nonempty UTF-8 of at most 128 bytes"));
             }
@@ -267,18 +241,13 @@ fn validate_kind<H: ControlHost>(id: u32, kind: &SourceGraphNodeKind<H>) -> Resu
                 return Err(fail("signal", "audio pins require 1..=64 channels"));
             }
             if default.is_some_and(|value| value.signal() != *signal || !value_valid(value)) {
-                return Err(fail(
-                    "default",
-                    "default must be finite and match the input value type",
-                ));
+                return Err(fail("default", "default must be finite and match the input value type"));
             }
         }
         Kind::Constant { value } | Kind::SampleHold { initial: value } if !value_valid(*value) => {
             return Err(fail("value", "value must be finite"));
         }
-        Kind::Oscillator { options }
-            if !options.frequency.is_finite() || options.frequency <= 0.0 =>
-        {
+        Kind::Oscillator { options } if !options.frequency.is_finite() || options.frequency <= 0.0 => {
             return Err(fail("frequency", "frequency must be finite and positive"));
         }
         Kind::Clip { clip, .. } | Kind::Granular { clip, .. }
@@ -315,9 +284,7 @@ fn validate_kind<H: ControlHost>(id: u32, kind: &SourceGraphNodeKind<H>) -> Resu
         Kind::Select { signal } if !signal_valid(*signal) => {
             return Err(fail("signal", "audio pins require 1..=64 channels"));
         }
-        Kind::Interval { seconds }
-            if !seconds.is_finite() || *seconds <= 0.0 || *seconds > 3600.0 =>
-        {
+        Kind::Interval { seconds } if !seconds.is_finite() || *seconds <= 0.0 || *seconds > 3600.0 => {
             return Err(fail("seconds", "interval must be finite and in (0, 3600]"));
         }
         Kind::Wind { options } => {

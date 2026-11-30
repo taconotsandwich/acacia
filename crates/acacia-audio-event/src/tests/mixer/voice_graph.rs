@@ -13,8 +13,7 @@ use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::{
-    config::AudioConfig, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode,
-    state::options::PlayOptions,
+    config::AudioConfig, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, state::options::PlayOptions,
 };
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::{
@@ -40,9 +39,7 @@ struct Mix {
     audio: AudioState,
     mixer: AudioMixer,
     engine: MixerEngine,
-    receiver: acacia_audio_clock::transport::RuntimeReceiver<
-        acacia_audio_mixer::state::RuntimeAudioCommand,
-    >,
+    receiver: acacia_audio_clock::transport::RuntimeReceiver<acacia_audio_mixer::state::RuntimeAudioCommand>,
     _reclaims: acacia_audio_mixer::mixer::reclaim::ReclaimSender,
 }
 
@@ -53,13 +50,11 @@ impl Mix {
             ..Default::default()
         };
         let engine = MixerEngine::new_from_config(&config);
-        let control =
-            acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
+        let control = acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
         control.set_render_resources(engine.render_resources().unwrap());
         let generation = control.begin_generation();
         let (sender, receiver) = acacia_audio_clock::transport::runtime_channel(64);
-        let (_reclaims, reclaim_rx) =
-            acacia_audio_mixer::mixer::reclaim::reclaim_channel(4, &control.memory).unwrap();
+        let (_reclaims, reclaim_rx) = acacia_audio_mixer::mixer::reclaim::reclaim_channel(4, &control.memory).unwrap();
         let audio = AudioState::from_runtime(
             sender,
             engine.clock_handle(),
@@ -116,10 +111,7 @@ impl Mix {
 }
 
 fn close(actual: f32, expected: f32) {
-    assert!(
-        (actual - expected).abs() < 1e-5,
-        "{actual} against {expected}"
-    );
+    assert!((actual - expected).abs() < 1e-5, "{actual} against {expected}");
 }
 
 #[test]

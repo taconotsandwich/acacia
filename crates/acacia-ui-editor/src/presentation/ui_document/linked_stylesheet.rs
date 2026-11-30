@@ -6,10 +6,7 @@ use acacia_editor::presentation::inspector::InspectorRow;
 use crate::authoring_source::read_ui_document_source;
 use acacia_editor::presentation::inspector::blank_inspector_row;
 
-pub(super) fn ui_document_stylesheet_rows(
-    snapshot: &EditorPanelSnapshot,
-    asset: &AssetEntry,
-) -> Vec<InspectorRow> {
+pub(super) fn ui_document_stylesheet_rows(snapshot: &EditorPanelSnapshot, asset: &AssetEntry) -> Vec<InspectorRow> {
     let Ok((source_file, markup)) = read_ui_document_source(&snapshot.project_path, asset) else {
         return Vec::new();
     };
@@ -61,11 +58,7 @@ pub(super) fn ui_document_stylesheet_rows(
     rows
 }
 
-pub(super) fn ui_stylesheet_header_row(
-    asset: &AssetEntry,
-    href: &str,
-    rule_count: usize,
-) -> InspectorRow {
+pub(super) fn ui_stylesheet_header_row(asset: &AssetEntry, href: &str, rule_count: usize) -> InspectorRow {
     let mut row = blank_inspector_row("none");
     row.group = String::from("Stylesheet");
     row.name = String::from(href);
@@ -93,12 +86,7 @@ pub(super) fn ui_stylesheet_field_row(
     row
 }
 
-pub(super) fn ui_stylesheet_note_row(
-    asset: &AssetEntry,
-    href: &str,
-    name: &str,
-    value: &str,
-) -> InspectorRow {
+pub(super) fn ui_stylesheet_note_row(asset: &AssetEntry, href: &str, name: &str, value: &str) -> InspectorRow {
     let mut row = blank_inspector_row("none");
     row.group = format!("Stylesheet: {href}");
     row.name = String::from(name);
@@ -108,11 +96,7 @@ pub(super) fn ui_stylesheet_note_row(
     row
 }
 
-pub(super) fn ui_stylesheet_error_row(
-    asset: &AssetEntry,
-    href: &str,
-    message: &str,
-) -> InspectorRow {
+pub(super) fn ui_stylesheet_error_row(asset: &AssetEntry, href: &str, message: &str) -> InspectorRow {
     let mut row = ui_stylesheet_note_row(asset, href, "Error", message);
     row.is_modified = true;
     row

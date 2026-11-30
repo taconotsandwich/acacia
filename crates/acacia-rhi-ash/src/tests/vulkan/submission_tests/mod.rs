@@ -1,13 +1,12 @@
 use std::sync::atomic::Ordering;
 
 use acacia_rhi::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, BufferBinding, BufferBindingType, BufferDescriptor, BufferHandle,
-    BufferUsages, CommandPacket, CommandPosition, CommandSite, ComputeCommand, ComputePassPacket,
-    ComputePipelineDescriptor, FrameOperation, GraphicsFeatures, MemoryIntent, ObjectHandle,
-    OrderedSubmission, PollMode, QuerySetHandle, RenderCommand, RenderPassDescriptor,
-    RenderPassPacket, RhiDevice, RhiError, ShaderEntryPointId, ShaderStages, SubmissionId,
-    TimestampWrites, TransferCommand, TransferPacket,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
+    BufferBinding, BufferBindingType, BufferDescriptor, BufferHandle, BufferUsages, CommandPacket, CommandPosition,
+    CommandSite, ComputeCommand, ComputePassPacket, ComputePipelineDescriptor, FrameOperation, GraphicsFeatures,
+    MemoryIntent, ObjectHandle, OrderedSubmission, PollMode, QuerySetHandle, RenderCommand, RenderPassDescriptor,
+    RenderPassPacket, RhiDevice, RhiError, ShaderEntryPointId, ShaderStages, SubmissionId, TimestampWrites,
+    TransferCommand, TransferPacket,
 };
 
 use super::{
@@ -84,11 +83,7 @@ fn empty_render_pass() -> RenderPassPacket {
 
 #[test]
 fn render_pass_barriers_are_hoisted_to_the_dynamic_rendering_boundary() {
-    for site in [
-        CommandSite::PassBegin,
-        CommandSite::Command(4),
-        CommandSite::PassEnd,
-    ] {
+    for site in [CommandSite::PassBegin, CommandSite::Command(4), CommandSite::PassEnd] {
         assert_eq!(
             barrier_recording_position(CommandPosition { operation: 3, site }, true),
             CommandPosition {
@@ -98,10 +93,7 @@ fn render_pass_barriers_are_hoisted_to_the_dynamic_rendering_boundary() {
         );
     }
     let compute_position = command_position(2, 5);
-    assert_eq!(
-        barrier_recording_position(compute_position, false),
-        compute_position
-    );
+    assert_eq!(barrier_recording_position(compute_position, false), compute_position);
 }
 
 #[test]
@@ -143,9 +135,7 @@ fn render_pass_timestamp_writes_are_refused_by_name() {
     });
 
     assert_eq!(
-        unsupported_operation(
-            validate_supported(&submission(FrameOperation::Render(pass))).unwrap_err()
-        ),
+        unsupported_operation(validate_supported(&submission(FrameOperation::Render(pass))).unwrap_err()),
         "Vulkan render pass timestamp writes"
     );
 }
@@ -156,9 +146,7 @@ fn render_pass_occlusion_query_sets_are_refused_by_name() {
     pass.descriptor.occlusion_query_set = Some(QuerySetHandle::PLACEHOLDER);
 
     assert_eq!(
-        unsupported_operation(
-            validate_supported(&submission(FrameOperation::Render(pass))).unwrap_err()
-        ),
+        unsupported_operation(validate_supported(&submission(FrameOperation::Render(pass))).unwrap_err()),
         "Vulkan render pass occlusion query set"
     );
 }
@@ -170,17 +158,12 @@ fn render_occlusion_query_commands_are_refused_by_name() {
             RenderCommand::BeginOcclusionQuery(0),
             "Vulkan render BeginOcclusionQuery",
         ),
-        (
-            RenderCommand::EndOcclusionQuery,
-            "Vulkan render EndOcclusionQuery",
-        ),
+        (RenderCommand::EndOcclusionQuery, "Vulkan render EndOcclusionQuery"),
     ] {
         let mut pass = empty_render_pass();
         pass.commands.push(command);
         assert_eq!(
-            unsupported_operation(
-                validate_supported(&submission(FrameOperation::Render(pass))).unwrap_err()
-            ),
+            unsupported_operation(validate_supported(&submission(FrameOperation::Render(pass))).unwrap_err()),
             expected
         );
     }
@@ -243,10 +226,7 @@ fn live_buffer_copy_submits_and_waits() {
 
 /// A one-workgroup dispatch of the storage-writing shader with `buffer` bound,
 /// and the objects to destroy once it has run.
-fn storage_dispatch(
-    device: &VulkanDevice,
-    buffer: BufferHandle,
-) -> (FrameOperation<'static>, Vec<ObjectHandle>) {
+fn storage_dispatch(device: &VulkanDevice, buffer: BufferHandle) -> (FrameOperation<'static>, Vec<ObjectHandle>) {
     let layout = device
         .create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: None,
@@ -461,8 +441,5 @@ fn live_buffer_idle_retires_completed_submissions_without_a_poll() {
     // Only a retired submission counts as completed, so this holds only if the
     // query retired it.
     assert!(device.buffer_idle(buffer).unwrap());
-    assert_eq!(
-        device.poll(PollMode::Poll).unwrap().latest_completed,
-        Some(id)
-    );
+    assert_eq!(device.poll(PollMode::Poll).unwrap().latest_completed, Some(id));
 }

@@ -83,10 +83,7 @@ fn sync(
             &mut candidates,
             listener.index,
             Candidate {
-                owner: Owner {
-                    dimension: 0,
-                    entity,
-                },
+                owner: Owner { dimension: 0, entity },
                 listener: AudioListener {
                     state: ListenerState {
                         position: transform.position,
@@ -107,10 +104,7 @@ fn sync(
             &mut candidates,
             listener.index,
             Candidate {
-                owner: Owner {
-                    dimension: 1,
-                    entity,
-                },
+                owner: Owner { dimension: 1, entity },
                 listener: AudioListener {
                     state: ListenerState {
                         position: transform.position.extend(0.0),
@@ -125,28 +119,16 @@ fn sync(
             },
         );
     }
-    cache.update(
-        &state,
-        candidates,
-        time.map_or(0.0, |time| time.delta_secs()),
-    );
+    cache.update(&state, candidates, time.map_or(0.0, |time| time.delta_secs()));
 }
 
 impl ListenerSync {
     #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
     pub(super) fn owner(&self, index: usize) -> Option<Entity> {
-        self.slots
-            .get(index)?
-            .published_owner
-            .map(|owner| owner.entity)
+        self.slots.get(index)?.published_owner.map(|owner| owner.entity)
     }
 
-    fn update(
-        &mut self,
-        state: &AudioState,
-        mut candidates: [Option<Candidate>; MAX_LISTENERS],
-        dt: f32,
-    ) {
+    fn update(&mut self, state: &AudioState, mut candidates: [Option<Candidate>; MAX_LISTENERS], dt: f32) {
         let generation = state.schedule_generation();
         if self.generation != Some(generation) {
             *self = Self {
@@ -185,9 +167,7 @@ impl Slot {
     fn publish(&mut self, state: &AudioState, index: usize, candidate: Option<Candidate>) {
         let current = state.listener(index).expect("bounded listener index");
         let Some(candidate) = candidate else {
-            if self.published_owner.is_some()
-                && (current.is_none() || state.set_listener(index, None).is_ok())
-            {
+            if self.published_owner.is_some() && (current.is_none() || state.set_listener(index, None).is_ok()) {
                 self.published_owner = None;
             }
             return;

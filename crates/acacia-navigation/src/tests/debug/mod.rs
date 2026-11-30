@@ -32,9 +32,7 @@ fn nav_debug_flags_bitwise_or_combines() {
 
 #[test]
 fn nav_debug_flags_from_bits_truncate_round_trips() {
-    let original = NavDebugFlags::WALKABLE_POLYGONS
-        | NavDebugFlags::POLYGON_EDGES
-        | NavDebugFlags::AGENT_VELOCITIES;
+    let original = NavDebugFlags::WALKABLE_POLYGONS | NavDebugFlags::POLYGON_EDGES | NavDebugFlags::AGENT_VELOCITIES;
     let restored = NavDebugFlags::from_bits_truncate(original.bits());
     assert_eq!(original, restored);
 }

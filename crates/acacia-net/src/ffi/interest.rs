@@ -1,14 +1,9 @@
 use super::{net_status, support::status_invalid};
 use crate::core::net::ConnectionId;
 use crate::interest::{InterestError, InterestTracker, NetworkInterestExt, NetworkRelevancy};
-use acacia_scripting_core::{
-    FfiEntity, StatusCode, error_buffer::set_last_error, ffi::access::write_world,
-};
+use acacia_scripting_core::{FfiEntity, StatusCode, error_buffer::set_last_error, ffi::access::write_world};
 
-fn modify(
-    entity: Option<FfiEntity>,
-    operation: impl FnOnce(&mut InterestTracker) -> Result<(), InterestError>,
-) -> u32 {
+fn modify(entity: Option<FfiEntity>, operation: impl FnOnce(&mut InterestTracker) -> Result<(), InterestError>) -> u32 {
     write_world(|world| {
         if entity.is_some_and(|entity| !world.is_alive(entity.into())) {
             set_last_error("entity is not alive");
@@ -38,14 +33,7 @@ fn modify(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_net_interest_view(
-    peer: u64,
-    spatial: u8,
-    x: f32,
-    y: f32,
-    z: f32,
-    radius: f32,
-) -> u32 {
+pub extern "C" fn acacia_net_interest_view(peer: u64, spatial: u8, x: f32, y: f32, z: f32, radius: f32) -> u32 {
     if spatial > 1 {
         return status_invalid("spatial must be zero or one");
     }
@@ -59,13 +47,7 @@ pub extern "C" fn acacia_net_interest_view(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_net_interest_track(
-    entity: FfiEntity,
-    x: f32,
-    y: f32,
-    z: f32,
-    visibility: u8,
-) -> u32 {
+pub extern "C" fn acacia_net_interest_track(entity: FfiEntity, x: f32, y: f32, z: f32, visibility: u8) -> u32 {
     let rule = match visibility {
         0 => NetworkRelevancy::Default,
         1 => NetworkRelevancy::AlwaysRelevant,
@@ -88,11 +70,7 @@ pub extern "C" fn acacia_net_interest_untrack(entity: FfiEntity) -> u32 {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_net_interest_subscribe(
-    peer: u64,
-    entity: FfiEntity,
-    subscribed: u8,
-) -> u32 {
+pub extern "C" fn acacia_net_interest_subscribe(peer: u64, entity: FfiEntity, subscribed: u8) -> u32 {
     if subscribed > 1 {
         return status_invalid("subscribed must be zero or one");
     }

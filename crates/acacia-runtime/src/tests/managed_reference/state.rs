@@ -19,12 +19,8 @@ fn managed_reference_node_file(
         authored.insert("Value".to_string(), acacia_binary::Value::Integer(value));
         authored.insert("Next".to_string(), acacia_binary::Value::Integer(next));
         authored.insert("Shared".to_string(), acacia_binary::Value::Integer(shared));
-        acacia_script_fields::field_map::try_apply_value_table_to_blob(
-            &authored,
-            &layout.fields,
-            &mut fixed,
-        )
-        .expect("encode LifecycleReference payload");
+        acacia_script_fields::field_map::try_apply_value_table_to_blob(&authored, &layout.fields, &mut fixed)
+            .expect("encode LifecycleReference payload");
         let dynamic = layout
             .dynamic_defaults
             .iter()
@@ -43,10 +39,7 @@ fn managed_reference_node_file(
     let mut script_fields = acacia_binary::Table::new();
     script_fields.insert("Root".to_string(), acacia_binary::Value::Integer(1));
     let mut scripts = acacia_binary::Table::new();
-    scripts.insert(
-        SCRIPT_NAME.to_string(),
-        acacia_binary::Value::Table(script_fields),
-    );
+    scripts.insert(SCRIPT_NAME.to_string(), acacia_binary::Value::Table(script_fields));
 
     acacia_node::file::NodeFile {
         header: acacia_node::file::NodeHeader {
@@ -106,11 +99,7 @@ fn managed_reference_table_snapshot(
                 entry.layout_id().get(),
                 entry.fixed().to_vec(),
                 entry.dynamic().clone(),
-                entry
-                    .links()
-                    .iter()
-                    .map(|link| link.target().get())
-                    .collect(),
+                entry.links().iter().map(|link| link.target().get()).collect(),
             )
         })
         .collect();
@@ -147,10 +136,7 @@ fn managed_reference_value(
     let references = world
         .get_component::<acacia_script_fields::ScriptReferenceTable>(entity)
         .expect("entity must carry a script reference table");
-    let fixed = references
-        .get(id)
-        .expect("reference entry must exist")
-        .fixed();
+    let fixed = references.get(id).expect("reference entry must exist").fixed();
     i32::from_le_bytes(fixed[offset..offset + 4].try_into().unwrap())
 }
 

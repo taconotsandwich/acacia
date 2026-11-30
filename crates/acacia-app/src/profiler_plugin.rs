@@ -42,9 +42,7 @@ pub struct PendingGpuPassTimings(pub Vec<acacia_profiler::GpuFrameTimings>);
 impl Resource for PendingGpuPassTimings {}
 
 #[cfg(feature = "profiler-gpu")]
-fn drain_pending_gpu_pass_timings(
-    pending: &mut PendingGpuPassTimings,
-) -> Vec<acacia_profiler::GpuFrameTimings> {
+fn drain_pending_gpu_pass_timings(pending: &mut PendingGpuPassTimings) -> Vec<acacia_profiler::GpuFrameTimings> {
     let mut drained = Vec::with_capacity(pending.0.len());
     drained.append(&mut pending.0);
     drained

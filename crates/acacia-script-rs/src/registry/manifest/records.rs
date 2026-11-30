@@ -14,8 +14,8 @@ use acacia_script_fields::authored_fields::AuthoredScriptFields;
 use crate::access::AccessAxis;
 use crate::identity::ScriptName;
 use crate::registry::records::{
-    CLAIM_AXIS_COUNT, FieldAttribute, FieldContainer, FieldKind, FieldMeta, InspectorArgument,
-    InspectorValue, ScriptRecord,
+    CLAIM_AXIS_COUNT, FieldAttribute, FieldContainer, FieldKind, FieldMeta, InspectorArgument, InspectorValue,
+    ScriptRecord,
 };
 use crate::registry::{DeclaredLayoutClaim, RegistryError, ScriptFieldInfo};
 
@@ -51,14 +51,11 @@ fn read_field_metas(
     let mut names = HashSet::with_capacity(fields.len());
     for meta in fields {
         let name = meta.name;
-        if ((meta.replication.predict || meta.replication.interpolate)
-            && !meta.replication.replicated)
+        if ((meta.replication.predict || meta.replication.interpolate) && !meta.replication.replicated)
             || (owner_kind == "data" && meta.replication.replicated)
         {
             return Err(RegistryError::MalformedManifest {
-                reason: format!(
-                    "{owner_kind} `{owner_name}` field `{name}` has invalid replication policy"
-                ),
+                reason: format!("{owner_kind} `{owner_name}` field `{name}` has invalid replication policy"),
             });
         }
         if name.is_empty() {
@@ -84,16 +81,13 @@ fn read_field_metas(
         }
         if !names.insert(name) {
             return Err(RegistryError::MalformedManifest {
-                reason: format!(
-                    "{owner_kind} `{owner_name}` declares authored field `{name}` more than once"
-                ),
+                reason: format!("{owner_kind} `{owner_name}` declares authored field `{name}` more than once"),
             });
         }
         let asset_type = read_asset_type(meta, owner_kind, owner_name)?;
         check_field_attributes(meta, owner_kind, owner_name)?;
         check_shape(meta, owner_kind, owner_name)?;
-        let children =
-            read_field_metas(meta.children, owner_kind, &format!("{owner_name}.{name}"))?;
+        let children = read_field_metas(meta.children, owner_kind, &format!("{owner_name}.{name}"))?;
         out.push(ScriptFieldInfo {
             replication: meta.replication,
             name: name.to_owned(),
@@ -132,10 +126,7 @@ fn check_shape(meta: &FieldMeta, owner_kind: &str, owner_name: &str) -> Result<(
     } else if meta.container == FieldContainer::Dictionary && !dictionary_rows(meta.children) {
         "a dictionary whose rows are not one `Key` and one `Value`"
     } else if meta.container == FieldContainer::Dictionary
-        && matches!(
-            meta.children[0].kind,
-            FieldKind::NodeRef | FieldKind::AssetRef
-        )
+        && matches!(meta.children[0].kind, FieldKind::NodeRef | FieldKind::AssetRef)
     {
         "a dictionary key that is a reference"
     } else if !elements_flatten(meta) {
@@ -144,10 +135,7 @@ fn check_shape(meta: &FieldMeta, owner_kind: &str, owner_name: &str) -> Result<(
         return Ok(());
     };
     Err(RegistryError::MalformedManifest {
-        reason: format!(
-            "{owner_kind} `{owner_name}` field `{}` lists {problem}",
-            meta.name
-        ),
+        reason: format!("{owner_kind} `{owner_name}` field `{}` lists {problem}", meta.name),
     })
 }
 
@@ -167,9 +155,7 @@ fn elements_flatten(meta: &FieldMeta) -> bool {
     let row = |members: &[FieldMeta]| matches!(element_leaves(members), Some(1..));
     match meta.container {
         FieldContainer::Single => true,
-        FieldContainer::List | FieldContainer::Set => {
-            meta.kind != FieldKind::Table || row(meta.children)
-        }
+        FieldContainer::List | FieldContainer::Set => meta.kind != FieldKind::Table || row(meta.children),
         FieldContainer::Dictionary => meta
             .children
             .iter()
@@ -183,9 +169,7 @@ fn element_leaves(members: &[FieldMeta]) -> Option<usize> {
     members
         .iter()
         .try_fold(0, |count, member| match (member.container, member.kind) {
-            (FieldContainer::Single, FieldKind::Table) => {
-                Some(count + element_leaves(member.children)?)
-            }
+            (FieldContainer::Single, FieldKind::Table) => Some(count + element_leaves(member.children)?),
             (FieldContainer::Single, _) => Some(count + 1),
             _ => None,
         })
@@ -231,23 +215,14 @@ fn check_former_names(
 /// minimum is above its maximum, an argument given twice, and an inspector
 /// attribute that is not a derived name, sets one of its fields twice or to a
 /// float that is not finite, or sits on the field twice.
-fn check_field_attributes(
-    meta: &FieldMeta,
-    owner_kind: &str,
-    owner_name: &str,
-) -> Result<(), RegistryError> {
+fn check_field_attributes(meta: &FieldMeta, owner_kind: &str, owner_name: &str) -> Result<(), RegistryError> {
     let malformed = |problem: String| RegistryError::MalformedManifest {
-        reason: format!(
-            "{owner_kind} `{owner_name}` field `{}` {problem}",
-            meta.name
-        ),
+        reason: format!("{owner_kind} `{owner_name}` field `{}` {problem}", meta.name),
     };
     for (index, attribute) in meta.attributes.iter().enumerate() {
         if let FieldAttribute::Range { min, max } = *attribute {
             if !min.is_finite() || !max.is_finite() {
-                return Err(malformed(format!(
-                    "has a range that is not finite: {min} to {max}"
-                )));
+                return Err(malformed(format!("has a range that is not finite: {min} to {max}")));
             }
             if min > max {
                 return Err(malformed(format!(
@@ -259,10 +234,9 @@ fn check_field_attributes(
             check_inspector_attribute(name, arguments).map_err(malformed)?;
         }
         let repeats = |earlier: &FieldAttribute| match (earlier, attribute) {
-            (
-                FieldAttribute::Inspector { name: earlier, .. },
-                FieldAttribute::Inspector { name, .. },
-            ) => earlier == name,
+            (FieldAttribute::Inspector { name: earlier, .. }, FieldAttribute::Inspector { name, .. }) => {
+                earlier == name
+            }
             _ => core::mem::discriminant(earlier) == core::mem::discriminant(attribute),
         };
         if meta.attributes[..index].iter().any(repeats) {
@@ -285,11 +259,7 @@ fn check_inspector_attribute(name: &str, arguments: &[InspectorArgument]) -> Res
         ));
     }
     for (index, argument) in arguments.iter().enumerate() {
-        if argument.name.is_empty()
-            || arguments[..index]
-                .iter()
-                .any(|earlier| earlier.name == argument.name)
-        {
+        if argument.name.is_empty() || arguments[..index].iter().any(|earlier| earlier.name == argument.name) {
             return Err(format!(
                 "has an inspector attribute `{name}` with an empty or repeated argument `{}`",
                 argument.name
@@ -309,11 +279,7 @@ fn check_inspector_attribute(name: &str, arguments: &[InspectorArgument]) -> Res
 
 /// Validate one field's asset-type name: present exactly for an
 /// [`AssetRef`](FieldKind::AssetRef), and lexically a usable catalog key.
-fn read_asset_type(
-    meta: &FieldMeta,
-    owner_kind: &str,
-    owner_name: &str,
-) -> Result<Option<String>, RegistryError> {
+fn read_asset_type(meta: &FieldMeta, owner_kind: &str, owner_name: &str) -> Result<Option<String>, RegistryError> {
     let name = meta.name;
     if meta.kind != FieldKind::AssetRef {
         return match meta.asset_type {
@@ -327,13 +293,9 @@ fn read_asset_type(
             }),
         };
     }
-    let asset_type = meta
-        .asset_type
-        .ok_or_else(|| RegistryError::MalformedManifest {
-            reason: format!(
-                "{owner_kind} `{owner_name}` field `{name}` is AssetRef but names no asset type"
-            ),
-        })?;
+    let asset_type = meta.asset_type.ok_or_else(|| RegistryError::MalformedManifest {
+        reason: format!("{owner_kind} `{owner_name}` field `{name}` is AssetRef but names no asset type"),
+    })?;
     if asset_type.is_empty() {
         return Err(RegistryError::MalformedManifest {
             reason: format!("{owner_kind} `{owner_name}` field `{name}` has an empty asset type"),
@@ -343,9 +305,7 @@ fn read_asset_type(
     // registration leaves manifest publication infallible.
     if !asset_type.is_ascii() {
         return Err(RegistryError::MalformedManifest {
-            reason: format!(
-                "{owner_kind} `{owner_name}` field `{name}` asset type `{asset_type}` is not ASCII"
-            ),
+            reason: format!("{owner_kind} `{owner_name}` field `{name}` asset type `{asset_type}` is not ASCII"),
         });
     }
     if asset_type.trim_ascii() != asset_type {
@@ -358,9 +318,7 @@ fn read_asset_type(
     }
     if asset_type.chars().any(char::is_control) {
         return Err(RegistryError::MalformedManifest {
-            reason: format!(
-                "{owner_kind} `{owner_name}` field `{name}` asset type contains a control character"
-            ),
+            reason: format!("{owner_kind} `{owner_name}` field `{name}` asset type contains a control character"),
         });
     }
     Ok(Some(asset_type.to_owned()))
@@ -387,13 +345,11 @@ pub(super) fn read_layout_claims(
                 reason: format!("script `{script}` has an empty layout-claim name"),
             });
         }
-        let axis = AccessAxis::from_claim_axis(claim.axis).ok_or_else(|| {
-            RegistryError::MalformedManifest {
-                reason: format!(
-                    "script `{script}` layout claim on `{name}` has unknown axis {}",
-                    claim.axis
-                ),
-            }
+        let axis = AccessAxis::from_claim_axis(claim.axis).ok_or_else(|| RegistryError::MalformedManifest {
+            reason: format!(
+                "script `{script}` layout claim on `{name}` has unknown axis {}",
+                claim.axis
+            ),
         })?;
         if !declared[claim.axis].iter().any(|n| n == name) {
             return Err(RegistryError::MalformedManifest {
@@ -441,12 +397,9 @@ fn read_field_defaults(
     if field_defaults.is_empty() {
         return Ok(());
     }
-    let mut defaults =
-        decode_table(field_defaults).map_err(|e| RegistryError::MalformedManifest {
-            reason: format!(
-                "{owner_kind} `{owner_name}` field-defaults blob is not a valid payload: {e}"
-            ),
-        })?;
+    let mut defaults = decode_table(field_defaults).map_err(|e| RegistryError::MalformedManifest {
+        reason: format!("{owner_kind} `{owner_name}` field-defaults blob is not a valid payload: {e}"),
+    })?;
     for key in defaults.keys() {
         if !fields.iter().any(|f| &f.name == key) {
             return Err(RegistryError::MalformedManifest {
@@ -457,12 +410,8 @@ fn read_field_defaults(
             });
         }
     }
-    let table = AuthoredScriptFields::parse(field_defaults).map_err(|e| {
-        RegistryError::MalformedManifest {
-            reason: format!(
-                "{owner_kind} `{owner_name}` field-defaults blob is not a valid payload: {e}"
-            ),
-        }
+    let table = AuthoredScriptFields::parse(field_defaults).map_err(|e| RegistryError::MalformedManifest {
+        reason: format!("{owner_kind} `{owner_name}` field-defaults blob is not a valid payload: {e}"),
     })?;
     for field in fields.iter_mut() {
         let Some(value) = defaults.remove(&field.name) else {

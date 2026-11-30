@@ -17,11 +17,7 @@ use crate::graph_compiler::ir::PortType;
 /// node (`srgb_to_linear` / `linear_to_srgb`), which is the supported, flexible
 /// way to cross color spaces at a chosen point.
 fn norm(t: PortType) -> PortType {
-    if t == PortType::Color {
-        PortType::Vec4
-    } else {
-        t
-    }
+    if t == PortType::Color { PortType::Vec4 } else { t }
 }
 
 /// Unify two input types to the common type a polymorphic node operates on.

@@ -3,14 +3,13 @@
 use std::collections::BTreeSet;
 
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, ComputePassDescriptor, ComputePipelineDescriptor,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, Sampler, ShaderModuleDescriptor, Texture,
-    TextureDescriptor, TextureView, TextureViewDescriptor,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
+    ComputePassDescriptor, ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, Sampler,
+    ShaderModuleDescriptor, Texture, TextureDescriptor, TextureView, TextureViewDescriptor,
 };
 use acacia_gpu::{
-    AddressMode, GpuDevice, GpuFilterMode, SamplerDescriptor, ShaderStages, StorageTextureAccess,
-    TextureDimension, TextureFormat, TextureUsages, TextureViewDimension,
+    AddressMode, GpuDevice, GpuFilterMode, SamplerDescriptor, ShaderStages, StorageTextureAccess, TextureDimension,
+    TextureFormat, TextureUsages, TextureViewDimension,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
@@ -116,11 +115,7 @@ impl LightingLookup {
 fn ltc_layers() -> Vec<u8> {
     let side = BRDF_LUT_SIZE as usize;
     let mut layers = vec![0; side * side * 2 * TEXEL_BYTES];
-    for (index, value) in ltc::CHANNELS
-        .iter()
-        .flat_map(|part| part.iter())
-        .enumerate()
-    {
+    for (index, value) in ltc::CHANNELS.iter().flat_map(|part| part.iter()).enumerate() {
         let texel = index / 4;
         let layer = texel / (LTC_SIZE * LTC_SIZE);
         let row = (texel / LTC_SIZE) % LTC_SIZE;
@@ -133,11 +128,7 @@ fn ltc_layers() -> Vec<u8> {
 }
 
 /// The unchanged split-sum kernel writes its original D2 storage interface.
-fn integrate_brdf(
-    gpu: &GpuDevice,
-    shaders: &ShaderLibrary,
-    view: &TextureView,
-) -> Result<(), ShaderError> {
+fn integrate_brdf(gpu: &GpuDevice, shaders: &ShaderLibrary, view: &TextureView) -> Result<(), ShaderError> {
     let bind_group_layout = gpu
         .create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("ibl_brdf_lut_bgl"),

@@ -7,11 +7,10 @@ use acacia_graph_editor::snapshot::GraphSnapshot;
 use std::collections::BTreeMap;
 
 use acacia_graph::{
-    ConnectionDecision, DynamicPortPolicy, EdgeId, EdgeKindDescriptor, GraphCapabilities,
-    GraphDiagnostic, GraphDocument, GraphEdge, GraphElementId, GraphEndpoint, GraphId, GraphNode,
-    GraphPort, GraphSchema, GraphSourceDocument, GraphValue, NodeCapabilities, NodeId,
-    NodeKindDescriptor, PortCapacity, PortDescriptor, PortDirection, PortFlags, PortId,
-    PortOrientation, PropertyDescriptor, descriptor,
+    ConnectionDecision, DynamicPortPolicy, EdgeId, EdgeKindDescriptor, GraphCapabilities, GraphDiagnostic,
+    GraphDocument, GraphEdge, GraphElementId, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphSchema,
+    GraphSourceDocument, GraphValue, NodeCapabilities, NodeId, NodeKindDescriptor, PortCapacity, PortDescriptor,
+    PortDirection, PortFlags, PortId, PortOrientation, PropertyDescriptor, descriptor,
 };
 use acacia_graph_editor::session::schemas::GraphConnectionProposal;
 use acacia_graph_editor::session::schemas::GraphSchemaHooks;
@@ -52,17 +51,11 @@ fn kind(key: &str, title: &str, parents: &[&str], ordered: bool) -> NodeKindDesc
         icon: None,
         search_terms: Vec::new(),
         documentation: None,
-        ports: vec![
-            port(IN, PortDirection::Input, 0),
-            port(OUT, PortDirection::Output, 1),
-        ],
+        ports: vec![port(IN, PortDirection::Input, 0), port(OUT, PortDirection::Output, 1)],
         properties: Vec::new(),
         capabilities: NodeCapabilities::SELECTABLE,
         dynamic_ports: DynamicPortPolicy::None,
-        semantic_parents: parents
-            .iter()
-            .map(|parent| descriptor(parent).unwrap())
-            .collect(),
+        semantic_parents: parents.iter().map(|parent| descriptor(parent).unwrap()).collect(),
         view_key: None,
         instance_kind: None,
         ordered_children: ordered,
@@ -117,11 +110,7 @@ impl GraphSchemaHooks for AllowsAnything {
         Ok(vec![ConnectionDecision::Allowed; proposals.len()])
     }
 
-    fn validate(
-        &self,
-        _domain: &str,
-        _graph: &GraphDocument,
-    ) -> Result<Vec<GraphDiagnostic>, String> {
+    fn validate(&self, _domain: &str, _graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String> {
         Ok(Vec::new())
     }
 }
@@ -206,19 +195,11 @@ fn fixture(hooks: Option<Box<dyn GraphSchemaHooks + Send>>) -> HierarchyFixture 
     let (_temp, mut app, thread, entity, source) = project_fixture_source(&bytes);
     thread
         .handle()
-        .command(move |session| {
-            session
-                .graphs_mut()
-                .replace_graph_schemas(vec![schema()], hooks)
-        })
+        .command(move |session| session.graphs_mut().replace_graph_schemas(vec![schema()], hooks))
         .unwrap();
     thread
         .handle()
-        .with_services(|services| {
-            services
-                .domain::<GraphSurfaceState>()
-                .set_snap_enabled(false)
-        })
+        .with_services(|services| services.domain::<GraphSurfaceState>().set_snap_enabled(false))
         .unwrap();
     run_until_idle(&mut app);
     HierarchyFixture {
@@ -259,13 +240,7 @@ impl HierarchyFixture {
 
     fn selection(&self) -> Vec<GraphElementId> {
         let state = self.thread.handle().read();
-        let view = &state
-            .snapshot
-            .graph_panel()
-            .graph_editor
-            .as_ref()
-            .unwrap()
-            .view;
+        let view = &state.snapshot.graph_panel().graph_editor.as_ref().unwrap().view;
         view.selection.iter().copied().collect()
     }
 
@@ -324,10 +299,7 @@ impl HierarchyFixture {
         pointer_frame(&mut self.app, start, true);
         pointer_frame(&mut self.app, end, true);
         pointer_frame(&mut self.app, end, false);
-        self.app
-            .world
-            .resource_mut::<WindowInputFrames>()
-            .begin_frame();
+        self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
         run_until_idle(&mut self.app);
     }
 
@@ -344,22 +316,11 @@ impl HierarchyFixture {
         let canvas = {
             let store = self.app.world.resource::<UiDocumentStore>();
             let document = store.get(self.entity).unwrap();
-            rect(
-                &self.app,
-                self.entity,
-                document.element_handle("graph-canvas").unwrap(),
-            )
+            rect(&self.app, self.entity, document.element_handle("graph-canvas").unwrap())
         };
         let view = {
             let state = self.thread.handle().read();
-            state
-                .snapshot
-                .graph_panel()
-                .graph_editor
-                .as_ref()
-                .unwrap()
-                .view
-                .clone()
+            state.snapshot.graph_panel().graph_editor.as_ref().unwrap().view.clone()
         };
         self.thread
             .handle()
@@ -383,9 +344,7 @@ impl HierarchyFixture {
 }
 
 fn finish(fixture: HierarchyFixture) {
-    let HierarchyFixture {
-        mut app, thread, ..
-    } = fixture;
+    let HierarchyFixture { mut app, thread, .. } = fixture;
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -412,13 +371,7 @@ fn double_clicking_a_container_enters_it_and_the_crumbs_and_up_button_walk_back(
     assert_eq!(fixture.region(), [machine, inner]);
 
     let crumb = |fixture: &HierarchyFixture, depth: &str| {
-        fixture.center(item(
-            &fixture.app,
-            fixture.entity,
-            "graph-crumbs",
-            depth,
-            "graph-crumb",
-        ))
+        fixture.center(item(&fixture.app, fixture.entity, "graph-crumbs", depth, "graph-crumb"))
     };
     let point = crumb(&fixture, "1");
     click_at(&mut fixture.app, point);

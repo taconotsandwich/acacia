@@ -81,10 +81,7 @@ fn ssao_both_passes_in_compiled_graph() {
     let compiled = graph.compile().expect("graph should compile");
     let names = compiled_pass_names(&graph, &compiled);
     assert!(names.contains(&"ssao"), "ssao pass missing: {names:?}");
-    assert!(
-        names.contains(&"ssao_blur"),
-        "ssao_blur pass missing: {names:?}"
-    );
+    assert!(names.contains(&"ssao_blur"), "ssao_blur pass missing: {names:?}");
 }
 
 #[test]

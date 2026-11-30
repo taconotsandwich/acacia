@@ -32,10 +32,7 @@ fn fixture() -> Fixture {
 
     let schema = AnimationGraphSchema::new().schema();
     let node = |key: &str| {
-        let kind = schema
-            .nodes
-            .iter()
-            .find(|kind| kind.reference.key.as_str() == key);
+        let kind = schema.nodes.iter().find(|kind| kind.reference.key.as_str() == key);
         kind.unwrap().instantiate([0.0, 0.0], None).unwrap()
     };
     let target = GraphVariable {
@@ -47,11 +44,7 @@ fn fixture() -> Fixture {
         order: 0,
         extensions: OpaqueTable::new(),
     };
-    let mut document = GraphDocument::new(
-        GraphId::new(),
-        animation_graph_domain(),
-        ANIMATION_GRAPH_DOMAIN_VERSION,
-    );
+    let mut document = GraphDocument::new(GraphId::new(), animation_graph_domain(), ANIMATION_GRAPH_DOMAIN_VERSION);
     let (chain, blend) = (node(Keys::NODE_IK_CHAIN), node(Keys::NODE_BLEND));
     let (chain_id, blend_id, target_id) = (chain.id, blend.id, target.id);
     document.nodes.extend([chain, blend]);
@@ -72,9 +65,7 @@ fn fixture() -> Fixture {
         .id
         .clone();
     session.select_asset(&asset);
-    session
-        .graphs_mut()
-        .replace_graph_schemas(vec![schema], None);
+    session.graphs_mut().replace_graph_schemas(vec![schema], None);
     assert!(session.graphs().graph_snapshot().is_some());
     let mut fixture = Fixture {
         _temp: temp,
@@ -143,14 +134,7 @@ fn the_panel_opens_on_a_selected_inverse_kinematics_node_and_follows_the_selecti
     fixture.select(blend);
     assert!(!fixture.session.open_ik_editor().is_success());
     assert!(fixture.session.preview_owners().is_empty());
-    assert!(
-        fixture
-            .session
-            .snapshot()
-            .extensions
-            .get::<IkPanelView>()
-            .is_none()
-    );
+    assert!(fixture.session.snapshot().extensions.get::<IkPanelView>().is_none());
 
     let chain = fixture.chain;
     fixture.select(chain);
@@ -159,10 +143,7 @@ fn the_panel_opens_on_a_selected_inverse_kinematics_node_and_follows_the_selecti
     assert_eq!(view.node, Some(chain));
     assert!(!view.title.is_empty());
     assert_eq!(fixture.value(Keys::PROPERTY_SOLVER), "FABRIK");
-    assert_eq!(
-        fixture.session.open_ik_editor().status,
-        EditorCommandStatus::NoOp
-    );
+    assert_eq!(fixture.session.open_ik_editor().status, EditorCommandStatus::NoOp);
     assert_eq!(fixture.session.preview_owners().len(), 1);
 
     fixture.select(blend);
@@ -170,14 +151,7 @@ fn the_panel_opens_on_a_selected_inverse_kinematics_node_and_follows_the_selecti
     assert_eq!(view.node, None);
     assert!(view.rows.is_empty() && view.issues.is_empty());
     assert!(fixture.session.close_ik_editor().is_success());
-    assert!(
-        fixture
-            .session
-            .snapshot()
-            .extensions
-            .get::<IkPanelView>()
-            .is_none()
-    );
+    assert!(fixture.session.snapshot().extensions.get::<IkPanelView>().is_none());
     assert!(fixture.session.preview_owners().is_empty());
 }
 
@@ -209,9 +183,7 @@ fn a_refused_edit_or_a_stale_node_says_why_and_leaves_the_document() {
         .bind_new_ik_variable(NodeId::new(), Keys::PROPERTY_TARGET_PARAM);
     assert_eq!(gone.status, EditorCommandStatus::Failed);
     let chain = fixture.chain;
-    let not_a_binding = fixture
-        .session
-        .bind_new_ik_variable(chain, Keys::PROPERTY_SOLVER);
+    let not_a_binding = fixture.session.bind_new_ik_variable(chain, Keys::PROPERTY_SOLVER);
     assert_eq!(not_a_binding.status, EditorCommandStatus::Failed);
     assert_eq!(fixture.bytes(), before);
 }
@@ -249,12 +221,7 @@ fn a_moved_target_stays_out_of_the_document_until_it_is_kept() {
     let before = fixture.bytes();
     let revision = fixture.view().preview_revision;
     let moved = [2.0, 3.0, 4.0];
-    assert!(
-        fixture
-            .session
-            .move_ik_target(target, Some(moved))
-            .is_success()
-    );
+    assert!(fixture.session.move_ik_target(target, Some(moved)).is_success());
     let view = fixture.view();
     assert_eq!(view.moved.get(&target), Some(&moved));
     assert!(view.preview_revision > revision);
@@ -276,10 +243,7 @@ fn a_moved_target_stays_out_of_the_document_until_it_is_kept() {
     assert!(fixture.session.undo().is_success());
     assert_eq!(fixture.bytes(), before);
 
-    assert_eq!(
-        fixture.session.keep_ik_targets().status,
-        EditorCommandStatus::NoOp
-    );
+    assert_eq!(fixture.session.keep_ik_targets().status, EditorCommandStatus::NoOp);
 }
 
 #[test]
@@ -287,16 +251,9 @@ fn a_move_of_a_variable_the_document_lost_is_forgotten() {
     let mut fixture = fixture().opened();
     let chain = fixture.chain;
     let path = Keys::PROPERTY_TARGET_PARAM;
-    assert!(
-        fixture
-            .session
-            .bind_new_ik_variable(chain, path)
-            .is_success()
-    );
+    assert!(fixture.session.bind_new_ik_variable(chain, path).is_success());
     let created = fixture.saved().variables.last().unwrap().id;
-    fixture
-        .session
-        .move_ik_target(created, Some([1.0, 0.0, 0.0]));
+    fixture.session.move_ik_target(created, Some([1.0, 0.0, 0.0]));
     assert_eq!(fixture.view().moved.len(), 1);
     assert!(fixture.session.undo().is_success());
     assert!(fixture.view().moved.is_empty());
@@ -306,11 +263,11 @@ fn a_move_of_a_variable_the_document_lost_is_forgotten() {
 fn a_skeleton_that_will_not_read_shows_as_an_issue_and_undoes_away() {
     let mut fixture = fixture().opened();
     let named = AssetId::new();
-    let (set, _) = fixture.session.graphs_mut().set_graph_setting_by_text(
-        Keys::PROPERTY_SKELETON,
-        None,
-        &named.to_string(),
-    );
+    let (set, _) =
+        fixture
+            .session
+            .graphs_mut()
+            .set_graph_setting_by_text(Keys::PROPERTY_SKELETON, None, &named.to_string());
     assert!(set.is_success(), "{}", set.message);
     let view = fixture.view();
     assert_eq!(view.skeleton, Some(named));
@@ -340,9 +297,7 @@ fn a_skeleton_that_will_not_read_shows_as_an_issue_and_undoes_away() {
 fn closing_the_graph_ends_the_panel_and_play_does_not() {
     let mut fixture = fixture().opened();
     let target = fixture.target;
-    fixture
-        .session
-        .move_ik_target(target, Some([1.0, 0.0, 0.0]));
+    fixture.session.move_ik_target(target, Some([1.0, 0.0, 0.0]));
     let mut editor = IkEditor {
         graph: AssetId::new(),
         named: None,
@@ -360,14 +315,7 @@ fn closing_the_graph_ends_the_panel_and_play_does_not() {
     let before = fixture.bytes();
     assert!(fixture.session.clear_selection().is_success());
     assert!(fixture.session.preview_owners().is_empty());
-    assert!(
-        fixture
-            .session
-            .snapshot()
-            .extensions
-            .get::<IkPanelView>()
-            .is_none()
-    );
+    assert!(fixture.session.snapshot().extensions.get::<IkPanelView>().is_none());
     assert_eq!(fixture.bytes(), before);
     assert!(!fixture.session.keep_ik_targets().is_success());
 }
@@ -378,8 +326,5 @@ fn a_closed_panel_refuses_to_move_targets() {
     let target = fixture.target;
     assert!(!fixture.session.move_ik_target(target, None).is_success());
     assert!(!fixture.session.reset_ik_targets().is_success());
-    assert_eq!(
-        fixture.session.close_ik_editor().status,
-        EditorCommandStatus::NoOp
-    );
+    assert_eq!(fixture.session.close_ik_editor().status, EditorCommandStatus::NoOp);
 }

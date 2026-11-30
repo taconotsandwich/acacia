@@ -15,24 +15,16 @@ fn scratch_budget_refusal_and_unrepresentable_shapes_allocate_nothing() {
     let operations = measure_memory_operations(|| {
         result = Some(RenderScratch::new(RenderLimits::new(8, 2), &memory));
     });
-    assert!(matches!(
-        result.unwrap(),
-        Err(AudioError::MemoryBudget { .. })
-    ));
+    assert!(matches!(result.unwrap(), Err(AudioError::MemoryBudget { .. })));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     memory.set_limit(None, u64::MAX).unwrap();
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     for frames in [usize::MAX, isize::MAX as usize / 4] {
         let mut result = None;
         let operations = measure_memory_operations(|| {
             result = Some(RenderScratch::new(RenderLimits::new(frames, 64), &memory));
         });
-        assert!(matches!(
-            result.unwrap(),
-            Err(AudioError::InvalidParameter { .. })
-        ));
+        assert!(matches!(result.unwrap(), Err(AudioError::InvalidParameter { .. })));
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(memory.usage(None).reserved_bytes, 0);
     }
@@ -73,12 +65,9 @@ fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap(
         ..Default::default()
     };
     let memory = AudioMemory::default();
-    let mut mixer =
-        MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
+    let mut mixer = MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
     let mut reference = MixerEngine::new_from_config(&config);
-    let samples: Arc<[f32]> = (0..128)
-        .map(|sample| (sample as f32 * 0.07).sin())
-        .collect();
+    let samples: Arc<[f32]> = (0..128).map(|sample| (sample as f32 * 0.07).sin()).collect();
     apply_test_voice(&mut mixer, 1, BusId(0), Arc::clone(&samples), None);
     apply_test_voice(&mut reference, 1, BusId(0), samples, None);
     let mut actual = [0.0; 16];
@@ -87,9 +76,7 @@ fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap(
     reference.render(&mut expected, 8, 2, 48_000);
     assert_eq!(actual, expected);
     let retained = memory.usage(None).reserved_bytes;
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), retained)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), retained).unwrap();
     let limits = mixer.render_limits;
     let rate = mixer.output_sample_rate;
     let layout = Arc::clone(&mixer.mix_layout);
@@ -106,9 +93,7 @@ fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap(
     mixer.render(&mut actual, 8, 2, 48_000);
     reference.render(&mut expected, 8, 2, 48_000);
     assert_eq!(actual, expected);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let replacement_memory = AudioMemory::default();
     let replacement = RenderScratch::new(RenderLimits::new(128, 4), &replacement_memory).unwrap();
     // Replacement scratch shares the current owner's coefficient residency.
@@ -118,9 +103,7 @@ fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap(
         memory.usage(None).reserved_bytes
     };
     drop(replacement);
-    mixer
-        .prepare_render(RenderLimits::new(128, 4), 24_000)
-        .unwrap();
+    mixer.prepare_render(RenderLimits::new(128, 4), 24_000).unwrap();
     let next = memory.usage(None).reserved_bytes;
     assert!(next > retained);
     // Growth retains the entire old mixer while admitting the replacement scratch.
@@ -146,12 +129,9 @@ fn prepared_graph_is_released_if_later_render_scratch_admission_fails() {
         ..Default::default()
     };
     let memory = AudioMemory::default();
-    let mut mixer =
-        MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
+    let mut mixer = MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
     let mut reference = MixerEngine::new_from_config(&config);
-    let samples: Arc<[f32]> = (0..128)
-        .map(|sample| (sample as f32 * 0.07).sin())
-        .collect();
+    let samples: Arc<[f32]> = (0..128).map(|sample| (sample as f32 * 0.07).sin()).collect();
     apply_test_voice(&mut mixer, 1, BusId(0), Arc::clone(&samples), None);
     apply_test_voice(&mut reference, 1, BusId(0), samples, None);
     let mut actual = [0.0; 16];
@@ -161,21 +141,14 @@ fn prepared_graph_is_released_if_later_render_scratch_admission_fails() {
     assert_eq!(actual, expected);
     let retained = memory.usage(None).reserved_bytes;
     let larger = RenderLimits::new(128, 2);
-    let prepared = mixer
-        .graph
-        .prepare_buffers(larger, config.sample_rate)
-        .unwrap();
+    let prepared = mixer.graph.prepare_buffers(larger, config.sample_rate).unwrap();
     let graph_overlap = memory.usage(None).reserved_bytes;
     drop(prepared);
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     memory.set_limit(None, graph_overlap).unwrap();
     let pointer = mixer.graph.buses[0].mix_buffer.as_ptr();
     let scratch = mixer.render_scratch.decoded.as_ptr();
-    let history = mixer.graph.buses[0]
-        .sidechain_levels
-        .snapshot()
-        .levels
-        .to_vec();
+    let history = mixer.graph.buses[0].sidechain_levels.snapshot().levels.to_vec();
     assert!(matches!(
         mixer.prepare_render(larger, config.sample_rate),
         Err(AudioError::MemoryBudget { available: 0, .. })
@@ -183,10 +156,7 @@ fn prepared_graph_is_released_if_later_render_scratch_admission_fails() {
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     assert_eq!(mixer.graph.buses[0].mix_buffer.as_ptr(), pointer);
     assert_eq!(mixer.render_scratch.decoded.as_ptr(), scratch);
-    assert_eq!(
-        mixer.graph.buses[0].sidechain_levels.snapshot().levels,
-        history
-    );
+    assert_eq!(mixer.graph.buses[0].sidechain_levels.snapshot().levels, history);
     assert_eq!(mixer.graph.limits, RenderLimits::new(8, 2));
     mixer.render(&mut actual, 8, 2, 48_000);
     reference.render(&mut expected, 8, 2, 48_000);
@@ -211,9 +181,7 @@ fn graph_clip_admits_scratch_before_opening_its_source_and_releases_on_source_fa
     assert!(matches!(result, Err(AudioError::MemoryBudget { .. })));
     assert!(!opened.get());
     assert_eq!(memory.usage(None).reserved_bytes, 0);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let result = MixerGraphClip::with_source(&clip(), 48_000, false, true, &memory, || {
         opened.set(true);
         Err(AudioError::NoVoiceSlot)
@@ -255,11 +223,8 @@ fn buffered_graph_instantiation_preserves_budget_errors_and_owns_its_scratch() {
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
-    let mut renderer =
-        acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &memory).unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
+    let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &memory).unwrap();
     assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes > 0);
     let operations = measure_memory_operations(|| {
         for sample in 0..64 {
@@ -283,12 +248,9 @@ fn mixer_layout_candidates_release_storage_when_later_scratch_admission_fails() 
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         ..Default::default()
     };
-    let mut mixer =
-        MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
+    let mut mixer = MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
     let retained = memory.usage(None).reserved_bytes;
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), retained)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), retained).unwrap();
     let limits = mixer.render_limits;
     let layout = Arc::clone(&mixer.mix_layout);
     let decoded = mixer.render_scratch.decoded.as_ptr();
@@ -296,8 +258,7 @@ fn mixer_layout_candidates_release_storage_when_later_scratch_admission_fails() 
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     let temporary = AudioMemory::default();
     let candidate_layout =
-        acacia_audio_mixer::state::prepared_layout::PreparedLayout::for_channels(2, &temporary)
-            .unwrap();
+        acacia_audio_mixer::state::prepared_layout::PreparedLayout::for_channels(2, &temporary).unwrap();
     let candidate = SpeakerOutput::new(&candidate_layout, &temporary).unwrap();
     let headroom = temporary.usage(None).peak_bytes;
     drop(candidate);
@@ -329,21 +290,12 @@ fn render_resources_keep_the_old_layout_budget_after_mixer_replacement_and_drop(
         ..Default::default()
     };
     let memory = AudioMemory::default();
-    let mut mixer =
-        MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
+    let mut mixer = MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
     let resources = mixer.render_resources().unwrap();
     let cloned = resources.clone();
-    mixer
-        .prepare_render(RenderLimits::new(8, 2), 48_000)
-        .unwrap();
-    assert_eq!(
-        resources.mix_layout.layout(),
-        &acacia_audio_core::SpeakerLayout::mono()
-    );
-    assert_eq!(
-        mixer.mix_layout.layout(),
-        &acacia_audio_core::SpeakerLayout::stereo()
-    );
+    mixer.prepare_render(RenderLimits::new(8, 2), 48_000).unwrap();
+    assert_eq!(resources.mix_layout.layout(), &acacia_audio_core::SpeakerLayout::mono());
+    assert_eq!(mixer.mix_layout.layout(), &acacia_audio_core::SpeakerLayout::stereo());
     drop(mixer);
     let retained = memory.usage(None).reserved_bytes;
     assert!(retained > 0);
@@ -362,8 +314,7 @@ fn resource_snapshot_refusal_keeps_mixer_usable_and_clones_need_no_new_budget() 
         ..Default::default()
     };
     let memory = AudioMemory::default();
-    let mut mixer =
-        MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
+    let mut mixer = MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
     let operations = measure_memory_operations(|| {

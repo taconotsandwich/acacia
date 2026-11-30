@@ -3,9 +3,9 @@
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    EdgeId, GraphAssetValue, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode,
-    GraphPointSurface, GraphTemplate, GraphValue, OpaqueTable, PortDirection, PropertyDescriptor,
-    PropertyMap, VariableTypeDescriptor, descriptor,
+    EdgeId, GraphAssetValue, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPointSurface,
+    GraphTemplate, GraphValue, OpaqueTable, PortDirection, PropertyDescriptor, PropertyMap, VariableTypeDescriptor,
+    descriptor,
 };
 
 use super::super::keys::{
@@ -17,11 +17,7 @@ use super::node_kind;
 /// cannot name an asset, so a new graph compiles with the warning that asks
 /// the author for one.
 pub(super) fn rest_pose_template() -> GraphTemplate {
-    let mut document = GraphDocument::new(
-        GraphId::new(),
-        animation_graph_domain(),
-        ANIMATION_GRAPH_DOMAIN_VERSION,
-    );
+    let mut document = GraphDocument::new(GraphId::new(), animation_graph_domain(), ANIMATION_GRAPH_DOMAIN_VERSION);
     let rest_pose = instantiate(Keys::NODE_REST_POSE, [0.0, 0.0]);
     let output = instantiate(Keys::NODE_OUTPUT, [320.0, 0.0]);
     document.edges.push(GraphEdge {
@@ -85,11 +81,7 @@ pub(super) fn variable_types() -> Vec<VariableTypeDescriptor> {
         (Keys::TYPE_BOOL, "Bool", Some(GraphValue::Bool(false))),
         (Keys::TYPE_INT, "Int", Some(GraphValue::I64(0))),
         (Keys::TYPE_TRIGGER, "Trigger", None),
-        (
-            Keys::TYPE_VEC3,
-            "Vector3",
-            Some(GraphValue::Vec3([0.0, 0.0, 0.0])),
-        ),
+        (Keys::TYPE_VEC3, "Vector3", Some(GraphValue::Vec3([0.0, 0.0, 0.0]))),
     ]
     .into_iter()
     .map(|(key, name, default_value)| VariableTypeDescriptor {

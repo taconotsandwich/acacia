@@ -63,9 +63,7 @@ pub enum TerrainImageSettingsError {
     SplitTileRangeOutOfRange { maximum: u32 },
 }
 
-pub fn validate_terrain_image_settings(
-    settings: &TerrainImageSettings,
-) -> Result<(), TerrainImageSettingsError> {
+pub fn validate_terrain_image_settings(settings: &TerrainImageSettings) -> Result<(), TerrainImageSettingsError> {
     if settings.resolution < 2 {
         return Err(TerrainImageSettingsError::ResolutionTooSmall);
     }
@@ -93,9 +91,7 @@ pub fn validate_terrain_image_settings(
         return Err(TerrainImageSettingsError::SplitZero);
     }
     if settings.split > MAX_GRID_AXIS {
-        return Err(TerrainImageSettingsError::SplitTooLarge {
-            maximum: MAX_GRID_AXIS,
-        });
+        return Err(TerrainImageSettingsError::SplitTooLarge { maximum: MAX_GRID_AXIS });
     }
     let step = settings
         .resolution
@@ -116,26 +112,19 @@ pub fn validate_terrain_image_settings(
         .iter()
         .any(|coordinate| *coordinate >= MAX_GRID_AXIS)
     {
-        return Err(TerrainImageSettingsError::TileCoordinatesOutOfRange {
-            maximum: MAX_GRID_AXIS,
-        });
+        return Err(TerrainImageSettingsError::TileCoordinatesOutOfRange { maximum: MAX_GRID_AXIS });
     }
     if settings.tile_coordinates.iter().any(|coordinate| {
         coordinate
             .checked_add(settings.split)
             .is_none_or(|end| end > MAX_GRID_AXIS)
     }) {
-        return Err(TerrainImageSettingsError::SplitTileRangeOutOfRange {
-            maximum: MAX_GRID_AXIS,
-        });
+        return Err(TerrainImageSettingsError::SplitTileRangeOutOfRange { maximum: MAX_GRID_AXIS });
     }
     Ok(())
 }
 
-fn validate_range(
-    [minimum, maximum]: [f32; 2],
-    field: &'static str,
-) -> Result<(), TerrainImageSettingsError> {
+fn validate_range([minimum, maximum]: [f32; 2], field: &'static str) -> Result<(), TerrainImageSettingsError> {
     if !minimum.is_finite() || !maximum.is_finite() || maximum < minimum {
         return Err(TerrainImageSettingsError::InvalidHeightRange { field });
     }

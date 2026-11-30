@@ -10,10 +10,7 @@ use super::script_model::{ScriptAttachRule, ScriptBehaviorEntry, script_attaches
 use super::{EditorState, EditorStateError, dimension_label};
 
 impl EditorState {
-    pub fn attach_script_to_selected_node(
-        &mut self,
-        script_name: &str,
-    ) -> Result<(), EditorStateError> {
+    pub fn attach_script_to_selected_node(&mut self, script_name: &str) -> Result<(), EditorStateError> {
         if self.selected_node_id.is_empty() {
             self.console_entries.push(ConsoleEntry::warn(
                 "Select a node before attaching a script.",
@@ -28,21 +25,13 @@ impl EditorState {
     /// Attach a compiled script by its manifest full name to a specific node,
     /// mirroring [`Self::attach_component_to_node`]. The serialized node script
     /// key is the same full name the runtime factory registers.
-    pub fn attach_script_to_node(
-        &mut self,
-        node_id: &str,
-        script_name: &str,
-    ) -> Result<(), EditorStateError> {
+    pub fn attach_script_to_node(&mut self, node_id: &str, script_name: &str) -> Result<(), EditorStateError> {
         let script_name = normalize_script_name(script_name)?;
         let script_name = self.resolve_script_behavior_name(&script_name)?;
         // A node instance's root and members are expanded from its source, so
         // what they hold is the source's node with the instance's overrides.
         let instance = self.expansion.contains_key(node_id);
-        let nodes = if instance {
-            &self.expanded_nodes
-        } else {
-            &self.nodes
-        };
+        let nodes = if instance { &self.expanded_nodes } else { &self.nodes };
         let Some(node) = nodes.iter().find(|node| node.id == node_id).cloned() else {
             self.console_entries.push(ConsoleEntry::warn(
                 format!("Node '{node_id}' no longer exists."),
@@ -116,9 +105,7 @@ impl EditorState {
         // What the script requires and the node lacks goes on in this same
         // command, so one undo takes the script and its requirements off again.
         let added = match &behavior {
-            Some(behavior) => {
-                self.add_missing_requirements(&mut next_node, &behavior.descriptor)?
-            }
+            Some(behavior) => self.add_missing_requirements(&mut next_node, &behavior.descriptor)?,
             None => Vec::new(),
         };
         self.sweep_unreachable_references(&mut next_node)
@@ -162,11 +149,7 @@ impl EditorState {
     }
 
     /// Detach a previously attached C# script from a node by exact script key.
-    pub fn detach_script_from_node(
-        &mut self,
-        node_id: &str,
-        script_name: &str,
-    ) -> Result<(), EditorStateError> {
+    pub fn detach_script_from_node(&mut self, node_id: &str, script_name: &str) -> Result<(), EditorStateError> {
         let script_name = normalize_script_name(script_name)?;
         self.refuse_removal_while_required(node_id, &script_name)?;
         if self.try_detach_instance_script_with_reference_graph(node_id, &script_name)? {
@@ -181,9 +164,7 @@ impl EditorState {
         };
 
         let Some(attached_key) = attached_script_key(&self.nodes[index], &script_name) else {
-            return Err(EditorStateError::UnknownScript {
-                script: script_name,
-            });
+            return Err(EditorStateError::UnknownScript { script: script_name });
         };
 
         let mut next_node = self.nodes[index].clone();
@@ -236,13 +217,9 @@ impl EditorState {
             return Ok(behavior.full_name.clone());
         }
         if let Some(reason) = &self.script_behavior_discovery_error {
-            return Err(EditorStateError::ScriptBehaviorDiscoveryUnavailable(
-                reason.clone(),
-            ));
+            return Err(EditorStateError::ScriptBehaviorDiscoveryUnavailable(reason.clone()));
         }
 
-        Err(EditorStateError::MissingScriptBehavior(
-            script_name.to_string(),
-        ))
+        Err(EditorStateError::MissingScriptBehavior(script_name.to_string()))
     }
 }

@@ -78,9 +78,7 @@ pub struct PostPipelineCell<T> {
 
 impl<T> PostPipelineCell<T> {
     pub fn new() -> Arc<Self> {
-        Arc::new(Self {
-            slot: Mutex::new(None),
-        })
+        Arc::new(Self { slot: Mutex::new(None) })
     }
 
     /// Return the cached bundle for `key`, building it once via `build` if the
@@ -101,11 +99,7 @@ impl<T> PostPipelineCell<T> {
         bundle
     }
 
-    pub fn get_or_try_build<E>(
-        &self,
-        key: PostPipelineKey,
-        build: impl FnOnce() -> Result<T, E>,
-    ) -> Result<Arc<T>, E> {
+    pub fn get_or_try_build<E>(&self, key: PostPipelineKey, build: impl FnOnce() -> Result<T, E>) -> Result<Arc<T>, E> {
         let mut slot = self.slot.lock().expect("post pipeline cache poisoned");
         if let Some((cached_key, bundle)) = slot.as_ref()
             && *cached_key == key

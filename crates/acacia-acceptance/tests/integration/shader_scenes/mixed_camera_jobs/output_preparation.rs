@@ -41,14 +41,9 @@ fn an_all_view_sprite_layer_still_prepares_sprites_in_a_camera3d_output() {
     let (mut app, target, _, _) = world_space_app(&gpu, 1, unlit_blue(), NO_EXTRA);
     let pipeline = app.world.resource_mut::<RenderPipeline>();
     pipeline.set_feature_enabled(acacia_render2d::WORLD_SPRITES_FEATURE_ID, false);
-    let index = pipeline
-        .feature_index(acacia_render2d::SPRITES_FEATURE_ID)
-        .unwrap();
+    let index = pipeline.feature_index(acacia_render2d::SPRITES_FEATURE_ID).unwrap();
     pipeline.remove_feature(acacia_render2d::SPRITES_FEATURE_ID);
-    pipeline.insert_feature(
-        index,
-        Box::new(acacia_render2d::SpritesFeature::with_target("ldr")),
-    );
+    pipeline.insert_feature(index, Box::new(acacia_render2d::SpritesFeature::with_target("ldr")));
     let pixels = render(&mut app, &target, &gpu);
     assert!(
         WHITE.matches(pixel(&pixels, 40)),

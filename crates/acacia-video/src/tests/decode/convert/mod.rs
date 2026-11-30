@@ -44,13 +44,7 @@ fn canonical(matrix: ColorMatrix, range: ColorRange) -> FrameColor {
     }
 }
 
-fn convert(
-    planes: &Yuv420Planes,
-    width: u32,
-    height: u32,
-    matrix: ColorMatrix,
-    range: ColorRange,
-) -> Vec<u8> {
+fn convert(planes: &Yuv420Planes, width: u32, height: u32, matrix: ColorMatrix, range: ColorRange) -> Vec<u8> {
     convert_in(planes, width, height, canonical(matrix, range))
 }
 
@@ -163,10 +157,7 @@ fn zero_dimensions_are_rejected() {
     let source = flat(128, NEUTRAL, NEUTRAL, 2, 2);
     assert_eq!(
         yuv420_to_rgba8(&source, 0, 2, FULL_RANGE),
-        Err(PlaneError::Dimensions {
-            width: 0,
-            height: 2,
-        })
+        Err(PlaneError::Dimensions { width: 0, height: 2 })
     );
 }
 
@@ -183,11 +174,7 @@ fn the_matrix_and_the_range_both_change_the_result() {
 /// Apply the shader's matrix the way WGSL does: column-major, over normalized
 /// samples, giving normalized non-linear R'G'B'.
 fn apply_matrix(m: &[f32; 16], luma: u8, cb: u8, cr: u8) -> [f32; 3] {
-    let (y, u, v) = (
-        f32::from(luma) / 255.0,
-        f32::from(cb) / 255.0,
-        f32::from(cr) / 255.0,
-    );
+    let (y, u, v) = (f32::from(luma) / 255.0, f32::from(cb) / 255.0, f32::from(cr) / 255.0);
     [0, 1, 2].map(|row| m[row] * y + m[4 + row] * u + m[8 + row] * v + m[12 + row])
 }
 
@@ -231,10 +218,7 @@ fn the_output_space_costs_nothing_to_convert_into() {
     assert_eq!(canonical.primaries, ColorPrimaries::Bt709);
     assert_eq!(canonical.transfer, TransferFunction::Srgb);
     assert_eq!(canonical.gamut_conversion_matrix(), IDENTITY_GAMUT);
-    assert_eq!(
-        canonical.src_transfer_function(),
-        canonical.dst_transfer_function()
-    );
+    assert_eq!(canonical.src_transfer_function(), canonical.dst_transfer_function());
 }
 
 /// White is the one colour every gamut matrix has to agree on: the matrices
@@ -243,11 +227,7 @@ fn the_output_space_costs_nothing_to_convert_into() {
 /// point, or transposed, tints white and passes nothing else here.
 #[test]
 fn every_gamut_matrix_leaves_white_where_it_is() {
-    for primaries in [
-        ColorPrimaries::Bt709,
-        ColorPrimaries::Bt601,
-        ColorPrimaries::Bt2020,
-    ] {
+    for primaries in [ColorPrimaries::Bt709, ColorPrimaries::Bt601, ColorPrimaries::Bt2020] {
         let gamut = gamut_conversion_matrix(primaries);
         for row in 0..3 {
             let sum = gamut[row] + gamut[row + 3] + gamut[row + 6];
@@ -266,10 +246,7 @@ fn every_gamut_matrix_leaves_white_where_it_is() {
 /// content is measurably worse than applying none.
 #[test]
 fn bt2020_earns_a_matrix_and_bt601_deliberately_does_not() {
-    assert_eq!(
-        gamut_conversion_matrix(ColorPrimaries::Bt601),
-        IDENTITY_GAMUT
-    );
+    assert_eq!(gamut_conversion_matrix(ColorPrimaries::Bt601), IDENTITY_GAMUT);
     let wide = gamut_conversion_matrix(ColorPrimaries::Bt2020);
     assert_ne!(wide, IDENTITY_GAMUT);
     // Pure BT.2020 green is far outside sRGB, so the matrix has to pull red and
@@ -287,10 +264,7 @@ fn the_transfer_parameters_reproduce_the_curves_they_name() {
     // Below the breakpoint sRGB is a straight line through the origin.
     assert!((to_linear(0.03, srgb) - 0.03 / 12.92).abs() <= 1e-6);
 
-    for (transfer, gamma) in [
-        (TransferFunction::Gamma22, 2.2f32),
-        (TransferFunction::Gamma28, 2.8),
-    ] {
+    for (transfer, gamma) in [(TransferFunction::Gamma22, 2.2f32), (TransferFunction::Gamma28, 2.8)] {
         let parameters = transfer_parameters(transfer);
         for encoded in [0.0f32, 0.25, 0.5, 0.75, 1.0] {
             let want = encoded.powf(gamma);
@@ -402,10 +376,7 @@ fn the_shader_colour_steps_reproduce_the_cpu_conversion() {
             for encoded in [[0.0f32; 3], [0.25, 0.5, 0.75], [1.0, 0.0, 0.5], [1.0; 3]] {
                 let linear = encoded.map(|channel| shader_to_linear(channel, parameters));
                 let shader: [f32; 3] = std::array::from_fn(|row| {
-                    (gamut[row] * linear[0]
-                        + gamut[row + 3] * linear[1]
-                        + gamut[row + 6] * linear[2])
-                        .clamp(0.0, 1.0)
+                    (gamut[row] * linear[0] + gamut[row + 3] * linear[1] + gamut[row + 6] * linear[2]).clamp(0.0, 1.0)
                 });
                 let cpu = to_output_space(encoded, color);
                 for (channel, value) in shader.iter().enumerate() {

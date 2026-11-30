@@ -63,11 +63,7 @@ fn fixture(masked_error: bool) -> tempfile::TempDir {
         .current_dir(root.path())
         .output()
         .unwrap();
-    assert!(
-        lock.status.success(),
-        "{}",
-        String::from_utf8_lossy(&lock.stderr)
-    );
+    assert!(lock.status.success(), "{}", String::from_utf8_lossy(&lock.stderr));
     git_add(root.path(), ".");
     root
 }
@@ -130,10 +126,7 @@ fn lane_snapshots_lock_their_own_cache_and_reuse_their_copy_path() {
         let second = SourceSnapshot::prepare(root.path(), 2, Command::output).unwrap();
         for (lane, snapshot) in [first, second].into_iter().enumerate() {
             assert_eq!(snapshot.target, target_path(&caller, Some(lane)));
-            assert_eq!(
-                snapshot.source,
-                source_path(&temporary, &caller, Some(lane))
-            );
+            assert_eq!(snapshot.source, source_path(&temporary, &caller, Some(lane)));
             let contender = fs::OpenOptions::new()
                 .write(true)
                 .open(lock_path(&caller, Some(lane)))
@@ -144,9 +137,11 @@ fn lane_snapshots_lock_their_own_cache_and_reuse_their_copy_path() {
             ));
             let mut command = Command::new("cargo");
             snapshot.configure_check(&mut command);
-            assert!(command.get_envs().any(|(name, value)| {
-                name == "CARGO_TARGET_DIR" && value == Some(snapshot.target.as_os_str())
-            }));
+            assert!(
+                command
+                    .get_envs()
+                    .any(|(name, value)| { name == "CARGO_TARGET_DIR" && value == Some(snapshot.target.as_os_str()) })
+            );
             let source = snapshot.source.clone();
             drop(snapshot);
             assert!(source.is_dir());
@@ -174,10 +169,7 @@ fn lane_claim_reports_lock_errors_instead_of_skipping_the_lane() {
     let broken = lock_path(root.path(), Some(1));
     fs::create_dir(&broken).unwrap();
     let error = claim_lane(root.path(), 3).unwrap_err();
-    assert!(
-        error.contains(&format!("lock {}:", broken.display())),
-        "{error}"
-    );
+    assert!(error.contains(&format!("lock {}:", broken.display())), "{error}");
 }
 
 #[test]
@@ -260,11 +252,7 @@ fn a_snapshot_target_accepts_native_assembly_include_paths() {
         .arg(snapshot.target.join("probe.o"))
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     snapshot.finish(true).unwrap();
 }
 
@@ -314,10 +302,7 @@ fn actual_no_dev_deps_exposes_a_masked_library_error_without_touching_the_caller
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(
-        manifest,
-        fs::read(root.path().join("subject/Cargo.toml")).unwrap()
-    );
+    assert_eq!(manifest, fs::read(root.path().join("subject/Cargo.toml")).unwrap());
     assert_eq!(lock, fs::read(root.path().join("Cargo.lock")).unwrap());
     snapshot.finish(output.status.success()).unwrap();
     assert!(source.is_dir());
@@ -354,11 +339,7 @@ fn unpublished_featureless_library_gets_a_real_baseline_and_private_target_direc
             "{log}"
         );
         assert!(
-            log.contains(if iteration == 0 {
-                "Checking itoa"
-            } else {
-                "Fresh itoa"
-            }),
+            log.contains(if iteration == 0 { "Checking itoa" } else { "Fresh itoa" }),
             "{log}"
         );
         let source = snapshot.source.clone();
@@ -403,11 +384,7 @@ fn snapshots_of_one_checkout_take_turns_on_one_path_and_copy_dirty_bytes() {
     let first = snapshot(root.path());
     assert_eq!(first.source, source);
     assert!(!source.join("stale").exists());
-    write(
-        &first.source,
-        "subject/Cargo.toml",
-        "rewritten by cargo-hack\n",
-    );
+    write(&first.source, "subject/Cargo.toml", "rewritten by cargo-hack\n");
     assert!(
         fs::read_to_string(root.path().join("subject/Cargo.toml"))
             .unwrap()
@@ -417,8 +394,7 @@ fn snapshots_of_one_checkout_take_turns_on_one_path_and_copy_dirty_bytes() {
         .write(true)
         .open(root.path().join(LOCK_FILE))
         .unwrap();
-    let Err(acacia_file_lock::TryLockError::WouldBlock(contender)) = FileLock::try_lock(contender)
-    else {
+    let Err(acacia_file_lock::TryLockError::WouldBlock(contender)) = FileLock::try_lock(contender) else {
         panic!("the first snapshot must hold the feature-coverage lock");
     };
     drop(first);
@@ -495,17 +471,8 @@ fn successful_checks_cannot_upgrade_the_copied_lockfile() {
     let snapshot = snapshot(root.path());
     let source = snapshot.source.clone();
     let lock = fs::read_to_string(snapshot.source.join("Cargo.lock")).unwrap();
-    write(
-        &snapshot.source,
-        "Cargo.lock",
-        &lock.replace("1.0.18", "1.0.19"),
-    );
-    assert!(
-        snapshot
-            .finish(true)
-            .unwrap_err()
-            .contains("changed locked dependency")
-    );
+    write(&snapshot.source, "Cargo.lock", &lock.replace("1.0.18", "1.0.19"));
+    assert!(snapshot.finish(true).unwrap_err().contains("changed locked dependency"));
     assert!(source.is_dir());
 }
 
@@ -526,12 +493,7 @@ fn successful_checks_cannot_change_a_locked_checksum() {
         .collect::<Vec<_>>()
         .join("\n");
     write(&snapshot.source, "Cargo.lock", &modified);
-    assert!(
-        snapshot
-            .finish(true)
-            .unwrap_err()
-            .contains("changed locked dependency")
-    );
+    assert!(snapshot.finish(true).unwrap_err().contains("changed locked dependency"));
 }
 
 #[test]
@@ -546,9 +508,7 @@ fn absolute_path_dependencies_cannot_escape_into_another_cargo_workspace() {
             external.path().join("dependency").to_str().unwrap()
         ),
     );
-    let error = SourceSnapshot::prepare(root.path(), 1, Command::output)
-        .err()
-        .unwrap();
+    let error = SourceSnapshot::prepare(root.path(), 1, Command::output).err().unwrap();
     assert!(error.contains("escapes disposable source"), "{error}");
 }
 
@@ -563,8 +523,6 @@ fn symlinked_manifests_cannot_reach_the_original_workspace() {
         root.path().join("subject/Cargo.toml"),
     )
     .unwrap();
-    let error = SourceSnapshot::prepare(root.path(), 1, Command::output)
-        .err()
-        .unwrap();
+    let error = SourceSnapshot::prepare(root.path(), 1, Command::output).err().unwrap();
     assert!(error.contains("source symlink"), "{error}");
 }

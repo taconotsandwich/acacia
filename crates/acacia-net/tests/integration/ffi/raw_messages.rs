@@ -35,22 +35,13 @@ fn ffi_argument_errors_name_the_rejected_argument() {
     let path = b"integration::ffi::ProbeMsg";
     // SAFETY: `path` is readable for its length; the null output is rejected
     // before the export hashes it.
-    let status =
-        unsafe { ffi::acacia_net_message_type_id_from_path(path.as_ptr(), 26, Out::null()) };
+    let status = unsafe { ffi::acacia_net_message_type_id_from_path(path.as_ptr(), 26, Out::null()) };
     assert_eq!(status, StatusCode::InvalidArgument as u32);
     assert_eq!(read_error(), "out_id: null pointer");
 
     // SAFETY: the null payload with a positive length is rejected before any
     // read.
-    let status = unsafe {
-        ffi::acacia_net_send_bytes(
-            1,
-            1,
-            ChannelKind::ReliableOrdered as u8,
-            std::ptr::null(),
-            4,
-        )
-    };
+    let status = unsafe { ffi::acacia_net_send_bytes(1, 1, ChannelKind::ReliableOrdered as u8, std::ptr::null(), 4) };
     assert_eq!(status, StatusCode::InvalidArgument as u32);
     assert_eq!(read_error(), "bytes_ptr: null pointer with length 4");
     acacia_clear_error();
@@ -59,8 +50,7 @@ fn ffi_argument_errors_name_the_rejected_argument() {
 #[test]
 fn ffi_rejects_payload_above_application_ceiling_before_reading_pointer() {
     let oversized = acacia_net::MAX_APPLICATION_PAYLOAD_BYTES + 1;
-    let status =
-        call_broadcast_oversized_without_payload(1, ChannelKind::ReliableOrdered as u8, oversized);
+    let status = call_broadcast_oversized_without_payload(1, ChannelKind::ReliableOrdered as u8, oversized);
     assert_eq!(status, net_status::FrameTooLarge);
     acacia_clear_error();
 }
@@ -291,13 +281,7 @@ fn send_recv_raw_bytes_round_trip() {
             assert_eq!(still_queued_len, next_payload_len);
 
             let mut payload_buf = vec![0u8; next_payload_len as usize];
-            let st = call_inbox_drain(
-                type_id,
-                &mut records,
-                &mut payload_buf,
-                &mut count,
-                &mut payload_used,
-            );
+            let st = call_inbox_drain(type_id, &mut records, &mut payload_buf, &mut count, &mut payload_used);
             assert_eq!(st, StatusCode::Ok as u32);
             assert_eq!(count, 1);
             assert_eq!(payload_used, next_payload_len);

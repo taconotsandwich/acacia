@@ -39,11 +39,7 @@ impl Slot<'_> {
 }
 
 /// Build a [`AuthoredFieldError::TypeMismatch`] for `slot`.
-pub(super) fn mismatch(
-    slot: Slot<'_>,
-    expected: &'static str,
-    detail: String,
-) -> AuthoredFieldError {
+pub(super) fn mismatch(slot: Slot<'_>, expected: &'static str, detail: String) -> AuthoredFieldError {
     AuthoredFieldError::TypeMismatch {
         field: slot.label(),
         expected,
@@ -107,13 +103,7 @@ pub(super) fn char_value(value: &Value, slot: Slot<'_>) -> Result<char, Authored
         Value::Integer(n) => u32::try_from(*n)
             .ok()
             .and_then(char::from_u32)
-            .ok_or_else(|| {
-                mismatch(
-                    slot,
-                    "char",
-                    format!("{n} is not a valid Unicode scalar value"),
-                )
-            }),
+            .ok_or_else(|| mismatch(slot, "char", format!("{n} is not a valid Unicode scalar value"))),
         other => Err(mismatch(
             slot,
             "char",
@@ -158,8 +148,9 @@ pub(super) fn bounded_int_value(
 /// path's large-`u64` escape hatch.
 pub(super) fn u64_value(value: &Value, slot: Slot<'_>) -> Result<u64, AuthoredFieldError> {
     match value {
-        Value::Integer(n) => u64::try_from(*n)
-            .map_err(|_| mismatch(slot, "u64", format!("value {n} is out of range for u64"))),
+        Value::Integer(n) => {
+            u64::try_from(*n).map_err(|_| mismatch(slot, "u64", format!("value {n} is out of range for u64")))
+        }
         Value::String(s) => s
             .trim_ascii()
             .parse::<u64>()
@@ -203,11 +194,7 @@ pub(super) fn f32_value(value: &Value, slot: Slot<'_>) -> Result<f32, AuthoredFi
     if narrowed.is_finite() {
         Ok(narrowed)
     } else {
-        Err(mismatch(
-            slot,
-            "f32",
-            format!("value {n} is out of range for f32"),
-        ))
+        Err(mismatch(slot, "f32", format!("value {n} is out of range for f32")))
     }
 }
 
@@ -249,11 +236,7 @@ pub(super) fn number_array_value<const N: usize>(
         };
         let narrowed = n as f32;
         if !narrowed.is_finite() {
-            return Err(mismatch(
-                slot,
-                expected,
-                format!("component {i} is not finite"),
-            ));
+            return Err(mismatch(slot, expected, format!("component {i} is not finite")));
         }
         out[i] = narrowed;
     }
@@ -289,11 +272,7 @@ macro_rules! authored_element {
             const ELEMENT_TYPE: &'static str = $name;
             const LIST_TYPE: &'static str = concat!("Vec<", $name, ">");
 
-            fn read_element(
-                value: &Value,
-                field: &str,
-                index: usize,
-            ) -> Result<Self, AuthoredFieldError> {
+            fn read_element(value: &Value, field: &str, index: usize) -> Result<Self, AuthoredFieldError> {
                 let read: fn(&Value, Slot<'_>) -> Result<Self, AuthoredFieldError> = $read;
                 read(value, Slot::Element(field, index))
             }
@@ -306,9 +285,7 @@ authored_element!(String, "String", string_value);
 authored_element!(char, "char", char_value);
 authored_element!(u64, "u64", u64_value);
 authored_element!(f32, "f32", f32_value);
-authored_element!(f64, "f64", |value, slot| finite_float_value(
-    value, slot, "f64"
-));
+authored_element!(f64, "f64", |value, slot| finite_float_value(value, slot, "f64"));
 
 /// Implement [`AuthoredElement`] for a narrow integer via the bounded reader.
 macro_rules! authored_int_element {

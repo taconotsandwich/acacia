@@ -16,29 +16,17 @@ pub(super) enum ConcurrencyControl {
         Option<glam::Vec3>,
         acacia_audio_spatial::spatial::listeners::ListenerSelection,
     ),
-    Selection(
-        VoiceId,
-        acacia_audio_spatial::spatial::listeners::ListenerSelection,
-    ),
-    Listener(
-        usize,
-        Option<acacia_audio_spatial::spatial::listeners::AudioListener>,
-    ),
+    Selection(VoiceId, acacia_audio_spatial::spatial::listeners::ListenerSelection),
+    Listener(usize, Option<acacia_audio_spatial::spatial::listeners::AudioListener>),
 }
 
 impl ConcurrencyControl {
     pub fn from_command(command: &AudioCommand) -> Option<Self> {
         match command {
             AudioCommand::StopVoice { voice_id, .. } => Some(Self::Stop(*voice_id)),
-            AudioCommand::SetVoiceVolume {
-                voice_id, volume, ..
-            } => Some(Self::Volume(*voice_id, *volume)),
-            AudioCommand::SetVoicePosition {
-                voice_id, position, ..
-            } => Some(Self::Position(*voice_id, *position)),
-            AudioCommand::SetVoiceSpatial { voice_id, spatial } => {
-                Some(Self::Position(*voice_id, spatial.position))
-            }
+            AudioCommand::SetVoiceVolume { voice_id, volume, .. } => Some(Self::Volume(*voice_id, *volume)),
+            AudioCommand::SetVoicePosition { voice_id, position, .. } => Some(Self::Position(*voice_id, *position)),
+            AudioCommand::SetVoiceSpatial { voice_id, spatial } => Some(Self::Position(*voice_id, spatial.position)),
             AudioCommand::UpdateVoice {
                 voice_id,
                 volume,
@@ -51,13 +39,8 @@ impl ConcurrencyControl {
                 spatial.as_ref().map(|spatial| spatial.position),
                 *listeners,
             )),
-            AudioCommand::SetVoiceListeners {
-                voice_id,
-                selection,
-            } => Some(Self::Selection(*voice_id, *selection)),
-            AudioCommand::SetListener { index, listener } => {
-                Some(Self::Listener(*index, *listener))
-            }
+            AudioCommand::SetVoiceListeners { voice_id, selection } => Some(Self::Selection(*voice_id, *selection)),
+            AudioCommand::SetListener { index, listener } => Some(Self::Listener(*index, *listener)),
             _ => None,
         }
     }
@@ -68,9 +51,7 @@ impl ConcurrencyControl {
         match self {
             Self::Stop(id) => {
                 concurrency.members.remove(&ConcurrencyPlayback::Voice(id));
-                concurrency
-                    .forced_stops
-                    .remove(&ConcurrencyPlayback::Voice(id));
+                concurrency.forced_stops.remove(&ConcurrencyPlayback::Voice(id));
             }
             Self::Volume(id, volume) => {
                 if let Some(member) = concurrency.members.get_mut(&ConcurrencyPlayback::Voice(id)) {
@@ -93,9 +74,8 @@ impl ConcurrencyControl {
                     member.volume = volume;
                     member.position = position;
                     member.listeners = selection;
-                    member.distance = position.map_or(0.0, |position| {
-                        listeners.select(member.listeners, position).distance()
-                    });
+                    member.distance =
+                        position.map_or(0.0, |position| listeners.select(member.listeners, position).distance());
                 }
             }
             Self::Selection(id, selection) => {
@@ -106,9 +86,9 @@ impl ConcurrencyControl {
                 }
                 if let Some(member) = concurrency.members.get_mut(&ConcurrencyPlayback::Voice(id)) {
                     member.listeners = selection;
-                    member.distance = member.position.map_or(0.0, |position| {
-                        listeners.select(selection, position).distance()
-                    });
+                    member.distance = member
+                        .position
+                        .map_or(0.0, |position| listeners.select(selection, position).distance());
                 }
             }
             Self::Listener(index, listener) => {
@@ -128,16 +108,11 @@ impl AudioState {
     ) -> Result<DuckingState, AudioError> {
         options.validate()?;
         if options.groups.is_empty() {
-            self.try_send(command)
-                .map_err(|_| AudioError::CommandQueueFull)?;
+            self.try_send(command).map_err(|_| AudioError::CommandQueueFull)?;
             if let Some(retiring) = retiring {
                 let mut concurrency = self.concurrency.lock();
-                concurrency
-                    .members
-                    .remove(&ConcurrencyPlayback::Voice(retiring));
-                concurrency
-                    .forced_stops
-                    .remove(&ConcurrencyPlayback::Voice(retiring));
+                concurrency.members.remove(&ConcurrencyPlayback::Voice(retiring));
+                concurrency.forced_stops.remove(&ConcurrencyPlayback::Voice(retiring));
             }
             return Ok(DuckingState::default());
         }
@@ -164,10 +139,7 @@ impl AudioState {
             volume: start.volume,
             listeners: start.listeners,
             distance: position.map_or(0.0, |position| {
-                concurrency
-                    .listeners
-                    .select(start.listeners, position)
-                    .distance()
+                concurrency.listeners.select(start.listeners, position).distance()
             }),
             position,
             monitor: start.monitor.clone(),
@@ -207,9 +179,7 @@ impl AudioState {
         concurrency.commit(undo, &victims);
         for (id, stop) in victims.iter() {
             if Some(*id) != retiring.map(ConcurrencyPlayback::Voice) {
-                concurrency
-                    .forced_stops
-                    .replace_or_insert_reserved(*id, stop.fade);
+                concurrency.forced_stops.replace_or_insert_reserved(*id, stop.fade);
             }
         }
         Ok(ducking)
@@ -217,15 +187,15 @@ impl AudioState {
 
     pub(super) fn refresh_voice_concurrency(&mut self) {
         loop {
-            let next =
-                self.concurrency
-                    .lock()
-                    .forced_stops
-                    .iter()
-                    .find_map(|(id, fade)| match id {
-                        ConcurrencyPlayback::Voice(id) => Some((*id, *fade)),
-                        ConcurrencyPlayback::Event(_) => None,
-                    });
+            let next = self
+                .concurrency
+                .lock()
+                .forced_stops
+                .iter()
+                .find_map(|(id, fade)| match id {
+                    ConcurrencyPlayback::Voice(id) => Some((*id, *fade)),
+                    ConcurrencyPlayback::Event(_) => None,
+                });
             let Some((id, fade)) = next else {
                 break;
             };
@@ -257,19 +227,12 @@ impl AudioState {
             tracked.ducking.update(groups, sample, rate);
             let ramp = tracked.ducking.envelope.snapshot(sample, rate);
             if ramp.target != tracked.ducking_sent && self.set_event_ducking(id, ramp).is_ok() {
-                self.tracked_voices
-                    .get_mut(&id)
-                    .expect("tracked voice")
-                    .ducking_sent = ramp.target;
+                self.tracked_voices.get_mut(&id).expect("tracked voice").ducking_sent = ramp.target;
             }
         }
     }
 
-    pub fn configure_concurrency(
-        &mut self,
-        name: &str,
-        settings: ConcurrencySettings,
-    ) -> Result<(), AudioError> {
+    pub fn configure_concurrency(&mut self, name: &str, settings: ConcurrencySettings) -> Result<(), AudioError> {
         self.concurrency.lock().configure(name, settings)
     }
 

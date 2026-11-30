@@ -64,11 +64,7 @@ pub struct InspectorField {
 }
 
 impl InspectorField {
-    pub fn new(
-        group: impl Into<String>,
-        name: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn new(group: impl Into<String>, name: impl Into<String>, value: impl Into<String>) -> Self {
         Self {
             group: group.into(),
             name: name.into(),
@@ -283,8 +279,7 @@ pub(super) fn group_fields_into_sections(
         }
     }
     for section in &mut sections {
-        section.collapsed_foldouts =
-            collapsed_foldouts(&section.fold_key, &section.fields, collapsed);
+        section.collapsed_foldouts = collapsed_foldouts(&section.fold_key, &section.fields, collapsed);
     }
     sections
 }
@@ -300,9 +295,7 @@ pub(crate) fn collapsed_foldouts(
     for path in fields.iter().map(|field| &field.hints.foldout) {
         for depth in 1..=path.len() {
             let foldout = &path[..depth];
-            if !paths.iter().any(|folded| folded == foldout)
-                && collapsed.contains(&foldout_key(section, foldout))
-            {
+            if !paths.iter().any(|folded| folded == foldout) && collapsed.contains(&foldout_key(section, foldout)) {
                 paths.push(foldout.to_vec());
             }
         }

@@ -49,13 +49,8 @@ impl Handoff {
         Ok(handoff)
     }
 
-    fn create_objects(
-        &mut self,
-        device: &ash::Device,
-        decode_pool: vk::CommandPool,
-    ) -> Result<(), SessionError> {
-        let pool_info =
-            vk::CommandPoolCreateInfo::default().queue_family_index(self.families.transfer_family);
+    fn create_objects(&mut self, device: &ash::Device, decode_pool: vk::CommandPool) -> Result<(), SessionError> {
+        let pool_info = vk::CommandPoolCreateInfo::default().queue_family_index(self.families.transfer_family);
         // SAFETY: the probe chose this family from the renderer's queue, so
         // the device created a queue in it; the pool is owned here.
         self.command_pool = unsafe { device.create_command_pool(&pool_info, None) }
@@ -112,10 +107,7 @@ impl Session {
     }
 }
 
-fn allocate_command_buffer(
-    device: &ash::Device,
-    pool: vk::CommandPool,
-) -> Result<vk::CommandBuffer, SessionError> {
+fn allocate_command_buffer(device: &ash::Device, pool: vk::CommandPool) -> Result<vk::CommandBuffer, SessionError> {
     let allocate_info = vk::CommandBufferAllocateInfo::default()
         .command_pool(pool)
         .level(vk::CommandBufferLevel::PRIMARY)
@@ -123,9 +115,10 @@ fn allocate_command_buffer(
     // SAFETY: the pool is live and owned by this session.
     let buffers = unsafe { device.allocate_command_buffers(&allocate_info) }
         .map_err(|result| vk_error("vkAllocateCommandBuffers(readback)", result))?;
-    buffers.first().copied().ok_or_else(|| {
-        SessionError::Unsupported("Vulkan returned no readback command buffer".to_owned())
-    })
+    buffers
+        .first()
+        .copied()
+        .ok_or_else(|| SessionError::Unsupported("Vulkan returned no readback command buffer".to_owned()))
 }
 
 fn create_semaphore(device: &ash::Device) -> Result<vk::Semaphore, SessionError> {

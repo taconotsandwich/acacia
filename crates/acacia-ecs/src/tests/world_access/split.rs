@@ -1,10 +1,7 @@
 use super::*;
 
 fn ids() -> (ComponentTypeId, ComponentTypeId) {
-    (
-        ComponentTypeId::of::<Health>(),
-        ComponentTypeId::of::<Armor>(),
-    )
+    (ComponentTypeId::of::<Health>(), ComponentTypeId::of::<Armor>())
 }
 
 fn split_access(writes: &[ComponentTypeId], reads: &[ComponentTypeId]) -> Access {
@@ -56,9 +53,7 @@ fn split_borrow_holds_two_write_columns_at_once() {
     let health_change = world
         .component_change_by_id(entity, health_id, read)
         .expect("health row");
-    let armor_change = world
-        .component_change_by_id(entity, armor_id, read)
-        .expect("armor row");
+    let armor_change = world.component_change_by_id(entity, armor_id, read).expect("armor row");
     assert!(
         health_change.changed && armor_change.changed,
         "both write columns are marked"
@@ -96,14 +91,8 @@ fn split_borrow_holds_a_read_beside_a_write() {
             .expect("health row");
         health.0 -= armor.0;
         let result = (health.0, armor.0);
-        assert!(
-            view.write(armor_id).is_none(),
-            "a read column has no exclusive slot"
-        );
-        assert!(
-            view.read(health_id).is_none(),
-            "a write column has no shared slot"
-        );
+        assert!(view.write(armor_id).is_none(), "a read column has no exclusive slot");
+        assert!(view.read(health_id).is_none(), "a write column has no shared slot");
         assert_eq!(view.reads().len(), 1);
         assert_eq!(view.writes_mut().len(), 1);
         result

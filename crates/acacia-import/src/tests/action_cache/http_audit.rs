@@ -8,8 +8,7 @@ use acacia_asset::hash_bytes;
 
 use super::super::{ActionCacheError, ActionCacheTransport, HttpActionCacheTransport};
 use super::{
-    ResponseSpec, accept_before, descriptor_bytes, empty_manifest, fixture_record, read_request,
-    write_response,
+    ResponseSpec, accept_before, descriptor_bytes, empty_manifest, fixture_record, read_request, write_response,
 };
 
 #[test]
@@ -21,8 +20,7 @@ fn http_fetch_allows_progressing_body_beyond_ten_seconds() {
     let object_path = format!("/objects/sha256/{}", hash_bytes(&object));
     let (listener, endpoint) = bind_server();
     let server = std::thread::spawn(move || {
-        let mut descriptor_stream =
-            accept_before(&listener, Instant::now() + Duration::from_secs(10));
+        let mut descriptor_stream = accept_before(&listener, Instant::now() + Duration::from_secs(10));
         let descriptor_request = read_request(&descriptor_stream);
         assert_eq!(descriptor_request.method, "GET");
         assert_eq!(descriptor_request.path, action_path);
@@ -35,9 +33,7 @@ fn http_fetch_allows_progressing_body_beyond_ten_seconds() {
         write_object_headers(&mut object_stream, object.len());
         for byte in object {
             std::thread::sleep(Duration::from_secs(2));
-            object_stream
-                .write_all(&[byte])
-                .expect("write progressing object byte");
+            object_stream.write_all(&[byte]).expect("write progressing object byte");
             object_stream.flush().expect("flush progressing object");
         }
     });
@@ -68,13 +64,7 @@ fn http_store_conflict_verification_never_creates_source_adjacent_temp() {
     let action_path = format!("/actions/sha256/{}", record.action.sha256());
     let (paused_tx, paused_rx) = mpsc::channel();
     let (resume_tx, resume_rx) = mpsc::channel();
-    let server = start_paused_conflict_server(
-        object.clone(),
-        object_path,
-        action_path,
-        paused_tx,
-        resume_rx,
-    );
+    let server = start_paused_conflict_server(object.clone(), object_path, action_path, paused_tx, resume_rx);
     let transport = HttpActionCacheTransport::new(&server.endpoint, None).expect("cache transport");
     let source_dir = tempfile::tempdir().expect("source object directory");
     let source_path = source_dir.path().join("artifact.bin");
@@ -92,10 +82,7 @@ fn http_store_conflict_verification_never_creates_source_adjacent_temp() {
     assert_eq!(entries, [std::ffi::OsString::from("artifact.bin")]);
 
     resume_tx.send(()).expect("resume verification response");
-    store
-        .join()
-        .expect("cache store thread")
-        .expect("cache store");
+    store.join().expect("cache store thread").expect("cache store");
     server.finish();
 }
 
@@ -182,13 +169,8 @@ impl AuditServer {
 
 fn bind_server() -> (TcpListener, String) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind audit cache");
-    listener
-        .set_nonblocking(true)
-        .expect("nonblocking audit cache");
-    let endpoint = format!(
-        "http://{}",
-        listener.local_addr().expect("audit cache address")
-    );
+    listener.set_nonblocking(true).expect("nonblocking audit cache");
+    let endpoint = format!("http://{}", listener.local_addr().expect("audit cache address"));
     (listener, endpoint)
 }
 
@@ -237,10 +219,7 @@ fn start_paused_conflict_server(
 }
 
 /// Accepts one bodiless request and never answers it until released.
-fn start_stalled_server(
-    method: &'static str,
-    path: String,
-) -> (AuditServer, Receiver<()>, Sender<()>) {
+fn start_stalled_server(method: &'static str, path: String) -> (AuditServer, Receiver<()>, Sender<()>) {
     let (listener, endpoint) = bind_server();
     let (request_seen_tx, request_seen_rx) = mpsc::channel();
     let (release_tx, release_rx) = mpsc::channel();
@@ -255,11 +234,7 @@ fn start_stalled_server(
             .recv_timeout(Duration::from_secs(15))
             .expect("release stalled request");
     });
-    (
-        AuditServer { endpoint, worker },
-        request_seen_rx,
-        release_tx,
-    )
+    (AuditServer { endpoint, worker }, request_seen_rx, release_tx)
 }
 
 fn write_object_headers(stream: &mut TcpStream, content_length: usize) {

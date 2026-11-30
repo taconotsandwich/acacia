@@ -2,13 +2,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_validation::{ConfigurationIdentity, ConfigurationReachability};
 
-use acacia_dev_catalog::cargo_inventory::{
-    CargoInventory, FeaturePredicate, InventoryKind, InventoryTarget,
-};
+use acacia_dev_catalog::cargo_inventory::{CargoInventory, FeaturePredicate, InventoryKind, InventoryTarget};
 use acacia_dev_catalog::cargo_selection::{
     CargoSelectionCommand, CargoTargetSelector, CommandSelection, cargo_command_selection,
-    custom_harness_command_selection, enabled_features, selects_custom_harness, target_selected_by,
-    test_groups,
+    custom_harness_command_selection, enabled_features, selects_custom_harness, target_selected_by, test_groups,
 };
 use acacia_dev_catalog::step_catalog::CatalogStep;
 
@@ -25,16 +22,9 @@ pub(super) fn feature_configurations(
     let mut configurations = Vec::new();
     for (package_name, package) in &targets.packages {
         for target in &package.targets {
-            let reachable = reaches
-                .iter()
-                .any(|reach| reach.reaches(package_name, target));
+            let reachable = reaches.iter().any(|reach| reach.reaches(package_name, target));
             if !target.required_features.is_empty() {
-                let required = target
-                    .required_features
-                    .iter()
-                    .cloned()
-                    .collect::<Vec<_>>()
-                    .join("+");
+                let required = target.required_features.iter().cloned().collect::<Vec<_>>().join("+");
                 configurations.push(configuration(
                     package_name,
                     target,
@@ -42,9 +32,11 @@ pub(super) fn feature_configurations(
                     reachable,
                 )?);
             }
-            if let Some(predicate) = target.source_feature_gate.as_ref().filter(|predicate| {
-                !predicate.is_implied_by_required_features(&target.required_features)
-            }) {
+            if let Some(predicate) = target
+                .source_feature_gate
+                .as_ref()
+                .filter(|predicate| !predicate.is_implied_by_required_features(&target.required_features))
+            {
                 configurations.push(configuration(
                     package_name,
                     target,
@@ -52,17 +44,12 @@ pub(super) fn feature_configurations(
                     reachable,
                 )?);
             }
-            let implied = |predicate: &FeaturePredicate| {
-                predicate.is_implied_by_required_features(&target.required_features)
-            };
+            let implied =
+                |predicate: &FeaturePredicate| predicate.is_implied_by_required_features(&target.required_features);
             for group in test_groups(target) {
                 // The required features build a group whose gates they
                 // imply whenever they build the target.
-                if group
-                    .module
-                    .is_none_or(|(_, module)| implied(&module.predicate))
-                    && group.gate.is_none_or(implied)
-                {
+                if group.module.is_none_or(|(_, module)| implied(&module.predicate)) && group.gate.is_none_or(implied) {
                     continue;
                 }
                 let reachable = reaches.iter().any(|reach| {
@@ -75,9 +62,7 @@ pub(super) fn feature_configurations(
                 });
                 let feature_set = group
                     .module
-                    .map(|(name, module)| {
-                        format!("module={name};source={}", module.predicate.canonical())
-                    })
+                    .map(|(name, module)| format!("module={name};source={}", module.predicate.canonical()))
                     .into_iter()
                     .chain(group.gate.map(|gate| format!("test={}", gate.canonical())))
                     .collect::<Vec<_>>()
@@ -97,12 +82,7 @@ fn configuration(
 ) -> Result<ConfigurationReachability, String> {
     let identity = ConfigurationIdentity::new(
         package_name,
-        format!(
-            "{}:{}:{}",
-            target_class(&target.kind),
-            target.target_kind,
-            target.name
-        ),
+        format!("{}:{}:{}", target_class(&target.kind), target.target_kind, target.name),
         feature_set,
     )
     .map_err(|error| error.to_string())?;
@@ -121,8 +101,7 @@ impl StepReach<'_> {
     /// Whether it runs the tests it builds: check, build and clippy steps
     /// and `cargo test --no-run` only compile them.
     fn runs_tests(&self) -> bool {
-        self.command == CargoSelectionCommand::Test
-            && !self.selection.cargo.execution_flags.contains(&"--no-run")
+        self.command == CargoSelectionCommand::Test && !self.selection.cargo.execution_flags.contains(&"--no-run")
     }
 
     fn reaches(&self, package_name: &str, target: &InventoryTarget) -> bool {
@@ -143,19 +122,16 @@ fn step_reach<'a>(step: &'a CatalogStep, targets: &CargoInventory) -> Option<Ste
     let args = step.args();
     let fixture_args = fixture_build_args(&args);
     let args = fixture_args.as_deref().unwrap_or(&args);
-    let command = args
-        .first()
-        .and_then(|command| selection_command(command))?;
+    let command = args.first().and_then(|command| selection_command(command))?;
     if has_source_override(args) {
         return None;
     }
-    let selection =
-        if command == CargoSelectionCommand::Test && selects_custom_harness(targets, args) {
-            custom_harness_command_selection(args)
-        } else {
-            cargo_command_selection(command, args)
-        }
-        .ok()?;
+    let selection = if command == CargoSelectionCommand::Test && selects_custom_harness(targets, args) {
+        custom_harness_command_selection(args)
+    } else {
+        cargo_command_selection(command, args)
+    }
+    .ok()?;
     if selection.cargo.packages.is_empty()
         || selection.cargo.workspace
         || selection.cargo.all_packages
@@ -227,9 +203,7 @@ fn selection_reaches_target(
     if selection.cargo.targets.is_empty() {
         return match command {
             CargoSelectionCommand::Test => target.tested_by_default && cargo_selectable(target),
-            CargoSelectionCommand::Check
-            | CargoSelectionCommand::Build
-            | CargoSelectionCommand::Clippy => {
+            CargoSelectionCommand::Check | CargoSelectionCommand::Build | CargoSelectionCommand::Clippy => {
                 matches!(target.kind, InventoryKind::Library | InventoryKind::Binary)
             }
         };
@@ -242,23 +216,14 @@ fn selection_reaches_target(
 }
 
 fn cargo_selectable(target: &InventoryTarget) -> bool {
-    !matches!(
-        target.kind,
-        InventoryKind::CustomBuild | InventoryKind::Unsupported(_)
-    )
+    !matches!(target.kind, InventoryKind::CustomBuild | InventoryKind::Unsupported(_))
 }
 
 fn has_source_override(args: &[&str]) -> bool {
     args.iter().any(|argument| {
-        ["--manifest-path", "--config", "--lockfile-path"]
-            .iter()
-            .any(|option| {
-                *argument == *option
-                    || argument
-                        .strip_prefix(option)
-                        .is_some_and(|tail| tail.starts_with('='))
-            })
-            || *argument == "-Z"
+        ["--manifest-path", "--config", "--lockfile-path"].iter().any(|option| {
+            *argument == *option || argument.strip_prefix(option).is_some_and(|tail| tail.starts_with('='))
+        }) || *argument == "-Z"
             || (argument.starts_with("-Z") && argument.len() > 2)
     })
 }

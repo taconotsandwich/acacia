@@ -25,19 +25,11 @@ fn injected_text_reaches_the_game_only_while_a_text_session_is_open() {
         let session = acacia_input_text_session_begin(1, 0.0, 0.0, 0.0, 0.0, 0, 0);
         assert_ne!(session, 0);
         scope.with_mut(|world| {
-            assert_eq!(
-                type_text(world, &queue, "b"),
-                "b",
-                "an open session takes it"
-            );
+            assert_eq!(type_text(world, &queue, "b"), "b", "an open session takes it");
         });
         assert_eq!(acacia_input_text_session_end(session), StatusCode::Ok);
         scope.with_mut(|world| {
-            assert_eq!(
-                type_text(world, &queue, "c"),
-                "",
-                "ending it turns text off"
-            );
+            assert_eq!(type_text(world, &queue, "c"), "", "ending it turns text off");
         });
     })
     .expect("no world is bound");

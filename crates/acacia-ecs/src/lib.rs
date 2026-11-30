@@ -78,14 +78,14 @@ pub use event::{Event, EventQueue, Events};
 pub use hierarchy::{Children, Parent};
 pub use multi_instance::MultiInstanceMap;
 pub use query::{
-    Access, Active, Activity, ActivityPolicy, ActivityPolicyKind, Added, Changed, Deactivated,
-    IncludeInactive, LogicalAccessKey, Mut, MutRef, QueryIter, QueryIterMut, QueryOne, QueryState,
-    ReadOnlyWorldQuery, With, Without, WorldQuery,
+    Access, Active, Activity, ActivityPolicy, ActivityPolicyKind, Added, Changed, Deactivated, IncludeInactive,
+    LogicalAccessKey, Mut, MutRef, QueryIter, QueryIterMut, QueryOne, QueryState, ReadOnlyWorldQuery, With, Without,
+    WorldQuery,
 };
 pub use resource::{Resource, Resources};
 pub use schedule::{
-    DEFAULT_FIXED_DELTA_SECS, ExecutionPlacement, FixedTimestep, FrameExecution, IntoSystemConfig,
-    Phase, PhaseExecutor, Schedule, ScheduleNodeKey, SystemConfig, SystemSet,
+    DEFAULT_FIXED_DELTA_SECS, ExecutionPlacement, FixedTimestep, FrameExecution, IntoSystemConfig, Phase,
+    PhaseExecutor, Schedule, ScheduleNodeKey, SystemConfig, SystemSet,
 };
 #[cfg(any(feature = "profiler", all(test, feature = "std")))]
 pub use schedule::{FrameTimingData, SystemTimingEntry, enable_profiling, take_frame_timings};

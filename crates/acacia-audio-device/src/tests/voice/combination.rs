@@ -32,20 +32,13 @@ fn ordered_combinations_follow_automation_and_restore_latest_effect_base() {
         let effect = h.audio.effect_handle(h.voice, 0).unwrap();
         let curve = h
             .audio
-            .schedule_automation(
-                ClockAutomationTarget::EffectParameter { effect, index: 0 },
-                &point(5.0),
-            )
+            .schedule_automation(ClockAutomationTarget::EffectParameter { effect, index: 0 }, &point(5.0))
             .unwrap();
         let mut output = [0.0; 128];
         for block in output.chunks_mut(chunk) {
             h.render(block);
         }
-        assert!(
-            output
-                .iter()
-                .all(|value| (*value - 0.1 * db(8.0)).abs() < 1e-6)
-        );
+        assert!(output.iter().all(|value| (*value - 0.1 * db(8.0)).abs() < 1e-6));
         h.audio
             .set_modulator(h.voice, 0, Some(gain(2.0, saw()).with_combination(Replace)))
             .unwrap();
@@ -97,11 +90,7 @@ fn volume_combination_uses_the_base_then_clamps_after_all_slots() {
         .unwrap();
     assert_eq!(h.sample(), 0.0);
     h.audio
-        .set_modulator(
-            h.voice,
-            4,
-            Some(Modulator::volume(constant(0.5)).with_combination(Add)),
-        )
+        .set_modulator(h.voice, 4, Some(Modulator::volume(constant(0.5)).with_combination(Add)))
         .unwrap();
     assert!((h.sample() - 0.025).abs() < 1e-6);
     for slot in 0..5 {

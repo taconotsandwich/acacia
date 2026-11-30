@@ -100,8 +100,7 @@ impl IndirectDispatcher for RenderPassDispatcher<'_, '_> {
     }
 
     fn multi_draw_indexed_indirect(&mut self, base_offset: u64, count: u32) {
-        self.pass
-            .multi_draw_indexed_indirect(self.buffer, base_offset, count);
+        self.pass.multi_draw_indexed_indirect(self.buffer, base_offset, count);
     }
 }
 
@@ -135,21 +134,10 @@ impl Default for IndirectDrawConfig {
 ///
 /// The generic setting readers stay in `acacia-render`; this feature-kind
 /// specific parser lives with the type it builds.
-pub fn indirect_draw_config_from_settings(
-    settings: &acacia_binary::Table,
-) -> Result<IndirectDrawConfig, String> {
+pub fn indirect_draw_config_from_settings(settings: &acacia_binary::Table) -> Result<IndirectDrawConfig, String> {
     Ok(IndirectDrawConfig {
-        max_draws: setting_u32_at_least(
-            settings,
-            "max_draws",
-            IndirectDrawConfig::default().max_draws,
-            1,
-        )?,
-        compact_draws: setting_bool(
-            settings,
-            "compact_draws",
-            IndirectDrawConfig::default().compact_draws,
-        )?,
+        max_draws: setting_u32_at_least(settings, "max_draws", IndirectDrawConfig::default().max_draws, 1)?,
+        compact_draws: setting_bool(settings, "compact_draws", IndirectDrawConfig::default().compact_draws)?,
     })
 }
 
@@ -287,10 +275,7 @@ impl IndirectDrawBuffer {
 
         let handle = self.gpu_buffer?;
         if self.needs_upload() {
-            if uploads
-                .write(buffers, handle, 0, self.args_as_bytes())
-                .is_err()
-            {
+            if uploads.write(buffers, handle, 0, self.args_as_bytes()).is_err() {
                 return None;
             }
             self.uploaded_args.clone_from(&self.args);

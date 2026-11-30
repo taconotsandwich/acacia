@@ -13,9 +13,7 @@
 //! keyframe are written in CSS source, which is edited as source; this says
 //! what the source declares so an author can see what a document responds to.
 
-use acacia_ui_style::{
-    PseudoElement, Stylesheet, any_rule_targets, custom_state_name, parse_stylesheet,
-};
+use acacia_ui_style::{PseudoElement, Stylesheet, any_rule_targets, custom_state_name, parse_stylesheet};
 
 use super::UiStylesheetSource;
 
@@ -118,10 +116,7 @@ pub fn ui_style_facts(sources: &[UiStylesheetSource<'_>]) -> UiStyleFacts {
     states.sort();
     facts.states = states;
 
-    let sheets = parsed
-        .into_iter()
-        .map(|(_, sheet)| sheet)
-        .collect::<Vec<_>>();
+    let sheets = parsed.into_iter().map(|(_, sheet)| sheet).collect::<Vec<_>>();
     facts.pseudo_elements = PseudoElement::ALL
         .into_iter()
         .filter(|slot| any_rule_targets(&sheets, *slot))

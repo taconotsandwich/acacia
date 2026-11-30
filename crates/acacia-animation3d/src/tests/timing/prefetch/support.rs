@@ -7,12 +7,7 @@ use acacia_loader::MemoryProvider;
 /// Split the loaded clip `source` into `seconds`-long pose segments owned by
 /// `owner`. The segmented clip replaces `source` when both are the same asset,
 /// and is loaded as a new clip otherwise.
-pub(super) fn segment(
-    server: &mut AssetServer,
-    source: AssetId,
-    owner: AssetId,
-    seconds: f32,
-) -> SegmentedClip {
+pub(super) fn segment(server: &mut AssetServer, source: AssetId, owner: AssetId, seconds: f32) -> SegmentedClip {
     let handle = server.get_handle::<AnimationClip3D>(source).unwrap();
     let baked = handle.get().unwrap().segmented(owner, "", seconds).unwrap();
     if owner == source {
@@ -34,8 +29,7 @@ pub(super) fn serve<'a>(
     let dependencies = waits_for
         .map(|id| format!("dependencies = ['{id}']\n"))
         .unwrap_or_default();
-    let mut catalog =
-        String::from("schema = 1\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n");
+    let mut catalog = String::from("schema = 1\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n");
     let mut provider = MemoryProvider::new();
     let mut offset = 0;
     for segment in segments {
@@ -136,12 +130,7 @@ pub(super) fn blend_space(ids: SceneIds, second: AssetId) -> AnimationGraph {
 }
 
 pub(super) fn current_state(app: &App, entity: Entity, offset: usize) -> u16 {
-    let state = &app
-        .world
-        .get::<Animator3D>(entity)
-        .unwrap()
-        .graph_instance
-        .state;
+    let state = &app.world.get::<Animator3D>(entity).unwrap().graph_instance.state;
     u16::from_le_bytes(state[offset..offset + 2].try_into().unwrap())
 }
 
@@ -157,9 +146,7 @@ pub(super) fn streaming_stats(app: &App) -> ClipStreamingStats {
 }
 
 pub(super) fn segment_handle(app: &App, id: AssetId) -> Option<Handle<ClipSegment>> {
-    app.world
-        .resource::<AssetServer>()
-        .get_handle::<ClipSegment>(id)
+    app.world.resource::<AssetServer>().get_handle::<ClipSegment>(id)
 }
 
 /// Whether anything besides the asset server holds segment `id`.
@@ -177,18 +164,14 @@ pub(super) fn requests(app: &App, entity: Entity) -> usize {
 }
 
 pub(super) fn waits_for_streaming(logs: &[(tracing::Level, String)]) -> bool {
-    logs.iter()
-        .any(|(_, message)| message.contains("waits for streaming"))
+    logs.iter().any(|(_, message)| message.contains("waits for streaming"))
 }
 
 pub(super) fn settled_streaming_stats(app: &mut App) -> ClipStreamingStats {
     let evicted_segments = streaming_stats(app).evicted_segments;
     let cache = app.world.resource_mut::<AnimationEvaluationCache>();
     let [frame, fixed] = &mut cache.prefetch;
-    let caches = cache
-        .entries
-        .values()
-        .map(|scratch| &scratch.clip_sampling.streams);
+    let caches = cache.entries.values().map(|scratch| &scratch.clip_sampling.streams);
     ClipStreamingStats {
         evicted_segments,
         ..frame.census(fixed, caches)

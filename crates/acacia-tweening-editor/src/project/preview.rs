@@ -12,9 +12,7 @@ pub(crate) struct TweenPreviewAsset {
     pub targets: BTreeMap<String, TweenValueKind>,
 }
 
-pub(crate) fn selected_tween_preview_asset(
-    state: &EditorState,
-) -> Result<TweenPreviewAsset, EditorProjectError> {
+pub(crate) fn selected_tween_preview_asset(state: &EditorState) -> Result<TweenPreviewAsset, EditorProjectError> {
     let (asset, document) = view::selected_document(state)?;
     Ok(TweenPreviewAsset {
         asset_id: asset.id.clone(),
@@ -24,9 +22,7 @@ pub(crate) fn selected_tween_preview_asset(
     })
 }
 
-fn targets(
-    document: &TweenDocument,
-) -> Result<BTreeMap<String, TweenValueKind>, EditorProjectError> {
+fn targets(document: &TweenDocument) -> Result<BTreeMap<String, TweenValueKind>, EditorProjectError> {
     let mut targets = BTreeMap::new();
     for node in document.nodes().iter().filter(|node| node["kind"] == 0) {
         let target = &node["target"];
@@ -42,10 +38,7 @@ fn targets(
             _ => unreachable!("validated kind"),
         };
         let name = source["name"].as_str().expect("serializable target");
-        if targets
-            .insert(name.to_string(), kind)
-            .is_some_and(|old| old != kind)
-        {
+        if targets.insert(name.to_string(), kind).is_some_and(|old| old != kind) {
             return Err(invalid(format!(
                 "Binding '{name}' is used with incompatible value types"
             )));

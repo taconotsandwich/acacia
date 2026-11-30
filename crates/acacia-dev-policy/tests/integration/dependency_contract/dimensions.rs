@@ -2,8 +2,7 @@ use cargo_metadata::Package;
 
 use super::dimension_hubs::DIMENSION_HUBS;
 use super::dimension_taxonomy::{
-    Dimension, Guard, default_dimensions, dimension_activations, dimension_commitments,
-    gate_dimension,
+    Dimension, Guard, default_dimensions, dimension_activations, dimension_commitments, gate_dimension,
 };
 use super::workspace_graph::workspace_packages;
 use super::*;
@@ -151,9 +150,7 @@ fn dimension_owned_crates_exclude_the_other_dimension() {
     for package in workspace_packages(metadata) {
         let name = package.name.as_ref();
         let owned = match commitments.get(name) {
-            Some(dimensions) if dimensions.len() == 1 => {
-                *dimensions.iter().next().expect("length checked above")
-            }
+            Some(dimensions) if dimensions.len() == 1 => *dimensions.iter().next().expect("length checked above"),
             _ => continue,
         };
         let other = BTreeSet::from([owned.other()]);
@@ -173,9 +170,7 @@ fn dimension_owned_crates_exclude_the_other_dimension() {
                 ));
                 continue;
             }
-            if dependency.uses_default_features
-                && default_dimensions(target).contains(&owned.other())
-            {
+            if dependency.uses_default_features && default_dimensions(target).contains(&owned.other()) {
                 offenders.push(format!(
                     "{name} ({}) -> {} -> its default features enable {}, narrow the \
                      dependency with default-features = false",

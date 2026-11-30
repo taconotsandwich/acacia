@@ -4,8 +4,8 @@
 use acacia_benchmark_support::bytes_allocated_during;
 use acacia_gpu::api::TexelCopyTextureInfo;
 use acacia_gpu::{
-    Extent3d, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDescriptor, TextureDimension,
-    TextureFormat, TextureStore, TextureUsages, read_texture_rgba8, test_helpers::try_init_gpu,
+    Extent3d, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
+    TextureStore, TextureUsages, read_texture_rgba8, test_helpers::try_init_gpu,
 };
 
 #[test]
@@ -35,9 +35,7 @@ fn a_texture_write_copies_its_bytes_once_into_staging() {
         },
     );
     let texture = textures.texture(handle).expect("the written texture");
-    let bytes: Vec<u8> = (0..(WIDTH * HEIGHT * 4) as usize)
-        .map(|i| (i % 251) as u8)
-        .collect();
+    let bytes: Vec<u8> = (0..(WIDTH * HEIGHT * 4) as usize).map(|i| (i % 251) as u8).collect();
     let write = || {
         gpu.write_texture(
             TexelCopyTextureInfo {
@@ -69,8 +67,5 @@ fn a_texture_write_copies_its_bytes_once_into_staging() {
         bytes.len()
     );
     let read = pollster::block_on(read_texture_rgba8(&gpu, texture, WIDTH, HEIGHT));
-    assert!(
-        read == bytes,
-        "{backend}: the texture holds the bytes written"
-    );
+    assert!(read == bytes, "{backend}: the texture holds the bytes written");
 }

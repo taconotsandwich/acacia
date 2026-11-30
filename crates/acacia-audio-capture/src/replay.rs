@@ -54,12 +54,9 @@ impl AudioCommandReplay {
             acacia_audio_core::AudioMemoryCategory::Streams,
             (samples * size_of::<f32>()) as u64,
         )?;
-        let commands_reservation = reserve_queue::<(AudioCommandApplication, EncodedCommand, bool)>(
-            log.commands.len(),
-            memory,
-        )?;
-        let blocks_reservation =
-            reserve_queue::<AudioRecordedRenderBlock>(log.render_blocks.capacity(), memory)?;
+        let commands_reservation =
+            reserve_queue::<(AudioCommandApplication, EncodedCommand, bool)>(log.commands.len(), memory)?;
+        let blocks_reservation = reserve_queue::<AudioRecordedRenderBlock>(log.render_blocks.capacity(), memory)?;
         let graphs = super::graph_replay::GraphReplayRegistry::new(&log, memory)?;
         let initial = log.checkpoint.take().expect("validated checkpoint");
         let base = initial.position;
@@ -104,10 +101,8 @@ impl AudioCommandReplay {
         let rate = config.sample_rate;
         let mut mixer = MixerEngine::new_with_diagnostics(&config, Default::default(), memory)?;
         mixer.prepare_render(initial.limits, rate)?;
-        let schedule = acacia_audio_clock::clock::deadline::ReplaySchedule::new(
-            std::sync::Arc::clone(&mixer.clock),
-            memory,
-        );
+        let schedule =
+            acacia_audio_clock::clock::deadline::ReplaySchedule::new(std::sync::Arc::clone(&mixer.clock), memory);
         let mut context = super::graph_replay::ReplayContext {
             analyzers,
             streams,
@@ -151,10 +146,7 @@ impl AudioCommandReplay {
         self.total_frames
     }
     pub fn is_finished(&self) -> bool {
-        !self.failed
-            && self.blocks.is_empty()
-            && self.commands.is_empty()
-            && self.read_sample == self.buffered_samples
+        !self.failed && self.blocks.is_empty() && self.commands.is_empty() && self.read_sample == self.buffered_samples
     }
 
     /// Fill complete interleaved frames and return their count. The unused
@@ -194,9 +186,7 @@ impl AudioCommandReplay {
                 );
                 self.mixer.drain_reclaims();
                 if self.context.failed() {
-                    return Err(invalid(
-                        "runtime input does not match its recorded observation",
-                    ));
+                    return Err(invalid("runtime input does not match its recorded observation"));
                 }
                 self.frame += block.frames as u64;
                 self.next_block += 1;
@@ -210,12 +200,8 @@ impl AudioCommandReplay {
         self.delivered += (written / self.channels) as u64;
         if self.blocks.is_empty() && self.read_sample == self.buffered_samples {
             self.dispatch()?;
-            if self.commands.is_empty()
-                && (!self.context.streams.complete() || !self.context.analyzers.complete())
-            {
-                return Err(invalid(
-                    "recorded input observations remain after replay finished",
-                ));
+            if self.commands.is_empty() && (!self.context.streams.complete() || !self.context.analyzers.complete()) {
+                return Err(invalid("recorded input observations remain after replay finished"));
             }
         }
         Ok(written / self.channels)
@@ -246,9 +232,7 @@ impl AudioCommandReplay {
             // resources, so dispatch cannot spend storage still being read.
             drop(encoded);
             if self.context.failed() {
-                return Err(invalid(
-                    "runtime input does not match its recorded observation",
-                ));
+                return Err(invalid("runtime input does not match its recorded observation"));
             }
         }
         Ok(())

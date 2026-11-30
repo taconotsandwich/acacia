@@ -35,9 +35,9 @@ pub enum EventCommand {
 impl EventCommand {
     pub(super) fn event_mut(&mut self) -> Option<&mut String> {
         match self {
-            Self::StartEvent { event, .. }
-            | Self::StopEvent { event, .. }
-            | Self::SetParameter { event, .. } => Some(event),
+            Self::StartEvent { event, .. } | Self::StopEvent { event, .. } | Self::SetParameter { event, .. } => {
+                Some(event)
+            }
             Self::SetGlobalParameter { .. } => None,
         }
     }
@@ -49,14 +49,9 @@ impl EventCommand {
         match self {
             Self::StartEvent { parameters, .. } => super::reference::validate_overrides(parameters),
             Self::StopEvent { fade, .. } => fade.validate(),
-            Self::SetParameter {
-                parameter, value, ..
-            }
-            | Self::SetGlobalParameter { parameter, value } => {
+            Self::SetParameter { parameter, value, .. } | Self::SetGlobalParameter { parameter, value } => {
                 if parameter.is_empty() || !value.is_finite() {
-                    Err(invalid(
-                        "command parameter must have a name and a finite value",
-                    ))
+                    Err(invalid("command parameter must have a name and a finite value"))
                 } else {
                     Ok(())
                 }
@@ -72,9 +67,9 @@ pub trait EventCommandInternal: Sized {
 impl EventCommandInternal for EventCommand {
     fn event(&self) -> Option<&str> {
         match self {
-            Self::StartEvent { event, .. }
-            | Self::StopEvent { event, .. }
-            | Self::SetParameter { event, .. } => Some(event),
+            Self::StartEvent { event, .. } | Self::StopEvent { event, .. } | Self::SetParameter { event, .. } => {
+                Some(event)
+            }
             Self::SetGlobalParameter { .. } => None,
         }
     }

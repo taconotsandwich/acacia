@@ -15,10 +15,7 @@ pub(super) struct LogFollow {
 
 impl LogFollow {
     pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, elements: &Elements) -> bool {
-        let Some(record) = elements
-            .get("logs")
-            .and_then(|element| snapshot.element(element))
-        else {
+        let Some(record) = elements.get("logs").and_then(|element| snapshot.element(element)) else {
             return false;
         };
         let Some(rect) = record
@@ -33,11 +30,7 @@ impl LogFollow {
             return false;
         };
         let previous = std::mem::replace(&mut self.offset, [record.scroll_x, record.scroll_y]);
-        let geometry = [
-            rect.height.get(),
-            record.scroll_extent_y.get(),
-            rect.width.get(),
-        ];
+        let geometry = [rect.height.get(), record.scroll_extent_y.get(), rect.width.get()];
         // A scroll is reported the frame it happens and shows here the frame
         // after, when rows may have arrived under it. Slint's `changed
         // viewport-y` judges a move at the offset it left among the rows of
@@ -76,20 +69,15 @@ impl LogFollow {
     }
 
     fn transition(&mut self, event: Event, rows: usize, [height, extent, _]: [f32; 3]) {
-        if let Some(offset) =
-            self.state
-                .transition(event, rows, -self.offset[1], height, height + extent)
+        if let Some(offset) = self
+            .state
+            .transition(event, rows, -self.offset[1], height, height + extent)
         {
             self.pending = Some(-offset);
         }
     }
 
-    pub fn publish(
-        &mut self,
-        rows: usize,
-        commands: &mut UiPresentationCommands,
-        elements: &Elements,
-    ) {
+    pub fn publish(&mut self, rows: usize, commands: &mut UiPresentationCommands, elements: &Elements) {
         if let Some(geometry) = self.geometry {
             self.transition(Event::Rows, rows, geometry);
         }

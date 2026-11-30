@@ -9,9 +9,7 @@ use acacia_ui_api::{
     SELECTION_MODE_ATTRIBUTE, UiAuthoringEntry, UiAuthoringEntryKind as Kind, UiAuthoringManifest,
     UiAuthoringObligation, UiSelectionMode,
 };
-use acacia_ui_core::compiled::{
-    CompiledBindingSurface, binding_attributes, binding_selection_mode, bound_property,
-};
+use acacia_ui_core::compiled::{CompiledBindingSurface, binding_attributes, binding_selection_mode, bound_property};
 use acacia_ui_core::{UiAuthoredElementRole, authored_element_is_void, authored_element_role};
 use acacia_ui_style::property::registry::{
     UiDamage, UiPropertyDescriptor, descriptor_by_name, longhand_css_name, shorthand_longhands,
@@ -23,8 +21,8 @@ use super::{Content, Entry, Language, NameList, site_link};
 /// features select: `just docs` selects every package `acacia-ui-authoring` has a
 /// fragment for, the same as a default build.
 pub(super) fn entries() -> Result<Vec<Entry>, String> {
-    let manifest = acacia_ui_authoring::ui_authoring_manifest()
-        .map_err(|error| format!("UI authoring manifest: {error}"))?;
+    let manifest =
+        acacia_ui_authoring::ui_authoring_manifest().map_err(|error| format!("UI authoring manifest: {error}"))?;
     Ok(entries_from(&manifest))
 }
 
@@ -40,11 +38,9 @@ fn entries_from(manifest: &UiAuthoringManifest) -> Vec<Entry> {
 const fn language(kind: Kind) -> Option<Language> {
     match kind {
         Kind::Element | Kind::Attribute => Some(Language::Html),
-        Kind::Property
-        | Kind::Shorthand
-        | Kind::Selector
-        | Kind::PseudoClass
-        | Kind::PseudoElement => Some(Language::Css),
+        Kind::Property | Kind::Shorthand | Kind::Selector | Kind::PseudoClass | Kind::PseudoElement => {
+            Some(Language::Css)
+        }
         Kind::Keyword => None,
     }
 }
@@ -53,10 +49,7 @@ const fn language(kind: Kind) -> Option<Language> {
 /// surface it belongs to.
 fn group(entry: &UiAuthoringEntry) -> String {
     let coverage = entry.obligation().coverage();
-    coverage
-        .strip_prefix("ui_")
-        .unwrap_or(coverage)
-        .replace('_', "-")
+    coverage.strip_prefix("ui_").unwrap_or(coverage).replace('_', "-")
 }
 
 /// The kind is in the file name so `<label>` and the `label` attribute stay apart.
@@ -97,9 +90,9 @@ fn signature(kind: Kind, name: &str) -> String {
     match kind {
         Kind::Element if authored_element_is_void(name) => format!("<{name}>"),
         Kind::Element => format!("<{name}></{name}>"),
-        Kind::Property => descriptor_by_name(name).map_or_else(String::new, |descriptor| {
-            format!("{name}: {};", descriptor.initial())
-        }),
+        Kind::Property => {
+            descriptor_by_name(name).map_or_else(String::new, |descriptor| format!("{name}: {};", descriptor.initial()))
+        }
         Kind::Selector => selector_syntax(name).to_string(),
         Kind::PseudoClass | Kind::PseudoElement => written_form(kind, name),
         _ => String::new(),
@@ -177,17 +170,12 @@ fn link(manifest: &UiAuthoringManifest, kind: Kind, name: &str) -> String {
     }
 }
 
-fn package_facts(
-    manifest: &UiAuthoringManifest,
-    entry: &UiAuthoringEntry,
-) -> Vec<(&'static str, String)> {
+fn package_facts(manifest: &UiAuthoringManifest, entry: &UiAuthoringEntry) -> Vec<(&'static str, String)> {
     let UiAuthoringObligation::Package { owner, .. } = entry.obligation() else {
         return Vec::new();
     };
     let mut facts = vec![("Package", format!("`{}`", owner.as_str()))];
-    let extension = manifest
-        .package(owner)
-        .and_then(|package| package.runtime_extension());
+    let extension = manifest.package(owner).and_then(|package| package.runtime_extension());
     if let Some(extension) = extension {
         facts.push(("Runtime extension", format!("`{}`", extension.as_str())));
     }
@@ -215,9 +203,7 @@ fn element_body(manifest: &UiAuthoringManifest, tag: &str) -> Body {
         UiAuthoredElementRole::Document => {
             "The document's own frame: read for structure and stylesheets, never mounted."
         }
-        UiAuthoredElementRole::Definition => {
-            "A compiler definition: expanded away before a runtime sees it."
-        }
+        UiAuthoredElementRole::Definition => "A compiler definition: expanded away before a runtime sees it.",
         UiAuthoredElementRole::Mounted => "An element that mounts.",
     };
     let bindings = bindings_on(tag)
@@ -263,12 +249,7 @@ fn property_body(manifest: &UiAuthoringManifest, descriptor: &UiPropertyDescript
         ("Initial", format!("`{}`", descriptor.initial())),
         (
             "Inherited",
-            if descriptor.is_inherited() {
-                "Yes"
-            } else {
-                "No"
-            }
-            .to_string(),
+            if descriptor.is_inherited() { "Yes" } else { "No" }.to_string(),
         ),
         (
             "Animates as",
@@ -282,11 +263,7 @@ fn property_body(manifest: &UiAuthoringManifest, descriptor: &UiPropertyDescript
     Body {
         facts,
         links: vec![("Set by", shorthands_setting(manifest, descriptor.name()))],
-        keywords: descriptor
-            .keywords()
-            .iter()
-            .map(ToString::to_string)
-            .collect(),
+        keywords: descriptor.keywords().iter().map(ToString::to_string).collect(),
     }
 }
 
@@ -294,17 +271,12 @@ fn damage_text(damage: UiDamage) -> String {
     if damage == UiDamage::NONE {
         return "nothing".to_string();
     }
-    let names: Vec<String> = damage
-        .iter_names()
-        .map(|(name, _)| name.to_lowercase())
-        .collect();
+    let names: Vec<String> = damage.iter_names().map(|(name, _)| name.to_lowercase()).collect();
     names.join(", ")
 }
 
 fn longhands_of(shorthand: &str) -> impl Iterator<Item = &'static str> + use<> {
-    shorthand_longhands(shorthand)
-        .into_iter()
-        .filter_map(longhand_css_name)
+    shorthand_longhands(shorthand).into_iter().filter_map(longhand_css_name)
 }
 
 fn shorthands_setting(manifest: &UiAuthoringManifest, longhand: &str) -> Vec<String> {

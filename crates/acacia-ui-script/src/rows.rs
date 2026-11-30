@@ -2,8 +2,7 @@ use std::collections::BTreeMap;
 
 use super::UiPresentationCommands;
 use acacia_ui_api::{
-    UiCollectionFieldId, UiCollectionFieldValue, UiCollectionId, UiDocumentInstanceId,
-    UiOptionCollectionKey, UiValue,
+    UiCollectionFieldId, UiCollectionFieldValue, UiCollectionId, UiDocumentInstanceId, UiOptionCollectionKey, UiValue,
 };
 
 #[derive(Clone, PartialEq)]
@@ -85,12 +84,9 @@ impl UiCollectionRows {
                     .collect();
                 let key = commands.text_key(&row.key);
                 let mut record = commands.record(key, &fields);
-                record.parent = row
-                    .parent
-                    .as_ref()
-                    .map_or_else(UiOptionCollectionKey::none, |parent| {
-                        UiOptionCollectionKey::some(commands.text_key(parent))
-                    });
+                record.parent = row.parent.as_ref().map_or_else(UiOptionCollectionKey::none, |parent| {
+                    UiOptionCollectionKey::some(commands.text_key(parent))
+                });
                 record
             })
             .collect();

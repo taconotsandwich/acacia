@@ -17,10 +17,8 @@ fn edit_ui_document_element_field_journaled_rewrites_markup() {
         .clone();
     let file = temp.path().join(&path);
 
-    let operation = edit_ui_document_element_field_journaled(
-        &service, &mut state, &asset_id, "button", "text", "Play",
-    )
-    .unwrap();
+    let operation =
+        edit_ui_document_element_field_journaled(&service, &mut state, &asset_id, "button", "text", "Play").unwrap();
 
     assert!(operation.has_effect());
     let edited = std::fs::read_to_string(&file).unwrap();
@@ -28,18 +26,10 @@ fn edit_ui_document_element_field_journaled_rewrites_markup() {
     assert!(edited.contains("data-acacia-id=\"button\""));
 
     operation.undo(&service).unwrap();
-    assert!(
-        std::fs::read_to_string(&file)
-            .unwrap()
-            .contains(">Click</button>")
-    );
+    assert!(std::fs::read_to_string(&file).unwrap().contains(">Click</button>"));
 
     operation.redo(&service).unwrap();
-    assert!(
-        std::fs::read_to_string(&file)
-            .unwrap()
-            .contains(">Play</button>")
-    );
+    assert!(std::fs::read_to_string(&file).unwrap().contains(">Play</button>"));
 }
 
 /// A UIDocument authoring fixture that exercises the fidelity gate: a doctype, a
@@ -79,15 +69,9 @@ fn move_ui_document_element_journaled_reorders_and_restores_exact_bytes() {
     let (_temp, mut state, service, asset_id, file) = project_with_ui_fixture();
     let before = std::fs::read(&file).unwrap();
 
-    let operation = move_ui_document_element_journaled(
-        &service,
-        &mut state,
-        &asset_id,
-        "quit",
-        "start",
-        InsertPosition::Before,
-    )
-    .unwrap();
+    let operation =
+        move_ui_document_element_journaled(&service, &mut state, &asset_id, "quit", "start", InsertPosition::Before)
+            .unwrap();
     assert!(operation.has_effect());
 
     let after = std::fs::read_to_string(&file).unwrap();
@@ -128,8 +112,7 @@ fn delete_ui_document_element_journaled_removes_only_its_line() {
     let (_temp, mut state, service, asset_id, file) = project_with_ui_fixture();
     let before = std::fs::read_to_string(&file).unwrap();
 
-    let operation =
-        delete_ui_document_element_journaled(&service, &mut state, &asset_id, "start").unwrap();
+    let operation = delete_ui_document_element_journaled(&service, &mut state, &asset_id, "start").unwrap();
     assert!(operation.has_effect());
 
     let after = std::fs::read_to_string(&file).unwrap();
@@ -172,14 +155,8 @@ fn rename_ui_document_element_id_journaled_touches_only_the_id_attribute() {
     let (_temp, mut state, service, asset_id, file) = project_with_ui_fixture();
     let before = std::fs::read_to_string(&file).unwrap();
 
-    let operation = rename_ui_document_element_id_journaled(
-        &service,
-        &mut state,
-        &asset_id,
-        "panel-root",
-        "hud",
-    )
-    .unwrap();
+    let operation =
+        rename_ui_document_element_id_journaled(&service, &mut state, &asset_id, "panel-root", "hud").unwrap();
     assert!(operation.has_effect());
 
     let after = std::fs::read_to_string(&file).unwrap();
@@ -197,9 +174,7 @@ fn rename_ui_document_element_id_journaled_touches_only_the_id_attribute() {
 fn rename_ui_document_element_id_journaled_removes_id_on_empty_value() {
     let (_temp, mut state, service, asset_id, file) = project_with_ui_fixture();
 
-    let operation =
-        rename_ui_document_element_id_journaled(&service, &mut state, &asset_id, "panel-root", "")
-            .unwrap();
+    let operation = rename_ui_document_element_id_journaled(&service, &mut state, &asset_id, "panel-root", "").unwrap();
     assert!(operation.has_effect());
 
     let after = std::fs::read_to_string(&file).unwrap();

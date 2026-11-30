@@ -10,8 +10,8 @@ use std::collections::BTreeSet;
 use acacia_validation::{EvidenceDigest, MutationOutcome, NegativeControlId};
 
 use crate::{
-    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit,
-    ObservationValue, ObservedObservation, ScenarioArtifactSet,
+    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit, ObservationValue,
+    ObservedObservation, ScenarioArtifactSet,
 };
 
 #[cfg(test)]
@@ -20,20 +20,14 @@ pub(in crate::scenario) use abi::{
 };
 #[cfg(test)]
 pub(in crate::scenario) use artifact::{
-    FieldIdentityArtifact, ManagedExternalFileArtifact, ManagedNegativeControlArtifact,
-    ManagedProducerArtifact, ManagedProducerFileArtifact, ManagedTeardownArtifact,
-    ManagedWorkerResult,
+    FieldIdentityArtifact, ManagedExternalFileArtifact, ManagedNegativeControlArtifact, ManagedProducerArtifact,
+    ManagedProducerFileArtifact, ManagedTeardownArtifact, ManagedWorkerResult,
 };
-pub(in crate::scenario) use artifact::{
-    ManagedClockArtifact, ManagedWorkerArtifact, ManagedWorkerCase,
-};
+pub(in crate::scenario) use artifact::{ManagedClockArtifact, ManagedWorkerArtifact, ManagedWorkerCase};
 #[cfg(test)]
+pub(in crate::scenario) use protocol::{EVIDENCE_FILE, PRODUCER_FILES, publish_worker_result, worker_paths};
 pub(in crate::scenario) use protocol::{
-    EVIDENCE_FILE, PRODUCER_FILES, publish_worker_result, worker_paths,
-};
-pub(in crate::scenario) use protocol::{
-    MANAGED_CLOCK_ENV, RESULT_FILE, WORKER_RESULT_ENV, WORKER_ROOT_ENV, read_strict_result,
-    worker_clr_environment,
+    MANAGED_CLOCK_ENV, RESULT_FILE, WORKER_RESULT_ENV, WORKER_ROOT_ENV, read_strict_result, worker_clr_environment,
 };
 
 const FIXTURE_NAME: &str = "managed_runtime";
@@ -51,9 +45,7 @@ impl ManagedScenario {
             "managed-abi-marker-001" => Ok(Self::Abi),
             "managed-lifecycle-001" => Ok(Self::Lifecycle),
             "managed-field-boundary-001" => Ok(Self::FieldBoundary),
-            other => Err(format!(
-                "reviewed managed binding does not own scenario `{other}`"
-            )),
+            other => Err(format!("reviewed managed binding does not own scenario `{other}`")),
         }
     }
 
@@ -116,10 +108,7 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn record_reviewed_managed_then(
-        &mut self,
-        assertion: ReviewedManagedAssertion,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_managed_then(&mut self, assertion: ReviewedManagedAssertion) -> Result<(), String> {
         let scenario = self
             .reviewed_managed
             .scenario
@@ -131,24 +120,14 @@ impl AcceptanceWorld {
             .ok_or_else(|| "reviewed managed Then ran before When".to_owned())?
             .clone();
         let (required_scenario, ids): (ManagedScenario, &[&str]) = match assertion {
-            ReviewedManagedAssertion::AbiMarker => {
-                (ManagedScenario::Abi, &["handshake.abi-marker"])
-            }
-            ReviewedManagedAssertion::SessionReadiness => {
-                (ManagedScenario::Abi, &["session.readiness"])
-            }
-            ReviewedManagedAssertion::EngineAssemblyProvenance => {
-                (ManagedScenario::Abi, &["assembly.provenance"])
-            }
-            ReviewedManagedAssertion::LifecycleTrace => {
-                (ManagedScenario::Lifecycle, &["lifecycle.trace"])
-            }
+            ReviewedManagedAssertion::AbiMarker => (ManagedScenario::Abi, &["handshake.abi-marker"]),
+            ReviewedManagedAssertion::SessionReadiness => (ManagedScenario::Abi, &["session.readiness"]),
+            ReviewedManagedAssertion::EngineAssemblyProvenance => (ManagedScenario::Abi, &["assembly.provenance"]),
+            ReviewedManagedAssertion::LifecycleTrace => (ManagedScenario::Lifecycle, &["lifecycle.trace"]),
             ReviewedManagedAssertion::AttachmentConsumed => {
                 (ManagedScenario::Lifecycle, &["attachment.consumed-count"])
             }
-            ReviewedManagedAssertion::TeardownOrder => {
-                (ManagedScenario::Lifecycle, &["teardown.order"])
-            }
+            ReviewedManagedAssertion::TeardownOrder => (ManagedScenario::Lifecycle, &["teardown.order"]),
             ReviewedManagedAssertion::FieldProjection => (
                 ManagedScenario::FieldBoundary,
                 &[
@@ -167,10 +146,9 @@ impl AcceptanceWorld {
                     "values.native-label",
                 ],
             ),
-            ReviewedManagedAssertion::FieldRejectionControls => (
-                ManagedScenario::FieldBoundary,
-                &["controls.rejection-trace"],
-            ),
+            ReviewedManagedAssertion::FieldRejectionControls => {
+                (ManagedScenario::FieldBoundary, &["controls.rejection-trace"])
+            }
         };
         if scenario != required_scenario {
             return Err(format!(
@@ -210,19 +188,14 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    fn record_managed_abi_controls(
-        &mut self,
-        artifact: &ManagedWorkerArtifact,
-    ) -> Result<(), String> {
+    fn record_managed_abi_controls(&mut self, artifact: &ManagedWorkerArtifact) -> Result<(), String> {
         if self.reviewed_managed.controls_recorded {
             return Err("reviewed managed ABI controls were recorded more than once".to_owned());
         }
-        let baseline = abi::reviewed_control_baseline(artifact).map_err(|violation| {
-            format!("construct managed ABI control baseline: {violation:?}")
-        })?;
-        abi::qualify_managed_abi(&baseline).map_err(|violation| {
-            format!("reviewed managed ABI control baseline did not qualify: {violation:?}")
-        })?;
+        let baseline = abi::reviewed_control_baseline(artifact)
+            .map_err(|violation| format!("construct managed ABI control baseline: {violation:?}"))?;
+        abi::qualify_managed_abi(&baseline)
+            .map_err(|violation| format!("reviewed managed ABI control baseline did not qualify: {violation:?}"))?;
         for control in abi_controls() {
             let mut mutated = baseline.clone();
             match control.mutation {
@@ -236,8 +209,7 @@ impl AcceptanceWorld {
                 AbiMutation::WrongAssemblyProvenance => {
                     mutated.resolved_engine_assembly.role = "gameplay-assembly".to_owned();
                     mutated.resolved_engine_assembly.path =
-                        "managed-artifacts/bin/ManagedRuntimeFixture/release/ManagedRuntimeFixture.dll"
-                            .to_owned();
+                        "managed-artifacts/bin/ManagedRuntimeFixture/release/ManagedRuntimeFixture.dll".to_owned();
                     mutated.resolved_engine_assembly.digest =
                         EvidenceDigest::from_bytes(b"wrong Acacia.Engine assembly");
                 }
@@ -282,9 +254,7 @@ fn managed_observations(
         ManagedScenario::Lifecycle => {
             lifecycle::observe(artifact).map(|observation| lifecycle::observations(&observation))
         }
-        ManagedScenario::FieldBoundary => {
-            field::observe(artifact).map(|observation| field::observations(&observation))
-        }
+        ManagedScenario::FieldBoundary => field::observe(artifact).map(|observation| field::observations(&observation)),
     }
 }
 

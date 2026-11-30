@@ -51,17 +51,12 @@ impl rustls::client::danger::ServerCertVerifier for PinnedCertificateVerifier {
 struct SingleCertificateResolver(Arc<rustls::sign::CertifiedKey>);
 
 impl rustls::server::ResolvesServerCert for SingleCertificateResolver {
-    fn resolve(
-        &self,
-        _client_hello: rustls::server::ClientHello<'_>,
-    ) -> Option<Arc<rustls::sign::CertifiedKey>> {
+    fn resolve(&self, _client_hello: rustls::server::ClientHello<'_>) -> Option<Arc<rustls::sign::CertifiedKey>> {
         Some(self.0.clone())
     }
 }
 
-pub(super) fn make_server_config(
-    identity: &QuicServerIdentity,
-) -> Result<ServerConfig, TransportError> {
+pub(super) fn make_server_config(identity: &QuicServerIdentity) -> Result<ServerConfig, TransportError> {
     let certificates = identity
         .certificate_chain_der
         .iter()
@@ -108,16 +103,12 @@ fn root_store_from_der(certificates: &[Vec<u8>]) -> Result<rustls::RootCertStore
     for (index, certificate) in certificates.iter().enumerate() {
         roots
             .add(CertificateDer::from(certificate.clone()))
-            .map_err(|error| {
-                TransportError::Other(format!("invalid trust certificate {index}: {error}"))
-            })?;
+            .map_err(|error| TransportError::Other(format!("invalid trust certificate {index}: {error}")))?;
     }
     Ok(roots)
 }
 
-pub(super) fn wrap_client_config(
-    rustls_cfg: rustls::ClientConfig,
-) -> Result<ClientConfig, TransportError> {
+pub(super) fn wrap_client_config(rustls_cfg: rustls::ClientConfig) -> Result<ClientConfig, TransportError> {
     let quic_cfg = QuicClientConfig::try_from(rustls_cfg)
         .map_err(|error| TransportError::Other(format!("quic client cfg: {error}")))?;
     let mut client_cfg = ClientConfig::new(Arc::new(quic_cfg));
@@ -128,9 +119,7 @@ pub(super) fn wrap_client_config(
     Ok(client_cfg)
 }
 
-fn finish_client_config(
-    mut rustls_cfg: rustls::ClientConfig,
-) -> Result<ClientConfig, TransportError> {
+fn finish_client_config(mut rustls_cfg: rustls::ClientConfig) -> Result<ClientConfig, TransportError> {
     rustls_cfg.alpn_protocols = vec![QUIC_ALPN_V1.to_vec()];
     wrap_client_config(rustls_cfg)
 }
@@ -142,13 +131,11 @@ pub(super) fn make_client_config() -> Result<ClientConfig, TransportError> {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
 
-    let rustls_cfg = rustls::ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .map_err(|e| TransportError::Other(format!("rustls: {e}")))?
-    .with_root_certificates(roots)
-    .with_no_client_auth();
+    let rustls_cfg = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        .with_safe_default_protocol_versions()
+        .map_err(|e| TransportError::Other(format!("rustls: {e}")))?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
 
     tracing::info!(
         target: "acacia_net",
@@ -189,12 +176,9 @@ pub(super) fn make_rustls_client_config_with_trust(
         }
         QuicTrustRoots::PinnedCertificate(certificate) => {
             let roots = root_store_from_der(std::slice::from_ref(certificate))?;
-            let verifier = rustls::client::WebPkiServerVerifier::builder_with_provider(
-                Arc::new(roots),
-                provider,
-            )
-            .build()
-            .map_err(|error| TransportError::Other(format!("pinned verifier: {error}")))?;
+            let verifier = rustls::client::WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider)
+                .build()
+                .map_err(|error| TransportError::Other(format!("pinned verifier: {error}")))?;
             tracing::info!(
                 target: "acacia_net",
                 server_name = %trust.server_name,
@@ -213,9 +197,7 @@ pub(super) fn make_rustls_client_config_with_trust(
     Ok(rustls_cfg)
 }
 
-pub(super) fn make_client_config_with_trust(
-    trust: &QuicClientTrust,
-) -> Result<ClientConfig, TransportError> {
+pub(super) fn make_client_config_with_trust(trust: &QuicClientTrust) -> Result<ClientConfig, TransportError> {
     finish_client_config(make_rustls_client_config_with_trust(trust)?)
 }
 
@@ -224,14 +206,12 @@ pub(super) fn make_client_config_with_trust(
 /// link it.
 #[cfg(any(test, feature = "insecure-skip-verify"))]
 pub(super) fn make_client_config_insecure() -> Result<ClientConfig, TransportError> {
-    let rustls_cfg = rustls::ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .map_err(|e| TransportError::Other(format!("rustls: {e}")))?
-    .dangerous()
-    .with_custom_certificate_verifier(Arc::new(NoVerify::new()))
-    .with_no_client_auth();
+    let rustls_cfg = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        .with_safe_default_protocol_versions()
+        .map_err(|e| TransportError::Other(format!("rustls: {e}")))?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(NoVerify::new()))
+        .with_no_client_auth();
 
     tracing::warn!(
         target: "acacia_net",

@@ -1,9 +1,7 @@
 use acacia_audio_core::AmbisonicFormatInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AmbisonicFormat, AudioError, ChannelMixMatrix, SpeakerLayout};
-use acacia_audio_spatial::{
-    AmbisonicOptions, AmbisonicSpace, ListenerSelection, ListenerSet, PreparedSpatialParams,
-};
+use acacia_audio_spatial::{AmbisonicOptions, AmbisonicSpace, ListenerSelection, ListenerSet, PreparedSpatialParams};
 use glam::{Mat3, Quat, Vec3};
 
 #[path = "soundfield_paths.rs"]
@@ -41,11 +39,7 @@ impl PreparedAmbisonic {
             options,
             source_rotation: Quat::IDENTITY,
             decoder: AmbisonicFormat::Ambix.decoding_matrix(output)?,
-            matrix: ChannelMixMatrix::new(
-                4,
-                output.channels() as u16,
-                vec![0.0; output.channels() * 4],
-            )?,
+            matrix: ChannelMixMatrix::new(4, output.channels() as u16, vec![0.0; output.channels() * 4])?,
             gain: 0.0,
             filter: Default::default(),
             paths: paths::SoundfieldPaths::new()?,
@@ -66,8 +60,7 @@ impl PreparedAmbisonic {
 
     pub(crate) fn configure_occlusion(
         &mut self,
-        params: &[Option<acacia_audio_spatial::OcclusionParams>;
-             acacia_audio_spatial::MAX_LISTENERS],
+        params: &[Option<acacia_audio_spatial::OcclusionParams>; acacia_audio_spatial::MAX_LISTENERS],
         rate: u32,
     ) {
         self.paths.configure(params, rate);
@@ -78,8 +71,7 @@ impl PreparedAmbisonic {
     }
 
     pub(crate) fn decode_paths(&mut self, input: &[f32], output: &mut Vec<f32>) {
-        self.paths
-            .decode(input, output, self.decoder.output_channels());
+        self.paths.decode(input, output, self.decoder.output_channels());
     }
 
     pub(crate) fn configure(
@@ -88,15 +80,9 @@ impl PreparedAmbisonic {
         selection: ListenerSelection,
         spatial: Option<&PreparedSpatialParams>,
     ) {
-        let selected = listeners.select(
-            selection,
-            spatial.map_or(Vec3::ZERO, |spatial| spatial.position),
-        );
-        self.paths.select(
-            selected
-                .iter()
-                .fold(0, |mask, (index, _, _)| mask | (1 << index)),
-        );
+        let selected = listeners.select(selection, spatial.map_or(Vec3::ZERO, |spatial| spatial.position));
+        self.paths
+            .select(selected.iter().fold(0, |mask, (index, _, _)| mask | (1 << index)));
         let contribution = |listener: &acacia_audio_spatial::AudioListener, weight: f32| {
             f64::from(weight)
                 * f64::from(listener.volume)
@@ -138,10 +124,8 @@ impl PreparedAmbisonic {
                 let (w, direction) = self.options.format.components(input);
                 let direction = rotation * direction;
                 for (row, decoder) in self.decoder.gains().as_chunks::<4>().0.iter().enumerate() {
-                    let value = decoder[0] * w
-                        + decoder[1] * direction.y
-                        + decoder[2] * direction.z
-                        + decoder[3] * direction.x;
+                    let value =
+                        decoder[0] * w + decoder[1] * direction.y + decoder[2] * direction.z + decoder[3] * direction.x;
                     let value = gain * f64::from(value);
                     gains[row * 4 + column] += value;
                     self.paths.set_gain(index, row, column, value);
@@ -159,17 +143,9 @@ impl PreparedAmbisonic {
         }
     }
 
-    pub fn filter(
-        &mut self,
-        samples: &mut [f32],
-        channels: usize,
-        rate: u32,
-        spatial: Option<&PreparedSpatialParams>,
-    ) {
-        self.filter.configure(
-            spatial.map_or(Default::default(), |spatial| spatial.occlusion),
-            rate,
-        );
+    pub fn filter(&mut self, samples: &mut [f32], channels: usize, rate: u32, spatial: Option<&PreparedSpatialParams>) {
+        self.filter
+            .configure(spatial.map_or(Default::default(), |spatial| spatial.occlusion), rate);
         for frame in samples.chunks_exact_mut(channels) {
             for (channel, sample) in frame.iter_mut().enumerate() {
                 *sample = self.filter.process(*sample, channel) * self.gain;

@@ -23,21 +23,14 @@ impl PlayActionError {
 
 impl From<PlayError> for PlayActionError {
     fn from(error: PlayError) -> Self {
-        Self {
-            error,
-            cleanup: None,
-        }
+        Self { error, cleanup: None }
     }
 }
 
 impl std::fmt::Display for PlayActionError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.cleanup {
-            Some(cleanup) => write!(
-                formatter,
-                "{}; enter-play cleanup failed: {cleanup}",
-                self.error
-            ),
+            Some(cleanup) => write!(formatter, "{}; enter-play cleanup failed: {cleanup}", self.error),
             None => write!(formatter, "{}", self.error),
         }
     }
@@ -53,9 +46,7 @@ pub fn enter_play(
     if !session.play_session_state().can_enter() {
         return session.enter_play_mode().map_err(PlayActionError::from);
     }
-    session
-        .set_play_viewport(viewport)
-        .map_err(PlayError::backend)?;
+    session.set_play_viewport(viewport).map_err(PlayError::backend)?;
     let result = (|| {
         let command = session.enter_play_mode()?;
         let world = session

@@ -43,11 +43,7 @@ impl AuthHandler for SaturatingAuthenticator {
     fn authorize(&self, _addr: SocketAddr, _token: &[u8]) -> AuthResult {
         self.invocations.fetch_add(1, Ordering::Relaxed);
         let _ = self.entered.send(());
-        let _ = self
-            .release
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .recv();
+        let _ = self.release.lock().unwrap_or_else(|error| error.into_inner()).recv();
         AuthResult::Reject(RejectReason::new("saturated verifier released"))
     }
 }
@@ -66,14 +62,10 @@ fn invalid_test_credentials() -> NetworkCredentials {
 }
 
 fn local_client(trust: &QuicClientTrust) -> QuicTransport {
-    QuicTransport::client_with_trust_and_credentials(trust, test_credentials())
-        .expect("authenticated client")
+    QuicTransport::client_with_trust_and_credentials(trust, test_credentials()).expect("authenticated client")
 }
 
-fn raw_tls_connection(
-    address: SocketAddr,
-    trust: &QuicClientTrust,
-) -> (Runtime, Endpoint, quinn::Connection) {
+fn raw_tls_connection(address: SocketAddr, trust: &QuicClientTrust) -> (Runtime, Endpoint, quinn::Connection) {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()
@@ -88,9 +80,7 @@ fn raw_tls_connection(
         let _guard = runtime.enter();
         Endpoint::client(SocketAddr::new(bind_ip, 0)).expect("raw client endpoint")
     };
-    endpoint.set_default_client_config(
-        make_client_config_with_trust(trust).expect("raw client TLS config"),
-    );
+    endpoint.set_default_client_config(make_client_config_with_trust(trust).expect("raw client TLS config"));
     let connection = runtime.block_on(async {
         endpoint
             .connect(address, trust.server_name())
@@ -113,10 +103,7 @@ fn run_handshake(mut server: QuicTransport, mut client: QuicTransport) -> bool {
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
         let mut client_events = Vec::new();
-        client.poll(&mut TransportContext::new(
-            &mut client_events,
-            Duration::ZERO,
-        ));
+        client.poll(&mut TransportContext::new(&mut client_events, Duration::ZERO));
         for event in client_events {
             match event {
                 TransportEvent::Connected { .. } => return true,
@@ -125,29 +112,19 @@ fn run_handshake(mut server: QuicTransport, mut client: QuicTransport) -> bool {
             }
         }
         let mut server_events = Vec::new();
-        server.poll(&mut TransportContext::new(
-            &mut server_events,
-            Duration::ZERO,
-        ));
+        server.poll(&mut TransportContext::new(&mut server_events, Duration::ZERO));
         std::thread::sleep(Duration::from_millis(10));
     }
     panic!("QUIC handshake did not resolve before deadline");
 }
 
 fn local_server(identity: &QuicServerIdentity) -> QuicTransport {
-    QuicTransport::listen_with_identity_and_auth(
-        "127.0.0.1:0".parse().unwrap(),
-        identity,
-        test_authenticator(),
-    )
-    .expect("listen")
+    QuicTransport::listen_with_identity_and_auth("127.0.0.1:0".parse().unwrap(), identity, test_authenticator())
+        .expect("listen")
 }
 
 fn open_factory_client(factory: &mut EndpointFactory, peer: SocketAddr) -> QuicTransport {
-    match factory
-        .open(EndpointMode::Client, peer)
-        .expect("open client endpoint")
-    {
+    match factory.open(EndpointMode::Client, peer).expect("open client endpoint") {
         ActiveTransport::Quic(transport) => transport,
         _ => {
             panic!("expected QUIC transport")
@@ -155,10 +132,7 @@ fn open_factory_client(factory: &mut EndpointFactory, peer: SocketAddr) -> QuicT
     }
 }
 
-fn local_server_with_limits(
-    identity: &QuicServerIdentity,
-    limits: ServerAdmissionLimits,
-) -> QuicTransport {
+fn local_server_with_limits(identity: &QuicServerIdentity, limits: ServerAdmissionLimits) -> QuicTransport {
     QuicTransport::listen_with_config_and_limits(
         "127.0.0.1:0".parse().unwrap(),
         make_server_config(identity).expect("server config"),

@@ -1,9 +1,7 @@
 //! World and world-document queries answered from a published snapshot.
 
 use acacia_editor_protocol::routes::{WorldDocumentRoute, WorldRoute};
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 use acacia_node::{TransformData2D, TransformData3D};
 
 use crate::host::{no_world_document_response, object, string_arg, world_node_value_with_children};
@@ -93,20 +91,12 @@ pub(in crate::host) fn node_children(
     EditorHostResponse::success(Some(EditorHostValue::List(children)))
 }
 
-pub(in crate::host) fn world_node(
-    snapshot: &EditorPanelSnapshot,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+pub(in crate::host) fn world_node(snapshot: &EditorPanelSnapshot, request: &EditorHostRequest) -> EditorHostResponse {
     let node_id = match string_arg(request, "node") {
         Ok(node_id) => node_id,
         Err(response) => return response,
     };
-    let Some(node) = snapshot
-        .nodes
-        .iter()
-        .find(|node| node.id == node_id)
-        .cloned()
-    else {
+    let Some(node) = snapshot.nodes.iter().find(|node| node.id == node_id).cloned() else {
         return missing_node_response(&node_id);
     };
     EditorHostResponse::success(Some(world_node_value_with_children(snapshot, node)))
@@ -335,9 +325,7 @@ pub(in crate::host) fn document_roots(
 
 /// The open world document as `{ id, path, name }`. The project-relative path
 /// doubles as the document id on the wire.
-pub(in crate::host) fn current_world_document_value(
-    snapshot: &EditorPanelSnapshot,
-) -> Option<EditorHostValue> {
+pub(in crate::host) fn current_world_document_value(snapshot: &EditorPanelSnapshot) -> Option<EditorHostValue> {
     let path = snapshot.world_document_path.clone()?;
     let name = snapshot.world_document_name.clone()?;
     Some(object([
@@ -366,10 +354,7 @@ fn validate_world_document_id_arg(
 }
 
 fn missing_node_response(node_id: &str) -> EditorHostResponse {
-    EditorHostResponse::error(
-        EditorHostErrorKind::State,
-        format!("Node '{node_id}' was not found."),
-    )
+    EditorHostResponse::error(EditorHostErrorKind::State, format!("Node '{node_id}' was not found."))
 }
 
 fn transform_value(position: [f32; 3], rotation: [f32; 4], scale: [f32; 3]) -> EditorHostValue {
@@ -383,10 +368,7 @@ fn transform_value(position: [f32; 3], rotation: [f32; 4], scale: [f32; 3]) -> E
 fn transform_2d_value(transform: &TransformData2D) -> EditorHostValue {
     object([
         ("position", f32_list(transform.position)),
-        (
-            "rotation",
-            EditorHostValue::F64(f64::from(transform.rotation)),
-        ),
+        ("rotation", EditorHostValue::F64(f64::from(transform.rotation))),
         ("scale", f32_list(transform.scale)),
     ])
 }

@@ -18,9 +18,7 @@ fn validating_analyzer_recipes_does_not_allocate_processing_or_result_buffers() 
         },
         RecordedAnalyzerDefinition::Pcm {
             format,
-            options: acacia_audio_pcm::AudioPcmOptions {
-                capacity_frames: 16,
-            },
+            options: acacia_audio_pcm::AudioPcmOptions { capacity_frames: 16 },
         },
         RecordedAnalyzerDefinition::Recording {
             format,

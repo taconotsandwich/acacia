@@ -13,10 +13,7 @@ fn reserved_entity_becomes_a_node_without_changing_identity() {
     world.add_component(entity, RenderLayers(0b1010));
     initialize_node(&mut world, entity, NodeDimension::General).unwrap();
     assert_eq!(world.get_component::<Tags>(entity).as_deref(), Some(&tags));
-    assert_eq!(
-        world.get_component::<RenderLayers>(entity).unwrap().0,
-        0b1010
-    );
+    assert_eq!(world.get_component::<RenderLayers>(entity).unwrap().0, 0b1010);
     assert_eq!(world.alive_count(), 1);
     assert_eq!(world.get_entity_id(entity), Some(id));
     assert!(world.get_component::<NodeMarker>(entity).is_some());
@@ -37,22 +34,15 @@ fn hydration_preserves_transform_and_rejects_dimension_changes() {
     world.add_component(entity, transform);
     assert_eq!(
         initialize_node(&mut world, entity, NodeDimension::General),
-        Err(NodeInitializationError::DimensionConflict(
-            NodeDimension::General
-        ))
+        Err(NodeInitializationError::DimensionConflict(NodeDimension::General))
     );
     assert!(world.get_component::<NodeMarker>(entity).is_none());
     initialize_node(&mut world, entity, NodeDimension::D2).unwrap();
-    assert_eq!(
-        *world.get_component::<LocalTransform2D>(entity).unwrap(),
-        transform
-    );
+    assert_eq!(*world.get_component::<LocalTransform2D>(entity).unwrap(), transform);
     assert!(world.get_component::<GlobalTransform2D>(entity).is_some());
     assert_eq!(
         initialize_node(&mut world, entity, NodeDimension::General),
-        Err(NodeInitializationError::DimensionConflict(
-            NodeDimension::General
-        ))
+        Err(NodeInitializationError::DimensionConflict(NodeDimension::General))
     );
     assert_eq!(
         *world.get_component::<NodeDimension>(entity).unwrap(),
@@ -67,9 +57,7 @@ fn unsupported_dimension_does_not_mutate_reserved_entity() {
     let entity = world.spawn();
     assert_eq!(
         initialize_node(&mut world, entity, NodeDimension::D3),
-        Err(NodeInitializationError::UnavailableDimension(
-            NodeDimension::D3
-        ))
+        Err(NodeInitializationError::UnavailableDimension(NodeDimension::D3))
     );
     assert!(world.get_component::<NodeMarker>(entity).is_none());
 }

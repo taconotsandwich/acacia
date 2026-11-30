@@ -1,8 +1,8 @@
 use super::*;
 
 use crate::dynamic_source::{
-    UiDynamicFrame, UiDynamicFramePayload, UiDynamicImageSources, UiDynamicSourceFormat,
-    UiDynamicSourceRefusal, UiDynamicTextureFrame,
+    UiDynamicFrame, UiDynamicFramePayload, UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceRefusal,
+    UiDynamicTextureFrame,
 };
 
 impl UiGpuBuffers {
@@ -116,13 +116,9 @@ impl UiGpuBuffers {
         {
             return Ok(());
         }
-        let bind_groups = super::images::image_source_bind_groups(
-            gpu,
-            pipeline_res,
-            &frame.view,
-            "ui_texture_source_bg",
-        )
-        .map_err(UiDynamicSourceRefusal::Gpu)?;
+        let bind_groups =
+            super::images::image_source_bind_groups(gpu, pipeline_res, &frame.view, "ui_texture_source_bg")
+                .map_err(UiDynamicSourceRefusal::Gpu)?;
         self.sources.insert(
             key,
             ImageTextureEntry {
@@ -146,10 +142,7 @@ impl UiGpuBuffers {
     /// Called before a frame's upload. Each window's draw of the frame before
     /// sampled these entries and was submitted since, so the latest submission
     /// is the one known to come after all of them.
-    pub(crate) fn report_sampled_textures(
-        &self,
-        gpu: &acacia_gpu::GpuDevice,
-    ) -> Result<(), acacia_gpu::GpuError> {
+    pub(crate) fn report_sampled_textures(&self, gpu: &acacia_gpu::GpuDevice) -> Result<(), acacia_gpu::GpuError> {
         let mut lent = self
             .sources
             .values()
@@ -162,9 +155,7 @@ impl UiGpuBuffers {
             return Ok(());
         };
         for texture in lent {
-            texture
-                .consumer
-                .mark_sampled(texture.generation, submission);
+            texture.consumer.mark_sampled(texture.generation, submission);
         }
         Ok(())
     }
@@ -194,20 +185,14 @@ impl UiGpuBuffers {
             sample_count: 1,
             dimension: acacia_gpu::api::TextureDimension::D2,
             format: texture_format,
-            usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING
-                | acacia_gpu::api::TextureUsages::COPY_DST,
+            usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST,
             view_formats: &[],
         })?;
         let view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
         // A dynamic source is bound exactly like a catalog image, sampler
         // policies included: the two kinds keep separate storage lifecycles,
         // not separate sampling rules.
-        let bind_groups = super::images::image_source_bind_groups(
-            gpu,
-            pipeline_res,
-            &view,
-            "ui_dynamic_source_bg",
-        )?;
+        let bind_groups = super::images::image_source_bind_groups(gpu, pipeline_res, &view, "ui_dynamic_source_bg")?;
         Ok(ImageTextureEntry {
             texture,
             view,
@@ -243,9 +228,7 @@ impl UiGpuBuffers {
     /// gradients are not addressed by the registry and are left alone.
     pub fn retain_dynamic_sources(&mut self, sources: &UiDynamicImageSources) {
         self.sources.retain(|source, _| match source {
-            UiImageSource::Asset(_) | UiImageSource::GradientRamps | UiImageSource::Gradient(_) => {
-                true
-            }
+            UiImageSource::Asset(_) | UiImageSource::GradientRamps | UiImageSource::Gradient(_) => true,
             UiImageSource::Dynamic(id) => sources.contains(*id),
         });
     }

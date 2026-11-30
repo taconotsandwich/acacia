@@ -11,9 +11,7 @@
 //! neither question, which is what the pointer path answers about it too.
 
 use acacia_ecs::World;
-use acacia_ui_api::{
-    UiCommandError, UiElementId, UiElementRect, UiExtent, UiHitTestResult, UiOptionElementId,
-};
+use acacia_ui_api::{UiCommandError, UiElementId, UiElementRect, UiExtent, UiHitTestResult, UiOptionElementId};
 
 use super::element_of;
 use crate::MountedUiInstance;
@@ -33,8 +31,7 @@ pub fn presentation_element_rect(
     element: UiElementId,
 ) -> Result<UiElementRect, UiCommandError> {
     let node = element_of(state, element)?;
-    let [x, y, width, height] =
-        node_window_rect(world, state, node).ok_or(UiCommandError::WrongValueKind)?;
+    let [x, y, width, height] = node_window_rect(world, state, node).ok_or(UiCommandError::WrongValueKind)?;
     let (Some(width), Some(height)) = (UiExtent::new(width), UiExtent::new(height)) else {
         return Err(UiCommandError::WrongValueKind);
     };
@@ -56,11 +53,7 @@ pub fn presentation_element_rect(
 /// element and repeats the point it was asked about. The local coordinates are
 /// measured from the hit element's own box, in the same logical window units,
 /// so a consumer can offset a drag by them without converting anything.
-pub fn presentation_hit_test(
-    world: &World,
-    state: &MountedUiInstance,
-    window_position: [f32; 2],
-) -> UiHitTestResult {
+pub fn presentation_hit_test(world: &World, state: &MountedUiInstance, window_position: [f32; 2]) -> UiHitTestResult {
     let [window_x, window_y] = window_position;
     let hit = (window_x.is_finite() && window_y.is_finite())
         .then(|| hit_test_canvas_from_window(world, state, window_position))

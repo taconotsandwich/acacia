@@ -32,10 +32,7 @@ fn parse_image_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<Texture> {
 }
 
 #[cfg(feature = "render")]
-fn parse_optional_image_handle(
-    id: Option<AssetId>,
-    ctx: &mut LoadContext,
-) -> Option<Handle<Texture>> {
+fn parse_optional_image_handle(id: Option<AssetId>, ctx: &mut LoadContext) -> Option<Handle<Texture>> {
     id.map(|id| parse_image_handle(id, ctx))
 }
 
@@ -56,23 +53,14 @@ impl AssetLoader for SpriteLoader {
             ctx.add_dependency(normal_map);
         }
         let mesh = stored.mesh.map(|m| SpriteMesh {
-            vertices: m
-                .vertices
-                .into_iter()
-                .map(|v| Vec2::new(v[0], v[1]))
-                .collect(),
+            vertices: m.vertices.into_iter().map(|v| Vec2::new(v[0], v[1])).collect(),
             uvs: m.uvs.into_iter().map(|v| Vec2::new(v[0], v[1])).collect(),
             indices: m.indices,
         });
         let physics_shape = stored.physics_shape.map(|loops| {
             loops
                 .into_iter()
-                .map(|loop_pts| {
-                    loop_pts
-                        .into_iter()
-                        .map(|v| Vec2::new(v[0], v[1]))
-                        .collect()
-                })
+                .map(|loop_pts| loop_pts.into_iter().map(|v| Vec2::new(v[0], v[1])).collect())
                 .collect()
         });
         let border = stored.border.map(|b| Vec4::new(b[0], b[1], b[2], b[3]));

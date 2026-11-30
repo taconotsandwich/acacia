@@ -2,8 +2,8 @@ use super::outcomes::settled;
 
 use acacia_ecs::World;
 use acacia_tween::{
-    TweenClip, TweenClock, TweenCycleMode, TweenPlaybackState as State, TweenPlugin, TweenRepeat,
-    TweenSettings, TweenSnapshot, TweenUpdatePhase, runtime,
+    TweenClip, TweenClock, TweenCycleMode, TweenPlaybackState as State, TweenPlugin, TweenRepeat, TweenSettings,
+    TweenSnapshot, TweenUpdatePhase, runtime,
 };
 
 fn advance(world: &mut World, delta: f64) {
@@ -12,10 +12,7 @@ fn advance(world: &mut World, delta: f64) {
 
 #[test]
 fn snapshots_follow_pending_delay_pause_and_reverse_legs() {
-    for repeat in [
-        TweenRepeat::yoyo(2).unwrap(),
-        TweenRepeat::rewind(2).unwrap(),
-    ] {
+    for repeat in [TweenRepeat::yoyo(2).unwrap(), TweenRepeat::rewind(2).unwrap()] {
         let mut world = World::new();
         let handle = TweenClip::delay(1.)
             .unwrap()
@@ -148,11 +145,7 @@ fn manual_advance_updates_every_manual_phase_and_defers_user_code() {
         );
     }
     assert!(TweenPlugin::advance_manual(&mut world, f64::NAN).is_err());
-    assert!(
-        manual
-            .iter()
-            .all(|h| h.get_snapshot(&world).unwrap().elapsed == 0.)
-    );
+    assert!(manual.iter().all(|h| h.get_snapshot(&world).unwrap().elapsed == 0.));
     TweenPlugin::advance_manual(&mut world, 1.).unwrap();
     assert!(manual.iter().all(|h| !h.is_active(&world)));
     assert_eq!(scaled.get_snapshot(&world).unwrap().elapsed, 0.);

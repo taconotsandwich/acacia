@@ -1,8 +1,6 @@
 use super::outcomes::reported_outcome;
 use acacia_ecs::{transform3d::LocalTransform3D, world::World};
-use acacia_tween::{
-    TweenClip, TweenClock, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
-};
+use acacia_tween::{TweenClip, TweenClock, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase, runtime};
 use glam::Vec3;
 use std::sync::{
     Arc,
@@ -39,41 +37,18 @@ fn silent_seek_preserves_liveness_and_never_rearms_old_markers() {
             captured.fetch_add(1, Ordering::Relaxed);
         })
         .unwrap();
-    runtime::advance(
-        &mut world,
-        0.75,
-        TweenClock::Scaled,
-        TweenUpdatePhase::Update,
-    )
-    .unwrap();
+    runtime::advance(&mut world, 0.75, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
     assert!(runtime::dispatch(&mut world).is_empty());
     assert_eq!(markers.load(Ordering::Relaxed), 1);
     handle.seek(&mut world, 0.25).unwrap();
-    assert_eq!(
-        world
-            .get_component::<LocalTransform3D>(entity)
-            .unwrap()
-            .position
-            .x,
-        2.5
-    );
-    runtime::advance(
-        &mut world,
-        0.5,
-        TweenClock::Scaled,
-        TweenUpdatePhase::Update,
-    )
-    .unwrap();
+    assert_eq!(world.get_component::<LocalTransform3D>(entity).unwrap().position.x, 2.5);
+    runtime::advance(&mut world, 0.5, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
     assert!(runtime::dispatch(&mut world).is_empty());
     assert_eq!(markers.load(Ordering::Relaxed), 1);
     handle.pause(&mut world).unwrap();
     handle.set_progress(&mut world, 1.0).unwrap();
     assert_eq!(
-        world
-            .get_component::<LocalTransform3D>(entity)
-            .unwrap()
-            .position
-            .x,
+        world.get_component::<LocalTransform3D>(entity).unwrap().position.x,
         20.0
     );
     assert!(handle.is_active(&world));
@@ -84,8 +59,5 @@ fn silent_seek_preserves_liveness_and_never_rearms_old_markers() {
     assert!(runtime::dispatch(&mut world).is_empty());
     assert_eq!(markers.load(Ordering::Relaxed), 1);
     assert_eq!(completes.load(Ordering::Relaxed), 1);
-    assert_eq!(
-        reported_outcome(&mut world, &handle),
-        TweenOutcome::Completed
-    );
+    assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
 }

@@ -17,10 +17,7 @@ pub trait RecordedReverbZonesInternal {
 impl RecordedReverbZonesInternal for RecordedReverbZones {
     fn validate(&self) -> Result<(), AudioError> {
         if self.zones.len() > MAX_REVERB_ZONES
-            || self
-                .zones
-                .windows(2)
-                .any(|pair| pair[0].priority < pair[1].priority)
+            || self.zones.windows(2).any(|pair| pair[0].priority < pair[1].priority)
             || self
                 .fades
                 .iter()

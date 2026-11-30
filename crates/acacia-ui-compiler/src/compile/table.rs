@@ -36,28 +36,15 @@ impl DocumentBuilder<'_> {
         header
     }
 
-    pub(super) fn record_table(
-        &mut self,
-        view: CompiledNodeId,
-        header: CompiledNodeId,
-        range: UiSourceRange,
-    ) {
+    pub(super) fn record_table(&mut self, view: CompiledNodeId, header: CompiledNodeId, range: UiSourceRange) {
         if let Err(reason) = self.table_columns(view, header).map(|columns| {
-            self.tables.push(CompiledTable {
-                view,
-                header,
-                columns,
-            });
+            self.tables.push(CompiledTable { view, header, columns });
         }) {
             self.error(range, UiCompileErrorKind::InvalidTable { reason });
         }
     }
 
-    fn table_columns(
-        &self,
-        view: CompiledNodeId,
-        header: CompiledNodeId,
-    ) -> Result<Vec<CompiledTableColumn>, String> {
+    fn table_columns(&self, view: CompiledNodeId, header: CompiledNodeId) -> Result<Vec<CompiledTableColumn>, String> {
         let view = self
             .collection_views
             .iter()
@@ -154,10 +141,15 @@ impl DocumentBuilder<'_> {
     }
 
     fn table_children(&self, element: &CompiledElement) -> Vec<CompiledNodeId> {
-        element.children.iter().copied().filter(|id| {
-            !matches!(&self.nodes[id.index() as usize].kind,
+        element
+            .children
+            .iter()
+            .copied()
+            .filter(|id| {
+                !matches!(&self.nodes[id.index() as usize].kind,
                 CompiledNodeKind::Text(text) if self.strings.get(*text).is_some_and(|text| text.trim().is_empty()))
-        }).collect()
+            })
+            .collect()
     }
 
     fn table_element(&self, id: CompiledNodeId, tag: &str) -> Result<&CompiledElement, String> {

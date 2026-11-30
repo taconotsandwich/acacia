@@ -5,10 +5,9 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "convolution")]
 use super::ConvolutionReverb;
 use super::{
-    BandPass, Bitcrusher, Chorus, Compressor, Delay, Distortion, DspEffect, DspEffectKind,
-    DynamicsBandConfig, Eq, Flanger, Gain, Gate, Harmonizer, HighPass, HighShelf, Limiter, LowPass,
-    LowShelf, MultibandDynamics, Normalize, Notch, Pan, Peaking, Phaser, PitchShift, Reverb,
-    Tremolo,
+    BandPass, Bitcrusher, Chorus, Compressor, Delay, Distortion, DspEffect, DspEffectKind, DynamicsBandConfig, Eq,
+    Flanger, Gain, Gate, Harmonizer, HighPass, HighShelf, Limiter, LowPass, LowShelf, MultibandDynamics, Normalize,
+    Notch, Pan, Peaking, Phaser, PitchShift, Reverb, Tremolo,
 };
 
 mod defaults;
@@ -235,10 +234,7 @@ pub enum DspEffectConfig {
             skip_serializing_if = "eq_is_default::<{ Eq::SUB_FREQUENCY }>"
         )]
         sub_frequency: f32,
-        #[serde(
-            default = "eq_sub_q_default",
-            skip_serializing_if = "eq_is_default::<{ Eq::SUB_Q }>"
-        )]
+        #[serde(default = "eq_sub_q_default", skip_serializing_if = "eq_is_default::<{ Eq::SUB_Q }>")]
         sub_q: f32,
         #[serde(
             default = "eq_sub_gain_db_default",
@@ -250,10 +246,7 @@ pub enum DspEffectConfig {
             skip_serializing_if = "eq_is_default::<{ Eq::AIR_FREQUENCY }>"
         )]
         air_frequency: f32,
-        #[serde(
-            default = "eq_air_q_default",
-            skip_serializing_if = "eq_is_default::<{ Eq::AIR_Q }>"
-        )]
+        #[serde(default = "eq_air_q_default", skip_serializing_if = "eq_is_default::<{ Eq::AIR_Q }>")]
         air_q: f32,
         #[serde(
             default = "eq_air_gain_db_default",

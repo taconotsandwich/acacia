@@ -66,14 +66,8 @@ filter = "linear"
 [platform.mobile]
 texture.filter = "nearest"
 "#;
-    assert_eq!(
-        merge(raw, "desktop").texture.filter,
-        Some(TilesetFilter::Linear)
-    );
-    assert_eq!(
-        merge(raw, "mobile").texture.filter,
-        Some(TilesetFilter::Nearest)
-    );
+    assert_eq!(merge(raw, "desktop").texture.filter, Some(TilesetFilter::Linear));
+    assert_eq!(merge(raw, "mobile").texture.filter, Some(TilesetFilter::Nearest));
 }
 
 // -----------------------------------------------------------------------

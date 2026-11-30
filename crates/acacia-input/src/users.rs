@@ -107,11 +107,7 @@ impl UserState {
         self.snapshot_history.push_back(snapshot);
     }
 
-    pub(crate) fn reset_action_state(
-        &mut self,
-        capacity: usize,
-        accessibility: AccessibilityConfig,
-    ) {
+    pub(crate) fn reset_action_state(&mut self, capacity: usize, accessibility: AccessibilityConfig) {
         self.rebind_operations.finish(RebindStatus::Canceled);
         let mut fresh = Self::new(capacity, accessibility);
         fresh.intent_log.preserve_sequence_from(&self.intent_log);
@@ -151,11 +147,7 @@ impl UserRegistry {
 
     pub(crate) fn end_play(&mut self) {
         let mut primary = self.users[0].take().expect("primary user always exists");
-        let contexts = primary
-            .context_stack
-            .iter()
-            .map(|entry| entry.id)
-            .collect::<Vec<_>>();
+        let contexts = primary.context_stack.iter().map(|entry| entry.id).collect::<Vec<_>>();
         for context in contexts {
             primary.context_stack.pop(context);
         }
@@ -188,8 +180,7 @@ impl UserRegistry {
         self.users.iter().enumerate().filter_map(|(index, state)| {
             state.as_ref().map(|state| {
                 (
-                    InputUser::from_index(index as u32)
-                        .expect("allocated user index is representable"),
+                    InputUser::from_index(index as u32).expect("allocated user index is representable"),
                     state,
                 )
             })
@@ -216,8 +207,7 @@ impl UserRegistry {
     }
 
     pub fn add(&mut self) -> Result<InputUser, InputUserError> {
-        let index =
-            i32::try_from(self.users.len()).map_err(|_| InputUserError::IndicesExhausted)? as u32;
+        let index = i32::try_from(self.users.len()).map_err(|_| InputUserError::IndicesExhausted)? as u32;
         let user = InputUser::from_index(index).ok_or(InputUserError::IndicesExhausted)?;
         self.users.push(Some(UserState::new(
             self.log_capacity,
@@ -293,10 +283,7 @@ impl UserRegistry {
     }
 
     pub fn ownership_epoch(&self, device: DeviceId) -> u64 {
-        self.ownership_epochs
-            .get(&device)
-            .copied()
-            .unwrap_or_default()
+        self.ownership_epochs.get(&device).copied().unwrap_or_default()
     }
 
     pub fn is_released(&self, device: DeviceId) -> bool {
@@ -322,8 +309,6 @@ impl UserRegistry {
 
     fn bump_ownership(&mut self, device: DeviceId) {
         let epoch = self.ownership_epochs.entry(device).or_default();
-        *epoch = epoch
-            .checked_add(1)
-            .expect("input ownership sequence exhausted");
+        *epoch = epoch.checked_add(1).expect("input ownership sequence exhausted");
     }
 }

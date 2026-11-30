@@ -25,10 +25,7 @@ pub(super) fn active_entities<F: QueryFilter<Active>>(world: &World) -> Vec<Enti
     entities
 }
 
-pub(super) fn collect_draw_lists_for_camera(
-    world: &mut acacia_ecs::World,
-    job: &CameraRenderJob,
-) -> bool {
+pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRenderJob) -> bool {
     if world.get_resource::<GpuDevice>().is_none()
         || world.get_resource::<BufferStore>().is_none()
         || world.get_resource::<InstanceGpuBuffer>().is_none()
@@ -62,9 +59,7 @@ pub(super) fn collect_draw_lists_for_camera(
     let mut material_bind_groups = world.remove_resource::<MaterialBindGroupStore>().unwrap();
     let mut draw_lists = world.remove_resource::<DrawLists>().unwrap_or_default();
     let mut skinned_gpu_store = world.remove_resource::<SkinnedMeshGpuStore>();
-    let mut billboard_quad = world
-        .remove_resource::<BillboardQuadGpuMesh>()
-        .unwrap_or_default();
+    let mut billboard_quad = world.remove_resource::<BillboardQuadGpuMesh>().unwrap_or_default();
     let profiles = world.get_resource::<crate::DiffusionProfileTable>();
     draw_lists.clear();
 
@@ -117,30 +112,19 @@ pub(super) fn collect_draw_lists_for_camera(
                 PreparedRendererMaterial::Builtin(prepared) if prepared.is_transparent
             );
 
-            let lod_level = world
-                .get_component::<LodIndex>(entity)
-                .map(|l| l.0)
-                .unwrap_or(0);
+            let lod_level = world.get_component::<LodIndex>(entity).map(|l| l.0).unwrap_or(0);
             let selected_mesh = mesh_filter.lod_mesh(lod_level);
             let bounds_mesh = selected_mesh.get().or_else(|| mesh_filter.mesh.get());
             let Some(bounds_mesh) = bounds_mesh else {
                 continue;
             };
             let (bounds_center, bounds_radius) = bounding_sphere(&bounds_mesh.bounds, &transform);
-            let Some(gpu_mesh) = resolve_lod_gpu_mesh(
-                &mesh_filter,
-                lod_level,
-                &mut mesh_gpu_store,
-                &gpu,
-                &mut buffers,
-            ) else {
+            let Some(gpu_mesh) = resolve_lod_gpu_mesh(&mesh_filter, lod_level, &mut mesh_gpu_store, &gpu, &mut buffers)
+            else {
                 continue;
             };
-            let model_matrix = Mat4::from_scale_rotation_translation(
-                transform.scale,
-                transform.rotation,
-                transform.position,
-            );
+            let model_matrix =
+                Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
             let model_bind_group = model_bind_groups.get_or_update(
                 entity,
                 ModelBindGroupUpdateResources {
@@ -154,9 +138,7 @@ pub(super) fn collect_draw_lists_for_camera(
                 &model_matrix,
             );
             let moving = model_bind_groups.is_moving(entity);
-            let vertex_buffer_override = vertex_overrides
-                .as_deref()
-                .and_then(|overrides| overrides.get(entity));
+            let vertex_buffer_override = vertex_overrides.as_deref().and_then(|overrides| overrides.get(entity));
             live_entities.insert(entity);
             live_materials.insert(renderer.material);
 
@@ -235,8 +217,7 @@ pub(super) fn collect_draw_lists_for_camera(
                 let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
                     continue;
                 };
-                let Some(skinned_renderer) = world.get_component::<SkinnedMeshRenderer3D>(entity)
-                else {
+                let Some(skinned_renderer) = world.get_component::<SkinnedMeshRenderer3D>(entity) else {
                     continue;
                 };
                 if !visibility.test(entity.index()) {
@@ -277,30 +258,26 @@ pub(super) fn collect_draw_lists_for_camera(
                 else {
                     continue;
                 };
-                let skinned_vertex_buffer = if let Some(prepared) =
-                    store.get_current(entity, &mesh, skinned_renderer.geometry_revision())
-                {
-                    prepared
-                } else {
-                    let Some(prepared) = store.prepare(
-                        entity,
-                        Arc::clone(&mesh),
-                        &skinned_renderer,
-                        gpu_mesh.vertex_buffer,
-                        &gpu,
-                        &mut buffers,
-                        &mut uploads,
-                    ) else {
-                        continue;
+                let skinned_vertex_buffer =
+                    if let Some(prepared) = store.get_current(entity, &mesh, skinned_renderer.geometry_revision()) {
+                        prepared
+                    } else {
+                        let Some(prepared) = store.prepare(
+                            entity,
+                            Arc::clone(&mesh),
+                            &skinned_renderer,
+                            gpu_mesh.vertex_buffer,
+                            &gpu,
+                            &mut buffers,
+                            &mut uploads,
+                        ) else {
+                            continue;
+                        };
+                        prepared
                     };
-                    prepared
-                };
                 live_skinned_entities.insert(entity);
-                let model_matrix = Mat4::from_scale_rotation_translation(
-                    transform.scale,
-                    transform.rotation,
-                    transform.position,
-                );
+                let model_matrix =
+                    Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
                 let model_bind_group = model_bind_groups.get_or_update(
                     entity,
                     ModelBindGroupUpdateResources {
@@ -314,8 +291,7 @@ pub(super) fn collect_draw_lists_for_camera(
                     &model_matrix,
                 );
                 let previous_vertex_buffer = store.previous_vertices(entity);
-                let moving =
-                    model_bind_groups.is_moving(entity) || previous_vertex_buffer.is_some();
+                let moving = model_bind_groups.is_moving(entity) || previous_vertex_buffer.is_some();
                 live_entities.insert(entity);
                 live_materials.insert(renderer.material);
 
@@ -426,12 +402,8 @@ pub(super) fn collect_draw_lists_for_camera(
             let Some(gpu_mesh) = billboard_quad.get_or_upload(&gpu, &mut buffers).cloned() else {
                 continue;
             };
-            let model_matrix = billboard_model_matrix(
-                transform.position,
-                renderer.size,
-                transform.scale,
-                &job.transform,
-            );
+            let model_matrix =
+                billboard_model_matrix(transform.position, renderer.size, transform.scale, &job.transform);
             let model_bind_group = model_bind_groups.get_or_update(
                 entity,
                 ModelBindGroupUpdateResources {

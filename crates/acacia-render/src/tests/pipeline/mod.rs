@@ -30,11 +30,7 @@ impl RenderFeature for TestFeature {
     }
 }
 
-fn test_feature(
-    id: &'static str,
-    requires: Vec<PipelineSlot>,
-    produces: Vec<PipelineSlot>,
-) -> Box<dyn RenderFeature> {
+fn test_feature(id: &'static str, requires: Vec<PipelineSlot>, produces: Vec<PipelineSlot>) -> Box<dyn RenderFeature> {
     Box::new(TestFeature {
         id,
         requires,
@@ -55,10 +51,7 @@ fn valid_pipeline_validates() {
     pipeline.add_feature(test_feature(
         "opaque",
         vec![],
-        vec![
-            PipelineSlot::Color("hdr".into()),
-            PipelineSlot::Depth("depth".into()),
-        ],
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())],
     ));
     pipeline.add_feature(test_feature(
         "tonemap",
@@ -84,10 +77,7 @@ fn unsatisfied_requirement_fails_validation() {
     let errors = pipeline.validate().unwrap_err();
     assert_eq!(errors.len(), 1);
     match &errors[0] {
-        PipelineValidationError::UnsatisfiedRequirement {
-            feature_id,
-            missing,
-        } => {
+        PipelineValidationError::UnsatisfiedRequirement { feature_id, missing } => {
             assert_eq!(*feature_id, "tonemap");
             assert_eq!(*missing, PipelineSlot::Color("hdr".into()));
         }
@@ -275,11 +265,7 @@ fn build_graph_skips_disabled_features() {
 #[test]
 fn feature_info_reflects_state() {
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(test_feature(
-        "opaque",
-        vec![],
-        vec![PipelineSlot::Color("hdr".into())],
-    ));
+    pipeline.add_feature(test_feature("opaque", vec![], vec![PipelineSlot::Color("hdr".into())]));
     pipeline.set_feature_enabled("opaque", false);
 
     let info = pipeline.feature_info();

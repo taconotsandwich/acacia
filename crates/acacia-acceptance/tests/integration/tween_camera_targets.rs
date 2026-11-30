@@ -5,8 +5,8 @@ use acacia_ecs::World;
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use acacia_render3d::{Camera3D, Projection};
 use acacia_tween::{
-    TweenBinding, TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin,
-    TweenPreview, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
+    TweenBinding, TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview,
+    TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
 use outcomes::reported_outcome;
 
@@ -62,10 +62,7 @@ fn camera_overshoot_saturates_without_invalidating_valid_playback() {
         for small in [false, true] {
             let (mut world, two, three) = setup();
             if kind == 1 {
-                world
-                    .get_component_mut::<Camera3D>(three)
-                    .unwrap()
-                    .projection = Projection::Orthographic {
+                world.get_component_mut::<Camera3D>(three).unwrap().projection = Projection::Orthographic {
                     left: -3.,
                     right: 5.,
                     bottom: 2.,
@@ -103,10 +100,7 @@ fn camera_overshoot_saturates_without_invalidating_valid_playback() {
             } else {
                 tick(&mut world, 0.5);
             }
-            assert_eq!(
-                reported_outcome(&mut world, &handle),
-                TweenOutcome::Completed
-            );
+            assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
             match kind {
                 0 => assert_eq!(fov(&world, three), end),
                 1 => {
@@ -159,10 +153,7 @@ fn camera_fov_sequences_use_radians_and_capture_at_activation() {
 #[test]
 fn orthographic_size_is_full_height_and_preserves_center_aspect_and_depth() {
     let (mut world, _, entity) = setup();
-    world
-        .get_component_mut::<Camera3D>(entity)
-        .unwrap()
-        .projection = Projection::Orthographic {
+    world.get_component_mut::<Camera3D>(entity).unwrap().projection = Projection::Orthographic {
         left: -3.,
         right: 5.,
         bottom: 2.,
@@ -210,11 +201,7 @@ fn camera2d_preview_and_backward_seek_restore_physical_zoom_after_resize() {
     {
         let mut preview = TweenPreview::begin(&mut world, &clip, &TweenBindings::new()).unwrap();
         preview.seek(0.5).unwrap();
-        preview
-            .world_mut()
-            .get_resource_mut::<ScreenSize>()
-            .unwrap()
-            .height = 1200;
+        preview.world_mut().get_resource_mut::<ScreenSize>().unwrap().height = 1200;
     }
     assert_eq!(world.get_component::<Camera2D>(entity).unwrap().zoom, 1.);
     let handle = clip
@@ -256,10 +243,7 @@ fn camera_invalidation_applies_to_paused_delayed_and_forced_playback() {
                         world.remove_component::<Camera3D>(entity);
                     }
                     _ => {
-                        world
-                            .get_component_mut::<Camera3D>(entity)
-                            .unwrap()
-                            .projection = Projection::Orthographic {
+                        world.get_component_mut::<Camera3D>(entity).unwrap().projection = Projection::Orthographic {
                             left: -1.,
                             right: 1.,
                             bottom: -1.,
@@ -312,10 +296,7 @@ fn size_adapter_conflicts_with_typed_zoom_and_kill_all_finds_camera_targets() {
     assert_eq!(reported_outcome(&mut world, &size), TweenOutcome::Replaced);
     assert!(zoom.is_active(&world) && fov_handle.is_active(&world));
     runtime::kill_all(&mut world, three);
-    assert_eq!(
-        reported_outcome(&mut world, &fov_handle),
-        TweenOutcome::Killed
-    );
+    assert_eq!(reported_outcome(&mut world, &fov_handle), TweenOutcome::Killed);
     assert!(zoom.is_active(&world));
 }
 

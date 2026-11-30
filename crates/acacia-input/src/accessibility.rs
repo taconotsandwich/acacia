@@ -66,11 +66,7 @@ impl AccessibilityState {
         self.auto_repeat_timers.remove(&action_id);
     }
 
-    pub fn transform(
-        &mut self,
-        intent: ActionIntent,
-        current_time: f64,
-    ) -> SmallVec<[ActionIntent; 2]> {
+    pub fn transform(&mut self, intent: ActionIntent, current_time: f64) -> SmallVec<[ActionIntent; 2]> {
         let mode = self.get_mode(intent.action_id);
 
         match mode {

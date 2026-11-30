@@ -32,14 +32,9 @@ fn accept(listener: &TcpListener) -> TcpStream {
 fn read_request(stream: &mut TcpStream) {
     let mut request = Vec::new();
     while !request.ends_with(b"\r\n\r\n") {
-        assert!(
-            request.len() < 16 * 1024,
-            "SDK request headers are too large"
-        );
+        assert!(request.len() < 16 * 1024, "SDK request headers are too large");
         let mut byte = [0];
-        stream
-            .read_exact(&mut byte)
-            .expect("read SDK request headers");
+        stream.read_exact(&mut byte).expect("read SDK request headers");
         request.push(byte[0]);
     }
 }
@@ -55,9 +50,7 @@ fn download_read_polling_preserves_a_slow_response_and_its_checksum() {
     std::thread::scope(|scope| {
         let server = scope.spawn(|| {
             let mut stream = accept(&listener);
-            stream
-                .set_read_timeout(Some(Duration::from_secs(5)))
-                .unwrap();
+            stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
             read_request(&mut stream);
             stream
                 .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nabc")
@@ -93,9 +86,7 @@ fn canceling_a_stalled_download_closes_the_socket_and_removes_partial_bytes() {
     std::thread::scope(|scope| {
         let server = scope.spawn(|| {
             let mut stream = accept(&listener);
-            stream
-                .set_read_timeout(Some(Duration::from_secs(5)))
-                .unwrap();
+            stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
             read_request(&mut stream);
             stream
                 .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nConnection: close\r\n\r\nx")
@@ -131,9 +122,7 @@ fn progressing_download_body_outlasts_the_idle_timeout() {
         let server = scope.spawn(|| {
             let mut stream = accept(&listener);
             stream.set_nodelay(true).unwrap();
-            stream
-                .set_read_timeout(Some(Duration::from_secs(5)))
-                .unwrap();
+            stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
             read_request(&mut stream);
             stream
                 .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\n")
@@ -172,9 +161,7 @@ fn stalled_download_body_times_out_after_the_idle_timeout() {
     std::thread::scope(|scope| {
         let server = scope.spawn(|| {
             let mut stream = accept(&listener);
-            stream
-                .set_read_timeout(Some(Duration::from_secs(5)))
-                .unwrap();
+            stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
             read_request(&mut stream);
             stream
                 .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nabc")
@@ -198,17 +185,12 @@ fn stalled_download_body_times_out_after_the_idle_timeout() {
         let DotnetSdkError::Io { source, .. } = &error else {
             panic!("{error:?}");
         };
-        let cause = source
-            .get_ref()
-            .and_then(|cause| cause.downcast_ref::<ureq::Error>());
+        let cause = source.get_ref().and_then(|cause| cause.downcast_ref::<ureq::Error>());
         assert!(
             matches!(cause, Some(ureq::Error::Timeout(ureq::Timeout::RecvBody))),
             "{error:?}"
         );
-        assert!(
-            elapsed >= idle && elapsed < Duration::from_secs(5),
-            "{elapsed:?}"
-        );
+        assert!(elapsed >= idle && elapsed < Duration::from_secs(5), "{elapsed:?}");
         server.join().unwrap();
     });
 }
@@ -224,15 +206,11 @@ fn response_headers_slower_than_the_idle_timeout_still_arrive() {
     std::thread::scope(|scope| {
         let server = scope.spawn(|| {
             let mut stream = accept(&listener);
-            stream
-                .set_read_timeout(Some(Duration::from_secs(5)))
-                .unwrap();
+            stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
             read_request(&mut stream);
             std::thread::sleep(Duration::from_millis(1500));
             stream
-                .write_all(
-                    b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nabcdef",
-                )
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nabcdef")
                 .unwrap();
         });
         let downloaded = super::super::download::fetch_with_idle_timeout(

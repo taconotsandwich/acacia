@@ -1,8 +1,7 @@
 use super::*;
 use crate::{builds::PlatformBuilder, session_thread::SessionThread};
 use acacia_editor::project::{
-    BuildCancelHandle, PlatformBuildError, PlatformBuildParams, PlatformBuildSummary,
-    PlayerBuildOptions,
+    BuildCancelHandle, PlatformBuildError, PlatformBuildParams, PlatformBuildSummary, PlayerBuildOptions,
 };
 use std::{
     sync::{Arc, Mutex, mpsc},
@@ -91,9 +90,7 @@ impl Gate {
             state.set_project("Follow", root, "Loaded");
             state.new_world("assets/worlds/main.acacia");
             let services = fixture_with(state);
-            services
-                .background()
-                .set_platform_builder(Arc::new(builder));
+            services.background().set_platform_builder(Arc::new(builder));
             Rc::try_unwrap(services).map_err(|_| "Fixture retained the services".into())
         })
         .unwrap();
@@ -182,10 +179,7 @@ fn a_job_step_lasts_as_long_as_its_job_and_reports_how_it_ended() {
 fn cancelling_an_invocation_reaches_the_job_it_follows() {
     let gate = Gate::start();
     let id = gate.run_build_then_create();
-    gate.dispatch(
-        "agentic.run",
-        json!({"operation":"jobs.cancel","args":{"jobId":id}}),
-    );
+    gate.dispatch("agentic.run", json!({"operation":"jobs.cancel","args":{"jobId":id}}));
     gate.cancelled.recv_timeout(WAIT).unwrap();
     let job = gate.finished(&id);
     assert_eq!(job["status"], "cancelled", "{job}");
@@ -201,9 +195,7 @@ fn a_failed_job_fails_the_invocation_with_the_reason() {
     gate.release.send(Err(7)).unwrap();
     let job = gate.finished(&id);
     assert_eq!(job["status"], "failed", "{job}");
-    let message = job["result"]["results"][0]["error"]["message"]
-        .as_str()
-        .unwrap();
+    let message = job["result"]["results"][0]["error"]["message"].as_str().unwrap();
     assert!(message.contains("exited with code 7"), "{job}");
     assert!(!gate.created_after_build());
     gate.owner.stop().unwrap();
@@ -224,12 +216,7 @@ fn a_headless_stop_settles_followed_jobs_before_it_is_ready() {
     gate.dispatch("agentic.stop", json!({}));
     gate.cancelled.recv_timeout(WAIT).unwrap();
     let deadline = Instant::now() + WAIT;
-    while gate
-        .owner
-        .handle()
-        .with_services(|services| services.stop_requested())
-        != Some(true)
-    {
+    while gate.owner.handle().with_services(|services| services.stop_requested()) != Some(true) {
         assert!(Instant::now() < deadline);
         std::thread::sleep(Duration::from_millis(5));
     }
@@ -241,11 +228,7 @@ fn a_headless_stop_settles_followed_jobs_before_it_is_ready() {
 fn a_pending_reload_cancels_handlers_and_holds_batches_between_steps() {
     let services = fixture();
     let before = services.session().borrow().snapshot().nodes.len();
-    let handler = invoke(
-        &services,
-        "agentic.run",
-        json!({"operation":"fixture.agentic.pending"}),
-    );
+    let handler = invoke(&services, "agentic.run", json!({"operation":"fixture.agentic.pending"}));
     let batch = invoke(
         &services,
         "agentic.run",
@@ -255,10 +238,7 @@ fn a_pending_reload_cancels_handlers_and_holds_batches_between_steps() {
         ]}),
     );
     let batch = serde_json::to_value(batch.value).unwrap();
-    assert_eq!(
-        services.session().borrow().snapshot().nodes.len(),
-        before + 1
-    );
+    assert_eq!(services.session().borrow().snapshot().nodes.len(), before + 1);
 
     assert!(services.reload_extensions(None).unwrap().is_none());
     let handler = finish(&services, serde_json::to_value(handler.value).unwrap());
@@ -271,10 +251,7 @@ fn a_pending_reload_cancels_handlers_and_holds_batches_between_steps() {
 
     assert!(services.take_pending_extension_reload().is_some());
     assert_eq!(finish(&services, batch)["status"], "succeeded");
-    assert_eq!(
-        services.session().borrow().snapshot().nodes.len(),
-        before + 2
-    );
+    assert_eq!(services.session().borrow().snapshot().nodes.len(), before + 2);
     services.shutdown_with_host();
 }
 
@@ -282,11 +259,7 @@ fn a_pending_reload_cancels_handlers_and_holds_batches_between_steps() {
 fn a_held_batch_still_answers_cancellation() {
     let services = fixture();
     let before = services.session().borrow().snapshot().nodes.len();
-    let handler = invoke(
-        &services,
-        "agentic.run",
-        json!({"operation":"fixture.agentic.pending"}),
-    );
+    let handler = invoke(&services, "agentic.run", json!({"operation":"fixture.agentic.pending"}));
     let batch = invoke(
         &services,
         "agentic.run",
@@ -307,9 +280,6 @@ fn a_held_batch_still_answers_cancellation() {
         .unwrap();
     services.session().borrow_mut().cancel_job(panel.id);
     assert_eq!(finish(&services, batch)["status"], "cancelled");
-    assert_eq!(
-        services.session().borrow().snapshot().nodes.len(),
-        before + 1
-    );
+    assert_eq!(services.session().borrow().snapshot().nodes.len(), before + 1);
     services.shutdown_with_host();
 }

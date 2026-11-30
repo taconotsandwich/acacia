@@ -18,46 +18,22 @@ fn save_rejects_live_store_entries_without_authoritative_metadata() {
         DynamicScriptFields::default(),
     );
 
-    let error = save_node(
-        &world,
-        &registry,
-        Uuid::new_v4(),
-        "Missing metadata",
-        &[entity],
-    )
-    .unwrap_err();
+    let error = save_node(&world, &registry, Uuid::new_v4(), "Missing metadata", &[entity]).unwrap_err();
     assert!(matches!(error, NodeError::ScriptStorage { .. }));
     assert!(error.to_string().contains("type registry is absent"));
 
     let mut script_types = ScriptTypeMap::new();
-    script_types.register(
-        script_type_id,
-        "MissingMap".to_string(),
-        1,
-        CallbackMask::ALL,
-    );
+    script_types.register(script_type_id, "MissingMap".to_string(), 1, CallbackMask::ALL);
     script_types.register_field_blob(script_type_id, 4, 4, 4);
     world.insert_resource(script_types);
-    let error = save_node(
-        &world,
-        &registry,
-        Uuid::new_v4(),
-        "Missing field map",
-        &[entity],
-    )
-    .unwrap_err();
+    let error = save_node(&world, &registry, Uuid::new_v4(), "Missing field map", &[entity]).unwrap_err();
     assert!(matches!(error, NodeError::ScriptStorage { .. }));
     assert!(error.to_string().contains("field map is absent"));
 }
 
 #[test]
 fn save_rejects_unencodable_pending_scripts_without_reference_tables() {
-    for case in [
-        "missing-layout",
-        "mismatched-size",
-        "invalid-utf8",
-        "invalid-toml",
-    ] {
+    for case in ["missing-layout", "mismatched-size", "invalid-utf8", "invalid-toml"] {
         let mut world = setup_world();
         let registry = NodeComponentRegistry::new();
         let entity = spawn_3d(&mut world, LocalTransform3D::default());
@@ -96,28 +72,15 @@ fn save_rejects_unencodable_pending_scripts_without_reference_tables() {
                 pending.insert_authored_fields("Game.Pending".to_string(), vec![0xff]);
             }
             "invalid-toml" => {
-                pending.insert_authored_fields(
-                    "Game.Pending".to_string(),
-                    b"Value = [not valid".to_vec(),
-                );
+                pending.insert_authored_fields("Game.Pending".to_string(), b"Value = [not valid".to_vec());
             }
             _ => unreachable!(),
         }
         PendingScriptFields::register(&mut world);
         world.add_component(entity, pending);
 
-        let error = save_node(
-            &world,
-            &registry,
-            Uuid::new_v4(),
-            "Pending failure",
-            &[entity],
-        )
-        .unwrap_err();
-        assert!(
-            matches!(error, NodeError::ScriptStorage { .. }),
-            "{case}: {error}"
-        );
+        let error = save_node(&world, &registry, Uuid::new_v4(), "Pending failure", &[entity]).unwrap_err();
+        assert!(matches!(error, NodeError::ScriptStorage { .. }), "{case}: {error}");
     }
 }
 
@@ -189,20 +152,9 @@ fn save_rejects_invalid_pending_dynamic_payload_without_reference_table() {
     PendingScriptFields::register(&mut world);
     world.add_component(entity, pending);
 
-    let error = save_node(
-        &world,
-        &registry,
-        Uuid::new_v4(),
-        "Pending dynamic failure",
-        &[entity],
-    )
-    .unwrap_err();
+    let error = save_node(&world, &registry, Uuid::new_v4(), "Pending dynamic failure", &[entity]).unwrap_err();
     assert!(matches!(error, NodeError::ScriptStorage { .. }));
-    assert!(
-        error
-            .to_string()
-            .contains("does not match its authoritative layout")
-    );
+    assert!(error.to_string().contains("does not match its authoritative layout"));
 }
 
 #[test]
@@ -249,14 +201,7 @@ fn save_rejects_fixed_fields_that_cannot_be_encoded() {
         DynamicScriptFields::default(),
     );
 
-    let error = save_node(
-        &world,
-        &registry,
-        Uuid::new_v4(),
-        "Invalid fixed field",
-        &[entity],
-    )
-    .unwrap_err();
+    let error = save_node(&world, &registry, Uuid::new_v4(), "Invalid fixed field", &[entity]).unwrap_err();
     assert!(matches!(error, NodeError::ScriptStorage { .. }));
     assert!(
         error
@@ -295,10 +240,7 @@ fn save_active_aggregate_and_list_keep_unknowns_at_live_values_only() {
         ),
     ]);
     let authored = acacia_binary::Table::from_iter([
-        (
-            "Profile".to_string(),
-            aggregate_value_with_unknown("Id", 10, "profile"),
-        ),
+        ("Profile".to_string(), aggregate_value_with_unknown("Id", 10, "profile")),
         (
             "Items".to_string(),
             acacia_binary::Value::Array(vec![
@@ -314,10 +256,7 @@ fn save_active_aggregate_and_list_keep_unknowns_at_live_values_only() {
 
     let script = save_active_dynamic_script(fields, live, authored);
     assert_eq!(script["Profile"]["Id"].as_integer(), Some(20));
-    assert_eq!(
-        script["Profile"]["Future"]["Label"].as_str(),
-        Some("profile")
-    );
+    assert_eq!(script["Profile"]["Future"]["Label"].as_str(), Some("profile"));
     let items = script["Items"].as_array().unwrap();
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["Id"].as_integer(), Some(2));
@@ -392,46 +331,22 @@ fn save_active_dictionary_and_set_match_unknowns_by_live_identity() {
     let script = save_active_dynamic_script(fields, live, authored);
     let rows = script["Map"].as_array().unwrap();
     assert_eq!(rows.len(), 3);
-    let row_one = rows
-        .iter()
-        .find(|row| row["Key"].as_integer() == Some(1))
-        .unwrap();
-    let row_two = rows
-        .iter()
-        .find(|row| row["Key"].as_integer() == Some(2))
-        .unwrap();
-    let row_four = rows
-        .iter()
-        .find(|row| row["Key"].as_integer() == Some(4))
-        .unwrap();
+    let row_one = rows.iter().find(|row| row["Key"].as_integer() == Some(1)).unwrap();
+    let row_two = rows.iter().find(|row| row["Key"].as_integer() == Some(2)).unwrap();
+    let row_four = rows.iter().find(|row| row["Key"].as_integer() == Some(4)).unwrap();
     assert_eq!(row_one["Value"]["Amount"].as_integer(), Some(100));
-    assert_eq!(
-        row_one["Value"]["Future"]["Label"].as_str(),
-        Some("value-one")
-    );
+    assert_eq!(row_one["Value"]["Future"]["Label"].as_str(), Some("value-one"));
     assert_eq!(row_one["FutureRow"].as_str(), Some("row-one"));
     assert_eq!(row_two["Value"]["Amount"].as_integer(), Some(200));
-    assert_eq!(
-        row_two["Value"]["Future"]["Label"].as_str(),
-        Some("value-two")
-    );
+    assert_eq!(row_two["Value"]["Future"]["Label"].as_str(), Some("value-two"));
     assert_eq!(row_two["FutureRow"].as_str(), Some("row-two"));
     assert!(row_four["Value"].get("Future").is_none());
 
     let set = script["Set"].as_array().unwrap();
     assert_eq!(set.len(), 3);
-    let set_one = set
-        .iter()
-        .find(|value| value["Id"].as_integer() == Some(1))
-        .unwrap();
-    let set_two = set
-        .iter()
-        .find(|value| value["Id"].as_integer() == Some(2))
-        .unwrap();
-    let set_four = set
-        .iter()
-        .find(|value| value["Id"].as_integer() == Some(4))
-        .unwrap();
+    let set_one = set.iter().find(|value| value["Id"].as_integer() == Some(1)).unwrap();
+    let set_two = set.iter().find(|value| value["Id"].as_integer() == Some(2)).unwrap();
+    let set_four = set.iter().find(|value| value["Id"].as_integer() == Some(4)).unwrap();
     assert_eq!(set_one["Future"]["Label"].as_str(), Some("set-one"));
     assert_eq!(set_two["Future"]["Label"].as_str(), Some("set-two"));
     assert!(set_four.get("Future").is_none());
@@ -494,11 +409,7 @@ fn save_materialized_clone_before_reattach_decodes_fixed_and_dynamic_fields() {
     let mut dynamic = DynamicScriptFields::default();
     let mut label = 5i32.to_le_bytes().to_vec();
     label.extend_from_slice(b"brute");
-    dynamic.set(
-        type_id,
-        "label".to_string(),
-        DynamicFieldValue::binary(label),
-    );
+    dynamic.set(type_id, "label".to_string(), DynamicFieldValue::binary(label));
     insert_managed_script(
         &mut world,
         entity,
@@ -506,13 +417,7 @@ fn save_materialized_clone_before_reattach_decodes_fixed_and_dynamic_fields() {
         2.5f32.to_le_bytes().to_vec(),
         dynamic,
     );
-    acacia_scripting_core::managed_component::set_enabled(
-        &mut world,
-        entity,
-        ScriptTypeId(type_id),
-        false,
-    )
-    .unwrap();
+    acacia_scripting_core::managed_component::set_enabled(&mut world, entity, ScriptTypeId(type_id), false).unwrap();
     let store = world.resource_mut::<ManagedScriptStore>();
     store.neutralize(entity, ScriptTypeId(type_id));
 

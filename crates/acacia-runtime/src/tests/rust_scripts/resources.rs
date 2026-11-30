@@ -1,9 +1,7 @@
 use acacia_app::{App, AppExit, MinimalPlugins};
 use acacia_ecs::Resource;
 use acacia_script_fields::PendingScriptFields;
-use acacia_script_rs::{
-    NativeDataRegistry, NativeScriptRegistry, ScriptCtx, Update, register_native_records,
-};
+use acacia_script_rs::{NativeDataRegistry, NativeScriptRegistry, ScriptCtx, Update, register_native_records};
 
 use crate::rust_scripts::{NativeScriptHost, wiring};
 

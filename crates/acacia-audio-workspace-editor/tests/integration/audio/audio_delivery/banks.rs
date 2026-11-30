@@ -46,11 +46,7 @@ fn write_groups(editor: &Documents) {
 fn the_banks_window_counts_shared_assets_and_respects_references() {
     let _turn = managed_session_turn();
     let mut editor = Documents::package_window(WINDOW, |_| {});
-    settle_on(
-        &mut editor,
-        GROUPS,
-        "The project declares no content groups.",
-    );
+    settle_on(&mut editor, GROUPS, "The project declares no content groups.");
     settle_on(&mut editor, LIVE, "No game is playing.");
 
     write_groups(&editor);
@@ -78,11 +74,7 @@ fn the_banks_window_counts_shared_assets_and_respects_references() {
     // The clip is 64 mono frames, and sharing it costs nothing more.
     editor.click(LOAD);
     settle_on(&mut editor, RESIDENCY, "forest: 1 assets, pinned");
-    settle_in(
-        &mut editor,
-        MEMORY,
-        "Resident 256 B (PCM 256 B, encoded 0 B)",
-    );
+    settle_in(&mut editor, MEMORY, "Resident 256 B (PCM 256 B, encoded 0 B)");
     editor.type_into(GROUP, "town");
     editor.click(LOAD);
     settle_on(
@@ -90,11 +82,7 @@ fn the_banks_window_counts_shared_assets_and_respects_references() {
         RESIDENCY,
         "forest: 1 assets, pinned\ntown: 1 assets, pinned",
     );
-    settle_in(
-        &mut editor,
-        MEMORY,
-        "Resident 256 B (PCM 256 B, encoded 0 B)",
-    );
+    settle_in(&mut editor, MEMORY, "Resident 256 B (PCM 256 B, encoded 0 B)");
     settle_on(&mut editor, FAILURES, &format!("town: {GONE} is missing"));
 
     // An unload waits for the reference on the group.

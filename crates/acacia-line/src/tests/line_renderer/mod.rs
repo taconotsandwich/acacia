@@ -38,8 +38,7 @@ fn rebuild_mesh_refreshes_after_direct_public_field_edit() {
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
     assert!(line.rebuild_mesh(None, Vec3::new(0.0, 0.0, 5.0)));
     let first_generation = line.mesh.generation;
-    let first_width = Vec3::from(line.mesh.vertices[0].position)
-        .distance(Vec3::from(line.mesh.vertices[1].position));
+    let first_width = Vec3::from(line.mesh.vertices[0].position).distance(Vec3::from(line.mesh.vertices[1].position));
 
     line.start_width = 3.0;
     line.end_width = 3.0;
@@ -47,8 +46,7 @@ fn rebuild_mesh_refreshes_after_direct_public_field_edit() {
     assert!(line.rebuild_mesh(None, Vec3::new(0.0, 0.0, 5.0)));
 
     assert_eq!(line.mesh.generation, first_generation + 1);
-    let second_width = Vec3::from(line.mesh.vertices[0].position)
-        .distance(Vec3::from(line.mesh.vertices[1].position));
+    let second_width = Vec3::from(line.mesh.vertices[0].position).distance(Vec3::from(line.mesh.vertices[1].position));
     assert!(
         second_width > first_width,
         "expected direct width edit to rebuild wider mesh"
@@ -84,10 +82,7 @@ fn rebuild_mesh_transforms_local_points() {
     assert!(line.rebuild_mesh(Some(&transform), Vec3::new(0.0, 0.0, 5.0)));
 
     let first = Vec3::from(line.mesh.vertices[0].position);
-    assert!(
-        first.x >= 9.0,
-        "expected transformed x near entity, got {first:?}"
-    );
+    assert!(first.x >= 9.0, "expected transformed x near entity, got {first:?}");
 }
 
 #[test]
@@ -113,10 +108,7 @@ fn rebuild_mesh_refreshes_local_points_when_transform_changes() {
 
     assert_eq!(line.mesh.generation, first_generation + 1);
     let first = Vec3::from(line.mesh.vertices[0].position);
-    assert!(
-        first.x >= 9.0,
-        "expected transformed x near entity, got {first:?}"
-    );
+    assert!(first.x >= 9.0, "expected transformed x near entity, got {first:?}");
 }
 
 #[test]

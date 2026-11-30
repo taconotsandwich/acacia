@@ -6,10 +6,7 @@ use super::CanvasHosts;
 
 /// Refuse every edge in a cycle before placement reads the graph. Authored
 /// components stay intact; the resolved canvases fall back to their own windows.
-pub(super) fn refuse(
-    hosts: &mut CanvasHosts,
-    reported: &mut BTreeSet<Vec<Entity>>,
-) -> HashSet<Entity> {
+pub(super) fn refuse(hosts: &mut CanvasHosts, reported: &mut BTreeSet<Vec<Entity>>) -> HashSet<Entity> {
     let mut cycles = BTreeSet::new();
     for &entity in hosts.keys() {
         let mut path = Vec::new();

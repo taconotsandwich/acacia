@@ -19,8 +19,8 @@ use acacia_gpu::DeviceClass;
 use acacia_gpu::api::TextureFormat;
 use acacia_video::decode::compose;
 use acacia_video::{
-    ColorMatrix, ColorPrimaries, ColorRange, DisplayGeometry, FrameColor, Rotation,
-    TransferFunction, VideoError, VideoPresentation,
+    ColorMatrix, ColorPrimaries, ColorRange, DisplayGeometry, FrameColor, Rotation, TransferFunction, VideoError,
+    VideoPresentation,
 };
 
 mod frames;
@@ -28,8 +28,8 @@ mod harness;
 mod reference;
 
 use frames::{
-    BT601_PRIMARIES, BT709_PRIMARIES, FULL_RANGE, LIMITED_RANGE, NON_SQUARE_PIXELS, TEN_BIT,
-    decode_first_frame, flat_frame, open_fixture_decoder, poster, ramp_frame, with_odd_width,
+    BT601_PRIMARIES, BT709_PRIMARIES, FULL_RANGE, LIMITED_RANGE, NON_SQUARE_PIXELS, TEN_BIT, decode_first_frame,
+    flat_frame, open_fixture_decoder, poster, ramp_frame, with_odd_width,
 };
 use harness::{Presenter, channels_match, native_gpu};
 use reference::{assert_pixels_match, cpu_reference};
@@ -114,11 +114,7 @@ fn decoded_fixture_matrix_survives_ui_presentation() {
     };
     let software = gpu.adapter_info().device_class == DeviceClass::Software;
     let tolerance = |hardware: u8| {
-        if software {
-            SOFTWARE_TOLERANCE
-        } else {
-            hardware
-        }
+        if software { SOFTWARE_TOLERANCE } else { hardware }
     };
     let shaders = acacia_editor_shaders::editor_shader_library();
     let formats = [TextureFormat::Rgba8Unorm, TextureFormat::Rgba8UnormSrgb];
@@ -129,11 +125,7 @@ fn decoded_fixture_matrix_survives_ui_presentation() {
         for (index, case) in COLOR_FIXTURES.iter().enumerate() {
             let frame = decode_first_frame(case.bytes);
             assert_eq!(frame.color, case.color, "{} metadata", case.name);
-            let expected = cpu_reference(
-                &frame,
-                (frame.width, frame.height),
-                [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
-            );
+            let expected = cpu_reference(&frame, (frame.width, frame.height), [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
             let actual = presenter.present(&gpu, &frame);
             measured[index] = measured[index].max(assert_pixels_match(
                 case.name,
@@ -167,15 +159,14 @@ fn decoded_fixture_matrix_survives_ui_presentation() {
         let dimensions = (frame.width, frame.height);
         let expected = cpu_reference(&frame, dimensions, [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
         let actual = presenter.present(&gpu, &frame);
-        measured[COLOR_FIXTURES.len() + 1] =
-            measured[COLOR_FIXTURES.len() + 1].max(assert_pixels_match(
-                "odd-width-63",
-                format,
-                &actual,
-                &expected,
-                dimensions,
-                tolerance(ODD_WIDTH_TOLERANCE),
-            ));
+        measured[COLOR_FIXTURES.len() + 1] = measured[COLOR_FIXTURES.len() + 1].max(assert_pixels_match(
+            "odd-width-63",
+            format,
+            &actual,
+            &expected,
+            dimensions,
+            tolerance(ODD_WIDTH_TOLERANCE),
+        ));
     }
 
     for (case, maximum) in COLOR_FIXTURES.iter().zip(measured) {

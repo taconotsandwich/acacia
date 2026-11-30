@@ -7,9 +7,8 @@
 use super::*;
 use crate::project::BUILTIN_TRACK_TYPES;
 
-const FIXTURE: &str = include_str!(
-    "../../../../../dotnet/Acacia/Engine/Tests/Fixtures/timeline_every_track_type.acaciadata"
-);
+const FIXTURE: &str =
+    include_str!("../../../../../dotnet/Acacia/Engine/Tests/Fixtures/timeline_every_track_type.acaciadata");
 
 /// Generated ids replaced by their order, so the text is the same on every run.
 fn numbered_ids(text: &str) -> String {
@@ -50,11 +49,7 @@ fn authored() -> String {
         let appended = session.timeline_append_clip();
         assert!(appended.is_success(), "{type_name}: {appended:?}");
         let view = session.snapshot().timeline_panel.unwrap();
-        let clip = view
-            .clips
-            .iter()
-            .rfind(|clip| clip.track_id == track)
-            .unwrap();
+        let clip = view.clips.iter().rfind(|clip| clip.track_id == track).unwrap();
         session.select_timeline_clip(&track, &clip.id);
     }
     fn set(session: &mut EditorSession, row: &str, value: &str) {

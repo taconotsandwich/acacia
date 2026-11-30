@@ -23,15 +23,9 @@ pub enum Case {
 
 const SCRIPTS: [(&str, &str); 4] = [
     ("answer-hang.sh", "#!/bin/sh\nread request\nexec sleep 30\n"),
-    (
-        "descendant-hang.sh",
-        "#!/bin/sh\nsleep 30 &\nread request\nwait\n",
-    ),
+    ("descendant-hang.sh", "#!/bin/sh\nsleep 30 &\nread request\nwait\n"),
     ("blocked-write.sh", "#!/bin/sh\nexec sleep 30\n"),
-    (
-        "crashed-descendant.sh",
-        "#!/bin/sh\nsleep 30 &\nread request\nexit 7\n",
-    ),
+    ("crashed-descendant.sh", "#!/bin/sh\nsleep 30 &\nread request\nexit 7\n"),
 ];
 
 pub fn prepare(destination: &Path) -> Result<(), String> {
@@ -39,32 +33,18 @@ pub fn prepare(destination: &Path) -> Result<(), String> {
     for (name, script) in SCRIPTS {
         fs::write(destination.join(name), script).map_err(|error| error.to_string())?;
     }
-    fs::write(
-        destination.join("manifest.json"),
-        serde_json::to_vec(&SCRIPTS).unwrap(),
-    )
-    .map_err(|error| error.to_string())
+    fs::write(destination.join("manifest.json"), serde_json::to_vec(&SCRIPTS).unwrap())
+        .map_err(|error| error.to_string())
 }
 
 fn command(destination: &Path, name: &str) -> Command {
-    let recorded: Vec<(String, String)> = serde_json::from_slice(
-        &fs::read(destination.join("manifest.json")).expect("prepared IPC scripts manifest"),
-    )
-    .expect("decode prepared IPC scripts manifest");
-    assert_eq!(
-        recorded,
-        SCRIPTS.map(|(name, text)| (name.to_owned(), text.to_owned()))
-    );
-    let expected = SCRIPTS
-        .iter()
-        .find(|(candidate, _)| *candidate == name)
-        .unwrap()
-        .1;
+    let recorded: Vec<(String, String)> =
+        serde_json::from_slice(&fs::read(destination.join("manifest.json")).expect("prepared IPC scripts manifest"))
+            .expect("decode prepared IPC scripts manifest");
+    assert_eq!(recorded, SCRIPTS.map(|(name, text)| (name.to_owned(), text.to_owned())));
+    let expected = SCRIPTS.iter().find(|(candidate, _)| *candidate == name).unwrap().1;
     let script = destination.join(name);
-    assert_eq!(
-        fs::read_to_string(&script).expect("prepared IPC script"),
-        expected
-    );
+    assert_eq!(fs::read_to_string(&script).expect("prepared IPC script"), expected);
     let mut command = Command::new("/bin/sh");
     command.arg(script);
     command
@@ -73,10 +53,7 @@ fn command(destination: &Path, name: &str) -> Command {
 fn measure<T>(timed: bool, operation: impl FnOnce() -> T) -> (T, Duration) {
     let started = timed.then(Instant::now);
     let result = operation();
-    (
-        result,
-        started.map_or(Duration::ZERO, |started| started.elapsed()),
-    )
+    (result, started.map_or(Duration::ZERO, |started| started.elapsed()))
 }
 
 fn execute(destination: &Path, case: Case, timed: bool) -> Duration {
@@ -85,9 +62,7 @@ fn execute(destination: &Path, case: Case, timed: bool) -> Duration {
         Case::DescendantDeadline => ("descendant-hang.sh", Duration::from_millis(150)),
         Case::BlockedWrite => ("blocked-write.sh", Duration::from_millis(150)),
         Case::CrashedDescendant => ("crashed-descendant.sh", Duration::from_secs(20)),
-        Case::InspectionDeadline | Case::SnapshotDeadline => {
-            ("answer-hang.sh", Duration::from_millis(200))
-        }
+        Case::InspectionDeadline | Case::SnapshotDeadline => ("answer-hang.sh", Duration::from_millis(200)),
     };
     let mut child = command(destination, script);
     let mut backend = IpcPlayBackend::spawn_command(&mut child, timeout).unwrap();
@@ -117,9 +92,7 @@ fn execute(destination: &Path, case: Case, timed: bool) -> Duration {
         }
         Case::BlockedWrite => {
             let value = "x".repeat(1024 * 1024);
-            let (failure, elapsed) = measure(timed, || {
-                backend.send_command("Game", "field", &value).unwrap_err()
-            });
+            let (failure, elapsed) = measure(timed, || backend.send_command("Game", "field", &value).unwrap_err());
             assert!(failure.to_string().contains("did not answer"), "{failure}");
             assert!(!failure.to_string().contains("cleanup failed"), "{failure}");
             backend.shutdown().unwrap();
@@ -127,10 +100,7 @@ fn execute(destination: &Path, case: Case, timed: bool) -> Duration {
         }
         Case::CrashedDescendant => {
             let (failure, elapsed) = measure(timed, || backend.snapshot().unwrap_err());
-            assert!(
-                failure.to_string().contains("exited with status 7"),
-                "{failure}"
-            );
+            assert!(failure.to_string().contains("exited with status 7"), "{failure}");
             assert!(!failure.to_string().contains("cleanup failed"), "{failure}");
             assert_eq!(backend.shutdown().unwrap().unwrap().code(), Some(7));
             elapsed

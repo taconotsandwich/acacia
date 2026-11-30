@@ -7,10 +7,7 @@ use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 /// Read whether the character is grounded.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_character_controller3d_get_is_grounded(
-    entity: FfiEntity,
-    out: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_character_controller3d_get_is_grounded(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -77,10 +74,7 @@ pub extern "C" fn acacia_character_controller3d_get_ground_normal(
 /// Read the velocity of the character (displacement from last frame).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_character_controller3d_get_velocity(
-    entity: FfiEntity,
-    out: Out<'_, FfiVec3>,
-) -> StatusCode {
+pub extern "C" fn acacia_character_controller3d_get_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }

@@ -4,12 +4,12 @@ use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_loader::{AssetServer, Handle, HandleState, MemoryProvider, TomlCatalog};
 use acacia_render2d::{
-    AlphaMode, ColorSpace, FilterMode, Rect2, Sprite, SpriteFilter, SpriteWrap, StoredAtlasEntry,
-    StoredSprite, StoredTextureAtlas, TextureAtlas,
+    AlphaMode, ColorSpace, FilterMode, Rect2, Sprite, SpriteFilter, SpriteWrap, StoredAtlasEntry, StoredSprite,
+    StoredTextureAtlas, TextureAtlas,
 };
 use acacia_terrain::terrain2d::{
-    SHAPE_PROFILE_TYPE_NAME, ShapeMeshCache, ShapePoint, ShapeProfile, StoredShapeAngleRange,
-    StoredShapeFill, StoredShapeProfile, Terrain2D, TerrainPlugin2D, rebuild_terrain2d_mesh_system,
+    SHAPE_PROFILE_TYPE_NAME, ShapeMeshCache, ShapePoint, ShapeProfile, StoredShapeAngleRange, StoredShapeFill,
+    StoredShapeProfile, Terrain2D, TerrainPlugin2D, rebuild_terrain2d_mesh_system,
 };
 use glam::Vec2;
 use serde::Serialize;
@@ -37,11 +37,7 @@ fn catalog_entry(id: AssetId, type_name: &str, key: &str, bytes: &[u8]) -> Strin
 
 fn assert_dependencies(server: &AssetServer, id: AssetId, expected: &[AssetId]) {
     let actual = server.dependencies_of(id);
-    assert_eq!(
-        actual.len(),
-        expected.len(),
-        "dependencies of {id}: {actual:?}"
-    );
+    assert_eq!(actual.len(), expected.len(), "dependencies of {id}: {actual:?}");
     for dependency in expected {
         assert!(
             actual.contains(dependency),
@@ -147,9 +143,8 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
             profile_bytes,
         ),
     ];
-    let mut catalog = String::from(
-        "schema = 1\n\n[[groups]]\nid = 1\nfile = \"terrain.bin\"\ncompression = \"none\"\n\n",
-    );
+    let mut catalog =
+        String::from("schema = 1\n\n[[groups]]\nid = 1\nfile = \"terrain.bin\"\ncompression = \"none\"\n\n");
     let mut provider = MemoryProvider::new();
     for (id, type_name, key, bytes) in assets {
         catalog.push_str(&catalog_entry(id, type_name, key, &bytes));
@@ -167,23 +162,12 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
         let server = app.world.resource::<AssetServer>();
         let profile = server.load::<ShapeProfile>(profile_id);
         let deadline = Instant::now() + Duration::from_secs(5);
-        while matches!(
-            profile.state(),
-            HandleState::NotLoaded | HandleState::Loading
-        ) {
-            assert!(
-                Instant::now() < deadline,
-                "profile dependency load timed out"
-            );
+        while matches!(profile.state(), HandleState::NotLoaded | HandleState::Loading) {
+            assert!(Instant::now() < deadline, "profile dependency load timed out");
             server.process_dependencies();
             std::thread::yield_now();
         }
-        assert_eq!(
-            profile.state(),
-            HandleState::Loaded,
-            "{:?}",
-            profile.error()
-        );
+        assert_eq!(profile.state(), HandleState::Loaded, "{:?}", profile.error());
         let profile = server.get_handle::<ShapeProfile>(profile_id).unwrap();
         let profile = profile.get().expect("canonical profile must be loaded");
         assert_eq!(profile.fill.texture, Some(fill_image_id));
@@ -199,19 +183,10 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
         assert_eq!(atlas.source_texture, atlas_image_id);
         assert_eq!(atlas.sprites[0].sprite_id, sprite_id);
 
-        assert_dependencies(
-            &server,
-            profile_id,
-            &[fill_image_id, fill_normal_id, sprite_id],
-        );
+        assert_dependencies(&server, profile_id, &[fill_image_id, fill_normal_id, sprite_id]);
         assert_dependencies(&server, sprite_id, &[atlas_id, sprite_normal_id]);
         assert_dependencies(&server, atlas_id, &[atlas_image_id]);
-        for id in [
-            atlas_image_id,
-            fill_image_id,
-            fill_normal_id,
-            sprite_normal_id,
-        ] {
+        for id in [atlas_image_id, fill_image_id, fill_normal_id, sprite_normal_id] {
             assert_eq!(
                 server
                     .get_untyped_handle(id)
@@ -244,9 +219,11 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
     assert!(!cache.mesh.is_empty());
     assert!(!cache.mesh.edge_batches.is_empty());
     assert!(
-        cache.mesh.edge_batches.iter().all(|batch| {
-            batch.atlas == atlas_id && batch.order == 4 && !batch.indices.is_empty()
-        })
+        cache
+            .mesh
+            .edge_batches
+            .iter()
+            .all(|batch| { batch.atlas == atlas_id && batch.order == 4 && !batch.indices.is_empty() })
     );
     assert!(
         app.world

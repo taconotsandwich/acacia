@@ -7,9 +7,7 @@ fn select_compiles_options_into_one_immutable_popup_and_inferrs_selection_bindin
         .nodes()
         .iter()
         .find_map(|node| match &node.kind {
-            CompiledNodeKind::Element(element) if document.string(element.tag) == "select" => {
-                Some(element)
-            }
+            CompiledNodeKind::Element(element) if document.string(element.tag) == "select" => Some(element),
             _ => None,
         })
         .unwrap();
@@ -24,9 +22,7 @@ fn select_compiles_options_into_one_immutable_popup_and_inferrs_selection_bindin
 
 #[test]
 fn duplicate_static_option_keys_are_rejected_before_mount() {
-    let errors =
-        compile(r#"<select><option value="a">A</option><option value="a">B</option></select>"#)
-            .unwrap_err();
+    let errors = compile(r#"<select><option value="a">A</option><option value="a">B</option></select>"#).unwrap_err();
     assert!(
         kinds(&errors)
             .iter()

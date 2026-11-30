@@ -30,13 +30,9 @@ fn component(fixture: &Fixture) -> ComponentTypeId {
 }
 
 fn read(fixture: &Fixture, entity: Entity) -> Motion {
-    read_component::<Motion>(
-        WorldAccess::from_shared(&fixture.app.world),
-        entity,
-        component(fixture),
-    )
-    .unwrap()
-    .clone()
+    read_component::<Motion>(WorldAccess::from_shared(&fixture.app.world), entity, component(fixture))
+        .unwrap()
+        .clone()
 }
 
 fn write(fixture: &mut Fixture, entity: Entity, state: Motion) {
@@ -50,11 +46,7 @@ fn write(fixture: &mut Fixture, entity: Entity, state: Motion) {
 fn pair(owned: bool) -> (Fixture, Fixture, Entity, Entity) {
     let mut server = Fixture::new(ReplicationBridgeRole::Server);
     let mut client = Fixture::new(ReplicationBridgeRole::Client);
-    server
-        .app
-        .world
-        .resource_mut::<TimeResource>()
-        .fixed_delta_time = 1.0;
+    server.app.world.resource_mut::<TimeResource>().fixed_delta_time = 1.0;
     let entity = server.app.world.spawn();
     let mut pending = PendingScriptFields::default();
     pending.scripts.insert(
@@ -70,12 +62,7 @@ fn pair(owned: bool) -> (Fixture, Fixture, Entity, Entity) {
     assert_eq!(report.attached, 1);
     pump(&mut server, &mut client);
     assert!(network_time(&client.app.world, PEER).is_some());
-    let replica = client
-        .app
-        .world
-        .resource::<NetworkEntityMappings>()
-        .pairs(PEER)[0]
-        .1;
+    let replica = client.app.world.resource::<NetworkEntityMappings>().pairs(PEER)[0].1;
     let mut state = read(&client, replica);
     state.local_calls = 71;
     write(&mut client, replica, state);
@@ -83,16 +70,8 @@ fn pair(owned: bool) -> (Fixture, Fixture, Entity, Entity) {
 }
 
 fn advance(server: &mut Fixture, client: &mut Fixture, entity: Entity) {
-    server
-        .app
-        .world
-        .resource_mut::<TimeResource>()
-        .fixed_elapsed = 500.0;
-    server
-        .app
-        .world
-        .resource_mut::<TimeResource>()
-        .fixed_tick_count = 500;
+    server.app.world.resource_mut::<TimeResource>().fixed_elapsed = 500.0;
+    server.app.world.resource_mut::<TimeResource>().fixed_tick_count = 500;
     write(
         server,
         entity,
@@ -122,11 +101,7 @@ fn observer_interpolation_runs_before_scripts_and_keeps_discrete_and_local_field
         .interpolation_delay = 0;
     client.app.update();
     let state = read(&client, replica);
-    assert!(
-        state.position > 0.0 && state.position < 20.0,
-        "{}",
-        state.position
-    );
+    assert!(state.position > 0.0 && state.position < 20.0, "{}", state.position);
     assert!((state.predicted_position - state.position * 2.0).abs() < 0.0001);
     assert_eq!((state.health, state.local_calls), (80, 71));
 }
@@ -217,18 +192,10 @@ fn despawn_and_reconnect_do_not_reuse_old_interpolation_samples() {
         },
     );
     pump(&mut server, &mut client);
-    let next = client
-        .app
-        .world
-        .resource::<NetworkEntityMappings>()
-        .pairs(PEER)[0]
-        .1;
+    let next = client.app.world.resource::<NetworkEntityMappings>().pairs(PEER)[0].1;
     assert_ne!(next, replica);
     assert_eq!(
-        (
-            read(&client, next).position,
-            read(&client, next).predicted_position
-        ),
+        (read(&client, next).position, read(&client, next).predicted_position),
         (100.0, 200.0)
     );
 }

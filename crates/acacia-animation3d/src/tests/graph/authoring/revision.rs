@@ -5,9 +5,7 @@ use acacia_core::AssetId;
 use acacia_graph::GraphDocument;
 use acacia_loader::{AssetLoader, LoadContext};
 
-use crate::graph::authoring::{
-    AnimationGraphDescriptorKeys as Keys, compile_authored_animation_graph,
-};
+use crate::graph::authoring::{AnimationGraphDescriptorKeys as Keys, compile_authored_animation_graph};
 use crate::graph::descriptor::AnimationGraphLoader;
 
 use super::builders::*;
@@ -23,12 +21,8 @@ fn a_document_has_the_revision_of_its_loaded_output() {
     let loaded = AnimationGraphLoader
         .load(&output.bytes, &mut LoadContext::new(AssetId::new()))
         .expect("load authored Animation Graph");
-    let authored =
-        compile_authored_animation_graph(&builder.graph).expect("compile authored Animation Graph");
-    assert_eq!(
-        authored.graph.revision().unwrap(),
-        loaded.revision().unwrap()
-    );
+    let authored = compile_authored_animation_graph(&builder.graph).expect("compile authored Animation Graph");
+    assert_eq!(authored.graph.revision().unwrap(), loaded.revision().unwrap());
 }
 
 #[test]
@@ -60,8 +54,7 @@ fn a_running_node_id_resolves_to_its_authored_node() {
     let play = play_clip(&mut builder, asset("idle"), None);
     builder.output(&play);
 
-    let authored =
-        compile_authored_animation_graph(&builder.graph).expect("compile authored Animation Graph");
+    let authored = compile_authored_animation_graph(&builder.graph).expect("compile authored Animation Graph");
     let running: Vec<u32> = authored
         .graph
         .state_metadata

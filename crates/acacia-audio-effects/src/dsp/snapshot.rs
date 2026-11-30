@@ -18,8 +18,7 @@ pub enum DspSnapshotError {
 }
 
 pub(super) fn size(kind: DspEffectKind, state: impl Serialize) -> Result<usize, DspSnapshotError> {
-    postcard::experimental::serialized_size(&(kind as u8, state))
-        .map_err(|_| DspSnapshotError::InvalidState)
+    postcard::experimental::serialized_size(&(kind as u8, state)).map_err(|_| DspSnapshotError::InvalidState)
 }
 
 pub(super) fn write(
@@ -30,10 +29,7 @@ pub(super) fn write(
     write_value((kind as u8, state), output)
 }
 
-pub fn write_value(
-    value: impl Serialize,
-    output: &mut dyn Write,
-) -> Result<usize, DspSnapshotError> {
+pub fn write_value(value: impl Serialize, output: &mut dyn Write) -> Result<usize, DspSnapshotError> {
     struct Counter<'a> {
         output: &'a mut dyn Write,
         written: usize,
@@ -53,10 +49,7 @@ pub fn write_value(
         .map_err(|_| DspSnapshotError::WriteFailed)
 }
 
-pub(super) fn read<'a, T: Deserialize<'a>>(
-    kind: DspEffectKind,
-    input: &'a [u8],
-) -> Result<T, DspSnapshotError> {
+pub(super) fn read<'a, T: Deserialize<'a>>(kind: DspEffectKind, input: &'a [u8]) -> Result<T, DspSnapshotError> {
     let ((saved_kind, state), remaining): ((u8, T), _) =
         postcard::take_from_bytes(input).map_err(|_| DspSnapshotError::InvalidState)?;
     if saved_kind != kind as u8 || !remaining.is_empty() {

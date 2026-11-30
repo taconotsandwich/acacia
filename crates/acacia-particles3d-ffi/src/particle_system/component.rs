@@ -1,9 +1,7 @@
 use acacia_core::AssetRef;
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{
-    FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode, report,
-};
+use acacia_scripting_core::{FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode, report};
 use acacia_vfx::{EmitterState, FinishedAction, SeedMode};
 
 use super::access::with_particle_system;
@@ -62,9 +60,7 @@ impl Authored {
             1 => FinishedAction::Disable,
             2 => FinishedAction::Destroy,
             _ => {
-                return Err(invalid(
-                    "finished_action must be 0 (None), 1 (Disable) or 2 (Destroy)",
-                ));
+                return Err(invalid("finished_action must be 0 (None), 1 (Disable) or 2 (Destroy)"));
             }
         };
         let auto_play = match data.auto_play {

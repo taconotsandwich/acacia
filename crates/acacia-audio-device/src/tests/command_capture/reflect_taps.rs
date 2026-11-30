@@ -5,8 +5,7 @@ use acacia_audio_spatial::schema::AudioReflectSettings;
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_spatial::{
-    spatial::hrtf::Spatializer, spatial::listeners::ListenerBlend,
-    spatial::listeners::ListenerSelection,
+    spatial::hrtf::Spatializer, spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
 };
 use acacia_audio_voice::voice::source::VoiceState;
 
@@ -67,16 +66,9 @@ fn storage_that_cannot_hold_this_mixer_stays_out() {
         prepare(&scene.run, storage(limits()));
         set_taps(&scene.run, voice, &[tap(7)]);
     });
-    assert_ne!(
-        bits(&held),
-        reference,
-        "the tap sounds in storage that fits"
-    );
+    assert_ne!(bits(&held), reference, "the tap sounds in storage that fits");
     for refused in [
-        ReflectionLimits {
-            slots: 1,
-            ..limits()
-        },
+        ReflectionLimits { slots: 1, ..limits() },
         ReflectionLimits {
             max_frames: 16,
             ..limits()
@@ -98,18 +90,12 @@ fn storage_that_would_drop_taps_stays_out() {
         set_taps(&scene.run, voice, &taps);
     });
     for smaller in [
-        ReflectionLimits {
-            taps: 1,
-            ..limits()
-        },
+        ReflectionLimits { taps: 1, ..limits() },
         ReflectionLimits {
             delay_frames: 16,
             ..limits()
         },
-        ReflectionLimits {
-            entries: 1,
-            ..limits()
-        },
+        ReflectionLimits { entries: 1, ..limits() },
     ] {
         let rendered = plain_render(|scene, voice| {
             prepare(&scene.run, storage(limits()));
@@ -141,13 +127,7 @@ fn a_voice_that_loses_its_slot_and_comes_back_still_has_its_taps() {
     };
     let mut scene = Scene::with_config(voices, AudioReflectSettings::default(), 0.0);
     let voice = scene.play(&steady(), SOURCE, true);
-    prepare(
-        &scene.run,
-        storage(ReflectionLimits {
-            slots: 1,
-            ..limits()
-        }),
-    );
+    prepare(&scene.run, storage(ReflectionLimits { slots: 1, ..limits() }));
     set_taps(&scene.run, voice, &[tap(32)]);
     scene.run.render(512);
     let with_tap = settled(&scene);
@@ -230,10 +210,7 @@ fn each_listener_hears_the_reflections_of_its_own_place() {
         let arrival = arrival_at(SECOND_LISTENER, *image, *bounces, 0.0);
         let wanted = arrival.gain * unit;
         let heard = magnitude(at(&samples, arrival.frame));
-        assert!(
-            (heard - wanted).abs() < wanted * 1e-3,
-            "{heard} != {wanted}"
-        );
+        assert!((heard - wanted).abs() < wanted * 1e-3, "{heard} != {wanted}");
     }
 
     // Both, weighted: each listener's reflections at half their level. Where two
@@ -254,22 +231,13 @@ fn each_listener_hears_the_reflections_of_its_own_place() {
         .collect();
     let lone: Vec<_> = arrivals
         .iter()
-        .filter(|arrival| {
-            arrivals
-                .iter()
-                .filter(|other| other.frame == arrival.frame)
-                .count()
-                == 1
-        })
+        .filter(|arrival| arrivals.iter().filter(|other| other.frame == arrival.frame).count() == 1)
         .collect();
     assert!(lone.len() >= 8, "{}", lone.len());
     for arrival in lone {
         let wanted = arrival.gain * unit * 0.5;
         let heard = magnitude(at(&samples, arrival.frame));
-        assert!(
-            (heard - wanted).abs() < wanted * 1e-3,
-            "{heard} != {wanted}"
-        );
+        assert!((heard - wanted).abs() < wanted * 1e-3, "{heard} != {wanted}");
     }
 }
 
@@ -313,10 +281,7 @@ fn a_speaker_layout_pans_a_tap_as_it_pans_the_direct_sound() {
     };
     audio
         .try_send(AudioCommand::Reflect(ReflectCommand::Prepare {
-            storage: Box::new(storage(ReflectionLimits {
-                slots: 1,
-                ..limits()
-            })),
+            storage: Box::new(storage(ReflectionLimits { slots: 1, ..limits() })),
         }))
         .unwrap();
     audio
@@ -349,13 +314,7 @@ fn a_speaker_layout_pans_a_tap_as_it_pans_the_direct_sound() {
 #[test]
 fn a_full_voice_table_makes_room_when_a_voice_has_gone() {
     let mut scene = Scene::new(AudioReflectSettings::default(), 0.0);
-    prepare(
-        &scene.run,
-        storage(ReflectionLimits {
-            entries: 1,
-            ..limits()
-        }),
-    );
+    prepare(&scene.run, storage(ReflectionLimits { entries: 1, ..limits() }));
     let first = scene.play(&impulse(), SOURCE, false);
     set_taps(&scene.run, first, &[tap(16)]);
     scene.run.render(256);
@@ -371,10 +330,7 @@ fn a_full_voice_table_makes_room_when_a_voice_has_gone() {
 #[test]
 fn a_tap_that_makes_no_sense_does_not_replay() {
     for tap in [
-        VoiceTap {
-            listener: 8,
-            ..tap(1)
-        },
+        VoiceTap { listener: 8, ..tap(1) },
         VoiceTap {
             path: VoicePath {
                 gain: f32::NAN,

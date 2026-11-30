@@ -83,10 +83,7 @@ fn the_top_of_the_atmosphere_is_clear_looking_out() {
 
     assert_eq!(earth.transmittance_to_top(earth.top_radius, 1.0), Vec3::ONE);
     let outside = earth.transmittance_to_top(earth.top_radius + 50.0, 0.3);
-    assert!(
-        (outside - Vec3::ONE).abs().max_element() < 1e-6,
-        "{outside}"
-    );
+    assert!((outside - Vec3::ONE).abs().max_element() < 1e-6, "{outside}");
 }
 
 #[test]
@@ -103,8 +100,5 @@ fn transmittance_multiplies_along_a_ray() {
     let whole = earth.transmittance_to_top(r, mu);
     let parts = earth.transmittance(r, mu, split) * earth.transmittance_to_top(r_split, mu_split);
 
-    assert!(
-        (whole - parts).abs().max_element() < 1e-4,
-        "{whole} against {parts}"
-    );
+    assert!((whole - parts).abs().max_element() < 1e-4, "{whole} against {parts}");
 }

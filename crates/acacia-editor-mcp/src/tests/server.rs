@@ -7,8 +7,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 
 fn tool_call(name: &str, arguments: Value) -> CallToolRequestParams {
-    CallToolRequestParams::new(name.to_owned())
-        .with_arguments(arguments.as_object().unwrap().clone())
+    CallToolRequestParams::new(name.to_owned()).with_arguments(arguments.as_object().unwrap().clone())
 }
 
 async fn read_request(stream: &mut BufReader<UnixStream>) -> Value {
@@ -39,8 +38,7 @@ async fn invalid_tool_arguments_are_rejected_while_the_editor_is_busy() {
     // An edit the editor never answers keeps it busy.
     let busy = tokio::spawn({
         let server = server.clone();
-        let context =
-            RequestContext::new(rmcp::model::RequestId::Number(1), running.peer().clone());
+        let context = RequestContext::new(rmcp::model::RequestId::Number(1), running.peer().clone());
         async move {
             let _ = server
                 .call_tool(
@@ -63,8 +61,7 @@ async fn invalid_tool_arguments_are_rejected_while_the_editor_is_busy() {
         ("editor.run", json!({ "batch": [] }), "batch of 1"),
         ("editor.list", json!({ "limit": "many" }), "invalid type"),
     ] {
-        let context =
-            RequestContext::new(rmcp::model::RequestId::Number(2), running.peer().clone());
+        let context = RequestContext::new(rmcp::model::RequestId::Number(2), running.peer().clone());
         let response = tokio::time::timeout(
             Duration::from_secs(1),
             server.call_tool(tool_call(name, arguments), context),
@@ -78,10 +75,7 @@ async fn invalid_tool_arguments_are_rejected_while_the_editor_is_busy() {
         let response = serde_json::to_value(response).unwrap();
         assert_eq!(response["isError"], true, "{response}");
         assert!(
-            response["content"][0]["text"]
-                .as_str()
-                .unwrap()
-                .contains(expected),
+            response["content"][0]["text"].as_str().unwrap().contains(expected),
             "{response}"
         );
     }
@@ -150,8 +144,7 @@ async fn a_call_does_not_wait_for_another_call_in_flight() {
     let (running, client) = tokio::join!(server.clone().serve(server_end), ().serve(client_end));
     let running = running.unwrap();
     let client = client.unwrap();
-    let context =
-        |id| RequestContext::new(rmcp::model::RequestId::Number(id), running.peer().clone());
+    let context = |id| RequestContext::new(rmcp::model::RequestId::Number(id), running.peer().clone());
 
     let edit = server.call_tool(
         tool_call(
@@ -170,10 +163,9 @@ async fn a_call_does_not_wait_for_another_call_in_flight() {
             )
             .await
     };
-    let (edit, query) =
-        tokio::time::timeout(Duration::from_secs(10), async { tokio::join!(edit, query) })
-            .await
-            .expect("the query must be answered while the edit is in flight");
+    let (edit, query) = tokio::time::timeout(Duration::from_secs(10), async { tokio::join!(edit, query) })
+        .await
+        .expect("the query must be answered while the edit is in flight");
 
     for (response, value) in [(edit, "first"), (query, "second")] {
         let CallToolResponse::Complete(response) = response.unwrap() else {
@@ -182,10 +174,7 @@ async fn a_call_does_not_wait_for_another_call_in_flight() {
         let response = serde_json::to_value(response).unwrap();
         assert_eq!(response["isError"], false, "{response}");
         assert!(
-            response["content"][0]["text"]
-                .as_str()
-                .unwrap()
-                .contains(value),
+            response["content"][0]["text"].as_str().unwrap().contains(value),
             "{response}"
         );
     }
@@ -238,10 +227,7 @@ async fn waiting_observation_does_not_hold_the_mutation_connection() {
         let server = server.clone();
         tokio::spawn(async move {
             server
-                .call_tool(
-                    tool_call("editor.observe", json!({"waitMs":30000})),
-                    context,
-                )
+                .call_tool(tool_call("editor.observe", json!({"waitMs":30000})), context)
                 .await
         })
     };

@@ -3,8 +3,7 @@
 use std::ffi::CStr;
 
 use acacia_vulkan_host::{
-    AV1_DECODE_EXTENSIONS, VideoQueueFamily, video_queue_dependencies_available,
-    video_queue_families,
+    AV1_DECODE_EXTENSIONS, VideoQueueFamily, video_queue_dependencies_available, video_queue_families,
 };
 use ash::vk;
 
@@ -84,10 +83,7 @@ pub(super) fn select_video_decode_family(families: &[VideoQueueFamily]) -> Optio
 ///
 /// The caller must have checked that Vulkan 1.3 or `VK_KHR_synchronization2`
 /// makes the feature structure valid for this physical device.
-fn synchronization2_supported(
-    instance: &ash::Instance,
-    physical_device: vk::PhysicalDevice,
-) -> bool {
+fn synchronization2_supported(instance: &ash::Instance, physical_device: vk::PhysicalDevice) -> bool {
     let mut synchronization2 = vk::PhysicalDeviceSynchronization2Features::default();
     let mut features = vk::PhysicalDeviceFeatures2::default().push_next(&mut synchronization2);
     // SAFETY: the feature structure is valid for this device per the caller's

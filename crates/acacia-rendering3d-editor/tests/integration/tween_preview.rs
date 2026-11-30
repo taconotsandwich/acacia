@@ -11,13 +11,7 @@ fn binding(name: &str, target: TweenPreviewTarget) -> TweenPreviewBinding {
     }
 }
 fn scalar(name: &str, end: f32) -> TweenClip {
-    TweenClip::to(
-        TweenTarget::named(name).unwrap(),
-        end,
-        1.,
-        Default::default(),
-    )
-    .unwrap()
+    TweenClip::to(TweenTarget::named(name).unwrap(), end, 1., Default::default()).unwrap()
 }
 
 #[test]
@@ -104,11 +98,7 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
     {
         let mut preview = TweenPreview::begin(&mut world, &clip, &bindings).unwrap();
         preview.seek(1.).unwrap();
-        let Projection::Perspective { fov_y, .. } = preview
-            .world()
-            .get_component::<Camera3D>(node)
-            .unwrap()
-            .projection
+        let Projection::Perspective { fov_y, .. } = preview.world().get_component::<Camera3D>(node).unwrap().projection
         else {
             panic!("perspective")
         };
@@ -136,10 +126,7 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
             0.2
         );
     }
-    assert_eq!(
-        world.get_component::<Camera3D>(node).unwrap().projection,
-        original
-    );
+    assert_eq!(world.get_component::<Camera3D>(node).unwrap().projection, original);
     {
         let store = world.get_resource::<MaterialStore>().unwrap();
         let restored = store
@@ -149,10 +136,7 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
             .downcast_ref::<PbrMaterial>()
             .unwrap();
         assert_eq!(restored.base_color, PbrMaterial::default().base_color);
-        assert_eq!(
-            restored.emissive_color,
-            PbrMaterial::default().emissive_color
-        );
+        assert_eq!(restored.emissive_color, PbrMaterial::default().emissive_color);
     }
     assert_eq!(
         world

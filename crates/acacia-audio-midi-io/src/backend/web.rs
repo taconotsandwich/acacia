@@ -42,10 +42,7 @@ fn info(port: &MidiPort, direction: MidiDirection) -> MidiPortInfo {
     }
 }
 
-fn list(
-    values: js_sys::Iterator,
-    direction: MidiDirection,
-) -> Result<Vec<MidiPortInfo>, AudioError> {
+fn list(values: js_sys::Iterator, direction: MidiDirection) -> Result<Vec<MidiPortInfo>, AudioError> {
     let mut ports = Vec::new();
     for item in values {
         let port = item.map_err(error)?.dyn_into::<MidiPort>().map_err(error)?;
@@ -79,10 +76,10 @@ impl Input {
 
 impl Drop for Input {
     fn drop(&mut self) {
-        let _ = self.lease.port.remove_event_listener_with_callback(
-            "midimessage",
-            self.callback.as_ref().unchecked_ref(),
-        );
+        let _ = self
+            .lease
+            .port
+            .remove_event_listener_with_callback("midimessage", self.callback.as_ref().unchecked_ref());
     }
 }
 
@@ -91,10 +88,7 @@ pub(crate) fn open_input(
     id: &str,
     producer: Producer,
 ) -> Result<(MidiPortInfo, Input), AudioError> {
-    let storage = memory.reserve(
-        AudioMemoryCategory::Dsp,
-        size_of::<message::Receiver>() as u64,
-    )?;
+    let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<message::Receiver>() as u64)?;
     let port = access::get()?
         .inputs()
         .get(id)
@@ -106,8 +100,7 @@ pub(crate) fn open_input(
         producer,
     };
     let callback = Closure::wrap(
-        Box::new(move |event: MidiMessageEvent| receiver.receive(event))
-            as Box<dyn FnMut(MidiMessageEvent)>,
+        Box::new(move |event: MidiMessageEvent| receiver.receive(event)) as Box<dyn FnMut(MidiMessageEvent)>
     );
     lease
         .port
@@ -142,10 +135,7 @@ impl Output for WebOutput {
     }
 }
 
-pub(crate) fn open_output(
-    memory: &AudioMemory,
-    id: &str,
-) -> Result<(MidiPortInfo, OutputSink), AudioError> {
+pub(crate) fn open_output(memory: &AudioMemory, id: &str) -> Result<(MidiPortInfo, OutputSink), AudioError> {
     let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<WebOutput>() as u64)?;
     let port = access::get()?
         .outputs()

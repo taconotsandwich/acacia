@@ -104,8 +104,7 @@ impl ReflectionScene<'_> {
                         },
                         // The direct path has no propagation delay, so a
                         // reflection arrives by how much longer its path is.
-                        delay_frames: ((length - direct).max(0.0) * frames_per_meter).round()
-                            as u32,
+                        delay_frames: ((length - direct).max(0.0) * frames_per_meter).round() as u32,
                     },
                 });
             },
@@ -114,16 +113,9 @@ impl ReflectionScene<'_> {
 
     /// The nearest reflections the settings allow, in a stable order.
     pub fn taps(&self, mut reflections: Vec<Reflection>) -> Vec<VoiceTap> {
-        reflections.sort_by(|a, b| {
-            a.length
-                .total_cmp(&b.length)
-                .then_with(|| a.tap.id.cmp(&b.tap.id))
-        });
+        reflections.sort_by(|a, b| a.length.total_cmp(&b.length).then_with(|| a.tap.id.cmp(&b.tap.id)));
         reflections.truncate(usize::from(self.settings.max_reflections));
-        reflections
-            .into_iter()
-            .map(|reflection| reflection.tap)
-            .collect()
+        reflections.into_iter().map(|reflection| reflection.tap).collect()
     }
 }
 

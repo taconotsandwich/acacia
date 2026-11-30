@@ -10,12 +10,8 @@ fn read(world: &World, entity: Entity) -> Result<Option<ModelMesh>, &'static str
     let Some(filter) = world.get::<MeshFilter3D>(entity) else {
         return Ok(None);
     };
-    let renderer = world
-        .get::<MeshRenderer3D>(entity)
-        .ok_or("has no material renderer")?;
-    let transform = world
-        .get::<GlobalTransform3D>(entity)
-        .ok_or("has no 3D transform")?;
+    let renderer = world.get::<MeshRenderer3D>(entity).ok_or("has no material renderer")?;
+    let transform = world.get::<GlobalTransform3D>(entity).ok_or("has no 3D transform")?;
     Ok(Some(ModelMesh {
         mesh: filter.mesh.id(),
         material: renderer.material.0,

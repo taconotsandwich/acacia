@@ -23,9 +23,7 @@ fn field(name: &str, ty: FieldType, attributes: &[(&str, serde_json::Value)]) ->
 /// `fields`.
 fn attributes_fixture(fields: Vec<FieldDescriptor>) -> (App, SessionThread, acacia_core::Entity) {
     crate::initialize_editor_registry();
-    use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey,
-    };
+    use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey};
     let thread = SessionThread::spawn(move || {
         let (_, mut session) = empty_editor().unwrap();
         let mut descriptor = acacia_api_desc::component_descriptor!(
@@ -43,11 +41,7 @@ fn attributes_fixture(fields: Vec<FieldDescriptor>) -> (App, SessionThread, acac
         assert!(session.new_world(None).is_success());
         assert!(session.create_node().is_success());
         let node = session.snapshot().selected_node_id;
-        assert!(
-            session
-                .attach_component_to_node(&node, "Health")
-                .is_success()
-        );
+        assert!(session.attach_component_to_node(&node, "Health").is_success());
         session
     })
     .unwrap();
@@ -55,12 +49,7 @@ fn attributes_fixture(fields: Vec<FieldDescriptor>) -> (App, SessionThread, acac
 }
 
 /// The Health row labelled `name`, scrolled into view.
-fn row(
-    app: &mut App,
-    thread: &SessionThread,
-    entity: acacia_core::Entity,
-    name: &str,
-) -> InspectorRow {
+fn row(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity, name: &str) -> InspectorRow {
     let rows = fields::panel(thread).rows;
     let index = rows
         .iter()
@@ -101,9 +90,7 @@ fn a_fields_tooltip_shows_on_its_label() {
 
 fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
     let store = app.world.resource::<UiDocumentStore>();
-    let rect =
-        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
-            .unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
@@ -126,11 +113,7 @@ fn a_ranged_fields_slider_sets_its_value() {
         row.unwrap().value.parse().unwrap()
     };
     let hp = row(&mut app, &thread, entity, "hp");
-    let slider = rect(
-        &app,
-        entity,
-        fields::element(&app, entity, &hp, "field-range"),
-    );
+    let slider = rect(&app, entity, fields::element(&app, entity, &hp, "field-range"));
     // The track runs inside the slider's 6px padding.
     let track = [slider[0] + 6.0, slider[2] - 12.0];
     let middle = slider[1] + slider[3] / 2.0;
@@ -138,11 +121,7 @@ fn a_ranged_fields_slider_sets_its_value() {
     let set = value(&thread);
     assert!((140..=160).contains(&set), "{set}");
     let hp = row(&mut app, &thread, entity, "hp");
-    let knob = rect(
-        &app,
-        entity,
-        fields::element(&app, entity, &hp, "field-range-knob"),
-    );
+    let knob = rect(&app, entity, fields::element(&app, entity, &hp, "field-range-knob"));
     let centre = knob[0] + knob[2] / 2.0;
     let expected = track[0] + track[1] * set as f32 / 200.0;
     assert!((centre - expected).abs() < 1.5, "{centre} {expected}");
@@ -172,17 +151,9 @@ fn a_ranged_fields_knob_sits_at_the_number_its_text_rounds() {
     run_until_idle(&mut app);
     let speed = row(&mut app, &thread, entity, "speed");
     assert_eq!(speed.value, "0.000");
-    let slider = rect(
-        &app,
-        entity,
-        fields::element(&app, entity, &speed, "field-range"),
-    );
+    let slider = rect(&app, entity, fields::element(&app, entity, &speed, "field-range"));
     let track = [slider[0] + 6.0, slider[2] - 12.0];
-    let knob = rect(
-        &app,
-        entity,
-        fields::element(&app, entity, &speed, "field-range-knob"),
-    );
+    let knob = rect(&app, entity, fields::element(&app, entity, &speed, "field-range-knob"));
     let centre = knob[0] + knob[2] / 2.0;
     let expected = track[0] + track[1] * 0.4;
     assert!((centre - expected).abs() < 1.5, "{centre} {expected}");
@@ -227,8 +198,7 @@ fn a_ranged_arrays_elements_slide_their_values() {
     let range = part(&app, "field-range");
     {
         let store = app.world.resource::<UiDocumentStore>();
-        let shown =
-            acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), range).unwrap();
+        let shown = acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), range).unwrap();
         assert!(shown, "the element row shows a slider");
     }
     let slider = rect(&app, entity, range);
@@ -239,10 +209,7 @@ fn a_ranged_arrays_elements_slide_their_values() {
     assert!(slider[0] + slider[2] <= value[0], "{slider:?} {value:?}");
     assert!(value[0] + value[2] <= up[0], "{value:?} {up:?}");
     let track = [slider[0] + 6.0, slider[2] - 12.0];
-    click_at(
-        &mut app,
-        [track[0] + track[1] * 0.75, slider[1] + slider[3] / 2.0],
-    );
+    click_at(&mut app, [track[0] + track[1] * 0.75, slider[1] + slider[3] / 2.0]);
     let set = values(&thread);
     assert_eq!(set.len(), 2);
     assert_eq!(set[0], 0.0);
@@ -276,28 +243,16 @@ fn a_group_folds_its_fields_under_a_foldout() {
             FieldType::F32,
             &[("Group", serde_json::json!({ "label": "Motion" }))],
         ),
-        field(
-            "drag",
-            FieldType::F32,
-            &[("EndGroup", serde_json::Value::Null)],
-        ),
+        field("drag", FieldType::F32, &[("EndGroup", serde_json::Value::Null)]),
         field("armor", FieldType::F32, &[]),
     ]);
     run_until_idle(&mut app);
     assert_eq!(shown(&thread), ["hp", "[Motion]", "speed", "drag", "armor"]);
     let name = |app: &mut App, name| {
         let found = row(app, &thread, entity, name);
-        rect(
-            app,
-            entity,
-            fields::element(app, entity, &found, "field-name"),
-        )[0]
+        rect(app, entity, fields::element(app, entity, &found, "field-name"))[0]
     };
-    let (hp, speed, armor) = (
-        name(&mut app, "hp"),
-        name(&mut app, "speed"),
-        name(&mut app, "armor"),
-    );
+    let (hp, speed, armor) = (name(&mut app, "hp"), name(&mut app, "speed"), name(&mut app, "armor"));
     assert!(speed > hp + 8.0, "{hp} {speed}");
     assert_eq!(armor, hp);
     let foldout = || {
@@ -311,15 +266,8 @@ fn a_group_folds_its_fields_under_a_foldout() {
         vec!["hp", "[Motion]", "armor"],
         vec!["hp", "[Motion]", "speed", "drag", "armor"],
     ] {
-        let header = rect(
-            &app,
-            entity,
-            fields::element(&app, entity, &foldout(), "field-foldout"),
-        );
-        click_at(
-            &mut app,
-            [header[0] + header[2] / 2.0, header[1] + header[3] / 2.0],
-        );
+        let header = rect(&app, entity, fields::element(&app, entity, &foldout(), "field-foldout"));
+        click_at(&mut app, [header[0] + header[2] / 2.0, header[1] + header[3] / 2.0]);
         assert_eq!(shown(&thread), expected);
     }
     app.shutdown().unwrap();
@@ -353,14 +301,9 @@ fn a_group_inside_a_table_folds_a_step_deeper() {
     assert_eq!(shown(&thread), open);
     let name = |app: &mut App, name| {
         let found = row(app, &thread, entity, name);
-        rect(
-            app,
-            entity,
-            fields::element(app, entity, &found, "field-name"),
-        )[0]
+        rect(app, entity, fields::element(app, entity, &found, "field-name"))[0]
     };
-    let [hp, low, high, cap, armor] =
-        ["hp", "low", "high", "cap", "armor"].map(|label| name(&mut app, label));
+    let [hp, low, high, cap, armor] = ["hp", "low", "high", "cap", "armor"].map(|label| name(&mut app, label));
     assert!(low > hp + 8.0, "{hp} {low}");
     assert!(high > low + 8.0, "{low} {high}");
     assert_eq!(cap, high);
@@ -383,10 +326,7 @@ fn a_group_inside_a_table_folds_a_step_deeper() {
     assert!(upper > bounds + 8.0, "{bounds} {upper}");
     assert_eq!(bounds, low);
     assert_eq!(upper, high);
-    for expected in [
-        vec!["hp", "[Bounds]", "low", "[Upper]", "armor"],
-        open.to_vec(),
-    ] {
+    for expected in [vec!["hp", "[Bounds]", "low", "[Upper]", "armor"], open.to_vec()] {
         let band = rect(
             &app,
             entity,

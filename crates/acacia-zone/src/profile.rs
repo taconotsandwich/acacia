@@ -61,9 +61,7 @@ impl Entry {
 }
 
 #[cfg(any(feature = "authoring", test))]
-fn encode_override<T: ZoneOverride>(
-    value: &(dyn Any + Send + Sync),
-) -> Result<Table, ZoneProfileError> {
+fn encode_override<T: ZoneOverride>(value: &(dyn Any + Send + Sync)) -> Result<Table, ZoneProfileError> {
     let value = value
         .downcast_ref::<T>()
         .expect("a typed entry holds the type it was made for");
@@ -80,10 +78,7 @@ impl ZoneProfileError {
     }
 
     pub(crate) fn parameter<T: ZoneOverride>(name: &str, error: &str) -> Self {
-        Self(format!(
-            "override '{}' parameter '{name}': {error}",
-            T::TYPE_NAME
-        ))
+        Self(format!("override '{}' parameter '{name}': {error}", T::TYPE_NAME))
     }
 }
 
@@ -160,27 +155,18 @@ impl ZoneProfile {
             overrides.insert(entry.type_name.clone(), Value::Table(entry.encode()?));
         }
         let mut document = Table::new();
-        document.insert(
-            TYPE_KEY.to_string(),
-            Value::String(Self::TYPE_NAME.to_string()),
-        );
+        document.insert(TYPE_KEY.to_string(), Value::String(Self::TYPE_NAME.to_string()));
         document.insert(OVERRIDES_KEY.to_string(), Value::Table(overrides));
         Ok(Value::Table(document))
     }
 
     /// Read a profile document. Overrides of types `decoders` does not know
     /// are kept as they are.
-    pub(crate) fn from_value(
-        value: &Value,
-        decoders: &OverrideDecoders,
-    ) -> Result<Self, ZoneProfileError> {
+    pub(crate) fn from_value(value: &Value, decoders: &OverrideDecoders) -> Result<Self, ZoneProfileError> {
         let document = value
             .as_table()
             .ok_or_else(|| ZoneProfileError::new("a zone profile must be a table"))?;
-        if let Some(key) = document
-            .keys()
-            .find(|key| *key != TYPE_KEY && *key != OVERRIDES_KEY)
-        {
+        if let Some(key) = document.keys().find(|key| *key != TYPE_KEY && *key != OVERRIDES_KEY) {
             return Err(ZoneProfileError::new(format!(
                 "a zone profile has an unknown key '{key}'"
             )));
@@ -204,9 +190,9 @@ impl ZoneProfile {
             .as_table()
             .ok_or_else(|| ZoneProfileError::new("a zone profile's overrides must be a table"))?;
         for (type_name, parameters) in overrides {
-            let parameters = parameters.as_table().ok_or_else(|| {
-                ZoneProfileError::new(format!("override '{type_name}' must be a table"))
-            })?;
+            let parameters = parameters
+                .as_table()
+                .ok_or_else(|| ZoneProfileError::new(format!("override '{type_name}' must be a table")))?;
             let entry = match decoders.get(type_name) {
                 Some(decode) => decode(parameters)?,
                 None => Entry {

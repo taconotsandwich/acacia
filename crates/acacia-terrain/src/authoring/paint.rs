@@ -131,8 +131,7 @@ impl PaintTool {
                 // accumulator carries the unspent fraction so sub-1.0
                 // gains turn into 1-byte writes after enough frames.
                 let raw_gain = max_gain * intensity * 255.0;
-                let pixel_key =
-                    PaintAccumulator::key(tile_data.coord, splatmap_index, channel, x, y);
+                let pixel_key = PaintAccumulator::key(tile_data.coord, splatmap_index, channel, x, y);
                 let carried = accumulator.fractions.remove(&pixel_key).unwrap_or(0.0);
                 let total = raw_gain + carried;
                 let int_gain = total.floor() as i32;
@@ -143,8 +142,7 @@ impl PaintTool {
                 if int_gain <= 0 {
                     continue;
                 }
-                let byte_idx =
-                    (y as usize * resolution as usize + x as usize) * CHANNELS_PER_SPLATMAP;
+                let byte_idx = (y as usize * resolution as usize + x as usize) * CHANNELS_PER_SPLATMAP;
                 let bytes = &mut tile_data.splatmaps[splatmap_index];
                 if byte_idx + CHANNELS_PER_SPLATMAP > bytes.len() {
                     continue;

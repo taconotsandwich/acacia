@@ -74,9 +74,7 @@ fn chunk_is_inactive_only_when_every_row_is() {
 
 #[test]
 fn chunk_summaries_skip_stamps_older_than_the_read() {
-    let [old, fresh] = cursors(2)[..] else {
-        unreachable!()
-    };
+    let [old, fresh] = cursors(2)[..] else { unreachable!() };
     let mut activity = filled(128, |_| false);
     activity.stamp(5, true, old);
     activity.stamp(70, false, fresh);

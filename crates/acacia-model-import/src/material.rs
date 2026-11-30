@@ -17,8 +17,7 @@ use acacia_core::AssetId;
 use toml_edit::{Array, DocumentMut, InlineTable, value};
 
 use crate::document::{
-    MaterialCore, MaterialPipeline, MaterialSamplers, MaterialTextures, ModelMaterial,
-    TextureBinding, TextureSampler,
+    MaterialCore, MaterialPipeline, MaterialSamplers, MaterialTextures, ModelMaterial, TextureBinding, TextureSampler,
 };
 
 /// The rendered material ready to write as a sub-asset.
@@ -104,17 +103,14 @@ pub(crate) fn write_material(
     dependencies.dedup();
 
     let envelope = doc.to_string();
-    let value = toml::from_str::<acacia_binary::Value>(&envelope).map_err(|error| {
-        AssetRegistryError::Import(format!("failed to bake the {type_name} envelope: {error}"))
-    })?;
+    let value = toml::from_str::<acacia_binary::Value>(&envelope)
+        .map_err(|error| AssetRegistryError::Import(format!("failed to bake the {type_name} envelope: {error}")))?;
 
     Ok(RenderedMaterial {
         extension: "acaciadata",
         type_name,
         bytes: acacia_binary::binary_value::encode(&value).map_err(|error| {
-            AssetRegistryError::Import(format!(
-                "failed to encode the {type_name} envelope: {error}"
-            ))
+            AssetRegistryError::Import(format!("failed to encode the {type_name} envelope: {error}"))
         })?,
         dependencies,
     })
@@ -127,22 +123,10 @@ fn write_texture_slots(
     textures: &MaterialTextures,
     pipeline: MaterialPipeline,
 ) {
-    write_slot(
-        doc,
-        dependencies,
-        texture_ids,
-        &textures.albedo,
-        "albedo_texture",
-    );
+    write_slot(doc, dependencies, texture_ids, &textures.albedo, "albedo_texture");
     match pipeline {
         MaterialPipeline::Pbr => {
-            write_slot(
-                doc,
-                dependencies,
-                texture_ids,
-                &textures.normal,
-                "normal_texture",
-            );
+            write_slot(doc, dependencies, texture_ids, &textures.normal, "normal_texture");
             write_slot(
                 doc,
                 dependencies,
@@ -150,30 +134,12 @@ fn write_texture_slots(
                 &textures.metallic_roughness,
                 "metallic_roughness_texture",
             );
-            write_slot(
-                doc,
-                dependencies,
-                texture_ids,
-                &textures.emissive,
-                "emissive_texture",
-            );
+            write_slot(doc, dependencies, texture_ids, &textures.emissive, "emissive_texture");
         }
         MaterialPipeline::Unlit => {}
         MaterialPipeline::Stylized => {
-            write_slot(
-                doc,
-                dependencies,
-                texture_ids,
-                &textures.normal,
-                "normal_texture",
-            );
-            write_slot(
-                doc,
-                dependencies,
-                texture_ids,
-                &textures.shade,
-                "shade_texture",
-            );
+            write_slot(doc, dependencies, texture_ids, &textures.normal, "normal_texture");
+            write_slot(doc, dependencies, texture_ids, &textures.shade, "shade_texture");
             write_slot(
                 doc,
                 dependencies,
@@ -181,13 +147,7 @@ fn write_texture_slots(
                 &textures.shade_mask,
                 "shade_mask_texture",
             );
-            write_slot(
-                doc,
-                dependencies,
-                texture_ids,
-                &textures.matcap,
-                "matcap_texture",
-            );
+            write_slot(doc, dependencies, texture_ids, &textures.matcap, "matcap_texture");
             write_slot(
                 doc,
                 dependencies,
@@ -195,13 +155,7 @@ fn write_texture_slots(
                 &textures.matcap_mask,
                 "matcap_mask_texture",
             );
-            write_slot(
-                doc,
-                dependencies,
-                texture_ids,
-                &textures.rim_mask,
-                "rim_mask_texture",
-            );
+            write_slot(doc, dependencies, texture_ids, &textures.rim_mask, "rim_mask_texture");
             write_slot(
                 doc,
                 dependencies,
@@ -239,13 +193,7 @@ fn write_extensions(
     if let Some(color) = ext.specular_color {
         doc["specular_color"] = value(float_array(color));
     }
-    write_ext_texture(
-        doc,
-        dependencies,
-        texture_ids,
-        ext.specular_texture,
-        "specular_texture",
-    );
+    write_ext_texture(doc, dependencies, texture_ids, ext.specular_texture, "specular_texture");
     if let Some(transmission) = ext.transmission {
         doc["transmission"] = value(transmission as f64);
     }
@@ -319,11 +267,7 @@ fn write_extensions(
 fn write_samplers(doc: &mut DocumentMut, samplers: &MaterialSamplers) {
     write_sampler(doc, "base_color_sampler", samplers.base_color);
     write_sampler(doc, "normal_sampler", samplers.normal);
-    write_sampler(
-        doc,
-        "metallic_roughness_sampler",
-        samplers.metallic_roughness,
-    );
+    write_sampler(doc, "metallic_roughness_sampler", samplers.metallic_roughness);
     write_sampler(doc, "emissive_sampler", samplers.emissive);
     write_sampler(doc, "clearcoat_sampler", samplers.clearcoat);
     write_sampler(doc, "clearcoat_normal_sampler", samplers.clearcoat_normal);

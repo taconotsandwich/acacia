@@ -151,13 +151,9 @@ pub fn identified_records(instance: u64, inspection: &BehaviorInspection) -> Vec
     records
 }
 
-fn describe(
-    event: &BehaviorHistoryEvent,
-) -> (&'static str, String, Option<String>, Option<String>) {
+fn describe(event: &BehaviorHistoryEvent) -> (&'static str, String, Option<String>, Option<String>) {
     match event {
-        BehaviorHistoryEvent::TaskStarted { region, leaf } => {
-            ("task_started", format!("{region}: {leaf}"), None, None)
-        }
+        BehaviorHistoryEvent::TaskStarted { region, leaf } => ("task_started", format!("{region}: {leaf}"), None, None),
         BehaviorHistoryEvent::TaskExited {
             region,
             leaf,
@@ -175,27 +171,16 @@ fn describe(
             to,
             forced,
         } => (
-            if *forced {
-                "forced_transition"
-            } else {
-                "transition"
-            },
+            if *forced { "forced_transition" } else { "transition" },
             format!("{region}: {} -> {to}", from.as_deref().unwrap_or("(none)")),
             None,
             None,
         ),
-        BehaviorHistoryEvent::RootCompleted(status) => (
-            "root_completed",
-            String::new(),
-            Some(format!("{status:?}")),
-            None,
-        ),
-        BehaviorHistoryEvent::Finished(status) => {
-            ("finished", String::new(), Some(format!("{status:?}")), None)
+        BehaviorHistoryEvent::RootCompleted(status) => {
+            ("root_completed", String::new(), Some(format!("{status:?}")), None)
         }
-        BehaviorHistoryEvent::Stopped(cause) => {
-            ("stopped", String::new(), None, Some(format!("{cause:?}")))
-        }
+        BehaviorHistoryEvent::Finished(status) => ("finished", String::new(), Some(format!("{status:?}")), None),
+        BehaviorHistoryEvent::Stopped(cause) => ("stopped", String::new(), None, Some(format!("{cause:?}"))),
         BehaviorHistoryEvent::Reset => ("reset", String::new(), None, None),
         BehaviorHistoryEvent::Replaced => ("replaced", String::new(), None, None),
     }

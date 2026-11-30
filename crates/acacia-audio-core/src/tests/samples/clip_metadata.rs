@@ -43,10 +43,7 @@ fn clip_metadata_accounts_for_capacity_and_survives_the_last_clip() {
     let created = measure_memory_operations(|| owned = Some(Arc::new(metadata())));
     source.metadata = owned.unwrap();
     let metadata_bytes = source.metadata.storage_bytes().unwrap();
-    assert_eq!(
-        metadata_bytes,
-        created.allocated_bytes - created.deallocated_bytes
-    );
+    assert_eq!(metadata_bytes, created.allocated_bytes - created.deallocated_bytes);
     let external = source.metadata.clone();
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     let admitted = measure_memory_operations(|| memory.admit([&source]).unwrap());
@@ -79,9 +76,7 @@ fn clip_metadata_quota_failure_preserves_existing_shared_sample_admission() {
     replacement.metadata = Arc::new(metadata());
     let before = memory.usage(None).reserved_bytes;
     let dsp = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), dsp + 1024)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), dsp + 1024).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
             memory.admit([&first, &replacement]),
@@ -95,9 +90,7 @@ fn clip_metadata_quota_failure_preserves_existing_shared_sample_admission() {
     assert_eq!(operations.allocated_bytes, operations.deallocated_bytes);
     assert_eq!(memory.usage(None).reserved_bytes, before);
     assert_eq!(memory.samples().pcm_bytes, 128);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     memory.admit([&replacement]).unwrap();
     assert_eq!(memory.samples().pcm_bytes, 128);
     assert!(memory.usage(None).reserved_bytes > before + 65_536);
@@ -149,22 +142,14 @@ fn file_backed_clips_admit_metadata_without_counting_it_as_sample_bytes() {
     );
     memory.set_limit(Some(AudioMemoryCategory::Dsp), 0).unwrap();
     let operations = measure_memory_operations(|| {
-        assert!(matches!(
-            memory.admit([&source]),
-            Err(AudioError::MemoryBudget { .. })
-        ));
+        assert!(matches!(memory.admit([&source]), Err(AudioError::MemoryBudget { .. })));
     });
     assert_eq!(operations, MemoryOperations::default());
     assert_eq!(memory.samples().resident_bytes(), 0);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     memory.admit([&source]).unwrap();
     assert_eq!(memory.samples().resident_bytes(), 0);
-    assert!(
-        memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes
-            > source.metadata.storage_bytes().unwrap()
-    );
+    assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes > source.metadata.storage_bytes().unwrap());
     drop(source);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
@@ -174,9 +159,7 @@ fn prepared_metadata_refusal_releases_pcm_and_decode_headroom() {
     let memory = AudioMemory::default();
     let mut source = clip();
     source.metadata = Arc::new(metadata());
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), 1024)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), 1024).unwrap();
     assert!(matches!(
         memory.allocate_clip(128, None, || Ok(source)),
         Err(AudioError::MemoryBudget {
@@ -231,9 +214,7 @@ fn metadata_preparation_rejects_before_its_builder_and_does_not_hold_the_owner_l
     });
     assert!(!called);
     assert_eq!(operations, MemoryOperations::default());
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let prepared = memory
         .allocate_metadata(bytes, || {
             assert!(memory.usage(None).reserved_bytes > bytes);
@@ -254,10 +235,7 @@ fn metadata_preparation_accounts_for_its_entire_build_and_reuses_admission_at_th
         result = Some(memory.allocate_metadata(bytes, || Ok(metadata())).unwrap());
     });
     let retained = memory.usage(None).reserved_bytes;
-    assert_eq!(
-        retained,
-        operations.allocated_bytes - operations.deallocated_bytes
-    );
+    assert_eq!(retained, operations.allocated_bytes - operations.deallocated_bytes);
     let mut source = AudioClip::streaming(
         "unused.wav".into(),
         crate::AudioCodec::Wav,
@@ -306,9 +284,7 @@ fn prepared_metadata_is_released_when_later_sample_admission_fails() {
     let mut source = clip();
     source.metadata = crate::AudioClipMetadata::prepared_default(&memory).unwrap();
     assert!(memory.usage(None).reserved_bytes > 0);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Samples), 0)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Samples), 0).unwrap();
     assert!(matches!(
         memory.allocate_clip(128, None, || Ok(source)),
         Err(AudioError::MemoryBudget { .. })

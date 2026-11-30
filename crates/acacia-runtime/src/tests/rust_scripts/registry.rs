@@ -92,15 +92,9 @@ fn wiring_publishes_the_rust_script_claims_on_the_shared_id_space() {
         .world
         .get_resource::<NativeScriptClaims>()
         .expect("wiring linked-in scripts must publish their shared-space claims");
-    assert_eq!(
-        claims.claimant(ScriptTypeId::from_name(TICKER)),
-        Some(TICKER)
-    );
+    assert_eq!(claims.claimant(ScriptTypeId::from_name(TICKER)), Some(TICKER));
     assert_eq!(claims.claimant(ScriptTypeId::from_name(TRAIL)), Some(TRAIL));
-    assert_eq!(
-        claims.claimant(ScriptTypeId::from_name("acacia_runtime::Absent")),
-        None
-    );
+    assert_eq!(claims.claimant(ScriptTypeId::from_name("acacia_runtime::Absent")), None);
 }
 
 /// A cross-language id collision is a hard boot error that names both offenders.
@@ -121,18 +115,11 @@ fn cross_language_id_collision_is_a_hard_boot_error() {
     );
     app.world.insert_resource(types);
 
-    let err = wire_native_rust_scripts(&mut app)
-        .expect_err("a cross-language id collision must be a hard boot error");
-    assert!(
-        err.contains(TICKER),
-        "the error must name the Rust script: {err}"
-    );
+    let err = wire_native_rust_scripts(&mut app).expect_err("a cross-language id collision must be a hard boot error");
+    assert!(err.contains(TICKER), "the error must name the Rust script: {err}");
     assert!(
         err.contains("Game.Ticker"),
         "the error must name the colliding C# script: {err}"
     );
-    assert!(
-        err.contains("C#"),
-        "the error must name the foreign language: {err}"
-    );
+    assert!(err.contains("C#"), "the error must name the foreign language: {err}");
 }

@@ -208,9 +208,7 @@ impl PlayDomain {
             .snapshot_since(query)
             .map_err(|error| format!("Play snapshot failed: {error}"))?;
         let changed = self.world.accept(view, diff);
-        let frame = self
-            .live_frame()
-            .expect("the editor holds the world it just read");
+        let frame = self.live_frame().expect("the editor holds the world it just read");
         Ok((frame, changed))
     }
 
@@ -227,8 +225,7 @@ impl PlayDomain {
     /// The running world as the Hierarchy lists it, once the editor holds
     /// one.
     pub(super) fn live_nodes(&self) -> Option<Arc<Vec<Node>>> {
-        (self.session_state.is_active() && self.world.mirror.revision() != 0)
-            .then(|| Arc::clone(&self.world.nodes))
+        (self.session_state.is_active() && self.world.mirror.revision() != 0).then(|| Arc::clone(&self.world.nodes))
     }
 
     /// The running node `id`, with every field, while the Inspector shows it.

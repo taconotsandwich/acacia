@@ -147,10 +147,7 @@ fn a_native_type_named_after_a_managed_class_resolves_by_its_simple_name() {
     let manifest = DataAssetManifest::load(directory.path()).unwrap();
 
     assert_eq!(manifest.type_names(), ["Weapon"]);
-    assert_eq!(
-        manifest.lookup("Weapon").unwrap().full_name,
-        "Game.Items.Weapon"
-    );
+    assert_eq!(manifest.lookup("Weapon").unwrap().full_name, "Game.Items.Weapon");
 }
 
 #[test]
@@ -228,20 +225,13 @@ fn parses_scalar_schema_and_looks_up_by_short_and_full_name() {
     let weapon = manifest.lookup("WeaponStatsData").unwrap();
     assert_eq!(weapon.full_name, "Game.Scripts.WeaponStatsData");
     assert_eq!(weapon.type_id, 12237972924346918120);
-    let keys: Vec<&str> = weapon
-        .fields
-        .iter()
-        .map(|field| field.key.as_str())
-        .collect();
+    let keys: Vec<&str> = weapon.fields.iter().map(|field| field.key.as_str()).collect();
     assert_eq!(keys, ["kind", "level", "power"]);
     assert_eq!(weapon.fields[0].ty, FieldType::String);
     assert_eq!(weapon.fields[1].ty, FieldType::I32);
 
     assert_eq!(
-        manifest
-            .lookup("Game.Scripts.WeaponStatsData")
-            .unwrap()
-            .name,
+        manifest.lookup("Game.Scripts.WeaponStatsData").unwrap().name,
         "WeaponStatsData"
     );
 }
@@ -250,11 +240,7 @@ fn parses_scalar_schema_and_looks_up_by_short_and_full_name() {
 fn parses_array_field_type() {
     let manifest = DataAssetManifest::from_json(WEAPON_MANIFEST).unwrap();
     let dialog = manifest.lookup("DialogData").unwrap();
-    let lines = dialog
-        .fields
-        .iter()
-        .find(|field| field.key == "lines")
-        .unwrap();
+    let lines = dialog.fields.iter().find(|field| field.key == "lines").unwrap();
     assert_eq!(
         lines.ty,
         FieldType::Array {

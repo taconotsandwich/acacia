@@ -3,9 +3,7 @@ use std::time::Instant;
 use acacia_editor::dock::controller::DockState;
 use acacia_editor::panels::{INSPECTOR, WORLD_HIERARCHY};
 use acacia_editor::play::{PlaySessionState, PlayWorldView};
-use acacia_editor::presentation::play::{
-    play_should_step_state, viewport_should_consume_play_snapshot,
-};
+use acacia_editor::presentation::play::{play_should_step_state, viewport_should_consume_play_snapshot};
 use acacia_editor::presentation::preview::AssetPreviewSelection;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorPanelSnapshot;
@@ -14,8 +12,7 @@ use glam::Vec3;
 
 use super::RenderCoordinator;
 use super::surfaces::{
-    AssetPreviewSurfaceDrive, GameViewSurfaceDrive, VisibleSurfaceDrive, VisibleSurfaceTick,
-    WorldViewportSurfaceDrive,
+    AssetPreviewSurfaceDrive, GameViewSurfaceDrive, VisibleSurfaceDrive, VisibleSurfaceTick, WorldViewportSurfaceDrive,
 };
 use crate::game_view_metrics::{RenderBufferMetrics, game_view_surface_metrics};
 use crate::viewport_input::ViewportInput;
@@ -73,10 +70,8 @@ impl RenderCoordinator {
         // captured; a profiler that records nothing has none to follow, and a
         // hidden scene view draws no frames worth following.
         let profiling = self.profiling_enabled();
-        let profiler_drives_render = viewport_visible
-            && profiler_visible
-            && profiling
-            && session.presentation().profiler.follow_live;
+        let profiler_drives_render =
+            viewport_visible && profiler_visible && profiling && session.presentation().profiler.follow_live;
         let stepping = play_should_step_state(session.play_session_state());
         let fly_dir = input.fly_dir();
         let shared_game_view_surface =
@@ -87,12 +82,7 @@ impl RenderCoordinator {
         // A game on a loop of its own runs whether or not a view draws it,
         // and only a poll brings what it logs and the error it stops on to
         // the Console.
-        if stepping
-            && (viewport_visible
-                || game_view_visible
-                || input_visible
-                || session.play_has_own_loop())
-        {
+        if stepping && (viewport_visible || game_view_visible || input_visible || session.play_has_own_loop()) {
             let current = session.play_viewport();
             let viewport = shared_game_view_surface.map(|surface| surface.play_viewport(current));
             if let Err(error) = session.step_play_at(1, viewport) {
@@ -149,11 +139,7 @@ impl RenderCoordinator {
             game_view: GameViewSurfaceDrive {
                 session,
                 visible: game_view_visible,
-                render_surface: game_view_surface_metrics(
-                    metrics.game_view,
-                    None,
-                    session.game_view_size(),
-                ),
+                render_surface: game_view_surface_metrics(metrics.game_view, None, session.game_view_size()),
                 playing,
             },
         });
@@ -161,11 +147,7 @@ impl RenderCoordinator {
         let profiler = profiler_visible.then(|| {
             let view = &session.presentation().profiler;
             ProfilerPanelUpdate {
-                snapshot: self.profiler_snapshot(if view.follow_live {
-                    None
-                } else {
-                    view.selected
-                }),
+                snapshot: self.profiler_snapshot(if view.follow_live { None } else { view.selected }),
                 follow_live: view.follow_live,
                 enabled: profiling,
             }
@@ -189,12 +171,10 @@ fn play_world_view(published: &EditorPanelSnapshot, dock: &DockState) -> Option<
     let inspect = (dock.is_panel_visible(INSPECTOR) && published.inspector_target_type == "node")
         .then(|| uuid::Uuid::parse_str(&published.inspector_target_id).ok())
         .flatten();
-    (draws_world || inspect.is_some() || dock.is_panel_visible(WORLD_HIERARCHY)).then_some(
-        PlayWorldView {
-            inspect,
-            ui_canvases: draws_world,
-        },
-    )
+    (draws_world || inspect.is_some() || dock.is_panel_visible(WORLD_HIERARCHY)).then_some(PlayWorldView {
+        inspect,
+        ui_canvases: draws_world,
+    })
 }
 
 #[cfg(test)]

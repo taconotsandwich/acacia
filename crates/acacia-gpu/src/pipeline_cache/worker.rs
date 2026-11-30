@@ -39,10 +39,7 @@ impl<T: Clone + Send + 'static> Compilation<T> {
         }
     }
 
-    pub fn enqueue(
-        self: &Arc<Self>,
-        compile: impl FnOnce() -> Result<T, GpuError> + Send + 'static,
-    ) {
+    pub fn enqueue(self: &Arc<Self>, compile: impl FnOnce() -> Result<T, GpuError> + Send + 'static) {
         let entry = self.clone();
         let job: Job = Box::new(move || {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(compile))
@@ -62,10 +59,7 @@ impl<T: Clone> Compilation<T> {
     pub fn get(&self, wait: bool) -> Result<T, GpuError> {
         let mut result = self.result.lock().expect("pipeline result poisoned");
         while wait && result.is_none() {
-            result = self
-                .finished
-                .wait(result)
-                .expect("pipeline result poisoned");
+            result = self.finished.wait(result).expect("pipeline result poisoned");
         }
         result
             .as_ref()

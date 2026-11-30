@@ -19,18 +19,9 @@ fn a_delayed_old_histogram_cannot_finish_a_changed_views_convergence() {
     meter.expect_new_measurement();
     for submission in 1..=3 {
         meter.ring().latest = Some((at(submission), histogram.clone()));
-        assert!(
-            meter.latest_current().is_none(),
-            "old measurement {submission}"
-        );
-        assert!(
-            meter.latest().is_some(),
-            "adaptation still has a measurement"
-        );
+        assert!(meter.latest_current().is_none(), "old measurement {submission}");
+        assert!(meter.latest().is_some(), "adaptation still has a measurement");
     }
     meter.ring().latest = Some((at(4), histogram));
-    assert!(
-        meter.latest_current().is_some(),
-        "the new view has reached the CPU"
-    );
+    assert!(meter.latest_current().is_some(), "the new view has reached the CPU");
 }

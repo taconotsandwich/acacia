@@ -19,9 +19,7 @@ use acacia_gpu::api::BindGroupLayout;
 use acacia_gpu::{BindGroupStore, GpuDevice, GpuDeviceId, TextureHandle, TextureStore};
 use acacia_material::CameraUniformBuffer;
 use acacia_render::{RenderGraph, RenderTargetSettings};
-use acacia_render3d::{
-    AuthoredSkyCubemap, CloudQuality, EnvironmentPassBuilder, SkyEnvironmentUpdate,
-};
+use acacia_render3d::{AuthoredSkyCubemap, CloudQuality, EnvironmentPassBuilder, SkyEnvironmentUpdate};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 use crate::{Atmosphere, AtmosphereMedium};
@@ -77,10 +75,7 @@ impl LutTables {
             self.gpu = Some(Arc::new(LutGpu::new(gpu, library, textures)?));
         }
         if self.medium != Some(medium) {
-            self.gpu
-                .as_ref()
-                .expect("atmosphere tables made")
-                .write(gpu, &medium)?;
+            self.gpu.as_ref().expect("atmosphere tables made").write(gpu, &medium)?;
             self.medium = Some(medium);
             self.generation += 1;
         }
@@ -122,8 +117,7 @@ impl AtmosphereLuts {
         self.scene = scene;
         self.capture_scene = capture_scene;
         if let Some(scene) = &self.capture_scene {
-            self.tables
-                .prepare(gpu, library, textures, scene.medium())?;
+            self.tables.prepare(gpu, library, textures, scene.medium())?;
         }
         Ok(())
     }
@@ -155,12 +149,7 @@ impl AtmosphereLuts {
         camera: &BindGroupLayout,
         settings: &RenderTargetSettings,
     ) -> Result<(), ShaderError> {
-        if self.scene.is_none()
-            || self
-                .sky
-                .as_ref()
-                .is_some_and(|sky| sky.draws_into(settings))
-        {
+        if self.scene.is_none() || self.sky.as_ref().is_some_and(|sky| sky.draws_into(settings)) {
             return Ok(());
         }
         self.sky = Some(Arc::new(SkyGpu::new(gpu, library, camera, settings)?));
@@ -253,10 +242,7 @@ impl EnvironmentPassBuilder for AtmospherePasses {
 
     fn build_frame(&self, graph: &mut RenderGraph, world: &World, update: SkyEnvironmentUpdate) {
         crate::cloud_shadows::build_frame(graph, world);
-        if let Some(build) = world
-            .get_resource::<AtmosphereLuts>()
-            .and_then(|luts| luts.pending())
-        {
+        if let Some(build) = world.get_resource::<AtmosphereLuts>().and_then(|luts| luts.pending()) {
             build.add_passes(graph);
         }
         crate::environment_capture::add_capture(graph, world, update);
@@ -281,21 +267,14 @@ impl EnvironmentPassBuilder for AtmospherePasses {
         let Some((gpu, _, _)) = atmosphere_sky(world) else {
             return;
         };
-        world
-            .resource::<AtmosphereLuts>()
-            .build_output_tables(graph);
+        world.resource::<AtmosphereLuts>().build_output_tables(graph);
         graph.add_pass("atmosphere_sky_view", |b| {
             for table in [TRANSMITTANCE_LUT, MULTISCATTERING_LUT] {
                 if b.has_resource(table) {
                     b.read(table);
                 }
             }
-            b.write_color_fixed(
-                SKY_VIEW_LUT,
-                LUT_FORMAT,
-                SKY_VIEW_SIZE.width,
-                SKY_VIEW_SIZE.height,
-            );
+            b.write_color_fixed(SKY_VIEW_LUT, LUT_FORMAT, SKY_VIEW_SIZE.width, SKY_VIEW_SIZE.height);
             b.set_execute(move |context, _| gpu.draw_sky_view(context.pass()));
         });
     }
@@ -343,16 +322,14 @@ fn atmosphere_sky(world: &World) -> Option<(Arc<LutGpu>, Arc<SkyGpu>, RenderTarg
 pub(crate) fn prepare_atmosphere_luts(world: &mut World) {
     let mut selected: Option<(Entity, Atmosphere)> = None;
     world.query_each::<(Entity, &Atmosphere), Active, ()>(|(entity, atmosphere)| {
-        if atmosphere.validate().is_ok()
-            && selected.as_ref().is_none_or(|(lowest, _)| entity < *lowest)
-        {
+        if atmosphere.validate().is_ok() && selected.as_ref().is_none_or(|(lowest, _)| entity < *lowest) {
             selected = Some((entity, atmosphere.clone()));
         }
     });
     let scene = selected.map(|(_, scene)| scene);
-    let capture_scene = scene.as_ref().and_then(|scene| {
-        crate::atmosphere_zone::at_point(world, scene, glam::Vec3::ZERO, u32::MAX)
-    });
+    let capture_scene = scene
+        .as_ref()
+        .and_then(|scene| crate::atmosphere_zone::at_point(world, scene, glam::Vec3::ZERO, u32::MAX));
     let Some(mut luts) = world.remove_resource::<AtmosphereLuts>() else {
         return;
     };
@@ -360,8 +337,7 @@ pub(crate) fn prepare_atmosphere_luts(world: &mut World) {
         if let (Some(gpu), Some(shaders)) = (
             world.get_resource::<GpuDevice>(),
             world.get_resource::<ShaderVariantCache>(),
-        ) && let Err(error) =
-            luts.prepare(&gpu, shaders.library(), &mut textures, scene, capture_scene)
+        ) && let Err(error) = luts.prepare(&gpu, shaders.library(), &mut textures, scene, capture_scene)
         {
             tracing::warn!("Atmosphere lookup tables failed: {error}");
         }

@@ -12,12 +12,7 @@ pub fn a_draw_list_paints_its_shapes_in_order_and_its_text_over_them() {
             stroke_width: 2.0,
             ..item(UiDrawKind::Rect, [5.0, 5.0, 20.0, 20.0], LIME, "")
         },
-        item(
-            UiDrawKind::Path,
-            [40.0, 0.0, 0.0, 0.0],
-            RED,
-            "M 0 0 H 10 V 10 Z",
-        ),
+        item(UiDrawKind::Path, [40.0, 0.0, 0.0, 0.0], RED, "M 0 0 H 10 V 10 Z"),
         item(UiDrawKind::Text, [0.0, 60.0, 0.0, 0.0], WHITE, "Hi"),
     ];
     assert_eq!(replace(&mut world, entity, "draw", items), Ok(true));
@@ -29,9 +24,7 @@ pub fn a_draw_list_paints_its_shapes_in_order_and_its_text_over_them() {
     assert!(rect.contains(&LIME), "the rectangle fills first");
     assert!(colors[first_red..].iter().all(|c| *c == RED));
     assert!(
-        list.path_vertices[..first_red]
-            .iter()
-            .any(|v| v.center == [15.0, 25.0]),
+        list.path_vertices[..first_red].iter().any(|v| v.center == [15.0, 25.0]),
         "the rectangle starts at its bounds inside the element"
     );
     assert!(
@@ -40,10 +33,7 @@ pub fn a_draw_list_paints_its_shapes_in_order_and_its_text_over_them() {
             .any(|v| v.center == [60.0, 30.0] && v.color == RED),
         "the path is offset by its origin"
     );
-    assert!(
-        !list.text_instances.is_empty(),
-        "the text item paints glyphs"
-    );
+    assert!(!list.text_instances.is_empty(), "the text item paints glyphs");
     for glyph in &list.text_instances {
         assert_eq!(glyph.color, WHITE);
         assert!(glyph.position[0] >= 10.0 && glyph.position[1] >= 80.0);

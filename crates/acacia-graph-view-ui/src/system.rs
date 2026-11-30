@@ -3,9 +3,7 @@ use std::collections::HashMap;
 use acacia_app::{App, Plugin};
 use acacia_core::Entity;
 use acacia_ecs::{Active, Phase, World};
-use acacia_graph_view::{
-    GraphView, GraphViewElementId, GraphViewPlugin, GraphViewSelectionMode, GraphViewer,
-};
+use acacia_graph_view::{GraphView, GraphViewElementId, GraphViewPlugin, GraphViewSelectionMode, GraphViewer};
 use acacia_loader::AssetServer;
 use {
     acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase},
@@ -34,10 +32,7 @@ impl Plugin for GraphViewUiPlugin {
         app.add_plugin(GraphViewPlugin);
         app.world.register_component::<GraphViewer>("GraphViewer");
         app.world.register_component::<GraphViewUi>("GraphViewUi");
-        if let Some(registry) = app
-            .world
-            .get_resource_mut::<acacia_node::NodeComponentRegistry>()
-        {
+        if let Some(registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
             register_graph_view_descriptor(registry);
         }
         // Projection runs before the UI plugin's LateUpdate mount/layout pass.
@@ -50,26 +45,25 @@ pub fn graph_view_ui_system(world: &mut World) {
     let interactions = collect_interactions(world);
     let mut projections = Vec::new();
 
-    world
-        .query_each_mut::<(Entity, &mut GraphViewer, &mut GraphViewUi, &mut UICanvas), Active, ()>(
-            |(entity, graph, surface, canvas)| {
-                let Some(asset) = graph.asset().get() else {
-                    return;
-                };
-                graph.state_mut().retain_for_asset(&asset);
-                if surface.interactive()
-                    && let Some(events) = interactions.get(&entity)
-                {
-                    apply_interactions(graph, &asset, events);
-                }
+    world.query_each_mut::<(Entity, &mut GraphViewer, &mut GraphViewUi, &mut UICanvas), Active, ()>(
+        |(entity, graph, surface, canvas)| {
+            let Some(asset) = graph.asset().get() else {
+                return;
+            };
+            graph.state_mut().retain_for_asset(&asset);
+            if surface.interactive()
+                && let Some(events) = interactions.get(&entity)
+            {
+                apply_interactions(graph, &asset, events);
+            }
 
-                if canvas.document.id() != surface.document().id() {
-                    surface.bind_canvas(canvas);
-                }
-                let projection = project_graph_view(&asset, graph.state());
-                projections.push((entity, projection));
-            },
-        );
+            if canvas.document.id() != surface.document().id() {
+                surface.bind_canvas(canvas);
+            }
+            let projection = project_graph_view(&asset, graph.state());
+            projections.push((entity, projection));
+        },
+    );
 
     for (entity, projection) in projections {
         let identities = {
@@ -144,11 +138,7 @@ fn collect_interactions(world: &World) -> HashMap<Entity, Vec<Interaction>> {
         interactions
             .entry(record.canvas)
             .or_default()
-            .push(Interaction {
-                kind,
-                target,
-                delta,
-            });
+            .push(Interaction { kind, target, delta });
     }
     interactions
 }
@@ -161,11 +151,7 @@ fn interaction_target(
     loop {
         let node = state.dom().nodes.get(index as usize)?;
         let handle = state.identify(index);
-        if let Some((_, id)) = surface
-            .identities
-            .iter()
-            .find(|(known, _)| *known == handle)
-        {
+        if let Some((_, id)) = surface.identities.iter().find(|(known, _)| *known == handle) {
             return Some(InteractionTarget::Element(*id));
         }
         if node.attribute("data-graph-surface") == Some("true") {

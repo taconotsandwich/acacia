@@ -38,9 +38,7 @@ pub struct SymphoniaDecoder {
 pub(super) fn control_storage_bytes(codec: AudioCodec) -> usize {
     match codec {
         #[cfg(feature = "flac")]
-        AudioCodec::Flac => {
-            size_of::<formats::FlacReader<'static>>() + size_of::<codecs::FlacDecoder>()
-        }
+        AudioCodec::Flac => size_of::<formats::FlacReader<'static>>() + size_of::<codecs::FlacDecoder>(),
         #[cfg(feature = "mp3")]
         AudioCodec::Mp3 => super::mp3::reader_storage_bytes() + size_of::<codecs::MpaDecoder>(),
         _ => unreachable!("enabled Symphonia streaming codec"),
@@ -69,10 +67,7 @@ impl SymphoniaDecoder {
         Self::from_configured_source(codec, DecoderSource::new(source, ReadLimit::default()))
     }
 
-    pub(crate) fn from_configured_source(
-        codec: AudioCodec,
-        source: DecoderSource,
-    ) -> Result<Self, AudioError> {
+    pub(crate) fn from_configured_source(codec: AudioCodec, source: DecoderSource) -> Result<Self, AudioError> {
         // MediaSourceStream owns buffering, so file inputs need no second buffer.
         let media: Box<dyn MediaSource> = source.media_source()?;
         let reader: Box<dyn FormatReader> = match codec {
@@ -110,23 +105,18 @@ impl SymphoniaDecoder {
             .as_ref()
             .map(|channels| channels.count())
             .filter(|count| (1..=8).contains(count))
-            .ok_or_else(|| decode_error("Audio channel count is out of range"))?
-            as u16;
+            .ok_or_else(|| decode_error("Audio channel count is out of range"))? as u16;
         let sample_rate = params
             .sample_rate
             .filter(|rate| *rate > 0)
             .ok_or_else(|| decode_error("Audio sample rate is zero"))?;
         source.validate_format(sample_rate, channels)?;
         let total_frames = track.num_frames;
-        let restart_timestamp =
-            (codec == AudioCodec::Mp3).then_some(-i64::from(track.delay.unwrap_or(0)));
-        let options =
-            ::symphonia::core::codecs::audio::AudioDecoderOptions::default().gapless(true);
+        let restart_timestamp = (codec == AudioCodec::Mp3).then_some(-i64::from(track.delay.unwrap_or(0)));
+        let options = ::symphonia::core::codecs::audio::AudioDecoderOptions::default().gapless(true);
         let decoder: Box<dyn SymphoniaAudioDecoder> = match codec {
             #[cfg(feature = "flac")]
-            AudioCodec::Flac => {
-                Box::new(codecs::FlacDecoder::try_new(params, &options).map_err(symphonia_error)?)
-            }
+            AudioCodec::Flac => Box::new(codecs::FlacDecoder::try_new(params, &options).map_err(symphonia_error)?),
             #[cfg(feature = "mp3")]
             AudioCodec::Mp3 => {
                 if params.codec != ::symphonia::core::codecs::audio::well_known::CODEC_ID_MP3 {
@@ -161,13 +151,8 @@ impl SymphoniaDecoder {
     fn fill_block(&mut self) -> Result<bool, AudioError> {
         loop {
             let Some(packet) = self.reader.next_packet().map_err(symphonia_error)? else {
-                if self
-                    .total_frames
-                    .is_some_and(|frames| self.position < frames)
-                {
-                    return Err(decode_error(
-                        "Audio stream ended before its declared frame count",
-                    ));
+                if self.total_frames.is_some_and(|frames| self.position < frames) {
+                    return Err(decode_error("Audio stream ended before its declared frame count"));
                 }
                 return Ok(false);
             };
@@ -175,9 +160,7 @@ impl SymphoniaDecoder {
             if buffer.spec().rate() != self.sample_rate
                 || buffer.spec().channels().count() != usize::from(self.channels)
             {
-                return Err(decode_error(
-                    "Audio block changes sample rate or channel count",
-                ));
+                return Err(decode_error("Audio block changes sample rate or channel count"));
             }
             let frames = buffer.frames();
             if frames == 0 {
@@ -226,9 +209,7 @@ impl AudioDecoder for SymphoniaDecoder {
         let target = self
             .total_frames
             .map_or(sample_position, |total| sample_position.min(total));
-        if target >= self.position
-            && target - self.position <= (self.pcm_frames - self.pcm_start) as u64
-        {
+        if target >= self.position && target - self.position <= (self.pcm_frames - self.pcm_start) as u64 {
             self.pcm_start += (target - self.position) as usize;
             self.position = target;
             return Ok(target);
@@ -240,8 +221,7 @@ impl AudioDecoder for SymphoniaDecoder {
             .map_or(target, |total| target.min(total.saturating_sub(1)));
         let timestamp = match self.restart_timestamp {
             Some(timestamp) => timestamp,
-            None => i64::try_from(seek_sample)
-                .map_err(|_| decode_error("Audio seek position is out of range"))?,
+            None => i64::try_from(seek_sample).map_err(|_| decode_error("Audio seek position is out of range"))?,
         };
         let seeked = self
             .reader
@@ -302,9 +282,7 @@ impl AssetLoader for SymphoniaLoader {
             AudioCodec::Flac => ("FLAC", "flac"),
             AudioCodec::Mp3 => ("MP3", "mp3"),
             _ => {
-                return Err(AssetError::Deserialize(
-                    "unsupported Symphonia audio codec".into(),
-                ));
+                return Err(AssetError::Deserialize("unsupported Symphonia audio codec".into()));
             }
         };
         load_clip(bytes, ctx, self.codec, name, extension, |bytes| {

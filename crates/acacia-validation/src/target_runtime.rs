@@ -140,9 +140,7 @@ fn validate_identity(identity: &TargetRuntimeFileIdentity, label: &str) -> Resul
 
 fn require_text(value: &str, label: &str) -> Result<(), String> {
     if value.trim().is_empty() || value.trim() != value {
-        Err(format!(
-            "{label} must be nonempty and have no surrounding whitespace"
-        ))
+        Err(format!("{label} must be nonempty and have no surrounding whitespace"))
     } else {
         Ok(())
     }

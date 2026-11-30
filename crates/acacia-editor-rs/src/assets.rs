@@ -38,15 +38,9 @@ impl Change {
     }
 }
 
-pub fn run_asset_postprocessor<T: AssetPostprocessor + Default>(
-    arguments: &str,
-) -> Result<String, String> {
-    let changes: Vec<Change> =
-        serde_json::from_str(arguments).map_err(|error| error.to_string())?;
-    let events = changes
-        .iter()
-        .map(Change::event)
-        .collect::<Result<Vec<_>, _>>()?;
+pub fn run_asset_postprocessor<T: AssetPostprocessor + Default>(arguments: &str) -> Result<String, String> {
+    let changes: Vec<Change> = serde_json::from_str(arguments).map_err(|error| error.to_string())?;
+    let events = changes.iter().map(Change::event).collect::<Result<Vec<_>, _>>()?;
     T::default().on_postprocess_all_assets(&AssetChanges { changes: &events })?;
     Ok(String::new())
 }

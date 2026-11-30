@@ -21,12 +21,7 @@ fn unplaced_stops_spread_evenly_between_the_placed_ones() {
     let even = normalize(&[unplaced(RED), unplaced(BLUE), unplaced(RED), unplaced(BLUE)]);
     assert_positions(&even, &[0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0]);
 
-    let bounded = normalize(&[
-        stop(RED, 0.2),
-        unplaced(BLUE),
-        unplaced(RED),
-        stop(BLUE, 0.8),
-    ]);
+    let bounded = normalize(&[stop(RED, 0.2), unplaced(BLUE), unplaced(RED), stop(BLUE, 0.8)]);
     assert_positions(&bounded, &[0.0, 0.2, 0.4, 0.6, 0.8, 1.0]);
 }
 
@@ -81,8 +76,8 @@ fn colour_channels_are_pulled_into_range() {
 
 #[test]
 fn geometry_is_carried_through_untouched() {
-    let gradient = NormalizedGradient::normalize(radial(), &[unplaced(RED), unplaced(BLUE)])
-        .expect("two stops normalize");
+    let gradient =
+        NormalizedGradient::normalize(radial(), &[unplaced(RED), unplaced(BLUE)]).expect("two stops normalize");
 
     assert_eq!(gradient.geometry(), radial());
 }

@@ -18,9 +18,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{
-    ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult, Importer,
-};
+use acacia_asset::{ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult, Importer};
 use acacia_core::AssetId;
 use acacia_fbx::FbxImporter;
 use acacia_import_test_support::test_execute_request;
@@ -53,11 +51,7 @@ fn import_context_with_settings(
     test_execute_request(&FbxImporter, &request, &analysis, cache)
 }
 
-fn analyze_request(
-    asset_id: AssetId,
-    source: &Path,
-    settings: acacia_asset::ImporterSettings,
-) -> ImportAnalyzeRequest {
+fn analyze_request(asset_id: AssetId, source: &Path, settings: acacia_asset::ImporterSettings) -> ImportAnalyzeRequest {
     let source = fs::canonicalize(source).expect("canonical fixture source");
     let file_name = source.file_name().unwrap().to_str().unwrap();
     let source_key = acacia_asset::AssetKey::project(format!("assets/{file_name}")).unwrap();
@@ -77,10 +71,7 @@ fn analyze(source: &Path) -> acacia_asset::ImportAnalysis {
     let request = analyze_request(
         AssetId::new(),
         source,
-        acacia_model_import::model_import_settings_schema(acacia_fbx::model_import_capabilities(
-            true,
-        ))
-        .defaults(),
+        acacia_model_import::model_import_settings_schema(acacia_fbx::model_import_capabilities(true)).defaults(),
     );
     FbxImporter.analyze(&request).unwrap()
 }
@@ -88,10 +79,7 @@ fn analyze(source: &Path) -> acacia_asset::ImportAnalysis {
 fn import_path(source: &Path) -> Imported {
     import_path_with_settings(
         source,
-        acacia_model_import::model_import_settings_schema(acacia_fbx::model_import_capabilities(
-            true,
-        ))
-        .defaults(),
+        acacia_model_import::model_import_settings_schema(acacia_fbx::model_import_capabilities(true)).defaults(),
     )
 }
 
@@ -205,26 +193,17 @@ fn default_blend_shape_weight_is_emitted_on_the_mesh_node() {
         .expect("MorphWeights.Weights should be an array");
 
     assert_eq!(weights.len(), 1);
-    let weight = weights[0]
-        .as_table()
-        .expect("weight entry should be a table");
+    let weight = weights[0].as_table().expect("weight entry should be a table");
     assert_eq!(
         weight.get("Name").and_then(acacia_binary::Value::as_str),
         Some("borelo")
     );
-    assert_eq!(
-        weight
-            .get("Weight")
-            .and_then(acacia_binary::Value::as_float),
-        Some(1.0)
-    );
+    assert_eq!(weight.get("Weight").and_then(acacia_binary::Value::as_float), Some(1.0));
 
     let morph_output = by_subasset(&result, "morph/0.acaciadata");
     let morph_bytes = fs::read(&morph_output.output_path).unwrap();
-    let morphs = acacia_animation3d::asset_codec::decode::<acacia_animation3d::MorphTargetData>(
-        &morph_bytes,
-    )
-    .expect("decode morph target data");
+    let morphs = acacia_animation3d::asset_codec::decode::<acacia_animation3d::MorphTargetData>(&morph_bytes)
+        .expect("decode morph target data");
     assert_eq!(morphs.targets.len(), 1);
     assert_eq!(morphs.targets[0].name, "borelo");
     assert_eq!(morphs.targets[0].default_weight, 1.0);
@@ -247,10 +226,7 @@ fn cube_material_values() {
     assert!((scalar(material, "metallic") - 0.0).abs() < EPS);
     assert!((scalar(material, "roughness") - 0.5).abs() < EPS);
     assert_close(&floats(material, "emissive_color"), &[0.0, 0.0, 0.0]);
-    assert_eq!(
-        material.get("alpha_mode").and_then(|v| v.as_str()),
-        Some("opaque")
-    );
+    assert_eq!(material.get("alpha_mode").and_then(|v| v.as_str()), Some("opaque"));
     // The phong material is single sided, so the key is omitted entirely.
     assert!(!material.contains_key("double_sided"));
 }
@@ -320,16 +296,11 @@ fn multi_material_materials_and_node_split() {
 #[test]
 fn selected_catalog_scale_is_applied() {
     let model = fixtures_dir().join("cube.fbx");
-    let mut values = acacia_model_import::model_import_settings_schema(
-        acacia_fbx::model_import_capabilities(true),
-    )
-    .defaults()
-    .values()
-    .clone();
-    values.insert(
-        "scale".to_string(),
-        acacia_asset::ImporterSettingValue::Float(2.0),
-    );
+    let mut values = acacia_model_import::model_import_settings_schema(acacia_fbx::model_import_capabilities(true))
+        .defaults()
+        .values()
+        .clone();
+    values.insert("scale".to_string(), acacia_asset::ImporterSettingValue::Float(2.0));
     let settings = acacia_asset::ImporterSettings::new(values).unwrap();
 
     let Imported { result, _cache, .. } = import_path_with_settings(&model, settings);
@@ -378,8 +349,7 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
         .find(|output| output.type_name == "acacia.animation3d.skeleton")
         .expect("synthetic animation skeleton");
     let skeleton: Skeleton =
-        acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap())
-            .unwrap();
+        acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap()).unwrap();
     assert_eq!(skeleton.bone_count, 1);
     assert_eq!(skeleton.bone_names, vec!["AnimatedNode"]);
     assert_close(&skeleton.rest_pose[0].scale.to_array(), &[2.0, 3.0, 4.0]);
@@ -390,8 +360,7 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
         .find(|output| output.type_name == "acacia.animation3d.animationclip3d")
         .expect("node animation clip");
     let clip: AnimationClip3D =
-        acacia_animation3d::asset_codec::decode(&fs::read(&clip_output.output_path).unwrap())
-            .unwrap();
+        acacia_animation3d::asset_codec::decode(&fs::read(&clip_output.output_path).unwrap()).unwrap();
     assert_eq!(clip.tracks.resident().unwrap().bones.len(), 1);
     assert_eq!(clip.tracks.resident().unwrap().bones[0].bone_index, 0);
 
@@ -446,26 +415,11 @@ fn fbx_texture_wrap_modes_are_emitted_as_material_sampler() {
         .and_then(|value| value.as_table())
         .expect("base_color_sampler table");
 
-    assert_eq!(
-        sampler.get("wrap_u").and_then(|value| value.as_str()),
-        Some("clamp")
-    );
-    assert_eq!(
-        sampler.get("wrap_v").and_then(|value| value.as_str()),
-        Some("repeat")
-    );
-    assert_eq!(
-        sampler.get("mag").and_then(|value| value.as_str()),
-        Some("linear")
-    );
-    assert_eq!(
-        sampler.get("min").and_then(|value| value.as_str()),
-        Some("linear")
-    );
-    assert_eq!(
-        sampler.get("mip").and_then(|value| value.as_str()),
-        Some("linear")
-    );
+    assert_eq!(sampler.get("wrap_u").and_then(|value| value.as_str()), Some("clamp"));
+    assert_eq!(sampler.get("wrap_v").and_then(|value| value.as_str()), Some("repeat"));
+    assert_eq!(sampler.get("mag").and_then(|value| value.as_str()), Some("linear"));
+    assert_eq!(sampler.get("min").and_then(|value| value.as_str()), Some("linear"));
+    assert_eq!(sampler.get("mip").and_then(|value| value.as_str()), Some("linear"));
     assert!((scalar(&tables[0], "specular") - 0.6).abs() < EPS);
     assert_close(&floats(&tables[0], "specular_color"), &[0.9, 0.8, 0.7]);
     assert_close(&floats(&tables[0], "tiling"), &[0.5, 0.5]);
@@ -491,13 +445,9 @@ fn fbx_external_texture_is_tracked_by_analysis() {
         "external texture must be a registered input: {registered:?}"
     );
 
-    let mut declared =
-        acacia_fbx::fbx_model_input_files(&model, &asset_root).expect("load FBX inputs");
+    let mut declared = acacia_fbx::fbx_model_input_files(&model, &asset_root).expect("load FBX inputs");
     declared.sort();
-    assert_eq!(
-        declared, registered,
-        "analyze must equal the set import registers"
-    );
+    assert_eq!(declared, registered, "analyze must equal the set import registers");
 }
 
 #[test]
@@ -533,10 +483,7 @@ fn fbx_analysis_rejects_external_texture_outside_asset_root() {
     let request = analyze_request(
         AssetId::new(),
         &model,
-        acacia_model_import::model_import_settings_schema(acacia_fbx::model_import_capabilities(
-            true,
-        ))
-        .defaults(),
+        acacia_model_import::model_import_settings_schema(acacia_fbx::model_import_capabilities(true)).defaults(),
     );
     let error = FbxImporter
         .analyze(&request)
@@ -551,13 +498,9 @@ fn fbx_analysis_rejects_external_texture_outside_asset_root() {
 #[test]
 #[ignore = "requires an external production FBX fixture in ACACIA_TEST_FBX"]
 fn real_file_smoke_test() {
-    let path = std::env::var("ACACIA_TEST_FBX")
-        .expect("ACACIA_TEST_FBX must name an external production FBX fixture");
+    let path = std::env::var("ACACIA_TEST_FBX").expect("ACACIA_TEST_FBX must name an external production FBX fixture");
     let Imported { result, _cache, .. } = import_path(Path::new(&path));
-    assert!(
-        !result.outputs.is_empty(),
-        "real FBX produced no outputs: {path}"
-    );
+    assert!(!result.outputs.is_empty(), "real FBX produced no outputs: {path}");
 }
 
 // -- primary-id rule without the mesh feature --------------------------------

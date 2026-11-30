@@ -6,8 +6,7 @@ use crate::world::World;
 
 use super::super::set::SystemSet;
 use super::{
-    AccessMode, ExecutionNode, ExecutionPlacement, Mutex, NodeRunner, PhaseExecutor,
-    ScheduleNodeKey, SystemEntry,
+    AccessMode, ExecutionNode, ExecutionPlacement, Mutex, NodeRunner, PhaseExecutor, ScheduleNodeKey, SystemEntry,
 };
 
 /// Box an exclusive system under its type name, which its frame timing
@@ -67,12 +66,7 @@ impl PhaseExecutor {
         self.upsert_node(key, node)
     }
 
-    pub fn upsert_exclusive_system<F>(
-        &mut self,
-        key: ScheduleNodeKey,
-        set_label: &str,
-        system: F,
-    ) -> bool
+    pub fn upsert_exclusive_system<F>(&mut self, key: ScheduleNodeKey, set_label: &str, system: F) -> bool
     where
         F: FnMut(&mut World) + Send + 'static,
     {
@@ -187,11 +181,7 @@ impl PhaseExecutor {
     }
 
     fn upsert_node(&mut self, key: ScheduleNodeKey, mut node: ExecutionNode) -> bool {
-        if let Some(index) = self
-            .nodes
-            .iter()
-            .position(|candidate| candidate.key == Some(key))
-        {
+        if let Some(index) = self.nodes.iter().position(|candidate| candidate.key == Some(key)) {
             node.registration_order = self.nodes[index].registration_order;
             self.nodes[index] = node;
             self.graph = None;

@@ -101,9 +101,7 @@ impl BindingSlotKey {
             binding: binding
                 .id
                 .as_ref()
-                .map_or(BindingIdentity::Index(index), |id| {
-                    BindingIdentity::Id(id.clone())
-                }),
+                .map_or(BindingIdentity::Index(index), |id| BindingIdentity::Id(id.clone())),
             part,
         })
     }
@@ -119,24 +117,14 @@ impl BindingSlotKey {
     }
 }
 
-pub(crate) fn find_binding<'a>(
-    maps: &'a ActionMapSet,
-    key: &BindingSlotKey,
-) -> Option<&'a Binding> {
+pub(crate) fn find_binding<'a>(maps: &'a ActionMapSet, key: &BindingSlotKey) -> Option<&'a Binding> {
     let bindings = bindings_for_action(maps, key.action)?;
     bindings.get(binding_index(bindings, key)?)
 }
 
-pub(crate) fn find_binding_mut<'a>(
-    maps: &'a mut ActionMapSet,
-    key: &BindingSlotKey,
-) -> Option<&'a mut Binding> {
+pub(crate) fn find_binding_mut<'a>(maps: &'a mut ActionMapSet, key: &BindingSlotKey) -> Option<&'a mut Binding> {
     let bindings = maps.maps.values_mut().find_map(|map| {
-        if !map
-            .actions
-            .values()
-            .any(|action| action.action_id == key.action)
-        {
+        if !map.actions.values().any(|action| action.action_id == key.action) {
             return None;
         }
         map.bindings.get_mut(&key.action)
@@ -149,11 +137,7 @@ pub(crate) fn bindings_for_action(maps: &ActionMapSet, action: ActionId) -> Opti
     maps.maps
         .values()
         .find_map(|map| {
-            if !map
-                .actions
-                .values()
-                .any(|definition| definition.action_id == action)
-            {
+            if !map.actions.values().any(|definition| definition.action_id == action) {
                 return None;
             }
             map.bindings.get(&action)

@@ -5,9 +5,7 @@ use {
     acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
 };
 
-use crate::managed_scripts::play::detach::{
-    collect_managed_detach_intents, detach_all_managed_scripts,
-};
+use crate::managed_scripts::play::detach::{collect_managed_detach_intents, detach_all_managed_scripts};
 
 use super::{SCOPE_REPLACEMENT, entity_bits, install_test_dispatch, replace_before_dispatch_scope};
 
@@ -88,11 +86,7 @@ fn detach_all_releases_unregistered_live_entries_and_placeholders() {
             placeholder_entity,
             placeholder_type,
             ManagedScriptEntry::new(
-                ScriptSlot::new(
-                    GCHandle(0),
-                    entity_bits(placeholder_entity),
-                    CallbackMask::NONE,
-                ),
+                ScriptSlot::new(GCHandle(0), entity_bits(placeholder_entity), CallbackMask::NONE),
                 Vec::new(),
             ),
             0,
@@ -113,8 +107,8 @@ fn detach_all_releases_unregistered_live_entries_and_placeholders() {
     world.insert_resource(store);
     install_test_dispatch(&mut world);
 
-    let detached = detach_all_managed_scripts(&mut world)
-        .expect("unregistered live storage uses its stored callback mask");
+    let detached =
+        detach_all_managed_scripts(&mut world).expect("unregistered live storage uses its stored callback mask");
     assert_eq!(detached, 2);
     let store = world.resource::<ManagedScriptStore>();
     assert!(!store.contains(placeholder_entity, placeholder_type));
@@ -151,14 +145,12 @@ fn full_detach_rejects_same_key_placeholder_replacement_inside_dispatch_scope() 
         replacement.set(Some((entity, script_type_id, 0)));
     });
 
-    let error = detach_all_managed_scripts(&mut world)
-        .expect_err("same-key placeholder replacement must fail frozen topology");
+    let error =
+        detach_all_managed_scripts(&mut world).expect_err("same-key placeholder replacement must fail frozen topology");
 
     assert!(error.contains("placeholder identity changed"));
     let store = world.resource::<ManagedScriptStore>();
-    let replacement = store
-        .get(entity, script_type_id)
-        .expect("replacement placeholder");
+    let replacement = store.get(entity, script_type_id).expect("replacement placeholder");
     assert_eq!(replacement.slot().gc_handle, 0);
     assert_ne!(replacement.insertion_sequence(), original_sequence);
 }
@@ -195,11 +187,7 @@ fn detach_all_cleans_failed_reload_placeholders_and_live_scripts() {
             neutralized_entity,
             removed_type_id,
             ManagedScriptEntry::new(
-                ScriptSlot::new(
-                    GCHandle(0),
-                    entity_bits(neutralized_entity),
-                    CallbackMask::NONE,
-                ),
+                ScriptSlot::new(GCHandle(0), entity_bits(neutralized_entity), CallbackMask::NONE),
                 Vec::new(),
             ),
             0,

@@ -173,10 +173,7 @@ fn hierarchy_toggles_do_not_move_descendants_between_archetypes() {
     }
 
     assert_eq!(world.entity_meta(child).archetype_id, child_archetype);
-    assert_eq!(
-        world.entity_meta(grandchild).archetype_id,
-        grandchild_archetype
-    );
+    assert_eq!(world.entity_meta(grandchild).archetype_id, grandchild_archetype);
 }
 
 #[test]

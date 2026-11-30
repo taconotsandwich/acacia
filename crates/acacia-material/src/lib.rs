@@ -34,8 +34,7 @@ pub mod project_material;
 mod reflections;
 pub mod retarget;
 pub use reflections::{
-    ReflectionBakeError, ReflectionBakeEvent, ReflectionBakeRequests, ReflectionBakeTicket,
-    ReflectionProbesFeature,
+    ReflectionBakeError, ReflectionBakeEvent, ReflectionBakeRequests, ReflectionBakeTicket, ReflectionProbesFeature,
 };
 pub mod scene_color;
 mod subsurface;
@@ -59,14 +58,13 @@ pub use bindless::{BINDLESS_GROUP, BindlessTextures, DEFAULT_BINDLESS_CAPACITY, 
 pub use camera_uniforms::{CameraUniformBuffer, CameraUniforms};
 pub use decal_feature::DecalFeature;
 pub use diffusion_profile::{
-    DIFFUSION_PROFILE_ENERGY, DIFFUSION_PROFILE_SLOTS, DiffusionProfile, DiffusionProfileLoader,
-    DiffusionProfileTable, GpuDiffusionProfile, InvalidDiffusionProfile, burley_radius,
+    DIFFUSION_PROFILE_ENERGY, DIFFUSION_PROFILE_SLOTS, DiffusionProfile, DiffusionProfileLoader, DiffusionProfileTable,
+    GpuDiffusionProfile, InvalidDiffusionProfile, burley_radius,
 };
 pub use draw::{
-    AuthoredDrawCommand, BindlessDraw, DefaultMaterialBindGroups, DrawCommand, DrawLists,
-    GpuDrivenDraw, MaterialBindGroupStore, MaterialPassBindGroups, ModelBindGroupStore,
-    MultiBatchDraw, UploadColorSpace, create_model_bind_group, create_model_bind_group_layout,
-    upload_image_texture,
+    AuthoredDrawCommand, BindlessDraw, DefaultMaterialBindGroups, DrawCommand, DrawLists, GpuDrivenDraw,
+    MaterialBindGroupStore, MaterialPassBindGroups, ModelBindGroupStore, MultiBatchDraw, UploadColorSpace,
+    create_model_bind_group, create_model_bind_group_layout, upload_image_texture,
 };
 pub use features::{OpaqueUnlitFeature, TransparentFeature};
 pub use gpu_driven_lit::{
@@ -82,67 +80,54 @@ pub use instance_gpu_buffer::{
     DEFAULT_INSTANCE_CAPACITY, INSTANCE_DATA_SIZE, InstanceGpuBuffer, prepare_instance_buffer,
 };
 pub use light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
-pub use light_clusters::{
-    LightClusterGpu, LightClusterParamsGpu, LightClustersConfig, LightClustersFeature,
-};
+pub use light_clusters::{LightClusterGpu, LightClusterParamsGpu, LightClustersConfig, LightClustersFeature};
 pub use lighting_group::{
-    Environment, LightingGroup, LightingInputs, LightingLayouts, LightingSources, LightingVariant,
-    ShadowMaps,
+    Environment, LightingGroup, LightingInputs, LightingLayouts, LightingSources, LightingVariant, ShadowMaps,
 };
 pub use lit::{LitMaterial, LitMaterialUniforms, LitPipelineRes};
 pub use lit_plugin::{LitPlugin, prepare_lights};
 pub use loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 pub use material::{
-    AlphaMode, MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_DOUBLE_SIDED,
-    MATERIAL_FLAG_SHEEN, MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS,
-    Material, MaterialGpuSignature, MaterialIdentity, MaterialPassInfo, MaterialPassMask,
-    MaterialPipelineKind, MaterialStore, SamplerFilter, SamplerWrap, TextureSampler,
+    AlphaMode, MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_DOUBLE_SIDED, MATERIAL_FLAG_SHEEN,
+    MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS, Material, MaterialGpuSignature,
+    MaterialIdentity, MaterialPassInfo, MaterialPassMask, MaterialPipelineKind, MaterialStore, SamplerFilter,
+    SamplerWrap, TextureSampler,
 };
 pub use material_instance::{
-    MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor,
-    MaterialInstanceTexture, MaterialNumber, MaterialPropertyValue,
+    MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture, MaterialNumber,
+    MaterialPropertyValue,
 };
 pub use material_shader::{
-    MATERIAL_SHADER_SCHEMA, MaterialBlendMode, MaterialCullMode, MaterialDepthCompare,
-    MaterialFrontFace, MaterialPass, MaterialPassDescriptor, MaterialPassPhase, MaterialProperty,
-    MaterialPropertyDescriptor, MaterialSampler, MaterialSamplerDescriptor, MaterialShader,
-    MaterialShaderDescriptor, MaterialTextureColorSpace, material_binding_signature,
-    material_property_key,
+    MATERIAL_SHADER_SCHEMA, MaterialBlendMode, MaterialCullMode, MaterialDepthCompare, MaterialFrontFace, MaterialPass,
+    MaterialPassDescriptor, MaterialPassPhase, MaterialProperty, MaterialPropertyDescriptor, MaterialSampler,
+    MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor, MaterialTextureColorSpace,
+    material_binding_signature, material_property_key,
 };
 pub use pbr::{
-    Anisotropy, Clearcoat, DeferredLightingPipelineRes, Eye, Hair, PbrMaterial,
-    PbrMaterialUniforms, PbrPass, PbrPipelineRes, PbrVariantKey, ShadingModel, ShadingPath, Sheen,
-    Specular, Subsurface, Transmission,
+    Anisotropy, Clearcoat, DeferredLightingPipelineRes, Eye, Hair, PbrMaterial, PbrMaterialUniforms, PbrPass,
+    PbrPipelineRes, PbrVariantKey, ShadingModel, ShadingPath, Sheen, Specular, Subsurface, Transmission,
 };
-pub use pbr_features::{
-    DeferredLightingFeature, ForwardOpaquePbrFeature, ForwardTransmissiveFeature, GBufferFeature,
-};
+pub use pbr_features::{DeferredLightingFeature, ForwardOpaquePbrFeature, ForwardTransmissiveFeature, GBufferFeature};
 pub use pbr_plugin::PbrPlugin;
 pub use plugin::UnlitPlugin;
 pub use project_material::{
     AuthoredMaterialAsset, AuthoredMaterialGpu, AuthoredMaterialGpuStore, AuthoredMaterialIdentity,
-    AuthoredMaterialOverrideReservation, AuthoredMaterialOverrideSet,
-    AuthoredMaterialOverrideStore, AuthoredMaterialPipelines, AuthoredMaterialPropertyKind,
-    AuthoredMaterialStore,
+    AuthoredMaterialOverrideReservation, AuthoredMaterialOverrideSet, AuthoredMaterialOverrideStore,
+    AuthoredMaterialPipelines, AuthoredMaterialPropertyKind, AuthoredMaterialStore,
 };
 pub use retarget::{PipelineTarget, retarget_material_pipelines};
 pub use scene_color::{
-    SCENE_COLOR_MAX_MIPS, SCENE_COLOR_READY, SceneColorCopyFeature, SceneColorTarget,
-    prepare_scene_color_target,
+    SCENE_COLOR_MAX_MIPS, SCENE_COLOR_READY, SceneColorCopyFeature, SceneColorTarget, prepare_scene_color_target,
 };
 #[cfg(feature = "shader-authoring")]
 pub use shader_registry::SHADER_VARIANT_SETS;
-pub use shadow_feature::{
-    ShadowDepthPipelineRes, ShadowFeature, point_cube_resolution, spot_array_resolution,
-};
+pub use shadow_feature::{ShadowDepthPipelineRes, ShadowFeature, point_cube_resolution, spot_array_resolution};
 pub use sky_feature::{CloudQuality, SkyFeature, SkyboxParams, SkyboxPipelineRes};
 pub use skybox_load::{SkyboxLoadState, load_skybox_cubemap};
 pub use sort_key::SortKey;
 pub use stylized::{StylizedMaterial, StylizedMaterialUniforms, StylizedPipelineRes};
 pub use systems::{collect_draw_lists, prepare_camera_uniforms, render3d_pipeline_system};
-pub use unlit::{
-    UnlitMaterial, UnlitMaterialUniforms, UnlitPipelineRes, create_white_fallback_texture,
-};
+pub use unlit::{UnlitMaterial, UnlitMaterialUniforms, UnlitPipelineRes, create_white_fallback_texture};
 
 mod warmup;
 pub use warmup::{ScenePipelineWarmup, warm_scene};

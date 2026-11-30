@@ -13,8 +13,7 @@ fn segment(server: &AssetServer, clip: AssetId, seconds: f32) -> SegmentedClip {
 
 /// Serve `segments` from memory when requested.
 fn serve(server: &mut AssetServer, segments: &[BakedClipSegment]) {
-    let mut catalog =
-        String::from("schema = 1\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n");
+    let mut catalog = String::from("schema = 1\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n");
     let mut provider = MemoryProvider::new();
     let mut offset = 0;
     for segment in segments {
@@ -76,12 +75,7 @@ fn a_skipped_animator_keeps_its_segments_within_the_current_budget() {
     finish_loads(&app);
     close(cursor(&app, entity), 0.3);
     assert_eq!(stats(&app), (4, 3, 0));
-    assert!(
-        baked
-            .segments
-            .iter()
-            .all(|segment| referenced(&app, segment.id))
-    );
+    assert!(baked.segments.iter().all(|segment| referenced(&app, segment.id)));
     // A skipped frame admits its nearest travel first under a smaller budget.
     set_budget(&mut app, 0.6, 1);
     for frame in 2..4 {

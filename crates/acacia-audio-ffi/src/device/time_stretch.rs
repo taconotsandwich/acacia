@@ -7,9 +7,7 @@ use super::{status_from_audio_error, voice::with_audio_state_mut};
 use crate::value;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
-use acacia_audio_voice::{
-    voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality,
-};
+use acacia_audio_voice::{voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality};
 
 #[cfg(test)]
 #[path = "../tests/device/ffi_time_stretch.rs"]
@@ -73,24 +71,16 @@ pub extern "C" fn acacia_audio_voice_set_tempo(voice_id: u32, tempo: f32) -> Sta
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_set_transpose_semitones(
-    voice_id: u32,
-    semitones: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_set_transpose_semitones(voice_id: u32, semitones: f32) -> StatusCode {
     with_audio_state_mut(|state| state.set_transpose_semitones(VoiceId(voice_id), semitones))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_get_time_stretch_lookahead(
-    voice_id: u32,
-    out_frames: Out<'_, u32>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_get_time_stretch_lookahead(voice_id: u32, out_frames: Out<'_, u32>) -> StatusCode {
     value::write(
         out_frames,
-        read_resource::<AudioState, _>(|state| {
-            state.time_stretch_lookahead_frames(VoiceId(voice_id))
-        })
-        .and_then(|result| result.map_err(status_from_audio_error)),
+        read_resource::<AudioState, _>(|state| state.time_stretch_lookahead_frames(VoiceId(voice_id)))
+            .and_then(|result| result.map_err(status_from_audio_error)),
     )
 }

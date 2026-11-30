@@ -4,8 +4,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, GlobalTransform3D};
 use acacia_light3d::{
-    DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight3D,
-    luminous_intensity,
+    DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight3D, luminous_intensity,
 };
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, PbrMaterial};
@@ -94,8 +93,7 @@ const CUBE_CORNERS: [Vec3; 8] = [
     Vec3::new(-0.5, 0.5, 0.5),
 ];
 const CUBE_TRIANGLES: [u32; 36] = [
-    0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2,
-    6, 1, 6, 5,
+    0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5,
 ];
 
 /// Add a closed box of black walls around `center`, reaching `half` metres
@@ -107,8 +105,7 @@ pub(super) fn closed_box(scene: &mut BakeScene, center: Vec3, half: f32, two_sid
             ..BakeMaterial::diffuse(Vec3::ZERO)
         })
         .unwrap();
-    let transform =
-        Affine3A::from_scale_rotation_translation(Vec3::splat(2.0 * half), Quat::IDENTITY, center);
+    let transform = Affine3A::from_scale_rotation_translation(Vec3::splat(2.0 * half), Quat::IDENTITY, center);
     let added = scene.add_mesh(&CUBE_CORNERS, &CUBE_TRIANGLES, transform, material);
     assert_eq!(added.unwrap(), 12);
 }
@@ -126,8 +123,7 @@ pub(super) fn wall(scene: &mut BakeScene, z: f32, half: f32, nits: f32) {
         BakeMaterial::diffuse(Vec3::ONE)
     };
     let material = scene.add_material(material).unwrap();
-    let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
-        .map(|(x, y)| Vec3::new(x * half, y * half, z));
+    let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, y)| Vec3::new(x * half, y * half, z));
     let added = scene.add_mesh(&corners, &[0, 1, 2, 0, 2, 3], Affine3A::IDENTITY, material);
     assert_eq!(added.unwrap(), 2);
 }
@@ -181,9 +177,7 @@ fn emissive_floor(app: &mut acacia_app::App, size: f32, nits: f32) -> Entity {
 
 #[test]
 fn profiles_parse_with_defaults_and_reject_bad_documents() {
-    let profile =
-        parse_lighting_bake_profile("type = \"LightingBakeProfile\"\nsamples = 64\nseed = 9\n")
-            .unwrap();
+    let profile = parse_lighting_bake_profile("type = \"LightingBakeProfile\"\nsamples = 64\nseed = 9\n").unwrap();
     assert_eq!(
         profile,
         LightingBakeProfile {
@@ -216,19 +210,10 @@ fn probe_samples_reflect_the_sh_irradiance_off_a_white_surface() {
     };
     let sample = probe_sample(&sh, 0.5);
     assert_eq!(sample.validity, 0.5);
-    for normal in [
-        Vec3::X,
-        Vec3::NEG_Y,
-        Vec3::Z,
-        Vec3::new(1.0, -2.0, 0.5).normalize(),
-    ] {
-        let reflected =
-            sample.l0 + sample.l1[0] * normal.x + sample.l1[1] * normal.y + sample.l1[2] * normal.z;
+    for normal in [Vec3::X, Vec3::NEG_Y, Vec3::Z, Vec3::new(1.0, -2.0, 0.5).normalize()] {
+        let reflected = sample.l0 + sample.l1[0] * normal.x + sample.l1[1] * normal.y + sample.l1[2] * normal.z;
         let expected = sh.irradiance(normal) / PI;
-        assert!(
-            (reflected - expected).abs().max_element() < 1e-5,
-            "{normal}"
-        );
+        assert!((reflected - expected).abs().max_element() < 1e-5, "{normal}");
     }
 }
 
@@ -286,16 +271,8 @@ fn lights_gather_in_the_renderers_units() {
     };
     app.world.add_component(round, disc.clone());
 
-    let spot_light = app
-        .world
-        .get_component::<SpotLight3D>(spot)
-        .unwrap()
-        .clone();
-    let point = app
-        .world
-        .get_component::<PointLight3D>(lamp)
-        .unwrap()
-        .clone();
+    let spot_light = app.world.get_component::<SpotLight3D>(spot).unwrap().clone();
+    let point = app.world.get_component::<PointLight3D>(lamp).unwrap().clone();
     assert_eq!(
         gather_lights(&app.world),
         vec![
@@ -379,15 +356,9 @@ fn probes_above_an_emissive_floor_see_it_below_them() {
     for index in 0..data.probe_count() {
         let probe = data.sample(index).unwrap();
         let tolerance = Vec3::splat(5.0);
+        assert!((probe.l0 - Vec3::splat(50.0)).abs().cmplt(tolerance).all(), "{probe:?}");
         assert!(
-            (probe.l0 - Vec3::splat(50.0)).abs().cmplt(tolerance).all(),
-            "{probe:?}"
-        );
-        assert!(
-            (probe.l1[1] + Vec3::splat(50.0))
-                .abs()
-                .cmplt(tolerance)
-                .all(),
+            (probe.l1[1] + Vec3::splat(50.0)).abs().cmplt(tolerance).all(),
             "{probe:?}"
         );
         for side in [probe.l1[0], probe.l1[2]] {
@@ -425,8 +396,7 @@ fn probes_in_walls_move_out_or_take_the_light_around_them() {
         seed: 5,
         ..Default::default()
     };
-    let (_, data) =
-        &bake_volumes(&scene, &[volume], &profile, &crate::BakeControl::default()).unwrap()[0];
+    let (_, data) = &bake_volumes(&scene, &[volume], &profile, &crate::BakeControl::default()).unwrap()[0];
     assert_eq!(data.counts(), [5, 2, 2]);
     let probe = |x: usize, y: usize, z: usize| data.sample((z * 2 + y) * 5 + x).unwrap();
     let moved = probe(0, 0, 0);
@@ -498,13 +468,7 @@ fn a_saved_scene_bakes_its_enabled_volumes_beside_it() {
         samples: 4,
         ..Default::default()
     };
-    let bake = bake_scene_lighting(
-        project.path(),
-        &scene,
-        &profile,
-        &crate::BakeControl::default(),
-    )
-    .unwrap();
+    let bake = bake_scene_lighting(project.path(), &scene, &profile, &crate::BakeControl::default()).unwrap();
     assert_eq!(bake.warnings, Vec::<String>::new());
     assert_eq!(bake.volumes.len(), 1);
     let volume = &bake.volumes[0];
@@ -531,12 +495,7 @@ fn a_saved_scene_bakes_its_enabled_volumes_beside_it() {
         ..Default::default()
     };
     assert!(matches!(
-        bake_scene_lighting(
-            project.path(),
-            &scene,
-            &none,
-            &crate::BakeControl::default()
-        ),
+        bake_scene_lighting(project.path(), &scene, &none, &crate::BakeControl::default()),
         Err(SceneBakeError::InvalidProfile)
     ));
     let absent = project.path().join("scenes/absent.acacia");
@@ -574,11 +533,7 @@ fn baked_static_indirect_does_not_freeze_the_sky() {
 fn an_authored_lightmap_target_without_a_mesh_stops_the_saved_scene_bake() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("room.acacia");
-    let source = SCENE
-        .split("[node.components.ProbeVolume]")
-        .next()
-        .unwrap()
-        .to_owned()
+    let source = SCENE.split("[node.components.ProbeVolume]").next().unwrap().to_owned()
         + r#"[node.components.MeshRenderer3D]
 GlobalIllumination = "Lightmap"
 LightmapScale = 1.0

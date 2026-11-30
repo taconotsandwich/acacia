@@ -91,10 +91,7 @@ enabled = false
 
         assert!(dropped.is_empty(), "path {path}: {dropped:?}");
         let enabled = enabled_ids(&world);
-        assert!(
-            enabled.contains(&"acacia::light_clusters"),
-            "path {path}: {enabled:?}"
-        );
+        assert!(enabled.contains(&"acacia::light_clusters"), "path {path}: {enabled:?}");
         assert_eq!(enabled.contains(&"acacia::gbuffer"), path == 2);
         assert!(enabled.contains(&"acacia::shadow_csm"));
     }
@@ -116,8 +113,7 @@ rendering_path = {path}
 
         assert_eq!(dropped.len(), 1, "path {path}: {dropped:?}");
         assert!(
-            dropped[0].contains("\"acacia::light_clusters\"")
-                && dropped[0].contains("shades every light"),
+            dropped[0].contains("\"acacia::light_clusters\"") && dropped[0].contains("shades every light"),
             "path {path}: {dropped:?}"
         );
     }

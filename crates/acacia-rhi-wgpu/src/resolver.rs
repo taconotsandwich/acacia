@@ -1,14 +1,13 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle,
-    Extent3d, QuerySetHandle, RenderPipelineHandle, RhiResult, SamplerHandle, SubmissionCatalog,
-    TextureDescriptor, TextureDimension, TextureFormat, TextureHandle, TextureViewDescriptor,
-    TextureViewDimension, TextureViewHandle,
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle, Extent3d,
+    QuerySetHandle, RenderPipelineHandle, RhiResult, SamplerHandle, SubmissionCatalog, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureHandle, TextureViewDescriptor, TextureViewDimension, TextureViewHandle,
     validation::{
-        ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer, ResolvedComputePipeline,
-        ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture,
-        ResolvedTextureView, TextureSubresourceRange, ValidationResolver,
+        ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer, ResolvedComputePipeline, ResolvedQuerySet,
+        ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture, ResolvedTextureView, TextureSubresourceRange,
+        ValidationResolver,
     },
 };
 
@@ -62,20 +61,14 @@ impl ValidationResolver for WgpuDevice {
         })
     }
 
-    fn resolve_bind_group_layout(
-        &self,
-        handle: BindGroupLayoutHandle,
-    ) -> RhiResult<ResolvedBindGroupLayout> {
+    fn resolve_bind_group_layout(&self, handle: BindGroupLayoutHandle) -> RhiResult<ResolvedBindGroupLayout> {
         let layout = self.bind_group_layouts.lock().get_cloned(handle)?;
         Ok(ResolvedBindGroupLayout {
             descriptor: layout.descriptor,
         })
     }
 
-    fn resolve_render_pipeline(
-        &self,
-        handle: RenderPipelineHandle,
-    ) -> RhiResult<ResolvedRenderPipeline> {
+    fn resolve_render_pipeline(&self, handle: RenderPipelineHandle) -> RhiResult<ResolvedRenderPipeline> {
         let pipeline = self.render_pipelines.lock().get_cloned(handle)?;
         Ok(ResolvedRenderPipeline {
             descriptor: pipeline.descriptor,
@@ -83,10 +76,7 @@ impl ValidationResolver for WgpuDevice {
         })
     }
 
-    fn resolve_compute_pipeline(
-        &self,
-        handle: ComputePipelineHandle,
-    ) -> RhiResult<ResolvedComputePipeline> {
+    fn resolve_compute_pipeline(&self, handle: ComputePipelineHandle) -> RhiResult<ResolvedComputePipeline> {
         let pipeline = self.compute_pipelines.lock().get_cloned(handle)?;
         Ok(ResolvedComputePipeline {
             descriptor: pipeline.descriptor,

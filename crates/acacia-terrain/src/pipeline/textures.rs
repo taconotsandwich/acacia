@@ -1,6 +1,6 @@
 use acacia_gpu::api::{
-    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType,
-    BufferBindingType, SamplerBindingType, ShaderStages, TextureSampleType, TextureViewDimension,
+    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType,
+    SamplerBindingType, ShaderStages, TextureSampleType, TextureViewDimension,
 };
 use acacia_gpu::{GpuDevice, GpuError};
 
@@ -58,8 +58,7 @@ pub(crate) fn terrain_fragment_texture_count() -> u32 {
     texture_entries()
         .iter()
         .filter(|entry| {
-            entry.visibility.contains(ShaderStages::FRAGMENT)
-                && matches!(entry.ty, BindingType::Texture { .. })
+            entry.visibility.contains(ShaderStages::FRAGMENT) && matches!(entry.ty, BindingType::Texture { .. })
         })
         .count() as u32
 }

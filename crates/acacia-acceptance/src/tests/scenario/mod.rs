@@ -13,8 +13,8 @@ use std::{
 use acacia_editor_play::PlayError;
 use acacia_node::{parse_node_file, read_node_file};
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, OracleClass, OracleId, OracleIndependence,
-    RequirementCriticality, RequirementId,
+    EvidenceDefinitionId, EvidenceDigest, OracleClass, OracleId, OracleIndependence, RequirementCriticality,
+    RequirementId,
 };
 use cucumber::{
     World, given,
@@ -25,10 +25,10 @@ use futures::FutureExt as _;
 
 use super::*;
 use crate::{
-    AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision, ClockControl,
-    ExpectedValueAuthority, FixedTimestep, ObservationContract, ObservationExpectation,
-    ObservationId, ObservationRequirement, ObservationSetContract, ObservationUnit,
-    ObservationValue, RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioReviewStatus,
+    AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision, ClockControl, ExpectedValueAuthority,
+    FixedTimestep, ObservationContract, ObservationExpectation, ObservationId, ObservationRequirement,
+    ObservationSetContract, ObservationUnit, ObservationValue, RandomnessControl, ScenarioAdapter, ScenarioCapability,
+    ScenarioReviewStatus,
     contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy},
     identify_fixture_source,
 };
@@ -117,9 +117,7 @@ fn test_evidence_policy() -> ScenarioEvidencePolicy {
                 ObservationRequirement::Required,
                 ObservationUnit::Unitless,
                 ObservationExpectation::Exact(ObservationValue::Bool(true)),
-                ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(
-                    b"scenario scope reviewed result",
-                )),
+                ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(b"scenario scope reviewed result")),
             )
             .unwrap(),
         ])
@@ -129,10 +127,7 @@ fn test_evidence_policy() -> ScenarioEvidencePolicy {
     .unwrap()
 }
 
-fn test_evidence_authority(
-    execution_id: ScenarioExecutionId,
-    metadata: ScenarioMetadata,
-) -> ScenarioEvidenceAuthority {
+fn test_evidence_authority(execution_id: ScenarioExecutionId, metadata: ScenarioMetadata) -> ScenarioEvidenceAuthority {
     ScenarioEvidenceAuthority::for_test(
         execution_id,
         metadata,
@@ -145,21 +140,15 @@ fn installed_scope(fixture_name: &str) -> (ScenarioScope, CompletionRecords) {
     installed_scope_with_metadata(fixture_name, metadata())
 }
 
-fn installed_scope_with_metadata(
-    fixture_name: &str,
-    metadata: ScenarioMetadata,
-) -> (ScenarioScope, CompletionRecords) {
+fn installed_scope_with_metadata(fixture_name: &str, metadata: ScenarioMetadata) -> (ScenarioScope, CompletionRecords) {
     crate::initialize_editor_registry();
-    let (plan, recorded) =
-        plan_with_completion_from(fixture_name, FixtureSourceKind::Local, metadata);
+    let (plan, recorded) = plan_with_completion_from(fixture_name, FixtureSourceKind::Local, metadata);
     let mut scope = ScenarioScope::default();
     scope.install(plan).unwrap();
     (scope, recorded)
 }
 
-fn installed_constructed_scope_with_metadata(
-    metadata: ScenarioMetadata,
-) -> (ScenarioScope, CompletionRecords) {
+fn installed_constructed_scope_with_metadata(metadata: ScenarioMetadata) -> (ScenarioScope, CompletionRecords) {
     crate::initialize_editor_registry();
     let (plan, recorded) = plan_with_reviewed_input(metadata, None);
     let mut scope = ScenarioScope::default();
@@ -167,10 +156,7 @@ fn installed_constructed_scope_with_metadata(
     (scope, recorded)
 }
 
-fn plan_with_completion(
-    fixture_name: &str,
-    metadata: ScenarioMetadata,
-) -> (ScenarioPlan, CompletionRecords) {
+fn plan_with_completion(fixture_name: &str, metadata: ScenarioMetadata) -> (ScenarioPlan, CompletionRecords) {
     plan_with_completion_from(fixture_name, FixtureSourceKind::Local, metadata)
 }
 
@@ -256,10 +242,7 @@ fn scenario_teardown_terminates_child_process_tree() {
     install_planned_workspace(&mut scope);
     let pid_file = unique_pid_file("tree");
     let mut command = helper_command("root", Some(&pid_file));
-    scope
-        .processes_mut()
-        .spawn("root-with-leaf", &mut command)
-        .unwrap();
+    scope.processes_mut().spawn("root-with-leaf", &mut command).unwrap();
     let process_ids = wait_for_process_ids(&pid_file, 2);
 
     let report = scope.complete().unwrap();
@@ -276,8 +259,7 @@ fn scenario_teardown_terminates_child_process_tree() {
     assert!(
         reap.observations
             .iter()
-            .any(|observation| observation.detail.contains("containment")
-                && observation.detail.contains("empty"))
+            .any(|observation| observation.detail.contains("containment") && observation.detail.contains("empty"))
     );
     let _ = fs::remove_file(pid_file);
 }
@@ -296,10 +278,7 @@ fn scenario_teardown_runs_after_step_failure() {
 fn scenario_teardown_runs_after_skipped_step() {
     let (output, reports) = run_controlled_scenario("an intentionally undefined step");
 
-    assert!(
-        output.contains("Given an intentionally undefined step"),
-        "{output}"
-    );
+    assert!(output.contains("Given an intentionally undefined step"), "{output}");
     assert!(output.contains("Step skipped:"), "{output}");
     assert_eq!(reports.len(), 1);
     assert_complete_teardown(&reports[0]);
@@ -315,8 +294,7 @@ fn run_controlled_scenario(step: &str) -> (String, Vec<ScenarioTeardownReport>) 
     )
     .unwrap();
     let hook_plan = Rc::new(RefCell::new(Some(plan)));
-    let writer =
-        Basic::new::<crate::AcceptanceWorld>(Vec::new(), Coloring::Never, Verbosity::Default);
+    let writer = Basic::new::<crate::AcceptanceWorld>(Vec::new(), Coloring::Never, Verbosity::Default);
     let writer = futures::executor::block_on(
         crate::AcceptanceWorld::cucumber()
             .max_concurrent_scenarios(1)
@@ -343,21 +321,13 @@ fn run_controlled_scenario(step: &str) -> (String, Vec<ScenarioTeardownReport>) 
     fs::remove_dir_all(feature_root).unwrap();
 
     let output = String::from_utf8(writer.inner_writer().to_vec()).unwrap();
-    let reports = recorded
-        .borrow()
-        .iter()
-        .map(|(_, report)| report.clone())
-        .collect();
+    let reports = recorded.borrow().iter().map(|(_, report)| report.clone()).collect();
     (output, reports)
 }
 
 fn assert_complete_teardown(report: &ScenarioTeardownReport) {
     assert_eq!(
-        report
-            .phases()
-            .iter()
-            .map(|phase| phase.phase)
-            .collect::<Vec<_>>(),
+        report.phases().iter().map(|phase| phase.phase).collect::<Vec<_>>(),
         [
             ScenarioTeardownPhase::ExitPlay,
             ScenarioTeardownPhase::TerminateProcessTrees,
@@ -379,10 +349,7 @@ fn scenario_workspace_is_removed_only_after_process_reaping() {
     let (mut scope, _) = installed_scope("falling_body");
     let workspace_root = install_planned_workspace(&mut scope);
     let mut command = helper_command("leaf", None);
-    let process = scope
-        .processes_mut()
-        .spawn("workspace-holder", &mut command)
-        .unwrap();
+    let process = scope.processes_mut().spawn("workspace-holder", &mut command).unwrap();
     let process_id = scope.processes_mut().root_pid(process).unwrap();
     let observed = Rc::new(RefCell::new(false));
     let adapter_observed = Rc::clone(&observed);
@@ -435,10 +402,11 @@ fn all_adapter_handles_close_after_one_fails() {
     assert!(!report.is_success());
     assert_eq!(calls.borrow().as_slice(), ["third", "second", "first"]);
     assert!(workspace_root.exists());
-    assert!(report.failures().any(
-        |failure| failure.phase == ScenarioTeardownPhase::CloseAdapters
-            && failure.resource == "second"
-    ));
+    assert!(
+        report
+            .failures()
+            .any(|failure| failure.phase == ScenarioTeardownPhase::CloseAdapters && failure.resource == "second")
+    );
     assert!(report.failures().any(|failure| {
         failure.phase == ScenarioTeardownPhase::RemoveWorkspace
             && failure.message.contains("every adapter resource is closed")
@@ -446,10 +414,7 @@ fn all_adapter_handles_close_after_one_fails() {
 
     close_failure_enabled.set(false);
     drop(scope);
-    assert_eq!(
-        calls.borrow().as_slice(),
-        ["third", "second", "first", "second"]
-    );
+    assert_eq!(calls.borrow().as_slice(), ["third", "second", "first", "second"]);
     assert!(!workspace_root.exists());
 }
 
@@ -492,10 +457,7 @@ fn all_adapter_handles_close_after_one_panics() {
 
     close_panic_enabled.set(false);
     drop(scope);
-    assert_eq!(
-        calls.borrow().as_slice(),
-        ["third", "panicking", "first", "panicking"]
-    );
+    assert_eq!(calls.borrow().as_slice(), ["third", "panicking", "first", "panicking"]);
     assert!(!workspace_root.exists());
 }
 
@@ -554,9 +516,7 @@ fn scenario_process_tree_helper() {
         }
     }
     assert_eq!(role, "root");
-    let pid_file = PathBuf::from(
-        std::env::var_os(HELPER_PID_FILE_ENV).expect("root helper requires a PID file"),
-    );
+    let pid_file = PathBuf::from(std::env::var_os(HELPER_PID_FILE_ENV).expect("root helper requires a PID file"));
     let mut leaf = helper_command("leaf", None).spawn().unwrap();
     fs::write(pid_file, format!("{} {}", std::process::id(), leaf.id())).unwrap();
     let _ = leaf.wait();

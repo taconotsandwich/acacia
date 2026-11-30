@@ -3,13 +3,9 @@
 
 use std::collections::HashMap;
 
-use acacia_animation3d::inspection::{
-    AnimationEntryTarget, AnimatorInspection, ParameterValue, TransitionInspection,
-};
+use acacia_animation3d::inspection::{AnimationEntryTarget, AnimatorInspection, ParameterValue, TransitionInspection};
 use acacia_core::AssetId;
-use acacia_core::playback::{
-    PlaybackContribution, PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackRow,
-};
+use acacia_core::playback::{PlaybackContribution, PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackRow};
 use acacia_editor_rs::{Value, json};
 use serde_json::from_value;
 
@@ -23,8 +19,7 @@ const PLAY_PREVIEW_STATE: &str = "Acacia.Editor.Authoring.Animation.PlayPreviewS
 const CLOSE_PREVIEW: &str = "Acacia.Editor.Authoring.Animation.ClosePreview";
 const INTERRUPT_PREVIEW: &str = "Acacia.Editor.Authoring.Animation.InterruptPreview";
 
-const NOTHING_RUNNING: &str =
-    "Nothing is running. Enter Play, preview the open graph, or show a sprite clip.";
+const NOTHING_RUNNING: &str = "Nothing is running. Enter Play, preview the open graph, or show a sprite clip.";
 /// How long a state asked of a preview blends in, so its transition can be stepped through.
 const PREVIEW_FADE: f32 = 0.25;
 
@@ -166,19 +161,12 @@ impl AnimationInspection {
 
     /// Show what a row leads to, if it still describes the source and document it came from. A row
     /// that does not is refused, and the view stays where it is.
-    pub fn select(
-        &mut self,
-        row: &AnimationRow,
-        routes: InspectorRoutes<'_>,
-    ) -> Result<EntrySelection, String> {
+    pub fn select(&mut self, row: &AnimationRow, routes: InspectorRoutes<'_>) -> Result<EntrySelection, String> {
         let Some(target) = row.target else {
             self.notice = EntrySelection::NoTarget.notice().to_owned();
             return Ok(EntrySelection::NoTarget);
         };
-        let answer = routes(
-            REVEAL_ENTRY,
-            json!({ "source": row.source, "target": target }),
-        )?;
+        let answer = routes(REVEAL_ENTRY, json!({ "source": row.source, "target": target }))?;
         let selection = match (answer["status"].as_str(), answer["reason"].as_str()) {
             (Some("ok"), _) => EntrySelection::Shown,
             (_, Some("stale_session")) => EntrySelection::OldSession,
@@ -202,11 +190,7 @@ impl AnimationInspection {
         self.act(STEP_PREVIEW, json!({ "delta": delta }), routes)
     }
 
-    pub fn play_preview_state(
-        &mut self,
-        index: usize,
-        routes: InspectorRoutes<'_>,
-    ) -> Result<(), String> {
+    pub fn play_preview_state(&mut self, index: usize, routes: InspectorRoutes<'_>) -> Result<(), String> {
         let Some(state) = self.preview_states.get(index).cloned() else {
             return Ok(());
         };
@@ -226,12 +210,7 @@ impl AnimationInspection {
         self.act(CLOSE_PREVIEW, json!({}), routes)
     }
 
-    fn act(
-        &mut self,
-        route: &str,
-        arguments: Value,
-        routes: InspectorRoutes<'_>,
-    ) -> Result<(), String> {
+    fn act(&mut self, route: &str, arguments: Value, routes: InspectorRoutes<'_>) -> Result<(), String> {
         let answer = routes(route, arguments)?;
         self.refresh(routes)?;
         self.notice = if answer["status"] == "ok" {
@@ -245,32 +224,23 @@ impl AnimationInspection {
     fn forget(&mut self, status: String) {
         let notice = std::mem::take(&mut self.notice);
         *self = Self {
-            notice: if self.source.is_some() {
-                String::new()
-            } else {
-                notice
-            },
+            notice: if self.source.is_some() { String::new() } else { notice },
             status,
             ..Self::default()
         };
     }
 
     fn read(&mut self, answer: &Value) -> Result<(), String> {
-        let source = answer["source"]
-            .as_str()
-            .ok_or("A reading names no source")?;
+        let source = answer["source"].as_str().ok_or("A reading names no source")?;
         if self.source.as_deref() != Some(source) {
             self.notice.clear();
         }
         let previewing = answer["previewing"] == true;
         let frame = answer["frame"].as_u64().unwrap_or_default();
         let animators: Vec<(String, AnimatorInspection)> =
-            entities(answer, "animators", |entry| {
-                from_value(entry["inspection"].clone())
-            })?;
-        let sprites: Vec<(String, Vec<PlaybackRow>)> = entities(answer, "sprites", |entry| {
-            from_value(entry["playbacks"].clone())
-        })?;
+            entities(answer, "animators", |entry| from_value(entry["inspection"].clone()))?;
+        let sprites: Vec<(String, Vec<PlaybackRow>)> =
+            entities(answer, "sprites", |entry| from_value(entry["playbacks"].clone()))?;
         let history: Vec<PlaybackHistoryEntry> =
             from_value(answer["history"].clone()).map_err(|error| error.to_string())?;
 
@@ -367,9 +337,7 @@ impl Reading<'_> {
             ));
         }
         for transition in &blending.transitions {
-            let target = transition
-                .source_node
-                .and_then(|node| inspection.node_target(node));
+            let target = transition.source_node.and_then(|node| inspection.node_target(node));
             rows.push(self.row(transition_line(entity, transition), target));
         }
         rows
@@ -378,10 +346,7 @@ impl Reading<'_> {
     fn pose_graph(&self, entity: &str, inspection: &AnimatorInspection) -> Vec<AnimationRow> {
         let pose_graph = &inspection.pose_graph;
         let mut rows = vec![self.row(
-            format!(
-                "{entity} speed {:.2}, LOD {}",
-                pose_graph.speed, pose_graph.lod_level
-            ),
+            format!("{entity} speed {:.2}, LOD {}", pose_graph.speed, pose_graph.lod_level),
             None,
         )];
         for node in &pose_graph.active_nodes {
@@ -394,25 +359,14 @@ impl Reading<'_> {
             let time = channel
                 .normalized_time
                 .map_or_else(String::new, |time| format!(" at {time:.2}"));
-            rows.push(
-                self.row(
-                    format!(
-                        "{entity} channel {}: {}{time}",
-                        channel.channel, channel.state_name
-                    ),
-                    channel
-                        .source_node
-                        .and_then(|node| inspection.node_target(node)),
-                ),
-            );
+            rows.push(self.row(
+                format!("{entity} channel {}: {}{time}", channel.channel, channel.state_name),
+                channel.source_node.and_then(|node| inspection.node_target(node)),
+            ));
         }
         for parameter in &pose_graph.parameters {
             rows.push(self.row(
-                format!(
-                    "{entity} {} = {}",
-                    parameter.name,
-                    parameter_text(parameter.value)
-                ),
+                format!("{entity} {} = {}", parameter.name, parameter_text(parameter.value)),
                 None,
             ));
         }
@@ -443,11 +397,7 @@ impl Reading<'_> {
             };
             let who = format!("{} {}", entry.frame, short(&entity));
             let (text, target) = match &entry.event {
-                PlaybackHistoryEvent::Started {
-                    handle,
-                    owner,
-                    asset,
-                } => {
+                PlaybackHistoryEvent::Started { handle, owner, asset } => {
                     if let Some(asset) = asset {
                         started.insert((entity.clone(), handle.id()), *asset);
                     }
@@ -550,11 +500,7 @@ fn playback_line(entity: &str, row: &PlaybackRow) -> String {
 }
 
 fn transition_line(entity: &str, transition: &TransitionInspection) -> String {
-    let interrupted = if transition.interrupted {
-        ", cut in"
-    } else {
-        ""
-    };
+    let interrupted = if transition.interrupted { ", cut in" } else { "" };
     let frozen = if transition.from_frozen_pose {
         ", from a held pose"
     } else {

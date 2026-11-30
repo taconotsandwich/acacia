@@ -31,8 +31,7 @@ unsafe impl Sync for Registration {}
 impl Registration {
     pub fn validate(callbacks: &sdk::FfiAudioProcessorDescriptor) -> Result<(), AudioError> {
         if callbacks.abi_version != sdk::AUDIO_PROCESSOR_ABI_VERSION
-            || callbacks.struct_size as usize
-                != std::mem::size_of::<sdk::FfiAudioProcessorDescriptor>()
+            || callbacks.struct_size as usize != std::mem::size_of::<sdk::FfiAudioProcessorDescriptor>()
         {
             return Err(invalid("processor ABI version or descriptor size mismatch"));
         }
@@ -41,9 +40,7 @@ impl Registration {
             || callbacks.process.is_none()
             || callbacks.reset.is_none()
         {
-            return Err(invalid(
-                "create, destroy, process and reset callbacks are required",
-            ));
+            return Err(invalid("create, destroy, process and reset callbacks are required"));
         }
         Ok(())
     }
@@ -112,18 +109,11 @@ impl Instance {
         let mut state = std::ptr::null_mut();
         // SAFETY: `create` was checked non-null at registration and receives the
         // registration context, a live format and a writable instance slot.
-        let created = unsafe {
-            registration.callbacks.create.unwrap()(
-                registration.callbacks.context,
-                &format,
-                &mut state,
-            )
-        };
+        let created =
+            unsafe { registration.callbacks.create.unwrap()(registration.callbacks.context, &format, &mut state) };
         let Some(state) = NonNull::new(state) else {
             registration.failure();
-            return Err(invalid(
-                "processor creation failed or returned a null instance",
-            ));
+            return Err(invalid("processor creation failed or returned a null instance"));
         };
         registration.instances.fetch_add(1, Ordering::Relaxed);
         let instance = Self {
@@ -145,13 +135,7 @@ impl Instance {
         }
     }
 
-    pub fn process(
-        &mut self,
-        buffer: &mut [f32],
-        frames: usize,
-        channels: usize,
-        sample_rate: u32,
-    ) {
+    pub fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
         let valid = channels == self.format.channels as usize
             && sample_rate == self.format.sample_rate
             && frames <= self.format.max_frames as usize
@@ -172,11 +156,7 @@ impl Instance {
         // SAFETY: `state` is a live instance and `samples` holds `frames *
         // channels` writable samples for this call, as the SDK requires.
         let success = unsafe {
-            self.registration.callbacks.process.unwrap()(
-                self.state.as_ptr(),
-                samples.as_mut_ptr(),
-                frames as u32,
-            )
+            self.registration.callbacks.process.unwrap()(self.state.as_ptr(), samples.as_mut_ptr(), frames as u32)
         };
         if success != 1 {
             self.fail();

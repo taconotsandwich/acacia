@@ -36,10 +36,7 @@ fn rendered_energy(cap: AmbisonicOrder, layout: &SpeakerLayout, direction: Vec3)
     let mut harness = Harness::new(layout.clone());
     harness.audio.set_soundfield_order_cap(cap);
     let (clip, _) = encoded_clip(FIELD, direction);
-    harness
-        .audio
-        .play_soundfield(&clip, FIELD, &looping())
-        .unwrap();
+    harness.audio.play_soundfield(&clip, FIELD, &looping()).unwrap();
     let output = harness.render(4_800, 128);
     let mut energy = vec![0.0; harness.channels];
     for frame in output.chunks_exact(harness.channels) {
@@ -67,10 +64,7 @@ fn a_cap_decodes_a_higher_order_field_as_the_lower_order_of_its_direction() {
     let mut harness = Harness::new(layout.clone());
     harness.audio.set_soundfield_order_cap(AmbisonicOrder(1));
     let (clip, tone) = encoded_clip(FIELD, direction);
-    harness
-        .audio
-        .play_soundfield(&clip, FIELD, &looping())
-        .unwrap();
+    harness.audio.play_soundfield(&clip, FIELD, &looping()).unwrap();
     let output = harness.render(2_048, 128);
     let gains = decoded_gains(AmbisonicOrder(1), &layout, direction);
     assert_gains(&output, &tone, &gains, harness.channels);
@@ -118,27 +112,17 @@ fn rotating_a_field_keeps_it_under_the_cap() {
     let mut harness = Harness::new(layout.clone());
     harness.audio.set_soundfield_order_cap(AmbisonicOrder(1));
     let (clip, tone) = encoded_clip(FIELD, direction);
-    let voice = harness
-        .audio
-        .play_soundfield(&clip, FIELD, &looping())
-        .unwrap();
+    let voice = harness.audio.play_soundfield(&clip, FIELD, &looping()).unwrap();
     harness.render(128, 128);
-    harness
-        .audio
-        .rotate_soundfield(voice, FIELD, rotation)
-        .unwrap();
+    harness.audio.rotate_soundfield(voice, FIELD, rotation).unwrap();
     let output = harness.render(1_024, 128);
 
     let encoded = AmbisonicOrder(1).encoding_matrix(direction).unwrap();
-    let decoder = AmbisonicOrder(1)
-        .rotated_decoding_matrix(&layout, rotation)
-        .unwrap();
+    let decoder = AmbisonicOrder(1).rotated_decoding_matrix(&layout, rotation).unwrap();
     let gains: Vec<f32> = (0..decoder.output_channels())
         .map(|row| {
             (0..decoder.input_channels())
-                .map(|column| {
-                    (decoder).gain(row, column).unwrap() * (encoded).gain(column, 0).unwrap()
-                })
+                .map(|column| (decoder).gain(row, column).unwrap() * (encoded).gain(column, 0).unwrap())
                 .sum()
         })
         .collect();

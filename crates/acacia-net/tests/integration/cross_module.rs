@@ -35,16 +35,14 @@ use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::interest::{InterestConfig, InterestPlugin, InterestTracker};
 use acacia_net::interpolation::{InterpolationPlugin, RenderClock, SnapshotBuffer};
-use acacia_net::prediction::{
-    Predicted, PredictedState, PredictionPlugin, PredictionReplicationBridge,
-};
+use acacia_net::prediction::{Predicted, PredictedState, PredictionPlugin, PredictionReplicationBridge};
 use acacia_net::replication::{
-    InboundEntityDomain, NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry,
-    ReplicationAcks, ReplicationApplied, ReplicationClock, ReplicationPlugin,
+    InboundEntityDomain, NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks,
+    ReplicationApplied, ReplicationClock, ReplicationPlugin,
 };
 use acacia_net::{
-    Interpolated, NetPlugin, NetworkSession, NetworkValidator, Replicated, ValidationBaseline,
-    ValidationCtx, ValidatorRegistry, ViolationKind,
+    Interpolated, NetPlugin, NetworkSession, NetworkValidator, Replicated, ValidationBaseline, ValidationCtx,
+    ValidatorRegistry, ViolationKind,
 };
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -63,9 +61,7 @@ struct Position {
 
 impl Position {
     fn from_vec(v: Vec3) -> Self {
-        Self {
-            xyz: [v.x, v.y, v.z],
-        }
+        Self { xyz: [v.x, v.y, v.z] }
     }
     fn vec(&self) -> Vec3 {
         Vec3::new(self.xyz[0], self.xyz[1], self.xyz[2])
@@ -107,12 +103,7 @@ impl ReplicatedVelocity {
 }
 
 impl NetworkValidator for ReplicatedVelocity {
-    fn validate(
-        &self,
-        _prev: &Self,
-        _dt: f32,
-        ctx: &ValidationCtx<'_>,
-    ) -> Result<(), ViolationKind> {
+    fn validate(&self, _prev: &Self, _dt: f32, ctx: &ValidationCtx<'_>) -> Result<(), ViolationKind> {
         if self.vec().length() > ctx.max_velocity {
             Err(ViolationKind::OverSpeed)
         } else {

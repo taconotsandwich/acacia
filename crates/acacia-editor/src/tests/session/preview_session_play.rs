@@ -41,11 +41,7 @@ fn entering_and_leaving_play_reach_every_preview() {
 #[test]
 fn a_default_preview_ends_on_the_first_event_that_reaches_it() {
     let (_temp, mut session) = play_session(FixtureBackend::default());
-    session.open_preview(
-        "test.default",
-        PreviewSubject::World,
-        Box::new(DefaultPreview),
-    );
+    session.open_preview("test.default", PreviewSubject::World, Box::new(DefaultPreview));
 
     session.enter_play_mode().unwrap();
 
@@ -100,10 +96,7 @@ fn stopping_play_for_a_script_reload_counts_as_leaving_play() {
 
     session.stop_play_for_script_reload().unwrap();
 
-    assert_eq!(
-        heard(&opened_during_play),
-        torn_down_by(PreviewEvent::PlayExited)
-    );
+    assert_eq!(heard(&opened_during_play), torn_down_by(PreviewEvent::PlayExited));
 }
 
 fn close_world_document(session: &mut EditorSession) {

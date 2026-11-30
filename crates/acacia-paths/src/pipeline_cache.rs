@@ -71,10 +71,7 @@ impl DiskPipelineCache {
         }
         let length = u64::from_le_bytes(bytes[40..48].try_into().expect("fixed slice"));
         let payload = &bytes[HEADER..];
-        if length != payload.len() as u64
-            || payload.is_empty()
-            || Sha256::digest(payload)[..] != bytes[48..HEADER]
-        {
+        if length != payload.len() as u64 || payload.is_empty() || Sha256::digest(payload)[..] != bytes[48..HEADER] {
             return Ok(None);
         }
         drop(lock);
@@ -83,10 +80,7 @@ impl DiskPipelineCache {
 
     pub fn save(&self, payload: &[u8]) -> io::Result<()> {
         if payload.is_empty() || payload.len() > MAX_PIPELINE_CACHE_BYTES {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "pipeline cache size limit",
-            ));
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "pipeline cache size limit"));
         }
         let directory = self.path.parent().expect("cache has parent");
         fs::create_dir_all(directory)?;

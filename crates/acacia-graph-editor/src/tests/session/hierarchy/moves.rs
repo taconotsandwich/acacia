@@ -19,9 +19,7 @@ fn a_transition_stands_inside_a_region_and_a_move_out_of_it_cuts_the_wires() {
     assert!(session.graphs().graph_node_accepts(&other_id, &a_id));
     assert!(!session.graphs().graph_node_accepts(&a_id, &other_id));
     let before = document(&session);
-    let (moved, _) = session
-        .graphs_mut()
-        .move_graph_node_to_region(&a_id, Some(&other_id));
+    let (moved, _) = session.graphs_mut().move_graph_node_to_region(&a_id, Some(&other_id));
     assert!(moved.is_success(), "{}", moved.message);
     let after = document(&session);
     assert_eq!(after.node(a.id).unwrap().parent, Some(other.id));
@@ -48,21 +46,13 @@ fn a_move_goes_only_where_the_schema_lets_it_stand() {
     assert!(session.graphs_mut().navigate_graph_region(0).is_success());
 
     // A state stands only at the top level.
-    assert!(
-        !session
-            .graphs()
-            .graph_node_accepts(&machine_id, &state.id.to_string())
-    );
+    assert!(!session.graphs().graph_node_accepts(&machine_id, &state.id.to_string()));
     let (refused, _) = session
         .graphs_mut()
         .move_graph_node_to_region(&state.id.to_string(), Some(&machine_id));
     assert!(!refused.is_success());
     // A container cannot go inside itself.
-    assert!(
-        !session
-            .graphs()
-            .graph_node_accepts(&inner.id.to_string(), &machine_id)
-    );
+    assert!(!session.graphs().graph_node_accepts(&inner.id.to_string(), &machine_id));
     let (refused, _) = session
         .graphs_mut()
         .move_graph_node_to_region(&machine_id, Some(&inner.id.to_string()));
@@ -70,14 +60,9 @@ fn a_move_goes_only_where_the_schema_lets_it_stand() {
     assert_eq!(document(&session).node(state.id).unwrap().parent, None);
 
     // A step that moves out lands one level up and carries nothing else.
-    let (out, _) = session
-        .graphs_mut()
-        .move_graph_node_out(&held.id.to_string());
+    let (out, _) = session.graphs_mut().move_graph_node_out(&held.id.to_string());
     assert!(out.is_success(), "{}", out.message);
-    assert_eq!(
-        document(&session).node(held.id).unwrap().parent,
-        Some(machine.id)
-    );
+    assert_eq!(document(&session).node(held.id).unwrap().parent, Some(machine.id));
 
     // A container takes what it holds along, and an ordered one ranks arrivals last.
     let (moved, _) = session
@@ -113,9 +98,7 @@ fn ordered_children_take_the_order_a_drag_gives_and_keep_it_through_a_reopen() {
     assert_eq!(child_ids(&document(&session), sequence.id), [a, b, c]);
     assert_eq!(document(&session).node(c).unwrap().order, Some(2));
 
-    let (dragged, _) = session
-        .graphs_mut()
-        .move_graph_node(&c.to_string(), 0.0, -50.0);
+    let (dragged, _) = session.graphs_mut().move_graph_node(&c.to_string(), 0.0, -50.0);
     assert!(dragged.is_success(), "{}", dragged.message);
     assert_eq!(child_ids(&document(&session), sequence.id), [c, a, b]);
 
@@ -126,26 +109,17 @@ fn ordered_children_take_the_order_a_drag_gives_and_keep_it_through_a_reopen() {
     assert!(session.redo().is_success());
     assert_eq!(child_ids(&document(&session), sequence.id), [c, a, b]);
 
-    let (dragged, _) = session
-        .graphs_mut()
-        .move_graph_node(&a.to_string(), 0.0, 500.0);
+    let (dragged, _) = session.graphs_mut().move_graph_node(&a.to_string(), 0.0, 500.0);
     assert!(dragged.is_success(), "{}", dragged.message);
     assert_eq!(child_ids(&document(&session), sequence.id), [c, b, a]);
     let authored = document(&session);
     assert_eq!(child_ids(&saved(&session), sequence.id), [c, b, a]);
 
-    let asset = session
-        .graphs()
-        .graph_snapshot()
-        .unwrap()
-        .asset_id
-        .to_string();
+    let asset = session.graphs().graph_snapshot().unwrap().asset_id.to_string();
     drop(session);
     let project_dir = temp.path().join("sample-project");
     let (mut reopened, _) = EditorSession::open_project(&project_dir).unwrap();
-    reopened
-        .graphs_mut()
-        .replace_graph_schemas(vec![schema()], None);
+    reopened.graphs_mut().replace_graph_schemas(vec![schema()], None);
     let opened = reopened.graphs_mut().open_graph_asset(&asset);
     assert!(opened.is_success(), "{}", opened.message);
     assert_eq!(document(&reopened), authored);

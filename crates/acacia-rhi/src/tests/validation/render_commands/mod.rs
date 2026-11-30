@@ -1,14 +1,11 @@
 use std::ops::Range;
 
 use crate::{
-    BufferSlice, BufferUsages, Color, DepthStencilState, IndexFormat, PrimitiveTopology,
-    RenderCommand, TextureFormat, VertexAttribute, VertexBufferLayout, VertexFormat,
-    VertexStepMode,
+    BufferSlice, BufferUsages, Color, DepthStencilState, IndexFormat, PrimitiveTopology, RenderCommand, TextureFormat,
+    VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode,
 };
 
-use super::command_test_support::{
-    assert_invalid, capabilities, render_fixture, render_pipeline, validate_render,
-};
+use super::command_test_support::{assert_invalid, capabilities, render_fixture, render_pipeline, validate_render};
 
 #[test]
 fn viewport_state_must_be_finite_and_within_device_limits() {
@@ -63,25 +60,10 @@ fn viewport_state_must_be_finite_and_within_device_limits() {
 fn scissor_rectangles_must_fit_the_attachment() {
     let capabilities = capabilities();
     let (descriptor, resolver) = render_fixture(1, 1, None);
-    let scissor = |x, y, width, height| RenderCommand::SetScissorRect {
-        x,
-        y,
-        width,
-        height,
-    };
+    let scissor = |x, y, width, height| RenderCommand::SetScissorRect { x, y, width, height };
 
-    validate_render(
-        descriptor.clone(),
-        vec![scissor(0, 0, 8, 8)],
-        &capabilities,
-        &resolver,
-    )
-    .unwrap();
-    for command in [
-        scissor(1, 0, 8, 8),
-        scissor(0, 1, 8, 8),
-        scissor(u32::MAX, 0, 1, 1),
-    ] {
+    validate_render(descriptor.clone(), vec![scissor(0, 0, 8, 8)], &capabilities, &resolver).unwrap();
+    for command in [scissor(1, 0, 8, 8), scissor(0, 1, 8, 8), scissor(u32::MAX, 0, 1, 1)] {
         assert_invalid(
             validate_render(descriptor.clone(), vec![command], &capabilities, &resolver),
             "scissor rectangle exceeds the render attachment",
@@ -142,13 +124,7 @@ fn vertex_buffer_offsets_must_be_four_byte_aligned() {
         },
     };
 
-    validate_render(
-        descriptor.clone(),
-        vec![vertex(4)],
-        &capabilities,
-        &resolver,
-    )
-    .unwrap();
+    validate_render(descriptor.clone(), vec![vertex(4)], &capabilities, &resolver).unwrap();
     assert_invalid(
         validate_render(descriptor, vec![vertex(2)], &capabilities, &resolver),
         "vertex buffer offset is not four-byte aligned",
@@ -404,12 +380,7 @@ fn indexed_draw_range_respects_the_index_format() {
     )
     .unwrap();
     assert_invalid(
-        validate_render(
-            descriptor,
-            commands(IndexFormat::Uint32),
-            &capabilities,
-            &resolver,
-        ),
+        validate_render(descriptor, commands(IndexFormat::Uint32), &capabilities, &resolver),
         "index range exceeds the bound slice",
     );
 }

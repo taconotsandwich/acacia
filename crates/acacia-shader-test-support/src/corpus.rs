@@ -26,20 +26,13 @@ pub fn artifact_directory() -> tempfile::TempDir {
     tempfile::tempdir().unwrap()
 }
 
-pub fn assert_json_round_trip<T: Serialize + DeserializeOwned + PartialEq + Debug>(
-    value: &T,
-    context: &str,
-) {
+pub fn assert_json_round_trip<T: Serialize + DeserializeOwned + PartialEq + Debug>(value: &T, context: &str) {
     let json = serde_json::to_string_pretty(value).unwrap();
     let parsed: T = serde_json::from_str(&json).unwrap();
     assert_eq!(&parsed, value, "{context}");
 }
 
-pub fn assert_json_bytes_equal<T: DeserializeOwned + PartialEq + Debug>(
-    bytes: &[u8],
-    expected: &T,
-    context: &str,
-) {
+pub fn assert_json_bytes_equal<T: DeserializeOwned + PartialEq + Debug>(bytes: &[u8], expected: &T, context: &str) {
     let parsed: T = serde_json::from_slice(bytes).unwrap();
     assert_eq!(&parsed, expected, "{context}");
 }
@@ -229,12 +222,7 @@ macro_rules! assert_registries_emit {
                 "path '{name}' must embed the content key"
             );
             assert_eq!(
-                path.parent()
-                    .unwrap()
-                    .file_name()
-                    .unwrap()
-                    .to_str()
-                    .unwrap(),
+                path.parent().unwrap().file_name().unwrap().to_str().unwrap(),
                 artifact.target.dir_name()
             );
             let bytes = std::fs::read(path).unwrap();
@@ -243,21 +231,9 @@ macro_rules! assert_registries_emit {
         for (path, reflection) in reflection_paths.iter().zip(&report.reflections) {
             let name = path.file_name().unwrap().to_str().unwrap();
             assert_eq!(name, reflection.file_name());
-            assert_eq!(
-                path.parent()
-                    .unwrap()
-                    .file_name()
-                    .unwrap()
-                    .to_str()
-                    .unwrap(),
-                "reflect"
-            );
+            assert_eq!(path.parent().unwrap().file_name().unwrap().to_str().unwrap(), "reflect");
             let bytes = std::fs::read(path).unwrap();
-            $crate::corpus::assert_json_bytes_equal(
-                &bytes,
-                reflection,
-                &format!("{name}: reflection round-trip"),
-            );
+            $crate::corpus::assert_json_bytes_equal(&bytes, reflection, &format!("{name}: reflection round-trip"));
         }
     }};
 }

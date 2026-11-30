@@ -56,8 +56,7 @@ impl Analysis {
                     Target::Binary(name) => krate.target == name && kinds.contains(&"bin"),
                     Target::Example(name) => krate.target == name && kinds.contains(&"example"),
                     Target::Test(name) => {
-                        krate.target == name
-                            && kinds.iter().any(|kind| matches!(*kind, "test" | "bench"))
+                        krate.target == name && kinds.iter().any(|kind| matches!(*kind, "test" | "bench"))
                     }
                 }
         })
@@ -69,13 +68,7 @@ impl Analysis {
         self.krate(package, Target::Binary(bin))
     }
 
-    fn reached(
-        &self,
-        krate: usize,
-        entries: Vec<Id>,
-        words: &[String],
-        compiler: Compiler,
-    ) -> BTreeSet<Site> {
+    fn reached(&self, krate: usize, entries: Vec<Id>, words: &[String], compiler: Compiler) -> BTreeSet<Site> {
         let program = &self.workspace.program;
         let key = (krate, entries, program.dispatching(words), compiler);
         if let Some(found) = self.reached.borrow().get(&key) {
@@ -83,11 +76,7 @@ impl Analysis {
         }
         let mut contexts = self.sites.borrow_mut();
         let sites = contexts
-            .entry((
-                key.2.clone(),
-                key.3.test.then_some(krate),
-                key.3.features.clone(),
-            ))
+            .entry((key.2.clone(), key.3.test.then_some(krate), key.3.features.clone()))
             .or_insert_with(|| {
                 sites::sites(
                     &self.workspace,
@@ -129,9 +118,7 @@ impl Analysis {
             .iter()
             .enumerate()
             .filter(|(_, item)| match item.test {
-                Some(test) => {
-                    !test.named || selects(&test_name(&item.module, &item.name), test.ignored)
-                }
+                Some(test) => !test.named || selects(&test_name(&item.module, &item.name), test.ignored),
                 None => item.kind == Kind::Anonymous,
             })
             .map(|(at, _)| (krate, at))
@@ -148,19 +135,12 @@ impl Analysis {
     }
 
     /// The sites `main` of `krate` reaches when its arguments are `words`.
-    pub(super) fn main(
-        &self,
-        krate: usize,
-        words: &[String],
-        features: Option<&Features>,
-    ) -> BTreeSet<Site> {
+    pub(super) fn main(&self, krate: usize, words: &[String], features: Option<&Features>) -> BTreeSet<Site> {
         let items = &self.workspace.program.crates[krate].unit.items;
         let entries = items
             .iter()
             .enumerate()
-            .filter(|(_, item)| {
-                item.name == "main" && item.module.is_empty() && item.owners.is_empty()
-            })
+            .filter(|(_, item)| item.name == "main" && item.module.is_empty() && item.owners.is_empty())
             .map(|(at, _)| (krate, at))
             .collect();
         let test = self.workspace.program.crates[krate]

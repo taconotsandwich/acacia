@@ -47,10 +47,7 @@ fn editor_viewport_renders_ui_after_2d_world_before_composite() {
         camera_ui < ui,
         "overlay UI must draw after camera-space UI, got {ids:?}"
     );
-    assert!(
-        ui < composite,
-        "composite must present after UI overlay, got {ids:?}"
-    );
+    assert!(ui < composite, "composite must present after UI overlay, got {ids:?}");
     assert!(
         immediate_depth < tonemap,
         "depth-tested immediate draws must run before tonemapping, got {ids:?}"

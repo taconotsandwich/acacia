@@ -42,30 +42,17 @@ fn disconnect_cascade_drops_per_module_state() {
     let mut server = build_full_server(&fabric, 8050);
     let mut client = build_client_rep_velocity(&fabric, 8051);
 
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(8050))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(8050)).unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s
-                .world
-                .resource::<NetworkSession>()
-                .connections()
-                .is_empty(),
+            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
             50
         ),
         "no connection"
     );
-    let conn = *server
-        .world
-        .resource::<NetworkSession>()
-        .connections()
-        .first()
-        .unwrap();
+    let conn = *server.world.resource::<NetworkSession>().connections().first().unwrap();
 
     // Populate per-module state for the connection:
     // - InterestTracker::client_sets[conn]
@@ -73,10 +60,9 @@ fn disconnect_cascade_drops_per_module_state() {
     // - ValidationBaseline (via NetworkOwner)
     let server_entity = server.world.spawn();
     server.world.insert(server_entity, NetworkOwner(conn));
-    server.world.insert(
-        server_entity,
-        ReplicatedVelocity::from_vec(Vec3::splat(1.0)),
-    );
+    server
+        .world
+        .insert(server_entity, ReplicatedVelocity::from_vec(Vec3::splat(1.0)));
     // Track the entity at the origin (within the 10_000m interest
     // radius). Add the client and set its view origin so the
     // tracker's relevancy set includes the entity, and the
@@ -96,11 +82,7 @@ fn disconnect_cascade_drops_per_module_state() {
 
     // Verify state is populated.
     assert!(
-        server
-            .world
-            .resource::<ReplicationAcks>()
-            .get(conn)
-            .is_some(),
+        server.world.resource::<ReplicationAcks>().get(conn).is_some(),
         "ReplicationAcks should have an entry for conn before disconnect"
     );
     assert!(
@@ -137,10 +119,7 @@ fn disconnect_cascade_drops_per_module_state() {
         &mut server,
         &mut client,
         |s, _c| {
-            s.world
-                .resource::<NetworkSession>()
-                .connections()
-                .is_empty()
+            s.world.resource::<NetworkSession>().connections().is_empty()
                 && s.world.resource::<ReplicationAcks>().get(conn).is_none()
         },
         100,
@@ -155,11 +134,7 @@ fn disconnect_cascade_drops_per_module_state() {
     //   - InterestTracker::client_sets[conn] dropped
     //   - ValidationBaseline entries for owned entities dropped
     assert!(
-        server
-            .world
-            .resource::<ReplicationAcks>()
-            .get(conn)
-            .is_none(),
+        server.world.resource::<ReplicationAcks>().get(conn).is_none(),
         "ReplicationAcks should drop conn entry"
     );
     assert!(
@@ -197,30 +172,17 @@ fn interpolation_disconnect_resets_render_clock_with_fanout() {
     let mut server = build_server_rep_position(&fabric, 8060);
     let mut client = build_client_rep_plus_interp(&fabric, 8061);
 
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(8060))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(8060)).unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s
-                .world
-                .resource::<NetworkSession>()
-                .connections()
-                .is_empty(),
+            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
             50
         ),
         "no connection"
     );
-    let conn = *client
-        .world
-        .resource::<NetworkSession>()
-        .connections()
-        .first()
-        .unwrap();
+    let conn = *client.world.resource::<NetworkSession>().connections().first().unwrap();
 
     let server_entity = server.world.spawn();
     server
@@ -246,8 +208,5 @@ fn interpolation_disconnect_resets_render_clock_with_fanout() {
     client.update();
 
     let rc = client.world.resource::<RenderClock>();
-    assert_eq!(
-        rc.latest_server_tick, 0,
-        "RenderClock should reset on disconnect"
-    );
+    assert_eq!(rc.latest_server_tick, 0, "RenderClock should reset on disconnect");
 }

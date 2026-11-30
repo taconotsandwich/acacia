@@ -27,14 +27,8 @@ pub fn register_tilemap_animator_descriptor(registry: &mut NodeComponentRegistry
             "Clip".into(),
             acacia_binary::Value::String(animator.clip().id().to_string()),
         );
-        table.insert(
-            "Speed".into(),
-            acacia_binary::Value::Float(animator.speed() as f64),
-        );
-        table.insert(
-            "Autoplay".into(),
-            acacia_binary::Value::Boolean(animator.autoplay()),
-        );
+        table.insert("Speed".into(), acacia_binary::Value::Float(animator.speed() as f64));
+        table.insert("Autoplay".into(), acacia_binary::Value::Boolean(animator.autoplay()));
         Ok(Some(acacia_binary::Value::Table(table)))
     });
 
@@ -62,10 +56,7 @@ pub fn register_tilemap_animator_descriptor(registry: &mut NodeComponentRegistry
     #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut table = acacia_binary::Table::new();
-        table.insert(
-            "Clip".into(),
-            acacia_binary::Value::String(AssetId::NIL.to_string()),
-        );
+        table.insert("Clip".into(), acacia_binary::Value::String(AssetId::NIL.to_string()));
         table.insert("Speed".into(), acacia_binary::Value::Float(1.0));
         table.insert("Autoplay".into(), acacia_binary::Value::Boolean(false));
         Ok(acacia_binary::Value::Table(table))
@@ -86,16 +77,12 @@ pub fn register_tilemap_animator_descriptor(registry: &mut NodeComponentRegistry
             "Clip",
             desc::FieldType::AssetRef { asset_type: None },
         ));
-        descriptor.fields.push(desc::field_descriptor!(
-            "Speed",
-            "Speed",
-            desc::FieldType::F32,
-        ));
-        descriptor.fields.push(desc::field_descriptor!(
-            "Autoplay",
-            "Autoplay",
-            desc::FieldType::Bool,
-        ));
+        descriptor
+            .fields
+            .push(desc::field_descriptor!("Speed", "Speed", desc::FieldType::F32,));
+        descriptor
+            .fields
+            .push(desc::field_descriptor!("Autoplay", "Autoplay", desc::FieldType::Bool,));
         descriptor
     };
 

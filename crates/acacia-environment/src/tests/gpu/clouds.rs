@@ -47,8 +47,7 @@ pub(crate) fn noise(app: &mut App, gpu: &GpuDevice, red: [u8; 2]) {
     let base: Vec<u8> = (0..8).flat_map(|i| [red[i % 2], 0, 0, 0]).collect();
     let base = upload_volume(gpu, 2, &base).unwrap();
     let detail = upload_volume(gpu, 1, &[0; 4]).unwrap();
-    app.world.resource_mut::<CloudNoiseState>().textures =
-        Some(std::sync::Arc::new([base, detail]));
+    app.world.resource_mut::<CloudNoiseState>().textures = Some(std::sync::Arc::new([base, detail]));
 }
 
 pub(super) fn aim(app: &mut App, gpu: &GpuDevice, entity: Entity, position: Vec3, direction: Vec3) {
@@ -59,11 +58,7 @@ pub(super) fn aim(app: &mut App, gpu: &GpuDevice, entity: Entity, position: Vec3
             ..GlobalTransform3D::identity()
         },
     );
-    let up = if direction.y.abs() > 0.9 {
-        Vec3::Z
-    } else {
-        Vec3::Y
-    };
+    let up = if direction.y.abs() > 0.9 { Vec3::Z } else { Vec3::Y };
     let view = look_to_mat4(position, direction, up);
     let (near, far) = (0.1, 100_000.0);
     let proj = orthographic(-1.0, 1.0, -1.0, 1.0, near, far);
@@ -95,11 +90,7 @@ fn transport(app: &mut App, gpu: &GpuDevice) -> Option<Vec4> {
     graph.add_pass("scene_depth", |builder| {
         builder.write_depth("depth", acacia_gpu::api::TextureFormat::Depth32Float);
     });
-    cloud_render::build_march(
-        &mut graph,
-        &app.world,
-        acacia_render3d::CloudQuality::Reference,
-    );
+    cloud_render::build_march(&mut graph, &app.world, acacia_render3d::CloudQuality::Reference);
     if !graph.has_resource(cloud_render::TRANSPORT) {
         return None;
     }
@@ -114,11 +105,7 @@ fn transport(app: &mut App, gpu: &GpuDevice) -> Option<Vec4> {
     }
     super::execute(app, gpu, &mut graph, &mut TexturePool::new());
     let kept = graph.take_kept_textures();
-    let handle = kept
-        .iter()
-        .find(|(name, _)| name == "cloud_transport")
-        .unwrap()
-        .1;
+    let handle = kept.iter().find(|(name, _)| name == "cloud_transport").unwrap().1;
     let textures = app.world.resource::<TextureStore>();
     let result = super::read_texture_rgba(gpu, textures.texture(handle).unwrap(), 0, SIZE)[0];
     drop(textures);
@@ -168,21 +155,13 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     // A uniform 100 km path at 1e-5 / m has unit optical depth.
     assert_transport(opaque, Vec4::new(0.0, 0.0, 0.0, (-1.0f32).exp()), 0.0005);
     for altitude in [0.0, 4000.0] {
-        aim(
-            &mut app,
-            gpu,
-            camera,
-            Vec3::new(0.0, altitude, 0.0),
-            Vec3::X,
-        );
+        aim(&mut app, gpu, camera, Vec3::new(0.0, altitude, 0.0), Vec3::X);
         assert_transport(transport(&mut app, gpu).unwrap(), Vec4::W, 0.0);
     }
     aim(&mut app, gpu, camera, inside, Vec3::X);
-    app.world
-        .set_component_enabled::<VolumetricClouds>(cloud, false);
+    app.world.set_component_enabled::<VolumetricClouds>(cloud, false);
     assert!(transport(&mut app, gpu).is_none());
-    app.world
-        .set_component_enabled::<VolumetricClouds>(cloud, true);
+    app.world.set_component_enabled::<VolumetricClouds>(cloud, true);
     assert_eq!(transport(&mut app, gpu), Some(opaque));
     for extinction in [0.0, f32::NAN] {
         app.world
@@ -249,9 +228,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     aim(&mut app, gpu, camera, Vec3::new(2500.0, 0.0, 0.0), Vec3::Y);
     app.world.insert_resource(Time::new());
     let before = transport(&mut app, gpu).unwrap();
-    app.world
-        .resource_mut::<Time>()
-        .advance_seconds_before_schedule(5.0);
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(5.0);
     let moved = transport(&mut app, gpu).unwrap();
     assert!(
         before.w - moved.w > 0.5,
@@ -269,11 +246,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             ..uniform
         },
     );
-    let primary = spawn_light(
-        &mut app,
-        sun(AtmosphereLight::Primary, Vec3::ONE, 10.0),
-        Vec3::Y,
-    );
+    let primary = spawn_light(&mut app, sun(AtmosphereLight::Primary, Vec3::ONE, 10.0), Vec3::Y);
     let lit = transport(&mut app, gpu).unwrap();
     assert!(
         lit.truncate().min_element() > 0.01,
@@ -295,18 +268,10 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     app.world
         .set_component_enabled::<acacia_light3d::DirectionalLight3D>(primary, true);
     let both = transport(&mut app, gpu).unwrap();
-    assert_transport(
-        both,
-        (lit.truncate() + moon.truncate()).extend(lit.w),
-        0.003,
-    );
-    app.world
-        .remove::<acacia_light3d::DirectionalLight3D>(secondary);
+    assert_transport(both, (lit.truncate() + moon.truncate()).extend(lit.w), 0.003);
+    app.world.remove::<acacia_light3d::DirectionalLight3D>(secondary);
     app.world.remove::<VolumetricClouds>(cloud);
-    assert!(
-        transport(&mut app, gpu).is_none(),
-        "removal cannot retain old clouds"
-    );
+    assert!(transport(&mut app, gpu).is_none(), "removal cannot retain old clouds");
 }
 
 pub(super) fn qualify_ambient(gpu: &GpuDevice) {
@@ -327,8 +292,7 @@ pub(super) fn qualify_ambient(gpu: &GpuDevice) {
     let mut coefficients = [[0.0f32; 4]; 9];
     coefficients[0] = [0.2, 0.3, 0.5, 0.0];
     coefficients[1] = [0.1, 0.1, 0.1, 0.0];
-    gpu.write_buffer(&sh, 0, bytemuck::cast_slice(&coefficients))
-        .unwrap();
+    gpu.write_buffer(&sh, 0, bytemuck::cast_slice(&coefficients)).unwrap();
     app.world.insert_resource(EnvironmentLighting {
         cube: IblPrefilteredEnv::new_empty(gpu).unwrap(),
         sh,
@@ -367,24 +331,13 @@ pub(super) fn qualify_multiple(gpu: &GpuDevice) {
         .get_component_mut::<VolumetricClouds>(cloud)
         .unwrap()
         .scattering_albedo = 0.9;
-    aim(
-        &mut app,
-        gpu,
-        camera,
-        Vec3::new(2500.0, 1500.0, 0.0),
-        Vec3::X,
-    );
-    spawn_light(
-        &mut app,
-        sun(AtmosphereLight::Primary, Vec3::ONE, 10.0),
-        Vec3::Y,
-    );
+    aim(&mut app, gpu, camera, Vec3::new(2500.0, 1500.0, 0.0), Vec3::X);
+    spawn_light(&mut app, sun(AtmosphereLight::Primary, Vec3::ONE, 10.0), Vec3::Y);
     let actual = transport(&mut app, gpu).unwrap();
     let phase = |g: f32| (1.0 - g * g) / (4.0 * std::f32::consts::PI * (1.0 + g * g).powf(1.5));
     // Even a completely unattenuated sun cannot exceed this first-order
     // contribution. Higher scattering orders must fill in the cloud.
-    let first_order_bound =
-        10.0 * (0.2 * phase(-0.25) + 0.8 * phase(0.65)) * 0.9 * (1.0 - (-1.0f32).exp());
+    let first_order_bound = 10.0 * (0.2 * phase(-0.25) + 0.8 * phase(0.65)) * 0.9 * (1.0 - (-1.0f32).exp());
     eprintln!("cloud multiple scattering {actual:?}, first-order bound {first_order_bound}");
     assert!(actual.truncate().min_element() > first_order_bound * 1.2);
     assert!((actual.w - (-1.0f32).exp()).abs() < 0.0005);

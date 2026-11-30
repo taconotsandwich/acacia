@@ -34,10 +34,7 @@ pub(super) fn complete_requirements(
     let mut failures = Vec::new();
     while !rest.is_empty() {
         let entity = rest[0].entity;
-        let end = rest
-            .iter()
-            .position(|item| item.entity != entity)
-            .unwrap_or(rest.len());
+        let end = rest.iter().position(|item| item.entity != entity).unwrap_or(rest.len());
         let tail = rest.split_off(end);
         let (attachable, failed) = complete_entity(world, registry, entity, rest);
         staged.extend(attachable);
@@ -73,9 +70,7 @@ fn complete_entity(
             } else if !engine_component_present(world, entity, required)
                 && let Err(detail) = add_engine_component(world, entity, required)
             {
-                failed
-                    .entry(dependent.name().as_str().into())
-                    .or_insert(detail);
+                failed.entry(dependent.name().as_str().into()).or_insert(detail);
             }
         }
     }
@@ -92,10 +87,7 @@ fn complete_entity(
                     .requires()
                     .iter()
                     .find(|required| failed.contains_key(*required))?;
-                Some((
-                    item.name.clone(),
-                    format!("requires {required}, which cannot attach"),
-                ))
+                Some((item.name.clone(), format!("requires {required}, which cannot attach")))
             })
             .collect::<Vec<_>>();
         if blocked.is_empty() {
@@ -104,9 +96,7 @@ fn complete_entity(
         failed.extend(blocked);
     }
 
-    let (failing, attachable): (Vec<_>, Vec<_>) = items
-        .into_iter()
-        .partition(|item| failed.contains_key(&item.name));
+    let (failing, attachable): (Vec<_>, Vec<_>) = items.into_iter().partition(|item| failed.contains_key(&item.name));
     let failures = failing
         .into_iter()
         .map(|item| NativeAttachFailure {
@@ -175,9 +165,7 @@ fn add_engine_component(world: &mut World, entity: Entity, name: &str) -> Result
 /// from its defaults, so a missing one fails the script.
 #[cfg(not(feature = "node-components"))]
 fn add_engine_component(_world: &mut World, _entity: Entity, name: &str) -> Result<(), String> {
-    Err(format!(
-        "requires '{name}', which is missing and this host cannot add"
-    ))
+    Err(format!("requires '{name}', which is missing and this host cannot add"))
 }
 
 /// `items` (one entity's scripts) by name, except that each script comes
@@ -190,10 +178,7 @@ fn requirements_first(mut items: Vec<Staged>, registry: &NativeScriptRegistry) -
         place(index, &items, registry, &mut placed, &mut order);
     }
     let mut slots = items.into_iter().map(Some).collect::<Vec<_>>();
-    order
-        .into_iter()
-        .filter_map(|index| slots[index].take())
-        .collect()
+    order.into_iter().filter_map(|index| slots[index].take()).collect()
 }
 
 fn place(

@@ -151,12 +151,8 @@ pub static ROUTE_GROUPS: std::sync::LazyLock<Vec<RouteSlice>> = std::sync::LazyL
     // Package authoring groups register at 20, 22 and 25, preserving their
     // positions around the editor tool routes, and the tilemap3d asset group
     // at 75, after the asset editing routes.
-    let (assets_head, assets_rest) = split_before(
-        assets::ROUTES,
-        api::ASSETS_EDITOR_ASSETS_CREATE_ANIMATION_CLIP,
-    );
-    let (assets_middle, assets_tail) =
-        split_before(assets_rest, api::ASSETS_EDITOR_ASSETS_START_ASSET_EDITING);
+    let (assets_head, assets_rest) = split_before(assets::ROUTES, api::ASSETS_EDITOR_ASSETS_CREATE_ANIMATION_CLIP);
+    let (assets_middle, assets_tail) = split_before(assets_rest, api::ASSETS_EDITOR_ASSETS_START_ASSET_EDITING);
     let mut groups = vec![
         (0, headless::ROUTES),
         (10, application::ROUTES),

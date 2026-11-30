@@ -48,9 +48,9 @@ pub(super) fn emit_tile_layer_data(
                 if gid == 0 {
                     continue;
                 }
-                let resolved = tileset_infos.iter().any(|tileset| {
-                    gid >= tileset.first_gid && gid - tileset.first_gid < tileset.tile_count
-                });
+                let resolved = tileset_infos
+                    .iter()
+                    .any(|tileset| gid >= tileset.first_gid && gid - tileset.first_gid < tileset.tile_count);
                 if !resolved {
                     return Err(AssetRegistryError::Import(format!(
                         "layer '{}' contains unresolved tile GID {gid}",
@@ -120,17 +120,14 @@ pub(super) fn emit_tile_layer_data(
                     continue;
                 }
 
-                let subasset_key =
-                    format!("tile_data/{}/{}.acaciadata", tile_layer.id, ts.first_gid);
+                let subasset_key = format!("tile_data/{}/{}.acaciadata", tile_layer.id, ts.first_gid);
                 let tile_data_id = ctx.subasset_id(&subasset_key)?;
 
-                let tile_data =
-                    TileData::new(layer_bounds(tile_layer)?, tiles).map_err(|error| {
-                        AssetRegistryError::Import(format!("layer '{}': {error}", tile_layer.name))
-                    })?;
-                let bytes = tile_data.to_bytes().map_err(|error| {
-                    AssetRegistryError::Import(format!("layer '{}': {error}", tile_layer.name))
-                })?;
+                let tile_data = TileData::new(layer_bounds(tile_layer)?, tiles)
+                    .map_err(|error| AssetRegistryError::Import(format!("layer '{}': {error}", tile_layer.name)))?;
+                let bytes = tile_data
+                    .to_bytes()
+                    .map_err(|error| AssetRegistryError::Import(format!("layer '{}': {error}", tile_layer.name)))?;
 
                 let output_path = ctx.output_path(tile_data_id);
                 fs::write(&output_path, &bytes)?;
@@ -138,8 +135,7 @@ pub(super) fn emit_tile_layer_data(
                 all_outputs.push(ImportOutput {
                     asset_id: tile_data_id,
                     subasset: Some(subasset_key),
-                    type_name: <acacia_tilemap::TileData as acacia_core::Asset>::TYPE_NAME
-                        .to_string(),
+                    type_name: <acacia_tilemap::TileData as acacia_core::Asset>::TYPE_NAME.to_string(),
                     output_path,
                     dependencies: Vec::new(),
                 });
@@ -161,9 +157,7 @@ pub(super) fn emit_tile_layer_data(
                 emitted_for_layer += 1;
             }
 
-            debug_assert!(
-                emitted_for_layer > 0 || tile_layer.data.iter().all(|gid| gid & GID_TILE_MASK == 0)
-            );
+            debug_assert!(emitted_for_layer > 0 || tile_layer.data.iter().all(|gid| gid & GID_TILE_MASK == 0));
         }
         // Object layers do not influence sort_order; the existing
         // single-tileset behavior incremented for every layer (including
@@ -175,9 +169,7 @@ pub(super) fn emit_tile_layer_data(
     Ok(tile_layer_node_infos)
 }
 
-pub(super) fn projection_for_orientation(
-    orientation: Orientation,
-) -> Result<Projection, AssetRegistryError> {
+pub(super) fn projection_for_orientation(orientation: Orientation) -> Result<Projection, AssetRegistryError> {
     match orientation {
         Orientation::Orthogonal => Ok(Projection::Orthogonal),
         Orientation::Isometric => Ok(Projection::Isometric),

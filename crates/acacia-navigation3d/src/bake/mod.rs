@@ -239,11 +239,9 @@ impl BakeHandle {
                     "bake handle consumed before completion".into(),
                 ))
             }),
-            BakeHandleState::Pending(rx) => rx.recv().unwrap_or_else(|_| {
-                Err(BakeError3D::InternalError(
-                    "bake worker channel disconnected".into(),
-                ))
-            }),
+            BakeHandleState::Pending(rx) => rx
+                .recv()
+                .unwrap_or_else(|_| Err(BakeError3D::InternalError("bake worker channel disconnected".into()))),
         }
     }
 }
@@ -370,11 +368,7 @@ impl NavMeshBuilder3D {
     /// Runs the five-stage Recast pipeline (voxelize -> regions -> contours
     /// -> polygons -> detail), then builds the [`NavBvh`] spatial index and
     /// returns a [`NavMesh3D`] ready for queries.
-    pub fn bake(
-        &self,
-        agent_type: &AgentType,
-        settings: &NavMeshBakeSettings3D,
-    ) -> Result<NavMesh3D, BakeError3D> {
+    pub fn bake(&self, agent_type: &AgentType, settings: &NavMeshBakeSettings3D) -> Result<NavMesh3D, BakeError3D> {
         if self.surfaces.is_empty() {
             return Err(BakeError3D::NoGeometry);
         }
@@ -406,21 +400,13 @@ impl NavMeshBuilder3D {
             },
         };
         if !bmin.is_finite() || !bmax.is_finite() {
-            return Err(BakeError3D::DegenerateInput(
-                "bake bounds are non-finite".into(),
-            ));
+            return Err(BakeError3D::DegenerateInput("bake bounds are non-finite".into()));
         }
 
         // Stage 1: voxelize + compact heightfield + obstacle carving.
         self.report_progress(BakeStage::Voxelize);
-        let (heightfield, mut compact) = voxelize::voxelize(
-            &self.surfaces,
-            &self.obstacles,
-            agent_type,
-            settings,
-            bmin,
-            bmax,
-        );
+        let (heightfield, mut compact) =
+            voxelize::voxelize(&self.surfaces, &self.obstacles, agent_type, settings, bmin, bmax);
 
         // Stage 1.5: apply area-modifier volumes. Iterate compact spans and
         // overwrite their `area` field when the span's world position falls
@@ -579,11 +565,7 @@ impl NavMeshBuilder3D {
     /// Clones the builder onto a `std::thread::spawn` worker and returns a
     /// [`BakeHandle`] backed by a `flume::bounded(1)` channel. Polling cost
     /// is one channel `try_recv` per call.
-    pub fn bake_async(
-        &self,
-        agent_type: &AgentType,
-        settings: &NavMeshBakeSettings3D,
-    ) -> BakeHandle {
+    pub fn bake_async(&self, agent_type: &AgentType, settings: &NavMeshBakeSettings3D) -> BakeHandle {
         // Fast path: empty input is rejected synchronously so callers can
         // observe NoGeometry without spinning up a thread.
         if self.surfaces.is_empty() {

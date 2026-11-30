@@ -68,10 +68,7 @@ pub(crate) fn prepare_editor_target(
     let had_other_targets = store.has_manifests();
     drop(store);
     let outcomes = service.import_all()?;
-    let imported = outcomes
-        .iter()
-        .filter(|outcome| !outcome.is_skipped())
-        .count();
+    let imported = outcomes.iter().filter(|outcome| !outcome.is_skipped()).count();
     Ok(if had_editor_target {
         EditorTargetHeal::RefreshedStale { imported }
     } else if from_baseline {
@@ -114,10 +111,7 @@ pub(crate) fn project_import_service_for_project_target(
     #[cfg(feature = "import-worker-fixtures")]
     if std::env::var_os("ACACIA_BENCH_RUN").is_some() {
         let store = ProjectImportStore::open(project_dir)?;
-        if store.is_baseline()
-            || store.manifest(service.target()).is_none()
-            || !service.stale_assets()?.is_empty()
-        {
+        if store.is_baseline() || store.manifest(service.target()).is_none() || !service.stale_assets()?.is_empty() {
             return Err(std::io::Error::other(
                 "the benchmark build must prepare current editor import outputs before execution",
             )
@@ -195,9 +189,7 @@ pub(crate) fn register_project_source_asset(
     // A script crate's files belong to the crate, never to the registry: the
     // asset scan prunes them and no importer claims them.
     if super::in_script_crate(service, relative_path)? {
-        return Err(EditorProjectError::SourceInScriptCrate(
-            relative_path.to_owned(),
-        ));
+        return Err(EditorProjectError::SourceInScriptCrate(relative_path.to_owned()));
     }
     let type_name = type_name.into();
     let source_path = Path::new(relative_path);
@@ -216,9 +208,7 @@ pub(crate) fn validate_asset_registry_for_project(
     Ok(())
 }
 
-fn ensure_project_import_generation(
-    project_dir: &Path,
-) -> Result<acacia_asset::Sha256Digest, EditorProjectError> {
+fn ensure_project_import_generation(project_dir: &Path) -> Result<acacia_asset::Sha256Digest, EditorProjectError> {
     let store = ProjectImportStore::open(project_dir)?;
     if let Some(generation) = store.generation_sha256() {
         return Ok(generation.clone());

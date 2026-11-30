@@ -31,26 +31,14 @@ fn update_clip(
     }])
 }
 
-fn update(
-    tracker: &mut ActiveTagTracker,
-    tags: &[AnimationTag],
-    previous_cursor: f32,
-    cursor: f32,
-) -> Events {
+fn update(tracker: &mut ActiveTagTracker, tags: &[AnimationTag], previous_cursor: f32, cursor: f32) -> Events {
     update_clip(tracker, tags, previous_cursor, cursor, 4.0, LoopMode::Once)
 }
 
 /// Whether an update moved over a point at `point`, by the events it fired.
 fn crosses(point: f32, previous: f32, cursor: f32, duration: f32, mode: LoopMode) -> bool {
     let tags = vec![make_tag("hit", point, point)];
-    let events = update_clip(
-        &mut ActiveTagTracker::new(),
-        &tags,
-        previous,
-        cursor,
-        duration,
-        mode,
-    );
+    let events = update_clip(&mut ActiveTagTracker::new(), &tags, previous, cursor, duration, mode);
     match events.len() {
         0 => false,
         2 => {

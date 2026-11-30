@@ -32,12 +32,12 @@ impl AudioEvents {
                         .and_then(|e| e.values.get(*index as usize))
                         .and_then(|value| value.float());
                     if current != Some(value) {
-                        let handle = mixer.effect_handle(bus, *slot as usize).ok_or(
-                            AudioError::InvalidParameter {
+                        let handle = mixer
+                            .effect_handle(bus, *slot as usize)
+                            .ok_or(AudioError::InvalidParameter {
                                 name: "effect",
                                 reason: "automation target slot is empty",
-                            },
-                        )?;
+                            })?;
                         mixer.set_effect_param(handle, *index as usize, value)?;
                     }
                 }
@@ -50,12 +50,7 @@ impl AudioEvents {
                         .ok_or_else(|| AudioError::InvalidBus(target_bus.clone()))?;
                     let send = mixer.get_send(source, target);
                     if send.is_none_or(|(level, _)| level != value) {
-                        mixer.set_send(
-                            source,
-                            target,
-                            value,
-                            send.map_or(SendTap::PostFader, |(_, tap)| tap),
-                        )?;
+                        mixer.set_send(source, target, value, send.map_or(SendTap::PostFader, |(_, tap)| tap))?;
                     }
                 }
                 AutomationTarget::LayerVolume { .. }
@@ -66,28 +61,19 @@ impl AudioEvents {
             }
         }
         Ok((
-            (f64::from(volume) * f64::from(instance.inherited.volume)).min(f64::from(f32::MAX))
-                as f32,
+            (f64::from(volume) * f64::from(instance.inherited.volume)).min(f64::from(f32::MAX)) as f32,
             (playback_rate * instance.inherited.playback_rate).clamp(1.0 / 16.0, 4.0),
         ))
     }
 
-    pub(super) fn evaluate_automation(
-        &self,
-        instance: &EventInstance,
-        automation: &Automation,
-    ) -> f32 {
+    pub(super) fn evaluate_automation(&self, instance: &EventInstance, automation: &Automation) -> f32 {
         let value = self
             .parameter_for(instance, &automation.parameter)
             .expect("validated automation parameter");
         automation.evaluate(value)
     }
 
-    pub fn update_spatial(
-        &mut self,
-        seconds: f32,
-        mut position: impl FnMut(Placement) -> Option<glam::Vec3>,
-    ) {
+    pub fn update_spatial(&mut self, seconds: f32, mut position: impl FnMut(Placement) -> Option<glam::Vec3>) {
         let listeners = self.concurrency.lock().listeners;
         for instance in self.instances.values_mut() {
             let Some(location) = instance.placement.and_then(&mut position) else {
@@ -100,15 +86,10 @@ impl AudioEvents {
                 continue;
             };
             instance.position = Some(location);
-            let speed = acacia_audio_device::state::velocity_from_delta(
-                instance.previous_position,
-                location,
-                seconds,
-            )
-            .length();
+            let speed =
+                acacia_audio_device::state::velocity_from_delta(instance.previous_position, location, seconds).length();
             instance.previous_position = Some(location);
-            instance.builtins =
-                spatial_builtins(&listeners, instance.effective_listeners(), location, speed);
+            instance.builtins = spatial_builtins(&listeners, instance.effective_listeners(), location, speed);
         }
         self.refresh_concurrency_members();
     }
@@ -137,10 +118,7 @@ pub(super) fn spatial_builtins(
     let up = right.cross(forward).normalize_or_zero();
     [
         mix.distance(),
-        direction
-            .dot(right)
-            .atan2(direction.dot(forward))
-            .to_degrees() as f32,
+        direction.dot(right).atan2(direction.dot(forward)).to_degrees() as f32,
         direction.dot(up).clamp(-1.0, 1.0).asin().to_degrees() as f32,
         speed,
     ]

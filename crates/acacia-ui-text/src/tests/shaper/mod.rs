@@ -30,22 +30,14 @@ fn shape_hello_world() {
     let mut fs = FontSystem::new();
     let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
 
-    let shaped = shaper.shape(
-        &mut fs,
-        &verbatim("Hello World"),
-        TextAttributes::default(),
-        500.0,
-    );
+    let shaped = shaper.shape(&mut fs, &verbatim("Hello World"), TextAttributes::default(), 500.0);
 
     assert!(!shaped.lines.is_empty(), "should produce at least one line");
 
     let total_glyphs: usize = shaped.lines.iter().map(|l| l.glyphs.len()).sum();
     assert!(total_glyphs > 0, "should produce glyphs");
     assert!(shaped.width > 0.0, "shaped text should have positive width");
-    assert!(
-        shaped.height > 0.0,
-        "shaped text should have positive height"
-    );
+    assert!(shaped.height > 0.0, "shaped text should have positive height");
 }
 
 #[cfg(feature = "embedded-font")]
@@ -54,18 +46,8 @@ fn reshaping_different_text_produces_different_result() {
     let mut fs = FontSystem::new();
     let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
 
-    let shaped_a = shaper.shape(
-        &mut fs,
-        &verbatim("Hello"),
-        TextAttributes::default(),
-        500.0,
-    );
-    let shaped_b = shaper.shape(
-        &mut fs,
-        &verbatim("World!"),
-        TextAttributes::default(),
-        500.0,
-    );
+    let shaped_a = shaper.shape(&mut fs, &verbatim("Hello"), TextAttributes::default(), 500.0);
+    let shaped_b = shaper.shape(&mut fs, &verbatim("World!"), TextAttributes::default(), 500.0);
 
     let glyphs_a: usize = shaped_a.lines.iter().map(|l| l.glyphs.len()).sum();
     let glyphs_b: usize = shaped_b.lines.iter().map(|l| l.glyphs.len()).sum();
@@ -73,10 +55,7 @@ fn reshaping_different_text_produces_different_result() {
     // "Hello" and "World!" have different character counts, so glyph counts
     // or widths should differ.
     let differs = glyphs_a != glyphs_b || (shaped_a.width - shaped_b.width).abs() > 0.01;
-    assert!(
-        differs,
-        "different text should produce different shaped output"
-    );
+    assert!(differs, "different text should produce different shaped output");
 }
 
 #[cfg(feature = "embedded-font")]
@@ -163,10 +142,7 @@ fn shaping_reports_exhausted_font_fallback_once_per_cluster() {
     let text = "\u{10ffff}";
     fs.set_pending_fonts(true);
     let pending = shaper.shape(&mut fs, &verbatim(text), TextAttributes::default(), 500.0);
-    assert!(
-        !pending.lines.is_empty(),
-        "pending fonts must not block shaping"
-    );
+    assert!(!pending.lines.is_empty(), "pending fonts must not block shaping");
     assert_eq!(fs.reported_missing_glyph_count(), 0);
     assert!(fs.set_pending_fonts(false));
     let first = shaper.shape(&mut fs, &verbatim(text), TextAttributes::default(), 500.0);
@@ -190,12 +166,7 @@ fn shaping_without_faces_degrades_gracefully() {
     assert_eq!(fs.face_count(), 0, "font database should start empty");
 
     let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
-    let shaped = shaper.shape(
-        &mut fs,
-        &verbatim("Hello World"),
-        TextAttributes::default(),
-        500.0,
-    );
+    let shaped = shaper.shape(&mut fs, &verbatim("Hello World"), TextAttributes::default(), 500.0);
 
     // No panic, and empty output rather than partial/garbage shaping.
     assert!(shaped.lines.is_empty());
@@ -209,16 +180,9 @@ fn shaper_created_without_faces_activates_after_font_registration() {
     let mut fs = FontSystem::new();
     let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
     shaper.set_metrics(&mut fs, 18.0, 22.0);
-    assert!(
-        fs.register_font_data(include_bytes!("../../../fonts/JetBrainsMono-Regular.ttf").to_vec())
-    );
+    assert!(fs.register_font_data(include_bytes!("../../../fonts/JetBrainsMono-Regular.ttf").to_vec()));
 
-    let shaped = shaper.shape(
-        &mut fs,
-        &verbatim("ready"),
-        TextAttributes::default(),
-        500.0,
-    );
+    let shaped = shaper.shape(&mut fs, &verbatim("ready"), TextAttributes::default(), 500.0);
     assert!(!shaped.lines.is_empty());
     assert!(shaped.height > 0.0);
 }
@@ -228,10 +192,7 @@ fn shaper_created_without_faces_activates_after_font_registration() {
 fn clusters_report_source_offsets_across_collapsed_white_space() {
     let mut fs = FontSystem::new();
     let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
-    let prepared = prepare_inline_fragments(
-        &[InlineFragment::normal("a   b")],
-        InlinePreparation::default(),
-    );
+    let prepared = prepare_inline_fragments(&[InlineFragment::normal("a   b")], InlinePreparation::default());
     let spans = [ShapingSpan {
         text: &prepared[0],
         family: None,
@@ -268,10 +229,7 @@ fn rich_clusters_address_the_source_of_their_own_span() {
     let mut fs = FontSystem::new();
     let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
     let prepared = prepare_inline_fragments(
-        &[
-            InlineFragment::normal("one "),
-            InlineFragment::normal("two"),
-        ],
+        &[InlineFragment::normal("one "), InlineFragment::normal("two")],
         InlinePreparation::default(),
     );
     let spans: Vec<ShapingSpan<'_>> = prepared
@@ -313,12 +271,7 @@ fn clusters_on_later_hard_lines_stay_in_whole_source_offsets() {
     let mut fs = FontSystem::new();
     let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
 
-    let shaped = shaper.shape(
-        &mut fs,
-        &verbatim("ab\ncd"),
-        TextAttributes::default(),
-        500.0,
-    );
+    let shaped = shaper.shape(&mut fs, &verbatim("ab\ncd"), TextAttributes::default(), 500.0);
     assert_eq!(shaped.lines.len(), 2);
     let second: Vec<(usize, usize)> = shaped.lines[1]
         .glyphs

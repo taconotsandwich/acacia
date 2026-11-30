@@ -1,10 +1,7 @@
 use super::{former_name_in_use, same_name, stores_key};
 use crate::references::Implementation;
 
-const fn implementation(
-    name: &'static str,
-    former_names: &'static [&'static str],
-) -> Implementation {
+const fn implementation(name: &'static str, former_names: &'static [&'static str]) -> Implementation {
     Implementation {
         name,
         simple_name: crate::codec::simple_name(name),

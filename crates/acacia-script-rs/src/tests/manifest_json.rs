@@ -8,8 +8,8 @@ use alloc::vec::Vec;
 
 use acacia_script_fields::ScriptReferenceField;
 use acacia_script_manifest::{
-    FieldContainer, FieldJson, FieldKind as DocumentFieldKind, SCRIPT_MANIFEST_JSON_SCHEMA,
-    ScriptJson, ScriptManifestJson,
+    FieldContainer, FieldJson, FieldKind as DocumentFieldKind, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson,
+    ScriptManifestJson,
 };
 
 use super::{document_script_reference_fields, field_kind_json, render_manifest_from_registries};
@@ -24,10 +24,7 @@ use crate::test_support::{record, registry_of};
 macro_rules! nofields {
     ($ty:ty) => {
         impl DeserializeFields for $ty {
-            fn acacia_deserialize_fields(
-                &mut self,
-                _fields: &AuthoredScriptFields,
-            ) -> Result<(), AuthoredFieldError> {
+            fn acacia_deserialize_fields(&mut self, _fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
                 Ok(())
             }
         }
@@ -54,10 +51,7 @@ nofields!(Alpha);
 
 #[test]
 fn canonical_document_sorts_scripts_and_object_keys() {
-    let records = [
-        record!(Zulu, "fixture::Zulu"),
-        record!(Alpha, "fixture::Alpha"),
-    ];
+    let records = [record!(Zulu, "fixture::Zulu"), record!(Alpha, "fixture::Alpha")];
     let scripts = registry_of(&records);
     let data = NativeDataRegistry::new();
 
@@ -78,9 +72,7 @@ fn canonical_document_sorts_scripts_and_object_keys() {
     assert_eq!(document.scripts[0].callback_mask, 0);
     assert_ne!(document.scripts[1].callback_mask, 0);
 
-    let text = document
-        .to_canonical_json()
-        .expect("canonical text renders");
+    let text = document.to_canonical_json().expect("canonical text renders");
     let keys = ["abi_revision", "data", "schema", "scripts"];
     let positions = keys.map(|key| {
         text.find(&format!("\"{key}\""))
@@ -110,11 +102,7 @@ fn a_parsed_document_projects_the_node_reference_fields() {
     let mut scripts = vec![
         script_json(
             "fixture::Alpha",
-            &[
-                ("target", "node_ref"),
-                ("speed", "f32"),
-                ("owner", "node_ref"),
-            ],
+            &[("target", "node_ref"), ("speed", "f32"), ("owner", "node_ref")],
         ),
         script_json("fixture::Zulu", &[("label", "string")]),
     ];
@@ -126,15 +114,12 @@ fn a_parsed_document_projects_the_node_reference_fields() {
         data: Vec::new(),
     };
 
-    let text = document
-        .to_canonical_json()
-        .expect("canonical text renders");
-    let parsed: ScriptManifestJson =
-        serde_json::from_str(&text).expect("the canonical text parses back");
+    let text = document.to_canonical_json().expect("canonical text renders");
+    let parsed: ScriptManifestJson = serde_json::from_str(&text).expect("the canonical text parses back");
     assert_eq!(parsed, document);
 
-    let references = document_script_reference_fields(&parsed)
-        .expect("distinct script names project without a conflict");
+    let references =
+        document_script_reference_fields(&parsed).expect("distinct script names project without a conflict");
     assert_eq!(
         references.fields("fixture::Alpha"),
         Some(

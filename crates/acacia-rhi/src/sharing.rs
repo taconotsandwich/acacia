@@ -99,8 +99,7 @@ impl MachSendRight {
     pub fn try_clone(&self) -> std::io::Result<Self> {
         // SAFETY: the value names a send right of this task, and `mach_task_self_` is
         // initialised by libSystem before any Rust code runs.
-        let status =
-            unsafe { mach_port_mod_refs(mach_task_self_, self.0, MACH_PORT_RIGHT_SEND, 1) };
+        let status = unsafe { mach_port_mod_refs(mach_task_self_, self.0, MACH_PORT_RIGHT_SEND, 1) };
         if status != 0 {
             return Err(std::io::Error::other(format!(
                 "mach_port_mod_refs failed with kern_return_t {status}"

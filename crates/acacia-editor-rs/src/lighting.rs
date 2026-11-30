@@ -13,8 +13,7 @@ impl EditorLighting {
     }
 
     pub fn bake_scene(profile_path: Option<&str>) -> Result<u64, String> {
-        let arguments =
-            profile_path.map_or_else(|| json!({}), |profile| json!({"profile": profile}));
+        let arguments = profile_path.map_or_else(|| json!({}), |profile| json!({"profile": profile}));
         EditorContext::current()?
             .invoke(api::AUTHORING_LIGHTING_BAKE_SCENE, arguments)?
             .as_u64()

@@ -89,11 +89,7 @@ pub fn transitions(style: &ComputedStyle) -> impl Iterator<Item = Transition<'_>
             target,
             duration_secs: cycled(&style.transition_duration, index, INITIAL_DURATION_SECS),
             delay_secs: cycled(&style.transition_delay, index, INITIAL_DELAY_SECS),
-            timing_function: cycled(
-                &style.transition_timing_function,
-                index,
-                INITIAL_TIMING_FUNCTION,
-            ),
+            timing_function: cycled(&style.transition_timing_function, index, INITIAL_TIMING_FUNCTION),
         })
 }
 

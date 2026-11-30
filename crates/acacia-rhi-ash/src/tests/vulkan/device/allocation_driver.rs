@@ -60,11 +60,7 @@ pub(super) fn install(device: &mut VulkanDevice, block_limit: Option<u32>) {
     STATE.with(|state| {
         *state.borrow_mut() = Some(State {
             native: native.clone(),
-            properties: owner
-                .instance
-                .raw()
-                .fp_v1_0()
-                .get_physical_device_properties,
+            properties: owner.instance.raw().fp_v1_0().get_physical_device_properties,
             fault: Fault::None,
             error: vk::Result::ERROR_OUT_OF_DEVICE_MEMORY,
             confirmed_loss: false,
@@ -124,10 +120,7 @@ fn rebuild_allocator(owner: &mut DeviceOwner) {
     owner.allocator = Some(unsafe { vk_mem::Allocator::new(info).unwrap() });
 }
 
-unsafe extern "system" fn properties(
-    device: vk::PhysicalDevice,
-    output: *mut vk::PhysicalDeviceProperties,
-) {
+unsafe extern "system" fn properties(device: vk::PhysicalDevice, output: *mut vk::PhysicalDeviceProperties) {
     // SAFETY: `rebuild_allocator` installs this hook only in the routed instance table VMA uses, so
     // it is called as `vkGetPhysicalDeviceProperties` with a physical device of that instance and a
     // writable `output`; both go unchanged to the real entry point `install` saved from the same
@@ -289,10 +282,7 @@ unsafe extern "system" fn wait(device: vk::Device) -> vk::Result {
     unsafe { state(|s| s.native.device_wait_idle)(device) }
 }
 
-unsafe extern "system" fn destroy(
-    device: vk::Device,
-    callbacks: *const vk::AllocationCallbacks<'_>,
-) {
+unsafe extern "system" fn destroy(device: vk::Device, callbacks: *const vk::AllocationCallbacks<'_>) {
     state(|s| {
         s.destroyed_device = true;
         s.destroyed_with_blocks = !s.blocks.is_empty();

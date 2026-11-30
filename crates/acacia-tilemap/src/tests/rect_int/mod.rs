@@ -21,14 +21,8 @@ fn max_is_exclusive_and_contains_follows_it() {
 fn unrepresentable_rectangles_are_refused() {
     assert_eq!(RectInt::try_new(IVec2::ZERO, IVec2::new(-1, 1)), None);
     assert_eq!(RectInt::try_new(IVec2::new(i32::MAX, 0), IVec2::ONE), None);
-    assert_eq!(
-        RectInt::from_min_max(IVec2::new(i32::MIN, 0), IVec2::new(1, 1)),
-        None
-    );
-    assert_eq!(
-        RectInt::from_min_max(IVec2::new(2, 0), IVec2::new(1, 1)),
-        None
-    );
+    assert_eq!(RectInt::from_min_max(IVec2::new(i32::MIN, 0), IVec2::new(1, 1)), None);
+    assert_eq!(RectInt::from_min_max(IVec2::new(2, 0), IVec2::new(1, 1)), None);
     assert_eq!(
         RectInt::from_min_max(IVec2::new(-1, 2), IVec2::new(1, 5)),
         Some(rect(-1, 2, 2, 3))

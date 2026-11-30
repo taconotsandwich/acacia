@@ -116,10 +116,7 @@ fn failed_fallback_reports_all_attempts_and_never_retries_the_same_backend() {
     let error = config
         .select_output::<()>(|requested| Err(requested.output_backend.unwrap().id().into()))
         .unwrap_err();
-    assert!(
-        error.contains("phase") && error.contains("coreaudio"),
-        "{error}"
-    );
+    assert!(error.contains("phase") && error.contains("coreaudio"), "{error}");
 }
 
 #[test]

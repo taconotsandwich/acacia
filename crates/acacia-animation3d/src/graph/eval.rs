@@ -15,9 +15,7 @@ use std::sync::Arc;
 use crate::blend;
 use crate::clip::AnimationClip3D;
 use crate::clip_source::{ClipSampleDiagnostic, ClipSampleError, ClipSamplingContext, ClipSource};
-use crate::debug::{
-    AnimatorDebug3D, ConsumedQuery, MotionMatchDebug, PlaybackChannelDebug, TransitionDebug,
-};
+use crate::debug::{AnimatorDebug3D, ConsumedQuery, MotionMatchDebug, PlaybackChannelDebug, TransitionDebug};
 use crate::fbik;
 use crate::graph::node::*;
 use crate::graph::parameter::AnimationParameters;
@@ -41,13 +39,8 @@ mod runtime;
 mod sampling;
 mod state_blob;
 
-pub(crate) use channel::{
-    ChannelCommand, ChannelPlayback, FollowOn, PlayChannel, PlaybackOutcome, StateSeek,
-};
-pub use channel::{
-    FollowOnOptions, MAX_FOLLOW_ONS, PlayRestart, PlayStateOptions, PlaySync, SeekEvents,
-    StateTarget,
-};
+pub(crate) use channel::{ChannelCommand, ChannelPlayback, FollowOn, PlayChannel, PlaybackOutcome, StateSeek};
+pub use channel::{FollowOnOptions, MAX_FOLLOW_ONS, PlayRestart, PlayStateOptions, PlaySync, SeekEvents, StateTarget};
 pub use runtime::{GraphInstance, GraphRuntimeState, InertializeRuntimeState};
 
 use blending::*;

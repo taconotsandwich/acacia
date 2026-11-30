@@ -6,13 +6,12 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_theme as theme;
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
-    UiLengthPercentage, UiPointerButton, UiPropertyId, UiPropertyValue, UiPropertyValueData,
+    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage,
+    UiPointerButton, UiPropertyId, UiPropertyValue, UiPropertyValueData,
 };
 use acacia_ui_controls::value_edit::{ValueContext, ValueEffect};
 use acacia_ui_script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
-    UiPresentationSnapshot,
+    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
 };
 use acacia_window::WindowInputFrames;
 
@@ -68,14 +67,12 @@ impl AssetBrowser {
             .filter_map(|(slot, image)| {
                 let asset = slot.strip_prefix("image:asset:")?;
                 let container = self.items.get(&format!("preview:asset:{asset}"))?;
-                crate::thumbnails::shown(snapshot, &clip, container).then(|| {
-                    crate::thumbnails::ThumbnailTarget {
-                        canvas,
-                        image,
-                        container,
-                        project: project.into(),
-                        asset: asset.into(),
-                    }
+                crate::thumbnails::shown(snapshot, &clip, container).then(|| crate::thumbnails::ThumbnailTarget {
+                    canvas,
+                    image,
+                    container,
+                    project: project.into(),
+                    asset: asset.into(),
                 })
             })
             .collect()
@@ -99,12 +96,12 @@ impl AssetBrowser {
             .map_or(0.0, |rect| rect.x);
         let mut changed = self.body != body;
         self.body = body;
-        if let Some(effect) = self.zoom.observe(
-            &zoom_context(&session.read().snapshot),
-            snapshot,
-            frames,
-            |id| elements.get(id),
-        ) {
+        if let Some(effect) = self
+            .zoom
+            .observe(&zoom_context(&session.read().snapshot), snapshot, frames, |id| {
+                elements.get(id)
+            })
+        {
             apply_zoom(effect, session);
             changed = true;
         }
@@ -127,10 +124,7 @@ impl AssetBrowser {
         elements: &Elements,
         now: f64,
     ) -> Option<Result<(), String>> {
-        if let Some(effect) = self
-            .zoom
-            .handle(event, &zoom_context(&session.read().snapshot), now)
-        {
+        if let Some(effect) = self.zoom.handle(event, &zoom_context(&session.read().snapshot), now) {
             apply_zoom(effect, session);
             return Some(Ok(()));
         }
@@ -148,30 +142,26 @@ impl AssetBrowser {
                 })?));
             }
             // One click anywhere on a folder row scopes the browser to it.
-            (
-                _,
-                (UiEventId::Click, UiEventPhase::End),
-                Some(UiActionPayloadData::Pointer(pointer)),
-            ) if pointer.button == UiPointerButton::Primary
-                && event
-                    .action
-                    .collection_view
-                    .get()
-                    .is_some_and(|view| Some(view) == elements.get("folders")) =>
+            (_, (UiEventId::Click, UiEventPhase::End), Some(UiActionPayloadData::Pointer(pointer)))
+                if pointer.button == UiPointerButton::Primary
+                    && event
+                        .action
+                        .collection_view
+                        .get()
+                        .is_some_and(|view| Some(view) == elements.get("folders")) =>
             {
                 let folder = event.item_text_key()?.to_owned();
                 if folder != session.read().snapshot.asset_browser_folder {
-                    return Some(crate::actions::result(session.command(move |session| {
-                        session.set_asset_browser_folder(&folder)
-                    })?));
+                    return Some(crate::actions::result(
+                        session.command(move |session| session.set_asset_browser_folder(&folder))?,
+                    ));
                 }
             }
             ("asset-filter", (UiEventId::Change, UiEventPhase::End), _)
                 if event.changed() == Some(UiPropertyId::TEXT) =>
             {
                 let text = event.text()?.to_owned();
-                session
-                    .with_session(move |session| session.presentation_mut().assets.filter = text)?;
+                session.with_session(move |session| session.presentation_mut().assets.filter = text)?;
             }
             // Escape empties the search and leaves it, as Slint's field does.
             ("asset-filter", (UiEventId::Submit, UiEventPhase::Cancel), _) => {
@@ -182,27 +172,19 @@ impl AssetBrowser {
             // press and through the drag, as Slint's does.
             ("asset-splitter", kind, Some(UiActionPayloadData::Pointer(pointer))) => {
                 match kind {
-                    (UiEventId::Press, UiEventPhase::Start)
-                        if pointer.button == UiPointerButton::Primary =>
-                    {
+                    (UiEventId::Press, UiEventPhase::Start) if pointer.button == UiPointerButton::Primary => {
                         self.splitting = true
                     }
                     (UiEventId::Hover, UiEventPhase::Update) if self.splitting => {}
-                    (UiEventId::Press, UiEventPhase::End)
-                    | (UiEventId::Press, UiEventPhase::Cancel) => {
+                    (UiEventId::Press, UiEventPhase::End) | (UiEventId::Press, UiEventPhase::Cancel) => {
                         self.splitting = false;
                         return Some(Ok(()));
                     }
                     _ => return None,
                 }
-                self.folder_width =
-                    (pointer.window_x - self.body).clamp(FOLDER_PANE.0, FOLDER_PANE.1);
+                self.folder_width = (pointer.window_x - self.body).clamp(FOLDER_PANE.0, FOLDER_PANE.1);
             }
-            (
-                "asset-splitter",
-                (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End),
-                _,
-            ) => {
+            ("asset-splitter", (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End), _) => {
                 self.splitting = false;
             }
             _ => return None,
@@ -235,8 +217,7 @@ impl AssetBrowser {
                 }
             });
         presentation::text(commands, document, "asset-path", &path);
-        self.zoom
-            .publish(commands, document, &zoom_context(snapshot), elements);
+        self.zoom.publish(commands, document, &zoom_context(snapshot), elements);
         for (name, property, value) in [
             ("folders", "width", self.folder_width),
             (
@@ -297,17 +278,13 @@ impl AssetBrowser {
             })
             .collect::<Vec<_>>();
         records.extend(
-            assets::filtered_assets_in_folder(
-                &snapshot.assets,
-                &snapshot.asset_browser_folder,
-                &view.filter,
-            )
-            .into_iter()
-            .map(|asset| {
-                let key = format!("asset:{}", asset.id);
-                keys.push(key.clone());
-                asset_record(key, asset, snapshot, list)
-            }),
+            assets::filtered_assets_in_folder(&snapshot.assets, &snapshot.asset_browser_folder, &view.filter)
+                .into_iter()
+                .map(|asset| {
+                    let key = format!("asset:{}", asset.id);
+                    keys.push(key.clone());
+                    asset_record(key, asset, snapshot, list)
+                }),
         );
         let changed = collections.publish(commands, document, "assets", records);
         if let Some(content) = elements.get("assets") {
@@ -318,14 +295,8 @@ impl AssetBrowser {
                     ("preview", "asset-thumbnail"),
                     ("image", "asset-thumbnail-image"),
                 ] {
-                    self.items.request(
-                        commands,
-                        content,
-                        format!("{slot}:{key}"),
-                        key,
-                        local,
-                        changed,
-                    );
+                    self.items
+                        .request(commands, content, format!("{slot}:{key}"), key, local, changed);
                 }
             }
         }
@@ -340,10 +311,7 @@ impl AssetBrowser {
             let preview = theme::ASSET_TILE_PREVIEW * zoom;
             let (width, height) = match (kind, list) {
                 ("image", _) => return true,
-                ("tile", true) => (
-                    UiLengthPercentage::percent(100.0),
-                    theme::ASSET_GRID_ROW_HEIGHT,
-                ),
+                ("tile", true) => (UiLengthPercentage::percent(100.0), theme::ASSET_GRID_ROW_HEIGHT),
                 ("tile", false) => (
                     UiLengthPercentage::px(theme::ASSET_TILE_W * zoom),
                     preview + 2.0 * theme::SPACING_TIGHT + theme::ASSET_TILE_CAPTION_BLOCK,
@@ -367,12 +335,7 @@ impl AssetBrowser {
     }
 }
 
-fn asset_record(
-    key: String,
-    asset: &AssetEntry,
-    snapshot: &EditorPanelSnapshot,
-    list: bool,
-) -> UiCollectionRow {
+fn asset_record(key: String, asset: &AssetEntry, snapshot: &EditorPanelSnapshot, list: bool) -> UiCollectionRow {
     let state = assets::asset_state_label(&asset.lifecycle_state);
     let selected = !snapshot.selected_asset_id.is_empty() && asset.id == snapshot.selected_asset_id;
     UiCollectionRow::new(key)
@@ -417,12 +380,7 @@ fn apply_zoom(effect: ValueEffect, session: &SessionHandle) {
     }
 }
 
-fn style(
-    commands: &mut impl SetStyle,
-    element: UiElementId,
-    property: &str,
-    value: UiLengthPercentage,
-) {
+fn style(commands: &mut impl SetStyle, element: UiElementId, property: &str, value: UiLengthPercentage) {
     commands.set(
         element,
         acacia_ui_style::longhand_id(property).unwrap(),

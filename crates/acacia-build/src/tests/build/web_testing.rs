@@ -62,7 +62,8 @@ export async function acacia_runtime_run_web(canvas, data, scripts) {
   globalThis.started = [canvas, data, scripts];
 }
 "#,
-    ).unwrap();
+    )
+    .unwrap();
     std::fs::write(
         directory.path().join("scripts/dotnet.js"),
         r#"export const dotnet = {
@@ -112,11 +113,7 @@ export function installAcaciaAudioProducerHost(module) {
         &|| false,
     )
     .unwrap();
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }
 
 // Run under node, which exposes `navigator` through a getter, so the script

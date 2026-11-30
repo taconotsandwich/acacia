@@ -120,11 +120,7 @@ pub(crate) fn build_trail_ribbons<V: ParticleVec>(
     let sizes = particles.sizes();
     let colors = particles.colors();
     let facing = style.facing.normalize_or_zero();
-    let facing = if facing == Vec3::ZERO {
-        Vec3::Z
-    } else {
-        facing
-    };
+    let facing = if facing == Vec3::ZERO { Vec3::Z } else { facing };
     // Used until a sample has a travel direction of its own, so a particle
     // that has not moved yet still gets a ribbon with width.
     let default_side = facing.any_orthonormal_vector();

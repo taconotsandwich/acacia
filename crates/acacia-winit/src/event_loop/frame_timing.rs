@@ -9,10 +9,7 @@ use winit::dpi::PhysicalSize;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub(super) fn positive_f64(value: f64) -> Option<f64> {
-    value
-        .is_finite()
-        .then_some(value)
-        .filter(|value| *value > 0.0)
+    value.is_finite().then_some(value).filter(|value| *value > 0.0)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -61,17 +58,11 @@ pub(super) fn native_frame_interval(
     let refresh_rate_millihertz = refresh_rate_millihertz
         .filter(|refresh_rate| *refresh_rate > 0)
         .unwrap_or(60_000);
-    Some(Duration::from_secs_f64(
-        1_000.0 / f64::from(refresh_rate_millihertz),
-    ))
+    Some(Duration::from_secs_f64(1_000.0 / f64::from(refresh_rate_millihertz)))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn native_frame_due(
-    last_frame_start: Option<Instant>,
-    now: Instant,
-    interval: Option<Duration>,
-) -> bool {
+pub(super) fn native_frame_due(last_frame_start: Option<Instant>, now: Instant, interval: Option<Duration>) -> bool {
     let Some(interval) = interval else {
         return true;
     };
@@ -84,10 +75,7 @@ pub(super) fn native_frame_due(
 /// How a native loop with nothing to do sleeps: until the earliest timed
 /// frame request falls due, or until the next event.
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn idle_control_flow(
-    now: Instant,
-    timed_frame: Option<Duration>,
-) -> winit::event_loop::ControlFlow {
+pub(super) fn idle_control_flow(now: Instant, timed_frame: Option<Duration>) -> winit::event_loop::ControlFlow {
     match timed_frame.and_then(|delay| now.checked_add(delay)) {
         Some(deadline) => winit::event_loop::ControlFlow::WaitUntil(deadline),
         None => winit::event_loop::ControlFlow::Wait,
@@ -100,11 +88,7 @@ pub(super) fn physical_canvas_extent(css_extent: f64, scale: f64) -> u32 {
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
-pub(super) fn physical_canvas_size(
-    css_width: f64,
-    css_height: f64,
-    scale: f64,
-) -> PhysicalSize<u32> {
+pub(super) fn physical_canvas_size(css_width: f64, css_height: f64, scale: f64) -> PhysicalSize<u32> {
     PhysicalSize::new(
         physical_canvas_extent(css_width, scale),
         physical_canvas_extent(css_height, scale),

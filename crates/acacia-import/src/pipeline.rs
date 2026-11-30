@@ -2,8 +2,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use acacia_asset::{
-    AssetRegistry, AssetRegistryError, ImportManifest, ImportTarget, ProjectImportStore,
-    ProjectImportWrite, Sha256Digest,
+    AssetRegistry, AssetRegistryError, ImportManifest, ImportTarget, ProjectImportStore, ProjectImportWrite,
+    Sha256Digest,
 };
 use acacia_core::AssetId;
 
@@ -46,8 +46,7 @@ mod stale;
 mod state;
 pub(crate) use action::{materialize_import_action, validate_action_request};
 pub use progress::{
-    ImportBatchAction, ImportBatchActionCompletion, ImportBatchCancellation, ImportBatchCompletion,
-    ImportBatchProgress,
+    ImportBatchAction, ImportBatchActionCompletion, ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress,
 };
 pub(crate) use progress::{ImportBatchProgressReporter, ImportBatchRun};
 pub(crate) use published_graph::{PublishedImportGraph, current_source_key};
@@ -111,9 +110,9 @@ impl ImportOutcome {
     }
 
     pub fn changed_asset_ids(&self) -> impl Iterator<Item = AssetId> + '_ {
-        self.artifacts.iter().filter_map(|artifact| {
-            (artifact.kind != ArtifactChangeKind::Unchanged).then_some(artifact.asset_id)
-        })
+        self.artifacts
+            .iter()
+            .filter_map(|artifact| (artifact.kind != ArtifactChangeKind::Unchanged).then_some(artifact.asset_id))
     }
 }
 
@@ -180,9 +179,7 @@ impl ImportPipeline {
     }
 
     pub(crate) fn base_generation_sha256(&self) -> Option<&Sha256Digest> {
-        self.write
-            .as_ref()
-            .and_then(ProjectImportWrite::base_generation_sha256)
+        self.write.as_ref().and_then(ProjectImportWrite::base_generation_sha256)
     }
 
     fn validate_registry_for_mode(&self) -> Result<(), AssetRegistryError> {
@@ -208,8 +205,7 @@ impl ImportPipeline {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 let has_project_sources = write.registry().all_entries().iter().any(|entry| {
                     entry.key().scheme() == "project"
-                        && std::path::Path::new(entry.key().path_without_scheme())
-                            .starts_with("assets")
+                        && std::path::Path::new(entry.key().path_without_scheme()).starts_with("assets")
                 });
                 if has_project_sources {
                     return Err(AssetRegistryError::Import(format!(

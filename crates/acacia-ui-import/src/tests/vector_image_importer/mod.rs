@@ -17,11 +17,7 @@ fn a_drawing_becomes_its_filled_outlines_in_its_natural_pixels() {
     let colors: Vec<_> = image.shapes.iter().map(|shape| shape.color).collect();
     assert_eq!(
         colors,
-        [
-            [1.0, 0.0, 0.0, 0.5],
-            [0.0, 0.0, 1.0, 0.5],
-            [0.0, 1.0, 0.0, 0.5]
-        ]
+        [[1.0, 0.0, 0.0, 0.5], [0.0, 0.0, 1.0, 0.5], [0.0, 1.0, 0.0, 0.5]]
     );
     let rules: Vec<_> = image.shapes.iter().map(|shape| shape.even_odd).collect();
     assert_eq!(rules, [false, true, false]);
@@ -89,12 +85,7 @@ fn an_import_writes_the_drawing_the_runtime_loads() {
 
 #[test]
 fn svg_sources_belong_to_the_vector_image_importer_alone() {
-    let claims = |metadata: ImporterMetadata| {
-        metadata
-            .extensions
-            .iter()
-            .any(|extension| extension == "svg")
-    };
+    let claims = |metadata: ImporterMetadata| metadata.extensions.iter().any(|extension| extension == "svg");
     assert!(claims(VectorImageImporter.metadata()));
     let mut extensions = acacia_import_core::copy_importer::CopyImporterExtensions::default();
     crate::register_copy_importer_extensions(&mut extensions);
@@ -104,16 +95,8 @@ fn svg_sources_belong_to_the_vector_image_importer_alone() {
 
 /// The box `[left, top, right, bottom]` the points of absolute path data span.
 fn bounds(data: &str) -> [f32; 4] {
-    let numbers: Vec<f32> = data
-        .split_whitespace()
-        .filter_map(|token| token.parse().ok())
-        .collect();
-    let mut bounds = [
-        f32::INFINITY,
-        f32::INFINITY,
-        f32::NEG_INFINITY,
-        f32::NEG_INFINITY,
-    ];
+    let numbers: Vec<f32> = data.split_whitespace().filter_map(|token| token.parse().ok()).collect();
+    let mut bounds = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
     for point in numbers.as_chunks::<2>().0 {
         bounds = [
             bounds[0].min(point[0]),

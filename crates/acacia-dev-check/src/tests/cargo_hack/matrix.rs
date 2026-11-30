@@ -2,11 +2,7 @@ use super::*;
 use acacia_dev_catalog::cargo_hack::matrix::{Check, Package, Target, package_checks};
 use std::collections::BTreeMap;
 
-fn matrix_fixture(
-    name: &str,
-    features: &[&str],
-    source: &str,
-) -> (tempfile::TempDir, BTreeMap<String, Vec<String>>) {
+fn matrix_fixture(name: &str, features: &[&str], source: &str) -> (tempfile::TempDir, BTreeMap<String, Vec<String>>) {
     let root = fixture(false);
     let mut manifest = format!(
         "[package]\nname = '{name}'\nversion = '0.1.0'\nedition = '2021'\npublish = false\n[features]\ndefault = ['std']\n"
@@ -23,11 +19,7 @@ fn matrix_fixture(
         .current_dir(root.path())
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     (root, map)
 }
 
@@ -118,11 +110,7 @@ fn bare_matrix_compiles_without_default_or_std_but_includes_plugin_and_both_dime
         .filter(|check| check.target == Target::Bare)
     {
         let output = run_check(root.path(), check, false);
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         let log = String::from_utf8_lossy(&output.stderr);
         assert!(log.contains("aarch64-unknown-none"));
         assert!(log.contains("plugin"));
@@ -180,20 +168,13 @@ fn only_powersets_receive_the_real_runtime_product_exclusion() {
     for check in package_checks(&package).unwrap() {
         let powerset = check.mode == "pairs";
         assert_eq!(
-            check
-                .args
-                .iter()
-                .any(|arg| arg == "--mutually-exclusive-features"),
+            check.args.iter().any(|arg| arg == "--mutually-exclusive-features"),
             powerset
         );
         assert!(check.args.iter().any(|arg| arg == "--exclude-all-features"));
         if check.target == native_target() {
             let output = run_check(root.path(), &check, false);
-            assert!(
-                output.status.success(),
-                "{}",
-                String::from_utf8_lossy(&output.stderr)
-            );
+            assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         }
     }
 }
@@ -201,11 +182,7 @@ fn only_powersets_receive_the_real_runtime_product_exclusion() {
 #[test]
 fn linux_window_crates_keep_a_display_backend_in_every_linux_run() {
     for (name, backend, declared) in [
-        (
-            "acacia-winit",
-            "x11",
-            &["std", "x11", "wayland", "server"][..],
-        ),
+        ("acacia-winit", "x11", &["std", "x11", "wayland", "server"][..]),
         ("acacia-runtime", "linux-x11", RUNTIME_FEATURES),
     ] {
         let (root, features) = matrix_fixture(name, declared, "#![no_std]\n");
@@ -217,10 +194,7 @@ fn linux_window_crates_keep_a_display_backend_in_every_linux_run() {
         for check in package_checks(&package).unwrap() {
             let linux = check.target == Target::Linux;
             assert_eq!(
-                check
-                    .args
-                    .windows(2)
-                    .any(|pair| pair == ["--features", backend]),
+                check.args.windows(2).any(|pair| pair == ["--features", backend]),
                 linux,
                 "{name}"
             );
@@ -228,11 +202,7 @@ fn linux_window_crates_keep_a_display_backend_in_every_linux_run() {
                 continue;
             }
             let output = run_check(root.path(), &check, true);
-            assert!(
-                output.status.success(),
-                "{}",
-                String::from_utf8_lossy(&output.stderr)
-            );
+            assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
             let commands = String::from_utf8_lossy(&output.stdout);
             assert!(commands.contains("--no-default-features"), "{commands}");
             assert!(
@@ -266,11 +236,7 @@ fn target_selection_excludes_authoring_only_on_windows_and_keeps_default_free_ba
     };
     for check in package_checks(&package).unwrap() {
         let output = run_check(root.path(), &check, true);
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         let commands = String::from_utf8_lossy(&output.stdout);
         assert!(commands.contains("--no-default-features"), "{commands}");
         assert_eq!(
@@ -307,11 +273,7 @@ fn target_selection_excludes_authoring_only_on_windows_and_keeps_default_free_ba
                 .find(|check| check.target == target && check.mode == "each")
                 .unwrap();
             let output = run_check(root.path(), each, true);
-            assert!(
-                output.status.success(),
-                "{}",
-                String::from_utf8_lossy(&output.stderr)
-            );
+            assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         }
     }
     let features = BTreeMap::from([
@@ -324,10 +286,7 @@ fn target_selection_excludes_authoring_only_on_windows_and_keeps_default_free_ba
         library: true,
     })
     .unwrap();
-    let windows = checks
-        .iter()
-        .find(|check| check.target == Target::Windows)
-        .unwrap();
+    let windows = checks.iter().find(|check| check.target == Target::Windows).unwrap();
     assert!(
         windows
             .args
@@ -372,11 +331,7 @@ fn stale_selected_feature_names_fail_instead_of_shrinking_the_matrix() {
 #[test]
 #[cfg(target_os = "linux")]
 fn warning_rows_deny_workspace_warnings_but_allow_vendored_path_dependencies() {
-    let (root, features) = matrix_fixture(
-        "acacia-import",
-        &["std"],
-        "pub fn check() { third_party::value(); }\n",
-    );
+    let (root, features) = matrix_fixture("acacia-import", &["std"], "pub fn check() { third_party::value(); }\n");
     write(
         root.path(),
         "Cargo.toml",
@@ -399,11 +354,7 @@ fn warning_rows_deny_workspace_warnings_but_allow_vendored_path_dependencies() {
     let wrapper = ".config/cargo/deny-warnings";
     let destination = root.path().join(wrapper);
     fs::create_dir_all(destination.parent().unwrap()).unwrap();
-    fs::copy(
-        acacia_dev_support::workspace_root().unwrap().join(wrapper),
-        destination,
-    )
-    .unwrap();
+    fs::copy(acacia_dev_support::workspace_root().unwrap().join(wrapper), destination).unwrap();
     git_add(root.path(), ".");
     let lock = root.path().join("Cargo.lock");
     let contents = fs::read_to_string(&lock).unwrap().replace(
@@ -437,8 +388,5 @@ fn warning_rows_deny_workspace_warnings_but_allow_vendored_path_dependencies() {
     let output = run_check(root.path(), check, false);
     let log = String::from_utf8_lossy(&output.stderr);
     assert!(!output.status.success(), "{log}");
-    assert!(
-        log.contains("function `workspace_unused` is never used"),
-        "{log}"
-    );
+    assert!(log.contains("function `workspace_unused` is never used"), "{log}");
 }

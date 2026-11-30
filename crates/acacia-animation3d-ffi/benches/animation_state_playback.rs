@@ -8,23 +8,11 @@ fn animation_state_playback(c: &mut Criterion<Instructions>) {
         group,
         [
             ("scripting-rs.animation-playback.immediate.64", (64, false)),
-            (
-                "scripting-rs.animation-playback.immediate.1024",
-                (1024, false)
-            ),
-            (
-                "scripting-rs.animation-playback.immediate.4096",
-                (4096, false)
-            ),
+            ("scripting-rs.animation-playback.immediate.1024", (1024, false)),
+            ("scripting-rs.animation-playback.immediate.4096", (4096, false)),
             ("scripting-rs.animation-playback.deferred.64", (64, true)),
-            (
-                "scripting-rs.animation-playback.deferred.1024",
-                (1024, true)
-            ),
-            (
-                "scripting-rs.animation-playback.deferred.4096",
-                (4096, true)
-            ),
+            ("scripting-rs.animation-playback.deferred.1024", (1024, true)),
+            ("scripting-rs.animation-playback.deferred.4096", (4096, true)),
         ],
         |b, &(characters, deferred)| {
             b.iter_batched_ref(

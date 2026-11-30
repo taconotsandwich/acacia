@@ -130,10 +130,7 @@ fn standalone_registry_ids_are_not_reused_after_destroy() {
     let mut second = 0;
     assert_eq!(call_standalone_create(&mut second), StatusCode::Ok as u32);
     assert_ne!(first_id, second);
-    assert_eq!(
-        call_standalone_tick(first_id),
-        StatusCode::InvalidArgument as u32
-    );
+    assert_eq!(call_standalone_tick(first_id), StatusCode::InvalidArgument as u32);
     assert_eq!(call_standalone_destroy(&mut second), StatusCode::Ok as u32);
     assert_eq!(second, 0);
     acacia_clear_error();

@@ -187,11 +187,7 @@ static CATALOG: OnceLock<(PathBuf, Result<Vec<CatalogStep>, String>)> = OnceLock
 /// expanded in place.
 pub fn catalog_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
     let (cached_root, steps) = CATALOG.get_or_init(|| (root.to_path_buf(), load(root)));
-    if cached_root == root {
-        steps.clone()
-    } else {
-        load(root)
-    }
+    if cached_root == root { steps.clone() } else { load(root) }
 }
 
 pub fn live_catalog_steps() -> Vec<CatalogStep> {
@@ -206,11 +202,7 @@ pub fn named_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
     parse_steps(root, &dump::read(root)?, false, &fixture_env::load()?)
 }
 
-fn parse(
-    root: &Path,
-    dump: &dump::Dump,
-    fixtures: &fixture_env::Definitions,
-) -> Result<Vec<CatalogStep>, String> {
+fn parse(root: &Path, dump: &dump::Dump, fixtures: &fixture_env::Definitions) -> Result<Vec<CatalogStep>, String> {
     parse_steps(root, dump, true, fixtures)
 }
 
@@ -248,9 +240,8 @@ fn parse_steps(
             let inventory = inventory.as_ref().expect("the inventory was just loaded");
             for row in family.rows(root, inventory)? {
                 let mut step = row_step(&row);
-                step.needs.extend(acacia_dev_support::step_needs::parse(
-                    attributes.metadata.get("needs"),
-                )?);
+                step.needs
+                    .extend(acacia_dev_support::step_needs::parse(attributes.metadata.get("needs"))?);
                 step.needs.sort();
                 step.needs.dedup();
                 steps.push(step);
@@ -275,10 +266,7 @@ fn parse_steps(
             .iter()
             .find(|dependency| !seen.contains(dependency.as_str()))
         {
-            return Err(format!(
-                "step `{}` waits for `{missing}`, which is not a step",
-                step.id
-            ));
+            return Err(format!("step `{}` waits for `{missing}`, which is not a step", step.id));
         }
     }
     Ok(steps)
@@ -308,16 +296,11 @@ fn recipe_step(
     if !rows::valid_step_id(id) {
         return Err(format!("{what}: `{id}` is not a step id"));
     }
-    if let Some(other) = ["rows", "groups"]
-        .into_iter()
-        .find(|key| metadata.contains_key(*key))
-    {
+    if let Some(other) = ["rows", "groups"].into_iter().find(|key| metadata.contains_key(*key)) {
         return Err(format!("{what}: a step cannot also be a {other} recipe"));
     }
     let Some(host) = metadata.get("host").cloned() else {
-        return Err(format!(
-            "{what}: host must name where the step runs, `any` if anywhere"
-        ));
+        return Err(format!("{what}: host must name where the step runs, `any` if anywhere"));
     };
     if !HOSTS.contains(&host.as_str()) {
         return Err(format!("{what}: host `{host}` is not one of {HOSTS:?}"));
@@ -340,9 +323,7 @@ fn recipe_step(
         .unwrap_or_default();
     for (index, name) in resources.iter().enumerate() {
         if !RESOURCES.contains(&name.as_str()) {
-            return Err(format!(
-                "{what}: resource `{name}` is not one of {RESOURCES:?}"
-            ));
+            return Err(format!("{what}: resource `{name}` is not one of {RESOURCES:?}"));
         }
         if resources[..index].contains(name) {
             return Err(format!("{what}: resource `{name}` is named twice"));
@@ -359,9 +340,7 @@ fn recipe_step(
     for (index, id) in packages.iter().enumerate() {
         if id == EVERY_PACKAGE {
             if packages.len() > 1 {
-                return Err(format!(
-                    "{what}: `packages={EVERY_PACKAGE}` names no other package"
-                ));
+                return Err(format!("{what}: `packages={EVERY_PACKAGE}` names no other package"));
             }
         } else if acacia_engine_packages::package_spec(id).is_none() {
             return Err(format!(
@@ -379,10 +358,7 @@ fn recipe_step(
         .iter()
         .map(|dependency| {
             if !dependency.arguments.is_empty() {
-                return Err(format!(
-                    "{what}: dependency `{}` takes no arguments",
-                    dependency.recipe
-                ));
+                return Err(format!("{what}: dependency `{}` takes no arguments", dependency.recipe));
             }
             step_ids
                 .get(dependency.recipe.as_str())
@@ -395,11 +371,7 @@ fn recipe_step(
                 })
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let mut env = fixture_env::resolve(
-        &what,
-        metadata.get("fixtures").map(String::as_str),
-        fixtures,
-    )?;
+    let mut env = fixture_env::resolve(&what, metadata.get("fixtures").map(String::as_str), fixtures)?;
     env.extend(
         attributes
             .env
@@ -439,22 +411,12 @@ fn rows_family(
 ) -> Result<&'static rows::Family, String> {
     let what = format!("recipe `verify::{name}`");
     recipe.check_plain(&what)?;
-    if let Some(key) = attributes
-        .metadata
-        .keys()
-        .find(|key| *key != "rows" && *key != "needs")
-    {
-        return Err(format!(
-            "{what}: a rows recipe has only `rows` metadata, not `{key}`"
-        ));
+    if let Some(key) = attributes.metadata.keys().find(|key| *key != "rows" && *key != "needs") {
+        return Err(format!("{what}: a rows recipe has only `rows` metadata, not `{key}`"));
     }
     acacia_dev_support::step_needs::parse(attributes.metadata.get("needs"))?;
-    let family =
-        rows::family(family).ok_or_else(|| format!("{what}: `{family}` is not a rows family"))?;
-    let expected = format!(
-        "@cargo run --quiet -p acacia-dev-catalog --locked -- {}",
-        family.name
-    );
+    let family = rows::family(family).ok_or_else(|| format!("{what}: `{family}` is not a rows family"))?;
+    let expected = format!("@cargo run --quiet -p acacia-dev-catalog --locked -- {}", family.name);
     if recipe.lines(&what)? != [expected.as_str()] {
         return Err(format!("{what}: a rows recipe runs only `{expected}`"));
     }
@@ -463,12 +425,7 @@ fn rows_family(
 
 /// Checks the recipe that prints each grouped step's build group for the
 /// step runner, [`print_build_groups`]: it belongs to no tier.
-fn groups_recipe(
-    name: &str,
-    recipe: &dump::Recipe,
-    attributes: &dump::Attributes,
-    source: &str,
-) -> Result<(), String> {
+fn groups_recipe(name: &str, recipe: &dump::Recipe, attributes: &dump::Attributes, source: &str) -> Result<(), String> {
     let what = format!("recipe `verify::{name}`");
     recipe.check_plain(&what)?;
     if let Some(key) = attributes.metadata.keys().find(|key| *key != "groups") {
@@ -510,11 +467,7 @@ fn row_step(row: &Row) -> CatalogStep {
         tiers: row.tiers.iter().map(|tier| (*tier).to_owned()).collect(),
         host: row.host.name().to_owned(),
         probes: row.probe().into_iter().map(str::to_owned).collect(),
-        resources: row
-            .resources()
-            .iter()
-            .map(|name| (*name).to_owned())
-            .collect(),
+        resources: row.resources().iter().map(|name| (*name).to_owned()).collect(),
         kind: row.runner_kind().map(str::to_owned),
         packages: Vec::new(),
         env,
@@ -523,12 +476,7 @@ fn row_step(row: &Row) -> CatalogStep {
             .iter()
             .map(|word| (*word).to_owned())
             .collect(),
-        lines: vec![
-            row.command()
-                .iter()
-                .map(|word| (*word).to_owned())
-                .collect(),
-        ],
+        lines: vec![row.command().iter().map(|word| (*word).to_owned()).collect()],
         dependencies: row.waits.iter().map(|id| (*id).to_owned()).collect(),
     }
 }

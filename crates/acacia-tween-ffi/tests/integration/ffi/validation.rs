@@ -67,10 +67,7 @@ fn explicit_quaternion_start_keeps_w_and_normalizes_without_overflow() {
         let lease = Lease::play(&wire, 1).unwrap();
         assert_eq!(lease.control(5, 0.0), StatusCode::Ok);
         assert_eq!(
-            scope.with_mut(|world| world
-                .get_component::<LocalTransform3D>(entity)
-                .unwrap()
-                .rotation),
+            scope.with_mut(|world| world.get_component::<LocalTransform3D>(entity).unwrap().rotation),
             glam::Quat::IDENTITY
         );
         wire["nodes"][0]["from"] = serde_json::json!([0, 0, 0, 0]);
@@ -88,19 +85,11 @@ fn repeat_wire_rejects_half_round_trips_and_out_of_range_iteration_counts() {
     let entity = world.spawn();
     world.add_component(entity, LocalTransform3D::default());
     enter_world(&mut world, |_scope| {
-        for (mode, legs) in [
-            (1, 1_u64),
-            (2, 3),
-            (0, u32::MAX as u64 + 1),
-            (3, u32::MAX as u64 + 1),
-        ] {
+        for (mode, legs) in [(1, 1_u64), (2, 3), (0, u32::MAX as u64 + 1), (3, u32::MAX as u64 + 1)] {
             let mut wire = position(entity);
             wire["nodes"][0]["settings"]["cycle_mode"] = serde_json::json!(mode);
             wire["nodes"][0]["settings"]["cycles"] = serde_json::json!(legs);
-            assert!(matches!(
-                Lease::play(&wire, 70),
-                Err(StatusCode::InvalidArgument)
-            ));
+            assert!(matches!(Lease::play(&wire, 70), Err(StatusCode::InvalidArgument)));
         }
     })
     .unwrap();
@@ -117,20 +106,12 @@ fn native_effect_wire_validates_type_and_parameters() {
         let lease = Lease::play(&wire, 90).unwrap();
         assert_eq!(lease.control(5, 0.25), StatusCode::Ok);
         assert_eq!(
-            scope.with_mut(|world| world
-                .get_component::<LocalTransform3D>(e)
-                .unwrap()
-                .position
-                .x),
+            scope.with_mut(|world| world.get_component::<LocalTransform3D>(e).unwrap().position.x),
             1.5
         );
         assert_eq!(lease.control(4, 0.), StatusCode::Ok);
         assert_eq!(
-            scope.with_mut(|world| world
-                .get_component::<LocalTransform3D>(e)
-                .unwrap()
-                .position
-                .x),
+            scope.with_mut(|world| world.get_component::<LocalTransform3D>(e).unwrap().position.x),
             0.
         );
         for effect in [
@@ -140,19 +121,13 @@ fn native_effect_wire_validates_type_and_parameters() {
             serde_json::json!({"kind":1,"frequency":1,"damping":0,"seed":1}),
         ] {
             wire["nodes"][0]["effect"] = effect;
-            assert!(matches!(
-                Lease::play(&wire, 91),
-                Err(StatusCode::InvalidArgument)
-            ));
+            assert!(matches!(Lease::play(&wire, 91), Err(StatusCode::InvalidArgument)));
         }
         wire["nodes"][0]["effect"] = serde_json::json!({"kind":1,"frequency":1,"damping":0});
         wire["nodes"][0]["value_kind"] = serde_json::json!(4);
         wire["nodes"][0]["target"] = serde_json::json!({"entity":ffi_entity(e).0,"transform":3});
         wire["nodes"][0]["to"] = serde_json::json!([0, 0, 0, 1]);
-        assert!(matches!(
-            Lease::play(&wire, 91),
-            Err(StatusCode::InvalidArgument)
-        ));
+        assert!(matches!(Lease::play(&wire, 91), Err(StatusCode::InvalidArgument)));
     })
     .unwrap();
 }

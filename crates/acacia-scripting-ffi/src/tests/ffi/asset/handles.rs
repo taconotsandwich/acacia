@@ -1,8 +1,7 @@
 use acacia_scripting_core::StatusCode;
 
 use crate::ffi::asset::{
-    acacia_handle_add_ref, acacia_handle_error, acacia_handle_progress, acacia_handle_release,
-    acacia_handle_state,
+    acacia_handle_add_ref, acacia_handle_error, acacia_handle_progress, acacia_handle_release, acacia_handle_state,
 };
 
 #[test]

@@ -58,11 +58,7 @@ impl EditContext<'_> {
                     self.session.record_asset_operation(operation);
                     EditorCommandResult::succeeded(format!("{label}."), domain, refresh_hints)
                 } else {
-                    EditorCommandResult::no_op(
-                        format!("{label} had no effect."),
-                        domain,
-                        refresh_hints,
-                    )
+                    EditorCommandResult::no_op(format!("{label} had no effect."), domain, refresh_hints)
                 }
             }
             Err(err) => self.report(error_prefix, domain, err),
@@ -92,12 +88,7 @@ impl EditContext<'_> {
     }
 
     /// Report a failed project edit on the console.
-    pub fn report(
-        &mut self,
-        prefix: &str,
-        domain: &'static str,
-        error: EditorProjectError,
-    ) -> EditorCommandResult {
+    pub fn report(&mut self, prefix: &str, domain: &'static str, error: EditorProjectError) -> EditorCommandResult {
         self.session.report_project_error(prefix, domain, error)
     }
 }

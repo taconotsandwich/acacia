@@ -45,11 +45,11 @@ pub use controls::{
 };
 pub use outline::outline_rows;
 pub use style::{
-    UiEmbeddedStyleBlock, UiResolvedStyleProperty, UiStyleAnimation, UiStyleCondition,
-    UiStyleConditionKind, UiStyleFacts, UiStyleSourceKind, UiStylesheetDeclaration,
-    UiStylesheetRule, UiStylesheetSource, css_selector_for_element, edit_stylesheet_field,
-    embedded_style_blocks, insert_embedded_style_block, resolve_element_style_properties,
-    set_inline_style_property, set_stylesheet_property, stylesheet_rules, ui_style_facts,
+    UiEmbeddedStyleBlock, UiResolvedStyleProperty, UiStyleAnimation, UiStyleCondition, UiStyleConditionKind,
+    UiStyleFacts, UiStyleSourceKind, UiStylesheetDeclaration, UiStylesheetRule, UiStylesheetSource,
+    css_selector_for_element, edit_stylesheet_field, embedded_style_blocks, insert_embedded_style_block,
+    resolve_element_style_properties, set_inline_style_property, set_stylesheet_property, stylesheet_rules,
+    ui_style_facts,
 };
 pub use templates::{
     UiElementTemplateDescriptor, UiElementTemplateRegistry, insert_ui_element_template,
@@ -104,20 +104,13 @@ impl From<html_spans::HtmlSpanError> for UiDocumentError {
 }
 
 /// The element children of `index`, in source order.
-pub(crate) fn element_children(
-    source: &UiSourceDocument,
-    index: u32,
-) -> impl Iterator<Item = u32> + '_ {
+pub(crate) fn element_children(source: &UiSourceDocument, index: u32) -> impl Iterator<Item = u32> + '_ {
     source
         .node(index)
         .map(|node| node.children.clone())
         .unwrap_or_default()
         .into_iter()
-        .filter(move |child| {
-            source
-                .node(*child)
-                .is_some_and(|node| node.element().is_some())
-        })
+        .filter(move |child| source.node(*child).is_some_and(|node| node.element().is_some()))
 }
 
 /// The element's authoring identity, when it has one.
@@ -169,17 +162,11 @@ pub fn move_ui_element(
     target_id: &str,
     position: html_spans::InsertPosition,
 ) -> Result<String, UiDocumentError> {
-    Ok(html_spans::move_element(
-        path, markup, element_id, target_id, position,
-    )?)
+    Ok(html_spans::move_element(path, markup, element_id, target_id, position)?)
 }
 
 /// Delete an element (and its subtree) by byte-surgical splice.
-pub fn delete_ui_element(
-    path: Option<&Path>,
-    markup: &str,
-    element_id: &str,
-) -> Result<String, UiDocumentError> {
+pub fn delete_ui_element(path: Option<&Path>, markup: &str, element_id: &str) -> Result<String, UiDocumentError> {
     Ok(html_spans::delete_element(path, markup, element_id)?)
 }
 
@@ -203,13 +190,7 @@ pub fn rename_ui_element_html_id(
     element_id: &str,
     new_html_id: &str,
 ) -> Result<String, UiDocumentError> {
-    Ok(set_or_clear_attribute(
-        path,
-        markup,
-        element_id,
-        "id",
-        new_html_id,
-    )?)
+    Ok(set_or_clear_attribute(path, markup, element_id, "id", new_html_id)?)
 }
 
 /// Set an attribute to `value`, or remove it entirely when `value` is empty —

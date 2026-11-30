@@ -48,12 +48,7 @@ impl Evaluation<'_, '_, '_, '_> {
                             arena.slot_mut(*out),
                         );
                     } else {
-                        blend::lerp_blend(
-                            &source_pose,
-                            &montage_pose,
-                            sample.weight,
-                            arena.slot_mut(*out),
-                        );
+                        blend::lerp_blend(&source_pose, &montage_pose, sample.weight, arena.slot_mut(*out));
                     }
                     let montage_delta = if sample.root_motion {
                         sampled.delta
@@ -64,15 +59,8 @@ impl Evaluation<'_, '_, '_, '_> {
                     let montage_clips = sampled.range.into_iter().collect();
                     // Bones outside a mask keep the source, so only a slot over the whole pose
                     // covers it.
-                    let beneath = if mask.is_some() {
-                        1.0
-                    } else {
-                        1.0 - sample.weight
-                    };
-                    clips = combine_weighted_sampled_clips(
-                        &[(clips, beneath), (montage_clips, sample.weight)],
-                        false,
-                    );
+                    let beneath = if mask.is_some() { 1.0 } else { 1.0 - sample.weight };
+                    clips = combine_weighted_sampled_clips(&[(clips, beneath), (montage_clips, sample.weight)], false);
                 }
                 set_slot_root_motion(slot_root_motion, *out, delta);
                 set_slot_sampled_clips(slot_sampled_clips, *out, clips);

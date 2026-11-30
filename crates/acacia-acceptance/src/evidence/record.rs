@@ -6,13 +6,11 @@ use std::{
 use acacia_validation::{EvidenceDefinitionId, EvidenceDigest, NegativeControlId, OracleId};
 
 use crate::{
-    ExecutionTarget, FixtureIdentity, ObservationId, ScenarioExecutionId, ScenarioMetadata,
-    ScenarioReviewStatus, contract::ScenarioEvidenceAuthority,
+    ExecutionTarget, FixtureIdentity, ObservationId, ScenarioExecutionId, ScenarioMetadata, ScenarioReviewStatus,
+    contract::ScenarioEvidenceAuthority,
 };
 
-use super::{
-    HarnessContractCode, ScenarioOutcome, ScenarioOutcomeEvidence, outcome::ScenarioOutcomeRecord,
-};
+use super::{HarnessContractCode, ScenarioOutcome, ScenarioOutcomeEvidence, outcome::ScenarioOutcomeRecord};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct AutomatedRunFailure {
@@ -21,16 +19,11 @@ pub(crate) struct AutomatedRunFailure {
 }
 
 impl AutomatedRunFailure {
-    pub(crate) fn new(
-        code: impl Into<String>,
-        diagnostic: impl Into<String>,
-    ) -> Result<Self, String> {
+    pub(crate) fn new(code: impl Into<String>, diagnostic: impl Into<String>) -> Result<Self, String> {
         let code = HarnessContractCode::parse(code.into()).map_err(|error| error.to_string())?;
         let diagnostic = diagnostic.into();
         if diagnostic.trim().is_empty() || diagnostic.trim() != diagnostic {
-            return Err(
-                "automated run failure diagnostic must be nonempty trimmed text".to_owned(),
-            );
+            return Err("automated run failure diagnostic must be nonempty trimmed text".to_owned());
         }
         Ok(Self { code, diagnostic })
     }
@@ -67,12 +60,7 @@ impl ScenarioAuthorityRecord {
         let reviewed_source_path = authority.reviewed_source_path().to_owned();
         let mut metadata = authority.metadata().clone();
         metadata.source_path.clone_from(&reviewed_source_path);
-        let oracle_observation_ids = authority
-            .policy()
-            .oracle_observation_ids()
-            .iter()
-            .cloned()
-            .collect();
+        let oracle_observation_ids = authority.policy().oracle_observation_ids().iter().cloned().collect();
         let mut negative_control_ids = authority
             .policy()
             .negative_control_bindings()
@@ -254,9 +242,7 @@ impl AutomatedEvidenceReport {
             return Err("automated evidence report requires an automated target".to_owned());
         }
         if expected_execution_ids.is_empty() {
-            return Err(format!(
-                "{target} evidence report has an empty target inventory"
-            ));
+            return Err(format!("{target} evidence report has an empty target inventory"));
         }
         for scenario in &scenarios {
             if !target.matches(scenario.authority.metadata()) {
@@ -294,8 +280,7 @@ impl AutomatedEvidenceReport {
             ));
         }
         run_failures.sort_by(|left, right| {
-            (left.code().as_str(), left.diagnostic())
-                .cmp(&(right.code().as_str(), right.diagnostic()))
+            (left.code().as_str(), left.diagnostic()).cmp(&(right.code().as_str(), right.diagnostic()))
         });
         for pair in run_failures.windows(2) {
             if pair[0] == pair[1] {
@@ -341,11 +326,7 @@ impl AutomatedEvidenceReport {
         &self.run_failures
     }
 
-    pub fn record_run_failure(
-        &mut self,
-        code: impl Into<String>,
-        diagnostic: impl Into<String>,
-    ) -> Result<(), String> {
+    pub fn record_run_failure(&mut self, code: impl Into<String>, diagnostic: impl Into<String>) -> Result<(), String> {
         let failure = AutomatedRunFailure::new(code, diagnostic)?;
         if self.run_failures.contains(&failure) {
             return Err(format!(
@@ -357,8 +338,7 @@ impl AutomatedEvidenceReport {
         }
         self.run_failures.push(failure);
         self.run_failures.sort_by(|left, right| {
-            (left.code().as_str(), left.diagnostic())
-                .cmp(&(right.code().as_str(), right.diagnostic()))
+            (left.code().as_str(), left.diagnostic()).cmp(&(right.code().as_str(), right.diagnostic()))
         });
         Ok(())
     }
@@ -377,13 +357,7 @@ impl AutomatedEvidenceReport {
         let mut lines = self
             .run_failures
             .iter()
-            .map(|failure| {
-                format!(
-                    "run failure `{}`: {}",
-                    failure.code().as_str(),
-                    failure.diagnostic()
-                )
-            })
+            .map(|failure| format!("run failure `{}`: {}", failure.code().as_str(), failure.diagnostic()))
             .collect::<Vec<_>>();
         for scenario in &self.scenarios {
             let outcome = scenario.outcome.outcome();

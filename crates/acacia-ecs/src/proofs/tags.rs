@@ -7,9 +7,7 @@ fn membership_edits() {
     let b = TagId(kani::any());
     let target = TagId(kani::any());
     kani::assume(a < b);
-    let mut tags = Tags {
-        ids: alloc::vec![a, b],
-    };
+    let mut tags = Tags { ids: alloc::vec![a, b] };
     let insert: bool = kani::any();
     let present = target == a || target == b;
     let changed = if insert {
@@ -122,10 +120,7 @@ fn matching_modes() {
     let mode: u8 = kani::any();
     kani::assume(mode < 3);
     let tags = Tags {
-        ids: (0..3)
-            .filter(|i| memberships & (1 << i) != 0)
-            .map(TagId)
-            .collect(),
+        ids: (0..3).filter(|i| memberships & (1 << i) != 0).map(TagId).collect(),
     };
     let mode = match mode {
         0 => TagQueryMode::Any,
@@ -134,10 +129,7 @@ fn matching_modes() {
     };
     let query = TagQuery {
         tags: Tags {
-            ids: (0..3)
-                .filter(|i| requested & (1 << i) != 0)
-                .map(TagId)
-                .collect(),
+            ids: (0..3).filter(|i| requested & (1 << i) != 0).map(TagId).collect(),
         },
         mode,
         matching: if descendants {
@@ -150,8 +142,7 @@ fn matching_modes() {
     let mut found_all = true;
     for index in 0..3 {
         if requested & (1 << index) != 0 {
-            let found = memberships & (1 << index) != 0
-                || (descendants && index == 0 && memberships & 2 != 0);
+            let found = memberships & (1 << index) != 0 || (descendants && index == 0 && memberships & 2 != 0);
             found_any |= found;
             found_all &= found;
         }

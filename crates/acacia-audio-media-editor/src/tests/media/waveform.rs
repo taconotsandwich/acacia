@@ -45,10 +45,7 @@ fn read(sample: i16) -> f32 {
 
 /// The true `[low, high]` of some samples.
 fn extent(samples: impl Iterator<Item = i16> + Clone) -> [f32; 2] {
-    [
-        read(samples.clone().min().unwrap()),
-        read(samples.max().unwrap()),
-    ]
+    [read(samples.clone().min().unwrap()), read(samples.max().unwrap())]
 }
 
 fn assert_close(actual: [f32; 2], expected: [f32; 2], what: &str) {
@@ -61,9 +58,7 @@ fn assert_close(actual: [f32; 2], expected: [f32; 2], what: &str) {
 fn decoded(channels: u16, samples: &[i16]) -> Peaks {
     let bytes = wav(channels, samples);
     let mut decoder = open_bytes(AudioCodec::Wav, &bytes).unwrap();
-    compute(decoder.as_mut(), &AtomicBool::new(false))
-        .unwrap()
-        .unwrap()
+    compute(decoder.as_mut(), &AtomicBool::new(false)).unwrap().unwrap()
 }
 
 #[test]
@@ -138,11 +133,7 @@ fn a_view_past_the_end_reads_as_silence() {
     let columns = peaks.view(0, 0..128, 2);
     assert_ne!(columns[0], [0.0, 0.0]);
     assert_eq!(columns[1], [0.0, 0.0]);
-    assert_eq!(
-        peaks.view(0, 0..0, 3).len(),
-        3,
-        "An empty view still has columns"
-    );
+    assert_eq!(peaks.view(0, 0..0, 3).len(), 3, "An empty view still has columns");
 }
 
 /// A decoder with no end, which cancels the job after handing over `after`
@@ -202,9 +193,7 @@ fn finish(waveforms: &mut Waveforms) -> Result<Arc<Peaks>, String> {
         .unwrap()
         .recv_timeout(PATIENCE)
         .expect("The waveform never came");
-    waveforms
-        .poll()
-        .expect("finished waveform supplied no result")
+    waveforms.poll().expect("finished waveform supplied no result")
 }
 
 fn wait_for_job_release(stopped: std::sync::mpsc::Receiver<()>) {
@@ -378,11 +367,7 @@ fn channels_show_together_and_alone() {
     let mut view = WaveformView::of(&mono);
     view.next_channel();
     assert_eq!(view.channels_shown(), 0..1);
-    assert_eq!(
-        view.channel_label(),
-        "All Channels",
-        "One channel is all of them"
-    );
+    assert_eq!(view.channel_label(), "All Channels", "One channel is all of them");
 }
 
 #[test]
@@ -421,10 +406,6 @@ fn the_paths_draw_what_the_view_shows() {
         "M 0.0 0 L 50.0 0 L 50.0 40 L 0.0 40 Z",
         "Cut off at the edge of the view"
     );
-    assert_eq!(
-        view.selection_path(&(0..400), 100.0, 40.0),
-        "",
-        "Out of view"
-    );
+    assert_eq!(view.selection_path(&(0..400), 100.0, 40.0), "", "Out of view");
     assert_eq!(view.playhead_path(400, 100.0, 40.0), "", "Out of view");
 }

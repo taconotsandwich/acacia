@@ -80,12 +80,7 @@ fn retarget_key(
 
 /// A clip's pose moves inside fixed bounds, so only another clip or skeleton
 /// frames again.
-fn clip_key(
-    asset_id: &str,
-    skeleton_id: Option<AssetId>,
-    revision: u64,
-    selected: Option<usize>,
-) -> Key {
+fn clip_key(asset_id: &str, skeleton_id: Option<AssetId>, revision: u64, selected: Option<usize>) -> Key {
     (
         format!("clip:{asset_id}:{skeleton_id:?}"),
         format!("{revision}:{selected:?}"),
@@ -101,10 +96,7 @@ fn preview<'a>(
     let selected = |asset_id: &AssetId| asset_id.to_string() == snapshot.selected_asset_id;
     let views = &snapshot.extensions;
     #[cfg(feature = "graph")]
-    if let Some(view) = views
-        .get::<IkPanelView>()
-        .filter(|view| selected(&view.asset_id))
-    {
+    if let Some(view) = views.get::<IkPanelView>().filter(|view| selected(&view.asset_id)) {
         return shown(
             "ik",
             ik_key(
@@ -137,10 +129,7 @@ fn preview<'a>(
             },
         );
     }
-    if let Some(view) = views
-        .get::<PoseMaskView>()
-        .filter(|view| selected(&view.asset_id))
-    {
+    if let Some(view) = views.get::<PoseMaskView>().filter(|view| selected(&view.asset_id)) {
         let running = views
             .get::<PoseGraphPreviewView>()
             .filter(|preview| preview.asset_id == view.asset_id)
@@ -151,11 +140,7 @@ fn preview<'a>(
             .filter(|pose| pose.parents.len() == view.bones.len());
         if let Some(pose) = pose {
             let weights: Vec<f64> = view.bones.iter().map(|bone| bone.weight).collect();
-            let selected = view
-                .bones
-                .iter()
-                .find(|bone| bone.selected)
-                .map(|bone| bone.index);
+            let selected = view.bones.iter().find(|bone| bone.selected).map(|bone| bone.index);
             let weight_bits: Vec<u64> = weights.iter().map(|weight| weight.to_bits()).collect();
             // An edit under a pose preview keeps the orbit; opening one frames it.
             return shown(
@@ -208,11 +193,7 @@ fn preview<'a>(
         .get::<RetargetEditorSnapshot>()
         .filter(|view| selected(&view.asset_id))
     {
-        let rest = view
-            .preview
-            .is_none()
-            .then(|| view.rest_pose_preview())
-            .flatten();
+        let rest = view.preview.is_none().then(|| view.rest_pose_preview()).flatten();
         if view.preview.is_some() || rest.is_some() {
             return shown(
                 "retarget",
@@ -241,12 +222,7 @@ fn preview<'a>(
         let selected = clip_preview::selected_clip_bone(snapshot, preview);
         return shown(
             "clip",
-            clip_key(
-                &preview.asset_id,
-                preview.facts.skeleton_id,
-                preview.revision,
-                selected,
-            ),
+            clip_key(&preview.asset_id, preview.facts.skeleton_id, preview.revision, selected),
             move || Some(markers::clip(preview, pose, selected)),
         );
     }

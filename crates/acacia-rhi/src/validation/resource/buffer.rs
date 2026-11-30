@@ -1,18 +1,10 @@
-use crate::{
-    BufferDescriptor, BufferUsages, GraphicsCapabilities, MemoryIntent, RhiError, RhiResult,
-};
+use crate::{BufferDescriptor, BufferUsages, GraphicsCapabilities, MemoryIntent, RhiError, RhiResult};
 
 use super::super::common::invalid_descriptor;
 
-pub fn validate_buffer_descriptor(
-    descriptor: &BufferDescriptor,
-    capabilities: &GraphicsCapabilities,
-) -> RhiResult<()> {
+pub fn validate_buffer_descriptor(descriptor: &BufferDescriptor, capabilities: &GraphicsCapabilities) -> RhiResult<()> {
     if descriptor.size == 0 || descriptor.usage.is_empty() {
-        return Err(invalid_descriptor(
-            "buffer",
-            "size and usage must be nonzero",
-        ));
+        return Err(invalid_descriptor("buffer", "size and usage must be nonzero"));
     }
     if descriptor.size > capabilities.limits.max_buffer_size {
         return Err(RhiError::LimitExceeded {

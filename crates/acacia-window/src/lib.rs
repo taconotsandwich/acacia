@@ -22,26 +22,25 @@ mod text_claims;
 pub mod injection;
 
 pub use accessibility::{
-    WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityActions,
-    WindowAccessibilityNode, WindowAccessibilityNodeId, WindowAccessibilityOrientation,
-    WindowAccessibilityRequest, WindowAccessibilityRole, WindowAccessibilityTableInfo,
-    WindowAccessibilityTree, WindowAccessibilityUpdate, WindowAccessibilityValue,
+    WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityActions, WindowAccessibilityNode,
+    WindowAccessibilityNodeId, WindowAccessibilityOrientation, WindowAccessibilityRequest, WindowAccessibilityRole,
+    WindowAccessibilityTableInfo, WindowAccessibilityTree, WindowAccessibilityUpdate, WindowAccessibilityValue,
 };
 pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult};
 pub use close::WindowCloseRequests;
 pub use commands::{WindowCommand, WindowCommands};
 pub use cursor::{
-    PointerCapabilities, PointerOperation, WindowCursorIcon, WindowCursorImage, pointer_grab,
-    report_input_cursor, take_input_cursor_request,
+    PointerCapabilities, PointerOperation, WindowCursorIcon, WindowCursorImage, pointer_grab, report_input_cursor,
+    take_input_cursor_request,
 };
 pub use input::{
-    WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyModifiers,
-    WindowKeyPress, WindowKeyTransition, WindowMouseButtons, WindowPointer, WindowPointerId,
-    WindowPointerKind, WindowPointerSample, WindowWheel, WindowWheelPhase, WindowWheelUnit,
+    WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyModifiers, WindowKeyPress,
+    WindowKeyTransition, WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind, WindowPointerSample,
+    WindowWheel, WindowWheelPhase, WindowWheelUnit,
 };
 pub use menu::{
-    WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult, WindowMenu,
-    WindowMenuEntry, WindowMenuItem, WindowMenus, WindowShortcut, WindowSystemMenuItem,
+    WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult, WindowMenu, WindowMenuEntry,
+    WindowMenuItem, WindowMenus, WindowShortcut, WindowSystemMenuItem,
 };
 pub use native::{NativeWindow, NativeWindowHandle, NativeWindowHandles};
 pub use preparation::WindowPreparation;
@@ -468,8 +467,7 @@ impl Windows {
 
     pub fn create(&mut self, descriptor: &WindowDescriptor) -> WindowId {
         let id = self.allocate_id();
-        self.states
-            .insert(id, WindowState::from_descriptor_for(id, descriptor));
+        self.states.insert(id, WindowState::from_descriptor_for(id, descriptor));
         id
     }
 

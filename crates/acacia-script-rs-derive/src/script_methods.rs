@@ -21,10 +21,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
 
 fn expand_impl(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     if !attr.is_empty() {
-        return Err(syn::Error::new_spanned(
-            attr,
-            "#[script_methods] takes no arguments",
-        ));
+        return Err(syn::Error::new_spanned(attr, "#[script_methods] takes no arguments"));
     }
     let block: ItemImpl = syn::parse2(item)?;
     if let Some((path, _)) = &block.trait_ {

@@ -70,9 +70,7 @@ pub fn validate_gamepad_axis(axis: &str, value: f32) -> Result<(), String> {
     if value.is_finite() && (minimum..=1.0).contains(&value) {
         Ok(())
     } else {
-        Err(format!(
-            "gamepad axis {axis} must be finite and within {minimum}..=1"
-        ))
+        Err(format!("gamepad axis {axis} must be finite and within {minimum}..=1"))
     }
 }
 
@@ -112,10 +110,7 @@ pub fn validate_pointer(
     }
     if let Some(input) = input {
         let previous = input.raw_state.mouse.position;
-        validate_finite(
-            [position[0] - previous[0], position[1] - previous[1]],
-            "pointer delta",
-        )?;
+        validate_finite([position[0] - previous[0], position[1] - previous[1]], "pointer delta")?;
     }
     Ok(())
 }

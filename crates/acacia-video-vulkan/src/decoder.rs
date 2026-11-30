@@ -5,16 +5,14 @@ use std::sync::Arc;
 
 use acacia_gpu::VulkanInterop;
 use acacia_video::decode::{
-    ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor,
-    FramePayload, FrameTimeline, InterruptFlag, TransferFunction, VideoAudioMetadata, VideoDecoder,
-    VideoError, VideoFrame, Yuv420Planes,
+    ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor, FramePayload,
+    FrameTimeline, InterruptFlag, TransferFunction, VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame,
+    Yuv420Planes,
 };
 use acacia_video::{VideoCodec, VideoContainer, VideoSource};
 use ash::vk;
 
-use crate::av1::{
-    ParseError, ParsedFrame, Parser, Picture, SequenceHeader, ShowExisting, StdPictureInfo,
-};
+use crate::av1::{ParseError, ParsedFrame, Parser, Picture, SequenceHeader, ShowExisting, StdPictureInfo};
 use crate::probe::ProbeSupport;
 use crate::session::{DecodeSubmission, DecodedPlanes, Session, SessionError};
 
@@ -60,17 +58,13 @@ impl VulkanDecoder {
             .and_then(|packet| packet.duration)
             .filter(|duration| duration.is_finite() && *duration > 0.0);
         let origin = first.and_then(|packet| packet.pts).unwrap_or(0.0);
-        let frame_rate = frame_duration.map_or(FrameTimeline::FALLBACK_FRAME_RATE, |duration| {
-            (1.0 / duration) as f32
-        });
+        let frame_rate = frame_duration.map_or(FrameTimeline::FALLBACK_FRAME_RATE, |duration| (1.0 / duration) as f32);
         let timeline = FrameTimeline::new(frame_rate, origin);
         let duration = timeline.track_duration(demuxer.duration().unwrap_or(0.0));
 
         let mut parser = Parser::new();
         for configuration in &track.codec_configurations {
-            parser
-                .parse_configuration(configuration)
-                .map_err(parser_error)?;
+            parser.parse_configuration(configuration).map_err(parser_error)?;
         }
         let active_sequence = parser.sequence().cloned();
         let session = active_sequence
@@ -79,15 +73,11 @@ impl VulkanDecoder {
             .transpose()?;
         let width = nonzero_or(
             track.width,
-            active_sequence
-                .as_ref()
-                .map_or(0, |sequence| sequence.max_frame_width),
+            active_sequence.as_ref().map_or(0, |sequence| sequence.max_frame_width),
         );
         let height = nonzero_or(
             track.height,
-            active_sequence
-                .as_ref()
-                .map_or(0, |sequence| sequence.max_frame_height),
+            active_sequence.as_ref().map_or(0, |sequence| sequence.max_frame_height),
         );
 
         let audio_metadata = demuxer.audio().map(|track| track.metadata.clone());
@@ -133,10 +123,7 @@ impl VulkanDecoder {
     }
 
     fn process_packet(&mut self, packet: acacia_video::Packet) -> Result<(), VideoError> {
-        let parsed = self
-            .parser
-            .parse_packet(&packet.data)
-            .map_err(parser_error)?;
+        let parsed = self.parser.parse_packet(&packet.data).map_err(parser_error)?;
         if let Some(sequence) = parsed.sequence_headers.last() {
             self.activate_sequence(sequence)?;
         }
@@ -174,9 +161,10 @@ impl VulkanDecoder {
         };
         let std_picture = picture.std_picture_info();
         let planes = {
-            let session = self.session.as_mut().ok_or_else(|| {
-                VideoError::Decode("AV1 picture appeared before a Vulkan sequence session".into())
-            })?;
+            let session = self
+                .session
+                .as_mut()
+                .ok_or_else(|| VideoError::Decode("AV1 picture appeared before a Vulkan sequence session".into()))?;
             session
                 .decode(
                     decode_submission(packet, &picture, &std_picture, extent),
@@ -199,9 +187,7 @@ impl VulkanDecoder {
         let (planes, extent) = self
             .session
             .as_mut()
-            .ok_or_else(|| {
-                VideoError::Decode("AV1 show_existing_frame has no Vulkan session".to_owned())
-            })?
+            .ok_or_else(|| VideoError::Decode("AV1 show_existing_frame has no Vulkan session".to_owned()))?
             .read_existing(existing.slot, existing.refresh_frame_flags)
             .map_err(session_error)?;
         self.queue_frame(planes, extent, pts, duration)
@@ -214,9 +200,10 @@ impl VulkanDecoder {
         pts: Option<f64>,
         duration: Option<f64>,
     ) -> Result<(), VideoError> {
-        let sequence = self.active_sequence.as_ref().ok_or_else(|| {
-            VideoError::Decode("decoded AV1 frame has no active sequence header".to_owned())
-        })?;
+        let sequence = self
+            .active_sequence
+            .as_ref()
+            .ok_or_else(|| VideoError::Decode("decoded AV1 frame has no active sequence header".to_owned()))?;
         let placed = self.timeline.place(pts, duration);
         let y_stride = usize::try_from(extent.width)
             .map_err(|_| VideoError::Decode("AV1 luma stride exceeds usize".to_owned()))?;

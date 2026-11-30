@@ -11,8 +11,7 @@ fn source_samples() -> Vec<i16> {
     for frame in 0..FRAMES {
         let time = frame as f64 / f64::from(SAMPLE_RATE);
         let sine = (std::f64::consts::TAU * 440.0 * time).sin() * 0.7;
-        let sweep_phase = std::f64::consts::TAU
-            * (220.0 * time + 0.5 * (1_760.0 - 220.0) * time * time / duration);
+        let sweep_phase = std::f64::consts::TAU * (220.0 * time + 0.5 * (1_760.0 - 220.0) * time * time / duration);
         let sweep = sweep_phase.sin() * 0.65;
         samples.push((sine * f64::from(i16::MAX)).round() as i16);
         samples.push((sweep * f64::from(i16::MAX)).round() as i16);
@@ -41,14 +40,7 @@ fn encode_qoa(samples: &[i16]) -> Vec<u8> {
         }
         for slice_start in (0..frame_samples).step_by(SLICE_LEN) {
             for (channel, state) in lms.iter_mut().enumerate() {
-                let (slice, next_lms) = encode_slice(
-                    samples,
-                    frame_start,
-                    frame_samples,
-                    slice_start,
-                    channel,
-                    *state,
-                );
+                let (slice, next_lms) = encode_slice(samples, frame_start, frame_samples, slice_start, channel, *state);
                 bytes.extend_from_slice(&slice.to_be_bytes());
                 *state = next_lms;
             }
@@ -94,8 +86,7 @@ fn encode_slice(
         for index in 0..slice_samples {
             let frame = frame_start + slice_start + index;
             let sample = i32::from(samples[frame * CHANNELS + channel]);
-            let (quantized, reconstructed, dequantized, error) =
-                quantize(sample, candidate.predict(), scalefactor);
+            let (quantized, reconstructed, dequantized, error) = quantize(sample, candidate.predict(), scalefactor);
             encoded |= (quantized as u64) << (57 - index * 3);
             candidate.update(reconstructed, dequantized);
             rank = rank.saturating_add(error);
@@ -171,16 +162,17 @@ fn round_trip_has_more_than_forty_db_snr() {
     assert_eq!(decoder.total_frames(), Some(FRAMES as u64));
 
     let decoded = decode_all(&encoded);
-    let (signal, noise) = source.iter().zip(&decoded).fold(
-        (0.0f64, 0.0f64),
-        |(signal, noise), (&expected, &actual)| {
-            let expected = f64::from(expected) / 32_768.0;
-            (
-                signal + expected * expected,
-                noise + (expected - f64::from(actual)).powi(2),
-            )
-        },
-    );
+    let (signal, noise) =
+        source
+            .iter()
+            .zip(&decoded)
+            .fold((0.0f64, 0.0f64), |(signal, noise), (&expected, &actual)| {
+                let expected = f64::from(expected) / 32_768.0;
+                (
+                    signal + expected * expected,
+                    noise + (expected - f64::from(actual)).powi(2),
+                )
+            });
     let snr = 10.0 * (signal / noise).log10();
     assert!(snr > 40.0, "SNR was {snr:.2} dB");
 }
@@ -210,9 +202,6 @@ fn seek_matches_full_decode_tail() {
     let mut decoder = QoaDecoder::new(&encoded).unwrap();
     assert_eq!(decoder.seek(TARGET as u64).unwrap(), TARGET as u64);
     let mut actual = vec![0.0; (FRAMES - TARGET) * CHANNELS];
-    assert_eq!(
-        decoder.decode(&mut actual, FRAMES).unwrap(),
-        FRAMES - TARGET
-    );
+    assert_eq!(decoder.decode(&mut actual, FRAMES).unwrap(), FRAMES - TARGET);
     assert_eq!(actual, expected[TARGET * CHANNELS..]);
 }

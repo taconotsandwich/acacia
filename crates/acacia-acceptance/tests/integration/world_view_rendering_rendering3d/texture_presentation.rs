@@ -12,10 +12,7 @@ fn the_presented_texture_shows_the_pixels_a_capture_reads() {
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };
-    for surface in [
-        ViewportSurfaceKind::EditorWorld,
-        ViewportSurfaceKind::RuntimeGameView,
-    ] {
+    for surface in [ViewportSurfaceKind::EditorWorld, ViewportSurfaceKind::RuntimeGameView] {
         let mut renderer = ViewportRenderer::new_with_gpu(64, 48, gpu.clone());
         // These paths render separate frames of a static pixel fixture.
         assert!(
@@ -35,16 +32,10 @@ fn the_presented_texture_shows_the_pixels_a_capture_reads() {
                     ..Default::default()
                 },
             );
-            renderer
-                .app
-                .world
-                .add_component(camera, GlobalTransform3D::default());
+            renderer.app.world.add_component(camera, GlobalTransform3D::default());
         }
         renderer
-            .capture_frame(
-                surface,
-                acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
-            )
+            .capture_frame(surface, acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT)
             .expect("a first capture warms the renderer up");
 
         let published = presented(&mut renderer, surface);
@@ -56,10 +47,7 @@ fn the_presented_texture_shows_the_pixels_a_capture_reads() {
         assert_eq!((frame.width, frame.height), (64, 48));
         assert_eq!(frame.device, gpu.id());
         let captured = renderer
-            .capture_frame(
-                surface,
-                acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
-            )
+            .capture_frame(surface, acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT)
             .expect("capture the same frame");
 
         assert!(
@@ -95,16 +83,7 @@ fn presented_frames_are_never_read_back() {
         .expect("the last presented frame is the latest");
 
     assert_eq!(frame.generation, FRAMES, "every frame was published");
-    assert!(
-        !renderer.has_pending_readback(),
-        "presenting started a readback"
-    );
-    assert_eq!(
-        renderer.completed_readbacks, 0,
-        "presenting read frames back"
-    );
-    assert!(
-        renderer.last_frame == before,
-        "presenting replaced the captured pixels"
-    );
+    assert!(!renderer.has_pending_readback(), "presenting started a readback");
+    assert_eq!(renderer.completed_readbacks, 0, "presenting read frames back");
+    assert!(renderer.last_frame == before, "presenting replaced the captured pixels");
 }

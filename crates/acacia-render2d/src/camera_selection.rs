@@ -2,10 +2,7 @@ use std::cmp::Ordering;
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform2D, Resource, World};
-use acacia_render::{
-    CameraSourceKind, CurrentRenderCamera, CurrentRenderView, InterleavedCameraJobs,
-    RenderViewSpace,
-};
+use acacia_render::{CameraSourceKind, CurrentRenderCamera, CurrentRenderView, InterleavedCameraJobs, RenderViewSpace};
 use glam::Mat4;
 
 use crate::camera2d::Camera2D;
@@ -54,13 +51,9 @@ struct CameraSelector2D<T> {
 
 impl<T> CameraSelector2D<T> {
     fn consider(&mut self, entity: Entity, camera: Camera2D, value: T) {
-        if self
-            .selected
-            .as_ref()
-            .is_none_or(|(best_entity, best_camera, _)| {
-                compare_camera2d_candidates(entity, &camera, *best_entity, best_camera).is_gt()
-            })
-        {
+        if self.selected.as_ref().is_none_or(|(best_entity, best_camera, _)| {
+            compare_camera2d_candidates(entity, &camera, *best_entity, best_camera).is_gt()
+        }) {
             self.selected = Some((entity, camera, value));
         }
     }
@@ -96,29 +89,21 @@ pub fn active_camera2d(world: &World) -> Option<(Entity, Camera2D)> {
             selector.consider(entity, *camera, ());
         }
     });
-    selector
-        .finish()
-        .map(|(entity, camera, ())| (entity, camera))
+    selector.finish().map(|(entity, camera, ())| (entity, camera))
 }
 
 /// Select the active enabled `Camera2D` that has a `GlobalTransform2D`,
 /// among the cameras an [`ExclusiveCamera2D`] admits.
-pub fn active_camera2d_with_transform(
-    world: &World,
-) -> Option<(Entity, Camera2D, GlobalTransform2D)> {
+pub fn active_camera2d_with_transform(world: &World) -> Option<(Entity, Camera2D, GlobalTransform2D)> {
     let exclusive = ExclusiveCamera2D::of(world);
     let mut selector = CameraSelector2D { selected: None };
-    world.query_each::<(Entity, &Camera2D, &GlobalTransform2D), Active, ()>(
-        |(entity, camera, transform)| {
-            if ExclusiveCamera2D::admits(exclusive.as_ref(), entity)
-                && acacia_render::render_texture_asset::render_texture_ready::<Camera2D>(
-                    world, entity,
-                )
-            {
-                selector.consider(entity, *camera, *transform);
-            }
-        },
-    );
+    world.query_each::<(Entity, &Camera2D, &GlobalTransform2D), Active, ()>(|(entity, camera, transform)| {
+        if ExclusiveCamera2D::admits(exclusive.as_ref(), entity)
+            && acacia_render::render_texture_asset::render_texture_ready::<Camera2D>(world, entity)
+        {
+            selector.consider(entity, *camera, *transform);
+        }
+    });
     selector.finish()
 }
 
@@ -172,10 +157,7 @@ pub enum Render2DView {
     Camera2D(RenderCamera2D),
     /// A 3D camera's, which sees the sprites on its layers in its world at
     /// z = 0.
-    World3D {
-        culling_mask: u32,
-        view_projection: Mat4,
-    },
+    World3D { culling_mask: u32, view_projection: Mat4 },
 }
 
 /// The view the 2D layer draws from in the output being rendered: a

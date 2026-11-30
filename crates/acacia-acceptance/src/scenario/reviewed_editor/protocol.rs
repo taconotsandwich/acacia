@@ -11,8 +11,7 @@ const SET_ENABLED_API: &str = "Acacia.Editor.World.WorldNodes.SetEnabled";
 
 pub(super) fn reviewed_sequence() -> Vec<EditorHostRequest> {
     vec![
-        EditorHostRequest::new(SELECTION_API)
-            .with_argument("node", EditorHostValue::String(CAMERA_ID.to_owned())),
+        EditorHostRequest::new(SELECTION_API).with_argument("node", EditorHostValue::String(CAMERA_ID.to_owned())),
         EditorHostRequest::new(RENAME_API)
             .with_argument("node", EditorHostValue::String(CAMERA_ID.to_owned()))
             .with_argument("name", EditorHostValue::String("Main Camera".to_owned())),
@@ -24,10 +23,7 @@ pub(super) fn reviewed_sequence() -> Vec<EditorHostRequest> {
 
 pub(super) fn expected_sequence_responses() -> Vec<EditorHostResponse> {
     vec![
-        successful_command(
-            "Node selection updated.",
-            &["Inspector", "Console", "History"],
-        ),
+        successful_command("Node selection updated.", &["Inspector", "Console", "History"]),
         successful_command(
             &format!("Renamed node {CAMERA_ID} to Main Camera."),
             &["World", "Inspector", "Console", "History"],
@@ -44,8 +40,7 @@ pub(super) fn snapshot_request() -> EditorHostRequest {
 }
 
 pub(super) fn malformed_rename_request() -> EditorHostRequest {
-    EditorHostRequest::new(RENAME_API)
-        .with_argument("node", EditorHostValue::String(CAMERA_ID.to_owned()))
+    EditorHostRequest::new(RENAME_API).with_argument("node", EditorHostValue::String(CAMERA_ID.to_owned()))
 }
 
 pub(super) fn expected_malformed_response() -> EditorHostResponse {

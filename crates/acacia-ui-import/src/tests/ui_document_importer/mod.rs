@@ -13,10 +13,7 @@ fn make_ctx(cache_dir: &Path, source: &Path) -> ImportExecuteRequest {
 }
 
 fn temp() -> std::path::PathBuf {
-    let p = std::env::temp_dir().join(format!(
-        "ui-document-importer-test-{}",
-        uuid::Uuid::new_v4().simple()
-    ));
+    let p = std::env::temp_dir().join(format!("ui-document-importer-test-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(&p).expect("mkdir tempdir");
     p
 }
@@ -29,9 +26,7 @@ fn import(markup: &str) -> Result<(CompiledUiDocument, String), String> {
     fs::write(&source, markup).expect("write source");
 
     let ctx = make_ctx(&cache_dir, &source);
-    let result = UIDocumentImporter
-        .execute(&ctx, &mut ())
-        .map_err(|err| err.to_string());
+    let result = UIDocumentImporter.execute(&ctx, &mut ()).map_err(|err| err.to_string());
     let imported = result.map(|result| {
         let output = &result.outputs[0];
         assert_eq!(output.type_name, "acacia.uicore.compileduidocument");
@@ -59,20 +54,14 @@ fn writes_the_compiled_document_the_runtime_mounts() {
     let root = document
         .element_by_local_id("root")
         .expect("the authored identity is resolved at import");
-    let element = document
-        .element(root)
-        .expect("the identity names an element");
+    let element = document.element(root).expect("the identity names an element");
     assert_eq!(document.string(element.tag), "div");
     assert_eq!(
         element.dom_id.map(|id| document.string(id)),
         Some("root"),
         "the id attribute is a typed slot, not an attribute string"
     );
-    assert_eq!(
-        element.inline_style.len(),
-        1,
-        "the style attribute is parsed at import"
-    );
+    assert_eq!(element.inline_style.len(), 1, "the style attribute is parsed at import");
     assert_eq!(document.rules().len(), 1);
     assert_eq!(document.source().line(root), Some(1));
 }
@@ -159,16 +148,12 @@ fn component_sources_are_declared_inputs_and_reimported_into_the_document() {
     let context = make_ctx(&root.join("cache"), &source);
     let imported_text = || {
         let result = UIDocumentImporter.execute(&context, &mut ()).unwrap();
-        let document =
-            CompiledUiDocument::from_bytes(&fs::read(&result.outputs[0].output_path).unwrap())
-                .unwrap();
+        let document = CompiledUiDocument::from_bytes(&fs::read(&result.outputs[0].output_path).unwrap()).unwrap();
         document
             .nodes()
             .iter()
             .filter_map(|node| match node.kind {
-                acacia_ui_core::compiled::CompiledNodeKind::Text(text) => {
-                    Some(document.string(text).to_owned())
-                }
+                acacia_ui_core::compiled::CompiledNodeKind::Text(text) => Some(document.string(text).to_owned()),
                 _ => None,
             })
             .collect::<Vec<_>>()
@@ -217,10 +202,7 @@ fn the_compiled_document_names_its_files_by_project_key_from_any_checkout() {
         .collect::<Vec<_>>();
     names.sort_unstable();
     names.dedup();
-    assert_eq!(
-        names,
-        ["project://assets/badge.html", "project://assets/main.html"]
-    );
+    assert_eq!(names, ["project://assets/badge.html", "project://assets/main.html"]);
 }
 
 /// A build imports every `.html` under an application's `assets/` as its own
@@ -251,17 +233,13 @@ fn every_application_ui_document_imports_on_its_own() {
 
 /// Every `.html` file below `directory`, in path order.
 fn html_documents(directory: &Path) -> Vec<std::path::PathBuf> {
-    let entries = fs::read_dir(directory)
-        .unwrap_or_else(|error| panic!("read {}: {error}", directory.display()));
+    let entries = fs::read_dir(directory).unwrap_or_else(|error| panic!("read {}: {error}", directory.display()));
     let mut documents = Vec::new();
     for entry in entries {
         let path = entry.unwrap().path();
         if path.is_dir() {
             documents.extend(html_documents(&path));
-        } else if path
-            .extension()
-            .is_some_and(|extension| extension == "html")
-        {
+        } else if path.extension().is_some_and(|extension| extension == "html") {
             documents.push(path);
         }
     }

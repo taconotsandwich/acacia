@@ -24,12 +24,7 @@ fn parent(world: &World) -> Option<NativeWindowHandle> {
 }
 
 impl PendingDialog {
-    pub fn file(
-        kind: DialogKind,
-        world: &World,
-        mut dialog: rfd::AsyncFileDialog,
-        action: FileAction,
-    ) -> Self {
+    pub fn file(kind: DialogKind, world: &World, mut dialog: rfd::AsyncFileDialog, action: FileAction) -> Self {
         let parent = parent(world);
         if let Some(parent) = &parent {
             dialog = dialog.set_parent(parent.as_ref());

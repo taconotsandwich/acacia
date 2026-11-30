@@ -22,10 +22,7 @@ fn clock_rejects_gaps_that_could_hide_multiple_wraps() {
 fn abandoned_queries_retire_context_before_upstream_recycles_ids() {
     let context = TracyGpuContext::new_vulkan("cancel test", 0, Some(64), 1.0).unwrap();
     let mut frame = context.frame(1);
-    let mut span = context
-        .context
-        .span_alloc("abandoned", "", file!(), line!())
-        .unwrap();
+    let mut span = context.context.span_alloc("abandoned", "", file!(), line!()).unwrap();
     span.end_zone();
     *frame.spans[0].get_mut().unwrap() = Some(span);
     assert!(context.is_active());
@@ -37,10 +34,7 @@ fn abandoned_queries_retire_context_before_upstream_recycles_ids() {
 fn completed_queries_keep_context_active_but_short_results_retire_it() {
     let mut context = TracyGpuContext::new_vulkan("result test", 0, Some(64), 1.0).unwrap();
     let mut complete = context.frame(1);
-    let mut span = context
-        .context
-        .span_alloc("complete", "", file!(), line!())
-        .unwrap();
+    let mut span = context.context.span_alloc("complete", "", file!(), line!()).unwrap();
     span.end_zone();
     *complete.spans[0].get_mut().unwrap() = Some(span);
     assert!(context.report(&mut complete, &[1, 2], Some(64)));
@@ -48,10 +42,7 @@ fn completed_queries_keep_context_active_but_short_results_retire_it() {
     assert!(context.is_active());
 
     let mut short = context.frame(1);
-    let mut span = context
-        .context
-        .span_alloc("short", "", file!(), line!())
-        .unwrap();
+    let mut span = context.context.span_alloc("short", "", file!(), line!()).unwrap();
     span.end_zone();
     *short.spans[0].get_mut().unwrap() = Some(span);
     assert!(!context.report(&mut short, &[], Some(64)));

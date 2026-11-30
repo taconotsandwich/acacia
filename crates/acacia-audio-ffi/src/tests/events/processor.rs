@@ -59,33 +59,16 @@ fn info(id: u64) -> FfiAudioProcessorInfo {
     info
 }
 
-fn register_dsp(
-    name: &[u8],
-    descriptor: &sdk::FfiAudioDspDescriptor,
-    out: Out<'_, u64>,
-) -> StatusCode {
+fn register_dsp(name: &[u8], descriptor: &sdk::FfiAudioDspDescriptor, out: Out<'_, u64>) -> StatusCode {
     // SAFETY: `name` holds `name.len()` readable bytes, and the fixture
     // descriptor and its callbacks follow the SDK contract.
-    unsafe {
-        acacia_audio_processor_register_dsp(name.as_ptr(), name.len() as i32, Some(descriptor), out)
-    }
+    unsafe { acacia_audio_processor_register_dsp(name.as_ptr(), name.len() as i32, Some(descriptor), out) }
 }
 
-fn register_spatializer(
-    name: &[u8],
-    descriptor: &sdk::FfiAudioSpatializerDescriptor,
-    out: Out<'_, u64>,
-) -> StatusCode {
+fn register_spatializer(name: &[u8], descriptor: &sdk::FfiAudioSpatializerDescriptor, out: Out<'_, u64>) -> StatusCode {
     // SAFETY: `name` holds `name.len()` readable bytes, and the fixture
     // descriptor and its callbacks follow the SDK contract.
-    unsafe {
-        acacia_audio_processor_register_spatializer(
-            name.as_ptr(),
-            name.len() as i32,
-            Some(descriptor),
-            out,
-        )
-    }
+    unsafe { acacia_audio_processor_register_spatializer(name.as_ptr(), name.len() as i32, Some(descriptor), out) }
 }
 
 fn param_name(id: u64, bytes: &mut [u8], capacity: i32) -> i32 {
@@ -97,9 +80,7 @@ fn param_name(id: u64, bytes: &mut [u8], capacity: i32) -> i32 {
 fn data_default(id: u64, index: u32, bytes: &mut [u8], capacity: i32) -> i32 {
     assert!(capacity <= 0 || capacity as usize <= bytes.len());
     // SAFETY: `bytes` is writable for `capacity` bytes.
-    unsafe {
-        acacia_audio_processor_get_param_data_default(id, index, bytes.as_mut_ptr(), capacity)
-    }
+    unsafe { acacia_audio_processor_get_param_data_default(id, index, bytes.as_mut_ptr(), capacity) }
 }
 
 fn find(name: &[u8], out: &mut u64) -> i32 {
@@ -149,10 +130,7 @@ fn registration_ffi_copies_metadata_and_rejects_without_transferring_context() {
         assert_eq!(counts.released.load(Ordering::Relaxed), 0);
         assert_eq!(memory.usage(None).reserved_bytes, retained);
         memory.set_limit(None, u64::MAX).unwrap();
-        assert_eq!(
-            register_dsp(b"gain", &descriptor, Out::from(&mut id)),
-            StatusCode::Ok
-        );
+        assert_eq!(register_dsp(b"gain", &descriptor, Out::from(&mut id)), StatusCode::Ok);
         let mut duplicate = 999;
         assert_eq!(
             register_dsp(b"gain", &descriptor, Out::from(&mut duplicate)),
@@ -204,10 +182,7 @@ fn registration_ffi_copies_metadata_and_rejects_without_transferring_context() {
         assert_eq!(acacia_audio_processor_unregister(id), StatusCode::Ok);
         assert_eq!(counts.released.load(Ordering::Relaxed), 1);
         assert_eq!(acacia_audio_processor_get_count(), 0);
-        assert_eq!(
-            acacia_audio_processor_unregister(id),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_processor_unregister(id), StatusCode::InvalidArgument);
         assert_eq!(
             acacia_audio_processor_get_info(id, Out::from(&mut indexed)),
             StatusCode::InvalidArgument
@@ -266,10 +241,7 @@ fn registered_processors_render_on_bus_and_voice_after_unregister_and_release_of
         let descriptor = descriptor(&counts, &parameters);
         enter_world(&mut world, |_| {
             let mut id = 0;
-            assert_eq!(
-                register_dsp(b"gain", &descriptor, Out::from(&mut id)),
-                StatusCode::Ok
-            );
+            assert_eq!(register_dsp(b"gain", &descriptor, Out::from(&mut id)), StatusCode::Ok);
             let mut handle = FfiAudioEffectHandle {
                 generation: 999,
                 target_id: 999,
@@ -285,20 +257,11 @@ fn registered_processors_render_on_bus_and_voice_after_unregister_and_release_of
             assert_eq!(info(id).live_instances, 0);
             assert_eq!(info(id).faults, 1);
             counts.create_fails.store(false, Ordering::Relaxed);
-            assert_eq!(
-                add(on_voice, voice.0, id, Out::null()),
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(add(on_voice, voice.0, id, Out::null()), StatusCode::InvalidArgument);
             assert_eq!(counts.created.load(Ordering::Relaxed), 1);
-            assert_eq!(
-                add(on_voice, voice.0, id, Out::from(&mut handle)),
-                StatusCode::Ok
-            );
+            assert_eq!(add(on_voice, voice.0, id, Out::from(&mut handle)), StatusCode::Ok);
             assert_eq!(info(id).live_instances, 1);
-            assert_eq!(
-                acacia_audio_effect_set_param(handle, 0, 2.0),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_audio_effect_set_param(handle, 0, 2.0), StatusCode::Ok);
             assert_eq!(acacia_audio_processor_unregister(id), StatusCode::Ok);
             assert_eq!(
                 add(on_voice, voice.0, id, Out::from(&mut handle)),
@@ -330,8 +293,7 @@ fn spatial_registration_ffi_requires_resources_and_exports_the_registered_kind()
     let counts = Arc::new(Counters::default());
     let descriptor = spatial_descriptor(&counts);
     let mut world = World::new();
-    world
-        .insert_resource(AudioProcessors::new(&acacia_audio_core::AudioMemory::default()).unwrap());
+    world.insert_resource(AudioProcessors::new(&acacia_audio_core::AudioMemory::default()).unwrap());
     let mut id = 999;
     enter_world(&mut world, |_| {
         assert_eq!(
@@ -360,10 +322,7 @@ fn spatial_registration_ffi_requires_resources_and_exports_the_registered_kind()
         );
         assert_eq!(acacia_audio_processor_unregister(id), StatusCode::Ok);
         assert_eq!(counts.released.load(Ordering::Relaxed), 1);
-        assert_eq!(
-            set_default_spatializer(b"native"),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(set_default_spatializer(b"native"), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
 }
@@ -393,10 +352,7 @@ fn unregister_releases_foreign_context_after_resource_guards_are_gone() {
     descriptor.processor.release_context = Some(release);
     enter_world(&mut world, |_| {
         let mut id = 0;
-        assert_eq!(
-            register_dsp(b"probe", &descriptor, Out::from(&mut id)),
-            StatusCode::Ok
-        );
+        assert_eq!(register_dsp(b"probe", &descriptor, Out::from(&mut id)), StatusCode::Ok);
         assert_eq!(acacia_audio_processor_unregister(id), StatusCode::Ok);
     })
     .expect("no world is bound");

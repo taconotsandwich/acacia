@@ -18,8 +18,8 @@ use serde_json::{Value, json};
 use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
 use acacia_editor_host::managed_editor::fixture::{MANAGED_TEST_LOCK, managed_editor_dir};
 use acacia_editor_host::managed_editor::{
-    CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
-    ToolModifiers, ToolPointer, ToolPointerPhase, ToolResponse,
+    CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations, ToolModifiers,
+    ToolPointer, ToolPointerPhase, ToolResponse,
 };
 use acacia_editor_host::test_support::managed_editor::build_fixture_assembly;
 use acacia_editor_host::test_support::world_view::TestWorldView;
@@ -40,10 +40,7 @@ fn compose_3d(chain: &[TransformData3D]) -> TransformData3D {
         rotation: Quat::from_array(local.rotation),
         scale: local.scale.into(),
     });
-    let mut global = locals
-        .next()
-        .expect("the chain holds the target")
-        .to_global();
+    let mut global = locals.next().expect("the chain holds the target").to_global();
     for local in locals {
         global = global.combined_with_local(&local);
     }
@@ -99,19 +96,14 @@ impl TileTools {
         let directory = tempfile::tempdir().unwrap();
         let assembly = build_fixture_assembly(&managed_editor_dir(), directory.path(), RESET_BRUSH);
         let project = directory.path().join("project");
-        let (mut session, _) =
-            EditorSession::create_project(&project, Some("sample-core".into())).unwrap();
+        let (mut session, _) = EditorSession::create_project(&project, Some("sample-core".into())).unwrap();
         dispatch(
             &mut session,
             "Acacia.Editor.Packages.EnginePackages.SetEnabled",
             json!({"enabled": if tilemap_enabled { vec!["acacia-tilemap3d", "acacia-ui"] } else { vec!["acacia-ui"] }}),
         );
         session.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
-        assert!(
-            session
-                .new_world(Some("assets/tiles.acacia".into()))
-                .is_success()
-        );
+        assert!(session.new_world(Some("assets/tiles.acacia".into())).is_success());
         let (result, node) = session.create_node_with_preset(
             "Tilemap",
             if tilemap_enabled { &["Tilemap3D"] } else { &[] },
@@ -161,9 +153,7 @@ impl TileTools {
         );
         {
             let _scope = services.extension_scope();
-            let packages =
-                acacia_editor_host::project_packages::enabled_packages_for_project(&project)
-                    .unwrap();
+            let packages = acacia_editor_host::project_packages::enabled_packages_for_project(&project).unwrap();
             let document = CoreClrDeclarationProducer
                 .startup_declarations(Some(&assembly), None, &packages, &|_| Ok(()))
                 .unwrap();
@@ -174,13 +164,7 @@ impl TileTools {
                 ))
                 .unwrap();
         }
-        assert!(
-            services
-                .session()
-                .borrow_mut()
-                .select_node(&node)
-                .is_success()
-        );
+        assert!(services.session().borrow_mut().select_node(&node).is_success());
         if tilemap_enabled {
             let activated = services.session().borrow_mut().activate_tool(TOOL);
             assert!(
@@ -222,11 +206,7 @@ impl TileTools {
 
     fn data_id(&self) -> String {
         let snapshot = self.services.session().borrow().snapshot();
-        let node = snapshot
-            .nodes
-            .iter()
-            .find(|node| node.id == self.node)
-            .unwrap();
+        let node = snapshot.nodes.iter().find(|node| node.id == self.node).unwrap();
         node.components["Tilemap3D"].as_table().unwrap()["TileData"]
             .as_str()
             .unwrap()
@@ -241,12 +221,7 @@ impl TileTools {
             json!({"id": id}),
         );
         TileData3D::from_source(
-            &String::from_utf8(
-                BASE64
-                    .decode(response.value.unwrap().as_str().unwrap())
-                    .unwrap(),
-            )
-            .unwrap(),
+            &String::from_utf8(BASE64.decode(response.value.unwrap().as_str().unwrap()).unwrap()).unwrap(),
         )
         .unwrap()
     }
@@ -317,9 +292,7 @@ impl Drop for TileTools {
 #[test]
 fn paint_stroke_writes_on_release_and_undo_reloads_the_previous_cells() {
     crate::initialize_editor_registry();
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     assert_eq!(
         tools.pointer(ToolPointerPhase::Down, 0.25, ToolPointerButton::Primary),
@@ -336,10 +309,7 @@ fn paint_stroke_writes_on_release_and_undo_reloads_the_previous_cells() {
             .services
             .extension_tool_shapes()
             .iter()
-            .filter(|shape| matches!(
-                shape,
-                acacia_editor_host::viewport_contract::ToolShape::Mesh { .. }
-            ))
+            .filter(|shape| matches!(shape, acacia_editor_host::viewport_contract::ToolShape::Mesh { .. }))
             .count(),
         2,
         "stroke ghosts remain until reimport reloads the tool"
@@ -351,30 +321,20 @@ fn paint_stroke_writes_on_release_and_undo_reloads_the_previous_cells() {
     tools.pointer(ToolPointerPhase::Down, 2.25, ToolPointerButton::Primary);
     tools.pointer(ToolPointerPhase::Up, 2.25, ToolPointerButton::Primary);
     assert_eq!(tools.data().used_cell_count(), 1);
-    assert_eq!(
-        tools.data().get_tile(IVec3::new(2, 0, 0)).tile_id(),
-        Some(7)
-    );
+    assert_eq!(tools.data().get_tile(IVec3::new(2, 0, 0)).tile_id(), Some(7));
 }
 
 #[test]
 fn missing_data_create_assign_and_paint_undo_together() {
     crate::initialize_editor_registry();
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(false);
     tools.pointer(ToolPointerPhase::Down, 0.25, ToolPointerButton::Primary);
     assert_eq!(tools.data_id(), AssetId::NIL.to_string());
     tools.pointer(ToolPointerPhase::Up, 0.25, ToolPointerButton::Primary);
     let id = tools.data_id();
     let snapshot = tools.services.session().borrow().snapshot();
-    let path = &snapshot
-        .assets
-        .iter()
-        .find(|asset| asset.id == id)
-        .unwrap()
-        .path;
+    let path = &snapshot.assets.iter().find(|asset| asset.id == id).unwrap().path;
     let file = tools.project.join(path);
     assert!(file.is_file());
     assert_eq!(tools.data().used_cell_count(), 1);
@@ -393,9 +353,7 @@ fn missing_data_create_assign_and_paint_undo_together() {
 #[test]
 fn escape_and_deactivation_cancel_a_stroke_without_an_asset_write() {
     crate::initialize_editor_registry();
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     tools.pointer(ToolPointerPhase::Down, 0.25, ToolPointerButton::Primary);
     tools
@@ -414,12 +372,9 @@ fn escape_and_deactivation_cancel_a_stroke_without_an_asset_write() {
 #[test]
 fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
     crate::initialize_editor_registry();
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
-    let recorder =
-        acacia_editor_host::test_support::editor_events::Recorder::new(tools.services.session());
+    let recorder = acacia_editor_host::test_support::editor_events::Recorder::new(tools.services.session());
     tools
         .services
         .editor_events
@@ -436,8 +391,7 @@ fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
             &request(api, arguments),
         )
     };
-    let state =
-        json!({"tileId": 7, "orientation": 17, "mode": 1, "floorAxis": 4, "floorLevel": -3});
+    let state = json!({"tileId": 7, "orientation": 17, "mode": 1, "floorAxis": 4, "floorLevel": -3});
     let changed = route(
         "Acacia.Editor.Authoring.Tilemap3DBrush.SetState",
         json!({"state": state}),
@@ -475,26 +429,16 @@ fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
     assert!(recorder.take().is_empty());
     let observed = route("Acacia.Editor.Authoring.Tilemap3DBrush.GetState", json!({}));
     assert!(observed.is_success(), "{observed:?}");
-    assert_eq!(
-        serde_json::to_value(observed.value.unwrap()).unwrap(),
-        state
-    );
+    assert_eq!(serde_json::to_value(observed.value.unwrap()).unwrap(), state);
 }
 
 #[test]
 fn clearing_existing_tile_data_uses_the_same_absent_reference_before_paint() {
     crate::initialize_editor_registry();
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     let previous = tools.data_id();
-    TileTools::set(
-        &mut tools.services.session().borrow_mut(),
-        &tools.node,
-        "TileData",
-        "",
-    );
+    TileTools::set(&mut tools.services.session().borrow_mut(), &tools.node, "TileData", "");
     {
         let _scope = tools.services.extension_scope();
         tools.services.deliver_editor_events();
@@ -507,10 +451,7 @@ fn clearing_existing_tile_data_uses_the_same_absent_reference_before_paint() {
     );
     tools.pointer(ToolPointerPhase::Up, 2.25, ToolPointerButton::Primary);
     assert_ne!(tools.data_id(), previous);
-    assert_eq!(
-        tools.data().get_tile(IVec3::new(2, 0, 0)).tile_id(),
-        Some(7)
-    );
+    assert_eq!(tools.data().get_tile(IVec3::new(2, 0, 0)).tile_id(), Some(7));
     tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
     assert_eq!(tools.data_id(), "");
     assert!(!tools.services.session().borrow().snapshot().can_undo);
@@ -528,9 +469,7 @@ fn clearing_existing_tile_data_uses_the_same_absent_reference_before_paint() {
 #[test]
 fn hit_face_paint_right_drag_erase_and_pick_share_the_committed_cells() {
     crate::initialize_editor_registry();
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     tools.pointer(ToolPointerPhase::Down, 0.25, ToolPointerButton::Primary);
     tools.pointer(ToolPointerPhase::Up, 0.25, ToolPointerButton::Primary);
@@ -577,9 +516,7 @@ fn hit_face_paint_right_drag_erase_and_pick_share_the_committed_cells() {
 #[test]
 fn transformed_rays_target_local_cells_and_the_selected_floor_axis() {
     crate::initialize_editor_registry();
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     let half = std::f64::consts::FRAC_PI_4;
     dispatch(
@@ -592,12 +529,7 @@ fn transformed_rays_target_local_cells_and_the_selected_floor_axis() {
     );
     tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
     for phase in [ToolPointerPhase::Down, ToolPointerPhase::Up] {
-        tools.pointer_ray(
-            phase,
-            [-20.0, 20.5, 31.0],
-            [1.0, 0.0, 0.0],
-            ToolPointerButton::Primary,
-        );
+        tools.pointer_ray(phase, [-20.0, 20.5, 31.0], [1.0, 0.0, 0.0], ToolPointerButton::Primary);
     }
     assert_eq!(tools.data().get_tile(IVec3::ZERO).tile_id(), Some(7));
     let mut brush = tools.brush(None);
@@ -605,17 +537,9 @@ fn transformed_rays_target_local_cells_and_the_selected_floor_axis() {
     brush["floorLevel"] = json!(-2);
     tools.brush(Some(brush));
     for phase in [ToolPointerPhase::Down, ToolPointerPhase::Up] {
-        tools.pointer_ray(
-            phase,
-            [9.25, 40.0, 39.0],
-            [0.0, -1.0, 0.0],
-            ToolPointerButton::Primary,
-        );
+        tools.pointer_ray(phase, [9.25, 40.0, 39.0], [0.0, -1.0, 0.0], ToolPointerButton::Primary);
     }
-    assert_eq!(
-        tools.data().get_tile(IVec3::new(-2, 0, 2)).tile_id(),
-        Some(7)
-    );
+    assert_eq!(tools.data().get_tile(IVec3::new(-2, 0, 2)).tile_id(), Some(7));
     assert_eq!(tools.data().used_cell_count(), 2);
 }
 

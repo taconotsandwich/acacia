@@ -139,11 +139,7 @@ impl EvidenceValidationError {
 
 impl fmt::Display for EvidenceValidationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "evidence bundle contains {} issue(s)",
-            self.issues.len()
-        )
+        write!(formatter, "evidence bundle contains {} issue(s)", self.issues.len())
     }
 }
 

@@ -10,9 +10,8 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiBindingReadback, UiBool, UiCollectionKey, UiCustomStateEntry, UiDocumentInstanceId,
-    UiElementId, UiElementSnapshot, UiExtent, UiOptionElementId, UiOptionElementRect, UiOptionI64,
-    UiValue,
+    UiBindingReadback, UiBool, UiCollectionKey, UiCustomStateEntry, UiDocumentInstanceId, UiElementId,
+    UiElementSnapshot, UiExtent, UiOptionElementId, UiOptionElementRect, UiOptionI64, UiValue,
 };
 use acacia_window::WindowId;
 
@@ -22,8 +21,8 @@ use super::value::{collection_key, wire_value};
 use acacia_ui_mount::mounted::{MountedUiInstance, UiDocumentStore};
 use acacia_ui_mount::presentation::{
     FocusPath, focus_paths, presentation_binding, presentation_checked, presentation_element_rect,
-    presentation_enabled, presentation_number, presentation_selected_index,
-    presentation_selected_keys, presentation_text, presentation_visible,
+    presentation_enabled, presentation_number, presentation_selected_index, presentation_selected_keys,
+    presentation_text, presentation_visible,
 };
 use acacia_ui_mount::systems::{canvas_window_frame, scroll};
 
@@ -99,9 +98,7 @@ pub(super) fn project(
                 focused: focus
                     .iter()
                     .find(|path| path.contains_canvas(canvas))
-                    .map_or_else(UiOptionElementId::none, |path| {
-                        UiOptionElementId::some(path.focused)
-                    }),
+                    .map_or_else(UiOptionElementId::none, |path| UiOptionElementId::some(path.focused)),
                 elements,
             }
         })
@@ -132,8 +129,7 @@ fn project_element(
         .collect();
     let bindings = element_bindings(state, node, out);
     let [scroll_x, scroll_y] = state.nodes[node as usize].scroll_offset;
-    let [extent_x, extent_y] =
-        scroll::area(state.scroll_view(), node).map_or([0.0, 0.0], |area| area.limit());
+    let [extent_x, extent_y] = scroll::area(state.scroll_view(), node).map_or([0.0, 0.0], |area| area.limit());
     UiElementSnapshot {
         element,
         mounted_generation: state.generation(),
@@ -141,9 +137,7 @@ fn project_element(
         visible: UiBool::new(presentation_visible(state, element).unwrap_or(false)),
         focus_within: UiBool::new(focus.iter().any(|path| path.contains(element))),
         value: element_value(state, element, out),
-        selected_index: UiOptionI64::from(
-            presentation_selected_index(state, element).unwrap_or_default(),
-        ),
+        selected_index: UiOptionI64::from(presentation_selected_index(state, element).unwrap_or_default()),
         selected_keys: out.push_slice(&keys),
         custom_states: out.push_slice(&states),
         bindings: out.push_slice(&bindings),
@@ -162,11 +156,7 @@ fn project_element(
 /// is: a toggle's value is whether it is checked, a slider's is its number, and
 /// an element that holds a writable text run has that text. Anything else has
 /// no value, which is a value of its own rather than a refusal.
-fn element_value(
-    state: &MountedUiInstance,
-    element: UiElementId,
-    out: &mut UiMessageArena,
-) -> UiValue {
+fn element_value(state: &MountedUiInstance, element: UiElementId, out: &mut UiMessageArena) -> UiValue {
     if let Ok(checked) = presentation_checked(state, element) {
         return UiValue::boolean(checked);
     }
@@ -184,11 +174,7 @@ fn element_value(
 /// An element bound several times reads several slots; a slot nothing has
 /// committed into publishes nothing, because a slot with no value says only
 /// that the document was never told one.
-fn element_bindings(
-    state: &MountedUiInstance,
-    node: u32,
-    out: &mut UiMessageArena,
-) -> Vec<UiBindingReadback> {
+fn element_bindings(state: &MountedUiInstance, node: u32, out: &mut UiMessageArena) -> Vec<UiBindingReadback> {
     let mut slots: Vec<u32> = state
         .bound_elements
         .iter()

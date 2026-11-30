@@ -21,11 +21,5 @@ pub(super) fn ensure_weaver_dll(ctx: &super::BuildContext) -> Result<(), CliErro
         return Ok(());
     }
 
-    build_project(
-        ctx,
-        &csproj,
-        "Release",
-        "the Acacia IL weaver",
-        "Acacia IL weaver",
-    )
+    build_project(ctx, &csproj, "Release", "the Acacia IL weaver", "Acacia IL weaver")
 }

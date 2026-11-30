@@ -29,20 +29,12 @@ fn large_outbound_commands_apply_backpressure_and_release_on_drop() {
     );
 
     transport
-        .send(
-            conn,
-            ChannelKind::ReliableOrdered,
-            Bytes::from(vec![0; 12 * MIB]),
-        )
+        .send(conn, ChannelKind::ReliableOrdered, Bytes::from(vec![0; 12 * MIB]))
         .expect("first large command fits");
     assert_eq!(byte_budget.reserved_bytes(), 12 * MIB);
 
     let error = transport
-        .send(
-            conn,
-            ChannelKind::ReliableOrdered,
-            Bytes::from(vec![0; 8 * MIB]),
-        )
+        .send(conn, ChannelKind::ReliableOrdered, Bytes::from(vec![0; 8 * MIB]))
         .expect_err("combined commands exceed per-connection budget");
     assert!(matches!(error, TransportError::Backpressure));
     assert_eq!(byte_budget.reserved_bytes(), 12 * MIB);
@@ -50,11 +42,7 @@ fn large_outbound_commands_apply_backpressure_and_release_on_drop() {
     drop(command_rx.try_recv().expect("queued command"));
     assert_eq!(byte_budget.reserved_bytes(), 0);
     transport
-        .send(
-            conn,
-            ChannelKind::ReliableOrdered,
-            Bytes::from(vec![0; 8 * MIB]),
-        )
+        .send(conn, ChannelKind::ReliableOrdered, Bytes::from(vec![0; 8 * MIB]))
         .expect("released reservation can be reused");
     drop(command_rx.try_recv().expect("replacement command"));
     assert_eq!(byte_budget.reserved_bytes(), 0);
@@ -79,11 +67,7 @@ fn disconnect_is_nonblocking_when_command_queue_is_saturated() {
         },
     );
     transport
-        .send(
-            conn,
-            ChannelKind::ReliableOrdered,
-            Bytes::from(vec![0; MIB]),
-        )
+        .send(conn, ChannelKind::ReliableOrdered, Bytes::from(vec![0; MIB]))
         .expect("fill one-slot command queue");
 
     let (done_tx, done_rx) = std::sync::mpsc::channel();
@@ -99,9 +83,7 @@ fn disconnect_is_nonblocking_when_command_queue_is_saturated() {
     assert!(*shutdown_rx.borrow_and_update());
 
     let transport = handle.join().expect("disconnect thread");
-    driver_finished_tx
-        .send(())
-        .expect("complete inert connection driver");
+    driver_finished_tx.send(()).expect("complete inert connection driver");
     drop(command_rx);
     assert_eq!(byte_budget.reserved_bytes(), 0);
     drop(transport);
@@ -126,11 +108,7 @@ fn transport_drop_is_nonblocking_when_command_queue_is_saturated() {
         },
     );
     transport
-        .send(
-            conn,
-            ChannelKind::ReliableOrdered,
-            Bytes::from(vec![0; MIB]),
-        )
+        .send(conn, ChannelKind::ReliableOrdered, Bytes::from(vec![0; MIB]))
         .expect("fill one-slot command queue");
 
     for extra_conn in 9005..9025 {
@@ -330,15 +308,9 @@ async fn stream_reservation_waits_for_inbound_capacity() {
     let waiter = tokio::spawn(async move { waiter_budget.reserve(1).await });
 
     tokio::task::yield_now().await;
-    assert!(
-        !waiter.is_finished(),
-        "stream reservation must backpressure"
-    );
+    assert!(!waiter.is_finished(), "stream reservation must backpressure");
     drop(held);
-    let reservation = waiter
-        .await
-        .expect("waiter task")
-        .expect("reservation after release");
+    let reservation = waiter.await.expect("waiter task").expect("reservation after release");
     assert_eq!(budget.reserved_bytes(), 1);
     drop(reservation);
     assert_eq!(budget.reserved_bytes(), 0);

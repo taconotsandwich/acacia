@@ -11,10 +11,7 @@ pub struct VoiceSend {
     pub tap: SendTap,
 }
 
-pub fn update_send(
-    sends: &mut [Option<VoiceSend>; MAX_VOICE_SENDS],
-    send: VoiceSend,
-) -> Result<(), AudioError> {
+pub fn update_send(sends: &mut [Option<VoiceSend>; MAX_VOICE_SENDS], send: VoiceSend) -> Result<(), AudioError> {
     if !send.level.is_finite() || send.level < 0.0 {
         return Err(AudioError::InvalidParameter {
             name: "send level",

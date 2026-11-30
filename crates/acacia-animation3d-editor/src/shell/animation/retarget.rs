@@ -3,17 +3,14 @@ use std::collections::BTreeMap;
 use crate::{
     presentation::retarget::{bone_label, diagnostics, stamp},
     retarget_authoring::{
-        BonePath, RetargetBoneMapping, RetargetEditorSnapshot, RetargetMap, RetargetMapEdit,
-        RetargetRootMotion, RetargetTranslation, Skeleton, UnmappedBonePolicy,
+        BonePath, RetargetBoneMapping, RetargetEditorSnapshot, RetargetMap, RetargetMapEdit, RetargetRootMotion,
+        RetargetTranslation, Skeleton, UnmappedBonePolicy,
     },
     session::RetargetEditing,
 };
 use acacia_core::{Asset, AssetId};
 use acacia_editor::{
-    session::{
-        EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
-        EditorSession,
-    },
+    session::{EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession},
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
@@ -68,11 +65,7 @@ impl Retarget {
         }
         text(commands, document, "retarget-create-name", &self.name);
         let Some(view) = view else {
-            for key in [
-                "retarget-mappings",
-                "retarget-chains",
-                "retarget-diagnostics",
-            ] {
+            for key in ["retarget-mappings", "retarget-chains", "retarget-diagnostics"] {
                 collections.publish(commands, document, key, Vec::new());
             }
             return;
@@ -167,9 +160,11 @@ impl Retarget {
                 .map(|(index, mapping)| {
                     let (source, _) = bone_label(view.source_skeleton.as_ref(), &mapping.source.0);
                     let (target, _) = bone_label(view.target_skeleton.as_ref(), &mapping.target.0);
-                    let root = view.descriptor.root_motion.as_ref().is_some_and(|root| {
-                        root.source == mapping.source && root.target == mapping.target
-                    });
+                    let root = view
+                        .descriptor
+                        .root_motion
+                        .as_ref()
+                        .is_some_and(|root| root.source == mapping.source && root.target == mapping.target);
                     UiCollectionRow::new(index.to_string())
                         .text("source", source)
                         .text("target", target)
@@ -197,14 +192,7 @@ impl Retarget {
                                 "Scale: rest"
                             },
                         )
-                        .text(
-                            "root",
-                            if root {
-                                "Root motion: yes"
-                            } else {
-                                "Root motion: no"
-                            },
-                        )
+                        .text("root", if root { "Root motion: yes" } else { "Root motion: no" })
                 })
                 .collect(),
         );
@@ -221,11 +209,7 @@ impl Retarget {
         );
     }
 
-    pub(super) fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         let id = event.authored_id();
         if !id.starts_with("retarget-") {
             return None;
@@ -236,9 +220,7 @@ impl Retarget {
             }
             return Some(Ok(()));
         }
-        let index = event
-            .item_text_key()
-            .and_then(|key| key.parse::<usize>().ok());
+        let index = event.item_text_key().and_then(|key| key.parse::<usize>().ok());
         let draft_key = index.map_or_else(|| id.to_owned(), |index| format!("{id}\n{index}"));
         if matches!(
             event.what(),
@@ -313,16 +295,8 @@ fn number(value: &str) -> Result<f32, String> {
         .ok_or_else(|| "Enter a finite number.".into())
 }
 
-fn next_asset(
-    snapshot: &EditorPanelSnapshot,
-    kind: &str,
-    current: Option<AssetId>,
-) -> Result<AssetId, String> {
-    let assets: Vec<_> = snapshot
-        .assets
-        .iter()
-        .filter(|asset| asset.kind == kind)
-        .collect();
+fn next_asset(snapshot: &EditorPanelSnapshot, kind: &str, current: Option<AssetId>) -> Result<AssetId, String> {
+    let assets: Vec<_> = snapshot.assets.iter().filter(|asset| asset.kind == kind).collect();
     let current = current.map(|id| id.to_string());
     let next = current
         .and_then(|id| assets.iter().position(|asset| asset.id == id))
@@ -330,10 +304,7 @@ fn next_asset(
     let asset = assets
         .get(next % assets.len().max(1))
         .ok_or("No matching imported assets are available.")?;
-    asset
-        .id
-        .parse()
-        .map_err(|_| "Invalid asset identity.".into())
+    asset.id.parse().map_err(|_| "Invalid asset identity.".into())
 }
 
 fn command(
@@ -382,13 +353,13 @@ fn command(
     }
     let edit = match id {
         "retarget-scale" => RetargetMapEdit::TranslationScale(number(value)?),
-        "retarget-unmapped" => RetargetMapEdit::UnmappedBones(
-            if view.descriptor.unmapped_bones == UnmappedBonePolicy::Reject {
+        "retarget-unmapped" => {
+            RetargetMapEdit::UnmappedBones(if view.descriptor.unmapped_bones == UnmappedBonePolicy::Reject {
                 UnmappedBonePolicy::RestPose
             } else {
                 UnmappedBonePolicy::Reject
-            },
-        ),
+            })
+        }
         "retarget-add" => RetargetMapEdit::AppendMapping(RetargetBoneMapping {
             source: BonePath(Vec::new()),
             target: BonePath(Vec::new()),
@@ -413,19 +384,13 @@ fn command(
                 angles[2],
             ))
         }
-        _ if chains::owns(id) => {
-            chains::edit(&view, id, index.ok_or("Select a chain row.")?, value)?
-        }
+        _ if chains::owns(id) => chains::edit(&view, id, index.ok_or("Select a chain row.")?, value)?,
         _ => mapping_edit(&view, id, index.ok_or("Select a mapping row.")?)?,
     };
     Ok(session.edit_retarget_map(edit))
 }
 
-fn mapping_edit(
-    view: &RetargetEditorSnapshot,
-    id: &str,
-    index: usize,
-) -> Result<RetargetMapEdit, String> {
+fn mapping_edit(view: &RetargetEditorSnapshot, id: &str, index: usize) -> Result<RetargetMapEdit, String> {
     let mut mapping = view
         .descriptor
         .mappings
@@ -435,16 +400,15 @@ fn mapping_edit(
     match id {
         "retarget-remove" => return Ok(RetargetMapEdit::RemoveMapping { index }),
         "retarget-root" => {
-            let active =
-                view.descriptor.root_motion.as_ref().is_some_and(|root| {
-                    root.source == mapping.source && root.target == mapping.target
-                });
-            return Ok(RetargetMapEdit::RootMotion((!active).then_some(
-                RetargetRootMotion {
-                    source: mapping.source,
-                    target: mapping.target,
-                },
-            )));
+            let active = view
+                .descriptor
+                .root_motion
+                .as_ref()
+                .is_some_and(|root| root.source == mapping.source && root.target == mapping.target);
+            return Ok(RetargetMapEdit::RootMotion((!active).then_some(RetargetRootMotion {
+                source: mapping.source,
+                target: mapping.target,
+            })));
         }
         "retarget-optional" => mapping.optional = !mapping.optional,
         "retarget-translation" => {

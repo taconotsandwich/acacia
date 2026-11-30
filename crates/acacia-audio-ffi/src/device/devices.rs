@@ -75,10 +75,7 @@ pub extern "C" fn acacia_audio_devices_count() -> i32 {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_devices_get(
-    index: u32,
-    out: Out<'_, FfiAudioDeviceInfo>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_devices_get(index: u32, out: Out<'_, FfiAudioDeviceInfo>) -> StatusCode {
     let result = device(index).map(|device| info(&device));
     value::write(out, result)
 }
@@ -87,11 +84,7 @@ pub extern "C" fn acacia_audio_devices_get(
 /// `out` must be null or point to at least `capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_devices_get_id(
-    index: u32,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_devices_get_id(index: u32, out: *mut u8, capacity: i32) -> i32 {
     match device(index) {
         Ok(device) => {
             // SAFETY: the caller passes `out` as null or writable for
@@ -107,11 +100,7 @@ pub unsafe extern "C" fn acacia_audio_devices_get_id(
 /// `out` must be null or point to at least `capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_devices_get_name(
-    index: u32,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_devices_get_name(index: u32, out: *mut u8, capacity: i32) -> i32 {
     match device(index) {
         Ok(device) => {
             // SAFETY: the caller passes `out` as null or writable for

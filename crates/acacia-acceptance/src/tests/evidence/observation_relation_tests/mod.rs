@@ -1,9 +1,8 @@
 use super::{
     artifact::ScenarioArtifactSet,
     observation::{
-        ObservationContract, ObservationContractError, ObservationEvaluationError,
-        ObservationRequirement, ObservationSetContract, ObservationSetError, ObservationUnit,
-        ObservationValue, ObservationValueKind,
+        ObservationContract, ObservationContractError, ObservationEvaluationError, ObservationRequirement,
+        ObservationSetContract, ObservationSetError, ObservationUnit, ObservationValue, ObservationValueKind,
     },
     observation_tests::{exact_contract, observation_id, observed},
 };
@@ -68,11 +67,7 @@ fn relational_expectation_requires_a_declared_and_observed_reference() {
     assert!(matches!(
         missing_observation
             .finalize(
-                vec![observed(
-                    "dependent",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(1),
-                )],
+                vec![observed("dependent", ObservationUnit::Count, ObservationValue::U64(1),)],
                 &ScenarioArtifactSet::default(),
             )
             .unwrap_err(),
@@ -123,16 +118,8 @@ fn relational_expectation_is_acyclic_and_compares_exact_typed_actuals() {
     let unequal = relation
         .finalize(
             vec![
-                observed(
-                    "reference",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(2),
-                ),
-                observed(
-                    "dependent",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(1),
-                ),
+                observed("reference", ObservationUnit::Count, ObservationValue::U64(2)),
+                observed("dependent", ObservationUnit::Count, ObservationValue::U64(1)),
             ],
             &ScenarioArtifactSet::default(),
         )
@@ -143,16 +130,8 @@ fn relational_expectation_is_acyclic_and_compares_exact_typed_actuals() {
     let equal = relation
         .finalize(
             vec![
-                observed(
-                    "reference",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(2),
-                ),
-                observed(
-                    "dependent",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(2),
-                ),
+                observed("reference", ObservationUnit::Count, ObservationValue::U64(2)),
+                observed("dependent", ObservationUnit::Count, ObservationValue::U64(2)),
             ],
             &ScenarioArtifactSet::default(),
         )

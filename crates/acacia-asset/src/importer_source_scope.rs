@@ -2,17 +2,12 @@ use std::path::Path;
 
 use crate::AssetKey;
 
-use super::{
-    ImporterCatalog, ImporterCatalogEntry, ImporterCatalogError, normalize_importer_extension,
-};
+use super::{ImporterCatalog, ImporterCatalogEntry, ImporterCatalogError, normalize_importer_extension};
 
 const CARGO_MANIFEST: &str = "Cargo.toml";
 
 impl ImporterCatalogEntry {
-    pub fn with_editor_only_extensions(
-        mut self,
-        extensions: Vec<String>,
-    ) -> Result<Self, ImporterCatalogError> {
+    pub fn with_editor_only_extensions(mut self, extensions: Vec<String>) -> Result<Self, ImporterCatalogError> {
         let mut restricted = Vec::new();
         for extension in extensions {
             let normalized = normalize_importer_extension(&extension)
@@ -66,14 +61,9 @@ impl ImporterCatalog {
     /// import, whatever its extension. Like its Cargo manifest, what a script
     /// crate holds, its build output included, belongs to the crate the build
     /// compiles, and code that needs one of those files embeds it.
-    pub fn with_script_crates(
-        mut self,
-        mut script_crates: Vec<AssetKey>,
-    ) -> Result<Self, ImporterCatalogError> {
+    pub fn with_script_crates(mut self, mut script_crates: Vec<AssetKey>) -> Result<Self, ImporterCatalogError> {
         if let Some(key) = script_crates.iter().find(|key| !is_asset_directory(key)) {
-            return Err(ImporterCatalogError::InvalidScriptCrate {
-                key: key.to_string(),
-            });
+            return Err(ImporterCatalogError::InvalidScriptCrate { key: key.to_string() });
         }
         script_crates.sort();
         script_crates.dedup();
@@ -108,9 +98,7 @@ impl ImporterCatalog {
 /// The asset key `path` names, given as a key or as a project path.
 fn source_key(path: &Path) -> Option<AssetKey> {
     let path = path.to_str()?;
-    AssetKey::parse(path)
-        .or_else(|_| AssetKey::project(path))
-        .ok()
+    AssetKey::parse(path).or_else(|_| AssetKey::project(path)).ok()
 }
 
 /// Whether `key` names a directory below the project's `assets` folder.

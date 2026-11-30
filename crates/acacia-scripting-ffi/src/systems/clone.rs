@@ -99,16 +99,14 @@ fn remove_cloned_pending_script(
     let names = world
         .get_component::<PendingScriptFields>(cloned)
         .map(|pending| {
-            let field_map =
-                world.get_resource::<acacia_script_fields::field_map::FieldMapResource>();
+            let field_map = world.get_resource::<acacia_script_fields::field_map::FieldMapResource>();
             pending
                 .scripts
                 .keys()
                 .filter(|name| {
                     let authored_type_id = xxhash_rust::xxh64::xxh64(name.as_bytes(), 0);
                     type_name.is_some_and(|type_name| {
-                        name.as_str() == type_name
-                            || name.as_str() == type_name.rsplit('.').next().unwrap_or(type_name)
+                        name.as_str() == type_name || name.as_str() == type_name.rsplit('.').next().unwrap_or(type_name)
                     }) || authored_type_id == script_type_id.0
                         || field_map
                             .as_deref()

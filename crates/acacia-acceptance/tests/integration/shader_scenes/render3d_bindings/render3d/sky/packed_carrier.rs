@@ -112,10 +112,7 @@ pub fn qualify(gpu: &GpuDevice) {
 
 fn run(gpu: &GpuDevice, nonblack: bool) {
     let registry = crate::shader_scenes::shader_registry(vec![
-        (
-            "acacia-render",
-            acacia_render::shader_registry::VARIANT_SETS,
-        ),
+        ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
         ("packed-carrier-test", SHADERS),
     ]);
     let shaders = Arc::new(acacia_shader_test_support::shared_library(
@@ -265,16 +262,8 @@ fn run(gpu: &GpuDevice, nonblack: bool) {
         builder.write_color("metallic_roughness", TextureFormat::Rg16Uint);
         builder.write_color("float_normal", TextureFormat::Rgba16Float);
         builder.write_depth("depth", TextureFormat::Depth32Float);
-        builder.set_packed_color(
-            "albedo",
-            "depth",
-            acacia_render::resource::PackedColorKind::Albedo,
-        );
-        builder.set_packed_color(
-            "normal",
-            "depth",
-            acacia_render::resource::PackedColorKind::Normal,
-        );
+        builder.set_packed_color("albedo", "depth", acacia_render::resource::PackedColorKind::Albedo);
+        builder.set_packed_color("normal", "depth", acacia_render::resource::PackedColorKind::Normal);
         builder.set_packed_color(
             "metallic_roughness",
             "depth",
@@ -296,13 +285,7 @@ fn run(gpu: &GpuDevice, nonblack: bool) {
         builder.read_multisampled("normal");
         builder.write_to("output");
         builder.set_execute(move |context, resources| {
-            let names = [
-                "albedo",
-                "normal",
-                "metallic_roughness",
-                "float_normal",
-                "normal",
-            ];
+            let names = ["albedo", "normal", "metallic_roughness", "float_normal", "normal"];
             let views: Vec<_> = names
                 .iter()
                 .enumerate()

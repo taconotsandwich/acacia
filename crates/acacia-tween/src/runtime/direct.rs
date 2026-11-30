@@ -23,34 +23,12 @@ pub enum TweenStart {
 }
 
 impl TweenStart {
-    pub fn play(
-        self,
-        world: &mut World,
-        settings: TweenSettings,
-        duration: f64,
-    ) -> Result<TweenHandle, TweenError> {
+    pub fn play(self, world: &mut World, settings: TweenSettings, duration: f64) -> Result<TweenHandle, TweenError> {
         let (target, to) = match self {
-            Self::Transform {
-                entity,
-                property,
-                to,
-            } if property.is_local() => {
-                return super::play_local_transform(
-                    world,
-                    entity,
-                    property,
-                    to.kind(),
-                    None,
-                    to,
-                    settings,
-                    duration,
-                );
+            Self::Transform { entity, property, to } if property.is_local() => {
+                return super::play_local_transform(world, entity, property, to.kind(), None, to, settings, duration);
             }
-            Self::Transform {
-                entity,
-                property,
-                to,
-            } => (TargetBinding::Transform { entity, property }, to),
+            Self::Transform { entity, property, to } => (TargetBinding::Transform { entity, property }, to),
             Self::Field {
                 entity,
                 component,

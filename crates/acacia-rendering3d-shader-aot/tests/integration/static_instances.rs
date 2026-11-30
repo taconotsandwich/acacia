@@ -8,8 +8,8 @@ use acacia_material::{DrawLists, MaterialStore, UnlitMaterial};
 use acacia_mesh::{BoundingBox, Mesh};
 use acacia_render::{FrameTarget, FrameTargetDescriptor, camera::CameraClearMode};
 use acacia_render3d::{
-    Camera3D, InstanceData, InstanceRange, MaterialId, Projection, StaticInstanceBatch,
-    StaticInstanceBatches, StaticInstanceOwner,
+    Camera3D, InstanceData, InstanceRange, MaterialId, Projection, StaticInstanceBatch, StaticInstanceBatches,
+    StaticInstanceOwner,
 };
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::ShaderBackend;
@@ -43,11 +43,7 @@ fn static_batch_draws_every_instance_in_one_draw() {
         }
         let pixels = scene.render(&gpu);
         let lists = scene.app.world.resource::<DrawLists>();
-        assert_eq!(
-            lists.unlit.len(),
-            1,
-            "one command draws all three instances"
-        );
+        assert_eq!(lists.unlit.len(), 1, "one command draws all three instances");
         if let Some(previous) = vertex_buffer {
             assert_eq!(
                 previous, lists.unlit[0].gpu_mesh.vertex_buffer,
@@ -145,9 +141,7 @@ fn lit_static_batch_draws_every_instance() {
         return;
     };
     let mut scene = Scene::new(&gpu);
-    scene
-        .app
-        .add_resource(crate::uniform_sky::uniform_sky(&gpu, 0.03));
+    scene.app.add_resource(crate::uniform_sky::uniform_sky(&gpu, 0.03));
     scene
         .app
         .world
@@ -185,24 +179,20 @@ fn growing_a_static_buffer_rebinds_the_new_instance_records() {
         entity_index: scene.owner.entity.index(),
         ..InstanceData::zeroed()
     });
-    scene
-        .app
-        .world
-        .resource_mut::<StaticInstanceBatches>()
-        .insert(
-            scene.owner,
-            instances.to_vec(),
-            vec![StaticInstanceBatch {
-                mesh: scene.mesh.clone(),
-                material: scene.material,
-                range: InstanceRange { first: 1, count: 3 },
-                bounds: BoundingBox {
-                    min: [-1.5, -0.5, -0.5],
-                    max: [1.5, 0.5, 0.5],
-                },
-                casts_shadows: true,
-            }],
-        );
+    scene.app.world.resource_mut::<StaticInstanceBatches>().insert(
+        scene.owner,
+        instances.to_vec(),
+        vec![StaticInstanceBatch {
+            mesh: scene.mesh.clone(),
+            material: scene.material,
+            range: InstanceRange { first: 1, count: 3 },
+            bounds: BoundingBox {
+                min: [-1.5, -0.5, -0.5],
+                max: [1.5, 0.5, 0.5],
+            },
+            casts_shadows: true,
+        }],
+    );
     assert_colored_pixels(&scene.render(&gpu), &[32, 48, 64], 0);
 }
 
@@ -256,14 +246,8 @@ fn static_batches_coexist_with_a_renderer_on_the_same_owner() {
             ..Default::default()
         },
     );
-    scene
-        .app
-        .world
-        .register_component::<MeshFilter3D>("MeshFilter3D");
-    scene
-        .app
-        .world
-        .register_component::<MeshRenderer3D>("MeshRenderer3D");
+    scene.app.world.register_component::<MeshFilter3D>("MeshFilter3D");
+    scene.app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     scene.app.world.add_component(
         scene.owner.entity,
         MeshFilter3D {
@@ -384,9 +368,7 @@ fn transmissive_static_batches_are_skipped() {
     scene.insert(0.0);
     let pixels = scene.render(&gpu);
     let lists = scene.app.world.resource::<DrawLists>();
-    assert!(
-        lists.gbuffer.is_empty() && lists.forward_pbr.is_empty() && lists.transmissive.is_empty()
-    );
+    assert!(lists.gbuffer.is_empty() && lists.forward_pbr.is_empty() && lists.transmissive.is_empty());
     assert_eq!(pixel(&pixels, 48), [0, 0, 0, 255]);
 }
 
@@ -415,8 +397,7 @@ fn static_batch_casts_a_shadow() {
         .get_component_mut::<GlobalTransform3D>(scene.camera)
         .unwrap() = GlobalTransform3D {
         position: Vec3::new(0.0, 6.0, 0.0),
-        rotation: Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)
-            * Quat::from_rotation_z(std::f32::consts::PI),
+        rotation: Quat::from_rotation_x(std::f32::consts::FRAC_PI_2) * Quat::from_rotation_z(std::f32::consts::PI),
         scale: Vec3::ONE,
     };
     let floor_material = MaterialId(AssetId::new());
@@ -425,14 +406,8 @@ fn static_batch_casts_a_shadow() {
         .world
         .resource_mut::<MaterialStore>()
         .insert(floor_material, acacia_material::PbrMaterial::default());
-    scene
-        .app
-        .world
-        .register_component::<MeshFilter3D>("MeshFilter3D");
-    scene
-        .app
-        .world
-        .register_component::<MeshRenderer3D>("MeshRenderer3D");
+    scene.app.world.register_component::<MeshFilter3D>("MeshFilter3D");
+    scene.app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     let floor = scene.app.world.spawn();
     scene.app.world.add_component(
         floor,
@@ -481,24 +456,20 @@ fn static_batch_casts_a_shadow() {
         ..InstanceData::zeroed()
     });
     let [unshadowed, shadowed] = [false, true].map(|casts_shadows| {
-        scene
-            .app
-            .world
-            .resource_mut::<StaticInstanceBatches>()
-            .insert(
-                scene.owner,
-                instances.to_vec(),
-                vec![StaticInstanceBatch {
-                    mesh: scene.mesh.clone(),
-                    material: scene.material,
-                    range: InstanceRange { first: 1, count: 1 },
-                    bounds: BoundingBox {
-                        min: [-2.5, -0.5, -0.5],
-                        max: [-1.5, 0.5, 0.5],
-                    },
-                    casts_shadows,
-                }],
-            );
+        scene.app.world.resource_mut::<StaticInstanceBatches>().insert(
+            scene.owner,
+            instances.to_vec(),
+            vec![StaticInstanceBatch {
+                mesh: scene.mesh.clone(),
+                material: scene.material,
+                range: InstanceRange { first: 1, count: 1 },
+                bounds: BoundingBox {
+                    min: [-2.5, -0.5, -0.5],
+                    max: [-1.5, 0.5, 0.5],
+                },
+                casts_shadows,
+            }],
+        );
         scene.render(&gpu)
     });
     assert_colored_pixels(&unshadowed, &[16], 0);
@@ -514,12 +485,7 @@ fn static_batch_casts_a_shadow() {
         .resource::<DrawLists>()
         .unlit
         .iter()
-        .filter(|cmd| {
-            cmd.casts_shadows
-                && cmd
-                    .material_passes
-                    .contains(acacia_material::MaterialPassMask::SHADOW)
-        })
+        .filter(|cmd| cmd.casts_shadows && cmd.material_passes.contains(acacia_material::MaterialPassMask::SHADOW))
         .count();
     assert_eq!(static_casters, 1);
     scene
@@ -564,8 +530,7 @@ fn static_batch_casts_a_shadow() {
             .iter()
             .zip(image.as_chunks::<4>().0)
             .filter(|(before, after)| {
-                before[..3].iter().all(|channel| *channel > 64)
-                    && u16::from(before[0]) > u16::from(after[0]) + 24
+                before[..3].iter().all(|channel| *channel > 64) && u16::from(before[0]) > u16::from(after[0]) + 24
             })
             .count()
     };

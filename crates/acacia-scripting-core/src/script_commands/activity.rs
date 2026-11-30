@@ -20,10 +20,7 @@ impl Resource for ActivityObservers {}
 
 /// Run `observer` after a deferred `SetActive` changes whether `root` is active
 /// in the hierarchy, with that root. The subtree under it changed with it.
-pub fn register_activity_observer(
-    world: &mut World,
-    observer: impl Fn(&mut World, Entity) + Send + Sync + 'static,
-) {
+pub fn register_activity_observer(world: &mut World, observer: impl Fn(&mut World, Entity) + Send + Sync + 'static) {
     if world.get_resource::<ActivityObservers>().is_none() {
         world.insert_resource(ActivityObservers::default());
     }

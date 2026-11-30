@@ -7,8 +7,7 @@ use acacia_script_fields::field_map::FieldMapResource;
 use acacia_script_rs::replication::capture_script_fields;
 use {
     acacia_script_fields::{
-        DynamicFieldEncoding, DynamicScriptFields, ReferenceId, ReferenceOwnerId,
-        ScriptReferenceTable,
+        DynamicFieldEncoding, DynamicScriptFields, ReferenceId, ReferenceOwnerId, ScriptReferenceTable,
     },
     acacia_scripting_core::{ManagedScriptStore, ScriptTypeId},
 };
@@ -18,12 +17,11 @@ use super::super::entity::NetworkEntityId;
 #[cfg(feature = "native-script-replication")]
 use super::super::script::NativeScriptReplication;
 use super::super::script::{
-    ScriptFieldRecord, ScriptFieldStorage, ScriptRecordSchema, ScriptReplicationCatalog,
-    encode_script_snapshot, extract_script_snapshot,
+    ScriptFieldRecord, ScriptFieldStorage, ScriptRecordSchema, ScriptReplicationCatalog, encode_script_snapshot,
+    extract_script_snapshot,
 };
 use super::super::script_reference::{
-    MAX_NETWORK_REFERENCE_ID, MAX_NETWORK_REFERENCES_PER_ENTITY, NetworkReferenceId,
-    detach_script_reference_fields,
+    MAX_NETWORK_REFERENCE_ID, MAX_NETWORK_REFERENCES_PER_ENTITY, NetworkReferenceId, detach_script_reference_fields,
 };
 use super::MAX_ECS_IR_SERVER_REFERENCE_IDENTITIES;
 use super::current::{CurrentScripts, RuntimeScriptStorage};
@@ -121,20 +119,12 @@ impl Default for EntityReferenceIdentities {
 }
 
 impl EntityReferenceIdentities {
-    fn allocate_network_id(
-        &mut self,
-        network_entity: NetworkEntityId,
-    ) -> Result<NetworkReferenceId, EcsIrServerError> {
+    fn allocate_network_id(&mut self, network_entity: NetworkEntityId) -> Result<NetworkReferenceId, EcsIrServerError> {
         let raw = self
             .next_network_id
-            .ok_or(EcsIrServerError::ReferenceIdentityExhausted {
-                entity: network_entity,
-            })?;
-        let network_id = NetworkReferenceId::new(raw.get()).ok_or(
-            EcsIrServerError::ReferenceIdentityExhausted {
-                entity: network_entity,
-            },
-        )?;
+            .ok_or(EcsIrServerError::ReferenceIdentityExhausted { entity: network_entity })?;
+        let network_id = NetworkReferenceId::new(raw.get())
+            .ok_or(EcsIrServerError::ReferenceIdentityExhausted { entity: network_entity })?;
         self.next_network_id = raw
             .get()
             .checked_add(1)
@@ -147,9 +137,8 @@ impl EntityReferenceIdentities {
         let owner = table.owner();
         let mut removed = self.select_owner(owner);
         let before = self.assignments.len();
-        self.assignments.retain(|(entry_owner, source_id), _| {
-            *entry_owner == owner && table.get(*source_id).is_some()
-        });
+        self.assignments
+            .retain(|(entry_owner, source_id), _| *entry_owner == owner && table.get(*source_id).is_some());
         removed += before - self.assignments.len();
         removed
     }
@@ -180,12 +169,11 @@ pub(super) fn materialize_script_snapshot(
     runtime: RuntimeScriptStorage,
     reference_identities: &mut ServerReferenceIdentities,
 ) -> Result<Vec<u8>, EcsIrServerError> {
-    let schema =
-        catalog
-            .record(key.script_type_id())
-            .ok_or(EcsIrServerError::MissingCatalogScript {
-                script_type_id: key.script_type_id(),
-            })?;
+    let schema = catalog
+        .record(key.script_type_id())
+        .ok_or(EcsIrServerError::MissingCatalogScript {
+            script_type_id: key.script_type_id(),
+        })?;
     let scripts = world.get_resource::<ManagedScriptStore>();
     #[cfg(feature = "native-script-replication")]
     let native = world.get_resource::<NativeScriptReplication>();
@@ -193,16 +181,13 @@ pub(super) fn materialize_script_snapshot(
     let native_snapshot = native
         .as_ref()
         .and_then(|native| {
-            native
-                .registry
-                .get(ScriptTypeId(key.script_type_id()))
-                .map(|entry| {
-                    let metadata = native
-                        .field_map
-                        .get_by_id(key.script_type_id())
-                        .expect("compiled native metadata");
-                    capture_script_fields(world, runtime.entity, entry, metadata)
-                })
+            native.registry.get(ScriptTypeId(key.script_type_id())).map(|entry| {
+                let metadata = native
+                    .field_map
+                    .get_by_id(key.script_type_id())
+                    .expect("compiled native metadata");
+                capture_script_fields(world, runtime.entity, entry, metadata)
+            })
         })
         .transpose()
         .map_err(EcsIrServerError::NativeStorage)?
@@ -215,12 +200,12 @@ pub(super) fn materialize_script_snapshot(
         let scripts = scripts
             .as_ref()
             .ok_or(EcsIrServerError::MissingResource("ManagedScriptStore"))?;
-        let entry = scripts
-            .get(runtime.entity, ScriptTypeId(key.script_type_id()))
-            .ok_or(EcsIrServerError::MissingManagedScript {
+        let entry = scripts.get(runtime.entity, ScriptTypeId(key.script_type_id())).ok_or(
+            EcsIrServerError::MissingManagedScript {
                 entity: runtime.entity,
                 script_type_id: key.script_type_id(),
-            })?;
+            },
+        )?;
         (entry.fixed_fields(), scripts.dynamic_fields(runtime.entity))
     };
     if fixed_fields.len() != schema.fixed_blob_size() {
@@ -235,8 +220,7 @@ pub(super) fn materialize_script_snapshot(
         .iter()
         .any(|field| field.storage() == ScriptFieldStorage::Fixed);
     let fixed_blob = needs_fixed.then_some(fixed_fields);
-    let reference_fields =
-        collect_reference_field_records(schema, fixed_blob, dynamic_fields, key.script_type_id())?;
+    let reference_fields = collect_reference_field_records(schema, fixed_blob, dynamic_fields, key.script_type_id())?;
     let detached = if reference_fields.is_empty() {
         None
     } else {
@@ -251,11 +235,7 @@ pub(super) fn materialize_script_snapshot(
                 &reference_fields,
                 reference_schema.as_ref(),
                 table,
-                |source_id| match reference_identities.network_id_for(
-                    key.entity(),
-                    table.owner(),
-                    source_id,
-                ) {
+                |source_id| match reference_identities.network_id_for(key.entity(), table.owner(), source_id) {
                     Ok(network_id) => Some(network_id),
                     Err(error) => {
                         identity_error = Some(error);
@@ -301,15 +281,13 @@ fn collect_reference_field_records(
     {
         let bytes = match field.storage() {
             ScriptFieldStorage::Fixed => {
-                let blob =
-                    fixed_blob.ok_or(EcsIrServerError::MissingFixedStorage { script_type_id })?;
+                let blob = fixed_blob.ok_or(EcsIrServerError::MissingFixedStorage { script_type_id })?;
                 let offset = field.fixed_offset().expect("fixed field offset");
                 let size = field.fixed_size().expect("fixed field size");
                 blob[offset..offset + size].to_vec()
             }
             ScriptFieldStorage::Dynamic => {
-                let storage = dynamic_fields
-                    .ok_or(EcsIrServerError::MissingDynamicStorage { script_type_id })?;
+                let storage = dynamic_fields.ok_or(EcsIrServerError::MissingDynamicStorage { script_type_id })?;
                 let metadata = field.dynamic_entry().expect("dynamic field metadata");
                 let value = storage.get(script_type_id, &metadata.name).ok_or_else(|| {
                     EcsIrServerError::MissingDynamicField {

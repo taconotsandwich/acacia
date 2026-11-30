@@ -61,8 +61,8 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "Rigidbody3D" => "acacia.physics3d.Rigidbody3D".to_string(),
         "CharacterController3D" => "acacia.physics3d.CharacterController3D".to_string(),
         "Rigidbody2D" => "acacia.physics2d.Rigidbody2D".to_string(),
-        "CircleCollider2D" | "BoxCollider2D" | "CapsuleCollider2D" | "PolygonCollider2D"
-        | "EdgeCollider2D" | "Collider2D" => "acacia.physics2d.Collider2D".to_string(),
+        "CircleCollider2D" | "BoxCollider2D" | "CapsuleCollider2D" | "PolygonCollider2D" | "EdgeCollider2D"
+        | "Collider2D" => "acacia.physics2d.Collider2D".to_string(),
         "ColliderProps2D" => "acacia.physics2d.ColliderProps2D".to_string(),
         "CharacterController2D" => "acacia.physics2d.CharacterController2D".to_string(),
         "PointLight2D" => "acacia.render2d.PointLight2D".to_string(),

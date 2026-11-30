@@ -100,11 +100,7 @@ impl ShaderGraph {
             return Err(ShaderGraphError::Cycle(id));
         }
         stack.push(id);
-        let node = self
-            .nodes
-            .get(&id)
-            .ok_or(ShaderGraphError::MissingNode(id))?
-            .clone();
+        let node = self.nodes.get(&id).ok_or(ShaderGraphError::MissingNode(id))?.clone();
         let rhs = match node {
             ShaderNode::Color(c) => format!(
                 "vec4<f32>({}, {}, {}, {})",

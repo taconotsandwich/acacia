@@ -19,9 +19,8 @@ fn transform_enablement_is_rejected_immediately_and_when_deferred() {
     enter_world(&mut world, |scope| {
         let ffi = FfiEntity::from(entity);
         for deferred in [false, true] {
-            let commands = deferred.then(|| {
-                scope.with_mut(|world| DeferredCommandScope::enter_without_write_access(world))
-            });
+            let commands =
+                deferred.then(|| scope.with_mut(|world| DeferredCommandScope::enter_without_write_access(world)));
             script_commands::begin_script_overlay();
             for enabled in [FfiBool::FALSE, FfiBool::TRUE] {
                 let mut output = FfiBool::TRUE;
@@ -34,10 +33,7 @@ fn transform_enablement_is_rejected_immediately_and_when_deferred() {
                     acacia_component_set_enabled(ffi, TRANSFORM_3D_KIND, enabled),
                     StatusCode::InvalidArgument
                 );
-                assert_eq!(
-                    script_commands::overlay_get_component_enabled(entity, id),
-                    None
-                );
+                assert_eq!(script_commands::overlay_get_component_enabled(entity, id), None);
             }
             if let Some(commands) = commands {
                 commands.commit();
@@ -67,10 +63,7 @@ fn transform_enablement_is_rejected_immediately_and_when_deferred() {
     .expect("no world is bound");
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test checks the enable bit the FFI sets"
-)]
+#[expect(clippy::disallowed_methods, reason = "the test checks the enable bit the FFI sets")]
 fn zone_enablement_uses_the_common_component_api<Z>(name: &'static str, kind: u32)
 where
     Z: acacia_ecs::EnableableComponent + Default,
@@ -81,19 +74,13 @@ where
     world.add_component(entity, Z::default());
     enter_world(&mut world, |scope| {
         let mut enabled = FfiBool::FALSE;
-        assert_eq!(
-            get_enabled(entity.into(), kind, &mut enabled),
-            StatusCode::Ok
-        );
+        assert_eq!(get_enabled(entity.into(), kind, &mut enabled), StatusCode::Ok);
         assert!(bool::from(enabled));
         assert_eq!(
             acacia_component_set_enabled(entity.into(), kind, FfiBool::FALSE),
             StatusCode::Ok
         );
-        assert_eq!(
-            get_enabled(entity.into(), kind, &mut enabled),
-            StatusCode::Ok
-        );
+        assert_eq!(get_enabled(entity.into(), kind, &mut enabled), StatusCode::Ok);
         assert!(!bool::from(enabled));
         scope.with_mut(|world| assert!(!world.is_component_enabled::<Z>(entity)));
         scope.with_mut(|world| assert!(world.get_component::<Z>(entity).is_some()));

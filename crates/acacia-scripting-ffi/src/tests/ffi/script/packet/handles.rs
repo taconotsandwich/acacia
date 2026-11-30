@@ -29,10 +29,7 @@ fn install_handles_distinguishes_candidate_existing_winner_and_alias_rejection()
         .records::<InstallHandleResult>(64, 1, "installed handle result")
         .unwrap()[0];
     assert_eq!(installed_result.winner_gc_handle, 0x1111);
-    assert_eq!(
-        installed_result.flags,
-        INSTALL_HANDLE_RESULT_FLAG_INSTALLED_CANDIDATE
-    );
+    assert_eq!(installed_result.flags, INSTALL_HANDLE_RESULT_FLAG_INSTALLED_CANDIDATE);
     assert!(installed.header().storage_epoch > initial_epoch);
 
     let existing = exchange(
@@ -51,18 +48,9 @@ fn install_handles_distinguishes_candidate_existing_winner_and_alias_rejection()
         .records::<InstallHandleResult>(64, 1, "existing handle result")
         .unwrap()[0];
     assert_eq!(existing_result.winner_gc_handle, 0x1111);
-    assert_eq!(
-        existing_result.flags,
-        INSTALL_HANDLE_RESULT_FLAG_EXISTING_WINNER
-    );
-    assert_eq!(
-        existing_result.graph_revision,
-        installed_result.graph_revision
-    );
-    assert_eq!(
-        existing.header().storage_epoch,
-        installed.header().storage_epoch
-    );
+    assert_eq!(existing_result.flags, INSTALL_HANDLE_RESULT_FLAG_EXISTING_WINNER);
+    assert_eq!(existing_result.graph_revision, installed_result.graph_revision);
+    assert_eq!(existing.header().storage_epoch, installed.header().storage_epoch);
 
     let before_alias = fixture
         .world
@@ -141,10 +129,7 @@ fn live_handles_rejects_an_existing_script_reference_alias() {
         .world
         .get_component_mut::<ScriptReferenceTable>(fixture.entity)
         .unwrap()
-        .try_install_gc_handle(
-            ReferenceId::new(reference_owner.reference_id).unwrap(),
-            GCHandle(1),
-        )
+        .try_install_gc_handle(ReferenceId::new(reference_owner.reference_id).unwrap(), GCHandle(1))
         .unwrap();
 
     let failure = live_handles(&fixture.world).unwrap_err();
@@ -162,22 +147,13 @@ fn live_handles_rejects_duplicate_script_slot_handles() {
             alias_entity,
             ScriptTypeId(TYPE_A),
             ManagedScriptEntry::new(
-                ScriptSlot::new(
-                    GCHandle(1),
-                    FfiEntity::from(alias_entity).0,
-                    CallbackMask::NONE,
-                ),
+                ScriptSlot::new(GCHandle(1), FfiEntity::from(alias_entity).0, CallbackMask::NONE),
                 vec![0; 8],
             ),
             8,
         )
         .unwrap();
-    acacia_scripting_core::managed_component::attach(
-        &mut fixture.world,
-        alias_entity,
-        ScriptTypeId(TYPE_A),
-        true,
-    );
+    acacia_scripting_core::managed_component::attach(&mut fixture.world, alias_entity, ScriptTypeId(TYPE_A), true);
 
     let failure = live_handles(&fixture.world).unwrap_err();
     assert_eq!(failure.status, PacketStatus::Internal);
@@ -189,19 +165,12 @@ fn attach_rejects_a_gc_handle_owned_by_another_script_atomically() {
     fixture.world.insert_resource(ScriptDispatcher {
         dispatch_packet: Some(capture_retirement_dispatch),
     });
-    fixture
-        .world
-        .remove_resource::<ActiveManagedDispatchSerial>();
+    fixture.world.remove_resource::<ActiveManagedDispatchSerial>();
     let target = fixture.world.spawn();
-    let dispatch_revision = fixture
-        .world
-        .resource::<ScriptTypeMap>()
-        .dispatch_revision();
+    let dispatch_revision = fixture.world.resource::<ScriptTypeMap>().dispatch_revision();
     fixture
         .world
-        .insert_resource(crate::systems::ScriptDispatchIndex::empty(
-            dispatch_revision,
-        ));
+        .insert_resource(crate::systems::ScriptDispatchIndex::empty(dispatch_revision));
     fixture
         .world
         .register_component::<PendingScriptFields>("PendingScriptFields");
@@ -250,20 +219,13 @@ fn attach_rejects_a_gc_handle_owned_by_a_live_reference_atomically() {
     fixture.world.insert_resource(ScriptDispatcher {
         dispatch_packet: Some(capture_retirement_dispatch),
     });
-    fixture
-        .world
-        .remove_resource::<ActiveManagedDispatchSerial>();
+    fixture.world.remove_resource::<ActiveManagedDispatchSerial>();
     let reference_id = install_reference_handle(&mut fixture);
     let target = fixture.world.spawn();
-    let dispatch_revision = fixture
-        .world
-        .resource::<ScriptTypeMap>()
-        .dispatch_revision();
+    let dispatch_revision = fixture.world.resource::<ScriptTypeMap>().dispatch_revision();
     fixture
         .world
-        .insert_resource(crate::systems::ScriptDispatchIndex::empty(
-            dispatch_revision,
-        ));
+        .insert_resource(crate::systems::ScriptDispatchIndex::empty(dispatch_revision));
     let graph_revision = fixture
         .world
         .get_component::<ScriptReferenceTable>(fixture.entity)
@@ -296,8 +258,5 @@ fn attach_rejects_a_gc_handle_owned_by_a_live_reference_atomically() {
         .get_component::<ScriptReferenceTable>(fixture.entity)
         .unwrap();
     assert_eq!(table.graph_revision(), graph_revision);
-    assert_eq!(
-        table.get(reference_id).unwrap().gc_handle(),
-        GCHandle(0xfeed)
-    );
+    assert_eq!(table.get(reference_id).unwrap().gc_handle(), GCHandle(0xfeed));
 }

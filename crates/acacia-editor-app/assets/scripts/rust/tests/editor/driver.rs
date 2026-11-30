@@ -18,10 +18,7 @@ fn driver_fails_a_runaway_frame_demand_after_16_frames() {
         run_until_idle(&mut app);
     }))
     .expect_err("a frame demand that never ends fails the driver");
-    let message = failure
-        .downcast_ref::<String>()
-        .map(String::as_str)
-        .unwrap_or_default();
+    let message = failure.downcast_ref::<String>().map(String::as_str).unwrap_or_default();
     assert!(message.contains("after 16 frames"), "{message}");
     assert_eq!(frames.load(std::sync::atomic::Ordering::SeqCst), 16);
     app.shutdown().unwrap();

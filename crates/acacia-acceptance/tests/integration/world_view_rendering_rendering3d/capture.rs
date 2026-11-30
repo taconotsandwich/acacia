@@ -9,10 +9,7 @@ use acacia_rendering_editor::viewport::ViewportRenderer;
 fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
     crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(64, 64);
-    assert!(
-        renderer.gpu_ready(),
-        "current-frame capture requires a GPU adapter"
-    );
+    assert!(renderer.gpu_ready(), "current-frame capture requires a GPU adapter");
     let camera = renderer.app.world.spawn();
     renderer.app.world.add_component(
         camera,
@@ -22,10 +19,7 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
             ..Default::default()
         },
     );
-    renderer
-        .app
-        .world
-        .add_component(camera, GlobalTransform3D::default());
+    renderer.app.world.add_component(camera, GlobalTransform3D::default());
     renderer.render_runtime();
     assert!(renderer.has_pending_readback());
     renderer
@@ -42,11 +36,7 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
         .unwrap();
     assert_eq!(green.len(), 64 * 64 * 4);
     assert!(
-        green
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .all(|pixel| pixel[1] > pixel[0]),
+        green.as_chunks::<4>().0.iter().all(|pixel| pixel[1] > pixel[0]),
         "capture must not return the pending red frame"
     );
     assert!(!renderer.has_pending_readback());
@@ -63,12 +53,7 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
             acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap();
-    assert!(
-        blue.as_chunks::<4>()
-            .0
-            .iter()
-            .all(|pixel| pixel[2] > pixel[1])
-    );
+    assert!(blue.as_chunks::<4>().0.iter().all(|pixel| pixel[2] > pixel[1]));
     assert_eq!(renderer.completed_readbacks, 3);
 }
 
@@ -92,10 +77,7 @@ fn editor_frame_renders_only_the_editor_camera() {
             ..Default::default()
         },
     );
-    renderer
-        .app
-        .world
-        .add_component(camera, GlobalTransform3D::default());
+    renderer.app.world.add_component(camera, GlobalTransform3D::default());
 
     let pixels = renderer
         .capture_frame(
@@ -128,9 +110,7 @@ impl acacia_render::RenderFeature for FailedRenderFeature {
         if self.graph_failure {
             Vec::new()
         } else {
-            vec![acacia_render::PipelineSlot::Color(
-                "missing_fixture_input".into(),
-            )]
+            vec![acacia_render::PipelineSlot::Color("missing_fixture_input".into())]
         }
     }
     fn produces(&self) -> Vec<acacia_render::PipelineSlot> {
@@ -146,10 +126,7 @@ impl acacia_render::RenderFeature for FailedRenderFeature {
             );
         });
         graph.add_pass("unused_fixture_pass", |b| {
-            b.write_color(
-                "unused_fixture_output",
-                acacia_gpu::TextureFormat::Rgba8UnormSrgb,
-            );
+            b.write_color("unused_fixture_output", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
         });
     }
 }
@@ -162,14 +139,8 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
     };
     let mut renderer = ViewportRenderer::new_with_gpu(16, 16, gpu);
     let camera = renderer.app.world.spawn();
-    renderer
-        .app
-        .world
-        .add_component(camera, Camera3D::default());
-    renderer
-        .app
-        .world
-        .add_component(camera, GlobalTransform3D::default());
+    renderer.app.world.add_component(camera, Camera3D::default());
+    renderer.app.world.add_component(camera, GlobalTransform3D::default());
     let id = AssetId::new();
     if renderer
         .app
@@ -177,9 +148,7 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
         .get_resource::<acacia_render::CameraRenderers>()
         .is_none()
     {
-        renderer
-            .app
-            .add_resource(acacia_render::CameraRenderers::default());
+        renderer.app.add_resource(acacia_render::CameraRenderers::default());
     }
     for graph_failure in [false, true] {
         let mut pipeline = acacia_render::RenderPipeline::new();
@@ -206,16 +175,10 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
                 acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
             )
             .expect_err("capture must report a graph failure instead of cached pixels");
-        assert!(
-            error.contains(expected),
-            "capture must report a graph failure: {error}"
-        );
+        assert!(error.contains(expected), "capture must report a graph failure: {error}");
         assert!(!renderer.has_pending_readback());
         let error = renderer
-            .render_to_target(
-                ViewportSurfaceKind::RuntimeGameView,
-                renderer.target.clone(),
-            )
+            .render_to_target(ViewportSurfaceKind::RuntimeGameView, renderer.target.clone())
             .expect_err("target rendering must report a graph failure");
         assert!(error.contains(expected), "{error}");
         renderer

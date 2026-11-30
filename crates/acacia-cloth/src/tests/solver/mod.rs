@@ -64,10 +64,7 @@ fn pinned_particle_does_not_move() {
         simulate(&mut cloth, 1.0 / 60.0);
     }
 
-    assert_eq!(
-        cloth.particles[0].position, pinned_pos,
-        "pinned particle must not move"
-    );
+    assert_eq!(cloth.particles[0].position, pinned_pos, "pinned particle must not move");
     assert_eq!(cloth.particles[0].velocity, Vec3::ZERO);
 }
 
@@ -149,8 +146,7 @@ fn folded_bend_constraint_flattens_toward_rest() {
 
     let shared_edge = (rest_positions[2] - rest_positions[1]).normalize();
     let folded_position = rest_positions[1]
-        + Quat::from_axis_angle(shared_edge, std::f32::consts::FRAC_PI_4)
-            * (rest_positions[3] - rest_positions[1]);
+        + Quat::from_axis_angle(shared_edge, std::f32::consts::FRAC_PI_4) * (rest_positions[3] - rest_positions[1]);
     let mut particles = rest_positions
         .iter()
         .enumerate()
@@ -216,10 +212,7 @@ fn degenerate_zero_length_edge_no_panic() {
         use_gravity: false,
         solver_frequency: 10,
         stretch_stiffness: 1.0,
-        particles: vec![
-            ClothParticle::new(Vec3::ZERO, 1.0),
-            ClothParticle::new(Vec3::ZERO, 1.0),
-        ],
+        particles: vec![ClothParticle::new(Vec3::ZERO, 1.0), ClothParticle::new(Vec3::ZERO, 1.0)],
         stretch_constraints: vec![DistanceConstraint {
             p1: 0,
             p2: 1,
@@ -231,14 +224,8 @@ fn degenerate_zero_length_edge_no_panic() {
     // Should not panic or produce NaN
     simulate(&mut cloth, 1.0 / 60.0);
 
-    assert!(
-        !cloth.particles[0].position.x.is_nan(),
-        "position should not be NaN"
-    );
-    assert!(
-        !cloth.particles[1].position.x.is_nan(),
-        "position should not be NaN"
-    );
+    assert!(!cloth.particles[0].position.x.is_nan(), "position should not be NaN");
+    assert!(!cloth.particles[1].position.x.is_nan(), "position should not be NaN");
 }
 
 #[test]

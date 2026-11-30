@@ -10,10 +10,7 @@ use crate::support::project as project_support;
 #[test]
 #[ignore = "builds a managed project and isolated native play worker; run explicitly for qualification"]
 fn authored_managed_tests_use_the_live_project_and_stay_out_of_shipping_builds() {
-    let temporary = project_support::QualificationDirectory::new(
-        "ACACIA_MANAGED_TEST_PROJECT",
-        "managed-test-project",
-    );
+    let temporary = project_support::QualificationDirectory::new("ACACIA_MANAGED_TEST_PROJECT", "managed-test-project");
     let project = &temporary.project;
     managed_project::create_project(project);
     eprintln!("Managed project qualification: {}", project.display());
@@ -40,15 +37,10 @@ fn qualify_shipping_exclusion(project: &Path) {
     )
     .unwrap();
     let control = DotnetSdkControl {
-        deadline: Some(
-            Instant::now()
-                .checked_add(project_support::build_timeout())
-                .unwrap(),
-        ),
+        deadline: Some(Instant::now().checked_add(project_support::build_timeout()).unwrap()),
         cancellation: None,
     };
-    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&control)
-        .expect("resolve pinned dotnet SDK");
+    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&control).expect("resolve pinned dotnet SDK");
     let checks = project.join("caches/qualification-checks");
     let shipping = checks.join("normal-scripts");
     if shipping.exists() {
@@ -83,12 +75,7 @@ fn qualify_shipping_exclusion(project: &Path) {
     );
 }
 
-fn inspect_shipping_assembly(
-    dotnet: &DotnetSdk,
-    assembly: &Path,
-    directory: &Path,
-    deadline: Option<Instant>,
-) {
+fn inspect_shipping_assembly(dotnet: &DotnetSdk, assembly: &Path, directory: &Path, deadline: Option<Instant>) {
     std::fs::create_dir_all(directory).unwrap();
     std::fs::write(directory.join("Inspector.csproj"), r#"<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup></Project>"#).unwrap();
     std::fs::write(

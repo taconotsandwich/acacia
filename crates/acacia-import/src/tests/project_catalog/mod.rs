@@ -107,11 +107,7 @@ fn project_preparation_retains_cancellation_before_loading_the_manifest() {
     };
     let project = tempfile::tempdir().unwrap();
     for (canceled, deadline, expected) in [
-        (
-            true,
-            None,
-            acacia_process_supervisor::ProcessRunErrorKind::Canceled,
-        ),
+        (true, None, acacia_process_supervisor::ProcessRunErrorKind::Canceled),
         (
             false,
             Some(Instant::now()),

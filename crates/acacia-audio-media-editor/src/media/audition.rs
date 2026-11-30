@@ -11,15 +11,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use acacia_audio::{TimeStretchOptions, TimeStretchQuality};
-use acacia_editor_rs::{
-    EditorContext, EditorEventKind, EditorGui, EditorWindow, WindowHandle, editor_window,
-};
+use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, WindowHandle, editor_window};
 
 use super::controls::{on_click, on_field};
 use super::waveform::{Peaks, WaveformView, Waveforms};
-use crate::preview::{
-    Audition, AuditionClip, AuditionStatus, Transport, audition, audition_status,
-};
+use crate::preview::{Audition, AuditionClip, AuditionStatus, Transport, audition, audition_status};
 
 acacia_editor_rs::package_asset!("media/audition.html");
 
@@ -75,11 +71,7 @@ struct Shown {
     quality: String,
 }
 
-#[editor_window(
-    id = "acacia-audio.clip-audition",
-    title = "Clip Audition",
-    category = "Audio"
-)]
+#[editor_window(id = "acacia-audio.clip-audition", title = "Clip Audition", category = "Audio")]
 impl EditorWindow for ClipAuditionWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());
@@ -238,9 +230,7 @@ impl ClipAuditionWindow {
         self.selection = selection.clone();
         let status = audition_status();
         if let (Some(_), Some(clip)) = (status.settings.looped, status.clip) {
-            audition(Audition::Loop(Some(
-                selection.unwrap_or(0.0..clip.duration as f32),
-            )));
+            audition(Audition::Loop(Some(selection.unwrap_or(0.0..clip.duration as f32))));
         }
     }
 
@@ -374,9 +364,7 @@ impl ClipAuditionWindow {
             message,
             selection: selection.unwrap_or_default(),
             wave: wave.unwrap_or_default(),
-            playhead: self
-                .view
-                .playhead_path(frame(status.position), WIDTH, HEIGHT),
+            playhead: self.view.playhead_path(frame(status.position), WIDTH, HEIGHT),
             channel,
             quality,
         }

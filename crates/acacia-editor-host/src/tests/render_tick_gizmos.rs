@@ -8,9 +8,7 @@ use std::rc::Rc;
 use super::*;
 use crate::managed_editor::ExtensionProvider;
 use crate::render_coordinator::VisibleRenderers;
-use crate::render_coordinator::gizmos::{
-    ExtensionGizmos, GizmoBatch, GizmoBatchResult, GizmoDrawing, GizmoShape,
-};
+use crate::render_coordinator::gizmos::{ExtensionGizmos, GizmoBatch, GizmoBatchResult, GizmoDrawing, GizmoShape};
 use crate::viewport_contract::GizmoLine;
 use acacia_editor::panels::{GAME_VIEW, VIEWPORT};
 use acacia_editor::state::{EditorState, Node};
@@ -87,11 +85,7 @@ struct Recording {
 }
 
 impl GizmoDrawing for Recording {
-    fn draw(
-        &mut self,
-        _provider: ExtensionProvider,
-        batch: &GizmoBatch,
-    ) -> Result<GizmoBatchResult, String> {
+    fn draw(&mut self, _provider: ExtensionProvider, batch: &GizmoBatch) -> Result<GizmoBatchResult, String> {
         self.batches.borrow_mut().push(batch.clone());
         Ok(GizmoBatchResult {
             shapes: vec![GizmoShape::Line {
@@ -123,11 +117,7 @@ fn install(
 }
 
 /// One tick with the Viewport, when shown, at a measured size.
-fn tick(
-    render: &RenderCoordinator,
-    session: &mut EditorSession,
-    dock: &DockState,
-) -> EditorFrameUpdate {
+fn tick(render: &RenderCoordinator, session: &mut EditorSession, dock: &DockState) -> EditorFrameUpdate {
     let published = session.publish_snapshot();
     render.tick_visible(
         session,
@@ -183,11 +173,7 @@ fn draw_gizmo_runs_once_per_rendered_frame_for_a_selected_target() {
             (run.type_name.as_str(), run.method.as_str()),
             ("Game.Tools", "DrawRange")
         );
-        assert_eq!(
-            run.targets.len(),
-            1,
-            "a Selected drawer draws the selected node only"
-        );
+        assert_eq!(run.targets.len(), 1, "a Selected drawer draws the selected node only");
         let target = &batch.targets[run.targets[0]];
         assert_eq!(target.node, SELECTED);
         assert!(target.selected);
@@ -248,28 +234,14 @@ fn drawers_for_one_type_run_in_fixed_order() {
 
     let batches = batches.borrow();
     assert!(rendered > 0, "the Viewport rendered no frame");
-    assert_eq!(
-        batches.len(),
-        rendered,
-        "a type no node carries runs no batch"
-    );
+    assert_eq!(batches.len(), rendered, "a type no node carries runs no batch");
     for batch in batches.iter() {
-        let nodes: Vec<&str> = batch
-            .targets
-            .iter()
-            .map(|target| target.node.as_str())
-            .collect();
+        let nodes: Vec<&str> = batch.targets.iter().map(|target| target.node.as_str()).collect();
         assert_eq!(nodes, [SELECTED, OTHER]);
         let runs: Vec<(&str, &str, &[usize])> = batch
             .runs
             .iter()
-            .map(|run| {
-                (
-                    run.type_name.as_str(),
-                    run.method.as_str(),
-                    run.targets.as_slice(),
-                )
-            })
+            .map(|run| (run.type_name.as_str(), run.method.as_str(), run.targets.as_slice()))
             .collect();
         assert_eq!(
             runs,

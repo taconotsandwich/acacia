@@ -1,8 +1,6 @@
 use super::*;
 
-use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDimension, FieldType, ReferenceContract,
-};
+use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, FieldType, ReferenceContract};
 
 fn transform_descriptor() -> ComponentDescriptor {
     let mut descriptor = acacia_api_desc::component_descriptor!(
@@ -23,11 +21,9 @@ fn transform_descriptor() -> ComponentDescriptor {
         "Rotation",
         FieldType::Quat,
     ));
-    descriptor.fields.push(acacia_api_desc::field_descriptor!(
-        "scale",
-        "Scale",
-        FieldType::Vec3
-    ));
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("scale", "Scale", FieldType::Vec3));
     descriptor
 }
 
@@ -51,10 +47,7 @@ fn validate_rejects_same_key_with_different_body() {
         schema_version: DescriptorManifest::SCHEMA_V1,
         components: vec![descriptor, changed],
     };
-    assert!(matches!(
-        manifest.validate(),
-        Err(ManifestError::KeyConflict { .. })
-    ));
+    assert!(matches!(manifest.validate(), Err(ManifestError::KeyConflict { .. })));
 }
 
 #[test]
@@ -74,10 +67,7 @@ fn manifest_round_trips_through_json() {
 fn schema_one_manifest_requires_exact_root_properties() {
     assert!(serde_json::from_str::<DescriptorManifest>(r#"{"schemaVersion":1}"#).is_err());
     assert!(
-        serde_json::from_str::<DescriptorManifest>(
-            r#"{"schemaVersion":1,"components":[],"unexpected":true}"#
-        )
-        .is_err()
+        serde_json::from_str::<DescriptorManifest>(r#"{"schemaVersion":1,"components":[],"unexpected":true}"#).is_err()
     );
 }
 

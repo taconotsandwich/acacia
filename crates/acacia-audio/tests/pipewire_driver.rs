@@ -27,9 +27,12 @@ fn assert_available() {
     let format = sink.default_output_config().unwrap();
     assert_eq!(format.channels(), 2);
     assert_eq!(format.sample_rate(), 48000);
-    assert!(AudioDevices::enumerate().unwrap().iter().any(|device| {
-        device.backend == AudioBackend::PipeWire && device.id == "pipewire:acacia_sink"
-    }));
+    assert!(
+        AudioDevices::enumerate()
+            .unwrap()
+            .iter()
+            .any(|device| { device.backend == AudioBackend::PipeWire && device.id == "pipewire:acacia_sink" })
+    );
     let backend = AudioBackend::enumerate()
         .into_iter()
         .find(|info| info.backend == AudioBackend::PipeWire)

@@ -36,10 +36,7 @@ pub(super) struct Worker<R: Rig> {
 impl<R: Rig + 'static> Worker<R> {
     /// Run the rig `make` builds, on the thread, since an engine stays where it
     /// was made.
-    pub(super) fn spawn(
-        name: &str,
-        make: impl FnOnce() -> R + Send + 'static,
-    ) -> Result<Self, String> {
+    pub(super) fn spawn(name: &str, make: impl FnOnce() -> R + Send + 'static) -> Result<Self, String> {
         let (commands, command_rx) = mpsc::channel();
         let (stopped_tx, stopped) = mpsc::channel::<()>();
         let status = Arc::new(Mutex::new(R::Status::default()));
@@ -67,10 +64,7 @@ impl<R: Rig> Worker<R> {
     }
 
     pub(super) fn status(&self) -> R::Status {
-        self.status
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.status.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     fn stop(&mut self) {

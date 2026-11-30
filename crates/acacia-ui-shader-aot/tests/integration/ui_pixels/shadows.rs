@@ -11,15 +11,9 @@ fn shadow(gpu: &GpuDevice, declaration: &str, radius: u32, effect: &str) -> Vec<
     let mut authored = gallery::authored(&css, "<div id=\"shadow\"></div>", false, SIZE);
     let list = authored.remove_resource::<UiDrawList>().unwrap();
     let entries = authored.remove_resource::<UiOverlayDrawList>().unwrap();
-    render_configured(
-        gpu,
-        list,
-        TextureFormat::Rgba8Unorm,
-        CanvasMode::Overlay,
-        |world| {
-            world.insert_resource(entries);
-        },
-    )
+    render_configured(gpu, list, TextureFormat::Rgba8Unorm, CanvasMode::Overlay, |world| {
+        world.insert_resource(entries);
+    })
 }
 
 #[test]
@@ -79,12 +73,7 @@ fn transformed_effect_layers_retain_the_rounded_shadow_halo() {
         return;
     };
     let plain = shadow(&gpu, "0 0 8px white", 6, "");
-    let translated = shadow(
-        &gpu,
-        "0 0 8px white",
-        6,
-        "translate: 4px; filter: opacity(100%);",
-    );
+    let translated = shadow(&gpu, "0 0 8px white", 6, "translate: 4px; filter: opacity(100%);");
     assert!(pixel(&plain, [20, 20])[0] < pixel(&plain, [20, 32])[0]);
     for y in 8..56 {
         for x in 8..56 {

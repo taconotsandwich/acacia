@@ -38,11 +38,7 @@ fn fixture() -> (
     // At the default pan the node's last rows fall under the panel's footer.
     thread
         .handle()
-        .with_session(|session| {
-            session
-                .graphs_mut()
-                .set_graph_viewport([-200.0, -300.0], 1.0)
-        })
+        .with_session(|session| session.graphs_mut().set_graph_viewport([-200.0, -300.0], 1.0))
         .unwrap();
     run_until_idle(&mut app);
     (temp, app, thread, entity, source)
@@ -52,11 +48,7 @@ fn asset_id(thread: &SessionThread) -> String {
     thread.handle().read().snapshot.selected_asset_id.clone()
 }
 
-pub(super) fn center(
-    app: &App,
-    entity: acacia_core::Entity,
-    element: acacia_ui_api::UiElementId,
-) -> [f32; 2] {
+pub(super) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 2] {
     let bounds = rect(app, entity, element);
     [bounds[0] + bounds[2] / 2.0, bounds[1] + bounds[3] / 2.0]
 }
@@ -83,12 +75,7 @@ fn open_picker(app: &mut App, entity: acacia_core::Entity, row: &str) {
     open_filtered_picker(app, entity, row, "example");
 }
 
-pub(super) fn open_filtered_picker(
-    app: &mut App,
-    entity: acacia_core::Entity,
-    row: &str,
-    filter: &str,
-) {
+pub(super) fn open_filtered_picker(app: &mut App, entity: acacia_core::Entity, row: &str, filter: &str) {
     let point = control(app, entity, row, "graph-property-asset");
     click_at(app, point);
     assert!(is_open(app, entity), "picker did not open on {row:?}");
@@ -109,13 +96,7 @@ pub(super) fn option(app: &App, entity: acacia_core::Entity, value: &str) -> [f3
     center(
         app,
         entity,
-        item(
-            app,
-            entity,
-            "field-options",
-            &format!("value\n{value}"),
-            "field-option",
-        ),
+        item(app, entity, "field-options", &format!("value\n{value}"), "field-option"),
     )
 }
 
@@ -182,8 +163,8 @@ fn declared_fixture() -> (
     std::path::PathBuf,
 ) {
     use acacia_graph::{
-        DynamicPortPolicy, GraphAssetValue, GraphCapabilities, GraphListValue, GraphSchema,
-        GraphValue, NodeCapabilities, NodeKindDescriptor, PropertyDescriptor, descriptor,
+        DynamicPortPolicy, GraphAssetValue, GraphCapabilities, GraphListValue, GraphSchema, GraphValue,
+        NodeCapabilities, NodeKindDescriptor, PropertyDescriptor, descriptor,
     };
 
     let property = |key: &str, label: &str, blank, element| PropertyDescriptor {
@@ -248,11 +229,7 @@ fn declared_fixture() -> (
     let (temp, mut app, thread, entity, source) = fixture();
     thread
         .handle()
-        .command(|session| {
-            session
-                .graphs_mut()
-                .replace_graph_schemas(vec![schema], None)
-        })
+        .command(|session| session.graphs_mut().replace_graph_schemas(vec![schema], None))
         .unwrap();
     run_until_idle(&mut app);
     (temp, app, thread, entity, source)
@@ -474,10 +451,7 @@ fn a_list_element_commits_from_its_row_control_with_one_undo() {
 fn list_buttons_past_either_end_change_nothing() {
     let (_temp, mut app, thread, entity, source) = fixture();
     let before = std::fs::read(&source).unwrap();
-    for (row, button) in [
-        ("sequence\n0", "graph-list-up"),
-        ("sequence\n2", "graph-list-down"),
-    ] {
+    for (row, button) in [("sequence\n0", "graph-list-up"), ("sequence\n2", "graph-list-down")] {
         let point = control(&app, entity, row, button);
         click_at(&mut app, point);
         assert_eq!(std::fs::read(&source).unwrap(), before, "{button}");

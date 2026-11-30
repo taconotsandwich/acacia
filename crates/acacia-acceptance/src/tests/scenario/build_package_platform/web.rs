@@ -3,9 +3,7 @@ use std::{collections::BTreeSet, path::Path};
 use acacia_build::TargetPlatform;
 
 use super::{
-    artifact::{
-        PlatformBuildArtifact, PlatformBuildCase, PlatformBuildObservations, PlatformFileArtifact,
-    },
+    artifact::{PlatformBuildArtifact, PlatformBuildCase, PlatformBuildObservations, PlatformFileArtifact},
     inventory::{file, paths, read_file},
     javascript::require_exported_function_calls_wasm_member,
     process::{build_and_publish, run_platform_build_scenario},
@@ -50,17 +48,10 @@ fn real_web_release_build_has_exact_export_and_bundle() {
 #[test]
 #[ignore = "invoked only as the isolated Web platform-build worker"]
 fn web_release_build_worker() {
-    build_and_publish(
-        PlatformBuildCase::WebRelease,
-        TargetPlatform::Web,
-        project_web_release,
-    );
+    build_and_publish(PlatformBuildCase::WebRelease, TargetPlatform::Web, project_web_release);
 }
 
-fn inspect_web_release(
-    workspace_root: &Path,
-    artifact: &PlatformBuildArtifact,
-) -> Result<(), String> {
+fn inspect_web_release(workspace_root: &Path, artifact: &PlatformBuildArtifact) -> Result<(), String> {
     artifact.validate_header(PlatformBuildCase::WebRelease)?;
     let projected = project_web_release(workspace_root, artifact);
     if artifact.observations()? != &projected {
@@ -102,9 +93,7 @@ fn inspect_web_release(
     })
     .collect::<Vec<_>>();
     if managed_boot_script_count != 0 {
-        violations.push(format!(
-            "managed-boot-script.count: {managed_boot_script_count}"
-        ));
+        violations.push(format!("managed-boot-script.count: {managed_boot_script_count}"));
     }
     if violations.is_empty() {
         Ok(())
@@ -117,10 +106,7 @@ fn inspect_web_release(
     }
 }
 
-fn project_web_release(
-    workspace_root: &Path,
-    artifact: &PlatformBuildArtifact,
-) -> PlatformBuildObservations {
+fn project_web_release(workspace_root: &Path, artifact: &PlatformBuildArtifact) -> PlatformBuildObservations {
     PlatformBuildObservations::Web {
         wasm_export: project(
             "the real artifact exports acacia_runtime_run_web as a function",
@@ -155,10 +141,7 @@ fn validate_web_identity(artifact: &PlatformBuildArtifact) -> Result<(), String>
     }
 }
 
-fn validate_web_bundle(
-    workspace_root: &Path,
-    artifact: &PlatformBuildArtifact,
-) -> Result<(), String> {
+fn validate_web_bundle(workspace_root: &Path, artifact: &PlatformBuildArtifact) -> Result<(), String> {
     validate_web_identity(artifact)?;
     let mut violations = Vec::new();
     let expected_bundle = match expected_bundle(artifact) {
@@ -178,11 +161,7 @@ fn validate_web_bundle(
         "asset manifest",
         validate_web_asset_manifest(workspace_root, artifact),
     );
-    record_check(
-        &mut violations,
-        "producer data",
-        validate_required_data(artifact),
-    );
+    record_check(&mut violations, "producer data", validate_required_data(artifact));
     record_check(
         &mut violations,
         "boot files",
@@ -230,22 +209,13 @@ fn validate_required_data(artifact: &PlatformBuildArtifact) -> Result<(), String
     Ok(())
 }
 
-fn validate_javascript_export(
-    workspace_root: &Path,
-    artifact: &PlatformBuildArtifact,
-) -> Result<(), String> {
-    let runtime_javascript = file(
-        &artifact.bundle_files,
-        &format!("{BUNDLE_ROOT}/pkg/acacia_runtime.js"),
-    )?;
+fn validate_javascript_export(workspace_root: &Path, artifact: &PlatformBuildArtifact) -> Result<(), String> {
+    let runtime_javascript = file(&artifact.bundle_files, &format!("{BUNDLE_ROOT}/pkg/acacia_runtime.js"))?;
     let runtime_javascript = read_utf8(workspace_root, runtime_javascript)?;
     require_exported_function_calls_wasm_member(&runtime_javascript, WEB_ENTRY_EXPORT)
 }
 
-fn validate_wasm_export(
-    workspace_root: &Path,
-    artifact: &PlatformBuildArtifact,
-) -> Result<(), String> {
+fn validate_wasm_export(workspace_root: &Path, artifact: &PlatformBuildArtifact) -> Result<(), String> {
     let runtime_wasm = file(
         &artifact.bundle_files,
         &format!("{BUNDLE_ROOT}/pkg/acacia_runtime_bg.wasm"),
@@ -253,10 +223,7 @@ fn validate_wasm_export(
     require_function_export(&read_file(workspace_root, runtime_wasm)?, WEB_ENTRY_EXPORT).map(|_| ())
 }
 
-fn validate_boot_files(
-    workspace_root: &Path,
-    artifact: &PlatformBuildArtifact,
-) -> Result<(), String> {
+fn validate_boot_files(workspace_root: &Path, artifact: &PlatformBuildArtifact) -> Result<(), String> {
     let (cache_token, cache_input_count) = independent_cache_token(workspace_root, artifact)?;
     let mut violations = Vec::new();
     if cache_input_count != 2 {
@@ -269,8 +236,7 @@ fn validate_boot_files(
     let index = read_utf8(workspace_root, file(&artifact.bundle_files, &index_path)?)?;
     let main = read_utf8(workspace_root, file(&artifact.bundle_files, &main_path)?)?;
     if index != web_expected::index(&cache_token) {
-        violations
-            .push("generated Web index.html differs from the exact reviewed bytes".to_owned());
+        violations.push("generated Web index.html differs from the exact reviewed bytes".to_owned());
     }
     if main != web_expected::main(&cache_token) {
         violations.push("generated Web main.js differs from the exact reviewed bytes".to_owned());
@@ -304,24 +270,15 @@ fn record_check(violations: &mut Vec<String>, label: &str, result: Result<(), St
     }
 }
 
-fn validate_public_sentinel(
-    workspace_root: &Path,
-    artifact: &PlatformBuildArtifact,
-) -> Result<(), String> {
-    let source = super::inventory::read_bounded_artifact_file(
-        &workspace_root.join(PUBLIC_SENTINEL_SOURCE),
-        None,
-    )
-    .map_err(|error| format!("read Web public sentinel source: {error}"))?;
+fn validate_public_sentinel(workspace_root: &Path, artifact: &PlatformBuildArtifact) -> Result<(), String> {
+    let source = super::inventory::read_bounded_artifact_file(&workspace_root.join(PUBLIC_SENTINEL_SOURCE), None)
+        .map_err(|error| format!("read Web public sentinel source: {error}"))?;
     if source != PUBLIC_SENTINEL_BYTES {
         return Err(format!(
             "Web public sentinel source differs from the reviewed bytes: {source:?}"
         ));
     }
-    let staged = read_file(
-        workspace_root,
-        file(&artifact.bundle_files, PUBLIC_SENTINEL_BUNDLE)?,
-    )?;
+    let staged = read_file(workspace_root, file(&artifact.bundle_files, PUBLIC_SENTINEL_BUNDLE)?)?;
     if staged != PUBLIC_SENTINEL_BYTES {
         return Err(format!(
             "Web bundle changed the reviewed public sentinel bytes: {staged:?}"
@@ -361,19 +318,12 @@ fn expected_bundle(artifact: &PlatformBuildArtifact) -> Result<BTreeSet<String>,
     Ok(expected_bundle)
 }
 
-fn independent_cache_token(
-    workspace_root: &Path,
-    artifact: &PlatformBuildArtifact,
-) -> Result<(String, usize), String> {
+fn independent_cache_token(workspace_root: &Path, artifact: &PlatformBuildArtifact) -> Result<(String, usize), String> {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     let mut included = 0_usize;
     for relative in CACHE_INPUTS {
         let path = format!("{BUNDLE_ROOT}/{relative}");
-        let Some(artifact) = artifact
-            .bundle_files
-            .iter()
-            .find(|artifact| artifact.path == path)
-        else {
+        let Some(artifact) = artifact.bundle_files.iter().find(|artifact| artifact.path == path) else {
             continue;
         };
         included += 1;
@@ -474,14 +424,8 @@ mod tests {
         };
 
         assert!(wasm_export.contains("missing"), "{wasm_export}");
-        assert!(
-            javascript_runtime_call.contains("missing"),
-            "{javascript_runtime_call}"
-        );
-        assert_eq!(
-            bundle_projection,
-            "platform release build failed: wasm link error"
-        );
+        assert!(javascript_runtime_call.contains("missing"), "{javascript_runtime_call}");
+        assert_eq!(bundle_projection, "platform release build failed: wasm link error");
         assert_eq!(managed_boot_script_count, 1);
     }
 }

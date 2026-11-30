@@ -126,9 +126,7 @@ fn upgrade_shares_a_dropped_first_occurrence_with_the_fields() {
     assert!(same(save.quests.first(), save.recent.as_ref()));
     assert!(same(save.quests.first(), save.pinned.as_ref()));
     let spare = save.spare.expect("spare");
-    assert!(
-        matches!(&*spare.borrow(), ITreeAbility::Dash(TreeDash { distance }) if *distance == 4.0)
-    );
+    assert!(matches!(&*spare.borrow(), ITreeAbility::Dash(TreeDash { distance }) if *distance == 4.0));
 }
 
 #[test]
@@ -141,18 +139,12 @@ fn a_failed_try_get_forgets_only_the_objects_it_built() {
     }
     let kept = Table::from([
         entry("$id", Value::Integer(2)),
-        entry(
-            "$type",
-            Value::String(String::from("Acacia.Engine.Tests.TreeDash")),
-        ),
+        entry("$type", Value::String(String::from("Acacia.Engine.Tests.TreeDash"))),
         entry("distance", Value::Float(3.0)),
     ]);
     let broken = Table::from([
         entry("$id", Value::Integer(1)),
-        entry(
-            "$type",
-            Value::String(String::from("Acacia.Engine.Tests.TreeChain")),
-        ),
+        entry("$type", Value::String(String::from("Acacia.Engine.Tests.TreeChain"))),
         entry("label", Value::String(String::from("x"))),
         entry("next", Value::Integer(5)),
     ]);

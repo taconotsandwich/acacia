@@ -1,6 +1,5 @@
 use crate::{
-    ObservationUnit, ObservationValue, QuadrantReadbackObservation, ResizeReadbackObservation,
-    Rgba8ReadbackProjection,
+    ObservationUnit, ObservationValue, QuadrantReadbackObservation, ResizeReadbackObservation, Rgba8ReadbackProjection,
 };
 
 const BYTES_PER_PIXEL: usize = 4;
@@ -23,33 +22,12 @@ pub(super) fn quadrant(
     observation: &QuadrantReadbackObservation,
 ) -> Vec<(&'static str, ObservationUnit, ObservationValue)> {
     let expected = quadrant_reference();
-    let tight_pixels = active_pixels_match(
-        &observation.tight,
-        QUADRANT_WIDTH,
-        QUADRANT_HEIGHT,
-        &expected,
-    );
-    let padded_pixels = active_pixels_match(
-        &observation.padded,
-        QUADRANT_WIDTH,
-        QUADRANT_HEIGHT,
-        &expected,
-    );
+    let tight_pixels = active_pixels_match(&observation.tight, QUADRANT_WIDTH, QUADRANT_HEIGHT, &expected);
+    let padded_pixels = active_pixels_match(&observation.padded, QUADRANT_WIDTH, QUADRANT_HEIGHT, &expected);
     let tight_row_bytes = active_row_bytes(QUADRANT_WIDTH);
-    let tight_layout = exact_layout(
-        &observation.tight,
-        QUADRANT_WIDTH,
-        QUADRANT_HEIGHT,
-        tight_row_bytes,
-    );
-    let padded_layout = exact_layout(
-        &observation.padded,
-        QUADRANT_WIDTH,
-        QUADRANT_HEIGHT,
-        PADDED_ROW_BYTES,
-    );
-    let padding_changes =
-        padding_change_count(&observation.padded, QUADRANT_WIDTH, QUADRANT_HEIGHT);
+    let tight_layout = exact_layout(&observation.tight, QUADRANT_WIDTH, QUADRANT_HEIGHT, tight_row_bytes);
+    let padded_layout = exact_layout(&observation.padded, QUADRANT_WIDTH, QUADRANT_HEIGHT, PADDED_ROW_BYTES);
+    let padding_changes = padding_change_count(&observation.padded, QUADRANT_WIDTH, QUADRANT_HEIGHT);
     let padding_exact = padded_layout && padding_changes == 0;
     vec![
         (
@@ -96,8 +74,7 @@ pub(super) fn quadrant(
                     .tight
                     .bytes
                     .len()
-                    .saturating_sub(tight_row_bytes.saturating_mul(QUADRANT_HEIGHT as usize))
-                    as u64,
+                    .saturating_sub(tight_row_bytes.saturating_mul(QUADRANT_HEIGHT as usize)) as u64,
             ),
         ),
         (
@@ -106,9 +83,7 @@ pub(super) fn quadrant(
             ObservationValue::Text(if padding_exact {
                 "every padding byte in each padded row retains the sentinel value".to_owned()
             } else {
-                format!(
-                    "layout-complete={padded_layout}; changed-padding-byte-count={padding_changes}"
-                )
+                format!("layout-complete={padded_layout}; changed-padding-byte-count={padding_changes}")
             }),
         ),
     ]
@@ -144,33 +119,18 @@ pub(super) fn resize(
         &after,
     );
     let all_pixels_exact = before_tight && before_padded && after_tight && after_padded;
-    let old_rows = extra_row_count(&observation.after_tight, RESIZE_AFTER_HEIGHT).max(
-        extra_row_count(&observation.after_padded, RESIZE_AFTER_HEIGHT),
+    let old_rows = extra_row_count(&observation.after_tight, RESIZE_AFTER_HEIGHT)
+        .max(extra_row_count(&observation.after_padded, RESIZE_AFTER_HEIGHT));
+    let red_pixels = active_color_count(&observation.after_tight, RESIZE_AFTER_WIDTH, RESIZE_AFTER_HEIGHT, RED).max(
+        active_color_count(&observation.after_padded, RESIZE_AFTER_WIDTH, RESIZE_AFTER_HEIGHT, RED),
     );
-    let red_pixels = active_color_count(
-        &observation.after_tight,
-        RESIZE_AFTER_WIDTH,
-        RESIZE_AFTER_HEIGHT,
-        RED,
-    )
-    .max(active_color_count(
-        &observation.after_padded,
-        RESIZE_AFTER_WIDTH,
-        RESIZE_AFTER_HEIGHT,
-        RED,
-    ));
-    let tight_expected_length =
-        active_row_bytes(RESIZE_AFTER_WIDTH).saturating_mul(RESIZE_AFTER_HEIGHT as usize);
+    let tight_expected_length = active_row_bytes(RESIZE_AFTER_WIDTH).saturating_mul(RESIZE_AFTER_HEIGHT as usize);
     let tight_tail = observation
         .after_tight
         .bytes
         .len()
         .saturating_sub(tight_expected_length);
-    let padding_changes = padding_change_count(
-        &observation.after_padded,
-        RESIZE_AFTER_WIDTH,
-        RESIZE_AFTER_HEIGHT,
-    );
+    let padding_changes = padding_change_count(&observation.after_padded, RESIZE_AFTER_WIDTH, RESIZE_AFTER_HEIGHT);
     vec![
         (
             "released-handle.state",
@@ -242,45 +202,25 @@ pub(super) fn resize(
     ]
 }
 
-fn exact_tight_pixels(
-    projection: &Rgba8ReadbackProjection,
-    width: u32,
-    height: u32,
-    expected: &[u8],
-) -> bool {
+fn exact_tight_pixels(projection: &Rgba8ReadbackProjection, width: u32, height: u32, expected: &[u8]) -> bool {
     exact_layout(projection, width, height, active_row_bytes(width))
         && active_pixels_match(projection, width, height, expected)
 }
 
-fn exact_padded_pixels(
-    projection: &Rgba8ReadbackProjection,
-    width: u32,
-    height: u32,
-    expected: &[u8],
-) -> bool {
+fn exact_padded_pixels(projection: &Rgba8ReadbackProjection, width: u32, height: u32, expected: &[u8]) -> bool {
     exact_layout(projection, width, height, PADDED_ROW_BYTES)
         && active_pixels_match(projection, width, height, expected)
         && padding_change_count(projection, width, height) == 0
 }
 
-fn exact_layout(
-    projection: &Rgba8ReadbackProjection,
-    width: u32,
-    height: u32,
-    bytes_per_row: usize,
-) -> bool {
+fn exact_layout(projection: &Rgba8ReadbackProjection, width: u32, height: u32, bytes_per_row: usize) -> bool {
     projection.width == width
         && projection.height == height
         && projection.bytes_per_row == bytes_per_row
         && projection.bytes.len() == bytes_per_row.saturating_mul(height as usize)
 }
 
-fn active_pixels_match(
-    projection: &Rgba8ReadbackProjection,
-    width: u32,
-    height: u32,
-    expected: &[u8],
-) -> bool {
+fn active_pixels_match(projection: &Rgba8ReadbackProjection, width: u32, height: u32, expected: &[u8]) -> bool {
     let row_bytes = active_row_bytes(width);
     if projection.width != width
         || projection.height != height
@@ -324,10 +264,7 @@ fn extra_row_count(projection: &Rgba8ReadbackProjection, expected_height: u32) -
     if projection.bytes_per_row == 0 {
         return declared;
     }
-    declared.max(
-        (projection.bytes.len() / projection.bytes_per_row)
-            .saturating_sub(expected_height as usize),
-    )
+    declared.max((projection.bytes.len() / projection.bytes_per_row).saturating_sub(expected_height as usize))
 }
 
 fn padding_change_count(projection: &Rgba8ReadbackProjection, width: u32, height: u32) -> usize {
@@ -337,9 +274,7 @@ fn padding_change_count(projection: &Rgba8ReadbackProjection, width: u32, height
     }
     (0..height as usize)
         .filter_map(|row| {
-            let start = row
-                .checked_mul(projection.bytes_per_row)?
-                .checked_add(active)?;
+            let start = row.checked_mul(projection.bytes_per_row)?.checked_add(active)?;
             let end = (row + 1).checked_mul(projection.bytes_per_row)?;
             projection.bytes.get(start..end)
         })
@@ -353,8 +288,7 @@ fn active_row_bytes(width: u32) -> usize {
 }
 
 fn quadrant_reference() -> Vec<u8> {
-    let mut pixels =
-        Vec::with_capacity(active_row_bytes(QUADRANT_WIDTH) * QUADRANT_HEIGHT as usize);
+    let mut pixels = Vec::with_capacity(active_row_bytes(QUADRANT_WIDTH) * QUADRANT_HEIGHT as usize);
     for y in 0..QUADRANT_HEIGHT {
         for x in 0..QUADRANT_WIDTH {
             let color = match (x < QUADRANT_WIDTH / 2, y < QUADRANT_HEIGHT / 2) {

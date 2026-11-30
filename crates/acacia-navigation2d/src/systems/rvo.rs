@@ -8,15 +8,7 @@ use glam::Vec2;
 use crate::NavMeshAgent2D;
 use crate::world::Avoidance2D;
 
-pub type RvoAgentQuery2D<'w> = Query<
-    'w,
-    (
-        Entity,
-        &'static mut NavMeshAgent2D,
-        &'static mut LocalTransform2D,
-    ),
-    Active,
->;
+pub type RvoAgentQuery2D<'w> = Query<'w, (Entity, &'static mut NavMeshAgent2D, &'static mut LocalTransform2D), Active>;
 
 /// Advance the 2D RVO simulation once after the 2D agent steering update.
 pub fn rvo_step_system_2d(
@@ -24,9 +16,7 @@ pub fn rvo_step_system_2d(
     time: Res<Time>,
     fixed_timestep: Option<Res<FixedTimestep>>,
 ) {
-    avoidance
-        .simulation
-        .step(step_delta(&time, fixed_timestep.as_deref()));
+    avoidance.simulation.step(step_delta(&time, fixed_timestep.as_deref()));
 }
 
 /// Integrate 2D transforms after the 2D RVO simulation step.

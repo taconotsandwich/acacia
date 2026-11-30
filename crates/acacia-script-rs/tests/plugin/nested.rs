@@ -7,9 +7,7 @@ use acacia_binary::binary_value::encode_table;
 use acacia_binary::{Table, Value};
 use acacia_script_fields::{ScriptReferenceFieldShape, ScriptReferenceValueShape};
 use acacia_script_manifest::FieldContainer;
-use acacia_script_rs::__private::{
-    AuthoredFieldError, AuthoredScriptFields, CaptureScriptFields, DeserializeFields,
-};
+use acacia_script_rs::__private::{AuthoredFieldError, AuthoredScriptFields, CaptureScriptFields, DeserializeFields};
 use acacia_script_rs::{NodeRef, script, serializable};
 
 use super::{derived, id_of, load};
@@ -82,10 +80,7 @@ fn a_struct_field_reads_a_nested_table_and_dotted_keys_alike() {
     let squad = read(&[
         (
             "stats",
-            table(&[
-                ("hp", Value::Integer(3)),
-                ("inner", table(&[("x", Value::Float(1.5))])),
-            ]),
+            table(&[("hp", Value::Integer(3)), ("inner", table(&[("x", Value::Float(1.5))]))]),
         ),
         ("stats.name", Value::String("scout".into())),
     ])
@@ -178,10 +173,7 @@ fn lists_of_structs_and_enums_read_each_element_from_its_default() {
             "members",
             Value::Array(vec![
                 table(&[("hp", Value::Integer(1))]),
-                table(&[
-                    ("name", Value::String("b".into())),
-                    ("inner.x", Value::Float(0.5)),
-                ]),
+                table(&[("name", Value::String("b".into())), ("inner.x", Value::Float(0.5))]),
             ]),
         ),
         (
@@ -229,10 +221,7 @@ fn capture_writes_structs_as_nested_tables_and_enums_by_name() {
     assert_eq!(captured[1], ("mood".into(), Value::String("Angry".into())));
     assert_eq!(
         captured[3],
-        (
-            "moods".into(),
-            Value::Array(vec![Value::String("Calm".into())])
-        )
+        ("moods".into(), Value::Array(vec![Value::String("Calm".into())]))
     );
 
     let mut copy = Squad::default();
@@ -254,13 +243,7 @@ fn the_manifest_lists_struct_members_and_enum_variants() {
         .iter()
         .find(|script| script.name == derived("Squad"))
         .unwrap();
-    let field = |name: &str| {
-        script
-            .fields
-            .iter()
-            .find(|field| field.name == name)
-            .unwrap()
-    };
+    let field = |name: &str| script.fields.iter().find(|field| field.name == name).unwrap();
 
     let stats = field("stats");
     assert_eq!(
@@ -272,10 +255,7 @@ fn the_manifest_lists_struct_members_and_enum_variants() {
         .iter()
         .map(|member| (member.name.as_str(), member.kind.as_str()))
         .collect();
-    assert_eq!(
-        members,
-        [("hp", "i32"), ("name", "string"), ("inner", "table")]
-    );
+    assert_eq!(members, [("hp", "i32"), ("name", "string"), ("inner", "table")]);
     assert_eq!(stats.fields[1].former_names, ["label"]);
     assert_eq!(stats.fields[2].fields[0].name, "x");
 
@@ -299,10 +279,7 @@ fn a_list_of_node_references_remaps_each_element() {
     let registered = load().script_reference_fields().unwrap();
     let fields = registered.fields(&derived("Squad")).unwrap();
     assert_eq!(fields.len(), 1);
-    assert_eq!(
-        (fields[0].name.as_str(), &fields[0].shape),
-        ("targets", &sequence)
-    );
+    assert_eq!((fields[0].name.as_str(), &fields[0].shape), ("targets", &sequence));
 
     let manifest = acacia_script_rs::render_manifest_from_registry().unwrap();
     let documented = acacia_script_rs::document_script_reference_fields(&manifest).unwrap();
@@ -315,18 +292,9 @@ fn the_registered_entry_keeps_the_member_tree() {
     let entry = registry.get(id_of(&derived("Squad"))).unwrap();
     let stats = &entry.fields()[0];
     assert!(stats.replication.replicated);
-    let names: Vec<&str> = stats
-        .children
-        .iter()
-        .map(|child| child.name.as_str())
-        .collect();
+    let names: Vec<&str> = stats.children.iter().map(|child| child.name.as_str()).collect();
     assert_eq!(names, ["hp", "name", "inner"]);
-    assert!(
-        stats
-            .children
-            .iter()
-            .all(|child| !child.replication.replicated)
-    );
+    assert!(stats.children.iter().all(|child| !child.replication.replicated));
     assert_eq!(entry.fields()[1].variants, ["Calm", "Angry"]);
 }
 
@@ -336,9 +304,7 @@ fn struct_fields_flatten_to_dotted_leaves_and_round_trip_through_the_codec() {
     use acacia_ecs::World;
     use acacia_script_fields::field_map::{DYNAMIC_TAG_AGGREGATE, DynamicFieldKind};
     use acacia_script_rs::register_script_components;
-    use acacia_script_rs::replication::{
-        capture_script_fields, prepare_script_fields, script_field_metadata,
-    };
+    use acacia_script_rs::replication::{capture_script_fields, prepare_script_fields, script_field_metadata};
 
     let mut registry = load();
     let mut world = World::new();
@@ -349,22 +315,10 @@ fn struct_fields_flatten_to_dotted_leaves_and_round_trip_through_the_codec() {
     let fixed: Vec<(&str, u8, bool)> = metadata
         .fields
         .iter()
-        .map(|field| {
-            (
-                field.name.as_str(),
-                field.type_tag,
-                field.replication.replicated,
-            )
-        })
+        .map(|field| (field.name.as_str(), field.type_tag, field.replication.replicated))
         .collect();
     assert_eq!(fixed, [("stats.hp", 1, true), ("stats.inner.x", 0, true)]);
-    let dynamic = |name: &str| {
-        metadata
-            .dynamic_fields
-            .iter()
-            .find(|field| field.name == name)
-            .unwrap()
-    };
+    let dynamic = |name: &str| metadata.dynamic_fields.iter().find(|field| field.name == name).unwrap();
     assert_eq!(dynamic("stats.name").kind, DynamicFieldKind::Scalar);
     assert!(dynamic("stats.name").replication.replicated);
     assert_eq!(dynamic("mood").kind, DynamicFieldKind::Scalar);
@@ -373,11 +327,7 @@ fn struct_fields_flatten_to_dotted_leaves_and_round_trip_through_the_codec() {
         (members.kind, members.element_tag),
         (DynamicFieldKind::List, DYNAMIC_TAG_AGGREGATE)
     );
-    let paths: Vec<&str> = members
-        .element_layout
-        .iter()
-        .map(|leaf| leaf.path.as_str())
-        .collect();
+    let paths: Vec<&str> = members.element_layout.iter().map(|leaf| leaf.path.as_str()).collect();
     assert_eq!(paths, ["hp", "name", "inner.x"]);
 
     let component = entry.component_type_id().unwrap();

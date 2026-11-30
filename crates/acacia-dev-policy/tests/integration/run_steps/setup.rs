@@ -164,9 +164,7 @@ fi
 
 fn setup_command(catalog: &Catalog, args: &[&str]) -> Command {
     let mut command = catalog.command(args);
-    command
-        .env_remove("CARGO_MAKEFLAGS")
-        .env_remove("MAKEFLAGS");
+    command.env_remove("CARGO_MAKEFLAGS").env_remove("MAKEFLAGS");
     command
 }
 
@@ -176,11 +174,7 @@ fn feature_command(catalog: &Catalog, args: &[&str]) -> Command {
     command
         .env(
             "PATH",
-            format!(
-                "{}:{}",
-                root.join("bin").display(),
-                std::env::var("PATH").unwrap()
-            ),
+            format!("{}:{}", root.join("bin").display(), std::env::var("PATH").unwrap()),
         )
         .env("CARGO_TARGET_DIR", root.join("artifacts with spaces"))
         .env("CARGO_BUILD_TARGET", "fixture-target")
@@ -193,25 +187,15 @@ fn feature_command(catalog: &Catalog, args: &[&str]) -> Command {
 }
 
 fn fifo(flags: &str) -> &Path {
-    Path::new(
-        flags
-            .trim_end()
-            .strip_prefix("-j --jobserver-auth=fifo:")
-            .unwrap(),
-    )
+    Path::new(flags.trim_end().strip_prefix("-j --jobserver-auth=fifo:").unwrap())
 }
 
 #[test]
 fn feature_rows_reuse_one_private_binary_and_the_run_s_jobserver() {
     let catalog = feature_catalog();
-    let output = feature_command(&catalog, &["check", "setup"])
-        .output()
-        .unwrap();
+    let output = feature_command(&catalog, &["check", "setup"]).output().unwrap();
     assert_exit(&output, 0);
-    assert_eq!(
-        ran(&output),
-        ["setup.first", "setup.replace", "setup.second"]
-    );
+    assert_eq!(ran(&output), ["setup.first", "setup.replace", "setup.second"]);
     assert_eq!(catalog.state("cargo.calls").unwrap().lines().count(), 1);
     let paths = catalog.state("bin-paths").unwrap();
     let paths = paths.lines().collect::<Vec<_>>();
@@ -225,10 +209,7 @@ fn feature_rows_reuse_one_private_binary_and_the_run_s_jobserver() {
     assert!(!fifo(&flags).exists());
     assert_eq!(
         catalog.state("prebuild-env").unwrap(),
-        format!(
-            "{}/artifacts with spaces\nfixture-target\n",
-            catalog.root().display()
-        )
+        format!("{}/artifacts with spaces\nfixture-target\n", catalog.root().display())
     );
     assert_eq!(
         catalog.state("args").unwrap(),
@@ -280,18 +261,8 @@ fn independent_runs_reuse_an_inherited_jobserver_without_owning_its_fifo() {
     for variable in ["CARGO_MAKEFLAGS", "MAKEFLAGS"] {
         let owner = tempfile::tempdir().unwrap();
         let path = owner.path().join("jobserver");
-        assert!(
-            Command::new("mkfifo")
-                .arg(&path)
-                .status()
-                .unwrap()
-                .success()
-        );
-        let _owner = fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(&path)
-            .unwrap();
+        assert!(Command::new("mkfifo").arg(&path).status().unwrap().success());
+        let _owner = fs::OpenOptions::new().read(true).write(true).open(&path).unwrap();
         let flags = format!("-j --jobserver-auth=fifo:{}", path.display());
         let catalogs = [feature_catalog(), feature_catalog(), feature_catalog()];
         let children = catalogs
@@ -308,10 +279,7 @@ fn independent_runs_reuse_an_inherited_jobserver_without_owning_its_fifo() {
             for name in ["generator-flags", "prebuild-flags"] {
                 assert_eq!(catalog.state(name).unwrap(), format!("{flags}\n"));
             }
-            assert_eq!(
-                catalog.state("step-flags").unwrap(),
-                format!("{flags}\n").repeat(2)
-            );
+            assert_eq!(catalog.state("step-flags").unwrap(), format!("{flags}\n").repeat(2));
         }
         assert!(path.exists(), "a borrower removed the outer jobserver");
     }
@@ -329,10 +297,7 @@ fn jobserver_seeds_total_minus_one_tokens_and_preserves_cargo_build_jobs() {
         Some("03"),
     ] {
         let catalog = feature_catalog();
-        executable(
-            &catalog.root().join("bin/getconf"),
-            "#!/bin/sh\nprintf '3\\n'\n",
-        );
+        executable(&catalog.root().join("bin/getconf"), "#!/bin/sh\nprintf '3\\n'\n");
         fs::write(
             catalog.root().join("rows.jsonl"),
             json!({
@@ -343,8 +308,10 @@ fn jobserver_seeds_total_minus_one_tokens_and_preserves_cargo_build_jobs() {
                     "while IFS= read -r -n 1 -t 1 -u 8 token; do count=$((count + 1)); done\n",
                     "printf '%s\\n%s\\n' \"$count\" \"${CARGO_BUILD_JOBS-unset}\" > \"$RUN_STEPS_STATE/tokens\""
                 )]
-            }).to_string(),
-        ).unwrap();
+            })
+            .to_string(),
+        )
+        .unwrap();
         let mut command = feature_command(&catalog, &["check", "setup"]);
         if let Some(jobs) = jobs {
             command.env("CARGO_BUILD_JOBS", jobs);
@@ -353,11 +320,7 @@ fn jobserver_seeds_total_minus_one_tokens_and_preserves_cargo_build_jobs() {
         }
         let output = command.output().unwrap();
         assert_exit(&output, 0);
-        let tokens = if matches!(jobs, Some("1" | "+1")) {
-            0
-        } else {
-            2
-        };
+        let tokens = if matches!(jobs, Some("1" | "+1")) { 0 } else { 2 };
         assert_eq!(
             catalog.state("tokens").unwrap(),
             format!("{tokens}\n{}\n", jobs.unwrap_or("unset"))
@@ -379,14 +342,8 @@ fn interrupts_stop_children_and_remove_the_fifo_and_private_binary() {
             setup_command(&catalog, &["check", "setup"])
         };
         command
-            .env(
-                "SETUP_WAIT",
-                if stage == "generator" { "first" } else { "" },
-            )
-            .env(
-                "PREBUILD_MODE",
-                if stage == "prebuild" { "wait" } else { "" },
-            )
+            .env("SETUP_WAIT", if stage == "generator" { "first" } else { "" })
+            .env("PREBUILD_MODE", if stage == "prebuild" { "wait" } else { "" })
             .env("FEATURE_WAIT", if stage == "step" { "1" } else { "" });
         let child = command.spawn().unwrap();
         let deadline = Instant::now() + Duration::from_secs(30);

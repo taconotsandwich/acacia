@@ -5,10 +5,7 @@ use serde::{Serializer, ser::SerializeSeq};
 pub(super) struct BorrowedMixerState<'a>(&'a MixerEngine);
 
 impl<'a> BorrowedMixerState<'a> {
-    pub(super) fn capture(
-        mixer: &'a MixerEngine,
-        samples: &crate::checkpoint::Samples,
-    ) -> Option<Self> {
+    pub(super) fn capture(mixer: &'a MixerEngine, samples: &crate::checkpoint::Samples) -> Option<Self> {
         BorrowedBusGraph::capture(&mixer.graph)?;
         for voice in mixer.checkpoint_voices() {
             BorrowedPreparedVoice::capture(voice)?;
@@ -29,9 +26,7 @@ impl Serialize for BorrowedMixerState<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mixer = self.0;
         RecordedMixerState {
-            position: mixer
-                .command_position
-                .current(mixer.clock.current_samples()),
+            position: mixer.command_position.current(mixer.clock.current_samples()),
             graph: BorrowedBusGraph::capture(&mixer.graph)
                 .expect("validated graph")
                 .without_checkpoint_payloads(),
@@ -44,10 +39,7 @@ impl Serialize for BorrowedMixerState<'_> {
             compensation: mixer.compensation.as_ref().map(|_| &[] as &[u8]),
             groups: &[] as &[crate::RecordedGroupCheckpoint],
             transitions: Transitions(mixer),
-            reflections: mixer
-                .reflections
-                .as_deref()
-                .map(ReflectionStorage::recorded),
+            reflections: mixer.reflections.as_deref().map(ReflectionStorage::recorded),
             limits: mixer.render_limits,
             layout: mixer.mix_layout.layout(),
             sample_rate: mixer.output_sample_rate,
@@ -68,8 +60,7 @@ impl Serialize for Transitions<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut sequence = serializer.serialize_seq(Some(self.0.transitions.len()))?;
         for group in self.0.transitions.iter() {
-            sequence
-                .serialize_element(&group.as_deref().map(crate::transition::checkpoint::Pending))?;
+            sequence.serialize_element(&group.as_deref().map(crate::transition::checkpoint::Pending))?;
         }
         sequence.end()
     }
@@ -91,9 +82,7 @@ impl Serialize for Voices<'_> {
                             physical_slot: voice.physical_slot,
                             group_start: voice.group_start.as_ref().map(|gate| gate.id),
                             voice: BorrowedPreparedVoice::capture(voice)
-                                .ok_or_else(|| {
-                                    serde::ser::Error::custom("voice state cannot be captured")
-                                })?
+                                .ok_or_else(|| serde::ser::Error::custom("voice state cannot be captured"))?
                                 .without_checkpoint_payloads(),
                         })
                     })
@@ -118,10 +107,7 @@ impl Serialize for Spatial<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut sequence = serializer.serialize_seq(Some(self.0.spatial_voices.len()))?;
         for value in &self.0.spatial_voices {
-            sequence.serialize_element(&BorrowedSpatialVoice::capture(
-                value,
-                self.0.output_sample_rate,
-            ))?;
+            sequence.serialize_element(&BorrowedSpatialVoice::capture(value, self.0.output_sample_rate))?;
         }
         sequence.end()
     }

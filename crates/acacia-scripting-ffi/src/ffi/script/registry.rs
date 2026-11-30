@@ -22,9 +22,7 @@ pub extern "C" fn acacia_script_registration_begin() -> StatusCode {
         if world.get_resource::<ManagedLifecycleRegistry>().is_none() {
             world.insert_resource(ManagedLifecycleRegistry::new());
         }
-        world
-            .resource_mut::<ScriptTypeMap>()
-            .begin_registration_set();
+        world.resource_mut::<ScriptTypeMap>().begin_registration_set();
         world
             .resource_mut::<ManagedLifecycleRegistry>()
             .begin_registration_set();
@@ -113,26 +111,22 @@ pub unsafe extern "C" fn acacia_script_set_lifecycle_descriptor(
             }
             ManagedLifecycleDescriptor::world_exclusive()
         }
-        ManagedLifecycleAccessMode::Declared => {
-            match ManagedLifecycleDescriptor::declared(reads, writes) {
-                Ok(descriptor) => descriptor,
-                Err(error) => {
-                    set_last_error(&format!(
-                        "managed lifecycle descriptor has invalid logical access: {error:?}"
-                    ));
-                    return StatusCode::InvalidArgument;
-                }
+        ManagedLifecycleAccessMode::Declared => match ManagedLifecycleDescriptor::declared(reads, writes) {
+            Ok(descriptor) => descriptor,
+            Err(error) => {
+                set_last_error(&format!(
+                    "managed lifecycle descriptor has invalid logical access: {error:?}"
+                ));
+                return StatusCode::InvalidArgument;
             }
-        }
+        },
     };
 
     match with_world_mut(|world| {
         let script_type_id = ScriptTypeId::from(type_id);
-        let info = world.get_resource::<ScriptTypeMap>().and_then(|types| {
-            types
-                .registration_info(script_type_id)
-                .map(|info| info.callback_mask)
-        });
+        let info = world
+            .get_resource::<ScriptTypeMap>()
+            .and_then(|types| types.registration_info(script_type_id).map(|info| info.callback_mask));
         let Some(callback_mask) = info else {
             set_last_error("script type must be registered before its lifecycle descriptor");
             return StatusCode::ScriptNotFound;
@@ -145,10 +139,7 @@ pub unsafe extern "C" fn acacia_script_set_lifecycle_descriptor(
             world.insert_resource(ManagedLifecycleRegistry::new());
         }
         let registry = world.resource_mut::<ManagedLifecycleRegistry>();
-        if registry
-            .register(script_type_id, callback_bit, descriptor)
-            .is_err()
-        {
+        if registry.register(script_type_id, callback_bit, descriptor).is_err() {
             set_last_error("managed lifecycle callback bit is invalid");
             return StatusCode::InvalidArgument;
         }
@@ -168,9 +159,7 @@ unsafe fn decode_logical_keys(
     kind: &str,
 ) -> Result<Vec<acacia_ecs::LogicalAccessKey>, StatusCode> {
     if count < 0 {
-        set_last_error(&format!(
-            "managed lifecycle {kind} key count must be non-negative"
-        ));
+        set_last_error(&format!("managed lifecycle {kind} key count must be non-negative"));
         return Err(StatusCode::InvalidArgument);
     }
     if count == 0 {
@@ -243,9 +232,7 @@ pub unsafe extern "C" fn acacia_script_register_type(
     // `# Safety` contract says `name_ptr` points to `name_len` readable bytes kept alive for this
     // call. u8 needs no alignment, the positive i32 converts to usize losslessly, and the borrowed
     // bytes are copied into an owned String before return.
-    let name = match std::str::from_utf8(unsafe {
-        std::slice::from_raw_parts(name_ptr, name_len as usize)
-    }) {
+    let name = match std::str::from_utf8(unsafe { std::slice::from_raw_parts(name_ptr, name_len as usize) }) {
         Ok(s) => s.to_owned(),
         Err(_) => {
             set_last_error("name is not valid UTF-8");
@@ -280,12 +267,9 @@ pub unsafe extern "C" fn acacia_script_register_type(
 
         if !registration_set_active
             && let Some(field_map) = world.get_resource::<FieldMapResource>()
-            && let Err(error) =
-                field_map.validate_canonical_registration(&name, type_id.0, layout_fingerprint)
+            && let Err(error) = field_map.validate_canonical_registration(&name, type_id.0, layout_fingerprint)
         {
-            set_last_error(&format!(
-                "script registration does not match paired metadata: {error}"
-            ));
+            set_last_error(&format!("script registration does not match paired metadata: {error}"));
             return StatusCode::InvalidArgument;
         }
 
@@ -303,12 +287,9 @@ pub unsafe extern "C" fn acacia_script_register_type(
             });
 
             let status = match field_layout {
-                Some((blob_size, blob_alignment)) => register_field_blob_layout(
-                    world,
-                    tid,
-                    blob_size as usize,
-                    blob_alignment as usize,
-                ),
+                Some((blob_size, blob_alignment)) => {
+                    register_field_blob_layout(world, tid, blob_size as usize, blob_alignment as usize)
+                }
                 None => register_field_blob_layout(world, tid, 0, 1),
             };
             if status != StatusCode::Ok {
@@ -337,10 +318,7 @@ pub unsafe extern "C" fn acacia_script_register_type(
 /// If the type has not been registered, this is a no-op.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_script_set_execution_order(
-    type_id: FfiScriptTypeId,
-    order: i32,
-) -> StatusCode {
+pub extern "C" fn acacia_script_set_execution_order(type_id: FfiScriptTypeId, order: i32) -> StatusCode {
     tracing::trace!(
         "acacia_script_set_execution_order called type_id={:?} order={}",
         type_id,
@@ -406,10 +384,7 @@ pub unsafe extern "C" fn acacia_script_set_required_native_components(
     } else {
         text.split('\n').map(str::to_owned).collect::<Vec<_>>()
     };
-    if keys
-        .iter()
-        .any(|key| key.trim().is_empty() || key.trim() != key)
-    {
+    if keys.iter().any(|key| key.trim().is_empty() || key.trim() != key) {
         set_last_error("a required native component key is empty or padded");
         return StatusCode::InvalidArgument;
     }

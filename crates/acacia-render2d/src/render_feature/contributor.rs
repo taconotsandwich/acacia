@@ -14,10 +14,7 @@ pub struct RenderDraw2D {
 
 impl RenderDraw2D {
     pub const fn new(sort_key: u128, item_index: usize) -> Self {
-        Self {
-            sort_key,
-            item_index,
-        }
+        Self { sort_key, item_index }
     }
 }
 
@@ -36,14 +33,8 @@ pub struct RenderPassTarget2D {
 }
 
 pub type CollectRenderDraws2D = fn(&World, &mut Vec<RenderDraw2D>);
-pub type SubmitRenderDraw2D = for<'pass> fn(
-    &World,
-    &mut RenderPass<'pass>,
-    &GpuDevice,
-    &TextureStore,
-    usize,
-    RenderPassTarget2D,
-);
+pub type SubmitRenderDraw2D =
+    for<'pass> fn(&World, &mut RenderPass<'pass>, &GpuDevice, &TextureStore, usize, RenderPassTarget2D);
 /// Re-prepares a contributor's draws for one camera's render job, when a frame
 /// renders more than one `Camera2D`.
 pub type PrepareRenderDraws2D = fn(&mut World, &RenderCamera2D);
@@ -59,11 +50,7 @@ pub struct RenderDrawContributor2D {
 }
 
 impl RenderDrawContributor2D {
-    pub const fn new(
-        id: &'static str,
-        collect: CollectRenderDraws2D,
-        submit: SubmitRenderDraw2D,
-    ) -> Self {
+    pub const fn new(id: &'static str, collect: CollectRenderDraws2D, submit: SubmitRenderDraw2D) -> Self {
         Self {
             id,
             collect,
@@ -133,9 +120,7 @@ impl RenderDrawRegistry2D {
     }
 
     pub fn contains(&self, id: &str) -> bool {
-        self.contributors
-            .iter()
-            .any(|contributor| contributor.id == id)
+        self.contributors.iter().any(|contributor| contributor.id == id)
     }
 
     pub(crate) fn iter(&self) -> impl Iterator<Item = &RenderDrawContributor2D> {

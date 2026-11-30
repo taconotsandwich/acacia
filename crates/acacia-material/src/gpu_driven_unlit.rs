@@ -67,8 +67,7 @@ use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::lod::LodIndex;
 use acacia_render3d::visibility::{VisibilityBitset3D, bounding_sphere};
 use acacia_render3d::{
-    DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, MeshGpuStore, MeshVertexOverrideStore,
-    MultiBatchArgs,
+    DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, MeshGpuStore, MeshVertexOverrideStore, MultiBatchArgs,
 };
 use glam::Mat4;
 use std::collections::{HashMap, HashSet};
@@ -76,8 +75,7 @@ use std::hash::Hash;
 
 use crate::bindless::{BindlessTextures, MaterialParams};
 use crate::draw::{
-    BindlessDraw, DefaultMaterialBindGroups, DrawLists, GpuDrivenDraw, MaterialBindGroupStore,
-    MultiBatchDraw,
+    BindlessDraw, DefaultMaterialBindGroups, DrawLists, GpuDrivenDraw, MaterialBindGroupStore, MultiBatchDraw,
 };
 use crate::material::{AlphaMode, MaterialPipelineKind, MaterialStore, TextureSampler};
 use crate::unlit::UnlitMaterial;
@@ -88,7 +86,5 @@ mod live;
 use builder::DedupIndex;
 pub(crate) use builder::build_batch_resources;
 pub use builder::{GpuDrivenUnlitConfig, UnlitBatchInput, UnlitBatches, build_unlit_batches};
-pub use live::{
-    BindlessInstanceSlots, UnlitGpuCullFeature, UnlitGpuDrivenState, build_gpu_driven_unlit_batches,
-};
+pub use live::{BindlessInstanceSlots, UnlitGpuCullFeature, UnlitGpuDrivenState, build_gpu_driven_unlit_batches};
 pub(crate) use live::{build_eligible_entity_indices, cached_lod_gpu_mesh, stable_key};

@@ -9,17 +9,12 @@ use crate::mixer::reclaim::{Reclaim, ReclaimSender};
 impl MixerEngineInternal for MixerEngine {
     fn apply_runtime_update(
         &mut self,
-        receiver: &mut acacia_audio_clock::transport::RuntimeReceiver<
-            crate::state::RuntimeAudioCommand,
-        >,
+        receiver: &mut acacia_audio_clock::transport::RuntimeReceiver<crate::state::RuntimeAudioCommand>,
         mut update: Box<crate::mixer::runtime_update::RuntimeUpdate>,
         generation: u64,
     ) {
         if update.generation == generation {
-            let next = update
-                .receiver
-                .take()
-                .expect("runtime update owns a receiver");
+            let next = update.receiver.take().expect("runtime update owns a receiver");
             update.receiver = Some(std::mem::replace(receiver, next));
             let graph = update.graph.take().expect("runtime update owns its graph");
             self.apply_command(crate::AudioCommand::SetBusGraph { graph })
@@ -32,10 +27,7 @@ impl MixerEngineInternal for MixerEngine {
         self.reclaimer.prepare_command()
     }
 
-    fn defer_publications(
-        &mut self,
-        queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue,
-    ) {
+    fn defer_publications(&mut self, queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue) {
         self.delivery = Some(queue);
     }
 
@@ -49,10 +41,7 @@ impl MixerEngineInternal for MixerEngine {
     }
 
     #[allow(clippy::result_large_err)] // Return ownership without allocating on the callback.
-    fn reclaim_command(
-        &mut self,
-        mut command: crate::AudioCommand,
-    ) -> Result<(), crate::AudioCommand> {
+    fn reclaim_command(&mut self, mut command: crate::AudioCommand) -> Result<(), crate::AudioCommand> {
         if !self.can_accept_command() || self.prepare_delivery_command(&command).is_err() {
             return Err(command);
         }
@@ -67,16 +56,11 @@ impl MixerEngineInternal for MixerEngine {
         Ok(())
     }
 
-    fn render_resources(
-        &self,
-    ) -> Result<crate::mixer::control::RenderResources, acacia_audio_core::AudioError> {
+    fn render_resources(&self) -> Result<crate::mixer::control::RenderResources, acacia_audio_core::AudioError> {
         Ok(crate::mixer::control::RenderResources {
             physical_voices: self.spatial_voices.len(),
             meters: crate::mixer::graph::prepared_meters::PreparedMeters::new(
-                self.graph
-                    .buses
-                    .iter()
-                    .map(|bus| Ok(Arc::clone(&bus.meter))),
+                self.graph.buses.iter().map(|bus| Ok(Arc::clone(&bus.meter))),
                 self.render_scratch.memory(),
             )?,
             limits: self.render_limits,
@@ -90,28 +74,19 @@ impl MixerEngineInternal for MixerEngine {
         let reclaimer = &mut self.reclaimer;
         let sample = self.clock.current_samples();
         self.active_voices.drain(|voice| {
-            voice.report(
-                acacia_audio_voice::voice::monitor::PlaybackState::Stopped,
-                sample,
-            );
+            voice.report(acacia_audio_voice::voice::monitor::PlaybackState::Stopped, sample);
             reclaimer.defer(Reclaim::Voice(voice));
         });
         self.scheduled_voices.drain(|scheduled| {
-            scheduled.voice.report(
-                acacia_audio_voice::voice::monitor::PlaybackState::Stopped,
-                sample,
-            );
+            scheduled
+                .voice
+                .report(acacia_audio_voice::voice::monitor::PlaybackState::Stopped, sample);
             reclaimer.defer(Reclaim::Voice(scheduled.voice));
         });
         for slot in &mut self.transitions {
             if let Some(group) = slot.take() {
-                group.report(
-                    acacia_audio_voice::voice::monitor::PlaybackState::Stopped,
-                    sample,
-                );
-                reclaimer.defer(Reclaim::Command(crate::AudioCommand::TransitionGroup(
-                    group,
-                )));
+                group.report(acacia_audio_voice::voice::monitor::PlaybackState::Stopped, sample);
+                reclaimer.defer(Reclaim::Command(crate::AudioCommand::TransitionGroup(group)));
             }
         }
         if let Some(delivery) = &self.delivery {

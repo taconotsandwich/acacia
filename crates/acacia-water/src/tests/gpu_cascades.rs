@@ -18,8 +18,8 @@ fn pipelines(gpu: &GpuDevice) -> WavePipelines {
     let backends = ShaderBackend::tool_backends_for_target_os(std::env::consts::OS);
     let mut registry = ShaderRegistry::default();
     acacia_water_shader_aot::register(&mut registry);
-    let library = build_shader_library(&registry.registries, &backends)
-        .expect("bake water shaders for the local backends");
+    let library =
+        build_shader_library(&registry.registries, &backends).expect("bake water shaders for the local backends");
     WavePipelines::new(gpu, &library).expect("water pipelines")
 }
 
@@ -55,8 +55,8 @@ fn texture_samples(gpu: &GpuDevice, texture: &Texture, resolution: u32) -> Vec<V
         },
     );
     let submission = gpu.submit(encoder.finish()).expect("copy water texture");
-    let bytes = pollster::block_on(gpu.read_buffer(&staging, 0..bytes, Some(submission)))
-        .expect("water texture readback");
+    let bytes =
+        pollster::block_on(gpu.read_buffer(&staging, 0..bytes, Some(submission))).expect("water texture readback");
     bytes
         .as_chunks::<16>()
         .0
@@ -78,29 +78,12 @@ fn physical_cascades_match_cpu_field() {
         (0.0, Vec2::X, 100_000.0, 19, 1.0),
     ] {
         let spectrum = WaveSpectrum::new(wind, direction, fetch);
-        let physical = WaveField::new(
-            &spectrum,
-            &OCEAN_CASCADES[..PHYSICAL_CASCADE_COUNT],
-            choppiness,
-            seed,
-        );
+        let physical = WaveField::new(&spectrum, &OCEAN_CASCADES[..PHYSICAL_CASCADE_COUNT], choppiness, seed);
         for visual_resolution in [64, 128, 256] {
-            let visual = WaveField::with_resolution(
-                &spectrum,
-                &OCEAN_CASCADES,
-                choppiness,
-                seed,
-                visual_resolution as usize,
-            );
-            let mut field = GpuWaveField::new(
-                &gpu,
-                &pipelines,
-                &spectrum,
-                choppiness,
-                seed,
-                visual_resolution,
-            )
-            .expect("four GPU water cascades");
+            let visual =
+                WaveField::with_resolution(&spectrum, &OCEAN_CASCADES, choppiness, seed, visual_resolution as usize);
+            let mut field = GpuWaveField::new(&gpu, &pipelines, &spectrum, choppiness, seed, visual_resolution)
+                .expect("four GPU water cascades");
             assert_eq!(field.cascades.len(), 4);
             let mut previous_samples: Vec<Option<Vec<Vec3>>> = vec![None; 4];
             for time in [0.0, 3.25, 3.25, 1_000_000_000.125] {
@@ -110,8 +93,7 @@ fn physical_cascades_match_cpu_field() {
                 field
                     .encode(&mut encoder, &pipelines, time)
                     .expect("encode water cascades");
-                gpu.submit(encoder.finish())
-                    .expect("evaluate water cascades");
+                gpu.submit(encoder.finish()).expect("evaluate water cascades");
                 let mut peak = 0.0_f32;
                 for (index, cascade) in field.cascades.iter().enumerate() {
                     let expected = if index < PHYSICAL_CASCADE_COUNT {
@@ -126,14 +108,10 @@ fn physical_cascades_match_cpu_field() {
                     };
                     assert_eq!(cascade.resolution as usize, resolution);
                     let samples = texture_samples(&gpu, &cascade.texture, cascade.resolution);
-                    let retained =
-                        texture_samples(&gpu, &cascade.previous_texture, cascade.resolution);
+                    let retained = texture_samples(&gpu, &cascade.previous_texture, cascade.resolution);
                     assert_eq!(
                         retained,
-                        previous_samples[index]
-                            .as_ref()
-                            .unwrap_or(&samples)
-                            .as_slice(),
+                        previous_samples[index].as_ref().unwrap_or(&samples).as_slice(),
                         "previous cascade {index} must be the prior evaluation, seeded on first use"
                     );
                     assert_eq!(
@@ -143,12 +121,10 @@ fn physical_cascades_match_cpu_field() {
                     );
                     previous_samples[index] = Some(samples.clone());
                     for (cell, actual) in samples.into_iter().enumerate() {
-                        let reference =
-                            expected.grid_point(index, cell % resolution, cell / resolution);
+                        let reference = expected.grid_point(index, cell % resolution, cell / resolution);
                         peak = peak.max(reference.abs().max_element());
                         let error = (actual - reference).abs().max_element();
-                        let tolerance =
-                            ABSOLUTE_TOLERANCE + RELATIVE_TOLERANCE * reference.abs().max_element();
+                        let tolerance = ABSOLUTE_TOLERANCE + RELATIVE_TOLERANCE * reference.abs().max_element();
                         assert!(
                             actual.is_finite() && error <= tolerance,
                             "cascade {index}, cell {cell}, time {time}, visual resolution {visual_resolution}: error {error} m exceeds {tolerance} m; actual {actual:?}, CPU {reference:?}"

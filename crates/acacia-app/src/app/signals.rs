@@ -94,9 +94,7 @@ impl ApplicationSignalCursor {
         let focused = world
             .get_resource::<ApplicationFocus>()
             .is_some_and(|focus| focus.focused());
-        let exit_requested = world
-            .get_resource::<AppExit>()
-            .is_some_and(|exit| exit.is_requested());
+        let exit_requested = world.get_resource::<AppExit>().is_some_and(|exit| exit.is_requested());
         self.poll(focused, exit_requested)
     }
 }

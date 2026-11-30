@@ -55,10 +55,7 @@ fn runtime_graph_tree_contains_ui_but_not_graph_authoring_or_encoder() {
     assert!(package_names.contains(&"acacia-graph-view"), "{tree}");
     assert!(package_names.contains(&"acacia-graph-view-ui"), "{tree}");
     assert!(!package_names.contains(&"acacia-graph"), "{tree}");
-    assert!(
-        !package_names.contains(&"acacia-graph-view-build"),
-        "{tree}"
-    );
+    assert!(!package_names.contains(&"acacia-graph-view-build"), "{tree}");
     assert!(!package_names.contains(&"acacia-import"), "{tree}");
     assert!(!package_names.contains(&"acacia-editor"), "{tree}");
 }

@@ -5,16 +5,15 @@ use std::{
 
 use acacia_script_cs::hosting::nativeaot::ManagedVersionFn;
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, GherkinScenarioId, MutationId, NegativeControlId,
-    OracleId,
+    EvidenceDefinitionId, EvidenceDigest, GherkinScenarioId, MutationId, NegativeControlId, OracleId,
 };
 
 use super::{runtime::ManagedRuntimeHarness, worker::ManagedWorkerScenario};
 use crate::bounded_file::read_bounded_nofollow_regular_file;
 use crate::scenario::reviewed_managed::{
-    ManagedAbiObservation, ManagedAbiViolation, ManagedProducerArtifact,
-    ManagedProducerFileArtifact, ManagedWorkerArtifact, ManagedWorkerCase, ManagedWorkerResult,
-    observe_managed_abi, publish_worker_result, qualify_managed_abi, worker_paths,
+    ManagedAbiObservation, ManagedAbiViolation, ManagedProducerArtifact, ManagedProducerFileArtifact,
+    ManagedWorkerArtifact, ManagedWorkerCase, ManagedWorkerResult, observe_managed_abi, publish_worker_result,
+    qualify_managed_abi, worker_paths,
 };
 
 const SCENARIO_ID: &str = "managed-abi-marker-001";
@@ -94,17 +93,13 @@ fn managed_abi_readiness_worker() {
     // `UnmanagedCallersOnly` method returning `int`, the `ManagedVersionFn`
     // signature, and the shared host stays loaded for the process.
     let version: ManagedVersionFn = unsafe {
-        host.runtime().get_function_pointer(
-            &engine,
-            "Acacia.Engine.NativeEntry, Acacia.Engine",
-            "GetVersion",
-        )
+        host.runtime()
+            .get_function_pointer(&engine, "Acacia.Engine.NativeEntry, Acacia.Engine", "GetVersion")
     }
     .expect("resolve the public managed ABI marker");
     let abi_version = version();
     let engine_assembly = resolved_engine_provenance(&root, &engine, &producer);
-    let (managed_play_loaded, script_dispatch_ready, data_dispatch_ready, play_dispatch_ready) =
-        harness.readiness();
+    let (managed_play_loaded, script_dispatch_ready, data_dispatch_ready, play_dispatch_ready) = harness.readiness();
     let result = ManagedWorkerResult::AbiReadiness {
         abi_version,
         managed_play_loaded,
@@ -114,13 +109,7 @@ fn managed_abi_readiness_worker() {
         engine_assembly,
     };
     let teardown = harness.finish(0);
-    let artifact = ManagedWorkerArtifact::new(
-        ManagedWorkerCase::AbiReadiness,
-        clock,
-        producer,
-        result,
-        teardown,
-    );
+    let artifact = ManagedWorkerArtifact::new(ManagedWorkerCase::AbiReadiness, clock, producer, result, teardown);
     publish_worker_result(&result_path, &artifact);
 }
 
@@ -150,13 +139,10 @@ fn managed_abi_controls() -> [ManagedAbiControl; 3] {
 fn assert_control_detection(baseline: &ManagedAbiObservation) {
     GherkinScenarioId::parse(SCENARIO_ID).expect("reviewed managed ABI scenario ID is canonical");
     OracleId::parse(SCENARIO_ID).expect("reviewed managed ABI oracle ID is canonical");
-    EvidenceDefinitionId::parse(EVIDENCE_ID)
-        .expect("reviewed managed ABI evidence ID is canonical");
+    EvidenceDefinitionId::parse(EVIDENCE_ID).expect("reviewed managed ABI evidence ID is canonical");
     for control in managed_abi_controls() {
-        NegativeControlId::parse(control.control_id)
-            .expect("reviewed managed ABI control ID is canonical");
-        MutationId::parse(control.mutation_id)
-            .expect("reviewed managed ABI mutation ID is canonical");
+        NegativeControlId::parse(control.control_id).expect("reviewed managed ABI control ID is canonical");
+        MutationId::parse(control.mutation_id).expect("reviewed managed ABI mutation ID is canonical");
         let mut mutated = baseline.clone();
         match control.mutation {
             ManagedAbiMutation::WrongMarker => mutated.abi_version = 0,
@@ -169,8 +155,7 @@ fn assert_control_detection(baseline: &ManagedAbiObservation) {
             ManagedAbiMutation::WrongAssemblyProvenance => {
                 mutated.resolved_engine_assembly.role = "gameplay-assembly".to_owned();
                 mutated.resolved_engine_assembly.path = WRONG_ENGINE_ASSEMBLY_PATH.to_owned();
-                mutated.resolved_engine_assembly.digest =
-                    EvidenceDigest::from_bytes(b"wrong Acacia.Engine assembly");
+                mutated.resolved_engine_assembly.digest = EvidenceDigest::from_bytes(b"wrong Acacia.Engine assembly");
             }
         }
         assert_eq!(
@@ -188,8 +173,8 @@ fn resolved_engine_provenance(
     engine: &Path,
     producer: &ManagedProducerArtifact,
 ) -> ManagedProducerFileArtifact {
-    let metadata = fs::symlink_metadata(engine)
-        .unwrap_or_else(|error| panic!("inspect resolved Acacia.Engine assembly: {error}"));
+    let metadata =
+        fs::symlink_metadata(engine).unwrap_or_else(|error| panic!("inspect resolved Acacia.Engine assembly: {error}"));
     assert!(
         metadata.is_file() && !metadata.file_type().is_symlink(),
         "resolved Acacia.Engine assembly must be one regular file"

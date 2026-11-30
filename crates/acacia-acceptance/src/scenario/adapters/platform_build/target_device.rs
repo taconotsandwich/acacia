@@ -10,8 +10,7 @@ use crate::{CapabilityProbeLease, PlatformTarget, ScenarioCapability};
 pub(super) const TARGET_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_ID";
 pub(super) const TARGET_DEVICE_PROBE_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_PROBE_ID";
 pub(super) const TARGET_DEVICE_TARGET_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_TARGET";
-pub(super) const TARGET_DEVICE_TIMESTEP_BITS_ENV: &str =
-    "ACACIA_ACCEPTANCE_TARGET_DEVICE_TIMESTEP_BITS";
+pub(super) const TARGET_DEVICE_TIMESTEP_BITS_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_TIMESTEP_BITS";
 
 /// Exact target-runner facts retained by an available target-device probe.
 ///
@@ -98,9 +97,10 @@ impl TargetDeviceConfiguration {
         // platform-tools for Android, the system directories alone for iOS.
         match self.target {
             PlatformTarget::Android => {
-                let adb_directory = self.adb_directory.as_ref().ok_or_else(|| {
-                    "Android target-device configuration retained no Android SDK adb".to_owned()
-                })?;
+                let adb_directory = self
+                    .adb_directory
+                    .as_ref()
+                    .ok_or_else(|| "Android target-device configuration retained no Android SDK adb".to_owned())?;
                 set_controlled_command_path(command, std::slice::from_ref(adb_directory))
             }
             PlatformTarget::Ios => set_controlled_command_path(command, &[]),

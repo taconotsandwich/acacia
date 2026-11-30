@@ -20,10 +20,7 @@ const PAN: f32 = std::f32::consts::FRAC_1_SQRT_2;
 /// neighbouring frames apart.
 fn exact(actual: f32, mono: f32, what: &str) {
     let expected = mono * PAN;
-    assert!(
-        (actual - expected).abs() < 2.0e-6,
-        "{what}: {actual} is not {expected}"
-    );
+    assert!((actual - expected).abs() < 2.0e-6, "{what}: {actual} is not {expected}");
 }
 
 /// A source that leaves at its exit cue, sample 36 000, through a half volume
@@ -502,13 +499,7 @@ fn the_tail_of_an_earlier_hop_follows_the_chain_and_stops_with_it() {
         data
     };
     load(&mut h, "next", hop_to("next", "last", true));
-    load(
-        &mut h,
-        "last",
-        definition(Instrument::Single {
-            clip: "last".into(),
-        }),
-    );
+    load(&mut h, "last", definition(Instrument::Single { clip: "last".into() }));
     let id = begin(&mut h, hop_to("source", "next", false));
     advance(&mut h, 480, 480);
     trigger(&mut h, id);
@@ -527,11 +518,7 @@ fn the_tail_of_an_earlier_hop_follows_the_chain_and_stops_with_it() {
     h.tick();
     h.render(480);
     h.tick();
-    exact(
-        h.render(480)[0],
-        0.375,
-        "the owner's volume reaches the tail",
-    );
+    exact(h.render(480)[0], 0.375, "the owner's volume reaches the tail");
 
     h.events.pause(id).unwrap();
     h.tick();
@@ -544,11 +531,7 @@ fn the_tail_of_an_earlier_hop_follows_the_chain_and_stops_with_it() {
     h.tick();
     h.render(480);
     h.tick();
-    exact(
-        h.render(480)[0],
-        0.375,
-        "the owner's resume reaches the tail",
-    );
+    exact(h.render(480)[0], 0.375, "the owner's resume reaches the tail");
 
     h.events.stop(id, Fade::NONE).unwrap();
     settle(&mut h);
@@ -570,15 +553,10 @@ fn rendering_the_departure_and_the_arrival_allocates_nothing() {
         render_to(&mut h, boundary - 480, 480);
         h.render(480 - 16);
         let mut output = [0.0; 128];
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                h.engine.render(&mut output, 64, 2, 48_000);
-            });
-        assert_eq!(
-            (operations.allocations, operations.deallocations),
-            (0, 0),
-            "{boundary}"
-        );
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            h.engine.render(&mut output, 64, 2, 48_000);
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0), "{boundary}");
         h.engine.advance_clock(64);
         h.tick();
     }

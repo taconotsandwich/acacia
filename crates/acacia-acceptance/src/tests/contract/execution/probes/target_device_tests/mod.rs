@@ -5,8 +5,8 @@ use super::*;
 use crate::contract::{
     AcceptanceEnvironment, AutomationMode, PlatformTarget,
     execution::{
-        CapabilityPreflightOutcome, CapabilityPreflightReason, CapabilityPreflightStatus,
-        RunnerCapability, preflight_runner_capability_values, runner_capability,
+        CapabilityPreflightOutcome, CapabilityPreflightReason, CapabilityPreflightStatus, RunnerCapability,
+        preflight_runner_capability_values, runner_capability,
     },
 };
 
@@ -46,15 +46,9 @@ fn collector_rejects_unsupported_capabilities_before_target_probe_dispatch() {
 
 #[test]
 fn target_device_is_a_supported_probe_category_but_nativeaot_is_not() {
-    assert!(is_supported_host_capability(
-        ScenarioCapability::AndroidToolchain
-    ));
-    assert!(is_supported_host_capability(
-        ScenarioCapability::WebToolchain
-    ));
-    assert!(is_supported_host_capability(
-        ScenarioCapability::TargetDevice
-    ));
+    assert!(is_supported_host_capability(ScenarioCapability::AndroidToolchain));
+    assert!(is_supported_host_capability(ScenarioCapability::WebToolchain));
+    assert!(is_supported_host_capability(ScenarioCapability::TargetDevice));
     assert!(!is_supported_host_capability(ScenarioCapability::Nativeaot));
 }
 
@@ -62,17 +56,9 @@ fn target_device_is_a_supported_probe_category_but_nativeaot_is_not() {
 fn tier_two_runtime_targets_have_distinct_unavailable_launch_outcomes() {
     let requirement = runner_capability(ScenarioCapability::TargetDevice);
     let cases = [
-        (
-            PlatformTarget::Windows,
-            WINDOWS_TARGET_DEVICE_PROBE_ID,
-            "Windows",
-        ),
+        (PlatformTarget::Windows, WINDOWS_TARGET_DEVICE_PROBE_ID, "Windows"),
         (PlatformTarget::Ios, IOS_TARGET_DEVICE_PROBE_ID, "iOS"),
-        (
-            PlatformTarget::Android,
-            ANDROID_TARGET_DEVICE_PROBE_ID,
-            "Android",
-        ),
+        (PlatformTarget::Android, ANDROID_TARGET_DEVICE_PROBE_ID, "Android"),
     ];
     let mut observed_probe_ids = BTreeSet::new();
     let mut observed_reasons = BTreeSet::new();
@@ -87,9 +73,7 @@ fn tier_two_runtime_targets_have_distinct_unavailable_launch_outcomes() {
         assert_eq!(probe_id, expected_probe_id);
         let mut registry = CapabilityProbeRegistry::default();
         register_target_device_probe(&mut registry, probe_id, result).unwrap();
-        let summary = preflight_runner_capability_values(&[requirement], &registry, |_| {
-            Some(OsString::from("1"))
-        });
+        let summary = preflight_runner_capability_values(&[requirement], &registry, |_| Some(OsString::from("1")));
 
         assert_eq!(summary.status(), CapabilityPreflightStatus::Unavailable);
         assert!(!summary.qualifies_execution());
@@ -128,8 +112,7 @@ fn android_build_staging_cannot_supply_android_runtime_launch_evidence() {
         error,
         HostCapabilityProbeCollectionError::ProbeRegistration {
             capability: ScenarioCapability::TargetDevice,
-            reason: "android-arm64 selects Android build staging, not Android runtime execution"
-                .to_owned(),
+            reason: "android-arm64 selects Android build staging, not Android runtime execution".to_owned(),
         }
     );
 }

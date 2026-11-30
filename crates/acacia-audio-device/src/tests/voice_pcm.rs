@@ -1,8 +1,7 @@
 use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{
-    BusId, VoiceId, channels::Speaker, channels::SpeakerLayout, clip::AudioClip,
-    clip::AudioClipData,
+    BusId, VoiceId, channels::Speaker, channels::SpeakerLayout, clip::AudioClip, clip::AudioClipData,
 };
 
 use acacia_audio_effects::dsp::DspEffectConfig;
@@ -38,10 +37,9 @@ fn voice_and_bus_takes_preserve_the_mix_layout_and_channel_order() {
         let samples: Vec<f32> = (0..8)
             .flat_map(|_| (0..channels).map(|c| (c + 1) as f32 / 128.0))
             .collect();
-        let source =
-            AudioClip::buffered(samples.into(), 48_000, channels as u16, 8, 8.0 / 48_000.0)
-                .with_speaker_layout(layout.clone())
-                .unwrap();
+        let source = AudioClip::buffered(samples.into(), 48_000, channels as u16, 8, 8.0 / 48_000.0)
+            .with_speaker_layout(layout.clone())
+            .unwrap();
         let voice = audio.play(&source, &PlayOptions::default()).unwrap();
         let options = AudioRecordingOptions { max_frames: 8 };
         let voice_take = audio.start_voice_recording(voice, options).unwrap();
@@ -104,8 +102,7 @@ impl Harness {
     fn render(&mut self, frames: usize) {
         self.drain();
         let mut output = [0.0; 32];
-        self.engine
-            .render(&mut output[..frames * 2], frames, 2, 1000);
+        self.engine.render(&mut output[..frames * 2], frames, 2, 1000);
         self.engine.advance_clock(frames as u64);
     }
 }
@@ -182,14 +179,8 @@ fn voice_pcm_is_isolated_after_effects_gain_and_pan_before_bus_volume() {
             fade: Fade::NONE,
         })
         .unwrap();
-    let mut first = h
-        .audio
-        .subscribe_pcm(voice, AudioPcmOptions::default())
-        .unwrap();
-    let mut second = h
-        .audio
-        .subscribe_pcm(voice, AudioPcmOptions::default())
-        .unwrap();
+    let mut first = h.audio.subscribe_pcm(voice, AudioPcmOptions::default()).unwrap();
+    let mut second = h.audio.subscribe_pcm(voice, AudioPcmOptions::default()).unwrap();
     h.drain();
     let mut out = [0.0; 8];
     let operations = measure_memory_operations(|| h.engine.render(&mut out, 4, 2, 1000));
@@ -220,10 +211,7 @@ fn pause_and_seek_preserve_clock_gaps_and_stop_finishes_immediately() {
             ..Default::default()
         },
     );
-    let mut reader = h
-        .audio
-        .subscribe_pcm(voice, AudioPcmOptions::default())
-        .unwrap();
+    let mut reader = h.audio.subscribe_pcm(voice, AudioPcmOptions::default()).unwrap();
     h.render(4);
     assert_eq!(reader.read(&mut [0.0; 8]).unwrap().dsp_sample, 0);
     h.audio.pause(voice).unwrap();
@@ -242,11 +230,7 @@ fn pause_and_seek_preserve_clock_gaps_and_stop_finishes_immediately() {
     h.audio.stop(voice, Fade::NONE).unwrap();
     h.drain();
     assert!(reader.status().finished);
-    assert!(
-        h.audio
-            .subscribe_pcm(voice, AudioPcmOptions::default())
-            .is_err()
-    );
+    assert!(h.audio.subscribe_pcm(voice, AudioPcmOptions::default()).is_err());
 }
 
 #[test]
@@ -259,10 +243,7 @@ fn scheduled_subscriber_starts_on_the_voice_boundary_and_keeps_the_final_partial
             ..Default::default()
         },
     );
-    let mut reader = h
-        .audio
-        .subscribe_pcm(voice, AudioPcmOptions::default())
-        .unwrap();
+    let mut reader = h.audio.subscribe_pcm(voice, AudioPcmOptions::default()).unwrap();
     h.render(8);
     assert!(reader.status().finished);
     let read = reader.read(&mut [0.0; 16]).unwrap();
@@ -285,28 +266,13 @@ fn voice_subscriber_capacity_and_failed_installations_do_not_replace_live_reader
             .is_err()
     );
     let readers: Vec<_> = (0..8)
-        .map(|_| {
-            h.audio
-                .subscribe_pcm(voice, AudioPcmOptions::default())
-                .unwrap()
-        })
+        .map(|_| h.audio.subscribe_pcm(voice, AudioPcmOptions::default()).unwrap())
         .collect();
-    assert!(
-        h.audio
-            .subscribe_pcm(voice, AudioPcmOptions::default())
-            .is_err()
-    );
+    assert!(h.audio.subscribe_pcm(voice, AudioPcmOptions::default()).is_err());
     h.render(4);
-    assert!(
-        readers
-            .iter()
-            .all(|reader| reader.status().available_frames == 4)
-    );
+    assert!(readers.iter().all(|reader| reader.status().available_frames == 4));
     readers[4].stop();
-    let mut replacement = h
-        .audio
-        .subscribe_pcm(voice, AudioPcmOptions::default())
-        .unwrap();
+    let mut replacement = h.audio.subscribe_pcm(voice, AudioPcmOptions::default()).unwrap();
     h.render(4);
     assert_eq!(replacement.read(&mut [0.0; 8]).unwrap().dsp_sample, 4);
     assert_eq!(readers[3].status().available_frames, 8);

@@ -56,8 +56,6 @@ pub(crate) fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
 fn add_window_output(app: &mut App, config: &RuntimeConfig) {
     match config.output {
         crate::PlayerOutput::Window => app.add_plugin(acacia_winit::WinitPlugin),
-        crate::PlayerOutput::Offscreen(screen) => {
-            app.add_plugin(crate::OffscreenScreenPlugin(screen))
-        }
+        crate::PlayerOutput::Offscreen(screen) => app.add_plugin(crate::OffscreenScreenPlugin(screen)),
     };
 }

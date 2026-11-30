@@ -1,9 +1,6 @@
 use std::path::{Path, PathBuf};
 
-pub(super) fn workspace_files<const N: usize>(
-    root: &Path,
-    patterns: [&str; N],
-) -> Result<Vec<PathBuf>, String> {
+pub(super) fn workspace_files<const N: usize>(root: &Path, patterns: [&str; N]) -> Result<Vec<PathBuf>, String> {
     let files = acacia_dev_support::git_source_files::enumerate(
         root,
         patterns,

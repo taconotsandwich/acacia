@@ -6,9 +6,7 @@ use acacia_asset::{
     registry::{AssetRegistry, RegistryEntry},
 };
 use acacia_fs::{SymlinkPolicy, WalkOptions, walk_files_pruned};
-use acacia_import::{
-    ImportFailure, ImportOptions, ImportOutcome, ProjectImportService, ProjectImportTransaction,
-};
+use acacia_import::{ImportFailure, ImportOptions, ImportOutcome, ProjectImportService, ProjectImportTransaction};
 
 use crate::data_fields::DataAssetManifest;
 use crate::state::{AssetEntry, AssetLifecycleState, EditorState};
@@ -30,9 +28,9 @@ pub use registry_io::fixture_worker_executable;
 #[cfg(test)]
 pub(crate) use registry_io::project_import_service_for_project_target;
 pub(crate) use registry_io::{
-    EditorTargetHeal, begin_journaled_asset_write, commit_project_asset_write,
-    committed_generation, prepare_editor_target, project_import_service_for_project,
-    register_project_source_asset, validate_asset_registry_for_project,
+    EditorTargetHeal, begin_journaled_asset_write, commit_project_asset_write, committed_generation,
+    prepare_editor_target, project_import_service_for_project, register_project_source_asset,
+    validate_asset_registry_for_project,
 };
 pub fn load_asset_registry(
     service: &ProjectImportService,
@@ -68,9 +66,7 @@ impl PreparedAssetRegistryRefresh {
         self.write.registry()
     }
 
-    pub(crate) fn expected_generation_sha256(
-        &self,
-    ) -> Result<Option<acacia_asset::Sha256Digest>, EditorProjectError> {
+    pub(crate) fn expected_generation_sha256(&self) -> Result<Option<acacia_asset::Sha256Digest>, EditorProjectError> {
         if self.changed {
             self.write
                 .candidate_generation_sha256()
@@ -81,15 +77,8 @@ impl PreparedAssetRegistryRefresh {
         }
     }
 
-    pub(crate) fn commit(
-        self,
-        service: &ProjectImportService,
-    ) -> Result<Vec<AssetEntry>, EditorProjectError> {
-        let Self {
-            assets,
-            write,
-            changed,
-        } = self;
+    pub(crate) fn commit(self, service: &ProjectImportService) -> Result<Vec<AssetEntry>, EditorProjectError> {
+        let Self { assets, write, changed } = self;
         let store = if changed {
             commit_project_asset_write(service, write)?
         } else if let Some(base_generation_sha256) = write.base_generation_sha256().cloned() {
@@ -114,14 +103,8 @@ impl PreparedAssetRegistryRefresh {
         ),
         AssetRegistryRefreshFailure,
     > {
-        let Self {
-            assets,
-            write,
-            changed,
-        } = self;
-        if changed
-            && let Err(error) = validate_asset_registry_for_project(service, write.registry())
-        {
+        let Self { assets, write, changed } = self;
+        if changed && let Err(error) = validate_asset_registry_for_project(service, write.registry()) {
             return Err(AssetRegistryRefreshFailure {
                 message: error.to_string(),
                 lease: Box::new(write.into_commit_lease()),
@@ -173,11 +156,7 @@ pub(crate) fn prepare_asset_registry_refresh_with_write(
 ) -> Result<PreparedAssetRegistryRefresh, EditorProjectError> {
     let changed = reconcile_source_assets(project_dir, write.registry_mut(), service)?;
     let assets = asset_entries_from_write(service, project_dir, &write)?;
-    Ok(PreparedAssetRegistryRefresh {
-        assets,
-        write,
-        changed,
-    })
+    Ok(PreparedAssetRegistryRefresh { assets, write, changed })
 }
 
 pub(crate) fn load_asset_registry_with_scan(
@@ -279,10 +258,7 @@ fn reconcile_source_assets(
     Ok(changed)
 }
 
-fn canonical_source_asset_type(
-    absolute_path: &Path,
-    registry_path: &str,
-) -> Result<String, EditorProjectError> {
+fn canonical_source_asset_type(absolute_path: &Path, registry_path: &str) -> Result<String, EditorProjectError> {
     let extension = Path::new(registry_path)
         .extension()
         .and_then(|value| value.to_str())
@@ -311,9 +287,7 @@ fn collect_source_asset_files(
     let script_crates = script_crate_dirs(service)?;
     let files = walk_files_pruned(
         assets_dir,
-        WalkOptions::default()
-            .skip_hidden()
-            .symlinks(SymlinkPolicy::Skip),
+        WalkOptions::default().skip_hidden().symlinks(SymlinkPolicy::Skip),
         move |below| is_script_crate_dir(&script_crates, below) || is_build_output_dir(below),
     )?;
     let mut sources = Vec::new();
@@ -338,17 +312,12 @@ fn script_crate_dirs(service: &ProjectImportService) -> Result<Vec<PathBuf>, Edi
 }
 
 fn is_script_crate_dir(script_crates: &[PathBuf], below_assets: &Path) -> bool {
-    script_crates
-        .iter()
-        .any(|crate_dir| crate_dir == below_assets)
+    script_crates.iter().any(|crate_dir| crate_dir == below_assets)
 }
 
 /// Whether the project path `relative_path` lies inside a native script crate,
 /// under the crate list and rule the asset scan prunes by.
-fn in_script_crate(
-    service: &ProjectImportService,
-    relative_path: &str,
-) -> Result<bool, EditorProjectError> {
+fn in_script_crate(service: &ProjectImportService, relative_path: &str) -> Result<bool, EditorProjectError> {
     let Ok(below_assets) = Path::new(relative_path).strip_prefix("assets") else {
         return Ok(false);
     };
@@ -377,12 +346,7 @@ pub(crate) fn import_project_file(
     options: ProjectImportOptions,
 ) -> Result<ImportOutcome, ImportFailure> {
     let mut transaction = service.begin()?;
-    let outcome = transaction.import_file_with_options(
-        source_file,
-        ImportOptions {
-            force: options.force,
-        },
-    )?;
+    let outcome = transaction.import_file_with_options(source_file, ImportOptions { force: options.force })?;
     transaction.commit()?;
     Ok(outcome)
 }
@@ -392,9 +356,7 @@ pub(crate) fn import_project_file(
 /// queries this once so it fires only for files an importer can actually handle
 /// (models, textures, audio, ...), rather than hardcoding a list that would
 /// drift from the importer registry.
-pub fn project_importable_extensions(
-    service: &ProjectImportService,
-) -> Result<Vec<String>, EditorProjectError> {
+pub fn project_importable_extensions(service: &ProjectImportService) -> Result<Vec<String>, EditorProjectError> {
     let mut extensions: Vec<String> = service
         .catalog_snapshot()?
         .importers()

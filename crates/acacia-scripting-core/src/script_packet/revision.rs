@@ -21,10 +21,7 @@ impl Revision {
     }
 
     pub fn checked_next(self) -> Result<Self, RevisionExhausted> {
-        self.0
-            .checked_add(1)
-            .and_then(Self::new)
-            .ok_or(RevisionExhausted)
+        self.0.checked_add(1).and_then(Self::new).ok_or(RevisionExhausted)
     }
 }
 
@@ -76,10 +73,7 @@ pub struct ScriptStorageEpoch {
 
 impl ScriptStorageEpoch {
     pub const fn new(current: Revision) -> Self {
-        Self {
-            current,
-            claimant: 0,
-        }
+        Self { current, claimant: 0 }
     }
 
     pub const fn revision(self) -> Revision {
@@ -99,8 +93,7 @@ impl ScriptStorageEpoch {
 
     pub fn claim_for_dispatch(&mut self) -> Result<Revision, RevisionExhausted> {
         self.ensure_claimant()?;
-        if global_storage_epoch() == self.current.get() && last_storage_claimant() == self.claimant
-        {
+        if global_storage_epoch() == self.current.get() && last_storage_claimant() == self.claimant {
             return Ok(self.current);
         }
         self.current = claim_global_storage_epoch()?;
@@ -109,11 +102,7 @@ impl ScriptStorageEpoch {
     }
 
     pub fn advance_if(&mut self, changed: bool) -> Result<Revision, RevisionExhausted> {
-        if changed {
-            self.advance()
-        } else {
-            Ok(self.current)
-        }
+        if changed { self.advance() } else { Ok(self.current) }
     }
 
     fn ensure_claimant(&mut self) -> Result<(), RevisionExhausted> {
@@ -126,10 +115,8 @@ impl ScriptStorageEpoch {
 
 impl Default for ScriptStorageEpoch {
     fn default() -> Self {
-        let claimant =
-            claim_global_storage_claimant().expect("script storage epoch claimant space exhausted");
-        let current =
-            claim_global_storage_epoch().expect("process-global script storage epoch exhausted");
+        let claimant = claim_global_storage_claimant().expect("script storage epoch claimant space exhausted");
+        let current = claim_global_storage_epoch().expect("process-global script storage epoch exhausted");
         set_last_storage_claimant(claimant);
         Self { current, claimant }
     }
@@ -198,9 +185,7 @@ fn claim_atomic(counter: &AtomicU64) -> Result<Revision, RevisionExhausted> {
 }
 
 #[cfg(not(target_has_atomic = "64"))]
-fn claim_local(
-    counter: &'static std::thread::LocalKey<Cell<u64>>,
-) -> Result<Revision, RevisionExhausted> {
+fn claim_local(counter: &'static std::thread::LocalKey<Cell<u64>>) -> Result<Revision, RevisionExhausted> {
     counter.with(|counter| {
         let next = counter
             .get()
@@ -269,9 +254,7 @@ impl RevisionCounter {
     }
 
     pub const fn with_current(current: Revision) -> Self {
-        Self {
-            current: current.get(),
-        }
+        Self { current: current.get() }
     }
 
     pub const fn current(self) -> Option<Revision> {

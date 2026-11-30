@@ -33,10 +33,9 @@ impl AssetLoader for ParticleEffectLoader {
     type Asset = ParticleEffect;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<ParticleEffect, AssetError> {
-        let value = acacia_binary::binary_value::decode(bytes)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
-        let effect =
-            decode_effect(value).map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        let value =
+            acacia_binary::binary_value::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        let effect = decode_effect(value).map_err(|error| AssetError::Deserialize(error.to_string()))?;
         let report = effect.validate();
         if report.has_errors() {
             let errors: Vec<String> = report.errors().map(ToString::to_string).collect();

@@ -49,21 +49,14 @@ impl ImportPipeline {
 /// script crate directory, given relative to `dir`, read at all: its sources
 /// and a build's `target/` belong to the crate. A symlink anywhere else in the
 /// tree is rejected: an asset source must name a real file inside the project.
-fn collect_files(
-    dir: &Path,
-    script_crates: Vec<PathBuf>,
-) -> Result<Vec<PathBuf>, AssetRegistryError> {
+fn collect_files(dir: &Path, script_crates: Vec<PathBuf>) -> Result<Vec<PathBuf>, AssetRegistryError> {
     walk_files_pruned(
         dir,
-        WalkOptions::default()
-            .skip_hidden()
-            .symlinks(SymlinkPolicy::Reject),
+        WalkOptions::default().skip_hidden().symlinks(SymlinkPolicy::Reject),
         move |below| script_crates.iter().any(|crate_dir| crate_dir == below),
     )
     .map_err(|error| match error.kind() {
-        std::io::ErrorKind::InvalidData => {
-            AssetRegistryError::Import(format!("asset discovery rejects {error}"))
-        }
+        std::io::ErrorKind::InvalidData => AssetRegistryError::Import(format!("asset discovery rejects {error}")),
         _ => AssetRegistryError::from(error),
     })
 }

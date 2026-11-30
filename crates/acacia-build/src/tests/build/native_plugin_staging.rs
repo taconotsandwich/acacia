@@ -10,12 +10,8 @@ fn native_plugin_staging_preserves_same_named_artifacts() {
     std::fs::create_dir_all(second.parent().unwrap()).unwrap();
     std::fs::write(&first, b"first implementation").unwrap();
     std::fs::write(&second, b"second implementation").unwrap();
-    let first_path =
-        native_plugins::stage_native_plugin_artifact(&first, &staging, "Math", "libnative.so")
-            .unwrap();
-    let second_path =
-        native_plugins::stage_native_plugin_artifact(&second, &staging, "math", "libnative.so")
-            .unwrap();
+    let first_path = native_plugins::stage_native_plugin_artifact(&first, &staging, "Math", "libnative.so").unwrap();
+    let second_path = native_plugins::stage_native_plugin_artifact(&second, &staging, "math", "libnative.so").unwrap();
     assert_ne!(first_path.to_lowercase(), second_path.to_lowercase());
     assert_eq!(
         std::fs::read(staging.join(first_path)).unwrap(),

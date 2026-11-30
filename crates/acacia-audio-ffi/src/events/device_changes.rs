@@ -25,9 +25,7 @@ fn device(change_index: u32, side: u8, index: u32) -> Result<AudioDeviceInfo, St
             0 => &change.previous,
             1 => &change.current,
             _ => {
-                return Err(value::invalid(
-                    "device change side must be previous (0) or current (1)",
-                ));
+                return Err(value::invalid("device change side must be previous (0) or current (1)"));
             }
         };
         list.get(index as usize)
@@ -38,10 +36,7 @@ fn device(change_index: u32, side: u8, index: u32) -> Result<AudioDeviceInfo, St
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_device_change_get(
-    index: u32,
-    out: Out<'_, FfiAudioDeviceListChange>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_device_change_get(index: u32, out: Out<'_, FfiAudioDeviceListChange>) -> StatusCode {
     let result = change(index, |change| FfiAudioDeviceListChange {
         previous_generation: change.previous_generation,
         generation: change.generation,

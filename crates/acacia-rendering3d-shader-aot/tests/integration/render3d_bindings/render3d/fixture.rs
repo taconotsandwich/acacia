@@ -2,8 +2,7 @@ use std::sync::Arc;
 
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureStore, api};
 use acacia_material::{
-    GpuPipelineConfig, GpuPipelineInit, LightingSources, LightingVariant,
-    init_gpu_pipeline_resources,
+    GpuPipelineConfig, GpuPipelineInit, LightingSources, LightingVariant, init_gpu_pipeline_resources,
 };
 use acacia_render::RenderTargetSettings;
 use acacia_shader_groups::ShaderRegistry;
@@ -18,10 +17,7 @@ fn shader_registry() -> ShaderRegistry {
 
 pub(crate) fn shader_library(gpu: &GpuDevice) -> Arc<acacia_shader::ShaderLibrary> {
     let registry = shader_registry();
-    acacia_shader_test_support::shared_library(
-        &registry,
-        acacia_shader_test_support::shader_backend(gpu),
-    )
+    acacia_shader_test_support::shared_library(&registry, acacia_shader_test_support::shader_backend(gpu))
 }
 
 pub struct Fixture {
@@ -83,19 +79,16 @@ impl Fixture {
             },
         );
         init.light_buffer.upload_lights(&mut uploads, &buffers, &[]);
-        init.camera_ub
-            .submit_uploads(gpu, &buffers, &mut uploads)
-            .unwrap();
-        let vertices = [[-0.8, -0.8, 0.5], [0.8, -0.8, 0.5], [0.0, 0.8, 0.5]].map(|position| {
-            acacia_mesh::SurfaceVertex {
+        init.camera_ub.submit_uploads(gpu, &buffers, &mut uploads).unwrap();
+        let vertices =
+            [[-0.8, -0.8, 0.5], [0.8, -0.8, 0.5], [0.0, 0.8, 0.5]].map(|position| acacia_mesh::SurfaceVertex {
                 position,
                 normal: [0.0, 0.0, 1.0],
                 uv: [0.5, 0.5],
                 color: [1.0; 4],
                 tangent: [1.0, 0.0, 0.0, 1.0],
                 lightmap_uv: [0.0; 2],
-            }
-        });
+            });
         let vertices = buffers.create_init(
             gpu,
             "compact_geometry_vertices",
@@ -140,11 +133,7 @@ impl Fixture {
     }
 
     /// The lighting group of `variant` binding `sources`.
-    pub fn lighting(
-        &self,
-        variant: LightingVariant,
-        sources: &LightingSources<'_>,
-    ) -> api::BindGroup {
+    pub fn lighting(&self, variant: LightingVariant, sources: &LightingSources<'_>) -> api::BindGroup {
         self.init
             .lighting_group
             .create_bind_group(&self.gpu, &self.groups, variant, sources)

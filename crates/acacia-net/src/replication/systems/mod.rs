@@ -13,9 +13,7 @@ use acacia_ecs::{Phase, ResMut};
 use crate::core::net::NetworkSession;
 
 pub use client::net_recv_disconnect;
-pub(crate) use client::{
-    net_apply_client, net_recv_acks, net_recv_disconnect_client, net_send_acks,
-};
+pub(crate) use client::{net_apply_client, net_recv_acks, net_recv_disconnect_client, net_send_acks};
 pub(crate) use server::net_sync_server;
 pub(crate) use state::ReplicationRemovals;
 pub use state::{ReplicationBudgets, ReplicationChangeReader, ReplicationState};

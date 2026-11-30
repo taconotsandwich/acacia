@@ -74,18 +74,11 @@ impl VisualOrder {
 ///
 /// A sequence whose `order` values never decrease is its own stable sort, so
 /// the common case answers without building a list.
-fn derive(
-    parent_style: &ComputedStyle,
-    children: &[u32],
-    order_of: impl Fn(u32) -> i32,
-) -> Option<Vec<u32>> {
+fn derive(parent_style: &ComputedStyle, children: &[u32], order_of: impl Fn(u32) -> i32) -> Option<Vec<u32>> {
     if !orders_children(parent_style) || children.len() < 2 {
         return None;
     }
-    if children
-        .windows(2)
-        .all(|pair| order_of(pair[0]) <= order_of(pair[1]))
-    {
+    if children.windows(2).all(|pair| order_of(pair[0]) <= order_of(pair[1])) {
         return None;
     }
     let mut ordered = children.to_vec();

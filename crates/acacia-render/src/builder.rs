@@ -49,37 +49,19 @@ impl<'g> PassBuilder<'g> {
     }
 
     /// Declare a color attachment output with fixed pixel dimensions.
-    pub fn write_color_fixed(
-        &mut self,
-        name: &str,
-        format: TextureFormat,
-        width: u32,
-        height: u32,
-    ) {
+    pub fn write_color_fixed(&mut self, name: &str, format: TextureFormat, width: u32, height: u32) {
         self.write_color_sized(name, format, ResourceSizing::Fixed { width, height });
     }
 
     /// Declare a volume texture written by a compute pass.
-    pub fn write_volume(
-        &mut self,
-        name: &str,
-        format: TextureFormat,
-        sizing: ResourceSizing,
-        depth: u32,
-    ) {
+    pub fn write_volume(&mut self, name: &str, format: TextureFormat, sizing: ResourceSizing, depth: u32) {
         assert!(
-            matches!(
-                self.graph.passes[self.pass_id.0 as usize].kind,
-                PassKind::Compute
-            ),
+            matches!(self.graph.passes[self.pass_id.0 as usize].kind, PassKind::Compute),
             "volume textures are compute outputs"
         );
         assert!(depth > 0, "volume depth must be positive");
-        let resource =
-            self.get_or_create_texture(name, format, sizing, TextureDimension::D3, depth);
-        self.graph.passes[self.pass_id.0 as usize]
-            .color_outputs
-            .push(resource);
+        let resource = self.get_or_create_texture(name, format, sizing, TextureDimension::D3, depth);
+        self.graph.passes[self.pass_id.0 as usize].color_outputs.push(resource);
     }
 
     /// Declare a color output with explicit sizing.
@@ -93,13 +75,7 @@ impl<'g> PassBuilder<'g> {
     }
 
     /// Declare a color output scaled from the input texture's dimensions.
-    pub fn write_color_scaled_matching(
-        &mut self,
-        name: &str,
-        format: TextureFormat,
-        reference: &str,
-        scale: f32,
-    ) {
+    pub fn write_color_scaled_matching(&mut self, name: &str, format: TextureFormat, reference: &str, scale: f32) {
         let resource = self.lookup_resource(reference);
         assert!(
             matches!(
@@ -156,24 +132,16 @@ impl<'g> PassBuilder<'g> {
     /// the contents written by an earlier pass.
     pub fn read_depth(&mut self, name: &str) {
         let res_id = self.lookup_resource(name);
-        self.graph.resources[res_id.0 as usize]
-            .readers
-            .push(self.pass_id);
-        self.graph.passes[self.pass_id.0 as usize]
-            .reads
-            .push(res_id);
+        self.graph.resources[res_id.0 as usize].readers.push(self.pass_id);
+        self.graph.passes[self.pass_id.0 as usize].reads.push(res_id);
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
     }
 
     /// Fallible variant of `read_depth`.
     pub fn try_read_depth(&mut self, name: &str) -> Result<(), RenderGraphError> {
         let res_id = self.try_lookup_resource(name)?;
-        self.graph.resources[res_id.0 as usize]
-            .readers
-            .push(self.pass_id);
-        self.graph.passes[self.pass_id.0 as usize]
-            .reads
-            .push(res_id);
+        self.graph.resources[res_id.0 as usize].readers.push(self.pass_id);
+        self.graph.passes[self.pass_id.0 as usize].reads.push(res_id);
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
         Ok(())
     }
@@ -192,10 +160,7 @@ impl<'g> PassBuilder<'g> {
     /// Sample an existing multisampled attachment instead of its resolve.
     /// The attachment stays sampleable and resident through this pass.
     pub fn read_multisampled(&mut self, name: &str) {
-        assert!(
-            self.graph.sample_count() > 1,
-            "multisampled reads need multisampling"
-        );
+        assert!(self.graph.sample_count() > 1, "multisampled reads need multisampling");
         let resource = self.lookup_resource(name);
         self.sample_attachment(resource);
     }
@@ -208,9 +173,7 @@ impl<'g> PassBuilder<'g> {
     }
 
     fn sample(&mut self, res_id: VirtualResourceId) {
-        self.graph.resources[res_id.0 as usize]
-            .readers
-            .push(self.pass_id);
+        self.graph.resources[res_id.0 as usize].readers.push(self.pass_id);
         let pass = &mut self.graph.passes[self.pass_id.0 as usize];
         pass.reads.push(res_id);
         pass.sampled.push(res_id);
@@ -244,23 +207,15 @@ impl<'g> PassBuilder<'g> {
     /// Read a previously written buffer resource.
     pub fn read_buffer(&mut self, name: &str) {
         let res_id = self.lookup_resource(name);
-        self.graph.resources[res_id.0 as usize]
-            .readers
-            .push(self.pass_id);
-        self.graph.passes[self.pass_id.0 as usize]
-            .buffer_reads
-            .push(res_id);
+        self.graph.resources[res_id.0 as usize].readers.push(self.pass_id);
+        self.graph.passes[self.pass_id.0 as usize].buffer_reads.push(res_id);
     }
 
     /// Fallible variant of `read_buffer`.
     pub fn try_read_buffer(&mut self, name: &str) -> Result<(), RenderGraphError> {
         let res_id = self.try_lookup_resource(name)?;
-        self.graph.resources[res_id.0 as usize]
-            .readers
-            .push(self.pass_id);
-        self.graph.passes[self.pass_id.0 as usize]
-            .buffer_reads
-            .push(res_id);
+        self.graph.resources[res_id.0 as usize].readers.push(self.pass_id);
+        self.graph.passes[self.pass_id.0 as usize].buffer_reads.push(res_id);
         Ok(())
     }
 
@@ -271,20 +226,11 @@ impl<'g> PassBuilder<'g> {
     }
 
     /// Fallible variant of `write_buffer`.
-    pub fn try_write_buffer(
-        &mut self,
-        name: &str,
-        usage: BufferUsages,
-        size: u64,
-    ) -> Result<(), RenderGraphError> {
+    pub fn try_write_buffer(&mut self, name: &str, usage: BufferUsages, size: u64) -> Result<(), RenderGraphError> {
         let res_id = self.try_create_resource(name, VirtualResourceDesc::Buffer { usage, size })?;
         self.graph.resources[res_id.0 as usize].writer = Some(self.pass_id);
-        self.graph.resources[res_id.0 as usize]
-            .writers
-            .push(self.pass_id);
-        self.graph.passes[self.pass_id.0 as usize]
-            .buffer_writes
-            .push(res_id);
+        self.graph.resources[res_id.0 as usize].writers.push(self.pass_id);
+        self.graph.passes[self.pass_id.0 as usize].buffer_writes.push(res_id);
         Ok(())
     }
 
@@ -293,9 +239,7 @@ impl<'g> PassBuilder<'g> {
     /// Must be called after `write_depth` / `write_depth_region` on this pass.
     pub fn set_stencil(&mut self, config: StencilPassConfig) {
         debug_assert!(
-            self.graph.passes[self.pass_id.0 as usize]
-                .depth_output
-                .is_some(),
+            self.graph.passes[self.pass_id.0 as usize].depth_output.is_some(),
             "set_stencil requires a depth output; call write_depth first"
         );
         self.graph.passes[self.pass_id.0 as usize].stencil_config = Some(config);
@@ -369,42 +313,27 @@ impl<'g> PassBuilder<'g> {
     fn write_to_resource(&mut self, res_id: VirtualResourceId) {
         // If there's a previous writer, add implicit read for ordering
         if self.graph.resources[res_id.0 as usize].writer.is_some() {
-            self.graph.passes[self.pass_id.0 as usize]
-                .reads
-                .push(res_id);
+            self.graph.passes[self.pass_id.0 as usize].reads.push(res_id);
         }
         self.graph.resources[res_id.0 as usize].writer = Some(self.pass_id);
-        self.graph.resources[res_id.0 as usize]
-            .writers
-            .push(self.pass_id);
-        self.graph.passes[self.pass_id.0 as usize]
-            .color_outputs
-            .push(res_id);
+        self.graph.resources[res_id.0 as usize].writers.push(self.pass_id);
+        self.graph.passes[self.pass_id.0 as usize].color_outputs.push(res_id);
     }
 
     fn write_to_resource_without_read(&mut self, res_id: VirtualResourceId) {
         self.graph.resources[res_id.0 as usize].writer = Some(self.pass_id);
-        self.graph.resources[res_id.0 as usize]
-            .writers
-            .push(self.pass_id);
-        self.graph.passes[self.pass_id.0 as usize]
-            .color_outputs
-            .push(res_id);
+        self.graph.resources[res_id.0 as usize].writers.push(self.pass_id);
+        self.graph.passes[self.pass_id.0 as usize].color_outputs.push(res_id);
     }
 
     /// Set the execute callback for a render pass.
-    pub fn set_execute(
-        &mut self,
-        f: impl FnOnce(&mut RenderPassContext, &RenderResources) + Send + Sync + 'static,
-    ) {
+    pub fn set_execute(&mut self, f: impl FnOnce(&mut RenderPassContext, &RenderResources) + Send + Sync + 'static) {
         debug_assert_eq!(
             self.graph.passes[self.pass_id.0 as usize].kind,
             PassKind::Render,
             "set_execute is for render passes; use set_compute_execute for compute passes"
         );
-        self.graph
-            .render_callbacks
-            .insert(self.pass_id, Box::new(f));
+        self.graph.render_callbacks.insert(self.pass_id, Box::new(f));
     }
 
     /// Set the execute callback for a render pass with ECS world access.
@@ -421,9 +350,7 @@ impl<'g> PassBuilder<'g> {
             PassKind::Render,
             "set_execute_with_world is for render passes; use set_compute_execute_with_world for compute passes"
         );
-        self.graph
-            .render_world_callbacks
-            .insert(self.pass_id, Box::new(f));
+        self.graph.render_world_callbacks.insert(self.pass_id, Box::new(f));
     }
 
     /// Set the execute callback for a compute pass.
@@ -436,9 +363,7 @@ impl<'g> PassBuilder<'g> {
             PassKind::Compute,
             "set_compute_execute is for compute passes; use set_execute for render passes"
         );
-        self.graph
-            .compute_callbacks
-            .insert(self.pass_id, Box::new(f));
+        self.graph.compute_callbacks.insert(self.pass_id, Box::new(f));
     }
 
     /// Set the execute callback for a compute pass with ECS world access.
@@ -454,9 +379,7 @@ impl<'g> PassBuilder<'g> {
             PassKind::Compute,
             "set_compute_execute_with_world is for compute passes; use set_execute_with_world for render passes"
         );
-        self.graph
-            .compute_world_callbacks
-            .insert(self.pass_id, Box::new(f));
+        self.graph.compute_world_callbacks.insert(self.pass_id, Box::new(f));
     }
 
     /// Keep this pass though no later pass reads what it writes, as when
@@ -469,16 +392,9 @@ impl<'g> PassBuilder<'g> {
 
     // -- internal helpers --
 
-    fn write_color_impl(
-        &mut self,
-        name: &str,
-        format: TextureFormat,
-        sizing: ResourceSizing,
-    ) -> VirtualResourceId {
+    fn write_color_impl(&mut self, name: &str, format: TextureFormat, sizing: ResourceSizing) -> VirtualResourceId {
         let res_id = self.get_or_create_texture(name, format, sizing, TextureDimension::D2, 1);
-        self.graph.passes[self.pass_id.0 as usize]
-            .color_outputs
-            .push(res_id);
+        self.graph.passes[self.pass_id.0 as usize].color_outputs.push(res_id);
         res_id
     }
 
@@ -499,9 +415,7 @@ impl<'g> PassBuilder<'g> {
             .is_some_and(|id| self.graph.resources[id.0 as usize].writer.is_some());
         let res_id = self.claim_texture(name, format, sizing, dimension, depth_or_array_layers);
         if written {
-            self.graph.passes[self.pass_id.0 as usize]
-                .reads
-                .push(res_id);
+            self.graph.passes[self.pass_id.0 as usize].reads.push(res_id);
         }
         res_id
     }
@@ -519,8 +433,7 @@ impl<'g> PassBuilder<'g> {
         let res_id = match self.graph.resource_names.get(name) {
             Some(&res_id) => {
                 if let VirtualResourceDesc::Texture {
-                    dimension: existing,
-                    ..
+                    dimension: existing, ..
                 } = &self.graph.resources[res_id.0 as usize].desc
                 {
                     assert_eq!(
@@ -541,9 +454,7 @@ impl<'g> PassBuilder<'g> {
             ),
         };
         self.graph.resources[res_id.0 as usize].writer = Some(self.pass_id);
-        self.graph.resources[res_id.0 as usize]
-            .writers
-            .push(self.pass_id);
+        self.graph.resources[res_id.0 as usize].writers.push(self.pass_id);
         res_id
     }
 

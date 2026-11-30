@@ -21,15 +21,9 @@ fn cmp_wrapping_no_wrap() {
 #[test]
 fn cmp_wrapping_across_wraparound() {
     // 0 is "after" u32::MAX (we just wrapped); 1 is "after" 0.
-    assert_eq!(
-        InputSeq(0).cmp_wrapping(InputSeq(u32::MAX)),
-        Ordering::Greater
-    );
+    assert_eq!(InputSeq(0).cmp_wrapping(InputSeq(u32::MAX)), Ordering::Greater);
     assert_eq!(InputSeq(u32::MAX).cmp_wrapping(InputSeq(0)), Ordering::Less);
-    assert_eq!(
-        InputSeq(1).cmp_wrapping(InputSeq(u32::MAX - 1)),
-        Ordering::Greater
-    );
+    assert_eq!(InputSeq(1).cmp_wrapping(InputSeq(u32::MAX - 1)), Ordering::Greater);
 }
 
 #[test]
@@ -57,12 +51,7 @@ fn u16_style_wraparound_sequence() {
     // The spec calls out the 65534, 65535, 0 case in W4 scope. With u32
     // semantics the equivalent boundary is at u32::MAX. Verify both ends
     // behave the same way.
-    let seqs = [
-        InputSeq(u32::MAX - 1),
-        InputSeq(u32::MAX),
-        InputSeq(0),
-        InputSeq(1),
-    ];
+    let seqs = [InputSeq(u32::MAX - 1), InputSeq(u32::MAX), InputSeq(0), InputSeq(1)];
     for w in seqs.windows(2) {
         assert!(w[1].after(w[0]), "{:?} should be after {:?}", w[1], w[0]);
     }

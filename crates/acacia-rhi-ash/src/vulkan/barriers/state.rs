@@ -58,9 +58,9 @@ impl BarrierState {
     ) -> Option<AccessMapping> {
         let (start, end) = range_bounds(range);
         self.buffers.get(&buffer).and_then(|regions| {
-            let conflicts = regions.iter().any(|region| {
-                overlaps(start, end, region.start, region.end) && region.access.conflicts_with(next)
-            });
+            let conflicts = regions
+                .iter()
+                .any(|region| overlaps(start, end, region.start, region.end) && region.access.conflicts_with(next));
             if !conflicts {
                 return None;
             }
@@ -84,27 +84,16 @@ impl BarrierState {
                 continue;
             }
             if region.start < start {
-                retained.push(BufferRegion {
-                    end: start,
-                    ..region
-                });
+                retained.push(BufferRegion { end: start, ..region });
             }
             if end < region.end {
-                retained.push(BufferRegion {
-                    start: end,
-                    ..region
-                });
+                retained.push(BufferRegion { start: end, ..region });
             }
         }
         *regions = retained;
     }
 
-    pub fn overlay_buffer_access(
-        &mut self,
-        buffer: BufferHandle,
-        range: BufferRange,
-        access: AccessMapping,
-    ) {
+    pub fn overlay_buffer_access(&mut self, buffer: BufferHandle, range: BufferRange, access: AccessMapping) {
         let (start, end) = range_bounds(range);
         if start == end {
             return;
@@ -126,16 +115,10 @@ impl BarrierState {
                 combined.push(region);
             } else {
                 if region.start < start {
-                    combined.push(BufferRegion {
-                        end: start,
-                        ..region
-                    });
+                    combined.push(BufferRegion { end: start, ..region });
                 }
                 if end < region.end {
-                    combined.push(BufferRegion {
-                        start: end,
-                        ..region
-                    });
+                    combined.push(BufferRegion { start: end, ..region });
                 }
             }
         }
@@ -172,15 +155,12 @@ impl BarrierState {
     }
 
     pub fn remove_texture(&mut self, texture: TextureHandle) {
-        self.images
-            .retain(|subresource, _state| subresource.texture != texture);
+        self.images.retain(|subresource, _state| subresource.texture != texture);
     }
 }
 
 pub(super) fn range_bounds(range: BufferRange) -> (u64, u64) {
-    let end = range
-        .size
-        .map_or(u64::MAX, |size| range.offset.saturating_add(size));
+    let end = range.size.map_or(u64::MAX, |size| range.offset.saturating_add(size));
     (range.offset, end)
 }
 

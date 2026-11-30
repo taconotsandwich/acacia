@@ -76,22 +76,13 @@ fn interrupted_cli_run_emits_one_terminal_failure_without_losing_cancellation() 
     let project = tempfile::tempdir().unwrap();
     let runner = TestRunner::with_builder(|_, _, canceled| {
         assert!(canceled.load(Ordering::Acquire));
-        Err(TestFailure::new(
-            FailureKind::Canceled,
-            "compilation canceled",
-        ))
+        Err(TestFailure::new(FailureKind::Canceled, "compilation canceled"))
     });
     for format in ["json", "jsonl"] {
         let cancellation = Cancellation::default();
         cancellation.interrupt();
         let mut bytes = Vec::new();
-        let failure = run(
-            &runner,
-            &cancellation,
-            run_args(project.path(), format),
-            &mut bytes,
-        )
-        .unwrap_err();
+        let failure = run(&runner, &cancellation, run_args(project.path(), format), &mut bytes).unwrap_err();
         assert!(failure.to_string().contains("compilation canceled"));
         assert_eq!(cancellation.interrupt(), None);
         if format == "json" {

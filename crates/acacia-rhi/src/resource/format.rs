@@ -101,10 +101,7 @@ pub enum TextureFormat {
     EacR11Snorm,
     EacRg11Unorm,
     EacRg11Snorm,
-    Astc {
-        block: AstcBlock,
-        channel: AstcChannel,
-    },
+    Astc { block: AstcBlock, channel: AstcChannel },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -197,9 +194,7 @@ impl TextureFormat {
             Self::EacR11Snorm => 69,
             Self::EacRg11Unorm => 70,
             Self::EacRg11Snorm => 71,
-            Self::Astc { block, channel } => {
-                0x100 + block.stable_index() * 3 + channel.stable_index()
-            }
+            Self::Astc { block, channel } => 0x100 + block.stable_index() * 3 + channel.stable_index(),
         }
     }
 

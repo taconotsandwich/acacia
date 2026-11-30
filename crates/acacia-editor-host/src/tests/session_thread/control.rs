@@ -21,21 +21,13 @@ fn the_socket_changes_the_running_session_and_cleans_up_on_drop() {
     let handle = thread.handle();
     let server = handle.start_control(path.clone()).unwrap();
     let mut stream = UnixStream::connect(&path).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(5)))
-        .unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
     let before = handle.version();
-    let response = exchange(
-        &mut stream,
-        EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD),
-    );
+    let response = exchange(&mut stream, EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD));
     assert!(response.is_success(), "{response:?}");
     assert!(handle.version() > before);
     let request = EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE);
-    assert_eq!(
-        exchange(&mut stream, request.clone()),
-        handle.dispatch(request)
-    );
+    assert_eq!(exchange(&mut stream, request.clone()), handle.dispatch(request));
     drop(server);
     assert!(!path.exists());
     thread.stop().unwrap();
@@ -70,9 +62,8 @@ fn a_cancelled_queued_request_does_not_mutate_the_session() {
     slow.join().unwrap();
     handle.with_session(|_| ()).unwrap();
     let response = handle.dispatch(EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE));
-    let acacia_editor_protocol::EditorHostValue::Object(fields) = response
-        .value
-        .unwrap_or(acacia_editor_protocol::EditorHostValue::Null)
+    let acacia_editor_protocol::EditorHostValue::Object(fields) =
+        response.value.unwrap_or(acacia_editor_protocol::EditorHostValue::Null)
     else {
         unreachable!()
     };
@@ -101,9 +92,7 @@ fn a_query_over_the_socket_answers_while_the_session_thread_is_busy() {
     });
     running.recv_timeout(Duration::from_secs(5)).unwrap();
     let mut stream = UnixStream::connect(&path).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(5)))
-        .unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
 
     let request = EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE);
     let answered = exchange(&mut stream, request.clone());

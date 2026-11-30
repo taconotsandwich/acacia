@@ -122,10 +122,7 @@ fn set_parent(child: FfiEntity, parent: FfiEntity) -> StatusCode {
         let status = access::validate_parent_assignment(c, p, true);
         if status == StatusCode::Ok {
             crate::script_commands::overlay_record_parent(c, Some(p));
-            access::enqueue(CoreCommand::SetParent {
-                child: c,
-                parent: p,
-            });
+            access::enqueue(CoreCommand::SetParent { child: c, parent: p });
         }
         status
     } else {
@@ -300,11 +297,7 @@ pub unsafe extern "C" fn acacia_entity_get_child_count_batch(
         Ok(out) => out,
         Err(err) => return report("out_counts", err),
     };
-    fill_in_world(
-        entities.iter().copied(),
-        out_counts,
-        get_child_count_from_world,
-    )
+    fill_in_world(entities.iter().copied(), out_counts, get_child_count_from_world)
 }
 
 /// Return the child at `index` under `entity`, or `FfiEntity(0)` if the index
@@ -385,11 +378,10 @@ pub unsafe extern "C" fn acacia_entity_get_children_batch(
         Ok(out) => out,
         Err(err) => return report("out_counts", err),
     };
-    let children_per_entity =
-        match validate_batch_capacity(children_per_entity, "children per entity") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
+    let children_per_entity = match validate_batch_capacity(children_per_entity, "children per entity") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     let output_len = match batch_output_len(count, children_per_entity) {
         Ok(value) => value,
         Err(status) => return status,

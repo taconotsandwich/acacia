@@ -31,19 +31,14 @@ pub fn package_assembly_name(pkg_name: &str) -> String {
 
 /// Collect C# source files from a package checkout matching the export glob patterns.
 /// Returns file paths relative to the package checkout directory.
-pub fn collect_package_scripts(
-    package_dir: &Path,
-    script_patterns: &[String],
-) -> Result<Vec<PathBuf>, PkgError> {
+pub fn collect_package_scripts(package_dir: &Path, script_patterns: &[String]) -> Result<Vec<PathBuf>, PkgError> {
     let mut scripts = Vec::new();
     for pattern in script_patterns {
         let full_pattern = package_dir.join(pattern);
-        let pattern_str = full_pattern
-            .to_str()
-            .ok_or_else(|| PkgError::InvalidScriptExport {
-                pattern: pattern.clone(),
-                reason: "pattern path is not valid UTF-8".to_string(),
-            })?;
+        let pattern_str = full_pattern.to_str().ok_or_else(|| PkgError::InvalidScriptExport {
+            pattern: pattern.clone(),
+            reason: "pattern path is not valid UTF-8".to_string(),
+        })?;
         let paths = glob::glob(pattern_str).map_err(|e| PkgError::InvalidScriptExport {
             pattern: pattern.clone(),
             reason: e.to_string(),
@@ -91,11 +86,10 @@ pub fn resolve_package_script_projects(
 
         let assembly_name = package_assembly_name(name);
         let dotnet_dir = dir.join(format!("dotnet/{assembly_name}"));
-        let project_path =
-            find_csproj(&dotnet_dir).ok_or_else(|| PkgError::InvalidScriptExport {
-                pattern: format!("{name}: exports.scripts"),
-                reason: format!("no .csproj was found in {}", dotnet_dir.display()),
-            })?;
+        let project_path = find_csproj(&dotnet_dir).ok_or_else(|| PkgError::InvalidScriptExport {
+            pattern: format!("{name}: exports.scripts"),
+            reason: format!("no .csproj was found in {}", dotnet_dir.display()),
+        })?;
         projects.push(PackageScriptProject {
             package_name: name.clone(),
             project_path: project_path.canonicalize()?,

@@ -1,17 +1,12 @@
 use super::*;
 use acacia_gpu::api;
-use acacia_light3d::{
-    EnvironmentLighting, IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT,
-};
+use acacia_light3d::{EnvironmentLighting, IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
 
 fn fill_rgba32(gpu: &GpuDevice, texture: &api::Texture, color: Vec3) {
     assert_eq!(texture.format(), TextureFormat::Rgba32Float);
     for mip in 0..PREFILTER_MIP_COUNT {
         let edge = PREFILTER_BASE_SIZE >> mip;
-        let data = color
-            .extend(1.0)
-            .to_array()
-            .repeat((edge * edge * 6) as usize);
+        let data = color.extend(1.0).to_array().repeat((edge * edge * 6) as usize);
         gpu.write_texture(
             api::TexelCopyTextureInfo {
                 texture,
@@ -112,28 +107,18 @@ fn check_rgba32_sky_copy(gpu: &GpuDevice) {
         for roughness in [0.05, 0.5, 1.0] {
             paint_roughness(&mut scene, roughness);
             let blue = center(&mut scene);
-            scene
-                .world_mut()
-                .resource::<FrameTarget>()
-                .render_result()
-                .unwrap();
+            scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
             assert!(
                 blue.z > 0.1 && blue.x < 0.01 && blue.y < 0.01,
                 "{config}/{roughness}: same live atlas selects 16-bit sky0 positive: {blue:?}"
             );
             expected.push(blue.z);
         }
-        scene
-            .world_mut()
-            .insert_resource(rgba32_sky(gpu, Vec3::Y * 16.0));
+        scene.world_mut().insert_resource(rgba32_sky(gpu, Vec3::Y * 16.0));
         for (roughness, expected) in [0.05, 0.5, 1.0].into_iter().zip(&expected) {
             paint_roughness(&mut scene, roughness);
             let green = center(&mut scene);
-            scene
-                .world_mut()
-                .resource::<FrameTarget>()
-                .render_result()
-                .unwrap();
+            scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
             assert!(
                 green.is_finite()
                     && green.x < 0.01
@@ -142,20 +127,11 @@ fn check_rgba32_sky_copy(gpu: &GpuDevice) {
                 "{config}/{roughness}: shared Rgba32-to-fixed16 sky0 copy: {green:?}, expected green {expected}"
             );
         }
-        let texture = scene
-            .world_mut()
-            .resource::<EnvironmentLighting>()
-            .cube
-            .texture
-            .clone();
+        let texture = scene.world_mut().resource::<EnvironmentLighting>().cube.texture.clone();
         fill_rgba32(gpu, &texture, Vec3::X * 16.0);
         paint_roughness(&mut scene, 0.05);
         let red = center(&mut scene);
-        scene
-            .world_mut()
-            .resource::<FrameTarget>()
-            .render_result()
-            .unwrap();
+        scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
         assert!(
             red.x > 0.1 && red.y < 0.01 && red.z < 0.01,
             "{config}: same Rgba32 cube in-place update reaches atlas sky0: {red:?}"

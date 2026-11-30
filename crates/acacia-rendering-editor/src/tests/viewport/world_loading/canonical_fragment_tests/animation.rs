@@ -11,10 +11,7 @@ pub fn canonical_animation_controller_components(
     for (key, payload) in [
         canonical_component_entry(
             "acacia.animation.SkeletonRef",
-            &[(
-                "Skeleton",
-                acacia_binary::Value::String(skeleton_id.to_string()),
-            )],
+            &[("Skeleton", acacia_binary::Value::String(skeleton_id.to_string()))],
         ),
         canonical_component_entry(
             "acacia.animation.Animator3D",
@@ -26,17 +23,11 @@ pub fn canonical_animation_controller_components(
         ),
         canonical_component_entry(
             "acacia.animation.PoseOutput",
-            &[(
-                "BoneCount",
-                acacia_binary::Value::Integer(bone_count as i64),
-            )],
+            &[("BoneCount", acacia_binary::Value::Integer(bone_count as i64))],
         ),
         canonical_component_entry(
             "acacia.animation.SkinningData",
-            &[(
-                "BoneCount",
-                acacia_binary::Value::Integer(bone_count as i64),
-            )],
+            &[("BoneCount", acacia_binary::Value::Integer(bone_count as i64))],
         ),
         canonical_component_entry("acacia.animation.MorphWeights", &[]),
     ] {
@@ -62,10 +53,7 @@ pub fn canonical_animation_mesh_components(
         ),
         canonical_component_entry(
             "acacia.animation.SkinningData",
-            &[(
-                "BoneCount",
-                acacia_binary::Value::Integer(bone_count as i64),
-            )],
+            &[("BoneCount", acacia_binary::Value::Integer(bone_count as i64))],
         ),
     ] {
         components.insert(key, payload);

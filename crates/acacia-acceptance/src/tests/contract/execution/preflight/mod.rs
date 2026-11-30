@@ -9,10 +9,7 @@ use crate::{
     executable_artifact::ExecutableFileIdentity,
 };
 
-fn requirement(
-    capability: ScenarioCapability,
-    environment_variable: &'static str,
-) -> RunnerCapability {
+fn requirement(capability: ScenarioCapability, environment_variable: &'static str) -> RunnerCapability {
     RunnerCapability {
         capability,
         environment_variable,
@@ -104,11 +101,7 @@ fn mixed_probe_inventory_preserves_typed_outcomes_and_failure_precedence() {
     let mut probes = CapabilityProbeRegistry::default();
     probes.register_available(gpu_lease()).unwrap();
     probes
-        .register_unavailable(
-            ScenarioCapability::NativeFfi,
-            "native-loader",
-            "library was not found",
-        )
+        .register_unavailable(ScenarioCapability::NativeFfi, "native-loader", "library was not found")
         .unwrap();
     probes
         .register_failed(
@@ -138,10 +131,7 @@ fn mixed_probe_inventory_preserves_typed_outcomes_and_failure_precedence() {
     };
     assert_eq!(probe.probe_id(), "wgpu-adapter");
     assert_eq!(probe.facts().capability(), ScenarioCapability::Gpu);
-    assert_eq!(
-        summary.clone().require_available().unwrap_err().summary(),
-        &summary
-    );
+    assert_eq!(summary.clone().require_available().unwrap_err().summary(), &summary);
 }
 
 #[test]
@@ -336,11 +326,7 @@ fn target_device_missing_and_failed_preflights_never_qualify_execution() {
         ScenarioCapability::TargetDevice,
         TARGET_DEVICE_CAPABILITY_ENV,
     )];
-    let missing = preflight_runner_capability_values(
-        &target_device,
-        &CapabilityProbeRegistry::default(),
-        |_| None,
-    );
+    let missing = preflight_runner_capability_values(&target_device, &CapabilityProbeRegistry::default(), |_| None);
     assert_eq!(missing.status(), CapabilityPreflightStatus::Unavailable);
     assert!(!missing.qualifies_execution());
 
@@ -352,8 +338,7 @@ fn target_device_missing_and_failed_preflights_never_qualify_execution() {
             "runner handshake failed",
         )
         .unwrap();
-    let failed =
-        preflight_runner_capability_values(&target_device, &failed_probe, |_| Some("1".into()));
+    let failed = preflight_runner_capability_values(&target_device, &failed_probe, |_| Some("1".into()));
     assert_eq!(failed.status(), CapabilityPreflightStatus::Failed);
     assert!(!failed.qualifies_execution());
 }
@@ -398,10 +383,10 @@ fn unix_process_group_yields_an_available_lease_that_revalidates() {
         acacia_process_supervisor::ProcessContainmentGuarantee::ProcessGroupOnly,
     )));
     let lease_observation = Rc::clone(&observed);
-    let lease = CapabilityProbeLease::complete_descendant_containment_for_test(
-        "complete-descendant-containment",
-        move || lease_observation.get(),
-    );
+    let lease =
+        CapabilityProbeLease::complete_descendant_containment_for_test("complete-descendant-containment", move || {
+            lease_observation.get()
+        });
 
     assert!(lease.validate_complete_descendant_containment().is_ok());
     let CapabilityProbeFacts::CompleteDescendantContainment(facts) = lease.facts() else {
@@ -460,11 +445,9 @@ fn declared_containment_with_missing_probe_is_failed_not_available_or_skipped() 
         ScenarioCapability::CompleteDescendantContainment,
         COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV,
     );
-    let summary = preflight_runner_capability_values(
-        &[requirement],
-        &CapabilityProbeRegistry::default(),
-        |_| Some("1".into()),
-    );
+    let summary = preflight_runner_capability_values(&[requirement], &CapabilityProbeRegistry::default(), |_| {
+        Some("1".into())
+    });
 
     assert_eq!(summary.status(), CapabilityPreflightStatus::Failed);
     assert!(matches!(
@@ -484,13 +467,9 @@ fn malformed_containment_declaration_fails_before_a_no_backend_probe_can_count()
     );
     let mut probes = CapabilityProbeRegistry::default();
     probes
-        .register_insufficient_guarantee(
-            "complete-descendant-containment",
-            no_containment_backend_facts(),
-        )
+        .register_insufficient_guarantee("complete-descendant-containment", no_containment_backend_facts())
         .unwrap();
-    let summary =
-        preflight_runner_capability_values(&[requirement], &probes, |_| Some("true".into()));
+    let summary = preflight_runner_capability_values(&[requirement], &probes, |_| Some("true".into()));
 
     assert_eq!(summary.status(), CapabilityPreflightStatus::Failed);
     assert!(matches!(

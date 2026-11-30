@@ -36,9 +36,7 @@ fn shell_secrets_and_defaults_have_each_precedence_pair() {
         let checkout = Checkout::new();
         checkout.data(
             &format!("ENV_PROBE={defaults}\n"),
-            secrets
-                .map(|value| format!("ENV_PROBE={value}\n"))
-                .as_deref(),
+            secrets.map(|value| format!("ENV_PROBE={value}\n")).as_deref(),
         );
         let mut command = checkout.value();
         if let Some(value) = shell {
@@ -58,9 +56,7 @@ fn an_empty_declaration_is_not_exported_and_does_not_mask_a_default() {
         let checkout = Checkout::new();
         checkout.data(
             &format!("ENV_PROBE={defaults}\n"),
-            secrets
-                .map(|value| format!("ENV_PROBE={value}\n"))
-                .as_deref(),
+            secrets.map(|value| format!("ENV_PROBE={value}\n")).as_deref(),
         );
         assert_eq!(stdout(checkout.value()), format!("{expected}\n"));
     }
@@ -83,16 +79,9 @@ fn values_are_literal_even_with_substitutions_spaces_quotes_and_equals() {
 
 #[test]
 fn reader_errors_name_only_the_file_and_line_never_a_secret() {
-    for invalid in [
-        "bad key=private-value",
-        "private-value",
-        "1KEY=private-value",
-    ] {
+    for invalid in ["bad key=private-value", "private-value", "1KEY=private-value"] {
         let checkout = Checkout::new();
-        checkout.data(
-            "ENV_PROBE=default\n",
-            Some(&format!("# comment\n{invalid}\n")),
-        );
+        checkout.data("ENV_PROBE=default\n", Some(&format!("# comment\n{invalid}\n")));
         let output = checkout.value().output().unwrap();
         assert_eq!(output.status.code(), Some(2));
         assert!(output.stdout.is_empty());
@@ -111,11 +100,7 @@ fn the_reader_also_runs_in_posix_sh() {
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/local-env");
     let mut command = Command::new("/bin/sh");
     command
-        .args([
-            "-ec",
-            ". \"$1\"; acacia_read_env \"$2\"; printenv ENV_PROBE",
-            "reader",
-        ])
+        .args(["-ec", ". \"$1\"; acacia_read_env \"$2\"; printenv ENV_PROBE", "reader"])
         .arg(script)
         .arg(checkout.dir.path().join("checkout"))
         .env_remove("ENV_PROBE");
@@ -129,15 +114,7 @@ fn defaults_are_tracked_and_secrets_are_ignored_without_reading_them() {
         ["ls-files", "--error-unmatch", ".env"],
         ["check-ignore", "--no-index", ".env.secrets"],
     ] {
-        let output = Command::new("git")
-            .args(args)
-            .current_dir(&root)
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        let output = Command::new("git").args(args).current_dir(&root).output().unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     }
 }

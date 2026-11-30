@@ -93,13 +93,7 @@ pub(crate) fn build_polygon_mesh(
         // Map contour vertices to global indices.
         let mut local_to_global: Vec<u32> = Vec::with_capacity(contour.vertices.len());
         for v in &contour.vertices {
-            let g = intern(
-                (v[0], v[2]),
-                v[1],
-                &mut vertex_map,
-                &mut y_map,
-                &mut vertices,
-            );
+            let g = intern((v[0], v[2]), v[1], &mut vertex_map, &mut y_map, &mut vertices);
             local_to_global.push(g);
         }
         // Drop consecutive duplicates introduced by the dedup above.
@@ -112,9 +106,7 @@ pub(crate) fn build_polygon_mesh(
             }
             compact_local.push(i);
         }
-        if compact_local.len() >= 2
-            && *compact_local.first().unwrap() == *compact_local.last().unwrap()
-        {
+        if compact_local.len() >= 2 && *compact_local.first().unwrap() == *compact_local.last().unwrap() {
             compact_local.pop();
         }
         if compact_local.len() < 3 {
@@ -128,10 +120,7 @@ pub(crate) fn build_polygon_mesh(
         }
 
         // Pack triangles into NavMeshPolygons.
-        let mut tri_polys: Vec<Vec<u32>> = triangles
-            .into_iter()
-            .map(|tri| vec![tri[0], tri[1], tri[2]])
-            .collect();
+        let mut tri_polys: Vec<Vec<u32>> = triangles.into_iter().map(|tri| vec![tri[0], tri[1], tri[2]]).collect();
 
         // Merge until no further merge is legal.
         merge_polygons(&mut tri_polys, &vertices, max_verts);
@@ -205,8 +194,7 @@ fn ear_clip(loop_indices: &[u32], verts: &[Vec3]) -> Vec<[u32; 3]> {
                     continue;
                 }
                 let p = verts[indices[j] as usize];
-                if point_in_triangle_xz(verts[a as usize], verts[b as usize], verts[c as usize], p)
-                {
+                if point_in_triangle_xz(verts[a as usize], verts[b as usize], verts[c as usize], p) {
                     ear_ok = false;
                     break;
                 }

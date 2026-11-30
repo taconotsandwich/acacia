@@ -80,14 +80,10 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_matrix_count(
     }
 
     let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<SkinnedMeshRenderer3D, _>(
-        e,
-        "entity has no SkinnedMeshRenderer",
-        |renderer| {
-            out_count.write(renderer.skin_matrices().len() as u32);
-            StatusCode::Ok
-        },
-    )
+    read_component_or_report::<SkinnedMeshRenderer3D, _>(e, "entity has no SkinnedMeshRenderer", |renderer| {
+        out_count.write(renderer.skin_matrices().len() as u32);
+        StatusCode::Ok
+    })
     .unwrap_or_else(|status| status)
 }
 
@@ -144,13 +140,9 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
     }
 
     let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<SkinnedMeshRenderer3D, _>(
-        e,
-        "entity has no SkinnedMeshRenderer",
-        |renderer| {
-            out_count.write(renderer.influences().len() as u32);
-            StatusCode::Ok
-        },
-    )
+    read_component_or_report::<SkinnedMeshRenderer3D, _>(e, "entity has no SkinnedMeshRenderer", |renderer| {
+        out_count.write(renderer.influences().len() as u32);
+        StatusCode::Ok
+    })
     .unwrap_or_else(|status| status)
 }

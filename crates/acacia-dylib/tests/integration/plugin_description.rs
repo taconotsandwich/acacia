@@ -1,6 +1,5 @@
 use acacia_dylib::{
-    DylibError, FunctionRegistry, PLUGIN_ABI, PluginExport, PluginFault, PluginFunctionError,
-    PluginHost, PluginInfo,
+    DylibError, FunctionRegistry, PLUGIN_ABI, PluginExport, PluginFault, PluginFunctionError, PluginHost, PluginInfo,
 };
 
 use crate::lock_phase_gate;
@@ -80,15 +79,12 @@ fn test_entry_symbol_follows_the_library_file_name() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let directory = tempfile::tempdir().expect("create temporary directory");
-    let renamed = directory
-        .path()
-        .join(acacia_dylib::dylib_filename("other-name"));
+    let renamed = directory.path().join(acacia_dylib::dylib_filename("other-name"));
     std::fs::copy(&dylib_path, &renamed).expect("copy fixture plugin");
 
     // SAFETY: `renamed` is a byte copy of a fixture this workspace built from trusted
     // `export_plugin!` code.
-    let err = unsafe { FunctionRegistry::new().load(&renamed) }
-        .expect_err("should fail with EntryNotFound");
+    let err = unsafe { FunctionRegistry::new().load(&renamed) }.expect_err("should fail with EntryNotFound");
 
     assert!(
         matches!(

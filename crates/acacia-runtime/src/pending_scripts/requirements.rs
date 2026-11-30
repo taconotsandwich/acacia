@@ -33,20 +33,14 @@ struct Requires {
 
 /// Stage and add what every pending registered script requires, returning
 /// the scripts that cannot attach because a requirement cannot be met.
-pub(super) fn complete_pending_requirements(
-    world: &mut acacia_ecs::World,
-) -> Vec<PendingRequirementFailure> {
+pub(super) fn complete_pending_requirements(world: &mut acacia_ecs::World) -> Vec<PendingRequirementFailure> {
     let Some(types) = world.get_resource::<ScriptTypeMap>().map(|types| {
         types
             .iter_script_types()
             .filter_map(|id| {
                 let requires = Requires {
                     name: types.type_name(*id)?.to_owned(),
-                    scripts: types
-                        .required_components(*id)
-                        .iter()
-                        .map(|id| id.0)
-                        .collect(),
+                    scripts: types.required_components(*id).iter().map(|id| id.0).collect(),
                     native: types.required_native_components(*id).to_vec(),
                 };
                 Some((id.0, requires))
@@ -87,22 +81,17 @@ fn complete_entity(
             .then_some(id)
     };
     let attached = |world: &acacia_ecs::World, id: u64| {
-        world
-            .get_resource::<ManagedScriptStore>()
-            .is_some_and(|store| {
-                store
-                    .get(entity, ScriptTypeId(id))
-                    .is_some_and(|entry| entry.slot().gc_handle != 0)
-            })
+        world.get_resource::<ManagedScriptStore>().is_some_and(|store| {
+            store
+                .get(entity, ScriptTypeId(id))
+                .is_some_and(|entry| entry.slot().gc_handle != 0)
+        })
     };
 
     let mut staged = names.iter().cloned().collect::<BTreeSet<_>>();
     let mut added = Vec::new();
     let mut failed = BTreeMap::<String, String>::new();
-    let mut unvisited = names
-        .iter()
-        .filter_map(|name| registered(name))
-        .collect::<Vec<_>>();
+    let mut unvisited = names.iter().filter_map(|name| registered(name)).collect::<Vec<_>>();
     let mut visited = BTreeSet::new();
     while let Some(id) = unvisited.pop() {
         if !visited.insert(id) {
@@ -119,9 +108,9 @@ fn complete_entity(
                     unvisited.push(*required);
                 }
                 None => {
-                    failed.entry(dependent.name.clone()).or_insert_with(|| {
-                        format!("requires script type {required:#x}, which is not registered")
-                    });
+                    failed
+                        .entry(dependent.name.clone())
+                        .or_insert_with(|| format!("requires script type {required:#x}, which is not registered"));
                 }
             }
         }
@@ -150,12 +139,7 @@ fn complete_entity(
                     .iter()
                     .filter_map(|required| types.get(required))
                     .find(|required| failed.contains_key(&required.name))
-                    .map(|required| {
-                        (
-                            name.clone(),
-                            format!("requires {}, which cannot attach", required.name),
-                        )
-                    })
+                    .map(|required| (name.clone(), format!("requires {}, which cannot attach", required.name)))
             })
             .collect::<Vec<_>>();
         if blocked.is_empty() {

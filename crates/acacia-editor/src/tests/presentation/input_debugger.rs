@@ -33,15 +33,8 @@ fn handler_rows_keep_subscription_order_below_the_action() {
     });
     let rows = input_debugger_rows(&snapshot);
     assert_eq!(
-        rows.iter()
-            .map(|row| row.label.as_str())
-            .collect::<Vec<_>>(),
-        [
-            "Control scheme",
-            "Gameplay/Jump",
-            "Z.Player.First",
-            "A.Player.Second"
-        ]
+        rows.iter().map(|row| row.label.as_str()).collect::<Vec<_>>(),
+        ["Control scheme", "Gameplay/Jump", "Z.Player.First", "A.Player.Second"]
     );
     assert_eq!(rows[2].detail, "Z.Player · order 5");
     assert_eq!(rows[3].detail, "A.Player · order 5");

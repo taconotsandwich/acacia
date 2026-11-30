@@ -46,11 +46,7 @@ pub(crate) fn aliases(world: &World) -> BTreeMap<String, NodeRef> {
         .collect()
 }
 
-pub(crate) fn preflight(
-    info: &AppBootInfo,
-    options: &TestOptions,
-    managed: bool,
-) -> Result<(), TestFailure> {
+pub(crate) fn preflight(info: &AppBootInfo, options: &TestOptions, managed: bool) -> Result<(), TestFailure> {
     let unavailable = |message: String| TestFailure::new(FailureKind::Capability, message);
     if !options.fixture.is_empty() && info.startup_world.as_deref() != Some(&options.fixture) {
         return Err(unavailable(
@@ -59,9 +55,7 @@ pub(crate) fn preflight(
     }
     let has = |name: &str| info.engine_packages.iter().any(|package| package == name);
     let rendering = cfg!(feature = "rendering") && has("acacia-rendering");
-    if (options.presentation == TestPresentation::Offscreen || options.gpu_adapter.is_some())
-        && !rendering
-    {
+    if (options.presentation == TestPresentation::Offscreen || options.gpu_adapter.is_some()) && !rendering {
         return Err(unavailable(
             "GPU-backed Player tests require the rendering package".into(),
         ));
@@ -90,10 +84,7 @@ pub(crate) fn preflight(
     Ok(())
 }
 
-pub(crate) fn boot_failure(
-    error: acacia_runtime::AppPreparationError,
-    rejected: Option<TestFailure>,
-) -> TestFailure {
+pub(crate) fn boot_failure(error: acacia_runtime::AppPreparationError, rejected: Option<TestFailure>) -> TestFailure {
     match error {
         acacia_runtime::AppPreparationError::StartupAndShutdown { .. } => {
             TestFailure::new(FailureKind::Teardown, error.to_string())

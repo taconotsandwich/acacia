@@ -46,8 +46,7 @@ impl Asset for MidiSamplerDocument {
 impl MidiSamplerDocument {
     /// Build a document from its decoded `.acaciadata` value.
     pub fn from_value(value: Value) -> Result<Self, AudioError> {
-        let document: Self =
-            acacia_binary::from_value(value).map_err(|error| invalid(error.to_string()))?;
+        let document: Self = acacia_binary::from_value(value).map_err(|error| invalid(error.to_string()))?;
         document.validate()?;
         Ok(document)
     }
@@ -67,10 +66,8 @@ impl MidiSamplerDocument {
                  looping off",
             ));
         }
-        let stand_ins = vec![
-            AudioClip::buffered(vec![0.0].into(), 48_000, 1, 1, 1.0 / 48_000.0);
-            self.samples.len().max(1)
-        ];
+        let stand_ins =
+            vec![AudioClip::buffered(vec![0.0].into(), 48_000, 1, 1, 1.0 / 48_000.0); self.samples.len().max(1)];
         let mut instruments = self.instruments.clone();
         for region in instruments.iter_mut().flat_map(|one| &mut one.regions) {
             region.sample_options.loop_region = None;
@@ -87,9 +84,6 @@ impl MidiSamplerDocument {
 
     /// The asset references it holds: its samples and its MIDI file.
     pub fn asset_references_mut(&mut self) -> Vec<&mut String> {
-        self.samples
-            .iter_mut()
-            .chain(self.midi_file.as_mut())
-            .collect()
+        self.samples.iter_mut().chain(self.midi_file.as_mut()).collect()
     }
 }

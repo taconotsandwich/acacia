@@ -62,7 +62,5 @@ pub fn iso_cell_center(r: &ViewportRenderer, origin: Vec2, tile_px: u32, gx: i32
         .unwrap_or_default()
         .0;
     let t = tile_px as f32 / ppu;
-    origin
-        + acacia_tilemap::Projection::Isometric
-            .cell_centre_local(glam::IVec2::new(gx, gy), Vec2::splat(t))
+    origin + acacia_tilemap::Projection::Isometric.cell_centre_local(glam::IVec2::new(gx, gy), Vec2::splat(t))
 }

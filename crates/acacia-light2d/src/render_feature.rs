@@ -110,18 +110,15 @@ impl RenderFeature for LightRenderFeature2D {
         } else {
             graph.color_clear()
         };
-        let encode_output =
-            self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT && !format.is_srgb();
+        let encode_output = self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT && !format.is_srgb();
         let target_clear = background.map(|color| target_clear(color, encode_output));
         let target: &str = &self.target;
-        let shader_package =
-            crate::shader_package::variant(world, "light2d", light2d_defines(encode_output));
+        let shader_package = crate::shader_package::variant(world, "light2d", light2d_defines(encode_output));
         // The pass lights the part of the output the graph renders: all of an
         // intermediate target, which holds just that part, or that part of
         // the output itself.
         let native = graph.native_output_rect();
-        let output_rect =
-            (self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT).then_some(native);
+        let output_rect = (self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT).then_some(native);
         let camera = world
             .get_resource::<LightViewport2D>()
             .zip(output_extent(graph, world))
@@ -164,13 +161,11 @@ impl RenderFeature for LightRenderFeature2D {
                     tracing::warn!("light2d: sprite_normal resource not found in graph");
                     return;
                 };
-                let Some(sprite_color_handle) = res.allocations.texture_handle(sprite_color_id)
-                else {
+                let Some(sprite_color_handle) = res.allocations.texture_handle(sprite_color_id) else {
                     tracing::warn!("light2d: sprite_color texture handle missing");
                     return;
                 };
-                let Some(sprite_normal_handle) = res.allocations.texture_handle(sprite_normal_id)
-                else {
+                let Some(sprite_normal_handle) = res.allocations.texture_handle(sprite_normal_id) else {
                     tracing::warn!("light2d: sprite_normal texture handle missing");
                     return;
                 };
@@ -205,19 +200,12 @@ impl RenderFeature for LightRenderFeature2D {
                 let view = [
                     camera,
                     background.map_or([0.0; 4], |color| {
-                        [
-                            color.r as f32,
-                            color.g as f32,
-                            color.b as f32,
-                            color.a as f32,
-                        ]
+                        [color.r as f32, color.g as f32, color.b as f32, color.a as f32]
                     }),
                 ];
-                let Ok(view_buffer) =
-                    view_stream.write(res.gpu, bytemuck::bytes_of(&view), |buffer, bytes| {
-                        ctx.write_buffer(buffer, 0, bytes)
-                    })
-                else {
+                let Ok(view_buffer) = view_stream.write(res.gpu, bytemuck::bytes_of(&view), |buffer, bytes| {
+                    ctx.write_buffer(buffer, 0, bytes)
+                }) else {
                     tracing::warn!("light2d: view uniform buffer creation failed");
                     return;
                 };

@@ -201,17 +201,11 @@ fn overwrite_old_drop_panic_leaves_new_value_singly_owned() {
         }
         new_counter.fetch_add(1, Ordering::SeqCst);
     });
-    world.component_registry_mut().register_by_id(
-        type_id,
-        Layout::new::<u32>(),
-        Some(drop_fn),
-        None,
-        "TrackedValue",
-    );
-    let entity = world.spawn();
     world
-        .add_component_by_id(entity, type_id, &1u32.to_ne_bytes())
-        .unwrap();
+        .component_registry_mut()
+        .register_by_id(type_id, Layout::new::<u32>(), Some(drop_fn), None, "TrackedValue");
+    let entity = world.spawn();
+    world.add_component_by_id(entity, type_id, &1u32.to_ne_bytes()).unwrap();
 
     let result = catch_unwind(AssertUnwindSafe(|| {
         let _ = world.add_component_by_id(entity, type_id, &2u32.to_ne_bytes());
@@ -296,17 +290,11 @@ fn raw_extra_is_world_owned_when_add_hook_panics() {
     let drop_fn = DropFn::new(Layout::new::<u32>(), move |_| {
         counter.fetch_add(1, Ordering::SeqCst);
     });
-    world.component_registry_mut().register_by_id(
-        type_id,
-        Layout::new::<u32>(),
-        Some(drop_fn),
-        None,
-        "TrackedValue",
-    );
-    let entity = world.spawn();
     world
-        .add_component_by_id(entity, type_id, &1u32.to_ne_bytes())
-        .unwrap();
+        .component_registry_mut()
+        .register_by_id(type_id, Layout::new::<u32>(), Some(drop_fn), None, "TrackedValue");
+    let entity = world.spawn();
+    world.add_component_by_id(entity, type_id, &1u32.to_ne_bytes()).unwrap();
     world.on_add(
         type_id,
         ComponentHook {
@@ -398,23 +386,11 @@ fn earlier_remove_hook_can_add_extras_for_a_later_removed_type() {
         );
     }
 
-    assert_eq!(
-        world.remove_components_by_id(entity, &[type_a, type_b]),
-        Ok(2)
-    );
+    assert_eq!(world.remove_components_by_id(entity, &[type_a, type_b]), Ok(2));
     assert!(world.has_component_by_id(entity, later_type));
-    assert_eq!(
-        world.multi_instance_map().extra_count(entity, later_type),
-        0
-    );
-    assert_eq!(
-        drops_a.load(Ordering::SeqCst),
-        2 + usize::from(type_b < type_a)
-    );
-    assert_eq!(
-        drops_b.load(Ordering::SeqCst),
-        2 + usize::from(type_a < type_b)
-    );
+    assert_eq!(world.multi_instance_map().extra_count(entity, later_type), 0);
+    assert_eq!(drops_a.load(Ordering::SeqCst), 2 + usize::from(type_b < type_a));
+    assert_eq!(drops_b.load(Ordering::SeqCst), 2 + usize::from(type_a < type_b));
 }
 
 #[test]
@@ -422,15 +398,11 @@ fn typed_remove_hook_restoration_cancels_precomputed_cascade() {
     let mut world = World::new();
     world.register_component::<TypedRequired>("TypedRequired");
     world.register_component::<TypedDependent>("TypedDependent");
-    assert!(
-        world
-            .component_registry_mut()
-            .add_required::<TypedRequired>(
-                ComponentTypeId::of::<TypedDependent>(),
-                "TypedRequired",
-                RemovalPolicy::Cascade,
-            )
-    );
+    assert!(world.component_registry_mut().add_required::<TypedRequired>(
+        ComponentTypeId::of::<TypedDependent>(),
+        "TypedRequired",
+        RemovalPolicy::Cascade,
+    ));
     world.component_registry_mut().rebuild_required_by();
     let required = ComponentTypeId::of::<TypedRequired>();
     world.on_remove(

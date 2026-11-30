@@ -48,9 +48,7 @@ fn failed_or_unavailable_renderers_cannot_report_cached_pixels_as_a_capture() {
 
 #[cfg(feature = "rendering2d-test-support")]
 pub fn counter_atlas(renderer: &mut ViewportRenderer) -> Handle<acacia_render2d::TextureAtlas> {
-    use acacia_gpu::{
-        Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureStore, TextureUsages,
-    };
+    use acacia_gpu::{Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureStore, TextureUsages};
     let gpu = renderer
         .app
         .world

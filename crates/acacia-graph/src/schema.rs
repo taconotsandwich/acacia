@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::descriptor::{descriptor_ref_serde, validate_descriptor_ref};
 use crate::{
-    DiagnosticSeverity, EdgeKindDescriptor, EdgeKindRegistry, GraphCapabilities, GraphDocument,
-    GraphId, GraphRegistryError, GraphTypeDescriptor, GraphTypeRegistry, GraphValue,
-    NodeKindDescriptor, NodeKindRegistry, PropertyDescriptor, validate_core,
+    DiagnosticSeverity, EdgeKindDescriptor, EdgeKindRegistry, GraphCapabilities, GraphDocument, GraphId,
+    GraphRegistryError, GraphTypeDescriptor, GraphTypeRegistry, GraphValue, NodeKindDescriptor, NodeKindRegistry,
+    PropertyDescriptor, validate_core,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -134,23 +134,20 @@ impl GraphSchema {
         for template in &self.templates {
             validate_descriptor_ref(&template.reference)?;
             if !templates.insert(&template.reference.key) {
-                return Err(GraphRegistryError::KeyConflict(
-                    template.reference.key.clone(),
-                ));
+                return Err(GraphRegistryError::KeyConflict(template.reference.key.clone()));
             }
             let document = &template.document;
-            let message =
-                if document.domain != self.domain || document.domain_version != self.version {
-                    Some(format!(
-                        "it is a document of '{}' version {}",
-                        document.domain.key, document.domain_version
-                    ))
-                } else {
-                    validate_core(document)
-                        .iter()
-                        .find(|diagnostic| diagnostic.severity == DiagnosticSeverity::Error)
-                        .map(|diagnostic| diagnostic.message.clone())
-                };
+            let message = if document.domain != self.domain || document.domain_version != self.version {
+                Some(format!(
+                    "it is a document of '{}' version {}",
+                    document.domain.key, document.domain_version
+                ))
+            } else {
+                validate_core(document)
+                    .iter()
+                    .find(|diagnostic| diagnostic.severity == DiagnosticSeverity::Error)
+                    .map(|diagnostic| diagnostic.message.clone())
+            };
             if let Some(message) = message {
                 return Err(GraphRegistryError::Template {
                     template: template.reference.key.clone(),
@@ -171,10 +168,7 @@ impl GraphSchema {
         Ok(())
     }
 
-    fn validate_point_surface(
-        &self,
-        surface: &GraphPointSurface,
-    ) -> Result<(), GraphRegistryError> {
+    fn validate_point_surface(&self, surface: &GraphPointSurface) -> Result<(), GraphRegistryError> {
         let invalid = |message: String| GraphRegistryError::PointSurface {
             node_kind: surface.node_kind.key.clone(),
             message,
@@ -182,21 +176,10 @@ impl GraphSchema {
         let kind = self
             .node_kind(&surface.node_kind.key)
             .ok_or_else(|| invalid("the schema declares no such node kind".to_string()))?;
-        let properties = [
-            Some(&surface.list),
-            Some(&surface.x_range),
-            surface.y_range.as_ref(),
-        ];
+        let properties = [Some(&surface.list), Some(&surface.x_range), surface.y_range.as_ref()];
         for property in properties.into_iter().flatten() {
-            if !kind
-                .properties
-                .iter()
-                .any(|held| held.reference == *property)
-            {
-                return Err(invalid(format!(
-                    "the kind declares no property '{}'",
-                    property.key
-                )));
+            if !kind.properties.iter().any(|held| held.reference == *property) {
+                return Err(invalid(format!("the kind declares no property '{}'", property.key)));
             }
         }
         Ok(())
@@ -207,9 +190,7 @@ impl GraphSchema {
     }
 
     pub fn template(&self, key: &DescriptorKey) -> Option<&GraphTemplate> {
-        self.templates
-            .iter()
-            .find(|template| &template.reference.key == key)
+        self.templates.iter().find(|template| &template.reference.key == key)
     }
 
     pub fn edge_kind(&self, key: &DescriptorKey) -> Option<&EdgeKindDescriptor> {
@@ -219,15 +200,12 @@ impl GraphSchema {
     /// Whether a node of `kind` holds a nested region: some kind may stand
     /// inside it.
     pub fn holds_region(&self, kind: &DescriptorRef) -> bool {
-        self.nodes
-            .iter()
-            .any(|node| node.semantic_parents.contains(kind))
+        self.nodes.iter().any(|node| node.semantic_parents.contains(kind))
     }
 
     /// Whether the children of a node of `kind` are ordered.
     pub fn orders_children(&self, kind: &DescriptorRef) -> bool {
-        self.node_kind(&kind.key)
-            .is_some_and(|kind| kind.ordered_children)
+        self.node_kind(&kind.key).is_some_and(|kind| kind.ordered_children)
     }
 
     /// The edge kind that joins ports of `data_type`: the first that names

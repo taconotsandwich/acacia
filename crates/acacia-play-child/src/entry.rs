@@ -102,27 +102,17 @@ where
     I: IntoIterator,
     I::Item: Into<OsString>,
 {
-    execute_command(
-        Command::parse(args).map_err(|error| error.to_string())?,
-        serve,
-    )
+    execute_command(Command::parse(args).map_err(|error| error.to_string())?, serve)
 }
 
-fn execute_command(
-    command: Command,
-    serve: impl FnOnce() -> Result<(), String>,
-) -> Result<(), String> {
+fn execute_command(command: Command, serve: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
     match command {
         Command::Serve => serve(),
-        Command::ProjectTests => {
-            Err("project tests require the project-tests worker entry point".into())
-        }
+        Command::ProjectTests => Err("project tests require the project-tests worker entry point".into()),
         Command::EmitEditorDeclarations(path) => {
             emit::emit_editor_declarations(&path).map_err(|error| error.to_string())
         }
-        Command::EmitScriptManifests(path) => {
-            emit::emit_script_manifests(&path).map_err(|error| error.to_string())
-        }
+        Command::EmitScriptManifests(path) => emit::emit_script_manifests(&path).map_err(|error| error.to_string()),
     }
 }
 

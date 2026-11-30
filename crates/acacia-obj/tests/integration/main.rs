@@ -34,8 +34,7 @@ struct Imported {
 fn import_obj(name: &str) -> Imported {
     import_obj_with_settings(
         name,
-        acacia_model_import::model_import_settings_schema(acacia_obj::model_import_capabilities())
-            .defaults(),
+        acacia_model_import::model_import_settings_schema(acacia_obj::model_import_capabilities()).defaults(),
     )
 }
 
@@ -172,18 +171,9 @@ fn obj_materials_texture_and_inputs() {
         .get("base_color_sampler")
         .and_then(|value| value.as_table())
         .expect("OBJ diffuse sampler");
-    assert_eq!(
-        sampler.get("wrap_u").and_then(|value| value.as_str()),
-        Some("repeat")
-    );
-    assert_eq!(
-        sampler.get("wrap_v").and_then(|value| value.as_str()),
-        Some("repeat")
-    );
-    assert_eq!(
-        sampler.get("mag").and_then(|value| value.as_str()),
-        Some("linear")
-    );
+    assert_eq!(sampler.get("wrap_u").and_then(|value| value.as_str()), Some("repeat"));
+    assert_eq!(sampler.get("wrap_v").and_then(|value| value.as_str()), Some("repeat"));
+    assert_eq!(sampler.get("mag").and_then(|value| value.as_str()), Some("linear"));
     assert!(
         !blue.contains_key("albedo_texture"),
         "the color-only material has no diffuse map"
@@ -205,16 +195,11 @@ fn obj_materials_texture_and_inputs() {
     // source identities agree and the importer does not re-run on every pass.
     let mut registered = source_inputs.clone();
     registered.sort();
-    let asset_root = fixtures_dir()
-        .canonicalize()
-        .expect("canonical fixture root");
-    let mut declared = acacia_obj::obj_model_input_files(&asset_root.join("cube.obj"), &asset_root)
-        .expect("load OBJ inputs");
+    let asset_root = fixtures_dir().canonicalize().expect("canonical fixture root");
+    let mut declared =
+        acacia_obj::obj_model_input_files(&asset_root.join("cube.obj"), &asset_root).expect("load OBJ inputs");
     declared.sort();
-    assert_eq!(
-        declared, registered,
-        "analyze must equal the set import registers"
-    );
+    assert_eq!(declared, registered, "analyze must equal the set import registers");
 }
 
 // -- object/group structure -> node hierarchy --------------------------------
@@ -245,11 +230,10 @@ fn obj_node_structure() {
 
 #[test]
 fn selected_catalog_pipeline_is_applied() {
-    let mut values =
-        acacia_model_import::model_import_settings_schema(acacia_obj::model_import_capabilities())
-            .defaults()
-            .values()
-            .clone();
+    let mut values = acacia_model_import::model_import_settings_schema(acacia_obj::model_import_capabilities())
+        .defaults()
+        .values()
+        .clone();
     values.insert(
         "material_pipeline".to_string(),
         acacia_asset::ImporterSettingValue::String("unlit".to_string()),
@@ -265,8 +249,7 @@ fn selected_catalog_pipeline_is_applied() {
         .collect::<Vec<_>>();
     assert_eq!(materials.len(), 2);
     assert!(materials.iter().all(|material| {
-        material.get("type").and_then(acacia_binary::Value::as_str)
-            == Some("acacia.material.unlitmaterial")
+        material.get("type").and_then(acacia_binary::Value::as_str) == Some("acacia.material.unlitmaterial")
     }));
 }
 
@@ -313,11 +296,7 @@ mod mesh_feature {
         assert_eq!(result.outputs[0].type_name, "acacia.mesh.mesh");
 
         let meshes = mesh_outputs(&result);
-        assert_eq!(
-            meshes.len(),
-            2,
-            "expected one mesh asset per material group"
-        );
+        assert_eq!(meshes.len(), 2, "expected one mesh asset per material group");
 
         // Three quads per group -> 6 triangles -> 18 corner indices.
         for output in &meshes {

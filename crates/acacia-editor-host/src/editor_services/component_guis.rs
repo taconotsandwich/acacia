@@ -22,10 +22,7 @@ impl EditorServices {
         self.component_section_provider(&section)
     }
 
-    fn component_section_provider(
-        &self,
-        section: &ComponentEditorSection,
-    ) -> Result<ExtensionProvider, String> {
+    fn component_section_provider(&self, section: &ComponentEditorSection) -> Result<ExtensionProvider, String> {
         let invocations = self.extension_invocations.borrow();
         match &section.field {
             Some(field) => invocations.field_drawer(&field.attribute),
@@ -67,12 +64,10 @@ impl EditorServices {
             let _scope = self.extension_scope();
             let result = match provider {
                 ExtensionProvider::CoreClr => {
-                    managed_editor::show_component_editor_sections(&wanted)
-                        .map_err(|error| error.to_string())
+                    managed_editor::show_component_editor_sections(&wanted).map_err(|error| error.to_string())
                 }
                 provider => (|| {
-                    let request = managed_editor::section_request_json(&wanted)
-                        .map_err(|error| error.to_string())?;
+                    let request = managed_editor::section_request_json(&wanted).map_err(|error| error.to_string())?;
                     let value = self.call_rust_editor(
                         provider,
                         "inspectorShow",
@@ -85,28 +80,17 @@ impl EditorServices {
                 })(),
             };
             let guis = result.unwrap_or_else(|error| {
-                self.session
-                    .borrow_mut()
-                    .push_console_entry(ConsoleEntry::error(
-                        format!(
-                            "The component editors could not show their inspector GUIs: {error}"
-                        ),
-                        "component editors",
-                    ));
-                wanted
-                    .into_iter()
-                    .map(ComponentEditorGui::default_rows)
-                    .collect()
+                self.session.borrow_mut().push_console_entry(ConsoleEntry::error(
+                    format!("The component editors could not show their inspector GUIs: {error}"),
+                    "component editors",
+                ));
+                wanted.into_iter().map(ComponentEditorGui::default_rows).collect()
             });
             for gui in guis {
                 layouts.insert(gui.section.id(), gui);
             }
             if provider != ExtensionProvider::CoreClr {
-                self.report_rust_result(self.call_rust_editor(
-                    provider,
-                    "inspectorFailures",
-                    serde_json::Value::Null,
-                ));
+                self.report_rust_result(self.call_rust_editor(provider, "inspectorFailures", serde_json::Value::Null));
             }
         }
         let guis = sections

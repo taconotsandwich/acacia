@@ -37,9 +37,7 @@ fn bind_voice(
     volume: bool,
     entity: Entity,
 ) -> Result<(), TweenError> {
-    let state = world
-        .get_resource::<AudioState>()
-        .ok_or(TweenError::MissingBinding)?;
+    let state = world.get_resource::<AudioState>().ok_or(TweenError::MissingBinding)?;
     let mut voices = state
         .tracked_audio_sources
         .iter()

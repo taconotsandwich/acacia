@@ -120,11 +120,10 @@ pub unsafe extern "C" fn acacia_http_server_complete(
             Ok(limits) => limits,
             Err(code) => return code,
         };
-    let header_frame_len =
-        match bounded_len("header_frame", header_frame_len, max_header_frame_bytes) {
-            Ok(len) => len,
-            Err(code) => return code,
-        };
+    let header_frame_len = match bounded_len("header_frame", header_frame_len, max_header_frame_bytes) {
+        Ok(len) => len,
+        Err(code) => return code,
+    };
     // SAFETY: C# passes `header_frame_ptr` as `header_frame_len` readable bytes.
     let header_frame = match unsafe { abi::slice(header_frame_ptr, header_frame_len) } {
         Ok(frame) => frame,

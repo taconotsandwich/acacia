@@ -94,21 +94,15 @@ fn locate_version(value: Option<OsString>, version: &str) -> Result<PathBuf, Mis
         return Err(Missing::Misconfigured("the value is empty".to_owned()));
     }
     // Absolute, so a bare name is a file here rather than a PATH lookup.
-    let path = path::absolute(&value).map_err(|error| {
-        Missing::Misconfigured(format!("{}: {error}", Path::new(&value).display()))
-    })?;
+    let path = path::absolute(&value)
+        .map_err(|error| Missing::Misconfigured(format!("{}: {error}", Path::new(&value).display())))?;
     if !path.is_file() {
-        return Err(Missing::Misconfigured(format!(
-            "{} is not a file",
-            path.display()
-        )));
+        return Err(Missing::Misconfigured(format!("{} is not a file", path.display())));
     }
     let output = Command::new(&path)
         .arg("--version")
         .output()
-        .map_err(|error| {
-            Missing::Misconfigured(format!("{} could not be spawned: {error}", path.display()))
-        })?;
+        .map_err(|error| Missing::Misconfigured(format!("{} could not be spawned: {error}", path.display())))?;
     if !output.status.success() {
         return Err(Missing::Misconfigured(format!(
             "`{} --version` exited with {}: {:?}",

@@ -18,11 +18,7 @@ enum Line<'a> {
 /// Fences may be indented past Markdown's three spaces, because a list item's
 /// content sits further in.
 fn opening_fence(line: &str) -> Option<(char, usize, &str, &str)> {
-    let marker = line
-        .trim_start()
-        .chars()
-        .next()
-        .filter(|c| "`~".contains(*c))?;
+    let marker = line.trim_start().chars().next().filter(|c| "`~".contains(*c))?;
     let indent = line.len() - line.trim_start().len();
     let length = line[indent..].chars().take_while(|c| *c == marker).count();
     let (fence, info) = line.split_at(indent + length);
@@ -73,9 +69,8 @@ fn shift_heading(line: &str, parent: usize) -> String {
     let text = line.trim_start();
     let level = text.chars().take_while(|c| *c == '#').count();
     let rest = &text[level..];
-    let is_heading = (1..=6).contains(&level)
-        && line.len() - text.len() <= 3
-        && (rest.is_empty() || rest.starts_with(' '));
+    let is_heading =
+        (1..=6).contains(&level) && line.len() - text.len() <= 3 && (rest.is_empty() || rest.starts_with(' '));
     if is_heading {
         format!("{}{rest}", "#".repeat((level + parent).min(6)))
     } else {
@@ -91,13 +86,7 @@ fn is_rust_fence(info: &str) -> bool {
         .all(|token| {
             matches!(
                 token,
-                "rust"
-                    | "ignore"
-                    | "no_run"
-                    | "should_panic"
-                    | "compile_fail"
-                    | "standalone_crate"
-                    | "test_harness"
+                "rust" | "ignore" | "no_run" | "should_panic" | "compile_fail" | "standalone_crate" | "test_harness"
             ) || token.starts_with("edition")
                 || token.starts_with("ignore-")
         })
@@ -181,11 +170,7 @@ fn is_paragraph_text(line: &str) -> bool {
     !line.trim().is_empty() && reference_definition(line).is_none()
 }
 
-fn end_paragraph(
-    paragraph: &mut Vec<&str>,
-    rewritten: &mut Vec<String>,
-    resolve: &dyn Fn(&str) -> Option<LinkTarget>,
-) {
+fn end_paragraph(paragraph: &mut Vec<&str>, rewritten: &mut Vec<String>, resolve: &dyn Fn(&str) -> Option<LinkTarget>) {
     if !paragraph.is_empty() {
         rewritten.push(rewrite_text(&paragraph.join("\n"), resolve));
         paragraph.clear();

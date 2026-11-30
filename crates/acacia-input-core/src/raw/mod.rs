@@ -41,26 +41,17 @@ impl RawDeviceState {
     }
 
     pub fn connect_gamepad(&mut self, device_id: DeviceId, name: String, model: GamepadModel) {
-        if let Some(gamepad) = self
-            .gamepads
-            .iter_mut()
-            .find(|gamepad| gamepad.device_id == device_id)
-        {
+        if let Some(gamepad) = self.gamepads.iter_mut().find(|gamepad| gamepad.device_id == device_id) {
             gamepad.name = name;
             gamepad.model = model;
             gamepad.connected = true;
         } else {
-            self.gamepads
-                .push(GamepadState::new(device_id, name, model));
+            self.gamepads.push(GamepadState::new(device_id, name, model));
         }
     }
 
     pub fn disconnect_gamepad(&mut self, device_id: DeviceId) {
-        if let Some(gamepad) = self
-            .gamepads
-            .iter_mut()
-            .find(|gamepad| gamepad.device_id == device_id)
-        {
+        if let Some(gamepad) = self.gamepads.iter_mut().find(|gamepad| gamepad.device_id == device_id) {
             gamepad.disconnect();
         }
     }
@@ -77,10 +68,7 @@ impl RawDeviceState {
     }
 
     pub fn set_generic(&mut self, id: ControlId, value: ActionValue) {
-        let before = self
-            .generic_controls
-            .get(&id)
-            .is_some_and(ActionValue::as_bool);
+        let before = self.generic_controls.get(&id).is_some_and(ActionValue::as_bool);
         let after = value.as_bool();
         if after && !before {
             self.generic_started.insert(id);

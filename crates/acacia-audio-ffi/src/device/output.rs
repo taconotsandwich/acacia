@@ -18,12 +18,7 @@ use acacia_audio_device::AudioState;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_output_fallback_backend() -> i32 {
-    status::read(|state| {
-        state
-            .output_fallback_backend()
-            .map_or(255, |backend| backend as i32)
-    })
-    .unwrap_or(-1)
+    status::read(|state| state.output_fallback_backend().map_or(255, |backend| backend as i32)).unwrap_or(-1)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -63,8 +58,7 @@ pub unsafe extern "C" fn acacia_audio_get_session_error(out: *mut u8, capacity: 
     // SAFETY: the caller passes `out` as null or writable for `capacity`
     // bytes, as this export's contract states.
     let out = unsafe { abi::query_out_slice(out, capacity) };
-    status::read(|state| value::copy_text(state.session_error().as_deref().unwrap_or(""), out))
-        .unwrap_or(-1)
+    status::read(|state| value::copy_text(state.session_error().as_deref().unwrap_or(""), out)).unwrap_or(-1)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -208,11 +202,7 @@ pub unsafe extern "C" fn acacia_audio_get_output_device_name(out: *mut u8, capac
     // bytes, as this export's contract states.
     let out = unsafe { abi::query_out_slice(out, capacity) };
     copy_state_text(
-        |state| {
-            state
-                .output_format()
-                .map_or("", |format| &format.device_name)
-        },
+        |state| state.output_format().map_or("", |format| &format.device_name),
         out,
     )
 }
@@ -238,11 +228,7 @@ pub unsafe extern "C" fn acacia_audio_get_output_error(out: *mut u8, capacity: i
 /// `device` must be null or point to `len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_switch_output_device(
-    device: *const u8,
-    len: i32,
-    backend: u8,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_switch_output_device(device: *const u8, len: i32, backend: u8) -> StatusCode {
     let backend = match backend {
         255 => None,
         value => match acacia_audio_mixer::backend::AudioBackend::try_from(value) {

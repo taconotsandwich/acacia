@@ -38,8 +38,7 @@ pub(super) fn emit_background_image(
         // that place an image have nothing to place: it fills the clipped box,
         // and its own colour line is where it varies.
         BackgroundImage::Gradient(gradient) => {
-            geo.gradients
-                .extend(gradient_quad(gradient, background, opacity));
+            geo.gradients.extend(gradient_quad(gradient, background, opacity));
         }
     }
 }
@@ -53,22 +52,14 @@ pub(super) fn emit_background_image(
 /// colour line whose length the box decides. Nothing is resolved twice -- the
 /// normalized gradient that comes out is the whole of what the ramp cache and
 /// the shader are given.
-pub(super) fn gradient_quad(
-    gradient: &Gradient,
-    box_: &PaintedBox,
-    opacity: f32,
-) -> Option<UiGradientQuad> {
+pub(super) fn gradient_quad(gradient: &Gradient, box_: &PaintedBox, opacity: f32) -> Option<UiGradientQuad> {
     let size = [box_.rect.width, box_.rect.height];
     let geometry = paint_geometry(gradient.geometry, size);
     let mut stops = paint_stops(gradient, geometry, size);
     // The ramp stores eight-bit channels. Keep a shared low opacity in the
     // floating-point draw color so faint stops retain the full alpha range
     // during ramp interpolation instead of collapsing to a few levels.
-    let alpha_scale = stops
-        .iter()
-        .map(|stop| stop.color[3])
-        .fold(0.0, f32::max)
-        .min(1.0);
+    let alpha_scale = stops.iter().map(|stop| stop.color[3]).fold(0.0, f32::max).min(1.0);
     if alpha_scale > 0.0 && alpha_scale < 1.0 {
         for stop in &mut stops {
             stop.color[3] /= alpha_scale;
@@ -130,17 +121,11 @@ fn paint_geometry(geometry: GradientGeometry, size: [f32; 2]) -> acacia_ui_paint
                 RadialGradientShape::Circle => acacia_ui_api::UiRadialGradientShape::Circle,
                 RadialGradientShape::Ellipse => acacia_ui_api::UiRadialGradientShape::Ellipse,
             },
-            center: [
-                center_fraction(center.x, size[0]),
-                center_fraction(center.y, size[1]),
-            ],
+            center: [center_fraction(center.x, size[0]), center_fraction(center.y, size[1])],
         },
         GradientGeometry::Conic { from, center } => acacia_ui_paint::GradientGeometry::Conic {
             from: acacia_ui_api::UiAngle::radians(from.radians()),
-            center: [
-                center_fraction(center.x, size[0]),
-                center_fraction(center.y, size[1]),
-            ],
+            center: [center_fraction(center.x, size[0]), center_fraction(center.y, size[1])],
         },
     }
 }
@@ -180,9 +165,7 @@ fn center_fraction(axis: BackgroundPositionAxis, extent: f32) -> f32 {
         return 0.0;
     }
     let offset = match axis {
-        BackgroundPositionAxis::Offset(length) | BackgroundPositionAxis::Start(length) => {
-            resolve_lp(&length, extent)
-        }
+        BackgroundPositionAxis::Offset(length) | BackgroundPositionAxis::Start(length) => resolve_lp(&length, extent),
         BackgroundPositionAxis::End(length) => extent - resolve_lp(&length, extent),
     };
     offset / extent

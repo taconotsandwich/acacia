@@ -57,11 +57,7 @@ pub(super) struct RetargetPreviewState {
 }
 
 impl RetargetPreviewState {
-    pub fn new(
-        clip_id: AssetId,
-        time: f32,
-        player: Result<RetargetMotionPreview, RetargetAuthoringError>,
-    ) -> Self {
+    pub fn new(clip_id: AssetId, time: f32, player: Result<RetargetMotionPreview, RetargetAuthoringError>) -> Self {
         let mut state = Self {
             snapshot: RetargetPreviewSnapshot {
                 clip_id,
@@ -76,9 +72,7 @@ impl RetargetPreviewState {
             Ok(player) => {
                 state.snapshot.duration = player.duration();
                 state.player = Some(player);
-                if let Err(error) =
-                    state.scrub(state.snapshot.time.clamp(0.0, state.snapshot.duration))
-                {
+                if let Err(error) = state.scrub(state.snapshot.time.clamp(0.0, state.snapshot.duration)) {
                     state.snapshot.pose = Err(error.to_string());
                 }
             }
@@ -163,10 +157,7 @@ impl RetargetMotionPreview {
     }
 
     /// Load the imported segments a streamed clip reads its tracks from.
-    pub fn with_segments(
-        mut self,
-        segments: Vec<(AssetId, Vec<u8>)>,
-    ) -> Result<Self, RetargetAuthoringError> {
+    pub fn with_segments(mut self, segments: Vec<(AssetId, Vec<u8>)>) -> Result<Self, RetargetAuthoringError> {
         for (id, bytes) in segments {
             let segment = self.server.load_from_bytes::<ClipSegment>(id, &bytes);
             if let Some(error) = segment.error() {
@@ -238,11 +229,7 @@ pub(crate) fn pose_frame(
             *usize::try_from(parent)
                 .ok()
                 .and_then(|index| matrices.get(index))
-                .ok_or_else(|| {
-                    RetargetAuthoringError::Source(format!(
-                        "invalid preview parent at bone {index}"
-                    ))
-                })?
+                .ok_or_else(|| RetargetAuthoringError::Source(format!("invalid preview parent at bone {index}")))?
         };
         let matrix = model * transform.to_mat4();
         if !matrix.is_finite() {

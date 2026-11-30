@@ -6,7 +6,11 @@ mod cancellation;
 mod paths;
 
 fn build_context(project: &Path) -> BuildContext {
-    std::fs::write(project.join("acacia.toml"), "[project]\nname = \"graph-control\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n").unwrap();
+    std::fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = \"graph-control\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
     BuildContext::new(
         project,
         crate::platform::BuildProfile::Dev,
@@ -98,11 +102,7 @@ fn tool_projects_admit_authoring_without_weakening_runtime_or_backend_guards() {
     ]);
     graph.packages.insert(
         "acacia-runtime".into(),
-        BTreeSet::from([
-            "authoring".into(),
-            "hot-reload".into(),
-            "native-plugin-dylib".into(),
-        ]),
+        BTreeSet::from(["authoring".into(), "hot-reload".into(), "native-plugin-dylib".into()]),
     );
     validate_release_graph(
         &graph,
@@ -152,12 +152,7 @@ fn project_kind_is_explicit_and_defaults_to_runtime() {
     let manifest: acacia_project::manifest::ProjectManifest =
         toml::from_str("[project]\nname = 'application'\nkind = 'tool'\n").unwrap();
     assert_eq!(manifest.project.kind, ProjectKind::Tool);
-    assert!(
-        toml::from_str::<acacia_project::manifest::ProjectManifest>(
-            "[project]\nkind = 'unchecked'\n"
-        )
-        .is_err()
-    );
+    assert!(toml::from_str::<acacia_project::manifest::ProjectManifest>("[project]\nkind = 'unchecked'\n").is_err());
 }
 
 #[test]
@@ -181,11 +176,7 @@ fn tool_offscreen_backends_do_not_change_the_application_backend() {
         )
         .is_err()
     );
-    graph
-        .packages
-        .get_mut("acacia-gpu")
-        .unwrap()
-        .insert("wgpu".into());
+    graph.packages.get_mut("acacia-gpu").unwrap().insert("wgpu".into());
     assert!(
         validate_release_graph(
             &graph,
@@ -210,30 +201,13 @@ fn only_tools_may_link_the_wgpu_alternative_next_to_the_native_backend() {
             .get_mut("acacia-gpu")
             .unwrap()
             .insert("wgpu-alternative".into());
-        validate_release_graph(&graph, target, BuildHostKind::Std, ProjectKind::Tool, false)
-            .unwrap();
-        assert!(
-            validate_release_graph(
-                &graph,
-                target,
-                BuildHostKind::Std,
-                ProjectKind::Runtime,
-                false
-            )
-            .is_err()
-        );
+        validate_release_graph(&graph, target, BuildHostKind::Std, ProjectKind::Tool, false).unwrap();
+        assert!(validate_release_graph(&graph, target, BuildHostKind::Std, ProjectKind::Runtime, false).is_err());
     }
 }
 
 fn assert_no_std_error(graph: &ReleaseGraph, target: TargetPlatform, finding: &str) {
-    let error = validate_release_graph(
-        graph,
-        target,
-        BuildHostKind::NoStd,
-        ProjectKind::Runtime,
-        false,
-    )
-    .unwrap_err();
+    let error = validate_release_graph(graph, target, BuildHostKind::NoStd, ProjectKind::Runtime, false).unwrap_err();
     assert!(matches!(
         &error,
         CliError::GeneratedNoStdHostGraphStdWidening {
@@ -268,10 +242,7 @@ acacia-app v0.1.0 (/tmp/acacia-app)\tauthoring (*)
         ])
     );
     assert!(graph.packages["acacia-runtime-host"].is_empty());
-    assert_eq!(
-        graph.packages["serde_derive"],
-        BTreeSet::from(["default".to_string()])
-    );
+    assert_eq!(graph.packages["serde_derive"], BTreeSet::from(["default".to_string()]));
     assert!(graph.packages["libloading"].is_empty());
 }
 
@@ -331,11 +302,7 @@ fn release_graph_allows_the_managed_loader_without_native_plugin_loading() {
         .get_mut("acacia-script-cs")
         .unwrap()
         .insert("dotnet".into());
-    graph
-        .packages
-        .get_mut("acacia-dylib")
-        .unwrap()
-        .insert("loader".into());
+    graph.packages.get_mut("acacia-dylib").unwrap().insert("loader".into());
     validate_release_graph(
         &graph,
         TargetPlatform::Linux,
@@ -365,11 +332,7 @@ fn release_graph_allows_the_managed_loader_without_native_plugin_loading() {
         .get_mut("acacia-runtime")
         .unwrap()
         .remove("native-plugin-dylib");
-    graph
-        .packages
-        .get_mut("acacia-script-cs")
-        .unwrap()
-        .remove("dotnet");
+    graph.packages.get_mut("acacia-script-cs").unwrap().remove("dotnet");
     assert!(
         validate_release_graph(
             &graph,
@@ -390,11 +353,7 @@ fn release_graph_loads_plugins_only_when_built_libraries_ship() {
         ("acacia-runtime", "native-plugin-dylib"),
         ("acacia-dylib", "loader"),
     ] {
-        graph
-            .packages
-            .get_mut(package)
-            .unwrap()
-            .insert(feature.into());
+        graph.packages.get_mut(package).unwrap().insert(feature.into());
     }
     let validate = |graph: &ReleaseGraph, dylib_plugins| {
         validate_release_graph(
@@ -502,10 +461,7 @@ fn release_graph_allows_a_headless_graph_without_any_backend() {
 #[test]
 fn no_std_graph_rejects_the_std_runtime() {
     let graph = graph_from_metadata(
-        &[
-            ("host", "acacia-runtime-host"),
-            ("runtime", "acacia-runtime"),
-        ],
+        &[("host", "acacia-runtime-host"), ("runtime", "acacia-runtime")],
         &[("host", &[], &[]), ("runtime", &[], &[])],
     );
 
@@ -529,11 +485,7 @@ fn no_std_graph_rejects_std_features_on_engine_crates() {
         &[("host", &[], &[]), ("engine", &[], &["alloc", "std"])],
     );
 
-    assert_no_std_error(
-        &graph,
-        TargetPlatform::Linux,
-        "feature 'acacia-engine::std'",
-    );
+    assert_no_std_error(&graph, TargetPlatform::Linux, "feature 'acacia-engine::std'");
 }
 
 #[test]
@@ -551,11 +503,7 @@ fn no_std_graph_allows_libc_for_desktop_shells_only() {
         false,
     )
     .unwrap();
-    assert_no_std_error(
-        &graph,
-        TargetPlatform::Bare,
-        "package 'libc' for bare target",
-    );
+    assert_no_std_error(&graph, TargetPlatform::Bare, "package 'libc' for bare target");
 }
 
 #[test]

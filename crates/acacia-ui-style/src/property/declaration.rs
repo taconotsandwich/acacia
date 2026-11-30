@@ -12,9 +12,7 @@
 
 use super::*;
 use crate::dimension::Angle;
-use crate::transform::{
-    BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate,
-};
+use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
 
 #[derive(Debug, Clone, PartialEq)]

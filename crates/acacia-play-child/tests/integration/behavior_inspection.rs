@@ -19,10 +19,7 @@ fn play_child() -> PathBuf {
             Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../../target/acacia-dev/play-child-fixture/debug/acacia-play-child")
         });
-    assert!(
-        child.is_file(),
-        "stage the compiled play child at {child:?}"
-    );
+    assert!(child.is_file(), "stage the compiled play child at {child:?}");
     child
 }
 
@@ -30,8 +27,8 @@ fn play_child() -> PathBuf {
 fn the_compiled_child_answers_for_the_behavior_domain() {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().expect("a project directory");
-    let mut backend = IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT)
-        .expect("the compiled child must spawn");
+    let mut backend =
+        IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT).expect("the compiled child must spawn");
     backend
         .enter(&minimal_world(), project.path())
         .expect("the compiled child must enter the world");

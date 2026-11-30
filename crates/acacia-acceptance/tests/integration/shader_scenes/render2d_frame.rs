@@ -6,12 +6,11 @@ use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_gpu::{GpuDevice, TextureFormat, TextureStore};
 use acacia_loader::Handle;
 use acacia_render::{
-    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderPipeline,
-    RenderTargetSettings, ScreenSize, feature::RenderFeature,
+    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderPipeline, RenderTargetSettings,
+    ScreenSize, feature::RenderFeature,
 };
 use acacia_render2d::{
-    Camera2D, PixelsPerUnit, Rect2, RenderPlugin2D, SpritePlugin, SpriteRenderResources,
-    SpritesFeature, TextureAtlas,
+    Camera2D, PixelsPerUnit, Rect2, RenderPlugin2D, SpritePlugin, SpriteRenderResources, SpritesFeature, TextureAtlas,
 };
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
 use acacia_shader_aot::build_shader_library;
@@ -25,10 +24,7 @@ use glam::{IVec2, UVec2, Vec2};
 
 /// The shader variants a 2D app with tilemaps draws with.
 pub(super) const RENDER2D_REGISTRIES: &[(&str, &[ShaderVariantSet])] = &[
-    (
-        "acacia-render2d",
-        acacia_render2d::pipeline::RENDER2D_SHADER_VARIANTS,
-    ),
+    ("acacia-render2d", acacia_render2d::pipeline::RENDER2D_SHADER_VARIANTS),
     ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
 ];
 
@@ -43,22 +39,14 @@ pub(super) fn tilemap_app(gpu: &GpuDevice) -> App {
 /// A 64x64 2D app drawing through `pipeline` with the shaders of
 /// `registries`, one world unit to a pixel, with nothing to draw and no
 /// camera.
-pub(super) fn render2d_app(
-    gpu: &GpuDevice,
-    registries: &[CrateRegistry],
-    pipeline: RenderPipeline,
-) -> App {
+pub(super) fn render2d_app(gpu: &GpuDevice, registries: &[CrateRegistry], pipeline: RenderPipeline) -> App {
     let mut app = render2d_resources(gpu, registries, pipeline);
     add_render2d_plugins(&mut app);
     app
 }
 
 /// The app [`render2d_app`] builds, without its plugins.
-pub(super) fn render2d_resources(
-    gpu: &GpuDevice,
-    registries: &[CrateRegistry],
-    pipeline: RenderPipeline,
-) -> App {
+pub(super) fn render2d_resources(gpu: &GpuDevice, registries: &[CrateRegistry], pipeline: RenderPipeline) -> App {
     let shaders = Arc::new(build_shader_library(registries, &[shader_backend(gpu)]).unwrap());
     let mut app = App::new();
     app.add_resource(gpu.clone());
@@ -93,10 +81,7 @@ pub(super) fn spawn_tile(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) {
     let tileset = loaded(Tileset {
         atlas,
         tile_size: UVec2::splat(SIZE),
-        tiles: vec![TileDef::from_rect(Rect2::new(
-            Vec2::ZERO,
-            Vec2::splat(SIZE as f32),
-        ))],
+        tiles: vec![TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(SIZE as f32)))],
     });
     let mut tilemap = Tilemap2D::empty(
         tileset,
@@ -106,9 +91,7 @@ pub(super) fn spawn_tile(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) {
         0,
     );
     // Writing the first tile grows the empty bounds to that one cell.
-    tilemap
-        .set_tile(IVec2::new(0, 0), TileCell::new(0))
-        .unwrap();
+    tilemap.set_tile(IVec2::new(0, 0), TileCell::new(0)).unwrap();
     app.world.register_component::<Tilemap2D>("Tilemap2D");
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
@@ -168,8 +151,7 @@ fn fixture(gpu: &GpuDevice) -> App {
             ..Default::default()
         },
     );
-    app.world
-        .add_component(camera, GlobalTransform2D::default());
+    app.world.add_component(camera, GlobalTransform2D::default());
     app
 }
 
@@ -205,13 +187,7 @@ fn tilemap_draw_matches_drawable_acquired_after_update_and_changed_between_frame
             format,
         ));
         app.run_frame(FrameExecution::RenderOnly);
-        assert_eq!(
-            app.world
-                .resource::<TilemapGpuPreparedFrame>()
-                .draws()
-                .len(),
-            1
-        );
+        assert_eq!(app.world.resource::<TilemapGpuPreparedFrame>().draws().len(), 1);
 
         let mut graph = RenderGraph::new(SIZE, SIZE);
         graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, output);
@@ -231,14 +207,8 @@ fn tilemap_draw_matches_drawable_acquired_after_update_and_changed_between_frame
                 &app.world,
             )
             .expect("submit the production tilemap painter pass");
-        assert_eq!(
-            app.world.resource::<SpriteRenderResources>().color_format,
-            format
-        );
-        assert_eq!(
-            app.world.resource::<TilemapRenderResources>().color_format,
-            format
-        );
+        assert_eq!(app.world.resource::<SpriteRenderResources>().color_format, format);
+        assert_eq!(app.world.resource::<TilemapRenderResources>().color_format, format);
         let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
             &gpu,
             textures.texture(output).unwrap(),
@@ -255,11 +225,7 @@ fn tilemap_draw_matches_drawable_acquired_after_update_and_changed_between_frame
             (20, 40, [0, 0, 0, 255]),
         ] {
             let start = ((y * SIZE + x) * 4) as usize;
-            assert_eq!(
-                &pixels[start..start + 4],
-                &expected,
-                "{format:?} pixel ({x}, {y})"
-            );
+            assert_eq!(&pixels[start..start + 4], &expected, "{format:?} pixel ({x}, {y})");
         }
         app.world.insert_resource(textures);
     }

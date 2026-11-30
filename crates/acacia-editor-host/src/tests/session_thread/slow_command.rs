@@ -29,10 +29,7 @@ fn every_query_in_a_burst_answers_while_a_slow_command_is_held() {
         for burst in bursts {
             count += burst.join().expect("a query burst thread");
         }
-        assert!(
-            !release.done(),
-            "the command was released before the burst finished"
-        );
+        assert!(!release.done(), "the command was released before the burst finished");
         assert_eq!(count, 48);
         release.now();
 
@@ -55,9 +52,9 @@ fn every_query_in_a_burst_answers_while_a_slow_command_is_held() {
         );
         let _ = completed.send(());
     });
-    completion.recv_timeout(Duration::from_secs(10)).expect(
-        "query burst did not answer while the command was held before the correctness deadline",
-    );
+    completion
+        .recv_timeout(Duration::from_secs(10))
+        .expect("query burst did not answer while the command was held before the correctness deadline");
     caller.join().expect("the query burst caller");
 }
 
@@ -141,10 +138,7 @@ fn stopping_while_a_command_is_held_joins_after_it_and_leaves_queries_answering(
         outcome.is_ok(),
         "stopping a thread that was holding a command: {outcome:?}"
     );
-    assert!(
-        joined_after_release,
-        "stop joined before the held command was released"
-    );
+    assert!(joined_after_release, "stop joined before the held command was released");
 
     let query = handle.dispatch(EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE));
     assert_eq!(

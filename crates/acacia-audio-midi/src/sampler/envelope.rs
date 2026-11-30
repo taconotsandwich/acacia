@@ -31,16 +31,14 @@ impl Envelope {
             && self.sustain.is_finite()
             && (0.0..=1.0).contains(&self.sustain)
             && self.released.is_some() == released
-            && self.released.is_none_or(|(at, level)| {
-                at <= self.age && level.is_finite() && (0.0..=1.0).contains(&level)
-            })
+            && self
+                .released
+                .is_none_or(|(at, level)| at <= self.age && level.is_finite() && (0.0..=1.0).contains(&level))
     }
 
     pub fn new(value: MidiEnvelope, kind: EnvelopeKind, key: u8, velocity: u8, rate: u32) -> Self {
         let scaled = |seconds: f32, cents: f32, input: u8| {
-            f64::from(seconds)
-                * f64::from(rate)
-                * 2.0_f64.powf(f64::from(cents) * f64::from(input) / (128.0 * 1200.0))
+            f64::from(seconds) * f64::from(rate) * 2.0_f64.powf(f64::from(cents) * f64::from(input) / (128.0 * 1200.0))
         };
         Self {
             kind,
@@ -64,10 +62,7 @@ impl Envelope {
         if self.decay == 0.0 {
             return (self.sustain, false);
         }
-        (
-            (1.0 - (age - self.attack) / self.decay).max(self.sustain),
-            false,
-        )
+        ((1.0 - (age - self.attack) / self.decay).max(self.sustain), false)
     }
 
     fn level(&self) -> (f64, bool) {

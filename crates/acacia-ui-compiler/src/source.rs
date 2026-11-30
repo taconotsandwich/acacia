@@ -48,10 +48,7 @@ impl UiSourceDocument {
     /// the compiled document somewhere that path does not travel, such as an
     /// import naming each file by its project key, renames them before
     /// compiling. Compilation reads only these names, never the files again.
-    pub fn rename_documents<E>(
-        &mut self,
-        mut rename: impl FnMut(&str) -> Result<String, E>,
-    ) -> Result<(), E> {
+    pub fn rename_documents<E>(&mut self, mut rename: impl FnMut(&str) -> Result<String, E>) -> Result<(), E> {
         for document in &mut self.documents {
             *document = rename(document)?;
         }

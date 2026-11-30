@@ -69,9 +69,7 @@ impl DockSnapshot {
         let after = Self::capture(dock);
         let mut reset_input = Vec::new();
         for (panel, window) in &self.visible {
-            if !after.visible.contains(&(panel.clone(), window.clone()))
-                && !reset_input.contains(window)
-            {
+            if !after.visible.contains(&(panel.clone(), window.clone())) && !reset_input.contains(window) {
                 reset_input.push(window.clone());
             }
         }
@@ -86,11 +84,7 @@ impl DockSnapshot {
 }
 
 fn added(before: &[String], after: &[String]) -> Vec<String> {
-    after
-        .iter()
-        .filter(|id| !before.contains(id))
-        .cloned()
-        .collect()
+    after.iter().filter(|id| !before.contains(id)).cloned().collect()
 }
 
 #[cfg(test)]

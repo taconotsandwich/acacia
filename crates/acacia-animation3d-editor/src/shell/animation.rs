@@ -166,11 +166,7 @@ impl Animation {
         self.ik.preview_pointer(event, bounds, session)
     }
 
-    pub fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         if event.authored_id() == "animation-new" {
             if event.what() == (UiEventId::Command, UiEventPhase::End) {
                 self.new_open = !self.new_open;
@@ -214,25 +210,16 @@ impl Animation {
             return Some(result);
         }
         if event.what() == (UiEventId::Command, UiEventPhase::End) {
-            let command: Option<fn(&mut EditorSession) -> EditorCommandResult> =
-                match event.authored_id() {
-                    "animation-key-add" => {
-                        Some(<EditorSession as AnimationKeys>::add_animation_key_at_playhead)
-                    }
-                    "animation-key-remove" => {
-                        Some(<EditorSession as AnimationKeys>::remove_animation_key)
-                    }
-                    "animation-key-interpolation" => {
-                        Some(<EditorSession as AnimationKeys>::cycle_animation_key_interpolation)
-                    }
-                    "animation-source-copy" => {
-                        Some(<EditorSession as AnimationKeys>::make_editable_clip_copy)
-                    }
-                    "animation-source-refresh" => {
-                        Some(<EditorSession as AnimationKeys>::refresh_clip_from_source)
-                    }
-                    _ => None,
-                };
+            let command: Option<fn(&mut EditorSession) -> EditorCommandResult> = match event.authored_id() {
+                "animation-key-add" => Some(<EditorSession as AnimationKeys>::add_animation_key_at_playhead),
+                "animation-key-remove" => Some(<EditorSession as AnimationKeys>::remove_animation_key),
+                "animation-key-interpolation" => {
+                    Some(<EditorSession as AnimationKeys>::cycle_animation_key_interpolation)
+                }
+                "animation-source-copy" => Some(<EditorSession as AnimationKeys>::make_editable_clip_copy),
+                "animation-source-refresh" => Some(<EditorSession as AnimationKeys>::refresh_clip_from_source),
+                _ => None,
+            };
             if let Some(command) = command {
                 return Some(acacia_editor_ui::actions::result(session.command(command)?));
             }
@@ -240,9 +227,7 @@ impl Animation {
                 return Some(result);
             }
         }
-        if event.authored_id() == "animation-key"
-            && event.what() == (UiEventId::Command, UiEventPhase::End)
-        {
+        if event.authored_id() == "animation-key" && event.what() == (UiEventId::Command, UiEventPhase::End) {
             let index = event.item_text_key()?.parse().ok()?;
             session.with_session(move |session| session.select_animation_key(index))?;
             return Some(Ok(()));
@@ -252,10 +237,7 @@ impl Animation {
         };
         if event.what() == (UiEventId::Press, UiEventPhase::Start)
             && pointer.button == UiPointerButton::Primary
-            && matches!(
-                event.authored_id(),
-                "animation-scrub" | "animation-lane-scrub"
-            )
+            && matches!(event.authored_id(), "animation-scrub" | "animation-lane-scrub")
         {
             self.capture = Some(Capture {
                 source: event.source(),
@@ -323,20 +305,15 @@ impl ShellPanel for Animation {
         session: &SessionHandle,
         now: f64,
     ) -> Option<Result<(), String>> {
-        (Animation::observe(self, snapshot, frames, elements, visible, session)
-            | self.update(visible, now, session))
-        .then_some(Ok(()))
+        (Animation::observe(self, snapshot, frames, elements, visible, session) | self.update(visible, now, session))
+            .then_some(Ok(()))
     }
 
     fn cancel(&mut self, session: &SessionHandle) -> Result<bool, String> {
         Ok(Animation::cancel(self, session))
     }
 
-    fn reference_field(
-        &self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<(ReferenceField, UiElementId)> {
+    fn reference_field(&self, event: &UiActionEvent, session: &SessionHandle) -> Option<(ReferenceField, UiElementId)> {
         Animation::reference_field(self, event, session)
     }
 
@@ -349,11 +326,7 @@ impl ShellPanel for Animation {
         self.preview_pointer(event, bounds, session)
     }
 
-    fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         Animation::handle(self, event, session)
     }
 
@@ -370,15 +343,7 @@ impl ShellPanel for Animation {
         elements: &Elements,
         collections: &mut acacia_ui_script::UiCollectionRows,
     ) {
-        Animation::publish(
-            self,
-            commands,
-            document,
-            generation,
-            snapshot,
-            elements,
-            collections,
-        );
+        Animation::publish(self, commands, document, generation, snapshot, elements, collections);
     }
 
     fn thumbnails(

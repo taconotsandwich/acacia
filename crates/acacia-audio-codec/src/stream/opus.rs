@@ -240,8 +240,7 @@ impl AudioDecoder for OpusDecoder {
     }
 
     fn total_frames(&self) -> Option<u64> {
-        self.end_granule
-            .map(|end| end.saturating_sub(self.pre_skip))
+        self.end_granule.map(|end| end.saturating_sub(self.pre_skip))
     }
 
     fn sample_rate(&self) -> u32 {
@@ -259,14 +258,7 @@ impl AssetLoader for OpusLoader {
     type Asset = AudioClip;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AudioClip, AssetError> {
-        load_clip(
-            bytes,
-            ctx,
-            AudioCodec::Opus,
-            "Opus",
-            "opus",
-            OpusDecoder::new,
-        )
+        load_clip(bytes, ctx, AudioCodec::Opus, "Opus", "opus", OpusDecoder::new)
     }
 
     fn extensions(&self) -> &[&str] {

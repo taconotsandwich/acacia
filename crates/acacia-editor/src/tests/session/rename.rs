@@ -13,10 +13,7 @@ fn session() -> EditorSession {
 fn rename_captures_the_target_and_is_one_undoable_command() {
     let mut session = session();
     session.begin_node_rename("a");
-    assert_eq!(
-        session.snapshot().presentation.rename.unwrap().text,
-        "First"
-    );
+    assert_eq!(session.snapshot().presentation.rename.unwrap().text, "First");
     assert!(session.finish_node_rename("a", "Changed").is_success());
     assert!(!session.finish_node_rename("b", "Wrong").is_success());
     let nodes = session.snapshot().nodes;

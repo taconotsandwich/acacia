@@ -24,26 +24,14 @@ fn revealing_a_node_stands_in_its_region_and_selects_it_alone() {
     let (machine, inner, step) = nested(&mut session);
     let graph = document(&session).id.to_string();
     let other = created_node(&mut session, STATE);
-    assert_eq!(
-        selection(&session),
-        BTreeSet::from([GraphElementId::Node(other.id)])
-    );
+    assert_eq!(selection(&session), BTreeSet::from([GraphElementId::Node(other.id)]));
 
-    let revealed = session
-        .graphs_mut()
-        .reveal_graph_node(&graph, &step.id.to_string());
+    let revealed = session.graphs_mut().reveal_graph_node(&graph, &step.id.to_string());
 
     assert!(revealed.is_success(), "{}", revealed.message);
     assert_eq!(region(&session), vec![machine.id, inner.id]);
-    assert_eq!(
-        selection(&session),
-        BTreeSet::from([GraphElementId::Node(step.id)])
-    );
-    assert_eq!(
-        saved(&session),
-        document(&session),
-        "looking changes no document"
-    );
+    assert_eq!(selection(&session), BTreeSet::from([GraphElementId::Node(step.id)]));
+    assert_eq!(saved(&session), document(&session), "looking changes no document");
 }
 
 #[test]
@@ -54,16 +42,11 @@ fn revealing_a_node_moves_up_as_well_as_down() {
     enter(&mut session, &machine);
     enter(&mut session, &inner);
 
-    let revealed = session
-        .graphs_mut()
-        .reveal_graph_node(&graph, &machine.id.to_string());
+    let revealed = session.graphs_mut().reveal_graph_node(&graph, &machine.id.to_string());
 
     assert!(revealed.is_success(), "{}", revealed.message);
     assert_eq!(region(&session), Vec::<NodeId>::new());
-    assert_eq!(
-        selection(&session),
-        BTreeSet::from([GraphElementId::Node(machine.id)])
-    );
+    assert_eq!(selection(&session), BTreeSet::from([GraphElementId::Node(machine.id)]));
 
     // Asking for what is already shown is no failure.
     assert!(
@@ -72,9 +55,7 @@ fn revealing_a_node_moves_up_as_well_as_down() {
             .reveal_graph_node(&graph, &machine.id.to_string())
             .is_success()
     );
-    let revealed = session
-        .graphs_mut()
-        .reveal_graph_node(&graph, &step.id.to_string());
+    let revealed = session.graphs_mut().reveal_graph_node(&graph, &step.id.to_string());
     assert!(revealed.is_success(), "{}", revealed.message);
     assert_eq!(region(&session), vec![machine.id, inner.id]);
 }
@@ -98,10 +79,7 @@ fn revealing_a_node_of_another_graph_opens_that_graph() {
     assert!(revealed.is_success(), "{}", revealed.message);
     assert_eq!(document(&session).id, first);
     assert_eq!(region(&session), vec![machine.id, inner.id]);
-    assert_eq!(
-        selection(&session),
-        BTreeSet::from([GraphElementId::Node(step.id)])
-    );
+    assert_eq!(selection(&session), BTreeSet::from([GraphElementId::Node(step.id)]));
 }
 
 #[test]
@@ -111,10 +89,9 @@ fn what_no_graph_holds_cannot_be_revealed_and_the_view_stays() {
     let graph = document(&session).id;
     enter(&mut session, &machine);
 
-    let no_document = session.graphs_mut().reveal_graph_node(
-        &acacia_graph::GraphId::new().to_string(),
-        &step.id.to_string(),
-    );
+    let no_document = session
+        .graphs_mut()
+        .reveal_graph_node(&acacia_graph::GraphId::new().to_string(), &step.id.to_string());
     assert!(!no_document.is_success());
     assert_eq!(document(&session).id, graph);
 

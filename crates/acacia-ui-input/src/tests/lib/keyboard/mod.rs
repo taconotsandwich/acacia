@@ -7,12 +7,7 @@ fn released_chords_keep_their_modifiers_until_the_frame_is_consumed() {
     for (macos, modifier) in [(false, "ControlLeft"), (true, "MetaLeft")] {
         for key in ["KeyA", "KeyC", "KeyZ"] {
             let mut input = WindowInputFrame::new(WindowId(2));
-            for (name, pressed) in [
-                (modifier, true),
-                (key, true),
-                (key, false),
-                (modifier, false),
-            ] {
+            for (name, pressed) in [(modifier, true), (key, true), (key, false), (modifier, false)] {
                 input.ingest(&WindowEventKind::KeyboardInput {
                     control_path: format!("Keyboard/{name}"),
                     pressed,
@@ -26,10 +21,7 @@ fn released_chords_keep_their_modifiers_until_the_frame_is_consumed() {
                 "KeyZ" => assert!(matches!(frame.history, Some(HistoryStep::Back))),
                 _ => unreachable!(),
             }
-            assert_eq!(
-                action_modifiers(input.modifiers()),
-                UiActionModifiers::EMPTY
-            );
+            assert_eq!(action_modifiers(input.modifiers()), UiActionModifiers::EMPTY);
             input.begin_frame();
             let next = only_step(&input, macos);
             assert!(!next.select_all && next.clipboard.is_none() && next.history.is_none());
@@ -79,10 +71,7 @@ fn each_press_is_its_own_step_after_the_text_that_came_before_it() {
         .iter()
         .map(|step| {
             (
-                step.chords
-                    .iter()
-                    .map(|press| press.key.as_str())
-                    .collect::<Vec<_>>(),
+                step.chords.iter().map(|press| press.key.as_str()).collect::<Vec<_>>(),
                 step.text_events.len(),
                 step.edit_keys.left,
             )
@@ -138,26 +127,15 @@ fn released_chords_keep_press_time_modifiers_without_claiming_later_plain_keys()
         }
     }
     let mut input = WindowInputFrame::new(WindowId(2));
-    for (name, pressed) in [
-        ("ShiftLeft", true),
-        ("Tab", true),
-        ("Tab", false),
-        ("ShiftLeft", false),
-    ] {
+    for (name, pressed) in [("ShiftLeft", true), ("Tab", true), ("Tab", false), ("ShiftLeft", false)] {
         input.ingest(&key(name, pressed));
     }
-    assert_eq!(
-        only_step(&input, true).navigation,
-        Some(UiFocusDirection::Previous)
-    );
+    assert_eq!(only_step(&input, true).navigation, Some(UiFocusDirection::Previous));
 }
 
 #[test]
 fn platform_editing_accelerators_use_command_on_macos_and_control_elsewhere() {
-    for (macos, accelerator, other) in [
-        (true, "MetaLeft", "ControlLeft"),
-        (false, "ControlLeft", "MetaLeft"),
-    ] {
+    for (macos, accelerator, other) in [(true, "MetaLeft", "ControlLeft"), (false, "ControlLeft", "MetaLeft")] {
         for (key, intent) in [
             ("KeyC", ClipboardIntent::Copy),
             ("KeyX", ClipboardIntent::Cut),
@@ -182,10 +160,7 @@ fn platform_editing_accelerators_use_command_on_macos_and_control_elsewhere() {
 
 #[test]
 fn word_navigation_uses_option_on_macos_and_control_elsewhere() {
-    for (macos, modifier, other) in [
-        (true, "AltLeft", "ControlLeft"),
-        (false, "ControlLeft", "AltLeft"),
-    ] {
+    for (macos, modifier, other) in [(true, "AltLeft", "ControlLeft"), (false, "ControlLeft", "AltLeft")] {
         let frame = keys(&[modifier, "ShiftLeft", "ArrowLeft"], macos);
         assert!(frame.edit_keys.word && frame.edit_keys.extend && frame.edit_keys.left);
         assert!(!keys(&[other, "ArrowLeft"], macos).edit_keys.word);
@@ -209,12 +184,7 @@ fn editing_accelerators_survive_release_before_the_frame_runs() {
     for (macos, accelerator) in [(false, "ControlLeft"), (true, "MetaLeft")] {
         for key in ["KeyA", "KeyC", "KeyV", "KeyZ"] {
             let mut input = WindowInputFrame::new(WindowId(2));
-            for (name, pressed) in [
-                (accelerator, true),
-                (key, true),
-                (key, false),
-                (accelerator, false),
-            ] {
+            for (name, pressed) in [(accelerator, true), (key, true), (key, false), (accelerator, false)] {
                 input.ingest(&WindowEventKind::KeyboardInput {
                     control_path: format!("Keyboard/{name}"),
                     pressed,
@@ -257,8 +227,5 @@ fn word_selection_keeps_shift_and_control_when_released_in_the_same_frame() {
     }
     let frame = only_step(&input, false);
     assert!(frame.edit_keys.word && frame.edit_keys.extend && frame.edit_keys.left);
-    assert_eq!(
-        action_modifiers(input.modifiers()),
-        UiActionModifiers::EMPTY
-    );
+    assert_eq!(action_modifiers(input.modifiers()), UiActionModifiers::EMPTY);
 }

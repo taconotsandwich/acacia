@@ -9,10 +9,7 @@ fn instrument(text: &str) -> Instrument {
 #[test]
 fn the_note_names_the_event_panel_that_edits_each_read_only_instrument() {
     crate::initialize_editor_registry();
-    let titles: Vec<_> = panels_for(EVENT_DATA_TYPE)
-        .iter()
-        .map(|panel| panel.title)
-        .collect();
+    let titles: Vec<_> = panels_for(EVENT_DATA_TYPE).iter().map(|panel| panel.title).collect();
     for (text, panel) in [
         (
             "type = \"playlist\"\n[root]\ntype = \"segment\"\nevent = \"one\"\nloop_count = 0\n",
@@ -22,17 +19,11 @@ fn the_note_names_the_event_panel_that_edits_each_read_only_instrument() {
             "type = \"music_switch\"\nparameter = \"mood\"\ncases = []\n",
             "Transition Matrix",
         ),
-        (
-            "type = \"dialogue\"\narguments = []\nentries = []\n",
-            "Dialogue",
-        ),
+        ("type = \"dialogue\"\narguments = []\nentries = []\n", "Dialogue"),
     ] {
         let read_only = instrument(text);
         let note = read_only_note(&read_only).unwrap();
-        assert!(
-            note.ends_with(&format!("the {panel} panel edits it.")),
-            "{note}"
-        );
+        assert!(note.ends_with(&format!("the {panel} panel edits it.")), "{note}");
         assert!(titles.contains(&panel), "no event panel is titled {panel}");
     }
 }

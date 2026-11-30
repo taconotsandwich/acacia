@@ -7,16 +7,14 @@ use std::collections::BTreeMap;
 
 use acacia_audio::{AudioEventDefinition, Instrument, SelectionMode};
 use acacia_audio_event_model::{
-    child_options::ChildOptions, playlist::MusicPlaylist, playlist::PlaylistItem,
-    stinger::StingerTable,
+    child_options::ChildOptions, playlist::MusicPlaylist, playlist::PlaylistItem, stinger::StingerTable,
 };
 
 use super::super::fields::refusal;
 use super::super::playlist::{
-    ADD_GROUP, ADD_SEGMENT, DOWN, EVENT, INHERIT_BUS, INHERIT_PARAMETERS, INTO, LOOPS, MAKE, OUT,
-    PARAMETERS, RANDOM, RANDOM_NO_REPEAT, REMOVE, SEQUENTIAL, SHUFFLE, UNGROUP, UP, WEIGHT, WRAP,
-    apply_click, apply_gesture, apply_text, deepest, make_playlist, parameters_text,
-    parse_parameters, tree_rows,
+    ADD_GROUP, ADD_SEGMENT, DOWN, EVENT, INHERIT_BUS, INHERIT_PARAMETERS, INTO, LOOPS, MAKE, OUT, PARAMETERS, RANDOM,
+    RANDOM_NO_REPEAT, REMOVE, SEQUENTIAL, SHUFFLE, UNGROUP, UP, WEIGHT, WRAP, apply_click, apply_gesture, apply_text,
+    deepest, make_playlist, parameters_text, parse_parameters, tree_rows,
 };
 use super::super::timeline::{MARKERS, apply_text as timeline_text};
 use super::schedule::every_instrument;
@@ -98,9 +96,7 @@ impl Author {
     /// Why the gesture does not happen, which leaves the document as it was.
     fn refused(&self, id: &str) -> String {
         let mut event = self.event();
-        apply_gesture(&mut event, &self.selected, id, "")
-            .unwrap_err()
-            .message
+        apply_gesture(&mut event, &self.selected, id, "").unwrap_err().message
     }
 }
 
@@ -120,12 +116,7 @@ fn segment(event: &str, loop_count: u32, weight: f32) -> PlaylistItem {
     }
 }
 
-fn group(
-    selection: SelectionMode,
-    children: Vec<PlaylistItem>,
-    loop_count: u32,
-    weight: f32,
-) -> PlaylistItem {
+fn group(selection: SelectionMode, children: Vec<PlaylistItem>, loop_count: u32, weight: f32) -> PlaylistItem {
     PlaylistItem::Group {
         selection,
         children,
@@ -171,12 +162,7 @@ fn every_field_the_schema_holds_survives_the_save_and_the_read() {
                             SelectionMode::Random,
                             vec![
                                 segment("bank:1/c", 1, 1.0),
-                                group(
-                                    SelectionMode::RandomNoRepeat,
-                                    vec![segment("bank:1/d", 1, 1.0)],
-                                    1,
-                                    1.0,
-                                ),
+                                group(SelectionMode::RandomNoRepeat, vec![segment("bank:1/d", 1, 1.0)], 1, 1.0),
                             ],
                             1,
                             1.0,
@@ -201,10 +187,7 @@ fn every_field_the_schema_holds_survives_the_save_and_the_read() {
         },
     };
     assert!(author.text.starts_with(HEADER), "{}", author.text);
-    assert_eq!(
-        parse(&author.text).instrument,
-        Instrument::Playlist(expected)
-    );
+    assert_eq!(parse(&author.text).instrument, Instrument::Playlist(expected));
 
     // Saving what was read writes nothing new.
     assert_eq!(authored(&author.text, |_| {}), author.text);
@@ -364,10 +347,7 @@ fn entries_move_into_and_out_of_groups_and_groups_come_and_go() {
     author.select(&[1]);
     author.press(UNGROUP, "");
     assert_eq!(author.selected, [1]);
-    assert_eq!(
-        author.rows(),
-        ["sequential group of 3", "|   a", "|   b", "|   c"]
-    );
+    assert_eq!(author.rows(), ["sequential group of 3", "|   a", "|   b", "|   c"]);
 
     author.select(&[]);
     author.press(WRAP, "");
@@ -376,10 +356,7 @@ fn entries_move_into_and_out_of_groups_and_groups_come_and_go() {
         ["sequential group of 1", "|   sequential group of 3"]
     );
     author.press(UNGROUP, "");
-    assert_eq!(
-        author.rows(),
-        ["sequential group of 3", "|   a", "|   b", "|   c"]
-    );
+    assert_eq!(author.rows(), ["sequential group of 3", "|   a", "|   b", "|   c"]);
     parse(&author.text);
 }
 
@@ -536,10 +513,7 @@ fn any_instrument_becomes_a_playlist_that_waits_for_a_segment() {
     assert!(author.text.starts_with(HEADER), "{}", author.text);
     assert!(!author.text.contains("clip"), "{}", author.text);
     author.add("a");
-    assert!(matches!(
-        parse(&author.text).instrument,
-        Instrument::Playlist(_)
-    ));
+    assert!(matches!(parse(&author.text).instrument, Instrument::Playlist(_)));
 }
 
 #[test]
@@ -562,9 +536,5 @@ fn making_keeps_a_playlist_and_refuses_what_a_playlist_cannot_hold() {
 
     let mut event = parse(&event_playing("one"));
     let refused = apply_text(&mut event, &[], LOOPS, "2").unwrap_err();
-    assert!(
-        refused.message.contains("no playlist"),
-        "{}",
-        refused.message
-    );
+    assert!(refused.message.contains("no playlist"), "{}", refused.message);
 }

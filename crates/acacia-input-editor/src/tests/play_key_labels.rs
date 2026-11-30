@@ -62,34 +62,20 @@ fn editor_labels_reach_play_start_layout_changes_and_restart() {
             session.enter_play_mode().unwrap();
         })
         .unwrap();
-    assert_eq!(
-        labels().len(),
-        3,
-        "a new child receives the unchanged layout"
-    );
+    assert_eq!(labels().len(), 3, "a new child receives the unchanged layout");
     assert_eq!(labels()[1], labels()[2]);
     handle
         .with_session(|session| session.reload_active_play_scripts().unwrap())
         .unwrap();
-    assert_eq!(
-        labels().len(),
-        4,
-        "script reload resends the current layout"
-    );
+    assert_eq!(labels().len(), 4, "script reload resends the current layout");
     assert_eq!(labels()[2], labels()[3]);
     assert!(
         handle
-            .with_session(
-                |session| session.set_play_key_labels(vec![("UnknownKey".into(), "?".into())])
-            )
+            .with_session(|session| session.set_play_key_labels(vec![("UnknownKey".into(), "?".into())]))
             .unwrap()
             .is_err()
     );
-    assert_eq!(
-        labels().len(),
-        4,
-        "invalid metadata leaves the installed table intact"
-    );
+    assert_eq!(labels().len(), 4, "invalid metadata leaves the installed table intact");
     handle
         .with_session(|session| session.exit_play_mode().unwrap())
         .unwrap();

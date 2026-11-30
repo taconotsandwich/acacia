@@ -17,8 +17,7 @@ pub struct LongHeader {
 pub fn long_header() -> LongHeader {
     let duration_offset = duration_payload_offset(WEBM);
     let mut long = WEBM.to_vec();
-    long[duration_offset..duration_offset + std::mem::size_of::<f64>()]
-        .copy_from_slice(&600_000_f64.to_be_bytes());
+    long[duration_offset..duration_offset + std::mem::size_of::<f64>()].copy_from_slice(&600_000_f64.to_be_bytes());
     let (short, short_bytes) = measure_allocated_bytes(|| VideoClip::from_bytes(WEBM));
     let (long, long_bytes) = measure_allocated_bytes(|| VideoClip::from_bytes(&long));
     let short = short.unwrap_or_else(|error| panic!("short fixture loads: {error}"));
@@ -56,17 +55,14 @@ pub fn residency() -> Residency {
     let payload_growth = (input_len - small.len()) as u64;
     let allocation_growth = loaded_bytes.saturating_sub(baseline_bytes);
     let weak = Arc::downgrade(clip.source());
-    let (copies, clone_bytes) =
-        measure_allocated_bytes(|| std::array::from_fn::<_, 4, _>(|_| clip.clone()));
+    let (copies, clone_bytes) = measure_allocated_bytes(|| std::array::from_fn::<_, 4, _>(|_| clip.clone()));
     for copy in &copies {
         assert!(Arc::ptr_eq(copy.source(), clip.source()));
     }
     input.fill(0);
     drop(input);
     drop(clip);
-    let retained = weak
-        .upgrade()
-        .expect("clones retain the compressed allocation");
+    let retained = weak.upgrade().expect("clones retain the compressed allocation");
     assert_eq!(retained.size(), input_len as u64);
     let mut signature = [0; 4];
     retained.read_at(0, &mut signature).unwrap();
@@ -74,10 +70,7 @@ pub fn residency() -> Residency {
     assert!(copies[0].poster_frame().is_some());
     drop(retained);
     drop(copies);
-    assert!(
-        weak.upgrade().is_none(),
-        "last clip drop must release its backing"
-    );
+    assert!(weak.upgrade().is_none(), "last clip drop must release its backing");
     Residency {
         baseline_bytes,
         loaded_bytes,

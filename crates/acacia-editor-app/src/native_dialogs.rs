@@ -63,16 +63,12 @@ pub fn install(app: &mut App) {
     if app.world.get_resource::<WindowCloseRequests>().is_none() {
         app.add_resource(WindowCloseRequests::default());
     }
-    app.world
-        .resource_mut::<WindowCloseRequests>()
-        .defer(PRIMARY_WINDOW_ID);
+    app.world.resource_mut::<WindowCloseRequests>().defer(PRIMARY_WINDOW_ID);
     app.add_exclusive_system(Phase::LateUpdate, update);
 }
 
 fn update(world: &mut World) {
-    if world
-        .resource_mut::<WindowCloseRequests>()
-        .take(PRIMARY_WINDOW_ID)
+    if world.resource_mut::<WindowCloseRequests>().take(PRIMARY_WINDOW_ID)
         && !world.resource::<EditorPlatform>().dialog_open
     {
         world
@@ -85,20 +81,11 @@ fn update(world: &mut World) {
     // The editor script reads what a dialog answer or a request changed on the
     // next frame, so either one asks for it.
     let mut changed = false;
-    let mut pending = world
-        .resource_mut::<NativeDialogs>()
-        .0
-        .get_mut()
-        .unwrap()
-        .take();
+    let mut pending = world.resource_mut::<NativeDialogs>().0.get_mut().unwrap().take();
     if let Some(dialog) = &mut pending {
         // The answer arrives on another thread; it wakes the host for the
         // frame that takes it in.
-        if let Poll::Ready(response) = dialog
-            .future
-            .as_mut()
-            .poll(&mut Context::from_waker(&demand.waker()))
-        {
+        if let Poll::Ready(response) = dialog.future.as_mut().poll(&mut Context::from_waker(&demand.waker())) {
             changed = true;
             let dialog = pending.take().unwrap();
             match (dialog.kind, response) {
@@ -129,9 +116,7 @@ fn update(world: &mut World) {
                     session.command(move |session| selection.finish(session, &path));
                 }
                 (
-                    DialogKind::ImportAsset(_)
-                    | DialogKind::MoveAsset(_)
-                    | DialogKind::SaveWorld(_),
+                    DialogKind::ImportAsset(_) | DialogKind::MoveAsset(_) | DialogKind::SaveWorld(_),
                     DialogResponse::File(None),
                 ) => {}
                 (DialogKind::SaveChanges, DialogResponse::SaveChanges(decision)) => {
@@ -187,11 +172,7 @@ fn update(world: &mut World) {
                     FileAction::Save,
                 ))
             }
-            PlatformRequest::AssetSource {
-                relative,
-                path,
-                reveal,
-            } => {
+            PlatformRequest::AssetSource { relative, path, reveal } => {
                 let result = if reveal {
                     opener::reveal(&path)
                 } else {
@@ -249,16 +230,18 @@ fn update(world: &mut World) {
                 });
                 present_document_update(world, &session, update)
             }
-            PlatformRequest::ExportTrace => session
-                .with_services(|services| services.prepare_trace_export())
-                .map(|trace| {
-                    PendingDialog::file(
-                        DialogKind::Trace(trace),
-                        world,
-                        rfd::AsyncFileDialog::new().set_file_name("profile.json"),
-                        FileAction::Save,
-                    )
-                }),
+            PlatformRequest::ExportTrace => {
+                session
+                    .with_services(|services| services.prepare_trace_export())
+                    .map(|trace| {
+                        PendingDialog::file(
+                            DialogKind::Trace(trace),
+                            world,
+                            rfd::AsyncFileDialog::new().set_file_name("profile.json"),
+                            FileAction::Save,
+                        )
+                    })
+            }
         };
     }
     world.resource_mut::<EditorPlatform>().dialog_open = pending.is_some();
@@ -277,19 +260,10 @@ fn asset_source_entry(
 ) -> acacia_editor::state::ConsoleEntry {
     use acacia_editor::state::ConsoleEntry;
     match (result, reveal) {
-        (Ok(()), true) => ConsoleEntry::info(
-            format!("Revealed {relative} in the file manager."),
-            "assets",
-        ),
-        (Ok(()), false) => {
-            ConsoleEntry::info(format!("Opened {relative} in the default app."), "assets")
-        }
-        (Err(error), true) => {
-            ConsoleEntry::error(format!("Failed to reveal {relative}: {error}"), "assets")
-        }
-        (Err(error), false) => {
-            ConsoleEntry::error(format!("Failed to open {relative}: {error}"), "assets")
-        }
+        (Ok(()), true) => ConsoleEntry::info(format!("Revealed {relative} in the file manager."), "assets"),
+        (Ok(()), false) => ConsoleEntry::info(format!("Opened {relative} in the default app."), "assets"),
+        (Err(error), true) => ConsoleEntry::error(format!("Failed to reveal {relative}: {error}"), "assets"),
+        (Err(error), false) => ConsoleEntry::error(format!("Failed to open {relative}: {error}"), "assets"),
     }
 }
 
@@ -371,18 +345,10 @@ fn present_document_update(
         )),
         DocumentRequest::ChooseWorld => {
             let mut dialog = rfd::AsyncFileDialog::new();
-            if let Some(root) = session
-                .with_services(|services| services.project_root())
-                .flatten()
-            {
+            if let Some(root) = session.with_services(|services| services.project_root()).flatten() {
                 dialog = dialog.set_directory(root);
             }
-            Some(PendingDialog::file(
-                DialogKind::World,
-                world,
-                dialog,
-                FileAction::Open,
-            ))
+            Some(PendingDialog::file(DialogKind::World, world, dialog, FileAction::Open))
         }
     }
 }

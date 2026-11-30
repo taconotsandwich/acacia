@@ -111,32 +111,17 @@ fn each_dimension_releases_only_its_own_agents() {
     tick(&mut app);
     assert!(in_rvo_2d(&app, agent_2d));
     assert!(in_rvo_3d(&app, agent_3d));
-    assert!(
-        !in_rvo_3d(&app, agent_2d),
-        "a 2D agent is not in 3D avoidance"
-    );
-    assert!(
-        !in_rvo_2d(&app, agent_3d),
-        "a 3D agent is not in 2D avoidance"
-    );
+    assert!(!in_rvo_3d(&app, agent_2d), "a 2D agent is not in 3D avoidance");
+    assert!(!in_rvo_2d(&app, agent_3d), "a 3D agent is not in 2D avoidance");
 
-    app.world
-        .set_component_enabled::<NavMeshAgent2D>(agent_2d, false);
+    app.world.set_component_enabled::<NavMeshAgent2D>(agent_2d, false);
     tick(&mut app);
     assert!(!in_rvo_2d(&app, agent_2d));
-    assert!(
-        in_rvo_3d(&app, agent_3d),
-        "a 3D agent stays when a 2D agent leaves"
-    );
+    assert!(in_rvo_3d(&app, agent_3d), "a 3D agent stays when a 2D agent leaves");
 
-    app.world
-        .set_component_enabled::<NavMeshAgent2D>(agent_2d, true);
-    app.world
-        .set_component_enabled::<NavMeshAgent3D>(agent_3d, false);
+    app.world.set_component_enabled::<NavMeshAgent2D>(agent_2d, true);
+    app.world.set_component_enabled::<NavMeshAgent3D>(agent_3d, false);
     tick(&mut app);
-    assert!(
-        in_rvo_2d(&app, agent_2d),
-        "a 2D agent stays when a 3D agent leaves"
-    );
+    assert!(in_rvo_2d(&app, agent_2d), "a 2D agent stays when a 3D agent leaves");
     assert!(!in_rvo_3d(&app, agent_3d));
 }

@@ -5,8 +5,7 @@ use super::*;
 use acacia_audio_core::AudioCodec;
 use acacia_audio_event_model::{
     schema::AudioConversionProfile, schema::AudioConversionSettings, schema::AudioConversionTarget,
-    schema::AudioStateEntry, schema::AudioStateGroup, schema::AudioStateTransition,
-    schema::CONVERSION_TARGETS,
+    schema::AudioStateEntry, schema::AudioStateGroup, schema::AudioStateTransition, schema::CONVERSION_TARGETS,
 };
 use acacia_audio_spatial::{schema::AudioSurfaceMaterial, spatial::occlusion::OcclusionParams};
 
@@ -88,23 +87,14 @@ fn documents_round_trip_in_both_encodings() {
 #[test]
 fn documents_name_their_asset_types() {
     assert_eq!(AudioStateGroup::TYPE_NAME, "acacia.audio.audiostategroup");
-    assert_eq!(
-        AudioSurfaceMaterial::TYPE_NAME,
-        "acacia.audio.audiosurfacematerial"
-    );
-    assert_eq!(
-        AudioConversionProfile::TYPE_NAME,
-        "acacia.audio.audioconversionprofile"
-    );
+    assert_eq!(AudioSurfaceMaterial::TYPE_NAME, "acacia.audio.audiosurfacematerial");
+    assert_eq!(AudioConversionProfile::TYPE_NAME, "acacia.audio.audioconversionprofile");
 }
 
 #[test]
 fn from_value_validates_documents() {
     let group = state_group();
-    assert_eq!(
-        AudioStateGroup::from_value(to_value(&group).unwrap()).unwrap(),
-        group
-    );
+    assert_eq!(AudioStateGroup::from_value(to_value(&group).unwrap()).unwrap(), group);
     let mut invalid = group;
     invalid.default_state = "unknown".into();
     assert_invalid(
@@ -144,26 +134,14 @@ fn state_groups_reject_invalid_data() {
         (|group| group.name.clear(), "name"),
         (|group| group.states.clear(), "states"),
         (|group| group.states[0].name.clear(), "states[0].name"),
-        (
-            |group| group.states[1].name = "calm".into(),
-            "states[1].name",
-        ),
+        (|group| group.states[1].name = "calm".into(), "states[1].name"),
         (
             |group| group.states[1].snapshot = Some(String::new()),
             "states[1].snapshot",
         ),
-        (
-            |group| group.default_state = "unknown".into(),
-            "default_state",
-        ),
-        (
-            |group| group.default_transition.seconds = -1.0,
-            "default_transition",
-        ),
-        (
-            |group| group.transitions[0].to = "calm".into(),
-            "transitions[0].to",
-        ),
+        (|group| group.default_state = "unknown".into(), "default_state"),
+        (|group| group.default_transition.seconds = -1.0, "default_transition"),
+        (|group| group.transitions[0].to = "calm".into(), "transitions[0].to"),
         (
             |group| group.transitions[0].from = "unknown".into(),
             "transitions[0].from",
@@ -186,10 +164,7 @@ fn state_groups_reject_invalid_data() {
 #[test]
 fn state_groups_report_their_snapshots() {
     let mut group = state_group();
-    assert_eq!(
-        group.asset_references().collect::<Vec<_>>(),
-        ["audio://fight"]
-    );
+    assert_eq!(group.asset_references().collect::<Vec<_>>(), ["audio://fight"]);
     for reference in group.asset_references_mut() {
         *reference = "audio://moved".into();
     }
@@ -203,10 +178,7 @@ fn materials_reject_invalid_data() {
         (|surface| surface.name.clear(), "name"),
         (|surface| surface.absorption[0] = -0.1, "absorption[0]"),
         (|surface| surface.absorption[2] = f32::NAN, "absorption[2]"),
-        (
-            |surface| surface.transmission.occlusion = 2.0,
-            "transmission",
-        ),
+        (|surface| surface.transmission.occlusion = 2.0, "transmission"),
     ];
     for (edit, expected) in cases {
         let mut surface = material();
@@ -220,22 +192,13 @@ fn conversion_profiles_reject_invalid_data() {
     profile().validate().unwrap();
     let cases: Edits<AudioConversionProfile, 10> = [
         (|profile| profile.name.clear(), "name"),
-        (
-            |profile| profile.settings.quality = -0.5,
-            "settings.quality",
-        ),
-        (
-            |profile| profile.settings.channels = Some(0),
-            "settings.channels",
-        ),
+        (|profile| profile.settings.quality = -0.5, "settings.quality"),
+        (|profile| profile.settings.channels = Some(0), "settings.channels"),
         (
             |profile| profile.settings.channels = Some(u16::MAX),
             "settings.channels",
         ),
-        (
-            |profile| profile.settings.sample_rate = Some(0),
-            "settings.sample_rate",
-        ),
+        (|profile| profile.settings.sample_rate = Some(0), "settings.sample_rate"),
         (
             |profile| profile.settings.codec = AudioCodec::Mp3,
             "settings.codec: mp3 has no reproducible encoder",
@@ -244,10 +207,7 @@ fn conversion_profiles_reject_invalid_data() {
             |profile| profile.targets[0].settings.sample_rate = Some(44_100),
             "targets[0].settings.sample_rate",
         ),
-        (
-            |profile| profile.targets[0].target.clear(),
-            "targets[0].target",
-        ),
+        (|profile| profile.targets[0].target.clear(), "targets[0].target"),
         (
             |profile| profile.targets[0].target = "playstation".into(),
             "targets[0].target",
@@ -274,8 +234,5 @@ fn conversion_targets_are_the_import_platforms() {
         acacia_asset::ImportTarget::standard(target, acacia_asset::ImportRole::Client)
             .unwrap_or_else(|error| panic!("{target} is no import platform: {error}"));
     }
-    assert!(
-        acacia_asset::ImportTarget::standard("playstation", acacia_asset::ImportRole::Client)
-            .is_err()
-    );
+    assert!(acacia_asset::ImportTarget::standard("playstation", acacia_asset::ImportRole::Client).is_err());
 }

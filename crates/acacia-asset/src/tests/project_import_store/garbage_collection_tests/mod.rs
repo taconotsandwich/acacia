@@ -9,21 +9,15 @@ use super::layout::StoreLayout;
 use super::process_gate::{WaiterKind, wait_for_waiter};
 use super::*;
 use crate::{
-    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, Sha256Digest,
-    hash_bytes,
+    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings, ManifestOutput, Sha256Digest, hash_bytes,
 };
 
 fn target(platform: &str) -> ImportTarget {
     ImportTarget::standard(platform, ImportRole::Client).expect("target")
 }
 
-fn action(
-    source_path: &str,
-    asset_id: AssetId,
-    target: &ImportTarget,
-    bytes: &[u8],
-) -> ImportActionIdentity {
+fn action(source_path: &str, asset_id: AssetId, target: &ImportTarget, bytes: &[u8]) -> ImportActionIdentity {
     ImportActionIdentity::new(
         ImportPrimaryInput::new(
             asset_id,
@@ -104,10 +98,7 @@ fn generation_count(project: &Path) -> usize {
         .count()
 }
 
-fn publish_orphans(
-    project: &Path,
-    objects: &[(&str, &[u8])],
-) -> Vec<(Sha256Digest, std::path::PathBuf)> {
+fn publish_orphans(project: &Path, objects: &[(&str, &[u8])]) -> Vec<(Sha256Digest, std::path::PathBuf)> {
     let publisher = ProjectImportStore::begin_write(project).expect("orphan publisher");
     let published = objects
         .iter()
@@ -130,10 +121,8 @@ fn collector_keeps_every_generation_target_and_removes_only_orphans() {
     let macos = target("macos");
 
     let mut first = ProjectImportStore::begin_write(project.path()).expect("first writer");
-    let (linux_id, linux_key, linux_digest) =
-        add_output(&mut first, &linux, "assets/linux.bin", b"linux");
-    let (android_id, android_key, android_digest) =
-        add_output(&mut first, &android, "assets/android.bin", b"android");
+    let (linux_id, linux_key, linux_digest) = add_output(&mut first, &linux, "assets/linux.bin", b"linux");
+    let (android_id, android_key, android_digest) = add_output(&mut first, &android, "assets/android.bin", b"android");
     let first_store = first.commit().expect("first generation");
     let first_generation = first_store
         .generation_sha256()
@@ -149,8 +138,7 @@ fn collector_keeps_every_generation_target_and_removes_only_orphans() {
         .manifest_mut(&android)
         .remove_source(&android_key)
         .expect("remove android record");
-    let (_, windows_key, windows_digest) =
-        add_output(&mut second, &windows, "assets/windows.bin", b"windows");
+    let (_, windows_key, windows_digest) = add_output(&mut second, &windows, "assets/windows.bin", b"windows");
     second.commit().expect("second generation");
 
     let mut third = ProjectImportStore::begin_write(project.path()).expect("third writer");
@@ -161,28 +149,17 @@ fn collector_keeps_every_generation_target_and_removes_only_orphans() {
     let (_, _, macos_digest) = add_output(&mut third, &macos, "assets/macos.bin", b"macos");
     let current_store = third.commit().expect("current generation");
     let tampered_reachable = current_store.object_path(&macos_digest);
-    std::fs::write(&tampered_reachable, b"tampered reachable")
-        .expect("tamper reachable regular object");
+    std::fs::write(&tampered_reachable, b"tampered reachable").expect("tamper reachable regular object");
 
     let mut orphans = publish_orphans(project.path(), &[("orphan.bin", b"orphan")]);
     let (orphan, orphan_path) = orphans.pop().expect("orphan");
     let mut collector = ProjectImportStore::begin_write(project.path()).expect("collector");
     assert_eq!(generation_count(project.path()), 3);
 
-    assert_eq!(
-        collector
-            .collect_unreferenced_objects()
-            .expect("collect orphan"),
-        1
-    );
+    assert_eq!(collector.collect_unreferenced_objects().expect("collect orphan"), 1);
     assert_eq!(collector.object_path(&orphan), orphan_path);
     assert!(!orphan_path.exists());
-    for digest in [
-        &linux_digest,
-        &android_digest,
-        &windows_digest,
-        &macos_digest,
-    ] {
+    for digest in [&linux_digest, &android_digest, &windows_digest, &macos_digest] {
         assert_object_exists(&collector, digest);
     }
     assert_eq!(
@@ -191,9 +168,7 @@ fn collector_keeps_every_generation_target_and_removes_only_orphans() {
     );
     assert_eq!(generation_count(project.path()), 3);
     assert_eq!(
-        collector
-            .collect_unreferenced_objects()
-            .expect("idempotent collection"),
+        collector.collect_unreferenced_objects().expect("idempotent collection"),
         0
     );
 
@@ -292,19 +267,12 @@ fn symlinked_digest_prefix_prevents_deletion_and_preserves_outside_bytes() {
     );
     let linked_prefix = (0u16..=255)
         .map(|value| format!("{value:02x}"))
-        .find(|prefix| {
-            orphans
-                .iter()
-                .all(|(digest, _)| !digest.as_str().starts_with(prefix))
-        })
+        .find(|prefix| orphans.iter().all(|(digest, _)| !digest.as_str().starts_with(prefix)))
         .expect("unused digest prefix");
     let outside = tempfile::tempdir().expect("outside");
     let outside_file = outside.path().join("outside.bin");
     std::fs::write(&outside_file, b"outside").expect("outside bytes");
-    let prefix_link = project
-        .path()
-        .join("caches/imports/objects/sha256")
-        .join(linked_prefix);
+    let prefix_link = project.path().join("caches/imports/objects/sha256").join(linked_prefix);
     std::os::unix::fs::symlink(outside.path(), &prefix_link).expect("prefix symlink");
     let mut collector = ProjectImportStore::begin_write(project.path()).expect("collector");
 
@@ -313,10 +281,7 @@ fn symlinked_digest_prefix_prevents_deletion_and_preserves_outside_bytes() {
         assert_object_exists(&collector, digest);
         assert!(path.is_file());
     }
-    assert_eq!(
-        std::fs::read(&outside_file).expect("outside bytes remain"),
-        b"outside"
-    );
+    assert_eq!(std::fs::read(&outside_file).expect("outside bytes remain"), b"outside");
     assert!(
         std::fs::symlink_metadata(prefix_link)
             .expect("prefix symlink remains")
@@ -367,11 +332,7 @@ fn collector_rejects_a_writer_after_object_publication_starts() {
     let error = write
         .collect_unreferenced_objects()
         .expect_err("publication phase must exclude collection");
-    assert!(
-        error
-            .to_string()
-            .contains("after object publication has started")
-    );
+    assert!(error.to_string().contains("after object publication has started"));
     assert_eq!(
         std::fs::read(path).expect("uncommitted object survives"),
         b"uncommitted"

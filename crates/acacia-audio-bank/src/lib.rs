@@ -65,9 +65,7 @@ pub const MAX_AUDIO_BANKS: usize = 128;
 pub const MAX_AUDIO_BANK_ASSETS: usize = 4096;
 static NEXT_BANK_ID: AtomicU64 = AtomicU64::new(1);
 
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 pub struct AudioBankId(pub u64);
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -106,9 +104,7 @@ pub struct AudioBanks<H: ControlHost>(Arc<Mutex<Registry<H>>>);
 
 impl<H: ControlHost> AudioBanks<H> {
     fn lock(&self) -> MutexGuard<'_, Registry<H>> {
-        self.0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     pub fn create(&self, name: &str) -> Result<AudioBankId, AudioError> {
@@ -125,10 +121,7 @@ impl<H: ControlHost> AudioBanks<H> {
             .map(AudioBankId)
             .map_err(|_| invalid("bank identities exhausted"))?;
         let memory = registry.memory.clone();
-        let name_storage = memory.reserve(
-            acacia_audio_core::AudioMemoryCategory::Dsp,
-            name.len() as u64,
-        )?;
+        let name_storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, name.len() as u64)?;
         let last_used = registry.touch();
         let insertion = registry.banks.prepare_insert(&id, &memory)?;
         insertion.commit(std::iter::once((
@@ -153,11 +146,7 @@ impl<H: ControlHost> AudioBanks<H> {
     }
 
     pub fn list(&self) -> Vec<AudioBankInfo> {
-        self.lock()
-            .banks
-            .iter()
-            .map(|(&id, bank)| bank.info(id))
-            .collect()
+        self.lock().banks.iter().map(|(&id, bank)| bank.info(id)).collect()
     }
 
     /// Pinned banks are protected from trim; explicit unload still succeeds,
@@ -175,10 +164,7 @@ impl<H: ControlHost> AudioBanks<H> {
     /// until their last owner releases them. New leases and inserts are refused.
     pub fn unload(&self, id: AudioBankId) -> Result<(), AudioError> {
         let mut registry = self.lock();
-        let bank = registry
-            .banks
-            .get_mut(&id)
-            .ok_or_else(|| invalid("unknown bank"))?;
+        let bank = registry.banks.get_mut(&id).ok_or_else(|| invalid("unknown bank"))?;
         if bank.residency_leases != 0 {
             bank.unloading = true;
             return Ok(());
@@ -230,10 +216,7 @@ pub trait AudioBanksInternal<H: ControlHost>: Sized {
     /// and retain the banks holding them. On failure the selection stands. The
     /// caller drops the leases it held for the old language only after this
     /// returns, outside this lock, because dropping a lease takes the lock.
-    fn switch_language(
-        &self,
-        language: &str,
-    ) -> Result<DspBuffer<Arc<AudioBankLease<H>>>, AudioError>;
+    fn switch_language(&self, language: &str) -> Result<DspBuffer<Arc<AudioBankLease<H>>>, AudioError>;
 
     fn retain_references<'a>(
         &self,
@@ -264,10 +247,7 @@ impl<H: ControlHost> AudioBanksInternal<H> for AudioBanks<H> {
         self.lookup(id, name)
     }
 
-    fn switch_language(
-        &self,
-        language: &str,
-    ) -> Result<DspBuffer<Arc<AudioBankLease<H>>>, AudioError> {
+    fn switch_language(&self, language: &str) -> Result<DspBuffer<Arc<AudioBankLease<H>>>, AudioError> {
         self.switch(language)
     }
 
@@ -281,11 +261,7 @@ impl<H: ControlHost> AudioBanksInternal<H> for AudioBanks<H> {
 
     fn inspect(&self) -> (Vec<AudioBankInfo>, Vec<AudioBankAssetInspection>) {
         let registry = self.lock();
-        let banks = registry
-            .banks
-            .iter()
-            .map(|(&id, bank)| bank.info(id))
-            .collect();
+        let banks = registry.banks.iter().map(|(&id, bank)| bank.info(id)).collect();
         let assets = registry.assets_where(|kind| kind != AudioBankAssetKind::LanguageVariants);
         (banks, assets)
     }
@@ -347,9 +323,7 @@ impl Bank {
 }
 fn validate_name(name: &str) -> Result<(), AudioError> {
     if name.is_empty() || name.len() > 256 || name.chars().any(char::is_control) {
-        return Err(invalid(
-            "names require 1..=256 UTF-8 bytes without control characters",
-        ));
+        return Err(invalid("names require 1..=256 UTF-8 bytes without control characters"));
     }
     Ok(())
 }

@@ -27,8 +27,7 @@ pub struct CustomProperties {
     values: BTreeMap<String, String>,
 }
 
-static NOTHING_IN_SCOPE: LazyLock<Arc<CustomProperties>> =
-    LazyLock::new(|| Arc::new(CustomProperties::default()));
+static NOTHING_IN_SCOPE: LazyLock<Arc<CustomProperties>> = LazyLock::new(|| Arc::new(CustomProperties::default()));
 
 impl CustomProperties {
     /// The environment of an element with no custom property in scope.
@@ -111,8 +110,7 @@ pub struct CustomDependencies {
     declares: BTreeSet<String>,
 }
 
-static NO_DEPENDENCIES: LazyLock<Arc<CustomDependencies>> =
-    LazyLock::new(|| Arc::new(CustomDependencies::default()));
+static NO_DEPENDENCIES: LazyLock<Arc<CustomDependencies>> = LazyLock::new(|| Arc::new(CustomDependencies::default()));
 
 impl CustomDependencies {
     /// The dependencies of an element that neither reads nor declares one.
@@ -192,13 +190,10 @@ fn resolve<'a>(
         return done.clone();
     }
     let value = declared.get(name)?;
-    let computed = substitute(
-        value.css(),
-        &mut |reference| match declared.get_key_value(reference) {
-            Some((declared_name, _)) => resolve(declared_name, declared, inherited, resolved),
-            None => inherited.get(reference).map(str::to_owned),
-        },
-    )
+    let computed = substitute(value.css(), &mut |reference| match declared.get_key_value(reference) {
+        Some((declared_name, _)) => resolve(declared_name, declared, inherited, resolved),
+        None => inherited.get(reference).map(str::to_owned),
+    })
     .ok();
     resolved.insert(name, computed.clone());
     computed
@@ -317,9 +312,7 @@ fn scan_block(input: &mut Parser<'_>, found: &mut Vec<Reference>) -> Result<(), 
         match token {
             Token::Function(ref name) if name.eq_ignore_ascii_case("var") => {
                 let read = input
-                    .parse_nested_block(|arguments| -> Result<_, ParseError<()>> {
-                        Ok(read_var(arguments))
-                    })
+                    .parse_nested_block(|arguments| -> Result<_, ParseError<()>> { Ok(read_var(arguments)) })
                     .unwrap_or(Err(SubstitutionError::Malformed))?;
                 let span = start..input.position().byte_index();
                 found.push(Reference {
@@ -328,14 +321,9 @@ fn scan_block(input: &mut Parser<'_>, found: &mut Vec<Reference>) -> Result<(), 
                     fallback: read.1,
                 });
             }
-            Token::Function(_)
-            | Token::ParenthesisBlock
-            | Token::SquareBracketBlock
-            | Token::CurlyBracketBlock => {
+            Token::Function(_) | Token::ParenthesisBlock | Token::SquareBracketBlock | Token::CurlyBracketBlock => {
                 input
-                    .parse_nested_block(|nested| -> Result<_, ParseError<()>> {
-                        Ok(scan_block(nested, found))
-                    })
+                    .parse_nested_block(|nested| -> Result<_, ParseError<()>> { Ok(scan_block(nested, found)) })
                     .unwrap_or(Ok(()))?;
             }
             _ => {}
@@ -346,19 +334,13 @@ fn scan_block(input: &mut Parser<'_>, found: &mut Vec<Reference>) -> Result<(), 
 /// Read the arguments of one `var()`: the custom property it names, and the
 /// fallback it gives for when that name stands for nothing.
 fn read_var(arguments: &mut Parser<'_>) -> Result<(String, Option<String>), SubstitutionError> {
-    let Ok(name) = arguments
-        .expect_ident()
-        .map(|name| name.as_ref().to_owned())
-    else {
+    let Ok(name) = arguments.expect_ident().map(|name| name.as_ref().to_owned()) else {
         return Err(SubstitutionError::Malformed);
     };
     if !name.starts_with("--") {
         return Err(SubstitutionError::Malformed);
     }
-    if arguments
-        .try_parse(|arguments| arguments.expect_comma())
-        .is_err()
-    {
+    if arguments.try_parse(|arguments| arguments.expect_comma()).is_err() {
         return if arguments.is_exhausted() {
             Ok((name, None))
         } else {

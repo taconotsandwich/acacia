@@ -25,8 +25,7 @@ impl MemberSource {
         options: &ConcurrencyOptions,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, AudioError> {
-        let bytes = options.groups.len() * size_of::<String>()
-            + options.groups.iter().map(String::len).sum::<usize>();
+        let bytes = options.groups.len() * size_of::<String>() + options.groups.iter().map(String::len).sum::<usize>();
         let storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, bytes as u64)?;
         Ok(Self::Voice {
             options: options.clone(),
@@ -53,12 +52,8 @@ impl Concurrency {
         let members_growth = self
             .members
             .prepare_growth(usize::from(!self.members.contains_key(&id)), &self.memory)?;
-        let history_growth = self
-            .history
-            .prepare_growth(member.groups().len(), &self.memory)?;
-        let stops_growth = self
-            .forced_stops
-            .prepare_growth(victims.len(), &self.memory)?;
+        let history_growth = self.history.prepare_growth(member.groups().len(), &self.memory)?;
+        let stops_growth = self.forced_stops.prepare_growth(victims.len(), &self.memory)?;
         let ducking_growth = self
             .ducking_scratch
             .prepare_growth(self.members.len() + 1, &self.memory)?;
@@ -82,18 +77,10 @@ impl Concurrency {
             let group = &self.settings[name];
             let settings = group.value;
             if settings.retrigger_seconds > 0.0 {
-                let key = (
-                    group.id,
-                    if settings.limit_to_owner {
-                        member.owner
-                    } else {
-                        0
-                    },
-                );
-                let previous = self.history.replace_or_insert_reserved(
-                    key,
-                    now.saturating_add(retrigger_frames(settings, rate)),
-                );
+                let key = (group.id, if settings.limit_to_owner { member.owner } else { 0 });
+                let previous = self
+                    .history
+                    .replace_or_insert_reserved(key, now.saturating_add(retrigger_frames(settings, rate)));
                 undo.history.push_reserved((key, previous));
             }
         }

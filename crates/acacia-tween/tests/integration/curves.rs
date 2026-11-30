@@ -1,6 +1,4 @@
-use acacia_tween::{
-    TweenCurve, TweenCurveInterpolation as Mode, TweenCurveKey as Key, TweenEase, ease::EaseKind,
-};
+use acacia_tween::{TweenCurve, TweenCurveInterpolation as Mode, TweenCurveKey as Key, TweenEase, ease::EaseKind};
 
 fn key(time: f32, value: f32, tangent: f32) -> Key {
     Key {
@@ -13,11 +11,7 @@ fn key(time: f32, value: f32, tangent: f32) -> Key {
 
 #[test]
 fn curves_preserve_nonuniform_key_spacing_tangents_and_ownership() {
-    let mut keys = [
-        key(0.0, 0.0, 0.0),
-        key(0.25, 0.0625, 0.5),
-        key(1.0, 1.0, 2.0),
-    ];
+    let mut keys = [key(0.0, 0.0, 0.0), key(0.25, 0.0625, 0.5), key(1.0, 1.0, 2.0)];
     let curve = TweenCurve::create(&keys, Mode::CubicHermite).unwrap();
     keys[1].value = 99.0;
     assert_ne!(keys[1].value, curve.keys()[1].value);
@@ -79,22 +73,10 @@ fn parameterized_defaults_match_the_existing_penner_functions() {
     for (ease, kind) in [
         (TweenEase::in_back(1.70158).unwrap(), EaseKind::InBack),
         (TweenEase::out_back(1.70158).unwrap(), EaseKind::OutBack),
-        (
-            TweenEase::in_out_back(1.70158).unwrap(),
-            EaseKind::InOutBack,
-        ),
-        (
-            TweenEase::in_elastic(1.0, 0.3).unwrap(),
-            EaseKind::InElastic,
-        ),
-        (
-            TweenEase::out_elastic(1.0, 0.3).unwrap(),
-            EaseKind::OutElastic,
-        ),
-        (
-            TweenEase::in_out_elastic(1.0, 0.45).unwrap(),
-            EaseKind::InOutElastic,
-        ),
+        (TweenEase::in_out_back(1.70158).unwrap(), EaseKind::InOutBack),
+        (TweenEase::in_elastic(1.0, 0.3).unwrap(), EaseKind::InElastic),
+        (TweenEase::out_elastic(1.0, 0.3).unwrap(), EaseKind::OutElastic),
+        (TweenEase::in_out_elastic(1.0, 0.45).unwrap(), EaseKind::InOutElastic),
     ] {
         for i in 0..=100 {
             let t = i as f32 / 100.0;
@@ -110,18 +92,12 @@ fn parameterized_defaults_match_the_existing_penner_functions() {
 #[test]
 fn curve_playback_uses_native_values_and_distinguishes_yoyo_from_rewind() {
     use acacia_ecs::{transform3d::LocalTransform3D, world::World};
-    use acacia_tween::{
-        TweenClip, TweenClock, TweenCycleMode, TweenSettings, TweenTarget, TweenUpdatePhase,
-        runtime,
-    };
+    use acacia_tween::{TweenClip, TweenClock, TweenCycleMode, TweenSettings, TweenTarget, TweenUpdatePhase, runtime};
     use glam::Vec3;
     let mut world = World::new();
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     let curve = TweenCurve::bake(|t| t * t, 5).unwrap();
-    for (mode, expected) in [
-        (TweenCycleMode::Yoyo, 9.375),
-        (TweenCycleMode::Rewind, 5.625),
-    ] {
+    for (mode, expected) in [(TweenCycleMode::Yoyo, 9.375), (TweenCycleMode::Rewind, 5.625)] {
         let entity = world.spawn();
         world.add_component(entity, LocalTransform3D::identity());
         let clip = TweenClip::to(
@@ -140,19 +116,9 @@ fn curve_playback_uses_native_values_and_distinguishes_yoyo_from_rewind() {
         )
         .unwrap();
         let handle = clip.play(&mut world).unwrap();
-        runtime::advance(
-            &mut world,
-            1.25,
-            TweenClock::Scaled,
-            TweenUpdatePhase::Update,
-        )
-        .unwrap();
+        runtime::advance(&mut world, 1.25, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
         assert_eq!(
-            world
-                .get_component::<LocalTransform3D>(entity)
-                .unwrap()
-                .position
-                .x,
+            world.get_component::<LocalTransform3D>(entity).unwrap().position.x,
             expected
         );
         handle.kill(&mut world).unwrap();

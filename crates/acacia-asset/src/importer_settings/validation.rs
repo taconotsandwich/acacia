@@ -3,8 +3,8 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use acacia_binary::{Table, Value};
 
 use super::{
-    INITIAL_SETTINGS_VERSION, ImporterSettingField, ImporterSettingType, ImporterSettingValue,
-    ImporterSettings, ImporterSettingsError, SETTINGS_VERSION_FIELD,
+    INITIAL_SETTINGS_VERSION, ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettings,
+    ImporterSettingsError, SETTINGS_VERSION_FIELD,
 };
 
 pub(super) fn collect_schema_fields<I, K>(
@@ -53,15 +53,12 @@ pub(super) fn validate_version_field(
     } else {
         Err(ImporterSettingsError::InvalidSchema {
             path: field_path("$", SETTINGS_VERSION_FIELD),
-            reason: "the reserved settings version must declare initial numeric version 1"
-                .to_owned(),
+            reason: "the reserved settings version must declare initial numeric version 1".to_owned(),
         })
     }
 }
 
-pub(super) fn validate_initial_version(
-    settings: &ImporterSettings,
-) -> Result<(), ImporterSettingsError> {
+pub(super) fn validate_initial_version(settings: &ImporterSettings) -> Result<(), ImporterSettingsError> {
     let path = field_path("$", SETTINGS_VERSION_FIELD);
     let Some(value) = settings.get(SETTINGS_VERSION_FIELD) else {
         return Err(ImporterSettingsError::MissingField { path });
@@ -87,17 +84,15 @@ pub(super) fn canonicalize_value(
     path: &str,
 ) -> Result<ImporterSettingValue, ImporterSettingsError> {
     match value {
-        Value::Float(value) if !value.is_finite() => Err(ImporterSettingsError::NonFiniteFloat {
-            path: path.to_owned(),
-        }),
+        Value::Float(value) if !value.is_finite() => {
+            Err(ImporterSettingsError::NonFiniteFloat { path: path.to_owned() })
+        }
         Value::Float(value) => {
             // Canonicalize -0.0 to 0.0; every other finite value passes through.
             let canonical = if value == 0.0 { 0.0 } else { value };
             Ok(Value::Float(canonical))
         }
-        Value::Datetime(_) => Err(ImporterSettingsError::DatetimeValue {
-            path: path.to_owned(),
-        }),
+        Value::Datetime(_) => Err(ImporterSettingsError::DatetimeValue { path: path.to_owned() }),
         Value::Array(values) => values
             .into_iter()
             .enumerate()
@@ -108,10 +103,7 @@ pub(super) fn canonicalize_value(
             let mut canonical = Table::new();
             for (key, value) in values {
                 validate_key(path, &key)?;
-                canonical.insert(
-                    key.clone(),
-                    canonicalize_value(value, &field_path(path, &key))?,
-                );
+                canonical.insert(key.clone(), canonicalize_value(value, &field_path(path, &key))?);
             }
             Ok(Value::Table(canonical))
         }
@@ -133,9 +125,7 @@ pub(super) fn validate_type_schema(
             }
         }
         ImporterSettingType::Float { minimum, maximum } => {
-            if minimum.is_some_and(|value| !value.is_finite())
-                || maximum.is_some_and(|value| !value.is_finite())
-            {
+            if minimum.is_some_and(|value| !value.is_finite()) || maximum.is_some_and(|value| !value.is_finite()) {
                 return Err(ImporterSettingsError::InvalidSchema {
                     path: path.to_owned(),
                     reason: "float bounds must be finite".to_owned(),
@@ -196,26 +186,17 @@ pub(super) fn validate_value(
     path: &str,
 ) -> Result<(), ImporterSettingsError> {
     match (value, setting_type) {
-        (Value::Boolean(_), ImporterSettingType::Boolean)
-        | (Value::String(_), ImporterSettingType::String) => Ok(()),
+        (Value::Boolean(_), ImporterSettingType::Boolean) | (Value::String(_), ImporterSettingType::String) => Ok(()),
         (Value::Integer(value), ImporterSettingType::Integer { minimum, maximum }) => {
-            if minimum.is_some_and(|minimum| *value < minimum)
-                || maximum.is_some_and(|maximum| *value > maximum)
-            {
-                Err(ImporterSettingsError::OutOfRange {
-                    path: path.to_owned(),
-                })
+            if minimum.is_some_and(|minimum| *value < minimum) || maximum.is_some_and(|maximum| *value > maximum) {
+                Err(ImporterSettingsError::OutOfRange { path: path.to_owned() })
             } else {
                 Ok(())
             }
         }
         (Value::Float(value), ImporterSettingType::Float { minimum, maximum }) => {
-            if minimum.is_some_and(|minimum| *value < minimum)
-                || maximum.is_some_and(|maximum| *value > maximum)
-            {
-                Err(ImporterSettingsError::OutOfRange {
-                    path: path.to_owned(),
-                })
+            if minimum.is_some_and(|minimum| *value < minimum) || maximum.is_some_and(|maximum| *value > maximum) {
+                Err(ImporterSettingsError::OutOfRange { path: path.to_owned() })
             } else {
                 Ok(())
             }
@@ -230,14 +211,11 @@ pub(super) fn validate_value(
                 })
             }
         }
-        (Value::Array(values), ImporterSettingType::Array { element }) => {
-            values.iter().enumerate().try_for_each(|(index, value)| {
-                validate_value(value, element, &index_path(path, index))
-            })
-        }
-        (Value::Table(values), ImporterSettingType::Object { fields }) => {
-            validate_object(values, fields, path)
-        }
+        (Value::Array(values), ImporterSettingType::Array { element }) => values
+            .iter()
+            .enumerate()
+            .try_for_each(|(index, value)| validate_value(value, element, &index_path(path, index))),
+        (Value::Table(values), ImporterSettingType::Object { fields }) => validate_object(values, fields, path),
         (Value::Table(values), ImporterSettingType::Map { value }) => {
             for (key, item) in values {
                 validate_value(item, value, &field_path(path, key))?;
@@ -247,8 +225,7 @@ pub(super) fn validate_value(
         (
             value,
             ImporterSettingType::Optional {
-                value: setting_type,
-                ..
+                value: setting_type, ..
             },
         ) => validate_value(value, setting_type, path),
         (value, setting_type) => Err(ImporterSettingsError::TypeMismatch {
@@ -287,8 +264,7 @@ pub(super) fn materialize_value(
         (
             value,
             ImporterSettingType::Optional {
-                value: setting_type,
-                ..
+                value: setting_type, ..
             },
         ) => materialize_value(value, setting_type, path),
         (value, setting_type) => {
@@ -317,11 +293,11 @@ fn materialize_object(
         let value = match values.get(key) {
             Some(value) => materialize_value(value, setting_type, &field_path)?,
             None => {
-                let default = setting_type.optional_default().ok_or_else(|| {
-                    ImporterSettingsError::MissingField {
+                let default = setting_type
+                    .optional_default()
+                    .ok_or_else(|| ImporterSettingsError::MissingField {
                         path: field_path.clone(),
-                    }
-                })?;
+                    })?;
                 materialize_value(default, setting_type, &field_path)?
             }
         };

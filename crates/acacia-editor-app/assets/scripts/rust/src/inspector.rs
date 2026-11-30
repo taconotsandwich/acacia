@@ -5,12 +5,9 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId,
-    UiValueData,
+    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
 };
-use acacia_ui_script::{
-    UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
-};
+use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
 
 use crate::{
     actions,
@@ -55,11 +52,7 @@ impl Inspector {
     /// Opens the field popup for a reference field another panel shows. The
     /// inspector hosts the one popup, so its modal handling and staleness check
     /// are the ones every reference gets.
-    pub(crate) fn open_reference(
-        &mut self,
-        field: crate::reference_field::ReferenceField,
-        anchor: UiElementId,
-    ) {
+    pub(crate) fn open_reference(&mut self, field: crate::reference_field::ReferenceField, anchor: UiElementId) {
         self.picker = Some(picker::Picker::reference(field, anchor));
         self.reset_picker = true;
     }
@@ -80,15 +73,8 @@ impl Inspector {
     }
 
     /// Reads the viewport and the width of the field a popup opens from.
-    pub fn observe(
-        &mut self,
-        snapshot: &UiPresentationSnapshot,
-        elements: &crate::elements::Elements,
-    ) -> bool {
-        let measured = self
-            .picker
-            .as_mut()
-            .is_some_and(|picker| picker.measure(snapshot));
+    pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, elements: &crate::elements::Elements) -> bool {
+        let measured = self.picker.as_mut().is_some_and(|picker| picker.measure(snapshot));
         let view = self
             .picker
             .as_ref()
@@ -99,21 +85,14 @@ impl Inspector {
     }
 
     /// The row an event from inside the field list came from.
-    fn row(
-        &self,
-        event: &UiActionEvent,
-    ) -> Option<&acacia_editor::presentation::inspector::InspectorRow> {
+    fn row(&self, event: &UiActionEvent) -> Option<&acacia_editor::presentation::inspector::InspectorRow> {
         let key = event.item_text_key()?;
         self.panel.as_ref()?.rows.iter().find(|row| row.key == key)
     }
 
     /// Asks the platform to open the page a section header's help button
     /// names, as Unity's book icon opens a component's reference.
-    pub fn open_help(
-        &self,
-        event: &UiActionEvent,
-        platform: &mut crate::platform::EditorPlatform,
-    ) -> bool {
+    pub fn open_help(&self, event: &UiActionEvent, platform: &mut crate::platform::EditorPlatform) -> bool {
         let Some(row) = self
             .row(event)
             .filter(|row| event.authored_id() == "field-help" && !row.help_url.is_empty())
@@ -123,9 +102,7 @@ impl Inspector {
         };
         platform
             .requests
-            .push(crate::platform::PlatformRequest::OpenUrl(
-                row.help_url.clone(),
-            ));
+            .push(crate::platform::PlatformRequest::OpenUrl(row.help_url.clone()));
         true
     }
 
@@ -148,11 +125,7 @@ impl Inspector {
     ) {
         let structure = AssetStructurePanel::from_snapshot(snapshot);
         let panel = InspectorPanel::from_snapshot(snapshot, &structure);
-        if self
-            .picker
-            .as_ref()
-            .is_some_and(|picker| !picker.matches(snapshot))
-        {
+        if self.picker.as_ref().is_some_and(|picker| !picker.matches(snapshot)) {
             self.picker = None;
         }
         let anchor = self
@@ -167,10 +140,7 @@ impl Inspector {
             }
             if let Some(anchor) = anchor {
                 commands.declare_access(anchor);
-                follow_up.request(
-                    commands,
-                    "a field popup's field is measured on the next frame",
-                );
+                follow_up.request(commands, "a field popup's field is measured on the next frame");
             }
             self.picker_anchor = anchor;
         }
@@ -208,10 +178,7 @@ impl Inspector {
         }
         for (name, value) in [
             ("inspector-name", target.name.as_str()),
-            (
-                "inspector-title",
-                if multi { "Multiple Nodes" } else { title },
-            ),
+            ("inspector-title", if multi { "Multiple Nodes" } else { title }),
             (
                 "inspector-name-class",
                 if readonly {
@@ -271,10 +238,7 @@ impl Inspector {
                 },
             ),
             ("inspector-error", field_error),
-            (
-                "inspector-lighting",
-                snapshot.presentation.lighting_status.as_str(),
-            ),
+            ("inspector-lighting", snapshot.presentation.lighting_status.as_str()),
         ] {
             text(commands, document, name, value);
         }
@@ -290,10 +254,7 @@ impl Inspector {
             ("inspector-has-error", !field_error.is_empty()),
             ("inspector-name-readonly", readonly),
             ("inspector-enabled-visible", target.has_enabled_toggle),
-            (
-                "inspector-enabled-editable",
-                target.has_enabled_toggle && !multi,
-            ),
+            ("inspector-enabled-editable", target.has_enabled_toggle && !multi),
             ("inspector-enabled", target.enabled),
             ("inspector-locked", snapshot.inspector_locked),
             ("inspector-debug", snapshot.inspector_debug),
@@ -322,11 +283,7 @@ impl Inspector {
         );
         if let Some(picker) = &mut self.picker {
             let (popup, view, filter) = if picker.components_open() {
-                (
-                    "component-picker-popup",
-                    "component-options",
-                    "component-filter",
-                )
+                ("component-picker-popup", "component-options", "component-filter")
             } else {
                 ("field-picker-popup", "field-options", "picker-filter")
             };
@@ -422,8 +379,8 @@ impl Inspector {
             });
         }
         let id = event.authored_id();
-        let text_field = matches!(id, "inspector-name" | "inspector-labels" | "field-value")
-            || id.starts_with("field-channel-");
+        let text_field =
+            matches!(id, "inspector-name" | "inspector-labels" | "field-value") || id.starts_with("field-channel-");
         if event.changed() == Some(UiPropertyId::TEXT) && text_field {
             let edit = if id == "inspector-name" {
                 Edit::Name(self.panel.as_ref()?.target.stamp.clone())
@@ -432,9 +389,7 @@ impl Inspector {
             } else {
                 Edit::Field {
                     stamp: self.row(event)?.stamp.clone(),
-                    channel: id
-                        .strip_prefix("field-channel-")
-                        .and_then(|index| index.parse().ok()),
+                    channel: id.strip_prefix("field-channel-").and_then(|index| index.parse().ok()),
                 }
             };
             let panel = self.panel.as_ref()?;
@@ -451,19 +406,13 @@ impl Inspector {
                     }
                 }
             };
-            self.draft = Some((
-                event.source(),
-                Draft::new(edit, event.text()?.to_owned(), bound),
-            ));
+            self.draft = Some((event.source(), Draft::new(edit, event.text()?.to_owned(), bound)));
             return Some(Ok(()));
         }
         if matches!(
             event.what(),
             (UiEventId::Focus, UiEventPhase::End) | (UiEventId::Submit, UiEventPhase::End)
-        ) && self
-            .draft
-            .as_ref()
-            .is_some_and(|(source, _)| *source == event.source())
+        ) && self.draft.as_ref().is_some_and(|(source, _)| *source == event.source())
         {
             return self.finish(
                 if event.what() == (UiEventId::Submit, UiEventPhase::End) {
@@ -477,8 +426,7 @@ impl Inspector {
         // Escape restores an edited value and always leaves the field, as
         // Slint's FlatField cancels and then clears its focus.
         if event.what() == (UiEventId::Submit, UiEventPhase::Cancel) && text_field {
-            if let Some((source, mut draft)) =
-                self.draft.take_if(|(source, _)| *source == event.source())
+            if let Some((source, mut draft)) = self.draft.take_if(|(source, _)| *source == event.source())
                 && let Some(value) = draft.transition(FieldEvent::Cancel).replacement
             {
                 self.replacements.push((source, value));
@@ -493,9 +441,9 @@ impl Inspector {
             let value = value.get();
             let result = match id {
                 "field-section-enabled" => {
-                    let row = self.row(event).filter(|row| {
-                        !row.component.is_empty() && row.editor_kind == "section-header"
-                    })?;
+                    let row = self
+                        .row(event)
+                        .filter(|row| !row.component.is_empty() && row.editor_kind == "section-header")?;
                     let stamp = self.panel.as_ref()?.target.stamp.clone();
                     let section = row.field_key.clone();
                     session.command(move |session| {
@@ -512,14 +460,7 @@ impl Inspector {
                     let stamp = self.row(event)?.stamp.clone();
                     return Some(commit(
                         session,
-                        Draft::new(
-                            Edit::Field {
-                                stamp,
-                                channel: None,
-                            },
-                            value.to_string(),
-                            String::new(),
-                        ),
+                        Draft::new(Edit::Field { stamp, channel: None }, value.to_string(), String::new()),
                     ));
                 }
                 "inspector-enabled" => {
@@ -528,12 +469,8 @@ impl Inspector {
                         session.act_on_inspector_node(&stamp, InspectorNodeAction::SetActive(value))
                     })?
                 }
-                "inspector-lock" => {
-                    session.command(move |session| session.set_inspector_locked(value))?
-                }
-                "inspector-debug" => {
-                    session.command(move |session| session.set_inspector_debug(value))?
-                }
+                "inspector-lock" => session.command(move |session| session.set_inspector_locked(value))?,
+                "inspector-debug" => session.command(move |session| session.set_inspector_debug(value))?,
                 _ => return None,
             };
             return Some(actions::result(result));
@@ -550,11 +487,9 @@ impl Inspector {
         }
         let row = self.row(event)?.clone();
         match id {
-            "field-open-asset" => {
-                Some(actions::result(session.command(move |session| {
-                    session.select_asset(&row.raw_value)
-                })?))
-            }
+            "field-open-asset" => Some(actions::result(
+                session.command(move |session| session.select_asset(&row.raw_value))?,
+            )),
             "field-picker" => {
                 self.picker = Some(picker::Picker::field(
                     row,
@@ -572,13 +507,15 @@ impl Inspector {
                     })?;
                     return Some(Ok(()));
                 }
+                Some(actions::result(
+                    session.command(move |session| session.toggle_section_fold(&row.field_key))?,
+                ))
+            }
+            "field-ui-prepare" => {
                 Some(actions::result(session.command(move |session| {
-                    session.toggle_section_fold(&row.field_key)
+                    session.act_on_inspector_row(&row.stamp, "prepare-authoring-ids")
                 })?))
             }
-            "field-ui-prepare" => Some(actions::result(session.command(move |session| {
-                session.act_on_inspector_row(&row.stamp, "prepare-authoring-ids")
-            })?)),
             "field-ui-element" => {
                 session.with_session(move |session| {
                     session
@@ -600,10 +537,7 @@ impl Inspector {
                 })?))
             }
             "field-array-add" | "field-array-remove" | "field-array-up" | "field-array-down" => {
-                let operation = crate::list_field::operation(
-                    id.strip_prefix("field-array-")?,
-                    row.array_index,
-                )?;
+                let operation = crate::list_field::operation(id.strip_prefix("field-array-")?, row.array_index)?;
                 Some(actions::result(session.command(move |session| {
                     session.edit_inspector_field(&row.stamp, InspectorFieldEdit::Array(operation))
                 })?))

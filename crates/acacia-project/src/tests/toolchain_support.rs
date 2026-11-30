@@ -7,11 +7,7 @@ pub(crate) fn check(build: impl Fn(&Path) -> Command) {
         let engine = temp.path().join("engine");
         std::fs::create_dir(&engine).unwrap();
         if case != "missing" {
-            std::fs::write(
-                engine.join("rust-toolchain.toml"),
-                "[toolchain]\nchannel = '1.99.0'\n",
-            )
-            .unwrap();
+            std::fs::write(engine.join("rust-toolchain.toml"), "[toolchain]\nchannel = '1.99.0'\n").unwrap();
         }
         let command = build(&engine);
         let explicit = command
@@ -30,10 +26,7 @@ pub(crate) fn check(build: impl Fn(&Path) -> Command) {
         };
         assert_eq!(effective.as_deref(), expected.map(OsStr::new), "{case}");
         if case == "missing" {
-            assert!(
-                explicit.is_none(),
-                "missing file must leave the command unchanged"
-            );
+            assert!(explicit.is_none(), "missing file must leave the command unchanged");
         }
         return;
     }

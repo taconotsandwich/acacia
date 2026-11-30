@@ -34,13 +34,11 @@ struct ClockStamp {
 impl ClockStamp {
     fn store(&self, captured: u64, dsp_sample: u64) {
         let sequence = self.sequence.load(Ordering::Relaxed);
-        self.sequence
-            .store(sequence.wrapping_add(1), Ordering::Relaxed);
+        self.sequence.store(sequence.wrapping_add(1), Ordering::Relaxed);
         fence(Ordering::Release);
         self.captured.store(captured, Ordering::Relaxed);
         self.dsp_sample.store(dsp_sample, Ordering::Relaxed);
-        self.sequence
-            .store(sequence.wrapping_add(2), Ordering::Release);
+        self.sequence.store(sequence.wrapping_add(2), Ordering::Release);
     }
 
     fn load(&self) -> (u64, u64) {
@@ -96,9 +94,7 @@ impl PcmWriter {
             self.producer.slots() / self.channels
         };
         let pushed = accept(frames, frames.min(room)).min(frames).min(room);
-        let (_, remainder) = self
-            .producer
-            .push_partial_slice(&block[..pushed * self.channels]);
+        let (_, remainder) = self.producer.push_partial_slice(&block[..pushed * self.channels]);
         debug_assert!(remainder.is_empty());
         if pushed > 0 {
             self.last_source_frame = Some(timestamp.source_frame.saturating_add(pushed as u64));
@@ -112,9 +108,7 @@ impl PcmWriter {
         self.device_frames = self.device_frames.saturating_add(frames as u64);
         if pushed < frames {
             let dropped = (frames - pushed) as u64;
-            self.shared
-                .overflow_frames
-                .fetch_add(dropped, Ordering::Relaxed);
+            self.shared.overflow_frames.fetch_add(dropped, Ordering::Relaxed);
             self.shared.overflows.fetch_add(1, Ordering::Relaxed);
         }
         self.captured = self.captured.saturating_add(pushed as u64);
@@ -139,10 +133,7 @@ impl PcmWriter {
         })
     }
 
-    pub(crate) fn restore_pcm_checkpoint(
-        &mut self,
-        state: PcmWriterCheckpoint,
-    ) -> Result<(), DspSnapshotError> {
+    pub(crate) fn restore_pcm_checkpoint(&mut self, state: PcmWriterCheckpoint) -> Result<(), DspSnapshotError> {
         if self.channels != state.channels
             || state.captured > state.device_frames
             || (state.captured == 0) != state.last_source_frame.is_none()
@@ -160,12 +151,8 @@ impl PcmWriter {
         self.shared
             .overflow_frames
             .store(state.overflow_frames, Ordering::Relaxed);
-        self.shared
-            .overflows
-            .store(state.overflows, Ordering::Relaxed);
-        self.shared
-            .discontinuous
-            .store(state.discontinuous, Ordering::Release);
+        self.shared.overflows.store(state.overflows, Ordering::Relaxed);
+        self.shared.discontinuous.store(state.discontinuous, Ordering::Release);
         self.shared
             .replay_source_frame
             .store(state.last_source_frame.unwrap_or(0), Ordering::Relaxed);
@@ -215,9 +202,7 @@ impl PcmReader {
             self.offset = 0;
         }
         let packet = self.pending?;
-        let mut timestamp = packet
-            .timestamp
-            .advance(self.offset as f64, self.sample_rate);
+        let mut timestamp = packet.timestamp.advance(self.offset as f64, self.sample_rate);
         let next_source_frame = self
             .next_source_frame
             .or_else(|| {
@@ -228,8 +213,8 @@ impl PcmReader {
             })
             .unwrap_or(timestamp.source_frame);
         timestamp.dropped_frames = timestamp.source_frame.saturating_sub(next_source_frame);
-        timestamp.discontinuous = timestamp.source_frame != next_source_frame
-            || (self.offset == 0 && packet.timestamp.discontinuous);
+        timestamp.discontinuous =
+            timestamp.source_frame != next_source_frame || (self.offset == 0 && packet.timestamp.discontinuous);
         Some(timestamp)
     }
 
@@ -277,13 +262,8 @@ pub(crate) fn pcm_ring(
 ) -> Result<(PcmWriter, PcmReader), AudioError> {
     let channels = channels.max(1);
     let capacity_blocks = capacity_blocks.max(1);
-    let samples = capacity_frames
-        .max(1)
-        .checked_mul(channels)
-        .ok_or_else(storage_error)?;
-    let sample_bytes = samples
-        .checked_mul(size_of::<f32>())
-        .ok_or_else(storage_error)?;
+    let samples = capacity_frames.max(1).checked_mul(channels).ok_or_else(storage_error)?;
+    let sample_bytes = samples.checked_mul(size_of::<f32>()).ok_or_else(storage_error)?;
     let block_bytes = capacity_blocks
         .checked_mul(size_of::<PcmBlock>())
         .ok_or_else(storage_error)?;

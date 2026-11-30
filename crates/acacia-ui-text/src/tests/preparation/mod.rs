@@ -1,11 +1,7 @@
 use super::*;
 
 fn prepare(sources: &[&str], options: InlinePreparation) -> Vec<PreparedText> {
-    let fragments: Vec<InlineFragment<'_>> = sources
-        .iter()
-        .copied()
-        .map(InlineFragment::normal)
-        .collect();
+    let fragments: Vec<InlineFragment<'_>> = sources.iter().copied().map(InlineFragment::normal).collect();
     prepare_inline_fragments(&fragments, options)
 }
 
@@ -106,20 +102,12 @@ fn nowrap_collapses_exactly_like_normal() {
 
 #[test]
 fn preserving_modes_keep_every_space_and_break() {
-    for mode in [
-        WhiteSpace::Pre,
-        WhiteSpace::PreWrap,
-        WhiteSpace::BreakSpaces,
-    ] {
+    for mode in [WhiteSpace::Pre, WhiteSpace::PreWrap, WhiteSpace::BreakSpaces] {
         let prepared = prepare_as("  a \n  b  ", mode);
         assert_eq!(prepared.as_str(), "  a \n  b  ", "{mode:?}");
         // Nothing was rewritten, so every prepared byte is its own source byte.
         for offset in 0..=prepared.as_str().len() {
-            assert_eq!(
-                prepared.source_offset(offset),
-                offset,
-                "{mode:?} at {offset}"
-            );
+            assert_eq!(prepared.source_offset(offset), offset, "{mode:?} at {offset}");
         }
     }
 }

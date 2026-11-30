@@ -6,9 +6,7 @@ use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioConfig};
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_voice::{
-    voice::monitor::PlaybackState, voice::monitor::VoiceMonitor, voice::source::VoiceSource,
-};
+use acacia_audio_voice::{voice::monitor::PlaybackState, voice::monitor::VoiceMonitor, voice::source::VoiceSource};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -44,23 +42,9 @@ fn bridge_with_callback(
     let control = AudioRuntimeControl::new(Default::default());
     let (reclaim_tx, reclaim_rx) = reclaim_channel(2, &control.memory).unwrap();
     control.begin_generation();
-    let mixer = MixerEngine::new_realtime(
-        &config,
-        AudioDiagnostics::default(),
-        reclaim_tx,
-        &control.memory,
-    )
-    .unwrap();
-    let (mut producer, consumer, _) = RenderProducer::new(
-        mixer,
-        receiver,
-        reclaim_rx,
-        control.clone(),
-        frames,
-        callback_frames,
-        1,
-    )
-    .unwrap();
+    let mixer = MixerEngine::new_realtime(&config, AudioDiagnostics::default(), reclaim_tx, &control.memory).unwrap();
+    let (mut producer, consumer, _) =
+        RenderProducer::new(mixer, receiver, reclaim_rx, control.clone(), frames, callback_frames, 1).unwrap();
     producer.activate();
     (producer, consumer, sender, control)
 }
@@ -68,13 +52,7 @@ fn bridge_with_callback(
 #[test]
 fn small_device_quanta_preserve_two_configured_blocks_of_prepared_audio() {
     let (mut producer, mut consumer, sender, control) = bridge_with_callback(512, 128);
-    play(
-        &sender,
-        &control,
-        vec![0.25; 2048],
-        48_000,
-        VoiceStart::default(),
-    );
+    play(&sender, &control, vec![0.25; 2048], 48_000, VoiceStart::default());
     producer.pump();
     let mut output = [0.0; 128];
     for _ in 0..8 {
@@ -240,8 +218,7 @@ fn producer_starvation_keeps_device_time_and_resumes_from_the_unplayed_source() 
 #[test]
 fn streaming_pitch_changes_publish_only_the_pcm_consumed_by_the_device() {
     let (mut producer, mut consumer, sender, control) = bridge(64);
-    let (mut source, stream) =
-        acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
+    let (mut source, stream) = acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
     let observed = stream.monitor();
     source.write_interleaved(&[0.25; 2048]);
     sender
@@ -286,8 +263,7 @@ fn streaming_pitch_changes_publish_only_the_pcm_consumed_by_the_device() {
 #[test]
 fn stream_playback_cursor_holds_during_starvation_and_tracks_partial_blocks() {
     let (mut producer, mut consumer, sender, control) = bridge(8);
-    let (mut source, stream) =
-        acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
+    let (mut source, stream) = acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
     let observed = stream.monitor();
     source.write_interleaved(&(1..=64).map(|n| n as f32).collect::<Vec<_>>());
     sender
@@ -370,8 +346,7 @@ fn buffer_position_and_markers_follow_copied_pcm_even_when_a_rendered_block_is_l
 #[test]
 fn stream_end_waits_until_its_last_pcm_is_consumed_and_recycled() {
     let (mut producer, mut consumer, sender, control) = bridge(8);
-    let (mut source, stream) =
-        acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
+    let (mut source, stream) = acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
     let observed = stream.monitor();
     source.write_interleaved(&[0.25; 8]);
     source.finish();
@@ -401,8 +376,7 @@ fn a_discarded_resampled_tail_still_retires_its_natural_stream_end() {
     for discard_tail in [false, true] {
         let (mut producer, mut consumer, sender, control) = bridge_with_callback(512, 480);
         let (mut source, stream) =
-            acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 500)
-                .unwrap();
+            acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 500).unwrap();
         let observed = stream.monitor();
         assert_eq!(source.write_interleaved(&vec![0.25; 12_384]), 12_384);
         source.prime();
@@ -469,9 +443,5 @@ fn the_clock_estimates_output_latency_from_the_queued_blocks_and_the_device_buff
     );
     assert_eq!(clock.output_latency_seconds(), 1024.0 / 48_000.0);
     drop(producer);
-    assert_eq!(
-        clock.output_latency_frames(),
-        0,
-        "the estimate leaves with the stream"
-    );
+    assert_eq!(clock.output_latency_frames(), 0, "the estimate leaves with the stream");
 }

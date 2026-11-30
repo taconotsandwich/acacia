@@ -6,9 +6,8 @@ use std::sync::Arc;
 
 use acacia_audio::spatial::paths::VoicePath;
 use acacia_audio::{
-    AudioBankAsset, AudioBankId, AudioClip, AudioListener3D, AudioPortal, AudioRoom, AudioSource3D,
-    AudioSourceDomain, AudioSourceKey, AudioSourceSettings, AudioState, AudioSurfaceMaterial,
-    MultiPositionEmitter, VoiceId,
+    AudioBankAsset, AudioBankId, AudioClip, AudioListener3D, AudioPortal, AudioRoom, AudioSource3D, AudioSourceDomain,
+    AudioSourceKey, AudioSourceSettings, AudioState, AudioSurfaceMaterial, MultiPositionEmitter, VoiceId,
 };
 use acacia_audio_session_editor::document::parse_valid;
 use acacia_core::AssetId;
@@ -129,9 +128,7 @@ impl Played {
             let world = &mut played.stage.engine.app.world;
             if let Some(stored) = node.components.get(ROOM) {
                 let mut room = AudioRoom::decode_component(stored).unwrap();
-                room.wall_material = room
-                    .wall_material
-                    .map(|reference| in_bank(&reference, bank));
+                room.wall_material = room.wall_material.map(|reference| in_bank(&reference, bank));
                 world.add_component(entity, room);
             }
             if let Some(stored) = node.components.get(PORTAL) {
@@ -168,12 +165,7 @@ impl Played {
         let ear = holding(LISTENER);
         let entity = played.entity(ear.position);
         let listener = AudioListener3D::decode_component(&ear.components[LISTENER]).unwrap();
-        played
-            .stage
-            .engine
-            .app
-            .world
-            .add_component(entity, listener);
+        played.stage.engine.app.world.add_component(entity, listener);
         let source = AudioSource3D::decode_component(&holding(SOURCE).components[SOURCE]).unwrap();
         for (at, gain) in sources {
             let entity = played.entity(*at);
@@ -220,10 +212,7 @@ impl Played {
         };
         let audio = self.audio();
         let voices = audio.tracked_audio_sources.get(&key);
-        *voices
-            .unwrap_or_default()
-            .first()
-            .expect("the source plays")
+        *voices.unwrap_or_default().first().expect("the source plays")
     }
 
     /// How the voice reaches the listener, if not straight.
@@ -257,18 +246,12 @@ fn close(heard: [f32; 2], expected: [f32; 2], what: &str) {
 
 #[track_caller]
 fn silent(heard: [f32; 2], what: &str) {
-    assert!(
-        heard[0] < 1e-5 && heard[1] < 1e-5,
-        "{what}: heard {heard:?}"
-    );
+    assert!(heard[0] < 1e-5 && heard[1] < 1e-5, "{what}: heard {heard:?}");
 }
 
 #[track_caller]
 fn near(actual: Vec3, expected: Vec3) {
-    assert!(
-        distance(actual, expected) < 1e-3,
-        "{actual:?} != {expected:?}"
-    );
+    assert!(distance(actual, expected) < 1e-3, "{actual:?} != {expected:?}");
 }
 
 fn plus([x, y, z]: Vec3, [a, b, c]: Vec3) -> Vec3 {
@@ -313,9 +296,8 @@ impl Spatial {
 
     fn put(&self, node: &str, at: Vec3) {
         let node = self.node(node);
-        let done = self.session(move |session| {
-            session.set_node_transform_3d(&node, at, [0.0, 0.0, 0.0, 1.0], [1.0; 3])
-        });
+        let done =
+            self.session(move |session| session.set_node_transform_3d(&node, at, [0.0, 0.0, 0.0, 1.0], [1.0; 3]));
         assert!(done.is_success(), "{done:?}");
     }
 }
@@ -331,10 +313,7 @@ fn bare_scene(session: &mut EditorSession) {
 
 /// A hall and a yard joined by an open door, every value typed in its row.
 fn typed_scene() -> Spatial {
-    let spatial = Spatial::on_project(
-        |root| std::fs::write(root.join(WALL_PATH), WALL).unwrap(),
-        bare_scene,
-    );
+    let spatial = Spatial::on_project(|root| std::fs::write(root.join(WALL_PATH), WALL).unwrap(), bare_scene);
     spatial.type_rows("Hall", ROOM, &[("Name", "Hall"), ("BoundsRadius", "10")]);
     spatial.type_rows("Yard", ROOM, &[("Name", "Yard"), ("BoundsRadius", "10")]);
     spatial.type_rows(
@@ -388,11 +367,7 @@ fn heard_around(spatial: &Spatial, gain: f32) -> [f32; 2] {
         (loud - typed).abs() < typed * 0.01,
         "the typed model and distance: {loud} != {typed}"
     );
-    close(
-        heard,
-        scaled(unfiltered, gain * filtered(&path)),
-        "around the door",
-    );
+    close(heard, scaled(unfiltered, gain * filtered(&path)), "around the door");
     assert_eq!(played.issues(), Vec::<String>::new());
     heard
 }
@@ -416,11 +391,7 @@ fn heard_direct(spatial: &Spatial, from: Vec3) {
     let mut played = Played::scene(&snapshot, &[]);
     let heard = played.level();
     assert!(played.path().is_none(), "nothing between them");
-    close(
-        heard,
-        Played::plain(&snapshot, &[(from, 1.0)]),
-        "in one space",
-    );
+    close(heard, Played::plain(&snapshot, &[(from, 1.0)]), "in one space");
 }
 
 #[test]
@@ -443,11 +414,7 @@ fn rooms_typed_here_sound_the_way_the_tool_draws_them() {
     spatial.type_rows("Yard", ROOM, &[("BoundsRadius", "45"), ("Priority", "5")]);
     heard_direct(&spatial, HALL);
     spatial.type_rows("Yard", ROOM, &[("Priority", "-5")]);
-    close(
-        heard_around(&spatial, 1.0),
-        open,
-        "the hall outranks the yard",
-    );
+    close(heard_around(&spatial, 1.0), open, "the hall outranks the yard");
 
     spatial.type_rows(
         "Yard",
@@ -507,10 +474,7 @@ fn a_wall_material_typed_here_lets_through_what_the_tool_says() {
     // A material no asset answers: the tool draws no way, and the engine says why.
     spatial.type_rows("Hall", ROOM, &[("WallMaterial", GONE_REFERENCE)]);
     let issues = heard_nothing(&spatial, &[("wall", WALL)]);
-    assert!(
-        issues.iter().any(|issue| issue.contains("gone")),
-        "{issues:?}"
-    );
+    assert!(issues.iter().any(|issue| issue.contains("gone")), "{issues:?}");
 
     // Inside one room nothing stands between them, whatever its walls are.
     spatial.type_rows("door", PORTAL, &[("Openness", "1")]);
@@ -544,8 +508,7 @@ fn typed_emitter(spatial: &Spatial, mode: &str) {
 /// A source that is also an emitter, and a listener east of it.
 fn emitter_scene(session: &mut EditorSession) {
     assert!(session.clear_selection().is_success());
-    let (created, voice) =
-        session.create_node_with_preset("voice", &[SOURCE, EMITTER], NodeDimension::D3);
+    let (created, voice) = session.create_node_with_preset("voice", &[SOURCE, EMITTER], NodeDimension::D3);
     assert!(created.is_success(), "{created:?}");
     let voice = voice.unwrap();
     for (field, value) in [
@@ -578,11 +541,7 @@ fn positions_typed_here_are_where_the_emitter_sounds_from() {
         heard[0] > heard[1],
         "a listener faces +z, east is on its left: {heard:?}"
     );
-    close(
-        heard,
-        Played::plain(&snapshot, &[(EAST, 1.0)]),
-        "the nearest",
-    );
+    close(heard, Played::plain(&snapshot, &[(EAST, 1.0)]), "the nearest");
 
     // The listener walks across, and the same rows sound from the other position.
     spatial.put("ear", [-1.0, 0.0, 0.0]);
@@ -591,11 +550,7 @@ fn positions_typed_here_are_where_the_emitter_sounds_from() {
     let heard = played.level();
     near(played.path().expect("the nearest").offset.to_array(), WEST);
     assert!(heard[1] > heard[0], "and west on its right: {heard:?}");
-    close(
-        heard,
-        Played::plain(&snapshot, &[(WEST, 1.0)]),
-        "the nearest",
-    );
+    close(heard, Played::plain(&snapshot, &[(WEST, 1.0)]), "the nearest");
 
     assert_eq!(played.issues(), Vec::<String>::new());
     spatial.stop();

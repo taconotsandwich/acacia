@@ -135,11 +135,7 @@ printf '%s\n' "${PATH%"$before"}" "${DOTNET_ROOT-unset}" "${ACACIA_CHROME_FOR_TE
 
 fn stdout(mut command: Command) -> String {
     let output = command.output().unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     String::from_utf8(output.stdout).unwrap()
 }
 
@@ -223,11 +219,7 @@ fn macos_selects_local_pkgconf_and_prepends_only_receipted_ffmpeg_metadata() {
     fs::write(root.join(".env"), defaults).unwrap();
     for prefix in ["pkgconf/5.0.0", "ffmpeg/6.0.0"] {
         fs::create_dir_all(checkout.local().join(prefix)).unwrap();
-        fs::write(
-            checkout.local().join(prefix).join(".acacia-local"),
-            "receipt",
-        )
-        .unwrap();
+        fs::write(checkout.local().join(prefix).join(".acacia-local"), "receipt").unwrap();
     }
     let script = r#". "$1"
 acacia_local_env "$2"
@@ -238,9 +230,7 @@ printf '%s\n' "${PKG_CONFIG-unset}" "${PKG_CONFIG_PATH-unset}"
     macos.env("PKG_CONFIG_PATH", "/host/pkgconfig");
     assert_eq!(
         stdout(macos),
-        format!(
-            "{local}/pkgconf/5.0.0/bin/pkg-config\n{local}/ffmpeg/6.0.0/lib/pkgconfig:/host/pkgconfig\n"
-        )
+        format!("{local}/pkgconf/5.0.0/bin/pkg-config\n{local}/ffmpeg/6.0.0/lib/pkgconfig:/host/pkgconfig\n")
     );
     fs::remove_file(checkout.local().join("ffmpeg/6.0.0/.acacia-local")).unwrap();
     let mut missing = checkout.shell("Darwin", script);
@@ -249,11 +239,7 @@ printf '%s\n' "${PKG_CONFIG-unset}" "${PKG_CONFIG_PATH-unset}"
         stdout(missing),
         format!("{local}/pkgconf/5.0.0/bin/pkg-config\n/host/pkgconfig\n")
     );
-    for (os, unit) in [
-        ("Linux", false),
-        ("MINGW64_NT-10.0", false),
-        ("Darwin", true),
-    ] {
+    for (os, unit) in [("Linux", false), ("MINGW64_NT-10.0", false), ("Darwin", true)] {
         let mut other = checkout.shell(os, script);
         other
             .env("PKG_CONFIG", "/host/pkg-config")
@@ -291,11 +277,7 @@ printenv C_INCLUDE_PATH || printf 'unset\n'
         stdout(linux),
         format!("{local}/valgrind/5.0.0/include:/host/include:/extra/include\n")
     );
-    for (os, unit) in [
-        ("Darwin", false),
-        ("MINGW64_NT-10.0", false),
-        ("Linux", true),
-    ] {
+    for (os, unit) in [("Darwin", false), ("MINGW64_NT-10.0", false), ("Linux", true)] {
         let mut other = checkout.shell(os, script);
         other.env("C_INCLUDE_PATH", "/host/include");
         if os.starts_with("MINGW") {

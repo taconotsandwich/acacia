@@ -1,8 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
-use acacia_tween::{
-    TweenClip, TweenClock, TweenRepeat, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
-};
+use acacia_tween::{TweenClip, TweenClock, TweenRepeat, TweenSettings, TweenTarget, TweenUpdatePhase, runtime};
 use glam::{Quat, Vec3};
 
 fn setup() -> (World, Entity) {
@@ -31,11 +29,7 @@ fn tick(world: &mut World, dt: f64) {
     runtime::advance(world, dt, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
 }
 fn x(world: &World, entity: Entity) -> f32 {
-    world
-        .get_component::<LocalTransform3D>(entity)
-        .unwrap()
-        .position
-        .x
+    world.get_component::<LocalTransform3D>(entity).unwrap().position.x
 }
 
 #[test]
@@ -70,11 +64,7 @@ fn nested_incremental_groups_keep_their_distinct_displacements() {
         .unwrap()
         .with(repeat(2))
         .unwrap();
-    let clip = TweenClip::sequence()
-        .append(inner)
-        .unwrap()
-        .with(repeat(3))
-        .unwrap();
+    let clip = TweenClip::sequence().append(inner).unwrap().with(repeat(3)).unwrap();
     let handle = clip.play(&mut world).unwrap();
     tick(&mut world, 3.5);
     assert_eq!(x(&world, entity), 35.);
@@ -167,11 +157,7 @@ fn world_and_local_targets_keep_independent_group_offsets() {
     use acacia_ecs::hierarchy::Parent;
     let (mut world, parent) = setup();
     world.register_component::<Parent>("Parent");
-    world
-        .get_component_mut::<LocalTransform3D>(parent)
-        .unwrap()
-        .position
-        .x = 4.;
+    world.get_component_mut::<LocalTransform3D>(parent).unwrap().position.x = 4.;
     let child = world.spawn();
     world.add_component(child, Parent(parent));
     world.add_component(

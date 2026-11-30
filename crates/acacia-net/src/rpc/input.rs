@@ -1,6 +1,4 @@
-use super::{
-    ScriptRpcContext, ScriptRpcDirection, ScriptRpcError, ScriptRpcInvocation, ScriptRpcMethod,
-};
+use super::{ScriptRpcContext, ScriptRpcDirection, ScriptRpcError, ScriptRpcInvocation, ScriptRpcMethod};
 use crate::prediction::InputSeq;
 use crate::replication::ecs_ir_wire::EcsIrScriptKey;
 use crate::replication::input_progress::{AcceptedInput, ScriptInputProgress};
@@ -110,15 +108,11 @@ impl ScriptRpcExecution {
             return Err(ScriptRpcError::PeerNotReady);
         }
         drop(bridge);
-        let identity =
-            network_identity(world, self.context.entity).ok_or(ScriptRpcError::UnknownEntity)?;
-        if identity.network_id != self.context.network_entity
-            || identity.owner != Some(self.context.sender)
-        {
+        let identity = network_identity(world, self.context.entity).ok_or(ScriptRpcError::UnknownEntity)?;
+        if identity.network_id != self.context.network_entity || identity.owner != Some(self.context.sender) {
             return Err(ScriptRpcError::NotOwner);
         }
-        if super::dispatch::attachment_identity(world, self.context.entity, self.method.script_type)
-            != self.attachment
+        if super::dispatch::attachment_identity(world, self.context.entity, self.method.script_type) != self.attachment
         {
             return Err(ScriptRpcError::UnknownEntity);
         }

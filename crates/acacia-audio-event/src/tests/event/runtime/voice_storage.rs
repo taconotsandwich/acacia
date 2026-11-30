@@ -15,23 +15,17 @@ fn event_voice_admission_refuses_without_playing_and_queue_retry_releases_prepar
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
     let clip = h.clips["tone"].get().unwrap();
-    h.audio
-        .play(clip.as_ref(), &PlayOptions::default())
-        .unwrap();
+    h.audio.play(clip.as_ref(), &PlayOptions::default()).unwrap();
     h.render(1);
     let id = h
         .events
-        .create(Arc::new(definition(Instrument::Single {
-            clip: "tone".into(),
-        })))
+        .create(Arc::new(definition(Instrument::Single { clip: "tone".into() })))
         .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     let memory = h.audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
     let dsp = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), dsp)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), dsp).unwrap();
     h.tick();
     assert!(h.events.instance(id).unwrap().voices.is_empty());
     assert!(h.events.instance(id).unwrap().error().is_some());
@@ -40,13 +34,9 @@ fn event_voice_admission_refuses_without_playing_and_queue_retry_releases_prepar
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
-    h.audio
-        .try_send(AudioCommand::SetMasterVolume { volume: 1.0 })
-        .unwrap();
+    h.audio.try_send(AudioCommand::SetMasterVolume { volume: 1.0 }).unwrap();
     h.tick();
     assert!(h.events.instance(id).unwrap().voices.is_empty());
     assert!(h.events.instance(id).unwrap().error().is_none());
@@ -56,10 +46,7 @@ fn event_voice_admission_refuses_without_playing_and_queue_retry_releases_prepar
     h.tick();
     assert_eq!(h.events.instance(id).unwrap().voices.len(), 1);
     assert_eq!(h.audio.voice_pool.virtual_count(), 2);
-    assert!(
-        memory.usage(None).reserved_bytes
-            >= baseline + 2 * size_of::<crate::event::instance::EventVoice>() as u64
-    );
+    assert!(memory.usage(None).reserved_bytes >= baseline + 2 * size_of::<crate::event::instance::EventVoice>() as u64);
     drop(h);
     drop(clip);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
@@ -96,10 +83,7 @@ fn loading_layers_keep_their_handle_storage_admitted_until_stopped() {
     let baseline = memory.usage(None).reserved_bytes;
     h.tick();
     let pending = memory.usage(None).reserved_bytes;
-    assert_eq!(
-        pending - baseline,
-        2 * size_of::<Handle<AudioClip>>() as u64
-    );
+    assert_eq!(pending - baseline, 2 * size_of::<Handle<AudioClip>>() as u64);
     assert_eq!(h.events.instance(id).unwrap().pending_layers.len(), 2);
     assert!(h.events.instance(id).unwrap().voices.is_empty());
     assert!(h.receiver.is_empty());
@@ -119,9 +103,7 @@ fn loading_layers_keep_their_handle_storage_admitted_until_stopped() {
 fn transition_retirement_storage_is_ready_before_playback_acceptance() {
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
-    let mut data = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut data = definition(Instrument::Single { clip: "tone".into() });
     data.timeline.markers.push(Marker {
         name: "next".into(),
         position_seconds: 0.25,
@@ -150,9 +132,7 @@ fn transition_retirement_storage_is_ready_before_playback_acceptance() {
     h.events.trigger_transition(id, "jump", None).unwrap();
     let memory = h.audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
-    h.audio
-        .try_send(AudioCommand::SetMasterVolume { volume: 1.0 })
-        .unwrap();
+    h.audio.try_send(AudioCommand::SetMasterVolume { volume: 1.0 }).unwrap();
     h.tick();
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     let instance = h.events.instance(id).unwrap();
@@ -179,9 +159,7 @@ fn transition_retirement_storage_is_ready_before_playback_acceptance() {
     h.tick();
     assert_eq!(h.events.instance(id).unwrap().retiring.len(), 1);
     assert_eq!(
-        memory
-            .usage(Some(AudioMemoryCategory::Dsp))
-            .rejected_allocations,
+        memory.usage(Some(AudioMemoryCategory::Dsp)).rejected_allocations,
         usage.rejected_allocations
     );
     h.render(3000);

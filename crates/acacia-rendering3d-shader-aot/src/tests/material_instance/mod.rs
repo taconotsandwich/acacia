@@ -1,7 +1,6 @@
 use acacia_core::{AssetId, AssetRef};
 use acacia_material::{
-    MaterialInstanceDescriptor, MaterialProperty, MaterialPropertyValue, MaterialShader,
-    MaterialTextureColorSpace,
+    MaterialInstanceDescriptor, MaterialProperty, MaterialPropertyValue, MaterialShader, MaterialTextureColorSpace,
 };
 
 use crate::compile_material_instance_descriptor;
@@ -16,8 +15,7 @@ fn shader() -> (AssetId, MaterialShader) {
             interface_digest: [2; 32],
             descriptor_digest: [3; 32],
             uniform_size: 32,
-            uniform_visibility: acacia_rhi::ShaderStages::VERTEX
-                | acacia_rhi::ShaderStages::FRAGMENT,
+            uniform_visibility: acacia_rhi::ShaderStages::VERTEX | acacia_rhi::ShaderStages::FRAGMENT,
             properties: vec![
                 MaterialProperty::Color {
                     name: "tint".to_string(),
@@ -71,8 +69,7 @@ fn descriptor(shader_id: AssetId) -> MaterialInstanceDescriptor {
 #[test]
 fn compiler_bakes_overrides_defaults_and_texture_bindings() {
     let (shader_id, shader) = shader();
-    let compiled =
-        compile_material_instance_descriptor(&descriptor(shader_id), shader_id, &shader).unwrap();
+    let compiled = compile_material_instance_descriptor(&descriptor(shader_id), shader_id, &shader).unwrap();
 
     assert_eq!(compiled.shader.id(), shader_id);
     assert_eq!(compiled.shader_descriptor_digest, [3; 32]);
@@ -94,10 +91,9 @@ fn compiler_bakes_overrides_defaults_and_texture_bindings() {
 fn compiler_rejects_unknown_and_mistyped_overrides() {
     let (shader_id, shader) = shader();
     let mut unknown = descriptor(shader_id);
-    unknown.properties.insert(
-        "not_declared".to_string(),
-        MaterialPropertyValue::Bool(true),
-    );
+    unknown
+        .properties
+        .insert("not_declared".to_string(), MaterialPropertyValue::Bool(true));
     let error = compile_material_instance_descriptor(&unknown, shader_id, &shader).unwrap_err();
     assert!(error.contains("unknown property 'not_declared'"), "{error}");
 
@@ -112,22 +108,19 @@ fn compiler_rejects_unknown_and_mistyped_overrides() {
 #[test]
 fn compiler_digest_tracks_values_and_shader_schema() {
     let (shader_id, shader) = shader();
-    let base =
-        compile_material_instance_descriptor(&descriptor(shader_id), shader_id, &shader).unwrap();
+    let base = compile_material_instance_descriptor(&descriptor(shader_id), shader_id, &shader).unwrap();
 
     let mut changed_values = descriptor(shader_id);
     changed_values
         .properties
         .insert("rim_width".to_string(), MaterialPropertyValue::Float(3.0));
-    let changed_values =
-        compile_material_instance_descriptor(&changed_values, shader_id, &shader).unwrap();
+    let changed_values = compile_material_instance_descriptor(&changed_values, shader_id, &shader).unwrap();
     assert_ne!(base.value_digest, changed_values.value_digest);
 
     let mut changed_shader = shader.clone();
     changed_shader.descriptor_digest = [9; 32];
     let changed_shader =
-        compile_material_instance_descriptor(&descriptor(shader_id), shader_id, &changed_shader)
-            .unwrap();
+        compile_material_instance_descriptor(&descriptor(shader_id), shader_id, &changed_shader).unwrap();
     assert_ne!(base.value_digest, changed_shader.value_digest);
 }
 
@@ -148,11 +141,6 @@ fn compiler_accepts_integer_and_float_vector_elements() {
     let compiled = compile_material_instance_descriptor(&descriptor, shader_id, &shader).unwrap();
     assert_eq!(
         &compiled.uniform_words[..4],
-        &[
-            1.0f32.to_bits(),
-            0.5f32.to_bits(),
-            0.0f32.to_bits(),
-            1.0f32.to_bits(),
-        ]
+        &[1.0f32.to_bits(), 0.5f32.to_bits(), 0.0f32.to_bits(), 1.0f32.to_bits(),]
     );
 }

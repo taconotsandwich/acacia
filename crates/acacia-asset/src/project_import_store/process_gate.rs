@@ -53,10 +53,7 @@ impl GateState {
         }
     }
 
-    pub(super) fn read(
-        self: &Arc<Self>,
-        lock_path: &Path,
-    ) -> Result<GateReadGuard, AssetRegistryError> {
+    pub(super) fn read(self: &Arc<Self>, lock_path: &Path) -> Result<GateReadGuard, AssetRegistryError> {
         let current = std::thread::current().id();
         let mut counts = self.lock_counts();
         if counts.writer == Some(current) {
@@ -92,10 +89,7 @@ impl GateState {
         })
     }
 
-    pub(super) fn write(
-        self: &Arc<Self>,
-        lock_path: &Path,
-    ) -> Result<GateWriteGuard, AssetRegistryError> {
+    pub(super) fn write(self: &Arc<Self>, lock_path: &Path) -> Result<GateWriteGuard, AssetRegistryError> {
         let current = std::thread::current().id();
         let mut counts = self.lock_counts();
         if counts.writer == Some(current) || counts.readers.contains_key(&current) {
@@ -125,9 +119,7 @@ impl GateState {
     }
 
     fn lock_counts(&self) -> MutexGuard<'_, Counts> {
-        self.counts
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.counts.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     fn wait<'a>(&self, counts: MutexGuard<'a, Counts>) -> MutexGuard<'a, Counts> {
@@ -184,8 +176,5 @@ pub(super) fn wait_for_waiter(root: &Path, kind: WaiterKind) {
             WaiterKind::Writer => counts.waiting_writers == 0,
         })
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    assert!(
-        !timeout.timed_out(),
-        "same-process store contender did not block"
-    );
+    assert!(!timeout.timed_out(), "same-process store contender did not block");
 }

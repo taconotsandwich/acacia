@@ -21,17 +21,15 @@ const DIALOG_UP: Observation = Observation {
 
 fn permission_notices(app: &mut App) -> Vec<AudioInputPermission> {
     app.world.swap_events();
-    app.world
-        .read_events::<AudioNotice>()
-        .map_or_else(Vec::new, |events| {
-            events
-                .iter()
-                .filter_map(|notice| match notice {
-                    AudioNotice::InputPermission(state) => Some(*state),
-                    _ => None,
-                })
-                .collect()
-        })
+    app.world.read_events::<AudioNotice>().map_or_else(Vec::new, |events| {
+        events
+            .iter()
+            .filter_map(|notice| match notice {
+                AudioNotice::InputPermission(state) => Some(*state),
+                _ => None,
+            })
+            .collect()
+    })
 }
 
 #[test]
@@ -155,10 +153,7 @@ fn starting_needs_the_permission() {
     };
     assert!(matches!(
         input.open(&bad, &clock, &acacia_audio_core::AudioMemory::default()),
-        Err(AudioError::InvalidParameter {
-            name: "channels",
-            ..
-        })
+        Err(AudioError::InvalidParameter { name: "channels", .. })
     ));
 }
 
@@ -173,10 +168,7 @@ fn a_request_turns_pending_and_the_answer_becomes_a_notice() {
         .permission_host()
         .answer(AudioInputPermission::Undetermined);
     app.update();
-    assert_eq!(
-        permission_notices(&mut app),
-        [AudioInputPermission::Undetermined]
-    );
+    assert_eq!(permission_notices(&mut app), [AudioInputPermission::Undetermined]);
 
     {
         let input = app.world.resource_mut::<AudioInput>();
@@ -186,10 +178,7 @@ fn a_request_turns_pending_and_the_answer_becomes_a_notice() {
         assert_eq!(input.permission_host().requests(), 1);
     }
     app.update();
-    assert_eq!(
-        permission_notices(&mut app),
-        [AudioInputPermission::Pending]
-    );
+    assert_eq!(permission_notices(&mut app), [AudioInputPermission::Pending]);
     app.update();
     assert_eq!(permission_notices(&mut app), []);
 
@@ -198,10 +187,7 @@ fn a_request_turns_pending_and_the_answer_becomes_a_notice() {
         .permission_host()
         .answer(AudioInputPermission::Granted);
     app.update();
-    assert_eq!(
-        permission_notices(&mut app),
-        [AudioInputPermission::Granted]
-    );
+    assert_eq!(permission_notices(&mut app), [AudioInputPermission::Granted]);
     assert_eq!(
         app.world.resource::<AudioInput>().permission(),
         AudioInputPermission::Granted

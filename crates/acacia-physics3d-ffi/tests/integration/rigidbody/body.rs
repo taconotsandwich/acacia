@@ -21,10 +21,8 @@ fn set_and_get_rigidbody_round_trip() {
         let status = acacia_rigidbody3d_set(entity, Some(&rb));
         assert_eq!(status, StatusCode::Ok);
 
-        let out = written(live_rigidbody(0.0), |out| {
-            acacia_rigidbody3d_get(entity, out)
-        })
-        .expect("the body was just set");
+        let out =
+            written(live_rigidbody(0.0), |out| acacia_rigidbody3d_get(entity, out)).expect("the body was just set");
         assert_eq!(out.gravity_scale, 2.0);
         assert_eq!(out.linear_damping, 0.5);
         assert_eq!(out.angular_damping, 0.1);
@@ -57,25 +55,16 @@ fn rigidbody3d_set_rejects_invalid_ffi_values() {
         };
 
         rb.body_type = FfiBodyType3D(255);
-        assert_eq!(
-            acacia_rigidbody3d_set(entity, Some(&rb)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_rigidbody3d_set(entity, Some(&rb)), StatusCode::InvalidArgument);
 
         rb.body_type = FfiBodyType3D::DYNAMIC;
         rb.gravity_scale = f32::NAN;
-        assert_eq!(
-            acacia_rigidbody3d_set(entity, Some(&rb)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_rigidbody3d_set(entity, Some(&rb)), StatusCode::InvalidArgument);
 
         rb.gravity_scale = 1.0;
         rb.has_mass_override = 1;
         rb.mass_override = 0.0;
-        assert_eq!(
-            acacia_rigidbody3d_set(entity, Some(&rb)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_rigidbody3d_set(entity, Some(&rb)), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
 }
@@ -119,9 +108,7 @@ fn get_rigidbody_no_component_returns_not_found() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = written(live_rigidbody(0.0), |out| {
-            acacia_rigidbody3d_get(entity, out)
-        });
+        let status = written(live_rigidbody(0.0), |out| acacia_rigidbody3d_get(entity, out));
         assert_eq!(status, Err(StatusCode::ComponentNotFound));
     })
     .expect("no world is bound");
@@ -179,9 +166,7 @@ fn get_rigidbody_dead_entity_returns_entity_dead() {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let status = written(live_rigidbody(0.0), |out| {
-            acacia_rigidbody3d_get(entity, out)
-        });
+        let status = written(live_rigidbody(0.0), |out| acacia_rigidbody3d_get(entity, out));
         assert_eq!(status, Err(StatusCode::EntityDead));
     })
     .expect("no world is bound");
@@ -189,8 +174,6 @@ fn get_rigidbody_dead_entity_returns_entity_dead() {
 
 #[test]
 fn get_rigidbody_no_world_returns_internal_error() {
-    let status = written(live_rigidbody(0.0), |out| {
-        acacia_rigidbody3d_get(FfiEntity(1), out)
-    });
+    let status = written(live_rigidbody(0.0), |out| acacia_rigidbody3d_get(FfiEntity(1), out));
     assert_eq!(status, Err(StatusCode::InternalError));
 }

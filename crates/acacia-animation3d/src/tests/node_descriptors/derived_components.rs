@@ -43,48 +43,12 @@ fn assert_fresh_animator(animator: &Animator3D, graph: AssetId, speed: f32, lod_
     assert_eq!(animator.graph_instance.graph.id(), graph);
     assert!(animator.graph_instance.state.is_empty());
     assert!(animator.graph_instance.runtime.inertializers.is_empty());
-    assert!(
-        animator
-            .graph_instance
-            .runtime
-            .motion_match_inertializers
-            .is_empty()
-    );
-    assert!(
-        animator
-            .graph_instance
-            .runtime
-            .channel_fade_poses
-            .is_empty()
-    );
-    assert!(
-        animator
-            .graph_instance
-            .runtime
-            .channel_fade_deltas
-            .is_empty()
-    );
-    assert!(
-        animator
-            .graph_instance
-            .runtime
-            .previous_previous_output_pose
-            .is_none()
-    );
-    assert!(
-        animator
-            .graph_instance
-            .runtime
-            .previous_output_pose
-            .is_none()
-    );
-    assert!(
-        animator
-            .graph_instance
-            .runtime
-            .previous_entity_global
-            .is_none()
-    );
+    assert!(animator.graph_instance.runtime.motion_match_inertializers.is_empty());
+    assert!(animator.graph_instance.runtime.channel_fade_poses.is_empty());
+    assert!(animator.graph_instance.runtime.channel_fade_deltas.is_empty());
+    assert!(animator.graph_instance.runtime.previous_previous_output_pose.is_none());
+    assert!(animator.graph_instance.runtime.previous_output_pose.is_none());
+    assert!(animator.graph_instance.runtime.previous_entity_global.is_none());
     assert!(animator.parameters.floats.is_empty());
     assert!(animator.parameters.bools.is_empty());
     assert!(animator.parameters.ints.is_empty());
@@ -175,24 +139,16 @@ fn animator3d_round_trips_the_complete_on_disk_table() {
     let entity = world.spawn();
     (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(authored.clone())).unwrap();
 
-    assert_fresh_animator(
-        &world.get_component::<Animator3D>(entity).unwrap(),
-        graph,
-        0.5,
-        2,
-    );
+    assert_fresh_animator(&world.get_component::<Animator3D>(entity).unwrap(), graph, 0.5, 2);
     assert_eq!(
         world.get_component::<Animator3D>(entity).unwrap().lod_mode,
         AnimationLodMode::Manual
     );
-    let handle = world
-        .get_component_mut::<Animator3D>(entity)
-        .unwrap()
-        .play_montage(
-            &empty_montage(),
-            AssetId::NIL,
-            crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut),
-        );
+    let handle = world.get_component_mut::<Animator3D>(entity).unwrap().play_montage(
+        &empty_montage(),
+        AssetId::NIL,
+        crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut),
+    );
     assert_eq!(handle.id(), 1);
 
     let encoded = encoded_table(descriptor, &world, entity);
@@ -239,12 +195,7 @@ fn skinning_data_round_trips_the_complete_on_disk_table() {
 
     let skinning = world.get_component::<SkinningData>(entity).unwrap();
     assert_eq!(skinning.matrices.len(), 3);
-    assert!(
-        skinning
-            .matrices
-            .iter()
-            .all(|matrix| *matrix == glam::Mat4::IDENTITY)
-    );
+    assert!(skinning.matrices.iter().all(|matrix| *matrix == glam::Mat4::IDENTITY));
 
     let encoded = encoded_table(descriptor, &world, entity);
     assert_exact_keys(&encoded, &SKINNING_DATA_KEYS);
@@ -399,17 +350,9 @@ fn animator3d_keeps_numeric_and_range_input_edges() {
     let integer_speed_entity = world.spawn();
     let mut integer_speed = Table::new();
     integer_speed.insert("Speed".to_string(), Value::Integer(2));
-    (descriptor.deserialize_fn)(
-        &mut world,
-        integer_speed_entity,
-        &Value::Table(integer_speed),
-    )
-    .unwrap();
+    (descriptor.deserialize_fn)(&mut world, integer_speed_entity, &Value::Table(integer_speed)).unwrap();
     assert_eq!(
-        world
-            .get_component::<Animator3D>(integer_speed_entity)
-            .unwrap()
-            .speed,
+        world.get_component::<Animator3D>(integer_speed_entity).unwrap().speed,
         2.0
     );
 
@@ -432,10 +375,7 @@ fn animator3d_keeps_numeric_and_range_input_edges() {
 
 #[test]
 fn morph_weights_reject_malformed_arrays() {
-    assert_morph_weights_error(
-        Value::Table(Table::new()),
-        "field 'Weights' must be an array",
-    );
+    assert_morph_weights_error(Value::Table(Table::new()), "field 'Weights' must be an array");
     assert_morph_weights_error(
         Value::Array(vec![Value::Float(1.0)]),
         "field 'Weights[0]' must be a table",

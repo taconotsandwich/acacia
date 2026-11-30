@@ -6,8 +6,7 @@ const LIME: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
 
 #[test]
 pub(crate) fn an_img_naming_a_vector_image_fills_its_drawing_over_its_box() {
-    crate::test_support::vector_image::an_img_naming_a_vector_image_fills_its_drawing_over_its_box(
-    );
+    crate::test_support::vector_image::an_img_naming_a_vector_image_fills_its_drawing_over_its_box();
 }
 
 #[test]

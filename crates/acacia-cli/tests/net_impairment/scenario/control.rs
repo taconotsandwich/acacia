@@ -126,16 +126,10 @@ pub(super) fn spawn_server(
 ) -> ProcessGuard {
     let variables = [
         ("ACACIA_CONFORMANCE_ROLE", "server".to_string()),
-        (
-            "ACACIA_CONFORMANCE_TRANSPORT",
-            Transport::Quic.name().to_string(),
-        ),
+        ("ACACIA_CONFORMANCE_TRANSPORT", Transport::Quic.name().to_string()),
         ("ACACIA_CONFORMANCE_HTTP_PORT", http_port.to_string()),
         ("ACACIA_CONFORMANCE_NETWORK_PORT", network_port.to_string()),
-        (
-            "ACACIA_CONFORMANCE_INSTANCE_TOKEN",
-            instance_token.to_string(),
-        ),
+        ("ACACIA_CONFORMANCE_INSTANCE_TOKEN", instance_token.to_string()),
         ("ACACIA_CONFORMANCE_GAME_HOST", "127.0.0.1".to_string()),
         ("ACACIA_CONFORMANCE_HTTP_HOST", "127.0.0.1".to_string()),
     ];
@@ -153,18 +147,15 @@ pub(super) fn wait_for_running_server(
     let deadline = Instant::now() + timeout;
     while Instant::now() < deadline {
         if let Some(status) = server.try_wait() {
-            panic!(
-                "server exited during startup with {status}\n{}",
-                server.logs()
-            );
+            panic!("server exited during startup with {status}\n{}", server.logs());
         }
         let owns_state = try_http_request(http_port, "GET", "/state", b"")
             .filter(|response| response.status == 200)
             .and_then(|response| serde_json::from_slice::<Value>(&response.body).ok())
             .and_then(|state| state["InstanceToken"].as_str().map(str::to_owned))
             .is_some_and(|token| token == instance_token);
-        let live = try_http_request(http_port, "GET", "/health/live", b"")
-            .is_some_and(|response| response.status == 200);
+        let live =
+            try_http_request(http_port, "GET", "/health/live", b"").is_some_and(|response| response.status == 200);
         if owns_state && live && server.try_wait().is_none() {
             return;
         }
@@ -178,12 +169,7 @@ pub(super) fn wait_for_running_server(
 
 pub(super) fn request_readiness(port: u16) {
     let response = http_request(port, "POST", "/control/ready", b"");
-    assert_eq!(
-        response.status,
-        202,
-        "readiness transition failed: {}",
-        response.text()
-    );
+    assert_eq!(response.status, 202, "readiness transition failed: {}", response.text());
 }
 
 pub(super) fn instance_token(profile: &str) -> String {
@@ -191,8 +177,5 @@ pub(super) fn instance_token(profile: &str) -> String {
         .duration_since(UNIX_EPOCH)
         .expect("system clock precedes Unix epoch")
         .as_nanos();
-    format!(
-        "net-impairment-{profile}-{}-{timestamp}",
-        std::process::id()
-    )
+    format!("net-impairment-{profile}-{}-{timestamp}", std::process::id())
 }

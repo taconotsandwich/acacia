@@ -5,8 +5,7 @@ use crate::runtime::install_navigation_world;
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_navigation::runtime::{
-    NAV_AGENT_UPDATE_SET, NAV_DEBUG_DRAW_SET, NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET,
-    NavigationPluginError,
+    NAV_AGENT_UPDATE_SET, NAV_DEBUG_DRAW_SET, NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET, NavigationPluginError,
 };
 use acacia_node::NodeComponentRegistry;
 
@@ -16,9 +15,7 @@ use crate::node_descriptors::{
     register_nav_mesh_obstacle_3d_descriptor, register_nav_mesh_surface_3d_descriptor,
     register_off_mesh_link_descriptor,
 };
-use crate::systems::{
-    nav_debug_draw_3d, nav_mesh_agent_system_3d, nav_mesh_obstacle_system_3d, rvo_system_3d,
-};
+use crate::systems::{nav_debug_draw_3d, nav_mesh_agent_system_3d, nav_mesh_obstacle_system_3d, rvo_system_3d};
 
 struct Navigation3DSystemsRegistered;
 
@@ -27,12 +24,9 @@ pub struct NavigationPlugin3D;
 
 /// Register every 3D navigation component with the ECS world.
 pub fn register_navigation3d_components(app: &mut App) {
-    app.world
-        .register_component::<NavMeshSurface3D>("NavMeshSurface3D");
-    app.world
-        .register_component::<NavMeshAgent3D>("NavMeshAgent3D");
-    app.world
-        .register_component::<NavMeshObstacle3D>("NavMeshObstacle3D");
+    app.world.register_component::<NavMeshSurface3D>("NavMeshSurface3D");
+    app.world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
+    app.world.register_component::<NavMeshObstacle3D>("NavMeshObstacle3D");
     app.world
         .register_component::<NavMeshAreaModifier>("NavMeshAreaModifier");
     app.world.register_component::<OffMeshLink>("OffMeshLink");
@@ -63,10 +57,7 @@ impl NavigationPlugin3D {
 
 impl Plugin for NavigationPlugin3D {
     fn build(&self, app: &mut App) {
-        if !app
-            .schedule
-            .insert_marker::<Navigation3DSystemsRegistered>()
-        {
+        if !app.schedule.insert_marker::<Navigation3DSystemsRegistered>() {
             return;
         }
 
@@ -76,16 +67,10 @@ impl Plugin for NavigationPlugin3D {
         }
         install_navigation_world(app);
 
-        app.schedule.add_system_to_set(
-            Phase::FixedUpdate,
-            NAV_OBSTACLE_CARVE_SET,
-            nav_mesh_obstacle_system_3d,
-        );
-        app.schedule.add_system_to_set(
-            Phase::FixedUpdate,
-            NAV_AGENT_UPDATE_SET,
-            nav_mesh_agent_system_3d,
-        );
+        app.schedule
+            .add_system_to_set(Phase::FixedUpdate, NAV_OBSTACLE_CARVE_SET, nav_mesh_obstacle_system_3d);
+        app.schedule
+            .add_system_to_set(Phase::FixedUpdate, NAV_AGENT_UPDATE_SET, nav_mesh_agent_system_3d);
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, NAV_RVO_STEP_SET, rvo_system_3d);
         app.schedule

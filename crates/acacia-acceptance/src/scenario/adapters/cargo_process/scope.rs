@@ -16,9 +16,9 @@ impl ScenarioScope {
             )
         };
         if !declared.contains(&ScenarioAdapter::CargoProcess) {
-            return Err(self.installed_adapters.reject(
-                "adapter `cargo-process` was installed but is not declared by the reviewed scenario",
-            ));
+            return Err(self
+                .installed_adapters
+                .reject("adapter `cargo-process` was installed but is not declared by the reviewed scenario"));
         }
         if self.cargo_process.is_some() {
             return Err(self

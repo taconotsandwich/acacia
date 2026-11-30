@@ -77,9 +77,7 @@ pub fn check_step(workspace: &CargoWorkspace, step: &CatalogStep) -> Option<Step
     let request = match request {
         Ok(request) => request,
         Err(error) => {
-            packages
-                .problems
-                .push(format!("read its cargo command: {error}"));
+            packages.problems.push(format!("read its cargo command: {error}"));
             return Some(packages);
         }
     };
@@ -97,11 +95,7 @@ pub fn check_step(workspace: &CargoWorkspace, step: &CatalogStep) -> Option<Step
 }
 
 /// Fills in what the request turns on and what breaks the rule.
-fn judge(
-    workspace: &CargoWorkspace,
-    request: &Request,
-    packages: &mut StepPackages,
-) -> Result<(), String> {
+fn judge(workspace: &CargoWorkspace, request: &Request, packages: &mut StepPackages) -> Result<(), String> {
     let owners = owners();
     let mut roots = BTreeSet::new();
     let mut direct = BTreeSet::new();
@@ -121,23 +115,9 @@ fn judge(
         selected_owners.push(optional);
     }
     packages.own = closure(roots.iter().copied())?;
-    let named = packages
-        .named
-        .iter()
-        .map(String::as_str)
-        .collect::<BTreeSet<_>>();
-    let allowed = closure(
-        packages
-            .own
-            .iter()
-            .map(String::as_str)
-            .chain(named.iter().copied()),
-    )?;
-    let selected = request
-        .selected
-        .iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>();
+    let named = packages.named.iter().map(String::as_str).collect::<BTreeSet<_>>();
+    let allowed = closure(packages.own.iter().map(String::as_str).chain(named.iter().copied()))?;
+    let selected = request.selected.iter().map(String::as_str).collect::<Vec<_>>();
     let compiled = workspace
         .compiled_crates(&selected, &request.selection, request.dev_dependencies)
         .map_err(|error| format!("resolve its features: {error}"))?;
@@ -198,11 +178,7 @@ fn judge(
             list(stale.iter().copied())
         ));
     }
-    let tested = direct
-        .iter()
-        .chain(&named)
-        .copied()
-        .collect::<BTreeSet<_>>();
+    let tested = direct.iter().chain(&named).copied().collect::<BTreeSet<_>>();
     if tested_package_count(&selected_owners, &tested) > MOST_TESTED {
         packages.problems.push(format!(
             "it tests {}: a step tests one package or the meeting of two, so split it",
@@ -215,10 +191,7 @@ fn judge(
 /// Owners of one selected crate are one code unit, including when selected
 /// crates share an owner. Other named packages each remain a separate unit.
 fn tested_package_count(selected: &[BTreeSet<&str>], packages: &BTreeSet<&str>) -> usize {
-    let mut units = packages
-        .iter()
-        .map(|id| BTreeSet::from([*id]))
-        .collect::<Vec<_>>();
+    let mut units = packages.iter().map(|id| BTreeSet::from([*id])).collect::<Vec<_>>();
     for owners in selected {
         let mut shared = BTreeSet::new();
         units.retain(|unit| {
@@ -260,11 +233,7 @@ fn closure<'a>(ids: impl IntoIterator<Item = &'a str>) -> Result<BTreeSet<String
 
 fn list<'a>(ids: impl Iterator<Item = &'a str>) -> String {
     let ids = ids.collect::<Vec<_>>();
-    if ids.is_empty() {
-        "-".to_owned()
-    } else {
-        ids.join(",")
-    }
+    if ids.is_empty() { "-".to_owned() } else { ids.join(",") }
 }
 
 /// The build a step's tool asks Cargo for, or `None` when it runs no cargo
@@ -287,13 +256,7 @@ fn request(command: &[String]) -> Option<Result<Request, String>> {
                 if option.starts_with('+')
                     || matches!(
                         *option,
-                        "--locked"
-                            | "--offline"
-                            | "--frozen"
-                            | "-q"
-                            | "--quiet"
-                            | "-v"
-                            | "--verbose"
+                        "--locked" | "--offline" | "--frozen" | "-q" | "--quiet" | "-v" | "--verbose"
                     ) =>
             {
                 rest = tail;
@@ -303,12 +266,7 @@ fn request(command: &[String]) -> Option<Result<Request, String>> {
     }
     let (command, prefix, args, tests) = match rest {
         ["test" | "t", args @ ..] => (CargoSelectionCommand::Test, &["test"][..], args, true),
-        ["nextest", "run", args @ ..] => (
-            CargoSelectionCommand::Test,
-            &["nextest", "run"][..],
-            args,
-            true,
-        ),
+        ["nextest", "run", args @ ..] => (CargoSelectionCommand::Test, &["nextest", "run"][..], args, true),
         ["bench", args @ ..] => (CargoSelectionCommand::Test, &["test"][..], args, true),
         ["build" | "b", args @ ..] | ["run" | "r", args @ ..] => {
             (CargoSelectionCommand::Build, &["build"][..], args, false)
@@ -324,46 +282,40 @@ fn request(command: &[String]) -> Option<Result<Request, String>> {
         .position(|arg| *arg == "--")
         .map_or(args, |separator| &args[..separator]);
     let line = prefix.iter().chain(args).copied().collect::<Vec<_>>();
-    Some(
-        cargo_command_selection(command, &line).and_then(|selection| {
-            let cargo = selection.cargo;
-            if cargo.packages.is_empty() && cargo.manifest_path.is_some() {
-                return Err("the rule reads `-p`, not `--manifest-path`".to_owned());
-            }
-            Ok(Request {
-                selected: cargo
-                    .packages
+    Some(cargo_command_selection(command, &line).and_then(|selection| {
+        let cargo = selection.cargo;
+        if cargo.packages.is_empty() && cargo.manifest_path.is_some() {
+            return Err("the rule reads `-p`, not `--manifest-path`".to_owned());
+        }
+        Ok(Request {
+            selected: cargo.packages.iter().map(|name| (*name).to_owned()).collect(),
+            workspace: cargo.workspace || cargo.all_packages || cargo.packages.is_empty(),
+            selection: FeatureSelection {
+                default_features: !cargo.no_default_features,
+                all_features: cargo.all_features,
+                features: cargo
+                    .features
                     .iter()
-                    .map(|name| (*name).to_owned())
+                    .flat_map(|raw| raw.split([',', ' ']))
+                    .filter(|feature| !feature.is_empty())
+                    .map(str::to_owned)
                     .collect(),
-                workspace: cargo.workspace || cargo.all_packages || cargo.packages.is_empty(),
-                selection: FeatureSelection {
-                    default_features: !cargo.no_default_features,
-                    all_features: cargo.all_features,
-                    features: cargo
-                        .features
-                        .iter()
-                        .flat_map(|raw| raw.split([',', ' ']))
-                        .filter(|feature| !feature.is_empty())
-                        .map(str::to_owned)
-                        .collect(),
-                },
-                dev_dependencies: tests
-                    || cargo.targets.iter().any(|target| {
-                        matches!(
-                            target,
-                            CargoTargetSelector::Tests
-                                | CargoTargetSelector::IntegrationTest(_)
-                                | CargoTargetSelector::Benches
-                                | CargoTargetSelector::Bench(_)
-                                | CargoTargetSelector::Examples
-                                | CargoTargetSelector::Example(_)
-                                | CargoTargetSelector::AllTargets
-                        )
-                    }),
-            })
-        }),
-    )
+            },
+            dev_dependencies: tests
+                || cargo.targets.iter().any(|target| {
+                    matches!(
+                        target,
+                        CargoTargetSelector::Tests
+                            | CargoTargetSelector::IntegrationTest(_)
+                            | CargoTargetSelector::Benches
+                            | CargoTargetSelector::Bench(_)
+                            | CargoTargetSelector::Examples
+                            | CargoTargetSelector::Example(_)
+                            | CargoTargetSelector::AllTargets
+                    )
+                }),
+        })
+    }))
 }
 
 /// Each step id's recipe file, by the `id=` metadata in the files under
@@ -375,24 +327,13 @@ fn recipe_files(root: &Path) -> Result<BTreeMap<String, String>, String> {
         .map(|entry| entry.map(|entry| entry.path()))
         .collect::<Result<Vec<_>, _>>()
         .map_err(|error| format!("read {}: {error}", folder.display()))?;
-    files.retain(|path| {
-        path.extension()
-            .is_some_and(|extension| extension == "just")
-    });
+    files.retain(|path| path.extension().is_some_and(|extension| extension == "just"));
     files.sort();
     let mut recipes = BTreeMap::new();
     for path in files {
-        let text = std::fs::read_to_string(&path)
-            .map_err(|error| format!("read {}: {error}", path.display()))?;
-        let file = path
-            .strip_prefix(root)
-            .unwrap_or(&path)
-            .display()
-            .to_string();
-        for (_, tail) in text
-            .match_indices("\"id=")
-            .map(|(at, _)| text.split_at(at + 4))
-        {
+        let text = std::fs::read_to_string(&path).map_err(|error| format!("read {}: {error}", path.display()))?;
+        let file = path.strip_prefix(root).unwrap_or(&path).display().to_string();
+        for (_, tail) in text.match_indices("\"id=").map(|(at, _)| text.split_at(at + 4)) {
             if let Some((id, _)) = tail.split_once('"') {
                 recipes.insert(id.to_owned(), file.clone());
             }
@@ -402,10 +343,7 @@ fn recipe_files(root: &Path) -> Result<BTreeMap<String, String>, String> {
 }
 
 /// How many of `steps` the rule checks, and the ones that break it.
-pub fn check_steps(
-    workspace: &CargoWorkspace,
-    steps: &[CatalogStep],
-) -> (usize, Vec<StepPackages>) {
+pub fn check_steps(workspace: &CargoWorkspace, steps: &[CatalogStep]) -> (usize, Vec<StepPackages>) {
     let checked = steps
         .iter()
         .filter_map(|step| check_step(workspace, step))
@@ -413,10 +351,7 @@ pub fn check_steps(
     let count = checked.len();
     (
         count,
-        checked
-            .into_iter()
-            .filter(|step| !step.problems.is_empty())
-            .collect(),
+        checked.into_iter().filter(|step| !step.problems.is_empty()).collect(),
     )
 }
 
@@ -452,12 +387,10 @@ pub fn package_steps() -> Result<(), String> {
     });
     let path = root.join(VIOLATIONS);
     if let Some(folder) = path.parent() {
-        std::fs::create_dir_all(folder)
-            .map_err(|error| format!("create {}: {error}", folder.display()))?;
+        std::fs::create_dir_all(folder).map_err(|error| format!("create {}: {error}", folder.display()))?;
     }
     let text = serde_json::to_string_pretty(&report).map_err(|error| error.to_string())?;
-    std::fs::write(&path, text + "\n")
-        .map_err(|error| format!("write {}: {error}", path.display()))?;
+    std::fs::write(&path, text + "\n").map_err(|error| format!("write {}: {error}", path.display()))?;
     for step in &violations {
         println!(
             "{}: selected {} on {} own {} named {}: {}",
@@ -470,9 +403,7 @@ pub fn package_steps() -> Result<(), String> {
         );
     }
     if violations.is_empty() {
-        println!(
-            "package-steps: {checked} steps turn on only their own packages and the ones they name"
-        );
+        println!("package-steps: {checked} steps turn on only their own packages and the ones they name");
         Ok(())
     } else {
         Err(format!(

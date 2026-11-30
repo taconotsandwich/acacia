@@ -60,14 +60,8 @@ fn manifest_is_one_exact_minimal_shipping_configuration() {
         .map(|value| value.as_str().unwrap())
         .collect::<Vec<_>>();
     assert_eq!(enabled, PACKAGES);
-    assert_eq!(
-        manifest["build"]["release"]["opt_level"].as_str(),
-        Some("z")
-    );
-    assert_eq!(
-        manifest["build"]["release"]["pack_compression"].as_str(),
-        Some("none")
-    );
+    assert_eq!(manifest["build"]["release"]["opt_level"].as_str(), Some("z"));
+    assert_eq!(manifest["build"]["release"]["pack_compression"].as_str(), Some("none"));
     let features = manifest["build"]["features"].as_table().unwrap();
     assert_eq!(features["async_loading"].as_bool(), Some(false));
     assert_eq!(features["runtime_codecs"].as_bool(), Some(false));
@@ -141,21 +135,14 @@ fn generated_plugin_declares_its_exact_runtime_surface() {
         Some(false)
     );
     assert_eq!(
-        dependencies["acacia-render2d"]["features"]
-            .as_array()
-            .unwrap(),
+        dependencies["acacia-render2d"]["features"].as_array().unwrap(),
         &[toml::Value::String("render".to_string())]
     );
     assert_eq!(
-        dependencies["acacia-script-rs"]["features"]
-            .as_array()
-            .unwrap(),
+        dependencies["acacia-script-rs"]["features"].as_array().unwrap(),
         &[toml::Value::String("dimension-2d".to_string())]
     );
-    assert_eq!(
-        fs::read_to_string(plugin.join("src/lib.rs")).unwrap(),
-        PLUGIN_SOURCE
-    );
+    assert_eq!(fs::read_to_string(plugin.join("src/lib.rs")).unwrap(), PLUGIN_SOURCE);
 }
 
 #[test]
@@ -183,13 +170,8 @@ fn dependency_paths_are_toml_string_literals() {
     let dir = tempfile::tempdir().unwrap();
     let crate_dir: PathBuf = dir.path().join("crates/acacia-script-rs");
     fs::create_dir_all(&crate_dir).unwrap();
-    fs::write(
-        crate_dir.join("Cargo.toml"),
-        "[package]\nname = \"probe\"\n",
-    )
-    .unwrap();
+    fs::write(crate_dir.join("Cargo.toml"), "[package]\nname = \"probe\"\n").unwrap();
     let literal = dependency_path(dir.path(), "acacia-script-rs").unwrap();
-    let parsed: toml::Value =
-        format!("path = {literal}").parse::<toml::Table>().unwrap()["path"].clone();
+    let parsed: toml::Value = format!("path = {literal}").parse::<toml::Table>().unwrap()["path"].clone();
     assert_eq!(parsed.as_str(), crate_dir.to_str());
 }

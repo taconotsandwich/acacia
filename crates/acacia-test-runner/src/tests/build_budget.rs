@@ -34,18 +34,12 @@ fn configured_budget_reaches_standalone_discovery() {
     let runner = TestRunner::with_builder(move |_, request, _| {
         assert_eq!(request.timeout, timeout);
         assert_eq!(request.host, acacia_test::TestHost::App);
-        Err(TestFailure::new(
-            FailureKind::Canceled,
-            "observed discovery budget",
-        ))
+        Err(TestFailure::new(FailureKind::Canceled, "observed discovery budget"))
     })
     .with_build_timeout(timeout)
     .unwrap();
     assert_eq!(
-        runner
-            .discover(project.path(), Default::default())
-            .unwrap_err()
-            .kind,
+        runner.discover(project.path(), Default::default()).unwrap_err().kind,
         FailureKind::Canceled
     );
 }
@@ -58,9 +52,9 @@ fn run_discovery_and_player_build_receive_the_same_configured_budget() {
     case.options.timeout_ms = 234;
     let discover = acacia_test::WorkerResponseEnvelope {
         id: Some(1),
-        response: acacia_test::WorkerResponse::Session(Ok(
-            acacia_test::TestSessionResponse::Discovered { tests: vec![case] },
-        )),
+        response: acacia_test::WorkerResponse::Session(Ok(acacia_test::TestSessionResponse::Discovered {
+            tests: vec![case],
+        })),
     };
     let shutdown = acacia_test::WorkerResponseEnvelope {
         id: Some(2),
@@ -81,10 +75,7 @@ fn run_discovery_and_player_build_receive_the_same_configured_budget() {
     let runner = TestRunner::with_builder(move |_, request, _| {
         observed.lock().unwrap().push(request);
         if request.host == acacia_test::TestHost::Player {
-            return Err(TestFailure::new(
-                FailureKind::Canceled,
-                "observed Player budget",
-            ));
+            return Err(TestFailure::new(FailureKind::Canceled, "observed Player budget"));
         }
         Ok(TestImage::native(executable.clone()))
     })

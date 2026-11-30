@@ -25,8 +25,7 @@ use {
 };
 
 use crate::{
-    AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation,
-    RuntimePlayAdapter,
+    AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation, RuntimePlayAdapter,
 };
 
 const DIAGNOSTIC_CODE: &str = "ACACIA_RUNTIME_UNROUTED_SCRIPT";
@@ -163,11 +162,7 @@ pub(in crate::scenario) fn exercise_unroutable_script(
     let diagnostics = Arc::clone(&collector.diagnostics);
     let subscriber = tracing_subscriber::registry().with(collector);
     let execution = tracing::subscriber::with_default(subscriber, || {
-        adapter.run_constructed(
-            FRAME_COUNT,
-            configure_unroutable_app,
-            project_unroutable_app,
-        )
+        adapter.run_constructed(FRAME_COUNT, configure_unroutable_app, project_unroutable_app)
     });
     let captured = diagnostics
         .lock()
@@ -182,8 +177,8 @@ pub(in crate::scenario) fn exercise_unroutable_script(
 fn configure_unroutable_app(app: &mut App) -> Result<UnroutableSetup, String> {
     PendingScriptFields::register(&mut app.world);
     let entity = app.world.spawn();
-    let authored_payload = encode_table(&Table::new())
-        .map_err(|error| format!("empty authored fields cannot be encoded: {error}"))?;
+    let authored_payload =
+        encode_table(&Table::new()).map_err(|error| format!("empty authored fields cannot be encoded: {error}"))?;
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields(SCRIPT_NAME.to_owned(), authored_payload.clone());
     app.world.add_component(entity, pending);
@@ -201,10 +196,7 @@ fn configure_unroutable_app(app: &mut App) -> Result<UnroutableSetup, String> {
         .get_resource::<LaterSentinel>()
         .ok_or_else(|| "later sentinel did not begin installed".to_owned())?;
     if sentinel.0 != 0 {
-        return Err(format!(
-            "later sentinel began at {} instead of zero",
-            sentinel.0
-        ));
+        return Err(format!("later sentinel began at {} instead of zero", sentinel.0));
     }
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
     Ok(UnroutableSetup {
@@ -217,14 +209,8 @@ fn configure_unroutable_app(app: &mut App) -> Result<UnroutableSetup, String> {
     })
 }
 
-fn project_unroutable_app(
-    app: &App,
-    setup: UnroutableSetup,
-) -> Result<UnroutableObservation, String> {
-    let sentinel = app
-        .world
-        .get_resource::<LaterSentinel>()
-        .map(|sentinel| sentinel.0);
+fn project_unroutable_app(app: &App, setup: UnroutableSetup) -> Result<UnroutableObservation, String> {
+    let sentinel = app.world.get_resource::<LaterSentinel>().map(|sentinel| sentinel.0);
     let authored_script_count = app
         .world
         .get_component::<PendingScriptFields>(setup.entity)
@@ -318,8 +304,7 @@ impl AcceptanceWorld {
     }
 
     pub fn execute_reviewed_unroutable_script(&mut self) -> Result<(), String> {
-        if !self.reviewed_unroutable.script_prepared || !self.reviewed_unroutable.sentinel_prepared
-        {
+        if !self.reviewed_unroutable.script_prepared || !self.reviewed_unroutable.sentinel_prepared {
             return Err("reviewed unroutable When ran before both Given steps".to_owned());
         }
         if self.reviewed_unroutable.observation.is_some() {
@@ -330,10 +315,7 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn record_reviewed_unroutable(
-        &mut self,
-        assertion: ReviewedUnroutableAssertion,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_unroutable(&mut self, assertion: ReviewedUnroutableAssertion) -> Result<(), String> {
         match assertion {
             ReviewedUnroutableAssertion::Diagnostic => self.record_unroutable_diagnostic(),
             ReviewedUnroutableAssertion::Sentinel => {
@@ -365,11 +347,7 @@ impl AcceptanceWorld {
         }
         let count = self.unroutable_observation()?.diagnostic_count();
         let name = self.unroutable_observation()?.diagnostic_name_actual();
-        self.record_unroutable_observation(
-            "diagnostic.count",
-            ObservationUnit::Count,
-            ObservationValue::U64(count),
-        )?;
+        self.record_unroutable_observation("diagnostic.count", ObservationUnit::Count, ObservationValue::U64(count))?;
         self.record_unroutable_observation(
             "diagnostic.script-name",
             ObservationUnit::Unitless,

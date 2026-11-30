@@ -31,21 +31,10 @@ fn denoising_reduces_noise_and_preserves_directional_ratios_and_coverage() {
     }
     surface[0] = None;
     values[0] = ProbeVolumeSample::default();
-    let error = |values: &[ProbeVolumeSample]| {
-        values[1..]
-            .iter()
-            .map(|v| (v.l0.x - 1.0).powi(2))
-            .sum::<f32>()
-            / 80.0
-    };
+    let error = |values: &[ProbeVolumeSample]| values[1..].iter().map(|v| (v.l0.x - 1.0).powi(2)).sum::<f32>() / 80.0;
     let before = error(&values);
     denoise([9, 9], &surface, &mut values);
-    assert!(
-        error(&values) < before * 0.15,
-        "{} -> {}",
-        before,
-        error(&values)
-    );
+    assert!(error(&values) < before * 0.15, "{} -> {}", before, error(&values));
     assert_eq!(values[0], ProbeVolumeSample::default());
     for value in &values[1..] {
         assert_eq!(value.validity, 1.0);
@@ -81,10 +70,7 @@ fn denoising_preserves_constant_values_and_stops_at_geometry_and_light_edges() {
         let expected = values.clone();
         denoise([8, 4], &surface, &mut values);
         for (a, b) in values.iter().zip(expected) {
-            assert!(
-                a.l0.distance(b.l0) < 0.1,
-                "boundary {boundary}: {a:?} {b:?}"
-            );
+            assert!(a.l0.distance(b.l0) < 0.1, "boundary {boundary}: {a:?} {b:?}");
         }
     }
 }
@@ -118,12 +104,9 @@ fn isolated_rasterized_charts_do_not_exchange_irradiance() {
     ];
     mesh.indices = vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
     for scale in [1.0, 0.001, 1000.0] {
-        let surface = crate::scene_bake::lightmap_raster::rasterize(
-            &mesh,
-            glam::Affine3A::from_scale(Vec3::splat(scale)),
-            4,
-        )
-        .unwrap();
+        let surface =
+            crate::scene_bake::lightmap_raster::rasterize(&mesh, glam::Affine3A::from_scale(Vec3::splat(scale)), 4)
+                .unwrap();
         assert_eq!(surface.iter().flatten().count(), 2);
         assert!(surface[5].is_some() && surface[6].is_some());
         let mut values = vec![ProbeVolumeSample::default(); 16];
@@ -146,12 +129,7 @@ fn isolated_rasterized_charts_do_not_exchange_irradiance() {
 #[test]
 fn raster_footprints_preserve_smoothing_across_triangles_and_nonuniform_scale() {
     let mut mesh = acacia_mesh::plane_mesh();
-    mesh.positions = vec![
-        [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0],
-        [1.0, 1.0, 0.0],
-        [0.0, 1.0, 0.0],
-    ];
+    mesh.positions = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]];
     mesh.normals = vec![[0.0, 0.0, 1.0]; 4];
     mesh.uv_sets = vec![
         vec![[0.0, 0.0]; 4],
@@ -164,24 +142,16 @@ fn raster_footprints_preserve_smoothing_across_triangles_and_nonuniform_scale() 
     }
     let mut expected = input.clone();
     denoise([6, 6], &reference_surface, &mut expected);
-    let error =
-        |values: &[ProbeVolumeSample]| values.iter().map(|v| (v.l0.x - 1.0).powi(2)).sum::<f32>();
+    let error = |values: &[ProbeVolumeSample]| values.iter().map(|v| (v.l0.x - 1.0).powi(2)).sum::<f32>();
     assert!(error(&expected) < error(&input) * 0.15);
     for scale in [Vec3::ONE, Vec3::new(100.0, 0.01, 3.0)] {
-        let surface = crate::scene_bake::lightmap_raster::rasterize(
-            &mesh,
-            glam::Affine3A::from_scale(scale),
-            6,
-        )
-        .unwrap();
+        let surface =
+            crate::scene_bake::lightmap_raster::rasterize(&mesh, glam::Affine3A::from_scale(scale), 6).unwrap();
         assert!(surface.iter().all(Option::is_some));
         let mut actual = input.clone();
         denoise([6, 6], &surface, &mut actual);
         for (actual, expected) in actual.iter().zip(&expected) {
-            assert!(
-                actual.l0.distance(expected.l0) < 1e-5,
-                "{actual:?} != {expected:?}"
-            );
+            assert!(actual.l0.distance(expected.l0) < 1e-5, "{actual:?} != {expected:?}");
             assert_eq!(actual.validity, expected.validity);
         }
     }

@@ -5,10 +5,7 @@ use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::ManagedScriptEntry;
 use acacia_scripting_core::script_packet::wire::{Opcode, PacketHeader, WireRecord};
 use acacia_scripting_core::script_slot::ScriptSlot;
-use {
-    acacia_script_fields::reference_table::GCHandle,
-    acacia_scripting_core::script_host::CallbackMask,
-};
+use {acacia_script_fields::reference_table::GCHandle, acacia_scripting_core::script_host::CallbackMask};
 
 use super::*;
 use crate::ffi::script::fields::register_field_blob_layout;
@@ -91,13 +88,7 @@ fn mixed_patch_invalid_dynamic_payload_keeps_fixed_storage_unchanged() {
         .get(entity, ScriptTypeId(TYPE_ID))
         .unwrap()
         .attachment_identity();
-    let owner = OwnerKey::script(
-        FfiEntity::from(entity).0,
-        TYPE_ID,
-        layout_id,
-        attachment_identity,
-    )
-    .unwrap();
+    let owner = OwnerKey::script(FfiEntity::from(entity).0, TYPE_ID, layout_id, attachment_identity).unwrap();
     let mut packet = vec![0; 205];
     PatchOwnerRecord {
         owner,

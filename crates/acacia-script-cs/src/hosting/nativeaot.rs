@@ -2,9 +2,8 @@ use super::abi::{ManagedHostKind, validate_managed_abi};
 use super::runtime::ScriptingError;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn, ManagedPlayDispatcher,
-    ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn, ManagedScriptDispatchPacketFn,
-    ScriptDispatcher,
+    ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn, ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn,
+    ManagedPlayFreeFn, ManagedScriptDispatchPacketFn, ScriptDispatcher,
 };
 
 #[cfg(not(target_os = "ios"))]
@@ -66,12 +65,7 @@ impl NativeAotRuntime {
 
     /// Return the managed plugin-library registration hooks resolved at load
     /// time. Both are `None` only on platforms without dynamic plugin loading.
-    pub fn plugin_library_hooks(
-        &self,
-    ) -> (
-        Option<RegisterPluginLibraryFn>,
-        Option<UnregisterPluginLibraryFn>,
-    ) {
+    pub fn plugin_library_hooks(&self) -> (Option<RegisterPluginLibraryFn>, Option<UnregisterPluginLibraryFn>) {
         (self.register_plugin_library, self.unregister_plugin_library)
     }
 
@@ -101,16 +95,12 @@ impl NativeAotRuntime {
         self.validate_abi(host)?;
         let field_map = match field_map {
             Some(path) => path.to_str().map(str::as_bytes).ok_or_else(|| {
-                ScriptingError::ManagedLoadFailed(format!(
-                    "the field map path is not UTF-8: {}",
-                    path.display()
-                ))
+                ScriptingError::ManagedLoadFailed(format!("the field map path is not UTF-8: {}", path.display()))
             })?,
             None => &[],
         };
-        let field_map_len = i32::try_from(field_map.len()).map_err(|_| {
-            ScriptingError::ManagedLoadFailed("the field map path is too long".to_string())
-        })?;
+        let field_map_len = i32::try_from(field_map.len())
+            .map_err(|_| ScriptingError::ManagedLoadFailed("the field map path is too long".to_string()))?;
         // A message left by an earlier init belongs to that failure, not this one.
         acacia_scripting_core::bootstrap_error::take();
         // SAFETY: the function pointer was resolved from a NativeAOT build whose

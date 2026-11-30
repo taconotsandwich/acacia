@@ -23,14 +23,8 @@ struct TimelineViewState {
 /// A thing with one time: a key of a clip, or a marker on the ruler.
 #[derive(Clone, Debug, PartialEq)]
 pub enum TimelinePoint {
-    Key {
-        track: String,
-        clip: String,
-        index: usize,
-    },
-    Marker {
-        id: String,
-    },
+    Key { track: String, clip: String, index: usize },
+    Marker { id: String },
 }
 
 #[derive(Debug)]
@@ -125,10 +119,7 @@ impl TimelineView {
             };
         }
         if !view.tracks.iter().any(|track| track.id == state.track) {
-            state.track = view
-                .tracks
-                .first()
-                .map_or(String::new(), |track| track.id.clone());
+            state.track = view.tracks.first().map_or(String::new(), |track| track.id.clone());
         }
         if !view
             .clips
@@ -144,19 +135,20 @@ impl TimelineView {
         if !view.markers.iter().any(|marker| marker.id == state.marker) {
             state.marker.clear();
         }
-        if state.point.as_ref().is_some_and(|drag| {
-            point_editable(view, &drag.point).is_none_or(|(origin, _, _)| origin != drag.origin)
-        }) {
+        if state
+            .point
+            .as_ref()
+            .is_some_and(|drag| point_editable(view, &drag.point).is_none_or(|(origin, _, _)| origin != drag.origin))
+        {
             state.point = None;
         }
         if state.drag.as_ref().is_some_and(|drag| {
             drag.revision != view.revision
                 || !editable_track(view, &drag.track)
-                || !view.clips.iter().any(|clip| {
-                    clip.id == drag.clip
-                        && clip.track_id == drag.track
-                        && clip_range(clip) == drag.origin
-                })
+                || !view
+                    .clips
+                    .iter()
+                    .any(|clip| clip.id == drag.clip && clip.track_id == drag.track && clip_range(clip) == drag.origin)
         }) {
             state.drag = None;
         }
@@ -184,29 +176,22 @@ impl TimelineView {
             can_remove_track: editable_track(view, &state.track),
             key: state.key,
             marker: state.marker.clone(),
-            point: state.point.as_ref().filter(|drag| drag.active).map(|drag| {
-                TimelinePointPreview {
+            point: state
+                .point
+                .as_ref()
+                .filter(|drag| drag.active)
+                .map(|drag| TimelinePointPreview {
                     point: drag.point.clone(),
                     time: drag.current,
-                }
-            }),
+                }),
         }
     }
 
-    pub fn select(
-        &self,
-        snapshot: &EditorPanelSnapshot,
-        track: &str,
-        clip: &str,
-    ) -> TimelineSelection {
+    pub fn select(&self, snapshot: &EditorPanelSnapshot, track: &str, clip: &str) -> TimelineSelection {
         self.project(snapshot);
         if let Some(view) = snapshot.timeline_panel.as_ref()
             && view.tracks.iter().any(|row| row.id == track)
-            && (clip.is_empty()
-                || view
-                    .clips
-                    .iter()
-                    .any(|row| row.track_id == track && row.id == clip))
+            && (clip.is_empty() || view.clips.iter().any(|row| row.track_id == track && row.id == clip))
         {
             let mut state = self.state.borrow_mut();
             if state.track != track || state.clip != clip {
@@ -255,9 +240,7 @@ impl TimelineView {
             .and_then(|view| point_editable(view, &point));
         let mut state = self.state.borrow_mut();
         state.point = None;
-        if let Some((origin, _, _)) =
-            origin.filter(|_| anchor.is_finite() && scale.is_finite() && scale > 0.0)
-        {
+        if let Some((origin, _, _)) = origin.filter(|_| anchor.is_finite() && scale.is_finite() && scale > 0.0) {
             state.point = Some(TimelinePointDrag {
                 point,
                 origin,
@@ -278,8 +261,7 @@ impl TimelineView {
         {
             let pixels = f64::from(pointer) - f64::from(drag.anchor);
             drag.active |= pixels.abs() > 3.0;
-            if let (true, Some((_, limit, rate))) = (drag.active, point_editable(view, &drag.point))
-            {
+            if let (true, Some((_, limit, rate))) = (drag.active, point_editable(view, &drag.point)) {
                 let moved = drag.origin + pixels / f64::from(drag.scale) * rate;
                 drag.current = moved.clamp(0.0, limit);
             }
@@ -332,13 +314,11 @@ impl TimelineView {
         if anchor.is_finite()
             && scale.is_finite()
             && scale > 0.0
-            && let Some(view) = snapshot.timeline_panel.as_ref().filter(|view| {
-                editable_track(view, track) && (!view.is_tween || mode == TimeSpanDrag::Move)
-            })
-            && let Some(clip) = view
-                .clips
-                .iter()
-                .find(|row| row.track_id == track && row.id == clip)
+            && let Some(view) = snapshot
+                .timeline_panel
+                .as_ref()
+                .filter(|view| editable_track(view, track) && (!view.is_tween || mode == TimeSpanDrag::Move))
+            && let Some(clip) = view.clips.iter().find(|row| row.track_id == track && row.id == clip)
         {
             let range = clip_range(clip);
             if drag_time_span(range, 0.0, 0.05, mode).is_some() {
@@ -368,8 +348,7 @@ impl TimelineView {
                 drag.active = true;
             }
             if drag.active
-                && let Some(range) =
-                    drag_time_span(drag.origin, pixels / f64::from(drag.scale), 0.05, drag.mode)
+                && let Some(range) = drag_time_span(drag.origin, pixels / f64::from(drag.scale), 0.05, drag.mode)
             {
                 drag.current = range;
             }
@@ -399,21 +378,11 @@ impl TimelineView {
 }
 
 pub fn editable_track(view: &TimelinePanelView, id: &str) -> bool {
-    view.editable
-        && view
-            .tracks
-            .iter()
-            .any(|track| track.id == id && !track.locked)
+    view.editable && view.tracks.iter().any(|track| track.id == id && !track.locked)
 }
 
-fn selected_clip<'a>(
-    view: &'a TimelinePanelView,
-    track: &str,
-    clip: &str,
-) -> Option<&'a TimelineClipView> {
-    view.clips
-        .iter()
-        .find(|row| row.track_id == track && row.id == clip)
+fn selected_clip<'a>(view: &'a TimelinePanelView, track: &str, clip: &str) -> Option<&'a TimelineClipView> {
+    view.clips.iter().find(|row| row.track_id == track && row.id == clip)
 }
 
 /// A point's time, the most it can reach, and how much of its time a second on

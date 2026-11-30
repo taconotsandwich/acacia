@@ -57,13 +57,7 @@ fn noisy_timing_is_inconclusive_even_if_it_looks_faster_or_slower() {
     for scale in [0.1, 10.0] {
         let current = sample(
             crate::test_support::metric("nanoseconds"),
-            vec![
-                10.0 * scale,
-                200.0 * scale,
-                500.0 * scale,
-                1.0 * scale,
-                50.0 * scale,
-            ],
+            vec![10.0 * scale, 200.0 * scale, 500.0 * scale, 1.0 * scale, 50.0 * scale],
         );
         assert!(matches!(
             compare(&baseline, &current).unwrap(),
@@ -85,13 +79,7 @@ fn environmental_noise_and_absolute_limits_cannot_pass() {
 #[test]
 fn rejects_wrong_units_and_invalid_samples() {
     let baseline = sample(crate::test_support::metric("instructions"), vec![100.0; 5]);
-    assert!(
-        compare(
-            &baseline,
-            &sample(crate::test_support::metric("bytes"), vec![100.0; 5])
-        )
-        .is_err()
-    );
+    assert!(compare(&baseline, &sample(crate::test_support::metric("bytes"), vec![100.0; 5])).is_err());
     assert!(
         compare(
             &baseline,
@@ -112,10 +100,7 @@ fn absolute_minimums_and_single_counter_violations_are_kept() {
     let count = sample(crate::test_support::metric("count"), vec![0.0; 5]);
     let current = Sample {
         absolute_limit: Some(0.0),
-        ..sample(
-            crate::test_support::metric("count"),
-            vec![0.0, 0.0, 1.0, 0.0, 0.0],
-        )
+        ..sample(crate::test_support::metric("count"), vec![0.0, 0.0, 1.0, 0.0, 0.0])
     };
     assert_eq!(compare(&count, &current).unwrap(), Verdict::Regression);
 }
@@ -142,22 +127,13 @@ fn correlated_quiet_pairs_use_the_confidence_of_their_actual_changes() {
     for (factor, verdict) in [(1.09, Verdict::Pass), (1.11, Verdict::Regression)] {
         let current = sample(
             crate::test_support::metric("nanoseconds"),
-            baseline
-                .values
-                .iter()
-                .map(|before| before * factor)
-                .collect(),
+            baseline.values.iter().map(|before| before * factor).collect(),
         );
         assert_eq!(compare(&baseline, &current).unwrap(), verdict);
     }
     let current = sample(
         crate::test_support::metric("nanoseconds"),
-        baseline
-            .values
-            .iter()
-            .rev()
-            .map(|before| before * 1.10)
-            .collect(),
+        baseline.values.iter().rev().map(|before| before * 1.10).collect(),
     );
     assert!(matches!(
         compare(&baseline, &current).unwrap(),
@@ -177,17 +153,11 @@ fn time_comparison_requires_complete_pairs_and_handles_zero_observations() {
         .unwrap(),
         Verdict::Regression
     );
-    let baseline = sample(
-        crate::test_support::metric("gpu-nanoseconds"),
-        vec![100.0; 5],
-    );
+    let baseline = sample(crate::test_support::metric("gpu-nanoseconds"), vec![100.0; 5]);
     assert!(matches!(
         compare(
             &baseline,
-            &sample(
-                crate::test_support::metric("gpu-nanoseconds"),
-                vec![100.0; 6]
-            )
+            &sample(crate::test_support::metric("gpu-nanoseconds"), vec![100.0; 6])
         )
         .unwrap(),
         Verdict::Inconclusive(_)
@@ -253,9 +223,7 @@ relative_threshold = 0.10
     )
     .unwrap();
     let id = Metric::from("response-ms");
-    let metric = id
-        .resolve(&MetricTable::from([(id.clone(), definition)]))
-        .unwrap();
+    let metric = id.resolve(&MetricTable::from([(id.clone(), definition)])).unwrap();
     assert!(metric.time());
     assert!(metric.quiet());
     assert!(metric.paired());
@@ -273,9 +241,7 @@ relative_threshold = 0.10
     }
     let mut definition = metric.definition().unwrap().clone();
     definition.minimum_repeats = 7;
-    let metric = id
-        .resolve(&MetricTable::from([(id.clone(), definition)]))
-        .unwrap();
+    let metric = id.resolve(&MetricTable::from([(id.clone(), definition)])).unwrap();
     let before = sample(metric.clone(), vec![100.0; 5]);
     assert_eq!(
         compare(&before, &sample(metric, vec![112.0; 5])).unwrap(),
@@ -291,10 +257,7 @@ fn storage_scale_changes_preserve_physical_value_comparisons() {
     definition.scale = 1000.0;
     definition.unit = "us".into();
     let scaled = metric
-        .resolve(&std::collections::BTreeMap::from([(
-            metric.clone(),
-            definition,
-        )]))
+        .resolve(&std::collections::BTreeMap::from([(metric.clone(), definition)]))
         .unwrap();
     assert_eq!(
         compare(&baseline, &sample(scaled.clone(), vec![1.0; 5])).unwrap(),
@@ -317,10 +280,7 @@ fn incompatible_metric_meaning_or_counter_units_are_inconclusive() {
             definition.meaning = acacia_bench::registry::Meaning::Counter;
         }
         let incompatible = metric
-            .resolve(&std::collections::BTreeMap::from([(
-                metric.clone(),
-                definition,
-            )]))
+            .resolve(&std::collections::BTreeMap::from([(metric.clone(), definition)]))
             .unwrap();
         assert!(matches!(
             compare(&baseline, &sample(incompatible, vec![1000.0; 5])).unwrap(),

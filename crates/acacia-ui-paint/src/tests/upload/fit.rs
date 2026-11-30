@@ -1,8 +1,8 @@
 use super::*;
 
 use crate::instance::{
-    UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize,
-    UiImageGpuInstance, UiImageLength, UiObjectFit, UiObjectImageLayout,
+    UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize, UiImageGpuInstance,
+    UiImageLength, UiObjectFit, UiObjectImageLayout,
 };
 
 const CENTRE: [UiBackgroundPositionAxis; 2] = [
@@ -11,10 +11,7 @@ const CENTRE: [UiBackgroundPositionAxis; 2] = [
 ];
 
 fn object(fit: UiObjectFit) -> UiObjectImageLayout {
-    UiObjectImageLayout {
-        fit,
-        position: CENTRE,
-    }
+    UiObjectImageLayout { fit, position: CENTRE }
 }
 
 fn quad_of(area: [f32; 2], placement: UiImagePlacement) -> UiImageDrawInstance {
@@ -189,10 +186,7 @@ fn covering_means_the_same_thing_for_a_background_and_a_replaced_image() {
     let background = UiImagePlacement::Background(UiBackgroundImageLayout {
         size: UiBackgroundSize::Cover,
         position: CENTRE,
-        repeat: [
-            UiBackgroundRepeatStyle::NoRepeat,
-            UiBackgroundRepeatStyle::NoRepeat,
-        ],
+        repeat: [UiBackgroundRepeatStyle::NoRepeat, UiBackgroundRepeatStyle::NoRepeat],
     });
     let as_background = resolve(background, area, natural);
     let as_object = fitted(UiObjectFit::Cover, area, natural);
@@ -269,10 +263,7 @@ fn a_scaled_image_lands_on_whole_pixels_where_it_is_drawn() {
     );
     let drawn = |local: f32| (instance.position[0] + local) * 2.0 + 0.25;
     assert_eq!(drawn(instance.tile_origin[0]), 21.0);
-    assert_eq!(
-        drawn(instance.tile_origin[0] + instance.tile_size[0]),
-        221.0
-    );
+    assert_eq!(drawn(instance.tile_origin[0] + instance.tile_size[0]), 221.0);
 }
 
 /// A layout pixel is a whole pixel of the window only at a whole scale

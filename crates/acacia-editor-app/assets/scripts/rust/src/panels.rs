@@ -7,9 +7,7 @@
 use acacia_editor::{dock::controller::DockWindow, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UiActionId, UiDocumentInstanceId, UiElementId};
-use acacia_ui_script::{
-    UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
-};
+use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{WindowInputFrames, WindowMenu, Windows};
 
 use crate::{elements::Elements, reference_field::ReferenceField, thumbnails::ThumbnailTarget};
@@ -86,11 +84,7 @@ pub trait ShellPanel: Send + Sync {
     }
 
     /// Takes `event` once the shell's own panels have passed on it.
-    fn handle(
-        &mut self,
-        _event: &UiActionEvent,
-        _session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    fn handle(&mut self, _event: &UiActionEvent, _session: &SessionHandle) -> Option<Result<(), String>> {
         None
     }
 
@@ -106,11 +100,7 @@ pub trait ShellPanel: Send + Sync {
     }
 
     /// Runs a menu action the shell's own commands do not.
-    fn command(
-        &mut self,
-        _action: UiActionId,
-        _session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    fn command(&mut self, _action: UiActionId, _session: &SessionHandle) -> Option<Result<(), String>> {
         None
     }
 
@@ -141,12 +131,7 @@ pub trait ShellPanel: Send + Sync {
     }
 
     /// Runs `command` from its context popup `popup`.
-    fn choose_context(
-        &mut self,
-        _popup: &str,
-        _command: &str,
-        _session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    fn choose_context(&mut self, _popup: &str, _command: &str, _session: &SessionHandle) -> Option<Result<(), String>> {
         None
     }
 
@@ -219,12 +204,7 @@ impl Default for Panels {
     fn default() -> Self {
         let mut providers: Vec<_> = SHELL_PANELS.iter().collect();
         providers.sort_by_key(|provider| provider.package);
-        Self(
-            providers
-                .into_iter()
-                .map(|provider| (provider.create)())
-                .collect(),
-        )
+        Self(providers.into_iter().map(|provider| (provider.create)()).collect())
     }
 }
 

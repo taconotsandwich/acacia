@@ -15,9 +15,7 @@ pub struct DomainCommand {
 
 impl DomainCommand {
     pub(super) fn new(apply: impl FnOnce(&mut acacia_ecs::World) + Send + Sync + 'static) -> Self {
-        Self {
-            apply: Box::new(apply),
-        }
+        Self { apply: Box::new(apply) }
     }
 
     pub(super) fn apply(self, world: &mut acacia_ecs::World) {
@@ -27,8 +25,6 @@ impl DomainCommand {
 
 impl std::fmt::Debug for DomainCommand {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("DomainCommand")
-            .finish_non_exhaustive()
+        formatter.debug_struct("DomainCommand").finish_non_exhaustive()
     }
 }

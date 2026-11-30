@@ -9,11 +9,7 @@ fn the_export_reports_into_the_play_load_slot() {
     unsafe { acacia_managed_report_play_load_error(message.as_ptr(), message.len() as i32) };
     // SAFETY: null with length 0 is the empty buffer a starting load reports.
     unsafe { acacia_managed_report_play_load_error(std::ptr::null(), 0) };
-    assert_eq!(
-        take(),
-        None,
-        "a load that starts clears the earlier message"
-    );
+    assert_eq!(take(), None, "a load that starts clears the earlier message");
 
     // SAFETY: `message` is a live UTF-8 buffer of its length.
     unsafe { acacia_managed_report_play_load_error(message.as_ptr(), message.len() as i32) };

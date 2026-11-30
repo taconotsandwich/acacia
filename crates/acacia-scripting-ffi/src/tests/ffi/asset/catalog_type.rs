@@ -38,10 +38,7 @@ fn request_names_stay_known_and_rust_type_names_never_match() {
         );
     }
     assert!(!is_known_requested_type("NotAnAssetType"));
-    assert!(!catalog_type_matches_request(
-        "NotAnAssetType",
-        "NotAnAssetType"
-    ));
+    assert!(!catalog_type_matches_request("NotAnAssetType", "NotAnAssetType"));
 
     // Rust type names are not catalog ids, so a material request never matches
     // one no matter which packages are compiled in.
@@ -64,14 +61,8 @@ fn request_names_stay_known_and_rust_type_names_never_match() {
 /// no translation between a managed name and an engine name.
 #[test]
 fn a_catalog_id_request_is_satisfied_by_that_id_alone() {
-    assert!(catalog_type_matches_request(
-        "acacia.loader.text",
-        "acacia.loader.text"
-    ));
-    assert!(catalog_type_matches_request(
-        "acacia.uitext.font",
-        "acacia.uitext.font"
-    ));
+    assert!(catalog_type_matches_request("acacia.loader.text", "acacia.loader.text"));
+    assert!(catalog_type_matches_request("acacia.uitext.font", "acacia.uitext.font"));
     assert!(!catalog_type_matches_request(
         "acacia.loader.bytes",
         "acacia.uitext.font"
@@ -88,10 +79,7 @@ fn material_request_without_registration_matches_nothing() {
         "acacia.material.unlitmaterial",
         "Material"
     ));
-    assert!(!catalog_type_matches_request(
-        "acacia.material.pbrmaterial",
-        "Material"
-    ));
+    assert!(!catalog_type_matches_request("acacia.material.pbrmaterial", "Material"));
     assert!(!catalog_type_matches_request(
         "acacia.material.stylizedmaterial",
         "Material"

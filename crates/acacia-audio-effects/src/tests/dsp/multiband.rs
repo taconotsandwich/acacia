@@ -4,16 +4,12 @@ const RATE: u32 = 48_000;
 
 fn tone(hz: f32, amplitude: f32, rate: u32) -> Vec<f32> {
     (0..rate)
-        .map(|i| {
-            (std::f64::consts::TAU * f64::from(hz) * f64::from(i) / f64::from(rate)).sin() as f32
-                * amplitude
-        })
+        .map(|i| (std::f64::consts::TAU * f64::from(hz) * f64::from(i) / f64::from(rate)).sin() as f32 * amplitude)
         .collect()
 }
 
 fn rms(samples: &[f32]) -> f32 {
-    (samples.iter().map(|x| f64::from(*x).powi(2)).sum::<f64>() / samples.len() as f64).sqrt()
-        as f32
+    (samples.iter().map(|x| f64::from(*x).powi(2)).sum::<f64>() / samples.len() as f64).sqrt() as f32
 }
 
 fn response(effect: &mut MultibandDynamics, hz: f32, amplitude: f32, rate: u32) -> f32 {
@@ -27,13 +23,8 @@ fn response(effect: &mut MultibandDynamics, hz: f32, amplitude: f32, rate: u32) 
 #[test]
 fn crossovers_reconstruct_flat_magnitude_including_both_split_frequencies() {
     for rate in [44_100, 48_000, 96_000, 192_000] {
-        let mut effect = MultibandDynamics::new(
-            512,
-            MAX_CHANNELS,
-            rate,
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .unwrap();
+        let mut effect =
+            MultibandDynamics::new(512, MAX_CHANNELS, rate, &acacia_audio_core::AudioMemory::default()).unwrap();
         for hz in [20.0, 100.0, 200.0, 500.0, 1500.0, 3000.0, 6000.0, 16_000.0] {
             let db = response(&mut effect, hz, 0.5, rate);
             assert!(db.abs() < 0.08, "{rate} Hz, {hz} Hz: {db} dB");
@@ -43,13 +34,8 @@ fn crossovers_reconstruct_flat_magnitude_including_both_split_frequencies() {
 
 #[test]
 fn gain_changes_only_the_requested_band_and_stays_aligned_at_crossovers() {
-    let mut effect = MultibandDynamics::new(
-        512,
-        MAX_CHANNELS,
-        RATE,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut effect =
+        MultibandDynamics::new(512, MAX_CHANNELS, RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
     effect.set_param(MultibandDynamics::LOW_GAIN_DB, (-12.0).into());
     assert!((response(&mut effect, 40.0, 0.5, RATE) + 12.0).abs() < 0.1);
     assert!(response(&mut effect, 1500.0, 0.5, RATE).abs() < 0.01);
@@ -64,13 +50,8 @@ fn gain_changes_only_the_requested_band_and_stays_aligned_at_crossovers() {
 
 #[test]
 fn above_and_below_threshold_curves_compress_and_expand() {
-    let mut effect = MultibandDynamics::new(
-        512,
-        MAX_CHANNELS,
-        RATE,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut effect =
+        MultibandDynamics::new(512, MAX_CHANNELS, RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
     effect.set_param(MultibandDynamics::LOW_ATTACK_MS, (0.0).into());
     effect.set_param(MultibandDynamics::LOW_RELEASE_MS, (0.0).into());
     effect.set_param(MultibandDynamics::LOW_UPPER_THRESHOLD_DB, (-20.0).into());
@@ -86,10 +67,7 @@ fn above_and_below_threshold_curves_compress_and_expand() {
         effect.set_param(MultibandDynamics::LOW_LOWER_RATIO, lower_ratio.into());
         let input = db_to_gain(input_db);
         let output_db = gain_to_db(input * effect.band_gain(0, &[input]));
-        assert!(
-            (output_db - expected_db).abs() < 0.001,
-            "{input_db}: {output_db}"
-        );
+        assert!((output_db - expected_db).abs() < 0.001, "{input_db}: {output_db}");
     }
     effect.set_param(MultibandDynamics::LOW_LOWER_RATIO, (20.0).into());
     assert_eq!(effect.band_gain(0, &[0.0]) * 0.0, 0.0);
@@ -98,13 +76,8 @@ fn above_and_below_threshold_curves_compress_and_expand() {
 
 #[test]
 fn band_compression_reduces_loud_signal_without_compressing_distant_bands() {
-    let mut effect = MultibandDynamics::new(
-        512,
-        MAX_CHANNELS,
-        RATE,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut effect =
+        MultibandDynamics::new(512, MAX_CHANNELS, RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
     effect.set_param(MultibandDynamics::LOW_UPPER_THRESHOLD_DB, (-20.0).into());
     effect.set_param(MultibandDynamics::LOW_UPPER_RATIO, (4.0).into());
     effect.set_param(MultibandDynamics::LOW_ATTACK_MS, (0.0).into());
@@ -116,13 +89,8 @@ fn band_compression_reduces_loud_signal_without_compressing_distant_bands() {
 
 #[test]
 fn attack_release_follow_the_configured_settling_time_and_link_channels() {
-    let mut effect = MultibandDynamics::new(
-        512,
-        MAX_CHANNELS,
-        1000,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut effect =
+        MultibandDynamics::new(512, MAX_CHANNELS, 1000, &acacia_audio_core::AudioMemory::default()).unwrap();
     effect.set_param(MultibandDynamics::LOW_ATTACK_MS, (10.0).into());
     effect.set_param(MultibandDynamics::LOW_RELEASE_MS, (100.0).into());
     for _ in 0..10 {
@@ -134,20 +102,12 @@ fn attack_release_follow_the_configured_settling_time_and_link_channels() {
     }
     assert!((effect.envelopes[0] - 0.000999).abs() < 1e-7);
 
-    let mut effect = MultibandDynamics::new(
-        512,
-        MAX_CHANNELS,
-        RATE,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut effect =
+        MultibandDynamics::new(512, MAX_CHANNELS, RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
     effect.set_param(MultibandDynamics::LOW_UPPER_RATIO, (4.0).into());
     effect.set_param(MultibandDynamics::MID_UPPER_RATIO, (4.0).into());
     effect.set_param(MultibandDynamics::HIGH_UPPER_RATIO, (4.0).into());
-    let mut stereo: Vec<_> = tone(500.0, 1.0, RATE)
-        .iter()
-        .flat_map(|x| [*x, *x * 0.25])
-        .collect();
+    let mut stereo: Vec<_> = tone(500.0, 1.0, RATE).iter().flat_map(|x| [*x, *x * 0.25]).collect();
     effect.process(&mut stereo, RATE as usize, 2, RATE, None);
     for frame in stereo.as_chunks::<2>().0 {
         assert!((frame[1] - frame[0] * 0.25).abs() < 1e-6);
@@ -156,20 +116,10 @@ fn attack_release_follow_the_configured_settling_time_and_link_channels() {
 
 #[test]
 fn callback_partition_reset_format_changes_and_tail_are_consistent() {
-    let mut whole = MultibandDynamics::new(
-        512,
-        MAX_CHANNELS,
-        RATE,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
-    let mut chunked = MultibandDynamics::new(
-        512,
-        MAX_CHANNELS,
-        RATE,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut whole =
+        MultibandDynamics::new(512, MAX_CHANNELS, RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut chunked =
+        MultibandDynamics::new(512, MAX_CHANNELS, RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
     whole.set_param(MultibandDynamics::MID_LOWER_RATIO, (2.0).into());
     chunked.set_param(MultibandDynamics::MID_LOWER_RATIO, (2.0).into());
     let source = tone(1300.0, 0.01, RATE);
@@ -186,13 +136,8 @@ fn callback_partition_reset_format_changes_and_tail_are_consistent() {
     assert_eq!(a, b);
     let mut changed = [1.0; 128];
     let mut fresh = changed;
-    let mut new_effect = MultibandDynamics::new(
-        512,
-        MAX_CHANNELS,
-        44_100,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut new_effect =
+        MultibandDynamics::new(512, MAX_CHANNELS, 44_100, &acacia_audio_core::AudioMemory::default()).unwrap();
     new_effect.set_param(MultibandDynamics::MID_LOWER_RATIO, (2.0).into());
     whole.process(&mut changed, 64, 2, 44_100, None);
     new_effect.process(&mut fresh, 64, 2, 44_100, None);
@@ -206,20 +151,12 @@ fn callback_partition_reset_format_changes_and_tail_are_consistent() {
 
 #[test]
 fn requested_values_stay_queryable_when_crossovers_or_thresholds_cross() {
-    let mut effect = MultibandDynamics::new(
-        512,
-        MAX_CHANNELS,
-        RATE,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut effect =
+        MultibandDynamics::new(512, MAX_CHANNELS, RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
     effect.set_param(MultibandDynamics::LOW_CROSSOVER_HZ, (3000.0).into());
     effect.set_param(MultibandDynamics::HIGH_CROSSOVER_HZ, (200.0).into());
     assert!(response(&mut effect, 200.0, 0.5, RATE).abs() < 0.01);
-    assert_eq!(
-        effect.param(0).and_then(|value| value.float()),
-        Some(3000.0)
-    );
+    assert_eq!(effect.param(0).and_then(|value| value.float()), Some(3000.0));
     assert_eq!(effect.param(1).and_then(|value| value.float()), Some(200.0));
     effect.set_param(MultibandDynamics::LOW_UPPER_THRESHOLD_DB, (-40.0).into());
     effect.set_param(MultibandDynamics::LOW_LOWER_THRESHOLD_DB, (-20.0).into());
@@ -238,13 +175,8 @@ fn requested_values_stay_queryable_when_crossovers_or_thresholds_cross() {
 
 #[test]
 fn extra_channels_and_partial_frames_pass_through_without_allocations() {
-    let mut effect = MultibandDynamics::new(
-        512,
-        MAX_CHANNELS,
-        RATE,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut effect =
+        MultibandDynamics::new(512, MAX_CHANNELS, RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
     let channels = acacia_audio_core::MAX_AUDIO_CHANNELS + 2;
     let mut buffer = vec![0.5; channels * 2 + 1];
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -300,8 +232,5 @@ bands = [{upper_ratio = 4.0}, {lower_ratio = 2.0}, {gain_db = 100.0}]
         Some(24.0)
     );
     let encoded = toml::to_string(&config).unwrap();
-    assert_eq!(
-        toml::from_str::<crate::DspEffectConfig>(&encoded).unwrap(),
-        config
-    );
+    assert_eq!(toml::from_str::<crate::DspEffectConfig>(&encoded).unwrap(), config);
 }

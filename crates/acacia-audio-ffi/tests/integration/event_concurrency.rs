@@ -1,14 +1,10 @@
 use super::*;
 use acacia_audio_ffi::conversions::IntoFfi;
-use acacia_audio_ffi::ffi_types::{
-    FfiAudioConcurrencyGroup, FfiAudioConcurrencyOptions, FfiAudioConcurrencySettings,
-};
+use acacia_audio_ffi::ffi_types::{FfiAudioConcurrencyGroup, FfiAudioConcurrencyOptions, FfiAudioConcurrencySettings};
 
 #[test]
 fn concurrency_notice_polling_works_without_events_and_keeps_batch_payloads_until_the_next_poll() {
-    use acacia_audio_ffi::ffi_types::{
-        FfiAudioConcurrencyDecision, FfiAudioConcurrencyDiagnostics, FfiAudioNotice,
-    };
+    use acacia_audio_ffi::ffi_types::{FfiAudioConcurrencyDecision, FfiAudioConcurrencyDiagnostics, FfiAudioNotice};
     fn play(clip: u64, concurrency: &FfiAudioConcurrencyOptions, out: Out<'_, u32>) -> StatusCode {
         // SAFETY: the spatializer name, the markers and the curve are null with
         // zero lengths, and the concurrency options name one group of readable
@@ -84,12 +80,8 @@ fn concurrency_notice_polling_works_without_events_and_keeps_batch_payloads_unti
                 kept(1234, |out| play(clip, &concurrency, out)),
                 (StatusCode::InvalidArgument, 1234)
             );
-            let drained = scope.with_mut(|world| {
-                world
-                    .resource_mut::<AudioState>()
-                    .drain_concurrency_notices()
-                    .count()
-            });
+            let drained =
+                scope.with_mut(|world| world.resource_mut::<AudioState>().drain_concurrency_notices().count());
             assert_eq!(drained, 1);
             // SAFETY: zero capacity writes nothing through the null pointer.
             let polled = unsafe { acacia_audio_poll_notices(std::ptr::null_mut(), 0) };
@@ -112,21 +104,13 @@ fn concurrency_notice_polling_works_without_events_and_keeps_batch_payloads_unti
             let mut text = [0u8; 6];
             assert_eq!(
                 // SAFETY: `text` is writable for the 6 bytes passed with it.
-                unsafe {
-                    acacia_audio_concurrency_decision_get_name(notice.index, text.as_mut_ptr(), 6)
-                },
+                unsafe { acacia_audio_concurrency_decision_get_name(notice.index, text.as_mut_ptr(), 6) },
                 6
             );
             assert_eq!(&text, name);
             assert_eq!(
                 // SAFETY: a null buffer with zero capacity asks only for the length.
-                unsafe {
-                    acacia_audio_concurrency_decision_get_name(
-                        notice.index,
-                        std::ptr::null_mut(),
-                        0,
-                    )
-                },
+                unsafe { acacia_audio_concurrency_decision_get_name(notice.index, std::ptr::null_mut(), 0,) },
                 6
             );
 
@@ -134,10 +118,7 @@ fn concurrency_notice_polling_works_without_events_and_keeps_batch_payloads_unti
                 owner: 7,
                 ..concurrency
             };
-            assert_eq!(
-                kept(1234, |out| play(clip, &other, out)).0,
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(kept(1234, |out| play(clip, &other, out)).0, StatusCode::InvalidArgument);
             // SAFETY: zero capacity writes nothing through the null pointer.
             let polled = unsafe { acacia_audio_poll_notices(std::ptr::null_mut(), 0) };
             assert_eq!(polled, 0);
@@ -171,11 +152,7 @@ fn concurrency_notice_polling_works_without_events_and_keeps_batch_payloads_unti
                 StatusCode::Ok
             );
             assert_eq!(
-                (
-                    diagnostics.rejected,
-                    diagnostics.stolen,
-                    diagnostics.dropped_notices
-                ),
+                (diagnostics.rejected, diagnostics.stolen, diagnostics.dropped_notices),
                 (2, 0, 0)
             );
             assert_eq!(acacia_audio_voice_stop(voice, 0, 0), StatusCode::Ok);
@@ -239,18 +216,9 @@ fn voice_concurrency_ffi_shares_unicode_groups_full_width_owners_and_protection_
         .unwrap();
         let asset = configured_asset(|definition| definition.concurrency = vec!["對話".into()]);
         let id = create(asset);
-        assert_eq!(
-            acacia_audio_event_set_concurrency_owner(id, u64::MAX),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_audio_event_start(id, 0, 1),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_audio_event_set_concurrency_owner(id, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_event_set_concurrency_owner(id, u64::MAX), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_start(id, 0, 1), StatusCode::InvalidArgument);
+        assert_eq!(acacia_audio_event_set_concurrency_owner(id, 0), StatusCode::Ok);
         assert_eq!(acacia_audio_event_start(id, 0, 1), StatusCode::Ok);
         assert_eq!(acacia_audio_voice_stop(voice, 0, 0), StatusCode::Ok);
         release_asset_handle(asset).unwrap();
@@ -484,9 +452,7 @@ fn concurrency_ffi_roundtrips_owner_and_settings_and_preserves_state_on_errors()
         );
         assert_eq!(acacia_audio_event_release(event), StatusCode::Ok);
         assert_eq!(
-            kept(u64::MAX, |out| acacia_audio_event_get_concurrency_owner(
-                event, out
-            )),
+            kept(u64::MAX, |out| acacia_audio_event_get_concurrency_owner(event, out)),
             (StatusCode::InvalidArgument, u64::MAX)
         );
         event
@@ -496,8 +462,7 @@ fn concurrency_ffi_roundtrips_owner_and_settings_and_preserves_state_on_errors()
     let mut output = blank;
     // SAFETY: `name` is readable for `len` bytes and `output` is a live
     // reference.
-    let unbound =
-        unsafe { acacia_audio_get_concurrency(name.as_ptr(), len, Out::from(&mut output)) };
+    let unbound = unsafe { acacia_audio_get_concurrency(name.as_ptr(), len, Out::from(&mut output)) };
     assert_eq!(unbound, -1);
     assert_eq!(
         acacia_audio_event_set_concurrency_owner(event, 1),

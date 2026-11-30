@@ -47,11 +47,7 @@ impl Fixture {
         assert_eq!(
             // SAFETY: serialized bytes and pointer output remain alive for this call.
             unsafe {
-                ffi::acacia_tween_definition_create(
-                    bytes.as_ptr(),
-                    bytes.len() as u32,
-                    Out::from(&mut definition),
-                )
+                ffi::acacia_tween_definition_create(bytes.as_ptr(), bytes.len() as u32, Out::from(&mut definition))
             },
             StatusCode::Ok
         );
@@ -62,9 +58,7 @@ impl Fixture {
             payload.extend(((index + 1) as u32).to_le_bytes());
             payload.push(2);
             payload.push(0);
-            payload.extend(
-                ((u64::from(entity.generation()) << 32) | u64::from(entity.index())).to_le_bytes(),
-            );
+            payload.extend(((u64::from(entity.generation()) << 32) | u64::from(entity.index())).to_le_bytes());
             payload.push(1);
         }
         let mut fixture = Self {

@@ -42,9 +42,7 @@ impl ConsoleLogSubscriptions {
 impl Drop for ConsoleLogSubscription {
     fn drop(&mut self) {
         let own = Arc::downgrade(&self.sender);
-        self.subscriptions
-            .lock()
-            .retain(|sender| !sender.ptr_eq(&own));
+        self.subscriptions.lock().retain(|sender| !sender.ptr_eq(&own));
         // `self.sender` is now the only strong reference, and nothing can
         // upgrade the removed entry, so the channel closes when it drops.
     }

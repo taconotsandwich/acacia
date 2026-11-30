@@ -38,10 +38,7 @@ fn blank_light2d() -> FfiLight2D {
 
 fn get_light2d(entity: FfiEntity) -> FfiLight2D {
     let mut light = blank_light2d();
-    assert_eq!(
-        acacia_light2d_get(entity, Out::from(&mut light)),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_light2d_get(entity, Out::from(&mut light)), StatusCode::Ok);
     light
 }
 
@@ -156,53 +153,32 @@ fn light2d_set_rejects_invalid_ffi_values() {
         };
 
         light.light_type = FfiLightType2D(255);
-        assert_eq!(
-            acacia_light2d_set(entity, Some(&light)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_light2d_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.light_type = FfiLightType2D::POINT;
         light.color_g = 2.0;
-        assert_eq!(
-            acacia_light2d_set(entity, Some(&light)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_light2d_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.color_g = 0.5;
         light.intensity = -1.0;
-        assert_eq!(
-            acacia_light2d_set(entity, Some(&light)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_light2d_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.intensity = 4.0;
         light.radius = 0.0;
-        assert_eq!(
-            acacia_light2d_set(entity, Some(&light)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_light2d_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.radius = 10.0;
         light.falloff = f32::NAN;
-        assert_eq!(
-            acacia_light2d_set(entity, Some(&light)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_light2d_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.light_type = FfiLightType2D::DIRECTIONAL;
         light.falloff = 2.0;
         light.direction_x = 0.0;
         light.direction_y = 0.0;
-        assert_eq!(
-            acacia_light2d_set(entity, Some(&light)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_light2d_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.direction_y = f32::INFINITY;
-        assert_eq!(
-            acacia_light2d_set(entity, Some(&light)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_light2d_set(entity, Some(&light)), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
 }
@@ -300,10 +276,7 @@ fn shadow_caster2d_round_trip() {
     enter_world(&mut world, |scope| {
         let entity = acacia_entity_create();
         scope.with_mut(|world| {
-            world.add_component(
-                acacia_core::Entity::from(entity),
-                ShadowCaster2D { shape: Vec::new() },
-            );
+            world.add_component(acacia_core::Entity::from(entity), ShadowCaster2D { shape: Vec::new() });
         });
 
         let verts = [

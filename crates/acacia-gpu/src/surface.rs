@@ -4,8 +4,8 @@ use std::task::{Poll, Waker};
 
 use acacia_app::ColorSpace;
 use acacia_rhi::{
-    CompositeAlphaMode, ObjectHandle, PresentMode, SharedSurfaceTarget, SurfaceCapabilities,
-    SurfaceConfiguration, SurfaceDescriptor, TextureUsages, WindowSurfaceTarget,
+    CompositeAlphaMode, ObjectHandle, PresentMode, SharedSurfaceTarget, SurfaceCapabilities, SurfaceConfiguration,
+    SurfaceDescriptor, TextureUsages, WindowSurfaceTarget,
 };
 
 use crate::api::{Texture, TextureFormat};
@@ -29,11 +29,7 @@ impl SurfaceAlpha {
     /// The alpha intent of a window whose descriptor requests transparency.
     #[must_use]
     pub const fn from_transparency(transparent: bool) -> Self {
-        if transparent {
-            Self::Transparent
-        } else {
-            Self::Opaque
-        }
+        if transparent { Self::Transparent } else { Self::Opaque }
     }
 }
 
@@ -57,12 +53,7 @@ pub struct SurfaceFrame {
 }
 
 impl Surface {
-    pub fn new<T>(
-        gpu: &GpuDevice,
-        target: Arc<T>,
-        width: u32,
-        height: u32,
-    ) -> Result<Self, GpuError>
+    pub fn new<T>(gpu: &GpuDevice, target: Arc<T>, width: u32, height: u32) -> Result<Self, GpuError>
     where
         T: WindowSurfaceTarget + 'static,
     {
@@ -121,21 +112,14 @@ impl Surface {
                 return Err(error.into());
             }
         };
-        let configuration = match surface_configuration(
-            &capabilities,
-            width,
-            height,
-            true,
-            extra_usage,
-            alpha,
-            color_space,
-        ) {
-            Ok(configuration) => configuration,
-            Err(error) => {
-                let _ = owner.destroy(ObjectHandle::Surface(raw));
-                return Err(error);
-            }
-        };
+        let configuration =
+            match surface_configuration(&capabilities, width, height, true, extra_usage, alpha, color_space) {
+                Ok(configuration) => configuration,
+                Err(error) => {
+                    let _ = owner.destroy(ObjectHandle::Surface(raw));
+                    return Err(error);
+                }
+            };
         if let Err(error) = owner.configure_surface(raw, &configuration) {
             let _ = owner.destroy(ObjectHandle::Surface(raw));
             return Err(error.into());
@@ -156,11 +140,7 @@ impl Surface {
         let previous = (self.configuration.width, self.configuration.height);
         self.configuration.width = width;
         self.configuration.height = height;
-        if self
-            .owner
-            .configure_surface(self.raw, &self.configuration)
-            .is_err()
-        {
+        if self.owner.configure_surface(self.raw, &self.configuration).is_err() {
             self.configuration.width = previous.0;
             self.configuration.height = previous.1;
         }
@@ -203,19 +183,13 @@ impl Surface {
     }
 
     pub fn present(mut frame: SurfaceFrame) -> Result<(), GpuError> {
-        let raw = frame
-            .raw
-            .take()
-            .expect("surface frame is consumed exactly once");
+        let raw = frame.raw.take().expect("surface frame is consumed exactly once");
         frame.unregister_submission_presentation(&raw);
         frame.owner.present_surface_frame(raw).map_err(Into::into)
     }
 
     pub fn discard(mut frame: SurfaceFrame) -> Result<(), GpuError> {
-        let raw = frame
-            .raw
-            .take()
-            .expect("surface frame is consumed exactly once");
+        let raw = frame.raw.take().expect("surface frame is consumed exactly once");
         frame.unregister_submission_presentation(&raw);
         frame.owner.discard_surface_frame(raw).map_err(Into::into)
     }
@@ -292,10 +266,7 @@ impl SurfaceFrame {
     /// Request that the next GPU submission referencing this frame's texture
     /// schedule presentation as part of that native submission.
     pub fn schedule_present_with_submission(&self) {
-        let frame = self
-            .raw
-            .as_ref()
-            .expect("surface frame is consumed exactly once");
+        let frame = self.raw.as_ref().expect("surface frame is consumed exactly once");
         self.presentation_registry
             .lock()
             .unwrap()
@@ -375,10 +346,7 @@ fn surface_format(formats: &[TextureFormat], color_space: ColorSpace) -> Option<
     })
 }
 
-fn select_present_mode(
-    capabilities: &SurfaceCapabilities,
-    vsync: bool,
-) -> Result<PresentMode, GpuError> {
+fn select_present_mode(capabilities: &SurfaceCapabilities, vsync: bool) -> Result<PresentMode, GpuError> {
     let preferences: &[PresentMode] = if vsync {
         &[PresentMode::Fifo, PresentMode::FifoRelaxed]
     } else {

@@ -28,10 +28,7 @@ pub fn topological_sort(graph: &GraphIR) -> Result<Vec<NodeId>, CompileError> {
         if !in_degree.contains_key(&edge.target_node) {
             return Err(CompileError::UnknownNode(edge.target_node));
         }
-        forward
-            .entry(edge.source_node)
-            .or_default()
-            .push(edge.target_node);
+        forward.entry(edge.source_node).or_default().push(edge.target_node);
         *in_degree.entry(edge.target_node).or_insert(0) += 1;
     }
 

@@ -41,10 +41,7 @@ fn processor_snapshots_keep_compound_filter_and_modulated_delay_tails() {
 
 #[test]
 fn processor_snapshots_reject_corrupt_final_filter_before_replacing_any_bands() {
-    for (kind, following_floats) in [
-        (DspEffectKind::Eq, 0),
-        (DspEffectKind::MultibandDynamics, 9),
-    ] {
+    for (kind, following_floats) in [(DspEffectKind::Eq, 0), (DspEffectKind::MultibandDynamics, 9)] {
         let mut effect = DspEffectConfig::for_kind(kind)
             .unwrap()
             .build(64, 2, 1000, &acacia_audio_core::AudioMemory::default())
@@ -57,10 +54,7 @@ fn processor_snapshots_reject_corrupt_final_filter_before_replacing_any_bands() 
         // envelopes and attack/release coefficients (three arrays of f32).
         let position = invalid.len() - (following_floats + 1) * size_of::<f32>();
         invalid[position..position + 4].copy_from_slice(&f32::INFINITY.to_le_bytes());
-        assert_eq!(
-            effect.restore_snapshot(&invalid),
-            Err(DspSnapshotError::InvalidState)
-        );
+        assert_eq!(effect.restore_snapshot(&invalid), Err(DspSnapshotError::InvalidState));
         assert_eq!(save(effect.as_ref()), before);
     }
 }
@@ -72,8 +66,7 @@ fn processor_snapshots_reject_invalid_modulated_delay_buffers_and_phase() {
         let mut effect = config
             .build(64, 2, 1000, &acacia_audio_core::AudioMemory::default())
             .unwrap();
-        let values: [f32; 5] =
-            std::array::from_fn(|index| effect.param(index).unwrap().float().unwrap());
+        let values: [f32; 5] = std::array::from_fn(|index| effect.param(index).unwrap().float().unwrap());
         for fault in 0..6 {
             let mut lines = vec![0.25f32; 244];
             let mut capacity = 122usize;
@@ -91,10 +84,7 @@ fn processor_snapshots_reject_invalid_modulated_delay_buffers_and_phase() {
                 5 => lines[0] = f32::NAN,
                 _ => unreachable!(),
             }
-            reject(
-                effect.as_mut(),
-                (values, lines, capacity, write, phase, sample_rate),
-            );
+            reject(effect.as_mut(), (values, lines, capacity, write, phase, sample_rate));
         }
     }
     let mut phaser = Phaser::new(1000);
@@ -118,13 +108,7 @@ fn processor_snapshots_reject_invalid_modulated_delay_buffers_and_phase() {
         }
         reject(
             &mut phaser,
-            (
-                [0.4f32, 100.0, 2500.0, 0.3, 0.5],
-                state,
-                feedback,
-                phase,
-                rate,
-            ),
+            ([0.4f32, 100.0, 2500.0, 0.3, 0.5], state, feedback, phase, rate),
         );
     }
 }

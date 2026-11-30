@@ -56,11 +56,8 @@ impl ValidationCommand {
     }
 }
 
-pub(super) fn parse(
-    args: impl IntoIterator<Item = OsString>,
-) -> Result<ValidationCommand, clap::Error> {
-    Cli::try_parse_from(std::iter::once(OsString::from("validation")).chain(args))
-        .map(|cli| cli.command.into())
+pub(super) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<ValidationCommand, clap::Error> {
+    Cli::try_parse_from(std::iter::once(OsString::from("validation")).chain(args)).map(|cli| cli.command.into())
 }
 
 #[derive(Debug, Parser)]

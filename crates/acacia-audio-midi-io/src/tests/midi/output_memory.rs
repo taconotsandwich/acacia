@@ -27,10 +27,7 @@ fn output_budget_refusal_precedes_connection_and_cleans_partial_preparation() {
         capacity: 1,
         max_bytes: 3,
     };
-    for allowance in [
-        0,
-        acacia_audio_core::memory::arc_storage_bytes::<Shared>() as u64 - 1,
-    ] {
+    for allowance in [0, acacia_audio_core::memory::arc_storage_bytes::<Shared>() as u64 - 1] {
         memory.set_limit(None, baseline + allowance).unwrap();
         let operations = measure_memory_operations(|| {
             assert!(matches!(
@@ -58,9 +55,7 @@ fn output_budget_refusal_precedes_connection_and_cleans_partial_preparation() {
     let mut info = port();
     info.name.reserve(1024);
     let failure = MidiOutput::connect(&audio, options, || {
-        memory
-            .set_limit(None, memory.usage(None).reserved_bytes)
-            .unwrap();
+        memory.set_limit(None, memory.usage(None).reserved_bytes).unwrap();
         Ok((info, sink))
     });
     assert!(matches!(failure, Err(AudioError::MemoryBudget { .. })));
@@ -82,12 +77,7 @@ fn output_memory_follows_worker_connection_port_and_shared_status_lifetimes() {
     })
     .unwrap();
     let running = memory.usage(None).reserved_bytes;
-    assert!(
-        running
-            > baseline
-                + text_bytes
-                + acacia_audio_core::memory::arc_storage_bytes::<Shared>() as u64
-    );
+    assert!(running > baseline + text_bytes + acacia_audio_core::memory::arc_storage_bytes::<Shared>() as u64);
     let status = Arc::clone(&output.shared);
     output.close();
     assert!(closed.load(Ordering::Acquire));
@@ -100,10 +90,5 @@ fn output_memory_follows_worker_connection_port_and_shared_status_lifetimes() {
     assert!(status.lock().closed);
     drop(status);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
-    assert_eq!(
-        memory
-            .usage(Some(AudioMemoryCategory::Samples))
-            .reserved_bytes,
-        0
-    );
+    assert_eq!(memory.usage(Some(AudioMemoryCategory::Samples)).reserved_bytes, 0);
 }

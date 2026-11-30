@@ -89,10 +89,7 @@ impl Demuxer {
     /// The filename extension is a hint only. A source read out of a packed
     /// archive has no name, so format detection has to work from the bytes,
     /// and passing a hint just saves Symphonia trying the other readers first.
-    pub fn open(
-        source: Arc<dyn VideoSource>,
-        interrupt: Arc<InterruptFlag>,
-    ) -> Result<Self, VideoError> {
+    pub fn open(source: Arc<dyn VideoSource>, interrupt: Arc<InterruptFlag>) -> Result<Self, VideoError> {
         if source.size() == 0 {
             return Err(VideoError::Empty);
         }
@@ -105,11 +102,7 @@ impl Demuxer {
             .and_then(|extension| extension.to_str())
             .map(str::to_owned);
 
-        let reader = reader::probe(
-            Arc::clone(&source),
-            extension.as_deref(),
-            Arc::clone(&interrupt),
-        )?;
+        let reader = reader::probe(Arc::clone(&source), extension.as_deref(), Arc::clone(&interrupt))?;
 
         let container = container_of(reader.format_info().short_name);
         validate_reader_limits(reader.as_ref())?;
@@ -266,9 +259,7 @@ impl Demuxer {
         let time = if time.is_finite() {
             time.max(0.0)
         } else {
-            return Err(VideoError::Decode(format!(
-                "seek audio to {time}s: out of range"
-            )));
+            return Err(VideoError::Decode(format!("seek audio to {time}s: out of range")));
         };
         let Some(audio_id) = self.audio.as_ref().map(|audio| audio.id) else {
             return Ok(false);
@@ -286,9 +277,7 @@ impl Demuxer {
         match self.seek_audio_reader(time, audio_id) {
             Ok(()) => Ok(true),
             Err(SymphoniaError::SeekError(SeekErrorKind::OutOfRange)) => Ok(false),
-            Err(error) => Err(VideoError::Decode(format!(
-                "seek audio to {time}s: {error}"
-            ))),
+            Err(error) => Err(VideoError::Decode(format!("seek audio to {time}s: {error}"))),
         }
     }
 
@@ -345,9 +334,7 @@ impl Demuxer {
     fn seek_reader(&mut self, target: f64) -> Result<(), VideoError> {
         let micros = (target * 1e6).round();
         if !micros.is_finite() || micros > i64::MAX as f64 {
-            return Err(VideoError::Decode(format!(
-                "seek to {target}s: out of range"
-            )));
+            return Err(VideoError::Decode(format!("seek to {target}s: out of range")));
         }
         self.reader
             .seek(
@@ -395,14 +382,8 @@ impl Demuxer {
                 continue;
             }
             let packet = Packet {
-                pts: self
-                    .video
-                    .time_base
-                    .map(|base| seconds(base, packet.pts.get())),
-                duration: self
-                    .video
-                    .time_base
-                    .map(|base| seconds(base, packet.dur.get() as i64)),
+                pts: self.video.time_base.map(|base| seconds(base, packet.pts.get())),
+                duration: self.video.time_base.map(|base| seconds(base, packet.dur.get() as i64)),
                 data: packet.data.into_vec(),
             };
             self.record(&packet);

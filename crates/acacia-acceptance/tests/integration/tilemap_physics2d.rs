@@ -19,8 +19,8 @@ use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_render2d::{Rect2, TextureAtlas};
 use acacia_tilemap::{
-    RectInt, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild,
-    TilemapColliderState, TilemapPlugin, Tileset, generate_tilemap_colliders_system,
+    RectInt, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild, TilemapColliderState,
+    TilemapPlugin, Tileset, generate_tilemap_colliders_system,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -121,8 +121,7 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
     app.world.add_component(entity, LocalTransform2D::default());
-    app.world
-        .add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, GlobalTransform2D::default());
     app.world.add_component(
         entity,
         Rigidbody2D {
@@ -134,10 +133,7 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
     app.run_once();
 
     let boxes = collider_boxes(&app, entity);
-    assert!(
-        !boxes.is_empty(),
-        "should have generated at least one collider box"
-    );
+    assert!(!boxes.is_empty(), "should have generated at least one collider box");
 
     // tile_world_size = 16 / 100 = 0.16.
     let tile_world = 16.0_f32 / 100.0;
@@ -146,10 +142,7 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
     // tilemap entity is at the world origin and cell (cx, cy)'s centre is
     // at local position `(cx + 0.5, cy + 0.5) * tile_world`.
     for (cx, cy) in &solid_cells {
-        let cell_center = Vec2::new(
-            (*cx as f32 + 0.5) * tile_world,
-            (*cy as f32 + 0.5) * tile_world,
-        );
+        let cell_center = Vec2::new((*cx as f32 + 0.5) * tile_world, (*cy as f32 + 0.5) * tile_world);
         let covered = boxes.iter().any(|(lt, he)| {
             let dx = (cell_center.x - lt.position.x).abs();
             let dy = (cell_center.y - lt.position.y).abs();
@@ -166,10 +159,7 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
             if !tiles[idx].is_empty() {
                 continue;
             }
-            let cell_center = Vec2::new(
-                (cx as f32 + 0.5) * tile_world,
-                (cy as f32 + 0.5) * tile_world,
-            );
+            let cell_center = Vec2::new((cx as f32 + 0.5) * tile_world, (cy as f32 + 0.5) * tile_world);
             let touched = boxes.iter().any(|(lt, he)| {
                 let dx = (cell_center.x - lt.position.x).abs();
                 let dy = (cell_center.y - lt.position.y).abs();
@@ -177,10 +167,7 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
                 // (touching at the edge) does NOT count as "inside".
                 dx + 1e-4 < he.x && dy + 1e-4 < he.y
             });
-            assert!(
-                !touched,
-                "empty cell ({cx}, {cy}) overlapped by some generated box"
-            );
+            assert!(!touched, "empty cell ({cx}, {cy}) overlapped by some generated box");
         }
     }
 }
@@ -198,8 +185,7 @@ fn runtime_tile_edit_triggers_regeneration() {
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
     app.world.add_component(entity, LocalTransform2D::default());
-    app.world
-        .add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, GlobalTransform2D::default());
     app.world.add_component(
         entity,
         Rigidbody2D {
@@ -231,10 +217,7 @@ fn runtime_tile_edit_triggers_regeneration() {
     generate_tilemap_colliders_system(&mut app.world);
 
     let after = collider_boxes(&app, entity);
-    assert!(
-        !after.is_empty(),
-        "should still have at least one collider after edit"
-    );
+    assert!(!after.is_empty(), "should still have at least one collider after edit");
     let after_revision = app
         .world
         .get_component::<TilemapColliderState>(entity)
@@ -282,10 +265,8 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
 
     let map_entity = app.world.spawn();
     app.world.add_component(map_entity, tilemap);
-    app.world
-        .add_component(map_entity, LocalTransform2D::default());
-    app.world
-        .add_component(map_entity, GlobalTransform2D::default());
+    app.world.add_component(map_entity, LocalTransform2D::default());
+    app.world.add_component(map_entity, GlobalTransform2D::default());
     app.world.add_component(
         map_entity,
         Rigidbody2D {

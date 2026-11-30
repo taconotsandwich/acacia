@@ -40,12 +40,7 @@ impl WorkerRequestHooks {
         self.hooks.push(hook);
     }
 
-    pub fn timeout(
-        &self,
-        importer_id: &str,
-        request: &ImporterRequest,
-        fallback: Duration,
-    ) -> Duration {
+    pub fn timeout(&self, importer_id: &str, request: &ImporterRequest, fallback: Duration) -> Duration {
         let ImporterRequest::Execute(request) = request else {
             return fallback;
         };
@@ -60,11 +55,7 @@ impl WorkerRequestHooks {
         let ImporterRequest::Execute(request) = request else {
             return Ok(());
         };
-        let Some(hook) = self
-            .hooks
-            .iter()
-            .find(|hook| hook.importer_id == importer_id)
-        else {
+        let Some(hook) = self.hooks.iter().find(|hook| hook.importer_id == importer_id) else {
             return Ok(());
         };
         (hook.cleanup)(request)

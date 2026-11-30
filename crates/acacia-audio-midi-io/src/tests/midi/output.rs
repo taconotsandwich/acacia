@@ -14,9 +14,7 @@ struct Sink {
 
 impl super::super::backend::Output for Sink {
     fn send(&mut self, bytes: &[u8]) -> Result<(), AudioError> {
-        self.sent
-            .send((bytes.to_vec(), std::thread::current().id()))
-            .unwrap();
+        self.sent.send((bytes.to_vec(), std::thread::current().id())).unwrap();
         if let Some(gate) = &self.gate {
             gate.recv_timeout(Duration::from_secs(5)).unwrap();
         }
@@ -86,12 +84,7 @@ fn worker_delivers_due_messages_in_order_and_closes_the_connection() {
     close_rx.recv_timeout(Duration::from_secs(5)).unwrap();
     let status = output.status();
     assert_eq!(
-        (
-            status.sent,
-            status.failed,
-            status.queue.cancelled,
-            status.queue.pending
-        ),
+        (status.sent, status.failed, status.queue.cancelled, status.queue.pending),
         (2, 0, 2, 0)
     );
     assert!(status.closed);
@@ -126,10 +119,7 @@ fn output_failure_is_terminal_and_does_not_retry_or_send_later_messages() {
     assert_eq!(received.recv().unwrap().0, [0x90, 60, 100]);
     assert!(received.try_recv().is_err());
     let status = output.status();
-    assert_eq!(
-        (status.failed, status.sent, status.queue.cancelled),
-        (1, 0, 1)
-    );
+    assert_eq!((status.failed, status.sent, status.queue.cancelled), (1, 0, 1));
     assert!(status.closed);
     assert!(status.last_error.unwrap().contains("disconnected"));
     assert!(output.send(note(62)).is_err());

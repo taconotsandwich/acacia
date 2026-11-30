@@ -4,11 +4,7 @@ use super::reference::ReferenceState;
 use super::sequence::SequenceHeader;
 use super::{ParseError, ParseResult};
 
-pub(super) fn mark_invalid_frame_ids(
-    state: &mut ReferenceState,
-    sequence: &SequenceHeader,
-    current_frame_id: u32,
-) {
+pub(super) fn mark_invalid_frame_ids(state: &mut ReferenceState, sequence: &SequenceHeader, current_frame_id: u32) {
     if !sequence.frame_id_numbers_present {
         return;
     }
@@ -22,8 +18,7 @@ pub(super) fn mark_invalid_frame_ids(
         let invalid = if current_frame_id > maximum_delta {
             reference_id > current_frame_id || reference_id < current_frame_id - maximum_delta
         } else {
-            reference_id > current_frame_id
-                && reference_id < id_modulus + current_frame_id - maximum_delta
+            reference_id > current_frame_id && reference_id < id_modulus + current_frame_id - maximum_delta
         };
         if invalid {
             state.invalidate(slot);
@@ -88,12 +83,7 @@ fn set_frame_refs(
     let center = 1_i32 << (sequence.order_hint_bits - 1);
     let mut shifted = [0_i32; 8];
     for (slot, value) in shifted.iter_mut().enumerate() {
-        *value = center
-            + relative_distance(
-                state.get(slot as u8)?.order_hint,
-                order_hint,
-                sequence.order_hint_bits,
-            );
+        *value = center + relative_distance(state.get(slot as u8)?.order_hint, order_hint, sequence.order_hint_bits);
     }
     let mut used = [false; 8];
     used[usize::from(last)] = true;
@@ -242,32 +232,27 @@ pub(super) fn parse_skip_mode(
             nearest_backward = Some((name, distance));
         }
     }
-    let pair =
-        if let (Some((forward, _)), Some((backward, _))) = (nearest_forward, nearest_backward) {
-            Some((forward, backward))
-        } else if let Some((first, first_distance)) = nearest_forward {
-            reference_indices
-                .iter()
-                .enumerate()
-                .filter(|(name, _)| *name != first)
-                .filter_map(|(name, slot)| {
-                    state.get(*slot).ok().map(|reference| {
-                        (
-                            name,
-                            relative_distance(
-                                reference.order_hint,
-                                order_hint,
-                                sequence.order_hint_bits,
-                            ),
-                        )
-                    })
+    let pair = if let (Some((forward, _)), Some((backward, _))) = (nearest_forward, nearest_backward) {
+        Some((forward, backward))
+    } else if let Some((first, first_distance)) = nearest_forward {
+        reference_indices
+            .iter()
+            .enumerate()
+            .filter(|(name, _)| *name != first)
+            .filter_map(|(name, slot)| {
+                state.get(*slot).ok().map(|reference| {
+                    (
+                        name,
+                        relative_distance(reference.order_hint, order_hint, sequence.order_hint_bits),
+                    )
                 })
-                .filter(|(_, distance)| *distance < first_distance)
-                .max_by_key(|(_, distance)| *distance)
-                .map(|(second, _)| (first, second))
-        } else {
-            None
-        };
+            })
+            .filter(|(_, distance)| *distance < first_distance)
+            .max_by_key(|(_, distance)| *distance)
+            .map(|(second, _)| (first, second))
+    } else {
+        None
+    };
     let Some((first, second)) = pair else {
         return Ok((false, [0; 2]));
     };

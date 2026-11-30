@@ -14,11 +14,7 @@ use glam::Vec3;
 
 fn measured(scene: &mut LitScene) -> Vec3 {
     let result = center(scene);
-    scene
-        .world_mut()
-        .resource::<FrameTarget>()
-        .render_result()
-        .unwrap();
+    scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
     result
 }
 
@@ -90,21 +86,13 @@ fn check_miss(gpu: &GpuDevice) {
             direct,
             "adding a blue probe preserves the direct-light channel",
         );
-        assert!(
-            scene
-                .world_mut()
-                .set_component_enabled::<ReflectionProbe>(probe, false)
-        );
+        assert!(scene.world_mut().set_component_enabled::<ReflectionProbe>(probe, false));
         near(
             measured(&mut scene),
             direct,
             "removing the probe removes only its specular channel",
         );
-        assert!(
-            scene
-                .world_mut()
-                .set_component_enabled::<ReflectionProbe>(probe, true)
-        );
+        assert!(scene.world_mut().set_component_enabled::<ReflectionProbe>(probe, true));
         near(
             measured(&mut scene),
             reference,
@@ -130,11 +118,7 @@ fn check_miss(gpu: &GpuDevice) {
                 .states()
                 .filter_map(|(_, state)| state.get::<SsrTemporalState>())
                 .collect();
-            assert_eq!(
-                histories.len(),
-                1,
-                "{config}: the rendered view owns SSR state"
-            );
+            assert_eq!(histories.len(), 1, "{config}: the rendered view owns SSR state");
             assert!(
                 histories[0].history_texture().is_some(),
                 "{config}: SSR actually populated its existing history texture"

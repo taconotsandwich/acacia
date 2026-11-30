@@ -24,8 +24,8 @@ pub(super) fn validate_rust_source(
     expected_samples: &[String],
 ) -> Result<(), String> {
     let files = parse_target_files(path)?;
-    let discovered = discover_cases(&files)
-        .map_err(|err| format!("validate benchmark source {}: {err}", path.display()))?;
+    let discovered =
+        discover_cases(&files).map_err(|err| format!("validate benchmark source {}: {err}", path.display()))?;
     let expected_cases = expected_cases.iter().cloned().collect::<BTreeSet<_>>();
     if discovered != expected_cases {
         return Err(format!(
@@ -81,8 +81,8 @@ fn parse_target_files(path: &Path) -> Result<Vec<syn::File>, String> {
     let mut visited = BTreeSet::new();
     let mut files = Vec::new();
     while let Some((path, root)) = pending.pop() {
-        let canonical = fs::canonicalize(&path)
-            .map_err(|err| format!("read benchmark source {}: {err}", path.display()))?;
+        let canonical =
+            fs::canonicalize(&path).map_err(|err| format!("read benchmark source {}: {err}", path.display()))?;
         if !visited.insert(canonical) {
             continue;
         }
@@ -133,10 +133,8 @@ fn parse_target_files(path: &Path) -> Result<Vec<syn::File>, String> {
 }
 
 fn parse_source_file(path: &Path) -> Result<syn::File, String> {
-    let source = fs::read_to_string(path)
-        .map_err(|err| format!("read benchmark source {}: {err}", path.display()))?;
-    syn::parse_file(&source)
-        .map_err(|err| format!("parse benchmark source {}: {err}", path.display()))
+    let source = fs::read_to_string(path).map_err(|err| format!("read benchmark source {}: {err}", path.display()))?;
+    syn::parse_file(&source).map_err(|err| format!("parse benchmark source {}: {err}", path.display()))
 }
 
 fn discover_cases(files: &[syn::File]) -> Result<BTreeSet<String>, String> {
@@ -182,9 +180,9 @@ impl<'ast> Visit<'ast> for SampleContractVisitor {
         if is_benchmark_samples_call(&node.func, "require") {
             match parse_required_samples(node) {
                 Ok(samples) if self.required.is_empty() => self.required.push(samples),
-                Ok(_) => self.errors.push(
-                    "benchmark source must call BenchmarkSamples::require exactly once".to_string(),
-                ),
+                Ok(_) => self
+                    .errors
+                    .push("benchmark source must call BenchmarkSamples::require exactly once".to_string()),
                 Err(err) => self.errors.push(err),
             }
         }
@@ -195,9 +193,9 @@ impl<'ast> Visit<'ast> for SampleContractVisitor {
         if node.method == "workload_seed" {
             match parse_one_literal(&node.args, "workload_seed") {
                 Ok(sample) if self.consumed.insert(sample.clone()) => {}
-                Ok(sample) => self.errors.push(format!(
-                    "benchmark consumes sample '{sample}' more than once"
-                )),
+                Ok(sample) => self
+                    .errors
+                    .push(format!("benchmark consumes sample '{sample}' more than once")),
                 Err(err) => self.errors.push(err),
             }
         }
@@ -210,9 +208,7 @@ fn is_benchmark_samples_call(function: &Expr, method: &str) -> bool {
         return false;
     };
     let mut segments = path.path.segments.iter().rev();
-    segments
-        .next()
-        .is_some_and(|segment| segment.ident == method)
+    segments.next().is_some_and(|segment| segment.ident == method)
         && segments
             .next()
             .is_some_and(|segment| segment.ident == "BenchmarkSamples")
@@ -238,10 +234,7 @@ fn parse_required_samples(call: &ExprCall) -> Result<Vec<String>, String> {
         .collect()
 }
 
-fn parse_one_literal(
-    arguments: &Punctuated<Expr, Token![,]>,
-    method: &str,
-) -> Result<String, String> {
+fn parse_one_literal(arguments: &Punctuated<Expr, Token![,]>, method: &str) -> Result<String, String> {
     if arguments.len() != 1 {
         return Err(format!("{method} must receive one literal sample id"));
     }
@@ -293,12 +286,7 @@ impl<'ast> Visit<'ast> for CaseVisitor {
     }
 
     fn visit_macro(&mut self, node: &'ast Macro) {
-        let Some(name) = node
-            .path
-            .segments
-            .last()
-            .map(|segment| segment.ident.to_string())
-        else {
+        let Some(name) = node.path.segments.last().map(|segment| segment.ident.to_string()) else {
             return;
         };
         match name.as_str() {
@@ -307,18 +295,15 @@ impl<'ast> Visit<'ast> for CaseVisitor {
                     self.insert(case.id.value());
                     self.reject_direct_registrations(&case.expressions);
                 }
-                Err(err) => self
-                    .errors
-                    .push(format!("invalid {CASE_MACRO} invocation: {err}")),
+                Err(err) => self.errors.push(format!("invalid {CASE_MACRO} invocation: {err}")),
             },
             PARAMETERIZED_MACRO | PARAMETERIZED_SETUP_MACRO => {
                 match syn::parse2::<ParameterizedCases>(node.tokens.clone()) {
                     Ok(cases) => {
                         let expected_callbacks = usize::from(name == PARAMETERIZED_SETUP_MACRO) + 1;
                         if cases.callbacks.len() != expected_callbacks {
-                            self.errors.push(format!(
-                                "{name} requires {expected_callbacks} callback expression(s)"
-                            ));
+                            self.errors
+                                .push(format!("{name} requires {expected_callbacks} callback expression(s)"));
                         }
                         for case in cases.cases {
                             self.insert(case.id.value());
@@ -326,9 +311,7 @@ impl<'ast> Visit<'ast> for CaseVisitor {
                         }
                         self.reject_direct_registrations(&cases.callbacks);
                     }
-                    Err(err) => self
-                        .errors
-                        .push(format!("invalid {name} invocation: {err}")),
+                    Err(err) => self.errors.push(format!("invalid {name} invocation: {err}")),
                 }
             }
             _ => visit::visit_macro(self, node),

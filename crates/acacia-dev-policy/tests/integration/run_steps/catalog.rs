@@ -50,10 +50,7 @@ fn an_unknown_tier_or_an_unmatched_filter_is_a_usage_error() {
 
 #[test]
 fn catalog_mistakes_are_reported_before_any_step_runs() {
-    let dir = tempfile::Builder::new()
-        .prefix("run steps ")
-        .tempdir()
-        .unwrap();
+    let dir = tempfile::Builder::new().prefix("run steps ").tempdir().unwrap();
     let justfile = dir.path().join("justfile");
     fs::write(
         &justfile,

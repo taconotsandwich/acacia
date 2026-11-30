@@ -43,9 +43,7 @@ impl LifecycleFixture {
         // A copy per test: a leaked image stays mapped, and opening its file again
         // would hand back that image with its state.
         let directory = tempfile::tempdir().expect("create temporary directory");
-        let dylib = directory
-            .path()
-            .join(acacia_dylib::dylib_filename("lifecycle-plugin"));
+        let dylib = directory.path().join(acacia_dylib::dylib_filename("lifecycle-plugin"));
         std::fs::copy(build_fixture("lifecycle-plugin"), &dylib).expect("copy the fixture plugin");
         Self {
             dylib,
@@ -77,10 +75,7 @@ fn load_runs_once_and_unload_waits_for_the_last_handle() {
     // SAFETY: the fixture exports this with exactly this signature.
     let load_calls = unsafe {
         registry
-            .symbol_value::<extern "C" fn() -> i32>(
-                "lifecycle_plugin",
-                b"lifecycle_plugin_load_calls\0",
-            )
+            .symbol_value::<extern "C" fn() -> i32>("lifecycle_plugin", b"lifecycle_plugin_load_calls\0")
             .unwrap()
             .unwrap()
     };
@@ -99,10 +94,7 @@ fn load_runs_once_and_unload_waits_for_the_last_handle() {
     // plugin has some from the standard library. So `unload` runs, and the
     // image stays mapped until the process exits.
     #[cfg(target_os = "macos")]
-    assert!(
-        image_is_loaded(&fixture.dylib),
-        "dyld unmapped a Rust plugin"
-    );
+    assert!(image_is_loaded(&fixture.dylib), "dyld unmapped a Rust plugin");
     // Windows unmaps it, which lets a rebuild replace the file.
     #[cfg(windows)]
     assert!(
@@ -127,13 +119,7 @@ fn image_is_loaded(path: &std::path::Path) -> bool {
     // SAFETY: with `RTLD_NOLOAD`, `dlopen` loads nothing: it only takes another
     // reference to an image already loaded, whose initializers have run, and
     // dropping the result gives that reference back.
-    unsafe {
-        libloading::os::unix::Library::open(
-            Some(path),
-            RTLD_NOLOAD | libloading::os::unix::RTLD_LAZY,
-        )
-    }
-    .is_ok()
+    unsafe { libloading::os::unix::Library::open(Some(path), RTLD_NOLOAD | libloading::os::unix::RTLD_LAZY) }.is_ok()
 }
 
 #[test]
@@ -162,18 +148,12 @@ fn services_are_found_by_name_and_version() {
     // SAFETY: the fixture exports these with exactly these signatures.
     unsafe {
         let value = registry
-            .symbol_value::<extern "C" fn() -> i32>(
-                "lifecycle_plugin",
-                b"lifecycle_plugin_service_value\0",
-            )
+            .symbol_value::<extern "C" fn() -> i32>("lifecycle_plugin", b"lifecycle_plugin_service_value\0")
             .unwrap()
             .unwrap();
         assert_eq!(value(), 73);
         let wrong_version = registry
-            .symbol_value::<extern "C" fn() -> bool>(
-                "lifecycle_plugin",
-                b"lifecycle_plugin_wrong_version_found\0",
-            )
+            .symbol_value::<extern "C" fn() -> bool>("lifecycle_plugin", b"lifecycle_plugin_wrong_version_found\0")
             .unwrap()
             .unwrap();
         assert!(!wrong_version(), "another version is another service");
@@ -227,9 +207,7 @@ fn a_loaded_plugins_exports_can_be_found_by_name_until_it_unloads() {
     // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
     let library = unsafe { registry.load(&fixture.dylib) }.expect("load should succeed");
 
-    let address = acacia_dylib::find_export("lifecycle_plugin", EXPORT)
-        .unwrap()
-        .address as *const ();
+    let address = acacia_dylib::find_export("lifecycle_plugin", EXPORT).unwrap().address as *const ();
     // SAFETY: the fixture exports this with exactly this signature.
     let load_calls = unsafe { std::mem::transmute::<*const (), extern "C" fn() -> i32>(address) };
     assert_eq!(load_calls(), 1);
@@ -245,10 +223,7 @@ fn a_loaded_plugins_exports_can_be_found_by_name_until_it_unloads() {
     registry.unload("lifecycle_plugin").unwrap();
     drop(library);
     let missing = acacia_dylib::plugin_function("lifecycle_plugin", EXPORT, "i32()").unwrap_err();
-    assert!(matches!(
-        missing,
-        acacia_dylib::PluginFunctionError::Missing { .. }
-    ));
+    assert!(matches!(missing, acacia_dylib::PluginFunctionError::Missing { .. }));
     assert!(missing.to_string().contains(EXPORT));
 }
 
@@ -264,10 +239,7 @@ fn a_reload_leaves_the_new_images_exports_published() {
     let before = acacia_dylib::find_export("lifecycle_plugin", EXPORT).unwrap();
 
     // SAFETY: as above.
-    drop(
-        unsafe { registry.reload("lifecycle_plugin", &fixture.dylib) }
-            .expect("reload should succeed"),
-    );
+    drop(unsafe { registry.reload("lifecycle_plugin", &fixture.dylib) }.expect("reload should succeed"));
 
     let after = acacia_dylib::find_export("lifecycle_plugin", EXPORT)
         .expect("retiring the old image must not remove the new one's exports");
@@ -329,20 +301,14 @@ fn reload_loads_the_new_image_then_unloads_the_old_one() {
     drop(unsafe { registry.load(&fixture.dylib) }.expect("load should succeed"));
 
     // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
-    drop(
-        unsafe { registry.reload("lifecycle_plugin", &fixture.dylib) }
-            .expect("reload should succeed"),
-    );
+    drop(unsafe { registry.reload("lifecycle_plugin", &fixture.dylib) }.expect("reload should succeed"));
 
     assert!(fixture.unloaded(), "the old image should have unloaded");
     assert!(registry.is_loaded("lifecycle_plugin"));
     // SAFETY: the fixture exports this with exactly this signature.
     let load_calls = unsafe {
         registry
-            .symbol_value::<extern "C" fn() -> i32>(
-                "lifecycle_plugin",
-                b"lifecycle_plugin_load_calls\0",
-            )
+            .symbol_value::<extern "C" fn() -> i32>("lifecycle_plugin", b"lifecycle_plugin_load_calls\0")
             .unwrap()
             .unwrap()
     };
@@ -359,8 +325,7 @@ fn a_refused_reload_keeps_the_old_image_running() {
 
     fixture.set_load_mode(REFUSE);
     // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
-    let err = unsafe { registry.reload("lifecycle_plugin", &fixture.dylib) }
-        .expect_err("a refused reload should fail");
+    let err = unsafe { registry.reload("lifecycle_plugin", &fixture.dylib) }.expect_err("a refused reload should fail");
 
     assert!(
         matches!(err, DylibError::Plugin(PluginFault::LoadFailed { .. })),

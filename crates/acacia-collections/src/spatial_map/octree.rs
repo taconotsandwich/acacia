@@ -196,9 +196,7 @@ impl<T: Clone> Octree<T> {
         // element straddles all 8 children. Recurse only into children that
         // received enough elements to warrant another split, but the per-call
         // straddle case will stop it the next iteration.
-        let children = self.octants[octant_idx as usize]
-            .children
-            .expect("just split");
+        let children = self.octants[octant_idx as usize].children.expect("just split");
         for child in children {
             self.maybe_subdivide(child);
         }

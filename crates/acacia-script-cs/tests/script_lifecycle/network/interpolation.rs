@@ -8,13 +8,9 @@ fn position(app: &App, entity: Entity, registry: &NativeScriptRegistry) -> f32 {
         .unwrap()
         .component_type_id()
         .unwrap();
-    acacia_script_rs::read_component::<ActorMirror>(
-        WorldAccess::from_shared(&app.world),
-        entity,
-        component,
-    )
-    .unwrap()
-    .Position
+    acacia_script_rs::read_component::<ActorMirror>(WorldAccess::from_shared(&app.world), entity, component)
+        .unwrap()
+        .Position
 }
 
 pub(super) fn managed_server(
@@ -41,10 +37,7 @@ pub(super) fn managed_server(
     }
     pump(server, client, registry);
     let rendered = position(client, replica, registry);
-    assert!(
-        (0.0..20.0).contains(&rendered),
-        "Rust observer position: {rendered}"
-    );
+    assert!((0.0..20.0).contains(&rendered), "Rust observer position: {rendered}");
     set_network_owner(&mut server.world, entity, Some(peer)).unwrap();
     pump(server, client, registry);
     assert_eq!(position(client, replica, registry), 20.0);
@@ -72,13 +65,10 @@ pub(super) fn managed_client(
         .unwrap()
         .component_type_id()
         .unwrap();
-    let mut actor = acacia_script_rs::read_component::<ActorMirror>(
-        WorldAccess::from_shared(&server.world),
-        entity,
-        component,
-    )
-    .unwrap()
-    .clone();
+    let mut actor =
+        acacia_script_rs::read_component::<ActorMirror>(WorldAccess::from_shared(&server.world), entity, component)
+            .unwrap()
+            .clone();
     actor.Position = 20.0;
     server
         .world

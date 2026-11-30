@@ -10,13 +10,9 @@ pub(crate) struct ExportRecords {
 }
 
 impl SampleMemory {
-    pub(crate) fn reserve_export(
-        &mut self,
-        layout: &SpeakerLayout,
-    ) -> Result<ExportRecords, AudioError> {
+    pub(crate) fn reserve_export(&mut self, layout: &SpeakerLayout) -> Result<ExportRecords, AudioError> {
         self.collect();
-        let metadata_bytes =
-            arc_storage_bytes::<AudioClipMetadata>() + layout.speakers().map_or(0, size_of_val);
+        let metadata_bytes = arc_storage_bytes::<AudioClipMetadata>() + layout.speakers().map_or(0, size_of_val);
         let mut storage = self.budget.reserve(
             AudioMemoryCategory::Dsp,
             (2 * size_of::<Record>() + metadata_bytes) as u64,
@@ -50,9 +46,7 @@ impl SampleMemory {
     ) -> Result<(), AudioError> {
         self.collect();
         if !Arc::ptr_eq(&clip.metadata, &records.metadata) {
-            return Err(super::invalid(
-                "recording export replaced its prepared metadata",
-            ));
+            return Err(super::invalid("recording export replaced its prepared metadata"));
         }
         if self.untracked_bytes(clip) > working_bytes {
             return Err(super::invalid("clip exceeded its memory reservation"));
@@ -68,14 +62,10 @@ impl SampleMemory {
             });
             self.allocations.push(records.sample);
         }
-        if !self.allocations.contains(
-            &records
-                .metadata_record
-                .value
-                .as_ref()
-                .expect("metadata record")
-                .payload,
-        ) {
+        if !self
+            .allocations
+            .contains(&records.metadata_record.value.as_ref().expect("metadata record").payload)
+        {
             self.allocations.push(records.metadata_record);
         }
         Ok(())

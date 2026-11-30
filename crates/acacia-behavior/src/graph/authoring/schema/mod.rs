@@ -10,18 +10,14 @@ mod templates;
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, DescriptorRef, EdgeKindDescriptor, GraphAssetResolveError,
-    GraphAssetResolver, GraphCapabilities, GraphCompileContext, GraphCompiler, GraphDiagnostic,
-    GraphDiagnostics, GraphDocument, GraphSchema, GraphSchemaProvider, GraphTargetProfile,
-    GraphTypeDescriptor,
+    ConnectionDecision, ConnectionEnd, DescriptorRef, EdgeKindDescriptor, GraphAssetResolveError, GraphAssetResolver,
+    GraphCapabilities, GraphCompileContext, GraphCompiler, GraphDiagnostic, GraphDiagnostics, GraphDocument,
+    GraphSchema, GraphSchemaProvider, GraphTargetProfile, GraphTypeDescriptor,
 };
 
 use super::catalog::BehaviorTaskCatalog;
 use super::compiler::BehaviorGraphCompiler;
-use super::keys::{
-    BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphDescriptorKeys as Keys, behavior_graph_domain,
-    key_ref,
-};
+use super::keys::{BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphDescriptorKeys as Keys, behavior_graph_domain, key_ref};
 
 /// The domain's schema, over the task catalog of one project's build.
 pub struct BehaviorGraphSchema {

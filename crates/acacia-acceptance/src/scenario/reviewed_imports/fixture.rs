@@ -5,10 +5,7 @@ use std::{
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 
-const FIXTURE_ROOT: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/fixtures/c9_import_workflows"
-);
+const FIXTURE_ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/c9_import_workflows");
 
 #[derive(Debug)]
 pub(super) struct ReviewedModelSource {
@@ -39,23 +36,16 @@ pub(super) fn write_project_manifest(project: &Path, packages: &[&str]) -> Resul
 pub(super) fn materialize_model_source(project: &Path) -> Result<ReviewedModelSource, String> {
     let root = project.join("reviewed-source");
     let texture_dir = root.join("textures");
-    fs::create_dir_all(&texture_dir)
-        .map_err(|error| format!("create reviewed model source directory: {error}"))?;
+    fs::create_dir_all(&texture_dir).map_err(|error| format!("create reviewed model source directory: {error}"))?;
     let gltf = root.join("reviewed-textured.gltf");
     let geometry = root.join("reviewed-geometry.bin");
     let texture = texture_dir.join("reviewed-red.png");
     fs::write(&gltf, fixture_text("reviewed-textured.gltf")?)
         .map_err(|error| format!("write reviewed glTF source: {error}"))?;
-    fs::write(
-        &geometry,
-        decode_hex(fixture_text("reviewed-geometry.hex")?)?,
-    )
-    .map_err(|error| format!("write reviewed geometry source: {error}"))?;
-    fs::write(
-        &texture,
-        decode_base64(fixture_text("reviewed-red.png.b64")?)?,
-    )
-    .map_err(|error| format!("write reviewed texture source: {error}"))?;
+    fs::write(&geometry, decode_hex(fixture_text("reviewed-geometry.hex")?)?)
+        .map_err(|error| format!("write reviewed geometry source: {error}"))?;
+    fs::write(&texture, decode_base64(fixture_text("reviewed-red.png.b64")?)?)
+        .map_err(|error| format!("write reviewed texture source: {error}"))?;
     Ok(ReviewedModelSource {
         gltf,
         geometry,
@@ -69,19 +59,11 @@ pub(super) fn materialize_terrain(project: &Path) -> Result<PathBuf, String> {
         &destination,
         decode_base64(fixture_text("terrain-height-5x5.png.b64")?)?,
     )
-    .map_err(|error| {
-        format!(
-            "write reviewed terrain heightmap {}: {error}",
-            destination.display()
-        )
-    })?;
+    .map_err(|error| format!("write reviewed terrain heightmap {}: {error}", destination.display()))?;
     Ok(destination)
 }
 
-pub(super) fn materialize_rejected_source(
-    project: &Path,
-    file_name: &str,
-) -> Result<PathBuf, String> {
+pub(super) fn materialize_rejected_source(project: &Path, file_name: &str) -> Result<PathBuf, String> {
     let source = project.join(file_name);
     if !source.is_file() {
         return Err(format!(
@@ -149,10 +131,8 @@ pub(in crate::scenario) fn decode_hex(encoded: &str) -> Result<Vec<u8>, String> 
         .iter()
         .enumerate()
         .map(|(index, pair)| {
-            let high = hex_nibble(pair[0])
-                .ok_or_else(|| format!("invalid reviewed hex at byte {}", index * 2))?;
-            let low = hex_nibble(pair[1])
-                .ok_or_else(|| format!("invalid reviewed hex at byte {}", index * 2 + 1))?;
+            let high = hex_nibble(pair[0]).ok_or_else(|| format!("invalid reviewed hex at byte {}", index * 2))?;
+            let low = hex_nibble(pair[1]).ok_or_else(|| format!("invalid reviewed hex at byte {}", index * 2 + 1))?;
             Ok((high << 4) | low)
         })
         .collect()

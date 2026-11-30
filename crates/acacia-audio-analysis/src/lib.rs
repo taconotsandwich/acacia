@@ -35,12 +35,8 @@ pub mod offline;
 #[cfg(not(feature = "test-support"))]
 mod offline;
 pub mod snapshot;
-pub use envelope::{
-    EnvelopeAnalyzer, EnvelopeMode, EnvelopeOptions, EnvelopeShared, EnvelopeSnapshot,
-};
-pub use offline::{
-    AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisProgress, AudioClipAnalysisState,
-};
+pub use envelope::{EnvelopeAnalyzer, EnvelopeMode, EnvelopeOptions, EnvelopeShared, EnvelopeSnapshot};
+pub use offline::{AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisProgress, AudioClipAnalysisState};
 #[cfg(feature = "analysis")]
 #[cfg(feature = "test-support")]
 pub mod onset;
@@ -60,8 +56,8 @@ pub use loudness::{LoudnessAnalyzer, LoudnessHistogram, LoudnessShared, Loudness
 pub use onset::{OnsetAnalyzer, OnsetEvent, OnsetOptions, OnsetShared, OnsetSnapshot};
 #[cfg(feature = "analysis")]
 pub use spectrum::{
-    MAX_SPECTRUM_WINDOW, MIN_SPECTRUM_WINDOW, SpectrumAnalyzer, SpectrumOptions, SpectrumShared,
-    SpectrumSnapshot, SpectrumWindow,
+    MAX_SPECTRUM_WINDOW, MIN_SPECTRUM_WINDOW, SpectrumAnalyzer, SpectrumOptions, SpectrumShared, SpectrumSnapshot,
+    SpectrumWindow,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -91,8 +87,7 @@ pub enum RecordedAnalysisDefinition {
     },
 }
 
-pub type AnalysisRecording =
-    acacia_audio_capture_api::AnalyzerRecording<RecordedAnalysisDefinition>;
+pub type AnalysisRecording = acacia_audio_capture_api::AnalyzerRecording<RecordedAnalysisDefinition>;
 
 #[cfg(test)]
 #[global_allocator]

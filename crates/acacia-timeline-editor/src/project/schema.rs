@@ -36,12 +36,7 @@ const EASES: &[&str] = &[
 ];
 const EXTRAPOLATIONS: &[&str] = &["None", "Hold", "Loop", "PingPong"];
 const INTERPOLATIONS: &[&str] = &["Step", "Linear", "CubicSpline"];
-const CONTROL_MODES: &[&str] = &[
-    "EnableEntity",
-    "SpawnPrefab",
-    "DriveNestedTimeline",
-    "DriveTimeControl",
-];
+const CONTROL_MODES: &[&str] = &["EnableEntity", "SpawnPrefab", "DriveNestedTimeline", "DriveTimeControl"];
 const MARKER_TYPES: &[&str] = &["Signal"];
 
 /// The track types the panel offers by name. A property track is named by its
@@ -104,12 +99,7 @@ const fn required(key: &'static str, label: &'static str, kind: FieldKind) -> Fi
     }
 }
 
-const fn optional(
-    key: &'static str,
-    label: &'static str,
-    kind: FieldKind,
-    absent: &'static str,
-) -> FieldRule {
+const fn optional(key: &'static str, label: &'static str, kind: FieldKind, absent: &'static str) -> FieldRule {
     FieldRule {
         key,
         label,
@@ -131,18 +121,8 @@ pub(super) const CLIP_TIMING: &[FieldRule] = &[
     optional("speed", "Speed", FieldKind::Positive, "1"),
     optional("blend_in", "Blend in", FieldKind::Time, "0"),
     optional("blend_out", "Blend out", FieldKind::Time, "0"),
-    optional(
-        "blend_in_curve",
-        "Blend in curve",
-        FieldKind::Choice(EASES),
-        "Linear",
-    ),
-    optional(
-        "blend_out_curve",
-        "Blend out curve",
-        FieldKind::Choice(EASES),
-        "Linear",
-    ),
+    optional("blend_in_curve", "Blend in curve", FieldKind::Choice(EASES), "Linear"),
+    optional("blend_out_curve", "Blend out curve", FieldKind::Choice(EASES), "Linear"),
 ];
 pub(super) const CURVE_FIELDS: &[FieldRule] = &[
     optional(

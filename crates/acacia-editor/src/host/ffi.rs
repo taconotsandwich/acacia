@@ -82,10 +82,7 @@ pub unsafe extern "C" fn acacia_editor_host_dispatch_json(
 ) -> AcaciaEditorHostBuffer {
     if host.is_null() {
         return string_buffer(acacia_editor_protocol::encode_response_or_fallback(
-            &EditorHostResponse::error(
-                EditorHostErrorKind::HostFailure,
-                "The editor host pointer was null.",
-            ),
+            &EditorHostResponse::error(EditorHostErrorKind::HostFailure, "The editor host pointer was null."),
         ));
     }
 
@@ -125,10 +122,7 @@ pub unsafe extern "C" fn acacia_editor_host_dispatch_json(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_editor_host_free_buffer(id: u64) {
-    let freed = RESPONSES
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .remove(id);
+    let freed = RESPONSES.lock().unwrap_or_else(PoisonError::into_inner).remove(id);
     drop(freed);
 }
 
@@ -141,11 +135,7 @@ fn string_buffer(value: String) -> AcaciaEditorHostBuffer {
     let (ptr, len) = (bytes.as_ptr(), bytes.len());
     // Moving the box into the table leaves its heap bytes where they are, so
     // `ptr` stays valid until the id is freed.
-    match RESPONSES
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(bytes)
-    {
+    match RESPONSES.lock().unwrap_or_else(PoisonError::into_inner).insert(bytes) {
         Some(id) => AcaciaEditorHostBuffer { id, ptr, len },
         None => AcaciaEditorHostBuffer::empty(),
     }

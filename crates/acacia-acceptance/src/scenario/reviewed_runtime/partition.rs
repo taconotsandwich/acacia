@@ -1,9 +1,8 @@
 use acacia_node::{NodeFile, parse_node_file, read_node_file};
 
 use crate::{
-    AcceptanceWorld, ClockControl, FixtureIdentity, FixtureWorkspace, RandomnessControl,
-    RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimePlayAdapter,
-    project_complete_node_file, project_named_3d_node,
+    AcceptanceWorld, ClockControl, FixtureIdentity, FixtureWorkspace, RandomnessControl, RuntimeNode3dProjection,
+    RuntimeNodeFileProjection, RuntimePlayAdapter, project_complete_node_file, project_named_3d_node,
 };
 
 use super::{FALLING_BODY, WORLD_PATH, require_frame};
@@ -24,9 +23,7 @@ impl PartitionResult {
         require_frame(self.contiguous_frame, 60)?;
         require_frame(self.partitioned_frame, 60)?;
         if self.contiguous_world != self.partitioned_world {
-            return Err(
-                "single-60-frame and partitioned-30-plus-30 public projections differ".to_owned(),
-            );
+            return Err("single-60-frame and partitioned-30-plus-30 public projections differ".to_owned());
         }
         Ok(())
     }
@@ -39,10 +36,7 @@ impl PartitionResult {
     }
 }
 
-pub(super) fn observe(
-    world: &mut AcceptanceWorld,
-    authored: &NodeFile,
-) -> Result<PartitionResult, String> {
+pub(super) fn observe(world: &mut AcceptanceWorld, authored: &NodeFile) -> Result<PartitionResult, String> {
     let identity = world
         .reviewed_runtime
         .source_identity
@@ -88,9 +82,7 @@ pub(super) fn observe(
     if contiguous_root == partitioned.scenario_root {
         return Err("frame partitions reused one scenario workspace".to_owned());
     }
-    identity
-        .validate_current_source()
-        .map_err(|error| error.to_string())?;
+    identity.validate_current_source().map_err(|error| error.to_string())?;
 
     world.frame = contiguous_frame;
     world.snapshot = Some(contiguous_snapshot.clone());
@@ -117,31 +109,21 @@ fn observe_independent_partition(
     clock: ClockControl,
     randomness: RandomnessControl,
 ) -> Result<IndependentPartition, String> {
-    let workspace =
-        FixtureWorkspace::copy_from_identity(identity).map_err(|error| error.to_string())?;
+    let workspace = FixtureWorkspace::copy_from_identity(identity).map_err(|error| error.to_string())?;
     let scenario_root = workspace.scenario_root().to_owned();
     let authored = parse_node_file(
         &read_node_file(&workspace.working_root().join(WORLD_PATH))
             .map_err(|error| format!("read independent partition world: {error}"))?,
     )
     .map_err(|error| format!("parse independent partition world: {error}"))?;
-    let mut adapter = RuntimePlayAdapter::install(
-        clock,
-        randomness,
-        workspace.working_root(),
-        workspace.scenario_root(),
-    )?;
+    let mut adapter =
+        RuntimePlayAdapter::install(clock, randomness, workspace.working_root(), workspace.scenario_root())?;
     let mut active = false;
     let execution = (|| {
-        let entered = adapter
-            .enter(&authored)
-            .map_err(|error| error.to_string())?;
+        let entered = adapter.enter(&authored).map_err(|error| error.to_string())?;
         active = true;
         require_frame(entered.frame, 0)?;
-        require_frame(
-            adapter.step(30).map_err(|error| error.to_string())?.frame,
-            30,
-        )?;
+        require_frame(adapter.step(30).map_err(|error| error.to_string())?.frame, 30)?;
         let frame = adapter.step(30).map_err(|error| error.to_string())?.frame;
         let snapshot = adapter.snapshot().map_err(|error| error.to_string())?;
         Ok(IndependentPartition {

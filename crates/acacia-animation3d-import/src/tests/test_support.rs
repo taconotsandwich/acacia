@@ -1,6 +1,4 @@
-use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-};
+use acacia_asset::{AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult};
 use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed_data::TypedDataImporter;
 

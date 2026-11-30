@@ -63,13 +63,7 @@ pub(super) const UI_STYLE_GROUPS: &[UiStyleGroupSpec] = &[
     UiStyleGroupSpec {
         title: "Typography",
         summary: "Text",
-        properties: &[
-            "font-family",
-            "font-size",
-            "font-weight",
-            "line-height",
-            "text-align",
-        ],
+        properties: &["font-family", "font-size", "font-weight", "line-height", "text-align"],
     },
     UiStyleGroupSpec {
         title: "Interaction",

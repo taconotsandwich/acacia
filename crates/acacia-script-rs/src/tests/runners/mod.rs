@@ -24,9 +24,7 @@ use acacia_scripting_core::ScriptTypeId;
 use super::{run_native_fixed_update, run_native_late_update, run_native_update};
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
 use crate::attach::attach_pending_native_scripts;
-use crate::callbacks::{
-    Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update,
-};
+use crate::callbacks::{Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update};
 use crate::ctx::ScriptCtx;
 use crate::lifecycle::NativeScriptStates;
 use crate::registry::records::ScriptRecord;
@@ -39,10 +37,7 @@ use crate::transitions::install_native_script_activity_observer;
 macro_rules! nofields {
     ($ty:ty) => {
         impl DeserializeFields for $ty {
-            fn acacia_deserialize_fields(
-                &mut self,
-                _f: &AuthoredScriptFields,
-            ) -> Result<(), AuthoredFieldError> {
+            fn acacia_deserialize_fields(&mut self, _f: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
                 Ok(())
             }
         }
@@ -50,12 +45,7 @@ macro_rules! nofields {
 }
 
 /// Whether `entity`'s instance in column-of-`name` is marked started.
-fn is_started(
-    world: &World,
-    registry: &crate::registry::NativeScriptRegistry,
-    name: &str,
-    entity: Entity,
-) -> bool {
+fn is_started(world: &World, registry: &crate::registry::NativeScriptRegistry, name: &str, entity: Entity) -> bool {
     let cid = cid_of(registry, name);
     world
         .get_resource::<NativeScriptStates>()
@@ -120,35 +110,22 @@ fn start_fires_once_before_first_update_and_mid_run_attach_starts_next_cycle() {
 
     let a = world.spawn();
     stage(&mut world, a, &[("test_game::Mover", b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        1
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 1);
 
     // Frame 1: Start then Update, in that order, same frame.
     let r1 = run_native_update(&mut world, &registry);
     assert_eq!((r1.columns_scanned, r1.started, r1.invoked), (1, 1, 1));
     // SAFETY: `cid` is Mover's column and `a` carries it.
-    assert_eq!(
-        { script::<Mover>(&world, a, cid) }.trace,
-        vec![EV_START, EV_UPDATE]
-    );
+    assert_eq!({ script::<Mover>(&world, a, cid) }.trace, vec![EV_START, EV_UPDATE]);
 
     // A script attached mid-run gets its Start on the *next* cycle, not retroactively.
     let b = world.spawn();
     stage(&mut world, b, &[("test_game::Mover", b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        1
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 1);
 
     // Frame 2: `a` already started (no second Start), `b` starts now.
     let r2 = run_native_update(&mut world, &registry);
-    assert_eq!(
-        (r2.started, r2.invoked),
-        (1, 2),
-        "only b starts; both update"
-    );
+    assert_eq!((r2.started, r2.invoked), (1, 2), "only b starts; both update");
 
     // SAFETY: both entities carry Mover's column `cid`.
     let a_state = { script::<Mover>(&world, a, cid) };
@@ -156,11 +133,7 @@ fn start_fires_once_before_first_update_and_mid_run_attach_starts_next_cycle() {
     assert_eq!(a_state.starts, 1, "Start fires exactly once");
     assert_eq!(a_state.updates, 2);
     assert_eq!(a_state.accum, 1.0, "delta_time flowed through both updates");
-    assert_eq!(
-        b_state.trace,
-        vec![EV_START, EV_UPDATE],
-        "b started this cycle"
-    );
+    assert_eq!(b_state.trace, vec![EV_START, EV_UPDATE], "b started this cycle");
 }
 
 // ---- Fixture: a pure-data holder (no callbacks) ----------------------------
@@ -185,10 +158,7 @@ fn mask_gating_never_scans_columns_without_the_stage_callback() {
     stage(&mut world, m, &[("test_game::Mover", b"", true)]);
     let d = world.spawn();
     stage(&mut world, d, &[("test_game::PureData", b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        2
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 2);
 
     // The update runner scans only tick types: PureData's column is never queried.
     let upd = run_native_update(&mut world, &registry);
@@ -197,14 +167,8 @@ fn mask_gating_never_scans_columns_without_the_stage_callback() {
     // Mover implements neither FixedUpdate nor LateUpdate, so those runners scan
     // zero columns - the cheap proof that a missing stage callback skips whole
     // columns, not just individual instances.
-    assert_eq!(
-        run_native_fixed_update(&mut world, &registry).columns_scanned,
-        0
-    );
-    assert_eq!(
-        run_native_late_update(&mut world, &registry).columns_scanned,
-        0
-    );
+    assert_eq!(run_native_fixed_update(&mut world, &registry).columns_scanned, 0);
+    assert_eq!(run_native_late_update(&mut world, &registry).columns_scanned, 0);
 }
 
 #[test]
@@ -218,10 +182,7 @@ fn enabled_gating_skips_inactive_nodes_until_reactivated() {
     stage(&mut world, active, &[("test_game::Mover", b"", true)]);
     let inactive = world.spawn();
     stage(&mut world, inactive, &[("test_game::Mover", b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        2
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 2);
     world.set_active(inactive, false);
 
     // Frame 1: only the active node runs; the inactive one is untouched and is
@@ -281,10 +242,7 @@ fn first_fixed_update_lands_next_frame_first_late_update_same_frame() {
 
     let e = world.spawn();
     stage(&mut world, e, &[("test_game::Ticks", b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        1
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 1);
 
     // One frame is Fixed (before Update) -> Update (marks started) -> Late (after
     // Update), mirroring the phase order in `crate::schedule`.
@@ -297,24 +255,15 @@ fn first_fixed_update_lands_next_frame_first_late_update_same_frame() {
     frame(&mut world, &registry);
     // SAFETY: `e` carries Ticks' column `cid`.
     let after1 = { script::<Ticks>(&world, e, cid) };
-    assert_eq!(
-        after1.fixed, 0,
-        "FixedUpdate runs before Update marks started"
-    );
+    assert_eq!(after1.fixed, 0, "FixedUpdate runs before Update marks started");
     assert_eq!(after1.updates, 1);
-    assert_eq!(
-        after1.late, 1,
-        "LateUpdate runs after Update, so same frame"
-    );
+    assert_eq!(after1.late, 1, "LateUpdate runs after Update, so same frame");
     drop(after1);
 
     frame(&mut world, &registry);
     // SAFETY: `e` carries Ticks' column `cid`.
     let after2 = { script::<Ticks>(&world, e, cid) };
-    assert_eq!(
-        after2.fixed, 1,
-        "first FixedUpdate lands the frame after Start"
-    );
+    assert_eq!(after2.fixed, 1, "first FixedUpdate lands the frame after Start");
     assert_eq!((after2.updates, after2.late), (2, 2));
 }
 
@@ -360,20 +309,14 @@ fn update_order_is_deterministic_type_major_and_ascending_by_entity() {
     stage(&mut world, a1, &[("test_game::OrderA", b"", true)]);
     let b1 = world.spawn();
     stage(&mut world, b1, &[("test_game::OrderB", b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        4
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 4);
 
     run_native_update(&mut world, &registry);
     let pass1 = core::mem::take(&mut *ORDER_LOG.lock().unwrap());
     run_native_update(&mut world, &registry);
     let pass2 = core::mem::take(&mut *ORDER_LOG.lock().unwrap());
 
-    assert_eq!(
-        pass1, pass2,
-        "iteration order is deterministic across passes"
-    );
+    assert_eq!(pass1, pass2, "iteration order is deterministic across passes");
     assert_eq!(pass1.len(), 4);
 
     // Type-major: all of one type's entities are contiguous (no interleaving),
@@ -385,18 +328,11 @@ fn update_order_is_deterministic_type_major_and_ascending_by_entity() {
             _ => groups.push((tag, vec![idx])),
         }
     }
-    assert_eq!(
-        groups.len(),
-        2,
-        "each type forms one contiguous run (type-major)"
-    );
+    assert_eq!(groups.len(), 2, "each type forms one contiguous run (type-major)");
     for (_, idxs) in &groups {
         let mut sorted = idxs.clone();
         sorted.sort_unstable();
-        assert_eq!(
-            *idxs, sorted,
-            "entities within a type run ascending by index"
-        );
+        assert_eq!(*idxs, sorted, "entities within a type run ascending by index");
     }
 }
 
@@ -453,10 +389,7 @@ fn execution_order_beats_the_type_id_tiebreak() {
     stage(&mut world, one, &[("test_game::ExecOne", b"", true)]);
     let two = world.spawn();
     stage(&mut world, two, &[("test_game::ExecTwo", b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        2
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 2);
 
     run_native_update(&mut world, &registry);
     let log = core::mem::take(&mut *EXEC_LOG.lock().unwrap());
@@ -507,10 +440,7 @@ fn structural_commands_are_deferred_during_the_pass_and_flushed_after() {
     stage(&mut world, killer, &[("test_game::Killer", b"", true)]);
     let victim = world.spawn();
     stage(&mut world, victim, &[("test_game::Victim", b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        2
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 2);
     *VICTIM.lock().unwrap() = Some(victim);
 
     run_native_update(&mut world, &registry);
@@ -522,10 +452,7 @@ fn structural_commands_are_deferred_during_the_pass_and_flushed_after() {
         1,
         "deferred: victim updated before removal"
     );
-    assert!(
-        !world.is_alive(victim),
-        "flush after the pass applied the destroy"
-    );
+    assert!(!world.is_alive(victim), "flush after the pass applied the destroy");
     *VICTIM.lock().unwrap() = None;
 }
 
@@ -572,24 +499,15 @@ fn a_panicking_script_is_caught_and_does_not_poison_the_pass() {
     stage(&mut world, bad, &[("test_game::Panicker", b"", true)]);
     let good = world.spawn();
     stage(&mut world, good, &[("test_game::Survivor", b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        2
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 2);
 
     let report = run_native_update(&mut world, &registry);
     assert_eq!(report.panicked, 1, "the panic was caught");
     assert_eq!(report.invoked, 1, "the other script still ran");
 
     // SAFETY: `good` carries Survivor's column.
-    assert_eq!(
-        { script::<Survivor>(&world, good, survivor_cid) }.updates,
-        1
-    );
-    assert!(
-        world.is_alive(bad),
-        "the panicking entity is untouched, not despawned"
-    );
+    assert_eq!({ script::<Survivor>(&world, good, survivor_cid) }.updates, 1);
+    assert!(world.is_alive(bad), "the panicking entity is untouched, not despawned");
 }
 
 // The enabled-flag suite, split out for file size only: it shares this file's

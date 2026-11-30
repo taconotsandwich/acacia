@@ -21,7 +21,6 @@ impl ScriptRpcMethod {
             && self.script_type != 0
             && self.signature != 0
             && !(self.direction == ScriptRpcDirection::Client && self.require_owner)
-            && (!self.predict
-                || (self.direction == ScriptRpcDirection::Server && self.require_owner))
+            && (!self.predict || (self.direction == ScriptRpcDirection::Server && self.require_owner))
     }
 }

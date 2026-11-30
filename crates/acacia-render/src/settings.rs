@@ -1,7 +1,6 @@
 #[cfg(any(feature = "authoring", test))]
 use acacia_app::{
-    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema,
-    SettingsSection,
+    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema, SettingsSection,
 };
 use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
 use acacia_binary::Table;
@@ -14,18 +13,11 @@ use serde::Serialize;
 
 use crate::camera::ExposureMode;
 use crate::camera_source::CameraSourceKind;
-use crate::config::{
-    RenderTargetConfig, render_target_settings_from_config, renderer_integer, renderer_number,
-};
+use crate::config::{RenderTargetConfig, render_target_settings_from_config, renderer_integer, renderer_number};
 use crate::target_settings::RenderTargetSettings;
 
 const HDR_FORMAT_TOKENS: [&str; 3] = ["rgba16_float", "rgba32_float", "rg11b10_ufloat"];
-const LDR_FORMAT_TOKENS: [&str; 4] = [
-    "rgba8_unorm_srgb",
-    "bgra8_unorm_srgb",
-    "rgba8_unorm",
-    "bgra8_unorm",
-];
+const LDR_FORMAT_TOKENS: [&str; 4] = ["rgba8_unorm_srgb", "bgra8_unorm_srgb", "rgba8_unorm", "bgra8_unorm"];
 const DEPTH_FORMAT_TOKENS: [&str; 3] = ["depth32_float", "depth24_plus", "depth24_plus_stencil8"];
 const EXPOSURE_MODE_KEY: &str = "default_camera3d_exposure_mode";
 
@@ -51,8 +43,8 @@ fn invalid_value(field: &str, message: impl Into<String>) -> SettingsError {
 }
 
 fn compile_render_target(table: &Table) -> Result<RenderTargetConfig, SettingsError> {
-    let render_scale = renderer_number(table, "render_scale", 1.0)
-        .map_err(|message| invalid_value("render_scale", message))?;
+    let render_scale =
+        renderer_number(table, "render_scale", 1.0).map_err(|message| invalid_value("render_scale", message))?;
     if !render_scale.is_finite() || render_scale <= 0.0 {
         return Err(invalid_value(
             "render_scale",
@@ -60,15 +52,9 @@ fn compile_render_target(table: &Table) -> Result<RenderTargetConfig, SettingsEr
         ));
     }
     let sample_count = u32::try_from(
-        renderer_integer(table, "sample_count", 1)
-            .map_err(|message| invalid_value("sample_count", message))?,
+        renderer_integer(table, "sample_count", 1).map_err(|message| invalid_value("sample_count", message))?,
     )
-    .map_err(|_| {
-        invalid_value(
-            "sample_count",
-            "render pipeline sample_count must be 1, 2, 4, or 8",
-        )
-    })?;
+    .map_err(|_| invalid_value("sample_count", "render pipeline sample_count must be 1, 2, 4, or 8"))?;
     if !matches!(sample_count, 1 | 2 | 4 | 8) {
         return Err(invalid_value(
             "sample_count",
@@ -85,31 +71,19 @@ fn compile_render_target(table: &Table) -> Result<RenderTargetConfig, SettingsEr
 }
 
 fn enum_token(table: &Table, key: &str, tokens: &[&str]) -> Result<String, SettingsError> {
-    let index = usize::try_from(
-        renderer_integer(table, key, 0).map_err(|message| invalid_value(key, message))?,
-    )
-    .map_err(|_| {
-        invalid_value(
-            key,
-            format!("render pipeline {key} has an invalid negative value"),
-        )
-    })?;
+    let index = usize::try_from(renderer_integer(table, key, 0).map_err(|message| invalid_value(key, message))?)
+        .map_err(|_| invalid_value(key, format!("render pipeline {key} has an invalid negative value")))?;
     tokens
         .get(index)
         .map(|token| (*token).to_string())
-        .ok_or_else(|| {
-            invalid_value(
-                key,
-                format!("render pipeline {key} has unsupported value {index}"),
-            )
-        })
+        .ok_or_else(|| invalid_value(key, format!("render pipeline {key} has unsupported value {index}")))
 }
 
 /// The exposure mode a settings file stores as its index in
 /// [`ExposureMode::ALL`].
 fn exposure_mode(table: &Table) -> Result<ExposureMode, SettingsError> {
-    let ordinal = renderer_integer(table, EXPOSURE_MODE_KEY, 0)
-        .map_err(|message| invalid_value(EXPOSURE_MODE_KEY, message))?;
+    let ordinal =
+        renderer_integer(table, EXPOSURE_MODE_KEY, 0).map_err(|message| invalid_value(EXPOSURE_MODE_KEY, message))?;
     usize::try_from(ordinal)
         .ok()
         .and_then(|index| ExposureMode::ALL.get(index).copied())
@@ -129,11 +103,8 @@ fn exposure_mode_ordinal(mode: ExposureMode) -> i64 {
         .map_or(0, |index| index as i64)
 }
 
-fn resolved_render_target(
-    config: &RenderTargetConfig,
-) -> Result<RenderTargetSettings, SettingsError> {
-    render_target_settings_from_config(config)
-        .map_err(|message| invalid_value("render_target", message))
+fn resolved_render_target(config: &RenderTargetConfig) -> Result<RenderTargetSettings, SettingsError> {
+    render_target_settings_from_config(config).map_err(|message| invalid_value("render_target", message))
 }
 
 #[cfg(any(feature = "authoring", test))]
@@ -145,12 +116,7 @@ fn enum_ordinal(value: Option<&str>, key: &str, tokens: &[&str]) -> Result<i64, 
         .iter()
         .position(|token| *token == value)
         .map(|index| index as i64)
-        .ok_or_else(|| {
-            invalid_value(
-                key,
-                format!("render pipeline {key} has unsupported value \"{value}\""),
-            )
-        })
+        .ok_or_else(|| invalid_value(key, format!("render pipeline {key} has unsupported value \"{value}\"")))
 }
 
 impl RenderPipelineSettings {
@@ -159,15 +125,13 @@ impl RenderPipelineSettings {
     fn string_field(table: &Table, key: &str) -> Result<String, SettingsError> {
         match table.get(key) {
             None => Ok(String::new()),
-            Some(value) => {
-                value
-                    .as_str()
-                    .map(str::to_string)
-                    .ok_or_else(|| SettingsError::InvalidValue {
-                        field: key.to_string(),
-                        message: "expected a string".to_string(),
-                    })
-            }
+            Some(value) => value
+                .as_str()
+                .map(str::to_string)
+                .ok_or_else(|| SettingsError::InvalidValue {
+                    field: key.to_string(),
+                    message: "expected a string".to_string(),
+                }),
         }
     }
 
@@ -221,10 +185,7 @@ impl AuthoringSettingsProvider for RenderPipelineSettings {
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         resolved_render_target(&self.render_target)?;
         let mut table = Table::new();
-        table.insert(
-            "type".to_string(),
-            Value::String(Self::ASSET_TYPE.to_string()),
-        );
+        table.insert("type".to_string(), Value::String(Self::ASSET_TYPE.to_string()));
         table.insert(
             "default_camera3d_renderer".to_string(),
             Value::String(self.default_camera3d_renderer.clone()),
@@ -284,10 +245,7 @@ impl AuthoringSettingsProvider for RenderPipelineSettings {
                             field_type: SettingsFieldType::AssetRef {
                                 asset_type: Some("AcaciaRendererAsset3D".to_string()),
                             },
-                            tooltip: Some(
-                                "Renderer asset used by Camera3D sources at project startup."
-                                    .to_string(),
-                            ),
+                            tooltip: Some("Renderer asset used by Camera3D sources at project startup.".to_string()),
                             range: None,
                             variants: None,
                         },
@@ -298,8 +256,7 @@ impl AuthoringSettingsProvider for RenderPipelineSettings {
                                 asset_type: Some("AcaciaRendererAsset2D".to_string()),
                             },
                             tooltip: Some(
-                                "Renderer asset used by Camera2D sources when the 2D compositor is active."
-                                    .to_string(),
+                                "Renderer asset used by Camera2D sources when the 2D compositor is active.".to_string(),
                             ),
                             range: None,
                             variants: None,
@@ -312,16 +269,9 @@ impl AuthoringSettingsProvider for RenderPipelineSettings {
                         key: EXPOSURE_MODE_KEY.to_string(),
                         label: "Default Camera3D Exposure Mode".to_string(),
                         field_type: SettingsFieldType::Enum,
-                        tooltip: Some(
-                            "Exposure mode of each Camera3D that does not choose one.".to_string(),
-                        ),
+                        tooltip: Some("Exposure mode of each Camera3D that does not choose one.".to_string()),
                         range: None,
-                        variants: Some(
-                            ExposureMode::ALL
-                                .iter()
-                                .map(|mode| mode.name().to_string())
-                                .collect(),
-                        ),
+                        variants: Some(ExposureMode::ALL.iter().map(|mode| mode.name().to_string()).collect()),
                     }],
                 },
                 SettingsSection {

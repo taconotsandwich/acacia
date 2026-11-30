@@ -38,14 +38,10 @@ fn hydrates_and_reloads_external_lod_subassets() {
     );
     drop(filter);
 
-    cache
-        .borrow_mut()
-        .insert(lod_id, encode_mesh(&second_lod).unwrap());
+    cache.borrow_mut().insert(lod_id, encode_mesh(&second_lod).unwrap());
     let changed = HashSet::from([base_id, lod_id]);
     assert_eq!(
-        rehydrate_mesh_assets(&mut world, &changed, |id| {
-            cache.borrow().get(&id).cloned()
-        }),
+        rehydrate_mesh_assets(&mut world, &changed, |id| { cache.borrow().get(&id).cloned() }),
         1
     );
 

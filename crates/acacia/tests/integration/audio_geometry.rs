@@ -7,13 +7,7 @@ use acacia::node::{NodeDimension, NodePlugin, create_node};
 use acacia::physics2d::{BodyType2D, Collider2D, ColliderProps2D, PhysicsPlugin2D, Rigidbody2D};
 use acacia::physics3d::{BodyType3D, Collider3D, ColliderProps3D, PhysicsPlugin3D, Rigidbody3D};
 
-fn body(
-    app: &mut App,
-    dimension: GeometryDimension,
-    position: Vec3,
-    layer: u8,
-    trigger: bool,
-) -> Entity {
+fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, trigger: bool) -> Entity {
     let entity = create_node(
         &mut app.world,
         if dimension == GeometryDimension::TwoD {
@@ -184,12 +178,7 @@ impl Scene {
     }
     fn render(&mut self) -> [f32; 2] {
         self.app.update();
-        let samples = self
-            .app
-            .world
-            .resource::<AudioState>()
-            .render(1024)
-            .unwrap();
+        let samples = self.app.world.resource::<AudioState>().render(1024).unwrap();
         [samples[samples.len() - 2], samples[samples.len() - 1]]
     }
     fn state(&self) -> GeometryOcclusionState {
@@ -213,11 +202,7 @@ fn geometry_queries_isolate_listener_paths_and_ignore_source_and_listener_collid
         assert_eq!(scene.state().status, GeometryOcclusionStatus::Ready);
         assert_eq!(scene.state().checked_listeners, 0x81);
         assert_eq!(scene.state().blocked_listeners, 1);
-        let blocked_channel = if dimension == GeometryDimension::TwoD {
-            1
-        } else {
-            0
-        };
+        let blocked_channel = if dimension == GeometryDimension::TwoD { 1 } else { 0 };
         assert!((blocked[blocked_channel] / clear[blocked_channel] - 0.35).abs() < 1e-4);
         assert!((blocked[1 - blocked_channel] - clear[1 - blocked_channel]).abs() < 1e-5);
         scene.configure(1, false);

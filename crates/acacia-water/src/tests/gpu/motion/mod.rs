@@ -12,15 +12,9 @@ fn each_output_requires_contiguous_participation_and_the_same_wave_field() {
     first.prepare(11, 1, true, field(10));
     assert!(first.contains(entity));
     first.prepare(11, 1, true, field(10));
-    assert!(
-        first.contains(entity),
-        "a repeated reader must not consume history"
-    );
+    assert!(first.contains(entity), "a repeated reader must not consume history");
     other.prepare(11, 0, false, field(10));
-    assert!(
-        !other.contains(entity),
-        "another output cannot inherit validity"
-    );
+    assert!(!other.contains(entity), "another output cannot inherit validity");
     first.prepare(12, 2, true, field(12));
     assert!(
         !first.contains(entity),
@@ -34,8 +28,5 @@ fn each_output_requires_contiguous_participation_and_the_same_wave_field() {
         "a feature participation gap cannot reuse old deformation"
     );
     first.prepare(16, 0, false, field(12));
-    assert!(
-        !first.contains(entity),
-        "shape resets override retained typed state"
-    );
+    assert!(!first.contains(entity), "shape resets override retained typed state");
 }

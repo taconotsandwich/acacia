@@ -5,8 +5,8 @@ use std::path::Path;
 use acacia_asset::{AssetGroupCompressionV1, encode_asset_group_v1};
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{
-    AssetError, AssetServer, BinaryCatalog, Catalog, CatalogEntry, Compression, GroupDescriptor,
-    GroupId, LocalProvider, MemoryProvider,
+    AssetError, AssetServer, BinaryCatalog, Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId,
+    LocalProvider, MemoryProvider,
 };
 
 use super::*;
@@ -94,8 +94,7 @@ fn mount(app: &mut App, text: &str) -> AssetId {
 fn ship(app: &mut App, data: &Path, text: &str) {
     let id = AssetId::new();
     let bytes = baked(text);
-    let packed =
-        encode_asset_group_v1(AssetGroupCompressionV1::None, &[(id, bytes.as_slice())]).unwrap();
+    let packed = encode_asset_group_v1(AssetGroupCompressionV1::None, &[(id, bytes.as_slice())]).unwrap();
     let record = &packed.records()[0];
     let group = GroupDescriptor {
         id: GroupId(1),
@@ -126,9 +125,7 @@ fn ship(app: &mut App, data: &Path, text: &str) {
 }
 
 fn change_file(app: &App, id: AssetId, text: &str) -> Result<(), AssetError> {
-    app.world
-        .resource::<AssetServer>()
-        .perform_reload(id, &baked(text))
+    app.world.resource::<AssetServer>().perform_reload(id, &baked(text))
 }
 
 /// Run frames until `done`, since a document loads off the frame.
@@ -149,10 +146,7 @@ fn level(level_db: f32) -> f32 {
 
 fn heard_at(app: &App, voice: VoiceId, level_db: f32) -> bool {
     let gains = tap_gains(app, voice);
-    gains.len() == WALLS
-        && gains
-            .iter()
-            .all(|gain| (gain - level(level_db)).abs() < 1e-5)
+    gains.len() == WALLS && gains.iter().all(|gain| (gain - level(level_db)).abs() < 1e-5)
 }
 
 /// A voice in a walled room, in a project whose settings are all still to come.
@@ -223,10 +217,7 @@ fn a_project_without_the_document_keeps_the_defaults_and_says_nothing() {
         app.run_once();
     }
     let audio = app.world.resource::<AudioState>();
-    assert_eq!(
-        *audio.reflection_settings(),
-        AudioReflectSettings::default()
-    );
+    assert_eq!(*audio.reflection_settings(), AudioReflectSettings::default());
     assert_eq!(audio.reflection_settings_issue(), None);
     assert!(audio.voice_reflections(voice).is_empty());
 }
@@ -240,22 +231,11 @@ fn the_file_sets_the_reflections_at_startup_and_when_it_changes() {
     // The catalog mounts after the plugin has built and run.
     let id = mount(&mut app, &file(-6.0));
     wait_heard_at(&mut app, voice, -6.0);
-    assert_eq!(
-        app.world
-            .resource::<AudioState>()
-            .reflection_settings()
-            .level_db,
-        -6.0
-    );
+    assert_eq!(app.world.resource::<AudioState>().reflection_settings().level_db, -6.0);
 
     change_file(&app, id, &file(-12.0)).unwrap();
     wait_heard_at(&mut app, voice, -12.0);
-    assert_eq!(
-        app.world
-            .resource::<AudioState>()
-            .reflection_settings_issue(),
-        None
-    );
+    assert_eq!(app.world.resource::<AudioState>().reflection_settings_issue(), None);
 }
 
 #[test]
@@ -265,12 +245,7 @@ fn an_invalid_file_keeps_the_last_good_settings_and_says_why() {
     wait_heard_at(&mut app, voice, -6.0);
     let good = *app.world.resource::<AudioState>().reflection_settings();
 
-    change_file(
-        &app,
-        id,
-        "enabled = true\nmax_order = 9\nlevel_db = -30.0\n",
-    )
-    .unwrap_err();
+    change_file(&app, id, "enabled = true\nmax_order = 9\nlevel_db = -30.0\n").unwrap_err();
     run_until(&mut app, "the refusal is said", |audio| {
         audio.reflection_settings_issue().is_some()
     });
@@ -281,10 +256,7 @@ fn an_invalid_file_keeps_the_last_good_settings_and_says_why() {
     {
         let audio = app.world.resource::<AudioState>();
         let issue = audio.reflection_settings_issue().unwrap();
-        assert!(
-            issue.contains("max_order: must be between 1 and 4"),
-            "{issue}"
-        );
+        assert!(issue.contains("max_order: must be between 1 and 4"), "{issue}");
         assert_eq!(*audio.reflection_settings(), good);
     }
     assert!(heard_at(&app, voice, -6.0));
@@ -305,14 +277,8 @@ fn an_invalid_file_at_startup_leaves_the_defaults_and_says_why() {
     });
     let audio = app.world.resource::<AudioState>();
     let issue = audio.reflection_settings_issue().unwrap();
-    assert!(
-        issue.contains("max_distance: must be finite and positive"),
-        "{issue}"
-    );
-    assert_eq!(
-        *audio.reflection_settings(),
-        AudioReflectSettings::default()
-    );
+    assert!(issue.contains("max_distance: must be finite and positive"), "{issue}");
+    assert_eq!(*audio.reflection_settings(), AudioReflectSettings::default());
     assert!(audio.voice_reflections(voice).is_empty());
 }
 
@@ -324,10 +290,7 @@ fn a_file_of_another_type_at_the_path_says_why() {
         audio.reflection_settings_issue().is_some()
     });
     let audio = app.world.resource::<AudioState>();
-    assert_eq!(
-        *audio.reflection_settings(),
-        AudioReflectSettings::default()
-    );
+    assert_eq!(*audio.reflection_settings(), AudioReflectSettings::default());
 }
 
 #[test]

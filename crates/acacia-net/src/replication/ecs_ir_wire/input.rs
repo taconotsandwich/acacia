@@ -14,19 +14,11 @@ pub struct EcsIrInputAck {
 impl EcsIrInputAck {
     pub const ENCODED_LEN: usize = 32;
 
-    pub fn new(
-        key: EcsIrScriptKey,
-        owner: ConnectionId,
-        sequence: InputSeq,
-    ) -> Result<Self, EcsIrWireError> {
+    pub fn new(key: EcsIrScriptKey, owner: ConnectionId, sequence: InputSeq) -> Result<Self, EcsIrWireError> {
         if owner.0 == 0 {
             return Err(EcsIrWireError::InvalidInputAck);
         }
-        Ok(Self {
-            key,
-            owner,
-            sequence,
-        })
+        Ok(Self { key, owner, sequence })
     }
 
     pub const fn key(self) -> EcsIrScriptKey {
@@ -48,8 +40,7 @@ impl EcsIrInputAck {
     }
 
     pub(super) fn decode(cursor: &mut Cursor<'_>) -> Result<Self, EcsIrWireError> {
-        let entity = super::NetworkEntityId::new(cursor.read_u64()?)
-            .ok_or(EcsIrWireError::InvalidInputAck)?;
+        let entity = super::NetworkEntityId::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidInputAck)?;
         let key = EcsIrScriptKey::new(entity, cursor.read_u64()?)?;
         let owner = ConnectionId(cursor.read_u64()?);
         let sequence = InputSeq(cursor.read_u32()?);
@@ -60,10 +51,7 @@ impl EcsIrInputAck {
     }
 }
 
-pub(super) fn validate(
-    batch: &EcsIrSnapshotBatch,
-    acks: &[EcsIrInputAck],
-) -> Result<(), EcsIrWireError> {
+pub(super) fn validate(batch: &EcsIrSnapshotBatch, acks: &[EcsIrInputAck]) -> Result<(), EcsIrWireError> {
     if acks.len() > batch.scripts.len() {
         return Err(EcsIrWireError::InvalidInputAck);
     }
@@ -72,12 +60,9 @@ pub(super) fn validate(
     }
     let mut scripts = BTreeSet::new();
     for bytes in &batch.scripts {
-        let snapshot = crate::replication::script::decode_script_snapshot(bytes)
-            .map_err(|_| EcsIrWireError::InvalidInputAck)?;
-        scripts.insert(EcsIrScriptKey::new(
-            snapshot.entity(),
-            snapshot.script_type_id(),
-        )?);
+        let snapshot =
+            crate::replication::script::decode_script_snapshot(bytes).map_err(|_| EcsIrWireError::InvalidInputAck)?;
+        scripts.insert(EcsIrScriptKey::new(snapshot.entity(), snapshot.script_type_id())?);
     }
     for (index, ack) in acks.iter().enumerate() {
         if (index > 0 && acks[index - 1].key >= ack.key)

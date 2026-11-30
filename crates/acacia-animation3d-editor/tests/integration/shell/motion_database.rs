@@ -81,10 +81,7 @@ impl Panel {
     }
 
     fn source(&self) -> std::path::PathBuf {
-        self.temp
-            .path()
-            .join("project")
-            .join(self.view().source_path)
+        self.temp.path().join("project").join(self.view().source_path)
     }
 
     /// What the source on disk says.
@@ -106,9 +103,7 @@ impl Panel {
     fn element(&self, id: &str) -> UiElementId {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        document
-            .element_handle(id)
-            .unwrap_or_else(|| panic!("no element {id}"))
+        document.element_handle(id).unwrap_or_else(|| panic!("no element {id}"))
     }
 
     fn row(&self, collection: &str, key: &str, id: &str) -> UiElementId {
@@ -143,10 +138,7 @@ impl Panel {
         let offset = self.rect(element).y - self.rect(panel).y - 8.0;
         self.scroll(panel, offset.max(0.0));
         let rect = self.rect(element);
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     }
 
     fn scroll(&mut self, panel: UiElementId, offset: f32) {
@@ -189,16 +181,11 @@ impl Panel {
                 ("ShiftLeft", false),
             ],
         );
-        let frames = self
-            .app
-            .world
-            .resource_mut::<acacia_window::WindowInputFrames>();
+        let frames = self.app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         frames.ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
-            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
-                value.into(),
-            )),
+            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(value.into())),
         });
         self.app.update();
         self.app
@@ -224,10 +211,7 @@ impl Panel {
         let rect = self.rect(option);
         click_at(
             &mut self.app,
-            [
-                rect.x + rect.width.get() / 2.0,
-                rect.y + rect.height.get() / 2.0,
-            ],
+            [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0],
         );
         run_until_idle(&mut self.app);
     }
@@ -262,21 +246,10 @@ fn a_database_is_authored_in_the_panel_and_saved_only_by_apply() {
     let source = panel.source();
     let rig_skeleton = panel.asset(Skeleton::TYPE_NAME, "rig.gltf");
     let rig_clip = panel.asset(AnimationClip3D::TYPE_NAME, "rig.gltf");
-    assert!(
-        panel
-            .text("motion-database-name")
-            .ends_with("Walks.acaciadata")
-    );
+    assert!(panel.text("motion-database-name").ends_with("Walks.acaciadata"));
     assert!(panel.text("motion-database-skeleton").contains("rig.gltf"));
-    assert!(
-        panel
-            .row_text(CLIPS, "0", "motion-database-clip")
-            .contains("rig.gltf")
-    );
-    assert_eq!(
-        panel.row_text(CLIPS, "0", "motion-database-map"),
-        "No retarget map"
-    );
+    assert!(panel.row_text(CLIPS, "0", "motion-database-clip").contains("rig.gltf"));
+    assert_eq!(panel.row_text(CLIPS, "0", "motion-database-map"), "No retarget map");
     assert_eq!(panel.text("motion-database-sample-rate"), "30");
     let saved = std::fs::read(&source).unwrap();
 
@@ -331,10 +304,7 @@ fn a_database_is_authored_in_the_panel_and_saved_only_by_apply() {
     panel.press("motion-database-apply");
     assert!(!panel.view().dirty);
     assert_eq!(panel.saved().source(), &panel.view().source);
-    assert_eq!(
-        panel.text("motion-database-status"),
-        "The database bakes as authored."
-    );
+    assert_eq!(panel.text("motion-database-status"), "The database bakes as authored.");
 
     panel.fill("motion-database-sample-rate", "10");
     panel.press("motion-database-discard");
@@ -371,10 +341,7 @@ fn a_problem_shows_where_it_belongs_and_keeps_apply_from_saving() {
         panel.text("motion-database-status"),
         "This draft cannot bake. Its problems are shown where they belong."
     );
-    assert_eq!(
-        panel.text("motion-database-query"),
-        "No search has run yet."
-    );
+    assert_eq!(panel.text("motion-database-query"), "No search has run yet.");
     panel.press("motion-database-apply");
     assert_eq!(std::fs::read(panel.source()).unwrap(), saved);
     panel.fill("motion-database-sample-rate", "30");
@@ -426,17 +393,10 @@ fn a_clip_for_another_rig_asks_for_a_map_in_its_row() {
 
     panel.press_row(CLIPS, "1", "motion-database-map");
     panel.choose("");
-    assert_eq!(
-        panel.row_text(CLIPS, "1", "motion-database-map"),
-        "No retarget map"
-    );
+    assert_eq!(panel.row_text(CLIPS, "1", "motion-database-map"), "No retarget map");
 
     panel.press_row(CLIPS, "1", "motion-database-clip");
-    panel.choose(
-        &panel
-            .asset(AnimationClip3D::TYPE_NAME, "rig.gltf")
-            .to_string(),
-    );
+    panel.choose(&panel.asset(AnimationClip3D::TYPE_NAME, "rig.gltf").to_string());
     assert_eq!(panel.view().diagnostics, Vec::new());
 
     panel.press_row(CLIPS, "1", "motion-database-clip-remove");
@@ -453,11 +413,7 @@ fn the_skeleton_field_lists_skeletons_and_says_what_a_change_leaves_behind() {
     panel.choose(&other.to_string());
 
     assert_eq!(panel.view().source.skeleton, other);
-    assert!(
-        !panel
-            .row_text(CLIPS, "0", "motion-database-clip-issue")
-            .is_empty()
-    );
+    assert!(!panel.row_text(CLIPS, "0", "motion-database-clip-issue").is_empty());
 }
 
 #[test]
@@ -473,19 +429,11 @@ fn the_search_is_tried_and_inspected_in_the_panel_without_being_saved() {
 
     panel.fill("motion-database-time", "0.5");
     assert_eq!(panel.text("motion-database-time"), "0.5");
-    assert!(
-        panel
-            .text("motion-database-playback")
-            .starts_with("Playing ")
-    );
+    assert!(panel.text("motion-database-playback").starts_with("Playing "));
     let first = panel.row_text(CANDIDATES, "0", "motion-database-candidate");
     assert!(first.starts_with("Frame "), "{first}");
     assert!(first.contains("Cost "), "{first}");
-    assert!(
-        panel
-            .text("motion-database-query")
-            .starts_with("Searched 0.000 s ago")
-    );
+    assert!(panel.text("motion-database-query").starts_with("Searched 0.000 s ago"));
 
     panel.fill("motion-database-search-query-rate", "30");
     let query = panel.text("motion-database-query");
@@ -535,9 +483,5 @@ fn an_authored_database_opens_from_its_selection() {
 
     panel.press("motion-database-load");
 
-    assert!(
-        panel
-            .text("motion-database-name")
-            .ends_with("Walks.acaciadata")
-    );
+    assert!(panel.text("motion-database-name").ends_with("Walks.acaciadata"));
 }

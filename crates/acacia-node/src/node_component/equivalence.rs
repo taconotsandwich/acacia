@@ -63,20 +63,12 @@ pub fn value_report(value: &Value) -> String {
 
 /// The full text form of a registration: its descriptor, its default value, and
 /// the value its encoder produces for `sample`.
-pub fn registration_report(
-    registration: &NodeComponentDescriptor,
-    world: &World,
-    sample: Entity,
-) -> String {
+pub fn registration_report(registration: &NodeComponentDescriptor, world: &World, sample: Entity) -> String {
     let mut report = descriptor_report(&registration.component_descriptor);
     let _ = writeln!(report, "default");
     let _ = write!(report, "{}", indent(&default_report(registration)));
     let _ = writeln!(report, "encoded");
-    let _ = write!(
-        report,
-        "{}",
-        indent(&encoded_report(registration, world, sample))
-    );
+    let _ = write!(report, "{}", indent(&encoded_report(registration, world, sample)));
     report
 }
 
@@ -109,11 +101,7 @@ pub fn assert_registrations_equivalent(
     );
 }
 
-fn round_trip(
-    registration: &NodeComponentDescriptor,
-    world: &mut World,
-    encoded: &Value,
-) -> String {
+fn round_trip(registration: &NodeComponentDescriptor, world: &mut World, encoded: &Value) -> String {
     let entity = world.spawn();
     match (registration.deserialize_fn)(world, entity, encoded) {
         Ok(()) => encoded_report(registration, world, entity),
@@ -138,19 +126,12 @@ fn encoded_report(registration: &NodeComponentDescriptor, world: &World, entity:
 
 fn default_report(registration: &NodeComponentDescriptor) -> String {
     match &registration.default_fn {
-        Some(default_fn) => {
-            value_report(&default_fn().expect("building a default value cannot fail"))
-        }
+        Some(default_fn) => value_report(&default_fn().expect("building a default value cannot fail")),
         None => "absent\n".to_string(),
     }
 }
 
-fn write_fields(
-    report: &mut String,
-    key: &DescriptorKey,
-    fields: &[FieldDescriptor],
-    prefix: &str,
-) {
+fn write_fields(report: &mut String, key: &DescriptorKey, fields: &[FieldDescriptor], prefix: &str) {
     for (index, field) in fields.iter().enumerate() {
         let path = field_path(prefix, field);
         let _ = writeln!(report, "field {index} {path}");
@@ -166,12 +147,7 @@ fn write_fields(
     }
 }
 
-fn write_field_ids(
-    report: &mut String,
-    key: &DescriptorKey,
-    fields: &[FieldDescriptor],
-    prefix: &str,
-) {
+fn write_field_ids(report: &mut String, key: &DescriptorKey, fields: &[FieldDescriptor], prefix: &str) {
     for (index, field) in fields.iter().enumerate() {
         let path = field_path(prefix, field);
         let _ = writeln!(report, "field {index} {path}");
@@ -246,7 +222,5 @@ fn write_scalar_or_nested(report: &mut String, value: &Value, depth: usize) {
 }
 
 fn indent(text: &str) -> String {
-    text.lines()
-        .map(|line| format!("  {line}\n"))
-        .collect::<String>()
+    text.lines().map(|line| format!("  {line}\n")).collect::<String>()
 }

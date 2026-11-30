@@ -43,12 +43,9 @@ impl FieldEdit {
         match event {
             FieldEvent::Focus => self.settle(context.text, context.target),
             FieldEvent::Edit | FieldEvent::Change => {
-                let changed =
-                    self.observed_text != context.text || self.observed_target != context.target;
+                let changed = self.observed_text != context.text || self.observed_target != context.target;
                 let user_edit = event == FieldEvent::Edit
-                    || (context.focused
-                        && context.text != context.bound
-                        && self.observed_target == context.target);
+                    || (context.focused && context.text != context.bound && self.observed_target == context.target);
                 if changed && user_edit {
                     self.dirty = true;
                     self.target = context.target.to_owned();
@@ -67,8 +64,7 @@ impl FieldEdit {
             }
             FieldEvent::Blur => {
                 if context.commit_on_blur {
-                    if self.dirty && self.target == context.target && context.text != context.bound
-                    {
+                    if self.dirty && self.target == context.target && context.text != context.bound {
                         effect.commit = true;
                         self.settle(context.text, context.target);
                     } else {

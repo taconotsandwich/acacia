@@ -8,8 +8,7 @@ use acacia_editor_runtime::RuntimePlayBackend;
 
 use acacia_asset::{
     AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput,
-    ProjectImportStore,
+    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, ProjectImportStore,
 };
 use acacia_audio::{AudioReflectSettings, AudioState};
 
@@ -18,9 +17,7 @@ use super::{audio_project, output_turn, play};
 const INVALID: &str = "type = \"acacia.audio.audioreflectsettings\"\nmax_order = 9\n";
 
 fn file(level_db: f32) -> String {
-    format!(
-        "type = \"acacia.audio.audioreflectsettings\"\nenabled = true\nlevel_db = {level_db:?}\n"
-    )
+    format!("type = \"acacia.audio.audioreflectsettings\"\nenabled = true\nlevel_db = {level_db:?}\n")
 }
 
 /// Put the file on disk and publish it as Play will find it. The bytes are the
@@ -41,11 +38,7 @@ fn publish(project: &Path, id: AssetId, text: &str) {
     let savepoint = write.begin_savepoint().unwrap();
     let staged = savepoint.output_dir().join(format!("{id}.acaciadata"));
     let value: acacia_binary::Value = toml::from_str(text).unwrap();
-    std::fs::write(
-        &staged,
-        acacia_binary::binary_value::encode(&value).unwrap(),
-    )
-    .unwrap();
+    std::fs::write(&staged, acacia_binary::binary_value::encode(&value).unwrap()).unwrap();
     let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
     let object_sha256 = prepared.outputs().next().unwrap().object_sha256().clone();
     let action = ImportActionIdentity::new(
@@ -124,9 +117,7 @@ fn play_reads_the_imported_file_and_holds_the_last_good_one() {
     assert!(is_at(&audio, -6.0), "{:?}", audio.reflection_settings());
     drop(audio);
     backend.refresh_imports().unwrap();
-    step_until(&mut backend, "the refreshed file is read", |audio| {
-        is_at(audio, -9.0)
-    });
+    step_until(&mut backend, "the refreshed file is read", |audio| is_at(audio, -9.0));
 
     publish(project.path(), id, INVALID);
     backend.refresh_imports().unwrap();
@@ -135,9 +126,7 @@ fn play_reads_the_imported_file_and_holds_the_last_good_one() {
             .reflection_settings_issue()
             .is_some_and(|issue| issue.contains("max_order: must be between 1 and 4"))
     });
-    step_until(&mut backend, "the settings stay", |audio| {
-        is_at(audio, -9.0)
-    });
+    step_until(&mut backend, "the settings stay", |audio| is_at(audio, -9.0));
 
     publish(project.path(), id, &file(-12.0));
     backend.refresh_imports().unwrap();

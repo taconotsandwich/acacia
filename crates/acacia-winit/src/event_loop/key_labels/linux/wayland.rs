@@ -43,9 +43,7 @@ impl WaylandKeyLabels {
         let backend = unsafe { Backend::from_foreign_display(display.as_ptr().cast()) };
         let connection = Connection::from_backend(backend);
         let (globals, mut queue) = registry_queue_init::<Keyboard>(&connection).ok()?;
-        globals
-            .bind::<WlSeat, _, _>(&queue.handle(), 1..=7, ())
-            .ok()?;
+        globals.bind::<WlSeat, _, _>(&queue.handle(), 1..=7, ()).ok()?;
         let mut keyboard = Keyboard::new(context);
         // The seat answers with its capabilities, and the keyboard asked for
         // then with its keymap.
@@ -105,10 +103,7 @@ impl Keyboard {
     /// not compile gives no labels, so the installed ones stay.
     fn keymap_text(&mut self, text: &[u8]) {
         // The compositor's keymap ends in a NUL.
-        let end = text
-            .iter()
-            .rposition(|&byte| byte != 0)
-            .map_or(0, |last| last + 1);
+        let end = text.iter().rposition(|&byte| byte != 0).map_or(0, |last| last + 1);
         let text = &text[..end];
         let xkb = self.context.xkb;
         // SAFETY: the context is live and the text is a live slice of the

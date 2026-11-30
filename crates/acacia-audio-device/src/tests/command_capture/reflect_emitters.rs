@@ -38,10 +38,7 @@ fn emit(scene: &mut Scene, voice: VoiceId, positions: &[Vec3], mode: MultiPositi
         mode,
     };
     let placed = VoiceEmitter::placed(&emitter, Vec3::ZERO, Quat::IDENTITY).unwrap();
-    scene
-        .run
-        .audio
-        .set_voice_emitters(HashMap::from([(voice, placed)]));
+    scene.run.audio.set_voice_emitters(HashMap::from([(voice, placed)]));
     refresh(scene);
 }
 
@@ -70,15 +67,13 @@ fn walkway(positions: [Vec3; 2], step: usize) -> Vec3 {
 
 /// What a steady 0.5 sounds like from all of `positions`, from the geometry alone.
 fn heard(listener: Vec3, positions: &[Vec3]) -> (f32, f32) {
-    positions
-        .iter()
-        .fold((0.0, 0.0), |(left, right), position| {
-            let arrival = arrival_at(listener, *position, 0, 0.0);
-            (
-                left + 0.5 * arrival.gain * arrival.pan.0,
-                right + 0.5 * arrival.gain * arrival.pan.1,
-            )
-        })
+    positions.iter().fold((0.0, 0.0), |(left, right), position| {
+        let arrival = arrival_at(listener, *position, 0, 0.0);
+        (
+            left + 0.5 * arrival.gain * arrival.pan.0,
+            right + 0.5 * arrival.gain * arrival.pan.1,
+        )
+    })
 }
 
 fn assert_heard(sample: (f32, f32), wanted: (f32, f32), context: &str) {
@@ -157,10 +152,7 @@ fn every_position_sums_as_the_geometry_predicts() {
 #[test]
 fn one_position_at_the_voice_is_the_plain_voice_to_the_bit() {
     let reference = bits(&plain_render(|_, _| {}));
-    for mode in [
-        MultiPositionMode::SingleSource,
-        MultiPositionMode::MultiSource,
-    ] {
+    for mode in [MultiPositionMode::SingleSource, MultiPositionMode::MultiSource] {
         let emitted = plain_render(|scene, voice| {
             emit(scene, voice, &[SOURCE], mode);
             assert_eq!(scene.run.audio.voice_paths(voice), Default::default());
@@ -206,12 +198,7 @@ fn walked_single_source(positions: [Vec3; 2]) -> (Vec<f32>, Vec<Vec3>) {
     let mut scene = Scene::new(off(), 0.0);
     let voice = scene.play(&steady(), Vec3::ZERO, true);
     place_listener(&scene, walkway(positions, 0));
-    emit(
-        &mut scene,
-        voice,
-        &positions,
-        MultiPositionMode::SingleSource,
-    );
+    emit(&mut scene, voice, &positions, MultiPositionMode::SingleSource);
     let mut offsets = Vec::new();
     for step in 0..=STEPS {
         place_listener(&scene, walkway(positions, step));
@@ -265,12 +252,7 @@ fn walk_multi_source(positions: [Vec3; 2]) -> Vec<f32> {
     let mut scene = Scene::new(off(), 0.0);
     let voice = scene.play(&steady(), Vec3::ZERO, true);
     place_listener(&scene, walkway(positions, 0));
-    emit(
-        &mut scene,
-        voice,
-        &positions,
-        MultiPositionMode::MultiSource,
-    );
+    emit(&mut scene, voice, &positions, MultiPositionMode::MultiSource);
     let mut names = HashSet::new();
     for step in 0..=STEPS {
         let listener = walkway(positions, step);
@@ -307,16 +289,9 @@ fn positions_trading_roles_leave_the_sum_unbroken() {
 
 #[test]
 fn replay_renders_an_emitter_at_any_block_size() {
-    for mode in [
-        MultiPositionMode::SingleSource,
-        MultiPositionMode::MultiSource,
-    ] {
+    for mode in [MultiPositionMode::SingleSource, MultiPositionMode::MultiSource] {
         let mut scene = Scene::new(off(), 0.0);
-        let capture = scene
-            .run
-            .audio
-            .capture_commands(Default::default())
-            .unwrap();
+        let capture = scene.run.audio.capture_commands(Default::default()).unwrap();
         let voice = scene.play(&steady(), Vec3::ZERO, true);
         place_listener(&scene, walkway(ACROSS, 0));
         emit(&mut scene, voice, &ACROSS, mode);
@@ -343,12 +318,7 @@ fn reflections_mirror_the_position_the_listener_is_nearest() {
     let mut scene = Scene::new(settings(1), 0.0);
     let voice = scene.play(&impulse(), Vec3::ZERO, false);
     let positions = [far_side, SOURCE];
-    emit(
-        &mut scene,
-        voice,
-        &positions,
-        MultiPositionMode::SingleSource,
-    );
+    emit(&mut scene, voice, &positions, MultiPositionMode::SingleSource);
     assert_eq!(scene.run.audio.voice_reflections(voice).len(), 6);
     let expected = arrivals(1, 0.0);
     scene.run.render(expected.last().unwrap().frame + 64);
@@ -369,12 +339,7 @@ fn the_other_positions_join_the_reflections_under_names_of_their_own() {
     let mut scene = Scene::new(settings(1), 0.0);
     let voice = scene.play(&steady(), Vec3::ZERO, true);
     let positions = [Vec3::new(4.0, -2.0, -3.5), SOURCE];
-    emit(
-        &mut scene,
-        voice,
-        &positions,
-        MultiPositionMode::MultiSource,
-    );
+    emit(&mut scene, voice, &positions, MultiPositionMode::MultiSource);
     let taps = scene.run.audio.voice_reflections(voice);
     assert_eq!(taps.len(), 7);
     let names: HashSet<_> = taps.iter().map(|tap| tap.id).collect();

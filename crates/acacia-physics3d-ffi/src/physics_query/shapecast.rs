@@ -5,9 +5,9 @@ use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3, report};
 use glam::Quat;
 
 use super::{
-    FfiPhysicsQuery, FfiRaycastHit, capsule_pose, nonzero_vec3_from_ffi_checked,
-    physics_query_filter, quat_from_ffi_checked, require_non_negative, require_positive,
-    require_positive_vec3, validate_query, vec3_from_ffi_checked,
+    FfiPhysicsQuery, FfiRaycastHit, capsule_pose, nonzero_vec3_from_ffi_checked, physics_query_filter,
+    quat_from_ffi_checked, require_non_negative, require_positive, require_positive_vec3, validate_query,
+    vec3_from_ffi_checked,
 };
 
 /// Cast a sphere along a direction and return the closest hit.
@@ -178,10 +178,7 @@ pub extern "C" fn acacia_physics_capsulecast(
     }
 
     let (center, half_height, rotation) = capsule_pose(point_a, point_b);
-    let shape = QueryShape3D::Capsule {
-        half_height,
-        radius,
-    };
+    let shape = QueryShape3D::Capsule { half_height, radius };
     let result = super::with_world(|world| {
         let query = match physics_query_filter(world, query) {
             Ok(value) => value,

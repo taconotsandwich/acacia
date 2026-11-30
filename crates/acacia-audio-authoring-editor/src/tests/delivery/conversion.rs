@@ -65,12 +65,7 @@ fn combinations_the_importer_cannot_encode_are_refused() {
         assert!(error.contains(why), "{id} = {text}: {error}");
     }
 
-    let surround = edited(
-        &edited(&start, None, CODEC, "flac").unwrap(),
-        None,
-        CHANNELS,
-        "6",
-    );
+    let surround = edited(&edited(&start, None, CODEC, "flac").unwrap(), None, CHANNELS, "6");
     let error = edited(&surround.unwrap(), None, CODEC, "opus").unwrap_err();
     assert!(error.contains("opus holds at most two"), "{error}");
 }
@@ -78,15 +73,9 @@ fn combinations_the_importer_cannot_encode_are_refused() {
 #[test]
 fn only_a_build_target_can_be_named() {
     assert_eq!(parse_target("").unwrap(), None);
-    assert_eq!(
-        parse_target(" ios-sim ").unwrap().as_deref(),
-        Some("ios-sim")
-    );
+    assert_eq!(parse_target(" ios-sim ").unwrap().as_deref(), Some("ios-sim"));
     let error = parse_target("playstation").unwrap_err();
-    assert!(
-        error.contains("'playstation' is not a build target"),
-        "{error}"
-    );
+    assert!(error.contains("'playstation' is not a build target"), "{error}");
 
     // The profile itself refuses the target, so import and the runtime loader
     // refuse it as the editor does.
@@ -116,16 +105,7 @@ fn the_target_lines_show_what_each_target_encodes_with() {
     let lines: Vec<&str> = lines.lines().collect();
     // Every platform the importer encodes for, the Linux distributions included.
     assert_eq!(lines.len(), 10);
-    assert_eq!(
-        lines[0],
-        "windows: Opus, source channels, source rate, quality 0.75"
-    );
-    assert_eq!(
-        lines[2],
-        "steamos: Opus, source channels, source rate, quality 0.75"
-    );
-    assert_eq!(
-        lines[9],
-        "web: Qoa, 2 channels, 44100 Hz, quality 0.75 (override)"
-    );
+    assert_eq!(lines[0], "windows: Opus, source channels, source rate, quality 0.75");
+    assert_eq!(lines[2], "steamos: Opus, source channels, source rate, quality 0.75");
+    assert_eq!(lines[9], "web: Qoa, 2 channels, 44100 Hz, quality 0.75 (override)");
 }

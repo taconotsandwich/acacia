@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
 use acacia_editor::presentation::preview::provider::{
-    AssetPreviewBackend, AssetPreviewOutcome, AssetPreviewOwner, AssetPreviewProvider,
-    AssetPreviewReply, AssetPreviewRequest, AssetPreviewTarget, AssetPreviewToken,
+    AssetPreviewBackend, AssetPreviewOutcome, AssetPreviewOwner, AssetPreviewProvider, AssetPreviewReply,
+    AssetPreviewRequest, AssetPreviewTarget, AssetPreviewToken,
 };
 use acacia_editor::state::EditorPanelSnapshot;
 use serde_json::{Value, json};
@@ -35,8 +35,7 @@ impl ExtensionPreviews<'_> {
 /// the stack trace a failing entry point reports.
 fn call_managed(operation: &str, arguments: Value) -> Result<Value, String> {
     let call = json!({ "operation": operation, "arguments": arguments }).to_string();
-    let reply =
-        crate::managed_editor::call_asset_preview(&call).map_err(|error| error.to_string())?;
+    let reply = crate::managed_editor::call_asset_preview(&call).map_err(|error| error.to_string())?;
     match reply["error"].as_str() {
         Some(error) => Err(error.to_owned()),
         None => Ok(reply),
@@ -44,12 +43,7 @@ fn call_managed(operation: &str, arguments: Value) -> Result<Value, String> {
 }
 
 impl AssetPreviewBackend for ExtensionPreviews<'_> {
-    fn open(
-        &mut self,
-        provider: &str,
-        token: AssetPreviewToken,
-        request: &AssetPreviewRequest,
-    ) -> AssetPreviewReply {
+    fn open(&mut self, provider: &str, token: AssetPreviewToken, request: &AssetPreviewRequest) -> AssetPreviewReply {
         let arguments = json!({
             "provider": provider,
             "request": token.0,
@@ -148,10 +142,7 @@ impl EditorServices {
     /// Run `change` on the preview owner, and give the session what the panel
     /// should show after it. The owner leaves its cell meanwhile, so provider
     /// code that reaches back into the host finds no preview and no borrow.
-    fn with_asset_previews(
-        &self,
-        change: impl FnOnce(&mut AssetPreviewOwner, &mut ExtensionPreviews<'_>),
-    ) -> bool {
+    fn with_asset_previews(&self, change: impl FnOnce(&mut AssetPreviewOwner, &mut ExtensionPreviews<'_>)) -> bool {
         let mut owner = self.asset_previews.take();
         change(&mut owner, &mut ExtensionPreviews { services: self });
         let status = owner.status();

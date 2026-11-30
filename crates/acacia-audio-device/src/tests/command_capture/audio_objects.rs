@@ -9,9 +9,9 @@ fn positioned(priority: u8) -> PlayOptions {
     PlayOptions {
         looping: true,
         priority,
-        placement: Some(acacia_audio_mixer::state::options::Placement::At3D(
-            glam::Vec3::new(1.0, 0.0, 1.0),
-        )),
+        placement: Some(acacia_audio_mixer::state::options::Placement::At3D(glam::Vec3::new(
+            1.0, 0.0, 1.0,
+        ))),
         ..Default::default()
     }
 }
@@ -44,10 +44,7 @@ fn folding_and_promotion_replay_at_any_block_size() {
         .unwrap();
     run.audio.service_audio_objects();
     assert_eq!(run.audio.audio_objects(), [first, second]);
-    assert_eq!(
-        run.audio.folded_audio_objects().collect::<Vec<_>>(),
-        [third]
-    );
+    assert_eq!(run.audio.folded_audio_objects().collect::<Vec<_>>(), [third]);
     for frames in [37, 9, 23] {
         run.render(frames);
     }

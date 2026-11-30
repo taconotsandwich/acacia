@@ -4,9 +4,7 @@ use acacia_ecs::World;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowState, Windows};
 
 use crate::UiPixelGrid;
-use crate::batch::{
-    UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
-};
+use crate::batch::{UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
 use crate::layer::{UiLayerPlan, UiLayerStep, ui_canvas_steps, ui_layer_plan, ui_layer_steps};
 
 /// The grid each batch of the frame is drawn onto, by batch index.

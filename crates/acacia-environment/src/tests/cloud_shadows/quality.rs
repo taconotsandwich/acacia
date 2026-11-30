@@ -30,12 +30,7 @@ fn cs_main(@builtin(global_invocation_id) id: vec3<u32>) {
     }]
 });
 
-pub(super) fn direct(
-    gpu: &GpuDevice,
-    field: &CloudField,
-    direction: Vec3,
-    points: &[[f32; 4]],
-) -> Vec<f32> {
+pub(super) fn direct(gpu: &GpuDevice, field: &CloudField, direction: Vec3, points: &[[f32; 4]]) -> Vec<f32> {
     let backends = ShaderBackend::tool_backends_for_target_os(std::env::consts::OS);
     let library = build_shader_library(&[("cloud-direct-oracle", &*REFERENCE)], &backends).unwrap();
     let module = gpu
@@ -48,13 +43,7 @@ pub(super) fn direct(
         .unwrap();
     let inputs = CloudInputs::new(gpu).unwrap();
     let cloud_group = inputs
-        .snapshot(
-            gpu,
-            &field.key.params,
-            field.noise.as_ref(),
-            &field.weather,
-            None,
-        )
+        .snapshot(gpu, &field.key.params, field.noise.as_ref(), &field.weather, None)
         .unwrap();
     let entries: Vec<_> = [true, false, true]
         .into_iter()
@@ -169,12 +158,8 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     app.world.resource_mut::<CloudNoiseState>().textures = None;
     let direction = Vec3::new(0.4, 0.8, 0.4).normalize();
     let sun = app.world.spawn();
-    app.world.insert_resource(CloudShadowSun {
-        entity: sun,
-        direction,
-    });
-    app.world
-        .insert_resource(FrameRenderViews(vec![receiver(camera)]));
+    app.world.insert_resource(CloudShadowSun { entity: sun, direction });
+    app.world.insert_resource(FrameRenderViews(vec![receiver(camera)]));
     prepare_frame(&mut app.world).unwrap();
     let mut graph = RenderGraph::frame_scoped(64, 64);
     build_frame(&mut graph, &app.world);
@@ -196,9 +181,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
         for y in [12.25, 31.4, 46.7, 53.3] {
             for z in [8.2, 28.55, 51.6] {
                 points.push(
-                    (minimum
-                        + (Vec3::new(x, y, z) + Vec3::splat(0.5))
-                            / (scale * metadata.tile[3] as f32))
+                    (minimum + (Vec3::new(x, y, z) + Vec3::splat(0.5)) / (scale * metadata.tile[3] as f32))
                         .extend(0.0)
                         .to_array(),
                 );

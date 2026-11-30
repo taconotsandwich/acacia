@@ -29,10 +29,7 @@ impl PreparedWasmBindgen {
         self.hosted.canonical_path()
     }
 
-    pub(super) fn validate_unchanged(
-        &self,
-        retained: &RequiredExecutableArtifact,
-    ) -> Result<(), String> {
+    pub(super) fn validate_unchanged(&self, retained: &RequiredExecutableArtifact) -> Result<(), String> {
         self.hosted
             .validate_unchanged(retained)
             .map_err(|error| format!("validate seeded wasm-bindgen executable: {error}"))
@@ -61,17 +58,10 @@ pub(super) fn prepare_wasm_bindgen(
 
 fn require_locked_workspace_version() -> Result<(), String> {
     let lock_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.lock");
-    let bytes = read_bounded_nofollow_regular_file(
-        &lock_path,
-        "workspace Cargo.lock",
-        CARGO_LOCK_LIMIT,
-        None,
-    )
-    .map_err(|error| error.to_string())?;
-    let source =
-        std::str::from_utf8(&bytes).map_err(|_| "workspace Cargo.lock is not UTF-8".to_owned())?;
-    let lock = toml::from_str::<CargoLock>(source)
-        .map_err(|error| format!("parse workspace Cargo.lock: {error}"))?;
+    let bytes = read_bounded_nofollow_regular_file(&lock_path, "workspace Cargo.lock", CARGO_LOCK_LIMIT, None)
+        .map_err(|error| error.to_string())?;
+    let source = std::str::from_utf8(&bytes).map_err(|_| "workspace Cargo.lock is not UTF-8".to_owned())?;
+    let lock = toml::from_str::<CargoLock>(source).map_err(|error| format!("parse workspace Cargo.lock: {error}"))?;
     let versions = lock
         .package
         .iter()
@@ -89,15 +79,11 @@ fn require_locked_workspace_version() -> Result<(), String> {
 
 fn validate_version(executable: &Path, label: &str) -> Result<(), String> {
     let mut command = Command::new(executable);
-    command
-        .arg("--version")
-        .env_clear()
-        .stdin(Stdio::null())
-        .current_dir(
-            executable
-                .parent()
-                .ok_or_else(|| format!("{label} has no parent directory"))?,
-        );
+    command.arg("--version").env_clear().stdin(Stdio::null()).current_dir(
+        executable
+            .parent()
+            .ok_or_else(|| format!("{label} has no parent directory"))?,
+    );
     let output = run_captured(
         &mut command,
         &format!("{label} version probe"),
@@ -106,8 +92,7 @@ fn validate_version(executable: &Path, label: &str) -> Result<(), String> {
     )
     .map_err(|error| error.to_string())?;
     let expected = format!("wasm-bindgen {LOCKED_WASM_BINDGEN_VERSION}\n");
-    if !output.status.success() || output.stdout != expected.as_bytes() || !output.stderr.is_empty()
-    {
+    if !output.status.success() || output.stdout != expected.as_bytes() || !output.stderr.is_empty() {
         return Err(format!(
             "{label} does not report exact locked version {LOCKED_WASM_BINDGEN_VERSION}: status \
              {}, stdout {:?}, stderr {:?}",
@@ -148,12 +133,8 @@ fn create_real_directory_chain(root: &Path, relative: &Path) -> Result<PathBuf, 
             }
             Ok(_) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                fs::create_dir(&current).map_err(|error| {
-                    format!(
-                        "create wasm-bindgen cache component `{}`: {error}",
-                        current.display()
-                    )
-                })?;
+                fs::create_dir(&current)
+                    .map_err(|error| format!("create wasm-bindgen cache component `{}`: {error}", current.display()))?;
             }
             Err(error) => {
                 return Err(format!(

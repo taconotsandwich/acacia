@@ -5,22 +5,16 @@
 use std::collections::BTreeSet;
 
 use acacia_audio::{AudioEventDefinition, Instrument};
-use acacia_audio_event_model::{
-    Timeline, stinger::MusicSync, stinger::Stinger, stinger::StingerTable,
-};
+use acacia_audio_event_model::{Timeline, stinger::MusicSync, stinger::Stinger, stinger::StingerTable};
 use acacia_editor_rs::UiAction;
 
 use crate::event::{instrument_kind, referenced_asset};
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::catalog::project_events;
-use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, parse_document,
-};
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text, parse_document};
 use acacia_audio_session_editor::{audio_panel, document_check};
 
-use super::fields::{
-    edit_event, error, holds_voices, number, parse_sync, refusal, rows, show_part, sync_text,
-};
+use super::fields::{edit_event, error, holds_voices, number, parse_sync, refusal, rows, show_part, sync_text};
 
 const ROWS: &str = "stinger-rows";
 const NOTE: &str = "stinger-note";
@@ -46,19 +40,14 @@ document_check!(EVENT_DATA_TYPE, check_stingers);
 /// The table the event's instrument holds, with its field. A music container keeps
 /// its own and an instrument with voices keeps one on its clip timeline; the runtime
 /// refuses a timeline on the others.
-pub(super) fn held_table(
-    event: &AudioEventDefinition,
-) -> Result<(&'static str, &StingerTable), Diagnostic> {
+pub(super) fn held_table(event: &AudioEventDefinition) -> Result<(&'static str, &StingerTable), Diagnostic> {
     match &event.instrument {
         Instrument::Playlist(playlist) => Ok((ON_INSTRUMENT, &playlist.stingers)),
         Instrument::MusicSwitch(music) => Ok((ON_INSTRUMENT, &music.stingers)),
         instrument if holds_voices(instrument) => Ok((ON_TIMELINE, &event.timeline.stingers)),
         instrument => Err(Diagnostic::error(
             None,
-            format!(
-                "A {} instrument holds no stinger table.",
-                instrument_kind(instrument)
-            ),
+            format!("A {} instrument holds no stinger table.", instrument_kind(instrument)),
         )),
     }
 }
@@ -102,9 +91,7 @@ fn parse_table(field: &str, text: &str) -> Result<StingerTable, Diagnostic> {
         stingers: StingerTable { entries },
         ..Default::default()
     };
-    timeline
-        .validate()
-        .map_err(|reason| error(field, reason.to_string()))?;
+    timeline.validate().map_err(|reason| error(field, reason.to_string()))?;
     Ok(timeline.stingers)
 }
 
@@ -138,9 +125,7 @@ pub(super) fn rows_text(table: &StingerTable) -> String {
 /// The triggers the saved events name. No document declares a trigger on its own and
 /// game code posts plain names, so these are all the project knows, as Game Syncs
 /// lists them.
-pub(super) fn declared_triggers<'a>(
-    events: impl Iterator<Item = &'a AudioEventDefinition>,
-) -> BTreeSet<String> {
+pub(super) fn declared_triggers<'a>(events: impl Iterator<Item = &'a AudioEventDefinition>) -> BTreeSet<String> {
     events
         .filter_map(|event| held_table(event).ok())
         .flat_map(|(_, table)| &table.entries)
@@ -160,11 +145,7 @@ pub(super) fn stinger_problems(
     let Ok((table_field, table)) = held_table(event) else {
         return Vec::new();
     };
-    let known = declared
-        .iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>()
-        .join(", ");
+    let known = declared.iter().map(String::as_str).collect::<Vec<_>>().join(", ");
     let mut problems = Vec::new();
     for (index, stinger) in table.entries.iter().enumerate() {
         let trigger = &stinger.trigger;
@@ -182,10 +163,7 @@ pub(super) fn stinger_problems(
         if let Some(reason) = unresolved(&stinger.event) {
             problems.push(Diagnostic::error(
                 Some(&format!("{table_field}.entries[{index}].event")),
-                format!(
-                    "Stinger '{trigger}' plays '{}', which {reason}.",
-                    stinger.event
-                ),
+                format!("Stinger '{trigger}' plays '{}', which {reason}.", stinger.event),
             ));
         }
     }

@@ -13,11 +13,10 @@ pub use elements::is_authoring_identity;
 
 use acacia_ui_api::UiAuthoringManifest;
 use acacia_ui_core::compiled::{
-    CompiledBinding, CompiledBindingSlot, CompiledCollectionField, CompiledCollectionView,
-    CompiledComponentInstance, CompiledInstanceId, CompiledItemBinding, CompiledItemTemplate,
-    CompiledKeyframes, CompiledLocalId, CompiledNode, CompiledNodeId, CompiledPackageElement,
-    CompiledPackageRequirement, CompiledSource, CompiledSourceLocation, CompiledStringId,
-    CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot, CompiledUiDocument,
+    CompiledBinding, CompiledBindingSlot, CompiledCollectionField, CompiledCollectionView, CompiledComponentInstance,
+    CompiledInstanceId, CompiledItemBinding, CompiledItemTemplate, CompiledKeyframes, CompiledLocalId, CompiledNode,
+    CompiledNodeId, CompiledPackageElement, CompiledPackageRequirement, CompiledSource, CompiledSourceLocation,
+    CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot, CompiledUiDocument,
     CompiledUiDocumentParts,
 };
 
@@ -208,8 +207,7 @@ impl<'a> DocumentBuilder<'a> {
     /// found again at every use. The author wrote it once and reads it once:
     /// the same problem over the same source is the same problem.
     pub(crate) fn error(&mut self, range: UiSourceRange, kind: UiCompileErrorKind) {
-        let error =
-            UiCompileError::over(range, kind).in_document(&self.documents[range.document as usize]);
+        let error = UiCompileError::over(range, kind).in_document(&self.documents[range.document as usize]);
         if self.errors.contains(&error) {
             return;
         }
@@ -230,10 +228,7 @@ impl<'a> DocumentBuilder<'a> {
     }
 
     /// The compiled document, or everything wrong with it.
-    fn finish(
-        mut self,
-        root: Option<CompiledNodeId>,
-    ) -> Result<CompiledUiDocument, UiCompileErrors> {
+    fn finish(mut self, root: Option<CompiledNodeId>) -> Result<CompiledUiDocument, UiCompileErrors> {
         let name = self.document.clone();
         let Some(root) = root.filter(|_| self.errors.is_empty()) else {
             return Err(UiCompileErrors::new(name, self.errors));
@@ -243,9 +238,7 @@ impl<'a> DocumentBuilder<'a> {
             .source_ranges
             .iter()
             .map(|range| CompiledSourceLocation {
-                document: self
-                    .strings
-                    .intern(&self.documents[range.document as usize]),
+                document: self.strings.intern(&self.documents[range.document as usize]),
                 line: range.start,
             })
             .collect();
@@ -268,19 +261,13 @@ impl<'a> DocumentBuilder<'a> {
             packages: self.packages,
             package_elements: self.package_elements,
             manifest_digest: self.manifest.digest(),
-            source: CompiledSource {
-                document,
-                locations,
-            },
+            source: CompiledSource { document, locations },
             strings: self.strings.finish(),
         };
         CompiledUiDocument::new(parts).map_err(|error| {
             UiCompileErrors::new(
                 name,
-                vec![UiCompileError::at(
-                    0,
-                    UiCompileErrorKind::InvalidDocument(error),
-                )],
+                vec![UiCompileError::at(0, UiCompileErrorKind::InvalidDocument(error))],
             )
         })
     }

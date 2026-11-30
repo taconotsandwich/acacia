@@ -9,10 +9,7 @@ extern "C" fn mock_dispatch_packet(_packet: *mut u8, _len: u32) -> u32 {
 #[test]
 fn bootstrap_failure_reports_managed_exception_text_once() {
     acacia_scripting_core::bootstrap_error::take();
-    assert!(matches!(
-        managed_bootstrap_error(-1),
-        ScriptingError::LoadFailed(-1)
-    ));
+    assert!(matches!(managed_bootstrap_error(-1), ScriptingError::LoadFailed(-1)));
 
     let message = "  System.TypeInitializationException: registration failed\n   at Register()  ";
     // SAFETY: `message` is a live UTF-8 buffer of its length.
@@ -27,10 +24,7 @@ fn bootstrap_failure_reports_managed_exception_text_once() {
         ScriptingError::ManagedLoadFailed(detail)
             if detail == "System.TypeInitializationException: registration failed\n   at Register()"
     ));
-    assert!(matches!(
-        managed_bootstrap_error(-1),
-        ScriptingError::LoadFailed(-1)
-    ));
+    assert!(matches!(managed_bootstrap_error(-1), ScriptingError::LoadFailed(-1)));
 }
 
 #[test]

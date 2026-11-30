@@ -5,17 +5,9 @@ use acacia_graph_editor::snapshot::GraphSnapshot;
 use acacia_window::{WindowInputFrames, WindowMenus};
 
 fn node_point(app: &App, entity: acacia_core::Entity) -> [f32; 2] {
-    let node = item(
-        app,
-        entity,
-        "graph-items",
-        &format!("node:{SOURCE}"),
-        "graph-node",
-    );
+    let node = item(app, entity, "graph-items", &format!("node:{SOURCE}"), "graph-node");
     let store = app.world.resource::<UiDocumentStore>();
-    let rect =
-        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), node)
-            .unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), node).unwrap();
     [rect.x + 40.0, rect.y + 12.0]
 }
 
@@ -34,16 +26,8 @@ pub(super) fn context_command(app: &mut App, entity: acacia_core::Entity, key: &
     let command = item(app, entity, "graph-context", key, "menu-command");
     let point = {
         let store = app.world.resource::<UiDocumentStore>();
-        let rect = acacia_ui_mount::presentation_element_rect(
-            &app.world,
-            store.get(entity).unwrap(),
-            command,
-        )
-        .unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), command).unwrap();
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
     click_at(app, point);
 }
@@ -63,11 +47,9 @@ fn native_graph_menu_preserves_its_target_when_the_authored_popup_closes() {
         .pop()
         .unwrap();
     assert_eq!(request.menu.id, "graph-context");
-    app.world.resource_mut::<WindowMenus>().finish_context(
-        request.window,
-        request.id,
-        Ok(Some("duplicate".into())),
-    );
+    app.world
+        .resource_mut::<WindowMenus>()
+        .finish_context(request.window, request.id, Ok(Some("duplicate".into())));
     run_until_idle(&mut app);
     assert_eq!(
         thread
@@ -104,11 +86,9 @@ fn native_graph_menu_preserves_its_target_when_the_authored_popup_closes() {
         })
         .unwrap();
     let external = std::fs::read(&source).unwrap();
-    app.world.resource_mut::<WindowMenus>().finish_context(
-        request.window,
-        request.id,
-        Ok(Some("delete".into())),
-    );
+    app.world
+        .resource_mut::<WindowMenus>()
+        .finish_context(request.window, request.id, Ok(Some("delete".into())));
     run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), external);
     app.shutdown().unwrap();
@@ -368,17 +348,8 @@ fn a_held_down_steps_the_create_highlight_once_per_press() {
     let kind = view.rows[3].kind.clone();
     let count = |thread: &SessionThread| {
         let snapshot = thread.handle().read().snapshot;
-        let nodes = &snapshot
-            .graph_panel()
-            .graph_editor
-            .as_ref()
-            .unwrap()
-            .document
-            .nodes;
-        let of_kind = nodes
-            .iter()
-            .filter(|node| node.kind.key.as_str() == kind)
-            .count();
+        let nodes = &snapshot.graph_panel().graph_editor.as_ref().unwrap().document.nodes;
+        let of_kind = nodes.iter().filter(|node| node.kind.key.as_str() == kind).count();
         (nodes.len(), of_kind)
     };
     assert_eq!(count(&thread), (5, 1));
@@ -451,20 +422,23 @@ fn a_delete_with_nothing_selected_posts_nothing() {
     let posted = toasts(&app, entity);
     viewport::keys(&mut app, &[("Delete", true), ("Delete", false)]);
     assert_eq!(nodes(&thread), count);
-    assert_eq!(
-        toasts(&app, entity),
-        posted,
-        "an empty selection posts nothing"
-    );
+    assert_eq!(toasts(&app, entity), posted, "an empty selection posts nothing");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
 
 #[test]
 fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
-    let source = std::str::from_utf8(RICH).unwrap()
-        .replace("[nodes.properties.factor]", "[nodes.properties.mode]\nkind = \"enum\"\nvalue = \"test.mode.a\"\n\n[nodes.properties.factor]")
-        .replace("authored_size = [180.0, 120.0]", "authored_size = [180.0, 120.0]\n\n[nodes.properties.mode]\nkind = \"enum\"\nvalue = \"test.mode.b\"");
+    let source = std::str::from_utf8(RICH)
+        .unwrap()
+        .replace(
+            "[nodes.properties.factor]",
+            "[nodes.properties.mode]\nkind = \"enum\"\nvalue = \"test.mode.a\"\n\n[nodes.properties.factor]",
+        )
+        .replace(
+            "authored_size = [180.0, 120.0]",
+            "authored_size = [180.0, 120.0]\n\n[nodes.properties.mode]\nkind = \"enum\"\nvalue = \"test.mode.b\"",
+        );
     let (_temp, mut app, thread, entity, source) = project_fixture_source(source.as_bytes());
     let before = std::fs::read(&source).unwrap();
     let field = item(
@@ -476,16 +450,8 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
     );
     let point = {
         let store = app.world.resource::<UiDocumentStore>();
-        let rect = acacia_ui_mount::presentation_element_rect(
-            &app.world,
-            store.get(entity).unwrap(),
-            field,
-        )
-        .unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), field).unwrap();
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
     // The field is a button, which takes no focus from a press, so the menu
     // gives focus back to the canvas that held it.
@@ -501,20 +467,8 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
         .unwrap();
     assert!(enum_view.enum_open);
     assert_eq!(enum_view.enum_options.len(), 2);
-    let first = item(
-        &app,
-        entity,
-        "graph-enum-popup",
-        "test.mode.a",
-        "graph-enum-option",
-    );
-    let second = item(
-        &app,
-        entity,
-        "graph-enum-popup",
-        "test.mode.b",
-        "graph-enum-option",
-    );
+    let first = item(&app, entity, "graph-enum-popup", "test.mode.a", "graph-enum-option");
+    let second = item(&app, entity, "graph-enum-popup", "test.mode.b", "graph-enum-option");
     let focused = |app: &App| {
         app.world
             .resource::<acacia_ui_script::UiPresentationSnapshot>()
@@ -544,23 +498,11 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
         .unwrap();
     assert_eq!(
         node.properties.get(&"mode".parse().unwrap()),
-        Some(&acacia_graph::GraphValue::Enum(
-            "test.mode.b".parse().unwrap()
-        ))
+        Some(&acacia_graph::GraphValue::Enum("test.mode.b".parse().unwrap()))
     );
     click_at(&mut app, point);
-    let second = item(
-        &app,
-        entity,
-        "graph-enum-popup",
-        "test.mode.b",
-        "graph-enum-option",
-    );
-    assert_eq!(
-        focused(&app),
-        Some(second),
-        "reopened enum selects its current value"
-    );
+    let second = item(&app, entity, "graph-enum-popup", "test.mode.b", "graph-enum-option");
+    assert_eq!(focused(&app), Some(second), "reopened enum selects its current value");
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
     assert_eq!(
         focused(&app),

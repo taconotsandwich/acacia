@@ -10,11 +10,7 @@ use acacia_scripting_core::abi::{self, Out};
 /// `trigger` must be null or point to `len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_music_post_trigger(
-    event: u32,
-    trigger: *const u8,
-    len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_music_post_trigger(event: u32, trigger: *const u8, len: i32) -> StatusCode {
     // SAFETY: the caller passes `trigger` as null or readable for `len` bytes,
     // as this export's contract states.
     let trigger = match value::name("trigger", unsafe { abi::utf8(trigger, len) }) {
@@ -51,8 +47,7 @@ pub unsafe extern "C" fn acacia_audio_music_get_trigger_status(
     };
     value::write(
         out,
-        read(|events| events.trigger_status(AudioEventId(event), trigger))
-            .map(|status| encode(&status)),
+        read(|events| events.trigger_status(AudioEventId(event), trigger)).map(|status| encode(&status)),
     )
 }
 

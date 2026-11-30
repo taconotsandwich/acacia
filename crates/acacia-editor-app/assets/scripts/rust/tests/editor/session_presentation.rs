@@ -31,9 +31,7 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
             face_camera: false,
         },
     );
-    app.world
-        .resource_mut::<UiPresentationForwarder>()
-        .present(canvas);
+    app.world.resource_mut::<UiPresentationForwarder>().present(canvas);
     run_until_idle(&mut app);
     let status = app
         .world
@@ -44,18 +42,19 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
         .unwrap();
     handle
         .with_services(move |_| {
-            let mut writer =
-                api::UiMessageWriter::new(api::UiMessageRootKind::PresentationCommands);
+            let mut writer = api::UiMessageWriter::new(api::UiMessageRootKind::PresentationCommands);
             let text = writer.push_str("ordinary session delivery").unwrap();
             let commands = writer
-                .push_list(&[api::UiPresentationCommand::new(
-                    api::UiPresentationCommandData::TrySet(api::UiCommandTargetValue {
-                        command: api::UiCommandId::new(1),
-                        element: status,
-                        property: api::UiPropertyId::TEXT,
-                        value: api::UiPropertyValue::new(api::UiPropertyValueData::String(text)),
-                    }),
-                )])
+                .push_list(
+                    &[api::UiPresentationCommand::new(api::UiPresentationCommandData::TrySet(
+                        api::UiCommandTargetValue {
+                            command: api::UiCommandId::new(1),
+                            element: status,
+                            property: api::UiPropertyId::TEXT,
+                            value: api::UiPropertyValue::new(api::UiPropertyValueData::String(text)),
+                        },
+                    ))],
+                )
                 .unwrap();
             let batch = writer
                 .finish(&api::UiPresentationCommands {
@@ -63,26 +62,17 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
                     commands,
                 })
                 .unwrap();
-            UiPresentationProxy::bound()
-                .unwrap()
-                .execute(&batch)
-                .unwrap();
+            UiPresentationProxy::bound().unwrap().execute(&batch).unwrap();
         })
         .unwrap();
     // Run one session tick, then park until the test ends. The barrier runs
     // after that tick, so the ordinary frame is ready before the UI wakes.
-    handle.run_frames(
-        std::time::Duration::from_secs(3600),
-        std::task::Waker::noop().clone(),
-    );
+    handle.run_frames(std::time::Duration::from_secs(3600), std::task::Waker::noop().clone());
     handle.with_services(|_| ()).unwrap();
     host_frame(&mut app);
     assert_eq!(
-        acacia_ui_mount::presentation_text(
-            app.world.resource::<UiDocumentStore>().get(canvas).unwrap(),
-            status,
-        )
-        .as_deref(),
+        acacia_ui_mount::presentation_text(app.world.resource::<UiDocumentStore>().get(canvas).unwrap(), status,)
+            .as_deref(),
         Ok("ordinary session delivery")
     );
     app.shutdown().unwrap();

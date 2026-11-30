@@ -86,10 +86,7 @@ fn solve_node(node: &DockNode, rect: Rect, path: &mut Vec<usize>, out: &mut Layo
                 selected: *selected,
             });
         }
-        DockNode::Split {
-            orientation,
-            children,
-        } => {
+        DockNode::Split { orientation, children } => {
             if children.is_empty() {
                 return;
             }
@@ -97,11 +94,7 @@ fn solve_node(node: &DockNode, rect: Rect, path: &mut Vec<usize>, out: &mut Layo
             let extent = if horizontal { rect.w } else { rect.h };
             let gutters = children.len().saturating_sub(1) as f32 * SPLITTER_THICKNESS;
             let available = (extent - gutters).max(0.0);
-            let total_weight: f32 = children
-                .iter()
-                .map(|c| c.weight)
-                .sum::<f32>()
-                .max(f32::EPSILON);
+            let total_weight: f32 = children.iter().map(|c| c.weight).sum::<f32>().max(f32::EPSILON);
 
             let mut cursor = if horizontal { rect.x } else { rect.y };
             for (index, child) in children.iter().enumerate() {

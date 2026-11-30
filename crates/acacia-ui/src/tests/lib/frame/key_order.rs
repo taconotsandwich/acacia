@@ -4,10 +4,8 @@
 
 use super::*;
 use {
-    acacia_ui_input::test_support::key_order::chord,
-    acacia_ui_input::test_support::key_order::one_frame,
-    acacia_ui_input::test_support::key_order::tap,
-    acacia_ui_input::test_support::key_order::typing,
+    acacia_ui_input::test_support::key_order::chord, acacia_ui_input::test_support::key_order::one_frame,
+    acacia_ui_input::test_support::key_order::tap, acacia_ui_input::test_support::key_order::typing,
 };
 
 #[test]
@@ -17,11 +15,7 @@ fn select_all_between_typing_replaces_what_was_typed() {
     one_frame(
         &mut world,
         IN_FIELD,
-        &[
-            typing("abc"),
-            chord(&[EDIT_ACCELERATOR], "KeyA"),
-            typing("x"),
-        ],
+        &[typing("abc"), chord(&[EDIT_ACCELERATOR], "KeyA"), typing("x")],
     );
     assert_eq!(
         field_text(&world, entity, input),
@@ -47,11 +41,7 @@ fn every_backspace_in_a_frame_deletes_once() {
 fn home_between_typing_moves_the_caret_before_what_follows() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "");
 
-    one_frame(
-        &mut world,
-        IN_FIELD,
-        &[typing("ab"), tap("Home"), typing("c")],
-    );
+    one_frame(&mut world, IN_FIELD, &[typing("ab"), tap("Home"), typing("c")]);
     assert_eq!(field_text(&world, entity, input), "cab");
 }
 

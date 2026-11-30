@@ -48,9 +48,7 @@ pub(super) fn prepare_world_text(world: &World) -> Vec<PreparedWorldText> {
         let shaped = shaper.shape(
             &mut fonts,
             &PreparedText::verbatim(&renderer.text),
-            font.as_ref()
-                .map(|font| font.text_attributes())
-                .unwrap_or_default(),
+            font.as_ref().map(|font| font.text_attributes()).unwrap_or_default(),
             width,
         );
         let layout_size = [shaped.width.max(1.0), shaped.height.max(1.0)];
@@ -75,9 +73,7 @@ pub(super) fn prepare_world_text(world: &World) -> Vec<PreparedWorldText> {
             batch_count: 0,
         };
         let scale = acacia_ui_paint::world_ui_raster_scale(world, &entry).unwrap_or(1.0);
-        acacia_ui_mount::systems::text::populate_glyph_atlas(
-            &shaped, &mut fonts, &mut atlas, scale,
-        );
+        acacia_ui_mount::systems::text::populate_glyph_atlas(&shaped, &mut fonts, &mut atlas, scale);
         prepared.push(PreparedWorldText {
             entry,
             shaped,
@@ -112,10 +108,7 @@ pub(super) fn append_world_text(
                 }
                 builder.push_line_text(
                     UiTextInstance {
-                        position: [
-                            glyph.x + glyph.raster_offset[0],
-                            glyph.y + glyph.raster_offset[1],
-                        ],
+                        position: [glyph.x + glyph.raster_offset[0], glyph.y + glyph.raster_offset[1]],
                         size: [glyph.width, glyph.height],
                         uv_min: glyph.uv_min,
                         uv_max: glyph.uv_max,

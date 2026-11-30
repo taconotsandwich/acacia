@@ -32,9 +32,8 @@ impl QuicTransport {
     }
 
     pub(super) fn reap_retiring_drivers(&mut self) {
-        self.retiring_drivers.retain(|driver_finished| {
-            matches!(driver_finished.try_recv(), Err(mpsc::TryRecvError::Empty))
-        });
+        self.retiring_drivers
+            .retain(|driver_finished| matches!(driver_finished.try_recv(), Err(mpsc::TryRecvError::Empty)));
     }
 
     pub(super) fn wait_for_retiring_drivers(&mut self, deadline: Instant) {
@@ -68,18 +67,13 @@ impl QuicTransport {
     /// Initiate an outbound connection. Returns the local `QuicConnId`.
     pub(super) fn do_connect(&mut self, peer: SocketAddr) -> Result<QuicConnId, TransportError> {
         let credentials = self.client_credentials.clone().ok_or_else(|| {
-            TransportError::Other(
-                "QUIC client credentials required; configure an explicit join ticket".into(),
-            )
+            TransportError::Other("QUIC client credentials required; configure an explicit join ticket".into())
         })?;
         let conn_id = next_conn_id();
         let endpoint = self.endpoint.clone();
         let inbound_tx = self.inbound_tx.clone();
         let inbound_byte_budget = self.inbound_byte_budget.clone();
-        let server_name = self
-            .server_name
-            .clone()
-            .unwrap_or_else(|| peer.ip().to_string());
+        let server_name = self.server_name.clone().unwrap_or_else(|| peer.ip().to_string());
         let (cmd_tx, cmd_rx) = flume::bounded::<SendCmd>(1024);
         let (shutdown, _) = watch::channel(false);
         let (driver_finished_tx, driver_finished_rx) = mpsc::channel();
@@ -101,12 +95,10 @@ impl QuicTransport {
                 Ok(connecting) => connecting,
                 Err(e) => {
                     let _ = inbound_tx
-                        .send_async(QueuedInboundEvent::lifecycle(
-                            TransportEvent::Disconnected {
-                                conn: conn_id,
-                                reason: DisconnectReason::Lost(format!("connect error: {e}")),
-                            },
-                        ))
+                        .send_async(QueuedInboundEvent::lifecycle(TransportEvent::Disconnected {
+                            conn: conn_id,
+                            reason: DisconnectReason::Lost(format!("connect error: {e}")),
+                        }))
                         .await;
                     return;
                 }
@@ -165,12 +157,10 @@ impl QuicTransport {
                 };
                 conn.close(0u32.into(), b"authentication failed");
                 let _ = inbound_tx
-                    .send_async(QueuedInboundEvent::lifecycle(
-                        TransportEvent::Disconnected {
-                            conn: conn_id,
-                            reason,
-                        },
-                    ))
+                    .send_async(QueuedInboundEvent::lifecycle(TransportEvent::Disconnected {
+                        conn: conn_id,
+                        reason,
+                    }))
                     .await;
                 return;
             }
@@ -186,25 +176,13 @@ impl QuicTransport {
                 conn.close(0u32.into(), b"client transport stopped");
                 return;
             }
-            drive_connection(
-                conn_id,
-                conn,
-                cmd_rx,
-                inbound_tx,
-                inbound_byte_budget,
-                shutdown,
-            )
-            .await;
+            drive_connection(conn_id, conn, cmd_rx, inbound_tx, inbound_byte_budget, shutdown).await;
         });
 
         Ok(conn_id)
     }
 
-    pub(super) fn spawn_acceptor(
-        &mut self,
-        admission_limits: ServerAdmissionLimits,
-        verifier_pool: AuthVerifierPool,
-    ) {
+    pub(super) fn spawn_acceptor(&mut self, admission_limits: ServerAdmissionLimits, verifier_pool: AuthVerifierPool) {
         let endpoint = self.endpoint.clone();
         let inbound_tx = self.inbound_tx.clone();
         let inbound_byte_budget = self.inbound_byte_budget.clone();
@@ -226,8 +204,7 @@ impl QuicTransport {
                 let pending_permit = match pending_handshakes.clone().try_acquire_owned() {
                     Ok(permit) => permit,
                     Err(_) => {
-                        if take_warning_slot(&admission_last_warn, ADMISSION_OVERFLOW_WARN_INTERVAL)
-                        {
+                        if take_warning_slot(&admission_last_warn, ADMISSION_OVERFLOW_WARN_INTERVAL) {
                             tracing::warn!(
                                 target: "acacia_net::transport",
                                 remote = %incoming.remote_address(),
@@ -253,10 +230,7 @@ impl QuicTransport {
                             let active_permit = match active_connections.try_acquire_owned() {
                                 Ok(permit) => permit,
                                 Err(_) => {
-                                    if take_warning_slot(
-                                        &admission_last_warn,
-                                        ADMISSION_OVERFLOW_WARN_INTERVAL,
-                                    ) {
+                                    if take_warning_slot(&admission_last_warn, ADMISSION_OVERFLOW_WARN_INTERVAL) {
                                         tracing::warn!(
                                             target: "acacia_net::transport",
                                             remote = %addr,
@@ -268,23 +242,20 @@ impl QuicTransport {
                                     return;
                                 }
                             };
-                            let client_data =
-                                match authenticate_quic_server(&conn, addr, &auth, &verifier_pool)
-                                    .await
-                                {
-                                    Ok(client_data) => client_data,
-                                    Err(reason) => {
-                                        let truncated = truncate_reason(reason.as_bytes());
-                                        tracing::info!(
-                                            target: "acacia_net",
-                                            "auth rejected {}: {}",
-                                            addr,
-                                            truncated
-                                        );
-                                        conn.close(1u32.into(), truncated.as_bytes());
-                                        return;
-                                    }
-                                };
+                            let client_data = match authenticate_quic_server(&conn, addr, &auth, &verifier_pool).await {
+                                Ok(client_data) => client_data,
+                                Err(reason) => {
+                                    let truncated = truncate_reason(reason.as_bytes());
+                                    tracing::info!(
+                                        target: "acacia_net",
+                                        "auth rejected {}: {}",
+                                        addr,
+                                        truncated
+                                    );
+                                    conn.close(1u32.into(), truncated.as_bytes());
+                                    return;
+                                }
+                            };
                             // The handshake/admission permit covers TLS and
                             // the complete bounded application auth exchange.
                             drop(pending_permit);
@@ -292,8 +263,7 @@ impl QuicTransport {
                             let (cmd_tx, cmd_rx) = flume::bounded::<SendCmd>(1024);
                             let (shutdown, _) = watch::channel(false);
                             let (driver_finished_tx, driver_finished_rx) = mpsc::channel();
-                            let _driver_completion =
-                                DriverCompletionGuard(Some(driver_finished_tx));
+                            let _driver_completion = DriverCompletionGuard(Some(driver_finished_tx));
                             let connection_sender = ConnectionSender {
                                 commands: cmd_tx,
                                 byte_budget: ByteBudget::new(OUTBOUND_BYTE_BUDGET_PER_CONNECTION),
@@ -301,14 +271,10 @@ impl QuicTransport {
                                 authenticated: Arc::new(AtomicBool::new(true)),
                                 driver_finished: Some(driver_finished_rx),
                             };
-                            let publication_permit = match accepted_publications.try_acquire_owned()
-                            {
+                            let publication_permit = match accepted_publications.try_acquire_owned() {
                                 Ok(permit) => permit,
                                 Err(_) => {
-                                    if take_warning_slot(
-                                        &admission_last_warn,
-                                        ADMISSION_OVERFLOW_WARN_INTERVAL,
-                                    ) {
+                                    if take_warning_slot(&admission_last_warn, ADMISSION_OVERFLOW_WARN_INTERVAL) {
                                         tracing::warn!(
                                             target: "acacia_net::transport",
                                             remote = %addr,
@@ -334,15 +300,7 @@ impl QuicTransport {
                                 conn.close(0u32.into(), b"server transport stopped");
                                 return;
                             }
-                            drive_connection(
-                                conn_id,
-                                conn,
-                                cmd_rx,
-                                inbound_tx,
-                                inbound_byte_budget,
-                                shutdown,
-                            )
-                            .await;
+                            drive_connection(conn_id, conn, cmd_rx, inbound_tx, inbound_byte_budget, shutdown).await;
                             drop(active_permit);
                         }
                         Err(e) => {

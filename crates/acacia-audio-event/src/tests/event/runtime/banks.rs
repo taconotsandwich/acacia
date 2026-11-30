@@ -19,13 +19,7 @@ fn imported_nested_event_ids_pin_the_transitive_banks_before_the_first_update() 
     let definitions = banks.create("definitions").unwrap();
     let source = Handle::new(AssetId::new());
     source.set_loading();
-    source.set_loaded(AudioClip::buffered(
-        vec![0.5; 480].into(),
-        48_000,
-        1,
-        480,
-        0.01,
-    ));
+    source.set_loaded(AudioClip::buffered(vec![0.5; 480].into(), 48_000, 1, 480, 0.01));
     let child = Handle::new(AssetId::new());
     child.set_loading();
     child.set_loaded(definition(Instrument::Single {
@@ -35,15 +29,9 @@ fn imported_nested_event_ids_pin_the_transitive_banks_before_the_first_update() 
         .insert(clips, "tone", AudioBankAsset::try_from(&source).unwrap())
         .unwrap();
     banks
-        .insert(
-            definitions,
-            "child",
-            AudioBankAsset::try_from(&child).unwrap(),
-        )
+        .insert(definitions, "child", AudioBankAsset::try_from(&child).unwrap())
         .unwrap();
-    let exported = banks
-        .asset::<AudioEventDefinition>(definitions, "child")
-        .unwrap();
+    let exported = banks.asset::<AudioEventDefinition>(definitions, "child").unwrap();
     assert!(Arc::ptr_eq(&exported.get().unwrap(), &child.get().unwrap()));
     drop(exported);
     let parent = h
@@ -82,13 +70,7 @@ fn shared_asset_uses_a_live_bank_when_another_owner_is_unloading() {
     let identity = AssetId::new();
     let asset = AudioBankAsset::Clip(
         identity,
-        Arc::new(AudioClip::buffered(
-            vec![0.5; 480].into(),
-            48_000,
-            1,
-            480,
-            0.01,
-        )),
+        Arc::new(AudioClip::buffered(vec![0.5; 480].into(), 48_000, 1, 480, 0.01)),
     );
     banks.insert(first, "tone", asset.clone()).unwrap();
     banks.insert(second, "tone", asset).unwrap();
@@ -122,10 +104,7 @@ fn bank_clip_references_play_through_the_event_resolver_and_unload_keeps_running
         .insert(
             bank,
             "tone",
-            acacia_audio_device::AudioBankAsset::Clip(
-                acacia_core::AssetId::new(),
-                std::sync::Arc::new(source.clone()),
-            ),
+            acacia_audio_device::AudioBankAsset::Clip(acacia_core::AssetId::new(), std::sync::Arc::new(source.clone())),
         )
         .unwrap();
     drop(source);
@@ -161,10 +140,7 @@ fn bank_clip(h: &Harness, name: &str, frames: usize) -> (AudioBankId, String) {
         .insert(
             bank,
             "tone",
-            acacia_audio_device::AudioBankAsset::Clip(
-                acacia_core::AssetId::new(),
-                std::sync::Arc::new(clip.clone()),
-            ),
+            acacia_audio_device::AudioBankAsset::Clip(acacia_core::AssetId::new(), std::sync::Arc::new(clip.clone())),
         )
         .unwrap();
     (bank, banks.asset_reference(bank, "tone").unwrap())

@@ -159,11 +159,7 @@ pub fn register_zone2d_descriptor(registry: &mut NodeComponentRegistry) {
 
 impl DescriptorField for ZoneShape2D {
     fn descriptor_field_type() -> desc::FieldType {
-        desc::enum_field_type!(vec![
-            "Global".to_string(),
-            "Rect".to_string(),
-            "Circle".to_string(),
-        ])
+        desc::enum_field_type!(vec!["Global".to_string(), "Rect".to_string(), "Circle".to_string(),])
     }
 
     fn descriptor_default() -> Self {
@@ -189,11 +185,7 @@ impl DescriptorField for ZoneShape2D {
             "Global" => Ok(Self::Global),
             "Rect" => Ok(Self::Rect),
             "Circle" => Ok(Self::Circle),
-            other => Err(field_error(
-                component,
-                field,
-                format!("has invalid value '{other}'"),
-            )),
+            other => Err(field_error(component, field, format!("has invalid value '{other}'"))),
         }
     }
 }

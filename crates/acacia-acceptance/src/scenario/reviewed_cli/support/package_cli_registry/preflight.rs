@@ -31,10 +31,7 @@ const PRODUCTION_LIMITS: RegistryPreflightLimits = RegistryPreflightLimits {
     max_total_dependencies: 4,
 };
 
-pub(in crate::scenario) fn preflight_production_registry(
-    root: &Path,
-    package_names: &[&str],
-) -> Result<(), String> {
+pub(in crate::scenario) fn preflight_production_registry(root: &Path, package_names: &[&str]) -> Result<(), String> {
     if package_names.len() > PRODUCTION_LIMITS.max_index_files {
         return Err(format!(
             "production registry has {} reviewed index files, exceeding the {}-file limit",
@@ -73,10 +70,8 @@ pub(in crate::scenario) fn preflight_production_registry(
 }
 
 fn read_registry_file(path: &Path, label: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
-    let max_bytes = u64::try_from(max_bytes)
-        .map_err(|_| format!("{label} byte limit does not fit this host"))?;
-    read_bounded_nofollow_regular_file(path, label, max_bytes, None)
-        .map_err(|error| format!("read {label}: {error}"))
+    let max_bytes = u64::try_from(max_bytes).map_err(|_| format!("{label} byte limit does not fit this host"))?;
+    read_bounded_nofollow_regular_file(path, label, max_bytes, None).map_err(|error| format!("read {label}: {error}"))
 }
 
 fn preflight_registry_snapshot(
@@ -84,17 +79,10 @@ fn preflight_registry_snapshot(
     indexes: &[(&str, &[u8])],
     limits: RegistryPreflightLimits,
 ) -> Result<(), String> {
-    validate_file_bytes(
-        config,
-        "production registry config",
-        limits.max_config_bytes,
-    )?;
-    visit_lines(
-        config,
-        "production registry config",
-        limits.max_line_bytes,
-        |_, _| Ok(()),
-    )?;
+    validate_file_bytes(config, "production registry config", limits.max_config_bytes)?;
+    visit_lines(config, "production registry config", limits.max_line_bytes, |_, _| {
+        Ok(())
+    })?;
     if indexes.len() > limits.max_index_files {
         return Err(format!(
             "production registry has {} index files, exceeding the {}-file limit",
@@ -129,11 +117,8 @@ fn preflight_registry_snapshot(
             if line.trim().is_empty() {
                 return Ok(());
             }
-            let dependencies =
-                count_entry_dependencies(line.trim().as_bytes(), limits.max_dependencies_per_entry)
-                    .map_err(|error| {
-                        format!("{label} line {line_number} failed bounded JSON preflight: {error}")
-                    })?;
+            let dependencies = count_entry_dependencies(line.trim().as_bytes(), limits.max_dependencies_per_entry)
+                .map_err(|error| format!("{label} line {line_number} failed bounded JSON preflight: {error}"))?;
             total_dependencies = total_dependencies
                 .checked_add(dependencies)
                 .ok_or_else(|| "production registry dependency count overflowed".to_owned())?;
@@ -159,11 +144,7 @@ fn validate_file_bytes(bytes: &[u8], label: &str, max_bytes: usize) -> Result<()
     Ok(())
 }
 
-fn count_index_entries(
-    bytes: &[u8],
-    label: &str,
-    limits: RegistryPreflightLimits,
-) -> Result<usize, String> {
+fn count_index_entries(bytes: &[u8], label: &str, limits: RegistryPreflightLimits) -> Result<usize, String> {
     let mut entries = 0usize;
     visit_lines(bytes, label, limits.max_line_bytes, |_, line| {
         if line.trim().is_empty() {
@@ -189,8 +170,7 @@ fn visit_lines(
     max_line_bytes: usize,
     mut visit: impl FnMut(usize, &str) -> Result<(), String>,
 ) -> Result<(), String> {
-    let text = std::str::from_utf8(bytes)
-        .map_err(|error| format!("{label} is not valid UTF-8: {error}"))?;
+    let text = std::str::from_utf8(bytes).map_err(|error| format!("{label} is not valid UTF-8: {error}"))?;
     for (line_index, line) in text.lines().enumerate() {
         let line_number = line_index
             .checked_add(1)

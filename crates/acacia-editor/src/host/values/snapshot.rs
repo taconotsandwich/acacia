@@ -1,8 +1,8 @@
 use crate::{
     host::object,
     state::{
-        AssetEntry, ConsoleEntry, EditorDiagnostic, EditorDiagnosticScope, EditorPanelSnapshot,
-        InspectorField, Node, console_entries_with_diagnostics,
+        AssetEntry, ConsoleEntry, EditorDiagnostic, EditorDiagnosticScope, EditorPanelSnapshot, InspectorField, Node,
+        console_entries_with_diagnostics,
     },
 };
 use acacia_editor_protocol::EditorHostValue;
@@ -13,14 +13,7 @@ pub(crate) fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue 
         ("projectPath", snapshot.project_path.clone().into()),
         (
             "nodes",
-            EditorHostValue::List(
-                snapshot
-                    .nodes
-                    .clone()
-                    .into_iter()
-                    .map(world_node_value)
-                    .collect(),
-            ),
+            EditorHostValue::List(snapshot.nodes.clone().into_iter().map(world_node_value).collect()),
         ),
         (
             "inspectorFields",
@@ -35,14 +28,7 @@ pub(crate) fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue 
         ),
         (
             "assets",
-            EditorHostValue::List(
-                snapshot
-                    .assets
-                    .clone()
-                    .into_iter()
-                    .map(asset_value)
-                    .collect(),
-            ),
+            EditorHostValue::List(snapshot.assets.clone().into_iter().map(asset_value).collect()),
         ),
         (
             "consoleEntries",
@@ -55,14 +41,7 @@ pub(crate) fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue 
         ),
         (
             "diagnostics",
-            EditorHostValue::List(
-                snapshot
-                    .diagnostics
-                    .clone()
-                    .into_iter()
-                    .map(diagnostic_value)
-                    .collect(),
-            ),
+            EditorHostValue::List(snapshot.diagnostics.clone().into_iter().map(diagnostic_value).collect()),
         ),
         (
             "nodeDiagnostics",
@@ -77,31 +56,13 @@ pub(crate) fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue 
             ),
         ),
         ("selectedNodeId", snapshot.selected_node_id.clone().into()),
-        (
-            "selectedNodeName",
-            snapshot.selected_node_name.clone().into(),
-        ),
-        (
-            "selectedNodePosition",
-            snapshot.selected_node_position.clone().into(),
-        ),
-        (
-            "selectedNodeRotation",
-            snapshot.selected_node_rotation.clone().into(),
-        ),
-        (
-            "selectedNodeScale",
-            snapshot.selected_node_scale.clone().into(),
-        ),
+        ("selectedNodeName", snapshot.selected_node_name.clone().into()),
+        ("selectedNodePosition", snapshot.selected_node_position.clone().into()),
+        ("selectedNodeRotation", snapshot.selected_node_rotation.clone().into()),
+        ("selectedNodeScale", snapshot.selected_node_scale.clone().into()),
         ("selectedAssetId", snapshot.selected_asset_id.clone().into()),
-        (
-            "inspectorTargetId",
-            snapshot.inspector_target_id.clone().into(),
-        ),
-        (
-            "inspectorTargetType",
-            snapshot.inspector_target_type.clone().into(),
-        ),
+        ("inspectorTargetId", snapshot.inspector_target_id.clone().into()),
+        ("inspectorTargetType", snapshot.inspector_target_type.clone().into()),
         (
             "inspectorSelectionCount",
             (snapshot.inspector_selection_count as u64).into(),
@@ -111,14 +72,8 @@ pub(crate) fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue 
         ("activeTool", snapshot.active_tool.as_str().into()),
         ("viewportStatus", snapshot.viewport_status.clone().into()),
         ("isWorldDirty", snapshot.is_world_dirty.into()),
-        (
-            "isAssetRegistryDirty",
-            snapshot.is_asset_registry_dirty.into(),
-        ),
-        (
-            "isProjectSettingsDirty",
-            snapshot.is_project_settings_dirty.into(),
-        ),
+        ("isAssetRegistryDirty", snapshot.is_asset_registry_dirty.into()),
+        ("isProjectSettingsDirty", snapshot.is_project_settings_dirty.into()),
         ("areScriptsDirty", snapshot.are_scripts_dirty.into()),
         ("isProjectDirty", snapshot.is_project_dirty.into()),
         ("canSaveWorld", snapshot.can_save_world.into()),
@@ -145,10 +100,7 @@ fn world_node_value(node: Node) -> EditorHostValue {
     ])
 }
 
-pub(crate) fn world_node_value_with_children(
-    snapshot: &EditorPanelSnapshot,
-    node: Node,
-) -> EditorHostValue {
+pub(crate) fn world_node_value_with_children(snapshot: &EditorPanelSnapshot, node: Node) -> EditorHostValue {
     let children = snapshot
         .nodes
         .iter()
@@ -178,13 +130,7 @@ pub(crate) fn asset_value(asset: AssetEntry) -> EditorHostValue {
         ("typeName", asset.kind.into()),
         (
             "labels",
-            EditorHostValue::List(
-                asset
-                    .labels
-                    .into_iter()
-                    .map(EditorHostValue::String)
-                    .collect(),
-            ),
+            EditorHostValue::List(asset.labels.into_iter().map(EditorHostValue::String).collect()),
         ),
         ("lifecycleState", asset.lifecycle_state.label().into()),
     ])
@@ -201,13 +147,7 @@ fn inspector_field_value(field: InspectorField) -> EditorHostValue {
         ("editorKind", field.editor_kind.into()),
         (
             "enumVariants",
-            EditorHostValue::List(
-                field
-                    .enum_variants
-                    .into_iter()
-                    .map(EditorHostValue::String)
-                    .collect(),
-            ),
+            EditorHostValue::List(field.enum_variants.into_iter().map(EditorHostValue::String).collect()),
         ),
         ("isScript", field.is_script.into()),
         ("arrayIndex", EditorHostValue::I64(field.array_index as i64)),
@@ -224,25 +164,13 @@ pub(crate) fn console_entry_value(entry: ConsoleEntry) -> EditorHostValue {
 
 fn diagnostic_value(diagnostic: EditorDiagnostic) -> EditorHostValue {
     let (node_id, node_name, asset_id, asset_path) = match &diagnostic.scope {
-        EditorDiagnosticScope::Node { node_id, node_name } => (
-            node_id.clone(),
-            node_name.clone(),
-            String::new(),
-            String::new(),
-        ),
-        EditorDiagnosticScope::Asset {
-            asset_id,
-            asset_path,
-            ..
-        } => (
-            String::new(),
-            String::new(),
-            asset_id.clone(),
-            asset_path.clone(),
-        ),
-        EditorDiagnosticScope::Project => {
-            (String::new(), String::new(), String::new(), String::new())
+        EditorDiagnosticScope::Node { node_id, node_name } => {
+            (node_id.clone(), node_name.clone(), String::new(), String::new())
         }
+        EditorDiagnosticScope::Asset {
+            asset_id, asset_path, ..
+        } => (String::new(), String::new(), asset_id.clone(), asset_path.clone()),
+        EditorDiagnosticScope::Project => (String::new(), String::new(), String::new(), String::new()),
     };
     object([
         ("code", diagnostic.code.label().into()),

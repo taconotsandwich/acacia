@@ -23,12 +23,10 @@ fn empty_config_adds_no_features() {
 #[test]
 fn enabling_ssao_adds_depth_copy_and_ssao() {
     let mut app = App::new();
-    app.add_plugin(AdvancedRenderingPlugin::with_config(
-        AdvancedRenderingConfig {
-            ssao: Some(SsaoConfig::default()),
-            ..Default::default()
-        },
-    ));
+    app.add_plugin(AdvancedRenderingPlugin::with_config(AdvancedRenderingConfig {
+        ssao: Some(SsaoConfig::default()),
+        ..Default::default()
+    }));
 
     let pipeline = app.world.resource::<RenderPipeline>();
     assert_eq!(pipeline.feature_count(), 2);
@@ -38,12 +36,10 @@ fn enabling_ssao_adds_depth_copy_and_ssao() {
 #[test]
 fn enabling_decals_alone_adds_depth_copy() {
     let mut app = App::new();
-    app.add_plugin(AdvancedRenderingPlugin::with_config(
-        AdvancedRenderingConfig {
-            decals: true,
-            ..Default::default()
-        },
-    ));
+    app.add_plugin(AdvancedRenderingPlugin::with_config(AdvancedRenderingConfig {
+        decals: true,
+        ..Default::default()
+    }));
 
     let pipeline = app.world.resource::<RenderPipeline>();
     assert_eq!(pipeline.feature_count(), 2);
@@ -53,24 +49,18 @@ fn enabling_decals_alone_adds_depth_copy() {
 fn all_features_enabled_registers_full_set() {
     let mut app = App::new();
     app.add_resource(base_pipeline());
-    app.add_plugin(AdvancedRenderingPlugin::with_config(
-        AdvancedRenderingConfig {
-            ssao: Some(SsaoConfig::default()),
-            ssr: Some(SsrConfig::default()),
-            decals: true,
-            ..Default::default()
-        },
-    ));
+    app.add_plugin(AdvancedRenderingPlugin::with_config(AdvancedRenderingConfig {
+        ssao: Some(SsaoConfig::default()),
+        ssr: Some(SsrConfig::default()),
+        decals: true,
+        ..Default::default()
+    }));
 
     // Four base features plus depth_copy, ssao, decals, and SSR.
     let pipeline = app.world.resource::<RenderPipeline>();
     assert_eq!(pipeline.feature_count(), 8);
 
-    let ids: Vec<&str> = pipeline
-        .feature_info()
-        .into_iter()
-        .map(|info| info.id)
-        .collect();
+    let ids: Vec<&str> = pipeline.feature_info().into_iter().map(|info| info.id).collect();
     assert_eq!(
         ids,
         vec![

@@ -3,15 +3,11 @@ use super::*;
 #[test]
 fn projection_is_stable_when_source_node_and_edge_order_changes() {
     let graph = rich_graph();
-    let first = GraphProjector::default()
-        .project(&graph, &HashSet::new())
-        .unwrap();
+    let first = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
     let mut reordered = graph;
     reordered.nodes.reverse();
     reordered.edges.reverse();
-    let second = GraphProjector::default()
-        .project(&reordered, &HashSet::new())
-        .unwrap();
+    let second = GraphProjector::default().project(&reordered, &HashSet::new()).unwrap();
     // Every row vector is id-sorted before projection, so permuting the source
     // order leaves the projected geometry identical element for element.
     assert_eq!(first.nodes, second.nodes);
@@ -38,17 +34,11 @@ fn fixed_origin_preview_moves_connected_geometry_without_shifting_other_nodes() 
     assert_eq!(preview.nodes[0].rect.x, before.nodes[0].rect.x - 1000.0);
     assert_eq!(
         preview.ports[0].anchor,
-        [
-            before.ports[0].anchor[0] - 1000.0,
-            before.ports[0].anchor[1] + 80.0
-        ]
+        [before.ports[0].anchor[0] - 1000.0, before.ports[0].anchor[1] + 80.0]
     );
     assert_eq!(
         preview.wires[0].start,
-        [
-            before.wires[0].start[0] - 1000.0,
-            before.wires[0].start[1] + 80.0
-        ]
+        [before.wires[0].start[0] - 1000.0, before.wires[0].start[1] + 80.0]
     );
     assert_eq!(preview.wires[0].end, before.wires[0].end);
     assert_ne!(preview.wires[0].path, before.wires[0].path);
@@ -64,14 +54,8 @@ fn projection_fixture_is_the_strict_graph_envelope() {
 fn edge_geometry_is_addressable_by_stable_edge_id() {
     let graph = rich_graph();
     let edge: EdgeId = graph.edges[0].id;
-    let projection = GraphProjector::default()
-        .project(&graph, &HashSet::new())
-        .unwrap();
-    assert!(
-        projection
-            .element_rects
-            .contains_key(&GraphElementId::Edge(edge))
-    );
+    let projection = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
+    assert!(projection.element_rects.contains_key(&GraphElementId::Edge(edge)));
 }
 
 #[test]
@@ -84,9 +68,7 @@ fn manipulator_rows_share_ids_and_geometry_with_the_projection() {
         GraphElementId::Group(graph.groups[0].id),
         GraphElementId::Note(graph.notes[0].id),
     ]);
-    let projection = GraphProjector::default()
-        .project(&graph, &selected)
-        .unwrap();
+    let projection = GraphProjector::default().project(&graph, &selected).unwrap();
 
     assert_eq!(projection.nodes.len(), graph.nodes.len());
     assert_eq!(projection.ports.len(), 3);
@@ -100,16 +82,10 @@ fn manipulator_rows_share_ids_and_geometry_with_the_projection() {
     assert!(projection.notes.iter().any(|row| row.selected));
 
     for node in &projection.nodes {
-        assert_eq!(
-            projection.element_rects[&GraphElementId::Node(node.id)],
-            node.rect
-        );
+        assert_eq!(projection.element_rects[&GraphElementId::Node(node.id)], node.rect);
     }
     for port in &projection.ports {
-        assert_eq!(
-            projection.element_rects[&GraphElementId::Port(port.id)],
-            port.rect
-        );
+        assert_eq!(projection.element_rects[&GraphElementId::Port(port.id)], port.rect);
         assert_eq!(projection.port_anchors[&port.id], port.anchor);
     }
 }
@@ -117,9 +93,7 @@ fn manipulator_rows_share_ids_and_geometry_with_the_projection() {
 #[test]
 fn cubic_wire_hit_test_selects_nearby_wire_only() {
     let graph = rich_graph();
-    let projection = GraphProjector::default()
-        .project(&graph, &HashSet::new())
-        .unwrap();
+    let projection = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
     let wire = &projection.wires[0];
     let tangent = ((wire.end[0] - wire.start[0]).abs() * 0.5).clamp(48.0, 180.0);
     let midpoint = cubic_point(
@@ -129,10 +103,7 @@ fn cubic_wire_hit_test_selects_nearby_wire_only() {
         wire.end,
         0.5,
     );
-    assert_eq!(
-        graph_wire_at(&projection.wires, midpoint, 6.0),
-        Some(wire.id)
-    );
+    assert_eq!(graph_wire_at(&projection.wires, midpoint, 6.0), Some(wire.id));
     assert_eq!(
         graph_wire_at(&projection.wires, [midpoint[0], midpoint[1] + 40.0], 6.0),
         None
@@ -178,14 +149,8 @@ fn wire_inherits_source_port_tint() {
         }
     }
 
-    let projection = GraphProjector::default()
-        .project(&graph, &HashSet::new())
-        .unwrap();
-    let wire = projection
-        .wires
-        .iter()
-        .find(|wire| wire.id == edge_id)
-        .unwrap();
+    let projection = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
+    let wire = projection.wires.iter().find(|wire| wire.id == edge_id).unwrap();
     assert_eq!(wire.tint, source_tint);
     assert_ne!(wire.tint, port_tint(&contrast));
 }
@@ -193,9 +158,7 @@ fn wire_inherits_source_port_tint() {
 #[test]
 fn connected_ports_marked_and_stable() {
     let graph = rich_graph();
-    let first = GraphProjector::default()
-        .project(&graph, &HashSet::new())
-        .unwrap();
+    let first = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
 
     // The fixture wires one output into one input and leaves a second output
     // unconnected, so both branches of the flag are exercised.
@@ -206,9 +169,7 @@ fn connected_ports_marked_and_stable() {
     let mut reordered = graph;
     reordered.nodes.reverse();
     reordered.edges.reverse();
-    let second = GraphProjector::default()
-        .project(&reordered, &HashSet::new())
-        .unwrap();
+    let second = GraphProjector::default().project(&reordered, &HashSet::new()).unwrap();
 
     let flags = |projection: &GraphProjection| {
         let mut rows = projection

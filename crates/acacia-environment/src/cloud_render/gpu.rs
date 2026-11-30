@@ -23,11 +23,7 @@ pub(super) struct CloudGpu {
 }
 
 impl CloudGpu {
-    pub fn new(
-        gpu: &GpuDevice,
-        library: &ShaderLibrary,
-        settings: &RenderTargetSettings,
-    ) -> Result<Self, ShaderError> {
+    pub fn new(gpu: &GpuDevice, library: &ShaderLibrary, settings: &RenderTargetSettings) -> Result<Self, ShaderError> {
         let inputs = CloudInputs::new(gpu)?;
         let view = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("cloud view"),
@@ -39,21 +35,9 @@ impl CloudGpu {
                 storage(4, TextureFormat::Rgba32Float),
                 storage(5, TextureFormat::Rgba32Float),
                 uniform(6),
-                sampled(
-                    7,
-                    TextureSampleType::Float { filterable: false },
-                    ShaderStages::COMPUTE,
-                ),
-                sampled(
-                    8,
-                    TextureSampleType::Float { filterable: false },
-                    ShaderStages::COMPUTE,
-                ),
-                sampled(
-                    9,
-                    TextureSampleType::Float { filterable: false },
-                    ShaderStages::COMPUTE,
-                ),
+                sampled(7, TextureSampleType::Float { filterable: false }, ShaderStages::COMPUTE),
+                sampled(8, TextureSampleType::Float { filterable: false }, ShaderStages::COMPUTE),
+                sampled(9, TextureSampleType::Float { filterable: false }, ShaderStages::COMPUTE),
                 sampled(
                     10,
                     TextureSampleType::Float { filterable: false },
@@ -146,29 +130,17 @@ impl CloudGpu {
         inputs: &BindGroup,
         temporal: &super::temporal::TemporalPass,
     ) -> Result<(), GpuError> {
-        let size = resources
-            .textures
-            .texture(resource(resources, TRANSPORT)?)?
-            .size();
-        let depth_size = resources
-            .textures
-            .texture(resource(resources, "depth")?)?
-            .size();
+        let size = resources.textures.texture(resource(resources, TRANSPORT)?)?.size();
+        let depth_size = resources.textures.texture(resource(resources, "depth")?)?.size();
         temporal.populate_march_params(
             resources,
             (size.width, size.height),
             (depth_size.width, depth_size.height),
         )?;
-        let views = [
-            (1, TRANSPORT),
-            (2, "depth"),
-            (3, BACKGROUND),
-            (4, DEPTH),
-            (5, METADATA),
-        ]
-        .map(|(binding, name)| resource_view(resources, name).map(|view| (binding, view)))
-        .into_iter()
-        .collect::<Result<Vec<_>, _>>()?;
+        let views = [(1, TRANSPORT), (2, "depth"), (3, BACKGROUND), (4, DEPTH), (5, METADATA)]
+            .map(|(binding, name)| resource_view(resources, name).map(|view| (binding, view)))
+            .into_iter()
+            .collect::<Result<Vec<_>, _>>()?;
         let mut entries = vec![BindGroupEntry {
             binding: 0,
             resource: resources.buffers.get(camera)?.as_entire_binding(),
@@ -182,15 +154,10 @@ impl CloudGpu {
             binding: 6,
             resource: temporal.buffer.as_entire_binding(),
         });
-        entries.extend(
-            previous
-                .iter()
-                .enumerate()
-                .map(|(index, view)| BindGroupEntry {
-                    binding: index as u32 + 7,
-                    resource: BindingResource::TextureView(view),
-                }),
-        );
+        entries.extend(previous.iter().enumerate().map(|(index, view)| BindGroupEntry {
+            binding: index as u32 + 7,
+            resource: BindingResource::TextureView(view),
+        }));
         let group = resources.gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("cloud view"),
             layout: &self.view,
@@ -242,22 +209,14 @@ impl CloudGpu {
     }
 }
 
-fn shader_module(
-    gpu: &GpuDevice,
-    library: &ShaderLibrary,
-    name: &str,
-) -> Result<ShaderModule, ShaderError> {
+fn shader_module(gpu: &GpuDevice, library: &ShaderLibrary, name: &str) -> Result<ShaderModule, ShaderError> {
     Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some(name),
         package: library.package(&VariantKey::new(name, BTreeSet::new()))?,
     })?)
 }
 
-fn sampled(
-    binding: u32,
-    sample_type: TextureSampleType,
-    visibility: ShaderStages,
-) -> BindGroupLayoutEntry {
+fn sampled(binding: u32, sample_type: TextureSampleType, visibility: ShaderStages) -> BindGroupLayoutEntry {
     BindGroupLayoutEntry {
         binding,
         visibility,

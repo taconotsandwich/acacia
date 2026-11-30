@@ -11,8 +11,8 @@ use super::*;
 use crate::contract::{
     AcceptanceEnvironment, AutomationMode,
     execution::{
-        CapabilityPreflightOutcome, GPU_CAPABILITY_ENV, RunnerCapability,
-        UNIX_EDITOR_HOST_CAPABILITY_ENV, preflight_runner_capability_values,
+        CapabilityPreflightOutcome, GPU_CAPABILITY_ENV, RunnerCapability, UNIX_EDITOR_HOST_CAPABILITY_ENV,
+        preflight_runner_capability_values,
     },
 };
 
@@ -51,10 +51,7 @@ fn assert_failed<Owner>(result: ConcreteProbeResult<Owner>, expected: &str) {
     let ConcreteProbeResult::Failed { reason } = result else {
         panic!("probe result must be failed");
     };
-    assert!(
-        reason.contains(expected),
-        "expected `{expected}` in `{reason}`"
-    );
+    assert!(reason.contains(expected), "expected `{expected}` in `{reason}`");
 }
 
 #[test]
@@ -64,13 +61,8 @@ fn gpu_facts_retain_exact_observation_and_owner() {
     let mut registry = CapabilityProbeRegistry::default();
     registry
         .register_available(
-            CapabilityProbeLease::from_probe(
-                ScenarioCapability::Gpu,
-                GPU_PROBE_ID,
-                gpu_facts(),
-                Rc::clone(&owner),
-            )
-            .unwrap(),
+            CapabilityProbeLease::from_probe(ScenarioCapability::Gpu, GPU_PROBE_ID, gpu_facts(), Rc::clone(&owner))
+                .unwrap(),
         )
         .unwrap();
     drop(owner);
@@ -80,8 +72,7 @@ fn gpu_facts_retain_exact_observation_and_owner() {
         environment_variable: GPU_CAPABILITY_ENV,
         required_value: "1",
     };
-    let summary =
-        preflight_runner_capability_values(&[requirement], &registry, |_| Some("1".into()));
+    let summary = preflight_runner_capability_values(&[requirement], &registry, |_| Some("1".into()));
     let CapabilityPreflightOutcome::Available { probe, .. } = &summary.outcomes()[0] else {
         panic!("GPU probe must be available");
     };
@@ -137,20 +128,14 @@ fn invalid_gpu_observations_are_not_available() {
 #[test]
 fn gpu_only_treats_no_adapter_as_unavailable() {
     let unavailable = classify_gpu_error(GpuError::NoAdapter(SelectionFailure::default()));
-    assert!(matches!(
-        unavailable,
-        ConcreteProbeResult::Unavailable { .. }
-    ));
+    assert!(matches!(unavailable, ConcreteProbeResult::Unavailable { .. }));
 
     for error in [
         GpuError::InvalidBackend("bad backend".to_owned()),
         GpuError::ShaderCompilation("bad shader".to_owned()),
         GpuError::Command("bad command".to_owned()),
     ] {
-        assert!(matches!(
-            classify_gpu_error(error),
-            ConcreteProbeResult::Failed { .. }
-        ));
+        assert!(matches!(classify_gpu_error(error), ConcreteProbeResult::Failed { .. }));
     }
 }
 
@@ -166,10 +151,7 @@ fn unix_editor_host_probe_distinguishes_absence_from_malformed_observation() {
         unix_editor_host_probe_for(true, "", "aarch64"),
         "empty operating-system",
     );
-    assert_failed(
-        unix_editor_host_probe_for(true, "macos", " "),
-        "empty operating-system",
-    );
+    assert_failed(unix_editor_host_probe_for(true, "macos", " "), "empty operating-system");
 }
 
 #[test]
@@ -187,13 +169,8 @@ fn unix_editor_host_probe_retains_the_exact_host_observation() {
     );
     assert_eq!(owner, ("macos".to_owned(), "aarch64".to_owned()));
 
-    let lease = CapabilityProbeLease::from_unix_editor_host_probe(
-        UNIX_EDITOR_HOST_PROBE_ID,
-        facts,
-        owner.0,
-        owner.1,
-    )
-    .unwrap();
+    let lease =
+        CapabilityProbeLease::from_unix_editor_host_probe(UNIX_EDITOR_HOST_PROBE_ID, facts, owner.0, owner.1).unwrap();
     assert_eq!(
         lease.unix_editor_host().unwrap(),
         ("macos".to_owned(), "aarch64".to_owned())
@@ -209,9 +186,7 @@ fn native_ffi_lookup_link_and_abi_faults_are_failed() {
         "lookup defect",
     );
     assert_failed(
-        native_ffi_probe_from_lookup(Ok(None), || {
-            panic!("path must not be read after missing symbol")
-        }),
+        native_ffi_probe_from_lookup(Ok(None), || panic!("path must not be read after missing symbol")),
         NATIVE_FFI_SYMBOL,
     );
     assert_failed(
@@ -263,10 +238,7 @@ fn dotnet_discovery_not_found_is_unavailable_but_other_faults_fail() {
         |_| panic!("canonicalization must not run"),
         |_| Ok(Cell::new(0_u32)),
     );
-    assert!(matches!(
-        unavailable,
-        ConcreteProbeResult::Unavailable { .. }
-    ));
+    assert!(matches!(unavailable, ConcreteProbeResult::Unavailable { .. }));
 
     for error in [
         HostfxrError::LoadFailed("bad image".to_owned()),
@@ -338,10 +310,7 @@ fn dotnet_success_retains_canonical_path_version_and_owner() {
 
 #[test]
 fn dotnet_version_requires_exact_host_fxr_layout() {
-    assert_eq!(
-        hostfxr_runtime_version(&hostfxr_path("10.0.1")).unwrap(),
-        "10.0.1"
-    );
+    assert_eq!(hostfxr_runtime_version(&hostfxr_path("10.0.1")).unwrap(), "10.0.1");
     assert!(
         hostfxr_runtime_version(Path::new("host/fxr/10.0.1/libhostfxr.so"))
             .unwrap_err()
@@ -401,14 +370,12 @@ fn collector_probes_each_requested_supported_capability_once() {
         |capability, _, registry| {
             calls.push(capability);
             match capability {
-                ScenarioCapability::Gpu => {
-                    registry.register_available(CapabilityProbeLease::from_probe(
-                        capability,
-                        GPU_PROBE_ID,
-                        gpu_facts(),
-                        Cell::new(1_u32),
-                    )?)
-                }
+                ScenarioCapability::Gpu => registry.register_available(CapabilityProbeLease::from_probe(
+                    capability,
+                    GPU_PROBE_ID,
+                    gpu_facts(),
+                    Cell::new(1_u32),
+                )?),
                 ScenarioCapability::UnixEditorHost => {
                     registry.register_available(CapabilityProbeLease::from_unix_editor_host_probe(
                         UNIX_EDITOR_HOST_PROBE_ID,
@@ -420,29 +387,25 @@ fn collector_probes_each_requested_supported_capability_once() {
                         "aarch64".to_owned(),
                     )?)
                 }
-                ScenarioCapability::NativeFfi => {
-                    registry.register_available(CapabilityProbeLease::from_probe(
-                        capability,
-                        NATIVE_FFI_PROBE_ID,
-                        CapabilityProbeFacts::NativeFfi {
-                            library_path: std::env::temp_dir().join("acceptance-host"),
-                            loaded_symbol: NATIVE_FFI_SYMBOL.to_owned(),
-                            abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1,
-                        },
-                        matching_marker as NativeFfiMarker,
-                    )?)
-                }
-                ScenarioCapability::Dotnet => {
-                    registry.register_available(CapabilityProbeLease::from_probe(
-                        capability,
-                        DOTNET_PROBE_ID,
-                        CapabilityProbeFacts::Dotnet {
-                            host_path: hostfxr_path("10.0.1"),
-                            runtime_version: "10.0.1".to_owned(),
-                        },
-                        Cell::new(3_u32),
-                    )?)
-                }
+                ScenarioCapability::NativeFfi => registry.register_available(CapabilityProbeLease::from_probe(
+                    capability,
+                    NATIVE_FFI_PROBE_ID,
+                    CapabilityProbeFacts::NativeFfi {
+                        library_path: std::env::temp_dir().join("acceptance-host"),
+                        loaded_symbol: NATIVE_FFI_SYMBOL.to_owned(),
+                        abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1,
+                    },
+                    matching_marker as NativeFfiMarker,
+                )?),
+                ScenarioCapability::Dotnet => registry.register_available(CapabilityProbeLease::from_probe(
+                    capability,
+                    DOTNET_PROBE_ID,
+                    CapabilityProbeFacts::Dotnet {
+                        host_path: hostfxr_path("10.0.1"),
+                        runtime_version: "10.0.1".to_owned(),
+                    },
+                    Cell::new(3_u32),
+                )?),
                 ScenarioCapability::CompleteDescendantContainment
                 | ScenarioCapability::Nativeaot
                 | ScenarioCapability::AndroidToolchain
@@ -465,8 +428,7 @@ fn collector_probes_each_requested_supported_capability_once() {
         ]
     );
 
-    let summary =
-        preflight_runner_capability_values(&requirements, &registry, |_| Some("1".into()));
+    let summary = preflight_runner_capability_values(&requirements, &registry, |_| Some("1".into()));
     assert!(
         summary
             .outcomes()
@@ -487,18 +449,14 @@ fn current_host_editor_probe_reports_a_typed_host_decision() {
         ExecutionTarget::new(AutomationMode::Automated, AcceptanceEnvironment::Editor),
     )
     .unwrap();
-    let summary =
-        preflight_runner_capability_values(&[requirement], &registry, |_| Some("1".into()));
+    let summary = preflight_runner_capability_values(&[requirement], &registry, |_| Some("1".into()));
     if cfg!(unix) {
         let CapabilityPreflightOutcome::Available { probe, .. } = &summary.outcomes()[0] else {
             panic!("the current Unix host must retain an available editor-host lease");
         };
         assert_eq!(
             probe.unix_editor_host().unwrap(),
-            (
-                std::env::consts::OS.to_owned(),
-                std::env::consts::ARCH.to_owned()
-            )
+            (std::env::consts::OS.to_owned(), std::env::consts::ARCH.to_owned())
         );
     } else {
         assert!(matches!(
@@ -531,8 +489,7 @@ fn current_process_native_ffi_probe_resolves_and_retains_exported_marker() {
         ExecutionTarget::new(AutomationMode::Automated, AcceptanceEnvironment::Managed),
     )
     .unwrap();
-    let summary =
-        preflight_runner_capability_values(&[requirement], &registry, |_| Some("1".into()));
+    let summary = preflight_runner_capability_values(&[requirement], &registry, |_| Some("1".into()));
     let CapabilityPreflightOutcome::Available { probe, .. } = &summary.outcomes()[0] else {
         panic!("current-process native FFI marker must be available");
     };
@@ -545,15 +502,9 @@ fn current_process_native_ffi_probe_resolves_and_retains_exported_marker() {
         panic!("native FFI probe must retain native FFI facts");
     };
     assert!(library_path.is_absolute());
-    assert_eq!(
-        library_path,
-        &std::env::current_exe().unwrap().canonicalize().unwrap()
-    );
+    assert_eq!(library_path, &std::env::current_exe().unwrap().canonicalize().unwrap());
     assert_eq!(loaded_symbol, NATIVE_FFI_SYMBOL);
-    assert_eq!(
-        *abi_marker,
-        acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1
-    );
+    assert_eq!(*abi_marker, acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1);
     let marker = probe.native_ffi_marker().unwrap();
     assert_eq!(marker(), acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1);
 }

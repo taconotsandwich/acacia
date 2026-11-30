@@ -5,17 +5,15 @@
 use acacia_core::AssetId;
 use acacia_editor_rs::graph_schema;
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, DescriptorRef, DynamicPortPolicy, EdgeKindDescriptor,
-    GraphAssetResolveError, GraphAssetResolver, GraphCapabilities, GraphCompileContext,
-    GraphCompiler, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphEdge, GraphEndpoint,
-    GraphId, GraphSchema, GraphSchemaProvider, GraphTargetProfile, GraphTemplate,
-    GraphTypeDescriptor, GraphValue, NodeCapabilities, NodeKindDescriptor, PortCapacity,
-    PortDescriptor, PortDirection, PortFlags, PortOrientation, PropertyDescriptor, descriptor,
-    exact_type_connection, refuse_self_connection,
+    ConnectionDecision, ConnectionEnd, DescriptorRef, DynamicPortPolicy, EdgeKindDescriptor, GraphAssetResolveError,
+    GraphAssetResolver, GraphCapabilities, GraphCompileContext, GraphCompiler, GraphDiagnostic, GraphDiagnostics,
+    GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphSchema, GraphSchemaProvider, GraphTargetProfile,
+    GraphTemplate, GraphTypeDescriptor, GraphValue, NodeCapabilities, NodeKindDescriptor, PortCapacity, PortDescriptor,
+    PortDirection, PortFlags, PortOrientation, PropertyDescriptor, descriptor, exact_type_connection,
+    refuse_self_connection,
 };
 use acacia_shader::{
-    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys,
-    shader_graph_domain,
+    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys, shader_graph_domain,
 };
 
 /// The key of the template a new Shader Graph asset starts as.
@@ -43,9 +41,7 @@ impl GraphSchemaProvider for ShaderGraphSchema {
             point_surfaces: Vec::new(),
             domain: shader_graph_domain(),
             version: SHADER_GRAPH_DOMAIN_VERSION,
-            capabilities: GraphCapabilities::VARIABLES
-                | GraphCapabilities::GROUPS
-                | GraphCapabilities::NOTES,
+            capabilities: GraphCapabilities::VARIABLES | GraphCapabilities::GROUPS | GraphCapabilities::NOTES,
             types: [
                 (Keys::TYPE_FLOAT, "Float"),
                 (Keys::TYPE_VEC2, "Vector 2"),
@@ -99,8 +95,7 @@ impl GraphSchemaProvider for ShaderGraphSchema {
         if let Some(refused) = refuse_self_connection(output, input) {
             return refused;
         }
-        let numeric =
-            |end: ConnectionEnd<'_>| NUMERIC_TYPES.contains(&end.port.data_type.key.as_str());
+        let numeric = |end: ConnectionEnd<'_>| NUMERIC_TYPES.contains(&end.port.data_type.key.as_str());
         let arithmetic_input = matches!(
             input.port.definition.key.as_str(),
             Keys::PORT_ARITHMETIC_A | Keys::PORT_ARITHMETIC_B
@@ -191,13 +186,7 @@ fn node_kind(
 }
 
 /// A constant: one output of its type and the value it holds.
-fn constant(
-    key: &str,
-    title: &str,
-    port_key: &str,
-    data_type: &str,
-    value: GraphValue,
-) -> NodeKindDescriptor {
+fn constant(key: &str, title: &str, port_key: &str, data_type: &str, value: GraphValue) -> NodeKindDescriptor {
     node_kind(
         key,
         title,
@@ -354,11 +343,7 @@ fn unlit_template() -> GraphTemplate {
         properties: Default::default(),
         extensions: Default::default(),
     };
-    let mut document = GraphDocument::new(
-        GraphId::new(),
-        shader_graph_domain(),
-        SHADER_GRAPH_DOMAIN_VERSION,
-    );
+    let mut document = GraphDocument::new(GraphId::new(), shader_graph_domain(), SHADER_GRAPH_DOMAIN_VERSION);
     document.nodes = vec![color, output];
     document.edges = vec![edge];
     GraphTemplate {

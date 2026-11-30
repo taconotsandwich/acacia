@@ -72,10 +72,7 @@ pub fn mount_for_node(
 /// under an immediate style: it has, unless every property it moves is held.
 fn reports(animation: &AnimationState, immediate: &[UiPropertyId]) -> bool {
     let tracks = &animation.timeline.tracks;
-    tracks.is_empty()
-        || tracks
-            .iter()
-            .any(|track| !immediate.contains(&track.property()))
+    tracks.is_empty() || tracks.iter().any(|track| !immediate.contains(&track.property()))
 }
 
 /// The animations `style` declares, mounted over the ones already running.
@@ -103,8 +100,7 @@ fn mount(
         viewport: media.viewport,
         safe_area: media.safe_area,
     };
-    let mut running: Vec<Option<AnimationState>> =
-        std::mem::take(mounted).into_iter().map(Some).collect();
+    let mut running: Vec<Option<AnimationState>> = std::mem::take(mounted).into_iter().map(Some).collect();
     for declared in keyframes::animations(style) {
         // An entry naming nothing, or naming a rule no sheet declares, holds
         // its place in the eight lists and moves nothing.
@@ -189,9 +185,7 @@ pub fn tick_animations_for_canvas(state: &mut MountedUiInstance, time_secs: f64)
         // That is also what leaves them showing under an animation that is
         // still waiting out its delay, or is over and fills nothing.
         for animation in mounted.iter() {
-            animation.restore_where(&mut node.computed_style, |id| {
-                !node.immediate_styles.contains(&id)
-            });
+            animation.restore_where(&mut node.computed_style, |id| !node.immediate_styles.contains(&id));
         }
 
         let mut any_layout = false;
@@ -208,9 +202,7 @@ pub fn tick_animations_for_canvas(state: &mut MountedUiInstance, time_secs: f64)
             // anyone watching only on frames some value of it shows.
             if reports(animation, &node.immediate_styles) {
                 for phase in animation.crossed(time_secs) {
-                    if *heard.get_or_insert_with(|| {
-                        motion_events::heard(dom, node_idx, UiEventId::Animation)
-                    }) {
+                    if *heard.get_or_insert_with(|| motion_events::heard(dom, node_idx, UiEventId::Animation)) {
                         owed.push((node_idx, UiEventKey::animation(&animation.name, phase)));
                     }
                 }
@@ -223,8 +215,7 @@ pub fn tick_animations_for_canvas(state: &mut MountedUiInstance, time_secs: f64)
                 if node.immediate_styles.contains(&segment.property) {
                     continue;
                 }
-                let sample =
-                    animation::sample(&mut node.computed_style, &segment, segment_elapsed_secs);
+                let sample = animation::sample(&mut node.computed_style, &segment, segment_elapsed_secs);
 
                 // A key inside a run ends a segment, not the animation: a
                 // promoted property is carried by the compositor for as long

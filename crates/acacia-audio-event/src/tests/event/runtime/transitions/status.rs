@@ -75,9 +75,7 @@ fn a_retrying_request_stays_preparing_and_stop_preserves_cancellation() {
         let id = begin(&mut h, with_transition(false));
         h.events.trigger_transition(id, "to-chorus", None).unwrap();
         if prepare {
-            h.audio
-                .try_send(AudioCommand::SetMasterVolume { volume: 1.0 })
-                .unwrap();
+            h.audio.try_send(AudioCommand::SetMasterVolume { volume: 1.0 }).unwrap();
             h.tick();
             assert_eq!(status(&h, id).phase, Preparing);
             assert_eq!(status(&h, id).start_sample, Some(24_000));
@@ -97,17 +95,12 @@ fn a_retrying_request_stays_preparing_and_stop_preserves_cancellation() {
 
 #[test]
 fn late_data_reports_waiting_or_a_committed_fade_then_the_actual_start() {
-    for policy in [
-        TransitionLatePolicy::WaitForReady,
-        TransitionLatePolicy::KeepDeadline,
-    ] {
+    for policy in [TransitionLatePolicy::WaitForReady, TransitionLatePolicy::KeepDeadline] {
         let mut h = Harness::new(16);
         let mut data = with_transition(true);
         data.timeline.transitions[0].quantization = Quantization::NextTick;
         let id = begin(&mut h, data);
-        h.events
-            .trigger_transition(id, "to-chorus", Some(policy))
-            .unwrap();
+        h.events.trigger_transition(id, "to-chorus", Some(policy)).unwrap();
         h.tick();
         let mut producer = super::super::layer_stream_seek::delay_replacement(&mut h, id, 1);
         h.render(256);

@@ -69,9 +69,7 @@ fn sky(luminance: f32) -> SkyCubemapSource {
 }
 
 fn skybox_enabled(world: &World) -> bool {
-    world
-        .get_resource::<Skybox>()
-        .is_some_and(|skybox| skybox.enabled)
+    world.get_resource::<Skybox>().is_some_and(|skybox| skybox.enabled)
 }
 
 #[test]
@@ -203,10 +201,7 @@ fn a_rejected_face_can_recover_under_the_same_asset_id() {
     });
 
     load_skybox_cubemap(&mut world);
-    assert_eq!(
-        world.resource::<SkyboxLoadState>().applied_for,
-        Some(selected)
-    );
+    assert_eq!(world.resource::<SkyboxLoadState>().applied_for, Some(selected));
 
     assert!(repaired.reload_with(rgba_face(4, 4)));
     load_skybox_cubemap(&mut world);

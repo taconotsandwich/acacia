@@ -7,13 +7,11 @@ use acacia_project::{manifest::ProjectManifest, scaffold};
 use crate::state::{AssetLifecycleState, ConsoleLevel, EditorState, Node};
 
 use super::{
-    EditorProjectError, EditorTargetHeal, canonicalize_node_file_script_fields,
-    existing_project_relative_file, load_asset_registry, load_native_script_behaviors,
-    load_reference_editor_metadata, load_script_behavior_manifest, prepare_editor_target,
-    project_import_service_for_project, recover_interrupted_package_refresh,
+    EditorProjectError, EditorTargetHeal, canonicalize_node_file_script_fields, existing_project_relative_file,
+    load_asset_registry, load_native_script_behaviors, load_reference_editor_metadata, load_script_behavior_manifest,
+    prepare_editor_target, project_import_service_for_project, recover_interrupted_package_refresh,
     refresh_data_asset_type_names, report_descriptor_manifest_status, resolve_engine_paths,
-    script_manifest_console_level, writable_project_relative_file,
-    write_directory_build_props_if_available,
+    script_manifest_console_level, writable_project_relative_file, write_directory_build_props_if_available,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -47,8 +45,7 @@ fn open_project(
     heal_diagnostics: HealDiagnostics,
 ) -> Result<(LoadedProjectInfo, ProjectImportService), EditorProjectError> {
     let project_dir = normalize_project_dir(path.as_ref())?;
-    recover_interrupted_package_refresh(&project_dir)
-        .map_err(EditorProjectError::PackageRefreshRecovery)?;
+    recover_interrupted_package_refresh(&project_dir).map_err(EditorProjectError::PackageRefreshRecovery)?;
     let manifest = ProjectManifest::load(&project_dir)?;
     // `Directory.Build.props` carries absolute engine paths and the globs that
     // hand the Roslyn generators their descriptors, so it is a product of this
@@ -64,11 +61,9 @@ fn open_project(
     let project_name = manifest.project.name.clone();
     let loaded_world = load_startup_world(&project_dir, &manifest)?;
     let assets = load_asset_registry(&import_service, &project_dir)?;
-    let script_behaviors =
-        load_script_behavior_manifest(&project_dir).and_then(|(behaviors, descriptor_status)| {
-            load_reference_editor_metadata(&project_dir)
-                .map(|metadata| (behaviors, descriptor_status, metadata))
-        });
+    let script_behaviors = load_script_behavior_manifest(&project_dir).and_then(|(behaviors, descriptor_status)| {
+        load_reference_editor_metadata(&project_dir).map(|metadata| (behaviors, descriptor_status, metadata))
+    });
     let viewport_status = loaded_world
         .as_ref()
         .map(|world| format!("Loaded startup world: {}", world.node_file.header.name))
@@ -131,8 +126,7 @@ fn open_project(
         state.set_nodes(Vec::new());
     }
     let project_has_scripts = assets.iter().any(|asset| {
-        asset.kind == "acacia.asset.script"
-            && asset.lifecycle_state != AssetLifecycleState::SourceMissing
+        asset.kind == "acacia.asset.script" && asset.lifecycle_state != AssetLifecycleState::SourceMissing
     });
     state.set_assets(assets);
     refresh_data_asset_type_names(state, &project_dir);
@@ -169,11 +163,9 @@ fn open_project(
             // console either way, at a level matching how actionable it is (a
             // never-built project is not a fault).
             let message = err.to_string();
-            state.set_reference_editor_metadata(
-                crate::state::SerializedReferenceEditorMetadata::from_field_map(
-                    &acacia_script_fields::field_map::FieldMapResource::new(),
-                ),
-            );
+            state.set_reference_editor_metadata(crate::state::SerializedReferenceEditorMetadata::from_field_map(
+                &acacia_script_fields::field_map::FieldMapResource::new(),
+            ));
             if has_native_behaviors {
                 state.set_script_behavior_manifest(Vec::new(), None);
             } else {
@@ -253,8 +245,7 @@ pub fn save_project_world_from_state(state: &mut EditorState) -> Result<(), Edit
     let Some(world_path) = state.world_document_path().map(str::to_string) else {
         return Err(EditorProjectError::NoStartupWorld);
     };
-    let (_, world_file) =
-        writable_project_relative_file(Path::new(state.project_path()), &world_path)?;
+    let (_, world_file) = writable_project_relative_file(Path::new(state.project_path()), &world_path)?;
     state.validate_and_sweep_reference_graphs()?;
     let mut node_file = state.to_node_file()?;
     canonicalize_node_file_script_fields(Path::new(state.project_path()), &mut node_file)?;
@@ -372,9 +363,5 @@ pub fn load_project_world_file(
 }
 
 fn nodes_from_file(node_file: NodeFile) -> Vec<Node> {
-    node_file
-        .nodes
-        .into_iter()
-        .map(Node::from_node_data)
-        .collect()
+    node_file.nodes.into_iter().map(Node::from_node_data).collect()
 }

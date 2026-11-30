@@ -8,27 +8,22 @@ use acacia_import::ProjectImportService;
 use crate::state::{AssetEntry, EditorState};
 
 use super::paths::{
-    apply_asset_file_moves, editor_asset_trash_file, existing_project_relative_file,
-    normalize_asset_file_name, normalize_asset_labels, normalize_asset_path,
-    open_project_dir_from_state, parse_asset_id, source_path_from_registry_path,
-    writable_project_relative_file, write_project_file_atomically,
+    apply_asset_file_moves, editor_asset_trash_file, existing_project_relative_file, normalize_asset_file_name,
+    normalize_asset_labels, normalize_asset_path, open_project_dir_from_state, parse_asset_id,
+    source_path_from_registry_path, writable_project_relative_file, write_project_file_atomically,
 };
 use super::scripts::normalize_script_class_name;
 use super::{
-    AssetFileMove, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
-    EditorProjectError, asset_entries_from_store, asset_entry_from_registry_entry,
-    begin_journaled_asset_write, commit_project_asset_write, committed_generation,
-    import_project_asset_sources, load_asset_registry_with_scan, load_data_asset_manifest,
-    refresh_data_asset_type_names, stale_source_paths_from_assets,
-    validate_asset_registry_for_project,
+    AssetFileMove, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
+    asset_entries_from_store, asset_entry_from_registry_entry, begin_journaled_asset_write, commit_project_asset_write,
+    committed_generation, import_project_asset_sources, load_asset_registry_with_scan, load_data_asset_manifest,
+    refresh_data_asset_type_names, stale_source_paths_from_assets, validate_asset_registry_for_project,
 };
 
 #[path = "asset_registry/csharp_rename.rs"]
 mod csharp_rename;
 
-use csharp_rename::{
-    is_csharp_source_move, prepare_script_class_rename, report_script_rename_outcome,
-};
+use csharp_rename::{is_csharp_source_move, prepare_script_class_rename, report_script_rename_outcome};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ProjectAssetRefreshMode {
@@ -83,9 +78,7 @@ pub fn refresh_project_assets_with_options(
 
     let imported_count = match options.mode {
         ProjectAssetRefreshMode::ScanOnly => 0,
-        ProjectAssetRefreshMode::ImportStale => {
-            import_project_asset_sources(service, state, stale_source_paths)?.len()
-        }
+        ProjectAssetRefreshMode::ImportStale => import_project_asset_sources(service, state, stale_source_paths)?.len(),
     };
     let asset_count = state.snapshot().assets.len();
 
@@ -94,10 +87,7 @@ pub fn refresh_project_assets_with_options(
             state.report_info("Asset registry refreshed.", "assets");
         }
         ProjectAssetRefreshMode::ImportStale if imported_count == 0 => {
-            state.report_info(
-                "Asset registry refreshed; no stale assets to reimport.",
-                "assets",
-            );
+            state.report_info("Asset registry refreshed; no stale assets to reimport.", "assets");
         }
         ProjectAssetRefreshMode::ImportStale => {
             state.report_info(
@@ -126,10 +116,7 @@ pub fn rescan_project_assets(
     let project_dir = open_project_dir_from_state(state)?;
     let assets = load_asset_registry_with_scan(service, &project_dir, AssetLifecycleScan::Full)?;
     let generation = import_generation(&project_dir)?;
-    state.set_refreshed_assets(
-        assets,
-        asset_replays_stranded(generation.as_ref(), asset_replays_from),
-    );
+    state.set_refreshed_assets(assets, asset_replays_stranded(generation.as_ref(), asset_replays_from));
     refresh_data_asset_type_names(state, &project_dir);
     state.report_info("Asset registry refreshed.", "assets");
     Ok(())
@@ -149,10 +136,7 @@ pub fn refresh_project_assets_after_script_build(
     super::managed_importers::refresh_managed_importers(service, &project_dir)?;
     let assets = load_asset_registry_with_scan(service, &project_dir, AssetLifecycleScan::Fast)?;
     let generation = import_generation(&project_dir)?;
-    state.set_refreshed_assets(
-        assets,
-        asset_replays_stranded(generation.as_ref(), asset_replays_from),
-    );
+    state.set_refreshed_assets(assets, asset_replays_stranded(generation.as_ref(), asset_replays_from));
     refresh_data_asset_type_names(state, &project_dir);
     Ok(())
 }
@@ -160,20 +144,13 @@ pub fn refresh_project_assets_after_script_build(
 /// Whether asset file operations that replay from `replays_from` never can
 /// again: undo and redo require the project's import generation, `generation`,
 /// to be the one they replay from, and something else published another.
-pub(crate) fn asset_replays_stranded(
-    generation: Option<&Sha256Digest>,
-    replays_from: Option<&Sha256Digest>,
-) -> bool {
+pub(crate) fn asset_replays_stranded(generation: Option<&Sha256Digest>, replays_from: Option<&Sha256Digest>) -> bool {
     replays_from.is_some_and(|replays_from| generation != Some(replays_from))
 }
 
 /// The import generation the project's store holds, if it has one yet.
-pub(crate) fn import_generation(
-    project_dir: &Path,
-) -> Result<Option<Sha256Digest>, EditorProjectError> {
-    Ok(ProjectImportStore::open(project_dir)?
-        .generation_sha256()
-        .cloned())
+pub(crate) fn import_generation(project_dir: &Path) -> Result<Option<Sha256Digest>, EditorProjectError> {
+    Ok(ProjectImportStore::open(project_dir)?.generation_sha256().cloned())
 }
 
 pub fn register_project_asset(
@@ -301,13 +278,7 @@ fn move_project_asset_with_write(
     if target_file.exists() {
         return Err(EditorProjectError::AssetPathExists(target_path.to_owned()));
     }
-    let script_rename = prepare_script_class_rename(
-        id,
-        &source_file_path,
-        target_path,
-        &source_file,
-        &target_file,
-    )?;
+    let script_rename = prepare_script_class_rename(id, &source_file_path, target_path, &source_file, &target_file)?;
     if let Some(parent) = target_file.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -388,13 +359,7 @@ fn move_project_asset_journaled_with_write(
     if target_file.exists() {
         return Err(EditorProjectError::AssetPathExists(target_path.to_owned()));
     }
-    let script_rename = prepare_script_class_rename(
-        id,
-        &source_file_path,
-        target_path,
-        &source_file,
-        &target_file,
-    )?;
+    let script_rename = prepare_script_class_rename(id, &source_file_path, target_path, &source_file, &target_file)?;
     let file_move = AssetFileMove {
         from: source_file.clone(),
         to: target_file.clone(),
@@ -452,9 +417,7 @@ fn retarget_project_source(
 ) -> Result<(), EditorProjectError> {
     match registry.retarget_project_source(id, target_path) {
         Ok(()) => Ok(()),
-        Err(acacia_asset::AssetRegistryError::Duplicate(path)) => {
-            Err(EditorProjectError::AssetPathExists(path))
-        }
+        Err(acacia_asset::AssetRegistryError::Duplicate(path)) => Err(EditorProjectError::AssetPathExists(path)),
         Err(error) => Err(error.into()),
     }
 }
@@ -496,8 +459,7 @@ pub fn delete_project_asset(
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
     if removed_entry.path() == source_path_from_registry_path(removed_entry.path())
-        && let Ok((_, asset_file)) =
-            existing_project_relative_file(&project_dir, removed_entry.path())
+        && let Ok((_, asset_file)) = existing_project_relative_file(&project_dir, removed_entry.path())
         && asset_file.is_file()
     {
         std::fs::remove_file(asset_file)?;
@@ -529,8 +491,7 @@ pub fn delete_project_asset_journaled(
 
     let mut moves = Vec::new();
     if removed_entry.path() == source_path_from_registry_path(removed_entry.path())
-        && let Ok((_, asset_file)) =
-            existing_project_relative_file(&project_dir, removed_entry.path())
+        && let Ok((_, asset_file)) = existing_project_relative_file(&project_dir, removed_entry.path())
         && asset_file.is_file()
     {
         let trash_file = editor_asset_trash_file(&project_dir, &removed_entry);

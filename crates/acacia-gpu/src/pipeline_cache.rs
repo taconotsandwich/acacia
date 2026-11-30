@@ -7,13 +7,10 @@ use worker::Compilation;
 
 use crate::api::{
     self, ColorTargetState, ComputePipeline, ComputePipelineDescriptor as DeviceComputeDescriptor,
-    FragmentState as DeviceFragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    RenderPipeline, RenderPipelineDescriptor as DeviceRenderDescriptor, VertexBufferLayout,
-    VertexState as DeviceVertexState,
+    FragmentState as DeviceFragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline,
+    RenderPipelineDescriptor as DeviceRenderDescriptor, VertexBufferLayout, VertexState as DeviceVertexState,
 };
-use crate::handle::{
-    BindGroupLayoutHandle, ComputePipelineHandle, RenderPipelineHandle, ShaderModuleHandle,
-};
+use crate::handle::{BindGroupLayoutHandle, ComputePipelineHandle, RenderPipelineHandle, ShaderModuleHandle};
 use crate::slot_map::SlotMap;
 use crate::{BindGroupStore, GpuDevice, GpuError, ShaderModuleStore};
 use crate::{DepthStencilState, MultisampleState, PrimitiveState};
@@ -183,11 +180,7 @@ impl PipelineCache {
     }
 
     fn core(&self) -> Arc<Mutex<Core>> {
-        self.view
-            .lock()
-            .expect("pipeline cache view poisoned")
-            .core
-            .clone()
+        self.view.lock().expect("pipeline cache view poisoned").core.clone()
     }
 
     pub(crate) fn for_device(&self, device: crate::GpuDeviceId) -> Self {
@@ -198,9 +191,7 @@ impl PipelineCache {
         let core = gpu.pipelines.core();
         let mut view = self.view.lock().expect("pipeline cache view poisoned");
         if view.device.is_some_and(|device| device != gpu.id()) {
-            return Err(GpuError::Command(
-                "pipeline cache used on another device".into(),
-            ));
+            return Err(GpuError::Command("pipeline cache used on another device".into()));
         }
         view.core = core.clone();
         view.device = Some(gpu.id());
@@ -223,10 +214,7 @@ impl PipelineCache {
         {
             return Ok(layout.alias());
         }
-        let raw = gpu.checked(
-            gpu.raw_device()
-                .create_bind_group_layout(&descriptor.to_rhi()),
-        )?;
+        let raw = gpu.checked(gpu.raw_device().create_bind_group_layout(&descriptor.to_rhi()))?;
         let layout = api::BindGroupLayout::new(raw, gpu.raw_device().clone(), &entries);
         let alias = layout.alias();
         data.layouts.push(layout);
@@ -235,10 +223,7 @@ impl PipelineCache {
 
     /// Keep first-use creation nonblocking while recording a frame.
     pub fn rendering() -> PipelineRenderScope {
-        PipelineRenderScope(
-            RENDERING.with(|value| value.replace(true)),
-            std::marker::PhantomData,
-        )
+        PipelineRenderScope(RENDERING.with(|value| value.replace(true)), std::marker::PhantomData)
     }
 
     pub(crate) fn initialize<T>(&self, operation: impl FnOnce() -> T) -> T {
@@ -267,11 +252,7 @@ impl PipelineCache {
         let shaders = shaders.lock().expect("shader cache poisoned");
         statistics.shader_builds = shaders.builds;
         statistics.shader_hits = shaders.hits;
-        statistics.live_shader_modules = shaders
-            .entries
-            .iter()
-            .filter(|(_, module)| module.is_live())
-            .count();
+        statistics.live_shader_modules = shaders.entries.iter().filter(|(_, module)| module.is_live()).count();
         statistics
     }
 
@@ -357,21 +338,20 @@ impl PipelineCache {
         request.check_device(gpu)?;
         let mut data = core.lock().expect("pipeline cache poisoned");
         let mut miss = false;
-        let compilation =
-            if let Some(entry) = data.render.iter().find(|entry| entry.key == request.key) {
-                let pipeline = entry.pipeline.clone();
-                data.statistics.hits += 1;
-                pipeline
-            } else {
-                miss = true;
-                let compilation = Arc::new(Compilation::new());
-                data.render.push(NativeRenderEntry {
-                    key: request.key.clone(),
-                    pipeline: compilation.clone(),
-                });
-                data.statistics.queued += 1;
-                compilation
-            };
+        let compilation = if let Some(entry) = data.render.iter().find(|entry| entry.key == request.key) {
+            let pipeline = entry.pipeline.clone();
+            data.statistics.hits += 1;
+            pipeline
+        } else {
+            miss = true;
+            let compilation = Arc::new(Compilation::new());
+            data.render.push(NativeRenderEntry {
+                key: request.key.clone(),
+                pipeline: compilation.clone(),
+            });
+            data.statistics.queued += 1;
+            compilation
+        };
         drop(data);
         if miss {
             let request = request.clone();
@@ -481,21 +461,20 @@ impl PipelineCache {
         request.check_device(gpu)?;
         let mut data = core.lock().expect("pipeline cache poisoned");
         let mut miss = false;
-        let compilation =
-            if let Some(entry) = data.compute.iter().find(|entry| entry.key == request.key) {
-                let pipeline = entry.pipeline.clone();
-                data.statistics.hits += 1;
-                pipeline
-            } else {
-                miss = true;
-                let compilation = Arc::new(Compilation::new());
-                data.compute.push(NativeComputeEntry {
-                    key: request.key.clone(),
-                    pipeline: compilation.clone(),
-                });
-                data.statistics.queued += 1;
-                compilation
-            };
+        let compilation = if let Some(entry) = data.compute.iter().find(|entry| entry.key == request.key) {
+            let pipeline = entry.pipeline.clone();
+            data.statistics.hits += 1;
+            pipeline
+        } else {
+            miss = true;
+            let compilation = Arc::new(Compilation::new());
+            data.compute.push(NativeComputeEntry {
+                key: request.key.clone(),
+                pipeline: compilation.clone(),
+            });
+            data.statistics.queued += 1;
+            compilation
+        };
         drop(data);
         if miss {
             let gpu = gpu.clone();
@@ -503,10 +482,7 @@ impl PipelineCache {
             compilation.enqueue(move || {
                 let mut timing = CompileTiming::new(core, false);
                 let result = gpu
-                    .checked(
-                        gpu.raw_device()
-                            .create_compute_pipeline(&request.descriptor),
-                    )
+                    .checked(gpu.raw_device().create_compute_pipeline(&request.descriptor))
                     .map(|raw| api::ComputePipeline::new(raw, gpu.raw_device().clone()));
                 // Capture the whole request so queued work retains its shaders and layouts.
                 drop(request);

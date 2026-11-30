@@ -3,8 +3,8 @@ use std::ops::Deref;
 
 use acacia_ecs::{Borrow, Resource, World};
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionScroll, UiEventId, UiEventKey,
-    UiEventPhase, UiPropertyId, UiValue,
+    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionScroll, UiEventId, UiEventKey, UiEventPhase,
+    UiPropertyId, UiValue,
 };
 use acacia_ui_paint::UiScreenCameraAuthoringPreview;
 use acacia_window::WindowId;
@@ -41,11 +41,7 @@ pub mod transitions;
 ///
 /// The z-index sort is stable, so siblings on the same layer keep the visual
 /// order the traversal handed them.
-pub fn for_each_child_in_paint_order(
-    view: MountedDom<'_>,
-    parent: u32,
-    mut visit: impl FnMut(u32),
-) {
+pub fn for_each_child_in_paint_order(view: MountedDom<'_>, parent: u32, mut visit: impl FnMut(u32)) {
     let children = view.visual_children(parent);
     let Some(&first) = children.first() else {
         return;
@@ -100,29 +96,24 @@ use canvas_sync::UiCanvasSyncScratch;
 use canvas_sync::mark_canvas_layout_dirty;
 pub use canvas_sync::resolve_css_href;
 pub use canvas_sync::{
-    UICanvasBuildConfig, build_canvas_state_from_doc, replace_canvas_state_document,
-    ui_canvas_sync_system,
+    UICanvasBuildConfig, build_canvas_state_from_doc, replace_canvas_state_document, ui_canvas_sync_system,
 };
 pub use focus::{UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind};
 pub use hit_test::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};
 pub use layout::ui_layout_system;
 use layout::{
-    authoring_screen_camera_target, canvas_layout_size, canvas_window_placement,
-    screen_camera_viewport_for_state, screen_camera_viewports_into, window_logical_sizes_into,
-    window_physical_size_scales_into, window_safe_areas_into, window_scale_factors_into,
+    authoring_screen_camera_target, canvas_layout_size, canvas_window_placement, screen_camera_viewport_for_state,
+    screen_camera_viewports_into, window_logical_sizes_into, window_physical_size_scales_into, window_safe_areas_into,
+    window_scale_factors_into,
 };
 #[cfg(test)]
-use layout::{
-    canvas_viewport_size, screen_space_rect, text_direction, text_measure_key, width_bucket,
-};
+use layout::{canvas_viewport_size, screen_space_rect, text_direction, text_measure_key, width_bucket};
 pub use motion::ui_motion_frame_system;
 pub use popup::{ui_popup_placement_system, ui_popup_state_system};
 pub use semantics::ui_semantics_system;
 #[cfg(test)]
 use style::resolve_styles_for_canvas;
-pub use style::{
-    UiMediaPreferences, ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system,
-};
+pub use style::{UiMediaPreferences, ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system};
 pub use surface::ui_surface_layout_system;
 pub use text::{ui_font_asset_sync_system, ui_text_shaping_system};
 pub use transitions::UiTransitionScratch;
@@ -190,9 +181,7 @@ impl UiFrameContext {
 }
 
 pub fn ui_frame_context_system(world: &mut World) {
-    let mut context = world
-        .remove_resource::<UiFrameContext>()
-        .unwrap_or_default();
+    let mut context = world.remove_resource::<UiFrameContext>().unwrap_or_default();
     context.rebuild(world);
     world.insert_resource(context);
 }
@@ -227,11 +216,7 @@ pub fn ui_frame_context(world: &World) -> impl Deref<Target = UiFrameContext> + 
 /// back out for a box the layout already placed. A world-space canvas is not a
 /// rectangle on any window and answers nothing, which is the same answer the
 /// pointer path gives it, and so does a node the layout has not placed.
-pub fn node_window_rect(
-    world: &World,
-    state: &crate::mounted::MountedUiInstance,
-    node: u32,
-) -> Option<[f32; 4]> {
+pub fn node_window_rect(world: &World, state: &crate::mounted::MountedUiInstance, node: u32) -> Option<[f32; 4]> {
     let layout = state.layout_rect(node)?;
     let (placement, (layout_width, layout_height)) = canvas_window_frame(world, state)?;
     if layout_width <= 0.0 || layout_height <= 0.0 {
@@ -249,10 +234,7 @@ pub fn node_window_rect(
 
 /// Where a canvas sits on its window, and the size its layout was measured
 /// against: the two things that carry a laid-out box onto the window.
-pub fn canvas_window_frame(
-    world: &World,
-    state: &crate::mounted::MountedUiInstance,
-) -> Option<([f32; 4], (f32, f32))> {
+pub fn canvas_window_frame(world: &World, state: &crate::mounted::MountedUiInstance) -> Option<([f32; 4], (f32, f32))> {
     let frame_context = ui_frame_context(world);
     let (placement, (viewport_width, viewport_height)) = canvas_window_placement(
         state,
@@ -260,10 +242,7 @@ pub fn canvas_window_frame(
         frame_context.authoring_preview.as_ref(),
         &frame_context.camera_viewports,
     )?;
-    Some((
-        placement,
-        canvas_layout_size(state, viewport_width, viewport_height),
-    ))
+    Some((placement, canvas_layout_size(state, viewport_width, viewport_height)))
 }
 
 // ---------------------------------------------------------------------------
@@ -287,14 +266,7 @@ pub fn push_ui_event(
     let Some(stream) = stream else {
         return;
     };
-    stream.push(
-        canvas,
-        source,
-        window.0,
-        key,
-        modifiers,
-        UiActionPayload::new(payload),
-    );
+    stream.push(canvas, source, window.0, key, modifiers, UiActionPayload::new(payload));
 }
 
 /// Publish what the box `node` took from a scroll, and leave it unsettled

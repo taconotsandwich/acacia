@@ -8,9 +8,7 @@ fn query_key(app: &App, entity: Entity) -> MotionMatchQueryKey {
     let animator = app.world.get::<Animator3D>(entity).unwrap();
     let graph = animator.graph_instance.graph.get().unwrap();
     let GraphNode::MotionMatch {
-        db_id,
-        state_offset,
-        ..
+        db_id, state_offset, ..
     } = graph.nodes[0]
     else {
         panic!("the motion scene's graph starts with its motion-matching node");
@@ -26,24 +24,14 @@ fn query_key(app: &App, entity: Entity) -> MotionMatchQueryKey {
 /// template's database. Returns the animator and that database.
 fn spawn_motion_animator(app: &mut App, template: Entity) -> (Entity, Arc<MotionDatabase>) {
     let mut animator = app.world.get::<Animator3D>(template).unwrap().clone();
-    let mut graph = animator
-        .graph_instance
-        .graph
-        .get()
-        .unwrap()
-        .as_ref()
-        .clone();
+    let mut graph = animator.graph_instance.graph.get().unwrap().as_ref().clone();
     let database_id = AssetId::new();
     let GraphNode::MotionMatch { db_id, .. } = &mut graph.nodes[0] else {
         panic!("the motion scene's graph starts with its motion-matching node");
     };
     let template_id = std::mem::replace(db_id, database_id);
     let server = app.world.resource_mut::<AssetServer>();
-    let copy = server
-        .get_handle::<MotionDatabase>(template_id)
-        .unwrap()
-        .get()
-        .unwrap();
+    let copy = server.get_handle::<MotionDatabase>(template_id).unwrap().get().unwrap();
     let database = crate::test_assets::load(server, database_id, copy.as_ref())
         .get()
         .unwrap();
@@ -53,12 +41,7 @@ fn spawn_motion_animator(app: &mut App, template: Entity) -> (Entity, Arc<Motion
     app.world.insert(entity, skeleton);
     app.world.insert(entity, animator);
     app.world.insert(entity, PoseOutput::new(1));
-    app.world.insert(
-        entity,
-        SkinningData {
-            matrices: Vec::new(),
-        },
-    );
+    app.world.insert(entity, SkinningData { matrices: Vec::new() });
     (entity, database)
 }
 

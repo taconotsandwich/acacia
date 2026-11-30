@@ -18,22 +18,10 @@ fn unsupported_profile_results_are_absence_not_probe_failures() {
 
 #[test]
 fn video_queue_dependencies_require_vulkan_1_1_with_sync2_or_vulkan_1_3() {
-    assert!(!video_queue_dependencies_available(
-        vk::API_VERSION_1_0,
-        true
-    ));
-    assert!(video_queue_dependencies_available(
-        vk::API_VERSION_1_1,
-        true
-    ));
-    assert!(!video_queue_dependencies_available(
-        vk::API_VERSION_1_2,
-        false
-    ));
-    assert!(video_queue_dependencies_available(
-        vk::API_VERSION_1_3,
-        false
-    ));
+    assert!(!video_queue_dependencies_available(vk::API_VERSION_1_0, true));
+    assert!(video_queue_dependencies_available(vk::API_VERSION_1_1, true));
+    assert!(!video_queue_dependencies_available(vk::API_VERSION_1_2, false));
+    assert!(video_queue_dependencies_available(vk::API_VERSION_1_3, false));
 }
 
 #[test]

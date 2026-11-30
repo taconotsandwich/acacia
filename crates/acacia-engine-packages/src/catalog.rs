@@ -202,15 +202,11 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
             .map(|raw| {
                 let runtime_features = raw.runtime_features;
                 let import_features = inherit_features(raw.import_features, &runtime_features);
-                let scripting_features =
-                    inherit_features(raw.scripting_features, &runtime_features);
+                let scripting_features = inherit_features(raw.scripting_features, &runtime_features);
                 let editor_features = raw.editor_features;
-                let editor_manifest_features =
-                    inherit_features(raw.editor_manifest_features, &editor_features);
-                let editor_runtime_features =
-                    inherit_features(raw.editor_runtime_features, &editor_features);
-                let editor_app_features =
-                    inherit_features(raw.editor_app_features, &editor_features);
+                let editor_manifest_features = inherit_features(raw.editor_manifest_features, &editor_features);
+                let editor_runtime_features = inherit_features(raw.editor_runtime_features, &editor_features);
+                let editor_app_features = inherit_features(raw.editor_app_features, &editor_features);
                 EnginePackageSpec {
                     id: leak_string(raw.id),
                     display_name: leak_string(raw.display_name),
@@ -235,12 +231,8 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     runtime_feature_entries: leak_string_slice(raw.runtime_feature_entries),
                     import_feature_entries: leak_string_slice(raw.import_feature_entries),
                     scripting_feature_entries: leak_string_slice(raw.scripting_feature_entries),
-                    editor_manifest_feature_entries: leak_string_slice(
-                        raw.editor_manifest_feature_entries,
-                    ),
-                    editor_runtime_feature_entries: leak_string_slice(
-                        raw.editor_runtime_feature_entries,
-                    ),
+                    editor_manifest_feature_entries: leak_string_slice(raw.editor_manifest_feature_entries),
+                    editor_runtime_feature_entries: leak_string_slice(raw.editor_runtime_feature_entries),
                     editor_cli_feature_entries: leak_string_slice(raw.editor_cli_feature_entries),
                     build_feature_entries: leak_string_slice(raw.build_feature_entries),
                     import_cli_feature_entries: leak_string_slice(raw.import_cli_feature_entries),
@@ -339,11 +331,7 @@ fn leak_bundle_artifact_slice(values: Vec<String>) -> &'static [BundleArtifact] 
 }
 
 fn inherit_features(values: Vec<String>, inherited: &[String]) -> Vec<String> {
-    if values.is_empty() {
-        inherited.to_vec()
-    } else {
-        values
-    }
+    if values.is_empty() { inherited.to_vec() } else { values }
 }
 
 fn parse_package_kind(value: &str) -> EnginePackageKind {

@@ -1,12 +1,10 @@
 use crate::session::EditorSession;
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::WorldDocumentRoute,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::WorldDocumentRoute};
 
 use crate::{
     host::{
-        command_response, no_world_document_response, optional_string_arg,
-        queries::world as snapshot_queries, string_arg,
+        command_response, no_world_document_response, optional_string_arg, queries::world as snapshot_queries,
+        string_arg,
     },
     session::EditorCommandStatus,
 };
@@ -17,26 +15,16 @@ pub(in crate::host) fn dispatch(
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
     match route {
-        WorldDocumentRoute::WorldWorldDocumentCurrent => {
-            snapshot_queries::document_current(&host.snapshot())
-        }
+        WorldDocumentRoute::WorldWorldDocumentCurrent => snapshot_queries::document_current(&host.snapshot()),
         WorldDocumentRoute::WorldWorldDocumentNew => host.world_new_route(request),
         WorldDocumentRoute::WorldWorldDocumentOpen => host.world_open_route(request),
         WorldDocumentRoute::WorldWorldDocumentSave => host.world_save_route(request),
         WorldDocumentRoute::WorldWorldDocumentSaveAs => host.world_save_as_route(request),
         WorldDocumentRoute::WorldWorldDocumentClose => host.world_close_route(request),
-        WorldDocumentRoute::WorldWorldDocumentPath => {
-            snapshot_queries::document_path(&host.snapshot(), request)
-        }
-        WorldDocumentRoute::WorldWorldDocumentName => {
-            snapshot_queries::document_name(&host.snapshot(), request)
-        }
-        WorldDocumentRoute::WorldWorldDocumentIsDirty => {
-            snapshot_queries::document_is_dirty(&host.snapshot(), request)
-        }
-        WorldDocumentRoute::WorldWorldDocumentRoots => {
-            snapshot_queries::document_roots(&host.snapshot(), request)
-        }
+        WorldDocumentRoute::WorldWorldDocumentPath => snapshot_queries::document_path(&host.snapshot(), request),
+        WorldDocumentRoute::WorldWorldDocumentName => snapshot_queries::document_name(&host.snapshot(), request),
+        WorldDocumentRoute::WorldWorldDocumentIsDirty => snapshot_queries::document_is_dirty(&host.snapshot(), request),
+        WorldDocumentRoute::WorldWorldDocumentRoots => snapshot_queries::document_roots(&host.snapshot(), request),
     }
 }
 
@@ -91,10 +79,7 @@ impl EditorSession {
         command_response(self.close_world_document(), None)
     }
 
-    fn validate_world_document_id_arg(
-        &self,
-        request: &EditorHostRequest,
-    ) -> Result<(), EditorHostResponse> {
+    fn validate_world_document_id_arg(&self, request: &EditorHostRequest) -> Result<(), EditorHostResponse> {
         let id = string_arg(request, "id")?;
         let Some(current_id) = self.world_document_id() else {
             return Err(no_world_document_response());

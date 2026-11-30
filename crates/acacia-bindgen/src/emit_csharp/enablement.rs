@@ -36,12 +36,8 @@ pub(super) fn emit(model: &ApiModel) -> Vec<(String, String)> {
         )
         .unwrap();
         out.push_str("    public bool Enabled\n    {\n");
-        out.push_str(
-            "        get => global::Acacia.Engine.NativeComponentEnablement.Read(this);\n",
-        );
-        out.push_str(
-            "        set => global::Acacia.Engine.NativeComponentEnablement.Write(this, value);\n",
-        );
+        out.push_str("        get => global::Acacia.Engine.NativeComponentEnablement.Read(this);\n");
+        out.push_str("        set => global::Acacia.Engine.NativeComponentEnablement.Write(this, value);\n");
         out.push_str("    }\n}\n");
         write_package_endif(&mut out, package);
         files.push((format!("Engine/Enablement/{name}.g.cs"), out));

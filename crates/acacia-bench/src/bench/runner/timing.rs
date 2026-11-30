@@ -24,9 +24,7 @@ pub(super) fn timing_reason(
     quiet_reason(session)
 }
 
-fn quiet_reason(
-    session: &mut Option<Result<super::super::quiet::Session, String>>,
-) -> Option<String> {
+fn quiet_reason(session: &mut Option<Result<super::super::quiet::Session, String>>) -> Option<String> {
     match session.as_mut()? {
         Ok(session) => session.reason(),
         Err(error) => Some(error.clone()),

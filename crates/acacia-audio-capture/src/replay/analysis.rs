@@ -14,9 +14,7 @@ impl AudioCommandReplay {
         path: impl AsRef<std::path::Path>,
     ) -> Result<acacia_audio_mixer::AudioCaptureStatus, acacia_audio_core::AudioError> {
         if !self.is_finished() {
-            return Err(super::invalid(
-                "captures can be exported after replay finishes",
-            ));
+            return Err(super::invalid("captures can be exported after replay finishes"));
         }
         match self.context.analyzers.reader_mut(analyzer) {
             Some(AnalyzerReader::FileCapture(capture)) => capture.export(path.as_ref()),
@@ -24,10 +22,7 @@ impl AudioCommandReplay {
         }
     }
 
-    pub fn recording_status(
-        &self,
-        analyzer: u64,
-    ) -> Option<acacia_audio_pcm::recording::AudioRecordingStatus> {
+    pub fn recording_status(&self, analyzer: u64) -> Option<acacia_audio_pcm::recording::AudioRecordingStatus> {
         match self.context.analyzers.reader(analyzer)? {
             AnalyzerReader::Recording(reader) => Some(reader.status()),
             _ => None,
@@ -42,9 +37,7 @@ impl AudioCommandReplay {
         analyzer: u64,
     ) -> Result<acacia_audio_pcm::recording::AudioRecordedClip, acacia_audio_core::AudioError> {
         if !self.is_finished() {
-            return Err(super::invalid(
-                "recordings can be taken after replay finishes",
-            ));
+            return Err(super::invalid("recordings can be taken after replay finishes"));
         }
         self.context
             .analyzers

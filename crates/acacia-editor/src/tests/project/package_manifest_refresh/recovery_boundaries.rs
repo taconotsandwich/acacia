@@ -9,9 +9,7 @@ fn recorded_candidate_before_head_publication_recovers_original_state() {
     let original_head = commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
-    let mut write = refresh
-        .begin_import_write()
-        .expect("begin fenced candidate write");
+    let mut write = refresh.begin_import_write().expect("begin fenced candidate write");
     write
         .registry_mut()
         .register_authored_source("assets/candidate.bin", "TestAsset")
@@ -82,12 +80,9 @@ fn committed_recovery_republishes_candidate_when_current_head_is_original() {
     let original_head = commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
-    let (candidate_head, import_lease) =
-        record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
+    let (candidate_head, import_lease) = record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
     assert_eq!(
-        refresh
-            .mark_committed(Some(&candidate_head))
-            .expect("mark committed"),
+        refresh.mark_committed(Some(&candidate_head)).expect("mark committed"),
         None
     );
     let (_store, import_lease) = import_lease
@@ -122,12 +117,9 @@ fn committed_recovery_rejects_a_missing_candidate_generation() {
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
-    let (candidate_head, import_lease) =
-        record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
+    let (candidate_head, import_lease) = record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
     assert_eq!(
-        refresh
-            .mark_committed(Some(&candidate_head))
-            .expect("mark committed"),
+        refresh.mark_committed(Some(&candidate_head)).expect("mark committed"),
         None
     );
     let generation = refresh
@@ -141,8 +133,8 @@ fn committed_recovery_rejects_a_missing_candidate_generation() {
     drop(import_lease);
     drop(refresh);
 
-    let error = recover_interrupted_package_refresh(project.path())
-        .expect_err("missing committed generation must fail closed");
+    let error =
+        recover_interrupted_package_refresh(project.path()).expect_err("missing committed generation must fail closed");
 
     assert!(error.contains("validate committed project import generation"));
     assert!(journal_directory(project.path()).is_dir());
@@ -157,15 +149,12 @@ fn malformed_candidate_head_record_fails_closed() {
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
-    std::fs::write(
-        refresh.journal_root.join(CANDIDATE_HEAD_FILE),
-        b"not-a-sha256\n",
-    )
-    .expect("write malformed candidate HEAD");
+    std::fs::write(refresh.journal_root.join(CANDIDATE_HEAD_FILE), b"not-a-sha256\n")
+        .expect("write malformed candidate HEAD");
     drop(refresh);
 
-    let error = recover_interrupted_package_refresh(project.path())
-        .expect_err("malformed candidate HEAD must fail closed");
+    let error =
+        recover_interrupted_package_refresh(project.path()).expect_err("malformed candidate HEAD must fail closed");
 
     assert!(error.contains("candidate-head is invalid"));
     assert!(journal_directory(project.path()).is_dir());

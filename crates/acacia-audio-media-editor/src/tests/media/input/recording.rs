@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 use acacia_audio::{
-    AudioCaptureFormat, AudioFileRecording, AudioFileRecordingOptions, AudioFileRecordingStatus,
-    AudioInputOptions, AudioInputPermission,
+    AudioCaptureFormat, AudioFileRecording, AudioFileRecordingOptions, AudioFileRecordingStatus, AudioInputOptions,
+    AudioInputPermission,
 };
 use tempfile::TempDir;
 
@@ -65,20 +65,16 @@ impl Booth {
 
     /// Run frames until the runtime's worker has written `frames`.
     fn until_written(&mut self, frames: u64) -> AudioFileRecordingStatus {
-        acacia_benchmark_support::wait_until(
-            &format!("recording did not write {frames} frames"),
-            None,
-            || {
-                self.bench.rig.tick();
-                let status = self.bench.rig.status();
-                let recording = status.recording.expect("the recording ended early");
-                if recording.frames == frames {
-                    return Some(recording);
-                }
+        acacia_benchmark_support::wait_until(&format!("recording did not write {frames} frames"), None, || {
+            self.bench.rig.tick();
+            let status = self.bench.rig.status();
+            let recording = status.recording.expect("the recording ended early");
+            if recording.frames == frames {
+                return Some(recording);
+            }
 
-                None
-            },
-        )
+            None
+        })
     }
 
     fn assert_nothing_on_disk(&self) {
@@ -95,13 +91,7 @@ fn recording_needs_a_capture_to_record() {
         name: "take".to_owned(),
         options: OPTIONS,
     });
-    assert!(
-        bench
-            .rig
-            .status()
-            .message
-            .contains("Start the capture first")
-    );
+    assert!(bench.rig.status().message.contains("Start the capture first"));
     assert_eq!(bench.rig.status().recording, None);
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
 }
@@ -226,10 +216,7 @@ fn a_recording_whose_write_failed_says_so_and_keeps_nothing() {
     booth.record();
     booth.speak(960);
 
-    booth
-        .bench
-        .rig
-        .finish_recording_with_error("the disk is full");
+    booth.bench.rig.finish_recording_with_error("the disk is full");
 
     let status = booth.bench.rig.status();
     assert_eq!((status.finished, status.recording), (None, None));

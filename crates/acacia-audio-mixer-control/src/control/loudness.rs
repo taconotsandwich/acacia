@@ -67,8 +67,7 @@ impl<H: ControlHost> AudioMixer<H> {
 
     pub fn loudness_histogram(&self, bus: BusId) -> Option<LoudnessHistogram> {
         let mut histogram = LoudnessHistogram::default();
-        self.read_loudness_histogram(bus, &mut histogram)
-            .then_some(histogram)
+        self.read_loudness_histogram(bus, &mut histogram).then_some(histogram)
     }
 
     /// Reuse the histogram buffer, with a snapshot from the same publication.

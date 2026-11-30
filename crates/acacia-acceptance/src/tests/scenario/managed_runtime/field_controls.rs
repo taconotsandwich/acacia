@@ -4,12 +4,9 @@ use acacia_script_cs::{StatusCode, hosting::runtime::ScriptingError, types::FfiS
 use acacia_validation::EvidenceDigest;
 use serde::Serialize;
 use {
-    acacia_script_fields::{
-        PendingScriptFields, ScriptReferenceFieldRegistry, field_map::FieldMapResource,
-    },
+    acacia_script_fields::{PendingScriptFields, ScriptReferenceFieldRegistry, field_map::FieldMapResource},
     acacia_scripting_core::{
-        ManagedLifecycleRegistry, ManagedScriptStore, ScriptQuarantine, ScriptTypeMap,
-        script_host::ScriptTypeId,
+        ManagedLifecycleRegistry, ManagedScriptStore, ScriptQuarantine, ScriptTypeMap, script_host::ScriptTypeId,
     },
 };
 
@@ -140,11 +137,7 @@ fn registration_control(
 
 /// Commit the reviewed set unchanged, so the quarantined script returns and the
 /// next control measures the same world the previous one did.
-fn repair_registration_set(
-    harness: &mut ManagedRuntimeHarness,
-    rows: &[RegistrationRow],
-    type_id: ScriptTypeId,
-) {
+fn repair_registration_set(harness: &mut ManagedRuntimeHarness, rows: &[RegistrationRow], type_id: ScriptTypeId) {
     let status = acacia_script_cs::ffi::world_ptr::enter_world(&mut harness.app.world, |_| {
         assert_eq!(
             acacia_script_cs::ffi::script::acacia_script_registration_begin(),
@@ -258,24 +251,14 @@ fn missing_export_control(
     })
     .expect("no world is bound");
     let (error_class, error_message) = match error {
-        ScriptingError::FunctionNotFound {
-            type_name,
-            method_name,
-        } => ("function-not-found", format!("{type_name}::{method_name}")),
+        ScriptingError::FunctionNotFound { type_name, method_name } => {
+            ("function-not-found", format!("{type_name}::{method_name}"))
+        }
         other => panic!("missing required managed export returned {other:?}"),
     };
     let after = native_state_digest(harness, entity, type_id, None);
-    assert_eq!(
-        before, after,
-        "missing required export changed managed native state"
-    );
-    negative(
-        "missing-required-export",
-        error_class,
-        error_message,
-        before,
-        after,
-    )
+    assert_eq!(before, after, "missing required export changed managed native state");
+    negative("missing-required-export", error_class, error_message, before, after)
 }
 
 fn registration_rows(world: &acacia_ecs::World) -> Vec<RegistrationRow> {
@@ -293,11 +276,7 @@ fn registration_rows(world: &acacia_ecs::World) -> Vec<RegistrationRow> {
                 layout_fingerprint: info.layout_fingerprint,
                 callback_mask: info.callback_mask.0,
                 execution_order: info.execution_order,
-                required_components: info
-                    .required_components
-                    .iter()
-                    .map(|required| required.0)
-                    .collect(),
+                required_components: info.required_components.iter().map(|required| required.0).collect(),
                 lifecycle: CALLBACK_BITS
                     .into_iter()
                     .filter_map(|callback_bit| {
@@ -379,13 +358,7 @@ fn native_state_digest(
             }
         })
         .collect::<Vec<_>>();
-    store_entries.sort_by_key(|entry| {
-        (
-            entry.entity_index,
-            entry.entity_generation,
-            entry.script_type_id,
-        )
-    });
+    store_entries.sort_by_key(|entry| (entry.entity_index, entry.entity_generation, entry.script_type_id));
 
     let mut script_rows = registration_rows(world);
     script_rows.retain(|row| Some(row.name.as_str()) != refused);
@@ -398,9 +371,7 @@ fn native_state_digest(
         .map(|(name, entry)| (name.to_owned(), entry.type_id, entry.layout_fingerprint))
         .collect::<Vec<_>>();
     field_map_rows.sort();
-    let target = field_map
-        .get_by_id(target_type.0)
-        .expect("field-boundary metadata");
+    let target = field_map.get_by_id(target_type.0).expect("field-boundary metadata");
     let mut reference_names = world
         .resource::<ScriptReferenceFieldRegistry>()
         .script_names()
@@ -464,9 +435,7 @@ fn native_state_digest(
         component_count,
         reference_names,
     };
-    EvidenceDigest::from_bytes(
-        &serde_json::to_vec(&projection).expect("serialize managed native state projection"),
-    )
+    EvidenceDigest::from_bytes(&serde_json::to_vec(&projection).expect("serialize managed native state projection"))
 }
 
 fn sorted_pending_fields(pending: &PendingScriptFields) -> Vec<PendingFieldProjection> {
@@ -476,9 +445,7 @@ fn sorted_pending_fields(pending: &PendingScriptFields) -> Vec<PendingFieldProje
         .map(|(name, bytes)| PendingFieldProjection {
             name: name.clone(),
             bytes: bytes.clone(),
-            enabled: pending
-                .is_enabled(name)
-                .expect("pending field has enabled state"),
+            enabled: pending.is_enabled(name).expect("pending field has enabled state"),
         })
         .collect::<Vec<_>>();
     fields.sort_by(|left, right| left.name.cmp(&right.name));
@@ -495,10 +462,7 @@ fn public_last_error_length() -> i32 {
 
 fn read_public_last_error() -> String {
     let required = public_last_error_length();
-    assert!(
-        required > 1,
-        "failed registration must publish one diagnostic"
-    );
+    assert!(required > 1, "failed registration must publish one diagnostic");
     let mut bytes = vec![0_u8; required as usize];
     // SAFETY: `bytes` is a live, writable `Vec<u8>` of `required` bytes and its exact length is
     // passed as `buf_len`, so `acacia_get_last_error` writes the message and terminator inside it.

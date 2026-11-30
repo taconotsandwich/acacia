@@ -17,11 +17,7 @@ impl Drop for DropProbe {
     }
 }
 
-fn app_with_shutdown_probe(
-    shutdowns: Arc<AtomicUsize>,
-    drops: Arc<AtomicUsize>,
-    failure: Option<&'static str>,
-) -> App {
+fn app_with_shutdown_probe(shutdowns: Arc<AtomicUsize>, drops: Arc<AtomicUsize>, failure: Option<&'static str>) -> App {
     let mut app = App::new();
     app.add_resource(DropProbe(drops));
     app.add_shutdown_hook("web-boot-test", move |_| {
@@ -57,9 +53,8 @@ fn failed_web_boot_shuts_down_and_drops_the_app() {
     let drops = Arc::new(AtomicUsize::new(0));
     let app = app_with_shutdown_probe(shutdowns.clone(), drops.clone(), None);
 
-    let error = match run_owned_web_boot::<()>(app, |_| {
-        Err(RuntimeError::Web("injected web boot failure".to_string()))
-    }) {
+    let error = match run_owned_web_boot::<()>(app, |_| Err(RuntimeError::Web("injected web boot failure".to_string())))
+    {
         Ok(_) => panic!("web boot unexpectedly succeeded"),
         Err(error) => error,
     };
@@ -76,15 +71,10 @@ fn failed_web_boot_shuts_down_and_drops_the_app() {
 fn failed_web_boot_combines_boot_and_shutdown_failures() {
     let shutdowns = Arc::new(AtomicUsize::new(0));
     let drops = Arc::new(AtomicUsize::new(0));
-    let app = app_with_shutdown_probe(
-        shutdowns.clone(),
-        drops.clone(),
-        Some("injected web shutdown failure"),
-    );
+    let app = app_with_shutdown_probe(shutdowns.clone(), drops.clone(), Some("injected web shutdown failure"));
 
-    let error = match run_owned_web_boot::<()>(app, |_| {
-        Err(RuntimeError::Web("injected web boot failure".to_string()))
-    }) {
+    let error = match run_owned_web_boot::<()>(app, |_| Err(RuntimeError::Web("injected web boot failure".to_string())))
+    {
         Ok(_) => panic!("web boot unexpectedly succeeded"),
         Err(error) => error,
     };
@@ -92,11 +82,7 @@ fn failed_web_boot_combines_boot_and_shutdown_failures() {
     match error {
         RuntimeError::WebBootAndShutdown { boot, shutdown } => {
             assert_eq!(boot.to_string(), "injected web boot failure");
-            assert!(
-                shutdown
-                    .to_string()
-                    .contains("injected web shutdown failure")
-            );
+            assert!(shutdown.to_string().contains("injected web shutdown failure"));
         }
         other => panic!("expected combined web boot/shutdown failure, got {other}"),
     }

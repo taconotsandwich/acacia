@@ -37,10 +37,7 @@ fn list(plugins: &PluginScope) -> Result<Value, String> {
         descriptors.push(crate::session::catch_callback(|| Ok((tool.describe)()))?);
     }
     descriptors.sort_by(|a, b| a.name.cmp(&b.name));
-    if descriptors
-        .windows(2)
-        .any(|pair| pair[0].name == pair[1].name)
-    {
+    if descriptors.windows(2).any(|pair| pair[0].name == pair[1].name) {
         return Err("Multiple agentic tools declare the same name".into());
     }
     serde_json::to_value(descriptors).map_err(|error| error.to_string())
@@ -61,14 +58,8 @@ fn invoke(plugins: &PluginScope, call: AgenticCall) -> Result<InvocationFuture, 
 pub(crate) struct Invocations(RefCell<BTreeMap<String, InvocationFuture>>);
 
 impl Invocations {
-    pub fn call(
-        &self,
-        plugins: &PluginScope,
-        operation: &str,
-        arguments: &Value,
-    ) -> Result<Value, String> {
-        let request =
-            AgenticRequest::from_parts(operation, arguments).map_err(|error| error.to_string())?;
+    pub fn call(&self, plugins: &PluginScope, operation: &str, arguments: &Value) -> Result<Value, String> {
+        let request = AgenticRequest::from_parts(operation, arguments).map_err(|error| error.to_string())?;
         let invocation = match request {
             AgenticRequest::List => return list(plugins),
             AgenticRequest::Start { id, call } => {
@@ -80,15 +71,10 @@ impl Invocations {
                 self.poll(&id)?
             }
             AgenticRequest::Poll { id } => self.poll(&id)?,
-            AgenticRequest::Cancel { id } => {
-                self.stop(&id, AgenticError::new("cancelled", "Invocation cancelled"))?
-            }
+            AgenticRequest::Cancel { id } => self.stop(&id, AgenticError::new("cancelled", "Invocation cancelled"))?,
             AgenticRequest::Abandon { id } => self.stop(
                 &id,
-                AgenticError::new(
-                    "abandoned",
-                    "The invocation ignored cancellation and was abandoned",
-                ),
+                AgenticError::new("abandoned", "The invocation ignored cancellation and was abandoned"),
             )?,
         };
         serde_json::to_value(invocation).map_err(|error| error.to_string())
@@ -106,12 +92,9 @@ impl Invocations {
     // nothing, and a waker of its own keeps Rust types out of the contract.
     fn poll(&self, id: &str) -> Result<AgenticInvocation, String> {
         let mut invocation = self.take(id)?;
-        let polled = crate::session::catch_callback(|| {
-            Ok(invocation
-                .as_mut()
-                .poll(&mut Context::from_waker(Waker::noop())))
-        })
-        .unwrap_or_else(|error| Poll::Ready(Err(AgenticError::new("tool_panicked", error))));
+        let polled =
+            crate::session::catch_callback(|| Ok(invocation.as_mut().poll(&mut Context::from_waker(Waker::noop()))))
+                .unwrap_or_else(|error| Poll::Ready(Err(AgenticError::new("tool_panicked", error))));
         Ok(match polled {
             Poll::Pending => {
                 self.0.borrow_mut().insert(id.into(), invocation);

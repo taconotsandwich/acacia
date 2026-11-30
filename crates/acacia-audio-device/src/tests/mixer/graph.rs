@@ -8,8 +8,8 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
 use acacia_audio_mixer::{
-    config::AudioConfig, config::BusConfig, config::MasterConfig, config::SendConfig,
-    config::SidechainConfig, config::VcaConfig,
+    config::AudioConfig, config::BusConfig, config::MasterConfig, config::SendConfig, config::SidechainConfig,
+    config::VcaConfig,
 };
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -181,12 +181,8 @@ fn vca_fade_advances_once_per_frame_across_all_member_buses() {
         volume_db: 0.0,
     });
     let mut graph = graph(&config);
-    graph.vcas[0].fade = acacia_audio_capture_api::FadeState::new_transition(
-        0.0,
-        1.0,
-        4,
-        acacia_audio_clock::FadeShape::EaseIn,
-    );
+    graph.vcas[0].fade =
+        acacia_audio_capture_api::FadeState::new_transition(0.0, 1.0, 4, acacia_audio_clock::FadeShape::EaseIn);
     graph.buses[1].mix_buffer.fill(1.0);
     graph.buses[2].mix_buffer.fill(1.0);
     graph.process(4, 1, 1000, 0, None);
@@ -197,18 +193,10 @@ fn vca_fade_advances_once_per_frame_across_all_member_buses() {
 #[test]
 fn live_send_and_sidechain_cycles_leave_previous_routing_intact() {
     let mut graph = graph(&config(vec![bus("A"), bus("B")]));
-    assert!(
-        graph
-            .layout
-            .set_send(BusId(1), BusId(2), 1.0, SendTap::PostFader)
-    );
+    assert!(graph.layout.set_send(BusId(1), BusId(2), 1.0, SendTap::PostFader));
     let order = graph.layout.order;
     let sends = graph.layout.sends.to_vec();
-    assert!(
-        !graph
-            .layout
-            .set_send(BusId(2), BusId(1), 1.0, SendTap::PostFader)
-    );
+    assert!(!graph.layout.set_send(BusId(2), BusId(1), 1.0, SendTap::PostFader));
     assert_eq!(graph.layout.order, order);
     assert_eq!(&*graph.layout.sends, sends.as_slice());
     let duck = acacia_audio_mixer::config::SidechainDuck {
@@ -274,14 +262,7 @@ fn paused_ancestor_freezes_voice_position_and_resume_continues() {
     let mut output = [0.0; 8];
     engine.render(&mut output, 4, 2, 1000);
     assert_eq!(output, [0.0; 8]);
-    assert_eq!(
-        engine
-            .active_voices
-            .get(&VoiceId(1))
-            .unwrap()
-            .playback_position,
-        0
-    );
+    assert_eq!(engine.active_voices.get(&VoiceId(1)).unwrap().playback_position, 0);
     engine
         .apply_command(AudioCommand::SetBusPause {
             bus_id: BusId(1),
@@ -290,14 +271,7 @@ fn paused_ancestor_freezes_voice_position_and_resume_continues() {
         .unwrap();
     engine.render(&mut output, 4, 2, 1000);
     assert!(output.iter().all(|v| *v > 0.0));
-    assert_eq!(
-        engine
-            .active_voices
-            .get(&VoiceId(1))
-            .unwrap()
-            .playback_position,
-        4
-    );
+    assert_eq!(engine.active_voices.get(&VoiceId(1)).unwrap().playback_position, 4);
 }
 
 #[test]
@@ -308,17 +282,11 @@ fn control_mirror_changes_only_after_queue_accepts_command() {
     let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
     mixer.set_bus_volume(BusId(1), 0.5, Fade::NONE).unwrap();
     assert!(mixer.set_bus_volume(BusId(1), 0.25, Fade::NONE).is_err());
-    assert!(
-        mixer
-            .set_send(BusId(1), BusId(2), 0.5, SendTap::PostFader)
-            .is_err()
-    );
+    assert!(mixer.set_send(BusId(1), BusId(2), 0.5, SendTap::PostFader).is_err());
     assert_eq!(mixer.bus(BusId(1)).unwrap().volume, 0.5);
     assert_eq!(mixer.sends().count(), 0);
     rx.try_recv().unwrap();
-    mixer
-        .set_send(BusId(1), BusId(2), 0.5, SendTap::PostFader)
-        .unwrap();
+    mixer.set_send(BusId(1), BusId(2), 0.5, SendTap::PostFader).unwrap();
     assert_eq!(mixer.sends().count(), 1);
 }
 
@@ -340,11 +308,9 @@ fn rendering_graph_and_retiring_effects_never_allocate_or_free_on_callback() {
     }
     .build(4, 2, 1000, &acacia_audio_core::AudioMemory::default())
     .unwrap();
-    let replacement = acacia_audio_mixer::dsp::chain::PreparedEffect::new(
-        replacement,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let replacement =
+        acacia_audio_mixer::dsp::chain::PreparedEffect::new(replacement, &acacia_audio_core::AudioMemory::default())
+            .unwrap();
     let operations = measure_memory_operations(|| {
         engine
             .apply_command(AudioCommand::SetBusEffect {
@@ -380,9 +346,7 @@ fn rendering_graph_and_retiring_effects_never_allocate_or_free_on_callback() {
 fn bus_fade_commands_reach_the_fader_at_exact_sample_positions() {
     let config = config(vec![bus("A")]);
     let mut engine = MixerEngine::new_from_config(&config);
-    engine
-        .prepare_render(RenderLimits::new(4, 1), 1000)
-        .unwrap();
+    engine.prepare_render(RenderLimits::new(4, 1), 1000).unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: VoiceId(1),
@@ -423,21 +387,13 @@ fn graph_replacement_retires_all_old_effects_without_callback_destruction() {
     }]);
     let mut engine = MixerEngine::new_from_config(&config);
     let resources = engine.render_resources().unwrap();
-    let replacement = AudioMixer::reset_graph(
-        &config,
-        &resources,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let replacement = AudioMixer::reset_graph(&config, &resources, &acacia_audio_core::AudioMemory::default()).unwrap();
     let operations = measure_memory_operations(|| {
         engine
             .apply_command(AudioCommand::SetBusGraph { graph: replacement })
             .unwrap();
     });
     assert_eq!(operations, MemoryOperations::default());
-    assert!(Arc::ptr_eq(
-        &engine.graph.buses[1].meter,
-        &resources.meters[1]
-    ));
+    assert!(Arc::ptr_eq(&engine.graph.buses[1].meter, &resources.meters[1]));
     assert_eq!(engine.drain_reclaims(), 1);
 }

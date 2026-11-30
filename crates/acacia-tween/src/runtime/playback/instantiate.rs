@@ -140,10 +140,7 @@ impl Playback {
         let count = nodes.len();
         crate::runtime::capture::prepare_offsets(&mut nodes);
         self.sequence = sequence;
-        forget_vacant(std::mem::replace(
-            &mut self.nodes,
-            SmallVec::from_vec(nodes),
-        ));
+        forget_vacant(std::mem::replace(&mut self.nodes, SmallVec::from_vec(nodes)));
         self.take_group_storage(count, &mut storage);
         self.times.resize(count, None);
         self.finish_root(facts, false);
@@ -153,26 +150,15 @@ impl Playback {
     /// of it inlines, so the compiler writes them here directly. Only what differs
     /// from vacant gets written, and a lone node has no group's bookkeeping to do.
     #[inline(always)]
-    pub fn place_node(
-        &mut self,
-        sequence: u64,
-        content: NodeContent,
-        settings: crate::TweenSettings,
-        duration: f64,
-    ) {
+    pub fn place_node(&mut self, sequence: u64, content: NodeContent, settings: crate::TweenSettings, duration: f64) {
         measure_stage!(Instantiation);
         let facts = TargetFacts::of(&content);
         self.sequence = sequence;
         forget_vacant(std::mem::replace(
             &mut self.nodes,
-            SmallVec::from_buf([new_node(
-                content, settings, None, 0., duration, false, 1, None, false,
-            )]),
+            SmallVec::from_buf([new_node(content, settings, None, 0., duration, false, 1, None, false)]),
         ));
-        forget_vacant(std::mem::replace(
-            &mut self.times,
-            SmallVec::from_buf([None]),
-        ));
+        forget_vacant(std::mem::replace(&mut self.times, SmallVec::from_buf([None])));
         self.finish_root(facts, false);
     }
 
@@ -203,9 +189,11 @@ impl Playback {
         self.root_duration = total_duration(root);
         self.time_scale = root.settings.time_scale;
         if preview {
-            let leaves = self.nodes.iter().enumerate().filter_map(|(i, node)| {
-                matches!(node.content, NodeContent::Leaf { .. }).then_some(i)
-            });
+            let leaves = self
+                .nodes
+                .iter()
+                .enumerate()
+                .filter_map(|(i, node)| matches!(node.content, NodeContent::Leaf { .. }).then_some(i));
             self.activation_order.extend(leaves);
         }
         self.rebuild_captures();
@@ -339,26 +327,19 @@ pub(in crate::runtime) fn resolve_leaf(
     to: crate::TweenValue,
     effect: Option<crate::effects::Effect>,
     preview: bool,
-) -> Result<
-    (
-        ResolvedTarget,
-        Option<Box<ResolvedTarget>>,
-        crate::TweenValue,
-    ),
-    TweenError,
-> {
+) -> Result<(ResolvedTarget, Option<Box<ResolvedTarget>>, crate::TweenValue), TweenError> {
     let target = ResolvedTarget::new(world, binding, kind)?;
-    if effect.is_none() && (!target.accepts(to) || from.is_some_and(|value| !target.accepts(value)))
-    {
+    if effect.is_none() && (!target.accepts(to) || from.is_some_and(|value| !target.accepts(value))) {
         return Err(TweenError::InvalidValue);
     }
     target
         .validate_exclusive(world)
         .map_err(|_| TweenError::MissingBinding)?;
-    let restore_target = (matches!(&target.binding, crate::target::TargetBinding::Channels { mask, .. } if mask.count_ones() > 1)
-        || target.has_adapter())
-    .then(|| target.restoration_target(world).map(Box::new))
-    .transpose()?;
+    let restore_target =
+        (matches!(&target.binding, crate::target::TargetBinding::Channels { mask, .. } if mask.count_ones() > 1)
+            || target.has_adapter())
+        .then(|| target.restoration_target(world).map(Box::new))
+        .transpose()?;
     // Claiming a leaf captures its baseline, and validating read this
     // target already. Only previews start out active and need one now.
     let baseline = if preview || restore_target.is_some() {

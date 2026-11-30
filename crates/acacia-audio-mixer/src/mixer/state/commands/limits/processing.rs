@@ -18,9 +18,7 @@ impl MixerEngine {
         {
             return self.automation_exceeds_render_limits(*target, curve, prepared.as_deref());
         }
-        if self.time_stretch_exceeds_render_limits(command)
-            || self.modulation_exceeds_render_limits(command)
-        {
+        if self.time_stretch_exceeds_render_limits(command) || self.modulation_exceeds_render_limits(command) {
             return true;
         }
         let modulators = match command {
@@ -68,18 +66,13 @@ impl MixerEngine {
             } => {
                 if *slot >= acacia_audio_voice::voice::modulation::MAX_MODULATORS
                     || modulator.is_some_and(|m| m.validate().is_err())
-                    || initial_control.is_some_and(|action| {
-                        modulator.is_none_or(|value| action.validate(value).is_err())
-                    })
+                    || initial_control
+                        .is_some_and(|action| modulator.is_none_or(|value| action.validate(value).is_err()))
                 {
                     return true;
                 }
                 if modulator.is_some_and(|m| m.transposes()) {
-                    self.transposition_preparation_exceeds_limits(
-                        voice_id,
-                        true,
-                        prepared.as_deref(),
-                    )
+                    self.transposition_preparation_exceeds_limits(voice_id, true, prepared.as_deref())
                 } else {
                     prepared.is_some()
                 }
@@ -91,11 +84,7 @@ impl MixerEngine {
                 ..
             } => {
                 if modulators.iter().flatten().any(|m| m.transposes()) {
-                    self.transposition_preparation_exceeds_limits(
-                        voice_id,
-                        true,
-                        time_stretch.as_deref(),
-                    )
+                    self.transposition_preparation_exceeds_limits(voice_id, true, time_stretch.as_deref())
                 } else {
                     time_stretch.is_some()
                 }
@@ -187,9 +176,7 @@ impl MixerEngine {
                     },
                 )
             }
-            AudioCommand::ReplaceStream {
-                voice_id, stream, ..
-            } => {
+            AudioCommand::ReplaceStream { voice_id, stream, .. } => {
                 let stream = stream.monitor();
                 self.voice_or_scheduled(voice_id)
                     .and_then(|voice| voice.time_stretch.as_ref())
@@ -202,8 +189,7 @@ impl MixerEngine {
             | AudioCommand::PlayMidi { start, .. }
             | AudioCommand::PlaySourceGraph { start, .. }
             | AudioCommand::PlayOscillator { start, .. } => {
-                start.time_stretch.is_some()
-                    || start.modulators.iter().flatten().any(|m| m.transposes())
+                start.time_stretch.is_some() || start.modulators.iter().flatten().any(|m| m.transposes())
             }
             _ => false,
         }

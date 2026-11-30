@@ -122,12 +122,7 @@ fn a_delayed_set_game_parameter_action_moves_the_bus_its_rtpc_drives() {
     // Rain on the SFX bus, whose event sets the RTPC to half a quarter second
     // in, the way a delayed Set Game Parameter action does.
     tone(&mut h, "rain", 0.5);
-    let mut rain = named(
-        "rain",
-        Instrument::Single {
-            clip: "rain".into(),
-        },
-    );
+    let mut rain = named("rain", Instrument::Single { clip: "rain".into() });
     rain.bus = "SFX".into();
     rain.timeline.actions = vec![TimelineAction {
         position_seconds: 0.25,

@@ -34,11 +34,7 @@ impl ShapeRenderResources {
         let _ = textures.release(self.neutral);
     }
 
-    pub fn new(
-        gpu: &GpuDevice,
-        textures: &mut TextureStore,
-        view_layout: BindGroupLayout,
-    ) -> Result<Self, GpuError> {
+    pub fn new(gpu: &GpuDevice, textures: &mut TextureStore, view_layout: BindGroupLayout) -> Result<Self, GpuError> {
         let shape_layout = render_pipeline::shape_layout(gpu)?;
         let texture_layout = acacia_render2d::atlas_bind_group_layout(gpu)?;
         let sampler = |address_mode| {
@@ -102,10 +98,7 @@ impl ShapeRenderResources {
         shaders: &ShaderLibrary,
         target: RenderPassTarget2D,
     ) -> Option<RenderPipeline> {
-        let mut pipelines = self
-            .pipelines
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
+        let mut pipelines = self.pipelines.lock().unwrap_or_else(|error| error.into_inner());
         pipelines
             .entry((target.color_format, target.sample_count, target.lit))
             .or_insert_with(|| {
@@ -140,11 +133,7 @@ impl ShapeRenderResources {
                 },
                 BindGroupEntry {
                     binding: 1,
-                    resource: BindingResource::Sampler(if repeat {
-                        &self.repeat
-                    } else {
-                        &self.clamp
-                    }),
+                    resource: BindingResource::Sampler(if repeat { &self.repeat } else { &self.clamp }),
                 },
             ],
         })

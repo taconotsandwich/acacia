@@ -22,23 +22,14 @@ pub(super) fn ios_pbxproj(
     let bundle_resource_children = bundle_resources
         .iter()
         .enumerate()
-        .map(|(index, _)| {
-            format!(
-                "                {} /* bundled resource */,",
-                resource_file_id(index)
-            )
-        })
+        .map(|(index, _)| format!("                {} /* bundled resource */,", resource_file_id(index)))
         .collect::<Vec<_>>()
         .join("\n");
     let bundle_resource_file_references = bundle_resources
         .iter()
         .enumerate()
         .map(|(index, resource)| {
-            let file_type = if resource.is_directory {
-                "folder"
-            } else {
-                "file"
-            };
+            let file_type = if resource.is_directory { "folder" } else { "file" };
             format!(
                 r#"        {} /* bundled resource */ = {{
             isa = PBXFileReference;

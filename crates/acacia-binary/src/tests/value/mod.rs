@@ -80,9 +80,7 @@ fn direct_serializer_rejects_values_the_binary_tree_cannot_represent() {
         "non-finite float has no Acacia value representation"
     );
     assert_eq!(
-        from_value::<f64>(Value::Float(f64::INFINITY))
-            .unwrap_err()
-            .to_string(),
+        from_value::<f64>(Value::Float(f64::INFINITY)).unwrap_err().to_string(),
         "non-finite float cannot be deserialized"
     );
 }

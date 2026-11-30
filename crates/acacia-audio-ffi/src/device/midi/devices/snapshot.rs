@@ -50,11 +50,7 @@ pub extern "C" fn acacia_audio_midi_access_snapshot(
 /// A non-null `out` must hold `capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_midi_access_error(
-    snapshot: u64,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_midi_access_error(snapshot: u64, out: *mut u8, capacity: i32) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
     // bytes, as this export's contract states.
     let out = unsafe { abi::query_out_slice(out, capacity) };
@@ -62,10 +58,7 @@ pub unsafe extern "C" fn acacia_audio_midi_access_error(
         let super::super::Entry::Snapshot(Snapshot::Access(status)) = entry else {
             return Err(value::invalid("MIDI handle is not an access snapshot"));
         };
-        Ok(value::copy_text(
-            status.last_error.as_deref().unwrap_or(""),
-            out,
-        ))
+        Ok(value::copy_text(status.last_error.as_deref().unwrap_or(""), out))
     })
     .unwrap_or(-1)
 }
@@ -76,8 +69,7 @@ pub extern "C" fn acacia_audio_midi_request_access(sysex: u8) -> StatusCode {
     if sysex > 1 {
         return value::invalid("MIDI SysEx access must be zero or one");
     }
-    MidiDevices::request_access(sysex != 0)
-        .map_or_else(status_from_audio_error, |()| StatusCode::Ok)
+    MidiDevices::request_access(sysex != 0).map_or_else(status_from_audio_error, |()| StatusCode::Ok)
 }
 
 /// Freeze the current input (0) or output (1) list, writing its handle to
@@ -103,8 +95,7 @@ pub extern "C" fn acacia_audio_midi_ports_snapshot(
         _ => return value::invalid("invalid MIDI port direction"),
     };
     let result = ports.map_err(status_from_audio_error).and_then(|ports| {
-        let count = u32::try_from(ports.len())
-            .map_err(|_| value::invalid("MIDI port list exceeds ABI capacity"))?;
+        let count = u32::try_from(ports.len()).map_err(|_| value::invalid("MIDI port list exceeds ABI capacity"))?;
         let id = super::super::insert(super::super::Entry::Snapshot(Snapshot::Ports(ports)))?;
         Ok((id, count))
     });

@@ -15,9 +15,7 @@ use rust_discovery::{validate_rust_discovery, validate_rust_source};
 
 #[cfg(test)]
 use super::metrics::Metric;
-pub(super) use acacia_bench::registry::{
-    BenchmarkRegistry, BenchmarkSelection, BenchmarkTarget, ManualExperiment,
-};
+pub(super) use acacia_bench::registry::{BenchmarkRegistry, BenchmarkSelection, BenchmarkTarget, ManualExperiment};
 
 pub(super) fn load(root: &Path) -> Result<BenchmarkRegistry, String> {
     let registry = BenchmarkRegistry::load(root)?;
@@ -27,8 +25,7 @@ pub(super) fn load(root: &Path) -> Result<BenchmarkRegistry, String> {
 pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Result<(), String> {
     for target in registry.targets.values() {
         for sample in &target.samples {
-            sample_path(root, sample)
-                .map_err(|error| format!("{}: sample {sample}: {error}", target.id))?;
+            sample_path(root, sample).map_err(|error| format!("{}: sample {sample}: {error}", target.id))?;
         }
     }
     let mut registered_rust = BTreeSet::new();
@@ -36,10 +33,7 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
     let mut managed_projects = BTreeSet::new();
     for target in registry.targets.values() {
         match target.runner {
-            Runner::CargoCriterion
-            | Runner::CargoInstructions
-            | Runner::CargoCallgrind
-            | Runner::CargoCounter => {
+            Runner::CargoCriterion | Runner::CargoInstructions | Runner::CargoCallgrind | Runner::CargoCounter => {
                 let package = target.package.as_deref().expect("validated package");
                 let bench = target.bench.as_deref().expect("validated bench");
                 let (metadata, cargo_target) = registry
@@ -48,16 +42,9 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
                     .map_err(|error| format!("{}: {error}", target.id))?;
                 let source_path = cargo_target.src_path.clone().into_std_path_buf();
                 if !source_path.is_file() {
-                    return Err(format!(
-                        "{}: missing bench source {}",
-                        target.id,
-                        source_path.display()
-                    ));
+                    return Err(format!("{}: missing bench source {}", target.id, source_path.display()));
                 }
-                if matches!(
-                    target.runner,
-                    Runner::CargoCriterion | Runner::CargoInstructions
-                ) {
+                if matches!(target.runner, Runner::CargoCriterion | Runner::CargoInstructions) {
                     validate_rust_source(&source_path, &target.cases, &target.samples)
                         .map_err(|error| format!("{}: {error}", target.id))?;
                 }
@@ -96,13 +83,7 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
                 }
                 let program = project
                     .parent()
-                    .ok_or_else(|| {
-                        format!(
-                            "{}: managed project has no parent: {}",
-                            target.id,
-                            project.display()
-                        )
-                    })?
+                    .ok_or_else(|| format!("{}: managed project has no parent: {}", target.id, project.display()))?
                     .join("Program.cs");
                 let text = fs::read_to_string(&program).map_err(|error| {
                     format!(
@@ -144,10 +125,7 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
                 for pattern in filter.split('|') {
                     let class = pattern.trim_matches('*');
                     if class.is_empty() {
-                        return Err(format!(
-                            "benchmark target '{}' has an empty managed filter",
-                            target.id
-                        ));
+                        return Err(format!("benchmark target '{}' has an empty managed filter", target.id));
                     }
                     classes.insert(class.to_string());
                 }
@@ -172,18 +150,10 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
     for experiment in &registry.manual_experiments {
         registered_rust.insert(validate_manual_experiment(&registry.cargo, experiment)?);
     }
-    validate_rust_discovery(&registry.cargo, &registered_rust).map_err(|error| {
-        format!(
-            "benchmark Rust source discovery in {}: {error}",
-            root.display()
-        )
-    })?;
-    validate_managed_discovery(root, &managed_projects, &managed_contracts).map_err(|error| {
-        format!(
-            "benchmark managed source discovery in {}: {error}",
-            root.display()
-        )
-    })
+    validate_rust_discovery(&registry.cargo, &registered_rust)
+        .map_err(|error| format!("benchmark Rust source discovery in {}: {error}", root.display()))?;
+    validate_managed_discovery(root, &managed_projects, &managed_contracts)
+        .map_err(|error| format!("benchmark managed source discovery in {}: {error}", root.display()))
 }
 fn library_source(package: &cargo_metadata::Package) -> Option<&Path> {
     use cargo_metadata::TargetKind;
@@ -243,17 +213,12 @@ pub(super) fn within_cases(id: &str, cases: &[&str]) -> bool {
 /// Locate raw benchmark inputs. Engine workloads validate project semantics.
 pub(super) fn sample_path(root: &Path, sample: &str) -> Result<PathBuf, String> {
     let mut components = Path::new(sample).components();
-    if !matches!(components.next(), Some(std::path::Component::Normal(_)))
-        || components.next().is_some()
-    {
+    if !matches!(components.next(), Some(std::path::Component::Normal(_))) || components.next().is_some() {
         return Err(format!("invalid benchmark sample ID {sample:?}"));
     }
     let source = root.join("samples").join(sample);
     if !source.join("acacia.toml").is_file() {
-        return Err(format!(
-            "sample {sample} has no acacia.toml in {}",
-            source.display()
-        ));
+        return Err(format!("sample {sample} has no acacia.toml in {}", source.display()));
     }
     Ok(source)
 }

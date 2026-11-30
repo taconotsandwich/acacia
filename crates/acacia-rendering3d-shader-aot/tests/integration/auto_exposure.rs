@@ -9,26 +9,25 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::{Entity, Phase, Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingType, BufferBindingType, BufferInitDescriptor, ColorTargetState,
-    DepthStencilState, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType,
+    BufferBindingType, BufferInitDescriptor, ColorTargetState, DepthStencilState, FragmentState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor,
+    ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{
-    BufferUsages, ColorWrites, CompareFunction, GpuDevice, MultisampleState, PrimitiveState,
-    ShaderStages, StencilState, TextureFormat, TextureStore,
+    BufferUsages, ColorWrites, CompareFunction, GpuDevice, MultisampleState, PrimitiveState, ShaderStages,
+    StencilState, TextureFormat, TextureStore,
 };
 use acacia_post::exposure::{luminance_bin, luminance_grid};
 use acacia_post::{
-    ExposureMeterFeature, LuminanceHistogram, adapt_camera_exposure, install_exposure_meter,
-    read_back_view_luminance, view_luminance,
+    ExposureMeterFeature, LuminanceHistogram, adapt_camera_exposure, install_exposure_meter, read_back_view_luminance,
+    view_luminance,
 };
 use acacia_render::camera::{CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::{
-    CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget,
-    FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature,
-    RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderTargetSettings, ViewKey, ViewTarget,
-    drive_render_pipeline,
+    CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
+    PipelineSlot, RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline,
+    RenderTargetSettings, ViewKey, ViewTarget, drive_render_pipeline,
 };
 use acacia_render3d::{AutomaticExposure, Camera3D, ExposureMetering, ExposureSettings};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
@@ -226,18 +225,14 @@ impl MeterApp {
         app.add_exclusive_system(Phase::Render, render_frame_outputs);
         app.schedule.add_frame_end_system(read_back_view_luminance);
         app.schedule.add_frame_end_system(adapt_camera_exposure);
-        let mut meter = Self {
-            app,
-            gpu: gpu.clone(),
-        };
+        let mut meter = Self { app, gpu: gpu.clone() };
         meter.resize(FRAME_SIZE);
         meter
     }
 
     fn resize(&mut self, (width, height): (u32, u32)) {
         if let Some(old) = self.app.world.remove_resource::<FrameTarget>() {
-            old.destroy(self.app.world.resource_mut::<TextureStore>())
-                .unwrap();
+            old.destroy(self.app.world.resource_mut::<TextureStore>()).unwrap();
         }
         let target = FrameTargetDescriptor::new(
             FrameTargetKind::GameView,
@@ -324,14 +319,8 @@ fn each_automatic_camera_view_measures_the_scene_luminance_it_sees() {
         return;
     };
     let registries = [
-        (
-            "acacia-render",
-            acacia_render::shader_registry::VARIANT_SETS,
-        ),
-        (
-            "acacia-post/post3d",
-            acacia_post::shader_registry::POST3D_VARIANT_SETS,
-        ),
+        ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
+        ("acacia-post/post3d", acacia_post::shader_registry::POST3D_VARIANT_SETS),
         ("exposure-meter-test", TEST_SHADERS),
     ];
     let shaders = Arc::new(build_shader_library(&registries, &[shader_backend(&gpu)]).unwrap());
@@ -348,11 +337,7 @@ fn each_automatic_camera_view_measures_the_scene_luminance_it_sees() {
         for (output, pre_exposure) in [(a, 1.0), (b, 0.5)] {
             let histogram = meter.luminance(&output).expect(&config);
             assert_eq!(histogram.pre_exposure, pre_exposure, "{config}");
-            assert_eq!(
-                counted(&histogram),
-                seen(width, height, pre_exposure),
-                "{config}"
-            );
+            assert_eq!(counted(&histogram), seen(width, height, pre_exposure), "{config}");
             // With the pre-exposure taken back out, both cameras see the
             // same scene.
             let [dim, bright] = [DIM, BRIGHT].map(|luminance| {
@@ -402,9 +387,7 @@ fn each_automatic_camera_view_measures_the_scene_luminance_it_sees() {
         assert!(points > 0 && points * 4 < whole_view, "{config}: {points}");
         let halves = [luminance_bin(DIM), luminance_bin(BRIGHT)];
         assert!(
-            counted(&histogram)
-                .iter()
-                .all(|(bin, _)| halves.contains(bin)),
+            counted(&histogram).iter().all(|(bin, _)| halves.contains(bin)),
             "{config}"
         );
         assert!(meter.adapted(&spot).is_some(), "{config}");

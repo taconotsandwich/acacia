@@ -13,12 +13,7 @@ pub trait InspectorLine {
 }
 
 /// One kind of line, by `prefix-0` onward. What does not fit says how many more it has.
-pub(crate) fn section<T: InspectorLine>(
-    lines: &mut Vec<(String, String)>,
-    prefix: &str,
-    count: usize,
-    held: &[T],
-) {
+pub(crate) fn section<T: InspectorLine>(lines: &mut Vec<(String, String)>, prefix: &str, count: usize, held: &[T]) {
     for index in 0..count {
         let text = held.get(index).map_or("", InspectorLine::text);
         lines.push((format!("{prefix}-{index}"), text.to_owned()));

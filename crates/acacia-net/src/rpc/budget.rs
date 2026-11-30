@@ -23,11 +23,7 @@ pub(crate) struct RpcSendPermit {
 }
 
 impl RpcSendBudget {
-    pub(crate) fn reserve(
-        &self,
-        generation: u64,
-        payload_bytes: usize,
-    ) -> Result<RpcSendPermit, ScriptRpcError> {
+    pub(crate) fn reserve(&self, generation: u64, payload_bytes: usize) -> Result<RpcSendPermit, ScriptRpcError> {
         if payload_bytes > MAX_SCRIPT_RPC_PAYLOAD_BYTES {
             return Err(ScriptRpcError::Capacity);
         }

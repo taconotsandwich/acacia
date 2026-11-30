@@ -51,9 +51,7 @@ impl EditorHost {
             HostRoute::Assets(route) => assets::answer(snapshot, route, request),
             HostRoute::Authoring(_) => None,
             HostRoute::Package(route) => super::package_routes::query(snapshot, route, request),
-            HostRoute::Inspection(route) => {
-                super::routes::inspection::answer_queries(snapshot, route, request)
-            }
+            HostRoute::Inspection(route) => super::routes::inspection::answer_queries(snapshot, route, request),
             HostRoute::Packages(_) => None,
             HostRoute::World(route) => world::answer(snapshot, route, request),
             HostRoute::WorldDocument(route) => world::answer_document(snapshot, route, request),
@@ -83,8 +81,6 @@ pub(in crate::host) fn allowed_during_package_recovery(route: &HostRoute) -> boo
 pub(in crate::host) fn package_recovery_response(message: &str) -> EditorHostResponse {
     EditorHostResponse::error(
         EditorHostErrorKind::State,
-        format!(
-            "Project operation is unavailable until package refresh recovery succeeds: {message}"
-        ),
+        format!("Project operation is unavailable until package refresh recovery succeeds: {message}"),
     )
 }

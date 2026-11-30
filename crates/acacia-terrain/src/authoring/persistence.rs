@@ -209,10 +209,7 @@ pub fn persist_tile_edits_system(world: &mut World) {
     // Each save is now queued or cannot happen (auto-save off, no
     // prefix, data gone); the next stroke latches the tile again.
     for entity in latched {
-        if let Some(mut tile) = world
-            .get_component::<TerrainTile>(entity)
-            .map(|tile| tile.clone())
-        {
+        if let Some(mut tile) = world.get_component::<TerrainTile>(entity).map(|tile| tile.clone()) {
             tile.pending_save = false;
             world.add_component(entity, tile);
         }

@@ -8,17 +8,15 @@ use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::api::{
     Color, ColorTargetState, CommandEncoderDescriptor, Extent3d, FragmentState, LoadOp, Operations,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPassColorAttachment,
-    RenderPassDescriptor, RenderPipelineDescriptor, ShaderModuleDescriptor, StoreOp,
-    TextureDescriptor, TextureDimension, TextureUsages, VertexState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPassColorAttachment, RenderPassDescriptor,
+    RenderPipelineDescriptor, ShaderModuleDescriptor, StoreOp, TextureDescriptor, TextureDimension, TextureUsages,
+    VertexState,
 };
 use acacia_gpu::{
-    BindGroupStore, BufferStore, ColorWrites, GpuDevice, MultisampleState, PrimitiveState,
-    TextureFormat, TextureStore,
+    BindGroupStore, BufferStore, ColorWrites, GpuDevice, MultisampleState, PrimitiveState, TextureFormat, TextureStore,
 };
 use acacia_light3d::{
-    AtmosphereLight, DirectionalLight3D, PointLight3D, ShadowConfig, SpotLight3D,
-    luminous_intensity,
+    AtmosphereLight, DirectionalLight3D, PointLight3D, ShadowConfig, SpotLight3D, luminous_intensity,
 };
 use acacia_material::{CameraUniformBuffer, GpuLight3D, LightBuffer3D, LightClustersFeature};
 use acacia_render::{FrameTargetDescriptor, RenderPipeline, ScreenSize};
@@ -39,10 +37,7 @@ impl acacia_ecs::Resource for OutputShadows {}
 
 fn record_output_shadows(world: &mut acacia_ecs::World) {
     use acacia_light3d::shadow::{ShadowBuffer, ShadowState, ShadowUniformBuffer};
-    let camera = world
-        .resource::<acacia_render::CurrentRenderCamera>()
-        .entity
-        .unwrap();
+    let camera = world.resource::<acacia_render::CurrentRenderCamera>().entity.unwrap();
     let uploaded = {
         let gpu = world.resource::<GpuDevice>();
         let buffers = world.resource::<BufferStore>();
@@ -57,18 +52,12 @@ fn record_output_shadows(world: &mut acacia_ecs::World) {
         let state = world.resource::<ShadowState>();
         assert_eq!(uploaded.cascade_count as usize, state.cascades.len());
         for (index, cascade) in state.cascades.iter().enumerate() {
-            assert_eq!(
-                uploaded.light_vp[index],
-                cascade.view_proj.to_cols_array_2d()
-            );
+            assert_eq!(uploaded.light_vp[index], cascade.view_proj.to_cols_array_2d());
             assert_eq!(uploaded.split_depths[index], cascade.split_depth);
         }
         uploaded
     };
-    world
-        .resource_mut::<OutputShadows>()
-        .0
-        .push((camera, uploaded));
+    world.resource_mut::<OutputShadows>().0.push((camera, uploaded));
 }
 
 #[test]
@@ -82,9 +71,7 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
     let mut app = lit_app(&gpu, true);
     let mut cameras = Vec::new();
     app.world
-        .query_each::<(acacia_core::Entity, &Camera3D), acacia_ecs::Active, ()>(|(entity, _)| {
-            cameras.push(entity)
-        });
+        .query_each::<(acacia_core::Entity, &Camera3D), acacia_ecs::Active, ()>(|(entity, _)| cameras.push(entity));
     let first = cameras[0];
     app.world.add_component(
         first,
@@ -158,9 +145,7 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
 
     let outputs = app.world.resource::<OutputShadows>();
     assert_eq!(outputs.0.len(), 2);
-    for ((entity, uploaded), (expected, far)) in
-        outputs.0.iter().zip([(first, 30.0), (second, 70.0)])
-    {
+    for ((entity, uploaded), (expected, far)) in outputs.0.iter().zip([(first, 30.0), (second, 70.0)]) {
         assert_eq!(*entity, expected);
         let last = uploaded.cascade_count as usize - 1;
         assert!(
@@ -169,10 +154,7 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
             uploaded.split_depths[last]
         );
         let camera = app.world.get_component::<Camera3D>(*entity).unwrap();
-        let transform = app
-            .world
-            .get_component::<GlobalTransform3D>(*entity)
-            .unwrap();
+        let transform = app.world.get_component::<GlobalTransform3D>(*entity).unwrap();
         let inverse = (camera.projection_matrix() * camera.view_matrix(&transform)).inverse();
         let light = glam::Mat4::from_cols_array_2d(&uploaded.light_vp[last]);
         for x in [-1.0, 1.0] {
@@ -180,9 +162,7 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
                 let corner = inverse.project_point3(Vec3::new(x, y, 1.0));
                 let clip = light.project_point3(corner);
                 assert!(
-                    clip.x.abs() <= 1.01
-                        && clip.y.abs() <= 1.01
-                        && (-0.01..=1.01).contains(&clip.z),
+                    clip.x.abs() <= 1.01 && clip.y.abs() <= 1.01 && (-0.01..=1.01).contains(&clip.z),
                     "the output's far corners lie inside its final cascade: {clip:?}"
                 );
             }
@@ -232,22 +212,10 @@ fn fs_main() -> @location(0) vec4<f32> {
 /// light, the primary atmosphere light, and one point light.
 fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
     let registries = [
-        (
-            "acacia-material",
-            acacia_material::shader_registry::SHADER_VARIANT_SETS,
-        ),
-        (
-            "acacia-light3d",
-            acacia_light3d::shader_registry::VARIANT_SETS,
-        ),
-        (
-            "acacia-render3d",
-            acacia_render3d::shader_registry::VARIANT_SETS,
-        ),
-        (
-            "acacia-render",
-            acacia_render::shader_registry::VARIANT_SETS,
-        ),
+        ("acacia-material", acacia_material::shader_registry::SHADER_VARIANT_SETS),
+        ("acacia-light3d", acacia_light3d::shader_registry::VARIANT_SETS),
+        ("acacia-render3d", acacia_render3d::shader_registry::VARIANT_SETS),
+        ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
         ("acacia-post", acacia_post::shader_registry::VARIANT_SETS),
         ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
     ];
@@ -266,10 +234,8 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
         width: SIZE,
         height: SIZE,
     });
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
-    let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
-        .create(gpu, app.world.resource_mut::<TextureStore>());
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    let target = FrameTargetDescriptor::game_view(SIZE, SIZE).create(gpu, app.world.resource_mut::<TextureStore>());
     app.add_resource(target);
 
     let camera = app.world.spawn();
@@ -367,10 +333,7 @@ fn scene_lights_reach_the_gpu_without_a_shadow_config() {
 
     assert_eq!(lights.len(), 2, "both scene lights are uploaded");
     let point = light_of_type(&lights, 1.0);
-    assert_eq!(
-        point.color_intensity[3],
-        luminous_intensity(POINT_POWER, -1.0)
-    );
+    assert_eq!(point.color_intensity[3], luminous_intensity(POINT_POWER, -1.0));
     for light in &lights {
         assert_eq!(
             light.spot_angles[3], 0.0,
@@ -393,20 +356,14 @@ fn shadowed_scene_lights_keep_their_intensity_and_get_shadow_slots() {
     assert_eq!(lights.len(), 2, "both scene lights are uploaded");
     let sun = light_of_type(&lights, 0.0);
     assert_eq!(sun.color_intensity[3], 3.0);
-    assert_eq!(
-        sun.spot_angles[2], 0.0,
-        "the cascades start the shadow slots"
-    );
+    assert_eq!(sun.spot_angles[2], 0.0, "the cascades start the shadow slots");
     assert!(
         sun.spot_angles[3] >= 1.0,
         "the sun casts cascades: {:?}",
         sun.spot_angles
     );
     let point = light_of_type(&lights, 1.0);
-    assert_eq!(
-        point.color_intensity[3],
-        luminous_intensity(POINT_POWER, -1.0)
-    );
+    assert_eq!(point.color_intensity[3], luminous_intensity(POINT_POWER, -1.0));
     assert_eq!(
         point.spot_angles[3], POINT_SHADOW_FACES,
         "the point light renders its six faces: {:?}",
@@ -459,10 +416,7 @@ fn lights_can_disable_shadows_without_disabling_their_illumination() {
     assert_eq!(lights.len(), 3);
     for light in lights {
         assert!(light.color_intensity[3] > 0.0);
-        assert_eq!(
-            light.spot_angles[3], 0.0,
-            "disabled shadows reserve no slots"
-        );
+        assert_eq!(light.spot_angles[3], 0.0, "disabled shadows reserve no slots");
     }
 }
 
@@ -488,10 +442,7 @@ fn lighting_abi_probe(app: &App, gpu: &GpuDevice) -> [u8; 4] {
         .create_shader_module(&ShaderModuleDescriptor {
             label: Some("lighting_abi_probe"),
             package: library
-                .package(&VariantKey::new(
-                    source.library_key.as_str(),
-                    BTreeSet::new(),
-                ))
+                .package(&VariantKey::new(source.library_key.as_str(), BTreeSet::new()))
                 .unwrap(),
         })
         .unwrap();

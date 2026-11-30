@@ -2,8 +2,7 @@ use std::sync::{Arc, Weak};
 
 use acacia_rhi::{ObjectKind, SharedSurfaceTarget, SurfaceFrameHandle, table::Table};
 use wgpu::rwh::{
-    DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawWindowHandle,
-    WebWindowHandle, WindowHandle,
+    DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawWindowHandle, WebWindowHandle, WindowHandle,
 };
 
 use super::create_surface;

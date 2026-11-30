@@ -63,13 +63,7 @@ fn a_cycle_that_a_delay_breaks_is_accepted() {
     doc.connect((mix, "audio"), (echo, "in"));
     doc.connect((mix, "audio"), (audio, Keys::OUTPUT_PIN));
 
-    assert_eq!(
-        compiled(&doc.graph)
-            .structure_layout()
-            .unwrap()
-            .delay_samples,
-        1
-    );
+    assert_eq!(compiled(&doc.graph).structure_layout().unwrap().delay_samples, 1);
 }
 
 #[test]
@@ -98,21 +92,14 @@ fn the_node_limit_is_the_runtimes() {
         doc.node("constant", &[("value", float(0.0))]);
     }
 
-    assert!(has(
-        &diagnostics_of(compile(&doc.graph)),
-        "audio.source_graph",
-        "512"
-    ));
+    assert!(has(&diagnostics_of(compile(&doc.graph)), "audio.source_graph", "512"));
 }
 
 #[test]
 fn the_connection_limit_is_the_runtimes() {
     let mut doc = Document::new();
     let start = doc.node("on_start", &[]);
-    let merge = doc.node(
-        "trigger_merge",
-        &[("inputs", count(MAX_GRAPH_CONNECTIONS as u64 + 1))],
-    );
+    let merge = doc.node("trigger_merge", &[("inputs", count(MAX_GRAPH_CONNECTIONS as u64 + 1))]);
     for input in 2..=MAX_GRAPH_CONNECTIONS {
         doc.dynamic_port(merge, &format!("in_{input}"), Keys::TYPE_TRIGGER);
     }
@@ -154,8 +141,7 @@ fn a_port_that_lies_about_its_type_is_refused_even_unconnected() {
     assert!(
         diagnostics_of(compile(&doc.graph))
             .iter()
-            .any(|diagnostic| diagnostic.code == "audio.source_graph"
-                || diagnostic.code == "audio.port_type")
+            .any(|diagnostic| diagnostic.code == "audio.source_graph" || diagnostic.code == "audio.port_type")
     );
 }
 
@@ -230,11 +216,7 @@ fn another_domain_or_version_is_refused() {
     tone_to_output(&mut doc);
     let mut newer = doc.graph.clone();
     newer.domain_version = 2;
-    assert!(has(
-        &diagnostics_of(compile(&newer)),
-        "audio.domain_version",
-        "found 2"
-    ));
+    assert!(has(&diagnostics_of(compile(&newer)), "audio.domain_version", "found 2"));
 
     let mut other = doc.graph;
     other.domain = descriptor("acacia.shader").unwrap();

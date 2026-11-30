@@ -35,8 +35,8 @@ pub(super) fn validate_fetched_descriptor(
     action: &ImportActionIdentity,
     manifest: &ImportManifest,
 ) -> Result<ActionDescriptor, ActionCacheError> {
-    let descriptor: ActionDescriptor = serde_json::from_slice(bytes)
-        .map_err(|error| ActionCacheError::InvalidDescriptor(error.to_string()))?;
+    let descriptor: ActionDescriptor =
+        serde_json::from_slice(bytes).map_err(|error| ActionCacheError::InvalidDescriptor(error.to_string()))?;
     if descriptor.schema != DESCRIPTOR_SCHEMA {
         return Err(ActionCacheError::InvalidDescriptor(format!(
             "unsupported schema {}",
@@ -76,11 +76,8 @@ pub(super) fn validate_record_intrinsic(record: &ImportRecord) -> Result<(), Act
     Ok(())
 }
 
-pub(super) fn canonical_descriptor_bytes(
-    descriptor: &ActionDescriptor,
-) -> Result<Vec<u8>, ActionCacheError> {
-    serde_json::to_vec(descriptor)
-        .map_err(|error| ActionCacheError::InvalidDescriptor(error.to_string()))
+pub(super) fn canonical_descriptor_bytes(descriptor: &ActionDescriptor) -> Result<Vec<u8>, ActionCacheError> {
+    serde_json::to_vec(descriptor).map_err(|error| ActionCacheError::InvalidDescriptor(error.to_string()))
 }
 
 pub(super) fn local_objects(

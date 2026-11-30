@@ -1,14 +1,11 @@
 use std::collections::BTreeSet;
 
 use acacia_validation::{
-    CatalogProjection, CompletenessInventory, EvidenceDigest, WorkspaceSubject,
-    acceptance_summary::AcceptanceSummary,
+    CatalogProjection, CompletenessInventory, EvidenceDigest, WorkspaceSubject, acceptance_summary::AcceptanceSummary,
 };
 
 use acacia_dev_catalog::cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget};
-use acacia_dev_catalog::step_catalog::{
-    CatalogStep, cargo_tests, catalog_steps, validate_cargo_test_targets,
-};
+use acacia_dev_catalog::step_catalog::{CatalogStep, cargo_tests, catalog_steps, validate_cargo_test_targets};
 
 use super::{
     bindings::{action_binding_records, catalog_evidence_records},
@@ -72,9 +69,7 @@ fn build_inventory(
 fn workspace_subjects(targets: &CargoInventory) -> Result<Vec<WorkspaceSubject>, String> {
     let mut subjects = BTreeSet::new();
     for (package, inventory) in &targets.packages {
-        subjects.insert(
-            WorkspaceSubject::crate_package(package.clone()).map_err(|error| error.to_string())?,
-        );
+        subjects.insert(WorkspaceSubject::crate_package(package.clone()).map_err(|error| error.to_string())?);
         for target in &inventory.targets {
             subjects.insert(target_subject(package, target)?);
             if target.kind == InventoryKind::Library && target.doctest {
@@ -85,10 +80,7 @@ fn workspace_subjects(targets: &CargoInventory) -> Result<Vec<WorkspaceSubject>,
     Ok(subjects.into_iter().collect())
 }
 
-pub(super) fn target_subject(
-    package: &str,
-    target: &InventoryTarget,
-) -> Result<WorkspaceSubject, String> {
+pub(super) fn target_subject(package: &str, target: &InventoryTarget) -> Result<WorkspaceSubject, String> {
     WorkspaceSubject::target(
         package,
         target.name.clone(),
@@ -98,18 +90,14 @@ pub(super) fn target_subject(
     .map_err(|error| error.to_string())
 }
 
-pub(super) fn doctest_subject(
-    package: &str,
-    target: &InventoryTarget,
-) -> Result<WorkspaceSubject, String> {
+pub(super) fn doctest_subject(package: &str, target: &InventoryTarget) -> Result<WorkspaceSubject, String> {
     if target.kind != InventoryKind::Library || !target.doctest {
         return Err(format!(
             "formal doctest subject requires a doctest-enabled library target, found `{package}/{}`",
             target.name
         ));
     }
-    WorkspaceSubject::target(package, target.name.clone(), "doc", "doctest")
-        .map_err(|error| error.to_string())
+    WorkspaceSubject::target(package, target.name.clone(), "doc", "doctest").map_err(|error| error.to_string())
 }
 
 pub(super) const fn target_class(kind: &InventoryKind) -> &str {

@@ -86,11 +86,7 @@ fn model_target(gpu: &GpuDevice, pixel: [u8; 4]) -> api::TextureView {
     model.create_view(&Default::default())
 }
 
-fn gbuffer_group(
-    fixture: &Fixture,
-    inputs: &[api::TextureView; 4],
-    depth: &api::TextureView,
-) -> api::BindGroup {
+fn gbuffer_group(fixture: &Fixture, inputs: &[api::TextureView; 4], depth: &api::TextureView) -> api::BindGroup {
     gbuffer_group_model(fixture, inputs, depth, [0; 4])
 }
 
@@ -134,10 +130,7 @@ fn gbuffer_group_model(
 
 /// The camera group.
 fn camera_group(fixture: &Fixture) -> &api::BindGroup {
-    fixture
-        .groups
-        .get_group(fixture.init.camera_ub.bind_group)
-        .unwrap()
+    fixture.groups.get_group(fixture.init.camera_ub.bind_group).unwrap()
 }
 
 /// The centre pixel `pipeline` lights with `groups` bound from group 0.
@@ -175,11 +168,7 @@ fn draw(fixture: &Fixture, pipeline: &api::RenderPipeline, groups: &[&api::BindG
 
 /// The centre pixel the deferred pass lights over the G-buffer `colors`
 /// with the lighting `sources`.
-pub fn lit_pixel(
-    fixture: &Fixture,
-    colors: [[u8; 4]; 4],
-    sources: &LightingSources<'_>,
-) -> [u8; 4] {
+pub fn lit_pixel(fixture: &Fixture, colors: [[u8; 4]; 4], sources: &LightingSources<'_>) -> [u8; 4] {
     let inputs = gbuffer_inputs(fixture, colors);
     let depth = surface_depth(&fixture.gpu);
     let pipeline = &fixture.init.deferred_lighting_pipeline;
@@ -240,11 +229,7 @@ fn white_cube(gpu: &GpuDevice, label: &'static str) -> (api::Texture, api::Textu
 }
 
 /// A 1x1 depth texture of `layers` viewed as `dimension`.
-fn shadow_map(
-    gpu: &GpuDevice,
-    dimension: api::TextureViewDimension,
-    layers: u32,
-) -> api::TextureView {
+fn shadow_map(gpu: &GpuDevice, dimension: api::TextureViewDimension, layers: u32) -> api::TextureView {
     gpu.create_texture(&api::TextureDescriptor {
         label: Some("deferred_fixture_shadow"),
         size: api::Extent3d {
@@ -272,10 +257,7 @@ fn shadow_map(
 pub fn optional_lighting_groups_render(fixture: &Fixture) {
     let gpu = &fixture.gpu;
     let pipeline = &fixture.init.deferred_lighting_pipeline;
-    let inputs = gbuffer_inputs(
-        fixture,
-        [[255; 4], [0, 0, 255, 255], [0, 128, 0, 255], [0, 0, 0, 0]],
-    );
+    let inputs = gbuffer_inputs(fixture, [[255; 4], [0, 0, 255, 255], [0, 128, 0, 255], [0, 0, 0, 0]]);
     let depth = surface_depth(gpu);
     let gbuffer = gbuffer_group(fixture, &inputs, &depth);
 
@@ -301,14 +283,7 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
         height: BRDF_LUT_SIZE,
         depth_or_array_layers: 1,
     };
-    let original = crate::readback::texture_bytes(
-        gpu,
-        &lookup.texture,
-        0,
-        api::Origin3d::default(),
-        brdf_size,
-        8,
-    );
+    let original = crate::readback::texture_bytes(gpu, &lookup.texture, 0, api::Origin3d::default(), brdf_size, 8);
     let write_brdf = |bytes: &[u8]| {
         gpu.write_texture(
             api::TexelCopyTextureInfo {
@@ -332,12 +307,10 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
         .flat_map(|channel| half::f16::from_f32(channel).to_le_bytes())
         .collect();
     write_brdf(&red.repeat((BRDF_LUT_SIZE * BRDF_LUT_SIZE) as usize));
-    let cube_array = prefiltered
-        .texture
-        .create_view(&api::TextureViewDescriptor {
-            dimension: Some(api::TextureViewDimension::CubeArray),
-            ..Default::default()
-        });
+    let cube_array = prefiltered.texture.create_view(&api::TextureViewDescriptor {
+        dimension: Some(api::TextureViewDimension::CubeArray),
+        ..Default::default()
+    });
     let environment = Environment {
         prefiltered: Some((&cube_array, &prefiltered.sampler)),
         irradiance: Some(&irradiance),
@@ -372,11 +345,7 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
             let lighting = fixture.lighting(
                 pipeline.variant,
                 &LightingSources {
-                    shadows: if bound_shadows {
-                        shadows
-                    } else {
-                        ShadowMaps::default()
-                    },
+                    shadows: if bound_shadows { shadows } else { ShadowMaps::default() },
                     environment,
                     ..fixture.light_sources()
                 },

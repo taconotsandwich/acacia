@@ -20,9 +20,7 @@ impl acacia_render::RenderFeature for FrameOutcomeFeature {
     }
     fn requires(&self) -> Vec<acacia_render::PipelineSlot> {
         if self.invalid {
-            vec![acacia_render::PipelineSlot::Color(
-                "missing_fixture_input".into(),
-            )]
+            vec![acacia_render::PipelineSlot::Color("missing_fixture_input".into())]
         } else {
             Vec::new()
         }
@@ -41,10 +39,7 @@ impl acacia_render::RenderFeature for FrameOutcomeFeature {
         });
         if self.orphan {
             graph.add_pass("unused_fixture_pass", |builder| {
-                builder.write_color(
-                    "unused_fixture_output",
-                    acacia_gpu::TextureFormat::Rgba8UnormSrgb,
-                );
+                builder.write_color("unused_fixture_output", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
             });
         }
     }
@@ -74,10 +69,7 @@ fn rendering_errors_fail_the_frame_request_and_a_later_frame_can_recover() {
         return;
     };
     let mut app = frame_outcome_app(&gpu);
-    app.add_exclusive_system(
-        acacia_ecs::Phase::Render,
-        acacia_render::render_pipeline_system,
-    );
+    app.add_exclusive_system(acacia_ecs::Phase::Render, acacia_render::render_pipeline_system);
     for (invalid, orphan) in [
         (true, false),
         (false, true),
@@ -90,9 +82,7 @@ fn rendering_errors_fail_the_frame_request_and_a_later_frame_can_recover() {
         app.add_resource(pipeline);
         let result = settle(&mut app);
         if invalid || orphan {
-            let error = result.expect_err(
-                "render failure must reach the frame request instead of serving old pixels",
-            );
+            let error = result.expect_err("render failure must reach the frame request instead of serving old pixels");
             let expected = if invalid {
                 "missing_fixture_input"
             } else {
@@ -162,12 +152,8 @@ fn a_successful_output_does_not_hide_another_outputs_render_error() {
         });
         let result = settle(&mut app);
         if include_invalid {
-            let error = result
-                .expect_err("a successful output must not hide another output's render error");
-            assert!(
-                error.to_string().contains("missing_fixture_input"),
-                "{error}"
-            );
+            let error = result.expect_err("a successful output must not hide another output's render error");
+            assert!(error.to_string().contains("missing_fixture_input"), "{error}");
         } else {
             result.expect("the next frame without a failing output must recover");
         }
@@ -180,10 +166,7 @@ fn a_failed_frame_is_not_published_or_saved_and_the_next_frame_can_recover() {
         return;
     };
     let mut app = frame_outcome_app(&gpu);
-    app.add_exclusive_system(
-        acacia_ecs::Phase::Render,
-        acacia_render::render_pipeline_system,
-    );
+    app.add_exclusive_system(acacia_ecs::Phase::Render, acacia_render::render_pipeline_system);
     let temp = tempfile::tempdir().unwrap().keep();
     let ring_path = temp.join("frame-outcomes.ring");
     let ring = acacia_editor_play::frame_ring::FrameRing::create(
@@ -198,12 +181,7 @@ fn a_failed_frame_is_not_published_or_saved_and_the_next_frame_can_recover() {
         scale: 1.0,
     };
     present::open(&mut app.world, &target, &mut None).unwrap();
-    for (index, invalid, orphan) in [
-        (0, false, false),
-        (1, true, false),
-        (2, false, true),
-        (3, false, false),
-    ] {
+    for (index, invalid, orphan) in [(0, false, false), (1, true, false), (2, false, true), (3, false, false)] {
         let mut pipeline = acacia_render::RenderPipeline::new();
         pipeline.add_feature(Box::new(FrameOutcomeFeature { invalid, orphan }));
         app.add_resource(pipeline);
@@ -232,10 +210,7 @@ fn an_empty_pipeline_renders_a_cleared_frame_before_capture() {
     };
     let mut app = frame_outcome_app(&gpu);
     app.add_resource(acacia_render::RenderPipeline::new());
-    app.add_exclusive_system(
-        acacia_ecs::Phase::Render,
-        acacia_render::render_pipeline_system,
-    );
+    app.add_exclusive_system(acacia_ecs::Phase::Render, acacia_render::render_pipeline_system);
     let target = app.world.resource::<FrameTarget>().clone();
     {
         let textures = app.world.resource::<TextureStore>();
@@ -269,11 +244,7 @@ fn an_empty_pipeline_renders_a_cleared_frame_before_capture() {
         16,
     ));
     assert!(
-        pixels
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .all(|pixel| *pixel == [0, 0, 0, 255]),
+        pixels.as_chunks::<4>().0.iter().all(|pixel| *pixel == [0, 0, 0, 255]),
         "an empty output must clear old pixels before capture"
     );
 }

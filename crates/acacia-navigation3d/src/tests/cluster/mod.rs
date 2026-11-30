@@ -30,14 +30,8 @@ fn two_polys_share_cluster_no_portals() {
         Vec3::new(1.0, 0.0, 1.0),
     ];
     mesh.polygons = vec![
-        make_triangle(
-            [0, 1, 2],
-            [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL],
-        ),
-        make_triangle(
-            [1, 3, 2],
-            [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 0],
-        ),
+        make_triangle([0, 1, 2], [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL]),
+        make_triangle([1, 3, 2], [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 0]),
     ];
     mesh.area_ids = vec![AREA_WALKABLE, AREA_WALKABLE];
     rebuild_clusters_and_portals(&mut mesh);
@@ -102,14 +96,8 @@ fn forced_two_cluster_partition_emits_portals_both_ways() {
         Vec3::new(1.0, 0.0, 1.0),
     ];
     mesh.polygons = vec![
-        make_triangle(
-            [0, 1, 2],
-            [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL],
-        ),
-        make_triangle(
-            [1, 3, 2],
-            [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 0],
-        ),
+        make_triangle([0, 1, 2], [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL]),
+        make_triangle([1, 3, 2], [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 0]),
     ];
     mesh.area_ids = vec![AREA_WALKABLE; 2];
     // Force two clusters manually instead of going through the BFS.

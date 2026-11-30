@@ -39,10 +39,7 @@ jq() {
         let output = runner_command(&justfile)
             .args([action, "fixture"])
             .env("BASH_ENV", startup.to_string_lossy().replace('\\', "/"))
-            .env(
-                "LINE_ENDINGS_CHECKER",
-                checker.to_string_lossy().replace('\\', "/"),
-            )
+            .env("LINE_ENDINGS_CHECKER", checker.to_string_lossy().replace('\\', "/"))
             .env("PATH", &path)
             .output()
             .unwrap();
@@ -54,11 +51,11 @@ jq() {
         );
         assert!(!output.stdout.contains(&b'\r'));
         if action == "check" {
-            assert!(String::from_utf8_lossy(&output.stdout).lines().any(|line| {
-                line.split_whitespace()
-                    .take(2)
-                    .eq(["passed", "fixture.dotnet"])
-            }));
+            assert!(
+                String::from_utf8_lossy(&output.stdout)
+                    .lines()
+                    .any(|line| { line.split_whitespace().take(2).eq(["passed", "fixture.dotnet"]) })
+            );
         }
     }
 }
@@ -94,8 +91,7 @@ fi
 
 fn prepend_path(directory: &Path) -> OsString {
     std::env::join_paths(
-        std::iter::once(directory.to_path_buf())
-            .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
+        std::iter::once(directory.to_path_buf()).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
     )
     .unwrap()
 }
@@ -160,16 +156,9 @@ groups:
             .unwrap();
         if folder.contains("relative") {
             assert_eq!(output.status.code(), Some(2));
-            assert!(
-                String::from_utf8_lossy(&output.stderr)
-                    .contains("folders must be an array of absolute paths")
-            );
+            assert!(String::from_utf8_lossy(&output.stderr).contains("folders must be an array of absolute paths"));
         } else {
-            assert!(
-                output.status.success(),
-                "{}",
-                String::from_utf8_lossy(&output.stderr)
-            );
+            assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
             let plan: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
             assert_eq!(plan["steps"][0]["folders"][0], folder.replace('\\', "/"));
         }

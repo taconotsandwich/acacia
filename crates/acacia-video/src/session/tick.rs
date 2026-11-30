@@ -8,8 +8,7 @@
 use std::sync::Arc;
 
 use super::{
-    AudioTick, PlaybackSession, PlaybackState, Readiness, SessionUpdate, VideoClip, VideoError,
-    VideoEventKind,
+    AudioTick, PlaybackSession, PlaybackState, Readiness, SessionUpdate, VideoClip, VideoError, VideoEventKind,
 };
 use crate::error::PlaybackError;
 use crate::session::{ClockStep, Motion};
@@ -136,12 +135,7 @@ impl PlaybackSession {
         }
     }
 
-    fn tick_loaded(
-        &mut self,
-        dt: f64,
-        clip: &Arc<VideoClip>,
-        audio: AudioTick<'_>,
-    ) -> SessionUpdate {
+    fn tick_loaded(&mut self, dt: f64, clip: &Arc<VideoClip>, audio: AudioTick<'_>) -> SessionUpdate {
         let duration = clip.duration;
         let clip_reloaded = match &mut self.observed_clip {
             Some(observed) if !Arc::ptr_eq(observed, clip) => {
@@ -267,8 +261,7 @@ impl PlaybackSession {
             if picture.has_frame && std::mem::take(&mut self.announce_seek) {
                 events.push(VideoEventKind::SeekCompleted);
             }
-            if !picture.covers_clock && self.state == PlaybackState::Playing && self.ever_presented
-            {
+            if !picture.covers_clock && self.state == PlaybackState::Playing && self.ever_presented {
                 events.push(VideoEventKind::Stalled);
             }
         }
@@ -297,9 +290,7 @@ impl PlaybackSession {
             // first request polls: `StreamState` seeks on its own when it has
             // no frame and the clock is past zero.
             let mut stream = StreamState::for_clip(clip.clone(), &self.budget)?;
-            let opened = stream
-                .poll_frame(clock)
-                .map(|_| Some(Picture::of(&stream, clock)));
+            let opened = stream.poll_frame(clock).map(|_| Some(Picture::of(&stream, clock)));
             if opened.is_ok() {
                 self.stream = Some(stream);
             }
@@ -340,18 +331,9 @@ impl PlaybackSession {
     /// Move the clock one tick and translate what it crossed into transport
     /// state and events. The clock reports boundaries; deciding that reaching
     /// the end of a non-looping clip stops the transport is this side's call.
-    pub(crate) fn step_clock(
-        &mut self,
-        master: Option<f64>,
-        dt: f64,
-        duration: f64,
-    ) -> Vec<VideoEventKind> {
+    pub(crate) fn step_clock(&mut self, master: Option<f64>, dt: f64, duration: f64) -> Vec<VideoEventKind> {
         #[cfg(feature = "audio")]
-        let audio_priming = self
-            .audio
-            .stream
-            .as_ref()
-            .is_some_and(|stream| !stream.is_primed());
+        let audio_priming = self.audio.stream.as_ref().is_some_and(|stream| !stream.is_primed());
         #[cfg(not(feature = "audio"))]
         let audio_priming = false;
         let motion = Motion {

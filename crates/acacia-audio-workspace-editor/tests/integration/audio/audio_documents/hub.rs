@@ -30,47 +30,23 @@ fn the_hub_opens_every_audio_window() {
             "sync-manager-controls",
         ),
         ("audio-open-spatial", "acacia-audio.spatial", "spatial"),
-        (
-            "audio-open-delivery",
-            "acacia-audio.delivery",
-            "audio-delivery",
-        ),
+        ("audio-open-delivery", "acacia-audio.delivery", "audio-delivery"),
         ("audio-open-banks", "acacia-audio.banks", "audio-banks"),
-        (
-            "audio-open-analysis",
-            "acacia-audio.analysis",
-            "audio-analysis",
-        ),
-        (
-            "audio-open-profiler",
-            "acacia-audio.profiler",
-            "audio-profiler",
-        ),
+        ("audio-open-analysis", "acacia-audio.analysis", "audio-analysis"),
+        ("audio-open-profiler", "acacia-audio.profiler", "audio-profiler"),
         (
             "audio-open-voice-graph",
             "acacia-audio.voice-graph",
             "audio-voice-graph",
         ),
-        (
-            "audio-open-capture",
-            "acacia-audio.capture",
-            "recording-capture",
-        ),
+        ("audio-open-capture", "acacia-audio.capture", "recording-capture"),
         (
             "audio-open-clip-audition",
             "acacia-audio.clip-audition",
             "audio-clip-audition",
         ),
-        (
-            "audio-open-input",
-            "acacia-audio.audio-input",
-            "audio-input",
-        ),
-        (
-            "audio-open-recording",
-            "acacia-audio.recording",
-            "record-clip-next",
-        ),
+        ("audio-open-input", "acacia-audio.audio-input", "audio-input"),
+        ("audio-open-recording", "acacia-audio.recording", "record-clip-next"),
         ("audio-open-midi", "acacia-audio.midi-sampler", "midi-home"),
         ("audio-open-remote", "acacia-audio.remote", "audio-remote"),
     ] {
@@ -92,9 +68,7 @@ fn the_hub_opens_every_audio_window() {
             assert_eq!(editor.shown("audio-hub-status"), "", "{button}");
             // This driver has no app to carry the dock over to the shell.
             show_window_over(&mut editor.app, &editor.thread, AUDIO_WINDOW, window);
-            editor.settle(&format!("{window} shows {landmark}"), |editor| {
-                editor.has(landmark)
-            });
+            editor.settle(&format!("{window} shows {landmark}"), |editor| editor.has(landmark));
             shown = window;
         }
     }

@@ -50,9 +50,7 @@ pub(super) fn sample(
     let module = gpu
         .create_shader_module(&ShaderModuleDescriptor {
             label: Some("cloud shadow filter probe"),
-            package: library
-                .package(&VariantKey::new(PROBE.name, BTreeSet::new()))
-                .unwrap(),
+            package: library.package(&VariantKey::new(PROBE.name, BTreeSet::new())).unwrap(),
         })
         .unwrap();
     let inputs = gpu
@@ -161,8 +159,7 @@ pub(super) fn sample(
         pass.dispatch_workgroups(points.len() as u32, 1, 1);
     }
     let submitted = gpu.submit(encoder.finish()).unwrap();
-    let bytes =
-        pollster::block_on(gpu.read_buffer(&output, 0..output.size(), Some(submitted))).unwrap();
+    let bytes = pollster::block_on(gpu.read_buffer(&output, 0..output.size(), Some(submitted))).unwrap();
     bytes
         .as_chunks::<8>()
         .0
@@ -194,8 +191,7 @@ fn qualify(gpu: &GpuDevice) {
     for z in 0..2 {
         for y in 0..2 {
             for x in 0..2 {
-                values[(z * 4 + y) * 4 + x] =
-                    0.1 + x as f32 * 0.1 + y as f32 * 0.2 + z as f32 * 0.3;
+                values[(z * 4 + y) * 4 + x] = 0.1 + x as f32 * 0.1 + y as f32 * 0.2 + z as f32 * 0.3;
             }
         }
     }
@@ -253,20 +249,14 @@ fn qualify(gpu: &GpuDevice) {
     let actual = sample(gpu, &view, &metadata, &points);
     assert_eq!(actual.len(), points.len());
     for (actual, expected) in actual.into_iter().zip(expected) {
-        assert!(
-            (actual[0] - expected).abs() < 0.00001,
-            "{actual:?} versus {expected}"
-        );
+        assert!((actual[0] - expected).abs() < 0.00001, "{actual:?} versus {expected}");
         assert_eq!(actual[1], 1.0, "another light's cookie stays neutral");
     }
     // Exact zero and saturated finite depth, including zero-weight taps:
     // neither log(0) nor 0*infinity participates in this representation.
     for (depth, expected) in [
         (0.0, [1.0_f32; 9]),
-        (
-            f32::MAX,
-            [0.0_f32, 0.0, 0.0, 0.5, 0.5, 0.875, 1.0, 1.0, 1.0],
-        ),
+        (f32::MAX, [0.0_f32, 0.0, 0.0, 0.5, 0.5, 0.875, 1.0, 1.0, 1.0]),
     ] {
         for index in [0, 1, 4, 5, 16, 17, 20, 21] {
             values[index] = depth;
@@ -284,10 +274,7 @@ fn qualify(gpu: &GpuDevice) {
     invalid[2].tile[0] = 3;
     invalid[3].tile[3] = 1;
     for metadata in invalid {
-        assert_eq!(
-            sample(gpu, &view, &metadata, &points),
-            vec![[1.0; 2]; points.len()]
-        );
+        assert_eq!(sample(gpu, &view, &metadata, &points), vec![[1.0; 2]; points.len()]);
     }
 }
 

@@ -49,11 +49,7 @@ pub(crate) fn route_audio_and_master(
     if ended_now {
         session.audio.natural_end = true;
     }
-    if ended_now
-        && session.state() == PlaybackState::Playing
-        && clip.duration.is_finite()
-        && clip.duration > 0.0
-    {
+    if ended_now && session.state() == PlaybackState::Playing && clip.duration.is_finite() && clip.duration > 0.0 {
         return Ok(Some(clip.duration));
     }
     if session.audio.natural_end {
@@ -74,12 +70,7 @@ pub(crate) fn route_audio_and_master(
             ensure_stream(session, clip, settings, speed)?;
             poll_stream(session)?;
 
-            if session
-                .audio
-                .stream
-                .as_ref()
-                .is_some_and(|stream| !stream.is_primed())
-            {
+            if session.audio.stream.as_ref().is_some_and(|stream| !stream.is_primed()) {
                 pause_for_priming(session, audio_state);
                 return Ok(Some(session.position()));
             }
@@ -131,8 +122,7 @@ fn ensure_stream(
         return Ok(());
     }
 
-    let stream =
-        AudioDecodeStream::for_clip(Arc::clone(clip), session.position(), session.looping())?;
+    let stream = AudioDecodeStream::for_clip(Arc::clone(clip), session.position(), session.looping())?;
     session.audio.stream = Some(stream);
     session.audio.speed = speed;
     session.audio.looping = session.looping();
@@ -412,11 +402,7 @@ fn reset_route_state(session: &mut PlaybackSession) {
 }
 
 fn finite_nonnegative(value: f32) -> f32 {
-    if value.is_finite() {
-        value.max(0.0)
-    } else {
-        0.0
-    }
+    if value.is_finite() { value.max(0.0) } else { 0.0 }
 }
 
 fn effective_audio_speed(value: f32) -> f32 {
@@ -431,8 +417,8 @@ fn effective_audio_speed(value: f32) -> f32 {
 fn stream_master_position(session: &mut PlaybackSession) -> Option<f64> {
     let stream = session.audio.stream.as_ref()?;
     if let Some(cursor) = stream.cursor() {
-        let position = session.audio.start_position
-            + cursor.consumed_frames as f64 / f64::from(stream.sample_rate().max(1));
+        let position =
+            session.audio.start_position + cursor.consumed_frames as f64 / f64::from(stream.sample_rate().max(1));
         session.audio.last_master_position = position.max(session.audio.last_master_position);
     }
     Some(session.audio.last_master_position)

@@ -1,8 +1,8 @@
 use super::*;
 use crate::compile_material_shader_descriptor;
 use acacia_material::{
-    MaterialBlendMode, MaterialCullMode, MaterialPassPhase, MaterialProperty,
-    MaterialPropertyDescriptor, MaterialShaderDescriptor,
+    MaterialBlendMode, MaterialCullMode, MaterialPassPhase, MaterialProperty, MaterialPropertyDescriptor,
+    MaterialShaderDescriptor,
 };
 use std::collections::BTreeMap;
 
@@ -91,10 +91,7 @@ fn descriptor() -> MaterialShaderDescriptor {
     .unwrap()
 }
 
-fn compile(
-    descriptor: &MaterialShaderDescriptor,
-    source: String,
-) -> Result<acacia_material::MaterialShader, String> {
+fn compile(descriptor: &MaterialShaderDescriptor, source: String) -> Result<acacia_material::MaterialShader, String> {
     compile_material_shader_descriptor(
         descriptor,
         &ProjectShaderSource {
@@ -137,10 +134,7 @@ fn compiler_bakes_uniform_offsets_bindings_and_ordered_passes() {
         }
     ));
     assert_eq!(compiled.samplers[0].binding, 2);
-    assert_eq!(
-        compiled.samplers[0].visibility,
-        acacia_rhi::ShaderStages::FRAGMENT
-    );
+    assert_eq!(compiled.samplers[0].visibility, acacia_rhi::ShaderStages::FRAGMENT);
     assert_eq!(
         compiled
             .passes
@@ -166,8 +160,7 @@ fn descriptor_digest_covers_pass_state_and_shader_interface() {
     let changed_pass = compile(&changed_pass, shader_source()).unwrap();
     assert_ne!(compiled.descriptor_digest, changed_pass.descriptor_digest);
 
-    let changed_source =
-        shader_source().replace("material.rim_width;", "material.rim_width * 1.0;");
+    let changed_source = shader_source().replace("material.rim_width;", "material.rim_width * 1.0;");
     let changed_source = compile(&base, changed_source).unwrap();
     assert_ne!(compiled.interface_digest, changed_source.interface_digest);
     assert_ne!(compiled.descriptor_digest, changed_source.descriptor_digest);
@@ -181,20 +174,14 @@ fn compiler_rejects_invalid_property_binding_and_pass_contracts() {
         default: 1.0,
     };
     let error = compile(&wrong_type, shader_source()).unwrap_err();
-    assert!(
-        error.contains("does not match its WGSL uniform field type"),
-        "{error}"
-    );
+    assert!(error.contains("does not match its WGSL uniform field type"), "{error}");
 
     let forbidden_binding = format!(
         "{}\n@group(0) @binding(1) var<uniform> forbidden: vec4<f32>;\n",
         shader_source()
     );
     let error = compile(&descriptor(), forbidden_binding).unwrap_err();
-    assert!(
-        error.contains("outside the project material group"),
-        "{error}"
-    );
+    assert!(error.contains("outside the project material group"), "{error}");
 
     let mut invalid_pass = descriptor();
     invalid_pass.passes[0].phase = MaterialPassPhase::Transparent;
@@ -223,8 +210,5 @@ fn compiler_rejects_undescribed_material_resources() {
         shader_source()
     );
     let error = compile(&descriptor(), source).unwrap_err();
-    assert!(
-        error.contains("has no property or sampler descriptor"),
-        "{error}"
-    );
+    assert!(error.contains("has no property or sampler descriptor"), "{error}");
 }

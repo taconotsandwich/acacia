@@ -85,8 +85,7 @@ impl SsrCamera {
         // 3D output provider. Never accept a different pose via scaled epsilon.
         if prepared.space != acacia_render::RenderViewSpace::World3D
             || projection * view != prepared.unjittered_view_projection
-            || prepared.jitter_projection(prepared.unjittered_view_projection)
-                != prepared.view_projection
+            || prepared.jitter_projection(prepared.unjittered_view_projection) != prepared.view_projection
         {
             return None;
         }
@@ -101,10 +100,7 @@ impl SsrCamera {
         }
         let inv_proj = proj.inverse();
         let inv_view = view.inverse();
-        if !inv_proj.is_finite()
-            || !inv_view.is_finite()
-            || !prepared.view_projection.inverse().is_finite()
-        {
+        if !inv_proj.is_finite() || !inv_view.is_finite() || !prepared.view_projection.inverse().is_finite() {
             return None;
         }
         Some(Self {
@@ -162,8 +158,7 @@ impl SsrAttempt {
     /// SSR result. Missing/error paths bind confidence zero instead.
     pub fn result_ready(&self, handle: TextureHandle) -> bool {
         let required = self.required.load(Ordering::Relaxed) & SSR_STAGES;
-        required & (HIZ_ENCODED | TRACE_ENCODED | HISTORY_ENCODED)
-            == HIZ_ENCODED | TRACE_ENCODED | HISTORY_ENCODED
+        required & (HIZ_ENCODED | TRACE_ENCODED | HISTORY_ENCODED) == HIZ_ENCODED | TRACE_ENCODED | HISTORY_ENCODED
             && self.stages_ready(required)
             && *self.result.lock().expect("SSR attempt poisoned") == Some(handle)
     }
@@ -325,22 +320,13 @@ impl SsrTemporalState {
 
     /// Register one actually scheduled producer and capture its output-scoped
     /// attempt. Registration is not a success mark.
-    pub fn producer_attempt(
-        world: &World,
-        graph: &RenderGraph,
-        producer: SsrProducer,
-    ) -> Option<Arc<SsrAttempt>> {
+    pub fn producer_attempt(world: &World, graph: &RenderGraph, producer: SsrProducer) -> Option<Arc<SsrAttempt>> {
         let attempt = Self::attempt(world, graph)?;
         attempt.require_stages(producer as u32);
         Some(attempt)
     }
 
-    pub(crate) fn source_frame(
-        &self,
-        history: &CurrentViewHistory,
-        width: u32,
-        height: u32,
-    ) -> Option<SsrSourceFrame> {
+    pub(crate) fn source_frame(&self, history: &CurrentViewHistory, width: u32, height: u32) -> Option<SsrSourceFrame> {
         let inner = self.inner.lock().expect("ssr temporal state poisoned");
         let source = inner.source?;
         (history.is_valid()
@@ -353,13 +339,7 @@ impl SsrTemporalState {
             .then_some(source)
     }
 
-    pub(crate) fn record_source(
-        &self,
-        attempt: &Arc<SsrAttempt>,
-        handle: TextureHandle,
-        width: u32,
-        height: u32,
-    ) {
+    pub(crate) fn record_source(&self, attempt: &Arc<SsrAttempt>, handle: TextureHandle, width: u32, height: u32) {
         if !attempt.source_ready() {
             return;
         }
@@ -417,16 +397,8 @@ impl SsrTemporalState {
         }
 
         Ok((
-            inner
-                .ssr_history
-                .as_ref()
-                .expect("history allocated")
-                .clone(),
-            inner
-                .prev_depth
-                .as_ref()
-                .expect("history allocated")
-                .clone(),
+            inner.ssr_history.as_ref().expect("history allocated").clone(),
+            inner.prev_depth.as_ref().expect("history allocated").clone(),
         ))
     }
 
@@ -449,10 +421,7 @@ impl SsrTemporalState {
 
     /// Previous frame's `view * projection`, for the temporal uniform.
     pub(crate) fn prev_view_proj(&self) -> Mat4 {
-        self.inner
-            .lock()
-            .expect("ssr temporal state poisoned")
-            .prev_view_proj
+        self.inner.lock().expect("ssr temporal state poisoned").prev_view_proj
     }
 
     /// A clone of the persistent `ssr_history` texture (the most recently
@@ -483,12 +452,7 @@ impl SsrTemporalState {
     }
 }
 
-fn create_rgba16f(
-    gpu: &GpuDevice,
-    label: &str,
-    width: u32,
-    height: u32,
-) -> Result<Texture, GpuError> {
+fn create_rgba16f(gpu: &GpuDevice, label: &str, width: u32, height: u32) -> Result<Texture, GpuError> {
     gpu.create_texture(&TextureDescriptor {
         label: Some(label),
         size: Extent3d {

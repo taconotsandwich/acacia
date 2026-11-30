@@ -1,20 +1,16 @@
 use std::path::{Path, PathBuf};
 
 use super::browser_wasm::{
-    clean_browser_wasm_publish_cache, stage_browser_wasm_release_runtime,
-    stage_relinked_browser_native_assets,
+    clean_browser_wasm_publish_cache, stage_browser_wasm_release_runtime, stage_relinked_browser_native_assets,
 };
 use super::dotnet_command::build_failure;
 use super::managed::managed_engine_package_defines;
 use super::managed_metadata::reset_metadata_assembly_list;
 use super::managed_msbuild::msbuild_property_arg;
 use super::managed_source_generator::{
-    ensure_source_generator_dll, inject_source_generator_targets_with_extra_compile,
-    msbuild_absolute_path,
+    ensure_source_generator_dll, inject_source_generator_targets_with_extra_compile, msbuild_absolute_path,
 };
-use super::web_boot::{
-    web_cache_token_for_files, write_dotnet_boot_config, write_web_managed_config,
-};
+use super::web_boot::{web_cache_token_for_files, write_dotnet_boot_config, write_web_managed_config};
 use super::web_bridge::write_web_bridge_artifacts;
 use super::{BuildContext, CliError, workspace_root};
 use crate::platform::BuildProfile;
@@ -40,9 +36,7 @@ pub(super) fn build_web_csharp_project(
     } else {
         None
     };
-    let publish_dir = release_publish_dir
-        .as_ref()
-        .map_or(output_dir, |dir| dir.path());
+    let publish_dir = release_publish_dir.as_ref().map_or(output_dir, |dir| dir.path());
     reset_metadata_assembly_list(metadata_assembly_list)?;
 
     ensure_source_generator_dll(ctx)?;
@@ -60,11 +54,7 @@ pub(super) fn build_web_csharp_project(
     let package_defines = managed_engine_package_defines(ctx);
     let test_props;
     let directory_build_props = if ctx.test_host.is_some() {
-        test_props = super::managed_testing::prepare_test_build_props(
-            ctx,
-            &browser_engine_dll,
-            &package_defines,
-        )?;
+        test_props = super::managed_testing::prepare_test_build_props(ctx, &browser_engine_dll, &package_defines)?;
         test_props.as_path()
     } else {
         directory_build_props
@@ -100,10 +90,7 @@ pub(super) fn build_web_csharp_project(
             .arg(format!("-p:WasmEnableThreads={}", ctx.uses_audio_worklet()))
             .arg(format!("-p:WasmMainJSPath={}", host_js_arg.display()))
             .arg("-p:AcaciaBrowser=true")
-            .arg(msbuild_property_arg(
-                "AcaciaEnginePackageDefines",
-                &package_defines,
-            ))
+            .arg(msbuild_property_arg("AcaciaEnginePackageDefines", &package_defines))
             .arg(msbuild_property_arg(
                 "AcaciaMetadataAssemblyList",
                 &metadata_assembly_list_arg.to_string_lossy(),
@@ -150,10 +137,7 @@ pub(super) fn build_web_csharp_project(
     Ok(())
 }
 
-pub(super) fn build_browser_engine_dll(
-    ctx: &BuildContext,
-    configuration: &str,
-) -> Result<PathBuf, CliError> {
+pub(super) fn build_browser_engine_dll(ctx: &BuildContext, configuration: &str) -> Result<PathBuf, CliError> {
     let workspace = workspace_root();
     let csproj = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     let output_dir = ctx.build_dir.join("engine-browser");

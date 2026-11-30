@@ -68,11 +68,7 @@ fn test_montage_blend_in() {
     // Tick half the blend-in duration.
     inst.tick(0.25, &montage);
     assert_eq!(inst.phase, MontagePhase::BlendIn);
-    assert!(
-        (inst.blend_weight - 0.5).abs() < 1e-5,
-        "weight={}",
-        inst.blend_weight
-    );
+    assert!((inst.blend_weight - 0.5).abs() < 1e-5, "weight={}", inst.blend_weight);
 
     // Tick the other half.
     inst.tick(0.25, &montage);
@@ -248,8 +244,7 @@ fn a_fading_cursor_stays_inside_its_section() {
     inst.stop();
     inst.tick(3.0, &montage);
     assert_eq!(inst.cursor, 1.0);
-    let mut reverse =
-        MontageInstance::new(&montage, PlaybackHandle::from_raw(2), montage_id(), -1.0);
+    let mut reverse = MontageInstance::new(&montage, PlaybackHandle::from_raw(2), montage_id(), -1.0);
     reverse.stop();
     reverse.tick(3.0, &montage);
     assert_eq!(reverse.cursor, 0.0);

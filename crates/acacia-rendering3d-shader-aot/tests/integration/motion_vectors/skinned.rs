@@ -39,10 +39,7 @@ fn assert_motion(image: &[u8], scale: f32, expected: Option<Vec2>) {
     if let Some(expected) = expected {
         let got = Vec2::new(f32::from(pixel[0]), f32::from(pixel[1])) / 255.0;
         let want = Vec2::splat(0.5) + expected * scale / 16.0;
-        assert!(
-            got.distance(want) < 0.012,
-            "motion {got:?}, expected {want:?}"
-        );
+        assert!(got.distance(want) < 0.012, "motion {got:?}, expected {want:?}");
     }
 }
 
@@ -52,13 +49,8 @@ fn skinned_motion_preserves_previous_deformation_for_each_output() {
         return;
     };
     for (samples, scale) in [(1, 1.0), (4, 1.0), (1, 0.5), (4, 0.5)] {
-        let (mut app, target, camera) = composed_mixed_app(
-            &gpu,
-            false,
-            &[("motion-vectors-test", TEST_SHADERS)],
-            true,
-            samples,
-        );
+        let (mut app, target, camera) =
+            composed_mixed_app(&gpu, false, &[("motion-vectors-test", TEST_SHADERS)], true, samples);
         look_orthographically(&mut app, camera);
         app.world
             .resource_mut::<acacia_render::RenderTargetSettings>()
@@ -66,10 +58,7 @@ fn skinned_motion_preserves_previous_deformation_for_each_output() {
         let other = app.world.spawn();
         let mut other_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
         other_camera.priority += 1;
-        let other_transform = *app
-            .world
-            .get_component::<GlobalTransform3D>(camera)
-            .unwrap();
+        let other_transform = *app.world.get_component::<GlobalTransform3D>(camera).unwrap();
         app.world.add_component(other, other_camera);
         app.world.add_component(other, other_transform);
         install_probe(&mut app, &gpu);
@@ -87,10 +76,7 @@ fn skinned_motion_preserves_previous_deformation_for_each_output() {
         let (_, initial) = render_probed(&mut app, &target, &gpu);
         assert_motion(&initial, scale, None);
         {
-            let skin = app
-                .world
-                .get_component_mut::<SkinnedMeshRenderer3D>(moving)
-                .unwrap();
+            let skin = app.world.get_component_mut::<SkinnedMeshRenderer3D>(moving).unwrap();
             let count = skin.influences().len();
             skin.set_skin_matrices(vec![Mat4::from_translation(Vec3::new(0.25, 0.0, 0.0))]);
             skin.set_morph_deltas(vec![[0.0, 0.125, 0.0]; count], Vec::new());

@@ -35,10 +35,7 @@ pub enum DescriptorError {
     },
 
     #[error("descriptor field '{field}' appears more than once in '{descriptor}'")]
-    DuplicateField {
-        descriptor: DescriptorKey,
-        field: String,
-    },
+    DuplicateField { descriptor: DescriptorKey, field: String },
 
     #[error("descriptor '{descriptor}' names itself as one of its groups")]
     SelfGroup { descriptor: DescriptorKey },
@@ -58,10 +55,7 @@ pub enum DescriptorError {
     },
 
     #[error("descriptor '{descriptor}' has help URL '{url}', which is not an absolute http(s) URL")]
-    InvalidHelpUrl {
-        descriptor: DescriptorKey,
-        url: String,
-    },
+    InvalidHelpUrl { descriptor: DescriptorKey, url: String },
 }
 
 // ---------------------------------------------------------------------------
@@ -165,10 +159,7 @@ pub struct FieldId(Uuid);
 
 impl FieldId {
     pub fn from_component_field(component_key: &DescriptorKey, field_path: &str) -> Self {
-        let name = format!(
-            "{DESCRIPTOR_URI_PREFIX}{}#field/{field_path}",
-            component_key.as_str()
-        );
+        let name = format!("{DESCRIPTOR_URI_PREFIX}{}#field/{field_path}", component_key.as_str());
         Self(Uuid::new_v5(&Uuid::NAMESPACE_URL, name.as_bytes()))
     }
 
@@ -204,10 +195,7 @@ impl FromStr for FieldId {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(
-    feature = "serde",
-    serde(rename_all = "camelCase", deny_unknown_fields)
-)]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase", deny_unknown_fields))]
 pub struct DescriptorRef {
     pub id: DescriptorId,
     pub key: DescriptorKey,

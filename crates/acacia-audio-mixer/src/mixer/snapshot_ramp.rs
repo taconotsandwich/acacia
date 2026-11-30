@@ -48,10 +48,7 @@ pub struct SnapshotLayer {
     pub ramps: DspBuffer<SnapshotRamp>,
 }
 
-fn serialize_ramps<S: serde::Serializer>(
-    ramps: &DspBuffer<SnapshotRamp>,
-    serializer: S,
-) -> Result<S::Ok, S::Error> {
+fn serialize_ramps<S: serde::Serializer>(ramps: &DspBuffer<SnapshotRamp>, serializer: S) -> Result<S::Ok, S::Error> {
     serde::Serialize::serialize(&ramps[..], serializer)
 }
 
@@ -63,9 +60,7 @@ impl SnapshotLayer {
     ) -> Result<Self, AudioError> {
         Ok(Self {
             volume_db,
-            ramps: DspBuffer::try_from_fn(ramps.len(), memory, |_| {
-                ramps.next().expect("exact ramp count")
-            })?,
+            ramps: DspBuffer::try_from_fn(ramps.len(), memory, |_| ramps.next().expect("exact ramp count"))?,
         })
     }
 }
@@ -106,28 +101,18 @@ impl SnapshotMix {
         let layers = if layers.len() == 0 {
             None
         } else {
-            let storage = memory.reserve(
-                AudioMemoryCategory::Dsp,
-                arc_storage_bytes::<Layers>() as u64,
-            )?;
-            let values = DspBuffer::try_from_fn(layers.len(), memory, |_| {
-                layers.next().expect("exact layer count")
-            })?;
+            let storage = memory.reserve(AudioMemoryCategory::Dsp, arc_storage_bytes::<Layers>() as u64)?;
+            let values = DspBuffer::try_from_fn(layers.len(), memory, |_| layers.next().expect("exact layer count"))?;
             Some(Arc::new(Layers {
                 values,
                 _storage: storage,
             }))
         };
-        Ok(Self {
-            layers,
-            enabled: true,
-        })
+        Ok(Self { layers, enabled: true })
     }
 
     pub fn layers(&self) -> &[SnapshotLayer] {
-        self.layers
-            .as_ref()
-            .map_or(&[], |layers| &layers.values[..])
+        self.layers.as_ref().map_or(&[], |layers| &layers.values[..])
     }
     pub fn disable(&mut self) {
         self.enabled = false;
@@ -136,9 +121,10 @@ impl SnapshotMix {
     pub(crate) fn valid(&self) -> bool {
         self.layers().iter().all(|layer| {
             layer.volume_db.is_finite()
-                && layer.ramps.iter().all(|ramp| {
-                    (0.0..=1.0).contains(&ramp.from_weight) && (0.0..=1.0).contains(&ramp.to_weight)
-                })
+                && layer
+                    .ramps
+                    .iter()
+                    .all(|ramp| (0.0..=1.0).contains(&ramp.from_weight) && (0.0..=1.0).contains(&ramp.to_weight))
         })
     }
     pub fn gain_at(&self, sample: u64) -> f32 {

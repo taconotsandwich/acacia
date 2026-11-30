@@ -64,10 +64,7 @@ fn layered_definition_roundtrips_validates_and_rewrites_assets() {
     let mut edited = definition.clone();
     let references = edited.asset_references_mut();
     assert_eq!(
-        references
-            .iter()
-            .map(|value| value.as_str())
-            .collect::<Vec<_>>(),
+        references.iter().map(|value| value.as_str()).collect::<Vec<_>>(),
         ["short", "long"]
     );
     for value in references {
@@ -116,9 +113,7 @@ fn queue_saturation_retries_the_whole_group_without_partial_starts() {
     let mut h = Harness::new(1);
     h.clip("short", 1000);
     h.clip("long", 2000);
-    h.audio
-        .try_send(AudioCommand::SetMasterVolume { volume: 1.0 })
-        .unwrap();
+    h.audio.try_send(AudioCommand::SetMasterVolume { volume: 1.0 }).unwrap();
     let id = start(&mut h, layered());
     h.tick();
     assert_eq!(h.audio.voice_pool.virtual_count(), 0);
@@ -129,14 +124,8 @@ fn queue_saturation_retries_the_whole_group_without_partial_starts() {
     assert_eq!(h.events.instance(id).unwrap().voices.len(), 2);
     level(&h.render(8), 0.75);
     let voices = &h.events.instance(id).unwrap().voices;
-    assert_eq!(
-        voices[0].monitor.read().dsp_sample,
-        voices[1].monitor.read().dsp_sample
-    );
-    assert!(
-        (voices[1].monitor.position_seconds() - 2.0 * voices[0].monitor.position_seconds()).abs()
-            < 1e-8
-    );
+    assert_eq!(voices[0].monitor.read().dsp_sample, voices[1].monitor.read().dsp_sample);
+    assert!((voices[1].monitor.position_seconds() - 2.0 * voices[0].monitor.position_seconds()).abs() < 1e-8);
     h.events.set_volume(id, 0.5).unwrap();
     h.events.set_playback_rate(id, 0.5).unwrap();
     for _ in 0..4 {
@@ -224,10 +213,7 @@ fn delayed_stream_priming_rebases_the_shared_timeline_and_marker_samples() {
         )
         .unwrap(),
     );
-    let AudioCommand::PlayVoice {
-        voice_id, start, ..
-    } = group.commands[1].take().unwrap()
-    else {
+    let AudioCommand::PlayVoice { voice_id, start, .. } = group.commands[1].take().unwrap() else {
         panic!("second layer");
     };
     group.commands[1] = Some(AudioCommand::PlayStream {
@@ -238,9 +224,7 @@ fn delayed_stream_priming_rebases_the_shared_timeline_and_marker_samples() {
     });
     group.start = Arc::clone(&gate);
     h.events.instance_mut(id).unwrap().layer_start = Some(gate);
-    h.engine
-        .apply_command(AudioCommand::PlayGroup(group))
-        .unwrap();
+    h.engine.apply_command(AudioCommand::PlayGroup(group)).unwrap();
     level(&h.render(480), 0.0);
     h.tick();
     assert_eq!(h.events.timeline_position(id), 0.0);
@@ -257,9 +241,7 @@ fn delayed_stream_priming_rebases_the_shared_timeline_and_marker_samples() {
         .events
         .drain_notices()
         .filter_map(|notice| match notice {
-            AudioNotice::Marker {
-                marker, dsp_sample, ..
-            } => Some((marker, dsp_sample)),
+            AudioNotice::Marker { marker, dsp_sample, .. } => Some((marker, dsp_sample)),
             _ => None,
         })
         .collect();
@@ -336,9 +318,7 @@ fn parent_markers_fire_once_and_timeline_ends_with_the_longest_layer() {
         notices
             .iter()
             .filter_map(|notice| match notice {
-                AudioNotice::Marker {
-                    marker, dsp_sample, ..
-                } => Some((*marker, *dsp_sample)),
+                AudioNotice::Marker { marker, dsp_sample, .. } => Some((*marker, *dsp_sample)),
                 _ => None,
             })
             .collect::<Vec<_>>(),

@@ -26,12 +26,7 @@ fn display_matrix(bytes: &[u8]) -> Option<[f32; 4]> {
     }
     let entry = |index: usize| {
         let start = index * 4;
-        let raw = i32::from_le_bytes([
-            bytes[start],
-            bytes[start + 1],
-            bytes[start + 2],
-            bytes[start + 3],
-        ]);
+        let raw = i32::from_le_bytes([bytes[start], bytes[start + 1], bytes[start + 2], bytes[start + 3]]);
         raw as f32 / 65_536.0
     };
     Some([entry(0), entry(1), entry(3), entry(4)])
@@ -72,9 +67,7 @@ pub(super) fn stream_geometry(stream: &ff::format::stream::Stream<'_>) -> Displa
         if side_data.kind() != ff::codec::packet::side_data::Type::DisplayMatrix {
             continue;
         }
-        let Some((rotation, mirrored)) =
-            display_matrix(side_data.data()).and_then(rotation_and_mirror)
-        else {
+        let Some((rotation, mirrored)) = display_matrix(side_data.data()).and_then(rotation_and_mirror) else {
             // A matrix naming an angle that is not a quarter turn is left
             // alone rather than rounded to the nearest one: presenting a
             // 30-degree rotation upright is wrong, and presenting it at 0 or

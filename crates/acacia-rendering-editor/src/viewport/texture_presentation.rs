@@ -5,9 +5,8 @@ use acacia_editor::play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_gpu::api::TexelCopyTextureInfo;
 use acacia_gpu::{
-    Extent3d, GpuDevice, MAX_TEXTURE_EXCHANGE_SLOTS, Origin3d, TexelCopyBufferLayout,
-    TextureAspect, TextureConsumer, TextureExchangeDescriptor, TextureFormat, TextureProducer,
-    TextureStore, TextureUsages, texture_exchange,
+    Extent3d, GpuDevice, MAX_TEXTURE_EXCHANGE_SLOTS, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureConsumer,
+    TextureExchangeDescriptor, TextureFormat, TextureProducer, TextureStore, TextureUsages, texture_exchange,
 };
 use acacia_render::frame_target::FrameTarget;
 
@@ -25,10 +24,7 @@ pub struct PublishedFrames(Arc<Mutex<Option<TextureConsumer>>>);
 impl PublishedFrames {
     /// The exchange holding the frame shown, once a frame was.
     pub fn consumer(&self) -> Option<TextureConsumer> {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     fn show(&self, consumer: &TextureConsumer) {
@@ -57,9 +53,7 @@ impl TexturePresentation {
                 format,
                 // The usages of the frame target the slots stand in for, and
                 // the upload of a frame a play session presented.
-                usage: TextureUsages::RENDER_ATTACHMENT
-                    | TextureUsages::COPY_SRC
-                    | TextureUsages::COPY_DST,
+                usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
                 // One shown, one the UI may still sample, one rendered.
                 slots: MAX_TEXTURE_EXCHANGE_SLOTS,
             },
@@ -84,9 +78,7 @@ impl TexturePresentation {
     /// The exchange holding the frame shown.
     fn shown_frames(&self) -> &TextureConsumer {
         match (&self.shared, self.ring_frame) {
-            (Some(shared), Some((descriptor, _))) if shared.descriptor() == descriptor => {
-                shared.consumer()
-            }
+            (Some(shared), Some((descriptor, _))) if shared.descriptor() == descriptor => shared.consumer(),
             _ => &self.consumer,
         }
     }
@@ -102,20 +94,12 @@ impl ViewportRenderer {
         }
         let (width, height, format) = (self.width, self.height, self.target.format);
         if self.presentation.is_none() {
-            let Some(gpu) = self
-                .app
-                .world
-                .get_resource::<GpuDevice>()
-                .map(|gpu| gpu.clone())
-            else {
+            let Some(gpu) = self.app.world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
                 return Presentation::Unavailable;
             };
             self.presentation = Some(TexturePresentation::new(&gpu, format));
         }
-        let presentation = self
-            .presentation
-            .as_mut()
-            .expect("presentation was just made");
+        let presentation = self.presentation.as_mut().expect("presentation was just made");
         let slot = match presentation.producer.acquire(width, height) {
             Ok(Some(slot)) => slot,
             Ok(None) => return Presentation::Busy,
@@ -133,18 +117,11 @@ impl ViewportRenderer {
         let texture = textures.import_external(slot.texture(), format, size, 1);
         let target = FrameTarget::imported(self.target.kind, texture, width, height, format);
         let rendered = self.render_to_target(surface, target);
-        let _ = self
-            .app
-            .world
-            .resource_mut::<TextureStore>()
-            .remove_imported(texture);
+        let _ = self.app.world.resource_mut::<TextureStore>().remove_imported(texture);
         if rendered.is_err() {
             return Presentation::Unavailable;
         }
-        let presentation = self
-            .presentation
-            .as_mut()
-            .expect("presentation was made above");
+        let presentation = self.presentation.as_mut().expect("presentation was made above");
         presentation.producer.publish(slot);
         presentation.ring_frame = None;
         // The slot textures of a ring no session presents into any more go,
@@ -172,12 +149,7 @@ impl ViewportRenderer {
         if !self.gpu_ready() || format != self.target.format {
             return Presentation::Unavailable;
         }
-        let Some(gpu) = self
-            .app
-            .world
-            .get_resource::<GpuDevice>()
-            .map(|gpu| gpu.clone())
-        else {
+        let Some(gpu) = self.app.world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
             return Presentation::Unavailable;
         };
         let presentation = self
@@ -186,14 +158,7 @@ impl ViewportRenderer {
         let shown = presentation.shown_sequence(ring);
         let textures = self.exported_slots.for_ring(ring.descriptor());
         if ring.storage() == FrameStorage::Gpu {
-            return present_shared_frame(
-                presentation,
-                &self.published,
-                &gpu,
-                ring,
-                textures.as_deref(),
-                shown,
-            );
+            return present_shared_frame(presentation, &self.published, &gpu, ring, textures.as_deref(), shown);
         }
         if ring.newest_sequence() <= shown {
             return Presentation::Unavailable;
@@ -269,19 +234,11 @@ impl ViewportRenderer {
 
     /// Read back the frame shown, as the UI samples it.
     pub fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), String> {
-        let frames = self
-            .presentation
-            .as_ref()
-            .map(TexturePresentation::shown_frames);
+        let frames = self.presentation.as_ref().map(TexturePresentation::shown_frames);
         let Some(frame) = frames.and_then(TextureConsumer::latest) else {
             return Err("the view has shown no frame".to_string());
         };
-        let Some(gpu) = self
-            .app
-            .world
-            .get_resource::<GpuDevice>()
-            .map(|gpu| gpu.clone())
-        else {
+        let Some(gpu) = self.app.world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
             return Err("the view has no GPU device".to_string());
         };
         let row = frame.width as usize * 4;
@@ -296,9 +253,7 @@ impl ViewportRenderer {
         ));
         // The readback waited for its copy, so the frame is sampled once it
         // returns, and its slot can take frames again.
-        if let (Some(frames), Ok(Some(done))) =
-            (frames, gpu.poll().map(|progress| progress.latest_completed))
-        {
+        if let (Some(frames), Ok(Some(done))) = (frames, gpu.poll().map(|progress| progress.latest_completed)) {
             frames.mark_sampled(frame.generation, done);
         }
         read.map_err(|error| format!("game view readback failed: {error}"))?;
@@ -338,10 +293,7 @@ fn present_shared_frame(
         };
         presentation.shared = Some(shared);
     }
-    let shared = presentation
-        .shared
-        .as_mut()
-        .expect("the ring's slots were taken above");
+    let shared = presentation.shared.as_mut().expect("the ring's slots were taken above");
     match shared.publish_newest(ring, shown) {
         Ok(Some(sequence)) => {
             presentation.ring_frame = Some((descriptor, sequence));

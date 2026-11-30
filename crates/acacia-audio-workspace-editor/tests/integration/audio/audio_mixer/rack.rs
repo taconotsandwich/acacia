@@ -47,7 +47,8 @@ const PROCESSORS: &str = "mixer-rack-processors";
 
 const VOICE_CHAIN: &str = "mixer-voice-rack-chain";
 
-const BARE: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
+const BARE: &str =
+    "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
 
 /// The rack page on a project whose mixer holds `text`.
 fn rack_page(text: &'static str) -> Documents {
@@ -64,9 +65,7 @@ fn add(editor: &mut Documents, kind: &str) {
     editor.type_into(KIND, kind);
     editor.click(ADD);
     let shown = format!(": {kind}");
-    editor.settle(&format!("{kind} shows"), |editor| {
-        editor.shown(CHAIN).contains(&shown)
-    });
+    editor.settle(&format!("{kind} shows"), |editor| editor.shown(CHAIN).contains(&shown));
 }
 
 fn set(editor: &mut Documents, index: &str, parameter: &str, value: &str) {
@@ -91,11 +90,7 @@ fn rendered(text: &str) -> f32 {
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_resource(config);
     app.add_plugin(AudioPlugin::without_output());
-    let bus = app
-        .world
-        .resource::<AudioMixer>()
-        .find_bus("Music")
-        .unwrap();
+    let bus = app.world.resource::<AudioMixer>().find_bus("Music").unwrap();
     let samples: Arc<[f32]> = vec![0.5; FRAMES].into();
     let clip = AudioClip::buffered(samples, 1_000, 1, FRAMES as u64, FRAMES as f64 / 1_000.0);
     let state = app.world.resource_mut::<AudioState>();
@@ -114,10 +109,7 @@ fn rendered(text: &str) -> f32 {
 
 #[track_caller]
 fn assert_close(actual: f32, expected: f32) {
-    assert!(
-        (actual - expected).abs() < 0.001,
-        "{actual} is not {expected}"
-    );
+    assert!((actual - expected).abs() < 0.001, "{actual} is not {expected}");
 }
 
 #[test]
@@ -128,9 +120,7 @@ fn a_chain_plays_in_its_order_saves_reopens_and_one_undo_takes_each_edit_back() 
         editor.shown(KINDS).contains("Harmonizer")
     });
     editor.type_into(BUS, "Music");
-    editor.settle("Music holds nothing yet", |editor| {
-        editor.shown(CHAIN) == "No effects."
-    });
+    editor.settle("Music holds nothing yet", |editor| editor.shown(CHAIN) == "No effects.");
 
     add(&mut editor, "Gain");
     let gain_alone = editor.disk(MIXER_PATH);
@@ -141,19 +131,16 @@ fn a_chain_plays_in_its_order_saves_reopens_and_one_undo_takes_each_edit_back() 
     });
     assert_eq!(editor.disk(MIXER_PATH), BARE, "the list goes with it");
     editor.click(REDO);
-    editor.settle("redo gives it again", |editor| {
-        editor.shown(CHAIN).contains("0: Gain")
-    });
+    editor.settle("redo gives it again", |editor| editor.shown(CHAIN).contains("0: Gain"));
 
     // 0.5 at a quarter crushes to nothing, and crushed first it stays to land on
     // a quarter of it.
     set(&mut editor, "0", "gain_db", "-12.0412");
     add(&mut editor, "Bitcrusher");
     set(&mut editor, "1", "bits", "2");
-    editor.settle(
-        "the page shows the controls of the effect typed",
-        |editor| editor.shown(DESCRIPTORS).contains("bits: 1 to 24"),
-    );
+    editor.settle("the page shows the controls of the effect typed", |editor| {
+        editor.shown(DESCRIPTORS).contains("bits: 1 to 24")
+    });
     let gain_first = editor.disk(MIXER_PATH);
     assert_close(rendered(&gain_first), 0.0);
 
@@ -179,14 +166,10 @@ fn a_chain_plays_in_its_order_saves_reopens_and_one_undo_takes_each_edit_back() 
 
     editor.type_into(INDEX, "0");
     editor.click(REMOVE);
-    editor.settle("the effect goes", |editor| {
-        !editor.shown(CHAIN).contains("Bitcrusher")
-    });
+    editor.settle("the effect goes", |editor| !editor.shown(CHAIN).contains("Bitcrusher"));
     assert_close(rendered(&editor.disk(MIXER_PATH)), 0.125);
     editor.click(UNDO);
-    editor.settle("undo puts it back", |editor| {
-        editor.shown(CHAIN).contains("Bitcrusher")
-    });
+    editor.settle("undo puts it back", |editor| editor.shown(CHAIN).contains("Bitcrusher"));
     assert_eq!(editor.disk(MIXER_PATH), crush_first);
 
     editor.type_into(INDEX, "0");
@@ -241,10 +224,7 @@ fn a_master_chain_writes_each_band_where_the_runtime_reads_it() {
 
     let written = editor.disk(MIXER_PATH);
     let config = load_mixer(&written).unwrap_or_else(|error| panic!("{error}: {written}"));
-    let DspEffectConfig::MultibandDynamics {
-        bands, top_band, ..
-    } = &config.master.effects[0]
-    else {
+    let DspEffectConfig::MultibandDynamics { bands, top_band, .. } = &config.master.effects[0] else {
         panic!("{:?}", config.master.effects);
     };
     assert_eq!(bands[0].attack_ms, 5.0);
@@ -288,9 +268,7 @@ fn what_the_editor_does_not_know_is_shown_refused_and_stays_on_disk() {
     editor.type_into(VALUE, "1");
     editor.click(SET);
     editor.settle("the unknown effect is refused", |editor| {
-        editor
-            .shown(DIAGNOSTICS)
-            .contains("Its values stay as written")
+        editor.shown(DIAGNOSTICS).contains("Its values stay as written")
     });
     assert_eq!(editor.disk(MIXER_PATH), WRITTEN);
 
@@ -353,11 +331,7 @@ impl Game {
     /// What a game does when it replaces its effect: the slot's next generation.
     fn replace_effect(&self) {
         let mut mix = self.mix.lock().unwrap();
-        let bus = mix
-            .buses
-            .iter_mut()
-            .find(|bus| bus.path == "Music")
-            .unwrap();
+        let bus = mix.buses.iter_mut().find(|bus| bus.path == "Music").unwrap();
         bus.effects[0].handle.generation += 1;
     }
 
@@ -577,17 +551,13 @@ fn a_missing_processor_is_shown_and_its_values_stay_on_disk() {
     editor.type_into("mixer-voice-rack-value", "0.5");
     editor.click("mixer-voice-rack-set");
     editor.settle("its parameters are unknown", |editor| {
-        editor
-            .shown(DIAGNOSTICS)
-            .contains("Its values stay as written")
+        editor.shown(DIAGNOSTICS).contains("Its values stay as written")
     });
     assert_eq!(editor.disk(EVENT_PATH), VOICE_EVENT);
 
     editor.type_into("mixer-voice-rack-kind", "Gain");
     editor.settle("the page offers its controls", |editor| {
-        editor
-            .shown("mixer-voice-rack-descriptors")
-            .contains("gain_db")
+        editor.shown("mixer-voice-rack-descriptors").contains("gain_db")
     });
     editor.click("mixer-voice-rack-add");
     editor.settle("the effect joins the chain", |editor| {

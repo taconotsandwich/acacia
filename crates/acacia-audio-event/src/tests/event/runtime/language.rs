@@ -87,9 +87,7 @@ fn line(h: &Harness) -> Line {
 fn start(h: &mut Harness, clip: &str) -> AudioEventId {
     let id = h
         .events
-        .create(Arc::new(definition(Instrument::Single {
-            clip: clip.into(),
-        })))
+        .create(Arc::new(definition(Instrument::Single { clip: clip.into() })))
         .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
@@ -187,11 +185,7 @@ fn a_failed_bank_load_keeps_the_old_language() {
         load_type: AudioClipLoadType::Buffer,
         max_frames: FRAMES as u64,
     };
-    assert!(
-        banks
-            .load_clip_bytes(german, "line", b"not audio", options)
-            .is_err()
-    );
+    assert!(banks.load_clip_bytes(german, "line", b"not audio", options).is_err());
     assert!(h.audio.set_language("de").is_err());
 
     assert_eq!(h.audio.language().as_deref(), Some("en"));
@@ -321,10 +315,7 @@ fn a_language_selected_event_retains_its_own_documents_in_the_new_language() {
             ),
         )
         .unwrap();
-    let (scene, asset) = document(
-        &event_in_english.to_string(),
-        &[("de", &event_in_german.to_string())],
-    );
+    let (scene, asset) = document(&event_in_english.to_string(), &[("de", &event_in_german.to_string())]);
     banks.insert(shared, "scene", asset).unwrap();
 
     h.audio.set_language("de").unwrap();
@@ -403,10 +394,9 @@ fn inspection_names_the_language_and_lists_documents_apart_from_bank_assets() {
 fn a_live_edit_switches_the_language_and_reports_a_refusal() {
     let mut h = Harness::new(64);
     let line = line(&h);
-    let edit: AudioLiveEdit = serde_json::from_str(
-        r#"{"operation":"delivery","edit":{"operation":"set_language","language":"de"}}"#,
-    )
-    .unwrap();
+    let edit: AudioLiveEdit =
+        serde_json::from_str(r#"{"operation":"delivery","edit":{"operation":"set_language","language":"de"}}"#)
+            .unwrap();
     let mut context = AudioLiveContext {
         audio: &mut h.audio,
         mixer: &mut h.mixer,
@@ -423,10 +413,8 @@ fn a_live_edit_switches_the_language_and_reports_a_refusal() {
     assert_eq!(context.audio.language().as_deref(), Some("de"));
     assert_eq!(leases(&line.banks, line.german), 1);
 
-    let refused: AudioLiveEdit = serde_json::from_str(
-        r#"{"operation":"delivery","edit":{"operation":"set_language","language":""}}"#,
-    )
-    .unwrap();
+    let refused: AudioLiveEdit =
+        serde_json::from_str(r#"{"operation":"delivery","edit":{"operation":"set_language","language":""}}"#).unwrap();
     assert!(refused.apply(&mut context).is_err());
     assert_eq!(context.audio.language().as_deref(), Some("de"));
 }

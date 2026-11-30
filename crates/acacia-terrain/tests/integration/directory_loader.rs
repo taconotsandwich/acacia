@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use acacia_core::AssetId;
 use acacia_loader::error::AssetError;
 use acacia_terrain::{
-    ACACIA_TERRAIN_HEADER_FILE, ACACIA_TERRAIN_TILE_STEM, ACACIA_TERRAIN_TILES_DIR,
-    HeightmapFormat, TerrainDirectoryLoader,
+    ACACIA_TERRAIN_HEADER_FILE, ACACIA_TERRAIN_TILE_STEM, ACACIA_TERRAIN_TILES_DIR, HeightmapFormat,
+    TerrainDirectoryLoader,
 };
 use glam::UVec2;
 
@@ -159,8 +159,7 @@ fn directory_loader_rejects_non_existent_path() {
     // not exist at all (e.g. user typo).
     let bogus = std::env::temp_dir().join("acacia_terrain_no_such_dir.acaciadata");
     let _ = fs::remove_dir_all(&bogus);
-    let err = TerrainDirectoryLoader::load_directory(&bogus)
-        .expect_err("non-existent path must fail cleanly");
+    let err = TerrainDirectoryLoader::load_directory(&bogus).expect_err("non-existent path must fail cleanly");
     assert!(matches!(err, AssetError::NotFound(_)), "got {err:?}");
 }
 
@@ -172,8 +171,7 @@ fn directory_loader_rejects_file_with_dir_suffix() {
     let path = tmp.join("Imposter.acaciadata");
     fs::write(&path, b"not a directory").unwrap();
 
-    let err = TerrainDirectoryLoader::load_directory(&path)
-        .expect_err("file masquerading as composite dir must fail");
+    let err = TerrainDirectoryLoader::load_directory(&path).expect_err("file masquerading as composite dir must fail");
     assert!(matches!(err, AssetError::NotFound(_)), "got {err:?}");
 
     let _ = fs::remove_dir_all(&tmp);
@@ -256,8 +254,7 @@ collision_groups_filter = 4294967295
 "#;
     fs::write(dir.join(ACACIA_TERRAIN_HEADER_FILE), toml).unwrap();
 
-    let err =
-        TerrainDirectoryLoader::load_directory(&dir).expect_err("backslash path must be rejected");
+    let err = TerrainDirectoryLoader::load_directory(&dir).expect_err("backslash path must be rejected");
     match err {
         AssetError::Deserialize(msg) => assert!(
             msg.contains("forward slashes"),
@@ -320,8 +317,7 @@ collision_resolution = 0
 "#;
     fs::write(dir.join(ACACIA_TERRAIN_HEADER_FILE), toml).unwrap();
 
-    let err = TerrainDirectoryLoader::load_directory(&dir)
-        .expect_err("missing required physics section must fail");
+    let err = TerrainDirectoryLoader::load_directory(&dir).expect_err("missing required physics section must fail");
     let AssetError::Deserialize(message) = err else {
         panic!("expected deserialize error, got {err:?}");
     };

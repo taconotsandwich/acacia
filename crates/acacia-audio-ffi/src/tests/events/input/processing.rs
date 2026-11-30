@@ -7,10 +7,7 @@ use acacia_audio_io::AudioInputSession;
 fn ffi_reports_unknown_native_processing_and_preserves_error_outputs() {
     use crate::device::{
         input::acacia_audio_input_open,
-        input_processing::{
-            acacia_audio_input_get_processing_capabilities,
-            acacia_audio_input_get_processing_status,
-        },
+        input_processing::{acacia_audio_input_get_processing_capabilities, acacia_audio_input_get_processing_status},
     };
     use crate::ffi_types::{FfiAudioInputProcessingCapabilities, FfiAudioInputProcessingStatus};
     use acacia_scripting_core::StatusCode;
@@ -75,8 +72,7 @@ fn ffi_reports_unknown_native_processing_and_preserves_error_outputs() {
         assert_eq!(open(2, &mut opened), StatusCode::InvalidArgument);
         assert_eq!(opened, 99);
         let (_writer, reader) = ring(256, 1, &clock(48_000));
-        let session =
-            AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
+        let session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
         let id = scope.with_mut(|world| world.resource_mut::<AudioInput>().retain_managed(session));
         assert_eq!(
             acacia_audio_input_get_processing_status(id.0, Out::from(&mut status)),
@@ -90,10 +86,7 @@ fn ffi_reports_unknown_native_processing_and_preserves_error_outputs() {
             ),
             (0, 0, 0)
         );
-        assert_eq!(
-            acacia_audio_input_get_processing_status(id.0, Out::null()),
-            -1
-        );
+        assert_eq!(acacia_audio_input_get_processing_status(id.0, Out::null()), -1);
     })
     .expect("no world is bound");
 }

@@ -24,10 +24,7 @@ fn native_exports_keep_the_function_and_emit_the_linker_directive() {
     let directive = function.block.stmts[0].to_token_stream().to_string();
     assert!(directive.contains(".drectve"));
     assert!(directive.contains(" /EXPORT:acacia_probe "));
-    assert_eq!(
-        function.block.stmts[1].to_token_stream().to_string(),
-        "value + 1"
-    );
+    assert_eq!(function.block.stmts[1].to_token_stream().to_string(), "value + 1");
 }
 
 #[test]
@@ -37,8 +34,5 @@ fn functions_outside_the_acacia_abi_remain_unchanged() {
             42
         }
     );
-    assert_eq!(
-        expand(input.clone()).unwrap().to_string(),
-        input.to_string()
-    );
+    assert_eq!(expand(input.clone()).unwrap().to_string(), input.to_string());
 }

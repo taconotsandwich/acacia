@@ -23,36 +23,23 @@ mod sealed {
 /// Sources accepted by `AudioState::play`.
 pub trait AudioPlayable: sealed::Sealed {
     #[doc(hidden)]
-    fn play_on(&self, audio: &mut AudioState, options: &PlayOptions)
-    -> Result<VoiceId, AudioError>;
+    fn play_on(&self, audio: &mut AudioState, options: &PlayOptions) -> Result<VoiceId, AudioError>;
 }
 
 impl AudioPlayable for AudioClip {
-    fn play_on(
-        &self,
-        audio: &mut AudioState,
-        options: &PlayOptions,
-    ) -> Result<VoiceId, AudioError> {
+    fn play_on(&self, audio: &mut AudioState, options: &PlayOptions) -> Result<VoiceId, AudioError> {
         audio.play_source(crate::state::oscillator::StartSource::Clip(self), options)
     }
 }
 
 impl AudioPlayable for SourceGraph {
-    fn play_on(
-        &self,
-        audio: &mut AudioState,
-        options: &PlayOptions,
-    ) -> Result<VoiceId, AudioError> {
+    fn play_on(&self, audio: &mut AudioState, options: &PlayOptions) -> Result<VoiceId, AudioError> {
         audio.play_source(crate::state::oscillator::StartSource::Graph(self), options)
     }
 }
 
 impl<T: AudioPlayable + ?Sized> AudioPlayable for Arc<T> {
-    fn play_on(
-        &self,
-        audio: &mut AudioState,
-        options: &PlayOptions,
-    ) -> Result<VoiceId, AudioError> {
+    fn play_on(&self, audio: &mut AudioState, options: &PlayOptions) -> Result<VoiceId, AudioError> {
         (**self).play_on(audio, options)
     }
 }

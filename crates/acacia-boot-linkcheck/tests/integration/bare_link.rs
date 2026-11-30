@@ -140,11 +140,7 @@ fn bare_image_links_with_rust_lld() {
     let Some(image) = bare_image() else {
         return;
     };
-    assert!(
-        image.is_file(),
-        "bare ELF should exist at {}",
-        image.display()
-    );
+    assert!(image.is_file(), "bare ELF should exist at {}", image.display());
 }
 
 #[test]

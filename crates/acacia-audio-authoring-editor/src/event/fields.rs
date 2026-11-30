@@ -2,8 +2,7 @@
 //! Tables are rows of text, one element per line, so an edit stays one field.
 
 use acacia_audio::{
-    AudioEventDefinition, BusId, DspValue, EffectPreset, EventLayer, Fade, FadeShape, SendTap,
-    VoiceSend,
+    AudioEventDefinition, BusId, DspValue, EffectPreset, EventLayer, Fade, FadeShape, SendTap, VoiceSend,
 };
 
 use acacia_audio_session_editor::document::{Diagnostic, PanelHost};
@@ -163,11 +162,7 @@ pub(super) fn effect_row(preset: &EffectPreset) -> String {
 
 /// Apply the rows to the presets the document already has. They edit in place:
 /// a row cannot add, remove, reorder or replace an effect.
-pub(super) fn apply_effect_rows(
-    field: &str,
-    effects: &mut [EffectPreset],
-    text: &str,
-) -> Result<(), Diagnostic> {
+pub(super) fn apply_effect_rows(field: &str, effects: &mut [EffectPreset], text: &str) -> Result<(), Diagnostic> {
     let rows = rows(text);
     if rows.len() != effects.len() {
         return Err(error(
@@ -197,9 +192,9 @@ pub(super) fn apply_effect_rows(
                 bypass = true;
                 continue;
             }
-            let (index, value) = part.split_once('=').ok_or_else(|| {
-                error(field, format!("'{part}' is not bypass or <index>=<value>."))
-            })?;
+            let (index, value) = part
+                .split_once('=')
+                .ok_or_else(|| error(field, format!("'{part}' is not bypass or <index>=<value>.")))?;
             values.push((whole(field, index)? as usize, number(field, value)?));
         }
         preset.bypass = bypass;
@@ -216,11 +211,9 @@ pub(super) fn apply_effect_rows(
                 None => false,
             }
         });
-        preset.parameters.extend(
-            values
-                .into_iter()
-                .map(|(index, value)| (index, DspValue::Float(value))),
-        );
+        preset
+            .parameters
+            .extend(values.into_iter().map(|(index, value)| (index, DspValue::Float(value))));
     }
     Ok(())
 }

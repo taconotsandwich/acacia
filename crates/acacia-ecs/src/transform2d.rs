@@ -115,17 +115,10 @@ impl Default for GlobalTransform2D {
 pub fn decompose_affine_2d(affine: Affine2D, flip_y: bool) -> (Vec2, f32, Vec2) {
     let matrix = affine.matrix2;
     let y_sign = if flip_y { -1.0 } else { 1.0 };
-    let x_sign = if matrix.determinant() < 0.0 {
-        -y_sign
-    } else {
-        y_sign
-    };
+    let x_sign = if matrix.determinant() < 0.0 { -y_sign } else { y_sign };
     let y_axis = matrix.y_axis * y_sign;
     (
-        Vec2::new(
-            matrix.x_axis.length() * x_sign,
-            matrix.y_axis.length() * y_sign,
-        ),
+        Vec2::new(matrix.x_axis.length() * x_sign, matrix.y_axis.length() * y_sign),
         // Turned back a quarter, the unflipped y axis points along the
         // rotation.
         Vec2::new(y_axis.y, -y_axis.x).to_angle(),
@@ -139,10 +132,7 @@ pub fn decompose_affine_2d(affine: Affine2D, flip_y: bool) -> (Vec2, f32, Vec2) 
 /// The result keeps each flip on the axis that carries it (see
 /// [`decompose_affine_2d`]): `scale.y` is negative when exactly one of
 /// the parent and the child flips y.
-pub(crate) fn combine_2d(
-    parent: &GlobalTransform2D,
-    child: &LocalTransform2D,
-) -> GlobalTransform2D {
+pub(crate) fn combine_2d(parent: &GlobalTransform2D, child: &LocalTransform2D) -> GlobalTransform2D {
     let flip_y = (parent.scale.y < 0.0) != (child.scale.y < 0.0);
     let (scale, rotation, position) = decompose_affine_2d(parent.affine() * child.affine(), flip_y);
     GlobalTransform2D {

@@ -36,13 +36,11 @@ pub(crate) fn sync_diffusion_profiles(world: &mut World) {
         let canonical = server
             .as_ref()
             .and_then(|server| {
-                server
-                    .get_handle::<DiffusionProfile>(handle.id())
-                    .or_else(|| {
-                        server
-                            .has_catalog_entry(handle.id())
-                            .then(|| server.load::<DiffusionProfile>(handle.id()))
-                    })
+                server.get_handle::<DiffusionProfile>(handle.id()).or_else(|| {
+                    server
+                        .has_catalog_entry(handle.id())
+                        .then(|| server.load::<DiffusionProfile>(handle.id()))
+                })
             })
             .unwrap_or(handle);
         if let Some(profile) = canonical.get().filter(|profile| profile.validate().is_ok()) {

@@ -17,11 +17,7 @@ use crate::layer::UiMaskMode;
 
 const LUMA: [f32; 3] = [0.2126, 0.7152, 0.0722];
 pub type UiColorTransform = [[f32; 4]; 3];
-pub const COLOR_IDENTITY: UiColorTransform = [
-    [1.0, 0.0, 0.0, 0.0],
-    [0.0, 1.0, 0.0, 0.0],
-    [0.0, 0.0, 1.0, 0.0],
-];
+pub const COLOR_IDENTITY: UiColorTransform = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]];
 
 /// Names one kind of [`UiEffect`].
 ///
@@ -134,12 +130,7 @@ impl UiBlendMode {
     pub fn reads_backdrop(self) -> bool {
         !matches!(
             self,
-            Self::Normal
-                | Self::Multiply
-                | Self::Screen
-                | Self::Darken
-                | Self::Lighten
-                | Self::PlusLighter
+            Self::Normal | Self::Multiply | Self::Screen | Self::Darken | Self::Lighten | Self::PlusLighter
         )
     }
 
@@ -159,10 +150,7 @@ pub enum UiEffect {
     ColorMatrix(UiColorMatrix),
     /// Scale the alpha by a mask image, read over the layer's own bounds so
     /// the mask covers the subtree rather than any one box of it.
-    Mask {
-        source: UiImageSource,
-        mode: UiMaskMode,
-    },
+    Mask { source: UiImageSource, mode: UiMaskMode },
     /// Start from the parent's paint preceding this layer rather than from
     /// the layer's own batches: what a backdrop filter reads. It is where the
     /// chain starts, so it means something only as the first step.
@@ -202,11 +190,7 @@ impl UiEffect {
     pub fn image_source(&self) -> Option<&UiImageSource> {
         match self {
             Self::Mask { source, .. } => Some(source),
-            Self::Blur(_)
-            | Self::ColorMatrix(_)
-            | Self::Backdrop
-            | Self::DropShadow { .. }
-            | Self::Blend(_) => None,
+            Self::Blur(_) | Self::ColorMatrix(_) | Self::Backdrop | Self::DropShadow { .. } | Self::Blend(_) => None,
         }
     }
 }
@@ -306,7 +290,8 @@ impl UiEffectPass {
                 UiEffect::Backdrop => {}
             }
         }
-        let folds = |pass: &mut Self| matches!(pass, Self::Color(step) if step.mask.is_none() || !blend.reads_backdrop());
+        let folds =
+            |pass: &mut Self| matches!(pass, Self::Color(step) if step.mask.is_none() || !blend.reads_backdrop());
         let mut composite = match passes.pop_if(folds) {
             Some(Self::Color(composite)) => composite,
             _ => UiLayerComposite::default(),

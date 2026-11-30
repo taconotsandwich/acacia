@@ -21,19 +21,13 @@ use super::slots::ScriptDispatchScratch;
 /// `DeferredDispatchGuard` brackets the single call, and the fatal
 /// channel is checked once the crossing returns.
 pub fn script_update(world: &mut World, delta_time: f32) {
-    if world
-        .resource::<ScriptDispatcher>()
-        .dispatch_packet
-        .is_none()
-    {
+    if world.resource::<ScriptDispatcher>().dispatch_packet.is_none() {
         return;
     }
     if !ensure_dispatch_index(world) || !refresh_indexed_phase_activity(world) {
         return;
     }
-    let mut scratch = world
-        .remove_resource::<ScriptDispatchScratch>()
-        .unwrap_or_default();
+    let mut scratch = world.remove_resource::<ScriptDispatchScratch>().unwrap_or_default();
     build_update_batch(
         &world.resource::<ScriptDispatchIndex>(),
         &mut scratch.phase_entries,
@@ -46,12 +40,7 @@ pub fn script_update(world: &mut World, delta_time: f32) {
     };
     window.dispatch(|world| {
         bail_if_managed_dispatch_failed(world);
-        dispatch_phase(
-            world,
-            ScriptDispatchPhase::Update,
-            delta_time,
-            &scratch.phase_entries,
-        );
+        dispatch_phase(world, ScriptDispatchPhase::Update, delta_time, &scratch.phase_entries);
         bail_if_managed_dispatch_failed(world);
     });
     let world = window.world();
@@ -103,25 +92,14 @@ pub fn script_late_update(world: &mut World, delta_time: f32) {
     );
 }
 
-fn dispatch_tick_phase(
-    world: &mut World,
-    delta_time: f32,
-    phase: ScriptDispatchPhase,
-    mask_bit: u16,
-) {
-    if world
-        .resource::<ScriptDispatcher>()
-        .dispatch_packet
-        .is_none()
-    {
+fn dispatch_tick_phase(world: &mut World, delta_time: f32, phase: ScriptDispatchPhase, mask_bit: u16) {
+    if world.resource::<ScriptDispatcher>().dispatch_packet.is_none() {
         return;
     }
     if !ensure_dispatch_index(world) || !refresh_indexed_phase_activity(world) {
         return;
     }
-    let mut scratch = world
-        .remove_resource::<ScriptDispatchScratch>()
-        .unwrap_or_default();
+    let mut scratch = world.remove_resource::<ScriptDispatchScratch>().unwrap_or_default();
     build_tick_batch(
         &world.resource::<ScriptDispatchIndex>(),
         &mut scratch.phase_entries,
@@ -163,22 +141,14 @@ pub fn script_application_signal(world: &mut World, control: ScriptDispatchContr
             | ScriptDispatchControl::ApplicationFocusGained
             | ScriptDispatchControl::ApplicationFocusLost
     ));
-    if world
-        .resource::<ScriptDispatcher>()
-        .dispatch_packet
-        .is_none()
-    {
+    if world.resource::<ScriptDispatcher>().dispatch_packet.is_none() {
         return;
     }
     if !ensure_dispatch_index(world) || !refresh_indexed_phase_activity(world) {
         return;
     }
     let mut entries = Vec::new();
-    build_signal_batch(
-        &world.resource::<ScriptDispatchIndex>(),
-        &mut entries,
-        mask_bit,
-    );
+    build_signal_batch(&world.resource::<ScriptDispatchIndex>(), &mut entries, mask_bit);
     if entries.is_empty() {
         return;
     }
@@ -187,10 +157,7 @@ pub fn script_application_signal(world: &mut World, control: ScriptDispatchContr
     };
     window.dispatch(|world| {
         bail_if_managed_dispatch_failed(world);
-        dispatch_controls(
-            world,
-            &[DispatchControlBatch::Lifecycle { control, entries }],
-        );
+        dispatch_controls(world, &[DispatchControlBatch::Lifecycle { control, entries }]);
         bail_if_managed_dispatch_failed(world);
     });
     flush_script_commands(window.world());
@@ -206,11 +173,7 @@ pub fn script_swap_events(world: &mut World) {
 }
 
 pub fn dispatch_global_control(world: &mut World, control: ScriptDispatchControl) {
-    if world
-        .resource::<ScriptDispatcher>()
-        .dispatch_packet
-        .is_none()
-    {
+    if world.resource::<ScriptDispatcher>().dispatch_packet.is_none() {
         return;
     }
     let Some(mut window) = ScriptDispatchWindow::open(world) else {
@@ -240,10 +203,7 @@ pub fn discard_script_commands(world: &mut World) {
     crate::domain_commands::clear_domain_commands();
 }
 
-pub(crate) fn run_script_dispatch_scope(
-    world: &mut World,
-    callback: impl FnOnce(&mut World),
-) -> bool {
+pub(crate) fn run_script_dispatch_scope(world: &mut World, callback: impl FnOnce(&mut World)) -> bool {
     let Some(mut window) = ScriptDispatchWindow::open(world) else {
         return false;
     };
@@ -264,10 +224,7 @@ pub(crate) fn run_script_dispatch_scope(
     true
 }
 
-pub fn run_script_dispatch_scope_dyn(
-    world: &mut World,
-    callback: &mut dyn FnMut(&mut World),
-) -> bool {
+pub fn run_script_dispatch_scope_dyn(world: &mut World, callback: &mut dyn FnMut(&mut World)) -> bool {
     run_script_dispatch_scope(world, callback)
 }
 
@@ -288,9 +245,7 @@ pub fn script_input_providers(world: &mut World) {
 }
 
 pub(crate) fn has_fixed_step_hooks() -> bool {
-    registered_system_hooks()
-        .iter()
-        .any(|hook| hook.fixed_step.is_some())
+    registered_system_hooks().iter().any(|hook| hook.fixed_step.is_some())
 }
 
 fn registered_system_hooks() -> Vec<crate::package_hooks::SystemHooks> {

@@ -12,16 +12,11 @@ pub(in crate::scenario) fn execute(
     let mut invocation = scope.managed_coreclr()?.worker_invocation(case)?;
     let process = scope
         .processes_mut()
-        .spawn(
-            format!("managed-{}-worker", case.as_str()),
-            &mut invocation.command,
-        )
+        .spawn(format!("managed-{}-worker", case.as_str()), &mut invocation.command)
         .map_err(|error| format!("start exact managed worker artifact: {error}"))?;
     let status = scope
         .processes_mut()
         .wait_for_exit(process, WORKER_TIMEOUT)
         .map_err(|error| format!("wait for exact managed worker artifact: {error}"))?;
-    scope
-        .managed_coreclr()?
-        .complete_worker(&invocation, status)
+    scope.managed_coreclr()?.complete_worker(&invocation, status)
 }

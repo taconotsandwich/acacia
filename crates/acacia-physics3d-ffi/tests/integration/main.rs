@@ -20,10 +20,7 @@ mod rigidbody;
 
 /// Calls an export with one output slot that starts at `value` and returns
 /// what the slot holds on `Ok`.
-fn written<T: Copy>(
-    mut value: T,
-    call: impl FnOnce(Out<'_, T>) -> StatusCode,
-) -> Result<T, StatusCode> {
+fn written<T: Copy>(mut value: T, call: impl FnOnce(Out<'_, T>) -> StatusCode) -> Result<T, StatusCode> {
     match call(Out::from(&mut value)) {
         StatusCode::Ok => Ok(value),
         status => Err(status),
@@ -31,11 +28,7 @@ fn written<T: Copy>(
 }
 
 /// The vector a read-back slot starts from: no case reads back zero.
-const ZERO: FfiVec3 = FfiVec3 {
-    x: 0.0,
-    y: 0.0,
-    z: 0.0,
-};
+const ZERO: FfiVec3 = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
 
 #[test]
 fn domain_table_registers_every_no_mangle_export() {

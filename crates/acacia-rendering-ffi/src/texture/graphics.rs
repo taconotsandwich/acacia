@@ -41,10 +41,7 @@ fn blit_texture_to_render_texture(world: &mut World, src: u64, dst: u64) -> Stat
 
     let mut gpu_resources = RemovedTextureGpuResources::take(world, true);
     let world = &mut *gpu_resources.world;
-    let (Some(gpu), Some(texture_store)) = (
-        gpu_resources.gpu.as_ref(),
-        gpu_resources.texture_store.as_mut(),
-    ) else {
+    let (Some(gpu), Some(texture_store)) = (gpu_resources.gpu.as_ref(), gpu_resources.texture_store.as_mut()) else {
         set_last_error("graphics blit requires GPU resources");
         return StatusCode::InternalError;
     };
@@ -110,8 +107,7 @@ fn build_blit_pixels(
     }
 
     let bytes_per_pixel = blit_target_bytes_per_pixel(dst_format)?;
-    let mut dst_pixels =
-        vec![0u8; dst_width as usize * dst_height as usize * bytes_per_pixel as usize];
+    let mut dst_pixels = vec![0u8; dst_width as usize * dst_height as usize * bytes_per_pixel as usize];
     for y in 0..dst_height {
         let src_y = (y as u64 * src_height as u64 / dst_height as u64) as u32;
         for x in 0..dst_width {
@@ -124,8 +120,7 @@ fn build_blit_pixels(
                 src_x.min(src_width - 1),
                 src_y.min(src_height - 1),
             )?;
-            let dst_offset =
-                ((y as usize * dst_width as usize) + x as usize) * bytes_per_pixel as usize;
+            let dst_offset = ((y as usize * dst_width as usize) + x as usize) * bytes_per_pixel as usize;
             write_blit_target_pixel(
                 &mut dst_pixels[dst_offset..dst_offset + bytes_per_pixel as usize],
                 dst_format,

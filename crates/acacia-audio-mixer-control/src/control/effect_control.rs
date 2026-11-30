@@ -69,17 +69,11 @@ impl EffectControl {
     pub(crate) fn update_sidechain(&mut self, key: Option<acacia_audio_core::BusId>, delay: usize) {
         let old_delay = if self.sidechain.is_some() { delay } else { 0 };
         let new_delay = if key.is_some() { delay } else { 0 };
-        self.latency_frames = self
-            .latency_frames
-            .saturating_sub(old_delay)
-            .saturating_add(new_delay);
+        self.latency_frames = self.latency_frames.saturating_sub(old_delay).saturating_add(new_delay);
         self.sidechain = key;
     }
 
-    pub(crate) fn from_effect(
-        effect: &dyn DspEffect,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub(crate) fn from_effect(effect: &dyn DspEffect, memory: &AudioMemory) -> Result<Self, AudioError> {
         let descriptors = effect.params();
         if descriptors.len() > acacia_audio_effects::dsp::MAX_DSP_PARAMETERS {
             return Err(invalid("effect", "too many effect parameters"));
@@ -88,9 +82,7 @@ impl EffectControl {
             parameter.validate()?;
         }
         let bytes = descriptors.len()
-            * (size_of::<AutomationTrack>()
-                + size_of::<PreparedDspValue>()
-                + size_of::<Option<f32>>());
+            * (size_of::<AutomationTrack>() + size_of::<PreparedDspValue>() + size_of::<Option<f32>>());
         let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
         let parameters = EffectParameters::new(descriptors, memory)?;
         let mut values = Vec::with_capacity(descriptors.len());
@@ -141,8 +133,7 @@ impl EffectControl {
             .get(index)
             .and_then(DspParam::float_bounds)
             .ok_or_else(|| invalid("automation", "requires a float effect parameter"))?;
-        if (self.kind == DspEffectKind::Limiter
-            && index == acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS)
+        if (self.kind == DspEffectKind::Limiter && index == acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS)
             || (self.kind == DspEffectKind::MultibandDynamics
                 && index == acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS)
         {
@@ -158,10 +149,8 @@ impl EffectControl {
 fn next_effect_generation() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(1);
-    NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
-        value.checked_add(1)
-    })
-    .expect("audio effect generation space exhausted")
+    NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |value| value.checked_add(1))
+        .expect("audio effect generation space exhausted")
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -180,11 +169,7 @@ fn invalid(name: &'static str, reason: &'static str) -> AudioError {
 pub(crate) mod tests;
 
 pub trait EffectControlInternal: Sized {
-    fn clamp_value<'a>(
-        &self,
-        index: usize,
-        value: DspValue<'a>,
-    ) -> Result<DspValue<'a>, AudioError>;
+    fn clamp_value<'a>(&self, index: usize, value: DspValue<'a>) -> Result<DspValue<'a>, AudioError>;
 
     fn from_effect(effect: &dyn DspEffect, memory: &AudioMemory) -> Result<Self, AudioError>;
 
@@ -204,11 +189,7 @@ pub trait EffectControlInternal: Sized {
 }
 
 impl EffectControlInternal for EffectControl {
-    fn clamp_value<'a>(
-        &self,
-        index: usize,
-        value: DspValue<'a>,
-    ) -> Result<DspValue<'a>, AudioError> {
+    fn clamp_value<'a>(&self, index: usize, value: DspValue<'a>) -> Result<DspValue<'a>, AudioError> {
         self.parameters
             .get(index)
             .ok_or_else(|| invalid("index", "unknown effect parameter"))?

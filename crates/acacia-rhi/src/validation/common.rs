@@ -1,15 +1,11 @@
 use crate::{
-    BufferHandle, BufferSlice, BufferUsages, GraphicsCapabilities, GraphicsFeatures, ObjectKind,
-    QueryType, RhiError, RhiResult, TimestampWrites,
+    BufferHandle, BufferSlice, BufferUsages, GraphicsCapabilities, GraphicsFeatures, ObjectKind, QueryType, RhiError,
+    RhiResult, TimestampWrites,
 };
 
 use super::resolver::{ResolvedBuffer, ValidationResolver};
 
-pub(super) fn invalid(
-    operation: usize,
-    command: Option<usize>,
-    reason: impl Into<String>,
-) -> RhiError {
+pub(super) fn invalid(operation: usize, command: Option<usize>, reason: impl Into<String>) -> RhiError {
     RhiError::InvalidCommand {
         operation,
         command,
@@ -41,11 +37,7 @@ pub(super) fn require_live<T>(
     if handle.is_live() {
         Ok(())
     } else {
-        Err(invalid(
-            operation,
-            command,
-            format!("{kind:?} handle is not live"),
-        ))
+        Err(invalid(operation, command, format!("{kind:?} handle is not live")))
     }
 }
 
@@ -77,11 +69,7 @@ pub(super) fn require_feature(
     if available.contains(required) {
         Ok(())
     } else {
-        Err(invalid(
-            operation,
-            command,
-            format!("command requires {name}"),
-        ))
+        Err(invalid(operation, command, format!("command requires {name}")))
     }
 }
 
@@ -111,11 +99,7 @@ pub(super) fn require_span(
     length: u64,
     name: &'static str,
 ) -> RhiResult<()> {
-    if length == 0
-        || offset
-            .checked_add(length)
-            .is_none_or(|end| end > resource_size)
-    {
+    if length == 0 || offset.checked_add(length).is_none_or(|end| end > resource_size) {
         Err(invalid(
             operation,
             command,
@@ -182,8 +166,8 @@ pub(super) fn validate_immediate_data(
                 "draw, dispatch, or immediate data command has no active pipeline",
             )
         })?;
-        let length = u32::try_from(data.len())
-            .map_err(|_| invalid(operation, command, "immediate data is too large"))?;
+        let length =
+            u32::try_from(data.len()).map_err(|_| invalid(operation, command, "immediate data is too large"))?;
         if length == 0 || offset.checked_add(length).is_none_or(|end| end > total) {
             Err(invalid(
                 operation,
@@ -224,16 +208,8 @@ pub(super) fn validate_indirect_buffer_range(
     validate_indirect_offset(operation, command, buffer, offset)?;
     let buffer = resolver.resolve_buffer(buffer)?;
     require_buffer_not_mapped(operation, command, &buffer)?;
-    require_usage(
-        buffer.descriptor.usage,
-        BufferUsages::INDIRECT,
-        "buffer operation",
-    )?;
-    if size == 0
-        || offset
-            .checked_add(size)
-            .is_none_or(|end| end > buffer.descriptor.size)
-    {
+    require_usage(buffer.descriptor.usage, BufferUsages::INDIRECT, "buffer operation")?;
+    if size == 0 || offset.checked_add(size).is_none_or(|end| end > buffer.descriptor.size) {
         return Err(invalid(
             operation,
             command,
@@ -269,19 +245,11 @@ pub(super) fn validate_timestamps(
         return Ok(());
     };
     if !features.contains(GraphicsFeatures::TIMESTAMP_QUERY) {
-        return Err(invalid(
-            operation,
-            None,
-            "timestamp writes require TIMESTAMP_QUERY",
-        ));
+        return Err(invalid(operation, None, "timestamp writes require TIMESTAMP_QUERY"));
     }
     require_live(operation, None, ObjectKind::QuerySet, writes.query_set)?;
     if writes.beginning_of_pass.is_none() && writes.end_of_pass.is_none() {
-        return Err(invalid(
-            operation,
-            None,
-            "timestamp writes contain no query index",
-        ));
+        return Err(invalid(operation, None, "timestamp writes contain no query index"));
     }
     let query = resolver.resolve_query_set(writes.query_set)?;
     if query.descriptor.ty != QueryType::Timestamp {
@@ -291,16 +259,9 @@ pub(super) fn validate_timestamps(
             "pass timestamps require a timestamp query set",
         ));
     }
-    for index in [writes.beginning_of_pass, writes.end_of_pass]
-        .into_iter()
-        .flatten()
-    {
+    for index in [writes.beginning_of_pass, writes.end_of_pass].into_iter().flatten() {
         if index >= query.descriptor.count {
-            return Err(invalid(
-                operation,
-                None,
-                "timestamp query index is out of bounds",
-            ));
+            return Err(invalid(operation, None, "timestamp query index is out of bounds"));
         }
     }
     if writes.beginning_of_pass.is_some() && writes.beginning_of_pass == writes.end_of_pass {

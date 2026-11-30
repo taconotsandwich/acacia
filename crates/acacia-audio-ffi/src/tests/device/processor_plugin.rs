@@ -1,8 +1,8 @@
 use crate::device::effects::acacia_audio_effect_remove;
 use crate::device::processors::plugins::{
     acacia_audio_plugin_get_at, acacia_audio_plugin_get_count, acacia_audio_plugin_get_name,
-    acacia_audio_plugin_get_path, acacia_audio_plugin_get_processor_at,
-    acacia_audio_plugin_get_processor_count, acacia_audio_plugin_load, acacia_audio_plugin_unload,
+    acacia_audio_plugin_get_path, acacia_audio_plugin_get_processor_at, acacia_audio_plugin_get_processor_count,
+    acacia_audio_plugin_load, acacia_audio_plugin_unload,
 };
 use crate::device::processors::{acacia_audio_bus_add_processor, acacia_audio_processor_get_count};
 use acacia_audio_device::{AudioMixer, AudioState};
@@ -57,25 +57,13 @@ fn plugin_ffi_loads_queries_and_rejects_unload_until_final_reclaim() {
             StatusCode::InvalidArgument
         );
         assert_eq!(indexed, 999);
-        assert_eq!(
-            acacia_audio_plugin_get_at(0, Out::from(&mut indexed)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_plugin_get_at(0, Out::from(&mut indexed)), StatusCode::Ok);
         assert_eq!(indexed, id);
-        assert_eq!(
-            acacia_audio_plugin_get_at(0, Out::null()),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_plugin_get_at(0, Out::null()), StatusCode::InvalidArgument);
         let mut text = [99; 8];
-        assert_eq!(
-            plugin_text(id, acacia_audio_plugin_get_name, &mut text, 6),
-            7
-        );
+        assert_eq!(plugin_text(id, acacia_audio_plugin_get_name, &mut text, 6), 7);
         assert_eq!(text, [99; 8]);
-        assert_eq!(
-            plugin_text(id, acacia_audio_plugin_get_name, &mut text, 8),
-            7
-        );
+        assert_eq!(plugin_text(id, acacia_audio_plugin_get_name, &mut text, 8), 7);
         assert_eq!(&text[..7], b"fixture");
         let size = plugin_text(id, acacia_audio_plugin_get_path, &mut [], 0);
         let mut actual_path = vec![0; size as usize];
@@ -85,13 +73,7 @@ fn plugin_ffi_loads_queries_and_rejects_unload_until_final_reclaim() {
         );
         assert_eq!(
             actual_path,
-            fixture
-                .path
-                .canonicalize()
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .as_bytes()
+            fixture.path.canonicalize().unwrap().to_str().unwrap().as_bytes()
         );
         assert_eq!(acacia_audio_plugin_get_processor_count(id), 2);
         let mut processor = 999;
@@ -128,10 +110,7 @@ fn plugin_ffi_loads_queries_and_rejects_unload_until_final_reclaim() {
         assert_eq!(acacia_audio_processor_get_count(), 0);
         assert_eq!(acacia_audio_plugin_unload(id), StatusCode::InvalidArgument);
         assert_eq!(acacia_audio_plugin_get_processor_count(id), -1);
-        assert_eq!(
-            plugin_text(id, acacia_audio_plugin_get_name, &mut text, 8),
-            -1
-        );
+        assert_eq!(plugin_text(id, acacia_audio_plugin_get_name, &mut text, 8), -1);
         assert_eq!(&text[..7], b"fixture");
     })
     .expect("no world is bound");

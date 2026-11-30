@@ -40,12 +40,8 @@ fn chunked_reads_match_one_conversion_and_the_signal() {
     };
 
     // The last lookahead frames stay inside the filter until more arrive.
-    let expected_frames = acacia_audio_core::resample::available_output_frames(
-        input.len() - LOOKAHEAD,
-        0.0,
-        44_100.0,
-        48_000,
-    );
+    let expected_frames =
+        acacia_audio_core::resample::available_output_frames(input.len() - LOOKAHEAD, 0.0, 44_100.0, 48_000);
     assert_eq!(one_shot.len(), expected_frames);
     assert_eq!(chunked.len(), one_shot.len());
     for (frame, (a, b)) in one_shot.iter().zip(&chunked).enumerate() {
@@ -54,10 +50,7 @@ fn chunked_reads_match_one_conversion_and_the_signal() {
     // Past the filter's start-up, the output is the same sine at 48 kHz.
     for (frame, value) in one_shot.iter().enumerate().skip(2 * LOOKAHEAD) {
         let expected = (std::f64::consts::TAU * 1_000.0 * frame as f64 / 48_000.0).sin() as f32;
-        assert!(
-            (value - expected).abs() < 0.01,
-            "frame {frame}: {value} vs {expected}"
-        );
+        assert!((value - expected).abs() < 0.01, "frame {frame}: {value} vs {expected}");
     }
 }
 
@@ -127,9 +120,7 @@ fn wide_capture_reads_match_independent_channel_resampling() {
         for rate in [44_100, 96_000] {
             let input: Vec<f32> = (0..2048)
                 .flat_map(|frame| {
-                    (0..channels).map(move |channel| {
-                        (frame as f32 * (channel + 1) as f32 * 0.001).sin() * 0.25
-                    })
+                    (0..channels).map(move |channel| (frame as f32 * (channel + 1) as f32 * 0.001).sin() * 0.25)
                 })
                 .collect();
             let clock = clock(48_000);
@@ -141,12 +132,9 @@ fn wide_capture_reads_match_independent_channel_resampling() {
                 &acacia_audio_core::AudioMemory::default(),
             )
             .unwrap();
-            let mut converter = Converter::between(
-                &format(rate, channels as u16, 48_000, channels as u16),
-                None,
-            )
-            .unwrap()
-            .unwrap();
+            let mut converter = Converter::between(&format(rate, channels as u16, 48_000, channels as u16), None)
+                .unwrap()
+                .unwrap();
             let mut actual = Vec::new();
             let mut block = vec![0.0; 37 * channels];
             for chunk in input.chunks(131 * channels) {
@@ -163,18 +151,9 @@ fn wide_capture_reads_match_independent_channel_resampling() {
             }
             assert!(actual.len() / channels > 900);
             for channel in 0..channels {
-                let source: Vec<_> = input
-                    .chunks_exact(channels)
-                    .map(|frame| frame[channel])
-                    .collect();
-                let (mut writer, mut reader) = capture_ring(
-                    4096,
-                    1,
-                    rate,
-                    clock.clone(),
-                    &acacia_audio_core::AudioMemory::default(),
-                )
-                .unwrap();
+                let source: Vec<_> = input.chunks_exact(channels).map(|frame| frame[channel]).collect();
+                let (mut writer, mut reader) =
+                    capture_ring(4096, 1, rate, clock.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
                 writer.write(&source);
                 let mut scalar = Converter::new(rate, 48_000, 1, 1, None).unwrap();
                 let mut expected = vec![0.0; 4096];
@@ -210,17 +189,12 @@ fn conversion_prepares_storage_for_large_reads_and_single_frame_packets() {
         }
         let mut output = [0.0; 16_384];
         let mut read = AudioPcmRead::default();
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                read = converter.read(&mut reader, &mut output);
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            read = converter.read(&mut reader, &mut output);
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-        let expected = acacia_audio_core::resample::available_output_frames(
-            4096 - LOOKAHEAD,
-            0.0,
-            f64::from(rate),
-            48_000,
-        );
+        let expected =
+            acacia_audio_core::resample::available_output_frames(4096 - LOOKAHEAD, 0.0, f64::from(rate), 48_000);
         assert_eq!(read.frames, expected);
         assert!(!read.discontinuous);
         assert_eq!(read.dropped_frames, 0);

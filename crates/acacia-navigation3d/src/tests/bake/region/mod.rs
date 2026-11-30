@@ -86,8 +86,7 @@ fn region_build_on_flat_grid_produces_single_region() {
         merge_region_area: 8,
         ..Default::default()
     };
-    let (bmin, bmax) =
-        crate::bake::voxelize::compute_bounds(std::slice::from_ref(&surface)).unwrap();
+    let (bmin, bmax) = crate::bake::voxelize::compute_bounds(std::slice::from_ref(&surface)).unwrap();
     let (_hf, mut chf) = voxelize(&[surface], &[], &agent, &settings, bmin, bmax);
     let region_count = build_regions(&mut chf, &settings);
     assert_eq!(region_count, 1, "expected exactly one region on flat grid");
@@ -120,10 +119,7 @@ fn region_build_on_split_grid_produces_two_regions() {
         ..Default::default()
     };
     let region_count = build_regions(&mut chf, &settings);
-    assert!(
-        region_count >= 2,
-        "expected at least two regions, got {region_count}"
-    );
+    assert!(region_count >= 2, "expected at least two regions, got {region_count}");
 
     let mut unique = hashbrown::HashSet::new();
     for span in &chf.spans {

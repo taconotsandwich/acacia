@@ -36,12 +36,7 @@ pub(super) struct HostGpu {
 pub(super) fn report_adapter(device: &HostGpu) {
     eprintln!(
         "{}",
-        gpu_adapter_line(
-            device.backend,
-            &device.name,
-            Some(&device.driver),
-            device.class
-        )
+        gpu_adapter_line(device.backend, &device.name, Some(&device.driver), device.class)
     );
 }
 pub(super) fn probe_gpu_adapter(adapter: &str) -> Result<HostGpu, Failure> {

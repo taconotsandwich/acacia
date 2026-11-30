@@ -12,8 +12,7 @@ use acacia_scripting_core::ScriptTypeId;
 
 use super::*;
 use crate::registry::records::{
-    AccessName, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ,
-    LayoutClaim, ScriptRecord,
+    AccessName, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, LayoutClaim, ScriptRecord,
 };
 
 /// [`record_ev`] plus a layout-claim list (the derive emits claims the same
@@ -65,13 +64,7 @@ fn matching_layout_claims_resolve_cleanly() {
             align_of::<Bumped>(),
         ),
     ];
-    let records = [record_claims::<Alpha>(
-        "test_game::Alpha",
-        &cw,
-        &rr,
-        &er,
-        &claims,
-    )];
+    let records = [record_claims::<Alpha>("test_game::Alpha", &cw, &rr, &er, &claims)];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
     resolve_access(&world, &mut registry).expect("matching claims resolve");
@@ -86,13 +79,7 @@ fn matching_layout_claims_resolve_cleanly() {
 fn a_component_layout_claim_mismatch_is_a_hard_error() {
     let cw = ["Health"];
     let claims = [claim("Health", CLAIM_AXIS_COMPONENT_WRITE, 64, 16)];
-    let records = [record_claims::<Alpha>(
-        "test_game::Alpha",
-        &cw,
-        &[],
-        &[],
-        &claims,
-    )];
+    let records = [record_claims::<Alpha>("test_game::Alpha", &cw, &[], &[], &claims)];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
     let err = resolve_access(&world, &mut registry).unwrap_err();
@@ -108,10 +95,7 @@ fn a_component_layout_claim_mismatch_is_a_hard_error() {
             host_align: align_of::<Health>(),
         }
     );
-    assert!(
-        err.to_string()
-            .contains("rebuild it against the running engine")
-    );
+    assert!(err.to_string().contains("rebuild it against the running engine"));
     // All-or-nothing: the failed pass stored no Access.
     assert!(
         registry
@@ -126,13 +110,7 @@ fn a_component_layout_claim_mismatch_is_a_hard_error() {
 fn a_resource_layout_claim_mismatch_is_a_hard_error() {
     let rr = ["TimeRes"];
     let claims = [claim("TimeRes", CLAIM_AXIS_RESOURCE_READ, 24, 8)];
-    let records = [record_claims::<Alpha>(
-        "test_game::Alpha",
-        &[],
-        &rr,
-        &[],
-        &claims,
-    )];
+    let records = [record_claims::<Alpha>("test_game::Alpha", &[], &rr, &[], &claims)];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
     let err = resolve_access(&world, &mut registry).unwrap_err();
@@ -154,13 +132,7 @@ fn a_resource_layout_claim_mismatch_is_a_hard_error() {
 fn an_event_layout_claim_mismatch_is_a_hard_error() {
     let er = ["Bumped"];
     let claims = [claim("Bumped", CLAIM_AXIS_EVENT_READ, 8, 8)];
-    let records = [record_claims::<Alpha>(
-        "test_game::Alpha",
-        &[],
-        &[],
-        &er,
-        &claims,
-    )];
+    let records = [record_claims::<Alpha>("test_game::Alpha", &[], &[], &er, &claims)];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
     let err = resolve_access(&world, &mut registry).unwrap_err();

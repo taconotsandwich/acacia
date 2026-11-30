@@ -92,12 +92,9 @@ pub(crate) fn run() -> Result<(), String> {
             expected_error: "unknown platform target",
         },
     ];
-    let executable = std::env::current_exe()
-        .map_err(|error| format!("resolve rejection-control executable: {error}"))?;
-    let directory = std::env::temp_dir().join(format!(
-        "acacia-acceptance-rejection-controls-{}",
-        std::process::id()
-    ));
+    let executable =
+        std::env::current_exe().map_err(|error| format!("resolve rejection-control executable: {error}"))?;
+    let directory = std::env::temp_dir().join(format!("acacia-acceptance-rejection-controls-{}", std::process::id()));
     if directory.exists() {
         fs::remove_dir_all(&directory).map_err(|error| {
             format!(
@@ -106,21 +103,13 @@ pub(crate) fn run() -> Result<(), String> {
             )
         })?;
     }
-    fs::create_dir(&directory).map_err(|error| {
-        format!(
-            "create rejection-control directory {}: {error}",
-            directory.display()
-        )
-    })?;
+    fs::create_dir(&directory)
+        .map_err(|error| format!("create rejection-control directory {}: {error}", directory.display()))?;
 
     let result = probes.into_iter().try_for_each(|probe| {
         let evidence = directory.join(format!("{}.evidence", probe.name));
-        fs::write(&evidence, "forged preseeded passing evidence").map_err(|error| {
-            format!(
-                "preseed rejection-control evidence {}: {error}",
-                evidence.display()
-            )
-        })?;
+        fs::write(&evidence, "forged preseeded passing evidence")
+            .map_err(|error| format!("preseed rejection-control evidence {}: {error}", evidence.display()))?;
         let mut command = Command::new(&executable);
         command
             .env(REJECTION_CHILD_ENV, "1")
@@ -142,10 +131,7 @@ pub(crate) fn run() -> Result<(), String> {
             .output()
             .map_err(|error| format!("run rejection control `{}`: {error}", probe.name))?;
         if output.status.success() {
-            return Err(format!(
-                "rejection control `{}` unexpectedly succeeded",
-                probe.name
-            ));
+            return Err(format!("rejection control `{}` unexpectedly succeeded", probe.name));
         }
         if evidence.exists() {
             return Err(format!(
@@ -163,11 +149,7 @@ pub(crate) fn run() -> Result<(), String> {
         }
         Ok(())
     });
-    fs::remove_dir_all(&directory).map_err(|error| {
-        format!(
-            "remove rejection-control directory {}: {error}",
-            directory.display()
-        )
-    })?;
+    fs::remove_dir_all(&directory)
+        .map_err(|error| format!("remove rejection-control directory {}: {error}", directory.display()))?;
     result
 }

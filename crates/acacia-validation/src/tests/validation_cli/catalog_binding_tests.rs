@@ -7,10 +7,7 @@ fn catalog_inventory_mismatches_are_input_errors_even_in_report_only_mode() {
     let inventory = completeness_inventory(&bound_catalog);
     let mut loaded_catalog = bound_catalog.clone();
     loaded_catalog.scope = "different validation CLI fixture".to_owned();
-    let catalog_path = fixture.write(
-        "different-catalog.json",
-        &loaded_catalog.encode_json().unwrap(),
-    );
+    let catalog_path = fixture.write("different-catalog.json", &loaded_catalog.encode_json().unwrap());
     let inventory_path = fixture.write("inventory.json", &inventory.encode_json().unwrap());
     let bundle_path = fixture.write("bundle.json", &bundle(&loaded_catalog, false).encode_json());
     let invocations = [

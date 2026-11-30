@@ -29,10 +29,7 @@ fn volumetric_integrate(graph: &mut RenderGraph) {
         b.write_volume(
             "volumetric_volume",
             acacia_gpu::TextureFormat::Rgba16Float,
-            ResourceSizing::Fixed {
-                width: 160,
-                height: 90,
-            },
+            ResourceSizing::Fixed { width: 160, height: 90 },
             64,
         );
     });
@@ -69,11 +66,7 @@ fn full_advanced_pass_set_compiles_without_cycle() {
             acacia_gpu::BufferUsages::INDIRECT | acacia_gpu::BufferUsages::STORAGE,
             20,
         );
-        b.write_buffer(
-            "visible_instances",
-            acacia_gpu::BufferUsages::STORAGE,
-            65_536,
-        );
+        b.write_buffer("visible_instances", acacia_gpu::BufferUsages::STORAGE, 65_536);
     });
 
     // light_cull -- produces the light_buffer the volumetric scatter reads.
@@ -123,11 +116,7 @@ fn full_advanced_pass_set_compiles_without_cycle() {
     // volumetric_scatter -- light_buffer -> froxel_grid.
     graph.add_compute_pass("volumetric_scatter", |b| {
         b.read_buffer("light_buffer");
-        b.write_buffer(
-            "froxel_grid",
-            acacia_gpu::BufferUsages::STORAGE,
-            1024 * 1024,
-        );
+        b.write_buffer("froxel_grid", acacia_gpu::BufferUsages::STORAGE, 1024 * 1024);
     });
 
     volumetric_integrate(&mut graph);
@@ -187,11 +176,7 @@ fn full_pass_set_topological_order_respects_edges() {
             acacia_gpu::BufferUsages::INDIRECT | acacia_gpu::BufferUsages::STORAGE,
             20,
         );
-        b.write_buffer(
-            "visible_instances",
-            acacia_gpu::BufferUsages::STORAGE,
-            65_536,
-        );
+        b.write_buffer("visible_instances", acacia_gpu::BufferUsages::STORAGE, 65_536);
     });
     graph.add_compute_pass("light_cull", |b| {
         b.write_buffer("light_buffer", acacia_gpu::BufferUsages::STORAGE, 65_536);
@@ -226,11 +211,7 @@ fn full_pass_set_topological_order_respects_edges() {
     });
     graph.add_compute_pass("volumetric_scatter", |b| {
         b.read_buffer("light_buffer");
-        b.write_buffer(
-            "froxel_grid",
-            acacia_gpu::BufferUsages::STORAGE,
-            1024 * 1024,
-        );
+        b.write_buffer("froxel_grid", acacia_gpu::BufferUsages::STORAGE, 1024 * 1024);
     });
     volumetric_integrate(&mut graph);
     graph.add_pass("lighting", |b| {
@@ -249,9 +230,7 @@ fn full_pass_set_topological_order_respects_edges() {
     });
     graph.set_output("swapchain");
 
-    let compiled = graph
-        .compile()
-        .expect("advanced render graph should compile");
+    let compiled = graph.compile().expect("advanced render graph should compile");
     let names = acacia_render::debug::compiled_pass_names(&graph, &compiled);
 
     let pos = |n: &str| -> usize {

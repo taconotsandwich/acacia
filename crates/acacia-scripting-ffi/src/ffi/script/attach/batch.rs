@@ -3,16 +3,12 @@ use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::managed_dispatch::DispatchControlBatch;
 use acacia_scripting_core::script_host::ScriptTypeId;
-use acacia_scripting_core::script_packet::{
-    DispatchAttachmentEntry, DispatchLifecycleEntry, ScriptDispatchControl,
-};
-use acacia_scripting_core::{
-    FfiEntity, FfiGCHandle, FfiScriptTypeId, ManagedScriptStore, StatusCode,
-};
+use acacia_scripting_core::script_packet::{DispatchAttachmentEntry, DispatchLifecycleEntry, ScriptDispatchControl};
+use acacia_scripting_core::{FfiEntity, FfiGCHandle, FfiScriptTypeId, ManagedScriptStore, StatusCode};
 
 use crate::lifecycle_graph::{
-    ManagedLifecycleEvent, ManagedLifecycleEventWave, abort_lifecycle_dispatch,
-    dispatch_lifecycle_teardown, dispatch_lifecycle_transition,
+    ManagedLifecycleEvent, ManagedLifecycleEventWave, abort_lifecycle_dispatch, dispatch_lifecycle_teardown,
+    dispatch_lifecycle_transition,
 };
 
 use super::{AttachDispatch, AttachedStorageKind, attach_script_storage, validate_attach_context};
@@ -50,9 +46,7 @@ pub(super) fn attach_script_requests(
                 .iter()
                 .position(|complete| !complete)
                 .expect("unfinished attachment batch has a pending request");
-            set_last_error(&unresolved_dependency_error(
-                world, requests, &completed, index,
-            ));
+            set_last_error(&unresolved_dependency_error(world, requests, &completed, index));
             rollback_attached_storage(world, &staged);
             return Err((index, StatusCode::MissingRequiredComponent));
         };
@@ -89,9 +83,7 @@ pub(super) fn finish_staged_attachments(
         Err(payload) => {
             abort_lifecycle_dispatch(world);
             if matches!(panic_cleanup, AttachPanicCleanup::ReleaseManaged) {
-                let _ = catch_unwind(AssertUnwindSafe(|| {
-                    release_managed_attachments(world, &staged)
-                }));
+                let _ = catch_unwind(AssertUnwindSafe(|| release_managed_attachments(world, &staged)));
                 abort_lifecycle_dispatch(world);
             }
             rollback_attached_storage(world, &staged);
@@ -106,8 +98,7 @@ fn next_ready_request(
     completed: &[bool],
 ) -> Option<usize> {
     requests.iter().enumerate().find_map(|(index, request)| {
-        (!completed[index] && dependencies_ready(world, requests, completed, *request))
-            .then_some(index)
+        (!completed[index] && dependencies_ready(world, requests, completed, *request)).then_some(index)
     })
 }
 
@@ -127,9 +118,7 @@ fn dependencies_ready(
         .all(|required| {
             has_live_script(world, entity, *required)
                 || requests.iter().enumerate().any(|(index, candidate)| {
-                    completed[index]
-                        && candidate.0 == request.0
-                        && ScriptTypeId::from(candidate.1) == *required
+                    completed[index] && candidate.0 == request.0 && ScriptTypeId::from(candidate.1) == *required
                 })
         })
 }
@@ -145,21 +134,14 @@ fn unresolved_dependency_error(
     let missing = world
         .get_resource::<acacia_scripting_core::ScriptTypeMap>()
         .into_iter()
-        .flat_map(|types| {
-            types
-                .required_components(ScriptTypeId::from(request.1))
-                .to_vec()
-        })
+        .flat_map(|types| types.required_components(ScriptTypeId::from(request.1)).to_vec())
         .any(|required| {
             !has_live_script(world, entity, required)
-                && !requests
-                    .iter()
-                    .enumerate()
-                    .any(|(candidate_index, candidate)| {
-                        !completed[candidate_index]
-                            && candidate.0 == request.0
-                            && ScriptTypeId::from(candidate.1) == required
-                    })
+                && !requests.iter().enumerate().any(|(candidate_index, candidate)| {
+                    !completed[candidate_index]
+                        && candidate.0 == request.0
+                        && ScriptTypeId::from(candidate.1) == required
+                })
         });
     if missing {
         "a required component is missing from both the entity and attach batch".to_owned()
@@ -168,18 +150,12 @@ fn unresolved_dependency_error(
     }
 }
 
-fn has_live_script(
-    world: &acacia_ecs::World,
-    entity: acacia_core::Entity,
-    type_id: ScriptTypeId,
-) -> bool {
-    world
-        .get_resource::<ManagedScriptStore>()
-        .is_some_and(|store| {
-            store
-                .get(entity, type_id)
-                .is_some_and(|entry| entry.slot().gc_handle != 0)
-        })
+fn has_live_script(world: &acacia_ecs::World, entity: acacia_core::Entity, type_id: ScriptTypeId) -> bool {
+    world.get_resource::<ManagedScriptStore>().is_some_and(|store| {
+        store
+            .get(entity, type_id)
+            .is_some_and(|entry| entry.slot().gc_handle != 0)
+    })
 }
 
 fn dispatch_attached_batch(world: &mut acacia_ecs::World, staged: &[AttachDispatch]) -> bool {
@@ -196,9 +172,7 @@ fn dispatch_attached_batch(world: &mut acacia_ecs::World, staged: &[AttachDispat
             enabled: u8::from(dispatch.enabled),
         })
         .collect();
-    let mut leading_controls = vec![DispatchControlBatch::Attachments {
-        entries: attachments,
-    }];
+    let mut leading_controls = vec![DispatchControlBatch::Attachments { entries: attachments }];
     let immediate_enable = staged
         .iter()
         .filter(|dispatch| dispatch.call_enable && !dispatch.graph_enable)
@@ -211,9 +185,7 @@ fn dispatch_attached_batch(world: &mut acacia_ecs::World, staged: &[AttachDispat
         });
     }
     let awake = lifecycle_wave(staged, ScriptDispatchControl::Awake, |item| item.call_awake);
-    let enable = lifecycle_wave(staged, ScriptDispatchControl::Enable, |item| {
-        item.graph_enable
-    });
+    let enable = lifecycle_wave(staged, ScriptDispatchControl::Enable, |item| item.graph_enable);
     dispatch_lifecycle_transition(world, leading_controls, &[awake, enable])
 }
 
@@ -258,11 +230,7 @@ fn rollback_attached_storage(world: &mut acacia_ecs::World, staged: &[AttachDisp
                     world
                         .resource_mut::<ManagedScriptStore>()
                         .remove(dispatch.entity, dispatch.type_id);
-                    acacia_scripting_core::managed_component::remove(
-                        world,
-                        dispatch.entity,
-                        dispatch.type_id,
-                    );
+                    acacia_scripting_core::managed_component::remove(world, dispatch.entity, dispatch.type_id);
                 }
                 AttachedStorageKind::AdoptedNeutralized => {
                     world
@@ -270,12 +238,7 @@ fn rollback_attached_storage(world: &mut acacia_ecs::World, staged: &[AttachDisp
                         .neutralize(dispatch.entity, dispatch.type_id);
                 }
             }
-            crate::systems::remove_indexed_script(
-                world,
-                dispatch.entity,
-                dispatch.type_id,
-                revisions_before,
-            );
+            crate::systems::remove_indexed_script(world, dispatch.entity, dispatch.type_id, revisions_before);
         }));
         if native_result.is_err() {
             tracing::error!(

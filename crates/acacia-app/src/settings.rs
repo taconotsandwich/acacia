@@ -172,17 +172,12 @@ impl SettingsRegistry {
 
     /// Register a settings type. Duplicate keys are a composition error.
     pub fn register<T: SettingsProvider>(&mut self) {
-        self.try_register::<T>()
-            .unwrap_or_else(|error| panic!("{error}"));
+        self.try_register::<T>().unwrap_or_else(|error| panic!("{error}"));
     }
 
     /// Register a settings type, returning an error if the key already exists.
     pub fn try_register<T: SettingsProvider>(&mut self) -> Result<(), SettingsError> {
-        if self
-            .descriptors
-            .iter()
-            .any(|descriptor| descriptor.key == T::KEY)
-        {
+        if self.descriptors.iter().any(|descriptor| descriptor.key == T::KEY) {
             return Err(SettingsError::DuplicateKey(T::KEY));
         }
 
@@ -199,9 +194,7 @@ impl SettingsRegistry {
 
     /// Find a descriptor by key.
     pub fn get(&self, key: &str) -> Option<&SettingsDescriptor> {
-        self.descriptors
-            .iter()
-            .find(|descriptor| descriptor.key == key)
+        self.descriptors.iter().find(|descriptor| descriptor.key == key)
     }
 }
 
@@ -212,8 +205,7 @@ pub fn settings_asset_id(key: &str) -> String {
 
 #[cfg(all(test, feature = "std"))]
 pub(crate) fn bake_settings_fixture(source: &str) -> Vec<u8> {
-    let table =
-        decode_authored_settings_table(source.as_bytes()).expect("settings fixture must parse");
+    let table = decode_authored_settings_table(source.as_bytes()).expect("settings fixture must parse");
     acacia_binary::binary_value::encode(&Value::Table(table)).expect("settings fixture must encode")
 }
 

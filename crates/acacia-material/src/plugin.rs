@@ -4,52 +4,44 @@ use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureSt
 use acacia_light3d::shadow::{ShadowConfig, ShadowState};
 use acacia_loader::AssetServer;
 use acacia_post::{
-    CompositeFeature, ExposureMeterFeature, TemporalAaFeature, TonemapFeature,
-    adapt_camera_exposure, install_exposure_meter, read_back_view_luminance,
+    CompositeFeature, ExposureMeterFeature, TemporalAaFeature, TonemapFeature, adapt_camera_exposure,
+    install_exposure_meter, read_back_view_luminance,
 };
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{
-    ImmediateDepthFeature, ImmediateOverlayFeature, RenderOutputPreparers, RenderPipeline,
-    RenderTargetSettings,
+    ImmediateDepthFeature, ImmediateOverlayFeature, RenderOutputPreparers, RenderPipeline, RenderTargetSettings,
 };
 use acacia_render3d::{
-    IndirectDrawBuffer, InstanceBuffer, MeshGpuStore, SkinnedMeshDeformFeature,
-    SkinnedMeshDeformerGpu, SkinnedMeshGpuStore, VisibilityBitset3D,
-    invalidate_mesh_gpu_cache_system,
+    IndirectDrawBuffer, InstanceBuffer, MeshGpuStore, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu,
+    SkinnedMeshGpuStore, VisibilityBitset3D, invalidate_mesh_gpu_cache_system,
 };
 use acacia_shader::ShaderVariantCache;
 
 use crate::diffusion_profile::{DiffusionProfileLoader, DiffusionProfileTable};
-use crate::draw::{
-    DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, ModelBindGroupStore,
-};
+use crate::draw::{DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, ModelBindGroupStore};
 use crate::features::{OpaqueUnlitFeature, TransparentFeature};
-use crate::gpu_driven_unlit::{
-    GpuDrivenUnlitConfig, UnlitGpuCullFeature, build_gpu_driven_unlit_batches,
-};
+use crate::gpu_driven_unlit::{GpuDrivenUnlitConfig, UnlitGpuCullFeature, build_gpu_driven_unlit_batches};
 use crate::instance_gpu_buffer::prepare_instance_buffer;
 use crate::light_clusters::LightClustersFeature;
 use crate::loader::{
-    MaterialInstanceLoader, MaterialLoader, MaterialShaderLoader, PbrMaterialLoader,
-    StylizedMaterialLoader,
+    MaterialInstanceLoader, MaterialLoader, MaterialShaderLoader, PbrMaterialLoader, StylizedMaterialLoader,
 };
 use crate::material::MaterialStore;
 use crate::object_motion::{OBJECT_MOTION, ObjectMotionFeature, prepare_object_motion};
 use crate::pbr_features::{
-    DeferredLightingFeature, DepthNormalPrepassFeature, ForwardOpaquePbrFeature,
-    ForwardTransmissiveFeature, GBufferFeature,
+    DeferredLightingFeature, DepthNormalPrepassFeature, ForwardOpaquePbrFeature, ForwardTransmissiveFeature,
+    GBufferFeature,
 };
 use crate::project_material::{
-    AuthoredMaterialGpuStore, AuthoredMaterialOverrideStore, AuthoredMaterialStore,
-    prepare_authored_material_gpu,
+    AuthoredMaterialGpuStore, AuthoredMaterialOverrideStore, AuthoredMaterialStore, prepare_authored_material_gpu,
 };
 use crate::retarget::retarget_material_pipelines;
 use crate::scene_color::{SceneColorCopyFeature, prepare_scene_color_target};
 use crate::shadow_feature::{ShadowFeature, prepare_shadow_output, prepare_shadows};
 use crate::sky_feature::SkyFeature;
 use crate::systems::{
-    collect_draw_lists, prepare_camera_uniforms, prepare_static_instance_layout,
-    render3d_pipeline_system, sync_referenced_material_assets, upload_output_camera_uniforms,
+    collect_draw_lists, prepare_camera_uniforms, prepare_static_instance_layout, render3d_pipeline_system,
+    sync_referenced_material_assets, upload_output_camera_uniforms,
 };
 
 /// Unlit rendering plugin. Registers all shared rendering infrastructure
@@ -99,9 +91,7 @@ impl Plugin for UnlitPlugin {
         // Register constructors for every authored feature this render3d package
         // owns. UnlitPlugin is the base plugin every render3d composition adds, so
         // the registry mirrors the compiled package composition by construction.
-        crate::register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(
-            &mut app.world,
-        ));
+        crate::register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(&mut app.world));
 
         // Ensure AssetServer exists and register the material loader
         if app.world.get_resource::<AssetServer>().is_none() {
@@ -187,26 +177,17 @@ impl Plugin for UnlitPlugin {
             .filter_map(|id| pipeline.feature_index(id))
             .min()
             .expect("LitPlugin registers a scene/post boundary");
-        pipeline.insert_feature(
-            history_index,
-            Box::new(acacia_post::ssr::SsrSceneHistoryFeature),
-        );
+        pipeline.insert_feature(history_index, Box::new(acacia_post::ssr::SsrSceneHistoryFeature));
 
         app.schedule.add_exclusive_system_to_set(
             Phase::PreRender,
             "SyncDiffusionProfiles",
             crate::diffusion_profile::sync_diffusion_profiles,
         );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "SyncMaterialAssets",
-            "SyncDiffusionProfiles",
-        );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "SyncDiffusionProfiles",
-            "PrepareAuthoredMaterials",
-        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, "SyncMaterialAssets", "SyncDiffusionProfiles");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "SyncDiffusionProfiles", "PrepareAuthoredMaterials");
         // Register PreRender systems (ordered after FrustumCull from RenderPlugin3D)
         // The pipelines follow the target settings before anything this frame
         // makes bind groups from their layouts or draws with them.
@@ -217,11 +198,8 @@ impl Plugin for UnlitPlugin {
         );
         // Exclusive: a camera's exposure reads the project's default mode,
         // the EV100 automatic exposure adapted to and the frame clock.
-        app.schedule.add_exclusive_system_to_set(
-            Phase::PreRender,
-            "PrepareCameraUniforms",
-            prepare_camera_uniforms,
-        );
+        app.schedule
+            .add_exclusive_system_to_set(Phase::PreRender, "PrepareCameraUniforms", prepare_camera_uniforms);
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "InvalidateMeshGpuCache",
@@ -229,11 +207,8 @@ impl Plugin for UnlitPlugin {
         );
         app.schedule
             .add_system_to_set(Phase::PreRender, "CollectDrawLists", collect_draw_lists);
-        app.schedule.add_system_to_set(
-            Phase::PreRender,
-            "SyncMaterialAssets",
-            sync_referenced_material_assets,
-        );
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "SyncMaterialAssets", sync_referenced_material_assets);
         app.schedule.add_exclusive_system_to_set(
             Phase::PreRender,
             "PrepareAuthoredMaterials",
@@ -245,11 +220,8 @@ impl Plugin for UnlitPlugin {
         // populated by `extract_instance_buffer_system` (registered by
         // RenderPlugin3D) earlier in PreRender; this system mirrors it to
         // the GPU `InstanceGpuBuffer` so render passes can bind it at group 2.
-        app.schedule.add_system_to_set(
-            Phase::PreRender,
-            "PrepareInstanceBuffer",
-            prepare_instance_buffer,
-        );
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "PrepareInstanceBuffer", prepare_instance_buffer);
 
         // Build the GPU-driven unlit batch resources (or clear them) from the
         // freshly-collected draw lists + visibility. Exclusive so it observes
@@ -272,15 +244,9 @@ impl Plugin for UnlitPlugin {
             .add_exclusive_system(Phase::Render, render3d_pipeline_system);
         // Each output a Camera3D draws uploads the camera's uniforms once the
         // driver has resolved its view against the view's history.
-        let mut preparers = app
-            .world
-            .remove_resource::<RenderOutputPreparers>()
-            .unwrap_or_default();
+        let mut preparers = app.world.remove_resource::<RenderOutputPreparers>().unwrap_or_default();
         preparers.register(&[], upload_output_camera_uniforms);
-        preparers.register(
-            &["acacia::ssr"],
-            acacia_post::ssr_temporal::prepare_ssr_output,
-        );
+        preparers.register(&["acacia::ssr"], acacia_post::ssr_temporal::prepare_ssr_output);
         app.world.insert_resource(preparers);
 
         app.schedule.add_system_to_set(
@@ -293,16 +259,10 @@ impl Plugin for UnlitPlugin {
             "RetargetMaterialPipelines",
             "PrepareStaticInstanceLayout",
         );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "PrepareStaticInstanceLayout",
-            "UploadStaticInstances",
-        );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "UploadStaticInstances",
-            "CollectDrawLists",
-        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, "PrepareStaticInstanceLayout", "UploadStaticInstances");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "UploadStaticInstances", "CollectDrawLists");
 
         // Once the frame is submitted, read back the luminance the meter
         // measured and adapt each Automatic camera towards it.
@@ -310,42 +270,24 @@ impl Plugin for UnlitPlugin {
         app.schedule.add_frame_end_system(adapt_camera_exposure);
 
         // Ordering: FrustumCull -> PrepareCameraUniforms -> InvalidateMeshGpuCache -> CollectDrawLists -> PrepareShadows
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "RetargetMaterialPipelines",
-            "PrepareCameraUniforms",
-        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, "RetargetMaterialPipelines", "PrepareCameraUniforms");
         app.schedule
             .configure_set_order(Phase::PreRender, "FrustumCull", "PrepareCameraUniforms");
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "PrepareCameraUniforms",
-            "InvalidateMeshGpuCache",
-        );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "InvalidateMeshGpuCache",
-            "SyncMaterialAssets",
-        );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "SyncMaterialAssets",
-            "PrepareAuthoredMaterials",
-        );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "PrepareAuthoredMaterials",
-            "CollectDrawLists",
-        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, "PrepareCameraUniforms", "InvalidateMeshGpuCache");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "InvalidateMeshGpuCache", "SyncMaterialAssets");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "SyncMaterialAssets", "PrepareAuthoredMaterials");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "PrepareAuthoredMaterials", "CollectDrawLists");
         app.schedule
             .configure_set_order(Phase::PreRender, "CollectDrawLists", "PrepareShadows");
         // CollectDrawLists rebuilds the final sorted instance records after
         // RenderPlugin3D's extraction pass. Upload only that final layout.
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "CollectDrawLists",
-            "PrepareInstanceBuffer",
-        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, "CollectDrawLists", "PrepareInstanceBuffer");
     }
 }
 
@@ -409,15 +351,11 @@ impl UnlitPlugin {
         world.insert_resource(bind_groups);
         world.insert_resource(samplers);
 
-        let init = init.unwrap_or_else(|error| {
-            panic!("material GPU initialization rejected baked shader packages: {error}")
-        });
-        let skinned_deformer = skinned_deformer.unwrap_or_else(|error| {
-            panic!("skinned mesh GPU initialization rejected baked shader packages: {error}")
-        });
-        let mut skinned_store = world
-            .remove_resource::<SkinnedMeshGpuStore>()
-            .unwrap_or_default();
+        let init =
+            init.unwrap_or_else(|error| panic!("material GPU initialization rejected baked shader packages: {error}"));
+        let skinned_deformer = skinned_deformer
+            .unwrap_or_else(|error| panic!("skinned mesh GPU initialization rejected baked shader packages: {error}"));
+        let mut skinned_store = world.remove_resource::<SkinnedMeshGpuStore>().unwrap_or_default();
         skinned_store.install_deformer(skinned_deformer);
         world.insert_resource(skinned_store);
         let default_materials = DefaultMaterialBindGroups {

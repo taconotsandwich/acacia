@@ -18,11 +18,7 @@ const VIDEO_ASSETS: AssetKindProvider = AssetKindProvider {
 };
 
 /// Read-only preview metadata for a video source or imported `VideoClip`.
-fn video_inspector_fields(
-    project_dir: &Path,
-    registry_path: &str,
-    kind: &str,
-) -> Vec<InspectorField> {
+fn video_inspector_fields(project_dir: &Path, registry_path: &str, kind: &str) -> Vec<InspectorField> {
     let source_path = registry_path.split('#').next().unwrap_or(registry_path);
     let extension = Path::new(source_path)
         .extension()
@@ -35,11 +31,7 @@ fn video_inspector_fields(
     }
 
     let Some(source_file) = registry_source_file(project_dir, registry_path) else {
-        return vec![InspectorField::new(
-            "Video Preview",
-            "Status",
-            "Source file missing",
-        )];
+        return vec![InspectorField::new("Video Preview", "Status", "Source file missing")];
     };
     let clip = acacia_video_ffmpeg::probe_path(&source_file);
 
@@ -66,22 +58,14 @@ fn video_inspector_fields(
                     "Resolution",
                     format!("{} x {}", clip.width, clip.height),
                 ),
-                InspectorField::new(
-                    "Video Preview",
-                    "Duration",
-                    format!("{:.3} s", clip.duration),
-                ),
+                InspectorField::new("Video Preview", "Duration", format!("{:.3} s", clip.duration)),
                 InspectorField::new(
                     "Video Preview",
                     "Frames",
                     clip.frame_count
                         .map_or_else(|| "Unknown".to_string(), |count| count.to_string()),
                 ),
-                InspectorField::new(
-                    "Video Preview",
-                    "Frame Rate",
-                    format!("{:.3} fps", clip.frame_rate),
-                ),
+                InspectorField::new("Video Preview", "Frame Rate", format!("{:.3} fps", clip.frame_rate)),
                 InspectorField::new("Video Preview", "Audio", audio),
             ]
         }

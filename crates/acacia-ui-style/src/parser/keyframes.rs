@@ -7,8 +7,7 @@
 //! keyframe from being able to say anything a rule could not.
 
 use cssparser::{
-    AtRuleParser, DeclarationParser, ParseError, Parser, QualifiedRuleParser, RuleBodyItemParser,
-    RuleBodyParser,
+    AtRuleParser, DeclarationParser, ParseError, Parser, QualifiedRuleParser, RuleBodyItemParser, RuleBodyParser,
 };
 
 use super::{CssDiagnostic, CssParseError, DropPayload, PropertyParser, diagnostic_from};
@@ -19,22 +18,15 @@ use crate::keyframes::KeyframeBlock;
 /// A block whose offsets cannot be read is dropped with a diagnostic rather
 /// than guessed at: an offset is where in the run the block applies, and a run
 /// that applied it somewhere else would be worse than one that never ran.
-pub(super) fn keyframe_blocks<'i>(
-    input: &mut Parser<'i>,
-    diagnostics: &mut Vec<CssDiagnostic>,
-) -> Vec<KeyframeBlock> {
-    let mut parser = BlockParser {
-        dropped: Vec::new(),
-    };
+pub(super) fn keyframe_blocks<'i>(input: &mut Parser<'i>, diagnostics: &mut Vec<CssDiagnostic>) -> Vec<KeyframeBlock> {
+    let mut parser = BlockParser { dropped: Vec::new() };
     let mut blocks = Vec::new();
     {
         let iter = RuleBodyParser::new(input, &mut parser);
         for result in iter {
             match result {
                 Ok(block) => blocks.push(block),
-                Err((err, slice, location)) => {
-                    diagnostics.push(diagnostic_from(err, slice, location))
-                }
+                Err((err, slice, location)) => diagnostics.push(diagnostic_from(err, slice, location)),
             }
         }
     }
@@ -76,9 +68,7 @@ impl<'i> QualifiedRuleParser<'i> for BlockParser {
             // stands: what it says elsewhere is not in doubt.
             match result {
                 Ok(expanded) => declarations.extend(expanded),
-                Err((err, slice, location)) => {
-                    self.dropped.push(diagnostic_from(err, slice, location))
-                }
+                Err((err, slice, location)) => self.dropped.push(diagnostic_from(err, slice, location)),
             }
         }
         Ok(KeyframeBlock {
@@ -123,10 +113,7 @@ fn keyframe_offsets<'i>(input: &mut Parser<'i>) -> Result<Vec<f32>, ()> {
 /// not a key at the end, it is a key the author did not mean to write there.
 fn keyframe_offset<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     if let Ok(fraction) = input.try_parse(|i| i.expect_percentage()) {
-        return (0.0..=1.0)
-            .contains(&fraction)
-            .then_some(fraction)
-            .ok_or(());
+        return (0.0..=1.0).contains(&fraction).then_some(fraction).ok_or(());
     }
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.as_ref() {
@@ -146,16 +133,9 @@ pub(super) fn keyframes_name<'i>(input: &mut Parser<'i>) -> Result<String, ()> {
         Ok(quoted) => quoted,
         Err(_) => input.expect_ident().map_err(|_| ())?.as_ref().to_owned(),
     };
-    let reserved = [
-        "none",
-        "initial",
-        "inherit",
-        "unset",
-        "revert",
-        "revert-layer",
-    ]
-    .iter()
-    .any(|keyword| name.eq_ignore_ascii_case(keyword));
+    let reserved = ["none", "initial", "inherit", "unset", "revert", "revert-layer"]
+        .iter()
+        .any(|keyword| name.eq_ignore_ascii_case(keyword));
     match reserved {
         true => Err(()),
         false => Ok(name),

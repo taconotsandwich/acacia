@@ -16,8 +16,7 @@ mod published_readers;
 
 use crate::cargo_inventory::{CargoInventory, InventoryPackage};
 use crate::cargo_selection::{
-    CargoCommandSelection, CargoSelectionCommand, CargoTargetSelector, cargo_command_selection,
-    enabled_features,
+    CargoCommandSelection, CargoSelectionCommand, CargoTargetSelector, cargo_command_selection, enabled_features,
 };
 
 use super::{
@@ -87,16 +86,10 @@ fn bearing(name: &str) -> Bearing {
         "CARGO_BUILD_TARGET" => Bearing::Target,
         "CARGO_TARGET_DIR" => Bearing::TargetDir,
         "CARGO_INCREMENTAL" => Bearing::Content,
-        _ if name.starts_with("CARGO_PROFILE_")
-            || name.ends_with("RUSTFLAGS")
-            || name.ends_with("RUSTDOCFLAGS") =>
-        {
+        _ if name.starts_with("CARGO_PROFILE_") || name.ends_with("RUSTFLAGS") || name.ends_with("RUSTDOCFLAGS") => {
             Bearing::Content
         }
-        _ if name.starts_with("CARGO_")
-            || name.starts_with("RUSTC")
-            || name.starts_with("RUSTUP_") =>
-        {
+        _ if name.starts_with("CARGO_") || name.starts_with("RUSTC") || name.starts_with("RUSTUP_") => {
             Bearing::Unmodeled
         }
         _ => Bearing::Runtime,
@@ -136,23 +129,16 @@ pub fn build_groups(
         .iter()
         .filter_map(|step| {
             let id = step.id.as_str();
-            let folder = fixture_folder(step).map(str::to_owned).or_else(|| {
-                builds
-                    .get(id)?
-                    .own_dir
-                    .clone()
-                    .filter(|folder| claimable(folder))
-            })?;
+            let folder = fixture_folder(step)
+                .map(str::to_owned)
+                .or_else(|| builds.get(id)?.own_dir.clone().filter(|folder| claimable(folder)))?;
             Some((id, folder))
         })
         .collect();
     let private = exclusive_folders(root, steps, users);
     let mut folders = consumed_folders(root, steps);
     for (id, reader) in &readers {
-        folders
-            .entry(*id)
-            .or_default()
-            .extend(reader.folders.clone());
+        folders.entry(*id).or_default().extend(reader.folders.clone());
     }
     for (id, folder) in private {
         folders.entry(id).or_default().insert(folder);
@@ -177,11 +163,10 @@ pub fn build_groups(
                 let (group, list) = build.map_or((None, None), |build| {
                     // Listing after folder removal would rebuild into the
                     // tree the folder worker just freed.
-                    let removed_as_folder = build.own_dir.as_ref().is_some_and(|dir| {
-                        folders
-                            .iter()
-                            .any(|folder| root.join(dir).starts_with(folder))
-                    });
+                    let removed_as_folder = build
+                        .own_dir
+                        .as_ref()
+                        .is_some_and(|dir| folders.iter().any(|folder| root.join(dir).starts_with(folder)));
                     (Some(build.key), build.list.filter(|_| !removed_as_folder))
                 });
                 StepGroup {
@@ -204,17 +189,11 @@ fn build(
 ) -> Option<Build> {
     let test = cargo_test(inventory, step)?.ok()?;
     let names = step.env.keys().chain(&step.unset).collect::<BTreeSet<_>>();
-    if names
-        .iter()
-        .any(|name| bearing(name.as_str()) == Bearing::Unmodeled)
-    {
+    if names.iter().any(|name| bearing(name.as_str()) == Bearing::Unmodeled) {
         return None;
     }
     let args = step.args();
-    let end = args
-        .iter()
-        .position(|arg| *arg == "--")
-        .unwrap_or(args.len());
+    let end = args.iter().position(|arg| *arg == "--").unwrap_or(args.len());
     let cargo = cargo_command_selection(CargoSelectionCommand::Test, &args[..end])
         .ok()?
         .cargo;
@@ -222,10 +201,7 @@ fn build(
     let features = enabled_features(&test.package, package, &cargo).ok()?;
     let value = |name: &str| step_value(root, step, name, ambient);
 
-    let target = cargo
-        .target
-        .map(str::to_owned)
-        .or_else(|| value("CARGO_BUILD_TARGET"));
+    let target = cargo.target.map(str::to_owned).or_else(|| value("CARGO_BUILD_TARGET"));
     let default_target = ambient("CARGO_BUILD_TARGET");
     let target_dir = folder(
         root,
@@ -254,11 +230,7 @@ fn build(
 
     let mut named = generators(&test.package, package, &features);
     named.extend(dependency_features(&test.package, &cargo));
-    let mut key = format!(
-        "{}[{}]",
-        test.package,
-        named.into_iter().collect::<Vec<_>>().join(",")
-    );
+    let mut key = format!("{}[{}]", test.package, named.into_iter().collect::<Vec<_>>().join(","));
     if target != default_target {
         key += &format!(" target={}", target.as_deref().unwrap_or("<host>"));
     }
@@ -268,10 +240,7 @@ fn build(
     if let Some(profile) = profile {
         key += &format!(" profile={profile}");
     }
-    for name in names
-        .iter()
-        .filter(|name| bearing(name.as_str()) == Bearing::Content)
-    {
+    for name in names.iter().filter(|name| bearing(name.as_str()) == Bearing::Content) {
         let own = value(name);
         if own != ambient(name) {
             key += &format!(" {name}={}", own.as_deref().unwrap_or("<unset>"));
@@ -281,22 +250,13 @@ fn build(
         place,
         key,
         list: list_args(&cargo).map(|args| list_command(root, step, args)),
-        own_dir: if target_dir == default_dir {
-            None
-        } else {
-            target_dir
-        },
+        own_dir: if target_dir == default_dir { None } else { target_dir },
     })
 }
 
 /// The value `name` has where the step's cargo runs: none when its command
 /// unsets it, else its own, else the step runner's.
-fn step_value(
-    root: &Path,
-    step: &CatalogStep,
-    name: &str,
-    ambient: &dyn Fn(&str) -> Option<String>,
-) -> Option<String> {
+fn step_value(root: &Path, step: &CatalogStep, name: &str, ambient: &dyn Fn(&str) -> Option<String>) -> Option<String> {
     if step.unset.iter().any(|unset| unset == name) {
         return None;
     }
@@ -318,11 +278,7 @@ fn folder(root: &Path, dir: Option<String>) -> Option<String> {
 
 /// The enabled features that no other one implies without being implied by
 /// it: they enable the rest, so they name the whole set in short.
-fn generators(
-    package_name: &str,
-    package: &InventoryPackage,
-    enabled: &BTreeSet<String>,
-) -> BTreeSet<String> {
+fn generators(package_name: &str, package: &InventoryPackage, enabled: &BTreeSet<String>) -> BTreeSet<String> {
     let implied = enabled
         .iter()
         .map(|feature| {
@@ -339,9 +295,7 @@ fn generators(
         .iter()
         .filter(|feature| {
             !implied.iter().any(|(other, closure)| {
-                *other != feature.as_str()
-                    && closure.contains(*feature)
-                    && !implied[feature.as_str()].contains(*other)
+                *other != feature.as_str() && closure.contains(*feature) && !implied[feature.as_str()].contains(*other)
             })
         })
         .cloned()
@@ -355,11 +309,7 @@ fn dependency_features(package: &str, cargo: &CargoCommandSelection<'_>) -> BTre
         .features
         .iter()
         .flat_map(|raw| raw.split(|character: char| character == ',' || character.is_whitespace()))
-        .filter(|feature| {
-            feature
-                .split_once('/')
-                .is_some_and(|(scope, _)| scope != package)
-        })
+        .filter(|feature| feature.split_once('/').is_some_and(|(scope, _)| scope != package))
         .map(str::to_owned)
         .collect()
 }
@@ -425,18 +375,10 @@ fn list_args(cargo: &CargoCommandSelection<'_>) -> Option<Vec<String>> {
 /// bear on what it builds.
 fn list_command(root: &Path, step: &CatalogStep, args: Vec<String>) -> Vec<String> {
     let mut command = Vec::new();
-    for name in step
-        .unset
-        .iter()
-        .filter(|name| bearing(name) != Bearing::Runtime)
-    {
+    for name in step.unset.iter().filter(|name| bearing(name) != Bearing::Runtime) {
         command.extend(["-u".to_owned(), name.clone()]);
     }
-    for (name, value) in step
-        .env
-        .iter()
-        .filter(|(name, _)| bearing(name) != Bearing::Runtime)
-    {
+    for (name, value) in step.env.iter().filter(|(name, _)| bearing(name) != Bearing::Runtime) {
         let value = match value {
             EnvValue::Literal(value) => value.clone(),
             EnvValue::Workspace(path) => root.join(path).display().to_string(),

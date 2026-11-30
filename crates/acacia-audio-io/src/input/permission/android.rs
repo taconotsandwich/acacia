@@ -84,9 +84,7 @@ impl Rules {
             // was the system refusing without asking.
             AudioInputPermission::Pending if silent && !self.unfocused => RequestAction::Refuse,
             AudioInputPermission::Pending => RequestAction::Nothing,
-            AudioInputPermission::Undetermined | AudioInputPermission::Denied if silent => {
-                RequestAction::Refuse
-            }
+            AudioInputPermission::Undetermined | AudioInputPermission::Denied if silent => RequestAction::Refuse,
             AudioInputPermission::Undetermined | AudioInputPermission::Denied => RequestAction::Ask,
         }
     }
@@ -181,10 +179,7 @@ pub mod jni_calls {
         })
     }
 
-    fn check_self_permission(
-        env: &mut Env<'_>,
-        activity: &JObject<'_>,
-    ) -> jni::errors::Result<bool> {
+    fn check_self_permission(env: &mut Env<'_>, activity: &JObject<'_>) -> jni::errors::Result<bool> {
         let name = env.new_string(RECORD_AUDIO)?;
         let status = env
             .call_method(
@@ -198,19 +193,11 @@ pub mod jni_calls {
     }
 
     fn has_window_focus(env: &mut Env<'_>, activity: &JObject<'_>) -> jni::errors::Result<bool> {
-        env.call_method(
-            activity,
-            jni::jni_str!("hasWindowFocus"),
-            jni::jni_sig!("()Z"),
-            &[],
-        )?
-        .z()
+        env.call_method(activity, jni::jni_str!("hasWindowFocus"), jni::jni_sig!("()Z"), &[])?
+            .z()
     }
 
-    fn should_show_rationale(
-        env: &mut Env<'_>,
-        activity: &JObject<'_>,
-    ) -> jni::errors::Result<bool> {
+    fn should_show_rationale(env: &mut Env<'_>, activity: &JObject<'_>) -> jni::errors::Result<bool> {
         let name = env.new_string(RECORD_AUDIO)?;
         env.call_method(
             activity,
@@ -303,10 +290,7 @@ mod jni_calls {
         })
     }
 
-    fn check_self_permission(
-        env: &mut Env<'_>,
-        activity: &JObject<'_>,
-    ) -> jni::errors::Result<bool> {
+    fn check_self_permission(env: &mut Env<'_>, activity: &JObject<'_>) -> jni::errors::Result<bool> {
         let name = env.new_string(RECORD_AUDIO)?;
         let status = env
             .call_method(
@@ -320,19 +304,11 @@ mod jni_calls {
     }
 
     fn has_window_focus(env: &mut Env<'_>, activity: &JObject<'_>) -> jni::errors::Result<bool> {
-        env.call_method(
-            activity,
-            jni::jni_str!("hasWindowFocus"),
-            jni::jni_sig!("()Z"),
-            &[],
-        )?
-        .z()
+        env.call_method(activity, jni::jni_str!("hasWindowFocus"), jni::jni_sig!("()Z"), &[])?
+            .z()
     }
 
-    fn should_show_rationale(
-        env: &mut Env<'_>,
-        activity: &JObject<'_>,
-    ) -> jni::errors::Result<bool> {
+    fn should_show_rationale(env: &mut Env<'_>, activity: &JObject<'_>) -> jni::errors::Result<bool> {
         let name = env.new_string(RECORD_AUDIO)?;
         env.call_method(
             activity,

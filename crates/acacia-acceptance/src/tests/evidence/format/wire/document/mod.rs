@@ -1,8 +1,8 @@
 use acacia_validation::EvidenceDigest;
 
 use super::{
-    CanonicalWireDocument, SCHEMA_ID, WireCompletion, WireOutcomeCounts, WireRecord,
-    WireRunFailure, WireSubject, binding_digest,
+    CanonicalWireDocument, SCHEMA_ID, WireCompletion, WireOutcomeCounts, WireRecord, WireRunFailure, WireSubject,
+    binding_digest,
 };
 use crate::evidence::format::wire::scalar::{WireAutomationMode, WireEnvironment, WireTarget};
 

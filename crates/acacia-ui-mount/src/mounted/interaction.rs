@@ -6,8 +6,7 @@
 //! the instance that stores it; what it means stays with input.
 
 use acacia_ui_api::{
-    UiActionPinch, UiElementId, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
-    UiPointerType,
+    UiActionPinch, UiElementId, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType,
 };
 use acacia_ui_style::TouchActionPermissions;
 use acacia_ui_text::TextSelection;
@@ -73,10 +72,7 @@ pub struct Contact {
 impl Contact {
     /// How far the contact has travelled since it landed.
     pub fn travel(self) -> [f32; 2] {
-        [
-            self.position[0] - self.origin[0],
-            self.position[1] - self.origin[1],
-        ]
+        [self.position[0] - self.origin[0], self.position[1] - self.origin[1]]
     }
 
     /// The travel a permitted axis may see. An axis the element forbids reads
@@ -84,16 +80,8 @@ impl Contact {
     /// axis never starts a pan.
     pub fn permitted(self, movement: [f32; 2]) -> [f32; 2] {
         [
-            if self.permissions.pan_x() {
-                movement[0]
-            } else {
-                0.0
-            },
-            if self.permissions.pan_y() {
-                movement[1]
-            } else {
-                0.0
-            },
+            if self.permissions.pan_x() { movement[0] } else { 0.0 },
+            if self.permissions.pan_y() { movement[1] } else { 0.0 },
         ]
     }
 
@@ -159,11 +147,7 @@ impl GestureState {
             self.pan = None;
         }
         if self.pinch.is_some_and(|pinch| {
-            removed(pinch.node)
-                || pinch
-                    .pointers
-                    .iter()
-                    .any(|pointer| self.contact(*pointer).is_none())
+            removed(pinch.node) || pinch.pointers.iter().any(|pointer| self.contact(*pointer).is_none())
         }) {
             self.pinch = None;
         }
@@ -171,19 +155,12 @@ impl GestureState {
 
     /// The contact `pointer` is driving, while it is still down.
     pub fn contact(&self, pointer: UiPointerId) -> Option<Contact> {
-        self.contacts
-            .iter()
-            .find(|held| held.pointer == pointer)
-            .copied()
+        self.contacts.iter().find(|held| held.pointer == pointer).copied()
     }
 
     /// Commit `pointer` to `role`.
     pub fn commit(&mut self, pointer: UiPointerId, role: ContactRole) {
-        if let Some(contact) = self
-            .contacts
-            .iter_mut()
-            .find(|contact| contact.pointer == pointer)
-        {
+        if let Some(contact) = self.contacts.iter_mut().find(|contact| contact.pointer == pointer) {
             contact.role = role;
         }
     }

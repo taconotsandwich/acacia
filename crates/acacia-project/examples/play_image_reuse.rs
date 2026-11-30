@@ -1,7 +1,5 @@
 use acacia_benchmark_support::{record_measurement, set_case};
-use acacia_project::native_plugins::play_image::benchmarks::{
-    isolate, prepared::Prepared, snapshot, use_source,
-};
+use acacia_project::native_plugins::play_image::benchmarks::{isolate, prepared::Prepared, snapshot, use_source};
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -18,9 +16,7 @@ fn main() {
             child(&host, "prepare-home", destination, home.path());
         }
         [command, destination] if command == "run" => {
-            let output = PathBuf::from(
-                env::var_os("ACACIA_BENCH_OUTPUT").expect("run through just bench run"),
-            );
+            let output = PathBuf::from(env::var_os("ACACIA_BENCH_OUTPUT").expect("run through just bench run"));
             let destination = Path::new(destination);
             let host = snapshot::retained_host(destination).unwrap();
             let home = tempfile::tempdir_in(output.parent().unwrap()).unwrap();

@@ -34,11 +34,9 @@ impl VoiceGraphControl {
     }
 
     pub fn state(&self) -> GraphReplacementState {
-        self.status
-            .as_ref()
-            .map_or(GraphReplacementState::Idle, |status| {
-                GraphReplacementState::read(status.value.load(Ordering::Acquire))
-            })
+        self.status.as_ref().map_or(GraphReplacementState::Idle, |status| {
+            GraphReplacementState::read(status.value.load(Ordering::Acquire))
+        })
     }
 
     fn resolve(&mut self) {

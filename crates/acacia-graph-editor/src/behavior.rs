@@ -7,8 +7,7 @@
 use acacia_behavior::authoring::{BehaviorGraphSchema, BehaviorTaskCatalog};
 use acacia_editor_rs::{EditorContext, graph_schema};
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, GraphDiagnostics, GraphDocument, GraphSchema,
-    GraphSchemaProvider,
+    ConnectionDecision, ConnectionEnd, GraphDiagnostics, GraphDocument, GraphSchema, GraphSchemaProvider,
 };
 
 /// Where the editor's script build leaves the weaver's metadata.

@@ -91,9 +91,7 @@ impl GraphValue {
             Self::F64(value) => value.is_finite(),
             Self::Vec2(value) => value.iter().all(|item| item.is_finite()),
             Self::Vec3(value) => value.iter().all(|item| item.is_finite()),
-            Self::Vec4(value) | Self::Color(value) | Self::Rect(value) => {
-                value.iter().all(|item| item.is_finite())
-            }
+            Self::Vec4(value) | Self::Color(value) | Self::Rect(value) => value.iter().all(|item| item.is_finite()),
             Self::List(value) => value.values.iter().all(Self::is_finite),
             Self::Map(value) => value.values.values().all(Self::is_finite),
             Self::Opaque(value) => opaque_value_is_finite(value),
@@ -116,9 +114,6 @@ pub(crate) fn opaque_value_is_finite(value: &toml::Value) -> bool {
         toml::Value::Float(value) => value.is_finite(),
         toml::Value::Array(values) => values.iter().all(opaque_value_is_finite),
         toml::Value::Table(values) => values.values().all(opaque_value_is_finite),
-        toml::Value::String(_)
-        | toml::Value::Integer(_)
-        | toml::Value::Boolean(_)
-        | toml::Value::Datetime(_) => true,
+        toml::Value::String(_) | toml::Value::Integer(_) | toml::Value::Boolean(_) | toml::Value::Datetime(_) => true,
     }
 }

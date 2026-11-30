@@ -28,9 +28,7 @@ fn write_solid_png(path: &Path, width: u32, height: u32, color: [u8; 4]) {
 
 fn import_service(asset_dir: &Path, packages: &[&str]) -> ProjectImportService {
     crate::import_support::import_service(
-        asset_dir
-            .parent()
-            .expect("asset directory has project root"),
+        asset_dir.parent().expect("asset directory has project root"),
         ImportTarget::default(),
         packages,
     )
@@ -62,18 +60,14 @@ struct StoredRectOutput {
 
 fn read_atlas(path: &Path) -> StoredTextureAtlasOutput {
     let bytes = fs::read(path).expect("read atlas object");
-    acacia_binary::from_value(
-        acacia_binary::binary_value::decode(&bytes).expect("decode atlas AVAL"),
-    )
-    .expect("parse atlas value")
+    acacia_binary::from_value(acacia_binary::binary_value::decode(&bytes).expect("decode atlas AVAL"))
+        .expect("parse atlas value")
 }
 
 fn read_sprite(path: &Path) -> StoredSpriteOutput {
     let bytes = fs::read(path).expect("read sprite object");
-    acacia_binary::from_value(
-        acacia_binary::binary_value::decode(&bytes).expect("decode sprite AVAL"),
-    )
-    .expect("parse sprite value")
+    acacia_binary::from_value(acacia_binary::binary_value::decode(&bytes).expect("decode sprite AVAL"))
+        .expect("parse sprite value")
 }
 
 fn remove_project(asset_dir: &Path) {
@@ -291,21 +285,13 @@ metadata = "sheet.json"
     let target = ImportTarget::default();
     let import_service = import_service(&asset_dir, &["acacia-rendering2d"]);
 
-    import_service
-        .import_file(&descriptor)
-        .expect("import should succeed");
+    import_service.import_file(&descriptor).expect("import should succeed");
 
-    let project_root = asset_dir
-        .parent()
-        .expect("asset directory has project root");
+    let project_root = asset_dir.parent().expect("asset directory has project root");
     let store = ProjectImportStore::open(project_root).expect("open project import store");
-    let manifest = store
-        .manifest(&target)
-        .expect("spritesheet target manifest");
+    let manifest = store.manifest(&target).expect("spritesheet target manifest");
     let source_key = AssetKey::project("assets/sheet.spritesheet").unwrap();
-    let record = manifest
-        .get(&source_key)
-        .expect("spritesheet import record");
+    let record = manifest.get(&source_key).expect("spritesheet import record");
     let inputs = record
         .action
         .source_inputs()

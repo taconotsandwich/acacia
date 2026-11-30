@@ -53,11 +53,7 @@ pub enum CurveKeyEdit {
 
 /// Apply `edit` and rewrite the curve's keys in time order. Returns the index
 /// of the key the edit left selected.
-pub fn apply_key_edit(
-    curve: &mut dyn TableLike,
-    rules: &CurveRules,
-    edit: &CurveKeyEdit,
-) -> Result<usize, String> {
+pub fn apply_key_edit(curve: &mut dyn TableLike, rules: &CurveRules, edit: &CurveKeyEdit) -> Result<usize, String> {
     let mut keys = read_keys(curve)?;
     let selected = match edit {
         CurveKeyEdit::Add { time, value } => {
@@ -88,10 +84,7 @@ pub fn apply_key_edit(
         CurveKeyEdit::Remove { index } => {
             check_index(*index, &keys)?;
             if keys.len() <= rules.minimum {
-                return Err(format!(
-                    "A curve here needs at least {} key.",
-                    rules.minimum
-                ));
+                return Err(format!("A curve here needs at least {} key.", rules.minimum));
             }
             keys.remove(*index);
             (*index).min(keys.len().saturating_sub(1))
@@ -113,10 +106,7 @@ pub fn apply_key_edit(
 
 /// Whether a value can only step: anything but a number or a vector.
 pub(crate) fn is_discrete(value: &Value) -> bool {
-    matches!(
-        value,
-        Value::Boolean(_) | Value::Integer(_) | Value::String(_)
-    )
+    matches!(value, Value::Boolean(_) | Value::Integer(_) | Value::String(_))
 }
 
 /// The shortest text of a number an editor shows, to six places.
@@ -150,11 +140,7 @@ pub fn key_value_text(value: Option<&acacia_binary::Value>) -> String {
     }
 }
 
-fn set_interpolation(
-    curve: &mut dyn TableLike,
-    mode: &str,
-    keys: &[(f64, Value)],
-) -> Result<(), String> {
+fn set_interpolation(curve: &mut dyn TableLike, mode: &str, keys: &[(f64, Value)]) -> Result<(), String> {
     let mode = mode.trim();
     if mode.is_empty() {
         curve.remove("interpolation");
@@ -178,12 +164,7 @@ fn check_index(index: usize, keys: &[(f64, Value)]) -> Result<(), String> {
     }
 }
 
-fn checked_time(
-    time: f64,
-    rules: &CurveRules,
-    keys: &[(f64, Value)],
-    moving: Option<usize>,
-) -> Result<f64, String> {
+fn checked_time(time: f64, rules: &CurveRules, keys: &[(f64, Value)], moving: Option<usize>) -> Result<f64, String> {
     if !time.is_finite() || time < 0.0 || time > rules.limit + SAME_TIME {
         return Err(format!("A key time must be between 0 and {}.", rules.limit));
     }
@@ -317,10 +298,7 @@ fn read_keys(curve: &dyn TableLike) -> Result<Vec<(f64, Value)>, String> {
                     .and_then(Item::as_value)
                     .and_then(number)
                     .ok_or_else(malformed)?;
-                let value = key
-                    .get("value")
-                    .and_then(Item::as_value)
-                    .ok_or_else(malformed)?;
+                let value = key.get("value").and_then(Item::as_value).ok_or_else(malformed)?;
                 Ok((time, value.clone()))
             })
             .collect::<Result<_, String>>()?,

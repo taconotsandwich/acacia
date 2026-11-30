@@ -36,12 +36,7 @@ pub(in crate::systems) const MISSING: StateTarget = target(99);
 
 /// A clip whose only bone sits at its clip time on X and at `height` on Y, so a
 /// pose tells which clip it shows and when.
-pub(in crate::systems) fn ramp(
-    server: &mut AssetServer,
-    duration: f32,
-    loop_mode: LoopMode,
-    height: f32,
-) -> AssetId {
+pub(in crate::systems) fn ramp(server: &mut AssetServer, duration: f32, loop_mode: LoopMode, height: f32) -> AssetId {
     let id = AssetId::new();
     let mut clip = AnimationClip3D::new(AssetId::NIL, duration, 30.0);
     clip.loop_mode = loop_mode;
@@ -83,10 +78,7 @@ pub(in crate::systems) fn state_descriptor(name: &str, pose: u32) -> AnimationSt
     }
 }
 
-pub(in crate::systems) fn compile(
-    nodes: Vec<AnimationNodeDescriptor>,
-    output: u32,
-) -> AnimationGraph {
+pub(in crate::systems) fn compile(nodes: Vec<AnimationNodeDescriptor>, output: u32) -> AnimationGraph {
     compile_descriptor(&AnimationGraphDescriptor {
         source_nodes: Vec::new(),
         skeleton_id: AssetId::NIL,
@@ -150,11 +142,7 @@ impl Scene {
         Self::with_graph(server, clips, graph)
     }
 
-    pub(in crate::systems) fn with_graph(
-        server: AssetServer,
-        _clips: Vec<AssetId>,
-        graph: AnimationGraph,
-    ) -> Self {
+    pub(in crate::systems) fn with_graph(server: AssetServer, _clips: Vec<AssetId>, graph: AnimationGraph) -> Self {
         let handle = Handle::new(AssetId::new());
         handle.set_loading();
         assert!(handle.set_loaded(graph));
@@ -175,9 +163,7 @@ impl Scene {
             animator,
             scratch: AnimationEntityEvaluationScratch::default(),
             pose_output: PoseOutput::new(1),
-            skinning: SkinningData {
-                matrices: Vec::new(),
-            },
+            skinning: SkinningData { matrices: Vec::new() },
         }
     }
 
@@ -232,12 +218,7 @@ impl Scene {
         )
     }
 
-    pub(in crate::systems) fn then(
-        &mut self,
-        after: PlaybackHandle,
-        state: StateTarget,
-        fade: f32,
-    ) -> PlaybackHandle {
+    pub(in crate::systems) fn then(&mut self, after: PlaybackHandle, state: StateTarget, fade: f32) -> PlaybackHandle {
         self.animator.then_state(
             after,
             state,
@@ -344,12 +325,7 @@ impl PlaybackSnapshotWorkload {
     }
 
     pub fn bytes(&self) -> Vec<u8> {
-        self.scene
-            .animator
-            .capture_state()
-            .unwrap()
-            .to_bytes()
-            .unwrap()
+        self.scene.animator.capture_state().unwrap().to_bytes().unwrap()
     }
 
     pub fn run(&self) {

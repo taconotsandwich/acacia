@@ -131,10 +131,7 @@ fn failed_package_manifest_reload_is_observed_once_and_recovers() {
     let change = package_manifest_change(project_dir, &mut observed)
         .expect("read invalid manifest")
         .expect("invalid bytes are a change");
-    assert!(
-        !change.packages_changed,
-        "an invalid manifest keeps its packages"
-    );
+    assert!(!change.packages_changed, "an invalid manifest keeps its packages");
     reload_importable_extensions(&service).expect_err("invalid changed manifest must fail reload");
     assert_eq!(observed.bytes, invalid);
 
@@ -154,8 +151,7 @@ fn failed_package_manifest_reload_is_observed_once_and_recovers() {
         !change.packages_changed,
         "the corrected manifest enables what the last good one did"
     );
-    let extensions = reload_importable_extensions(&service)
-        .expect("corrected manifest must recover importer catalog");
+    let extensions = reload_importable_extensions(&service).expect("corrected manifest must recover importer catalog");
     assert!(extensions.contains("txt"));
     assert_eq!(observed.bytes, corrected);
 }

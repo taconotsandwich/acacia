@@ -6,8 +6,8 @@ use std::{
 };
 
 use acacia_test::{
-    EVIDENCE_CHUNK_BYTES, EVIDENCE_MAX_FILE_BYTES, EVIDENCE_MAX_TRANSFER_BYTES, EvidenceRequest,
-    EvidenceResponse, TestResult,
+    EVIDENCE_CHUNK_BYTES, EVIDENCE_MAX_FILE_BYTES, EVIDENCE_MAX_TRANSFER_BYTES, EvidenceRequest, EvidenceResponse,
+    TestResult,
 };
 
 pub(crate) fn upload_baselines(
@@ -52,10 +52,7 @@ pub(crate) fn upload_baselines(
             let remaining = metadata.len() - offset;
             let count = remaining.min(EVIDENCE_CHUNK_BYTES as u64);
             let mut bytes = Vec::new();
-            file.by_ref()
-                .take(count)
-                .read_to_end(&mut bytes)
-                .map_err(error)?;
+            file.by_ref().take(count).read_to_end(&mut bytes).map_err(error)?;
             if bytes.len() as u64 != count {
                 return Err("baseline changed while uploading".into());
             }
@@ -139,9 +136,7 @@ pub(crate) fn retain_evidence(
         fs::write(destination, bytes).map_err(error)?;
     }
     for artifact in &mut result.artifacts {
-        let relative = Path::new(artifact)
-            .strip_prefix("/artifacts")
-            .map_err(error)?;
+        let relative = Path::new(artifact).strip_prefix("/artifacts").map_err(error)?;
         let path = destination(artifacts, relative)?;
         if !downloaded.contains(&path) {
             return Err("worker omitted a declared artifact from its evidence manifest".into());
@@ -152,11 +147,7 @@ pub(crate) fn retain_evidence(
 }
 
 fn destination(root: &Path, relative: &Path) -> Result<PathBuf, String> {
-    if relative.as_os_str().is_empty()
-        || relative
-            .components()
-            .any(|part| !matches!(part, Component::Normal(_)))
-    {
+    if relative.as_os_str().is_empty() || relative.components().any(|part| !matches!(part, Component::Normal(_))) {
         return Err("invalid worker evidence path".into());
     }
     let root = root.canonicalize().map_err(error)?;

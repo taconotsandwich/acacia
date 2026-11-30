@@ -12,10 +12,7 @@ use acacia_scripting_core::{StatusCode, report};
 
 macro_rules! with_animator {
     ($entity:expr, |$animator:ident| $body:expr) => {
-        acacia_scripting_core::ffi::access::read_component_or_report::<
-            acacia_animation3d::components::Animator3D,
-            _,
-        >(
+        acacia_scripting_core::ffi::access::read_component_or_report::<acacia_animation3d::components::Animator3D, _>(
             acacia_core::Entity::from($entity),
             "entity has no Animator3D",
             |$animator| $body,
@@ -52,20 +49,18 @@ macro_rules! with_animator_mut {
 pub(crate) mod checkpoints;
 mod parameters;
 pub use checkpoints::{
-    acacia_animation_checkpoint_release, acacia_animation_checkpoint_restore,
-    acacia_animation_checkpoint_status, acacia_animator3d_capture_checkpoint,
+    acacia_animation_checkpoint_release, acacia_animation_checkpoint_restore, acacia_animation_checkpoint_status,
+    acacia_animator3d_capture_checkpoint,
 };
 pub(crate) mod runtime;
 pub use parameters::{
-    acacia_animator3d_get_bool, acacia_animator3d_get_float, acacia_animator3d_get_int,
-    acacia_animator3d_get_vec3, acacia_animator3d_parameter_kind, acacia_animator3d_set_bool,
-    acacia_animator3d_set_float, acacia_animator3d_set_int, acacia_animator3d_set_trigger,
-    acacia_animator3d_set_vec3,
+    acacia_animator3d_get_bool, acacia_animator3d_get_float, acacia_animator3d_get_int, acacia_animator3d_get_vec3,
+    acacia_animator3d_parameter_kind, acacia_animator3d_set_bool, acacia_animator3d_set_float,
+    acacia_animator3d_set_int, acacia_animator3d_set_trigger, acacia_animator3d_set_vec3,
 };
 pub use runtime::{
-    acacia_animation_get_cadence, acacia_animation_get_streaming_budget,
-    acacia_animation_set_cadence, acacia_animation_set_streaming_budget,
-    acacia_animation_streaming_stats, acacia_animator3d_configure_diagnostics,
+    acacia_animation_get_cadence, acacia_animation_get_streaming_budget, acacia_animation_set_cadence,
+    acacia_animation_set_streaming_budget, acacia_animation_streaming_stats, acacia_animator3d_configure_diagnostics,
     acacia_animator3d_diagnostics,
 };
 
@@ -74,13 +69,12 @@ pub(crate) use graph::write_graph;
 pub use graph::{acacia_animator3d_graph, acacia_animator3d_set_graph};
 pub(crate) mod ragdoll;
 pub use ragdoll::{
-    acacia_animator3d_configure_ragdoll, acacia_animator3d_ragdoll_state,
-    acacia_animator3d_ragdoll_transition,
+    acacia_animator3d_configure_ragdoll, acacia_animator3d_ragdoll_state, acacia_animator3d_ragdoll_transition,
 };
 pub(crate) mod lod;
 pub use lod::{
-    acacia_animator3d_get_lod_level, acacia_animator3d_get_lod_mode,
-    acacia_animator3d_set_lod_level, acacia_animator3d_set_lod_mode,
+    acacia_animator3d_get_lod_level, acacia_animator3d_get_lod_mode, acacia_animator3d_set_lod_level,
+    acacia_animator3d_set_lod_mode,
 };
 
 // ===========================================================================
@@ -126,10 +120,7 @@ pub extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f32) -> 
 /// `out` must be writable and a valid world context must be set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_get_update_mode(
-    entity: FfiEntity,
-    out: *mut u8,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_animator3d_get_update_mode(entity: FfiEntity, out: *mut u8) -> StatusCode {
     if out.is_null() {
         set_last_error("null output pointer");
         return StatusCode::InvalidArgument;
@@ -152,10 +143,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_update_mode(
 /// Caller must ensure a valid world context is set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_set_update_mode(
-    entity: FfiEntity,
-    mode: u8,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_animator3d_set_update_mode(entity: FfiEntity, mode: u8) -> StatusCode {
     let mode = match mode {
         0 => acacia_animation3d::AnimationUpdateMode::Frame,
         1 => acacia_animation3d::AnimationUpdateMode::Fixed,
@@ -183,10 +171,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_update_mode(
 /// Get the root motion mode as a RootMotionMode enum value.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator3d_get_root_motion_mode(
-    entity: FfiEntity,
-    out: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_animator3d_get_root_motion_mode(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -199,10 +184,7 @@ pub extern "C" fn acacia_animator3d_get_root_motion_mode(
 /// Set the root motion mode from a RootMotionMode enum value.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator3d_set_root_motion_mode(
-    entity: FfiEntity,
-    mode: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_animator3d_set_root_motion_mode(entity: FfiEntity, mode: u8) -> StatusCode {
     let rm_mode = crate::conversions::root_motion_mode_from_ffi(FfiRootMotionMode(mode));
 
     if acacia_scripting_core::script_commands::is_deferred() {
@@ -296,15 +278,14 @@ pub unsafe extern "C" fn acacia_animator3d_is_tag_active(
 
 pub(crate) mod montage;
 pub use montage::{
-    acacia_animator3d_is_montage_active, acacia_animator3d_montage_jump,
-    acacia_animator3d_play_montage, acacia_animator3d_play_montage_authored,
+    acacia_animator3d_is_montage_active, acacia_animator3d_montage_jump, acacia_animator3d_play_montage,
+    acacia_animator3d_play_montage_authored,
 };
 
 mod playback;
 pub use playback::{
-    acacia_animator3d_query_playback, acacia_animator3d_release_playback,
-    acacia_animator3d_release_playback_owner, acacia_animator3d_set_owned_bool,
-    acacia_animator3d_set_owned_float, acacia_animator3d_set_owned_int,
+    acacia_animator3d_query_playback, acacia_animator3d_release_playback, acacia_animator3d_release_playback_owner,
+    acacia_animator3d_set_owned_bool, acacia_animator3d_set_owned_float, acacia_animator3d_set_owned_int,
     acacia_animator3d_set_owned_vec3, acacia_animator3d_stop_playback,
 };
 
@@ -312,9 +293,7 @@ pub use playback::{
 pub mod benchmarks;
 
 mod state_playback;
-pub use state_playback::{
-    acacia_animator3d_play_state, acacia_animator3d_seek_state, acacia_animator3d_then_state,
-};
+pub use state_playback::{acacia_animator3d_play_state, acacia_animator3d_seek_state, acacia_animator3d_then_state};
 
 mod skeleton;
 pub use skeleton::{acacia_skeleton_bone_count, acacia_skeleton_get_bone_index};
@@ -331,16 +310,11 @@ pub mod blend_shapes;
 pub mod conversions;
 #[cfg(feature = "rendering3d")]
 use blend_shapes::{
-    acacia_skinned_mesh_renderer_clear_blend_shape_weights,
-    acacia_skinned_mesh_renderer_find_blend_shape,
-    acacia_skinned_mesh_renderer_get_blend_shape_count,
-    acacia_skinned_mesh_renderer_get_blend_shape_name,
-    acacia_skinned_mesh_renderer_get_blend_shape_state,
-    acacia_skinned_mesh_renderer_get_blend_shape_weight,
-    acacia_skinned_mesh_renderer_get_blend_shape_weight_index,
-    acacia_skinned_mesh_renderer_get_morph_binding_weight,
-    acacia_skinned_mesh_renderer_set_blend_shape_weight,
-    acacia_skinned_mesh_renderer_set_blend_shape_weight_index,
+    acacia_skinned_mesh_renderer_clear_blend_shape_weights, acacia_skinned_mesh_renderer_find_blend_shape,
+    acacia_skinned_mesh_renderer_get_blend_shape_count, acacia_skinned_mesh_renderer_get_blend_shape_name,
+    acacia_skinned_mesh_renderer_get_blend_shape_state, acacia_skinned_mesh_renderer_get_blend_shape_weight,
+    acacia_skinned_mesh_renderer_get_blend_shape_weight_index, acacia_skinned_mesh_renderer_get_morph_binding_weight,
+    acacia_skinned_mesh_renderer_set_blend_shape_weight, acacia_skinned_mesh_renderer_set_blend_shape_weight_index,
     acacia_skinned_mesh_renderer_set_morph_binding_weight,
 };
 

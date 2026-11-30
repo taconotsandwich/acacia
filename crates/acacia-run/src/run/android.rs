@@ -9,20 +9,10 @@ use acacia_project::manifest::ProjectManifest;
 
 use crate::error::RunError as CliError;
 
-pub(super) fn run_android(
-    project_dir: &Path,
-    profile: BuildProfile,
-    smoke: Option<Duration>,
-) -> Result<(), CliError> {
+pub(super) fn run_android(project_dir: &Path, profile: BuildProfile, smoke: Option<Duration>) -> Result<(), CliError> {
     // 1. Build: emits the Gradle project, native `.so`, packed data, and the
     //    asset-extraction manifest. Android is a client target, so never a server build.
-    cmd_build(
-        project_dir,
-        profile,
-        TargetPlatform::Android,
-        ImportRole::Client,
-    )
-    .map_err(CliError::from)?;
+    cmd_build(project_dir, profile, TargetPlatform::Android, ImportRole::Client).map_err(CliError::from)?;
 
     let manifest = ProjectManifest::load(project_dir)?;
     let app_name = manifest.project.name.clone();
@@ -81,12 +71,9 @@ fn assemble_debug_apk(gradle_project: &Path) -> Result<PathBuf, CliError> {
         cmd.env("JAVA_HOME", java_home);
     }
 
-    let status = cmd.status().map_err(|err| {
-        CliError::Other(format!(
-            "failed to launch Gradle at {}: {err}",
-            gradle.display()
-        ))
-    })?;
+    let status = cmd
+        .status()
+        .map_err(|err| CliError::Other(format!("failed to launch Gradle at {}: {err}", gradle.display())))?;
     if !status.success() {
         return Err(CliError::Other(format!(
             "{GRADLE_WRAPPER} assembleDebug failed with status {status}"
@@ -109,13 +96,10 @@ fn find_apk(dir: &Path) -> Option<PathBuf> {
     if preferred.exists() {
         return Some(preferred);
     }
-    std::fs::read_dir(dir)
-        .ok()?
-        .filter_map(Result::ok)
-        .find_map(|entry| {
-            let path = entry.path();
-            (path.extension().and_then(|e| e.to_str()) == Some("apk")).then_some(path)
-        })
+    std::fs::read_dir(dir).ok()?.filter_map(Result::ok).find_map(|entry| {
+        let path = entry.path();
+        (path.extension().and_then(|e| e.to_str()) == Some("apk")).then_some(path)
+    })
 }
 
 /// Resolve a JDK home for Gradle. Respects an already-set `JAVA_HOME`, otherwise
@@ -232,11 +216,7 @@ fn adb_launch(adb: &Path, serial: Option<&str>, app_id: &str) -> Result<(), CliE
         || stderr.contains("Error type");
     if launch_failed {
         let detail = stderr.trim();
-        let detail = if detail.is_empty() {
-            stdout.trim()
-        } else {
-            detail
-        };
+        let detail = if detail.is_empty() { stdout.trim() } else { detail };
         return Err(CliError::Other(format!(
             "`adb shell am start` failed to launch {app_id}/android.app.NativeActivity: {detail}"
         )));
@@ -254,29 +234,17 @@ fn run_adb_step(mut cmd: Command, label: &str) -> Result<(), CliError> {
     Ok(())
 }
 
-fn android_smoke(
-    adb: &Path,
-    serial: Option<&str>,
-    app_id: &str,
-    duration: Duration,
-) -> Result<(), CliError> {
-    eprintln!(
-        "smoke: waiting {}s for Android app survival...",
-        duration.as_secs()
-    );
+fn android_smoke(adb: &Path, serial: Option<&str>, app_id: &str, duration: Duration) -> Result<(), CliError> {
+    eprintln!("smoke: waiting {}s for Android app survival...", duration.as_secs());
     std::thread::sleep(duration);
 
     let alive = adb_pidof(adb, serial, app_id)?;
-    let logs =
-        adb_logcat_dump(adb, serial).unwrap_or_else(|err| format!("logcat unavailable: {err}"));
+    let logs = adb_logcat_dump(adb, serial).unwrap_or_else(|err| format!("logcat unavailable: {err}"));
     eprintln!("android logcat tail:\n{logs}");
     let _ = adb_force_stop(adb, serial, app_id);
 
     if alive {
-        eprintln!(
-            "smoke: Android app stayed alive for {}s",
-            duration.as_secs()
-        );
+        eprintln!("smoke: Android app stayed alive for {}s", duration.as_secs());
         Ok(())
     } else {
         Err(CliError::Other(format!(

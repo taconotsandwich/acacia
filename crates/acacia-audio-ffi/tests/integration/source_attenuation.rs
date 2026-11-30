@@ -7,9 +7,7 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use super::support::{
-    blank_source_data, kept, make_audio_handle, reset_dispatch_state, source_world, written,
-};
+use super::support::{blank_source_data, kept, make_audio_handle, reset_dispatch_state, source_world, written};
 
 type ReadCurve = unsafe extern "C" fn(FfiEntity, *mut Point, i32) -> i32;
 type WriteCurve = unsafe extern "C" fn(FfiEntity, f32, f32, u8, *const Point, u32) -> StatusCode;
@@ -149,10 +147,7 @@ impl Api {
         // SAFETY: `points` holds `count` writable points.
         let written = unsafe { (self.read)(entity, points.as_mut_ptr(), count) };
         assert_eq!(written, count);
-        points
-            .into_iter()
-            .map(|point| (point.distance, point.gain))
-            .collect()
+        points.into_iter().map(|point| (point.distance, point.gain)).collect()
     }
 }
 
@@ -196,11 +191,9 @@ fn source_curves_copy_caller_storage_and_read_through_deferred_edits_and_playbac
                 assert_eq!(start.volume, 0.35);
                 let spatial = start.spatial.unwrap();
                 assert_eq!(
-                    spatial.attenuation_model.evaluate(
-                        6.0,
-                        spatial.min_distance,
-                        spatial.max_distance
-                    ),
+                    spatial
+                        .attenuation_model
+                        .evaluate(6.0, spatial.min_distance, spatial.max_distance),
                     0.625
                 );
                 if deferred {
@@ -269,14 +262,9 @@ fn source_curve_rejections_preserve_prior_data_and_pending_changes() {
                         },
                     ],
                 ] {
-                    assert_eq!(
-                        api.write(ffi, 1.0, 20.0, &points),
-                        StatusCode::InvalidArgument
-                    );
+                    assert_eq!(api.write(ffi, 1.0, 20.0, &points), StatusCode::InvalidArgument);
                 }
-                memory
-                    .set_limit(None, memory.usage(None).reserved_bytes)
-                    .unwrap();
+                memory.set_limit(None, memory.usage(None).reserved_bytes).unwrap();
                 assert_ne!(api.write(ffi, 2.0, 30.0, &points), StatusCode::Ok);
                 assert_eq!(api.curve(ffi), [(1.0, 1.0), (11.0, 0.25)]);
                 let data = api.data(ffi);
@@ -338,10 +326,7 @@ fn source_curve_ordering_does_not_resurrect_cleared_curves() {
             scope.with_mut(flush_core_commands);
             assert_eq!(api.curve(ffi), [(11.0, 0.25)]);
             let empty = scope.with_mut(|world| world.spawn()).into();
-            assert_eq!(
-                api.write(empty, 1.0, 20.0, &points),
-                StatusCode::ComponentNotFound
-            );
+            assert_eq!(api.write(empty, 1.0, 20.0, &points), StatusCode::ComponentNotFound);
             assert_eq!(api.count(empty), -1);
             assert!(scope.with_mut(|world| world.despawn(entity)));
             assert_eq!(api.write(ffi, 1.0, 20.0, &points), StatusCode::EntityDead);

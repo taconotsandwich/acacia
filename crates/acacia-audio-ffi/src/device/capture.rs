@@ -85,10 +85,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_start_capture(
 /// error, since the mixer no longer holds it.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_mixer_stop_capture(
-    bus: u32,
-    out: Out<'_, FfiAudioCaptureStatus>,
-) -> i32 {
+pub extern "C" fn acacia_audio_mixer_stop_capture(bus: u32, out: Out<'_, FfiAudioCaptureStatus>) -> i32 {
     #[cfg(feature = "wav")]
     {
         // Checked first: a stopped capture cannot be stopped again to
@@ -119,8 +116,7 @@ pub extern "C" fn acacia_audio_mixer_stop_capture(
 pub extern "C" fn acacia_audio_mixer_is_capture_running(bus: u32) -> u8 {
     #[cfg(feature = "wav")]
     {
-        mixer::read(|mixer| Ok(u8::from(mixer.capture_running(BusId(bus)))))
-            .unwrap_or(FFI_ERROR_BOOL)
+        mixer::read(|mixer| Ok(u8::from(mixer.capture_running(BusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
     }
     #[cfg(not(feature = "wav"))]
     {
@@ -135,10 +131,7 @@ pub extern "C" fn acacia_audio_mixer_is_capture_running(bus: u32) -> u8 {
 /// `acacia_audio_mixer_get_capture_error`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_mixer_get_capture_status(
-    bus: u32,
-    out: Out<'_, FfiAudioCaptureStatus>,
-) -> i32 {
+pub extern "C" fn acacia_audio_mixer_get_capture_status(bus: u32, out: Out<'_, FfiAudioCaptureStatus>) -> i32 {
     #[cfg(feature = "wav")]
     {
         let status = mixer::read(|mixer| Ok(mixer.capture_status(BusId(bus))));
@@ -159,11 +152,7 @@ pub extern "C" fn acacia_audio_mixer_get_capture_status(
 /// `out` must be null or point to at least `capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_mixer_get_capture_error(
-    bus: u32,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_mixer_get_capture_error(bus: u32, out: *mut u8, capacity: i32) -> i32 {
     #[cfg(feature = "wav")]
     {
         // SAFETY: the caller passes `out` as null or writable for `capacity`

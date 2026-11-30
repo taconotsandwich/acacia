@@ -6,9 +6,7 @@ use acacia_loader::Handle;
 use glam::Vec2;
 
 use crate::Rect2;
-use crate::camera_selection::{
-    active_camera2d_with_transform, active_render_camera2d, compare_camera2d_candidates,
-};
+use crate::camera_selection::{active_camera2d_with_transform, active_render_camera2d, compare_camera2d_candidates};
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, active_camera2d_background};
 use crate::parallax::{ParallaxOffset, parallax_offset_system};
 use crate::render_feature::collect_sprites;
@@ -165,9 +163,7 @@ fn equal_priority_cameras_keep_render2d_consumers_in_sync_across_archetypes() {
     world.add_component(parallax, transform(Vec2::ZERO));
     parallax_offset_system(&mut world);
     assert_eq!(
-        world
-            .get_component::<ParallaxOffset>(parallax)
-            .map(|offset| offset.0),
+        world.get_component::<ParallaxOffset>(parallax).map(|offset| offset.0),
         Some(lower_position * Vec2::new(0.5, 0.25))
     );
 }

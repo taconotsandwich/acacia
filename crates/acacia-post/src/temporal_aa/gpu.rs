@@ -3,16 +3,15 @@
 //! motion, a linear sampler, the parameters and its reactive pixels.
 
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType,
-    BufferInitDescriptor, ColorTargetState, FilterMode, FragmentState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
-    SamplerBindingType, SamplerDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureView,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, Buffer, BufferBindingType, BufferInitDescriptor, ColorTargetState, FilterMode,
+    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor,
+    Sampler, SamplerBindingType, SamplerDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureView,
     TextureViewDescriptor, TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
-    BufferUsages, ColorWrites, GpuDevice, GpuError, MultisampleState, PrimitiveState,
-    PrimitiveTopology, ShaderArtifactPackage, ShaderStages, TextureAspect, TextureFormat,
+    BufferUsages, ColorWrites, GpuDevice, GpuError, MultisampleState, PrimitiveState, PrimitiveTopology,
+    ShaderArtifactPackage, ShaderStages, TextureAspect, TextureFormat,
 };
 use acacia_render::RenderResources;
 
@@ -155,10 +154,7 @@ fn linear_sampler(gpu: &GpuDevice) -> Result<Sampler, GpuError> {
     })
 }
 
-pub(super) fn params_buffer(
-    gpu: &GpuDevice,
-    params: &TemporalAaParamsGpu,
-) -> Result<Buffer, GpuError> {
+pub(super) fn params_buffer(gpu: &GpuDevice, params: &TemporalAaParamsGpu) -> Result<Buffer, GpuError> {
     gpu.create_buffer_init(&BufferInitDescriptor {
         label: Some("temporal_aa_params"),
         contents: &params.encode(),

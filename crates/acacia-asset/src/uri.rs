@@ -204,17 +204,11 @@ impl AssetKey {
     pub fn subasset_id(&self, parent_id: AssetId) -> Option<AssetId> {
         let fragment = self.fragment()?;
         let name = format!("{ASSET_ID_URI_PREFIX}{parent_id}#{fragment}");
-        Some(AssetId::from_uuid(Uuid::new_v5(
-            &Uuid::NAMESPACE_URL,
-            name.as_bytes(),
-        )))
+        Some(AssetId::from_uuid(Uuid::new_v5(&Uuid::NAMESPACE_URL, name.as_bytes())))
     }
 
     fn without_fragment(&self) -> &str {
-        self.0
-            .split_once('#')
-            .map(|(base, _)| base)
-            .unwrap_or(self.0.as_str())
+        self.0.split_once('#').map(|(base, _)| base).unwrap_or(self.0.as_str())
     }
 }
 
@@ -265,10 +259,7 @@ fn split_fragment(value: &str) -> (&str, Option<&str>) {
         .unwrap_or((value, None))
 }
 
-fn normalize_optional_fragment(
-    fragment: Option<&str>,
-    original: &str,
-) -> Result<Option<String>, AssetUriError> {
+fn normalize_optional_fragment(fragment: Option<&str>, original: &str) -> Result<Option<String>, AssetUriError> {
     fragment
         .map(|fragment| {
             if fragment.contains('#') {
@@ -279,10 +270,7 @@ fn normalize_optional_fragment(
         .transpose()
 }
 
-fn require_canonical_fragment(
-    fragment: Option<&str>,
-    original: &str,
-) -> Result<Option<String>, AssetUriError> {
+fn require_canonical_fragment(fragment: Option<&str>, original: &str) -> Result<Option<String>, AssetUriError> {
     fragment
         .map(|fragment| {
             if fragment.contains('#') {
@@ -331,11 +319,7 @@ fn normalize_asset_path(path: impl AsRef<str>, original: &str) -> Result<String,
 }
 
 fn validate_package_name(package: &str, original: &str) -> Result<(), AssetUriError> {
-    if package.is_empty()
-        || package
-            .chars()
-            .any(|c| c == '/' || c == '\\' || c == '#' || c == ':')
-    {
+    if package.is_empty() || package.chars().any(|c| c == '/' || c == '\\' || c == '#' || c == ':') {
         return Err(AssetUriError::InvalidPackageKey(original.to_string()));
     }
     Ok(())

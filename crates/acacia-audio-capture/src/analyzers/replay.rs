@@ -4,9 +4,7 @@ use super::*;
 use crate::{AudioCommandDisposition, RecordedAudioCommand, RecordedMixerCommand};
 use acacia_audio_capture_api::{AudioCommandRecord, RecordedClipWrite, RecordedFileWrite};
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_core::memory::{
-    MemoryReservation, arc_storage_bytes, buffer::DspBuffer, vector::DspVec,
-};
+use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes, buffer::DspBuffer, vector::DspVec};
 
 #[derive(Default)]
 pub(super) struct ReplayCapacity {
@@ -43,9 +41,7 @@ impl AnalyzerReplayRegistry {
         let mut entries = DspVec::default();
         let mut register = |recorded: &RecordedAnalyzer| -> Result<(), AudioError> {
             recorded.validate()?;
-            let index = match entries
-                .binary_search_by_key(&recorded.id, |entry: &ReplayAnalyzer| entry.id)
-            {
+            let index = match entries.binary_search_by_key(&recorded.id, |entry: &ReplayAnalyzer| entry.id) {
                 Ok(_) => return Err(invalid("duplicate recorded analyzer identity")),
                 Err(index) => index,
             };
@@ -84,11 +80,7 @@ impl AnalyzerReplayRegistry {
                 }
                 RecordedAudioCommand::Mixer { command } => {
                     if let RecordedMixerCommand::SetBusGraph { graph } = command.as_ref() {
-                        for analyzer in graph
-                            .buses
-                            .iter()
-                            .flat_map(|bus| bus.analyzers.iter().flatten())
-                        {
+                        for analyzer in graph.buses.iter().flat_map(|bus| bus.analyzers.iter().flatten()) {
                             register(analyzer)?;
                         }
                     }
@@ -141,41 +133,22 @@ impl AnalyzerReplayRegistry {
         self.failed.failed()
     }
     pub(crate) fn complete(&self) -> bool {
-        self.entries.iter().all(|entry| {
-            entry
-                .trace
-                .as_ref()
-                .expect("prepared analyzer trace")
-                .complete()
-        })
+        self.entries
+            .iter()
+            .all(|entry| entry.trace.as_ref().expect("prepared analyzer trace").complete())
     }
     pub(crate) fn reader(&self, id: u64) -> Option<&AnalyzerReader> {
-        let index = self
-            .entries
-            .binary_search_by_key(&id, |entry| entry.id)
-            .ok()?;
+        let index = self.entries.binary_search_by_key(&id, |entry| entry.id).ok()?;
         self.entries[index].reader.as_ref()
     }
     pub(crate) fn reader_mut(&mut self, id: u64) -> Option<&mut AnalyzerReader> {
-        let index = self
-            .entries
-            .binary_search_by_key(&id, |entry| entry.id)
-            .ok()?;
+        let index = self.entries.binary_search_by_key(&id, |entry| entry.id).ok()?;
         self.entries[index].reader.as_mut()
     }
 
-    pub(crate) fn take_recording(
-        &mut self,
-        id: u64,
-    ) -> Option<acacia_audio_pcm::recording::AudioRecordedClip> {
-        let index = self
-            .entries
-            .binary_search_by_key(&id, |entry| entry.id)
-            .ok()?;
-        if !matches!(
-            self.entries[index].reader.as_ref(),
-            Some(AnalyzerReader::Recording(_))
-        ) {
+    pub(crate) fn take_recording(&mut self, id: u64) -> Option<acacia_audio_pcm::recording::AudioRecordedClip> {
+        let index = self.entries.binary_search_by_key(&id, |entry| entry.id).ok()?;
+        if !matches!(self.entries[index].reader.as_ref(), Some(AnalyzerReader::Recording(_))) {
             return None;
         }
         let AnalyzerReader::Recording(recording) = self.entries[index].reader.take()? else {
@@ -184,10 +157,7 @@ impl AnalyzerReplayRegistry {
         Some(recording.finish())
     }
 
-    pub(crate) fn prepare(
-        &mut self,
-        recorded: RecordedAnalyzer,
-    ) -> Result<Box<dyn AudioAnalyzer>, AudioError> {
+    pub(crate) fn prepare(&mut self, recorded: RecordedAnalyzer) -> Result<Box<dyn AudioAnalyzer>, AudioError> {
         let index = self
             .entries
             .binary_search_by_key(&recorded.id, |entry| entry.id)

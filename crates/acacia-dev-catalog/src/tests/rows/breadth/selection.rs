@@ -1,11 +1,7 @@
 use super::*;
 use crate::{cargo_inventory::ModuleTest, cargo_selection::selects_test};
 
-fn fixture() -> (
-    Row,
-    CargoInventory,
-    BTreeMap<ExecutingTarget, BTreeSet<String>>,
-) {
+fn fixture() -> (Row, CargoInventory, BTreeMap<ExecutingTarget, BTreeSet<String>>) {
     let root = acacia_dev_support::workspace_root().unwrap();
     let mut inventory = CargoInventory::workspace(&root).unwrap();
     let policy = crate::rows::breadth::policy::load(&root).unwrap();
@@ -71,7 +67,10 @@ fn long_exclusions_keep_all_uncovered_cases_targets_and_harness_options() {
         panic!()
     };
     for suite in &original.suites {
-        let selected = rows.iter().find(|row| matches!(&row.kind, RowKind::Libtest(libtest) if libtest.suites == [suite.clone()])).unwrap();
+        let selected = rows
+            .iter()
+            .find(|row| matches!(&row.kind, RowKind::Libtest(libtest) if libtest.suites == [suite.clone()]))
+            .unwrap();
         assert!(units(&selected.args) < ARGUMENT_BUDGET);
         assert!(selected.args.contains(&"--test-threads=1"));
         assert!(selected.args.contains(&"--nocapture"));
@@ -104,16 +103,10 @@ fn long_exclusions_keep_all_uncovered_cases_targets_and_harness_options() {
 #[test]
 fn long_retained_integration_cases_are_partitioned_exactly() {
     let (row, mut inventory, excluded) = fixture();
-    let excluded_names = excluded
-        .values()
-        .flatten()
-        .cloned()
-        .collect::<BTreeSet<_>>();
+    let excluded_names = excluded.values().flatten().cloned().collect::<BTreeSet<_>>();
     let retained = (0..500)
         .map(|index| {
-            format!(
-                "cpu::reference_case_{index:04}_with_an_uncovered_name_long_enough_to_require_partitioning"
-            )
+            format!("cpu::reference_case_{index:04}_with_an_uncovered_name_long_enough_to_require_partitioning")
         })
         .collect::<Vec<_>>();
     let target = inventory
@@ -125,11 +118,7 @@ fn long_retained_integration_cases_are_partitioned_exactly() {
         .find(|target| target.kind == InventoryKind::IntegrationTest)
         .unwrap();
     let target_name = target.name.clone();
-    let cases = excluded_names
-        .iter()
-        .chain(&retained)
-        .cloned()
-        .collect::<Vec<_>>();
+    let cases = excluded_names.iter().chain(&retained).cloned().collect::<Vec<_>>();
     target.ungated_tests = cases
         .iter()
         .cloned()
@@ -164,13 +153,7 @@ fn long_retained_integration_cases_are_partitioned_exactly() {
         };
         let selected = integration_rows
             .iter()
-            .filter(|row| {
-                runs_test(
-                    &command_selection(&row.args).unwrap(),
-                    &BTreeSet::new(),
-                    &test,
-                )
-            })
+            .filter(|row| runs_test(&command_selection(&row.args).unwrap(), &BTreeSet::new(), &test))
             .count();
         assert_eq!(
             selected,
@@ -183,11 +166,7 @@ fn long_retained_integration_cases_are_partitioned_exactly() {
 #[test]
 fn an_integration_suite_owned_entirely_elsewhere_does_not_run_everything() {
     let (row, mut inventory, excluded) = fixture();
-    let all = excluded
-        .values()
-        .flatten()
-        .cloned()
-        .collect::<BTreeSet<_>>();
+    let all = excluded.values().flatten().cloned().collect::<BTreeSet<_>>();
     let target = inventory
         .packages
         .get_mut("acacia-shader-aot")

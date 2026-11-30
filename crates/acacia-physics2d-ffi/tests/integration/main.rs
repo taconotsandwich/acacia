@@ -13,9 +13,7 @@ mod physics;
 mod rigidbody;
 
 /// Calls an export with one output slot and returns what it wrote on `Ok`.
-fn written<T: Copy + Default>(
-    call: impl FnOnce(Out<'_, T>) -> StatusCode,
-) -> Result<T, StatusCode> {
+fn written<T: Copy + Default>(call: impl FnOnce(Out<'_, T>) -> StatusCode) -> Result<T, StatusCode> {
     match out_value(call) {
         (StatusCode::Ok, value) => Ok(value),
         (status, _) => Err(status),

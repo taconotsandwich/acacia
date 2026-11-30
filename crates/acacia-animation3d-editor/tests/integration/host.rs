@@ -7,10 +7,7 @@ fn the_linked_handler_reads_an_empty_session_and_refuses_preview_without_a_graph
     crate::initialize_editor_registry();
     let host = EditorHost::new();
     let mut session = EditorSession::new();
-    let reading = host.dispatch(
-        &mut session,
-        EditorHostRequest::new(api::AUTHORING_ANIMATION_INSPECT),
-    );
+    let reading = host.dispatch(&mut session, EditorHostRequest::new(api::AUTHORING_ANIMATION_INSPECT));
     assert!(reading.is_success(), "{reading:?}");
     assert_eq!(
         serde_json::to_value(reading.value.unwrap()).unwrap(),
@@ -33,8 +30,5 @@ fn package_routes_keep_registry_argument_validation_before_dispatch() {
         &mut EditorSession::new(),
         EditorHostRequest::new(api::AUTHORING_ANIMATION_STEP_PREVIEW),
     );
-    assert_eq!(
-        response.error.unwrap().kind,
-        EditorHostErrorKind::InvalidArguments
-    );
+    assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }

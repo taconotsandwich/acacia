@@ -52,12 +52,7 @@ pub fn frame(world: &mut World, secs: f32) -> Vec<Heard> {
         .resource::<UiActionStream>()
         .current_frame_actions()
         .iter()
-        .filter(|record| {
-            matches!(
-                record.event.event,
-                UiEventId::Transition | UiEventId::Animation
-            )
-        })
+        .filter(|record| matches!(record.event.event, UiEventId::Transition | UiEventId::Animation))
         .map(|record| {
             (
                 record.node,

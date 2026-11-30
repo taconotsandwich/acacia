@@ -56,11 +56,10 @@ pub struct ExportsSection {
 
 impl PackageManifest {
     pub fn from_toml(s: &str) -> Result<Self, PkgError> {
-        let manifest: PackageManifest =
-            toml::from_str(s).map_err(|e| PkgError::ManifestParseError {
-                path: "package.toml".into(),
-                reason: e.to_string(),
-            })?;
+        let manifest: PackageManifest = toml::from_str(s).map_err(|e| PkgError::ManifestParseError {
+            path: "package.toml".into(),
+            reason: e.to_string(),
+        })?;
         manifest.validate(PathBuf::from("package.toml"))?;
         Ok(manifest)
     }
@@ -71,11 +70,10 @@ impl PackageManifest {
             return Err(PkgError::NotAPackage(dir.to_path_buf()));
         }
         let content = std::fs::read_to_string(&path)?;
-        let manifest: PackageManifest =
-            toml::from_str(&content).map_err(|e| PkgError::ManifestParseError {
-                path: path.clone(),
-                reason: e.to_string(),
-            })?;
+        let manifest: PackageManifest = toml::from_str(&content).map_err(|e| PkgError::ManifestParseError {
+            path: path.clone(),
+            reason: e.to_string(),
+        })?;
         manifest.validate(path)?;
         Ok(manifest)
     }
@@ -84,25 +82,19 @@ impl PackageManifest {
         validate_package_name(&self.package.name)
             .map_err(|reason| invalid_manifest(&path, format!("package.name {reason}")))?;
         validate_required(&self.package.version, "package.version", &path)?;
-        Version::parse(&self.package.version).map_err(|e| {
-            invalid_manifest(&path, format!("package.version is not valid semver: {e}"))
-        })?;
+        Version::parse(&self.package.version)
+            .map_err(|e| invalid_manifest(&path, format!("package.version is not valid semver: {e}")))?;
         validate_optional_url(&self.package.repository, "package.repository", &path)?;
 
         if let Some(engine) = &self.engine {
             validate_required(&engine.acacia, "engine.acacia", &path)?;
-            VersionReq::parse(&engine.acacia).map_err(|e| {
-                invalid_manifest(
-                    &path,
-                    format!("engine.acacia is not a valid semver range: {e}"),
-                )
-            })?;
+            VersionReq::parse(&engine.acacia)
+                .map_err(|e| invalid_manifest(&path, format!("engine.acacia is not a valid semver range: {e}")))?;
         }
 
         for dep_name in self.dependencies.keys() {
-            validate_package_name(dep_name).map_err(|reason| {
-                invalid_manifest(&path, format!("dependency name `{dep_name}` {reason}"))
-            })?;
+            validate_package_name(dep_name)
+                .map_err(|reason| invalid_manifest(&path, format!("dependency name `{dep_name}` {reason}")))?;
         }
         validate_export_patterns("exports.assets", &self.exports.assets, &path)?;
         validate_export_patterns("exports.worlds", &self.exports.worlds, &path)?;
@@ -122,9 +114,7 @@ pub fn validate_package_name(name: &str) -> Result<(), String> {
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
     {
-        return Err(
-            "must contain only ASCII letters, digits, hyphen, underscore, or dot".to_string(),
-        );
+        return Err("must contain only ASCII letters, digits, hyphen, underscore, or dot".to_string());
     }
     Ok(())
 }
@@ -152,10 +142,7 @@ fn validate_optional_url(value: &str, field: &str, path: &Path) -> Result<(), Pk
 fn validate_export_patterns(field: &str, patterns: &[String], path: &Path) -> Result<(), PkgError> {
     for pattern in patterns {
         if pattern.trim().is_empty() {
-            return Err(invalid_manifest(
-                path,
-                format!("{field} entries must not be empty"),
-            ));
+            return Err(invalid_manifest(path, format!("{field} entries must not be empty")));
         }
         if pattern != pattern.trim() {
             return Err(invalid_manifest(
@@ -163,11 +150,7 @@ fn validate_export_patterns(field: &str, patterns: &[String], path: &Path) -> Re
                 format!("{field} entry `{pattern}` must not have leading or trailing whitespace"),
             ));
         }
-        if Path::new(pattern).is_absolute()
-            || pattern
-                .split(['/', '\\'])
-                .any(|component| component == "..")
-        {
+        if Path::new(pattern).is_absolute() || pattern.split(['/', '\\']).any(|component| component == "..") {
             return Err(invalid_manifest(
                 path,
                 format!("{field} entry `{pattern}` must stay inside the package"),

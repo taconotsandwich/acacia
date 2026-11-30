@@ -25,10 +25,7 @@ impl acacia_ecs::Resource for InputQueue {}
 impl InputQueue {
     /// Replace the injected keyboard's display labels at its next poll.
     pub fn set_key_labels(&self, labels: Vec<(String, String)>) {
-        self.0
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .key_labels = Some(KeyLabels::new(labels));
+        self.0.lock().unwrap_or_else(|error| error.into_inner()).key_labels = Some(KeyLabels::new(labels));
     }
 
     pub fn install(input: &mut InputResource) -> Self {
@@ -46,12 +43,7 @@ impl InputQueue {
     /// `text_input_claimed`, as a built game's window gets none of them while
     /// the game's text input is off. A composition's end always passes, as a
     /// platform always reports one.
-    pub fn queue(
-        &self,
-        pending: &PendingInput,
-        previous_pointer: [f32; 2],
-        text_input_claimed: bool,
-    ) {
+    pub fn queue(&self, pending: &PendingInput, previous_pointer: [f32; 2], text_input_claimed: bool) {
         let mut frame = self.0.lock().unwrap_or_else(|error| error.into_inner());
         frame.events.clear();
         frame.text.clear();
@@ -65,10 +57,7 @@ impl InputQueue {
         frame
             .devices
             .extend(pending.gamepad_ids().map(|id| device(id, "Gamepad")));
-        for id in pending
-            .gamepad_ids()
-            .filter(|id| !previous_gamepads.contains(id))
-        {
+        for id in pending.gamepad_ids().filter(|id| !previous_gamepads.contains(id)) {
             frame.events.push(QueuedInputEvent {
                 device_id: DeviceId(id),
                 control_path: "Gamepad/South".into(),
@@ -80,11 +69,9 @@ impl InputQueue {
         let mut motion = None;
         for event in pending.events() {
             let (device, path, value) = match event {
-                PendingInputEvent::Key { name, pressed } => (
-                    u32::MAX,
-                    format!("Keyboard/{name}").into(),
-                    ActionValue::Bool(*pressed),
-                ),
+                PendingInputEvent::Key { name, pressed } => {
+                    (u32::MAX, format!("Keyboard/{name}").into(), ActionValue::Bool(*pressed))
+                }
                 PendingInputEvent::Text(text) => {
                     if text_input_claimed {
                         frame.text.push(TextInputEvent::Commit(text.clone()));
@@ -112,11 +99,7 @@ impl InputQueue {
                 }
                 PendingInputEvent::Pointer(position) => {
                     pointer = Some(*position);
-                    (
-                        u32::MAX - 1,
-                        "Mouse/Position".into(),
-                        ActionValue::Vector2(*position),
-                    )
+                    (u32::MAX - 1, "Mouse/Position".into(), ActionValue::Vector2(*position))
                 }
                 PendingInputEvent::MouseButton { name, pressed } => (
                     u32::MAX - 1,
@@ -132,24 +115,12 @@ impl InputQueue {
                     motion = Some([x + delta[0], y + delta[1]]);
                     continue;
                 }
-                PendingInputEvent::GamepadButton {
-                    device,
-                    name,
-                    pressed,
-                } => (
-                    *device,
-                    format!("Gamepad/{name}").into(),
-                    ActionValue::Bool(*pressed),
-                ),
-                PendingInputEvent::GamepadAxis {
-                    device,
-                    name,
-                    value,
-                } => (
-                    *device,
-                    format!("Gamepad/{name}").into(),
-                    ActionValue::Axis(*value),
-                ),
+                PendingInputEvent::GamepadButton { device, name, pressed } => {
+                    (*device, format!("Gamepad/{name}").into(), ActionValue::Bool(*pressed))
+                }
+                PendingInputEvent::GamepadAxis { device, name, value } => {
+                    (*device, format!("Gamepad/{name}").into(), ActionValue::Axis(*value))
+                }
             };
             frame.events.push(QueuedInputEvent {
                 device_id: DeviceId(device),
@@ -159,14 +130,8 @@ impl InputQueue {
         }
         // Raw motion is what a held cursor reports, so a frame that has it
         // moves by it alone; otherwise the pointer's move is the frame's delta.
-        let delta = motion.or_else(|| {
-            pointer.map(|position| {
-                [
-                    position[0] - previous_pointer[0],
-                    position[1] - previous_pointer[1],
-                ]
-            })
-        });
+        let delta = motion
+            .or_else(|| pointer.map(|position| [position[0] - previous_pointer[0], position[1] - previous_pointer[1]]));
         if let Some(delta) = delta {
             frame.events.push(QueuedInputEvent {
                 device_id: DeviceId(u32::MAX - 1),
@@ -195,16 +160,10 @@ fn device(id: u32, kind: &'static str) -> DeviceInfo {
             .iter()
             .map(|name| ControlInfo::new(*name, ControlBindingKind::Button))
             .collect(),
-        _ => [
-            "LeftButton",
-            "RightButton",
-            "MiddleButton",
-            "Button4",
-            "Button5",
-        ]
-        .iter()
-        .map(|name| ControlInfo::new(*name, ControlBindingKind::Button))
-        .collect::<Vec<_>>(),
+        _ => ["LeftButton", "RightButton", "MiddleButton", "Button4", "Button5"]
+            .iter()
+            .map(|name| ControlInfo::new(*name, ControlBindingKind::Button))
+            .collect::<Vec<_>>(),
     };
     if kind == "Gamepad" {
         controls.extend(
@@ -241,11 +200,7 @@ impl InputProvider for QueuedInputProvider {
         text: &mut Vec<TextInputEvent>,
         controls: &mut ControlPathInterner,
     ) {
-        let mut frame = self
-            .queue
-            .0
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
+        let mut frame = self.queue.0.lock().unwrap_or_else(|error| error.into_inner());
         events.extend(frame.events.drain(..).map(|event| event.intern(controls)));
         text.append(&mut frame.text);
         self.devices.clone_from(&frame.devices);

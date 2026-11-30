@@ -98,13 +98,9 @@ impl Oscillator {
         acacia_audio_effects::dsp::snapshot::write_value((*b"OSCL", self.snapshot()), output)
     }
 
-    pub fn load_snapshot(
-        &mut self,
-        bytes: &[u8],
-    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
+    pub fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), acacia_audio_effects::DspSnapshotError> {
         let ((magic, saved), remaining): (([u8; 4], Snapshot), _) =
-            postcard::take_from_bytes(bytes)
-                .map_err(|_| acacia_audio_effects::DspSnapshotError::InvalidState)?;
+            postcard::take_from_bytes(bytes).map_err(|_| acacia_audio_effects::DspSnapshotError::InvalidState)?;
         if magic != *b"OSCL"
             || !remaining.is_empty()
             || saved.options != self.options
@@ -141,8 +137,7 @@ impl Oscillator {
     }
 
     pub fn sample(&mut self, sample_rate: u32, playback_rate: f32) -> f32 {
-        let step = (self.options.frequency * f64::from(playback_rate) / f64::from(sample_rate))
-            .clamp(0.0, 0.499);
+        let step = (self.options.frequency * f64::from(playback_rate) / f64::from(sample_rate)).clamp(0.0, 0.499);
         let value = match self.options.waveform {
             Waveform::Sawtooth | Waveform::Square | Waveform::Triangle => {
                 self.tables.sample(self.options.waveform, self.phase, step)

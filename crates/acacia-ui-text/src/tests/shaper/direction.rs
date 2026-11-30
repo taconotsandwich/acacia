@@ -6,12 +6,7 @@ use super::*;
 const ALEF: &str = "\u{05d0}";
 
 /// Shape `text` under an authored base `direction`.
-fn shape_directed(
-    fs: &mut FontSystem,
-    text: &str,
-    direction: Direction,
-    max_width: f32,
-) -> ShapedText {
+fn shape_directed(fs: &mut FontSystem, text: &str, direction: Direction, max_width: f32) -> ShapedText {
     let mut shaper = TextShaper::new(fs, 16.0, 20.0);
     let attributes = TextAttributes {
         direction,
@@ -97,9 +92,7 @@ fn the_mark_collects_no_letter_spacing() {
             direction,
             ..TextAttributes::default()
         };
-        shaper
-            .shape(&mut fs, &verbatim("abc"), attributes, 500.0)
-            .width
+        shaper.shape(&mut fs, &verbatim("abc"), attributes, 500.0).width
     };
     let auto = spaced(Direction::Auto);
     let directed = spaced(Direction::Ltr);

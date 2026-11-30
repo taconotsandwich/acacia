@@ -20,10 +20,7 @@ pub(super) fn bounded(
 ) -> Result<Vec<Row>, String> {
     let excluded = exclude(&row.args, names)?;
     if units(&excluded) <= ARGUMENT_BUDGET {
-        return Ok(vec![Row {
-            args: excluded,
-            ..row
-        }]);
+        return Ok(vec![Row { args: excluded, ..row }]);
     }
     split(row, inventory, exclusions)
 }
@@ -37,22 +34,12 @@ fn split(
         return Err("only libtest rows can partition their tests".to_owned());
     };
     let selection = command_selection(&row.args)?;
-    if !selection.cargo.targets.is_empty()
-        || !selection.filters.is_empty()
-        || !selection.skips.is_empty()
-    {
-        return Err(format!(
-            "{}: cannot partition a prefiltered breadth command",
-            row.id
-        ));
+    if !selection.cargo.targets.is_empty() || !selection.filters.is_empty() || !selection.skips.is_empty() {
+        return Err(format!("{}: cannot partition a prefiltered breadth command", row.id));
     }
     let package = libtest.suites[0].package;
     let enabled = enabled_features(package, &inventory.packages[package], &selection.cargo)?;
-    let end = row
-        .args
-        .iter()
-        .position(|arg| *arg == "--")
-        .unwrap_or(row.args.len());
+    let end = row.args.iter().position(|arg| *arg == "--").unwrap_or(row.args.len());
     let mut suites = libtest.suites.clone();
     // Keep the original step ID for its library suite.
     suites.sort_by_key(|suite| match suite.target {
@@ -67,15 +54,11 @@ fn split(
         let excluded = exclusions.get(&target).cloned().unwrap_or_default();
         let (suffix, selector) = match suite.target {
             CargoTestTarget::Lib => ("lib".to_owned(), vec!["--lib"]),
-            CargoTestTarget::Bin(name) => (
-                format!("bin.{}", verifier_target_name(name)),
-                vec!["--bin", name],
-            ),
+            CargoTestTarget::Bin(name) => (format!("bin.{}", verifier_target_name(name)), vec!["--bin", name]),
             CargoTestTarget::DocTests(_) => ("doc".to_owned(), vec!["--doc"]),
-            CargoTestTarget::IntegrationTest(name) => (
-                format!("test.{}", verifier_target_name(name)),
-                vec!["--test", name],
-            ),
+            CargoTestTarget::IntegrationTest(name) => {
+                (format!("test.{}", verifier_target_name(name)), vec!["--test", name])
+            }
         };
         let mut args = row.args[..end].to_vec();
         args.extend(selector);
@@ -87,9 +70,7 @@ fn split(
             let built = inventory.packages[package]
                 .targets
                 .iter()
-                .find(|built| {
-                    crate::cargo_selection::target_identity(built).as_ref() == Some(&target)
-                })
+                .find(|built| crate::cargo_selection::target_identity(built).as_ref() == Some(&target))
                 .ok_or_else(|| format!("missing breadth target {target:?}"))?;
             let retained = built
                 .ungated_tests
@@ -101,9 +82,7 @@ fn split(
                         .filter(|module| module.predicate.matches(&enabled))
                         .flat_map(|module| &module.tests),
                 )
-                .filter(|test| {
-                    runs_test(&selection, &enabled, test) && !excluded.contains(&test.name)
-                })
+                .filter(|test| runs_test(&selection, &enabled, test) && !excluded.contains(&test.name))
                 .map(|test| test.name.clone())
                 .collect::<BTreeSet<_>>();
             if retained.is_empty() {
@@ -128,10 +107,7 @@ fn split(
                 let name = leak(name);
                 if units(&chunk) + name.encode_utf16().count() + 3 > ARGUMENT_BUDGET {
                     if chunk.len() == base_args.len() {
-                        return Err(format!(
-                            "{}: {suffix} test name exceeds the argument budget",
-                            row.id
-                        ));
+                        return Err(format!("{}: {suffix} test name exceeds the argument budget", row.id));
                     }
                     chunks.push(chunk);
                     chunk = base_args.clone();

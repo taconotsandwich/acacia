@@ -105,30 +105,19 @@ fn the_game_view_holds_one_slot_between_frames_so_the_session_always_has_one_to_
         .export(descriptor)
         .expect("share the slot textures");
     let temp = tempfile::tempdir().unwrap();
-    let ring = FrameRing::create(
-        &temp.path().join("game.ring"),
-        descriptor,
-        FrameStorage::Gpu,
-    )
-    .expect("create the ring");
+    let ring =
+        FrameRing::create(&temp.path().join("game.ring"), descriptor, FrameStorage::Gpu).expect("create the ring");
 
     // The test stands in for the session: it presents two frames, and the
     // Game View shows each and reads it back, as the UI samples it.
     for _ in 0..2 {
-        let slot = ring
-            .claim_write()
-            .expect("the session has a slot to draw into");
+        let slot = ring.claim_write().expect("the session has a slot to draw into");
         ring.commit_slot(slot);
         assert!(
-            matches!(
-                renderer.present_ring_frame(&ring),
-                Presentation::Published(_)
-            ),
+            matches!(renderer.present_ring_frame(&ring), Presentation::Published(_)),
             "the Game View shows the newest frame"
         );
-        renderer
-            .read_presented_frame()
-            .expect("read the shown frame back");
+        renderer.read_presented_frame().expect("read the shown frame back");
     }
     // A frame the Game View has not shown yet takes a third slot.
     let slot = ring.claim_write().expect("a slot for the unshown frame");

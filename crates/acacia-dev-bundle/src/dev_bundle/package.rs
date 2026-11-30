@@ -32,10 +32,7 @@ pub(crate) struct MacosPackageOptions<'a> {
 }
 
 impl<'a> MacosPackageOptions<'a> {
-    pub(crate) fn for_install(
-        signing_identity: Option<&'a str>,
-        overrides: &'a acacia_build::EnvOverrides,
-    ) -> Self {
+    pub(crate) fn for_install(signing_identity: Option<&'a str>, overrides: &'a acacia_build::EnvOverrides) -> Self {
         Self {
             signing_identity: signing_identity
                 .or_else(|| nonblank(overrides.codesign_identity.as_deref()))
@@ -50,8 +47,7 @@ impl<'a> MacosPackageOptions<'a> {
         overrides: &'a acacia_build::EnvOverrides,
     ) -> Result<Self, String> {
         let mut options = Self::for_install(signing_identity, overrides);
-        options.notarize_profile =
-            notarize_profile.or_else(|| nonblank(overrides.notarize_profile.as_deref()));
+        options.notarize_profile = notarize_profile.or_else(|| nonblank(overrides.notarize_profile.as_deref()));
         if options.notarize_profile.is_some() && options.is_ad_hoc() {
             return Err("--notarize-profile requires a non-ad-hoc --signing-identity".to_string());
         }
@@ -87,11 +83,7 @@ pub(super) fn dmg_source_dir(root: &Path) -> PathBuf {
 /// the shippable artifact first (`copy_dir_contents` reads through the
 /// symlinks), then deep-signs it inside-out and wraps it in the DMG. Returns the
 /// DMG path.
-pub(super) fn package_macos_app(
-    root: &Path,
-    app_dir: &Path,
-    options: &MacosPackageOptions,
-) -> Result<PathBuf, String> {
+pub(super) fn package_macos_app(root: &Path, app_dir: &Path, options: &MacosPackageOptions) -> Result<PathBuf, String> {
     require_tool_in_path("codesign")?;
     require_tool_in_path("hdiutil")?;
     if !app_dir.is_dir() {
@@ -144,11 +136,7 @@ pub(super) fn package_macos_app(
             dmg.display().to_string(),
         ],
     )?;
-    run_status(
-        root,
-        "hdiutil",
-        &["verify".to_string(), dmg.display().to_string()],
-    )?;
+    run_status(root, "hdiutil", &["verify".to_string(), dmg.display().to_string()])?;
 
     notarize(root, options, &dmg)?;
 
@@ -156,11 +144,7 @@ pub(super) fn package_macos_app(
     Ok(dmg)
 }
 
-pub(crate) fn sign_macos_app(
-    root: &Path,
-    app: &Path,
-    options: &MacosPackageOptions,
-) -> Result<(), String> {
+pub(crate) fn sign_macos_app(root: &Path, app: &Path, options: &MacosPackageOptions) -> Result<(), String> {
     require_tool_in_path("codesign")?;
     // Sign inside-out: every Mach-O first, then the nested editor helper, then
     // the outer bundle, so each container seals already-valid nested code.
@@ -206,11 +190,7 @@ pub(crate) fn sign_macos_app(
 /// under a single top-level versioned directory (`acacia-<version>/`) first,
 /// which resolves the symlinks into real files with their executable bits, and
 /// the archive is built from that real-file copy. Returns the tarball path.
-pub(super) fn package_tarball(
-    root: &Path,
-    bundle_dir: &Path,
-    target: TargetPlatform,
-) -> Result<PathBuf, String> {
+pub(super) fn package_tarball(root: &Path, bundle_dir: &Path, target: TargetPlatform) -> Result<PathBuf, String> {
     require_tool_in_path("tar")?;
     if !bundle_dir.is_dir() {
         return Err(format!("missing staged bundle: {}", bundle_dir.display()));
@@ -220,13 +200,9 @@ pub(super) fn package_tarball(
     remove_dir_if_exists(&staging)?;
     copy_dir_contents(bundle_dir, &staging.join(&top_level))?;
 
-    let tarball = package_root(root).join(format!(
-        "acacia-{BUNDLE_SHORT_VERSION}-{}.tar.gz",
-        target.id()
-    ));
+    let tarball = package_root(root).join(format!("acacia-{BUNDLE_SHORT_VERSION}-{}.tar.gz", target.id()));
     if tarball.exists() {
-        std::fs::remove_file(&tarball)
-            .map_err(|err| format!("remove {}: {err}", tarball.display()))?;
+        std::fs::remove_file(&tarball).map_err(|err| format!("remove {}: {err}", tarball.display()))?;
     }
     run_status(
         root,
@@ -274,9 +250,7 @@ fn codesign(
 
 fn notarize(root: &Path, options: &MacosPackageOptions, dmg: &Path) -> Result<(), String> {
     let Some(profile) = options.notarize_profile else {
-        println!(
-            "notarization: skipped (pass --notarize-profile or set ACACIA_NOTARIZE_PROFILE to enable)"
-        );
+        println!("notarization: skipped (pass --notarize-profile or set ACACIA_NOTARIZE_PROFILE to enable)");
         return Ok(());
     };
     require_tool_in_path("xcrun")?;
@@ -295,20 +269,12 @@ fn notarize(root: &Path, options: &MacosPackageOptions, dmg: &Path) -> Result<()
     run_status(
         root,
         "xcrun",
-        &[
-            "stapler".to_string(),
-            "staple".to_string(),
-            dmg.display().to_string(),
-        ],
+        &["stapler".to_string(), "staple".to_string(), dmg.display().to_string()],
     )?;
     run_status(
         root,
         "xcrun",
-        &[
-            "stapler".to_string(),
-            "validate".to_string(),
-            dmg.display().to_string(),
-        ],
+        &["stapler".to_string(), "validate".to_string(), dmg.display().to_string()],
     )?;
     println!("notarized: {}", dmg.display());
     Ok(())
@@ -335,8 +301,7 @@ fn collect_macho_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String>
 }
 
 fn is_macho(path: &Path) -> Result<bool, String> {
-    let mut file =
-        std::fs::File::open(path).map_err(|err| format!("open {}: {err}", path.display()))?;
+    let mut file = std::fs::File::open(path).map_err(|err| format!("open {}: {err}", path.display()))?;
     let mut magic = [0u8; 4];
     match file.read_exact(&mut magic) {
         Ok(()) => Ok(is_macho_magic(magic)),
@@ -365,8 +330,7 @@ fn symlink_applications(link: &Path) -> Result<(), String> {
     if link.exists() || link.is_symlink() {
         std::fs::remove_file(link).map_err(|err| format!("remove {}: {err}", link.display()))?;
     }
-    std::os::unix::fs::symlink("/Applications", link)
-        .map_err(|err| format!("symlink {}: {err}", link.display()))
+    std::os::unix::fs::symlink("/Applications", link).map_err(|err| format!("symlink {}: {err}", link.display()))
 }
 
 #[cfg(not(unix))]

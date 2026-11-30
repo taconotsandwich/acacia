@@ -29,12 +29,7 @@ fn consume(
 #[test]
 fn delayed_refills_preserve_source_frames_and_count_only_post_priming_gaps() {
     let diagnostics = AudioDiagnostics::default();
-    let mut set = StreamSet::new(
-        1,
-        diagnostics.clone(),
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut set = StreamSet::new(1, diagnostics.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
     let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
     let (producer, consumer) = streaming_voice_with_latency(1000, 1, 64).unwrap();
     set.open(
@@ -77,10 +72,7 @@ fn delayed_refills_preserve_source_frames_and_count_only_post_priming_gaps() {
     consume(&mut stream, 0, 16, 16);
     consume(&mut stream, 16, 16, 16);
     for _ in 0..2 {
-        assert_eq!(
-            consume(&mut stream, 32, 16, 0),
-            StreamingReadStatus::Running
-        );
+        assert_eq!(consume(&mut stream, 32, 16, 0), StreamingReadStatus::Running);
     }
     assert_eq!(stream.underrun_frames(), 32);
 

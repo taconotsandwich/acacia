@@ -135,9 +135,7 @@ impl<H: ControlHost> AudioMixer<H> {
             Some(resources) => resources,
             None => {
                 let mix_layout =
-                    acacia_audio_mixer::state::prepared_layout::PreparedLayout::from_config(
-                        config, &memory,
-                    )?;
+                    acacia_audio_mixer::state::prepared_layout::PreparedLayout::from_config(config, &memory)?;
                 RenderResources {
                     physical_voices: config.physical_voices.clamp(1, 256) as usize,
                     meters: acacia_audio_mixer::mixer::graph::prepared_meters::PreparedMeters::new(
@@ -158,10 +156,7 @@ impl<H: ControlHost> AudioMixer<H> {
                 let bus = &config.buses[index - 1];
                 (bus.name.as_str(), bus.volume_db, &bus.effects)
             };
-            let path_storage = memory.reserve(
-                acacia_audio_core::AudioMemoryCategory::Dsp,
-                path.len() as u64,
-            )?;
+            let path_storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, path.len() as u64)?;
             let mut controls = std::array::from_fn(|_| None);
             for (control, config) in controls.iter_mut().zip(effects) {
                 let processor = config.build(
@@ -184,9 +179,7 @@ impl<H: ControlHost> AudioMixer<H> {
                 paused: false,
                 snapshot_mix: Default::default(),
                 modulators: [None; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
-                effect_order: acacia_audio_mixer::dsp::chain::EffectOrder::from_count(
-                    effects.len(),
-                ),
+                effect_order: acacia_audio_mixer::dsp::chain::EffectOrder::from_count(effects.len()),
                 effects: controls,
                 #[cfg(feature = "convolution")]
                 preset_load: Default::default(),
@@ -207,10 +200,7 @@ impl<H: ControlHost> AudioMixer<H> {
         })?;
         let vcas = DspBuffer::try_from_fn(config.vcas.len(), &memory, |index| {
             let vca = &config.vcas[index];
-            let storage = memory.reserve(
-                acacia_audio_core::AudioMemoryCategory::Dsp,
-                vca.name.len() as u64,
-            )?;
+            let storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, vca.name.len() as u64)?;
             Ok(VcaInfo {
                 id: VcaId(index as u32),
                 name: vca.name.clone(),
@@ -218,8 +208,7 @@ impl<H: ControlHost> AudioMixer<H> {
                 _name_storage: storage,
             })
         })?;
-        let send_automation =
-            DspBuffer::try_from_fn(layout.sends().len(), &memory, |_| Ok(Default::default()))?;
+        let send_automation = DspBuffer::try_from_fn(layout.sends().len(), &memory, |_| Ok(Default::default()))?;
         #[allow(unused_mut)]
         let mut mixer = Self {
             processors: AudioProcessors::get_or_prepare(parts.processors, &memory)?.clone(),
@@ -291,25 +280,18 @@ impl<H: ControlHost> AudioMixer<H> {
             .ok_or_else(|| AudioError::InvalidBus(bus.0.to_string()))
     }
 
-    pub fn set_bus_volume(
-        &mut self,
-        bus: BusId,
-        volume: f32,
-        fade: Fade,
-    ) -> Result<(), AudioError> {
+    pub fn set_bus_volume(&mut self, bus: BusId, volume: f32, fade: Fade) -> Result<(), AudioError> {
         validate_gain(volume)?;
         validate_fade(fade)?;
         let index = self.bus_index(bus)?;
-        self.sender
-            .send(AudioCommand::SetBusVolume { bus, volume, fade })?;
+        self.sender.send(AudioCommand::SetBusVolume { bus, volume, fade })?;
         self.buses[index].volume = volume;
         Ok(())
     }
 
     pub fn set_bus_muted(&mut self, bus: BusId, muted: bool) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
-        self.sender
-            .send(AudioCommand::SetBusMute { bus_id: bus, muted })?;
+        self.sender.send(AudioCommand::SetBusMute { bus_id: bus, muted })?;
         self.buses[index].muted = muted;
         Ok(())
     }
@@ -319,30 +301,19 @@ impl<H: ControlHost> AudioMixer<H> {
     /// their output cannot enter the selected mix. Mute and pause still apply.
     pub fn set_bus_soloed(&mut self, bus: BusId, soloed: bool) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
-        self.sender.send(AudioCommand::SetBusSolo {
-            bus_id: bus,
-            soloed,
-        })?;
+        self.sender.send(AudioCommand::SetBusSolo { bus_id: bus, soloed })?;
         self.buses[index].soloed = soloed;
         Ok(())
     }
 
     pub fn set_bus_paused(&mut self, bus: BusId, paused: bool) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
-        self.sender.send(AudioCommand::SetBusPause {
-            bus_id: bus,
-            paused,
-        })?;
+        self.sender.send(AudioCommand::SetBusPause { bus_id: bus, paused })?;
         self.buses[index].paused = paused;
         Ok(())
     }
 
-    pub fn set_vca_volume(
-        &mut self,
-        vca: VcaId,
-        volume: f32,
-        fade: Fade,
-    ) -> Result<(), AudioError> {
+    pub fn set_vca_volume(&mut self, vca: VcaId, volume: f32, fade: Fade) -> Result<(), AudioError> {
         validate_gain(volume)?;
         validate_fade(fade)?;
         let target = self
@@ -478,19 +449,11 @@ impl<H: ControlHost> AudioMixer<H> {
         resources: &RenderResources,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Box<acacia_audio_mixer::mixer::graph::BusGraph>, AudioError> {
-        let mut config =
-            acacia_audio_mixer::mixer::graph::config::PreparedConfig::new(config, memory)?;
+        let mut config = acacia_audio_mixer::mixer::graph::config::PreparedConfig::new(config, memory)?;
         config.set_sample_rate(resources.sample_rate);
-        let mut graph = acacia_audio_mixer::mixer::graph::BusGraph::from_config(
-            &config,
-            &resources.limits,
-            memory,
-        )?;
+        let mut graph = acacia_audio_mixer::mixer::graph::BusGraph::from_config(&config, &resources.limits, memory)?;
         if graph.buses.len() != resources.meters.len() {
-            return Err(invalid(
-                "buses",
-                "live topology must match the installed output",
-            ));
+            return Err(invalid("buses", "live topology must match the installed output"));
         }
         for (bus, meter) in graph.buses.iter_mut().zip(resources.meters.iter()) {
             bus.meter = Arc::clone(meter);

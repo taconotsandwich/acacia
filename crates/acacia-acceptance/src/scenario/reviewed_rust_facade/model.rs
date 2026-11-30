@@ -135,10 +135,7 @@ impl CargoMetadata {
         Ok(metadata)
     }
 
-    pub(super) fn require_only_direct_first_party_dependency(
-        &self,
-        crates_root: &Path,
-    ) -> Result<(), String> {
+    pub(super) fn require_only_direct_first_party_dependency(&self, crates_root: &Path) -> Result<(), String> {
         let names = self
             .direct_normal_packages()?
             .into_iter()
@@ -217,30 +214,18 @@ impl CargoMetadata {
         }
     }
 
-    pub(super) fn require_dimension_required(
-        &self,
-        required: &BTreeSet<String>,
-    ) -> Result<(), String> {
+    pub(super) fn require_dimension_required(&self, required: &BTreeSet<String>) -> Result<(), String> {
         self.require_dimension_closure(required, &BTreeSet::new())
     }
 
-    pub(super) fn require_dimension_forbidden(
-        &self,
-        forbidden: &BTreeSet<String>,
-    ) -> Result<(), String> {
+    pub(super) fn require_dimension_forbidden(&self, forbidden: &BTreeSet<String>) -> Result<(), String> {
         self.require_dimension_closure(&BTreeSet::new(), forbidden)
     }
 
-    pub(super) fn require_prerequisites(
-        &self,
-        selected: &str,
-        expected: &BTreeSet<String>,
-    ) -> Result<(), String> {
+    pub(super) fn require_prerequisites(&self, selected: &str, expected: &BTreeSet<String>) -> Result<(), String> {
         let mut actual = self.active_facade_features()?;
         if !actual.remove(selected) {
-            return Err(format!(
-                "selected facade feature `{selected}` was not activated"
-            ));
+            return Err(format!("selected facade feature `{selected}` was not activated"));
         }
         if &actual == expected {
             Ok(())
@@ -251,10 +236,7 @@ impl CargoMetadata {
         }
     }
 
-    pub(super) fn require_feature_and_package_purity(
-        &self,
-        crates_root: &Path,
-    ) -> Result<(), String> {
+    pub(super) fn require_feature_and_package_purity(&self, crates_root: &Path) -> Result<(), String> {
         let mut violations = Vec::new();
         let root_id = self.root_package()?.id.as_str();
         let normal_features = self.normal_edge_features(crates_root)?;
@@ -296,20 +278,14 @@ impl CargoMetadata {
         let mut package_ids = BTreeSet::new();
         for package in &self.packages {
             if !package_ids.insert(package.id.as_str()) {
-                return Err(format!(
-                    "retained Cargo metadata repeated package ID `{}`",
-                    package.id
-                ));
+                return Err(format!("retained Cargo metadata repeated package ID `{}`", package.id));
             }
         }
         let resolve = self.resolve()?;
         let mut node_ids = BTreeSet::new();
         for node in &resolve.nodes {
             if !node_ids.insert(node.id.as_str()) {
-                return Err(format!(
-                    "retained Cargo metadata repeated resolve node `{}`",
-                    node.id
-                ));
+                return Err(format!("retained Cargo metadata repeated resolve node `{}`", node.id));
             }
             self.package(&node.id)?;
             for dependency in &node.deps {
@@ -334,10 +310,11 @@ impl CargoMetadata {
     }
 
     fn root_package(&self) -> Result<&MetadataPackage, String> {
-        let root =
-            self.resolve()?.root.as_ref().ok_or_else(|| {
-                "retained Cargo metadata resolve graph omitted its root".to_owned()
-            })?;
+        let root = self
+            .resolve()?
+            .root
+            .as_ref()
+            .ok_or_else(|| "retained Cargo metadata resolve graph omitted its root".to_owned())?;
         self.package(root)
     }
 
@@ -384,20 +361,12 @@ impl CargoMetadata {
         self.closure_ids(MetadataNodeDependency::is_normal)
     }
 
-    fn closure_ids(
-        &self,
-        includes: impl Fn(&MetadataNodeDependency) -> bool,
-    ) -> Result<BTreeSet<String>, String> {
+    fn closure_ids(&self, includes: impl Fn(&MetadataNodeDependency) -> bool) -> Result<BTreeSet<String>, String> {
         let root_id = self.root_package()?.id.clone();
         let mut closure = BTreeSet::from([root_id.clone()]);
         let mut queue = VecDeque::from([root_id]);
         while let Some(id) = queue.pop_front() {
-            for dependency in self
-                .node(&id)?
-                .deps
-                .iter()
-                .filter(|dependency| includes(dependency))
-            {
+            for dependency in self.node(&id)?.deps.iter().filter(|dependency| includes(dependency)) {
                 if closure.insert(dependency.pkg.clone()) {
                     queue.push_back(dependency.pkg.clone());
                 }
@@ -407,10 +376,7 @@ impl CargoMetadata {
     }
 
     fn normal_closure_packages(&self) -> Result<Vec<&MetadataPackage>, String> {
-        self.normal_closure_ids()?
-            .iter()
-            .map(|id| self.package(id))
-            .collect()
+        self.normal_closure_ids()?.iter().map(|id| self.package(id)).collect()
     }
 
     fn normal_closure_package_names(&self) -> Result<BTreeSet<String>, String> {
@@ -450,9 +416,10 @@ impl CargoMetadata {
             if !visited.insert(feature.clone()) {
                 continue;
             }
-            let entries = facade.features.get(&feature).ok_or_else(|| {
-                format!("facade Cargo metadata omitted feature definition `{feature}`")
-            })?;
+            let entries = facade
+                .features
+                .get(&feature)
+                .ok_or_else(|| format!("facade Cargo metadata omitted feature definition `{feature}`"))?;
             for entry in entries {
                 if let Some(dependency) = entry.strip_prefix("dep:") {
                     let package = dependencies.get(dependency).ok_or_else(|| {
@@ -472,13 +439,7 @@ impl CargoMetadata {
             .facade_package()?
             .dependencies
             .iter()
-            .filter(|dependency| {
-                dependency.optional
-                    && dependency
-                        .kind
-                        .as_deref()
-                        .is_none_or(|kind| kind == "normal")
-            })
+            .filter(|dependency| dependency.optional && dependency.kind.as_deref().is_none_or(|kind| kind == "normal"))
             .map(|dependency| dependency.name.clone())
             .collect())
     }
@@ -534,9 +495,9 @@ impl DualDimensionOutput {
     pub(super) fn parse(bytes: &[u8]) -> Result<Self, String> {
         let text = std::str::from_utf8(bytes)
             .map_err(|error| format!("dual-dimension probe stdout was not UTF-8: {error}"))?;
-        let line = text.strip_suffix('\n').ok_or_else(|| {
-            "dual-dimension probe stdout lacked its exact final newline".to_owned()
-        })?;
+        let line = text
+            .strip_suffix('\n')
+            .ok_or_else(|| "dual-dimension probe stdout lacked its exact final newline".to_owned())?;
         if line.contains('\n') || line.contains('\r') {
             return Err(format!(
                 "dual-dimension probe emitted unexpected additional stdout: {text:?}"
@@ -610,9 +571,7 @@ fn parse_finite(value: Option<&&str>, name: &str) -> Result<f64, String> {
     if parsed.is_finite() {
         Ok(parsed)
     } else {
-        Err(format!(
-            "dual-dimension `{name}` value `{value}` was not finite"
-        ))
+        Err(format!("dual-dimension `{name}` value `{value}` was not finite"))
     }
 }
 

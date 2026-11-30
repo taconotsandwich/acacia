@@ -7,8 +7,8 @@ use super::effects::Effects;
 use super::java::{Resource, call};
 use crate::input::DeviceFormat;
 use acacia_audio_mixer::{
-    input::processing::AudioInputProcessingMode as Mode,
-    input::processing::AudioInputProcessingStatus, input::types::AudioInputOptions,
+    input::processing::AudioInputProcessingMode as Mode, input::processing::AudioInputProcessingStatus,
+    input::types::AudioInputOptions,
 };
 
 const PCM_FLOAT: i32 = 4;
@@ -31,9 +31,7 @@ impl Record {
         exact: bool,
     ) -> Result<Self, String> {
         call(env, |env| {
-            env.with_local_frame(32, |env| {
-                Ok(Self::open_inner(env, activity, options, rate, exact))
-            })
+            env.with_local_frame(32, |env| Ok(Self::open_inner(env, activity, options, rate, exact)))
         })?
     }
 
@@ -60,14 +58,10 @@ impl Record {
         if chunk > 1_048_576 {
             return Err("Android input buffer_size must be at most 1048576 frames".into());
         }
-        let requested_rate =
-            i32::try_from(rate).map_err(|_| "input sample rate exceeds Android's range")?;
+        let requested_rate = i32::try_from(rate).map_err(|_| "input sample rate exceeds Android's range")?;
         let mut selected = None;
         'format: for channels in (1..=preferred_channels).rev() {
-            if options
-                .source_channel
-                .is_some_and(|channel| channel >= channels)
-            {
+            if options.source_channel.is_some_and(|channel| channel >= channels) {
                 continue;
             }
             if exact && channels != preferred_channels {
@@ -83,11 +77,7 @@ impl Record {
                         jni::jni_str!("android/media/AudioRecord"),
                         jni::jni_str!("getMinBufferSize"),
                         jni::jni_sig!("(III)I"),
-                        &[
-                            JValue::Int(candidate),
-                            JValue::Int(mask),
-                            JValue::Int(PCM_FLOAT),
-                        ],
+                        &[JValue::Int(candidate), JValue::Int(mask), JValue::Int(PCM_FLOAT)],
                     )?
                     .i()
                 })?;
@@ -97,8 +87,7 @@ impl Record {
                 }
             }
         }
-        let (channels, mask, rate, minimum) =
-            selected.ok_or("Android input has no supported float format")?;
+        let (channels, mask, rate, minimum) = selected.ok_or("Android input has no supported float format")?;
         let buffer_bytes = minimum.max((chunk * usize::from(channels) * 8) as i32);
         let processed = [
             options.processing.echo_cancellation,
@@ -136,12 +125,7 @@ impl Record {
         if state != 1 {
             return Err("Android input could not initialize AudioRecord".into());
         }
-        device::select(
-            env,
-            activity,
-            resource.0.as_obj(),
-            options.device.as_deref(),
-        )?;
+        device::select(env, activity, resource.0.as_obj(), options.device.as_deref())?;
         let session = call(env, |env| {
             env.call_method(
                 resource.0.as_obj(),
@@ -191,24 +175,15 @@ impl Record {
 
     pub(super) fn stop(&self, env: &mut Env<'_>) -> Result<(), String> {
         call(env, |env| {
-            env.call_method(
-                self.object(),
-                jni::jni_str!("stop"),
-                jni::jni_sig!("()V"),
-                &[],
-            )
-            .map(|_| ())
+            env.call_method(self.object(), jni::jni_str!("stop"), jni::jni_sig!("()V"), &[])
+                .map(|_| ())
         })
     }
     pub(super) fn status(&self, env: &mut Env<'_>) -> AudioInputProcessingStatus {
         self.effects.status(env)
     }
 
-    pub(super) fn format(
-        &self,
-        env: &mut Env<'_>,
-        requested: Option<&str>,
-    ) -> Result<DeviceFormat, String> {
+    pub(super) fn format(&self, env: &mut Env<'_>, requested: Option<&str>) -> Result<DeviceFormat, String> {
         let identity = device::identity(env, self.object())?;
         let id = identity.as_ref().map_or(-1, |(id, _)| *id);
         let format = DeviceFormat {

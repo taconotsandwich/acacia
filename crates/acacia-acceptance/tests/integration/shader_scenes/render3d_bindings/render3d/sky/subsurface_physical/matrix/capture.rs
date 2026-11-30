@@ -1,10 +1,8 @@
 use acacia_ecs::GlobalTransform3D;
-use acacia_gpu::{
-    GpuDevice, RenderTextureFormat, RenderTextureRegistry, TexturePool, TextureStore,
-};
+use acacia_gpu::{GpuDevice, RenderTextureFormat, RenderTextureRegistry, TexturePool, TextureStore};
 use acacia_render::{
-    CameraSourceKind, CameraViewport, FrameRenderViews, PlannedRenderView, RenderOutputDescriptor,
-    RenderPipeline, drive_render_pipeline,
+    CameraSourceKind, CameraViewport, FrameRenderViews, PlannedRenderView, RenderOutputDescriptor, RenderPipeline,
+    drive_render_pipeline,
 };
 use acacia_render3d::{Camera3D, current_render_view_from_camera3d};
 use half::f16;
@@ -14,19 +12,13 @@ use super::super::probe::Probe;
 use super::scene::{self, SIZE, Scene};
 
 fn output(scene: &mut Scene, gpu: &GpuDevice, target: u64) {
-    let camera = scene
-        .app
-        .world
-        .get_component::<Camera3D>(scene.camera)
-        .unwrap()
-        .clone();
+    let camera = scene.app.world.get_component::<Camera3D>(scene.camera).unwrap().clone();
     let transform = *scene
         .app
         .world
         .get_component::<GlobalTransform3D>(scene.camera)
         .unwrap();
-    let exposure =
-        acacia_render3d::camera3d_exposure(&scene.app.world, scene.camera, &camera).pre_exposure;
+    let exposure = acacia_render3d::camera3d_exposure(&scene.app.world, scene.camera, &camera).pre_exposure;
     let view = current_render_view_from_camera3d(scene.camera, &camera, &transform);
     let descriptor = RenderOutputDescriptor {
         camera_entity: Some(scene.camera),
@@ -52,12 +44,10 @@ fn output(scene: &mut Scene, gpu: &GpuDevice, target: u64) {
                 camera_entity: descriptor.camera_entity,
                 inverse_view_projection: view.unjittered_view_projection.inverse(),
                 clip_margin: glam::Vec2::ZERO,
-                zones: descriptor
-                    .zone_point
-                    .map(|point| acacia_render::CurrentRenderZones {
-                        point,
-                        layers: descriptor.zone_layers,
-                    }),
+                zones: descriptor.zone_point.map(|point| acacia_render::CurrentRenderZones {
+                    point,
+                    layers: descriptor.zone_layers,
+                }),
                 environment_effects: descriptor.environment_effects,
                 capture: descriptor.capture,
             }]));
@@ -103,8 +93,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 .resource_mut::<RenderTextureRegistry>()
                 .create(32, 24, RenderTextureFormat::RGBA16Float)
                 .unwrap();
-            let texture =
-                crate::capture_outputs::initialize_capture(&mut scene.app.world, gpu, target);
+            let texture = crate::capture_outputs::initialize_capture(&mut scene.app.world, gpu, target);
             {
                 let pipeline = scene.app.world.resource_mut::<RenderPipeline>();
                 assert!(pipeline.remove_feature("test::subsurface_physical_probe"));
@@ -123,19 +112,13 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             let mut outside = 0;
             let mut diffused = 0;
             for repeat in 0..2 {
-                let refreshed =
-                    crate::capture_outputs::initialize_capture(&mut scene.app.world, gpu, target);
+                let refreshed = crate::capture_outputs::initialize_capture(&mut scene.app.world, gpu, target);
                 assert_eq!(refreshed, texture);
                 output(&mut scene, gpu, target.to_bits());
                 let frame = Frame::new(capture.read(&scene.app, gpu), 24);
                 let pixels = {
                     let textures = scene.app.world.resource::<TextureStore>();
-                    crate::capture_outputs::read_hdr(
-                        gpu,
-                        textures.texture(texture).unwrap(),
-                        32,
-                        24,
-                    )
+                    crate::capture_outputs::read_hdr(gpu, textures.texture(texture).unwrap(), 32, 24)
                 };
                 assert_eq!(pixels.len(), 32 * 24);
                 if let Some(previous) = &previous {
@@ -148,10 +131,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                     for x in 0..32 {
                         let pixel = pixels[y * 32 + x];
                         if x < 8 {
-                            assert_eq!(
-                                pixel, [0; 4],
-                                "capture preserves pixels outside its viewport"
-                            );
+                            assert_eq!(pixel, [0; 4], "capture preserves pixels outside its viewport");
                             outside += 1;
                         } else {
                             for (c, half) in pixel.into_iter().enumerate() {
@@ -197,8 +177,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 &before,
                 "capture history cannot alter restored non-TAA main view",
             );
-            let restored_frame =
-                Frame::new(restored_capture.read(&scene.app, gpu), scene.source_size);
+            let restored_frame = Frame::new(restored_capture.read(&scene.app, gpu), scene.source_size);
             for y in 0..scene.source_size as usize {
                 for x in 0..scene.source_size as usize {
                     for record in 16..20 {

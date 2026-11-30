@@ -42,19 +42,15 @@ impl Input {
             return Err("The saved world must be inside the project's assets folder.".into());
         }
         let source = std::fs::read(&scene).map_err(|error| error.to_string())?;
-        let file = acacia_node::parse_node_file(
-            std::str::from_utf8(&source).map_err(|error| error.to_string())?,
-        )
-        .map_err(|error| error.to_string())?;
+        let file = acacia_node::parse_node_file(std::str::from_utf8(&source).map_err(|error| error.to_string())?)
+            .map_err(|error| error.to_string())?;
         let id = session
             .world_document_uuid()
             .ok_or("Save the world before baking lighting.")?;
         if file.header.id != id {
             return Err("Save the current world before baking lighting.".into());
         }
-        let modified = std::fs::metadata(&scene)
-            .and_then(|metadata| metadata.modified())
-            .ok();
+        let modified = std::fs::metadata(&scene).and_then(|metadata| metadata.modified()).ok();
         let generation = acacia_asset::ProjectImportStore::open(&project)
             .map_err(|error| error.to_string())?
             .generation_sha256()
@@ -81,8 +77,7 @@ impl Input {
             && session.world_document_uuid() == Some(self.id)
             && !session.has_unsaved_world_changes()
             && std::fs::metadata(&self.scene).is_ok_and(|metadata| {
-                metadata.len() == self.source.len() as u64
-                    && metadata.modified().ok() == self.modified
+                metadata.len() == self.source.len() as u64 && metadata.modified().ok() == self.modified
             })
     }
 
@@ -103,9 +98,7 @@ impl Input {
             .canonicalize()
             .map_err(|error| error.to_string())?;
         if !file.starts_with(self.project.join("assets"))
-            || file
-                .extension()
-                .is_none_or(|extension| extension != "acaciadata")
+            || file.extension().is_none_or(|extension| extension != "acaciadata")
         {
             return Err("Choose a LightingBakeProfile data asset inside assets.".into());
         }

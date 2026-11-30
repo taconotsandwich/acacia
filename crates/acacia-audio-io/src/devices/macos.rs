@@ -5,9 +5,8 @@ use std::thread::Thread;
 
 use block2::RcBlock;
 use objc2_core_audio::{
-    AudioObjectAddPropertyListenerBlock, AudioObjectPropertyAddress,
-    AudioObjectRemovePropertyListenerBlock, kAudioHardwarePropertyDefaultInputDevice,
-    kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDevices,
+    AudioObjectAddPropertyListenerBlock, AudioObjectPropertyAddress, AudioObjectRemovePropertyListenerBlock,
+    kAudioHardwarePropertyDefaultInputDevice, kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDevices,
     kAudioObjectPropertyElementMain, kAudioObjectPropertyScopeGlobal, kAudioObjectSystemObject,
 };
 
@@ -58,9 +57,7 @@ impl Notifications {
                 )
             };
             if status != 0 {
-                return Err(format!(
-                    "CoreAudio device notifications failed: OSStatus {status}"
-                ));
+                return Err(format!("CoreAudio device notifications failed: OSStatus {status}"));
             }
             owner.registered.push(address);
         }

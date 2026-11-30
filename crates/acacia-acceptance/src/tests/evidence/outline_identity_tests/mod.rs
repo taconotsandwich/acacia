@@ -1,8 +1,7 @@
 use super::tests::{accumulator_for_metadata, completion, metadata, tags_for};
 use crate::{
-    CapabilityExecutionDecision, GherkinScenarioId, ScenarioCaseId, ScenarioCaseMetadata,
-    ScenarioEvidenceCollector, ScenarioExecutionId, ScenarioMetadata, ScenarioOutcome,
-    ScenarioTeardownReport,
+    CapabilityExecutionDecision, GherkinScenarioId, ScenarioCaseId, ScenarioCaseMetadata, ScenarioEvidenceCollector,
+    ScenarioExecutionId, ScenarioMetadata, ScenarioOutcome, ScenarioTeardownReport,
 };
 
 fn outline_metadata(scenario_id: &str) -> ScenarioMetadata {
@@ -11,8 +10,7 @@ fn outline_metadata(scenario_id: &str) -> ScenarioMetadata {
         .into_iter()
         .enumerate()
         .map(|(index, case_id)| {
-            ScenarioCaseMetadata::reviewed(ScenarioCaseId::parse(case_id).unwrap(), 1 + index)
-                .unwrap()
+            ScenarioCaseMetadata::reviewed(ScenarioCaseId::parse(case_id).unwrap(), 1 + index).unwrap()
         })
         .collect();
     metadata
@@ -52,11 +50,7 @@ fn outline_rows_keep_distinct_running_completion_and_report_identities() {
     let mut accumulator = accumulator_for_metadata(metadata.clone());
     assert_eq!(accumulator.runnable_plans().len(), 2);
 
-    complete_row(
-        &mut accumulator,
-        &metadata,
-        &row(scenario_id, "second-case"),
-    );
+    complete_row(&mut accumulator, &metadata, &row(scenario_id, "second-case"));
     complete_row(&mut accumulator, &metadata, &row(scenario_id, "first-case"));
     accumulator.mark_run_finished();
 
@@ -114,10 +108,7 @@ fn one_outline_rows_completion_cannot_satisfy_another_row() {
     let error = accumulator
         .record_completion(
             &second,
-            completion(
-                &metadata,
-                CapabilityExecutionDecision::for_test(first, Vec::new()),
-            ),
+            completion(&metadata, CapabilityExecutionDecision::for_test(first, Vec::new())),
             ScenarioTeardownReport::successful_for_test(),
         )
         .unwrap_err();
@@ -128,8 +119,7 @@ fn one_outline_rows_completion_cannot_satisfy_another_row() {
 fn every_outline_plan_is_consumed_at_most_once() {
     let scenario_id = "runtime-outline-plan-001";
     let metadata = outline_metadata(scenario_id);
-    let collector =
-        ScenarioEvidenceCollector::for_test(accumulator_for_metadata(metadata)).unwrap();
+    let collector = ScenarioEvidenceCollector::for_test(accumulator_for_metadata(metadata)).unwrap();
     let first = row(scenario_id, "first-case");
     let second = row(scenario_id, "second-case");
 

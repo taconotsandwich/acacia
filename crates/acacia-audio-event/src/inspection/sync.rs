@@ -1,8 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    AudioBusBindingInspection, AudioEvents, AudioOwnerInspection, AudioStateGroupInspection,
-};
+use crate::{AudioBusBindingInspection, AudioEvents, AudioOwnerInspection, AudioStateGroupInspection};
 use acacia_audio_clock::BeatClock;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::event::bus_meters::AudioBusMeterInspection;
@@ -27,11 +25,7 @@ pub(super) fn capture(
     let state_groups = events.audio_state_group_inspection();
     let bus_bindings = events.audio_bus_binding_inspection();
     let bus_meters = events.audio_bus_meter_inspection();
-    if owners.is_empty()
-        && state_groups.is_empty()
-        && bus_bindings.is_empty()
-        && bus_meters.is_empty()
-    {
+    if owners.is_empty() && state_groups.is_empty() && bus_bindings.is_empty() && bus_meters.is_empty() {
         return None;
     }
     Some(SyncInspection {

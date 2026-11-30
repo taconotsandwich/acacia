@@ -29,8 +29,7 @@ fn workspace_catalog_is_exact_and_ordered() {
 /// asks the first import to rebuild it -- and never as a broken store.
 #[test]
 fn committed_sample_baselines_read_their_missing_outputs_as_stale() {
-    let target =
-        acacia_asset::ImportTarget::for_role("web", acacia_asset::ImportRole::Client).unwrap();
+    let target = acacia_asset::ImportTarget::for_role("web", acacia_asset::ImportRole::Client).unwrap();
     let dir = tempfile::tempdir().unwrap();
     for template in &load_catalog().unwrap().templates {
         let project = dir.path().join(&template.id);

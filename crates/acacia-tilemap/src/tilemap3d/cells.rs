@@ -42,8 +42,7 @@ impl TileCell3D {
 
     /// The cell's orientation; the identity for an empty cell.
     pub fn orientation(self) -> CellOrientation {
-        CellOrientation::new((self.0 >> ORIENTATION_SHIFT) as u8)
-            .expect("a packed cell holds a valid orientation")
+        CellOrientation::new((self.0 >> ORIENTATION_SHIFT) as u8).expect("a packed cell holds a valid orientation")
     }
 }
 
@@ -164,12 +163,7 @@ impl PartialEq for TileData3D {
                 .chunks
                 .iter()
                 .filter(|(_, chunk)| !chunk.is_empty())
-                .all(|(key, chunk)| {
-                    other
-                        .chunks
-                        .get(key)
-                        .is_some_and(|o| o.cells == chunk.cells)
-                })
+                .all(|(key, chunk)| other.chunks.get(key).is_some_and(|o| o.cells == chunk.cells))
     }
 }
 
@@ -235,11 +229,7 @@ impl TileData3D {
     /// outside the bounds grows them to hold it; clearing a cell outside
     /// them changes nothing. Fails, leaving the data unchanged, only when
     /// the grown bounds overflow `i32`.
-    pub fn set_tile(
-        &mut self,
-        cell: IVec3,
-        tile: TileCell3D,
-    ) -> Result<bool, TilemapBoundsError3D> {
+    pub fn set_tile(&mut self, cell: IVec3, tile: TileCell3D) -> Result<bool, TilemapBoundsError3D> {
         if !self.bounds.contains(cell) {
             if tile.is_empty() {
                 return Ok(false);
@@ -260,11 +250,7 @@ impl TileData3D {
     /// changed. Filling grows the bounds to hold `area`; clearing only
     /// touches the cells inside the bounds. Fails, leaving the data
     /// unchanged, when the grown bounds overflow `i32`.
-    pub fn box_fill(
-        &mut self,
-        area: BoundsInt,
-        tile: TileCell3D,
-    ) -> Result<bool, TilemapBoundsError3D> {
+    pub fn box_fill(&mut self, area: BoundsInt, tile: TileCell3D) -> Result<bool, TilemapBoundsError3D> {
         if area.is_empty() {
             return Ok(false);
         }
@@ -338,12 +324,10 @@ impl TileData3D {
         let before = self.chunks.len();
         self.chunks.retain(|_, chunk| !chunk.is_empty());
         let freed = self.chunks.len() != before;
-        let used = self
-            .used_cells()
-            .fold(BoundsInt::default(), |used, (cell, _)| {
-                used.encapsulate(cell)
-                    .expect("a box inside the bounds is representable")
-            });
+        let used = self.used_cells().fold(BoundsInt::default(), |used, (cell, _)| {
+            used.encapsulate(cell)
+                .expect("a box inside the bounds is representable")
+        });
         let resized = used != self.bounds;
         self.bounds = used;
         if freed || resized {

@@ -18,9 +18,7 @@ pub(crate) use gpu::DiffusionProfileGpu;
 mod table;
 pub(crate) use sync::sync_diffusion_profiles;
 
-pub use table::{
-    DIFFUSION_PROFILE_ENERGY, DIFFUSION_PROFILE_SLOTS, DiffusionProfileTable, GpuDiffusionProfile,
-};
+pub use table::{DIFFUSION_PROFILE_ENERGY, DIFFUSION_PROFILE_SLOTS, DiffusionProfileTable, GpuDiffusionProfile};
 
 /// How light scatters under a surface, authored as an `.acaciadata` file
 /// with `type = "acacia.material.diffusionprofile"`.
@@ -75,11 +73,7 @@ pub struct InvalidDiffusionProfile {
 
 impl fmt::Display for InvalidDiffusionProfile {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "diffusion profile {} must be {}",
-            self.field, self.requirement
-        )
+        write!(f, "diffusion profile {} must be {}", self.field, self.requirement)
     }
 }
 
@@ -89,9 +83,7 @@ impl DiffusionProfile {
     /// Check every field against what a profile accepts.
     pub fn validate(&self) -> Result<(), InvalidDiffusionProfile> {
         let fail = |field, requirement| Err(InvalidDiffusionProfile { field, requirement });
-        let unit = |color: Vec3| {
-            color.is_finite() && color.min_element() >= 0.0 && color.max_element() <= 1.0
-        };
+        let unit = |color: Vec3| color.is_finite() && color.min_element() >= 0.0 && color.max_element() <= 1.0;
         if !unit(self.scatter_color) {
             return fail("scatter_color", "finite, each channel between 0 and 1");
         }

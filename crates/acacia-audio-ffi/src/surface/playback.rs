@@ -80,8 +80,8 @@ pub use crate::device::geometry::acacia_audio_voice_get_geometry_occlusion;
 pub use crate::device::geometry::acacia_audio_voice_set_geometry_occlusion;
 pub use crate::device::global::{
     acacia_audio_get_dsp_time, acacia_audio_get_master_volume, acacia_audio_get_paused,
-    acacia_audio_get_speed_of_sound, acacia_audio_set_default_spatializer,
-    acacia_audio_set_master_volume, acacia_audio_set_paused, acacia_audio_set_speed_of_sound,
+    acacia_audio_get_speed_of_sound, acacia_audio_set_default_spatializer, acacia_audio_set_master_volume,
+    acacia_audio_set_paused, acacia_audio_set_speed_of_sound,
 };
 pub use crate::device::granular::acacia_audio_play_granular;
 pub use crate::device::granular::acacia_audio_play_granular_at;
@@ -93,27 +93,24 @@ pub use crate::device::granular::acacia_audio_voice_set_granular;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 #[cfg(feature = "dimension-2d")]
 pub use crate::device::listener::{
-    acacia_audio_listener2d_get_index, acacia_audio_listener2d_get_volume,
-    acacia_audio_listener2d_get_weight, acacia_audio_listener2d_set_index,
-    acacia_audio_listener2d_set_volume, acacia_audio_listener2d_set_weight,
+    acacia_audio_listener2d_get_index, acacia_audio_listener2d_get_volume, acacia_audio_listener2d_get_weight,
+    acacia_audio_listener2d_set_index, acacia_audio_listener2d_set_volume, acacia_audio_listener2d_set_weight,
 };
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 #[cfg(feature = "dimension-3d")]
 pub use crate::device::listener::{
-    acacia_audio_listener3d_get_index, acacia_audio_listener3d_get_volume,
-    acacia_audio_listener3d_get_weight, acacia_audio_listener3d_set_index,
-    acacia_audio_listener3d_set_volume, acacia_audio_listener3d_set_weight,
+    acacia_audio_listener3d_get_index, acacia_audio_listener3d_get_volume, acacia_audio_listener3d_get_weight,
+    acacia_audio_listener3d_set_index, acacia_audio_listener3d_set_volume, acacia_audio_listener3d_set_weight,
 };
 pub use crate::device::listeners::{
-    acacia_audio_get_listener, acacia_audio_get_listeners, acacia_audio_set_listener,
-    acacia_audio_voice_get_listeners, acacia_audio_voice_set_listeners,
+    acacia_audio_get_listener, acacia_audio_get_listeners, acacia_audio_set_listener, acacia_audio_voice_get_listeners,
+    acacia_audio_voice_set_listeners,
 };
 pub use crate::device::mixer::{
-    acacia_audio_mixer_get_bus_muted, acacia_audio_mixer_get_bus_paused,
-    acacia_audio_mixer_get_bus_soloed, acacia_audio_mixer_get_bus_volume,
-    acacia_audio_mixer_get_latency_compensation, acacia_audio_mixer_set_bus_muted,
-    acacia_audio_mixer_set_bus_paused, acacia_audio_mixer_set_bus_soloed,
-    acacia_audio_mixer_set_bus_volume, acacia_audio_mixer_set_latency_compensation,
+    acacia_audio_mixer_get_bus_muted, acacia_audio_mixer_get_bus_paused, acacia_audio_mixer_get_bus_soloed,
+    acacia_audio_mixer_get_bus_volume, acacia_audio_mixer_get_latency_compensation, acacia_audio_mixer_set_bus_muted,
+    acacia_audio_mixer_set_bus_paused, acacia_audio_mixer_set_bus_soloed, acacia_audio_mixer_set_bus_volume,
+    acacia_audio_mixer_set_latency_compensation,
 };
 pub use crate::device::modulation::acacia_audio_get_modulation_latency_frames;
 pub use crate::device::monitor::acacia_audio_voice_monitor_acquire;
@@ -153,9 +150,8 @@ pub use crate::device::playback::acacia_audio_play_at;
 #[cfg(feature = "dimension-2d")]
 pub use crate::device::playback::acacia_audio_play_at_2d;
 pub use crate::device::preset::{
-    acacia_audio_bus_apply_preset, acacia_audio_bus_get_preset_error,
-    acacia_audio_bus_get_preset_load_state, acacia_audio_voice_apply_preset,
-    acacia_audio_voice_get_preset_error, acacia_audio_voice_get_preset_load_state,
+    acacia_audio_bus_apply_preset, acacia_audio_bus_get_preset_error, acacia_audio_bus_get_preset_load_state,
+    acacia_audio_voice_apply_preset, acacia_audio_voice_get_preset_error, acacia_audio_voice_get_preset_load_state,
 };
 pub use crate::device::recording::acacia_audio_input_start_recording;
 pub use crate::device::recording::acacia_audio_mixer_start_recording;
@@ -202,8 +198,8 @@ pub use crate::device::source_graph_playback::acacia_audio_play_source_graph_att
 pub use crate::device::source_graph_playback::acacia_audio_source_graph_prepare;
 pub use crate::device::source_graph_playback::acacia_audio_source_graph_release;
 pub use crate::device::spatial::{
-    acacia_audio_voice_get_listener_occlusion, acacia_audio_voice_set_cone,
-    acacia_audio_voice_set_listener_occlusion, acacia_audio_voice_set_occlusion,
+    acacia_audio_voice_get_listener_occlusion, acacia_audio_voice_set_cone, acacia_audio_voice_set_listener_occlusion,
+    acacia_audio_voice_set_occlusion,
 };
 pub use crate::device::status::acacia_audio_get_diagnostics;
 pub use crate::device::status::acacia_audio_get_web_autoplay_resumed;
@@ -223,12 +219,11 @@ pub use crate::device::transport::acacia_audio_voice_set_loop_region;
 pub use crate::device::transport::acacia_audio_voice_set_looping;
 pub use crate::device::transport::acacia_audio_voice_stop_at;
 pub use crate::device::voice::{
-    acacia_audio_voice_get_pan, acacia_audio_voice_get_playback_rate,
-    acacia_audio_voice_get_position, acacia_audio_voice_get_state,
-    acacia_audio_voice_get_tape_speed, acacia_audio_voice_get_volume,
-    acacia_audio_voice_is_finished, acacia_audio_voice_key_off, acacia_audio_voice_pause,
-    acacia_audio_voice_resume, acacia_audio_voice_set_pan, acacia_audio_voice_set_playback_rate,
-    acacia_audio_voice_set_tape_speed, acacia_audio_voice_set_volume, acacia_audio_voice_stop,
+    acacia_audio_voice_get_pan, acacia_audio_voice_get_playback_rate, acacia_audio_voice_get_position,
+    acacia_audio_voice_get_state, acacia_audio_voice_get_tape_speed, acacia_audio_voice_get_volume,
+    acacia_audio_voice_is_finished, acacia_audio_voice_key_off, acacia_audio_voice_pause, acacia_audio_voice_resume,
+    acacia_audio_voice_set_pan, acacia_audio_voice_set_playback_rate, acacia_audio_voice_set_tape_speed,
+    acacia_audio_voice_set_volume, acacia_audio_voice_stop,
 };
 pub use crate::device::voice_mix::acacia_audio_voice_get_mix_matrix_gains;
 pub use crate::device::voice_mix::acacia_audio_voice_get_mix_matrix_info;
@@ -249,9 +244,7 @@ pub use crate::events::source::{
     acacia_audio_source2d_stop_all,
 };
 #[cfg(feature = "dimension-2d")]
-pub use crate::events::source::{
-    acacia_audio_source2d_get_attenuation_curve, acacia_audio_source2d_set_attenuation,
-};
+pub use crate::events::source::{acacia_audio_source2d_get_attenuation_curve, acacia_audio_source2d_set_attenuation};
 #[cfg(feature = "dimension-3d")]
 pub use crate::events::source::{
     acacia_audio_source3d_add, acacia_audio_source3d_clear_sound, acacia_audio_source3d_get,
@@ -260,6 +253,4 @@ pub use crate::events::source::{
     acacia_audio_source3d_stop_all,
 };
 #[cfg(feature = "dimension-3d")]
-pub use crate::events::source::{
-    acacia_audio_source3d_get_attenuation_curve, acacia_audio_source3d_set_attenuation,
-};
+pub use crate::events::source::{acacia_audio_source3d_get_attenuation_curve, acacia_audio_source3d_set_attenuation};

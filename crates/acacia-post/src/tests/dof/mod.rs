@@ -94,29 +94,17 @@ fn the_gather_takes_the_shape_of_the_lens_blades() {
     // A highlight's corner turns 30 degrees anticlockwise from straight up,
     // so the gather's turns 30 degrees anticlockwise from straight down: from
     // 90 to 60 degrees in a texture whose y runs down.
-    assert!(
-        near(params.blade_angle, 60f32.to_radians()),
-        "{}",
-        params.blade_angle
-    );
+    assert!(near(params.blade_angle, 60f32.to_radians()), "{}", params.blade_angle);
 
     // Half a turn more points the gather's corner the other way.
     camera.lens.blade_rotation = 210.0;
     let params = lens_params(&camera, 0.015).unwrap();
-    assert!(
-        near(params.blade_angle, 240f32.to_radians()),
-        "{}",
-        params.blade_angle
-    );
+    assert!(near(params.blade_angle, 240f32.to_radians()), "{}", params.blade_angle);
 
     // A rotation that is not finite leaves the blades unturned.
     camera.lens.blade_rotation = f32::NAN;
     let params = lens_params(&camera, 0.015).unwrap();
-    assert!(
-        near(params.blade_angle, 90f32.to_radians()),
-        "{}",
-        params.blade_angle
-    );
+    assert!(near(params.blade_angle, 90f32.to_radians()), "{}", params.blade_angle);
 }
 
 #[test]
@@ -199,8 +187,5 @@ fn the_blur_lands_in_the_scene_colour_before_tone_mapping() {
     let order = ["dof_setup", "dof_gather", "dof_composite", "tonemap"]
         .map(|name| names.iter().position(|&compiled| compiled == name));
     assert!(order.iter().all(Option::is_some), "passes {names:?}");
-    assert!(
-        order.windows(2).all(|pair| pair[0] < pair[1]),
-        "passes {names:?}"
-    );
+    assert!(order.windows(2).all(|pair| pair[0] < pair[1]), "passes {names:?}");
 }

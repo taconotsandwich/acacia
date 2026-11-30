@@ -40,16 +40,11 @@ pub fn field_error(component: &str, field: &str, message: impl Into<String>) -> 
 
 /// Reject a non-table component value with the wording every hand-written
 /// decoder used.
-pub fn expect_table<'a>(
-    value: &'a Value,
-    component: &str,
-) -> Result<&'a acacia_binary::Table, NodeError> {
-    value
-        .as_table()
-        .ok_or_else(|| NodeError::ComponentDeserialize {
-            component: component.to_string(),
-            message: "expected value table".to_string(),
-        })
+pub fn expect_table<'a>(value: &'a Value, component: &str) -> Result<&'a acacia_binary::Table, NodeError> {
+    value.as_table().ok_or_else(|| NodeError::ComponentDeserialize {
+        component: component.to_string(),
+        message: "expected value table".to_string(),
+    })
 }
 
 impl DescriptorField for bool {
@@ -113,21 +108,16 @@ impl DescriptorField for AssetId {
         let Some(text) = value.as_str() else {
             return Err(field_error(component, field, "must be an asset id string"));
         };
-        text.parse::<AssetId>().map_err(|error| {
-            field_error(
-                component,
-                field,
-                format!("must be a valid asset id: {error}"),
-            )
-        })
+        text.parse::<AssetId>()
+            .map_err(|error| field_error(component, field, format!("must be a valid asset id: {error}")))
     }
 }
 
 pub fn asset_reference_is_none(value: &Value) -> bool {
     value.as_integer() == Some(0)
-        || value.as_str().is_some_and(|text| {
-            text.is_empty() || text.parse::<AssetId>().ok() == Some(AssetId::NIL)
-        })
+        || value
+            .as_str()
+            .is_some_and(|text| text.is_empty() || text.parse::<AssetId>().ok() == Some(AssetId::NIL))
 }
 
 /// A handle is an asset reference on the wire and in the schema: only the
@@ -155,8 +145,7 @@ impl<T: Asset> DescriptorField for AssetRef<T> {
     fn descriptor_field_type() -> FieldType {
         FieldType::AssetRef {
             asset_type: Some(acacia_api_desc::DescriptorRef::new(
-                acacia_api_desc::DescriptorKey::new(T::TYPE_NAME)
-                    .expect("an asset type name is a descriptor key"),
+                acacia_api_desc::DescriptorKey::new(T::TYPE_NAME).expect("an asset type name is a descriptor key"),
             )),
         }
     }
@@ -189,11 +178,7 @@ macro_rules! float_field {
                 Value::Float(*self as f64)
             }
 
-            fn decode_field(
-                component: &str,
-                field: &str,
-                value: &Value,
-            ) -> Result<Self, NodeError> {
+            fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
                 value
                     .as_float()
                     .map(|value| value as $ty)
@@ -222,11 +207,7 @@ macro_rules! integer_field {
                 Value::Integer(*self as i64)
             }
 
-            fn decode_field(
-                component: &str,
-                field: &str,
-                value: &Value,
-            ) -> Result<Self, NodeError> {
+            fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
                 let raw = value
                     .as_integer()
                     .ok_or_else(|| field_error(component, field, "must be an integer"))?;

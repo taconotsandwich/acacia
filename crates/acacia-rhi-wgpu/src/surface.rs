@@ -1,18 +1,14 @@
 use std::sync::{Arc, atomic::Ordering};
 
 use acacia_rhi::{
-    CompositeAlphaMode, Extent3d, MemoryIntent, PresentMode, RhiError, RhiResult,
-    SharedSurfaceTarget, SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor,
-    SurfaceFrame, SurfaceFrameInfo, SurfaceHandle, SurfaceIssue, TextureDescriptor,
-    TextureDimension,
+    CompositeAlphaMode, Extent3d, MemoryIntent, PresentMode, RhiError, RhiResult, SharedSurfaceTarget,
+    SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, SurfaceHandle,
+    SurfaceIssue, TextureDescriptor, TextureDimension,
 };
 use parking_lot::Mutex;
 
 use crate::{
-    device::{
-        DeferredObject, DeferredResource, NativeSurface, NativeSurfaceFrame, NativeTexture,
-        WgpuDevice,
-    },
+    device::{DeferredObject, DeferredResource, NativeSurface, NativeSurfaceFrame, NativeTexture, WgpuDevice},
     formats::{rhi_texture_format, rhi_texture_usages, texture_format, texture_usages},
     lifecycle::remains_deferred,
 };
@@ -39,10 +35,7 @@ pub(crate) fn create_surface(
 }
 
 impl WgpuDevice {
-    pub(crate) fn create_surface_impl(
-        &self,
-        descriptor: SurfaceDescriptor,
-    ) -> RhiResult<SurfaceHandle> {
+    pub(crate) fn create_surface_impl(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle> {
         self.check_lost()?;
         let surface = create_surface(&self.instance, descriptor.target)?;
         if !self.adapter.is_surface_supported(&surface) {
@@ -57,10 +50,7 @@ impl WgpuDevice {
         })))
     }
 
-    pub(crate) fn surface_capabilities_impl(
-        &self,
-        surface: SurfaceHandle,
-    ) -> RhiResult<SurfaceCapabilities> {
+    pub(crate) fn surface_capabilities_impl(&self, surface: SurfaceHandle) -> RhiResult<SurfaceCapabilities> {
         self.check_lost()?;
         let surface = self.surfaces.lock().get_cloned(surface)?;
         let capabilities = surface.surface.get_capabilities(&self.adapter);
@@ -75,11 +65,7 @@ impl WgpuDevice {
                 .into_iter()
                 .filter_map(rhi_present_mode)
                 .collect(),
-            alpha_modes: capabilities
-                .alpha_modes
-                .into_iter()
-                .map(rhi_alpha_mode)
-                .collect(),
+            alpha_modes: capabilities.alpha_modes.into_iter().map(rhi_alpha_mode).collect(),
             usages: rhi_texture_usages(capabilities.usages),
             max_frame_latency: None,
         })
@@ -103,11 +89,7 @@ impl WgpuDevice {
                 reason: "desired maximum frame latency must be nonzero".into(),
             });
         }
-        if self
-            .surface_frames
-            .lock()
-            .any(|frame| frame.surface == handle)
-        {
+        if self.surface_frames.lock().any(|frame| frame.surface == handle) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface configuration",
                 reason: "cannot reconfigure a surface with an acquired frame".into(),
@@ -149,45 +131,31 @@ impl WgpuDevice {
             present_mode,
             desired_maximum_frame_latency: configuration.desired_maximum_frame_latency,
             alpha_mode,
-            view_formats: configuration
-                .view_formats
-                .iter()
-                .copied()
-                .map(texture_format)
-                .collect(),
+            view_formats: configuration.view_formats.iter().copied().map(texture_format).collect(),
         };
         surface.surface.configure(&self.device, &native);
         *surface.configuration.lock() = Some(configuration.clone());
         Ok(())
     }
 
-    pub(crate) fn acquire_surface_frame_impl(
-        &self,
-        surface_handle: SurfaceHandle,
-    ) -> RhiResult<SurfaceFrame> {
+    pub(crate) fn acquire_surface_frame_impl(&self, surface_handle: SurfaceHandle) -> RhiResult<SurfaceFrame> {
         self.check_lost()?;
-        if self
-            .surface_frames
-            .lock()
-            .any(|frame| frame.surface == surface_handle)
-        {
+        if self.surface_frames.lock().any(|frame| frame.surface == surface_handle) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface",
                 reason: "the surface already has an acquired frame".into(),
             });
         }
         let surface = self.surfaces.lock().get_cloned(surface_handle)?;
-        let configuration =
-            surface
-                .configuration
-                .lock()
-                .clone()
-                .ok_or_else(|| RhiError::InvalidDescriptor {
-                    object: "surface",
-                    reason: "surface must be configured before frame acquisition".into(),
-                })?;
-        let (native_frame, suboptimal) =
-            current_surface_texture(surface.surface.get_current_texture())?;
+        let configuration = surface
+            .configuration
+            .lock()
+            .clone()
+            .ok_or_else(|| RhiError::InvalidDescriptor {
+                object: "surface",
+                reason: "surface must be configured before frame acquisition".into(),
+            })?;
+        let (native_frame, suboptimal) = current_surface_texture(surface.surface.get_current_texture())?;
         let texture = self.textures.lock().insert(NativeTexture {
             value: native_frame.texture.clone(),
             descriptor: Arc::new(TextureDescriptor {
@@ -310,9 +278,7 @@ fn rhi_alpha_mode(value: wgpu::CompositeAlphaMode) -> CompositeAlphaMode {
     }
 }
 
-fn current_surface_texture(
-    result: wgpu::CurrentSurfaceTexture,
-) -> RhiResult<(wgpu::SurfaceTexture, bool)> {
+fn current_surface_texture(result: wgpu::CurrentSurfaceTexture) -> RhiResult<(wgpu::SurfaceTexture, bool)> {
     match result {
         wgpu::CurrentSurfaceTexture::Success(texture) => Ok((texture, false)),
         wgpu::CurrentSurfaceTexture::Suboptimal(texture) => Ok((texture, true)),

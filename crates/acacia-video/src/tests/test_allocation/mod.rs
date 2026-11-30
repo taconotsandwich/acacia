@@ -99,10 +99,7 @@ struct Measurement {
 #[cfg(any(test, feature = "counter-benchmarks"))]
 fn measure<T>(run: impl FnOnce() -> T) -> (T, Measurement) {
     MEASURING.with(|measuring| {
-        assert!(
-            !measuring.replace(true),
-            "allocation measurements cannot be nested"
-        );
+        assert!(!measuring.replace(true), "allocation measurements cannot be nested");
     });
     LARGEST.with(|largest| largest.set(0));
     ALLOCATED_BYTES.with(|allocated| allocated.set(0));

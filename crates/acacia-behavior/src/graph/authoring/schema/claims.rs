@@ -12,8 +12,7 @@ use acacia_graph::{GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElemen
 use acacia_graph::{GraphValue, NodeId};
 
 use super::super::catalog::{
-    BehaviorTaskCatalog, BehaviorTaskClaim, BehaviorTaskField, BehaviorTaskFieldKind,
-    BehaviorTaskType, enum_choice_key,
+    BehaviorTaskCatalog, BehaviorTaskClaim, BehaviorTaskField, BehaviorTaskFieldKind, BehaviorTaskType, enum_choice_key,
 };
 use super::super::keys::{BehaviorGraphDescriptorKeys as Keys, key_ref};
 use super::tasks::field_key;
@@ -25,11 +24,7 @@ struct Held {
     node: NodeId,
 }
 
-pub(super) fn check_claims(
-    catalog: &BehaviorTaskCatalog,
-    graph: &GraphDocument,
-    out: &mut GraphDiagnostics,
-) {
+pub(super) fn check_claims(catalog: &BehaviorTaskCatalog, graph: &GraphDocument, out: &mut GraphDiagnostics) {
     for parallel in &graph.nodes {
         if parallel.kind.key.as_str() != Keys::NODE_PARALLEL {
             continue;
@@ -94,11 +89,7 @@ fn claimed_by(
     let mut claimed = vec![claim_text(&own)];
     for with in &claim.with {
         let with = task.field(with)?;
-        claimed.push(
-            value_of(node, with)
-                .as_ref()
-                .map_or_else(String::new, claim_text),
-        );
+        claimed.push(value_of(node, with).as_ref().map_or_else(String::new, claim_text));
     }
     Some(claimed)
 }
@@ -122,10 +113,7 @@ fn holds(task: &BehaviorTaskType, node: &GraphNode, claim: &BehaviorTaskClaim) -
 
 fn value_of(node: &GraphNode, field: &BehaviorTaskField) -> Option<GraphValue> {
     let key = key_ref(&field_key(&field.name)).key;
-    node.properties
-        .get(&key)
-        .cloned()
-        .or_else(|| field.default.clone())
+    node.properties.get(&key).cloned().or_else(|| field.default.clone())
 }
 
 /// A value as a claim compares it. An asset is its id, whatever type it was

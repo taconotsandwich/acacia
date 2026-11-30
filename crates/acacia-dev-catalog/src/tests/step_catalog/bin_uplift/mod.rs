@@ -91,11 +91,7 @@ fn before(steps: &[CatalogStep]) -> BTreeMap<&str, BTreeSet<&str>> {
         .iter()
         .map(|step| {
             let mut seen = BTreeSet::new();
-            let mut queue = step
-                .dependencies
-                .iter()
-                .map(String::as_str)
-                .collect::<Vec<_>>();
+            let mut queue = step.dependencies.iter().map(String::as_str).collect::<Vec<_>>();
             while let Some(id) = queue.pop() {
                 if seen.insert(id)
                     && let Some(dependency) = by_id.get(id)
@@ -110,16 +106,9 @@ fn before(steps: &[CatalogStep]) -> BTreeMap<&str, BTreeSet<&str>> {
 
 /// The hosts on which `--jobs` may run the two steps at once, as (Linux,
 /// macOS): never when they share a resource or one waits for the other.
-fn beside(
-    one: &CatalogStep,
-    other: &CatalogStep,
-    before: &BTreeMap<&str, BTreeSet<&str>>,
-) -> (bool, bool) {
+fn beside(one: &CatalogStep, other: &CatalogStep, before: &BTreeMap<&str, BTreeSet<&str>>) -> (bool, bool) {
     let apart = one.id == other.id
-        || one
-            .resources
-            .iter()
-            .any(|resource| other.resources.contains(resource))
+        || one.resources.iter().any(|resource| other.resources.contains(resource))
         || before[one.id.as_str()].contains(other.id.as_str())
         || before[other.id.as_str()].contains(one.id.as_str());
     if apart {
@@ -144,9 +133,7 @@ fn unsafe_slots<'a>(
     before: &BTreeMap<&str, BTreeSet<&str>>,
     runner: bool,
 ) -> Vec<&'a Slot> {
-    if used.uses.is_empty()
-        || (done.writes.is_empty() && done.removes.is_empty() && done.clears.is_empty())
-    {
+    if used.uses.is_empty() || (done.writes.is_empty() && done.removes.is_empty() && done.clears.is_empty()) {
         return Vec::new();
     }
     let (linux, macos) = beside(user, other, before);
@@ -170,12 +157,11 @@ fn unsafe_slots<'a>(
             let writes = builds(done, slot);
             // A user that builds the bin two ways may run either.
             let differs = own.is_empty()
-                || writes.iter().any(|build| {
-                    matches!(build, Build::Opaque(_)) || own.iter().any(|mine| mine != build)
-                });
+                || writes
+                    .iter()
+                    .any(|build| matches!(build, Build::Opaque(_)) || own.iter().any(|mine| mine != build));
             let copies = **via == Via::Exec || !runner;
-            let replaces =
-                !writes.is_empty() && ((linux && differs) || (macos && (differs || copies)));
+            let replaces = !writes.is_empty() && ((linux && differs) || (macos && (differs || copies)));
             removes || replaces
         })
         .map(|(slot, _)| slot)
@@ -199,12 +185,7 @@ fn findings(steps: &[CatalogStep], effects: &[Effects], runner: bool) -> Vec<Str
 
 /// Each step that holds one of `lanes` and needs it not: without it, no
 /// pair with the step is unsafe.
-fn idle(
-    steps: &[CatalogStep],
-    effects: &[Effects],
-    runner: bool,
-    lanes: &BTreeSet<&str>,
-) -> Vec<String> {
+fn idle(steps: &[CatalogStep], effects: &[Effects], runner: bool, lanes: &BTreeSet<&str>) -> Vec<String> {
     let before = before(steps);
     let mut idle = Vec::new();
     for (step, own) in steps.iter().zip(effects) {
@@ -263,12 +244,7 @@ impl Live {
             .iter()
             .map(|step| {
                 let effects = reader.step(step);
-                errors.extend(
-                    effects
-                        .errors
-                        .iter()
-                        .map(|error| format!("{}: {error}", step.id)),
-                );
+                errors.extend(effects.errors.iter().map(|error| format!("{}: {error}", step.id)));
                 effects
             })
             .collect();
@@ -281,11 +257,7 @@ fn every_bin_a_step_runs_is_safe_from_the_steps_beside_it() {
     let live = Live::load();
     let steps = live_catalog_steps();
     let (effects, errors) = live.effects(&steps);
-    assert!(
-        errors.is_empty(),
-        "the guard cannot read:\n{}",
-        errors.join("\n")
-    );
+    assert!(errors.is_empty(), "the guard cannot read:\n{}", errors.join("\n"));
     let runner = macos_runner(&live.root);
     let found = findings(&steps, &effects, runner);
     assert!(
@@ -293,10 +265,7 @@ fn every_bin_a_step_runs_is_safe_from_the_steps_beside_it() {
         "steps that can replace or remove a bin another step runs, with no shared `resource=`:\n{}",
         found.join("\n")
     );
-    let lanes = BIN_LANES
-        .iter()
-        .map(|(_, lane)| *lane)
-        .collect::<BTreeSet<_>>();
+    let lanes = BIN_LANES.iter().map(|(_, lane)| *lane).collect::<BTreeSet<_>>();
     let idle = idle(&steps, &effects, runner, &lanes);
     assert!(
         idle.is_empty(),

@@ -1,9 +1,7 @@
 use acacia_app::MinimalPlugins;
 use acacia_core::{Asset, AssetId, AssetRef};
 use acacia_ecs::WorldAccess;
-use acacia_loader::{
-    AssetLoaderPlugin, AssetServer, MemoryProvider, Text, TextLoader, catalog::TomlCatalog,
-};
+use acacia_loader::{AssetLoaderPlugin, AssetServer, MemoryProvider, Text, TextLoader, catalog::TomlCatalog};
 use acacia_script_rs::{Awake, ScriptCtx, ScriptSeams, Start, Update, script};
 
 #[script]
@@ -111,14 +109,7 @@ dimension = "general"
     app.run_once();
     let entity = app.world.lookup_by_id(node).unwrap();
     let seams = ScriptSeams::default();
-    let cx = ScriptCtx::new(
-        entity,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(&app.world),
-        &seams,
-    );
+    let cx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&app.world), &seams);
     let observed = cx.get::<SceneAssetProbe>().unwrap().observations.clone();
     drop(cx);
     app.shutdown().unwrap();

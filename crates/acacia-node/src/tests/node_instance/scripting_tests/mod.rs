@@ -18,10 +18,7 @@ fn normalizes_node_override_and_added_node_layers_independently() {
     let mut descendant_scripts = acacia_binary::Table::new();
     descendant_scripts.insert("Game.Script".into(), nested_script(3));
     let mut descendant_override = acacia_binary::Table::new();
-    descendant_override.insert(
-        "scripts".into(),
-        acacia_binary::Value::Table(descendant_scripts),
-    );
+    descendant_override.insert("scripts".into(), acacia_binary::Value::Table(descendant_scripts));
     let mut node_overrides = acacia_binary::Table::new();
     node_overrides.insert(
         Uuid::from_u128(2).to_string(),
@@ -32,10 +29,7 @@ fn normalizes_node_override_and_added_node_layers_independently() {
     added.scripts.insert("Game.Script".into(), nested_script(4));
     let added = acacia_binary::to_value(added).unwrap();
     let mut structural = acacia_binary::Table::new();
-    structural.insert(
-        "added_nodes".into(),
-        acacia_binary::Value::Array(vec![added]),
-    );
+    structural.insert("added_nodes".into(), acacia_binary::Value::Array(vec![added]));
 
     root.overrides = Some(override_delta(acacia_binary::Table::from_iter([
         ("scripts".into(), acacia_binary::Value::Table(root_scripts)),
@@ -54,14 +48,12 @@ fn normalizes_node_override_and_added_node_layers_independently() {
         Some(2)
     );
     assert_eq!(
-        overrides["nodes"][Uuid::from_u128(2).to_string().as_str()]["scripts"]["Game.Script"]
-            ["Settings.Value"]
+        overrides["nodes"][Uuid::from_u128(2).to_string().as_str()]["scripts"]["Game.Script"]["Settings.Value"]
             .as_integer(),
         Some(3)
     );
     assert_eq!(
-        overrides["structural"]["added_nodes"].as_array().unwrap()[0]["scripts"]["Game.Script"]
-            ["Settings.Value"]
+        overrides["structural"]["added_nodes"].as_array().unwrap()[0]["scripts"]["Game.Script"]["Settings.Value"]
             .as_integer(),
         Some(4)
     );
@@ -88,8 +80,7 @@ fn normalizing_nested_fields_preserves_disabled_script_metadata() {
     assert!(!script.contains_key("Settings"));
     assert!(!crate::file::component_table_enabled(script));
     assert_eq!(
-        script[crate::file::COMPONENT_METADATA_TABLE][crate::file::COMPONENT_ENABLED_FIELD]
-            .as_bool(),
+        script[crate::file::COMPONENT_METADATA_TABLE][crate::file::COMPONENT_ENABLED_FIELD].as_bool(),
         Some(false)
     );
 }
@@ -99,9 +90,7 @@ fn normalizing_nested_fields_preserves_disabled_script_metadata() {
 fn field_aware_expansion_normalizes_source_and_override_before_merge() {
     let field_map = canonical_field_map();
     let mut source_root = node(10, "source", None);
-    source_root
-        .scripts
-        .insert("Game.Script".into(), nested_script(1));
+    source_root.scripts.insert("Game.Script".into(), nested_script(1));
     source_root.scripts.insert(
         "Unknown.Script".into(),
         acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
@@ -118,10 +107,7 @@ fn field_aware_expansion_normalizes_source_and_override_before_merge() {
     let mut override_fields = acacia_binary::Table::new();
     override_fields.insert("Settings.Value".into(), acacia_binary::Value::Integer(9));
     let mut script_overrides = acacia_binary::Table::new();
-    script_overrides.insert(
-        "Game.Script".into(),
-        acacia_binary::Value::Table(override_fields),
-    );
+    script_overrides.insert("Game.Script".into(), acacia_binary::Value::Table(override_fields));
     instance.overrides = Some(override_delta(acacia_binary::Table::from_iter([(
         "scripts".into(),
         acacia_binary::Value::Table(script_overrides),
@@ -147,16 +133,11 @@ fn field_aware_expansion_normalizes_source_and_override_before_merge() {
 fn field_aware_expansion_applies_overrides_stored_under_a_former_path() {
     let field_map = renamed_field_map(&["Config.Value", "Settings.Amount"]);
     let mut source_root = node(10, "source", None);
-    source_root
-        .scripts
-        .insert("Game.Script".into(), nested_script(1));
+    source_root.scripts.insert("Game.Script".into(), nested_script(1));
     let mut source_child = node(11, "child", Some(10));
     source_child.scripts.insert(
         "Game.Script".into(),
-        acacia_binary::Value::Table(table(&[(
-            "Settings.Amount",
-            acacia_binary::Value::Integer(2),
-        )])),
+        acacia_binary::Value::Table(table(&[("Settings.Amount", acacia_binary::Value::Integer(2))])),
     );
     let source = NodeFile {
         header: header(),
@@ -179,10 +160,7 @@ fn field_aware_expansion_applies_overrides_stored_under_a_former_path() {
         "nodes".into(),
         acacia_binary::Value::Table(table(&[(
             Uuid::from_u128(11).to_string().as_str(),
-            acacia_binary::Value::Table(table(&[(
-                "scripts",
-                acacia_binary::Value::Table(child_scripts),
-            )])),
+            acacia_binary::Value::Table(table(&[("scripts", acacia_binary::Value::Table(child_scripts))])),
         )])),
     );
     instance.overrides = Some(overrides);
@@ -200,11 +178,7 @@ fn field_aware_expansion_applies_overrides_stored_under_a_former_path() {
             .find(|node| &*node.name == name)
             .unwrap_or_else(|| panic!("expanded node {name}"));
         let script = node.scripts["Game.Script"].as_table().unwrap();
-        assert_eq!(
-            script["Settings.Value"].as_integer(),
-            Some(expected),
-            "{name}"
-        );
+        assert_eq!(script["Settings.Value"].as_integer(), Some(expected), "{name}");
         assert_eq!(
             script.keys().map(String::as_str).collect::<Vec<_>>(),
             ["Settings.Value"],
@@ -262,10 +236,7 @@ fn native_script_override_replaces_top_level_keys_shallowly() {
         "game::Enemy",
         table(&[
             ("speed", 9.into()),
-            (
-                "config",
-                acacia_binary::Value::Table(table(&[("x", 1.into())])),
-            ),
+            ("config", acacia_binary::Value::Table(table(&[("x", 1.into())]))),
         ]),
     ));
 
@@ -372,10 +343,7 @@ fn expand_all_instances_merges_native_scripts_without_field_map() {
         nodes: vec![source_root],
     };
     let mut inst = instance_of("proto.acacia", 0xF0);
-    inst.overrides = Some(script_override(
-        "game::Enemy",
-        table(&[("speed", 9.into())]),
-    ));
+    inst.overrides = Some(script_override("game::Enemy", table(&[("speed", 9.into())])));
     let world = NodeFile {
         header: header(),
         nodes: vec![inst],
@@ -396,9 +364,7 @@ fn field_map_path_passes_native_scripts_through_verbatim_and_shallow() {
     // managed script on the same node still normalizes + deep-merges.
     let field_map = canonical_field_map();
     let mut source_root = node(0x10, "Root", None);
-    source_root
-        .scripts
-        .insert("Game.Script".into(), nested_script(1));
+    source_root.scripts.insert("Game.Script".into(), nested_script(1));
     source_root.scripts.insert(
         "game::Native".into(),
         acacia_binary::Value::Table(table(&[
@@ -464,10 +430,7 @@ fn merged_native_script_round_trips_through_binary() {
         nodes: vec![source_root],
     };
     let mut inst = instance_of("p", 0xF0);
-    inst.overrides = Some(script_override(
-        "game::Enemy",
-        table(&[("speed", 9.into())]),
-    ));
+    inst.overrides = Some(script_override("game::Enemy", table(&[("speed", 9.into())])));
 
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
     let expanded = NodeFile {
@@ -486,9 +449,7 @@ fn merged_native_script_round_trips_through_binary() {
 #[test]
 fn native_layers_stored_under_former_keys_merge_into_the_renamed_fields() {
     let mut script_fields = acacia_script_fields::ScriptReferenceFieldRegistry::new();
-    script_fields
-        .register_script("game::Enemy", Vec::new())
-        .unwrap();
+    script_fields.register_script("game::Enemy", Vec::new()).unwrap();
     script_fields.register_former_keys(
         "game::Enemy",
         vec![

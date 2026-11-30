@@ -4,9 +4,8 @@ use acacia_ui_api::{UiCollectionFieldId, UiCollectionId, UiCommandError};
 use acacia_ui_layout::DirtyFlags;
 
 use crate::{
-    MountedUiInstance, UiBindingValue, UiCollectionChange, UiCollectionRecord, UiHandleRefusal,
-    UiSelectionKey, apply_presentation_collection_diff, presentation_collection,
-    replace_presentation_collection,
+    MountedUiInstance, UiBindingValue, UiCollectionChange, UiCollectionRecord, UiHandleRefusal, UiSelectionKey,
+    apply_presentation_collection_diff, presentation_collection, replace_presentation_collection,
 };
 
 const MARKUP: &str = r#"<html><head><ui-template name="row">
@@ -52,12 +51,7 @@ fn item(state: &MountedUiInstance, value: i64, local_id: &str) -> acacia_ui_api:
 #[test]
 fn local_selectors_use_live_state_inside_their_own_projected_record() {
     let mut state = mount();
-    replace_presentation_collection(
-        &mut state,
-        collection(),
-        vec![record(1, "first"), record(2, "second")],
-    )
-    .unwrap();
+    replace_presentation_collection(&mut state, collection(), vec![record(1, "first"), record(2, "second")]).unwrap();
     let row = item(&state, 2, "row");
     let field = state.resolve(item(&state, 2, "field")).unwrap();
     let label = state.resolve(item(&state, 2, "label")).unwrap();
@@ -68,9 +62,7 @@ fn local_selectors_use_live_state_inside_their_own_projected_record() {
     );
     assert_eq!(state.find_local_selector(field, "#label"), Some(label));
     assert_eq!(state.find_local_selector(field, "#list"), None);
-    let list = state
-        .resolve(state.element_handle("list").unwrap())
-        .unwrap();
+    let list = state.resolve(state.element_handle("list").unwrap()).unwrap();
     assert_eq!(state.find_local_selector(list, "#field"), None);
     assert_eq!(state.find_local_selector(field, "label["), None);
 }
@@ -78,43 +70,28 @@ fn local_selectors_use_live_state_inside_their_own_projected_record() {
 #[test]
 fn collection_bindings_write_both_text_slots_without_mutating_the_document() {
     let mut state = mount();
-    let authored_nodes = crate::test_support::fixture_dom(&state.document)
-        .nodes
-        .len();
+    let authored_nodes = crate::test_support::fixture_dom(&state.document).nodes.len();
     assert_eq!(
         replace_presentation_collection(&mut state, collection(), vec![record(1, "first")]),
         Ok(true)
     );
     for local_id in ["label", "field"] {
-        assert_eq!(
-            state.read_text(item(&state, 1, local_id)),
-            Ok(Some("first".into()))
-        );
+        assert_eq!(state.read_text(item(&state, 1, local_id)), Ok(Some("first".into())));
     }
     let field = state.resolve(item(&state, 1, "field")).unwrap();
     assert!(state.text_slot_of(field).is_some());
     assert_eq!(
-        crate::test_support::fixture_dom(&state.document)
-            .nodes
-            .len(),
+        crate::test_support::fixture_dom(&state.document).nodes.len(),
         authored_nodes
     );
     assert!(state.element_handle("label").is_none());
-    assert_eq!(
-        state.read_text(item(&state, 1, "position")),
-        Ok(Some("0".into()))
-    );
+    assert_eq!(state.read_text(item(&state, 1, "position")), Ok(Some("0".into())));
 }
 
 #[test]
 fn collection_reorder_keeps_keyed_handles_focus_selection_and_local_edits() {
     let mut state = mount();
-    replace_presentation_collection(
-        &mut state,
-        collection(),
-        vec![record(1, "first"), record(2, "second")],
-    )
-    .unwrap();
+    replace_presentation_collection(&mut state, collection(), vec![record(1, "first"), record(2, "second")]).unwrap();
     let field = item(&state, 1, "field");
     let node = state.resolve(field).unwrap();
     state.focused_node = Some(node);
@@ -139,14 +116,8 @@ fn collection_reorder_keeps_keyed_handles_focus_selection_and_local_edits() {
     assert_eq!(state.focused_node, Some(node));
     assert_eq!(state.read_text(field), Ok(Some("local edit".into())));
     assert_eq!(state.nodes[node as usize].scroll_offset, [0.0, 7.0]);
-    assert_eq!(
-        crate::presentation_selected_keys(&state, list),
-        Ok(vec![key(1)])
-    );
-    assert_eq!(
-        state.read_text(item(&state, 1, "position")),
-        Ok(Some("1".into()))
-    );
+    assert_eq!(crate::presentation_selected_keys(&state, list), Ok(vec![key(1)]));
+    assert_eq!(state.read_text(item(&state, 1, "position")), Ok(Some("1".into())));
     apply_presentation_collection_diff(
         &mut state,
         collection(),
@@ -211,10 +182,9 @@ fn invalid_collection_batches_leave_records_topology_and_damage_unchanged() {
     let mut missing = record(2, "second");
     missing.fields.pop();
     let mut unknown = record(2, "second");
-    unknown.fields.push((
-        UiCollectionFieldId::from_name("absent"),
-        UiBindingValue::Boolean(true),
-    ));
+    unknown
+        .fields
+        .push((UiCollectionFieldId::from_name("absent"), UiBindingValue::Boolean(true)));
     let mut wrong = record(2, "second");
     wrong.fields[0].1 = UiBindingValue::Number(f64::NAN);
     for records in [
@@ -225,10 +195,7 @@ fn invalid_collection_batches_leave_records_topology_and_damage_unchanged() {
         vec![wrong],
     ] {
         assert!(replace_presentation_collection(&mut state, collection(), records).is_err());
-        assert_eq!(
-            presentation_collection(&state, collection()),
-            Ok(original.clone())
-        );
+        assert_eq!(presentation_collection(&state, collection()), Ok(original.clone()));
         assert_eq!(state.nodes.len(), count);
         assert_eq!(state.read_text(label), Ok(Some("first".into())));
         assert!(state.nodes.iter().all(|node| node.dirty.is_empty()));
@@ -310,10 +277,7 @@ fn growing_a_collection_row_by_row_keeps_its_slot_ranges_few() {
         "{ranges} slot ranges for {ROWS} rows"
     );
     assert_eq!(state.resolve(first), Ok(node));
-    assert_eq!(
-        state.read_text(item(&state, ROWS - 1, "label")),
-        Ok(Some("row".into()))
-    );
+    assert_eq!(state.read_text(item(&state, ROWS - 1, "label")), Ok(Some("row".into())));
     records.remove(0);
     replace_presentation_collection(&mut state, collection(), records.clone()).unwrap();
     assert_eq!(state.resolve(first), Err(UiHandleRefusal::Stale));

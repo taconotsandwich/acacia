@@ -29,10 +29,7 @@ pub(super) fn collect_fixture_identity(
     for entry in entries {
         let path = entry.path();
         let metadata = fs::symlink_metadata(&path).map_err(|error| {
-            FixtureIsolationError::new(format!(
-                "inspect fixture identity entry {}: {error}",
-                path.display()
-            ))
+            FixtureIsolationError::new(format!("inspect fixture identity entry {}: {error}", path.display()))
         })?;
         let file_type = metadata.file_type();
         if file_type.is_symlink() {
@@ -61,28 +58,17 @@ pub(super) fn collect_fixture_identity(
         })?;
         let relative_path = canonical_relative_path(relative)?;
         let mut file = fs::File::open(&path).map_err(|error| {
-            FixtureIsolationError::new(format!(
-                "open fixture identity file {}: {error}",
-                path.display()
-            ))
+            FixtureIsolationError::new(format!("open fixture identity file {}: {error}", path.display()))
         })?;
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes).map_err(|error| {
-            FixtureIsolationError::new(format!(
-                "read fixture identity file {}: {error}",
-                path.display()
-            ))
+            FixtureIsolationError::new(format!("read fixture identity file {}: {error}", path.display()))
         })?;
         let after = file.metadata().map_err(|error| {
-            FixtureIsolationError::new(format!(
-                "reinspect fixture identity file {}: {error}",
-                path.display()
-            ))
+            FixtureIsolationError::new(format!("reinspect fixture identity file {}: {error}", path.display()))
         })?;
         let observed_mode = permission_mode(&metadata);
-        if !after.file_type().is_file()
-            || after.len() != bytes.len() as u64
-            || permission_mode(&after) != observed_mode
+        if !after.file_type().is_file() || after.len() != bytes.len() as u64 || permission_mode(&after) != observed_mode
         {
             return Err(FixtureIsolationError::new(format!(
                 "fixture identity file {} changed while being read",
@@ -146,16 +132,9 @@ fn canonical_relative_path(path: &Path) -> Result<String, FixtureIsolationError>
     let parts = path
         .components()
         .map(|component| {
-            component
-                .as_os_str()
-                .to_str()
-                .map(str::to_owned)
-                .ok_or_else(|| {
-                    FixtureIsolationError::new(format!(
-                        "fixture identity path {} is not valid UTF-8",
-                        path.display()
-                    ))
-                })
+            component.as_os_str().to_str().map(str::to_owned).ok_or_else(|| {
+                FixtureIsolationError::new(format!("fixture identity path {} is not valid UTF-8", path.display()))
+            })
         })
         .collect::<Result<Vec<_>, _>>()?;
     if parts.is_empty() {

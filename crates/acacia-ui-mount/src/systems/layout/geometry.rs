@@ -23,8 +23,7 @@ impl PlacementState {
     /// Marking holds at most one entry per node, and a prepared style write marks
     /// nodes without allocating, so a mount sets this room aside up front.
     pub fn reserve(&mut self, node_count: usize) {
-        self.dirty
-            .reserve(node_count.saturating_sub(self.dirty.len()));
+        self.dirty.reserve(node_count.saturating_sub(self.dirty.len()));
     }
 
     pub fn invalidate(&mut self, node: u32) {
@@ -72,22 +71,14 @@ fn depth(state: &MountedUiInstance, mut node: u32) -> usize {
 /// call follows fixed-point layout; unchanged child spaces end propagation.
 pub fn settle(state: &mut MountedUiInstance) {
     for node in state.layout_tree.take_layout_changes() {
-        state
-            .placements
-            .invalidate(state.layout_tree.node_data(node).dom_index);
+        state.placements.invalidate(state.layout_tree.node_data(node).dom_index);
     }
     if state.placements.dirty.is_empty() {
         return;
     }
-    state
-        .placements
-        .entries
-        .resize_with(state.node_count(), || None);
+    state.placements.entries.resize_with(state.node_count(), || None);
     let mut dirty = std::mem::take(&mut state.placements.dirty);
-    let mut pending: BTreeSet<_> = dirty
-        .drain()
-        .map(|node| (depth(state, node), node))
-        .collect();
+    let mut pending: BTreeSet<_> = dirty.drain().map(|node| (depth(state, node), node)).collect();
     // Back with its capacity, so the writes before the next layout don't allocate.
     state.placements.dirty = dirty;
     while let Some((depth, node)) = pending.pop_first() {
@@ -153,10 +144,7 @@ pub fn settle(state: &mut MountedUiInstance) {
         let child_space = |placement: &Placement| {
             (
                 placement.child_origin,
-                placement
-                    .drawing
-                    .content
-                    .map(|content| [content[0], content[1]]),
+                placement.drawing.content.map(|content| [content[0], content[1]]),
             )
         };
         let changed_space = old.as_ref().map(child_space) != new.as_ref().map(child_space);
@@ -179,13 +167,7 @@ pub fn settle(state: &mut MountedUiInstance) {
         }
         state.placements.entries[node as usize] = new;
         if changed_space {
-            pending.extend(
-                state
-                    .view()
-                    .children(node)
-                    .iter()
-                    .map(|&child| (depth + 1, child)),
-            );
+            pending.extend(state.view().children(node).iter().map(|&child| (depth + 1, child)));
         }
     }
 }

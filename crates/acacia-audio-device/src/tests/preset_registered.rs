@@ -57,30 +57,17 @@ fn named_preset_copies_typed_values_and_renders_after_unregister() {
         (3, DspValue::Data(Cow::Owned(vec![2, 7]))),
     ]);
     let prepared = preset
-        .prepare(
-            &processors,
-            RenderLimits::new(16, 2),
-            48_000,
-            &audio.memory(),
-        )
+        .prepare(&processors, RenderLimits::new(16, 2), 48_000, &audio.memory())
         .unwrap();
     let DspValue::Data(data) = &mut preset.parameters[3].1 else {
         unreachable!()
     };
     data.to_mut().fill(0);
-    assert_eq!(
-        prepared.effect().param(3),
-        Some(DspValue::Data(Cow::Borrowed(&[2, 7])))
-    );
+    assert_eq!(prepared.effect().param(3), Some(DspValue::Data(Cow::Borrowed(&[2, 7]))));
     drop(processors.lock().unregister(&mut audio, id).unwrap());
     assert!(
         preset
-            .prepare(
-                &processors,
-                RenderLimits::new(16, 2),
-                48_000,
-                &audio.memory()
-            )
+            .prepare(&processors, RenderLimits::new(16, 2), 48_000, &audio.memory())
             .is_err()
     );
     assert_eq!(counts.released.load(Ordering::Relaxed), 0);
@@ -120,10 +107,7 @@ fn wrong_preset_parameter_types_reject_before_factory_creation() {
         assert_eq!(counts.created.load(Ordering::Relaxed), 0);
         assert_eq!(memory.usage(None).reserved_bytes, retained);
     }
-    let preset = preset(vec![
-        (0, DspValue::Float(20.0)),
-        (1, DspValue::Integer(-99)),
-    ]);
+    let preset = preset(vec![(0, DspValue::Float(20.0)), (1, DspValue::Integer(-99))]);
     let prepared = preset
         .prepare(&processors, RenderLimits::new(16, 2), 48_000, &memory)
         .unwrap();
@@ -146,8 +130,7 @@ fn named_and_builtin_presets_round_trip_all_parameter_types() {
         ..Default::default()
     };
     let encoded = serde_json::to_vec(&authored).unwrap();
-    let decoded: acacia_audio_voice::voice::preset::AudioPreset =
-        serde_json::from_slice(&encoded).unwrap();
+    let decoded: acacia_audio_voice::voice::preset::AudioPreset = serde_json::from_slice(&encoded).unwrap();
     assert_eq!(decoded, authored);
     for effect in decoded.effects {
         effect.validate().unwrap();

@@ -23,12 +23,7 @@ impl AudioEvents {
             .loop_region
             .as_ref()
             .filter(|_| !instance.key_off)
-            .map(|region| {
-                (
-                    frame(f64::from(region.start), rate),
-                    frame(f64::from(region.end), rate),
-                )
-            })
+            .map(|region| (frame(f64::from(region.start), rate), frame(f64::from(region.end), rate)))
             .filter(|(start, end)| end > start);
         let mut cursor = frame(instance.timeline, rate);
         let mut sample = endpoint.saturating_sub(frames);
@@ -39,14 +34,8 @@ impl AudioEvents {
         }
         while frames > 0 {
             if let Some((start, end)) = region.filter(|(start, _)| cursor == *start) {
-                let skipped = self.skip_old_layered_cycles(
-                    instance,
-                    frames / (end - start),
-                    start,
-                    end,
-                    rate,
-                    emit_notices,
-                );
+                let skipped =
+                    self.skip_old_layered_cycles(instance, frames / (end - start), start, end, rate, emit_notices);
                 let skipped_frames = skipped * (end - start);
                 frames -= skipped_frames;
                 sample = sample.saturating_add(skipped_frames);
@@ -101,11 +90,7 @@ impl AudioEvents {
             .count() as u64;
         self.notices
             .record_dropped(skipped.saturating_mul(markers).saturating_mul(2));
-        if timeline
-            .actions
-            .iter()
-            .any(|action| in_loop(action.position_seconds))
-        {
+        if timeline.actions.iter().any(|action| in_loop(action.position_seconds)) {
             instance.timeline_actions.lost_markers();
         }
         skipped

@@ -41,10 +41,7 @@ impl World {
     /// Yield every entity whose activity in the hierarchy changed inside
     /// `read`, then every entity despawned inside it. An entity toggled more
     /// than once reports its state at the end of the window.
-    pub fn iter_activity_changes(
-        &self,
-        read: ChangeRead,
-    ) -> impl Iterator<Item = ActivityChange> + '_ {
+    pub fn iter_activity_changes(&self, read: ChangeRead) -> impl Iterator<Item = ActivityChange> + '_ {
         let rows = self
             .archetypes
             .active_ids()

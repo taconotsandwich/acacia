@@ -118,10 +118,7 @@ impl TerrainTool for HoleTool {
             for x in region.x..region.x_end() {
                 let world_x = tile_origin_x + x as f32 * texel_size;
                 let world_y = tile_origin_y + y as f32 * texel_size;
-                let intensity = brush.intensity_at(glam::Vec2::new(
-                    world_x - hit_point.x,
-                    world_y - hit_point.z,
-                ));
+                let intensity = brush.intensity_at(glam::Vec2::new(world_x - hit_point.x, world_y - hit_point.z));
                 if intensity < threshold {
                     continue;
                 }

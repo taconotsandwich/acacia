@@ -84,9 +84,7 @@ fn descriptor_round_trips() {
     world.add_component(e, p);
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
-    let v = (d.serialize_fn.as_ref().unwrap())(&world, e)
-        .unwrap()
-        .unwrap();
+    let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
 
     let loaded = world.spawn();
     (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
@@ -109,10 +107,7 @@ fn descriptor_ids_are_unchanged() {
 
 #[test]
 fn authored_default_is_unchanged() {
-    assert_eq!(
-        value_report(&Animator2D::default_component_value()),
-        DEFAULT_VALUE_PIN
-    );
+    assert_eq!(value_report(&Animator2D::default_component_value()), DEFAULT_VALUE_PIN);
 }
 
 /// A table carrying neither key decodes to an unbound animator running at the
@@ -170,8 +165,7 @@ fn speed_refuses_anything_but_a_number() {
         Value::Array(vec![Value::Float(2.0)]),
         Value::Table(Table::new()),
     ] {
-        let error = decode(authored(&id, authored_speed.clone()))
-            .expect_err("only a number sets a playback rate");
+        let error = decode(authored(&id, authored_speed.clone())).expect_err("only a number sets a playback rate");
 
         assert!(
             error.contains("field 'Speed' must be a float"),
@@ -184,11 +178,7 @@ fn speed_refuses_anything_but_a_number() {
 /// are refused separately, each with its own wording.
 #[test]
 fn clip_refuses_a_non_string_and_a_malformed_id() {
-    for authored_clip in [
-        Value::Integer(7),
-        Value::Boolean(false),
-        Value::Table(Table::new()),
-    ] {
+    for authored_clip in [Value::Integer(7), Value::Boolean(false), Value::Table(Table::new())] {
         let mut table = Table::new();
         table.insert("Clip".into(), authored_clip.clone());
         let error = decode(table).expect_err("only a string names a clip");
@@ -203,10 +193,7 @@ fn clip_refuses_a_non_string_and_a_malformed_id() {
     table.insert("Clip".into(), Value::String("not-an-asset-id".to_string()));
     let error = decode(table).expect_err("only a well-formed id names a clip");
 
-    assert!(
-        error.contains("field 'Clip' must be a valid asset id"),
-        "{error}"
-    );
+    assert!(error.contains("field 'Clip' must be a valid asset id"), "{error}");
 }
 
 /// Key lookup is exact: a lower-case spelling is not the authored key, so it is

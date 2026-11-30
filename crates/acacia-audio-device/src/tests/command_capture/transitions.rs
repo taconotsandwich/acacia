@@ -51,36 +51,23 @@ pub(super) fn waiting(
     at: u64,
     overlap: bool,
     policy: TransitionLatePolicy,
-) -> (
-    Box<VoiceTransition>,
-    Arc<AtomicBool>,
-    Arc<TransitionProgress>,
-) {
+) -> (Box<VoiceTransition>, Arc<AtomicBool>, Arc<TransitionProgress>) {
     let ready = Arc::new(AtomicBool::new(false));
     let start = Arc::new(
         GroupStart::new(
-            vec![
-                acacia_audio_voice::voice::stream::manual::PrimingSignal::new(
-                    Arc::clone(&ready),
-                    None,
-                ),
-            ],
+            vec![acacia_audio_voice::voice::stream::manual::PrimingSignal::new(
+                Arc::clone(&ready),
+                None,
+            )],
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap(),
     );
-    let progress = Arc::new(
-        TransitionProgress::new(
-            Arc::clone(&start),
-            at,
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .unwrap(),
-    );
+    let progress =
+        Arc::new(TransitionProgress::new(Arc::clone(&start), at, &acacia_audio_core::AudioMemory::default()).unwrap());
     (
         Box::new(VoiceTransition {
-            _storage: VoiceTransition::reserve(1, 1, &acacia_audio_core::AudioMemory::default())
-                .unwrap(),
+            _storage: VoiceTransition::reserve(1, 1, &acacia_audio_core::AudioMemory::default()).unwrap(),
             voices: vec![Some(prepared(90, 0.75, at))].into_boxed_slice(),
             old: Box::new([old]),
             start,
@@ -182,9 +169,7 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
             )
             .unwrap();
         run.render(200);
-        run.audio
-            .set_volume(voices[0], 0.6, Fade::linear(0.005))
-            .unwrap();
+        run.audio.set_volume(voices[0], 0.6, Fade::linear(0.005)).unwrap();
         run.render(4096);
         capture.stop();
         let log = capture.snapshot();
@@ -200,17 +185,12 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
 
 #[test]
 fn command_capture_replay_observes_late_transition_readiness_even_when_the_clock_stalls() {
-    for policy in [
-        TransitionLatePolicy::WaitForReady,
-        TransitionLatePolicy::KeepDeadline,
-    ] {
+    for policy in [TransitionLatePolicy::WaitForReady, TransitionLatePolicy::KeepDeadline] {
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         let old = old_voice(&mut run);
         let (transition, ready, _) = waiting(old, 0, false, policy);
-        run.audio
-            .try_send(AudioCommand::TransitionGroup(transition))
-            .unwrap();
+        run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
         for _ in 0..3 {
             run.render(17);
             run.mixer.clock.set_replay_sample(0);
@@ -231,11 +211,8 @@ fn command_capture_replay_cancels_queued_and_waiting_transitions_without_stoppin
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         let old = old_voice(&mut run);
-        let (transition, _, progress) =
-            waiting(old, 300, false, TransitionLatePolicy::WaitForReady);
-        run.audio
-            .try_send(AudioCommand::TransitionGroup(transition))
-            .unwrap();
+        let (transition, _, progress) = waiting(old, 300, false, TransitionLatePolicy::WaitForReady);
+        run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
         if installed {
             run.render(31);
         }
@@ -259,19 +236,16 @@ fn command_capture_replay_keeps_transition_instrument_readiness_and_pauses_indep
     let instrument_ready = Arc::new(AtomicBool::new(false));
     let instrument = Arc::new(
         GroupStart::new(
-            vec![
-                acacia_audio_voice::voice::stream::manual::PrimingSignal::new(
-                    Arc::clone(&instrument_ready),
-                    None,
-                ),
-            ],
+            vec![acacia_audio_voice::voice::stream::manual::PrimingSignal::new(
+                Arc::clone(&instrument_ready),
+                None,
+            )],
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap(),
     );
     transition._storage = VoiceTransition::reserve(2, 2, &run.audio.memory()).unwrap();
-    transition.voices =
-        vec![Some(prepared(90, 0.75, 11)), Some(prepared(91, 0.5, 11))].into_boxed_slice();
+    transition.voices = vec![Some(prepared(90, 0.75, 11)), Some(prepared(91, 0.5, 11))].into_boxed_slice();
     transition.old = vec![old, VoiceId(91)].into_boxed_slice();
     transition.bridge = Some(TransitionBridge {
         slot: 1,
@@ -282,37 +256,23 @@ fn command_capture_replay_keeps_transition_instrument_readiness_and_pauses_indep
         running: false,
         fading: false,
     });
-    run.audio
-        .try_send(AudioCommand::TransitionGroup(transition))
-        .unwrap();
+    run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
     run.render(17);
     instrument_ready.store(true, Ordering::Release);
     ready.store(true, Ordering::Release);
     run.render(23);
     run.audio
-        .try_send(AudioCommand::PauseVoice {
-            voice_id: VoiceId(90),
-        })
+        .try_send(AudioCommand::PauseVoice { voice_id: VoiceId(90) })
         .unwrap();
     run.render(71);
     run.audio
-        .try_send(AudioCommand::ResumeVoice {
-            voice_id: VoiceId(90),
-        })
+        .try_send(AudioCommand::ResumeVoice { voice_id: VoiceId(90) })
         .unwrap();
     run.render(193);
     capture.stop();
     let log = capture.snapshot();
     assert_eq!(log.status.unavailable, 0);
-    assert!(
-        recorded(&log)
-            .bridge
-            .as_ref()
-            .unwrap()
-            .readiness
-            .first_true
-            .is_some()
-    );
+    assert!(recorded(&log).bridge.as_ref().unwrap().readiness.first_true.is_some());
     assert_eq!(replay(log, &[1, 37, 93]), run.samples);
 }
 
@@ -325,41 +285,28 @@ fn command_capture_replay_preserves_rejected_transition_source_stops() {
         run.render(16);
         let (mut transition, _, _) = waiting(old, 16, overlap, TransitionLatePolicy::WaitForReady);
         transition.rate = 44100;
-        run.audio
-            .try_send(AudioCommand::TransitionGroup(transition))
-            .unwrap();
+        run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
         run.render(16);
         capture.stop();
         let log = capture.snapshot();
         assert_eq!(log.status.rejected, 1);
         assert_eq!(log.status.unavailable, 0);
-        assert_eq!(
-            run.samples[32..].iter().all(|sample| *sample == 0.0),
-            !overlap
-        );
+        assert_eq!(run.samples[32..].iter().all(|sample| *sample == 0.0), !overlap);
         assert_eq!(replay(log, &[11]), run.samples);
     }
 }
 
 #[test]
 fn command_capture_transition_decisions_preserve_cancellation_between_check_and_fade() {
-    let gate =
-        Arc::new(GroupStart::new(Vec::new(), &acacia_audio_core::AudioMemory::default()).unwrap());
-    let original = TransitionProgress::new(
-        Arc::clone(&gate),
-        100,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let gate = Arc::new(GroupStart::new(Vec::new(), &acacia_audio_core::AudioMemory::default()).unwrap());
+    let original = TransitionProgress::new(Arc::clone(&gate), 100, &acacia_audio_core::AudioMemory::default()).unwrap();
     original.cancellation.enable();
     original.fade_commit.enable();
     assert!(!original.cancellation_won());
     assert!(original.try_cancel());
     assert!(!original.commit_fade(90, 100));
     assert!(original.cancellation_won());
-    let failed =
-        acacia_audio_capture_api::ReplayFailure::new(&acacia_audio_core::AudioMemory::default())
-            .unwrap();
+    let failed = acacia_audio_capture_api::ReplayFailure::new(&acacia_audio_core::AudioMemory::default()).unwrap();
     let replay = TransitionProgress::replay(
         gate,
         100,
@@ -385,9 +332,7 @@ fn command_capture_transition_replay_rejects_missing_or_reversed_runtime_observa
     let old = old_voice(&mut run);
     let (transition, ready, _) = waiting(old, 0, false, TransitionLatePolicy::WaitForReady);
     ready.store(true, Ordering::Release);
-    run.audio
-        .try_send(AudioCommand::TransitionGroup(transition))
-        .unwrap();
+    run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
     run.render(64);
     capture.stop();
     let log = capture.snapshot();
@@ -402,8 +347,7 @@ fn command_capture_transition_replay_rejects_missing_or_reversed_runtime_observa
         panic!("transition")
     };
     transition.readiness = Default::default();
-    let mut replay =
-        AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut replay = AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()).unwrap();
     assert!(replay.render(&mut [0.0; 128]).is_err());
     assert!(replay.render(&mut [0.0; 128]).is_err());
     let trace = acacia_audio_capture_api::DecisionTrace::default();
@@ -538,11 +482,8 @@ fn command_capture_transition_outcomes_after_capture_stop_do_not_change_the_reco
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         let old = old_voice(&mut run);
-        let (transition, ready, progress) =
-            waiting(old, 0, false, TransitionLatePolicy::WaitForReady);
-        run.audio
-            .try_send(AudioCommand::TransitionGroup(transition))
-            .unwrap();
+        let (transition, ready, progress) = waiting(old, 0, false, TransitionLatePolicy::WaitForReady);
+        run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
         run.render(64);
         capture.stop();
         let waiting = capture.snapshot();

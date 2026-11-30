@@ -18,10 +18,7 @@ fn same_cluster_query_matches_flat_a_star() {
     // Total length should be very close to the straight-line distance on a
     // flat quad. Allow a healthy slack for funnel inefficiencies on small
     // polygons.
-    assert!(
-        (length - direct).abs() < 1.0,
-        "expected length ~{direct}, got {length}"
-    );
+    assert!((length - direct).abs() < 1.0, "expected length ~{direct}, got {length}");
 }
 
 /// Equivalence test 2: a manually-clustered 3-polygon chain (each polygon in
@@ -84,10 +81,7 @@ fn cross_cluster_path_on_dumbbell_baked_mesh() {
         "expected multiple clusters from a large-surface bake, got {}",
         mesh.cluster_count()
     );
-    assert!(
-        !mesh.cluster_portals().is_empty(),
-        "expected portals between clusters"
-    );
+    assert!(!mesh.cluster_portals().is_empty(), "expected portals between clusters");
     let query = NavMeshQuery3D::new(Arc::new(mesh));
     let start = Vec3::new(2.0, 0.0, 2.0);
     let goal = Vec3::new(78.0, 0.0, 78.0);
@@ -99,10 +93,7 @@ fn cross_cluster_path_on_dumbbell_baked_mesh() {
     // The path must be at least the straight-line distance and shouldn't
     // detour wildly on a flat surface.
     assert!(length >= direct - 1e-3, "length {length} too short");
-    assert!(
-        length <= direct * 1.2,
-        "length {length} too far from direct {direct}"
-    );
+    assert!(length <= direct * 1.2, "length {length} too far from direct {direct}");
     assert!(path.waypoints().len() >= 2);
 }
 

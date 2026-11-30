@@ -1,8 +1,7 @@
 use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{
-    AudioError, channels::AmbisonicFormat, channels::SpeakerLayout, clip::AudioClip,
-    clip::AudioClipData,
+    AudioError, channels::AmbisonicFormat, channels::SpeakerLayout, clip::AudioClip, clip::AudioClipData,
 };
 
 use acacia_audio_spatial::{
@@ -15,9 +14,7 @@ use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_spatial::AmbisonicOptions;
-use acacia_audio_voice::{
-    voice::stream::streaming_voice_with_latency, voice::time_stretch::TimeStretchOptions,
-};
+use acacia_audio_voice::{voice::stream::streaming_voice_with_latency, voice::time_stretch::TimeStretchOptions};
 use crossbeam_channel::Receiver;
 use glam::Vec3;
 
@@ -36,13 +33,7 @@ fn engine(capacity: usize) -> (AudioState, MixerEngine, Receiver<AudioCommand>) 
 }
 
 fn clip(frame: &[f32]) -> AudioClip {
-    AudioClip::buffered(
-        frame.repeat(8192).into(),
-        48_000,
-        frame.len() as u16,
-        8192,
-        0.0,
-    )
+    AudioClip::buffered(frame.repeat(8192).into(), 48_000, frame.len() as u16, 8192, 0.0)
 }
 
 fn render(mixer: &mut MixerEngine, rx: &Receiver<AudioCommand>, output: &mut [f32]) {
@@ -72,11 +63,7 @@ fn listeners(audio: &AudioState, soundfield: bool) {
                 Some(AudioListener {
                     state: ListenerState {
                         position,
-                        forward: if soundfield && index == 7 {
-                            -Vec3::Z
-                        } else {
-                            Vec3::Z
-                        },
+                        forward: if soundfield && index == 7 { -Vec3::Z } else { Vec3::Z },
                         ..Default::default()
                     },
                     ..Default::default()
@@ -127,25 +114,13 @@ fn listener_occlusion_controls_are_transactional_and_validate_scheduled_handles(
             }),
         ),
     ] {
-        assert!(
-            audio
-                .set_listener_occlusion(voice, listener, value)
-                .is_err()
-        );
+        assert!(audio.set_listener_occlusion(voice, listener, value).is_err());
     }
     mixer.apply_command(rx.recv().unwrap()).unwrap();
-    audio
-        .set_listener_occlusion(voice, 7, Some(blocked()))
-        .unwrap();
-    assert_eq!(
-        audio.voice_listener_occlusion(voice, 7).unwrap(),
-        Some(blocked())
-    );
+    audio.set_listener_occlusion(voice, 7, Some(blocked())).unwrap();
+    assert_eq!(audio.voice_listener_occlusion(voice, 7).unwrap(), Some(blocked()));
     assert!(audio.set_listener_occlusion(voice, 7, None).is_err());
-    assert_eq!(
-        audio.voice_listener_occlusion(voice, 7).unwrap(),
-        Some(blocked())
-    );
+    assert_eq!(audio.voice_listener_occlusion(voice, 7).unwrap(), Some(blocked()));
     let mut output = [0.0; 512];
     render(&mut mixer, &rx, &mut output);
     assert_eq!(
@@ -171,10 +146,7 @@ fn listener_occlusion_controls_are_transactional_and_validate_scheduled_handles(
             .unwrap();
         render(&mut mixer, &rx, &mut output);
     }
-    assert_eq!(
-        mixer.active_voices.get(&voice).unwrap().listener_occlusion[0],
-        None
-    );
+    assert_eq!(mixer.active_voices.get(&voice).unwrap().listener_occlusion[0], None);
     audio.set_listener_occlusion(voice, 7, None).unwrap();
     render(&mut mixer, &rx, &mut output);
     assert_eq!(audio.voice_listener_occlusion(voice, 7).unwrap(), None);
@@ -198,9 +170,7 @@ fn point_listener_occlusion_leaves_the_clear_path_and_manual_filter_independent(
             },
         )
         .unwrap();
-    audio
-        .set_listener_occlusion(voice, 0, Some(blocked()))
-        .unwrap();
+    audio.set_listener_occlusion(voice, 0, Some(blocked())).unwrap();
     let mut output = [0.0; 4096];
     render(&mut mixer, &rx, &mut output);
     close(&output[4094..], [0.175, 0.5]);
@@ -268,18 +238,14 @@ fn ambisonic_listener_occlusion_filters_before_combining_orientations() {
                 } else {
                     audio.play(&source, &options).unwrap()
                 };
-                audio
-                    .set_listener_occlusion(voice, 0, Some(blocked()))
-                    .unwrap();
+                audio.set_listener_occlusion(voice, 0, Some(blocked())).unwrap();
                 let mut output = [0.0; 4096];
                 render(&mut mixer, &rx, &mut output);
                 close(&output[4094..], [0.175, 0.5]);
                 audio.set_listener_occlusion(voice, 0, None).unwrap();
                 render(&mut mixer, &rx, &mut output[..2]);
                 close(&output[..2], [0.5, 0.5]);
-                audio
-                    .set_listener_occlusion(voice, 7, Some(blocked()))
-                    .unwrap();
+                audio.set_listener_occlusion(voice, 7, Some(blocked())).unwrap();
                 render(&mut mixer, &rx, &mut output);
                 close(&output[4094..], [0.5, 0.175]);
                 drop(writer);
@@ -302,9 +268,7 @@ fn listener_occlusion_removed_slots_reset_their_filter_history() {
             },
         )
         .unwrap();
-    audio
-        .set_listener_occlusion(voice, 0, Some(blocked()))
-        .unwrap();
+    audio.set_listener_occlusion(voice, 0, Some(blocked())).unwrap();
     let mut output = [0.0; 4096];
     render(&mut mixer, &rx, &mut output);
     let previous = audio.listener(0).unwrap();
@@ -369,9 +333,7 @@ fn ambisonic_listener_paths_preserve_speaker_width_during_tape_playback() {
             };
             mixer.apply_command(command).unwrap();
             audio.set_tape_speed(voice, 0.75, Fade::NONE).unwrap();
-            audio
-                .set_listener_occlusion(voice, 0, Some(blocked()))
-                .unwrap();
+            audio.set_listener_occlusion(voice, 0, Some(blocked())).unwrap();
             let mut expected = vec![0.0; channels];
             AmbisonicFormat::Ambix
                 .decoding_matrix(&layout)
@@ -380,14 +342,13 @@ fn ambisonic_listener_paths_preserve_speaker_width_during_tape_playback() {
                 .unwrap();
             let mut output = vec![0.0; channels * 97];
             for _ in 0..16 {
-                let operations =
-                    acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                        for command in rx.try_iter() {
-                            mixer.apply_command(command).unwrap();
-                        }
-                        mixer.render(&mut output, 97, channels, 48_000);
-                        mixer.advance_clock(97);
-                    });
+                let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                    for command in rx.try_iter() {
+                        mixer.apply_command(command).unwrap();
+                    }
+                    mixer.render(&mut output, 97, channels, 48_000);
+                    mixer.advance_clock(97);
+                });
                 assert_eq!((operations.allocations, operations.deallocations), (0, 0));
             }
             for (actual, expected) in output[output.len() - channels..].iter().zip(expected) {

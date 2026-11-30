@@ -94,9 +94,7 @@ impl ScriptCtx<'_> {
             .filter(|table| table.has_component(id))
             .flat_map(|table| table.rows().map(|(_, entity)| entity))
             .filter(|&node| !active_only || cell.is_active_in_hierarchy(node))
-            .filter(|&node| {
-                read_component::<Name>(cell, node, id).is_some_and(|value| value.0 == name)
-            })
+            .filter(|&node| read_component::<Name>(cell, node, id).is_some_and(|value| value.0 == name))
             .min_by_key(|entity| entity.index())
     }
 

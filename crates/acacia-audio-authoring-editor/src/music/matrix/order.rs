@@ -3,8 +3,8 @@
 
 use acacia_audio::Fade;
 use acacia_audio_event_model::{
-    music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer,
-    music_switch::MusicTransitionRule, stinger::MusicSync,
+    music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer, music_switch::MusicTransitionRule,
+    stinger::MusicSync,
 };
 
 use super::super::fields::fade_text;
@@ -15,11 +15,7 @@ const DEFAULT_SIDE: &str = "(default)";
 
 /// The rows of every rule that fits a move, the one the runtime follows first.
 /// Each next one is what `rule_for` would pick were those before it gone.
-pub(in crate::music) fn applicable(
-    switch: &MusicSwitchContainer,
-    from: Option<&str>,
-    to: Option<&str>,
-) -> Vec<usize> {
+pub(in crate::music) fn applicable(switch: &MusicSwitchContainer, from: Option<&str>, to: Option<&str>) -> Vec<usize> {
     let mut rest = switch.clone();
     let mut rows: Vec<usize> = (0..switch.rules.len()).collect();
     let mut order = Vec::new();
@@ -82,10 +78,7 @@ fn followed(switch: &MusicSwitchContainer, from: Option<&str>, to: Option<&str>)
         }
         .to_owned(),
     );
-    if let Some(tied) = passed
-        .first()
-        .filter(|next| named_sides(&switch.rules[**next]) == rank)
-    {
+    if let Some(tied) = passed.first().filter(|next| named_sides(&switch.rules[**next]) == rank) {
         lines.push(format!(
             "Rule {} ranks the same; the earlier in the list wins.",
             tied + 1
@@ -101,11 +94,7 @@ fn followed(switch: &MusicSwitchContainer, from: Option<&str>, to: Option<&str>)
 
 /// What a typed side means to the runtime: a case's label, or None for content no
 /// case holds. A label with no case plays the default, as `(default)` says.
-fn side<'a>(
-    labels: &[String],
-    switch: &'a MusicSwitchContainer,
-    text: &str,
-) -> Result<Option<&'a str>, String> {
+fn side<'a>(labels: &[String], switch: &'a MusicSwitchContainer, text: &str) -> Result<Option<&'a str>, String> {
     let text = text.trim();
     if let Some(case) = switch.cases.iter().find(|case| case.label.trim() == text) {
         return Ok(Some(&case.label));
@@ -121,12 +110,7 @@ fn side<'a>(
 
 /// The panel's answer for a typed pair: what plays on each side of `labels`, and
 /// the rule the runtime follows between them.
-pub(in crate::music) fn answer(
-    labels: &[String],
-    switch: &MusicSwitchContainer,
-    from: &str,
-    to: &str,
-) -> String {
+pub(in crate::music) fn answer(labels: &[String], switch: &MusicSwitchContainer, from: &str, to: &str) -> String {
     if from.trim().is_empty() || to.trim().is_empty() {
         return "Name a from and a to, and this says which rule the runtime follows.".to_owned();
     }
@@ -147,10 +131,7 @@ pub(in crate::music) fn answer(
     if plays(from) == plays(to) {
         lines.push("Both sides play the same, so nothing moves and no rule fires.".to_owned());
     } else if plays(from).is_none() {
-        lines.push(
-            "Nothing plays on the from side, so the destination starts with no rule applied."
-                .to_owned(),
-        );
+        lines.push("Nothing plays on the from side, so the destination starts with no rule applied.".to_owned());
     } else {
         lines.extend(followed(switch, from, to));
         if plays(to).is_none() {

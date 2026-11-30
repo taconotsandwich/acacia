@@ -18,8 +18,7 @@ fn locked_inspector_retains_world_target_when_asset_selection_changes() {
     state.set_inspector_locked(true);
     state.select_asset("image");
     let snapshot = state.snapshot();
-    let panel =
-        InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
+    let panel = InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
     assert_eq!(panel.target.id, "camera");
     assert_eq!(panel.target.name, "Camera");
     assert_eq!(panel.target.target_type, "node");
@@ -58,32 +57,14 @@ fn asset_selection_changes_clear_structure_identity_without_undoing_view_prefere
     session.presentation_mut().asset_structure.filter = "search".into();
     session.presentation_mut().asset_structure.toggle("parent");
     session.select_asset("b");
-    assert!(
-        session
-            .presentation()
-            .structure_selection
-            .element_id
-            .is_empty()
-    );
+    assert!(session.presentation().structure_selection.element_id.is_empty());
     assert_eq!(session.presentation().structure_selection.asset_id, "b");
     session.undo();
     let snapshot = session.snapshot();
     assert_eq!(snapshot.selected_asset_id, "a");
-    assert!(
-        snapshot
-            .presentation
-            .structure_selection
-            .element_id
-            .is_empty()
-    );
+    assert!(snapshot.presentation.structure_selection.element_id.is_empty());
     assert_eq!(snapshot.presentation.asset_structure.filter, "search");
-    assert!(
-        snapshot
-            .presentation
-            .asset_structure
-            .collapsed
-            .contains("parent")
-    );
+    assert!(snapshot.presentation.asset_structure.collapsed.contains("parent"));
 }
 
 #[test]
@@ -137,10 +118,6 @@ dimension = "general"
     let panel = InspectorPanel::from_snapshot(&snapshot, &other_structure);
     assert_eq!(panel.target.name, "Root");
     assert_eq!(panel.target.id, "22222222-2222-4222-8222-222222222222");
-    let local_node = panel
-        .rows
-        .iter()
-        .find(|row| row.name == "Local Node")
-        .unwrap();
+    let local_node = panel.rows.iter().find(|row| row.name == "Local Node").unwrap();
     assert_eq!(local_node.value, "Root");
 }

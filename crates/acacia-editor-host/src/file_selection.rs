@@ -1,20 +1,12 @@
 use std::path::{Path, PathBuf};
 
 use acacia_editor::project_paths::project_relative_path;
-use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
-};
+use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 
 enum Target {
     Import,
-    Move {
-        id: String,
-        source: String,
-    },
-    SaveWorld {
-        document: String,
-        roots: Vec<String>,
-    },
+    Move { id: String, source: String },
+    SaveWorld { document: String, roots: Vec<String> },
 }
 
 pub struct FileSelection {
@@ -60,13 +52,11 @@ impl FileSelection {
     }
 
     pub fn finish(self, session: &mut EditorSession, picked: &Path) -> EditorCommandResult {
-        if Path::new(session.project_path()) != self.directory
-            || session.play_session_state().is_active()
-        {
+        if Path::new(session.project_path()) != self.directory || session.play_session_state().is_active() {
             return stale_selection();
         }
-        let argument = project_relative_path(&self.directory, picked)
-            .unwrap_or_else(|| picked.to_string_lossy().into_owned());
+        let argument =
+            project_relative_path(&self.directory, picked).unwrap_or_else(|| picked.to_string_lossy().into_owned());
         match self.target {
             Target::Import => session.import_asset(&argument),
             Target::Move { id, source } => {
@@ -81,9 +71,7 @@ impl FileSelection {
                 session.move_asset(&id, &argument)
             }
             Target::SaveWorld { document, roots } => {
-                if session.world_document_path() != Some(document.as_str())
-                    || world_roots(session) != roots
-                {
+                if session.world_document_path() != Some(document.as_str()) || world_roots(session) != roots {
                     return stale_selection();
                 }
                 session.save_world_as(&argument)
@@ -151,8 +139,6 @@ pub fn selected_asset_paths(session: &EditorSession) -> Option<(String, PathBuf)
 }
 
 pub fn asset_source_path(project_root: &Path, asset_path: &str) -> PathBuf {
-    let source = asset_path
-        .split_once('#')
-        .map_or(asset_path, |(source, _)| source);
+    let source = asset_path.split_once('#').map_or(asset_path, |(source, _)| source);
     project_root.join(source)
 }

@@ -12,20 +12,19 @@ use {
 use super::super::entity::NetworkEntityId;
 use super::super::script::{PreparedScriptStorageApply, ScriptReplicationCatalog};
 use super::super::script_reference::{
-    NetworkReferenceApplyContext, NetworkReferenceMap,
-    resolve_script_reference_fields_in_transaction,
+    NetworkReferenceApplyContext, NetworkReferenceMap, resolve_script_reference_fields_in_transaction,
 };
 use super::EcsIrClientApplyError;
 use super::plan::{
-    EntityMutationInput, EntityPlan, EntityTarget, ReferencePlan, RemovalPlan, ScriptOwnership,
-    ScriptStorageWrite, TouchedScript,
+    EntityMutationInput, EntityPlan, EntityTarget, ReferencePlan, RemovalPlan, ScriptOwnership, ScriptStorageWrite,
+    TouchedScript,
 };
 use super::schema::{CompiledRequirementPlan, MetadataSnapshot};
 
 mod storage;
 use storage::{
-    collect_present_scripts, complete_reference_payload, pending_origin, read_fixed_blob,
-    remove_pending_script, retirement_identities, script_has_references, seed_dynamic_defaults,
+    collect_present_scripts, complete_reference_payload, pending_origin, read_fixed_blob, remove_pending_script,
+    retirement_identities, script_has_references, seed_dynamic_defaults,
 };
 
 pub(super) fn ensure_alive(
@@ -126,8 +125,7 @@ pub(super) fn prepare_entity(
     };
     for script in &incoming {
         let script_type_id = script.key.script_type_id();
-        if present_scripts.contains(&script_type_id) && !current_ownership.contains(script_type_id)
-        {
+        if present_scripts.contains(&script_type_id) && !current_ownership.contains(script_type_id) {
             return Err(EcsIrClientApplyError::LocalScriptCollision {
                 entity: network_id,
                 script_type_id,
@@ -148,9 +146,7 @@ pub(super) fn prepare_entity(
     let network_closure = requirements.closure(next_direct.iter().copied())?;
     let next_automatic = network_closure
         .iter()
-        .filter(|script_type_id| {
-            !next_direct.contains(script_type_id) && !local_closure.contains(script_type_id)
-        })
+        .filter(|script_type_id| !next_direct.contains(script_type_id) && !local_closure.contains(script_type_id))
         .copied()
         .collect::<BTreeSet<_>>();
     let next_ownership = ScriptOwnership {
@@ -158,29 +154,23 @@ pub(super) fn prepare_entity(
         automatic: next_automatic,
     };
     next_ownership.validate(network_id)?;
-    let post_scripts = local_closure
-        .union(&network_closure)
-        .copied()
-        .collect::<BTreeSet<_>>();
+    let post_scripts = local_closure.union(&network_closure).copied().collect::<BTreeSet<_>>();
     let new_scripts = post_scripts
         .difference(&present_scripts)
         .copied()
         .collect::<BTreeSet<_>>();
     for script_type_id in &new_scripts {
         let info = &metadata.scripts[script_type_id];
-        if pending_origin(&pending, &info.type_name).is_some_and(|origin| {
-            !authored_spawn || origin != PendingScriptFieldOrigin::AuthoredFields
-        }) {
+        if pending_origin(&pending, &info.type_name)
+            .is_some_and(|origin| !authored_spawn || origin != PendingScriptFieldOrigin::AuthoredFields)
+        {
             return Err(EcsIrClientApplyError::PendingStorageConflict {
                 script_type_id: *script_type_id,
             });
         }
     }
 
-    let removed_scripts = present_scripts
-        .difference(&post_scripts)
-        .copied()
-        .collect::<Vec<_>>();
+    let removed_scripts = present_scripts.difference(&post_scripts).copied().collect::<Vec<_>>();
     let mut removal_plans = Vec::with_capacity(removed_scripts.len());
     for script_type_id in removed_scripts {
         let info = metadata
@@ -208,13 +198,7 @@ pub(super) fn prepare_entity(
         let info = &metadata.scripts[script_type_id];
         let mut blob = info.field_map.default_blob.clone();
         if authored_spawn {
-            super::authored::seed(
-                &pending,
-                &info.type_name,
-                &info.field_map,
-                &mut blob,
-                &mut dynamic,
-            )?;
+            super::authored::seed(&pending, &info.type_name, &info.field_map, &mut blob, &mut dynamic)?;
         }
         let enabled = pending.is_enabled(&info.type_name).unwrap_or(true);
         pending.insert_existing_native(info.type_name.clone());
@@ -238,21 +222,12 @@ pub(super) fn prepare_entity(
                 entry.insert(snapshot.fixed);
                 continue;
             }
-            entry.insert(read_fixed_blob(
-                world,
-                existing,
-                network_id,
-                script_type_id,
-                info,
-            )?);
+            entry.insert(read_fixed_blob(world, existing, network_id, script_type_id, info)?);
         }
     }
 
-    let needs_reference_import = incoming
-        .iter()
-        .any(|script| script.apply.references().is_some());
-    let live_table =
-        existing.and_then(|entity| world.get_component::<ScriptReferenceTable>(entity));
+    let needs_reference_import = incoming.iter().any(|script| script.apply.references().is_some());
+    let live_table = existing.and_then(|entity| world.get_component::<ScriptReferenceTable>(entity));
     if !current_network_references.is_empty() && live_table.is_none() {
         return Err(EcsIrClientApplyError::MissingReferenceTable(network_id));
     }
@@ -277,8 +252,7 @@ pub(super) fn prepare_entity(
     } else {
         None
     };
-    let mut network_reference_context =
-        NetworkReferenceApplyContext::new(current_network_references);
+    let mut network_reference_context = NetworkReferenceApplyContext::new(current_network_references);
     let mut storage = Vec::<(u64, PreparedScriptStorageApply)>::with_capacity(incoming.len());
     if let Some(table) = staged_table.as_mut() {
         let mut transaction = table.transaction();
@@ -347,13 +321,10 @@ pub(super) fn prepare_entity(
             roots.extend(script_roots);
         }
         let network_mark = table.mark(&network_roots)?;
-        network_reference_context
-            .mappings_mut()
-            .retain_reachable(&network_mark);
+        network_reference_context.mappings_mut().retain_reachable(&network_mark);
         let collected = table.mark_and_sweep(&roots)?;
         let retirements = retirement_identities(table.owner().get(), &collected);
-        let remove_component =
-            reference_base.is_some() && table.is_empty() && !local_has_reference_scripts;
+        let remove_component = reference_base.is_some() && table.is_empty() && !local_has_reference_scripts;
         if reference_base.is_none() && table.is_empty() {
             None
         } else {
@@ -365,8 +336,7 @@ pub(super) fn prepare_entity(
             })
         }
     } else {
-        network_reference_context =
-            NetworkReferenceApplyContext::new(NetworkReferenceMap::default());
+        network_reference_context = NetworkReferenceApplyContext::new(NetworkReferenceMap::default());
         None
     };
     let network_references = network_reference_context.into_mappings();
@@ -376,13 +346,7 @@ pub(super) fn prepare_entity(
         .map(|(script_type_id, fixed_fields)| {
             let script = &metadata.scripts[&script_type_id];
             let insert = new_scripts.contains(&script_type_id);
-            let value = super::native::prepare(
-                world,
-                existing.filter(|_| !insert),
-                script,
-                fixed_fields,
-                &dynamic,
-            )?;
+            let value = super::native::prepare(world, existing.filter(|_| !insert), script, fixed_fields, &dynamic)?;
             Ok(ScriptStorageWrite {
                 enabled: pending.is_enabled(&script.type_name).unwrap_or(true),
                 script_type_id,
@@ -400,22 +364,10 @@ pub(super) fn prepare_entity(
         .into_iter()
         .map(|script_type_id| (script_type_id, false))
         .collect::<BTreeMap<_, _>>();
-    touched_script_ids.extend(
-        new_scripts
-            .iter()
-            .map(|script_type_id| (*script_type_id, false)),
-    );
-    touched_script_ids.extend(
-        removal_plans
-            .iter()
-            .map(|removal| (removal.script_type_id, true)),
-    );
+    touched_script_ids.extend(new_scripts.iter().map(|script_type_id| (*script_type_id, false)));
+    touched_script_ids.extend(removal_plans.iter().map(|removal| (removal.script_type_id, true)));
     if physical_despawn {
-        touched_script_ids.extend(
-            present_scripts
-                .into_iter()
-                .map(|script_type_id| (script_type_id, true)),
-        );
+        touched_script_ids.extend(present_scripts.into_iter().map(|script_type_id| (script_type_id, true)));
     }
     let existing_entity = match &target {
         EntityTarget::Existing(entity) => Some(*entity),
@@ -427,9 +379,7 @@ pub(super) fn prepare_entity(
             let attachment_identity = existing_entity
                 .and_then(|entity| {
                     if let Some(component) = metadata.scripts[&script_type_id].native_component {
-                        return world
-                            .component_added_at(entity, component)
-                            .map(|cursor| cursor.get());
+                        return world.component_added_at(entity, component).map(|cursor| cursor.get());
                     }
                     let store = world.resource::<ManagedScriptStore>();
                     store

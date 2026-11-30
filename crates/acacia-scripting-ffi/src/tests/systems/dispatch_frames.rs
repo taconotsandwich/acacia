@@ -48,12 +48,7 @@ fn script_update_brackets_all_callbacks_with_one_managed_frame() {
 
     let mut world = setup_world_with_dispatcher();
     let tid = ScriptTypeId(1);
-    register_script_type(
-        &mut world,
-        tid,
-        "Test",
-        CallbackMask(CallbackMask::CB_UPDATE),
-    );
+    register_script_type(&mut world, tid, "Test", CallbackMask(CallbackMask::CB_UPDATE));
     let a = world.spawn();
     let b = world.spawn();
     add_script(
@@ -99,15 +94,7 @@ fn steady_state_makes_one_crossing_per_phase() {
         let name = format!("Steady{i}");
         register_script_type(&mut world, tid, &name, CallbackMask::ALL);
         let entity = world.spawn();
-        add_script(
-            &mut world,
-            entity,
-            tid,
-            9000 + i * 10,
-            CallbackMask::ALL,
-            true,
-            true,
-        );
+        add_script(&mut world, entity, tid, 9000 + i * 10, CallbackMask::ALL, true, true);
     }
 
     script_update(&mut world, 0.016);
@@ -116,11 +103,7 @@ fn steady_state_makes_one_crossing_per_phase() {
 
     assert_eq!(
         batch_calls(),
-        vec![
-            (PHASE_UPDATE, 3),
-            (PHASE_FIXED_UPDATE, 3),
-            (PHASE_LATE_UPDATE, 3),
-        ],
+        vec![(PHASE_UPDATE, 3), (PHASE_FIXED_UPDATE, 3), (PHASE_LATE_UPDATE, 3),],
         "steady state is exactly one managed crossing per phase, independent of script count"
     );
     assert_eq!(update_count(), 3);
@@ -140,20 +123,12 @@ fn batch_entries_are_cleared_after_every_crossing() {
 
     script_update(&mut world, 0.016);
     assert!(
-        world
-            .resource::<ScriptDispatchScratch>()
-            .phase_entries
-            .is_empty(),
+        world.resource::<ScriptDispatchScratch>().phase_entries.is_empty(),
         "no stale batch entries may survive past the crossing"
     );
 
     script_fixed_update(&mut world, 0.02);
-    assert!(
-        world
-            .resource::<ScriptDispatchScratch>()
-            .phase_entries
-            .is_empty()
-    );
+    assert!(world.resource::<ScriptDispatchScratch>().phase_entries.is_empty());
 }
 
 #[test]
@@ -295,21 +270,8 @@ fn component_enable_bits_gate_each_script_and_defer_inactive_lifecycle() {
     let first = ScriptTypeId(50);
     let second = ScriptTypeId(51);
     for tid in [first, second] {
-        register_script_type(
-            &mut world,
-            tid,
-            &format!("Script{}", tid.0),
-            CallbackMask::ALL,
-        );
-        add_script(
-            &mut world,
-            entity,
-            tid,
-            tid.0,
-            CallbackMask::ALL,
-            true,
-            true,
-        );
+        register_script_type(&mut world, tid, &format!("Script{}", tid.0), CallbackMask::ALL);
+        add_script(&mut world, entity, tid, tid.0, CallbackMask::ALL, true, true);
     }
     script_active_transitions(&mut world);
     let id = acacia_scripting_core::managed_component::component_id(&world, first).unwrap();

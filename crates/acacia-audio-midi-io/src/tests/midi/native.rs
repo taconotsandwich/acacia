@@ -6,10 +6,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 #[test]
 #[ignore = "requires a running CoreMIDI or ALSA sequencer service"]
 fn native_virtual_ports_round_trip_input_and_scheduled_output() {
-    let suffix = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
+    let suffix = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
     let source_name = format!("Acacia MIDI source {} {suffix}", std::process::id());
     let sink_name = format!("Acacia MIDI sink {} {suffix}", std::process::id());
     let mut source = midir::MidiOutput::new(&source_name)
@@ -49,17 +46,13 @@ fn native_virtual_ports_round_trip_input_and_scheduled_output() {
     }
 
     for message in messages {
-        let event = acacia_audio_io::workloads::wait::wait_until(
-            "virtual input did not arrive",
-            None,
-            || {
-                if let Some(event) = input.poll() {
-                    return Some(event);
-                }
+        let event = acacia_audio_io::workloads::wait::wait_until("virtual input did not arrive", None, || {
+            if let Some(event) = input.poll() {
+                return Some(event);
+            }
 
-                None
-            },
-        );
+            None
+        });
         assert_eq!(event.message.as_bytes(), message);
         assert_eq!(event.info.dsp_sample, 500);
         output.schedule(501, event.message).unwrap();
@@ -67,10 +60,7 @@ fn native_virtual_ports_round_trip_input_and_scheduled_output() {
     assert!(received.try_recv().is_err());
     audio.clock_handle().advance(1);
     for message in messages {
-        assert_eq!(
-            received.recv_timeout(Duration::from_secs(5)).unwrap(),
-            message
-        );
+        assert_eq!(received.recv_timeout(Duration::from_secs(5)).unwrap(), message);
     }
     let running = memory.usage(None).reserved_bytes;
     output.close();

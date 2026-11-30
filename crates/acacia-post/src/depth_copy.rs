@@ -3,10 +3,9 @@
 
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, ComputePipelineDescriptor, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, ShaderModuleDescriptor, TextureAspect, TextureSampleType,
-    TextureViewDescriptor, TextureViewDimension,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
+    ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
+    TextureAspect, TextureSampleType, TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_gpu::{ShaderStages, StorageTextureAccess, TextureFormat};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
@@ -48,11 +47,8 @@ impl RenderFeature for DepthCopyFeature {
         let vp_height = graph.viewport_height();
         let shader_package = crate::shader_package::fixed(world, "depth_copy");
 
-        let ssr_attempt = crate::SsrTemporalState::producer_attempt(
-            world,
-            graph,
-            crate::ssr_temporal::SsrProducer::DepthCopy,
-        );
+        let ssr_attempt =
+            crate::SsrTemporalState::producer_attempt(world, graph, crate::ssr_temporal::SsrProducer::DepthCopy);
         graph.add_compute_pass("depth_copy", |b| {
             b.read("depth");
             b.write_color("depth_linear", TextureFormat::R32Float);
@@ -91,34 +87,31 @@ impl RenderFeature for DepthCopyFeature {
                     tracing::warn!("depth_copy: baked shader package missing");
                     return;
                 };
-                let Ok(bind_group_layout) =
-                    res.gpu
-                        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-                            label: Some("depth_copy_bgl"),
-                            entries: &[
-                                BindGroupLayoutEntry {
-                                    binding: 0,
-                                    visibility: ShaderStages::COMPUTE,
-                                    ty: BindingType::Texture {
-                                        sample_type: TextureSampleType::Depth,
-                                        view_dimension: TextureViewDimension::D2,
-                                        multisampled: false,
-                                    },
-                                    count: None,
-                                },
-                                BindGroupLayoutEntry {
-                                    binding: 1,
-                                    visibility: ShaderStages::COMPUTE,
-                                    ty: BindingType::StorageTexture {
-                                        access: StorageTextureAccess::WriteOnly,
-                                        format: TextureFormat::R32Float,
-                                        view_dimension: TextureViewDimension::D2,
-                                    },
-                                    count: None,
-                                },
-                            ],
-                        })
-                else {
+                let Ok(bind_group_layout) = res.gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
+                    label: Some("depth_copy_bgl"),
+                    entries: &[
+                        BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: ShaderStages::COMPUTE,
+                            ty: BindingType::Texture {
+                                sample_type: TextureSampleType::Depth,
+                                view_dimension: TextureViewDimension::D2,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: ShaderStages::COMPUTE,
+                            ty: BindingType::StorageTexture {
+                                access: StorageTextureAccess::WriteOnly,
+                                format: TextureFormat::R32Float,
+                                view_dimension: TextureViewDimension::D2,
+                            },
+                            count: None,
+                        },
+                    ],
+                }) else {
                     return;
                 };
 
@@ -139,13 +132,11 @@ impl RenderFeature for DepthCopyFeature {
                     return;
                 };
 
-                let Ok(pipeline_layout) =
-                    res.gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-                        label: Some("depth_copy_layout"),
-                        bind_group_layouts: &[Some(&bind_group_layout)],
-                        immediate_size: 0,
-                    })
-                else {
+                let Ok(pipeline_layout) = res.gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
+                    label: Some("depth_copy_layout"),
+                    bind_group_layouts: &[Some(&bind_group_layout)],
+                    immediate_size: 0,
+                }) else {
                     return;
                 };
 

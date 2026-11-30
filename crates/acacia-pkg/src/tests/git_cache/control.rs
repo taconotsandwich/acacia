@@ -22,12 +22,10 @@ fn process_error(error: PkgError, kind: ProcessRunErrorKind) -> ProcessRunError 
 fn canceled_resolution_does_not_create_the_cache() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("missing");
-    let cache = GitCache::with_dir(path.clone())
-        .unwrap()
-        .with_control(PackageControl {
-            cancellation: Some(Arc::new(AtomicBool::new(true))),
-            ..Default::default()
-        });
+    let cache = GitCache::with_dir(path.clone()).unwrap().with_control(PackageControl {
+        cancellation: Some(Arc::new(AtomicBool::new(true))),
+        ..Default::default()
+    });
     process_error(
         cache.list_tags("test-pkg", "unused").unwrap_err(),
         ProcessRunErrorKind::Canceled,
@@ -53,9 +51,7 @@ fn package_cache_lock_wait_obeys_the_original_budget() {
         let controlled = GitCache::with_dir(cache.cache_dir().into())
             .unwrap()
             .with_control(PackageControl {
-                deadline: Some(
-                    Instant::now() + Duration::from_millis(if canceled { 1000 } else { 50 }),
-                ),
+                deadline: Some(Instant::now() + Duration::from_millis(if canceled { 1000 } else { 50 })),
                 cancellation: Some(signal),
             });
         process_error(
@@ -77,10 +73,7 @@ fn interrupted_fetch_reaps_transport_and_preserves_cached_revision() {
     let cache = GitCache::with_dir(dir.path().join("cache")).unwrap();
     let url = bare.to_str().unwrap();
     let cloned = cache.ensure_cloned("test-pkg", url).unwrap();
-    let expected = run_git(
-        &cloned,
-        &["-c", "safe.bareRepository=all", "rev-parse", "HEAD"],
-    );
+    let expected = run_git(&cloned, &["-c", "safe.bareRepository=all", "rev-parse", "HEAD"]);
     let ssh = dir.path().join("stalled-ssh");
     std::fs::write(
         &ssh,
@@ -126,9 +119,7 @@ fn interrupted_fetch_reaps_transport_and_preserves_cached_revision() {
         let controlled = GitCache::with_dir(cache.cache_dir().into())
             .unwrap()
             .with_control(PackageControl {
-                deadline: Some(
-                    Instant::now() + Duration::from_millis(if canceled { 5000 } else { 2000 }),
-                ),
+                deadline: Some(Instant::now() + Duration::from_millis(if canceled { 5000 } else { 2000 })),
                 cancellation: Some(signal),
             });
         let failure = process_error(
@@ -154,10 +145,7 @@ fn interrupted_fetch_reaps_transport_and_preserves_cached_revision() {
             );
         }
         assert_eq!(
-            run_git(
-                &cloned,
-                &["-c", "safe.bareRepository=all", "rev-parse", "HEAD"]
-            ),
+            run_git(&cloned, &["-c", "safe.bareRepository=all", "rev-parse", "HEAD"]),
             expected
         );
     }

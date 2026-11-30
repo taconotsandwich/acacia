@@ -4,16 +4,12 @@ use std::{
 };
 
 use acacia_validation::{
-    EvidenceDigest, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
-    ValidationCatalog,
+    EvidenceDigest, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse, ValidationCatalog,
 };
 
 use crate::{ExecutionTarget, ReviewedFeatureCorpus, ScenarioCatalog, ScenarioMetadata};
 
-use super::{
-    AcceptanceQualificationError, INVENTORY_DOCUMENT, catalog_from_metadata, invalid_input,
-    require_nonempty,
-};
+use super::{AcceptanceQualificationError, INVENTORY_DOCUMENT, catalog_from_metadata, invalid_input, require_nonempty};
 
 pub(super) struct TrustedRepository<'corpus> {
     root: PathBuf,
@@ -55,25 +51,15 @@ pub fn acceptance_catalog(
     let metadata = reviewed.metadata();
     let repository = TrustedRepository::open(reviewed)?;
     repository.require_complete_inventory(metadata, reviewed.catalog())?;
-    catalog_from_metadata(
-        &repository,
-        reviewed.catalog(),
-        metadata,
-        repository_revision,
-        None,
-    )
+    catalog_from_metadata(&repository, reviewed.catalog(), metadata, repository_revision, None)
 }
 
 impl<'corpus> TrustedRepository<'corpus> {
-    pub(super) fn open(
-        reviewed: &'corpus ReviewedFeatureCorpus,
-    ) -> Result<Self, AcceptanceQualificationError> {
+    pub(super) fn open(reviewed: &'corpus ReviewedFeatureCorpus) -> Result<Self, AcceptanceQualificationError> {
         let root = reviewed.repository_root().to_path_buf();
         let inventory = root.join(INVENTORY_DOCUMENT);
         if reviewed.snapshot().sources().is_empty() {
-            return Err(invalid_input(
-                "trusted feature snapshot must not be empty".to_owned(),
-            ));
+            return Err(invalid_input("trusted feature snapshot must not be empty".to_owned()));
         }
         if let Some(source) = reviewed
             .snapshot()
@@ -115,10 +101,7 @@ impl<'corpus> TrustedRepository<'corpus> {
                 scenario.scenario_id
             )));
         }
-        if scenario_catalog
-            .audit_evidence_policy(&scenario.scenario_id)
-            .is_none()
-        {
+        if scenario_catalog.audit_evidence_policy(&scenario.scenario_id).is_none() {
             return Err(invalid_input(format!(
                 "scenario `{}` has no declared policy in the reviewed catalog",
                 scenario.scenario_id
@@ -146,10 +129,7 @@ impl<'corpus> TrustedRepository<'corpus> {
         ))
     }
 
-    fn resolve_scenario_source(
-        &self,
-        scenario: &ScenarioMetadata,
-    ) -> Result<PathBuf, AcceptanceQualificationError> {
+    fn resolve_scenario_source(&self, scenario: &ScenarioMetadata) -> Result<PathBuf, AcceptanceQualificationError> {
         let candidate = if scenario.source_path.is_absolute() {
             scenario.source_path.clone()
         } else {
@@ -216,14 +196,8 @@ impl<'corpus> TrustedRepository<'corpus> {
         let expected_ids = expected.keys().map(String::as_str).collect::<BTreeSet<_>>();
         let actual_ids = actual.keys().map(String::as_str).collect::<BTreeSet<_>>();
         if expected_ids != actual_ids {
-            let missing = expected_ids
-                .difference(&actual_ids)
-                .copied()
-                .collect::<Vec<_>>();
-            let unexpected = actual_ids
-                .difference(&expected_ids)
-                .copied()
-                .collect::<Vec<_>>();
+            let missing = expected_ids.difference(&actual_ids).copied().collect::<Vec<_>>();
+            let unexpected = actual_ids.difference(&expected_ids).copied().collect::<Vec<_>>();
             return Err(invalid_input(format!(
                 "scenario metadata does not exactly cover reviewed feature inventory; \
                  missing={missing:?}, unexpected={unexpected:?}"
@@ -231,9 +205,7 @@ impl<'corpus> TrustedRepository<'corpus> {
         }
         let mismatched = expected
             .iter()
-            .filter_map(|(scenario_id, trusted)| {
-                (actual.get(scenario_id) != Some(trusted)).then_some(scenario_id)
-            })
+            .filter_map(|(scenario_id, trusted)| (actual.get(scenario_id) != Some(trusted)).then_some(scenario_id))
             .collect::<Vec<_>>();
         if mismatched.is_empty() {
             Ok(())
@@ -258,10 +230,7 @@ fn repository_source(revision: &str, document: &str, locator: &str) -> SourcePro
     }
 }
 
-fn repository_relative_document(
-    repository_root: &Path,
-    path: &Path,
-) -> Result<String, AcceptanceQualificationError> {
+fn repository_relative_document(repository_root: &Path, path: &Path) -> Result<String, AcceptanceQualificationError> {
     let relative = path.strip_prefix(repository_root).map_err(|_| {
         invalid_input(format!(
             "repository source {} is outside authoritative repository {}",
@@ -278,12 +247,9 @@ fn repository_relative_document(
                     path.display()
                 )));
             };
-            part.to_str().map(str::to_owned).ok_or_else(|| {
-                invalid_input(format!(
-                    "repository source {} is not valid UTF-8",
-                    path.display()
-                ))
-            })
+            part.to_str()
+                .map(str::to_owned)
+                .ok_or_else(|| invalid_input(format!("repository source {} is not valid UTF-8", path.display())))
         })
         .collect::<Result<Vec<_>, _>>()?;
     if parts.is_empty() {

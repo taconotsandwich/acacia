@@ -50,9 +50,7 @@ fn systems_in_different_phases_run_in_order() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
 
     let mut schedule = Schedule::new();
     schedule.add_system(Phase::LateUpdate, late);
@@ -179,9 +177,7 @@ fn three_set_ordering() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
 
     let mut schedule = Schedule::new();
     schedule.add_system_to_set(Phase::Update, "C", sys_c);
@@ -266,9 +262,7 @@ fn adding_new_set_after_run_once_preserves_existing_set_order() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
 
     let mut schedule = Schedule::new();
     schedule.add_system_to_set(Phase::Update, "A", sys_a);
@@ -292,9 +286,7 @@ fn configure_set_order_after_run_once_rebuilds_schedule() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
 
     let mut schedule = Schedule::new();
     schedule.add_system_to_set(Phase::Update, "B", sys_b);
@@ -311,8 +303,7 @@ fn configure_set_order_after_run_once_rebuilds_schedule() {
 #[test]
 fn set_ordering_is_enforced_for_disjoint_parallel_systems() {
     fn log() -> &'static std::sync::Mutex<Vec<&'static str>> {
-        static LOG: std::sync::OnceLock<std::sync::Mutex<Vec<&'static str>>> =
-            std::sync::OnceLock::new();
+        static LOG: std::sync::OnceLock<std::sync::Mutex<Vec<&'static str>>> = std::sync::OnceLock::new();
         LOG.get_or_init(|| std::sync::Mutex::new(Vec::new()))
     }
 
@@ -347,9 +338,7 @@ fn default_set_ordering_participates_in_set_toposort() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
 
     let mut schedule = Schedule::new();
     schedule.add_system_to_set(Phase::Update, "Named", sys_named);

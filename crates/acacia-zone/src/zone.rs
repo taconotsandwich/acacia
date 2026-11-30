@@ -44,11 +44,7 @@ pub(crate) trait Zone: Component + NodeComponent {
 /// `weight * (1 - saturate(distance / blend_distance))`, with the weight
 /// clamped to [0, 1]. A blend distance of zero is a hard edge.
 pub(crate) fn blend_factor(weight: f32, blend_distance: f32, distance: f32) -> f32 {
-    let weight = if weight.is_nan() {
-        0.0
-    } else {
-        weight.clamp(0.0, 1.0)
-    };
+    let weight = if weight.is_nan() { 0.0 } else { weight.clamp(0.0, 1.0) };
     if blend_distance > 0.0 {
         weight * (1.0 - (distance / blend_distance).clamp(0.0, 1.0))
     } else if distance <= 0.0 {

@@ -77,11 +77,7 @@ fn save_root(config: &RuntimeConfig, user_root: Option<&Path>) -> Result<PathBuf
     }
 }
 
-fn install_persistence(
-    app: &mut App,
-    config: &RuntimeConfig,
-    user_root: Option<&Path>,
-) -> Result<(), String> {
+fn install_persistence(app: &mut App, config: &RuntimeConfig, user_root: Option<&Path>) -> Result<(), String> {
     #[cfg(target_arch = "wasm32")]
     {
         let user_namespace = user_root.map(|root| root.to_string_lossy());
@@ -96,15 +92,11 @@ fn install_persistence(
                     .map(|integrity| (encryption, integrity))
             });
         return match protection {
-            Ok((
-                acacia_storage::PersistenceEncryption::None,
-                acacia_storage::PersistenceIntegrity::None,
-            )) => {
-                app.world
-                    .insert_resource(acacia_storage::PersistenceManager::browser(
-                        namespace,
-                        config.max_save_slots,
-                    ));
+            Ok((acacia_storage::PersistenceEncryption::None, acacia_storage::PersistenceIntegrity::None)) => {
+                app.world.insert_resource(acacia_storage::PersistenceManager::browser(
+                    namespace,
+                    config.max_save_slots,
+                ));
                 Ok(())
             }
             Ok(_) => Err("browser persistence protection is not supported".to_string()),
@@ -145,10 +137,6 @@ pub(crate) fn persistence_protection_from_config(
         return Ok(None);
     }
 
-    acacia_storage::PersistenceProtection::from_env(
-        encryption,
-        integrity,
-        config.persistence_secret_key_env.as_deref(),
-    )
-    .map(Some)
+    acacia_storage::PersistenceProtection::from_env(encryption, integrity, config.persistence_secret_key_env.as_deref())
+        .map(Some)
 }

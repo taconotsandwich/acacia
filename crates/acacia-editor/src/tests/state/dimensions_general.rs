@@ -20,10 +20,7 @@ fn create_2d_preset_under_2d_selection_parents_and_revalidates() {
         .find(|node| node.id == child_id)
         .expect("created child exists");
     assert_eq!(child.parent_id.as_deref(), Some(parent_id.as_str()));
-    assert!(
-        child.transform_2d.is_some(),
-        "2D preset must carry transform_2d"
-    );
+    assert!(child.transform_2d.is_some(), "2D preset must carry transform_2d");
     assert_eq!(child.dimension(), NodeDimension::D2);
     // The engine loader accepts the resulting world.
     assert_world_loads_into_node_world(&state);
@@ -95,11 +92,7 @@ fn create_under_2d_parent_requires_explicit_2d_with_mapped_transform() {
         .create_node_with_options(
             Some("Child"),
             NewNodeParent::Under(&parent_id),
-            Some((
-                [3.0, 4.0, 9.0],
-                [0.0, 0.0, sin_half, cos_half],
-                [2.0, 5.0, 7.0],
-            )),
+            Some(([3.0, 4.0, 9.0], [0.0, 0.0, sin_half, cos_half], [2.0, 5.0, 7.0])),
             NodeDimension::D2,
         )
         .expect("explicit 2D create under a 2D parent succeeds");
@@ -279,10 +272,7 @@ dimension = "general"
         NodeDimension::General,
         "the dimension key is authoritative, not inferred from transforms"
     );
-    assert!(
-        node.transform_2d.is_none(),
-        "a general node carries no transform_2d"
-    );
+    assert!(node.transform_2d.is_none(), "a general node carries no transform_2d");
 }
 
 /// The strict v1 `dimension` key is authoritative in the editor model.
@@ -455,10 +445,7 @@ fn create_general_preset_under_3d_parents_there() {
         .expect("created child exists");
     assert_eq!(child.parent_id.as_deref(), Some(mesh_3d.as_str()));
     assert_eq!(child.dimension(), NodeDimension::General);
-    assert!(
-        child.transform_2d.is_none(),
-        "a general node carries no transform_2d"
-    );
+    assert!(child.transform_2d.is_none(), "a general node carries no transform_2d");
 }
 
 /// An explicit general create under a general parent produces a general node
@@ -499,8 +486,7 @@ fn duplicate_general_subtree_stays_general() {
     let child = Uuid::new_v4().to_string();
     state.set_nodes(vec![
         Node::new_with_dimension(root.clone(), "Manager", NodeDimension::General),
-        Node::new_with_dimension(child.clone(), "SubLogic", NodeDimension::General)
-            .with_parent_id(Some(root.clone())),
+        Node::new_with_dimension(child.clone(), "SubLogic", NodeDimension::General).with_parent_id(Some(root.clone())),
     ]);
     state.select_node(&root);
 
@@ -529,10 +515,7 @@ fn general_node_saves_without_transform_and_engine_loads_it() {
     state.new_world_with_root("assets/worlds/logic.acacia", NodeDimension::General);
 
     let node_file = state.to_node_file().expect("general world serializes");
-    assert_eq!(
-        node_file.header.format_version, 1,
-        "a general node saves as strict v1"
-    );
+    assert_eq!(node_file.header.format_version, 1, "a general node saves as strict v1");
     let root = &node_file.nodes[0];
     assert_eq!(root.dimension.as_deref(), Some("general"));
     assert!(

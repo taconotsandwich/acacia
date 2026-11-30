@@ -73,11 +73,7 @@ impl DialogueEvent {
             ));
         }
         for (index, entry) in self.entries.iter().enumerate() {
-            let invalid = |reason: &str| {
-                Err(AudioError::InvalidEvent(format!(
-                    "entries[{index}].{reason}"
-                )))
-            };
+            let invalid = |reason: &str| Err(AudioError::InvalidEvent(format!("entries[{index}].{reason}")));
             if entry.path.len() != self.arguments.len() {
                 return invalid("path: needs one label or wildcard per argument");
             }
@@ -89,17 +85,12 @@ impl DialogueEvent {
             }
         }
         if self.fallback.as_ref().is_some_and(String::is_empty) {
-            return Err(AudioError::InvalidEvent(
-                "fallback: must not be empty".into(),
-            ));
+            return Err(AudioError::InvalidEvent("fallback: must not be empty".into()));
         }
         acacia_audio_core::validation::nested_field("child", self.child.validate())
     }
 
-    pub(super) fn validate_parameters(
-        &self,
-        parameters: &[ParameterDefinition],
-    ) -> Result<(), AudioError> {
+    pub(super) fn validate_parameters(&self, parameters: &[ParameterDefinition]) -> Result<(), AudioError> {
         for (position, argument) in self.arguments.iter().enumerate() {
             let labels = labeled_parameter(parameters, argument)?;
             for (index, entry) in self.entries.iter().enumerate() {
@@ -147,9 +138,9 @@ impl DialogueEventInternal for DialogueEvent {
             .iter()
             .map(|entry| entry.path.as_slice())
             .filter(|path| {
-                path.iter().zip(&self.arguments).all(|(label, argument)| {
-                    label == DIALOGUE_WILDCARD || label_of(argument) == Some(label.as_str())
-                })
+                path.iter()
+                    .zip(&self.arguments)
+                    .all(|(label, argument)| label == DIALOGUE_WILDCARD || label_of(argument) == Some(label.as_str()))
             })
             .max_by(|left, right| specificity(left, right))
     }
@@ -165,12 +156,7 @@ impl DialogueEventInternal for DialogueEvent {
     /// One of the entries with `path`, by weight. Only a real choice takes a
     /// draw, so a lone match leaves the event's random sequence where it was.
     fn weighted_entry(&self, path: &[String], random: &mut Random) -> usize {
-        let equal = || {
-            self.entries
-                .iter()
-                .enumerate()
-                .filter(|(_, entry)| entry.path == path)
-        };
+        let equal = || self.entries.iter().enumerate().filter(|(_, entry)| entry.path == path);
         let (mut slot, _) = equal().next().expect("a best path is an entry's path");
         if equal().nth(1).is_none() {
             return slot;

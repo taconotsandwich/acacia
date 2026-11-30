@@ -23,20 +23,16 @@ impl Evaluation<'_, '_, '_, '_> {
             } => {
                 copy_rest_pose(ctx.skeleton, arena, *out);
                 // A database baked for another hierarchy is unbound: same as a missing one.
-                let database =
-                    resolve_motion_database(ctx.asset_server, *db_id).filter(|database| {
-                        let bound = ctx
-                            .sampling
-                            .motion_database_matches(database, ctx.full_skeleton());
-                        if !bound {
-                            ctx.sampling
-                                .report(ClipSampleError::MotionDatabaseSkeleton {
-                                    database: *db_id,
-                                    skeleton: database.schema.skeleton_id,
-                                });
-                        }
-                        bound
-                    });
+                let database = resolve_motion_database(ctx.asset_server, *db_id).filter(|database| {
+                    let bound = ctx.sampling.motion_database_matches(database, ctx.full_skeleton());
+                    if !bound {
+                        ctx.sampling.report(ClipSampleError::MotionDatabaseSkeleton {
+                            database: *db_id,
+                            skeleton: database.schema.skeleton_id,
+                        });
+                    }
+                    bound
+                });
                 let Some(database) = database else {
                     set_slot_root_motion(slot_root_motion, *out, RootMotionDelta::default());
                     set_slot_sampled_clips(slot_sampled_clips, *out, Vec::new());
@@ -50,9 +46,7 @@ impl Evaluation<'_, '_, '_, '_> {
                 let previous_reference = runtime
                     .as_deref()
                     .and_then(|runtime| runtime.previous_previous_output_pose.as_ref());
-                let previous_global = runtime
-                    .as_deref()
-                    .and_then(|runtime| runtime.previous_entity_global);
+                let previous_global = runtime.as_deref().and_then(|runtime| runtime.previous_entity_global);
                 let query = motion_query(
                     ctx,
                     &database.schema,
@@ -71,15 +65,13 @@ impl Evaluation<'_, '_, '_, '_> {
                     .motion_match_lod_config
                     .and_then(|lod| effective_query_rate(lod, ctx.motion_match_lod_level));
                 let query_rate = effective_query_rate.unwrap_or_else(|| config.query_rate.max(1));
-                let query_enabled =
-                    ctx.motion_match_lod_config.is_none() || effective_query_rate.is_some();
+                let query_enabled = ctx.motion_match_lod_config.is_none() || effective_query_rate.is_some();
                 let query_period = u16::from(query_rate.max(1) - 1);
                 let mut selected_clip_index = read_u16(state, clip_offset);
                 let mut cursor = read_f32(state, cursor_offset);
                 let stored_counter = read_u16(state, query_counter_offset);
                 let selected_out_of_range = selected_clip_index as usize >= database.clips.len();
-                let uninitialized =
-                    stored_counter == 0 && selected_clip_index == 0 && cursor.abs() <= f32::EPSILON;
+                let uninitialized = stored_counter == 0 && selected_clip_index == 0 && cursor.abs() <= f32::EPSILON;
                 // A countdown left by a coarser rate or a restored state never
                 // outlasts the current rate. It counts frames, including those
                 // the evaluation cadence skipped before this evaluation.
@@ -96,9 +88,8 @@ impl Evaluation<'_, '_, '_, '_> {
                 if query_enabled && (frames_until_query == 0 || selected_out_of_range) {
                     let previous_clip_index = selected_clip_index;
                     let previous_cursor = cursor;
-                    let asynchronous = config.async_queries
-                        && ctx.motion_match_async_queries.is_some()
-                        && runtime.is_some();
+                    let asynchronous =
+                        config.async_queries && ctx.motion_match_async_queries.is_some() && runtime.is_some();
                     let result = if asynchronous {
                         if let (Some(async_queries), Some(runtime)) =
                             (ctx.motion_match_async_queries, runtime.as_deref_mut())
@@ -127,9 +118,7 @@ impl Evaluation<'_, '_, '_, '_> {
                                 config: config.clone(),
                             };
                             async_queries.request(key, database.clone(), &request);
-                            runtime
-                                .pending_motion_queries
-                                .insert(*state_offset, request);
+                            runtime.pending_motion_queries.insert(*state_offset, request);
                             completed
                         } else {
                             query_database(&database, &query, 0, config)
@@ -143,9 +132,7 @@ impl Evaluation<'_, '_, '_, '_> {
                         // query, so both frames are costed on the current one.
                         let should_accept = if selected_out_of_range || uninitialized {
                             true
-                        } else if let Some(current_frame) =
-                            nearest_frame(&database, selected_clip_index, cursor)
-                        {
+                        } else if let Some(current_frame) = nearest_frame(&database, selected_clip_index, cursor) {
                             frame_cost(&database, current_frame, &query, config)
                                 .zip(frame_cost(&database, result.frame, &query, config))
                                 .map(|(current_cost, result_cost)| {
@@ -175,9 +162,7 @@ impl Evaluation<'_, '_, '_, '_> {
                     frames_until_query = frames_until_query.saturating_sub(1);
                 }
                 // A selection no query replaced plays the first clip.
-                if selected_clip_index as usize >= database.clips.len()
-                    && !database.clips.is_empty()
-                {
+                if selected_clip_index as usize >= database.clips.len() && !database.clips.is_empty() {
                     selected_clip_index = 0;
                     cursor = 0.0;
                 }
@@ -206,9 +191,7 @@ impl Evaluation<'_, '_, '_, '_> {
                 if let Some(debug) = debug.as_deref_mut() {
                     let consumed = accepted.map(|accepted| {
                         let (features, tag_mask, config) = match &pending {
-                            Some(request) => {
-                                (request.query.as_slice(), request.tag_mask, &request.config)
-                            }
+                            Some(request) => (request.query.as_slice(), request.tag_mask, &request.config),
                             None => (query.as_slice(), 0, config),
                         };
                         ConsumedQuery {
@@ -234,10 +217,7 @@ impl Evaluation<'_, '_, '_, '_> {
                     return true;
                 }
                 if let Some(runtime) = runtime.as_deref_mut()
-                    && (switched_pose
-                        || runtime
-                            .motion_match_inertializers
-                            .contains_key(state_offset))
+                    && (switched_pose || runtime.motion_match_inertializers.contains_key(state_offset))
                 {
                     let entry = runtime
                         .motion_match_inertializers
@@ -260,11 +240,7 @@ impl Evaluation<'_, '_, '_, '_> {
                     }
                 }
                 set_slot_root_motion(slot_root_motion, *out, sample.delta);
-                set_slot_sampled_clips(
-                    slot_sampled_clips,
-                    *out,
-                    sample.range.into_iter().collect(),
-                );
+                set_slot_sampled_clips(slot_sampled_clips, *out, sample.range.into_iter().collect());
             }
             _ => return false,
         }

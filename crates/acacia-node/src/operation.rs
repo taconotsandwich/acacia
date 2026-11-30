@@ -84,9 +84,7 @@ impl NodeLoadOperation {
         match self.state() {
             NodeLoadOpState::Complete => 1.0,
             NodeLoadOpState::Ready | NodeLoadOpState::Queued => 0.9,
-            NodeLoadOpState::Failed | NodeLoadOpState::Cancelled => {
-                self.inner.group.progress() * 0.9
-            }
+            NodeLoadOpState::Failed | NodeLoadOpState::Cancelled => self.inner.group.progress() * 0.9,
             NodeLoadOpState::Loading => self.inner.group.progress() * 0.9,
         }
     }
@@ -178,9 +176,7 @@ impl NodeLoadOperation {
     /// Mark the operation as failed.
     #[cfg_attr(not(feature = "std"), allow(dead_code))]
     pub(crate) fn mark_failed(&self) {
-        self.inner
-            .state
-            .store(NodeLoadOpState::Failed as u8, Ordering::Release);
+        self.inner.state.store(NodeLoadOpState::Failed as u8, Ordering::Release);
     }
 
     // -- Internal methods used by the loaded-node system --
@@ -193,12 +189,8 @@ impl NodeLoadOperation {
             return;
         }
 
-        if self.inner.group.loaded_count() + self.inner.group.failed_count()
-            == self.inner.group.total_count()
-        {
-            self.inner
-                .state
-                .store(NodeLoadOpState::Ready as u8, Ordering::Release);
+        if self.inner.group.loaded_count() + self.inner.group.failed_count() == self.inner.group.total_count() {
+            self.inner.state.store(NodeLoadOpState::Ready as u8, Ordering::Release);
         }
     }
 
@@ -215,14 +207,10 @@ impl NodeLoadOperation {
         let mut assets = self.inner.scene_assets.lock();
         match assets.as_mut() {
             Some(assets) => {
-                match crate::plugin::with_removed_node_component_registry(
-                    world,
-                    |world, registry| Ok(assets.poll(world, registry)),
-                ) {
-                    Ok(true) => self
-                        .inner
-                        .state
-                        .store(NodeLoadOpState::Ready as u8, Ordering::Release),
+                match crate::plugin::with_removed_node_component_registry(world, |world, registry| {
+                    Ok(assets.poll(world, registry))
+                }) {
+                    Ok(true) => self.inner.state.store(NodeLoadOpState::Ready as u8, Ordering::Release),
                     Ok(false) => {}
                     Err(error) => {
                         tracing::error!("scene activation failed: {error}");

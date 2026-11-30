@@ -14,23 +14,9 @@ pub(super) struct Body {
 const CHECKS: &[&[&str]] = &[
     &["cargo", "run", "-p", "acacia-acceptance", "--", "partition"],
     &[".config/just/require-produced"],
-    &[
-        "cargo",
-        "run",
-        "-p",
-        "acacia-dev-catalog",
-        "--",
-        "package-steps",
-    ],
+    &["cargo", "run", "-p", "acacia-dev-catalog", "--", "package-steps"],
 ];
-const FEATURE_CHECK: &[&str] = &[
-    "cargo",
-    "run",
-    "-p",
-    "acacia-dev-check",
-    "--",
-    "feature-check",
-];
+const FEATURE_CHECK: &[&str] = &["cargo", "run", "-p", "acacia-dev-check", "--", "feature-check"];
 
 pub(super) fn split(what: &str, lines: &[&str]) -> Result<Body, String> {
     if lines.is_empty() || lines.len() > 3 {
@@ -99,10 +85,7 @@ fn prefix_end<T: AsRef<str>>(words: &[T], prefix: &[&str]) -> Option<usize> {
     let mut cargo_options = prefix.first() == Some(&"cargo");
     for expected in prefix {
         if cargo_options {
-            while words
-                .get(at)
-                .is_some_and(|word| word.as_ref() == "--locked")
-            {
+            while words.get(at).is_some_and(|word| word.as_ref() == "--locked") {
                 at += 1;
             }
         }
@@ -119,10 +102,7 @@ fn prefix_end<T: AsRef<str>>(words: &[T], prefix: &[&str]) -> Option<usize> {
 
 pub(super) fn cargo_words(command: &[String]) -> Vec<&str> {
     let cargo = command.first().is_some_and(|word| word == "cargo");
-    let separator = command
-        .iter()
-        .position(|word| word == "--")
-        .unwrap_or(command.len());
+    let separator = command.iter().position(|word| word == "--").unwrap_or(command.len());
     command
         .iter()
         .enumerate()

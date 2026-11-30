@@ -1,6 +1,6 @@
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, NegativeControlId, OracleClass, OracleId,
-    OracleIndependence, RequirementCriticality, RequirementId, RunProvenance,
+    EvidenceDefinitionId, EvidenceDigest, NegativeControlId, OracleClass, OracleId, OracleIndependence,
+    RequirementCriticality, RequirementId, RunProvenance,
 };
 use serde::{Deserialize, Serialize};
 
@@ -206,8 +206,7 @@ pub(super) struct ManualWireDocument {
 
 impl ManualWireDocument {
     pub(super) fn parse(source: &[u8]) -> Result<Self, String> {
-        let records = crate::evidence::format::decode_canonical_document(source)
-            .map_err(|error| error.to_string())?;
+        let records = crate::evidence::format::decode_canonical_document(source).map_err(|error| error.to_string())?;
         let document = Self { records };
         document.validate()?;
         Ok(document)
@@ -215,8 +214,7 @@ impl ManualWireDocument {
 
     pub(super) fn encode(&self) -> Result<Vec<u8>, String> {
         self.validate()?;
-        crate::evidence::format::encode_canonical_document(&self.records)
-            .map_err(|error| error.to_string())
+        crate::evidence::format::encode_canonical_document(&self.records).map_err(|error| error.to_string())
     }
 
     pub(super) fn semantic_projection(&self) -> Result<ManualQualificationProjection, String> {
@@ -232,20 +230,13 @@ impl ManualWireDocument {
             middle @ ..,
         ] = self.records.as_slice()
         else {
-            return Err(
-                "manual document must begin with schema, subject, review, and artifact records"
-                    .to_owned(),
-            );
+            return Err("manual document must begin with schema, subject, review, and artifact records".to_owned());
         };
         if schema != SCHEMA_ID {
-            return Err(format!(
-                "unknown canonical manual evidence schema `{schema}`"
-            ));
+            return Err(format!("unknown canonical manual evidence schema `{schema}`"));
         }
         if middle.len() < 4 {
-            return Err(
-                "manual document requires scenarios, completion, run, and binding".to_owned(),
-            );
+            return Err("manual document requires scenarios, completion, run, and binding".to_owned());
         }
         let completion_offset = middle.len() - 3;
         let scenario_records = &middle[..completion_offset];
@@ -331,8 +322,8 @@ impl ManualWireDocument {
                 },
             },
         });
-        let payload_bytes = crate::evidence::format::encode_canonical_document(&records)
-            .map_err(|error| error.to_string())?;
+        let payload_bytes =
+            crate::evidence::format::encode_canonical_document(&records).map_err(|error| error.to_string())?;
         let payload_digest = EvidenceDigest::from_bytes(&payload_bytes);
         let original_run = validate::decoded_run(parts.run)?;
         let run = acacia_validation::RunIdentity::new(
@@ -353,9 +344,8 @@ impl ManualWireDocument {
                 provenance: run.provenance().clone(),
             },
         };
-        let run_bytes =
-            crate::evidence::format::encode_canonical_document(std::slice::from_ref(&run_record))
-                .map_err(|error| error.to_string())?;
+        let run_bytes = crate::evidence::format::encode_canonical_document(std::slice::from_ref(&run_record))
+            .map_err(|error| error.to_string())?;
         records.push(run_record);
         records.push(WireRecord::Binding {
             binding: WireBinding {
@@ -388,11 +378,7 @@ fn scenario_digest(scenario: &WireScenario) -> Result<EvidenceDigest, String> {
 
 fn binding_digest(payload: &[u8], run: &[u8]) -> EvidenceDigest {
     let mut bytes = Vec::new();
-    for value in [
-        b"acacia-acceptance-manual-evidence-binding".as_slice(),
-        payload,
-        run,
-    ] {
+    for value in [b"acacia-acceptance-manual-evidence-binding".as_slice(), payload, run] {
         bytes.extend_from_slice(&(value.len() as u64).to_be_bytes());
         bytes.extend_from_slice(value);
     }

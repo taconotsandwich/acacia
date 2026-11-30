@@ -13,22 +13,12 @@ pub(super) fn prove(gpu: &GpuDevice) {
     let mut uploads = FrameUploadBatch::new();
     assert!(camera.published_uniforms().is_none());
     assert!(camera.queue_upload(&mut uploads, &buffers, &first));
-    assert!(
-        camera.published_uniforms().is_none(),
-        "queued is not submitted"
-    );
+    assert!(camera.published_uniforms().is_none(), "queued is not submitted");
     assert!(!camera.queue_upload(&mut uploads, &buffers, &first));
-    assert_eq!(
-        uploads.pending_write_count(),
-        1,
-        "queued bytes still deduplicate"
-    );
+    assert_eq!(uploads.pending_write_count(), 1, "queued bytes still deduplicate");
     uploads.clear();
     assert!(!camera.submit_uploads(gpu, &buffers, &mut uploads).unwrap());
-    assert!(
-        camera.published_uniforms().is_none(),
-        "canceled bytes cannot publish"
-    );
+    assert!(camera.published_uniforms().is_none(), "canceled bytes cannot publish");
     assert!(camera.queue_upload(&mut uploads, &buffers, &first));
     assert!(camera.submit_uploads(gpu, &buffers, &mut uploads).unwrap());
     assert_eq!(

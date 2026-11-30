@@ -57,9 +57,7 @@ fn update_guarded_catches_panic_without_aborting() {
     app.add_system(Phase::Update, boom);
 
     // First tick: the panic is caught and its message surfaced.
-    let err = app
-        .update_guarded()
-        .expect_err("a panicking system must yield Err");
+    let err = app.update_guarded().expect_err("a panicking system must yield Err");
     assert!(err.message.contains("kaboom"), "got: {}", err.message);
 
     // The guard keeps catching on subsequent ticks instead of aborting the
@@ -209,12 +207,7 @@ mod plugin_notifier {
 
     // SAFETY: caller passes valid UTF-8 byte slices whose pointers live for
     // the duration of the call (matches the real notifier contract).
-    unsafe extern "C" fn mock_register(
-        name_ptr: *const u8,
-        name_len: i32,
-        path_ptr: *const u8,
-        path_len: i32,
-    ) {
+    unsafe extern "C" fn mock_register(name_ptr: *const u8, name_len: i32, path_ptr: *const u8, path_len: i32) {
         // SAFETY: the notifier passes `name_ptr` readable for `name_len` bytes
         // for the duration of the call.
         let name_bytes = unsafe { core::slice::from_raw_parts(name_ptr, name_len as usize) };

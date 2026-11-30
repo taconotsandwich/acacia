@@ -36,17 +36,11 @@ pub struct ScriptStorageMutation {
 
 impl ScriptStorageMutation {
     pub const fn updated(owner: OwnerKey) -> Self {
-        Self {
-            owner,
-            removed: false,
-        }
+        Self { owner, removed: false }
     }
 
     pub const fn removed(owner: OwnerKey) -> Self {
-        Self {
-            owner,
-            removed: true,
-        }
+        Self { owner, removed: true }
     }
 
     pub const fn owner(self) -> OwnerKey {
@@ -162,12 +156,10 @@ pub fn begin_script_storage_mutation_publication(
     );
     let revision = advance_storage_epoch(world)?;
     ACTIVE_STORAGE_MUTATION_PUBLICATIONS.with(|publications| {
-        publications
-            .borrow_mut()
-            .push(ActiveStorageMutationPublication {
-                world: world_identity,
-                revision,
-            });
+        publications.borrow_mut().push(ActiveStorageMutationPublication {
+            world: world_identity,
+            revision,
+        });
     });
     let publication = ScriptStorageMutationPublication {
         world: world_identity,
@@ -181,18 +173,14 @@ pub fn begin_script_storage_mutation_publication(
     Ok(Some(publication))
 }
 
-pub fn advance_or_join_script_storage_mutation_publication(
-    world: &mut World,
-) -> Result<Revision, RevisionExhausted> {
+pub fn advance_or_join_script_storage_mutation_publication(world: &mut World) -> Result<Revision, RevisionExhausted> {
     if let Some(revision) = active_script_storage_mutation_publication_revision(world) {
         return Ok(revision);
     }
     advance_storage_epoch(world)
 }
 
-pub fn advance_script_storage_mutation_publication(
-    world: &mut World,
-) -> Result<Revision, RevisionExhausted> {
+pub fn advance_script_storage_mutation_publication(world: &mut World) -> Result<Revision, RevisionExhausted> {
     let world_identity = world_identity(world);
     if active_storage_mutation_revision_for_world(world_identity).is_none() {
         return advance_storage_epoch(world);
@@ -206,9 +194,7 @@ pub fn advance_script_storage_mutation_publication(
     Ok(revision)
 }
 
-pub(crate) fn claim_script_storage_epoch_for_dispatch(
-    world: &mut World,
-) -> Result<Revision, RevisionExhausted> {
+pub(crate) fn claim_script_storage_epoch_for_dispatch(world: &mut World) -> Result<Revision, RevisionExhausted> {
     let world_identity = world_identity(world);
     let publication_active = active_storage_mutation_revision_for_world(world_identity).is_some();
     let revision = world
@@ -236,18 +222,14 @@ pub fn publish_script_storage_mutations(
     world: &mut World,
     mutations: &[ScriptStorageMutation],
 ) -> Result<Option<Revision>, RevisionExhausted> {
-    let Some(publication) =
-        begin_script_storage_mutation_publication(world, !mutations.is_empty())?
-    else {
+    let Some(publication) = begin_script_storage_mutation_publication(world, !mutations.is_empty())? else {
         return Ok(None);
     };
     publication.invalidate(world, mutations);
     Ok(Some(publication.finish(world, mutations)))
 }
 
-pub(crate) fn active_script_storage_mutation_publication_revision(
-    world: &World,
-) -> Option<Revision> {
+pub(crate) fn active_script_storage_mutation_publication_revision(world: &World) -> Option<Revision> {
     active_storage_mutation_revision_for_world(world_identity(world))
 }
 

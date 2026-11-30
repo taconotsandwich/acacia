@@ -43,22 +43,12 @@ fn a_retirement_notification_does_not_join_an_in_flight_world_write() {
                 Poll::Ready(terminal.result)
             );
             assert_eq!(
-                world
-                    .get_component::<LocalTransform3D>(entity)
-                    .unwrap()
-                    .position,
+                world.get_component::<LocalTransform3D>(entity).unwrap().position,
                 glam::Vec3::ZERO
             );
-            assert!(
-                playback
-                    .evaluate(world, &mut runtime.outputs, 1., false)
-                    .unwrap()
-            );
+            assert!(playback.evaluate(world, &mut runtime.outputs, 1., false).unwrap());
             assert_eq!(
-                world
-                    .get_component::<LocalTransform3D>(entity)
-                    .unwrap()
-                    .position,
+                world.get_component::<LocalTransform3D>(entity).unwrap().position,
                 glam::Vec3::ONE
             );
             assert_eq!(lease.snapshot(), terminal);
@@ -95,20 +85,12 @@ fn retirement_events_waits_and_callbacks_share_the_winning_result() {
             let terminated = Arc::new(Mutex::new(Vec::new()));
             let observed = terminated.clone();
             handle
-                .on_terminated(&mut world, move |_, result| {
-                    observed.lock().unwrap().push(result)
-                })
+                .on_terminated(&mut world, move |_, result| observed.lock().unwrap().push(result))
                 .unwrap();
             let mut wait = handle.wait_async(&mut world, None).unwrap();
             let mut context = Context::from_waker(Waker::noop());
             assert_eq!(Pin::new(&mut wait).poll(&mut context), Poll::Pending);
-            runtime::advance(
-                &mut world,
-                0.25,
-                TweenClock::Scaled,
-                TweenUpdatePhase::Update,
-            )
-            .unwrap();
+            runtime::advance(&mut world, 0.25, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
 
             let terminal = world
                 .resource_scope::<TweenRuntime, _>(|world, runtime| {
@@ -119,11 +101,7 @@ fn retirement_events_waits_and_callbacks_share_the_winning_result() {
                         scope.spawn(|| lease.terminate(winner)).join().unwrap();
                     });
                     let terminal = lease.snapshot();
-                    assert!(
-                        playback
-                            .evaluate(world, &mut runtime.outputs, 1., false)
-                            .unwrap()
-                    );
+                    assert!(playback.evaluate(world, &mut runtime.outputs, 1., false).unwrap());
                     runtime.retire(world, lease.id, requested);
                     runtime.retire(world, lease.id, requested);
                     runtime.flush_endings();
@@ -133,10 +111,7 @@ fn retirement_events_waits_and_callbacks_share_the_winning_result() {
             let result = terminal.result.unwrap();
             assert_eq!(result.outcome, winner);
             assert_eq!(result.elapsed, 0.25);
-            assert_eq!(
-                Pin::new(&mut wait).poll(&mut context),
-                Poll::Ready(Some(result))
-            );
+            assert_eq!(Pin::new(&mut wait).poll(&mut context), Poll::Ready(Some(result)));
             assert!(terminated.lock().unwrap().is_empty());
             assert_eq!(completed.load(Ordering::Relaxed), 0);
 

@@ -39,9 +39,7 @@ fn launcher_service_creates_and_registers_projects() {
     let service = LauncherService::with_recents_path(&recents);
 
     let created = service.create_project(&created_project, None).unwrap();
-    let registered = service
-        .register_existing_project(&existing_project)
-        .unwrap();
+    let registered = service.register_existing_project(&existing_project).unwrap();
 
     assert_eq!(created.action, LauncherProjectAction::Created);
     assert_eq!(registered.action, LauncherProjectAction::Registered);
@@ -70,10 +68,8 @@ fn launcher_service_create_project_threads_template() {
     assert_eq!(two_d_result.recent_projects[0].name, "two-d-game");
     assert_eq!(two_d_result.recent_projects[1].name, "default-game");
 
-    let default_world =
-        std::fs::read_to_string(default_project.join("assets/worlds/main.acacia")).unwrap();
-    let two_d_world =
-        std::fs::read_to_string(two_d_project.join("assets/worlds/main.acacia")).unwrap();
+    let default_world = std::fs::read_to_string(default_project.join("assets/worlds/main.acacia")).unwrap();
+    let two_d_world = std::fs::read_to_string(two_d_project.join("assets/worlds/main.acacia")).unwrap();
     assert!(default_world.contains("dimension = \"3d\""));
     assert!(two_d_world.contains("dimension = \"2d\""));
     assert!(
@@ -81,11 +77,7 @@ fn launcher_service_create_project_threads_template() {
             .join("assets/scripts/csharp/DefaultGame.csproj")
             .exists()
     );
-    assert!(
-        !two_d_project
-            .join("assets/scripts/csharp/TwoDGame.csproj")
-            .exists()
-    );
+    assert!(!two_d_project.join("assets/scripts/csharp/TwoDGame.csproj").exists());
 }
 
 #[test]
@@ -110,9 +102,7 @@ fn launcher_service_removes_clears_and_prunes_recents() {
     service.register_existing_project(&valid_project).unwrap();
     service.register_existing_project(&removed_project).unwrap();
 
-    let removed = service
-        .remove_recent_project(removed_project.join("."))
-        .unwrap();
+    let removed = service.remove_recent_project(removed_project.join(".")).unwrap();
     assert_eq!(removed.action, LauncherProjectAction::Removed);
     assert_eq!(removed.recent_projects.len(), 1);
     assert_eq!(removed.recent_projects[0].name, "valid");
@@ -176,10 +166,7 @@ fn a_launcher_without_a_recents_file_keeps_no_recent_projects() {
 fn only_the_editor_startup_reaches_the_user_recents_file() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let discover = concat!("AcaciaPaths::", "discover(");
-    let recents = [
-        concat!("Launcher", "Service"),
-        concat!("editor_recents", "_file("),
-    ];
+    let recents = [concat!("Launcher", "Service"), concat!("editor_recents", "_file(")];
     let dock_call = concat!("create", "_dock(");
     let dock_definition = concat!("fn create", "_dock(");
     let startup = Path::new("acacia-editor-host/src/startup.rs");
@@ -189,17 +176,13 @@ fn only_the_editor_startup_reaches_the_user_recents_file() {
     for path in rust_sources(crates) {
         let source = std::fs::read_to_string(&path).unwrap();
         let relative = path.strip_prefix(crates).unwrap();
-        if relative != startup
-            && source.contains(discover)
-            && recents.iter().any(|name| source.contains(name))
-        {
+        if relative != startup && source.contains(discover) && recents.iter().any(|name| source.contains(name)) {
             violations.push(format!(
                 "{} resolves the user's folders beside the recent projects",
                 relative.display()
             ));
         }
-        let dock_calls =
-            source.matches(dock_call).count() - source.matches(dock_definition).count();
+        let dock_calls = source.matches(dock_call).count() - source.matches(dock_definition).count();
         if relative != app_services && dock_calls > 0 {
             violations.push(format!(
                 "{} builds the editor's dock from the user's folders",

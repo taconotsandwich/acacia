@@ -76,8 +76,7 @@ pub fn compile_project_renderers(
         ));
     }
     for id in ids {
-        let pipeline =
-            compile_project_renderer(project_dir, store.registry(), engine_packages, id)?;
+        let pipeline = compile_project_renderer(project_dir, store.registry(), engine_packages, id)?;
         manifest.renderers.push(BakedRenderer { id, pipeline });
     }
     Ok(manifest)
@@ -92,8 +91,7 @@ fn compile_project_renderer(
 ) -> Result<Vec<u8>, String> {
     let renderer_table = registered_asset_table(registry, project_dir, id)?;
     let config = compile_authored_renderer(&renderer_table, |feature_ref| {
-        parse_asset_reference(feature_ref)
-            .and_then(|feature| registered_asset_table(registry, project_dir, feature))
+        parse_asset_reference(feature_ref).and_then(|feature| registered_asset_table(registry, project_dir, feature))
     })
     .map_err(|error| format!("failed to compile project renderer '{id}': {error}"))?;
     validate_renderer_packages(engine_packages, &config, id)?;
@@ -146,9 +144,7 @@ fn draws(engine_packages: &[String], source: CameraSourceKind) -> bool {
 
 /// A registry type name without the managed namespace authored data may carry.
 fn short_type_name(type_name: &str) -> &str {
-    type_name
-        .strip_prefix("Acacia.Engine.")
-        .unwrap_or(type_name)
+    type_name.strip_prefix("Acacia.Engine.").unwrap_or(type_name)
 }
 
 fn parse_asset_reference(reference: &str) -> Result<AssetId, String> {
@@ -159,19 +155,14 @@ fn parse_asset_reference(reference: &str) -> Result<AssetId, String> {
 
 /// Resolve an asset through the project registry to its `.acaciadata` file and
 /// parse it into a binary value table for the renderer compiler.
-fn registered_asset_table(
-    registry: &AssetRegistry,
-    project_dir: &Path,
-    id: AssetId,
-) -> Result<Table, String> {
-    let entry = registry.lookup(id).ok_or_else(|| {
-        format!("renderer asset '{id}' is not registered in the project import registry")
-    })?;
+fn registered_asset_table(registry: &AssetRegistry, project_dir: &Path, id: AssetId) -> Result<Table, String> {
+    let entry = registry
+        .lookup(id)
+        .ok_or_else(|| format!("renderer asset '{id}' is not registered in the project import registry"))?;
     read_data_table(&project_dir.join(entry.path()))
 }
 
 fn read_data_table(path: &Path) -> Result<Table, String> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|error| format!("failed to read {}: {error}", path.display()))?;
+    let text = std::fs::read_to_string(path).map_err(|error| format!("failed to read {}: {error}", path.display()))?;
     toml::from_str(&text).map_err(|error| format!("failed to parse {}: {error}", path.display()))
 }

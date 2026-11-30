@@ -82,8 +82,5 @@ fn lp_3d_finds_safest_velocity_for_infeasible_set() {
     let safest = solve_lp_3d_fallback(&planes, err, 10.0);
     // The safest velocity minimizes max(|y - 1|, |y + 1|) which is best at
     // y = 0 (the midpoint).
-    assert!(
-        approx_eq(safest.y, 0.0, 1e-3),
-        "expected y near 0, got {safest:?}"
-    );
+    assert!(approx_eq(safest.y, 0.0, 1e-3), "expected y near 0, got {safest:?}");
 }

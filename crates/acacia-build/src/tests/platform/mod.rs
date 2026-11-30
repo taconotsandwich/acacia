@@ -3,50 +3,20 @@ use acacia_asset::{ImportRole, ImportTarget, TextureFormatOverride};
 
 #[test]
 fn parse_all_valid_platforms() {
-    assert_eq!(
-        "windows".parse::<TargetPlatform>().unwrap(),
-        TargetPlatform::Windows
-    );
-    assert_eq!(
-        "linux".parse::<TargetPlatform>().unwrap(),
-        TargetPlatform::Linux
-    );
-    assert_eq!(
-        "steamos".parse::<TargetPlatform>().unwrap(),
-        TargetPlatform::SteamOS
-    );
-    assert_eq!(
-        "fedora".parse::<TargetPlatform>().unwrap(),
-        TargetPlatform::Fedora
-    );
-    assert_eq!(
-        "ubuntu".parse::<TargetPlatform>().unwrap(),
-        TargetPlatform::Ubuntu
-    );
-    assert_eq!(
-        "macos".parse::<TargetPlatform>().unwrap(),
-        TargetPlatform::MacOS
-    );
-    assert_eq!(
-        "android".parse::<TargetPlatform>().unwrap(),
-        TargetPlatform::Android
-    );
-    assert_eq!(
-        "ios".parse::<TargetPlatform>().unwrap(),
-        TargetPlatform::Ios
-    );
+    assert_eq!("windows".parse::<TargetPlatform>().unwrap(), TargetPlatform::Windows);
+    assert_eq!("linux".parse::<TargetPlatform>().unwrap(), TargetPlatform::Linux);
+    assert_eq!("steamos".parse::<TargetPlatform>().unwrap(), TargetPlatform::SteamOS);
+    assert_eq!("fedora".parse::<TargetPlatform>().unwrap(), TargetPlatform::Fedora);
+    assert_eq!("ubuntu".parse::<TargetPlatform>().unwrap(), TargetPlatform::Ubuntu);
+    assert_eq!("macos".parse::<TargetPlatform>().unwrap(), TargetPlatform::MacOS);
+    assert_eq!("android".parse::<TargetPlatform>().unwrap(), TargetPlatform::Android);
+    assert_eq!("ios".parse::<TargetPlatform>().unwrap(), TargetPlatform::Ios);
     assert_eq!(
         "ios-sim".parse::<TargetPlatform>().unwrap(),
         TargetPlatform::IosSimulator
     );
-    assert_eq!(
-        "web".parse::<TargetPlatform>().unwrap(),
-        TargetPlatform::Web
-    );
-    assert_eq!(
-        "bare".parse::<TargetPlatform>().unwrap(),
-        TargetPlatform::Bare
-    );
+    assert_eq!("web".parse::<TargetPlatform>().unwrap(), TargetPlatform::Web);
+    assert_eq!("bare".parse::<TargetPlatform>().unwrap(), TargetPlatform::Bare);
 }
 
 #[test]
@@ -104,8 +74,7 @@ fn native_host_identity_requires_platform_and_architecture() {
 #[test]
 fn native_host_detection_matches_compiling_architecture() {
     let platform = TargetPlatform::detect_host();
-    let expected =
-        (platform.fixed_architecture() == Some(std::env::consts::ARCH)).then_some(platform);
+    let expected = (platform.fixed_architecture() == Some(std::env::consts::ARCH)).then_some(platform);
     assert_eq!(TargetPlatform::detect_native_host(), expected);
 }
 
@@ -148,22 +117,13 @@ fn rust_target_mappings() {
         TargetPlatform::Ubuntu.fixed_rust_target(),
         Some("x86_64-unknown-linux-gnu")
     );
-    assert_eq!(
-        TargetPlatform::MacOS.fixed_rust_target(),
-        Some("aarch64-apple-darwin")
-    );
-    assert_eq!(
-        TargetPlatform::Ios.fixed_rust_target(),
-        Some("aarch64-apple-ios")
-    );
+    assert_eq!(TargetPlatform::MacOS.fixed_rust_target(), Some("aarch64-apple-darwin"));
+    assert_eq!(TargetPlatform::Ios.fixed_rust_target(), Some("aarch64-apple-ios"));
     assert_eq!(
         TargetPlatform::IosSimulator.fixed_rust_target(),
         Some("aarch64-apple-ios-sim")
     );
-    assert_eq!(
-        TargetPlatform::Web.fixed_rust_target(),
-        Some("wasm32-unknown-unknown")
-    );
+    assert_eq!(TargetPlatform::Web.fixed_rust_target(), Some("wasm32-unknown-unknown"));
 }
 
 #[test]
@@ -176,10 +136,7 @@ fn bare_has_no_fixed_triple_or_host_identity() {
 
 #[test]
 fn player_backend_is_fixed_by_target_platform() {
-    assert_eq!(
-        TargetPlatform::MacOS.graphics_backend(),
-        GraphicsBackend::Metal
-    );
+    assert_eq!(TargetPlatform::MacOS.graphics_backend(), GraphicsBackend::Metal);
     for target in [
         TargetPlatform::Windows,
         TargetPlatform::Linux,
@@ -250,15 +207,9 @@ fn dotnet_rid_mappings() {
     assert_eq!(TargetPlatform::Fedora.dotnet_rid(), Some("linux-x64"));
     assert_eq!(TargetPlatform::Ubuntu.dotnet_rid(), Some("linux-x64"));
     assert_eq!(TargetPlatform::MacOS.dotnet_rid(), Some("osx-arm64"));
-    assert_eq!(
-        TargetPlatform::Android.dotnet_rid(),
-        Some("linux-bionic-arm64")
-    );
+    assert_eq!(TargetPlatform::Android.dotnet_rid(), Some("linux-bionic-arm64"));
     assert_eq!(TargetPlatform::Ios.dotnet_rid(), Some("ios-arm64"));
-    assert_eq!(
-        TargetPlatform::IosSimulator.dotnet_rid(),
-        Some("iossimulator-arm64")
-    );
+    assert_eq!(TargetPlatform::IosSimulator.dotnet_rid(), Some("iossimulator-arm64"));
     assert_eq!(TargetPlatform::Web.dotnet_rid(), Some("browser-wasm"));
     assert_eq!(TargetPlatform::Bare.dotnet_rid(), None);
 }
@@ -282,10 +233,7 @@ fn profile_flags() {
 #[test]
 fn parse_profiles() {
     assert_eq!("dev".parse::<BuildProfile>().unwrap(), BuildProfile::Dev);
-    assert_eq!(
-        "release".parse::<BuildProfile>().unwrap(),
-        BuildProfile::Release
-    );
+    assert_eq!("release".parse::<BuildProfile>().unwrap(), BuildProfile::Release);
     for value in ["debug", "DEV"] {
         assert!(value.parse::<BuildProfile>().is_err(), "{value}");
     }
@@ -310,15 +258,11 @@ fn desktop_platforms_produce_exact_targets() {
         "steamos"
     );
     assert_eq!(
-        ImportTarget::standard("fedora", ImportRole::Client)
-            .unwrap()
-            .platform(),
+        ImportTarget::standard("fedora", ImportRole::Client).unwrap().platform(),
         "fedora"
     );
     assert_eq!(
-        ImportTarget::standard("ubuntu", ImportRole::Client)
-            .unwrap()
-            .platform(),
+        ImportTarget::standard("ubuntu", ImportRole::Client).unwrap().platform(),
         "ubuntu"
     );
 }

@@ -1,6 +1,6 @@
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
-    flush_non_finite, input_samples, snapshot,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
+    input_samples, snapshot,
 };
 
 const STAGES: usize = 6;
@@ -55,27 +55,14 @@ impl DspEffect for Phaser {
         snapshot::write(self.kind(), self.snapshot(), output)
     }
     fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
-        let (values, state, feedback, phase, sample_rate): (
-            [f32; 5],
-            Vec<[f32; STAGES]>,
-            Vec<f32>,
-            f32,
-            u32,
-        ) = snapshot::read(self.kind(), input)?;
-        let state: [[f32; STAGES]; MAX_CHANNELS] = state
-            .try_into()
-            .map_err(|_| DspSnapshotError::InvalidState)?;
-        let feedback: [f32; MAX_CHANNELS] = feedback
-            .try_into()
-            .map_err(|_| DspSnapshotError::InvalidState)?;
+        let (values, state, feedback, phase, sample_rate): ([f32; 5], Vec<[f32; STAGES]>, Vec<f32>, f32, u32) =
+            snapshot::read(self.kind(), input)?;
+        let state: [[f32; STAGES]; MAX_CHANNELS] = state.try_into().map_err(|_| DspSnapshotError::InvalidState)?;
+        let feedback: [f32; MAX_CHANNELS] = feedback.try_into().map_err(|_| DspSnapshotError::InvalidState)?;
         if !snapshot::parameters(&values, Self::PARAMS)
             || !(0.0..1.0).contains(&phase)
             || sample_rate == 0
-            || !state
-                .iter()
-                .flatten()
-                .chain(&feedback)
-                .all(|value| value.is_finite())
+            || !state.iter().flatten().chain(&feedback).all(|value| value.is_finite())
         {
             return Err(DspSnapshotError::InvalidState);
         }
@@ -102,19 +89,14 @@ impl DspEffect for Phaser {
         let rate = self.sample_rate as f32;
         for frame in samples.chunks_exact_mut(channels) {
             let lfo = 0.5 + 0.5 * (std::f32::consts::TAU * self.phase).sin();
-            let cutoff = self.values[Self::LOW_HZ]
-                * (self.values[Self::HIGH_HZ] / self.values[Self::LOW_HZ]).powf(lfo);
+            let cutoff = self.values[Self::LOW_HZ] * (self.values[Self::HIGH_HZ] / self.values[Self::LOW_HZ]).powf(lfo);
             let mut coefficients = [0.0; STAGES];
             for (stage, coefficient) in coefficients.iter_mut().enumerate() {
                 let frequency = (cutoff * 1.3f32.powi(stage as i32)).min(rate * 0.45);
                 let tangent = (std::f32::consts::PI * frequency / rate).tan();
                 *coefficient = (1.0 - tangent) / (1.0 + tangent);
             }
-            for ((sample, state), feedback) in frame
-                .iter_mut()
-                .zip(&mut self.state)
-                .zip(&mut self.feedback)
-            {
+            for ((sample, state), feedback) in frame.iter_mut().zip(&mut self.state).zip(&mut self.feedback) {
                 let mut wet = *sample + *feedback * self.values[Self::FEEDBACK];
                 for (memory, coefficient) in state.iter_mut().zip(coefficients) {
                     let next = wet * -coefficient + *memory;
@@ -123,8 +105,7 @@ impl DspEffect for Phaser {
                 }
                 if wet.is_finite() && state.iter().all(|value| value.is_finite()) {
                     *feedback = wet;
-                    *sample =
-                        *sample * (1.0 - self.values[Self::MIX]) + wet * self.values[Self::MIX];
+                    *sample = *sample * (1.0 - self.values[Self::MIX]) + wet * self.values[Self::MIX];
                 } else {
                     state.fill(0.0);
                     *feedback = 0.0;

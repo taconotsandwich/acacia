@@ -71,9 +71,7 @@ fn ysort_descriptor_round_trips_marker() {
     world.add_component(e, YSort);
 
     let d = registry.get_by_name("YSort").unwrap();
-    let v = (d.serialize_fn.as_ref().unwrap())(&world, e)
-        .unwrap()
-        .unwrap();
+    let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
     let loaded = world.spawn();
     (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 
@@ -96,9 +94,7 @@ fn parallax_descriptor_round_trips() {
     );
 
     let d = registry.get_by_name("ParallaxLayer").unwrap();
-    let v = (d.serialize_fn.as_ref().unwrap())(&world, e)
-        .unwrap()
-        .unwrap();
+    let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
     let loaded = world.spawn();
     (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 

@@ -2,8 +2,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::*;
 use crate::{
-    GraphInputApplication, GraphInputCapture, GraphInputDisposition, GraphInputReceipt,
-    GraphInputSender, RecordedGraphInput, ReplayGraphInputs,
+    GraphInputApplication, GraphInputCapture, GraphInputDisposition, GraphInputReceipt, GraphInputSender,
+    RecordedGraphInput, ReplayGraphInputs,
 };
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::MemoryReservation;
@@ -48,9 +48,7 @@ impl GraphInputSender for EventSender<'_> {
     fn send(&mut self, receipt: Option<Arc<GraphInputReceipt>>) -> Result<(), AudioError> {
         self.credits
             .available
-            .try_update(Ordering::AcqRel, Ordering::Relaxed, |room| {
-                room.checked_sub(1)
-            })
+            .try_update(Ordering::AcqRel, Ordering::Relaxed, |room| room.checked_sub(1))
             .map_err(|_| AudioError::CommandQueueFull)?;
         let event = Event {
             id: self.id,
@@ -73,10 +71,7 @@ pub struct GraphControl {
     retired: std::sync::Mutex<rtrb::Consumer<Arc<GraphInputReceipt>>>,
     credits: Arc<Credits>,
     inputs: Box<[super::super::GraphInterfacePin]>,
-    capture: Option<(
-        Arc<dyn GraphInputCapture>,
-        Arc<acacia_audio_clock::DspClock>,
-    )>,
+    capture: Option<(Arc<dyn GraphInputCapture>, Arc<acacia_audio_clock::DspClock>)>,
     _input_storage: MemoryReservation,
 }
 
@@ -104,23 +99,14 @@ pub(crate) struct PendingControls {
 }
 
 impl GraphControl {
-    pub fn bind_capture(
-        &mut self,
-        capture: Arc<dyn GraphInputCapture>,
-        clock: Arc<acacia_audio_clock::DspClock>,
-    ) {
+    pub fn bind_capture(&mut self, capture: Arc<dyn GraphInputCapture>, clock: Arc<acacia_audio_clock::DspClock>) {
         self.capture = Some((capture, clock));
     }
 
     pub(crate) fn inputs(&self) -> &[crate::GraphInterfacePin] {
         &self.inputs
     }
-    pub fn send(
-        &mut self,
-        name: &str,
-        value: Option<GraphValue>,
-        at: u64,
-    ) -> Result<(), AudioError> {
+    pub fn send(&mut self, name: &str, value: Option<GraphValue>, at: u64) -> Result<(), AudioError> {
         let signal = value.map_or(GraphSignal::Trigger, GraphValue::signal);
         let Some(index) = self
             .inputs
@@ -142,10 +128,7 @@ impl GraphControl {
             .capture
             .as_ref()
             .map(|(capture, clock)| (Arc::clone(capture), Arc::clone(clock)));
-        let producer = self
-            .producer
-            .get_mut()
-            .expect("graph producer is never locked");
+        let producer = self.producer.get_mut().expect("graph producer is never locked");
         if producer.is_abandoned() {
             return Err(AudioError::NoVoiceSlot);
         }

@@ -5,8 +5,8 @@
 
 use super::crossover::{Crossover, CrossoverState};
 use super::{
-    DspSnapshotError, FIRST_TOP_PARAM, MAX_CHANNELS, MultibandDynamics, defaults, dynamics_gain,
-    smoothing_coefficient, snapshot,
+    DspSnapshotError, FIRST_TOP_PARAM, MAX_CHANNELS, MultibandDynamics, defaults, dynamics_gain, smoothing_coefficient,
+    snapshot,
 };
 use crate::dsp::snapshot::{Reader, Sequence};
 
@@ -57,10 +57,8 @@ impl Split {
         let (mid_low, mid_high) = self.mid.split(&mid[..count], rate);
         let (high_low, top) = self.high.split(&high[..count], rate);
         for channel in 0..count {
-            low[channel] =
-                (1.0 - mix) * low[channel] + mix * (low_low[channel] + low_high[channel]);
-            mid[channel] =
-                (1.0 - mix) * mid[channel] + mix * (mid_low[channel] + mid_high[channel]);
+            low[channel] = (1.0 - mix) * low[channel] + mix * (low_low[channel] + low_high[channel]);
+            mid[channel] = (1.0 - mix) * mid[channel] + mix * (mid_low[channel] + mid_high[channel]);
             high[channel] = (1.0 - mix) * high[channel] + mix * high_low[channel];
         }
         std::array::from_fn(|channel| mix * top[channel])
@@ -209,10 +207,7 @@ impl TopBand {
     /// so a snapshot need not carry it.
     pub(super) fn is_pristine(&self) -> bool {
         let defaults = Self::defaults();
-        self.values == defaults
-            && self.effective == defaults
-            && self.drain == 0
-            && self.envelope == 0.0
+        self.values == defaults && self.effective == defaults && self.drain == 0 && self.envelope == 0.0
     }
 
     pub(super) fn snapshot_state<B>(&self, lines: B, peaks: B) -> TopState<&[[f32; 6]], B> {

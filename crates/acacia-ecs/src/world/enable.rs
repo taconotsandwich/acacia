@@ -32,32 +32,15 @@ impl World {
     /// let entity = world.spawn();
     /// world.set_component_enabled::<Undeclared>(entity, false);
     /// ```
-    pub fn set_component_enabled<T: crate::EnableableComponent>(
-        &mut self,
-        entity: Entity,
-        enabled: bool,
-    ) -> bool {
-        const {
-            assert!(
-                T::ENABLEABLE,
-                "EnableableComponent requires #[component(enableable)]"
-            )
-        };
+    pub fn set_component_enabled<T: crate::EnableableComponent>(&mut self, entity: Entity, enabled: bool) -> bool {
+        const { assert!(T::ENABLEABLE, "EnableableComponent requires #[component(enableable)]") };
         self.set_instance_enabled_by_id(entity, ComponentTypeId::of::<T>(), 0, enabled)
     }
 
     /// Whether `entity` has component `T` and it is enabled.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the ECS owns component enable state"
-    )]
+    #[expect(clippy::disallowed_methods, reason = "the ECS owns component enable state")]
     pub fn is_component_enabled<T: crate::EnableableComponent>(&self, entity: Entity) -> bool {
-        const {
-            assert!(
-                T::ENABLEABLE,
-                "EnableableComponent requires #[component(enableable)]"
-            )
-        };
+        const { assert!(T::ENABLEABLE, "EnableableComponent requires #[component(enableable)]") };
         self.is_instance_enabled_by_id(entity, ComponentTypeId::of::<T>(), 0)
     }
 
@@ -82,18 +65,11 @@ impl World {
         }
         if instance_index > 0 {
             return self.archetypes.get(archetype_id).has_component(type_id)
-                && self.multi_instance_map.set_extra_enabled(
-                    entity,
-                    type_id,
-                    instance_index - 1,
-                    enabled,
-                );
+                && self
+                    .multi_instance_map
+                    .set_extra_enabled(entity, type_id, instance_index - 1, enabled);
         }
-        match self
-            .archetypes
-            .get(archetype_id)
-            .component_enabled(type_id, row)
-        {
+        match self.archetypes.get(archetype_id).component_enabled(type_id, row) {
             None => false,
             Some(current) if current == enabled => true,
             Some(_) => {
@@ -107,12 +83,7 @@ impl World {
     }
 
     /// Whether `entity` has this instance of a component and it is enabled.
-    pub fn is_instance_enabled_by_id(
-        &self,
-        entity: Entity,
-        type_id: ComponentTypeId,
-        instance_index: usize,
-    ) -> bool {
+    pub fn is_instance_enabled_by_id(&self, entity: Entity, type_id: ComponentTypeId, instance_index: usize) -> bool {
         if !self.component_is_enableable(type_id) {
             return false;
         }

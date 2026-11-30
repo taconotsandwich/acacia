@@ -1,12 +1,11 @@
 use std::sync::Arc;
 
 use crate::{
-    AttachmentOps, Color, ColorAttachment, ColorTargetState, ColorWrites, CommandPacket,
-    ComputeCommand, ComputePassPacket, ComputePipelineDescriptor, Extent3d, Fact, FragmentState,
-    FrameOperation, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, LoadOp, MemoryIntent,
-    RenderCommand, RenderPassDescriptor, RenderPassPacket, RenderPipelineDescriptor, RhiError,
-    RhiResult, ShaderEntryPointId, ShaderHandle, StoreOp, TextureAspect, TextureDescriptor,
-    TextureDimension, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures,
+    AttachmentOps, Color, ColorAttachment, ColorTargetState, ColorWrites, CommandPacket, ComputeCommand,
+    ComputePassPacket, ComputePipelineDescriptor, Extent3d, Fact, FragmentState, FrameOperation, GraphicsCapabilities,
+    GraphicsFeatures, GraphicsLimits, LoadOp, MemoryIntent, RenderCommand, RenderPassDescriptor, RenderPassPacket,
+    RenderPipelineDescriptor, RhiError, RhiResult, ShaderEntryPointId, ShaderHandle, StoreOp, TextureAspect,
+    TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures,
     TextureUsages, TextureViewDescriptor, TextureViewDimension, TimestampWrites, VertexState,
 };
 
@@ -110,10 +109,7 @@ pub(crate) fn render_fixture(
     )
 }
 
-pub(crate) fn render_pipeline(
-    sample_count: u32,
-    multiview_mask: Option<u32>,
-) -> RenderPipelineDescriptor {
+pub(crate) fn render_pipeline(sample_count: u32, multiview_mask: Option<u32>) -> RenderPipelineDescriptor {
     RenderPipelineDescriptor {
         label: None,
         bind_group_layouts: Vec::new(),
@@ -163,10 +159,7 @@ pub(crate) fn validate_render(
 ) -> RhiResult<()> {
     CommandPacket {
         label: None,
-        operations: vec![FrameOperation::Render(RenderPassPacket {
-            descriptor,
-            commands,
-        })],
+        operations: vec![FrameOperation::Render(RenderPassPacket { descriptor, commands })],
     }
     .validate(capabilities, resolver)
 }

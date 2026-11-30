@@ -18,12 +18,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
             .is_success()
     );
     run_until_idle(&mut app);
-    let before = thread
-        .handle()
-        .read()
-        .snapshot
-        .selected_node_position
-        .clone();
+    let before = thread.handle().read().snapshot.selected_node_position.clone();
     let source = position_source(&app, &thread, entity);
     type_field(&mut app, entity, &source, "12.5");
     assert_eq!(
@@ -32,12 +27,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
         "typing must not create partial edits"
     );
     submit_field(&mut app, entity, source);
-    let after = thread
-        .handle()
-        .read()
-        .snapshot
-        .selected_node_position
-        .clone();
+    let after = thread.handle().read().snapshot.selected_node_position.clone();
     assert_ne!(after, before);
     assert!(after.contains("12.5"), "{after}");
     let source = position_source(&app, &thread, entity);
@@ -63,10 +53,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
         source.clone(),
         acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::Cancel),
     );
-    assert_eq!(
-        thread.handle().read().snapshot.selected_node_position,
-        after
-    );
+    assert_eq!(thread.handle().read().snapshot.selected_node_position, after);
     assert_eq!(
         acacia_ui_mount::presentation_text(
             app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
@@ -109,31 +96,19 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
 #[test]
 fn inspector_draft_cannot_edit_a_new_selection() {
     let (mut app, thread, entity) = fixture();
-    thread
-        .handle()
-        .command(|session| session.new_world(None))
-        .unwrap();
-    thread
-        .handle()
-        .command(|session| session.create_node())
-        .unwrap();
+    thread.handle().command(|session| session.new_world(None)).unwrap();
+    thread.handle().command(|session| session.create_node()).unwrap();
     run_until_idle(&mut app);
     let original_node = thread.handle().read().snapshot.selected_node_id.clone();
     let source = position_source(&app, &thread, entity);
     type_field(&mut app, entity, &source, "77");
-    thread
-        .handle()
-        .command(|session| session.create_node())
-        .unwrap();
+    thread.handle().command(|session| session.create_node()).unwrap();
     run_until_idle(&mut app);
     let selected = thread.handle().read();
     assert_ne!(selected.snapshot.selected_node_id, original_node);
     let before = selected.snapshot.selected_node_position.clone();
     submit_field(&mut app, entity, source);
-    assert_eq!(
-        thread.handle().read().snapshot.selected_node_position,
-        before
-    );
+    assert_eq!(thread.handle().read().snapshot.selected_node_position, before);
     assert!(
         !thread
             .handle()
@@ -171,18 +146,11 @@ fn a_new_inspector_target_blurs_the_field_and_drops_its_edit() {
         let document = store.get(entity).unwrap();
         let field = document.element_handle("inspector-name").unwrap();
         let node = document.resolve(field).unwrap();
-        assert_eq!(
-            document.focused_node,
-            Some(node),
-            "a click focuses the name"
-        );
+        assert_eq!(document.focused_node, Some(node), "a click focuses the name");
         (field, acacia_ui_mount::UiActionSource::new(document, node))
     };
     type_field(&mut app, entity, &source, "Parked");
-    thread
-        .handle()
-        .command(|session| session.create_node())
-        .unwrap();
+    thread.handle().command(|session| session.create_node()).unwrap();
     run_until_idle(&mut app);
     let target = fields::panel(&thread).target;
     assert_ne!(target.id, original.id);
@@ -200,14 +168,7 @@ fn a_new_inspector_target_blurs_the_field_and_drops_its_edit() {
         snapshot.nodes.iter().all(|node| node.name != "Parked"),
         "the edit commits to neither node"
     );
-    assert!(
-        snapshot
-            .presentation
-            .inspector
-            .field_feedback
-            .message
-            .is_empty()
-    );
+    assert!(snapshot.presentation.inspector.field_feedback.message.is_empty());
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -274,10 +235,7 @@ fn click_on_second_field_after_drafting_the_first_reaches_it() {
     let (mut app, thread, entity) = inspector_chrome::mixed();
     let rows = fields::panel(&thread).rows;
     let row = |key: &str| rows.iter().find(|row| row.field_key == key).unwrap();
-    let index = rows
-        .iter()
-        .position(|row| row.field_key == "before")
-        .unwrap();
+    let index = rows.iter().position(|row| row.field_key == "before").unwrap();
     fields::scroll(&mut app, entity, index as f32 * 26.0);
     let before = fields::element(&app, entity, row("before"), "field-value");
     let point = hierarchy::center(&app, entity, before);
@@ -286,16 +244,10 @@ fn click_on_second_field_after_drafting_the_first_reaches_it() {
     frames.begin_frame();
     frames.ingest(&acacia_window::WindowEvent {
         id: PRIMARY_WINDOW_ID,
-        kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
-            "5".into(),
-        )),
+        kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed("5".into())),
     });
     run_until_idle(&mut app);
-    assert_eq!(
-        press_focus::focused(&app),
-        Some(before),
-        "the draft is open"
-    );
+    assert_eq!(press_focus::focused(&app), Some(before), "the draft is open");
 
     let picker = fields::element(&app, entity, row("mode"), "field-picker");
     let [x, y] = hierarchy::center(&app, entity, picker);
@@ -309,9 +261,7 @@ fn click_on_second_field_after_drafting_the_first_reaches_it() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let popup = document.element_handle("field-picker-popup").unwrap();
-        document
-            .view()
-            .is_open_popup(document.resolve(popup).unwrap())
+        document.view().is_open_popup(document.resolve(popup).unwrap())
     };
     assert!(open, "the click reaches the dropdown and opens it");
     app.shutdown().unwrap();

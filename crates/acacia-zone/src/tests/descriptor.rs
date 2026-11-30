@@ -57,14 +57,8 @@ fn assert_same(actual: &Zone3D, expected: &Zone3D) {
 
 #[test]
 fn zone3d_descriptor_pins_its_ids_keys_and_defaults() {
-    assert_eq!(
-        descriptor_id_report(&Zone3D::component_descriptor()),
-        DESCRIPTOR_PIN
-    );
-    assert_eq!(
-        value_report(&Zone3D::default_component_value()),
-        DEFAULT_VALUE_PIN
-    );
+    assert_eq!(descriptor_id_report(&Zone3D::component_descriptor()), DESCRIPTOR_PIN);
+    assert_eq!(value_report(&Zone3D::default_component_value()), DEFAULT_VALUE_PIN);
 }
 
 #[test]
@@ -100,9 +94,7 @@ fn an_unknown_shape_is_rejected() {
 
     let error = Zone3D::decode_component(&Value::Table(table)).unwrap_err();
     assert!(
-        error
-            .to_string()
-            .contains("field 'Shape' has invalid value 'Cone'"),
+        error.to_string().contains("field 'Shape' has invalid value 'Cone'"),
         "{error}"
     );
 }

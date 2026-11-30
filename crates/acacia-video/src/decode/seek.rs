@@ -16,9 +16,7 @@ impl SeekLanding {
     /// Validate and clamp a requested time against `duration`.
     pub fn new(requested: f64, duration: f64) -> Result<Self, VideoError> {
         if !requested.is_finite() {
-            return Err(VideoError::Decode(format!(
-                "seek to {requested}s: out of range"
-            )));
+            return Err(VideoError::Decode(format!("seek to {requested}s: out of range")));
         }
         let duration = if duration.is_finite() && duration > 0.0 {
             duration

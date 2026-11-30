@@ -18,10 +18,7 @@ fn spawn_bumps_structural_epoch() {
     );
     let mid = world.structural_epoch();
     world.spawn();
-    assert!(
-        world.structural_epoch() > mid,
-        "each spawn advances the epoch again"
-    );
+    assert!(world.structural_epoch() > mid, "each spawn advances the epoch again");
 }
 
 #[test]
@@ -77,10 +74,7 @@ fn add_component_inplace_overwrite_does_not_bump() {
         before,
         "in-place component overwrite is a value write, not a structural change"
     );
-    assert_eq!(
-        world.get_component::<Health>(e).as_deref(),
-        Some(&Health { hp: 7 })
-    );
+    assert_eq!(world.get_component::<Health>(e).as_deref(), Some(&Health { hp: 7 }));
 }
 
 #[test]
@@ -110,10 +104,7 @@ fn component_value_write_does_not_bump() {
         before,
         "mutating a component's bytes in place must not move the epoch"
     );
-    assert_eq!(
-        world.get_component::<Health>(e).as_deref(),
-        Some(&Health { hp: 50 })
-    );
+    assert_eq!(world.get_component::<Health>(e).as_deref(), Some(&Health { hp: 50 }));
 }
 
 #[test]
@@ -125,11 +116,7 @@ fn reads_do_not_bump_epoch() {
     let _ = world.get_component::<Health>(e);
     let _ = world.is_alive(e);
     let _ = world.entities().count();
-    assert_eq!(
-        world.structural_epoch(),
-        before,
-        "pure reads must never move the epoch"
-    );
+    assert_eq!(world.structural_epoch(), before, "pure reads must never move the epoch");
 }
 
 #[test]
@@ -168,14 +155,7 @@ fn flush_reserved_entity_second_call_does_not_bump() {
 fn clone_single_entity_bumps_epoch() {
     let mut world = world_with_components();
     let source = world.spawn();
-    world.add_component(
-        source,
-        Position {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
-    );
+    world.add_component(source, Position { x: 1.0, y: 2.0, z: 3.0 });
     let before = world.structural_epoch();
     let component_type_ids = world.cloned_component_type_ids(source);
     let _cloned = world.clone_single_entity(source, &component_type_ids);
@@ -225,13 +205,9 @@ fn raw_component_pointer_is_stable_while_epoch_unchanged() {
 
     let mut world = World::new();
     let comp_id = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        comp_id,
-        Layout::new::<FieldBlob>(),
-        None,
-        None,
-        "FieldBlob",
-    );
+    world
+        .component_registry_mut()
+        .register_by_id(comp_id, Layout::new::<FieldBlob>(), None, None, "FieldBlob");
 
     let e = world.spawn();
     let blob = FieldBlob {
@@ -249,9 +225,7 @@ fn raw_component_pointer_is_stable_while_epoch_unchanged() {
     // Fetch the byte view and record the epoch it was valid against.
     let epoch_at_fetch = world.structural_epoch();
     let ptr = {
-        let view = world
-            .get_component_bytes_mut_by_id(e, comp_id)
-            .expect("blob present");
+        let view = world.get_component_bytes_mut_by_id(e, comp_id).expect("blob present");
         assert_eq!(u64::from_ne_bytes(view[..8].try_into().unwrap()), 42);
         assert_eq!(u32::from_ne_bytes(view[8..12].try_into().unwrap()), 7);
         assert_eq!(view[12], 1);

@@ -78,12 +78,7 @@ impl Crates {
         self.resolve_in(module, path, 0)
     }
 
-    fn resolve_in<'a>(
-        &'a self,
-        module: &ModulePath,
-        path: &[String],
-        depth: usize,
-    ) -> Option<Resolved<'a>> {
+    fn resolve_in<'a>(&'a self, module: &ModulePath, path: &[String], depth: usize) -> Option<Resolved<'a>> {
         assert!(depth < 32, "re-export cycle at `{}`", path.join("::"));
         let (first, rest) = path.split_first()?;
         if !rest.is_empty() {
@@ -97,10 +92,7 @@ impl Crates {
                     if !self.modules.contains_key(&child) {
                         if self.modules.contains_key(&vec![name.to_owned()]) {
                             child = vec![name.to_owned()];
-                        } else if self
-                            .modules
-                            .contains_key(&vec![module[0].clone(), name.to_owned()])
-                        {
+                        } else if self.modules.contains_key(&vec![module[0].clone(), name.to_owned()]) {
                             child = vec![module[0].clone(), name.to_owned()];
                         } else {
                             return Some(Resolved::External(path.join("::")));
@@ -175,11 +167,7 @@ impl Crates {
 }
 
 /// Each leaf of a `use` tree: its full path and the name it binds.
-pub fn use_leaves(
-    tree: &UseTree,
-    prefix: &mut Vec<String>,
-    visit: &mut impl FnMut(&[String], &str),
-) {
+pub fn use_leaves(tree: &UseTree, prefix: &mut Vec<String>, visit: &mut impl FnMut(&[String], &str)) {
     match tree {
         UseTree::Path(path) => {
             prefix.push(path.ident.to_string());
@@ -244,8 +232,7 @@ fn defines(item: &Item, name: &str) -> bool {
 }
 
 fn parse(file: &Path) -> Vec<Item> {
-    let source = std::fs::read_to_string(file)
-        .unwrap_or_else(|error| panic!("read {}: {error}", file.display()));
+    let source = std::fs::read_to_string(file).unwrap_or_else(|error| panic!("read {}: {error}", file.display()));
     syn::parse_file(&source)
         .unwrap_or_else(|error| panic!("parse {}: {error}", file.display()))
         .items
@@ -321,20 +308,13 @@ fn expand_item(
         out.push(with_attrs(item, outer));
         return;
     };
-    let name = mac
-        .mac
-        .path
-        .segments
-        .last()
-        .map(|segment| segment.ident.to_string());
+    let name = mac.mac.path.segments.last().map(|segment| segment.ident.to_string());
     let origin = mac
         .mac
         .path
         .segments
         .first()
-        .filter(|segment| {
-            mac.mac.path.segments.len() > 1 && segment.ident != "crate" && segment.ident != "self"
-        })
+        .filter(|segment| mac.mac.path.segments.len() > 1 && segment.ident != "crate" && segment.ident != "self")
         .map_or_else(|| caller.to_owned(), |segment| segment.ident.to_string());
     let Some(rule) = name
         .as_ref()
@@ -345,13 +325,9 @@ fn expand_item(
         return;
     };
     let defining_crate = if origin == caller { "crate" } else { &origin };
-    let tokens = rule.expand(
-        name.as_deref().unwrap(),
-        mac.mac.tokens.clone(),
-        defining_crate,
-    );
-    let file: syn::File = syn::parse2(tokens)
-        .unwrap_or_else(|error| panic!("`{}!` expands to invalid items: {error}", name.unwrap()));
+    let tokens = rule.expand(name.as_deref().unwrap(), mac.mac.tokens.clone(), defining_crate);
+    let file: syn::File =
+        syn::parse2(tokens).unwrap_or_else(|error| panic!("`{}!` expands to invalid items: {error}", name.unwrap()));
     let mut attrs = outer.to_vec();
     attrs.extend(mac.attrs.iter().cloned());
     for expanded in file.items {

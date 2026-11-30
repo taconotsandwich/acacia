@@ -2,8 +2,7 @@
 //! limit, and how the rest duck. Which groups an event joins is the event's own.
 
 use acacia_audio::{
-    AudioConfig, AudioEventDefinition, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings,
-    DuckingMode, FadeShape,
+    AudioConfig, AudioEventDefinition, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, FadeShape,
 };
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 use serde::Serialize;
@@ -77,16 +76,9 @@ fn undeclared_tables(text: &str, index: usize) -> Result<Vec<FieldEdit>, String>
 
 /// Give the group `name` these settings, declaring it if the mixer does not. One
 /// undo step, however many values it takes.
-pub fn plan_set_group(
-    text: &str,
-    name: &str,
-    settings: ConcurrencySettings,
-) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_set_group(text: &str, name: &str, settings: ConcurrencySettings) -> Result<Vec<FieldEdit>, String> {
     let mut config = load_mixer(text)?;
-    let declared = config
-        .concurrency
-        .iter()
-        .position(|group| group.name == name);
+    let declared = config.concurrency.iter().position(|group| group.name == name);
     let index = declared.unwrap_or(config.concurrency.len());
     let group = ConcurrencyGroupConfig {
         name: name.to_string(),
@@ -114,18 +106,12 @@ pub fn plan_set_group(
         ("rule", name_of(settings.rule)),
         ("limit_to_owner", settings.limit_to_owner.to_string()),
         ("retrigger_seconds", settings.retrigger_seconds.to_string()),
-        (
-            "steal_fade.seconds",
-            settings.steal_fade.seconds.to_string(),
-        ),
+        ("steal_fade.seconds", settings.steal_fade.seconds.to_string()),
         ("steal_fade.shape", name_of(settings.steal_fade.shape)),
         ("ducking.volume_scale", ducking.volume_scale.to_string()),
         ("ducking.mode", name_of(ducking.mode)),
         ("ducking.attack_seconds", ducking.attack_seconds.to_string()),
-        (
-            "ducking.recovery_seconds",
-            ducking.recovery_seconds.to_string(),
-        ),
+        ("ducking.recovery_seconds", ducking.recovery_seconds.to_string()),
         ("ducking.can_recover", ducking.can_recover.to_string()),
     ] {
         edits.push(FieldEdit::set(format!("{path}.{key}"), value));
@@ -150,11 +136,7 @@ pub fn plan_remove_group(text: &str, name: &str) -> Result<Vec<FieldEdit>, Strin
 
 fn describe(group: &ConcurrencyGroupConfig) -> String {
     let settings = group.settings;
-    let mut parts = vec![format!(
-        "at most {}, {}",
-        settings.max_count,
-        name_of(settings.rule)
-    )];
+    let mut parts = vec![format!("at most {}, {}", settings.max_count, name_of(settings.rule))];
     if settings.limit_to_owner {
         parts.push("per owner".to_string());
     }
@@ -176,11 +158,7 @@ fn describe(group: &ConcurrencyGroupConfig) -> String {
             name_of(ducking.mode),
             ducking.attack_seconds,
             ducking.recovery_seconds,
-            if ducking.can_recover {
-                ""
-            } else {
-                ", no recovery"
-            },
+            if ducking.can_recover { "" } else { ", no recovery" },
         ));
     }
     format!("{}: {}", group.name, parts.join(", "))
@@ -194,21 +172,13 @@ pub fn groups_text(text: &str) -> String {
     if config.concurrency.is_empty() {
         return "No concurrency groups.".to_string();
     }
-    config
-        .concurrency
-        .iter()
-        .map(describe)
-        .collect::<Vec<_>>()
-        .join("\n")
+    config.concurrency.iter().map(describe).collect::<Vec<_>>().join("\n")
 }
 
 /// What an event's groups conflict with: a group no settings declare refuses to
 /// play, and a group smaller than the event's limit makes that limit unreachable.
 /// Each comes with the index of the group in the event.
-pub fn event_group_problems(
-    event: &AudioEventDefinition,
-    groups: &[ConcurrencyGroupConfig],
-) -> Vec<(usize, String)> {
+pub fn event_group_problems(event: &AudioEventDefinition, groups: &[ConcurrencyGroupConfig]) -> Vec<(usize, String)> {
     let mut problems = Vec::new();
     for (index, name) in event.concurrency.iter().enumerate() {
         match groups.iter().find(|group| &group.name == name) {
@@ -220,8 +190,7 @@ pub fn event_group_problems(
                 ),
             )),
             Some(group)
-                if !group.settings.limit_to_owner
-                    && u32::from(event.max_instances) > group.settings.max_count =>
+                if !group.settings.limit_to_owner && u32::from(event.max_instances) > group.settings.max_count =>
             {
                 problems.push((
                     index,
@@ -240,10 +209,7 @@ pub fn event_group_problems(
 /// What saves and plays but works against itself: settings of one group that
 /// cancel each other, and groups and events that do not meet. `events` holds the
 /// project's events with their paths.
-pub fn group_problems(
-    config: &AudioConfig,
-    events: &[(String, AudioEventDefinition)],
-) -> Vec<String> {
+pub fn group_problems(config: &AudioConfig, events: &[(String, AudioEventDefinition)]) -> Vec<String> {
     let mut problems = Vec::new();
     for group in &config.concurrency {
         let name = &group.name;
@@ -267,25 +233,16 @@ pub fn group_problems(
                 "'{name}' ducks but holds one member, so there is nothing to duck."
             ));
         }
-        if ducking.volume_scale >= 1.0
-            && (ducking.attack_seconds > 0.0 || ducking.recovery_seconds > 0.0)
-        {
+        if ducking.volume_scale >= 1.0 && (ducking.attack_seconds > 0.0 || ducking.recovery_seconds > 0.0) {
             problems.push(format!(
                 "'{name}' has ducking times but a volume scale of 1, so nothing ducks."
             ));
         }
         if !ducking.can_recover && ducking.recovery_seconds > 0.0 {
-            problems.push(format!(
-                "'{name}' never recovers, so its recovery time never runs."
-            ));
+            problems.push(format!("'{name}' never recovers, so its recovery time never runs."));
         }
-        if !events
-            .iter()
-            .any(|(_, event)| event.concurrency.contains(name))
-        {
-            problems.push(format!(
-                "No event joins '{name}', so only a script's voices can."
-            ));
+        if !events.iter().any(|(_, event)| event.concurrency.contains(name)) {
+            problems.push(format!("No event joins '{name}', so only a script's voices can."));
         }
     }
     for (path, event) in events {

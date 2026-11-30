@@ -32,11 +32,7 @@ pub(super) struct BindingInput {
 }
 
 impl BindingInput {
-    pub fn source_device(
-        &self,
-        controls: &ControlValues<'_>,
-        prefer_actuated: bool,
-    ) -> Option<crate::DeviceId> {
+    pub fn source_device(&self, controls: &ControlValues<'_>, prefer_actuated: bool) -> Option<crate::DeviceId> {
         let has_actuated = prefer_actuated
             && self
                 .values
@@ -45,11 +41,9 @@ impl BindingInput {
         self.devices
             .iter()
             .filter_map(|assignment| {
-                let device = controls.devices.and_then(|devices| {
-                    devices
-                        .iter()
-                        .find(|device| device.key == assignment.device)
-                });
+                let device = controls
+                    .devices
+                    .and_then(|devices| devices.iter().find(|device| device.key == assignment.device));
                 let sequence = self
                     .values
                     .keys()
@@ -60,11 +54,7 @@ impl BindingInput {
                                 .split_once('/')
                                 .is_some_and(|(layout, _)| layout == assignment.layout)
                     })
-                    .map(|path| {
-                        device.map_or(0, |device| {
-                            device.state.control_sequence(path, controls.interner)
-                        })
-                    })
+                    .map(|path| device.map_or(0, |device| device.state.control_sequence(path, controls.interner)))
                     .max()?;
                 Some((assignment.device.id, sequence))
             })
@@ -95,17 +85,13 @@ impl BindingInput {
     fn path_unavailable(&self, path: &str) -> bool {
         !self.available.contains(path)
             || self.blocked.contains(path)
-            || stick_axes(path)
-                .is_some_and(|axes| axes.iter().all(|axis| self.blocked.contains(*axis)))
+            || stick_axes(path).is_some_and(|axes| axes.iter().all(|axis| self.blocked.contains(*axis)))
     }
 
     pub fn unavailable(&self, source: &BindingSource) -> bool {
         match source {
             BindingSource::Simple { path } => self.path_unavailable(path),
-            BindingSource::Usage { .. } => self
-                .path
-                .as_deref()
-                .is_none_or(|path| self.path_unavailable(path)),
+            BindingSource::Usage { .. } => self.path.as_deref().is_none_or(|path| self.path_unavailable(path)),
             BindingSource::Composite(CompositeBinding::OneModifier { modifier, binding }) => {
                 self.path_unavailable(modifier) || self.path_unavailable(binding)
             }
@@ -114,13 +100,9 @@ impl BindingInput {
                 modifier2,
                 binding,
             }) => {
-                self.path_unavailable(modifier1)
-                    || self.path_unavailable(modifier2)
-                    || self.path_unavailable(binding)
+                self.path_unavailable(modifier1) || self.path_unavailable(modifier2) || self.path_unavailable(binding)
             }
-            _ => control_paths(source)
-                .iter()
-                .all(|path| self.path_unavailable(path)),
+            _ => control_paths(source).iter().all(|path| self.path_unavailable(path)),
         }
     }
 
@@ -131,9 +113,7 @@ impl BindingInput {
                 .path
                 .as_deref()
                 .map_or(ActionValue::None, |path| self.control(path)),
-            BindingSource::Composite(composite) => {
-                resolve_composite_with(composite, |path| self.control(path))
-            }
+            BindingSource::Composite(composite) => resolve_composite_with(composite, |path| self.control(path)),
         }
     }
 
@@ -174,11 +154,9 @@ impl ControlValues<'_> {
         let available = values
             .keys()
             .filter(|path| {
-                let assignment = path.split_once('/').and_then(|(layout, _)| {
-                    devices
-                        .iter()
-                        .find(|assignment| assignment.layout == layout)
-                });
+                let assignment = path
+                    .split_once('/')
+                    .and_then(|(layout, _)| devices.iter().find(|assignment| assignment.layout == layout));
                 match assignment {
                     Some(assignment) => self.contains_device(assignment.device),
                     None => self.devices.is_none(),
@@ -229,11 +207,7 @@ impl ControlValues<'_> {
         layouts.dedup();
         let mut assignments: Vec<Vec<(&str, Option<DeviceChoice<'_>>)>> = vec![Vec::new()];
         for layout in layouts {
-            let mut choices = self
-                .choices(layout)
-                .into_iter()
-                .map(Some)
-                .collect::<Vec<_>>();
+            let mut choices = self.choices(layout).into_iter().map(Some).collect::<Vec<_>>();
             if choices.is_empty() {
                 choices.push(None);
             }
@@ -282,9 +256,7 @@ impl ControlValues<'_> {
                     });
                     if let Some(choice) = choice {
                         input.available.insert((*path).to_owned());
-                        input
-                            .values
-                            .insert((*path).to_owned(), self.read(choice.read, path));
+                        input.values.insert((*path).to_owned(), self.read(choice.read, path));
                     }
                 }
                 (!input.unavailable(source)).then_some(input)
@@ -310,8 +282,7 @@ impl ControlValues<'_> {
                 let reads = std::iter::once(path.as_str())
                     .chain(stick_axes(path).into_iter().flatten())
                     .map(|control| {
-                        let value =
-                            resolve_control_value(control, &device.state.raw, self.interner);
+                        let value = resolve_control_value(control, &device.state.raw, self.interner);
                         (control.to_owned(), value)
                     });
                 let values: HashMap<String, ActionValue> = reads.collect();

@@ -1,12 +1,7 @@
 use crate::session::{EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus};
-use acacia_editor_protocol::{
-    EditorHostError, EditorHostErrorKind, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostError, EditorHostErrorKind, EditorHostResponse, EditorHostValue};
 
-pub fn command_response(
-    result: EditorCommandResult,
-    value: Option<EditorHostValue>,
-) -> EditorHostResponse {
+pub fn command_response(result: EditorCommandResult, value: Option<EditorHostValue>) -> EditorHostResponse {
     if result.status == EditorCommandStatus::Failed {
         return EditorHostResponse {
             value: None,

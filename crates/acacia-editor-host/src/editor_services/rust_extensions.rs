@@ -55,10 +55,7 @@ impl EditorServices {
     /// extension load. An editor that links no package editors runs none.
     pub(super) fn linked_declarations(
         &self,
-    ) -> Result<
-        crate::managed_editor::LinkedDeclarations,
-        crate::managed_editor::ManagedEditorLoadError,
-    > {
+    ) -> Result<crate::managed_editor::LinkedDeclarations, crate::managed_editor::ManagedEditorLoadError> {
         match &self.linked_editor {
             Some(linked) => crate::managed_editor::LinkedDeclarations::of(
                 linked.as_ref(),
@@ -71,32 +68,25 @@ impl EditorServices {
     /// The linked package editor plugins the open project runs: those of its
     /// enabled packages that this editor links. A package editor this build
     /// lacks is reported, and the project loads without it.
-    pub(super) fn project_linked_plugins(
-        &self,
-        linked: &dyn acacia_editor_rs::LinkedEditors,
-    ) -> BTreeSet<String> {
+    pub(super) fn project_linked_plugins(&self, linked: &dyn acacia_editor_rs::LinkedEditors) -> BTreeSet<String> {
         let Some(project) = self.project_root() else {
             return BTreeSet::new();
         };
         let wanted = match crate::project_packages::editor_plugins_for_project(&project) {
             Ok(plugins) => plugins,
             Err(error) => {
-                self.report_rust_result(Err(format!(
-                    "The project's package editors are unavailable: {error}"
-                )));
+                self.report_rust_result(Err(format!("The project's package editors are unavailable: {error}")));
                 return BTreeSet::new();
             }
         };
         let (active, missing) = linked_plugins(wanted, &linked.plugins());
         for plugin in missing {
-            self.session.borrow_mut().push_console_entry(
-                acacia_editor::state::ConsoleEntry::warn(
-                    format!(
-                        "The package editor '{plugin}' of an enabled package is not part of this editor build."
-                    ),
+            self.session
+                .borrow_mut()
+                .push_console_entry(acacia_editor::state::ConsoleEntry::warn(
+                    format!("The package editor '{plugin}' of an enabled package is not part of this editor build."),
                     "Rust editor extensions",
-                ),
-            );
+                ));
         }
         active
     }
@@ -138,11 +128,9 @@ impl EditorServices {
                 return Err("The Rust editor image does not match its declaration artifact".into());
             }
         }
-        let sidecar =
-            std::fs::read_to_string(&image.declarations).map_err(|error| error.to_string())?;
+        let sidecar = std::fs::read_to_string(&image.declarations).map_err(|error| error.to_string())?;
         if declarations
-            != acacia_script_manifest::editor::parse_declarations(&sidecar)
-                .map_err(|error| error.to_string())?
+            != acacia_script_manifest::editor::parse_declarations(&sidecar).map_err(|error| error.to_string())?
         {
             return Err("The Rust editor image does not match its declaration artifact".into());
         }
@@ -165,9 +153,7 @@ impl EditorServices {
             let state = self.restore_rust_window_state(
                 ExtensionProvider::Linked,
                 same_project,
-                reload
-                    .remove(&ExtensionProvider::Linked)
-                    .unwrap_or_default(),
+                reload.remove(&ExtensionProvider::Linked).unwrap_or_default(),
                 None,
             );
             // Set first: the windows it restores load their documents while
@@ -194,11 +180,8 @@ impl EditorServices {
             *self.rust_editor.borrow_mut() = Some(Rc::clone(&image));
             // SAFETY: The process owns this callback for the entire editor
             // lifetime; it validates buffers and catches panics at the boundary.
-            let host = unsafe {
-                acacia_editor_rs::EditorHostCallback::new(
-                    crate::managed_editor::live_host::rust_dispatch,
-                )
-            };
+            let host =
+                unsafe { acacia_editor_rs::EditorHostCallback::new(crate::managed_editor::live_host::rust_dispatch) };
             let result = image.call(
                 "initialize",
                 serde_json::json!({"project": project, "state": state}),
@@ -233,17 +216,15 @@ impl EditorServices {
         self.rust_editor.borrow_mut().take();
         self.linked_plugins.borrow_mut().clear();
         if let Ok(mut session) = self.session.try_borrow_mut() {
-            for hooks in acacia_editor_protocol::editor_registry()
-                .entries::<crate::extension_hooks::EditorExtensionHooks>()
+            for hooks in
+                acacia_editor_protocol::editor_registry().entries::<crate::extension_hooks::EditorExtensionHooks>()
             {
                 (hooks.reset)(&mut session);
             }
         }
     }
 
-    pub(super) fn retire_rust_editor_for_reload(
-        &self,
-    ) -> Result<(), crate::managed_editor::ManagedEditorLoadError> {
+    pub(super) fn retire_rust_editor_for_reload(&self) -> Result<(), crate::managed_editor::ManagedEditorLoadError> {
         self.retire_asset_previews();
         let providers = self.rust_providers();
         if providers.is_empty() {
@@ -266,9 +247,12 @@ impl EditorServices {
     pub(super) fn report_rust_result(&self, result: Result<Value, String>) {
         let failures = strings(result).unwrap_or_else(|error| vec![error]);
         for failure in failures {
-            self.session.borrow_mut().push_console_entry(
-                acacia_editor::state::ConsoleEntry::error(failure, "Rust editor extensions"),
-            );
+            self.session
+                .borrow_mut()
+                .push_console_entry(acacia_editor::state::ConsoleEntry::error(
+                    failure,
+                    "Rust editor extensions",
+                ));
         }
     }
 
@@ -284,8 +268,7 @@ impl EditorServices {
             session: Rc::downgrade(&self.session),
         };
         if code.coreclr || !code.rust.is_empty() || code.native.has_subscriptions() {
-            self.editor_events
-                .connect(Rc::new(code), &self.session.borrow());
+            self.editor_events.connect(Rc::new(code), &self.session.borrow());
         } else {
             self.editor_events.disconnect();
         }
@@ -301,13 +284,8 @@ struct ExtensionEditorCode {
 }
 
 /// Split the `wanted` plugins into those this editor links and those it lacks.
-fn linked_plugins(
-    wanted: BTreeSet<String>,
-    linked: &BTreeSet<&str>,
-) -> (BTreeSet<String>, BTreeSet<String>) {
-    wanted
-        .into_iter()
-        .partition(|plugin| linked.contains(plugin.as_str()))
+fn linked_plugins(wanted: BTreeSet<String>, linked: &BTreeSet<&str>) -> (BTreeSet<String>, BTreeSet<String>) {
+    wanted.into_iter().partition(|plugin| linked.contains(plugin.as_str()))
 }
 
 fn strings(value: Result<Value, String>) -> Result<Vec<String>, String> {
@@ -318,10 +296,7 @@ impl ExtensionEditorCode {
     fn rust(&self, operation: &str, arguments: &Value, stop_on_failure: bool) -> Vec<String> {
         let mut failures = Vec::new();
         for editor in &self.rust {
-            failures.extend(
-                strings(editor.call(operation, arguments.clone()))
-                    .unwrap_or_else(|error| vec![error]),
-            );
+            failures.extend(strings(editor.call(operation, arguments.clone())).unwrap_or_else(|error| vec![error]));
             if stop_on_failure && !failures.is_empty() {
                 break;
             }
@@ -398,12 +373,12 @@ impl EditorCode for ExtensionEditorCode {
             let failures = strings(Ok(state["failures"].clone()))?;
             if let Some(session) = self.session.upgrade() {
                 for failure in failures {
-                    session.borrow_mut().push_console_entry(
-                        acacia_editor::state::ConsoleEntry::error(
+                    session
+                        .borrow_mut()
+                        .push_console_entry(acacia_editor::state::ConsoleEntry::error(
                             failure,
                             "Rust editor extensions",
-                        ),
-                    );
+                        ));
                 }
             }
             disabled.extend(commands);
@@ -420,10 +395,7 @@ impl EditorCode for ExtensionEditorCode {
         )
     }
 
-    fn run_asset_postprocessors(
-        &self,
-        changes: &ImportedAssetChanges,
-    ) -> Result<Vec<String>, String> {
+    fn run_asset_postprocessors(&self, changes: &ImportedAssetChanges) -> Result<Vec<String>, String> {
         self.collect(
             || crate::editor_events::ManagedEditorCode.run_asset_postprocessors(changes),
             "assetPostprocessors",

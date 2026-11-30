@@ -27,13 +27,7 @@ fn random_points(rng: &mut StdRng, n: usize, range: f32) -> Vec<Vec3> {
         .collect()
 }
 
-fn random_aabbs(
-    rng: &mut StdRng,
-    n: usize,
-    world: f32,
-    min_half: f32,
-    max_half: f32,
-) -> Vec<Aabb3D> {
+fn random_aabbs(rng: &mut StdRng, n: usize, world: f32, min_half: f32, max_half: f32) -> Vec<Aabb3D> {
     (0..n)
         .map(|_| {
             let center = Vec3::new(
@@ -161,10 +155,7 @@ fn integration_spatial_map_aabb_brute_force_parity() {
     // World range smaller than the default bounds (1024) so every element
     // stays inside the configured root.
     let entities = random_aabbs(&mut rng, 500, 50.0, 0.5, 2.5);
-    let map: SpatialMap<usize> = SpatialMap::from_iter(
-        SpatialMapConfig::default(),
-        entities.iter().copied().zip(0..),
-    );
+    let map: SpatialMap<usize> = SpatialMap::from_iter(SpatialMapConfig::default(), entities.iter().copied().zip(0..));
 
     let queries = random_aabbs(&mut rng, 100, 50.0, 2.5, 7.5);
     for q in &queries {
@@ -259,10 +250,7 @@ fn integration_kd_tree_k_nearest_brute_force_parity() {
 fn integration_spatial_map_sphere_brute_force_parity() {
     let mut rng = StdRng::seed_from_u64(SEED);
     let entities = random_aabbs(&mut rng, 2_000, 500.0, 0.5, 4.0);
-    let map: SpatialMap<usize> = SpatialMap::from_iter(
-        SpatialMapConfig::default(),
-        entities.iter().copied().zip(0..),
-    );
+    let map: SpatialMap<usize> = SpatialMap::from_iter(SpatialMapConfig::default(), entities.iter().copied().zip(0..));
 
     for _ in 0..50 {
         let center = Vec3::new(
@@ -292,13 +280,7 @@ fn integration_bvh_tree_raycast_ordering() {
             Aabb3D::from_min_max(Vec3::new(x, -0.5, -0.5), Vec3::new(x + 1.0, 0.5, 0.5))
         })
         .collect();
-    let tree: BvhTree<u32> = BvhTree::build(
-        entities
-            .iter()
-            .copied()
-            .enumerate()
-            .map(|(i, a)| (a, i as u32)),
-    );
+    let tree: BvhTree<u32> = BvhTree::build(entities.iter().copied().enumerate().map(|(i, a)| (a, i as u32)));
 
     let mut rng = StdRng::seed_from_u64(SEED);
     for _ in 0..100 {

@@ -2,8 +2,7 @@ use super::*;
 
 #[test]
 fn accepted_client_data_is_published_once_with_connected() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let mut server = local_server(&development.server_identity());
     let mut client = local_client(&development.client_trust());
     client
@@ -23,9 +22,7 @@ fn accepted_client_data_is_published_once_with_connected() {
     };
 
     assert_eq!(
-        server
-            .take_client_data(server_conn)
-            .and_then(|data| data.join_ticket),
+        server.take_client_data(server_conn).and_then(|data| data.join_ticket),
         expected_client_data().join_ticket
     );
     assert!(server.take_client_data(server_conn).is_none());
@@ -48,15 +45,12 @@ fn unconfigured_factory_has_no_implicit_quic_fallback() {
 
 #[test]
 fn rejected_credentials_never_publish_connected_on_either_endpoint() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let mut server = local_server(&development.server_identity());
     let address = server.local_addr().expect("server address");
-    let mut client = QuicTransport::client_with_trust_and_credentials(
-        &development.client_trust(),
-        invalid_test_credentials(),
-    )
-    .expect("client");
+    let mut client =
+        QuicTransport::client_with_trust_and_credentials(&development.client_trust(), invalid_test_credentials())
+            .expect("client");
     client.connect(address).expect("connect issue");
 
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -80,10 +74,7 @@ fn rejected_credentials_never_publish_connected_on_either_endpoint() {
         std::thread::sleep(Duration::from_millis(10));
     }
 
-    assert!(
-        client_rejected,
-        "client did not observe authentication rejection"
-    );
+    assert!(client_rejected, "client did not observe authentication rejection");
     assert!(!client_connected, "rejected client published Connected");
     assert!(!server_connected, "server published rejected client");
     assert!(server.senders.is_empty());
@@ -91,8 +82,7 @@ fn rejected_credentials_never_publish_connected_on_either_endpoint() {
 
 #[test]
 fn oversized_first_stream_credential_is_rejected_before_connected() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let mut server = local_server(&development.server_identity());
     let address = server.local_addr().expect("server address");
     let (runtime, _endpoint, connection) = raw_tls_connection(address, &development.client_trust());
@@ -103,9 +93,7 @@ fn oversized_first_stream_credential_is_rejected_before_connected() {
         header[..4].copy_from_slice(&AUTH_PROTOCOL_MAGIC.to_be_bytes());
         header[4] = AUTH_PROTOCOL_V1;
         header[5] = JOIN_TICKET_CREDENTIAL_KIND;
-        header[6..].copy_from_slice(
-            &((crate::core::join_ticket::MAX_JOIN_TICKET_BYTES + 1) as u16).to_be_bytes(),
-        );
+        header[6..].copy_from_slice(&((crate::core::join_ticket::MAX_JOIN_TICKET_BYTES + 1) as u16).to_be_bytes());
         send.write_all(&header).await.expect("oversized header");
         send.finish().expect("finish request");
         let mut ack = [0u8; AUTH_ACK_BYTES];
@@ -129,8 +117,7 @@ fn oversized_first_stream_credential_is_rejected_before_connected() {
 
 #[test]
 fn silent_tls_peer_times_out_without_connected_publication() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let mut server = local_server(&development.server_identity());
     let address = server.local_addr().expect("server address");
     let (runtime, _endpoint, connection) = raw_tls_connection(address, &development.client_trust());
@@ -151,8 +138,7 @@ fn silent_tls_peer_times_out_without_connected_publication() {
 
 #[test]
 fn local_development_pin_completes_real_handshake() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let server = local_server(&development.server_identity());
     let client = local_client(&development.client_trust());
     assert!(run_handshake(server, client));
@@ -163,11 +149,9 @@ fn verifier_pool_bounds_stuck_callbacks_queue_and_transport_drop() {
     const WORKERS: usize = 2;
     const QUEUE_CAPACITY: usize = 2;
 
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let verifier_pool =
-        AuthVerifierPool::new(WORKERS, QUEUE_CAPACITY, "Acacia saturated verifier test")
-            .expect("test verifier pool");
+        AuthVerifierPool::new(WORKERS, QUEUE_CAPACITY, "Acacia saturated verifier test").expect("test verifier pool");
     let (entered_tx, entered_rx) = mpsc::channel();
     let (release_tx, release_rx) = mpsc::channel();
     let invocations = Arc::new(AtomicUsize::new(0));
@@ -176,8 +160,7 @@ fn verifier_pool_bounds_stuck_callbacks_queue_and_transport_drop() {
         entered: entered_tx,
         release: Mutex::new(release_rx),
     });
-    let server_config =
-        make_server_config(&development.server_identity()).expect("test server configuration");
+    let server_config = make_server_config(&development.server_identity()).expect("test server configuration");
     let server = QuicTransport::listen_with_config_limits_and_verifier(
         "127.0.0.1:0".parse().expect("loopback address"),
         server_config,
@@ -203,20 +186,12 @@ fn verifier_pool_bounds_stuck_callbacks_queue_and_transport_drop() {
 
     for _ in 0..QUEUE_CAPACITY {
         let cancelled = verifier_pool
-            .submit(
-                authenticator.clone(),
-                address,
-                Zeroizing::new(TEST_TOKEN.to_vec()),
-            )
+            .submit(authenticator.clone(), address, Zeroizing::new(TEST_TOKEN.to_vec()))
             .expect("queue verifier request");
         drop(cancelled);
     }
     assert!(matches!(
-        verifier_pool.submit(
-            authenticator.clone(),
-            address,
-            Zeroizing::new(TEST_TOKEN.to_vec()),
-        ),
+        verifier_pool.submit(authenticator.clone(), address, Zeroizing::new(TEST_TOKEN.to_vec()),),
         Err(AuthVerifierSubmitError::Saturated)
     ));
 
@@ -225,9 +200,7 @@ fn verifier_pool_bounds_stuck_callbacks_queue_and_transport_drop() {
         drop(server);
         let _ = drop_finished_tx.send(());
     });
-    let finished_before_callback_release = drop_finished_rx
-        .recv_timeout(Duration::from_secs(10))
-        .is_ok();
+    let finished_before_callback_release = drop_finished_rx.recv_timeout(Duration::from_secs(10)).is_ok();
     for _ in 0..WORKERS {
         let _ = release_tx.send(());
     }

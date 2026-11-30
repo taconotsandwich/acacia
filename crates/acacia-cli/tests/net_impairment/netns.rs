@@ -11,17 +11,11 @@ const LOOPBACK: &str = "lo";
 pub(super) fn preflight() {
     let mut user_namespace = namespace_command();
     user_namespace.arg("true");
-    checked_output(
-        "create mapped user and network namespaces",
-        &mut user_namespace,
-    );
+    checked_output("create mapped user and network namespaces", &mut user_namespace);
 
     let mut loopback = namespace_command();
     loopback.args(["ip", "link", "set", LOOPBACK, "up"]);
-    checked_output(
-        "bring loopback up in a private network namespace",
-        &mut loopback,
-    );
+    checked_output("bring loopback up in a private network namespace", &mut loopback);
 
     let mut netem = namespace_command();
     netem.args([
@@ -58,9 +52,7 @@ impl NetemGuard {
         }
 
         let mut root = Command::new("tc");
-        root.args([
-            "qdisc", "add", "dev", LOOPBACK, "root", "handle", "1:", "prio",
-        ]);
+        root.args(["qdisc", "add", "dev", LOOPBACK, "root", "handle", "1:", "prio"]);
         checked_output("install loopback priority qdisc", &mut root);
 
         let mut netem = Command::new("tc");
@@ -72,8 +64,8 @@ impl NetemGuard {
 
         let mut filter = Command::new("tc");
         filter.args([
-            "filter", "add", "dev", LOOPBACK, "protocol", "ip", "parent", "1:", "u32", "match",
-            "ip", "protocol", "17", "0xff", "match", "ip", "dport",
+            "filter", "add", "dev", LOOPBACK, "protocol", "ip", "parent", "1:", "u32", "match", "ip", "protocol", "17",
+            "0xff", "match", "ip", "dport",
         ]);
         filter.arg(game_port.to_string());
         filter.args(["0xffff", "flowid", "1:3"]);
@@ -115,9 +107,7 @@ impl NetemGuard {
             }
             thread::sleep(Duration::from_millis(25));
         }
-        panic!(
-            "netem did not add a classified partition drop above {before} within {timeout:?}:\n{last}"
-        );
+        panic!("netem did not add a classified partition drop above {before} within {timeout:?}:\n{last}");
     }
 
     fn change(&self, arguments: &[&str]) {
@@ -223,6 +213,5 @@ fn checked_output(label: &str, command: &mut Command) -> String {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
-    String::from_utf8(output.stdout)
-        .unwrap_or_else(|error| panic!("{label}: stdout is not UTF-8: {error}"))
+    String::from_utf8(output.stdout).unwrap_or_else(|error| panic!("{label}: stdout is not UTF-8: {error}"))
 }

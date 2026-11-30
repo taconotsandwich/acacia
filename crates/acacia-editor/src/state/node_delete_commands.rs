@@ -7,31 +7,20 @@ use super::{EditorState, EditorStateError, Node};
 impl EditorState {
     pub fn delete_selected_node(&mut self) {
         if self.selected_node_id.is_empty() {
-            self.console_entries.push(ConsoleEntry::warn(
-                "Select a node before deleting.",
-                "world nodes",
-            ));
+            self.console_entries
+                .push(ConsoleEntry::warn("Select a node before deleting.", "world nodes"));
             return;
         }
 
-        let Some(node) = self
-            .nodes
-            .iter()
-            .find(|node| node.id == self.selected_node_id)
-            .cloned()
-        else {
-            self.console_entries.push(ConsoleEntry::warn(
-                "Selected node no longer exists.",
-                "world nodes",
-            ));
+        let Some(node) = self.nodes.iter().find(|node| node.id == self.selected_node_id).cloned() else {
+            self.console_entries
+                .push(ConsoleEntry::warn("Selected node no longer exists.", "world nodes"));
             return;
         };
 
         if node.parent_id.is_none() && self.root_node_ids().len() == 1 {
-            self.console_entries.push(ConsoleEntry::warn(
-                "Root node cannot be deleted.",
-                "world nodes",
-            ));
+            self.console_entries
+                .push(ConsoleEntry::warn("Root node cannot be deleted.", "world nodes"));
             return;
         }
 
@@ -51,9 +40,7 @@ impl EditorState {
 
         let mut after = self.current_world_state();
         *after.nodes = after_nodes;
-        after.selection = fallback
-            .map(SelectionState::node)
-            .unwrap_or_else(SelectionState::empty);
+        after.selection = fallback.map(SelectionState::node).unwrap_or_else(SelectionState::empty);
         after.viewport_status = format!("Deleted node: {}", node.name);
 
         self.execute_command(EditorCommand::World {
@@ -72,17 +59,13 @@ impl EditorState {
     pub fn delete_nodes(&mut self, ids: &[&str]) -> Result<(), EditorStateError> {
         let mut targets: Vec<String> = Vec::new();
         for id in ids {
-            if self.nodes.iter().any(|node| node.id == *id)
-                && !targets.iter().any(|existing| existing == *id)
-            {
+            if self.nodes.iter().any(|node| node.id == *id) && !targets.iter().any(|existing| existing == *id) {
                 targets.push((*id).to_string());
             }
         }
         if targets.is_empty() {
-            self.console_entries.push(ConsoleEntry::warn(
-                "Select a node before deleting.",
-                "world nodes",
-            ));
+            self.console_entries
+                .push(ConsoleEntry::warn("Select a node before deleting.", "world nodes"));
             return Ok(());
         }
 
@@ -103,10 +86,8 @@ impl EditorState {
         let had_root = self.nodes.iter().any(|node| node.parent_id.is_none());
         let keeps_root = after_nodes.iter().any(|node| node.parent_id.is_none());
         if had_root && !keeps_root {
-            self.console_entries.push(ConsoleEntry::warn(
-                "Cannot delete every root node.",
-                "world nodes",
-            ));
+            self.console_entries
+                .push(ConsoleEntry::warn("Cannot delete every root node.", "world nodes"));
             return Ok(());
         }
 
@@ -117,34 +98,22 @@ impl EditorState {
                 .find(|node| node.id == targets[0])
                 .map(|node| node.name.clone())
                 .unwrap_or_default();
-            (
-                format!("Delete node {name}"),
-                format!("Deleted node: {name}"),
-            )
+            (format!("Delete node {name}"), format!("Deleted node: {name}"))
         } else {
             let count = targets.len();
-            (
-                format!("Delete {count} nodes"),
-                format!("Deleted {count} nodes"),
-            )
+            (format!("Delete {count} nodes"), format!("Deleted {count} nodes"))
         };
 
         // Select a fallback keyed off the first target's parent chain (finding
         // E29), same rationale as the single-node path above.
-        let anchor = self
-            .nodes
-            .iter()
-            .find(|node| node.id == targets[0])
-            .cloned();
+        let anchor = self.nodes.iter().find(|node| node.id == targets[0]).cloned();
         let fallback = anchor
             .as_ref()
             .and_then(|anchor| fallback_selection_after_delete(&self.nodes, &deleted_ids, anchor));
 
         let mut after = self.current_world_state();
         *after.nodes = after_nodes;
-        after.selection = fallback
-            .map(SelectionState::node)
-            .unwrap_or_else(SelectionState::empty);
+        after.selection = fallback.map(SelectionState::node).unwrap_or_else(SelectionState::empty);
         after.viewport_status = status;
 
         self.execute_command(EditorCommand::World {
@@ -167,11 +136,7 @@ impl EditorState {
 /// ancestor survives (the whole chain up to some root was deleted), falls
 /// back to a surviving sibling at the same level -- preferring the previous
 /// sibling by order, else the next one.
-fn fallback_selection_after_delete(
-    before_nodes: &[Node],
-    deleted: &HashSet<String>,
-    target: &Node,
-) -> Option<String> {
+fn fallback_selection_after_delete(before_nodes: &[Node], deleted: &HashSet<String>, target: &Node) -> Option<String> {
     let mut parent_id = target.parent_id.clone();
     while let Some(id) = parent_id {
         if !deleted.contains(&id) {
@@ -185,11 +150,7 @@ fn fallback_selection_after_delete(
 
     let mut siblings = before_nodes
         .iter()
-        .filter(|node| {
-            node.parent_id == target.parent_id
-                && node.id != target.id
-                && !deleted.contains(&node.id)
-        })
+        .filter(|node| node.parent_id == target.parent_id && node.id != target.id && !deleted.contains(&node.id))
         .collect::<Vec<_>>();
     siblings.sort_by_key(|node| node.order);
     siblings

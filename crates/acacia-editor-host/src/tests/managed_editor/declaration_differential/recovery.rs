@@ -2,9 +2,7 @@ use super::*;
 
 #[test]
 fn broken_project_extensions_leave_builtin_node_creation_available() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     managed_editor_dir();
     let project = tempfile::tempdir().unwrap();
     write(
@@ -26,11 +24,7 @@ fn broken_project_extensions_leave_builtin_node_creation_available() {
             .snapshot()
             .console_entries
             .iter()
-            .any(|entry| {
-                entry
-                    .message
-                    .contains("Project editor extensions are unavailable")
-            })
+            .any(|entry| { entry.message.contains("Project editor extensions are unavailable") })
     );
     assert!(
         services
@@ -47,13 +41,6 @@ fn broken_project_extensions_leave_builtin_node_creation_available() {
         "acacia.create.general",
     );
     assert!(result.is_success(), "{}", result.message);
-    assert!(
-        !services
-            .session()
-            .borrow()
-            .snapshot()
-            .selected_node_id
-            .is_empty()
-    );
+    assert!(!services.session().borrow().snapshot().selected_node_id.is_empty());
     services.shutdown_with_host();
 }

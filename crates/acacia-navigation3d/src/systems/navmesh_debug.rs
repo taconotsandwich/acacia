@@ -1,9 +1,7 @@
 //! Shared navmesh debug drawing.
 
 use acacia_ecs::system::param::{Res, ResMut};
-use acacia_navigation::debug::{
-    DebugArc, DebugLine, DebugTri, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags,
-};
+use acacia_navigation::debug::{DebugArc, DebugLine, DebugTri, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
 use glam::Vec3;
 
 use crate::navmesh::NavMeshPolygon3D;
@@ -46,9 +44,7 @@ pub fn nav_debug_draw_navmesh_3d(
                     let color = polygon_fill_color(&config, polygon.area, flags);
                     fan_triangulate(&active, color, &mut buffer.triangles);
                 }
-                if flags.contains(NavDebugFlags::POLYGON_EDGES)
-                    || flags.contains(NavDebugFlags::NAVMESH_WIREFRAME)
-                {
+                if flags.contains(NavDebugFlags::POLYGON_EDGES) || flags.contains(NavDebugFlags::NAVMESH_WIREFRAME) {
                     for window in active
                         .iter()
                         .copied()
@@ -81,11 +77,7 @@ pub fn nav_debug_draw_navmesh_3d(
 
 fn active_polygon_vertices(polygon: &NavMeshPolygon3D, vertices: &[Vec3]) -> Vec<Vec3> {
     let mut active = Vec::with_capacity(polygon.vertex_count as usize);
-    for &index in polygon
-        .vertex_indices
-        .iter()
-        .take(polygon.vertex_count as usize)
-    {
+    for &index in polygon.vertex_indices.iter().take(polygon.vertex_count as usize) {
         if index == NavMeshPolygon3D::SENTINEL {
             break;
         }

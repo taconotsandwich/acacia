@@ -17,10 +17,7 @@ mod profiler_service {
 
     use acacia_dylib::ProfilerV1;
 
-    static PROFILER: ProfilerV1 = ProfilerV1 {
-        begin_scope,
-        end_scope,
-    };
+    static PROFILER: ProfilerV1 = ProfilerV1 { begin_scope, end_scope };
 
     /// # Safety
     /// `name` must be null or a valid NUL-terminated string.
@@ -115,9 +112,7 @@ impl Resource for PluginLibraryNotifier {}
 /// connects after the plugins loaded.
 #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
 #[derive(Default)]
-struct PluginImportPaths(
-    alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
-);
+struct PluginImportPaths(alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>);
 #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
 impl Resource for PluginImportPaths {}
 
@@ -140,12 +135,7 @@ impl App {
                 // SAFETY: `register` is a valid C-ABI hook supplied by the
                 // runtime, and the managed callee copies the bytes during the call.
                 unsafe {
-                    register(
-                        name.as_ptr(),
-                        name.len() as i32,
-                        path.as_ptr(),
-                        path.len() as i32,
-                    );
+                    register(name.as_ptr(), name.len() as i32, path.as_ptr(), path.len() as i32);
                 }
             }
         }
@@ -171,10 +161,7 @@ impl App {
                 .collect::<alloc::vec::Vec<_>>(),
             _ => return,
         };
-        self.world
-            .resource_mut::<PluginLibraries>()
-            .images
-            .extend(images);
+        self.world.resource_mut::<PluginLibraries>().images.extend(images);
     }
 
     /// Whether a connected scripting host can import plugins.
@@ -194,11 +181,7 @@ impl App {
     /// engine's entry point for the project's own native plugins, which it
     /// trusts as it trusts the project's scripts; pass no other library.
     #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
-    pub fn load_dylib_plugin(
-        &mut self,
-        import_name: &str,
-        path: &Path,
-    ) -> Result<String, acacia_dylib::DylibError> {
+    pub fn load_dylib_plugin(&mut self, import_name: &str, path: &Path) -> Result<String, acacia_dylib::DylibError> {
         if acacia_dylib::is_engine_import_name(import_name) {
             return Err(acacia_dylib::DylibError::ReservedImportName {
                 name: import_name.into(),
@@ -267,10 +250,7 @@ impl App {
             .and_then(|names| names.names.get(name).cloned());
         if let Some(import_name) = import_name {
             self.notify_plugin_unregistered(&import_name);
-            self.world
-                .resource_mut::<PluginLibraries>()
-                .names
-                .remove(name);
+            self.world.resource_mut::<PluginLibraries>().names.remove(name);
         }
         let registry = self.world.resource_mut::<DylibRegistry>();
         registry.unload(name)
@@ -297,12 +277,7 @@ impl App {
         // managed callee copies the UTF-8 bytes during the call, so the `name`
         // and `path` pointers remain valid for the entire call.
         unsafe {
-            register(
-                name.as_ptr(),
-                name.len() as i32,
-                path.as_ptr(),
-                path.len() as i32,
-            );
+            register(name.as_ptr(), name.len() as i32, path.as_ptr(), path.len() as i32);
         }
     }
 
@@ -368,11 +343,7 @@ impl App {
     }
 
     #[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
-    pub fn reload_native_plugin(
-        &mut self,
-        name: &str,
-        path: &Path,
-    ) -> Result<(), acacia_dylib::DylibError> {
+    pub fn reload_native_plugin(&mut self, name: &str, path: &Path) -> Result<(), acacia_dylib::DylibError> {
         let registry = self
             .world
             .get_resource_mut::<DylibRegistry>()

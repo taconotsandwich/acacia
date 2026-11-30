@@ -8,8 +8,7 @@ use super::{
     device::{DeviceOwner, lock},
     error::resource_error,
     memory::{
-        Resource, required_memory_properties, select_lazy_memory_type, select_memory_type,
-        select_non_lazy_memory_type,
+        Resource, required_memory_properties, select_lazy_memory_type, select_memory_type, select_non_lazy_memory_type,
     },
 };
 
@@ -53,12 +52,8 @@ impl Allocation {
         let allocation = Self::new(owner, value);
         // SAFETY: VMA binds the compatible allocation at its own aligned offset, synchronizing
         // access to the underlying block against other allocations' map/bind operations.
-        unsafe {
-            owner
-                .allocator()
-                .bind_buffer_memory(&lock(&allocation.value), buffer)
-        }
-        .map_err(|error| resource_error("failed to bind Vulkan buffer memory", error))?;
+        unsafe { owner.allocator().bind_buffer_memory(&lock(&allocation.value), buffer) }
+            .map_err(|error| resource_error("failed to bind Vulkan buffer memory", error))?;
         Ok(allocation)
     }
 
@@ -88,12 +83,8 @@ impl Allocation {
         })?;
         let allocation = Self::new(owner, value);
         // SAFETY: this allocation satisfies the image requirements; VMA supplies the bind offset.
-        unsafe {
-            owner
-                .allocator()
-                .bind_image_memory(&lock(&allocation.value), image)
-        }
-        .map_err(|error| resource_error("failed to bind Vulkan image memory", error))?;
+        unsafe { owner.allocator().bind_image_memory(&lock(&allocation.value), image) }
+            .map_err(|error| resource_error("failed to bind Vulkan image memory", error))?;
         Ok(allocation)
     }
 
@@ -103,9 +94,7 @@ impl Allocation {
             .memory_properties()
             .memory_types_as_slice()
             .get(memory_type as usize)
-            .map_or_else(vk::MemoryPropertyFlags::empty, |memory_type| {
-                memory_type.property_flags
-            });
+            .map_or_else(vk::MemoryPropertyFlags::empty, |memory_type| memory_type.property_flags);
         Self {
             value: Mutex::new(value),
             memory_flags,
@@ -120,8 +109,7 @@ impl Allocation {
 
     /// Whether the host can map this allocation's memory.
     pub fn host_visible(&self) -> bool {
-        self.memory_flags
-            .contains(vk::MemoryPropertyFlags::HOST_VISIBLE)
+        self.memory_flags.contains(vk::MemoryPropertyFlags::HOST_VISIBLE)
     }
 
     /// The caller must synchronize host accesses against pending GPU accesses to this allocation.
@@ -146,9 +134,7 @@ impl Allocation {
 
     #[cfg(test)]
     pub fn info(&self) -> vk_mem::AllocationInfo {
-        self.owner
-            .allocator()
-            .get_allocation_info(&lock(&self.value))
+        self.owner.allocator().get_allocation_info(&lock(&self.value))
     }
 }
 
@@ -171,9 +157,7 @@ impl MappedAllocation<'_> {
         self.validate_range(offset, bytes.len())?;
         // SAFETY: the validated range lies within this exclusively borrowed allocation, and the
         // source slice is disjoint from Vulkan-owned memory.
-        unsafe {
-            std::ptr::copy_nonoverlapping(bytes.as_ptr(), self.pointer.add(offset), bytes.len())
-        };
+        unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), self.pointer.add(offset), bytes.len()) };
         self.owner
             .allocator()
             .flush_allocation(&self.allocation, offset as u64, bytes.len() as u64)
@@ -193,15 +177,8 @@ impl MappedAllocation<'_> {
     }
 
     fn validate_range(&self, offset: usize, length: usize) -> RhiResult<()> {
-        let size = self
-            .owner
-            .allocator()
-            .get_allocation_info(&self.allocation)
-            .size;
-        if offset
-            .checked_add(length)
-            .is_none_or(|end| end as u64 > size)
-        {
+        let size = self.owner.allocator().get_allocation_info(&self.allocation).size;
+        if offset.checked_add(length).is_none_or(|end| end as u64 > size) {
             return Err(RhiError::InvalidDescriptor {
                 object: "mapped Vulkan allocation",
                 reason: "range exceeds allocation size".to_string(),
@@ -234,9 +211,7 @@ fn allocate_by_preference<T>(
         remaining.memory_type_bits &= !info.memory_type_bits;
         let result = allocate(&info);
         let exhausted = matches!(result, Err(vk::Result::ERROR_OUT_OF_DEVICE_MEMORY));
-        if !exhausted
-            || allocation_info(properties, remaining, intent, resource, require_lazy).is_err()
-        {
+        if !exhausted || allocation_info(properties, remaining, intent, resource, require_lazy).is_err() {
             return Ok(result);
         }
     }
@@ -298,8 +273,7 @@ fn allocation_result<T>(
         // VMA 3.3's default-pool allocation loop replaces exhausted allocation attempts with OOM,
         // including a driver's DeviceLost. Only that normalized result needs a loss probe. A
         // successful allocation never waits, and unrelated probe failures preserve the original.
-        let error = if error == vk::Result::ERROR_OUT_OF_DEVICE_MEMORY
-            && probe() == Err(vk::Result::ERROR_DEVICE_LOST)
+        let error = if error == vk::Result::ERROR_OUT_OF_DEVICE_MEMORY && probe() == Err(vk::Result::ERROR_DEVICE_LOST)
         {
             vk::Result::ERROR_DEVICE_LOST
         } else {

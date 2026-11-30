@@ -48,10 +48,7 @@ impl Panel {
 
     pub(super) fn preview_time(&self) -> Option<f32> {
         let snapshot = self.thread.handle().read().snapshot;
-        snapshot
-            .timeline_preview
-            .as_ref()
-            .map(|preview| preview.time)
+        snapshot.timeline_preview.as_ref().map(|preview| preview.time)
     }
 
     pub(super) fn clip(&self) -> TimelineClipView {
@@ -94,9 +91,7 @@ impl Panel {
     pub(super) fn element(&self, id: &str) -> UiElementId {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        document
-            .element_handle(id)
-            .unwrap_or_else(|| panic!("no element {id}"))
+        document.element_handle(id).unwrap_or_else(|| panic!("no element {id}"))
     }
 
     pub(super) fn row(&self, collection: &str, key: &str, id: &str) -> UiElementId {
@@ -126,8 +121,7 @@ impl Panel {
 
     pub(super) fn visible(&self, id: &str) -> bool {
         let store = self.app.world.resource::<UiDocumentStore>();
-        acacia_ui_mount::presentation_visible(store.get(self.entity).unwrap(), self.element(id))
-            .unwrap()
+        acacia_ui_mount::presentation_visible(store.get(self.entity).unwrap(), self.element(id)).unwrap()
     }
 
     pub(super) fn rect(&self, element: UiElementId) -> acacia_ui_api::UiElementRect {
@@ -138,10 +132,7 @@ impl Panel {
 
     pub(super) fn centre(&self, element: UiElementId) -> [f32; 2] {
         let rect = self.rect(element);
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     }
 
     /// The details column scrolled to show `element`, and where the middle of it
@@ -191,16 +182,11 @@ impl Panel {
                 ("ShiftLeft", false),
             ],
         );
-        let frames = self
-            .app
-            .world
-            .resource_mut::<acacia_window::WindowInputFrames>();
+        let frames = self.app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         frames.ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
-            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
-                value.into(),
-            )),
+            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(value.into())),
         });
         self.app.update();
         self.app
@@ -304,10 +290,7 @@ impl Panel {
     }
 
     pub(super) fn undo(&mut self) {
-        self.thread
-            .handle()
-            .command(|session| session.undo())
-            .unwrap();
+        self.thread.handle().command(|session| session.undo()).unwrap();
         run_until_idle(&mut self.app);
     }
 

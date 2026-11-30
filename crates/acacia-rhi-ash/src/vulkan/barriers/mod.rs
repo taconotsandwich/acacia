@@ -13,8 +13,8 @@ pub(super) use validation::{render_operation_flags, validate_render_pass_hazards
 use std::{cmp::Ordering, sync::Mutex};
 
 use acacia_rhi::{
-    AccessPlan, BufferAccess, BufferHandle, BufferRange, CommandPosition, CommandSite, RhiError,
-    RhiResult, TextureAccess, TextureAspect, TextureHandle,
+    AccessPlan, BufferAccess, BufferHandle, BufferRange, CommandPosition, CommandSite, RhiError, RhiResult,
+    TextureAccess, TextureAspect, TextureHandle,
 };
 use ash::vk;
 
@@ -59,17 +59,10 @@ impl BarrierStateStore {
     // The submission recorder calls this while holding VulkanDevice::api_gate and keeps that gate
     // through queue submission. The returned state is committed only after vkQueueSubmit succeeds,
     // so api_gate makes the state-update order the same total order observed by the single queue.
-    pub fn lower(
-        &self,
-        plan: &AccessPlan,
-        resources: &dyn BarrierResourceCatalog,
-    ) -> RhiResult<BarrierLowering> {
+    pub fn lower(&self, plan: &AccessPlan, resources: &dyn BarrierResourceCatalog) -> RhiResult<BarrierLowering> {
         let mut next_state = lock(&self.state).clone();
         let schedule = lower_access_plan(plan, resources, &mut next_state)?;
-        Ok(BarrierLowering {
-            schedule,
-            next_state,
-        })
+        Ok(BarrierLowering { schedule, next_state })
     }
 
     pub fn commit(&self, lowering: BarrierLowering) -> BarrierSchedule {
@@ -144,12 +137,8 @@ fn lower_access_plan(
     let mut texture_index = 0;
     while buffer_index < plan.buffers.len() || texture_index < plan.textures.len() {
         let position = next_position(plan, buffer_index, texture_index);
-        let buffer_end = position_end(&plan.buffers, buffer_index, position, |access| {
-            access.position
-        });
-        let texture_end = position_end(&plan.textures, texture_index, position, |access| {
-            access.position
-        });
+        let buffer_end = position_end(&plan.buffers, buffer_index, position, |access| access.position);
+        let texture_end = position_end(&plan.textures, texture_index, position, |access| access.position);
         if let Some(batch) = lower_position(
             position,
             &plan.buffers[buffer_index..buffer_end],
@@ -168,10 +157,7 @@ fn lower_access_plan(
 }
 
 fn next_position(plan: &AccessPlan, buffer_index: usize, texture_index: usize) -> CommandPosition {
-    match (
-        plan.buffers.get(buffer_index),
-        plan.textures.get(texture_index),
-    ) {
+    match (plan.buffers.get(buffer_index), plan.textures.get(texture_index)) {
         (Some(buffer), Some(texture)) => {
             if compare_positions(buffer.position, texture.position).is_gt() {
                 texture.position
@@ -240,8 +226,7 @@ fn lower_position(
             ));
         }
         let needs_barrier = previous.is_none_or(|previous| {
-            previous.layout != request.mapping.layout
-                || previous.access.conflicts_with(request.mapping.access)
+            previous.layout != request.mapping.layout || previous.access.conflicts_with(request.mapping.access)
         });
         if needs_barrier {
             batch.push_image(previous, *request);
@@ -260,10 +245,7 @@ fn lower_position(
         );
     }
 
-    Ok(
-        (!batch.buffers.is_empty() || !batch.images.is_empty() || !batch.acquires.is_empty())
-            .then_some(batch),
-    )
+    Ok((!batch.buffers.is_empty() || !batch.images.is_empty() || !batch.acquires.is_empty()).then_some(batch))
 }
 
 fn collect_buffer_requests(
@@ -365,10 +347,7 @@ fn add_image_request(
     Ok(())
 }
 
-fn selected_aspects(
-    aspect: TextureAspect,
-    available: vk::ImageAspectFlags,
-) -> vk::ImageAspectFlags {
+fn selected_aspects(aspect: TextureAspect, available: vk::ImageAspectFlags) -> vk::ImageAspectFlags {
     match aspect {
         TextureAspect::All => available,
         TextureAspect::DepthOnly => available & vk::ImageAspectFlags::DEPTH,
@@ -422,13 +401,7 @@ impl BarrierBatch {
                 vk::AccessFlags::empty(),
                 vk::ImageLayout::UNDEFINED,
             ),
-            |previous| {
-                (
-                    previous.access.stages,
-                    previous.access.access,
-                    previous.layout,
-                )
-            },
+            |previous| (previous.access.stages, previous.access.access, previous.layout),
         );
         self.source_stages |= source_stages;
         self.destination_stages |= request.mapping.access.stages;
@@ -503,26 +476,16 @@ fn merge_image_barrier(
     let next_range = next.subresource_range;
     if previous_range.base_mip_level == next_range.base_mip_level
         && previous_range.level_count == next_range.level_count
-        && previous_range
-            .base_array_layer
-            .checked_add(previous_range.layer_count)
-            == Some(next_range.base_array_layer)
+        && previous_range.base_array_layer.checked_add(previous_range.layer_count) == Some(next_range.base_array_layer)
     {
-        previous_range.layer_count = previous_range
-            .layer_count
-            .saturating_add(next_range.layer_count);
+        previous_range.layer_count = previous_range.layer_count.saturating_add(next_range.layer_count);
         return true;
     }
     if previous_range.base_array_layer == next_range.base_array_layer
         && previous_range.layer_count == next_range.layer_count
-        && previous_range
-            .base_mip_level
-            .checked_add(previous_range.level_count)
-            == Some(next_range.base_mip_level)
+        && previous_range.base_mip_level.checked_add(previous_range.level_count) == Some(next_range.base_mip_level)
     {
-        previous_range.level_count = previous_range
-            .level_count
-            .saturating_add(next_range.level_count);
+        previous_range.level_count = previous_range.level_count.saturating_add(next_range.level_count);
         return true;
     }
     false

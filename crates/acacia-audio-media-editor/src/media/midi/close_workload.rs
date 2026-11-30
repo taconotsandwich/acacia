@@ -33,16 +33,12 @@ pub fn prepare(destination: &Path) -> Result<(), String> {
 }
 
 fn prepared(destination: &Path, long_release: bool) -> MidiLoad {
-    let recorded: serde_json::Value = serde_json::from_slice(
-        &fs::read(destination.join("manifest.json")).expect("prepared MIDI close manifest"),
-    )
-    .expect("decode prepared MIDI close manifest");
+    let recorded: serde_json::Value =
+        serde_json::from_slice(&fs::read(destination.join("manifest.json")).expect("prepared MIDI close manifest"))
+            .expect("decode prepared MIDI close manifest");
     assert_eq!(recorded, manifest(), "MIDI close fixture identity changed");
     let sample = destination.join("tone.wav");
-    assert_eq!(
-        fs::read(&sample).expect("prepared MIDI close sample"),
-        wav(0.5)
-    );
+    assert_eq!(fs::read(&sample).expect("prepared MIDI close sample"), wav(0.5));
     let mut instrument = held(0, 0);
     if long_release {
         instrument.articulation.amplitude = MidiEnvelope {

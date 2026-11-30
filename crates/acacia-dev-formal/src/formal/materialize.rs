@@ -21,9 +21,7 @@ use super::{
 
 pub(crate) fn materialize(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
-        return Err(
-            "formal-materialize accepts no paths; its two target artifacts are fixed".to_owned(),
-        );
+        return Err("formal-materialize accepts no paths; its two target artifacts are fixed".to_owned());
     }
     let root = workspace_root()?;
     materialize_at_root(&root)
@@ -52,20 +50,13 @@ fn read_acceptance_summary(root: &Path) -> Result<AcceptanceSummary, String> {
             ));
         }
         Err(error) => {
-            return Err(format!(
-                "read acceptance summary {}: {error}",
-                path.display()
-            ));
+            return Err(format!("read acceptance summary {}: {error}", path.display()));
         }
     };
-    serde_json::from_slice(&bytes)
-        .map_err(|error| format!("parse acceptance summary {}: {error}", path.display()))
+    serde_json::from_slice(&bytes).map_err(|error| format!("parse acceptance summary {}: {error}", path.display()))
 }
 
-fn encode_live_artifacts(
-    root: &Path,
-    acceptance: &AcceptanceSummary,
-) -> Result<(String, String), String> {
+fn encode_live_artifacts(root: &Path, acceptance: &AcceptanceSummary) -> Result<(String, String), String> {
     let inventory = live_completeness_inventory_at_root(root, acceptance)?
         .encode_json()
         .map_err(|error| format!("encode live completeness inventory: {error}"))?;
@@ -110,10 +101,7 @@ fn clear_artifact(path: &Path) -> Result<(), String> {
     match std::fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!(
-            "remove stale formal artifact {}: {error}",
-            path.display()
-        )),
+        Err(error) => Err(format!("remove stale formal artifact {}: {error}", path.display())),
     }
 }
 
@@ -133,37 +121,20 @@ fn persist(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let parent = path
         .parent()
         .ok_or_else(|| format!("formal artifact has no parent: {}", path.display()))?;
-    std::fs::create_dir_all(parent).map_err(|error| {
-        format!(
-            "create formal artifact directory {}: {error}",
-            parent.display()
-        )
-    })?;
-    let mut temporary = tempfile::NamedTempFile::new_in(parent).map_err(|error| {
-        format!(
-            "create temporary formal artifact in {}: {error}",
-            parent.display()
-        )
-    })?;
-    temporary.write_all(bytes).map_err(|error| {
-        format!(
-            "write temporary formal artifact for {}: {error}",
-            path.display()
-        )
-    })?;
-    temporary.as_file().sync_all().map_err(|error| {
-        format!(
-            "sync temporary formal artifact for {}: {error}",
-            path.display()
-        )
-    })?;
-    temporary.persist(path).map_err(|error| {
-        format!(
-            "persist formal artifact {}: {}",
-            path.display(),
-            error.error
-        )
-    })?;
+    std::fs::create_dir_all(parent)
+        .map_err(|error| format!("create formal artifact directory {}: {error}", parent.display()))?;
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)
+        .map_err(|error| format!("create temporary formal artifact in {}: {error}", parent.display()))?;
+    temporary
+        .write_all(bytes)
+        .map_err(|error| format!("write temporary formal artifact for {}: {error}", path.display()))?;
+    temporary
+        .as_file()
+        .sync_all()
+        .map_err(|error| format!("sync temporary formal artifact for {}: {error}", path.display()))?;
+    temporary
+        .persist(path)
+        .map_err(|error| format!("persist formal artifact {}: {}", path.display(), error.error))?;
     Ok(())
 }
 

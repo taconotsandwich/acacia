@@ -1,9 +1,7 @@
 //! QOA encoding into the fixed frames `stream::qoa` decodes. Every slice tries
 //! all sixteen scale factors and keeps the one with the least squared error.
 
-use acacia_audio_codec::stream::qoa::{
-    DEQUANT_TAB, FRAME_LEN, Lms, QOA_MAGIC, SLICE_LEN, frame_size,
-};
+use acacia_audio_codec::stream::qoa::{DEQUANT_TAB, FRAME_LEN, Lms, QOA_MAGIC, SLICE_LEN, frame_size};
 
 const SCALE_FACTORS: [i64; 16] = [
     1, 7, 21, 45, 84, 138, 211, 304, 421, 562, 731, 928, 1157, 1419, 1715, 2048,
@@ -31,8 +29,7 @@ pub(super) fn encode_qoa(pcm: &[f32], channels: usize, sample_rate: u32) -> Vec<
         channels
     ];
     let mut scales = vec![0; channels];
-    let mut out =
-        Vec::with_capacity(8 + frames.div_ceil(FRAME_LEN) * frame_size(channels, FRAME_LEN));
+    let mut out = Vec::with_capacity(8 + frames.div_ceil(FRAME_LEN) * frame_size(channels, FRAME_LEN));
     out.extend_from_slice(QOA_MAGIC);
     out.extend_from_slice(&(frames as u32).to_be_bytes());
     for frame_start in (0..frames).step_by(FRAME_LEN) {
@@ -66,13 +63,7 @@ pub(super) fn encode_qoa(pcm: &[f32], channels: usize, sample_rate: u32) -> Vec<
 /// One channel's slice as its 64-bit word, a short slice's unused low bits zero.
 /// Neighboring slices tend to share a scale, so the search starts at `scale`,
 /// which lets its rank abandon the others early.
-fn encode_slice(
-    samples: &[i32],
-    channels: usize,
-    channel: usize,
-    lms: &mut Lms,
-    scale: &mut usize,
-) -> u64 {
+fn encode_slice(samples: &[i32], channels: usize, channel: usize, lms: &mut Lms, scale: &mut usize) -> u64 {
     let slice_len = samples.len() / channels;
     let mut best: Option<(u64, u64, Lms, usize)> = None;
     'scales: for offset in 0..SCALE_FACTORS.len() {

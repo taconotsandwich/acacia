@@ -7,9 +7,7 @@ use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use acacia_import_core::authored_enum::{Variant, deserialize};
 use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed::write_single_output;
-use acacia_import_core::typed_data::{
-    FieldReference, TypedDataImporter, field_error, resolved_reference,
-};
+use acacia_import_core::typed_data::{FieldReference, TypedDataImporter, field_error, resolved_reference};
 use acacia_import_support::sprite_emit::encode_stored;
 use serde::Deserialize;
 
@@ -27,18 +25,13 @@ impl TypedDataImporter for SpriteAnimationClipImporter {
         SPRITE_ANIMATION_CLIP_TYPE_NAME
     }
 
-    fn references(
-        &self,
-        source: AcaciaDataSource<'_>,
-    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
+    fn references(&self, source: AcaciaDataSource<'_>) -> Result<Vec<FieldReference>, AssetRegistryError> {
         let document: SpriteAnimationClipDocument = source.deserialize()?;
         Ok(document
             .frames
             .into_iter()
             .enumerate()
-            .map(|(index, frame)| {
-                FieldReference::new(format!("frames[{index}].sprite"), frame.sprite)
-            })
+            .map(|(index, frame)| FieldReference::new(format!("frames[{index}].sprite"), frame.sprite))
             .collect())
     }
 
@@ -72,9 +65,7 @@ struct SpriteAnimationClipFrame {
     duration: f32,
 }
 
-fn playback_direction<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<PlaybackDirection, D::Error> {
+fn playback_direction<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<PlaybackDirection, D::Error> {
     use PlaybackDirection::{Forward, PingPong, PingPongReverse, Reverse};
     let variants: &[Variant<PlaybackDirection>] = &[
         ("Forward", Forward as i64, Forward),
@@ -90,15 +81,11 @@ fn import_sprite_animation_clip(
     source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {
     let file: SpriteAnimationClipDocument = source.deserialize()?;
-    if file.type_name != <acacia_animation2d::SpriteAnimationClip as acacia_core::Asset>::TYPE_NAME
-    {
+    if file.type_name != <acacia_animation2d::SpriteAnimationClip as acacia_core::Asset>::TYPE_NAME {
         return Err(field_error("type", "must be SpriteAnimationClip"));
     }
     if file.schema != SPRITE_ANIMATION_CLIP_SCHEMA {
-        return Err(field_error(
-            "schema",
-            format!("must be {SPRITE_ANIMATION_CLIP_SCHEMA}"),
-        ));
+        return Err(field_error("schema", format!("must be {SPRITE_ANIMATION_CLIP_SCHEMA}")));
     }
     if file.frames.is_empty() {
         return Err(field_error("frames", "must contain at least one frame"));
@@ -128,13 +115,8 @@ fn import_sprite_animation_clip(
     }
     playback_cycle_duration(&frame_offsets, file.direction)
         .ok_or_else(|| field_error("direction", "has no valid playback period"))?;
-    if file.repeat_count != 0
-        && playback_repeat_duration(&frame_offsets, file.repeat_count, file.direction).is_none()
-    {
-        return Err(field_error(
-            "repeat_count",
-            "makes the playback duration infinite",
-        ));
+    if file.repeat_count != 0 && playback_repeat_duration(&frame_offsets, file.repeat_count, file.direction).is_none() {
+        return Err(field_error("repeat_count", "makes the playback duration infinite"));
     }
 
     let stored = StoredSpriteAnimationClip {
@@ -144,9 +126,8 @@ fn import_sprite_animation_clip(
         direction: file.direction,
     };
 
-    let bytes = encode_stored(&stored).map_err(|err| {
-        AssetRegistryError::Import(format!("failed to serialize SpriteAnimationClip: {err}"))
-    })?;
+    let bytes = encode_stored(&stored)
+        .map_err(|err| AssetRegistryError::Import(format!("failed to serialize SpriteAnimationClip: {err}")))?;
     let dependencies = ctx
         .asset_dependencies()
         .iter()

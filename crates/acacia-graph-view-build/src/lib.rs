@@ -8,14 +8,13 @@
 
 use acacia_core::Asset;
 pub use acacia_graph_view::{
-    GraphView, GraphViewEdgeId, GraphViewGraphId, GraphViewGroupId, GraphViewNodeId,
-    GraphViewNoteId, GraphViewPortCapacity, GraphViewPortDirection, GraphViewPortId,
-    GraphViewVariableId, GraphViewVariableScope,
+    GraphView, GraphViewEdgeId, GraphViewGraphId, GraphViewGroupId, GraphViewNodeId, GraphViewNoteId,
+    GraphViewPortCapacity, GraphViewPortDirection, GraphViewPortId, GraphViewVariableId, GraphViewVariableScope,
 };
 use acacia_graph_view::{
-    GraphViewDecodeError, RawGraphView, RawGraphViewDescriptor, RawGraphViewEdge,
-    RawGraphViewEndpoint, RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote, RawGraphViewPort,
-    RawGraphViewVariable, decode_graph_view_asset,
+    GraphViewDecodeError, RawGraphView, RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint,
+    RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote, RawGraphViewPort, RawGraphViewVariable,
+    decode_graph_view_asset,
 };
 
 /// Import fingerprint salt for the encoder and its payload layout.
@@ -123,9 +122,7 @@ pub enum GraphViewEncodeError {
 /// bytes regardless of input vector iteration order. The encoded bytes are
 /// decoded once before return, making importer failures deterministic and
 /// preventing invalid references or geometry from entering the asset cache.
-pub fn encode_graph_view_asset(
-    snapshot: &GraphViewSnapshot,
-) -> Result<Vec<u8>, GraphViewEncodeError> {
+pub fn encode_graph_view_asset(snapshot: &GraphViewSnapshot) -> Result<Vec<u8>, GraphViewEncodeError> {
     let payload = payload_from_snapshot(snapshot);
     let bytes = acacia_binary::typed_payload::encode(GraphView::TYPE_NAME, &payload)?;
     decode_graph_view_asset(&bytes)?;
@@ -203,10 +200,7 @@ fn payload_from_snapshot(snapshot: &GraphViewSnapshot) -> RawGraphView {
                 id: group.id.uuid().into_bytes(),
                 title: group.title.clone(),
                 bounds: group.bounds,
-                members: members
-                    .into_iter()
-                    .map(|member| member.uuid().into_bytes())
-                    .collect(),
+                members: members.into_iter().map(|member| member.uuid().into_bytes()).collect(),
             }
         })
         .collect();

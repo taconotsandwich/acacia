@@ -77,8 +77,7 @@ fn a_result_too_large_to_return_reads_back_whole_in_pages() {
     assert!(result.to_string().len() < 64 * 1024);
 
     // Pages small enough to split the two-byte characters still read back whole.
-    let whole: Value =
-        serde_json::from_str(&read_whole(&owner, &result["artifact"], 7001)).unwrap();
+    let whole: Value = serde_json::from_str(&read_whole(&owner, &result["artifact"], 7001)).unwrap();
     assert_eq!(whole["value"], large());
 
     // The record of the job holds the same answer, and any later session reads it.
@@ -87,8 +86,7 @@ fn a_result_too_large_to_return_reads_back_whole_in_pages() {
     let read = dispatch(&later, "agentic.observe", json!({"jobId":job["jobId"]}));
     let read = serde_json::to_value(read.value).unwrap()["job"].clone();
     assert_eq!(read["result"]["artifact"], result["artifact"]);
-    let whole: Value =
-        serde_json::from_str(&read_whole(&later, &result["artifact"], 65_536)).unwrap();
+    let whole: Value = serde_json::from_str(&read_whole(&later, &result["artifact"], 65_536)).unwrap();
     assert_eq!(whole["value"], large());
     later.stop().unwrap();
 }
@@ -134,11 +132,7 @@ fn artifacts_refuse_bad_requests_and_paths_outside_the_store() {
         // Inside the first two-byte character, after `{"value":"acacia `.
         json!({"artifact":artifact,"offset":18}),
     ] {
-        let answer = dispatch(
-            &owner,
-            "agentic.run",
-            json!({"operation":"jobs.artifact","args":args}),
-        );
+        let answer = dispatch(&owner, "agentic.run", json!({"operation":"jobs.artifact","args":args}));
         assert!(!answer.is_success(), "{args}");
     }
     owner.stop().unwrap();
@@ -147,11 +141,7 @@ fn artifacts_refuse_bad_requests_and_paths_outside_the_store() {
 #[test]
 fn without_a_project_a_large_result_is_only_truncated() {
     let services = fixture();
-    let submitted = invoke(
-        &services,
-        "agentic.run",
-        json!({"operation":"fixture.agentic.large"}),
-    );
+    let submitted = invoke(&services, "agentic.run", json!({"operation":"fixture.agentic.large"}));
     let job = finish(&services, serde_json::to_value(submitted.value).unwrap());
     assert_eq!(job["result"]["truncated"], true);
     assert!(job["result"].get("artifact").is_none(), "{job}");

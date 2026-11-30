@@ -81,12 +81,7 @@ fn invalid_framework_arguments_do_not_reach_the_renderer() {
     )
     .unwrap();
     assert_eq!(
-        callback.call((
-            std::ptr::null_mut(),
-            std::ptr::null(),
-            0,
-            std::ptr::null_mut()
-        )),
+        callback.call((std::ptr::null_mut(), std::ptr::null(), 0, std::ptr::null_mut())),
         -50,
     );
     assert_eq!(failures.load(Ordering::Relaxed), 1);
@@ -122,10 +117,7 @@ fn renderer_unwind_stays_inside_the_block_and_releases_exclusive_access() {
     // zero denotes no valid timestamp fields, which this renderer ignores.
     let timestamp: AudioTimeStamp = unsafe { std::mem::zeroed() };
     let mut silence = Bool::NO;
-    assert_eq!(
-        callback.call((&mut silence, &timestamp, 0, &mut output)),
-        -50
-    );
+    assert_eq!(callback.call((&mut silence, &timestamp, 0, &mut output)), -50);
     assert_eq!(callback.call((&mut silence, &timestamp, 0, &mut output)), 0);
     assert!(silence.as_bool());
     assert_eq!(failures.load(Ordering::Relaxed), 1);

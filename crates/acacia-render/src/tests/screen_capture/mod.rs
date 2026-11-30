@@ -27,9 +27,7 @@ fn capture_world() -> World {
 
 fn request(world: &mut World) -> ReadbackHandle {
     let mut readbacks = world.remove_resource::<ReadbackRegistry>().unwrap();
-    let handle = world
-        .resource_mut::<ScreenCaptureRequests>()
-        .request(&mut readbacks);
+    let handle = world.resource_mut::<ScreenCaptureRequests>().request(&mut readbacks);
     world.insert_resource(readbacks);
     handle
 }
@@ -189,18 +187,14 @@ fn poll_until_finished(world: &mut World, handle: ReadbackHandle) -> ReadbackSta
 fn capture_of(format: TextureFormat) -> Option<Vec<u8>> {
     let gpu = acacia_gpu_test_support::linked_gpu()?;
     let descriptor =
-        FrameTargetDescriptor::new(FrameTargetKind::Test, "capture", WIDTH, HEIGHT, format)
-            .with_debug_readback();
+        FrameTargetDescriptor::new(FrameTargetKind::Test, "capture", WIDTH, HEIGHT, format).with_debug_readback();
     let mut world = render_world(gpu, &descriptor);
     let handle = request(&mut world);
 
     render_frame(&mut world);
 
     assert!(!waiting(&world), "the frame took the request");
-    assert_eq!(
-        poll_until_finished(&mut world, handle),
-        ReadbackStatus::Done
-    );
+    assert_eq!(poll_until_finished(&mut world, handle), ReadbackStatus::Done);
     let readbacks = world.resource::<ReadbackRegistry>();
     assert_eq!(readbacks.image_size(handle), Some((WIDTH, HEIGHT)));
     Some(readbacks.get_data(handle).unwrap().to_vec())
@@ -244,8 +238,5 @@ fn a_rendered_frame_without_copy_source_fails_the_capture_a_frame_later() {
 
     render_frame(&mut world);
     assert_eq!(status(&world, handle), Some(ReadbackStatus::Error));
-    assert_eq!(
-        world.resource::<ReadbackRegistry>().image_size(handle),
-        None
-    );
+    assert_eq!(world.resource::<ReadbackRegistry>().image_size(handle), None);
 }

@@ -35,19 +35,13 @@ fn instance_script_reference_picker_and_collection_mutations_support_members() {
         .set_node_script_reference_type(&member, script, "holder.target", Some(friendly))
         .unwrap();
     assert_eq!(state.history.undo_stack.len(), history + 1);
-    let node = state
-        .expanded_nodes()
-        .iter()
-        .find(|node| node.id == member)
-        .unwrap();
-    let rid = node.scripts[script]["holder"]["target"]
-        .as_integer()
-        .unwrap() as u64;
+    let node = state.expanded_nodes().iter().find(|node| node.id == member).unwrap();
+    let rid = node.scripts[script]["holder"]["target"].as_integer().unwrap() as u64;
     assert_eq!(node.refs.get(rid).unwrap().type_id(), friendly);
     assert!(state.nodes[0].scripts.is_empty());
     assert!(
-        state.nodes[0].overrides.as_ref().unwrap()["nodes"]
-            [Uuid::from_u128(0x703).to_string().as_str()]["scripts"][script]["holder"]
+        state.nodes[0].overrides.as_ref().unwrap()["nodes"][Uuid::from_u128(0x703).to_string().as_str()]["scripts"]
+            [script]["holder"]
             .is_table()
     );
     state.undo();
@@ -58,21 +52,12 @@ fn instance_script_reference_picker_and_collection_mutations_support_members() {
         ComponentArrayOp::Move { from: 0, to: 1 },
         ComponentArrayOp::Remove(1),
     ] {
-        state
-            .mutate_node_script_array(&member, script, "targets", op)
-            .unwrap();
+        state.mutate_node_script_array(&member, script, "targets", op).unwrap();
     }
     let saved = state.to_node_file().unwrap();
     state.set_nodes(saved.nodes.into_iter().map(Node::from_node_data).collect());
-    let node = state
-        .expanded_nodes()
-        .iter()
-        .find(|node| node.id == member)
-        .unwrap();
-    assert_eq!(
-        node.scripts[script]["holder"]["target"].as_integer(),
-        Some(rid as i64)
-    );
+    let node = state.expanded_nodes().iter().find(|node| node.id == member).unwrap();
+    assert_eq!(node.scripts[script]["holder"]["target"].as_integer(), Some(rid as i64));
     assert_eq!(node.refs.get(rid).unwrap().type_id(), friendly);
     assert_eq!(node.scripts[script]["targets"].as_array().unwrap().len(), 1);
 }

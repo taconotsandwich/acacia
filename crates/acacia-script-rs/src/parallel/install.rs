@@ -17,8 +17,7 @@ use acacia_core::__private::sync::Mutex;
 
 use acacia_ecs::{Access, ComponentTypeId, ExecutionPlacement, Schedule};
 use acacia_script_time::schedule_sets::{
-    NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_DECLARED_LATE_SET,
-    NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
+    NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_DECLARED_LATE_SET, NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
 };
 use acacia_script_time::time::TimeResource;
 
@@ -49,10 +48,7 @@ use super::{Allowlists, DeclaredScriptNode, DeclaredStage, StartedSet};
 pub(crate) fn build_declared_node_access(resolved: &Access) -> Access {
     let mut access = resolved.clone();
 
-    for tid in [
-        TypeId::of::<TimeResource>(),
-        TypeId::of::<NativeScriptStates>(),
-    ] {
+    for tid in [TypeId::of::<TimeResource>(), TypeId::of::<NativeScriptStates>()] {
         if !access.resource_writes().contains(&tid) {
             access.add_resource_read(tid);
         }
@@ -130,10 +126,7 @@ fn make_node(
 /// the same key the exclusive runners sort by - which fixes their registration
 /// order and hence the deterministic order the flush barrier applies their
 /// buffered commands (see the [module docs](super)).
-pub fn install_declared_script_nodes(
-    schedule: &mut Schedule,
-    registry: &NativeScriptRegistry,
-) -> usize {
+pub fn install_declared_script_nodes(schedule: &mut Schedule, registry: &NativeScriptRegistry) -> usize {
     let allowlists = Allowlists::from_registry(registry);
 
     let mut declared: Vec<&ScriptTypeEntry> = registry
@@ -147,9 +140,7 @@ pub fn install_declared_script_nodes(
         let cid = entry
             .component_type_id()
             .expect("filtered to a registered column above");
-        let resolved = entry
-            .resolved_access()
-            .expect("filtered to a resolved access above");
+        let resolved = entry.resolved_access().expect("filtered to a resolved access above");
         let node_access = build_declared_node_access(resolved);
         let started: StartedSet = Arc::new(Mutex::new(HashSet::new()));
 
@@ -168,14 +159,7 @@ pub fn install_declared_script_nodes(
         // enable/disable callback, whose transitions only this pass fires, or an
         // application callback, which fires only on started instances
         // (mirrors `collect_update_plan`'s `needs_update_pass` inclusion).
-        if has_start
-            || has_update
-            || has_fixed
-            || has_late
-            || has_enable
-            || has_disable
-            || has_application_signal
-        {
+        if has_start || has_update || has_fixed || has_late || has_enable || has_disable || has_application_signal {
             let node = make_node(
                 entry,
                 DeclaredStage::Update,

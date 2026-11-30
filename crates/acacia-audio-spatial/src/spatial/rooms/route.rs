@@ -145,9 +145,7 @@ fn nearest_to_leg(portal: &Edge, before: Vec3, after: Vec3) -> Vec3 {
 
 fn nearest_in(bounds: ReverbZoneBounds, point: Vec3) -> Vec3 {
     match bounds {
-        ReverbZoneBounds::Sphere { center, radius } => {
-            center + (point - center).clamp_length_max(radius)
-        }
+        ReverbZoneBounds::Sphere { center, radius } => center + (point - center).clamp_length_max(radius),
         ReverbZoneBounds::Box {
             center,
             half_extents,
@@ -167,9 +165,7 @@ fn nearest_on_segment(start: Vec3, end: Vec3, point: Vec3) -> Vec3 {
 
 fn turn_degrees(before: Vec3, at: Vec3, after: Vec3) -> f32 {
     match ((at - before).try_normalize(), (after - at).try_normalize()) {
-        (Some(incoming), Some(outgoing)) => {
-            incoming.dot(outgoing).clamp(-1.0, 1.0).acos().to_degrees()
-        }
+        (Some(incoming), Some(outgoing)) => incoming.dot(outgoing).clamp(-1.0, 1.0).acos().to_degrees(),
         _ => 0.0,
     }
 }

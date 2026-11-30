@@ -13,11 +13,8 @@ fn install_input_schedule(app: &mut App) {
     // InputPlugin orders its poll before this pump, so action callbacks
     // run after the poll and before Update. Scheme changes still reach
     // the next frame's dispatch: the drain takes only earlier frames.
-    app.schedule.configure_set_order(
-        Phase::EarlyUpdate,
-        "input_poll",
-        "script_active_transitions",
-    );
+    app.schedule
+        .configure_set_order(Phase::EarlyUpdate, "input_poll", "script_active_transitions");
 }
 
 /// Run the managed `FixedStep` input handlers once per fixed step, before the
@@ -31,10 +28,7 @@ fn dispatch_input_fixed_step(world: &mut World) {
     {
         return;
     }
-    acacia_scripting_ffi::systems::sequential::dispatch_global_control(
-        world,
-        ScriptDispatchControl::InputFixedStep,
-    );
+    acacia_scripting_ffi::systems::sequential::dispatch_global_control(world, ScriptDispatchControl::InputFixedStep);
 }
 
 /// Poll the managed input providers once per frame, before the native poll.
@@ -45,10 +39,7 @@ fn dispatch_input_providers(world: &mut World) {
     if !crate::providers::has_open_provider_contexts(world) {
         return;
     }
-    acacia_scripting_ffi::systems::sequential::dispatch_global_control(
-        world,
-        ScriptDispatchControl::InputProviders,
-    );
+    acacia_scripting_ffi::systems::sequential::dispatch_global_control(world, ScriptDispatchControl::InputProviders);
 }
 
 pub(crate) fn register() {

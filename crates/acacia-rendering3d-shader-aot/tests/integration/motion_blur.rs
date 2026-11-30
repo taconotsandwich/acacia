@@ -22,12 +22,8 @@ impl BlurView {
         let (mut app, target, camera) = composed_mixed_app(gpu, false, &[], true, samples);
         look_orthographically(&mut app, camera);
         app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-        app.world
-            .register_component::<MeshRenderer3D>("MeshRenderer3D");
-        app.world
-            .get_component_mut::<Camera3D>(camera)
-            .unwrap()
-            .effects = CameraEffects::MOTION_BLUR;
+        app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+        app.world.get_component_mut::<Camera3D>(camera).unwrap().effects = CameraEffects::MOTION_BLUR;
         let cube = spawn_cube(&mut app, unlit_blue(), Vec2::new(8.0, 24.0));
         spawn_cube(&mut app, unlit_blue(), Vec2::new(44.0, 24.0));
         let pipeline = app.world.resource_mut::<RenderPipeline>();
@@ -75,10 +71,7 @@ fn movement_blurs_only_while_the_camera_opts_in_and_the_object_moves() {
         view.move_cube(16.0);
         let moving = view.frame(&gpu);
         let trail = pixel(&moving, 15);
-        assert!(
-            trail[0] >= 48 && trail[2] >= 24,
-            "moving edge at {samples}x: {trail:?}"
-        );
+        assert!(trail[0] >= 48 && trail[2] >= 24, "moving edge at {samples}x: {trail:?}");
         assert!(
             Pixel::Bluish.matches(pixel(&moving, 50)),
             "the static object stays sharp"
@@ -132,10 +125,7 @@ fn camera_movement_blurs_static_objects() {
         .x += 8.0;
     let moving = view.frame(&gpu);
     let edge = pixel(&moving, 24);
-    assert!(
-        edge[0] >= 48 && edge[2] >= 24,
-        "camera-motion edge: {edge:?}"
-    );
+    assert!(edge[0] >= 48 && edge[2] >= 24, "camera-motion edge: {edge:?}");
     let stopped = view.frame(&gpu);
     assert!(Pixel::Reddish.matches(pixel(&stopped, 24)));
 }
@@ -195,22 +185,13 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
                 ..Default::default()
             },
         );
-        view.app
-            .world
-            .add_component(zone, GlobalTransform3D::default());
+        view.app.world.add_component(zone, GlobalTransform3D::default());
         view.frame(&gpu);
         view.move_cube(16.0);
         let edge = pixel(&view.frame(&gpu), 15);
-        assert!(
-            edge[0] >= 48 && edge[2] >= 24,
-            "zone blur at {samples}x: {edge:?}"
-        );
+        assert!(edge[0] >= 48 && edge[2] >= 24, "zone blur at {samples}x: {edge:?}");
         for (x, amount, radius) in [(24.0, 0.0, 0.1), (32.0, 1.0, 0.0)] {
-            view.app
-                .world
-                .get_component_mut::<Zone3D>(zone)
-                .unwrap()
-                .profile = loaded(profile(amount, radius));
+            view.app.world.get_component_mut::<Zone3D>(zone).unwrap().profile = loaded(profile(amount, radius));
             view.move_cube(x);
             let sharp = view.frame(&gpu);
             assert!(Pixel::Reddish.matches(pixel(&sharp, x as u32 - 1)));

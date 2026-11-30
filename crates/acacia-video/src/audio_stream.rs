@@ -8,9 +8,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use acacia_audio::{
-    StreamingVoiceConsumer, StreamingVoiceMonitor, StreamingVoiceProducer, streaming_voice,
-};
+use acacia_audio::{StreamingVoiceConsumer, StreamingVoiceMonitor, StreamingVoiceProducer, streaming_voice};
 
 use crate::clip::VideoClip;
 use crate::decode::opus::{OUTPUT_SAMPLE_RATE, OpusStreamDecoder, PumpStatus};
@@ -72,11 +70,7 @@ struct WorkerArgs {
 }
 
 impl AudioDecodeStream {
-    pub(crate) fn for_clip(
-        clip: Arc<VideoClip>,
-        start: f64,
-        looping: bool,
-    ) -> Result<Self, VideoError> {
+    pub(crate) fn for_clip(clip: Arc<VideoClip>, start: f64, looping: bool) -> Result<Self, VideoError> {
         let audio = clip
             .audio()
             .ok_or_else(|| VideoError::Decode("video has no audio stream".into()))?;
@@ -160,10 +154,7 @@ impl AudioDecodeStream {
                 }
                 Ok(())
             }
-            WorkerEvent::Finished {
-                sequence,
-                generation,
-            } => {
+            WorkerEvent::Finished { sequence, generation } => {
                 if sequence == self.requested_sequence && generation == self.generation {
                     self.ended = true;
                 }
@@ -258,9 +249,7 @@ impl AudioDecodeStream {
                 self.pending_seek = Some(request);
                 Ok(())
             }
-            Err(mpsc::TrySendError::Disconnected(_)) => {
-                Err(VideoError::Decode("audio decoder worker stopped".into()))
-            }
+            Err(mpsc::TrySendError::Disconnected(_)) => Err(VideoError::Decode("audio decoder worker stopped".into())),
         }
     }
 
@@ -346,10 +335,7 @@ fn audio_worker(args: WorkerArgs) {
             return;
         }
         Err(error) => {
-            let _ = events.send(WorkerEvent::Error {
-                sequence: None,
-                error,
-            });
+            let _ = events.send(WorkerEvent::Error { sequence: None, error });
             return;
         }
     };
@@ -441,35 +427,33 @@ fn audio_worker(args: WorkerArgs) {
                     return;
                 }
             }
-            Err(mpsc::RecvTimeoutError::Timeout) if !ended => {
-                match decoder.pump(&mut producer, looping) {
-                    Ok(PumpStatus::Full) => {}
-                    Ok(PumpStatus::Finished) => {
-                        ended = true;
-                        if events
-                            .send(WorkerEvent::Finished {
-                                sequence,
-                                generation: producer.generation(),
-                            })
-                            .is_err()
-                        {
-                            return;
-                        }
-                    }
-                    Err(error) => {
-                        ended = true;
-                        if events
-                            .send(WorkerEvent::Error {
-                                sequence: Some(sequence),
-                                error,
-                            })
-                            .is_err()
-                        {
-                            return;
-                        }
+            Err(mpsc::RecvTimeoutError::Timeout) if !ended => match decoder.pump(&mut producer, looping) {
+                Ok(PumpStatus::Full) => {}
+                Ok(PumpStatus::Finished) => {
+                    ended = true;
+                    if events
+                        .send(WorkerEvent::Finished {
+                            sequence,
+                            generation: producer.generation(),
+                        })
+                        .is_err()
+                    {
+                        return;
                     }
                 }
-            }
+                Err(error) => {
+                    ended = true;
+                    if events
+                        .send(WorkerEvent::Error {
+                            sequence: Some(sequence),
+                            error,
+                        })
+                        .is_err()
+                    {
+                        return;
+                    }
+                }
+            },
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => return,
         }

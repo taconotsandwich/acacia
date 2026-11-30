@@ -16,10 +16,7 @@ fn portable_cut_restarts_both_targets_and_preserves_other_cameras() {
 
 fn check_cut(gpu: &GpuDevice) {
     let registries = [
-        (
-            "acacia-render",
-            acacia_render::shader_registry::VARIANT_SETS,
-        ),
+        ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
         ("temporal-views-test", TEST_SHADERS),
     ];
     let shaders = Arc::new(build_shader_library(&registries, &[shader_backend(gpu)]).unwrap());

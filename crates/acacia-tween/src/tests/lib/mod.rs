@@ -8,14 +8,8 @@ fn plugin_default_capacity() {
 #[test]
 fn build_initializes_the_shared_runtime_and_delivery_queue() {
     let mut app = App::new();
-    TweenPlugin {
-        capacity: 64.into(),
-    }
-    .build(&mut app);
-    assert_eq!(
-        app.world.resource::<runtime::TweenRuntime>().capacity(),
-        128
-    );
+    TweenPlugin { capacity: 64.into() }.build(&mut app);
+    assert_eq!(app.world.resource::<runtime::TweenRuntime>().capacity(), 128);
     assert!(app.world.get_resource::<TweenRegistry>().is_some());
     assert!(app.world.get_resource::<CompletionQueueFfi>().is_some());
 }

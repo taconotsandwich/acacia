@@ -26,9 +26,7 @@ impl AudioState {
         rotation: Quat,
     ) -> Result<(), acacia_audio_core::AudioError> {
         if !position.is_finite() {
-            return Err(acacia_audio_core::channels::invalid(
-                "source position must be finite",
-            ));
+            return Err(acacia_audio_core::channels::invalid("source position must be finite"));
         }
         let rotation = acacia_audio_core::channels::ambisonics::normalize_rotation(rotation)?;
         let pose = SourcePose { position, rotation };
@@ -48,10 +46,7 @@ impl AudioState {
     pub(crate) fn source_pose_internal(&self, key: super::AudioSourceKey) -> Option<SourcePose> {
         self.source_poses.get(&key).copied()
     }
-    pub(crate) fn retain_source_poses_internal(
-        &mut self,
-        mut alive: impl FnMut(&super::AudioSourceKey) -> bool,
-    ) {
+    pub(crate) fn retain_source_poses_internal(&mut self, mut alive: impl FnMut(&super::AudioSourceKey) -> bool) {
         self.source_poses.retain(|key, _| alive(key));
     }
 }

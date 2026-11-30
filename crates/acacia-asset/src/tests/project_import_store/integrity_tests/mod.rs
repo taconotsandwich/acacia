@@ -22,11 +22,7 @@ fn first_output_path(store: &ProjectImportStore, target: &ImportTarget) -> PathB
 }
 
 fn store_tree(project: &std::path::Path) -> Vec<(String, Option<Vec<u8>>)> {
-    fn visit(
-        root: &std::path::Path,
-        directory: &std::path::Path,
-        entries: &mut Vec<(String, Option<Vec<u8>>)>,
-    ) {
+    fn visit(root: &std::path::Path, directory: &std::path::Path, entries: &mut Vec<(String, Option<Vec<u8>>)>) {
         let mut children = std::fs::read_dir(directory)
             .expect("read store directory")
             .collect::<Result<Vec<_>, _>>()
@@ -43,10 +39,7 @@ fn store_tree(project: &std::path::Path) -> Vec<(String, Option<Vec<u8>>)> {
                 entries.push((relative, None));
                 visit(root, &path, entries);
             } else {
-                entries.push((
-                    relative,
-                    Some(std::fs::read(path).expect("read store file")),
-                ));
+                entries.push((relative, Some(std::fs::read(path).expect("read store file"))));
             }
         }
     }
@@ -88,11 +81,7 @@ fn missing_or_tampered_regular_object_is_stale_but_store_opens() {
         .expect("manifest")
         .get(&AssetKey::project("assets/item.bin").unwrap())
         .expect("record");
-    assert!(
-        !tampered
-            .record_outputs_are_valid(record)
-            .expect("stale validation")
-    );
+    assert!(!tampered.record_outputs_are_valid(record).expect("stale validation"));
     assert!(tampered.read_output(&active, id).is_err());
 
     std::fs::remove_file(path).expect("remove object");
@@ -102,11 +91,7 @@ fn missing_or_tampered_regular_object_is_stale_but_store_opens() {
         .expect("manifest")
         .get(&AssetKey::project("assets/item.bin").unwrap())
         .expect("record");
-    assert!(
-        !missing
-            .record_outputs_are_valid(record)
-            .expect("missing validation")
-    );
+    assert!(!missing.record_outputs_are_valid(record).expect("missing validation"));
 }
 
 #[test]
@@ -146,12 +131,7 @@ fn commit_rejects_missing_object_reference() {
     write
         .manifest_mut(&active)
         .upsert(ImportRecord {
-            action: action(
-                "assets/invalid.bin",
-                output_id,
-                &active,
-                b"invalid-reference",
-            ),
+            action: action("assets/invalid.bin", output_id, &active, b"invalid-reference"),
             outputs: vec![ManifestOutput {
                 asset_id: output_id,
                 subasset: None,
@@ -205,10 +185,7 @@ fn a_rejected_object_names_its_manifest_target_and_stage() {
         format!("source {source_key}"),
         missing_cause,
     ] {
-        assert!(
-            rendered.contains(&expected),
-            "{expected} missing: {rendered}"
-        );
+        assert!(rendered.contains(&expected), "{expected} missing: {rendered}");
     }
 }
 
@@ -229,11 +206,10 @@ fn failure_after_generation_publication_restores_the_exact_store_tree() {
         .registry_mut()
         .register_authored_source("assets/second.bin", "TestAsset")
         .expect("register candidate source");
-    let error =
-        match candidate.commit_with_fault(ProjectImportCommitFault::AfterGenerationPublication) {
-            Ok(_) => panic!("pre-HEAD fault must leave the candidate uncommitted"),
-            Err(error) => error,
-        };
+    let error = match candidate.commit_with_fault(ProjectImportCommitFault::AfterGenerationPublication) {
+        Ok(_) => panic!("pre-HEAD fault must leave the candidate uncommitted"),
+        Err(error) => error,
+    };
 
     assert!(
         error
@@ -242,12 +218,7 @@ fn failure_after_generation_publication_restores_the_exact_store_tree() {
     );
     let reopened = ProjectImportStore::open(project.path()).expect("reopen base generation");
     assert_eq!(reopened.generation_sha256(), base_generation.as_ref());
-    assert!(
-        reopened
-            .registry()
-            .lookup_by_path("assets/second.bin")
-            .is_none()
-    );
+    assert!(reopened.registry().lookup_by_path("assets/second.bin").is_none());
     assert_eq!(store_tree(project.path()), base_tree);
 }
 
@@ -261,8 +232,7 @@ fn embedded_target_must_match_descriptor_key_and_manifest_filename() {
     let store = write.commit().expect("commit");
     let old_sha = store.generation_sha256().expect("generation");
     let old_dir = store.root().join("generations").join(old_sha.as_str());
-    let descriptor_source =
-        std::fs::read_to_string(old_dir.join("generation.toml")).expect("descriptor");
+    let descriptor_source = std::fs::read_to_string(old_dir.join("generation.toml")).expect("descriptor");
     let mut descriptor = GenerationFile::parse(&descriptor_source).expect("parse descriptor");
     descriptor.manifests[0].target_key = android.cache_key();
     descriptor.manifests[0].target = android.clone();
@@ -271,15 +241,10 @@ fn embedded_target_must_match_descriptor_key_and_manifest_filename() {
     let new_dir = store.root().join("generations").join(new_sha.as_str());
     std::fs::create_dir_all(new_dir.join("manifests")).expect("new generation");
     std::fs::write(new_dir.join("generation.toml"), descriptor_bytes).expect("descriptor");
-    std::fs::copy(old_dir.join("registry.toml"), new_dir.join("registry.toml"))
-        .expect("copy registry");
+    std::fs::copy(old_dir.join("registry.toml"), new_dir.join("registry.toml")).expect("copy registry");
     std::fs::copy(
-        old_dir
-            .join("manifests")
-            .join(format!("{}.toml", linux.cache_key())),
-        new_dir
-            .join("manifests")
-            .join(format!("{}.toml", android.cache_key())),
+        old_dir.join("manifests").join(format!("{}.toml", linux.cache_key())),
+        new_dir.join("manifests").join(format!("{}.toml", android.cache_key())),
     )
     .expect("copy manifest under mismatched key");
     std::fs::write(
@@ -322,10 +287,7 @@ fn object_symlink_is_rejected_by_store_open() {
 fn controlled_dangling_symlink_is_not_treated_as_absent() {
     let project = tempfile::tempdir().expect("project");
     std::fs::create_dir(project.path().join("caches")).expect("machine-local directory");
-    std::os::unix::fs::symlink(
-        project.path().join("missing"),
-        project.path().join("caches/imports"),
-    )
-    .expect("dangling store symlink");
+    std::os::unix::fs::symlink(project.path().join("missing"), project.path().join("caches/imports"))
+        .expect("dangling store symlink");
     assert!(ProjectImportStore::open(project.path()).is_err());
 }

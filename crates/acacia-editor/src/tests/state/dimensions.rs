@@ -35,10 +35,7 @@ fn rooted_node_file(dimension: NodeDimension) -> NodeFile {
 /// Stage a world whose lone host node has `parent_dim`, plus a cached node
 /// asset whose root is `asset_dim`, ready for an instantiate-gate assertion.
 /// Returns `(state, asset_path, parent_id)`.
-fn dimension_gate_state(
-    asset_dim: NodeDimension,
-    parent_dim: NodeDimension,
-) -> (EditorState, &'static str, String) {
+fn dimension_gate_state(asset_dim: NodeDimension, parent_dim: NodeDimension) -> (EditorState, &'static str, String) {
     let path = "node_asset://rooted";
     let mut state = EditorState::default();
     state
@@ -143,9 +140,7 @@ fn instantiate_dimensional_rooted_under_general_parent_succeeds() {
 
         let id = state
             .instantiate_node_asset(path, Some(parent_id.clone()))
-            .unwrap_or_else(|err| {
-                panic!("a {asset_dim:?}-rooted asset must attach under a general parent: {err}")
-            });
+            .unwrap_or_else(|err| panic!("a {asset_dim:?}-rooted asset must attach under a general parent: {err}"));
         assert_eq!(
             state
                 .nodes
@@ -166,14 +161,10 @@ fn instantiate_general_rooted_under_any_parent_and_top_level_succeeds() {
 
         state
             .instantiate_node_asset(path, Some(parent_id.clone()))
-            .unwrap_or_else(|err| {
-                panic!("general-rooted asset must attach under a {parent_dim:?} parent: {err}")
-            });
+            .unwrap_or_else(|err| panic!("general-rooted asset must attach under a {parent_dim:?} parent: {err}"));
         state
             .instantiate_node_asset(path, None)
-            .unwrap_or_else(|err| {
-                panic!("general-rooted asset must attach at the file root: {err}")
-            });
+            .unwrap_or_else(|err| panic!("general-rooted asset must attach at the file root: {err}"));
     }
 }
 

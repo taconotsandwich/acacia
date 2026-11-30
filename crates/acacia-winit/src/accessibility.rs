@@ -6,13 +6,10 @@
 //! sends, and what a platform client asks back into what a window understands.
 
 use acacia_window::{
-    WindowAccessibilityNode, WindowAccessibilityNodeId, WindowAccessibilityRequest,
-    WindowAccessibilityRole, WindowAccessibilityUpdate, WindowAccessibilityValue,
+    WindowAccessibilityNode, WindowAccessibilityNodeId, WindowAccessibilityRequest, WindowAccessibilityRole,
+    WindowAccessibilityUpdate, WindowAccessibilityValue,
 };
-use accesskit::{
-    Action, ActionData, ActionRequest, Node, NodeId, Rect, Role, Toggled, TreeId, TreeInfo,
-    TreeUpdate,
-};
+use accesskit::{Action, ActionData, ActionRequest, Node, NodeId, Rect, Role, Toggled, TreeId, TreeInfo, TreeUpdate};
 
 /// The tree change one published update makes, or `None` for a window that has
 /// stated nothing: a platform tree must have a root.
@@ -49,12 +46,8 @@ pub(crate) fn window_request(
     let asked = match (request.action, request.data.as_ref()) {
         (Action::Focus, _) => WindowAccessibilityRequest::Focus,
         (Action::Click, _) => WindowAccessibilityRequest::Invoke,
-        (Action::SetValue, Some(ActionData::NumericValue(value))) => {
-            WindowAccessibilityRequest::SetValue(*value)
-        }
-        (Action::SetValue, Some(ActionData::Value(text))) => {
-            WindowAccessibilityRequest::SetText(text.to_string())
-        }
+        (Action::SetValue, Some(ActionData::NumericValue(value))) => WindowAccessibilityRequest::SetValue(*value),
+        (Action::SetValue, Some(ActionData::Value(text))) => WindowAccessibilityRequest::SetText(text.to_string()),
         _ => return None,
     };
     Some((WindowAccessibilityNodeId(request.target_node.0), asked))
@@ -93,12 +86,7 @@ fn platform_node(node: &WindowAccessibilityNode) -> Node {
         y1: f64::from(node.bounds[1] + node.bounds[3]),
     });
     if !node.children.is_empty() {
-        out.set_children(
-            node.children
-                .iter()
-                .map(|child| NodeId(child.0))
-                .collect::<Vec<_>>(),
-        );
+        out.set_children(node.children.iter().map(|child| NodeId(child.0)).collect::<Vec<_>>());
     }
     if matches!(
         node.role,
@@ -141,12 +129,8 @@ fn platform_node(node: &WindowAccessibilityNode) -> Node {
     }
     if let Some(orientation) = node.orientation {
         out.set_orientation(match orientation {
-            acacia_window::WindowAccessibilityOrientation::Horizontal => {
-                accesskit::Orientation::Horizontal
-            }
-            acacia_window::WindowAccessibilityOrientation::Vertical => {
-                accesskit::Orientation::Vertical
-            }
+            acacia_window::WindowAccessibilityOrientation::Horizontal => accesskit::Orientation::Horizontal,
+            acacia_window::WindowAccessibilityOrientation::Vertical => accesskit::Orientation::Vertical,
         });
     }
     if node.disabled {

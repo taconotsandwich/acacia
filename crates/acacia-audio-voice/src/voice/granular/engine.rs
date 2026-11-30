@@ -85,9 +85,7 @@ impl Granulator {
     }
     pub fn finished(&self) -> bool {
         (self.keyed_off
-            || (!self.options.looping
-                && self.seek_left == 0
-                && !(0.0..self.frames()).contains(&self.position)))
+            || (!self.options.looping && self.seek_left == 0 && !(0.0..self.frames()).contains(&self.position)))
             && self.grains.iter().all(Option::is_none)
     }
 
@@ -104,10 +102,7 @@ impl Granulator {
         if self.options.looping && self.seek_left == 0 {
             self.position = self.position.rem_euclid(frames);
         }
-        if !self.keyed_off
-            && (0.0..frames).contains(&self.position)
-            && self.options.grains_per_second > 0.0
-        {
+        if !self.keyed_off && (0.0..frames).contains(&self.position) && self.options.grains_per_second > 0.0 {
             while self.spawn_phase >= 1.0 {
                 self.spawn_phase -= 1.0;
                 self.spawn(output_rate);
@@ -149,8 +144,7 @@ impl Granulator {
             self.position += (self.seek_target - self.position) / self.seek_left as f64;
             self.seek_left -= 1;
         } else {
-            self.position += f64::from(self.options.playback_rate) * f64::from(self.rate)
-                / f64::from(output_rate);
+            self.position += f64::from(self.options.playback_rate) * f64::from(self.rate) / f64::from(output_rate);
             if self.options.looping {
                 self.position = self.position.rem_euclid(frames);
             } else {
@@ -176,17 +170,15 @@ impl Granulator {
         }
         let options = self.options;
         // Consume the same random sequence even when the pool is saturated.
-        let duration = (f64::from(options.grain_seconds)
-            * (1.0 + self.bipolar() * f64::from(options.duration_spread)))
-        .clamp(0.001, 10.0);
-        let position = self.position
-            + self.bipolar() * f64::from(options.position_spread_seconds) * f64::from(self.rate);
+        let duration = (f64::from(options.grain_seconds) * (1.0 + self.bipolar() * f64::from(options.duration_spread)))
+            .clamp(0.001, 10.0);
+        let position =
+            self.position + self.bipolar() * f64::from(options.position_spread_seconds) * f64::from(self.rate);
         let pitch = f64::from(options.grain_pitch)
             * 2.0_f64.powf(self.bipolar() * f64::from(options.pitch_spread_semitones) / 12.0);
-        let pan = (f64::from(options.pan) + self.bipolar() * f64::from(options.pan_spread))
-            .clamp(-1.0, 1.0);
-        let volume = (f64::from(options.volume) + self.bipolar() * f64::from(options.volume_spread))
-            .clamp(0.0, 4.0) as f32;
+        let pan = (f64::from(options.pan) + self.bipolar() * f64::from(options.pan_spread)).clamp(-1.0, 1.0);
+        let volume =
+            (f64::from(options.volume) + self.bipolar() * f64::from(options.volume_spread)).clamp(0.0, 4.0) as f32;
         let Some(slot) = self.grains.iter_mut().find(|g| g.is_none()) else {
             self.dropped = self.dropped.saturating_add(1);
             return;
@@ -238,11 +230,7 @@ pub trait GranulatorInternal: Sized {
 
     fn monitor(&self) -> GranularMonitor;
 
-    fn new(
-        clip: &AudioClip,
-        options: GranularOptions,
-        memory: &AudioMemory,
-    ) -> Result<Box<Self>, AudioError>;
+    fn new(clip: &AudioClip, options: GranularOptions, memory: &AudioMemory) -> Result<Box<Self>, AudioError>;
 
     fn options(&self) -> GranularOptions;
 }
@@ -256,11 +244,7 @@ impl GranulatorInternal for Granulator {
         self.monitor.clone()
     }
 
-    fn new(
-        clip: &AudioClip,
-        options: GranularOptions,
-        memory: &AudioMemory,
-    ) -> Result<Box<Self>, AudioError> {
+    fn new(clip: &AudioClip, options: GranularOptions, memory: &AudioMemory) -> Result<Box<Self>, AudioError> {
         options.validate()?;
         let data = validate_clip(clip)?;
         let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Self>() as u64)?;

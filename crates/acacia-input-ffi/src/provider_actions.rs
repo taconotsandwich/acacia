@@ -1,11 +1,7 @@
 use super::provider_state::{Providers, lock};
 use crate::ffi_types::FfiControlValue;
-use acacia_input::{
-    ActionId, ActionValue, DeviceId, InputResolution, InputResource, ProviderActionEvent,
-};
-use acacia_scripting_core::abi::{
-    ArgError, In, Out, copy_truncating, query_out_slice, required, slice,
-};
+use acacia_input::{ActionId, ActionValue, DeviceId, InputResolution, InputResource, ProviderActionEvent};
+use acacia_scripting_core::abi::{ArgError, In, Out, copy_truncating, query_out_slice, required, slice};
 use acacia_scripting_core::ffi::access::{read_resource, read_world, write_resource};
 use acacia_scripting_core::{StatusCode, report};
 
@@ -29,11 +25,7 @@ pub unsafe extern "C" fn acacia_input_provider_write_action(
         Err(err) => return report("value", err),
     };
     // Only a custom value carries payload bytes.
-    let payload_len = if value.value_type == 255 {
-        value.payload_len
-    } else {
-        0
-    };
+    let payload_len = if value.value_type == 255 { value.payload_len } else { 0 };
     // SAFETY: C# passes `payload` as the custom value's `payload_len` readable bytes.
     let payload = match unsafe { slice(payload, payload_len) } {
         Ok(payload) => payload,
@@ -52,10 +44,7 @@ pub unsafe extern "C" fn acacia_input_provider_write_action(
         let Some(input) = world.get_resource::<InputResource>() else {
             return StatusCode::InvalidHandle;
         };
-        let Some(user) = u32::try_from(user)
-            .ok()
-            .and_then(|user| input.user_at(user))
-        else {
+        let Some(user) = u32::try_from(user).ok().and_then(|user| input.user_at(user)) else {
             return StatusCode::InvalidHandle;
         };
         let devices = session
@@ -72,9 +61,7 @@ pub unsafe extern "C" fn acacia_input_provider_write_action(
         let Some(expected) = input.action_maps.action_value_type(action) else {
             return StatusCode::InvalidArgument;
         };
-        if expected.ffi_kind() != value.value_type
-            || !input.action_maps.validate_action_value(expected, &decoded)
-        {
+        if expected.ffi_kind() != value.value_type || !input.action_maps.validate_action_value(expected, &decoded) {
             return StatusCode::InvalidArgument;
         }
         let mut state = lock(&session.state);
@@ -118,10 +105,7 @@ pub(super) fn decode_value(value: &FfiControlValue, payload: &[u8]) -> Option<Ac
             position: [x, y, z],
             rotation: [a, b, c, d],
         },
-        255 if value.custom_type_id != 0
-            && value.custom_schema_hash != 0
-            && value.custom_actuated <= 1 =>
-        {
+        255 if value.custom_type_id != 0 && value.custom_schema_hash != 0 && value.custom_actuated <= 1 => {
             if usize::try_from(value.payload_len).ok()? != payload.len() {
                 return None;
             }
@@ -177,11 +161,7 @@ pub unsafe extern "C" fn acacia_input_provider_take_maps(
         let Some(slots) = out_maps.get_mut(..maps.len()) else {
             return count;
         };
-        out_user.write(
-            user.index()
-                .and_then(|index| i32::try_from(index).ok())
-                .unwrap_or(-1),
-        );
+        out_user.write(user.index().and_then(|index| i32::try_from(index).ok()).unwrap_or(-1));
         for (slot, map) in slots.iter_mut().zip(maps) {
             slot.write(map.0);
         }
@@ -198,11 +178,7 @@ pub unsafe extern "C" fn acacia_input_provider_take_maps(
 /// a size query.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_provider_map_name(
-    map: u64,
-    buffer: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_input_provider_map_name(map: u64, buffer: *mut u8, capacity: i32) -> i32 {
     // SAFETY: C# passes `buffer` as `capacity` writable bytes, or null to query the length.
     let buffer = match unsafe { query_out_slice(buffer, capacity) } {
         Ok(buffer) => buffer,
@@ -227,17 +203,12 @@ pub unsafe extern "C" fn acacia_input_provider_map_name(
 /// The panel opens after releasing the world borrow.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_input_open_binding_panel(
-    user: i32,
-    out_opened: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_input_open_binding_panel(user: i32, out_opened: Out<'_, u8>) -> StatusCode {
     if out_opened.is_null() {
         return report("out_opened", ArgError::Null { len: None });
     }
     let prepared = write_resource::<InputResource, _>(|input| {
-        let user = u32::try_from(user)
-            .ok()
-            .and_then(|user| input.user_at(user))?;
+        let user = u32::try_from(user).ok().and_then(|user| input.user_at(user))?;
         input.binding_panel(user).ok()
     });
     let Ok(Some(panel)) = prepared else {

@@ -51,14 +51,9 @@ pub extern "C" fn acacia_behavior_step(
         Ok(clock) => clock,
         Err(status) => return status,
     };
-    advance(
-        entity,
-        script_type_id,
-        attachment_identity,
-        handle,
-        out_yield,
-        |vm| vm.begin_step(clock, step, delta_time),
-    )
+    advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
+        vm.begin_step(clock, step, delta_time)
+    })
 }
 
 /// The phase comes from the owner, so one instance always ticks on the same steps.
@@ -107,10 +102,7 @@ pub extern "C" fn acacia_behavior_post_feedback(
     }
     let owner = owner(entity, script_type_id, attachment_identity);
     let posted = with_instance_mut(owner, handle, |vm| {
-        Ok(vm.post_feedback(
-            ExecutionId::from_bits(execution),
-            BehaviorOutcome { kind, value },
-        ))
+        Ok(vm.post_feedback(ExecutionId::from_bits(execution), BehaviorOutcome { kind, value }))
     });
     match posted {
         Ok(posted) => {

@@ -30,15 +30,11 @@ impl AudioConfigInternal for AudioConfig {
                 });
             }
         }
-        let buffer_size =
-            usize::try_from(self.buffer_size).map_err(|_| SettingsError::InvalidValue {
-                field: "buffer_size".to_string(),
-                message: format!("{} is outside the usize range", self.buffer_size),
-            })?;
-        if buffer_size
-            .checked_mul(acacia_audio_core::MAX_AUDIO_CHANNELS)
-            .is_none()
-        {
+        let buffer_size = usize::try_from(self.buffer_size).map_err(|_| SettingsError::InvalidValue {
+            field: "buffer_size".to_string(),
+            message: format!("{} is outside the usize range", self.buffer_size),
+        })?;
+        if buffer_size.checked_mul(acacia_audio_core::MAX_AUDIO_CHANNELS).is_none() {
             return Err(SettingsError::InvalidValue {
                 field: "buffer_size".to_string(),
                 message: "is too large for the maximum mixer channel count".to_string(),
@@ -86,9 +82,7 @@ impl AudioConfigInternal for AudioConfig {
                 message: "must be finite and greater than zero".to_string(),
             });
         }
-        if !cfg!(feature = "hrtf")
-            && self.spatializer == acacia_audio_spatial::spatial::hrtf::Spatializer::Hrtf
-        {
+        if !cfg!(feature = "hrtf") && self.spatializer == acacia_audio_spatial::spatial::hrtf::Spatializer::Hrtf {
             return Err(SettingsError::InvalidValue {
                 field: "spatializer".into(),
                 message: "Hrtf requires the audio_hrtf build feature".into(),
@@ -102,11 +96,7 @@ impl AudioConfigInternal for AudioConfig {
                 message: "Hrtf requires a sample rate between 8 and 192 kHz".into(),
             });
         }
-        if self
-            .output_device
-            .as_deref()
-            .is_some_and(|id| id.trim().is_empty())
-        {
+        if self.output_device.as_deref().is_some_and(|id| id.trim().is_empty()) {
             return Err(SettingsError::InvalidValue {
                 field: "output_device".into(),
                 message: "must name a device or be absent".into(),

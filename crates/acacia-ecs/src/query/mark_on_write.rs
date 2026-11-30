@@ -56,11 +56,7 @@ impl<T: Component> WorldQuery for Mut<T> {
         <&mut T as WorldQuery>::required_components(out);
     }
 
-    fn init_guard(
-        table: &ArchetypeTable,
-        write_cursor: ChangeCursor,
-        policy: ActivityPolicyKind,
-    ) -> Self::Guard<'_> {
+    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, policy: ActivityPolicyKind) -> Self::Guard<'_> {
         <&mut T as WorldQuery>::init_guard(table, write_cursor, policy)
     }
 
@@ -68,10 +64,7 @@ impl<T: Component> WorldQuery for Mut<T> {
         <&mut T as WorldQuery>::fetch_mut(guard)
     }
 
-    fn split_fetch<'q>(
-        fetch: Self::Fetch<'q>,
-        left_len: usize,
-    ) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
+    fn split_fetch<'q>(fetch: Self::Fetch<'q>, left_len: usize) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
         <&mut T as WorldQuery>::split_fetch(fetch, left_len)
     }
 

@@ -21,22 +21,10 @@ pub(super) fn readers<'a>(
     let mut readers = BTreeMap::<&str, Reader>::new();
     for consumer in steps {
         let command = cargo_words(&consumer.command);
-        let [
-            "cargo",
-            "run",
-            "-p",
-            "acacia-acceptance",
-            "--",
-            "catalog",
-            inputs @ ..,
-        ] = command.as_slice()
-        else {
+        let ["cargo", "run", "-p", "acacia-acceptance", "--", "catalog", inputs @ ..] = command.as_slice() else {
             continue;
         };
-        let inputs = inputs
-            .iter()
-            .map(|input| root.join(input))
-            .collect::<BTreeSet<_>>();
+        let inputs = inputs.iter().map(|input| root.join(input)).collect::<BTreeSet<_>>();
         for producer in steps {
             let Some(build) = builds.get(producer.id.as_str()) else {
                 continue;
@@ -58,9 +46,7 @@ pub(super) fn readers<'a>(
                 reader.groups.insert(build.key.clone());
             }
             if let Some(folder) = build.own_dir.as_deref().filter(|folder| claimable(folder)) {
-                reader
-                    .folders
-                    .insert(root.join(folder).display().to_string());
+                reader.folders.insert(root.join(folder).display().to_string());
             }
         }
     }

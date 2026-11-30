@@ -105,8 +105,7 @@ fn assert_resource_read<R: Resource>() {
     with_current_access(|access| {
         let type_id = TypeId::of::<R>();
         assert!(
-            access.resource_reads().contains(&type_id)
-                || access.resource_writes().contains(&type_id),
+            access.resource_reads().contains(&type_id) || access.resource_writes().contains(&type_id),
             "system accessed resource {} for reading but did not declare it in Access",
             core::any::type_name::<R>(),
         );
@@ -129,8 +128,7 @@ fn assert_resource_write<R: Resource>() {
 fn assert_component_read(type_id: ComponentTypeId) {
     with_current_access(|access| {
         assert!(
-            access.component_reads().contains(&type_id)
-                || access.component_writes().contains(&type_id),
+            access.component_reads().contains(&type_id) || access.component_writes().contains(&type_id),
             "system read component id {type_id:?} but did not declare it in Access",
         );
     });
@@ -214,10 +212,7 @@ impl<'w> WorldAccess<'w> {
             assert_entity_allocator_write();
             assert_world_structural_allocation_write();
         }
-        let index = self
-            .world
-            .reservation_cursor()
-            .fetch_add(1, Ordering::Relaxed);
+        let index = self.world.reservation_cursor().fetch_add(1, Ordering::Relaxed);
         Entity::new(index, 1)
     }
 
@@ -326,10 +321,7 @@ impl<'w> WorldAccess<'w> {
         let Some((archetype_id, _)) = self.world.entity_location(entity) else {
             return false;
         };
-        self.world
-            .archetypes()
-            .get(archetype_id)
-            .has_component(type_id)
+        self.world.archetypes().get(archetype_id).has_component(type_id)
     }
 
     /// Shared typed component reference, or `None` if the entity is dead or lacks
@@ -348,18 +340,11 @@ impl<'w> WorldAccess<'w> {
     /// The caller must have declared read access to `type_id`. The returned
     /// pointer is valid only while no structural mutation runs; dereferencing
     /// it is the boundary caller's contract.
-    pub fn get_component_ptr_by_id(
-        &self,
-        entity: Entity,
-        type_id: ComponentTypeId,
-    ) -> Option<*const u8> {
+    pub fn get_component_ptr_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> Option<*const u8> {
         #[cfg(debug_assertions)]
         assert_component_read(type_id);
         let (archetype_id, row) = self.world.entity_location(entity)?;
-        self.world
-            .archetypes()
-            .get(archetype_id)
-            .column_ptr_at(type_id, row)
+        self.world.archetypes().get(archetype_id).column_ptr_at(type_id, row)
     }
 
     /// Run `f` on `entity`'s `type_id` component while that component's column
@@ -423,9 +408,7 @@ impl<'w> WorldAccess<'w> {
                 {
                     continue;
                 }
-                let info = registry
-                    .get(type_id)
-                    .expect("archetype component must be registered");
+                let info = registry.get(type_id).expect("archetype component must be registered");
                 if !info.clone_supported {
                     return Some(RecursiveCloneBlocker {
                         entity,
@@ -436,14 +419,7 @@ impl<'w> WorldAccess<'w> {
 
             if let Some(children) = table.borrow_typed_slice::<Children>() {
                 let children = &children[row];
-                stack.extend(
-                    children
-                        .0
-                        .iter()
-                        .rev()
-                        .copied()
-                        .filter(|child| visited.insert(*child)),
-                );
+                stack.extend(children.0.iter().rev().copied().filter(|child| visited.insert(*child)));
             }
         }
 

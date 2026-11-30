@@ -74,9 +74,7 @@ use acacia_loader::AssetServer;
 
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 
-use acacia_ui_paint::{
-    UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
-};
+use acacia_ui_paint::{UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
 
 use acacia_ui_style::{Display, MediaEnvironment, Viewport};
 

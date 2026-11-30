@@ -17,12 +17,7 @@ pub(crate) struct TreeDrag {
 }
 
 impl TreeDrag {
-    pub(crate) fn capture(
-        project: &str,
-        document: &str,
-        source: &str,
-        rows: &[HierarchyRow],
-    ) -> Option<Self> {
+    pub(crate) fn capture(project: &str, document: &str, source: &str, rows: &[HierarchyRow]) -> Option<Self> {
         rows.iter().any(|row| row.id == source).then(|| Self {
             project: project.to_owned(),
             document: document.to_owned(),

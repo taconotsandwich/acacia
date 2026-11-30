@@ -179,10 +179,7 @@ const CS_NAMES: &[&str] = &["MyGame.Player", "TestGame.Mover", "MyGame.Gameplay.
 const CS_GENERATED: &[(&str, ScriptNameError)] = &[
     ("TypeIdGame.Owner", ScriptNameError::CsSeparator),
     ("TypeIdGame.TopAbility", ScriptNameError::CsSeparator),
-    (
-        "TypeIdGame.Shelf.NestedAbility",
-        ScriptNameError::CsSeparator,
-    ),
+    ("TypeIdGame.Shelf.NestedAbility", ScriptNameError::CsSeparator),
     ("TypeIdGame.Box<System.Int32>", ScriptNameError::CsSeparator),
     (
         "TypeIdGame.Box<System.Collections.Generic.List<System.Int32>>",
@@ -194,10 +191,7 @@ const CS_GENERATED: &[(&str, ScriptNameError)] = &[
     ),
     ("TypeIdData.TopData", ScriptNameError::CsSeparator),
     ("TypeIdData.Armory.Blade", ScriptNameError::CsSeparator),
-    (
-        "Shapes.Pair<System.Int32,System.String>",
-        ScriptNameError::CsSeparator,
-    ),
+    ("Shapes.Pair<System.Int32,System.String>", ScriptNameError::CsSeparator),
     ("Shapes.Outer.Ability", ScriptNameError::CsSeparator),
     ("Shapes.class", ScriptNameError::CsSeparator),
 ];
@@ -299,11 +293,7 @@ fn rust_and_cs_forms_of_one_type_differ() {
 fn every_pinned_id_is_distinct() {
     for (index, left) in GOLDEN.iter().enumerate() {
         for right in &GOLDEN[index + 1..] {
-            assert_ne!(
-                left.id, right.id,
-                "{:?} and {:?} share an id",
-                left.name, right.name
-            );
+            assert_ne!(left.id, right.id, "{:?} and {:?} share an id", left.name, right.name);
         }
     }
 }

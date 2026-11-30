@@ -1,8 +1,7 @@
 use super::outcomes::{reported_outcome, settled};
 use acacia_ecs::World;
 use acacia_tween::{
-    TweenClip, TweenClock, TweenError, TweenHandle, TweenOutcome, TweenPlugin, TweenUpdatePhase,
-    runtime,
+    TweenClip, TweenClock, TweenError, TweenHandle, TweenOutcome, TweenPlugin, TweenUpdatePhase, runtime,
 };
 use std::{
     future::Future,
@@ -146,10 +145,7 @@ fn a_reused_retirement_box_carries_nothing_over_from_its_last_tween() {
     second.kill(&mut world).unwrap();
     assert_eq!(TweenPlugin::drain_callbacks(&mut world).invoked, 1);
     assert_eq!(first_calls.load(Ordering::Relaxed), 2);
-    assert_eq!(
-        *results.lock().unwrap(),
-        [(second.id(), TweenOutcome::Killed)]
-    );
+    assert_eq!(*results.lock().unwrap(), [(second.id(), TweenOutcome::Killed)]);
     assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 0);
 }
 
@@ -262,10 +258,7 @@ fn handles_from_a_reset_session_or_another_world_name_nothing() {
     let mut world = World::new();
     let old = delay(&mut world);
     TweenPlugin::reset(&mut world);
-    assert_eq!(
-        reported_outcome(&mut world, &old),
-        TweenOutcome::SessionReset
-    );
+    assert_eq!(reported_outcome(&mut world, &old), TweenOutcome::SessionReset);
     assert!(!old.is_active(&world));
     old.kill(&mut world).unwrap();
     let live = delay(&mut world);
@@ -285,10 +278,7 @@ fn a_default_handle_is_invalid_everywhere_it_can_be() {
     assert!(!handle.is_active(&world));
     assert_eq!(handle.get_snapshot(&world), None);
     assert_eq!(handle.pause(&mut world), Err(TweenError::InvalidHandle));
-    assert_eq!(
-        handle.set_progress(&mut world, 0.5),
-        Err(TweenError::InvalidHandle)
-    );
+    assert_eq!(handle.set_progress(&mut world, 0.5), Err(TweenError::InvalidHandle));
     assert!(matches!(
         handle.on_complete(&mut world, |_| {}),
         Err(TweenError::InvalidHandle)

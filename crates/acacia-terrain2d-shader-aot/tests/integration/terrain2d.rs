@@ -8,18 +8,18 @@ use acacia_image::{ImageFormat, ImageLoader, Texture};
 use acacia_light2d::{LightActive2D, LightPlugin2D, LightRenderFeature2D};
 use acacia_loader::AssetServer;
 use acacia_render::{
-    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderPipeline,
-    RenderTargetSettings, ScreenSize, feature::RenderFeature,
+    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderPipeline, RenderTargetSettings,
+    ScreenSize, feature::RenderFeature,
 };
 use acacia_render2d::{
-    Camera2D, PixelsPerUnit, Rect2, RenderPlugin2D, SPRITE_NORMAL_TARGET, Sprite, SpritePlugin,
-    SpritesFeature, TextureAtlas,
+    Camera2D, PixelsPerUnit, Rect2, RenderPlugin2D, SPRITE_NORMAL_TARGET, Sprite, SpritePlugin, SpritesFeature,
+    TextureAtlas,
 };
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use acacia_terrain::terrain2d::{
-    SHAPE_SHADER_VARIANTS, ShapeAngleRange, ShapeFill, ShapePoint, ShapeProfile, Terrain2D,
-    TerrainPlugin2D, TerrainRenderPlugin2D,
+    SHAPE_SHADER_VARIANTS, ShapeAngleRange, ShapeFill, ShapePoint, ShapeProfile, Terrain2D, TerrainPlugin2D,
+    TerrainRenderPlugin2D,
 };
 use glam::Vec2;
 
@@ -32,28 +32,15 @@ fn image(server: &AssetServer, rgba: [u8; 4]) -> AssetId {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     bytes.extend_from_slice(&rgba);
-    assert!(
-        server
-            .load_from_bytes::<Texture>(id, &bytes)
-            .get()
-            .is_some()
-    );
+    assert!(server.load_from_bytes::<Texture>(id, &bytes).get().is_some());
     id
 }
 
-fn fixture(
-    gpu: &GpuDevice,
-    lit: bool,
-    normal_rgba: [u8; 4],
-    reflected: bool,
-) -> (App, TextureHandle, TextureHandle) {
+fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) -> (App, TextureHandle, TextureHandle) {
     let registries = [
         ("acacia-render2d", acacia_render2d::RENDER2D_SHADER_VARIANTS),
         ("acacia-terrain2d", SHAPE_SHADER_VARIANTS),
-        (
-            "acacia-light2d",
-            acacia_light2d::shader_registry::VARIANT_SETS,
-        ),
+        ("acacia-light2d", acacia_light2d::shader_registry::VARIANT_SETS),
     ];
     let shaders = build_shader_library(&registries, &[shader_backend(gpu)]).unwrap();
     let mut app = App::new();
@@ -104,12 +91,7 @@ fn fixture(
         height: SIZE,
         ..Default::default()
     });
-    let mut edge = Sprite::from_atlas(
-        atlas,
-        Rect2::new(Vec2::ZERO, Vec2::splat(8.0)),
-        Vec2::splat(0.5),
-        1.0,
-    );
+    let mut edge = Sprite::from_atlas(atlas, Rect2::new(Vec2::ZERO, Vec2::splat(8.0)), Vec2::splat(0.5), 1.0);
     let normal_image = app
         .world
         .resource::<AssetServer>()
@@ -147,18 +129,13 @@ fn fixture(
     app.world.add_component(
         entity,
         GlobalTransform2D {
-            scale: if reflected {
-                Vec2::new(-1.0, 1.0)
-            } else {
-                Vec2::ONE
-            },
+            scale: if reflected { Vec2::new(-1.0, 1.0) } else { Vec2::ONE },
             ..GlobalTransform2D::default()
         },
     );
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera2D::default());
-    app.world
-        .add_component(camera, GlobalTransform2D::default());
+    app.world.add_component(camera, GlobalTransform2D::default());
     let color = texture(gpu, &mut textures, TextureFormat::Rgba8UnormSrgb);
     let normal = texture(gpu, &mut textures, TextureFormat::Rgba16Float);
     app.world.insert_resource(textures);
@@ -172,12 +149,7 @@ fn fixture(
     (app, color, normal)
 }
 
-fn draw(
-    app: &mut App,
-    gpu: &GpuDevice,
-    color: TextureHandle,
-    normal: TextureHandle,
-) -> TextureStore {
+fn draw(app: &mut App, gpu: &GpuDevice, color: TextureHandle, normal: TextureHandle) -> TextureStore {
     app.run_frame(FrameExecution::RenderOnly);
     let mut graph = RenderGraph::new(SIZE, SIZE);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, color);
@@ -260,11 +232,7 @@ fn read_normal(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture, x: u32, y: u
     let submission = gpu.submit(encoder.finish()).unwrap();
     let bytes = pollster::block_on(gpu.read_buffer(&staging, 0..8, Some(submission))).unwrap();
     std::array::from_fn(|channel| {
-        half::f16::from_bits(u16::from_le_bytes([
-            bytes[channel * 2],
-            bytes[channel * 2 + 1],
-        ]))
-        .to_f32()
+        half::f16::from_bits(u16::from_le_bytes([bytes[channel * 2], bytes[channel * 2 + 1]])).to_f32()
     })
 }
 
@@ -281,12 +249,7 @@ fn terrain2d_lit_target_uses_the_normal_map() {
             [diagonal, diagonal, 0.0, 1.0],
             [-diagonal, diagonal, 0.0, 1.0],
         ),
-        (
-            [128, 128, 255, 255],
-            true,
-            [0.0, 0.0, -1.0, 1.0],
-            [0.0, 0.0, -1.0, 1.0],
-        ),
+        ([128, 128, 255, 255], true, [0.0, 0.0, -1.0, 1.0], [0.0, 0.0, -1.0, 1.0]),
     ] {
         let (mut app, color, normal) = fixture(&gpu, true, rgba, reflected);
         let textures = draw(&mut app, &gpu, color, normal);

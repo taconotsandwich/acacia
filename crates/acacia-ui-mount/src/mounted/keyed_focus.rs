@@ -15,12 +15,8 @@ pub struct CollectionFocus {
 
 impl MountedUiInstance {
     pub(super) fn record_collection_focus(&mut self, previous: Option<crate::UiActionSource>) {
-        let next = self
-            .focused_node
-            .map(|node| crate::UiActionSource::new(self, node));
-        if previous.as_ref().map(|source| source.element)
-            == next.as_ref().map(|source| source.element)
-        {
+        let next = self.focused_node.map(|node| crate::UiActionSource::new(self, node));
+        if previous.as_ref().map(|source| source.element) == next.as_ref().map(|source| source.element) {
             return;
         }
         if let Some(pending) = &mut self.pending_focus {
@@ -44,9 +40,7 @@ impl MountedUiInstance {
 
     pub(crate) fn remember_collection_focus(&mut self) {
         if self.logical_focus.is_none() {
-            self.logical_focus = self
-                .focused_node
-                .and_then(|node| self.collection_focus_at(node));
+            self.logical_focus = self.focused_node.and_then(|node| self.collection_focus_at(node));
         }
     }
 
@@ -79,11 +73,7 @@ impl MountedUiInstance {
     }
 
     pub(crate) fn restore_collection_focus(&mut self, view: usize) {
-        let Some(mut focus) = self
-            .logical_focus
-            .clone()
-            .filter(|focus| focus.view == view)
-        else {
+        let Some(mut focus) = self.logical_focus.clone().filter(|focus| focus.view == view) else {
             return;
         };
         let keys = self.logical_keys(view);
@@ -111,10 +101,7 @@ impl MountedUiInstance {
         let Some(projection) = self.collections.projection(view) else {
             return;
         };
-        let Some(item) = projection
-            .item_of(&focus.key)
-            .map(|item| &projection.items[item])
-        else {
+        let Some(item) = projection.item_of(&focus.key).map(|item| &projection.items[item]) else {
             return;
         };
         let target = item.root + focus.local.min(item.length - 1);
@@ -139,10 +126,7 @@ impl MountedUiInstance {
             .find(|record| &record.key == key)
             .ok_or(UiCommandError::UnknownElement)?;
         let mut ancestors = Vec::new();
-        if self
-            .tree_view_index(self.collection_views[view].element)
-            .is_some()
-        {
+        if self.tree_view_index(self.collection_views[view].element).is_some() {
             let mut parent = record.parent.as_ref();
             while let Some(key) = parent {
                 ancestors.push(key.clone());
@@ -192,9 +176,7 @@ impl MountedUiInstance {
             .collections
             .projection(view)
             .ok_or(UiCommandError::UnknownElement)?;
-        let item = &projection.items[projection
-            .item_of(key)
-            .ok_or(UiCommandError::UnknownElement)?];
+        let item = &projection.items[projection.item_of(key).ok_or(UiCommandError::UnknownElement)?];
         if local >= item.length {
             return Err(UiCommandError::UnknownElement);
         }

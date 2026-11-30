@@ -7,8 +7,8 @@ use acacia_image::{ImageFormat, Texture};
 use crate::clip::{ClipTree, UiClipMaskUniform};
 use crate::dynamic_source::UiDynamicSourceId;
 use crate::instance::{
-    UiCompositeUniform, UiGradientGpuInstance, UiImageGpuInstance, UiImageSampler, UiImageSource,
-    UiRectInstance, UiShadowInstance, UiTextInstance,
+    UiCompositeUniform, UiGradientGpuInstance, UiImageGpuInstance, UiImageSampler, UiImageSource, UiRectInstance,
+    UiShadowInstance, UiTextInstance,
 };
 use crate::pipeline::UiPipelineRes;
 
@@ -35,11 +35,7 @@ const VIEW_MATRIX_SIZE: u64 = 64;
 const COMPOSITE_UNIFORM_SIZE: u64 = std::mem::size_of::<UiCompositeUniform>() as u64;
 const CLIP_MASK_UNIFORM_SIZE: u64 = std::mem::size_of::<UiClipMaskUniform>() as u64;
 
-fn block_aligned_copy_extent(
-    format: ImageFormat,
-    mip_w: u32,
-    mip_h: u32,
-) -> acacia_gpu::api::Extent3d {
+fn block_aligned_copy_extent(format: ImageFormat, mip_w: u32, mip_h: u32) -> acacia_gpu::api::Extent3d {
     let (block_w, block_h) = format.block_dimensions();
     acacia_gpu::api::Extent3d {
         width: mip_w.div_ceil(block_w) * block_w,

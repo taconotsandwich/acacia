@@ -41,11 +41,7 @@ fn playback_costs() {
     for children in [1, 16, 128] {
         for cold in [false, true] {
             report(
-                &format!(
-                    "native.play.{}.{}",
-                    if cold { "cold" } else { "warm" },
-                    children
-                ),
+                &format!("native.play.{}.{}", if cold { "cold" } else { "warm" }, children),
                 || {
                     let (mut world, entity) = world();
                     let mut clip = movement(entity, Default::default());
@@ -111,11 +107,8 @@ fn playback_costs() {
                             };
                             let clip = if mode == "adjacent-active" {
                                 TweenClip::to(
-                                    TweenTarget::axis(
-                                        TweenTarget::local_position_3d(shared).unwrap(),
-                                        TweenAxis::X,
-                                    )
-                                    .unwrap(),
+                                    TweenTarget::axis(TweenTarget::local_position_3d(shared).unwrap(), TweenAxis::X)
+                                        .unwrap(),
                                     1.,
                                     100.,
                                     settings,
@@ -161,11 +154,8 @@ fn playback_costs() {
                         }
                         let clip = if mode == "adjacent-active" {
                             TweenClip::to(
-                                TweenTarget::axis(
-                                    TweenTarget::local_position_3d(target).unwrap(),
-                                    TweenAxis::Y,
-                                )
-                                .unwrap(),
+                                TweenTarget::axis(TweenTarget::local_position_3d(target).unwrap(), TweenAxis::Y)
+                                    .unwrap(),
                                 1.,
                                 100.,
                                 settings,

@@ -2,9 +2,7 @@
 
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
-use acacia_tween::{
-    TweenClip, TweenClock, TweenSettings, TweenTarget, TweenUpdatePhase, ease::EaseKind, runtime,
-};
+use acacia_tween::{TweenClip, TweenClock, TweenSettings, TweenTarget, TweenUpdatePhase, ease::EaseKind, runtime};
 use glam::Vec3;
 
 #[test]
@@ -37,11 +35,7 @@ fn out_bounce_position_trace_60_ticks() {
             TweenUpdatePhase::Update,
         )
         .unwrap();
-        let y = world
-            .get_component::<LocalTransform3D>(entity)
-            .unwrap()
-            .position
-            .y;
+        let y = world.get_component::<LocalTransform3D>(entity).unwrap().position.y;
         trace.push(format!("{:.6}", y));
     }
 

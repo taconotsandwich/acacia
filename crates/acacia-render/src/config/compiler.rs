@@ -7,10 +7,7 @@ use super::validation::{validate_authored_pipeline_order, validate_renderer_asse
 use super::{AuthoredFeatureDomain, FeatureConfig, PipelineConfig, RendererContext};
 use crate::RenderingPath;
 
-pub fn compile_authored_renderer<F>(
-    renderer: &Table,
-    mut resolve_feature: F,
-) -> Result<PipelineConfig, String>
+pub fn compile_authored_renderer<F>(renderer: &Table, mut resolve_feature: F) -> Result<PipelineConfig, String>
 where
     F: FnMut(&str) -> Result<Table, String>,
 {
@@ -19,10 +16,11 @@ where
     let context = match asset_type {
         "AcaciaRendererAsset3D" => RendererContext::Renderer3D,
         "AcaciaRendererAsset2D" => RendererContext::Renderer2D,
-        "AcaciaRendererAsset" => return Err(
-            "AcaciaRendererAsset is abstract; use AcaciaRendererAsset3D or AcaciaRendererAsset2D"
-                .to_string(),
-        ),
+        "AcaciaRendererAsset" => {
+            return Err(
+                "AcaciaRendererAsset is abstract; use AcaciaRendererAsset3D or AcaciaRendererAsset2D".to_string(),
+            );
+        }
         other => {
             return Err(format!(
                 "unsupported renderer asset type \"{other}\"; expected AcaciaRendererAsset3D or AcaciaRendererAsset2D"
@@ -66,13 +64,11 @@ where
                 "renderer feature asset \"{feature_ref}\" is listed more than once"
             ));
         }
-        let feature = resolve_feature(feature_ref).map_err(|error| {
-            format!("renderer feature asset \"{feature_ref}\" failed to resolve: {error}")
-        })?;
+        let feature = resolve_feature(feature_ref)
+            .map_err(|error| format!("renderer feature asset \"{feature_ref}\" failed to resolve: {error}"))?;
         let authored_type = required_string(&feature, "type")?;
-        let descriptor = authored_feature_descriptor(authored_type).ok_or_else(|| {
-            format!("renderer feature asset \"{feature_ref}\" has unknown type \"{authored_type}\"")
-        })?;
+        let descriptor = authored_feature_descriptor(authored_type)
+            .ok_or_else(|| format!("renderer feature asset \"{feature_ref}\" has unknown type \"{authored_type}\""))?;
         validate_feature_domain(context, descriptor.domain, feature_ref, authored_type)?;
         if !seen_ids.insert(descriptor.feature_id) {
             return Err(format!(
@@ -94,9 +90,8 @@ where
                 "renderer feature asset \"{feature_ref}\" has negative order {order}"
             ));
         }
-        let settings = normalize_feature_settings(descriptor, &feature).map_err(|error| {
-            format!("renderer feature asset \"{feature_ref}\" is invalid: {error}")
-        })?;
+        let settings = normalize_feature_settings(descriptor, &feature)
+            .map_err(|error| format!("renderer feature asset \"{feature_ref}\" is invalid: {error}"))?;
         compiled.push((
             order,
             source_index,
@@ -113,10 +108,7 @@ where
         asset_type: Some(asset_type.to_string()),
         rendering_path,
         isometric_angle,
-        features: compiled
-            .into_iter()
-            .map(|(_, _, feature)| feature)
-            .collect(),
+        features: compiled.into_iter().map(|(_, _, feature)| feature).collect(),
     };
     validate_renderer_asset_type(&config)?;
     validate_authored_pipeline_order(&config)?;
@@ -132,13 +124,8 @@ fn validate_feature_domain(
     let valid = matches!(domain, AuthoredFeatureDomain::Shared)
         || matches!(
             (context, domain),
-            (
-                RendererContext::Renderer3D,
-                AuthoredFeatureDomain::Renderer3D
-            ) | (
-                RendererContext::Renderer2D,
-                AuthoredFeatureDomain::Renderer2D
-            )
+            (RendererContext::Renderer3D, AuthoredFeatureDomain::Renderer3D)
+                | (RendererContext::Renderer2D, AuthoredFeatureDomain::Renderer2D)
         );
     if valid {
         return Ok(());
@@ -163,23 +150,18 @@ fn feature_references(renderer: &Table) -> Result<Vec<&str>, String> {
         .iter()
         .enumerate()
         .map(|(index, value)| {
-            let reference = value.as_str().ok_or_else(|| {
-                format!("renderer feature_assets[{index}] must be a string asset reference")
-            })?;
+            let reference = value
+                .as_str()
+                .ok_or_else(|| format!("renderer feature_assets[{index}] must be a string asset reference"))?;
             if reference.trim().is_empty() {
-                return Err(format!(
-                    "renderer feature_assets[{index}] must not be empty"
-                ));
+                return Err(format!("renderer feature_assets[{index}] must not be empty"));
             }
             Ok(reference)
         })
         .collect()
 }
 
-fn reject_unknown_renderer_fields(
-    renderer: &Table,
-    context: RendererContext,
-) -> Result<(), String> {
+fn reject_unknown_renderer_fields(renderer: &Table, context: RendererContext) -> Result<(), String> {
     const SHARED: &[&str] = &["type", "feature_assets"];
     const RENDERER_3D_ONLY: &[&str] = &["rendering_path"];
     const RENDERER_2D_ONLY: &[&str] = &["isometric_angle"];
@@ -192,10 +174,7 @@ fn reject_unknown_renderer_fields(
             if context == RendererContext::Renderer3D {
                 continue;
             }
-            return Err(
-                "renderer field \"rendering_path\" is only valid on AcaciaRendererAsset3D"
-                    .to_string(),
-            );
+            return Err("renderer field \"rendering_path\" is only valid on AcaciaRendererAsset3D".to_string());
         }
         if RENDERER_2D_ONLY.contains(&key.as_str()) {
             if context == RendererContext::Renderer2D {
@@ -248,9 +227,7 @@ pub(crate) fn renderer_number(table: &Table, key: &str, default: f32) -> Result<
 }
 
 fn short_type(authored_type: &str) -> &str {
-    authored_type
-        .strip_prefix("Acacia.Engine.")
-        .unwrap_or(authored_type)
+    authored_type.strip_prefix("Acacia.Engine.").unwrap_or(authored_type)
 }
 
 #[cfg(test)]

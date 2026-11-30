@@ -11,9 +11,7 @@ struct Task {
 
 impl Worker {
     pub fn new(shared: Arc<Shared>, sink: crate::backend::OutputSink) -> Result<Self, AudioError> {
-        let storage = shared
-            .storage
-            .reserve_additional(size_of::<Task>() as u64)?;
+        let storage = shared.storage.reserve_additional(size_of::<Task>() as u64)?;
         let task = Task {
             shared,
             sink,

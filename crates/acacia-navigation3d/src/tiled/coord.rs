@@ -4,9 +4,7 @@ use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 /// Integer coordinate identifying a tile in the navigation plane.
-#[derive(
-    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct TileCoord {
     /// First navigation-plane tile index.
     pub x: i32,

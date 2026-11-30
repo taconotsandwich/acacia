@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use crate::{
     montage_authoring::{
-        BlendCurve, Montage, MontageEditorSnapshot, MontagePhase, MontagePreviewPlayback,
-        MontageSectionDescriptor, PlaybackStop, SlotReplacement,
+        BlendCurve, Montage, MontageEditorSnapshot, MontagePhase, MontagePreviewPlayback, MontageSectionDescriptor,
+        PlaybackStop, SlotReplacement,
     },
     presentation::montage::{preview_status, stamp},
 };
@@ -89,15 +89,9 @@ impl MontagePanel {
         for (key, value) in [
             ("montage-slot", descriptor.slot.clone()),
             ("montage-blend-in", descriptor.blend_in.duration.to_string()),
-            (
-                "montage-blend-out",
-                descriptor.blend_out.duration.to_string(),
-            ),
+            ("montage-blend-out", descriptor.blend_out.duration.to_string()),
             ("montage-trigger", descriptor.blend_out_trigger.to_string()),
-            (
-                "montage-time",
-                preview.map_or(0.0, |preview| preview.time).to_string(),
-            ),
+            ("montage-time", preview.map_or(0.0, |preview| preview.time).to_string()),
         ] {
             let value = self.shown(key, value);
             text(commands, document, key, &value);
@@ -105,10 +99,7 @@ impl MontagePanel {
         for (key, value) in [
             (
                 "montage-root-motion",
-                format!(
-                    "Root motion: {}",
-                    if descriptor.root_motion { "on" } else { "off" }
-                ),
+                format!("Root motion: {}", if descriptor.root_motion { "on" } else { "off" }),
             ),
             (
                 "montage-blend-in-curve",
@@ -203,26 +194,13 @@ impl MontagePanel {
                     let key = format!("{section_index}:{index}");
                     UiCollectionRow::new(key.clone())
                         .text("owner", section.name.clone())
-                        .text(
-                            "kind",
-                            if event.start == event.end {
-                                "Marker"
-                            } else {
-                                "Event"
-                            },
-                        )
-                        .text(
-                            "name",
-                            self.shown_row("montage-event-name", &key, event.name.clone()),
-                        )
+                        .text("kind", if event.start == event.end { "Marker" } else { "Event" })
+                        .text("name", self.shown_row("montage-event-name", &key, event.name.clone()))
                         .text(
                             "start",
                             self.shown_row("montage-event-start", &key, event.start.to_string()),
                         )
-                        .text(
-                            "end",
-                            self.shown_row("montage-event-end", &key, event.end.to_string()),
-                        )
+                        .text("end", self.shown_row("montage-event-end", &key, event.end.to_string()))
                 })
                 .collect(),
         );
@@ -250,11 +228,7 @@ impl MontagePanel {
             )
             .text(
                 "start",
-                self.shown_row(
-                    "montage-section-start",
-                    &key,
-                    section.clip_start.to_string(),
-                ),
+                self.shown_row("montage-section-start", &key, section.clip_start.to_string()),
             )
             .text(
                 "end",
@@ -289,11 +263,7 @@ impl MontagePanel {
         self.shown(&format!("{id}#{row}"), value)
     }
 
-    pub(super) fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         let id = event.authored_id();
         if !id.starts_with("montage-") {
             return None;
@@ -305,9 +275,7 @@ impl MontagePanel {
             return Some(Ok(()));
         }
         let row = event.item_text_key().map(str::to_owned);
-        let field = row
-            .as_ref()
-            .map_or_else(|| id.to_owned(), |row| format!("{id}#{row}"));
+        let field = row.as_ref().map_or_else(|| id.to_owned(), |row| format!("{id}#{row}"));
         // A field holds a draft from the first keystroke, so one only visited edits nothing.
         if event.what() == (UiEventId::Focus, UiEventPhase::Start) {
             return Some(Ok(()));

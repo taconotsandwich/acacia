@@ -3,10 +3,7 @@ use std::collections::BTreeMap;
 use crate::ik_authoring::{IkEdit, IkPanelView, IkRow, IkRowKind, selected_ik_node};
 use crate::session::IkEditing;
 use acacia_editor::{
-    session::{
-        EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
-        EditorSession,
-    },
+    session::{EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession},
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
@@ -73,17 +70,13 @@ pub(super) fn publish(
         _ => "Select an inverse kinematics node in the graph.",
     };
     text(commands, document, "ik-title", title);
-    let rows = view.map_or_else(Vec::new, |view| {
-        view.rows.iter().map(|row| item(view, row)).collect()
-    });
+    let rows = view.map_or_else(Vec::new, |view| view.rows.iter().map(|row| item(view, row)).collect());
     collections.publish(commands, document, "ik-rows", rows);
     let issues = view.map_or_else(Vec::new, |view| {
         view.issues
             .iter()
             .enumerate()
-            .map(|(index, issue)| {
-                UiCollectionRow::new(index.to_string()).text("message", issue.message.clone())
-            })
+            .map(|(index, issue)| UiCollectionRow::new(index.to_string()).text("message", issue.message.clone()))
             .collect()
     });
     collections.publish(commands, document, "ik-issues", issues);
@@ -102,21 +95,11 @@ fn item(view: &IkPanelView, row: &IkRow) -> UiCollectionRow {
         row.kind,
         IkRowKind::Bone | IkRowKind::Variable { .. } | IkRowKind::Choice(_)
     );
-    let is_text = matches!(
-        row.kind,
-        IkRowKind::Number | IkRowKind::Integer | IkRowKind::Vector
-    );
+    let is_text = matches!(row.kind, IkRowKind::Number | IkRowKind::Integer | IkRowKind::Vector);
     UiCollectionRow::new(row.path.clone())
         .text("label", row.label.clone())
         .text("value", value)
-        .text(
-            "class",
-            if row.depth > 0 && !heading {
-                "ik-nested"
-            } else {
-                ""
-            },
-        )
+        .text("class", if row.depth > 0 && !heading { "ik-nested" } else { "" })
         .flag("is-text", is_text)
         .flag("is-pick", is_pick)
         .flag("is-toggle", row.kind == IkRowKind::Toggle)
@@ -140,10 +123,7 @@ fn variable_label(view: &IkPanelView, value: &str) -> String {
     if value.is_empty() {
         return "None".into();
     }
-    let found = view
-        .variables
-        .iter()
-        .find(|found| found.id.to_string() == value);
+    let found = view.variables.iter().find(|found| found.id.to_string() == value);
     found.map_or_else(|| "Missing variable".into(), |found| found.name.clone())
 }
 
@@ -156,11 +136,7 @@ impl IkPanel {
         self.cancel_grab_on_escape(frames, session);
     }
 
-    pub(super) fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         let id = event.authored_id();
         if !id.starts_with("ik-") {
             return None;
@@ -201,9 +177,7 @@ impl IkPanel {
             "ik-remove" if command => run(session, move |session| {
                 Ok(session.edit_ik_field(node, IkEdit::Remove { path: &path }))
             }),
-            "ik-new-variable" if command => run(session, move |session| {
-                Ok(session.bind_new_ik_variable(node, &path))
-            }),
+            "ik-new-variable" if command => run(session, move |session| Ok(session.bind_new_ik_variable(node, &path))),
             _ => Some(Ok(())),
         }
     }

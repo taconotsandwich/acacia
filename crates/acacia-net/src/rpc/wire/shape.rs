@@ -131,12 +131,7 @@ impl Walk {
             }
             WireShape::Option(element) => self.wrap("option", element()),
             WireShape::Struct(shape) => {
-                if let Some(hops) = self
-                    .open
-                    .iter()
-                    .rev()
-                    .position(|(path, _)| *path == shape.path)
-                {
+                if let Some(hops) = self.open.iter().rev().position(|(path, _)| *path == shape.path) {
                     let (path, seqs) = self.open[self.open.len() - 1 - hops];
                     assert!(
                         self.seqs > seqs,

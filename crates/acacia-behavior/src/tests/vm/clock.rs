@@ -73,11 +73,7 @@ fn an_automatic_execution_refuses_every_other_source_without_evaluating() {
 
     driver.step(Frame, 1, 0.25);
     assert_eq!(driver.take_trace(), ["task:First"]);
-    assert_eq!(
-        driver.task_deltas,
-        [0.25],
-        "a refused tick must not bank time"
-    );
+    assert_eq!(driver.task_deltas, [0.25], "a refused tick must not bank time");
 }
 
 #[test]
@@ -119,11 +115,7 @@ fn a_lower_tick_rate_evaluates_on_its_phase_with_the_time_it_skipped() {
     let (steps, deltas) = evaluated_steps(1);
     assert_eq!(steps, [3, 7, 11]);
     assert_eq!(deltas, [1.0, 1.0, 1.0]);
-    assert_eq!(
-        evaluated_steps(0).0,
-        [0, 4, 8],
-        "another phase lands on other steps"
-    );
+    assert_eq!(evaluated_steps(0).0, [0, 4, 8], "another phase lands on other steps");
 }
 
 #[test]
@@ -144,11 +136,7 @@ fn the_pause_policy_decides_what_paused_time_is_worth() {
         for step in 1..5 {
             driver.step(Frame, step, 0.25);
         }
-        assert_eq!(
-            driver.take_trace(),
-            ["state:0"],
-            "a paused execution evaluates nothing"
-        );
+        assert_eq!(driver.take_trace(), ["state:0"], "a paused execution evaluates nothing");
         assert_eq!(
             driver.vm.begin_step(Frame, 4, 0.25),
             Err(VmError::AlreadyStepped { step: 4 }),
@@ -258,9 +246,6 @@ fn a_stopped_execution_is_not_a_refused_tick() {
     driver.step(Frame, 0, 0.25);
     driver.stop(ExitCause::Cancelled);
 
-    assert_eq!(
-        driver.vm.begin_step(Frame, 1, 0.25),
-        Err(VmError::NotActive)
-    );
+    assert_eq!(driver.vm.begin_step(Frame, 1, 0.25), Err(VmError::NotActive));
     assert_eq!(driver.vm.rejected_ticks(), 0);
 }

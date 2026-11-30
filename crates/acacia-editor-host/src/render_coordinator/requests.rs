@@ -17,8 +17,7 @@ pub fn editor_surface_should_render(
     size_changed: bool,
     live_frame_available: bool,
 ) -> bool {
-    drive_continuously
-        || (visible && (requested_frames > 0 || size_changed || live_frame_available))
+    drive_continuously || (visible && (requested_frames > 0 || size_changed || live_frame_available))
 }
 
 pub fn viewport_needs_startup_render(stats: &ViewportDebugStats) -> bool {

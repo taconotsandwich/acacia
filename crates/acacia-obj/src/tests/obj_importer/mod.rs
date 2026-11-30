@@ -63,8 +63,7 @@ fn material_library_paths_use_only_declared_mtllib_entries() {
     let shared = dir.path().join("shared.mtl");
     fs::write(&shared, "newmtl Shared\n").expect("write mtl");
 
-    let paths =
-        material_library_paths(&source, b"mtllib shared.mtl\nv 0 0 0\n", &asset_root).unwrap();
+    let paths = material_library_paths(&source, b"mtllib shared.mtl\nv 0 0 0\n", &asset_root).unwrap();
     assert_eq!(paths, vec![fs::canonicalize(&shared).unwrap()]);
     assert!(
         material_library_paths(&source, b"v 0 0 0\n", &asset_root)
@@ -106,11 +105,7 @@ fn model_input_files_rejects_missing_texture() {
     let asset_root = dir.path().canonicalize().unwrap();
     let obj = dir.path().join("cube.obj");
     fs::write(&obj, "mtllib cube.mtl\nusemtl Red\nv 0 0 0\n").expect("write obj");
-    fs::write(
-        dir.path().join("cube.mtl"),
-        "newmtl Red\nKd 1 1 1\nmap_Kd absent.png\n",
-    )
-    .expect("write mtl");
+    fs::write(dir.path().join("cube.mtl"), "newmtl Red\nKd 1 1 1\nmap_Kd absent.png\n").expect("write mtl");
 
     let error = model_input_files(&obj, &asset_root).unwrap_err();
     assert!(error.to_string().contains("absent.png"));
@@ -126,8 +121,7 @@ fn analysis_rejects_material_library_outside_asset_root_before_reading() {
     fs::write(&obj, "mtllib ../outside.mtl\nv 0 0 0\n").unwrap();
     fs::write(project.join("outside.mtl"), "newmtl Outside\n").unwrap();
 
-    let error = model_input_files(&obj, &asset_root)
-        .expect_err("analysis must reject an out-of-root material library");
+    let error = model_input_files(&obj, &asset_root).expect_err("analysis must reject an out-of-root material library");
     assert!(error.to_string().contains("outside model asset root"));
 }
 
@@ -146,8 +140,7 @@ fn analysis_rejects_texture_outside_asset_root_before_reading() {
     .unwrap();
     fs::write(project.join("outside.png"), b"outside").unwrap();
 
-    let error = model_input_files(&obj, &asset_root)
-        .expect_err("analysis must reject an out-of-root texture");
+    let error = model_input_files(&obj, &asset_root).expect_err("analysis must reject an out-of-root texture");
     assert!(error.to_string().contains("outside model asset root"));
 }
 
@@ -161,8 +154,7 @@ fn analysis_rejects_nonregular_material_library_before_reading() {
     fs::write(&obj, "mtllib directory.mtl\nv 0 0 0\n").unwrap();
     fs::create_dir(asset_root.join("directory.mtl")).unwrap();
 
-    let error = model_input_files(&obj, &asset_root)
-        .expect_err("analysis must reject a nonregular material library");
+    let error = model_input_files(&obj, &asset_root).expect_err("analysis must reject a nonregular material library");
     assert!(error.to_string().contains("must be a regular file"));
 }
 
@@ -177,9 +169,5 @@ fn analysis_declares_material_library_source() {
     let analysis = ObjImporter
         .analyze(&analyze_request(&obj, dir.path()))
         .expect("analyze OBJ");
-    assert!(
-        analysis
-            .source_inputs()
-            .contains(&fs::canonicalize(mtl).unwrap())
-    );
+    assert!(analysis.source_inputs().contains(&fs::canonicalize(mtl).unwrap()));
 }

@@ -43,24 +43,14 @@ impl EditorLaunch {
     /// not, or stops answering. This waits out a whole cold start, so a caller
     /// on a UI thread has to run it off that thread.
     pub fn wait_for_startup(&mut self) -> EditorStartup {
-        wait_for_editor_startup(
-            &self.log_path,
-            self.log_offset,
-            &mut self.child,
-            EDITOR_STARTUP_TIMEOUT,
-        )
+        wait_for_editor_startup(&self.log_path, self.log_offset, &mut self.child, EDITOR_STARTUP_TIMEOUT)
     }
 }
 
-pub fn launch_plan(
-    store: &LauncherStore,
-    project_path: impl AsRef<Path>,
-) -> Result<EditorLaunchPlan, LauncherError> {
+pub fn launch_plan(store: &LauncherStore, project_path: impl AsRef<Path>) -> Result<EditorLaunchPlan, LauncherError> {
     let project_path = expand_user_path(project_path.as_ref())?;
     if !project_path.exists() {
-        return Err(LauncherError::ProjectNotFound(
-            project_path.display().to_string(),
-        ));
+        return Err(LauncherError::ProjectNotFound(project_path.display().to_string()));
     }
     let executable = resolve_editor_executable()?;
     launch_plan_with_editor(store, project_path, executable)
@@ -79,9 +69,7 @@ pub fn launch_project(
     let log_offset = stdout.metadata()?.len();
     let stderr = stdout.try_clone()?;
     let mut command = editor_command(&plan, config.graphics_backend);
-    command
-        .stdout(Stdio::from(stdout))
-        .stderr(Stdio::from(stderr));
+    command.stdout(Stdio::from(stdout)).stderr(Stdio::from(stderr));
     let child = command.spawn()?;
 
     config.active_sessions.push(EditorSession {
@@ -144,9 +132,7 @@ pub(crate) fn wait_for_editor_startup(
             // settles the race between that write and the exit itself.
             Ok(Some(status)) => {
                 return tail.next_verdict().unwrap_or_else(|| {
-                    EditorStartup::Failed(format!(
-                        "editor exited ({status}) without opening the project"
-                    ))
+                    EditorStartup::Failed(format!("editor exited ({status}) without opening the project"))
                 });
             }
             Err(err) => {
@@ -229,22 +215,19 @@ pub fn load_editor_package_manifest_for_executable(
     else {
         return Ok(None);
     };
-    let text =
-        fs::read_to_string(&path).map_err(|source| LauncherError::EditorPackageManifestRead {
+    let text = fs::read_to_string(&path).map_err(|source| LauncherError::EditorPackageManifestRead {
+        path: path.display().to_string(),
+        source,
+    })?;
+    let manifest =
+        parse_editor_package_build_manifest_v1(&text).map_err(|source| LauncherError::EditorPackageManifestParse {
             path: path.display().to_string(),
             source,
         })?;
-    let manifest = parse_editor_package_build_manifest_v1(&text).map_err(|source| {
-        LauncherError::EditorPackageManifestParse {
-            path: path.display().to_string(),
-            source,
-        }
-    })?;
     Ok(Some(manifest))
 }
 
-pub fn current_editor_package_manifest() -> Result<Option<EditorPackageBuildManifest>, LauncherError>
-{
+pub fn current_editor_package_manifest() -> Result<Option<EditorPackageBuildManifest>, LauncherError> {
     let executable = resolve_editor_executable()?;
     load_editor_package_manifest_for_executable(&executable)
 }
@@ -271,10 +254,7 @@ pub(super) fn apply_editor_manifest_support(
     project
 }
 
-fn ensure_editor_build_supports_project(
-    executable: &Path,
-    project_path: &Path,
-) -> Result<(), LauncherError> {
+fn ensure_editor_build_supports_project(executable: &Path, project_path: &Path) -> Result<(), LauncherError> {
     let Some(manifest) = load_editor_package_manifest_for_executable(executable)? else {
         return Ok(());
     };
@@ -291,10 +271,7 @@ fn ensure_editor_build_supports_project(
     }
 }
 
-fn missing_editor_packages_for_enabled(
-    manifest: &EditorPackageBuildManifest,
-    enabled: &[String],
-) -> Vec<String> {
+fn missing_editor_packages_for_enabled(manifest: &EditorPackageBuildManifest, enabled: &[String]) -> Vec<String> {
     enabled
         .iter()
         .filter(|package| !manifest.enabled.iter().any(|enabled| enabled == *package))
@@ -303,8 +280,8 @@ fn missing_editor_packages_for_enabled(
 }
 
 pub fn resolve_editor_executable() -> Result<PathBuf, LauncherError> {
-    let launcher = std::env::current_exe()
-        .map_err(|err| LauncherError::EditorNotFound(format!("current executable: {err}")))?;
+    let launcher =
+        std::env::current_exe().map_err(|err| LauncherError::EditorNotFound(format!("current executable: {err}")))?;
     resolve_editor_executable_for(&launcher)
 }
 

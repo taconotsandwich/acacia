@@ -1,7 +1,5 @@
 use acacia_script_rs::NodeRef;
-use acacia_test::{
-    FailureKind, TestCommand, TestFailure, UiTestAction, UiTestCanvas, UiTestKey, UiTestTarget,
-};
+use acacia_test::{FailureKind, TestCommand, TestFailure, UiTestAction, UiTestCanvas, UiTestKey, UiTestTarget};
 use acacia_ui_mount::{UiDocumentStore, presentation::*};
 use std::collections::BTreeMap;
 
@@ -11,14 +9,14 @@ pub fn resolve(
     locator: &UiTestTarget,
     action: UiTestAction,
 ) -> Result<Vec<TestCommand>, TestFailure> {
-    let store = world.get_resource::<UiDocumentStore>().ok_or_else(|| {
-        TestFailure::new(FailureKind::Capability, "the project has no UI runtime")
-    })?;
+    let store = world
+        .get_resource::<UiDocumentStore>()
+        .ok_or_else(|| TestFailure::new(FailureKind::Capability, "the project has no UI runtime"))?;
     let canvas = match &locator.canvas {
         UiTestCanvas::Fixture { canvas } => {
-            let node = aliases.get(canvas).ok_or_else(|| {
-                TestFailure::assertion(format!("unknown UI canvas fixture alias: {canvas}"))
-            })?;
+            let node = aliases
+                .get(canvas)
+                .ok_or_else(|| TestFailure::assertion(format!("unknown UI canvas fixture alias: {canvas}")))?;
             world
                 .lookup_by_id(node.uuid())
                 .ok_or_else(|| TestFailure::assertion("UI canvas node is no longer alive"))?
@@ -26,9 +24,7 @@ pub fn resolve(
         UiTestCanvas::Window { window } => {
             let id = crate::windows::find(world, window)
                 .map_err(TestFailure::assertion)?
-                .ok_or_else(|| {
-                    TestFailure::assertion(format!("test window {window:?} is not open"))
-                })?;
+                .ok_or_else(|| TestFailure::assertion(format!("test window {window:?} is not open")))?;
             let canvases = store
                 .iter()
                 .filter(|(entity, document)| {
@@ -55,9 +51,9 @@ pub fn resolve(
             }
         }
     };
-    let document = store.get(canvas).ok_or_else(|| {
-        TestFailure::assertion("UI canvas has no mounted document; wait for a frame")
-    })?;
+    let document = store
+        .get(canvas)
+        .ok_or_else(|| TestFailure::assertion("UI canvas has no mounted document; wait for a frame"))?;
     let element = &locator.element;
     let mut target = document
         .element_handle(element)
@@ -76,11 +72,7 @@ pub fn resolve(
                 ))
             })?;
     }
-    let refused = |error| {
-        TestFailure::assertion(format!(
-            "UI element {locator:?} refused the operation: {error:?}"
-        ))
-    };
+    let refused = |error| TestFailure::assertion(format!("UI element {locator:?} refused the operation: {error:?}"));
     let assertion = match &action {
         UiTestAction::ExpectText { value } => Some((
             serde_json::json!(value),
@@ -115,17 +107,10 @@ pub fn resolve(
     let target_node = document
         .resolve(target)
         .map_err(|error| TestFailure::assertion(format!("UI element became invalid: {error:?}")))?;
-    if matches!(
-        action,
-        UiTestAction::TypeText { .. } | UiTestAction::Key { .. }
-    ) {
+    if matches!(action, UiTestAction::TypeText { .. } | UiTestAction::Key { .. }) {
         let window_focused = world
             .get_resource::<acacia_window::WindowInputFrames>()
-            .and_then(|frames| {
-                frames
-                    .get(document.target_window)
-                    .map(|frame| frame.focused())
-            })
+            .and_then(|frames| frames.get(document.target_window).map(|frame| frame.focused()))
             .unwrap_or(false);
         if !window_focused || !within(document, document.focused_node, target_node) {
             return Err(TestFailure::assertion(
@@ -135,10 +120,7 @@ pub fn resolve(
         return Ok(vec![match action {
             UiTestAction::TypeText { text } => TestCommand::TypeText { window, text },
             UiTestAction::Key { key, pressed: true } => TestCommand::Press { window, key },
-            UiTestAction::Key {
-                key,
-                pressed: false,
-            } => TestCommand::Release { window, key },
+            UiTestAction::Key { key, pressed: false } => TestCommand::Release { window, key },
             _ => unreachable!(),
         }]);
     }
@@ -154,9 +136,7 @@ pub fn resolve(
     ) {
         let mut canvases = store
             .iter()
-            .filter(|(entity, state)| {
-                world.is_alive(**entity) && state.target_window == document.target_window
-            })
+            .filter(|(entity, state)| world.is_alive(**entity) && state.target_window == document.target_window)
             .collect::<Vec<_>>();
         canvases.sort_by_key(|(entity, state)| std::cmp::Reverse((state.sort_order, **entity)));
         let hit = canvases.into_iter().find_map(|(entity, state)| {
@@ -165,9 +145,9 @@ pub fn resolve(
                 .get()
                 .map(|hit| (*entity, state, hit))
         });
-        if !hit.is_some_and(|(entity, state, hit)| {
-            entity == canvas && within(state, state.resolve(hit).ok(), target_node)
-        }) {
+        if !hit
+            .is_some_and(|(entity, state, hit)| entity == canvas && within(state, state.resolve(hit).ok(), target_node))
+        {
             return Err(TestFailure::assertion(
                 "UI element center is occluded or not hit-testable",
             ));
@@ -175,11 +155,7 @@ pub fn resolve(
     }
     let scale = world
         .get_resource::<acacia_window::Windows>()
-        .and_then(|windows| {
-            windows
-                .get(document.target_window)
-                .map(|state| state.scale_factor)
-        })
+        .and_then(|windows| windows.get(document.target_window).map(|state| state.scale_factor))
         .or_else(|| {
             document
                 .target_window
@@ -193,9 +169,7 @@ pub fn resolve(
         })
         .unwrap_or(1.0) as f32;
     if !scale.is_finite() || scale <= 0.0 {
-        return Err(TestFailure::assertion(
-            "test window has an invalid scale factor",
-        ));
+        return Err(TestFailure::assertion("test window has an invalid scale factor"));
     }
     let mut commands = Vec::new();
     if matches!(action, UiTestAction::Click | UiTestAction::PointerDown) {
@@ -234,11 +208,7 @@ pub fn resolve(
     Ok(commands)
 }
 
-fn within(
-    document: &acacia_ui_mount::MountedUiInstance,
-    mut node: Option<u32>,
-    target: u32,
-) -> bool {
+fn within(document: &acacia_ui_mount::MountedUiInstance, mut node: Option<u32>, target: u32) -> bool {
     while let Some(current) = node {
         if current == target {
             return true;
@@ -248,17 +218,11 @@ fn within(
     false
 }
 
-fn equal(
-    element: &str,
-    expected: serde_json::Value,
-    actual: serde_json::Value,
-) -> Result<(), TestFailure> {
+fn equal(element: &str, expected: serde_json::Value, actual: serde_json::Value) -> Result<(), TestFailure> {
     if expected == actual {
         return Ok(());
     }
-    let mut failure = TestFailure::assertion(format!(
-        "UI element {element:?}: expected {expected}, actual {actual}"
-    ));
+    let mut failure = TestFailure::assertion(format!("UI element {element:?}: expected {expected}, actual {actual}"));
     failure.expected = Some(Box::new(expected));
     failure.actual = Some(Box::new(actual));
     Err(failure)

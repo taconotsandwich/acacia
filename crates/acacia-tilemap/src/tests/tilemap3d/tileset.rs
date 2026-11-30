@@ -3,9 +3,7 @@ use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use glam::{Quat, Vec3};
 
-use crate::tilemap3d::{
-    TileBox3D, TileCollision3D, TileNavigationSource, Tileset3D, Tileset3DLoader,
-};
+use crate::tilemap3d::{TileBox3D, TileCollision3D, TileNavigationSource, Tileset3D, Tileset3DLoader};
 
 const MESH: &str = "6f3a1f0e-2c4b-4d6e-8f10-111111111111";
 const MESH_B: &str = "6f3a1f0e-2c4b-4d6e-8f10-222222222222";
@@ -77,10 +75,7 @@ fn tileset3d_loads_its_tiles_sorted_with_mesh_and_material_dependencies() {
     assert_eq!(ramp.navigation, TileNavigationSource::Mesh);
     assert_eq!(ramp.navigation_area, Some(3));
     assert!(!ramp.cast_shadows);
-    assert_eq!(
-        ramp.properties["walkable"],
-        acacia_binary::Value::Boolean(true)
-    );
+    assert_eq!(ramp.properties["walkable"], acacia_binary::Value::Boolean(true));
     let (scale, rotation, translation) = ramp.parts[0].transform.to_scale_rotation_translation();
     assert!(scale.abs_diff_eq(Vec3::new(2.0, 1.0, 1.0), 1e-6));
     assert!(rotation.abs_diff_eq(Quat::from_rotation_z(std::f32::consts::PI), 1e-6));
@@ -89,8 +84,7 @@ fn tileset3d_loads_its_tiles_sorted_with_mesh_and_material_dependencies() {
 
 #[test]
 fn tileset3d_loader_rejects_tiles_it_cannot_draw_or_collide() {
-    let tile =
-        |id: u32, extra: &str, parts: &str| format!("[[tiles]]\nid = {id}\n{extra}\n{parts}");
+    let tile = |id: u32, extra: &str, parts: &str| format!("[[tiles]]\nid = {id}\n{extra}\n{parts}");
     let cases = [
         (
             format!("{}{}", tile(1, "", &part(MESH)), tile(1, "", &part(MESH))),
@@ -102,11 +96,7 @@ fn tileset3d_loader_rejects_tiles_it_cannot_draw_or_collide() {
             "tile 3 part 0 has no mesh",
         ),
         (
-            tile(
-                4,
-                "",
-                &format!("{}rotation = [0.0, 0.0, 0.0, 0.0]\n", part(MESH)),
-            ),
+            tile(4, "", &format!("{}rotation = [0.0, 0.0, 0.0, 0.0]\n", part(MESH))),
             "tile 4 part 0 rotation",
         ),
         (
@@ -142,11 +132,7 @@ fn tileset3d_loader_rejects_tiles_it_cannot_draw_or_collide() {
             "tile 9 box",
         ),
         (
-            tile(
-                10,
-                "collision = \"mesh\"",
-                &format!("{}color = 1\n", part(MESH)),
-            ),
+            tile(10, "collision = \"mesh\"", &format!("{}color = 1\n", part(MESH))),
             "color",
         ),
         (
@@ -165,10 +151,7 @@ fn tileset3d_mesh_collision_defaults_to_the_part_meshes() {
     let source = format!("[[tiles]]\nid = 0\ncollision = \"mesh\"\n{}", part(MESH));
     let (result, dependencies) = load(&source);
     let tileset = result.unwrap();
-    assert_eq!(
-        tileset.tile(0).unwrap().collision,
-        TileCollision3D::Mesh(None)
-    );
+    assert_eq!(tileset.tile(0).unwrap().collision, TileCollision3D::Mesh(None));
     assert_eq!(dependencies, vec![id(MESH), id(MATERIAL)]);
 }
 

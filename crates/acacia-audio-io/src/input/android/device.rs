@@ -18,10 +18,7 @@ pub(super) fn select(
     if id.host() != cpal::HostId::AAudio {
         return Err("input device does not belong to Android audio".into());
     }
-    let id: i32 = id
-        .id()
-        .parse()
-        .map_err(|_| "invalid Android input device id")?;
+    let id: i32 = id.id().parse().map_err(|_| "invalid Android input device id")?;
     if id == -1 {
         return Ok(());
     }
@@ -72,19 +69,13 @@ pub(super) fn select(
     Err(format!("input device {requested:?} is not present"))
 }
 
-pub(super) fn identity(
-    env: &mut Env<'_>,
-    record: &JObject<'_>,
-) -> Result<Option<(i32, String)>, String> {
+pub(super) fn identity(env: &mut Env<'_>, record: &JObject<'_>) -> Result<Option<(i32, String)>, String> {
     call(env, |env| {
         env.with_local_frame(8, |env| Ok(identity_inner(env, record)))
     })?
 }
 
-fn identity_inner(
-    env: &mut Env<'_>,
-    record: &JObject<'_>,
-) -> Result<Option<(i32, String)>, String> {
+fn identity_inner(env: &mut Env<'_>, record: &JObject<'_>) -> Result<Option<(i32, String)>, String> {
     call(env, |env| {
         let device = env
             .call_method(
@@ -118,10 +109,7 @@ fn identity_inner(
             .l()?;
         Ok(Some((
             id,
-            JString::cast_local(env, name)?
-                .mutf8_chars(env)?
-                .to_str()
-                .into_owned(),
+            JString::cast_local(env, name)?.mutf8_chars(env)?.to_str().into_owned(),
         )))
     })
 }

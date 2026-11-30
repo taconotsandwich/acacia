@@ -47,10 +47,7 @@ impl ManagedLifecycleEventFrame {
         self.storage_epoch.store(storage_epoch, Ordering::Release);
     }
 
-    pub(crate) fn entries(
-        &self,
-        node: ManagedLifecycleEventNode,
-    ) -> Option<&[DispatchLifecycleEntry]> {
+    pub(crate) fn entries(&self, node: ManagedLifecycleEventNode) -> Option<&[DispatchLifecycleEntry]> {
         self.entries.get(&node).map(AsRef::as_ref)
     }
 

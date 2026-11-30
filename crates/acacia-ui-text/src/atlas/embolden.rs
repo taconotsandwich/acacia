@@ -12,10 +12,7 @@ pub(super) fn embolden(outline: &mut Outline, strength: f32) {
     }
     let contours = contours(outline.verbs());
     let points = outline.points_mut();
-    let area: f64 = contours
-        .iter()
-        .map(|range| signed_area(&points[range.clone()]))
-        .sum();
+    let area: f64 = contours.iter().map(|range| signed_area(&points[range.clone()])).sum();
     if area == 0.0 {
         return;
     }

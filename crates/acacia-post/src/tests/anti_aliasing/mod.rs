@@ -7,10 +7,7 @@ use encase::ShaderSize;
 fn anti_aliasing_requires_and_produces_ldr() {
     let feature = AntiAliasingFeature::new();
     assert_eq!(feature.requires(), vec![PipelineSlot::Color("ldr".into())]);
-    assert_eq!(
-        feature.produces(),
-        vec![PipelineSlot::Color("anti_aliased_ldr".into())]
-    );
+    assert_eq!(feature.produces(), vec![PipelineSlot::Color("anti_aliased_ldr".into())]);
 }
 
 #[test]
@@ -75,10 +72,7 @@ fn anti_aliasing_passes_survive_when_ldr_is_consumed() {
 
     let compiled = graph.compile().expect("graph should compile");
     let names = compiled_pass_names(&graph, &compiled);
-    let aa = names
-        .iter()
-        .position(|&name| name == "anti_aliasing")
-        .unwrap();
+    let aa = names.iter().position(|&name| name == "anti_aliasing").unwrap();
     let composite = names.iter().position(|&name| name == "composite").unwrap();
 
     assert!(aa < composite);

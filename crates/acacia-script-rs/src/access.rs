@@ -91,9 +91,7 @@ mod resources;
 
 pub use components::read_component;
 pub use events::{EventAccessRegistry, EventAccessor, event_name, read_event_stream};
-pub use resources::{
-    ResourceAccessRegistry, ResourceAccessor, read_resource, resource_name, write_resource,
-};
+pub use resources::{ResourceAccessRegistry, ResourceAccessor, read_resource, resource_name, write_resource};
 
 /// The canonical script-facing name of type `T`: the last `::` segment of its
 /// [`type_name`](core::any::type_name), with any generic arguments dropped
@@ -151,8 +149,8 @@ impl AccessAxis {
     /// axis, or `None` for an out-of-range value (a malformed manifest).
     pub fn from_claim_axis(raw: usize) -> Option<Self> {
         use crate::registry::records::{
-            CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_EVENT_READ,
-            CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
+            CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ,
+            CLAIM_AXIS_RESOURCE_WRITE,
         };
         match raw {
             CLAIM_AXIS_COMPONENT_READ => Some(Self::ComponentRead),
@@ -329,10 +327,7 @@ impl core::error::Error for AccessResolveError {}
 ///   a message naming the script, the list, and the offending name.
 ///
 /// [`is_exclusive`]: crate::registry::ScriptTypeEntry::is_exclusive
-pub fn resolve_script_access(
-    world: &World,
-    registry: &mut NativeScriptRegistry,
-) -> Result<(), AccessResolveError> {
+pub fn resolve_script_access(world: &World, registry: &mut NativeScriptRegistry) -> Result<(), AccessResolveError> {
     // The allowlists the host installed on this registry are the same tables a
     // live `ScriptCtx` resolves through, so a declaration and the runtime reach
     // cannot disagree. Cloned (`Arc`s) up front to release the shared borrow.
@@ -365,12 +360,11 @@ fn resolve_entry(
     events: &EventAccessRegistry,
 ) -> Result<Access, AccessResolveError> {
     let script = entry.name().as_str();
-    let self_id =
-        entry
-            .component_type_id()
-            .ok_or_else(|| AccessResolveError::ComponentIdUnassigned {
-                script: script.to_owned(),
-            })?;
+    let self_id = entry
+        .component_type_id()
+        .ok_or_else(|| AccessResolveError::ComponentIdUnassigned {
+            script: script.to_owned(),
+        })?;
 
     // The script's layout claims, keyed for lookup at each resolution site. A
     // claim's (axis, name) is registration-validated to appear in the matching
@@ -381,37 +375,33 @@ fn resolve_entry(
         .iter()
         .map(|c| ((c.axis, c.name.as_str()), (c.size, c.align)))
         .collect();
-    let check_claim = |axis: AccessAxis,
-                       name: &String,
-                       host_size: usize,
-                       host_align: usize|
-     -> Result<(), AccessResolveError> {
-        let Some(&(declared_size, declared_align)) = claims.get(&(axis, name.as_str())) else {
-            return Ok(());
+    let check_claim =
+        |axis: AccessAxis, name: &String, host_size: usize, host_align: usize| -> Result<(), AccessResolveError> {
+            let Some(&(declared_size, declared_align)) = claims.get(&(axis, name.as_str())) else {
+                return Ok(());
+            };
+            if declared_size == host_size && declared_align == host_align {
+                return Ok(());
+            }
+            Err(AccessResolveError::LayoutMismatch {
+                script: script.to_owned(),
+                axis,
+                name: name.clone(),
+                declared_size,
+                declared_align,
+                host_size,
+                host_align,
+            })
         };
-        if declared_size == host_size && declared_align == host_align {
-            return Ok(());
-        }
-        Err(AccessResolveError::LayoutMismatch {
-            script: script.to_owned(),
-            axis,
-            name: name.clone(),
-            declared_size,
-            declared_align,
-            host_size,
-            host_align,
-        })
-    };
 
     // Component reads -> id set (repeated names dedupe; self is rejected).
     let mut read_ids: HashSet<ComponentTypeId> = HashSet::new();
     for name in entry.component_reads() {
-        let (id, layout) =
-            resolve_component(world, name).ok_or_else(|| AccessResolveError::UnknownComponent {
-                script: script.to_owned(),
-                axis: AccessAxis::ComponentRead,
-                name: name.clone(),
-            })?;
+        let (id, layout) = resolve_component(world, name).ok_or_else(|| AccessResolveError::UnknownComponent {
+            script: script.to_owned(),
+            axis: AccessAxis::ComponentRead,
+            name: name.clone(),
+        })?;
         if id == self_id {
             return Err(AccessResolveError::SelfAccess {
                 script: script.to_owned(),
@@ -419,24 +409,18 @@ fn resolve_entry(
                 name: name.clone(),
             });
         }
-        check_claim(
-            AccessAxis::ComponentRead,
-            name,
-            layout.size(),
-            layout.align(),
-        )?;
+        check_claim(AccessAxis::ComponentRead, name, layout.size(), layout.align())?;
         read_ids.insert(id);
     }
 
     // Component writes -> id set (self rejected; overlap with reads rejected).
     let mut write_ids: HashSet<ComponentTypeId> = HashSet::new();
     for name in entry.component_writes() {
-        let (id, layout) =
-            resolve_component(world, name).ok_or_else(|| AccessResolveError::UnknownComponent {
-                script: script.to_owned(),
-                axis: AccessAxis::ComponentWrite,
-                name: name.clone(),
-            })?;
+        let (id, layout) = resolve_component(world, name).ok_or_else(|| AccessResolveError::UnknownComponent {
+            script: script.to_owned(),
+            axis: AccessAxis::ComponentWrite,
+            name: name.clone(),
+        })?;
         if id == self_id {
             return Err(AccessResolveError::SelfAccess {
                 script: script.to_owned(),
@@ -450,58 +434,41 @@ fn resolve_entry(
                 name: name.clone(),
             });
         }
-        check_claim(
-            AccessAxis::ComponentWrite,
-            name,
-            layout.size(),
-            layout.align(),
-        )?;
+        check_claim(AccessAxis::ComponentWrite, name, layout.size(), layout.align())?;
         write_ids.insert(id);
     }
 
     // Resource reads -> TypeId set (repeated names dedupe).
     let mut res_read_ids: HashSet<TypeId> = HashSet::new();
     for name in entry.resource_reads() {
-        let accessor =
-            resources
-                .resolve(name)
-                .ok_or_else(|| AccessResolveError::UnknownResource {
-                    script: script.to_owned(),
-                    axis: AccessAxis::ResourceRead,
-                    name: name.clone(),
-                })?;
-        check_claim(
-            AccessAxis::ResourceRead,
-            name,
-            accessor.size(),
-            accessor.align(),
-        )?;
+        let accessor = resources
+            .resolve(name)
+            .ok_or_else(|| AccessResolveError::UnknownResource {
+                script: script.to_owned(),
+                axis: AccessAxis::ResourceRead,
+                name: name.clone(),
+            })?;
+        check_claim(AccessAxis::ResourceRead, name, accessor.size(), accessor.align())?;
         res_read_ids.insert(accessor.type_id());
     }
 
     // Resource writes -> TypeId set (overlap with resource reads rejected).
     let mut res_write_ids: HashSet<TypeId> = HashSet::new();
     for name in entry.resource_writes() {
-        let accessor =
-            resources
-                .resolve(name)
-                .ok_or_else(|| AccessResolveError::UnknownResource {
-                    script: script.to_owned(),
-                    axis: AccessAxis::ResourceWrite,
-                    name: name.clone(),
-                })?;
+        let accessor = resources
+            .resolve(name)
+            .ok_or_else(|| AccessResolveError::UnknownResource {
+                script: script.to_owned(),
+                axis: AccessAxis::ResourceWrite,
+                name: name.clone(),
+            })?;
         if res_read_ids.contains(&accessor.type_id()) {
             return Err(AccessResolveError::ResourceReadWriteConflict {
                 script: script.to_owned(),
                 name: name.clone(),
             });
         }
-        check_claim(
-            AccessAxis::ResourceWrite,
-            name,
-            accessor.size(),
-            accessor.align(),
-        )?;
+        check_claim(AccessAxis::ResourceWrite, name, accessor.size(), accessor.align())?;
         res_write_ids.insert(accessor.type_id());
     }
 
@@ -509,19 +476,12 @@ fn resolve_entry(
     // axis a script has, so there is no conflict rule to apply here.
     let mut event_read_ids: HashSet<TypeId> = HashSet::new();
     for name in entry.event_reads() {
-        let accessor = events
-            .resolve(name)
-            .ok_or_else(|| AccessResolveError::UnknownEvent {
-                script: script.to_owned(),
-                axis: AccessAxis::EventRead,
-                name: name.clone(),
-            })?;
-        check_claim(
-            AccessAxis::EventRead,
-            name,
-            accessor.size(),
-            accessor.align(),
-        )?;
+        let accessor = events.resolve(name).ok_or_else(|| AccessResolveError::UnknownEvent {
+            script: script.to_owned(),
+            axis: AccessAxis::EventRead,
+            name: name.clone(),
+        })?;
+        check_claim(AccessAxis::EventRead, name, accessor.size(), accessor.align())?;
         event_read_ids.insert(accessor.type_id());
     }
 

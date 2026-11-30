@@ -6,12 +6,10 @@ use std::thread::Thread;
 
 use windows::Win32::Foundation::PROPERTYKEY;
 use windows::Win32::Media::Audio::{
-    DEVICE_STATE, EDataFlow, ERole, IMMDeviceEnumerator, IMMNotificationClient,
-    IMMNotificationClient_Impl, MMDeviceEnumerator,
+    DEVICE_STATE, EDataFlow, ERole, IMMDeviceEnumerator, IMMNotificationClient, IMMNotificationClient_Impl,
+    MMDeviceEnumerator,
 };
-use windows::Win32::System::Com::{
-    CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
-};
+use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
 use windows::core::{PCWSTR, Result, implement};
 
 /// COM initialization and every enumerator operation stay on the watcher thread.
@@ -46,8 +44,7 @@ impl Notifications {
     pub(super) fn new(thread: Thread) -> Result<Self> {
         let apartment = Apartment::new()?;
         // SAFETY: this thread owns an initialized COM apartment.
-        let enumerator: IMMDeviceEnumerator =
-            unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)? };
+        let enumerator: IMMDeviceEnumerator = unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)? };
         let active = Arc::new(AtomicBool::new(true));
         let client: IMMNotificationClient = Client {
             thread,
@@ -72,10 +69,7 @@ impl Drop for Notifications {
         if let Some(client) = self.client.take() {
             // SAFETY: the same live client/enumerator pair was registered here.
             // This runs outside callbacks, on the owning COM thread.
-            if let Err(error) = unsafe {
-                self.enumerator
-                    .UnregisterEndpointNotificationCallback(&client)
-            } {
+            if let Err(error) = unsafe { self.enumerator.UnregisterEndpointNotificationCallback(&client) } {
                 // MMDevice keeps a raw callback pointer, not an owned reference.
                 // On failure retain the inactive client rather than free memory
                 // that the service might still call. It can no longer wake us.

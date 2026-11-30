@@ -10,10 +10,7 @@ fn a_private_file_holds_what_its_user_writes() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("token.json");
 
-    create_private_file(&path)
-        .unwrap()
-        .write_all(b"secret")
-        .unwrap();
+    create_private_file(&path).unwrap().write_all(b"secret").unwrap();
 
     assert_eq!(std::fs::read(&path).unwrap(), b"secret");
 }

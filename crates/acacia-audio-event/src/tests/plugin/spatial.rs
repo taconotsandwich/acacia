@@ -18,11 +18,7 @@ fn source_listener_changes_retry_without_advancing_the_accepted_selection() {
         },
         ..Default::default()
     };
-    acacia_audio_device::state::track_source(
-        &mut state,
-        source3d_key(Entity::new(1, 0)),
-        vec![voice],
-    );
+    acacia_audio_device::state::track_source(&mut state, source3d_key(Entity::new(1, 0)), vec![voice]);
     let mut cache = AudioSourceVelocityCache::default();
     let mut update = |state: &mut AudioState, settings: &AudioSourceSettings| {
         update_source_spatial(
@@ -51,17 +47,14 @@ fn source_listener_changes_retry_without_advancing_the_accepted_selection() {
     settings.listeners.mask = 0;
     update(&mut state, &settings);
     assert_eq!(state.voice_listeners(voice).unwrap().mask, 0);
-    assert!(
-        matches!(rx.recv().unwrap(), AudioCommand::UpdateVoice { listeners, .. } if listeners.mask == 0)
-    );
+    assert!(matches!(rx.recv().unwrap(), AudioCommand::UpdateVoice { listeners, .. } if listeners.mask == 0));
 }
 
 fn drain_spatial_velocity(rx: &crossbeam_channel::Receiver<AudioCommand>) -> Option<glam::Vec3> {
     let mut velocity = None;
     while let Ok(cmd) = rx.try_recv() {
         if let AudioCommand::UpdateVoice {
-            spatial: Some(spatial),
-            ..
+            spatial: Some(spatial), ..
         } = cmd
         {
             velocity = Some(spatial.velocity);
@@ -103,10 +96,7 @@ fn source_velocity_zero_on_first_frame_then_nonzero_when_moving() {
         (glam::Vec3::new(1.0, 0.0, 0.0), glam::Quat::IDENTITY),
         0.1,
     );
-    assert_eq!(
-        drain_spatial_velocity(&rx),
-        Some(glam::Vec3::new(10.0, 0.0, 0.0))
-    );
+    assert_eq!(drain_spatial_velocity(&rx), Some(glam::Vec3::new(10.0, 0.0, 0.0)));
 }
 
 #[test]
@@ -153,11 +143,7 @@ fn changing_source_orientation_updates_directional_cone_without_motion() {
         cone: Some(acacia_audio_spatial::spatial::cone::DirectionalCone::default()),
         ..Default::default()
     };
-    acacia_audio_device::state::track_source(
-        &mut state,
-        source3d_key(Entity::new(1, 0)),
-        vec![VoiceId(1)],
-    );
+    acacia_audio_device::state::track_source(&mut state, source3d_key(Entity::new(1, 0)), vec![VoiceId(1)]);
     for forward in [glam::Vec3::Z, glam::Vec3::X] {
         update_source_spatial(
             &mut state,
@@ -165,15 +151,11 @@ fn changing_source_orientation_updates_directional_cone_without_motion() {
             Entity::new(1, 0),
             AudioSourceDomain::Source3D,
             &settings,
-            (
-                glam::Vec3::ZERO,
-                glam::Quat::from_rotation_arc(glam::Vec3::Z, forward),
-            ),
+            (glam::Vec3::ZERO, glam::Quat::from_rotation_arc(glam::Vec3::Z, forward)),
             0.1,
         );
         let AudioCommand::UpdateVoice {
-            spatial: Some(spatial),
-            ..
+            spatial: Some(spatial), ..
         } = rx.try_recv().unwrap()
         else {
             panic!("expected source update");

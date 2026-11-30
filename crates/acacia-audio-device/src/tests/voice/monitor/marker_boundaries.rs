@@ -18,13 +18,7 @@ fn render_markers(
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
-    let mut clip = AudioClip::buffered(
-        Arc::from([0.25; 32]),
-        source_rate,
-        1,
-        32,
-        32.0 / f64::from(source_rate),
-    );
+    let mut clip = AudioClip::buffered(Arc::from([0.25; 32]), source_rate, 1, 32, 32.0 / f64::from(source_rate));
     if imported {
         clip.metadata = Arc::new(acacia_audio_core::AudioClipMetadata {
             cues: [0, 7, 9, 18]
@@ -45,9 +39,7 @@ fn render_markers(
                 marker_positions: if imported {
                     Vec::new()
                 } else {
-                    [0, 7, 9, 18]
-                        .map(|frame| frame as f32 / source_rate as f32)
-                        .to_vec()
+                    [0, 7, 9, 18].map(|frame| frame as f32 / source_rate as f32).to_vec()
                 },
                 ..Default::default()
             },
@@ -57,14 +49,10 @@ fn render_markers(
     let command = receiver.recv().unwrap();
     let mut producer = None;
     let command = if streamed {
-        let AudioCommand::PlayVoice {
-            voice_id, start, ..
-        } = command
-        else {
+        let AudioCommand::PlayVoice { voice_id, start, .. } = command else {
             unreachable!()
         };
-        let (mut writer, stream) =
-            acacia_audio_voice::voice::stream::streaming_voice(source_rate, 1).unwrap();
+        let (mut writer, stream) = acacia_audio_voice::voice::stream::streaming_voice(source_rate, 1).unwrap();
         writer.write_interleaved(&vec![0.25; writer.capacity_frames()]);
         producer = Some(writer);
         AudioCommand::PlayStream {
@@ -89,10 +77,7 @@ fn render_markers(
     std::iter::from_fn(|| monitor.poll_marker()).collect()
 }
 
-fn expected_markers(
-    rate: u32,
-    playback_rate: f32,
-) -> Vec<acacia_audio_voice::voice::monitor::VoiceMarker> {
+fn expected_markers(rate: u32, playback_rate: f32) -> Vec<acacia_audio_voice::voice::monitor::VoiceMarker> {
     let effective_rate = (f64::from(rate) * f64::from(playback_rate)).max(1.0) as u64;
     let mut occurrences = vec![(0, 0)];
     for (index, position) in [(1, 7), (2, 9), (3, 18)] {
@@ -105,12 +90,10 @@ fn expected_markers(
     occurrences.sort_unstable();
     occurrences
         .into_iter()
-        .map(
-            |(frame, index)| acacia_audio_voice::voice::monitor::VoiceMarker {
-                index,
-                dsp_sample: (frame * 48_000).div_ceil(effective_rate),
-            },
-        )
+        .map(|(frame, index)| acacia_audio_voice::voice::monitor::VoiceMarker {
+            index,
+            dsp_sample: (frame * 48_000).div_ceil(effective_rate),
+        })
         .collect()
 }
 

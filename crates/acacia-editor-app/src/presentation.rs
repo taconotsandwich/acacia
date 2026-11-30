@@ -1,9 +1,7 @@
 use acacia_core::Entity;
 use acacia_editor_host::{
     presentation::{PresentationEndpoint, PresentationPayload, PresentationProvider},
-    session_thread::{
-        EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle,
-    },
+    session_thread::{EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle},
 };
 use acacia_ui_script::{UiPresentationForward, UiPresentationForwarder, UiPresentationProxy};
 use std::{any::Any, rc::Rc};
@@ -85,9 +83,7 @@ pub fn forward_presentation(world: &mut acacia_ecs::World) {
     let raises_nothing = canvases.is_empty()
         && overlays.is_empty()
         && settings_page.is_none()
-        && forward
-            .as_ref()
-            .is_none_or(|forward| forward.actions().is_empty());
+        && forward.as_ref().is_none_or(|forward| forward.actions().is_empty());
     match forward {
         Some(forward) if raises_nothing => session.pass_on_presentation(Box::new(forward)),
         forward => {

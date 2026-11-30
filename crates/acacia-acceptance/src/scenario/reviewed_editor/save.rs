@@ -6,8 +6,8 @@ use crate::{ScenarioScope, scenario::read_bounded_regular_file};
 use super::{
     fixture::{CAMERA_ID, EXPECTED_SAVED_WORLD, WORLD_PATH},
     projection::{
-        SessionProjection, capture_session, initial_projection, qualify_plain_success,
-        qualify_project_root, renamed_projection, reopened_saved_projection, saved_projection,
+        SessionProjection, capture_session, initial_projection, qualify_plain_success, qualify_project_root,
+        renamed_projection, reopened_saved_projection, saved_projection,
     },
 };
 
@@ -47,10 +47,7 @@ impl SaveState {
         adapter.validate_import_worker()?;
         let root = adapter.installation().filesystem_root().to_owned();
         let mut session = adapter.session_mut()?;
-        let setup = qualify_project_root(&session, &root)
-            .err()
-            .into_iter()
-            .collect();
+        let setup = qualify_project_root(&session, &root).err().into_iter().collect();
         let initial = capture_session(&session);
         let initial_bytes = read_world(&root);
         let rename = session.rename_node(CAMERA_ID, "Main Camera");
@@ -83,10 +80,7 @@ impl SaveState {
         let reopen_error = adapter.reopen().err();
         let (reopened_root, reopened) = if reopen_error.is_none() {
             let session = adapter.session()?;
-            (
-                qualify_project_root(&session, &self.root),
-                capture_session(&session),
-            )
+            (qualify_project_root(&session, &self.root), capture_session(&session))
         } else {
             (
                 Err("editor session did not reopen".to_owned()),
@@ -153,10 +147,7 @@ impl SaveState {
         if let Some(error) = &result.reopen_error {
             return Err(format!("reopen editor project: {error}"));
         }
-        result
-            .reopened_root
-            .as_ref()
-            .map_err(|error| error.clone())?;
+        result.reopened_root.as_ref().map_err(|error| error.clone())?;
         expect_projection(&result.reopened, &reopened_saved_projection(), "reopened")
     }
 
@@ -167,15 +158,8 @@ impl SaveState {
             .as_ref()
             .map_err(|error| format!("capture reopened dirty state: {error}"))?;
         let dirty = reopened.dirty;
-        if dirty.world
-            || dirty.asset_registry
-            || dirty.project_settings
-            || dirty.scripts
-            || dirty.project
-        {
-            return Err(format!(
-                "reopened editor dirty state is not clear: {dirty:?}"
-            ));
+        if dirty.world || dirty.asset_registry || dirty.project_settings || dirty.scripts || dirty.project {
+            return Err(format!("reopened editor dirty state is not clear: {dirty:?}"));
         }
         Ok(())
     }
@@ -186,11 +170,7 @@ impl SaveState {
         }
         expect_projection(&self.initial, &initial_projection(), "initial")?;
         qualify_plain_success(&self.rename, "inspector", WORLD_EDIT_HINTS)?;
-        expect_projection(
-            &self.renamed,
-            &renamed_projection("Main Camera"),
-            "dirty renamed",
-        )
+        expect_projection(&self.renamed, &renamed_projection("Main Camera"), "dirty renamed")
     }
 
     fn result(&self) -> Result<&SaveResult, String> {
@@ -201,11 +181,7 @@ impl SaveState {
 }
 
 fn read_world(root: &std::path::Path) -> Result<Vec<u8>, String> {
-    read_bounded_regular_file(
-        &root.join(WORLD_PATH),
-        MAX_WORLD_BYTES,
-        "reviewed editor world",
-    )
+    read_bounded_regular_file(&root.join(WORLD_PATH), MAX_WORLD_BYTES, "reviewed editor world")
 }
 
 fn expect_projection(

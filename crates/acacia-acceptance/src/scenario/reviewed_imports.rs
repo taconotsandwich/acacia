@@ -4,8 +4,8 @@ use acacia_asset::ImportTarget;
 use acacia_import::HostPluginRole;
 
 use crate::{
-    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit,
-    ObservationValue, ObservedObservation,
+    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit, ObservationValue,
+    ObservedObservation,
 };
 
 mod fixture;
@@ -34,16 +34,10 @@ impl ReviewedImportScenario {
         let execution = world.scope.plan().execution_id();
         match execution.scenario_id().as_str() {
             "import-supported-gltf-001" if execution.case_id().is_none() => Ok(Self::Supported),
-            "import-rejected-input-001" => Ok(Self::Rejected(
-                rejected::RejectedImportCase::from_execution(execution)?,
-            )),
-            "import-settings-reimport-001" if execution.case_id().is_none() => {
-                Ok(Self::ChangedTerrain)
-            }
+            "import-rejected-input-001" => Ok(Self::Rejected(rejected::RejectedImportCase::from_execution(execution)?)),
+            "import-settings-reimport-001" if execution.case_id().is_none() => Ok(Self::ChangedTerrain),
             "import-noop-reimport-001" if execution.case_id().is_none() => Ok(Self::NoopTerrain),
-            other => Err(format!(
-                "reviewed import binding does not own execution `{other}`"
-            )),
+            other => Err(format!("reviewed import binding does not own execution `{other}`")),
         }
     }
 }
@@ -91,10 +85,10 @@ pub(crate) struct ReviewedImportDriver {
 impl AcceptanceWorld {
     pub fn prepare_reviewed_supported_import(&mut self) -> Result<(), String> {
         self.require_unprepared_import(ReviewedImportScenario::Supported)?;
-        let (_project, source) = self.install_import_project(
-            &["acacia-rendering", "acacia-import-gltf"],
-            |_, scenario_root| fixture::materialize_model_source(scenario_root),
-        )?;
+        let (_project, source) = self
+            .install_import_project(&["acacia-rendering", "acacia-import-gltf"], |_, scenario_root| {
+                fixture::materialize_model_source(scenario_root)
+            })?;
         self.open_import_service()?;
         require_scenario_path(&self.scope, &source.gltf)?;
         self.reviewed_imports.scenario = Some(ReviewedImportScenario::Supported);
@@ -105,9 +99,7 @@ impl AcceptanceWorld {
     pub fn prepare_reviewed_rejected_import(&mut self, declared_input: &str) -> Result<(), String> {
         let scenario = ReviewedImportScenario::from_world(self)?;
         let ReviewedImportScenario::Rejected(case) = scenario else {
-            return Err(format!(
-                "rejected-import Given does not belong to {scenario:?}"
-            ));
+            return Err(format!("rejected-import Given does not belong to {scenario:?}"));
         };
         self.require_unprepared_import(scenario)?;
         if declared_input != case.input_text() {
@@ -116,10 +108,9 @@ impl AcceptanceWorld {
                 case.input_text()
             ));
         }
-        let (project, source) = self
-            .install_import_project(&["acacia-import-gltf"], |project, _| {
-                fixture::materialize_rejected_source(project, case.file_name())
-            })?;
+        let (project, source) = self.install_import_project(&["acacia-import-gltf"], |project, _| {
+            fixture::materialize_rejected_source(project, case.file_name())
+        })?;
         let preparation = rejected::prepare(&project, source)?;
         self.open_import_service()?;
         self.reviewed_imports.scenario = Some(scenario);
@@ -156,9 +147,7 @@ impl AcceptanceWorld {
             .scenario
             .ok_or_else(|| "rejected-import When ran before Given".to_owned())?;
         let ReviewedImportScenario::Rejected(case) = scenario else {
-            return Err(format!(
-                "rejected-import When does not belong to {scenario:?}"
-            ));
+            return Err(format!("rejected-import When does not belong to {scenario:?}"));
         };
         self.require_import_execution(scenario)?;
         let preparation = self.take_import_preparation()?;
@@ -182,11 +171,7 @@ impl AcceptanceWorld {
         self.execute_reviewed_terrain(ReviewedImportScenario::NoopTerrain)
     }
 
-    pub fn record_reviewed_rejected_failure(
-        &mut self,
-        phase: &str,
-        kind: &str,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_rejected_failure(&mut self, phase: &str, kind: &str) -> Result<(), String> {
         let observation = match self.reviewed_imports.observation.as_ref() {
             Some(ImportObservation::Rejected(observation)) => observation,
             Some(_) => return Err("rejected-import Then observed another import result".to_owned()),
@@ -206,63 +191,47 @@ impl AcceptanceWorld {
         self.record_import_observations(vec![(id, ObservationUnit::Unitless, value)])
     }
 
-    pub fn record_reviewed_import(
-        &mut self,
-        assertion: ReviewedImportAssertion,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_import(&mut self, assertion: ReviewedImportAssertion) -> Result<(), String> {
         let observations = match (&self.reviewed_imports.observation, assertion) {
-            (
-                Some(ImportObservation::Supported(observation)),
-                ReviewedImportAssertion::SupportedDependencies,
-            ) => unitless(observation.dependency_observations()),
-            (
-                Some(ImportObservation::Supported(observation)),
-                ReviewedImportAssertion::SupportedScene,
-            ) => unitless(vec![observation.scene_observation()]),
-            (
-                Some(ImportObservation::Supported(observation)),
-                ReviewedImportAssertion::SupportedRegistry,
-            ) => unitless(observation.registry_observations()),
-            (
-                Some(ImportObservation::Rejected(observation)),
-                ReviewedImportAssertion::RejectedPublication,
-            ) => observation.publication_observations()?,
-            (
-                Some(ImportObservation::ChangedTerrain(observation)),
-                ReviewedImportAssertion::ChangedTerrainIdentity,
-            ) => unitless(vec![observation.identity_observation()]),
-            (
-                Some(ImportObservation::ChangedTerrain(observation)),
-                ReviewedImportAssertion::ChangedTerrainSetting,
-            ) => vec![observation.setting_observation()],
-            (
-                Some(ImportObservation::ChangedTerrain(observation)),
-                ReviewedImportAssertion::ChangedTerrainDigests,
-            ) => unitless(observation.digest_observations()),
-            (
-                Some(ImportObservation::ChangedTerrain(observation)),
-                ReviewedImportAssertion::ChangedTerrainStaleSet,
-            ) => vec![observation.stale_observation()],
-            (
-                Some(ImportObservation::NoopTerrain(observation)),
-                ReviewedImportAssertion::NoopResult,
-            ) => unitless(vec![observation.result_observation()]),
-            (
-                Some(ImportObservation::NoopTerrain(observation)),
-                ReviewedImportAssertion::NoopGeneration,
-            ) => unitless(observation.generation_observations()),
-            (
-                Some(ImportObservation::NoopTerrain(observation)),
-                ReviewedImportAssertion::NoopChangedAssets,
-            ) => vec![observation.changed_asset_observation()],
-            (
-                Some(ImportObservation::NoopTerrain(observation)),
-                ReviewedImportAssertion::NoopArtifacts,
-            ) => unitless(vec![observation.artifact_observation()]),
-            (
-                Some(ImportObservation::NoopTerrain(observation)),
-                ReviewedImportAssertion::NoopStaleSet,
-            ) => vec![observation.stale_observation()],
+            (Some(ImportObservation::Supported(observation)), ReviewedImportAssertion::SupportedDependencies) => {
+                unitless(observation.dependency_observations())
+            }
+            (Some(ImportObservation::Supported(observation)), ReviewedImportAssertion::SupportedScene) => {
+                unitless(vec![observation.scene_observation()])
+            }
+            (Some(ImportObservation::Supported(observation)), ReviewedImportAssertion::SupportedRegistry) => {
+                unitless(observation.registry_observations())
+            }
+            (Some(ImportObservation::Rejected(observation)), ReviewedImportAssertion::RejectedPublication) => {
+                observation.publication_observations()?
+            }
+            (Some(ImportObservation::ChangedTerrain(observation)), ReviewedImportAssertion::ChangedTerrainIdentity) => {
+                unitless(vec![observation.identity_observation()])
+            }
+            (Some(ImportObservation::ChangedTerrain(observation)), ReviewedImportAssertion::ChangedTerrainSetting) => {
+                vec![observation.setting_observation()]
+            }
+            (Some(ImportObservation::ChangedTerrain(observation)), ReviewedImportAssertion::ChangedTerrainDigests) => {
+                unitless(observation.digest_observations())
+            }
+            (Some(ImportObservation::ChangedTerrain(observation)), ReviewedImportAssertion::ChangedTerrainStaleSet) => {
+                vec![observation.stale_observation()]
+            }
+            (Some(ImportObservation::NoopTerrain(observation)), ReviewedImportAssertion::NoopResult) => {
+                unitless(vec![observation.result_observation()])
+            }
+            (Some(ImportObservation::NoopTerrain(observation)), ReviewedImportAssertion::NoopGeneration) => {
+                unitless(observation.generation_observations())
+            }
+            (Some(ImportObservation::NoopTerrain(observation)), ReviewedImportAssertion::NoopChangedAssets) => {
+                vec![observation.changed_asset_observation()]
+            }
+            (Some(ImportObservation::NoopTerrain(observation)), ReviewedImportAssertion::NoopArtifacts) => {
+                unitless(vec![observation.artifact_observation()])
+            }
+            (Some(ImportObservation::NoopTerrain(observation)), ReviewedImportAssertion::NoopStaleSet) => {
+                vec![observation.stale_observation()]
+            }
             (None, _) => return Err("reviewed import Then ran before When".to_owned()),
             _ => {
                 return Err(format!(
@@ -299,12 +268,12 @@ impl AcceptanceWorld {
         let observation = {
             let service = self.scope.import_process()?.service()?;
             match scenario {
-                ReviewedImportScenario::ChangedTerrain => ImportObservation::ChangedTerrain(
-                    terrain::execute_changed(&project, &service, &baseline)?,
-                ),
-                ReviewedImportScenario::NoopTerrain => ImportObservation::NoopTerrain(
-                    terrain::execute_noop(&project, &service, &baseline)?,
-                ),
+                ReviewedImportScenario::ChangedTerrain => {
+                    ImportObservation::ChangedTerrain(terrain::execute_changed(&project, &service, &baseline)?)
+                }
+                ReviewedImportScenario::NoopTerrain => {
+                    ImportObservation::NoopTerrain(terrain::execute_noop(&project, &service, &baseline)?)
+                }
                 _ => return Err(format!("terrain When does not own {scenario:?}")),
             }
         };
@@ -321,8 +290,7 @@ impl AcceptanceWorld {
             .scope
             .fixture_identity(FixtureSourceKind::Local, FIXTURE_NAME)?
             .clone();
-        let workspace =
-            FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
+        let workspace = FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
         let project = workspace.working_root().to_owned();
         let scenario_root = workspace.scenario_root().to_owned();
         fixture::write_project_manifest(&project, packages)?;
@@ -419,10 +387,7 @@ fn qualified_text(expected: &str, result: Result<(), String>) -> ObservationValu
     })
 }
 
-fn require_scenario_path(
-    scope: &crate::ScenarioScope,
-    path: &std::path::Path,
-) -> Result<(), String> {
+fn require_scenario_path(scope: &crate::ScenarioScope, path: &std::path::Path) -> Result<(), String> {
     let (_, scenario_root) = scope
         .workspace_paths()
         .ok_or_else(|| "reviewed import has no installed scenario root".to_owned())?;

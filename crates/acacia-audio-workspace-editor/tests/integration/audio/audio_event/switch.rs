@@ -43,17 +43,13 @@ fn a_renamed_label_follows_into_its_case_and_one_undo_takes_both_back() {
     editor.open_asset(EVENT_PATH);
     editor.open_panel(CASES);
     let table = format!("Wet, slick grass = {GRASS}\nStone = {STONE}");
-    editor.settle("the table shows the cases", |editor| {
-        editor.shown(CASES) == table
-    });
+    editor.settle("the table shows the cases", |editor| editor.shown(CASES) == table);
 
     editor.type_into("switch-rename-from", "Stone");
     editor.type_into("switch-rename-to", "Granite");
     editor.click("switch-rename");
     let renamed = format!("Wet, slick grass = {GRASS}\nGranite = {STONE}");
-    editor.settle("the table follows the rename", |editor| {
-        editor.shown(CASES) == renamed
-    });
+    editor.settle("the table follows the rename", |editor| editor.shown(CASES) == renamed);
     editor.settle_status("Unsaved changes");
     editor.click(SAVE);
     editor.settle_status("Saved");
@@ -76,22 +72,15 @@ fn a_renamed_label_follows_into_its_case_and_one_undo_takes_both_back() {
     editor.click(SAVE);
     editor.settle_status("Saved");
     let trimmed = editor.disk(EVENT_PATH);
-    assert!(
-        !trimmed.contains("label = \"Wet, slick grass\""),
-        "{trimmed}"
-    );
+    assert!(!trimmed.contains("label = \"Wet, slick grass\""), "{trimmed}");
     assert!(
         trimmed.contains("labels = [\"Wet, slick grass\", \"Granite\"]"),
         "{trimmed}"
     );
 
     editor.click(UNDO);
-    editor.settle("undo restores the table", |editor| {
-        editor.disk(EVENT_PATH) == saved
-    });
-    editor.settle("the panel follows the undo", |editor| {
-        editor.shown(CASES) == renamed
-    });
+    editor.settle("undo restores the table", |editor| editor.disk(EVENT_PATH) == saved);
+    editor.settle("the panel follows the undo", |editor| editor.shown(CASES) == renamed);
     editor.stop();
 }
 

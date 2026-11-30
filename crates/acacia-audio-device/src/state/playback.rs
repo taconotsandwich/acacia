@@ -6,9 +6,7 @@ use acacia_audio_voice::{voice::monitor::PlaybackState, voice::monitor::VoiceMon
 
 impl AudioState {
     pub fn voice_monitor(&self, voice: VoiceId) -> Option<VoiceMonitor> {
-        self.tracked_voices
-            .get(&voice)
-            .map(|tracked| tracked.monitor.clone())
+        self.tracked_voices.get(&voice).map(|tracked| tracked.monitor.clone())
     }
 
     pub fn reconcile_voices(&mut self) {

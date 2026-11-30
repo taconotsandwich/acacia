@@ -12,8 +12,7 @@ use variant::{accepted_input, fitting, line_end, line_start, vertical_offset};
 pub use variant::{mask_text, masked_offset, numeric_draft, unmasked_offset};
 
 pub use clipboard::{
-    ClipboardAction, ClipboardEdit, TextFieldPolicy, TextInputFilter, accepted_paste,
-    apply_clipboard_action,
+    ClipboardAction, ClipboardEdit, TextFieldPolicy, TextInputFilter, accepted_paste, apply_clipboard_action,
 };
 pub use field::{HistoryStep, TextComposition, TextFieldChange, TextFieldOp, TextFieldState};
 pub use history::{TEXT_UNDO_DEPTH, TextEditHistory, TextEditKind, TextEditSnapshot};
@@ -45,14 +44,7 @@ impl TextEditKeys {
     /// Whether any edit key fired this frame. `extend` and `word` are modifiers
     /// on the others, so holding shift or control alone edits nothing.
     pub fn any(&self) -> bool {
-        self.backspace
-            || self.delete
-            || self.left
-            || self.right
-            || self.up
-            || self.down
-            || self.home
-            || self.end
+        self.backspace || self.delete || self.left || self.right || self.up || self.down || self.home || self.end
     }
 }
 
@@ -184,11 +176,7 @@ fn delete_range(text: &mut String, range: std::ops::Range<usize>) -> TextSelecti
 /// document, the control value, or the text a script reads back -- which is why
 /// this borrows `placeholder` and returns it unchanged rather than producing an
 /// edited value.
-pub fn placeholder_display<'a>(
-    placeholder: &'a str,
-    value: &str,
-    preedit: &str,
-) -> Option<&'a str> {
+pub fn placeholder_display<'a>(placeholder: &'a str, value: &str, preedit: &str) -> Option<&'a str> {
     if placeholder.is_empty() || !value.is_empty() || !preedit.is_empty() {
         return None;
     }

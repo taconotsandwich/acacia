@@ -13,16 +13,14 @@ use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, config::BusConfig,
-    mixer::compensation::LatencyCompensationState, mixer::compensation::LatencyCompensationStatus,
-    state::options::PlayOptions,
+    command::AudioCommand, config::AudioConfig, config::BusConfig, mixer::compensation::LatencyCompensationState,
+    mixer::compensation::LatencyCompensationStatus, state::options::PlayOptions,
 };
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 use acacia_audio_spatial::reverb_zone::ReverbZone;
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::Modulator,
-    voice::modulation::ModulatorSource, voice::monitor::PlaybackState, voice::monitor::VoiceStatus,
-    voice::source::VoiceState,
+    voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
+    voice::monitor::PlaybackState, voice::monitor::VoiceStatus, voice::source::VoiceState,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
@@ -45,8 +43,7 @@ fn compensation_uses_installed_voice_capacity_when_app_configuration_differs() {
     control.set_render_resources(engine.render_resources().unwrap());
     let generation = control.begin_generation();
     let (sender, mut receiver) = acacia_audio_clock::transport::runtime_channel(32);
-    let (_reclaims, reclaim_rx) =
-        acacia_audio_mixer::mixer::reclaim::reclaim_channel(4, &control.memory).unwrap();
+    let (_reclaims, reclaim_rx) = acacia_audio_mixer::mixer::reclaim::reclaim_channel(4, &control.memory).unwrap();
     let mut audio = AudioState::from_runtime(
         sender,
         engine.clock_handle(),
@@ -69,10 +66,7 @@ fn compensation_uses_installed_voice_capacity_when_app_configuration_differs() {
     }
     let mut output = [0.0; 16];
     engine.render(&mut output, 16, 1, 1_000);
-    assert_eq!(
-        mixer.latency_compensation().state,
-        LatencyCompensationState::Active
-    );
+    assert_eq!(mixer.latency_compensation().state, LatencyCompensationState::Active);
     assert_eq!(output[..8], [0.0; 8]);
     assert_eq!(output[8..], [0.75; 8]);
 }
@@ -121,10 +115,7 @@ impl Harness {
         let (sender, receiver) = crossbeam_channel::bounded(16);
         let audio = AudioState::new(sender, &config);
         let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
-        assert_eq!(
-            mixer.render_resources().limits,
-            RenderLimits::new(4, layout.channels())
-        );
+        assert_eq!(mixer.render_resources().limits, RenderLimits::new(4, layout.channels()));
         let mut engine = MixerEngine::new_from_config(&config);
         engine
             .prepare_render(RenderLimits::new(4, layout.channels()), 1_000)
@@ -199,10 +190,7 @@ fn reverb_zone_routes_deliver_delayed_samples_after_the_zone_is_removed() {
     assert_eq!(output[..6], [0.0; 6]);
     assert!((output[6] - 0.5).abs() < 1e-5, "{output:?}");
     assert!(output[7..].iter().all(|value| value.abs() < 1e-5));
-    assert_eq!(
-        h.mixer.latency_compensation().state,
-        LatencyCompensationState::Active
-    );
+    assert_eq!(h.mixer.latency_compensation().state, LatencyCompensationState::Active);
 }
 
 #[test]
@@ -272,10 +260,7 @@ fn compensation_tracks_physical_slots_when_retained_voice_indices_exceed_the_bud
     }
     assert_eq!(h.render::<8>(), [0.0; 8]);
     assert_eq!(h.audio.voice_state(low), VoiceState::Virtualized);
-    assert_eq!(
-        h.mixer.latency_compensation().state,
-        LatencyCompensationState::Active
-    );
+    assert_eq!(h.mixer.latency_compensation().state, LatencyCompensationState::Active);
     for voice in high {
         h.audio.stop(voice, Fade::NONE).unwrap();
     }
@@ -301,15 +286,9 @@ fn compensation_reports_budget_failures_and_recovers_after_effect_bypass() {
     );
     h.audio.set_effect_bypass(effect, true).unwrap();
     h.render::<8>();
-    assert_eq!(
-        h.mixer.latency_compensation().state,
-        LatencyCompensationState::Active
-    );
+    assert_eq!(h.mixer.latency_compensation().state, LatencyCompensationState::Active);
     h.mixer.set_latency_compensation(0).unwrap();
-    assert_eq!(
-        h.mixer.latency_compensation(),
-        LatencyCompensationStatus::default()
-    );
+    assert_eq!(h.mixer.latency_compensation(), LatencyCompensationStatus::default());
     assert_eq!(h.render::<8>(), [0.25; 8]);
 }
 
@@ -370,9 +349,7 @@ fn compensation_disables_for_a_changed_output_format() {
     let mut h = Harness::new();
     h.mixer.set_latency_compensation(8).unwrap();
     h.drain();
-    h.engine
-        .prepare_render(RenderLimits::new(4, 2), 1_000)
-        .unwrap();
+    h.engine.prepare_render(RenderLimits::new(4, 2), 1_000).unwrap();
     let mut output = [0.0; 8];
     h.engine.render(&mut output, 4, 2, 1_000);
     assert_eq!(
@@ -389,10 +366,7 @@ fn runtime_restart_disables_compensation_and_discards_old_delay_history() {
     assert_eq!(h.render::<4>(), [0.0; 4]);
     let operations = measure_memory_operations(|| h.engine.reset_runtime_generation());
     assert_eq!(operations, MemoryOperations::default());
-    assert_eq!(
-        h.mixer.latency_compensation(),
-        LatencyCompensationStatus::default()
-    );
+    assert_eq!(h.mixer.latency_compensation(), LatencyCompensationStatus::default());
     h.play(&[0.5], 0, false);
     assert_eq!(
         h.render::<12>(),
@@ -406,9 +380,7 @@ fn compensation_delays_the_send_envelope_together_with_its_samples() {
     h.mixer.set_latency_compensation(8).unwrap();
     h.mixer.set_bus_volume(BusId(11), 0.0, Fade::NONE).unwrap();
     let voice = h.play(&[0.25; 16], 11, false);
-    h.audio
-        .set_send(voice, BusId(29), 1.0, SendTap::PostFader)
-        .unwrap();
+    h.audio.set_send(voice, BusId(29), 1.0, SendTap::PostFader).unwrap();
     h.audio
         .set_modulator(
             voice,
@@ -484,27 +456,18 @@ fn spatial_compensation_keeps_impulses_aligned_for_speaker_layouts() {
         });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert!(
-            output[..8 * channels]
-                .iter()
-                .all(|value| value.abs() < 1e-6),
+            output[..8 * channels].iter().all(|value| value.abs() < 1e-6),
             "{output:?}"
         );
         assert!(
-            output[8 * channels..9 * channels]
-                .iter()
-                .any(|value| *value > 0.1),
+            output[8 * channels..9 * channels].iter().any(|value| *value > 0.1),
             "{output:?}"
         );
         assert!(
-            output[9 * channels..]
-                .iter()
-                .all(|value| value.abs() < 1e-6),
+            output[9 * channels..].iter().all(|value| value.abs() < 1e-6),
             "{output:?}"
         );
-        assert_eq!(
-            h.mixer.latency_compensation().state,
-            LatencyCompensationState::Active
-        );
+        assert_eq!(h.mixer.latency_compensation().state, LatencyCompensationState::Active);
     }
 }
 
@@ -515,9 +478,7 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
     use std::sync::Arc;
     let mut h = Harness::with_layout(SpeakerLayout::stereo());
     assert_eq!(h.mixer.render_resources().limits, RenderLimits::new(4, 2));
-    h.engine
-        .prepare_render(RenderLimits::new(4, 2), 1_000)
-        .unwrap();
+    h.engine.prepare_render(RenderLimits::new(4, 2), 1_000).unwrap();
     h.mixer.set_latency_compensation(8).unwrap();
     let counts = Arc::new(Counters::default());
     let factory = spatial_factory(&counts, |name, descriptor| {
@@ -561,10 +522,7 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
     assert_eq!(operations, MemoryOperations::default());
     assert!(output[..16].iter().all(|sample| sample.abs() < 1e-6));
     assert!(output[16] > 0.3 && output[17] > 0.3, "{output:?}");
-    assert!(
-        output[18..].iter().all(|sample| sample.abs() < 1e-6),
-        "{output:?}"
-    );
+    assert!(output[18..].iter().all(|sample| sample.abs() < 1e-6), "{output:?}");
     assert_eq!(h.mixer.latency_compensation().required_frames, 5);
     h.engine.advance_clock(16);
     let mut silence = [0.0; 64];
@@ -572,10 +530,7 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
         h.engine.render(&mut silence, 32, 2, 1_000);
     });
     assert_eq!(operations, MemoryOperations::default());
-    assert_eq!(
-        counts.destroyed.load(std::sync::atomic::Ordering::Relaxed),
-        0
-    );
+    assert_eq!(counts.destroyed.load(std::sync::atomic::Ordering::Relaxed), 0);
     h.engine.drain_reclaims();
     assert_eq!(
         counts.destroyed.load(std::sync::atomic::Ordering::Relaxed),

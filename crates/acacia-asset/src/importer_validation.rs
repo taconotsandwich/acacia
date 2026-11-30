@@ -55,9 +55,7 @@ pub fn validate_engine_identity(engine_identity: &str) -> Result<(), ImporterCat
     Ok(())
 }
 
-pub(super) fn validate_importer_metadata(
-    metadata: &mut ImporterMetadata,
-) -> Result<(), ImporterCatalogError> {
+pub(super) fn validate_importer_metadata(metadata: &mut ImporterMetadata) -> Result<(), ImporterCatalogError> {
     let id = metadata.id.clone();
     if id.is_empty() {
         return Err(ImporterCatalogError::EmptyId);
@@ -89,12 +87,11 @@ pub(super) fn validate_importer_metadata(
     let mut declared = BTreeSet::new();
     let mut extensions = Vec::with_capacity(metadata.extensions.len());
     for extension in &metadata.extensions {
-        let normalized = normalize_importer_extension(extension).ok_or_else(|| {
-            ImporterCatalogError::MalformedExtension {
+        let normalized =
+            normalize_importer_extension(extension).ok_or_else(|| ImporterCatalogError::MalformedExtension {
                 id: id.clone(),
                 extension: extension.clone(),
-            }
-        })?;
+            })?;
         if !declared.insert(normalized.clone()) {
             return Err(ImporterCatalogError::DuplicateDeclaredExtension {
                 id,
@@ -110,11 +107,9 @@ pub(super) fn validate_importer_metadata(
 
 pub(crate) fn is_canonical_importer_token(value: &str) -> bool {
     value.is_ascii()
-        && value.bytes().all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || matches!(byte, b'-' | b'_' | b'.' | b':')
-        })
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_' | b'.' | b':'))
 }
 
 pub fn normalize_importer_extension(extension: &str) -> Option<String> {

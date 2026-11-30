@@ -15,9 +15,7 @@ impl InputResource {
         }
         for candidate in self.binding_slots(slot.user())? {
             if candidate == *slot
-                || !(slot.scheme().is_empty()
-                    || candidate.scheme().is_empty()
-                    || candidate.scheme() == slot.scheme())
+                || !(slot.scheme().is_empty() || candidate.scheme().is_empty() || candidate.scheme() == slot.scheme())
             {
                 continue;
             }
@@ -51,10 +49,7 @@ impl InputResource {
         })
     }
 
-    pub(crate) fn binding_slots(
-        &self,
-        user: InputUser,
-    ) -> Result<Vec<InputBindingSlot>, BindingError> {
+    pub(crate) fn binding_slots(&self, user: InputUser) -> Result<Vec<InputBindingSlot>, BindingError> {
         self.user(user)?;
         let mut slots = Vec::new();
         for map in self.action_maps.maps.values() {
@@ -63,13 +58,7 @@ impl InputResource {
                 for binding in map.bindings.get(&action.action_id).into_iter().flatten() {
                     let index = indices.entry(&binding.scheme).or_default();
                     for part in parts::parts(&binding.source) {
-                        slots.push(self.binding_slot(
-                            user,
-                            action.action_id,
-                            &binding.scheme,
-                            *index,
-                            *part,
-                        )?);
+                        slots.push(self.binding_slot(user, action.action_id, &binding.scheme, *index, *part)?);
                     }
                     *index += 1;
                 }

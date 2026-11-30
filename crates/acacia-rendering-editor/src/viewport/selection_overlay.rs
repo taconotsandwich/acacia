@@ -82,11 +82,6 @@ impl ViewportRenderer {
     }
 
     pub(super) fn project_to_screen(&self, world: Vec3, view_proj: Mat4) -> Option<(i32, i32)> {
-        project_world_point(
-            world,
-            view_proj,
-            self.width.max(1) as f32,
-            self.height.max(1) as f32,
-        )
+        project_world_point(world, view_proj, self.width.max(1) as f32, self.height.max(1) as f32)
     }
 }

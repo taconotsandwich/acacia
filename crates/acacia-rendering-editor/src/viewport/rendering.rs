@@ -24,11 +24,7 @@ impl ViewportRenderer {
     /// Render one frame of `surface` into `target`, a texture of this
     /// renderer's store, without reading it back. The renderer's own target
     /// is the world's frame target again afterwards.
-    pub fn render_to_target(
-        &mut self,
-        surface: ViewportSurfaceKind,
-        target: FrameTarget,
-    ) -> Result<(), String> {
+    pub fn render_to_target(&mut self, surface: ViewportSurfaceKind, target: FrameTarget) -> Result<(), String> {
         let render_surface = match surface {
             ViewportSurfaceKind::EditorWorld => RenderSurface::Editor,
             ViewportSurfaceKind::RuntimeGameView => RenderSurface::Runtime,
@@ -114,9 +110,8 @@ impl ViewportRenderer {
         // No older readback remains, so this submission belongs to the frame
         // rendered above. A failed submission leaves no pending capture.
         self.advance_surface_readback();
-        self.wait_for_pending_readback(remaining()?).ok_or_else(|| {
-            "current viewport readback failed or exceeded the capture timeout".into()
-        })
+        self.wait_for_pending_readback(remaining()?)
+            .ok_or_else(|| "current viewport readback failed or exceeded the capture timeout".into())
     }
 
     fn capture_assets_ready(&self) -> Result<bool, String> {
@@ -161,8 +156,7 @@ impl ViewportRenderer {
         let width = self.width;
         let height = self.height;
         let (completed, device_lost) = {
-            let (app, pending_readback, last_frame) =
-                (&self.app, &mut self.pending_readback, &mut self.last_frame);
+            let (app, pending_readback, last_frame) = (&self.app, &mut self.pending_readback, &mut self.last_frame);
             let gpu = app
                 .world
                 .get_resource::<GpuDevice>()
@@ -255,12 +249,10 @@ impl ViewportRenderer {
         self.app.world.insert_resource(target);
         {
             let _span = acacia_profiler::scope::ScopeGuard::new("engine_update");
-            let pending_before =
-                acacia_gpu::pipeline_cache::PipelineCache::pending_lookups_on_thread();
+            let pending_before = acacia_gpu::pipeline_cache::PipelineCache::pending_lookups_on_thread();
             let update = self.update_with_frame_override();
             self.pipeline_frame_pending =
-                acacia_gpu::pipeline_cache::PipelineCache::pending_lookups_on_thread()
-                    != pending_before;
+                acacia_gpu::pipeline_cache::PipelineCache::pending_lookups_on_thread() != pending_before;
             if let Err(panic) = update {
                 if self.detect_device_loss() {
                     return SurfaceUpdate::FrozenAfterDeviceLoss;

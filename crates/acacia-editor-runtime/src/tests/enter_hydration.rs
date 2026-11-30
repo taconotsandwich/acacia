@@ -4,8 +4,8 @@ use super::*;
 fn play_app_frames_complete_assets_with_loaded_dependencies() {
     crate::initialize_editor_registry();
     use acacia_loader::{
-        AssetServer, BinaryCatalog, Bytes, BytesLoader, CatalogEntry, Compression, GroupDescriptor,
-        GroupId, HandleState,
+        AssetServer, BinaryCatalog, Bytes, BytesLoader, CatalogEntry, Compression, GroupDescriptor, GroupId,
+        HandleState,
     };
 
     for scripting in [false, true] {
@@ -29,11 +29,7 @@ fn play_app_frames_complete_assets_with_loaded_dependencies() {
             offset: 0,
             compressed_size: 0,
             uncompressed_size: 0,
-            dependencies: if id == parent {
-                vec![child]
-            } else {
-                Vec::new()
-            },
+            dependencies: if id == parent { vec![child] } else { Vec::new() },
             keys: vec![format!("project://assets/dependency-fixture/{id}.bytes")],
             labels: Vec::new(),
         });
@@ -42,10 +38,7 @@ fn play_app_frames_complete_assets_with_loaded_dependencies() {
             // Register explicitly so this checks frame processing even when
             // the app has only a bare server with no loader plugin installed.
             server.register_loader(BytesLoader);
-            server.add_catalog(
-                BinaryCatalog::from_bytes(&BinaryCatalog::encode(&entries, &[group]).unwrap())
-                    .unwrap(),
-            );
+            server.add_catalog(BinaryCatalog::from_bytes(&BinaryCatalog::encode(&entries, &[group]).unwrap()).unwrap());
             let child = server.load_from_bytes::<Bytes>(child, b"child");
             let parent = server.load_from_bytes::<Bytes>(parent, b"parent");
             (parent, child)
@@ -53,11 +46,7 @@ fn play_app_frames_complete_assets_with_loaded_dependencies() {
         assert_eq!(child_handle.state(), HandleState::Loaded);
         assert_eq!(parent_handle.state(), HandleState::Loading);
         app.update();
-        assert_eq!(
-            parent_handle.state(),
-            HandleState::Loaded,
-            "scripting={scripting}"
-        );
+        assert_eq!(parent_handle.state(), HandleState::Loaded, "scripting={scripting}");
         assert_eq!(parent_handle.get().unwrap().bytes, b"parent");
         app.shutdown().unwrap();
     }
@@ -86,11 +75,7 @@ fn enter_reports_the_player_settings_target_frame_rate() {
     write_test_manifest(unpaced.path(), &[], "");
     let mut backend = RuntimePlayBackend::new(&[]);
     backend.enter(&world, unpaced.path()).unwrap();
-    assert_eq!(
-        backend.target_frame_rate(),
-        None,
-        "no authored rate, no pace"
-    );
+    assert_eq!(backend.target_frame_rate(), None, "no authored rate, no pace");
     backend.exit().unwrap();
 
     let paced = tempfile::tempdir().unwrap();
@@ -103,11 +88,7 @@ fn enter_reports_the_player_settings_target_frame_rate() {
     backend.enter(&world, paced.path()).unwrap();
     assert_eq!(backend.target_frame_rate(), Some(30));
     backend.exit().unwrap();
-    assert_eq!(
-        backend.target_frame_rate(),
-        None,
-        "a closed session has no pace"
-    );
+    assert_eq!(backend.target_frame_rate(), None, "a closed session has no pace");
 }
 
 #[test]
@@ -118,21 +99,9 @@ fn enter_loads_multi_root_world() {
     let result = backend.enter(&world, Path::new(".")).unwrap();
 
     assert_eq!(result.frame, 0);
-    assert!(
-        result
-            .logs
-            .iter()
-            .any(|log| log.message.contains("loaded 2 entities"))
-    );
+    assert!(result.logs.iter().any(|log| log.message.contains("loaded 2 entities")));
     let readback = backend.snapshot().unwrap();
-    assert_eq!(
-        readback
-            .nodes
-            .iter()
-            .filter(|node| node.parent.is_none())
-            .count(),
-        2
-    );
+    assert_eq!(readback.nodes.iter().filter(|node| node.parent.is_none()).count(), 2);
 }
 
 #[test]
@@ -151,17 +120,11 @@ fn enter_hydrates_authored_classification_settings_at_play_start() {
         "layer_names = \"Default,Enemy\"\n[presets.Player]\nmembership = 1\nmask = 2\n",
     )
     .unwrap();
-    std::fs::write(
-        settings_dir.join("tags.acaciadata"),
-        "tags = [\"Enemy.Boss\"]\n",
-    )
-    .unwrap();
+    std::fs::write(settings_dir.join("tags.acaciadata"), "tags = [\"Enemy.Boss\"]\n").unwrap();
     let mut world = node_world_at(10.0);
     let tagged_id = world.nodes[0].id;
     let tag_key = acacia_api_desc::DescriptorKey::new("acacia.core.Tags").unwrap();
-    world.nodes[0]
-        .components
-        .remove(&tag_key.descriptor_id().to_string());
+    world.nodes[0].components.remove(&tag_key.descriptor_id().to_string());
     let tags: acacia_binary::Table = toml::from_str("names = [\"Enemy.Boss\"]").unwrap();
     world.nodes[0]
         .components
@@ -174,24 +137,13 @@ fn enter_hydrates_authored_classification_settings_at_play_start() {
         .resolve("Enemy.Boss")
         .unwrap();
     let entity = world.lookup_by_id(tagged_id).unwrap();
-    assert!(
-        world
-            .get_component::<acacia_ecs::Tags>(entity)
-            .unwrap()
-            .has_tag(tag)
-    );
-    assert_eq!(
-        world.resource::<RenderLayerNames>().get(1),
-        Some("Gameplay")
-    );
+    assert!(world.get_component::<acacia_ecs::Tags>(entity).unwrap().has_tag(tag));
+    assert_eq!(world.resource::<RenderLayerNames>().get(1), Some("Gameplay"));
     assert_eq!(world.resource::<RenderLayerNames>().get(3), Some("UI"));
     assert_eq!(world.resource::<PhysicsLayerNames>().get(1), Some("Enemy"));
     assert_eq!(
         world.resource::<acacia_app::CollisionSettings>().presets["Player"],
-        acacia_ecs::CollisionFilter {
-            membership: 1,
-            mask: 2
-        }
+        acacia_ecs::CollisionFilter { membership: 1, mask: 2 }
     );
 }
 
@@ -246,9 +198,9 @@ fn plain_3d_node_file(name: &str) -> NodeFile {
 /// plus a Node subasset output, both recorded in the project import manifest.
 fn publish_imported_node_subasset(project: &Path, model_path: &str, source: &NodeFile) -> String {
     use acacia_asset::{
-        AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord,
-        ImportTarget, ImporterActionIdentity, ImporterImplementation, ImporterSettings,
-        ManifestOutput, ProjectImportStore, hash_bytes,
+        AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget,
+        ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, ProjectImportStore,
+        hash_bytes,
     };
 
     let source_id = acacia_core::AssetId::new();
@@ -263,14 +215,8 @@ fn publish_imported_node_subasset(project: &Path, model_path: &str, source: &Nod
     let staged_primary = savepoint.output_dir().join(format!("{source_id}.bin"));
     std::fs::write(&staged_primary, b"model payload").unwrap();
     let staged_subasset = savepoint.output_dir().join(format!("{subasset_id}.bin"));
-    std::fs::write(
-        &staged_subasset,
-        acacia_node::binary::write_binary(source).unwrap(),
-    )
-    .unwrap();
-    let prepared = savepoint
-        .prepare(&[staged_primary, staged_subasset])
-        .unwrap();
+    std::fs::write(&staged_subasset, acacia_node::binary::write_binary(source).unwrap()).unwrap();
+    let prepared = savepoint.prepare(&[staged_primary, staged_subasset]).unwrap();
     let (primary_object_sha256, subasset_object_sha256) = {
         let mut outputs = prepared.outputs();
         (
@@ -332,11 +278,7 @@ fn publish_imported_node_subasset(project: &Path, model_path: &str, source: &Nod
 #[test]
 fn enter_expands_an_imported_node_subasset_instance() {
     let project = tempfile::tempdir().unwrap();
-    let instance = publish_imported_node_subasset(
-        project.path(),
-        "Lapwing.fbx",
-        &plain_3d_node_file("Lapwing"),
-    );
+    let instance = publish_imported_node_subasset(project.path(), "Lapwing.fbx", &plain_3d_node_file("Lapwing"));
 
     let mut world = plain_3d_node_file("PlacedLapwing");
     world.header.name = "World".to_string();
@@ -355,10 +297,6 @@ fn enter_expands_an_imported_node_subasset_instance() {
             .iter()
             .any(|node| node.name == "PlacedLapwing".into() && node.instance.is_none()),
         "expanded instance root missing from the play world: {:?}",
-        snapshot
-            .nodes
-            .iter()
-            .map(|node| &node.name)
-            .collect::<Vec<_>>()
+        snapshot.nodes.iter().map(|node| &node.name).collect::<Vec<_>>()
     );
 }

@@ -55,15 +55,8 @@ fn first_write_marks_only_the_written_rows() {
         }
     });
 
-    assert_eq!(
-        changed_health(&world, &mut reader),
-        [entities[1], entities[3]]
-    );
-    let hp = |entity| {
-        world
-            .get_component::<Health>(entity)
-            .map(|health| health.hp)
-    };
+    assert_eq!(changed_health(&world, &mut reader), [entities[1], entities[3]]);
+    let hp = |entity| world.get_component::<Health>(entity).map(|health| health.hp);
     assert_eq!(hp(entities[2]), Some(2));
     assert_eq!(hp(entities[3]), Some(23));
 }

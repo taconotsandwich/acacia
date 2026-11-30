@@ -9,13 +9,7 @@ use crate::types::{ActionPhase, ActionValue};
 pub trait Interaction: Send + Sync + 'static {
     /// Called each frame with the raw resolved value and elapsed time.
     /// Returns the phase transition to emit, or `None` to suppress.
-    fn process(
-        &mut self,
-        value: ActionValue,
-        is_actuated: bool,
-        time: f64,
-        dt: f64,
-    ) -> Option<ActionPhase>;
+    fn process(&mut self, value: ActionValue, is_actuated: bool, time: f64, dt: f64) -> Option<ActionPhase>;
 
     /// Reset internal state (called when the action is disabled or context is popped).
     fn reset(&mut self);
@@ -47,13 +41,10 @@ impl InteractionDescriptor {
         match self {
             InteractionDescriptor::Hold { duration } => Box::new(HoldInteraction::new(*duration)),
             InteractionDescriptor::Tap { duration } => Box::new(TapInteraction::new(*duration)),
-            InteractionDescriptor::SlowTap { duration } => {
-                Box::new(SlowTapInteraction::new(*duration))
+            InteractionDescriptor::SlowTap { duration } => Box::new(SlowTapInteraction::new(*duration)),
+            InteractionDescriptor::MultiTap { tap_count, tap_delay } => {
+                Box::new(MultiTapInteraction::new(*tap_count, *tap_delay))
             }
-            InteractionDescriptor::MultiTap {
-                tap_count,
-                tap_delay,
-            } => Box::new(MultiTapInteraction::new(*tap_count, *tap_delay)),
             InteractionDescriptor::Press { mode } => Box::new(PressInteraction::new(*mode)),
             InteractionDescriptor::Threshold { press, release } => {
                 Box::new(ThresholdInteraction::new(*press, *release))
@@ -89,10 +80,7 @@ pub fn parse_interaction(s: &str) -> Result<InteractionDescriptor, String> {
             .map_err(|e| format!("SlowTap: invalid duration: {e}"))?;
         return Ok(InteractionDescriptor::SlowTap { duration });
     }
-    if let Some(inner) = s
-        .strip_prefix("MultiTap(")
-        .and_then(|r| r.strip_suffix(')'))
-    {
+    if let Some(inner) = s.strip_prefix("MultiTap(").and_then(|r| r.strip_suffix(')')) {
         let parts: Vec<&str> = inner.split(',').collect();
         if parts.len() != 2 {
             return Err("MultiTap requires 2 arguments: tap_count, tap_delay".to_string());
@@ -105,10 +93,7 @@ pub fn parse_interaction(s: &str) -> Result<InteractionDescriptor, String> {
             .trim()
             .parse()
             .map_err(|e| format!("MultiTap: invalid tap_delay: {e}"))?;
-        return Ok(InteractionDescriptor::MultiTap {
-            tap_count,
-            tap_delay,
-        });
+        return Ok(InteractionDescriptor::MultiTap { tap_count, tap_delay });
     }
     if let Some(inner) = s.strip_prefix("Press(").and_then(|r| r.strip_suffix(')')) {
         let mode = match inner.trim() {
@@ -119,10 +104,7 @@ pub fn parse_interaction(s: &str) -> Result<InteractionDescriptor, String> {
         };
         return Ok(InteractionDescriptor::Press { mode });
     }
-    if let Some(inner) = s
-        .strip_prefix("Threshold(")
-        .and_then(|r| r.strip_suffix(')'))
-    {
+    if let Some(inner) = s.strip_prefix("Threshold(").and_then(|r| r.strip_suffix(')')) {
         let (press, release) = parse_threshold_args(inner)?;
         return Ok(InteractionDescriptor::Threshold { press, release });
     }
@@ -139,9 +121,7 @@ fn parse_threshold_args(inner: &str) -> Result<(f32, f32), String> {
             continue;
         }
         let Some((key, value)) = part.split_once('=') else {
-            return Err(
-                "Threshold requires named arguments: press=<value>, release=<value>".to_string(),
-            );
+            return Err("Threshold requires named arguments: press=<value>, release=<value>".to_string());
         };
         let parsed: f32 = value
             .trim()
@@ -195,13 +175,7 @@ impl HoldInteraction {
 }
 
 impl Interaction for HoldInteraction {
-    fn process(
-        &mut self,
-        _value: ActionValue,
-        is_actuated: bool,
-        time: f64,
-        _dt: f64,
-    ) -> Option<ActionPhase> {
+    fn process(&mut self, _value: ActionValue, is_actuated: bool, time: f64, _dt: f64) -> Option<ActionPhase> {
         match self.state {
             HoldState::Idle => {
                 if is_actuated {
@@ -264,13 +238,7 @@ impl TapInteraction {
 }
 
 impl Interaction for TapInteraction {
-    fn process(
-        &mut self,
-        _value: ActionValue,
-        is_actuated: bool,
-        time: f64,
-        _dt: f64,
-    ) -> Option<ActionPhase> {
+    fn process(&mut self, _value: ActionValue, is_actuated: bool, time: f64, _dt: f64) -> Option<ActionPhase> {
         match self.state {
             TapState::Idle => {
                 if is_actuated {
@@ -330,13 +298,7 @@ impl SlowTapInteraction {
 }
 
 impl Interaction for SlowTapInteraction {
-    fn process(
-        &mut self,
-        _value: ActionValue,
-        is_actuated: bool,
-        time: f64,
-        _dt: f64,
-    ) -> Option<ActionPhase> {
+    fn process(&mut self, _value: ActionValue, is_actuated: bool, time: f64, _dt: f64) -> Option<ActionPhase> {
         match self.state {
             SlowTapState::Idle => {
                 if is_actuated {
@@ -395,20 +357,11 @@ impl MultiTapInteraction {
 }
 
 impl Interaction for MultiTapInteraction {
-    fn process(
-        &mut self,
-        _value: ActionValue,
-        is_actuated: bool,
-        time: f64,
-        _dt: f64,
-    ) -> Option<ActionPhase> {
+    fn process(&mut self, _value: ActionValue, is_actuated: bool, time: f64, _dt: f64) -> Option<ActionPhase> {
         match self.state {
             MultiTapState::Idle => {
                 if is_actuated {
-                    self.state = MultiTapState::TapStart {
-                        start: time,
-                        count: 1,
-                    };
+                    self.state = MultiTapState::TapStart { start: time, count: 1 };
                     Some(ActionPhase::Started)
                 } else {
                     None
@@ -422,10 +375,7 @@ impl Interaction for MultiTapInteraction {
                         self.state = MultiTapState::Idle;
                         Some(ActionPhase::Performed)
                     } else {
-                        self.state = MultiTapState::TapGap {
-                            gap_start: time,
-                            count,
-                        };
+                        self.state = MultiTapState::TapGap { gap_start: time, count };
                         None
                     }
                 } else if tap_elapsed >= self.tap_delay {
@@ -492,13 +442,7 @@ impl PressInteraction {
 }
 
 impl Interaction for PressInteraction {
-    fn process(
-        &mut self,
-        _value: ActionValue,
-        is_actuated: bool,
-        _time: f64,
-        _dt: f64,
-    ) -> Option<ActionPhase> {
+    fn process(&mut self, _value: ActionValue, is_actuated: bool, _time: f64, _dt: f64) -> Option<ActionPhase> {
         match (self.state, self.mode) {
             // -- PressOnly --
             (PressState::Idle, PressMode::PressOnly) => {
@@ -596,13 +540,7 @@ impl ThresholdInteraction {
 }
 
 impl Interaction for ThresholdInteraction {
-    fn process(
-        &mut self,
-        value: ActionValue,
-        _is_actuated: bool,
-        _time: f64,
-        _dt: f64,
-    ) -> Option<ActionPhase> {
+    fn process(&mut self, value: ActionValue, _is_actuated: bool, _time: f64, _dt: f64) -> Option<ActionPhase> {
         let amount = value.as_f32().abs();
         let next_active = if self.active {
             amount > self.release

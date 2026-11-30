@@ -61,8 +61,8 @@ pub(super) fn edit_table(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => return Err(error.into()),
     };
-    let source = std::str::from_utf8(before.as_deref().unwrap_or_default())
-        .map_err(|error| invalid(error.to_string()))?;
+    let source =
+        std::str::from_utf8(before.as_deref().unwrap_or_default()).map_err(|error| invalid(error.to_string()))?;
     let mut document: DocumentMut = source
         .parse()
         .map_err(|error: toml_edit::TomlError| invalid(error.to_string()))?;

@@ -18,11 +18,7 @@ impl acacia_test_host::Host for RuntimePlayBackend {
             .session
             .as_ref()
             .map(|session| &session.app.world)
-            .or_else(|| {
-                self.cleanup_pending
-                    .as_ref()
-                    .map(|session| &session.app.world)
-            });
+            .or_else(|| self.cleanup_pending.as_ref().map(|session| &session.app.world));
         world
             .map(|world| {
                 (
@@ -73,19 +69,10 @@ impl acacia_test_host::Host for RuntimePlayBackend {
     fn capture_frame(&mut self) -> acacia_test_host::CaptureFuture<'_> {
         Box::pin(async move {
             if self.test_host == Some(acacia_test::TestHost::Editor) {
-                if let Some(viewport) = self
-                    .test_editor_viewport
-                    .as_ref()
-                    .and_then(std::rc::Weak::upgrade)
-                {
+                if let Some(viewport) = self.test_editor_viewport.as_ref().and_then(std::rc::Weak::upgrade) {
                     return viewport
                         .try_borrow_mut()
-                        .map_err(|error| {
-                            TestFailure::new(
-                                acacia_test::FailureKind::Infrastructure,
-                                error.to_string(),
-                            )
-                        })?
+                        .map_err(|error| TestFailure::new(acacia_test::FailureKind::Infrastructure, error.to_string()))?
                         .capture();
                 }
                 return Err(TestFailure::new(
@@ -109,8 +96,7 @@ impl acacia_test_host::Host for RuntimePlayBackend {
                 .session
                 .as_ref()
                 .ok_or_else(|| TestFailure::assertion("test host is not active"))?;
-            let commands =
-                acacia_test_host::ui::resolve(&session.app.world, aliases, target, action)?;
+            let commands = acacia_test_host::ui::resolve(&session.app.world, aliases, target, action)?;
             for command in commands {
                 self.queue_input(&command)?;
             }

@@ -57,10 +57,7 @@ fn write_save(
     data: &[u8],
     metadata: &BTreeMap<String, String>,
 ) -> Result<(), PersistenceError> {
-    with_store(world, |store| {
-        store.write_save(slot, data.to_vec(), metadata.clone())
-    })
-    .map(drop)
+    with_store(world, |store| store.write_save(slot, data.to_vec(), metadata.clone())).map(drop)
 }
 
 fn read_save(world: &World, slot: u32, out: &mut StoredSave) -> Result<bool, PersistenceError> {

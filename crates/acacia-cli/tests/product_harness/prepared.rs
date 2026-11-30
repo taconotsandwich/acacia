@@ -48,17 +48,11 @@ pub(super) fn prepare(workspace: &Path, destination: &Path) -> PreparedProducts 
     assert_dependency_slices(workspace, &client_build, &server_build, &lock);
     lock.assert_unchanged();
     for (name, source) in [("client", &client_build), ("server", &server_build)] {
-        copy_product(
-            &source.join("linked"),
-            &destination.join("products").join(name),
-        );
+        copy_product(&source.join("linked"), &destination.join("products").join(name));
         let receipt = destination.join("receipts").join(name);
         fs::create_dir_all(&receipt).expect("create retained network receipt directory");
-        fs::copy(
-            source.join("runtime-build.toml"),
-            receipt.join("runtime-build.toml"),
-        )
-        .expect("retain network runtime build receipt");
+        fs::copy(source.join("runtime-build.toml"), receipt.join("runtime-build.toml"))
+            .expect("retain network runtime build receipt");
     }
     let files = retained_files(&destination);
     let manifest = serde_json::json!({
@@ -84,29 +78,19 @@ pub(super) fn load(destination: &Path) -> PreparedProducts {
         .canonicalize()
         .expect("canonical prepared network directory");
     let manifest: Value = serde_json::from_slice(
-        &fs::read(root.join("manifest.json"))
-            .expect("network products were not prepared; run bench build first"),
+        &fs::read(root.join("manifest.json")).expect("network products were not prepared; run bench build first"),
     )
     .expect("parse prepared network manifest");
-    assert_eq!(
-        manifest["version"].as_u64(),
-        Some(1),
-        "unsupported network manifest"
-    );
+    assert_eq!(manifest["version"].as_u64(), Some(1), "unsupported network manifest");
     let files = retained_files(&root);
-    assert!(
-        !files.is_empty(),
-        "prepared network manifest has no products"
-    );
+    assert!(!files.is_empty(), "prepared network manifest has no products");
     assert_eq!(
         serde_json::to_value(files).unwrap(),
         manifest["files"],
         "prepared network files changed; run bench build again"
     );
     let product = |field: &str| {
-        let relative = manifest[field]
-            .as_str()
-            .expect("network product path missing");
+        let relative = manifest[field].as_str().expect("network product path missing");
         assert!(
             Path::new(relative)
                 .components()
@@ -117,21 +101,14 @@ pub(super) fn load(destination: &Path) -> PreparedProducts {
             .join(relative)
             .canonicalize()
             .expect("prepared network product missing");
-        assert!(
-            path.starts_with(&root),
-            "network product escapes prepared directory"
-        );
+        assert!(path.starts_with(&root), "network product escapes prepared directory");
         assert!(path.is_file(), "network product is not a file");
         path
     };
     let client = product("client");
     let server = product("server");
     assert_ne!(client, server, "client and server products must differ");
-    PreparedProducts {
-        root,
-        client,
-        server,
-    }
+    PreparedProducts { root, client, server }
 }
 
 #[cfg(feature = "acacia-rendering")]
@@ -193,16 +170,11 @@ fn hash_file(path: &Path) -> String {
     let mut hash = Sha256::new();
     let mut buffer = [0_u8; 64 * 1024];
     loop {
-        let read = file
-            .read(&mut buffer)
-            .expect("fingerprint network artifact");
+        let read = file.read(&mut buffer).expect("fingerprint network artifact");
         if read == 0 {
             break;
         }
         hash.update(&buffer[..read]);
     }
-    hash.finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect()
 }

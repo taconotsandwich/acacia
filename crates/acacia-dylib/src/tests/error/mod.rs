@@ -19,10 +19,7 @@ fn load_failed_display_surfaces_os_level_detail() {
     let os_detail = core::error::Error::source(&dl_error)
         .map(|s| s.to_string())
         .expect("a reported dlopen failure must carry the OS detail in its source");
-    assert!(
-        !os_detail.is_empty(),
-        "expected a non-empty OS-level dlerror detail"
-    );
+    assert!(!os_detail.is_empty(), "expected a non-empty OS-level dlerror detail");
 
     let rendered = DylibError::LoadFailed {
         path: missing,

@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetKey, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
-    ImportResult, ImportStage, ImportTarget, Importer, ImporterImplementation, ImporterMetadata,
-    ImporterSettings, ImporterSettingsSchema, hash_file,
+    AssetKey, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+    ImportStage, ImportTarget, Importer, ImporterImplementation, ImporterMetadata, ImporterSettings,
+    ImporterSettingsSchema, hash_file,
 };
 use acacia_core::AssetId;
 use tempfile::TempDir;
@@ -28,10 +28,7 @@ impl Importer for TestImporter {
         ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        _request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, _request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         unreachable!("request-construction tests do not invoke importer analysis")
     }
 
@@ -122,10 +119,7 @@ fn execute_request_hashes_primary_and_existing_secondary_sources() {
     );
     assert_eq!(execute.source_inputs().len(), 1);
     let secondary = &execute.source_inputs()[0];
-    assert_eq!(
-        secondary.source_key().as_str(),
-        "project://assets/textures/albedo.bin"
-    );
+    assert_eq!(secondary.source_key().as_str(), "project://assets/textures/albedo.bin");
     assert_eq!(
         secondary.content_sha256(),
         Some(&hash_file(&fixture.secondary_path).unwrap())
@@ -162,10 +156,7 @@ fn execute_request_preserves_dependency_references_and_importer_identity() {
     assert_eq!(importer.action_variant(), "mesh-fast");
     assert_eq!(importer.package_identity(), "acacia-import-test-support");
     assert_eq!(importer.engine_identity(), "acacia-test-engine");
-    assert!(matches!(
-        importer.implementation(),
-        ImporterImplementation::BuiltIn
-    ));
+    assert!(matches!(importer.implementation(), ImporterImplementation::BuiltIn));
 }
 
 #[test]
@@ -197,10 +188,7 @@ fn execute_request_keeps_missing_claimed_source_unhashed() {
 
     assert_eq!(execute.source_inputs().len(), 1);
     let missing = &execute.source_inputs()[0];
-    assert_eq!(
-        missing.source_key().as_str(),
-        "project://assets/textures/missing.bin"
-    );
+    assert_eq!(missing.source_key().as_str(), "project://assets/textures/missing.bin");
     assert!(missing.is_claimed());
     assert_eq!(missing.content_sha256(), None);
 }

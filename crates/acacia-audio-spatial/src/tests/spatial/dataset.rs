@@ -37,14 +37,7 @@ fn exact_measurement_is_reproduced_and_reset_removes_its_history() {
 
 #[test]
 fn dataset_rejects_invalid_measurements_before_rendering() {
-    assert!(
-        HrtfDataset::new(
-            0,
-            &[response(0.0)],
-            &acacia_audio_core::AudioMemory::default()
-        )
-        .is_err()
-    );
+    assert!(HrtfDataset::new(0, &[response(0.0)], &acacia_audio_core::AudioMemory::default()).is_err());
     assert!(HrtfDataset::new(48_000, &[], &acacia_audio_core::AudioMemory::default()).is_err());
     assert!(
         HrtfDataset::new(
@@ -56,14 +49,7 @@ fn dataset_rejects_invalid_measurements_before_rendering() {
     );
     let mut invalid = response(0.0);
     invalid.left.push(f32::INFINITY);
-    assert!(
-        HrtfDataset::new(
-            48_000,
-            &[invalid],
-            &acacia_audio_core::AudioMemory::default()
-        )
-        .is_err()
-    );
+    assert!(HrtfDataset::new(48_000, &[invalid], &acacia_audio_core::AudioMemory::default()).is_err());
 }
 
 #[test]
@@ -80,13 +66,7 @@ fn kemar_retains_measured_elevation_and_front_back_differences() {
     let front = render(0.0, 0.0);
     let back = render(std::f32::consts::PI, 0.0);
     let elevated = render(0.0, 40.0_f32.to_radians());
-    let difference = |other: &[[f32; 2]]| {
-        front
-            .iter()
-            .zip(other)
-            .map(|(a, b)| (a[0] - b[0]).powi(2))
-            .sum::<f32>()
-    };
+    let difference = |other: &[[f32; 2]]| front.iter().zip(other).map(|(a, b)| (a[0] - b[0]).powi(2)).sum::<f32>();
     assert!(difference(&back) > 0.01);
     assert!(difference(&elevated) > 0.01);
 }
@@ -97,12 +77,7 @@ fn preparation_preserves_impulse_duration_and_integrated_gain_across_rates() {
     measured.left = vec![0.0; 128];
     measured.left[48] = 1.0;
     measured.right = measured.left.clone();
-    let source = HrtfDataset::new(
-        48_000,
-        &[measured],
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let source = HrtfDataset::new(48_000, &[measured], &acacia_audio_core::AudioMemory::default()).unwrap();
     for rate in [32_000, 44_100, 48_000, 96_000] {
         let dataset = source
             .resampled(rate, &acacia_audio_core::AudioMemory::default())

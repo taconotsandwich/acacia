@@ -55,9 +55,7 @@ pub extern "C" fn acacia_audio_clip_with_ambisonic_format(
         0 => Some(acacia_audio_core::AmbisonicFormat::Ambix),
         1 => Some(acacia_audio_core::AmbisonicFormat::Fuma),
         _ => {
-            return value::invalid(
-                "ambisonic format must be -1 (ordinary), 0 (Ambix), or 1 (FuMa)",
-            );
+            return value::invalid("ambisonic format must be -1 (ordinary), 0 (Ambix), or 1 (FuMa)");
         }
     };
     let result = resolve_audio_clip_handle(handle).and_then(|clip| {
@@ -76,10 +74,7 @@ pub extern "C" fn acacia_audio_clip_with_ambisonic_format(
 /// source declared none. Failures leave `out` unchanged.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_clip_get_speaker_layout(
-    handle: u64,
-    out: Out<'_, FfiAudioSpeakerLayout>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_clip_get_speaker_layout(handle: u64, out: Out<'_, FfiAudioSpeakerLayout>) -> StatusCode {
     let result = resolve_audio_clip_handle(handle).and_then(|clip| {
         clip.speaker_layout()
             .map(|layout| IntoFfi::into_ffi(&layout))
@@ -152,11 +147,7 @@ fn count(handle: u64, loops: bool) -> i32 {
 /// Read one cue. Failures leave `out` unchanged.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_clip_get_cue(
-    handle: u64,
-    index: u32,
-    out: Out<'_, FfiAudioCue>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_clip_get_cue(handle: u64, index: u32, out: Out<'_, FfiAudioCue>) -> StatusCode {
     let result = resolve_audio_clip_handle(handle).and_then(|clip| {
         let cue = clip
             .metadata
@@ -211,11 +202,7 @@ pub unsafe extern "C" fn acacia_audio_clip_get_cue_text(
 /// Read one sampler loop. Failures leave `out` unchanged.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_clip_get_loop(
-    handle: u64,
-    index: u32,
-    out: Out<'_, FfiAudioSampleLoop>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_clip_get_loop(handle: u64, index: u32, out: Out<'_, FfiAudioSampleLoop>) -> StatusCode {
     let result = resolve_audio_clip_handle(handle).and_then(|clip| {
         let sample_loop = clip
             .metadata

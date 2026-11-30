@@ -57,26 +57,16 @@ fn numeric_drafts_accept_partial_exponents_but_refuse_junk_and_nonfinite_numbers
         filter: TextInputFilter::Decimal,
         ..TextFieldPolicy::default()
     };
-    assert_eq!(
-        field.apply("12", policy, TextFieldOp::Commit("no")).value,
-        None
-    );
+    assert_eq!(field.apply("12", policy, TextFieldOp::Commit("no")).value, None);
     assert_eq!(
         field
-            .apply(
-                "12",
-                policy,
-                TextFieldOp::Clipboard(ClipboardAction::Paste("px"))
-            )
+            .apply("12", policy, TextFieldOp::Clipboard(ClipboardAction::Paste("px")))
             .value,
         None
     );
     assert_eq!(field.selection().caret(), 2);
     assert_eq!(
-        field
-            .apply("12", policy, TextFieldOp::Commit("e-"))
-            .value
-            .as_deref(),
+        field.apply("12", policy, TextFieldOp::Commit("e-")).value.as_deref(),
         Some("12e-")
     );
 }
@@ -129,10 +119,7 @@ fn password_masks_map_graphemes_without_replacing_the_source_value() {
     let source = "a世e\u{301}";
     assert_eq!(mask_text(source), "•••");
     for offset in [0, 1, 4, source.len()] {
-        assert_eq!(
-            unmasked_offset(source, masked_offset(source, offset)),
-            offset
-        );
+        assert_eq!(unmasked_offset(source, masked_offset(source, offset)), offset);
     }
 }
 
@@ -177,11 +164,7 @@ fn a_length_limit_cuts_input_after_the_last_cluster_that_fits() {
             extend: true,
         },
     );
-    let pasted = field.apply(
-        "abcd",
-        FOUR,
-        TextFieldOp::Clipboard(ClipboardAction::Paste("xyz")),
-    );
+    let pasted = field.apply("abcd", FOUR, TextFieldOp::Clipboard(ClipboardAction::Paste("xyz")));
     assert_eq!(
         pasted.value.as_deref(),
         Some("axyd"),
@@ -192,17 +175,12 @@ fn a_length_limit_cuts_input_after_the_last_cluster_that_fits() {
     let mut field = TextFieldState::default();
     field.seat_after("abc");
     assert_eq!(
-        field
-            .apply("abc", FOUR, TextFieldOp::Commit("e\u{301}"))
-            .value,
+        field.apply("abc", FOUR, TextFieldOp::Commit("e\u{301}")).value,
         None,
         "a cluster that does not fit whole is cut whole"
     );
     assert_eq!(
-        field
-            .apply("abc", FOUR, TextFieldOp::Commit("世界"))
-            .value
-            .as_deref(),
+        field.apply("abc", FOUR, TextFieldOp::Commit("世界")).value.as_deref(),
         Some("abc世")
     );
 }
@@ -211,10 +189,7 @@ fn a_length_limit_cuts_input_after_the_last_cluster_that_fits() {
 fn a_value_past_its_limit_can_be_shortened_but_not_lengthened() {
     let mut field = TextFieldState::default();
     field.seat_after("abcdef");
-    assert_eq!(
-        field.apply("abcdef", FOUR, TextFieldOp::Commit("g")).value,
-        None
-    );
+    assert_eq!(field.apply("abcdef", FOUR, TextFieldOp::Commit("g")).value, None);
     let shorter = field.apply(
         "abcdef",
         FOUR,
@@ -232,10 +207,7 @@ fn a_composition_is_held_to_the_limit_when_it_commits() {
     field.seat_after("ab");
     let composition = TextComposition::new("にほん", None);
     field.apply("ab", FOUR, TextFieldOp::Compose(Some(&composition)));
-    assert!(
-        field.is_composing(),
-        "what is still being composed is not cut"
-    );
+    assert!(field.is_composing(), "what is still being composed is not cut");
     let committed = field.apply("ab", FOUR, TextFieldOp::Commit("にほん"));
     assert_eq!(committed.value.as_deref(), Some("abにほ"));
     assert!(!field.is_composing());

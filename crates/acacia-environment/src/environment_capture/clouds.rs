@@ -89,19 +89,9 @@ impl CloudCapture {
         })
     }
 
-    pub(super) fn prepare(
-        &self,
-        gpu: &GpuDevice,
-        field: &CloudField,
-        sky: &Buffer,
-    ) -> Result<BindGroup, GpuError> {
-        self.inputs.prepare(
-            gpu,
-            &field.key.params,
-            &field.noise,
-            &field.weather,
-            Some(sky),
-        )
+    pub(super) fn prepare(&self, gpu: &GpuDevice, field: &CloudField, sky: &Buffer) -> Result<BindGroup, GpuError> {
+        self.inputs
+            .prepare(gpu, &field.key.params, &field.noise, &field.weather, Some(sky))
     }
 
     pub(super) fn dispatch(&self, pass: &mut ComputePass<'_>, inputs: &BindGroup, groups: u32) {

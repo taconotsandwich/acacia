@@ -19,14 +19,7 @@ use super::*;
 #[test]
 fn resolves_declared_event_reads_to_host_type_ids() {
     let er = ["Bumped", "Scored"];
-    let records = [record_ev::<Alpha>(
-        "test_game::Alpha",
-        &[],
-        &[],
-        &[],
-        &[],
-        &er,
-    )];
+    let records = [record_ev::<Alpha>("test_game::Alpha", &[], &[], &[], &[], &er)];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
     resolve_access(&world, &mut registry).expect("resolves");
@@ -44,19 +37,10 @@ fn resolves_declared_event_reads_to_host_type_ids() {
 #[test]
 fn declaring_only_an_event_read_makes_a_script_declared() {
     let er = ["Bumped"];
-    let records = [record_ev::<Alpha>(
-        "test_game::Alpha",
-        &[],
-        &[],
-        &[],
-        &[],
-        &er,
-    )];
+    let records = [record_ev::<Alpha>("test_game::Alpha", &[], &[], &[], &[], &er)];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
-    let entry = registry
-        .get(ScriptTypeId::from_name("test_game::Alpha"))
-        .unwrap();
+    let entry = registry.get(ScriptTypeId::from_name("test_game::Alpha")).unwrap();
     assert!(
         !entry.is_exclusive(),
         "an event read is a declaration; the script is not exclusive"
@@ -81,23 +65,13 @@ fn two_event_readers_do_not_conflict() {
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
     resolve_access(&world, &mut registry).expect("resolves");
-    assert!(
-        !resolved(&registry, "test_game::Alpha")
-            .conflicts_with(resolved(&registry, "test_game::Beta"))
-    );
+    assert!(!resolved(&registry, "test_game::Alpha").conflicts_with(resolved(&registry, "test_game::Beta")));
 }
 
 #[test]
 fn unknown_event_names_script_list_and_name() {
     let er = ["Mystery"];
-    let records = [record_ev::<Alpha>(
-        "test_game::Alpha",
-        &[],
-        &[],
-        &[],
-        &[],
-        &er,
-    )];
+    let records = [record_ev::<Alpha>("test_game::Alpha", &[], &[], &[], &[], &er)];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
     let err = resolve_access(&world, &mut registry).unwrap_err();
@@ -110,10 +84,7 @@ fn unknown_event_names_script_list_and_name() {
         }
     );
     let msg = err.to_string();
-    assert!(
-        msg.contains("event_read") && msg.contains("Mystery"),
-        "{msg}"
-    );
+    assert!(msg.contains("event_read") && msg.contains("Mystery"), "{msg}");
 }
 
 // ---- The allowlist's own behaviour ------------------------------------------
@@ -126,10 +97,7 @@ fn event_registry_maps_derived_names_to_real_type_ids() {
     e.register::<Scored>();
     assert_eq!(e.len(), 2);
     assert_eq!(event_name::<Bumped>(), "Bumped");
-    assert_eq!(
-        e.resolve("Bumped").map(|a| a.type_id()),
-        Some(TypeId::of::<Bumped>())
-    );
+    assert_eq!(e.resolve("Bumped").map(|a| a.type_id()), Some(TypeId::of::<Bumped>()));
     assert!(e.resolve("Absent").is_none());
     // Not the fully-qualified path: a plugin's module path differs from ours.
     assert!(e.resolve(core::any::type_name::<Bumped>()).is_none());
@@ -201,14 +169,12 @@ fn a_batch_is_visible_for_one_swap_then_retired() {
     assert!(e.resolve("Bumped").is_some(), "exposed");
 
     {
-        let batch = read_event_stream::<Bumped>(WorldAccess::from_shared(&world))
-            .expect("stream is registered");
+        let batch = read_event_stream::<Bumped>(WorldAccess::from_shared(&world)).expect("stream is registered");
         assert_eq!(batch.len(), 1);
     }
 
     // The swap needs the world exclusively, which the guard above has released.
     world.swap_events();
-    let retired = read_event_stream::<Bumped>(WorldAccess::from_shared(&world))
-        .expect("stream is registered");
+    let retired = read_event_stream::<Bumped>(WorldAccess::from_shared(&world)).expect("stream is registered");
     assert!(retired.is_empty(), "the batch is retired by the next swap");
 }

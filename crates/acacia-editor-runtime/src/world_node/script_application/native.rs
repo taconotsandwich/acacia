@@ -39,27 +39,19 @@ pub(super) fn prepare(
                 "native script '{name}' cannot be attached or removed by a live field update"
             )));
         }
-        let table = authored.and_then(|value| value.as_table()).ok_or_else(|| {
-            PlayError::backend(format!("native script '{name}' fields must be a table"))
-        })?;
+        let table = authored
+            .and_then(|value| value.as_table())
+            .ok_or_else(|| PlayError::backend(format!("native script '{name}' fields must be a table")))?;
         acacia_node::file::validate_component_table_metadata(table).map_err(PlayError::backend)?;
         let fields = component_fields_without_metadata(table);
-        let payload = acacia_binary::binary_value::encode_table(&fields).map_err(|error| {
-            PlayError::backend(format!(
-                "native script '{name}' fields cannot be encoded: {error}"
-            ))
+        let payload = acacia_binary::binary_value::encode_table(&fields)
+            .map_err(|error| PlayError::backend(format!("native script '{name}' fields cannot be encoded: {error}")))?;
+        let access = entry
+            .field_access()
+            .ok_or_else(|| PlayError::backend(format!("native script '{name}' has no field access bindings")))?;
+        let fields = (access.prepare)(world, Some(entity), component, &payload).map_err(|error| {
+            PlayError::backend(format!("failed to prepare native script '{name}' fields: {error:?}"))
         })?;
-        let access = entry.field_access().ok_or_else(|| {
-            PlayError::backend(format!(
-                "native script '{name}' has no field access bindings"
-            ))
-        })?;
-        let fields =
-            (access.prepare)(world, Some(entity), component, &payload).map_err(|error| {
-                PlayError::backend(format!(
-                    "failed to prepare native script '{name}' fields: {error:?}"
-                ))
-            })?;
         updates.push(PreparedNativeScript {
             name: name.to_owned(),
             component,
@@ -71,11 +63,7 @@ pub(super) fn prepare(
     Ok((managed, updates))
 }
 
-pub(super) fn apply(
-    world: &mut World,
-    entity: Entity,
-    updates: Vec<PreparedNativeScript>,
-) -> Result<(), PlayError> {
+pub(super) fn apply(world: &mut World, entity: Entity, updates: Vec<PreparedNativeScript>) -> Result<(), PlayError> {
     for update in updates {
         world
             .add_boxed_component_by_id(entity, update.component, update.fields)

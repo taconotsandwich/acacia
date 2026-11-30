@@ -5,9 +5,7 @@ use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::processor::registry::AudioProcessorKind;
 use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
-use acacia_benchmark_support::audio_processor_fixture::{
-    Counters, descriptor, parameters, spatial_descriptor,
-};
+use acacia_benchmark_support::audio_processor_fixture::{Counters, descriptor, parameters, spatial_descriptor};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::{Arc, atomic::Ordering};
 
@@ -31,8 +29,7 @@ fn registration_rejection_retains_context_and_ids_survive_world_restarts() {
     drop(registry);
     assert_eq!(counts.released.load(Ordering::Relaxed), 1);
 
-    let descriptor =
-        acacia_benchmark_support::audio_processor_fixture::descriptor(&counts, &parameters);
+    let descriptor = acacia_benchmark_support::audio_processor_fixture::descriptor(&counts, &parameters);
     let mut registry = AudioProcessorRegistry::default();
     // SAFETY: the descriptor and its callbacks follow the SDK contract.
     let second = unsafe { registry.register_dsp("gain", &descriptor, &memory) }.unwrap();
@@ -51,10 +48,7 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
     let mut registry = AudioProcessorRegistry::default();
     let counts = Arc::new(Counters::default());
     // SAFETY: the descriptor and its callbacks follow the SDK contract.
-    let id = unsafe {
-        registry.register_spatializer(&mut audio, "native", &spatial_descriptor(&counts))
-    }
-    .unwrap();
+    let id = unsafe { registry.register_spatializer(&mut audio, "native", &spatial_descriptor(&counts)) }.unwrap();
     audio.set_default_spatializer(Some("native")).unwrap();
     let clip = AudioClip::buffered(Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
     let voice = audio
@@ -70,11 +64,7 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
         registry.get(id).unwrap().live_instances(),
         acacia_audio_spatial::spatial::listeners::MAX_LISTENERS
     );
-    assert!(
-        audio
-            .register_spatializer("native", |_| unreachable!())
-            .is_err()
-    );
+    assert!(audio.register_spatializer("native", |_| unreachable!()).is_err());
     drop(registry.unregister(&mut audio, id).unwrap());
     assert_eq!(counts.released.load(Ordering::Relaxed), 0);
     assert!(registry.get(id).is_err());
@@ -121,9 +111,7 @@ fn spatial_name_conflicts_and_invalid_descriptors_never_take_context_ownership()
     let config = AudioConfig::default();
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(sender, &config);
-    audio
-        .register_spatializer("rust", |_| unreachable!())
-        .unwrap();
+    audio.register_spatializer("rust", |_| unreachable!()).unwrap();
     let mut registry = AudioProcessorRegistry::default();
     let counts = Arc::new(Counters::default());
     let mut descriptor = spatial_descriptor(&counts);
@@ -144,7 +132,5 @@ fn spatial_name_conflicts_and_invalid_descriptors_never_take_context_ownership()
     drop(registry.unregister(&mut audio, id).unwrap());
     assert!(registry.unregister(&mut audio, id).is_err());
     assert_eq!(counts.released.load(Ordering::Relaxed), 1);
-    audio
-        .register_spatializer("native", |_| unreachable!())
-        .unwrap();
+    audio.register_spatializer("native", |_| unreachable!()).unwrap();
 }

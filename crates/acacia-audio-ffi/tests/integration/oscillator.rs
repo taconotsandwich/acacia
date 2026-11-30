@@ -189,10 +189,7 @@ fn oscillator_ffi_creates_fixed_and_attached_spatial_voices_atomically() {
         });
         let mut voice = 0;
         for dimension in [2, 3] {
-            assert_eq!(
-                play_at(dimension, 1.0, Out::from(&mut voice)),
-                StatusCode::Ok
-            );
+            assert_eq!(play_at(dimension, 1.0, Out::from(&mut voice)), StatusCode::Ok);
             let AudioCommand::PlayOscillator { start, .. } = rx.recv().unwrap() else {
                 panic!("missing start")
             };
@@ -200,10 +197,7 @@ fn oscillator_ffi_creates_fixed_and_attached_spatial_voices_atomically() {
                 start.spatial.unwrap().position,
                 glam::Vec3::new(1.0, 2.0, if dimension == 3 { 3.0 } else { 0.0 })
             );
-            assert_eq!(
-                play_attached(entity, dimension, Out::from(&mut voice)),
-                StatusCode::Ok
-            );
+            assert_eq!(play_attached(entity, dimension, Out::from(&mut voice)), StatusCode::Ok);
             assert!(
                 matches!(rx.recv().unwrap(), AudioCommand::PlayOscillator { start, .. } if start.spatial.is_some())
             );
@@ -221,10 +215,7 @@ fn oscillator_ffi_creates_fixed_and_attached_spatial_voices_atomically() {
         );
     })
     .expect("no world is bound");
-    assert_eq!(
-        world.resource::<AudioState>().tracked_audio_sources.len(),
-        2
-    );
+    assert_eq!(world.resource::<AudioState>().tracked_audio_sources.len(), 2);
     assert!(rx.is_empty());
 }
 

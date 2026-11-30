@@ -216,10 +216,7 @@ fn trail_history_spans_the_same_time_at_any_frame_rate() {
     for (a, b) in slow.iter().zip(&fast) {
         assert!((*a - *b).length() < 1e-3, "{slow:?} vs {fast:?}");
     }
-    assert!(
-        (slow[0].x - 1.0).abs() < 1e-4,
-        "the head follows the particle"
-    );
+    assert!((slow[0].x - 1.0).abs() < 1e-4, "the head follows the particle");
     assert!((slow[1].x - 1.0).abs() < 1e-4, "a sample was due at 1.0 s");
     assert!((slow[2].x - 0.875).abs() < 1e-4);
 }

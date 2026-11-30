@@ -20,9 +20,7 @@ pub unsafe extern "C" fn acacia_lightmap_data_values(
             return -1;
         }
     };
-    let Some(data) =
-        acacia_scripting_core::assets::loaded_asset::<acacia_light3d::LightmapData>(handle)
-    else {
+    let Some(data) = acacia_scripting_core::assets::loaded_asset::<acacia_light3d::LightmapData>(handle) else {
         set_last_error("handle is not loaded lightmap data");
         return -1;
     };

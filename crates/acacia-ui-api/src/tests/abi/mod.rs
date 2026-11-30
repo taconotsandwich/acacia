@@ -1,8 +1,8 @@
 //! Codec, layout, and validation behaviour of the ABI spine.
 
 use crate::abi::{
-    AbiEnum, AbiError, AbiRecord, AbiType, AbiUnion, UiBool, UiBool8, UiExtent, UiReserved32,
-    UiUnitScalar, abi_align_up, abi_is_zeroed, abi_max, abi_max_align,
+    AbiEnum, AbiError, AbiRecord, AbiType, AbiUnion, UiBool, UiBool8, UiExtent, UiReserved32, UiUnitScalar,
+    abi_align_up, abi_is_zeroed, abi_max, abi_max_align,
 };
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::ids::{UiCommandId, UiElementId};
@@ -58,15 +58,9 @@ fn a_truncated_buffer_is_rejected_before_decoding() {
 #[test]
 fn non_finite_floats_are_rejected() {
     let bytes = f32::NAN.to_le_bytes();
-    assert!(matches!(
-        f32::abi_read(&bytes),
-        Err(AbiError::NonFinite { .. })
-    ));
+    assert!(matches!(f32::abi_read(&bytes), Err(AbiError::NonFinite { .. })));
     let bytes = f64::INFINITY.to_le_bytes();
-    assert!(matches!(
-        f64::abi_read(&bytes),
-        Err(AbiError::NonFinite { .. })
-    ));
+    assert!(matches!(f64::abi_read(&bytes), Err(AbiError::NonFinite { .. })));
 }
 
 #[test]
@@ -75,10 +69,7 @@ fn constrained_scalars_reject_values_outside_their_range() {
         UiBool::abi_read(&2u32.to_le_bytes()),
         Err(AbiError::NotBoolean { .. })
     ));
-    assert!(matches!(
-        UiBool8::abi_read(&[2]),
-        Err(AbiError::NotBoolean { .. })
-    ));
+    assert!(matches!(UiBool8::abi_read(&[2]), Err(AbiError::NotBoolean { .. })));
     assert!(matches!(
         UiReserved32::abi_read(&1u32.to_le_bytes()),
         Err(AbiError::ReservedNotZero { .. })
@@ -91,10 +82,7 @@ fn constrained_scalars_reject_values_outside_their_range() {
         UiUnitScalar::abi_read(&1.5f32.to_le_bytes()),
         Err(AbiError::OutOfRange { .. })
     ));
-    assert_eq!(
-        UiUnitScalar::abi_read(&1.0f32.to_le_bytes()),
-        Ok(UiUnitScalar::ONE)
-    );
+    assert_eq!(UiUnitScalar::abi_read(&1.0f32.to_le_bytes()), Ok(UiUnitScalar::ONE));
 }
 
 #[test]
@@ -204,10 +192,7 @@ fn a_union_rejects_a_dirty_payload_tail() {
     bytes[tail] = 1;
     assert!(matches!(
         UiValue::abi_read(&bytes),
-        Err(AbiError::ReservedNotZero {
-            field: "payload",
-            ..
-        })
+        Err(AbiError::ReservedNotZero { field: "payload", .. })
     ));
 }
 

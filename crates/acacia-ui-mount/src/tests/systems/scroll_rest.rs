@@ -16,9 +16,7 @@ fn a_programmatic_scroll_nothing_holds_rests_on_the_frame_it_moved() {
             .borrow_mut::<UiDocumentStore>()
             .expect("the store is a resource");
         let state = store.get_mut(entity).expect("the canvas is mounted");
-        let element = state
-            .element_handle("viewport")
-            .expect("the page authors the viewport");
+        let element = state.element_handle("viewport").expect("the page authors the viewport");
         let moved = crate::presentation::try_presentation_set_scroll_offset(
             state,
             stream.as_deref_mut(),
@@ -39,10 +37,7 @@ fn a_programmatic_scroll_nothing_holds_rests_on_the_frame_it_moved() {
         .collect();
     assert_eq!(
         scrolls,
-        [
-            (viewport, UiEventPhase::Update),
-            (viewport, UiEventPhase::End)
-        ]
+        [(viewport, UiEventPhase::Update), (viewport, UiEventPhase::End)]
     );
 }
 

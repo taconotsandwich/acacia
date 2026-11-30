@@ -11,21 +11,11 @@ pub fn overlay_record_value<T: Clone + 'static>(entity: Entity, key: &'static st
     });
 }
 
-pub fn overlay_update_value<T: Default + 'static>(
-    entity: Entity,
-    key: &'static str,
-    update: impl FnOnce(&mut T),
-) {
+pub fn overlay_update_value<T: Default + 'static>(entity: Entity, key: &'static str, update: impl FnOnce(&mut T)) {
     TYPED_OVERLAY.with(|overlay| {
         let mut overlay = overlay.borrow_mut();
-        let value = overlay
-            .entry((entity, key))
-            .or_insert_with(|| Box::new(T::default()));
-        update(
-            value
-                .downcast_mut::<T>()
-                .expect("overlay key must keep its value type"),
-        );
+        let value = overlay.entry((entity, key)).or_insert_with(|| Box::new(T::default()));
+        update(value.downcast_mut::<T>().expect("overlay key must keep its value type"));
     });
 }
 
@@ -42,11 +32,7 @@ pub fn overlay_get_value<T: Clone + 'static>(entity: Entity, key: &'static str) 
     overlay_read_value(entity, key, T::clone)
 }
 
-pub fn overlay_read_value<T: 'static, R>(
-    entity: Entity,
-    key: &'static str,
-    read: impl FnOnce(&T) -> R,
-) -> Option<R> {
+pub fn overlay_read_value<T: 'static, R>(entity: Entity, key: &'static str, read: impl FnOnce(&T) -> R) -> Option<R> {
     TYPED_OVERLAY.with(|o| {
         let map = o.borrow();
         map.get(&(entity, key))?.downcast_ref::<T>().map(read)
@@ -91,20 +77,13 @@ pub fn overlay_get_parent(entity: Entity) -> Option<Option<Entity>> {
 }
 
 /// Record a callback-local component enable write.
-pub fn overlay_record_component_enabled(
-    entity: Entity,
-    component_id: acacia_core::ComponentTypeId,
-    enabled: bool,
-) {
+pub fn overlay_record_component_enabled(entity: Entity, component_id: acacia_core::ComponentTypeId, enabled: bool) {
     super::COMPONENT_ENABLED_OVERLAY.with(|o| {
         o.borrow_mut().insert((entity, component_id), enabled);
     });
 }
 
 /// Read a pending component enable write from this callback.
-pub fn overlay_get_component_enabled(
-    entity: Entity,
-    component_id: acacia_core::ComponentTypeId,
-) -> Option<bool> {
+pub fn overlay_get_component_enabled(entity: Entity, component_id: acacia_core::ComponentTypeId) -> Option<bool> {
     super::COMPONENT_ENABLED_OVERLAY.with(|o| o.borrow().get(&(entity, component_id)).copied())
 }

@@ -8,51 +8,24 @@ mod profile_options;
 fn dlc_check_requires_both_catalogs_and_excludes_node_inputs() {
     assert!(Cli::try_parse_from(["acacia", "check", "--dlc", "dlc"]).is_err());
     assert!(Cli::try_parse_from(["acacia", "check", "--against", "base"]).is_err());
-    let cli =
-        Cli::try_parse_from(["acacia", "check", "--dlc", "dlc", "--against", "base"]).unwrap();
+    let cli = Cli::try_parse_from(["acacia", "check", "--dlc", "dlc", "--against", "base"]).unwrap();
     let Commands::Check(args) = cli.command else {
         panic!("expected check")
     };
     assert_eq!(args.dlc, Some(PathBuf::from("dlc")));
     assert_eq!(args.against, Some(PathBuf::from("base")));
-    assert!(
-        Cli::try_parse_from([
-            "acacia",
-            "check",
-            "world.acacia",
-            "--dlc",
-            "dlc",
-            "--against",
-            "base"
-        ])
-        .is_err()
-    );
+    assert!(Cli::try_parse_from(["acacia", "check", "world.acacia", "--dlc", "dlc", "--against", "base"]).is_err());
 }
 
 #[test]
 fn minimal_cli_commands_parse_without_optional_features() {
-    let new_project = Cli::try_parse_from([
-        "acacia",
-        "new",
-        "my-game",
-        "--template",
-        "sample-3d-minimal",
-    ])
-    .expect("new should remain available without optional features");
-    assert!(
-        matches!(new_project.command, Commands::New { name, template, .. }
-        if name == "my-game" && template == "sample-3d-minimal")
-    );
+    let new_project = Cli::try_parse_from(["acacia", "new", "my-game", "--template", "sample-3d-minimal"])
+        .expect("new should remain available without optional features");
+    assert!(matches!(new_project.command, Commands::New { name, template, .. }
+        if name == "my-game" && template == "sample-3d-minimal"));
 
-    let merge = Cli::try_parse_from([
-        "acacia",
-        "internal",
-        "merge-driver",
-        "base",
-        "ours",
-        "theirs",
-    ])
-    .expect("merge-driver should remain available without optional features");
+    let merge = Cli::try_parse_from(["acacia", "internal", "merge-driver", "base", "ours", "theirs"])
+        .expect("merge-driver should remain available without optional features");
     assert!(matches!(
         merge.command,
         Commands::Internal {
@@ -64,8 +37,8 @@ fn minimal_cli_commands_parse_without_optional_features() {
         .expect("check should remain available without optional features");
     assert!(matches!(validate.command, Commands::Check(_)));
 
-    let packages = Cli::try_parse_from(["acacia", "pkg", "list"])
-        .expect("pkg should remain available without optional features");
+    let packages =
+        Cli::try_parse_from(["acacia", "pkg", "list"]).expect("pkg should remain available without optional features");
     assert!(matches!(
         packages.command,
         Commands::Pkg {
@@ -94,12 +67,11 @@ fn bake_lighting_runs_under_build_with_its_scene_project_and_profile() {
     let cli = Cli::try_parse_from(["acacia", "build", "lighting", "--scene", "room.acacia"])
         .expect("build lighting should parse");
     let Commands::Build {
-        action:
-            Some(BuildAction::Lighting {
-                scene,
-                project,
-                profile,
-            }),
+        action: Some(BuildAction::Lighting {
+            scene,
+            project,
+            profile,
+        }),
         ..
     } = cli.command
     else {
@@ -122,9 +94,7 @@ fn bake_lighting_runs_under_build_with_its_scene_project_and_profile() {
     ])
     .expect("build lighting should parse its options");
     let Commands::Build {
-        action: Some(BuildAction::Lighting {
-            project, profile, ..
-        }),
+        action: Some(BuildAction::Lighting { project, profile, .. }),
         ..
     } = cli.command
     else {
@@ -149,8 +119,7 @@ fn bake_lighting_runs_under_build_with_its_scene_project_and_profile() {
         assert!(Cli::try_parse_from(refused).is_err(), "{refused:?}");
     }
 
-    let cli = Cli::try_parse_from(["acacia", "build", "--profile", "dev"])
-        .expect("a plain build still parses");
+    let cli = Cli::try_parse_from(["acacia", "build", "--profile", "dev"]).expect("a plain build still parses");
     assert!(matches!(cli.command, Commands::Build { action: None, .. }));
 }
 
@@ -167,15 +136,8 @@ fn run_watches_on_request_and_never_during_a_smoke_run() {
 #[cfg(feature = "import")]
 #[test]
 fn import_model_subcommand_parses() {
-    let cli =
-        Cli::try_parse_from(["acacia", "import", "model.fbx"]).expect("source import should parse");
-    assert!(matches!(
-        cli.command,
-        Commands::Import {
-            source: Some(_),
-            ..
-        }
-    ));
+    let cli = Cli::try_parse_from(["acacia", "import", "model.fbx"]).expect("source import should parse");
+    assert!(matches!(cli.command, Commands::Import { source: Some(_), .. }));
 }
 
 #[cfg(feature = "import")]
@@ -209,10 +171,7 @@ fn import_role_flag_and_default_select_the_target_texture_policy() {
     };
     let default_target = acacia_asset::ImportTarget::for_role(&target, role).unwrap();
     assert_eq!(default_target.role(), ImportRole::Client);
-    assert_eq!(
-        default_target.texture_format(),
-        acacia_asset::TextureFormatOverride::Bc
-    );
+    assert_eq!(default_target.texture_format(), acacia_asset::TextureFormatOverride::Bc);
 }
 
 #[test]
@@ -314,15 +273,9 @@ fn build_managed_mode_help_names_both_runtimes() {
         .get_arguments()
         .find(|arg| arg.get_id() == "managed_mode")
         .expect("build has a --managed-mode argument");
-    let help = arg
-        .get_help()
-        .map(|help| help.to_string())
-        .unwrap_or_default();
+    let help = arg.get_help().map(|help| help.to_string()).unwrap_or_default();
     assert!(help.contains("coreclr"), "help should name coreclr: {help}");
-    assert!(
-        help.contains("nativeaot"),
-        "help should name nativeaot: {help}"
-    );
+    assert!(help.contains("nativeaot"), "help should name nativeaot: {help}");
 }
 #[test]
 fn help_uses_the_canonical_command_name_for_windows_executable_paths() {

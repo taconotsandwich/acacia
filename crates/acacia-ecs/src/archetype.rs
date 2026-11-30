@@ -108,11 +108,7 @@ impl Archetypes {
         new_id
     }
 
-    pub(crate) fn register_column(
-        &mut self,
-        type_id: ComponentTypeId,
-        registration: ColumnRegistration,
-    ) {
+    pub(crate) fn register_column(&mut self, type_id: ComponentTypeId, registration: ColumnRegistration) {
         if let Some(existing) = self.column_registrations.get(&type_id) {
             assert!(
                 existing.matches(&registration),
@@ -144,42 +140,25 @@ impl Archetypes {
     /// Check the add-edge cache for the archetype reached by adding `add` to
     /// `source`.
     #[inline]
-    pub fn find_add_target(
-        &self,
-        source: ArchetypeId,
-        add: ComponentTypeId,
-    ) -> Option<ArchetypeId> {
+    pub fn find_add_target(&self, source: ArchetypeId, add: ComponentTypeId) -> Option<ArchetypeId> {
         self.add_edges.get(&(source, add)).copied()
     }
 
     /// Check the remove-edge cache for the archetype reached by removing
     /// `remove` from `source`.
     #[inline]
-    pub fn find_remove_target(
-        &self,
-        source: ArchetypeId,
-        remove: ComponentTypeId,
-    ) -> Option<ArchetypeId> {
+    pub fn find_remove_target(&self, source: ArchetypeId, remove: ComponentTypeId) -> Option<ArchetypeId> {
         self.remove_edges.get(&(source, remove)).copied()
     }
 
     /// Record an add-edge in the cache.
     #[inline]
-    pub fn cache_add_edge(
-        &mut self,
-        source: ArchetypeId,
-        component: ComponentTypeId,
-        target: ArchetypeId,
-    ) {
+    pub fn cache_add_edge(&mut self, source: ArchetypeId, component: ComponentTypeId, target: ArchetypeId) {
         self.add_edges.insert((source, component), target);
     }
 
     #[inline]
-    pub fn find_bundle_add_target(
-        &self,
-        source: ArchetypeId,
-        components: &[ComponentTypeId],
-    ) -> Option<ArchetypeId> {
+    pub fn find_bundle_add_target(&self, source: ArchetypeId, components: &[ComponentTypeId]) -> Option<ArchetypeId> {
         self.bundle_add_edges
             .get(&source)
             .and_then(|edges| edges.get(components))
@@ -201,12 +180,7 @@ impl Archetypes {
 
     /// Record a remove-edge in the cache.
     #[inline]
-    pub fn cache_remove_edge(
-        &mut self,
-        source: ArchetypeId,
-        component: ComponentTypeId,
-        target: ArchetypeId,
-    ) {
+    pub fn cache_remove_edge(&mut self, source: ArchetypeId, component: ComponentTypeId, target: ArchetypeId) {
         self.remove_edges.insert((source, component), target);
     }
 

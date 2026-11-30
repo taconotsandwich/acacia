@@ -3,11 +3,8 @@ use super::*;
 /// Squares at `[0, 1]²` and `[1, 2] x [0, 1]`, the second with area 3.
 fn two_squares(agent_type_id: u32) -> NavMesh2D {
     let square = |min: Vec2| vec![min, min + Vec2::X, min + Vec2::ONE, min + Vec2::Y];
-    NavMesh2D::from_convex_polygons(
-        agent_type_id,
-        &[(square(Vec2::ZERO), 0), (square(Vec2::X), 3)],
-    )
-    .expect("the test mesh is valid")
+    NavMesh2D::from_convex_polygons(agent_type_id, &[(square(Vec2::ZERO), 0), (square(Vec2::X), 3)])
+        .expect("the test mesh is valid")
 }
 
 const START: Vec2 = Vec2::new(0.5, 0.5);
@@ -39,18 +36,12 @@ fn queries_answer_through_the_agent_type_navmesh() {
     world.load_navmesh(2, two_squares(2));
     let query = world.get_query(2).expect("loaded");
 
-    assert_eq!(
-        world.find_path(START, GOAL, 2),
-        query.find_path(START, GOAL)
-    );
+    assert_eq!(world.find_path(START, GOAL, 2), query.find_path(START, GOAL));
     assert_eq!(
         world.sample_position(Vec2::new(0.5, -0.5), 1.0, 2),
         query.sample_position(Vec2::new(0.5, -0.5), 1.0)
     );
-    assert_eq!(
-        world.raycast(START, GOAL, 2),
-        Some(query.raycast(START, GOAL))
-    );
+    assert_eq!(world.raycast(START, GOAL, 2), Some(query.raycast(START, GOAL)));
     assert!(world.is_reachable(START, GOAL, 2));
 }
 
@@ -91,10 +82,7 @@ fn ready_handles_hold_their_path() {
     let mut handle = PathHandle2D::ready(NavPath2D::from_waypoints(vec![START, GOAL], GOAL));
 
     assert!(handle.is_complete());
-    assert_eq!(
-        handle.try_take().map(|path| path.waypoints().len()),
-        Some(2)
-    );
+    assert_eq!(handle.try_take().map(|path| path.waypoints().len()), Some(2));
     assert!(!handle.is_complete());
     assert!(PathHandle2D::ready_empty().wait().is_empty());
 }
@@ -111,14 +99,8 @@ fn synced_area_costs_reach_loaded_and_later_navmeshes() {
 
     world.load_navmesh(5, two_squares(5));
     world.load_navmesh(6, two_squares(6));
-    assert_eq!(
-        world.get_query(5).map(|query| query.area_cost(3)),
-        Some(0.0)
-    );
-    assert_eq!(
-        world.get_query(6).map(|query| query.area_cost(3)),
-        Some(1.0)
-    );
+    assert_eq!(world.get_query(5).map(|query| query.area_cost(3)), Some(0.0));
+    assert_eq!(world.get_query(6).map(|query| query.area_cost(3)), Some(1.0));
     assert!(!world.is_reachable(START, GOAL, 5));
     assert!(world.is_reachable(START, GOAL, 6));
 }

@@ -21,8 +21,7 @@ const EDITOR_PLAY_NATIVE_PAYLOAD_DIRECTORY: &str = "play-native-payload";
 /// resource would make the answer depend on which world happened to be bound at
 /// the instant C# asked, and a miss would silently fall through to the packaged
 /// layout.
-static EDITOR_PLAY_NATIVE_PAYLOAD_PATHS: RwLock<Option<ApplicationNativePayloadPaths>> =
-    RwLock::new(None);
+static EDITOR_PLAY_NATIVE_PAYLOAD_PATHS: RwLock<Option<ApplicationNativePayloadPaths>> = RwLock::new(None);
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct ApplicationNativePayloadPaths {
@@ -112,12 +111,10 @@ const FFI_ERROR_ENUM: u8 = u8::MAX;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_get_frame_update_mode() -> u8 {
-    access::read_resource::<FrameDemand, _>(|demand| demand.update_mode() as u8).unwrap_or_else(
-        |_| {
-            set_last_error("application frame demand resource is unavailable");
-            FFI_ERROR_ENUM
-        },
-    )
+    access::read_resource::<FrameDemand, _>(|demand| demand.update_mode() as u8).unwrap_or_else(|_| {
+        set_last_error("application frame demand resource is unavailable");
+        FFI_ERROR_ENUM
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -133,12 +130,10 @@ pub extern "C" fn acacia_application_set_frame_update_mode(mode: u8) -> StatusCo
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_get_frame_render_mode() -> u8 {
-    access::read_resource::<FrameDemand, _>(|demand| demand.render_mode() as u8).unwrap_or_else(
-        |_| {
-            set_last_error("application frame demand resource is unavailable");
-            FFI_ERROR_ENUM
-        },
-    )
+    access::read_resource::<FrameDemand, _>(|demand| demand.render_mode() as u8).unwrap_or_else(|_| {
+        set_last_error("application frame demand resource is unavailable");
+        FFI_ERROR_ENUM
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -189,10 +184,7 @@ fn frame_demand_status(request: impl FnOnce(&FrameDemand)) -> StatusCode {
 /// `out_buf` must be null or point to at least `out_capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_application_native_library_directory(
-    out_buf: *mut u8,
-    out_capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_application_native_library_directory(out_buf: *mut u8, out_capacity: i32) -> i32 {
     // SAFETY: C# passes `out_buf` as `out_capacity` writable bytes, or null to query the length.
     let out = match unsafe { query_out_slice(out_buf, out_capacity) } {
         Ok(out) => out,
@@ -202,12 +194,7 @@ pub unsafe extern "C" fn acacia_application_native_library_directory(
         }
     };
     let paths = active_native_payload_paths();
-    write_path(
-        paths
-            .as_ref()
-            .map(|paths| paths.library_directory.as_path()),
-        out,
-    )
+    write_path(paths.as_ref().map(|paths| paths.library_directory.as_path()), out)
 }
 
 /// Return the native-resource directory as UTF-8.
@@ -220,10 +207,7 @@ pub unsafe extern "C" fn acacia_application_native_library_directory(
 /// `out_buf` must be null or point to at least `out_capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_application_native_resource_directory(
-    out_buf: *mut u8,
-    out_capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_application_native_resource_directory(out_buf: *mut u8, out_capacity: i32) -> i32 {
     // SAFETY: C# passes `out_buf` as `out_capacity` writable bytes, or null to query the length.
     let out = match unsafe { query_out_slice(out_buf, out_capacity) } {
         Ok(out) => out,
@@ -233,12 +217,7 @@ pub unsafe extern "C" fn acacia_application_native_resource_directory(
         }
     };
     let paths = active_native_payload_paths();
-    write_path(
-        paths
-            .as_ref()
-            .map(|paths| paths.resource_directory.as_path()),
-        out,
-    )
+    write_path(paths.as_ref().map(|paths| paths.resource_directory.as_path()), out)
 }
 
 fn store_native_payload_paths(paths: Option<ApplicationNativePayloadPaths>) {

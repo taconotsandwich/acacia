@@ -6,12 +6,8 @@ use crate::core::net::ConnectionId;
 
 use super::error::NetworkEntityError;
 use super::id::NetworkEntityId;
-use super::state::{
-    EntityMapping, InboundEntityDomain, InboundEntityLeaseState, MappingOwnership, PeerMappings,
-};
-use super::{
-    MAX_NETWORK_ENTITY_MAPPINGS, MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER, MAX_NETWORK_ENTITY_PEERS,
-};
+use super::state::{EntityMapping, InboundEntityDomain, InboundEntityLeaseState, MappingOwnership, PeerMappings};
+use super::{MAX_NETWORK_ENTITY_MAPPINGS, MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER, MAX_NETWORK_ENTITY_PEERS};
 
 pub struct NetworkEntityMappings {
     pub(super) by_peer: HashMap<ConnectionId, PeerMappings>,
@@ -30,10 +26,7 @@ impl NetworkEntityMappings {
         }
     }
 
-    pub fn bind_shared_local_registry(
-        &mut self,
-        registry_instance: u64,
-    ) -> Result<(), NetworkEntityError> {
+    pub fn bind_shared_local_registry(&mut self, registry_instance: u64) -> Result<(), NetworkEntityError> {
         if registry_instance == 0 {
             return Err(NetworkEntityError::RegistryInstanceSpaceExhausted);
         }
@@ -98,11 +91,7 @@ impl NetworkEntityMappings {
             },
         );
         mappings.by_local.insert(entity, network_id);
-        let previous = self
-            .owners_by_local
-            .entry(entity)
-            .or_default()
-            .insert(peer, network_id);
+        let previous = self.owners_by_local.entry(entity).or_default().insert(peer, network_id);
         debug_assert!(previous.is_none());
         self.total += 1;
         Ok(())
@@ -168,11 +157,7 @@ impl NetworkEntityMappings {
             },
         );
         mappings.by_local.insert(entity, network_id);
-        let previous = self
-            .owners_by_local
-            .entry(entity)
-            .or_default()
-            .insert(peer, network_id);
+        let previous = self.owners_by_local.entry(entity).or_default().insert(peer, network_id);
         debug_assert!(previous.is_none());
         self.total += 1;
         Ok(())
@@ -208,14 +193,10 @@ impl NetworkEntityMappings {
                     .get(owner)
                     .and_then(|mappings| mappings.by_network.get(owner_network_id))
                     .map(|mapping| mapping.ownership)?;
-                (!allow_shared_local || !matches!(ownership, MappingOwnership::SharedLocal))
-                    .then_some(*owner)
+                (!allow_shared_local || !matches!(ownership, MappingOwnership::SharedLocal)).then_some(*owner)
             });
             if let Some(owner) = conflict {
-                return Err(NetworkEntityError::DuplicateLocalEntity {
-                    peer: owner,
-                    entity,
-                });
+                return Err(NetworkEntityError::DuplicateLocalEntity { peer: owner, entity });
             }
         }
         Ok(())
@@ -255,9 +236,7 @@ impl NetworkEntityMappings {
         };
         match mapping.ownership {
             MappingOwnership::Inbound { .. } => Ok(mapping.ownership.inbound_state(domain)),
-            MappingOwnership::SharedLocal => {
-                Err(NetworkEntityError::ExpectedInboundMapping { peer, network_id })
-            }
+            MappingOwnership::SharedLocal => Err(NetworkEntityError::ExpectedInboundMapping { peer, network_id }),
         }
     }
 
@@ -311,19 +290,12 @@ impl NetworkEntityMappings {
         Ok(true)
     }
 
-    pub fn check_capacity(
-        &self,
-        peer: ConnectionId,
-        additional: usize,
-    ) -> Result<(), NetworkEntityError> {
+    pub fn check_capacity(&self, peer: ConnectionId, additional: usize) -> Result<(), NetworkEntityError> {
         if additional == 0 {
             return Ok(());
         }
         let peer_len = self.peer_len(peer);
-        if peer_len == 0
-            && !self.by_peer.contains_key(&peer)
-            && self.by_peer.len() >= MAX_NETWORK_ENTITY_PEERS
-        {
+        if peer_len == 0 && !self.by_peer.contains_key(&peer) && self.by_peer.len() >= MAX_NETWORK_ENTITY_PEERS {
             return Err(NetworkEntityError::PeerLimit);
         }
         if peer_len.saturating_add(additional) > MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER {
@@ -349,14 +321,10 @@ impl NetworkEntityMappings {
     }
 
     pub fn inbound_identity(&self, entity: Entity) -> Option<(ConnectionId, NetworkEntityId)> {
-        self.owners_by_local
-            .get(&entity)?
-            .iter()
-            .find_map(|(peer, id)| {
-                let mapping = self.by_peer.get(peer)?.by_network.get(id)?;
-                matches!(mapping.ownership, MappingOwnership::Inbound { active, .. } if active != 0)
-                    .then_some((*peer, *id))
-            })
+        self.owners_by_local.get(&entity)?.iter().find_map(|(peer, id)| {
+            let mapping = self.by_peer.get(peer)?.by_network.get(id)?;
+            matches!(mapping.ownership, MappingOwnership::Inbound { active, .. } if active != 0).then_some((*peer, *id))
+        })
     }
 
     pub fn pairs(&self, peer: ConnectionId) -> Vec<(NetworkEntityId, Entity)> {
@@ -375,11 +343,7 @@ impl NetworkEntityMappings {
         pairs
     }
 
-    pub fn inbound_pairs(
-        &self,
-        peer: ConnectionId,
-        domain: InboundEntityDomain,
-    ) -> Vec<(NetworkEntityId, Entity)> {
+    pub fn inbound_pairs(&self, peer: ConnectionId, domain: InboundEntityDomain) -> Vec<(NetworkEntityId, Entity)> {
         let mut pairs = self
             .by_peer
             .get(&peer)

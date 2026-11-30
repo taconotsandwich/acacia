@@ -1,16 +1,15 @@
 use super::{
-    EDITOR_DECLARATIONS, EditorAssetAction, EditorAssetPreviewProvider, EditorCommand,
-    EditorComponentEditor, EditorComponentType, EditorDeclaration, EditorDeclarationKind,
-    EditorGizmoDrawer, EditorHook, EditorMenuItem, EditorNodeCreation, EditorOverlay,
-    EditorSettingsPage, EditorShortcut, EditorTool, EditorWindow, EditorWindowInstances,
+    EDITOR_DECLARATIONS, EditorAssetAction, EditorAssetPreviewProvider, EditorCommand, EditorComponentEditor,
+    EditorComponentType, EditorDeclaration, EditorDeclarationKind, EditorGizmoDrawer, EditorHook, EditorMenuItem,
+    EditorNodeCreation, EditorOverlay, EditorSettingsPage, EditorShortcut, EditorTool, EditorWindow,
+    EditorWindowInstances,
 };
 
 use acacia_script_manifest::editor::{
-    AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
-    ComponentEditorDeclaration, ComponentTypeDeclaration, DeclarationLevel, EDITOR_HOOK_KINDS,
-    EditorHookDeclaration, EditorOverlayDeclaration, EditorSettingsPageDeclaration,
-    EditorToolDeclaration, EditorWindowDeclaration, GizmoDrawerDeclaration, GraphSchemaDeclaration,
-    ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
+    AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration, ComponentEditorDeclaration,
+    ComponentTypeDeclaration, DeclarationLevel, EDITOR_HOOK_KINDS, EditorHookDeclaration, EditorOverlayDeclaration,
+    EditorSettingsPageDeclaration, EditorToolDeclaration, EditorWindowDeclaration, GizmoDrawerDeclaration,
+    GraphSchemaDeclaration, ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
     NodeCreationDeclaration, ShortcutDeclaration,
 };
 use alloc::borrow::Cow;
@@ -22,10 +21,7 @@ pub fn editor_declarations_json() -> Result<String, serde_json::Error> {
 }
 
 /// Encode `entries`, declared at `level`, as the startup declaration document.
-pub fn declarations_json(
-    entries: &[EditorDeclaration],
-    level: DeclarationLevel,
-) -> Result<String, serde_json::Error> {
+pub fn declarations_json(entries: &[EditorDeclaration], level: DeclarationLevel) -> Result<String, serde_json::Error> {
     serde_json::to_string(&declarations_from(entries, level))
 }
 
@@ -36,10 +32,7 @@ pub fn declarations_json(
 /// order; because the key leads with the kind, each list comes out sorted by
 /// the rest of the key without a second pass. Hooks then take the run order:
 /// by hook kind and `order`, ties kept in that name order.
-pub fn declarations_from(
-    entries: &[EditorDeclaration],
-    level: DeclarationLevel,
-) -> ManagedEditorDeclarations {
+pub fn declarations_from(entries: &[EditorDeclaration], level: DeclarationLevel) -> ManagedEditorDeclarations {
     let sorted = ordered_declarations(entries);
 
     let mut document = ManagedEditorDeclarations::default();
@@ -47,13 +40,15 @@ pub fn declarations_from(
     for entry in &sorted {
         plugins.push(entry.plugin);
         match &entry.kind {
-            EditorDeclarationKind::AgenticTool(tool) => document.agentic_tools.push(
-                acacia_script_manifest::editor::AgenticToolDeclaration {
-                    name: tool.name.into(),
-                    description: tool.description.into(),
-                    kind: if tool.query { "query" } else { "mutation" }.into(),
-                },
-            ),
+            EditorDeclarationKind::AgenticTool(tool) => {
+                document
+                    .agentic_tools
+                    .push(acacia_script_manifest::editor::AgenticToolDeclaration {
+                        name: tool.name.into(),
+                        description: tool.description.into(),
+                        kind: if tool.query { "query" } else { "mutation" }.into(),
+                    })
+            }
             EditorDeclarationKind::Window(window) => document.windows.push(window_of(window)),
             EditorDeclarationKind::Command(command) => document.commands.push(command_of(command)),
             EditorDeclarationKind::MenuItem(item) => document.menu_items.push(menu_item_of(item)),
@@ -74,28 +69,22 @@ pub fn declarations_from(
             }
             EditorDeclarationKind::Overlay(overlay) => document.overlays.push(overlay_of(overlay)),
             EditorDeclarationKind::ComponentEditor(editor) => {
-                document
-                    .component_editors
-                    .push(component_editor_of(editor, level));
+                document.component_editors.push(component_editor_of(editor, level));
             }
             EditorDeclarationKind::FieldDrawer(drawer) => {
-                document.field_drawers.push(
-                    acacia_script_manifest::editor::FieldDrawerDeclaration {
+                document
+                    .field_drawers
+                    .push(acacia_script_manifest::editor::FieldDrawerDeclaration {
                         attribute: crate::inspector_attribute_key(drawer.attribute),
                         drawer_type: drawer.drawer_type.into(),
                         level,
-                    },
-                );
+                    });
             }
             EditorDeclarationKind::BuildProcessor(processor) => {
-                document
-                    .build_processors
-                    .push(processor_of(processor.type_name));
+                document.build_processors.push(processor_of(processor.type_name));
             }
             EditorDeclarationKind::AssetPostprocessor(processor) => {
-                document
-                    .asset_postprocessors
-                    .push(processor_of(processor.type_name));
+                document.asset_postprocessors.push(processor_of(processor.type_name));
             }
             EditorDeclarationKind::Hook(hook) => document.hooks.push(hook_of(hook)),
             EditorDeclarationKind::GizmoDrawer(drawer) => document.gizmos.push(gizmo_of(drawer)),
@@ -152,9 +141,7 @@ fn ordering_key(entry: &EditorDeclaration) -> (u8, Cow<'static, str>, &'static s
         EditorDeclarationKind::GraphSchema(schema) => (16, schema.domain, ""),
     };
     let primary = match entry.kind {
-        EditorDeclarationKind::FieldDrawer(drawer) => {
-            Cow::Owned(crate::inspector_attribute_key(drawer.attribute))
-        }
+        EditorDeclarationKind::FieldDrawer(drawer) => Cow::Owned(crate::inspector_attribute_key(drawer.attribute)),
         _ => Cow::Borrowed(primary),
     };
     (kind, primary, secondary, entry.plugin)
@@ -167,12 +154,8 @@ fn window_of(window: &EditorWindow) -> EditorWindowDeclaration {
         category: window.category.to_string(),
         default_dock_area: window.default_dock_area.to_string(),
         instances: match window.instances {
-            EditorWindowInstances::Single => {
-                acacia_script_manifest::editor::EditorWindowInstances::Single
-            }
-            EditorWindowInstances::Multiple => {
-                acacia_script_manifest::editor::EditorWindowInstances::Multiple
-            }
+            EditorWindowInstances::Single => acacia_script_manifest::editor::EditorWindowInstances::Single,
+            EditorWindowInstances::Multiple => acacia_script_manifest::editor::EditorWindowInstances::Multiple,
         },
         opens: window
             .opens
@@ -249,9 +232,7 @@ fn asset_action_of(action: &EditorAssetAction) -> AssetActionDeclaration {
     }
 }
 
-fn asset_preview_provider_of(
-    provider: &EditorAssetPreviewProvider,
-) -> AssetPreviewProviderDeclaration {
+fn asset_preview_provider_of(provider: &EditorAssetPreviewProvider) -> AssetPreviewProviderDeclaration {
     AssetPreviewProviderDeclaration {
         id: provider.id.to_string(),
         display_name: provider.display_name.to_string(),
@@ -269,10 +250,7 @@ fn overlay_of(overlay: &EditorOverlay) -> EditorOverlayDeclaration {
     }
 }
 
-fn component_editor_of(
-    editor: &EditorComponentEditor,
-    level: DeclarationLevel,
-) -> ComponentEditorDeclaration {
+fn component_editor_of(editor: &EditorComponentEditor, level: DeclarationLevel) -> ComponentEditorDeclaration {
     ComponentEditorDeclaration {
         component_type: editor.component_type.to_string(),
         editor_type: editor.editor_type.to_string(),

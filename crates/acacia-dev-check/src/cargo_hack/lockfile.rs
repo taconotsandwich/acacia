@@ -9,10 +9,8 @@ pub(super) struct Lockfile {
 impl Lockfile {
     pub(super) fn read(root: &Path) -> Result<Self, String> {
         let path = root.join("Cargo.lock");
-        let text = std::fs::read_to_string(&path)
-            .map_err(|error| format!("read {}: {error}", path.display()))?;
-        let value: toml::Value =
-            toml::from_str(&text).map_err(|error| format!("parse {}: {error}", path.display()))?;
+        let text = std::fs::read_to_string(&path).map_err(|error| format!("read {}: {error}", path.display()))?;
+        let value: toml::Value = toml::from_str(&text).map_err(|error| format!("parse {}: {error}", path.display()))?;
         let entries = value
             .get("package")
             .and_then(toml::Value::as_array)
@@ -21,18 +19,9 @@ impl Lockfile {
         for entry in entries {
             let name = required(entry, "name")?;
             let version = required(entry, "version")?;
-            let source = entry
-                .get("source")
-                .and_then(toml::Value::as_str)
-                .unwrap_or("");
-            let checksum = entry
-                .get("checksum")
-                .and_then(toml::Value::as_str)
-                .map(str::to_owned);
-            packages.insert(
-                [name.to_owned(), version.to_owned(), source.to_owned()],
-                checksum,
-            );
+            let source = entry.get("source").and_then(toml::Value::as_str).unwrap_or("");
+            let checksum = entry.get("checksum").and_then(toml::Value::as_str).map(str::to_owned);
+            packages.insert([name.to_owned(), version.to_owned(), source.to_owned()], checksum);
         }
         Ok(Self { packages })
     }

@@ -10,16 +10,13 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_gpu::{
-    Handle, RenderTextureFormat, RenderTextureRegistry, RuntimeTextureFormat, Tex2DRegistry,
-    TextureHandle, TextureStore,
+    Handle, RenderTextureFormat, RenderTextureRegistry, RuntimeTextureFormat, Tex2DRegistry, TextureHandle,
+    TextureStore,
 };
 use acacia_ui_core::{CompiledUiDocument, DomTree};
 use acacia_ui_paint::{UiDynamicImageSources, UiDynamicSourceId, UiImageSource};
 
-use super::{
-    UiElementImage, UiElementImageRefusal, UiElementImages, set_element_image,
-    ui_element_image_system,
-};
+use super::{UiElementImage, UiElementImageRefusal, UiElementImages, set_element_image, ui_element_image_system};
 use crate::UiElementId;
 use crate::mounted::{MountedUiInstance, UiDocumentStore, UiHandleRefusal};
 
@@ -54,11 +51,7 @@ impl Harness {
         world.insert_resource(store);
         world.insert_resource(RenderTextureRegistry::new());
         world.insert_resource(Tex2DRegistry::new());
-        Self {
-            world,
-            canvas,
-            element,
-        }
+        Self { world, canvas, element }
     }
 
     fn target(&mut self, format: RenderTextureFormat) -> u64 {
@@ -81,9 +74,7 @@ impl Harness {
     /// when `uploaded`: nothing here draws, so none has to exist.
     fn texture(&mut self, format: RuntimeTextureFormat, uploaded: bool) -> u64 {
         let registry = self.world.resource_mut::<Tex2DRegistry>();
-        let handle = registry
-            .create(4, 2, format)
-            .expect("a texture with area is created");
+        let handle = registry.create(4, 2, format).expect("a texture with area is created");
         if uploaded {
             registry
                 .get_mut(handle)
@@ -182,10 +173,7 @@ fn refusals_leave_the_element_as_it_was() {
         Err(UiElementImageRefusal::UnknownRenderTexture)
     );
     let hdr = harness.target(RenderTextureFormat::RGBA16Float);
-    assert_eq!(
-        harness.show(hdr),
-        Err(UiElementImageRefusal::UnsupportedFormat)
-    );
+    assert_eq!(harness.show(hdr), Err(UiElementImageRefusal::UnsupportedFormat));
     assert_eq!(harness.drawn(), None);
 
     let target = harness.target(RenderTextureFormat::Default);
@@ -207,9 +195,7 @@ fn refusals_leave_the_element_as_it_was() {
             harness.element,
             Some(UiElementImage::RenderTexture(target)),
         ),
-        Err(UiElementImageRefusal::Handle(
-            UiHandleRefusal::ForeignInstance
-        ))
+        Err(UiElementImageRefusal::Handle(UiHandleRefusal::ForeignInstance))
     );
     assert_eq!(harness.drawn(), None);
     assert_eq!(harness.sources(), 0);
@@ -222,10 +208,7 @@ fn refusals_leave_the_element_as_it_was() {
         .get_mut(harness.canvas)
         .expect("the canvas is mounted")
         .set_image_source_at(IMAGE, Some(attached.clone()));
-    assert_eq!(
-        harness.show(target),
-        Err(UiElementImageRefusal::AlreadyAttached)
-    );
+    assert_eq!(harness.show(target), Err(UiElementImageRefusal::AlreadyAttached));
     assert_eq!(harness.set(None), Ok(()));
     assert_eq!(harness.drawn(), Some(attached));
     assert_eq!(harness.sources(), 0);
@@ -289,10 +272,7 @@ fn a_source_does_not_outlive_its_canvas_or_its_element() {
 
     // Unmounting lets go of everything the canvas showed.
     assert_eq!(harness.show(target), Ok(()));
-    harness
-        .world
-        .resource_mut::<UiDocumentStore>()
-        .remove(harness.canvas);
+    harness.world.resource_mut::<UiDocumentStore>().remove(harness.canvas);
     ui_element_image_system(&mut harness.world);
     assert_eq!(harness.sources(), 0);
     assert_eq!(harness.shown(), None);
@@ -309,10 +289,7 @@ fn an_element_shows_an_uploaded_texture_until_the_texture_is_destroyed() {
     let drawn = harness.drawn();
     assert_eq!(harness.set(Some(UiElementImage::Texture(texture))), Ok(()));
     assert_eq!(harness.drawn(), drawn);
-    assert_eq!(
-        harness.drawn(),
-        Some(UiImageSource::Dynamic(harness.source()))
-    );
+    assert_eq!(harness.drawn(), Some(UiImageSource::Dynamic(harness.source())));
     assert_eq!(harness.sources(), 1);
     assert_eq!(harness.shown(), Some(UiElementImage::Texture(texture)));
 
@@ -340,10 +317,7 @@ fn a_texture_paint_cannot_show_is_refused() {
         (half, UiElementImageRefusal::UnsupportedFormat),
         (pending, UiElementImageRefusal::NotUploaded),
     ] {
-        assert_eq!(
-            harness.set(Some(UiElementImage::Texture(bits))),
-            Err(refusal)
-        );
+        assert_eq!(harness.set(Some(UiElementImage::Texture(bits))), Err(refusal));
     }
     harness.world.remove_resource::<Tex2DRegistry>();
     assert_eq!(

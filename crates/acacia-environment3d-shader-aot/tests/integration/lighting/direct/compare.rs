@@ -68,10 +68,7 @@ impl Tally {
         want: &[DVec3],
         allowance: Allowance,
     ) {
-        let peak = want
-            .iter()
-            .map(|want| want.max_element())
-            .fold(0.0, f64::max);
+        let peak = want.iter().map(|want| want.max_element()).fold(0.0, f64::max);
         let (light, finish) = subject;
         let worst = self.worst.entry(subject).or_default();
         for ((x, y), want) in probes(lit.width, lit.height).zip(want) {
@@ -79,8 +76,7 @@ impl Tally {
             for channel in 0..3 {
                 let (got, want) = (got[channel], want[channel]);
                 let error = (got - want).abs();
-                let allowed =
-                    allowance.relative * want + allowance.of_peak * peak + allowance.floor;
+                let allowed = allowance.relative * want + allowance.of_peak * peak + allowance.floor;
                 let ratio = error / allowed;
                 if want > 0.1 * peak {
                     worst.relative = worst.relative.max(error / want);

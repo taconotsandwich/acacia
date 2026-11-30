@@ -10,11 +10,7 @@ pub(super) fn preflight(
     for target in &selection.targets {
         let unavailable = target.capabilities.iter().find_map(|name| {
             let capability = &selection.capabilities[name];
-            ((!capability.platforms.is_empty()
-                && !capability
-                    .platforms
-                    .iter()
-                    .any(|os| os == std::env::consts::OS))
+            ((!capability.platforms.is_empty() && !capability.platforms.iter().any(|os| os == std::env::consts::OS))
                 || (!capability.architectures.is_empty()
                     && !capability
                         .architectures
@@ -56,19 +52,9 @@ pub(super) fn preflight(
             if !probes.contains_key(probe) {
                 let output = Command::new("cargo")
                     .current_dir(root)
-                    .args([
-                        "run",
-                        "--locked",
-                        "--quiet",
-                        "-p",
-                        "acacia-dev-probe",
-                        "--",
-                        probe,
-                    ])
+                    .args(["run", "--locked", "--quiet", "-p", "acacia-dev-probe", "--", probe])
                     .output()
-                    .map_err(|error| {
-                        format!("{}: program cargo capability {probe}: {error}", target.id)
-                    })?;
+                    .map_err(|error| format!("{}: program cargo capability {probe}: {error}", target.id))?;
                 match output.status.code() {
                     Some(0) => {
                         probes.insert(probe.clone(), true);

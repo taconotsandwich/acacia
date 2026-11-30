@@ -38,10 +38,7 @@ fn accepts_declared_names_snake_case_and_declared_integers() {
     for written in ["\"PingPong\"", "\"ping_pong\"", "1"] {
         assert_eq!(parse(written).unwrap(), Example::PingPong, "{written}");
     }
-    assert_eq!(
-        parse("\"PingPongReverse\"").unwrap(),
-        Example::PingPongReverse
-    );
+    assert_eq!(parse("\"PingPongReverse\"").unwrap(), Example::PingPongReverse);
     assert_eq!(parse("0").unwrap(), Example::Forward);
 }
 

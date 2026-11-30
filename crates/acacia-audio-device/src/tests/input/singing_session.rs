@@ -43,8 +43,7 @@ impl Session {
         let audio = AudioState::new(sender, &config);
         let memory = audio.memory();
         let clock = audio.clock_handle();
-        let mut mixer =
-            MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
+        let mut mixer = MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
         mixer.clock = Arc::clone(&clock);
         let (writer, reader) = capture_ring(BLOCK * 8, 1, RATE, clock, &memory).unwrap();
         let input = AudioInputSession::with_capture(reader, format(RATE, 1, RATE, 1)).unwrap();
@@ -144,18 +143,14 @@ fn a_minute_of_recording_and_monitoring_survives_backing_edits_and_interruption(
                 let revision = acacia_audio_io::session::Session::for_clock(&clock)
                     .interruption_ended(true)
                     .unwrap();
-                acacia_audio_io::session::Session::for_clock(&clock)
-                    .complete_resume(revision, Ok(()));
+                acacia_audio_io::session::Session::for_clock(&clock).complete_resume(revision, Ok(()));
             }
             if second.is_multiple_of(4) {
                 session
                     .audio
                     .set_tempo(backing, [0.8, 1.25, 1.0][second / 4 % 3])
                     .unwrap();
-                session
-                    .audio
-                    .set_loop_region(backing, Some(12_000..84_000))
-                    .unwrap();
+                session.audio.set_loop_region(backing, Some(12_000..84_000)).unwrap();
                 session.audio.seek(backing, 0.5).unwrap();
             }
             session.apply_commands();
@@ -208,10 +203,7 @@ fn a_minute_of_recording_and_monitoring_survives_backing_edits_and_interruption(
     assert_eq!(captured, RATE as usize * (SECONDS - 1));
     assert_eq!(discontinuities, 1);
     assert!(backing_energy > 100.0);
-    assert_eq!(
-        session.input.diagnostics(),
-        AudioInputDiagnostics::default()
-    );
+    assert_eq!(session.input.diagnostics(), AudioInputDiagnostics::default());
     assert_eq!(session.input.position().consumed, captured as u64);
     assert_eq!(memory.usage(None).reserved_bytes, admitted);
     let take = recording.finish();
@@ -223,10 +215,7 @@ fn a_minute_of_recording_and_monitoring_survives_backing_edits_and_interruption(
         panic!("recorded clip must own buffered PCM")
     };
     assert_eq!(samples.as_ref(), expected);
-    session
-        .input
-        .stop_monitor(&mut session.audio, Fade::NONE)
-        .unwrap();
+    session.input.stop_monitor(&mut session.audio, Fade::NONE).unwrap();
     session.audio.stop(backing, Fade::NONE).unwrap();
     session.apply_commands();
     session.input.stop();
@@ -319,17 +308,9 @@ fn selected_input_channel_is_shared_by_reads_subscribers_recordings_and_monitori
         session.mixer.render(&mut output, BLOCK, 2, RATE);
         session.audio.clock_handle().advance(BLOCK as u64);
         if block > 4 {
-            assert!(
-                output
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .enumerate()
-                    .all(|(offset, frame)| {
-                        (frame[1] - microphone(start - BLOCK + offset)).abs() < 1e-6
-                            && frame[0].abs() < 1e-6
-                    })
-            );
+            assert!(output.as_chunks::<2>().0.iter().enumerate().all(|(offset, frame)| {
+                (frame[1] - microphone(start - BLOCK + offset)).abs() < 1e-6 && frame[0].abs() < 1e-6
+            }));
         }
     }
     let take = recording.finish();

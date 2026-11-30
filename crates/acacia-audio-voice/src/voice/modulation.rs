@@ -104,11 +104,7 @@ impl Modulator {
         }
     }
 
-    pub fn send(
-        bus: acacia_audio_core::BusId,
-        tap: acacia_audio_clock::SendTap,
-        source: ModulatorSource,
-    ) -> Self {
+    pub fn send(bus: acacia_audio_core::BusId, tap: acacia_audio_clock::SendTap, source: ModulatorSource) -> Self {
         Self {
             target: ModulationTarget::SendLevel { bus, tap },
             source,
@@ -235,16 +231,13 @@ pub enum ModulatorSource {
 impl ModulatorSource {
     pub fn bounds(&self) -> (f32, f32) {
         match *self {
-            Self::Lfo { min, max, .. }
-            | Self::Random { min, max, .. }
-            | Self::Sidechain { min, max, .. } => (min, max),
+            Self::Lfo { min, max, .. } | Self::Random { min, max, .. } | Self::Sidechain { min, max, .. } => (min, max),
             Self::Ahdsr { .. } => (0.0, 1.0),
         }
     }
     pub fn validate(&self) -> Result<(), acacia_audio_core::AudioError> {
-        let range = |min: f32, max: f32| {
-            min.is_finite() && max.is_finite() && -16.0 <= min && min <= max && max <= 16.0
-        };
+        let range =
+            |min: f32, max: f32| min.is_finite() && max.is_finite() && -16.0 <= min && min <= max && max <= 16.0;
         let rate = |value: f32| value.is_finite() && (0.0..=1000.0).contains(&value);
         let valid = match *self {
             Self::Sidechain {
@@ -272,12 +265,7 @@ impl ModulatorSource {
                 min,
                 max,
                 ..
-            } => {
-                range(min, max)
-                    && rate(frequency_hz)
-                    && frequency_hz > 0.0
-                    && (0.0..1.0).contains(&phase)
-            }
+            } => range(min, max) && rate(frequency_hz) && frequency_hz > 0.0 && (0.0..1.0).contains(&phase),
             Self::Ahdsr {
                 attack,
                 hold,
@@ -290,9 +278,7 @@ impl ModulatorSource {
                     .all(|v| v.is_finite() && (0.0..=86400.0).contains(v))
                     && (0.0..=1.0).contains(&sustain)
             }
-            Self::Random {
-                min, max, rate_hz, ..
-            } => range(min, max) && rate(rate_hz),
+            Self::Random { min, max, rate_hz, .. } => range(min, max) && rate(rate_hz),
         };
         if valid {
             Ok(())
@@ -370,8 +356,7 @@ impl ModulatorState {
         self.definition.combination
     }
     pub fn key_off(&mut self) {
-        if self.release.is_none() && matches!(self.definition.source, ModulatorSource::Ahdsr { .. })
-        {
+        if self.release.is_none() && matches!(self.definition.source, ModulatorSource::Ahdsr { .. }) {
             self.release = Some((self.seconds, self.value()));
         }
     }
@@ -390,9 +375,7 @@ impl ModulatorState {
                 let value = ((level - floor_db) / (ceiling_db - floor_db)).clamp(0.0, 1.0);
                 min + (max - min) * if invert { 1.0 - value } else { value }
             }
-            ModulatorSource::Lfo {
-                waveform, min, max, ..
-            } => {
+            ModulatorSource::Lfo { waveform, min, max, .. } => {
                 let value = match waveform {
                     LfoWaveform::Sine => 0.5 - 0.5 * (self.phase * std::f64::consts::TAU).cos(),
                     LfoWaveform::Triangle => 1.0 - (2.0 * self.phase - 1.0).abs(),
@@ -419,9 +402,7 @@ impl ModulatorState {
                     return if release == 0.0 {
                         0.0
                     } else {
-                        level
-                            * (1.0 - (self.seconds - start) / f64::from(release)).clamp(0.0, 1.0)
-                                as f32
+                        level * (1.0 - (self.seconds - start) / f64::from(release)).clamp(0.0, 1.0) as f32
                     };
                 }
                 let attack = f64::from(attack);
@@ -440,10 +421,7 @@ impl ModulatorState {
         }
     }
     pub fn next(&mut self, sample_rate: u32, input: f32) -> f32 {
-        if let ModulatorSource::Sidechain {
-            attack, release, ..
-        } = self.definition.source
-        {
+        if let ModulatorSource::Sidechain { attack, release, .. } = self.definition.source {
             self.sidechain.advance(input, sample_rate, attack, release);
         }
         let value = self.value();
@@ -499,9 +477,7 @@ impl ModulatorInternal for Modulator {
         self.validate()?;
         if matches!(
             self.target,
-            ModulationTarget::Volume
-                | ModulationTarget::EffectParameter { .. }
-                | ModulationTarget::SendLevel { .. }
+            ModulationTarget::Volume | ModulationTarget::EffectParameter { .. } | ModulationTarget::SendLevel { .. }
         ) {
             Ok(())
         } else {

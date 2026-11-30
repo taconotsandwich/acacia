@@ -1,9 +1,9 @@
 use super::{
     BareToolchainOwner, CapabilityProbeFacts, ConcreteProbeResult,
     toolchain::{
-        HostProbeSystem, ProbeIssue, ProbeSystem, absolute_observed_path, canonical_directory,
-        canonical_file, configured_or_path_tool, observed_executable_identity,
-        required_stdout_line, required_stdout_text, run_required,
+        HostProbeSystem, ProbeIssue, ProbeSystem, absolute_observed_path, canonical_directory, canonical_file,
+        configured_or_path_tool, observed_executable_identity, required_stdout_line, required_stdout_text,
+        run_required,
     },
 };
 
@@ -21,9 +21,7 @@ fn bare_toolchain_probe_with(system: &impl ProbeSystem) -> ConcreteProbeResult<B
     }
 }
 
-fn inspect_bare_toolchain(
-    system: &impl ProbeSystem,
-) -> Result<(CapabilityProbeFacts, BareToolchainOwner), ProbeIssue> {
+fn inspect_bare_toolchain(system: &impl ProbeSystem) -> Result<(CapabilityProbeFacts, BareToolchainOwner), ProbeIssue> {
     let rustup_path = configured_or_path_tool(system, "RUSTUP", "rustup", "rustup")?;
     let installed = run_required(
         system,
@@ -32,10 +30,7 @@ fn inspect_bare_toolchain(
         "installed Rust targets probe",
     )?;
     let installed = required_stdout_text(&installed, "installed Rust targets probe")?;
-    if !installed
-        .lines()
-        .any(|line| line.trim() == BARE_RUST_TARGET)
-    {
+    if !installed.lines().any(|line| line.trim() == BARE_RUST_TARGET) {
         return Err(ProbeIssue::unavailable(format!(
             "rustup target list --installed does not contain `{BARE_RUST_TARGET}`"
         )));
@@ -62,12 +57,7 @@ fn inspect_bare_toolchain(
             .join(format!("rustc{}", std::env::consts::EXE_SUFFIX)),
         "actual Rust compiler",
     )?;
-    let version = run_required(
-        system,
-        &rustc_path,
-        &["-vV"],
-        "actual Rust compiler version probe",
-    )?;
+    let version = run_required(system, &rustc_path, &["-vV"], "actual Rust compiler version probe")?;
     let version = required_stdout_text(&version, "actual Rust compiler version probe")?;
     let host = version
         .lines()
@@ -85,12 +75,7 @@ fn inspect_bare_toolchain(
         )));
     }
     let llvm_nm_path = canonical_file(system, &llvm_nm_candidate, "toolchain llvm-nm")?;
-    let llvm_nm_version = run_required(
-        system,
-        &llvm_nm_path,
-        &["--version"],
-        "toolchain llvm-nm probe",
-    )?;
+    let llvm_nm_version = run_required(system, &llvm_nm_path, &["--version"], "toolchain llvm-nm probe")?;
     required_stdout_text(&llvm_nm_version, "toolchain llvm-nm probe")?;
 
     let rustc = observed_executable_identity(system, &rustc_path, "actual Rust compiler")?;
@@ -101,12 +86,7 @@ fn inspect_bare_toolchain(
         llvm_nm_path: llvm_nm.canonical_path().to_path_buf(),
         target: BARE_RUST_TARGET.to_owned(),
     };
-    let owner =
-        BareToolchainOwner::from_observed(rustup, rustc, llvm_nm, BARE_RUST_TARGET.to_owned())
-            .map_err(|reason| {
-                ProbeIssue::failed(format!(
-                    "bare toolchain owner could not be retained: {reason}"
-                ))
-            })?;
+    let owner = BareToolchainOwner::from_observed(rustup, rustc, llvm_nm, BARE_RUST_TARGET.to_owned())
+        .map_err(|reason| ProbeIssue::failed(format!("bare toolchain owner could not be retained: {reason}")))?;
     Ok((facts, owner))
 }

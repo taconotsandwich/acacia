@@ -10,9 +10,7 @@ const LINE: &str = "type = \"acacia.audio.audioevent\"\nname = \"line\"\nbus = \
 
 /// An event whose timeline stinger plays `target`.
 fn stinger(target: &str) -> String {
-    format!(
-        "{LINE}\n[[timeline.stingers.entries]]\ntrigger = \"hit\"\nevent = \"project://assets/{target}\"\n"
-    )
+    format!("{LINE}\n[[timeline.stingers.entries]]\ntrigger = \"hit\"\nevent = \"project://assets/{target}\"\n")
 }
 
 /// A dialogue event whose line and fallback are `line` and `fallback`.
@@ -30,10 +28,7 @@ fn import(name: &str, text: &str) -> Result<Vec<u8>, AssetRegistryError> {
         ("muffled.acaciadata", SNAPSHOT),
         ("line.acaciadata", LINE),
     ]);
-    project.imported(
-        "step.wav",
-        b"RIFF a clip's object, which no event loader reads",
-    );
+    project.imported("step.wav", b"RIFF a clip's object, which no event loader reads");
     project.import("muffled.acaciadata").unwrap();
     project.import("line.acaciadata").unwrap();
     project.import(name)
@@ -62,14 +57,8 @@ fn a_stinger_that_plays_no_event_is_refused_on_its_field() {
 #[test]
 fn a_dialogue_line_that_is_no_event_is_refused_wherever_it_stands() {
     for (text, field) in [
-        (
-            dialogue("step.wav", "line.acaciadata"),
-            "instrument.entries[0].event",
-        ),
-        (
-            dialogue("line.acaciadata", "muffled.acaciadata"),
-            "instrument.fallback",
-        ),
+        (dialogue("step.wav", "line.acaciadata"), "instrument.entries[0].event"),
+        (dialogue("line.acaciadata", "muffled.acaciadata"), "instrument.fallback"),
     ] {
         let (found, message) = refusal("scene.acaciadata", &text);
         assert_eq!(found, field, "{message}");
@@ -85,19 +74,12 @@ fn a_dialogue_line_that_is_no_event_is_refused_wherever_it_stands() {
 #[test]
 fn stingers_and_lines_that_play_events_import() {
     import("score.acaciadata", &stinger("line.acaciadata")).unwrap();
-    import(
-        "scene.acaciadata",
-        &dialogue("line.acaciadata", "line.acaciadata"),
-    )
-    .unwrap();
+    import("scene.acaciadata", &dialogue("line.acaciadata", "line.acaciadata")).unwrap();
 }
 
 #[test]
 fn a_target_not_imported_yet_is_left_to_its_own_import() {
     let text = stinger("later.acaciadata");
-    let mut project = Project::new([
-        ("score.acaciadata", text.as_str()),
-        ("later.acaciadata", SNAPSHOT),
-    ]);
+    let mut project = Project::new([("score.acaciadata", text.as_str()), ("later.acaciadata", SNAPSHOT)]);
     project.import("score.acaciadata").unwrap();
 }

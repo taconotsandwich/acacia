@@ -4,9 +4,8 @@
 use acacia_audio::{AudioStateGroup, Fade, FadeShape};
 
 use crate::mixer::state_group::{
-    parse_fade, plan_add_state, plan_map_snapshot, plan_remove_state, plan_remove_transition,
-    plan_rename_state, plan_set_default_state, plan_set_default_transition, plan_set_transition,
-    states_text, transitions_text,
+    parse_fade, plan_add_state, plan_map_snapshot, plan_remove_state, plan_remove_transition, plan_rename_state,
+    plan_set_default_state, plan_set_default_transition, plan_set_transition, states_text, transitions_text,
 };
 
 const GROUP: &str = "# the fight music\ntype = \"acacia.audio.audiostategroup\"\nname = \"combat\"\nfuture_key = \"kept\"\ndefault_state = \"calm\"\n\n[[states]]\nname = \"calm\"\n\n[[states]]\nname = \"alert\"\nsnapshot = \"project://assets/audio/underwater.acaciadata\"\n";
@@ -40,10 +39,7 @@ fn states_snapshots_and_transitions_reach_the_file_and_leave_the_rest() {
         states.contains("alert (default): holds project://assets/audio/underwater.acaciadata"),
         "{states}"
     );
-    assert!(
-        states.contains("calm: leaves the mix as authored"),
-        "{states}"
-    );
+    assert!(states.contains("calm: leaves the mix as authored"), "{states}");
     let table = transitions_text(&group);
     assert!(table.contains("Default: 0.25 s linear"), "{table}");
     assert!(table.contains("calm to panic: 0.5 s ease_in"), "{table}");
@@ -100,18 +96,12 @@ fn a_name_that_would_dangle_is_refused() {
             plan_set_transition(GROUP, "panic", "calm", Fade::NONE),
             "unknown state 'panic'",
         ),
-        (
-            plan_set_transition(GROUP, "calm", "calm", Fade::NONE),
-            "must differ",
-        ),
+        (plan_set_transition(GROUP, "calm", "calm", Fade::NONE), "must differ"),
         (
             plan_set_transition(GROUP, "calm", "alert", Fade::linear(-1.0)),
             "non-negative",
         ),
-        (
-            plan_remove_transition(GROUP, "calm", "alert"),
-            "no transition",
-        ),
+        (plan_remove_transition(GROUP, "calm", "alert"), "no transition"),
     ] {
         let refused = refused.unwrap_err();
         assert!(refused.contains(says), "{refused} does not say {says}");
@@ -122,10 +112,7 @@ fn a_name_that_would_dangle_is_refused() {
 fn a_reference_with_a_problem_is_shown_and_stays() {
     let group = read(GROUP);
     let states = states_text(&group, |_| Some("No asset is at it.".to_string()));
-    assert!(
-        states.contains("underwater.acaciadata: No asset is at it."),
-        "{states}"
-    );
+    assert!(states.contains("underwater.acaciadata: No asset is at it."), "{states}");
 }
 
 #[test]

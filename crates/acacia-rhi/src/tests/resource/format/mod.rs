@@ -13,11 +13,7 @@ struct ExpectedFormatFacts {
 
 /// A colour format whose attachment cost is its texel size, with the given
 /// component alignment.
-const fn color(
-    sample_class: TextureSampleClass,
-    block_size: u32,
-    alignment: u32,
-) -> ExpectedFormatFacts {
+const fn color(sample_class: TextureSampleClass, block_size: u32, alignment: u32) -> ExpectedFormatFacts {
     ExpectedFormatFacts {
         compressed: false,
         depth: false,
@@ -99,9 +95,7 @@ fn expected_facts(format: TextureFormat) -> ExpectedFormatFacts {
         Rgba8Sint => color(Sint, 4, 1),
         R32Float => color(Float, 4, 4),
         Rg16Unorm | Rg16Snorm | Rg16Float => color(Float, 4, 2),
-        Rgba8Unorm | Rgba8UnormSrgb | Rgba8Snorm | Bgra8Unorm | Bgra8UnormSrgb => {
-            widened_color(Float, 1)
-        }
+        Rgba8Unorm | Rgba8UnormSrgb | Rgba8Snorm | Bgra8Unorm | Bgra8UnormSrgb => widened_color(Float, 1),
         Rgb10a2Unorm | Rg11b10Ufloat => widened_color(Float, 4),
         Rg32Uint => color(Uint, 8, 4),
         Rgba16Uint => color(Uint, 8, 2),
@@ -118,10 +112,8 @@ fn expected_facts(format: TextureFormat) -> ExpectedFormatFacts {
         Depth32Float => depth(Some(4), false),
         Depth24PlusStencil8 => depth(None, true),
         Depth32FloatStencil8 => depth(Some(4), true),
-        Bc1RgbaUnorm | Bc1RgbaUnormSrgb | Bc4RUnorm | Bc4RSnorm | Etc2Rgb8Unorm
-        | Etc2Rgb8UnormSrgb | Etc2Rgb8A1Unorm | Etc2Rgb8A1UnormSrgb | EacR11Unorm | EacR11Snorm => {
-            compressed(8)
-        }
+        Bc1RgbaUnorm | Bc1RgbaUnormSrgb | Bc4RUnorm | Bc4RSnorm | Etc2Rgb8Unorm | Etc2Rgb8UnormSrgb
+        | Etc2Rgb8A1Unorm | Etc2Rgb8A1UnormSrgb | EacR11Unorm | EacR11Snorm => compressed(8),
         Bc2RgbaUnorm
         | Bc2RgbaUnormSrgb
         | Bc3RgbaUnorm
@@ -241,11 +233,7 @@ fn all_formats() -> Vec<TextureFormat> {
 
 #[test]
 fn format_properties_cover_every_variant_and_aspect() {
-    let aspects = [
-        TextureAspect::All,
-        TextureAspect::StencilOnly,
-        TextureAspect::DepthOnly,
-    ];
+    let aspects = [TextureAspect::All, TextureAspect::StencilOnly, TextureAspect::DepthOnly];
 
     for format in all_formats() {
         let expected = expected_facts(format);
@@ -288,31 +276,21 @@ fn format_properties_cover_every_variant_and_aspect() {
             };
 
             assert_eq!(format.supports_aspect(aspect), supported, "{format:?}");
-            assert_eq!(
-                format.aspect_is_whole_format(aspect),
-                whole_format,
-                "{format:?}"
-            );
+            assert_eq!(format.aspect_is_whole_format(aspect), whole_format, "{format:?}");
             assert!(
                 !whole_format || supported,
                 "{format:?} names a whole-format aspect it does not support"
             );
             assert_eq!(format.sample_class(aspect), sample_class, "{format:?}");
-            assert_eq!(
-                format.sample_class(aspect).is_none(),
-                !supported,
-                "{format:?}"
-            );
+            assert_eq!(format.sample_class(aspect).is_none(), !supported, "{format:?}");
             assert_eq!(format.block_copy_size(aspect), copy_size, "{format:?}");
 
             // A supported aspect always has a copy footprint, with exactly two
             // exceptions: a format whose depth layout the platform leaves
             // implementation-defined, and the combined depth-stencil view,
             // which has no single block size.
-            let layout_is_undefined =
-                expected.copy_size.is_none() && !matches!(aspect, TextureAspect::StencilOnly);
-            let combined_aspect =
-                expected.depth && expected.stencil && matches!(aspect, TextureAspect::All);
+            let layout_is_undefined = expected.copy_size.is_none() && !matches!(aspect, TextureAspect::StencilOnly);
+            let combined_aspect = expected.depth && expected.stencil && matches!(aspect, TextureAspect::All);
             assert_eq!(
                 format.block_copy_size(aspect).is_none(),
                 !supported || layout_is_undefined || combined_aspect,
@@ -327,11 +305,7 @@ fn view_families_are_exact_and_round_trip() {
     for format in all_formats() {
         let family = format.view_family();
         assert_eq!(family, expected_view_family(format), "{format:?}");
-        assert_eq!(
-            family.linear.view_family().linear,
-            family.linear,
-            "{format:?}"
-        );
+        assert_eq!(family.linear.view_family().linear, family.linear, "{format:?}");
         assert!(!family.linear.is_srgb(), "{format:?}");
         if let Some(srgb) = family.srgb {
             assert!(srgb.is_srgb(), "{format:?}");
@@ -369,33 +343,19 @@ fn depth_buffer_copies_are_direction_dependent() {
     // back for `depth32float`. The direction-dependent set is the portable one.
     assert!(TextureFormat::Depth32Float.supports_buffer_copy(TextureAspect::All, Source));
     assert!(!TextureFormat::Depth32Float.supports_buffer_copy(TextureAspect::All, Destination));
-    assert!(
-        TextureFormat::Depth32FloatStencil8.supports_buffer_copy(TextureAspect::DepthOnly, Source)
-    );
-    assert!(
-        !TextureFormat::Depth32FloatStencil8
-            .supports_buffer_copy(TextureAspect::DepthOnly, Destination)
-    );
+    assert!(TextureFormat::Depth32FloatStencil8.supports_buffer_copy(TextureAspect::DepthOnly, Source));
+    assert!(!TextureFormat::Depth32FloatStencil8.supports_buffer_copy(TextureAspect::DepthOnly, Destination));
 
     // The stencil plane travels in both directions, and so do ordinary colour
     // and depth16 formats.
     for side in [Source, Destination] {
-        assert!(
-            TextureFormat::Depth32FloatStencil8
-                .supports_buffer_copy(TextureAspect::StencilOnly, side)
-        );
+        assert!(TextureFormat::Depth32FloatStencil8.supports_buffer_copy(TextureAspect::StencilOnly, side));
         assert!(TextureFormat::Depth16Unorm.supports_buffer_copy(TextureAspect::All, side));
         assert!(TextureFormat::Rgba8Unorm.supports_buffer_copy(TextureAspect::All, side));
         // An implementation-defined depth layout has no portable footprint at
         // all, so neither direction is copyable.
         assert!(!TextureFormat::Depth24Plus.supports_buffer_copy(TextureAspect::All, side));
-        assert!(
-            !TextureFormat::Depth24PlusStencil8
-                .supports_buffer_copy(TextureAspect::DepthOnly, side)
-        );
-        assert!(
-            TextureFormat::Depth24PlusStencil8
-                .supports_buffer_copy(TextureAspect::StencilOnly, side)
-        );
+        assert!(!TextureFormat::Depth24PlusStencil8.supports_buffer_copy(TextureAspect::DepthOnly, side));
+        assert!(TextureFormat::Depth24PlusStencil8.supports_buffer_copy(TextureAspect::StencilOnly, side));
     }
 }

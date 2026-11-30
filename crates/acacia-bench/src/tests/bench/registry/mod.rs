@@ -85,10 +85,7 @@ fn missing_bench_example_and_wrong_example_package_are_rejected() {
             "package" => target.package = Some(replacement.into()),
             _ => unreachable!(),
         }
-        assert!(
-            validate_sources(&registry, &root).is_err(),
-            "{runner} {field}"
-        );
+        assert!(validate_sources(&registry, &root).is_err(), "{runner} {field}");
     }
 }
 
@@ -108,18 +105,11 @@ fn duplicate_cases_are_rejected() {
 fn registry_requires_manifest_schema_v1() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
-    let unsupported = text.replacen(
-        "schema_version = 1",
-        &format!("schema_version = {}", u32::MAX),
-        1,
-    );
+    let unsupported = text.replacen("schema_version = 1", &format!("schema_version = {}", u32::MAX), 1);
     let error = BenchmarkRegistry::parse(&unsupported).unwrap_err();
     assert_eq!(
         error,
-        format!(
-            "benchmark registry: unsupported version {}; expected 1",
-            u32::MAX
-        )
+        format!("benchmark registry: unsupported version {}; expected 1", u32::MAX)
     );
 }
 
@@ -149,14 +139,11 @@ fn loader_benchmarks_are_runnable_and_discovery_rejects_omissions() {
         let mut registry = BenchmarkRegistry::load(&root).unwrap();
         let selection = registry.select(&target.id).unwrap();
         assert_eq!(selection.targets.len(), 1);
-        registry.targets.retain(|_, candidate| {
-            candidate.package != target.package || candidate.bench != target.bench
-        });
+        registry
+            .targets
+            .retain(|_, candidate| candidate.package != target.package || candidate.bench != target.bench);
         let error = validate_sources(&registry, &root).unwrap_err();
-        assert!(
-            error.contains("not classified in benchmarks.toml"),
-            "{error}"
-        );
+        assert!(error.contains("not classified in benchmarks.toml"), "{error}");
         assert!(
             error.ends_with(&format!("/{}.rs", target.bench.as_deref().unwrap())),
             "{error}"
@@ -329,14 +316,7 @@ bounds = [{case = "case.operation.1.completed", metric = "kilo-events", maximum 
 "#;
     let registry = BenchmarkRegistry::parse(document).unwrap();
     let target = registry.targets.values().next().unwrap();
-    assert!(
-        target
-            .metric
-            .definition()
-            .unwrap()
-            .counter_fields
-            .is_empty()
-    );
+    assert!(target.metric.definition().unwrap().counter_fields.is_empty());
     assert_eq!(target.metric.scale(), 1000.0);
 
     for replacement in [

@@ -1,14 +1,9 @@
-use acacia_engine_packages::{
-    CargoFeatureContext, UncompiledPackage, first_uncompiled_package, package_spec,
-};
+use acacia_engine_packages::{CargoFeatureContext, UncompiledPackage, first_uncompiled_package, package_spec};
 
 pub(super) fn validate_engine_package_capabilities(
     engine_packages: &[String],
 ) -> Result<(), WorkerEnginePackageCapabilityError> {
-    validate_engine_package_capabilities_with(
-        engine_packages,
-        env!("ACACIA_COMPILED_ENGINE_PACKAGES"),
-    )
+    validate_engine_package_capabilities_with(engine_packages, env!("ACACIA_COMPILED_ENGINE_PACKAGES"))
 }
 
 /// Validates `engine_packages` against a worker compiled with `compiled`, the
@@ -33,12 +28,10 @@ fn validate_engine_package_capabilities_with(
         compiled,
         engine_packages.iter().map(String::as_str),
     ) {
-        Some(UncompiledPackage { package, features }) => {
-            Err(WorkerEnginePackageCapabilityError::UncompiledPackage {
-                package,
-                features: features.join(", "),
-            })
-        }
+        Some(UncompiledPackage { package, features }) => Err(WorkerEnginePackageCapabilityError::UncompiledPackage {
+            package,
+            features: features.join(", "),
+        }),
         None => Ok(()),
     }
 }

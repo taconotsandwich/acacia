@@ -14,18 +14,14 @@ static PREPARE_HOOKS: RwLock<Vec<(TypeId, PipelinePrepareHook)>> = RwLock::new(V
 
 /// Register the package-specific work a render pipeline replacement needs.
 pub fn register_pipeline_prepare_hook<Owner: 'static>(hook: PipelinePrepareHook) {
-    let mut hooks = PREPARE_HOOKS
-        .write()
-        .expect("render pipeline hook registry poisoned");
+    let mut hooks = PREPARE_HOOKS.write().expect("render pipeline hook registry poisoned");
     let owner = TypeId::of::<Owner>();
     if hooks.iter().all(|(registered, _)| *registered != owner) {
         hooks.push((owner, hook));
     }
 }
 
-pub(crate) fn prepare_pipeline_applies(
-    config: &PipelineConfig,
-) -> Result<Vec<PipelineApply>, String> {
+pub(crate) fn prepare_pipeline_applies(config: &PipelineConfig) -> Result<Vec<PipelineApply>, String> {
     let hooks = PREPARE_HOOKS
         .read()
         .expect("render pipeline hook registry poisoned")

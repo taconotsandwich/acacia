@@ -6,17 +6,14 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_gpu::{
-    ComputeKernelDescriptor, ComputeShaderPackage, ComputeStorageBufferLayout,
-    ShaderArtifactPackage, ShaderEntryPoint,
+    ComputeKernelDescriptor, ComputeShaderPackage, ComputeStorageBufferLayout, ShaderArtifactPackage, ShaderEntryPoint,
 };
 use acacia_rhi::{
-    ArtifactFormatId, BackendId, ShaderAbi, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor,
-    ShaderEntryPointId, ShaderStage, ShaderStages,
+    ArtifactFormatId, BackendId, ShaderAbi, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId,
+    ShaderStage, ShaderStages,
 };
 use acacia_rhi_wgpu::{WgpuBackendAbi, encode_wgpu_backend_abi};
-use acacia_shader::{
-    ComputeShaderMetadata, Shader, ShaderLibrary, ShaderPlugin, ShaderVariantCache, VariantKey,
-};
+use acacia_shader::{ComputeShaderMetadata, Shader, ShaderLibrary, ShaderPlugin, ShaderVariantCache, VariantKey};
 
 const COMPUTE_WGSL: &str = r#"@group(0) @binding(0)
 var<storage, read_write> values: array<f32>;
@@ -92,11 +89,7 @@ fn baked_asset_round_trips_through_registered_loader() {
     let (asset, library) = fixture();
     let encoded = asset.encode().unwrap();
     assert_eq!(&encoded[..4], b"ACSA");
-    assert!(
-        !encoded
-            .windows(b"@compute".len())
-            .any(|window| window == b"@compute")
-    );
+    assert!(!encoded.windows(b"@compute".len()).any(|window| window == b"@compute"));
 
     let mut app = App::new();
     app.add_plugin(acacia_loader::AssetLoaderPlugin);

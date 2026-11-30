@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    BindGroupHandle, BufferHandle, ComputePipelineHandle, QuerySetHandle, RenderPipelineHandle,
-    RhiError, RhiResult, TextureHandle, TextureViewHandle,
+    BindGroupHandle, BufferHandle, ComputePipelineHandle, QuerySetHandle, RenderPipelineHandle, RhiError, RhiResult,
+    TextureHandle, TextureViewHandle,
 };
 use ash::vk;
 
@@ -98,21 +98,13 @@ pub(super) struct RecordingResources {
 }
 
 impl RecordingResources {
-    pub fn retain_buffer(
-        &mut self,
-        device: &VulkanDevice,
-        handle: BufferHandle,
-    ) -> RhiResult<Arc<NativeBuffer>> {
+    pub fn retain_buffer(&mut self, device: &VulkanDevice, handle: BufferHandle) -> RhiResult<Arc<NativeBuffer>> {
         let buffer = Arc::clone(lock(&device.buffers).get(handle)?);
         self.buffers.push(Arc::clone(&buffer));
         Ok(buffer)
     }
 
-    pub fn retain_texture(
-        &mut self,
-        device: &VulkanDevice,
-        handle: TextureHandle,
-    ) -> RhiResult<Arc<NativeTexture>> {
+    pub fn retain_texture(&mut self, device: &VulkanDevice, handle: TextureHandle) -> RhiResult<Arc<NativeTexture>> {
         let texture = Arc::clone(lock(&device.textures).get(handle)?);
         self.textures.push(Arc::clone(&texture));
         Ok(texture)

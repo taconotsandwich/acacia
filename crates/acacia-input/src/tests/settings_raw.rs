@@ -11,10 +11,7 @@ fn raw_input_settings_refuse_unknown_keys() {
     let root = Table::from([("default_scheme".into(), Value::Table(Table::new()))]);
     let error = InputSettings::from_settings_table(&root)
         .expect_err("unknown settings keys must be refused without action maps enabled");
-    assert!(
-        error.to_string().contains("unknown field `default_scheme`"),
-        "{error}"
-    );
+    assert!(error.to_string().contains("unknown field `default_scheme`"), "{error}");
 }
 
 #[test]
@@ -39,10 +36,7 @@ fn raw_input_settings_refuse_a_bad_input_table() {
 #[test]
 fn raw_input_settings_accept_a_valid_input_table() {
     let scheme = Table::from([
-        (
-            "requires".into(),
-            Value::Array(vec![Value::String("Keyboard".into())]),
-        ),
+        ("requires".into(), Value::Array(vec![Value::String("Keyboard".into())])),
         ("default".into(), Value::Boolean(true)),
     ]);
     let input = Table::from([

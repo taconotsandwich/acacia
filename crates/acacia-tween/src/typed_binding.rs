@@ -45,11 +45,7 @@ pub struct TweenBinding<T: TweenType> {
 }
 
 impl<T: TweenType> TweenBinding<T> {
-    pub fn resolve(
-        world: &World,
-        component: ComponentTypeId,
-        field_path: &str,
-    ) -> Result<Self, TweenError> {
+    pub fn resolve(world: &World, component: ComponentTypeId, field_path: &str) -> Result<Self, TweenError> {
         let field = resolve(world, component, field_path, T::KIND)?;
         Ok(Self {
             component,
@@ -96,9 +92,7 @@ impl<T: TweenType> TweenBinding<T> {
             component,
             byte_offset,
             kind: T::KIND,
-            read: Box::new(move |world, entity| {
-                Some(get(&*world.get_component::<C>(entity)?).into_value())
-            }),
+            read: Box::new(move |world, entity| Some(get(&*world.get_component::<C>(entity)?).into_value())),
             write: Box::new(move |world, entity, value| {
                 set(world.get_component_mut::<C>(entity)?, T::from_value(value)?);
                 Some(())
@@ -158,10 +152,7 @@ fn validate_layout(
     kind: TweenValueKind,
     bytes: bool,
 ) -> Result<(), TweenError> {
-    if path.trim().is_empty()
-        || path.len() > 4096
-        || path.split('.').any(|part| part.trim().is_empty())
-    {
+    if path.trim().is_empty() || path.len() > 4096 || path.split('.').any(|part| part.trim().is_empty()) {
         return Err(TweenError::MissingBinding);
     }
     let info = world
@@ -183,9 +174,7 @@ fn insert(world: &mut World, path: &str, field: RegisteredField) -> Result<(), T
     if world.get_resource::<TweenRegistry>().is_none() {
         world.insert_resource(TweenRegistry::default());
     }
-    let registry = world
-        .get_resource_mut::<TweenRegistry>()
-        .expect("inserted registry");
+    let registry = world.get_resource_mut::<TweenRegistry>().expect("inserted registry");
     let key = (field.component, Arc::from(path));
     if let Some(previous) = registry.fields.get(&key) {
         return if previous.kind == field.kind && previous.byte_offset == field.byte_offset {
@@ -218,10 +207,7 @@ pub fn register_bytes(
             read: Box::new(move |world, entity| {
                 let bytes = world.get_component_bytes_by_id(entity, component)?;
                 let mut parts = [0.0; 4];
-                for (part, bytes) in parts
-                    .iter_mut()
-                    .zip(bytes.get(start..end)?.as_chunks::<4>().0)
-                {
+                for (part, bytes) in parts.iter_mut().zip(bytes.get(start..end)?.as_chunks::<4>().0) {
                     *part = f32::from_ne_bytes(*bytes);
                 }
                 TweenValue::from_components(kind as u8, parts)

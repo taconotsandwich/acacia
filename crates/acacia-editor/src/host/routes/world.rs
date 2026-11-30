@@ -14,8 +14,8 @@ mod transforms;
 
 use crate::{
     host::{
-        bool_arg, command_response, i32_arg, object_field, object_string_field,
-        optional_string_arg, quat_arg, queries::world as snapshot_queries, string_arg, vec3_arg,
+        bool_arg, command_response, i32_arg, object_field, object_string_field, optional_string_arg, quat_arg,
+        queries::world as snapshot_queries, string_arg, vec3_arg,
     },
     state::{NewNodeParent, NodeDimension},
 };
@@ -35,12 +35,8 @@ pub(in crate::host) fn dispatch(
         WorldRoute::WorldWorldNodesGetNode => host.world_node_route(request),
         WorldRoute::WorldWorldNodesRename => host.rename_world_node_route(request),
         WorldRoute::WorldWorldNodesCreateNode => host.create_world_node_route(request),
-        WorldRoute::WorldWorldNodesDuplicate => {
-            host.world_node_command_route(request, WorldNodeCommand::Duplicate)
-        }
-        WorldRoute::WorldWorldNodesDelete => {
-            host.world_node_command_route(request, WorldNodeCommand::Delete)
-        }
+        WorldRoute::WorldWorldNodesDuplicate => host.world_node_command_route(request, WorldNodeCommand::Duplicate),
+        WorldRoute::WorldWorldNodesDelete => host.world_node_command_route(request, WorldNodeCommand::Delete),
         WorldRoute::WorldWorldNodesReparent => host.reparent_node_route(request),
         WorldRoute::WorldWorldNodesReorder => host.reorder_node_route(request),
         WorldRoute::WorldWorldNodesSetEnabled => host.set_node_active_route(request),
@@ -48,9 +44,7 @@ pub(in crate::host) fn dispatch(
         WorldRoute::WorldWorldNodesSetTransform2D => host.set_node_transform_2d_route(request),
         WorldRoute::WorldWorldNodesGetTransform3D => host.node_transform_3d_route(request),
         WorldRoute::WorldWorldNodesSetTransform3D => host.set_node_transform_3d_route(request),
-        WorldRoute::WorldWorldNodesFindByName => {
-            snapshot_queries::find_node_by_name(&host.snapshot(), request)
-        }
+        WorldRoute::WorldWorldNodesFindByName => snapshot_queries::find_node_by_name(&host.snapshot(), request),
         WorldRoute::WorldNodeAssetsInstantiate => host.node_asset_instantiate_route(request),
         WorldRoute::WorldNodeAssetsCreateNodeAsset => host.node_asset_create_route(request),
         WorldRoute::WorldWorldInspectorSetComponentField => host.set_component_field_route(request),
@@ -144,8 +138,7 @@ impl EditorSession {
             Some(parent_id) if !parent_id.is_empty() => NewNodeParent::Under(parent_id),
             _ => NewNodeParent::TopLevel,
         };
-        let (result, node_id) =
-            self.create_node_with_options(name.as_deref(), parent, transform, dimension);
+        let (result, node_id) = self.create_node_with_options(name.as_deref(), parent, transform, dimension);
         command_response(result, node_id.map(EditorHostValue::String))
     }
 
@@ -163,9 +156,7 @@ impl EditorSession {
                 let (result, ids) = self.duplicate_nodes(&[node_id.as_str()]);
                 command_response(result, ids.into_iter().next().map(EditorHostValue::String))
             }
-            WorldNodeCommand::Delete => {
-                command_response(self.delete_nodes(&[node_id.as_str()]), None)
-            }
+            WorldNodeCommand::Delete => command_response(self.delete_nodes(&[node_id.as_str()]), None),
         }
     }
 
@@ -175,10 +166,7 @@ impl EditorSession {
             Err(response) => return response,
         };
         let new_parent_id = optional_string_arg(request, "newParent");
-        command_response(
-            self.reparent_node(&child_id, new_parent_id.as_deref()),
-            None,
-        )
+        command_response(self.reparent_node(&child_id, new_parent_id.as_deref()), None)
     }
 
     fn reorder_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {

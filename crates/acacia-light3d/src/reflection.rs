@@ -81,9 +81,7 @@ impl ReflectionProbe {
         {
             return false;
         }
-        let mut requests = world
-            .remove_resource::<ReflectionProbeRequests>()
-            .unwrap_or_default();
+        let mut requests = world.remove_resource::<ReflectionProbeRequests>().unwrap_or_default();
         requests.0.insert(entity);
         world.insert_resource(requests);
         true
@@ -111,11 +109,7 @@ pub(crate) fn register_descriptor(registry: &mut acacia_node::NodeComponentRegis
         field(
             "update",
             "Update",
-            desc::enum_field_type!(vec![
-                "OnLoad".into(),
-                "EveryFrame".into(),
-                "OnDemand".into()
-            ]),
+            desc::enum_field_type!(vec!["OnLoad".into(), "EveryFrame".into(), "OnDemand".into()]),
         ),
         field("time_sliced", "Time Sliced", desc::FieldType::Bool),
         field(
@@ -131,10 +125,7 @@ pub(crate) fn register_descriptor(registry: &mut acacia_node::NodeComponentRegis
         field("importance", "Importance", desc::FieldType::I32),
         field("culling_mask", "Culling Mask", desc::FieldType::U32),
     ];
-    registry.register_with_default_component_descriptor::<ReflectionProbe>(
-        "ReflectionProbe",
-        descriptor,
-    );
+    registry.register_with_default_component_descriptor::<ReflectionProbe>("ReflectionProbe", descriptor);
 }
 
 #[cfg(test)]

@@ -1,7 +1,5 @@
 use acacia_ecs::World;
-use acacia_scripting_ffi::ffi::component_probe::{
-    managed_component_exists, managed_component_first,
-};
+use acacia_scripting_ffi::ffi::component_probe::{managed_component_exists, managed_component_first};
 
 const BOX_COLLIDER_3D_KIND: u32 = 3;
 const SPHERE_COLLIDER_3D_KIND: u32 = 4;
@@ -21,10 +19,7 @@ fn registered_probe_exposes_3d_physics_components_and_categories() {
     let collider = world.spawn();
     world.add_component(collider, acacia_physics3d::Collider3D::sphere(1.0));
 
-    assert_eq!(
-        managed_component_exists(&world, body, RIGIDBODY_3D_KIND),
-        Some(true)
-    );
+    assert_eq!(managed_component_exists(&world, body, RIGIDBODY_3D_KIND), Some(true));
     assert_eq!(
         managed_component_exists(&world, collider, SPHERE_COLLIDER_3D_KIND),
         Some(true)

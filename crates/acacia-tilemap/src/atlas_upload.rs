@@ -29,8 +29,7 @@ use crate::tileset::canonical_tileset_handle;
 /// atlases into the shared [`SpriteAtlasTextures`] cache. Idempotent once
 /// the atlas image has been uploaded.
 pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World) {
-    if world.get_resource::<GpuDevice>().is_none() || world.get_resource::<TextureStore>().is_none()
-    {
+    if world.get_resource::<GpuDevice>().is_none() || world.get_resource::<TextureStore>().is_none() {
         return;
     }
 
@@ -101,19 +100,14 @@ pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World
     if pending.is_empty() {
         return;
     }
-    tracing::info!(
-        "tilemap atlas upload: uploading {} atlas(es)",
-        pending.len()
-    );
+    tracing::info!("tilemap atlas upload: uploading {} atlas(es)", pending.len());
 
     if world.get_resource::<SpriteAtlasTextures>().is_none() {
         world.insert_resource(SpriteAtlasTextures::new());
     }
 
     let gpu = world.remove_resource::<GpuDevice>().expect("gpu present");
-    let mut textures = world
-        .remove_resource::<TextureStore>()
-        .expect("texture store present");
+    let mut textures = world.remove_resource::<TextureStore>().expect("texture store present");
     let mut cache = world
         .remove_resource::<SpriteAtlasTextures>()
         .expect("cache inserted above");

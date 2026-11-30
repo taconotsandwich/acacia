@@ -59,7 +59,7 @@ fn reviewed_checkout_root_requires_the_lock_directory() {
         dependencies: Vec::new(),
     });
 
-    let error = inspect_checkouts(root.path(), &lockfile)
-        .expect_err("a reviewed checkout root without its locks must fail");
+    let error =
+        inspect_checkouts(root.path(), &lockfile).expect_err("a reviewed checkout root without its locks must fail");
     assert!(error.contains("has no `.locks` directory"), "{error}");
 }

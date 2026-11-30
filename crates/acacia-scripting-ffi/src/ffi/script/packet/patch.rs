@@ -1,17 +1,16 @@
 use acacia_ecs::World;
 use acacia_script_fields::field_map::{
-    DynamicFieldEntry, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldMapResource,
-    element_fixed_size, validate_dynamic_field_payload,
+    DynamicFieldEntry, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldMapResource, element_fixed_size,
+    validate_dynamic_field_payload,
 };
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::wire::{
-    NonReferencePatch, OwnerKey, OwnerKind, OwnerRevisionRecord, PacketStatus, PacketView,
-    PatchOwnerRecord, PatchResult, WireRange,
+    NonReferencePatch, OwnerKey, OwnerKind, OwnerRevisionRecord, PacketStatus, PacketView, PatchOwnerRecord,
+    PatchResult, WireRange,
 };
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use {
-    acacia_script_fields::field_map::FieldStorage,
-    acacia_scripting_core::script_packet::revision::ScriptStorageEpoch,
+    acacia_script_fields::field_map::FieldStorage, acacia_scripting_core::script_packet::revision::ScriptStorageEpoch,
 };
 use {
     acacia_script_fields::{DynamicFieldValue, DynamicScriptFields, ScriptReferenceTable},
@@ -21,8 +20,8 @@ use {
 use super::decode::{PacketFailure, PacketResult, ResponseEncoder, validate_top_level};
 use super::fetch::copy_fixed;
 use super::owner::{
-    ObservedOwnerRevisions, PreparedOwnerRevisionCommit, ScriptOwnerIdentity,
-    ScriptPacketRevisionStore, entity_from_bits, validate_script_attachment,
+    ObservedOwnerRevisions, PreparedOwnerRevisionCommit, ScriptOwnerIdentity, ScriptPacketRevisionStore,
+    entity_from_bits, validate_script_attachment,
 };
 use super::transaction::PreparedTransactionRegistry;
 
@@ -51,21 +50,14 @@ struct StagedScriptPatch {
 
 // The read phases borrow FieldMapResource; each borrow ends before the next
 // phase that needs `&mut World`.
-fn patch_script(
-    world: &mut World,
-    request: PatchOwnerRecord,
-    patches: &[DecodedPatch],
-) -> PacketResult<PatchOutcome> {
+fn patch_script(world: &mut World, request: PatchOwnerRecord, patches: &[DecodedPatch]) -> PacketResult<PatchOutcome> {
     let snapshot = read_script_owner(world, request)?;
     let observed = observe_script_owner(world, request, &snapshot)?;
     let staged = stage_script_patch(world, request, patches, snapshot.fixed, observed)?;
     apply_script_patch(world, request, staged)
 }
 
-fn read_script_owner(
-    world: &World,
-    request: PatchOwnerRecord,
-) -> PacketResult<ScriptOwnerSnapshot> {
+fn read_script_owner(world: &World, request: PatchOwnerRecord) -> PacketResult<ScriptOwnerSnapshot> {
     let entity = entity_from_bits(request.owner.entity_bits);
     if !world.is_alive(entity) {
         return Err(PacketFailure::new(
@@ -88,24 +80,17 @@ fn read_script_owner(
         let types = world.resource::<ScriptTypeMap>();
         let info = types
             .get(ScriptTypeId(request.owner.concrete_type_id))
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::NotFound, "script type is not registered")
-            })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "script type is not registered"))?;
         info.field_blob_size
     };
     let script_type_id = ScriptTypeId(request.owner.concrete_type_id);
-    let attached = world
-        .get_resource::<ManagedScriptStore>()
-        .is_some_and(|store| {
-            store
-                .get(entity, script_type_id)
-                .is_some_and(|entry| entry.slot().gc_handle != 0)
-        });
+    let attached = world.get_resource::<ManagedScriptStore>().is_some_and(|store| {
+        store
+            .get(entity, script_type_id)
+            .is_some_and(|entry| entry.slot().gc_handle != 0)
+    });
     if !attached {
-        return Err(PacketFailure::new(
-            PacketStatus::NotFound,
-            "script is not attached",
-        ));
+        return Err(PacketFailure::new(PacketStatus::NotFound, "script is not attached"));
     }
     if fixed_length != blob.blob_size as usize {
         return Err(PacketFailure::new(
@@ -119,19 +104,14 @@ fn read_script_owner(
     let mut dynamic_versions = Vec::with_capacity(blob.dynamic_fields.len());
     for metadata in &blob.dynamic_fields {
         let field_id = field_ids.id_for_name(&metadata.name).ok_or_else(|| {
-            PacketFailure::new(
-                PacketStatus::Internal,
-                "dynamic metadata has no deterministic field ID",
-            )
+            PacketFailure::new(PacketStatus::Internal, "dynamic metadata has no deterministic field ID")
         })?;
-        let source_version = world
-            .get_resource::<ManagedScriptStore>()
-            .map_or(0, |store| {
-                store
-                    .dynamic_fields(entity)
-                    .and_then(|fields| fields.get(blob.type_id, &metadata.name))
-                    .map_or(0, |value| value.version)
-            });
+        let source_version = world.get_resource::<ManagedScriptStore>().map_or(0, |store| {
+            store
+                .dynamic_fields(entity)
+                .and_then(|fields| fields.get(blob.type_id, &metadata.name))
+                .map_or(0, |value| value.version)
+        });
         dynamic_versions.push((field_id, source_version));
     }
     Ok(ScriptOwnerSnapshot {
@@ -182,26 +162,21 @@ fn stage_script_patch(
         match assignment.storage {
             FieldStorage::Fixed => {
                 if patch.wire.expected_field_revision != observed.fixed_revision {
-                    return Err(revision_conflict(
-                        "script fixed revision changed before patch",
-                    ));
+                    return Err(revision_conflict("script fixed revision changed before patch"));
                 }
                 let metadata = blob
                     .fields
                     .iter()
                     .find(|field| field.name == assignment.canonical_name)
-                    .ok_or_else(|| {
-                        PacketFailure::new(PacketStatus::Internal, "fixed field metadata is absent")
-                    })?;
+                    .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "fixed field metadata is absent"))?;
                 if metadata.type_tag == FIELD_TAG_REFERENCE_RID {
                     return Err(PacketFailure::new(
                         PacketStatus::InvalidPacket,
                         "PATCH_NON_REFERENCE cannot write a RID field",
                     ));
                 }
-                let width = element_fixed_size(metadata.type_tag).ok_or_else(|| {
-                    PacketFailure::new(PacketStatus::Internal, "fixed field tag has no width")
-                })?;
+                let width = element_fixed_size(metadata.type_tag)
+                    .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "fixed field tag has no width"))?;
                 if patch.value.len() != width {
                     return Err(PacketFailure::new(
                         PacketStatus::InvalidPacket,
@@ -209,12 +184,12 @@ fn stage_script_patch(
                     ));
                 }
                 let start = usize::from(metadata.ecs_offset);
-                let end = start.checked_add(width).ok_or_else(|| {
-                    PacketFailure::new(PacketStatus::Internal, "fixed field range overflow")
-                })?;
-                let target = fixed.get_mut(start..end).ok_or_else(|| {
-                    PacketFailure::new(PacketStatus::Internal, "fixed field lies outside its blob")
-                })?;
+                let end = start
+                    .checked_add(width)
+                    .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "fixed field range overflow"))?;
+                let target = fixed
+                    .get_mut(start..end)
+                    .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "fixed field lies outside its blob"))?;
                 if target != patch.value {
                     target.copy_from_slice(&patch.value);
                     fixed_changed = true;
@@ -225,13 +200,9 @@ fn stage_script_patch(
                 let current_revision = world
                     .resource::<ScriptPacketRevisionStore>()
                     .field_revision(identity, patch.wire.field_id)
-                    .ok_or_else(|| {
-                        PacketFailure::new(PacketStatus::Internal, "dynamic revision is absent")
-                    })?;
+                    .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "dynamic revision is absent"))?;
                 if patch.wire.expected_field_revision != current_revision {
-                    return Err(revision_conflict(
-                        "script dynamic revision changed before patch",
-                    ));
+                    return Err(revision_conflict("script dynamic revision changed before patch"));
                 }
                 let metadata = dynamic_metadata(blob, &assignment.canonical_name)?;
                 validate_dynamic_patch(metadata, &patch.value)?;
@@ -256,12 +227,7 @@ fn stage_script_patch(
                         )
                     })?;
                 let changed = current != patch.value;
-                dynamic_changes.push((
-                    patch.wire.field_id,
-                    metadata.name.clone(),
-                    patch.value.clone(),
-                    changed,
-                ));
+                dynamic_changes.push((patch.wire.field_id, metadata.name.clone(), patch.value.clone(), changed));
             }
         }
     }
@@ -281,9 +247,7 @@ fn stage_script_patch(
                     .dynamic_fields(entity)
                     .map(|fields| fields.clone_script(blob.type_id))
             })
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::Internal, "dynamic script storage is absent")
-            })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "dynamic script storage is absent"))?;
         fields.set_batch(blob.type_id, writes);
         Some(fields)
     };
@@ -292,20 +256,14 @@ fn stage_script_patch(
         .map(|(field_id, name, _, changed)| {
             let version = staged_dynamic.as_ref().map_or_else(
                 || {
-                    world
-                        .get_resource::<ManagedScriptStore>()
-                        .map_or(0, |store| {
-                            store
-                                .dynamic_fields(entity)
-                                .and_then(|fields| fields.get(blob.type_id, name))
-                                .map_or(0, |value| value.version)
-                        })
+                    world.get_resource::<ManagedScriptStore>().map_or(0, |store| {
+                        store
+                            .dynamic_fields(entity)
+                            .and_then(|fields| fields.get(blob.type_id, name))
+                            .map_or(0, |value| value.version)
+                    })
                 },
-                |fields| {
-                    fields
-                        .get(blob.type_id, name)
-                        .map_or(0, |value| value.version)
-                },
+                |fields| fields.get(blob.type_id, name).map_or(0, |value| value.version),
             );
             (*field_id, version, *changed)
         })
@@ -321,16 +279,9 @@ fn stage_script_patch(
         let assignment = assignment(field_ids, patch.wire.field_id)?;
         let field_revision = match assignment.storage {
             FieldStorage::Fixed => committed.fixed_revision,
-            FieldStorage::Dynamic => {
-                prepared
-                    .field_revision(patch.wire.field_id)
-                    .ok_or_else(|| {
-                        PacketFailure::new(
-                            PacketStatus::Internal,
-                            "committed dynamic revision is absent",
-                        )
-                    })?
-            }
+            FieldStorage::Dynamic => prepared
+                .field_revision(patch.wire.field_id)
+                .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "committed dynamic revision is absent"))?,
         };
         results.push(PatchResult {
             field_id: patch.wire.field_id,
@@ -360,12 +311,7 @@ fn stage_script_patch(
             "dynamic script storage is absent",
         ));
     }
-    changed_field_ids.extend(
-        dynamic_changes
-            .iter()
-            .filter(|entry| entry.3)
-            .map(|entry| entry.0),
-    );
+    changed_field_ids.extend(dynamic_changes.iter().filter(|entry| entry.3).map(|entry| entry.0));
     Ok(StagedScriptPatch {
         type_id: blob.type_id,
         fixed,
@@ -424,10 +370,7 @@ fn apply_script_patch(
 fn script_metadata(
     field_map: &FieldMapResource,
     type_id: u64,
-) -> PacketResult<(
-    &FieldBlobEntry,
-    &acacia_script_fields::field_map::DeterministicFieldIds,
-)> {
+) -> PacketResult<(&FieldBlobEntry, &acacia_script_fields::field_map::DeterministicFieldIds)> {
     let blob = field_map
         .get_by_id(type_id)
         .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "script type is unknown"))?;
@@ -448,16 +391,11 @@ fn assignment(
         .ok_or_else(|| PacketFailure::new(PacketStatus::InvalidPacket, "patch field ID is unknown"))
 }
 
-fn dynamic_metadata<'a>(
-    blob: &'a FieldBlobEntry,
-    name: &str,
-) -> PacketResult<&'a DynamicFieldEntry> {
+fn dynamic_metadata<'a>(blob: &'a FieldBlobEntry, name: &str) -> PacketResult<&'a DynamicFieldEntry> {
     blob.dynamic_fields
         .iter()
         .find(|field| field.name == name)
-        .ok_or_else(|| {
-            PacketFailure::new(PacketStatus::Internal, "dynamic field metadata is absent")
-        })
+        .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "dynamic field metadata is absent"))
 }
 
 fn validate_dynamic_patch(metadata: &DynamicFieldEntry, bytes: &[u8]) -> PacketResult<()> {
@@ -476,13 +414,8 @@ fn validate_dynamic_patch(metadata: &DynamicFieldEntry, bytes: &[u8]) -> PacketR
     Ok(())
 }
 
-fn encode_response(
-    view: &PacketView<'_>,
-    outcome: PatchOutcome,
-    storage_epoch: u64,
-) -> PacketResult<Vec<u8>> {
-    let mut response =
-        ResponseEncoder::new::<OwnerRevisionRecord>(view.header(), 0, storage_epoch, 1)?;
+fn encode_response(view: &PacketView<'_>, outcome: PatchOutcome, storage_epoch: u64) -> PacketResult<Vec<u8>> {
+    let mut response = ResponseEncoder::new::<OwnerRevisionRecord>(view.header(), 0, storage_epoch, 1)?;
     let (results_offset, result_count) = response.append_records(&outcome.results)?;
     response.set_top_record(
         0,

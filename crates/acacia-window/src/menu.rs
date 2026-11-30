@@ -101,11 +101,7 @@ pub struct WindowMenu {
 }
 
 impl WindowMenu {
-    pub fn new(
-        id: impl Into<String>,
-        label: impl Into<String>,
-        entries: Vec<WindowMenuEntry>,
-    ) -> Self {
+    pub fn new(id: impl Into<String>, label: impl Into<String>, entries: Vec<WindowMenuEntry>) -> Self {
         Self {
             id: id.into(),
             label: label.into(),
@@ -167,10 +163,7 @@ impl WindowMenus {
         self.menus.insert(window, menus);
     }
     pub fn get(&self, window: WindowId) -> &[WindowMenu] {
-        self.menus
-            .get(&window)
-            .map(Vec::as_slice)
-            .unwrap_or_default()
+        self.menus.get(&window).map(Vec::as_slice).unwrap_or_default()
     }
     pub fn remove(&mut self, window: WindowId) {
         self.menus.remove(&window);
@@ -191,12 +184,7 @@ impl WindowMenus {
     }
     /// Activate the command each key press in `input` is the shortcut of, once
     /// per press and in order, so a held chord's auto-repeats act again.
-    pub fn route_shortcut(
-        &mut self,
-        input: &WindowInputFrame,
-        text_focused: bool,
-        macos: bool,
-    ) -> bool {
+    pub fn route_shortcut(&mut self, input: &WindowInputFrame, text_focused: bool, macos: bool) -> bool {
         if !input.focused() {
             return false;
         }

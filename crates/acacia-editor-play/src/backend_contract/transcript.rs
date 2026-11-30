@@ -20,10 +20,9 @@ use std::rc::Rc;
 use acacia_node::{NodeData, NodeFile};
 
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputState,
-    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayTextInput,
-    PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
-    RenderedFrame, ScriptReloadResult, SharedFrameSlots,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputState, PlayModeBackend,
+    PlayProgress, PlayRunMode, PlayStepResult, PlayTextInput, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff,
+    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 
 /// The step a fresh backend is recorded as, so a transcript shows where one
@@ -60,8 +59,8 @@ pub type Steps = Rc<RefCell<Vec<Step>>>;
 pub fn difference(left: (&str, &Transcript), right: (&str, &Transcript)) -> Option<String> {
     let ((left_name, left_run), (right_name, right_run)) = (left, right);
     let (left_steps, right_steps) = (&left_run.steps, &right_run.steps);
-    let index = (0..left_steps.len().max(right_steps.len()))
-        .find(|&index| left_steps.get(index) != right_steps.get(index))?;
+    let index =
+        (0..left_steps.len().max(right_steps.len())).find(|&index| left_steps.get(index) != right_steps.get(index))?;
 
     let width = left_name.len().max(right_name.len());
     let mut report = format!(
@@ -72,12 +71,7 @@ pub fn difference(left: (&str, &Transcript), right: (&str, &Transcript)) -> Opti
         left_steps.len(),
         right_steps.len(),
     );
-    for (earlier, step) in left_steps
-        .iter()
-        .enumerate()
-        .take(index)
-        .skip(index.saturating_sub(2))
-    {
+    for (earlier, step) in left_steps.iter().enumerate().take(index).skip(index.saturating_sub(2)) {
         report.push_str(&format!(
             "  step {:>3}  {} -> {}\n",
             earlier + 1,
@@ -136,11 +130,7 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         result
     }
 
-    fn enter(
-        &mut self,
-        world: &NodeFile,
-        project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
         let result = self.backend.enter(world, project_root);
         self.note(format!("enter({})", world.header.name), advanced(&result));
         result
@@ -172,10 +162,7 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
 
     fn snapshot_since(&mut self, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
         let result = self.backend.snapshot_since(query);
-        self.note(
-            format!("snapshot_since({})", query.since),
-            world_diff(&result),
-        );
+        self.note(format!("snapshot_since({})", query.since), world_diff(&result));
         result
     }
 
@@ -197,10 +184,7 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         text_input
     }
 
-    fn input_state_since(
-        &mut self,
-        query: crate::PlayInputQuery,
-    ) -> Result<crate::PlayInputDiff, PlayError> {
+    fn input_state_since(&mut self, query: crate::PlayInputQuery) -> Result<crate::PlayInputDiff, PlayError> {
         let result = self.backend.input_state_since(query);
         self.note(format!("input_state_since({query:?})"), payload(&result));
         result
@@ -214,10 +198,7 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
 
     fn send_command(&mut self, script: &str, field: &str, value: &str) -> Result<(), PlayError> {
         let result = self.backend.send_command(script, field, value);
-        self.note(
-            format!("send_command({script}.{field}={value})"),
-            ack(&result),
-        );
+        self.note(format!("send_command({script}.{field}={value})"), ack(&result));
         result
     }
 
@@ -236,9 +217,7 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         height: u32,
         output: &Path,
     ) -> Result<RenderedFrame, PlayError> {
-        let result = self
-            .backend
-            .render_frame(world, project_root, width, height, output);
+        let result = self.backend.render_frame(world, project_root, width, height, output);
         self.note(
             format!("render_frame({} {width}x{height})", world.header.name),
             payload(&result),
@@ -254,11 +233,7 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
     ) -> Result<NavBakeReport, PlayError> {
         let result = self.backend.bake_navmesh(vertices, indices, params);
         self.note(
-            format!(
-                "bake_navmesh({} vertices, {} indices)",
-                vertices.len(),
-                indices.len()
-            ),
+            format!("bake_navmesh({} vertices, {} indices)", vertices.len(), indices.len()),
             payload(&result),
         );
         result

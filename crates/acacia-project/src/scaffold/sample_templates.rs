@@ -174,17 +174,10 @@ fn validate_catalog(root: PathBuf, file: CatalogFile) -> Result<TemplateCatalog,
     }
     validate_sample_directories(&root, &canonical_ids)?;
 
-    templates.sort_by(|left, right| {
-        left.0
-            .cmp(&right.0)
-            .then_with(|| left.1.id.cmp(&right.1.id))
-    });
+    templates.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.id.cmp(&right.1.id)));
     Ok(TemplateCatalog {
         default: file.default,
-        templates: templates
-            .into_iter()
-            .map(|(_, template)| template)
-            .collect(),
+        templates: templates.into_iter().map(|(_, template)| template).collect(),
     })
 }
 
@@ -218,9 +211,10 @@ fn validate_sample_project(source_dir: &Path, id: &str) -> Result<(), ProjectErr
             manifest.project.name
         )));
     }
-    let startup_world = manifest.build.startup_world.ok_or_else(|| {
-        ProjectError::Other(format!("sample '{id}' must declare build.startup_world"))
-    })?;
+    let startup_world = manifest
+        .build
+        .startup_world
+        .ok_or_else(|| ProjectError::Other(format!("sample '{id}' must declare build.startup_world")))?;
     let startup_path = source_dir.join(&startup_world);
     if !startup_path.is_file() {
         return Err(ProjectError::Other(format!(
@@ -231,10 +225,7 @@ fn validate_sample_project(source_dir: &Path, id: &str) -> Result<(), ProjectErr
     Ok(())
 }
 
-fn validate_sample_directories(
-    root: &Path,
-    canonical_ids: &HashSet<&str>,
-) -> Result<(), ProjectError> {
+fn validate_sample_directories(root: &Path, canonical_ids: &HashSet<&str>) -> Result<(), ProjectError> {
     let mut directories = HashSet::new();
     for entry in std::fs::read_dir(root)? {
         let entry = entry?;
@@ -247,10 +238,7 @@ fn validate_sample_directories(
             .map_err(|_| ProjectError::Other("sample directory name is not UTF-8".to_string()))?;
         directories.insert(name);
     }
-    let expected = canonical_ids
-        .iter()
-        .map(|id| (*id).to_string())
-        .collect::<HashSet<_>>();
+    let expected = canonical_ids.iter().map(|id| (*id).to_string()).collect::<HashSet<_>>();
     if directories != expected {
         return Err(ProjectError::Other(format!(
             "samples directory must contain exactly: {}",
@@ -262,10 +250,7 @@ fn validate_sample_directories(
 
 /// An install reads the samples it ships; cargo output reads the workspace's.
 fn sample_root() -> PathBuf {
-    if let Some(bundle) = InstallLayout::current()
-        .as_ref()
-        .and_then(InstallLayout::bundle)
-    {
+    if let Some(bundle) = InstallLayout::current().as_ref().and_then(InstallLayout::bundle) {
         return bundle.resources_dir().join("samples");
     }
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));

@@ -16,10 +16,7 @@ fn framing_is_finite_and_looks_from_the_default_three_quarter_angle() {
     // -135deg yaw / +35deg pitch puts the camera in the (+x, +y, +z) octant
     // (forward = rotation * +Z points back toward the origin along (-,-,-)).
     assert!(position.y > 0.0, "3/4 look is pitched down from above");
-    assert!(
-        position.z > 0.0 && position.x > 0.0,
-        "camera sits off a front corner"
-    );
+    assert!(position.z > 0.0 && position.x > 0.0, "camera sits off a front corner");
 
     // The view vector (rotation * +Z) points back toward the centered model.
     let forward = quat(framing.transform.rotation) * Vec3::Z;
@@ -34,8 +31,8 @@ fn framing_is_finite_and_looks_from_the_default_three_quarter_angle() {
 #[test]
 fn degenerate_bounds_still_frame_a_finite_camera() {
     for (min, max) in [
-        ([0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),    // zero-size point
-        ([1.0, 1.0, 1.0], [-1.0, -1.0, -1.0]), // inverted extents
+        ([0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),                // zero-size point
+        ([1.0, 1.0, 1.0], [-1.0, -1.0, -1.0]),             // inverted extents
         ([f32::NAN, 0.0, 0.0], [f32::INFINITY, 1.0, 1.0]), // non-finite
     ] {
         let framing = frame_thumbnail_camera(min, max);
@@ -54,8 +51,7 @@ fn a_larger_model_pushes_the_camera_further_out() {
     let near = frame_thumbnail_camera([-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]);
     let far = frame_thumbnail_camera([-5.0, -5.0, -5.0], [5.0, 5.0, 5.0]);
     assert!(
-        Vec3::from_array(far.transform.position).length()
-            > Vec3::from_array(near.transform.position).length(),
+        Vec3::from_array(far.transform.position).length() > Vec3::from_array(near.transform.position).length(),
         "the camera must back off to keep a bigger model framed"
     );
 }
@@ -77,16 +73,8 @@ fn preview_world_has_deterministic_ids_and_the_expected_nodes() {
         .find(|n| n.instance.as_deref() == Some("assets/hero.fbx#node.acacia"))
         .expect("an instance node of the model fragment");
     assert_eq!(instance.dimension.as_deref(), Some("3d"));
-    assert!(
-        a.nodes
-            .iter()
-            .any(|n| n.components.contains_key("DirectionalLight3D"))
-    );
-    assert!(
-        !a.nodes
-            .iter()
-            .any(|n| n.components.contains_key("Camera3D"))
-    );
+    assert!(a.nodes.iter().any(|n| n.components.contains_key("DirectionalLight3D")));
+    assert!(!a.nodes.iter().any(|n| n.components.contains_key("Camera3D")));
 }
 
 #[test]
@@ -96,11 +84,7 @@ fn framed_preview_world_adds_a_child_camera_and_light_under_one_root() {
         Some(([-1.0, -1.0, -1.0], [1.0, 1.0, 1.0])),
     );
     assert_eq!(world.nodes.len(), 4, "root + instance + light + camera");
-    let root = world
-        .nodes
-        .iter()
-        .find(|n| n.parent.is_none())
-        .expect("a single root");
+    let root = world.nodes.iter().find(|n| n.parent.is_none()).expect("a single root");
     let camera = world
         .nodes
         .iter()

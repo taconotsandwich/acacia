@@ -17,12 +17,8 @@ impl MixerEngine {
             command @ AudioCommand::SetBusPreset { .. } => self.apply_bus_preset(command),
             AudioCommand::SetEffectSidechain { target, slot, key } => {
                 let chain = match target {
-                    acacia_audio_clock::EffectTarget::Voice(voice) => {
-                        self.voice_mut(&voice).map(|v| &mut v.effects)
-                    }
-                    acacia_audio_clock::EffectTarget::Bus(bus) => {
-                        self.graph.find_bus_mut(bus).map(|b| &mut b.effects)
-                    }
+                    acacia_audio_clock::EffectTarget::Voice(voice) => self.voice_mut(&voice).map(|v| &mut v.effects),
+                    acacia_audio_clock::EffectTarget::Bus(bus) => self.graph.find_bus_mut(bus).map(|b| &mut b.effects),
                 };
                 if let Some(effect) = chain
                     .and_then(|chain| chain.slots.get_mut(slot))
@@ -31,18 +27,10 @@ impl MixerEngine {
                     effect.processor.set_sidechain(key);
                 }
             }
-            AudioCommand::MoveEffect {
-                target,
-                slot,
-                position,
-            } => {
+            AudioCommand::MoveEffect { target, slot, position } => {
                 let chain = match target {
-                    acacia_audio_clock::EffectTarget::Voice(voice) => {
-                        self.voice_mut(&voice).map(|v| &mut v.effects)
-                    }
-                    acacia_audio_clock::EffectTarget::Bus(bus) => {
-                        self.graph.find_bus_mut(bus).map(|b| &mut b.effects)
-                    }
+                    acacia_audio_clock::EffectTarget::Voice(voice) => self.voice_mut(&voice).map(|v| &mut v.effects),
+                    acacia_audio_clock::EffectTarget::Bus(bus) => self.graph.find_bus_mut(bus).map(|b| &mut b.effects),
                 };
                 if let Some(chain) = chain {
                     let _ = chain.order.move_to(slot, position);
@@ -62,8 +50,8 @@ impl MixerEngine {
                     if let Some(monitor) = &voice.monitor {
                         monitor.set_preset_ready(true);
                     }
-                    voice.modulators = modulators
-                        .map(|m| m.map(acacia_audio_voice::voice::modulation::ModulatorState::new));
+                    voice.modulators =
+                        modulators.map(|m| m.map(acacia_audio_voice::voice::modulation::ModulatorState::new));
                     if voice.key_off {
                         voice.key_off();
                     }
@@ -185,11 +173,7 @@ impl MixerEngine {
                     *flag = bypass;
                 }
             }
-            AudioCommand::SetVoiceEffectBypass {
-                voice_id,
-                slot,
-                bypass,
-            } => {
+            AudioCommand::SetVoiceEffectBypass { voice_id, slot, bypass } => {
                 if let Some(flag) = self
                     .voice_mut(&voice_id)
                     .and_then(|voice| voice.effects.bypass.get_mut(slot))

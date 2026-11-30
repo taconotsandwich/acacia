@@ -7,8 +7,8 @@ use glam::{IVec2, UVec2, Vec2};
 
 use super::{register_components, tilemap_navigation_sources_system};
 use crate::{
-    Projection, RectInt, TileCell, TileCollision, TileData, TileDef, TileNavigation,
-    TileNavigationShape, Tilemap2D, Tileset,
+    Projection, RectInt, TileCell, TileCollision, TileData, TileDef, TileNavigation, TileNavigationShape, Tilemap2D,
+    Tileset,
 };
 
 fn world() -> World {
@@ -36,35 +36,18 @@ fn tileset(defs: Vec<TileDef>, tile_size: UVec2) -> Tileset {
     }
 }
 
-fn spawn(
-    world: &mut World,
-    bounds: RectInt,
-    cells: Vec<TileCell>,
-    defs: Vec<TileDef>,
-    tile_size: UVec2,
-) -> Entity {
+fn spawn(world: &mut World, bounds: RectInt, cells: Vec<TileCell>, defs: Vec<TileDef>, tile_size: UVec2) -> Entity {
     let handle = Handle::<Tileset>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(tileset(defs, tile_size));
-    let map = Tilemap2D::with_tiles(
-        handle,
-        Handle::<TileData>::new(AssetId::new()),
-        bounds,
-        0,
-        0,
-        cells,
-    )
-    .unwrap();
+    let map = Tilemap2D::with_tiles(handle, Handle::<TileData>::new(AssetId::new()), bounds, 0, 0, cells).unwrap();
     let entity = world.spawn();
     world.add_component(entity, map);
     entity
 }
 
 fn source(world: &World, entity: Entity) -> NavMeshSource {
-    world
-        .get_component::<NavMeshSource>(entity)
-        .unwrap()
-        .clone()
+    world.get_component::<NavMeshSource>(entity).unwrap().clone()
 }
 
 #[test]
@@ -137,11 +120,7 @@ fn custom_navigation_and_collision_use_cell_flips_and_pixel_coordinates() {
     );
     tilemap_navigation_sources_system(&mut world);
     let source = source(&world, entity);
-    let expected = vec![
-        Vec2::new(2.0, 1.0),
-        Vec2::new(2.0, 1.5),
-        Vec2::new(1.0, 1.0),
-    ];
+    let expected = vec![Vec2::new(2.0, 1.0), Vec2::new(2.0, 1.5), Vec2::new(1.0, 1.0)];
     assert_eq!(source.outlines.len(), 1);
     assert_eq!(source.outlines[0].area, 7);
     assert_eq!(source.outlines[0].points, expected);
@@ -199,18 +178,11 @@ fn tile_asset_projection_and_scale_changes_replace_sources_and_missing_assets_cl
         .unwrap()
         .set_tile(IVec2::ZERO, TileCell::new(0))
         .unwrap();
-    let handle = world
-        .get_component::<Tilemap2D>(entity)
-        .unwrap()
-        .tileset()
-        .clone();
+    let handle = world.get_component::<Tilemap2D>(entity).unwrap().tileset().clone();
     assert!(handle.reload_with(tileset(vec![full(5)], UVec2::splat(32))));
     tilemap_navigation_sources_system(&mut world);
     assert_eq!(source(&world, entity).outlines[0].area, 5);
-    assert_eq!(
-        source(&world, entity).outlines[0].points[2],
-        Vec2::splat(2.0)
-    );
+    assert_eq!(source(&world, entity).outlines[0].points[2], Vec2::splat(2.0));
     world.resource_mut::<PixelsPerUnit>().0 = 32.0;
     tilemap_navigation_sources_system(&mut world);
     assert_eq!(source(&world, entity).outlines[0].points[2], Vec2::ONE);

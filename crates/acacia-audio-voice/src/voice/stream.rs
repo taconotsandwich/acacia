@@ -135,16 +135,12 @@ impl StreamingVoiceProducer {
         let channels = usize::from(self.ring.channels);
         let input_frames = samples.len() / channels;
         let read_position = self.ring.read_position.load(Ordering::Acquire);
-        let buffered_frames = self
-            .buffer
-            .queued_frames(read_position, self.write_position);
+        let buffered_frames = self.buffer.queued_frames(read_position, self.write_position);
         let writable_frames = self.buffer.capacity_frames - buffered_frames;
         let frames_to_write = input_frames.min(writable_frames);
 
         for frame in 0..frames_to_write {
-            let ring_start = self
-                .buffer
-                .slot_start(self.write_position.wrapping_add(frame as u64));
+            let ring_start = self.buffer.slot_start(self.write_position.wrapping_add(frame as u64));
             let input_start = frame * channels;
             for channel in 0..channels {
                 // This frame is outside the consumer's published read range;
@@ -155,12 +151,8 @@ impl StreamingVoiceProducer {
         }
 
         self.write_position = self.write_position.wrapping_add(frames_to_write as u64);
-        self.ring
-            .write_position
-            .store(self.write_position, Ordering::Release);
-        self.buffer
-            .write_position
-            .store(self.write_position, Ordering::Release);
+        self.ring.write_position.store(self.write_position, Ordering::Release);
+        self.buffer.write_position.store(self.write_position, Ordering::Release);
         if self.buffered_frames() >= self.prebuffer_frames() {
             self.prime();
         }
@@ -202,12 +194,8 @@ impl StreamingVoiceProducer {
         }
 
         let flush_position = self.write_position;
-        self.ring
-            .read_position
-            .store(flush_position, Ordering::Release);
-        self.ring
-            .flush_position
-            .store(flush_position, Ordering::Relaxed);
+        self.ring.read_position.store(flush_position, Ordering::Release);
+        self.ring.flush_position.store(flush_position, Ordering::Relaxed);
         self.ring.ended_generation.store(0, Ordering::Relaxed);
         self.ring.consumed_frames.store(0, Ordering::Relaxed);
         self.finished = false;
@@ -220,9 +208,7 @@ impl StreamingVoiceProducer {
     pub fn finish(&mut self) {
         self.reclaim_buffer();
         self.finished = true;
-        self.ring
-            .ended_generation
-            .store(self.generation, Ordering::Release);
+        self.ring.ended_generation.store(self.generation, Ordering::Release);
         self.prime();
     }
 
@@ -240,9 +226,7 @@ impl StreamingVoiceProducer {
 
     /// Returns a snapshot of complete frames the ring can currently accept.
     pub fn writable_frames(&self) -> usize {
-        self.buffer
-            .capacity_frames
-            .saturating_sub(self.buffered_frames())
+        self.buffer.capacity_frames.saturating_sub(self.buffered_frames())
     }
 
     pub fn generation(&self) -> u64 {
@@ -282,9 +266,7 @@ impl StreamingVoiceProducer {
         self.ring.read_position.store(position, Ordering::Relaxed);
         self.ring.flush_position.store(position, Ordering::Relaxed);
         self.ring.write_position.store(position, Ordering::Release);
-        self.buffer
-            .write_position
-            .store(position, Ordering::Release);
+        self.buffer.write_position.store(position, Ordering::Release);
     }
 }
 
@@ -341,10 +323,7 @@ impl StreamingVoiceConsumer {
 
         let control = ring.control.load(Ordering::Acquire);
         let (generation, read_position) = if control & CONTROL_FLAGS == 0 {
-            (
-                control & GENERATION_MASK,
-                ring.read_position.load(Ordering::Acquire),
-            )
+            (control & GENERATION_MASK, ring.read_position.load(Ordering::Acquire))
         } else {
             // A token claimed during a flush must synchronize to the final
             // flush position after the producer publishes the stable control.
@@ -375,10 +354,7 @@ impl fmt::Debug for StreamingVoiceConsumer {
             .debug_struct("StreamingVoiceConsumer")
             .field("sample_rate", &self.ring.sample_rate)
             .field("channels", &self.ring.channels)
-            .field(
-                "capacity_frames",
-                &self.ring.capacity_frames.load(Ordering::Acquire),
-            )
+            .field("capacity_frames", &self.ring.capacity_frames.load(Ordering::Acquire))
             .finish_non_exhaustive()
     }
 }
@@ -427,10 +403,7 @@ impl fmt::Debug for StreamingVoiceSource {
             .debug_struct("StreamingVoiceSource")
             .field("sample_rate", &self.ring.sample_rate)
             .field("channels", &self.ring.channels)
-            .field(
-                "capacity_frames",
-                &self.ring.capacity_frames.load(Ordering::Acquire),
-            )
+            .field("capacity_frames", &self.ring.capacity_frames.load(Ordering::Acquire))
             .field("generation", &self.generation)
             .finish_non_exhaustive()
     }
@@ -479,10 +452,7 @@ struct ActiveRead<'a> {
 
 impl<'a> ActiveRead<'a> {
     fn new(control: &'a AtomicU64) -> Self {
-        Self {
-            control,
-            active: true,
-        }
+        Self { control, active: true }
     }
 
     fn finish(mut self) -> u64 {

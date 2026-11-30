@@ -1,10 +1,8 @@
-use acacia_benchmark_support::{
-    BenchmarkSamples, Instructions, criterion_case, criterion_parameterized_cases,
-};
+use acacia_benchmark_support::{BenchmarkSamples, Instructions, criterion_case, criterion_parameterized_cases};
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
-    TweenClip, TweenClock, TweenCycleMode, TweenPlugin, TweenRepeat, TweenSettings, TweenTarget,
-    TweenUpdatePhase, TweenValue, runtime,
+    TweenClip, TweenClock, TweenCycleMode, TweenPlugin, TweenRepeat, TweenSettings, TweenTarget, TweenUpdatePhase,
+    TweenValue, runtime,
 };
 use criterion::{BatchSize, Criterion, criterion_main};
 use glam::{Quat, Vec3};
@@ -43,21 +41,14 @@ fn fixture(capacity: u32, live: u32, offset: f32) -> World {
 }
 
 fn tick(world: &mut World) {
-    runtime::advance(
-        world,
-        black_box(0.001),
-        TweenClock::Scaled,
-        TweenUpdatePhase::Update,
-    )
-    .unwrap();
+    runtime::advance(world, black_box(0.001), TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
 }
 
 fn suite(c: &mut Criterion<Instructions>) {
     if std::env::var_os("ACACIA_BENCH_RUN").is_none() {
         return;
     }
-    let samples =
-        BenchmarkSamples::require(&["sample-3d-minimal"]).expect("canonical sample workload");
+    let samples = BenchmarkSamples::require(&["sample-3d-minimal"]).expect("canonical sample workload");
     let offset = (samples.workload_seed("sample-3d-minimal").unwrap() % 101) as f32 / 101.;
     let mut group = c.benchmark_group("tween_runtime_costs");
     criterion_parameterized_cases!(
@@ -89,12 +80,7 @@ fn suite(c: &mut Criterion<Instructions>) {
     });
     criterion_case!(group, "tween.interpolate.quaternion", |b| {
         let end = TweenValue::Quat(Quat::from_rotation_z(1. + offset));
-        b.iter(|| {
-            black_box(
-                TweenValue::Quat(black_box(Quat::IDENTITY))
-                    .interpolate(black_box(end), black_box(0.37)),
-            )
-        });
+        b.iter(|| black_box(TweenValue::Quat(black_box(Quat::IDENTITY)).interpolate(black_box(end), black_box(0.37))));
     });
     criterion_case!(group, "tween.component-write.position", |b| {
         let mut world = fixture(1, 0, offset);

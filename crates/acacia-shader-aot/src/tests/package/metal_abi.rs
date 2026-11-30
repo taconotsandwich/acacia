@@ -111,9 +111,7 @@ fn no_scratch() {
         includes: &[],
         define_sets: &[&[]],
     }];
-    let variant = acacia_shader::validate_variant_set(&sets[0])
-        .unwrap()
-        .remove(0);
+    let variant = acacia_shader::validate_variant_set(&sets[0]).unwrap().remove(0);
     let variant = super::super::metadata::prepare_variant(variant).unwrap();
     let (source, abi) = emit_variant(&variant).unwrap();
     let source = String::from_utf8(source).unwrap();
@@ -129,14 +127,8 @@ fn no_scratch() {
             expected.len()
         );
         assert_eq!(entry.extension.threadgroup_memory_lengths, expected);
-        assert_eq!(
-            entry.extension.workgroup_memory_size,
-            expected.iter().sum::<u32>()
-        );
+        assert_eq!(entry.extension.workgroup_memory_size, expected.iter().sum::<u32>());
     }
     let encoded = encode_metal_backend_abi(&abi).unwrap();
-    assert_eq!(
-        acacia_rhi_metal::decode_metal_backend_abi(&encoded).unwrap(),
-        abi
-    );
+    assert_eq!(acacia_rhi_metal::decode_metal_backend_abi(&encoded).unwrap(), abi);
 }

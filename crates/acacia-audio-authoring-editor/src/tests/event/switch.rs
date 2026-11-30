@@ -4,9 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use acacia_audio::{Fade, FadeShape, Instrument, ParameterKind};
-use acacia_audio_event_model::{
-    child_options::ChildOptions, switch::SwitchCase, switch::SwitchContainer,
-};
+use acacia_audio_event_model::{child_options::ChildOptions, switch::SwitchCase, switch::SwitchContainer};
 
 use super::super::instrument_edit::{KIND_SWITCH, apply_click as kind_click, instrument_kind};
 use super::super::switch::*;
@@ -32,12 +30,7 @@ fn labels_of(text: &str) -> Vec<String> {
 #[test]
 fn the_case_table_round_trips_with_what_a_switch_holds() {
     let text = authored(SWITCHED, |event| {
-        apply_text(
-            event,
-            CASES,
-            "Wet, slick grass = grass\nStone = stone\n\nSand = sand\n",
-        )
-        .unwrap();
+        apply_text(event, CASES, "Wet, slick grass = grass\nStone = stone\n\nSand = sand\n").unwrap();
         apply_text(event, DEFAULT, " stone ").unwrap();
         apply_text(event, CROSSFADE, "0.5 s_curve").unwrap();
         apply_text(event, CHILD_PARAMETERS, "gain=0.5").unwrap();
@@ -131,10 +124,7 @@ fn a_rename_that_could_not_stand_changes_nothing() {
     let mut event = parse(SWITCHED);
     let before = event.clone();
     for (old, new) in [("Gravel", "Slate"), ("Stone", "Sand"), ("Stone", "")] {
-        assert!(
-            rename_label(&mut event, old, new).is_err(),
-            "{old} to {new}"
-        );
+        assert!(rename_label(&mut event, old, new).is_err(), "{old} to {new}");
         assert_eq!(event, before);
     }
     let mut unswitched = parse(super::EVENT);
@@ -155,9 +145,7 @@ fn the_labels_without_a_case_are_named() {
 #[test]
 fn the_instrument_panel_makes_a_switch_on_the_first_labeled_parameter() {
     let mut event = parse(SWITCHED);
-    event.instrument = Instrument::Single {
-        clip: "one".to_owned(),
-    };
+    event.instrument = Instrument::Single { clip: "one".to_owned() };
     kind_click(&mut event, KIND_SWITCH).unwrap();
     assert_eq!(instrument_kind(&event.instrument), "switch");
     let Instrument::Switch(switch) = &event.instrument else {
@@ -197,22 +185,14 @@ fn a_new_spelling_of_the_labels_carries_the_cases_with_it() {
     let old = kind(&["Wet, slick grass", "Stone", "Sand"]);
 
     let mut renamed = switch.clone();
-    relabel_cases(
-        &mut renamed,
-        &old,
-        &kind(&["Wet, slick grass", "Slate", "Sand"]),
-    );
+    relabel_cases(&mut renamed, &old, &kind(&["Wet, slick grass", "Slate", "Sand"]));
     assert_eq!(renamed.cases[0].label, "Wet, slick grass");
     assert_eq!(renamed.cases[1].label, "Slate");
     assert_eq!(renamed.cases[1].event, "stone");
 
     // Two labels trading names trade their cases too.
     let mut swapped = switch.clone();
-    relabel_cases(
-        &mut swapped,
-        &old,
-        &kind(&["Stone", "Wet, slick grass", "Sand"]),
-    );
+    relabel_cases(&mut swapped, &old, &kind(&["Stone", "Wet, slick grass", "Sand"]));
     assert_eq!(swapped.cases[0].label, "Stone");
     assert_eq!(swapped.cases[1].label, "Wet, slick grass");
 

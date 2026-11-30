@@ -4,17 +4,15 @@ use acacia_validation::{EvidenceDefinitionId, EvidenceDigest, OracleId};
 
 use super::{
     ArtifactLogicalPath, ArtifactMediaType, AutomatedEvidenceReport, AutomatedRunFailure,
-    AutomatedScenarioEvidenceRecord, ObservationSetContract, ObservationValue, ScenarioArtifact,
-    ScenarioArtifactId, ScenarioArtifactSet, ScenarioAuthorityRecord, ScenarioOutcome,
-    ScenarioSkip, ScenarioStepKind, ScenarioStepPhase,
+    AutomatedScenarioEvidenceRecord, ObservationSetContract, ObservationValue, ScenarioArtifact, ScenarioArtifactId,
+    ScenarioArtifactSet, ScenarioAuthorityRecord, ScenarioOutcome, ScenarioSkip, ScenarioStepKind, ScenarioStepPhase,
     model_tests::unavailable_gpu_execution_decision,
     outcome::{CompletedScenarioEvidence, ScenarioOutcomeEvidence},
     outcome_tests,
 };
 use crate::{
-    AcceptanceEnvironment, CapabilityExecutionDecision, ExecutionTarget, FixtureFileIdentity,
-    FixtureIdentity, FixtureSourceKind, GherkinScenarioId, ScenarioCapability, ScenarioMetadata,
-    ScenarioReviewStatus,
+    AcceptanceEnvironment, CapabilityExecutionDecision, ExecutionTarget, FixtureFileIdentity, FixtureIdentity,
+    FixtureSourceKind, GherkinScenarioId, ScenarioCapability, ScenarioMetadata, ScenarioReviewStatus,
     contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy},
     fixture::fixture_content_digest,
 };
@@ -80,12 +78,10 @@ fn completed_outcome(
         vec![outcome_tests::typed_observation(authority.policy(), actual)]
     });
     let mut input = outcome_tests::completed(observations);
-    input.capability_decision =
-        CapabilityExecutionDecision::for_test(authority.execution_id().clone(), Vec::new());
+    input.capability_decision = CapabilityExecutionDecision::for_test(authority.execution_id().clone(), Vec::new());
     input.artifacts = artifacts;
     input.skips = skips;
-    ScenarioOutcomeEvidence::completed(authority, CompletedScenarioEvidence::for_test(input))
-        .unwrap()
+    ScenarioOutcomeEvidence::completed(authority, CompletedScenarioEvidence::for_test(input)).unwrap()
 }
 
 fn passed_record(
@@ -104,12 +100,7 @@ fn failed_record(scenario_id: &str) -> AutomatedScenarioEvidenceRecord {
     let metadata = metadata(scenario_id, AcceptanceEnvironment::Headless);
     let policy = outcome_tests::policy();
     let authority = authority(&metadata, &policy, ScenarioReviewStatus::Approved);
-    let outcome = completed_outcome(
-        &authority,
-        Some(false),
-        ScenarioArtifactSet::default(),
-        Vec::new(),
-    );
+    let outcome = completed_outcome(&authority, Some(false), ScenarioArtifactSet::default(), Vec::new());
     AutomatedScenarioEvidenceRecord::from_runtime(&authority, Some(fixture()), outcome).unwrap()
 }
 
@@ -147,13 +138,8 @@ fn disputed_record(scenario_id: &str) -> AutomatedScenarioEvidenceRecord {
     AutomatedScenarioEvidenceRecord::from_runtime(&authority, None, outcome).unwrap()
 }
 
-fn expected_ids(
-    records: &[AutomatedScenarioEvidenceRecord],
-) -> BTreeSet<crate::ScenarioExecutionId> {
-    records
-        .iter()
-        .map(|record| record.execution_id().clone())
-        .collect()
+fn expected_ids(records: &[AutomatedScenarioEvidenceRecord]) -> BTreeSet<crate::ScenarioExecutionId> {
+    records.iter().map(|record| record.execution_id().clone()).collect()
 }
 
 fn report(
@@ -162,10 +148,7 @@ fn report(
 ) -> AutomatedEvidenceReport {
     let expected = expected_ids(&records);
     AutomatedEvidenceReport::new(
-        ExecutionTarget::new(
-            crate::AutomationMode::Automated,
-            AcceptanceEnvironment::Headless,
-        ),
+        ExecutionTarget::new(crate::AutomationMode::Automated, AcceptanceEnvironment::Headless),
         EvidenceDigest::from_bytes(b"record test catalog"),
         expected,
         records,
@@ -176,10 +159,7 @@ fn report(
 
 #[test]
 fn authority_record_is_a_complete_immutable_authority_projection() {
-    let metadata = metadata(
-        "record-authority-projection-001",
-        AcceptanceEnvironment::Headless,
-    );
+    let metadata = metadata("record-authority-projection-001", AcceptanceEnvironment::Headless);
     let policy = outcome_tests::policy();
     let authority = authority(&metadata, &policy, ScenarioReviewStatus::Approved);
 
@@ -194,37 +174,21 @@ fn authority_record_is_a_complete_immutable_authority_projection() {
     assert_eq!(record.oracle_id(), policy.oracle_id());
     assert_eq!(
         record.oracle_observation_ids(),
-        policy
-            .oracle_observation_ids()
-            .iter()
-            .cloned()
-            .collect::<Vec<_>>()
+        policy.oracle_observation_ids().iter().cloned().collect::<Vec<_>>()
     );
     assert_eq!(record.policy_digest(), &policy.digest());
     assert_eq!(record.review_status(), ScenarioReviewStatus::Approved);
-    assert_eq!(
-        record.reviewed_source_digest(),
-        authority.reviewed_source_digest()
-    );
-    assert_eq!(
-        record.feature_corpus_digest(),
-        authority.feature_corpus_digest()
-    );
+    assert_eq!(record.reviewed_source_digest(), authority.reviewed_source_digest());
+    assert_eq!(record.feature_corpus_digest(), authority.feature_corpus_digest());
     assert_eq!(record.authority_digest(), authority.digest());
 }
 
 #[test]
 fn scenario_record_rejects_foreign_execution_identity_and_authority_digest() {
     let policy = outcome_tests::policy();
-    let expected_metadata = metadata(
-        "record-binding-expected-001",
-        AcceptanceEnvironment::Headless,
-    );
+    let expected_metadata = metadata("record-binding-expected-001", AcceptanceEnvironment::Headless);
     let expected_authority = authority(&expected_metadata, &policy, ScenarioReviewStatus::Approved);
-    let foreign_metadata = metadata(
-        "record-binding-foreign-001",
-        AcceptanceEnvironment::Headless,
-    );
+    let foreign_metadata = metadata("record-binding-foreign-001", AcceptanceEnvironment::Headless);
     let foreign_authority = authority(&foreign_metadata, &policy, ScenarioReviewStatus::Approved);
     let foreign_outcome = completed_outcome(
         &foreign_authority,
@@ -233,12 +197,9 @@ fn scenario_record_rejects_foreign_execution_identity_and_authority_digest() {
         Vec::new(),
     );
 
-    let identity_error = AutomatedScenarioEvidenceRecord::from_runtime(
-        &expected_authority,
-        Some(fixture()),
-        foreign_outcome,
-    )
-    .unwrap_err();
+    let identity_error =
+        AutomatedScenarioEvidenceRecord::from_runtime(&expected_authority, Some(fixture()), foreign_outcome)
+            .unwrap_err();
     assert!(identity_error.contains("does not match authority"));
 
     let changed_policy = ScenarioEvidencePolicy::new(
@@ -249,11 +210,7 @@ fn scenario_record_rejects_foreign_execution_identity_and_authority_digest() {
         Vec::new(),
     )
     .unwrap();
-    let changed_authority = authority(
-        &expected_metadata,
-        &changed_policy,
-        ScenarioReviewStatus::Approved,
-    );
+    let changed_authority = authority(&expected_metadata, &changed_policy, ScenarioReviewStatus::Approved);
     let changed_outcome = completed_outcome(
         &changed_authority,
         Some(true),
@@ -261,29 +218,18 @@ fn scenario_record_rejects_foreign_execution_identity_and_authority_digest() {
         Vec::new(),
     );
 
-    let digest_error = AutomatedScenarioEvidenceRecord::from_runtime(
-        &expected_authority,
-        Some(fixture()),
-        changed_outcome,
-    )
-    .unwrap_err();
+    let digest_error =
+        AutomatedScenarioEvidenceRecord::from_runtime(&expected_authority, Some(fixture()), changed_outcome)
+            .unwrap_err();
     assert!(digest_error.contains("authority digest does not match"));
 }
 
 #[test]
 fn approved_record_preserves_a_programmatically_constructed_input() {
-    let metadata = metadata(
-        "record-missing-fixture-001",
-        AcceptanceEnvironment::Headless,
-    );
+    let metadata = metadata("record-missing-fixture-001", AcceptanceEnvironment::Headless);
     let policy = outcome_tests::policy();
     let authority = authority(&metadata, &policy, ScenarioReviewStatus::Approved);
-    let outcome = completed_outcome(
-        &authority,
-        Some(true),
-        ScenarioArtifactSet::default(),
-        Vec::new(),
-    );
+    let outcome = completed_outcome(&authority, Some(true), ScenarioArtifactSet::default(), Vec::new());
 
     let record = AutomatedScenarioEvidenceRecord::from_runtime(&authority, None, outcome).unwrap();
     assert!(record.fixture().is_none());
@@ -301,26 +247,14 @@ fn scenario_record_preserves_raw_and_typed_observations_and_artifact_bytes() {
 
     assert_eq!(outcome.outcome(), ScenarioOutcome::Passed);
     assert_eq!(outcome.raw_observations().len(), 1);
-    assert_eq!(
-        outcome.raw_observations()[0].value(),
-        &ObservationValue::Bool(true)
-    );
+    assert_eq!(outcome.raw_observations()[0].value(), &ObservationValue::Bool(true));
     assert_eq!(outcome.observations().len(), 1);
-    assert_eq!(
-        outcome.observations()[0].actual(),
-        &ObservationValue::Bool(true)
-    );
+    assert_eq!(outcome.observations()[0].actual(), &ObservationValue::Bool(true));
     let artifact_id = ScenarioArtifactId::parse("record.payload").unwrap();
     let artifact = outcome.artifacts().get(&artifact_id).unwrap();
     assert_eq!(artifact.bytes(), ARTIFACT_BYTES);
-    assert_eq!(
-        artifact.byte_len(),
-        u64::try_from(ARTIFACT_BYTES.len()).unwrap()
-    );
-    assert_eq!(
-        artifact.digest(),
-        &EvidenceDigest::from_bytes(ARTIFACT_BYTES)
-    );
+    assert_eq!(artifact.byte_len(), u64::try_from(ARTIFACT_BYTES.len()).unwrap());
+    assert_eq!(artifact.digest(), &EvidenceDigest::from_bytes(ARTIFACT_BYTES));
 }
 
 #[test]
@@ -332,10 +266,7 @@ fn report_requires_the_exact_full_target_inventory() {
     );
     let second = skipped_record("record-inventory-second-001");
     let expected = expected_ids(&[first.clone(), second.clone()]);
-    let target = ExecutionTarget::new(
-        crate::AutomationMode::Automated,
-        AcceptanceEnvironment::Headless,
-    );
+    let target = ExecutionTarget::new(crate::AutomationMode::Automated, AcceptanceEnvironment::Headless);
     let digest = EvidenceDigest::from_bytes(b"record inventory catalog");
 
     let missing = AutomatedEvidenceReport::new(
@@ -420,10 +351,7 @@ fn report_orders_records_and_failures_and_counts_all_five_terminal_states() {
             .iter()
             .map(|failure| (failure.code().as_str(), failure.diagnostic()))
             .collect::<Vec<_>>(),
-        vec![
-            ("run.alpha", "first diagnostic"),
-            ("run.zeta", "second diagnostic"),
-        ]
+        vec![("run.alpha", "first diagnostic"), ("run.zeta", "second diagnostic"),]
     );
     let summary = report.summary();
     assert_eq!(summary.selected(), 5);
@@ -453,16 +381,11 @@ fn failure_lines_say_why_each_unpassed_scenario_and_the_run_failed() {
     let lines = report.failure_lines();
 
     assert_eq!(lines.len(), 3, "{lines:#?}");
-    assert_eq!(
-        lines[0],
-        "run failure `run.fixture-drift`: fixture sources changed"
-    );
+    assert_eq!(lines[0], "run failure `run.fixture-drift`: fixture sources changed");
     assert!(
-        lines
-            .iter()
-            .any(|line| line.contains("record-lines-failed-001")
-                && line.contains(" failed: observation `")
-                && line.contains("did not match its reviewed contract; actual Bool(false)")),
+        lines.iter().any(|line| line.contains("record-lines-failed-001")
+            && line.contains(" failed: observation `")
+            && line.contains("did not match its reviewed contract; actual Bool(false)")),
         "{lines:#?}"
     );
     assert!(
@@ -472,9 +395,7 @@ fn failure_lines_say_why_each_unpassed_scenario_and_the_run_failed() {
         "{lines:#?}"
     );
     assert!(
-        !lines
-            .iter()
-            .any(|line| line.contains("record-lines-passed-001")),
+        !lines.iter().any(|line| line.contains("record-lines-passed-001")),
         "{lines:#?}"
     );
 }
@@ -501,10 +422,7 @@ fn a_post_collection_run_failure_turns_a_green_report_red_and_stays_canonical() 
     assert!(report.is_success());
 
     report
-        .record_run_failure(
-            "fixture.inventory.changed",
-            "fixture bytes changed after execution",
-        )
+        .record_run_failure("fixture.inventory.changed", "fixture bytes changed after execution")
         .unwrap();
     report
         .record_run_failure("artifact.publication.delayed", "publication was delayed")
@@ -519,17 +437,11 @@ fn a_post_collection_run_failure_turns_a_green_report_red_and_stays_canonical() 
             .collect::<Vec<_>>(),
         vec![
             ("artifact.publication.delayed", "publication was delayed"),
-            (
-                "fixture.inventory.changed",
-                "fixture bytes changed after execution"
-            ),
+            ("fixture.inventory.changed", "fixture bytes changed after execution"),
         ]
     );
     let duplicate = report
-        .record_run_failure(
-            "fixture.inventory.changed",
-            "fixture bytes changed after execution",
-        )
+        .record_run_failure("fixture.inventory.changed", "fixture bytes changed after execution")
         .unwrap_err();
     assert!(duplicate.contains("repeats run failure"));
 }

@@ -1,22 +1,19 @@
 use std::sync::Arc;
 
 use crate::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindGroupLayoutHandle, BindingResource, BindingType, BufferDescriptor, BufferHandle,
-    BufferUsages, ColorAttachment, CommandPacket, ComputeCommand, ComputePassPacket,
-    ComputePipelineDescriptor, ComputePipelineHandle, DepthStencilAttachment, Extent3d,
-    FrameOperation, Handle, MemoryIntent, ObjectKind, OrderedSubmission, QuerySetDescriptor,
-    QuerySetHandle, QueryType, RenderCommand, RenderPassDescriptor, RenderPassPacket,
-    RenderPipelineDescriptor, RenderPipelineHandle, RhiError, RhiResult, SamplerHandle,
-    ShaderEntryPointId, ShaderHandle, ShaderStages, TextureAspect, TextureDescriptor,
-    TextureDimension, TextureFormat, TextureHandle, TextureUsages, TextureViewDescriptor,
-    TextureViewDimension, TextureViewHandle, TransferCommand, TransferPacket, VertexBufferLayout,
-    VertexState,
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindGroupLayoutHandle,
+    BindingResource, BindingType, BufferDescriptor, BufferHandle, BufferUsages, ColorAttachment, CommandPacket,
+    ComputeCommand, ComputePassPacket, ComputePipelineDescriptor, ComputePipelineHandle, DepthStencilAttachment,
+    Extent3d, FrameOperation, Handle, MemoryIntent, ObjectKind, OrderedSubmission, QuerySetDescriptor, QuerySetHandle,
+    QueryType, RenderCommand, RenderPassDescriptor, RenderPassPacket, RenderPipelineDescriptor, RenderPipelineHandle,
+    RhiError, RhiResult, SamplerHandle, ShaderEntryPointId, ShaderHandle, ShaderStages, TextureAspect,
+    TextureDescriptor, TextureDimension, TextureFormat, TextureHandle, TextureUsages, TextureViewDescriptor,
+    TextureViewDimension, TextureViewHandle, TransferCommand, TransferPacket, VertexBufferLayout, VertexState,
     access::SubmissionCatalog,
     validation::{
-        DynamicBinding, ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer,
-        ResolvedComputePipeline, ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler,
-        ResolvedTexture, ResolvedTextureView, TextureSubresourceRange, ValidationResolver,
+        DynamicBinding, ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer, ResolvedComputePipeline,
+        ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture, ResolvedTextureView,
+        TextureSubresourceRange, ValidationResolver,
     },
 };
 
@@ -63,15 +60,9 @@ impl FakeCatalog {
         slot(self.texture_views.len() - 1)
     }
 
-    pub(super) fn add_bind_group_layout(
-        &mut self,
-        entries: Vec<BindGroupLayoutEntry>,
-    ) -> BindGroupLayoutHandle {
+    pub(super) fn add_bind_group_layout(&mut self, entries: Vec<BindGroupLayoutEntry>) -> BindGroupLayoutHandle {
         self.bind_group_layouts.push(ResolvedBindGroupLayout {
-            descriptor: Arc::new(BindGroupLayoutDescriptor {
-                label: None,
-                entries,
-            }),
+            descriptor: Arc::new(BindGroupLayoutDescriptor { label: None, entries }),
         });
         slot(self.bind_group_layouts.len() - 1)
     }
@@ -105,10 +96,7 @@ impl FakeCatalog {
         slot(self.bind_groups.len() - 1)
     }
 
-    pub(super) fn add_render_pipeline(
-        &mut self,
-        descriptor: RenderPipelineDescriptor,
-    ) -> RenderPipelineHandle {
+    pub(super) fn add_render_pipeline(&mut self, descriptor: RenderPipelineDescriptor) -> RenderPipelineHandle {
         self.render_pipelines.push(ResolvedRenderPipeline {
             descriptor: Arc::new(descriptor),
             binding_requirements: Vec::new().into(),
@@ -116,10 +104,7 @@ impl FakeCatalog {
         slot(self.render_pipelines.len() - 1)
     }
 
-    pub(super) fn add_compute_pipeline(
-        &mut self,
-        descriptor: ComputePipelineDescriptor,
-    ) -> ComputePipelineHandle {
+    pub(super) fn add_compute_pipeline(&mut self, descriptor: ComputePipelineDescriptor) -> ComputePipelineHandle {
         self.compute_pipelines.push(ResolvedComputePipeline {
             descriptor: Arc::new(descriptor),
             binding_requirements: Vec::new().into(),
@@ -129,11 +114,7 @@ impl FakeCatalog {
 
     pub(super) fn add_query_set(&mut self, ty: QueryType, count: u32) -> QuerySetHandle {
         self.query_sets.push(ResolvedQuerySet {
-            descriptor: Arc::new(QuerySetDescriptor {
-                label: None,
-                ty,
-                count,
-            }),
+            descriptor: Arc::new(QuerySetDescriptor { label: None, ty, count }),
         });
         slot(self.query_sets.len() - 1)
     }
@@ -160,24 +141,15 @@ impl ValidationResolver for FakeCatalog {
         lookup(&self.bind_groups, h, ObjectKind::BindGroup)
     }
 
-    fn resolve_bind_group_layout(
-        &self,
-        h: BindGroupLayoutHandle,
-    ) -> RhiResult<ResolvedBindGroupLayout> {
+    fn resolve_bind_group_layout(&self, h: BindGroupLayoutHandle) -> RhiResult<ResolvedBindGroupLayout> {
         lookup(&self.bind_group_layouts, h, ObjectKind::BindGroupLayout)
     }
 
-    fn resolve_render_pipeline(
-        &self,
-        h: RenderPipelineHandle,
-    ) -> RhiResult<ResolvedRenderPipeline> {
+    fn resolve_render_pipeline(&self, h: RenderPipelineHandle) -> RhiResult<ResolvedRenderPipeline> {
         lookup(&self.render_pipelines, h, ObjectKind::RenderPipeline)
     }
 
-    fn resolve_compute_pipeline(
-        &self,
-        h: ComputePipelineHandle,
-    ) -> RhiResult<ResolvedComputePipeline> {
+    fn resolve_compute_pipeline(&self, h: ComputePipelineHandle) -> RhiResult<ResolvedComputePipeline> {
         lookup(&self.compute_pipelines, h, ObjectKind::ComputePipeline)
     }
 
@@ -245,11 +217,7 @@ pub(super) fn texture_view(
     }
 }
 
-pub(super) fn layout_entry(
-    binding: u32,
-    ty: BindingType,
-    count: Option<u32>,
-) -> BindGroupLayoutEntry {
+pub(super) fn layout_entry(binding: u32, ty: BindingType, count: Option<u32>) -> BindGroupLayoutEntry {
     BindGroupLayoutEntry {
         binding,
         visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT | ShaderStages::COMPUTE,
@@ -280,9 +248,7 @@ pub(super) fn render_pipeline(
     }
 }
 
-pub(super) fn compute_pipeline(
-    bind_group_layouts: Vec<BindGroupLayoutHandle>,
-) -> ComputePipelineDescriptor {
+pub(super) fn compute_pipeline(bind_group_layouts: Vec<BindGroupLayoutHandle>) -> ComputePipelineDescriptor {
     ComputePipelineDescriptor {
         label: None,
         bind_group_layouts,
@@ -317,14 +283,8 @@ pub(super) fn submission(operations: Vec<FrameOperation>) -> OrderedSubmission {
     }
 }
 
-pub(super) fn render(
-    descriptor: RenderPassDescriptor,
-    commands: Vec<RenderCommand>,
-) -> FrameOperation<'static> {
-    FrameOperation::Render(RenderPassPacket {
-        descriptor,
-        commands,
-    })
+pub(super) fn render(descriptor: RenderPassDescriptor, commands: Vec<RenderCommand>) -> FrameOperation<'static> {
+    FrameOperation::Render(RenderPassPacket { descriptor, commands })
 }
 
 pub(super) fn compute(commands: Vec<ComputeCommand>) -> FrameOperation<'static> {
@@ -336,10 +296,7 @@ pub(super) fn compute(commands: Vec<ComputeCommand>) -> FrameOperation<'static> 
 }
 
 pub(super) fn transfer(commands: Vec<TransferCommand>) -> FrameOperation {
-    FrameOperation::Transfer(TransferPacket {
-        label: None,
-        commands,
-    })
+    FrameOperation::Transfer(TransferPacket { label: None, commands })
 }
 
 fn slot<M>(index: usize) -> Handle<M> {

@@ -209,9 +209,7 @@ impl ClipPreviewPlayer {
                 _segments: segment_handles,
             },
             scratch: ClipSamplingScratch::default(),
-            pose: PoseBuffer {
-                transforms: Vec::new(),
-            },
+            pose: PoseBuffer { transforms: Vec::new() },
             model_space: Vec::new(),
             skinning: Vec::new(),
         })
@@ -230,11 +228,7 @@ impl ClipPreviewPlayer {
     pub fn tracks(&self) -> Vec<&ClipTracks> {
         match &self.clip.tracks {
             ClipTrackStorage::Resident(tracks) => vec![tracks],
-            ClipTrackStorage::Segmented(_) => self
-                .segments
-                .iter()
-                .map(|segment| segment.tracks())
-                .collect(),
+            ClipTrackStorage::Segmented(_) => self.segments.iter().map(|segment| segment.tracks()).collect(),
         }
     }
 
@@ -300,10 +294,7 @@ impl ClipPreviewPlayer {
         }
     }
 
-    fn sample_outputs(
-        &mut self,
-        time: f32,
-    ) -> (Result<ClipPosePreview, String>, Vec<(String, f32)>) {
+    fn sample_outputs(&mut self, time: f32) -> (Result<ClipPosePreview, String>, Vec<(String, f32)>) {
         let source = match ClipSource::from(self.clip_id).resolve(&self.server, self.skeleton_id) {
             Ok(source) => source,
             Err(error) => return (Err(error.to_string()), Vec::new()),
@@ -385,13 +376,8 @@ fn tag_fact(tag: &acacia_animation3d::AnimationTag) -> ClipTagFact {
 fn storage_label(clip: &AnimationClip3D, tracks: &[&ClipTracks]) -> String {
     let compressed = tracks.iter().any(|tracks| {
         tracks.bones.iter().any(|track| {
-            track.translations.is_compressed()
-                || track.rotations.is_compressed()
-                || track.scales.is_compressed()
-        }) || tracks
-            .morphs
-            .iter()
-            .any(|track| track.weights.is_compressed())
+            track.translations.is_compressed() || track.rotations.is_compressed() || track.scales.is_compressed()
+        }) || tracks.morphs.iter().any(|track| track.weights.is_compressed())
     });
     let form = if compressed {
         "Compressed curves"
@@ -432,11 +418,7 @@ fn bounds(skeleton: Option<&SkeletonPoseView>, trail: &[[f32; 3]]) -> ([f32; 3],
 }
 
 /// What makes this clip play differently from what it appears to author.
-pub fn clip_diagnostics(
-    clip: &AnimationClip3D,
-    skeleton: Option<&Skeleton>,
-    tracks: &[&ClipTracks],
-) -> Vec<String> {
+pub fn clip_diagnostics(clip: &AnimationClip3D, skeleton: Option<&Skeleton>, tracks: &[&ClipTracks]) -> Vec<String> {
     let mut found = Vec::new();
     if clip.duration <= 0.0 {
         found.push("This clip has no duration, so it cannot play.".to_string());
@@ -459,8 +441,7 @@ pub fn clip_diagnostics(
         if let AdditiveMode::Additive { reference } = &clip.additive {
             let pose = match reference {
                 AdditiveReference::BindPose => None,
-                AdditiveReference::FirstFrame { pose }
-                | AdditiveReference::AnimationRef { pose, .. } => Some(pose),
+                AdditiveReference::FirstFrame { pose } | AdditiveReference::AnimationRef { pose, .. } => Some(pose),
             };
             if let Some(pose) = pose.filter(|pose| pose.len() != bones) {
                 found.push(format!(

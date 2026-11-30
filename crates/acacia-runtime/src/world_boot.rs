@@ -10,11 +10,7 @@ pub(crate) fn load_startup_node(
     data_dir: &std::path::Path,
     config: &RuntimeConfig,
 ) -> Result<(), RuntimeError> {
-    let Some(node_path) = config
-        .startup_node_bin
-        .as_deref()
-        .map(|path| data_dir.join(path))
-    else {
+    let Some(node_path) = config.startup_node_bin.as_deref().map(|path| data_dir.join(path)) else {
         tracing::info!("no startup node configured; starting with an empty world");
         return Ok(());
     };
@@ -41,11 +37,7 @@ pub(crate) fn load_startup_node(
     Ok(())
 }
 
-pub(crate) fn load_startup_node_bytes(
-    app: &mut App,
-    path_display: &str,
-    bytes: &[u8],
-) -> Result<(), RuntimeError> {
+pub(crate) fn load_startup_node_bytes(app: &mut App, path_display: &str, bytes: &[u8]) -> Result<(), RuntimeError> {
     let node_file = acacia_node::binary::read_binary(bytes)?;
     #[cfg(feature = "server")]
     let mut node_file = node_file;
@@ -66,9 +58,7 @@ pub(crate) fn load_startup_node_bytes(
         .resource::<acacia_node::LoadedNodeRegistry>()
         .is_loaded(node_id)
     {
-        return Err(RuntimeError::Node(acacia_node::NodeError::DuplicateNodeId(
-            node_id,
-        )));
+        return Err(RuntimeError::Node(acacia_node::NodeError::DuplicateNodeId(node_id)));
     }
 
     let load = acacia_node::load_node_file_into_world(&mut app.world, &node_file)?;
@@ -316,8 +306,7 @@ pub(crate) fn apply_project_renderer_merge(
         {
             continue;
         }
-        let dropped =
-            acacia_render::config::compose_camera_renderer(world, renderer.id, kind, &pipeline)?;
+        let dropped = acacia_render::config::compose_camera_renderer(world, renderer.id, kind, &pipeline)?;
         log_dropped_features(&dropped);
     }
     for (kind, renderer) in [
@@ -343,10 +332,7 @@ pub(crate) fn apply_project_renderer_merge(
         {
             continue;
         }
-        if world
-            .get_resource::<acacia_render::CameraRenderers>()
-            .is_none()
-        {
+        if world.get_resource::<acacia_render::CameraRenderers>().is_none() {
             world.insert_resource(acacia_render::CameraRenderers::default());
         }
         world
@@ -357,9 +343,7 @@ pub(crate) fn apply_project_renderer_merge(
         return Ok(());
     };
     let pipeline = decode_baked_renderer(payload)?;
-    log_dropped_features(&acacia_render::config::apply_authored_pipeline(
-        world, &pipeline,
-    )?);
+    log_dropped_features(&acacia_render::config::apply_authored_pipeline(world, &pipeline)?);
     #[cfg(feature = "acacia-rendering2d")]
     acacia_render2d::apply_sort_settings(world, &pipeline);
     tracing::info!("applied build-compiled project renderer (additive startup merge)");

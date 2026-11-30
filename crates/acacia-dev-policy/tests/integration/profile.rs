@@ -137,15 +137,9 @@ exit 3
         "profile: disk peak ",
         "profile: load average peak ",
         "profile: GPU ",
-        &format!(
-            "files in {}\n",
-            fs::canonicalize(&profile).unwrap().display()
-        ),
+        &format!("files in {}\n", fs::canonicalize(&profile).unwrap().display()),
     ] {
-        assert!(
-            summary.contains(field),
-            "{field:?} missing from:\n{summary}"
-        );
+        assert!(summary.contains(field), "{field:?} missing from:\n{summary}");
     }
     for leftover in [".ps", ".cpu", ".peaks", ".times"] {
         assert!(!profile.join(leftover).exists(), "{leftover} left behind");
@@ -192,11 +186,7 @@ while ! grep -q '^demo[.]step' "$ACACIA_PROFILE/.peaks"; do sleep 0.01; done
             .command(&script, &[])
             .env(
                 "PATH",
-                format!(
-                    "{}:{}",
-                    workspace.path("bin").display(),
-                    std::env::var("PATH").unwrap()
-                ),
+                format!("{}:{}", workspace.path("bin").display(), std::env::var("PATH").unwrap()),
             )
             .output()
             .unwrap();

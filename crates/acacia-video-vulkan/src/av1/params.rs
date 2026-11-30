@@ -71,36 +71,22 @@ pub(crate) struct LoopRestoration {
 }
 
 /// Parses `quantization_params()` from AV1 specification section 5.9.12.
-pub(super) fn parse_quantization(
-    bits: &mut BitReader<'_>,
-    sequence: &SequenceHeader,
-) -> ParseResult<Quantization> {
+pub(super) fn parse_quantization(bits: &mut BitReader<'_>, sequence: &SequenceHeader) -> ParseResult<Quantization> {
     let base_q_idx = bits.bits(8, "base_q_idx")? as u8;
     let delta_q_y_dc = read_delta_q(bits, "DeltaQYDc")?;
-    let (diff_uv_delta, delta_q_u_dc, delta_q_u_ac, delta_q_v_dc, delta_q_v_ac) =
-        if sequence.color_config.mono_chrome {
-            (false, 0, 0, 0, 0)
+    let (diff_uv_delta, delta_q_u_dc, delta_q_u_ac, delta_q_v_dc, delta_q_v_ac) = if sequence.color_config.mono_chrome {
+        (false, 0, 0, 0, 0)
+    } else {
+        let diff_uv_delta = sequence.color_config.separate_uv_delta_q && bits.bit("diff_uv_delta")?;
+        let delta_q_u_dc = read_delta_q(bits, "DeltaQUDc")?;
+        let delta_q_u_ac = read_delta_q(bits, "DeltaQUAc")?;
+        let (delta_q_v_dc, delta_q_v_ac) = if diff_uv_delta {
+            (read_delta_q(bits, "DeltaQVDc")?, read_delta_q(bits, "DeltaQVAc")?)
         } else {
-            let diff_uv_delta =
-                sequence.color_config.separate_uv_delta_q && bits.bit("diff_uv_delta")?;
-            let delta_q_u_dc = read_delta_q(bits, "DeltaQUDc")?;
-            let delta_q_u_ac = read_delta_q(bits, "DeltaQUAc")?;
-            let (delta_q_v_dc, delta_q_v_ac) = if diff_uv_delta {
-                (
-                    read_delta_q(bits, "DeltaQVDc")?,
-                    read_delta_q(bits, "DeltaQVAc")?,
-                )
-            } else {
-                (delta_q_u_dc, delta_q_u_ac)
-            };
-            (
-                diff_uv_delta,
-                delta_q_u_dc,
-                delta_q_u_ac,
-                delta_q_v_dc,
-                delta_q_v_ac,
-            )
+            (delta_q_u_dc, delta_q_u_ac)
         };
+        (diff_uv_delta, delta_q_u_dc, delta_q_u_ac, delta_q_v_dc, delta_q_v_ac)
+    };
     let using_qmatrix = bits.bit("using_qmatrix")?;
     let (qm_y, qm_u, qm_v) = if using_qmatrix {
         let y = bits.bits(4, "qm_y")? as u8;
@@ -204,11 +190,7 @@ fn parse_segmentation_features(bits: &mut BitReader<'_>) -> ParseResult<([u8; 8]
     Ok((enabled, data))
 }
 
-fn read_segmentation_feature(
-    bits: &mut BitReader<'_>,
-    width: u8,
-    signed: bool,
-) -> ParseResult<i16> {
+fn read_segmentation_feature(bits: &mut BitReader<'_>, width: u8, signed: bool) -> ParseResult<i16> {
     // AV1 section 5.9.14 codes signed segment features as an unsigned
     // magnitude followed by a sign bit; it is not a two's-complement `su()`.
     let magnitude = bits.bits(width, "feature_value")? as i16;
@@ -419,18 +401,12 @@ fn secondary_strength(combined: u8) -> u8 {
 }
 
 #[cfg(test)]
-pub(super) fn parse_segmentation_feature_for_test(
-    bytes: &[u8],
-    width: u8,
-    signed: bool,
-) -> ParseResult<i16> {
+pub(super) fn parse_segmentation_feature_for_test(bytes: &[u8], width: u8, signed: bool) -> ParseResult<i16> {
     read_segmentation_feature(&mut BitReader::new(bytes), width, signed)
 }
 
 #[cfg(test)]
-pub(super) fn parse_segmentation_features_for_test(
-    bytes: &[u8],
-) -> ParseResult<([u8; 8], [[i16; 8]; 8])> {
+pub(super) fn parse_segmentation_features_for_test(bytes: &[u8]) -> ParseResult<([u8; 8], [[i16; 8]; 8])> {
     parse_segmentation_features(&mut BitReader::new(bytes))
 }
 
@@ -446,11 +422,6 @@ pub(super) fn parse_loop_restoration_for_test(
     all_lossless: bool,
     allow_intrabc: bool,
 ) -> ParseResult<([u32; 3], [u16; 3])> {
-    let parsed = parse_loop_restoration(
-        &mut BitReader::new(bytes),
-        sequence,
-        all_lossless,
-        allow_intrabc,
-    )?;
+    let parsed = parse_loop_restoration(&mut BitReader::new(bytes), sequence, all_lossless, allow_intrabc)?;
     Ok((parsed.frame_restoration_type, parsed.loop_restoration_size))
 }

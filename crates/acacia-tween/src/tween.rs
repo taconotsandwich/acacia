@@ -27,13 +27,7 @@ impl Tween {
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
-        Self::to(
-            world,
-            TweenTarget::component(entity, binding)?,
-            to,
-            duration,
-            settings,
-        )
+        Self::to(world, TweenTarget::component(entity, binding)?, to, duration, settings)
     }
     pub fn color<T: crate::TweenRgba>(
         world: &mut World,
@@ -43,13 +37,7 @@ impl Tween {
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
-        Self::to(
-            world,
-            TweenTarget::component(entity, binding)?,
-            to,
-            duration,
-            settings,
-        )
+        Self::to(world, TweenTarget::component(entity, binding)?, to, duration, settings)
     }
     #[inline(always)]
     pub fn to<T: TweenType>(
@@ -70,10 +58,7 @@ impl Tween {
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
-        let from = from
-            .into_value()
-            .validated()
-            .ok_or(TweenError::InvalidValue)?;
+        let from = from.into_value().validated().ok_or(TweenError::InvalidValue)?;
         Self::start(world, target, Some(from), to, duration, settings)
     }
     #[inline(always)]
@@ -89,28 +74,14 @@ impl Tween {
             && property.is_local()
         {
             let to = ClipContent::animation_end(to, duration, &settings)?;
-            return runtime::play_local_transform(
-                world,
-                entity,
-                property,
-                T::KIND,
-                from,
-                to,
-                settings,
-                duration,
-            );
+            return runtime::play_local_transform(world, entity, property, T::KIND, from, to, settings, duration);
         }
         let content = ClipContent::animation(target, from, to, duration, &settings)?;
         runtime::play_node(world, content, settings, duration)
     }
     pub fn delay(world: &mut World, duration: f64) -> Result<TweenHandle, TweenError> {
         crate::error::validate_time(duration)?;
-        runtime::play_node(
-            world,
-            ClipContent::Delay(duration),
-            TweenSettings::default(),
-            duration,
-        )
+        runtime::play_node(world, ClipContent::Delay(duration), TweenSettings::default(), duration)
     }
     #[inline(always)]
     fn local_transform<T: TweenType>(
@@ -125,16 +96,7 @@ impl Tween {
             return Err(TweenError::MissingBinding);
         }
         let to = ClipContent::animation_end(to, duration, &settings)?;
-        runtime::play_local_transform(
-            world,
-            entity,
-            property,
-            T::KIND,
-            None,
-            to,
-            settings,
-            duration,
-        )
+        runtime::play_local_transform(world, entity, property, T::KIND, None, to, settings, duration)
     }
     pub fn position(
         world: &mut World,
@@ -175,14 +137,7 @@ impl Tween {
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
-        Self::local_transform(
-            world,
-            entity,
-            TransformProperty::LocalScale3D,
-            to,
-            duration,
-            settings,
-        )
+        Self::local_transform(world, entity, TransformProperty::LocalScale3D, to, duration, settings)
     }
     pub fn uniform_scale(
         world: &mut World,
@@ -191,13 +146,7 @@ impl Tween {
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
-        Self::to(
-            world,
-            TweenTarget::uniform_scale_3d(entity)?,
-            to,
-            duration,
-            settings,
-        )
+        Self::to(world, TweenTarget::uniform_scale_3d(entity)?, to, duration, settings)
     }
     pub fn kill_all(world: &mut World, entity: Entity) {
         runtime::kill_all(world, entity);

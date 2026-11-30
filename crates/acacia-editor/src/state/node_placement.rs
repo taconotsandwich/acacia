@@ -54,15 +54,10 @@ impl super::EditorState {
     /// node on that path accepts the kind. A placement off the selection is
     /// noted in the console.
     fn parent_for_new_node(&mut self, dimension: NodeDimension) -> Option<String> {
-        let selected = self
-            .nodes
-            .iter()
-            .find(|node| node.id == self.selected_node_id)?;
+        let selected = self.nodes.iter().find(|node| node.id == self.selected_node_id)?;
         let parent = std::iter::successors(Some(selected), |node| {
             let parent_id = node.parent_id.as_deref()?;
-            self.nodes
-                .iter()
-                .find(|candidate| candidate.id == parent_id)
+            self.nodes.iter().find(|candidate| candidate.id == parent_id)
         })
         .take(self.nodes.len())
         .find(|node| validate_dimension_edge_kinds(dimension, node.dimension()).is_ok());

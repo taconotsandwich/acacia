@@ -13,10 +13,7 @@ impl<T: Copy> Registry<T> {
     }
 
     pub(crate) fn register<Owner: 'static>(&self, callback: T) {
-        let mut callbacks = self
-            .callbacks
-            .write()
-            .expect("package hook registry poisoned");
+        let mut callbacks = self.callbacks.write().expect("package hook registry poisoned");
         let owner = TypeId::of::<Owner>();
         if !callbacks.iter().any(|(registered, _)| *registered == owner) {
             callbacks.push((owner, callback));

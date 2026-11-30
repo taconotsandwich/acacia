@@ -19,11 +19,7 @@ fn task_rows_map_snapshot_jobs_with_status_and_progress() {
     session.update_job_progress(running, 40, "Compiling.");
     let failed = session.enqueue_job(EditorJobKind::ImportAssets, "Import");
     session.start_job(failed);
-    session.fail_job(
-        failed,
-        EditorCommandErrorKind::ExternalTool,
-        "Import failed.",
-    );
+    session.fail_job(failed, EditorCommandErrorKind::ExternalTool, "Import failed.");
 
     let snapshot = session.snapshot();
     let rows = task_rows(&snapshot);
@@ -70,10 +66,7 @@ fn log_rows_filter_collapse_and_keep_detail() {
             collapse_duplicates: true,
         },
     );
-    assert_eq!(
-        visible.iter().map(|(i, _)| *i).collect::<Vec<_>>(),
-        vec![1, 2]
-    );
+    assert_eq!(visible.iter().map(|(i, _)| *i).collect::<Vec<_>>(), vec![1, 2]);
 
     let row = log_row(2, &visible[1].1, true);
     assert_eq!(row.index, 2);
@@ -131,9 +124,7 @@ fn debugger_rows_include_reload_state_policy_and_runtime_errors() {
     assert_eq!(rows[0].severity.as_str(), "Error");
     assert_eq!(rows[1].value.as_str(), "Stop play and reload");
     assert!(rows.iter().any(|row| {
-        row.section.as_str() == "Errors"
-            && row.label.as_str() == "play"
-            && row.value.as_str() == "play step failed"
+        row.section.as_str() == "Errors" && row.label.as_str() == "play" && row.value.as_str() == "play step failed"
     }));
     assert!(!rows.iter().any(|row| row.label.as_str() == "import"));
 }
@@ -147,13 +138,7 @@ fn published_log_selection_survives_new_entries_and_resolves_filtered_rows() {
     assert_eq!(first.selected.as_ref().unwrap().summary, "Second");
     session.push_console_entry(ConsoleEntry::error("Third", "test"));
     assert_eq!(
-        session
-            .snapshot()
-            .log_panel
-            .selected
-            .as_ref()
-            .unwrap()
-            .summary,
+        session.snapshot().log_panel.selected.as_ref().unwrap().summary,
         "Second"
     );
     session.log_view_mut().set_options(LogOptions {
@@ -164,10 +149,7 @@ fn published_log_selection_survives_new_entries_and_resolves_filtered_rows() {
     });
     let filtered = session.snapshot_handle().read().snapshot;
     assert_eq!(filtered.log_panel.rows.len(), 1);
-    assert_eq!(
-        filtered.log_panel.selected.as_ref().unwrap().summary,
-        "Third"
-    );
+    assert_eq!(filtered.log_panel.selected.as_ref().unwrap().summary, "Third");
     assert_eq!(first.selected.as_ref().unwrap().summary, "Second");
     session.clear_console();
     assert!(session.snapshot().log_panel.selected.is_none());

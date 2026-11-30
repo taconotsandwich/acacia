@@ -5,17 +5,11 @@ use glam::Vec2;
 const EPSILON: f32 = 1e-4;
 
 fn linear(points: &[[f32; 2]]) -> Vec<ShapePoint> {
-    points
-        .iter()
-        .map(|&p| ShapePoint::linear(Vec2::from(p)))
-        .collect()
+    points.iter().map(|&p| ShapePoint::linear(Vec2::from(p))).collect()
 }
 
 fn assert_close(actual: Vec2, expected: Vec2) {
-    assert!(
-        actual.distance(expected) < EPSILON,
-        "expected {expected}, got {actual}"
-    );
+    assert!(actual.distance(expected) < EPSILON, "expected {expected}, got {actual}");
 }
 
 fn assert_outline(actual: &[Vec2], expected: &[Vec2]) {
@@ -134,10 +128,7 @@ fn split_keeps_the_curve_unchanged() {
         let before = evaluate(&halves, true, 0, s).unwrap();
         assert_close(before, evaluate(&original, true, 0, t * s).unwrap());
         let after = evaluate(&halves, true, 1, s).unwrap();
-        assert_close(
-            after,
-            evaluate(&original, true, 0, t + (1.0 - t) * s).unwrap(),
-        );
+        assert_close(after, evaluate(&original, true, 0, t + (1.0 - t) * s).unwrap());
     }
     assert_eq!(inserted.mode, ShapeTangentMode::Continuous);
     assert!((inserted.height - 1.6).abs() < EPSILON);
@@ -176,10 +167,7 @@ fn find_nearest_returns_segment_and_parameter() {
     let right_side = find_nearest(&square, false, 16, Vec2::new(4.5, 1.0)).unwrap();
     assert_eq!(right_side.segment, 1);
     assert!((right_side.t - 0.25).abs() < EPSILON, "{right_side:?}");
-    assert!(
-        (right_side.distance - 0.5).abs() < EPSILON,
-        "{right_side:?}"
-    );
+    assert!((right_side.distance - 0.5).abs() < EPSILON, "{right_side:?}");
     assert_close(
         evaluate(&square, false, right_side.segment, right_side.t).unwrap(),
         Vec2::new(4.0, 1.0),

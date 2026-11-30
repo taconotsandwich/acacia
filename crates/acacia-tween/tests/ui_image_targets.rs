@@ -6,9 +6,7 @@ mod scene;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_tween::{
-    TweenClip, TweenClock, TweenPlugin, TweenPreview, TweenTarget, TweenUpdatePhase, runtime,
-};
+use acacia_tween::{TweenClip, TweenClock, TweenPlugin, TweenPreview, TweenTarget, TweenUpdatePhase, runtime};
 use acacia_ui_api::UiElementId;
 use acacia_ui_mount::UiDocumentStore;
 use acacia_ui_style::{BackgroundPositionAxis as Axis, CssProperty, LengthPercentage as Length};
@@ -106,33 +104,22 @@ fn delayed_image_capture_observes_latest_frame_and_preview_restores_units() {
     let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
     let state = store.get_mut(canvas).unwrap();
     state
-        .clear_style(
-            image,
-            acacia_ui_style::longhand_id("object-position").unwrap(),
-        )
+        .clear_style(image, acacia_ui_style::longhand_id("object-position").unwrap())
         .unwrap();
     scene::settle(&mut world);
     let mut preview = TweenPreview::begin(&mut world, &clip, &Default::default()).unwrap();
     preview.seek(1.5).unwrap();
-    assert_eq!(
-        value(preview.world(), canvas, image, false),
-        Vec2::new(30., 10.)
-    );
+    assert_eq!(value(preview.world(), canvas, image, false), Vec2::new(30., 10.));
     preview.restore().unwrap();
     drop(preview);
     let store = world.get_resource::<UiDocumentStore>().unwrap();
     let saved = store
         .get(canvas)
         .unwrap()
-        .capture_style(
-            image,
-            acacia_ui_style::longhand_id("object-position").unwrap(),
-        )
+        .capture_style(image, acacia_ui_style::longhand_id("object-position").unwrap())
         .unwrap();
     assert!(saved.presentation().is_none());
-    assert!(
-        matches!(saved.computed(), CssProperty::ObjectPosition(p) if p.x == Axis::Offset(Length::Percent(50.)))
-    );
+    assert!(matches!(saved.computed(), CssProperty::ObjectPosition(p) if p.x == Axis::Offset(Length::Percent(50.))));
 }
 
 #[test]

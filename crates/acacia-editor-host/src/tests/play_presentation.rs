@@ -23,12 +23,7 @@ fn controller_with(backend: Backend, events: &Rc<EditorEvents>) -> PlayPresentat
     );
     let dock = Rc::new(RefCell::new(DockState::new()));
     dock.borrow_mut().select_panel(VIEWPORT);
-    PlayPresentation::new(
-        &Rc::new(RefCell::new(session(backend))),
-        &render,
-        &dock,
-        events,
-    )
+    PlayPresentation::new(&Rc::new(RefCell::new(session(backend))), &render, &dock, events)
 }
 
 /// Code that hears the play-mode hooks and events of a fresh controller.
@@ -47,31 +42,19 @@ fn play_mode_hooks_run_at_the_transitions_and_play_mode_changed_follows() {
     play.apply(None, PlayAction::Enter).unwrap();
     assert_eq!(code.take(), ["hook exitingEditMode in Edit"]);
     events.deliver(&play.session);
-    assert_eq!(
-        code.take(),
-        [EditorEvent::PlayModeChanged("Playing").to_json()]
-    );
+    assert_eq!(code.take(), [EditorEvent::PlayModeChanged("Playing").to_json()]);
 
     play.apply(None, PlayAction::Pause).unwrap();
     events.deliver(&play.session);
-    assert_eq!(
-        code.take(),
-        [EditorEvent::PlayModeChanged("Paused").to_json()]
-    );
+    assert_eq!(code.take(), [EditorEvent::PlayModeChanged("Paused").to_json()]);
 
     play.apply(None, PlayAction::Stop).unwrap();
     assert_eq!(
         code.take(),
-        [
-            "hook exitingPlayMode in Paused",
-            "hook enteringEditMode in Edit"
-        ]
+        ["hook exitingPlayMode in Paused", "hook enteringEditMode in Edit"]
     );
     events.deliver(&play.session);
-    assert_eq!(
-        code.take(),
-        [EditorEvent::PlayModeChanged("Edit").to_json()]
-    );
+    assert_eq!(code.take(), [EditorEvent::PlayModeChanged("Edit").to_json()]);
 
     play.apply(None, PlayAction::Stop).unwrap();
     assert!(code.take().is_empty(), "a stop in edit mode runs no hooks");
@@ -88,10 +71,7 @@ fn a_failed_enter_gives_the_code_back_to_edit_mode() {
     assert!(play.apply(None, PlayAction::Enter).is_err());
     assert_eq!(
         code.take(),
-        [
-            "hook exitingEditMode in Edit",
-            "hook enteringEditMode in Edit"
-        ]
+        ["hook exitingEditMode in Edit", "hook enteringEditMode in Edit"]
     );
     events.deliver(&play.session);
     // Play never started, so the play mode never changed.
@@ -114,10 +94,7 @@ fn play_actions_share_lifecycle_renderer_and_dock_effects() {
         PlaySessionState::Paused
     );
     assert!(play.step(None, 3).unwrap().is_success());
-    assert_eq!(
-        play.toggle_pause().unwrap().state,
-        PlaySessionState::Playing
-    );
+    assert_eq!(play.toggle_pause().unwrap().state, PlaySessionState::Playing);
     // The application API can step while playing; the toolbar step is paused-only.
     assert!(play.step(None, 2).unwrap().is_success());
     assert!(play.apply(None, PlayAction::Step).is_err());
@@ -246,20 +223,14 @@ enabled = []
         native_plugins: false,
         scripts: true,
     };
-    let start = play
-        .build_then_play(&background, pending, None)
-        .unwrap()
-        .unwrap();
+    let start = play.build_then_play(&background, pending, None).unwrap().unwrap();
     assert!(start.result.is_success());
     assert!(!start.worker_started);
     assert!(play.status().backend_active);
     assert!(play.dock().borrow().is_game_view_visible());
     play.exit().unwrap();
     background.shutdown();
-    let start = play
-        .build_then_play(&background, pending, None)
-        .unwrap()
-        .unwrap();
+    let start = play.build_then_play(&background, pending, None).unwrap().unwrap();
     assert!(!start.result.is_success());
     assert!(!play.status().backend_active);
     assert!(
@@ -295,23 +266,14 @@ fn backend_failure_delivers_stop_hooks_once_before_the_edit_notification() {
             }
             assert_eq!(
                 code.take(),
-                [
-                    "hook exitingPlayMode in Edit",
-                    "hook enteringEditMode in Edit",
-                ]
+                ["hook exitingPlayMode in Edit", "hook enteringEditMode in Edit",]
             );
             events.deliver(&play.session);
-            assert_eq!(
-                code.take(),
-                [EditorEvent::PlayModeChanged("Edit").to_json()]
-            );
+            assert_eq!(code.take(), [EditorEvent::PlayModeChanged("Edit").to_json()]);
             assert!(!play.restore_tab_after_play());
             play.apply(None, PlayAction::Stop).unwrap();
             events.deliver(&play.session);
-            assert!(
-                code.take().is_empty(),
-                "a detected crash finishes the lifecycle once"
-            );
+            assert!(code.take().is_empty(), "a detected crash finishes the lifecycle once");
             play.render.shutdown();
         }
     }

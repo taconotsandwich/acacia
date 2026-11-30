@@ -45,21 +45,13 @@ fn replay_clip_quota_refusal_releases_every_prepared_owner() {
     memory.set_limit(None, 0).unwrap();
     let source = clip();
     let operations = measure_memory_operations(|| {
-        assert!(matches!(
-            source.prepare(&memory),
-            Err(AudioError::MemoryBudget { .. })
-        ));
+        assert!(matches!(source.prepare(&memory), Err(AudioError::MemoryBudget { .. })));
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory.set_limit(None, u64::MAX).unwrap();
-    memory
-        .set_limit(Some(AudioMemoryCategory::Samples), 127)
-        .unwrap();
-    assert!(matches!(
-        clip().prepare(&memory),
-        Err(AudioError::MemoryBudget { .. })
-    ));
+    memory.set_limit(Some(AudioMemoryCategory::Samples), 127).unwrap();
+    assert!(matches!(clip().prepare(&memory), Err(AudioError::MemoryBudget { .. })));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
 
@@ -67,9 +59,7 @@ fn replay_clip_quota_refusal_releases_every_prepared_owner() {
 fn replay_stream_asset_budgets_its_format_without_opening_a_source() {
     let memory = AudioMemory::default();
     let mut recorded = clip();
-    recorded.data = RecordedGraphAsset::Streaming {
-        codec: AudioCodec::Wav,
-    };
+    recorded.data = RecordedGraphAsset::Streaming { codec: AudioCodec::Wav };
     let source = recorded.prepare(&memory).unwrap();
     assert!(
         matches!(&source.data, AudioClipData::Streaming { path, encoded: None, .. } if path.as_os_str().is_empty())
@@ -84,21 +74,13 @@ fn replay_stream_asset_budgets_its_format_without_opening_a_source() {
 fn replay_node_pcm_admission_rolls_back_and_outlives_its_stream_format() {
     let memory = AudioMemory::default();
     let mut recorded = clip();
-    recorded.data = RecordedGraphAsset::Streaming {
-        codec: AudioCodec::Wav,
-    };
+    recorded.data = RecordedGraphAsset::Streaming { codec: AudioCodec::Wav };
     let format = recorded.prepare(&memory).unwrap();
     let baseline = memory.usage(None).reserved_bytes;
-    let mut streams = crate::stream::StreamReplayRegistry::new(
-        &[],
-        vec![],
-        None,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
-    memory
-        .set_limit(Some(AudioMemoryCategory::Samples), 127)
-        .unwrap();
+    let mut streams =
+        crate::stream::StreamReplayRegistry::new(&[], vec![], None, &acacia_audio_core::AudioMemory::default())
+            .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Samples), 127).unwrap();
     assert!(matches!(
         RecordedGraphClipSource::Buffer {
             samples: vec![0.25; 32]
@@ -107,9 +89,7 @@ fn replay_node_pcm_admission_rolls_back_and_outlives_its_stream_format() {
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Samples), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Samples), u64::MAX).unwrap();
     let source = RecordedGraphClipSource::Buffer {
         samples: vec![0.25; 32],
     }

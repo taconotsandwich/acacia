@@ -23,12 +23,8 @@ fn idle_video_plugin_reaps_finished_workers_without_waiting_for_live_ones() {
     let (still_finished, still_blocked) = {
         let workers = DETACHED.lock().unwrap();
         (
-            workers
-                .iter()
-                .any(|worker| worker.thread().id() == finished_id),
-            workers
-                .iter()
-                .any(|worker| worker.thread().id() == blocked_id),
+            workers.iter().any(|worker| worker.thread().id() == finished_id),
+            workers.iter().any(|worker| worker.thread().id() == blocked_id),
         )
     };
     drop(release);

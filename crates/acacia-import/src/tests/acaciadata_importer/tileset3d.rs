@@ -57,21 +57,14 @@ fn tileset3d_source_bakes_with_mesh_and_material_dependencies() {
     let expected = HashSet::from([mesh_id, ramp_id, material_id, preview_id]);
     assert_eq!(analysis.asset_dependencies().len(), expected.len());
     assert_eq!(
-        analysis
-            .asset_dependencies()
-            .iter()
-            .copied()
-            .collect::<HashSet<_>>(),
+        analysis.asset_dependencies().iter().copied().collect::<HashSet<_>>(),
         expected
     );
     assert!(analysis.action_variant().contains(TILESET_3D_ACTION));
 
-    let primary = acacia_asset::ImportPrimaryInput::new(
-        tileset_id,
-        tileset_key,
-        acacia_asset::hash_file(&source).unwrap(),
-    )
-    .unwrap();
+    let primary =
+        acacia_asset::ImportPrimaryInput::new(tileset_id, tileset_key, acacia_asset::hash_file(&source).unwrap())
+            .unwrap();
     let dependencies = [
         (mesh_id, mesh_reference.to_string()),
         (ramp_id, ramp_reference.to_string()),
@@ -79,9 +72,7 @@ fn tileset3d_source_bakes_with_mesh_and_material_dependencies() {
         (material_id, material_reference.clone()),
     ]
     .into_iter()
-    .map(|(id, reference)| {
-        acacia_asset::ImportAssetDependency::new(id, None, vec![reference]).unwrap()
-    })
+    .map(|(id, reference)| acacia_asset::ImportAssetDependency::new(id, None, vec![reference]).unwrap())
     .collect();
     let identity = acacia_asset::ImportActionIdentity::new(
         primary,
@@ -111,11 +102,7 @@ fn tileset3d_source_bakes_with_mesh_and_material_dependencies() {
 
     assert_eq!(result.outputs[0].type_name, TILESET_3D_TYPE_NAME);
     assert_eq!(
-        result.outputs[0]
-            .dependencies
-            .iter()
-            .copied()
-            .collect::<HashSet<_>>(),
+        result.outputs[0].dependencies.iter().copied().collect::<HashSet<_>>(),
         expected
     );
     let bytes = fs::read(&result.outputs[0].output_path).unwrap();
@@ -130,10 +117,7 @@ fn tileset3d_source_bakes_with_mesh_and_material_dependencies() {
     let ramp = &value["tiles"][1];
     assert_eq!(text(floor, "preview"), Some(AssetId::NIL.to_string()));
     assert_eq!(text(&floor["parts"][0], "mesh"), Some(mesh_id.to_string()));
-    assert_eq!(
-        text(&floor["parts"][0], "material"),
-        Some(material_reference)
-    );
+    assert_eq!(text(&floor["parts"][0], "material"), Some(material_reference));
     assert_eq!(text(ramp, "preview"), Some(preview_id.to_string()));
     assert_eq!(text(ramp, "collision_mesh"), Some(ramp_id.to_string()));
     assert_eq!(text(&ramp["parts"][0], "mesh"), Some(ramp_id.to_string()));
@@ -164,16 +148,7 @@ fn tileset3d_source_rejects_a_part_without_a_mesh() {
         BTreeMap::from([(tileset_key, tileset_id)]),
     )
     .unwrap();
-    let error = AcaciaDataImporter::test_default()
-        .analyze(&analyze)
-        .unwrap_err();
-    assert_eq!(
-        error.import_field(),
-        Some("tiles[0].parts[0].mesh"),
-        "{error}"
-    );
-    assert!(
-        error.to_string().contains("nonempty asset reference"),
-        "{error}"
-    );
+    let error = AcaciaDataImporter::test_default().analyze(&analyze).unwrap_err();
+    assert_eq!(error.import_field(), Some("tiles[0].parts[0].mesh"), "{error}");
+    assert!(error.to_string().contains("nonempty asset reference"), "{error}");
 }

@@ -31,9 +31,7 @@ impl Resource for UiTransitionScratch {}
 
 pub fn ui_transition_system(world: &mut World) {
     let time_secs = world.get_resource::<Time>().map_or(0.0, |t| t.total_secs());
-    let mut scratch = world
-        .remove_resource::<UiTransitionScratch>()
-        .unwrap_or_default();
+    let mut scratch = world.remove_resource::<UiTransitionScratch>().unwrap_or_default();
 
     {
         let resources = world.resources();
@@ -49,11 +47,7 @@ pub fn ui_transition_system(world: &mut World) {
     world.insert_resource(scratch);
 }
 
-pub fn tick_transitions_for_canvas(
-    state: &mut MountedUiInstance,
-    time_secs: f64,
-    empty_nodes: &mut Vec<u32>,
-) {
+pub fn tick_transitions_for_canvas(state: &mut MountedUiInstance, time_secs: f64, empty_nodes: &mut Vec<u32>) {
     empty_nodes.clear();
     let mut owed = Vec::new();
     let MountedUiInstance {
@@ -87,11 +81,7 @@ pub fn tick_transitions_for_canvas(
             // A held movement has not begun for anyone watching: it begins on
             // the first frame its value shows, if it shows at all.
             let begins = active.begins(time_secs);
-            let sample = animation::sample(
-                &mut node.computed_style,
-                &active.segment,
-                active.elapsed(time_secs),
-            );
+            let sample = animation::sample(&mut node.computed_style, &active.segment, active.elapsed(time_secs));
 
             // A promoted property is carried by the compositor as a separate
             // multiplier while it moves, and handed back when it stops.
@@ -108,20 +98,10 @@ pub fn tick_transitions_for_canvas(
             any_layout |= sample.damage.contains(UiDamage::LAYOUT);
             any_paint |= sample.damage.contains(UiDamage::PAINT);
 
-            let edges = [
-                (begins, UiEventPhase::Start),
-                (!sample.running, UiEventPhase::End),
-            ];
+            let edges = [(begins, UiEventPhase::Start), (!sample.running, UiEventPhase::End)];
             for (crossed, phase) in edges {
-                if crossed
-                    && *heard.get_or_insert_with(|| {
-                        motion_events::heard(dom, node_idx, UiEventId::Transition)
-                    })
-                {
-                    owed.push((
-                        node_idx,
-                        UiEventKey::transition(active.segment.property, phase),
-                    ));
+                if crossed && *heard.get_or_insert_with(|| motion_events::heard(dom, node_idx, UiEventId::Transition)) {
+                    owed.push((node_idx, UiEventKey::transition(active.segment.property, phase)));
                 }
             }
             sample.running

@@ -40,10 +40,7 @@ fn the_toolbar_names_the_next_track_type_and_the_details_bind_the_track() {
     // A binding typed in makes the slot the runtime requires, and takes the
     // old slot with it when nothing else names that.
     panel.fill_field("track.binding", "Door");
-    assert_eq!(
-        panel.document()["tracks"][0]["binding"].as_str(),
-        Some("Door")
-    );
+    assert_eq!(panel.document()["tracks"][0]["binding"].as_str(), Some("Door"));
     assert_eq!(panel.slots(), [("Door".to_owned(), "Entity".to_owned())]);
     assert_eq!(panel.view().tracks[0].binding, "Door");
 
@@ -165,10 +162,7 @@ fn keys_are_added_moved_edited_and_removed_on_source_history() {
 #[test]
 fn a_property_track_takes_continuous_or_discrete_from_its_first_key() {
     let mut panel = Panel::new();
-    panel.fill(
-        "timeline-track-type",
-        "Acacia.Engine.Tests.LampIntensityTrack",
-    );
+    panel.fill("timeline-track-type", "Acacia.Engine.Tests.LampIntensityTrack");
     panel.add_first_clip();
     assert_eq!(panel.text("timeline-key-kind"), NO_KEYS);
     assert!(panel.visible("timeline-first-key"));
@@ -242,9 +236,7 @@ fn an_event_clip_holds_no_keys_and_moves_to_a_slot_its_mode_can_drive() {
     assert_eq!(clip["mode"].as_str(), Some("SpawnPrefab"));
     let binding = clip["binding"].as_str().unwrap().to_owned();
     assert!(
-        panel
-            .slots()
-            .contains(&(binding.clone(), "Asset".to_owned())),
+        panel.slots().contains(&(binding.clone(), "Asset".to_owned())),
         "{binding}: {:?}",
         panel.slots()
     );
@@ -253,9 +245,7 @@ fn an_event_clip_holds_no_keys_and_moves_to_a_slot_its_mode_can_drive() {
     let clip = &document["tracks"][0]["clips"][0];
     let binding = clip["binding"].as_str().unwrap().to_owned();
     assert!(
-        panel
-            .slots()
-            .contains(&(binding.clone(), "TimeControl".to_owned())),
+        panel.slots().contains(&(binding.clone(), "TimeControl".to_owned())),
         "{binding}: {:?}",
         panel.slots()
     );

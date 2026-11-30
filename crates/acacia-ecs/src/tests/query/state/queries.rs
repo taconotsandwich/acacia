@@ -4,61 +4,25 @@ use super::*;
 fn query_single_component() {
     let mut world = World::new();
     let e1 = world.spawn();
-    world.insert(
-        e1,
-        Position {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
-    );
+    world.insert(e1, Position { x: 1.0, y: 2.0, z: 3.0 });
     let e2 = world.spawn();
-    world.insert(
-        e2,
-        Position {
-            x: 4.0,
-            y: 5.0,
-            z: 6.0,
-        },
-    );
+    world.insert(e2, Position { x: 4.0, y: 5.0, z: 6.0 });
 
     let mut positions = Vec::new();
     world.query_each::<&Position, Active, ()>(|pos| {
         positions.push(*pos);
     });
     assert_eq!(positions.len(), 2);
-    assert!(positions.contains(&Position {
-        x: 1.0,
-        y: 2.0,
-        z: 3.0
-    }));
-    assert!(positions.contains(&Position {
-        x: 4.0,
-        y: 5.0,
-        z: 6.0
-    }));
+    assert!(positions.contains(&Position { x: 1.0, y: 2.0, z: 3.0 }));
+    assert!(positions.contains(&Position { x: 4.0, y: 5.0, z: 6.0 }));
 }
 
 #[test]
 fn query_tuple() {
     let mut world = World::new();
     let e = world.spawn();
-    world.insert(
-        e,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
-    world.insert(
-        e,
-        Velocity {
-            x: 0.0,
-            y: 1.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e, Position { x: 1.0, y: 0.0, z: 0.0 });
+    world.insert(e, Velocity { x: 0.0, y: 1.0, z: 0.0 });
 
     let mut count = 0;
     world.query_each::<(&Position, &Velocity), Active, ()>(|(pos, vel)| {
@@ -122,32 +86,11 @@ fn query_mut_with_added_filter_is_allowed() {
 fn query_option_includes_missing() {
     let mut world = World::new();
     let e1 = world.spawn();
-    world.insert(
-        e1,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
-    world.insert(
-        e1,
-        Velocity {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e1, Position { x: 1.0, y: 0.0, z: 0.0 });
+    world.insert(e1, Velocity { x: 1.0, y: 0.0, z: 0.0 });
 
     let e2 = world.spawn();
-    world.insert(
-        e2,
-        Position {
-            x: 2.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e2, Position { x: 2.0, y: 0.0, z: 0.0 });
 
     let mut results = Vec::new();
     world.query_each::<(&Position, Option<&Velocity>), Active, ()>(|(pos, vel)| {
@@ -160,25 +103,11 @@ fn query_option_includes_missing() {
 fn query_with_filter() {
     let mut world = World::new();
     let e1 = world.spawn();
-    world.insert(
-        e1,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e1, Position { x: 1.0, y: 0.0, z: 0.0 });
     world.insert(e1, Tag);
 
     let e2 = world.spawn();
-    world.insert(
-        e2,
-        Position {
-            x: 2.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e2, Position { x: 2.0, y: 0.0, z: 0.0 });
 
     let mut count = 0;
     world.query_each::<&Position, Active, With<Tag>>(|_pos| {
@@ -191,25 +120,11 @@ fn query_with_filter() {
 fn query_without_filter() {
     let mut world = World::new();
     let e1 = world.spawn();
-    world.insert(
-        e1,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e1, Position { x: 1.0, y: 0.0, z: 0.0 });
     world.insert(e1, Tag);
 
     let e2 = world.spawn();
-    world.insert(
-        e2,
-        Position {
-            x: 2.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e2, Position { x: 2.0, y: 0.0, z: 0.0 });
 
     let mut count = 0;
     world.query_each::<&Position, Active, Without<Tag>>(|_pos| {
@@ -222,37 +137,16 @@ fn query_without_filter() {
 fn query_combined_filters() {
     let mut world = World::new();
     let e1 = world.spawn();
-    world.insert(
-        e1,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e1, Position { x: 1.0, y: 0.0, z: 0.0 });
     world.insert(e1, Tag);
     world.insert(e1, Health { hp: 100 });
 
     let e2 = world.spawn();
-    world.insert(
-        e2,
-        Position {
-            x: 2.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e2, Position { x: 2.0, y: 0.0, z: 0.0 });
     world.insert(e2, Tag);
 
     let e3 = world.spawn();
-    world.insert(
-        e3,
-        Position {
-            x: 3.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e3, Position { x: 3.0, y: 0.0, z: 0.0 });
     world.insert(e3, Health { hp: 50 });
 
     let mut count = 0;
@@ -266,14 +160,7 @@ fn query_combined_filters() {
 fn query_entity_fetch() {
     let mut world = World::new();
     let e1 = world.spawn();
-    world.insert(
-        e1,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e1, Position { x: 1.0, y: 0.0, z: 0.0 });
 
     let mut entities = Vec::new();
     world.query_each::<(Entity, &Position), Active, ()>(|(entity, _pos)| {
@@ -299,32 +186,11 @@ fn query_empty_result() {
 fn query_multiple_archetypes() {
     let mut world = World::new();
     let e1 = world.spawn();
-    world.insert(
-        e1,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e1, Position { x: 1.0, y: 0.0, z: 0.0 });
 
     let e2 = world.spawn();
-    world.insert(
-        e2,
-        Position {
-            x: 2.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
-    world.insert(
-        e2,
-        Velocity {
-            x: 0.0,
-            y: 1.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e2, Position { x: 2.0, y: 0.0, z: 0.0 });
+    world.insert(e2, Velocity { x: 0.0, y: 1.0, z: 0.0 });
 
     let mut count = 0;
     world.query_each::<&Position, Active, ()>(|_pos| {

@@ -24,9 +24,7 @@ fn read<T>(operation: impl FnOnce(&AudioState) -> Result<T, AudioError>) -> Resu
         .map_err(status_from_audio_error)
 }
 
-fn change<T>(
-    operation: impl FnOnce(&mut AudioState) -> Result<T, AudioError>,
-) -> Result<T, StatusCode> {
+fn change<T>(operation: impl FnOnce(&mut AudioState) -> Result<T, AudioError>) -> Result<T, StatusCode> {
     write_resource::<AudioState, _>(operation)
         .map_err(missing_resource)?
         .map_err(status_from_audio_error)
@@ -93,10 +91,7 @@ pub extern "C" fn acacia_audio_bus_set_modulator(
     };
     value::write(
         out,
-        crate::device::mixer::change(|mixer| {
-            mixer.set_modulator(BusId(bus), slot as usize, modulator)
-        })
-        .map(encode),
+        crate::device::mixer::change(|mixer| mixer.set_modulator(BusId(bus), slot as usize, modulator)).map(encode),
     )
 }
 
@@ -111,8 +106,7 @@ pub extern "C" fn acacia_audio_bus_get_modulator(
 ) -> StatusCode {
     value::write(
         out,
-        crate::device::mixer::read(|mixer| mixer.modulator_handle(BusId(bus), slot as usize))
-            .map(encode),
+        crate::device::mixer::read(|mixer| mixer.modulator_handle(BusId(bus), slot as usize)).map(encode),
     )
 }
 
@@ -139,9 +133,7 @@ pub extern "C" fn acacia_audio_modulator_get(
 /// current slot intact.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_modulator_remove(
-    handle: In<'_, FfiAudioModulatorHandle>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_modulator_remove(handle: In<'_, FfiAudioModulatorHandle>) -> StatusCode {
     let handle = match resolve(handle) {
         Ok(handle) => handle,
         Err(error) => return error,
@@ -149,9 +141,7 @@ pub extern "C" fn acacia_audio_modulator_remove(
     match handle.owner {
         ModulatorOwner::Voice(_) => change(|audio| audio.remove_modulator(handle)),
         ModulatorOwner::Event(_) => super::event::change(|events| events.remove_modulator(handle)),
-        ModulatorOwner::Bus(_) => {
-            crate::device::mixer::change(|mixer| mixer.remove_modulator(handle))
-        }
+        ModulatorOwner::Bus(_) => crate::device::mixer::change(|mixer| mixer.remove_modulator(handle)),
     }
     .map_or_else(|error| error, |()| StatusCode::Ok)
 }
@@ -192,9 +182,7 @@ fn control(handle: In<'_, FfiAudioModulatorHandle>, release: bool) -> StatusCode
 /// Event controls affect current voices and retry delivery under queue pressure.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_modulator_restart(
-    handle: In<'_, FfiAudioModulatorHandle>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_modulator_restart(handle: In<'_, FfiAudioModulatorHandle>) -> StatusCode {
     control(handle, false)
 }
 
@@ -202,8 +190,6 @@ pub extern "C" fn acacia_audio_modulator_restart(
 /// transport; event controls affect current voices, not future starts.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_modulator_release(
-    handle: In<'_, FfiAudioModulatorHandle>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_modulator_release(handle: In<'_, FfiAudioModulatorHandle>) -> StatusCode {
     control(handle, true)
 }

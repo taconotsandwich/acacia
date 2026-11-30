@@ -59,9 +59,7 @@ fn open(
 
 fn engine() -> MixerEngine {
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    engine
-        .prepare_render(RenderLimits::new(64, 1), RATE)
-        .unwrap();
+    engine.prepare_render(RenderLimits::new(64, 1), RATE).unwrap();
     engine
 }
 
@@ -155,14 +153,7 @@ fn a_seek_on_a_plain_stream_reopens_the_decoder_and_reports_clip_seconds() {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    play(
-        &mut engine,
-        &mut set,
-        &count,
-        0,
-        None,
-        Some(monitor.clone()),
-    );
+    play(&mut engine, &mut set, &count, 0, None, Some(monitor.clone()));
     let before = render(&mut engine, &mut set, 64);
     assert_eq!(before[63], ramp(63));
 
@@ -229,9 +220,7 @@ fn a_seek_inside_a_looping_region_reopens_it_and_still_keys_off_into_the_outro()
     assert_eq!(count.load(Ordering::Acquire), 1);
 
     engine
-        .apply_command(AudioCommand::KeyOffVoice {
-            voice_id: VoiceId(1),
-        })
+        .apply_command(AudioCommand::KeyOffVoice { voice_id: VoiceId(1) })
         .unwrap();
     let output = render(&mut engine, &mut set, 64);
 

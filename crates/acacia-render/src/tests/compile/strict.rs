@@ -82,9 +82,7 @@ fn compile_allows_terminal_output_writer() {
         b.write_to("swap");
     });
     graph.set_output("swap");
-    let _ = graph
-        .compile()
-        .expect("terminal output writer is not an orphan");
+    let _ = graph.compile().expect("terminal output writer is not an orphan");
 }
 
 #[test]

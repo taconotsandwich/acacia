@@ -58,11 +58,7 @@ fn projection_uniform_and_queries_use_the_same_pixel_rounded_rectangle() {
             let point = screen_to_world(&camera, position, expected_screen, &screen, &ppu);
             let clip = vp * point.extend(0.0).extend(1.0);
             assert!(vec2_approx_eq(clip.truncate().truncate(), ndc));
-            assert!(
-                (world_to_screen(&camera, position, point, &screen, &ppu) - expected_screen)
-                    .length()
-                    < 0.001
-            );
+            assert!((world_to_screen(&camera, position, point, &screen, &ppu) - expected_screen).length() < 0.001);
         }
     }
 }
@@ -121,29 +117,14 @@ fn fitting_rejects_invalid_extents_and_density() {
         Vec2::splat(f32::NAN),
         Vec2::splat(f32::INFINITY),
     ] {
-        assert!(
-            camera
-                .fit_zoom(size, &screen, &PixelsPerUnit(100.0))
-                .is_none()
-        );
+        assert!(camera.fit_zoom(size, &screen, &PixelsPerUnit(100.0)).is_none());
     }
     for ppu in [0.0, -1.0, f32::NAN, f32::INFINITY] {
-        assert!(
-            camera
-                .fit_zoom(Vec2::ONE, &screen, &PixelsPerUnit(ppu))
-                .is_none()
-        );
+        assert!(camera.fit_zoom(Vec2::ONE, &screen, &PixelsPerUnit(ppu)).is_none());
     }
     assert!(
         camera
-            .fit_zoom(
-                Vec2::ONE,
-                &ScreenSize {
-                    width: 0,
-                    height: 600
-                },
-                &PixelsPerUnit(100.0)
-            )
+            .fit_zoom(Vec2::ONE, &ScreenSize { width: 0, height: 600 }, &PixelsPerUnit(100.0))
             .is_none()
     );
 }

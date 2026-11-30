@@ -35,8 +35,10 @@ fn duplicate_track_names_emit_error() {
         "#,
     );
     let d = validate(&api);
-    assert!(d.iter().any(|e| matches!(e.severity, Severity::Error)
-        && e.message.contains("duplicate track type name")));
+    assert!(
+        d.iter()
+            .any(|e| matches!(e.severity, Severity::Error) && e.message.contains("duplicate track type name"))
+    );
 }
 
 #[test]
@@ -51,9 +53,10 @@ fn missing_value_type_on_non_builtin_emits_error() {
         "#,
     );
     let d = validate(&api);
-    assert!(d.iter().any(
-        |e| matches!(e.severity, Severity::Error) && e.message.contains("missing 'value_type'")
-    ));
+    assert!(
+        d.iter()
+            .any(|e| matches!(e.severity, Severity::Error) && e.message.contains("missing 'value_type'"))
+    );
 }
 
 #[test]
@@ -69,8 +72,7 @@ fn missing_target_component_on_non_builtin_emits_error() {
     let d = validate(&api);
     assert!(
         d.iter()
-            .any(|e| matches!(e.severity, Severity::Error)
-                && e.message.contains("'target_component'"))
+            .any(|e| matches!(e.severity, Severity::Error) && e.message.contains("'target_component'"))
     );
 }
 
@@ -88,9 +90,7 @@ fn transform_translation_with_quat_value_type_emits_error() {
     );
     let d = validate(&api);
     assert!(d.iter().any(|e| {
-        matches!(e.severity, Severity::Error)
-            && e.message
-                .contains("which is Vec3, but value_type is 'Quat'")
+        matches!(e.severity, Severity::Error) && e.message.contains("which is Vec3, but value_type is 'Quat'")
     }));
 }
 
@@ -110,8 +110,10 @@ fn shared_binder_emits_warning() {
         "#,
     );
     let d = validate(&api);
-    assert!(d.iter().any(|e| matches!(e.severity, Severity::Warning)
-        && e.message.contains("is shared by track types")));
+    assert!(
+        d.iter()
+            .any(|e| matches!(e.severity, Severity::Warning) && e.message.contains("is shared by track types"))
+    );
 }
 
 #[test]
@@ -125,8 +127,10 @@ fn unsupported_codegen_track_emits_error() {
         "#,
     );
     let d = validate(&api);
-    assert!(d.iter().any(|e| matches!(e.severity, Severity::Error)
-        && e.message.contains("no generated binder template")));
+    assert!(
+        d.iter()
+            .any(|e| matches!(e.severity, Severity::Error) && e.message.contains("no generated binder template"))
+    );
 }
 
 #[test]

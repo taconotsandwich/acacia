@@ -1,7 +1,5 @@
 use super::*;
-use crate::build::native_plugins::{
-    acquire_native_plugin_build_lock, native_plugin_dylib_output_path,
-};
+use crate::build::native_plugins::{acquire_native_plugin_build_lock, native_plugin_dylib_output_path};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -12,10 +10,7 @@ fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
     let version = Command::new(compiler).arg("-vV").output().unwrap();
     assert!(version.status.success());
     let version = String::from_utf8(version.stdout).unwrap();
-    let triple = version
-        .lines()
-        .find_map(|line| line.strip_prefix("host: "))
-        .unwrap();
+    let triple = version.lines().find_map(|line| line.strip_prefix("host: ")).unwrap();
     for layout in ["workspace", "config", "absolute-env", "relative-env"] {
         let directory = tempfile::tempdir().unwrap();
         let context = build_context(directory.path());
@@ -64,8 +59,7 @@ fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
                 command.env("CARGO_TARGET_DIR", target);
             }
         };
-        let manifest =
-            toml::from_str(&std::fs::read_to_string(plugin.join("Cargo.toml")).unwrap()).unwrap();
+        let manifest = toml::from_str(&std::fs::read_to_string(plugin.join("Cargo.toml")).unwrap()).unwrap();
         let plugin = cargo_path(&plugin).unwrap();
         let mut metadata_command = plugin_metadata_command(
             &super::super::super::workspace_root(),
@@ -77,21 +71,10 @@ fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
         )
         .unwrap();
         configure(&mut metadata_command);
-        let target_directory = plugin_target_directory_from_command(
-            &context,
-            plugin,
-            "artifact-probe",
-            &mut metadata_command,
-        )
-        .unwrap();
-        let _lock = acquire_native_plugin_build_lock(
-            target_directory.as_std_path(),
-            triple,
-            "debug",
-            None,
-            &|| false,
-        )
-        .unwrap();
+        let target_directory =
+            plugin_target_directory_from_command(&context, plugin, "artifact-probe", &mut metadata_command).unwrap();
+        let _lock =
+            acquire_native_plugin_build_lock(target_directory.as_std_path(), triple, "debug", None, &|| false).unwrap();
         assert_eq!(
             target_directory.canonicalize().unwrap(),
             expected.canonicalize().unwrap(),
@@ -113,14 +96,8 @@ fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
             "layout {layout}: {}",
             String::from_utf8_lossy(&result.stderr)
         );
-        let artifact = native_plugin_dylib_output_path(
-            &target_directory,
-            "artifact-probe",
-            host,
-            triple,
-            "debug",
-        )
-        .unwrap();
+        let artifact =
+            native_plugin_dylib_output_path(&target_directory, "artifact-probe", host, triple, "debug").unwrap();
         assert!(artifact.is_file(), "layout {layout}: {artifact}");
         assert!(!plugin.join("target").exists(), "layout {layout}");
     }

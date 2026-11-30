@@ -20,8 +20,8 @@ use super::live_rack::{LiveRack, LiveTarget, live_chain_text, processors_text};
 use acacia_audio_session_editor::catalog::MIXER_DATA_TYPE;
 
 use super::rack::{
-    bus_chain, descriptors_text, effect_kind, kinds_text, plan_add_effect, plan_move_effect,
-    plan_remove_effect, plan_set_parameter,
+    bus_chain, descriptors_text, effect_kind, kinds_text, plan_add_effect, plan_move_effect, plan_remove_effect,
+    plan_set_parameter,
 };
 
 const CHAIN: &str = "mixer-rack-chain";
@@ -192,9 +192,7 @@ impl RackPanel {
 
     fn position(&self, id: &str, what: &str) -> Result<usize, String> {
         let value = self.typed(id);
-        value
-            .parse()
-            .map_err(|_| format!("'{value}' is not a {what}."))
+        value.parse().map_err(|_| format!("'{value}' is not a {what}."))
     }
 
     fn number(&self, id: &str) -> Result<f64, String> {
@@ -209,9 +207,7 @@ impl RackPanel {
     /// The controls of the effect typed, or else of the kind typed.
     fn descriptors(&self, text: &str) -> String {
         let of_index = bus_chain(text, self.bus()).ok().and_then(|chain| {
-            let effect = chain
-                .effects
-                .get(self.typed(INDEX).parse::<usize>().ok()?)?;
+            let effect = chain.effects.get(self.typed(INDEX).parse::<usize>().ok()?)?;
             effect_kind(effect.get("type")?.as_str()?).ok()
         });
         of_index
@@ -265,23 +261,20 @@ impl RackPanel {
             let seen = source.observation().ok_or_else(|| NO_GAME.to_string())?;
             let mix = &seen.snapshot;
             match id {
-                LIVE_SELECT => {
-                    bench
-                        .rack
-                        .select(mix, &target, self.position(LIVE_INDEX, "effect position")?)
-                }
+                LIVE_SELECT => bench
+                    .rack
+                    .select(mix, &target, self.position(LIVE_INDEX, "effect position")?),
                 LIVE_BYPASS => bench.rack.set_bypass(&*source, true),
                 LIVE_ENABLE => bench.rack.set_bypass(&*source, false),
                 LIVE_MOVE => bench
                     .rack
                     .move_to(&*source, self.position(LIVE_TO, "position to move to")?),
                 LIVE_REMOVE => bench.rack.remove(&*source),
-                LIVE_SET => bench.rack.set_parameter(
-                    &*source,
-                    mix,
-                    self.typed(LIVE_PARAMETER),
-                    self.number(LIVE_VALUE)?,
-                ),
+                LIVE_SET => {
+                    bench
+                        .rack
+                        .set_parameter(&*source, mix, self.typed(LIVE_PARAMETER), self.number(LIVE_VALUE)?)
+                }
                 LIVE_ADD => LiveRack::add(&*source, mix, &target, self.typed(LIVE_KIND)),
                 _ => Err(format!("{id} is not a rack command.")),
             }

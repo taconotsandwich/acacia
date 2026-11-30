@@ -82,10 +82,7 @@ pub(crate) const SHADERS: &[ShaderVariantSet] = &[ShaderVariantSet {
 
 pub fn qualify(gpu: &GpuDevice) {
     let registry = crate::shader_scenes::shader_registry(vec![
-        (
-            "acacia-render",
-            acacia_render::shader_registry::VARIANT_SETS,
-        ),
+        ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
         ("subsurface-resolve-test", SHADERS),
     ]);
     let shaders = Arc::new(acacia_shader_test_support::shared_library(

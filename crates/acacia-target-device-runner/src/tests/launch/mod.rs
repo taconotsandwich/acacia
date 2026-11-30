@@ -7,8 +7,7 @@ use super::*;
 #[test]
 fn the_apk_executable_is_the_arm64_library_entry() {
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    let options = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated);
+    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     for (entry, bytes) in [
         ("lib/x86_64/libprobe.so", &b"x86_64"[..]),
         ("lib/arm64-v8a/libprobe.so", &b"arm64"[..]),
@@ -53,10 +52,7 @@ fn the_case_descriptor_runs_the_controlled_frames_at_the_requested_timestep() {
     assert_eq!(descriptor.id, PROBE_TEST_ID);
     assert_eq!(descriptor.name, "TargetRuntimeProbeCase");
     assert_eq!(descriptor.options.host, TestHost::Player);
-    assert_eq!(
-        descriptor.options.frame_delta_secs.to_bits(),
-        timestep.to_bits()
-    );
+    assert_eq!(descriptor.options.frame_delta_secs.to_bits(), timestep.to_bits());
     assert_eq!(
         descriptor.options.fixed_delta_secs.map(f32::to_bits),
         Some(timestep.to_bits())
@@ -86,23 +82,13 @@ fn a_long_launch_error_keeps_its_start_and_the_result_stays_in_its_limit() {
     };
 
     let canonical = serde_json::to_vec(&result).unwrap();
-    assert!(
-        canonical.len() as u64 <= RESULT_LIMIT,
-        "{} bytes",
-        canonical.len()
-    );
+    assert!(canonical.len() as u64 <= RESULT_LIMIT, "{} bytes", canonical.len());
     let error = result.launch_error.unwrap();
     let (kept, note) = error.split_at(LAUNCH_ERROR_LIMIT);
-    assert!(
-        kept == &message[..LAUNCH_ERROR_LIMIT],
-        "the start is not kept"
-    );
+    assert!(kept == &message[..LAUNCH_ERROR_LIMIT], "the start is not kept");
     assert_eq!(note, " [94208 more bytes dropped]");
 
     // The cut backs up to a character boundary: a euro sign is three bytes.
     let euros = bounded("€".repeat(LAUNCH_ERROR_LIMIT));
-    assert_eq!(
-        euros,
-        format!("{} [16386 more bytes dropped]", "€".repeat(2730))
-    );
+    assert_eq!(euros, format!("{} [16386 more bytes dropped]", "€".repeat(2730)));
 }

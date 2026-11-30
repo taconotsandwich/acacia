@@ -33,11 +33,7 @@ impl PlaySessionExtension for Input {
         apply_pending_input(session)
     }
 
-    fn send_input(
-        &self,
-        session: &mut PlaySession,
-        input: &PlayInput,
-    ) -> Option<Result<(), PlayError>> {
+    fn send_input(&self, session: &mut PlaySession, input: &PlayInput) -> Option<Result<(), PlayError>> {
         Some(match input {
             PlayInput::KeyLabels(labels) => set_key_labels(session, labels.clone()),
             PlayInput::Keys(keys) => queue_keyboard_held(session, keys),
@@ -46,11 +42,7 @@ impl PlaySessionExtension for Input {
             PlayInput::Scroll { x, y } => queue_scroll(session, [*x, *y]),
             PlayInput::MouseMotion { x, y } => queue_mouse_motion(session, [*x, *y]),
             PlayInput::Composition(step) => queue_composition(session, step),
-            PlayInput::Gamepad {
-                pad,
-                control,
-                value,
-            } => queue_gamepad(session, *pad, control, *value),
+            PlayInput::Gamepad { pad, control, value } => queue_gamepad(session, *pad, control, *value),
             PlayInput::FreeCursor => return None,
         })
     }
@@ -70,10 +62,7 @@ impl PlaySessionExtension for Input {
     }
 }
 
-pub(crate) fn set_key_labels(
-    session: &mut PlaySession,
-    labels: Vec<(String, String)>,
-) -> Result<(), PlayError> {
+pub(crate) fn set_key_labels(session: &mut PlaySession, labels: Vec<(String, String)>) -> Result<(), PlayError> {
     {
         for (key, _) in &labels {
             controls::validate_key(key).map_err(PlayError::backend)?;
@@ -100,12 +89,9 @@ pub(crate) fn install_input_resource(app: &mut acacia_app::App) {
 
 pub(crate) fn apply_pending_input(session: &mut PlaySession) -> Result<(), PlayError> {
     let (world, pending) = session.world_and_domain::<PendingInput>();
-    let queue = world
-        .get_resource::<InputQueue>()
-        .map(|queue| queue.clone());
+    let queue = world.get_resource::<InputQueue>().map(|queue| queue.clone());
     if let Some(input) = world.get_resource::<InputResource>() {
-        let queue =
-            queue.ok_or_else(|| PlayError::backend("play input provider is not installed"))?;
+        let queue = queue.ok_or_else(|| PlayError::backend("play input provider is not installed"))?;
         pending.apply_to(&input, &queue);
     }
     report_input_to_window(world, pending);
@@ -126,13 +112,10 @@ fn report_input_to_window(world: &mut World, pending: &PendingInput) {
             .unwrap_or_default();
         if let Some(frames) = world.get_resource_mut::<acacia_window::WindowInputFrames>() {
             frames.begin_frame();
-            for event in window_events
-                .into_iter()
-                .chain(acacia_window::injection::window_events(
-                    acacia_window::PRIMARY_WINDOW_ID,
-                    pending.events(),
-                ))
-            {
+            for event in window_events.into_iter().chain(acacia_window::injection::window_events(
+                acacia_window::PRIMARY_WINDOW_ID,
+                pending.events(),
+            )) {
                 frames.ingest(&event);
             }
         }
@@ -140,32 +123,16 @@ fn report_input_to_window(world: &mut World, pending: &PendingInput) {
 }
 
 pub(crate) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayError> {
-    let input = session
-        .world()
-        .get_resource::<InputResource>()
-        .ok_or_else(|| {
-            PlayError::backend(
-                "this play session has no input state (only scripted sessions expose input)",
-            )
-        })?;
-    let handlers =
-        acacia_runtime::managed_input_handlers(session.world()).map_err(PlayError::backend)?;
-    let keyboard_down = sorted_control_names(
-        input.raw_state.keyboard.down_this_frame.iter(),
-        &input.interner,
-    );
+    let input = session.world().get_resource::<InputResource>().ok_or_else(|| {
+        PlayError::backend("this play session has no input state (only scripted sessions expose input)")
+    })?;
+    let handlers = acacia_runtime::managed_input_handlers(session.world()).map_err(PlayError::backend)?;
+    let keyboard_down = sorted_control_names(input.raw_state.keyboard.down_this_frame.iter(), &input.interner);
     let keyboard_held = sorted_control_names(input.raw_state.keyboard.held.iter(), &input.interner);
-    let keyboard_up = sorted_control_names(
-        input.raw_state.keyboard.up_this_frame.iter(),
-        &input.interner,
-    );
-    let mouse_down = sorted_control_names(
-        input.raw_state.mouse.down_this_frame.iter(),
-        &input.interner,
-    );
+    let keyboard_up = sorted_control_names(input.raw_state.keyboard.up_this_frame.iter(), &input.interner);
+    let mouse_down = sorted_control_names(input.raw_state.mouse.down_this_frame.iter(), &input.interner);
     let mouse_held = sorted_control_names(input.raw_state.mouse.held.iter(), &input.interner);
-    let mouse_up =
-        sorted_control_names(input.raw_state.mouse.up_this_frame.iter(), &input.interner);
+    let mouse_up = sorted_control_names(input.raw_state.mouse.up_this_frame.iter(), &input.interner);
     Ok(PlayInputState {
         keyboard_down,
         keyboard_held,
@@ -186,10 +153,7 @@ pub(crate) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayE
 /// Hold exactly the known keys of `keys`. A name the game has no key for
 /// keeps none of the others from it, as a built game reads the keys it knows
 /// whatever else the keyboard holds; the error names the unknown ones.
-pub(crate) fn queue_keyboard_held(
-    session: &mut PlaySession,
-    keys: &[String],
-) -> Result<(), PlayError> {
+pub(crate) fn queue_keyboard_held(session: &mut PlaySession, keys: &[String]) -> Result<(), PlayError> {
     ensure_input_resource(
         session,
         "this play session has no input state (only scripted sessions accept input)",
@@ -202,9 +166,7 @@ pub(crate) fn queue_keyboard_held(
             Err(error) => unknown.push(error),
         }
     }
-    session
-        .domain_mut::<PendingInput>()
-        .queue_keyboard_held(&known);
+    session.domain_mut::<PendingInput>().queue_keyboard_held(&known);
     if unknown.is_empty() {
         Ok(())
     } else {
@@ -217,9 +179,7 @@ pub(crate) fn queue_keyboard_text(session: &mut PlaySession, text: &str) -> Resu
         session,
         "this play session has no input state (only scripted sessions accept text input)",
     )?;
-    session
-        .domain_mut::<PendingInput>()
-        .queue_keyboard_text(text);
+    session.domain_mut::<PendingInput>().queue_keyboard_text(text);
     Ok(())
 }
 
@@ -260,12 +220,8 @@ pub(crate) fn queue_pointer_held(
 ) -> Result<(), PlayError> {
     {
         let (world, pending) = session.world_and_domain::<PendingInput>();
-        controls::validate_pointer(
-            pending,
-            world.get_resource::<InputResource>().as_deref(),
-            [x, y],
-        )
-        .map_err(PlayError::backend)?;
+        controls::validate_pointer(pending, world.get_resource::<InputResource>().as_deref(), [x, y])
+            .map_err(PlayError::backend)?;
     }
     for button in buttons {
         canonical_mouse_button_name(button)?;
@@ -274,15 +230,12 @@ pub(crate) fn queue_pointer_held(
         session,
         "this play session has no input state (only scripted sessions accept input)",
     )?;
-    session
-        .domain_mut::<PendingInput>()
-        .queue_pointer_held([x, y], buttons);
+    session.domain_mut::<PendingInput>().queue_pointer_held([x, y], buttons);
     Ok(())
 }
 
 pub(crate) fn queue_scroll(session: &mut PlaySession, delta: [f32; 2]) -> Result<(), PlayError> {
-    controls::validate_scroll(session.domain_mut::<PendingInput>(), delta)
-        .map_err(PlayError::backend)?;
+    controls::validate_scroll(session.domain_mut::<PendingInput>(), delta).map_err(PlayError::backend)?;
     ensure_input_resource(
         session,
         "this play session has no input state (only scripted sessions accept input)",
@@ -291,19 +244,13 @@ pub(crate) fn queue_scroll(session: &mut PlaySession, delta: [f32; 2]) -> Result
     Ok(())
 }
 
-pub(crate) fn queue_mouse_motion(
-    session: &mut PlaySession,
-    delta: [f32; 2],
-) -> Result<(), PlayError> {
-    controls::validate_motion(session.domain_mut::<PendingInput>(), delta)
-        .map_err(PlayError::backend)?;
+pub(crate) fn queue_mouse_motion(session: &mut PlaySession, delta: [f32; 2]) -> Result<(), PlayError> {
+    controls::validate_motion(session.domain_mut::<PendingInput>(), delta).map_err(PlayError::backend)?;
     ensure_input_resource(
         session,
         "this play session has no input state (only scripted sessions accept input)",
     )?;
-    session
-        .domain_mut::<PendingInput>()
-        .queue_mouse_motion(delta);
+    session.domain_mut::<PendingInput>().queue_mouse_motion(delta);
     Ok(())
 }
 

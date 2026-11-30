@@ -38,10 +38,7 @@ fn emit_writes_the_canonical_document_of_this_image() {
         .expect("the registry must render again")
         .to_canonical_json()
         .expect("the canonical document must render");
-    assert_eq!(
-        text, rendered,
-        "the file must be the canonical document, byte for byte"
-    );
+    assert_eq!(text, rendered, "the file must be the canonical document, byte for byte");
 }
 
 /// A second emission replaces the first and leaves no scratch file behind.
@@ -66,8 +63,8 @@ fn a_failed_emission_leaves_no_file_behind() {
     let blocker = dir.path().join("blocker");
     std::fs::write(&blocker, "").expect("a file where a directory would have to be");
 
-    let error = emit_script_manifests(&blocker.join("scripts.json"))
-        .expect_err("a directory cannot be created inside a file");
+    let error =
+        emit_script_manifests(&blocker.join("scripts.json")).expect_err("a directory cannot be created inside a file");
 
     let message = error.to_string();
     assert!(message.contains("blocker"), "{message}");

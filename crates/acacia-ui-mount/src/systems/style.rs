@@ -10,8 +10,8 @@ use acacia_loader::AssetServer;
 use acacia_ui_api::{UiEventId, UiEventKey, UiEventPhase};
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 use acacia_ui_style::{
-    ComputedStyle, Display, HoverKind, MediaEnvironment, PointerKind, Position, PseudoElement,
-    StyleContext, StyleResolver, Viewport, any_rule_targets, damage_between,
+    ComputedStyle, Display, HoverKind, MediaEnvironment, PointerKind, Position, PseudoElement, StyleContext,
+    StyleResolver, Viewport, any_rule_targets, damage_between,
 };
 
 use restyle::{
@@ -132,8 +132,7 @@ pub fn ui_css_restyle_system(world: &mut World) {
                             order
                         }
                     };
-                    if (state.external_stylesheets[order].is_none()
-                        || reloaded_assets.contains(&id))
+                    if (state.external_stylesheets[order].is_none() || reloaded_assets.contains(&id))
                         && let Some(sheet) = state.css_handles[i].get()
                     {
                         state.external_stylesheets[order] = Some(sheet.stylesheet.clone());
@@ -149,10 +148,7 @@ pub fn ui_css_restyle_system(world: &mut World) {
                     tracing::debug!(%id, "external stylesheet is unavailable");
                     state.css_handles.swap_remove(i);
                     if let Some(order) = state.css_asset_orders.remove(&id)
-                        && state
-                            .external_stylesheets
-                            .get(order)
-                            .is_some_and(Option::is_some)
+                        && state.external_stylesheets.get(order).is_some_and(Option::is_some)
                     {
                         state.external_stylesheets[order] = None;
                         restyled = true;
@@ -234,11 +230,7 @@ pub fn settle_pending_styles(state: &mut MountedUiInstance) {
     );
 }
 
-pub fn resolve_styles_for_canvas(
-    state: &mut MountedUiInstance,
-    media: MediaEnvironment,
-    time_secs: f64,
-) {
+pub fn resolve_styles_for_canvas(state: &mut MountedUiInstance, media: MediaEnvironment, time_secs: f64) {
     if !state.pending_layout_structure.is_empty() {
         state.ensure_layout_nodes();
     }
@@ -259,11 +251,7 @@ pub fn resolve_styles_for_canvas(
     }
 }
 
-fn resolve_dirty_styles(
-    state: &mut MountedUiInstance,
-    media: MediaEnvironment,
-    time_secs: f64,
-) -> Vec<u32> {
+fn resolve_dirty_styles(state: &mut MountedUiInstance, media: MediaEnvironment, time_secs: f64) -> Vec<u32> {
     let mut resolved = Vec::new();
     let node_count = state.node_count();
     let mut clipping_changed = false;
@@ -273,8 +261,7 @@ fn resolve_dirty_styles(
     let selection_authored = any_rule_targets(&state.stylesheets, PseudoElement::Selection);
     // The same question for the two slots that are boxes, asked once each so a
     // document that derives no box never resolves one.
-    let boxes_authored =
-        PseudoElement::BOXES.map(|slot| any_rule_targets(&state.stylesheets, slot));
+    let boxes_authored = PseudoElement::BOXES.map(|slot| any_rule_targets(&state.stylesheets, slot));
     for i in 0..node_count {
         let idx = i as u32;
         if !state.nodes[i].dirty.intersects(DirtyFlags::STYLE_DIRTY) {
@@ -334,8 +321,7 @@ fn resolve_dirty_styles(
         // it is what the damage below costs the frame.
         if !crate::systems::controls::panels::shown(state.view(), idx)
             || !state.nodes[i].visible
-            || (crate::popup::authored::tag(state.view(), i as u32).is_some()
-                && !state.popups.is_open(i as u32))
+            || (crate::popup::authored::tag(state.view(), i as u32).is_some() && !state.popups.is_open(i as u32))
         {
             computed.display = Display::None;
         }
@@ -369,9 +355,7 @@ fn resolve_dirty_styles(
             // A movement that began is over once a restyle stops it: it ended
             // if it had reached its end value, and was cancelled if not.
             for movement in stopped.iter().filter(|movement| movement.begun()) {
-                let held = state.nodes[i]
-                    .immediate_styles
-                    .contains(&movement.segment.property);
+                let held = state.nodes[i].immediate_styles.contains(&movement.segment.property);
                 if !held && motion_events::heard(state.dom(), idx, UiEventId::Transition) {
                     let phase = match movement.finished(time_secs) {
                         true => UiEventPhase::End,
@@ -391,9 +375,7 @@ fn resolve_dirty_styles(
         // only through the environment it inherits, so restyle the descendants
         // whose own declarations read it and leave the rest of the subtree
         // alone.
-        let changed = old_style
-            .custom_properties
-            .difference(&computed.custom_properties);
+        let changed = old_style.custom_properties.difference(&computed.custom_properties);
         if !changed.is_empty() {
             let (dom, nodes) = state.split_mut();
             restyle_custom_property_readers(dom, nodes, idx, &changed, &computed.custom_properties);
@@ -403,9 +385,7 @@ fn resolve_dirty_styles(
         // to a different name is a different answer to every query written
         // under it, so the subtree is asked again. What it answers with is the
         // box a layout measures, which the damage of these longhands asks for.
-        if old_style.container_type != computed.container_type
-            || old_style.container_name != computed.container_name
-        {
+        if old_style.container_type != computed.container_type || old_style.container_name != computed.container_name {
             state.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
         }
 

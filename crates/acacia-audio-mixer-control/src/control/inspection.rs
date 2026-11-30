@@ -26,8 +26,7 @@ impl<H: ControlHost> AudioMixer<H> {
                         Some(effect_snapshot(
                             handle,
                             effect,
-                            self.effect_latency_frames(handle)
-                                .unwrap_or(effect.latency_frames),
+                            self.effect_latency_frames(handle).unwrap_or(effect.latency_frames),
                             self.effect_cost(handle).unwrap_or_default(),
                         ))
                     })

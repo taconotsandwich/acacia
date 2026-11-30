@@ -45,24 +45,15 @@ impl ScenarioEvidenceAuthority {
             (ScenarioReviewStatus::Approved, Some(path), Some(digest))
             | (ScenarioReviewStatus::Disputed, Some(path), Some(digest)) => {
                 if path != reviewed_source_path || digest != reviewed_source_digest {
-                    return Err(
-                        "scenario evidence authority source differs from its catalog review"
-                            .to_owned(),
-                    );
+                    return Err("scenario evidence authority source differs from its catalog review".to_owned());
                 }
             }
             (ScenarioReviewStatus::Approved, _, _) => {
-                return Err(
-                    "approved scenario evidence authority requires a catalog-reviewed source"
-                        .to_owned(),
-                );
+                return Err("approved scenario evidence authority requires a catalog-reviewed source".to_owned());
             }
             (ScenarioReviewStatus::Disputed, None, None) => {}
             (ScenarioReviewStatus::Disputed, _, _) => {
-                return Err(
-                    "disputed scenario evidence authority has a partial catalog source binding"
-                        .to_owned(),
-                );
+                return Err("disputed scenario evidence authority has a partial catalog source binding".to_owned());
             }
         }
         let reviewed_source_path_text = canonical_source_path(reviewed_source_path)?;
@@ -180,21 +171,17 @@ fn canonical_source_path(path: &Path) -> Result<String, String> {
     let components = path
         .components()
         .map(|component| match component {
-            Component::Normal(value) => value.to_str().map(str::to_owned).ok_or_else(|| {
-                "scenario evidence authority requires a UTF-8 reviewed source path".to_owned()
-            }),
-            Component::Prefix(_)
-            | Component::RootDir
-            | Component::CurDir
-            | Component::ParentDir => Err(
-                "scenario evidence authority requires a canonical relative source path".to_owned(),
-            ),
+            Component::Normal(value) => value
+                .to_str()
+                .map(str::to_owned)
+                .ok_or_else(|| "scenario evidence authority requires a UTF-8 reviewed source path".to_owned()),
+            Component::Prefix(_) | Component::RootDir | Component::CurDir | Component::ParentDir => {
+                Err("scenario evidence authority requires a canonical relative source path".to_owned())
+            }
         })
         .collect::<Result<Vec<_>, _>>()?;
     if components.is_empty() {
-        return Err(
-            "scenario evidence authority requires a nonempty reviewed source path".to_owned(),
-        );
+        return Err("scenario evidence authority requires a nonempty reviewed source path".to_owned());
     }
     Ok(components.join("/"))
 }
@@ -213,26 +200,19 @@ fn authority_digest(
     push_text(&mut encoded, execution_id.scenario_id().as_str());
     push_text(
         &mut encoded,
-        execution_id
-            .case_id()
-            .map_or("", |case_id| case_id.as_str()),
+        execution_id.case_id().map_or("", |case_id| case_id.as_str()),
     );
     push_text(&mut encoded, metadata.requirement_id.as_str());
     push_text(&mut encoded, criticality_name(metadata.criticality));
     push_text(&mut encoded, metadata.oracle_class.as_str());
-    push_text(
-        &mut encoded,
-        independence_name(metadata.oracle_independence),
-    );
+    push_text(&mut encoded, independence_name(metadata.oracle_independence));
     push_text(&mut encoded, metadata.automation.as_str());
     push_text(&mut encoded, &metadata.clock.evidence_field());
     push_text(&mut encoded, &metadata.randomness.evidence_field());
     push_text(&mut encoded, metadata.environment.as_str());
     push_text(
         &mut encoded,
-        metadata
-            .platform_target
-            .map_or("", crate::PlatformTarget::as_str),
+        metadata.platform_target.map_or("", crate::PlatformTarget::as_str),
     );
     push_count(&mut encoded, metadata.adapters.len());
     for adapter in &metadata.adapters {

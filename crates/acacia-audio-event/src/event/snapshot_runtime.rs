@@ -49,9 +49,7 @@ impl AudioEvents {
         let instance = self
             .instance(id)
             .filter(|instance| !instance.released)
-            .ok_or_else(|| {
-                acacia_audio_event_model::parameter_value::invalid("unknown or released event")
-            })?;
+            .ok_or_else(|| acacia_audio_event_model::parameter_value::invalid("unknown or released event"))?;
         if !matches!(instance.definition.instrument, Instrument::Snapshot { .. }) {
             return Err(acacia_audio_event_model::parameter_value::invalid(
                 "event is not a snapshot instrument",
@@ -65,12 +63,7 @@ impl AudioEvents {
     /// pre-start call overrides the asset's attack with this fade. Fades follow
     /// the DSP clock even while paused. The target survives stop/restart; the
     /// next restart uses the asset's attack unless another fade is requested.
-    pub fn set_snapshot_intensity(
-        &mut self,
-        id: AudioEventId,
-        intensity: f32,
-        fade: Fade,
-    ) -> Result<(), AudioError> {
+    pub fn set_snapshot_intensity(&mut self, id: AudioEventId, intensity: f32, fade: Fade) -> Result<(), AudioError> {
         if !(0.0..=1.0).contains(&intensity) {
             return Err(acacia_audio_event_model::parameter_value::invalid(
                 "snapshot intensity must be finite and in 0..=1",
@@ -110,16 +103,14 @@ impl AudioEvents {
             && instance.state != EventState::Stopping
             && let Some(start) = &instance.start_at
         {
-            let delta = sample.saturating_sub(last.max(start.dsp_sample())) as f64
-                / f64::from(tick.beat.sample_rate());
+            let delta = sample.saturating_sub(last.max(start.dsp_sample())) as f64 / f64::from(tick.beat.sample_rate());
             instance.timeline += delta;
             instance.played_seconds += delta;
             for value in &mut instance.parameters {
                 value.advance(delta as f32);
             }
         }
-        if (instance.key_off
-            || duration_seconds.is_some_and(|seconds| instance.timeline >= f64::from(seconds)))
+        if (instance.key_off || duration_seconds.is_some_and(|seconds| instance.timeline >= f64::from(seconds)))
             && instance.state != EventState::Stopping
         {
             instance.state = EventState::Stopping;
@@ -128,12 +119,11 @@ impl AudioEvents {
         if instance.state == EventState::Stopping {
             if let Some(name) = &instance.snapshot.name {
                 if instance.snapshot.release_at.is_none() {
-                    instance.snapshot.release_at = Some(tick.mixer.release_snapshot_event(
-                        id,
-                        name,
-                        sample,
-                        instance.stop_fade,
-                    )?);
+                    instance.snapshot.release_at =
+                        Some(
+                            tick.mixer
+                                .release_snapshot_event(id, name, sample, instance.stop_fade)?,
+                        );
                 }
                 tick.mixer.update_snapshots()?;
                 if sample < instance.snapshot.release_at.unwrap_or(sample) {
@@ -150,16 +140,13 @@ impl AudioEvents {
             if instance.snapshot.pending.is_none() {
                 instance.snapshot.pending = Some((tick.resolve_snapshot)(snapshot)?);
             }
-            let handle = instance
-                .snapshot
-                .pending
-                .as_ref()
-                .expect("snapshot asset handle");
+            let handle = instance.snapshot.pending.as_ref().expect("snapshot asset handle");
             if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
-                return Err(AudioError::InvalidEvent(handle.error().map_or_else(
-                    || "snapshot asset is missing".into(),
-                    |error| error.to_string(),
-                )));
+                return Err(AudioError::InvalidEvent(
+                    handle
+                        .error()
+                        .map_or_else(|| "snapshot asset is missing".into(), |error| error.to_string()),
+                ));
             }
             let Some(data) = handle.get() else {
                 return Ok(());
@@ -186,11 +173,7 @@ impl AudioEvents {
         if let Some(fade) = instance.snapshot.pending_fade {
             tick.mixer.set_snapshot_event_intensity(
                 id,
-                instance
-                    .snapshot
-                    .name
-                    .as_deref()
-                    .expect("active snapshot name"),
+                instance.snapshot.name.as_deref().expect("active snapshot name"),
                 sample,
                 instance.snapshot.intensity,
                 fade,

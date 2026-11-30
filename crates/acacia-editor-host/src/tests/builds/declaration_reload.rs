@@ -67,19 +67,14 @@ fn run_build(
     kind: BuildFixture,
 ) -> EditorJobStatus {
     let start = match kind {
-        BuildFixture::NativePlugins => {
-            work.start_native_plugins(&mut session.borrow_mut(), BuildFollowUp::None)
-        }
+        BuildFixture::NativePlugins => work.start_native_plugins(&mut session.borrow_mut(), BuildFollowUp::None),
         BuildFixture::Scripts => work.start_scripts(&mut session.borrow_mut(), false, false),
     };
     assert!(start.worker_started, "{:?}", start.result);
     let job_id = start.job_id.unwrap();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(600);
     while work.is_building() {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "build worker did not settle"
-        );
+        assert!(std::time::Instant::now() < deadline, "build worker did not settle");
         let mut update = work.poll(&mut session.borrow_mut());
         update.complete_script_builds(session, || services.play_presentation().exit());
         work.continue_pending_builds(&mut session.borrow_mut(), &mut update);
@@ -105,20 +100,14 @@ fn run_build(
 
 fn assert_surfaces(services: &EditorServices, generation: Option<(&str, &str)>) {
     let expected_menus = generation
-        .map(|(id, title)| {
-            (
-                format!("shell.reload.{id}"),
-                format!("Reload/{title} command"),
-            )
-        })
+        .map(|(id, title)| (format!("shell.reload.{id}"), format!("Reload/{title} command")))
         .into_iter()
         .collect::<Vec<_>>();
     let expected_nodes = generation
         .map(|(id, _)| format!("shell.reload.{id}.node"))
         .into_iter()
         .collect::<Vec<_>>();
-    let declarations =
-        crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(services);
+    let declarations = crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(services);
     let menus = declarations
         .menus
         .iter()
@@ -210,30 +199,18 @@ impl Drop for BuildFixtureHost {
 #[test]
 #[ignore = "builds real project Play images and drives editor service build completions"]
 fn project_rebuild_completion_refreshes_declaration_surfaces_without_restart() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let project = project();
     let mut shell = BuildFixtureHost::new(project.path());
 
-    assert_eq!(
-        shell.rebuild(BuildFixture::NativePlugins),
-        EditorJobStatus::Succeeded
-    );
+    assert_eq!(shell.rebuild(BuildFixture::NativePlugins), EditorJobStatus::Succeeded);
     shell.assert_generation(Some(("first", "First")));
     // A Rust component editor is metadata only: it installs no hooks.
     assert!(shell.session.borrow().component_editors().is_empty());
     let before = shell.declarations.borrow().clone();
     let source = project.path().join("plugin/src/lib.rs");
-    std::fs::write(
-        &source,
-        PLUGIN.replace("first", "second").replace("First", "Second"),
-    )
-    .unwrap();
-    assert_eq!(
-        shell.rebuild(BuildFixture::NativePlugins),
-        EditorJobStatus::Succeeded
-    );
+    std::fs::write(&source, PLUGIN.replace("first", "second").replace("First", "Second")).unwrap();
+    assert_eq!(shell.rebuild(BuildFixture::NativePlugins), EditorJobStatus::Succeeded);
     shell.assert_generation(Some(("second", "Second")));
     assert!(
         before
@@ -247,15 +224,9 @@ fn project_rebuild_completion_refreshes_declaration_surfaces_without_restart() {
     let current = std::fs::read(image_root(project.path()).join("current.json")).unwrap();
 
     std::fs::write(&source, "this is not valid Rust").unwrap();
-    assert_eq!(
-        shell.rebuild(BuildFixture::NativePlugins),
-        EditorJobStatus::Failed
-    );
+    assert_eq!(shell.rebuild(BuildFixture::NativePlugins), EditorJobStatus::Failed);
     assert_eq!(*shell.declarations.borrow(), active);
-    assert_eq!(
-        std::fs::read(&image.editor_declarations).unwrap(),
-        published
-    );
+    assert_eq!(std::fs::read(&image.editor_declarations).unwrap(), published);
     assert_eq!(
         std::fs::read(image_root(project.path()).join("current.json")).unwrap(),
         current
@@ -263,10 +234,7 @@ fn project_rebuild_completion_refreshes_declaration_surfaces_without_restart() {
     shell.assert_generation(Some(("second", "Second")));
 
     std::fs::write(&source, "").unwrap();
-    assert_eq!(
-        shell.rebuild(BuildFixture::NativePlugins),
-        EditorJobStatus::Succeeded
-    );
+    assert_eq!(shell.rebuild(BuildFixture::NativePlugins), EditorJobStatus::Succeeded);
     shell.assert_generation(None);
     assert!(
         !shell

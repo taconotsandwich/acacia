@@ -1,26 +1,17 @@
 use acacia_ecs::World;
-use acacia_gpu::api::{
-    BufferDescriptor, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo,
-};
+use acacia_gpu::api::{BufferDescriptor, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
 use acacia_gpu::{
-    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, GpuDevice, Handle, Origin3d,
-    RenderTexture, RenderTextureRegistry, TexelCopyBufferLayout, TextureAspect, TextureHandle,
-    TextureStore,
+    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, GpuDevice, Handle, Origin3d, RenderTexture,
+    RenderTextureRegistry, TexelCopyBufferLayout, TextureAspect, TextureHandle, TextureStore,
 };
 
 const CAPTURE_WIDTH: u32 = 32;
 const CAPTURE_HEIGHT: u32 = 24;
 
-pub(crate) fn initialize_capture(
-    world: &mut World,
-    gpu: &GpuDevice,
-    handle: Handle<RenderTexture>,
-) -> TextureHandle {
+pub(crate) fn initialize_capture(world: &mut World, gpu: &GpuDevice, handle: Handle<RenderTexture>) -> TextureHandle {
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
     let mut targets = world.remove_resource::<RenderTextureRegistry>().unwrap();
-    let target = targets
-        .ensure_gpu_target(handle, gpu, &mut textures)
-        .unwrap();
+    let target = targets.ensure_gpu_target(handle, gpu, &mut textures).unwrap();
     gpu.write_texture(
         TexelCopyTextureInfo {
             texture: textures.texture(target.color_texture).unwrap(),
@@ -46,12 +37,7 @@ pub(crate) fn initialize_capture(
     target.color_texture
 }
 
-pub(crate) fn read_hdr(
-    gpu: &GpuDevice,
-    texture: &acacia_gpu::api::Texture,
-    width: u32,
-    height: u32,
-) -> Vec<[u16; 4]> {
+pub(crate) fn read_hdr(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture, width: u32, height: u32) -> Vec<[u16; 4]> {
     let row_bytes = width * 8;
     let padded = row_bytes.div_ceil(COPY_BYTES_PER_ROW_ALIGNMENT) * COPY_BYTES_PER_ROW_ALIGNMENT;
     let buffer = gpu
@@ -87,11 +73,8 @@ pub(crate) fn read_hdr(
     );
     let submission = gpu.submit(encoder.finish()).unwrap();
     let mut pixels = Vec::new();
-    pollster::block_on(gpu.map_buffer(
-        &buffer,
-        0..buffer.size(),
-        Some(submission),
-        |bytes: &[u8]| {
+    pollster::block_on(
+        gpu.map_buffer(&buffer, 0..buffer.size(), Some(submission), |bytes: &[u8]| {
             for row in bytes.chunks_exact(padded as usize) {
                 for pixel in row[..row_bytes as usize].as_chunks::<8>().0 {
                     pixels.push(std::array::from_fn(|channel| {
@@ -99,8 +82,8 @@ pub(crate) fn read_hdr(
                     }));
                 }
             }
-        },
-    ))
+        }),
+    )
     .unwrap();
     pixels
 }

@@ -9,9 +9,7 @@ fn hot_attach_and_remove_thousands_rebuilds_dense_order_once_per_wave() {
     world.insert_resource(ScriptTypeMap::new());
     world.insert_resource(ManagedScriptStore::new());
     assert!(ensure_dispatch_index(&mut world));
-    let initial_rebuilds = world
-        .resource::<ScriptDispatchIndex>()
-        .derived_rebuild_count;
+    let initial_rebuilds = world.resource::<ScriptDispatchIndex>().derived_rebuild_count;
 
     let script_type = ScriptTypeId(15);
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
@@ -25,12 +23,7 @@ fn hot_attach_and_remove_thousands_rebuilds_dense_order_once_per_wave() {
         let revisions_before = world.resource::<ManagedScriptStore>().revisions();
         world
             .resource_mut::<ManagedScriptStore>()
-            .insert(
-                entity,
-                script_type,
-                ManagedScriptEntry::new(script_slot, Vec::new()),
-                0,
-            )
+            .insert(entity, script_type, ManagedScriptEntry::new(script_slot, Vec::new()), 0)
             .unwrap();
         acacia_scripting_core::managed_component::attach(&mut world, entity, script_type, true);
         index_attached_script(&mut world, entity, script_type, revisions_before);
@@ -46,10 +39,7 @@ fn hot_attach_and_remove_thousands_rebuilds_dense_order_once_per_wave() {
     let index = world.resource::<ScriptDispatchIndex>();
     assert_eq!(index.derived_rebuild_count, initial_rebuilds + 1);
     assert_eq!(
-        index
-            .update_phase()
-            .map(|entry| entry.gc_handle)
-            .collect::<Vec<_>>(),
+        index.update_phase().map(|entry| entry.gc_handle).collect::<Vec<_>>(),
         (1..=u64::try_from(SCRIPT_COUNT).expect("stress count")).collect::<Vec<_>>()
     );
 
@@ -72,9 +62,7 @@ fn hot_attach_and_remove_thousands_rebuilds_dense_order_once_per_wave() {
 
     assert!(ensure_dispatch_index(&mut world));
     assert_eq!(
-        world
-            .resource::<ScriptDispatchIndex>()
-            .derived_rebuild_count,
+        world.resource::<ScriptDispatchIndex>().derived_rebuild_count,
         prepared_rebuilds + 1
     );
 }
@@ -100,12 +88,7 @@ fn activity_and_slot_changes_update_only_the_affected_entity() {
     );
     let mut store = ManagedScriptStore::new();
     store
-        .insert(
-            entity,
-            script_type,
-            ManagedScriptEntry::new(script_slot, Vec::new()),
-            0,
-        )
+        .insert(entity, script_type, ManagedScriptEntry::new(script_slot, Vec::new()), 0)
         .unwrap();
     world.insert_resource(store);
     acacia_scripting_core::managed_component::attach(&mut world, entity, script_type, true);

@@ -30,11 +30,7 @@ fn scene_view_copies_only_the_game_camera_lens_and_effects() {
     assert_eq!(before.effects, CameraEffects::NONE);
     renderer.set_follow_game_camera_effects(true);
     capture(&mut renderer);
-    let editor = renderer
-        .app
-        .world
-        .get_component::<Camera3D>(renderer.camera)
-        .unwrap();
+    let editor = renderer.app.world.get_component::<Camera3D>(renderer.camera).unwrap();
     let source = renderer.app.world.get_component::<Camera3D>(game).unwrap();
     assert_eq!(editor.lens, source.lens);
     assert_eq!(editor.effects, CameraEffects::ALL);
@@ -75,10 +71,7 @@ fn followed_effects_reset_when_the_game_camera_changes_or_disappears() {
             .focus_distance,
         2.0
     );
-    renderer
-        .app
-        .world
-        .set_component_enabled::<Camera3D>(first, false);
+    renderer.app.world.set_component_enabled::<Camera3D>(first, false);
     let second = game_camera(&mut renderer, 4.0);
     capture(&mut renderer);
     assert_eq!(
@@ -93,39 +86,20 @@ fn followed_effects_reset_when_the_game_camera_changes_or_disappears() {
     );
     renderer.app.world.despawn(second);
     capture(&mut renderer);
-    let editor = renderer
-        .app
-        .world
-        .get_component::<Camera3D>(renderer.camera)
-        .unwrap();
+    let editor = renderer.app.world.get_component::<Camera3D>(renderer.camera).unwrap();
     assert_eq!(editor.lens, CameraLens::default());
     assert_eq!(editor.effects, CameraEffects::NONE);
     drop(editor);
-    assert!(
-        !renderer
-            .app
-            .world
-            .resource::<CameraEffectAvailability>()
-            .enabled
-    );
+    assert!(!renderer.app.world.resource::<CameraEffectAvailability>().enabled);
     assert!(
         renderer.follows_game_camera_effects(),
         "missing camera resets optics, not the user's choice"
     );
 
-    renderer
-        .app
-        .world
-        .set_component_enabled::<Camera3D>(first, true);
+    renderer.app.world.set_component_enabled::<Camera3D>(first, true);
     renderer.set_view_mode(acacia_editor_host::viewport_contract::ViewportViewMode::D2);
     capture(&mut renderer);
-    assert!(
-        !renderer
-            .app
-            .world
-            .resource::<CameraEffectAvailability>()
-            .enabled
-    );
+    assert!(!renderer.app.world.resource::<CameraEffectAvailability>().enabled);
     renderer.set_view_mode(acacia_editor_host::viewport_contract::ViewportViewMode::D3);
     capture(&mut renderer);
     assert_eq!(
@@ -159,11 +133,7 @@ fn an_unchanged_invalid_followed_lens_still_converges() {
     };
     let game = game_camera(&mut renderer, f32::NAN);
     {
-        let camera = renderer
-            .app
-            .world
-            .get_component_mut::<Camera3D>(game)
-            .unwrap();
+        let camera = renderer.app.world.get_component_mut::<Camera3D>(game).unwrap();
         camera.effects = CameraEffects::NONE;
         camera.lens.aperture = f32::NAN;
     }

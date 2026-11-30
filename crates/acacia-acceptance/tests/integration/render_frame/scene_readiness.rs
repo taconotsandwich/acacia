@@ -1,11 +1,8 @@
 use super::*;
-use acacia_loader::{
-    AssetProvider, AssetServer, CatalogEntry, GroupDescriptor, MemoryProvider, TomlCatalog,
-};
+use acacia_loader::{AssetProvider, AssetServer, CatalogEntry, GroupDescriptor, MemoryProvider, TomlCatalog};
 
 const CSS_ID: &str = "66666666-6666-4666-8666-666666666666";
-const CSS: &[u8] =
-    b"#hud-panel { width: 16px; height: 8px; margin: 2px; background-color: #ffff00; }";
+const CSS: &[u8] = b"#hud-panel { width: 16px; height: 8px; margin: 2px; background-color: #ffff00; }";
 
 struct DelayedAssets(MemoryProvider);
 
@@ -14,11 +11,7 @@ impl AssetProvider for DelayedAssets {
         self.0.can_serve(group, entry)
     }
 
-    fn fetch(
-        &self,
-        group: &GroupDescriptor,
-        entry: &CatalogEntry,
-    ) -> Result<Vec<u8>, acacia_loader::AssetError> {
+    fn fetch(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, acacia_loader::AssetError> {
         if entry.asset_id.to_string() == CSS_ID || entry.asset_id.to_string() == ATLAS_ID {
             std::thread::sleep(Duration::from_millis(300));
         }
@@ -40,9 +33,7 @@ fn assets() -> (TomlCatalog, DelayedAssets) {
         type_name: acacia_ui_core::CascadingStyleSheets::TYPE_NAME,
         bytes: CSS.to_vec(),
     });
-    let mut catalog =
-        "schema = 1\n[[groups]]\nid = 0\nfile = \"delayed-content\"\ncompression = \"none\"\n"
-            .to_owned();
+    let mut catalog = "schema = 1\n[[groups]]\nid = 0\nfile = \"delayed-content\"\ncompression = \"none\"\n".to_owned();
     let mut provider = MemoryProvider::new();
     for asset in assets {
         let key = if asset.id.to_string() == CSS_ID {
@@ -57,10 +48,7 @@ fn assets() -> (TomlCatalog, DelayedAssets) {
         ));
         provider.insert(asset.id, asset.bytes);
     }
-    (
-        TomlCatalog::from_toml(&catalog).unwrap(),
-        DelayedAssets(provider),
-    )
+    (TomlCatalog::from_toml(&catalog).unwrap(), DelayedAssets(provider))
 }
 
 fn read_frame(app: &mut acacia_app::App) -> Vec<u8> {
@@ -79,8 +67,7 @@ fn read_frame(app: &mut acacia_app::App) -> Vec<u8> {
 #[test]
 fn the_first_player_frame_has_its_external_stylesheet_and_sprite_atlas() {
     let _guard = one_render_at_a_time();
-    let Some(device) = gpu_or_skip(GpuDevice::new_with_config(&super::super::graphics_config()))
-    else {
+    let Some(device) = gpu_or_skip(GpuDevice::new_with_config(&super::super::graphics_config())) else {
         return;
     };
     let temp = tempfile::tempdir().unwrap();
@@ -90,12 +77,7 @@ fn the_first_player_frame_has_its_external_stylesheet_and_sprite_atlas() {
         project.join("acacia.toml"),
         project_manifest(
             "scene-readiness",
-            &[
-                "acacia-core",
-                "acacia-window",
-                "acacia-rendering2d",
-                "acacia-ui",
-            ],
+            &["acacia-core", "acacia-window", "acacia-rendering2d", "acacia-ui"],
         ),
     )
     .unwrap();
@@ -146,22 +128,17 @@ fn the_first_player_frame_has_its_external_stylesheet_and_sprite_atlas() {
                     server.add_catalog(catalog);
                     server.add_provider(provider);
                 }
-                let (world, issues) = canonicalize_node_components(
-                    &parity_world(),
-                    &app.world.resource::<NodeComponentRegistry>(),
-                );
+                let (world, issues) =
+                    canonicalize_node_components(&parity_world(), &app.world.resource::<NodeComponentRegistry>());
                 assert!(issues.is_empty(), "{issues:?}");
-                load_node_file_into_world(&mut app.world, &world)
-                    .map_err(|error| error.to_string())?;
+                load_node_file_into_world(&mut app.world, &world).map_err(|error| error.to_string())?;
                 let primary = {
                     let window = app.world.resource_mut::<WindowState>();
                     window.width = WIDTH;
                     window.height = HEIGHT;
                     window.clone()
                 };
-                app.world
-                    .resource_mut::<Windows>()
-                    .sync_primary_state(&primary);
+                app.world.resource_mut::<Windows>().sync_primary_state(&primary);
                 app.world.insert_resource(ScreenSize {
                     width: WIDTH,
                     height: HEIGHT,
@@ -180,13 +157,11 @@ fn the_first_player_frame_has_its_external_stylesheet_and_sprite_atlas() {
     loop {
         let server = app.world.resource::<AssetServer>();
         server.process_dependencies();
-        let ready = [TEXTURE_ID, ATLAS_ID, SPRITE_ID, HUD_ID, CSS_ID]
-            .iter()
-            .all(|id| {
-                server
-                    .get_untyped_handle(id.parse().unwrap())
-                    .is_some_and(|handle| handle.state() == acacia_loader::HandleState::Loaded)
-            });
+        let ready = [TEXTURE_ID, ATLAS_ID, SPRITE_ID, HUD_ID, CSS_ID].iter().all(|id| {
+            server
+                .get_untyped_handle(id.parse().unwrap())
+                .is_some_and(|handle| handle.state() == acacia_loader::HandleState::Loaded)
+        });
         if ready {
             break;
         }

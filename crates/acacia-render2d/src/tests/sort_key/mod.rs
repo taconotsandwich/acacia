@@ -20,20 +20,14 @@ fn negative_orders_sort_before_positive() {
 fn higher_layer_sorts_later() {
     let layer0 = encode(0, false, i16::MAX, 0.0, MAX_ATLAS_INDEX, u16::MAX);
     let layer1 = encode(1, false, i16::MIN, 0.0, 0, 0);
-    assert!(
-        layer0 < layer1,
-        "layer dominates even with maxed lower bits"
-    );
+    assert!(layer0 < layer1, "layer dominates even with maxed lower bits");
 }
 
 #[test]
 fn order_sorts_before_translucency_in_same_layer() {
     let translucent = encode(0, true, i16::MIN, 0.0, MAX_ATLAS_INDEX, u16::MAX);
     let opaque = encode(0, false, i16::MIN + 1, 0.0, 0, 0);
-    assert!(
-        translucent < opaque,
-        "order dominates even with maxed lower bits"
-    );
+    assert!(translucent < opaque, "order dominates even with maxed lower bits");
 }
 
 #[test]
@@ -121,20 +115,8 @@ fn depth_breaks_ties_after_order_and_before_translucency() {
 
 #[test]
 fn depth_keeps_full_float_precision_and_sign() {
-    let depths = [
-        f32::NEG_INFINITY,
-        -2.5,
-        -1e-6,
-        0.0,
-        1e-6,
-        0.3,
-        0.3f32.next_up(),
-        7.0,
-    ];
-    let keys: Vec<u128> = depths
-        .iter()
-        .map(|&d| encode(0, false, 0, d, 0, 0))
-        .collect();
+    let depths = [f32::NEG_INFINITY, -2.5, -1e-6, 0.0, 1e-6, 0.3, 0.3f32.next_up(), 7.0];
+    let keys: Vec<u128> = depths.iter().map(|&d| encode(0, false, 0, d, 0, 0)).collect();
     assert!(keys.windows(2).all(|pair| pair[0] < pair[1]), "{keys:?}");
     for depth in depths {
         assert_eq!(decode_depth(encode(2, true, -3, depth, 4, 5)), depth);

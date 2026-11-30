@@ -4,10 +4,9 @@
 //! test fix.
 
 use acacia_vfx::{
-    CAPABILITIES, CURRENT_SCHEMA, Capability, Diagnostic, EffectReport, FinishedAction,
-    ParameterDecl, ParameterId, ParameterKind, ParameterOverrides, ParameterValue, ParticleBackend,
-    ParticleDimension, ParticleEffect, SeedMode, StopBehavior, ValidationTarget, validate_effect,
-    validate_effect_for,
+    CAPABILITIES, CURRENT_SCHEMA, Capability, Diagnostic, EffectReport, FinishedAction, ParameterDecl, ParameterId,
+    ParameterKind, ParameterOverrides, ParameterValue, ParticleBackend, ParticleDimension, ParticleEffect, SeedMode,
+    StopBehavior, ValidationTarget, validate_effect, validate_effect_for,
 };
 
 #[test]

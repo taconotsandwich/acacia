@@ -27,17 +27,15 @@ pub(super) fn validate_oracle_authority(entry: &ScenarioCatalogEntry) -> Result<
         let valid = match entry.oracle_independence {
             OracleIndependence::ImplementationCoupled => true,
             OracleIndependence::IndependentlyDerived => {
-                !matches!(
-                    contract.expectation(),
-                    ObservationExpectation::MatchesObservation(_)
-                ) && matches!(
-                    authority_kind,
-                    Some(
-                        ExpectedValueAuthorityKind::ReviewedLiteral
-                            | ExpectedValueAuthorityKind::FixtureArtifact
-                            | ExpectedValueAuthorityKind::IndependentArtifact
+                !matches!(contract.expectation(), ObservationExpectation::MatchesObservation(_))
+                    && matches!(
+                        authority_kind,
+                        Some(
+                            ExpectedValueAuthorityKind::ReviewedLiteral
+                                | ExpectedValueAuthorityKind::FixtureArtifact
+                                | ExpectedValueAuthorityKind::IndependentArtifact
+                        )
                     )
-                )
             }
             OracleIndependence::ExternalAuthority => {
                 authority_kind == Some(ExpectedValueAuthorityKind::ExternalArtifact)

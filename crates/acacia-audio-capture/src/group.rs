@@ -37,9 +37,7 @@ impl<'a> BorrowedGroup<'a> {
         let AudioCommand::PlayGroup(group) = command else {
             return None;
         };
-        if group.commands.is_empty()
-            || group.commands.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES
-        {
+        if group.commands.is_empty() || group.commands.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES {
             return None;
         }
         for command in &group.commands {
@@ -54,9 +52,7 @@ impl<'a> BorrowedGroup<'a> {
 
 impl RecordedVoiceGroup {
     pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
-        if self.voices.is_empty()
-            || self.voices.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES
-        {
+        if self.voices.is_empty() || self.voices.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES {
             return Err(super::replay::invalid("invalid recorded voice group size"));
         }
         // Check the gate without allocating producers or touching mixer state.
@@ -74,23 +70,18 @@ impl RecordedVoiceGroup {
         context: &mut ReplayContext,
     ) -> Result<AudioCommand, AudioError> {
         self.validate(rate)?;
-        let storage = acacia_audio_mixer::command::VoiceGroup::reserve(
-            self.voices.len(),
-            &context.graphs.memory,
-        )?;
+        let storage = acacia_audio_mixer::command::VoiceGroup::reserve(self.voices.len(), &context.graphs.memory)?;
         let mut commands = Vec::with_capacity(self.voices.len());
         for voice in self.voices {
             commands.push(Some(voice.prepare(layout, rate, context)?));
         }
-        Ok(AudioCommand::PlayGroup(
-            acacia_audio_mixer::command::VoiceGroup {
-                commands: commands.into_boxed_slice(),
-                _storage: storage,
-                start: Arc::new(acacia_audio_voice::voice::group::GroupStart::replay(
-                    self.gate,
-                    &context.graphs.memory,
-                )?),
-            },
-        ))
+        Ok(AudioCommand::PlayGroup(acacia_audio_mixer::command::VoiceGroup {
+            commands: commands.into_boxed_slice(),
+            _storage: storage,
+            start: Arc::new(acacia_audio_voice::voice::group::GroupStart::replay(
+                self.gate,
+                &context.graphs.memory,
+            )?),
+        }))
     }
 }

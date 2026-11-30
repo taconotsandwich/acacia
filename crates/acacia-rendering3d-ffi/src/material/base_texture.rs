@@ -153,11 +153,7 @@ pub extern "C" fn acacia_material_get_base_runtime_texture(
 /// Passing zero clears the runtime texture.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_material_set_base_runtime_texture(
-    id_lo: u64,
-    id_hi: u64,
-    handle: u64,
-) -> StatusCode {
+pub extern "C" fn acacia_material_set_base_runtime_texture(id_lo: u64, id_hi: u64, handle: u64) -> StatusCode {
     let texture = (handle != 0).then_some(handle);
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match write_resource_optional::<MaterialStore, _>(|store| {

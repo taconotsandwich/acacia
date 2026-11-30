@@ -29,14 +29,7 @@ pub const DEFAULT_ZOOM: f32 = 1.0;
 /// - `priority = 0` (active camera selected by highest priority; ties broken
 ///   by entity index)
 #[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    serde::Serialize,
-    serde::Deserialize,
-    Component,
-    acacia_node::NodeComponent,
+    Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent,
 )]
 #[node_component(
     key = "acacia.render2d.Camera2D",
@@ -94,12 +87,7 @@ impl Camera2D {
 
     /// Zoom that fits the complete requested world extent in this viewport.
     /// Call again after the viewport, window size or pixel density changes.
-    pub fn fit_zoom(
-        &self,
-        world_size: Vec2,
-        screen: &ScreenSize,
-        ppu: &PixelsPerUnit,
-    ) -> Option<f32> {
+    pub fn fit_zoom(&self, world_size: Vec2, screen: &ScreenSize, ppu: &PixelsPerUnit) -> Option<f32> {
         if !world_size.is_finite()
             || world_size.min_element() <= 0.0
             || !ppu.0.is_finite()
@@ -110,8 +98,7 @@ impl Camera2D {
             return None;
         }
         let viewport = self.viewport().pixel_rect(screen.width, screen.height);
-        let zoom = (viewport.width as f32 / ppu.0 / world_size.x)
-            .min(viewport.height as f32 / ppu.0 / world_size.y);
+        let zoom = (viewport.width as f32 / ppu.0 / world_size.x).min(viewport.height as f32 / ppu.0 / world_size.y);
         (zoom.is_finite() && zoom > 0.0).then_some(zoom)
     }
 
@@ -191,11 +178,7 @@ pub(crate) fn target_size(
 /// Defended against `zoom = 0.0` (clamped to `EPSILON`) and against
 /// `pixels_per_unit = 0.0` (also clamped) so foundation never produces a
 /// divide-by-zero.
-pub(crate) fn ortho_half_extents(
-    cam2d: &Camera2D,
-    screen: &ScreenSize,
-    ppu: &PixelsPerUnit,
-) -> (f32, f32) {
+pub(crate) fn ortho_half_extents(cam2d: &Camera2D, screen: &ScreenSize, ppu: &PixelsPerUnit) -> (f32, f32) {
     let zoom = cam2d.zoom.abs().max(f32::EPSILON);
     let ppu = ppu.0.abs().max(f32::EPSILON);
     let viewport = cam2d.viewport().pixel_rect(screen.width, screen.height);
@@ -213,12 +196,7 @@ pub(crate) fn ortho_half_extents(
 /// `[p.x - w/(2z), p.x + w/(2z)] x [p.y - h/(2z), p.y + h/(2z)]`
 /// where `p` is the camera world position, `z` is the effective zoom, and
 /// `w/h` are the screen dimensions in world units (i.e., divided by `ppu`).
-pub fn viewport_rect(
-    cam2d: &Camera2D,
-    cam_position: Vec2,
-    screen: &ScreenSize,
-    ppu: &PixelsPerUnit,
-) -> Rect2 {
+pub fn viewport_rect(cam2d: &Camera2D, cam_position: Vec2, screen: &ScreenSize, ppu: &PixelsPerUnit) -> Rect2 {
     let (half_w, half_h) = ortho_half_extents(cam2d, screen, ppu);
     Rect2::from_center_size(cam_position, Vec2::new(2.0 * half_w, 2.0 * half_h))
 }
@@ -310,9 +288,7 @@ pub fn srgb_to_linear(c: f32) -> f32 {
 /// Returns `None` when no `Camera2D` exists — callers should leave the graph's
 /// `color_clear` untouched in that case so the surrounding pipeline keeps its
 /// default.
-pub fn active_camera2d_clear_color(
-    world: &acacia_ecs::world::World,
-) -> Option<acacia_gpu::api::Color> {
+pub fn active_camera2d_clear_color(world: &acacia_ecs::world::World) -> Option<acacia_gpu::api::Color> {
     let bg = active_camera2d_background(world)?;
     Some(acacia_gpu::api::Color {
         r: srgb_to_linear(bg[0]) as f64,
@@ -334,9 +310,7 @@ pub(crate) fn camera2d_clear_color(
     space: SpriteTargetSpace,
 ) -> acacia_gpu::api::Color {
     let channel = |value: f32| match space {
-        SpriteTargetSpace::SceneReferred | SpriteTargetSpace::Linear => {
-            srgb_to_linear(value) as f64
-        }
+        SpriteTargetSpace::SceneReferred | SpriteTargetSpace::Linear => srgb_to_linear(value) as f64,
         SpriteTargetSpace::Display if format.is_srgb() => srgb_to_linear(value) as f64,
         SpriteTargetSpace::Display => value as f64,
     };

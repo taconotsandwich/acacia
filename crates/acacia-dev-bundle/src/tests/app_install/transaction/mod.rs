@@ -14,10 +14,7 @@ fn commit_failure_restores_every_previous_file() {
     fs::create_dir(&staged).unwrap();
     fs::write(staged.join("new-binary"), "new release").unwrap();
     transaction.replace(&layout.payload, Some(staged));
-    transaction.replace(
-        &layout.receipt,
-        Some(transaction.directory.join("missing-file")),
-    );
+    transaction.replace(&layout.receipt, Some(transaction.directory.join("missing-file")));
     assert!(transaction.commit().is_err());
     assert_eq!(
         fs::read_to_string(layout.payload.join("old-binary")).unwrap(),
@@ -39,10 +36,7 @@ fn commit_failure_leaves_the_previous_application_owned() {
     let staged = transaction.directory.join("new.app");
     fs::create_dir(&staged).unwrap();
     transaction.replace(&layout.payload, Some(staged));
-    transaction.replace(
-        &layout.receipt,
-        Some(transaction.directory.join("missing-file")),
-    );
+    transaction.replace(&layout.receipt, Some(transaction.directory.join("missing-file")));
     assert!(transaction.commit().is_err());
     assert!(layout.installed().unwrap().is_some());
 }
@@ -58,16 +52,10 @@ fn commit_failure_undoes_command_links() {
     let mut transaction = Transaction::new(&layout).unwrap();
     transaction.link(&created, Path::new("/installed/acacia"));
     transaction.unlink(&removed, Path::new("/installed/acacia"));
-    transaction.replace(
-        &layout.receipt,
-        Some(transaction.directory.join("missing-file")),
-    );
+    transaction.replace(&layout.receipt, Some(transaction.directory.join("missing-file")));
     assert!(transaction.commit().is_err());
     assert!(fs::symlink_metadata(&created).is_err());
-    assert_eq!(
-        fs::read_link(&removed).unwrap(),
-        Path::new("/installed/acacia")
-    );
+    assert_eq!(fs::read_link(&removed).unwrap(), Path::new("/installed/acacia"));
 }
 
 #[test]
@@ -80,8 +68,5 @@ fn a_link_never_replaces_what_is_already_there() {
     let mut transaction = Transaction::new(&layout).unwrap();
     transaction.link(&command, Path::new("/installed/acacia"));
     assert!(transaction.commit().is_err());
-    assert_eq!(
-        fs::read_to_string(&command).unwrap(),
-        "appeared during the operation"
-    );
+    assert_eq!(fs::read_to_string(&command).unwrap(), "appeared during the operation");
 }

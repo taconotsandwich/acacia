@@ -4,9 +4,7 @@ use super::node_instances::{build_expansion, resolve_node_asset};
 use super::node_model::resolve_node_data_dimension;
 use super::node_placement::DimensionEdgeFraming;
 use super::node_validation::{truncate_utf8, validate_node_graph, validate_node_name};
-use super::{
-    EditorState, EditorStateError, MAX_NODE_NAME_LEN, Node, NodeDimension, dimension_label,
-};
+use super::{EditorState, EditorStateError, MAX_NODE_NAME_LEN, Node, NodeDimension, dimension_label};
 
 impl EditorState {
     /// Rebuild [`Self::expanded_nodes`] and [`Self::expansion`] from the authored
@@ -30,11 +28,7 @@ impl EditorState {
                 self.expansion = expansion.meta;
                 for failure in expansion.failures {
                     self.report_error_once(
-                        format!(
-                            "node-instance:{}:{}",
-                            failure.node_id,
-                            failure.discriminator()
-                        ),
+                        format!("node-instance:{}:{}", failure.node_id, failure.discriminator()),
                         format!(
                             "Node instance expansion failed for node '{}': {}",
                             failure.node_id, failure.reason
@@ -46,10 +40,7 @@ impl EditorState {
             Err(error) => {
                 self.expanded_nodes.clear();
                 self.expansion.clear();
-                self.report_error(
-                    format!("Node instance expansion failed: {error}"),
-                    "node-instance",
-                );
+                self.report_error(format!("Node instance expansion failed: {error}"), "node-instance");
             }
         }
     }
@@ -136,14 +127,12 @@ impl EditorState {
         let parent = parent_id.to_string();
         let parent_dim = dimension_label(parent_dim);
         Err(match framing {
-            DimensionEdgeFraming::Reparent { child_id } => {
-                EditorStateError::MixedDimensionReparent {
-                    child: child_id.to_string(),
-                    child_dim,
-                    parent,
-                    parent_dim,
-                }
-            }
+            DimensionEdgeFraming::Reparent { child_id } => EditorStateError::MixedDimensionReparent {
+                child: child_id.to_string(),
+                child_dim,
+                parent,
+                parent_dim,
+            },
             DimensionEdgeFraming::Create => EditorStateError::MixedDimensionCreate {
                 child_dim,
                 parent,
@@ -161,10 +150,7 @@ impl EditorState {
     /// `dimension` key. Returns `None` when the file cannot be resolved or has no root
     /// node, in which case the caller declines to gate (the instantiate proceeds,
     /// and any deeper inconsistency surfaces at load/save).
-    pub(super) fn node_asset_root_dimension(
-        &mut self,
-        node_asset_path: &str,
-    ) -> Option<NodeDimension> {
+    pub(super) fn node_asset_root_dimension(&mut self, node_asset_path: &str) -> Option<NodeDimension> {
         let node_file = resolve_node_asset(
             &self.project_path,
             &mut self.node_asset_sources,
@@ -228,11 +214,7 @@ impl EditorState {
 /// that already carries the copies made earlier in the same batch (keeping every
 /// copy's name unique).
 pub(super) fn next_duplicate_node_name_in(nodes: &[Node], source_name: &str) -> String {
-    let base = if source_name.is_empty() {
-        "Node"
-    } else {
-        source_name
-    };
+    let base = if source_name.is_empty() { "Node" } else { source_name };
     for suffix in 0.. {
         let copy_suffix = if suffix == 0 {
             " Copy".to_string()
@@ -243,9 +225,7 @@ pub(super) fn next_duplicate_node_name_in(nodes: &[Node], source_name: &str) -> 
             continue;
         };
         let candidate = format!("{}{}", truncate_utf8(base, max_base_len), copy_suffix);
-        if validate_node_name("", &candidate).is_ok()
-            && !nodes.iter().any(|node| node.name == candidate)
-        {
+        if validate_node_name("", &candidate).is_ok() && !nodes.iter().any(|node| node.name == candidate) {
             return candidate;
         }
     }

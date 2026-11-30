@@ -27,11 +27,7 @@ fn particle_seeds_are_distinct_and_replayable() {
     let mut unique = seeds.clone();
     unique.sort_unstable();
     unique.dedup();
-    assert_eq!(
-        unique.len(),
-        seeds.len(),
-        "every spawn index gets its own seed"
-    );
+    assert_eq!(unique.len(), seeds.len(), "every spawn index gets its own seed");
     assert_eq!(seeds[17], particle_seed(seed, 17), "same inputs, same seed");
 }
 
@@ -39,10 +35,7 @@ fn particle_seeds_are_distinct_and_replayable() {
 fn channels_are_independent_draws() {
     let random = ParticleRandom::new(particle_seed(7, 3));
     assert_ne!(random.unit(channel::SPEED), random.unit(channel::LIFETIME));
-    assert_ne!(
-        random.unit(channel::modifier(0)),
-        random.unit(channel::modifier(1))
-    );
+    assert_ne!(random.unit(channel::modifier(0)), random.unit(channel::modifier(1)));
     // A draw is a pure function of seed and channel.
     assert_eq!(random.unit(channel::SIZE), random.unit(channel::SIZE));
 }

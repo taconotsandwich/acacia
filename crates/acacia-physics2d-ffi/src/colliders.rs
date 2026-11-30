@@ -11,10 +11,9 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::types::{
-    COLLIDER_2D_BOX_KEY, COLLIDER_2D_CIRCLE_KEY, COLLIDER_2D_PROPS_KEY, COLLIDER_2D_TYPE_BOX,
-    COLLIDER_2D_TYPE_CAPSULE, COLLIDER_2D_TYPE_CIRCLE, COLLIDER_2D_TYPE_EDGE,
-    COLLIDER_2D_TYPE_POLYGON, FfiBoxCollider2D, FfiCircleCollider2D, FfiColliderProps2D,
-    collider_props_from_ffi, collider_props_to_ffi, defer_collider_2d_kind,
+    COLLIDER_2D_BOX_KEY, COLLIDER_2D_CIRCLE_KEY, COLLIDER_2D_PROPS_KEY, COLLIDER_2D_TYPE_BOX, COLLIDER_2D_TYPE_CAPSULE,
+    COLLIDER_2D_TYPE_CIRCLE, COLLIDER_2D_TYPE_EDGE, COLLIDER_2D_TYPE_POLYGON, FfiBoxCollider2D, FfiCircleCollider2D,
+    FfiColliderProps2D, collider_props_from_ffi, collider_props_to_ffi, defer_collider_2d_kind,
     pending_collider_2d_kind, vec2_from_ffi, vec2_to_ffi,
 };
 
@@ -77,10 +76,7 @@ pub extern "C" fn acacia_collider_2d_get_type(entity: FfiEntity, out: Out<'_, u8
 /// Copy the entity's `ColliderProps2D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collider_props_2d_get(
-    entity: FfiEntity,
-    out: Out<'_, FfiColliderProps2D>,
-) -> StatusCode {
+pub extern "C" fn acacia_collider_props_2d_get(entity: FfiEntity, out: Out<'_, FfiColliderProps2D>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -116,10 +112,7 @@ pub extern "C" fn acacia_collider_props_2d_get(
 /// Write the entity's `ColliderProps2D` (added if missing).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collider_props_2d_set(
-    entity: FfiEntity,
-    data: In<'_, FfiColliderProps2D>,
-) -> StatusCode {
+pub extern "C" fn acacia_collider_props_2d_set(entity: FfiEntity, data: In<'_, FfiColliderProps2D>) -> StatusCode {
     let data = match required(data) {
         Ok(data) => data,
         Err(err) => return report("data", err),
@@ -135,9 +128,7 @@ pub extern "C" fn acacia_collider_props_2d_set(
             script_commands::overlay_record_value(e, COLLIDER_2D_PROPS_KEY, ffi);
             script_commands::push_world_command(move |world| {
                 if world.is_alive(e) {
-                    let prev = world
-                        .get_component::<ColliderProps2D>(e)
-                        .map(|props| *props);
+                    let prev = world.get_component::<ColliderProps2D>(e).map(|props| *props);
                     world.add_component(e, collider_props_from_ffi(ffi, prev));
                 }
             });
@@ -158,9 +149,7 @@ pub extern "C" fn acacia_collider_props_2d_set(
         }
         // Preserve the existing PhysicsMaterial2D when the C# side writes via
         // the FFI (the FFI struct does not carry material data).
-        let prev = world
-            .get_component::<ColliderProps2D>(e)
-            .map(|props| *props);
+        let prev = world.get_component::<ColliderProps2D>(e).map(|props| *props);
         world.add_component(e, collider_props_from_ffi(ffi, prev));
         StatusCode::Ok
     }) {
@@ -176,10 +165,7 @@ pub extern "C" fn acacia_collider_props_2d_set(
 /// Returns `ComponentNotFound` if the collider is not a Circle.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_circle_collider_2d_get(
-    entity: FfiEntity,
-    out: Out<'_, FfiCircleCollider2D>,
-) -> StatusCode {
+pub extern "C" fn acacia_circle_collider_2d_get(entity: FfiEntity, out: Out<'_, FfiCircleCollider2D>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -225,10 +211,7 @@ pub extern "C" fn acacia_circle_collider_2d_get(
 /// Replace the entity's `Collider2D` with `Circle`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_circle_collider_2d_set(
-    entity: FfiEntity,
-    data: In<'_, FfiCircleCollider2D>,
-) -> StatusCode {
+pub extern "C" fn acacia_circle_collider_2d_set(entity: FfiEntity, data: In<'_, FfiCircleCollider2D>) -> StatusCode {
     let data = match required(data) {
         Ok(data) => data,
         Err(err) => return report("data", err),
@@ -278,10 +261,7 @@ pub extern "C" fn acacia_circle_collider_2d_set(
 /// Returns `ComponentNotFound` if the collider is not a Box.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_box_collider_2d_get(
-    entity: FfiEntity,
-    out: Out<'_, FfiBoxCollider2D>,
-) -> StatusCode {
+pub extern "C" fn acacia_box_collider_2d_get(entity: FfiEntity, out: Out<'_, FfiBoxCollider2D>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -329,10 +309,7 @@ pub extern "C" fn acacia_box_collider_2d_get(
 /// Replace the entity's `Collider2D` with `Box`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_box_collider_2d_set(
-    entity: FfiEntity,
-    data: In<'_, FfiBoxCollider2D>,
-) -> StatusCode {
+pub extern "C" fn acacia_box_collider_2d_set(entity: FfiEntity, data: In<'_, FfiBoxCollider2D>) -> StatusCode {
     let data = match required(data) {
         Ok(data) => data,
         Err(err) => return report("data", err),

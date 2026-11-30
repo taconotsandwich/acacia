@@ -37,17 +37,11 @@ fn node_dim(id: u128, name: &str, parent: Option<u128>, dim: &str) -> NodeData {
 }
 
 fn structural_added(added: &[NodeData]) -> acacia_binary::Table {
-    let values: Vec<acacia_binary::Value> = added
-        .iter()
-        .map(|n| acacia_binary::to_value(n).unwrap())
-        .collect();
+    let values: Vec<acacia_binary::Value> = added.iter().map(|n| acacia_binary::to_value(n).unwrap()).collect();
     let mut overrides = acacia_binary::Table::new();
     overrides.insert(
         "structural".into(),
-        acacia_binary::Value::Table(table(&[(
-            "added_nodes",
-            acacia_binary::Value::Array(values),
-        )])),
+        acacia_binary::Value::Table(table(&[("added_nodes", acacia_binary::Value::Array(values))])),
     );
     override_delta(overrides)
 }
@@ -241,10 +235,7 @@ fn override_transform_3d_on_3d_node_applies() {
     inst.overrides = Some(override_delta(overrides));
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
     let child = result.nodes.iter().find(|n| &*n.name == "Child").unwrap();
-    assert_eq!(
-        child.transform_3d.as_ref().unwrap().position,
-        [7.0, 8.0, 9.0]
-    );
+    assert_eq!(child.transform_3d.as_ref().unwrap().position, [7.0, 8.0, 9.0]);
 }
 
 /// An added *general* node under a dimensional (3D) instance root is allowed:
@@ -293,10 +284,7 @@ fn added_cross_dimension_node_rejected() {
     let added = node_dim(0x30, "Sprite", None, "2d");
     inst.overrides = Some(structural_added(&[added]));
     let err = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap_err();
-    assert!(
-        matches!(err, NodeError::InvalidDimensionEdge { .. }),
-        "got {err:?}"
-    );
+    assert!(matches!(err, NodeError::InvalidDimensionEdge { .. }), "got {err:?}");
 }
 
 /// An added node missing the `dimension` key in an instance file is a load

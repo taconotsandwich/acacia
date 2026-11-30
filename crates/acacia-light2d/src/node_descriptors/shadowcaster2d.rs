@@ -34,12 +34,7 @@ impl DescriptorFieldGroup for ShadowShapeKey {
     fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
         let points = value
             .iter()
-            .map(|point| {
-                Value::Array(vec![
-                    Value::Float(f64::from(point.x)),
-                    Value::Float(f64::from(point.y)),
-                ])
-            })
+            .map(|point| Value::Array(vec![Value::Float(f64::from(point.x)), Value::Float(f64::from(point.y))]))
             .collect();
         table.insert(field.to_string(), Value::Array(points));
     }
@@ -60,12 +55,10 @@ impl DescriptorFieldGroup for ShadowShapeKey {
 }
 
 fn decode_point(component: &str, value: &Value, index: usize) -> Result<Vec2, NodeError> {
-    let arr = value
-        .as_array()
-        .ok_or_else(|| NodeError::ComponentDeserialize {
-            component: component.to_string(),
-            message: format!("shape[{index}] must be an array of [x, y]"),
-        })?;
+    let arr = value.as_array().ok_or_else(|| NodeError::ComponentDeserialize {
+        component: component.to_string(),
+        message: format!("shape[{index}] must be an array of [x, y]"),
+    })?;
     if arr.len() != 2 {
         return Err(NodeError::ComponentDeserialize {
             component: component.to_string(),

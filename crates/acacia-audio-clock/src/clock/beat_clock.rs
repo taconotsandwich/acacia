@@ -70,13 +70,7 @@ impl TempoMap {
             .binary_search_by(|segment| segment.start_beat.total_cmp(&beat))
         {
             Ok(index) => self.segments[index].bpm = bpm,
-            Err(index) => self.segments.insert(
-                index,
-                TempoSegment {
-                    start_beat: beat,
-                    bpm,
-                },
-            ),
+            Err(index) => self.segments.insert(index, TempoSegment { start_beat: beat, bpm }),
         }
     }
 }
@@ -144,10 +138,7 @@ impl BeatClock {
     /// Select a nonzero tick resolution (default 480). Changes affect future
     /// quantization calls; already resolved DSP samples stay fixed. Dense ticks
     /// that share an output sample coalesce onto that sample.
-    pub fn set_ticks_per_quarter_note(
-        &mut self,
-        ticks: u16,
-    ) -> Result<(), acacia_audio_core::AudioError> {
+    pub fn set_ticks_per_quarter_note(&mut self, ticks: u16) -> Result<(), acacia_audio_core::AudioError> {
         if ticks == 0 {
             return Err(acacia_audio_core::AudioError::InvalidParameter {
                 name: "ticks_per_quarter_note",
@@ -218,9 +209,7 @@ impl BeatClock {
         use super::Quantization;
         if matches!(
             quantization,
-            Quantization::Immediate
-                | Quantization::NextBeatMultiple(0)
-                | Quantization::NextNoteDivision(0)
+            Quantization::Immediate | Quantization::NextBeatMultiple(0) | Quantization::NextNoteDivision(0)
         ) {
             return Err(acacia_audio_core::AudioError::InvalidParameter {
                 name: "subdivision",
@@ -253,18 +242,12 @@ impl BeatClock {
 
         for (index, segment) in self.tempo_map.segments.iter().enumerate() {
             let Some(next) = self.tempo_map.segments.get(index + 1) else {
-                let beat = segment.start_beat
-                    + samples_to_beats(offset - elapsed, segment.bpm, self.sample_rate);
+                let beat = segment.start_beat + samples_to_beats(offset - elapsed, segment.bpm, self.sample_rate);
                 return self.canonical_beat_for_sample(sample, beat);
             };
-            let segment_samples = beats_to_samples(
-                next.start_beat - segment.start_beat,
-                segment.bpm,
-                self.sample_rate,
-            );
+            let segment_samples = beats_to_samples(next.start_beat - segment.start_beat, segment.bpm, self.sample_rate);
             if offset <= elapsed + segment_samples {
-                let beat = segment.start_beat
-                    + samples_to_beats(offset - elapsed, segment.bpm, self.sample_rate);
+                let beat = segment.start_beat + samples_to_beats(offset - elapsed, segment.bpm, self.sample_rate);
                 return self.canonical_beat_for_sample(sample, beat);
             }
             elapsed += segment_samples;
@@ -291,14 +274,9 @@ impl BeatClock {
             if beat <= segment.start_beat {
                 break;
             }
-            let next_start = self
-                .tempo_map
-                .segments
-                .get(index + 1)
-                .map(|next| next.start_beat);
+            let next_start = self.tempo_map.segments.get(index + 1).map(|next| next.start_beat);
             let end_beat = next_start.map_or(beat, |start| start.min(beat));
-            samples +=
-                beats_to_samples(end_beat - segment.start_beat, segment.bpm, self.sample_rate);
+            samples += beats_to_samples(end_beat - segment.start_beat, segment.bpm, self.sample_rate);
             if next_start.is_none_or(|start| beat <= start) {
                 break;
             }

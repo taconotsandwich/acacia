@@ -73,10 +73,7 @@ fn occlusion_filters_the_last_supported_channel_and_keeps_histories_independent(
             }
         }
         filter.reset();
-        assert_eq!(
-            filter.process(0.0, acacia_audio_core::MAX_AUDIO_CHANNELS - 1),
-            0.0
-        );
+        assert_eq!(filter.process(0.0, acacia_audio_core::MAX_AUDIO_CHANNELS - 1), 0.0);
     });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
 }
@@ -98,14 +95,10 @@ mod hrtf {
 
     #[test]
     fn far_ear_arrives_later_and_direction_reversal_swaps_ears() {
-        let mut right = MeasuredHrtf::new(
-            HrtfDataset::kemar(48000, &acacia_audio_core::AudioMemory::default()).unwrap(),
-        )
-        .unwrap();
-        let mut left = MeasuredHrtf::new(
-            HrtfDataset::kemar(48000, &acacia_audio_core::AudioMemory::default()).unwrap(),
-        )
-        .unwrap();
+        let mut right =
+            MeasuredHrtf::new(HrtfDataset::kemar(48000, &acacia_audio_core::AudioMemory::default()).unwrap()).unwrap();
+        let mut left =
+            MeasuredHrtf::new(HrtfDataset::kemar(48000, &acacia_audio_core::AudioMemory::default()).unwrap()).unwrap();
         right.set_direction(std::f32::consts::FRAC_PI_2, 0.0);
         left.set_direction(-std::f32::consts::FRAC_PI_2, 0.0);
         let mut peaks = [(0.0_f32, 0); 2];
@@ -125,10 +118,8 @@ mod hrtf {
     }
 
     fn ear_energy(frequency: f32) -> [f32; 2] {
-        let mut renderer = MeasuredHrtf::new(
-            HrtfDataset::kemar(48000, &acacia_audio_core::AudioMemory::default()).unwrap(),
-        )
-        .unwrap();
+        let mut renderer =
+            MeasuredHrtf::new(HrtfDataset::kemar(48000, &acacia_audio_core::AudioMemory::default()).unwrap()).unwrap();
         renderer.set_direction(std::f32::consts::FRAC_PI_2, 0.0);
         let mut energy = [0.0; 2];
         for frame in 0..8192 {

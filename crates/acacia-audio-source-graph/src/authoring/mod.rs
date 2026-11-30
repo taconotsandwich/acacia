@@ -21,7 +21,7 @@ mod schema;
 
 pub use compiler::AudioGraphCompiler;
 pub use keys::{
-    AUDIO_GRAPH_COMPILER_VERSION, AUDIO_GRAPH_DOMAIN_KEY, AUDIO_GRAPH_DOMAIN_VERSION,
-    AudioGraphDescriptorKeys, audio_graph_domain,
+    AUDIO_GRAPH_COMPILER_VERSION, AUDIO_GRAPH_DOMAIN_KEY, AUDIO_GRAPH_DOMAIN_VERSION, AudioGraphDescriptorKeys,
+    audio_graph_domain,
 };
 pub use schema::AudioGraphSchema;

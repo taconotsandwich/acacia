@@ -72,10 +72,7 @@ impl<T: Clone> SpatialMap<T> {
     }
 
     /// Create a spatial map and bulk-insert all elements.
-    pub fn from_iter(
-        config: SpatialMapConfig,
-        elements: impl IntoIterator<Item = (Aabb3D, T)>,
-    ) -> Self {
+    pub fn from_iter(config: SpatialMapConfig, elements: impl IntoIterator<Item = (Aabb3D, T)>) -> Self {
         let mut map = Self::new(config);
         for (aabb, value) in elements {
             map.insert(aabb, value);
@@ -105,8 +102,7 @@ impl<T: Clone> SpatialMap<T> {
 
     /// Update the AABB of an existing element. Silent no-op for stale handles.
     pub fn update(&mut self, handle: SpatialHandle, new_aabb: Aabb3D) {
-        self.inner
-            .update(handle.index(), handle.generation(), new_aabb);
+        self.inner.update(handle.index(), handle.generation(), new_aabb);
     }
 
     /// Remove all elements and reset the tree to a single root octant.
@@ -160,10 +156,7 @@ impl<T: Clone> SpatialMap<T> {
     }
 
     /// Iterate over all elements whose AABBs intersect `frustum`.
-    pub fn query_frustum<'a>(
-        &'a self,
-        frustum: &Frustum,
-    ) -> impl Iterator<Item = &'a T> + use<'a, T> {
+    pub fn query_frustum<'a>(&'a self, frustum: &Frustum) -> impl Iterator<Item = &'a T> + use<'a, T> {
         let buf: SmallVec<[&'a T; 8]> = query::collect_frustum_smallvec(&self.inner, frustum);
         buf.into_iter()
     }
@@ -178,12 +171,7 @@ impl<T: Clone> SpatialMap<T> {
 
     /// Append sphere-query results to `out`. Returns the number of results
     /// appended by this call.
-    pub fn query_sphere_into<'a>(
-        &'a self,
-        center: Vec3,
-        radius: f32,
-        out: &mut Vec<&'a T>,
-    ) -> usize {
+    pub fn query_sphere_into<'a>(&'a self, center: Vec3, radius: f32, out: &mut Vec<&'a T>) -> usize {
         let before = out.len();
         query::collect_sphere(&self.inner, center, radius, out);
         out.len() - before

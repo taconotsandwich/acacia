@@ -55,11 +55,7 @@ fn query(world: &mut World, point: Vec3, layers: u32) {
 }
 
 fn view_query(world: &World) -> CloudQuery {
-    CloudQuery::View(
-        world
-            .get_resource::<CurrentRenderZones>()
-            .map(|zones| *zones),
-    )
+    CloudQuery::View(world.get_resource::<CurrentRenderZones>().map(|zones| *zones))
 }
 
 #[test]
@@ -91,9 +87,7 @@ fn view_coverage_uses_each_output_query_and_capture_uses_the_stable_origin() {
     );
     query(&mut world, Vec3::ZERO, 1);
     assert_eq!(
-        field::clouds_for_query(&world, view_query(&world))
-            .unwrap()
-            .coverage,
+        field::clouds_for_query(&world, view_query(&world)).unwrap().coverage,
         0.2
     );
     query(&mut world, Vec3::X * 10.0, 2);
@@ -104,16 +98,12 @@ fn view_coverage_uses_each_output_query_and_capture_uses_the_stable_origin() {
         0.2
     );
     assert_eq!(
-        field::clouds_for_query(&world, view_query(&world))
-            .unwrap()
-            .coverage,
+        field::clouds_for_query(&world, view_query(&world)).unwrap().coverage,
         0.8
     );
     query(&mut world, Vec3::ZERO, 2);
     assert_eq!(
-        field::clouds_for_query(&world, view_query(&world))
-            .unwrap()
-            .coverage,
+        field::clouds_for_query(&world, view_query(&world)).unwrap().coverage,
         0.2
     );
 }
@@ -129,9 +119,7 @@ fn coverage_inherits_then_uses_existing_layer_priority_and_spatial_weights() {
     );
     query(&mut world, Vec3::ZERO, 1);
     assert_eq!(
-        field::clouds_for_query(&world, view_query(&world))
-            .unwrap()
-            .coverage,
+        field::clouds_for_query(&world, view_query(&world)).unwrap().coverage,
         0.2
     );
     zone(
@@ -158,14 +146,7 @@ fn coverage_inherits_then_uses_existing_layer_priority_and_spatial_weights() {
         Vec3::X * 10.0,
     );
     query(&mut world, Vec3::X * 13.0, 2);
-    assert!(
-        (field::clouds_for_query(&world, view_query(&world))
-            .unwrap()
-            .coverage
-            - 0.5)
-            .abs()
-            < 1.0e-6
-    );
+    assert!((field::clouds_for_query(&world, view_query(&world)).unwrap().coverage - 0.5).abs() < 1.0e-6);
     assert_eq!(
         field::clouds_for_query(&world, CloudQuery::EnvironmentOrigin)
             .unwrap()
@@ -178,23 +159,12 @@ fn coverage_inherits_then_uses_existing_layer_priority_and_spatial_weights() {
 fn invalid_resolved_coverage_preserves_every_authored_medium_field() {
     for invalid in [-0.1, 1.1, f32::NAN, f32::INFINITY] {
         let (mut world, entity) = world(0.3);
-        let base = world
-            .get_component::<VolumetricClouds>(entity)
-            .unwrap()
-            .clone();
+        let base = world.get_component::<VolumetricClouds>(entity).unwrap().clone();
         zone(&mut world, coverage(invalid), Zone3D::default(), Vec3::ZERO);
         query(&mut world, Vec3::ZERO, 1);
-        let zones = world
-            .get_resource::<CurrentRenderZones>()
-            .map(|zones| *zones);
-        assert_eq!(
-            crate::cloud_zone::for_query(&world, &base, zones.as_ref()),
-            base
-        );
-        assert_eq!(
-            crate::cloud_zone::at_point(&world, &base, Vec3::ZERO, 1),
-            base
-        );
+        let zones = world.get_resource::<CurrentRenderZones>().map(|zones| *zones);
+        assert_eq!(crate::cloud_zone::for_query(&world, &base, zones.as_ref()), base);
+        assert_eq!(crate::cloud_zone::at_point(&world, &base, Vec3::ZERO, 1), base);
     }
 }
 
@@ -236,10 +206,7 @@ fn registered_profile_roundtrips_coverage_and_blends_the_authored_value() {
     assert_eq!(loaded.get::<CloudCoverageOverride>(), Some(&value));
     assert_eq!(loaded.to_value().unwrap(), document);
     let (mut world, entity) = world(0.2);
-    let base = world
-        .get_component::<VolumetricClouds>(entity)
-        .unwrap()
-        .clone();
+    let base = world.get_component::<VolumetricClouds>(entity).unwrap().clone();
     zone(
         &mut world,
         value,
@@ -249,8 +216,5 @@ fn registered_profile_roundtrips_coverage_and_blends_the_authored_value() {
         },
         Vec3::ZERO,
     );
-    assert_eq!(
-        crate::cloud_zone::at_point(&world, &base, Vec3::ZERO, 1).coverage,
-        0.5
-    );
+    assert_eq!(crate::cloud_zone::at_point(&world, &base, Vec3::ZERO, 1).coverage, 0.5);
 }

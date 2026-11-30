@@ -57,11 +57,7 @@ impl AudioEvents {
         if instance.nested.pending.is_none() {
             instance.nested.pending = Some((tick.resolve_event)(request.event)?);
         }
-        let handle = instance
-            .nested
-            .pending
-            .as_ref()
-            .expect("resolved child handle");
+        let handle = instance.nested.pending.as_ref().expect("resolved child handle");
         if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
             return Err(AudioError::InvalidEvent(handle.error().map_or_else(
                 || "nested event asset is missing".into(),
@@ -81,22 +77,11 @@ impl AudioEvents {
         let next = if request.at.is_none() && !replacing {
             self.start_child(id, instance, definition, request.event, request.parameters)?
         } else {
-            self.start_child_at(
-                id,
-                instance,
-                definition,
-                request.event,
-                request.parameters,
-                request.at,
-            )?
+            self.start_child_at(id, instance, definition, request.event, request.parameters, request.at)?
         };
         instance.nested.children.retiring.commit_growth(growth);
         if replacing {
-            self.instances
-                .get_mut(&next)
-                .expect("created child")
-                .nested
-                .entry_fade = Some(request.fade);
+            self.instances.get_mut(&next).expect("created child").nested.entry_fade = Some(request.fade);
         }
         self.replace_child(instance, next, request.fade)?;
         instance.nested.pending = None;
@@ -118,11 +103,7 @@ impl AudioEvents {
             return Ok(());
         };
         fade.validate()?;
-        let growth = instance
-            .nested
-            .children
-            .retiring
-            .prepare_growth(1, &self.memory)?;
+        let growth = instance.nested.children.retiring.prepare_growth(1, &self.memory)?;
         instance.nested.children.retiring.commit_growth(growth);
         self.stop(child, fade)?;
         instance.nested.children.retiring.push_reserved(child);

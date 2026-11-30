@@ -77,15 +77,9 @@ pub(crate) fn ltc_table(args: Vec<String>) -> Result<(), String> {
     let seconds = start.elapsed().as_secs_f64();
     let channels = encode(&table);
     write_source(&channels)?;
-    let bytes: Vec<_> = channels
-        .iter()
-        .flat_map(|value| value.to_le_bytes())
-        .collect();
+    let bytes: Vec<_> = channels.iter().flat_map(|value| value.to_le_bytes()).collect();
     let digest: [u8; 32] = Sha256::digest(&bytes).into();
-    let digest = digest
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
+    let digest = digest.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
     println!("fitted {TEXELS} entries in {seconds:.1} s");
     println!("wrote generated Rust constants in {TABLE_DIRECTORY}, sha256 {digest}");
     println!("fit error, total variation distance of the half-float LTC from the GGX lobe:");
@@ -109,10 +103,7 @@ fn encode(table: &Table) -> Vec<u16> {
         .iter()
         .zip(&table.sphere)
         .map(|(entry, sphere)| [entry.norm, entry.fresnel, 0.0, *sphere]);
-    layer0
-        .chain(layer1)
-        .flat_map(texel_bits)
-        .collect::<Vec<_>>()
+    layer0.chain(layer1).flat_map(texel_bits).collect::<Vec<_>>()
 }
 
 fn texel_bits(texel: [f64; 4]) -> [u16; TEXEL_CHANNELS] {
@@ -139,8 +130,7 @@ fn write_source(channels: &[u16]) -> Result<(), String> {
         }
         source.push_str("];\n");
         let path = directory.join(format!("block_{block}.rs"));
-        std::fs::write(&path, source)
-            .map_err(|error| format!("write {}: {error}", path.display()))?;
+        std::fs::write(&path, source).map_err(|error| format!("write {}: {error}", path.display()))?;
     }
     Ok(())
 }

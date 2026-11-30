@@ -8,9 +8,7 @@ fn probe_field(
     layout: &acacia_script_fields::field_map::FieldBlobEntry,
     field: &str,
 ) -> i32 {
-    let store = app
-        .world
-        .resource::<acacia_scripting_core::ManagedScriptStore>();
+    let store = app.world.resource::<acacia_scripting_core::ManagedScriptStore>();
     let entry = store
         .get(entity, acacia_scripting_core::ScriptTypeId(layout.type_id))
         .expect("NativePluginImportProbe managed storage");
@@ -36,8 +34,7 @@ fn managed_play_imports_a_plugin_loaded_before_scripting() {
     crate::retain_managed_pinvoke_exports();
     let plugin = super::super::native_plugins::build_fixture();
     let scripts_dir = build_managed_reference_scripts();
-    let field_map =
-        acacia_script_fields::field_map::load_named_field_map(scripts_dir.path()).unwrap();
+    let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path()).unwrap();
     let layout = field_map
         .get_by_name(SCRIPT_NAME)
         .expect("NativePluginImportProbe metadata")

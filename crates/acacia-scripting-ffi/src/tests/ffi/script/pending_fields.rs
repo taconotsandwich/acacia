@@ -14,10 +14,7 @@ fn pending_script_blob_matches_full_or_simple_type_name() {
         pending_script_blob(&world, entity, "Game.Scripts.TestScript"),
         Some(payload.clone())
     );
-    assert_eq!(
-        pending_script_blob(&world, entity, "TestScript"),
-        Some(payload)
-    );
+    assert_eq!(pending_script_blob(&world, entity, "TestScript"), Some(payload));
 }
 
 #[test]

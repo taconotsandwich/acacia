@@ -5,11 +5,9 @@
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_tilemap::TileData;
 use acacia_tilemap_ffi::{
-    acacia_tilemap_tile_data_compress_bounds, acacia_tilemap_tile_data_decode,
-    acacia_tilemap_tile_data_dispose, acacia_tilemap_tile_data_encode,
-    acacia_tilemap_tile_data_get_cell_bounds, acacia_tilemap_tile_data_get_tile,
-    acacia_tilemap_tile_data_new, acacia_tilemap_tile_data_resize_bounds,
-    acacia_tilemap_tile_data_set_tile,
+    acacia_tilemap_tile_data_compress_bounds, acacia_tilemap_tile_data_decode, acacia_tilemap_tile_data_dispose,
+    acacia_tilemap_tile_data_encode, acacia_tilemap_tile_data_get_cell_bounds, acacia_tilemap_tile_data_get_tile,
+    acacia_tilemap_tile_data_new, acacia_tilemap_tile_data_resize_bounds, acacia_tilemap_tile_data_set_tile,
 };
 
 use super::*;
@@ -17,8 +15,7 @@ use super::*;
 fn data_bounds(data: u64) -> (i32, i32, i32, i32) {
     let [mut x, mut y] = [Slot::new(i32::MIN), Slot::new(i32::MIN)];
     let [mut width, mut height] = [Slot::new(-1), Slot::new(-1)];
-    let status =
-        acacia_tilemap_tile_data_get_cell_bounds(data, x.out(), y.out(), width.out(), height.out());
+    let status = acacia_tilemap_tile_data_get_cell_bounds(data, x.out(), y.out(), width.out(), height.out());
     assert_eq!(status, StatusCode::Ok);
     (x.get(), y.get(), width.get(), height.get())
 }
@@ -72,14 +69,8 @@ fn ffi_tile_data_edits_encode_to_the_bytes_the_loader_reads() {
     assert_ne!(data, 0);
     assert_eq!(data_bounds(data), (0, 0, 0, 0));
 
-    assert_eq!(
-        acacia_tilemap_tile_data_set_tile(data, 2, -1, 7),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_tilemap_tile_data_set_tile(data, -1, 1, 0),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_tilemap_tile_data_set_tile(data, 2, -1, 7), StatusCode::Ok);
+    assert_eq!(acacia_tilemap_tile_data_set_tile(data, -1, 1, 0), StatusCode::Ok);
     assert_eq!(data_bounds(data), (-1, -1, 4, 3));
 
     let bytes = encode(data);
@@ -103,10 +94,7 @@ fn ffi_tile_data_edits_encode_to_the_bytes_the_loader_reads() {
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(data_tile(copy, -1, 1), -1);
     assert_eq!(data_tile(copy, 2, -1), 7);
-    assert_eq!(
-        acacia_tilemap_tile_data_compress_bounds(copy),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_tilemap_tile_data_compress_bounds(copy), StatusCode::Ok);
     assert_eq!(data_bounds(copy), (2, -1, 1, 1));
 
     acacia_tilemap_tile_data_dispose(copy);
@@ -122,16 +110,10 @@ fn ffi_tile_data_keeps_the_flips_of_untouched_cells() {
     .unwrap();
     let data = decode(&original.to_bytes().unwrap());
     assert_ne!(data, 0);
-    assert_eq!(
-        acacia_tilemap_tile_data_set_tile(data, 1, 0, 4),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_tilemap_tile_data_set_tile(data, 1, 0, 4), StatusCode::Ok);
 
     let round = TileData::from_bytes(&encode(data)).unwrap();
-    assert_eq!(
-        round.get_tile(IVec2::ZERO),
-        TileCell::transformed(3, true, false, true)
-    );
+    assert_eq!(round.get_tile(IVec2::ZERO), TileCell::transformed(3, true, false, true));
     assert_eq!(round.get_tile(IVec2::new(1, 0)), TileCell::new(4));
 
     acacia_tilemap_tile_data_dispose(data);
@@ -153,10 +135,7 @@ fn ffi_tile_data_refuses_bad_bytes_handles_and_arguments() {
     );
     let status = acacia_tilemap_tile_data_resize_bounds(data, 0, 0, -1, 1);
     assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(
-        acacia_tilemap_tile_data_set_tile(data, 0, 0, 1),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_tilemap_tile_data_set_tile(data, 0, 0, 1), StatusCode::Ok);
     assert_eq!(
         acacia_tilemap_tile_data_set_tile(data, i32::MAX, 0, 1),
         StatusCode::InvalidArgument
@@ -183,10 +162,7 @@ fn ffi_tile_data_refuses_stale_double_freed_and_forged_handles() {
 
     let (status, _) = get_data_tile(data, 0, 0);
     assert_eq!(status, StatusCode::InvalidHandle);
-    assert_eq!(
-        peek_last_error(),
-        format!("tile data handle {data} is not live")
-    );
+    assert_eq!(peek_last_error(), format!("tile data handle {data} is not live"));
     assert_eq!(
         acacia_tilemap_tile_data_set_tile(data, 0, 0, 1),
         StatusCode::InvalidHandle
@@ -202,10 +178,7 @@ fn ffi_tile_data_refuses_stale_double_freed_and_forged_handles() {
     let forged = live ^ (1 << 32);
     assert_eq!(get_data_tile(forged, 0, 0).0, StatusCode::InvalidHandle);
     acacia_tilemap_tile_data_dispose(forged);
-    assert_eq!(
-        acacia_tilemap_tile_data_set_tile(live, 0, 0, 5),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_tilemap_tile_data_set_tile(live, 0, 0, 5), StatusCode::Ok);
     assert_eq!(data_tile(live, 0, 0), 5);
     acacia_tilemap_tile_data_dispose(live);
 }

@@ -19,9 +19,7 @@ use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
 #[cfg(feature = "managed-scripting")]
-use acacia_script_fields::{
-    ReferenceId, ReferencePayload, ReferenceSchema, ReferenceTableError, ScriptReferenceTable,
-};
+use acacia_script_fields::{ReferenceId, ReferencePayload, ReferenceSchema, ReferenceTableError, ScriptReferenceTable};
 
 pub const COMPONENT_FIELDS_FIELD: &str = "fields";
 pub const COMPONENT_METADATA_TABLE: &str = "__acacia";
@@ -29,10 +27,7 @@ pub const COMPONENT_ENABLED_FIELD: &str = "enabled";
 pub const MAX_SERIALIZED_REFERENCE_ID: u64 = i64::MAX as u64;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[cfg_attr(
-    any(feature = "authoring", all(test, feature = "std")),
-    derive(Serialize)
-)]
+#[cfg_attr(any(feature = "authoring", all(test, feature = "std")), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct SerializedReferenceEntry {
     #[serde(with = "canonical_u64_string")]
@@ -43,11 +38,7 @@ pub struct SerializedReferenceEntry {
 }
 
 impl SerializedReferenceEntry {
-    pub fn new(
-        type_id: u64,
-        fixed: Vec<u8>,
-        dynamic: BTreeMap<String, Vec<u8>>,
-    ) -> Result<Self, String> {
+    pub fn new(type_id: u64, fixed: Vec<u8>, dynamic: BTreeMap<String, Vec<u8>>) -> Result<Self, String> {
         let entry = Self {
             type_id,
             fixed,
@@ -74,9 +65,7 @@ impl SerializedReferenceEntry {
             return Err("serialized reference type ID zero is invalid".to_string());
         }
         if let Some(name) = self.dynamic.keys().find(|name| name.is_empty()) {
-            return Err(format!(
-                "serialized reference dynamic field name {name:?} is empty"
-            ));
+            return Err(format!("serialized reference dynamic field name {name:?} is empty"));
         }
         Ok(())
     }
@@ -119,9 +108,7 @@ impl SerializedReferenceTable {
     }
 
     #[cfg(feature = "managed-scripting")]
-    pub fn from_script_reference_table(
-        table: &ScriptReferenceTable,
-    ) -> Result<Self, ReferenceTableError> {
+    pub fn from_script_reference_table(table: &ScriptReferenceTable) -> Result<Self, ReferenceTableError> {
         table.validate_graph()?;
         let mut serialized = Self::new();
         for (rid, entry) in table.iter() {
@@ -138,10 +125,7 @@ impl SerializedReferenceTable {
     }
 
     #[cfg(feature = "managed-scripting")]
-    pub(crate) fn materialize(
-        &self,
-        schema: Arc<ReferenceSchema>,
-    ) -> Result<ScriptReferenceTable, String> {
+    pub(crate) fn materialize(&self, schema: Arc<ReferenceSchema>) -> Result<ScriptReferenceTable, String> {
         let mut table = ScriptReferenceTable::new(schema.clone());
         let mut transaction = table.transaction();
         for (rid, entry) in self.entries() {
@@ -197,11 +181,8 @@ impl<'de> Deserialize<'de> for SerializedReferenceTable {
                 A: MapAccess<'de>,
             {
                 let mut table = SerializedReferenceTable::new();
-                while let Some((key, entry)) =
-                    map.next_entry::<String, SerializedReferenceEntry>()?
-                {
-                    let rid = parse_canonical_u64(&key, MAX_SERIALIZED_REFERENCE_ID)
-                        .map_err(A::Error::custom)?;
+                while let Some((key, entry)) = map.next_entry::<String, SerializedReferenceEntry>()? {
+                    let rid = parse_canonical_u64(&key, MAX_SERIALIZED_REFERENCE_ID).map_err(A::Error::custom)?;
                     table.insert(rid, entry).map_err(A::Error::custom)?;
                 }
                 Ok(table)
@@ -260,9 +241,7 @@ mod canonical_u64_string {
         let value = String::deserialize(deserializer)?;
         let parsed = parse_canonical_u64(&value, u64::MAX).map_err(serde::de::Error::custom)?;
         if parsed == 0 {
-            return Err(serde::de::Error::custom(
-                "serialized reference type ID zero is invalid",
-            ));
+            return Err(serde::de::Error::custom("serialized reference type ID zero is invalid"));
         }
         Ok(parsed)
     }
@@ -330,10 +309,7 @@ impl<'de> Deserialize<'de> for NodeFile {
 }
 
 #[derive(Deserialize, Debug, Clone, PartialEq)]
-#[cfg_attr(
-    any(feature = "authoring", all(test, feature = "std")),
-    derive(Serialize)
-)]
+#[cfg_attr(any(feature = "authoring", all(test, feature = "std")), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct NodeHeader {
     pub id: Uuid,
@@ -344,10 +320,7 @@ pub struct NodeHeader {
 }
 
 #[derive(Deserialize, Debug, Clone, Default, PartialEq)]
-#[cfg_attr(
-    any(feature = "authoring", all(test, feature = "std")),
-    derive(Serialize)
-)]
+#[cfg_attr(any(feature = "authoring", all(test, feature = "std")), derive(Serialize))]
 pub struct NodeSettings {
     #[serde(flatten)]
     pub extra: acacia_binary::Table,
@@ -363,10 +336,7 @@ pub struct NodeSettings {
 /// entry with [`crate::error::NodeError::ConflictingTransforms`], and the loader
 /// rejects a transform key that disagrees with the `dimension` key.
 #[derive(Deserialize, Debug, Clone, PartialEq)]
-#[cfg_attr(
-    any(feature = "authoring", all(test, feature = "std")),
-    derive(Serialize)
-)]
+#[cfg_attr(any(feature = "authoring", all(test, feature = "std")), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct NodeData {
     pub id: Uuid,
@@ -466,10 +436,7 @@ pub fn encode_component_payload(
     if let Some(metadata) = authored.get(COMPONENT_METADATA_TABLE) {
         table.insert(COMPONENT_METADATA_TABLE.to_string(), metadata.clone());
     }
-    table.insert(
-        COMPONENT_FIELDS_FIELD.to_string(),
-        acacia_binary::Value::Table(fields),
-    );
+    table.insert(COMPONENT_FIELDS_FIELD.to_string(), acacia_binary::Value::Table(fields));
     Ok(acacia_binary::Value::Table(table))
 }
 
@@ -490,10 +457,7 @@ pub fn try_decode_component_payload(
         .ok_or_else(|| "component payload must contain a fields table".to_string())?;
     let unknown_keys: Vec<&str> = table
         .keys()
-        .filter_map(|key| {
-            (key != COMPONENT_FIELDS_FIELD && key != COMPONENT_METADATA_TABLE)
-                .then_some(key.as_str())
-        })
+        .filter_map(|key| (key != COMPONENT_FIELDS_FIELD && key != COMPONENT_METADATA_TABLE).then_some(key.as_str()))
         .collect();
     if !unknown_keys.is_empty() {
         return Err(format!(
@@ -527,18 +491,11 @@ pub fn decode_component_fields(
 
     let mut decoded = acacia_binary::Table::new();
     for (field_key, value) in stable_fields {
-        let field_id = field_key.parse::<FieldId>().map_err(|e| {
-            format!(
-                "component '{}' field key must be a field id: {e}",
-                descriptor.name
-            )
-        })?;
-        let path = field_path_by_id(descriptor, field_id).ok_or_else(|| {
-            format!(
-                "component '{}' does not declare field id {}",
-                descriptor.name, field_id
-            )
-        })?;
+        let field_id = field_key
+            .parse::<FieldId>()
+            .map_err(|e| format!("component '{}' field key must be a field id: {e}", descriptor.name))?;
+        let path = field_path_by_id(descriptor, field_id)
+            .ok_or_else(|| format!("component '{}' does not declare field id {}", descriptor.name, field_id))?;
         set_nested_value(&mut decoded, &path, value.clone())?;
     }
 

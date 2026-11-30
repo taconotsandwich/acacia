@@ -65,10 +65,7 @@ pub extern "C" fn acacia_audio_set_paused(paused: u8) -> StatusCode {
 /// `name` must be null or point to `length` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_set_default_spatializer(
-    name: *const u8,
-    length: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_set_default_spatializer(name: *const u8, length: i32) -> StatusCode {
     // SAFETY: the caller passes `name` as null or readable for `length`
     // bytes, as this export's contract states.
     let name = match value::optional_name("name", unsafe { abi::utf8(name, length) }) {
@@ -128,9 +125,7 @@ pub extern "C" fn acacia_audio_get_dsp_time() -> f64 {
     }
 }
 
-fn with_state_update(
-    update: impl FnOnce(&mut AudioState) -> Result<(), acacia_audio_core::AudioError>,
-) -> StatusCode {
+fn with_state_update(update: impl FnOnce(&mut AudioState) -> Result<(), acacia_audio_core::AudioError>) -> StatusCode {
     match with_world_mut(|world| match update(world.resource_mut::<AudioState>()) {
         Ok(()) => StatusCode::Ok,
         Err(error) => status_from_audio_error(error),

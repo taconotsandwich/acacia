@@ -4,27 +4,9 @@ use super::*;
 fn reuse_requires_a_build_that_covers_the_pending_play_work() {
     crate::initialize_editor_registry();
     for (kind, native_scripts, scripts, native_plugins, expected) in [
-        (
-            BuildKind::Scripts,
-            false,
-            true,
-            false,
-            Some(BuildFollowUp::Play),
-        ),
-        (
-            BuildKind::Scripts,
-            true,
-            true,
-            true,
-            Some(BuildFollowUp::Play),
-        ),
-        (
-            BuildKind::Scripts,
-            false,
-            false,
-            false,
-            Some(BuildFollowUp::Play),
-        ),
+        (BuildKind::Scripts, false, true, false, Some(BuildFollowUp::Play)),
+        (BuildKind::Scripts, true, true, true, Some(BuildFollowUp::Play)),
+        (BuildKind::Scripts, false, false, false, Some(BuildFollowUp::Play)),
         (BuildKind::Scripts, false, true, true, None),
         (BuildKind::Platform, false, true, false, None),
         (BuildKind::NativePlugins, false, true, false, None),
@@ -35,13 +17,7 @@ fn reuse_requires_a_build_that_covers_the_pending_play_work() {
             true,
             Some(BuildFollowUp::ScriptsThenPlay),
         ),
-        (
-            BuildKind::NativePlugins,
-            false,
-            false,
-            true,
-            Some(BuildFollowUp::Play),
-        ),
+        (BuildKind::NativePlugins, false, false, true, Some(BuildFollowUp::Play)),
     ] {
         let mut session = EditorSession::new();
         let job_id = session.enqueue_job(EditorJobKind::BuildScripts, "Existing build");
@@ -109,10 +85,7 @@ fn reusing_a_plugin_build_preserves_its_script_follow_up() {
             )
             .is_some()
     );
-    assert_eq!(
-        service.follow_up,
-        Some((job_id, BuildFollowUp::ScriptsThenPlay))
-    );
+    assert_eq!(service.follow_up, Some((job_id, BuildFollowUp::ScriptsThenPlay)));
 }
 
 #[test]
@@ -155,8 +128,5 @@ fn a_reused_plugin_build_failure_names_the_build_in_one_error() {
         .filter(|entry| entry.level == acacia_editor::state::ConsoleLevel::Error)
         .collect();
     assert_eq!(errors.len(), 1);
-    assert_eq!(
-        errors[0].message,
-        "Build Plugins failed: fixture compile error"
-    );
+    assert_eq!(errors[0].message, "Build Plugins failed: fixture compile error");
 }

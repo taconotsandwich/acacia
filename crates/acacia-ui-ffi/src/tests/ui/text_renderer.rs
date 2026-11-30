@@ -62,9 +62,7 @@ fn world_text_runtime_lifecycle_preserves_unicode_and_rejects_invalid_updates() 
         let text = "Score 120 — 好";
         assert_eq!(
             // SAFETY: `text` is readable for its whole length.
-            unsafe {
-                acacia_ui_text_renderer_add(entity, Some(&config), text.as_ptr(), text.len() as i32)
-            },
+            unsafe { acacia_ui_text_renderer_add(entity, Some(&config), text.as_ptr(), text.len() as i32) },
             StatusCode::Ok
         );
         assert_eq!(
@@ -91,10 +89,7 @@ fn world_text_runtime_lifecycle_preserves_unicode_and_rejects_invalid_updates() 
         assert_eq!(bytes, text.as_bytes());
         config.color.a = 0.5;
         config.sorting_order = -4;
-        assert_eq!(
-            acacia_ui_text_renderer_set(entity, Some(&config)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_ui_text_renderer_set(entity, Some(&config)), StatusCode::Ok);
         config.pixels_per_unit = 0.0;
         assert_eq!(
             acacia_ui_text_renderer_set(entity, Some(&config)),
@@ -126,14 +121,8 @@ fn world_text_runtime_lifecycle_preserves_unicode_and_rejects_invalid_updates() 
             0
         );
         assert_eq!(acacia_ui_text_renderer_remove(entity), StatusCode::Ok);
-        assert_eq!(
-            acacia_ui_text_renderer_remove(entity),
-            StatusCode::ComponentNotFound
-        );
-        assert_eq!(
-            renderer_of(entity).err(),
-            Some(StatusCode::ComponentNotFound)
-        );
+        assert_eq!(acacia_ui_text_renderer_remove(entity), StatusCode::ComponentNotFound);
+        assert_eq!(renderer_of(entity).err(), Some(StatusCode::ComponentNotFound));
     })
     .expect("no world is bound");
 }
@@ -161,25 +150,18 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
             assert_eq!(acacia_component_exists(entity, 65), StatusCode::Ok);
             assert!(
                 world
-                    .get_component::<acacia_ui_mount::TextRenderer>(acacia_core::Entity::from(
-                        entity
-                    ))
+                    .get_component::<acacia_ui_mount::TextRenderer>(acacia_core::Entity::from(entity))
                     .is_none()
             );
             let text = "Score 42";
             assert_eq!(
                 // SAFETY: `text` is readable for its whole length.
-                unsafe {
-                    acacia_ui_text_renderer_text_set(entity, text.as_ptr(), text.len() as i32)
-                },
+                unsafe { acacia_ui_text_renderer_text_set(entity, text.as_ptr(), text.len() as i32) },
                 StatusCode::Ok
             );
             config.color.a = 0.25;
             config.sorting_order = 7;
-            assert_eq!(
-                acacia_ui_text_renderer_set(entity, Some(&config)),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_ui_text_renderer_set(entity, Some(&config)), StatusCode::Ok);
             config = renderer_of(entity).expect("the renderer reads back");
             assert_eq!(config.color.a, 0.25);
             assert_eq!(config.sorting_order, 7);
@@ -191,14 +173,8 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
             );
             assert_eq!(&output, text.as_bytes());
             assert_eq!(acacia_ui_text_renderer_remove(entity), StatusCode::Ok);
-            assert_eq!(
-                acacia_component_exists(entity, 65),
-                StatusCode::ComponentNotFound
-            );
-            assert_eq!(
-                renderer_of(entity).err(),
-                Some(StatusCode::ComponentNotFound)
-            );
+            assert_eq!(acacia_component_exists(entity, 65), StatusCode::ComponentNotFound);
+            assert_eq!(renderer_of(entity).err(), Some(StatusCode::ComponentNotFound));
             assert_eq!(
                 // SAFETY: `b"new"` is readable for its 3 bytes.
                 unsafe { acacia_ui_text_renderer_add(entity, Some(&data()), b"new".as_ptr(), 3) },
@@ -212,9 +188,7 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
         scope.with_mut(|world| {
             assert!(
                 world
-                    .get_component::<acacia_ui_mount::TextRenderer>(acacia_core::Entity::from(
-                        entity
-                    ))
+                    .get_component::<acacia_ui_mount::TextRenderer>(acacia_core::Entity::from(entity))
                     .is_none()
             );
             flush_core_commands(world);

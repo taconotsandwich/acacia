@@ -8,24 +8,11 @@ pub(crate) fn fixed(world: &World, name: &str) -> Option<ShaderArtifactPackage> 
     variant(world, name, BTreeSet::new())
 }
 
-pub(crate) fn library_fixed(
-    library: &ShaderLibrary,
-    name: &str,
-) -> Result<ShaderArtifactPackage, ShaderError> {
-    library
-        .package(&VariantKey::new(name, BTreeSet::new()))
-        .cloned()
+pub(crate) fn library_fixed(library: &ShaderLibrary, name: &str) -> Result<ShaderArtifactPackage, ShaderError> {
+    library.package(&VariantKey::new(name, BTreeSet::new())).cloned()
 }
 
-pub(crate) fn variant(
-    world: &World,
-    name: &str,
-    defines: BTreeSet<String>,
-) -> Option<ShaderArtifactPackage> {
+pub(crate) fn variant(world: &World, name: &str, defines: BTreeSet<String>) -> Option<ShaderArtifactPackage> {
     let cache = world.get_resource::<ShaderVariantCache>()?;
-    cache
-        .library()
-        .package(&VariantKey::new(name, defines))
-        .ok()
-        .cloned()
+    cache.library().package(&VariantKey::new(name, defines)).ok().cloned()
 }

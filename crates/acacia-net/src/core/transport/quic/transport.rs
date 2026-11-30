@@ -75,12 +75,7 @@ impl QuicTransport {
         server_cfg: ServerConfig,
         auth: Arc<dyn AuthHandler>,
     ) -> Result<Self, TransportError> {
-        Self::listen_with_config_and_limits(
-            addr,
-            server_cfg,
-            auth,
-            ServerAdmissionLimits::default(),
-        )
+        Self::listen_with_config_and_limits(addr, server_cfg, auth, ServerAdmissionLimits::default())
     }
 
     pub(super) fn listen_with_config_and_limits(
@@ -90,13 +85,7 @@ impl QuicTransport {
         admission_limits: ServerAdmissionLimits,
     ) -> Result<Self, TransportError> {
         let verifier_pool = process_auth_verifier_pool().map_err(TransportError::Other)?;
-        Self::listen_with_config_limits_and_verifier(
-            addr,
-            server_cfg,
-            auth,
-            admission_limits,
-            verifier_pool,
-        )
+        Self::listen_with_config_limits_and_verifier(addr, server_cfg, auth, admission_limits, verifier_pool)
     }
 
     pub(super) fn listen_with_config_limits_and_verifier(
@@ -115,8 +104,7 @@ impl QuicTransport {
             .map_err(|e| TransportError::Other(format!("tokio: {e}")))?;
         let endpoint = {
             let _guard = runtime.enter();
-            Endpoint::server(server_cfg, addr)
-                .map_err(|e| TransportError::Other(format!("endpoint: {e}")))?
+            Endpoint::server(server_cfg, addr).map_err(|e| TransportError::Other(format!("endpoint: {e}")))?
         };
         let (inbound_tx, inbound_rx) = flume::bounded(INBOUND_QUEUE_CAPACITY);
         let inbound_byte_budget = ByteBudget::new(INBOUND_QUEUE_BYTE_BUDGET);
@@ -137,9 +125,7 @@ impl QuicTransport {
         Ok(this)
     }
 
-    pub fn client_with_credentials(
-        credentials: NetworkCredentials,
-    ) -> Result<Self, TransportError> {
+    pub fn client_with_credentials(credentials: NetworkCredentials) -> Result<Self, TransportError> {
         Self::client_with_config_and_credentials(make_client_config()?, credentials)
     }
 
@@ -206,11 +192,7 @@ impl QuicTransport {
         client_cfg: ClientConfig,
         credentials: NetworkCredentials,
     ) -> Result<Self, TransportError> {
-        Self::client_with_config_and_server_name_and_credentials(
-            client_cfg,
-            None,
-            Some(credentials),
-        )
+        Self::client_with_config_and_server_name_and_credentials(client_cfg, None, Some(credentials))
     }
 
     pub(in crate::core::transport) fn client_with_config_and_credentials_for_peer(
@@ -218,12 +200,7 @@ impl QuicTransport {
         peer: SocketAddr,
         credentials: NetworkCredentials,
     ) -> Result<Self, TransportError> {
-        Self::client_with_config_and_server_name_and_credentials_for_peer(
-            client_cfg,
-            None,
-            peer,
-            Some(credentials),
-        )
+        Self::client_with_config_and_server_name_and_credentials_for_peer(client_cfg, None, peer, Some(credentials))
     }
 
     pub(super) fn client_with_config_and_server_name_and_credentials(
@@ -249,12 +226,7 @@ impl QuicTransport {
             SocketAddr::V4(_) => IpAddr::V4(Ipv4Addr::UNSPECIFIED),
             SocketAddr::V6(_) => IpAddr::V6(Ipv6Addr::UNSPECIFIED),
         };
-        Self::client_with_config_and_server_name_at(
-            client_cfg,
-            server_name,
-            SocketAddr::new(bind_ip, 0),
-            credentials,
-        )
+        Self::client_with_config_and_server_name_at(client_cfg, server_name, SocketAddr::new(bind_ip, 0), credentials)
     }
 
     fn client_with_config_and_server_name_at(
@@ -272,8 +244,7 @@ impl QuicTransport {
             .map_err(|e| TransportError::Other(format!("tokio: {e}")))?;
         let mut endpoint = {
             let _guard = runtime.enter();
-            Endpoint::client(bind_addr)
-                .map_err(|e| TransportError::Other(format!("endpoint: {e}")))?
+            Endpoint::client(bind_addr).map_err(|e| TransportError::Other(format!("endpoint: {e}")))?
         };
         endpoint.set_default_client_config(client_cfg);
         let (inbound_tx, inbound_rx) = flume::bounded(INBOUND_QUEUE_CAPACITY);

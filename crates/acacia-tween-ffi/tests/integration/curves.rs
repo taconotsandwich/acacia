@@ -13,9 +13,7 @@ fn key(time: f32, value: f32, tangent: f32) -> Key {
 #[test]
 fn raw_curve_ownership_and_boundary_validation_do_not_require_a_world() {
     use acacia_scripting_core::StatusCode;
-    use acacia_tween_ffi::{
-        acacia_tween_curve_create, acacia_tween_curve_evaluate, acacia_tween_curve_release,
-    };
+    use acacia_tween_ffi::{acacia_tween_curve_create, acacia_tween_curve_evaluate, acacia_tween_curve_release};
     let keys = [key(0.0, 0.0, 0.0), key(1.0, 1.0, 2.0)];
     let mut pointer = std::ptr::null_mut();
     let mut value = 0.0;

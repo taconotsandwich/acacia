@@ -24,11 +24,7 @@ pub struct VirtualVoice {
 
 pub fn priority_score(priority: u8, audibility: f32) -> f32 {
     let score = audibility + (f32::from(priority) / 255.0) * 10.0;
-    if score.is_nan() {
-        f32::NEG_INFINITY
-    } else {
-        score
-    }
+    if score.is_nan() { f32::NEG_INFINITY } else { score }
 }
 
 #[cfg(test)]

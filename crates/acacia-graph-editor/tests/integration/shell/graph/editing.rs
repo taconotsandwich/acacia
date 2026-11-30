@@ -6,9 +6,7 @@ use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames, WindowTextE
 
 fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
     let store = app.world.resource::<UiDocumentStore>();
-    let rect =
-        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
-            .unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
@@ -59,11 +57,7 @@ fn type_property(app: &mut App, entity: acacia_core::Entity, value: &str) {
     click_at(app, point);
     let field = property(app, entity);
     let rect = rect(app, entity, field);
-    type_at(
-        app,
-        [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0],
-        value,
-    );
+    type_at(app, [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0], value);
     let store = app.world.resource::<UiDocumentStore>();
     assert_eq!(
         acacia_ui_mount::presentation_text(store.get(entity).unwrap(), field).unwrap(),
@@ -76,20 +70,10 @@ fn graph_node_drag_previews_without_authoring_then_commits_one_undo_step() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     thread
         .handle()
-        .with_services(|services| {
-            services
-                .domain::<GraphSurfaceState>()
-                .set_snap_enabled(false)
-        })
+        .with_services(|services| services.domain::<GraphSurfaceState>().set_snap_enabled(false))
         .unwrap();
     let before = std::fs::read(&source).unwrap();
-    let node = item(
-        &app,
-        entity,
-        "graph-items",
-        &format!("node:{SOURCE}"),
-        "graph-node",
-    );
+    let node = item(&app, entity, "graph-items", &format!("node:{SOURCE}"), "graph-node");
     let original = rect(&app, entity, node);
     let start = [original[0] + 40.0, original[1] + 12.0];
     let end = [start[0] + 38.0, start[1] + 53.0];
@@ -99,10 +83,7 @@ fn graph_node_drag_previews_without_authoring_then_commits_one_undo_step() {
     run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     let moved = rect(&app, entity, node);
-    assert!(
-        (moved[0] - original[0] - 38.0).abs() < 1.0,
-        "{original:?} -> {moved:?}"
-    );
+    assert!((moved[0] - original[0] - 38.0).abs() < 1.0, "{original:?} -> {moved:?}");
     assert!((moved[1] - original[1] - 53.0).abs() < 1.0);
     pointer_frame(&mut app, end, false);
     run_until_idle(&mut app);
@@ -138,19 +119,9 @@ fn an_unselected_node_carries_the_selection_border_while_it_is_dragged() {
     let (_temp, mut app, thread, entity, _source) = project_fixture();
     thread
         .handle()
-        .with_services(|services| {
-            services
-                .domain::<GraphSurfaceState>()
-                .set_snap_enabled(false)
-        })
+        .with_services(|services| services.domain::<GraphSurfaceState>().set_snap_enabled(false))
         .unwrap();
-    let node = item(
-        &app,
-        entity,
-        "graph-items",
-        &format!("node:{SOURCE}"),
-        "graph-node",
-    );
+    let node = item(&app, entity, "graph-items", &format!("node:{SOURCE}"), "graph-node");
     let border = |app: &App| {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -198,24 +169,14 @@ fn graph_node_drags_outlive_their_window_focus() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     thread
         .handle()
-        .with_services(|services| {
-            services
-                .domain::<GraphSurfaceState>()
-                .set_snap_enabled(false)
-        })
+        .with_services(|services| services.domain::<GraphSurfaceState>().set_snap_enabled(false))
         .unwrap();
     // Slint keeps a press its window never had focus for, or loses focus
     // during: either drag moves the node once the release arrives.
     for focus_lost_mid_drag in [false, true] {
         window_focus(&mut app, focus_lost_mid_drag);
         let before = std::fs::read(&source).unwrap();
-        let node = item(
-            &app,
-            entity,
-            "graph-items",
-            &format!("node:{SOURCE}"),
-            "graph-node",
-        );
+        let node = item(&app, entity, "graph-items", &format!("node:{SOURCE}"), "graph-node");
         let original = rect(&app, entity, node);
         let start = [original[0] + 40.0, original[1] + 12.0];
         let end = [start[0] + 38.0, start[1] + 53.0];
@@ -229,11 +190,7 @@ fn graph_node_drags_outlive_their_window_focus() {
         }
         pointer_frame(&mut app, end, false);
         run_until_idle(&mut app);
-        assert_ne!(
-            std::fs::read(&source).unwrap(),
-            before,
-            "{focus_lost_mid_drag}"
-        );
+        assert_ne!(std::fs::read(&source).unwrap(), before, "{focus_lost_mid_drag}");
     }
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -253,8 +210,7 @@ fn graph_property_drafts_commit_on_enter_or_blur_and_reject_invalid_values() {
     assert_eq!(std::fs::read(&source).unwrap(), after);
     let store = app.world.resource::<UiDocumentStore>();
     assert_eq!(
-        acacia_ui_mount::presentation_text(store.get(entity).unwrap(), property(&app, entity))
-            .unwrap(),
+        acacia_ui_mount::presentation_text(store.get(entity).unwrap(), property(&app, entity)).unwrap(),
         "0.75"
     );
     drop(store);
@@ -297,8 +253,7 @@ fn graph_property_cancel_and_stale_revision_do_not_author_drafts() {
     assert_eq!(std::fs::read(&source).unwrap(), external);
     let store = app.world.resource::<UiDocumentStore>();
     assert_eq!(
-        acacia_ui_mount::presentation_text(store.get(entity).unwrap(), property(&app, entity))
-            .unwrap(),
+        acacia_ui_mount::presentation_text(store.get(entity).unwrap(), property(&app, entity)).unwrap(),
         "0.2"
     );
     drop(store);
@@ -393,13 +348,7 @@ fn graph_port_drag_connects_through_the_shared_authoring_service() {
     run_until_idle(&mut app);
     let before = std::fs::read(&source).unwrap();
     let point = |app: &App, key: &str| {
-        let port = item(
-            app,
-            entity,
-            "graph-items",
-            &format!("port:{key}"),
-            "graph-port-dot",
-        );
+        let port = item(app, entity, "graph-items", &format!("port:{key}"), "graph-port-dot");
         let rect = rect(app, entity, port);
         [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0]
     };
@@ -447,10 +396,7 @@ fn graph_boolean_and_vector_controls_edit_typed_properties_and_undo() {
         "graph-property-toggle",
     );
     let bounds = rect(&app, entity, toggle);
-    click_at(
-        &mut app,
-        [bounds[0] + bounds[2] / 2.0, bounds[1] + bounds[3] / 2.0],
-    );
+    click_at(&mut app, [bounds[0] + bounds[2] / 2.0, bounds[1] + bounds[3] / 2.0]);
     let vector = item(
         &app,
         entity,
@@ -496,13 +442,7 @@ fn graph_boolean_and_vector_controls_edit_typed_properties_and_undo() {
 #[test]
 fn graph_node_drag_cancels_when_its_revision_changes() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
-    let node = item(
-        &app,
-        entity,
-        "graph-items",
-        &format!("node:{SOURCE}"),
-        "graph-node",
-    );
+    let node = item(&app, entity, "graph-items", &format!("node:{SOURCE}"), "graph-node");
     let bounds = rect(&app, entity, node);
     let start = [bounds[0] + 40.0, bounds[1] + 12.0];
     let end = [start[0] + 40.0, start[1] + 40.0];

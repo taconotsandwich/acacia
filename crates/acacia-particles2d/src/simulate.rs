@@ -7,8 +7,8 @@ use acacia_physics2d::{PhysicsWorlds2D, WorldId2D};
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use acacia_vfx::VfxBudget;
 use acacia_vfx::unstable::component_kit::{
-    CollisionProvider, CompiledEffectCache, ParticleOutputs, ParticleSystemComponent,
-    SimulationInputs, SimulationResources, simulate_particle_system,
+    CollisionProvider, CompiledEffectCache, ParticleOutputs, ParticleSystemComponent, SimulationInputs,
+    SimulationResources, simulate_particle_system,
 };
 use glam::Vec2;
 
@@ -53,9 +53,7 @@ type SimulateFrameInputs<'w> = (Option<Res<'w, Time>>, Option<Res<'w, AssetServe
 ///
 /// LOD follows the nearest admitted camera on the emitter's layers. Any
 /// admitted camera viewport can keep its simulation visible.
-pub(crate) fn particle_simulate_2d<
-    C: ParticleSystemComponent<Vec = Vec2, Events = ParticleEvents2D>,
->(
+pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2, Events = ParticleEvents2D>>(
     mut emitters: Emitters2d<'_, C>,
     (cameras, exclusive, screen, ppu, targets): Camera2dInputs<'_>,
     (time, server): SimulateFrameInputs<'_>,
@@ -90,9 +88,7 @@ pub(crate) fn particle_simulate_2d<
         CameraView2D::resolve(
             cameras
                 .iter()
-                .filter(|(entity, _, _)| {
-                    acacia_render2d::ExclusiveCamera2D::admits(exclusive.as_deref(), *entity)
-                })
+                .filter(|(entity, _, _)| acacia_render2d::ExclusiveCamera2D::admits(exclusive.as_deref(), *entity))
                 .map(|(entity, camera, transform)| (entity, *camera, *transform)),
             screen.as_deref(),
             ppu.as_deref(),
@@ -112,12 +108,7 @@ pub(crate) fn particle_simulate_2d<
             &mut resources,
             &mut outputs,
             |center, radius| {
-                emitter_lod_inputs_2d(
-                    camera.as_ref(),
-                    center,
-                    radius,
-                    layers.copied().unwrap_or_default().0,
-                )
+                emitter_lod_inputs_2d(camera.as_ref(), center, radius, layers.copied().unwrap_or_default().0)
             },
             |_| None,
         );

@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use super::script_state::ScriptState;
 use super::{
-    EcsIrReplicationStatus, EcsIrSnapshotBatch, NetworkEntityId, NetworkEntityMappings,
-    ReplicationBridgeRole, ReplicationBridgeSession, network_identity, network_time,
+    EcsIrReplicationStatus, EcsIrSnapshotBatch, NetworkEntityId, NetworkEntityMappings, ReplicationBridgeRole,
+    ReplicationBridgeSession, network_identity, network_time,
 };
 use crate::core::net::ConnectionId;
 use crate::interpolation::InterpolationConfig;
@@ -39,9 +39,8 @@ impl Track {
     fn matches(&self, world: &World, state: &ScriptState) -> bool {
         state.storage_identity() == self.storage
             && state.schema_identity() == self.schema
-            && network_identity(world, self.entity).is_some_and(|identity| {
-                identity.network_id == self.network && identity.owner == self.owner
-            })
+            && network_identity(world, self.entity)
+                .is_some_and(|identity| identity.network_id == self.network && identity.owner == self.owner)
     }
 
     fn restore(&self, world: &mut World) {
@@ -134,9 +133,7 @@ pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &Ec
     let snapshots = batch
         .scripts()
         .iter()
-        .map(|bytes| {
-            super::script::decode_script_snapshot(bytes).expect("committed snapshot was validated")
-        })
+        .map(|bytes| super::script::decode_script_snapshot(bytes).expect("committed snapshot was validated"))
         .collect::<Vec<_>>();
     let replaced = snapshots
         .iter()
@@ -150,9 +147,10 @@ pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &Ec
                 return None;
             }
             let removed = batch.despawns().binary_search(&track.network).is_ok()
-                || batch.removed_scripts().iter().any(|key| {
-                    key.entity() == track.network && key.script_type_id() == track.script
-                })
+                || batch
+                    .removed_scripts()
+                    .iter()
+                    .any(|key| key.entity() == track.network && key.script_type_id() == track.script)
                 || batch
                     .owners()
                     .iter()
@@ -170,12 +168,7 @@ pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &Ec
     for snapshot in snapshots {
         let Some(entity) = world
             .get_resource::<NetworkEntityMappings>()
-            .and_then(|mappings| {
-                mappings
-                    .resolve_inbound(peer, snapshot.entity())
-                    .ok()
-                    .flatten()
-            })
+            .and_then(|mappings| mappings.resolve_inbound(peer, snapshot.entity()).ok().flatten())
         else {
             continue;
         };
@@ -195,9 +188,11 @@ pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &Ec
             interpolation.remove(key);
             continue;
         }
-        if interpolation.tracks.get(&key).is_some_and(|track| {
-            !track.matches(world, &state) || track.owned != owned || track.peer != peer
-        }) {
+        if interpolation
+            .tracks
+            .get(&key)
+            .is_some_and(|track| !track.matches(world, &state) || track.owned != owned || track.peer != peer)
+        {
             interpolation.remove(key);
         }
         if !interpolation.tracks.contains_key(&key) && interpolation.tracks.len() >= MAX_TRACKS {
@@ -216,11 +211,7 @@ pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &Ec
         });
         interpolation.bytes -= track.bytes();
         let elapsed = batch.time().elapsed();
-        if track
-            .samples
-            .back()
-            .is_some_and(|sample| sample.elapsed == elapsed)
-        {
+        if track.samples.back().is_some_and(|sample| sample.elapsed == elapsed) {
             track.samples.pop_back();
         }
         while track.samples.len() >= MAX_SAMPLES {
@@ -254,9 +245,7 @@ pub(crate) fn run(world: &mut World) {
     }
     interpolation.synchronize(session.generation);
     let peers = bridge.peers().into_iter().collect::<HashSet<_>>();
-    interpolation
-        .render_times
-        .retain(|peer, _| peers.contains(peer));
+    interpolation.render_times.retain(|peer, _| peers.contains(peer));
     let delay = world
         .get_resource::<InterpolationConfig>()
         .map_or(1, |config| config.interpolation_delay);
@@ -264,9 +253,7 @@ pub(crate) fn run(world: &mut World) {
         .iter()
         .filter_map(|peer| {
             let time = network_time(world, *peer)?;
-            let target = (time.estimated_server_elapsed()
-                - time.fixed_delta_time * f64::from(delay))
-            .max(0.0);
+            let target = (time.estimated_server_elapsed() - time.fixed_delta_time * f64::from(delay)).max(0.0);
             let previous = interpolation.render_times.entry(*peer).or_insert(target);
             *previous = previous.max(target);
             Some((*peer, *previous))

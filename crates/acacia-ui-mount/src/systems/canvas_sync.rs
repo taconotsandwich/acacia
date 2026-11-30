@@ -3,9 +3,7 @@ use std::sync::Arc;
 
 use acacia_ecs::{Active, Resource, World};
 use acacia_loader::{AssetEvent, AssetServer, HandleState};
-use acacia_ui_api::{
-    UiActionModifiers, UiActionMount, UiActionPayloadData, UiEventId, UiEventPhase,
-};
+use acacia_ui_api::{UiActionModifiers, UiActionMount, UiActionPayloadData, UiEventId, UiEventPhase};
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 use acacia_window::WindowId;
 
@@ -169,9 +167,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     let assets = resources.borrow::<UiDocumentAssets>();
     let server = resources.borrow::<AssetServer>();
     let packages = resources.borrow::<UiPackageRegistry>();
-    let mut scratch = resources
-        .borrow_mut::<UiCanvasSyncScratch>()
-        .expect("inserted above");
+    let mut scratch = resources.borrow_mut::<UiCanvasSyncScratch>().expect("inserted above");
     let scratch = &mut *scratch;
     scratch.active_entities.clear();
     scratch.stale_entities.clear();
@@ -179,46 +175,26 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     window_physical_size_scales_into(world, &mut scratch.physical_scales);
     world.query_each::<(acacia_core::Entity, &UICanvas, Option<&UICanvasMount>), Active, ()>(
         |(entity, canvas, mount)| {
-            scratch.hosts.insert(
-                entity,
-                (canvas.target_window, mount.map(|mount| mount.host)),
-            );
+            scratch
+                .hosts
+                .insert(entity, (canvas.target_window, mount.map(|mount| mount.host)));
         },
     );
     let refused = mount_cycles::refuse(&mut scratch.hosts, &mut scratch.reported_cycles);
 
     world.query_each::<(acacia_core::Entity, &UICanvas, Option<&UICanvasMount>), Active, ()>(
         |(entity, canvas, mount)| {
-            let target_window =
-                drawn_window(&scratch.hosts, entity).unwrap_or(canvas.target_window);
+            let target_window = drawn_window(&scratch.hosts, entity).unwrap_or(canvas.target_window);
             let mount = mount.copied().filter(|_| !refused.contains(&entity));
-            let physical_size_scale = scratch
-                .physical_scales
-                .get(&target_window)
-                .copied()
-                .unwrap_or(1.0);
+            let physical_size_scale = scratch.physical_scales.get(&target_window).copied().unwrap_or(1.0);
             scratch.active_entities.insert(entity);
-            let cached = assets
-                .as_deref()
-                .and_then(|assets| assets.get(canvas.document.id()));
-            if cached.is_none()
-                && matches!(
-                    canvas.document.state(),
-                    HandleState::Failed | HandleState::Missing
-                )
-            {
-                report_unloadable_document(
-                    &mut scratch.reported_failures,
-                    server.as_deref(),
-                    entity,
-                    canvas,
-                );
+            let cached = assets.as_deref().and_then(|assets| assets.get(canvas.document.id()));
+            if cached.is_none() && matches!(canvas.document.state(), HandleState::Failed | HandleState::Missing) {
+                report_unloadable_document(&mut scratch.reported_failures, server.as_deref(), entity, canvas);
                 scratch.stale_entities.push(entity);
                 return;
             }
-            scratch
-                .reported_failures
-                .remove(&(entity, canvas.document.id()));
+            scratch.reported_failures.remove(&(entity, canvas.document.id()));
 
             if let Some(state) = store.get_mut(entity) {
                 let old_mode = state.render_mode;
@@ -281,11 +257,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                                 .or_else(|| state.document_key.clone())
                         },
                     );
-                    replace_canvas_state_document_with_key(
-                        state,
-                        &document,
-                        document_key.as_deref(),
-                    );
+                    replace_canvas_state_document_with_key(state, &document, document_key.as_deref());
                 }
                 return;
             }
@@ -358,9 +330,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     // the set by the number of live canvases rather than by how many a long
     // session has spawned.
     let active = &scratch.active_entities;
-    scratch
-        .reported_failures
-        .retain(|(entity, _)| active.contains(entity));
+    scratch.reported_failures.retain(|(entity, _)| active.contains(entity));
 
     scratch.stale_entities.extend(
         store
@@ -513,10 +483,7 @@ pub fn build_canvas_state_from_shared(
     state
 }
 
-pub fn replace_canvas_state_document(
-    state: &mut MountedUiInstance,
-    doc: &acacia_ui_core::CompiledUiDocument,
-) {
+pub fn replace_canvas_state_document(state: &mut MountedUiInstance, doc: &acacia_ui_core::CompiledUiDocument) {
     let document_key = state.document_key.clone();
     replace_canvas_state_document_with_key(state, doc, document_key.as_deref());
 }
@@ -530,8 +497,7 @@ pub(super) fn replace_canvas_state_document_with_key(
     if canvas_state_document_matches(state, doc, &external_css_keys) {
         return;
     }
-    let mut replacement =
-        build_canvas_state_from_doc(doc, document_key, UICanvasBuildConfig::from_state(state));
+    let mut replacement = build_canvas_state_from_doc(doc, document_key, UICanvasBuildConfig::from_state(state));
     // The canvas keeps its slot range across the remount, so a handle the
     // previous mount handed out is refused as stale rather than resolving onto
     // whatever node now sits at that index.
@@ -549,10 +515,7 @@ fn canvas_state_document_matches(
     state.document.as_ref() == doc && state.external_css_keys == external_css_keys
 }
 
-fn resolve_document_css_keys(
-    doc: &acacia_ui_core::CompiledUiDocument,
-    document_key: Option<&str>,
-) -> Vec<String> {
+fn resolve_document_css_keys(doc: &acacia_ui_core::CompiledUiDocument, document_key: Option<&str>) -> Vec<String> {
     if doc.stylesheet_links().next().is_none() {
         return Vec::new();
     }
@@ -568,11 +531,7 @@ fn resolve_document_css_keys(
     let mut keys = Vec::new();
     for href in doc.stylesheet_links() {
         let Some(key) = resolve_css_href(base, href) else {
-            tracing::warn!(
-                document = base,
-                href,
-                "UI stylesheet link escapes its asset root"
-            );
+            tracing::warn!(document = base, href, "UI stylesheet link escapes its asset root");
             continue;
         };
         if seen.insert(key.clone()) {
@@ -594,12 +553,9 @@ pub fn resolve_css_href(document_key: &str, href: &str) -> Option<String> {
     let base_path = document_key.split('#').next().unwrap_or(document_key);
     let (scheme, path) = base_path.split_once("://").unwrap_or(("", base_path));
     let mut parts = path.rsplit_once('/').map_or(Vec::new(), |(dir, _)| {
-        dir.split('/')
-            .filter(|part| !part.is_empty())
-            .collect::<Vec<_>>()
+        dir.split('/').filter(|part| !part.is_empty()).collect::<Vec<_>>()
     });
-    let minimum_depth =
-        usize::from(matches!(scheme, "project" | "package") || parts.first() == Some(&"assets"));
+    let minimum_depth = usize::from(matches!(scheme, "project" | "package") || parts.first() == Some(&"assets"));
     for part in href.split('/') {
         match part {
             "" | "." => {}

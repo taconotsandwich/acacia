@@ -99,10 +99,7 @@ impl FilesystemSources {
             return None;
         }
         let path = resolve(Path::new(src));
-        self.roots
-            .iter()
-            .any(|root| path.starts_with(root))
-            .then_some(path)
+        self.roots.iter().any(|root| path.starts_with(root)).then_some(path)
     }
 
     /// Why `src` was refused, for the message an author reads.
@@ -113,9 +110,7 @@ impl FilesystemSources {
                  filesystem: no root is approved"
             );
         }
-        let mut message = format!(
-            "'{src}' is not in the asset catalog, and no approved root contains it. Approved: "
-        );
+        let mut message = format!("'{src}' is not in the asset catalog, and no approved root contains it. Approved: ");
         for (index, root) in self.roots.iter().enumerate() {
             if index > 0 {
                 message.push_str(", ");

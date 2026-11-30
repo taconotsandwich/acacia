@@ -31,10 +31,7 @@ fn render(chunk: usize, attack_ms: f32, release_ms: f32) -> [f32; 192] {
                 bus.clear_buffer();
             }
             graph.buses[1].mix_buffer[..block.len()].fill(1.0);
-            for (frame, sample) in graph.buses[2].mix_buffer[..block.len()]
-                .iter_mut()
-                .enumerate()
-            {
+            for (frame, sample) in graph.buses[2].mix_buffer[..block.len()].iter_mut().enumerate() {
                 *sample = if (start + frame) % 19 == 13 { 1.0 } else { 0.0 };
             }
             graph.process(block.len(), 1, 1000, start as u64, None);
@@ -50,14 +47,7 @@ fn render(chunk: usize, attack_ms: f32, release_ms: f32) -> [f32; 192] {
 fn sidechain_pulses_neither_anticipate_nor_smear_across_callbacks() {
     let expected = render(1, 0.0, 0.0);
     for (frame, gain) in expected.iter().enumerate() {
-        close(
-            *gain,
-            if frame % 19 == 13 {
-                10.0_f32.powf(-0.5)
-            } else {
-                1.0
-            },
-        );
+        close(*gain, if frame % 19 == 13 { 10.0_f32.powf(-0.5) } else { 1.0 });
     }
     for chunk in [3, 8, 32, 64] {
         assert_eq!(render(chunk, 0.0, 0.0), expected);

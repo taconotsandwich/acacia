@@ -1,8 +1,6 @@
 //! Assembling the authoring manifest a build compiles against.
 
-use acacia_ui_api::{
-    UiAuthoringFragment, UiAuthoringManifest, UiAuthoringMergeError, merge_authoring_fragments,
-};
+use acacia_ui_api::{UiAuthoringFragment, UiAuthoringManifest, UiAuthoringMergeError, merge_authoring_fragments};
 use acacia_ui_core::authoring::core_authoring_fragment;
 use acacia_ui_style::style_authoring_fragment;
 

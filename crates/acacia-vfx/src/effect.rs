@@ -23,9 +23,9 @@ pub use emission::{Burst, EmissionConfig};
 pub use initial::InitialValues;
 pub use lifecycle::{LifecycleConfig, SimulationSpace};
 pub use modifiers::{
-    ColorModifier, DragModifier, ForceModifier, GravityModifier, InheritModeDesc,
-    InheritVelocityModifier, LimitVelocityModifier, ModifierDesc, NoiseModifier, RotationModifier,
-    SizeModifier, TextureSheetModifier, VelocityModifier,
+    ColorModifier, DragModifier, ForceModifier, GravityModifier, InheritModeDesc, InheritVelocityModifier,
+    LimitVelocityModifier, ModifierDesc, NoiseModifier, RotationModifier, SizeModifier, TextureSheetModifier,
+    VelocityModifier,
 };
 pub use render::{BlendMode, RenderConfig, RenderMode, SortMode, StretchConfig, TrailConfig};
 pub use schema::{CURRENT_SCHEMA, EffectDecodeError, decode_effect};
@@ -69,11 +69,7 @@ pub struct SubEmitterDesc {
 impl SubEmitterDesc {
     /// Release `count` particles of `effect` on every `event`.
     pub fn new(event: SubEmitterEventDesc, effect: AssetRef<ParticleEffect>, count: u32) -> Self {
-        Self {
-            event,
-            effect,
-            count,
-        }
+        Self { event, effect, count }
     }
 }
 

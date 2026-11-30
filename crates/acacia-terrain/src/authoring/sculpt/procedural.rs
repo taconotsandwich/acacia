@@ -76,10 +76,7 @@ impl StampPattern {
                 return Err(StampError::NonFiniteSample { index });
             }
         }
-        Ok(Self {
-            heights,
-            resolution,
-        })
+        Ok(Self { heights, resolution })
     }
 
     /// Stamp side length in texels.
@@ -174,11 +171,7 @@ impl TerrainTool for StampTool {
         terrain: &TerrainData,
         _dt: f32,
     ) -> Option<TexelRect> {
-        if !self.scale.is_finite()
-            || brush.radius <= 0.0
-            || !brush.radius.is_finite()
-            || self.pattern.resolution == 0
-        {
+        if !self.scale.is_finite() || brush.radius <= 0.0 || !brush.radius.is_finite() || self.pattern.resolution == 0 {
             return None;
         }
         let resolution = terrain.heightmap_resolution;
@@ -189,8 +182,7 @@ impl TerrainTool for StampTool {
             tile_data.coord.x as f32 * terrain.tile_world_size,
             tile_data.coord.y as f32 * terrain.tile_world_size,
         );
-        let texel_size = terrain.tile_world_size
-            / (terrain.heightmap_resolution.saturating_sub(1)).max(1) as f32;
+        let texel_size = terrain.tile_world_size / (terrain.heightmap_resolution.saturating_sub(1)).max(1) as f32;
         if texel_size <= 0.0 || !texel_size.is_finite() {
             return None;
         }
@@ -214,28 +206,13 @@ impl TerrainTool for StampTool {
                 let v = 0.5 + offset.y / (2.0 * radius);
                 let sample = self.pattern.sample(u, v);
                 let weighted = sample * scale * intensity;
-                let current = sample_height_nearest(
-                    &tile_data.heightmap,
-                    format,
-                    resolution,
-                    height_range,
-                    x,
-                    y,
-                );
+                let current = sample_height_nearest(&tile_data.heightmap, format, resolution, height_range, x, y);
                 let next = match mode {
                     StampMode::Add => current + weighted,
                     StampMode::SetMax => current.max(current + weighted),
                     StampMode::Multiply => current * (1.0 + weighted),
                 };
-                write_height(
-                    &mut tile_data.heightmap,
-                    format,
-                    resolution,
-                    height_range,
-                    x,
-                    y,
-                    next,
-                );
+                write_height(&mut tile_data.heightmap, format, resolution, height_range, x, y, next);
             },
         );
         Some(region)
@@ -299,10 +276,7 @@ impl TerrainTool for NoiseTool {
         terrain: &TerrainData,
         _dt: f32,
     ) -> Option<TexelRect> {
-        if !self.frequency.is_finite()
-            || !self.amplitude.is_finite()
-            || self.amplitude == 0.0
-            || self.frequency == 0.0
+        if !self.frequency.is_finite() || !self.amplitude.is_finite() || self.amplitude == 0.0 || self.frequency == 0.0
         {
             return None;
         }
@@ -314,8 +288,7 @@ impl TerrainTool for NoiseTool {
             tile_data.coord.x as f32 * terrain.tile_world_size,
             tile_data.coord.y as f32 * terrain.tile_world_size,
         );
-        let texel_size = terrain.tile_world_size
-            / (terrain.heightmap_resolution.saturating_sub(1)).max(1) as f32;
+        let texel_size = terrain.tile_world_size / (terrain.heightmap_resolution.saturating_sub(1)).max(1) as f32;
         if texel_size <= 0.0 || !texel_size.is_finite() {
             return None;
         }
@@ -332,14 +305,7 @@ impl TerrainTool for NoiseTool {
                 let world = tile_origin + Vec2::new(x as f32 * texel_size, y as f32 * texel_size);
                 let sample = value_noise_2d(world.x * frequency, world.y * frequency, seed);
                 let delta = amplitude * sample * intensity;
-                let current = sample_height_nearest(
-                    &tile_data.heightmap,
-                    format,
-                    resolution,
-                    height_range,
-                    x,
-                    y,
-                );
+                let current = sample_height_nearest(&tile_data.heightmap, format, resolution, height_range, x, y);
                 write_height(
                     &mut tile_data.heightmap,
                     format,

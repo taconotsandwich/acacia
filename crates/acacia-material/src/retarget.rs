@@ -34,10 +34,7 @@ impl PipelineTarget {
 /// render target settings now describe, so that they match the targets the
 /// frame draws into.
 pub fn retarget_material_pipelines(world: &mut World) {
-    let Some(settings) = world
-        .get_resource::<RenderTargetSettings>()
-        .map(|settings| *settings)
-    else {
+    let Some(settings) = world.get_resource::<RenderTargetSettings>().map(|settings| *settings) else {
         return;
     };
     retarget(
@@ -85,13 +82,7 @@ fn retarget<T: Resource>(
     world: &mut World,
     settings: &RenderTargetSettings,
     built_for: fn(&T) -> PipelineTarget,
-    rebuild: fn(
-        T,
-        &GpuDevice,
-        &ShaderLibrary,
-        &BindGroupStore,
-        &RenderTargetSettings,
-    ) -> Result<T, ShaderError>,
+    rebuild: fn(T, &GpuDevice, &ShaderLibrary, &BindGroupStore, &RenderTargetSettings) -> Result<T, ShaderError>,
 ) {
     let stale = world
         .get_resource::<T>()
@@ -118,8 +109,6 @@ fn retarget<T: Resource>(
         };
         rebuild(res, &gpu, shaders.library(), &bind_groups, settings)
     };
-    let rebuilt = rebuilt.unwrap_or_else(|error| {
-        panic!("material pipelines rejected baked shader packages: {error}")
-    });
+    let rebuilt = rebuilt.unwrap_or_else(|error| panic!("material pipelines rejected baked shader packages: {error}"));
     world.insert_resource(rebuilt);
 }

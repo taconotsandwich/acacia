@@ -5,8 +5,7 @@ use toml::{Table, Value};
 pub(super) fn stage_project(workspace: &Path, project: &Path, variant: &str) {
     let assets = project.join("assets");
     if assets.exists() {
-        fs::remove_dir_all(&assets)
-            .unwrap_or_else(|error| panic!("replace {}: {error}", assets.display()));
+        fs::remove_dir_all(&assets).unwrap_or_else(|error| panic!("replace {}: {error}", assets.display()));
     }
     copy_dir_recursive(&fixture_root("backend-conformance"), project);
     let native = variant != "coreclr";
@@ -25,12 +24,8 @@ pub(super) fn stage_project(workspace: &Path, project: &Path, variant: &str) {
     if managed {
         packages.push("acacia-script-cs");
     }
-    manifest["engine"]["packages"]["enabled"] = Value::Array(
-        packages
-            .into_iter()
-            .map(|value| Value::String(value.into()))
-            .collect(),
-    );
+    manifest["engine"]["packages"]["enabled"] =
+        Value::Array(packages.into_iter().map(|value| Value::String(value.into())).collect());
     if native {
         let plugin = Table::from_iter([
             ("path".into(), Value::String("assets/scripts/rust".into())),
@@ -38,10 +33,7 @@ pub(super) fn stage_project(workspace: &Path, project: &Path, variant: &str) {
         ]);
         manifest.as_table_mut().expect("manifest table").insert(
             "native_plugins".into(),
-            Value::Table(Table::from_iter([(
-                "conformance-native".into(),
-                Value::Table(plugin),
-            )])),
+            Value::Table(Table::from_iter([("conformance-native".into(), Value::Table(plugin))])),
         );
         let cargo_path = project.join("assets/scripts/rust/Cargo.toml");
         let mut cargo = read_toml(&cargo_path);
@@ -52,13 +44,8 @@ pub(super) fn stage_project(workspace: &Path, project: &Path, variant: &str) {
             "acacia-net",
             "acacia-http",
         ] {
-            cargo["dependencies"][dependency]["path"] = Value::String(
-                workspace
-                    .join("crates")
-                    .join(dependency)
-                    .to_string_lossy()
-                    .into_owned(),
-            );
+            cargo["dependencies"][dependency]["path"] =
+                Value::String(workspace.join("crates").join(dependency).to_string_lossy().into_owned());
         }
         if variant == "mixed" {
             cargo["features"]["default"] = Value::Array(vec![]);
@@ -69,10 +56,7 @@ pub(super) fn stage_project(workspace: &Path, project: &Path, variant: &str) {
             .expect("remove unused native source from staged project");
     }
     if !managed {
-        manifest
-            .as_table_mut()
-            .expect("manifest table")
-            .remove("scripting");
+        manifest.as_table_mut().expect("manifest table").remove("scripting");
         fs::remove_dir_all(project.join("assets/scripts/csharp"))
             .expect("remove unused managed source from staged project");
     }
@@ -105,8 +89,7 @@ pub(super) fn stage_project(workspace: &Path, project: &Path, variant: &str) {
 }
 
 fn read_toml(path: &Path) -> Value {
-    let source =
-        fs::read_to_string(path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+    let source = fs::read_to_string(path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
     toml::from_str(&source).unwrap_or_else(|error| panic!("parse {}: {error}", path.display()))
 }
 
@@ -124,9 +107,7 @@ fn stage_gameplay(project: &Path, variant: &str) {
         let scripts = actor["node"].as_array_mut().unwrap()[0]["scripts"]
             .as_table_mut()
             .unwrap();
-        let fields = scripts
-            .remove("BackendConformance.ConformanceActor")
-            .unwrap();
+        let fields = scripts.remove("BackendConformance.ConformanceActor").unwrap();
         scripts.insert("conformance_native::ConformanceActor".into(), fields);
         write_toml(&actor_path, &actor);
     } else {
@@ -183,8 +164,7 @@ importer_id = "node"
     } else {
         entries.push(actor);
     }
-    *transaction.registry_mut() =
-        acacia_asset::AssetRegistry::from_toml(&toml::to_string(&registry).unwrap()).unwrap();
+    *transaction.registry_mut() = acacia_asset::AssetRegistry::from_toml(&toml::to_string(&registry).unwrap()).unwrap();
     transaction.commit().unwrap();
 }
 

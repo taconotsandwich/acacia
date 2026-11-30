@@ -1,6 +1,6 @@
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
-    flush_non_finite, input_samples, snapshot,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
+    input_samples, snapshot,
 };
 use crate::time_pitch::TimePitchProcessor;
 use acacia_audio_core::memory::buffer::DspBuffer;
@@ -37,23 +37,14 @@ impl Harmonizer {
         DspParam::new("mix", 0.0, 1.0, 0.5),
     ];
 
-    pub fn new(
-        channels: usize,
-        sample_rate: u32,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub fn new(channels: usize, sample_rate: u32, memory: &AudioMemory) -> Result<Self, AudioError> {
         let channels = channels.clamp(1, MAX_CHANNELS);
-        let voice =
-            || TimePitchProcessor::new(channels, sample_rate, crate::time_pitch::WINDOW, memory);
+        let voice = || TimePitchProcessor::new(channels, sample_rate, crate::time_pitch::WINDOW, memory);
         Ok(Self {
             values: defaults(Self::PARAMS),
             channels,
             voices: [voice()?, voice()?],
-            dry: DspBuffer::filled(
-                (TimePitchProcessor::pitch_latency() + 1) * channels,
-                0.0,
-                memory,
-            )?,
+            dry: DspBuffer::filled((TimePitchProcessor::pitch_latency() + 1) * channels, 0.0, memory)?,
             elapsed: 0,
             pristine_unity: [true; VOICES],
         })
@@ -82,10 +73,7 @@ impl DspEffect for Harmonizer {
             return;
         };
         let ratios = [self.ratio(0), self.ratio(1)];
-        let levels = [
-            self.values[Self::VOICE_1_LEVEL],
-            self.values[Self::VOICE_2_LEVEL],
-        ];
+        let levels = [self.values[Self::VOICE_1_LEVEL], self.values[Self::VOICE_2_LEVEL]];
         for (pristine, ratio) in self.pristine_unity.iter_mut().zip(ratios) {
             *pristine &= ratio == 1.0;
         }

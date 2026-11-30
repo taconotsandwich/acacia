@@ -28,8 +28,7 @@ pub(super) fn additional_files(
         }
     }
     if packages.contains("acacia-input") {
-        let directory =
-            acacia_paths::project_cache_dir(&std::path::absolute(project)?).join("input/layouts");
+        let directory = acacia_paths::project_cache_dir(&std::path::absolute(project)?).join("input/layouts");
         std::fs::create_dir_all(&directory)?;
         for (name, source) in [
             (
@@ -99,11 +98,7 @@ fn collect_layouts(directory: &Path, paths: &mut Vec<PathBuf>) -> std::io::Resul
         let path = entry.path();
         if entry.file_type()?.is_dir() {
             collect_layouts(&path, paths)?;
-        } else if path.is_file()
-            && path
-                .extension()
-                .is_some_and(|extension| extension == "acaciadata")
-        {
+        } else if path.is_file() && path.extension().is_some_and(|extension| extension == "acaciadata") {
             paths.push(path.canonicalize()?);
         }
     }

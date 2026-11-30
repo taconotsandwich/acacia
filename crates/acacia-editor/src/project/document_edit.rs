@@ -14,10 +14,7 @@ pub enum DocumentEditOp {
     /// absent settings value removes the key instead.
     Set(acacia_binary::Value),
     /// Insert `value` into the array at the path, at `index`.
-    Insert {
-        index: usize,
-        value: acacia_binary::Value,
-    },
+    Insert { index: usize, value: acacia_binary::Value },
     /// Remove the element at `index` from the array at the path.
     Remove { index: usize },
     /// Move an element of the array at the path from one index to another.
@@ -25,11 +22,7 @@ pub enum DocumentEditOp {
 }
 
 /// Apply `op` at `path` in `document`.
-pub(crate) fn apply_document_edit(
-    document: &mut DocumentMut,
-    path: &str,
-    op: &DocumentEditOp,
-) -> Result<(), String> {
+pub(crate) fn apply_document_edit(document: &mut DocumentMut, path: &str, op: &DocumentEditOp) -> Result<(), String> {
     let segments = parse_field_path(path).ok_or_else(|| format!("'{path}' is not a field path"))?;
     if let DocumentEditOp::Insert { index, value } = op
         && first_section(document, &segments, *index, value, path)?
@@ -39,20 +32,12 @@ pub(crate) fn apply_document_edit(
     let root = Slot::Table(document.as_table_mut());
     match op {
         DocumentEditOp::Set(value) => {
-            let (last, parents) = segments
-                .split_last()
-                .expect("a parsed field path has a segment");
+            let (last, parents) = segments.split_last().expect("a parsed field path has a segment");
             set_child(slot_at(root, parents, path)?, last, value, path)
         }
-        DocumentEditOp::Insert { index, value } => {
-            insert_element(slot_at(root, &segments, path)?, *index, value, path)
-        }
-        DocumentEditOp::Remove { index } => {
-            remove_element(slot_at(root, &segments, path)?, *index, path)
-        }
-        DocumentEditOp::Move { from, to } => {
-            move_element(slot_at(root, &segments, path)?, *from, *to, path)
-        }
+        DocumentEditOp::Insert { index, value } => insert_element(slot_at(root, &segments, path)?, *index, value, path),
+        DocumentEditOp::Remove { index } => remove_element(slot_at(root, &segments, path)?, *index, path),
+        DocumentEditOp::Move { from, to } => move_element(slot_at(root, &segments, path)?, *from, *to, path),
     }
 }
 
@@ -95,9 +80,7 @@ fn slot_at<'a>(slot: Slot<'a>, segments: &[FieldPathSeg], path: &str) -> Result<
             Slot::Table(tables.get_mut(*index).ok_or_else(missing)?)
         }
         (Slot::Item(Item::Value(value)) | Slot::Value(value), segment) => match (value, segment) {
-            (Value::InlineTable(table), FieldPathSeg::Key(key)) => {
-                Slot::Value(table.get_mut(key).ok_or_else(missing)?)
-            }
+            (Value::InlineTable(table), FieldPathSeg::Key(key)) => Slot::Value(table.get_mut(key).ok_or_else(missing)?),
             (Value::Array(array), FieldPathSeg::Index(index)) => {
                 Slot::Value(array.get_mut(*index).ok_or_else(missing)?)
             }
@@ -108,12 +91,7 @@ fn slot_at<'a>(slot: Slot<'a>, segments: &[FieldPathSeg], path: &str) -> Result<
     slot_at(child, rest, path)
 }
 
-fn set_child(
-    parent: Slot<'_>,
-    segment: &FieldPathSeg,
-    value: &acacia_binary::Value,
-    path: &str,
-) -> Result<(), String> {
+fn set_child(parent: Slot<'_>, segment: &FieldPathSeg, value: &acacia_binary::Value, path: &str) -> Result<(), String> {
     let absent = *value == absent_settings_value();
     match (parent, segment) {
         (Slot::Table(table) | Slot::Item(Item::Table(table)), FieldPathSeg::Key(key)) => {
@@ -129,9 +107,7 @@ fn set_child(
                     table.remove(key);
                     table.insert(key, Item::Value(toml_value(value)));
                 }
-                Some(item @ Item::ArrayOfTables(_)) => {
-                    *item = Item::ArrayOfTables(toml_tables(value, path)?)
-                }
+                Some(item @ Item::ArrayOfTables(_)) => *item = Item::ArrayOfTables(toml_tables(value, path)?),
                 Some(item) => *item = Item::Value(toml_value(value)),
                 None => {
                     table.insert(key, new_item(value, path)?);
@@ -146,32 +122,30 @@ fn set_child(
             *table = toml_table(value, path)?;
             Ok(())
         }
-        (Slot::Item(Item::Value(parent)) | Slot::Value(parent), segment) => {
-            match (parent, segment) {
-                (Value::InlineTable(table), FieldPathSeg::Key(key)) => {
-                    if absent {
-                        table.remove(key);
-                        return Ok(());
-                    }
-                    match table.get_mut(key) {
-                        Some(existing) => replace_value(existing, value),
-                        None => {
-                            table.insert(key, toml_value(value));
-                        }
-                    }
-                    Ok(())
+        (Slot::Item(Item::Value(parent)) | Slot::Value(parent), segment) => match (parent, segment) {
+            (Value::InlineTable(table), FieldPathSeg::Key(key)) => {
+                if absent {
+                    table.remove(key);
+                    return Ok(());
                 }
-                (Value::Array(_), FieldPathSeg::Index(_)) if absent => Err(shape_error(path)),
-                (Value::Array(array), FieldPathSeg::Index(index)) => {
-                    let existing = array
-                        .get_mut(*index)
-                        .ok_or_else(|| format!("'{path}' names nothing in the document"))?;
-                    replace_value(existing, value);
-                    Ok(())
+                match table.get_mut(key) {
+                    Some(existing) => replace_value(existing, value),
+                    None => {
+                        table.insert(key, toml_value(value));
+                    }
                 }
-                _ => Err(shape_error(path)),
+                Ok(())
             }
-        }
+            (Value::Array(_), FieldPathSeg::Index(_)) if absent => Err(shape_error(path)),
+            (Value::Array(array), FieldPathSeg::Index(index)) => {
+                let existing = array
+                    .get_mut(*index)
+                    .ok_or_else(|| format!("'{path}' names nothing in the document"))?;
+                replace_value(existing, value);
+                Ok(())
+            }
+            _ => Err(shape_error(path)),
+        },
         _ => Err(shape_error(path)),
     }
 }
@@ -181,17 +155,12 @@ fn set_child(
 fn new_item(value: &acacia_binary::Value, path: &str) -> Result<Item, String> {
     match value {
         acacia_binary::Value::Array(items)
-            if !items.is_empty()
-                && items
-                    .iter()
-                    .all(|item| matches!(item, acacia_binary::Value::Table(_))) =>
+            if !items.is_empty() && items.iter().all(|item| matches!(item, acacia_binary::Value::Table(_))) =>
         {
             Ok(Item::ArrayOfTables(toml_tables(value, path)?))
         }
         // An empty table will take keys, so it goes in as a section of its own.
-        acacia_binary::Value::Table(table) if table.is_empty() => {
-            Ok(Item::Table(toml_table(value, path)?))
-        }
+        acacia_binary::Value::Table(table) if table.is_empty() => Ok(Item::Table(toml_table(value, path)?)),
         _ => Ok(Item::Value(toml_value(value))),
     }
 }
@@ -212,8 +181,7 @@ fn first_section(
         return Ok(false);
     }
     let root = Slot::Table(document.as_table_mut());
-    let (Slot::Table(table) | Slot::Item(Item::Table(table))) = slot_at(root, parents, path)?
-    else {
+    let (Slot::Table(table) | Slot::Item(Item::Table(table))) = slot_at(root, parents, path)? else {
         return Ok(false);
     };
     if !matches!(table.get(key), Some(Item::Value(Value::Array(array))) if array.is_empty()) {
@@ -227,12 +195,7 @@ fn first_section(
     Ok(true)
 }
 
-fn insert_element(
-    slot: Slot<'_>,
-    index: usize,
-    value: &acacia_binary::Value,
-    path: &str,
-) -> Result<(), String> {
+fn insert_element(slot: Slot<'_>, index: usize, value: &acacia_binary::Value, path: &str) -> Result<(), String> {
     match slot {
         Slot::Item(Item::ArrayOfTables(tables)) => {
             check_insert(index, tables.len(), path)?;
@@ -308,9 +271,7 @@ fn check_insert(index: usize, len: usize, path: &str) -> Result<(), String> {
     if index <= len {
         Ok(())
     } else {
-        Err(format!(
-            "'{path}' has {len} elements, so nothing goes at {index}"
-        ))
+        Err(format!("'{path}' has {len} elements, so nothing goes at {index}"))
     }
 }
 

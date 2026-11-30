@@ -87,8 +87,7 @@ pub(super) fn synchronize_catalog(world: &mut World, resources: &mut RuntimeReso
     if resources.runtime.catalog_source == Some(source) {
         if let Some(catalog) = resources.runtime.catalog.as_ref() {
             if resources.runtime.handshake.is_none() {
-                resources.runtime.handshake =
-                    Some(ScriptSchemaHandshake::new(catalog.schema().clone()));
+                resources.runtime.handshake = Some(ScriptSchemaHandshake::new(catalog.schema().clone()));
             }
             resources.runtime.catalog_usable = true;
             resources.status.catalog_revision = resources
@@ -152,11 +151,7 @@ fn suspend_catalog(world: &mut World, resources: &mut RuntimeResources) -> bool 
     });
     if let Some(Err(error)) = reset {
         resources.runtime.handshake = None;
-        disconnect_all(
-            world,
-            resources,
-            format!("schema generation reset failed: {error}"),
-        );
+        disconnect_all(world, resources, format!("schema generation reset failed: {error}"));
     }
     true
 }
@@ -168,8 +163,7 @@ fn activate_catalog(
     catalog: ScriptReplicationCatalog,
 ) -> bool {
     let changed = resources.runtime.catalog.as_ref().is_none_or(|active| {
-        active.registration_revision() != catalog.registration_revision()
-            || active.schema() != catalog.schema()
+        active.registration_revision() != catalog.registration_revision() || active.schema() != catalog.schema()
     });
     if changed {
         if let Err(error) = reset_protocol_state(
@@ -187,11 +181,7 @@ fn activate_catalog(
                 Err(error) => {
                     resources.runtime.catalog = None;
                     resources.runtime.catalog_usable = false;
-                    disconnect_all(
-                        world,
-                        resources,
-                        format!("schema generation reset failed: {error}"),
-                    );
+                    disconnect_all(world, resources, format!("schema generation reset failed: {error}"));
                     return false;
                 }
             },
@@ -229,12 +219,7 @@ fn reject_local_catalog(
             &mut resources.server,
         )
     {
-        handle_protocol_reset_failure(
-            world,
-            resources,
-            "invalid local catalog rejection",
-            cleanup_error,
-        );
+        handle_protocol_reset_failure(world, resources, "invalid local catalog rejection", cleanup_error);
         return false;
     }
     resources.runtime.catalog = None;
@@ -287,12 +272,7 @@ fn release_server_registry_domain(world: &mut World) -> Result<(), String> {
         .map_err(|error| format!("failed to release ECS IR registry domain: {error}"))
 }
 
-fn handle_protocol_reset_failure(
-    world: &mut World,
-    resources: &mut RuntimeResources,
-    context: &str,
-    error: String,
-) {
+fn handle_protocol_reset_failure(world: &mut World, resources: &mut RuntimeResources, context: &str, error: String) {
     let message = format!("ECS IR {context} cleanup failed: {error}");
     record_runtime_error_without_peer(&mut resources.status, &message);
     disconnect_all(world, resources, message);

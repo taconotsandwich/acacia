@@ -5,9 +5,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use acacia_audio::{
-    AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState, HdrConfig, HdrReleaseMode,
-};
+use acacia_audio::{AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState, HdrConfig, HdrReleaseMode};
 use acacia_audio_mixer_editor::mixer::{MixSource, set_mix_source};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::live::LiveObservation;
@@ -83,11 +81,7 @@ fn a_window_writes_undoes_and_reads_back_from_the_file() {
     let written = editor.disk(MIXER_PATH);
     assert!(written.contains("future_key = \"kept\""), "{written}");
     // Setting it also shows what it holds, measured through the runtime.
-    assert!(
-        editor.shown(VIEW_TEXT).contains(VIEWED),
-        "{}",
-        editor.shown(VIEW_TEXT)
-    );
+    assert!(editor.shown(VIEW_TEXT).contains(VIEWED), "{}", editor.shown(VIEW_TEXT));
 
     // One edit, however many values it took: one undo takes the whole window.
     editor.click(UNDO);
@@ -96,9 +90,7 @@ fn a_window_writes_undoes_and_reads_back_from_the_file() {
     });
     assert_eq!(window_on_disk(&editor, 0), None);
     editor.click(REDO);
-    editor.settle("the window is back", |editor| {
-        editor.shown(WINDOWS) == SHOWN
-    });
+    editor.settle("the window is back", |editor| editor.shown(WINDOWS) == SHOWN);
     assert_eq!(editor.disk(MIXER_PATH), written);
 
     editor.type_into(BUS, "Music");
@@ -108,23 +100,17 @@ fn a_window_writes_undoes_and_reads_back_from_the_file() {
     });
     assert_eq!(window_on_disk(&editor, 0), None);
     editor.click(UNDO);
-    editor.settle("the removal is undone", |editor| {
-        editor.shown(WINDOWS) == SHOWN
-    });
+    editor.settle("the removal is undone", |editor| editor.shown(WINDOWS) == SHOWN);
     assert_eq!(editor.disk(MIXER_PATH), written);
     editor.stop();
 
     let saved: &'static str = Box::leak(written.into_boxed_str());
     let mut reopened = hdr_page(saved);
-    reopened.settle("the window reads back", |editor| {
-        editor.shown(WINDOWS) == SHOWN
-    });
+    reopened.settle("the window reads back", |editor| editor.shown(WINDOWS) == SHOWN);
     // A view of the file's window takes nothing typed.
     reopened.type_into(BUS, "Music");
     reopened.click(VIEW);
-    reopened.settle("the view shows", |editor| {
-        editor.shown(VIEW_TEXT).contains(VIEWED)
-    });
+    reopened.settle("the view shows", |editor| editor.shown(VIEW_TEXT).contains(VIEWED));
     reopened.stop();
 }
 
@@ -135,9 +121,7 @@ fn a_blank_bus_is_master_and_its_window_makes_its_section() {
     type_window(&mut editor, "");
     editor.click(SET);
     editor.settle("master holds the window", |editor| {
-        editor
-            .shown(WINDOWS)
-            .starts_with("Master: threshold -12 dB")
+        editor.shown(WINDOWS).starts_with("Master: threshold -12 dB")
     });
     let written = editor.disk(MIXER_PATH);
     assert_eq!(load_mixer(&written).unwrap().master.hdr, Some(WINDOW));

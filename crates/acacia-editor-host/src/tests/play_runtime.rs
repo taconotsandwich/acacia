@@ -32,16 +32,10 @@ fn enter_play_refusals_route_to_their_own_recovery() {
     ));
     assert!(!play_error_requires_native_plugin_build(&unbuilt_scripts));
 
-    let unrelated = PlayError::backend(
-        "load native plugin 'ghost' from /game/plugins/ghost: invalid ABI version 3",
-    );
+    let unrelated = PlayError::backend("load native plugin 'ghost' from /game/plugins/ghost: invalid ABI version 3");
     assert!(!play_error_requires_native_plugin_build(&unrelated));
-    assert!(!play_error_requires_native_plugin_build(
-        &PlayError::NotActive
-    ));
-    assert!(!play_error_requires_native_plugin_build(
-        &PlayError::AlreadyActive
-    ));
+    assert!(!play_error_requires_native_plugin_build(&PlayError::NotActive));
+    assert!(!play_error_requires_native_plugin_build(&PlayError::AlreadyActive));
 }
 
 /// A failed enter reports the backend's error and the cleanup that failed
@@ -58,9 +52,7 @@ fn a_failed_enter_keeps_its_play_error_beside_the_cleanup_text() {
         cleanup: Some("Exit play failed: no play backend is installed.".to_owned()),
     };
 
-    assert!(play_error_requires_native_plugin_build(
-        failure.play_error()
-    ));
+    assert!(play_error_requires_native_plugin_build(failure.play_error()));
 
     let shown = failure.to_string();
     assert!(
@@ -68,9 +60,7 @@ fn a_failed_enter_keeps_its_play_error_beside_the_cleanup_text() {
         "the refusal must lead what the user is shown: {shown}"
     );
     assert!(
-        shown.ends_with(
-            "; enter-play cleanup failed: Exit play failed: no play backend is installed."
-        ),
+        shown.ends_with("; enter-play cleanup failed: Exit play failed: no play backend is installed."),
         "a failed cleanup must still be reported after it: {shown}"
     );
 }
@@ -112,12 +102,7 @@ fn restore_failure_keeps_the_backend_stopped_and_clears_scrub() {
     let mut session = session(Backend::default());
     enter_play(&mut session, viewport(), |_| Ok(())).unwrap();
     let scrub = std::cell::Cell::new(true);
-    let error = exit_play(
-        &mut session,
-        || scrub.set(false),
-        |_| Err("restore failed".into()),
-    )
-    .unwrap_err();
+    let error = exit_play(&mut session, || scrub.set(false), |_| Err("restore failed".into())).unwrap_err();
     assert_eq!(error, "restore failed");
     assert!(!scrub.get());
     assert!(!session.play_backend_active());
@@ -131,10 +116,7 @@ fn locked_reload_stays_pending_and_unlock_allows_reload() {
     enter_play(&mut session, viewport(), |_| Ok(())).unwrap();
     session.lock_script_reload();
     assert!(crate::script_build::reload_play_scripts(&mut session).is_err());
-    assert_eq!(
-        session.script_reload_state(),
-        ScriptReloadState::ReloadPending
-    );
+    assert_eq!(session.script_reload_state(), ScriptReloadState::ReloadPending);
     session.unlock_script_reload();
     assert!(crate::script_build::reload_play_scripts(&mut session).is_ok());
     assert_eq!(session.script_reload_state(), ScriptReloadState::Idle);

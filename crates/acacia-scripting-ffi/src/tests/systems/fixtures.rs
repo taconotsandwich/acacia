@@ -8,21 +8,13 @@ pub(super) fn entity_bits(e: Entity) -> u64 {
     (e.generation() as u64) << 32 | e.index() as u64
 }
 
-pub(super) fn register_script_type(
-    world: &mut World,
-    script_type_id: ScriptTypeId,
-    name: &str,
-    mask: CallbackMask,
-) {
+pub(super) fn register_script_type(world: &mut World, script_type_id: ScriptTypeId, name: &str, mask: CallbackMask) {
     if world.get_resource::<ScriptTypeMap>().is_none() {
         world.insert_resource(ScriptTypeMap::new());
     }
-    world.resource_mut::<ScriptTypeMap>().register(
-        script_type_id,
-        name.to_owned(),
-        TEST_LAYOUT_FINGERPRINT,
-        mask,
-    );
+    world
+        .resource_mut::<ScriptTypeMap>()
+        .register(script_type_id, name.to_owned(), TEST_LAYOUT_FINGERPRINT, mask);
 }
 
 pub(super) fn add_script(
@@ -38,9 +30,7 @@ pub(super) fn add_script(
     let mut slot = ScriptSlot::new(GCHandle(gc_handle), bits, mask);
     slot.started = if started { 1 } else { 0 };
 
-    let fixed_size = world
-        .resource::<ScriptTypeMap>()
-        .field_blob_size(script_type_id);
+    let fixed_size = world.resource::<ScriptTypeMap>().field_blob_size(script_type_id);
     world
         .resource_mut::<ManagedScriptStore>()
         .insert(
@@ -70,12 +60,7 @@ pub(super) fn attach_indexed_script(
     let revisions_before = world.resource::<ManagedScriptStore>().revisions();
     world
         .resource_mut::<ManagedScriptStore>()
-        .insert(
-            entity,
-            script_type_id,
-            ManagedScriptEntry::new(slot, Vec::new()),
-            0,
-        )
+        .insert(entity, script_type_id, ManagedScriptEntry::new(slot, Vec::new()), 0)
         .expect("hot-attached script storage");
     acacia_scripting_core::managed_component::attach(world, entity, script_type_id, true);
     let active = world.is_active_in_hierarchy(entity);
@@ -85,11 +70,7 @@ pub(super) fn attach_indexed_script(
     index_attached_script(world, entity, script_type_id, revisions_before);
 }
 
-pub(super) fn is_script_started(
-    world: &World,
-    entity: Entity,
-    script_type_id: ScriptTypeId,
-) -> bool {
+pub(super) fn is_script_started(world: &World, entity: Entity, script_type_id: ScriptTypeId) -> bool {
     world
         .resource::<ManagedScriptStore>()
         .get(entity, script_type_id)

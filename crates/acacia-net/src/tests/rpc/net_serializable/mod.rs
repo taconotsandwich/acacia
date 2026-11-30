@@ -54,23 +54,8 @@ fn primitives_write_the_postcard_encoding() {
         w.color(Color([1.0, 0.5, 0.25, 1.0]));
     });
     let expected = postcard::to_stdvec(&(
-        (
-            true,
-            200u8,
-            -5i8,
-            60_000u16,
-            -300i16,
-            70_000u32,
-            -123_456i32,
-        ),
-        (
-            u64::MAX,
-            i64::MIN,
-            1.5f32,
-            -0.25f64,
-            "héllo",
-            [1u8, 2, 3].as_slice(),
-        ),
+        (true, 200u8, -5i8, 60_000u16, -300i16, 70_000u32, -123_456i32),
+        (u64::MAX, i64::MIN, 1.5f32, -0.25f64, "héllo", [1u8, 2, 3].as_slice()),
         (vec![-1i32, 300], Some(9u16), None::<u16>, None::<u64>),
         (AssetId::from_uuid(ICON), [1.0f32, 0.5, 0.25, 1.0]),
     ))
@@ -100,14 +85,7 @@ fn primitives_read_what_they_write() {
     let decoded = read(&bytes, |r| {
         Ok((
             (r.bool()?, r.i8()?, r.u16()?, r.i16()?, r.u32()?, r.i32()?),
-            (
-                r.u64()?,
-                r.i64()?,
-                r.f32()?,
-                r.f64()?,
-                r.string()?,
-                r.bytes()?,
-            ),
+            (r.u64()?, r.i64()?, r.f32()?, r.f64()?, r.string()?, r.bytes()?),
             (r.asset_id()?, r.color()?, r.entity_ref()?),
         ))
     })
@@ -124,11 +102,7 @@ fn primitives_read_what_they_write() {
                 String::new(),
                 vec![0xFF]
             ),
-            (
-                AssetId::from_uuid(ICON),
-                Color([0.0, 0.25, 0.75, 1.0]),
-                EntityRef(None)
-            ),
+            (AssetId::from_uuid(ICON), Color([0.0, 0.25, 0.75, 1.0]), EntityRef(None)),
         )
     );
 }
@@ -137,42 +111,24 @@ fn primitives_read_what_they_write() {
 fn varints_keep_the_csharp_limits() {
     let u16 = |bytes: &[u8]| error(read(bytes, |r| r.u16()));
     assert_eq!(u16(&[0xFF, 0xFF, 0x04]), "u16 varint overflows its width");
-    assert_eq!(
-        u16(&[0x80, 0x80, 0x80]),
-        "u16 varint exceeds the 3-byte limit"
-    );
+    assert_eq!(u16(&[0x80, 0x80, 0x80]), "u16 varint exceeds the 3-byte limit");
     let u32 = error(read(&[0xFF, 0xFF, 0xFF, 0xFF, 0x10], |r| r.u32()));
     assert_eq!(u32, "u32 varint overflows its width");
     let mut u64 = [0xFF; 10];
     u64[9] = 0x02;
-    assert_eq!(
-        error(read(&u64, |r| r.u64())),
-        "u64 varint overflows its width"
-    );
+    assert_eq!(error(read(&u64, |r| r.u64())), "u64 varint overflows its width");
     assert_eq!(read(&[0xFF, 0xFF, 0x03], |r| r.u16()), Ok(u16::MAX));
 }
 
 #[test]
 fn reads_reject_what_csharp_rejects() {
     assert_eq!(error(read(&[2], |r| r.bool())), "invalid bool byte 2");
-    assert_eq!(
-        error(read(&[3], |r| r.option_tag())),
-        "invalid Option tag 3"
-    );
-    assert_eq!(
-        error(read(&[2, 0xC3, 0x28], |r| r.string())),
-        "string is not UTF-8"
-    );
+    assert_eq!(error(read(&[3], |r| r.option_tag())), "invalid Option tag 3");
+    assert_eq!(error(read(&[2, 0xC3, 0x28], |r| r.string())), "string is not UTF-8");
     let mut uuid = vec![15];
     uuid.extend([0; 15]);
-    assert_eq!(
-        error(read(&uuid, |r| r.asset_id())),
-        "a UUID is 16 bytes, not 15"
-    );
-    assert_eq!(
-        error(read(&[1, 0], |r| r.entity_ref())),
-        "network id 0 names no entity"
-    );
+    assert_eq!(error(read(&uuid, |r| r.asset_id())), "a UUID is 16 bytes, not 15");
+    assert_eq!(error(read(&[1, 0], |r| r.entity_ref())), "network id 0 names no entity");
     assert_eq!(error(read(&[5, 1], |r| r.bytes())), "short");
 }
 
@@ -282,15 +238,9 @@ fn remaining_follows_the_tracked_cursor_and_is_zero_outside_it() {
 #[test]
 fn the_input_error_wins_over_what_the_codec_returns() {
     let short = decode_bounded::<Packed>(&[0x80, 0x06, 4, b'a']).unwrap_err();
-    assert!(
-        short.to_string().contains("Hit the end of buffer"),
-        "{short}"
-    );
+    assert!(short.to_string().contains("Hit the end of buffer"), "{short}");
     let swallowed = decode_bounded::<Careless>(&[0x80]).unwrap_err();
-    assert!(
-        swallowed.to_string().contains("Hit the end of buffer"),
-        "{swallowed}"
-    );
+    assert!(swallowed.to_string().contains("Hit the end of buffer"), "{swallowed}");
     // Postcard keeps no text for a codec's own error.
     let invalid = decode_bounded::<Packed>(&[0x80, 0x06, 1, 0xFF]).unwrap_err();
     let custom = postcard::Error::SerdeDeCustom.to_string();

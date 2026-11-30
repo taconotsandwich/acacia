@@ -42,12 +42,7 @@ pub(super) fn fills(world: &World, color: [f32; 4]) -> Vec<Fill> {
                             .expect("a mounted canvas here is drawn flat")
                     }),
                     clip: list.clips.rect(batch.clip),
-                    rect: [
-                        rect.position[0],
-                        rect.position[1],
-                        rect.size[0],
-                        rect.size[1],
-                    ],
+                    rect: [rect.position[0], rect.position[1], rect.size[0], rect.size[1]],
                 })
         })
         .collect()
@@ -71,11 +66,7 @@ fn a_mounted_canvas_is_drawn_in_its_hosts_batches_at_its_element() {
     mount_child(&mut world, host, panel);
 
     let drawn = fills(&world, FILL);
-    assert_eq!(
-        drawn.len(),
-        1,
-        "the mounted document is drawn once: {drawn:?}"
-    );
+    assert_eq!(drawn.len(), 1, "the mounted document is drawn once: {drawn:?}");
     let fill = &drawn[0];
     assert!(entry_batches(&world, host).contains(&fill.batch));
     assert_eq!(

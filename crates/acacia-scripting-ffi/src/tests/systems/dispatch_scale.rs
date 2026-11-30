@@ -44,8 +44,7 @@ fn practical_mixed_script_workloads_dispatch_deterministically_at_product_scale(
 
         let mut script_types = Vec::with_capacity(TYPE_COUNT);
         for type_index in 0..TYPE_COUNT {
-            let script_type_id =
-                ScriptTypeId(10_000 + u64::try_from(type_index).expect("mixed script type index"));
+            let script_type_id = ScriptTypeId(10_000 + u64::try_from(type_index).expect("mixed script type index"));
             register_script_type(
                 &mut world,
                 script_type_id,
@@ -81,10 +80,7 @@ fn practical_mixed_script_workloads_dispatch_deterministically_at_product_scale(
         }
 
         script_active_transitions(&mut world);
-        assert_eq!(
-            world.resource::<ScriptDispatchIndex>().len(),
-            baseline_slot_count
-        );
+        assert_eq!(world.resource::<ScriptDispatchIndex>().len(), baseline_slot_count);
 
         let mut inactive_entities = Vec::new();
         for (entity_index, (entity, _)) in entity_scripts.iter().enumerate() {
@@ -125,14 +121,8 @@ fn practical_mixed_script_workloads_dispatch_deterministically_at_product_scale(
             update_count(),
             u32::try_from(expected_update).expect("mixed update count")
         );
-        assert_eq!(
-            fixed_count(),
-            u32::try_from(expected_fixed).expect("mixed fixed count")
-        );
-        assert_eq!(
-            late_count(),
-            u32::try_from(expected_late).expect("mixed late count")
-        );
+        assert_eq!(fixed_count(), u32::try_from(expected_fixed).expect("mixed fixed count"));
+        assert_eq!(late_count(), u32::try_from(expected_late).expect("mixed late count"));
 
         let wave_type_index = 15usize;
         let wave_type = script_types[wave_type_index];
@@ -141,11 +131,7 @@ fn practical_mixed_script_workloads_dispatch_deterministically_at_product_scale(
             .iter()
             .map(|(entity, _)| *entity)
             .filter(|entity| world.is_active_in_hierarchy(*entity))
-            .filter(|entity| {
-                !world
-                    .resource::<ManagedScriptStore>()
-                    .contains(*entity, wave_type)
-            })
+            .filter(|entity| !world.resource::<ManagedScriptStore>().contains(*entity, wave_type))
             .take(wave_size)
             .collect::<Vec<_>>();
         assert_eq!(wave_entities.len(), wave_size);
@@ -182,10 +168,7 @@ fn practical_mixed_script_workloads_dispatch_deterministically_at_product_scale(
             );
             remove_indexed_script(&mut world, *entity, wave_type, revisions_before);
         }
-        assert_eq!(
-            world.resource::<ScriptDispatchIndex>().len(),
-            baseline_slot_count
-        );
+        assert_eq!(world.resource::<ScriptDispatchIndex>().len(), baseline_slot_count);
 
         reset_counts();
         script_update(&mut world, 1.0 / 60.0);
@@ -231,16 +214,8 @@ fn script_update_skips_when_mask_missing_update_bit() {
 
     script_update(&mut world, 0.016);
 
-    assert_eq!(
-        start_count(),
-        0,
-        "Start must be skipped when CB_START not set"
-    );
-    assert_eq!(
-        update_count(),
-        0,
-        "Update must be skipped when CB_UPDATE not set"
-    );
+    assert_eq!(start_count(), 0, "Start must be skipped when CB_START not set");
+    assert_eq!(update_count(), 0, "Update must be skipped when CB_UPDATE not set");
     assert!(
         is_script_started(&world, entity, tid),
         "started flag must still be set even without CB_START",
@@ -260,11 +235,7 @@ fn script_fixed_update_skips_when_mask_missing_fixed_bit() {
 
     script_fixed_update(&mut world, 0.02);
 
-    assert_eq!(
-        fixed_count(),
-        0,
-        "FixedUpdate must be skipped when CB_FIXED not set"
-    );
+    assert_eq!(fixed_count(), 0, "FixedUpdate must be skipped when CB_FIXED not set");
 }
 
 #[test]
@@ -280,9 +251,5 @@ fn script_late_update_skips_when_mask_missing_late_bit() {
 
     script_late_update(&mut world, 0.016);
 
-    assert_eq!(
-        late_count(),
-        0,
-        "LateUpdate must be skipped when CB_LATE not set"
-    );
+    assert_eq!(late_count(), 0, "LateUpdate must be skipped when CB_LATE not set");
 }

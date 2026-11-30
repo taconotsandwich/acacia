@@ -6,11 +6,7 @@ use acacia_core::AssetId;
 
 use crate::error::BuildError as CliError;
 
-pub(super) fn validate_ui_payload(
-    path: &str,
-    type_name: &str,
-    bytes: &[u8],
-) -> Result<(), CliError> {
+pub(super) fn validate_ui_payload(path: &str, type_name: &str, bytes: &[u8]) -> Result<(), CliError> {
     if type_name == "acacia.uicore.compileduidocument" {
         compiled_ui_stylesheet_links("UI document", path, bytes, |error| {
             CliError::Other(format!(
@@ -30,8 +26,8 @@ fn compiled_ui_stylesheet_links(
     bytes: &[u8],
     decode_error: impl FnOnce(String) -> CliError,
 ) -> Result<Vec<String>, CliError> {
-    let compiled = acacia_ui_core::CompiledUiDocument::from_bytes(bytes)
-        .map_err(|error| decode_error(error.to_string()))?;
+    let compiled =
+        acacia_ui_core::CompiledUiDocument::from_bytes(bytes).map_err(|error| decode_error(error.to_string()))?;
     Ok(compiled.stylesheet_links().map(str::to_string).collect())
 }
 
@@ -78,11 +74,7 @@ pub(super) fn editor_only_graph_view_asset_ids(
 ) -> Result<HashSet<AssetId>, CliError> {
     let mut excluded = HashSet::new();
     for entry in registry.all_entries() {
-        if !entry
-            .labels()
-            .iter()
-            .any(|label| label.starts_with("graph-view:"))
-        {
+        if !entry.labels().iter().any(|label| label.starts_with("graph-view:")) {
             continue;
         }
         excluded.insert(entry.id());
@@ -94,13 +86,12 @@ pub(super) fn editor_only_graph_view_asset_ids(
                 output_index.target.cache_key()
             ))
         })?;
-        let stylesheet_links =
-            compiled_ui_stylesheet_links("Graph view", entry.path(), &compiled, |error| {
-                CliError::Other(format!(
-                    "Graph view '{}' is not a compiled UI document: {error}",
-                    entry.path()
-                ))
-            })?;
+        let stylesheet_links = compiled_ui_stylesheet_links("Graph view", entry.path(), &compiled, |error| {
+            CliError::Other(format!(
+                "Graph view '{}' is not a compiled UI document: {error}",
+                entry.path()
+            ))
+        })?;
         let source_path = entry
             .path()
             .split_once('#')
@@ -174,8 +165,7 @@ pub(super) struct ImportOutputIndex {
 
 impl ImportOutputIndex {
     pub(super) fn load(project_root: &Path, target: &ImportTarget) -> Result<Self, CliError> {
-        let store = ProjectImportStore::open(project_root)
-            .map_err(super::import_lifetime::import_store_error)?;
+        let store = ProjectImportStore::open(project_root).map_err(super::import_lifetime::import_store_error)?;
         let manifest = store.manifest(target).ok_or_else(|| {
             CliError::Other(format!(
                 "failed to load import target '{}': missing",

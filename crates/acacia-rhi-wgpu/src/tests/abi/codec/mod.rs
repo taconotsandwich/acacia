@@ -49,10 +49,7 @@ fn decoder_rejects_unsupported_version() {
     encoded[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
     assert_eq!(
         decode_wgpu_backend_abi(&encoded).unwrap_err().to_string(),
-        format!(
-            "wgpu shader ABI: unsupported version {}; expected 1",
-            u32::MAX
-        )
+        format!("wgpu shader ABI: unsupported version {}; expected 1", u32::MAX)
     );
 }
 
@@ -85,14 +82,7 @@ fn encoder_rejects_noncanonical_and_inconsistent_abi() {
 
 #[test]
 fn encoder_rejects_invalid_and_reserved_wgsl_names() {
-    for name in [
-        "",
-        "has space",
-        "fn",
-        "_",
-        "__reserved",
-        "9starts_with_digit",
-    ] {
+    for name in ["", "has space", "fn", "_", "__reserved", "9starts_with_digit"] {
         let mut abi = fixture();
         abi.shader.entry_points[0].emitted_symbol = name.to_string();
         assert!(encode_wgpu_backend_abi(&abi).is_err(), "accepted {name:?}");

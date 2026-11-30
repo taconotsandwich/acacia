@@ -14,8 +14,8 @@ use std::path::Path;
 use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_render2d::sprite_asset::{
-    AlphaMode, ColorSpace, FilterMode, SpriteFilter, SpriteWrap, StoredAtlasEntry, StoredSprite,
-    StoredSpriteMesh, StoredTextureAtlas,
+    AlphaMode, ColorSpace, FilterMode, SpriteFilter, SpriteWrap, StoredAtlasEntry, StoredSprite, StoredSpriteMesh,
+    StoredTextureAtlas,
 };
 
 use crate::sprite_settings::{TextureColorSpace, TextureFilter, TextureWrap};
@@ -34,9 +34,7 @@ pub enum EncodeStoredError {
 /// by the render2d loaders. Shared by every sprite and atlas emit site so cache
 /// files are byte-identical across importers.
 pub fn encode_stored<T: serde::Serialize>(stored: &T) -> Result<Vec<u8>, EncodeStoredError> {
-    Ok(acacia_binary::binary_value::encode(
-        &acacia_binary::to_value(stored)?,
-    )?)
+    Ok(acacia_binary::binary_value::encode(&acacia_binary::to_value(stored)?)?)
 }
 
 pub fn map_filter(filter: TextureFilter) -> SpriteFilter {
@@ -140,10 +138,7 @@ pub fn emit_sprite_outputs(
             wrap: common.wrap,
         };
         let bytes = encode_stored(&stored).map_err(|err| {
-            acacia_asset::AssetRegistryError::Import(format!(
-                "failed to serialize sprite '{}': {err}",
-                emission.name
-            ))
+            acacia_asset::AssetRegistryError::Import(format!("failed to serialize sprite '{}': {err}", emission.name))
         })?;
         let path = cache_path_for_subasset(ctx, sprite_id, "acaciadata");
         if let Some(parent) = Path::new(&path).parent() {
@@ -187,9 +182,8 @@ pub fn emit_sprite_outputs(
         filter_mode,
         alpha_mode,
     };
-    let atlas_bytes = encode_stored(&atlas).map_err(|err| {
-        acacia_asset::AssetRegistryError::Import(format!("failed to serialize atlas: {err}"))
-    })?;
+    let atlas_bytes = encode_stored(&atlas)
+        .map_err(|err| acacia_asset::AssetRegistryError::Import(format!("failed to serialize atlas: {err}")))?;
     let atlas_path = cache_path_for_subasset(ctx, atlas_subasset_id, "acaciadata");
     if let Some(parent) = Path::new(&atlas_path).parent() {
         fs::create_dir_all(parent)?;

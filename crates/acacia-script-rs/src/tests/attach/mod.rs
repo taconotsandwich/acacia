@@ -26,9 +26,7 @@ use crate::registry::records::ScriptRecord;
 use crate::storage::register_script_components;
 use crate::teardown::install_native_script_teardown_observer;
 use acacia_ecs::world::ComponentHook;
-use acacia_scripting_core::script_commands::{
-    self, CoreCommand, DeferredCommandScope, apply_core_commands,
-};
+use acacia_scripting_core::script_commands::{self, CoreCommand, DeferredCommandScope, apply_core_commands};
 
 // ---- Harness ---------------------------------------------------------------
 
@@ -74,9 +72,7 @@ macro_rules! record {
 /// Register `records` through the host registry (no cross-language seam).
 fn registry_of(records: &[ScriptRecord]) -> NativeScriptRegistry {
     let mut registry = NativeScriptRegistry::new();
-    registry
-        .register_records(records, None)
-        .expect("records must register");
+    registry.register_records(records, None).expect("records must register");
     registry
 }
 
@@ -84,10 +80,7 @@ fn registry_of(records: &[ScriptRecord]) -> NativeScriptRegistry {
 /// `register_columns` is false, to exercise the missing-column path) and the
 /// `PendingScriptFields` column registered. Returns the world and the pending
 /// column id (for reading back what the router consumed).
-fn world_for(
-    registry: &mut NativeScriptRegistry,
-    register_columns: bool,
-) -> (World, ComponentTypeId) {
+fn world_for(registry: &mut NativeScriptRegistry, register_columns: bool) -> (World, ComponentTypeId) {
     let mut world = World::new();
     if register_columns {
         register_script_components(&mut world, registry).expect("columns register");
@@ -120,11 +113,7 @@ fn pending_names(world: &World, entity: Entity, pending_id: ComponentTypeId) -> 
 }
 
 /// Read a script instance while retaining its checked column borrow.
-fn script<T: 'static>(
-    world: &World,
-    entity: Entity,
-    cid: ComponentTypeId,
-) -> acacia_ecs::Borrow<'_, T> {
+fn script<T: 'static>(world: &World, entity: Entity, cid: ComponentTypeId) -> acacia_ecs::Borrow<'_, T> {
     crate::access::read_component::<T>(acacia_ecs::WorldAccess::from_shared(world), entity, cid)
         .expect("attached instance has the registered type")
 }

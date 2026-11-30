@@ -28,9 +28,7 @@ use std::panic::catch_unwind;
 
 use acacia_ecs::{ComponentTypeId, Event, Resource, World, WorldAccess};
 
-use crate::access::{
-    EventAccessRegistry, ResourceAccessRegistry, read_event_stream, read_resource, write_resource,
-};
+use crate::access::{EventAccessRegistry, ResourceAccessRegistry, read_event_stream, read_resource, write_resource};
 use crate::ctx::{ScriptCtx, ScriptSeams};
 use crate::lifecycle::NativeScriptStates;
 use crate::{event_name, resource_name};
@@ -99,10 +97,7 @@ fn read_resource_refuses_an_overlapping_exclusive_borrow() {
 
     let view = WorldAccess::from_shared(&world);
     let projection = read_resource::<Probe>(view).expect("Probe is present in the world");
-    assert_eq!(
-        projection.value, 7,
-        "the accessor reaches the live resource"
-    );
+    assert_eq!(projection.value, 7, "the accessor reaches the live resource");
 
     // THE PIN. The shared projection *is* the slot's read guard, so an exclusive
     // borrow taken on top of it finds the cell locked and raises the designed
@@ -224,8 +219,7 @@ fn read_event_stream_refuses_an_overlapping_writer() {
         "the allowlist answers with the host id the queue is keyed by"
     );
 
-    let front = read_event_stream::<Ping>(WorldAccess::from_shared(&world))
-        .expect("Ping's queue is registered");
+    let front = read_event_stream::<Ping>(WorldAccess::from_shared(&world)).expect("Ping's queue is registered");
     assert_eq!(front.len(), 2, "the reader projects the whole front batch");
     assert_eq!(front[0].0, 1, "the reader addresses the live front buffer");
 
@@ -248,12 +242,8 @@ fn read_event_stream_refuses_an_overlapping_writer() {
     // The refused send never reached the back buffer, so the next swap retires
     // the batch and leaves nothing behind.
     world.swap_events();
-    let after = read_event_stream::<Ping>(WorldAccess::from_shared(&world))
-        .expect("Ping's queue is registered");
-    assert!(
-        after.is_empty(),
-        "the refused writer pushed nothing onto the queue"
-    );
+    let after = read_event_stream::<Ping>(WorldAccess::from_shared(&world)).expect("Ping's queue is registered");
+    assert!(after.is_empty(), "the refused writer pushed nothing onto the queue");
 }
 
 // ---- Site 4: ctx/mod.rs - native_script_states_mut --------------------------
@@ -297,8 +287,7 @@ fn native_script_states_mut_refuses_a_second_borrow_while_its_write_guard_is_hel
 
         // The script's own exclusive projection of the very table
         // `set_script_enabled` is about to write, held as a real guard.
-        let outstanding = write_resource::<NativeScriptStates>(view)
-            .expect("NativeScriptStates was installed above");
+        let outstanding = write_resource::<NativeScriptStates>(view).expect("NativeScriptStates was installed above");
 
         // THE PIN. `set_script_enabled`'s exclusive arm asks
         // `native_script_states_mut` for the table while that guard is live, so

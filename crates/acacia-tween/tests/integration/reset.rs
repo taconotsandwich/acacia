@@ -37,12 +37,7 @@ fn reset_reports_cleanup_suppresses_success_and_rejects_creation_until_delivery_
                     TweenError::SessionResetInProgress
                 );
                 assert_eq!(
-                    TweenPreview::begin(
-                        world,
-                        &TweenClip::delay(1.).unwrap(),
-                        &TweenBindings::new()
-                    )
-                    .err(),
+                    TweenPreview::begin(world, &TweenClip::delay(1.).unwrap(), &TweenBindings::new()).err(),
                     Some(TweenError::SessionResetInProgress)
                 );
                 assert_eq!(TweenPlugin::reset(world), Default::default());

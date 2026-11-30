@@ -29,17 +29,9 @@ fn all_zero_weights_pass_through_as_all_zero() {
 
 #[test]
 fn output_sum_is_one_when_inputs_are_positive() {
-    let out = height_blend(
-        &array_from(&[0.3, 0.4, 0.3]),
-        &array_from(&[0.2, 0.7, 0.1]),
-        3,
-    );
+    let out = height_blend(&array_from(&[0.3, 0.4, 0.3]), &array_from(&[0.2, 0.7, 0.1]), 3);
     let sum: f32 = out.iter().take(3).sum();
-    assert!(
-        (sum - 1.0).abs() < 1e-5,
-        "got sum {sum}, out {:?}",
-        &out[..3]
-    );
+    assert!((sum - 1.0).abs() < 1e-5, "got sum {sum}, out {:?}", &out[..3]);
 }
 
 #[test]
@@ -54,11 +46,7 @@ fn higher_height_scale_wins_when_weights_match() {
 fn count_above_max_is_clamped_to_max_layers() {
     // count == 32 is logically invalid (we only have 16 slots); the
     // function must not read past `MAX_LAYERS`.
-    let out = height_blend(
-        &array_from(&[1.0; MAX_LAYERS]),
-        &array_from(&[0.5; MAX_LAYERS]),
-        32,
-    );
+    let out = height_blend(&array_from(&[1.0; MAX_LAYERS]), &array_from(&[0.5; MAX_LAYERS]), 32);
     let sum: f32 = out.iter().sum();
     assert!((sum - 1.0).abs() < 1e-5);
 }
@@ -103,11 +91,7 @@ fn snapshot_inputs_produce_unique_max_combined_value() {
     // input.
     let weights = [0.40f32, 0.30, 0.20, 0.15];
     let heights = [0.10f32, 0.30, 0.60, 0.80];
-    let combined: Vec<f32> = weights
-        .iter()
-        .zip(heights.iter())
-        .map(|(w, h)| w + h)
-        .collect();
+    let combined: Vec<f32> = weights.iter().zip(heights.iter()).map(|(w, h)| w + h).collect();
     for (i, a) in combined.iter().enumerate() {
         for b in &combined[i + 1..] {
             assert!((a - b).abs() > 1e-3, "tie in snapshot inputs: {a} vs {b}");

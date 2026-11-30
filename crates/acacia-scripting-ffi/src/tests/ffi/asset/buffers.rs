@@ -2,8 +2,8 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
 
 use crate::ffi::asset::{
-    acacia_asset_dependency_count_ref, acacia_asset_dependency_ref, acacia_asset_load_label,
-    acacia_asset_unload_label, acacia_handle_error,
+    acacia_asset_dependency_count_ref, acacia_asset_dependency_ref, acacia_asset_load_label, acacia_asset_unload_label,
+    acacia_handle_error,
 };
 use acacia_scripting_core::abi::{Out, out_value};
 

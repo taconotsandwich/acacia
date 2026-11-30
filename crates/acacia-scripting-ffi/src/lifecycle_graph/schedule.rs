@@ -3,9 +3,8 @@ use std::collections::BTreeMap;
 use acacia_app::App;
 use acacia_ecs::{ExecutionPlacement, Phase, Resource, ScheduleNodeKey};
 use acacia_script_time::schedule_sets::{
-    NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_DECLARED_LATE_SET,
-    NATIVE_SCRIPTS_DECLARED_UPDATE_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET,
-    NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
+    NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_DECLARED_LATE_SET, NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
+    NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
 };
 use acacia_scripting_core::ScriptTypeMap;
 use acacia_scripting_core::managed_lifecycle::{
@@ -15,8 +14,8 @@ use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 
 use super::frame::ManagedLifecycleStage;
 use super::run::{
-    finish_lifecycle_phase, mark_started_checkpoint, prepare_fixed_update, prepare_late_update,
-    prepare_update, run_fallback_stage,
+    finish_lifecycle_phase, mark_started_checkpoint, prepare_fixed_update, prepare_late_update, prepare_update,
+    run_fallback_stage,
 };
 use super::system::ManagedDeclaredSystem;
 
@@ -70,8 +69,7 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
         app.schedule.remove_node(phase, key);
     }
     for phase in [Phase::Update, Phase::FixedUpdate, Phase::LateUpdate] {
-        app.schedule
-            .clear_set_ordering_with_prefix(phase, ORDER_PREFIX);
+        app.schedule.clear_set_ordering_with_prefix(phase, ORDER_PREFIX);
     }
 
     install_base_nodes(app, &mut state);
@@ -90,8 +88,7 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
             (acacia_script_time::time::SCRIPT_FIXED_TIME_SET, INPUT_FIXED),
             (INPUT_FIXED, PREPARE_FIXED),
         ] {
-            app.schedule
-                .configure_set_order(Phase::FixedUpdate, before, after);
+            app.schedule.configure_set_order(Phase::FixedUpdate, before, after);
         }
     }
     configure_tick_order(
@@ -148,10 +145,8 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
             NATIVE_SCRIPTS_DECLARED_LATE_SET,
         ),
     ] {
-        app.schedule
-            .configure_set_order(phase, finish, exclusive_set);
-        app.schedule
-            .configure_set_order(phase, finish, declared_set);
+        app.schedule.configure_set_order(phase, finish, exclusive_set);
+        app.schedule.configure_set_order(phase, finish, declared_set);
     }
 
     state.type_revision = type_revision;
@@ -172,9 +167,7 @@ fn desired_nodes(world: &acacia_ecs::World) -> Vec<DesiredNode> {
     ];
     let mut desired = Vec::new();
     for (registration_index, &script_type_id) in types.iter_script_types().enumerate() {
-        let mask = types
-            .callback_mask(script_type_id)
-            .unwrap_or(CallbackMask::ALL);
+        let mask = types.callback_mask(script_type_id).unwrap_or(CallbackMask::ALL);
         for stage in stages {
             if !mask.has(stage.callback_bit()) {
                 continue;
@@ -193,13 +186,7 @@ fn desired_nodes(world: &acacia_ecs::World) -> Vec<DesiredNode> {
             });
         }
     }
-    desired.sort_by_key(|node| {
-        (
-            node.stage.code(),
-            node.execution_order,
-            node.registration_index,
-        )
-    });
+    desired.sort_by_key(|node| (node.stage.code(), node.execution_order, node.registration_index));
     desired
 }
 
@@ -220,8 +207,7 @@ fn install_base_nodes(app: &mut App, state: &mut ManagedLifecycleGraphState) {
     ];
     for (phase, value, label, system) in base {
         let key = ScheduleNodeKey::new(BASE_NODE_NAMESPACE, value);
-        app.schedule
-            .upsert_exclusive_system(phase, key, label, system);
+        app.schedule.upsert_exclusive_system(phase, key, label, system);
         state.installed.push((phase, key));
     }
     if crate::systems::sequential::has_fixed_step_hooks() {
@@ -248,10 +234,7 @@ fn install_type_nodes(
         if stage_groups.last() != Some(&label) {
             stage_groups.push(label.clone());
         }
-        let key = ScheduleNodeKey::new(
-            TYPE_NODE_NAMESPACE ^ node.stage.code(),
-            node.script_type_id.0,
-        );
+        let key = ScheduleNodeKey::new(TYPE_NODE_NAMESPACE ^ node.stage.code(), node.script_type_id.0);
         match node.descriptor.access_mode() {
             ManagedLifecycleAccessMode::Declared => {
                 app.schedule.upsert_boxed_system(
@@ -269,12 +252,10 @@ fn install_type_nodes(
             ManagedLifecycleAccessMode::WorldExclusive => {
                 let stage = node.stage;
                 let type_id = node.script_type_id;
-                app.schedule.upsert_exclusive_system(
-                    node.stage.phase(),
-                    key,
-                    &label,
-                    move |world| run_fallback_stage(world, stage, type_id),
-                );
+                app.schedule
+                    .upsert_exclusive_system(node.stage.phase(), key, &label, move |world| {
+                        run_fallback_stage(world, stage, type_id)
+                    });
             }
         }
         state.installed.push((node.stage.phase(), key));
@@ -295,13 +276,7 @@ fn configure_update_order(app: &mut App, groups: &BTreeMap<ManagedLifecycleStage
     configure_chain(app, Phase::Update, START_CHECKPOINT, updates, FINISH_UPDATE);
 }
 
-fn configure_tick_order(
-    app: &mut App,
-    phase: Phase,
-    prepare: &str,
-    finish: &str,
-    groups: Option<&Vec<String>>,
-) {
+fn configure_tick_order(app: &mut App, phase: Phase, prepare: &str, finish: &str, groups: Option<&Vec<String>>) {
     configure_chain(
         app,
         phase,

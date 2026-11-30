@@ -96,15 +96,8 @@ fn a_secret_field_never_hands_its_value_out_but_can_be_replaced() {
 
 #[test]
 fn a_paste_folds_line_breaks_into_spaces_and_drops_the_rest() {
-    assert_eq!(
-        accepted_paste("one\r\ntwo"),
-        "one two",
-        "a crlf pair is one break"
-    );
-    assert_eq!(
-        accepted_paste("one\rtwo\nthree\u{2028}four"),
-        "one two three four"
-    );
+    assert_eq!(accepted_paste("one\r\ntwo"), "one two", "a crlf pair is one break");
+    assert_eq!(accepted_paste("one\rtwo\nthree\u{2028}four"), "one two three four");
     assert_eq!(accepted_paste("a\tb"), "a b", "a tab is a gap, not nothing");
     assert_eq!(
         accepted_paste("a\u{0}\u{7}b\u{200b}"),
@@ -122,12 +115,7 @@ fn a_paste_of_nothing_usable_is_refused_whole() {
         "an empty clipboard must not silently delete the selection"
     );
     assert_eq!(
-        apply_clipboard_action(
-            "abcde",
-            middle(),
-            OPEN,
-            ClipboardAction::Paste("\u{0}\u{7}")
-        ),
+        apply_clipboard_action("abcde", middle(), OPEN, ClipboardAction::Paste("\u{0}\u{7}")),
         ClipboardEdit::default()
     );
 }

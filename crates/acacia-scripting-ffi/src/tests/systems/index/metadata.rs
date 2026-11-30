@@ -65,10 +65,7 @@ fn metadata_revision_reorders_without_rebuilding() {
     );
     index.prepare_dispatch();
     assert_eq!(
-        index
-            .ordered()
-            .map(|entry| entry.gc_handle)
-            .collect::<Vec<_>>(),
+        index.ordered().map(|entry| entry.gc_handle).collect::<Vec<_>>(),
         vec![10, 20]
     );
 
@@ -93,10 +90,7 @@ fn metadata_revision_reorders_without_rebuilding() {
     index.prepare_dispatch();
 
     assert_eq!(
-        index
-            .ordered()
-            .map(|entry| entry.gc_handle)
-            .collect::<Vec<_>>(),
+        index.ordered().map(|entry| entry.gc_handle).collect::<Vec<_>>(),
         vec![20, 10]
     );
     assert_eq!(index.rebuild_count(), 0);
@@ -115,12 +109,7 @@ fn metadata_sync_readds_live_storage_when_type_is_reregistered() {
     let script_slot = slot(entity, 21, CallbackMask(CallbackMask::CB_UPDATE));
     let mut store = ManagedScriptStore::new();
     store
-        .insert(
-            entity,
-            script_type,
-            ManagedScriptEntry::new(script_slot, Vec::new()),
-            0,
-        )
+        .insert(entity, script_type, ManagedScriptEntry::new(script_slot, Vec::new()), 0)
         .unwrap();
     world.insert_resource(store);
 
@@ -132,11 +121,7 @@ fn metadata_sync_readds_live_storage_when_type_is_reregistered() {
     map.commit_registration_set();
     assert!(ensure_dispatch_index(&mut world));
     assert!(world.resource::<ScriptDispatchIndex>().is_empty());
-    assert!(
-        world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, script_type)
-    );
+    assert!(world.resource::<ManagedScriptStore>().contains(entity, script_type));
 
     let map = world.resource_mut::<ScriptTypeMap>();
     map.begin_registration_set();
@@ -154,10 +139,7 @@ fn metadata_sync_readds_live_storage_when_type_is_reregistered() {
         vec![21]
     );
     assert_eq!(
-        index
-            .update_phase()
-            .map(|entry| entry.gc_handle)
-            .collect::<Vec<_>>(),
+        index.update_phase().map(|entry| entry.gc_handle).collect::<Vec<_>>(),
         Vec::<u64>::new()
     );
 }
@@ -174,12 +156,7 @@ fn full_rebuild_uses_registered_callback_mask_instead_of_stale_slot_mask() {
     let stale_slot = slot(entity, 22, CallbackMask(CallbackMask::CB_LATE));
     let mut store = ManagedScriptStore::new();
     store
-        .insert(
-            entity,
-            script_type,
-            ManagedScriptEntry::new(stale_slot, Vec::new()),
-            0,
-        )
+        .insert(entity, script_type, ManagedScriptEntry::new(stale_slot, Vec::new()), 0)
         .unwrap();
     world.insert_resource(store);
 

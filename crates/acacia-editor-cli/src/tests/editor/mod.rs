@@ -23,9 +23,7 @@ fn copy_dir_all(src: &Path, dst: &Path) {
 pub(crate) fn sample_project_copy(sample: &str) -> (tempfile::TempDir, PathBuf) {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join(sample);
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../samples")
-        .join(sample);
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples").join(sample);
     copy_dir_all(&fixture, &project);
     (temp, project)
 }
@@ -42,14 +40,9 @@ fn enable_new_subsystem_packages(project: &Path) {
         manifest.contains(render3d_entry),
         "sample-3d-minimal fixture no longer enables acacia-rendering3d"
     );
-    let enabled = format!(
-        "{render3d_entry}  \"acacia-terrain3d\",\n  \"acacia-navigation3d\",\n  \"acacia-particles3d\",\n"
-    );
-    fs::write(
-        manifest_path,
-        manifest.replacen(render3d_entry, &enabled, 1),
-    )
-    .unwrap();
+    let enabled =
+        format!("{render3d_entry}  \"acacia-terrain3d\",\n  \"acacia-navigation3d\",\n  \"acacia-particles3d\",\n");
+    fs::write(manifest_path, manifest.replacen(render3d_entry, &enabled, 1)).unwrap();
 }
 
 /// The session every test here drives: built on its own thread, exactly as the
@@ -64,9 +57,7 @@ fn an_existing_session_with_the_ipc_play_backend_moves_to_its_owner_thread() {
     let before = session.play_status();
     let thread = SessionThread::spawn(move || session).unwrap();
     let handle = thread.handle();
-    let after = handle
-        .with_session(|session| session.play_status())
-        .unwrap();
+    let after = handle.with_session(|session| session.play_status()).unwrap();
     assert_eq!(after, before);
     let response = handle.dispatch(EditorHostRequest::new(api::HEADLESS_SNAPSHOT));
     assert!(response.error.is_none(), "snapshot: {response:?}");
@@ -89,11 +80,7 @@ fn run_lines(driver: &SessionDriver, requests: &[&str]) -> Vec<Value> {
 fn session_persists_state_across_requests_and_saves_to_disk() {
     let (_temp, project) = scaffold_project_copy();
     let world_file = project.join("assets/worlds/main.acacia");
-    assert!(
-        !fs::read_to_string(&world_file)
-            .unwrap()
-            .contains("SessionTestNode")
-    );
+    assert!(!fs::read_to_string(&world_file).unwrap().contains("SessionTestNode"));
 
     let driver = session_driver(None);
     let responses = run_lines(
@@ -125,10 +112,7 @@ fn session_persists_state_across_requests_and_saves_to_disk() {
 
     // The save wrote the mutation through to disk.
     let saved = fs::read_to_string(&world_file).unwrap();
-    assert!(
-        saved.contains("SessionTestNode"),
-        "save did not persist node to disk"
-    );
+    assert!(saved.contains("SessionTestNode"), "save did not persist node to disk");
 }
 
 #[test]
@@ -170,17 +154,12 @@ fn session_log_records_replayable_requests_and_responses() {
         log.entries[0].request,
         r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#
     );
-    assert_eq!(
-        String::from_utf8(output).unwrap().trim(),
-        log.entries[0].response
-    );
+    assert_eq!(String::from_utf8(output).unwrap().trim(), log.entries[0].response);
 
     let encoded = log.to_json_lines().unwrap();
     let decoded = SessionReplayLog::from_json_lines(&encoded).unwrap();
     let replay_driver = session_driver(None);
-    let report = replay_driver
-        .replay(decoded, SessionReplayOptions::default())
-        .unwrap();
+    let report = replay_driver.replay(decoded, SessionReplayOptions::default()).unwrap();
     replay_driver.stop().unwrap();
     assert!(report.mismatches.is_empty());
 
@@ -197,8 +176,7 @@ fn session_log_records_replayable_requests_and_responses() {
 /// when the log is re-driven against a fresh threaded session.
 #[test]
 fn a_logged_session_replays_clean_against_a_fresh_session_thread() {
-    const RELOAD_STATE: &str =
-        r#"{"api":"Acacia.Editor.Scripting.ScriptReloadState","arguments":{}}"#;
+    const RELOAD_STATE: &str = r#"{"api":"Acacia.Editor.Scripting.ScriptReloadState","arguments":{}}"#;
     let requests = [
         RELOAD_STATE,
         r#"{"api":"Acacia.Editor.Scripting.LockScriptReload","arguments":{}}"#,
@@ -212,13 +190,7 @@ fn a_logged_session_replays_clean_against_a_fresh_session_thread() {
     let driver = session_driver(None);
     let mut log = SessionReplayLog::new();
     let mut output = Vec::new();
-    run_session_with_log(
-        &driver,
-        requests.join("\n").as_bytes(),
-        &mut output,
-        Some(&mut log),
-    )
-    .unwrap();
+    run_session_with_log(&driver, requests.join("\n").as_bytes(), &mut output, Some(&mut log)).unwrap();
     driver.stop().unwrap();
 
     let responses = String::from_utf8(output)
@@ -240,9 +212,7 @@ fn a_logged_session_replays_clean_against_a_fresh_session_thread() {
     let encoded = log.to_json_lines().unwrap();
     let decoded = SessionReplayLog::from_json_lines(&encoded).unwrap();
     let replay_driver = session_driver(None);
-    let report = replay_driver
-        .replay(decoded, SessionReplayOptions::default())
-        .unwrap();
+    let report = replay_driver.replay(decoded, SessionReplayOptions::default()).unwrap();
     replay_driver.stop().unwrap();
 
     assert!(
@@ -272,11 +242,7 @@ fn agent_session_lists_new_subsystem_components_as_attachable() {
             r#"{"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"options":{"name":"AttachProbe","dimension":"3d"}}}"#,
         ],
     );
-    assert!(
-        responses[0]["error"].is_null(),
-        "create node: {}",
-        responses[0]
-    );
+    assert!(responses[0]["error"].is_null(), "create node: {}", responses[0]);
     let node_id = responses[0]["value"]
         .as_str()
         .expect("CreateNode returns the new node id");
@@ -292,11 +258,7 @@ fn agent_session_lists_new_subsystem_components_as_attachable() {
         .as_array()
         .expect("GetAttachableComponents returns a list")
         .iter()
-        .filter_map(|schema| {
-            schema["componentType"]["stableId"]
-                .as_str()
-                .map(str::to_string)
-        })
+        .filter_map(|schema| schema["componentType"]["stableId"].as_str().map(str::to_string))
         .collect();
     for expected in [
         "acacia.terrain.Terrain3D",

@@ -130,16 +130,10 @@ impl NodeInstanceResolver for EditorResolver<'_> {
         let mut node_file = if let Some(existing) = self.cache.get(source_path) {
             existing.clone()
         } else if let Some(source_resolver) = self.source_resolver {
-            let source = source_resolver
-                .resolve(source_path)
-                .map_err(NodeError::Io)?;
+            let source = source_resolver.resolve(source_path).map_err(NodeError::Io)?;
             match source {
-                ResolvedNodeInstanceSource::AuthoredToml(source) => {
-                    acacia_node::parse_node_file(&source)?
-                }
-                ResolvedNodeInstanceSource::ImportedPacked(bytes) => {
-                    acacia_node::binary::read_binary(&bytes)?
-                }
+                ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source)?,
+                ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read_binary(&bytes)?,
             }
         } else {
             return Err(NodeError::Io(std::io::Error::new(
@@ -153,15 +147,12 @@ impl NodeInstanceResolver for EditorResolver<'_> {
         for node in &mut node_file.nodes {
             rename_former_script_layer_keys(node, self.script_behaviors)?;
         }
-        self.cache
-            .insert(source_path.to_string(), node_file.clone());
+        self.cache.insert(source_path.to_string(), node_file.clone());
         Ok(node_file)
     }
 }
 
-fn open_editor_source_resolver(
-    project_path: &str,
-) -> Result<Option<ProjectNodeInstanceSourceResolver>, NodeError> {
+fn open_editor_source_resolver(project_path: &str) -> Result<Option<ProjectNodeInstanceSourceResolver>, NodeError> {
     if project_path.is_empty() {
         return Ok(None);
     }
@@ -175,30 +166,21 @@ fn load_editor_field_map(project_path: &str) -> Result<Option<FieldMapResource>,
         return Ok(None);
     }
     let scripts_dir = Path::new(project_path).join("builds/editor/debug/scripts-native");
-    if !scripts_dir.join("field_map.bin").exists()
-        && !scripts_dir.join("behavior_manifest.json").exists()
-    {
+    if !scripts_dir.join("field_map.bin").exists() && !scripts_dir.join("behavior_manifest.json").exists() {
         return Ok(None);
     }
-    load_named_field_map(&scripts_dir)
-        .map(Some)
-        .map_err(NodeError::Io)
+    load_named_field_map(&scripts_dir).map(Some).map_err(NodeError::Io)
 }
 
-pub(super) fn canonicalized_authored_nodes(
-    authored: &[Node],
-    project_path: &str,
-) -> Result<Vec<Node>, String> {
-    let Some(field_map) = load_editor_field_map(project_path).map_err(|error| error.to_string())?
-    else {
+pub(super) fn canonicalized_authored_nodes(authored: &[Node], project_path: &str) -> Result<Vec<Node>, String> {
+    let Some(field_map) = load_editor_field_map(project_path).map_err(|error| error.to_string())? else {
         return Ok(authored.to_vec());
     };
     authored
         .iter()
         .map(|node| {
             let mut data = node.to_node_data().map_err(|error| error.to_string())?;
-            normalize_node_data_script_fields(&mut data, &field_map)
-                .map_err(|error| error.to_string())?;
+            normalize_node_data_script_fields(&mut data, &field_map).map_err(|error| error.to_string())?;
             Ok(Node::from_node_data(data))
         })
         .collect()
@@ -442,12 +424,8 @@ pub(super) fn build_expansion(
                 .as_ref()
                 .map(|node| node.scripts.clone())
                 .unwrap_or_default();
-            let baseline_refs = baseline_node
-                .as_ref()
-                .map(|node| node.refs.clone())
-                .unwrap_or_default();
-            let mut canonical_components =
-                decode_canonical_components(&mut baseline_components, manifest);
+            let baseline_refs = baseline_node.as_ref().map(|node| node.refs.clone()).unwrap_or_default();
+            let mut canonical_components = decode_canonical_components(&mut baseline_components, manifest);
             if let Some(extra) = member_provenance.get(&member.expanded_id.to_string()) {
                 for (name, storage_key) in extra {
                     canonical_components
@@ -455,10 +433,7 @@ pub(super) fn build_expansion(
                         .or_insert_with(|| storage_key.clone());
                 }
             }
-            let baseline_dimension = baseline_node
-                .as_ref()
-                .map(Node::dimension)
-                .unwrap_or(NodeDimension::D3);
+            let baseline_dimension = baseline_node.as_ref().map(Node::dimension).unwrap_or(NodeDimension::D3);
             let baseline_position = baseline_node
                 .as_ref()
                 .map(|node| node.position)
@@ -467,13 +442,8 @@ pub(super) fn build_expansion(
                 .as_ref()
                 .map(|node| node.rotation)
                 .unwrap_or([0.0, 0.0, 0.0, 1.0]);
-            let baseline_scale = baseline_node
-                .as_ref()
-                .map(|node| node.scale)
-                .unwrap_or([1.0, 1.0, 1.0]);
-            let baseline_transform_2d = baseline_node
-                .as_ref()
-                .and_then(|node| node.transform_2d.clone());
+            let baseline_scale = baseline_node.as_ref().map(|node| node.scale).unwrap_or([1.0, 1.0, 1.0]);
+            let baseline_transform_2d = baseline_node.as_ref().and_then(|node| node.transform_2d.clone());
             let is_root = member.expanded_id == node_data.id;
             expansion.insert(
                 member.expanded_id.to_string(),

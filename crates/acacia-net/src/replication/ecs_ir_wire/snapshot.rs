@@ -1,9 +1,6 @@
 use super::*;
 
-pub(super) fn encode_snapshot(
-    output: &mut Vec<u8>,
-    batch: &EcsIrSnapshotBatch,
-) -> Result<(), EcsIrWireError> {
+pub(super) fn encode_snapshot(output: &mut Vec<u8>, batch: &EcsIrSnapshotBatch) -> Result<(), EcsIrWireError> {
     output.extend_from_slice(&batch.sequence.get().to_le_bytes());
     output.extend_from_slice(&batch.time.tick.to_le_bytes());
     output.extend_from_slice(&batch.time.elapsed_nanos.to_le_bytes());
@@ -48,28 +45,21 @@ pub(super) fn decode_snapshot(bytes: &[u8]) -> Result<EcsIrSnapshotBatch, EcsIrW
         tick: cursor.read_u64()?,
         elapsed_nanos: cursor.read_u64()?,
     };
-    let spawn_count = cursor.read_count(
-        MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
-        EcsIrWireError::StructuralLimit,
-    )?;
+    let spawn_count = cursor.read_count(MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, EcsIrWireError::StructuralLimit)?;
     let spawns = cursor.read_identities(spawn_count)?;
     let remaining_structural = MAX_STRUCTURAL_ENTITIES_PER_MESSAGE
         .checked_sub(spawn_count)
         .ok_or(EcsIrWireError::StructuralLimit)?;
     let despawn_count = cursor.read_count(remaining_structural, EcsIrWireError::StructuralLimit)?;
     let despawns = cursor.read_identities(despawn_count)?;
-    let removal_count =
-        cursor.read_count(MAX_SCRIPT_SNAPSHOTS_PER_BATCH, EcsIrWireError::ScriptLimit)?;
-    let required_removal_bytes = removal_count
-        .checked_mul(16)
-        .ok_or(EcsIrWireError::LengthOverflow)?;
+    let removal_count = cursor.read_count(MAX_SCRIPT_SNAPSHOTS_PER_BATCH, EcsIrWireError::ScriptLimit)?;
+    let required_removal_bytes = removal_count.checked_mul(16).ok_or(EcsIrWireError::LengthOverflow)?;
     if cursor.remaining() < required_removal_bytes {
         return Err(EcsIrWireError::Truncated);
     }
     let mut removed_scripts = Vec::with_capacity(removal_count);
     for _ in 0..removal_count {
-        let entity =
-            NetworkEntityId::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidHeader)?;
+        let entity = NetworkEntityId::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidHeader)?;
         removed_scripts.push(EcsIrScriptKey::new(entity, cursor.read_u64()?)?);
     }
     let remaining_scripts = MAX_SCRIPT_SNAPSHOTS_PER_BATCH
@@ -78,32 +68,24 @@ pub(super) fn decode_snapshot(bytes: &[u8]) -> Result<EcsIrSnapshotBatch, EcsIrW
     let script_count = cursor.read_count(remaining_scripts, EcsIrWireError::ScriptLimit)?;
     let mut scripts = Vec::with_capacity(script_count);
     for _ in 0..script_count {
-        let length =
-            cursor.read_count(MAX_APPLICATION_PAYLOAD_BYTES, EcsIrWireError::PayloadLimit)?;
+        let length = cursor.read_count(MAX_APPLICATION_PAYLOAD_BYTES, EcsIrWireError::PayloadLimit)?;
         if length == 0 {
             return Err(EcsIrWireError::EmptyScriptSnapshot);
         }
         scripts.push(cursor.read_bytes(length)?.to_vec());
     }
-    let owner_count = cursor.read_count(
-        MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
-        EcsIrWireError::StructuralLimit,
-    )?;
+    let owner_count = cursor.read_count(MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, EcsIrWireError::StructuralLimit)?;
     if cursor.remaining() < owner_count * 16 {
         return Err(EcsIrWireError::Truncated);
     }
     let mut owners = Vec::with_capacity(owner_count);
     for _ in 0..owner_count {
-        let entity =
-            NetworkEntityId::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidHeader)?;
+        let entity = NetworkEntityId::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidHeader)?;
         let raw = cursor.read_u64()?;
         let owner = (raw != 0).then_some(crate::core::net::ConnectionId(raw));
         owners.push(EcsIrEntityOwner::new(entity, owner)?);
     }
-    let node_count = cursor.read_count(
-        MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
-        EcsIrWireError::StructuralLimit,
-    )?;
+    let node_count = cursor.read_count(MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, EcsIrWireError::StructuralLimit)?;
     if cursor.remaining() < node_count * 19 {
         return Err(EcsIrWireError::Truncated);
     }

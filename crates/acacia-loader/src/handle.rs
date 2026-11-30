@@ -168,12 +168,7 @@ impl<T: Asset> Handle<T> {
             if self
                 .inner
                 .state
-                .compare_exchange(
-                    state,
-                    HandleState::NotLoaded as u8,
-                    Ordering::AcqRel,
-                    Ordering::Acquire,
-                )
+                .compare_exchange(state, HandleState::NotLoaded as u8, Ordering::AcqRel, Ordering::Acquire)
                 .is_ok()
             {
                 self.inner.data.store(None);
@@ -189,11 +184,7 @@ impl<T: Asset> Handle<T> {
         self.set_loaded_with_footprint(data, crate::ResidentFootprint::Unknown)
     }
 
-    pub(crate) fn set_loaded_with_footprint(
-        &self,
-        data: T,
-        footprint: crate::ResidentFootprint,
-    ) -> bool {
+    pub(crate) fn set_loaded_with_footprint(&self, data: T, footprint: crate::ResidentFootprint) -> bool {
         let ok = self
             .inner
             .state
@@ -238,9 +229,7 @@ impl<T: Asset> Handle<T> {
     /// When transitioning from `Loaded`, the data is cleared so readers
     /// see `None`. Returns `true` always (unconditional transition).
     pub fn set_missing(&self) -> bool {
-        self.inner
-            .state
-            .store(HandleState::Missing as u8, Ordering::Release);
+        self.inner.state.store(HandleState::Missing as u8, Ordering::Release);
         // Clear data so readers see None.
         self.inner.data.store(None);
         *self.inner.error.lock() = None;
@@ -274,9 +263,7 @@ impl<T: Asset> Handle<T> {
         *self.inner.error.lock() = None;
 
         // Step 3: Loading -> Loaded.
-        self.inner
-            .state
-            .store(HandleState::Loaded as u8, Ordering::Release);
+        self.inner.state.store(HandleState::Loaded as u8, Ordering::Release);
 
         true
     }
@@ -298,9 +285,7 @@ impl<T: Asset> Handle<T> {
         let _ = self
             .inner
             .ref_count
-            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
-                count.checked_add(1)
-            });
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| count.checked_add(1));
     }
 
     /// Decrement the logical reference count.
@@ -334,9 +319,7 @@ impl<T: Asset> Clone for Handle<T> {
         let _ = self
             .inner
             .ref_count
-            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
-                count.checked_add(1)
-            });
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| count.checked_add(1));
         Handle {
             inner: Arc::clone(&self.inner),
         }
@@ -350,9 +333,7 @@ impl<T: Asset> Drop for Handle<T> {
 }
 
 fn decrement_ref_count(ref_count: &AtomicU32) {
-    let _ = ref_count.try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
-        count.checked_sub(1)
-    });
+    let _ = ref_count.try_update(Ordering::AcqRel, Ordering::Acquire, |count| count.checked_sub(1));
 }
 
 impl<T: Asset> fmt::Debug for Handle<T> {

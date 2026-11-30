@@ -7,16 +7,15 @@ use acacia_animation2d::{PlaybackDirection, SpriteAnimationClip, StoredSpriteAni
 use acacia_animation3d::clip::{AnimationClip3D, LoopMode};
 use acacia_animation3d::graph::descriptor::{
     AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationParameterDefault,
-    AnimationParameterDescriptor, AnimationParameterId, AnimationStateDescriptor,
-    compile_descriptor, encode_animation_graph_descriptor,
+    AnimationParameterDescriptor, AnimationParameterId, AnimationStateDescriptor, compile_descriptor,
+    encode_animation_graph_descriptor,
 };
 use acacia_animation3d::graph::node::AnimationGraph;
 use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
     AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput,
-    ProjectImportStore, hash_bytes,
+    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, ProjectImportStore, hash_bytes,
 };
 use acacia_binary::{Table, Value};
 use acacia_core::{Asset, AssetId};
@@ -94,9 +93,7 @@ fn publish(root: &Path, source: AssetId, outputs: &[(AssetId, Option<&str>, &str
             "\n[[assets]]\nid = \"{asset}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n"
         ));
         if subasset.is_none() {
-            registry.push_str(
-                "\n[assets.importer]\nimporter_id = \"test-fixture\"\n\n[assets.importer.settings]\n",
-            );
+            registry.push_str("\n[assets.importer]\nimporter_id = \"test-fixture\"\n\n[assets.importer.settings]\n");
         }
     }
     let mut write = ProjectImportStore::begin_write(root).unwrap();
@@ -143,15 +140,13 @@ fn publish(root: &Path, source: AssetId, outputs: &[(AssetId, Option<&str>, &str
             outputs: outputs
                 .iter()
                 .zip(objects)
-                .map(
-                    |((asset, subasset, type_name, _), object_sha256)| ManifestOutput {
-                        asset_id: *asset,
-                        subasset: subasset.map(str::to_owned),
-                        type_name: (*type_name).to_owned(),
-                        object_sha256,
-                        dependencies: Vec::new(),
-                    },
-                )
+                .map(|((asset, subasset, type_name, _), object_sha256)| ManifestOutput {
+                    asset_id: *asset,
+                    subasset: subasset.map(str::to_owned),
+                    type_name: (*type_name).to_owned(),
+                    object_sha256,
+                    dependencies: Vec::new(),
+                })
                 .collect(),
         })
         .unwrap();
@@ -163,10 +158,7 @@ fn component(key: &str, fields: &[(&str, Value)]) -> (String, Value) {
     let key = DescriptorKey::new(key).unwrap();
     let mut encoded = Table::new();
     for (field, value) in fields {
-        encoded.insert(
-            FieldId::from_component_field(&key, field).to_string(),
-            value.clone(),
-        );
+        encoded.insert(FieldId::from_component_field(&key, field).to_string(), value.clone());
     }
     let mut payload = Table::new();
     payload.insert(
@@ -234,10 +226,7 @@ pub(super) fn project() -> Project {
                 sprite_clip,
                 Some("sprite"),
                 SpriteAnimationClip::TYPE_NAME,
-                acacia_binary::binary_value::encode(
-                    &acacia_binary::to_value(&stored_sprite_clip).unwrap(),
-                )
-                .unwrap(),
+                acacia_binary::binary_value::encode(&acacia_binary::to_value(&stored_sprite_clip).unwrap()).unwrap(),
             ),
         ],
     );
@@ -257,14 +246,8 @@ pub(super) fn project() -> Project {
                 ("LodLevel", Value::Integer(0)),
             ],
         ),
-        component(
-            "acacia.animation.PoseOutput",
-            &[("BoneCount", Value::Integer(1))],
-        ),
-        component(
-            "acacia.animation.SkinningData",
-            &[("BoneCount", Value::Integer(1))],
-        ),
+        component("acacia.animation.PoseOutput", &[("BoneCount", Value::Integer(1))]),
+        component("acacia.animation.SkinningData", &[("BoneCount", Value::Integer(1))]),
     ]
     .into_iter()
     .collect();

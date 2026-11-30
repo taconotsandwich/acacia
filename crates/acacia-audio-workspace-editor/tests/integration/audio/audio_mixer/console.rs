@@ -131,9 +131,7 @@ pub(super) fn hide_window(editor: &mut Documents) {
 /// Let the window's updates run for a while.
 pub(super) fn run_frames(editor: &mut Documents) {
     let start = Instant::now();
-    editor.settle("frames pass", |_| {
-        start.elapsed() > Duration::from_millis(400)
-    });
+    editor.settle("frames pass", |_| start.elapsed() > Duration::from_millis(400));
 }
 
 #[test]
@@ -147,17 +145,13 @@ fn a_gesture_plays_cancel_puts_back_and_apply_is_one_undo_step() {
 
     drag(&mut editor, FADER, 0.25);
     drag(&mut editor, FADER, 0.5);
-    editor.settle("the gesture shows", |editor| {
-        editor.shown(STATUS).contains("Music at")
-    });
+    editor.settle("the gesture shows", |editor| editor.shown(STATUS).contains("Music at"));
     assert_eq!(game.sent.lock().unwrap().len(), 2);
     assert_ne!(game.last_volume(), Some(1.0));
     assert_eq!(editor.disk(MIXER_PATH), working, "a gesture writes nothing");
 
     editor.click(CANCEL);
-    editor.settle("the gesture closes", |editor| {
-        editor.shown(STATUS).is_empty()
-    });
+    editor.settle("the gesture closes", |editor| editor.shown(STATUS).is_empty());
     assert_eq!(game.last_volume(), Some(1.0), "what played goes back");
     assert_eq!(editor.disk(MIXER_PATH), working, "a cancel writes nothing");
 
@@ -168,11 +162,7 @@ fn a_gesture_plays_cancel_puts_back_and_apply_is_one_undo_step() {
         editor.disk(MIXER_PATH).contains("volume_db") && editor.disk(MIXER_PATH) != working
     });
     let written = load_mixer(&editor.disk(MIXER_PATH)).unwrap();
-    let music = written
-        .buses
-        .iter()
-        .find(|bus| bus.name == "Music")
-        .unwrap();
+    let music = written.buses.iter().find(|bus| bus.name == "Music").unwrap();
     assert!((music.volume_db - -11.0).abs() < 2.0, "{}", music.volume_db);
 
     editor.click(UNDO);
@@ -191,18 +181,12 @@ fn a_page_off_show_reads_nothing_and_a_gesture_does_not_outlast_it() {
     console_on(&game, &mut editor);
     editor.type_into(BUS, "Music");
     let before = game.updates();
-    editor.settle("the page on show keeps reading", |_| {
-        game.updates() > before
-    });
+    editor.settle("the page on show keeps reading", |_| game.updates() > before);
 
     drag(&mut editor, FADER, 0.25);
     assert_ne!(game.last_volume(), Some(1.0));
     editor.open_panel(BUSES_PAGE);
-    assert_eq!(
-        game.last_volume(),
-        Some(1.0),
-        "the gesture goes with its page"
-    );
+    assert_eq!(game.last_volume(), Some(1.0), "the gesture goes with its page");
     run_frames(&mut editor);
     let resting = game.updates();
     run_frames(&mut editor);
@@ -214,9 +198,7 @@ fn a_page_off_show_reads_nothing_and_a_gesture_does_not_outlast_it() {
     drag(&mut editor, FADER, 0.25);
     assert_ne!(game.last_volume(), Some(1.0));
     hide_window(&mut editor);
-    editor.settle("the gesture goes with the view", |_| {
-        game.last_volume() == Some(1.0)
-    });
+    editor.settle("the gesture goes with the view", |_| game.last_volume() == Some(1.0));
     run_frames(&mut editor);
     let resting = game.updates();
     run_frames(&mut editor);

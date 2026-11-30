@@ -63,8 +63,7 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_from_dls(
         // this export's contract states.
         let bytes = unsafe { abi::slice(data, length) }.map_err(|err| report("data", err))?;
         let memory = crate::device::memory::resolve(memory)?;
-        let bank =
-            MidiSampleBank::from_dls(&memory, bytes, limits).map_err(status_from_audio_error)?;
+        let bank = MidiSampleBank::from_dls(&memory, bytes, limits).map_err(status_from_audio_error)?;
         insert(Entry::Bank(bank))
     });
     value::write(out, result)
@@ -72,10 +71,7 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_from_dls(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_midi_bank_info(
-    id: u64,
-    out: Out<'_, FfiMidiBankInfo>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_midi_bank_info(id: u64, out: Out<'_, FfiMidiBankInfo>) -> StatusCode {
     let result = bank(id).map(|bank| FfiMidiBankInfo {
         decoded_bytes: bank.decoded_bytes(),
         samples: bank.samples().len() as u32,

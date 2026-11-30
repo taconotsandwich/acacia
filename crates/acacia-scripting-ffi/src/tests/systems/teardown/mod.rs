@@ -11,9 +11,8 @@ use acacia_scripting_core::managed_dispatch::{
 use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::script_fatal::{self, EngineAccessFatal, EngineAccessViolation};
 use acacia_scripting_core::script_packet::{
-    DispatchControlRecord, DispatchLifecycleEntry, Opcode, PACKET_FLAG_RESPONSE,
-    PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl,
-    ScriptStorageEpoch,
+    DispatchControlRecord, DispatchLifecycleEntry, Opcode, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader,
+    PacketStatus, PacketView, ScriptDispatchControl, ScriptStorageEpoch,
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
@@ -148,9 +147,7 @@ fn queue_order_observation(entry: DispatchLifecycleEntry) {
         let store_entry_was_absent = world
             .get_resource::<ManagedScriptStore>()
             .is_none_or(|store| !store.contains(entity, script_type));
-        world.insert_resource(DeferredCleanupObservation {
-            store_entry_was_absent,
-        });
+        world.insert_resource(DeferredCleanupObservation { store_entry_was_absent });
     });
 }
 
@@ -170,9 +167,7 @@ fn queue_then_report_fatal(entry: DispatchLifecycleEntry) {
     let queued = world_ptr::with_world_mut(|world| {
         dispatch_or_defer_controls(
             world,
-            vec![DispatchControlBatch::Empty(
-                ScriptDispatchControl::PumpEvents,
-            )],
+            vec![DispatchControlBatch::Empty(ScriptDispatchControl::PumpEvents)],
         )
     });
     assert_eq!(queued, Some(true));
@@ -220,28 +215,22 @@ fn fatal_teardown_completes_native_cleanup_and_preserves_root_panic() {
         0,
         "a poisoned dispatcher must not receive cleanup notifications"
     );
-    assert!(
-        !world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, script_type)
-    );
+    assert!(!world.resource::<ManagedScriptStore>().contains(entity, script_type));
     assert!(ensure_dispatch_index(&mut world));
     let index = world.resource::<ScriptDispatchIndex>();
     assert_eq!(index.rebuild_count(), rebuilds);
     assert_eq!(index.ordered().count(), 0);
     drop(index);
     assert_ne!(world.resource::<ScriptStorageEpoch>().get(), epoch_before);
-    assert!(
-        world
-            .get_resource::<ActiveManagedDispatchSerial>()
-            .is_none()
-    );
+    assert!(world.get_resource::<ActiveManagedDispatchSerial>().is_none());
     assert_eq!(
         world.resource::<ManagedDispatchState>().crossing_count(),
         1,
         "the fatal lifecycle crossing must restore dispatch state"
     );
-    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&world));
+    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(
+        &world
+    ));
     assert!(world.get_resource::<DeferredCleanupObservation>().is_none());
     assert!(script_commands::take_commands().is_empty());
     assert!(crate::domain_commands::take_domain_commands().is_empty());
@@ -249,9 +238,7 @@ fn fatal_teardown_completes_native_cleanup_and_preserves_root_panic() {
     assert!(world_ptr::current_world_address().is_none());
     assert!(!dispatch_controls(
         &mut world,
-        &[DispatchControlBatch::Empty(
-            ScriptDispatchControl::PumpEvents,
-        )],
+        &[DispatchControlBatch::Empty(ScriptDispatchControl::PumpEvents,)],
     ));
     assert_eq!(PUMP_CALLS.with(Cell::get), 0);
     assert_eq!(world.resource::<ManagedDispatchState>().crossing_count(), 1);
@@ -259,9 +246,7 @@ fn fatal_teardown_completes_native_cleanup_and_preserves_root_panic() {
     acacia_scripting_core::managed_dispatch::reset_managed_dispatch_after_play_exit(&mut world);
     assert!(dispatch_controls(
         &mut world,
-        &[DispatchControlBatch::Empty(
-            ScriptDispatchControl::PumpEvents,
-        )],
+        &[DispatchControlBatch::Empty(ScriptDispatchControl::PumpEvents,)],
     ));
     assert_eq!(
         PUMP_CALLS.with(Cell::get),
@@ -299,12 +284,7 @@ fn setup_world() -> (World, Entity, ScriptTypeId) {
 
     world
         .resource_mut::<ManagedScriptStore>()
-        .insert(
-            entity,
-            script_type,
-            ManagedScriptEntry::new(slot, Vec::new()),
-            0,
-        )
+        .insert(entity, script_type, ManagedScriptEntry::new(slot, Vec::new()), 0)
         .expect("test script must be unique");
     acacia_scripting_core::managed_component::attach(&mut world, entity, script_type, true);
     assert!(ensure_dispatch_index(&mut world));

@@ -26,23 +26,11 @@ fn ios_scene_configuration_matches_each_host_on_device_and_simulator() {
                 },
                 ..Default::default()
             };
-            bundle_ios(
-                &out,
-                "SceneProbe",
-                &linked,
-                root.path(),
-                &bundle,
-                target,
-                project_tests,
-            )
-            .unwrap();
+            bundle_ios(&out, "SceneProbe", &linked, root.path(), &bundle, target, project_tests).unwrap();
             let project = out.join("SceneProbe-ios");
             let plist = plist::Value::from_file(project.join("App/Info.plist")).unwrap();
             let root = plist.as_dictionary().unwrap();
-            assert_eq!(
-                root["NSCameraUsageDescription"].as_string(),
-                Some("Camera tracking")
-            );
+            assert_eq!(root["NSCameraUsageDescription"].as_string(), Some("Camera tracking"));
             let manifest = root["UIApplicationSceneManifest"].as_dictionary().unwrap();
             assert_eq!(
                 manifest["UIApplicationSupportsMultipleScenes"].as_boolean(),
@@ -55,23 +43,14 @@ fn ios_scene_configuration_matches_each_host_on_device_and_simulator() {
                 .unwrap();
             assert_eq!(application.len(), 1);
             let configuration = application[0].as_dictionary().unwrap();
-            assert_eq!(
-                configuration["UISceneClassName"].as_string(),
-                Some("UIWindowScene")
-            );
-            assert_eq!(
-                configuration["UISceneConfigurationName"].as_string(),
-                Some("Acacia")
-            );
+            assert_eq!(configuration["UISceneClassName"].as_string(), Some("UIWindowScene"));
+            assert_eq!(configuration["UISceneConfigurationName"].as_string(), Some("Acacia"));
             let delegate = if project_tests {
                 "AcaciaTestSceneDelegate"
             } else {
                 "AcaciaSceneDelegate"
             };
-            assert_eq!(
-                configuration["UISceneDelegateClassName"].as_string(),
-                Some(delegate)
-            );
+            assert_eq!(configuration["UISceneDelegateClassName"].as_string(), Some(delegate));
             if project_tests {
                 let main = std::fs::read_to_string(project.join("Sources/main.m")).unwrap();
                 assert!(main.contains("@implementation AcaciaTestSceneDelegate"));

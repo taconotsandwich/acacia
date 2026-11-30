@@ -46,9 +46,7 @@ fn claim(world: &mut World) {
     if wanted == claimed {
         return;
     }
-    if let Some((window, _)) =
-        claimed.filter(|(window, _)| wanted.map(|(to, _)| to) != Some(*window))
-    {
+    if let Some((window, _)) = claimed.filter(|(window, _)| wanted.map(|(to, _)| to) != Some(*window)) {
         claim_text_input(world, window, TextInputOwner::Game, None);
     }
     if let Some((window, claim)) = wanted {

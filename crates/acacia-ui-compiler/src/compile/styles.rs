@@ -1,12 +1,8 @@
 //! Compiling authored CSS: inline `<style>` blocks, `style` attributes, and
 //! the links to stylesheets that stay separate assets.
 
-use acacia_ui_core::compiled::{
-    CompiledDeclaration, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule,
-};
-use acacia_ui_style::{
-    CssDiagnostic, parse_inline_style_with_diagnostics, parse_stylesheet_with_diagnostics,
-};
+use acacia_ui_core::compiled::{CompiledDeclaration, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule};
+use acacia_ui_style::{CssDiagnostic, parse_inline_style_with_diagnostics, parse_stylesheet_with_diagnostics};
 
 use crate::compile::DocumentBuilder;
 use crate::diagnostic::UiCompileErrorKind;
@@ -71,11 +67,7 @@ impl DocumentBuilder<'_> {
     }
 
     /// Compile one `style` attribute.
-    pub(crate) fn compile_inline_style(
-        &mut self,
-        style: &str,
-        range: UiSourceRange,
-    ) -> Vec<CompiledDeclaration> {
+    pub(crate) fn compile_inline_style(&mut self, style: &str, range: UiSourceRange) -> Vec<CompiledDeclaration> {
         let (declarations, diagnostics) = parse_inline_style_with_diagnostics(style);
         for diagnostic in &diagnostics {
             self.error(
@@ -91,9 +83,7 @@ impl DocumentBuilder<'_> {
     /// Report what the style parser dropped, on the authored line it was on.
     fn report_css(&mut self, diagnostics: &[CssDiagnostic], block: UiSourceRange) {
         for diagnostic in diagnostics {
-            let line = block
-                .start
-                .saturating_add(diagnostic.location.line.saturating_sub(1));
+            let line = block.start.saturating_add(diagnostic.location.line.saturating_sub(1));
             self.error(
                 UiSourceRange::line(line).in_document(block.document),
                 UiCompileErrorKind::DroppedCss {

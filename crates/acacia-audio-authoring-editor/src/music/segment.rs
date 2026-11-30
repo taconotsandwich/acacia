@@ -11,9 +11,7 @@ use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
 
-use super::fields::{
-    double, edit_event, error, holds_voices, may_hold_timeline, refusal, show_part,
-};
+use super::fields::{double, edit_event, error, holds_voices, may_hold_timeline, refusal, show_part};
 
 pub(super) const ENTRY: &str = "segment-entry";
 pub(super) const EXIT: &str = "segment-exit";
@@ -57,19 +55,13 @@ fn grid_seconds(tempo: &TimelineTempo, bar: u32, beat: u32) -> Option<f64> {
         let line = tempo.line_seconds(quantization, TICKS_PER_QUARTER_NOTE)?;
         Some(f64::from(count - 1) * line)
     };
-    let seconds = tempo.offset_seconds
-        + lines(Quantization::NextBar, bar)?
-        + lines(Quantization::NextBeat, beat)?;
+    let seconds = tempo.offset_seconds + lines(Quantization::NextBar, bar)? + lines(Quantization::NextBeat, beat)?;
     seconds.is_finite().then_some(seconds)
 }
 
 /// A cue as typed: its seconds, or `bar <n>`, `beat <n>` or `bar <n> beat <m>` on
 /// the local grid.
-pub(super) fn parse_cue(
-    field: &str,
-    text: &str,
-    tempo: Option<&TimelineTempo>,
-) -> Result<f64, Diagnostic> {
+pub(super) fn parse_cue(field: &str, text: &str, tempo: Option<&TimelineTempo>) -> Result<f64, Diagnostic> {
     let words: Vec<&str> = text.split_whitespace().collect();
     let (bar, beat) = match words.as_slice() {
         [seconds] => return double(field, seconds),
@@ -86,14 +78,8 @@ pub(super) fn parse_cue(
             ));
         }
     };
-    let tempo = tempo.ok_or_else(|| {
-        error(
-            field,
-            "Bars and beats count on a local grid: use one, or give seconds.",
-        )
-    })?;
-    grid_seconds(tempo, bar, beat)
-        .ok_or_else(|| error(field, "The local grid has no lines at this tempo."))
+    let tempo = tempo.ok_or_else(|| error(field, "Bars and beats count on a local grid: use one, or give seconds."))?;
+    grid_seconds(tempo, bar, beat).ok_or_else(|| error(field, "The local grid has no lines at this tempo."))
 }
 
 fn signature(field: &str, text: &str) -> Result<u8, Diagnostic> {
@@ -126,18 +112,11 @@ fn write_cue(timeline: &mut Timeline, id: &str, text: &str) -> Result<(), Diagno
 }
 
 fn grid(event: &mut AudioEventDefinition) -> &mut TimelineTempo {
-    event
-        .timeline
-        .tempo
-        .get_or_insert_with(TimelineTempo::default)
+    event.timeline.tempo.get_or_insert_with(TimelineTempo::default)
 }
 
 /// The text of a field. What does not parse changes nothing.
-pub(super) fn apply_text(
-    event: &mut AudioEventDefinition,
-    id: &str,
-    text: &str,
-) -> Result<(), Diagnostic> {
+pub(super) fn apply_text(event: &mut AudioEventDefinition, id: &str, text: &str) -> Result<(), Diagnostic> {
     may_hold_timeline(event)?;
     match id {
         ENTRY | EXIT => write_cue(&mut event.timeline, id, text)?,
@@ -196,9 +175,7 @@ fn grid_text(tempo: Option<&TimelineTempo>) -> String {
 
 fn note_text(event: &AudioEventDefinition) -> String {
     let lines = [
-        may_hold_timeline(event)
-            .err()
-            .map(|refused| refused.message),
+        may_hold_timeline(event).err().map(|refused| refused.message),
         Some(refusal(event)).filter(|reason| !reason.is_empty()),
     ];
     lines.into_iter().flatten().collect::<Vec<_>>().join("\n")
@@ -240,9 +217,7 @@ impl AudioPanel for SegmentPanel {
                 None => Ok(()),
             };
         }
-        if action.event.what() == (UiEventId::Click, UiEventPhase::End)
-            && matches!(id, GRID_ON | GRID_OFF)
-        {
+        if action.event.what() == (UiEventId::Click, UiEventPhase::End) && matches!(id, GRID_ON | GRID_OFF) {
             host.document.clear_diagnostics();
             if edit_event(host, |event| apply_click(event, id))?.is_some() {
                 return self.present(host);

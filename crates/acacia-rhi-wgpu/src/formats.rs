@@ -1,6 +1,6 @@
 use acacia_rhi::{
-    AstcBlock, AstcChannel, BufferUsages, TextureAspect, TextureDimension, TextureFormat,
-    TextureFormatFeatures, TextureUsages, TextureViewDimension,
+    AstcBlock, AstcChannel, BufferUsages, TextureAspect, TextureDimension, TextureFormat, TextureFormatFeatures,
+    TextureUsages, TextureViewDimension,
 };
 
 pub(crate) fn texture_format(value: TextureFormat) -> wgpu::TextureFormat {
@@ -271,10 +271,7 @@ pub(crate) fn buffer_usages(value: BufferUsages) -> wgpu::BufferUsages {
         (BufferUsages::UNIFORM, wgpu::BufferUsages::UNIFORM),
         (BufferUsages::STORAGE, wgpu::BufferUsages::STORAGE),
         (BufferUsages::INDIRECT, wgpu::BufferUsages::INDIRECT),
-        (
-            BufferUsages::QUERY_RESOLVE,
-            wgpu::BufferUsages::QUERY_RESOLVE,
-        ),
+        (BufferUsages::QUERY_RESOLVE, wgpu::BufferUsages::QUERY_RESOLVE),
     ] {
         copy_flag(value, source, &mut usages, target);
     }
@@ -289,9 +286,7 @@ pub(crate) const fn texture_dimension(value: TextureDimension) -> wgpu::TextureD
     }
 }
 
-pub(crate) const fn texture_view_dimension(
-    value: TextureViewDimension,
-) -> wgpu::TextureViewDimension {
+pub(crate) const fn texture_view_dimension(value: TextureViewDimension) -> wgpu::TextureViewDimension {
     match value {
         TextureViewDimension::D1 => wgpu::TextureViewDimension::D1,
         TextureViewDimension::D2 => wgpu::TextureViewDimension::D2,

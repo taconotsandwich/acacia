@@ -32,10 +32,7 @@ fn assert_released() {
 #[ignore = "requires the isolated JACK fixture with --activation-failure; fails on cpal 0.18.2, \
             which keeps the data callback alive after JACK rejects the client activation"]
 fn rejected_activations_release_callbacks_ports_and_allow_duplex_after_restart() {
-    assert_eq!(
-        std::env::var("ACACIA_JACK_ACTIVATION_FAULTS").as_deref(),
-        Ok("2")
-    );
+    assert_eq!(std::env::var("ACACIA_JACK_ACTIVATION_FAULTS").as_deref(), Ok("2"));
     for playback in [true, false] {
         let host = cpal::host_from_id(cpal::HostId::Jack).unwrap();
         let data_lifetime = Arc::new(());
@@ -72,21 +69,14 @@ fn rejected_activations_release_callbacks_ports_and_allow_duplex_after_restart()
             )
         };
         let error = result.err().expect("activation fault was not observed");
-        assert!(
-            error.to_string().contains("Failed to activate client"),
-            "{error}"
-        );
+        assert!(error.to_string().contains("Failed to activate client"), "{error}");
         assert!(data_released.upgrade().is_none(), "data callback retained");
-        assert!(
-            error_released.upgrade().is_none(),
-            "error callback retained"
-        );
+        assert!(error_released.upgrade().is_none(), "error callback retained");
         drop(host);
         assert_released();
     }
     control(json!({"action": "restart"}));
-    let (mut app, mut capture, monitor) =
-        backend_signal::duplex(AudioBackend::Jack, "jack:output", "jack:input");
+    let (mut app, mut capture, monitor) = backend_signal::duplex(AudioBackend::Jack, "jack:output", "jack:input");
     backend_signal::read_signal(&mut app, &mut capture);
     assert_eq!(monitor.read().state, PlaybackState::Playing);
     assert!(capture.error().is_none());
@@ -98,10 +88,7 @@ fn rejected_activations_release_callbacks_ports_and_allow_duplex_after_restart()
 #[test]
 #[ignore = "requires the isolated JACK fixture with --connection-failure"]
 fn failed_connection_preserves_existing_stream_and_allows_retry() {
-    assert_eq!(
-        std::env::var("ACACIA_JACK_CONNECTION_FAULTS").as_deref(),
-        Ok("1")
-    );
+    assert_eq!(std::env::var("ACACIA_JACK_CONNECTION_FAULTS").as_deref(), Ok("1"));
     let host = cpal::host_from_id(cpal::HostId::Jack).unwrap();
     let output = host.default_output_device().unwrap();
     let config = output.default_output_config().unwrap().config();
@@ -153,10 +140,7 @@ fn failed_connection_preserves_existing_stream_and_allows_retry() {
     assert_progress(&frames, frames.load(Ordering::Relaxed));
     for error in notices.try_iter() {
         assert!(
-            matches!(
-                error,
-                cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied
-            ),
+            matches!(error, cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied),
             "failed connection interrupted the existing stream: {error:?}"
         );
     }
@@ -167,10 +151,7 @@ fn failed_connection_preserves_existing_stream_and_allows_retry() {
 fn assert_progress(frames: &AtomicUsize, before: usize) {
     let deadline = Instant::now() + crate::workloads::PATIENCE;
     while frames.load(Ordering::Relaxed) <= before {
-        assert!(
-            Instant::now() < deadline,
-            "JACK stream stopped producing frames"
-        );
+        assert!(Instant::now() < deadline, "JACK stream stopped producing frames");
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }

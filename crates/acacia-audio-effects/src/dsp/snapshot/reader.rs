@@ -39,8 +39,8 @@ impl<'a> Reader<'a> {
     }
 
     pub fn read<T: serde::Deserialize<'a>>(&mut self) -> Result<T, DspSnapshotError> {
-        let (value, remaining) = postcard::take_from_bytes(self.remaining)
-            .map_err(|_| DspSnapshotError::InvalidState)?;
+        let (value, remaining) =
+            postcard::take_from_bytes(self.remaining).map_err(|_| DspSnapshotError::InvalidState)?;
         self.remaining = remaining;
         Ok(value)
     }
@@ -111,23 +111,19 @@ impl<T: DeserializeOwned> Sequence<'_, T> {
     pub fn iter(&self) -> impl ExactSizeIterator<Item = T> + '_ {
         let mut remaining = self.bytes;
         (0..self.count).map(move |_| {
-            let (value, rest) = postcard::take_from_bytes(remaining)
-                .expect("sequence bytes were validated before inspecting history");
+            let (value, rest) =
+                postcard::take_from_bytes(remaining).expect("sequence bytes were validated before inspecting history");
             remaining = rest;
             value
         })
     }
 
     pub fn copy_to(self, destination: &mut [T]) {
-        assert_eq!(
-            destination.len(),
-            self.count,
-            "validated count matches destination"
-        );
+        assert_eq!(destination.len(), self.count, "validated count matches destination");
         let mut remaining = self.bytes;
         for value in destination {
-            let (next, rest) = postcard::take_from_bytes(remaining)
-                .expect("sequence bytes were validated before restoring history");
+            let (next, rest) =
+                postcard::take_from_bytes(remaining).expect("sequence bytes were validated before restoring history");
             *value = next;
             remaining = rest;
         }

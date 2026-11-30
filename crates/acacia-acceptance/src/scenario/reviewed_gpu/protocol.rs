@@ -36,8 +36,8 @@ pub(in crate::scenario) fn read_strict_result(
 fn decode(bytes: &[u8], expected_case: GpuWorkerCase) -> Result<GpuWorkerArtifact, String> {
     let artifact = serde_json::from_slice::<GpuWorkerArtifact>(bytes)
         .map_err(|error| format!("decode GPU worker result: {error}"))?;
-    let canonical = serde_json::to_vec(&artifact)
-        .map_err(|error| format!("canonicalize GPU worker result: {error}"))?;
+    let canonical =
+        serde_json::to_vec(&artifact).map_err(|error| format!("canonicalize GPU worker result: {error}"))?;
     if canonical != bytes {
         return Err("GPU worker result is not canonical JSON".to_owned());
     }
@@ -46,12 +46,8 @@ fn decode(bytes: &[u8], expected_case: GpuWorkerCase) -> Result<GpuWorkerArtifac
 }
 
 #[cfg(test)]
-pub(in crate::scenario) fn publish_worker_result(
-    path: &Path,
-    artifact: &GpuWorkerArtifact,
-) -> Result<(), String> {
-    let bytes = serde_json::to_vec(artifact)
-        .map_err(|error| format!("serialize GPU worker result: {error}"))?;
+pub(in crate::scenario) fn publish_worker_result(path: &Path, artifact: &GpuWorkerArtifact) -> Result<(), String> {
+    let bytes = serde_json::to_vec(artifact).map_err(|error| format!("serialize GPU worker result: {error}"))?;
     if bytes.is_empty() || bytes.len() as u64 > RESULT_LIMIT {
         return Err(format!(
             "GPU worker result size {} is outside 1..={RESULT_LIMIT}",

@@ -36,8 +36,7 @@ impl EditorWindow for SpatialWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());
         gui.load(HOME)?;
-        self.deck
-            .attach(gui, Some(HOME), |window| &mut window.deck)?;
+        self.deck.attach(gui, Some(HOME), |window| &mut window.deck)?;
         gui.on_action(NEW_NAME, |window, _, action| {
             if let Some(text) = action_text(&action)? {
                 window.new_name = text;
@@ -59,12 +58,7 @@ impl EditorWindow for SpatialWindow {
         })
     }
 
-    fn on_asset_opened(
-        &mut self,
-        _window: &WindowHandle,
-        asset: &str,
-        path: &str,
-    ) -> Result<(), String> {
+    fn on_asset_opened(&mut self, _window: &WindowHandle, asset: &str, path: &str) -> Result<(), String> {
         let gui = self.gui.clone().ok_or("The spatial window has no GUI")?;
         self.deck.open_asset(&gui, asset, path)
     }

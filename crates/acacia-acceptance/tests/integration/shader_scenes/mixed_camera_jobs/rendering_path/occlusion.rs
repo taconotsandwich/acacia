@@ -20,15 +20,13 @@ use super::{FACE, FORWARD, author, white};
 const SSAO: Extra = Extra {
     registries: &[],
     setup: |app| {
-        app.add_plugin(AdvancedRenderingPlugin::with_config(
-            AdvancedRenderingConfig {
-                ssao: Some(SsaoConfig {
-                    radius: 1.0,
-                    ..Default::default()
-                }),
+        app.add_plugin(AdvancedRenderingPlugin::with_config(AdvancedRenderingConfig {
+            ssao: Some(SsaoConfig {
+                radius: 1.0,
                 ..Default::default()
-            },
-        ));
+            }),
+            ..Default::default()
+        }));
     },
 };
 
@@ -55,25 +53,20 @@ const OPEN: u32 = 60;
 /// facing it at a slant. Both receive only the explicit uniform sky.
 fn crease_and_open(gpu: &GpuDevice, extra: Extra) -> [[u8; 4]; 2] {
     let (mut app, target, camera3d, _) = world_space_app(gpu, 1, white(), extra);
-    app.world
-        .insert_resource(crate::uniform_sky::uniform_sky(gpu, 0.03));
+    app.world.insert_resource(crate::uniform_sky::uniform_sky(gpu, 0.03));
     // An exposure the sky irradiance shows mid-grey under.
     app.world
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
         .exposure
         .ev100 = -4.0;
-    *app.world
-        .get_component_mut::<GlobalTransform3D>(camera3d)
-        .unwrap() = GlobalTransform3D {
+    *app.world.get_component_mut::<GlobalTransform3D>(camera3d).unwrap() = GlobalTransform3D {
         position: FACE + 4.0 * Vec3::Z,
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
     };
     let material = MaterialId(AssetId::new());
-    app.world
-        .resource_mut::<MaterialStore>()
-        .insert(material, white());
+    app.world.resource_mut::<MaterialStore>().insert(material, white());
     let cube = app.world.spawn();
     app.world.add_component(
         cube,
@@ -201,12 +194,7 @@ fn local_shadow_arrays_occlude_on_both_rendering_paths() {
         return;
     };
     for samples in [1, 4] {
-        for (extra, render_scale) in [
-            (FORWARD, 1.0),
-            (FORWARD, 0.5),
-            (NO_EXTRA, 1.0),
-            (NO_EXTRA, 0.5),
-        ] {
+        for (extra, render_scale) in [(FORWARD, 1.0), (FORWARD, 0.5), (NO_EXTRA, 1.0), (NO_EXTRA, 0.5)] {
             for spot in [false, true] {
                 for layered in [false, true] {
                     let scene = |occluded| {
@@ -258,9 +246,7 @@ fn directional_shadow_pixel(
                 ..Default::default()
             },
         );
-        let config = app
-            .world
-            .resource_mut::<acacia_light3d::shadow::ShadowConfig>();
+        let config = app.world.resource_mut::<acacia_light3d::shadow::ShadowConfig>();
         config.filter = acacia_light3d::shadow::ShadowFilter::Pcss;
         config.depth_bias = 0.0001;
         if blocker_distance.is_none() {
@@ -278,18 +264,10 @@ fn a_larger_sun_softens_a_directional_shadow() {
         return;
     };
     for samples in [1, 4] {
-        for (extra, render_scale) in [
-            (FORWARD, 1.0),
-            (FORWARD, 0.5),
-            (NO_EXTRA, 1.0),
-            (NO_EXTRA, 0.5),
-        ] {
-            let sharp =
-                directional_shadow_pixel(&gpu, samples, render_scale, extra, 0.0, Some(20.0));
-            let soft =
-                directional_shadow_pixel(&gpu, samples, render_scale, extra, 45.0, Some(20.0));
-            let close =
-                directional_shadow_pixel(&gpu, samples, render_scale, extra, 45.0, Some(8.0));
+        for (extra, render_scale) in [(FORWARD, 1.0), (FORWARD, 0.5), (NO_EXTRA, 1.0), (NO_EXTRA, 0.5)] {
+            let sharp = directional_shadow_pixel(&gpu, samples, render_scale, extra, 0.0, Some(20.0));
+            let soft = directional_shadow_pixel(&gpu, samples, render_scale, extra, 45.0, Some(20.0));
+            let close = directional_shadow_pixel(&gpu, samples, render_scale, extra, 45.0, Some(8.0));
             assert_eq!(sharp[3], 255, "the sharp fixture must draw");
             assert_eq!(soft[3], 255, "the soft fixture must draw");
             assert_eq!(close[3], 255, "the close fixture must draw");
@@ -311,21 +289,12 @@ fn directional_pcss_keeps_an_unobstructed_plane_lit() {
         return;
     };
     for samples in [1, 4] {
-        for (extra, render_scale) in [
-            (FORWARD, 1.0),
-            (FORWARD, 0.5),
-            (NO_EXTRA, 1.0),
-            (NO_EXTRA, 0.5),
-        ] {
+        for (extra, render_scale) in [(FORWARD, 1.0), (FORWARD, 0.5), (NO_EXTRA, 1.0), (NO_EXTRA, 0.5)] {
             let sharp = directional_shadow_pixel(&gpu, samples, render_scale, extra, 0.0, None);
             assert_eq!(sharp[3], 255);
-            assert!(
-                sharp[1] >= 128,
-                "the unobstructed surface must be lit: {sharp:?}"
-            );
+            assert!(sharp[1] >= 128, "the unobstructed surface must be lit: {sharp:?}");
             for diameter in [0.53, 5.0, 45.0] {
-                let soft =
-                    directional_shadow_pixel(&gpu, samples, render_scale, extra, diameter, None);
+                let soft = directional_shadow_pixel(&gpu, samples, render_scale, extra, diameter, None);
                 assert_eq!(soft[3], 255);
                 assert!(
                     sharp[1].abs_diff(soft[1]) <= 8,
@@ -351,9 +320,7 @@ fn local_pcss_pixel(
         .resource_mut::<acacia_render::RenderTargetSettings>()
         .render_scale = render_scale;
     local_shadow_scene(&mut app, kind.0, false, kind.1, source_radius);
-    app.world
-        .resource_mut::<acacia_light3d::ShadowConfig>()
-        .filter = acacia_light3d::ShadowFilter::Pcss;
+    app.world.resource_mut::<acacia_light3d::ShadowConfig>().filter = acacia_light3d::ShadowFilter::Pcss;
     if let Some(distance) = blocker_distance {
         super::shadow_occluder(&mut app, FACE + Vec3::new(-distance, 0.0, distance), 1.0);
     }
@@ -366,24 +333,11 @@ fn local_pcss_uses_source_size_and_blocker_separation() {
         return;
     };
     for samples in [1, 4] {
-        for (extra, scale) in [
-            (FORWARD, 1.0),
-            (FORWARD, 0.5),
-            (NO_EXTRA, 1.0),
-            (NO_EXTRA, 0.5),
-        ] {
+        for (extra, scale) in [(FORWARD, 1.0), (FORWARD, 0.5), (NO_EXTRA, 1.0), (NO_EXTRA, 0.5)] {
             for spot in [false, true] {
                 for layered in [false, true] {
                     let scene = |radius, distance| {
-                        local_pcss_pixel(
-                            &gpu,
-                            samples,
-                            scale,
-                            extra,
-                            (spot, layered),
-                            radius,
-                            distance,
-                        )
+                        local_pcss_pixel(&gpu, samples, scale, extra, (spot, layered), radius, distance)
                     };
                     let sharp = scene(0.0, Some(4.0));
                     let soft = scene(3.0, Some(4.0));
@@ -401,10 +355,7 @@ fn local_pcss_uses_source_size_and_blocker_separation() {
                     );
                     let lit = scene(0.0, None);
                     let broad_lit = scene(3.0, None);
-                    assert!(
-                        lit[1] >= 128,
-                        "the unobstructed receiver must be lit: {lit:?}"
-                    );
+                    assert!(lit[1] >= 128, "the unobstructed receiver must be lit: {lit:?}");
                     assert!(
                         lit[1].abs_diff(broad_lit[1]) <= 8,
                         "samples={samples} scale={scale} spot={spot} layered={layered}: unobstructed sharp={lit:?}, soft={broad_lit:?}"

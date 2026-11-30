@@ -5,11 +5,7 @@ use super::*;
 use acacia_editor::presentation::inspector::InspectorRow;
 use acacia_ui_api::UiElementId;
 
-fn binding(
-    app: &App,
-    entity: acacia_core::Entity,
-    name: &str,
-) -> Option<acacia_ui_mount::UiBindingValue> {
+fn binding(app: &App, entity: acacia_core::Entity, name: &str) -> Option<acacia_ui_mount::UiBindingValue> {
     acacia_ui_mount::presentation_binding(
         app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
         acacia_ui_api::UiBindingId::from_name(name),
@@ -38,20 +34,13 @@ fn focused(app: &App) -> Option<UiElementId> {
 fn popup_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.view().is_open_popup(
-        document
-            .resolve(document.element_handle(popup).unwrap())
-            .unwrap(),
-    )
+    document
+        .view()
+        .is_open_popup(document.resolve(document.element_handle(popup).unwrap()).unwrap())
 }
 
 /// The inspector row of `kind`, scrolled into view.
-fn shown_row(
-    app: &mut App,
-    thread: &SessionThread,
-    entity: acacia_core::Entity,
-    kind: &str,
-) -> InspectorRow {
+fn shown_row(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity, kind: &str) -> InspectorRow {
     let rows = fields::panel(thread).rows;
     let index = rows.iter().position(|row| row.editor_kind == kind).unwrap();
     fields::scroll(app, entity, index as f32 * 26.0);
@@ -130,9 +119,7 @@ fn multi_selection_reads_multiple_nodes_and_disables_component_editing() {
     run_until_idle(&mut app);
     assert_eq!(
         binding(&app, entity, "inspector-title"),
-        Some(acacia_ui_mount::UiBindingValue::Text(
-            "Multiple Nodes".into()
-        ))
+        Some(acacia_ui_mount::UiBindingValue::Text("Multiple Nodes".into()))
     );
     for (name, value) in [
         ("inspector-name-readonly", true),
@@ -150,10 +137,7 @@ fn multi_selection_reads_multiple_nodes_and_disables_component_editing() {
     let add = fields::element(&app, entity, &actions, "inspector-add");
     assert!(visible(&app, entity, note));
     assert!(!visible(&app, entity, add));
-    thread
-        .handle()
-        .command(|session| session.clear_selection())
-        .unwrap();
+    thread.handle().command(|session| session.clear_selection()).unwrap();
     run_until_idle(&mut app);
     assert_eq!(
         binding(&app, entity, "inspector-empty"),
@@ -191,10 +175,7 @@ fn component_picker_escape_leaves_the_search_then_closes_and_clears_the_selectio
     let close = menus::point(&app, entity, "component-cancel", None);
     click_at(&mut app, close);
     assert!(!popup_open(&app, entity, "component-picker-popup"));
-    assert_eq!(
-        thread.handle().read().snapshot.selected_node_ids,
-        vec![selected]
-    );
+    assert_eq!(thread.handle().read().snapshot.selected_node_ids, vec![selected]);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -227,10 +208,7 @@ fn component_picker_search_attaches_the_chosen_component_and_closes_on_selection
     assert_eq!(thread.handle().read().snapshot.nodes, before);
     run_until_idle(&mut app);
     open_picker(&mut app, &thread, entity);
-    thread
-        .handle()
-        .command(|session| session.create_node())
-        .unwrap();
+    thread.handle().command(|session| session.create_node()).unwrap();
     run_until_idle(&mut app);
     assert!(!popup_open(&app, entity, "component-picker-popup"));
     app.shutdown().unwrap();
@@ -246,15 +224,9 @@ fn component_picker_heads_its_groups_until_a_search_flattens_them() {
     run_until_idle(&mut app);
     let before = thread.handle().read().snapshot.nodes.clone();
     open_picker(&mut app, &thread, entity);
-    let rows = acacia_editor::presentation::options::component_options(
-        &thread.handle().read().snapshot,
-        "",
-    );
+    let rows = acacia_editor::presentation::options::component_options(&thread.handle().read().snapshot, "");
     let group = &rows[0];
-    assert_eq!(
-        group.kind,
-        acacia_editor::presentation::options::COMPONENT_GROUP_KIND
-    );
+    assert_eq!(group.kind, acacia_editor::presentation::options::COMPONENT_GROUP_KIND);
     let header_key = format!("{}\n{}", group.kind, group.value);
     let header = picker_option(&app, entity, &header_key).expect("the first header");
     let point = hierarchy::center(&app, entity, header);
@@ -331,9 +303,7 @@ fn tab_from_the_name_field_walks_into_the_position_channels() {
 /// number, in that order.
 pub(super) fn mixed() -> (App, SessionThread, acacia_core::Entity) {
     crate::initialize_editor_registry();
-    use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
-    };
+    use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
     let thread = SessionThread::spawn(|| {
         let (_, mut session) = empty_editor().unwrap();
         let mut descriptor = acacia_api_desc::component_descriptor!(
@@ -356,9 +326,7 @@ pub(super) fn mixed() -> (App, SessionThread, acacia_core::Entity) {
             ),
             ("after", FieldType::I64),
         ] {
-            descriptor
-                .fields
-                .push(acacia_api_desc::field_descriptor!(key, key, ty));
+            descriptor.fields.push(acacia_api_desc::field_descriptor!(key, key, ty));
         }
         let mut manifest = acacia_api_manifest::DescriptorManifest::new();
         manifest.components.push(descriptor);
@@ -366,11 +334,7 @@ pub(super) fn mixed() -> (App, SessionThread, acacia_core::Entity) {
         assert!(session.new_world(None).is_success());
         assert!(session.create_node().is_success());
         let node = session.snapshot().selected_node_id;
-        assert!(
-            session
-                .attach_component_to_node(&node, "Mixed")
-                .is_success()
-        );
+        assert!(session.attach_component_to_node(&node, "Mixed").is_success());
         session
     })
     .unwrap();
@@ -383,10 +347,7 @@ pub(super) fn mixed() -> (App, SessionThread, acacia_core::Entity) {
 fn tab_passes_over_inspector_checkboxes_and_dropdowns() {
     let (mut app, thread, entity) = mixed();
     let rows = fields::panel(&thread).rows;
-    let index = rows
-        .iter()
-        .position(|row| row.field_key == "before")
-        .unwrap();
+    let index = rows.iter().position(|row| row.field_key == "before").unwrap();
     fields::scroll(&mut app, entity, index as f32 * 26.0);
     let control = |app: &App, key: &str, local: &str| {
         let row = rows.iter().find(|row| row.field_key == key).unwrap();
@@ -408,11 +369,7 @@ fn tab_passes_over_inspector_checkboxes_and_dropdowns() {
     viewport::keys(&mut app, &[("ShiftLeft", true), ("Tab", true)]);
     viewport::keys(&mut app, &[("Tab", false), ("ShiftLeft", false)]);
     let backward = focused(&app);
-    assert_eq!(
-        (forward, backward),
-        (Some(after), Some(before)),
-        "skipped {skipped:?}"
-    );
+    assert_eq!((forward, backward), (Some(after), Some(before)), "skipped {skipped:?}");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -432,10 +389,7 @@ fn escape_leaves_an_inspector_field_and_keeps_the_selection() {
     assert!(focused(&app).is_some_and(|element| element != name));
     escape(&mut app);
     assert_eq!(focused(&app), None);
-    assert_eq!(
-        thread.handle().read().snapshot.selected_node_ids,
-        vec![selected]
-    );
+    assert_eq!(thread.handle().read().snapshot.selected_node_ids, vec![selected]);
     tab(&mut app);
     assert_eq!(focused(&app), Some(named(&app, entity, "hierarchy-filter")));
     app.shutdown().unwrap();
@@ -447,9 +401,7 @@ fn escape_leaves_an_inspector_field_and_keeps_the_selection() {
 #[test]
 fn the_inspector_keeps_its_scroll_offset_when_the_target_changes() {
     crate::initialize_editor_registry();
-    use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
-    };
+    use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
     let thread = SessionThread::spawn(|| {
         let (_, mut session) = empty_editor().unwrap();
         let mut descriptor = acacia_api_desc::component_descriptor!(

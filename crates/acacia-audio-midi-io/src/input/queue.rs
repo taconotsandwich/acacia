@@ -23,10 +23,7 @@ pub(super) struct Reader {
     pub(super) shared: Arc<Shared>,
 }
 
-pub(super) fn channel(
-    audio: &impl MidiHost,
-    options: MidiInputOptions,
-) -> Result<(Producer, Reader), AudioError> {
+pub(super) fn channel(audio: &impl MidiHost, options: MidiInputOptions) -> Result<(Producer, Reader), AudioError> {
     options.validate()?;
     let runtime = Runtime::new(audio)?;
     let capacity = u64::from(options.capacity);
@@ -101,9 +98,7 @@ impl Producer {
                 byte_count: message.len() as u32,
                 ..info
             };
-            shared
-                .buffered_bytes
-                .fetch_add(message.len() as u64, Ordering::Relaxed);
+            shared.buffered_bytes.fetch_add(message.len() as u64, Ordering::Relaxed);
             // Each free slot reserves one position in ready; only this producer
             // publishes slots, and the reader returns each slot exactly once.
             assert!(ready.push(slot).is_ok());

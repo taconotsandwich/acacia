@@ -58,9 +58,7 @@ fn reads_back(name: &str, text: &str) -> bool {
     };
     let declaration = row
         .declaration_from_value(&value, &arena.0)
-        .unwrap_or_else(|refusal| {
-            panic!("`{name}: {text}` read as a value the row refuses: {refusal:?}")
-        });
+        .unwrap_or_else(|refusal| panic!("`{name}: {text}` read as a value the row refuses: {refusal:?}"));
     let mut written = ComputedStyle::default();
     row.apply(&mut written, &declaration);
     assert!(
@@ -108,12 +106,7 @@ fn initial_values_read_back_as_what_writes_them() {
         .collect();
     assert_eq!(
         unread,
-        [
-            "background-image",
-            "transition-property",
-            "content",
-            "mask-image"
-        ]
+        ["background-image", "transition-property", "content", "mask-image"]
     );
 }
 
@@ -159,19 +152,13 @@ fn authored_values_read_back_as_what_writes_them() {
         ("outline-offset", "-4px"),
         ("text-decoration-line", "line-through"),
         ("background-image", "url(panel.png)"),
-        (
-            "background-image",
-            "linear-gradient(0.5rad, red, black 80%)",
-        ),
+        ("background-image", "linear-gradient(0.5rad, red, black 80%)"),
         (
             "background-image",
             "radial-gradient(circle at 10px 20%, red 10px, blue)",
         ),
         ("background-position", "12px 30%"),
-        (
-            "transform",
-            "translate(10px, 20%) scale(2, 3) rotate(0.5rad)",
-        ),
+        ("transform", "translate(10px, 20%) scale(2, 3) rotate(0.5rad)"),
         ("transform-origin", "10px 80%"),
         ("translate", "5px 10%"),
         ("scale", "1.5"),
@@ -191,10 +178,7 @@ fn authored_values_read_back_as_what_writes_them() {
         ("hit-test-alpha", "0.5"),
         ("filter", "contrast(0.5) brightness(2) blur(3px)"),
         ("box-shadow", "inset 2px 3px 4px -1px red, 1px 1px blue"),
-        (
-            "clip-path",
-            "inset(2px round 40px 30px 20px 10px / 10% 20% 25% 40%)",
-        ),
+        ("clip-path", "inset(2px round 40px 30px 20px 10px / 10% 20% 25% 40%)"),
         ("clip-path", "circle(20px at 10px 50%)"),
         ("clip-path", "ellipse(20px 40% at 10px 50%)"),
         ("clip-path", "polygon(evenodd, 0px 0px, 100% 0px, 50% 100%)"),
@@ -228,10 +212,7 @@ fn authored_values_read_back_as_what_writes_them() {
 fn values_without_a_typed_form_read_as_nothing() {
     for (name, text) in [
         ("text-decoration-line", "underline overline"),
-        (
-            "background-image",
-            "linear-gradient(to top right, red, blue)",
-        ),
+        ("background-image", "linear-gradient(to top right, red, blue)"),
         ("background-position", "right 10px bottom 5px"),
         ("clip-path", "circle(closest-side)"),
         ("scale", "2 3"),
@@ -249,11 +230,7 @@ fn values_without_a_typed_form_read_as_nothing() {
 /// a typed length reaches them under the same bounds the grammar keeps.
 #[test]
 fn outline_lengths_take_typed_pixels() {
-    let px = |value| {
-        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
-            UiLengthPercentage::px(value),
-        ))
-    };
+    let px = |value| UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(value)));
     let width = descriptor_by_name("outline-width").unwrap();
     let offset = descriptor_by_name("outline-offset").unwrap();
     assert_eq!(
@@ -268,9 +245,7 @@ fn outline_lengths_take_typed_pixels() {
         offset.declaration_from_value(&px(-4.0), &[]),
         Ok(CssProperty::OutlineOffset(-4.0))
     );
-    let percent = UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
-        UiLengthPercentage::percent(10.0),
-    ));
+    let percent = UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::percent(10.0)));
     assert_eq!(
         width.declaration_from_value(&percent, &[]),
         Err(UiValueRefusal::UnsupportedValue)

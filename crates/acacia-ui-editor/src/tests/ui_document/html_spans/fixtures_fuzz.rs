@@ -32,13 +32,7 @@ fn randomized_op_sequence_round_trips() {
         let next = match rng.below(6) {
             0 => {
                 let name = attr_names[rng.below(attr_names.len())];
-                set_attribute(
-                    None,
-                    &state,
-                    &target,
-                    name,
-                    &format!("v{}", rng.below(1000)),
-                )
+                set_attribute(None, &state, &target, name, &format!("v{}", rng.below(1000)))
             }
             1 => {
                 let name = attr_names[rng.below(attr_names.len())];
@@ -48,9 +42,7 @@ fn randomized_op_sequence_round_trips() {
             3 => {
                 generated += 1;
                 let fragment = if rng.below(2) == 0 {
-                    format!(
-                        "<label data-acacia-id=\"gen-{generated}\" class=\"gen\">G{generated}</label>"
-                    )
+                    format!("<label data-acacia-id=\"gen-{generated}\" class=\"gen\">G{generated}</label>")
                 } else {
                     format!(
                         "<panel data-acacia-id=\"genp-{generated}\">\n<label data-acacia-id=\"genl-{generated}\">L{generated}</label>\n</panel>"
@@ -83,9 +75,6 @@ fn randomized_op_sequence_round_trips() {
         }
     }
 
-    assert!(
-        applied > 40,
-        "expected many accepted splices, got {applied}"
-    );
+    assert!(applied > 40, "expected many accepted splices, got {applied}");
     check(None, &state).expect("final document is valid");
 }

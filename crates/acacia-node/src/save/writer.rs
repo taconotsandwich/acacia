@@ -13,9 +13,8 @@ pub(super) use acacia_ecs::transform2d::LocalTransform2D;
 pub(super) use acacia_ecs::transform3d::LocalTransform3D;
 #[cfg(feature = "managed-scripting")]
 pub(super) use acacia_script_fields::field_map::{
-    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
-    FieldMapResource, blob_to_value_table, canonicalize_authored_script_table,
-    dynamic_value_to_binary,
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldMapResource,
+    blob_to_value_table, canonicalize_authored_script_table, dynamic_value_to_binary,
 };
 #[cfg(feature = "managed-scripting")]
 pub(super) use acacia_script_fields::managed_script_fields::ManagedScriptFieldReaders;
@@ -70,10 +69,7 @@ pub fn save_node(
     )
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a save records each component's enable bit"
-)]
+#[expect(clippy::disallowed_methods, reason = "a save records each component's enable bit")]
 pub(crate) fn save_node_with_root_policy(
     world: &World,
     registry: &NodeComponentRegistry,
@@ -91,16 +87,9 @@ pub(crate) fn save_node_with_root_policy(
 
     let authored_entities = entities
         .iter()
-        .filter_map(|&entity| {
-            world
-                .get_entity_id(entity)
-                .map(|entity_id| (entity, entity_id))
-        })
+        .filter_map(|&entity| world.get_entity_id(entity).map(|entity_id| (entity, entity_id)))
         .collect::<Vec<_>>();
-    let entity_set: HashSet<Entity> = authored_entities
-        .iter()
-        .map(|(entity, _)| *entity)
-        .collect();
+    let entity_set: HashSet<Entity> = authored_entities.iter().map(|(entity, _)| *entity).collect();
     let root_count = count_roots(world, &authored_entities, &entity_set);
     let valid_root_count = match root_policy {
         RootCountPolicy::ExactlyOne => root_count == 1,
@@ -132,8 +121,7 @@ pub(crate) fn save_node_with_root_policy(
         let lt3d = world
             .get_component::<LocalTransform3D>(entity)
             .map(|transform| *transform);
-        let dimension = node_dimension(world, entity)
-            .ok_or_else(|| missing_dimension_marker_error(uuid, &name))?;
+        let dimension = node_dimension(world, entity).ok_or_else(|| missing_dimension_marker_error(uuid, &name))?;
         #[cfg(feature = "dimension-3d")]
         let mut transform_3d_data: Option<TransformData3D> = None;
         #[cfg(feature = "dimension-2d")]
@@ -246,15 +234,15 @@ pub(crate) fn save_node_with_root_policy(
                 continue;
             };
             if let Some(value) = serialize_fn(world, entity)? {
-                let mut payload = encode_component_payload(&descriptor.component_descriptor, value)
-                    .map_err(|message| NodeError::ComponentDeserialize {
-                        component: descriptor.name.to_string(),
-                        message,
+                let mut payload =
+                    encode_component_payload(&descriptor.component_descriptor, value).map_err(|message| {
+                        NodeError::ComponentDeserialize {
+                            component: descriptor.name.to_string(),
+                            message,
+                        }
                     })?;
                 set_component_table_enabled(
-                    payload
-                        .as_table_mut()
-                        .expect("encoded component is a table"),
+                    payload.as_table_mut().expect("encoded component is a table"),
                     !world.component_is_enableable(descriptor.type_id)
                         || world.is_instance_enabled_by_id(entity, descriptor.type_id, 0),
                 );
@@ -337,13 +325,9 @@ fn collect_reference_table(
     let field_map = world
         .get_resource::<FieldMapResource>()
         .ok_or(NodeError::ReferenceFieldMapRequired { node: node_id })?;
-    let mark = crate::reference_persistence::mark_reachable_node_references(
-        components, scripts, &field_map, registry, &table,
-    )
-    .map_err(|message| NodeError::ReferenceTable {
-        node: node_id,
-        message,
-    })?;
+    let mark =
+        crate::reference_persistence::mark_reachable_node_references(components, scripts, &field_map, registry, &table)
+            .map_err(|message| NodeError::ReferenceTable { node: node_id, message })?;
     let mut serialized = SerializedReferenceTable::new();
     for (rid, entry) in table.iter() {
         if !mark.is_reachable(rid) {
@@ -359,21 +343,12 @@ fn collect_reference_table(
                 node: node_id,
                 message: error.to_string(),
             })?;
-        let serialized_entry = crate::file::SerializedReferenceEntry::new(
-            type_id,
-            payload.fixed().to_vec(),
-            payload.dynamic().clone(),
-        )
-        .map_err(|message| NodeError::ReferenceTable {
-            node: node_id,
-            message,
-        })?;
+        let serialized_entry =
+            crate::file::SerializedReferenceEntry::new(type_id, payload.fixed().to_vec(), payload.dynamic().clone())
+                .map_err(|message| NodeError::ReferenceTable { node: node_id, message })?;
         serialized
             .insert(rid.get(), serialized_entry)
-            .map_err(|message| NodeError::ReferenceTable {
-                node: node_id,
-                message,
-            })?;
+            .map_err(|message| NodeError::ReferenceTable { node: node_id, message })?;
     }
     Ok(serialized)
 }

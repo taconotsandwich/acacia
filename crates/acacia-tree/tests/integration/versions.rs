@@ -5,8 +5,7 @@
 use crate::tree_object;
 use crate::types::TreeQuiet;
 use acacia_tree::{
-    LoadMode, SerializationCallbacks, StoredFields, Table, TreeEnum, TreeError, TreeObject,
-    Upgradable, Value,
+    LoadMode, SerializationCallbacks, StoredFields, Table, TreeEnum, TreeError, TreeObject, Upgradable, Value,
 };
 
 /// The managed `TreeWeather`, whose `Rain` was once `Rainy` and `Drizzle`.
@@ -25,8 +24,7 @@ impl TreeEnum for TreeWeather {
         ("Rain", 1, Self::Rain),
         ("Snow", 2, Self::Snow),
     ];
-    const FORMER: &'static [(&'static str, &'static str)] =
-        &[("Rainy", "Rain"), ("Drizzle", "Rain")];
+    const FORMER: &'static [(&'static str, &'static str)] = &[("Rainy", "Rain"), ("Drizzle", "Rain")];
 
     fn name(self) -> &'static str {
         match self {
@@ -62,11 +60,7 @@ struct TreeRenamed {
     weather: TreeWeather,
 }
 
-tree_object!(
-    TreeRenamed,
-    "Acacia.Engine.Tests.TreeRenamed",
-    [coins, weather]
-);
+tree_object!(TreeRenamed, "Acacia.Engine.Tests.TreeRenamed", [coins, weather]);
 
 /// The managed version-3 `TreeHero`, which records each hook it sees.
 #[derive(Debug)]
@@ -106,8 +100,7 @@ impl Default for TreeHero {
 
 impl Upgradable for TreeHero {
     fn upgrade(&mut self, from_version: i32, stored: &mut StoredFields<'_, '_>) {
-        self.calls
-            .push(format!("upgrade {from_version} level {}", self.level));
+        self.calls.push(format!("upgrade {from_version} level {}", self.level));
         self.names = stored.names().map(String::from).collect();
         if from_version < 2
             && let Some(rank) = stored.try_get::<i32>("rank")
@@ -235,19 +228,13 @@ fn a_newer_stored_version_is_a_strict_error() {
     let error = strict_error::<TreeHero>(&hero_table(4, vec![("level", Value::Integer(9))]));
     assert_eq!(
         (error.path(), error.detail()),
-        (
-            "$version",
-            "version 4 is newer than 3, the newest this build reads."
-        )
+        ("$version", "version 4 is newer than 3, the newest this build reads.")
     );
 }
 
 #[test]
 fn a_newer_version_of_a_nested_value_names_its_path() {
-    let stat = table(vec![
-        ("$version", Value::Integer(5)),
-        ("value", Value::Integer(1)),
-    ]);
+    let stat = table(vec![("$version", Value::Integer(5)), ("value", Value::Integer(1))]);
     let error = strict_error::<TreeHero>(&hero_table(3, vec![("stat", Value::Table(stat))]));
     assert_eq!(error.path(), "stat.$version");
 }
@@ -261,10 +248,7 @@ fn a_newer_stored_version_leaves_a_lenient_read_as_it_was() {
 
 #[test]
 fn a_newer_nested_version_keeps_the_nested_value_in_lenient_mode() {
-    let stat = table(vec![
-        ("$version", Value::Integer(5)),
-        ("value", Value::Integer(1)),
-    ]);
+    let stat = table(vec![("$version", Value::Integer(5)), ("value", Value::Integer(1))]);
     let hero: TreeHero = lenient(&hero_table(
         3,
         vec![("level", Value::Integer(2)), ("stat", Value::Table(stat))],
@@ -282,17 +266,11 @@ fn a_version_is_a_positive_integer() {
 
 #[test]
 fn an_unversioned_type_rejects_a_newer_stored_version() {
-    let stored = table(vec![
-        ("$version", Value::Integer(2)),
-        ("value", Value::Integer(1)),
-    ]);
+    let stored = table(vec![("$version", Value::Integer(2)), ("value", Value::Integer(1))]);
     let error = strict_error::<TreeQuiet>(&stored);
     assert_eq!(
         (error.path(), error.detail()),
-        (
-            "$version",
-            "version 2 is newer than 1, the newest this build reads."
-        )
+        ("$version", "version 2 is newer than 1, the newest this build reads.")
     );
     let quiet: TreeQuiet = lenient(&stored);
     assert_eq!(quiet.value, 1);
@@ -300,10 +278,7 @@ fn an_unversioned_type_rejects_a_newer_stored_version() {
 
 #[test]
 fn a_stored_version_one_reads_on_any_type() {
-    let stored = table(vec![
-        ("$version", Value::Integer(1)),
-        ("value", Value::Integer(3)),
-    ]);
+    let stored = table(vec![("$version", Value::Integer(1)), ("value", Value::Integer(3))]);
     assert_eq!(strict::<TreeQuiet>(&stored).value, 3);
 }
 
@@ -316,10 +291,7 @@ fn an_older_version_without_upgrade_keeps_the_defaults() {
 
 #[test]
 fn an_older_version_without_upgrade_still_rejects_unknown_keys() {
-    let stat = table(vec![
-        ("$version", Value::Integer(1)),
-        ("old", Value::Integer(4)),
-    ]);
+    let stat = table(vec![("$version", Value::Integer(1)), ("old", Value::Integer(4))]);
     let error = strict_error::<TreeHero>(&hero_table(3, vec![("stat", Value::Table(stat))]));
     assert_eq!((error.path(), error.detail()), ("stat.old", "unknown key."));
 }
@@ -357,20 +329,14 @@ fn stored_fields_leave_out_the_reserved_keys() {
 
 #[test]
 fn try_get_reads_by_the_strict_rules() {
-    let hero: TreeHero = strict(&table(vec![
-        ("level", Value::Integer(2)),
-        ("rank", text("4")),
-    ]));
+    let hero: TreeHero = strict(&table(vec![("level", Value::Integer(2)), ("rank", text("4"))]));
     assert_eq!(hero.level, 2);
     assert!(!hero.level_as_text);
 }
 
 #[test]
 fn try_get_reads_strict_in_a_lenient_read_too() {
-    let quiet = table(vec![
-        ("extra", Value::Integer(1)),
-        ("value", Value::Integer(8)),
-    ]);
+    let quiet = table(vec![("extra", Value::Integer(1)), ("value", Value::Integer(8))]);
     let stored = table(vec![("quiet", Value::Table(quiet))]);
     assert!(strict::<TreeHero>(&stored).quiet.is_none());
     assert!(lenient::<TreeHero>(&stored).quiet.is_none());
@@ -385,10 +351,7 @@ fn an_unknown_enum_name_is_left_for_upgrade() {
     ]));
     assert_eq!((hero.mood, hero.level), (TreeWeather::Clear, 3));
     assert!(hero.forecast.is_empty());
-    assert_eq!(
-        (hero.raw_mood.as_deref(), hero.mood_as_enum),
-        (Some("Hail"), false)
-    );
+    assert_eq!((hero.raw_mood.as_deref(), hero.mood_as_enum), (Some("Hail"), false));
 }
 
 #[test]

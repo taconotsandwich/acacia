@@ -155,11 +155,7 @@ mod graph_animation3d_import;
 mod graph_audio;
 #[cfg(all(feature = "harness", feature = "acacia-rendering3d"))]
 mod import_baked_lighting;
-#[cfg(all(
-    feature = "harness",
-    feature = "acacia-graph",
-    feature = "acacia-rendering"
-))]
+#[cfg(all(feature = "harness", feature = "acacia-graph", feature = "acacia-rendering"))]
 mod import_graph_pipeline;
 #[cfg(all(feature = "harness", feature = "acacia-rendering"))]
 mod import_image_algorithm;
@@ -178,11 +174,7 @@ mod import_model_dirty_tracking;
     feature = "acacia-animation3d"
 ))]
 mod import_model_parity;
-#[cfg(all(
-    feature = "harness",
-    feature = "acacia-animation2d",
-    feature = "acacia-animation3d"
-))]
+#[cfg(all(feature = "harness", feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 mod import_sprite;
 #[cfg(all(feature = "harness", feature = "acacia-rendering2d"))]
 mod import_sprite_sheet;
@@ -384,18 +376,10 @@ mod world_view_rendering_environment3d;
 ))]
 mod world_view_rendering_post;
 
-#[cfg(all(
-    feature = "world-view-tests",
-    feature = "acacia-rendering",
-    feature = "acacia-ui"
-))]
+#[cfg(all(feature = "world-view-tests", feature = "acacia-rendering", feature = "acacia-ui"))]
 mod world_view_rendering_ui;
 
-#[cfg(all(
-    feature = "world-view-tests",
-    feature = "acacia-rendering3d",
-    feature = "acacia-ui"
-))]
+#[cfg(all(feature = "world-view-tests", feature = "acacia-rendering3d", feature = "acacia-ui"))]
 mod world_view_rendering3d_ui;
 
 #[cfg(all(

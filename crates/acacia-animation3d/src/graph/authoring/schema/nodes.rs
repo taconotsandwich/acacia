@@ -1,6 +1,6 @@
 use acacia_graph::{
-    DynamicPortPolicy, NodeCapabilities, NodeKindDescriptor, PortCapacity, PortDescriptor,
-    PortDirection, PortFlags, PortOrientation, descriptor,
+    DynamicPortPolicy, NodeCapabilities, NodeKindDescriptor, PortCapacity, PortDescriptor, PortDirection, PortFlags,
+    PortOrientation, descriptor,
 };
 
 use super::super::keys::AnimationGraphDescriptorKeys as Keys;
@@ -95,22 +95,13 @@ fn ports(kind: &str) -> Vec<PortDescriptor> {
             &[(Keys::PORT_MONTAGE_SLOT_SOURCE, "Source")],
             Some(Keys::PORT_MONTAGE_SLOT_POSE),
         ),
-        Keys::NODE_MIRROR => (
-            &[(Keys::PORT_MIRROR_INPUT, "Input")],
-            Some(Keys::PORT_MIRROR_POSE),
-        ),
+        Keys::NODE_MIRROR => (&[(Keys::PORT_MIRROR_INPUT, "Input")], Some(Keys::PORT_MIRROR_POSE)),
         Keys::NODE_IK_TWO_BONE => (
             &[(Keys::PORT_IK_TWO_BONE_INPUT, "Input")],
             Some(Keys::PORT_IK_TWO_BONE_POSE),
         ),
-        Keys::NODE_IK_CHAIN => (
-            &[(Keys::PORT_IK_CHAIN_INPUT, "Input")],
-            Some(Keys::PORT_IK_CHAIN_POSE),
-        ),
-        Keys::NODE_LOOK_AT => (
-            &[(Keys::PORT_LOOK_AT_INPUT, "Input")],
-            Some(Keys::PORT_LOOK_AT_POSE),
-        ),
+        Keys::NODE_IK_CHAIN => (&[(Keys::PORT_IK_CHAIN_INPUT, "Input")], Some(Keys::PORT_IK_CHAIN_POSE)),
+        Keys::NODE_LOOK_AT => (&[(Keys::PORT_LOOK_AT_INPUT, "Input")], Some(Keys::PORT_LOOK_AT_POSE)),
         Keys::NODE_FOOT_PLACEMENT => (
             &[(Keys::PORT_FOOT_PLACEMENT_INPUT, "Input")],
             Some(Keys::PORT_FOOT_PLACEMENT_POSE),
@@ -134,24 +125,12 @@ fn ports(kind: &str) -> Vec<PortDescriptor> {
         })
         .collect();
     if let Some(key) = output {
-        ports.push(port(
-            key,
-            "Pose",
-            PortDirection::Output,
-            true,
-            ports.len() as i32,
-        ));
+        ports.push(port(key, "Pose", PortDirection::Output, true, ports.len() as i32));
     }
     ports
 }
 
-fn port(
-    key: &str,
-    title: &str,
-    direction: PortDirection,
-    multiple: bool,
-    order: i32,
-) -> PortDescriptor {
+fn port(key: &str, title: &str, direction: PortDirection, multiple: bool, order: i32) -> PortDescriptor {
     PortDescriptor {
         reference: descriptor(key).expect("static animation port descriptor"),
         display_name: title.into(),

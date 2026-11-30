@@ -61,11 +61,7 @@ fn the_window_starts_the_one_document_and_keeps_it() {
     panel.click(CLOSE);
     panel.click(OPEN);
     panel.settle_shown(MAX_ORDER, "3");
-    assert_eq!(
-        panel.settings_on_disk(),
-        saved,
-        "opening does not start over"
-    );
+    assert_eq!(panel.settings_on_disk(), saved, "opening does not start over");
     panel.stop();
 }
 
@@ -86,19 +82,12 @@ fn the_settings_round_trip_through_their_panel() {
 
     let saved = panel.settings_on_disk();
     let document: toml_edit::DocumentMut = saved.parse().unwrap();
-    assert_eq!(
-        document["type"].as_str(),
-        Some("acacia.audio.audioreflectsettings")
-    );
+    assert_eq!(document["type"].as_str(), Some("acacia.audio.audioreflectsettings"));
     assert_eq!(document["enabled"].as_bool(), Some(true));
     assert_eq!(document["max_order"].as_integer(), Some(2));
     assert_eq!(document["max_reflections"].as_integer(), Some(8));
     assert_eq!(document["max_distance"].as_float(), Some(12.5));
-    assert_eq!(
-        document["level_db"].as_float(),
-        Some(-6.1),
-        "typed decimals stay"
-    );
+    assert_eq!(document["level_db"].as_float(), Some(-6.1), "typed decimals stay");
 
     panel.click(RELOAD);
     panel.settle_shown(ENABLED, "On");
@@ -124,11 +113,7 @@ fn the_panel_holds_the_settings_to_the_runtimes_limits() {
     panel.type_into(MAX_ORDER, "9");
     panel.click(SAVE);
     panel.settle_diagnostic("max_order");
-    assert_eq!(
-        panel.settings_on_disk(),
-        TEMPLATE,
-        "a refused save leaves the file"
-    );
+    assert_eq!(panel.settings_on_disk(), TEMPLATE, "a refused save leaves the file");
     assert!(panel.editor.shown(DIAGNOSTICS).contains("max_order"));
 
     panel.type_into(MAX_ORDER, "4");

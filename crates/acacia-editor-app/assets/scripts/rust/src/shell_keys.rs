@@ -38,46 +38,36 @@ impl EditorShell {
             })
             .unwrap_or_default();
         let focus_changed = self.update_window_focus(cx, session, window);
-        let focused = cx
-            .resource::<UiPresentationSnapshot>()
-            .and_then(|snapshot| {
-                snapshot
-                    .documents()
-                    .iter()
-                    .find(|document| document.canvas == canvas)
-                    .and_then(|document| document.focused.get())
-            });
+        let focused = cx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
+            snapshot
+                .documents()
+                .iter()
+                .find(|document| document.canvas == canvas)
+                .and_then(|document| document.focused.get())
+        });
         let popup_before = self.menus.popup_open();
         let mut changed = focus_changed
-            | cx.resource_mut::<UiPresentationCommands>()
-                .is_some_and(|mut commands| {
-                    self.menus.frame(
-                        MenuFrame {
-                            now,
-                            presses: &presses,
-                            moved,
-                            focused,
-                        },
-                        &self.elements,
-                        &mut commands,
-                    )
-                });
+            | cx.resource_mut::<UiPresentationCommands>().is_some_and(|mut commands| {
+                self.menus.frame(
+                    MenuFrame {
+                        now,
+                        presses: &presses,
+                        moved,
+                        focused,
+                    },
+                    &self.elements,
+                    &mut commands,
+                )
+            });
         if let Some(window) = window {
             let playing = session.read().snapshot.play_session_state.is_active();
             let live = cx
                 .resource::<UiPresentationSnapshot>()
-                .is_some_and(|snapshot| {
-                    crate::viewport::game_view::GameView::live(&snapshot, &self.elements)
-                });
+                .is_some_and(|snapshot| crate::viewport::game_view::GameView::live(&snapshot, &self.elements));
             if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
-                self.viewport.game.focus_play(
-                    &mut commands,
-                    &self.elements,
-                    window.0,
-                    focused,
-                    playing,
-                    live,
-                );
+                self.viewport
+                    .game
+                    .focus_play(&mut commands, &self.elements, window.0, focused, playing, live);
             }
             self.run_menu_item(cx, session, window);
         }
@@ -117,8 +107,7 @@ impl EditorShell {
                         session.delete_node_selection()
                     }
                 }) {
-                    self.notifications
-                        .report(now, crate::actions::result(result));
+                    self.notifications.report(now, crate::actions::result(result));
                 }
                 changed = true;
             }
@@ -131,8 +120,7 @@ impl EditorShell {
         };
         let windows = cx.resource::<Windows>();
         let windows = windows.as_deref();
-        self.viewport
-            .keyboard(&frames, windows, &snapshot, session, &claimed);
+        self.viewport.keyboard(&frames, windows, &snapshot, session, &claimed);
         if let Some(result) = self.asset_preview.input(&frames, windows, session) {
             self.notifications.report(now, result);
             changed = true;
@@ -154,12 +142,7 @@ impl EditorShell {
     /// Runs the context menu item chosen this frame, and hands the bar menu
     /// item chosen to the window's menus, which run it on the next update,
     /// and asks for that update.
-    pub(super) fn run_menu_item(
-        &mut self,
-        cx: &mut ScriptCtx,
-        session: &SessionHandle,
-        window: WindowId,
-    ) {
+    pub(super) fn run_menu_item(&mut self, cx: &mut ScriptCtx, session: &SessionHandle, window: WindowId) {
         if let Some((popup, command)) = self.menus.take_chosen() {
             let outcome = self.choose_context(cx, session, popup, &command);
             if self.hierarchy.take_component_picker() {

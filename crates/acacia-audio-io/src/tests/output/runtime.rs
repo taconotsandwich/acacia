@@ -21,13 +21,8 @@ fn refused_output_replacement_preserves_published_resources_and_playback() {
     let original = config(8, 1);
     let replacement = config(32, 2);
     let probe = AudioRuntimeControl::new(Default::default());
-    let (measured, _) = AudioOutputStream::open(
-        &replacement,
-        AudioDiagnostics::default(),
-        probe.clone(),
-        None,
-    )
-    .unwrap();
+    let (measured, _) =
+        AudioOutputStream::open(&replacement, AudioDiagnostics::default(), probe.clone(), None).unwrap();
     let required = probe.memory.usage(None).reserved_bytes;
     let probe_memory = probe.memory.clone();
     drop(measured);
@@ -44,13 +39,8 @@ fn refused_output_replacement_preserves_published_resources_and_playback() {
 
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
-    let (stream, resources) = AudioOutputStream::open(
-        &original,
-        AudioDiagnostics::default(),
-        control.clone(),
-        None,
-    )
-    .unwrap();
+    let (stream, resources) =
+        AudioOutputStream::open(&original, AudioDiagnostics::default(), control.clone(), None).unwrap();
     resources
         .commands
         .try_send(RuntimeAudioCommand {
@@ -67,10 +57,7 @@ fn refused_output_replacement_preserves_published_resources_and_playback() {
         .unwrap();
     let previous = control.render_resources().unwrap();
     let before = control.memory.usage(None).reserved_bytes;
-    control
-        .memory
-        .set_limit(None, before + required - 1)
-        .unwrap();
+    control.memory.set_limit(None, before + required - 1).unwrap();
     let mut output = [0.0; 3];
     stream.access.render_into(&mut output).unwrap();
     assert_eq!(output, [0.0, 1.0, 2.0]);
@@ -89,10 +76,7 @@ fn refused_output_replacement_preserves_published_resources_and_playback() {
     assert!(Arc::ptr_eq(&retained.meters, &previous.meters));
     assert!(Arc::ptr_eq(&retained.mix_layout, &previous.mix_layout));
     assert_eq!(retained.limits, previous.limits);
-    assert!(Arc::ptr_eq(
-        &control.output_access().unwrap(),
-        &stream.access
-    ));
+    assert!(Arc::ptr_eq(&control.output_access().unwrap(), &stream.access));
     assert_eq!(resources.clock.current_samples(), 3);
     stream.access.render_into(&mut output).unwrap();
     assert_eq!(output, [3.0, 4.0, 5.0]);
@@ -139,13 +123,8 @@ fn discarded_prepared_output_does_not_publish_temporary_runtime_handles() {
     drop(candidate);
     assert_eq!(control.memory.usage(None).reserved_bytes, 0);
 
-    let (installed, _) = AudioOutputStream::open(
-        &config(8, 1),
-        AudioDiagnostics::default(),
-        control.clone(),
-        None,
-    )
-    .unwrap();
+    let (installed, _) =
+        AudioOutputStream::open(&config(8, 1), AudioDiagnostics::default(), control.clone(), None).unwrap();
     let resources = control.render_resources().unwrap();
     let before = control.memory.usage(None).reserved_bytes;
     let candidate = crate::output::runtime::prepare(
@@ -162,10 +141,7 @@ fn discarded_prepared_output_does_not_publish_temporary_runtime_handles() {
         &control.render_resources().unwrap().meters,
         &resources.meters
     ));
-    assert!(Arc::ptr_eq(
-        &control.output_access().unwrap(),
-        &installed.access
-    ));
+    assert!(Arc::ptr_eq(&control.output_access().unwrap(), &installed.access));
     drop(candidate);
     assert_eq!(control.memory.usage(None).reserved_bytes, before);
     installed.access.render_into(&mut [0.0; 8]).unwrap();

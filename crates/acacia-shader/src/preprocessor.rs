@@ -119,8 +119,7 @@ impl<'a> Preprocessor<'a> {
             } else if is_active {
                 let expanded = expand_defines(line, &defines);
                 let output_line = (self.output_lines.len() + 1) as u32;
-                self.source_map
-                    .push(output_line, file_path.to_string(), source_line);
+                self.source_map.push(output_line, file_path.to_string(), source_line);
                 self.output_lines.push(expanded);
             }
         }
@@ -199,11 +198,7 @@ fn is_valid_define_name(name: &str) -> bool {
 fn parse_ifdef(trimmed: &str) -> Option<&str> {
     let rest = trimmed.strip_prefix("#ifdef ")?;
     let symbol = rest.trim();
-    if symbol.is_empty() {
-        None
-    } else {
-        Some(symbol)
-    }
+    if symbol.is_empty() { None } else { Some(symbol) }
 }
 
 /// Expand `#define` substitutions in a line using word-boundary matching.
@@ -223,12 +218,9 @@ fn replace_word_boundary(text: &str, word: &str, replacement: &str) -> String {
     let word_chars: Vec<char> = word.chars().collect();
     let mut i = 0;
     while i < chars.len() {
-        if i + word_chars.len() <= chars.len()
-            && &chars[i..i + word_chars.len()] == word_chars.as_slice()
-        {
+        if i + word_chars.len() <= chars.len() && &chars[i..i + word_chars.len()] == word_chars.as_slice() {
             let before_ok = i == 0 || !is_word_char(chars[i - 1]);
-            let after_ok =
-                i + word_chars.len() >= chars.len() || !is_word_char(chars[i + word_chars.len()]);
+            let after_ok = i + word_chars.len() >= chars.len() || !is_word_char(chars[i + word_chars.len()]);
             if before_ok && after_ok {
                 result.push_str(replacement);
                 i += word_chars.len();

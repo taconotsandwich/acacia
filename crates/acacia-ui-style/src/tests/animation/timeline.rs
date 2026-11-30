@@ -23,11 +23,7 @@ fn key(offset: f32, value: f32) -> Keyframe {
 /// An opacity track that rises and then falls part way back, so that a run
 /// read backwards is not the same as a run read forwards.
 fn dimming() -> Track {
-    Track::new(
-        animated("opacity"),
-        vec![key(0.0, 0.0), key(0.5, 1.0), key(1.0, 0.25)],
-    )
-    .expect("a track with keys")
+    Track::new(animated("opacity"), vec![key(0.0, 0.0), key(0.5, 1.0), key(1.0, 0.25)]).expect("a track with keys")
 }
 
 /// A one-second linear animation of `track`, run once.
@@ -54,11 +50,8 @@ fn opacity_at(timeline: &Timeline, elapsed_secs: f32) -> Option<f32> {
 
 #[test]
 fn keys_are_kept_in_offset_order_however_they_were_written() {
-    let track = Track::new(
-        animated("opacity"),
-        vec![key(1.0, 0.25), key(0.0, 0.0), key(0.5, 1.0)],
-    )
-    .expect("a track with keys");
+    let track =
+        Track::new(animated("opacity"), vec![key(1.0, 0.25), key(0.0, 0.0), key(0.5, 1.0)]).expect("a track with keys");
     let offsets: Vec<f32> = track.keys().iter().map(|key| key.offset).collect();
     assert_eq!(offsets, [0.0, 0.5, 1.0]);
 }
@@ -79,10 +72,8 @@ fn a_run_moves_from_one_key_to_the_next() {
 
 #[test]
 fn a_track_holds_the_nearest_key_outside_the_ones_it_has() {
-    let timeline = animation(
-        Track::new(animated("opacity"), vec![key(0.25, 0.25), key(0.75, 0.75)])
-            .expect("a track with keys"),
-    );
+    let timeline =
+        animation(Track::new(animated("opacity"), vec![key(0.25, 0.25), key(0.75, 0.75)]).expect("a track with keys"));
     assert_eq!(
         opacity_at(&timeline, 0.0),
         Some(0.25),

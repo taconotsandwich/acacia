@@ -90,13 +90,8 @@ impl Evaluation<'_, '_, '_, '_> {
                 let weight = params.float(config.blend_weight);
                 // A chain is atomic: omitting any member bypasses the solver.
                 if let Some(chain) = ctx.bone_chain(&config.bone_chain) {
-                    let target = ik::soften_chain_target(
-                        ctx.skeleton,
-                        arena.slot(*out),
-                        &chain,
-                        target,
-                        config.soft_reach,
-                    );
+                    let target =
+                        ik::soften_chain_target(ctx.skeleton, arena.slot(*out), &chain, target, config.soft_reach);
                     match config.solver {
                         ChainIKSolver::CCD => ik::solve_ccd_ik(
                             ctx.skeleton,
@@ -133,14 +128,7 @@ impl Evaluation<'_, '_, '_, '_> {
             } => {
                 copy_pose_slot(arena, *input, *out);
                 let target = params.vec3(config.target_param);
-                apply_look_at(
-                    arena.slot_mut(*out),
-                    config,
-                    target,
-                    state,
-                    *state_offset,
-                    ctx,
-                );
+                apply_look_at(arena.slot_mut(*out), config, target, state, *state_offset, ctx);
                 let delta = get_slot_root_motion(slot_root_motion, *input);
                 set_slot_root_motion(slot_root_motion, *out, delta);
                 copy_slot_sampled_clips(slot_sampled_clips, *input, *out);

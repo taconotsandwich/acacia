@@ -3,8 +3,8 @@ use std::collections::HashSet;
 use acacia_core::{Asset, AssetId, Resource};
 use acacia_loader::server::{AssetEvent, AssetServer};
 use acacia_loader::{
-    AssetError, AssetLoader, BinaryCatalog, Catalog, CatalogEntry, ComposableCatalog, Compression,
-    GroupDescriptor, GroupId, Handle, HandleState, LoadContext, MemoryProvider, TomlCatalog,
+    AssetError, AssetLoader, BinaryCatalog, Catalog, CatalogEntry, ComposableCatalog, Compression, GroupDescriptor,
+    GroupId, Handle, HandleState, LoadContext, MemoryProvider, TomlCatalog,
 };
 
 // ---------------------------------------------------------------------------
@@ -25,8 +25,7 @@ impl AssetLoader for TextLoader {
     type Asset = TextAsset;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TextAsset, AssetError> {
-        let content = String::from_utf8(bytes.to_vec())
-            .map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        let content = String::from_utf8(bytes.to_vec()).map_err(|e| AssetError::Deserialize(e.to_string()))?;
         Ok(TextAsset { content })
     }
 
@@ -88,11 +87,7 @@ fn entries_to_toml(entries: &[CatalogEntry], groups: &[GroupDescriptor]) -> Stri
             e.asset_id, e.type_name, e.content_group.0, e.offset, e.compressed_size, e.uncompressed_size,
         ));
         if !e.dependencies.is_empty() {
-            let deps: Vec<String> = e
-                .dependencies
-                .iter()
-                .map(|d| format!("\"{}\"", d))
-                .collect();
+            let deps: Vec<String> = e.dependencies.iter().map(|d| format!("\"{}\"", d)).collect();
             s.push_str(&format!("dependencies = [{}]\n", deps.join(", ")));
         }
         if !e.keys.is_empty() {
@@ -131,10 +126,7 @@ fn wait_for_handle_loaded<T: Asset>(handle: &Handle<T>) {
 /// Validate that a DLC catalog does not change the type_name of any asset
 /// already present in the base catalog. Returns a list of (AssetId, base_type, dlc_type)
 /// for any mismatches found.
-fn validate_type_consistency(
-    base: &dyn Catalog,
-    dlc: &dyn Catalog,
-) -> Vec<(AssetId, String, String)> {
+fn validate_type_consistency(base: &dyn Catalog, dlc: &dyn Catalog) -> Vec<(AssetId, String, String)> {
     let mut mismatches = Vec::new();
     for dlc_entry in dlc.all_entries() {
         if let Some(base_entry) = base.resolve_id(dlc_entry.asset_id)
@@ -153,10 +145,7 @@ fn validate_type_consistency(
 /// Validate that all dependencies declared in the DLC catalog are satisfiable:
 /// each dependency must exist either in the DLC catalog itself or in the base catalog.
 /// Returns a list of (asset_id, missing_dep_id) for unsatisfied dependencies.
-fn validate_dependency_satisfiability(
-    base: &dyn Catalog,
-    dlc: &dyn Catalog,
-) -> Vec<(AssetId, AssetId)> {
+fn validate_dependency_satisfiability(base: &dyn Catalog, dlc: &dyn Catalog) -> Vec<(AssetId, AssetId)> {
     let mut unsatisfied = Vec::new();
     for entry in dlc.all_entries() {
         for dep_id in &entry.dependencies {

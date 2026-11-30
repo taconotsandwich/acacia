@@ -105,10 +105,7 @@ impl DspEffect for Eq {
         let low = Peaking::from_snapshot_state(low)?;
         let rate = low.sample_rate();
         let [sub, air] = match added {
-            Some([sub, air]) => [
-                Peaking::from_snapshot_state(sub)?,
-                Peaking::from_snapshot_state(air)?,
-            ],
+            Some([sub, air]) => [Peaking::from_snapshot_state(sub)?, Peaking::from_snapshot_state(air)?],
             None => [Self::default_band(4, rate), Self::default_band(5, rate)],
         };
         self.bands = [

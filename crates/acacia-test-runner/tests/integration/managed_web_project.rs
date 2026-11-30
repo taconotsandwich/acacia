@@ -8,10 +8,8 @@ use acacia_test_runner::stage_fresh_import_worker;
 #[test]
 #[ignore = "publishes a browser-wasm managed project and executes it in a fresh headless browser"]
 fn managed_cases_execute_in_the_browser_player_with_packed_assets() {
-    let temporary = project_support::QualificationDirectory::new(
-        "ACACIA_MANAGED_WEB_TEST_PROJECT",
-        "managed-test-project",
-    );
+    let temporary =
+        project_support::QualificationDirectory::new("ACACIA_MANAGED_WEB_TEST_PROJECT", "managed-test-project");
     let project = &temporary.project;
     managed_project::create_project(project);
     let manifest_path = project.join("acacia.toml");
@@ -41,10 +39,8 @@ fn managed_cases_execute_in_the_browser_player_with_packed_assets() {
 #[test]
 #[ignore = "publishes a browser-wasm managed project and drains real scheme changes in a fresh headless browser"]
 fn managed_scheme_changes_drain_in_the_browser_player() {
-    let temporary = project_support::QualificationDirectory::new(
-        "ACACIA_MANAGED_WEB_TEST_PROJECT",
-        "managed-test-project",
-    );
+    let temporary =
+        project_support::QualificationDirectory::new("ACACIA_MANAGED_WEB_TEST_PROJECT", "managed-test-project");
     let project = &temporary.project;
     managed_project::create_project(project);
     let manifest_path = project.join("acacia.toml");
@@ -72,10 +68,7 @@ fn managed_scheme_changes_drain_in_the_browser_player() {
         std::fs::write(path, source).unwrap();
     }
     acacia_gpu_test_support::play_project_on_linked_gpu(project);
-    eprintln!(
-        "Managed browser scheme qualification: {}",
-        project.display()
-    );
+    eprintln!("Managed browser scheme qualification: {}", project.display());
     let runner = project_support::runner();
     let cases = runner
         .discover(project, Default::default())
@@ -86,9 +79,7 @@ fn managed_scheme_changes_drain_in_the_browser_player() {
     let mut request = TestRunRequest::new(project);
     request.host = Some(TestHost::Player);
     request.target = TestTarget::Web;
-    let report = runner
-        .run(&request, |_| {})
-        .expect("drain browser scheme changes");
+    let report = runner.run(&request, |_| {}).expect("drain browser scheme changes");
     assert_eq!(report.results.len(), 1, "{report:#?}");
     let result = &report.results[0];
     assert!(result.passed(), "{result:#?}");
@@ -100,10 +91,10 @@ fn managed_scheme_changes_drain_in_the_browser_player() {
         "{result:#?}"
     );
     assert!(
-        result.logs.iter().any(|log| log.level == "error"
-            && log
-                .message
-                .contains("managed scheme case reached the browser console")),
+        result
+            .logs
+            .iter()
+            .any(|log| log.level == "error" && log.message.contains("managed scheme case reached the browser console")),
         "{result:#?}"
     );
 }
@@ -121,10 +112,8 @@ fn managed_2d_camera_frames_are_captured_in_the_browser_player() {
 }
 
 fn capture_camera_frames(two_dimensional: bool) {
-    let temporary = project_support::QualificationDirectory::new(
-        "ACACIA_MANAGED_WEB_TEST_PROJECT",
-        "managed-test-project",
-    );
+    let temporary =
+        project_support::QualificationDirectory::new("ACACIA_MANAGED_WEB_TEST_PROJECT", "managed-test-project");
     let project = &temporary.project;
     managed_project::create_project(project);
     let manifest_path = project.join("acacia.toml");
@@ -194,9 +183,7 @@ fn capture_camera_frames(two_dimensional: bool) {
     request.ids.push(case.id.clone());
     request.host = Some(TestHost::Player);
     request.target = TestTarget::Web;
-    let report = runner
-        .run(&request, |_| {})
-        .expect("capture browser frames");
+    let report = runner.run(&request, |_| {}).expect("capture browser frames");
     assert_eq!(report.results.len(), 1, "{report:#?}");
     let result = &report.results[0];
     assert!(result.passed(), "{result:#?}");
@@ -223,11 +210,7 @@ fn capture_camera_frames(two_dimensional: bool) {
         let path = result
             .artifacts
             .iter()
-            .find(|path| {
-                std::path::Path::new(path)
-                    .file_name()
-                    .is_some_and(|file| file == name)
-            })
+            .find(|path| std::path::Path::new(path).file_name().is_some_and(|file| file == name))
             .unwrap_or_else(|| panic!("missing retained {name}: {result:#?}"));
         let bytes = std::fs::read(path).unwrap();
         let pixels = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
@@ -242,9 +225,7 @@ fn capture_camera_frames(two_dimensional: bool) {
             .filter(|pixel| {
                 pixel[3] != 255
                     || pixel[channel] < 96
-                    || (0..3).any(|other| {
-                        other != channel && u16::from(pixel[channel]) < u16::from(pixel[other]) + 64
-                    })
+                    || (0..3).any(|other| other != channel && u16::from(pixel[channel]) < u16::from(pixel[other]) + 64)
             })
             .count();
         assert_eq!(
@@ -255,8 +236,5 @@ fn capture_camera_frames(two_dimensional: bool) {
         );
         captures.push(bytes);
     }
-    assert_ne!(
-        captures[0], captures[1],
-        "camera mutation reused a stale capture"
-    );
+    assert_ne!(captures[0], captures[1], "camera mutation reused a stale capture");
 }

@@ -29,9 +29,7 @@ fn listener() -> (WebSocketTransport, Arc<Verifier>, Runtime) {
         .with_allowed_origins(vec!["https://game.example".into()])
         .unwrap();
     let verifier = Arc::new(Verifier(AtomicUsize::new(0)));
-    let server =
-        WebSocketTransport::listen("127.0.0.1:0".parse().unwrap(), config, verifier.clone())
-            .unwrap();
+    let server = WebSocketTransport::listen("127.0.0.1:0".parse().unwrap(), config, verifier.clone()).unwrap();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -44,12 +42,8 @@ async fn connect(
     origin: &str,
 ) -> Result<WebSocketStream<TcpStream>, tokio_tungstenite::tungstenite::Error> {
     let stream = TcpStream::connect(address).await.unwrap();
-    let mut request = format!("ws://{address}/game")
-        .into_client_request()
-        .unwrap();
-    request
-        .headers_mut()
-        .insert("Origin", origin.parse().unwrap());
+    let mut request = format!("ws://{address}/game").into_client_request().unwrap();
+    request.headers_mut().insert("Origin", origin.parse().unwrap());
     tokio_tungstenite::client_async(request, stream)
         .await
         .map(|(socket, _)| socket)
@@ -71,17 +65,11 @@ fn authentication(value: u8) -> Bytes {
 
 fn events(server: &mut WebSocketTransport) -> Vec<TransportEvent<u64>> {
     let mut events = Vec::new();
-    server.poll(&mut TransportContext::new(
-        &mut events,
-        Duration::from_secs(2),
-    ));
+    server.poll(&mut TransportContext::new(&mut events, Duration::from_secs(2)));
     events
 }
 
-fn authenticated(
-    server: &mut WebSocketTransport,
-    runtime: &Runtime,
-) -> (WebSocketStream<TcpStream>, u64) {
+fn authenticated(server: &mut WebSocketTransport, runtime: &Runtime) -> (WebSocketStream<TcpStream>, u64) {
     let mut socket = runtime
         .block_on(connect(server.local_addr(), "https://game.example"))
         .unwrap();
@@ -99,13 +87,8 @@ fn authenticated(
 fn principal_survives_connected_and_disconnected_in_one_poll_batch() {
     let (mut server, _, runtime) = listener();
     runtime.block_on(async {
-        let mut socket = connect(server.local_addr(), "https://game.example")
-            .await
-            .unwrap();
-        socket
-            .send(Message::Binary(authentication(7)))
-            .await
-            .unwrap();
+        let mut socket = connect(server.local_addr(), "https://game.example").await.unwrap();
+        socket.send(Message::Binary(authentication(7))).await.unwrap();
         socket.close(None).await.unwrap();
     });
     let deadline = Instant::now() + Duration::from_secs(2);
@@ -129,24 +112,27 @@ fn principal_survives_connected_and_disconnected_in_one_poll_batch() {
 #[test]
 fn full_server_rejects_before_redeeming_ticket_and_recovers_after_disconnect() {
     let (mut server, verifier, runtime) = listener();
-    let peers: Vec<_> = (0..MAX_PEERS)
-        .map(|_| authenticated(&mut server, &runtime))
-        .collect();
+    let peers: Vec<_> = (0..MAX_PEERS).map(|_| authenticated(&mut server, &runtime)).collect();
     let mut rejected = runtime
         .block_on(connect(server.local_addr(), "https://game.example"))
         .unwrap();
     runtime.block_on(async {
         rejected.send(Message::Binary(authentication(7))).await.unwrap();
         let close = tokio::time::timeout(Duration::from_secs(2), rejected.next())
-            .await.unwrap().unwrap().unwrap();
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
         assert!(matches!(close, Message::Close(Some(frame))
             if frame.code == tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode::Again));
     });
     assert_eq!(verifier.0.load(Ordering::Relaxed), MAX_PEERS);
     server.disconnect(peers[0].1);
-    assert!(events(&mut server).iter().any(
-        |event| matches!(event, TransportEvent::Disconnected { conn, .. } if *conn == peers[0].1)
-    ));
+    assert!(
+        events(&mut server)
+            .iter()
+            .any(|event| matches!(event, TransportEvent::Disconnected { conn, .. } if *conn == peers[0].1))
+    );
     let (_socket, _connection) = authenticated(&mut server, &runtime);
     assert_eq!(verifier.0.load(Ordering::Relaxed), MAX_PEERS + 1);
 }
@@ -161,9 +147,7 @@ fn authenticated_websocket_uses_native_frames_and_publishes_principal_first() {
     let assignment = encode_assign_client_id(0x0102_0304_0506_0708);
     assert_eq!(
         assignment.as_ref(),
-        &[
-            128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 1, 1, 2, 3, 4, 5, 6, 7, 8
-        ]
+        &[128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 1, 1, 2, 3, 4, 5, 6, 7, 8]
     );
     server
         .send(conn, ChannelKind::ReliableOrdered, assignment.clone())
@@ -177,9 +161,7 @@ fn authenticated_websocket_uses_native_frames_and_publishes_principal_first() {
     });
     assert_eq!(received.into_data(), assignment);
     let message = frame(0, 0x0102_0304_0506_0708, b"abc");
-    runtime
-        .block_on(socket.send(Message::Binary(message.clone())))
-        .unwrap();
+    runtime.block_on(socket.send(Message::Binary(message.clone()))).unwrap();
     let events = events(&mut server);
     let [TransportEvent::Received { bytes, channel, .. }] = events.as_slice() else {
         panic!("unexpected events {events:?}");
@@ -229,14 +211,9 @@ fn malformed_application_frame_disconnects_without_delivering_payload() {
     let (mut socket, _) = authenticated(&mut server, &runtime);
     let mut bytes = frame(0, 1, b"bad").to_vec();
     bytes[1] = ChannelKind::Unreliable.as_u8();
-    runtime
-        .block_on(socket.send(Message::Binary(bytes.into())))
-        .unwrap();
+    runtime.block_on(socket.send(Message::Binary(bytes.into()))).unwrap();
     let queued = events(&mut server);
-    assert!(matches!(
-        queued.as_slice(),
-        [TransportEvent::Disconnected { .. }]
-    ));
+    assert!(matches!(queued.as_slice(), [TransportEvent::Disconnected { .. }]));
 }
 
 #[test]
@@ -287,16 +264,11 @@ fn tls_websocket_accepts_a_verified_client() {
             .connect(ServerName::try_from("localhost").unwrap(), tcp)
             .await
             .unwrap();
-        let (mut socket, _) = tokio_tungstenite::client_async(
-            format!("wss://localhost:{}/game", server.local_addr().port()),
-            stream,
-        )
-        .await
-        .unwrap();
-        socket
-            .send(Message::Binary(authentication(7)))
-            .await
-            .unwrap();
+        let (mut socket, _) =
+            tokio_tungstenite::client_async(format!("wss://localhost:{}/game", server.local_addr().port()), stream)
+                .await
+                .unwrap();
+        socket.send(Message::Binary(authentication(7))).await.unwrap();
         socket
     });
     assert!(matches!(

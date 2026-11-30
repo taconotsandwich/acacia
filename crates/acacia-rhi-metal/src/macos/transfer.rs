@@ -1,15 +1,14 @@
 use std::{ptr, sync::Arc};
 
 use acacia_rhi::{
-    BufferUsages, CommandPosition, CommandSite, DirectWrite, Extent3d, MemoryIntent, RhiError,
-    RhiResult, TextureAspect, TextureCopyView, TextureDimension, TextureFormat, TransferCommand,
-    TransferPacket,
+    BufferUsages, CommandPosition, CommandSite, DirectWrite, Extent3d, MemoryIntent, RhiError, RhiResult,
+    TextureAspect, TextureCopyView, TextureDimension, TextureFormat, TransferCommand, TransferPacket,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_foundation::{NSRange, NSString};
 use objc2_metal::{
-    MTLBlitCommandEncoder, MTLBlitOption, MTLBuffer, MTLCommandBuffer, MTLCommandEncoder,
-    MTLDevice, MTLOrigin, MTLResourceOptions, MTLSize,
+    MTLBlitCommandEncoder, MTLBlitOption, MTLBuffer, MTLCommandBuffer, MTLCommandEncoder, MTLDevice, MTLOrigin,
+    MTLResourceOptions, MTLSize,
 };
 
 use super::{
@@ -50,17 +49,12 @@ impl MetalDevice {
             .collect();
         let packed_buffer_size = packed_buffer_upload_size(commands.iter().copied())?;
         let packed_buffer = (packed_buffer_size != 0)
-            .then(|| {
-                self.acquire_staging_buffer(packed_buffer_size, "RHI packed write-buffer staging")
-            })
+            .then(|| self.acquire_staging_buffer(packed_buffer_size, "RHI packed write-buffer staging"))
             .transpose()?;
         let mut packed_buffer_offset = 0;
         let mut encoder: Option<Retained<ProtocolObject<dyn MTLBlitCommandEncoder>>> = None;
         for command in commands {
-            if let TransferCommand::WriteTimestamp {
-                query_set,
-                query_index,
-            } = command
+            if let TransferCommand::WriteTimestamp { query_set, query_index } = command
                 && self.stage_timestamps()
             {
                 if let Some(encoder) = encoder.take() {
@@ -72,8 +66,7 @@ impl MetalDevice {
             }
             if let TransferCommand::ResolveQuerySet { query_set, .. } = command
                 && self.stage_timestamps()
-                && self.query_sets.lock().get(*query_set)?.descriptor.ty
-                    == acacia_rhi::QueryType::Timestamp
+                && self.query_sets.lock().get(*query_set)?.descriptor.ty == acacia_rhi::QueryType::Timestamp
             {
                 if let Some(encoder) = encoder.take() {
                     encoder.endEncoding();
@@ -81,12 +74,11 @@ impl MetalDevice {
                 timestamp_ordering.before_resolve(&self.native, command_buffer)?;
             }
             if encoder.is_none() {
-                let next =
-                    command_buffer
-                        .blitCommandEncoder()
-                        .ok_or_else(|| RhiError::DeviceLost {
-                            reason: "Metal could not create a blit encoder".to_string(),
-                        })?;
+                let next = command_buffer
+                    .blitCommandEncoder()
+                    .ok_or_else(|| RhiError::DeviceLost {
+                        reason: "Metal could not create a blit encoder".to_string(),
+                    })?;
                 if let Some(label) = packet.label.as_deref() {
                     next.setLabel(Some(&NSString::from_str(label)));
                 }
@@ -125,35 +117,28 @@ impl MetalDevice {
         staging: &mut Vec<NativeBuffer>,
     ) -> RhiResult<()> {
         match command {
-            TransferCommand::WriteBuffer {
-                buffer,
-                offset,
-                data,
-            } => {
+            TransferCommand::WriteBuffer { buffer, offset, data } => {
                 let destination = self.buffers.lock().get(*buffer)?.clone();
                 if !data.is_empty() {
                     self.transfers.staged_buffer_write(data.len() as u64);
                     let source = packed_buffer.expect("non-empty writes reserve packed staging");
                     let source_offset = align_staging_offset(*packed_buffer_offset)?;
-                    let end = source_offset.checked_add(data.len()).ok_or_else(|| {
-                        RhiError::ResourceExhausted {
+                    let end = source_offset
+                        .checked_add(data.len())
+                        .ok_or_else(|| RhiError::ResourceExhausted {
                             reason: "Metal packed staging offset overflowed".to_string(),
-                        }
-                    })?;
-                    let staged = source.value.bytes(source_offset..end).ok_or_else(|| {
-                        RhiError::ResourceExhausted {
+                        })?;
+                    let staged = source
+                        .value
+                        .bytes(source_offset..end)
+                        .ok_or_else(|| RhiError::ResourceExhausted {
                             reason: "Metal packed staging is shorter than its writes".to_string(),
-                        }
-                    })?;
+                        })?;
                     // SAFETY: the bytes lie inside the packed staging buffer and are as long as
                     // the data; no command reads that buffer until this submission is committed,
                     // and each write takes its own aligned range of it.
                     unsafe {
-                        ptr::copy_nonoverlapping(
-                            data.as_ptr(),
-                            staged.as_ptr().cast::<u8>(),
-                            data.len(),
-                        );
+                        ptr::copy_nonoverlapping(data.as_ptr(), staged.as_ptr().cast::<u8>(), data.len());
                     }
                     // SAFETY: validation proved the destination range, and the staged range was
                     // checked against the packed buffer above.
@@ -178,10 +163,9 @@ impl MetalDevice {
                 let texture = self.textures.lock().get(destination.texture)?.clone();
                 let copy = texture_copy_layout(&texture.descriptor, *destination, *layout, *size)?;
                 let staged = stage_texture_upload(data.len(), copy)?;
-                let source =
-                    self.make_staging_buffer(staged.len, "RHI write-texture staging", |staging| {
-                        staged.write(data, staging)
-                    })?;
+                let source = self.make_staging_buffer(staged.len, "RHI write-texture staging", |staging| {
+                    staged.write(data, staging)
+                })?;
                 self.transfers.staged_texture_write(data.len() as u64);
                 encode_buffer_to_texture(encoder, source.value.argument(), &texture, staged.copy)?;
                 staging.push(source);
@@ -214,8 +198,7 @@ impl MetalDevice {
             } => {
                 let buffer = self.buffers.lock().get(source.buffer)?.clone();
                 let texture = self.textures.lock().get(destination.texture)?.clone();
-                let copy =
-                    texture_copy_layout(&texture.descriptor, *destination, source.layout, *size)?;
+                let copy = texture_copy_layout(&texture.descriptor, *destination, source.layout, *size)?;
                 encode_buffer_to_texture(encoder, buffer.value.argument(), &texture, copy)?;
             }
             TransferCommand::CopyTextureToBuffer {
@@ -225,8 +208,7 @@ impl MetalDevice {
             } => {
                 let texture = self.textures.lock().get(source.texture)?.clone();
                 let buffer = self.buffers.lock().get(destination.buffer)?.clone();
-                let copy =
-                    texture_copy_layout(&texture.descriptor, *source, destination.layout, *size)?;
+                let copy = texture_copy_layout(&texture.descriptor, *source, destination.layout, *size)?;
                 encode_texture_to_buffer(encoder, &texture, buffer.value.argument(), copy)?;
             }
             TransferCommand::CopyTextureToTexture {
@@ -252,11 +234,7 @@ impl MetalDevice {
                     encoded,
                 );
             }
-            TransferCommand::ClearBuffer {
-                buffer,
-                offset,
-                size,
-            } => {
+            TransferCommand::ClearBuffer { buffer, offset, size } => {
                 let buffer = self.buffers.lock().get(*buffer)?.clone();
                 let size = size.unwrap_or(buffer.descriptor.size.saturating_sub(*offset));
                 encoder.fillBuffer_range_value(
@@ -283,15 +261,11 @@ impl MetalDevice {
                     || destination_offset
                         .checked_add(bytes)
                         .is_none_or(|end| end > destination.descriptor.size)
-                    || !destination
-                        .descriptor
-                        .usage
-                        .contains(BufferUsages::QUERY_RESOLVE)
+                    || !destination.descriptor.usage.contains(BufferUsages::QUERY_RESOLVE)
                 {
                     return Err(RhiError::InvalidDescriptor {
                         object: "query resolve",
-                        reason: "query range, destination span, usage or alignment is invalid"
-                            .into(),
+                        reason: "query range, destination span, usage or alignment is invalid".into(),
                     });
                 }
                 // SAFETY: the guard above bounded the nonempty query range,
@@ -317,10 +291,7 @@ impl MetalDevice {
                     }
                 }
             }
-            TransferCommand::WriteTimestamp {
-                query_set,
-                query_index,
-            } => {
+            TransferCommand::WriteTimestamp { query_set, query_index } => {
                 self.encode_blit_timestamp(encoder, *query_set, *query_index)?;
             }
         }
@@ -329,12 +300,7 @@ impl MetalDevice {
 
     /// A staging buffer of `len` bytes that `fill` writes straight into the
     /// shared memory Metal blits from.
-    fn make_staging_buffer(
-        &self,
-        len: usize,
-        label: &str,
-        fill: impl FnOnce(&mut [u8]),
-    ) -> RhiResult<NativeBuffer> {
+    fn make_staging_buffer(&self, len: usize, label: &str, fill: impl FnOnce(&mut [u8])) -> RhiResult<NativeBuffer> {
         if len == 0 {
             return Err(RhiError::InvalidDescriptor {
                 object: "staging buffer",
@@ -342,13 +308,9 @@ impl MetalDevice {
             });
         }
         let buffer = self.acquire_staging_buffer(len, label)?;
-        let mut contents =
-            buffer
-                .value
-                .bytes(0..len)
-                .ok_or_else(|| RhiError::ResourceExhausted {
-                    reason: format!("Metal staging holds fewer than {len} bytes"),
-                })?;
+        let mut contents = buffer.value.bytes(0..len).ok_or_else(|| RhiError::ResourceExhausted {
+            reason: format!("Metal staging holds fewer than {len} bytes"),
+        })?;
         // SAFETY: the bytes lie inside the staging buffer, which no command reads until the
         // caller encodes a blit from it, and nothing else holds a reference into it.
         fill(unsafe { contents.as_mut() });
@@ -414,9 +376,7 @@ impl MetalDevice {
     }
 }
 
-fn packed_buffer_upload_size<'a>(
-    commands: impl IntoIterator<Item = &'a TransferCommand<'a>>,
-) -> RhiResult<usize> {
+fn packed_buffer_upload_size<'a>(commands: impl IntoIterator<Item = &'a TransferCommand<'a>>) -> RhiResult<usize> {
     let mut size = 0_usize;
     for command in commands {
         let TransferCommand::WriteBuffer { data, .. } = command else {
@@ -554,11 +514,7 @@ fn texture_to_texture_extent(
     }
 }
 
-fn logical_copy_extent(
-    descriptor: &acacia_rhi::TextureDescriptor,
-    view: TextureCopyView,
-    size: Extent3d,
-) -> Extent3d {
+fn logical_copy_extent(descriptor: &acacia_rhi::TextureDescriptor, view: TextureCopyView, size: Extent3d) -> Extent3d {
     let width = (descriptor.size.width >> view.mip_level).max(1);
     let height = (descriptor.size.height >> view.mip_level).max(1);
     Extent3d {
@@ -570,14 +526,12 @@ fn logical_copy_extent(
 
 fn blit_option(format: TextureFormat, aspect: TextureAspect) -> MTLBlitOption {
     match (format, aspect) {
-        (
-            TextureFormat::Depth24PlusStencil8 | TextureFormat::Depth32FloatStencil8,
-            TextureAspect::DepthOnly,
-        ) => MTLBlitOption::DepthFromDepthStencil,
-        (
-            TextureFormat::Depth24PlusStencil8 | TextureFormat::Depth32FloatStencil8,
-            TextureAspect::StencilOnly,
-        ) => MTLBlitOption::StencilFromDepthStencil,
+        (TextureFormat::Depth24PlusStencil8 | TextureFormat::Depth32FloatStencil8, TextureAspect::DepthOnly) => {
+            MTLBlitOption::DepthFromDepthStencil
+        }
+        (TextureFormat::Depth24PlusStencil8 | TextureFormat::Depth32FloatStencil8, TextureAspect::StencilOnly) => {
+            MTLBlitOption::StencilFromDepthStencil
+        }
         _ => MTLBlitOption::None,
     }
 }

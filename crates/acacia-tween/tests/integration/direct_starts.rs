@@ -1,8 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
-use acacia_tween::{
-    Tween, TweenClip, TweenClock, TweenError, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
-};
+use acacia_tween::{Tween, TweenClip, TweenClock, TweenError, TweenSettings, TweenTarget, TweenUpdatePhase, runtime};
 use glam::{Quat, Vec3};
 
 fn setup() -> (World, Entity) {
@@ -103,26 +101,17 @@ fn a_direct_start_refuses_what_a_clip_refuses() {
 fn a_direct_start_refuses_a_transform_already_holding_a_bad_value() {
     let (mut world, entity) = setup();
     let settings = TweenSettings::default;
-    world
-        .get_component_mut::<LocalTransform3D>(entity)
-        .unwrap()
-        .position = Vec3::NAN;
+    world.get_component_mut::<LocalTransform3D>(entity).unwrap().position = Vec3::NAN;
     assert_eq!(
         Tween::position(&mut world, entity, Vec3::X, 1., settings()).err(),
         Some(TweenError::MissingBinding)
     );
-    world
-        .get_component_mut::<LocalTransform3D>(entity)
-        .unwrap()
-        .rotation = Quat::from_xyzw(0., 0., 0., 0.);
+    world.get_component_mut::<LocalTransform3D>(entity).unwrap().rotation = Quat::from_xyzw(0., 0., 0., 0.);
     assert_eq!(
         Tween::rotation(&mut world, entity, Quat::IDENTITY, 1., settings()).err(),
         Some(TweenError::MissingBinding)
     );
     // A nonzero rotation too small to square is still one a tween can normalize.
-    world
-        .get_component_mut::<LocalTransform3D>(entity)
-        .unwrap()
-        .rotation = Quat::from_xyzw(0., 0., 0., 1e-30);
+    world.get_component_mut::<LocalTransform3D>(entity).unwrap().rotation = Quat::from_xyzw(0., 0., 0., 1e-30);
     assert!(Tween::rotation(&mut world, entity, Quat::IDENTITY, 1., settings()).is_ok());
 }

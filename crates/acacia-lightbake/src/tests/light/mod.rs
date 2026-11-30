@@ -98,10 +98,7 @@ fn a_directional_light_gives_its_illuminance_times_the_cosine() {
     };
     let mut rng = Pcg32::new(3, 0);
     for _ in 0..1000 {
-        let direction = wide
-            .sample(Vec3::ZERO, Vec3::Y, rng.next_pair())
-            .unwrap()
-            .direction;
+        let direction = wide.sample(Vec3::ZERO, Vec3::Y, rng.next_pair()).unwrap().direction;
         assert!(direction.dot(Vec3::Y) >= 0.1f32.cos() - 1e-6);
     }
 }
@@ -126,10 +123,7 @@ fn a_disc_light_converges_to_its_analytic_irradiance() {
         "{estimate} against {expected}"
     );
     // One-sided: nothing behind the disc.
-    assert!(
-        disc.sample(Vec3::new(0.0, 3.0, 0.0), Vec3::NEG_Y, [0.5, 0.5])
-            .is_none()
-    );
+    assert!(disc.sample(Vec3::new(0.0, 3.0, 0.0), Vec3::NEG_Y, [0.5, 0.5]).is_none());
 }
 
 #[test]
@@ -153,8 +147,5 @@ fn a_rect_light_converges_to_its_analytic_irradiance() {
         "{estimate} against {expected}"
     );
     // Emits along half_u x half_v (here -Y) only.
-    assert!(
-        rect.sample(Vec3::new(0.0, 2.0, 0.0), Vec3::NEG_Y, [0.5, 0.5])
-            .is_none()
-    );
+    assert!(rect.sample(Vec3::new(0.0, 2.0, 0.0), Vec3::NEG_Y, [0.5, 0.5]).is_none());
 }

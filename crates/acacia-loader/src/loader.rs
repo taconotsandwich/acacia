@@ -80,15 +80,11 @@ impl AssetLoader for BytesLoader {
     type Asset = Bytes;
 
     fn resident_footprint(&self, asset: &Bytes) -> crate::ResidentFootprint {
-        crate::ResidentFootprint::Measured(
-            (core::mem::size_of::<Bytes>() + asset.bytes.capacity()) as u64,
-        )
+        crate::ResidentFootprint::Measured((core::mem::size_of::<Bytes>() + asset.bytes.capacity()) as u64)
     }
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Bytes, AssetError> {
-        Ok(Bytes {
-            bytes: bytes.to_vec(),
-        })
+        Ok(Bytes { bytes: bytes.to_vec() })
     }
 
     fn extensions(&self) -> &[&str] {
@@ -113,14 +109,11 @@ impl AssetLoader for TextLoader {
     type Asset = Text;
 
     fn resident_footprint(&self, asset: &Text) -> crate::ResidentFootprint {
-        crate::ResidentFootprint::Measured(
-            (core::mem::size_of::<Text>() + asset.text.capacity()) as u64,
-        )
+        crate::ResidentFootprint::Measured((core::mem::size_of::<Text>() + asset.text.capacity()) as u64)
     }
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Text, AssetError> {
-        let text = String::from_utf8(bytes.to_vec())
-            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        let text = String::from_utf8(bytes.to_vec()).map_err(|err| AssetError::Deserialize(err.to_string()))?;
         Ok(Text { text })
     }
 

@@ -56,10 +56,7 @@ fn reverb_snapshot_rejects_invalid_history_without_partially_restoring() {
         Reverb::new(2, 2000, &acacia_audio_core::AudioMemory::default()).unwrap(),
     ] {
         let unchanged = save(&other);
-        assert_eq!(
-            other.restore_snapshot(&before),
-            Err(DspSnapshotError::InvalidState)
-        );
+        assert_eq!(other.restore_snapshot(&before), Err(DspSnapshotError::InvalidState));
         assert_eq!(save(&other), unchanged);
     }
 }

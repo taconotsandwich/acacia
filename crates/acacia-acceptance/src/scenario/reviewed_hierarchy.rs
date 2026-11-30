@@ -3,8 +3,8 @@ use std::collections::{BTreeSet, VecDeque};
 use acacia_asset::hash_bytes;
 
 use crate::{
-    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit,
-    ObservationValue, ObservedObservation,
+    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit, ObservationValue,
+    ObservedObservation,
 };
 
 mod contract;
@@ -15,15 +15,14 @@ mod multiple_roots;
 mod process;
 
 use contract::{
-    CallbackDropZone, CallbackErrorKind, CallbackStatus, HierarchyCallbackObservation,
-    NodeDimensionProjection, WorldNodeProjection, WorldProjection,
+    CallbackDropZone, CallbackErrorKind, CallbackStatus, HierarchyCallbackObservation, NodeDimensionProjection,
+    WorldNodeProjection, WorldProjection,
 };
 
 const ORDERED_ROOTS: &str = "Camera, World";
 const SUBTREE_UNCHANGED: &str = "equals the recorded original World subtree digest";
 const VALIDATION_ERROR: &str = "typed dimension-validation error";
-const STATE_UNCHANGED: &str =
-    "hierarchy, selection, undo, redo, and world equal their recorded pre-drop projection";
+const STATE_UNCHANGED: &str = "hierarchy, selection, undo, redo, and world equal their recorded pre-drop projection";
 const REVIEWED_DIAGNOSTIC: &str = "exact reviewed public mixed-dimension diagnostic";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -43,9 +42,7 @@ impl ReviewedHierarchyScenario {
         match execution.scenario_id().as_str() {
             "editor-hierarchy-multiple-roots-001" => Ok(Self::MultipleRoots),
             "editor-hierarchy-invalid-dimension-001" => Ok(Self::InvalidDimension),
-            other => Err(format!(
-                "reviewed hierarchy binding does not own execution `{other}`"
-            )),
+            other => Err(format!("reviewed hierarchy binding does not own execution `{other}`")),
         }
     }
 }
@@ -98,10 +95,7 @@ impl AcceptanceWorld {
         self.execute_reviewed_hierarchy(ReviewedHierarchyScenario::InvalidDimension)
     }
 
-    pub fn record_reviewed_hierarchy(
-        &mut self,
-        assertion: ReviewedHierarchyAssertion,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_hierarchy(&mut self, assertion: ReviewedHierarchyAssertion) -> Result<(), String> {
         let observations = match (&self.reviewed_hierarchy.observation, assertion) {
             (
                 Some(ReviewedHierarchyObservation::MultipleRoots(observation)),
@@ -110,10 +104,7 @@ impl AcceptanceWorld {
             (
                 Some(ReviewedHierarchyObservation::MultipleRoots(observation)),
                 ReviewedHierarchyAssertion::WorldSubtree,
-            ) => vec![unitless(
-                "world.subtree-digest",
-                subtree_observation(observation),
-            )],
+            ) => vec![unitless("world.subtree-digest", subtree_observation(observation))],
             (
                 Some(ReviewedHierarchyObservation::MultipleRoots(observation)),
                 ReviewedHierarchyAssertion::CameraSelection,
@@ -124,10 +115,7 @@ impl AcceptanceWorld {
             (
                 Some(ReviewedHierarchyObservation::InvalidDimension(observation)),
                 ReviewedHierarchyAssertion::DimensionError,
-            ) => vec![unitless(
-                "drop.error-class",
-                dimension_error_observation(observation),
-            )],
+            ) => vec![unitless("drop.error-class", dimension_error_observation(observation))],
             (
                 Some(ReviewedHierarchyObservation::InvalidDimension(observation)),
                 ReviewedHierarchyAssertion::RejectedState,
@@ -138,10 +126,7 @@ impl AcceptanceWorld {
             (
                 Some(ReviewedHierarchyObservation::InvalidDimension(observation)),
                 ReviewedHierarchyAssertion::PublicDiagnostic,
-            ) => vec![unitless(
-                "ui.diagnostic",
-                diagnostic_observation(observation),
-            )],
+            ) => vec![unitless("ui.diagnostic", diagnostic_observation(observation))],
             (None, _) => return Err("reviewed hierarchy Then ran before When".to_owned()),
             _ => {
                 return Err(format!(
@@ -153,13 +138,8 @@ impl AcceptanceWorld {
         self.record_hierarchy_observations(observations)
     }
 
-    fn prepare_reviewed_hierarchy(
-        &mut self,
-        expected: ReviewedHierarchyScenario,
-    ) -> Result<(), String> {
-        if self.reviewed_hierarchy.scenario.is_some()
-            || self.reviewed_hierarchy.observation.is_some()
-        {
+    fn prepare_reviewed_hierarchy(&mut self, expected: ReviewedHierarchyScenario) -> Result<(), String> {
+        if self.reviewed_hierarchy.scenario.is_some() || self.reviewed_hierarchy.observation.is_some() {
             return Err("reviewed hierarchy Given executed more than once".to_owned());
         }
         let actual = ReviewedHierarchyScenario::from_world(self)?;
@@ -172,17 +152,13 @@ impl AcceptanceWorld {
             .scope
             .fixture_identity(FixtureSourceKind::Local, fixture::FIXTURE_NAME)?
             .clone();
-        let workspace =
-            FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
+        let workspace = FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
         self.scope.install_fixture(workspace)?;
         self.reviewed_hierarchy.scenario = Some(expected);
         Ok(())
     }
 
-    fn execute_reviewed_hierarchy(
-        &mut self,
-        expected: ReviewedHierarchyScenario,
-    ) -> Result<(), String> {
+    fn execute_reviewed_hierarchy(&mut self, expected: ReviewedHierarchyScenario) -> Result<(), String> {
         let actual = self
             .reviewed_hierarchy
             .scenario
@@ -211,12 +187,8 @@ impl AcceptanceWorld {
         };
         let observation = process::invoke(&mut self.scope, &request)?;
         self.reviewed_hierarchy.observation = Some(match expected {
-            ReviewedHierarchyScenario::MultipleRoots => {
-                ReviewedHierarchyObservation::MultipleRoots(observation)
-            }
-            ReviewedHierarchyScenario::InvalidDimension => {
-                ReviewedHierarchyObservation::InvalidDimension(observation)
-            }
+            ReviewedHierarchyScenario::MultipleRoots => ReviewedHierarchyObservation::MultipleRoots(observation),
+            ReviewedHierarchyScenario::InvalidDimension => ReviewedHierarchyObservation::InvalidDimension(observation),
         });
         Ok(())
     }
@@ -250,10 +222,8 @@ fn ordered_root_observations(
         .nodes
         .iter()
         .filter(|node| {
-            matches!(
-                node.id.as_str(),
-                fixture::CAMERA_ID | fixture::WORLD_ROOT_ID
-            ) && node.parent_id.is_none()
+            matches!(node.id.as_str(), fixture::CAMERA_ID | fixture::WORLD_ROOT_ID)
+                && node.parent_id.is_none()
                 && node.dimension == NodeDimensionProjection::ThreeD
         })
         .collect::<Vec<_>>();
@@ -297,11 +267,7 @@ fn subtree_observation(observation: &HierarchyCallbackObservation) -> Observatio
 }
 
 fn normalized_world_remainder(world: &WorldProjection) -> Result<Vec<WorldNodeProjection>, String> {
-    if !world
-        .nodes
-        .iter()
-        .any(|node| node.id == fixture::WORLD_ROOT_ID)
-    {
+    if !world.nodes.iter().any(|node| node.id == fixture::WORLD_ROOT_ID) {
         return Err("World root is absent from the callback projection".to_owned());
     }
     let mut ids = BTreeSet::from([fixture::WORLD_ROOT_ID.to_owned()]);
@@ -369,10 +335,8 @@ fn rejected_state_observation(observation: &HierarchyCallbackObservation) -> Obs
     if before == after {
         ObservationValue::Text(STATE_UNCHANGED.to_owned())
     } else {
-        let before_digest =
-            projection_digest(&before).unwrap_or_else(|error| format!("unavailable ({error})"));
-        let after_digest =
-            projection_digest(&after).unwrap_or_else(|error| format!("unavailable ({error})"));
+        let before_digest = projection_digest(&before).unwrap_or_else(|error| format!("unavailable ({error})"));
+        let after_digest = projection_digest(&after).unwrap_or_else(|error| format!("unavailable ({error})"));
         ObservationValue::Text(format!(
             "pre-drop projection digest={before_digest}; post-drop projection \
              digest={after_digest}"
@@ -381,15 +345,13 @@ fn rejected_state_observation(observation: &HierarchyCallbackObservation) -> Obs
 }
 
 fn diagnostic_observation(observation: &HierarchyCallbackObservation) -> ObservationValue {
-    ObservationValue::Text(
-        match mixed_dimension::qualify_mixed_dimension_drop(observation) {
-            Ok(_) => REVIEWED_DIAGNOSTIC.to_owned(),
-            Err(error) => format!(
-                "mixed-dimension callback qualification failed: {error}; diagnostics={:?}",
-                observation.appended_diagnostics
-            ),
-        },
-    )
+    ObservationValue::Text(match mixed_dimension::qualify_mixed_dimension_drop(observation) {
+        Ok(_) => REVIEWED_DIAGNOSTIC.to_owned(),
+        Err(error) => format!(
+            "mixed-dimension callback qualification failed: {error}; diagnostics={:?}",
+            observation.appended_diagnostics
+        ),
+    })
 }
 
 fn qualified_text(expected: &str, result: Result<(), String>) -> ObservationValue {
@@ -399,10 +361,7 @@ fn qualified_text(expected: &str, result: Result<(), String>) -> ObservationValu
     })
 }
 
-fn unitless(
-    id: &'static str,
-    value: ObservationValue,
-) -> (&'static str, ObservationUnit, ObservationValue) {
+fn unitless(id: &'static str, value: ObservationValue) -> (&'static str, ObservationUnit, ObservationValue) {
     (id, ObservationUnit::Unitless, value)
 }
 

@@ -11,9 +11,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Render3dCommand) {
         }
         Render3dCommand::CutCamera3D { entity } => {
             if world.is_alive(entity)
-                && world
-                    .get_component::<acacia_render3d::Camera3D>(entity)
-                    .is_some()
+                && world.get_component::<acacia_render3d::Camera3D>(entity).is_some()
                 && let Some(store) = world.get_resource_mut::<acacia_render::ViewHistoryStore>()
             {
                 store.cut_camera(entity);
@@ -67,13 +65,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Render3dCommand) {
     }
 }
 
-fn ensure_camera_overlay_stack(
-    world: &mut acacia_ecs::World,
-) -> &mut acacia_render3d::CameraOverlayStack {
-    if world
-        .get_resource::<acacia_render3d::CameraOverlayStack>()
-        .is_none()
-    {
+fn ensure_camera_overlay_stack(world: &mut acacia_ecs::World) -> &mut acacia_render3d::CameraOverlayStack {
+    if world.get_resource::<acacia_render3d::CameraOverlayStack>().is_none() {
         world.insert_resource(acacia_render3d::CameraOverlayStack::default());
     }
     world.resource_mut::<acacia_render3d::CameraOverlayStack>()

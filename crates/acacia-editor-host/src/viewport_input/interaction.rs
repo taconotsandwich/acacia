@@ -34,9 +34,9 @@ impl ViewportInput {
                     return None;
                 }
                 let start = selected_transform(&session.snapshot());
-                let grabbed = start.as_ref().is_some_and(|(_, transform)| {
-                    render.begin_gizmo_drag(bx as f64, by as f64, *transform)
-                });
+                let grabbed = start
+                    .as_ref()
+                    .is_some_and(|(_, transform)| render.begin_gizmo_drag(bx as f64, by as f64, *transform));
                 if grabbed {
                     self.begin_gizmo_drag(start, (x, y));
                     render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
@@ -52,12 +52,7 @@ impl ViewportInput {
             render.end_gizmo_drag();
             render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
             start.map(|(id, transform)| {
-                session.commit_node_transform(
-                    &id,
-                    transform.position,
-                    transform.rotation,
-                    transform.scale,
-                )
+                session.commit_node_transform(&id, transform.position, transform.rotation, transform.scale)
             })
         }
     }
@@ -71,12 +66,7 @@ impl ViewportInput {
         render.end_gizmo_drag();
         render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
         start.map(|(id, transform)| {
-            session.set_node_transform_preview(
-                &id,
-                transform.position,
-                transform.rotation,
-                transform.scale,
-            )
+            session.set_node_transform_preview(&id, transform.position, transform.rotation, transform.scale)
         })
     }
 
@@ -91,12 +81,7 @@ impl ViewportInput {
         if self.drag_mode() == Some(DragMode::Gizmo) {
             let (transform, id) = render.update_gizmo_drag(bx as f64, by as f64);
             return transform.zip(id).map(|(transform, id)| {
-                session.set_node_transform_preview(
-                    &id,
-                    transform.position,
-                    transform.rotation,
-                    transform.scale,
-                )
+                session.set_node_transform_preview(&id, transform.position, transform.rotation, transform.scale)
             });
         }
         if let Some((mode, dx, dy)) = self.camera_motion(position[0], position[1]) {
@@ -118,12 +103,8 @@ impl ViewportInput {
 pub fn frame_selection(session: &mut EditorSession, render: &RenderCoordinator) {
     if !frame_by_component_editor(session, render) && !render.frame_viewport_selection() {
         let selected = render.selected_viewport_node_id();
-        let ancestor = selected
-            .as_deref()
-            .and_then(|id| session.frameable_node_id(id));
-        let framed_ancestor = ancestor
-            .as_deref()
-            .is_some_and(|id| render.frame_viewport_node(id));
+        let ancestor = selected.as_deref().and_then(|id| session.frameable_node_id(id));
+        let framed_ancestor = ancestor.as_deref().is_some_and(|id| render.frame_viewport_node(id));
         if !framed_ancestor && selected.is_some() {
             session.push_console_entry(ConsoleEntry::info(
                 "Nothing to frame: the selected general node has no transform and no dimensional ancestor to fall back to.",

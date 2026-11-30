@@ -12,11 +12,7 @@ mod pump;
 mod session;
 
 impl NetDriver {
-    pub(crate) fn new(
-        factory: EndpointFactory,
-        cmd_rx: Receiver<NetCommand>,
-        shared: Arc<RuntimeShared>,
-    ) -> Self {
+    pub(crate) fn new(factory: EndpointFactory, cmd_rx: Receiver<NetCommand>, shared: Arc<RuntimeShared>) -> Self {
         Self {
             factory,
             transport: None,

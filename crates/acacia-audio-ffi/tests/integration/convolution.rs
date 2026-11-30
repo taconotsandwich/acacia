@@ -1,11 +1,8 @@
 use acacia_audio::{
-    AudioClip, AudioCommand, AudioConfig, AudioMixer, AudioState, BusId, DspEffectConfig,
-    PlayOptions, SpeakerLayout,
+    AudioClip, AudioCommand, AudioConfig, AudioMixer, AudioState, BusId, DspEffectConfig, PlayOptions, SpeakerLayout,
 };
 use acacia_audio_ffi::conversions::IntoFfi;
-use acacia_audio_ffi::{
-    acacia_audio_effect_get_load_state, acacia_audio_effect_set_impulse_response,
-};
+use acacia_audio_ffi::{acacia_audio_effect_get_load_state, acacia_audio_effect_set_impulse_response};
 use acacia_core::AssetId;
 use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_scripting_core::{
@@ -16,10 +13,7 @@ use acacia_scripting_core::{
 
 #[test]
 fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
-    for source in [
-        SpeakerLayout::surround_7_1_4(),
-        SpeakerLayout::discrete(64).unwrap(),
-    ] {
+    for source in [SpeakerLayout::surround_7_1_4(), SpeakerLayout::discrete(64).unwrap()] {
         let layout = source.speakers().map_or_else(
             || source.clone(),
             |speakers| SpeakerLayout::new(speakers.iter().rev().copied().collect()).unwrap(),
@@ -32,18 +26,10 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
                 ..Default::default()
             };
             let (mut world, receiver) = super::support::audio_world_with_config(config);
-            let samples: Vec<_> = (0..channels)
-                .map(|channel| (channel + 1) as f32 * 0.01)
-                .collect();
-            let clip = AudioClip::buffered(
-                samples.clone().into(),
-                48_000,
-                channels as u16,
-                1,
-                1.0 / 48_000.0,
-            )
-            .with_speaker_layout(source.clone())
-            .unwrap();
+            let samples: Vec<_> = (0..channels).map(|channel| (channel + 1) as f32 * 0.01).collect();
+            let clip = AudioClip::buffered(samples.clone().into(), 48_000, channels as u16, 1, 1.0 / 48_000.0)
+                .with_speaker_layout(source.clone())
+                .unwrap();
             let voice = world
                 .resource_mut::<AudioState>()
                 .play(&clip, &PlayOptions::default())
@@ -54,13 +40,9 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
                 gain_db: 0.0,
             };
             let handle = if bus {
-                world
-                    .resource_mut::<AudioMixer>()
-                    .add_effect(BusId(0), &config)
+                world.resource_mut::<AudioMixer>().add_effect(BusId(0), &config)
             } else {
-                world
-                    .resource_mut::<AudioState>()
-                    .add_effect(voice, &config)
+                world.resource_mut::<AudioState>().add_effect(voice, &config)
             }
             .unwrap();
             while receiver.try_recv().is_ok() {}
@@ -84,12 +66,10 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
             .expect("no world is bound");
             let mut effect = match receiver.recv().unwrap() {
                 AudioCommand::SetBusEffect {
-                    effect: Some(effect),
-                    ..
+                    effect: Some(effect), ..
                 }
                 | AudioCommand::SetVoiceEffect {
-                    effect: Some(effect),
-                    ..
+                    effect: Some(effect), ..
                 } => effect.into_effect(),
                 _ => panic!("prepared convolution command"),
             };
@@ -98,9 +78,7 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
             signal[..channels].fill(1.0);
             effect.process(&mut signal, 3, channels, 48_000, None);
             for (channel, actual) in signal[..channels].iter().enumerate() {
-                let source_channel = source
-                    .speakers()
-                    .map_or(channel, |_| channels - channel - 1);
+                let source_channel = source.speakers().map_or(channel, |_| channels - channel - 1);
                 assert!((actual - samples[source_channel]).abs() < 1e-5);
             }
             assert!(signal[channels..].iter().all(|sample| sample.abs() < 1e-5));

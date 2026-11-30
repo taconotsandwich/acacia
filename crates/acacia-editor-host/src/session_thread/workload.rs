@@ -21,15 +21,8 @@ pub const QUERY_BUDGET: Duration = Duration::from_millis(100);
 pub(crate) fn validate_queries() {
     for route in BURST_QUERIES {
         let spec = route_spec(route).unwrap_or_else(|| panic!("route '{route}' is not registered"));
-        assert_eq!(
-            spec.kind,
-            RouteKind::Query,
-            "route '{route}' is not a query"
-        );
-        assert!(
-            spec.binding.host().is_some(),
-            "route '{route}' is not host bound"
-        );
+        assert_eq!(spec.kind, RouteKind::Query, "route '{route}' is not a query");
+        assert!(spec.binding.host().is_some(), "route '{route}' is not host bound");
     }
 }
 
@@ -45,17 +38,12 @@ fn locked_flag(response: &EditorHostResponse) -> Option<bool> {
 
 #[cfg(feature = "benchmarks")]
 fn spawn_session(recents: PathBuf) -> SessionThread {
-    SessionThread::spawn(move || {
-        EditorSession::default().with_launcher(LauncherService::with_recents_path(recents))
-    })
-    .expect("spawn the query benchmark session")
+    SessionThread::spawn(move || EditorSession::default().with_launcher(LauncherService::with_recents_path(recents)))
+        .expect("spawn the query benchmark session")
 }
 
 #[cfg(test)]
-pub(crate) fn queue_mutating_route(
-    handle: &SessionHandle,
-    route: &'static str,
-) -> Receiver<SessionReply> {
+pub(crate) fn queue_mutating_route(handle: &SessionHandle, route: &'static str) -> Receiver<SessionReply> {
     let (reply, received) = mpsc::channel();
     handle
         .commands
@@ -266,8 +254,7 @@ pub fn measure(recents: PathBuf) -> QueryMeasurements {
         move || {
             let started = std::time::Instant::now();
             queuing.send(()).unwrap();
-            let reply =
-                handle.dispatch_reply(EditorHostRequest::new(api::SCRIPTING_UNLOCK_SCRIPT_RELOAD));
+            let reply = handle.dispatch_reply(EditorHostRequest::new(api::SCRIPTING_UNLOCK_SCRIPT_RELOAD));
             (reply, started.elapsed(), flag.load(Ordering::SeqCst))
         }
     });
@@ -283,8 +270,5 @@ pub fn measure(recents: PathBuf) -> QueryMeasurements {
     assert_eq!(locked_flag(&reply.response), Some(false));
     assert_eq!(reply.hints, vec![EditorRefreshHint::Project]);
     thread.stop().unwrap();
-    QueryMeasurements {
-        latencies,
-        queued_wait,
-    }
+    QueryMeasurements { latencies, queued_wait }
 }

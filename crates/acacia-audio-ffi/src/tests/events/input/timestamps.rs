@@ -42,12 +42,7 @@ fn ffi_reads_preserve_timestamps_and_gap_metadata() {
         assert_eq!(
             // SAFETY: `samples` is writable for the 4 floats passed with it.
             unsafe {
-                crate::device::input::acacia_audio_input_read(
-                    id.0,
-                    samples.as_mut_ptr(),
-                    4,
-                    Out::from(&mut read),
-                )
+                crate::device::input::acacia_audio_input_read(id.0, samples.as_mut_ptr(), 4, Out::from(&mut read))
             },
             StatusCode::Ok
         );
@@ -55,12 +50,7 @@ fn ffi_reads_preserve_timestamps_and_gap_metadata() {
         assert_eq!(
             // SAFETY: `samples` is writable for the 4 floats passed with it.
             unsafe {
-                crate::device::input::acacia_audio_input_read(
-                    id.0,
-                    samples.as_mut_ptr(),
-                    4,
-                    Out::from(&mut read),
-                )
+                crate::device::input::acacia_audio_input_read(id.0, samples.as_mut_ptr(), 4, Out::from(&mut read))
             },
             StatusCode::Ok
         );

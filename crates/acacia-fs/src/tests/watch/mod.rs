@@ -22,9 +22,7 @@ fn queue() -> (mpsc::Sender<Message>, PendingEvents, Instant) {
 #[test]
 fn create_waits_for_a_later_write_suppressed_by_the_debouncer() {
     let (sender, mut pending, start) = queue();
-    sender
-        .send(Message::Activity(vec!["asset".into()], start))
-        .unwrap();
+    sender.send(Message::Activity(vec!["asset".into()], start)).unwrap();
     sender
         .send(Message::Activity(
             vec!["asset".into()],
@@ -104,10 +102,7 @@ fn rename_preserves_both_paths_and_waits_for_destination_writes() {
     let batches = pending.drain(start + Duration::from_millis(700));
     assert_eq!(
         batches[0].as_ref().unwrap()[0].paths,
-        [
-            std::path::PathBuf::from("before"),
-            std::path::PathBuf::from("after")
-        ]
+        [std::path::PathBuf::from("before"), std::path::PathBuf::from("after")]
     );
 }
 
@@ -115,9 +110,7 @@ fn rename_preserves_both_paths_and_waits_for_destination_writes() {
 fn errors_do_not_discard_changes_waiting_for_quiet() {
     let (sender, mut pending, start) = queue();
     sender
-        .send(Message::Batch(Err(vec![notify::Error::generic(
-            "lost events",
-        )])))
+        .send(Message::Batch(Err(vec![notify::Error::generic("lost events")])))
         .unwrap();
     sender
         .send(Message::Batch(Ok(vec![event(
@@ -128,10 +121,7 @@ fn errors_do_not_discard_changes_waiting_for_quiet() {
         .unwrap();
     let batches = pending.drain(start);
     assert_eq!(batches.len(), 1);
-    assert_eq!(
-        batches[0].as_ref().unwrap_err()[0].to_string(),
-        "lost events"
-    );
+    assert_eq!(batches[0].as_ref().unwrap_err()[0].to_string(), "lost events");
     assert_eq!(pending.drain(start + Duration::from_millis(400)).len(), 1);
 }
 
@@ -157,9 +147,7 @@ fn native_watcher_delivers_replacement_and_stops_on_drop() {
     let destination = root.join("asset.txt");
     std::fs::write(&destination, b"old").unwrap();
     let mut watcher = EventWatcher::new(Duration::from_millis(40)).unwrap();
-    watcher
-        .watch(&root, notify::RecursiveMode::Recursive)
-        .unwrap();
+    watcher.watch(&root, notify::RecursiveMode::Recursive).unwrap();
     let replacement = root.join("temporary");
     std::fs::write(&replacement, b"replacement").unwrap();
     std::fs::rename(&replacement, &destination).unwrap();
@@ -173,10 +161,7 @@ fn native_watcher_delivers_replacement_and_stops_on_drop() {
         if found {
             break;
         }
-        assert!(
-            Instant::now() < deadline,
-            "replacement event did not arrive"
-        );
+        assert!(Instant::now() < deadline, "replacement event did not arrive");
         std::thread::sleep(Duration::from_millis(10));
     }
     assert_eq!(std::fs::read(destination).unwrap(), b"replacement");
@@ -192,10 +177,7 @@ fn later_rename_destinations_gate_held_events_before_the_next_batch() {
             .send(Message::Batch(Ok(vec![event(&["a", "b"], rename, start)])))
             .unwrap();
         sender
-            .send(Message::Activity(
-                vec!["b".into()],
-                start + Duration::from_millis(300),
-            ))
+            .send(Message::Activity(vec!["b".into()], start + Duration::from_millis(300)))
             .unwrap();
         assert!(pending.drain(start + Duration::from_millis(400)).is_empty());
         sender
@@ -209,21 +191,12 @@ fn later_rename_destinations_gate_held_events_before_the_next_batch() {
             sender.send(Message::Identity("b".into(), id)).unwrap();
             sender.send(Message::Identity("c".into(), id)).unwrap();
         } else {
-            sender
-                .send(Message::Link(vec!["b".into(), "c".into()]))
-                .unwrap();
+            sender.send(Message::Link(vec!["b".into(), "c".into()])).unwrap();
         }
         sender
-            .send(Message::Activity(
-                vec!["c".into()],
-                start + Duration::from_millis(900),
-            ))
+            .send(Message::Activity(vec!["c".into()], start + Duration::from_millis(900)))
             .unwrap();
-        assert!(
-            pending
-                .drain(start + Duration::from_millis(1000))
-                .is_empty()
-        );
+        assert!(pending.drain(start + Duration::from_millis(1000)).is_empty());
         sender
             .send(Message::Batch(Ok(vec![event(
                 &["b", "c"],
@@ -231,11 +204,7 @@ fn later_rename_destinations_gate_held_events_before_the_next_batch() {
                 start + Duration::from_millis(600),
             )])))
             .unwrap();
-        assert!(
-            pending
-                .drain(start + Duration::from_millis(1299))
-                .is_empty()
-        );
+        assert!(pending.drain(start + Duration::from_millis(1299)).is_empty());
         let batches = pending.drain(start + Duration::from_millis(1300));
         let events = batches[0].as_ref().unwrap();
         assert_eq!(events.len(), 2);
@@ -243,16 +212,10 @@ fn later_rename_destinations_gate_held_events_before_the_next_batch() {
         assert_eq!(events[1].paths[0], Path::new("b"));
 
         sender
-            .send(Message::Activity(
-                vec!["a".into()],
-                start + Duration::from_millis(1400),
-            ))
+            .send(Message::Activity(vec!["a".into()], start + Duration::from_millis(1400)))
             .unwrap();
         sender
-            .send(Message::Activity(
-                vec!["c".into()],
-                start + Duration::from_millis(1700),
-            ))
+            .send(Message::Activity(vec!["c".into()], start + Duration::from_millis(1700)))
             .unwrap();
         sender
             .send(Message::Batch(Ok(vec![event(
@@ -277,10 +240,7 @@ fn a_new_source_path_does_not_overtake_its_held_rename() {
         .send(Message::Batch(Ok(vec![event(&["a", "b"], rename, start)])))
         .unwrap();
     sender
-        .send(Message::Activity(
-            vec!["b".into()],
-            start + Duration::from_millis(600),
-        ))
+        .send(Message::Activity(vec!["b".into()], start + Duration::from_millis(600)))
         .unwrap();
     sender
         .send(Message::Batch(Ok(vec![event(
@@ -304,11 +264,7 @@ fn a_child_event_cannot_overtake_its_held_directory_event() {
     sender
         .send(Message::Batch(Ok(vec![
             event(&["folder"], removed, start),
-            event(
-                &["folder/first"],
-                EventKind::Create(CreateKind::File),
-                start,
-            ),
+            event(&["folder/first"], EventKind::Create(CreateKind::File), start),
             event(&["independent"], EventKind::Create(CreateKind::File), start),
         ])))
         .unwrap();

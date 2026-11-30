@@ -40,18 +40,12 @@ pub(super) enum MappingOwnership {
 }
 
 impl MappingOwnership {
-    pub(super) fn inbound_state(
-        self,
-        domain: InboundEntityDomain,
-    ) -> Option<InboundEntityLeaseState> {
+    pub(super) fn inbound_state(self, domain: InboundEntityDomain) -> Option<InboundEntityLeaseState> {
         match self {
-            Self::Inbound {
-                active,
-                reserved: _,
-            } if active & domain.bit() != 0 => Some(InboundEntityLeaseState::Active),
-            Self::Inbound { reserved, .. } if reserved & domain.bit() != 0 => {
-                Some(InboundEntityLeaseState::Reserved)
+            Self::Inbound { active, reserved: _ } if active & domain.bit() != 0 => {
+                Some(InboundEntityLeaseState::Active)
             }
+            Self::Inbound { reserved, .. } if reserved & domain.bit() != 0 => Some(InboundEntityLeaseState::Reserved),
             _ => None,
         }
     }

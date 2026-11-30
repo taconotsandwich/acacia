@@ -197,8 +197,7 @@ fn from_packed_rejects_zero_resolution() {
 
 #[test]
 fn from_packed_rejects_over_max_resolution() {
-    let err =
-        HoleMask::from_packed(MAX_RESOLUTION + 1, Vec::new()).expect_err("over-max must fail");
+    let err = HoleMask::from_packed(MAX_RESOLUTION + 1, Vec::new()).expect_err("over-max must fail");
     assert!(matches!(err, HoleMaskError::InvalidResolution { .. }));
 }
 

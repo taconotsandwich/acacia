@@ -29,10 +29,7 @@ fn registry_entries_are_unique() {
 fn every_module_compiles_once_without_defines() {
     let library = crate::test_support::shader_library();
     let mut names = std::collections::BTreeSet::new();
-    for (key, _) in library
-        .iter()
-        .filter(|(key, _)| key.shader != "vfx_output_depth")
-    {
+    for (key, _) in library.iter().filter(|(key, _)| key.shader != "vfx_output_depth") {
         assert!(key.defines.is_empty(), "{} has no defines", key.shader);
         assert!(names.insert(&key.shader), "{} is baked once", key.shader);
     }

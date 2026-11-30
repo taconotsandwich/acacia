@@ -2,9 +2,7 @@ use super::InputResource;
 use crate::mapping::ActionMapSet;
 use crate::provider::RawInputEvent;
 use crate::rebind::operations::{InputRebind, InputRebindOptions, RebindOperation};
-use crate::rebind::{
-    BindingError, InputBindingSlot, InputCompositePart, RebindRequest, RebindStatus,
-};
+use crate::rebind::{BindingError, InputBindingSlot, InputCompositePart, RebindRequest, RebindStatus};
 use crate::types::{ActionValueType, ControlBindingKind};
 use crate::{ActionValue, InputUser};
 
@@ -27,9 +25,7 @@ impl InputResource {
         };
         let time = self.time;
         let state = self.user_mut(slot.user())?;
-        let handle = state
-            .rebind_operations
-            .begin(slot.clone(), options.conflicts);
+        let handle = state.rebind_operations.begin(slot.clone(), options.conflicts);
         state.rebind.start(
             RebindRequest {
                 action_id: slot.action(),
@@ -44,8 +40,7 @@ impl InputResource {
     }
 
     pub fn rebind_status(&self, handle: InputRebind) -> Option<&RebindStatus> {
-        self.rebind_operation(handle)
-            .map(|operation| &operation.status)
+        self.rebind_operation(handle).map(|operation| &operation.status)
     }
 
     pub fn rebind_candidate(&self, handle: InputRebind) -> Option<&str> {
@@ -60,8 +55,7 @@ impl InputResource {
     }
 
     pub fn rebind_slot(&self, handle: InputRebind) -> Option<&InputBindingSlot> {
-        self.rebind_operation(handle)
-            .map(|operation| &operation.slot)
+        self.rebind_operation(handle).map(|operation| &operation.slot)
     }
 
     pub fn cancel_rebind(&mut self, handle: InputRebind) -> bool {
@@ -78,11 +72,7 @@ impl InputResource {
     }
 
     fn rebind_operation(&self, handle: InputRebind) -> Option<&RebindOperation> {
-        self.user(handle.user)
-            .ok()?
-            .rebind_operations
-            .records
-            .get(&handle.id)
+        self.user(handle.user).ok()?.rebind_operations.records.get(&handle.id)
     }
 
     pub(super) fn advance_rebinds(&mut self) {
@@ -121,38 +111,25 @@ impl InputResource {
             let mut candidates = vec![event.clone()];
             if let Some(device) = self.physical.get(event.device_id) {
                 if slot.part() == InputCompositePart::None
-                    && self.action_maps.action_value_type(slot.action())
-                        == Some(&ActionValueType::Vector2)
-                    && let Some(candidate) = crate::rebind::controls::stick_candidate(
-                        event,
-                        &device.raw,
-                        &mut self.interner,
-                    )
+                    && self.action_maps.action_value_type(slot.action()) == Some(&ActionValueType::Vector2)
+                    && let Some(candidate) =
+                        crate::rebind::controls::stick_candidate(event, &device.raw, &mut self.interner)
                 {
                     candidates.push(candidate);
                 }
                 let interner = &self.interner;
                 candidates.retain(|candidate| {
                     let path = interner.resolve(candidate.control.0).unwrap_or_default();
-                    let previous = crate::rebind::controls::read_stick(
-                        path,
-                        candidate.device_id,
-                        &device.raw,
-                        interner,
-                    )
-                    .map(ActionValue::Vector2)
-                    .unwrap_or_else(|| {
-                        crate::raw_control::resolve_control_value(path, &device.raw, interner)
-                    });
+                    let previous =
+                        crate::rebind::controls::read_stick(path, candidate.device_id, &device.raw, interner)
+                            .map(ActionValue::Vector2)
+                            .unwrap_or_else(|| crate::raw_control::resolve_control_value(path, &device.raw, interner));
                     !candidate_actuated(&previous)
                 });
             }
             let (mut status, consumed, policy) = {
                 let state = self.users.get_mut(handle).expect("allocated user is valid");
-                let id = state
-                    .rebind_operations
-                    .active
-                    .expect("active operation was validated");
+                let id = state.rebind_operations.active.expect("active operation was validated");
                 let policy = state.rebind_operations.records[&id].conflicts;
                 let status = state.rebind.poll(&candidates, &self.interner, self.time);
                 (status, state.rebind.take_consumed(), policy)
@@ -164,9 +141,7 @@ impl InputResource {
             if let RebindStatus::Completed { path } = &status {
                 match self.apply_rebind_candidate(&slot, path, policy) {
                     Ok(swapped) => swapped_with = swapped,
-                    Err(BindingError::Conflict) => {
-                        status = RebindStatus::Rejected { path: path.clone() }
-                    }
+                    Err(BindingError::Conflict) => status = RebindStatus::Rejected { path: path.clone() },
                     Err(_) => status = RebindStatus::Canceled,
                 }
             }
@@ -187,12 +162,7 @@ impl InputResource {
         }
     }
 
-    fn rebind_device_matches(
-        &self,
-        handle: InputUser,
-        slot: &InputBindingSlot,
-        event: &RawInputEvent,
-    ) -> bool {
+    fn rebind_device_matches(&self, handle: InputUser, slot: &InputBindingSlot, event: &RawInputEvent) -> bool {
         if slot.scheme().is_empty() {
             return true;
         }
@@ -216,12 +186,8 @@ impl InputResource {
         };
         for ((id, path), released) in &mut self.rebind_suppression.consumed {
             if *id == event.device_id
-                && let Some(value) = crate::rebind::controls::candidate_for_path(
-                    path,
-                    event,
-                    &device.raw,
-                    &self.interner,
-                )
+                && let Some(value) =
+                    crate::rebind::controls::candidate_for_path(path, event, &device.raw, &self.interner)
                 && !candidate_actuated(&value)
             {
                 *released = true;
@@ -233,19 +199,12 @@ impl InputResource {
         let Some(device) = self.physical.get(event.device_id) else {
             return;
         };
-        self.rebind_suppression
-            .consumed
-            .retain(|(id, path), released| {
-                !(*id == event.device_id
-                    && *released
-                    && crate::rebind::controls::candidate_for_path(
-                        path,
-                        event,
-                        &device.raw,
-                        &self.interner,
-                    )
+        self.rebind_suppression.consumed.retain(|(id, path), released| {
+            !(*id == event.device_id
+                && *released
+                && crate::rebind::controls::candidate_for_path(path, event, &device.raw, &self.interner)
                     .is_some_and(|value| candidate_actuated(&value)))
-            });
+        });
         self.rebind_suppression.refresh_masks();
     }
 }

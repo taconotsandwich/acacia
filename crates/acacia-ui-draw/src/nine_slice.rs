@@ -53,14 +53,8 @@ pub(crate) fn build_nine_slice(
 ) -> NineSliceGeometry {
     // Destination edge widths (px), reduced so opposite edges never overlap.
     let dt = resolve_border_image_width(bi.width.top, bi.slice.top, &style.border_width.top, h);
-    let dr =
-        resolve_border_image_width(bi.width.right, bi.slice.right, &style.border_width.right, w);
-    let db = resolve_border_image_width(
-        bi.width.bottom,
-        bi.slice.bottom,
-        &style.border_width.bottom,
-        h,
-    );
+    let dr = resolve_border_image_width(bi.width.right, bi.slice.right, &style.border_width.right, w);
+    let db = resolve_border_image_width(bi.width.bottom, bi.slice.bottom, &style.border_width.bottom, h);
     let dl = resolve_border_image_width(bi.width.left, bi.slice.left, &style.border_width.left, w);
     let (dt, db) = shrink_pair(dt, db, h);
     let (dl, dr) = shrink_pair(dl, dr, w);
@@ -83,11 +77,7 @@ pub(crate) fn build_nine_slice(
             let is_center = row == 1 && col == 1;
             let pw = (xs[col + 1] - xs[col]).max(0.0);
             let ph = (ys[row + 1] - ys[row]).max(0.0);
-            let (sw, sh) = if is_center && !bi.fill {
-                (0.0, 0.0)
-            } else {
-                (pw, ph)
-            };
+            let (sw, sh) = if is_center && !bi.fill { (0.0, 0.0) } else { (pw, ph) };
             quads[i] = UiTextInstance {
                 position: [xs[col], ys[row]],
                 size: [sw, sh],

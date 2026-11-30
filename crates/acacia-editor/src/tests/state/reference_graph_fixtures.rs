@@ -71,11 +71,7 @@ pub(super) fn graph_reference_component_state() -> (EditorState, String, u64, u6
         contract: contract.clone(),
     };
     let holder = || FieldType::Table {
-        fields: vec![acacia_api_desc::field_descriptor!(
-            "target",
-            "Target",
-            reference()
-        )],
+        fields: vec![acacia_api_desc::field_descriptor!("target", "Target", reference())],
     };
     let aggregate = FieldType::Table {
         fields: vec![
@@ -83,11 +79,7 @@ pub(super) fn graph_reference_component_state() -> (EditorState, String, u64, u6
                 "Holder",
                 "Holder",
                 FieldType::Table {
-                    fields: vec![acacia_api_desc::field_descriptor!(
-                        "Target",
-                        "Target",
-                        reference()
-                    )],
+                    fields: vec![acacia_api_desc::field_descriptor!("Target", "Target", reference())],
                 },
             ),
             acacia_api_desc::field_descriptor!("Weight", "Weight", FieldType::I32),
@@ -153,10 +145,7 @@ pub(super) fn graph_reference_component_state() -> (EditorState, String, u64, u6
 
     let row = |key: &str, value: acacia_binary::Value| {
         acacia_binary::Value::Table(acacia_binary::Table::from_iter([
-            (
-                "Key".to_string(),
-                acacia_binary::Value::String(key.to_string()),
-            ),
+            ("Key".to_string(), acacia_binary::Value::String(key.to_string())),
             ("Value".to_string(), value),
         ]))
     };
@@ -226,11 +215,7 @@ pub(super) fn graph_reference_component_state() -> (EditorState, String, u64, u6
 
 pub(super) fn graph_reference_script_state() -> (EditorState, String, u64, u64) {
     let (mut state, node_id, enemy_id, friendly_id) = graph_reference_component_state();
-    let fields = state
-        .find_component_descriptor("Owner")
-        .unwrap()
-        .fields
-        .clone();
+    let fields = state.find_component_descriptor("Owner").unwrap().fields.clone();
     let mut node = state.nodes.remove(0);
     let owner = node.components.remove("Owner").unwrap();
     node.scripts.insert("Game.OwnerScript".to_string(), owner);
@@ -256,15 +241,9 @@ pub(super) fn graph_reference_script_state() -> (EditorState, String, u64, u64) 
 
 pub(super) fn graph_reference_component_and_script_state() -> (EditorState, String, u64, u64) {
     let (mut state, node_id, enemy_id, friendly_id) = graph_reference_component_state();
-    let fields = state
-        .find_component_descriptor("Owner")
-        .unwrap()
-        .fields
-        .clone();
+    let fields = state.find_component_descriptor("Owner").unwrap().fields.clone();
     let owner = state.nodes[0].components["Owner"].clone();
-    state.nodes[0]
-        .scripts
-        .insert("Game.OwnerScript".to_string(), owner);
+    state.nodes[0].scripts.insert("Game.OwnerScript".to_string(), owner);
     state.set_script_behavior_manifest(
         vec![{
             let mut behavior = ScriptBehaviorEntry::managed(
@@ -280,10 +259,7 @@ pub(super) fn graph_reference_component_and_script_state() -> (EditorState, Stri
         }],
         None,
     );
-    state.set_reference_editor_metadata(direct_reference_metadata(&[
-        "Game.Owner",
-        "Game.OwnerScript",
-    ]));
+    state.set_reference_editor_metadata(direct_reference_metadata(&["Game.Owner", "Game.OwnerScript"]));
     state.rebuild_expanded();
     (state, node_id, enemy_id, friendly_id)
 }

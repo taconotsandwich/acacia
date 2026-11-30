@@ -16,15 +16,9 @@ pub(in crate::scenario) enum ManagedWorkerCase {
 impl ManagedWorkerCase {
     pub(in crate::scenario) const fn helper_name(self) -> &'static str {
         match self {
-            Self::AbiReadiness => {
-                "scenario::tests::managed_runtime::abi::managed_abi_readiness_worker"
-            }
-            Self::Lifecycle => {
-                "scenario::tests::managed_runtime::lifecycle::managed_lifecycle_worker"
-            }
-            Self::FieldBoundary => {
-                "scenario::tests::managed_runtime::fields::managed_field_boundary_worker"
-            }
+            Self::AbiReadiness => "scenario::tests::managed_runtime::abi::managed_abi_readiness_worker",
+            Self::Lifecycle => "scenario::tests::managed_runtime::lifecycle::managed_lifecycle_worker",
+            Self::FieldBoundary => "scenario::tests::managed_runtime::fields::managed_field_boundary_worker",
         }
     }
 

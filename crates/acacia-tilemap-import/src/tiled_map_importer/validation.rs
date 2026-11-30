@@ -51,9 +51,7 @@ fn validate_layer_style(name: &str, visible: bool, opacity: f64) -> Result<(), A
         return unsupported(format!("layer '{name}' is hidden"));
     }
     if opacity != 1.0 {
-        return unsupported(format!(
-            "layer '{name}' has opacity {opacity}; only 1.0 is supported"
-        ));
+        return unsupported(format!("layer '{name}' has opacity {opacity}; only 1.0 is supported"));
     }
     Ok(())
 }

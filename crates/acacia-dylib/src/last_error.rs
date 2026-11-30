@@ -34,8 +34,7 @@ pub fn set_last_error(msg: impl Into<String>) {
     } else {
         // SAFETY: only `connect_host` stores here, from a function of this type,
         // and the engine outlives every plugin it loads.
-        let set_error =
-            unsafe { core::mem::transmute::<*mut (), unsafe extern "C" fn(*const c_char)>(host) };
+        let set_error = unsafe { core::mem::transmute::<*mut (), unsafe extern "C" fn(*const c_char)>(host) };
         // SAFETY: `set_error` is the host's own function, and `message` is a
         // NUL-terminated string it copies before returning.
         unsafe { set_error(message.as_ptr()) };

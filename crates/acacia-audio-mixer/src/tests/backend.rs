@@ -9,10 +9,7 @@ fn device_namespace_controls_host_selection_and_rejects_mismatch() {
     let device = format!("{}:device:with:colons", backend.id());
     assert_eq!(host_for(None, Some(&device)).unwrap().id(), default);
     assert_eq!(host_for(Some(backend), None).unwrap().id(), default);
-    let other = AudioBackend::ALL
-        .into_iter()
-        .find(|value| *value != backend)
-        .unwrap();
+    let other = AudioBackend::ALL.into_iter().find(|value| *value != backend).unwrap();
     assert!(
         host_for(Some(other), Some(&device))
             .err()
@@ -54,10 +51,7 @@ fn backend_configuration_round_trips_and_fallback_keeps_the_selected_host() {
             ..Default::default()
         };
         let json = serde_json::to_string(&config).unwrap();
-        assert_eq!(
-            serde_json::from_str::<crate::AudioConfig>(&json).unwrap(),
-            config
-        );
+        assert_eq!(serde_json::from_str::<crate::AudioConfig>(&json).unwrap(), config);
         assert_eq!(
             crate::AudioConfig::from_value_table(&config.to_value_table().unwrap()).unwrap(),
             config
@@ -69,10 +63,7 @@ fn backend_configuration_round_trips_and_fallback_keeps_the_selected_host() {
             output_backend: None,
             ..config
         };
-        assert_eq!(
-            inferred.default_output_config().output_backend,
-            Some(backend)
-        );
+        assert_eq!(inferred.default_output_config().output_backend, Some(backend));
     }
     let config = crate::AudioConfig {
         output_backend: Some(AudioBackend::Wasapi),
@@ -89,8 +80,7 @@ fn inventory_reports_build_support_separately_from_host_availability() {
     assert_eq!(entries.len(), AudioBackend::ALL.len());
     assert_eq!(entries.iter().filter(|entry| entry.is_default).count(), 1);
     for entry in entries {
-        let phase = cfg!(any(target_os = "macos", target_os = "ios"))
-            && entry.backend == AudioBackend::Phase;
+        let phase = cfg!(any(target_os = "macos", target_os = "ios")) && entry.backend == AudioBackend::Phase;
         assert_eq!(entry.compiled, entry.backend.host_id().is_some() || phase);
         if phase {
             assert!(entry.output);

@@ -2,8 +2,8 @@ use acacia_app::{CursorLockMode, FullscreenMode};
 use acacia_ecs::Resource;
 
 use crate::{
-    PRIMARY_WINDOW_ID, WindowCandidateArea, WindowClipboardRequestId, WindowCursorIcon,
-    WindowCursorImage, WindowDescriptor, WindowId,
+    PRIMARY_WINDOW_ID, WindowCandidateArea, WindowClipboardRequestId, WindowCursorIcon, WindowCursorImage,
+    WindowDescriptor, WindowId,
 };
 
 /// Commands the engine can issue to the window backend.
@@ -126,8 +126,7 @@ impl WindowCommands {
     }
 
     pub fn set_size_for(&mut self, id: WindowId, width: u32, height: u32) {
-        self.queue
-            .push(WindowCommand::SetSize { id, width, height });
+        self.queue.push(WindowCommand::SetSize { id, width, height });
     }
 
     pub fn set_min_size_for(&mut self, id: WindowId, size: Option<[u32; 2]>) {
@@ -135,13 +134,11 @@ impl WindowCommands {
     }
 
     pub fn set_maximized_for(&mut self, id: WindowId, maximized: bool) {
-        self.queue
-            .push(WindowCommand::SetMaximized { id, maximized });
+        self.queue.push(WindowCommand::SetMaximized { id, maximized });
     }
 
     pub fn set_document_edited_for(&mut self, id: WindowId, edited: bool) {
-        self.queue
-            .push(WindowCommand::SetDocumentEdited { id, edited });
+        self.queue.push(WindowCommand::SetDocumentEdited { id, edited });
     }
 
     pub fn set_fullscreen(&mut self, mode: FullscreenMode) {
@@ -157,8 +154,7 @@ impl WindowCommands {
     }
 
     pub fn set_resizable_for(&mut self, id: WindowId, resizable: bool) {
-        self.queue
-            .push(WindowCommand::SetResizable { id, resizable });
+        self.queue.push(WindowCommand::SetResizable { id, resizable });
     }
 
     pub fn set_vsync(&mut self, vsync: bool) {
@@ -174,8 +170,7 @@ impl WindowCommands {
     }
 
     pub fn set_cursor_visible_for(&mut self, id: WindowId, visible: bool) {
-        self.queue
-            .push(WindowCommand::SetCursorVisible { id, visible });
+        self.queue.push(WindowCommand::SetCursorVisible { id, visible });
     }
 
     pub fn set_cursor_grab(&mut self, mode: CursorLockMode) {
@@ -203,8 +198,7 @@ impl WindowCommands {
     }
 
     pub fn set_text_input_enabled_for(&mut self, id: WindowId, enabled: bool) {
-        self.queue
-            .push(WindowCommand::SetTextInputEnabled { id, enabled });
+        self.queue.push(WindowCommand::SetTextInputEnabled { id, enabled });
     }
 
     pub fn set_ime_candidate_area(&mut self, area: Option<WindowCandidateArea>) {
@@ -212,8 +206,7 @@ impl WindowCommands {
     }
 
     pub fn set_ime_candidate_area_for(&mut self, id: WindowId, area: Option<WindowCandidateArea>) {
-        self.queue
-            .push(WindowCommand::SetImeCandidateArea { id, area });
+        self.queue.push(WindowCommand::SetImeCandidateArea { id, area });
     }
 
     pub fn close(&mut self) {

@@ -12,14 +12,10 @@ fn request_path(world: &mut AcceptanceWorld) {
 
 #[cucumber::then("its selected route equals the independently reconstructed Dijkstra route")]
 fn route_matches(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_navigation(ReviewedNavigationAssertion::Route),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_navigation(ReviewedNavigationAssertion::Route));
 }
 
 #[cucumber::then("its independently accumulated traversal cost equals the Dijkstra minimum")]
 fn traversal_cost_matches(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_navigation(ReviewedNavigationAssertion::TraversalCost),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_navigation(ReviewedNavigationAssertion::TraversalCost));
 }

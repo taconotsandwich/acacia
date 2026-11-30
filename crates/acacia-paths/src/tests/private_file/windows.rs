@@ -4,8 +4,8 @@ use std::os::windows::io::AsRawHandle;
 use windows_sys::Win32::Foundation::{ERROR_SUCCESS, LocalFree};
 use windows_sys::Win32::Security::Authorization::{GetSecurityInfo, SE_FILE_OBJECT};
 use windows_sys::Win32::Security::{
-    ACCESS_ALLOWED_ACE, ACL, DACL_SECURITY_INFORMATION, EqualSid, GetAce,
-    GetSecurityDescriptorControl, PSECURITY_DESCRIPTOR, SE_DACL_PROTECTED,
+    ACCESS_ALLOWED_ACE, ACL, DACL_SECURITY_INFORMATION, EqualSid, GetAce, GetSecurityDescriptorControl,
+    PSECURITY_DESCRIPTOR, SE_DACL_PROTECTED,
 };
 use windows_sys::Win32::Storage::FileSystem::{FILE_ALL_ACCESS, READ_CONTROL};
 use windows_sys::Win32::System::SystemServices::ACCESS_ALLOWED_ACE_TYPE;
@@ -23,10 +23,7 @@ struct Entry {
 
 /// Whether the DACL of `path` is protected from inheritance, and its entries.
 fn dacl(path: &Path) -> (bool, Vec<Entry>) {
-    let file = OpenOptions::new()
-        .access_mode(READ_CONTROL)
-        .open(path)
-        .unwrap();
+    let file = OpenOptions::new().access_mode(READ_CONTROL).open(path).unwrap();
     let user = CurrentUser::query().unwrap();
     let mut dacl: *mut ACL = std::ptr::null_mut();
     let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
@@ -45,12 +42,7 @@ fn dacl(path: &Path) -> (bool, Vec<Entry>) {
             &mut descriptor,
         )
     };
-    assert_eq!(
-        status,
-        ERROR_SUCCESS,
-        "{}",
-        io::Error::from_raw_os_error(status as i32)
-    );
+    assert_eq!(status, ERROR_SUCCESS, "{}", io::Error::from_raw_os_error(status as i32));
     assert!(!dacl.is_null(), "a null DACL grants everyone everything");
     let mut control = 0;
     let mut revision = 0;
@@ -93,10 +85,7 @@ fn on_windows_the_current_user_alone_is_granted_and_nothing_is_inherited() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("token.json");
 
-    create_private_file(&path)
-        .unwrap()
-        .write_all(b"secret")
-        .unwrap();
+    create_private_file(&path).unwrap().write_all(b"secret").unwrap();
 
     let (protected, entries) = dacl(&path);
     assert!(protected, "the DACL still inherits from the directory");

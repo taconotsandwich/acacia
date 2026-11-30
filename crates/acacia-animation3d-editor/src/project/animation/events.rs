@@ -1,10 +1,7 @@
 use super::view::timeline_number;
 use acacia_editor::state::{AnimationKeyView, AnimationLaneView};
 
-pub(super) fn push_authored_event_lanes(
-    lanes: &mut Vec<AnimationLaneView>,
-    table: &acacia_binary::Table,
-) {
+pub(super) fn push_authored_event_lanes(lanes: &mut Vec<AnimationLaneView>, table: &acacia_binary::Table) {
     let events = |field: &str| {
         let events = table.get(field).and_then(acacia_binary::Value::as_array);
         let events = events.into_iter().flatten();
@@ -36,21 +33,12 @@ pub(in crate::project) fn push_event_lanes(
         .into_iter()
         .map(|(name, start, end)| (name, start, (end - start).max(0.0)))
         .collect();
-    let markers = markers
-        .into_iter()
-        .map(|(name, time)| (name, time, 0.0))
-        .collect();
+    let markers = markers.into_iter().map(|(name, time)| (name, time, 0.0)).collect();
     push_lane(lanes, "tags", "Tags", "AnimationTag", tags);
     push_lane(lanes, "sync-markers", "Sync Markers", "SyncMarker", markers);
 }
 
-fn push_lane(
-    lanes: &mut Vec<AnimationLaneView>,
-    id: &str,
-    name: &str,
-    kind: &str,
-    events: Vec<(String, f32, f32)>,
-) {
+fn push_lane(lanes: &mut Vec<AnimationLaneView>, id: &str, name: &str, kind: &str, events: Vec<(String, f32, f32)>) {
     if events.is_empty() {
         return;
     }

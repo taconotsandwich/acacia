@@ -4,8 +4,7 @@ use acacia_audio_analysis::{AnalysisRecording, AudioAnalyzer, RecordedAnalysisDe
 use acacia_audio_capture_api::RecordedAnalyzerBlock;
 use acacia_audio_capture_api::observations::InputCaptureBuffer;
 use acacia_audio_capture_api::{
-    AnalyzerRecordingState, AnalyzerReplay, AnalyzerTrace, RecordedAnalyzerEvent,
-    RecordedAnalyzerObservation,
+    AnalyzerRecordingState, AnalyzerReplay, AnalyzerTrace, RecordedAnalyzerEvent, RecordedAnalyzerObservation,
 };
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::AudioError;
@@ -36,10 +35,8 @@ pub struct RecordedAnalyzer<D = RecordedAnalyzerDefinition, H = Vec<u8>> {
     pub definition: D,
     pub history: Option<H>,
 }
-pub(crate) type BorrowedAnalyzer<'a> = RecordedAnalyzer<
-    RecordedAnalyzerDefinition<&'a acacia_audio_core::SpeakerLayout>,
-    BorrowedSnapshot<'a>,
->;
+pub(crate) type BorrowedAnalyzer<'a> =
+    RecordedAnalyzer<RecordedAnalyzerDefinition<&'a acacia_audio_core::SpeakerLayout>, BorrowedSnapshot<'a>>;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedAnalyzerCommand {
@@ -53,10 +50,7 @@ impl RecordedAnalyzer {
         let borrowed = Self::borrowed(analyzer)?;
         Some(Self {
             id: borrowed.id,
-            definition: recorded_definition(
-                analyzer.recording()?,
-                acacia_audio_core::SpeakerLayout::clone,
-            )?,
+            definition: recorded_definition(analyzer.recording()?, acacia_audio_core::SpeakerLayout::clone)?,
             history: match borrowed.history {
                 Some(history) => {
                     let mut bytes = Vec::with_capacity(history.byte_len());
@@ -98,41 +92,26 @@ fn recorded_definition<'a, L>(
 ) -> Option<RecordedAnalyzerDefinition<L>> {
     if let Some(recording) = recording.as_any().downcast_ref::<AnalysisRecording>() {
         return Some(match recording.definition() {
-            RecordedAnalysisDefinition::Envelope {
-                options,
-                sample_rate,
-            } => RecordedAnalyzerDefinition::Envelope {
+            RecordedAnalysisDefinition::Envelope { options, sample_rate } => RecordedAnalyzerDefinition::Envelope {
                 options: *options,
                 sample_rate: *sample_rate,
             },
-            RecordedAnalysisDefinition::Loudness {
-                layout,
-                sample_rate,
-            } => RecordedAnalyzerDefinition::Loudness {
+            RecordedAnalysisDefinition::Loudness { layout, sample_rate } => RecordedAnalyzerDefinition::Loudness {
                 layout: keep(layout),
                 sample_rate: *sample_rate,
             },
             #[cfg(feature = "analysis")]
-            RecordedAnalysisDefinition::Spectrum {
-                options,
-                sample_rate,
-            } => RecordedAnalyzerDefinition::Spectrum {
+            RecordedAnalysisDefinition::Spectrum { options, sample_rate } => RecordedAnalyzerDefinition::Spectrum {
                 options: options.clone(),
                 sample_rate: *sample_rate,
             },
             #[cfg(feature = "analysis")]
-            RecordedAnalysisDefinition::ConstantQ {
-                options,
-                sample_rate,
-            } => RecordedAnalyzerDefinition::ConstantQ {
+            RecordedAnalysisDefinition::ConstantQ { options, sample_rate } => RecordedAnalyzerDefinition::ConstantQ {
                 options: options.clone(),
                 sample_rate: *sample_rate,
             },
             #[cfg(feature = "analysis")]
-            RecordedAnalysisDefinition::Onset {
-                options,
-                sample_rate,
-            } => RecordedAnalyzerDefinition::Onset {
+            RecordedAnalysisDefinition::Onset { options, sample_rate } => RecordedAnalyzerDefinition::Onset {
                 options: options.clone(),
                 sample_rate: *sample_rate,
             },
@@ -158,8 +137,8 @@ fn recorded_definition<'a, L>(
     #[cfg(feature = "wav")]
     if let Some(recording) = recording
         .as_any()
-        .downcast_ref::<acacia_audio_mixer::mixer::capture::FileCaptureRecording>(
-    ) {
+        .downcast_ref::<acacia_audio_mixer::mixer::capture::FileCaptureRecording>()
+    {
         let definition = recording.definition();
         return Some(RecordedAnalyzerDefinition::FileCapture {
             layout: keep(&definition.layout),
@@ -173,11 +152,7 @@ fn recorded_definition<'a, L>(
 impl RecordedAnalyzerCommand {
     pub(super) fn capture(command: &AudioCommand) -> Option<Self> {
         let (target, slot, analyzer) = match command {
-            AudioCommand::SetBusAnalyzer {
-                bus,
-                slot,
-                analyzer,
-            } => (EffectTarget::Bus(*bus), *slot, analyzer),
+            AudioCommand::SetBusAnalyzer { bus, slot, analyzer } => (EffectTarget::Bus(*bus), *slot, analyzer),
             AudioCommand::SetVoiceAnalyzer {
                 voice_id,
                 slot,
@@ -208,15 +183,9 @@ impl RecordedAnalyzerCommand {
         Ok(())
     }
 
-    pub(super) fn prepare(
-        self,
-        registry: &mut AnalyzerReplayRegistry,
-    ) -> Result<AudioCommand, AudioError> {
+    pub(super) fn prepare(self, registry: &mut AnalyzerReplayRegistry) -> Result<AudioCommand, AudioError> {
         self.validate()?;
-        let analyzer = self
-            .analyzer
-            .map(|analyzer| registry.prepare(analyzer))
-            .transpose()?;
+        let analyzer = self.analyzer.map(|analyzer| registry.prepare(analyzer)).transpose()?;
         Ok(match self.target {
             EffectTarget::Bus(bus) => AudioCommand::SetBusAnalyzer {
                 bus,
@@ -234,16 +203,14 @@ impl RecordedAnalyzerCommand {
 
 pub(super) fn attach(command: &mut AudioCommand, buffer: Option<&Arc<InputCaptureBuffer>>) {
     let mut attach = |analyzer: &mut Option<Box<dyn AudioAnalyzer>>| {
-        if let Some(recording) = analyzer
-            .as_mut()
-            .and_then(|analyzer| analyzer.recording_mut())
-        {
+        if let Some(recording) = analyzer.as_mut().and_then(|analyzer| analyzer.recording_mut()) {
             recording.replace_trace(buffer.map(AnalyzerTrace::capture));
         }
     };
     match command {
-        AudioCommand::SetBusAnalyzer { analyzer, .. }
-        | AudioCommand::SetVoiceAnalyzer { analyzer, .. } => attach(analyzer),
+        AudioCommand::SetBusAnalyzer { analyzer, .. } | AudioCommand::SetVoiceAnalyzer { analyzer, .. } => {
+            attach(analyzer)
+        }
         AudioCommand::SetBusGraph { graph } => {
             for bus in &mut graph.buses {
                 bus.analyzers.iter_mut().for_each(&mut attach);

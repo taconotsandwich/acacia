@@ -15,8 +15,7 @@ use acacia_physics3d::{Collider3D, ColliderProps3D, Rigidbody3D};
 
 #[cfg(feature = "physics-3d")]
 use super::collision::{
-    ChunkColliderChild, ChunkColliderState, GENERATE_TILEMAP3D_COLLIDERS_SET,
-    generate_tilemap3d_colliders_system,
+    ChunkColliderChild, ChunkColliderState, GENERATE_TILEMAP3D_COLLIDERS_SET, generate_tilemap3d_colliders_system,
 };
 use super::hydration::{Tilemap3DHydrationState, hydrate_tilemap3d_cells_system};
 use super::serde::register_tilemap3d_descriptor;
@@ -46,11 +45,7 @@ impl Plugin for TilemapPlugin3D {
         server.register_loader(Tileset3DLoader);
         server.register_loader(TileData3DLoader);
 
-        app.add_exclusive_system_to_set(
-            Phase::PreRender,
-            HYDRATE_TILEMAP3D_SET,
-            hydrate_tilemap3d_cells_system,
-        );
+        app.add_exclusive_system_to_set(Phase::PreRender, HYDRATE_TILEMAP3D_SET, hydrate_tilemap3d_cells_system);
 
         // The colliders reach the physics step in the next frame's
         // `FixedUpdate`, as with Tilemap2D. `register_component` is

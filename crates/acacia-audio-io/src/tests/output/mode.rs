@@ -20,17 +20,9 @@ fn access() -> (Arc<OutputAccess>, convert::FormatAdapter) {
             },
         })
         .unwrap();
-    let adapter = convert::FormatAdapter::new(
-        consumer.format,
-        consumer.format,
-        &consumer.mix_layout,
-        &consumer.memory,
-    )
-    .unwrap();
-    consumer.activate(
-        101,
-        crate::session::Session::for_clock(&clock).device_epoch(),
-    );
+    let adapter =
+        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout, &consumer.memory).unwrap();
+    consumer.activate(101, crate::session::Session::for_clock(&clock).device_epoch());
     let access = OutputAccess::new(producer, consumer, clock).unwrap();
     access.leave_manual();
     access.pump();
@@ -81,10 +73,9 @@ fn manual_round_trip_preserves_partial_blocks_and_the_realtime_callback_contract
     assert_eq!(output, std::array::from_fn(|frame| (frame + 3) as f32));
     assert_eq!(access.clock.current_samples(), 20);
     assert_eq!(access.clock.output_latency_frames(), 0);
-    access.consumer.activate(
-        102,
-        crate::session::Session::for_clock(&access.clock).device_epoch(),
-    );
+    access
+        .consumer
+        .activate(102, crate::session::Session::for_clock(&access.clock).device_epoch());
     access.leave_manual();
     access.pump();
     let mut output = [0.0; 5];
@@ -106,10 +97,7 @@ fn output_control_refusal_releases_prepared_work_without_changing_clock_mode() {
         .usage(Some(acacia_audio_core::AudioMemoryCategory::Streams))
         .reserved_bytes;
     memory
-        .set_limit(
-            Some(acacia_audio_core::AudioMemoryCategory::Streams),
-            before,
-        )
+        .set_limit(Some(acacia_audio_core::AudioMemoryCategory::Streams), before)
         .unwrap();
     let callback = consumer.clone();
     assert!(!clock.manual_output());

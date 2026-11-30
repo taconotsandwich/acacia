@@ -101,11 +101,7 @@ fn process_client_message(
                 .handshake
                 .as_mut()
                 .ok_or_else(|| "schema handshake is unavailable".to_owned())
-                .and_then(|handshake| {
-                    handshake
-                        .accept_offer(peer, &offer)
-                        .map_err(|error| error.to_string())
-                });
+                .and_then(|handshake| handshake.accept_offer(peer, &offer).map_err(|error| error.to_string()));
             let acceptance = match acceptance {
                 Ok(acceptance) => acceptance,
                 Err(error) => {
@@ -132,9 +128,7 @@ fn process_client_message(
                 resources.runtime.pending_replies.remove_peer(peer);
                 resources.runtime.pending_assets.remove_peer(peer);
             }
-            if let Err(error) =
-                send_or_retain_reply(resources, peer, PendingReply::SchemaAccept(acceptance))
-            {
+            if let Err(error) = send_or_retain_reply(resources, peer, PendingReply::SchemaAccept(acceptance)) {
                 terminal_disconnect(world, resources, peer, error);
             }
         }
@@ -162,14 +156,10 @@ fn process_client_message(
                 );
                 return false;
             };
-            let apply = resources
-                .client
-                .apply_snapshot(world, peer, catalog, &batch);
+            let apply = resources.client.apply_snapshot(world, peer, catalog, &batch);
             match apply {
                 Ok(ack) => {
-                    if let Err(error) =
-                        send_or_retain_reply(resources, peer, PendingReply::Ack(ack))
-                    {
+                    if let Err(error) = send_or_retain_reply(resources, peer, PendingReply::Ack(ack)) {
                         terminal_disconnect(world, resources, peer, error);
                     }
                 }
@@ -272,8 +262,7 @@ fn process_rpc(
         if !resources.runtime.initial_state.hydrated.contains(&peer) {
             return Err(ScriptRpcError::PeerNotReady);
         }
-        let entity = crate::replication::network_entity(world, call.entity())
-            .ok_or(ScriptRpcError::UnknownEntity)?;
+        let entity = crate::replication::network_entity(world, call.entity()).ok_or(ScriptRpcError::UnknownEntity)?;
         let owner = crate::replication::network_identity(world, entity)
             .ok_or(ScriptRpcError::UnknownEntity)?
             .owner;
@@ -283,9 +272,7 @@ fn process_rpc(
         let attachment_identity = world
             .get_resource::<ScriptRpcInbox>()
             .and_then(|inbox| inbox.method(call.method()))
-            .and_then(|method| {
-                crate::rpc::dispatch::attachment_identity(world, entity, method.script_type)
-            });
+            .and_then(|method| crate::rpc::dispatch::attachment_identity(world, entity, method.script_type));
         let receipt = ScriptRpcReceipt {
             attachment_identity,
             sender: peer,

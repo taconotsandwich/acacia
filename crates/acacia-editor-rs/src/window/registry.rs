@@ -58,10 +58,8 @@ impl Windows {
     pub(crate) fn new(context: EditorContext) -> Self {
         let mut registrations = BTreeMap::new();
         let plugins = context.plugins();
-        let declarations = acacia_script_rs::editor::document::declarations_from(
-            &plugins.declaration_values(),
-            plugins.level(),
-        );
+        let declarations =
+            acacia_script_rs::editor::document::declarations_from(&plugins.declaration_values(), plugins.level());
         for descriptor in declarations.windows {
             let mut factories = EDITOR_WINDOW_FACTORIES
                 .iter()
@@ -126,9 +124,7 @@ impl Windows {
         )
         .map_err(|error| error.to_string())?;
         let mut registrations = self.registrations.borrow_mut();
-        if registrations.contains_key(&descriptor.id)
-            || self.open.borrow().contains_key(&descriptor.id)
-        {
+        if registrations.contains_key(&descriptor.id) || self.open.borrow().contains_key(&descriptor.id) {
             return Err("This editor window id is already registered or open".into());
         }
         registrations.insert(
@@ -204,9 +200,7 @@ impl Windows {
             .borrow()
             .get(declaration)
             .map(|registration| (registration.has_update, registration.create.clone()))
-            .ok_or_else(|| {
-                format!("No executable Rust editor window handler for '{declaration}'")
-            })?;
+            .ok_or_else(|| format!("No executable Rust editor window handler for '{declaration}'"))?;
         let handle = WindowHandle(Rc::new(Handle {
             id,
             instance: self.token()?,
@@ -270,9 +264,7 @@ impl Windows {
         self.show(entry)
     }
     pub(super) fn show(&self, entry: Rc<Entry>) -> Result<WindowHandle, String> {
-        self.open
-            .borrow_mut()
-            .insert(entry.handle.id().into(), entry.clone());
+        self.open.borrow_mut().insert(entry.handle.id().into(), entry.clone());
         if self.initializing.get() {
             return Ok(entry.handle.clone());
         }
@@ -314,10 +306,7 @@ impl Windows {
                 .code
                 .try_borrow_mut()
                 .map_err(|_| "The editor window callback cannot reenter this instance")?;
-            callback(
-                code.as_deref_mut()
-                    .ok_or("The window instance has retired")?,
-            )
+            callback(code.as_deref_mut().ok_or("The window instance has retired")?)
         });
         self.depth.set(self.depth.get() - 1);
         self.flush();

@@ -107,10 +107,7 @@ impl PlaybackLease {
         Ok(true)
     }
 
-    pub(crate) fn new(
-        snapshot: TweenSnapshot,
-        callback_budget: Arc<crate::capacity::CallbackBudget>,
-    ) -> Self {
+    pub(crate) fn new(snapshot: TweenSnapshot, callback_budget: Arc<crate::capacity::CallbackBudget>) -> Self {
         // Only the managed observer reserves through its lease.
         #[cfg(not(feature = "script-bridge"))]
         drop(callback_budget);
@@ -153,8 +150,7 @@ impl PlaybackLease {
             // when callers repeatedly obtain a wait for the same playback.
             if self.snapshot().result.is_none()
                 && let Some(token) = cancellation
-                && let hashbrown::hash_map::Entry::Vacant(entry) =
-                    observers.cancellations.entry(token.identity())
+                && let hashbrown::hash_map::Entry::Vacant(entry) = observers.cancellations.entry(token.identity())
                 && let Some(subscription) = token.register(self)?
             {
                 entry.insert(subscription);
@@ -168,17 +164,11 @@ impl PlaybackLease {
     }
 
     pub fn snapshot(&self) -> TweenSnapshot {
-        *self
-            .snapshot
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
+        *self.snapshot.lock().unwrap_or_else(|poison| poison.into_inner())
     }
 
     pub fn store(&self, value: TweenSnapshot) {
-        let mut snapshot = self
-            .snapshot
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
+        let mut snapshot = self.snapshot.lock().unwrap_or_else(|poison| poison.into_inner());
         // A world-independent retirement may have won after the caller read
         // its snapshot. Terminal state and metadata belong to that winner.
         if snapshot.result.is_none() {
@@ -189,10 +179,8 @@ impl PlaybackLease {
 
     #[inline]
     pub fn publish_progress(&self, elapsed: f64, completed_cycles: u64) {
-        self.elapsed_bits
-            .store(elapsed.to_bits(), Ordering::Relaxed);
-        self.completed_cycles
-            .store(completed_cycles, Ordering::Relaxed);
+        self.elapsed_bits.store(elapsed.to_bits(), Ordering::Relaxed);
+        self.completed_cycles.store(completed_cycles, Ordering::Relaxed);
     }
 
     #[inline]
@@ -215,10 +203,7 @@ impl PlaybackLease {
         // Use the same lock order as waiter registration. Publishing the result
         // and taking its wake/cleanup ownership must be atomic to observer teardown.
         let mut observers = self.observers.lock().unwrap_or_else(|p| p.into_inner());
-        let mut snapshot = self
-            .snapshot
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
+        let mut snapshot = self.snapshot.lock().unwrap_or_else(|poison| poison.into_inner());
         if let Some(result) = snapshot.result {
             return result;
         }
@@ -244,8 +229,7 @@ impl PlaybackLease {
         drop(observers);
         drop(cancellations);
         if let Some(notify) = retirement
-            && let Err(error) =
-                std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| notify(retired)))
+            && let Err(error) = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| notify(retired)))
         {
             self.observers
                 .lock()
@@ -254,9 +238,7 @@ impl PlaybackLease {
                 .push(error);
         }
         for (_, waiter) in waiters {
-            if let Err(error) =
-                std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| waiter.wake()))
-            {
+            if let Err(error) = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| waiter.wake())) {
                 self.observers
                     .lock()
                     .unwrap_or_else(|p| p.into_inner())
@@ -379,19 +361,11 @@ impl TweenHandle {
     }
 
     pub fn kill(&self, world: &mut World) -> Result<(), TweenError> {
-        crate::runtime::control(
-            world,
-            self,
-            crate::runtime::Control::Terminate(TweenOutcome::Killed),
-        )
+        crate::runtime::control(world, self, crate::runtime::Control::Terminate(TweenOutcome::Killed))
     }
 
     pub fn cancel(&self, world: &mut World) -> Result<(), TweenError> {
-        crate::runtime::control(
-            world,
-            self,
-            crate::runtime::Control::Terminate(TweenOutcome::Canceled),
-        )
+        crate::runtime::control(world, self, crate::runtime::Control::Terminate(TweenOutcome::Canceled))
     }
 
     pub fn complete(&self, world: &mut World) -> Result<(), TweenError> {

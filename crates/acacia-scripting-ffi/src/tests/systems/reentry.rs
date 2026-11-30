@@ -41,9 +41,7 @@ fn phase_activity_world(target_initially_active: bool) -> (World, Entity) {
         &mut world,
         late_type,
         "ActivityTarget",
-        CallbackMask(
-            CallbackMask::CB_LATE | CallbackMask::CB_ON_ENABLE | CallbackMask::CB_ON_DISABLE,
-        ),
+        CallbackMask(CallbackMask::CB_LATE | CallbackMask::CB_ON_ENABLE | CallbackMask::CB_ON_DISABLE),
     );
     let controller = world.spawn();
     let target = world.spawn();
@@ -62,9 +60,7 @@ fn phase_activity_world(target_initially_active: bool) -> (World, Entity) {
         target,
         late_type,
         5760,
-        CallbackMask(
-            CallbackMask::CB_LATE | CallbackMask::CB_ON_ENABLE | CallbackMask::CB_ON_DISABLE,
-        ),
+        CallbackMask(CallbackMask::CB_LATE | CallbackMask::CB_ON_ENABLE | CallbackMask::CB_ON_DISABLE),
         true,
         true,
     );
@@ -153,15 +149,7 @@ fn batched_callbacks_can_borrow_world_mut_through_ffi() {
         let name = format!("WorldMut{i}");
         register_script_type(&mut world, tid, &name, CallbackMask::ALL);
         let entity = world.spawn();
-        add_script(
-            &mut world,
-            entity,
-            tid,
-            5800 + i * 10,
-            CallbackMask::ALL,
-            true,
-            true,
-        );
+        add_script(&mut world, entity, tid, 5800 + i * 10, CallbackMask::ALL, true, true);
     }
 
     script_update(&mut world, 0.016);
@@ -183,41 +171,24 @@ fn fixed_and_late_reuse_dispatch_scratch() {
         let name = format!("Scratch{i}");
         register_script_type(&mut world, tid, &name, CallbackMask::ALL);
         let entity = world.spawn();
-        add_script(
-            &mut world,
-            entity,
-            tid,
-            5900 + i * 10,
-            CallbackMask::ALL,
-            true,
-            true,
-        );
+        add_script(&mut world, entity, tid, 5900 + i * 10, CallbackMask::ALL, true, true);
     }
 
     script_fixed_update(&mut world, 0.02);
-    let capacity = world
-        .resource::<ScriptDispatchScratch>()
-        .phase_entries
-        .capacity();
+    let capacity = world.resource::<ScriptDispatchScratch>().phase_entries.capacity();
     assert!(capacity >= 8);
     assert_eq!(fixed_count(), 8);
 
     script_fixed_update(&mut world, 0.02);
     assert_eq!(
-        world
-            .resource::<ScriptDispatchScratch>()
-            .phase_entries
-            .capacity(),
+        world.resource::<ScriptDispatchScratch>().phase_entries.capacity(),
         capacity
     );
     assert_eq!(fixed_count(), 16);
 
     script_late_update(&mut world, 0.016);
     assert_eq!(
-        world
-            .resource::<ScriptDispatchScratch>()
-            .phase_entries
-            .capacity(),
+        world.resource::<ScriptDispatchScratch>().phase_entries.capacity(),
         capacity
     );
     assert_eq!(late_count(), 8);
@@ -244,13 +215,7 @@ fn sequential_dispatch_is_split_from_systems_root() {
         "pub fn script_swap_events(",
         "fn flush_script_commands(",
     ] {
-        assert!(
-            sequential_src.contains(token),
-            "sequential module must own `{token}`"
-        );
-        assert!(
-            !systems_src.contains(token),
-            "systems root must not own `{token}`"
-        );
+        assert!(sequential_src.contains(token), "sequential module must own `{token}`");
+        assert!(!systems_src.contains(token), "systems root must not own `{token}`");
     }
 }

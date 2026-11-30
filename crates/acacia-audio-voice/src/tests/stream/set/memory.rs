@@ -9,26 +9,12 @@ fn insufficient_resize_headroom_preserves_all_decoders_and_release_tails() {
     let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
     let mut consumers = Vec::new();
     for tail in [false, true] {
-        let (producer, consumer) = crate::voice::stream::streaming_voice_with_capacity(
-            1000,
-            1,
-            100,
-            100,
-            None,
-            Some(&memory),
-        )
-        .unwrap();
+        let (producer, consumer) =
+            crate::voice::stream::streaming_voice_with_capacity(1000, 1, 100, 100, None, Some(&memory)).unwrap();
         consumers.push(consumer);
         let release = if tail {
-            let (producer, consumer) = crate::voice::stream::streaming_voice_with_capacity(
-                1000,
-                1,
-                100,
-                100,
-                None,
-                Some(&memory),
-            )
-            .unwrap();
+            let (producer, consumer) =
+                crate::voice::stream::streaming_voice_with_capacity(1000, 1, 100, 100, None, Some(&memory)).unwrap();
             consumers.push(consumer);
             Some(producer)
         } else {
@@ -97,8 +83,7 @@ fn replacing_only_decoder_scratch_reserves_overlap_and_keeps_the_old_policy_on_f
     let table_bytes = memory.usage(None).reserved_bytes;
     let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
     let (producer, consumer) =
-        crate::voice::stream::streaming_voice_with_capacity(1000, 1, 100, 100, None, Some(&memory))
-            .unwrap();
+        crate::voice::stream::streaming_voice_with_capacity(1000, 1, 100, 100, None, Some(&memory)).unwrap();
     let buffers = acacia_audio_codec::stream::buffers::StreamBufferOptions {
         ring_ms: 100,
         decode_frames: 128,
@@ -132,9 +117,7 @@ fn replacing_only_decoder_scratch_reserves_overlap_and_keeps_the_old_policy_on_f
         ..buffers
     };
     let policy_bytes = size_of::<PreparedPolicies>() as u64;
-    memory
-        .set_limit(None, retained + policy_bytes + 256 * 4 - 1)
-        .unwrap();
+    memory.set_limit(None, retained + policy_bytes + 256 * 4 - 1).unwrap();
     assert!(matches!(
         set.configure_buffers(replacement),
         Err(AudioError::MemoryBudget { .. })
@@ -142,18 +125,10 @@ fn replacing_only_decoder_scratch_reserves_overlap_and_keeps_the_old_policy_on_f
     assert_eq!(diagnostics.stream_buffers(), before);
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     assert_eq!(consumer.monitor().buffered_frames(), 100);
-    memory
-        .set_limit(None, retained + policy_bytes + 256 * 4)
-        .unwrap();
+    memory.set_limit(None, retained + policy_bytes + 256 * 4).unwrap();
     set.configure_buffers(replacement).unwrap();
-    assert_eq!(
-        memory.usage(None).reserved_bytes,
-        retained + (256 - 128) * 4
-    );
-    assert_eq!(
-        memory.usage(None).peak_bytes,
-        retained + policy_bytes + 256 * 4
-    );
+    assert_eq!(memory.usage(None).reserved_bytes, retained + (256 - 128) * 4);
+    assert_eq!(memory.usage(None).peak_bytes, retained + policy_bytes + 256 * 4);
     let mut stream = consumer.claim();
     let mut output = [0.0; 8];
     assert_eq!(stream.read_interleaved(&mut output, 8).frames_read, 8);

@@ -33,10 +33,7 @@ fn attach_pending_managed_scripts_retains_failed_pending_fields_for_retry() {
     let entity = world.spawn();
     world.register_component::<acacia_script_fields::PendingScriptFields>("PendingScriptFields");
     let mut pending = acacia_script_fields::PendingScriptFields::default();
-    pending.insert_authored_fields(
-        "Game.Scripts.Spawned".to_string(),
-        empty_test_authored_fields(),
-    );
+    pending.insert_authored_fields("Game.Scripts.Spawned".to_string(), empty_test_authored_fields());
     world.add_component(entity, pending);
 
     attach_pending_managed_scripts(&mut world);
@@ -78,18 +75,14 @@ fn pending_managed_script_attach_pass_installs_once_and_recurs() {
             exit: noop_managed_play_transition,
             free: fake_free,
         });
-    app.world
-        .insert_resource(acacia_scripting_core::ScriptTypeMap::new());
+    app.world.insert_resource(acacia_scripting_core::ScriptTypeMap::new());
     install_test_script_dispatch_scope(&mut app.world);
 
     let entity = app.world.spawn();
     app.world
         .register_component::<acacia_script_fields::PendingScriptFields>("PendingScriptFields");
     let mut pending = acacia_script_fields::PendingScriptFields::default();
-    pending.insert_authored_fields(
-        "Game.Scripts.Spawned".to_string(),
-        empty_test_authored_fields(),
-    );
+    pending.insert_authored_fields("Game.Scripts.Spawned".to_string(), empty_test_authored_fields());
     app.world.add_component(entity, pending);
 
     install_pending_script_attach_pass(&mut app);

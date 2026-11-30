@@ -73,9 +73,7 @@ impl BrowserLease {
         loop {
             match self.child.try_wait() {
                 Ok(Some(_)) => break,
-                Ok(None) if Instant::now() < deadline => {
-                    std::thread::sleep(Duration::from_millis(5))
-                }
+                Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(5)),
                 Ok(None) => {
                     failures.push("browser did not exit after termination".into());
                     break;
@@ -95,9 +93,7 @@ impl BrowserLease {
         loop {
             match self.containment.is_empty() {
                 Ok(true) => break,
-                Ok(false) if Instant::now() < deadline => {
-                    std::thread::sleep(Duration::from_millis(5))
-                }
+                Ok(false) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(5)),
                 Ok(false) => {
                     failures.push("browser process containment remained populated".into());
                     break;

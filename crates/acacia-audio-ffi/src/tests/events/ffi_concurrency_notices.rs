@@ -53,8 +53,7 @@ fn full_managed_notice_batches_reuse_admitted_storage_and_retain_payloads() {
         // Initialize generic World/FFI lookup bookkeeping with no queued audio
         // payloads. This cannot grow or warm the decision storage under test.
         // SAFETY: `output` holds at least one writable notice.
-        let polled =
-            unsafe { crate::events::notices::acacia_audio_poll_notices(output.as_mut_ptr(), 1) };
+        let polled = unsafe { crate::events::notices::acacia_audio_poll_notices(output.as_mut_ptr(), 1) };
         assert_eq!(polled, 0);
         for _ in 0..2 {
             memory.set_limit(None, u64::MAX).unwrap();
@@ -67,29 +66,20 @@ fn full_managed_notice_batches_reuse_admitted_storage_and_retain_payloads() {
                 name_bytes += decision.name.capacity() as u64;
                 if index < MAX_POLLED_DECISIONS / 2 {
                     scope.with_mut(|world| {
-                        world
-                            .resource_mut::<AudioEvents>()
-                            .push_managed_notice(notice);
+                        world.resource_mut::<AudioEvents>().push_managed_notice(notice);
                     });
                 } else {
                     shared.lock().decisions.push_managed(notice);
                 }
             }
-            memory
-                .set_limit(None, memory.usage(None).reserved_bytes)
-                .unwrap();
+            memory.set_limit(None, memory.usage(None).reserved_bytes).unwrap();
             let capacity = output.len() as i32;
-            let measured =
-                acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                    // SAFETY: `output` holds `capacity` writable notices.
-                    let polled = unsafe {
-                        crate::events::notices::acacia_audio_poll_notices(
-                            output.as_mut_ptr(),
-                            capacity,
-                        )
-                    };
-                    assert_eq!(polled, MAX_POLLED_DECISIONS as i32);
-                });
+            let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                // SAFETY: `output` holds `capacity` writable notices.
+                let polled =
+                    unsafe { crate::events::notices::acacia_audio_poll_notices(output.as_mut_ptr(), capacity) };
+                assert_eq!(polled, MAX_POLLED_DECISIONS as i32);
+            });
             assert_eq!(measured.allocations, 0, "{measured:?}");
             assert_eq!(output[MAX_POLLED_DECISIONS].kind, 255);
             for (index, notice) in output[..MAX_POLLED_DECISIONS].iter().enumerate() {
@@ -117,19 +107,13 @@ fn full_managed_notice_batches_reuse_admitted_storage_and_retain_payloads() {
                 );
                 assert_eq!(value.owner, index as u64);
                 // SAFETY: `name` is writable for the 64 bytes passed with it.
-                let length = unsafe {
-                    acacia_audio_concurrency_decision_get_name(index as u32, name.as_mut_ptr(), 64)
-                };
-                assert_eq!(
-                    &name[..length as usize],
-                    format!("voice-{index}-聲").as_bytes()
-                );
+                let length = unsafe { acacia_audio_concurrency_decision_get_name(index as u32, name.as_mut_ptr(), 64) };
+                assert_eq!(&name[..length as usize], format!("voice-{index}-聲").as_bytes());
             }
             assert_eq!(memory.usage(None).reserved_bytes, baseline + name_bytes);
         }
         // SAFETY: `output` holds at least one writable notice.
-        let polled =
-            unsafe { crate::events::notices::acacia_audio_poll_notices(output.as_mut_ptr(), 1) };
+        let polled = unsafe { crate::events::notices::acacia_audio_poll_notices(output.as_mut_ptr(), 1) };
         assert_eq!(polled, 0);
     })
     .expect("no world is bound");

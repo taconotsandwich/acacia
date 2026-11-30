@@ -19,11 +19,7 @@ fn every_ssao_upload_byte_matches_wgsl() {
         _padding: Vec2::ZERO,
     };
     let mut expected = [0; 224];
-    layout::put_floats(
-        &mut expected,
-        0,
-        &std::array::from_fn::<_, 48, _>(|i| i as f32 + 1.0),
-    );
+    layout::put_floats(&mut expected, 0, &std::array::from_fn::<_, 48, _>(|i| i as f32 + 1.0));
     layout::put_floats(&mut expected, 192, &[0.25, -0.5]);
     expected[200..204].copy_from_slice(&37u32.to_le_bytes());
     layout::put_floats(&mut expected, 208, &[1920.0, 1080.0]);
@@ -49,11 +45,7 @@ fn every_ssr_upload_byte_matches_wgsl() {
         history_valid: 1,
     };
     let mut expected = [0; 416];
-    layout::put_floats(
-        &mut expected,
-        0,
-        &std::array::from_fn::<_, 96, _>(|i| i as f32 + 1.0),
-    );
+    layout::put_floats(&mut expected, 0, &std::array::from_fn::<_, 96, _>(|i| i as f32 + 1.0));
     layout::put_floats(&mut expected, 384, &[1920.0, 1080.0]);
     expected[392..396].copy_from_slice(&61u32.to_le_bytes());
     layout::put_floats(&mut expected, 396, &[0.25, 400.0, 0.5]);
@@ -84,11 +76,7 @@ fn every_temporal_upload_byte_matches_wgsl() {
         exposure_ratio: 2.5,
     };
     let mut expected = [0; 272];
-    layout::put_floats(
-        &mut expected,
-        0,
-        &std::array::from_fn::<_, 64, _>(|i| i as f32 + 1.0),
-    );
+    layout::put_floats(&mut expected, 0, &std::array::from_fn::<_, 64, _>(|i| i as f32 + 1.0));
     layout::put_floats(&mut expected, 256, &[1920.0, 1080.0, 0.75, 0.125]);
     assert_eq!(ssao.encode(), expected);
     let mut expected_ssr = [0; 288];
@@ -170,18 +158,10 @@ fn every_temporal_aa_upload_byte_matches_wgsl() {
         has_reactive: 1,
     };
     let mut expected = [0; 256];
-    layout::put_floats(
-        &mut expected,
-        0,
-        &std::array::from_fn::<_, 48, _>(|i| i as f32 + 1.0),
-    );
+    layout::put_floats(&mut expected, 0, &std::array::from_fn::<_, 48, _>(|i| i as f32 + 1.0));
     layout::put_floats(&mut expected, 192, &[1.0, 2.0, 3.0]);
     expected[204..208].copy_from_slice(&1u32.to_le_bytes());
-    layout::put_floats(
-        &mut expected,
-        208,
-        &[0.25, -0.5, 0.5, 0.25, 0.1, 0.2, 0.5, 2.0],
-    );
+    layout::put_floats(&mut expected, 208, &[0.25, -0.5, 0.5, 0.25, 0.1, 0.2, 0.5, 2.0]);
     for (offset, value) in [(240, 2u32), (244, 1), (248, 1), (252, 1)] {
         expected[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
     }
@@ -208,11 +188,7 @@ fn every_motion_blur_upload_byte_matches_wgsl() {
         far: 1000.0,
     };
     let mut expected = [0; 256];
-    layout::put_floats(
-        &mut expected,
-        0,
-        &std::array::from_fn::<_, 48, _>(|i| i as f32 + 1.0),
-    );
+    layout::put_floats(&mut expected, 0, &std::array::from_fn::<_, 48, _>(|i| i as f32 + 1.0));
     layout::put_floats(&mut expected, 192, &[1.0, 2.0, 3.0]);
     expected[204..208].copy_from_slice(&1u32.to_le_bytes());
     layout::put_floats(&mut expected, 208, &[64.0, 32.0, 0.25, -0.5, 0.5, 0.1]);

@@ -108,14 +108,10 @@ pub fn host_platform_package_id() -> &'static str {
 }
 
 pub fn platform_build_target(token: &str) -> Option<&'static PlatformBuildTargetSpec> {
-    PLATFORM_BUILD_TARGETS
-        .iter()
-        .find(|target| target.token == token)
+    PLATFORM_BUILD_TARGETS.iter().find(|target| target.token == token)
 }
 
-pub fn enabled_platform_build_targets(
-    packages: &ResolvedEnginePackages,
-) -> Vec<&'static PlatformBuildTargetSpec> {
+pub fn enabled_platform_build_targets(packages: &ResolvedEnginePackages) -> Vec<&'static PlatformBuildTargetSpec> {
     if !packages.contains(PLATFORM_BUILD_PACKAGE) {
         return Vec::new();
     }

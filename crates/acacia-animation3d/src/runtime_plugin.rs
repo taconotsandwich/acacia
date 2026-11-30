@@ -7,8 +7,7 @@ use acacia_reflect::RemovalPolicy;
 use crate::clip::AnimationClipLoader3D;
 use crate::clip_source::{ClipStreamingBudget, ClipStreamingStats};
 use crate::components::{
-    Animator3D, PoseOutput, RagdollMapping, SkeletonRef, SkinRef, SocketAttachment,
-    TransformAnimationTarget3D,
+    Animator3D, PoseOutput, RagdollMapping, SkeletonRef, SkinRef, SocketAttachment, TransformAnimationTarget3D,
 };
 use crate::debug::AnimatorDebug3D;
 use crate::graph::descriptor::AnimationGraphLoader;
@@ -26,10 +25,9 @@ use crate::skeleton::SkeletonLoader;
 use crate::skinning::{SkinLoader, SkinningData};
 use crate::socket::SocketAttachmentCache;
 use crate::systems::{
-    AnimationControllerOutputCache, AnimationEvaluationCache, AnimationEvaluationCadence,
-    AnimationFrameDemandCache, AnimationGraphSkeletonMismatchReports, animation_evaluate,
-    animation_transform_propagate, count_clip_segment_evictions, request_animation_frames,
-    root_motion_apply,
+    AnimationControllerOutputCache, AnimationEvaluationCache, AnimationEvaluationCadence, AnimationFrameDemandCache,
+    AnimationGraphSkeletonMismatchReports, animation_evaluate, animation_transform_propagate,
+    count_clip_segment_evictions, request_animation_frames, root_motion_apply,
 };
 use crate::tags::AnimationTagEvent;
 
@@ -59,48 +57,30 @@ impl Plugin for AnimationRuntimePlugin {
         app.world
             .register_component::<TransformAnimationTarget3D>("TransformAnimationTarget3D");
         app.world.register_component::<SkinningData>("SkinningData");
-        app.world
-            .register_component::<GlobalTransform3D>("GlobalTransform3D");
-        app.world
-            .register_component::<RootMotionDelta>("RootMotionDelta");
-        let socket_type = app
-            .world
-            .register_component::<SocketAttachment>("SocketAttachment");
-        assert!(
-            app.world
-                .component_registry_mut()
-                .add_required::<RootMotionDelta>(
-                    animator_type,
-                    "RootMotionDelta",
-                    RemovalPolicy::Prevent,
-                )
-        );
-        assert!(
-            app.world
-                .component_registry_mut()
-                .add_required::<GlobalTransform3D>(
-                    socket_type,
-                    "GlobalTransform3D",
-                    RemovalPolicy::Prevent,
-                )
-        );
+        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<RootMotionDelta>("RootMotionDelta");
+        let socket_type = app.world.register_component::<SocketAttachment>("SocketAttachment");
+        assert!(app.world.component_registry_mut().add_required::<RootMotionDelta>(
+            animator_type,
+            "RootMotionDelta",
+            RemovalPolicy::Prevent,
+        ));
+        assert!(app.world.component_registry_mut().add_required::<GlobalTransform3D>(
+            socket_type,
+            "GlobalTransform3D",
+            RemovalPolicy::Prevent,
+        ));
         app.world.component_registry_mut().rebuild_required_by();
         app.world.register_component::<MorphWeights>("MorphWeights");
         app.world
             .register_component::<ScriptedMorphWeights>("ScriptedMorphWeights");
-        app.world
-            .register_component::<MorphTargetRef>("MorphTargetRef");
-        app.world
-            .register_component::<RagdollMapping>("RagdollMapping");
+        app.world.register_component::<MorphTargetRef>("MorphTargetRef");
+        app.world.register_component::<RagdollMapping>("RagdollMapping");
         app.world
             .register_component::<crate::ragdoll::RagdollControl>("RagdollControl");
-        app.world
-            .register_component::<AnimatorDebug3D>("AnimatorDebug3D");
+        app.world.register_component::<AnimatorDebug3D>("AnimatorDebug3D");
 
-        if let Some(registry) = app
-            .world
-            .get_resource_mut::<acacia_node::NodeComponentRegistry>()
-        {
+        if let Some(registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
             register_animation_node_descriptors(registry);
         }
 
@@ -113,11 +93,7 @@ impl Plugin for AnimationRuntimePlugin {
         if app.world.get_resource::<MotionMatchLodConfig>().is_none() {
             app.add_resource(MotionMatchLodConfig::default());
         }
-        if app
-            .world
-            .get_resource::<MotionMatchAsyncQueries>()
-            .is_none()
-        {
+        if app.world.get_resource::<MotionMatchAsyncQueries>().is_none() {
             app.add_resource(MotionMatchAsyncQueries::default());
         }
         add_default_resource::<SocketAttachmentCache>(app);
@@ -144,11 +120,8 @@ impl Plugin for AnimationRuntimePlugin {
             ExecutionPlacement::AnyWorker,
             request_animation_frames,
         );
-        app.schedule.configure_set_order(
-            Phase::LateUpdate,
-            "AnimationTransformPropagate",
-            "AnimationFrameDemand",
-        );
+        app.schedule
+            .configure_set_order(Phase::LateUpdate, "AnimationTransformPropagate", "AnimationFrameDemand");
         app.schedule.upsert_system(
             Phase::EarlyUpdate,
             animation_key(9),
@@ -156,11 +129,8 @@ impl Plugin for AnimationRuntimePlugin {
             ExecutionPlacement::AnyWorker,
             count_clip_segment_evictions,
         );
-        app.schedule.configure_set_order(
-            Phase::FixedUpdate,
-            "AnimationTransformPropagate",
-            "PhysicsSync3D",
-        );
+        app.schedule
+            .configure_set_order(Phase::FixedUpdate, "AnimationTransformPropagate", "PhysicsSync3D");
     }
 }
 
@@ -222,8 +192,7 @@ fn install_physics_coupling(app: &mut App) {
         ("AnimationPhysicsBlend", "ScriptCollisionEvents3D"),
         ("AnimationPhysicsBlend", "PhysicsPublishEvents3D"),
     ] {
-        app.schedule
-            .configure_set_order(Phase::FixedUpdate, before, after);
+        app.schedule.configure_set_order(Phase::FixedUpdate, before, after);
     }
 }
 

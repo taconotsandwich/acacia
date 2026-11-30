@@ -1,8 +1,6 @@
 #![cfg(feature = "dimension-3d")]
 
-use acacia_benchmark_support::{
-    ThreadCountingAllocator, counting_alloc::measure_memory_operations,
-};
+use acacia_benchmark_support::{ThreadCountingAllocator, counting_alloc::measure_memory_operations};
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{TweenBindings, TweenCapacity, TweenClip, TweenError, TweenPlugin, TweenTarget};
 use std::sync::Arc;
@@ -96,10 +94,7 @@ fn failed_admission_preserves_warm_allocations_and_releases_partial_bindings() {
                 }
             );
             drop(rejected);
-            assert!(
-                weak.upgrade().is_none(),
-                "{failure} retained a partial callback"
-            );
+            assert!(weak.upgrade().is_none(), "{failure} retained a partial callback");
             assert_eq!(TweenPlugin::get_statistics(&world), before);
         }
         blocker.kill(&mut world).unwrap();
@@ -120,10 +115,7 @@ fn failed_admission_preserves_warm_allocations_and_releases_partial_bindings() {
         replay.complete(&mut world).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
         assert_eq!(
-            world
-                .get_component::<LocalTransform3D>(entity)
-                .unwrap()
-                .position,
+            world.get_component::<LocalTransform3D>(entity).unwrap().position,
             glam::Vec3::X
         );
     }

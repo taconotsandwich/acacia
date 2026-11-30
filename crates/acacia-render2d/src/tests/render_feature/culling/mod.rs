@@ -26,12 +26,7 @@ fn turned_bar_is_drawn(pivot: Vec2, position: impl FnOnce(Rect2) -> Vec2) -> boo
         height: 600,
     };
     let mut world = world_with_camera((screen.width, screen.height));
-    let view = crate::camera2d::viewport_rect(
-        &Camera2D::default(),
-        Vec2::ZERO,
-        &screen,
-        &PixelsPerUnit::default(),
-    );
+    let view = crate::camera2d::viewport_rect(&Camera2D::default(), Vec2::ZERO, &screen, &PixelsPerUnit::default());
     let entity = world.spawn();
     world.add_component(entity, SpriteRenderer::new(bar(pivot)));
     world.add_component(

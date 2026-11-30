@@ -83,9 +83,7 @@ fn play_saves_where_the_player_of_the_same_project_saves() {
 
     assert_eq!(
         persistence.root(None).unwrap(),
-        acacia_storage::FilesystemBackend::for_app("lantern")
-            .unwrap()
-            .root(),
+        acacia_storage::FilesystemBackend::for_app("lantern").unwrap().root(),
         "Play and the built player of a project must share its save data"
     );
 }
@@ -98,9 +96,7 @@ fn play_setup_without_persistence_package_does_not_install_persistence() {
     let app = set_up(project.path(), None).unwrap();
 
     assert!(
-        app.world
-            .get_resource::<acacia_storage::PersistenceManager>()
-            .is_none(),
+        app.world.get_resource::<acacia_storage::PersistenceManager>().is_none(),
         "play mode must not install persistence unless the project enables the persistence package"
     );
 }
@@ -131,8 +127,8 @@ fn play_setup_protects_saves_as_the_player_does() {
     use acacia_binary::binary_value::{decode_table, encode_table};
     use acacia_binary::{Table, Value};
     use acacia_storage::{
-        FilesystemBackend, PersistenceEncryption, PersistenceIntegrity, PersistenceManager,
-        PersistenceProtection, ProtectedBackend,
+        FilesystemBackend, PersistenceEncryption, PersistenceIntegrity, PersistenceManager, PersistenceProtection,
+        ProtectedBackend,
     };
 
     // Cargo sets CARGO_PKG_NAME for every test process, so its value is the
@@ -143,16 +139,14 @@ fn play_setup_protects_saves_as_the_player_does() {
     write_test_setting(
         project.path(),
         "settings/player/persistence.acaciadata",
-        &format!(
-            "encryption = \"aes-256-gcm\"\nintegrity = \"hmac-sha256\"\nsecret_key_env = \"{KEY_ENV}\"\n"
-        ),
+        &format!("encryption = \"aes-256-gcm\"\nintegrity = \"hmac-sha256\"\nsecret_key_env = \"{KEY_ENV}\"\n"),
     );
     let user = tempfile::tempdir().unwrap();
     let user_paths = AcaciaPaths::from_root(user.path());
     let save_root = user_paths.data_dir().to_owned();
 
-    let app = set_up(project.path(), Some(&user_paths))
-        .expect("Play must accept the save protection the player applies");
+    let app =
+        set_up(project.path(), Some(&user_paths)).expect("Play must accept the save protection the player applies");
     let data = encode_table(&Table::from([("score".to_string(), Value::Integer(9))])).unwrap();
     app.world
         .get_resource::<PersistenceManager>()
@@ -174,14 +168,9 @@ fn play_setup_protects_saves_as_the_player_does() {
         .read_save(0)
         .unwrap()
         .expect("the save Play wrote must open with the player's protection");
-    assert_eq!(
-        decode_table(&save.data).unwrap().get("score"),
-        Some(&Value::Integer(9))
-    );
+    assert_eq!(decode_table(&save.data).unwrap().get("score"), Some(&Value::Integer(9)));
     assert!(
-        PersistenceManager::filesystem(&save_root, 10)
-            .read_save(0)
-            .is_err(),
+        PersistenceManager::filesystem(&save_root, 10).read_save(0).is_err(),
         "Play must not write the save unprotected"
     );
 }

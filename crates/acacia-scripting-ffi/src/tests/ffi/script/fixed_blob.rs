@@ -92,10 +92,7 @@ fn lookup_rejects_a_replaced_attachment_and_a_missing_script() {
         let entity = scope.with_mut(|world| attach_scripted_entity(world, GC_HANDLE, "3.5"));
         let identity = scope.with_mut(|world| script_attachment_identity(world, entity, TYPE_ID));
 
-        assert_eq!(
-            lookup(entity, identity + 1).status,
-            StatusCode::InvalidHandle
-        );
+        assert_eq!(lookup(entity, identity + 1).status, StatusCode::InvalidHandle);
         assert_eq!(lookup(entity, 0).status, StatusCode::InvalidArgument);
         let bare = acacia_entity_create();
         assert_eq!(lookup(bare, identity).status, StatusCode::ScriptNotFound);
@@ -138,8 +135,7 @@ fn publish_records_live_owners_and_skips_replaced_ones() {
         let replaced = [entity.0, TYPE_ID.0, LAYOUT_ID, identity + 1, SPEED_FIELD_ID];
         assert_eq!(publish(&[live, replaced]), StatusCode::Ok);
 
-        let owner =
-            OwnerKey::script(entity.0, TYPE_ID.0, LAYOUT_ID, identity).expect("valid script owner");
+        let owner = OwnerKey::script(entity.0, TYPE_ID.0, LAYOUT_ID, identity).expect("valid script owner");
         assert_eq!(
             scope.with_mut(drain_journal),
             vec![ScriptFieldMutation {
@@ -163,13 +159,7 @@ fn publish_rejects_a_malformed_record_before_recording_anything() {
 
         let live = [entity.0, TYPE_ID.0, LAYOUT_ID, identity, SPEED_FIELD_ID];
         let zero_field = [entity.0, TYPE_ID.0, LAYOUT_ID, identity, 0];
-        let wide_field = [
-            entity.0,
-            TYPE_ID.0,
-            LAYOUT_ID,
-            identity,
-            u64::from(u32::MAX) + 1,
-        ];
+        let wide_field = [entity.0, TYPE_ID.0, LAYOUT_ID, identity, u64::from(u32::MAX) + 1];
 
         assert_eq!(publish(&[live, zero_field]), StatusCode::InvalidArgument);
         assert_eq!(publish(&[live, wide_field]), StatusCode::InvalidArgument);

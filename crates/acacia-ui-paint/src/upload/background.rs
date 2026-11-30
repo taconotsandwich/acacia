@@ -1,7 +1,7 @@
 use super::fit::{fit_size, has_proportions, place_axis, resolve_image_length};
 use crate::instance::{
-    UiBackgroundImageLayout, UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue,
-    UiImageGpuInstance, UiObjectFit,
+    UiBackgroundImageLayout, UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue, UiImageGpuInstance,
+    UiObjectFit,
 };
 
 pub(super) fn resolve_background_image_layout(
@@ -16,12 +16,8 @@ pub(super) fn resolve_background_image_layout(
         place_axis(layout.position[1], area[1], tile_size[1]),
     ];
     for axis in 0..2 {
-        let (origin, spacing, repeating) = resolve_background_repeat_axis(
-            layout.repeat[axis],
-            area[axis],
-            tile_size[axis],
-            positions[axis],
-        );
+        let (origin, spacing, repeating) =
+            resolve_background_repeat_axis(layout.repeat[axis], area[axis], tile_size[axis], positions[axis]);
         instance.tile_origin[axis] = origin;
         instance.tile_size[axis] = tile_size[axis];
         instance.tile_spacing[axis] = spacing;
@@ -33,19 +29,11 @@ impl UiBackgroundImageLayout {
     /// Used position in logical pixels before repetition distributes tiles.
     /// Uses the renderer's sizing, including round-repeat aspect adjustment.
     pub fn position_offset(self, natural: [f32; 2], area: [f32; 2]) -> [f32; 2] {
-        super::fit::place(
-            self.position,
-            area,
-            background_tile_size(self, natural, area),
-        )
+        super::fit::place(self.position, area, background_tile_size(self, natural, area))
     }
 }
 
-fn background_tile_size(
-    layout: UiBackgroundImageLayout,
-    natural_size: [f32; 2],
-    area: [f32; 2],
-) -> [f32; 2] {
+fn background_tile_size(layout: UiBackgroundImageLayout, natural_size: [f32; 2], area: [f32; 2]) -> [f32; 2] {
     let natural = [
         if natural_size[0] > 0.0 {
             natural_size[0]
@@ -80,11 +68,7 @@ fn background_tile_size(
     tile_size
 }
 
-fn resolve_background_size(
-    size: UiBackgroundSize,
-    area: [f32; 2],
-    natural: [f32; 2],
-) -> ([f32; 2], [bool; 2]) {
+fn resolve_background_size(size: UiBackgroundSize, area: [f32; 2], natural: [f32; 2]) -> ([f32; 2], [bool; 2]) {
     match size {
         // `background-size: cover` and `contain` are the same two words as
         // `object-fit: cover` and `contain`, so they are the same code: the fit
@@ -108,9 +92,7 @@ fn resolve_background_size(
             let resolved = match (width, height) {
                 (None, None) => natural,
                 (Some(width), None) if natural[0] > 0.0 => [width, width * natural[1] / natural[0]],
-                (None, Some(height)) if natural[1] > 0.0 => {
-                    [height * natural[0] / natural[1], height]
-                }
+                (None, Some(height)) if natural[1] > 0.0 => [height * natural[0] / natural[1], height],
                 (Some(width), None) => [width, natural[1]],
                 (None, Some(height)) => [natural[0], height],
                 (Some(width), Some(height)) => [width, height],

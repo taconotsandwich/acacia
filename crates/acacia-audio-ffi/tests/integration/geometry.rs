@@ -19,11 +19,7 @@ fn options() -> FfiAudioGeometryOcclusionOptions {
 
 /// The voice `acacia_audio_play_at` starts for `asset` at x = 1.
 fn play_at(asset: u64) -> Result<u32, StatusCode> {
-    let position = FfiVec3 {
-        x: 1.0,
-        y: 0.0,
-        z: 0.0,
-    };
+    let position = FfiVec3 { x: 1.0, y: 0.0, z: 0.0 };
     written(|out| {
         // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
         unsafe {
@@ -49,11 +45,7 @@ fn play_at(asset: u64) -> Result<u32, StatusCode> {
 
 /// Read the geometry occlusion of `voice` into `value` and the status, checked,
 /// blocked and present flags.
-fn read_geometry(
-    voice: u32,
-    value: &mut FfiAudioGeometryOcclusionOptions,
-    flags: &mut [u8; 4],
-) -> StatusCode {
+fn read_geometry(voice: u32, value: &mut FfiAudioGeometryOcclusionOptions, flags: &mut [u8; 4]) -> StatusCode {
     let [status, checked, blocked, present] = flags;
     acacia_audio_voice_get_geometry_occlusion(
         voice,
@@ -101,10 +93,7 @@ fn geometry_occlusion_ffi_validates_disabled_state_and_preserves_failed_outputs(
             );
         }
         let before = value;
-        assert_ne!(
-            read_geometry(u32::MAX, &mut value, &mut flags),
-            StatusCode::Ok
-        );
+        assert_ne!(read_geometry(u32::MAX, &mut value, &mut flags), StatusCode::Ok);
         assert_eq!(value, before);
         assert_eq!(flags, [0, 0, 0, 0]);
         let [_, checked, blocked, present] = &mut flags;
@@ -146,10 +135,7 @@ fn geometry_occlusion_ffi_round_trips_options_and_rolls_back_failed_disable() {
             acacia_audio_voice_set_geometry_occlusion(voice, Some(&options())),
             StatusCode::Ok
         );
-        assert_eq!(
-            read_geometry(voice, &mut copied, &mut flags),
-            StatusCode::Ok
-        );
+        assert_eq!(read_geometry(voice, &mut copied, &mut flags), StatusCode::Ok);
         assert_eq!(copied, options());
         assert_eq!(flags, [0, 0, 0, 1]);
         assert_eq!(
@@ -160,25 +146,16 @@ fn geometry_occlusion_ffi_round_trips_options_and_rolls_back_failed_disable() {
             acacia_audio_voice_set_geometry_occlusion(voice, None),
             StatusCode::PoolFull
         );
-        assert_eq!(
-            read_geometry(voice, &mut copied, &mut flags),
-            StatusCode::Ok
-        );
+        assert_eq!(read_geometry(voice, &mut copied, &mut flags), StatusCode::Ok);
         assert_eq!((flags[3], copied), (1, options()));
         rx.recv().unwrap();
-        assert_eq!(
-            acacia_audio_voice_set_geometry_occlusion(voice, None),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_voice_set_geometry_occlusion(voice, None), StatusCode::Ok);
         assert!(matches!(
             rx.recv().unwrap(),
             acacia_audio::AudioCommand::SetVoiceListenerOcclusions { occlusion, .. }
                 if occlusion.iter().all(Option::is_none)
         ));
-        assert_eq!(
-            read_geometry(voice, &mut copied, &mut flags),
-            StatusCode::Ok
-        );
+        assert_eq!(read_geometry(voice, &mut copied, &mut flags), StatusCode::Ok);
         assert_eq!(flags[3], 0);
         release_asset_handle(asset).unwrap();
     })

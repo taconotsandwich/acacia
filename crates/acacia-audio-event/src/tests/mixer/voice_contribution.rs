@@ -11,8 +11,8 @@ use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, config::AudioConfig, config::BusConfig,
-    schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, state::options::PlayOptions,
+    command::AudioCommand, command::VoiceStart, config::AudioConfig, config::BusConfig, schema::hdr::HdrConfig,
+    schema::hdr::HdrReleaseMode, state::options::PlayOptions,
 };
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
@@ -107,10 +107,7 @@ impl Mix {
 }
 
 fn close(actual: f32, expected: f32) {
-    assert!(
-        (actual - expected).abs() < 1e-5,
-        "{actual} against {expected}"
-    );
+    assert!((actual - expected).abs() < 1e-5, "{actual} against {expected}");
 }
 
 fn assert_reads(reading: &VoiceContributionInspection, gain: f32, peak: f32, rms: f32) {
@@ -161,10 +158,7 @@ fn a_sine_reads_its_peak_and_rms() {
     let output = mix.render(BLOCK);
     let reading = mix.reading(voice);
     close(reading.rendered_gain, FRAC_1_SQRT_2);
-    assert!(
-        (reading.peak - OSCILLATOR * FRAC_1_SQRT_2).abs() < 1e-3,
-        "{reading:?}"
-    );
+    assert!((reading.peak - OSCILLATOR * FRAC_1_SQRT_2).abs() < 1e-3, "{reading:?}");
     assert!((reading.rms - OSCILLATOR * 0.5).abs() < 1e-3, "{reading:?}");
     let (peak, rms) = measured(&output);
     close(reading.peak, peak);
@@ -466,10 +460,7 @@ fn the_bus_path_climbs_from_the_voice_bus_to_master() {
     let reading = mix.reading(stem_voice);
     assert_eq!(reading.bus, stems);
     assert_eq!(reading.bus_path, ["Music/Stems", "Music", "Master"]);
-    assert_eq!(
-        mix.reading(duck_voice).bus_path,
-        ["Duck", "Music", "Master"]
-    );
+    assert_eq!(mix.reading(duck_voice).bus_path, ["Duck", "Music", "Master"]);
     assert_eq!(bus_path(&mix.mixer, BusId(99)), ["Master"]);
 }
 

@@ -135,9 +135,7 @@ impl ActiveStandaloneSessionLease {
             return Err(());
         }
         if ACTIVE_STANDALONE_SESSION_COUNT
-            .try_update(Ordering::SeqCst, Ordering::SeqCst, |active| {
-                active.checked_add(1)
-            })
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |active| active.checked_add(1))
             .is_err()
         {
             STANDALONE_SESSION_INVARIANT_BROKEN.store(true, Ordering::SeqCst);
@@ -150,9 +148,7 @@ impl ActiveStandaloneSessionLease {
 impl Drop for ActiveStandaloneSessionLease {
     fn drop(&mut self) {
         if ACTIVE_STANDALONE_SESSION_COUNT
-            .try_update(Ordering::SeqCst, Ordering::SeqCst, |active| {
-                active.checked_sub(1)
-            })
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |active| active.checked_sub(1))
             .is_err()
         {
             STANDALONE_SESSION_INVARIANT_BROKEN.store(true, Ordering::SeqCst);
@@ -180,10 +176,7 @@ fn take_standalone_session(handle: u64) -> Result<StandaloneSession, u32> {
             .as_ref()
             .is_some_and(|(registered_handle, _)| *registered_handle == handle)
         {
-            return Ok(session
-                .take()
-                .expect("matching standalone session exists")
-                .1);
+            return Ok(session.take().expect("matching standalone session exists").1);
         }
         Err(status_invalid(
             "standalone: unknown, stale, or non-creator-thread session handle",
@@ -205,9 +198,8 @@ pub(super) fn begin_managed_play_session() -> Result<bool, String> {
     if STANDALONE_SESSION_INVARIANT_BROKEN.load(Ordering::SeqCst) {
         return Err("standalone network session accounting invariant is broken".to_string());
     }
-    let previously_blocked =
-        acacia_scripting_core::dispatch::try_begin_managed_play_and_block_service_starts()
-            .ok_or_else(|| "a managed play generation is already active".to_string())?;
+    let previously_blocked = acacia_scripting_core::dispatch::try_begin_managed_play_and_block_service_starts()
+        .ok_or_else(|| "a managed play generation is already active".to_string())?;
     let active = ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst);
     if STANDALONE_SESSION_INVARIANT_BROKEN.load(Ordering::SeqCst) {
         acacia_scripting_core::dispatch::cancel_managed_play_start(previously_blocked);
@@ -233,13 +225,11 @@ pub(super) fn finish_managed_play_session() {
 /// Makes managed play and standalone sessions mutually exclusive: managed play
 /// admission and teardown go through the standalone session accounting.
 pub fn register() {
-    acacia_scripting_core::dispatch::install_managed_play_hooks(
-        acacia_scripting_core::dispatch::ManagedPlayHooks {
-            begin: begin_managed_play_session,
-            finish: finish_managed_play_session,
-            stop_sessions: stop_and_destroy_all_standalone_sessions,
-        },
-    );
+    acacia_scripting_core::dispatch::install_managed_play_hooks(acacia_scripting_core::dispatch::ManagedPlayHooks {
+        begin: begin_managed_play_session,
+        finish: finish_managed_play_session,
+        stop_sessions: stop_and_destroy_all_standalone_sessions,
+    });
 }
 
 fn standalone_panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
@@ -272,9 +262,7 @@ pub(super) fn shutdown_and_drop_standalone_session(
             .expect("an uninstalled standalone App is lent at once")
     })) {
         Ok(Ok(())) => {}
-        Ok(Err(error)) => failures.push(format!(
-            "standalone session {handle} App shutdown failed: {error}"
-        )),
+        Ok(Err(error)) => failures.push(format!("standalone session {handle} App shutdown failed: {error}")),
         Err(payload) => failures.push(format!(
             "standalone session {handle} App shutdown panicked: {}",
             standalone_panic_message(payload)
@@ -331,18 +319,12 @@ pub extern "C" fn acacia_net_standalone_create(out_handle: Out<'_, u64>) -> u32 
                 Ok(Err(error)) => {
                     cleanup_failures.push(format!("App shutdown failed: {error}"));
                 }
-                Err(payload) => cleanup_failures.push(format!(
-                    "App shutdown panicked: {}",
-                    standalone_panic_message(payload)
-                )),
+                Err(payload) => {
+                    cleanup_failures.push(format!("App shutdown panicked: {}", standalone_panic_message(payload)))
+                }
             }
-            if let Err(payload) =
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(app)))
-            {
-                cleanup_failures.push(format!(
-                    "App drop panicked: {}",
-                    standalone_panic_message(payload)
-                ));
+            if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(app))) {
+                cleanup_failures.push(format!("App drop panicked: {}", standalone_panic_message(payload)));
             }
             let accounting_broken = STANDALONE_SESSION_INVARIANT_BROKEN.load(Ordering::SeqCst);
             let failure = if accounting_broken {
@@ -415,9 +397,7 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_
         return bad_arg("out_server", ArgError::Null { len: None });
     }
     let mut out_server = out_server;
-    out_server
-        .reborrow()
-        .write(FfiStandaloneQuicServer::default());
+    out_server.reborrow().write(FfiStandaloneQuicServer::default());
     let mut handle = 0;
     let create_status = acacia_net_standalone_create(Out::from(&mut handle));
     if create_status != status_ok() {
@@ -445,9 +425,7 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_
         let destroy_error = peek_last_error();
         if destroy_status == status_ok() {
             if listen_error.is_empty() {
-                set_last_error(&format!(
-                    "standalone QUIC listen failed with status {listen_status}"
-                ));
+                set_last_error(&format!("standalone QUIC listen failed with status {listen_status}"));
             } else {
                 set_last_error(&listen_error);
             }

@@ -3,10 +3,9 @@ use std::sync::Arc;
 
 use crate::{
     play::{
-        LiveNodeEdit, NavBakeParams, NavBakeReport, PlayComposition, PlayCursor, PlayError,
-        PlayGamepadValue, PlayInput, PlayInputState, PlayLog, PlayLogLevel, PlayModeBackend,
-        PlaySessionState, PlayTextInput, PlayViewport, PlayWorldView, RenderedFrame,
-        ScriptReloadResult, frame_ring::FrameRing,
+        LiveNodeEdit, NavBakeParams, NavBakeReport, PlayComposition, PlayCursor, PlayError, PlayGamepadValue,
+        PlayInput, PlayInputState, PlayLog, PlayLogLevel, PlayModeBackend, PlaySessionState, PlayTextInput,
+        PlayViewport, PlayWorldView, RenderedFrame, ScriptReloadResult, frame_ring::FrameRing,
     },
     session::{EditorCommandResult, EditorRefreshHint, EditorSession},
     state::{ConsoleEntry, ConsoleLevel, EditorPanelSnapshot},
@@ -66,11 +65,9 @@ impl EditorSession {
         if clear_console {
             let _ = self.clear_console();
         }
-        let world = self.to_node_file().map_err(|error| {
-            PlayError::backend(format!(
-                "Failed to serialize world document for play: {error}"
-            ))
-        })?;
+        let world = self
+            .to_node_file()
+            .map_err(|error| PlayError::backend(format!("Failed to serialize world document for play: {error}")))?;
         let project_root = PathBuf::from(self.project_path());
         let logs = self.play.enter(&world, &project_root)?;
         self.forward_play_logs(logs);
@@ -106,9 +103,7 @@ impl EditorSession {
         self.sync_previews_with_play();
         outcome?;
         self.publish_snapshot();
-        Ok(project_console_command(&format!(
-            "Stepped {frames} frame(s)."
-        )))
+        Ok(project_console_command(&format!("Stepped {frames} frame(s).")))
     }
 
     pub fn exit_play_mode(&mut self) -> Result<EditorCommandResult, String> {
@@ -218,11 +213,7 @@ impl EditorSession {
     }
 
     /// Step the session, at `viewport` when the Game View has a new one.
-    pub fn step_play_at(
-        &mut self,
-        frames: u32,
-        viewport: Option<PlayViewport>,
-    ) -> Result<EditorCommandResult, String> {
+    pub fn step_play_at(&mut self, frames: u32, viewport: Option<PlayViewport>) -> Result<EditorCommandResult, String> {
         if let Some(viewport) = viewport {
             self.set_play_viewport(viewport)?;
         }
@@ -243,12 +234,7 @@ impl EditorSession {
         self.play.input_state()
     }
 
-    pub fn send_play_command(
-        &mut self,
-        script: &str,
-        field: &str,
-        value: &str,
-    ) -> Result<EditorCommandResult, String> {
+    pub fn send_play_command(&mut self, script: &str, field: &str, value: &str) -> Result<EditorCommandResult, String> {
         self.play.send_command(script, field, value)?;
         self.publish_snapshot();
         Ok(EditorCommandResult::succeeded(
@@ -276,11 +262,7 @@ impl EditorSession {
         } else {
             format!("Holding keys: {}.", keys.join(", "))
         };
-        Ok(EditorCommandResult::succeeded(
-            message,
-            "editor",
-            Vec::new(),
-        ))
+        Ok(EditorCommandResult::succeeded(message, "editor", Vec::new()))
     }
 
     pub fn send_play_text(&mut self, text: &str) -> Result<EditorCommandResult, String> {
@@ -292,12 +274,7 @@ impl EditorSession {
         ))
     }
 
-    pub fn send_play_pointer(
-        &mut self,
-        x: f32,
-        y: f32,
-        buttons: &[String],
-    ) -> Result<EditorCommandResult, String> {
+    pub fn send_play_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<EditorCommandResult, String> {
         self.play.send_input(PlayInput::Pointer {
             x,
             y,
@@ -306,16 +283,9 @@ impl EditorSession {
         let message = if buttons.is_empty() {
             format!("Pointer at ({x:.1}, {y:.1}), no buttons.")
         } else {
-            format!(
-                "Pointer at ({x:.1}, {y:.1}), holding: {}.",
-                buttons.join(", ")
-            )
+            format!("Pointer at ({x:.1}, {y:.1}), holding: {}.", buttons.join(", "))
         };
-        Ok(EditorCommandResult::succeeded(
-            message,
-            "editor",
-            Vec::new(),
-        ))
+        Ok(EditorCommandResult::succeeded(message, "editor", Vec::new()))
     }
 
     /// Tell the game the wheel moved by `delta` this frame. The wheel turns
@@ -352,12 +322,7 @@ impl EditorSession {
 
     /// Tell the game one gamepad control changed. Pads change many times a
     /// second, so this reports nothing back to show.
-    pub fn send_play_gamepad(
-        &mut self,
-        pad: u32,
-        control: &str,
-        value: PlayGamepadValue,
-    ) -> Result<(), String> {
+    pub fn send_play_gamepad(&mut self, pad: u32, control: &str, value: PlayGamepadValue) -> Result<(), String> {
         self.play.send_input(PlayInput::Gamepad {
             pad,
             control: control.to_owned(),
@@ -365,19 +330,13 @@ impl EditorSession {
         })
     }
 
-    pub fn render_play_frame(
-        &mut self,
-        output: &Path,
-        width: u32,
-        height: u32,
-    ) -> Result<RenderedFrame, String> {
+    pub fn render_play_frame(&mut self, output: &Path, width: u32, height: u32) -> Result<RenderedFrame, String> {
         self.play.require_backend()?;
         let mut world = self
             .to_node_file()
             .map_err(|error| format!("Failed to serialize world document for render: {error}"))?;
         let project_root = PathBuf::from(self.project_path());
-        self.play
-            .render_frame(&mut world, &project_root, width, height, output)
+        self.play.render_frame(&mut world, &project_root, width, height, output)
     }
 
     pub fn bake_navmesh(
@@ -389,11 +348,7 @@ impl EditorSession {
         self.play.bake_navmesh(vertices, indices, params)
     }
 
-    pub fn apply_live_node_edit(
-        &mut self,
-        node_id: &str,
-        edit: &LiveNodeEdit,
-    ) -> Result<bool, String> {
+    pub fn apply_live_node_edit(&mut self, node_id: &str, edit: &LiveNodeEdit) -> Result<bool, String> {
         if !self.play_backend_active() {
             return Ok(false);
         }

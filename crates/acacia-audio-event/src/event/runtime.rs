@@ -22,8 +22,7 @@ pub struct AudioEvents {
     pub(super) banks: acacia_audio_device::AudioBanks,
     pub(super) concurrency: acacia_audio_device::event::concurrency::SharedConcurrency,
     pub(super) instances: acacia_audio_core::memory::table::Table<AudioEventId, EventInstance>,
-    pub(super) retired_definitions:
-        acacia_audio_core::memory::table::Table<AudioEventId, Arc<AudioEventDefinition>>,
+    pub(super) retired_definitions: acacia_audio_core::memory::table::Table<AudioEventId, Arc<AudioEventDefinition>>,
     pub(super) globals: super::globals::GlobalTable,
     pub(super) syncs: super::parameters::GameSyncs,
     pub(super) selections: Selections,
@@ -41,11 +40,7 @@ impl acacia_ecs::Resource for AudioEvents {}
 
 impl AudioEvents {
     /// Create an event controller bound to this engine. Update it with the same `AudioState`.
-    pub fn new(
-        audio: &acacia_audio_device::AudioState,
-        capacity: usize,
-        seed: u64,
-    ) -> Result<Self, AudioError> {
+    pub fn new(audio: &acacia_audio_device::AudioState, capacity: usize, seed: u64) -> Result<Self, AudioError> {
         acacia_audio_mixer::config::register_event_apply(crate::plugin::apply_event_settings);
         let notices = Notices::new(&audio.memory())?;
         let pending_markers = acacia_audio_core::memory::buffer::DspBuffer::filled(
@@ -74,10 +69,7 @@ impl AudioEvents {
         })
     }
 
-    pub fn create(
-        &mut self,
-        definition: Arc<AudioEventDefinition>,
-    ) -> Result<AudioEventId, AudioError> {
+    pub fn create(&mut self, definition: Arc<AudioEventDefinition>) -> Result<AudioEventId, AudioError> {
         definition.validate()?;
         if self.instances.len() + self.updating >= self.capacity {
             return Err(invalid("event capacity exhausted"));
@@ -92,16 +84,13 @@ impl AudioEvents {
                 return Err(invalid("conflicting global parameter definitions"));
             }
         }
-        let storage = self
-            .instances
-            .prepare_growth(self.updating + 1, &self.memory)?;
+        let storage = self.instances.prepare_growth(self.updating + 1, &self.memory)?;
         let retirement = self
             .retired_definitions
             .prepare_growth(self.instances.len() + self.updating + 1, &self.memory)?;
         let effects = super::effects::prepare(&definition, &self.processors, &self.memory)?;
         let instance = EventInstance::new(Arc::clone(&definition), effects, &self.memory)?;
-        let globals =
-            super::globals::PreparedGlobals::new(&self.globals, &definition, &self.memory)?;
+        let globals = super::globals::PreparedGlobals::new(&self.globals, &definition, &self.memory)?;
         let id = self.concurrency.lock().event_id()?;
         self.next_id = id.0 + 1;
         globals.install(&mut self.globals);
@@ -120,24 +109,16 @@ impl AudioEvents {
         self.instances.get(&id)
     }
     pub fn state(&self, id: AudioEventId) -> EventState {
-        self.instance(id)
-            .map_or(EventState::Stopped, EventInstance::state)
+        self.instance(id).map_or(EventState::Stopped, EventInstance::state)
     }
-    pub(super) fn instance_mut(
-        &mut self,
-        id: AudioEventId,
-    ) -> Result<&mut EventInstance, AudioError> {
+    pub(super) fn instance_mut(&mut self, id: AudioEventId) -> Result<&mut EventInstance, AudioError> {
         self.instances
             .get_mut(&id)
             .filter(|instance| !instance.released)
             .ok_or_else(|| invalid("unknown or released event"))
     }
 
-    pub fn start(
-        &mut self,
-        id: AudioEventId,
-        quantization: Quantization,
-    ) -> Result<(), AudioError> {
+    pub fn start(&mut self, id: AudioEventId, quantization: Quantization) -> Result<(), AudioError> {
         self.start_with_residency(id, quantization, &[])
     }
 
@@ -186,10 +167,7 @@ impl AudioEvents {
         instance.ducking = Default::default();
         let (sample, rate) = {
             let concurrency = self.concurrency.lock();
-            (
-                concurrency.clock.current_samples(),
-                concurrency.clock.sample_rate(),
-            )
+            (concurrency.clock.current_samples(), concurrency.clock.sample_rate())
         };
         self.refresh_ducking(sample, rate);
         Ok(())
@@ -207,9 +185,7 @@ impl AudioEvents {
         }
         let mut concurrency = self.concurrency.lock();
         concurrency.members.remove(&ConcurrencyPlayback::Event(id));
-        concurrency
-            .forced_stops
-            .remove(&ConcurrencyPlayback::Event(id));
+        concurrency.forced_stops.remove(&ConcurrencyPlayback::Event(id));
         Ok(())
     }
     pub fn stop_all(&mut self, fade: Fade) -> Result<(), AudioError> {
@@ -224,9 +200,7 @@ impl AudioEvents {
         let mut concurrency = self.concurrency.lock();
         for id in self.instances.keys() {
             concurrency.members.remove(&ConcurrencyPlayback::Event(*id));
-            concurrency
-                .forced_stops
-                .remove(&ConcurrencyPlayback::Event(*id));
+            concurrency.forced_stops.remove(&ConcurrencyPlayback::Event(*id));
         }
         Ok(())
     }
@@ -234,10 +208,7 @@ impl AudioEvents {
         let instance = self.instance_mut(id)?;
         instance.key_off_modulators();
         if let Some(child) = instance.nested.children.current
-            && self
-                .instances
-                .get(&child)
-                .is_some_and(|instance| !instance.released)
+            && self.instances.get(&child).is_some_and(|instance| !instance.released)
         {
             self.key_off(child)?;
         }
@@ -270,22 +241,14 @@ impl AudioEvents {
         self.refresh_concurrency_members();
         Ok(())
     }
-    pub fn set_playback_rate(
-        &mut self,
-        id: AudioEventId,
-        playback_rate: f32,
-    ) -> Result<(), AudioError> {
+    pub fn set_playback_rate(&mut self, id: AudioEventId, playback_rate: f32) -> Result<(), AudioError> {
         if !playback_rate.is_finite() || playback_rate <= 0.0 {
             return Err(invalid("playback_rate must be finite and positive"));
         }
         self.instance_mut(id)?.playback_rate = playback_rate.clamp(1.0 / 16.0, 4.0);
         Ok(())
     }
-    pub fn set_placement(
-        &mut self,
-        id: AudioEventId,
-        placement: Placement,
-    ) -> Result<(), AudioError> {
+    pub fn set_placement(&mut self, id: AudioEventId, placement: Placement) -> Result<(), AudioError> {
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         let valid = match placement {
             #[cfg(feature = "dimension-3d")]
@@ -305,16 +268,9 @@ impl AudioEvents {
         self.refresh_concurrency_members();
         Ok(())
     }
-    pub fn set_programmer_clip(
-        &mut self,
-        id: AudioEventId,
-        clip: &AudioClip,
-    ) -> Result<(), AudioError> {
+    pub fn set_programmer_clip(&mut self, id: AudioEventId, clip: &AudioClip) -> Result<(), AudioError> {
         let instance = self.instance_mut(id)?;
-        if !matches!(
-            instance.definition.instrument,
-            Instrument::Programmer { .. }
-        ) {
+        if !matches!(instance.definition.instrument, Instrument::Programmer { .. }) {
             return Err(invalid("event has no programmer instrument"));
         }
         if instance.spawned != 0 {
@@ -327,11 +283,7 @@ impl AudioEvents {
     /// voices on the next update and its markers fire again from there; an
     /// event that has not started begins at that position. A position past
     /// the end of the clip ends the event.
-    pub fn set_timeline_position(
-        &mut self,
-        id: AudioEventId,
-        seconds: f64,
-    ) -> Result<(), AudioError> {
+    pub fn set_timeline_position(&mut self, id: AudioEventId, seconds: f64) -> Result<(), AudioError> {
         if !seconds.is_finite() || seconds < 0.0 {
             return Err(invalid("timeline position must be finite and non-negative"));
         }
@@ -373,8 +325,7 @@ impl AudioEvents {
         Ok(())
     }
     pub fn timeline_position(&self, id: AudioEventId) -> f64 {
-        self.instance(id)
-            .map_or(0.0, EventInstance::timeline_position)
+        self.instance(id).map_or(0.0, EventInstance::timeline_position)
     }
     pub fn drain_notices(&mut self) -> impl Iterator<Item = AudioNotice> + '_ {
         let shared: Vec<_> = self.concurrency.lock().decisions.drain_rust().collect();
@@ -387,9 +338,7 @@ impl AudioEvents {
     pub fn poll_managed_notice(&mut self) -> Option<AudioNotice> {
         self.poll_managed_entry().map(|stored| stored.notice)
     }
-    pub fn poll_managed_entry(
-        &mut self,
-    ) -> Option<acacia_audio_device::event::notices::StoredNotice> {
+    pub fn poll_managed_entry(&mut self) -> Option<acacia_audio_device::event::notices::StoredNotice> {
         self.notices
             .poll_managed_entry()
             .or_else(|| self.concurrency.lock().decisions.poll_managed_entry())

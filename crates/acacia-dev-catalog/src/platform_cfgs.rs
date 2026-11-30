@@ -52,8 +52,8 @@ pub fn platform_cfgs(root: &Path, tree: &ModuleTree) -> Result<BTreeMap<String, 
     }
     let mut file_cfgs = BTreeMap::new();
     for file in &tree.reached {
-        let source = std::fs::read_to_string(root.join(file))
-            .map_err(|error| format!("read {}: {error}", file.display()))?;
+        let source =
+            std::fs::read_to_string(root.join(file)).map_err(|error| format!("read {}: {error}", file.display()))?;
         if let Some(cfg) = platform_cfg(&source) {
             file_cfgs.insert(file, cfg);
         }
@@ -112,11 +112,7 @@ fn first_platform_cfg(mut cursor: Cursor<'_>) -> Option<String> {
 /// `cfg_attr` predicate ends at its first comma, before the attributes it adds.
 fn names_platform(mut cursor: Cursor<'_>, cfg_attr: bool) -> bool {
     while let Some((_, next)) = cursor.token_tree() {
-        if cfg_attr
-            && cursor
-                .punct()
-                .is_some_and(|(punct, _)| punct.as_char() == ',')
-        {
+        if cfg_attr && cursor.punct().is_some_and(|(punct, _)| punct.as_char() == ',') {
             return false;
         }
         if let Some((ident, after)) = cursor.ident()

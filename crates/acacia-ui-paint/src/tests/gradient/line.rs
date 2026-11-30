@@ -13,9 +13,7 @@ fn radial_at(shape: UiRadialGradientShape, center: [f32; 2]) -> GradientGeometry
 
 #[track_caller]
 fn assert_close(actual: [f32; 2], expected: [f32; 2], what: &str) {
-    let apart = (actual[0] - expected[0])
-        .abs()
-        .max((actual[1] - expected[1]).abs());
+    let apart = (actual[0] - expected[0]).abs().max((actual[1] - expected[1]).abs());
     assert!(apart < 1e-3, "{what}: {actual:?} is not {expected:?}");
 }
 
@@ -69,10 +67,7 @@ fn a_radial_gradient_ends_at_the_farthest_corner() {
     assert_close(ellipse.origin, [40.0, 30.0], "centred");
     assert_close(
         ellipse.extent,
-        [
-            40.0 * std::f32::consts::SQRT_2,
-            30.0 * std::f32::consts::SQRT_2,
-        ],
+        [40.0 * std::f32::consts::SQRT_2, 30.0 * std::f32::consts::SQRT_2],
         "the farthest sides, scaled out to the corner",
     );
 
@@ -116,11 +111,7 @@ fn a_conic_line_starts_at_its_angle_around_its_centre() {
         "a quarter turn starts to the right",
     );
     for size in [[80.0, 60.0], [1.0, 400.0]] {
-        assert_eq!(
-            geometry(30.0).line_length(size),
-            1.0,
-            "one turn in {size:?}"
-        );
+        assert_eq!(geometry(30.0).line_length(size), 1.0, "one turn in {size:?}");
     }
 }
 

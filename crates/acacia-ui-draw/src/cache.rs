@@ -38,9 +38,7 @@ fn mask_effect(style: &ComputedStyle, border_box: [f32; 2]) -> Option<UiEffect> 
         BackgroundImage::None => return None,
         BackgroundImage::Url(key) if key.is_empty() => return None,
         BackgroundImage::Url(key) => UiImageSource::Asset(key.clone()),
-        BackgroundImage::Gradient(gradient) => {
-            super::background::gradient_image(gradient, border_box)?
-        }
+        BackgroundImage::Gradient(gradient) => super::background::gradient_image(gradient, border_box)?,
     };
     let mode = match style.mask_mode {
         MaskMode::Luminance => UiMaskMode::Luminance,
@@ -117,12 +115,7 @@ pub(super) fn paint_filter_op(op: &FilterOp, current: Color) -> UiEffect {
     }
 }
 
-fn paint_backdrop(
-    style: &ComputedStyle,
-    coordinates: NodeCoordinates,
-    opacity: f32,
-    builder: &mut DrawListBuilder,
-) {
+fn paint_backdrop(style: &ComputedStyle, coordinates: NodeCoordinates, opacity: f32, builder: &mut DrawListBuilder) {
     if style.backdrop_filter.is_none() || opacity <= 0.0 {
         return;
     }
@@ -131,8 +124,7 @@ fn paint_backdrop(
     builder.set_transform(coordinates.batch_transform());
     builder.push_clip_shape(ClipShape::rounded_rect(
         border,
-        super::geometry::constrained_corner_radii(style, layout.width, layout.height)
-            .map(|radius| [radius; 2]),
+        super::geometry::constrained_corner_radii(style, layout.width, layout.height).map(|radius| [radius; 2]),
     ));
     let shape = clip_path_shape(style, border);
     let shape_pushed = shape.is_some();
@@ -232,9 +224,7 @@ fn emit_cached_node_geometry(
         super::path::append_path(&mut geometry, view, idx, absolute_layout, opacity);
         super::draw::append_draw_list(&mut geometry, view, idx, absolute_layout, opacity);
         super::vector::append_vector_image(&mut geometry, view, idx, absolute_layout, opacity);
-        if let (true, Some(shaped), Some(node)) =
-            (own_text, shaped, view.nodes[idx as usize].taffy_node)
-        {
+        if let (true, Some(shaped), Some(node)) = (own_text, shaped, view.nodes[idx as usize].taffy_node) {
             let content = field_text_rect(view, layout_tree, idx, node, *absolute_layout);
             let content = field_scroll::scrolled(&content, scroll);
             super::geometry::append_shaped_text(
@@ -292,8 +282,7 @@ pub(super) fn paint_node_cached(
     // A placeholder is derived display text shaped under the control's own node
     // index, so the node's shape paints muted while the hint is showing.
     let placeholder = acacia_ui_mount::systems::controls::placeholder_display_text(view, idx);
-    let placeholder_color =
-        placeholder.map(|_| acacia_ui_mount::systems::controls::placeholder_color(style));
+    let placeholder_color = placeholder.map(|_| acacia_ui_mount::systems::controls::placeholder_color(style));
     let field = focused_field.filter(|_| focused_node == Some(idx));
     let selection = field.map_or_else(TextSelection::default, |field| field.selection());
     let active_composition = field.and_then(TextFieldState::composition);
@@ -316,10 +305,8 @@ pub(super) fn paint_node_cached(
     // A preedit displays in place of the range the field has selected, so the
     // offsets an input method reports inside it start where that range does.
     let composed_from = selection.range().start;
-    let mut control_caret = active_composition.map_or_else(
-        || selection.caret(),
-        |active| active.display_caret(composed_from),
-    );
+    let mut control_caret =
+        active_composition.map_or_else(|| selection.caret(), |active| active.display_caret(composed_from));
     // The committed text a preedit stands over is not displayed at all, so a
     // composing field highlights the clause the input method has selected
     // inside its own preedit instead, and paints the composition's caret.
@@ -329,8 +316,7 @@ pub(super) fn paint_node_cached(
             .unwrap_or(control_caret..control_caret),
         None => selection.range(),
     };
-    let mut composition_range =
-        active_composition.map(|active| active.display_range(composed_from));
+    let mut composition_range = active_composition.map(|active| active.display_range(composed_from));
     if acacia_ui_mount::systems::controls::field_variant::is_password(view, idx) {
         let committed = view.direct_text_content(idx).unwrap_or_default();
         let source = active_composition.map_or_else(
@@ -372,13 +358,9 @@ pub(super) fn paint_node_cached(
     if style.display == Display::None {
         return;
     }
-    let Some(coordinates) = acacia_ui_mount::systems::coordinates::node_coordinates(
-        view,
-        layout_tree,
-        inline_layout,
-        idx,
-        space,
-    ) else {
+    let Some(coordinates) =
+        acacia_ui_mount::systems::coordinates::node_coordinates(view, layout_tree, inline_layout, idx, space)
+    else {
         return;
     };
     let absolute_layout = coordinates.border_box;
@@ -394,19 +376,14 @@ pub(super) fn paint_node_cached(
     // inherits, an inheriting-hidden child also lands here and paints nothing,
     // giving CSS subtree-hiding for free.
     let hidden = style.visibility == Visibility::Hidden;
-    if view.nodes[idx as usize]
-        .dirty
-        .intersects(DirtyFlags::PAINT_DIRTY)
-    {
+    if view.nodes[idx as usize].dirty.intersects(DirtyFlags::PAINT_DIRTY) {
         let geometry = if hidden {
             NodeGeometry::default()
         } else {
             let emitted_at = promoted.map_or(style.opacity, |_| 1.0);
-            let text_layout = view.nodes[idx as usize]
-                .taffy_node
-                .map_or(absolute_layout, |node| {
-                    field_text_rect(view, layout_tree, idx, node, absolute_layout)
-                });
+            let text_layout = view.nodes[idx as usize].taffy_node.map_or(absolute_layout, |node| {
+                field_text_rect(view, layout_tree, idx, node, absolute_layout)
+            });
             // A focused field scrolls its text, caret and selection together.
             let scroll = field_scroll::paint_scroll(view, idx, &text_layout, &text_input_paint);
             let mut geometry = emit_cached_node_geometry(
@@ -445,12 +422,7 @@ pub(super) fn paint_node_cached(
     let painted = if hidden { None } else { cache.get(idx) };
     let opacity = promoted.unwrap_or(1.0);
     if !hidden {
-        paint_backdrop(
-            style,
-            coordinates,
-            promoted.unwrap_or(style.opacity),
-            builder,
-        );
+        paint_backdrop(style, coordinates, promoted.unwrap_or(style.opacity), builder);
     }
 
     // A node wants a layer when something belongs to its subtree as a whole
@@ -489,8 +461,7 @@ pub(super) fn paint_node_cached(
     // subtree comes to the union of the boxes it drew.
     builder.grow_layers(coordinates.canvas_border_box());
 
-    if let Some(bounds) = painted.and_then(|geometry| super::path::bounds(&geometry.path_vertices))
-    {
+    if let Some(bounds) = painted.and_then(|geometry| super::path::bounds(&geometry.path_vertices)) {
         builder.grow_layers(coordinates.transform.map_rect(bounds));
     }
     let shape = clip_path_shape(style, border_box);
@@ -528,14 +499,7 @@ pub(super) fn paint_node_cached(
     // A derived box is drawn where a child of its owner is drawn, in its
     // owner's clip and its owner's child space: `::before` ahead of the owner's
     // own children and `::after` behind them.
-    paint_generated_box(
-        generated,
-        layout_tree,
-        idx,
-        PseudoElement::Before,
-        coordinates,
-        builder,
-    );
+    paint_generated_box(generated, layout_tree, idx, PseudoElement::Before, coordinates, builder);
 
     // Recurse into children. A child the layer is projecting is skipped here
     // and drawn once the whole document has been: a popup is over the boxes it
@@ -572,14 +536,7 @@ pub(super) fn paint_node_cached(
     }
 
     builder.set_transform(node_transform);
-    paint_generated_box(
-        generated,
-        layout_tree,
-        idx,
-        PseudoElement::After,
-        coordinates,
-        builder,
-    );
+    paint_generated_box(generated, layout_tree, idx, PseudoElement::After, coordinates, builder);
 
     // A box's scrollbars are drawn over everything it holds, because what they
     // say about is the whole of it. They sit inside the border box, which is
@@ -595,9 +552,7 @@ pub(super) fn paint_node_cached(
         [layout.x, layout.y, layout.width, layout.height],
         |part| match part {
             acacia_ui_mount::systems::scroll::bar::BarPaint::Rect(rect) => builder.push_rect(rect),
-            acacia_ui_mount::systems::scroll::bar::BarPaint::Path(vertex) => {
-                builder.push_path_vertex(vertex)
-            }
+            acacia_ui_mount::systems::scroll::bar::BarPaint::Path(vertex) => builder.push_path_vertex(vertex),
         },
     );
 

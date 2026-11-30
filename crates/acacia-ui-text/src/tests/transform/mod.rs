@@ -22,14 +22,8 @@ fn none_renders_every_character_as_authored() {
 
 #[test]
 fn upper_and_lower_case_map_every_letter() {
-    assert_eq!(
-        cased("Handgloves 42", TextTransform::Uppercase),
-        "HANDGLOVES 42"
-    );
-    assert_eq!(
-        cased("Handgloves 42", TextTransform::Lowercase),
-        "handgloves 42"
-    );
+    assert_eq!(cased("Handgloves 42", TextTransform::Uppercase), "HANDGLOVES 42");
+    assert_eq!(cased("Handgloves 42", TextTransform::Lowercase), "handgloves 42");
 }
 
 #[test]
@@ -53,10 +47,7 @@ fn a_case_mapping_that_grows_is_reported_whole() {
 
 #[test]
 fn capitalize_opens_every_word_and_leaves_the_rest_authored() {
-    assert_eq!(
-        cased("hello wORLD", TextTransform::Capitalize),
-        "Hello WORLD"
-    );
+    assert_eq!(cased("hello wORLD", TextTransform::Capitalize), "Hello WORLD");
     // A word segment is not broken by an apostrophe but is by a hyphen, so one
     // of these is one word and the other is two.
     assert_eq!(cased("don't", TextTransform::Capitalize), "Don't");
@@ -85,10 +76,7 @@ fn lowercase_writes_the_final_form_of_a_sigma_that_ends_a_word() {
     );
     // Inside a word it is the ordinary lower case sigma, and a sigma that
     // opens a word has no preceding letter to end.
-    assert_eq!(
-        cased("\u{03a3}\u{03a3}", TextTransform::Lowercase),
-        "\u{03c3}\u{03c2}"
-    );
+    assert_eq!(cased("\u{03a3}\u{03a3}", TextTransform::Lowercase), "\u{03c3}\u{03c2}");
     assert_eq!(
         cased("\u{039f}\u{03a3}\u{039f}", TextTransform::Lowercase),
         "\u{03bf}\u{03c3}\u{03bf}"
@@ -100,10 +88,7 @@ fn a_sigma_reads_only_the_word_it_stands_in() {
     // Without the word bounds the letter opening the next word would look like
     // one that continues this one, and the sigma would take the wrong form.
     assert_eq!(
-        cased(
-            "\u{039f}\u{03a3} \u{039f}\u{03a3}",
-            TextTransform::Lowercase
-        ),
+        cased("\u{039f}\u{03a3} \u{039f}\u{03a3}", TextTransform::Lowercase),
         "\u{03bf}\u{03c2} \u{03bf}\u{03c2}"
     );
 }

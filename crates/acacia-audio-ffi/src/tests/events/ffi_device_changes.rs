@@ -66,10 +66,7 @@ fn a_notice_batch_keeps_distinct_device_observations_until_the_next_poll() {
     };
     let mut world = World::new();
     let (sender, _receiver) = crossbeam_channel::bounded(1);
-    let audio = acacia_audio_device::AudioState::new(
-        sender,
-        &acacia_audio_mixer::config::AudioConfig::default(),
-    );
+    let audio = acacia_audio_device::AudioState::new(sender, &acacia_audio_mixer::config::AudioConfig::default());
     let mut events = AudioEvents::new(&audio, 512, 0x6163_6163_6961).unwrap();
     events.push_managed_notice(AudioNotice::DeviceListChanged(change));
     events.push_managed_notice(AudioNotice::DeviceListChanged(AudioDeviceListChange {
@@ -104,13 +101,10 @@ fn a_notice_batch_keeps_distinct_device_observations_until_the_next_poll() {
             (0, 1, 1, 48_000)
         );
         // SAFETY: a null buffer with zero capacity asks only for the length.
-        let length =
-            unsafe { acacia_audio_device_change_get_device_text(0, 0, 0, 1, null_mut(), 0) };
+        let length = unsafe { acacia_audio_device_change_get_device_text(0, 0, 0, 1, null_mut(), 0) };
         let mut name = vec![0; length as usize];
         // SAFETY: `name` is writable for the `length` bytes passed with it.
-        let written = unsafe {
-            acacia_audio_device_change_get_device_text(0, 0, 0, 1, name.as_mut_ptr(), length)
-        };
+        let written = unsafe { acacia_audio_device_change_get_device_text(0, 0, 0, 1, name.as_mut_ptr(), length) };
         assert_eq!(written, length);
         assert_eq!(String::from_utf8(name).unwrap(), "Mikrofon ü");
         let mut empty = empty_info();

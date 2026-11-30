@@ -20,23 +20,13 @@ fn the_window_reads_a_clip_and_a_game_with_a_known_tone() {
     assert_eq!(laid_out_size(&mut editor, "analysis-graph"), [480.0, 160.0]);
 
     // A clip reads with no game at all.
-    std::fs::write(
-        editor.project.path().join("tone.wav"),
-        wav_of(&sine(1500.0, 0.5, RATE)),
-    )
-    .unwrap();
+    std::fs::write(editor.project.path().join("tone.wav"), wav_of(&sine(1500.0, 0.5, RATE))).unwrap();
     editor.type_into("analysis-clip", "tone.wav");
     editor.type_into("analysis-window", "rectangular");
     editor.click("analysis-read-clip");
-    editor.settle("the clip is read", |editor| {
-        editor.shown(STATUS).starts_with("Read ")
-    });
+    editor.settle("the clip is read", |editor| editor.shown(STATUS).starts_with("Read "));
     assert_eq!(editor.shown(LEVELS), "Peak -6.0 dB, RMS -9.0 dB");
-    assert!(
-        editor
-            .shown(SPECTRUM)
-            .contains("Strongest 1500 Hz at -6.0 dB")
-    );
+    assert!(editor.shown(SPECTRUM).contains("Strongest 1500 Hz at -6.0 dB"));
     let line = bound_text(&mut editor, "analysis-graph", "analysis_graph");
     assert!(line.matches(" L ").count() > 10, "{line}");
     editor.click("analysis-units");
@@ -57,9 +47,7 @@ fn the_window_reads_a_clip_and_a_game_with_a_known_tone() {
     editor.click("analysis-read-bus");
     editor.settle("the tone reads", |editor| {
         game.borrow_mut().frame();
-        editor
-            .shown(SPECTRUM)
-            .contains("Strongest 1500 Hz at -9.0 dB")
+        editor.shown(SPECTRUM).contains("Strongest 1500 Hz at -9.0 dB")
             && editor.shown(LOUDNESS).contains("Momentary -")
             && editor.shown(LEVELS).contains("Channel 2: peak -9.0 dB")
     });

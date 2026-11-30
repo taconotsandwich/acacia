@@ -29,10 +29,7 @@ fn voice(run: &mut Run, volume: f32) -> VoiceId {
 }
 
 fn fade(seconds: f32) -> Fade {
-    Fade {
-        seconds,
-        ..Fade::NONE
-    }
+    Fade { seconds, ..Fade::NONE }
 }
 
 #[test]
@@ -107,10 +104,7 @@ fn captured_at(block: usize, window: Option<HdrConfig>) -> Vec<f32> {
 
 fn largest_difference(a: &[f32], b: &[f32]) -> f32 {
     assert_eq!(a.len(), b.len());
-    a.iter()
-        .zip(b)
-        .map(|(a, b)| (a - b).abs())
-        .fold(0.0, f32::max)
+    a.iter().zip(b).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max)
 }
 
 #[test]
@@ -123,13 +117,8 @@ fn hdr_replay_at_two_block_sizes_agrees_within_tolerance() {
     for block in [100, 256] {
         let difference = largest_difference(&windowed, &captured_at(block, Some(WINDOW)));
         let without = largest_difference(&dry, &captured_at(block, None));
-        println!(
-            "64 against {block} frame blocks: {difference} with the window, {without} without"
-        );
-        assert!(
-            difference < 1e-3,
-            "{block} frame blocks disagree by {difference}"
-        );
+        println!("64 against {block} frame blocks: {difference} with the window, {without} without");
+        assert!(difference < 1e-3, "{block} frame blocks disagree by {difference}");
     }
 }
 

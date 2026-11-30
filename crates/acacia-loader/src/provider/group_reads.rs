@@ -53,10 +53,7 @@ impl GroupReads {
             return use_bytes(&read()?);
         };
         let group = {
-            let mut active = self
-                .active
-                .lock()
-                .expect("active group reads lock poisoned");
+            let mut active = self.active.lock().expect("active group reads lock poisoned");
             active.retain(|_, group| group.strong_count() != 0);
             match active.get(&key).and_then(Weak::upgrade) {
                 Some(group) => group,
@@ -67,9 +64,7 @@ impl GroupReads {
                 }
             }
         };
-        let bytes = group
-            .result
-            .get_or_init(|| read().map_err(AssetError::from));
+        let bytes = group.result.get_or_init(|| read().map_err(AssetError::from));
         use_bytes(bytes.as_ref().map_err(AssetError::clone_for_event)?)
     }
 }

@@ -2,11 +2,7 @@ use super::*;
 
 #[test]
 fn every_launch_passes_the_credential_isolation_flags_whole() {
-    let command = chrome::config(
-        Path::new("chrome"),
-        Path::new("profile"),
-        &Launch::default(),
-    );
+    let command = chrome::config(Path::new("chrome"), Path::new("profile"), &Launch::default());
     let args: Vec<_> = command.get_args().collect();
     for flag in CREDENTIAL_ISOLATION_ARGS {
         assert!(

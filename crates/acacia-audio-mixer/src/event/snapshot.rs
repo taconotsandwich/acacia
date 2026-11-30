@@ -31,17 +31,15 @@ impl Asset for SnapshotData {
 impl SnapshotData {
     /// Decode the binary value form and validate it.
     pub fn from_value(value: Value) -> Result<Self, AudioError> {
-        let snapshot: Self = acacia_binary::from_value(value)
-            .map_err(|error| AudioError::InvalidEvent(error.to_string()))?;
+        let snapshot: Self =
+            acacia_binary::from_value(value).map_err(|error| AudioError::InvalidEvent(error.to_string()))?;
         snapshot.validate()?;
         Ok(snapshot)
     }
 
     pub fn validate(&self) -> Result<(), AudioError> {
         if self.name.is_empty() {
-            return Err(AudioError::InvalidEvent(
-                "name: must not be empty".to_string(),
-            ));
+            return Err(AudioError::InvalidEvent("name: must not be empty".to_string()));
         }
         validate_fade("fade_in_seconds", self.fade_in_seconds)?;
         validate_fade("fade_out_seconds", self.fade_out_seconds)?;
@@ -175,9 +173,7 @@ pub fn blend(active: &[ActiveSnapshot], snapshots: &[SnapshotData]) -> BlendedMi
                     .effect_params
                     .iter()
                     .rev()
-                    .find(|(path, effect, parameter, _)| {
-                        path == bus && effect == slot && parameter == index
-                    })
+                    .find(|(path, effect, parameter, _)| path == bus && effect == slot && parameter == index)
                     .map(|(_, _, _, value)| (*value, *weight))
             });
             let cover = laid(layers);

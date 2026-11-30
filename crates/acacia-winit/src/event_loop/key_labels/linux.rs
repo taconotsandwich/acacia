@@ -22,10 +22,7 @@ impl LinuxKeyLabels {
     /// Installs the labels of the display `event_loop` connects to in
     /// `queue`, and keeps what reads them again. None for a display that
     /// gives no keymap.
-    pub(in crate::event_loop) fn watch(
-        event_loop: &impl HasDisplayHandle,
-        queue: &SharedInputQueue,
-    ) -> Option<Self> {
+    pub(in crate::event_loop) fn watch(event_loop: &impl HasDisplayHandle, queue: &SharedInputQueue) -> Option<Self> {
         match event_loop.display_handle().ok()?.as_raw() {
             #[cfg(feature = "x11")]
             RawDisplayHandle::Xlib(display) => {

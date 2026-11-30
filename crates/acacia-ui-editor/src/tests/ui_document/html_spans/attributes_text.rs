@@ -11,8 +11,7 @@ fn set_attribute_replaces_double_quoted_value() {
 
 #[test]
 fn set_attribute_replaces_single_quoted_value_preserving_quotes() {
-    let markup =
-        r#"<html><body><label data-acacia-id="l" class='primary'>Hi</label></body></html>"#;
+    let markup = r#"<html><body><label data-acacia-id="l" class='primary'>Hi</label></body></html>"#;
     let edited = set_attribute(None, markup, "l", "class", "danger").unwrap();
     assert!(edited.contains("class='danger'"));
     let (before, after) = diff_region(markup, &edited);
@@ -26,21 +25,12 @@ fn set_attribute_inserts_missing_attribute_before_close() {
     let (before, after) = diff_region(SMALL, &edited);
     assert_eq!(before, "");
     assert_eq!(after, " accessibility-description=\"Leave\"");
-    assert!(edited.contains(
-        "<button data-acacia-id=\"quit\" accessibility-description=\"Leave\">Quit</button>"
-    ));
+    assert!(edited.contains("<button data-acacia-id=\"quit\" accessibility-description=\"Leave\">Quit</button>"));
 }
 
 #[test]
 fn set_attribute_escapes_special_characters() {
-    let edited = set_attribute(
-        None,
-        SMALL,
-        "quit",
-        "accessibility-description",
-        "a & b < c \"d\"",
-    )
-    .unwrap();
+    let edited = set_attribute(None, SMALL, "quit", "accessibility-description", "a & b < c \"d\"").unwrap();
     assert!(edited.contains("accessibility-description=\"a &amp; b &lt; c &quot;d&quot;\""));
     // Escaped output still parses.
     check(None, &edited).unwrap();
@@ -48,14 +38,7 @@ fn set_attribute_escapes_special_characters() {
 
 #[test]
 fn set_attribute_accepts_multibyte_value() {
-    let edited = set_attribute(
-        None,
-        SMALL,
-        "title",
-        "accessibility-label",
-        "Café ☕ 日本語",
-    )
-    .unwrap();
+    let edited = set_attribute(None, SMALL, "title", "accessibility-label", "Café ☕ 日本語").unwrap();
     assert!(edited.contains("accessibility-label=\"Café ☕ 日本語\""));
     check(None, &edited).unwrap();
     let (before, after) = diff_region(SMALL, &edited);
@@ -149,9 +132,7 @@ fn void_element_set_and_remove_attribute() {
     assert_eq!(edited.replace(" alt=\"Logo\"", ""), markup);
 
     let compact = set_attribute(None, markup, "chat", "placeholder", "Say...").unwrap();
-    assert!(
-        compact.contains("<input data-acacia-id=\"chat\" type=\"text\" placeholder=\"Say...\"/>")
-    );
+    assert!(compact.contains("<input data-acacia-id=\"chat\" type=\"text\" placeholder=\"Say...\"/>"));
 
     // remove_attribute exactly undoes set_attribute, proving byte-identity.
     let restored = remove_attribute(None, &edited, "logo", "alt").unwrap();

@@ -1,8 +1,6 @@
 use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 struct EditorFixture {
     host: EditorHost,
     session: EditorSession,
@@ -23,10 +21,7 @@ fn enable_ui_package(host: &mut EditorFixture) {
         EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
             .with_argument("enabled", EditorHostValue::List(vec!["acacia-ui".into()])),
     );
-    assert!(
-        response.is_success(),
-        "enabling UI package failed: {response:?}"
-    );
+    assert!(response.is_success(), "enabling UI package failed: {response:?}");
 }
 
 #[test]
@@ -91,10 +86,7 @@ fn host_routes_ui_document_element_field_edit() {
             .with_argument("field", "attr:data-acacia-id".into())
             .with_argument("value", "other".into()),
     );
-    assert_eq!(
-        readonly_id.error.unwrap().kind,
-        EditorHostErrorKind::Validation
-    );
+    assert_eq!(readonly_id.error.unwrap().kind, EditorHostErrorKind::Validation);
 }
 
 #[test]
@@ -115,10 +107,9 @@ fn host_routes_ui_document_stylesheet_field_edit() {
     let document_file = project_dir.join(&document_path);
     let stylesheet_file = document_file.parent().unwrap().join("theme.css");
     std::fs::write(&stylesheet_file, ".root {\n  color: white;\n}\n").unwrap();
-    let markup = std::fs::read_to_string(&document_file).unwrap().replace(
-        "<head>",
-        "<head>\n<link rel=\"stylesheet\" href=\"theme.css\" />",
-    );
+    let markup = std::fs::read_to_string(&document_file)
+        .unwrap()
+        .replace("<head>", "<head>\n<link rel=\"stylesheet\" href=\"theme.css\" />");
     std::fs::write(&document_file, markup).unwrap();
     host.session.refresh_assets();
     let asset_id = host

@@ -42,10 +42,7 @@ pub use defaults::LocalTransformValidator2D;
 pub use defaults::LocalTransformValidator3D;
 pub use defaults::{HealthValidator, VelocityValidator, register_default_validators};
 pub use owner::{NetworkAuthorityScope, NetworkOwner};
-pub use pipeline::{
-    AuthorityPlugin, NET_VALIDATE_SET, net_authority_handle_disconnect, run_validation_once,
-};
+pub use pipeline::{AuthorityPlugin, NET_VALIDATE_SET, net_authority_handle_disconnect, run_validation_once};
 pub use validator::{
-    NetworkValidator, ValidationCtx, ValidationOutcome, ValidationStats, ValidatorRegistry,
-    ViolationKind,
+    NetworkValidator, ValidationCtx, ValidationOutcome, ValidationStats, ValidatorRegistry, ViolationKind,
 };

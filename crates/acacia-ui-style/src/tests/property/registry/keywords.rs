@@ -85,14 +85,8 @@ fn every_pointer_events_value_answers_for_the_box_and_for_its_children() {
                 .unwrap_or_else(|error| panic!("`pointer-events: {keyword}` must parse: {error}"));
             let mut style = ComputedStyle::default();
             row.apply(&mut style, &parsed);
-            (
-                style.pointer_events.hits_box(),
-                style.pointer_events.hits_children(),
-            )
+            (style.pointer_events.hits_box(), style.pointer_events.hits_children())
         })
         .collect();
-    assert_eq!(
-        answers,
-        [(true, true), (false, false), (true, false), (false, true)]
-    );
+    assert_eq!(answers, [(true, true), (false, false), (true, false), (false, true)]);
 }

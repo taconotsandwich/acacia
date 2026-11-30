@@ -152,25 +152,15 @@ fn an_asset_imported_again_reaches_the_asset_postprocessors_once() {
     let id = acacia_core::AssetId::new();
     let mut state = acacia_editor::state::EditorState::default();
     state.set_assets(vec![
-        acacia_editor::state::AssetEntry::new(
-            id.to_string(),
-            "changed.test",
-            "TestAsset",
-            "assets/changed.test",
-        )
-        .with_import_action_sha256("imported"),
+        acacia_editor::state::AssetEntry::new(id.to_string(), "changed.test", "TestAsset", "assets/changed.test")
+            .with_import_action_sha256("imported"),
     ]);
-    let mut session = EditorSession::from_state(state).with_launcher(
-        LauncherService::with_recents_path(temp.path().join("recent-projects.toml")),
-    );
+    let mut session = EditorSession::from_state(state).with_launcher(LauncherService::with_recents_path(
+        temp.path().join("recent-projects.toml"),
+    ));
     let start = Instant::now();
 
-    let imported = background.tick(
-        &mut session,
-        &render,
-        &thumbnails,
-        start + IMPORT_ACTION_SCAN_INTERVAL,
-    );
+    let imported = background.tick(&mut session, &render, &thumbnails, start + IMPORT_ACTION_SCAN_INTERVAL);
     let idle = background.tick(
         &mut session,
         &render,
@@ -264,12 +254,7 @@ fn preprocess_runs_before_the_player_build_and_a_throw_fails_it() {
         0,
     );
     let thumbnails = ThumbnailCache::new(|image| image);
-    let tick = background.tick(
-        &mut session.borrow_mut(),
-        &render,
-        &thumbnails,
-        Instant::now(),
-    );
+    let tick = background.tick(&mut session.borrow_mut(), &render, &thumbnails, Instant::now());
     assert!(
         tick.builds.player_builds.is_empty(),
         "a build that never started has no postprocessors to run"

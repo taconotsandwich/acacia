@@ -45,8 +45,7 @@ impl SerializationCallbacks for TreeInventory {
     }
 
     fn on_after_load(&mut self) {
-        self.calls
-            .push(format!("load {} {}", self.packed, self.tally.count));
+        self.calls.push(format!("load {} {}", self.packed, self.tally.count));
         self.items = self.packed.split(',').map(String::from).collect();
     }
 }
@@ -65,10 +64,7 @@ fn text(value: &str) -> Value {
 }
 
 fn tally(count: i64) -> Value {
-    Value::Table(Table::from([(
-        String::from("count"),
-        Value::Integer(count),
-    )]))
+    Value::Table(Table::from([(String::from("count"), Value::Integer(count))]))
 }
 
 fn inventory(items: &[&str]) -> TreeInventory {

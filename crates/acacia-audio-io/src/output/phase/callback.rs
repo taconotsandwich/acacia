@@ -51,11 +51,7 @@ where
         _reservation: reservation,
     });
     super::storage::block(memory, |reservation| {
-        move |silence: *mut Bool,
-              timestamp: *const AudioTimeStamp,
-              frames: u32,
-              output: *mut AudioBufferList|
-              -> i32 {
+        move |silence: *mut Bool, timestamp: *const AudioTimeStamp, frames: u32, output: *mut AudioBufferList| -> i32 {
             let _reservation = &reservation;
             let result = catch_unwind(AssertUnwindSafe(|| {
                 let output = NonNull::new(output).ok_or(())?;

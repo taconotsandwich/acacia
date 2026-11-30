@@ -2,9 +2,7 @@ use super::*;
 use crate::effect::{Burst, EmitterShapeDesc};
 use crate::effect::{GravityModifier, ModifierDesc, RenderMode};
 use crate::events::CollisionMode;
-use crate::test_support::components::{
-    TestCpuSystem, TestCpuSystem2D, TestGpuSystem, TestGpuSystem2D,
-};
+use crate::test_support::components::{TestCpuSystem, TestCpuSystem2D, TestGpuSystem, TestGpuSystem2D};
 use crate::test_support::systems::simulate_fixture;
 use crate::test_support::{Env, step_env};
 use crate::test_support::{step_colliding, step_with};

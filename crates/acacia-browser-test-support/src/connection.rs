@@ -18,16 +18,16 @@ pub(super) struct Connection {
 
 impl Connection {
     pub fn open(port: u16, path: &str, timeout: Duration) -> Result<Self, String> {
-        let stream = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), timeout)
-            .map_err(|error| error.to_string())?;
+        let stream =
+            TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), timeout).map_err(|error| error.to_string())?;
         stream
             .set_read_timeout(Some(timeout))
             .map_err(|error| error.to_string())?;
         stream
             .set_write_timeout(Some(timeout))
             .map_err(|error| error.to_string())?;
-        let (socket, _) = tungstenite::client(format!("ws://127.0.0.1:{port}{path}"), stream)
-            .map_err(|error| error.to_string())?;
+        let (socket, _) =
+            tungstenite::client(format!("ws://127.0.0.1:{port}{path}"), stream).map_err(|error| error.to_string())?;
         Ok(Self {
             socket,
             next: 0,
@@ -39,12 +39,7 @@ impl Connection {
         })
     }
 
-    pub fn command(
-        &mut self,
-        method: &str,
-        params: Value,
-        timeout: Duration,
-    ) -> Result<Value, String> {
+    pub fn command(&mut self, method: &str, params: Value, timeout: Duration) -> Result<Value, String> {
         self.next += 1;
         let id = self.next;
         let mut request = json!({"id": id, "method": method, "params": params});
@@ -106,14 +101,10 @@ impl Connection {
                         .as_array()
                         .map(|args| args.iter().map(remote_text).collect::<Vec<_>>().join(" "))
                         .unwrap_or_default();
-                    self.console.push(format!(
-                        "{}: {args}",
-                        params["type"].as_str().unwrap_or("unknown")
-                    ));
+                    self.console
+                        .push(format!("{}: {args}", params["type"].as_str().unwrap_or("unknown")));
                 }
-                Some("Runtime.exceptionThrown") => self
-                    .errors
-                    .push(exception_text(&params["exceptionDetails"])),
+                Some("Runtime.exceptionThrown") => self.errors.push(exception_text(&params["exceptionDetails"])),
                 Some("Page.lifecycleEvent") if params["name"] == "load" => {
                     if let Some(loader) = params["loaderId"].as_str() {
                         self.loaded.insert(loader.to_owned());

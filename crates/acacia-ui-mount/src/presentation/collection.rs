@@ -56,10 +56,7 @@ pub fn apply_presentation_collection_diff(
 }
 
 /// What the collection `collection` holds, or why it holds nothing.
-fn records_of(
-    state: &MountedUiInstance,
-    collection: UiCollectionId,
-) -> Result<&[UiCollectionRecord], UiCommandError> {
+fn records_of(state: &MountedUiInstance, collection: UiCollectionId) -> Result<&[UiCollectionRecord], UiCommandError> {
     state
         .collection_records(collection)
         .ok_or(UiCommandError::UnknownElement)
@@ -67,10 +64,7 @@ fn records_of(
 
 /// Fold one change into `records`, refusing one that names a record the fold
 /// does not hold.
-fn apply_change(
-    records: &mut Vec<UiCollectionRecord>,
-    change: &UiCollectionChange,
-) -> Result<(), UiCommandError> {
+fn apply_change(records: &mut Vec<UiCollectionRecord>, change: &UiCollectionChange) -> Result<(), UiCommandError> {
     match change {
         UiCollectionChange::Insert { after, record } => {
             if position_of(records, &record.key).is_some() {
@@ -88,11 +82,7 @@ fn apply_change(
                 return Err(UiCommandError::TransactionRejected);
             }
             for (field, value) in fields {
-                match records[at]
-                    .fields
-                    .iter_mut()
-                    .find(|(known, _)| known == field)
-                {
+                match records[at].fields.iter_mut().find(|(known, _)| known == field) {
                     Some(slot) => slot.1 = value.clone(),
                     None => records[at].fields.push((*field, value.clone())),
                 }
@@ -121,10 +111,7 @@ fn apply_change(
 
 /// Where a record placed after `after` goes, refusing an `after` that names no
 /// record.
-fn place_after(
-    records: &[UiCollectionRecord],
-    after: Option<&UiSelectionKey>,
-) -> Result<usize, UiCommandError> {
+fn place_after(records: &[UiCollectionRecord], after: Option<&UiSelectionKey>) -> Result<usize, UiCommandError> {
     match after {
         Some(key) => require(records, key).map(|at| at + 1),
         None => Ok(0),
@@ -158,9 +145,7 @@ pub fn validate(
     let required = required_fields(state, collection);
     let static_keys: Vec<_> = state
         .collection_views_of(collection)
-        .filter(|view| {
-            crate::systems::controls::select::popup_owner(state.view(), view.element).is_some()
-        })
+        .filter(|view| crate::systems::controls::select::popup_owner(state.view(), view.element).is_some())
         .flat_map(|view| &state.authored_children[view.element as usize])
         .filter(|&&option| state.view().node(option).tag == "option")
         .map(|&option| crate::systems::controls::select::key(state.view(), option))
@@ -189,9 +174,7 @@ pub fn validate(
             return Err(UiCommandError::TransactionRejected);
         }
         for (field, value) in &record.fields {
-            let declared = state
-                .collection_field(*field)
-                .ok_or(UiCommandError::WrongValueKind)?;
+            let declared = state.collection_field(*field).ok_or(UiCommandError::WrongValueKind)?;
             if value.kind() != declared.kind {
                 return Err(UiCommandError::WrongValueKind);
             }
@@ -214,10 +197,7 @@ fn duplicate_fields(fields: &[(UiCollectionFieldId, super::UiBindingValue)]) -> 
 }
 
 /// Every field the templates projecting `collection` read.
-fn required_fields(
-    state: &MountedUiInstance,
-    collection: UiCollectionId,
-) -> Vec<UiCollectionFieldId> {
+fn required_fields(state: &MountedUiInstance, collection: UiCollectionId) -> Vec<UiCollectionFieldId> {
     let mut fields = Vec::new();
     for view in state.collection_views_of(collection) {
         let Some(template) = state.item_template(view.template) else {
@@ -235,21 +215,11 @@ fn required_fields(
 }
 
 /// Store `records` and project them, reporting whether anything changed.
-fn commit(
-    state: &mut MountedUiInstance,
-    collection: UiCollectionId,
-    records: Vec<UiCollectionRecord>,
-) -> bool {
-    let previous = state
-        .collection_records(collection)
-        .unwrap_or_default()
-        .to_vec();
+fn commit(state: &mut MountedUiInstance, collection: UiCollectionId, records: Vec<UiCollectionRecord>) -> bool {
+    let previous = state.collection_records(collection).unwrap_or_default().to_vec();
     let views: Vec<_> = state
         .collection_views_of(collection)
-        .map(|view| {
-            crate::systems::controls::select::popup_owner(state.view(), view.element)
-                .unwrap_or(view.element)
-        })
+        .map(|view| crate::systems::controls::select::popup_owner(state.view(), view.element).unwrap_or(view.element))
         .collect();
     let selections: Vec<_> = views
         .into_iter()
@@ -262,9 +232,9 @@ fn commit(
                     .filter(|&option| state.view().node(option).tag == "option")
                     .map(|option| crate::systems::controls::select::key(state.view(), option))
                     .collect();
-                selection.keys.retain(|key| {
-                    static_keys.contains(key) || records.iter().any(|record| &record.key == key)
-                });
+                selection
+                    .keys
+                    .retain(|key| static_keys.contains(key) || records.iter().any(|record| &record.key == key));
                 selection.index = None;
                 return (element, selection);
             }

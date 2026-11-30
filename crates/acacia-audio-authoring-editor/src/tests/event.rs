@@ -19,9 +19,9 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioCommand,
-    AudioConfig, AudioError, AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection,
-    AudioMixer, AudioPlugin, AudioState, BeatClock, Quantization, SnapshotData,
+    AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioCommand, AudioConfig, AudioError,
+    AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioPlugin, AudioState, BeatClock,
+    Quantization, SnapshotData,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_loader::{AssetLoaderPlugin, Handle};
@@ -184,12 +184,7 @@ impl Stage {
         app.add_plugin(AssetLoaderPlugin);
         app.add_resource(AudioConfig::default());
         app.add_plugin(AudioPlugin::without_output());
-        let bank = app
-            .world
-            .resource::<AudioState>()
-            .banks()
-            .create("authoring")
-            .unwrap();
+        let bank = app.world.resource::<AudioState>().banks().create("authoring").unwrap();
         Self {
             app,
             bank,
@@ -221,19 +216,13 @@ impl Stage {
 
     /// Render `frames`, then run the frame that follows.
     pub(super) fn pump(&mut self, frames: usize) {
-        self.app
-            .world
-            .resource::<AudioState>()
-            .render(frames)
-            .unwrap();
+        self.app.world.resource::<AudioState>().render(frames).unwrap();
         self.app.update();
     }
 
     pub(super) fn voices(&self) -> usize {
         let state = self.app.world.resource::<AudioState>();
         let mixer = self.app.world.resource::<AudioMixer>();
-        AudioInspection::capture(&state, &mixer, None, None)
-            .voices
-            .len()
+        AudioInspection::capture(&state, &mixer, None, None).voices.len()
     }
 }

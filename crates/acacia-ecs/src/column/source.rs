@@ -37,24 +37,14 @@ impl<T: Send + Sync + 'static> ComponentSource for TypedSource<T> {
         let column = column
             .as_any_mut()
             .downcast_mut::<TypedColumn<T>>()
-            .unwrap_or_else(|| {
-                panic!(
-                    "component source for {} met another column type",
-                    type_name::<T>()
-                )
-            });
+            .unwrap_or_else(|| panic!("component source for {} met another column type", type_name::<T>()));
         column.push(self.value.take().expect("typed source has no staged value"));
     }
     fn swap_into(&mut self, column: &mut dyn ComponentColumn, row: usize) {
         let column = column
             .as_any_mut()
             .downcast_mut::<TypedColumn<T>>()
-            .unwrap_or_else(|| {
-                panic!(
-                    "component source for {} met another column type",
-                    type_name::<T>()
-                )
-            });
+            .unwrap_or_else(|| panic!("component source for {} met another column type", type_name::<T>()));
         let value = self.value.take().expect("typed source has no staged value");
         self.value = Some(mem::replace(&mut column.as_mut_slice()[row], value));
     }
@@ -166,11 +156,7 @@ impl ComponentSource for OwnedSource {
         }
     }
     fn swap_into(&mut self, column: &mut dyn ComponentColumn, row: usize) {
-        match self
-            .value
-            .as_mut()
-            .expect("owned source has no staged value")
-        {
+        match self.value.as_mut().expect("owned source has no staged value") {
             OwnedValue::Typed(value) => {
                 let incoming = mem::replace(value, Box::new(()));
                 *value = column.swap_boxed(row, incoming);

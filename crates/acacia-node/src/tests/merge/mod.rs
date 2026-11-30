@@ -127,10 +127,7 @@ fn same_property_different_values_conflict() {
     if let MergeResult::Conflict(s) = &result {
         assert!(s.contains("<<<<<<< ours"), "missing <<<<<<< ours marker");
         assert!(s.contains("======="), "missing ======= marker");
-        assert!(
-            s.contains(">>>>>>> theirs"),
-            "missing >>>>>>> theirs marker"
-        );
+        assert!(s.contains(">>>>>>> theirs"), "missing >>>>>>> theirs marker");
     }
 }
 
@@ -144,11 +141,7 @@ fn node_added_and_different_deleted_clean() {
 
     let ours = make_tree(
         "Base",
-        &[
-            (node_a, "NodeA", &[]),
-            (node_b, "NodeB", &[]),
-            (node_c, "NodeC", &[]),
-        ],
+        &[(node_a, "NodeA", &[]), (node_b, "NodeB", &[]), (node_c, "NodeC", &[])],
     );
 
     // Theirs removes node_b (not present).
@@ -165,10 +158,7 @@ fn node_deleted_and_modified_conflict() {
 
     let base = make_tree(
         "Base",
-        &[
-            (node_a, "NodeA", &[]),
-            (node_b, "NodeB", &[("Speed", "1.0")]),
-        ],
+        &[(node_a, "NodeA", &[]), (node_b, "NodeB", &[("Speed", "1.0")])],
     );
 
     // Ours: delete node_b.
@@ -177,10 +167,7 @@ fn node_deleted_and_modified_conflict() {
     // Theirs: modify node_b.
     let theirs = make_tree(
         "Base",
-        &[
-            (node_a, "NodeA", &[]),
-            (node_b, "NodeB", &[("Speed", "5.0")]),
-        ],
+        &[(node_a, "NodeA", &[]), (node_b, "NodeB", &[("Speed", "5.0")])],
     );
 
     let result = three_way_merge(&base, &ours, &theirs);
@@ -190,10 +177,7 @@ fn node_deleted_and_modified_conflict() {
     if let MergeResult::Conflict(s) = &result {
         assert!(s.contains("<<<<<<< ours"), "missing <<<<<<< ours marker");
         assert!(s.contains("======="), "missing ======= marker");
-        assert!(
-            s.contains(">>>>>>> theirs"),
-            "missing >>>>>>> theirs marker"
-        );
+        assert!(s.contains(">>>>>>> theirs"), "missing >>>>>>> theirs marker");
     }
 }
 
@@ -230,11 +214,7 @@ fn clean_merged_output_is_valid_toml() {
     match result {
         MergeResult::Clean(s) => {
             let parsed: Result<acacia_binary::Value, _> = toml::from_str(&s);
-            assert!(
-                parsed.is_ok(),
-                "clean merged output is not valid TOML: {}",
-                s
-            );
+            assert!(parsed.is_ok(), "clean merged output is not valid TOML: {}", s);
         }
         MergeResult::Conflict(_) => {
             panic!("expected clean merge for non-conflicting edits");
@@ -253,10 +233,7 @@ fn conflict_output_contains_git_markers_not_toml_keys() {
     let result = three_way_merge(&base, &ours, &theirs);
     if let MergeResult::Conflict(s) = &result {
         // Must NOT contain old TOML-native conflict keys.
-        assert!(
-            !s.contains("_conflict"),
-            "output must not contain _conflict keys"
-        );
+        assert!(!s.contains("_conflict"), "output must not contain _conflict keys");
         assert!(
             !s.contains("_conflict_ours"),
             "output must not contain _conflict_ours keys"

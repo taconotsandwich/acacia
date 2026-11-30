@@ -1,40 +1,20 @@
 use super::*;
 
 fn dummy_heightmap_snapshot(coord: UVec2, before: u8, after: u8) -> TerrainEditSnapshot {
-    TerrainEditSnapshot::for_heightmap(
-        coord,
-        TexelRect::single(0, 0),
-        vec![before; 2],
-        vec![after; 2],
-    )
-    .unwrap()
+    TerrainEditSnapshot::for_heightmap(coord, TexelRect::single(0, 0), vec![before; 2], vec![after; 2]).unwrap()
 }
 
 #[test]
 fn snapshot_constructors_reject_size_mismatch() {
-    let err = TerrainEditSnapshot::for_heightmap(
-        UVec2::ZERO,
-        TexelRect::single(0, 0),
-        vec![1; 4],
-        vec![2; 8],
-    )
-    .unwrap_err();
+    let err =
+        TerrainEditSnapshot::for_heightmap(UVec2::ZERO, TexelRect::single(0, 0), vec![1; 4], vec![2; 8]).unwrap_err();
     assert!(matches!(
         err,
-        SnapshotError::HeightmapSizeMismatch {
-            before: 4,
-            after: 8
-        }
+        SnapshotError::HeightmapSizeMismatch { before: 4, after: 8 }
     ));
 
-    let err = TerrainEditSnapshot::for_splatmap(
-        UVec2::ZERO,
-        TexelRect::single(0, 0),
-        0,
-        vec![1; 4],
-        vec![2; 8],
-    )
-    .unwrap_err();
+    let err =
+        TerrainEditSnapshot::for_splatmap(UVec2::ZERO, TexelRect::single(0, 0), 0, vec![1; 4], vec![2; 8]).unwrap_err();
     assert!(matches!(
         err,
         SnapshotError::SplatmapSizeMismatch {
@@ -44,20 +24,8 @@ fn snapshot_constructors_reject_size_mismatch() {
         }
     ));
 
-    let err = TerrainEditSnapshot::for_holes(
-        UVec2::ZERO,
-        TexelRect::single(0, 0),
-        vec![0; 1],
-        vec![0; 2],
-    )
-    .unwrap_err();
-    assert!(matches!(
-        err,
-        SnapshotError::HolesSizeMismatch {
-            before: 1,
-            after: 2
-        }
-    ));
+    let err = TerrainEditSnapshot::for_holes(UVec2::ZERO, TexelRect::single(0, 0), vec![0; 1], vec![0; 2]).unwrap_err();
+    assert!(matches!(err, SnapshotError::HolesSizeMismatch { before: 1, after: 2 }));
 }
 
 #[test]
@@ -145,13 +113,8 @@ fn undo_redo_round_trip_restores_heightmap_bytes() {
     let crop_before = crop_heightmap(&before, resolution, region, 2);
     let crop_after = crop_heightmap(&after, resolution, region, 2);
 
-    let snapshot = TerrainEditSnapshot::for_heightmap(
-        UVec2::ZERO,
-        region,
-        crop_before.clone(),
-        crop_after.clone(),
-    )
-    .unwrap();
+    let snapshot =
+        TerrainEditSnapshot::for_heightmap(UVec2::ZERO, region, crop_before.clone(), crop_after.clone()).unwrap();
 
     // Apply "after" to a fresh tile.
     let mut tile_bytes = before.clone();

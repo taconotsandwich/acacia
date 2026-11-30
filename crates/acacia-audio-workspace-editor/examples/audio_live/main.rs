@@ -59,10 +59,7 @@ enabled = ["acacia-ui", "acacia-audio"]
         std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
             .expect("the benchmark build stages the import fixture worker"),
     );
-    assert!(
-        worker.is_file(),
-        "the import fixture worker is not prepared"
-    );
+    assert!(worker.is_file(), "the import fixture worker is not prepared");
     let imports = acacia_import::ProjectImportService::open_with_worker(
         &project,
         acacia_import::HostPluginRole::Client,
@@ -101,9 +98,7 @@ impl Editor {
         thread
             .handle()
             .with_session(|session| {
-                session
-                    .install_play_backend(backend::Backend::default())
-                    .unwrap();
+                session.install_play_backend(backend::Backend::default()).unwrap();
             })
             .unwrap();
         support::run_until_idle(&mut app);
@@ -193,11 +188,7 @@ impl Drop for Editor {
 fn publish(project: &Path, address: SocketAddr) {
     let path = endpoint_path(project);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(
-        path,
-        format!(r#"{{"address":"{address}","token":"{TOKEN}"}}"#),
-    )
-    .unwrap();
+    std::fs::write(path, format!(r#"{{"address":"{address}","token":"{TOKEN}"}}"#)).unwrap();
 }
 
 struct HangWatchdog(std::sync::mpsc::Sender<()>);
@@ -260,11 +251,7 @@ fn run(destination: &Path, timed: bool) -> (Duration, Duration) {
     let stop = Instant::now();
     editor.exit_play();
     editor.settle("Not playing", || {});
-    let stop_time = if timed {
-        stop.elapsed()
-    } else {
-        Duration::ZERO
-    };
+    let stop_time = if timed { stop.elapsed() } else { Duration::ZERO };
     drop(editor);
     if !timed {
         assert!(

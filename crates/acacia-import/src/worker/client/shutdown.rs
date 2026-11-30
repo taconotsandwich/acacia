@@ -11,10 +11,7 @@ impl WorkerSupervisor {
                 append_cleanup(&mut failure, cleanup);
                 Err(failure)
             }
-            (Ok(()), Err(detail)) => Err(ProcessRunError::cleanup_failure(
-                "shut down project importers",
-                &detail,
-            )),
+            (Ok(()), Err(detail)) => Err(ProcessRunError::cleanup_failure("shut down project importers", &detail)),
             (Ok(()), Ok(())) => Ok(()),
         }
     }
@@ -26,11 +23,7 @@ impl WorkerSupervisor {
 
     fn shutdown_pool(&self, force: bool) -> Result<(), String> {
         let processes = {
-            let mut state = self
-                .pool
-                .state
-                .lock()
-                .unwrap_or_else(|error| error.into_inner());
+            let mut state = self.pool.state.lock().unwrap_or_else(|error| error.into_inner());
             state.closed = true;
             self.pool.available.notify_all();
             std::mem::take(&mut state.idle)
@@ -43,8 +36,7 @@ impl WorkerSupervisor {
                 process.shutdown_until(graceful_deadline);
             }
         }
-        self.pool
-            .wait_for_retirements(Instant::now() + CLEANUP_TIMEOUT)
+        self.pool.wait_for_retirements(Instant::now() + CLEANUP_TIMEOUT)
     }
 }
 

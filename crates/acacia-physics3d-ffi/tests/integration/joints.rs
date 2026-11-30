@@ -6,8 +6,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred,
-    flush_core_commands,
+    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 
 use crate::written;
@@ -66,39 +65,32 @@ fn deferred_joint_reads_through_and_flushes() {
         let joint = sample_joint(5.0);
         assert_eq!(acacia_joint_set(entity, Some(&joint)), StatusCode::Ok);
 
-        let out = written(seed, |out| acacia_joint_get(entity, out))
-            .expect("the deferred joint reads through");
+        let out = written(seed, |out| acacia_joint_get(entity, out)).expect("the deferred joint reads through");
         assert_eq!(out.max_limit, 5.0);
 
-        scope.with_mut(|world| {
-            match world
-                .get_component::<acacia_physics3d::Joint3D>(e)
-                .as_deref()
-            {
+        scope.with_mut(
+            |world| match world.get_component::<acacia_physics3d::Joint3D>(e).as_deref() {
                 Some(acacia_physics3d::Joint3D {
                     joint_type: acacia_physics3d::JointType3D::Rope { max_distance, .. },
                     ..
                 }) => assert_eq!(*max_distance, 1.0),
                 other => panic!("expected live rope joint before flush, got {other:?}"),
-            }
-        });
+            },
+        );
 
         end_script_overlay();
         exit_deferred();
         scope.with_mut(flush_core_commands);
 
-        scope.with_mut(|world| {
-            match world
-                .get_component::<acacia_physics3d::Joint3D>(e)
-                .as_deref()
-            {
+        scope.with_mut(
+            |world| match world.get_component::<acacia_physics3d::Joint3D>(e).as_deref() {
                 Some(acacia_physics3d::Joint3D {
                     joint_type: acacia_physics3d::JointType3D::Rope { max_distance, .. },
                     ..
                 }) => assert_eq!(*max_distance, 5.0),
                 other => panic!("expected flushed rope joint, got {other:?}"),
-            }
-        });
+            },
+        );
 
         reset_dispatch_state();
     })

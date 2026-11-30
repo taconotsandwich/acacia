@@ -62,9 +62,7 @@ impl TrajectoryPoint {
         let forward = delta.rotation * Vec3::Z;
         Self {
             position: Vec2::new(delta.translation.x, delta.translation.z),
-            facing: Vec2::new(forward.x, forward.z)
-                .try_normalize()
-                .unwrap_or(Vec2::Y),
+            facing: Vec2::new(forward.x, forward.z).try_normalize().unwrap_or(Vec2::Y),
         }
     }
 }
@@ -146,10 +144,7 @@ impl MotionFeatureSchema {
         }
         if self.mean.len() != self.dimension()
             || self.mean.iter().any(|mean| !mean.is_finite())
-            || self
-                .scales
-                .iter()
-                .any(|scale| !scale.is_finite() || *scale <= 0.0)
+            || self.scales.iter().any(|scale| !scale.is_finite() || *scale <= 0.0)
         {
             return Err("feature normalization does not match the schema");
         }
@@ -158,8 +153,7 @@ impl MotionFeatureSchema {
 
     /// Whether the database can be evaluated on `skeleton`, the animator's full skeleton.
     pub fn matches(&self, skeleton: &Skeleton) -> bool {
-        self.skeleton_fingerprint == crate::retarget::skeleton_signature(skeleton)
-            && self.bones_fit(skeleton)
+        self.skeleton_fingerprint == crate::retarget::skeleton_signature(skeleton) && self.bones_fit(skeleton)
     }
 
     /// Normalized features of one pose and trajectory. `pose` and `previous`
@@ -189,12 +183,7 @@ impl MotionFeatureSchema {
     /// positions, pose velocities, trajectory positions and trajectory
     /// facings, or `None` when either vector does not have this schema's
     /// dimension. Summed in order they are the cost, bit for bit.
-    pub fn group_costs(
-        &self,
-        query: &[f32],
-        frame: &[f32],
-        config: &MotionMatchConfig,
-    ) -> Option<[f32; GROUPS]> {
+    pub fn group_costs(&self, query: &[f32], frame: &[f32], config: &MotionMatchConfig) -> Option<[f32; GROUPS]> {
         let dimension = self.dimension();
         if query.len() != dimension || frame.len() != dimension {
             return None;
@@ -244,11 +233,7 @@ impl MotionFeatureSchema {
             }
             None => out.resize(out.len() + positions.len() * 3, 0.0),
         }
-        out.extend(
-            trajectory
-                .iter()
-                .flat_map(|point| point.position.to_array()),
-        );
+        out.extend(trajectory.iter().flat_map(|point| point.position.to_array()));
         out.extend(trajectory.iter().flat_map(|point| point.facing.to_array()));
     }
 
@@ -277,11 +262,7 @@ impl MotionFeatureSchema {
                 }
             }
             let deviation = (squares / (frames * range.len()).max(1) as f64).sqrt() as f32;
-            *scale = if deviation > ZERO_SPREAD {
-                deviation
-            } else {
-                1.0
-            };
+            *scale = if deviation > ZERO_SPREAD { deviation } else { 1.0 };
         }
         self.mean = mean.into_iter().map(|mean| mean as f32).collect();
         for frame in features.chunks_exact_mut(dimension) {
@@ -313,17 +294,10 @@ impl MotionFeatureSchema {
     }
 
     fn bones_fit(&self, skeleton: &Skeleton) -> bool {
-        self.pose_bones
-            .iter()
-            .all(|bone| *bone < skeleton.bone_count)
+        self.pose_bones.iter().all(|bone| *bone < skeleton.bone_count)
     }
 
-    fn bone_positions(
-        &self,
-        skeleton: &Skeleton,
-        pose: &PoseBuffer,
-        model: &mut Vec<Mat4>,
-    ) -> Vec<Vec3> {
+    fn bone_positions(&self, skeleton: &Skeleton, pose: &PoseBuffer, model: &mut Vec<Mat4>) -> Vec<Vec3> {
         crate::skinning::compute_model_space_into(skeleton, &pose.transforms, model);
         self.pose_bones
             .iter()

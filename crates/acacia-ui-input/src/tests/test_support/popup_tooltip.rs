@@ -7,16 +7,8 @@ pub fn a_caret_slides_along_the_edge_it_hangs_off() {
     rest(&mut world, [380.0, 70.0]);
     let bubble = rect(&world, canvas, "#side-tip");
     let caret = rect(&world, canvas, "#side-tip-caret");
-    assert_eq!(
-        bubble[0] + bubble[2],
-        WINDOW[0] as f32,
-        "shifted left into view"
-    );
-    assert_eq!(
-        caret[1] + caret[3],
-        bubble[1],
-        "still on the top edge: {caret:?}"
-    );
+    assert_eq!(bubble[0] + bubble[2], WINDOW[0] as f32, "shifted left into view");
+    assert_eq!(caret[1] + caret[3], bubble[1], "still on the top edge: {caret:?}");
     assert_eq!(
         middle(caret),
         380.0,
@@ -95,11 +87,7 @@ context-menu {{ width: 60px; height: 30px; }}
         quiet_tip = below("quiet-tip", "Hidden"),
         lid_tip = below("lid-tip", "Lid"),
         edge_tip = below("edge-tip", "Drag to resize panels"),
-        side_tip = tip(
-            "side-tip",
-            "Move tool",
-            r#"popup-placement="right" popup-offset="-12""#
-        ),
+        side_tip = tip("side-tip", "Move tool", r#"popup-placement="right" popup-offset="-12""#),
         low_tip = below("low-tip", "Move tool"),
         blank_tip = below("blank-tip", " "),
         strip_tip = below("strip-tip", "Strip"),

@@ -7,10 +7,7 @@ pub(super) fn check_import_store_available(project_root: &std::path::Path) -> Re
 }
 
 pub(super) fn import_store_error(error: acacia_asset::AssetRegistryError) -> CliError {
-    let guidance = if matches!(
-        error,
-        acacia_asset::AssetRegistryError::ImportWriteFenceBusy { .. }
-    ) {
+    let guidance = if matches!(error, acacia_asset::AssetRegistryError::ImportWriteFenceBusy { .. }) {
         ". If this project is open in the editor, use its Build panel or \
          close the editor before building from the CLI."
     } else {
@@ -43,16 +40,14 @@ fn finish<T>(result: Result<T, CliError>, shutdown: Result<(), CliError>) -> Res
                     Err(CliError::Process(primary))
                 }
                 primary => {
-                    cleanup.stderr.extend_from_slice(
-                        format!("\noriginal build failure: {primary}").as_bytes(),
-                    );
+                    cleanup
+                        .stderr
+                        .extend_from_slice(format!("\noriginal build failure: {primary}").as_bytes());
                     Err(CliError::Process(cleanup))
                 }
             }
         }
-        (Err(primary), Err(cleanup)) => Err(CliError::Other(format!(
-            "{primary}; importer shutdown: {cleanup}"
-        ))),
+        (Err(primary), Err(cleanup)) => Err(CliError::Other(format!("{primary}; importer shutdown: {cleanup}"))),
     }
 }
 

@@ -6,8 +6,7 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UiActionId, UiDocumentInstanceId, UiEventId, UiEventPhase};
 use acacia_ui_script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
-    UiPresentationSnapshot,
+    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
 };
 
 use crate::{
@@ -89,8 +88,7 @@ impl Build {
                 .iter()
                 .enumerate()
                 .map(|(index, target)| {
-                    let current =
-                        i32::try_from(index).is_ok_and(|index| index == panel.selected_index);
+                    let current = i32::try_from(index).is_ok_and(|index| index == panel.selected_index);
                     UiCollectionRow::new(target.token)
                         .text("label", target.label)
                         .text("state", if current { "current" } else { "" })
@@ -139,12 +137,7 @@ impl Build {
             if panel.release { "active" } else { "" },
         );
         text(commands, document, "build-error", &panel.error);
-        flag(
-            commands,
-            document,
-            "build-error-visible",
-            !panel.error.is_empty(),
-        );
+        flag(commands, document, "build-error-visible", !panel.error.is_empty());
         flag(commands, document, "build-configure", actions.configure);
         flag(commands, document, "build-enabled", actions.build);
         flag(commands, document, "build-run-enabled", actions.run);
@@ -155,10 +148,7 @@ impl Build {
             .rev()
             .find(|job| {
                 matches!(&job.kind, EditorJobKind::Custom(kind) if kind == "PlatformBuild")
-                    && matches!(
-                        job.status,
-                        EditorJobStatus::Queued | EditorJobStatus::Running
-                    )
+                    && matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running)
                     && !job.message.is_empty()
             })
             .map_or("Build running in Tasks", |job| job.message.as_str());

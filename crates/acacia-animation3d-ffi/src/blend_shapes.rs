@@ -9,18 +9,12 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 const FFI_ERROR_I32: i32 = i32::MIN;
 
-fn require_blend_shape_entity(
-    world: &World,
-    entity: acacia_core::Entity,
-) -> Result<(), StatusCode> {
+fn require_blend_shape_entity(world: &World, entity: acacia_core::Entity) -> Result<(), StatusCode> {
     if !world.is_alive(entity) {
         set_last_error("entity is not alive");
         return Err(StatusCode::EntityDead);
     }
-    if world
-        .get_component::<SkinnedMeshRenderer3D>(entity)
-        .is_none()
-    {
+    if world.get_component::<SkinnedMeshRenderer3D>(entity).is_none() {
         set_last_error("entity has no SkinnedMeshRenderer");
         return Err(StatusCode::ComponentNotFound);
     }
@@ -38,10 +32,7 @@ fn morph_target_id(world: &World, entity: acacia_core::Entity) -> acacia_core::A
         .unwrap_or(acacia_core::AssetId::NIL)
 }
 
-fn morph_target_payload(
-    world: &World,
-    entity: acacia_core::Entity,
-) -> Option<std::sync::Arc<MorphTargetData>> {
+fn morph_target_payload(world: &World, entity: acacia_core::Entity) -> Option<std::sync::Arc<MorphTargetData>> {
     world
         .get_component::<MorphTargetRef>(entity)
         .and_then(|morph_ref| morph_ref.morphs.get())
@@ -56,11 +47,7 @@ fn morph_target_state(world: &World, entity: acacia_core::Entity) -> HandleState
 
 /// Adopt the asset server's handle for `morph_id`, starting the catalog load
 /// when nothing has requested the asset yet.
-fn start_morph_target_load(
-    world: &mut World,
-    entity: acacia_core::Entity,
-    morph_id: acacia_core::AssetId,
-) {
+fn start_morph_target_load(world: &mut World, entity: acacia_core::Entity, morph_id: acacia_core::AssetId) {
     let replacement = world.get_resource::<AssetServer>().and_then(|server| {
         server.get_handle::<MorphTargetData>(morph_id).or_else(|| {
             server
@@ -80,10 +67,7 @@ fn start_morph_target_load(
 ///
 /// `None` records no error, only that the payload is not in hand; callers that
 /// need it ask [`morph_unready_status`] to classify the miss.
-fn resolve_morph_payload(
-    world: &mut World,
-    entity: acacia_core::Entity,
-) -> Option<std::sync::Arc<MorphTargetData>> {
+fn resolve_morph_payload(world: &mut World, entity: acacia_core::Entity) -> Option<std::sync::Arc<MorphTargetData>> {
     if let Some(morphs) = morph_target_payload(world, entity) {
         return Some(morphs);
     }
@@ -119,9 +103,7 @@ fn morph_unready_status(world: &World, entity: acacia_core::Entity) -> StatusCod
                 .and_then(|morph_ref| morph_ref.morphs.error())
                 .map(|error| error.to_string());
             match detail {
-                Some(detail) => set_last_error(&format!(
-                    "blend shape target asset failed to load: {detail}"
-                )),
+                Some(detail) => set_last_error(&format!("blend shape target asset failed to load: {detail}")),
                 None => set_last_error("blend shape target asset failed to load"),
             }
             StatusCode::InternalError
@@ -140,10 +122,7 @@ fn morph_unready_status(world: &World, entity: acacia_core::Entity) -> StatusCod
 /// Report how far the entity's blend shape asset has got, kicking the load the
 /// same way the payload queries do. An unassigned asset reads as `Missing`.
 /// Records no error: this is the poll managed code uses to wait out a load.
-fn blend_shape_load_state(
-    world: &mut World,
-    entity: acacia_core::Entity,
-) -> Result<HandleState, StatusCode> {
+fn blend_shape_load_state(world: &mut World, entity: acacia_core::Entity) -> Result<HandleState, StatusCode> {
     require_blend_shape_entity(world, entity)?;
     if morph_target_id(world, entity) == acacia_core::AssetId::NIL {
         return Ok(HandleState::Missing);
@@ -172,11 +151,7 @@ fn loaded_morph_targets(
 /// no target is a typo, and accepting one under a success status is what let
 /// `SetBlendShapeWeight("vrc.v_a")` against a `"vrc.v_aa"` target do nothing,
 /// forever, without a word.
-fn require_known_blend_shape(
-    world: &mut World,
-    entity: acacia_core::Entity,
-    name: &str,
-) -> Result<(), StatusCode> {
+fn require_known_blend_shape(world: &mut World, entity: acacia_core::Entity, name: &str) -> Result<(), StatusCode> {
     let Some(morphs) = resolve_morph_payload(world, entity) else {
         return Ok(());
     };
@@ -206,11 +181,7 @@ fn write_scripted_weight(world: &mut World, entity: acacia_core::Entity, name: &
 /// Read back a scripted weight, or the status explaining why the name cannot
 /// have one. A name the script has not set reads as zero, including every name
 /// while the asset is still loading.
-fn blend_shape_weight_on_world(
-    world: &mut World,
-    entity: acacia_core::Entity,
-    name: &str,
-) -> Result<f32, StatusCode> {
+fn blend_shape_weight_on_world(world: &mut World, entity: acacia_core::Entity, name: &str) -> Result<f32, StatusCode> {
     require_blend_shape_entity(world, entity)?;
     require_known_blend_shape(world, entity, name)?;
     Ok(world
@@ -306,9 +277,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_skinned_mesh_renderer_clear_blend_shape_weights(
-    entity: FfiEntity,
-) -> StatusCode {
+pub extern "C" fn acacia_skinned_mesh_renderer_clear_blend_shape_weights(entity: FfiEntity) -> StatusCode {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if let Err(status) = require_blend_shape_entity(world, e) {
@@ -530,8 +499,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
 
 mod bindings;
 pub use bindings::{
-    acacia_skinned_mesh_renderer_get_morph_binding_weight,
-    acacia_skinned_mesh_renderer_set_morph_binding_weight,
+    acacia_skinned_mesh_renderer_get_morph_binding_weight, acacia_skinned_mesh_renderer_set_morph_binding_weight,
 };
 
 #[cfg(test)]

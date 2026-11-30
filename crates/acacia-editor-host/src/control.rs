@@ -66,10 +66,7 @@ fn write_response(writer: &mut UnixStream, reply: &[u8], stop: &AtomicBool) -> b
             Ok(0) => return false,
             Ok(written) => unwritten = &unwritten[written..],
             Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(err)
-                if err.kind() == std::io::ErrorKind::WouldBlock
-                    || err.kind() == std::io::ErrorKind::TimedOut =>
-            {
+            Err(err) if err.kind() == std::io::ErrorKind::WouldBlock || err.kind() == std::io::ErrorKind::TimedOut => {
                 continue;
             }
             Err(_) => return false,
@@ -96,8 +93,7 @@ impl Drop for ControlGuard {
             let _ = thread.join();
         }
         if std::fs::symlink_metadata(&self.socket_path).is_ok_and(|metadata| {
-            metadata.file_type().is_socket()
-                && (metadata.dev(), metadata.ino()) == self.socket_identity
+            metadata.file_type().is_socket() && (metadata.dev(), metadata.ino()) == self.socket_identity
         }) {
             let _ = std::fs::remove_file(&self.socket_path);
         }
@@ -123,11 +119,7 @@ where
 }
 
 /// [`spawn`] with limits other than the defaults.
-pub fn spawn_with_limits<H>(
-    socket_path: PathBuf,
-    limits: ControlLimits,
-    handler: H,
-) -> std::io::Result<ControlGuard>
+pub fn spawn_with_limits<H>(socket_path: PathBuf, limits: ControlLimits, handler: H) -> std::io::Result<ControlGuard>
 where
     H: Fn(&str, &AtomicBool) -> String + Send + Sync + 'static,
 {
@@ -170,9 +162,7 @@ fn prepare_socket(path: &std::path::Path) -> std::io::Result<()> {
             std::io::ErrorKind::AddrInUse,
             "control endpoint is already running",
         )),
-        Err(error) if error.kind() == std::io::ErrorKind::ConnectionRefused => {
-            std::fs::remove_file(path)
-        }
+        Err(error) if error.kind() == std::io::ErrorKind::ConnectionRefused => std::fs::remove_file(path),
         Err(error) => Err(error),
     }
 }
@@ -200,9 +190,7 @@ where
                     .spawn({
                         let stop = Arc::clone(&stop);
                         let handler = Arc::clone(&handler);
-                        move || {
-                            handle_connection(stream, &stop, limits.max_request_bytes, &*handler)
-                        }
+                        move || handle_connection(stream, &stop, limits.max_request_bytes, &*handler)
                     });
                 // A connection no thread could serve is dropped, which the
                 // client reads as the editor hanging up.
@@ -226,9 +214,7 @@ where
 /// Answer a connection past the limit with an error and close it. The reply is
 /// what the client reads for its first request, which never runs.
 fn refuse(mut stream: UnixStream, stop: &AtomicBool, max_connections: usize) {
-    if stream.set_nonblocking(false).is_err()
-        || stream.set_write_timeout(Some(POLL_INTERVAL)).is_err()
-    {
+    if stream.set_nonblocking(false).is_err() || stream.set_write_timeout(Some(POLL_INTERVAL)).is_err() {
         return;
     }
     let mut reply = session_error_json(&format!(
@@ -244,12 +230,8 @@ fn refuse(mut stream: UnixStream, stop: &AtomicBool, max_connections: usize) {
 /// as raw bytes, so a character split across two polls arrives whole. A line
 /// longer than `max_request_bytes` is answered with an error and the
 /// connection closed, without reading the rest of it.
-fn handle_connection<H>(
-    stream: UnixStream,
-    stop: &AtomicBool,
-    max_request_bytes: usize,
-    handler: &H,
-) where
+fn handle_connection<H>(stream: UnixStream, stop: &AtomicBool, max_request_bytes: usize, handler: &H)
+where
     H: Fn(&str, &AtomicBool) -> String,
 {
     let _ = stream.set_read_timeout(Some(POLL_INTERVAL));
@@ -272,9 +254,7 @@ fn handle_connection<H>(
         match (&mut reader).take(room).read_until(b'\n', &mut line) {
             Ok(0) => return, // EOF: client hung up.
             Ok(_) if line.strip_suffix(b"\n").unwrap_or(&line).len() > max_request_bytes => {
-                let mut reply = session_error_json(&format!(
-                    "the control request exceeds {max_request_bytes} bytes"
-                ));
+                let mut reply = session_error_json(&format!("the control request exceeds {max_request_bytes} bytes"));
                 reply.push('\n');
                 write_response(&mut writer, reply.as_bytes(), stop);
                 return;
@@ -289,9 +269,7 @@ fn handle_connection<H>(
                 line.clear();
                 if let Some(mut reply) = reply {
                     if reply.len() >= acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES {
-                        reply = session_error_json(
-                            "Editor response exceeds 16 MiB; narrow the query or output limit",
-                        );
+                        reply = session_error_json("Editor response exceeds 16 MiB; narrow the query or output limit");
                     }
                     reply.push('\n');
                     if !write_response(&mut writer, reply.as_bytes(), stop) {

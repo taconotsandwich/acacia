@@ -4,9 +4,9 @@ use std::{
 };
 
 use acacia_rhi::{
-    AccessPlan, BufferHandle, FrameOperation, GraphicsCapabilities, OrderedSubmission, PollMode,
-    RenderCommand, RhiError, RhiResult, SubmissionId, SubmissionProgress, SurfaceFrameHandle,
-    collect_access_plan, validation::ValidationResolver,
+    AccessPlan, BufferHandle, FrameOperation, GraphicsCapabilities, OrderedSubmission, PollMode, RenderCommand,
+    RhiError, RhiResult, SubmissionId, SubmissionProgress, SurfaceFrameHandle, collect_access_plan,
+    validation::ValidationResolver,
 };
 use ash::vk;
 
@@ -167,22 +167,13 @@ impl VulkanDevice {
         self.fence_waits.fetch_add(1, Ordering::SeqCst);
         // SAFETY: the Arc keeps the fence alive until the wait returns, even when another thread
         // retires its submission meanwhile, and waiting needs no external synchronization.
-        unsafe {
-            self.owner
-                .raw()
-                .wait_for_fences(&[fence.value()], true, u64::MAX)
-        }
-        .map_err(|error| backend_error("failed to wait for Vulkan submission", error))
+        unsafe { self.owner.raw().wait_for_fences(&[fence.value()], true, u64::MAX) }
+            .map_err(|error| backend_error("failed to wait for Vulkan submission", error))
     }
 
     pub(super) fn buffer_idle_impl(&self, buffer: BufferHandle) -> RhiResult<bool> {
         let mut submissions = lock(&self.submissions);
-        let last = SubmissionId::new(
-            lock(&self.buffers)
-                .get(buffer)?
-                .last_submission
-                .load(Ordering::Relaxed),
-        );
+        let last = SubmissionId::new(lock(&self.buffers).get(buffer)?.last_submission.load(Ordering::Relaxed));
         if !submission_completed(last, submissions.latest_completed) {
             reap_completed(self, &mut submissions)?;
         }
@@ -238,12 +229,8 @@ pub(super) fn validate_supported(submission: &OrderedSubmission) -> RhiResult<()
                     }
                     for command in &render.commands {
                         let operation = match command {
-                            RenderCommand::BeginOcclusionQuery(_) => {
-                                Some("Vulkan render BeginOcclusionQuery")
-                            }
-                            RenderCommand::EndOcclusionQuery => {
-                                Some("Vulkan render EndOcclusionQuery")
-                            }
+                            RenderCommand::BeginOcclusionQuery(_) => Some("Vulkan render BeginOcclusionQuery"),
+                            RenderCommand::EndOcclusionQuery => Some("Vulkan render EndOcclusionQuery"),
                             _ => None,
                         };
                         if let Some(operation) = operation {
@@ -271,10 +258,7 @@ fn mark_buffers_used(device: &VulkanDevice, plan: &AccessPlan, id: SubmissionId)
 }
 
 /// Whether `last`, the latest submission to use a resource, has completed.
-pub(super) fn submission_completed(
-    last: Option<SubmissionId>,
-    latest_completed: Option<SubmissionId>,
-) -> bool {
+pub(super) fn submission_completed(last: Option<SubmissionId>, latest_completed: Option<SubmissionId>) -> bool {
     last.is_none_or(|last| latest_completed.is_some_and(|completed| completed >= last))
 }
 

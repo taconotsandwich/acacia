@@ -70,10 +70,7 @@ impl ScriptName {
         if name.contains(RUST_PATH_SEPARATOR) || !name.contains(CS_PATH_SEPARATOR) {
             return Self::parse_rust(name);
         }
-        if let Some(segment) = name
-            .split(CS_PATH_SEPARATOR)
-            .find(|segment| !is_rust_ident(segment))
-        {
+        if let Some(segment) = name.split(CS_PATH_SEPARATOR).find(|segment| !is_rust_ident(segment)) {
             return Err(ScriptNameError::InvalidSegment {
                 segment: segment.to_owned(),
             });
@@ -93,9 +90,7 @@ impl ScriptName {
         }
         let segments: Vec<&str> = name.split(RUST_PATH_SEPARATOR).collect();
         if segments.len() > 2 {
-            return Err(ScriptNameError::TooManySegments {
-                found: segments.len(),
-            });
+            return Err(ScriptNameError::TooManySegments { found: segments.len() });
         }
         for segment in &segments {
             if !is_rust_ident(segment) {
@@ -163,23 +158,14 @@ impl core::fmt::Display for ScriptNameError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Empty => write!(f, "script name is empty"),
-            Self::CsSeparator => write!(
-                f,
-                "script name uses the C# `.` separator; Rust names use `::`"
-            ),
+            Self::CsSeparator => write!(f, "script name uses the C# `.` separator; Rust names use `::`"),
             Self::TooManySegments { found } => write!(
                 f,
                 "script name must be `<crate>::<TypeIdent>` (2 segments), found {found}"
             ),
-            Self::MissingCrate => write!(
-                f,
-                "Rust script name must be `<crate>::<TypeIdent>`, found one segment"
-            ),
+            Self::MissingCrate => write!(f, "Rust script name must be `<crate>::<TypeIdent>`, found one segment"),
             Self::InvalidSegment { segment } => {
-                write!(
-                    f,
-                    "script name segment `{segment}` is not a valid identifier"
-                )
+                write!(f, "script name segment `{segment}` is not a valid identifier")
             }
         }
     }

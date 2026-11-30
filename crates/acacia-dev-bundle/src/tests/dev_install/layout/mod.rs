@@ -11,10 +11,7 @@ fn resolves_named_slot_layout() {
     let slot = layout.slot(&BundleId::parse("nightly").unwrap());
 
     assert_eq!(layout.prefix, expected_prefix);
-    assert_eq!(
-        layout.bundles_root,
-        expected_prefix.join("share/acacia/dev-bundles")
-    );
+    assert_eq!(layout.bundles_root, expected_prefix.join("share/acacia/dev-bundles"));
     assert_eq!(layout.active_path, layout.bundles_root.join("active.json"));
     assert_eq!(slot.slot_dir, layout.bundles_root.join("nightly"));
     assert_eq!(slot.payload_dir, slot.slot_dir.join("payload"));

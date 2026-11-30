@@ -12,10 +12,10 @@ use acacia_paths::install::{InstallLayout, Tool};
 
 use crate::ipc_backend::{CHILD_PATH_VAR, IpcPlayBackend, REQUEST_TIMEOUT};
 use crate::{
-    InspectionReply, InspectionRequest, InspectionUnavailable, LiveNodeEdit, NavBakeParams,
-    NavBakeReport, PlayError, PlayInput, PlayInputState, PlayModeBackend, PlayProgress,
-    PlayRunMode, PlaySessionId, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff,
-    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
+    InspectionReply, InspectionRequest, InspectionUnavailable, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError,
+    PlayInput, PlayInputState, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionId, PlayStepResult,
+    PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
+    ScriptReloadResult, SharedFrameSlots,
 };
 
 /// A lazily selected child belonging to the project being played.
@@ -95,11 +95,7 @@ impl PlayModeBackend for PlayChild {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        world: &NodeFile,
-        project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
         self.start_project(project_root)?;
         self.run_mode = PlayRunMode::Paused;
         let result = self.proxy_mut()?.enter(world, project_root);
@@ -137,17 +133,12 @@ impl PlayModeBackend for PlayChild {
         self.child.as_ref().and_then(|child| child.camera_status())
     }
 
-    fn input_state_since(
-        &mut self,
-        query: crate::PlayInputQuery,
-    ) -> Result<crate::PlayInputDiff, PlayError> {
+    fn input_state_since(&mut self, query: crate::PlayInputQuery) -> Result<crate::PlayInputDiff, PlayError> {
         self.proxy_mut()?.input_state_since(query)
     }
 
     fn inspection_session(&self) -> Option<PlaySessionId> {
-        self.child
-            .as_ref()
-            .and_then(|child| child.inspection_session())
+        self.child.as_ref().and_then(|child| child.inspection_session())
     }
 
     fn inspect(&mut self, request: InspectionRequest) -> InspectionReply {
@@ -265,9 +256,7 @@ impl PlayModeBackend for PlayChild {
     }
 
     fn target_frame_rate(&self) -> Option<u32> {
-        self.child
-            .as_ref()
-            .and_then(|child| child.target_frame_rate())
+        self.child.as_ref().and_then(|child| child.target_frame_rate())
     }
 
     fn is_active(&self) -> bool {
@@ -278,9 +267,7 @@ impl PlayModeBackend for PlayChild {
     }
 
     fn scripts_loaded(&self) -> bool {
-        self.child
-            .as_ref()
-            .is_some_and(|child| child.scripts_loaded())
+        self.child.as_ref().is_some_and(|child| child.scripts_loaded())
     }
 }
 
@@ -360,13 +347,8 @@ pub(crate) fn reload_needs_restart(running: Option<&Path>, current: &Path) -> bo
 fn project_has_rust_scripts(project_root: &Path) -> Result<bool, PlayError> {
     let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
         .map_err(|error| PlayError::backend(error.to_string()))?;
-    let plugins = acacia_project::native_plugins::resolve_native_plugins(
-        project_root,
-        &manifest,
-        None,
-        &|| false,
-    )
-    .map_err(|error| PlayError::backend(error.to_string()))?;
+    let plugins = acacia_project::native_plugins::resolve_native_plugins(project_root, &manifest, None, &|| false)
+        .map_err(|error| PlayError::backend(error.to_string()))?;
     Ok(plugins.iter().any(|plugin| plugin.links_script_api))
 }
 
@@ -386,7 +368,7 @@ fn project_executable(project_root: &Path) -> Result<PathBuf, PlayError> {
 }
 
 fn clone_slots(slots: &SharedFrameSlots) -> Result<SharedFrameSlots, PlayError> {
-    slots.try_clone().map_err(|error| {
-        PlayError::FramesNotShared(format!("the frame slot handles cannot be copied: {error}"))
-    })
+    slots
+        .try_clone()
+        .map_err(|error| PlayError::FramesNotShared(format!("the frame slot handles cannot be copied: {error}")))
 }

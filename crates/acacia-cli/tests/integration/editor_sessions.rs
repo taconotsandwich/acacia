@@ -29,11 +29,7 @@ fn run(project: &Path, arguments: &[&str]) -> Output {
         .stderr(stderr.try_clone().unwrap())
         .spawn()
         .unwrap();
-    if child
-        .wait_timeout(Duration::from_secs(45))
-        .unwrap()
-        .is_none()
-    {
+    if child.wait_timeout(Duration::from_secs(45)).unwrap().is_none() {
         child.kill().unwrap();
         child.wait().unwrap();
         panic!("CLI timed out: {arguments:?}");
@@ -73,14 +69,7 @@ impl Drop for Session<'_> {
     fn drop(&mut self) {
         let _ = run(
             self.project,
-            &[
-                "editor",
-                "headless",
-                "--session",
-                &self.id,
-                "run",
-                "session.stop",
-            ],
+            &["editor", "headless", "--session", &self.id, "run", "session.stop"],
         );
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         while Path::new(&self.socket).exists() && std::time::Instant::now() < deadline {
@@ -114,26 +103,11 @@ fn persistent_headless_session_keeps_edits_and_ephemeral_authoring_is_independen
     let batch = json!([{"operation":new_world},{"operation":create,"args":{"options":{"name":"Kept in session","dimension":"general"}}}]).to_string();
     success(
         project,
-        &[
-            "editor",
-            "headless",
-            "--session",
-            &session.id,
-            "run",
-            "--batch",
-            &batch,
-        ],
+        &["editor", "headless", "--session", &session.id, "run", "--batch", &batch],
     );
     let state = success(
         project,
-        &[
-            "editor",
-            "headless",
-            "--session",
-            &session.id,
-            "run",
-            snapshot,
-        ],
+        &["editor", "headless", "--session", &session.id, "run", snapshot],
     );
     assert!(
         state["result"]["value"]["nodes"]
@@ -150,10 +124,7 @@ fn persistent_headless_session_keeps_edits_and_ephemeral_authoring_is_independen
             .iter()
             .any(|node| node["name"] == "Kept in session")
     );
-    let wrong_mode = run(
-        project,
-        &["editor", "live", "--socket", &session.socket, "list"],
-    );
+    let wrong_mode = run(project, &["editor", "live", "--socket", &session.socket, "list"]);
     assert!(!wrong_mode.status.success());
     assert!(String::from_utf8_lossy(&wrong_mode.stderr).contains("Expected a live host"));
     let occupied = run(
@@ -223,10 +194,7 @@ fn persistent_headless_session_keeps_edits_and_ephemeral_authoring_is_independen
     );
     assert_eq!(observed["job"]["status"], "succeeded");
     assert!(observed["job"]["result"]["value"]["nodes"].is_array());
-    let found = success(
-        project,
-        &["editor", "headless", "run", snapshot, "--detach"],
-    );
+    let found = success(project, &["editor", "headless", "run", snapshot, "--detach"]);
     assert!(found["jobId"].as_str().unwrap().starts_with(&session.id));
     let socket = session.socket.clone();
     drop(session);
@@ -249,15 +217,7 @@ fn a_detached_run_starts_a_session_that_stops_itself_when_idle() {
     let project = temp.path();
     project_fixture(project);
     let snapshot = "Acacia.Editor.Headless.Snapshot";
-    let detached = [
-        "editor",
-        "headless",
-        "run",
-        snapshot,
-        "--detach",
-        "--idle-timeout",
-        "5",
-    ];
+    let detached = ["editor", "headless", "run", snapshot, "--detach", "--idle-timeout", "5"];
 
     let first = run(project, &detached);
     assert!(first.status.success(), "{first:?}");
@@ -294,10 +254,7 @@ fn a_detached_run_starts_a_session_that_stops_itself_when_idle() {
 
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
     while record.exists() {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the session never stopped itself"
-        );
+        assert!(std::time::Instant::now() < deadline, "the session never stopped itself");
         std::thread::sleep(Duration::from_millis(100));
     }
 
@@ -324,14 +281,7 @@ fn only_a_session_this_command_starts_takes_an_idle_timeout() {
     project_fixture(project);
     let output = run(
         project,
-        &[
-            "editor",
-            "headless",
-            "run",
-            "session.status",
-            "--idle-timeout",
-            "5",
-        ],
+        &["editor", "headless", "run", "session.status", "--idle-timeout", "5"],
     );
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("--idle-timeout"));
@@ -457,17 +407,9 @@ fn a_world_is_authored_end_to_end_without_a_window() {
     assert_eq!(cancelled["status"], "succeeded", "{cancelled}");
 
     let save_args = json!({"id":world_id}).to_string();
-    read(&[
-        "run",
-        "Acacia.Editor.World.WorldDocument.Save",
-        "--args",
-        &save_args,
-    ]);
+    read(&["run", "Acacia.Editor.World.WorldDocument.Save", "--args", &save_args]);
     let saved = fs::read_to_string(project.join(world_path)).unwrap();
-    assert!(
-        saved.contains("Ground") && saved.contains("Fresh"),
-        "{saved}"
-    );
+    assert!(saved.contains("Ground") && saved.contains("Fresh"), "{saved}");
     assert!(!saved.contains("Rolled back") && !saved.contains("Stale"));
 
     drop(session);

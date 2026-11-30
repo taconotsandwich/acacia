@@ -15,9 +15,8 @@ use acacia_gpu::{GpuDevice, GpuError};
 use acacia_script_cs::hosting::hostfxr::{Hostfxr, HostfxrError};
 
 use super::{
-    AndroidToolchainOwner, BareToolchainOwner, CapabilityProbeFacts, CapabilityProbeLease,
-    CapabilityProbeRegistry, ExecutionTarget, RunnerCapability, TargetDeviceOwner,
-    WebToolchainOwner,
+    AndroidToolchainOwner, BareToolchainOwner, CapabilityProbeFacts, CapabilityProbeLease, CapabilityProbeRegistry,
+    ExecutionTarget, RunnerCapability, TargetDeviceOwner, WebToolchainOwner,
 };
 use crate::{contract::ScenarioCapability, dotnet_tooling::discover_tooling_hostfxr};
 use android::android_toolchain_probe;
@@ -78,27 +77,16 @@ impl fmt::Display for HostCapabilityProbeCollectionError {
 impl std::error::Error for HostCapabilityProbeCollectionError {}
 
 pub(super) enum ConcreteProbeResult<Owner> {
-    Available {
-        facts: CapabilityProbeFacts,
-        owner: Owner,
-    },
-    Unavailable {
-        reason: String,
-    },
-    Failed {
-        reason: String,
-    },
+    Available { facts: CapabilityProbeFacts, owner: Owner },
+    Unavailable { reason: String },
+    Failed { reason: String },
 }
 
 pub fn collect_host_capability_probes(
     requirements: &[RunnerCapability],
     execution_target: ExecutionTarget,
 ) -> Result<CapabilityProbeRegistry, HostCapabilityProbeCollectionError> {
-    collect_host_capability_probes_with(
-        requirements,
-        execution_target,
-        probe_supported_host_capability,
-    )
+    collect_host_capability_probes_with(requirements, execution_target, probe_supported_host_capability)
 }
 
 fn probe_supported_host_capability(
@@ -108,23 +96,15 @@ fn probe_supported_host_capability(
 ) -> Result<(), String> {
     match capability {
         ScenarioCapability::Gpu => register_gpu_probe(registry, gpu_probe()),
-        ScenarioCapability::UnixEditorHost => {
-            register_unix_editor_host_probe(registry, unix_editor_host_probe())
-        }
+        ScenarioCapability::UnixEditorHost => register_unix_editor_host_probe(registry, unix_editor_host_probe()),
         ScenarioCapability::CompleteDescendantContainment => {
             containment::register_complete_descendant_containment_probe(registry)
         }
         ScenarioCapability::NativeFfi => register_native_ffi_probe(registry, native_ffi_probe()),
         ScenarioCapability::Dotnet => register_dotnet_probe(registry, dotnet_probe()),
-        ScenarioCapability::AndroidToolchain => {
-            register_android_toolchain_probe(registry, android_toolchain_probe())
-        }
-        ScenarioCapability::WebToolchain => {
-            register_web_toolchain_probe(registry, web_toolchain_probe())
-        }
-        ScenarioCapability::BareToolchain => {
-            register_bare_toolchain_probe(registry, bare_toolchain_probe())
-        }
+        ScenarioCapability::AndroidToolchain => register_android_toolchain_probe(registry, android_toolchain_probe()),
+        ScenarioCapability::WebToolchain => register_web_toolchain_probe(registry, web_toolchain_probe()),
+        ScenarioCapability::BareToolchain => register_bare_toolchain_probe(registry, bare_toolchain_probe()),
         ScenarioCapability::TargetDevice => {
             let (probe_id, result) = target_device_probe(execution_target)?;
             register_target_device_probe(registry, probe_id, result)
@@ -159,12 +139,7 @@ fn register_unix_editor_host_probe(
         UNIX_EDITOR_HOST_PROBE_ID,
         result,
         |probe_id, facts, (operating_system, architecture)| {
-            CapabilityProbeLease::from_unix_editor_host_probe(
-                probe_id,
-                facts,
-                operating_system,
-                architecture,
-            )
+            CapabilityProbeLease::from_unix_editor_host_probe(probe_id, facts, operating_system, architecture)
         },
     )
 }
@@ -253,27 +228,17 @@ fn register_probe_result<Owner>(
     capability: ScenarioCapability,
     probe_id: &'static str,
     result: ConcreteProbeResult<Owner>,
-    lease: impl FnOnce(
-        &'static str,
-        CapabilityProbeFacts,
-        Owner,
-    ) -> Result<CapabilityProbeLease, String>,
+    lease: impl FnOnce(&'static str, CapabilityProbeFacts, Owner) -> Result<CapabilityProbeLease, String>,
 ) -> Result<(), String> {
     match result {
         ConcreteProbeResult::Available { facts, owner } => match lease(probe_id, facts, owner) {
             Ok(lease) => registry.register_available(lease),
-            Err(reason) => registry.register_failed(
-                capability,
-                probe_id,
-                format!("probe produced invalid facts: {reason}"),
-            ),
+            Err(reason) => {
+                registry.register_failed(capability, probe_id, format!("probe produced invalid facts: {reason}"))
+            }
         },
-        ConcreteProbeResult::Unavailable { reason } => {
-            registry.register_unavailable(capability, probe_id, reason)
-        }
-        ConcreteProbeResult::Failed { reason } => {
-            registry.register_failed(capability, probe_id, reason)
-        }
+        ConcreteProbeResult::Unavailable { reason } => registry.register_unavailable(capability, probe_id, reason),
+        ConcreteProbeResult::Failed { reason } => registry.register_failed(capability, probe_id, reason),
     }
 }
 
@@ -295,10 +260,7 @@ fn gpu_probe() -> ConcreteProbeResult<GpuDevice> {
         driver: adapter.driver.clone(),
         selection_attempt_count: device.selection_diagnostics().attempts.len(),
     };
-    ConcreteProbeResult::Available {
-        facts,
-        owner: device,
-    }
+    ConcreteProbeResult::Available { facts, owner: device }
 }
 
 fn unix_editor_host_probe() -> ConcreteProbeResult<(String, String)> {
@@ -312,15 +274,12 @@ fn unix_editor_host_probe_for(
 ) -> ConcreteProbeResult<(String, String)> {
     if !is_unix {
         return ConcreteProbeResult::Unavailable {
-            reason: format!(
-                "editor execution requires a Unix host; observed {operating_system}/{architecture}"
-            ),
+            reason: format!("editor execution requires a Unix host; observed {operating_system}/{architecture}"),
         };
     }
     if operating_system.trim().is_empty() || architecture.trim().is_empty() {
         return ConcreteProbeResult::Failed {
-            reason: "Unix host probe returned empty operating-system or architecture data"
-                .to_owned(),
+            reason: "Unix host probe returned empty operating-system or architecture data".to_owned(),
         };
     }
     let operating_system = operating_system.to_owned();
@@ -347,18 +306,13 @@ fn native_ffi_probe() -> ConcreteProbeResult<NativeFfiMarker> {
     let retained_marker = acacia_script_cs::acacia_ffi_main_program_marker as NativeFfiMarker;
     let _ = std::hint::black_box(retained_marker);
     // SAFETY: acacia_ffi_main_program_marker is `extern "C" fn() -> u32`, exactly NativeFfiMarker.
-    let lookup = unsafe {
-        acacia_dylib::main_program_symbol_value::<NativeFfiMarker>(NATIVE_FFI_SYMBOL_BYTES)
-    };
+    let lookup = unsafe { acacia_dylib::main_program_symbol_value::<NativeFfiMarker>(NATIVE_FFI_SYMBOL_BYTES) };
     native_ffi_probe_from_lookup(lookup, || {
-        let executable = std::env::current_exe()
-            .map_err(|error| format!("current executable could not be resolved: {error}"))?;
-        executable.canonicalize().map_err(|error| {
-            format!(
-                "`{}` could not be canonicalized: {error}",
-                executable.display()
-            )
-        })
+        let executable =
+            std::env::current_exe().map_err(|error| format!("current executable could not be resolved: {error}"))?;
+        executable
+            .canonicalize()
+            .map_err(|error| format!("`{}` could not be canonicalized: {error}", executable.display()))
     })
 }
 
@@ -370,9 +324,7 @@ fn native_ffi_probe_from_lookup(
         Ok(Some(marker)) => marker,
         Ok(None) => {
             return ConcreteProbeResult::Failed {
-                reason: format!(
-                    "main program does not export required symbol `{NATIVE_FFI_SYMBOL}`"
-                ),
+                reason: format!("main program does not export required symbol `{NATIVE_FFI_SYMBOL}`"),
             };
         }
         Err(reason) => {
@@ -395,10 +347,7 @@ fn native_ffi_probe_from_lookup(
         Ok(path) if path.is_absolute() => path,
         Ok(path) => {
             return ConcreteProbeResult::Failed {
-                reason: format!(
-                    "canonical current executable path is not absolute: {}",
-                    path.display()
-                ),
+                reason: format!("canonical current executable path is not absolute: {}", path.display()),
             };
         }
         Err(reason) => {

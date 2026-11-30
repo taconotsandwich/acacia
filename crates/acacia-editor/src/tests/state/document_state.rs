@@ -179,18 +179,8 @@ fn set_assets_clears_undo_history_for_manual_import() {
     assert!(state.snapshot().can_undo, "node edit should be undoable");
 
     state.set_assets(vec![
-        AssetEntry::new(
-            "asset-1",
-            "hero.fbx",
-            "acacia.asset.model",
-            "assets/hero.fbx",
-        ),
-        AssetEntry::new(
-            "asset-2",
-            "prop.fbx",
-            "acacia.asset.model",
-            "assets/prop.fbx",
-        ),
+        AssetEntry::new("asset-1", "hero.fbx", "acacia.asset.model", "assets/hero.fbx"),
+        AssetEntry::new("asset-2", "prop.fbx", "acacia.asset.model", "assets/prop.fbx"),
     ]);
 
     let snapshot = state.snapshot();
@@ -223,28 +213,15 @@ fn set_refreshed_assets_keeps_world_steps_for_background_import() {
 
     state.set_refreshed_assets(
         vec![
-            AssetEntry::new(
-                "asset-1",
-                "hero.fbx",
-                "acacia.asset.model",
-                "assets/hero.fbx",
-            )
-            .with_import_action_sha256("reimported"),
-            AssetEntry::new(
-                "asset-2",
-                "prop.fbx",
-                "acacia.asset.model",
-                "assets/prop.fbx",
-            ),
+            AssetEntry::new("asset-1", "hero.fbx", "acacia.asset.model", "assets/hero.fbx")
+                .with_import_action_sha256("reimported"),
+            AssetEntry::new("asset-2", "prop.fbx", "acacia.asset.model", "assets/prop.fbx"),
         ],
         true,
     );
 
     let snapshot = state.snapshot();
-    assert!(
-        snapshot.can_undo,
-        "background import must preserve undo history"
-    );
+    assert!(snapshot.can_undo, "background import must preserve undo history");
     assert_eq!(snapshot.assets.len(), 2, "asset list is refreshed");
     assert_eq!(snapshot.assets[0].import_action_sha256, "reimported");
 
@@ -268,24 +245,15 @@ fn set_refreshed_assets_rebuilds_instances_from_reimported_fragments() {
     let project = tempfile::tempdir().unwrap();
     let fragment_path = "assets/hero.glb#node.acacia";
     let fragment_bytes = acacia_node::binary::write_binary(&typed_node_asset_file(10.0)).unwrap();
-    let (fragment_id, _) = publish_node_artifact(
-        project.path(),
-        "assets/hero.glb",
-        Some("node.acacia"),
-        &fragment_bytes,
-    );
+    let (fragment_id, _) =
+        publish_node_artifact(project.path(), "assets/hero.glb", Some("node.acacia"), &fragment_bytes);
 
     let mut state = EditorState::default();
     state.set_project("Project", project.path().to_string_lossy(), "Ready");
     state.set_component_manifest(typed_component_manifest());
     state.set_assets(vec![
-        AssetEntry::new(
-            fragment_id.to_string(),
-            "hero",
-            "acacia.node.nodeasset",
-            fragment_path,
-        )
-        .with_import_action_sha256("first"),
+        AssetEntry::new(fragment_id.to_string(), "hero", "acacia.node.nodeasset", fragment_path)
+            .with_import_action_sha256("first"),
     ]);
     attach_world_document(&mut state);
     let instance_id = Uuid::new_v4().to_string();
@@ -322,13 +290,8 @@ fn set_refreshed_assets_rebuilds_instances_from_reimported_fragments() {
     );
     state.set_refreshed_assets(
         vec![
-            AssetEntry::new(
-                fragment_id.to_string(),
-                "hero",
-                "acacia.node.nodeasset",
-                fragment_path,
-            )
-            .with_import_action_sha256("second"),
+            AssetEntry::new(fragment_id.to_string(), "hero", "acacia.node.nodeasset", fragment_path)
+                .with_import_action_sha256("second"),
         ],
         true,
     );

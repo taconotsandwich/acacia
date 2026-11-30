@@ -16,17 +16,9 @@ impl<'g> EmitCtx<'g> {
         let single: Option<(String, PortType)> = match &node.kind {
             // -- constants --
             NodeKind::ConstFloat(v) => Some((wgsl_f32(*v), Float)),
-            NodeKind::ConstVec2(v) => Some((
-                format!("vec2<f32>({}, {})", wgsl_f32(v[0]), wgsl_f32(v[1])),
-                Vec2,
-            )),
+            NodeKind::ConstVec2(v) => Some((format!("vec2<f32>({}, {})", wgsl_f32(v[0]), wgsl_f32(v[1])), Vec2)),
             NodeKind::ConstVec3(v) => Some((
-                format!(
-                    "vec3<f32>({}, {}, {})",
-                    wgsl_f32(v[0]),
-                    wgsl_f32(v[1]),
-                    wgsl_f32(v[2])
-                ),
+                format!("vec3<f32>({}, {}, {})", wgsl_f32(v[0]), wgsl_f32(v[1]), wgsl_f32(v[2])),
                 Vec3,
             )),
             NodeKind::ConstVec4(v) => Some((vec4_literal(v), Vec4)),
@@ -70,8 +62,7 @@ impl<'g> EmitCtx<'g> {
                 let (a, at) = self.req(id, 0)?;
                 let (b, bt) = self.req(id, 1)?;
                 let (t_in, t_in_ty) = self.req(id, 2)?;
-                let t =
-                    unify(at, bt).ok_or(CompileError::IncompatibleTypes { from: bt, to: at })?;
+                let t = unify(at, bt).ok_or(CompileError::IncompatibleTypes { from: bt, to: at })?;
                 let a = self.coerce(&a, at, t)?;
                 let b = self.coerce(&b, bt, t)?;
                 let f = self.coerce(&t_in, t_in_ty, Float)?;
@@ -82,8 +73,7 @@ impl<'g> EmitCtx<'g> {
             NodeKind::Dot => {
                 let (a, at) = self.req(id, 0)?;
                 let (b, bt) = self.req(id, 1)?;
-                let t =
-                    unify(at, bt).ok_or(CompileError::IncompatibleTypes { from: bt, to: at })?;
+                let t = unify(at, bt).ok_or(CompileError::IncompatibleTypes { from: bt, to: at })?;
                 let a = self.coerce(&a, at, t)?;
                 let b = self.coerce(&b, bt, t)?;
                 Some((format!("dot({a}, {b})"), Float))
@@ -102,8 +92,7 @@ impl<'g> EmitCtx<'g> {
             NodeKind::Distance => {
                 let (a, at) = self.req(id, 0)?;
                 let (b, bt) = self.req(id, 1)?;
-                let t =
-                    unify(at, bt).ok_or(CompileError::IncompatibleTypes { from: bt, to: at })?;
+                let t = unify(at, bt).ok_or(CompileError::IncompatibleTypes { from: bt, to: at })?;
                 let a = self.coerce(&a, at, t)?;
                 let b = self.coerce(&b, bt, t)?;
                 Some((format!("distance({a}, {b})"), Float))
@@ -111,8 +100,7 @@ impl<'g> EmitCtx<'g> {
             NodeKind::Reflect => {
                 let (i, it) = self.req(id, 0)?;
                 let (n, nt) = self.req(id, 1)?;
-                let t =
-                    unify(it, nt).ok_or(CompileError::IncompatibleTypes { from: nt, to: it })?;
+                let t = unify(it, nt).ok_or(CompileError::IncompatibleTypes { from: nt, to: it })?;
                 let i = self.coerce(&i, it, t)?;
                 let n = self.coerce(&n, nt, t)?;
                 Some((format!("reflect({i}, {n})"), t))
@@ -147,8 +135,7 @@ impl<'g> EmitCtx<'g> {
                 for (i, ch) in ['x', 'y', 'z', 'w'].into_iter().enumerate() {
                     let name = format!("n{id}_{ch}");
                     self.push_let(&name, &format!("{base}.{ch}"));
-                    self.values
-                        .insert((id, i as u32), EmittedExpr { name, ty: Float });
+                    self.values.insert((id, i as u32), EmittedExpr { name, ty: Float });
                 }
                 return Ok(());
             }
@@ -219,10 +206,7 @@ impl<'g> EmitCtx<'g> {
                 }
                 let (uv, uv_ty) = self.req(id, 1)?;
                 let uv = self.coerce(&uv, uv_ty, Vec2)?;
-                Some((
-                    format!("textureSample({tex}_texture, {tex}_sampler, {uv})"),
-                    Vec4,
-                ))
+                Some((format!("textureSample({tex}_texture, {tex}_sampler, {uv})"), Vec4))
             }
             NodeKind::SampleCube => {
                 let (tex, tex_ty) = self.req(id, 0)?;
@@ -233,10 +217,7 @@ impl<'g> EmitCtx<'g> {
                     });
                 }
                 let dir = self.req_coerced(id, 1, Vec3)?;
-                Some((
-                    format!("textureSample({tex}_texture, {tex}_sampler, {dir})"),
-                    Vec4,
-                ))
+                Some((format!("textureSample({tex}_texture, {tex}_sampler, {dir})"), Vec4))
             }
             NodeKind::SampleArray => {
                 let (tex, tex_ty) = self.req(id, 0)?;
@@ -322,10 +303,7 @@ impl<'g> EmitCtx<'g> {
                 let center = self.req_coerced(id, 1, Vec2)?;
                 let size = self.req_coerced(id, 2, Vec2)?;
                 let radius = self.req_coerced(id, 3, Float)?;
-                Some((
-                    format!("sg_sd_rounded_rect({uv}, {center}, {size}, {radius})"),
-                    Float,
-                ))
+                Some((format!("sg_sd_rounded_rect({uv}, {center}, {size}, {radius})"), Float))
             }
             NodeKind::ShapePolygon => {
                 self.helpers.insert("sg_sd_polygon");
@@ -333,10 +311,7 @@ impl<'g> EmitCtx<'g> {
                 let center = self.req_coerced(id, 1, Vec2)?;
                 let radius = self.req_coerced(id, 2, Float)?;
                 let sides = self.req_coerced(id, 3, Float)?;
-                Some((
-                    format!("sg_sd_polygon({uv}, {center}, {radius}, {sides})"),
-                    Float,
-                ))
+                Some((format!("sg_sd_polygon({uv}, {center}, {radius}, {sides})"), Float))
             }
 
             // -- transform / UV --

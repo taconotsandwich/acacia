@@ -4,9 +4,7 @@ use acacia_gpu::TextureHandle;
 use glam::camera::rh::proj::directx::orthographic;
 use glam::{Mat4, Quat, Vec2};
 
-use crate::camera::{
-    CameraClearMode, CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace,
-};
+use crate::camera::{CameraClearMode, CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace};
 use crate::debug::compiled_pass_names;
 use crate::feature::RenderFeature;
 use crate::graph::RenderGraph;
@@ -15,10 +13,7 @@ use crate::reactive::REACTIVE;
 use crate::target_settings::RenderTargetSettings;
 
 use super::feature::{depth_batch_for_camera, world_view_projection};
-use super::{
-    ImmediateDepthFeature, ImmediateDrawLayer, ImmediateDrawQueue, ImmediateOverlayFeature,
-    ImmediateVertex,
-};
+use super::{ImmediateDepthFeature, ImmediateDrawLayer, ImmediateDrawQueue, ImmediateOverlayFeature, ImmediateVertex};
 
 fn world_view(space: RenderViewSpace) -> CurrentRenderView {
     CurrentRenderView::new(None, space, Mat4::IDENTITY, Quat::IDENTITY, None)
@@ -49,18 +44,8 @@ fn depth_and_overlay_batches_are_isolated() {
     let mut queue = ImmediateDrawQueue::new();
     queue.push_line([0.0; 3], [1.0, 0.0, 0.0], [1.0; 4]);
     queue.push_overlay_line([0.0; 3], [0.0, 1.0, 0.0], [0.0, 1.0, 0.0, 1.0]);
-    queue.push_triangle(
-        [0.0; 3],
-        [1.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0],
-        [1.0, 0.0, 0.0, 0.5],
-    );
-    queue.push_overlay_triangle(
-        [0.0; 3],
-        [1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0],
-        [0.0, 0.0, 1.0, 0.5],
-    );
+    queue.push_triangle([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0, 0.5]);
+    queue.push_overlay_triangle([0.0; 3], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 0.5]);
 
     let depth = queue.batch(ImmediateDrawLayer::DepthTested);
     let overlay = queue.batch(ImmediateDrawLayer::Overlay);
@@ -141,12 +126,7 @@ fn depth_feature_draws_vertex_colours_as_authored_under_any_exposure() {
     world.insert_resource(camera_output(0.25));
     let mut queue = ImmediateDrawQueue::new();
     queue.push_line([0.0; 3], [1.0, 0.0, 0.0], [0.25, 0.5, 0.75, 0.75]);
-    queue.push_triangle(
-        [0.0; 3],
-        [1.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0],
-        [1.0, 0.0, 0.25, 0.5],
-    );
+    queue.push_triangle([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.25, 0.5]);
     world.insert_resource(queue);
 
     let mut graph = RenderGraph::new(64, 64);
@@ -222,22 +202,13 @@ fn a_jittered_view_marks_what_its_depth_tested_primitives_cover_reactive() {
 #[test]
 fn primitives_are_drawn_without_the_views_jitter() {
     let unjittered = orthographic(-1.0, 1.0, -1.0, 1.0, 0.1, 10.0);
-    let mut view = CurrentRenderView::new(
-        None,
-        RenderViewSpace::World3D,
-        unjittered,
-        Quat::IDENTITY,
-        None,
-    );
+    let mut view = CurrentRenderView::new(None, RenderViewSpace::World3D, unjittered, Quat::IDENTITY, None);
     view.jitter = Vec2::new(0.01, -0.02);
     view.view_projection = view.jitter_projection(unjittered);
     let mut world = World::new();
     world.insert_resource(view);
     assert_ne!(view.view_projection, unjittered);
-    assert_eq!(
-        world_view_projection(&world),
-        Some(unjittered.to_cols_array_2d())
-    );
+    assert_eq!(world_view_projection(&world), Some(unjittered.to_cols_array_2d()));
 }
 
 #[test]

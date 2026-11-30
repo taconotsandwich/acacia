@@ -4,21 +4,20 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, ColorTargetState, FragmentState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline,
-    RenderPipelineDescriptor, ShaderModuleDescriptor, TexelCopyTextureInfo, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, ColorTargetState, FragmentState, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
+    TexelCopyTextureInfo, VertexState,
 };
 use acacia_gpu::{
-    Color, ColorWrites, Extent3d, GpuDevice, MultisampleState, Origin3d, PrimitiveState,
-    ShaderStages, TexelCopyBufferLayout, TextureAspect, TextureDescriptor, TextureDimension,
-    TextureFormat, TextureHandle, TexturePool, TextureSampleType, TextureStore, TextureUsages,
-    TextureViewDimension,
+    Color, ColorWrites, Extent3d, GpuDevice, MultisampleState, Origin3d, PrimitiveState, ShaderStages,
+    TexelCopyBufferLayout, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle,
+    TexturePool, TextureSampleType, TextureStore, TextureUsages, TextureViewDimension,
 };
 use acacia_render::{
-    CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot,
-    RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline,
-    RenderResources, RenderTargetSettings, ResourceSizing, drive_render_pipeline,
+    CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature,
+    RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderResources, RenderTargetSettings, ResourceSizing,
+    drive_render_pipeline,
 };
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
@@ -90,11 +89,7 @@ impl RenderFeature for NativeFeature {
         graph.add_pass("native_scene", |builder| {
             builder.read("scene");
             builder.read("depth");
-            builder.write_color_sized(
-                "hdr",
-                TextureFormat::Rgba16Float,
-                ResourceSizing::OutputRelative(1.0),
-            );
+            builder.write_color_sized("hdr", TextureFormat::Rgba16Float, ResourceSizing::OutputRelative(1.0));
             builder.set_execute(move |context, resources| {
                 assert_size(resources, "scene", (render_width, render_height));
                 assert_size(resources, "depth", (render_width, render_height));
@@ -110,9 +105,7 @@ impl RenderFeature for NativeFeature {
                         layout: &pipeline.layout,
                         entries: &[BindGroupEntry {
                             binding: 0,
-                            resource: BindingResource::TextureView(
-                                resources.textures.view(scene).unwrap(),
-                            ),
+                            resource: BindingResource::TextureView(resources.textures.view(scene).unwrap()),
                         }],
                     })
                     .unwrap();
@@ -126,9 +119,7 @@ impl RenderFeature for NativeFeature {
         graph.add_compute_pass("matching_import", |builder| {
             builder.write_color_matching("matched_import", TextureFormat::Rgba8Unorm, "reference");
             builder.keep();
-            builder.set_compute_execute(|_, resources| {
-                assert_size(resources, "matched_import", (9, 7))
-            });
+            builder.set_compute_execute(|_, resources| assert_size(resources, "matched_import", (9, 7)));
         });
     }
 }
@@ -197,13 +188,7 @@ fn render(world: &mut World) {
     );
 }
 
-fn app(
-    gpu: &GpuDevice,
-    shaders: &Arc<ShaderLibrary>,
-    samples: u32,
-    scale: f32,
-    viewport: CameraViewport,
-) -> App {
+fn app(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32, scale: f32, viewport: CameraViewport) -> App {
     let mut app = App::new();
     app.add_resource(ShaderVariantCache::new(shaders.clone()));
     acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
@@ -252,11 +237,7 @@ fn app(
     .create(gpu, app.world.resource_mut::<TextureStore>());
     gpu.write_texture(
         TexelCopyTextureInfo {
-            texture: app
-                .world
-                .resource::<TextureStore>()
-                .texture(frame.texture)
-                .unwrap(),
+            texture: app.world.resource::<TextureStore>().texture(frame.texture).unwrap(),
             mip_level: 0,
             origin: Origin3d::default(),
             aspect: TextureAspect::All,
@@ -298,10 +279,7 @@ fn post_keeps_native_input_dimensions_while_scene_and_depth_stay_scaled() {
     let shaders = Arc::new(
         build_shader_library(
             &[
-                (
-                    "acacia-render",
-                    acacia_render::shader_registry::VARIANT_SETS,
-                ),
+                ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
                 ("acacia-post", acacia_post::shader_registry::VARIANT_SETS),
                 ("output-sizing-test", TEST_SHADERS),
             ],
@@ -331,10 +309,7 @@ fn post_keeps_native_input_dimensions_while_scene_and_depth_stay_scaled() {
                     let actual = pixels(&app, &gpu);
                     assert_eq!(actual.len(), expected.len());
                     assert!(
-                        actual
-                            .iter()
-                            .zip(&expected)
-                            .all(|(a, b)| a.abs_diff(*b) <= 1),
+                        actual.iter().zip(&expected).all(|(a, b)| a.abs_diff(*b) <= 1),
                         "native post pixels are independent of render scale {scale}, samples {samples}"
                     );
                     assert_eq!(app.world.resource::<TexturePool>().in_use_count(), 0);

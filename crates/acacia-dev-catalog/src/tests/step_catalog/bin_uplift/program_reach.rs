@@ -22,10 +22,7 @@ impl Program {
         let mut reached = BTreeMap::new();
         let mut live = vec![false; self.fields.len()];
         let mut waiting = vec![Vec::new(); self.fields.len()];
-        let mut queue = entries
-            .into_iter()
-            .map(|id| (id, id, 0))
-            .collect::<VecDeque<_>>();
+        let mut queue = entries.into_iter().map(|id| (id, id, 0)).collect::<VecDeque<_>>();
         while let Some((id, from, depth)) = queue.pop_front() {
             if reached.contains_key(&id) || !self.admitted(id, test) {
                 continue;

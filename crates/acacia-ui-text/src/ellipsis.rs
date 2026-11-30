@@ -84,25 +84,20 @@ impl Elision {
         // The box cuts the line at its visual end, which is the right edge of
         // an LTR line and the left edge of an RTL one.
         let rtl = line.rtl;
-        let edge = if rtl {
-            end - self.width
-        } else {
-            start + self.width
-        };
+        let edge = if rtl { end - self.width } else { start + self.width };
         // Copied out: the line's glyphs are about to be drained into the two
         // sides of the cut.
         let cut = *self.glyph_at(&line.glyphs, edge, rtl);
         let mut ellipsis = *self.glyph_for(cut.metadata);
         let budget = (self.width - ellipsis.advance_width).max(0.0);
 
-        let (kept, dropped): (Vec<ShapedGlyph>, Vec<ShapedGlyph>) =
-            line.glyphs.drain(..).partition(|glyph| {
-                if rtl {
-                    glyph.layout_x + FITS >= end - budget
-                } else {
-                    glyph.layout_x + glyph.advance_width <= start + budget + FITS
-                }
-            });
+        let (kept, dropped): (Vec<ShapedGlyph>, Vec<ShapedGlyph>) = line.glyphs.drain(..).partition(|glyph| {
+            if rtl {
+                glyph.layout_x + FITS >= end - budget
+            } else {
+                glyph.layout_x + glyph.advance_width <= start + budget + FITS
+            }
+        });
         if dropped.is_empty() {
             line.glyphs = kept;
             return None;
@@ -196,10 +191,7 @@ fn elided_source(dropped: &[ShapedGlyph], metadata: usize) -> Option<(usize, usi
 
 /// The leftmost and rightmost edge the glyphs of a line reach.
 fn extent(glyphs: &[ShapedGlyph]) -> Option<(f32, f32)> {
-    let start = glyphs
-        .iter()
-        .map(|glyph| glyph.layout_x)
-        .fold(f32::INFINITY, f32::min);
+    let start = glyphs.iter().map(|glyph| glyph.layout_x).fold(f32::INFINITY, f32::min);
     let end = glyphs
         .iter()
         .map(|glyph| glyph.layout_x + glyph.advance_width)
@@ -210,11 +202,7 @@ fn extent(glyphs: &[ShapedGlyph]) -> Option<(f32, f32)> {
 /// Shape one ellipsis under `attrs`. It is not authored text, so it carries no
 /// source range of its own and a font that cannot draw it is not reported as a
 /// missing glyph: the run it cuts already reported whatever it could not draw.
-fn shape_ellipsis(
-    buffer: &mut Buffer,
-    font_system: &mut FontSystem,
-    attrs: &Attrs<'_>,
-) -> Option<ShapedGlyph> {
+fn shape_ellipsis(buffer: &mut Buffer, font_system: &mut FontSystem, attrs: &Attrs<'_>) -> Option<ShapedGlyph> {
     buffer.set_size(None, None);
     buffer.set_wrap(Wrap::None);
     buffer.set_text(ELLIPSIS, attrs, Shaping::Advanced, None);

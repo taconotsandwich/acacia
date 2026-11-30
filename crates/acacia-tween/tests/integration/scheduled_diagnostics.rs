@@ -38,20 +38,11 @@ fn scheduled_diagnostics_are_ordered_persistent_and_reset_with_the_session() {
                 .play(&mut app.world)
                 .unwrap();
             let mut values = [TweenAdvanceDiagnostic::default(); 9];
-            assert_eq!(
-                TweenPlugin::copy_scheduled_diagnostics(&app.world, &mut []),
-                0
-            );
-            assert_eq!(
-                TweenPlugin::copy_scheduled_diagnostics(&app.world, &mut values[..3]),
-                3
-            );
+            assert_eq!(TweenPlugin::copy_scheduled_diagnostics(&app.world, &mut []), 0);
+            assert_eq!(TweenPlugin::copy_scheduled_diagnostics(&app.world, &mut values[..3]), 3);
             app.update();
             app.update();
-            assert_eq!(
-                TweenPlugin::copy_scheduled_diagnostics(&app.world, &mut values),
-                8
-            );
+            assert_eq!(TweenPlugin::copy_scheduled_diagnostics(&app.world, &mut values), 8);
             assert_eq!(values[8], TweenAdvanceDiagnostic::default());
             for (index, value) in values[..8].iter().enumerate() {
                 assert_eq!(value.clock as usize, index % 2);

@@ -95,13 +95,7 @@ impl ClothMeshGpuStore {
         self.buffers.get(&entity).map(|entry| entry.handle)
     }
 
-    pub fn upload(
-        &mut self,
-        entity: Entity,
-        output: &mut ClothMeshOutput,
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-    ) {
+    pub fn upload(&mut self, entity: Entity, output: &mut ClothMeshOutput, gpu: &GpuDevice, buffers: &mut BufferStore) {
         if output.vertex_bytes.is_empty() {
             self.remove(entity, buffers);
             output.mark_clean();
@@ -164,11 +158,7 @@ impl ClothMeshGpuStore {
         true
     }
 
-    pub fn cleanup_stale(
-        &mut self,
-        live_outputs: &HashSet<Entity>,
-        buffers: &mut BufferStore,
-    ) -> usize {
+    pub fn cleanup_stale(&mut self, live_outputs: &HashSet<Entity>, buffers: &mut BufferStore) -> usize {
         let stale = self
             .buffers
             .keys()
@@ -230,9 +220,7 @@ pub fn cloth_mesh_output_upload_system(
     store: Option<ResMut<'_, ClothMeshGpuStore>>,
     overrides: Option<ResMut<'_, MeshVertexOverrideStore>>,
 ) {
-    let (Some(gpu), Some(mut buffers), Some(mut store), Some(mut overrides)) =
-        (gpu, buffers, store, overrides)
-    else {
+    let (Some(gpu), Some(mut buffers), Some(mut store), Some(mut overrides)) = (gpu, buffers, store, overrides) else {
         return;
     };
     let mut live_cloths = HashSet::new();
@@ -300,11 +288,7 @@ fn build_cloth_vertex_bytes(positions: &[[f32; 3]], mesh: &Mesh) -> Option<Vec<u
             position,
             normal: normals[index],
             uv: uvs[index],
-            color: mesh
-                .colors
-                .get(index)
-                .copied()
-                .unwrap_or([1.0, 1.0, 1.0, 1.0]),
+            color: mesh.colors.get(index).copied().unwrap_or([1.0, 1.0, 1.0, 1.0]),
             tangent: tangents[index],
             lightmap_uv: mesh
                 .lightmap_uvs()

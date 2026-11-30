@@ -108,10 +108,8 @@ impl CompensationMeter {
 
     fn report(&self, state: LatencyCompensationState, required: usize) {
         let required = u32::try_from(required).unwrap_or(u32::MAX);
-        self.value.store(
-            ((state as u64) << 32) | u64::from(required),
-            Ordering::Release,
-        );
+        self.value
+            .store(((state as u64) << 32) | u64::from(required), Ordering::Release);
     }
 }
 
@@ -184,16 +182,15 @@ impl LatencyCompensation {
             || self.max_frames != graph.limits.max_frames
             || self.bus_count != graph.buses.len()
             || self.send_count != graph.layout.sends.len()
-            || voices.slots().iter().flatten().any(|voice| {
-                voice
-                    .physical_slot
-                    .is_some_and(|slot| slot >= self.voice_count)
-            })
+            || voices
+                .slots()
+                .iter()
+                .flatten()
+                .any(|voice| voice.physical_slot.is_some_and(|slot| slot >= self.voice_count))
         {
             self.active = false;
             self.reset();
-            self.meter
-                .report(LatencyCompensationState::FormatMismatch, 0);
+            self.meter.report(LatencyCompensationState::FormatMismatch, 0);
             return;
         }
         for slot in 0..self.voice_count {
@@ -215,11 +212,7 @@ impl LatencyCompensation {
         }
         self.plan_detectors(graph, voices);
         self.plan_paths(graph, voices);
-        let mut required = self.path[..self.bus_count]
-            .iter()
-            .copied()
-            .max()
-            .unwrap_or(0);
+        let mut required = self.path[..self.bus_count].iter().copied().max().unwrap_or(0);
         for voice in voices
             .slots()
             .iter()
@@ -251,15 +244,14 @@ impl LatencyCompensation {
     }
 
     fn voice_latency(&self, voice: &ActiveVoice) -> usize {
-        let spatial =
-            if self.spatial_rendered && voice.ambisonic.is_none() && voice.spatial.is_some() {
-                voice
-                    .spatializer
-                    .as_ref()
-                    .map_or(0, |renderer| renderer.latency_frames())
-            } else {
-                0
-            };
+        let spatial = if self.spatial_rendered && voice.ambisonic.is_none() && voice.spatial.is_some() {
+            voice
+                .spatializer
+                .as_ref()
+                .map_or(0, |renderer| renderer.latency_frames())
+        } else {
+            0
+        };
         voice.effects.latency_frames().saturating_add(spatial)
     }
 
@@ -287,10 +279,8 @@ impl LatencyCompensation {
         bus: usize,
         buffers: MixBuffers<'_>,
     ) {
-        let delay = (self.meter.budget as usize).saturating_sub(
-            self.compensated_voice_latency(voice)
-                .saturating_add(self.path[bus]),
-        );
+        let delay = (self.meter.budget as usize)
+            .saturating_sub(self.compensated_voice_latency(voice).saturating_add(self.path[bus]));
         let tap = voice
             .route_send(route.wrapping_sub(1))
             .map_or(0, |send| if send.tap == SendTap::PreFader { 1 } else { 2 });

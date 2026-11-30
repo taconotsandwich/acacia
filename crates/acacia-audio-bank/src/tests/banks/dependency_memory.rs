@@ -33,9 +33,7 @@ fn dependency_leases_account_for_retained_allocations_and_last_owner() {
         operations.allocated_bytes - operations.deallocated_bytes
     );
     banks.unload(id).unwrap();
-    let inherited = banks
-        .retain_references([reference.as_str()], &leases)
-        .unwrap();
+    let inherited = banks.retain_references([reference.as_str()], &leases).unwrap();
     assert!(Arc::ptr_eq(&leases[0], &inherited[0]));
     assert_eq!(banks.info(id).unwrap().residency_leases, 1);
     drop(leases);
@@ -70,9 +68,7 @@ fn dependency_budget_refusal_never_increments_a_lease_or_leaks_preparation() {
         assert_eq!(banks.info(id).unwrap().residency_leases, 0);
         assert_eq!(memory.usage(None).reserved_bytes, before);
     }
-    memory
-        .set_limit(None, before + operations.peak_live_bytes)
-        .unwrap();
+    memory.set_limit(None, before + operations.peak_live_bytes).unwrap();
     let leases = banks.retain_references([reference.as_str()], &[]).unwrap();
     assert_eq!(banks.info(id).unwrap().residency_leases, 1);
     drop(leases);

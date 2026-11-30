@@ -27,11 +27,7 @@ impl CargoArtifactSelector<'_> {
             && target
                 .and_then(|target| target.get("kind"))
                 .and_then(Value::as_array)
-                .is_some_and(|kinds| {
-                    kinds
-                        .iter()
-                        .any(|kind| kind.as_str() == Some(self.target_kind))
-                })
+                .is_some_and(|kinds| kinds.iter().any(|kind| kind.as_str() == Some(self.target_kind)))
             && message
                 .get("profile")
                 .and_then(|profile| profile.get("test"))
@@ -91,12 +87,7 @@ fn observe_cargo_message(
             let executable = message
                 .get("executable")
                 .and_then(Value::as_str)
-                .ok_or_else(|| {
-                    format!(
-                        "{} compiler artifact has no executable path",
-                        selector.label
-                    )
-                })?;
+                .ok_or_else(|| format!("{} compiler artifact has no executable path", selector.label))?;
             artifacts.insert(PathBuf::from(executable));
         }
         Some("compiler-message") => {
@@ -123,33 +114,22 @@ fn observe_cargo_message(
 }
 
 pub fn publish_executable(label: &str, source: &Path, destination: &Path) -> Result<(), String> {
-    let mut input = fs::File::open(source)
-        .map_err(|error| format!("open {label} {}: {error}", source.display()))?;
+    let mut input = fs::File::open(source).map_err(|error| format!("open {label} {}: {error}", source.display()))?;
     let metadata = input
         .metadata()
         .map_err(|error| format!("inspect {label} {}: {error}", source.display()))?;
     if !metadata.is_file() || metadata.len() == 0 {
-        return Err(format!(
-            "{label} {} is not a nonempty regular file",
-            source.display()
-        ));
+        return Err(format!("{label} {} is not a nonempty regular file", source.display()));
     }
-    let parent = destination.parent().ok_or_else(|| {
-        format!(
-            "{label} destination {} has no parent",
-            destination.display()
-        )
-    })?;
-    fs::create_dir_all(parent)
-        .map_err(|error| format!("create {label} destination {}: {error}", parent.display()))?;
-    let expected = executable_digest(&mut input)
-        .map_err(|error| format!("hash {label} source {}: {error}", source.display()))?;
-    if published_executable_matches(destination, &metadata, &expected).map_err(|error| {
-        format!(
-            "verify published {label} {}: {error}",
-            destination.display()
-        )
-    })? {
+    let parent = destination
+        .parent()
+        .ok_or_else(|| format!("{label} destination {} has no parent", destination.display()))?;
+    fs::create_dir_all(parent).map_err(|error| format!("create {label} destination {}: {error}", parent.display()))?;
+    let expected =
+        executable_digest(&mut input).map_err(|error| format!("hash {label} source {}: {error}", source.display()))?;
+    if published_executable_matches(destination, &metadata, &expected)
+        .map_err(|error| format!("verify published {label} {}: {error}", destination.display()))?
+    {
         return Ok(());
     }
     input
@@ -167,22 +147,12 @@ pub fn publish_executable(label: &str, source: &Path, destination: &Path) -> Res
         )
     })?;
     if copied != metadata.len() {
-        return Err(format!(
-            "{label} {} changed size during staging",
-            source.display()
-        ));
+        return Err(format!("{label} {} changed size during staging", source.display()));
     }
-    let staged = executable_digest(temporary.as_file_mut()).map_err(|error| {
-        format!(
-            "hash staged {label} {}: {error}",
-            temporary.path().display()
-        )
-    })?;
+    let staged = executable_digest(temporary.as_file_mut())
+        .map_err(|error| format!("hash staged {label} {}: {error}", temporary.path().display()))?;
     if staged != expected {
-        return Err(format!(
-            "staged {label} does not match its source {}",
-            source.display()
-        ));
+        return Err(format!("staged {label} does not match its source {}", source.display()));
     }
     temporary
         .as_file()
@@ -193,12 +163,10 @@ pub fn publish_executable(label: &str, source: &Path, destination: &Path) -> Res
                 temporary.path().display()
             )
         })?;
-    temporary.as_file().sync_all().map_err(|error| {
-        format!(
-            "synchronize {label} {}: {error}",
-            temporary.path().display()
-        )
-    })?;
+    temporary
+        .as_file()
+        .sync_all()
+        .map_err(|error| format!("synchronize {label} {}: {error}", temporary.path().display()))?;
     // Close the writer before the atomic rename makes this executable available.
     temporary
         .into_temp_path()
@@ -206,11 +174,7 @@ pub fn publish_executable(label: &str, source: &Path, destination: &Path) -> Res
         .map_err(|error| format!("publish {label} {}: {error}", destination.display()))
 }
 
-fn published_executable_matches(
-    destination: &Path,
-    source: &fs::Metadata,
-    expected: &[u8; 32],
-) -> io::Result<bool> {
+fn published_executable_matches(destination: &Path, source: &fs::Metadata, expected: &[u8; 32]) -> io::Result<bool> {
     let mut file = match fs::File::open(destination) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
@@ -239,18 +203,12 @@ fn executable_digest(file: &mut fs::File) -> io::Result<[u8; 32]> {
 
 /// The canonical `path`, when it lies inside `root`.
 pub fn contained(path: &Path, root: &Path, label: &str) -> Result<PathBuf, String> {
-    let path = fs::canonicalize(path)
-        .map_err(|error| format!("canonicalize {label} {}: {error}", path.display()))?;
-    let root = fs::canonicalize(root)
-        .map_err(|error| format!("canonicalize {}: {error}", root.display()))?;
+    let path = fs::canonicalize(path).map_err(|error| format!("canonicalize {label} {}: {error}", path.display()))?;
+    let root = fs::canonicalize(root).map_err(|error| format!("canonicalize {}: {error}", root.display()))?;
     if path.starts_with(&root) {
         Ok(path)
     } else {
-        Err(format!(
-            "{label} {} escapes {}",
-            path.display(),
-            root.display()
-        ))
+        Err(format!("{label} {} escapes {}", path.display(), root.display()))
     }
 }
 

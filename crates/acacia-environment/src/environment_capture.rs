@@ -26,9 +26,7 @@ use acacia_render3d::skybox::Skybox;
 use acacia_render3d::{AuthoredSkyCubemap, SkyEnvironmentUpdate};
 use acacia_shader::{ShaderError, ShaderVariantCache};
 
-use crate::atmosphere_luts::{
-    AtmosphereLuts, GpuSkyView, LutGpu, MULTISCATTERING_LUT, TRANSMITTANCE_LUT,
-};
+use crate::atmosphere_luts::{AtmosphereLuts, GpuSkyView, LutGpu, MULTISCATTERING_LUT, TRANSMITTANCE_LUT};
 use crate::cloud_render::{CloudField, CloudKey};
 use gpu::{CAPTURE_SIZE, CaptureGpu, CaptureKind, GpuCubemapCapture};
 
@@ -177,17 +175,11 @@ impl EnvironmentCapture {
         self.bind(&gpu, &capture, &textures, &source, clouds.is_some())?;
         self.clouds = clouds
             .as_ref()
-            .map(|field| {
-                capture
-                    .clouds
-                    .prepare(&gpu, field, &capture.clear_sh.coefficients)
-            })
+            .map(|field| capture.clouds.prepare(&gpu, field, &capture.clear_sh.coefficients))
             .transpose()?;
         let key = CaptureKey {
             sky: source.key(),
-            clouds: clouds
-                .as_ref()
-                .map(|field| (field.key, Arc::clone(&field.noise))),
+            clouds: clouds.as_ref().map(|field| (field.key, Arc::clone(&field.noise))),
         };
         if self.written.as_ref() != Some(&key) {
             match source {
@@ -198,8 +190,7 @@ impl EnvironmentCapture {
                     rotation,
                     luminance,
                 } => {
-                    let (rotation_sin, rotation_cos) =
-                        rotation.rem_euclid(360.0).to_radians().sin_cos();
+                    let (rotation_sin, rotation_cos) = rotation.rem_euclid(360.0).to_radians().sin_cos();
                     let texture = textures.texture(handle)?;
                     let lod = (texture.width() as f32 / CAPTURE_SIZE as f32)
                         .log2()
@@ -246,9 +237,7 @@ impl EnvironmentCapture {
         let group = match (source, bound) {
             (Source::Black, Some(Bound::Black)) => return Ok(()),
             (Source::Black, _) => (Bound::Black, capture.black_group(gpu, clouds)?),
-            (Source::Atmosphere { tables, .. }, Some(Bound::Atmosphere(bound)))
-                if Arc::ptr_eq(tables, bound) =>
-            {
+            (Source::Atmosphere { tables, .. }, Some(Bound::Atmosphere(bound))) if Arc::ptr_eq(tables, bound) => {
                 return Ok(());
             }
             (Source::Cubemap { handle, .. }, Some(Bound::Cubemap(bound))) if handle == bound => {
@@ -259,18 +248,13 @@ impl EnvironmentCapture {
                 capture.atmosphere_group(gpu, tables, textures, clouds)?,
             ),
             (Source::Cubemap { handle, .. }, _) => {
-                let cube = textures
-                    .texture(*handle)?
-                    .create_view(&TextureViewDescriptor {
-                        label: Some("environment capture source"),
-                        dimension: Some(TextureViewDimension::Cube),
-                        array_layer_count: Some(6),
-                        ..Default::default()
-                    });
-                (
-                    Bound::Cubemap(*handle),
-                    capture.cubemap_group(gpu, &cube, clouds)?,
-                )
+                let cube = textures.texture(*handle)?.create_view(&TextureViewDescriptor {
+                    label: Some("environment capture source"),
+                    dimension: Some(TextureViewDimension::Cube),
+                    array_layer_count: Some(6),
+                    ..Default::default()
+                });
+                (Bound::Cubemap(*handle), capture.cubemap_group(gpu, &cube, clouds)?)
             }
         };
         self.bound = Some(group);
@@ -286,12 +270,7 @@ impl EnvironmentCapture {
         let gpu = self.gpu.as_ref()?;
         let (bound, group) = self.bound.as_ref()?;
         let key = self.written.as_ref()?;
-        let changed = self
-            .captured
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .as_ref()
-            != Some(key);
+        let changed = self.captured.lock().unwrap_or_else(PoisonError::into_inner).as_ref() != Some(key);
         (update == SkyEnvironmentUpdate::EveryFrame || changed).then(|| CaptureRun {
             gpu: Arc::clone(gpu),
             kind: match bound {
@@ -324,9 +303,7 @@ impl Source {
     fn key(&self) -> SkyKey {
         match *self {
             Self::Black => SkyKey::Black,
-            Self::Atmosphere {
-                view, generation, ..
-            } => SkyKey::Atmosphere { generation, view },
+            Self::Atmosphere { view, generation, .. } => SkyKey::Atmosphere { generation, view },
             Self::Cubemap {
                 handle,
                 rotation,
@@ -354,8 +331,7 @@ impl CaptureRun {
             b.set_compute_execute(move |context, _| {
                 self.gpu
                     .dispatch(context.pass(), self.kind, &self.group, self.clouds.as_ref());
-                *self.captured.lock().unwrap_or_else(PoisonError::into_inner) =
-                    Some(self.key.clone());
+                *self.captured.lock().unwrap_or_else(PoisonError::into_inner) = Some(self.key.clone());
                 self.count.fetch_add(1, Ordering::Release);
             });
         });
@@ -393,10 +369,7 @@ fn source(world: &World, textures: &TextureStore) -> Option<Source> {
         });
     }
     let skybox = world.get_resource::<Skybox>()?;
-    if !skybox.enabled
-        || skybox.cubemap == TextureHandle::PLACEHOLDER
-        || textures.texture(skybox.cubemap).is_err()
-    {
+    if !skybox.enabled || skybox.cubemap == TextureHandle::PLACEHOLDER || textures.texture(skybox.cubemap).is_err() {
         return None;
     }
     Some(Source::Cubemap {

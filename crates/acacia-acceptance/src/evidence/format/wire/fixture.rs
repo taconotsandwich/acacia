@@ -2,8 +2,7 @@ use acacia_validation::EvidenceDigest;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ArtifactLogicalPath, ArtifactMediaType, FixtureIdentity, FixtureSourceKind, ScenarioArtifact,
-    ScenarioArtifactId,
+    ArtifactLogicalPath, ArtifactMediaType, FixtureIdentity, FixtureSourceKind, ScenarioArtifact, ScenarioArtifactId,
 };
 
 use super::scalar::WireBytes;
@@ -77,9 +76,7 @@ impl WireFixture {
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
         {
-            return Err(
-                "fixture name must contain only ASCII letters, digits, `-`, or `_`".to_owned(),
-            );
+            return Err("fixture name must contain only ASCII letters, digits, `-`, or `_`".to_owned());
         }
         if self.files.is_empty() {
             return Err("fixture file inventory must not be empty".to_owned());
@@ -94,8 +91,7 @@ impl WireFixture {
             previous = Some(file.relative_path.as_str());
             push_field(&mut digest_input, file.relative_path.as_bytes());
             push_field(&mut digest_input, &file.permission_mode.to_be_bytes());
-            let bytes = super::super::codec::decode_base64(&file.content.base64)
-                .map_err(|error| error.to_string())?;
+            let bytes = super::super::codec::decode_base64(&file.content.base64).map_err(|error| error.to_string())?;
             push_field(&mut digest_input, &bytes);
         }
         push_field(

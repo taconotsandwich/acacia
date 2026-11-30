@@ -88,9 +88,7 @@ impl ClipSegmentIndex {
         if !wrapped_time.is_finite() {
             return None;
         }
-        let index = self
-            .segments
-            .partition_point(|segment| segment.end <= wrapped_time);
+        let index = self.segments.partition_point(|segment| segment.end <= wrapped_time);
         self.segments
             .get(index.min(self.segments.len().saturating_sub(1)))
             .filter(|segment| wrapped_time >= segment.start && wrapped_time <= segment.end)
@@ -163,18 +161,10 @@ impl ClipSegment {
 
     fn validate(&self) -> Result<(), ClipStreamError> {
         if self.magic != 0x414e_5347 || self.version != 2 {
-            return Err(ClipStreamError::Invalid(
-                "unsupported clip segment header".into(),
-            ));
+            return Err(ClipStreamError::Invalid("unsupported clip segment header".into()));
         }
-        if !self.start.is_finite()
-            || !self.end.is_finite()
-            || self.start < 0.0
-            || self.end <= self.start
-        {
-            return Err(ClipStreamError::Invalid(
-                "invalid clip segment time range".into(),
-            ));
+        if !self.start.is_finite() || !self.end.is_finite() || self.start < 0.0 || self.end <= self.start {
+            return Err(ClipStreamError::Invalid("invalid clip segment time range".into()));
         }
         self.tracks.validate()
     }
@@ -186,8 +176,8 @@ impl AssetLoader for ClipSegmentLoader {
     type Asset = ClipSegment;
 
     fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<Self::Asset, AssetError> {
-        let mut segment: ClipSegment = crate::asset_codec::decode(bytes)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        let mut segment: ClipSegment =
+            crate::asset_codec::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
         segment
             .validate()
             .map_err(|error| AssetError::Deserialize(error.to_string()))?;

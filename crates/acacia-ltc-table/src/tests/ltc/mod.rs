@@ -29,16 +29,9 @@ const QUAD_TOLERANCES: [(usize, f64); 3] = [(44, 0.11), (54, 0.2), (62, 0.4)];
 const SPHERE_TOLERANCE: f64 = 5e-4;
 
 fn checked_in() -> Vec<u16> {
-    let channels: Vec<_> = fitted::CHANNELS
-        .iter()
-        .flat_map(|part| part.iter())
-        .copied()
-        .collect();
+    let channels: Vec<_> = fitted::CHANNELS.iter().flat_map(|part| part.iter()).copied().collect();
     assert_eq!(channels.len(), 2 * TEXELS * TEXEL_CHANNELS);
-    let bytes: Vec<_> = channels
-        .iter()
-        .flat_map(|value| value.to_le_bytes())
-        .collect();
+    let bytes: Vec<_> = channels.iter().flat_map(|value| value.to_le_bytes()).collect();
     assert_eq!(
         Sha256::digest(&bytes)
             .iter()
@@ -120,9 +113,7 @@ fn brdf_cells(alpha: f64, v: Vec3, mut visit: impl FnMut(Vec3, f64, f64)) {
 
 /// Whether `l` points through the convex quad `corners`.
 fn through(corners: &[Vec3; 4], l: Vec3) -> bool {
-    let centre = corners
-        .iter()
-        .fold([0.0; 3], |sum, corner| along(sum, *corner, 1.0));
+    let centre = corners.iter().fold([0.0; 3], |sum, corner| along(sum, *corner, 1.0));
     (0..4).all(|i| {
         let edge = cross(corners[i], corners[(i + 1) % 4]);
         dot(edge, l) * dot(edge, centre) >= 0.0
@@ -174,18 +165,12 @@ fn quads(v: Vec3, alpha: f64) -> [[Vec3; 4]; 5] {
         quad(along(mirror, side, half)),
         quad(along(mirror, side, -half)),
         quad(along(mirror, up, half)),
-        [
-            [-3.0, -3.0, 1.0],
-            [3.0, -3.0, 1.0],
-            [3.0, 3.0, 1.0],
-            [-3.0, 3.0, 1.0],
-        ],
+        [[-3.0, -3.0, 1.0], [3.0, -3.0, 1.0], [3.0, 3.0, 1.0], [-3.0, 3.0, 1.0]],
     ]
 }
 
 fn sampled() -> impl Iterator<Item = (usize, usize)> {
-    ROWS.into_iter()
-        .flat_map(|t| COLUMNS.into_iter().map(move |a| (a, t)))
+    ROWS.into_iter().flat_map(|t| COLUMNS.into_iter().map(move |a| (a, t)))
 }
 
 #[test]
@@ -200,9 +185,7 @@ fn the_albedo_layer_matches_the_ggx_brdf_integrated_over_half_vectors() {
             fresnel += weight * (1.0 - vh).powi(5);
         });
         let [table_norm, table_fresnel, ..] = texel(&bytes, 1, t * 64 + a);
-        let error = (table_norm - norm)
-            .abs()
-            .max((table_fresnel - fresnel).abs());
+        let error = (table_norm - norm).abs().max((table_fresnel - fresnel).abs());
         worst = worst.max(error);
         if error > ALBEDO_TOLERANCE {
             failures.push(format!(
@@ -240,8 +223,7 @@ fn the_ltc_layer_integrates_quads_as_the_ggx_brdf_does() {
         let [m00, m02, m20, m22] = texel(&bytes, 0, index);
         let [table_norm, ..] = texel(&bytes, 1, index);
         for (quad, brdf) in quads.iter().zip(brdf) {
-            let transformed =
-                quad.map(|p| [m00 * p[0] + m02 * p[2], p[1], m20 * p[0] + m22 * p[2]]);
+            let transformed = quad.map(|p| [m00 * p[0] + m02 * p[2], p[1], m20 * p[0] + m22 * p[2]]);
             let ltc = table_norm * clipped_form_factor(&transformed);
             let error = (ltc - brdf).abs() / norm;
             worst[band] = worst[band].max(error);
@@ -329,9 +311,7 @@ fn the_fitter_math_agrees_with_std() {
     for i in 0..=20_000 {
         let x = i as f64 / 10_000.0 - 1.0;
         let (sin, cos) = math::sin_cos(10.0 * x);
-        let sin_cos = (sin - (10.0 * x).sin())
-            .abs()
-            .max((cos - (10.0 * x).cos()).abs());
+        let sin_cos = (sin - (10.0 * x).sin()).abs().max((cos - (10.0 * x).cos()).abs());
         worst[0] = worst[0].max(sin_cos);
         let y = 1000.0 * x * x * x;
         worst[1] = worst[1].max((math::atan(y) - y.atan()).abs());

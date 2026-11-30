@@ -21,11 +21,7 @@ mod cells;
 mod collision;
 mod coordinates;
 mod hydration;
-#[cfg(any(
-    feature = "render-3d",
-    feature = "physics-3d",
-    feature = "navigation-3d"
-))]
+#[cfg(any(feature = "render-3d", feature = "physics-3d", feature = "navigation-3d"))]
 mod meshes;
 #[cfg(feature = "navigation-3d")]
 mod navigation;
@@ -44,13 +40,11 @@ mod tileset_loader;
 
 pub use self::serde::register_tilemap3d_descriptor;
 pub use cells::{
-    CHUNK_SIZE, Chunk3D, TileCell3D, TileData3D, TilemapBoundsError3D, chunk_cell, chunk_key,
-    local_index,
+    CHUNK_SIZE, Chunk3D, TileCell3D, TileData3D, TilemapBoundsError3D, chunk_cell, chunk_key, local_index,
 };
 #[cfg(feature = "physics-3d")]
 pub use collision::{
-    ChunkColliderChild, ChunkColliderState, GENERATE_TILEMAP3D_COLLIDERS_SET,
-    generate_tilemap3d_colliders_system,
+    ChunkColliderChild, ChunkColliderState, GENERATE_TILEMAP3D_COLLIDERS_SET, generate_tilemap3d_colliders_system,
 };
 pub use hydration::{Tilemap3DHydrationState, hydrate_tilemap3d_cells_system};
 #[cfg(feature = "navigation-3d")]
@@ -65,9 +59,8 @@ pub use render_plugin::{BUILD_TILEMAP3D_BATCHES_SET, TilemapRenderPlugin3D};
 pub use tile_data::{TileData3DDecodeError, TileData3DLoader};
 pub use tilemap::{Tilemap3D, Tilemap3DSettingError};
 pub use tileset::{
-    StoredTileBox3D, StoredTileCollisionKind3D, StoredTileDef3D, StoredTilePart3D, StoredTileset3D,
-    TileBox3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tileset3D,
-    loaded_tileset,
+    StoredTileBox3D, StoredTileCollisionKind3D, StoredTileDef3D, StoredTilePart3D, StoredTileset3D, TileBox3D,
+    TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tileset3D, loaded_tileset,
 };
 pub use tileset_loader::Tileset3DLoader;
 

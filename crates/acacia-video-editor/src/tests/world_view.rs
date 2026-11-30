@@ -6,9 +6,7 @@ fn editor_viewport_installs_video_ui() {
     (VIDEO_APP.0.apply)(&mut app);
 
     assert!(
-        app.world
-            .get_resource::<acacia_video::VideoState>()
-            .is_some(),
+        app.world.get_resource::<acacia_video::VideoState>().is_some(),
         "World View must install video playback state"
     );
 }

@@ -1,8 +1,6 @@
 use std::fmt;
 
-use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportTarget, ImporterRequest,
-};
+use acacia_asset::{AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportTarget, ImporterRequest};
 use acacia_core::AssetId;
 use acacia_process_supervisor::{ProcessRunError, ProcessRunErrorKind};
 use serde::{Deserialize, Serialize};
@@ -230,20 +228,12 @@ impl TryFrom<ImportFailureFields> for ImportFailure {
     type Error = ImportFailureContractError;
 
     fn try_from(fields: ImportFailureFields) -> Result<Self, Self::Error> {
-        let mut failure = Self::new(
-            fields.phase,
-            fields.kind,
-            fields.target,
-            fields.context,
-            fields.message,
-        )?;
+        let mut failure = Self::new(fields.phase, fields.kind, fields.target, fields.context, fields.message)?;
         if let Some(field) = fields.field {
             failure = failure.with_field(field);
         }
         match fields.process {
-            Some(error) if failure.kind == process_failure_kind(error.kind) => {
-                Ok(failure.with_process(*error))
-            }
+            Some(error) if failure.kind == process_failure_kind(error.kind) => Ok(failure.with_process(*error)),
             Some(_) => Err(ImportFailureContractError::ProcessKindMismatch),
             None => Ok(failure),
         }
@@ -288,9 +278,7 @@ pub fn validate_failure_match(
         return Err(ImportFailureMatchError::Target);
     }
     let expected_phase = match request {
-        ImporterRequest::ValidateSettings(_) | ImporterRequest::Analyze(_) => {
-            ImportFailurePhase::Analysis
-        }
+        ImporterRequest::ValidateSettings(_) | ImporterRequest::Analyze(_) => ImportFailurePhase::Analysis,
         ImporterRequest::Execute(_) => ImportFailurePhase::Execution,
     };
     if failure.phase() != expected_phase {
@@ -309,13 +297,7 @@ pub fn validate_failure_match(
         (ImporterRequest::Analyze(request), ImportFailureContext::Source { .. }) => {
             source_context_matches(importer_id, request, failure.context())
         }
-        (
-            ImporterRequest::Execute(request),
-            ImportFailureContext::Action {
-                source_path,
-                action,
-            },
-        ) => {
+        (ImporterRequest::Execute(request), ImportFailureContext::Action { source_path, action }) => {
             request.importer().importer_id() == importer_id
                 && source_path == request.source_path()
                 && action.as_ref() == request.identity()
@@ -329,11 +311,7 @@ pub fn validate_failure_match(
     }
 }
 
-fn source_context_matches(
-    importer_id: &str,
-    request: &ImportAnalyzeRequest,
-    context: &ImportFailureContext,
-) -> bool {
+fn source_context_matches(importer_id: &str, request: &ImportAnalyzeRequest, context: &ImportFailureContext) -> bool {
     matches!(
         context,
         ImportFailureContext::Source {
@@ -402,13 +380,9 @@ fn validate_context(context: &ImportFailureContext) -> Result<(), ImportFailureC
             }
             Ok(())
         }
-        ImportFailureContext::Action {
-            source_path,
-            action,
-        } => {
+        ImportFailureContext::Action { source_path, action } => {
             validate_path(source_path, ImportFailureContractError::InvalidSourcePath)?;
-            if action.primary().source_key().scheme() != "project"
-                || action.primary().source_key().fragment().is_some()
+            if action.primary().source_key().scheme() != "project" || action.primary().source_key().fragment().is_some()
             {
                 return Err(ImportFailureContractError::InvalidSourceKey);
             }
@@ -417,10 +391,7 @@ fn validate_context(context: &ImportFailureContext) -> Result<(), ImportFailureC
     }
 }
 
-fn validate_path(
-    path: &str,
-    error: ImportFailureContractError,
-) -> Result<(), ImportFailureContractError> {
+fn validate_path(path: &str, error: ImportFailureContractError) -> Result<(), ImportFailureContractError> {
     if path.is_empty() || path.chars().any(char::is_control) {
         Err(error)
     } else {
@@ -431,11 +402,9 @@ fn validate_path(
 fn validate_importer_id(importer_id: &str) -> Result<(), ImportFailureContractError> {
     if importer_id.is_empty()
         || !importer_id.is_ascii()
-        || !importer_id.bytes().all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || matches!(byte, b'-' | b'_' | b'.' | b':')
-        })
+        || !importer_id
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_' | b'.' | b':'))
     {
         Err(ImportFailureContractError::InvalidImporterId)
     } else {

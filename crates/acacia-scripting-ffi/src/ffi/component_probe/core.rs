@@ -24,17 +24,13 @@ pub(super) fn exists(
             71,
             feature = "dimension-3d",
             acacia_zone::Zone3D,
-            _world
-                .get_component::<acacia_zone::Zone3D>(_entity)
-                .is_some()
+            _world.get_component::<acacia_zone::Zone3D>(_entity).is_some()
         ),
         72 => gated_component_exists!(
             72,
             feature = "dimension-2d",
             acacia_zone::Zone2D,
-            _world
-                .get_component::<acacia_zone::Zone2D>(_entity)
-                .is_some()
+            _world.get_component::<acacia_zone::Zone2D>(_entity).is_some()
         ),
         _ => None,
     }

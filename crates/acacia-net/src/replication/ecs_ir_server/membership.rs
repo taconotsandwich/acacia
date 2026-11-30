@@ -11,9 +11,7 @@ use super::super::ecs_ir_wire::EcsIrScriptKey;
 use super::super::entity::NetworkEntityId;
 use super::current::CurrentScripts;
 use super::errors::EcsIrServerError;
-use super::ordering::{
-    ScriptDependencyDirection, order_script_keys, validate_current_script_dependencies,
-};
+use super::ordering::{ScriptDependencyDirection, order_script_keys, validate_current_script_dependencies};
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct ServerEmitWork {
@@ -66,17 +64,15 @@ pub(super) struct DesiredPeerMembership {
 pub(super) fn peer_interest_source(world: &World, peer: ConnectionId) -> InterestSourceRevision {
     #[cfg(feature = "interest")]
     {
-        world.get_resource::<InterestTracker>().map_or(
-            InterestSourceRevision::AllEntities,
-            |tracker| {
-                let (tracker_instance, client_revision) =
-                    tracker.client_source_token(peer).unwrap_or((0, 0));
+        world
+            .get_resource::<InterestTracker>()
+            .map_or(InterestSourceRevision::AllEntities, |tracker| {
+                let (tracker_instance, client_revision) = tracker.client_source_token(peer).unwrap_or((0, 0));
                 InterestSourceRevision::Tracked {
                     tracker_instance,
                     client_revision,
                 }
-            },
-        )
+            })
     }
     #[cfg(not(feature = "interest"))]
     {
@@ -106,8 +102,7 @@ pub(super) fn desired_peer_membership(
             let mut entities = BTreeSet::new();
             let mut scripts = BTreeSet::new();
             for local_entity in tracker.client_set(peer) {
-                let Some(network_entity) = current.network_entities.get(&local_entity).copied()
-                else {
+                let Some(network_entity) = current.network_entities.get(&local_entity).copied() else {
                     continue;
                 };
                 if let Some(root) = current.group_roots.get(&network_entity) {
@@ -143,12 +138,14 @@ impl ServerMembershipCache {
             let entities_match = self.entities == current.entities;
             let scripts_match = self.snapshot_order.len() == current.scripts.len()
                 && self.snapshot_ranks.len() == current.scripts.len()
-                && current.scripts.keys().zip(self.snapshot_ranks.keys()).all(
-                    |(current, cached)| {
+                && current
+                    .scripts
+                    .keys()
+                    .zip(self.snapshot_ranks.keys())
+                    .all(|(current, cached)| {
                         work.membership_script_keys_compared += 1;
                         current == cached
-                    },
-                );
+                    });
             if entities_match && scripts_match && self.node_groups == current.node_groups {
                 return Ok(revision);
             }

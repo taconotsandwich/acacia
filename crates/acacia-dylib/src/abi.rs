@@ -73,11 +73,7 @@ pub type EditorCommandFn = unsafe extern "C" fn(user: *mut c_void);
 pub struct EditorV1 {
     /// During `load` only. Calls `callback` for every event of `kind`, until the
     /// plugin unloads. A failure reports why through the host's `set_error`.
-    pub subscribe: unsafe extern "C" fn(
-        kind: *const c_char,
-        callback: Option<EditorEventFn>,
-        user: *mut c_void,
-    ) -> i32,
+    pub subscribe: unsafe extern "C" fn(kind: *const c_char, callback: Option<EditorEventFn>, user: *mut c_void) -> i32,
     /// During `load` only. Adds a command, with a menu item when `menu_path` is
     /// not null. A failure reports why through the host's `set_error`.
     pub add_command: unsafe extern "C" fn(
@@ -90,11 +86,8 @@ pub struct EditorV1 {
     /// API with a JSON object of arguments, or null for none. `out_json` receives
     /// the result as JSON or, on failure, the reason, valid until the next `call`
     /// on this thread.
-    pub call: unsafe extern "C" fn(
-        api: *const c_char,
-        arguments_json: *const c_char,
-        out_json: *mut *const c_char,
-    ) -> i32,
+    pub call:
+        unsafe extern "C" fn(api: *const c_char, arguments_json: *const c_char, out_json: *mut *const c_char) -> i32,
 }
 
 /// A function a plugin exports by name.

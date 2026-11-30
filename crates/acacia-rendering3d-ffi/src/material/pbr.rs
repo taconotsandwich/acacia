@@ -43,11 +43,7 @@ pub extern "C" fn acacia_material_create_pbr(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_material_get_base_texture(
-    id_lo: u64,
-    id_hi: u64,
-    out_asset_id: IdOut<'_>,
-) -> StatusCode {
+pub extern "C" fn acacia_material_get_base_texture(id_lo: u64, id_hi: u64, out_asset_id: IdOut<'_>) -> StatusCode {
     if out_asset_id.is_null() {
         return report("out_asset_id", ArgError::Null { len: None });
     }
@@ -77,11 +73,7 @@ pub extern "C" fn acacia_material_get_base_texture(
 /// An all-zero `asset_id_ptr` clears the texture.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_material_set_base_texture(
-    id_lo: u64,
-    id_hi: u64,
-    asset_id_ptr: IdIn<'_>,
-) -> StatusCode {
+pub extern "C" fn acacia_material_set_base_texture(id_lo: u64, id_hi: u64, asset_id_ptr: IdIn<'_>) -> StatusCode {
     let texture = match required(asset_id_ptr) {
         Ok(bytes) => optional_asset_id(bytes),
         Err(err) => return report("asset_id_ptr", err),

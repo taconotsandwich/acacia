@@ -1,6 +1,5 @@
 use crate::ffi_types::{
-    FfiAudioCaptureStatus, FfiAudioPcmFormat, FfiAudioPcmRead, FfiAudioPcmStatus,
-    FfiAudioRecordingStatus,
+    FfiAudioCaptureStatus, FfiAudioPcmFormat, FfiAudioPcmRead, FfiAudioPcmStatus, FfiAudioRecordingStatus,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, ArgError, IdOut, Out};
@@ -70,8 +69,7 @@ pub unsafe extern "C" fn acacia_audio_command_replay_read_pcm(
         Ok(buffer) => buffer,
         Err(err) => return report("samples", err),
     };
-    let result = with_replay(id, |replay| replay.read_pcm(analyzer, buffer))
-        .map(super::super::pcm::encode_read);
+    let result = with_replay(id, |replay| replay.read_pcm(analyzer, buffer)).map(super::super::pcm::encode_read);
     value::write(out, result)
 }
 
@@ -86,9 +84,7 @@ pub extern "C" fn acacia_audio_command_replay_get_recording_status(
     value::write_optional(
         out,
         with_replay(id, |replay| {
-            Ok(replay
-                .recording_status(analyzer)
-                .map(super::super::recording::encode))
+            Ok(replay.recording_status(analyzer).map(super::super::recording::encode))
         }),
     )
 }
@@ -152,13 +148,12 @@ pub unsafe extern "C" fn acacia_audio_command_replay_export_capture(
             Ok(path) => path,
             Err(status) => return status,
         };
-        let status =
-            with_replay(id, |replay| replay.export_capture(analyzer, path)).map(|status| {
-                if let Some(error) = &status.error {
-                    acacia_scripting_core::error_buffer::set_last_error(error);
-                }
-                super::super::capture::ffi_status(&status)
-            });
+        let status = with_replay(id, |replay| replay.export_capture(analyzer, path)).map(|status| {
+            if let Some(error) = &status.error {
+                acacia_scripting_core::error_buffer::set_last_error(error);
+            }
+            super::super::capture::ffi_status(&status)
+        });
         value::write(out, status)
     }
     #[cfg(not(feature = "wav"))]

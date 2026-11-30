@@ -2,11 +2,10 @@ use crate::*;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_audio_spatial::{
-    geometry::GeometryDimension, geometry::GeometryOcclusionOptions,
-    geometry::GeometryOcclusionState, geometry::GeometryOcclusionStatus,
-    reverb_zone::ReverbZoneBounds, schema::AudioRoom, spatial::ListenerState,
-    spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
-    spatial::listeners::ListenerSelection, spatial::occlusion::OcclusionParams,
+    geometry::GeometryDimension, geometry::GeometryOcclusionOptions, geometry::GeometryOcclusionState,
+    geometry::GeometryOcclusionStatus, reverb_zone::ReverbZoneBounds, schema::AudioRoom, spatial::ListenerState,
+    spatial::listeners::AudioListener, spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
+    spatial::occlusion::OcclusionParams,
 };
 use glam::Vec3;
 
@@ -88,9 +87,7 @@ impl Harness {
             })
             .unwrap();
         mixer.apply_command(rx.recv().unwrap()).unwrap();
-        audio
-            .set_geometry_occlusion(voice, Some(options()))
-            .unwrap();
+        audio.set_geometry_occlusion(voice, Some(options())).unwrap();
         Self {
             audio,
             mixer,
@@ -100,16 +97,11 @@ impl Harness {
     }
 
     fn state(&self) -> GeometryOcclusionState {
-        self.audio
-            .voice_geometry_occlusion(self.voice)
-            .unwrap()
-            .unwrap()
+        self.audio.voice_geometry_occlusion(self.voice).unwrap().unwrap()
     }
 
     fn occlusion(&self, listener: usize) -> Option<OcclusionParams> {
-        self.audio
-            .voice_listener_occlusion(self.voice, listener)
-            .unwrap()
+        self.audio.voice_listener_occlusion(self.voice, listener).unwrap()
     }
 
     /// Render past the filter's settling and measure the last block.
@@ -140,8 +132,7 @@ fn nyquist() -> Vec<f32> {
 
 fn level_through(samples: Vec<f32>, loss: OcclusionParams) -> f32 {
     let mut h = Harness::new(samples);
-    h.audio
-        .update_geometry_transmission(0.0, |_| Some(Some(loss)));
+    h.audio.update_geometry_transmission(0.0, |_| Some(Some(loss)));
     assert_eq!(h.occlusion(0), Some(loss));
     assert_eq!(h.occlusion(7), Some(loss));
     assert_eq!(h.state().blocked_listeners, 0x81);
@@ -171,8 +162,7 @@ fn a_material_equal_to_blocked_matches_the_binary_result() {
 #[test]
 fn a_clear_ray_clears_the_path_and_an_unavailable_world_is_reported() {
     let mut h = Harness::new(dc());
-    h.audio
-        .update_geometry_transmission(0.0, |_| Some(Some(THIN)));
+    h.audio.update_geometry_transmission(0.0, |_| Some(Some(THIN)));
     h.audio.update_geometry_transmission(0.0, |_| Some(None));
     assert_eq!(h.state().status, GeometryOcclusionStatus::Ready);
     assert_eq!(h.state().checked_listeners, 0x81);
@@ -180,8 +170,7 @@ fn a_clear_ray_clears_the_path_and_an_unavailable_world_is_reported() {
     assert_eq!(h.occlusion(0), None);
     assert_eq!(h.occlusion(7), None);
 
-    h.audio
-        .update_geometry_transmission(0.0, |_| Some(Some(THIN)));
+    h.audio.update_geometry_transmission(0.0, |_| Some(Some(THIN)));
     h.audio.update_geometry_transmission(0.0, |_| None);
     assert_eq!(h.state().status, GeometryOcclusionStatus::WorldUnavailable);
     assert_eq!(h.state().blocked_listeners, 0);
@@ -225,12 +214,8 @@ fn a_listener_with_a_room_route_casts_no_ray() {
 fn old_options_stay_binary() {
     assert!(!GeometryOcclusionOptions::default().surface_materials);
     let mut table = acacia_binary::Table::new();
-    table.insert(
-        "query_interval_seconds".to_string(),
-        acacia_binary::Value::Float(0.5),
-    );
-    let decoded: GeometryOcclusionOptions =
-        acacia_binary::from_value(acacia_binary::Value::Table(table)).unwrap();
+    table.insert("query_interval_seconds".to_string(), acacia_binary::Value::Float(0.5));
+    let decoded: GeometryOcclusionOptions = acacia_binary::from_value(acacia_binary::Value::Table(table)).unwrap();
     assert!(!decoded.surface_materials);
     assert_eq!(decoded.query_interval_seconds, 0.5);
 }

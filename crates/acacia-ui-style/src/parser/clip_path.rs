@@ -9,11 +9,7 @@ pub(crate) fn parse_clip_path<'i>(input: &mut Parser<'i>) -> Result<ClipPath, ()
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(ClipPath::None);
     }
-    let name = input
-        .expect_function()
-        .map_err(|_| ())?
-        .as_ref()
-        .to_ascii_lowercase();
+    let name = input.expect_function().map_err(|_| ())?.as_ref().to_ascii_lowercase();
     input
         .parse_nested_block(|inner| -> Result<_, ParseError<()>> { Ok(read_shape(&name, inner)) })
         .unwrap_or(Err(()))
@@ -27,11 +23,7 @@ fn read_shape(name: &str, input: &mut Parser<'_>) -> Result<ClipPath, ()> {
         "polygon" => read_polygon(input)?,
         _ => return Err(()),
     };
-    if input.is_exhausted() {
-        Ok(shape)
-    } else {
-        Err(())
-    }
+    if input.is_exhausted() { Ok(shape) } else { Err(()) }
 }
 
 /// `inset( <length-percentage>{1,4} [ round <radius>{1,4} [ / <radius>{1,4} ]? ]? )`.
@@ -40,10 +32,7 @@ fn read_shape(name: &str, input: &mut Parser<'_>) -> Result<ClipPath, ()> {
 /// four in the usual order. The radii after `round` read like `border-radius`.
 fn read_inset(input: &mut Parser<'_>) -> Result<ClipPath, ()> {
     let insets = sides_from_four(expand_four(parse_shorthand_lp(input)?)?);
-    let radii = if input
-        .try_parse(|i| i.expect_ident_matching("round"))
-        .is_ok()
-    {
+    let radii = if input.try_parse(|i| i.expect_ident_matching("round")).is_ok() {
         let x = read_corner_radii(input)?;
         let y = if input.try_parse(|i| i.expect_delim('/')).is_ok() {
             read_corner_radii(input)?
@@ -145,8 +134,7 @@ fn centre() -> BackgroundPosition {
 }
 
 fn parse_shape_radius<'i>(input: &mut Parser<'i>) -> Result<ShapeRadius, ()> {
-    if let Ok(ident) = input.try_parse(|i| i.expect_ident().map(|value| value.as_ref().to_owned()))
-    {
+    if let Ok(ident) = input.try_parse(|i| i.expect_ident().map(|value| value.as_ref().to_owned())) {
         return match ident.to_ascii_lowercase().as_str() {
             "closest-side" => Ok(ShapeRadius::ClosestSide),
             "farthest-side" => Ok(ShapeRadius::FarthestSide),
@@ -163,11 +151,7 @@ fn parse_shape_radius<'i>(input: &mut Parser<'i>) -> Result<ShapeRadius, ()> {
 }
 
 fn parse_fill_rule<'i>(input: &mut Parser<'i>) -> Result<FillRule, ()> {
-    let ident = input
-        .expect_ident()
-        .map_err(|_| ())?
-        .as_ref()
-        .to_ascii_lowercase();
+    let ident = input.expect_ident().map_err(|_| ())?.as_ref().to_ascii_lowercase();
     match ident.as_str() {
         "nonzero" => Ok(FillRule::NonZero),
         "evenodd" => Ok(FillRule::EvenOdd),

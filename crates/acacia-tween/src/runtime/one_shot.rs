@@ -68,14 +68,7 @@ impl<'w> OneShotSequence<'w> {
         settings: TweenSettings,
     ) -> Result<Self, TweenError> {
         let to = ClipContent::animation_end(to, duration, &settings)?;
-        self.place_leaf(
-            self.join_at,
-            target.binding,
-            T::KIND,
-            to,
-            settings,
-            duration,
-        )?;
+        self.place_leaf(self.join_at, target.binding, T::KIND, to, settings, duration)?;
         Ok(self)
     }
 
@@ -98,9 +91,7 @@ impl<'w> OneShotSequence<'w> {
     }
 
     pub fn play(self) -> Result<TweenHandle, TweenError> {
-        let Self {
-            world, mut nodes, ..
-        } = self;
+        let Self { world, mut nodes, .. } = self;
         let count = nodes.len();
         let root = &mut nodes[0];
         root.settings.validate(root.duration)?;
@@ -122,8 +113,7 @@ impl<'w> OneShotSequence<'w> {
         duration: f64,
     ) -> Result<(), TweenError> {
         self.extend_root(at, &settings, duration)?;
-        let (target, restore_target, baseline) =
-            resolve_leaf(self.world, target, kind, None, to, None, false)?;
+        let (target, restore_target, baseline) = resolve_leaf(self.world, target, kind, None, to, None, false)?;
         self.place(
             NodeContent::Leaf {
                 target,
@@ -142,12 +132,7 @@ impl<'w> OneShotSequence<'w> {
 
     /// Grows the root over a child placed at `at`.
     #[inline(always)]
-    fn extend_root(
-        &mut self,
-        at: f64,
-        settings: &TweenSettings,
-        duration: f64,
-    ) -> Result<(), TweenError> {
+    fn extend_root(&mut self, at: f64, settings: &TweenSettings, duration: f64) -> Result<(), TweenError> {
         validate_time(at)?;
         let child_duration = settings.total_duration(duration);
         let end = at + child_duration;

@@ -5,15 +5,9 @@ use acacia_scripting_core::abi::Out;
 use super::{input, status_from_audio_error};
 use crate::value;
 use acacia_audio_io::AudioInput;
-use acacia_audio_mixer::{
-    input::processing::AudioInputProcessingMode, input::processing::AudioInputProcessingOptions,
-};
+use acacia_audio_mixer::{input::processing::AudioInputProcessingMode, input::processing::AudioInputProcessingOptions};
 
-pub(super) fn options(
-    echo: u8,
-    noise: u8,
-    gain: u8,
-) -> Result<AudioInputProcessingOptions, StatusCode> {
+pub(super) fn options(echo: u8, noise: u8, gain: u8) -> Result<AudioInputProcessingOptions, StatusCode> {
     fn mode(value: u8) -> Result<AudioInputProcessingMode, StatusCode> {
         match value {
             0 => Ok(AudioInputProcessingMode::Disabled),
@@ -53,13 +47,11 @@ pub extern "C" fn acacia_audio_input_get_processing_status(
     out: Out<'_, FfiAudioInputProcessingStatus>,
 ) -> i32 {
     let result = input::read(session, |input| {
-        input
-            .processing_status()
-            .map(|value| FfiAudioInputProcessingStatus {
-                echo_cancellation: value.echo_cancellation as u8,
-                noise_suppression: value.noise_suppression as u8,
-                automatic_gain_control: value.automatic_gain_control as u8,
-            })
+        input.processing_status().map(|value| FfiAudioInputProcessingStatus {
+            echo_cancellation: value.echo_cancellation as u8,
+            noise_suppression: value.noise_suppression as u8,
+            automatic_gain_control: value.automatic_gain_control as u8,
+        })
     });
     value::write_optional(out, result)
 }

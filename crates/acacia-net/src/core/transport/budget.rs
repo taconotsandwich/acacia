@@ -21,11 +21,7 @@ impl ByteBudget {
             return None;
         }
         let permits = u32::try_from(bytes).ok()?;
-        let permit = self
-            .available
-            .clone()
-            .try_acquire_many_owned(permits)
-            .ok()?;
+        let permit = self.available.clone().try_acquire_many_owned(permits).ok()?;
         Some(ByteReservation { _permit: permit })
     }
 
@@ -35,12 +31,7 @@ impl ByteBudget {
             return None;
         }
         let permits = u32::try_from(bytes).ok()?;
-        let permit = self
-            .available
-            .clone()
-            .acquire_many_owned(permits)
-            .await
-            .ok()?;
+        let permit = self.available.clone().acquire_many_owned(permits).await.ok()?;
         Some(ByteReservation { _permit: permit })
     }
 

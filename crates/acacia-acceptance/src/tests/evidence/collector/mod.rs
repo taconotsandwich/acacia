@@ -5,8 +5,8 @@ use cucumber::{
 
 use super::handle_scenario;
 use crate::{
-    AcceptanceWorld, CapabilityExecutionDecision, ScenarioFailureView, ScenarioStepErrorKind,
-    ScenarioStepPhase, ScenarioTeardownReport,
+    AcceptanceWorld, CapabilityExecutionDecision, ScenarioFailureView, ScenarioStepErrorKind, ScenarioStepPhase,
+    ScenarioTeardownReport,
     evidence::tests::{accumulator, completion, metadata, tags_for},
 };
 

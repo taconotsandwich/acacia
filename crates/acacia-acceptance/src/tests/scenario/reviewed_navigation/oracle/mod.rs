@@ -14,10 +14,8 @@ fn independent_reference_selects_the_upper_detour() {
 fn independent_branch_costs_distinguish_the_reviewed_routes() {
     let mesh = reviewed_two_route_mesh();
     let (start, goal) = independent_endpoints(&mesh).unwrap();
-    let direct =
-        independent_dijkstra(&mesh, start, goal, RouteFilter::Only(Route::Direct)).unwrap();
-    let detour =
-        independent_dijkstra(&mesh, start, goal, RouteFilter::Only(Route::UpperDetour)).unwrap();
+    let direct = independent_dijkstra(&mesh, start, goal, RouteFilter::Only(Route::Direct)).unwrap();
+    let detour = independent_dijkstra(&mesh, start, goal, RouteFilter::Only(Route::UpperDetour)).unwrap();
 
     assert!(detour.cost < direct.cost, "{detour:?} versus {direct:?}");
 }

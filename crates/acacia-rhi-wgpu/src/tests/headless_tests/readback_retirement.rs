@@ -1,9 +1,8 @@
 use std::sync::{Arc, atomic::Ordering};
 
 use acacia_rhi::{
-    BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, FrameOperation,
-    MemoryIntent, ObjectHandle, OrderedSubmission, PollMode, RhiDevice, RhiError, SubmissionId,
-    TransferCommand, TransferPacket,
+    BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, FrameOperation, MemoryIntent,
+    ObjectHandle, OrderedSubmission, PollMode, RhiDevice, RhiError, SubmissionId, TransferCommand, TransferPacket,
 };
 
 use crate::device::WgpuDevice;
@@ -63,14 +62,8 @@ pub(super) fn qualify(device: &Arc<dyn RhiDevice>) {
             assert!(has_pending_source(native, submission));
         }
         let bytes = block_on(device.read_buffer(request.clone())).expect("map submitted copy");
-        assert_eq!(
-            bytes, expected,
-            "the source survives until its GPU copy completes"
-        );
-        assert_eq!(
-            native.completed_submission.load(Ordering::Acquire),
-            submission.get()
-        );
+        assert_eq!(bytes, expected, "the source survives until its GPU copy completes");
+        assert_eq!(native.completed_submission.load(Ordering::Acquire), submission.get());
         assert!(native.active_readbacks.lock().is_empty());
 
         // Remapping after the completion callback must work even when its native
@@ -121,29 +114,15 @@ fn has_pending_source(device: &WgpuDevice, submission: SubmissionId) -> bool {
         .any(|object| object.retire_after == Some(submission))
 }
 
-fn qualify_cancel_and_error(
-    device: &Arc<dyn RhiDevice>,
-    native: &WgpuDevice,
-    request: &BufferReadback,
-) {
+fn qualify_cancel_and_error(device: &Arc<dyn RhiDevice>, native: &WgpuDevice, request: &BufferReadback) {
     let canceled = device.map_buffer(request.clone(), Box::new(|_| panic!("unpolled visitor")));
-    assert!(
-        native
-            .active_readbacks
-            .lock()
-            .contains(&request.buffer.to_bits())
-    );
+    assert!(native.active_readbacks.lock().contains(&request.buffer.to_bits()));
     let duplicate = block_on(device.map_buffer(
         request.clone(),
         Box::new(|_| panic!("a duplicate reservation must not map")),
     ));
     assert!(matches!(duplicate, Err(RhiError::InvalidDescriptor { .. })));
-    assert!(
-        native
-            .active_readbacks
-            .lock()
-            .contains(&request.buffer.to_bits())
-    );
+    assert!(native.active_readbacks.lock().contains(&request.buffer.to_bits()));
     drop(canceled);
     assert!(native.active_readbacks.lock().is_empty());
     assert!(native.completed_submission.load(Ordering::Acquire) < request.after.get());

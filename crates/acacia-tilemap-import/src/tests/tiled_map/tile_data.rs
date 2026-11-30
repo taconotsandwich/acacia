@@ -151,13 +151,7 @@ fn tmx_missing_data_element_returns_length_error() {
 </map>"#;
     let err = from_tmx_str(xml).unwrap_err();
     assert!(
-        matches!(
-            err,
-            TiledParseError::TileDataLength {
-                expected: 4,
-                actual: 0
-            }
-        ),
+        matches!(err, TiledParseError::TileDataLength { expected: 4, actual: 0 }),
         "got: {err:?}"
     );
 }
@@ -166,9 +160,7 @@ fn tmx_missing_data_element_returns_length_error() {
 fn flip_bits_preserved_in_gid() {
     // 0x80000000 = horizontal flip bit, gid=1
     let flipped: u32 = 0x8000_0001;
-    let bytes: Vec<u8> = std::iter::once(flipped)
-        .flat_map(|g| g.to_le_bytes())
-        .collect();
+    let bytes: Vec<u8> = std::iter::once(flipped).flat_map(|g| g.to_le_bytes()).collect();
     let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
     let xml = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>

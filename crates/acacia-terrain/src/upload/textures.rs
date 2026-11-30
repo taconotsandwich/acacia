@@ -37,11 +37,7 @@ pub fn upload_tile_normal_map(
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: &textures.terrain_normal,
             mip_level: 0,
-            origin: acacia_gpu::api::Origin3d {
-                x: 0,
-                y: 0,
-                z: slot,
-            },
+            origin: acacia_gpu::api::Origin3d { x: 0, y: 0, z: slot },
             aspect: acacia_gpu::api::TextureAspect::All,
         },
         bytes,

@@ -2,8 +2,7 @@ use std::time::{Duration, Instant};
 
 use super::*;
 use crate::api::{
-    Color, CommandEncoderDescriptor, LoadOp, Operations, RenderPassColorAttachment,
-    RenderPassDescriptor, StoreOp,
+    Color, CommandEncoderDescriptor, LoadOp, Operations, RenderPassColorAttachment, RenderPassDescriptor, StoreOp,
 };
 use crate::test_helpers::{track_gpu_test_thread, try_init_gpu};
 
@@ -39,26 +38,19 @@ fn clear(gpu: &GpuDevice, slot: &ExchangeSlot, color: Color) -> SubmissionId {
             ..Default::default()
         });
     }
-    gpu.submit(encoder.finish())
-        .expect("submit texture exchange clear")
+    gpu.submit(encoder.finish()).expect("submit texture exchange clear")
 }
 
 /// Acquires a 4x4 slot with every sampling complete and publishes it.
 fn publish_at(producer: &mut TextureProducer, completed: Option<SubmissionId>) -> usize {
-    let slot = producer
-        .acquire_at(4, 4, completed)
-        .unwrap()
-        .expect("a spare slot");
+    let slot = producer.acquire_at(4, 4, completed).unwrap().expect("a spare slot");
     let index = slot.index;
     producer.publish(slot);
     index
 }
 
 fn spare_index(producer: &mut TextureProducer, completed: Option<SubmissionId>) -> Option<usize> {
-    producer
-        .acquire_at(4, 4, completed)
-        .unwrap()
-        .map(|slot| slot.index)
+    producer.acquire_at(4, 4, completed).unwrap().map(|slot| slot.index)
 }
 
 fn assert_send_sync<T: Send + Sync>() {}
@@ -98,10 +90,7 @@ fn a_frame_published_on_one_thread_is_sampled_on_another() {
             if let Some(frame) = consumer.latest() {
                 break frame;
             }
-            assert!(
-                Instant::now() < deadline,
-                "the consumer saw no published frame"
-            );
+            assert!(Instant::now() < deadline, "the consumer saw no published frame");
             std::thread::sleep(Duration::from_millis(1));
         };
         let pixels = pollster::block_on(crate::read_texture_rgba8(
@@ -183,14 +172,8 @@ fn a_resized_frame_shows_the_old_texture_until_the_new_one_is_published() {
     let (mut producer, consumer) = texture_exchange(&gpu, descriptor(2));
     publish_at(&mut producer, None);
 
-    let resized = producer
-        .acquire_at(8, 6, None)
-        .unwrap()
-        .expect("a spare slot");
-    assert_eq!(
-        (resized.texture().width(), resized.texture().height()),
-        (8, 6)
-    );
+    let resized = producer.acquire_at(8, 6, None).unwrap().expect("a spare slot");
+    assert_eq!((resized.texture().width(), resized.texture().height()), (8, 6));
     let shown = consumer.latest().expect("the old frame");
     assert_eq!((shown.width, shown.height), (4, 4));
     consumer.mark_sampled(shown.generation, submission(1).unwrap());
@@ -211,12 +194,7 @@ fn the_producer_skips_a_frame_when_every_spare_slot_is_busy() {
     consumer.latest().expect("a published frame");
     publish_at(&mut producer, None);
 
-    assert!(
-        producer
-            .acquire_at(4, 4, submission(u64::MAX))
-            .unwrap()
-            .is_none()
-    );
+    assert!(producer.acquire_at(4, 4, submission(u64::MAX)).unwrap().is_none());
     assert!(
         producer.acquire_at(0, 4, None).unwrap().is_none(),
         "an empty frame is skipped"
@@ -346,10 +324,7 @@ fn an_exchange_over_given_textures_never_makes_or_frees_one() {
 
     let exchange = producer.shared.lock().unwrap();
     for (slot, texture) in exchange.slots.iter().zip(&textures) {
-        let target = slot
-            .target
-            .as_ref()
-            .expect("a given slot keeps its texture");
+        let target = slot.target.as_ref().expect("a given slot keeps its texture");
         assert_eq!(target.texture.raw(), texture.raw());
     }
 }
@@ -364,10 +339,7 @@ fn a_given_slot_is_spare_once_it_is_neither_shown_nor_sampled() {
         "a slot acquired and not yet published is not spare"
     );
     producer.publish(slot);
-    assert!(
-        !producer.is_spare_at(0, None),
-        "the shown slot is not spare"
-    );
+    assert!(!producer.is_spare_at(0, None), "the shown slot is not spare");
     let frame = consumer.latest().expect("the published frame");
     let slot = producer.acquire_slot_at(1, None).expect("a spare slot");
     producer.publish(slot);
@@ -407,10 +379,7 @@ fn a_given_slot_is_spare_once_the_device_completes_its_sampling() {
     assert!(progress.latest_completed >= Some(sampling));
 
     assert!(producer.is_spare(0).unwrap());
-    assert!(
-        !producer.is_spare(1).unwrap(),
-        "the shown slot is not spare"
-    );
+    assert!(!producer.is_spare(1).unwrap(), "the shown slot is not spare");
 }
 
 #[test]
@@ -449,10 +418,7 @@ fn sampled_slots_complete_without_foreground_gpu_polling() {
     consumer.mark_sampled(frame.generation, submitted);
     let deadline = Instant::now() + Duration::from_secs(10);
     while !producer.is_spare(0).unwrap() {
-        assert!(
-            Instant::now() < deadline,
-            "sampling completion was not reported"
-        );
+        assert!(Instant::now() < deadline, "sampling completion was not reported");
         std::thread::yield_now();
     }
     assert_eq!(crate::device::poll_calls_on_this_thread(), before);

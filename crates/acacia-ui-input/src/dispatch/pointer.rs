@@ -26,9 +26,7 @@ impl Primary {
     /// while a button is down, wherever the pointer has travelled to, and the
     /// element it is over once it has let go.
     pub(super) fn bound(&self) -> Option<u32> {
-        self.pressed
-            .filter(|_| self.frame.any_held)
-            .or(self.hovered)
+        self.pressed.filter(|_| self.frame.any_held).or(self.hovered)
     }
 
     fn over_disabled(&self, view: MountedDom<'_>) -> bool {
@@ -136,8 +134,7 @@ pub(super) fn press(
         // moves focus nowhere.
         let target = target.filter(|&node| !covered && focus::may_take(state.view(), Some(node)));
         if let Some(target) = target
-            && let Some(previous) =
-                focus::seat_focus(state, Some(target), focus::UiFocusModality::Pointer)
+            && let Some(previous) = focus::seat_focus(state, Some(target), focus::UiFocusModality::Pointer)
         {
             focused = true;
             push_focus_change(
@@ -179,12 +176,7 @@ pub(super) fn hold(
     primary: &Primary,
     extend: bool,
 ) {
-    for ((frame, target), position) in routed
-        .pointers
-        .iter()
-        .zip(routed.targets)
-        .zip(routed.positions)
-    {
+    for ((frame, target), position) in routed.pointers.iter().zip(routed.targets).zip(routed.positions) {
         if let Some((owner, value)) = split::pointer(state, frame, *target, *position) {
             push_number_changed(
                 stream.as_deref_mut(),
@@ -214,8 +206,7 @@ pub(super) fn hold(
     let moved = pointer.delta != [0.0, 0.0];
     if (press || moved)
         && pointer.buttons.contains(UiPointerButtons::PRIMARY)
-        && let (Some(slider), Some(ControlKind::Slider), Some(position)) =
-            (control, kind, primary.position)
+        && let (Some(slider), Some(ControlKind::Slider), Some(position)) = (control, kind, primary.position)
         && let Some(value) = controls::set_slider_value_from_pointer(state, slider, position[0])
     {
         push_number_changed(
@@ -236,8 +227,7 @@ pub(super) fn hold(
     // field already had, and the authored `user-select` where the press
     // landed says what the pointer may do to the selection at all.
     if pointer.any_held
-        && let (Some(input), Some(ControlKind::TextInput), Some(position)) =
-            (control, kind, primary.position)
+        && let (Some(input), Some(ControlKind::TextInput), Some(position)) = (control, kind, primary.position)
     {
         let extend = pointer.down.is_none() || extend;
         let select = state.style(pressed).user_select;

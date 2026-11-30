@@ -47,11 +47,7 @@ pub unsafe extern "C" fn acacia_net_server_start(
     }
     let mut out_validator_lease = out_validator_lease;
     out_validator_lease.reborrow().write(0);
-    if listeners.is_null()
-        || listener_count <= 0
-        || listener_count as usize > MAX_SERVER_LISTENERS
-        || host > 1
-    {
+    if listeners.is_null() || listener_count <= 0 || listener_count as usize > MAX_SERVER_LISTENERS || host > 1 {
         return status_invalid("invalid server listener array or host mode");
     }
     if let Some(code) = reject_managed_play_service_start() {
@@ -110,19 +106,13 @@ unsafe fn parse_listener(options: &FfiServerListener) -> Result<ServerListener, 
         #[cfg(feature = "quic")]
         1 => {
             if options.security != 1 || options.origin_count != 0 || options.path.len != 0 {
-                return Err(status_invalid(
-                    "QUIC requires TLS without WebSocket options",
-                ));
+                return Err(status_invalid("QUIC requires TLS without WebSocket options"));
             }
             // SAFETY: the certificate array, each certificate slice and `private_key` are nested
             // in `options`, so this function's contract gives them the readable, unmutated
             // memory that `certificates` and `bytes` ask for.
-            let (certificates, private_key) = unsafe {
-                (
-                    certificates(options)?,
-                    bytes(&options.private_key, 64 * 1024)?,
-                )
-            };
+            let (certificates, private_key) =
+                unsafe { (certificates(options)?, bytes(&options.private_key, 64 * 1024)?) };
             let identity = crate::QuicServerIdentity::from_der(certificates, private_key)
                 .map_err(|error| status_invalid(&error.to_string()))?;
             Ok(ServerListener::Quic { address, identity })
@@ -138,21 +128,15 @@ unsafe fn parse_listener(options: &FfiServerListener) -> Result<ServerListener, 
                     // SAFETY: the certificate array, each certificate slice and `private_key`
                     // are nested in `options`, so this function's contract gives them the
                     // readable, unmutated memory that `certificates` and `bytes` ask for.
-                    let (certificates, private_key) = unsafe {
-                        (
-                            certificates(options)?,
-                            bytes(&options.private_key, 64 * 1024)?,
-                        )
-                    };
+                    let (certificates, private_key) =
+                        unsafe { (certificates(options)?, bytes(&options.private_key, 64 * 1024)?) };
                     WebSocketServerConfig::tls(path, certificates, private_key)
                 }
                 2 => WebSocketServerConfig::behind_tls_proxy(path),
                 _ => return Err(status_invalid("invalid WebSocket security mode")),
             }
             .map_err(|error| status_invalid(&error.to_string()))?;
-            if options.security != 1
-                && (options.certificate_count != 0 || options.private_key.len != 0)
-            {
+            if options.security != 1 && (options.certificate_count != 0 || options.private_key.len != 0) {
                 return Err(status_invalid("TLS credentials require WebSocket TLS mode"));
             }
             // SAFETY: `options.origins` with `origin_count` is a nested array this function's
@@ -196,9 +180,7 @@ unsafe fn certificates(options: &FfiServerListener) -> Result<Vec<Vec<u8>>, u32>
 /// initialized bytes that stay unmutated for this call.
 unsafe fn bytes(value: &FfiByteSlice, limit: usize) -> Result<Vec<u8>, u32> {
     if value.ptr.is_null() || value.len <= 0 || value.len as usize > limit {
-        return Err(status_invalid(
-            "invalid bounded listener configuration bytes",
-        ));
+        return Err(status_invalid("invalid bounded listener configuration bytes"));
     }
     // SAFETY: `value.ptr` is non-null and `value.len` is positive, both checked above, so this
     // function's contract makes it point to `value.len` initialized, unmutated bytes.
@@ -225,11 +207,7 @@ unsafe fn text(value: &FfiByteSlice, limit: usize) -> Result<String, u32> {
 ///
 /// C#'s contract for the array: with a positive `count`, `ptr` points to that
 /// many initialized slices that stay unmutated for `'a`.
-unsafe fn slices<'a>(
-    ptr: *const FfiByteSlice,
-    count: i32,
-    limit: i32,
-) -> Result<&'a [FfiByteSlice], u32> {
+unsafe fn slices<'a>(ptr: *const FfiByteSlice, count: i32, limit: i32) -> Result<&'a [FfiByteSlice], u32> {
     if count < 0 || count > limit || (count != 0 && ptr.is_null()) {
         return Err(status_invalid("invalid listener configuration array"));
     }

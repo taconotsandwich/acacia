@@ -1,15 +1,9 @@
 use crate::{MountedUiInstance, UiSelectionKey};
 use acacia_ui_api::{UiCommandError, UiElementId};
 
-fn target(
-    state: &MountedUiInstance,
-    element: UiElementId,
-    key: &UiSelectionKey,
-) -> Result<usize, UiCommandError> {
+fn target(state: &MountedUiInstance, element: UiElementId, key: &UiSelectionKey) -> Result<usize, UiCommandError> {
     let node = super::element_of(state, element)?;
-    let view = state
-        .tree_view_index(node)
-        .ok_or(UiCommandError::WrongValueKind)?;
+    let view = state.tree_view_index(node).ok_or(UiCommandError::WrongValueKind)?;
     let collection = state.collection_views[view].collection;
     if !state
         .collection_records(collection)

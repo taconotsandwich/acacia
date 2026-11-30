@@ -8,17 +8,14 @@ use acacia_input::{
     types::{ActionValue, custom_value_type_id},
 };
 
-use crate::{
-    AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation,
-};
+use crate::{AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation};
 #[cfg(test)]
 pub(in crate::scenario) use oracle::{
-    CUSTOM_CONFIG, InputProjection, ROUTING_CONFIG, action_id, drive_and_project,
-    reviewed_routing_projection,
+    CUSTOM_CONFIG, InputProjection, ROUTING_CONFIG, action_id, drive_and_project, reviewed_routing_projection,
 };
 use oracle::{
-    RoutingFrameProjection, jump_event_observation, jump_phase_observation,
-    malformed_projection_observation, unrelated_event_count, unrelated_phase_observation,
+    RoutingFrameProjection, jump_event_observation, jump_phase_observation, malformed_projection_observation,
+    unrelated_event_count, unrelated_phase_observation,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -32,9 +29,7 @@ impl InputScenario {
         match value {
             "runtime-input-frame-routing-001" => Ok(Self::FrameRouting),
             "runtime-input-malformed-rollback-001" => Ok(Self::MalformedRollback),
-            other => Err(format!(
-                "reviewed input binding does not own scenario `{other}`"
-            )),
+            other => Err(format!("reviewed input binding does not own scenario `{other}`")),
         }
     }
 
@@ -110,10 +105,7 @@ pub(crate) struct ReviewedInputDriver {
 }
 
 impl AcceptanceWorld {
-    pub fn prepare_reviewed_input_given(
-        &mut self,
-        given: ReviewedInputGiven,
-    ) -> Result<(), String> {
+    pub fn prepare_reviewed_input_given(&mut self, given: ReviewedInputGiven) -> Result<(), String> {
         if self.reviewed_input.scenario.is_none() {
             let scenario = InputScenario::parse(self.scope.plan().scenario_id().as_str())?;
             self.scope.install_constructed_workspace()?;
@@ -197,10 +189,7 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn execute_reviewed_input_when(
-        &mut self,
-        action: ReviewedInputAction,
-    ) -> Result<(), String> {
+    pub fn execute_reviewed_input_when(&mut self, action: ReviewedInputAction) -> Result<(), String> {
         let scenario = self
             .reviewed_input
             .scenario
@@ -221,10 +210,7 @@ impl AcceptanceWorld {
             .take()
             .ok_or_else(|| "reviewed input When has no prepared projection".to_owned())?;
         let result = match (action, prepared) {
-            (
-                ReviewedInputAction::DriveReviewedFrames,
-                PreparedInput::Routing { jump, unrelated },
-            ) => {
+            (ReviewedInputAction::DriveReviewedFrames, PreparedInput::Routing { jump, unrelated }) => {
                 let mut input = self.scope.input_frame()?.resource_mut()?;
                 let mut frames = Vec::with_capacity(5);
                 for held in [&[][..], &["Space"][..], &["Space"][..], &[][..], &[][..]] {
@@ -251,20 +237,18 @@ impl AcceptanceWorld {
                 provider.enqueue(QueuedInputEvent {
                     device_id: DeviceId(7),
                     control_path: "XRController/Left/Joint".into(),
-                    value: ActionValue::custom(
-                        type_id,
-                        valid_schema_hash.wrapping_add(1),
-                        [1, 2, 3, 4],
-                    ),
+                    value: ActionValue::custom(type_id, valid_schema_hash.wrapping_add(1), [1, 2, 3, 4]),
                 });
                 let mut input = self.scope.input_frame()?.resource_mut()?;
                 input.set_provider(Box::new(provider));
                 input
                     .poll_tick(self.scope.input_frame()?.delta_seconds())
                     .map_err(|error| format!("a malformed raw event failed the poll: {error}"))?;
-                let error = input.rejected_events.first().cloned().ok_or_else(|| {
-                    "poll_tick accepted the malformed HandJoint schema-hash mismatch".to_owned()
-                })?;
+                let error = input
+                    .rejected_events
+                    .first()
+                    .cloned()
+                    .ok_or_else(|| "poll_tick accepted the malformed HandJoint schema-hash mismatch".to_owned())?;
                 let after = oracle::InputProjection::capture(&input, action);
                 ReviewedInputResult::Malformed(Box::new(MalformedInputResult {
                     error,
@@ -283,16 +267,11 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn record_reviewed_input_then(
-        &mut self,
-        assertion: ReviewedInputAssertion,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_input_then(&mut self, assertion: ReviewedInputAssertion) -> Result<(), String> {
         let observations = self.reviewed_input_observations(assertion)?;
         for (id, unit, value) in observations {
             if !self.reviewed_input.recorded.insert(id.to_owned()) {
-                return Err(format!(
-                    "reviewed input observation `{id}` was recorded more than once"
-                ));
+                return Err(format!("reviewed input observation `{id}` was recorded more than once"));
             }
             self.scope.record_observation(ObservedObservation::new(
                 ObservationId::parse(id).map_err(|error| error.to_string())?,
@@ -313,51 +292,37 @@ impl AcceptanceWorld {
             .as_ref()
             .ok_or_else(|| "reviewed input Then ran before When".to_owned())?;
         match (assertion, result) {
-            (ReviewedInputAssertion::JumpPhases, ReviewedInputResult::Routing(frames)) => {
-                Ok(vec![(
-                    "jump.phase-sequence",
+            (ReviewedInputAssertion::JumpPhases, ReviewedInputResult::Routing(frames)) => Ok(vec![(
+                "jump.phase-sequence",
+                ObservationUnit::Unitless,
+                ObservationValue::Text(jump_phase_observation(frames)),
+            )]),
+            (ReviewedInputAssertion::JumpEvents, ReviewedInputResult::Routing(frames)) => Ok(vec![(
+                "jump.event-sequence",
+                ObservationUnit::Unitless,
+                ObservationValue::Text(jump_event_observation(frames)),
+            )]),
+            (ReviewedInputAssertion::UnrelatedState, ReviewedInputResult::Routing(frames)) => Ok(vec![
+                (
+                    "unrelated.phase-sequence",
                     ObservationUnit::Unitless,
-                    ObservationValue::Text(jump_phase_observation(frames)),
-                )])
-            }
-            (ReviewedInputAssertion::JumpEvents, ReviewedInputResult::Routing(frames)) => {
-                Ok(vec![(
-                    "jump.event-sequence",
-                    ObservationUnit::Unitless,
-                    ObservationValue::Text(jump_event_observation(frames)),
-                )])
-            }
-            (ReviewedInputAssertion::UnrelatedState, ReviewedInputResult::Routing(frames)) => {
-                Ok(vec![
-                    (
-                        "unrelated.phase-sequence",
-                        ObservationUnit::Unitless,
-                        ObservationValue::Text(unrelated_phase_observation(frames)),
-                    ),
-                    (
-                        "unrelated.event-count",
-                        ObservationUnit::Count,
-                        ObservationValue::U64(unrelated_event_count(frames)),
-                    ),
-                ])
-            }
-            (ReviewedInputAssertion::MalformedError, ReviewedInputResult::Malformed(result)) => {
-                Ok(vec![(
-                    "input.error-class",
-                    ObservationUnit::Unitless,
-                    ObservationValue::Text(result.error.to_string()),
-                )])
-            }
-            (
-                ReviewedInputAssertion::MalformedProjection,
-                ReviewedInputResult::Malformed(result),
-            ) => Ok(vec![(
+                    ObservationValue::Text(unrelated_phase_observation(frames)),
+                ),
+                (
+                    "unrelated.event-count",
+                    ObservationUnit::Count,
+                    ObservationValue::U64(unrelated_event_count(frames)),
+                ),
+            ]),
+            (ReviewedInputAssertion::MalformedError, ReviewedInputResult::Malformed(result)) => Ok(vec![(
+                "input.error-class",
+                ObservationUnit::Unitless,
+                ObservationValue::Text(result.error.to_string()),
+            )]),
+            (ReviewedInputAssertion::MalformedProjection, ReviewedInputResult::Malformed(result)) => Ok(vec![(
                 "input.projection-digest",
                 ObservationUnit::Unitless,
-                ObservationValue::Text(malformed_projection_observation(
-                    &result.before,
-                    &result.after,
-                )),
+                ObservationValue::Text(malformed_projection_observation(&result.before, &result.after)),
             )]),
             (assertion, result) => Err(format!(
                 "reviewed input assertion {assertion:?} does not belong to result {result:?}"

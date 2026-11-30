@@ -63,10 +63,7 @@ impl UiGradientRamps {
         let row = self.rows.len() as u32;
         self.reserve(row + 1);
         let start = row as usize * RAMP_BYTES;
-        rasterize(
-            gradient.stops(),
-            &mut self.texels[start..start + RAMP_BYTES],
-        );
+        rasterize(gradient.stops(), &mut self.texels[start..start + RAMP_BYTES]);
         self.rows.insert(key, row);
         self.revision += 1;
         row
@@ -129,10 +126,7 @@ impl Default for UiGradientRamps {
 fn rasterize(stops: &[NormalizedStop], out: &mut [u8]) {
     for (texel, bytes) in out.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         let along = (texel as f32 + 0.5) / RAMP_WIDTH as f32;
-        for (byte, channel) in bytes
-            .iter_mut()
-            .zip(crate::color::linear_to_srgb(sample(stops, along)))
-        {
+        for (byte, channel) in bytes.iter_mut().zip(crate::color::linear_to_srgb(sample(stops, along))) {
             *byte = (channel * 255.0 + 0.5) as u8;
         }
     }

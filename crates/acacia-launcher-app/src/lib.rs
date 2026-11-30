@@ -22,14 +22,10 @@ static LAUNCHER: ApplicationPlugin = ApplicationPlugin {
 fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
     let store = LauncherStore::discover().map_err(|error| error.to_string())?;
     let config = store.load_config().map_err(|error| error.to_string())?;
-    let manifest =
-        acacia_launcher::current_editor_package_manifest().map_err(|error| error.to_string())?;
+    let manifest = acacia_launcher::current_editor_package_manifest().map_err(|error| error.to_string())?;
     let templates = acacia_launcher::template_presets().map_err(|error| error.to_string())?;
     let waker = app.world.resource::<FrameDemand>().waker();
-    app.add_resource(
-        LauncherState::new(LauncherController::new(store, config, manifest), templates)
-            .with_waker(waker),
-    );
+    app.add_resource(LauncherState::new(LauncherController::new(store, config, manifest), templates).with_waker(waker));
     app.world
         .resource_mut::<acacia_window::WindowCommands>()
         .set_title("Acacia Launcher");

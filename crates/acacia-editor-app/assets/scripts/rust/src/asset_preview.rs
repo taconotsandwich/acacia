@@ -8,8 +8,8 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiLengthPercentage,
-    UiPointerButton, UiPropertyValue, UiPropertyValueData,
+    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiLengthPercentage, UiPointerButton,
+    UiPropertyValue, UiPropertyValueData,
 };
 use acacia_ui_controls::preview::{Context, Event, Preview};
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
@@ -74,11 +74,7 @@ impl AssetPreview {
         Some(self.transition(Event::Zoom(1.12f32.powf(lines)), session))
     }
 
-    pub fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         if event.authored_id() == "asset-preview-input" {
             if event.what() == (UiEventId::Hover, UiEventPhase::Start) {
                 self.hovered = Some(event.window());
@@ -102,19 +98,12 @@ impl AssetPreview {
                     _,
                 ) => Event::Cancel,
                 (kind, Some(UiActionPayloadData::Pointer(pointer))) => {
-                    let point = [
-                        pointer.window_x - self.bounds[0],
-                        pointer.window_y - self.bounds[1],
-                    ];
+                    let point = [pointer.window_x - self.bounds[0], pointer.window_y - self.bounds[1]];
                     match kind {
-                        (UiEventId::Press, UiEventPhase::Start)
-                            if pointer.button == UiPointerButton::Primary =>
-                        {
+                        (UiEventId::Press, UiEventPhase::Start) if pointer.button == UiPointerButton::Primary => {
                             Event::Press(point)
                         }
-                        (UiEventId::Press, UiEventPhase::End)
-                            if pointer.button == UiPointerButton::Primary =>
-                        {
+                        (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary => {
                             Event::Release(point)
                         }
                         (UiEventId::Hover, UiEventPhase::Update) => Event::Move(point),
@@ -141,8 +130,7 @@ impl AssetPreview {
                 let dy = point[1] - last[1];
                 self.control.last = Some(*point);
                 self.control.dragged |= dx != 0.0 || dy != 0.0;
-                session
-                    .with_services(move |services| services.render().orbit_asset_preview(dx, dy));
+                session.with_services(move |services| services.render().orbit_asset_preview(dx, dy));
             }
             return Ok(());
         }
@@ -184,8 +172,7 @@ impl AssetPreview {
         let (label, detail, message, has_preview) = asset_preview_context(snapshot, &structure);
         let asset = selected_asset(snapshot);
         let source = asset.and_then(|asset| source_preview(snapshot, asset));
-        self.selectable =
-            asset.is_some_and(|asset| structure.authorable && structure.asset_id == asset.id);
+        self.selectable = asset.is_some_and(|asset| structure.authorable && structure.asset_id == asset.id);
         self.skeleton = skeleton || snapshot.skeleton_inspection.is_some();
         self.has_image = has_preview && source.is_none();
         let identity = asset.map(|asset| asset.id.as_str()).unwrap_or_default();
@@ -200,10 +187,7 @@ impl AssetPreview {
         );
         for (key, value) in [
             // Slint's header names the asset only while it has a preview.
-            (
-                "preview-label",
-                if has_preview { label.as_str() } else { "" },
-            ),
+            ("preview-label", if has_preview { label.as_str() } else { "" }),
             ("preview-detail", detail.as_str()),
             ("preview-message", message.as_str()),
             (
@@ -236,10 +220,7 @@ impl AssetPreview {
             "preview-scale",
             &format!("{}%", (self.control.scale * 100.0).round() as u32),
         );
-        let size = [
-            self.bounds[2] * self.control.scale,
-            self.bounds[3] * self.control.scale,
-        ];
+        let size = [self.bounds[2] * self.control.scale, self.bounds[3] * self.control.scale];
         let rect = [
             (self.bounds[2] - size[0]) / 2.0 + self.control.pan[0],
             (self.bounds[3] - size[1]) / 2.0 + self.control.pan[1],
@@ -252,9 +233,7 @@ impl AssetPreview {
                     commands.set(
                         element,
                         acacia_ui_style::longhand_id(property).unwrap(),
-                        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
-                            UiLengthPercentage::px(value),
-                        )),
+                        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(value))),
                     );
                 }
             }

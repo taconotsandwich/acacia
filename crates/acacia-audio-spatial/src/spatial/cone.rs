@@ -46,11 +46,7 @@ impl DirectionalCone {
     pub fn gain(self, toward_listener: Vec3) -> f32 {
         let forward = self.forward.normalize_or_zero();
         let direction = toward_listener.normalize_or_zero();
-        if !forward.is_finite()
-            || !direction.is_finite()
-            || forward == Vec3::ZERO
-            || direction == Vec3::ZERO
-        {
+        if !forward.is_finite() || !direction.is_finite() || forward == Vec3::ZERO || direction == Vec3::ZERO {
             return 1.0;
         }
         let inner = finite(self.inner_angle, 360.0).clamp(0.0, 360.0) * 0.5;

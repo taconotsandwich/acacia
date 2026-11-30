@@ -142,10 +142,7 @@ impl EditorSession {
     /// descriptor key, replacing what an earlier extension load installed.
     /// The GUIs the old drawers built go with them, so the new ones build
     /// their own.
-    pub fn replace_field_drawers(
-        &mut self,
-        attributes: impl IntoIterator<Item = String>,
-    ) -> EditorCommandResult {
+    pub fn replace_field_drawers(&mut self, attributes: impl IntoIterator<Item = String>) -> EditorCommandResult {
         let editors = self.extensions.component_editors_mut();
         editors.field_drawers = attributes.into_iter().collect();
         editors.guis.clear();
@@ -193,9 +190,7 @@ impl EditorSession {
             .filter_map(|script| {
                 let behavior = self.workspace.state.find_script_behavior(script)?;
                 let key = behavior.descriptor.key.as_str();
-                editors
-                    .has_editor(key)
-                    .then(|| (key.to_owned(), script.clone()))
+                editors.has_editor(key).then(|| (key.to_owned(), script.clone()))
             })
             .collect::<Vec<_>>();
         scripts.sort();
@@ -209,11 +204,7 @@ impl EditorSession {
             match hooks.run(ComponentEditorHook::FrameBounds, &target) {
                 Ok(outcome) => outcome.frame_bounds,
                 Err(error) => {
-                    self.report_component_editor_error(
-                        script,
-                        ComponentEditorHook::FrameBounds,
-                        &error,
-                    );
+                    self.report_component_editor_error(script, ComponentEditorHook::FrameBounds, &error);
                     None
                 }
             }
@@ -287,22 +278,14 @@ impl EditorSession {
                 continue;
             }
             if change.added {
-                self.run_component_hook(
-                    hooks,
-                    ComponentEditorHook::Added,
-                    &component_type,
-                    held,
-                    &change,
-                );
+                self.run_component_hook(hooks, ComponentEditorHook::Added, &component_type, held, &change);
                 continue;
             }
             let Some(changed) = changed else {
                 continue;
             };
             let validate = ComponentEditorHook::Validate { changed };
-            if let Some(refusal) =
-                self.run_component_hook(hooks, validate, &component_type, held, &change)
-            {
+            if let Some(refusal) = self.run_component_hook(hooks, validate, &component_type, held, &change) {
                 self.push_console_entry(ConsoleEntry::warn(refusal.message.clone(), "inspector"));
                 if !refusal.fixed {
                     return Some(refusal.message);
@@ -339,11 +322,7 @@ impl EditorSession {
                 return None;
             }
         };
-        if outcome
-            .refusal
-            .as_ref()
-            .is_some_and(|refusal| !refusal.fixed)
-        {
+        if outcome.refusal.as_ref().is_some_and(|refusal| !refusal.fixed) {
             return outcome.refusal;
         }
         let edits = outcome
@@ -352,27 +331,19 @@ impl EditorSession {
             .map(|edit| (edit.path.as_str(), edit.value.as_str()))
             .collect::<Vec<_>>();
         if !edits.is_empty()
-            && let Err(error) =
-                self.workspace
-                    .state
-                    .edit_held_script(held, &change.node_id, &change.script, &edits)
+            && let Err(error) = self
+                .workspace
+                .state
+                .edit_held_script(held, &change.node_id, &change.script, &edits)
         {
             self.report_component_editor_error(&change.script, hook, &error.to_string());
         }
         outcome.refusal
     }
 
-    fn report_component_editor_error(
-        &mut self,
-        script: &str,
-        hook: ComponentEditorHook<'_>,
-        error: &str,
-    ) {
+    fn report_component_editor_error(&mut self, script: &str, hook: ComponentEditorHook<'_>, error: &str) {
         self.push_console_entry(ConsoleEntry::error(
-            format!(
-                "The {script} component editor's {} failed: {error}",
-                hook.name()
-            ),
+            format!("The {script} component editor's {} failed: {error}", hook.name()),
             "component editor",
         ));
     }

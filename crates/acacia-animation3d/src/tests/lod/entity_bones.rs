@@ -37,12 +37,7 @@ fn socket_and_ragdoll_bones_are_kept_for_their_entity_only() {
         },
     );
     scene.run();
-    let finger = scene
-        .app
-        .world
-        .get::<PoseOutput>(socketed)
-        .unwrap()
-        .local_transforms[4];
+    let finger = scene.app.world.get::<PoseOutput>(socketed).unwrap().local_transforms[4];
     assert_eq!(finger.translation.x, 4.125);
     assert_eq!(scene.bones(socketed), [0, 1, 2, 3, 4]);
     assert_eq!(scene.bones(ragdoll), [0, 1, 2, 3]);
@@ -51,12 +46,7 @@ fn socket_and_ragdoll_bones_are_kept_for_their_entity_only() {
         assert!(Arc::ptr_eq(&scene.binding(entity), &scene.binding(plain)));
     }
     assert_eq!(scene.bindings(), 3);
-    assert!(
-        scene
-            .app
-            .world
-            .remove_component::<SocketAttachment>(attachment)
-    );
+    assert!(scene.app.world.remove_component::<SocketAttachment>(attachment));
     scene.run();
     assert!(Arc::ptr_eq(&scene.binding(socketed), &scene.binding(plain)));
     assert_eq!(scene.bindings(), 2);

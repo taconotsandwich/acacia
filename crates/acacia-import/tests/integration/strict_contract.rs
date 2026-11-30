@@ -1,6 +1,6 @@
 use acacia_asset::{
-    ImportStage, ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration,
-    ImporterImplementation, ImporterMetadata, ImporterSettingsSchema,
+    ImportStage, ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation,
+    ImporterMetadata, ImporterSettingsSchema,
 };
 use acacia_import::ImporterCatalogError;
 
@@ -84,9 +84,6 @@ fn project_service_reimports_when_an_exact_output_disappears() {
         .unwrap()
         .expect("restored output");
     assert_eq!(restored_path, output_path);
-    assert_eq!(
-        restored.artifacts[0].object_sha256,
-        first.artifacts[0].object_sha256
-    );
+    assert_eq!(restored.artifacts[0].object_sha256, first.artifacts[0].object_sha256);
     assert_eq!(std::fs::read(restored_path).unwrap(), b"compiled content");
 }

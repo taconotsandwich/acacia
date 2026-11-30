@@ -42,9 +42,7 @@ fn replay_admits_command_queue_storage_before_retaining_the_log() {
     );
     drop(replay);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), baseline)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), baseline).unwrap();
     assert!(matches!(
         AudioCommandReplay::new(populated.clone(), &memory),
         Err(AudioError::MemoryBudget { .. })
@@ -67,20 +65,14 @@ fn replay_charges_spare_render_block_capacity_and_releases_it_with_the_owner() {
     drop(replay);
     log.render_blocks.reserve(4096);
     let capacity = log.render_blocks.capacity();
-    let spare_bytes = (capacity - log.render_blocks.len())
-        * size_of::<acacia_audio_capture_api::AudioRecordedRenderBlock>();
+    let spare_bytes =
+        (capacity - log.render_blocks.len()) * size_of::<acacia_audio_capture_api::AudioRecordedRenderBlock>();
     let mut replay = AudioCommandReplay::new(log, &memory).unwrap();
     let expected = baseline + spare_bytes as u64;
-    assert_eq!(
-        memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes,
-        expected
-    );
+    assert_eq!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes, expected);
     replay.render(&mut [0.0; 64]).unwrap();
     assert!(replay.is_finished());
-    assert_eq!(
-        memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes,
-        expected
-    );
+    assert_eq!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes, expected);
     drop(replay);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
@@ -89,21 +81,13 @@ fn replay_charges_spare_render_block_capacity_and_releases_it_with_the_owner() {
 fn replay_retains_nested_pcm_recipes_under_the_recording_budget_until_dispatch() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let source = AudioClip::buffered(
-        vec![0.125; 16_384].into(),
-        48_000,
-        1,
-        16_384,
-        16_384.0 / 48_000.0,
-    );
+    let source = AudioClip::buffered(vec![0.125; 16_384].into(), 48_000, 1, 16_384, 16_384.0 / 48_000.0);
     run.audio.play(&source, &PlayOptions::default()).unwrap();
     run.render(32);
     capture.stop();
     let log = capture.snapshot();
     let memory = AudioMemory::default();
-    memory
-        .set_limit(Some(AudioMemoryCategory::Recording), 0)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Recording), 0).unwrap();
     assert!(matches!(
         AudioCommandReplay::new(log.clone(), &memory),
         Err(AudioError::MemoryBudget {
@@ -116,9 +100,7 @@ fn replay_retains_nested_pcm_recipes_under_the_recording_budget_until_dispatch()
         .set_limit(Some(AudioMemoryCategory::Recording), u64::MAX)
         .unwrap();
     let mut replay = AudioCommandReplay::new(log, &memory).unwrap();
-    let retained = memory
-        .usage(Some(AudioMemoryCategory::Recording))
-        .reserved_bytes;
+    let retained = memory.usage(Some(AudioMemoryCategory::Recording)).reserved_bytes;
     assert!(retained > source.sample_bytes());
     memory
         .set_limit(Some(AudioMemoryCategory::Recording), retained)
@@ -126,12 +108,7 @@ fn replay_retains_nested_pcm_recipes_under_the_recording_budget_until_dispatch()
     let mut output = [0.0; 64];
     assert_eq!(replay.render(&mut output).unwrap(), 32);
     assert_eq!(output.as_slice(), run.samples);
-    assert_eq!(
-        memory
-            .usage(Some(AudioMemoryCategory::Recording))
-            .reserved_bytes,
-        0
-    );
+    assert_eq!(memory.usage(Some(AudioMemoryCategory::Recording)).reserved_bytes, 0);
     assert_eq!(memory.samples().pcm_bytes, source.sample_bytes());
     drop(replay);
     assert_eq!(memory.usage(None).reserved_bytes, 0);

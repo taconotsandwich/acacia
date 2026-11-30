@@ -99,10 +99,7 @@ pub unsafe extern "C" fn acacia_input_drain_device_events(
             return 0;
         };
         out_utf8_required.write(required);
-        if count == 0
-            || out.len() < events.len()
-            || !copy_exact(utf8, names.as_bytes()).is_complete()
-        {
+        if count == 0 || out.len() < events.len() || !copy_exact(utf8, names.as_bytes()).is_complete() {
             return count;
         }
         let mut offset = 0usize;

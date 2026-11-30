@@ -5,8 +5,7 @@ use acacia_editor::state::{EditorState, InspectorField};
 use acacia_import::ProjectImportService;
 
 use super::document::{
-    edit_timeline_document_journaled, timeline_array_of_tables, timeline_find_track,
-    timeline_with_clip,
+    edit_timeline_document_journaled, timeline_array_of_tables, timeline_find_track, timeline_with_clip,
 };
 use super::schema::{BUILTIN_TRACK_TYPES, track_schema};
 
@@ -25,12 +24,7 @@ pub trait TimelineTrackDescriptor: Send + Sync {
     fn new_clip(&self, context: &TimelineClipContext<'_>) -> Result<toml_edit::Table, String>;
     /// Change one field of a clip's payload. A refusal leaves the document as
     /// it was, and so does an edit that reaches the clip's `id` or timing.
-    fn edit_clip(
-        &self,
-        clip: &mut toml_edit::Table,
-        field: &str,
-        value: &str,
-    ) -> Result<(), String>;
+    fn edit_clip(&self, clip: &mut toml_edit::Table, field: &str, value: &str) -> Result<(), String>;
     /// The payload a clip shows. Its lane is labelled with the first row's value
     /// and the inspector lists every row under the clip; a row's `field_key` is
     /// the `field` an edit of it hands [`Self::edit_clip`]. By default a track
@@ -63,9 +57,7 @@ static TIMELINE_TRACKS: RwLock<Vec<Arc<dyn TimelineTrackDescriptor>>> = RwLock::
 /// then makes its clips and their payload, and the built-in schema still gives
 /// the timing every clip has. A keyed track is refused: its clips are keys, which
 /// only the timeline edits. A type has one descriptor.
-pub fn register_timeline_track(
-    descriptor: Arc<dyn TimelineTrackDescriptor>,
-) -> Result<(), EditorProjectError> {
+pub fn register_timeline_track(descriptor: Arc<dyn TimelineTrackDescriptor>) -> Result<(), EditorProjectError> {
     let type_name = descriptor.type_name();
     let keyed = BUILTIN_TRACK_TYPES.contains(&type_name) && track_schema(type_name).curve;
     if type_name.trim().is_empty() || keyed {
@@ -73,9 +65,7 @@ pub fn register_timeline_track(
             "cannot register a track descriptor for type '{type_name}'"
         )));
     }
-    let mut tracks = TIMELINE_TRACKS
-        .write()
-        .unwrap_or_else(PoisonError::into_inner);
+    let mut tracks = TIMELINE_TRACKS.write().unwrap_or_else(PoisonError::into_inner);
     if tracks.iter().any(|track| track.type_name() == type_name) {
         return Err(EditorProjectError::InvalidTimelineEdit(format!(
             "track type '{type_name}' already has a descriptor"
@@ -85,9 +75,7 @@ pub fn register_timeline_track(
     Ok(())
 }
 
-pub(super) fn timeline_track_descriptor(
-    type_name: &str,
-) -> Option<Arc<dyn TimelineTrackDescriptor>> {
+pub(super) fn timeline_track_descriptor(type_name: &str) -> Option<Arc<dyn TimelineTrackDescriptor>> {
     TIMELINE_TRACKS
         .read()
         .unwrap_or_else(PoisonError::into_inner)
@@ -103,9 +91,7 @@ pub(crate) fn timeline_track_is_registered(type_name: &str) -> bool {
 /// The track types a new track can be: the built-in tracks, then each registered
 /// type that is not one of them, in the order it was registered.
 pub fn timeline_track_types() -> Vec<String> {
-    let tracks = TIMELINE_TRACKS
-        .read()
-        .unwrap_or_else(PoisonError::into_inner);
+    let tracks = TIMELINE_TRACKS.read().unwrap_or_else(PoisonError::into_inner);
     let registered = tracks
         .iter()
         .map(|track| track.type_name())
@@ -141,12 +127,10 @@ pub(super) fn timeline_apply_descriptor_payload(
     duration: f64,
 ) -> Result<(), EditorProjectError> {
     let refused = |reason: String| {
-        EditorProjectError::InvalidTimelineEdit(format!(
-            "cannot author a clip on track type '{track_type}': {reason}"
-        ))
+        EditorProjectError::InvalidTimelineEdit(format!("cannot author a clip on track type '{track_type}': {reason}"))
     };
-    let descriptor = timeline_track_descriptor(track_type)
-        .ok_or_else(|| refused("no descriptor is registered for it".into()))?;
+    let descriptor =
+        timeline_track_descriptor(track_type).ok_or_else(|| refused("no descriptor is registered for it".into()))?;
     let payload = descriptor
         .new_clip(&TimelineClipContext { binding, duration })
         .map_err(refused)?;

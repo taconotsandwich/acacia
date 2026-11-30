@@ -2,9 +2,7 @@
 
 use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId, UiPropertyId};
-use acacia_ui_script::{
-    UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot, arena_str,
-};
+use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot, arena_str};
 
 mod presentation;
 pub mod state;
@@ -43,15 +41,13 @@ pub struct LauncherShell {
 impl Update for LauncherShell {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let canvas = cx.entity();
-        let document = cx
-            .resource::<UiPresentationSnapshot>()
-            .and_then(|snapshot| {
-                snapshot
-                    .documents()
-                    .iter()
-                    .find(|document| document.canvas == canvas)
-                    .map(|document| (document.document_instance, document.generation))
-            });
+        let document = cx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
+            snapshot
+                .documents()
+                .iter()
+                .find(|document| document.canvas == canvas)
+                .map(|document| (document.document_instance, document.generation))
+        });
         let Some(document) = document else {
             return;
         };
@@ -82,18 +78,14 @@ impl Update for LauncherShell {
                         }
                     }
                 }
-                Some(UiActionPayloadData::Value(_))
-                    if event.changed() == Some(UiPropertyId::TEXT) =>
-                {
+                Some(UiActionPayloadData::Value(_)) if event.changed() == Some(UiPropertyId::TEXT) => {
                     if let Some(text) = event.text() {
                         match event.authored_id() {
                             "project-name" => {
                                 state.project_name = text.into();
                                 state.create_error.clear();
                             }
-                            "root-input" | "create-root-input" => {
-                                state.project_root_input = text.into()
-                            }
+                            "root-input" | "create-root-input" => state.project_root_input = text.into(),
                             "external-path" => state.external_path = text.into(),
                             "package-filter" => state.controller.filter_packages(text),
                             _ => continue,

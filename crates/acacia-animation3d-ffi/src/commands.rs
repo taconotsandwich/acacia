@@ -11,9 +11,7 @@ use acacia_core::{AssetId, Entity};
 mod apply;
 
 pub(super) fn register() {
-    acacia_scripting_ffi::domain_commands::register_domain_command::<AnimationCommand>(
-        apply::apply,
-    );
+    acacia_scripting_ffi::domain_commands::register_domain_command::<AnimationCommand>(apply::apply);
 }
 
 #[derive(Debug)]

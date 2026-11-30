@@ -39,62 +39,30 @@
 
 use acacia_shader::ShaderVariantSet;
 
-const ANTI_ALIASING: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/anti_aliasing.wgsl"));
-const COLOR_GRADING: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/color_grading.wgsl"));
+const ANTI_ALIASING: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/anti_aliasing.wgsl"));
+const COLOR_GRADING: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/color_grading.wgsl"));
 const DEPTH_COPY: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/depth_copy.wgsl"));
-const DEPTH_OF_FIELD: &str = include_str!(concat!(
-    env!("OUT_DIR"),
-    "/shaders/post/depth_of_field.wgsl"
-));
-const EXPOSURE_HISTOGRAM: &str = include_str!(concat!(
-    env!("OUT_DIR"),
-    "/shaders/post/exposure_histogram.wgsl"
-));
+const DEPTH_OF_FIELD: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/depth_of_field.wgsl"));
+const EXPOSURE_HISTOGRAM: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/exposure_histogram.wgsl"));
 const HIZ_BUILD: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/hiz_build.wgsl"));
 const SSAO_BLUR: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao_blur.wgsl"));
-const SSAO_TEMPORAL: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao_temporal.wgsl"));
-const SSAO_HISTORY_COPY: &str = include_str!(concat!(
-    env!("OUT_DIR"),
-    "/shaders/post/ssao_history_copy.wgsl"
-));
-const SSR_HISTORY_COPY: &str = include_str!(concat!(
-    env!("OUT_DIR"),
-    "/shaders/post/ssr_history_copy.wgsl"
-));
-const SSR_TEMPORAL: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssr_temporal.wgsl"));
-const VOLUMETRIC_CLUSTER_PARAMS: &str = include_str!(concat!(
-    env!("OUT_DIR"),
-    "/shaders/post/volumetric_cluster_params.wgsl"
-));
-const VOLUMETRIC_SCATTER: &str = include_str!(concat!(
-    env!("OUT_DIR"),
-    "/shaders/post/volumetric_scatter.wgsl"
-));
-const VOLUMETRIC_INTEGRATE: &str = include_str!(concat!(
-    env!("OUT_DIR"),
-    "/shaders/post/volumetric_integrate.wgsl"
-));
-const ATMOSPHERE_APPLY: &str = include_str!(concat!(
-    env!("OUT_DIR"),
-    "/shaders/post/atmosphere_apply.wgsl"
-));
+const SSAO_TEMPORAL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao_temporal.wgsl"));
+const SSAO_HISTORY_COPY: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao_history_copy.wgsl"));
+const SSR_HISTORY_COPY: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssr_history_copy.wgsl"));
+const SSR_TEMPORAL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssr_temporal.wgsl"));
+const VOLUMETRIC_CLUSTER_PARAMS: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/volumetric_cluster_params.wgsl"));
+const VOLUMETRIC_SCATTER: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/volumetric_scatter.wgsl"));
+const VOLUMETRIC_INTEGRATE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/volumetric_integrate.wgsl"));
+const ATMOSPHERE_APPLY: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/atmosphere_apply.wgsl"));
 const MOTION_BLUR: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/motion_blur.wgsl"));
 const TEMPORAL_AA: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/temporal_aa.wgsl"));
 const COMMON_MOTION: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/motion.wgsl"));
-const PUBLIC_RENDER_CAMERA: &str = include_str!(concat!(
-    env!("OUT_DIR"),
-    "/shaders/public/render/camera.wgsl"
-));
+const PUBLIC_RENDER_CAMERA: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/public/render/camera.wgsl"));
 const COMPOSITE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/composite.wgsl"));
-const COMMON_CONSTANTS: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/common/constants.wgsl"));
+const COMMON_CONSTANTS: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/constants.wgsl"));
 const COMMON_FROXEL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/froxel.wgsl"));
-const COMMON_SCREEN_UV: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/common/screen_uv.wgsl"));
+const COMMON_SCREEN_UV: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/screen_uv.wgsl"));
 
 // The two precision preludes, literal copies of `precision::F16_PRELUDE` /
 // `precision::F32_PRELUDE` (pinned by test). One entry per produced form of
@@ -209,10 +177,7 @@ const SSAO_TEMPORAL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
         ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
         (
             "shaders/common/gbuffer_codec.wgsl",
-            include_str!(concat!(
-                env!("OUT_DIR"),
-                "/shaders/common/gbuffer_codec.wgsl"
-            )),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_codec.wgsl")),
         ),
     ],
     define_sets: &[&[]],
@@ -240,10 +205,7 @@ const SSR_TEMPORAL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
         ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
         (
             "shaders/common/gbuffer_codec.wgsl",
-            include_str!(concat!(
-                env!("OUT_DIR"),
-                "/shaders/common/gbuffer_codec.wgsl"
-            )),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_codec.wgsl")),
         ),
     ],
     define_sets: &[&[]],
@@ -299,10 +261,7 @@ const ATMOSPHERE_APPLY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
         ),
         (
             "shaders/public/render/camera.wgsl",
-            include_str!(concat!(
-                env!("OUT_DIR"),
-                "/shaders/public/render/camera.wgsl"
-            )),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/public/render/camera.wgsl")),
         ),
         (
             "shaders/common/aerial.wgsl",
@@ -348,10 +307,7 @@ const SSAO_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
         ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
         (
             "shaders/common/gbuffer_codec.wgsl",
-            include_str!(concat!(
-                env!("OUT_DIR"),
-                "/shaders/common/gbuffer_codec.wgsl"
-            )),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_codec.wgsl")),
         ),
     ],
     define_sets: &[&[]],
@@ -364,10 +320,7 @@ const SSAO_F32_VARIANTS: ShaderVariantSet = ShaderVariantSet {
         ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
         (
             "shaders/common/gbuffer_codec.wgsl",
-            include_str!(concat!(
-                env!("OUT_DIR"),
-                "/shaders/common/gbuffer_codec.wgsl"
-            )),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_codec.wgsl")),
         ),
     ],
     define_sets: &[&[]],
@@ -381,10 +334,7 @@ const SSR_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
         ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
         (
             "shaders/common/gbuffer_codec.wgsl",
-            include_str!(concat!(
-                env!("OUT_DIR"),
-                "/shaders/common/gbuffer_codec.wgsl"
-            )),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_codec.wgsl")),
         ),
     ],
     define_sets: &[&[]],
@@ -398,10 +348,7 @@ const SSR_F32_VARIANTS: ShaderVariantSet = ShaderVariantSet {
         ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
         (
             "shaders/common/gbuffer_codec.wgsl",
-            include_str!(concat!(
-                env!("OUT_DIR"),
-                "/shaders/common/gbuffer_codec.wgsl"
-            )),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_codec.wgsl")),
         ),
     ],
     define_sets: &[&[]],

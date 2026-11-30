@@ -8,10 +8,7 @@ fn all_lobes_fit_ten_texture_slots() {
         .lines()
         .filter(|line| line.contains("@group(3)") && line.contains("texture_2d<f32>"))
         .count();
-    assert!(
-        textures <= 10,
-        "all-lobe material binds {textures} textures"
-    );
+    assert!(textures <= 10, "all-lobe material binds {textures} textures");
 }
 
 #[test]
@@ -138,10 +135,7 @@ fn lighting_shader_binds_ibl_in_the_lighting_group() {
 #[test]
 fn lighting_depth_test_keeps_to_drawn_surfaces() {
     let state = deferred::lighting_depth_stencil(acacia_gpu::api::TextureFormat::Depth32Float);
-    assert_eq!(
-        state.depth_compare,
-        Some(acacia_gpu::api::CompareFunction::Greater)
-    );
+    assert_eq!(state.depth_compare, Some(acacia_gpu::api::CompareFunction::Greater));
     assert_eq!(state.depth_write_enabled, Some(false));
 }
 
@@ -186,24 +180,14 @@ fn render_flags_invalidate_the_uniform_signature() {
     mat.subsurface_thickness = 0.25;
     assert_ne!(mat.gpu_signature_for_textures(&textures, None), original);
     mat.subsurface_thickness = 1.0;
-    let profile =
-        acacia_loader::Handle::<crate::DiffusionProfile>::new(acacia_core::AssetId::new());
+    let profile = acacia_loader::Handle::<crate::DiffusionProfile>::new(acacia_core::AssetId::new());
     mat.diffusion_profile = Some(profile.clone());
     let mut profiles = crate::DiffusionProfileTable::new();
-    assert_eq!(
-        mat.gpu_signature_for_textures(&textures, Some(&profiles)),
-        original
-    );
+    assert_eq!(mat.gpu_signature_for_textures(&textures, Some(&profiles)), original);
     profiles.insert(profile.id(), crate::DiffusionProfile::default());
-    assert_ne!(
-        mat.gpu_signature_for_textures(&textures, Some(&profiles)),
-        original
-    );
+    assert_ne!(mat.gpu_signature_for_textures(&textures, Some(&profiles)), original);
     profiles.remove(profile.id());
-    assert_eq!(
-        mat.gpu_signature_for_textures(&textures, Some(&profiles)),
-        original
-    );
+    assert_eq!(mat.gpu_signature_for_textures(&textures, Some(&profiles)), original);
 }
 
 #[test]
@@ -263,8 +247,7 @@ fn grouped_parameters_keep_defaults_and_follow_the_renderer_path() {
 fn the_g_buffer_holds_one_slab_lobe_and_more_go_forward() {
     use crate::ShadingPath;
     use crate::material::{
-        MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN,
-        MATERIAL_FLAG_SPECULAR,
+        MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN, MATERIAL_FLAG_SPECULAR,
     };
     let path = |lobe_flags| {
         PbrMaterial {
@@ -273,11 +256,7 @@ fn the_g_buffer_holds_one_slab_lobe_and_more_go_forward() {
         }
         .shading_path()
     };
-    let slab = [
-        MATERIAL_FLAG_CLEARCOAT,
-        MATERIAL_FLAG_SHEEN,
-        MATERIAL_FLAG_ANISOTROPY,
-    ];
+    let slab = [MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN, MATERIAL_FLAG_ANISOTROPY];
     for lobe in slab {
         assert_eq!(path(lobe), ShadingPath::Deferred, "lobe {lobe:#x}");
         let tinted = lobe | MATERIAL_FLAG_SPECULAR;
@@ -325,17 +304,12 @@ fn secondary_only_packed_masks_keep_the_imported_lobe_activity() {
     let mut volume = mat.transmission();
     volume.factor = 0.4;
     mat.set_transmission(volume);
-    assert_eq!(
-        mat.lobe_flags,
-        MATERIAL_FLAG_CLEARCOAT | MATERIAL_FLAG_TRANSMISSION
-    );
+    assert_eq!(mat.lobe_flags, MATERIAL_FLAG_CLEARCOAT | MATERIAL_FLAG_TRANSMISSION);
 }
 
 #[test]
 fn a_hair_surface_draws_deferred_with_its_strands_and_no_lobes() {
-    use crate::material::{
-        MATERIAL_FLAG_DOUBLE_SIDED, MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION,
-    };
+    use crate::material::{MATERIAL_FLAG_DOUBLE_SIDED, MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION};
     use crate::{Hair, ShadingModel, ShadingPath};
     let lobe_flags = MATERIAL_FLAG_SPECULAR | MATERIAL_FLAG_TRANSMISSION;
     let standard = PbrMaterial {
@@ -358,10 +332,7 @@ fn a_hair_surface_draws_deferred_with_its_strands_and_no_lobes() {
     let u = hair.to_uniforms();
     assert_eq!(u.texture_flags[1], MATERIAL_FLAG_DOUBLE_SIDED);
     assert_eq!(u.shading_model, ShadingModel::Hair as u32);
-    assert_eq!(
-        [u.hair_specular, u.hair_shift, u.hair_scatter],
-        [0.25, -0.05, 0.75]
-    );
+    assert_eq!([u.hair_specular, u.hair_shift, u.hair_scatter], [0.25, -0.05, 0.75]);
 }
 
 #[test]

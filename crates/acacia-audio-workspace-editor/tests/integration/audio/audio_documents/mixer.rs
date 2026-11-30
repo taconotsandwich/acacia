@@ -83,9 +83,7 @@ fn buses_are_added_and_renamed_with_undo_through_settings() {
 
     editor.type_into("mixer-bus-new-name", "Voice");
     editor.click("mixer-add-bus");
-    editor.settle("the bus shows", |editor| {
-        editor.shown("mixer-buses").contains("Voice")
-    });
+    editor.settle("the bus shows", |editor| editor.shown("mixer-buses").contains("Voice"));
     let added = editor.disk(MIXER_PATH);
     assert!(added.contains("name = \"Voice\""), "{added}");
     assert!(added.contains("[[buses]]"), "{added}");
@@ -161,9 +159,7 @@ fn a_removed_bus_retires_its_id_and_a_named_bus_refuses() {
 
     editor.type_into("mixer-bus-name", "Stems");
     editor.click("mixer-remove-bus");
-    editor.settle("the bus goes", |editor| {
-        !editor.shown("mixer-buses").contains("Stems")
-    });
+    editor.settle("the bus goes", |editor| !editor.shown("mixer-buses").contains("Stems"));
     let removed = editor.disk(MIXER_PATH);
     assert!(removed.contains("retired_buses"), "{removed}");
     assert!(removed.contains("replacement = \"Music\""), "{removed}");
@@ -189,13 +185,9 @@ fn a_mixer_changed_outside_the_editor_is_not_overwritten() {
     assert_eq!(editor.disk(MIXER_PATH), theirs);
 
     editor.click(RELOAD);
-    editor.settle("reload takes the file", |editor| {
-        editor.shown(DIAGNOSTICS).is_empty()
-    });
+    editor.settle("reload takes the file", |editor| editor.shown(DIAGNOSTICS).is_empty());
     editor.click("mixer-add-bus");
-    editor.settle("the bus shows", |editor| {
-        editor.shown("mixer-buses").contains("Voice")
-    });
+    editor.settle("the bus shows", |editor| editor.shown("mixer-buses").contains("Voice"));
     assert!(editor.disk(MIXER_PATH).contains("id = 7"));
     editor.stop();
 }

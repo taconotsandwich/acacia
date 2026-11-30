@@ -18,10 +18,7 @@ pub(super) struct BundleInventoryEntry {
     pub(super) outdated: bool,
 }
 
-pub(super) fn bundle_inventory(
-    layout: &BundleLayout,
-    root: &Path,
-) -> Result<Vec<BundleInventoryEntry>, String> {
+pub(super) fn bundle_inventory(layout: &BundleLayout, root: &Path) -> Result<Vec<BundleInventoryEntry>, String> {
     let _lock = NamedBundleLock::acquire(layout)?;
     layout.validate_paths()?;
     let active = read_active(layout)?;
@@ -48,12 +45,8 @@ pub(super) fn bundle_inventory(
         if name == ACTIVE_STATE_FILE {
             continue;
         }
-        let metadata = fs::symlink_metadata(entry.path()).map_err(|err| {
-            format!(
-                "inspect bundle inventory entry {}: {err}",
-                entry.path().display()
-            )
-        })?;
+        let metadata = fs::symlink_metadata(entry.path())
+            .map_err(|err| format!("inspect bundle inventory entry {}: {err}", entry.path().display()))?;
         if !metadata.is_dir() || metadata.file_type().is_symlink() {
             return Err(format!(
                 "unexpected entry in bundle directory: {}",

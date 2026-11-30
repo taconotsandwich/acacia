@@ -2,11 +2,7 @@ use acacia_animation2d::Animator2D;
 
 use super::Animation2dCommand;
 
-fn with_animator(
-    world: &mut acacia_ecs::World,
-    entity: acacia_core::Entity,
-    f: impl FnOnce(&mut Animator2D),
-) {
+fn with_animator(world: &mut acacia_ecs::World, entity: acacia_core::Entity, f: impl FnOnce(&mut Animator2D)) {
     if world.is_alive(entity)
         && let Some(animator) = world.get_component_mut::<Animator2D>(entity)
     {

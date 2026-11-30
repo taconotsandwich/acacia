@@ -10,24 +10,15 @@ use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostR
 impl EditorSession {
     /// Delegates to the snapshot answer so the session surface and the
     /// snapshot-handle surface cannot return different schemas.
-    pub(super) fn inspector_component_schemas_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn inspector_component_schemas_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         queries::component_schemas(&self.snapshot(), request)
     }
 
-    pub(super) fn inspector_attachable_components_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn inspector_attachable_components_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         queries::attachable_components(&self.snapshot(), request)
     }
 
-    pub(super) fn inspector_attach_component_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn inspector_attach_component_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
@@ -40,10 +31,7 @@ impl EditorSession {
         command_response(self.act_on_node(&entity, action), None)
     }
 
-    pub(super) fn inspector_remove_component_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn inspector_remove_component_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
@@ -64,10 +52,7 @@ impl EditorSession {
         self.inspector_component_name(&component)
     }
 
-    pub(super) fn inspector_component_name(
-        &self,
-        component: &str,
-    ) -> Result<String, EditorHostResponse> {
+    pub(super) fn inspector_component_name(&self, component: &str) -> Result<String, EditorHostResponse> {
         let snapshot = self.snapshot();
         if !snapshot.component_manifest_available {
             return Err(missing_component_manifest_response());

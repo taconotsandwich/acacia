@@ -9,8 +9,7 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
     let mut app = build_editor_viewport_app();
 
     let camera = app.world.spawn();
-    app.world
-        .add_component(camera, acacia_render2d::Camera2D::default());
+    app.world.add_component(camera, acacia_render2d::Camera2D::default());
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
@@ -75,10 +74,7 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
         "camera-space UI must preserve DepthTest=false for 2D HUDs"
     );
 
-    let draw_list = app
-        .world
-        .get_resource::<acacia_ui_paint::UiDrawList>()
-        .unwrap();
+    let draw_list = app.world.get_resource::<acacia_ui_paint::UiDrawList>().unwrap();
     assert!(
         !draw_list.rect_instances.is_empty(),
         "styled screen-camera UI must generate visible rect geometry"

@@ -31,10 +31,7 @@ where
         .iter()
         .find(|sp| sp.split_path == split_path && sp.gutter == gutter)?
         .axis_available;
-    Some((
-        (left / axis).clamp(0.0, 0.49),
-        (right / axis).clamp(0.0, 0.49),
-    ))
+    Some(((left / axis).clamp(0.0, 0.49), (right / axis).clamp(0.0, 0.49)))
 }
 
 fn node_min_extent<F>(node: &DockNode, vertical_splitter: bool, panel_role: &F) -> f32

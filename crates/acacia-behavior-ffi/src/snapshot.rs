@@ -8,10 +8,7 @@ use super::access::{owner, with_instance};
 const SNAPSHOT_MAGIC: &[u8; 4] = b"ACBS";
 const SNAPSHOT_V1: u16 = 1;
 
-pub(super) fn encode_snapshot(
-    graph_revision: u64,
-    snapshot: &BehaviorSnapshot,
-) -> Result<Vec<u8>, StatusCode> {
+pub(super) fn encode_snapshot(graph_revision: u64, snapshot: &BehaviorSnapshot) -> Result<Vec<u8>, StatusCode> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(SNAPSHOT_MAGIC);
     bytes.extend_from_slice(&SNAPSHOT_V1.to_le_bytes());
@@ -42,23 +39,20 @@ pub(super) fn encode_snapshot(
         bytes.extend_from_slice(&delay.delay().to_le_bytes());
     }
     if i32::try_from(bytes.len()).is_err() {
-        return Err(snapshot_error(
-            "behavior snapshot exceeds the wire size limit",
-        ));
+        return Err(snapshot_error("behavior snapshot exceeds the wire size limit"));
     }
     Ok(bytes)
 }
 
 fn push_count(bytes: &mut Vec<u8>, count: usize, label: &str) -> Result<(), StatusCode> {
-    let count = u32::try_from(count)
-        .map_err(|_| snapshot_error(&format!("behavior snapshot {label} count is too large")))?;
+    let count =
+        u32::try_from(count).map_err(|_| snapshot_error(&format!("behavior snapshot {label} count is too large")))?;
     bytes.extend_from_slice(&count.to_le_bytes());
     Ok(())
 }
 
 fn push_string(bytes: &mut Vec<u8>, value: &str) -> Result<(), StatusCode> {
-    let length = u32::try_from(value.len())
-        .map_err(|_| snapshot_error("behavior snapshot string is too large"))?;
+    let length = u32::try_from(value.len()).map_err(|_| snapshot_error("behavior snapshot string is too large"))?;
     bytes.extend_from_slice(&length.to_le_bytes());
     bytes.extend_from_slice(value.as_bytes());
     Ok(())

@@ -28,13 +28,7 @@ fn finish(world: &mut World, demand: &acacia_app::FrameDemand) -> bool {
 
 /// Run a frame `secs` after the last with the finger at `at`, still on the
 /// glass while `touching`.
-fn touch(
-    world: &mut World,
-    demand: &acacia_app::FrameDemand,
-    secs: f32,
-    at: [f32; 2],
-    touching: bool,
-) -> bool {
+fn touch(world: &mut World, demand: &acacia_app::FrameDemand, secs: f32, at: [f32; 2], touching: bool) -> bool {
     advance(world, demand, secs);
     drive_contacts(world, &[(1, at, touching)]);
     finish(world, demand)
@@ -42,12 +36,7 @@ fn touch(
 
 /// Run a frame `secs` after the last with the pointer over the viewport and
 /// the frame's `wheels`.
-fn wheel(
-    world: &mut World,
-    demand: &acacia_app::FrameDemand,
-    secs: f32,
-    wheels: &[WindowWheel],
-) -> bool {
+fn wheel(world: &mut World, demand: &acacia_app::FrameDemand, secs: f32, wheels: &[WindowWheel]) -> bool {
     advance(world, demand, secs);
     let frames = world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();
@@ -106,11 +95,7 @@ fn drag_up(world: &mut World, demand: &acacia_app::FrameDemand) {
     touch(world, demand, FRAME, [20.0, 38.0], true);
     for y in [28.0, 18.0, 8.0] {
         touch(world, demand, FRAME, [20.0, y], true);
-        assert_eq!(
-            rests(world),
-            Vec::<u32>::new(),
-            "a dragging finger holds the box"
-        );
+        assert_eq!(rests(world), Vec::<u32>::new(), "a dragging finger holds the box");
     }
 }
 
@@ -134,22 +119,12 @@ fn a_finger_lifted_while_it_drags_flings_the_box_on_the_trackpads_curve() {
     // 50 of them in the first tenth of a second and 80 by the second.
     assert!(tick(&mut world, &demand, 0.1));
     let early = offset_of(&world, entity, "#viewport")[1];
-    assert!(
-        near(early, 80.0),
-        "0.1 s after the lift the box is at {early}"
-    );
+    assert!(near(early, 80.0), "0.1 s after the lift the box is at {early}");
     assert_eq!(frame_scrolls(&world), vec![(viewport, [0.0, early - 30.0])]);
-    assert_eq!(
-        rests(&world),
-        Vec::<u32>::new(),
-        "a flung box has not come to rest"
-    );
+    assert_eq!(rests(&world), Vec::<u32>::new(), "a flung box has not come to rest");
     assert!(tick(&mut world, &demand, 0.1));
     let later = offset_of(&world, entity, "#viewport")[1];
-    assert!(
-        near(later, 110.0),
-        "0.2 s after the lift the box is at {later}"
-    );
+    assert!(near(later, 110.0), "0.2 s after the lift the box is at {later}");
 
     let asks = tick(&mut world, &demand, 0.15);
     let end = offset_of(&world, entity, "#viewport")[1];
@@ -163,11 +138,7 @@ fn a_finger_lifted_while_it_drags_flings_the_box_on_the_trackpads_curve() {
 
     assert!(!tick(&mut world, &demand, 0.1));
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, end]);
-    assert_eq!(
-        rests(&world),
-        Vec::<u32>::new(),
-        "a box says it came to rest once"
-    );
+    assert_eq!(rests(&world), Vec::<u32>::new(), "a box says it came to rest once");
 }
 
 #[test]
@@ -211,11 +182,7 @@ fn a_glide_comes_to_rest_once_however_many_notches_it_took() {
     // A notch mid-glide adds what the glide had left rather than resting.
     wheel(&mut world, &demand, 0.05, &[notch()]);
     heard.extend(rests(&world));
-    assert_eq!(
-        heard,
-        Vec::<u32>::new(),
-        "a gliding box has not come to rest"
-    );
+    assert_eq!(heard, Vec::<u32>::new(), "a gliding box has not come to rest");
 
     for _ in 0..3 {
         tick(&mut world, &demand, 0.1);

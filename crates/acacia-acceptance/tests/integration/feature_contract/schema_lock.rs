@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use acacia_acceptance::{
-    OracleIndependence, PlatformTarget, RandomnessControl, RequirementCriticality,
-    ScenarioMetadata, validate_feature_metadata,
+    OracleIndependence, PlatformTarget, RandomnessControl, RequirementCriticality, ScenarioMetadata,
+    validate_feature_metadata,
 };
 use cucumber::gherkin::{Feature, GherkinEnv};
 
@@ -125,11 +125,7 @@ fn metadata_record(metadata: &ScenarioMetadata) -> String {
     };
     format!(
         "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
-        metadata
-            .source_path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap(),
+        metadata.source_path.file_name().and_then(|name| name.to_str()).unwrap(),
         metadata.source_line,
         metadata.feature,
         metadata.scenario,

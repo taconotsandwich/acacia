@@ -2,8 +2,8 @@ use crate::sprite_settings::TextureCompression;
 use acacia_asset::{ImportTarget, TextureFormatOverride};
 use ctt::encoders::Encoder;
 use ctt::{
-    AlphaMode, ColorSpace, Container, ConvertSettings, Format, FormatDesc, FormatExt, Image,
-    PipelineOutput, Surface, TargetFormat, TextureKind,
+    AlphaMode, ColorSpace, Container, ConvertSettings, Format, FormatDesc, FormatExt, Image, PipelineOutput, Surface,
+    TargetFormat, TextureKind,
 };
 use std::sync::{Mutex, OnceLock};
 use std::thread;
@@ -126,13 +126,7 @@ pub fn premultiply_srgb_bytes(rgba: &mut [u8]) {
 /// triangle (bilinear box) filter. Mips must be generated in linear space:
 /// running `image::imageops::resize` on raw sRGB bytes darkens edges because
 /// the average of two gamma-encoded values is not the gamma-encoded average.
-pub fn resize_linear_rgba(
-    linear: &[f32],
-    in_w: u32,
-    in_h: u32,
-    out_w: u32,
-    out_h: u32,
-) -> Vec<f32> {
+pub fn resize_linear_rgba(linear: &[f32], in_w: u32, in_h: u32, out_w: u32, out_h: u32) -> Vec<f32> {
     let out_w = out_w.max(1);
     let out_h = out_h.max(1);
     let mut out = vec![0.0f32; out_w as usize * out_h as usize * 4];
@@ -177,13 +171,7 @@ pub fn resize_linear_rgba(
 /// texel's colour weighted by its alpha: a covered texel keeps its colour
 /// beside transparent ones, and texels nothing covers come out transparent
 /// black.
-fn resize_straight_linear_rgba(
-    linear: &[f32],
-    in_w: u32,
-    in_h: u32,
-    out_w: u32,
-    out_h: u32,
-) -> Vec<f32> {
+fn resize_straight_linear_rgba(linear: &[f32], in_w: u32, in_h: u32, out_w: u32, out_h: u32) -> Vec<f32> {
     let mut weighted = linear.to_vec();
     premultiply_linear(&mut weighted);
     let mut out = resize_linear_rgba(&weighted, in_w, in_h, out_w, out_h);
@@ -242,9 +230,7 @@ pub fn compress_mip(
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     thread::Builder::new()
         .name("acacia-texture-compression".to_string())
-        .spawn(move || {
-            compress_mip_on_worker(rgba_data, width, height, gpu_format, format_id, color_space)
-        })
+        .spawn(move || compress_mip_on_worker(rgba_data, width, height, gpu_format, format_id, color_space))
         .map_err(|err| err.to_string())?
         .join()
         .map_err(|_| "texture compression worker panicked".to_string())?
@@ -254,13 +240,7 @@ pub fn compress_mip(
 /// size for BC7/BC1/ASTC/ETC2). The added columns/rows replicate the
 /// rightmost/bottom-most logical pixel; runtime sampling is clamped to the
 /// original `(width, height)` extent so the padding never appears on screen.
-fn pad_to_block_alignment(
-    data: &[u8],
-    width: u32,
-    height: u32,
-    padded_width: u32,
-    padded_height: u32,
-) -> Vec<u8> {
+fn pad_to_block_alignment(data: &[u8], width: u32, height: u32, padded_width: u32, padded_height: u32) -> Vec<u8> {
     debug_assert!(padded_width >= width && padded_height >= height);
     debug_assert_eq!(data.len(), (width * height * 4) as usize);
     let mut out = vec![0u8; (padded_width * padded_height * 4) as usize];
@@ -390,11 +370,7 @@ pub fn compression_block_size(format: u32) -> Option<(u32, u32, u32)> {
 /// GPU creates a block-compressed texture only when its base extent is whole
 /// blocks, so `format` applies to such an extent and any other extent keeps
 /// its RGBA8 pixels.
-pub fn storable_texture_format(
-    format: TextureFormatOverride,
-    width: u32,
-    height: u32,
-) -> TextureFormatOverride {
+pub fn storable_texture_format(format: TextureFormatOverride, width: u32, height: u32) -> TextureFormatOverride {
     let whole_blocks = target_format(format)
         .and_then(|(format_id, _)| compression_block_size(format_id))
         .is_none_or(|(block_width, block_height, _)| {
@@ -494,9 +470,7 @@ pub fn bake_atex_texture(
         if is_srgb {
             encode_srgb(buf)
         } else {
-            buf.iter()
-                .map(|f| (f.clamp(0.0, 1.0) * 255.0).round() as u8)
-                .collect()
+            buf.iter().map(|f| (f.clamp(0.0, 1.0) * 255.0).round() as u8).collect()
         }
     };
 
@@ -566,10 +540,7 @@ pub fn bake_atex_texture(
         .map(|(data, mw, mh)| compress_mip(data, *mw, *mh, format, input_space))
         .collect::<Result<_, _>>()?;
 
-    let pixel_format = compressed_mips
-        .first()
-        .map(|m| m.format)
-        .unwrap_or(FORMAT_RGBA8);
+    let pixel_format = compressed_mips.first().map(|m| m.format).unwrap_or(FORMAT_RGBA8);
 
     let mip_count = compressed_mips.len() as u32;
     let mut atex: Vec<u8> = Vec::new();

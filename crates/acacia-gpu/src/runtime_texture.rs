@@ -138,12 +138,7 @@ impl Tex2DRegistry {
 
     /// Create a new runtime texture with the given dimensions and format.
     /// Returns `None` if width or height is zero.
-    pub fn create(
-        &mut self,
-        width: u32,
-        height: u32,
-        format: RuntimeTextureFormat,
-    ) -> Option<Handle<RuntimeTexture>> {
+    pub fn create(&mut self, width: u32, height: u32, format: RuntimeTextureFormat) -> Option<Handle<RuntimeTexture>> {
         if width == 0 || height == 0 {
             return None;
         }
@@ -176,11 +171,7 @@ impl Tex2DRegistry {
     }
 
     /// Destroy a runtime texture and its GPU backing texture, if any.
-    pub fn destroy_with_gpu_texture(
-        &mut self,
-        handle: Handle<RuntimeTexture>,
-        textures: &mut TextureStore,
-    ) -> bool {
+    pub fn destroy_with_gpu_texture(&mut self, handle: Handle<RuntimeTexture>, textures: &mut TextureStore) -> bool {
         let Ok(texture) = self.textures.remove(handle) else {
             return false;
         };
@@ -223,14 +214,7 @@ impl Tex2DRegistry {
         }
         let bpp = tex.format.bytes_per_pixel();
         let offset = ((y as usize) * (tex.width as usize) + (x as usize)) * bpp;
-        write_pixel(
-            &mut tex.cpu_buffer[offset..offset + bpp],
-            tex.format,
-            r,
-            g,
-            b,
-            a,
-        );
+        write_pixel(&mut tex.cpu_buffer[offset..offset + bpp], tex.format, r, g, b, a);
         tex.gpu_dirty = true;
         true
     }
@@ -244,10 +228,7 @@ impl Tex2DRegistry {
         }
         let bpp = tex.format.bytes_per_pixel();
         let offset = ((y as usize) * (tex.width as usize) + (x as usize)) * bpp;
-        Some(read_pixel(
-            &tex.cpu_buffer[offset..offset + bpp],
-            tex.format,
-        ))
+        Some(read_pixel(&tex.cpu_buffer[offset..offset + bpp], tex.format))
     }
 
     /// Replace the entire CPU buffer with raw pixel data. The data length must
@@ -293,9 +274,7 @@ impl Tex2DRegistry {
                             depth_or_array_layers: 1,
                         },
                         format: runtime_texture_format(tex.format),
-                        usage: TextureUsages::TEXTURE_BINDING
-                            | TextureUsages::COPY_DST
-                            | TextureUsages::COPY_SRC,
+                        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST | TextureUsages::COPY_SRC,
                         mip_level_count: 1,
                         sample_count: 1,
                         dimension: TextureDimension::D2,
@@ -404,12 +383,7 @@ fn read_pixel(buf: &[u8], format: RuntimeTextureFormat) -> [f32; 4] {
             buf[2] as f32 / 255.0,
             buf[3] as f32 / 255.0,
         ],
-        RuntimeTextureFormat::RGB8 => [
-            buf[0] as f32 / 255.0,
-            buf[1] as f32 / 255.0,
-            buf[2] as f32 / 255.0,
-            1.0,
-        ],
+        RuntimeTextureFormat::RGB8 => [buf[0] as f32 / 255.0, buf[1] as f32 / 255.0, buf[2] as f32 / 255.0, 1.0],
         RuntimeTextureFormat::RG8 => [buf[0] as f32 / 255.0, buf[1] as f32 / 255.0, 0.0, 1.0],
         RuntimeTextureFormat::R8 => [buf[0] as f32 / 255.0, 0.0, 0.0, 1.0],
         RuntimeTextureFormat::RGBA16F => [
@@ -418,18 +392,8 @@ fn read_pixel(buf: &[u8], format: RuntimeTextureFormat) -> [f32; 4] {
             f16_from_bytes(&buf[4..6]),
             f16_from_bytes(&buf[6..8]),
         ],
-        RuntimeTextureFormat::RG16F => [
-            f16_from_bytes(&buf[0..2]),
-            f16_from_bytes(&buf[2..4]),
-            0.0,
-            1.0,
-        ],
-        RuntimeTextureFormat::R32F => [
-            f32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]),
-            0.0,
-            0.0,
-            1.0,
-        ],
+        RuntimeTextureFormat::RG16F => [f16_from_bytes(&buf[0..2]), f16_from_bytes(&buf[2..4]), 0.0, 1.0],
+        RuntimeTextureFormat::R32F => [f32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]), 0.0, 0.0, 1.0],
     }
 }
 

@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use acacia_graph::{
-    DynamicPortPolicy, GraphCapabilities, GraphDocument, GraphEndpoint, GraphRegistryError,
-    GraphSchema, GraphSchemaProvider, GraphSchemaRegistry, GraphTypeDescriptor, GraphTypeRegistry,
-    NodeCapabilities, NodeKindDescriptor, NodeKindRegistry, RegisterOutcome, descriptor,
+    DynamicPortPolicy, GraphCapabilities, GraphDocument, GraphEndpoint, GraphRegistryError, GraphSchema,
+    GraphSchemaProvider, GraphSchemaRegistry, GraphTypeDescriptor, GraphTypeRegistry, NodeCapabilities,
+    NodeKindDescriptor, NodeKindRegistry, RegisterOutcome, descriptor,
 };
 
 fn type_descriptor(label: &str) -> GraphTypeDescriptor {
@@ -99,8 +99,8 @@ fn schema_registry_rejects_two_providers_for_one_domain() {
 #[test]
 fn instantiated_nodes_keep_schema_contracts_and_can_be_connected() {
     use acacia_graph::{
-        EdgeId, GraphEdge, GraphId, GraphValue, PortCapacity, PortDescriptor, PortDirection,
-        PortFlags, PortOrientation, PropertyDescriptor, validate_core,
+        EdgeId, GraphEdge, GraphId, GraphValue, PortCapacity, PortDescriptor, PortDirection, PortFlags,
+        PortOrientation, PropertyDescriptor, validate_core,
     };
 
     let mut definition = node_descriptor("Blend");
@@ -155,16 +155,11 @@ fn instantiated_nodes_keep_schema_contracts_and_can_be_connected() {
         assert_eq!(port.order, expected.order);
         assert_eq!(port.default_value, expected.default_value);
     }
-    first
-        .properties
-        .insert(weight.key.clone(), GraphValue::F64(0.25));
+    first.properties.insert(weight.key.clone(), GraphValue::F64(0.25));
     first.ports[0].default_value = Some(GraphValue::F64(1.0));
     assert_eq!(second.properties[&weight.key], GraphValue::F64(0.75));
     assert_eq!(second.ports[0].default_value, Some(GraphValue::F64(0.5)));
-    assert_eq!(
-        definition.ports[0].default_value,
-        Some(GraphValue::F64(0.5))
-    );
+    assert_eq!(definition.ports[0].default_value, Some(GraphValue::F64(0.5)));
 
     let mut graph = GraphDocument::new(GraphId::new(), descriptor("acacia.test").unwrap(), 1);
     graph.edges.push(GraphEdge {
@@ -253,10 +248,7 @@ fn instantiation_places_nodes_only_under_declared_semantic_parents() {
 
 #[test]
 fn instantiation_rejects_dynamic_ports_outside_the_dynamic_port_policy() {
-    use acacia_graph::{
-        NodeInstantiateError, PortCapacity, PortDescriptor, PortDirection, PortFlags,
-        PortOrientation,
-    };
+    use acacia_graph::{NodeInstantiateError, PortCapacity, PortDescriptor, PortDirection, PortFlags, PortOrientation};
 
     for (policy, input, output) in [
         (DynamicPortPolicy::None, false, false),
@@ -291,10 +283,7 @@ fn instantiation_rejects_dynamic_ports_outside_the_dynamic_port_policy() {
             })
         );
     }
-    for policy in [
-        DynamicPortPolicy::Inputs,
-        DynamicPortPolicy::InputsAndOutputs,
-    ] {
+    for policy in [DynamicPortPolicy::Inputs, DynamicPortPolicy::InputsAndOutputs] {
         definition.dynamic_ports = policy;
         let node = definition.instantiate([0.0; 2], None).unwrap();
         assert_eq!(node.ports.len(), 1);
@@ -336,38 +325,21 @@ fn a_nil_reference_is_a_reference_of_any_kind_that_names_nothing() {
     use acacia_core::AssetId;
     use acacia_graph::{GraphAssetValue, GraphId, GraphValue, NodeId, VariableId};
 
-    let asset = |asset| {
-        GraphValue::Asset(GraphAssetValue {
-            asset,
-            expected: None,
-        })
-    };
+    let asset = |asset| GraphValue::Asset(GraphAssetValue { asset, expected: None });
     for (nil, named) in [
         (asset(AssetId::NIL), asset(AssetId::new())),
-        (
-            GraphValue::Graph(GraphId::NIL),
-            GraphValue::Graph(GraphId::new()),
-        ),
-        (
-            GraphValue::Node(NodeId::NIL),
-            GraphValue::Node(NodeId::new()),
-        ),
+        (GraphValue::Graph(GraphId::NIL), GraphValue::Graph(GraphId::new())),
+        (GraphValue::Node(NodeId::NIL), GraphValue::Node(NodeId::new())),
         (
             GraphValue::Variable(VariableId::NIL),
             GraphValue::Variable(VariableId::new()),
         ),
     ] {
         assert!(nil.is_reference() && nil.is_nil_reference(), "{nil:?}");
-        assert!(
-            named.is_reference() && !named.is_nil_reference(),
-            "{named:?}"
-        );
+        assert!(named.is_reference() && !named.is_nil_reference(), "{named:?}");
     }
     for value in [GraphValue::String(String::new()), GraphValue::U64(0)] {
-        assert!(
-            !value.is_reference() && !value.is_nil_reference(),
-            "{value:?}"
-        );
+        assert!(!value.is_reference() && !value.is_nil_reference(), "{value:?}");
     }
 }
 
@@ -389,10 +361,7 @@ fn a_blank_stays_out_of_a_new_node_and_out_of_a_schema_that_declares_none() {
     let bare = serde_json::to_value(&property).unwrap();
     assert!(bare.get("blank").is_none(), "{bare}");
     assert!(bare.get("element").is_none(), "{bare}");
-    assert_eq!(
-        serde_json::from_value::<PropertyDescriptor>(bare).unwrap(),
-        property
-    );
+    assert_eq!(serde_json::from_value::<PropertyDescriptor>(bare).unwrap(), property);
 
     property.blank = Some(GraphValue::String(String::new()));
     property.element = Some(GraphValue::F64(1.0));
@@ -404,10 +373,5 @@ fn a_blank_stays_out_of_a_new_node_and_out_of_a_schema_that_declares_none() {
 
     let mut kind = node_descriptor("Holder");
     kind.properties = vec![property];
-    assert!(
-        kind.instantiate([0.0, 0.0], None)
-            .unwrap()
-            .properties
-            .is_empty()
-    );
+    assert!(kind.instantiate([0.0, 0.0], None).unwrap().properties.is_empty());
 }

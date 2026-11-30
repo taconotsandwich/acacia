@@ -1,6 +1,4 @@
-use super::common::{
-    action_id_from_ffi, action_id_to_ffi, lookup_action, lookup_action_value_type,
-};
+use super::common::{action_id_from_ffi, action_id_to_ffi, lookup_action, lookup_action_value_type};
 use super::user_access::read_user;
 use acacia_scripting_core::abi::utf8;
 use acacia_scripting_core::report;
@@ -16,11 +14,7 @@ use acacia_scripting_core::report;
 /// refused with the last error set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_find_action(
-    user_index: i32,
-    name_ptr: *const u8,
-    name_len: i32,
-) -> u64 {
+pub unsafe extern "C" fn acacia_input_find_action(user_index: i32, name_ptr: *const u8, name_len: i32) -> u64 {
     // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
     let name = match unsafe { utf8(name_ptr, name_len) } {
         Ok(name) => name,
@@ -29,11 +23,9 @@ pub unsafe extern "C" fn acacia_input_find_action(
             return 0;
         }
     };
-    read_user(user_index, |input, _user| {
-        match lookup_action(input, name) {
-            Some(id) => action_id_to_ffi(id),
-            None => 0,
-        }
+    read_user(user_index, |input, _user| match lookup_action(input, name) {
+        Some(id) => action_id_to_ffi(id),
+        None => 0,
     })
     .unwrap_or(0)
 }

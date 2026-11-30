@@ -4,8 +4,8 @@
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphChoice, GraphDiagnostic, GraphDocument, GraphElementId, GraphNode, GraphValue,
-    PropertyChoiceSource, PropertyDescriptor,
+    GraphChoice, GraphDiagnostic, GraphDocument, GraphElementId, GraphNode, GraphValue, PropertyChoiceSource,
+    PropertyDescriptor,
 };
 
 use super::schemas::GraphChoiceRequest;
@@ -24,10 +24,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         declared: &PropertyDescriptor,
         source: &PropertyChoiceSource,
     ) -> Vec<GraphEnumOption> {
-        let held = node
-            .properties
-            .get(&declared.reference.key)
-            .and_then(choice_text);
+        let held = node.properties.get(&declared.reference.key).and_then(choice_text);
         let choices = self
             .choice_request(node, source)
             .and_then(|request| self.graph().schemas.property_choices(&request))
@@ -82,11 +79,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         out
     }
 
-    fn asset_problem(
-        &self,
-        node: &GraphNode,
-        declared: &PropertyDescriptor,
-    ) -> Option<GraphDiagnostic> {
+    fn asset_problem(&self, node: &GraphNode, declared: &PropertyDescriptor) -> Option<GraphDiagnostic> {
         let held = match node.properties.get(&declared.reference.key)? {
             GraphValue::Asset(held) if held.asset != AssetId::NIL => held,
             _ => return None,
@@ -102,10 +95,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         if asset.lifecycle_state == AssetLifecycleState::SourceMissing {
             return Some(GraphDiagnostic::error(
                 "graph.asset_missing",
-                format!(
-                    "{name} references '{}', whose source is missing",
-                    asset.name
-                ),
+                format!("{name} references '{}', whose source is missing", asset.name),
             ));
         }
         // Until an import says what an asset is, its kind proves nothing.
@@ -143,10 +133,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
             answers.len() - 1
         });
         let name = &declared.display_name;
-        let held = node
-            .properties
-            .get(&declared.reference.key)
-            .and_then(choice_text);
+        let held = node.properties.get(&declared.reference.key).and_then(choice_text);
         match (answers[index].1.as_ref()?, held) {
             (Ok(_), None) => None,
             (Ok(choices), Some(held)) if choices.iter().any(|choice| choice.value == held) => None,
@@ -163,11 +150,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
 
     /// The question a sourced property asks; `None` while its node references
     /// no asset the project can read, when its value stays free text.
-    fn choice_request(
-        &self,
-        node: &GraphNode,
-        source: &PropertyChoiceSource,
-    ) -> Option<GraphChoiceRequest> {
+    fn choice_request(&self, node: &GraphNode, source: &PropertyChoiceSource) -> Option<GraphChoiceRequest> {
         let state = self.editor().editor_state();
         let files: Vec<_> = source
             .from

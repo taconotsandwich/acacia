@@ -73,10 +73,7 @@ pub(super) fn mutate(
         push_world_command(move |world| {
             if let Some(current) = world.get_component_mut::<Terrain2D>(entity) {
                 let mut updated = current.clone();
-                if change(&mut updated)
-                    .and_then(|()| updated.validate())
-                    .is_ok()
-                {
+                if change(&mut updated).and_then(|()| updated.validate()).is_ok() {
                     *current = updated;
                 }
             }

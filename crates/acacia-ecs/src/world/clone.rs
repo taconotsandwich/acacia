@@ -7,11 +7,7 @@ impl World {
 
     /// Clone a single entity without its children. Copies authored component
     /// data while leaving hierarchy edges and inherited activity to the caller.
-    pub(crate) fn clone_single_entity(
-        &mut self,
-        source: Entity,
-        component_type_ids: &[ComponentTypeId],
-    ) -> Entity {
+    pub(crate) fn clone_single_entity(&mut self, source: Entity, component_type_ids: &[ComponentTypeId]) -> Entity {
         let cloned = self.spawn();
         self.clone_components_onto(source, cloned, component_type_ids);
         cloned
@@ -22,9 +18,7 @@ impl World {
 
         let parent_type_id = ComponentTypeId::of::<Parent>();
         let children_type_id = ComponentTypeId::of::<Children>();
-        let (archetype_id, _) = self
-            .entity_location(source)
-            .expect("source entity is not alive");
+        let (archetype_id, _) = self.entity_location(source).expect("source entity is not alive");
         let archetype = self.archetypes.get(archetype_id);
 
         archetype
@@ -37,10 +31,7 @@ impl World {
             .collect()
     }
 
-    pub(crate) fn unclonable_component_name(
-        &self,
-        component_type_ids: &[ComponentTypeId],
-    ) -> Option<&'static str> {
+    pub(crate) fn unclonable_component_name(&self, component_type_ids: &[ComponentTypeId]) -> Option<&'static str> {
         component_type_ids.iter().copied().find_map(|type_id| {
             let info = self
                 .component_registry
@@ -59,10 +50,7 @@ impl World {
     /// `add_component_by_id` calls below materialize it into its archetype, so a
     /// caller that reserved an id up front (deferred instantiate) can have a
     /// prototype cloned onto that exact id.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a clone carries each component's enable bit"
-    )]
+    #[expect(clippy::disallowed_methods, reason = "a clone carries each component's enable bit")]
     pub(crate) fn clone_components_onto(
         &mut self,
         source: Entity,
@@ -78,9 +66,8 @@ impl World {
                 info.name
             };
             let staged = {
-                let (source_archetype_id, source_row) = self
-                    .entity_location(source)
-                    .expect("source entity is not alive");
+                let (source_archetype_id, source_row) =
+                    self.entity_location(source).expect("source entity is not alive");
                 let src_table = self.archetypes.get(source_archetype_id);
                 let Some(source_column) = src_table.get_owned_column(type_id) else {
                     continue;
@@ -98,9 +85,7 @@ impl World {
             let enabled = self.is_instance_enabled_by_id(source, type_id, 0);
             let _ = self.add_owned_component_by_id(cloned, type_id, staged);
             self.set_instance_enabled_by_id(cloned, type_id, 0, enabled);
-            let extras = self
-                .multi_instance_map
-                .clone_extras(source, cloned, type_id);
+            let extras = self.multi_instance_map.clone_extras(source, cloned, type_id);
             for _ in 0..extras {
                 self.fire_on_add_hooks(cloned, &[type_id]);
             }

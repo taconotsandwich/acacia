@@ -1,9 +1,6 @@
 use crate::culling::emitter_lod_inputs_3d;
 use crate::simulate::particle_simulate_3d;
-use crate::{
-    CpuParticleSystem3D, ParticleCollisionEvent3D, ParticleDeathEvent3D,
-    ParticleSystemFinishedEvent3D,
-};
+use crate::{CpuParticleSystem3D, ParticleCollisionEvent3D, ParticleDeathEvent3D, ParticleSystemFinishedEvent3D};
 use acacia_app::Time;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};

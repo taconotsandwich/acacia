@@ -7,9 +7,7 @@ fn coefficient_table_refuses_before_allocating_even_when_another_owner_has_it_ca
     let _retained = first.resample_bank().unwrap();
     let memory = AudioMemory::default();
     let bytes = PreparedBank::storage_bytes();
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), bytes - 1)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), bytes - 1).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
             Scratch::new(&memory),
@@ -52,10 +50,7 @@ fn prepared_coefficient_lease_outlives_the_memory_owner_and_releases_its_reserva
     let retained = cache.get(&budget).unwrap();
     let weak = Arc::downgrade(&retained);
     drop(cache);
-    assert_eq!(
-        budget.usage(None).reserved_bytes,
-        PreparedBank::storage_bytes()
-    );
+    assert_eq!(budget.usage(None).reserved_bytes, PreparedBank::storage_bytes());
     drop(retained);
     assert_eq!(budget.usage(None).reserved_bytes, 0);
     assert!(weak.upgrade().is_none());

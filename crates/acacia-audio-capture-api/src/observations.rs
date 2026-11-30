@@ -37,9 +37,7 @@ impl InputCaptureBuffer {
         let count = bytes / size_of::<u32>();
         let storage = crate::storage::reserve::<Self, AtomicU32>(count, memory)?;
         Ok(Self {
-            words: (0..bytes / size_of::<u32>())
-                .map(|_| AtomicU32::new(0))
-                .collect(),
+            words: (0..bytes / size_of::<u32>()).map(|_| AtomicU32::new(0)).collect(),
             claimed: AtomicUsize::new(0),
             missed: AtomicUsize::new(0),
             timeline,
@@ -69,14 +67,9 @@ impl InputCaptureBuffer {
             return;
         }
         let words = HEADER_WORDS.saturating_add(pcm.len());
-        let Ok(start) = self
-            .claimed
-            .try_update(Ordering::AcqRel, Ordering::Acquire, |start| {
-                start
-                    .checked_add(words)
-                    .filter(|end| *end <= self.words.len())
-            })
-        else {
+        let Ok(start) = self.claimed.try_update(Ordering::AcqRel, Ordering::Acquire, |start| {
+            start.checked_add(words).filter(|end| *end <= self.words.len())
+        }) else {
             self.missed.fetch_add(1, Ordering::Relaxed);
             return;
         };
@@ -106,8 +99,7 @@ impl InputCaptureBuffer {
             }
             let slots = &self.words[cursor..cursor + count];
             let read_pair = |pair: &[AtomicU32]| {
-                u64::from(pair[0].load(Ordering::Relaxed))
-                    | (u64::from(pair[1].load(Ordering::Relaxed)) << 32)
+                u64::from(pair[0].load(Ordering::Relaxed)) | (u64::from(pair[1].load(Ordering::Relaxed)) << 32)
             };
             let header = CaptureEventHeader {
                 kind: slots[1].load(Ordering::Relaxed),

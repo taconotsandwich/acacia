@@ -95,10 +95,7 @@ fn diamond_dag() {
     assert!(names[1..3].contains(&"b"));
     assert!(names[1..3].contains(&"c"));
 
-    assert_eq!(
-        compiled.recording_schedule.initial_dependencies,
-        vec![0, 1, 1, 2]
-    );
+    assert_eq!(compiled.recording_schedule.initial_dependencies, vec![0, 1, 1, 2]);
     assert_eq!(
         compiled.recording_schedule.dependents,
         vec![vec![1, 2], vec![3], vec![3], vec![]]
@@ -169,14 +166,8 @@ fn multiple_independent_passes() {
     assert_eq!(compiled.pass_order.len(), 3);
     // c must be last
     assert_eq!(compiled.pass_order[2], PassId(2));
-    assert_eq!(
-        compiled.recording_schedule.initial_dependencies,
-        vec![0, 0, 2]
-    );
-    assert_eq!(
-        compiled.recording_schedule.dependents,
-        vec![vec![2], vec![2], vec![]]
-    );
+    assert_eq!(compiled.recording_schedule.initial_dependencies, vec![0, 0, 2]);
+    assert_eq!(compiled.recording_schedule.dependents, vec![vec![2], vec![2], vec![]]);
     assert_eq!(compiled.recording_schedule.maximum_frontier_width, 2);
 }
 
@@ -207,10 +198,7 @@ fn later_writer_waits_for_all_prior_readers() {
     graph.set_output("swap");
 
     let compiled = graph.compile().unwrap();
-    assert_eq!(
-        compiled.recording_schedule.initial_dependencies,
-        vec![0, 1, 1, 3, 1]
-    );
+    assert_eq!(compiled.recording_schedule.initial_dependencies, vec![0, 1, 1, 3, 1]);
     assert_eq!(
         compiled.recording_schedule.dependents,
         vec![vec![1, 2, 3], vec![3], vec![3], vec![4], vec![]]
@@ -413,11 +401,7 @@ fn resource_lifetime_acquire_release_order() {
         .iter()
         .map(|id| graph.passes[id.0 as usize].name.as_str())
         .collect();
-    assert_eq!(
-        names,
-        vec!["pass1", "pass2", "pass3"],
-        "unexpected pass order"
-    );
+    assert_eq!(names, vec!["pass1", "pass2", "pass3"], "unexpected pass order");
 
     let pass1_idx = names.iter().position(|&n| n == "pass1").unwrap();
     let pass2_idx = names.iter().position(|&n| n == "pass2").unwrap();
@@ -427,10 +411,7 @@ fn resource_lifetime_acquire_release_order() {
     let lifetime = compiled.resource_lifetimes[&r_id];
 
     assert_eq!(lifetime.first_use, pass1_idx, "R must be acquired at pass1");
-    assert_eq!(
-        lifetime.last_use, pass2_idx,
-        "R must be released after pass2"
-    );
+    assert_eq!(lifetime.last_use, pass2_idx, "R must be released after pass2");
     assert!(
         lifetime.last_use < pass3_idx,
         "R must not be held through pass3 (last_use={}, pass3_idx={})",
@@ -494,11 +475,7 @@ fn conditional_pass_exclusion() {
         !names_without.contains(&"bloom_downsample"),
         "bloom_downsample must be eliminated when its output is not consumed"
     );
-    assert_eq!(
-        names_without.len(),
-        n_with - 1,
-        "exactly one pass should be eliminated"
-    );
+    assert_eq!(names_without.len(), n_with - 1, "exactly one pass should be eliminated");
 }
 
 #[test]

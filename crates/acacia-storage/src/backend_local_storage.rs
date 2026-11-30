@@ -16,15 +16,12 @@ impl LocalStorageBackend {
     }
 
     fn storage(&self) -> Result<web_sys::Storage, PersistenceError> {
-        let window = web_sys::window().ok_or_else(|| {
-            PersistenceError::InvalidData("browser window is unavailable".to_string())
-        })?;
+        let window = web_sys::window()
+            .ok_or_else(|| PersistenceError::InvalidData("browser window is unavailable".to_string()))?;
         window
             .local_storage()
             .map_err(|err| PersistenceError::InvalidData(format!("{err:?}")))?
-            .ok_or_else(|| {
-                PersistenceError::InvalidData("browser localStorage is unavailable".to_string())
-            })
+            .ok_or_else(|| PersistenceError::InvalidData("browser localStorage is unavailable".to_string()))
     }
 
     fn storage_key(&self, key: &str) -> Result<String, PersistenceError> {
@@ -124,9 +121,5 @@ fn sanitize_app_name(app_name: &str) -> String {
             out.push('_');
         }
     }
-    if out.is_empty() {
-        "acacia".to_string()
-    } else {
-        out
-    }
+    if out.is_empty() { "acacia".to_string() } else { out }
 }

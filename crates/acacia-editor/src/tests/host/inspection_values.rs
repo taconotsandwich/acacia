@@ -23,11 +23,7 @@ fn shape_host() -> (EditorFixture, String, EditorHostValue) {
                         "Mode",
                         "Mode",
                         FieldType::Enum {
-                            variants: vec![
-                                "Linear".to_string(),
-                                "Continuous".to_string(),
-                                "Broken".to_string(),
-                            ],
+                            variants: vec!["Linear".to_string(), "Continuous".to_string(), "Broken".to_string(),],
                             values: Vec::new(),
                         },
                     ),
@@ -66,10 +62,7 @@ fn stored_point(x: f64, y: f64, mode: &str, corner: bool) -> acacia_binary::Valu
     acacia_binary::Value::Table(acacia_binary::Table::from_iter([
         ("PositionX".to_string(), acacia_binary::Value::Float(x)),
         ("PositionY".to_string(), acacia_binary::Value::Float(y)),
-        (
-            "Mode".to_string(),
-            acacia_binary::Value::String(mode.to_string()),
-        ),
+        ("Mode".to_string(), acacia_binary::Value::String(mode.to_string())),
         ("Corner".to_string(), acacia_binary::Value::Boolean(corner)),
     ]))
 }
@@ -82,24 +75,15 @@ fn property_point(x: f64, y: f64, mode: &str, corner: bool) -> EditorHostValue {
             object([
                 (
                     "PositionX",
-                    object([
-                        ("kind", "Double".into()),
-                        ("doubleValue", EditorHostValue::F64(x)),
-                    ]),
+                    object([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(x))]),
                 ),
                 (
                     "PositionY",
-                    object([
-                        ("kind", "Double".into()),
-                        ("doubleValue", EditorHostValue::F64(y)),
-                    ]),
+                    object([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(y))]),
                 ),
                 (
                     "Mode",
-                    object([
-                        ("kind", "Enum".into()),
-                        ("textValue", mode.to_string().into()),
-                    ]),
+                    object([("kind", "Enum".into()), ("textValue", mode.to_string().into())]),
                 ),
                 (
                     "Corner",
@@ -110,11 +94,7 @@ fn property_point(x: f64, y: f64, mode: &str, corner: bool) -> EditorHostValue {
     ])
 }
 
-fn get_points(
-    host: &mut EditorFixture,
-    node_id: &str,
-    component: &EditorHostValue,
-) -> EditorHostValue {
+fn get_points(host: &mut EditorFixture, node_id: &str, component: &EditorHostValue) -> EditorHostValue {
     let response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetValue")
             .with_argument("node", node_id.to_string().into())
@@ -138,10 +118,7 @@ fn set_points(
             .with_argument("path", "Points".into())
             .with_argument(
                 "value",
-                object([
-                    ("kind", "Array".into()),
-                    ("items", EditorHostValue::List(points)),
-                ]),
+                object([("kind", "Array".into()), ("items", EditorHostValue::List(points))]),
             ),
     )
 }
@@ -188,10 +165,7 @@ fn set_value_writes_an_array_of_tables_and_undo_restores_it() {
     let items = list_field(&after, "items");
     assert_eq!(items.len(), 2);
     let second = object_field_value(&items[1], "fields");
-    assert_eq!(
-        f64_field(object_field_value(second, "PositionY"), "doubleValue"),
-        4.0
-    );
+    assert_eq!(f64_field(object_field_value(second, "PositionY"), "doubleValue"), 4.0);
     assert!(host.session.snapshot().can_undo);
 
     // A leaf that fails the scalar parse refuses the whole write.
@@ -214,10 +188,7 @@ fn set_value_writes_an_array_of_tables_and_undo_restores_it() {
         stored_points(&host),
         acacia_binary::Value::Array(vec![stored_point(0.0, 0.0, "Linear", true)])
     );
-    assert!(
-        !host.session.snapshot().can_undo,
-        "one SetValue is one undo step"
-    );
+    assert!(!host.session.snapshot().can_undo, "one SetValue is one undo step");
 }
 
 const TURRET: &str = "script://GameAssembly/Game.Turret";
@@ -259,9 +230,7 @@ impl crate::session::ComponentEditorHooks for TurretEditor {
 
 /// A host whose node `a` carries a turret script with a component editor.
 fn turret_host() -> EditorFixture {
-    let field = |name: &str| {
-        acacia_api_desc::FieldDescriptor::new(name, FieldType::I32).with_display_name(name)
-    };
+    let field = |name: &str| acacia_api_desc::FieldDescriptor::new(name, FieldType::I32).with_display_name(name);
     let mut turret = crate::state::ScriptBehaviorEntry::managed(
         "Game.Turret",
         "Turret",
@@ -301,10 +270,7 @@ fn turret_request(api: &str, path: &str) -> EditorHostRequest {
 }
 
 fn turret_count(value: i64) -> EditorHostValue {
-    object([
-        ("kind", "Int64".into()),
-        ("int64Value", EditorHostValue::I64(value)),
-    ])
+    object([("kind", "Int64".into()), ("int64Value", EditorHostValue::I64(value))])
 }
 
 fn stored_turret(host: &EditorFixture) -> (i64, i64) {
@@ -324,23 +290,17 @@ fn set_value_on_a_script_field_runs_its_component_editor_in_one_undo_step() {
     let get = host.dispatch(turret_request("GetValue", "Count"));
     assert_eq!(get.value, Some(turret_count(1)), "{get:?}");
 
-    let set =
-        host.dispatch(turret_request("SetValue", "Count").with_argument("value", turret_count(4)));
+    let set = host.dispatch(turret_request("SetValue", "Count").with_argument("value", turret_count(4)));
     assert!(set.is_success(), "{set:?}");
     assert_eq!(stored_turret(&host), (4, 8));
     let get = host.dispatch(turret_request("GetValue", "Doubled"));
     assert_eq!(get.value, Some(turret_count(8)), "{get:?}");
 
-    let refused =
-        host.dispatch(turret_request("SetValue", "Count").with_argument("value", turret_count(-3)));
+    let refused = host.dispatch(turret_request("SetValue", "Count").with_argument("value", turret_count(-3)));
     assert!(!refused.is_success(), "Validate refuses a negative count");
     assert_eq!(stored_turret(&host), (4, 8));
-    let structured = object([
-        ("kind", "Array".into()),
-        ("items", EditorHostValue::List(Vec::new())),
-    ]);
-    let nested =
-        host.dispatch(turret_request("SetValue", "Count").with_argument("value", structured));
+    let structured = object([("kind", "Array".into()), ("items", EditorHostValue::List(Vec::new()))]);
+    let nested = host.dispatch(turret_request("SetValue", "Count").with_argument("value", structured));
     assert!(!nested.is_success(), "a script field takes a single value");
     let missing = host.dispatch(turret_request("GetValue", "Count.x"));
     assert!(!missing.is_success(), "only top-level fields are reached");
@@ -348,10 +308,7 @@ fn set_value_on_a_script_field_runs_its_component_editor_in_one_undo_step() {
     let undo = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
     assert!(undo.is_success(), "{undo:?}");
     assert_eq!(stored_turret(&host), (1, 2));
-    assert!(
-        !host.session.snapshot().can_undo,
-        "one SetValue is one undo step"
-    );
+    assert!(!host.session.snapshot().can_undo, "one SetValue is one undo step");
 }
 
 /// GetValue and SetValue speak a script enum field's names; the script holds
@@ -364,16 +321,10 @@ fn a_script_enum_field_speaks_names_and_stores_values() {
         "values": [5, -3],
     }))
     .unwrap();
-    let mut mover = crate::state::ScriptBehaviorEntry::managed(
-        "Game.Mover",
-        "Mover",
-        1,
-        0,
-        crate::state::ScriptDimension::General,
-    )
-    .unwrap();
-    mover.descriptor.fields =
-        vec![acacia_api_desc::FieldDescriptor::new("Mode", mode_type).with_display_name("Mode")];
+    let mut mover =
+        crate::state::ScriptBehaviorEntry::managed("Game.Mover", "Mover", 1, 0, crate::state::ScriptDimension::General)
+            .unwrap();
+    mover.descriptor.fields = vec![acacia_api_desc::FieldDescriptor::new("Mode", mode_type).with_display_name("Mode")];
     let mut state = EditorState::default();
     state.set_script_behavior_manifest(vec![mover], None);
     let mut node = Node::new("a", "A");
@@ -399,12 +350,7 @@ fn a_script_enum_field_speaks_names_and_stores_values() {
             )
             .with_argument("path", "Mode".into())
     };
-    let enum_value = |name: &str| {
-        object([
-            ("kind", "Enum".into()),
-            ("textValue", name.to_string().into()),
-        ])
-    };
+    let enum_value = |name: &str| object([("kind", "Enum".into()), ("textValue", name.to_string().into())]);
     let stored = |host: &EditorFixture| {
         host.session.snapshot().nodes[0].scripts["Game.Mover"]
             .get("Mode")

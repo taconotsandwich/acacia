@@ -19,10 +19,7 @@ use super::{SIZE, bare_mixed_app_with, loaded, render};
 
 pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
     let half = 32.0;
-    app.world
-        .get_component_mut::<Camera3D>(camera3d)
-        .unwrap()
-        .projection = Projection::Orthographic {
+    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().projection = Projection::Orthographic {
         left: -half,
         right: half,
         bottom: -half,
@@ -30,9 +27,7 @@ pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
         near: 0.1,
         far: 1000.0,
     };
-    *app.world
-        .get_component_mut::<GlobalTransform3D>(camera3d)
-        .unwrap() = GlobalTransform3D {
+    *app.world.get_component_mut::<GlobalTransform3D>(camera3d).unwrap() = GlobalTransform3D {
         position: Vec3::new(0.0, 0.0, 111.0),
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
@@ -57,8 +52,7 @@ fn spawn_blue_quad(app: &mut App) {
         },
     );
     app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world
-        .register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     let quad = app.world.spawn();
     app.world.add_component(
         quad,

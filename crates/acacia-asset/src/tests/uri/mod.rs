@@ -11,10 +11,7 @@ fn project_key_round_trips() {
 #[test]
 fn parser_rejects_noncanonical_project_spellings() {
     let from_constructor = AssetKey::project("/textures\\rock.png").unwrap();
-    assert_eq!(
-        from_constructor.as_str(),
-        "project://assets/textures/rock.png"
-    );
+    assert_eq!(from_constructor.as_str(), "project://assets/textures/rock.png");
     assert!(matches!(
         AssetKey::parse("project://assets/./textures//rock.png"),
         Err(AssetUriError::NonCanonical(_))
@@ -93,10 +90,7 @@ fn rejects_path_traversal() {
 fn resolves_project_uri() {
     let root = Path::new("/home/user/my_project");
     let result = resolve_assets_uri(root, "project://assets/textures/grass.png").unwrap();
-    assert_eq!(
-        result,
-        PathBuf::from("/home/user/my_project/assets/textures/grass.png")
-    );
+    assert_eq!(result, PathBuf::from("/home/user/my_project/assets/textures/grass.png"));
 }
 
 #[test]

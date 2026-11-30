@@ -38,14 +38,8 @@ fn the_fast_transform_matches_the_direct_sum() {
     InverseFft2::new(size).run(&mut transformed);
 
     for (actual, (re, im)) in transformed.iter().zip(expected) {
-        assert!(
-            (f64::from(actual.re) - re).abs() < 1e-4,
-            "{actual:?} against {re}"
-        );
-        assert!(
-            (f64::from(actual.im) - im).abs() < 1e-4,
-            "{actual:?} against {im}"
-        );
+        assert!((f64::from(actual.re) - re).abs() < 1e-4, "{actual:?} against {re}");
+        assert!((f64::from(actual.im) - im).abs() < 1e-4, "{actual:?} against {im}");
     }
 }
 

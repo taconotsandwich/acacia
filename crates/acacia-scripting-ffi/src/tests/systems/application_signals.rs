@@ -30,15 +30,7 @@ fn add_signal_script(
 ) {
     let mask = CallbackMask(mask_bits);
     register_script_type(world, script_type_id, "Signal", mask);
-    add_script(
-        world,
-        entity,
-        script_type_id,
-        gc_handle,
-        mask,
-        started,
-        enabled,
-    );
+    add_script(world, entity, script_type_id, gc_handle, mask, started, enabled);
 }
 
 #[test]
@@ -87,30 +79,10 @@ fn a_signal_skips_unstarted_and_disabled_scripts() {
     let unstarted = world.spawn();
     let disabled = world.spawn();
     add_signal_script(&mut world, live, ScriptTypeId(93), 930, GAINED, true, true);
-    add_signal_script(
-        &mut world,
-        unstarted,
-        ScriptTypeId(94),
-        940,
-        GAINED,
-        false,
-        true,
-    );
-    add_signal_script(
-        &mut world,
-        disabled,
-        ScriptTypeId(95),
-        950,
-        GAINED,
-        true,
-        false,
-    );
+    add_signal_script(&mut world, unstarted, ScriptTypeId(94), 940, GAINED, false, true);
+    add_signal_script(&mut world, disabled, ScriptTypeId(95), 950, GAINED, true, false);
 
-    script_application_signal(
-        &mut world,
-        ScriptDispatchControl::ApplicationFocusGained,
-        GAINED,
-    );
+    script_application_signal(&mut world, ScriptDispatchControl::ApplicationFocusGained, GAINED);
 
     assert_eq!(
         signal_calls(),
@@ -189,9 +161,7 @@ fn focus_signals_follow_the_edges_of_application_focus() {
     app.update();
     assert!(signal_calls().is_empty(), "a headless app never held focus");
 
-    app.world
-        .resource_mut::<ApplicationFocus>()
-        .set_focused(true);
+    app.world.resource_mut::<ApplicationFocus>().set_focused(true);
     app.update();
     app.update();
     assert_eq!(
@@ -200,9 +170,7 @@ fn focus_signals_follow_the_edges_of_application_focus() {
         "gained fires on the zero-to-focused edge, once"
     );
 
-    app.world
-        .resource_mut::<ApplicationFocus>()
-        .set_focused(false);
+    app.world.resource_mut::<ApplicationFocus>().set_focused(false);
     app.update();
     app.update();
     assert_eq!(

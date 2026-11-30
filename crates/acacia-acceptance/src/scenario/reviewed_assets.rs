@@ -1,8 +1,6 @@
 use std::collections::BTreeSet;
 
-use crate::{
-    AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation,
-};
+use crate::{AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation};
 
 mod graph;
 mod reload;
@@ -23,9 +21,7 @@ impl AssetScenario {
             "asset-sync-async-parity-001" => Ok(Self::GraphParity),
             "asset-reload-loader-selection-001" => Ok(Self::ReloadSelection),
             "asset-failed-reload-preservation-001" => Ok(Self::ReloadFailure),
-            other => Err(format!(
-                "reviewed asset binding does not own scenario `{other}`"
-            )),
+            other => Err(format!("reviewed asset binding does not own scenario `{other}`")),
         }
     }
 
@@ -116,27 +112,18 @@ impl AcceptanceWorld {
         let adapter = self.scope.asset_server()?;
         let result = match scenario {
             AssetScenario::GraphParity => AssetResult::Graph(graph::execute(adapter)?),
-            AssetScenario::ReloadSelection => {
-                AssetResult::ReloadSelection(reload::execute_selection(adapter)?)
-            }
-            AssetScenario::ReloadFailure => {
-                AssetResult::ReloadFailure(reload::execute_failure(adapter)?)
-            }
+            AssetScenario::ReloadSelection => AssetResult::ReloadSelection(reload::execute_selection(adapter)?),
+            AssetScenario::ReloadFailure => AssetResult::ReloadFailure(reload::execute_failure(adapter)?),
         };
         self.reviewed_assets.result = Some(result);
         Ok(())
     }
 
-    pub fn record_reviewed_asset_then(
-        &mut self,
-        assertion: ReviewedAssetAssertion,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_asset_then(&mut self, assertion: ReviewedAssetAssertion) -> Result<(), String> {
         let observations = self.reviewed_asset_observations(assertion)?;
         for (id, unit, value) in observations {
             if !self.reviewed_assets.recorded.insert(id.to_owned()) {
-                return Err(format!(
-                    "reviewed asset observation `{id}` was recorded more than once"
-                ));
+                return Err(format!("reviewed asset observation `{id}` was recorded more than once"));
             }
             self.scope.record_observation(ObservedObservation::new(
                 ObservationId::parse(id).map_err(|error| error.to_string())?,
@@ -163,9 +150,7 @@ impl AcceptanceWorld {
                     (
                         "sync.graph",
                         ObservationUnit::Unitless,
-                        ObservationValue::Text(
-                            "exact reviewed diamond dependency graph".to_owned(),
-                        ),
+                        ObservationValue::Text("exact reviewed diamond dependency graph".to_owned()),
                     ),
                     (
                         "sync.payloads",
@@ -185,9 +170,7 @@ impl AcceptanceWorld {
                     (
                         "async.graph",
                         ObservationUnit::Unitless,
-                        ObservationValue::Text(
-                            "exact reviewed diamond dependency graph".to_owned(),
-                        ),
+                        ObservationValue::Text("exact reviewed diamond dependency graph".to_owned()),
                     ),
                     (
                         "async.payloads",
@@ -212,14 +195,12 @@ impl AcceptanceWorld {
                     "sync-async.full-projection",
                     ObservationUnit::Unitless,
                     ObservationValue::Text(
-                        "sync and async graph, payload, handle-state, and dependency projections are identical".to_owned(),
+                        "sync and async graph, payload, handle-state, and dependency projections are identical"
+                            .to_owned(),
                     ),
                 )])
             }
-            (
-                ReviewedAssetAssertion::ReloadSelectionState,
-                AssetResult::ReloadSelection(result),
-            ) => {
+            (ReviewedAssetAssertion::ReloadSelectionState, AssetResult::ReloadSelection(result)) => {
                 result.validate_state()?;
                 Ok(vec![
                     (
@@ -234,10 +215,7 @@ impl AcceptanceWorld {
                     ),
                 ])
             }
-            (
-                ReviewedAssetAssertion::ReloadSelectionEvents,
-                AssetResult::ReloadSelection(result),
-            ) => {
+            (ReviewedAssetAssertion::ReloadSelectionEvents, AssetResult::ReloadSelection(result)) => {
                 result.validate_events()?;
                 Ok(vec![
                     (
@@ -258,7 +236,8 @@ impl AcceptanceWorld {
                     "reload.error",
                     ObservationUnit::Unitless,
                     ObservationValue::Text(
-                        "TypeMismatch with exact asset ID, requested Text, and actual incompatible replacement type".to_owned(),
+                        "TypeMismatch with exact asset ID, requested Text, and actual incompatible replacement type"
+                            .to_owned(),
                     ),
                 )])
             }

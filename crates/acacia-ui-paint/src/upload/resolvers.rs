@@ -68,12 +68,10 @@ impl<'a> UiImageResolveContext<'a> {
     /// the texture is reported as "not resident", which is what a caller does
     /// with it anyway.
     pub fn upload_texture(&mut self, image: &Texture) -> bool {
-        match self.gpu_buffers.ensure_image_source_texture(
-            self.gpu,
-            self.pipeline_res,
-            self.source,
-            image,
-        ) {
+        match self
+            .gpu_buffers
+            .ensure_image_source_texture(self.gpu, self.pipeline_res, self.source, image)
+        {
             Ok(resident) => resident,
             Err(error) => {
                 tracing::warn!(%error, key = self.key(), "failed to upload a UI image");

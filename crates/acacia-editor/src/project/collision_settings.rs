@@ -15,18 +15,15 @@ pub(super) fn edit_preset(
         .strip_prefix("presets[")
         .and_then(|tail| tail.split_once("]."))
         .ok_or_else(|| invalid("invalid preset field".into()))?;
-    let index = index
-        .parse::<usize>()
-        .map_err(|error| invalid(error.to_string()))?;
-    let file = super::paths::open_project_dir_from_state(state)?
-        .join("settings/project/collision.acaciadata");
+    let index = index.parse::<usize>().map_err(|error| invalid(error.to_string()))?;
+    let file = super::paths::open_project_dir_from_state(state)?.join("settings/project/collision.acaciadata");
     let before = match std::fs::read(&file) {
         Ok(bytes) => Some(bytes),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => return Err(error.into()),
     };
-    let source = std::str::from_utf8(before.as_deref().unwrap_or_default())
-        .map_err(|error| invalid(error.to_string()))?;
+    let source =
+        std::str::from_utf8(before.as_deref().unwrap_or_default()).map_err(|error| invalid(error.to_string()))?;
     let mut doc: toml_edit::DocumentMut = source
         .parse()
         .map_err(|error: toml_edit::TomlError| invalid(error.to_string()))?;
@@ -52,10 +49,7 @@ pub(super) fn edit_preset(
                 "Custom is reserved for filters that do not match a preset".into(),
             ));
         }
-        if !name.is_empty()
-            && presets.contains_key(name)
-            && names.get(index).map(String::as_str) != Some(name)
-        {
+        if !name.is_empty() && presets.contains_key(name) && names.get(index).map(String::as_str) != Some(name) {
             return Err(invalid("preset already exists".into()));
         }
         let value = names
@@ -71,12 +65,8 @@ pub(super) fn edit_preset(
             presets.insert(name, value);
         }
     } else if matches!(key, "membership" | "mask") {
-        let name = names
-            .get(index)
-            .ok_or_else(|| invalid("preset is missing".into()))?;
-        let bits = input
-            .parse::<u32>()
-            .map_err(|error| invalid(error.to_string()))?;
+        let name = names.get(index).ok_or_else(|| invalid("preset is missing".into()))?;
+        let bits = input.parse::<u32>().map_err(|error| invalid(error.to_string()))?;
         presets
             .get_mut(name)
             .and_then(toml_edit::Item::as_table_like_mut)
@@ -85,10 +75,8 @@ pub(super) fn edit_preset(
     } else {
         return Err(invalid("unknown preset field".into()));
     }
-    let table: acacia_binary::Table =
-        toml::from_str(&doc.to_string()).map_err(|error| invalid(error.to_string()))?;
-    acacia_app::CollisionSettings::from_settings_table(&table)
-        .map_err(|error| invalid(error.to_string()))?;
+    let table: acacia_binary::Table = toml::from_str(&doc.to_string()).map_err(|error| invalid(error.to_string()))?;
+    acacia_app::CollisionSettings::from_settings_table(&table).map_err(|error| invalid(error.to_string()))?;
     let after = doc.to_string().into_bytes();
     acacia_project::classification::apply_changes(
         &[acacia_project::classification::FileChange {

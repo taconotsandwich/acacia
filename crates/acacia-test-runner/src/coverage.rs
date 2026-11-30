@@ -1,9 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_test::{FailureKind, TestFailure};
-use acacia_validation::{
-    CatalogCompleteness, RequirementCriticality, RequirementId, ValidationCatalog,
-};
+use acacia_validation::{CatalogCompleteness, RequirementCriticality, RequirementId, ValidationCatalog};
 use serde::{Deserialize, Serialize};
 
 use crate::TestRunReport;
@@ -25,10 +23,7 @@ pub(super) fn read_catalog(path: &std::path::Path) -> Result<ValidationCatalog, 
     Ok(catalog)
 }
 
-pub fn write_coverage_json(
-    report: &ContractCoverageReport,
-    path: &std::path::Path,
-) -> std::io::Result<()> {
+pub fn write_coverage_json(report: &ContractCoverageReport, path: &std::path::Path) -> std::io::Result<()> {
     let bytes = serde_json::to_vec_pretty(report).map_err(std::io::Error::other)?;
     std::fs::write(path, bytes)
 }
@@ -65,8 +60,7 @@ impl ContractCoverageReport {
         self.requirements
             .iter()
             .filter(|coverage| {
-                coverage.criticality != RequirementCriticality::Advisory
-                    && coverage.passing_cases.is_empty()
+                coverage.criticality != RequirementCriticality::Advisory && coverage.passing_cases.is_empty()
             })
             .map(|coverage| &coverage.requirement_id)
             .collect()
@@ -81,21 +75,13 @@ impl ContractCoverageReport {
         if !self.unknown_claims.is_empty() {
             issues.push(format!(
                 "unknown Covers contracts: {}",
-                self.unknown_claims
-                    .keys()
-                    .cloned()
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                self.unknown_claims.keys().cloned().collect::<Vec<_>>().join(", ")
             ));
         }
         if !missing.is_empty() {
             issues.push(format!(
                 "required contracts without passing tests: {}",
-                missing
-                    .iter()
-                    .map(|id| id.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                missing.iter().map(|id| id.as_str()).collect::<Vec<_>>().join(", ")
             ));
         }
         Err(TestFailure::new(FailureKind::Assertion, issues.join("; ")))

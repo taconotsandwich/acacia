@@ -29,9 +29,7 @@ impl Resource for AnimationInspectionRecorder {}
 
 impl AnimationInspectionRecorder {
     pub fn animators(&self) -> impl Iterator<Item = (Uuid, &AnimatorInspection)> {
-        self.animators
-            .iter()
-            .map(|(entity, inspection)| (*entity, inspection))
+        self.animators.iter().map(|(entity, inspection)| (*entity, inspection))
     }
 
     pub fn animator(&self, entity: Uuid) -> Option<&AnimatorInspection> {
@@ -78,9 +76,7 @@ fn observe_transitions(
     for now in current {
         let before = previous.iter().find(|before| before.channel == now.channel);
         let continues = before.is_some_and(|before| {
-            before.from_state == now.from_state
-                && before.to_state == now.to_state
-                && now.progress >= before.progress
+            before.from_state == now.from_state && before.to_state == now.to_state && now.progress >= before.progress
         });
         if continues {
             continue;
@@ -109,25 +105,13 @@ fn observe_transitions(
 
 /// Start recording in `app`, after the frame's animation has run.
 pub fn install_animation_inspection(app: &mut App) {
-    if app
-        .world
-        .get_resource::<AnimationInspectionRecorder>()
-        .is_none()
-    {
+    if app.world.get_resource::<AnimationInspectionRecorder>().is_none() {
         app.add_resource(AnimationInspectionRecorder::default());
     }
-    app.schedule.upsert_exclusive_system(
-        Phase::EarlyUpdate,
-        animation_key(11),
-        PREPARE_SYSTEM,
-        prepare_animators,
-    );
-    app.schedule.upsert_exclusive_system(
-        Phase::LateUpdate,
-        animation_key(10),
-        RECORD_SYSTEM,
-        record_animators,
-    );
+    app.schedule
+        .upsert_exclusive_system(Phase::EarlyUpdate, animation_key(11), PREPARE_SYSTEM, prepare_animators);
+    app.schedule
+        .upsert_exclusive_system(Phase::LateUpdate, animation_key(10), RECORD_SYSTEM, record_animators);
     app.schedule
         .configure_set_order(Phase::LateUpdate, "AnimationFrameDemand", RECORD_SYSTEM);
 }
@@ -149,9 +133,7 @@ fn prepare_animators(world: &mut World) {
 
 fn record_animators(world: &mut World) {
     prepare_animators(world);
-    let frame = world
-        .get_resource::<Time>()
-        .map_or(0, |time| time.frame_count());
+    let frame = world.get_resource::<Time>().map_or(0, |time| time.frame_count());
     let mut current = BTreeMap::new();
     {
         let world = &*world;
@@ -165,12 +147,7 @@ fn record_animators(world: &mut World) {
             let snapshot = debug.as_ref().and_then(|debug| debug.snapshot());
             current.insert(
                 id,
-                AnimatorInspection::read(
-                    animator,
-                    snapshot,
-                    server.as_deref(),
-                    recorder.animators.get(&id),
-                ),
+                AnimatorInspection::read(animator, snapshot, server.as_deref(), recorder.animators.get(&id)),
             );
         });
     }

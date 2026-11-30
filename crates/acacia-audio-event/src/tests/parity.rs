@@ -309,11 +309,7 @@ fn asset(h: &mut Harness, path: &str, data: AudioEventDefinition) -> Arc<AudioEv
 /// An event asset `path` playing a tone of the same name.
 fn leaf(h: &mut Harness, path: &str, amplitude: f32) {
     tone(h, path, amplitude);
-    asset(
-        h,
-        path,
-        named(path, Instrument::Single { clip: path.into() }),
-    );
+    asset(h, path, named(path, Instrument::Single { clip: path.into() }));
 }
 
 fn begin(h: &mut Harness, data: Arc<AudioEventDefinition>) -> AudioEventId {

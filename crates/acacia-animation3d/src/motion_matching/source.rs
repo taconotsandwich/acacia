@@ -40,11 +40,7 @@ pub struct MotionDatabaseRetarget {
 }
 
 impl MotionDatabaseSource {
-    pub fn new(
-        skeleton: AssetId,
-        config: MotionDatabaseBuildConfig,
-        clips: Vec<MotionDatabaseClip>,
-    ) -> Self {
+    pub fn new(skeleton: AssetId, config: MotionDatabaseBuildConfig, clips: Vec<MotionDatabaseClip>) -> Self {
         Self {
             type_name: MotionDatabase::TYPE_NAME.into(),
             schema: MOTION_DATABASE_SOURCE_SCHEMA.into(),
@@ -55,9 +51,7 @@ impl MotionDatabaseSource {
     }
 
     pub fn validate_header(&self) -> Result<(), MotionDatabaseBuildError> {
-        if self.type_name != MotionDatabase::TYPE_NAME
-            || self.schema != MOTION_DATABASE_SOURCE_SCHEMA
-        {
+        if self.type_name != MotionDatabase::TYPE_NAME || self.schema != MOTION_DATABASE_SOURCE_SCHEMA {
             return Err(MotionDatabaseBuildError::Header);
         }
         Ok(())

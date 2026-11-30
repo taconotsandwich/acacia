@@ -19,21 +19,11 @@ pub(super) fn collect(
     case: Option<&str>,
     raw: &Path,
 ) -> Result<Batch, String> {
-    collect_inner(target, program, case, raw).map_err(|error| {
-        format!(
-            "{}: program {}: {error}",
-            target.id,
-            program.executable.display()
-        )
-    })
+    collect_inner(target, program, case, raw)
+        .map_err(|error| format!("{}: program {}: {error}", target.id, program.executable.display()))
 }
 
-fn collect_inner(
-    target: &BenchmarkTarget,
-    program: &Program,
-    case: Option<&str>,
-    raw: &Path,
-) -> Result<Batch, String> {
+fn collect_inner(target: &BenchmarkTarget, program: &Program, case: Option<&str>, raw: &Path) -> Result<Batch, String> {
     fs::create_dir_all(raw).map_err(|e| format!("create raw directory {}: {e}", raw.display()))?;
     if !program.executable.is_file() {
         return Err(format!(
@@ -113,8 +103,7 @@ fn collect_inner(
         row(&mut batch, case.into(), metric, instructions as f64)?;
         if result_file.is_file() {
             measurements(
-                &fs::read(&result_file)
-                    .map_err(|e| format!("read {}: {e}", result_file.display()))?,
+                &fs::read(&result_file).map_err(|e| format!("read {}: {e}", result_file.display()))?,
                 &mut batch,
             )?;
         }
@@ -133,11 +122,7 @@ fn collect_inner(
     normalize(target, &mut batch)?;
     for sample in &mut batch.samples {
         if let Some(error) = &mut sample.failed {
-            *error = format!(
-                "{}: program {}: {error}",
-                target.id,
-                program.executable.display()
-            );
+            *error = format!("{}: program {}: {error}", target.id, program.executable.display());
         }
     }
     reduce_time_observations(target, &mut batch);
@@ -146,11 +131,7 @@ fn collect_inner(
 
 fn callgrind(target: &BenchmarkTarget, raw: &Path, executable: &Path) -> Command {
     let mut command = Command::new("valgrind");
-    command.args([
-        "--tool=callgrind",
-        "--instr-atstart=no",
-        "--error-exitcode=3",
-    ]);
+    command.args(["--tool=callgrind", "--instr-atstart=no", "--error-exitcode=3"]);
     if target.runner == Runner::DotnetCallgrind {
         // With W^X the .NET runtime patches code through a second, file-backed
         // mapping. Valgrind only checks file-backed code for self-modification
@@ -158,10 +139,7 @@ fn callgrind(target: &BenchmarkTarget, raw: &Path, executable: &Path) -> Command
         command.arg("--smc-check=all");
     }
     command
-        .arg(format!(
-            "--callgrind-out-file={}/callgrind.%p",
-            raw.display()
-        ))
+        .arg(format!("--callgrind-out-file={}/callgrind.%p", raw.display()))
         .arg(executable);
     command
 }
@@ -178,21 +156,15 @@ fn normalize(target: &BenchmarkTarget, batch: &mut Batch) -> Result<(), String> 
 
 fn instruction_total(directory: &Path) -> Result<u64, String> {
     let mut total = 0_u64;
-    for entry in fs::read_dir(directory)
-        .map_err(|e| format!("read Callgrind directory {}: {e}", directory.display()))?
+    for entry in
+        fs::read_dir(directory).map_err(|e| format!("read Callgrind directory {}: {e}", directory.display()))?
     {
-        let entry =
-            entry.map_err(|e| format!("read Callgrind entry in {}: {e}", directory.display()))?;
-        if !entry
-            .file_name()
-            .to_string_lossy()
-            .starts_with("callgrind.")
-        {
+        let entry = entry.map_err(|e| format!("read Callgrind entry in {}: {e}", directory.display()))?;
+        if !entry.file_name().to_string_lossy().starts_with("callgrind.") {
             continue;
         }
         let path = entry.path();
-        let content = fs::read_to_string(&path)
-            .map_err(|e| format!("read Callgrind input {}: {e}", path.display()))?;
+        let content = fs::read_to_string(&path).map_err(|e| format!("read Callgrind input {}: {e}", path.display()))?;
         let events = content
             .lines()
             .find_map(|line| line.strip_prefix("events:"))
@@ -222,9 +194,7 @@ fn measurements(output: &[u8], batch: &mut Batch) -> Result<(), String> {
     for line in String::from_utf8_lossy(output).lines() {
         let value: Value = serde_json::from_str(line).map_err(|e| e.to_string())?;
         if let Some(context) = value["context"].as_str() {
-            let text = value["value"]
-                .as_str()
-                .ok_or("context value must be a string")?;
+            let text = value["value"].as_str().ok_or("context value must be a string")?;
             if batch
                 .context
                 .insert(context.into(), text.into())
@@ -235,8 +205,7 @@ fn measurements(output: &[u8], batch: &mut Batch) -> Result<(), String> {
             continue;
         }
         let id = value["case"].as_str().ok_or("measurement case missing")?;
-        let metric: Metric =
-            serde_json::from_value(value["metric"].clone()).map_err(|e| e.to_string())?;
+        let metric: Metric = serde_json::from_value(value["metric"].clone()).map_err(|e| e.to_string())?;
         let reason = value["inconclusive"].as_str();
         let failed = value["failed"].as_str();
         if let Some(number) = value["value"].as_f64() {
@@ -297,12 +266,7 @@ fn counters(target: &BenchmarkTarget, output: &[u8], batch: &mut Batch) -> Resul
     }
 }
 
-fn counter_metric(
-    target: &BenchmarkTarget,
-    case: &str,
-    unit: &str,
-    fallback: &Metric,
-) -> Result<Metric, String> {
+fn counter_metric(target: &BenchmarkTarget, case: &str, unit: &str, fallback: &Metric) -> Result<Metric, String> {
     let declared = target
         .bounds
         .iter()
@@ -320,8 +284,7 @@ fn counter_metric(
                 .case_metrics
                 .iter()
                 .filter(|(id, metric)| {
-                    (case == id.as_str() || case.starts_with(&format!("{id}.")))
-                        && metric.unit() == Some(unit)
+                    (case == id.as_str() || case.starts_with(&format!("{id}."))) && metric.unit() == Some(unit)
                 })
                 .max_by_key(|(id, _)| id.len())
                 .map(|(_, metric)| metric),
@@ -371,8 +334,7 @@ fn reduce_time_observations(target: &BenchmarkTarget, batch: &mut Batch) {
                 .find(|bound| bound.case == sample.id && bound.metric == sample.metric);
             let violation = sample.values.iter().copied().find(|value| {
                 bound.is_some_and(|bound| {
-                    bound.minimum.is_some_and(|min| *value < min)
-                        || bound.maximum.is_some_and(|max| *value > max)
+                    bound.minimum.is_some_and(|min| *value < min) || bound.maximum.is_some_and(|max| *value > max)
                 })
             });
             let mean = sample.values.iter().sum::<f64>() / sample.values.len() as f64;

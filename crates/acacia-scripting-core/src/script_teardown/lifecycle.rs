@@ -78,21 +78,15 @@ pub fn fire_script_teardown(world: &mut World, entity: Entity, script_type_id: u
         return;
     }
 
-    with_script_attachment_retiring(
-        world,
-        entity,
-        script_type_id,
-        attachment_identity,
-        move |world| {
-            dispatch_entity_script_teardown(
-                world,
-                EntityScriptTeardown {
-                    disable: was_lifecycle_active.then_some(entry).into_iter().collect(),
-                    destroy: vec![entry],
-                },
-            );
-        },
-    );
+    with_script_attachment_retiring(world, entity, script_type_id, attachment_identity, move |world| {
+        dispatch_entity_script_teardown(
+            world,
+            EntityScriptTeardown {
+                disable: was_lifecycle_active.then_some(entry).into_iter().collect(),
+                destroy: vec![entry],
+            },
+        );
+    });
 }
 
 fn dispatch_entity_script_teardown(world: &mut World, teardown: EntityScriptTeardown) {
@@ -168,13 +162,7 @@ pub fn collect_entity_script_teardown(world: &World, entity: Entity) -> EntitySc
         };
     }
 
-    pending.sort_by_key(|slot| {
-        (
-            slot.execution_order,
-            slot.registration_index,
-            slot.script_type_id,
-        )
-    });
+    pending.sort_by_key(|slot| (slot.execution_order, slot.registration_index, slot.script_type_id));
     let mut disable = Vec::new();
     let mut destroy = Vec::with_capacity(pending.len());
     for slot in pending {

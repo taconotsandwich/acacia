@@ -12,9 +12,8 @@ fn scalar_encoding_is_little_endian_and_preserves_float_bits() {
     assert_eq!(
         bytes,
         [
-            0x34, 0x12, 0xef, 0xcd, 0xab, 0x89, 0xef, 0xcd, 0xab, 0x89, 0x67, 0x45, 0x23, 0x01,
-            0xfe, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x34, 0x12, 0xc0, 0x7f, 0x78, 0x56,
-            0x34, 0x12, 0x00, 0x00, 0xf8, 0xff,
+            0x34, 0x12, 0xef, 0xcd, 0xab, 0x89, 0xef, 0xcd, 0xab, 0x89, 0x67, 0x45, 0x23, 0x01, 0xfe, 0xff, 0xff, 0xff,
+            0xff, 0xff, 0xff, 0xff, 0x34, 0x12, 0xc0, 0x7f, 0x78, 0x56, 0x34, 0x12, 0x00, 0x00, 0xf8, 0xff,
         ]
     );
     let mut pos = 0;
@@ -23,10 +22,7 @@ fn scalar_encoding_is_little_endian_and_preserves_float_bits() {
     assert_eq!(read_u64(&bytes, &mut pos).unwrap(), 0x0123_4567_89ab_cdef);
     assert_eq!(read_i64(&bytes, &mut pos).unwrap(), -2);
     assert_eq!(read_f32(&bytes, &mut pos).unwrap().to_bits(), 0x7fc0_1234);
-    assert_eq!(
-        read_f64(&bytes, &mut pos).unwrap().to_bits(),
-        0xfff8_0000_1234_5678
-    );
+    assert_eq!(read_f64(&bytes, &mut pos).unwrap().to_bits(), 0xfff8_0000_1234_5678);
     assert_eq!(pos, bytes.len());
 }
 
@@ -34,42 +30,12 @@ fn scalar_encoding_is_little_endian_and_preserves_float_bits() {
 fn short_scalar_reads_preserve_the_cursor_and_error_context() {
     let bytes = [0xaa];
     let mut pos = 1;
-    assert!(
-        read_u16(&bytes, &mut pos)
-            .unwrap_err()
-            .to_string()
-            .contains("u16")
-    );
-    assert!(
-        read_u32(&bytes, &mut pos)
-            .unwrap_err()
-            .to_string()
-            .contains("u32")
-    );
-    assert!(
-        read_u64(&bytes, &mut pos)
-            .unwrap_err()
-            .to_string()
-            .contains("u64")
-    );
-    assert!(
-        read_i64(&bytes, &mut pos)
-            .unwrap_err()
-            .to_string()
-            .contains("i64")
-    );
-    assert!(
-        read_f32(&bytes, &mut pos)
-            .unwrap_err()
-            .to_string()
-            .contains("f32")
-    );
-    assert!(
-        read_f64(&bytes, &mut pos)
-            .unwrap_err()
-            .to_string()
-            .contains("f64")
-    );
+    assert!(read_u16(&bytes, &mut pos).unwrap_err().to_string().contains("u16"));
+    assert!(read_u32(&bytes, &mut pos).unwrap_err().to_string().contains("u32"));
+    assert!(read_u64(&bytes, &mut pos).unwrap_err().to_string().contains("u64"));
+    assert!(read_i64(&bytes, &mut pos).unwrap_err().to_string().contains("i64"));
+    assert!(read_f32(&bytes, &mut pos).unwrap_err().to_string().contains("f32"));
+    assert!(read_f64(&bytes, &mut pos).unwrap_err().to_string().contains("f64"));
     assert_eq!(pos, 1);
 }
 
@@ -197,20 +163,14 @@ fn over_long_string_vec_count_returns_a_length_error_and_writes_nothing() {
 
 #[test]
 fn length_prefixes_reject_values_past_their_width() {
-    assert_eq!(
-        checked_u16_len(u16::MAX as usize, "count").unwrap(),
-        u16::MAX
-    );
+    assert_eq!(checked_u16_len(u16::MAX as usize, "count").unwrap(), u16::MAX);
     assert_length_error(
         checked_u16_len(u16::MAX as usize + 1, "count").unwrap_err(),
         "count",
         u16::MAX as usize + 1,
         u16::MAX.into(),
     );
-    assert_eq!(
-        checked_u32_len(u32::MAX as usize, "count").unwrap(),
-        u32::MAX
-    );
+    assert_eq!(checked_u32_len(u32::MAX as usize, "count").unwrap(), u32::MAX);
     #[cfg(target_pointer_width = "64")]
     assert_length_error(
         checked_u32_len(u32::MAX as usize + 1, "count").unwrap_err(),
@@ -229,27 +189,16 @@ fn read_u8_and_read_bytes_advance_only_on_success() {
     assert_eq!(pos, 3);
 
     let error = read_bytes(&bytes, &mut pos, 2).unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "binary io: 2 byte(s) extend past end of buffer"
-    );
+    assert_eq!(error.to_string(), "binary io: 2 byte(s) extend past end of buffer");
     assert!(read_bytes(&bytes, &mut pos, usize::MAX).is_err());
     assert_eq!(pos, 3);
     assert_eq!(read_bytes(&bytes, &mut pos, 1).unwrap(), [3]);
-    assert!(
-        read_u8(&bytes, &mut pos)
-            .unwrap_err()
-            .to_string()
-            .contains("u8")
-    );
+    assert!(read_u8(&bytes, &mut pos).unwrap_err().to_string().contains("u8"));
     assert_eq!(pos, 4);
 }
 
 #[test]
 fn length_errors_name_the_value_and_its_limit() {
     let error = checked_u16_len(70_000, "string").unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "binary io: string length 70000 exceeds 65535"
-    );
+    assert_eq!(error.to_string(), "binary io: string length 70000 exceeds 65535");
 }

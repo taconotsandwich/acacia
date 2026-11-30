@@ -20,11 +20,7 @@ fn push_asset_id(ids: &mut HashSet<AssetId>, id: AssetId) {
 
 /// Count how the assets of type `A` that `ids` names load into `status`:
 /// all of them are missing while the world has no asset server.
-fn count_assets<A: acacia_core::Asset>(
-    world: &World,
-    ids: &HashSet<AssetId>,
-    status: &mut WorldViewAssetStatus,
-) {
+fn count_assets<A: acacia_core::Asset>(world: &World, ids: &HashSet<AssetId>, status: &mut WorldViewAssetStatus) {
     match world.get_resource::<AssetServer>() {
         Some(server) => status.count_handles::<A>(&server, ids),
         None => status.missing += ids.len(),

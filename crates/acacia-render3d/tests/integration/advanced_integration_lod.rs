@@ -114,16 +114,8 @@ fn spawn_lod_entity(world: &mut World, position: Vec3, lod_count: usize) -> Enti
             scale: Vec3::ONE,
         },
     );
-    world.add_component(
-        entity,
-        MeshFilter3D {
-            mesh,
-            lod_meshes: lods,
-        },
-    );
-    world
-        .resource_mut::<VisibilityBitset3D>()
-        .set(entity.index(), true);
+    world.add_component(entity, MeshFilter3D { mesh, lod_meshes: lods });
+    world.resource_mut::<VisibilityBitset3D>().set(entity.index(), true);
     entity
 }
 

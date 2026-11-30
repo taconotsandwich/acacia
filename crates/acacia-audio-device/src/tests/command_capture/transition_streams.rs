@@ -9,8 +9,7 @@ use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 use acacia_audio_voice::{
-    voice::stream::StreamingVoiceConsumer, voice::stream::streaming_voice,
-    voice::stream::streaming_voice_with_latency,
+    voice::stream::StreamingVoiceConsumer, voice::stream::streaming_voice, voice::stream::streaming_voice_with_latency,
 };
 
 use super::*;
@@ -45,11 +44,8 @@ pub(super) fn transition(
     );
     let at = 60;
     options.start_at = Some(at.into());
-    options.resample_history = PreparedResampleHistory::new(
-        stream.monitor().channels(),
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    options.resample_history =
+        PreparedResampleHistory::new(stream.monitor().channels(), &acacia_audio_core::AudioMemory::default()).unwrap();
     let voice = ActiveVoice::from_prepared(
         AudioCommand::PlayStream {
             voice_id: VoiceId(90),
@@ -61,17 +57,11 @@ pub(super) fn transition(
     )
     .unwrap();
     Box::new(VoiceTransition {
-        _storage: VoiceTransition::reserve(1, 1, &acacia_audio_core::AudioMemory::default())
-            .unwrap(),
+        _storage: VoiceTransition::reserve(1, 1, &acacia_audio_core::AudioMemory::default()).unwrap(),
         voices: vec![Some(voice)].into_boxed_slice(),
         old: Box::new([old]),
         progress: Arc::new(
-            TransitionProgress::new(
-                Arc::clone(&start),
-                at,
-                &acacia_audio_core::AudioMemory::default(),
-            )
-            .unwrap(),
+            TransitionProgress::new(Arc::clone(&start), at, &acacia_audio_core::AudioMemory::default()).unwrap(),
         ),
         start,
         at,
@@ -103,10 +93,7 @@ fn recorded_stream(log: &mut AudioCommandCaptureLog) -> &mut RecordedStream {
 
 #[test]
 fn command_capture_replays_preclaimed_transition_streams_with_late_pcm_and_flushes() {
-    for policy in [
-        TransitionLatePolicy::WaitForReady,
-        TransitionLatePolicy::KeepDeadline,
-    ] {
+    for policy in [TransitionLatePolicy::WaitForReady, TransitionLatePolicy::KeepDeadline] {
         for overlap in [false, true] {
             let mut run = Run::new();
             let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -126,9 +113,7 @@ fn command_capture_replays_preclaimed_transition_streams_with_late_pcm_and_flush
             );
             next.overlap = overlap;
             next.late_policy = policy;
-            run.audio
-                .try_send(AudioCommand::TransitionGroup(next))
-                .unwrap();
+            run.audio.try_send(AudioCommand::TransitionGroup(next)).unwrap();
             run.render(111);
             producer.write_interleaved(&pcm(300, 2));
             producer.prime();
@@ -173,10 +158,7 @@ fn command_capture_replays_transition_stream_claimed_during_a_flush() {
     run.render(711);
     drop(producer);
     let mut log = finish(run, capture);
-    assert_eq!(
-        recorded_stream(&mut log).claimed_cursor.unwrap().generation,
-        0
-    );
+    assert_eq!(recorded_stream(&mut log).claimed_cursor.unwrap().generation, 0);
 }
 
 #[test]
@@ -211,9 +193,7 @@ fn command_capture_replays_transition_loop_release_and_time_stretch_after_pause(
             ..Default::default()
         };
         let next = transition(old, consumer, Some(release), options);
-        run.audio
-            .try_send(AudioCommand::TransitionGroup(next))
-            .unwrap();
+        run.audio.try_send(AudioCommand::TransitionGroup(next)).unwrap();
         run.render(213);
         run.audio.pause(VoiceId(90)).unwrap();
         run.render(39);
@@ -227,8 +207,7 @@ fn command_capture_replays_transition_loop_release_and_time_stretch_after_pause(
         assert!(
             log.stream_observations
                 .iter()
-                .any(|entry| entry.stream != primary
-                    && matches!(entry.event, RecordedStreamEvent::Pull { .. }))
+                .any(|entry| entry.stream != primary && matches!(entry.event, RecordedStreamEvent::Pull { .. }))
         );
     }
 }
@@ -245,9 +224,7 @@ fn command_capture_replays_cancelled_and_rejected_preclaimed_stream_transitions(
         if mode == 3 {
             next.rate = 44100;
         }
-        run.audio
-            .try_send(AudioCommand::TransitionGroup(next))
-            .unwrap();
+        run.audio.try_send(AudioCommand::TransitionGroup(next)).unwrap();
         if mode == 0 {
             assert!(progress.try_cancel());
         }
@@ -263,11 +240,7 @@ fn command_capture_replays_cancelled_and_rejected_preclaimed_stream_transitions(
         let log = capture.snapshot();
         assert_eq!(log.status.unavailable, 0);
         assert!(log.stream_observations.is_empty());
-        let expected = if mode == 2 {
-            &run.samples[..102]
-        } else {
-            &run.samples
-        };
+        let expected = if mode == 2 { &run.samples[..102] } else { &run.samples };
         assert_eq!(replay(log, &[11, 59]), expected);
         drop(producer);
     }
@@ -295,11 +268,7 @@ fn command_capture_transition_stream_replay_rejects_missing_claim_and_invalid_ge
     recorded_stream(&mut broken).claimed_cursor = None;
     assert!(AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()).is_err());
     let mut broken = log;
-    recorded_stream(&mut broken)
-        .claimed_cursor
-        .as_mut()
-        .unwrap()
-        .generation = 1 << 62;
+    recorded_stream(&mut broken).claimed_cursor.as_mut().unwrap().generation = 1 << 62;
     assert!(AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()).is_err());
 }
 
@@ -319,10 +288,7 @@ fn command_capture_prepared_stream_admission_failure_detaches_the_read_recorder(
     producer.write_interleaved(&pcm(300, 1));
     producer.finish();
     let next = transition(old, consumer, None, VoiceStart::default());
-    let returned = run
-        .audio
-        .try_send(AudioCommand::TransitionGroup(next))
-        .unwrap_err();
+    let returned = run.audio.try_send(AudioCommand::TransitionGroup(next)).unwrap_err();
     capture.stop();
     run.render(17);
     run.audio.try_send(returned).unwrap();
@@ -340,15 +306,12 @@ fn command_capture_preserves_an_already_read_transition_stream() {
     producer.write_interleaved(&pcm(500, 1));
     producer.finish();
     let mut next = transition(old, consumer, None, VoiceStart::default());
-    let VoiceSampleSource::Stream(stream) = &mut next.voices[0].as_mut().unwrap().sample_source
-    else {
+    let VoiceSampleSource::Stream(stream) = &mut next.voices[0].as_mut().unwrap().sample_source else {
         panic!("stream")
     };
     stream.pull_resample_input(10);
     stream.discard_resample_input(10);
-    run.audio
-        .try_send(AudioCommand::TransitionGroup(next))
-        .unwrap();
+    run.audio.try_send(AudioCommand::TransitionGroup(next)).unwrap();
     run.render(711);
     assert!(run.samples[120..].iter().any(|sample| *sample < 0.0));
     let log = finish(run, capture);

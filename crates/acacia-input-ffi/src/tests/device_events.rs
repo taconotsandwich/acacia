@@ -55,24 +55,12 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
         // a 16-byte array passed with 16, so the export writes only inside these locals, which this
         // closure borrows exclusively.
         let short = unsafe {
-            acacia_input_drain_device_events(
-                records.as_mut_ptr(),
-                1,
-                text.as_mut_ptr(),
-                16,
-                Out::from(&mut required),
-            )
+            acacia_input_drain_device_events(records.as_mut_ptr(), 1, text.as_mut_ptr(), 16, Out::from(&mut required))
         };
         // SAFETY: `records` holds two events and `text` 16 bytes, exactly the capacities passed,
         // and the closure holds the only borrows of both.
         let copied = unsafe {
-            acacia_input_drain_device_events(
-                records.as_mut_ptr(),
-                2,
-                text.as_mut_ptr(),
-                16,
-                Out::from(&mut required),
-            )
+            acacia_input_drain_device_events(records.as_mut_ptr(), 2, text.as_mut_ptr(), 16, Out::from(&mut required))
         };
         // SAFETY: Null buffers with capacity 0 make this a size query again, so the export writes
         // only `required`.
@@ -117,13 +105,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
     // SAFETY: `records` (two events) and `text` (16 bytes) live in the test frame past this closure
     // and are passed with exactly their lengths, so the disconnect copy stays in bounds.
     let disconnected_copy = enter_world(&mut app.world, |_| unsafe {
-        acacia_input_drain_device_events(
-            records.as_mut_ptr(),
-            2,
-            text.as_mut_ptr(),
-            16,
-            Out::from(&mut required),
-        )
+        acacia_input_drain_device_events(records.as_mut_ptr(), 2, text.as_mut_ptr(), 16, Out::from(&mut required))
     })
     .expect("no world is bound");
     assert_eq!(disconnected_copy, 1);
@@ -141,9 +123,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
 #[test]
 fn scheme_events_reach_both_consumers_once() {
     let mut input = InputResource::new();
-    input.set_provider(Box::new(
-        acacia_input::provider::MockProvider::with_keyboard_and_mouse(),
-    ));
+    input.set_provider(Box::new(acacia_input::provider::MockProvider::with_keyboard_and_mouse()));
     input.action_maps.schemes = ["first", "second"]
         .into_iter()
         .map(|name| acacia_input::mapping::ControlScheme {
@@ -187,10 +167,7 @@ fn scheme_events_reach_both_consumers_once() {
         .read_events::<acacia_input::plugin::SchemeChangedEvent>()
         .unwrap();
     assert_eq!(
-        events
-            .iter()
-            .map(|event| event.new_scheme.as_str())
-            .collect::<Vec<_>>(),
+        events.iter().map(|event| event.new_scheme.as_str()).collect::<Vec<_>>(),
         vec!["first", "second"]
     );
     assert!(events.iter().all(|event| event.user == primary));

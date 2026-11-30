@@ -17,10 +17,7 @@ fn build_std_emits_only_the_unstable_cargo_env() {
         release_build_std_env(&release, BuildHostKind::Std),
         vec![
             ("CARGO_UNSTABLE_BUILD_STD", "std,panic_abort".to_string()),
-            (
-                "CARGO_UNSTABLE_BUILD_STD_FEATURES",
-                "optimize_for_size".to_string(),
-            ),
+            ("CARGO_UNSTABLE_BUILD_STD_FEATURES", "optimize_for_size".to_string(),),
             ("RUSTUP_TOOLCHAIN", "nightly".to_string()),
         ]
     );
@@ -99,10 +96,7 @@ fn web_worklet_appends_wasm_atomics_rustflags() {
     let mut disabled_command = Command::new("cargo");
     disabled_command.env(&target_key, baseline);
     apply_target_rustflags(&target, false, &mut disabled_command);
-    assert_eq!(
-        command_env(&disabled_command, &target_key).as_deref(),
-        Some(baseline)
-    );
+    assert_eq!(command_env(&disabled_command, &target_key).as_deref(), Some(baseline));
 
     let mut enabled_command = Command::new("cargo");
     enabled_command.env(&target_key, baseline);
@@ -125,10 +119,7 @@ fn web_worklet_appends_wasm_atomics_rustflags() {
     let mut native_command = Command::new("cargo");
     native_command.env(&native_key, baseline);
     apply_target_rustflags(&native_target, true, &mut native_command);
-    assert_eq!(
-        command_env(&native_command, &native_key).as_deref(),
-        Some(baseline)
-    );
+    assert_eq!(command_env(&native_command, &native_key).as_deref(), Some(baseline));
 }
 
 #[test]
@@ -166,11 +157,7 @@ fn worklet_c_dependencies_keep_inherited_flags_and_enable_shared_memory() {
                 Some("-O1")
             );
             assert_eq!(
-                command_env(
-                    &command,
-                    &format!("{variable}_{}", triple.replace('-', "_"))
-                )
-                .as_deref(),
+                command_env(&command, &format!("{variable}_{}", triple.replace('-', "_"))).as_deref(),
                 Some("-fno-strict-aliasing")
             );
             assert_eq!(
@@ -201,10 +188,7 @@ fn web_worklet_moves_global_rustflags_to_the_wasm_target() {
             "-C debuginfo=0 -C target-cpu=generic -C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base"
         )
     );
-    assert_eq!(
-        command_env(&encoded_command, "CARGO_ENCODED_RUSTFLAGS"),
-        None
-    );
+    assert_eq!(command_env(&encoded_command, "CARGO_ENCODED_RUSTFLAGS"), None);
     assert_eq!(command_env(&encoded_command, "RUSTFLAGS"), None);
 
     let mut plain_command = Command::new("cargo");
@@ -332,12 +316,7 @@ fn no_std_panic_strategy_is_owned_by_the_project_profile() {
     )
     .unwrap();
     acacia_project::cargo_workspace::write_default(project.path(), &[]).unwrap();
-    let context = BuildContext::new(
-        project.path(),
-        BuildProfile::Release,
-        TargetPlatform::detect_host(),
-    )
-    .unwrap();
+    let context = BuildContext::new(project.path(), BuildProfile::Release, TargetPlatform::detect_host()).unwrap();
     assert!(
         validate_project_panic(&context, BuildHostKind::NoStd, "bare")
             .unwrap_err()
@@ -346,10 +325,6 @@ fn no_std_panic_strategy_is_owned_by_the_project_profile() {
     );
     let mut cargo = acacia_project::cargo_workspace::load(project.path()).unwrap();
     cargo["profile"]["release"]["panic"] = "abort".into();
-    std::fs::write(
-        project.path().join("Cargo.toml"),
-        toml::to_string(&cargo).unwrap(),
-    )
-    .unwrap();
+    std::fs::write(project.path().join("Cargo.toml"), toml::to_string(&cargo).unwrap()).unwrap();
     validate_project_panic(&context, BuildHostKind::NoStd, "bare").unwrap();
 }

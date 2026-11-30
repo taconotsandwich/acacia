@@ -16,14 +16,8 @@ fn dynamic_rendering_requires_its_pre_vulkan12_dependencies() {
     let dynamic_only = [extension(ash::khr::dynamic_rendering::NAME)];
 
     assert!(dynamic_rendering_available(vk::API_VERSION_1_1, &complete));
-    assert!(!dynamic_rendering_available(
-        vk::API_VERSION_1_1,
-        &dynamic_only
-    ));
-    assert!(dynamic_rendering_available(
-        vk::API_VERSION_1_2,
-        &dynamic_only
-    ));
+    assert!(!dynamic_rendering_available(vk::API_VERSION_1_1, &dynamic_only));
+    assert!(dynamic_rendering_available(vk::API_VERSION_1_2, &dynamic_only));
     assert!(dynamic_rendering_available(vk::API_VERSION_1_3, &[]));
 }
 
@@ -35,18 +29,12 @@ fn separate_depth_stencil_layouts_use_the_extension_before_vulkan12() {
     ];
     let separate_only = [extension(ash::khr::separate_depth_stencil_layouts::NAME)];
 
-    assert!(separate_depth_stencil_layouts_available(
-        vk::API_VERSION_1_1,
-        &complete
-    ));
+    assert!(separate_depth_stencil_layouts_available(vk::API_VERSION_1_1, &complete));
     assert!(!separate_depth_stencil_layouts_available(
         vk::API_VERSION_1_1,
         &separate_only
     ));
-    assert!(separate_depth_stencil_layouts_available(
-        vk::API_VERSION_1_2,
-        &[]
-    ));
+    assert!(separate_depth_stencil_layouts_available(vk::API_VERSION_1_2, &[]));
 }
 
 /// A Vulkan 1.1 device that supports nothing optional; tests override only
@@ -147,12 +135,8 @@ fn vulkan12_features_control_descriptor_indexing_and_float16_bits() {
     });
 
     assert!(translated.contains(GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY));
-    assert!(
-        translated.contains(GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX)
-    );
-    assert!(
-        translated.contains(GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX)
-    );
+    assert!(translated.contains(GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX));
+    assert!(translated.contains(GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX));
     assert!(translated.contains(GraphicsFeatures::SHADER_F16));
     assert!(translated.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT));
 }
@@ -188,9 +172,7 @@ fn draw_count_requires_count_support_and_native_multi_draw() {
     });
     let missing_multi_draw = graphics_features(&FeatureFacts {
         api_version: vk::API_VERSION_1_2,
-        vulkan12_features: Some(
-            vk::PhysicalDeviceVulkan12Features::default().draw_indirect_count(true),
-        ),
+        vulkan12_features: Some(vk::PhysicalDeviceVulkan12Features::default().draw_indirect_count(true)),
         ..baseline(&extension_properties)
     });
     let extension_without_multi_draw = graphics_features(&baseline(&extension_properties));
@@ -218,12 +200,8 @@ fn non_uniform_index_features_require_both_vulkan_capabilities() {
         ..baseline(&[])
     });
 
-    assert!(
-        !translated.intersects(GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX)
-    );
-    assert!(
-        !translated.intersects(GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX)
-    );
+    assert!(!translated.intersects(GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX));
+    assert!(!translated.intersects(GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX));
 }
 
 #[test]
@@ -257,8 +235,7 @@ fn format_probe_bits_are_reflected_in_both_directions() {
         texture_format_16bit_norm: true,
         ..baseline(&[])
     });
-    let format_probe_bits =
-        GraphicsFeatures::FLOAT32_FILTERABLE | GraphicsFeatures::TEXTURE_FORMAT_16BIT_NORM;
+    let format_probe_bits = GraphicsFeatures::FLOAT32_FILTERABLE | GraphicsFeatures::TEXTURE_FORMAT_16BIT_NORM;
 
     assert!(!unsupported.intersects(format_probe_bits));
     assert!(supported.contains(format_probe_bits));

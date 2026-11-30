@@ -25,8 +25,7 @@ pub fn buffered_frame(
         let start = position as usize * channels;
         return [input[start], input[start + channels - 1]];
     }
-    let mut filter =
-        filter::Filter::new(input, &[], channels, ratio, scratch).with_loop(loop_region);
+    let mut filter = filter::Filter::new(input, &[], channels, ratio, scratch).with_loop(loop_region);
     let frame = filter.frame(position);
     [frame[0], frame[channels - 1]]
 }
@@ -39,14 +38,8 @@ pub fn filter_lookahead(source_rate: f64, output_rate: u32, phase: f64) -> usize
     }
 }
 
-pub fn available_output_frames(
-    input_frames: usize,
-    phase: f64,
-    source_rate: f64,
-    output_rate: u32,
-) -> usize {
-    (((input_frames as f64 - phase).max(0.0) * f64::from(output_rate) / source_rate).ceil())
-        as usize
+pub fn available_output_frames(input_frames: usize, phase: f64, source_rate: f64, output_rate: u32) -> usize {
+    (((input_frames as f64 - phase).max(0.0) * f64::from(output_rate) / source_rate).ceil()) as usize
 }
 
 pub fn snap_source_frame(position: f64) -> f64 {
@@ -60,12 +53,7 @@ pub fn snap_source_frame(position: f64) -> f64 {
     }
 }
 
-pub fn streaming_input_frames(
-    output_frames: usize,
-    source_phase: f64,
-    src_rate: f64,
-    dst_rate: u32,
-) -> usize {
+pub fn streaming_input_frames(output_frames: usize, source_phase: f64, src_rate: f64, dst_rate: u32) -> usize {
     if output_frames == 0 || (!src_rate.is_finite() || src_rate <= 0.0) || dst_rate == 0 {
         return 0;
     }
@@ -76,8 +64,7 @@ pub fn streaming_input_frames(
     let ratio = src_rate / dst_rate as f64;
     let last_output_position = source_phase + (output_frames - 1) as f64 * ratio;
     let next_output_position = source_phase + output_frames as f64 * ratio;
-    let interpolation_frames =
-        (last_output_position.floor() as usize).saturating_add(filter::HALF + 1);
+    let interpolation_frames = (last_output_position.floor() as usize).saturating_add(filter::HALF + 1);
     let retained_frames = (next_output_position.floor() as usize).saturating_add(1);
     interpolation_frames.max(retained_frames)
 }
@@ -148,8 +135,7 @@ pub fn convert_source_format_into(
     if source_phase >= input_frames as f64 {
         return source_phase;
     }
-    let frames =
-        source_rate.output_frames(input_frames, source_phase, output_rate, max_output_frames);
+    let frames = source_rate.output_frames(input_frames, source_phase, output_rate, max_output_frames);
     if frames == 0 {
         return source_phase;
     }
@@ -176,8 +162,7 @@ pub fn convert_source_format_into(
         }
         if render_samples {
             let destination = &mut output[frame * output_channels..][..output_channels];
-            let direct = direct
-                || (source_rate.constant().is_none() && ratio == 1.0 && position.fract() == 0.0);
+            let direct = direct || (source_rate.constant().is_none() && ratio == 1.0 && position.fract() == 0.0);
             if input_channels > 8 {
                 convert_frame::<{ crate::MAX_AUDIO_CHANNELS }>(
                     input,

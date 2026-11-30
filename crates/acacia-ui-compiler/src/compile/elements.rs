@@ -10,21 +10,17 @@ mod select;
 #[path = "table.rs"]
 mod table;
 use acacia_ui_core::compiled::{
-    CompiledAttribute, CompiledElement, CompiledLocalId, CompiledNode, CompiledNodeId,
-    CompiledNodeKind, CompiledPackageElement, CompiledPackageRequirement, CompiledStringId,
-    CompiledTextSlot, bound_property, writable_text_slot,
+    CompiledAttribute, CompiledElement, CompiledLocalId, CompiledNode, CompiledNodeId, CompiledNodeKind,
+    CompiledPackageElement, CompiledPackageRequirement, CompiledStringId, CompiledTextSlot, bound_property,
+    writable_text_slot,
 };
 use acacia_ui_core::dom::is_inline_text_element;
 
 use crate::compile::DocumentBuilder;
 use crate::compile::component::{COMPONENT_TAG, FILL_TAG, SLOT_TAG, USE_TAG};
-use crate::compile::template::{
-    ITEM_KEY_ATTRIBUTE, ITEM_TEMPLATE_ATTRIBUTE, ITEMS_ATTRIBUTE, TEMPLATE_TAG,
-};
+use crate::compile::template::{ITEM_KEY_ATTRIBUTE, ITEM_TEMPLATE_ATTRIBUTE, ITEMS_ATTRIBUTE, TEMPLATE_TAG};
 use crate::diagnostic::UiCompileErrorKind;
-use crate::source::{
-    LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceNodeKind, UiSourceRange,
-};
+use crate::source::{LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceNodeKind, UiSourceRange};
 
 impl DocumentBuilder<'_> {
     /// Compile the node at `index` and everything under it.
@@ -38,9 +34,7 @@ impl DocumentBuilder<'_> {
         let range = node.range();
         match &node.kind {
             UiSourceNodeKind::Text(text) => Some(self.push_text(text, range, parent)),
-            UiSourceNodeKind::Element(element) => {
-                Some(self.push_element(source, index, element, range, parent))
-            }
+            UiSourceNodeKind::Element(element) => Some(self.push_element(source, index, element, range, parent)),
         }
     }
 
@@ -85,8 +79,7 @@ impl DocumentBuilder<'_> {
         }
         if node.text().is_some_and(|text| text.trim().is_empty())
             && holds_elements(source, siblings)
-            && !(separates_elements(source, index, siblings)
-                && may_share_a_line(source, index, siblings))
+            && !(separates_elements(source, index, siblings) && may_share_a_line(source, index, siblings))
         {
             return;
         }
@@ -95,12 +88,7 @@ impl DocumentBuilder<'_> {
         }
     }
 
-    fn push_text(
-        &mut self,
-        text: &str,
-        range: UiSourceRange,
-        parent: Option<CompiledNodeId>,
-    ) -> CompiledNodeId {
+    fn push_text(&mut self, text: &str, range: UiSourceRange, parent: Option<CompiledNodeId>) -> CompiledNodeId {
         let text = self.intern_substituted(text, range);
         let instance = self.expansion.instance;
         self.push(
@@ -147,14 +135,11 @@ impl DocumentBuilder<'_> {
         }
 
         let mut compiled = self.compile_attributes(element, index, id, range);
-        let header = (element.tag == "table-view")
-            .then(|| self.compile_table_header(source, index, id, range));
-        let options = (element.tag == "select")
-            .then(|| self.compile_select(source, index, id, range, &mut compiled));
-        let children = options.or(header).map_or_else(
-            || self.compile_children(source, index, id),
-            |popup| vec![popup],
-        );
+        let header = (element.tag == "table-view").then(|| self.compile_table_header(source, index, id, range));
+        let options = (element.tag == "select").then(|| self.compile_select(source, index, id, range, &mut compiled));
+        let children = options
+            .or(header)
+            .map_or_else(|| self.compile_children(source, index, id), |popup| vec![popup]);
         let slot = text_slot(&children, &self.nodes);
         if let CompiledNodeKind::Element(node) = &mut self.nodes[id.index() as usize].kind {
             node.dom_id = compiled.dom_id;
@@ -180,17 +165,9 @@ impl DocumentBuilder<'_> {
 
     /// The manifest entry that declares `<tag>`, or an error naming it.
     fn declared_element(&mut self, tag: &str, range: UiSourceRange) -> Option<UiAuthoringEntry> {
-        let entry = self
-            .manifest
-            .entry(UiAuthoringEntryKind::Element, tag)
-            .cloned();
+        let entry = self.manifest.entry(UiAuthoringEntryKind::Element, tag).cloned();
         if entry.is_none() {
-            self.error(
-                range,
-                UiCompileErrorKind::UnknownElement {
-                    tag: tag.to_owned(),
-                },
-            );
+            self.error(range, UiCompileErrorKind::UnknownElement { tag: tag.to_owned() });
         }
         entry
     }
@@ -204,16 +181,10 @@ impl DocumentBuilder<'_> {
             return;
         };
         let owner_id = self.strings.intern(owner.as_str());
-        let index = match self
-            .packages
-            .iter()
-            .position(|known| known.owner == owner_id)
-        {
+        let index = match self.packages.iter().position(|known| known.owner == owner_id) {
             Some(index) => index,
             None => {
-                let runtime_extension = package
-                    .runtime_extension()
-                    .map(|key| self.strings.intern(key.as_str()));
+                let runtime_extension = package.runtime_extension().map(|key| self.strings.intern(key.as_str()));
                 self.packages.push(CompiledPackageRequirement {
                     owner: owner_id,
                     schema_version: package.schema_version(),
@@ -248,9 +219,7 @@ impl DocumentBuilder<'_> {
                         .collect()
                 }
                 "style" => compiled.inline_style = self.compile_inline_style(value, range),
-                LOCAL_ID_ATTRIBUTE => {
-                    compiled.local_id = self.compile_local_id(value, index, id, range)
-                }
+                LOCAL_ID_ATTRIBUTE => compiled.local_id = self.compile_local_id(value, index, id, range),
                 ITEMS_ATTRIBUTE | ITEM_TEMPLATE_ATTRIBUTE => {}
                 ITEM_KEY_ATTRIBUTE => {
                     // A key names one record, so it belongs on the element a
@@ -262,25 +231,13 @@ impl DocumentBuilder<'_> {
                         self.error(range, UiCompileErrorKind::ItemKeyOutsideTemplate);
                     }
                 }
-                EVENT_LISTEN_ATTRIBUTE => {
-                    compiled.on_events = self.compile_events(name, value, range)
-                }
-                EVENT_STOP_ATTRIBUTE => {
-                    compiled.stop_events = self.compile_events(name, value, range)
-                }
+                EVENT_LISTEN_ATTRIBUTE => compiled.on_events = self.compile_events(name, value, range),
+                EVENT_STOP_ATTRIBUTE => compiled.stop_events = self.compile_events(name, value, range),
                 _ if bound_property(name).is_some() => {}
-                _ if self
-                    .manifest
-                    .entry(UiAuthoringEntryKind::Attribute, name)
-                    .is_none()
+                _ if self.manifest.entry(UiAuthoringEntryKind::Attribute, name).is_none()
                     && !is_author_data_attribute(name) =>
                 {
-                    self.error(
-                        range,
-                        UiCompileErrorKind::UnknownAttribute {
-                            name: name.to_owned(),
-                        },
-                    );
+                    self.error(range, UiCompileErrorKind::UnknownAttribute { name: name.to_owned() });
                 }
                 _ => {
                     let name = self.strings.intern(name);
@@ -377,12 +334,7 @@ impl DocumentBuilder<'_> {
 
     /// Compile every child, dropping boundary indentation while retaining
     /// whitespace that may separate inline siblings after styles resolve.
-    fn compile_children(
-        &mut self,
-        source: &UiSourceDocument,
-        index: u32,
-        id: CompiledNodeId,
-    ) -> Vec<CompiledNodeId> {
+    fn compile_children(&mut self, source: &UiSourceDocument, index: u32, id: CompiledNodeId) -> Vec<CompiledNodeId> {
         let Some(node) = source.node(index) else {
             return Vec::new();
         };
@@ -402,12 +354,7 @@ fn holds_elements(source: &UiSourceDocument, children: &[u32]) -> bool {
         source
             .node(*child)
             .and_then(|child| child.element())
-            .is_some_and(|element| {
-                !matches!(
-                    element.tag.as_str(),
-                    COMPONENT_TAG | FILL_TAG | TEMPLATE_TAG
-                )
-            })
+            .is_some_and(|element| !matches!(element.tag.as_str(), COMPONENT_TAG | FILL_TAG | TEMPLATE_TAG))
     })
 }
 
@@ -415,8 +362,7 @@ fn separates_elements(source: &UiSourceDocument, index: u32, siblings: &[u32]) -
     let Some(position) = siblings.iter().position(|child| *child == index) else {
         return false;
     };
-    holds_elements(source, &siblings[..position])
-        && holds_elements(source, &siblings[position + 1..])
+    holds_elements(source, &siblings[..position]) && holds_elements(source, &siblings[position + 1..])
 }
 
 /// Whether whitespace among `siblings` can land inside a paragraph, which takes
@@ -438,10 +384,7 @@ fn may_share_a_line(source: &UiSourceDocument, index: u32, siblings: &[u32]) -> 
 }
 
 fn expands(tag: &str) -> bool {
-    matches!(
-        tag,
-        COMPONENT_TAG | FILL_TAG | SLOT_TAG | TEMPLATE_TAG | USE_TAG
-    )
+    matches!(tag, COMPONENT_TAG | FILL_TAG | SLOT_TAG | TEMPLATE_TAG | USE_TAG)
 }
 
 /// The parts of an element that are normalized out of its attribute list.
@@ -458,17 +401,11 @@ struct CompiledAttributes {
 
 /// The writable text slot `children` form, or `None` when replacing the
 /// element's text would delete authored content.
-fn text_slot(
-    children: &[CompiledNodeId],
-    nodes: &[CompiledNode],
-) -> Option<Option<CompiledNodeId>> {
+fn text_slot(children: &[CompiledNodeId], nodes: &[CompiledNode]) -> Option<Option<CompiledNodeId>> {
     writable_text_slot(children.iter().map(|child| {
         (
             *child,
-            matches!(
-                nodes[child.index() as usize].kind,
-                CompiledNodeKind::Text(_)
-            ),
+            matches!(nodes[child.index() as usize].kind, CompiledNodeKind::Text(_)),
         )
     }))
 }
@@ -480,8 +417,6 @@ fn text_slot(
 /// a second idea of what an identity is.
 pub fn is_authoring_identity(value: &str) -> bool {
     let mut characters = value.chars();
-    characters
-        .next()
-        .is_some_and(|first| first.is_ascii_alphabetic())
+    characters.next().is_some_and(|first| first.is_ascii_alphabetic())
         && characters.all(|rest| rest.is_ascii_alphanumeric() || matches!(rest, '-' | '_'))
 }

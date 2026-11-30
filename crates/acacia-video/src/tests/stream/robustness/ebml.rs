@@ -39,8 +39,8 @@ pub(super) fn hostile_dimensions(source: &[u8]) -> Vec<u8> {
     let entry = track(&bytes, tracks, 1);
     let video = child(&bytes, entry, VIDEO);
     let replacement = [
-        0xb0, 0x84, 0x00, 0x00, 0x27, 0x10, 0xba, 0x84, 0x00, 0x00, 0x27, 0x10, 0xec, 0x8b, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0xb0, 0x84, 0x00, 0x00, 0x27, 0x10, 0xba, 0x84, 0x00, 0x00, 0x27, 0x10, 0xec, 0x8b, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     ];
     assert_eq!(
         video.data_end - video.data_start,
@@ -151,8 +151,8 @@ fn timed_blocks(bytes: &[u8]) -> Vec<TimedBlock> {
 }
 
 fn push_block(bytes: &[u8], block: Element, cluster: i64, output: &mut Vec<TimedBlock>) {
-    let (_, track_width) = variable_integer(bytes, block.data_start, 8, true)
-        .expect("block track number is a variable integer");
+    let (_, track_width) =
+        variable_integer(bytes, block.data_start, 8, true).expect("block track number is a variable integer");
     let offset = block.data_start + track_width;
     let relative = i64::from(i16::from_be_bytes([bytes[offset], bytes[offset + 1]]));
     output.push(TimedBlock {
@@ -214,12 +214,7 @@ fn element(bytes: &[u8], offset: usize, parent_end: usize) -> Option<Element> {
     })
 }
 
-fn variable_integer(
-    bytes: &[u8],
-    offset: usize,
-    max_width: usize,
-    strip_marker: bool,
-) -> Option<(u64, usize)> {
+fn variable_integer(bytes: &[u8], offset: usize, max_width: usize, strip_marker: bool) -> Option<(u64, usize)> {
     let first = *bytes.get(offset)?;
     let width = first.leading_zeros() as usize + 1;
     if width > max_width || offset.checked_add(width)? > bytes.len() {

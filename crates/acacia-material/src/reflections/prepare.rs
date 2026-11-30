@@ -28,9 +28,7 @@ pub(crate) fn prepare(world: &mut World) {
     else {
         return;
     };
-    let mut state = world
-        .remove_resource::<ReflectionState>()
-        .unwrap_or_default();
+    let mut state = world.remove_resource::<ReflectionState>().unwrap_or_default();
     if state.device != Some(gpu.id()) {
         state.runtime.retire_target(world);
         state = ReflectionState {
@@ -71,15 +69,12 @@ fn prepare_images(
                 let path = source
                     .asset_id
                     .and_then(|id| server.id_to_path(id))
-                    .or_else(|| {
-                        (!source.source_path.is_empty()).then(|| source.source_path.clone())
-                    });
+                    .or_else(|| (!source.source_path.is_empty()).then(|| source.source_path.clone()));
                 let Some(path) = path else {
                     return;
                 };
                 let key = ReflectionProbeData::baked_path(Path::new(&path), source.source_node);
-                let Ok(handle) = server.load_key::<ReflectionProbeData>(&key.to_string_lossy())
-                else {
+                let Ok(handle) = server.load_key::<ReflectionProbeData>(&key.to_string_lossy()) else {
                     return;
                 };
                 let Some(data) = handle.get() else {
@@ -105,8 +100,7 @@ fn prepare_images(
         ));
     });
     drop(server);
-    candidates
-        .sort_by_key(|(probe, _, loaded)| (std::cmp::Reverse(probe.importance), loaded.entity));
+    candidates.sort_by_key(|(probe, _, loaded)| (std::cmp::Reverse(probe.importance), loaded.entity));
     candidates.truncate(MAX_REFLECTION_PROBES);
     if candidates.is_empty() {
         world.remove_resource::<ReflectionLighting>();
@@ -160,18 +154,17 @@ fn prepare_images(
         match &candidate.image {
             ProbeImage::Baked(data) => {
                 if fresh
-                    || !state.loaded.get(index).is_some_and(|old| {
-                        old.entity == candidate.entity && old.image.same(&candidate.image)
-                    })
+                    || !state
+                        .loaded
+                        .get(index)
+                        .is_some_and(|old| old.entity == candidate.entity && old.image.same(&candidate.image))
                 {
                     atlas.upload(gpu, index as u32 + 1, data)?;
                 }
             }
-            ProbeImage::Realtime(image) => local_groups.extend(atlas.copy_groups(
-                gpu,
-                Some(&image.texture),
-                index as u32 + 1,
-            )?),
+            ProbeImage::Realtime(image) => {
+                local_groups.extend(atlas.copy_groups(gpu, Some(&image.texture), index as u32 + 1)?)
+            }
         }
     }
     let buffer = gpu.create_buffer_init(&api::BufferInitDescriptor {
@@ -185,10 +178,7 @@ fn prepare_images(
         count: table.count,
         local_groups,
     });
-    state.loaded = candidates
-        .into_iter()
-        .map(|(_, _, loaded)| loaded)
-        .collect();
+    state.loaded = candidates.into_iter().map(|(_, _, loaded)| loaded).collect();
     state.table = table;
     Ok(())
 }

@@ -4,8 +4,8 @@ use acacia_ecs::{GlobalTransform3D, World};
 use acacia_gpu::{GpuDevice, TextureHandle, TextureStore, api::TextureFormat};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_material::{
-    AdvancedRenderingConfig, AdvancedRenderingPlugin, ContactShadowConfig, MaterialPipelineKind,
-    MaterialStore, PbrMaterial, ShadingModel,
+    AdvancedRenderingConfig, AdvancedRenderingPlugin, ContactShadowConfig, MaterialPipelineKind, MaterialStore,
+    PbrMaterial, ShadingModel,
 };
 use acacia_render::{RenderFeature, RenderGraph, RenderPipeline};
 use acacia_render3d::{Camera3D, MeshRenderer3D, Projection};
@@ -33,14 +33,12 @@ impl RenderFeature for Witness {
             }
             b.set_side_effect();
             b.set_compute_execute(move |_, resources| {
-                *target.lock().unwrap() = Some(
-                    ["contact_shadow_mask", "depth_linear", "normal"].map(|name| {
-                        resources
-                            .allocations
-                            .texture_handle(resources.resource_names[name])
-                            .unwrap()
-                    }),
-                );
+                *target.lock().unwrap() = Some(["contact_shadow_mask", "depth_linear", "normal"].map(|name| {
+                    resources
+                        .allocations
+                        .texture_handle(resources.resource_names[name])
+                        .unwrap()
+                }));
             });
         });
     }
@@ -84,8 +82,7 @@ struct Region {
 }
 impl Region {
     fn pixels(self) -> impl Iterator<Item = (usize, usize)> {
-        (self.top..self.top + 4)
-            .flat_map(move |y| (self.left..self.left + self.width).map(move |x| (x, y)))
+        (self.top..self.top + 4).flat_map(move |y| (self.left..self.left + self.width).map(move |x| (x, y)))
     }
 }
 fn project(view_proj: Mat4, point: Vec3) -> (usize, usize) {
@@ -372,10 +369,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
         clear_energy > 16 * 3 * 5 && tilted_energy > 16 * 3 * 5,
         "clear and tilted-normal thin light must remain positive:{clear_energy}/{tilted_energy}"
     );
-    assert!(
-        visible_energy > 16 * 3 * 5,
-        "contact-off thin control is lit"
-    );
+    assert!(visible_energy > 16 * 3 * 5, "contact-off thin control is lit");
     assert!(sum(&region(&hair)) > 16 * 3 * 5, "lit mixed Hair control");
     for (name, row) in [
         ("clear", &clear),
@@ -386,10 +380,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
         let mut back_hits = 0;
         for (x, y) in row.region.pixels() {
             let [front, back] = row.masks.as_ref().unwrap()[y * 32 + x];
-            assert_eq!(
-                front, 0,
-                "{name}: ordinary front arithmetic remains unobstructed"
-            );
+            assert_eq!(front, 0, "{name}: ordinary front arithmetic remains unobstructed");
             assert!(back <= 1, "one actual contact-enabled light");
             back_hits += back;
         }
@@ -418,15 +409,9 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     let sloped = render(gpu, &shaders, Row::Sloped);
     let fine_clear = render(gpu, &shaders, Row::FineClear);
     let fine_blocked = render(gpu, &shaders, Row::FineBlocked);
-    assert!(
-        sum(&region(&sloped)) > 16 * 3 * 5,
-        "sloped clear receiver is lit"
-    );
+    assert!(sum(&region(&sloped)) > 16 * 3 * 5, "sloped clear receiver is lit");
     let fine_energy = sum(&region(&fine_clear));
-    assert!(
-        fine_energy > 4 * 3 * 5,
-        "fine clear receiver is lit:{fine_energy}"
-    );
+    assert!(fine_energy > 4 * 3 * 5, "fine clear receiver is lit:{fine_energy}");
     assert_eq!(fine_clear.region, fine_blocked.region);
     for (name, row, expected) in [
         ("sloped", &sloped, 0),
@@ -482,10 +467,7 @@ fn contact_receiver_projection_and_mapped_basis_face_the_backlight() {
         assert!((-0.75..=-0.15).contains(&p.x) && p.y.abs() < 0.5 && (p.z - 3.0).abs() < 1e-5);
     }
     let old = position(view_proj.inverse(), 7, 16, depth);
-    assert!(
-        old.x > 0.0,
-        "old region sampled the opposite side of the view"
-    );
+    assert!(old.x > 0.0, "old region sampled the opposite side of the view");
     let mesh = acacia_mesh::primitives::cube_mesh();
     let n = Vec3::from_array(mesh.normals[4]);
     let t = Vec3::from_array(mesh.tangents[4][..3].try_into().unwrap());
@@ -498,8 +480,5 @@ fn contact_receiver_projection_and_mapped_basis_face_the_backlight() {
     };
     let light = Vec3::new(0.9, 0.0, 0.436).normalize();
     assert!(mapped(218).x < -0.5 && mapped(218).dot(light) < -0.9);
-    assert!(
-        mapped(38).dot(light) > 0.0,
-        "old map faced the front hemisphere"
-    );
+    assert!(mapped(38).dot(light) > 0.0, "old map faced the front hemisphere");
 }

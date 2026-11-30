@@ -19,8 +19,7 @@ fn mass_override_preserves_angular_response_to_force_at_point() {
             ..Rigidbody3D::default()
         },
     );
-    app.world
-        .insert(entity, Collider3D::cuboid(Vec3::splat(0.5)));
+    app.world.insert(entity, Collider3D::cuboid(Vec3::splat(0.5)));
     app.world.insert(entity, make_transform(Vec3::ZERO));
     app.world.insert(entity, make_global_transform(Vec3::ZERO));
     app.update();

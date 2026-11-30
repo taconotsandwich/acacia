@@ -12,19 +12,17 @@ pub(super) fn boundary(operation: impl FnOnce() -> StatusCode) -> StatusCode {
     let parent = CURRENT.replace(None);
     let result = catch_unwind(AssertUnwindSafe(operation)).unwrap_or(StatusCode::InternalError);
     let error = CURRENT.replace(parent);
-    RETURNED.set(
-        if matches!(result, StatusCode::Ok | StatusCode::InternalError) {
-            None
-        } else {
-            error.or(match result {
-                StatusCode::InvalidArgument => Some(TweenError::InvalidValue),
-                StatusCode::InvalidHandle => Some(TweenError::InvalidHandle),
-                StatusCode::PoolFull => Some(TweenError::CapacityExceeded),
-                StatusCode::ComponentNotFound => Some(TweenError::MissingBinding),
-                _ => None,
-            })
-        },
-    );
+    RETURNED.set(if matches!(result, StatusCode::Ok | StatusCode::InternalError) {
+        None
+    } else {
+        error.or(match result {
+            StatusCode::InvalidArgument => Some(TweenError::InvalidValue),
+            StatusCode::InvalidHandle => Some(TweenError::InvalidHandle),
+            StatusCode::PoolFull => Some(TweenError::CapacityExceeded),
+            StatusCode::ComponentNotFound => Some(TweenError::MissingBinding),
+            _ => None,
+        })
+    });
     result
 }
 

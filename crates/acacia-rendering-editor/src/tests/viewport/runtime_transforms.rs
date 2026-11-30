@@ -13,11 +13,7 @@ fn runtime_snapshot_updates_loaded_2d_transform_without_reloading_world() {
 
     assert_eq!(renderer.world_entity_count(), before_count);
     let entity = renderer.app.world.lookup_by_id(id).unwrap();
-    let transform = renderer
-        .app
-        .world
-        .get_component::<LocalTransform2D>(entity)
-        .unwrap();
+    let transform = renderer.app.world.get_component::<LocalTransform2D>(entity).unwrap();
     assert_eq!(transform.position, Vec2::new(4.0, 5.0));
 }
 
@@ -42,10 +38,7 @@ fn runtime_snapshot_applies_every_known_node_and_reports_an_unknown_one_once() {
     let err = renderer
         .apply_runtime_snapshot(&live([4.0, 5.0]).nodes, &[])
         .unwrap_err();
-    assert!(
-        err.contains(&unknown.to_string()),
-        "unexpected error: {err}"
-    );
+    assert!(err.contains(&unknown.to_string()), "unexpected error: {err}");
     assert_eq!(position(&renderer), Vec2::new(4.0, 5.0));
     renderer
         .apply_runtime_snapshot(&live([6.0, 7.0]).nodes, &[])
@@ -54,9 +47,7 @@ fn runtime_snapshot_applies_every_known_node_and_reports_an_unknown_one_once() {
 
     renderer.reload_world(&authored).unwrap();
     assert!(
-        renderer
-            .apply_runtime_snapshot(&live([6.0, 7.0]).nodes, &[])
-            .is_err(),
+        renderer.apply_runtime_snapshot(&live([6.0, 7.0]).nodes, &[]).is_err(),
         "a reloaded world reports it again"
     );
 }
@@ -69,14 +60,9 @@ fn runtime_snapshot_rejects_transform_dimension_mismatch() {
     let mut renderer = ViewportRenderer::new(64, 64);
     renderer.set_world(&authored).unwrap();
 
-    let err = renderer
-        .apply_runtime_snapshot(&live.nodes, &[])
-        .unwrap_err();
+    let err = renderer.apply_runtime_snapshot(&live.nodes, &[]).unwrap_err();
 
-    assert!(
-        err.contains("has a 2D transform"),
-        "unexpected error: {err}"
-    );
+    assert!(err.contains("has a 2D transform"), "unexpected error: {err}");
 }
 
 #[test]
@@ -119,8 +105,8 @@ fn transparent_frame_detection_rejects_uninitialized_readbacks() {
 #[test]
 fn restore_rgba_rect_replaces_only_protected_pixels() {
     let source = vec![
-        1, 1, 1, 255, 2, 2, 2, 255, 3, 3, 3, 255, 4, 4, 4, 255, 5, 5, 5, 255, 6, 6, 6, 255, 7, 7,
-        7, 255, 8, 8, 8, 255, 9, 9, 9, 255,
+        1, 1, 1, 255, 2, 2, 2, 255, 3, 3, 3, 255, 4, 4, 4, 255, 5, 5, 5, 255, 6, 6, 6, 255, 7, 7, 7, 255, 8, 8, 8, 255,
+        9, 9, 9, 255,
     ];
     let mut target = vec![0; source.len()];
 

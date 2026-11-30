@@ -44,10 +44,7 @@ fn test_two_bone_ik_at_rest() {
     // Rotations should be (approximately) unchanged.
     for (i, orig_t) in orig.iter().enumerate().take(2) {
         let dot = pose.transforms[i].rotation.dot(orig_t.rotation).abs();
-        assert!(
-            dot > 0.99,
-            "bone {i} rotation changed unexpectedly: dot = {dot}"
-        );
+        assert!(dot > 0.99, "bone {i} rotation changed unexpectedly: dot = {dot}");
     }
 }
 
@@ -87,10 +84,7 @@ fn test_ccd_converges() {
     let tip_pos = position_from_mat4(&model[2]);
     let error = (tip_pos - target).length();
 
-    assert!(
-        error < 0.1,
-        "CCD should converge near target, got error = {error}"
-    );
+    assert!(error < 0.1, "CCD should converge near target, got error = {error}");
 }
 
 #[test]
@@ -104,10 +98,7 @@ fn test_fabrik_converges() {
     let tip_pos = position_from_mat4(&model[2]);
     let error = (tip_pos - target).length();
 
-    assert!(
-        error < 0.1,
-        "FABRIK should converge near target, got error = {error}"
-    );
+    assert!(error < 0.1, "FABRIK should converge near target, got error = {error}");
 }
 
 type ChainSolver = fn(&Skeleton, &mut PoseBuffer, &[u16], Vec3, Option<Vec3>, u8, f32, f32);
@@ -164,36 +155,15 @@ fn transform_bits(transforms: &[BoneTransform]) -> Vec<u32> {
 fn chain_solvers_without_a_pole_keep_their_previous_output_bit_for_bit() {
     // Captured before chain poles existed. The axis-aligned target keeps the
     // result independent of glam's SIMD backend.
-    let bent = Quat::from_xyzw(
-        0.0,
-        0.0,
-        f32::from_bits(0xbf35_04f2),
-        f32::from_bits(0x3f35_04f3),
-    );
-    for (name, solve) in [
-        ("CCD", solve_ccd_ik as ChainSolver),
-        ("FABRIK", solve_fabrik),
-    ] {
+    let bent = Quat::from_xyzw(0.0, 0.0, f32::from_bits(0xbf35_04f2), f32::from_bits(0x3f35_04f3));
+    for (name, solve) in [("CCD", solve_ccd_ik as ChainSolver), ("FABRIK", solve_fabrik)] {
         let (skel, mut pose) = make_chain_skeleton(CHAIN.len());
         let mut expected = pose.transforms.clone();
         expected[2].rotation = bent;
 
-        solve(
-            &skel,
-            &mut pose,
-            &CHAIN,
-            BENT_TARGET,
-            None,
-            20,
-            TOLERANCE,
-            1.0,
-        );
+        solve(&skel, &mut pose, &CHAIN, BENT_TARGET, None, 20, TOLERANCE, 1.0);
 
-        assert_eq!(
-            transform_bits(&pose.transforms),
-            transform_bits(&expected),
-            "{name}"
-        );
+        assert_eq!(transform_bits(&pose.transforms), transform_bits(&expected), "{name}");
     }
 }
 
@@ -216,16 +186,10 @@ fn chain_pole_turns_interior_joints_to_its_side_and_keeps_the_end() {
             let joints = solve_chain(solve, target, Some(pole));
 
             let end = joints[CHAIN.len() - 1];
-            assert!(
-                (end - target).length() < TOLERANCE,
-                "{name} {target} {side}: end {end}"
-            );
+            assert!((end - target).length() < TOLERANCE, "{name} {target} {side}: end {end}");
             for (joint, position) in joints.iter().enumerate().take(CHAIN.len() - 1).skip(1) {
                 let facing = off_axis(&joints, *position).dot(side);
-                assert!(
-                    facing > 0.999,
-                    "{name} {target} {side}: joint {joint} faces {facing}"
-                );
+                assert!(facing > 0.999, "{name} {target} {side}: joint {joint} faces {facing}");
             }
         }
     }
@@ -246,10 +210,7 @@ fn link_lengths(skel: &Skeleton, pose: &PoseBuffer, chain: &[u16]) -> Vec<f32> {
     let model = compute_model_transforms(skel, pose);
     chain
         .windows(2)
-        .map(|pair| {
-            position_from_mat4(&model[pair[0] as usize])
-                .distance(position_from_mat4(&model[pair[1] as usize]))
-        })
+        .map(|pair| position_from_mat4(&model[pair[0] as usize]).distance(position_from_mat4(&model[pair[1] as usize])))
         .collect()
 }
 
@@ -297,11 +258,7 @@ fn fabrik_reaches_past_a_skipped_bone_and_keeps_its_local_transform() {
 
 #[test]
 fn fabrik_keeps_the_distances_between_consecutive_chain_joints() {
-    let mut cases = vec![(
-        make_skipping_chain_skeleton(),
-        &SKIPPING_CHAIN[..],
-        GENERAL_TARGET,
-    )];
+    let mut cases = vec![(make_skipping_chain_skeleton(), &SKIPPING_CHAIN[..], GENERAL_TARGET)];
     for target in REACHABLE_TARGETS.into_iter().chain([UNREACHABLE_TARGET]) {
         cases.push((make_chain_skeleton(CHAIN.len()), &CHAIN[..], target));
     }
@@ -323,16 +280,7 @@ fn fabrik_keeps_the_distances_between_consecutive_chain_joints() {
 fn fabrik_leaves_the_twist_of_a_stretched_chain_to_the_pose_not_the_pole() {
     let solve = |pole| {
         let (skel, mut pose) = make_chain_skeleton(CHAIN.len());
-        solve_fabrik(
-            &skel,
-            &mut pose,
-            &CHAIN,
-            UNREACHABLE_TARGET,
-            pole,
-            20,
-            TOLERANCE,
-            1.0,
-        );
+        solve_fabrik(&skel, &mut pose, &CHAIN, UNREACHABLE_TARGET, pole, 20, TOLERANCE, 1.0);
         pose.transforms
     };
 

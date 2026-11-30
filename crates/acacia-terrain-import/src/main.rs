@@ -28,9 +28,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use acacia_terrain::HeightmapFormat;
-use acacia_terrain_import::{
-    ImportError, TileImportInput, import_tile, load_image, split_master_image,
-};
+use acacia_terrain_import::{ImportError, TileImportInput, import_tile, load_image, split_master_image};
 use clap::{Parser, ValueEnum};
 use glam::UVec2;
 
@@ -163,11 +161,7 @@ fn run(cli: Cli) -> Result<RunSummary, ImportError> {
         .iter()
         .map(|p| load_image(p, "splatmap"))
         .collect::<Result<Vec<_>, _>>()?;
-    let hole_mask = cli
-        .hole_mask
-        .as_ref()
-        .map(|p| load_image(p, "hole_mask"))
-        .transpose()?;
+    let hole_mask = cli.hole_mask.as_ref().map(|p| load_image(p, "hole_mask")).transpose()?;
     let detail_density = cli
         .detail_density
         .as_ref()
@@ -263,13 +257,7 @@ fn r32_height_range(cli: &Cli) -> Result<Option<(f32, f32)>, ImportError> {
 /// the prefix has no `.terrain-tile` extension.
 fn split_output_path(prefix: &Path, x: u32, y: u32) -> PathBuf {
     let parent = prefix.parent().unwrap_or_else(|| Path::new("."));
-    let stem = prefix
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("tile");
-    let ext = prefix
-        .extension()
-        .and_then(|s| s.to_str())
-        .unwrap_or("terrain-tile");
+    let stem = prefix.file_stem().and_then(|s| s.to_str()).unwrap_or("tile");
+    let ext = prefix.extension().and_then(|s| s.to_str()).unwrap_or("terrain-tile");
     parent.join(format!("{stem}-x{x}-y{y}.{ext}"))
 }

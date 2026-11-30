@@ -1,19 +1,16 @@
-use acacia_validation::{
-    EvidenceDefinitionId, GherkinScenarioId, MutationId, NegativeControlId, OracleId,
-};
+use acacia_validation::{EvidenceDefinitionId, GherkinScenarioId, MutationId, NegativeControlId, OracleId};
 
 use super::support::*;
 use crate::scenario::reviewed_persistence::{
-    REVIEWED_SCHEMA, RecordedLiveProjection, RecordedSlotProjection, ReviewedSaveError,
-    RollbackExpectation, RollbackLoadOutcome, RollbackObservation, RollbackViolation,
-    inspect_reviewed_save, inspect_save, observe_rollback, qualify_rollback,
+    REVIEWED_SCHEMA, RecordedLiveProjection, RecordedSlotProjection, ReviewedSaveError, RollbackExpectation,
+    RollbackLoadOutcome, RollbackObservation, RollbackViolation, inspect_reviewed_save, inspect_save, observe_rollback,
+    qualify_rollback,
 };
 
 const CORRUPT_SCENARIO_ID: &str = "runtime-persistence-corrupt-rollback-001";
 const CORRUPT_EVIDENCE_ID: &str = "acceptance.runtime-persistence-corrupt-rollback-001";
 const UNSUPPORTED_SCENARIO_ID: &str = "runtime-persistence-unsupported-schema-rollback-001";
-const UNSUPPORTED_EVIDENCE_ID: &str =
-    "acceptance.runtime-persistence-unsupported-schema-rollback-001";
+const UNSUPPORTED_EVIDENCE_ID: &str = "acceptance.runtime-persistence-unsupported-schema-rollback-001";
 const UNSUPPORTED_SCHEMA: u32 = u32::MAX;
 
 #[derive(Clone, Copy)]
@@ -45,8 +42,7 @@ fn corrupt_save_returns_invalid_data_without_committing_or_rewriting() {
     let mut live = LivePersistenceState::sentinel();
     let before = live.clone();
 
-    let observation =
-        observe_rollback(&harness.manager, &harness.slot, &corrupt, &mut live).unwrap();
+    let observation = observe_rollback(&harness.manager, &harness.slot, &corrupt, &mut live).unwrap();
 
     qualify_rollback(RollbackExpectation::Malformed, &observation).unwrap();
     assert_eq!(live, before);
@@ -54,10 +50,7 @@ fn corrupt_save_returns_invalid_data_without_committing_or_rewriting() {
     assert_eq!(observation.live_after.state(), &before);
     assert_eq!(observation.slot_before.digest(), &corrupt_digest);
     assert_eq!(observation.slot_after.digest(), &corrupt_digest);
-    assert_eq!(
-        observation.live_before.digest(),
-        observation.live_after.digest()
-    );
+    assert_eq!(observation.live_before.digest(), observation.live_after.digest());
     assert_slot_unchanged(&harness, &corrupt, &corrupt_digest);
     assert_control_detection(
         CORRUPT_SCENARIO_ID,
@@ -83,10 +76,7 @@ fn corrupt_save_returns_invalid_data_without_committing_or_rewriting() {
 fn unsupported_schema_requires_a_typed_versioned_error_without_committing_or_rewriting() {
     let (mut scope, scenario_root, source_artifact) = persistence_scope();
     let harness = PersistenceHarness::install(&scope);
-    assert_eq!(
-        REVIEWED_SCHEMA, 1,
-        "the reviewed maximum-schema control is exact"
-    );
+    assert_eq!(REVIEWED_SCHEMA, 1, "the reviewed maximum-schema control is exact");
     let unsupported_schema = UNSUPPORTED_SCHEMA;
     let unsupported = with_schema(approved_save_bytes(), unsupported_schema);
     let structurally_valid = inspect_save(&unsupported).unwrap();
@@ -103,8 +93,7 @@ fn unsupported_schema_requires_a_typed_versioned_error_without_committing_or_rew
     let mut live = LivePersistenceState::sentinel();
     let before = live.clone();
 
-    let observation =
-        observe_rollback(&harness.manager, &harness.slot, &unsupported, &mut live).unwrap();
+    let observation = observe_rollback(&harness.manager, &harness.slot, &unsupported, &mut live).unwrap();
     let expectation = RollbackExpectation::UnsupportedSchema {
         expected: REVIEWED_SCHEMA,
         actual: unsupported_schema,
@@ -124,10 +113,7 @@ fn unsupported_schema_requires_a_typed_versioned_error_without_committing_or_rew
     assert_eq!(observation.live_after.state(), &before);
     assert_eq!(observation.slot_before.digest(), &unsupported_digest);
     assert_eq!(observation.slot_after.digest(), &unsupported_digest);
-    assert_eq!(
-        observation.live_before.digest(),
-        observation.live_after.digest()
-    );
+    assert_eq!(observation.live_before.digest(), observation.live_after.digest());
     assert_slot_unchanged(&harness, &unsupported, &unsupported_digest);
     assert_control_detection(
         UNSUPPORTED_SCENARIO_ID,
@@ -207,8 +193,7 @@ fn assert_control_detection(
     OracleId::parse(scenario_id).expect("reviewed rollback oracle ID is canonical");
     EvidenceDefinitionId::parse(evidence_id).expect("reviewed rollback evidence ID is canonical");
     for control in controls {
-        NegativeControlId::parse(control.control_id)
-            .expect("reviewed rollback control ID is canonical");
+        NegativeControlId::parse(control.control_id).expect("reviewed rollback control ID is canonical");
         MutationId::parse(control.mutation_id).expect("reviewed rollback mutation ID is canonical");
         let mut mutated = baseline.clone();
         match control.mutation {
@@ -216,8 +201,7 @@ fn assert_control_detection(
                 mutated.load_outcome = RollbackLoadOutcome::Accepted;
             }
             RollbackMutation::CommitsLiveState => {
-                mutated.live_after =
-                    RecordedLiveProjection::capture(&LivePersistenceState::reviewed());
+                mutated.live_after = RecordedLiveProjection::capture(&LivePersistenceState::reviewed());
             }
             RollbackMutation::RewritesSlot => {
                 mutated.slot_after = RecordedSlotProjection::capture(&approved_save_bytes());

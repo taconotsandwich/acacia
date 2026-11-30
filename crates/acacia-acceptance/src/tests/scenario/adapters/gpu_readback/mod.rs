@@ -8,9 +8,8 @@ use std::{
 use super::*;
 use crate::executable_artifact::{ExecutableLocations, acceptance_test_worker};
 use crate::{
-    AcceptanceEnvironment, AutomationMode, CapabilityPreflightOutcome, ExecutionTarget,
-    GherkinScenarioId, ProcessContainmentGuarantee, ScenarioExecutionId, ScenarioProcessRegistry,
-    collect_host_capability_probes,
+    AcceptanceEnvironment, AutomationMode, CapabilityPreflightOutcome, ExecutionTarget, GherkinScenarioId,
+    ProcessContainmentGuarantee, ScenarioExecutionId, ScenarioProcessRegistry, collect_host_capability_probes,
     contract::{preflight_runner_capability_values, runner_capability},
     qualify_quadrant_readback, qualify_resize_readback,
     scenario::reviewed_gpu::{GpuWorkerCase, GpuWorkerResult},
@@ -41,9 +40,7 @@ fn adapter_rejects_unconsumed_controls_and_missing_leases() {
     let filesystem_root = scenario_root.join("project");
     fs::create_dir(&filesystem_root).unwrap();
     let decision = CapabilityExecutionDecision::for_test(
-        ScenarioExecutionId::ordinary(
-            GherkinScenarioId::parse("gpu-adapter-control-test-001").unwrap(),
-        ),
+        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("gpu-adapter-control-test-001").unwrap()),
         Vec::new(),
     );
 
@@ -67,10 +64,7 @@ fn adapter_rejects_unconsumed_controls_and_missing_leases() {
         &mut ScenarioAdapterResources::default(),
     )
     .unwrap_err();
-    assert_eq!(
-        error,
-        "gpu-readback has no random-seed consumer or readback"
-    );
+    assert_eq!(error, "gpu-readback has no random-seed consumer or readback");
 
     let error = GpuReadbackAdapter::install(
         ClockControl::None,
@@ -84,12 +78,7 @@ fn adapter_rejects_unconsumed_controls_and_missing_leases() {
     assert!(error.contains("exactly one GPU"), "{error}");
 }
 
-fn run_owned_worker(
-    scenario_id: &str,
-    case: GpuWorkerCase,
-    gpu: &CapabilityProbeLease,
-    worker: &Path,
-) {
+fn run_owned_worker(scenario_id: &str, case: GpuWorkerCase, gpu: &CapabilityProbeLease, worker: &Path) {
     let scenario = tempfile::tempdir().unwrap();
     let scenario_root = scenario.path().canonicalize().unwrap();
     let filesystem_root = scenario_root.join("project");
@@ -106,22 +95,13 @@ fn run_owned_worker(
         &mut resources,
     )
     .unwrap();
-    assert_eq!(
-        adapter.installation().adapter(),
-        ScenarioAdapter::GpuReadback
-    );
-    assert_eq!(
-        adapter.installation().filesystem_root(),
-        filesystem_root.as_path()
-    );
+    assert_eq!(adapter.installation().adapter(), ScenarioAdapter::GpuReadback);
+    assert_eq!(adapter.installation().filesystem_root(), filesystem_root.as_path());
 
     let mut invocation = adapter.worker_invocation(case).unwrap();
     let mut processes = ScenarioProcessRegistry::default();
     let process = processes
-        .spawn(
-            format!("gpu-{}-worker", case.as_str()),
-            &mut invocation.command,
-        )
+        .spawn(format!("gpu-{}-worker", case.as_str()), &mut invocation.command)
         .unwrap();
     let status = processes.wait_for_exit(process, WORKER_TIMEOUT).unwrap();
     let artifact = adapter.complete_worker(&invocation, status).unwrap();
@@ -145,10 +125,7 @@ fn run_owned_worker(
     assert!(resources.all_closed());
 }
 
-fn capability_decision(
-    scenario_id: &str,
-    gpu: &CapabilityProbeLease,
-) -> CapabilityExecutionDecision {
+fn capability_decision(scenario_id: &str, gpu: &CapabilityProbeLease) -> CapabilityExecutionDecision {
     let containment = CapabilityProbeLease::complete_descendant_containment_for_test(
         format!("gpu-{scenario_id}-containment"),
         || Some(ProcessContainmentGuarantee::CompleteDescendantTree),

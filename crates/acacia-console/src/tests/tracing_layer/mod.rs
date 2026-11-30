@@ -20,22 +20,14 @@ fn filter_keeps_third_party_warnings_and_errors() {
         "wgpu_core",
         "surface lost, recreating swapchain"
     ));
-    assert!(should_capture(
-        tracing::Level::ERROR,
-        "naga",
-        "shader compile failed"
-    ));
+    assert!(should_capture(tracing::Level::ERROR, "naga", "shader compile failed"));
 }
 
 #[test]
 fn filter_drops_trace_even_from_first_party() {
     // Per-frame draw-list diagnostics use trace; they must never reach the
     // console, including from acacia_* targets.
-    assert!(!should_capture(
-        tracing::Level::TRACE,
-        "acacia_material",
-        ""
-    ));
+    assert!(!should_capture(tracing::Level::TRACE, "acacia_material", ""));
     assert!(!should_capture(tracing::Level::TRACE, "viewport", ""));
     assert!(!should_capture(tracing::Level::TRACE, "wgpu_hal", ""));
 }

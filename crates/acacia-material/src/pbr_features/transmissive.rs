@@ -40,17 +40,9 @@ impl RenderFeature for ForwardTransmissiveFeature {
         vec![PipelineSlot::Color("hdr".into())]
     }
 
-    fn warm(
-        &self,
-        world: &World,
-        path: acacia_render::feature::RenderingPath,
-    ) -> Result<(), String> {
+    fn warm(&self, world: &World, path: acacia_render::feature::RenderingPath) -> Result<(), String> {
         use crate::warmup::WarmPass;
-        crate::warmup::warm_pass(
-            world,
-            WarmPass::Pbr(crate::PbrPass::ForwardTransmissive),
-            path,
-        )
+        crate::warmup::warm_pass(world, WarmPass::Pbr(crate::PbrPass::ForwardTransmissive), path)
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -110,9 +102,7 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     tracing::warn!("forward_transmissive: camera bind group creation failed");
                     return;
                 };
-                let Some(lighting_bg) =
-                    lighting.bind(world, res, pipeline_res.transmissive_lighting)
-                else {
+                let Some(lighting_bg) = lighting.bind(world, res, pipeline_res.transmissive_lighting) else {
                     return;
                 };
 

@@ -151,8 +151,7 @@ pub fn run_platform_build_blocking(
             || params.options.aot.is_some()
         {
             return Err(PlatformBuildError::InvalidOptions(
-                "Run does not accept player profile overrides; build the profile separately."
-                    .into(),
+                "Run does not accept player profile overrides; build the profile separately.".into(),
             ));
         }
         args[0] = "run".into();
@@ -162,9 +161,7 @@ pub fn run_platform_build_blocking(
 
     let status = run_streaming_command(command, cancel, on_line)?;
     if !status.success() {
-        return Err(PlatformBuildError::Failed {
-            code: status.code(),
-        });
+        return Err(PlatformBuildError::Failed { code: status.code() });
     }
     let verb = if params.run { "ran" } else { "built" };
     Ok(PlatformBuildSummary {
@@ -231,9 +228,7 @@ pub(in crate::project) fn run_streaming_command(
     // so bounded-wait instead of an unconditional reader join.
     let reader_deadline = std::time::Duration::from_secs(2);
     let reader_start = std::time::Instant::now();
-    while (!stdout_reader.is_finished() || !stderr_reader.is_finished())
-        && reader_start.elapsed() < reader_deadline
-    {
+    while (!stdout_reader.is_finished() || !stderr_reader.is_finished()) && reader_start.elapsed() < reader_deadline {
         std::thread::sleep(std::time::Duration::from_millis(15));
     }
     if stdout_reader.is_finished() {

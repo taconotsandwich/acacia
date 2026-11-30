@@ -13,10 +13,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 fn hud_width(app: &App, canvas: Entity) -> f32 {
     let store = app.world.resource::<UiDocumentStore>();
     let state = store.get(canvas).expect("the canvas mounted");
-    let hud = state
-        .dom()
-        .query_selector("#hud")
-        .expect("the document has a HUD");
+    let hud = state.dom().query_selector("#hud").expect("the document has a HUD");
     state.layout_rect(hud).expect("the HUD is laid out").width
 }
 

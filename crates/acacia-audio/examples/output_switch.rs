@@ -82,17 +82,9 @@ fn report(app: &App, when: &str) {
 fn play_tone(app: &mut App, sample_rate: u32) {
     let frames = u64::from(sample_rate) / 2;
     let data: Arc<[f32]> = (0..frames)
-        .map(|frame| {
-            0.2 * (2.0 * std::f32::consts::PI * 440.0 * frame as f32 / sample_rate as f32).sin()
-        })
+        .map(|frame| 0.2 * (2.0 * std::f32::consts::PI * 440.0 * frame as f32 / sample_rate as f32).sin())
         .collect();
-    let clip = AudioClip::buffered(
-        data,
-        sample_rate,
-        1,
-        frames,
-        frames as f64 / f64::from(sample_rate),
-    );
+    let clip = AudioClip::buffered(data, sample_rate, 1, frames, frames as f64 / f64::from(sample_rate));
     let options = PlayOptions {
         looping: true,
         ..PlayOptions::default()

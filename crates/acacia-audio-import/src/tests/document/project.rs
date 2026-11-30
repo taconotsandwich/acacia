@@ -6,8 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportAnalysis, ImportAssetDependency, ImporterSettings,
-    hash_file,
+    AssetKey, ImportActionIdentity, ImportAnalysis, ImportAssetDependency, ImporterSettings, hash_file,
 };
 
 use super::*;
@@ -101,15 +100,10 @@ impl Project {
             base.importer().clone(),
         )
         .unwrap();
-        let request = ImportExecuteRequest::new(
-            identity,
-            base.source_path(),
-            base.output_dir(),
-            base.asset_root(),
-        )
-        .unwrap()
-        .with_dependency_objects(objects)
-        .unwrap();
+        let request = ImportExecuteRequest::new(identity, base.source_path(), base.output_dir(), base.asset_root())
+            .unwrap()
+            .with_dependency_objects(objects)
+            .unwrap();
         let result = importer().execute(&request)?;
         let object = PathBuf::from(&result.outputs[0].output_path);
         let bytes = fs::read(&object).unwrap();

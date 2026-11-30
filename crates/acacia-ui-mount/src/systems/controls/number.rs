@@ -75,17 +75,12 @@ fn write_control_value(state: &mut MountedUiInstance, idx: u32, value: f32) -> O
 /// clamped value back to the `value` attribute. Pointer positions outside the
 /// track clamp to `min`/`max`, which is what gives click-on-track and
 /// drag-past-the-edge their expected behaviour.
-pub fn set_slider_value_from_pointer(
-    state: &mut MountedUiInstance,
-    idx: u32,
-    pointer_x: f32,
-) -> Option<f32> {
+pub fn set_slider_value_from_pointer(state: &mut MountedUiInstance, idx: u32, pointer_x: f32) -> Option<f32> {
     let rect = absolute_layout_rect(state, idx)?;
     let node = state.nodes[idx as usize].taffy_node?;
     let rect = crate::systems::coordinates::content_rect(&state.layout_tree, node, rect);
     let (min, max) = control_range(state.view(), idx);
-    let value =
-        acacia_ui_controls::value_from_pointer(pointer_x, rect.x, rect.width, 0.0, min, max);
+    let value = acacia_ui_controls::value_from_pointer(pointer_x, rect.x, rect.width, 0.0, min, max);
     write_control_value(state, idx, value)
 }
 
@@ -105,11 +100,7 @@ pub fn set_control_value(state: &mut MountedUiInstance, idx: u32, value: f32) ->
 
 /// Nudge a focused slider's value by a keyboard step and write the clamped
 /// result back through the same streaming path as the pointer driver.
-pub fn step_slider_value(
-    state: &mut MountedUiInstance,
-    idx: u32,
-    op: acacia_ui_controls::StepOp,
-) -> Option<f32> {
+pub fn step_slider_value(state: &mut MountedUiInstance, idx: u32, op: acacia_ui_controls::StepOp) -> Option<f32> {
     let view = state.view();
     let (min, max) = control_range(view, idx);
     let stepped = acacia_ui_controls::step_value(control_value(view, idx), min, max, op);

@@ -57,10 +57,7 @@ fn malformed_present_fields_are_rejected() {
     assert!(PhysicsConfig3D::from_value_table(&wrong_gravity).is_err());
 
     let mut wrong_timestep = Table::new();
-    wrong_timestep.insert(
-        "fixed_timestep".to_string(),
-        Value::String("fast".to_string()),
-    );
+    wrong_timestep.insert("fixed_timestep".to_string(), Value::String("fast".to_string()));
     assert!(PhysicsConfig3D::from_value_table(&wrong_timestep).is_err());
 
     let mut negative_iterations = Table::new();

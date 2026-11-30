@@ -1,7 +1,4 @@
-use crate::{
-    RecordedGraph, RecordedGraphClip, RecordedGraphClipSource, RecordedPlayback,
-    RecordedPreparedVoice,
-};
+use crate::{RecordedGraph, RecordedGraphClip, RecordedGraphClipSource, RecordedPlayback, RecordedPreparedVoice};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 

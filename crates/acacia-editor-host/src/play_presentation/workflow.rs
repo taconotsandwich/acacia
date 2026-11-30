@@ -61,11 +61,7 @@ impl PlayPresentation {
         }
     }
 
-    pub fn complete_build_update(
-        &self,
-        update: &mut crate::builds::BuildUpdate,
-        surface: Option<RenderBufferMetrics>,
-    ) {
+    pub fn complete_build_update(&self, update: &mut crate::builds::BuildUpdate, surface: Option<RenderBufferMetrics>) {
         if std::mem::take(&mut update.play_build_failed) {
             self.cancel_build_check();
             self.build_entry.set(BuildEntry::Idle);
@@ -100,30 +96,18 @@ impl PlayPresentation {
         self.build_entry.set(BuildEntry::Waiting);
         self.session
             .borrow_mut()
-            .push_console_entry(acacia_editor::state::ConsoleEntry::info(
-                &start.result.message,
-                "play",
-            ));
+            .push_console_entry(acacia_editor::state::ConsoleEntry::info(&start.result.message, "play"));
         start
             .result
             .extend_refresh([acacia_editor::session::EditorRefreshHint::Console]);
         Some(start)
     }
 
-    fn settle_checked_build(
-        &self,
-        pending: PendingPlayBuilds,
-    ) -> Result<Option<PlayBuildProgress>, PlayActionError> {
+    fn settle_checked_build(&self, pending: PendingPlayBuilds) -> Result<Option<PlayBuildProgress>, PlayActionError> {
         let CheckedBuild::Watching(job_id) = self.checked_build.replace(CheckedBuild::Idle) else {
             return Ok(None);
         };
-        let Some(job) = self
-            .session
-            .borrow()
-            .jobs()
-            .into_iter()
-            .find(|job| job.id == job_id)
-        else {
+        let Some(job) = self.session.borrow().jobs().into_iter().find(|job| job.id == job_id) else {
             return Ok(None);
         };
         match job.status {
@@ -144,10 +128,7 @@ impl PlayPresentation {
             EditorJobStatus::Failed | EditorJobStatus::Cancelled => {
                 self.cancel_build_check();
                 if job.status == EditorJobStatus::Cancelled {
-                    crate::builds::report_play_build_cancelled(
-                        &mut self.session.borrow_mut(),
-                        job_id,
-                    );
+                    crate::builds::report_play_build_cancelled(&mut self.session.borrow_mut(), job_id);
                 }
                 Ok(Some(PlayBuildProgress::Started(None)))
             }

@@ -22,10 +22,7 @@ fn rejects_a_staged_non_editor_managed_engine() {
     let temp = tempfile::tempdir().expect("create scripts fixture");
     std::fs::write(
         temp.path().join("Acacia.Engine.dll"),
-        managed_engine_test_fixture::managed_pe_fixture(
-            "Acacia.Engine",
-            Some(("Acacia.Engine", "RuntimeBridge")),
-        ),
+        managed_engine_test_fixture::managed_pe_fixture("Acacia.Engine", Some(("Acacia.Engine", "RuntimeBridge"))),
     )
     .expect("write non-editor engine fixture");
 

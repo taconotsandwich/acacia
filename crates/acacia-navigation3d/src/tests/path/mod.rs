@@ -26,11 +26,7 @@ fn empty_path_is_not_complete() {
 
 #[test]
 fn from_waypoints_computes_total_length() {
-    let points = vec![
-        Vec3::ZERO,
-        Vec3::new(3.0, 0.0, 0.0),
-        Vec3::new(3.0, 0.0, 4.0),
-    ];
+    let points = vec![Vec3::ZERO, Vec3::new(3.0, 0.0, 0.0), Vec3::new(3.0, 0.0, 4.0)];
     let path = NavPath3D::from_waypoints(points.clone(), points[2]);
     assert!((path.total_length() - 7.0).abs() < 1e-5);
 }

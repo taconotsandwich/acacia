@@ -37,10 +37,7 @@ fn push_var_u32(output: &mut Vec<u8>, mut value: u32) {
 #[test]
 fn release_wasm_bindgen_omits_typescript_declarations() {
     assert!(wasm_bindgen_profile_args(BuildProfile::Dev).is_empty());
-    assert_eq!(
-        wasm_bindgen_profile_args(BuildProfile::Release),
-        &["--no-typescript"]
-    );
+    assert_eq!(wasm_bindgen_profile_args(BuildProfile::Release), &["--no-typescript"]);
 }
 
 #[test]
@@ -53,10 +50,7 @@ fn wasm_export_parser_finds_the_exact_web_entry_function() {
 
     let exports = wasm_function_exports(&wasm).unwrap();
 
-    assert_eq!(
-        exports,
-        [REQUIRED_WEB_ENTRY_EXPORT, "acacia_web_bridge_alloc"]
-    );
+    assert_eq!(exports, [REQUIRED_WEB_ENTRY_EXPORT, "acacia_web_bridge_alloc"]);
 }
 
 #[test]

@@ -49,9 +49,7 @@ pub(super) fn selected_ui_element<'a>(
 ) -> Option<&'a crate::ui_document::UiDocumentOutlineRow> {
     let mut identified = outline.iter().filter(|row| !row.id.is_empty());
     if requested_asset_id == asset_id
-        && let Some(row) = identified
-            .clone()
-            .find(|row| row.id == requested_element_id)
+        && let Some(row) = identified.clone().find(|row| row.id == requested_element_id)
     {
         return Some(row);
     }
@@ -61,8 +59,7 @@ pub(super) fn selected_ui_element<'a>(
 /// What the inspector says when an authored element carries no identity. The
 /// wording carries the attribute name so the row renders as the authoring-ids
 /// prompt rather than a bare error.
-pub(super) const MISSING_AUTHORING_IDS: &str =
-    "An authored element is missing required data-acacia-id.";
+pub(super) const MISSING_AUTHORING_IDS: &str = "An authored element is missing required data-acacia-id.";
 
 pub(super) fn ui_document_header_row(asset: &AssetEntry, collapsed: bool) -> InspectorRow {
     let mut row = blank_inspector_row("ui-section-header");
@@ -100,22 +97,8 @@ pub(super) fn ui_document_element_detail_rows(
 ) -> Vec<InspectorRow> {
     vec![
         ui_document_detail_row(asset, selected, "Tag", "tag", selected.tag.as_str(), false),
-        ui_document_detail_row(
-            asset,
-            selected,
-            "Text",
-            "text",
-            selected.text.as_str(),
-            true,
-        ),
-        ui_document_detail_row(
-            asset,
-            selected,
-            "Classes",
-            "class",
-            selected.classes.as_str(),
-            true,
-        ),
+        ui_document_detail_row(asset, selected, "Text", "text", selected.text.as_str(), true),
+        ui_document_detail_row(asset, selected, "Classes", "class", selected.classes.as_str(), true),
         ui_document_detail_row(
             asset,
             selected,
@@ -151,9 +134,7 @@ pub fn ui_document_error_row(message: &str) -> InspectorRow {
     row.group = String::from("Asset Structure");
     if message.contains("missing required data-acacia-id") {
         row.name = String::from("Authoring IDs required");
-        row.value = String::from(
-            "Add data-acacia-id to authored HTML elements before editing this hierarchy.",
-        );
+        row.value = String::from("Add data-acacia-id to authored HTML elements before editing this hierarchy.");
     } else {
         row.name = String::from("Error");
         row.value = String::from(message);

@@ -10,8 +10,8 @@ use crate::abi::{AbiError, AbiType, abi_align_up};
 use crate::arena::{UiSliceRef, UiStringRef};
 
 use super::{
-    UI_ABI_MAX_ARENA_BYTES, UI_ABI_MAX_LIST_COUNT, UI_ABI_MAX_MESSAGE_BYTES, UI_ABI_MESSAGE_ALIGN,
-    UiAbiMessageHeader, UiMessageRootKind,
+    UI_ABI_MAX_ARENA_BYTES, UI_ABI_MAX_LIST_COUNT, UI_ABI_MAX_MESSAGE_BYTES, UI_ABI_MESSAGE_ALIGN, UiAbiMessageHeader,
+    UiMessageRootKind,
 };
 
 /// Builds one contiguous wire message.
@@ -108,8 +108,7 @@ impl UiMessageWriter {
     /// Grow the arena to `align` and answer the message-relative offset the
     /// next `len` bytes will occupy.
     fn reserve(&mut self, len: usize, align: u32) -> Result<u32, AbiError> {
-        let padded = abi_align_up(self.arena_offset + self.arena.len() as u32, align.max(1))
-            - self.arena_offset;
+        let padded = abi_align_up(self.arena_offset + self.arena.len() as u32, align.max(1)) - self.arena_offset;
         self.arena.resize(padded as usize, 0);
         let end = self.arena.len() as u64 + len as u64;
         let total = u64::from(self.arena_offset) + end;

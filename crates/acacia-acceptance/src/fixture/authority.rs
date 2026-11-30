@@ -13,10 +13,8 @@ pub fn resolve_scenario_fixtures(
     shared_samples: &Path,
 ) -> Result<BTreeMap<String, FixtureIdentity>, FixtureIsolationError> {
     validate_authored_fixture_selections(reviewed)?;
-    let mut identities_by_source: BTreeMap<
-        (FixtureSourceKind, String, FixtureLayout),
-        FixtureIdentity,
-    > = BTreeMap::new();
+    let mut identities_by_source: BTreeMap<(FixtureSourceKind, String, FixtureLayout), FixtureIdentity> =
+        BTreeMap::new();
     let mut scenarios = BTreeMap::new();
     for entry in reviewed.catalog().entries() {
         let ScenarioInputAuthority::Fixture {
@@ -32,15 +30,10 @@ pub fn resolve_scenario_fixtures(
             identity.clone()
         } else {
             let identity = match layout {
-                FixtureLayout::Project => {
-                    identify_fixture_source(name, *source_kind, local_fixtures, shared_samples)?
+                FixtureLayout::Project => identify_fixture_source(name, *source_kind, local_fixtures, shared_samples)?,
+                FixtureLayout::Directory => {
+                    identify_fixture_directory_source(name, *source_kind, local_fixtures, shared_samples)?
                 }
-                FixtureLayout::Directory => identify_fixture_directory_source(
-                    name,
-                    *source_kind,
-                    local_fixtures,
-                    shared_samples,
-                )?,
             };
             identities_by_source.insert(cache_key, identity.clone());
             identity
@@ -61,12 +54,9 @@ pub(crate) fn validate_scenario_fixture_inventory(
         .iter()
         .filter_map(|entry| match entry.input_authority() {
             ScenarioInputAuthority::Constructed => None,
-            ScenarioInputAuthority::Fixture {
-                source_kind, name, ..
-            } => Some((
-                entry.scenario_id().as_str().to_owned(),
-                (*source_kind, name.clone()),
-            )),
+            ScenarioInputAuthority::Fixture { source_kind, name, .. } => {
+                Some((entry.scenario_id().as_str().to_owned(), (*source_kind, name.clone())))
+            }
         })
         .collect::<BTreeMap<_, _>>();
     let expected_ids = expected.keys().map(String::as_str).collect::<Vec<_>>();
@@ -94,9 +84,7 @@ pub(crate) fn validate_scenario_fixture_inventory(
     Ok(())
 }
 
-fn validate_authored_fixture_selections(
-    reviewed: &ReviewedFeatureCorpus,
-) -> Result<(), FixtureIsolationError> {
+fn validate_authored_fixture_selections(reviewed: &ReviewedFeatureCorpus) -> Result<(), FixtureIsolationError> {
     let authored = collect_scenario_fixture_selections(reviewed.features())?;
     for (scenario_id, selection) in authored {
         let Some((source_kind, fixture_name)) = selection else {

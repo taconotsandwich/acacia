@@ -5,9 +5,7 @@ use std::process::{Child, Command};
 use acacia_editor::host::LauncherProjectCommand;
 use acacia_editor::recent::{LauncherProjectResult, LauncherServiceError};
 use acacia_editor::session::EditorSession;
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::LauncherRoute,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::LauncherRoute};
 
 const PROCESS_LOCAL_STARTUP_ENVIRONMENT: [&str; 1] = ["ACACIA_EDITOR_WORLD_FILE"];
 
@@ -94,16 +92,12 @@ impl ProjectWindowCoordinator {
         };
         let result = match &command {
             LauncherProjectCommand::Open { path } => self.open(session, path),
-            LauncherProjectCommand::Create { path, template_id } => {
-                self.create(session, path, template_id.clone())
-            }
+            LauncherProjectCommand::Create { path, template_id } => self.create(session, path, template_id.clone()),
         };
         match result {
             Ok(result) => command.success_response(result),
             Err(ProjectWindowError::Project(error)) => command.service_error_response(*error),
-            Err(ProjectWindowError::Spawn { source, .. }) => {
-                command.failure_response(EditorHostErrorKind::Io, source)
-            }
+            Err(ProjectWindowError::Spawn { source, .. }) => command.failure_response(EditorHostErrorKind::Io, source),
         }
     }
 

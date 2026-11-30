@@ -57,10 +57,7 @@ fn bank_leases_validate_before_retaining_and_release_without_the_original_world(
         assert_eq!(create("leased", Out::from(&mut id)), StatusCode::Ok);
         assert_eq!(insert(id, "tone", asset), StatusCode::Ok);
         release_asset_handle(asset).unwrap();
-        assert_eq!(
-            acacia_audio_bank_retain(id, Out::null()),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_bank_retain(id, Out::null()), StatusCode::InvalidArgument);
         let mut untouched = 777;
         assert_eq!(
             acacia_audio_bank_retain(0, Out::from(&mut untouched)),
@@ -68,14 +65,8 @@ fn bank_leases_validate_before_retaining_and_release_without_the_original_world(
         );
         assert_eq!(untouched, 777);
         let (mut first, mut second) = (0, 0);
-        assert_eq!(
-            acacia_audio_bank_retain(id, Out::from(&mut first)),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_audio_bank_retain(id, Out::from(&mut second)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_bank_retain(id, Out::from(&mut first)), StatusCode::Ok);
+        assert_eq!(acacia_audio_bank_retain(id, Out::from(&mut second)), StatusCode::Ok);
         assert_ne!(first, second);
         assert_eq!(acacia_audio_bank_unload(id), StatusCode::Ok);
         assert_eq!(
@@ -89,13 +80,7 @@ fn bank_leases_validate_before_retaining_and_release_without_the_original_world(
     let retained = {
         let audio = world.get_resource::<acacia_audio::AudioState>().unwrap();
         let banks = audio.banks();
-        assert_eq!(
-            banks
-                .info(acacia_audio::AudioBankId(id))
-                .unwrap()
-                .residency_leases,
-            2
-        );
+        assert_eq!(banks.info(acacia_audio::AudioBankId(id)).unwrap().residency_leases, 2);
         banks
             .asset::<acacia_audio::AudioClip>(acacia_audio::AudioBankId(id), "tone")
             .unwrap()
@@ -110,17 +95,11 @@ fn bank_leases_validate_before_retaining_and_release_without_the_original_world(
     drop(world);
     assert!(payload.upgrade().is_some());
     assert_eq!(acacia_audio_bank_release_lease(first), StatusCode::Ok);
-    assert_eq!(
-        acacia_audio_bank_release_lease(first),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_audio_bank_release_lease(first), StatusCode::InvalidArgument);
     assert!(payload.upgrade().is_some());
     assert_eq!(acacia_audio_bank_release_lease(second), StatusCode::Ok);
     assert!(payload.upgrade().is_none());
-    assert_eq!(
-        acacia_audio_bank_release_lease(second),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_audio_bank_release_lease(second), StatusCode::InvalidArgument);
 }
 
 #[test]
@@ -130,16 +109,10 @@ fn banks_ffi_preserve_clip_ownership_after_unload_and_enforce_budget() {
         let asset = make_audio_handle();
         let mut bank = 0;
         assert_eq!(create("music", Out::from(&mut bank)), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_set_memory_limit(runtime_memory().0, 0, 15),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_set_memory_limit(runtime_memory().0, 0, 15), StatusCode::Ok);
         assert_eq!(insert(bank, "tone", asset), StatusCode::PoolFull);
         assert_eq!(memory().pcm_bytes, 0);
-        assert_eq!(
-            acacia_audio_set_memory_limit(runtime_memory().0, 0, 16),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_set_memory_limit(runtime_memory().0, 0, 16), StatusCode::Ok);
         assert_eq!(insert(bank, "tone", asset), StatusCode::Ok);
         let mut info = FfiAudioBankInfo {
             id: 0,
@@ -148,10 +121,7 @@ fn banks_ffi_preserve_clip_ownership_after_unload_and_enforce_budget() {
             residency_leases: 0,
             unloading: 0,
         };
-        assert_eq!(
-            acacia_audio_bank_get_info(bank, Out::from(&mut info)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_bank_get_info(bank, Out::from(&mut info)), StatusCode::Ok);
         assert_eq!((info.id, info.asset_count, info.pinned), (bank, 1, 1));
         let name = text(|out, capacity| {
             // SAFETY: `out` is writable for `capacity` bytes.
@@ -204,10 +174,7 @@ fn banks_ffi_preserve_clip_ownership_after_unload_and_enforce_budget() {
             StatusCode::InvalidArgument
         );
         assert_eq!(info.id, bank);
-        assert_eq!(
-            acacia_audio_set_memory_limit(runtime_memory().0, 0, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_set_memory_limit(runtime_memory().0, 0, 0), StatusCode::Ok);
     })
     .expect("no world is bound");
 }
@@ -220,8 +187,7 @@ fn banks_ffi_validate_outputs_before_mutation_and_trim_only_unpinned_ownership()
         assert_eq!(create("x", Out::null()), StatusCode::InvalidArgument);
         let mut count = 123;
         // SAFETY: capacity 0 makes this a count query; nothing is written to `ids`.
-        let status =
-            unsafe { acacia_audio_bank_list(std::ptr::null_mut(), 0, Out::from(&mut count)) };
+        let status = unsafe { acacia_audio_bank_list(std::ptr::null_mut(), 0, Out::from(&mut count)) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(count, 0);
         let mut a = 0;
@@ -234,22 +200,13 @@ fn banks_ffi_validate_outputs_before_mutation_and_trim_only_unpinned_ownership()
         assert_eq!(list(&mut ids, &mut count), StatusCode::Ok);
         assert_eq!((ids, count), ([a, b], 2));
         assert_eq!(insert(a, "tone", asset), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_bank_set_pinned(a, 2),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_bank_set_pinned(a, 2), StatusCode::InvalidArgument);
         assert_eq!(acacia_audio_bank_set_pinned(a, 0), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_bank_trim(0, Out::null()),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_bank_trim(0, Out::null()), StatusCode::InvalidArgument);
         assert_eq!(list(&mut ids, &mut count), StatusCode::Ok);
         assert_eq!(count, 2);
         let mut snapshot = memory();
-        assert_eq!(
-            acacia_audio_bank_trim(0, Out::from(&mut snapshot)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_bank_trim(0, Out::from(&mut snapshot)), StatusCode::Ok);
         assert_eq!(snapshot.pcm_bytes, 16);
         assert_eq!(list(&mut ids, &mut count), StatusCode::Ok);
         assert_eq!((ids[0], count), (b, 1));
@@ -287,26 +244,13 @@ fn banks_ffi_load_bytes_and_files_validate_options_and_leave_failed_entries_abse
     enter_world(&mut world, |_| {
         let mut id = 0;
         assert_eq!(create("load", Out::from(&mut id)), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_set_memory_limit(runtime_memory().0, 0, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_set_memory_limit(runtime_memory().0, 0, 0), StatusCode::Ok);
         assert_eq!(load_bytes(id, 0), StatusCode::PoolFull);
         assert_eq!(memory().pcm_bytes, 0);
         assert_eq!(memory().encoded_bytes, 0);
         // SAFETY: the name and `path` are readable for their lengths.
-        let status = unsafe {
-            acacia_audio_bank_load_file(
-                id,
-                b"disk".as_ptr(),
-                4,
-                path.as_ptr(),
-                path.len() as i32,
-                0,
-                1,
-                0,
-            )
-        };
+        let status =
+            unsafe { acacia_audio_bank_load_file(id, b"disk".as_ptr(), 4, path.as_ptr(), path.len() as i32, 0, 1, 0) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(
             acacia_audio_set_memory_limit(runtime_memory().0, 0, 32_000),

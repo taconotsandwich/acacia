@@ -33,32 +33,30 @@ use acacia_ecs::{FixedTimestep, Phase, Res, ResMut};
 #[cfg(feature = "std")]
 pub use app::TickPanic;
 pub use app::{
-    App, AppExit, ApplicationFocus, ApplicationSignal, ApplicationSignalCursor, ShutdownFailure,
-    ShutdownHookFailure, ShutdownHookFailureKind,
+    App, AppExit, ApplicationFocus, ApplicationSignal, ApplicationSignalCursor, ShutdownFailure, ShutdownHookFailure,
+    ShutdownHookFailureKind,
 };
 #[cfg(feature = "console")]
 pub use console_plugin::ConsolePlugin;
 pub use frame_demand::{FrameDemand, FrameWork};
 pub use layer_settings::{CollisionSettings, RenderLayerSettings, ZoneLayerSettings};
 pub use player_config::{
-    ColorSpace, CursorLockMode, FrameRenderMode, FrameUpdateMode, FullscreenMode, PlayerConfig,
-    WebCanvasResizePolicy, WebRenderScaleMode,
+    ColorSpace, CursorLockMode, FrameRenderMode, FrameUpdateMode, FullscreenMode, PlayerConfig, WebCanvasResizePolicy,
+    WebRenderScaleMode,
 };
 pub use plugin::{Plugin, PluginGroup};
 #[cfg(feature = "profiler-gpu")]
 pub use profiler_plugin::PendingGpuPassTimings;
 #[cfg(feature = "profiler")]
-pub use profiler_plugin::{
-    ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes, profiler_frame_number,
-};
+pub use profiler_plugin::{ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes, profiler_frame_number};
 #[cfg(any(feature = "authoring", test))]
 pub use settings::{
-    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema,
-    SettingsSection, decode_authored_settings_table,
+    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema, SettingsSection,
+    decode_authored_settings_table,
 };
 pub use settings::{
-    PreparedSettingsApply, SettingsError, SettingsLoadReport, SettingsProvider, SettingsRegistry,
-    SettingsScope, decode_settings_table, load_scoped_settings_tables, settings_asset_id,
+    PreparedSettingsApply, SettingsError, SettingsLoadReport, SettingsProvider, SettingsRegistry, SettingsScope,
+    decode_settings_table, load_scoped_settings_tables, settings_asset_id,
 };
 #[cfg(feature = "std")]
 pub use settings::{SettingsScanError, load_all_settings, scan_settings_dir};

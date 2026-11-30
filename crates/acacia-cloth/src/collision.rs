@@ -1,8 +1,6 @@
 use glam::Vec3;
 
-use crate::cloth_data::{
-    CapsuleColliderDef, ClothParticle, ClothSkinningCoefficient, SphereColliderDef,
-};
+use crate::cloth_data::{CapsuleColliderDef, ClothParticle, ClothSkinningCoefficient, SphereColliderDef};
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ContactProjection {
@@ -49,9 +47,7 @@ impl ContactParams<'_> {
 /// that a bad authored number must not silently shove a vertex across a level.
 pub fn vertex_collision_radius(coefficients: &[ClothSkinningCoefficient], index: usize) -> f32 {
     match coefficients.get(index) {
-        Some(coefficient) if coefficient.collision_sphere_distance > 0.0 => {
-            coefficient.collision_sphere_distance
-        }
+        Some(coefficient) if coefficient.collision_sphere_distance > 0.0 => coefficient.collision_sphere_distance,
         _ => 0.0,
     }
 }

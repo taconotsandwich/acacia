@@ -21,14 +21,8 @@ fn full_and_unshared_simple_names_resolve() {
         assert!(found.has_method);
         assert!(!table.lookup(name, "lock").has_method);
     }
-    assert_eq!(
-        table.lookup("game::Door", "open").matched,
-        ScriptMethodMatch::FullName
-    );
-    assert_eq!(
-        table.lookup("Door", "open").matched,
-        ScriptMethodMatch::SimpleName
-    );
+    assert_eq!(table.lookup("game::Door", "open").matched, ScriptMethodMatch::FullName);
+    assert_eq!(table.lookup("Door", "open").matched, ScriptMethodMatch::SimpleName);
     assert_eq!(
         table.lookup("Gate", "open"),
         NativeMethodLookup {
@@ -43,16 +37,8 @@ fn full_and_unshared_simple_names_resolve() {
 fn shared_simple_name_resolves_only_by_full_name() {
     let mut table = methods();
     table.register("a::Door", ScriptTypeId::from_name("a::Door"), vec![]);
-    table.register(
-        "b::Door",
-        ScriptTypeId::from_name("b::Door"),
-        names(&["open"]),
-    );
-    table.register(
-        "b::Door",
-        ScriptTypeId::from_name("b::Door"),
-        names(&["open"]),
-    );
+    table.register("b::Door", ScriptTypeId::from_name("b::Door"), names(&["open"]));
+    table.register("b::Door", ScriptTypeId::from_name("b::Door"), names(&["open"]));
 
     let shared = table.lookup("Door", "open");
     assert_eq!(shared.matched, ScriptMethodMatch::SharedSimpleName);
@@ -68,8 +54,5 @@ fn reregistering_a_full_name_keeps_its_simple_name() {
     table.register("game::Door", door, names(&["open"]));
     table.register("game::Door", door, names(&["open"]));
 
-    assert_eq!(
-        table.lookup("Door", "open").matched,
-        ScriptMethodMatch::SimpleName
-    );
+    assert_eq!(table.lookup("Door", "open").matched, ScriptMethodMatch::SimpleName);
 }

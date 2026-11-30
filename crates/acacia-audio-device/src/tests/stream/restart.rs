@@ -57,10 +57,7 @@ fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
     let path_storage = memory.usage(None).reserved_bytes;
     assert!(path_storage > 0);
     memory
-        .set_limit(
-            Some(acacia_audio_core::AudioMemoryCategory::Streams),
-            reader - 1,
-        )
+        .set_limit(Some(acacia_audio_core::AudioMemoryCategory::Streams), reader - 1)
         .unwrap();
     assert!(matches!(
         context.open(&clip, false),
@@ -74,10 +71,7 @@ fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
         0
     );
     memory
-        .set_limit(
-            Some(acacia_audio_core::AudioMemoryCategory::Streams),
-            reader,
-        )
+        .set_limit(Some(acacia_audio_core::AudioMemoryCategory::Streams), reader)
         .unwrap();
     let prefix = context.open(&clip, false).unwrap();
     assert!(matches!(prefix, GraphStream::Buffered(_)));
@@ -95,9 +89,7 @@ fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
 }
 
 fn clip(frames: usize, rate: u32) -> (AudioClip, Vec<f32>) {
-    let samples: Vec<_> = (0..frames)
-        .map(|i| 0.2 + (i as f32 * 0.013).sin() * 0.1)
-        .collect();
+    let samples: Vec<_> = (0..frames).map(|i| 0.2 + (i as f32 * 0.013).sin() * 0.1).collect();
     let mut bytes = std::io::Cursor::new(Vec::new());
     let spec = hound::WavSpec {
         channels: 1,
@@ -147,22 +139,20 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
         },
     };
     let (clip, expected) = clip(500, 1000);
-    let mut source =
-        MixerGraphClip::new(&clip, 1000, false, true, Some(context), context.memory).unwrap();
+    let mut source = MixerGraphClip::new(&clip, 1000, false, true, Some(context), context.memory).unwrap();
     // Retrigger before the worker can acknowledge every request. Each opening
     // must remain available even when several intermediate replies are stale.
     for _ in 0..12 {
         let mut actual = [0.0; 8];
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                source.restart();
-                for value in &mut actual {
-                    let (frame, finished, missing) = source.sample(0, 1.0);
-                    assert!(!finished);
-                    assert_eq!(missing, 0);
-                    *value = frame[0];
-                }
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            source.restart();
+            for value in &mut actual {
+                let (frame, finished, missing) = source.sample(0, 1.0);
+                assert!(!finished);
+                assert_eq!(missing, 0);
+                *value = frame[0];
+            }
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(actual, expected[..8]);
     }
@@ -214,8 +204,7 @@ fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary()
     };
     for frames in [0, 7, 100, 213] {
         let (clip, expected) = clip(frames, 1000);
-        let mut source =
-            MixerGraphClip::new(&clip, 1000, true, true, Some(context), context.memory).unwrap();
+        let mut source = MixerGraphClip::new(&clip, 1000, true, true, Some(context), context.memory).unwrap();
         let mut rendered = 0;
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while rendered < frames * 3 {
@@ -353,15 +342,7 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
     let (streamed, samples) = clip(2000, 44_100);
     let buffered = AudioClip::buffered(samples.into(), 44_100, 1, 2000, 2000.0 / 44_100.0);
     for playback_rate in [0.5, 1.0, 1.5, 4.0] {
-        let mut streamed = MixerGraphClip::new(
-            &streamed,
-            48_000,
-            false,
-            true,
-            Some(context),
-            context.memory,
-        )
-        .unwrap();
+        let mut streamed = MixerGraphClip::new(&streamed, 48_000, false, true, Some(context), context.memory).unwrap();
         let mut buffered = MixerGraphClip::new(
             &buffered,
             48_000,
@@ -514,10 +495,7 @@ fn graph_prefix_headroom_and_residency_share_the_sample_budget() {
     ));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory
-        .set_limit(
-            Some(acacia_audio_core::AudioMemoryCategory::Streams),
-            u64::MAX,
-        )
+        .set_limit(Some(acacia_audio_core::AudioMemoryCategory::Streams), u64::MAX)
         .unwrap();
     let stream = context.open(&long, false).unwrap();
     assert_eq!(memory.samples().pcm_bytes, 400);

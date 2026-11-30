@@ -67,9 +67,7 @@ impl RebindState {
             return RebindStatus::Listening;
         };
 
-        if active.request.timeout_secs != 0.0
-            && current_time - active.start_time > active.request.timeout_secs
-        {
+        if active.request.timeout_secs != 0.0 && current_time - active.start_time > active.request.timeout_secs {
             self.active = None;
             return RebindStatus::TimedOut;
         }

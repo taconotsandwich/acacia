@@ -88,11 +88,9 @@ impl Playback {
         while self.nodes.len() < 3 {
             (self.render)(&mut self.samples);
             let frames = self.channel.len();
-            let buffer = self.context.create_buffer(
-                self.channels as u32,
-                frames as u32,
-                self.context.sample_rate(),
-            )?;
+            let buffer = self
+                .context
+                .create_buffer(self.channels as u32, frames as u32, self.context.sample_rate())?;
             for channel in 0..self.channels {
                 for (frame, value) in self.channel.iter_mut().enumerate() {
                     *value = self.samples[frame * self.channels + channel];
@@ -118,9 +116,7 @@ impl Drop for Main {
         self.window.clear_interval_with_handle(self.interval);
         let mut playback = self.playback.borrow_mut();
         for (node, _) in playback.nodes.drain(..) {
-            let _ = node
-                .unchecked_ref::<web_sys::AudioScheduledSourceNode>()
-                .stop();
+            let _ = node.unchecked_ref::<web_sys::AudioScheduledSourceNode>().stop();
             let _ = node.disconnect();
         }
         super::close_context(&playback.context);

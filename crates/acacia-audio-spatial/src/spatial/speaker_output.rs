@@ -1,8 +1,6 @@
 use super::speakers::SpeakerPanner;
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_core::{
-    AudioError, AudioMemory, AudioMemoryCategory, ChannelMixMatrix, Speaker, SpeakerLayout,
-};
+use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, ChannelMixMatrix, Speaker, SpeakerLayout};
 
 #[derive(Debug)]
 pub struct SpeakerOutput {
@@ -29,9 +27,7 @@ impl SpeakerOutput {
         Ok(Some(Self {
             channels: layout.channels(),
             panner,
-            lfe: speakers
-                .iter()
-                .position(|speaker| *speaker == Speaker::LowFrequency),
+            lfe: speakers.iter().position(|speaker| *speaker == Speaker::LowFrequency),
             sides: std::array::from_fn(|index| match speakers.get(index) {
                 Some(
                     Speaker::FrontLeft
@@ -101,9 +97,8 @@ impl SpeakerOutput {
 
 fn stereo_output(layout: &SpeakerLayout, panner: &SpeakerPanner) -> [[f32; 2]; 18] {
     let matrix = ChannelMixMatrix::for_layouts(&SpeakerLayout::stereo(), layout);
-    let mut output: [[f32; 2]; 18] = std::array::from_fn(|channel| {
-        std::array::from_fn(|ear| matrix.gain(channel, ear).unwrap_or(0.0))
-    });
+    let mut output: [[f32; 2]; 18] =
+        std::array::from_fn(|channel| std::array::from_fn(|ear| matrix.gain(channel, ear).unwrap_or(0.0)));
     let mut full_range = layout
         .speakers()
         .unwrap()

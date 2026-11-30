@@ -39,12 +39,7 @@ pub(super) fn refresh_order(state: &mut MountedUiInstance) {
             let depth = super::node_depth(state.view(), root);
             state.inline_layout.contexts.get_mut(&root).unwrap().depth = depth;
         }
-        roots.sort_unstable_by_key(|root| {
-            (
-                std::cmp::Reverse(state.inline_layout.contexts[root].depth),
-                *root,
-            )
-        });
+        roots.sort_unstable_by_key(|root| (std::cmp::Reverse(state.inline_layout.contexts[root].depth), *root));
     } else {
         roots.retain(|root| !pending.contains(root));
         for root in pending {
@@ -56,10 +51,7 @@ pub(super) fn refresh_order(state: &mut MountedUiInstance) {
             let key = (std::cmp::Reverse(depth), root);
             let position = roots
                 .binary_search_by_key(&key, |root| {
-                    (
-                        std::cmp::Reverse(state.inline_layout.contexts[root].depth),
-                        *root,
-                    )
+                    (std::cmp::Reverse(state.inline_layout.contexts[root].depth), *root)
                 })
                 .unwrap_err();
             roots.insert(position, root);

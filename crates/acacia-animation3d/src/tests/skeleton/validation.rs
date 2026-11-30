@@ -35,22 +35,11 @@ fn loader_and_lod_reject_the_same_malformed_hierarchies() {
         server.register_loader(SkeletonLoader);
         crate::test_assets::add_asset_catalog(
             &mut server,
-            &[(
-                &format!("project://assets/{id}.acaciadata"),
-                id,
-                Skeleton::TYPE_NAME,
-            )],
+            &[(&format!("project://assets/{id}.acaciadata"), id, Skeleton::TYPE_NAME)],
         );
-        let handle =
-            server.load_from_bytes::<Skeleton>(id, &crate::asset_codec::encode(&skeleton).unwrap());
+        let handle = server.load_from_bytes::<Skeleton>(id, &crate::asset_codec::encode(&skeleton).unwrap());
         assert_eq!(handle.state(), HandleState::Failed);
-        assert!(
-            handle
-                .error()
-                .unwrap()
-                .to_string()
-                .contains(&error.to_string())
-        );
+        assert!(handle.error().unwrap().to_string().contains(&error.to_string()));
     }
 }
 
@@ -59,13 +48,7 @@ fn invalid_negative_parent_is_not_a_root() {
     let mut skeleton = make_test_skeleton();
     skeleton.parent_indices[0] = -2;
     assert!(!skeleton.validate_parent_ordering());
-    assert_eq!(
-        skeleton.validate(),
-        Err(SkeletonError::Parent {
-            bone: 0,
-            parent: -2
-        })
-    );
+    assert_eq!(skeleton.validate(), Err(SkeletonError::Parent { bone: 0, parent: -2 }));
     assert!(
         Skeleton::new(Vec::new(), Vec::new(), Vec::new(), Vec::new())
             .validate()

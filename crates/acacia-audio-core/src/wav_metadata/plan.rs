@@ -1,6 +1,4 @@
-use super::{
-    AudioClipMetadata, AudioCue, AudioError, AudioSampleLoop, MAX_ENTRIES, MAX_TEXT_BYTES,
-};
+use super::{AudioClipMetadata, AudioCue, AudioError, AudioSampleLoop, MAX_ENTRIES, MAX_TEXT_BYTES};
 use super::{chunks, decode_error, read_cues, read_loops, records, u32_at};
 
 struct Text<'a> {
@@ -61,10 +59,8 @@ impl<'a> Plan<'a> {
                         return Err(decode_error("WAV format chunk is repeated"));
                     }
                     format_seen = true;
-                    let format =
-                        super::super::wav_format::WavFormat::parse(data, data.len() as u64)?;
-                    plan.layout = (format.speaker_mask != 0)
-                        .then_some((format.speaker_mask, format.channels));
+                    let format = super::super::wav_format::WavFormat::parse(data, data.len() as u64)?;
+                    plan.layout = (format.speaker_mask != 0).then_some((format.speaker_mask, format.channels));
                 }
                 b"cue " => {
                     let count = u32_at(data, 0)? as usize;
@@ -106,9 +102,9 @@ impl<'a> Plan<'a> {
             + self.loops * size_of::<AudioSampleLoop>()
             + self.texts.iter().sum::<usize>() * size_of::<Text<'_>>()
             + self.decoded_text_bytes
-            + self.layout.map_or(0, |(_, channels)| {
-                usize::from(channels) * size_of::<crate::Speaker>()
-            })) as u64
+            + self
+                .layout
+                .map_or(0, |(_, channels)| usize::from(channels) * size_of::<crate::Speaker>())) as u64
     }
 
     pub(super) fn build(self, frames: u64) -> Result<AudioClipMetadata, AudioError> {
@@ -142,11 +138,7 @@ impl<'a> Plan<'a> {
             Ok(())
         })?;
         metadata.cues.sort_unstable_by_key(|cue| cue.id);
-        if metadata
-            .cues
-            .windows(2)
-            .any(|pair| pair[0].id == pair[1].id)
-        {
+        if metadata.cues.windows(2).any(|pair| pair[0].id == pair[1].id) {
             return Err(decode_error("WAV cue identifiers are not unique"));
         }
         for values in [&mut labels, &mut notes] {
@@ -159,9 +151,7 @@ impl<'a> Plan<'a> {
             cue.label = text_for(&labels, cue.id);
             cue.note = text_for(&notes, cue.id);
         }
-        metadata
-            .cues
-            .sort_unstable_by_key(|cue| (cue.frame, cue.id));
+        metadata.cues.sort_unstable_by_key(|cue| (cue.frame, cue.id));
         Ok(metadata)
     }
 }

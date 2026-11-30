@@ -62,10 +62,7 @@ impl<T: Asset> AssetHandle<T> {
         let mut result = Err(AssetError::NotLoaded);
         (self.seam.with_loaded)(self.raw, &mut |payload| {
             if let Some(read) = read.take() {
-                result = payload
-                    .downcast_ref::<T>()
-                    .map(read)
-                    .ok_or(AssetError::WrongType);
+                result = payload.downcast_ref::<T>().map(read).ok_or(AssetError::WrongType);
             }
         })?;
         result

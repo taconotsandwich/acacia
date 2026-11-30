@@ -35,9 +35,7 @@ pub fn asset_type_for_path(path: &str) -> &'static str {
         return kind;
     }
     match ext.as_str() {
-        "png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr" | "webp" | "tif" | "tiff" => {
-            "acacia.image.texture"
-        }
+        "png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr" | "webp" | "tif" | "tiff" => "acacia.image.texture",
         "wav" | "ogg" | "mp3" | "flac" | "opus" | "qoa" => "acacia.audio.audioclip",
         "gif" | "mp4" | "webm" | "mov" | "mkv" | "avi" => "acacia.video.videoclip",
         "wgsl" => "acacia.shader.shader",

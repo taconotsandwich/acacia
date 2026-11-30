@@ -5,8 +5,8 @@ use crate::session::GraphEditing;
 use std::collections::BTreeSet;
 
 use acacia_graph::{
-    ConnectionDecision, DescriptorKey, EdgeKindDescriptor, GraphCapabilities, GraphDiagnostic,
-    GraphListValue, GraphSchema, GraphTemplate, GraphValue, PropertyChoice, PropertyDescriptor,
+    ConnectionDecision, DescriptorKey, EdgeKindDescriptor, GraphCapabilities, GraphDiagnostic, GraphListValue,
+    GraphSchema, GraphTemplate, GraphValue, PropertyChoice, PropertyDescriptor,
 };
 
 use super::schemas::{choice, created_node, kind, port};
@@ -78,10 +78,7 @@ fn property(
 fn schema() -> GraphSchema {
     let holder = |key: &str, title: &str, parents: &[&str], ordered: bool| {
         let mut node = kind(key, title, flow_ports(), Vec::new());
-        node.semantic_parents = parents
-            .iter()
-            .map(|parent| descriptor(parent).unwrap())
-            .collect();
+        node.semantic_parents = parents.iter().map(|parent| descriptor(parent).unwrap()).collect();
         node.ordered_children = ordered;
         node
     };
@@ -98,12 +95,7 @@ fn schema() -> GraphSchema {
             display_name: "Transition".to_string(),
             properties: vec![
                 property(WEIGHT, "Weight", Some(GraphValue::F64(0.5)), Vec::new()),
-                property(
-                    OFFSET,
-                    "Offset",
-                    Some(GraphValue::Vec2([1.0, 2.0])),
-                    Vec::new(),
-                ),
+                property(OFFSET, "Offset", Some(GraphValue::Vec2([1.0, 2.0])), Vec::new()),
                 property(
                     DELAYS,
                     "Delays",
@@ -151,18 +143,12 @@ impl GraphSchemaHooks for AllowsAnything {
         Ok(vec![ConnectionDecision::Allowed; proposals.len()])
     }
 
-    fn validate(
-        &self,
-        _domain: &str,
-        _graph: &GraphDocument,
-    ) -> Result<Vec<GraphDiagnostic>, String> {
+    fn validate(&self, _domain: &str, _graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String> {
         Ok(Vec::new())
     }
 }
 
-fn created_with(
-    hooks: Option<Box<dyn GraphSchemaHooks + Send>>,
-) -> (tempfile::TempDir, EditorSession) {
+fn created_with(hooks: Option<Box<dyn GraphSchemaHooks + Send>>) -> (tempfile::TempDir, EditorSession) {
     created_from(schema(), hooks)
 }
 
@@ -174,9 +160,7 @@ fn created_from(
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    session
-        .graphs_mut()
-        .replace_graph_schemas(vec![schema], hooks);
+    session.graphs_mut().replace_graph_schemas(vec![schema], hooks);
     let created = session.create_and_select_asset(AssetCreation::Template {
         kind: "graph",
         template: TEMPLATE,
@@ -210,10 +194,9 @@ fn end(node: &GraphNode, direction: PortDirection) -> String {
 }
 
 fn connect(session: &mut EditorSession, from: &GraphNode, to: &GraphNode) -> EdgeId {
-    let (connected, outcome) = session.graphs_mut().connect_graph_ports(
-        &end(from, PortDirection::Output),
-        &end(to, PortDirection::Input),
-    );
+    let (connected, outcome) = session
+        .graphs_mut()
+        .connect_graph_ports(&end(from, PortDirection::Output), &end(to, PortDirection::Input));
     assert!(connected.is_success(), "{}", connected.message);
     outcome
         .unwrap()
@@ -227,9 +210,7 @@ fn connect(session: &mut EditorSession, from: &GraphNode, to: &GraphNode) -> Edg
 }
 
 fn enter(session: &mut EditorSession, node: &GraphNode) {
-    let entered = session
-        .graphs_mut()
-        .enter_graph_region(&node.id.to_string());
+    let entered = session.graphs_mut().enter_graph_region(&node.id.to_string());
     assert!(entered.is_success(), "{}", entered.message);
 }
 
@@ -259,19 +240,14 @@ fn missing(session: &EditorSession, edge: EdgeId) -> Vec<String> {
         .diagnostics
         .iter()
         .filter(|diagnostic| {
-            diagnostic.code == "graph.required_property"
-                && diagnostic.element == Some(GraphElementId::Edge(edge))
+            diagnostic.code == "graph.required_property" && diagnostic.element == Some(GraphElementId::Edge(edge))
         })
         .map(|diagnostic| diagnostic.property.as_ref().unwrap().key.to_string())
         .collect()
 }
 
 fn child_ids(graph: &GraphDocument, parent: NodeId) -> Vec<NodeId> {
-    graph
-        .children(Some(parent))
-        .iter()
-        .map(|child| child.id)
-        .collect()
+    graph.children(Some(parent)).iter().map(|child| child.id).collect()
 }
 
 #[test]
@@ -286,10 +262,9 @@ fn each_transition_between_two_states_stays_its_own() {
 
     assert_eq!(document(&session).edges.len(), 3);
     for edge in [first, second, back] {
-        let selected =
-            session
-                .graphs_mut()
-                .select_graph_element_by_id("edge", &edge.to_string(), false);
+        let selected = session
+            .graphs_mut()
+            .select_graph_element_by_id("edge", &edge.to_string(), false);
         assert!(selected.is_success(), "{}", selected.message);
         assert_eq!(
             session.graphs().graph_snapshot().unwrap().view.selection,
@@ -300,29 +275,17 @@ fn each_transition_between_two_states_stays_its_own() {
 
     assert!(session.undo().is_success());
     assert!(session.undo().is_success());
-    let edges: Vec<_> = document(&session)
-        .edges
-        .iter()
-        .map(|edge| edge.id)
-        .collect();
+    let edges: Vec<_> = document(&session).edges.iter().map(|edge| edge.id).collect();
     assert_eq!(edges, [first]);
     assert!(session.redo().is_success());
-    assert!(
-        document(&session)
-            .edges
-            .iter()
-            .any(|edge| edge.id == second)
-    );
+    assert!(document(&session).edges.iter().any(|edge| edge.id == second));
 }
 
 #[test]
 fn a_transition_to_itself_is_the_policys_to_allow() {
     let (_temp, mut session) = created();
     let state = created_node(&mut session, STATE);
-    let (from, to) = (
-        end(&state, PortDirection::Output),
-        end(&state, PortDirection::Input),
-    );
+    let (from, to) = (end(&state, PortDirection::Output), end(&state, PortDirection::Input));
     assert!(!session.graphs().graph_ports_can_connect(&from, &to));
     let (refused, _) = session.graphs_mut().connect_graph_ports(&from, &to);
     assert!(!refused.is_success());
@@ -362,21 +325,17 @@ fn an_edge_edits_the_properties_its_schema_declares() {
         .set_graph_edge_property_by_text(&id, WEIGHT, "loud");
     assert!(!invalid.is_success());
     assert_eq!(edge_value(&session, edge, WEIGHT), GraphValue::F64(0.75));
-    let (undeclared, _) = session.graphs_mut().set_graph_edge_property_by_text(
-        &id,
-        "test.editor.authored.property.no",
-        "1",
-    );
+    let (undeclared, _) =
+        session
+            .graphs_mut()
+            .set_graph_edge_property_by_text(&id, "test.editor.authored.property.no", "1");
     assert!(!undeclared.is_success());
 
     let (component, _) = session
         .graphs_mut()
         .set_graph_edge_property_component_by_text(&id, OFFSET, 1, "9");
     assert!(component.is_success(), "{}", component.message);
-    assert_eq!(
-        edge_value(&session, edge, OFFSET),
-        GraphValue::Vec2([1.0, 9.0])
-    );
+    assert_eq!(edge_value(&session, edge, OFFSET), GraphValue::Vec2([1.0, 9.0]));
 
     let options = |session: &EditorSession| {
         session
@@ -400,15 +359,13 @@ fn an_edge_edits_the_properties_its_schema_declares() {
     );
     assert!(missing(&session, edge).is_empty());
 
-    let (inserted, _) =
-        session
-            .graphs_mut()
-            .edit_graph_edge_list(&id, DELAYS, ComponentArrayOp::Insert);
+    let (inserted, _) = session
+        .graphs_mut()
+        .edit_graph_edge_list(&id, DELAYS, ComponentArrayOp::Insert);
     assert!(inserted.is_success(), "{}", inserted.message);
-    let (element, _) =
-        session
-            .graphs_mut()
-            .set_graph_edge_list_element_by_text(&id, DELAYS, 1, &[], None, "4");
+    let (element, _) = session
+        .graphs_mut()
+        .set_graph_edge_list_element_by_text(&id, DELAYS, 1, &[], None, "4");
     assert!(element.is_success(), "{}", element.message);
     let GraphValue::List(delays) = edge_value(&session, edge, DELAYS) else {
         panic!("the delays stay a list");
@@ -429,9 +386,7 @@ fn an_edge_edits_the_properties_its_schema_declares() {
 
     let (deleted, _) = session.graphs_mut().disconnect_graph_edge(&id);
     assert!(deleted.is_success(), "{}", deleted.message);
-    let (gone, _) = session
-        .graphs_mut()
-        .set_graph_edge_property_by_text(&id, WEIGHT, "1");
+    let (gone, _) = session.graphs_mut().set_graph_edge_property_by_text(&id, WEIGHT, "1");
     assert!(!gone.is_success());
 }
 
@@ -462,12 +417,7 @@ fn a_node_is_created_inside_the_region_the_view_stands_in() {
     let authored = document(&session);
     assert_eq!(saved(&session), authored);
     let shown = session.graphs().graph_snapshot().unwrap();
-    let nodes: Vec<_> = shown
-        .region_document()
-        .nodes
-        .iter()
-        .map(|node| node.id)
-        .collect();
+    let nodes: Vec<_> = shown.region_document().nodes.iter().map(|node| node.id).collect();
     assert_eq!(nodes, [step.id]);
 
     assert!(session.undo().is_success());
@@ -482,16 +432,8 @@ fn a_view_steps_into_regions_one_at_a_time_and_walks_out_by_path() {
     let (_temp, mut session) = created();
     let state = created_node(&mut session, STATE);
     let machine = created_node(&mut session, MACHINE);
-    assert!(
-        !session
-            .graphs()
-            .graph_node_holds_region(&state.id.to_string())
-    );
-    assert!(
-        session
-            .graphs()
-            .graph_node_holds_region(&machine.id.to_string())
-    );
+    assert!(!session.graphs().graph_node_holds_region(&state.id.to_string()));
+    assert!(session.graphs().graph_node_holds_region(&machine.id.to_string()));
     assert!(
         !session
             .graphs_mut()

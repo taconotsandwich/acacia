@@ -158,8 +158,7 @@ fn hand_written_registration() -> NodeComponentDescriptor {
             None => 2.0,
         };
         let falloff = match table.get("FalloffType") {
-            Some(value) => match String::decode_field("GroupProbe", "FalloffType", value)?.as_str()
-            {
+            Some(value) => match String::decode_field("GroupProbe", "FalloffType", value)?.as_str() {
                 "Linear" => Falloff::Linear,
                 "Curved" => Falloff::Curved { exponent },
                 other => {
@@ -176,14 +175,7 @@ fn hand_written_registration() -> NodeComponentDescriptor {
             Some(value) => bool::decode_field("GroupProbe", "Enabled", value)?,
             None => true,
         };
-        world.add_component(
-            entity,
-            GroupProbe {
-                tint,
-                falloff,
-                enabled,
-            },
-        );
+        world.add_component(entity, GroupProbe { tint, falloff, enabled });
         Ok(())
     });
 
@@ -195,32 +187,22 @@ fn hand_written_registration() -> NodeComponentDescriptor {
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Any,
     );
-    for (name, display) in [
-        ("TintR", "Tint R"),
-        ("TintG", "Tint G"),
-        ("TintB", "Tint B"),
-    ] {
-        component_descriptor.fields.push(desc::field_descriptor!(
-            name,
-            display,
-            desc::FieldType::F32
-        ));
+    for (name, display) in [("TintR", "Tint R"), ("TintG", "Tint G"), ("TintB", "Tint B")] {
+        component_descriptor
+            .fields
+            .push(desc::field_descriptor!(name, display, desc::FieldType::F32));
     }
     component_descriptor.fields.push(desc::field_descriptor!(
         "FalloffType",
         "Falloff",
         desc::enum_field_type!(vec!["Linear".to_string(), "Curved".to_string()]),
     ));
-    component_descriptor.fields.push(desc::field_descriptor!(
-        "Exponent",
-        "Exponent",
-        desc::FieldType::F32,
-    ));
-    component_descriptor.fields.push(desc::field_descriptor!(
-        "Enabled",
-        "Enabled",
-        desc::FieldType::Bool,
-    ));
+    component_descriptor
+        .fields
+        .push(desc::field_descriptor!("Exponent", "Exponent", desc::FieldType::F32,));
+    component_descriptor
+        .fields
+        .push(desc::field_descriptor!("Enabled", "Enabled", desc::FieldType::Bool,));
 
     let serialize_fn: crate::registry::SerializeFn = Arc::new(|world, entity| {
         let Some(probe) = world.get_component::<GroupProbe>(entity) else {
@@ -286,22 +268,8 @@ fn derived_group_registration_matches_the_hand_written_one() {
 #[test]
 fn a_group_field_occupies_every_key_it_declares_in_declaration_order() {
     let descriptor = GroupProbe::component_descriptor();
-    let names: Vec<&str> = descriptor
-        .fields
-        .iter()
-        .map(|field| field.name.as_str())
-        .collect();
-    assert_eq!(
-        names,
-        [
-            "TintR",
-            "TintG",
-            "TintB",
-            "FalloffType",
-            "Exponent",
-            "Enabled"
-        ]
-    );
+    let names: Vec<&str> = descriptor.fields.iter().map(|field| field.name.as_str()).collect();
+    assert_eq!(names, ["TintR", "TintG", "TintB", "FalloffType", "Exponent", "Enabled"]);
 
     let displays: Vec<&str> = descriptor
         .fields
@@ -310,9 +278,7 @@ fn a_group_field_occupies_every_key_it_declares_in_declaration_order() {
         .collect();
     assert_eq!(
         displays,
-        [
-            "Tint R", "Tint G", "Tint B", "Falloff", "Exponent", "Enabled"
-        ]
+        ["Tint R", "Tint G", "Tint B", "Falloff", "Exponent", "Enabled"]
     );
 
     let key = desc::DescriptorKey::new(KEY).unwrap();
@@ -346,10 +312,7 @@ fn a_variant_key_is_absent_from_the_table_when_its_variant_is_absent() {
         !linear.contains_key("Exponent"),
         "the linear variant leaves the exponent key out entirely"
     );
-    assert_eq!(
-        linear.get("FalloffType").and_then(Value::as_str),
-        Some("Linear")
-    );
+    assert_eq!(linear.get("FalloffType").and_then(Value::as_str), Some("Linear"));
 }
 
 #[test]
@@ -392,10 +355,7 @@ fn a_group_reports_decode_diagnostics_against_the_key_that_failed() {
     );
 
     let mut table = Table::new();
-    table.insert(
-        "FalloffType".to_string(),
-        Value::String("Exponential".to_string()),
-    );
+    table.insert("FalloffType".to_string(), Value::String("Exponential".to_string()));
     let error = GroupProbe::decode_component(&Value::Table(table)).unwrap_err();
     assert_eq!(
         error.to_string(),

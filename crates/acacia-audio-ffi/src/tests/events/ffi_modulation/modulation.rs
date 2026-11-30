@@ -62,11 +62,7 @@ fn no_handle() -> FfiAudioModulatorHandle {
 
 /// Install `input` in `slot` of `voice`, returning the status and the handle
 /// written.
-fn set(
-    voice: u32,
-    slot: u32,
-    input: Option<&FfiAudioModulator>,
-) -> (StatusCode, FfiAudioModulatorHandle) {
+fn set(voice: u32, slot: u32, input: Option<&FfiAudioModulator>) -> (StatusCode, FfiAudioModulatorHandle) {
     kept(no_handle(), |out| {
         acacia_audio_voice_set_modulator(voice, slot, input, out)
     })
@@ -74,9 +70,7 @@ fn set(
 
 /// The installation handle in slot 0 of `voice`.
 fn handle(voice: u32) -> Result<FfiAudioModulatorHandle, StatusCode> {
-    match kept(no_handle(), |out| {
-        acacia_audio_voice_get_modulator(voice, 0, out)
-    }) {
+    match kept(no_handle(), |out| acacia_audio_voice_get_modulator(voice, 0, out)) {
         (StatusCode::Ok, handle) => Ok(handle),
         (status, _) => Err(status),
     }
@@ -84,9 +78,7 @@ fn handle(voice: u32) -> Result<FfiAudioModulatorHandle, StatusCode> {
 
 /// The definition behind `handle`.
 fn definition(handle: FfiAudioModulatorHandle) -> Result<FfiAudioModulator, StatusCode> {
-    match kept(modulator(0), |out| {
-        acacia_audio_modulator_get(Some(&handle), out)
-    }) {
+    match kept(modulator(0), |out| acacia_audio_modulator_get(Some(&handle), out)) {
         (StatusCode::Ok, out) => Ok(out),
         (status, _) => Err(status),
     }
@@ -243,10 +235,7 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
             else {
                 panic!("expected modulator");
             };
-            assert_eq!(
-                prepared.is_some(),
-                input.target == 5 && !transposition_prepared
-            );
+            assert_eq!(prepared.is_some(), input.target == 5 && !transposition_prepared);
             transposition_prepared |= prepared.is_some();
             assert_eq!(definition.combination as u8, input.combination);
             assert_eq!(read(voice.0), Ok(input));
@@ -364,14 +353,9 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
     })
     .expect("no world is bound");
     assert_eq!(acacia_audio_get_modulation_latency_frames(), -1);
-    let marker = FfiAudioModulatorHandle {
-        id: 7,
-        ..no_handle()
-    };
+    let marker = FfiAudioModulatorHandle { id: 7, ..no_handle() };
     assert_eq!(
-        kept(marker, |out| acacia_audio_voice_get_modulator(
-            voice.0, 0, out
-        )),
+        kept(marker, |out| acacia_audio_voice_get_modulator(voice.0, 0, out)),
         (StatusCode::InternalError, marker)
     );
     assert_eq!(std::mem::size_of::<FfiAudioModulator>(), 80);
@@ -410,25 +394,16 @@ fn modulator_handle_ffi_rejects_stale_forged_and_null_handles_without_mutation()
         for handle in [
             first,
             no_handle(),
-            FfiAudioModulatorHandle {
-                kind: 255,
-                ..second
-            },
+            FfiAudioModulatorHandle { kind: 255, ..second },
             FfiAudioModulatorHandle {
                 owner: voice.0.wrapping_add(1),
                 ..second
             },
             FfiAudioModulatorHandle { slot: 1, ..second },
-            FfiAudioModulatorHandle {
-                slot: 255,
-                ..second
-            },
+            FfiAudioModulatorHandle { slot: 255, ..second },
         ] {
             assert_eq!(
-                kept(untouched, |out| acacia_audio_modulator_get(
-                    Some(&handle),
-                    out
-                )),
+                kept(untouched, |out| acacia_audio_modulator_get(Some(&handle), out)),
                 (StatusCode::InvalidArgument, untouched)
             );
             assert_eq!(
@@ -450,10 +425,7 @@ fn modulator_handle_ffi_rejects_stale_forged_and_null_handles_without_mutation()
             (StatusCode::InvalidArgument, untouched)
         );
         assert_eq!(peek_last_error(), "handle: null pointer");
-        assert_eq!(
-            acacia_audio_modulator_remove(None),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_modulator_remove(None), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "handle: null pointer");
         assert_eq!(
             acacia_audio_modulator_get(Some(&second), Out::null()),
@@ -465,10 +437,7 @@ fn modulator_handle_ffi_rejects_stale_forged_and_null_handles_without_mutation()
         assert_eq!(acacia_audio_modulator_remove(Some(&second)), StatusCode::Ok);
         assert!(matches!(
             receiver.recv().unwrap(),
-            acacia_audio_mixer::command::AudioCommand::SetVoiceModulator {
-                modulator: None,
-                ..
-            }
+            acacia_audio_mixer::command::AudioCommand::SetVoiceModulator { modulator: None, .. }
         ));
         assert_eq!(definition(second), Err(StatusCode::InvalidArgument));
         assert_eq!(

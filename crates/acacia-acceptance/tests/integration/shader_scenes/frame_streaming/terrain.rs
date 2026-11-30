@@ -63,10 +63,7 @@ fn still_frame_writes(gpu: &GpuDevice, extra: Extra, local_shadow: bool) -> Vec<
     });
     if local_shadow {
         assert_eq!(
-            app.world
-                .resource::<acacia_light3d::ShadowState>()
-                .local_shadows
-                .len(),
+            app.world.resource::<acacia_light3d::ShadowState>().local_shadows.len(),
             6,
             "the actual local shadow views must be prepared every measured frame"
         );

@@ -199,8 +199,7 @@ impl ReflectionLine {
         if old.written {
             let (new_frames, old_frames) = (self.samples.len(), old.samples.len());
             for back in 1..=old_frames.min(new_frames) {
-                self.samples[new_frames - back] =
-                    old.samples[(old.write + old_frames - back) % old_frames];
+                self.samples[new_frames - back] = old.samples[(old.write + old_frames - back) % old_frames];
             }
         }
         for tap in old.taps.drain() {
@@ -379,8 +378,7 @@ impl ReflectionStorage {
                 (None, None)
             }
             None => {
-                let index = spare
-                    .and_then(|spare| self.entries.iter().position(|entry| entry.voice == spare));
+                let index = spare.and_then(|spare| self.entries.iter().position(|entry| entry.voice == spare));
                 let Some(index) = index else {
                     return (None, Some(taps));
                 };
@@ -442,12 +440,7 @@ impl ReflectionPass<'_> {
     /// Read what the voice's gains are about to do to this block, so a stop or a
     /// fade takes the reflections with it. It runs copies of the fades and of
     /// `gains::apply_fader`'s arithmetic, because the real ones advance once.
-    pub(super) fn prepare(
-        self,
-        voice: &ActiveVoice,
-        shape: RenderCallbackShape,
-        scratch: &RenderScratch,
-    ) -> Self {
+    pub(super) fn prepare(self, voice: &ActiveVoice, shape: RenderCallbackShape, scratch: &RenderScratch) -> Self {
         if self.line.taps.is_empty() {
             return self;
         }
@@ -465,8 +458,8 @@ impl ReflectionPass<'_> {
         for (frame, gains) in self.envelope[..shape.frames].iter_mut().enumerate() {
             let pre_fader = fade.advance() * seek_ramp.advance();
             let sample = shape.dsp_sample.saturating_add(frame as u64);
-            let base = f64::from(volume_fade.advance())
-                * f64::from(voice.gain_automation.value_at(sample).unwrap_or(1.0));
+            let base =
+                f64::from(volume_fade.advance()) * f64::from(voice.gain_automation.value_at(sample).unwrap_or(1.0));
             let volume = if volume_modulated {
                 acacia_audio_voice::voice::modulation::evaluate(
                     &mut modulators,
@@ -481,9 +474,7 @@ impl ReflectionPass<'_> {
             }
             .clamp(0.0, f64::from(f32::MAX)) as f32;
             let ducked = sample.saturating_add(1);
-            let elapsed = ducked
-                .saturating_sub(ducking_sample)
-                .min(u64::from(u32::MAX)) as u32;
+            let elapsed = ducked.saturating_sub(ducking_sample).min(u64::from(u32::MAX)) as u32;
             ducking_sample = ducking_sample.max(ducked);
             let ducking = ducking_fade.advance_frames(elapsed);
             *gains = [pre_fader, pre_fader * volume * ducking];
@@ -521,14 +512,9 @@ impl ReflectionPass<'_> {
             let samples = &line.samples;
             for tap in line.taps.iter_mut() {
                 let gains = channel_gains(tap, spatial, listeners, &mix, shape, speaker_output);
-                tap.configure_filter(
-                    accumulate(tap.path.occlusion, spatial.occlusion),
-                    shape.sample_rate,
-                );
+                tap.configure_filter(accumulate(tap.path.occlusion, spatial.occlusion), shape.sample_rate);
                 let mut position = start;
-                for (frame, [pre_fader, post_fader]) in
-                    envelope.iter().enumerate().take(shape.frames)
-                {
+                for (frame, [pre_fader, post_fader]) in envelope.iter().enumerate().take(shape.frames) {
                     tap.delay = step_towards(tap.delay, tap.target_delay, DELAY_SLEW);
                     tap.level = step_towards(tap.level, tap.target_level, LEVEL_STEP);
                     let delayed = read_delayed(samples, position, tap.delay);

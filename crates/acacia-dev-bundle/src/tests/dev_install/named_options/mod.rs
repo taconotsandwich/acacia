@@ -30,10 +30,7 @@ fn install_requires_id_and_forwards_only_build_options() {
 #[test]
 fn use_and_list_have_strict_arity() {
     assert_eq!(
-        BundleUseOptions::parse(vec!["nightly".into()])
-            .unwrap()
-            .id
-            .as_str(),
+        BundleUseOptions::parse(vec!["nightly".into()]).unwrap().id.as_str(),
         "nightly"
     );
     assert!(BundleUseOptions::parse(Vec::new()).is_err());

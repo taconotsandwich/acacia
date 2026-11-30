@@ -1,8 +1,8 @@
 use acacia_app::{App, ApplicationFocus, MinimalPlugins};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult,
-    WindowCommand, WindowCommands, WindowEventKind, WindowEvents, WindowState, Windows,
+    PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult, WindowCommand,
+    WindowCommands, WindowEventKind, WindowEvents, WindowState, Windows,
 };
 
 use super::runtime_config_with_packages;
@@ -67,9 +67,7 @@ fn offscreen_player() -> App {
 fn offscreen_player_reports_the_screen_its_host_presents_on() {
     let mut app = offscreen_player();
     assert!(
-        app.world
-            .get_resource::<acacia_window::NativeWindowHandles>()
-            .is_none(),
+        app.world.get_resource::<acacia_window::NativeWindowHandles>().is_none(),
         "an offscreen player opens no window"
     );
 
@@ -217,9 +215,7 @@ fn offscreen_player_answers_a_clipboard_request_as_unavailable() {
 fn held_cursor(app: &App) -> [(acacia_app::CursorLockMode, bool); 2] {
     let state = app.world.resource::<WindowState>();
     let windows = app.world.resource::<Windows>();
-    let listed = windows
-        .get(PRIMARY_WINDOW_ID)
-        .expect("the primary window is listed");
+    let listed = windows.get(PRIMARY_WINDOW_ID).expect("the primary window is listed");
     [
         (state.cursor_grab, state.cursor_visible),
         (listed.cursor_grab, listed.cursor_visible),
@@ -247,10 +243,7 @@ fn offscreen_player_holds_the_cursor_the_game_asks_its_window_for() {
     // A frame that reports the screen again keeps what the game asked for.
     set_offscreen_screen(&mut app.world, SCREEN);
     app.update();
-    assert_eq!(
-        held_cursor(&app),
-        [(acacia_app::CursorLockMode::Locked, false); 2]
-    );
+    assert_eq!(held_cursor(&app), [(acacia_app::CursorLockMode::Locked, false); 2]);
 }
 
 /// The input API's cursor request reaches the window, as a windowed player
@@ -266,10 +259,7 @@ fn offscreen_player_holds_the_cursor_the_input_api_asks_for() {
     app.world.insert_resource(cursor);
 
     app.update();
-    assert_eq!(
-        held_cursor(&app),
-        [(acacia_app::CursorLockMode::Locked, false); 2]
-    );
+    assert_eq!(held_cursor(&app), [(acacia_app::CursorLockMode::Locked, false); 2]);
     let cursor = app.world.resource::<acacia_input::CursorState>();
     assert!(!cursor.dirty, "a request is taken once");
     assert_eq!(cursor.lock_mode, acacia_input::CursorLockMode::Locked);

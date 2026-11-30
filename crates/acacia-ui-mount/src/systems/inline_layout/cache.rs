@@ -49,13 +49,7 @@ struct Key {
 }
 
 impl Key {
-    fn of(
-        state: &MountedUiInstance,
-        root: u32,
-        width: f32,
-        items: &[InlineItem],
-        hidden: bool,
-    ) -> Self {
+    fn of(state: &MountedUiInstance, root: u32, width: f32, items: &[InlineItem], hidden: bool) -> Self {
         #[cfg(any(test, feature = "test-support"))]
         crate::test_support::record(crate::test_support::Work::InlineKey(root));
         let root_style = state.style(root);
@@ -139,19 +133,15 @@ pub(super) fn formatted<'a>(
     }
     let slot = (root, width.is_finite());
     let input_revision = state.inline_layout.contexts[&root].input_revision;
-    let kept = state
-        .inline_layout
-        .formatted
-        .entries
-        .get(&slot)
-        .is_some_and(|entry| {
-            entry.input_revision == input_revision
-                && entry.key.width == width.to_bits()
-                && entry.key.hidden == hidden
-                && entry.boxes.iter().all(|&(node, size, intrinsic)| {
-                    box_revisions(state, node, width.is_finite()) == (size, intrinsic)
-                })
-        });
+    let kept = state.inline_layout.formatted.entries.get(&slot).is_some_and(|entry| {
+        entry.input_revision == input_revision
+            && entry.key.width == width.to_bits()
+            && entry.key.hidden == hidden
+            && entry
+                .boxes
+                .iter()
+                .all(|&(node, size, intrinsic)| box_revisions(state, node, width.is_finite()) == (size, intrinsic))
+    });
     if !kept {
         let items = if hidden {
             Vec::new()
@@ -184,10 +174,7 @@ pub(super) fn formatted<'a>(
             format::format_context(state, root, width, items, font_system)
         };
         let cache = &mut state.inline_layout.formatted;
-        cache.revision = cache
-            .revision
-            .checked_add(1)
-            .expect("inline format revision exhausted");
+        cache.revision = cache.revision.checked_add(1).expect("inline format revision exhausted");
         cache.entries.insert(
             slot,
             Entry {
@@ -206,16 +193,12 @@ fn box_revisions(state: &MountedUiInstance, node: u32, finite: bool) -> (u64, u6
     let size = state.nodes[node as usize]
         .taffy_node
         .map_or(0, |node| state.layout_tree.node_data(node).size_revision);
-    let intrinsic = state
-        .inline_layout
-        .contexts
-        .get(&node)
-        .map_or(0, |context| {
-            if finite {
-                context.intrinsic_revision
-            } else {
-                context.natural_revision
-            }
-        });
+    let intrinsic = state.inline_layout.contexts.get(&node).map_or(0, |context| {
+        if finite {
+            context.intrinsic_revision
+        } else {
+            context.natural_revision
+        }
+    });
     (size, intrinsic)
 }

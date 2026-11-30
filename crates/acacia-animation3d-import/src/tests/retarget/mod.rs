@@ -1,15 +1,14 @@
 use super::*;
 use acacia_animation3d::pose::PoseBuffer;
 use acacia_animation3d::retarget::{
-    BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetGoal,
-    RetargetGoalSpace, RetargetMap, RetargetMapDescriptor, RetargetMapSource, RetargetScratch,
-    RetargetTranslation, UnmappedBonePolicy,
+    BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetGoal, RetargetGoalSpace, RetargetMap,
+    RetargetMapDescriptor, RetargetMapSource, RetargetScratch, RetargetTranslation, UnmappedBonePolicy,
 };
 use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
 use acacia_asset::{
-    AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
-    ImportAssetDependency, ImportExecuteRequest, ImportPrimaryInput, ImportResult, ImportTarget,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
+    AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency,
+    ImportExecuteRequest, ImportPrimaryInput, ImportResult, ImportTarget, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings, hash_file,
 };
 use acacia_core::AssetId;
 use acacia_import_core::typed_data::ACACIADATA_IMPORTER_ALGORITHM;
@@ -90,11 +89,7 @@ fn fixture(missing_joint: bool) -> Fixture {
 }
 
 /// Imports `descriptor` against pinned objects of `source` and `target`.
-fn fixture_with(
-    descriptor: RetargetMapDescriptor,
-    source: &Skeleton,
-    target: &Skeleton,
-) -> Fixture {
+fn fixture_with(descriptor: RetargetMapDescriptor, source: &Skeleton, target: &Skeleton) -> Fixture {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let path = root.join("retarget.acaciadata");
@@ -105,16 +100,8 @@ fn fixture_with(
     fs::write(&path, toml::to_string(&authored).unwrap()).unwrap();
     let source_path = root.join("source-object");
     let target_path = root.join("target-object");
-    fs::write(
-        &source_path,
-        acacia_animation3d::asset_codec::encode(source).unwrap(),
-    )
-    .unwrap();
-    fs::write(
-        &target_path,
-        acacia_animation3d::asset_codec::encode(target).unwrap(),
-    )
-    .unwrap();
+    fs::write(&source_path, acacia_animation3d::asset_codec::encode(source).unwrap()).unwrap();
+    fs::write(&target_path, acacia_animation3d::asset_codec::encode(target).unwrap()).unwrap();
     let key = AssetKey::project("assets/retarget.acaciadata").unwrap();
     let analyze = ImportAnalyzeRequest::new(
         map_id,
@@ -147,8 +134,7 @@ fn fixture_with(
         [(source_id, &source_path), (target_id, &target_path)]
             .into_iter()
             .map(|(id, path)| {
-                ImportAssetDependency::new(id, Some(hash_file(path).unwrap()), vec![id.to_string()])
-                    .unwrap()
+                ImportAssetDependency::new(id, Some(hash_file(path).unwrap()), vec![id.to_string()]).unwrap()
             })
             .collect(),
         ImporterSettings::empty(),
@@ -192,10 +178,8 @@ fn authored_retarget_map_import_compiles_against_pinned_skeleton_objects() {
     let output = &result.outputs[0];
     assert_eq!(output.type_name, RETARGET_MAP_TYPE_NAME);
     assert_eq!(output.dependencies.len(), 2);
-    let map: RetargetMap =
-        acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap()).unwrap();
-    map.validate_skeletons(&skeleton(1.0), &skeleton(2.0))
-        .unwrap();
+    let map: RetargetMap = acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap()).unwrap();
+    map.validate_skeletons(&skeleton(1.0), &skeleton(2.0)).unwrap();
     assert_eq!(map.bindings().len(), 2);
 }
 
@@ -207,10 +191,7 @@ fn retarget_import_reports_invalid_paths_and_changed_objects() {
     let fixture = self::fixture(false);
     fs::write(&fixture.target_path, b"changed").unwrap();
     let error = execute_import(&fixture.request).unwrap_err();
-    assert!(
-        error.to_string().contains("object digest changed"),
-        "{error}"
-    );
+    assert!(error.to_string().contains("object digest changed"), "{error}");
 }
 
 #[test]
@@ -239,25 +220,18 @@ fn authored_chains_round_trip_through_toml_and_blend_after_import() {
         root_motion: None,
     };
     let text = toml::to_string(&RetargetMapSource::new(descriptor.clone())).unwrap();
-    assert_eq!(
-        toml::from_str::<RetargetMapSource>(&text).unwrap().map,
-        descriptor
-    );
+    assert_eq!(toml::from_str::<RetargetMapSource>(&text).unwrap().map, descriptor);
     let mut plain = descriptor.clone();
     plain.chains.clear();
     let text = toml::to_string(&RetargetMapSource::new(plain.clone())).unwrap();
     assert!(!text.contains("chains"), "{text}");
-    assert_eq!(
-        toml::from_str::<RetargetMapSource>(&text).unwrap().map,
-        plain
-    );
+    assert_eq!(toml::from_str::<RetargetMapSource>(&text).unwrap().map, plain);
 
     let fixture = fixture_with(descriptor, &source, &target);
     let result = execute_import(&fixture.request).unwrap();
     fixture.request.validate_result(&result).unwrap();
     let map: RetargetMap =
-        acacia_animation3d::asset_codec::decode(&fs::read(&result.outputs[0].output_path).unwrap())
-            .unwrap();
+        acacia_animation3d::asset_codec::decode(&fs::read(&result.outputs[0].output_path).unwrap()).unwrap();
     assert_eq!(map.bindings().len(), 4);
     // Source rest parameters are 0, 1/2, 1 and target ones 0, 1/3, 2/3, 1,
     // so the spine takes 2/3 of the source spine and the chest the rest.
@@ -328,25 +302,18 @@ fn authored_chain_goals_round_trip_through_toml_and_reach_after_import() {
     };
     let text = toml::to_string(&RetargetMapSource::new(descriptor.clone())).unwrap();
     assert!(text.contains("goal"), "{text}");
-    assert_eq!(
-        toml::from_str::<RetargetMapSource>(&text).unwrap().map,
-        descriptor
-    );
+    assert_eq!(toml::from_str::<RetargetMapSource>(&text).unwrap().map, descriptor);
     let mut plain = descriptor.clone();
     plain.chains[0].goal = None;
     let text = toml::to_string(&RetargetMapSource::new(plain.clone())).unwrap();
     assert!(!text.contains("goal"), "{text}");
-    assert_eq!(
-        toml::from_str::<RetargetMapSource>(&text).unwrap().map,
-        plain
-    );
+    assert_eq!(toml::from_str::<RetargetMapSource>(&text).unwrap().map, plain);
 
     let fixture = fixture_with(descriptor, &source, &target);
     let result = execute_import(&fixture.request).unwrap();
     fixture.request.validate_result(&result).unwrap();
     let map: RetargetMap =
-        acacia_animation3d::asset_codec::decode(&fs::read(&result.outputs[0].output_path).unwrap())
-            .unwrap();
+        acacia_animation3d::asset_codec::decode(&fs::read(&result.outputs[0].output_path).unwrap()).unwrap();
     let mut pose = PoseBuffer::from_rest_pose(&source);
     pose.transforms[1].rotation = glam::Quat::from_rotation_z(0.4);
     pose.transforms[2].rotation = glam::Quat::from_rotation_z(-1.2);

@@ -6,8 +6,7 @@ use std::{
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 
 use crate::{
-    CatalogCompleteness, CatalogValidationError, EvidenceDefinitionId, Requirement, RequirementId,
-    ValidationCatalog,
+    CatalogCompleteness, CatalogValidationError, EvidenceDefinitionId, Requirement, RequirementId, ValidationCatalog,
 };
 
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
@@ -79,9 +78,9 @@ impl GherkinScenarioId {
                         .bytes()
                         .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
             })
-            && segments.last().is_some_and(|ordinal| {
-                ordinal.len() >= 3 && ordinal.bytes().all(|byte| byte.is_ascii_digit())
-            })
+            && segments
+                .last()
+                .is_some_and(|ordinal| ordinal.len() >= 3 && ordinal.bytes().all(|byte| byte.is_ascii_digit()))
             && value.as_bytes().first().is_some_and(u8::is_ascii_lowercase);
         if valid {
             Ok(Self(value))
@@ -212,16 +211,12 @@ impl ValidationDomainShard {
 
         let mut requirement_owners = BTreeMap::<&RequirementId, usize>::new();
         let mut evidence_counts = BTreeMap::<&EvidenceDefinitionId, usize>::new();
-        let mut evidence_owners =
-            BTreeMap::<&EvidenceDefinitionId, BTreeSet<&RequirementId>>::new();
+        let mut evidence_owners = BTreeMap::<&EvidenceDefinitionId, BTreeSet<&RequirementId>>::new();
         for requirement in &self.requirements {
             *requirement_owners.entry(&requirement.id).or_default() += 1;
             for evidence in &requirement.evidence {
                 *evidence_counts.entry(&evidence.id).or_default() += 1;
-                evidence_owners
-                    .entry(&evidence.id)
-                    .or_default()
-                    .insert(&requirement.id);
+                evidence_owners.entry(&evidence.id).or_default().insert(&requirement.id);
             }
         }
         for (requirement_id, count) in requirement_owners {
@@ -295,20 +290,13 @@ impl ValidationDomainShard {
     pub fn canonical_bytes(&self) -> Result<Vec<u8>, DomainShardValidationError> {
         self.validate()?;
         let mut canonical = self.clone();
-        canonical
-            .requirements
-            .sort_by(|left, right| left.id.cmp(&right.id));
+        canonical.requirements.sort_by(|left, right| left.id.cmp(&right.id));
         for requirement in &mut canonical.requirements {
             requirement.sources.sort_by_cached_key(|source| {
-                serde_json::to_vec(source)
-                    .expect("source provenance contains only JSON-serializable fields")
+                serde_json::to_vec(source).expect("source provenance contains only JSON-serializable fields")
             });
-            requirement
-                .oracles
-                .sort_by(|left, right| left.id.cmp(&right.id));
-            requirement
-                .evidence
-                .sort_by(|left, right| left.id.cmp(&right.id));
+            requirement.oracles.sort_by(|left, right| left.id.cmp(&right.id));
+            requirement.evidence.sort_by(|left, right| left.id.cmp(&right.id));
         }
         canonical.gherkin_scenarios.sort_by(|left, right| {
             (&left.scenario_id, &left.requirement_id, &left.evidence_id).cmp(&(
@@ -317,16 +305,13 @@ impl ValidationDomainShard {
                 &right.evidence_id,
             ))
         });
-        Ok(serde_json::to_vec(&canonical)
-            .expect("a validated domain shard contains only JSON-serializable fields"))
+        Ok(serde_json::to_vec(&canonical).expect("a validated domain shard contains only JSON-serializable fields"))
     }
 
     pub fn parse_canonical(bytes: &[u8]) -> Result<Self, DomainShardParseError> {
-        let shard = serde_json::from_slice::<Self>(bytes)
-            .map_err(|error| DomainShardParseError::Json(error.to_string()))?;
-        let canonical = shard
-            .canonical_bytes()
-            .map_err(DomainShardParseError::Validation)?;
+        let shard =
+            serde_json::from_slice::<Self>(bytes).map_err(|error| DomainShardParseError::Json(error.to_string()))?;
+        let canonical = shard.canonical_bytes().map_err(DomainShardParseError::Validation)?;
         if canonical != bytes {
             return Err(DomainShardParseError::NonCanonical);
         }
@@ -398,9 +383,7 @@ impl fmt::Display for DomainShardParseError {
         match self {
             Self::Json(error) => write!(formatter, "invalid domain shard JSON: {error}"),
             Self::Validation(error) => error.fmt(formatter),
-            Self::NonCanonical => {
-                formatter.write_str("domain shard does not use canonical byte encoding")
-            }
+            Self::NonCanonical => formatter.write_str("domain shard does not use canonical byte encoding"),
         }
     }
 }
@@ -469,12 +452,10 @@ pub fn merge_domain_shards(
 ) -> Result<ValidationCatalog, DomainShardMergeError> {
     shards.sort_by(|left, right| left.shard_id.cmp(&right.shard_id));
     for shard in &shards {
-        shard
-            .validate()
-            .map_err(|source| DomainShardMergeError::InvalidShard {
-                shard_id: shard.shard_id.clone(),
-                source,
-            })?;
+        shard.validate().map_err(|source| DomainShardMergeError::InvalidShard {
+            shard_id: shard.shard_id.clone(),
+            source,
+        })?;
     }
 
     let mut issues = BTreeSet::new();
@@ -490,10 +471,7 @@ pub fn merge_domain_shards(
                 .or_default()
                 .insert(&shard.shard_id);
             for evidence in &requirement.evidence {
-                evidence_shards
-                    .entry(&evidence.id)
-                    .or_default()
-                    .insert(&shard.shard_id);
+                evidence_shards.entry(&evidence.id).or_default().insert(&shard.shard_id);
             }
         }
         for scenario in &shard.gherkin_scenarios {
@@ -535,15 +513,10 @@ pub fn merge_domain_shards(
         }
     }
     if !issues.is_empty() {
-        return Err(DomainShardMergeError::MergeIssues(
-            issues.into_iter().collect(),
-        ));
+        return Err(DomainShardMergeError::MergeIssues(issues.into_iter().collect()));
     }
 
-    let requirements = shards
-        .into_iter()
-        .flat_map(|shard| shard.requirements)
-        .collect();
+    let requirements = shards.into_iter().flat_map(|shard| shard.requirements).collect();
     let catalog = ValidationCatalog {
         scope: scope.into(),
         completeness,
@@ -566,8 +539,7 @@ fn validate_dotted_id(value: &str, minimum_segments: usize) -> Result<(), &'stat
         if !bytes[0].is_ascii_lowercase() && !bytes[0].is_ascii_digit() {
             return Err("a segment does not begin with a lowercase letter or digit");
         }
-        if !bytes[bytes.len() - 1].is_ascii_lowercase() && !bytes[bytes.len() - 1].is_ascii_digit()
-        {
+        if !bytes[bytes.len() - 1].is_ascii_lowercase() && !bytes[bytes.len() - 1].is_ascii_digit() {
             return Err("a segment does not end with a lowercase letter or digit");
         }
         if !bytes

@@ -34,9 +34,8 @@ pub(super) fn run_desktop(
     let executable = packaged_executable(&context);
     let canceled = Arc::new(AtomicBool::new(false));
     let signal = Arc::clone(&canceled);
-    ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed)).map_err(|error| {
-        RunError::Other(format!("cannot install run interrupt handler: {error}"))
-    })?;
+    ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))
+        .map_err(|error| RunError::Other(format!("cannot install run interrupt handler: {error}")))?;
     run_executable(&executable, smoke, &|| canceled.load(Ordering::Relaxed))
 }
 
@@ -63,11 +62,7 @@ impl Drop for RunningPlayer {
     }
 }
 
-fn run_executable(
-    executable: &Path,
-    smoke: Option<Duration>,
-    canceled: &dyn Fn() -> bool,
-) -> Result<(), RunError> {
+fn run_executable(executable: &Path, smoke: Option<Duration>, canceled: &dyn Fn() -> bool) -> Result<(), RunError> {
     if !executable.is_file() {
         return Err(RunError::Other(format!(
             "packaged player not found: {}",
@@ -80,8 +75,8 @@ fn run_executable(
     let mut command = Command::new(executable);
     command.current_dir(directory);
     eprintln!("running player: {}", executable.display());
-    let (child, containment) = ProcessContainment::spawn(&mut command)
-        .map_err(|error| RunError::Other(error.to_string()))?;
+    let (child, containment) =
+        ProcessContainment::spawn(&mut command).map_err(|error| RunError::Other(error.to_string()))?;
     let mut player = RunningPlayer { child, containment };
     let deadline = smoke.map(|duration| Instant::now() + duration);
     loop {
@@ -96,9 +91,7 @@ fn run_executable(
             } else if status.success() {
                 Ok(())
             } else {
-                Err(RunError::Other(format!(
-                    "player exited with status {status}"
-                )))
+                Err(RunError::Other(format!("player exited with status {status}")))
             };
         }
         let wait = deadline.map_or(Duration::from_millis(100), |deadline| {

@@ -74,12 +74,7 @@ impl Schedule {
     }
 
     #[cfg(any(feature = "profiler", all(test, feature = "std")))]
-    fn run_profiled_frame(
-        &mut self,
-        world: &mut World,
-        frame_delta: f32,
-        execution: FrameExecution,
-    ) {
+    fn run_profiled_frame(&mut self, world: &mut World, frame_delta: f32, execution: FrameExecution) {
         #[cfg(not(target_arch = "wasm32"))]
         use std::time::Instant;
         #[cfg(target_arch = "wasm32")]
@@ -119,12 +114,7 @@ impl Schedule {
         });
     }
 
-    fn run_unprofiled_frame(
-        &mut self,
-        world: &mut World,
-        frame_delta: f32,
-        execution: FrameExecution,
-    ) {
+    fn run_unprofiled_frame(&mut self, world: &mut World, frame_delta: f32, execution: FrameExecution) {
         for phase in Phase::all_in_order() {
             if !execution.includes(*phase) {
                 continue;
@@ -156,9 +146,7 @@ impl Schedule {
         let frame_delta = world.resource::<FixedTimestep>().delta_secs;
         world.resource_mut::<FixedTimestep>().accumulator += frame_delta;
         let mut iterations = 0u32;
-        while world.resource::<FixedTimestep>().accumulator >= fixed_delta
-            && iterations < max_iterations
-        {
+        while world.resource::<FixedTimestep>().accumulator >= fixed_delta && iterations < max_iterations {
             {
                 let fixed = world.resource_mut::<FixedTimestep>();
                 fixed.in_fixed_update = true;
@@ -211,11 +199,7 @@ fn run_fixed_executor<const PROFILED: bool>(
 }
 
 #[cfg(any(feature = "profiler", all(test, feature = "std")))]
-fn append_system_timings(
-    target: &mut Vec<SystemTimingEntry>,
-    phase: &str,
-    entries: Vec<NodeTiming>,
-) {
+fn append_system_timings(target: &mut Vec<SystemTimingEntry>, phase: &str, entries: Vec<NodeTiming>) {
     target.extend(entries.into_iter().map(|timing| SystemTimingEntry {
         name: timing.name,
         phase: phase.to_owned(),

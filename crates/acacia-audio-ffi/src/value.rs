@@ -20,10 +20,7 @@ pub fn name<'a>(arg: &'static str, text: Result<&'a str, ArgError>) -> Result<&'
 
 /// The audio name a script passed as `arg` that may be absent: an empty
 /// name, a null pointer with length 0 included, stands for none.
-pub fn optional_name<'a>(
-    arg: &'static str,
-    text: Result<&'a str, ArgError>,
-) -> Result<Option<&'a str>, StatusCode> {
+pub fn optional_name<'a>(arg: &'static str, text: Result<&'a str, ArgError>) -> Result<Option<&'a str>, StatusCode> {
     match text {
         Ok("") => Ok(None),
         Ok(text) => Ok(Some(text)),
@@ -91,9 +88,7 @@ pub fn copy_text(value: &str, out: Result<&mut [MaybeUninit<u8>], ArgError>) -> 
 
 /// The status a failed audio call returns, with the error's text left in the
 /// managed side's error buffer.
-pub fn status_from_audio_error(
-    error: acacia_audio_core::AudioError,
-) -> acacia_scripting_core::StatusCode {
+pub fn status_from_audio_error(error: acacia_audio_core::AudioError) -> acacia_scripting_core::StatusCode {
     use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::error_buffer::set_last_error;
 

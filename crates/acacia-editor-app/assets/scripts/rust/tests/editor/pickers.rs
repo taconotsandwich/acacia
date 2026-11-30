@@ -22,13 +22,7 @@ fn attach(thread: &SessionThread, component: &'static str) {
         .unwrap();
 }
 
-fn item(
-    app: &App,
-    entity: acacia_core::Entity,
-    view: &str,
-    key: &str,
-    local: &str,
-) -> acacia_ui_api::UiElementId {
+fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_ui_api::UiElementId {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -44,22 +38,13 @@ fn click_element(app: &mut App, entity: acacia_core::Entity, element: acacia_ui_
     let point = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
     click_at(app, point);
 }
 
-fn open_field(
-    app: &mut App,
-    thread: &SessionThread,
-    entity: acacia_core::Entity,
-    kind: &str,
-) -> InspectorRow {
+fn open_field(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity, kind: &str) -> InspectorRow {
     let panel = panel(thread);
     let (index, field) = panel
         .rows
@@ -134,11 +119,7 @@ fn focused(app: &App) -> Option<acacia_ui_api::UiElementId> {
 }
 
 /// The field popup and the field it opened from.
-fn popup_and_field(
-    app: &App,
-    entity: acacia_core::Entity,
-    field: &InspectorRow,
-) -> ([f32; 4], [f32; 4]) {
+fn popup_and_field(app: &App, entity: acacia_core::Entity, field: &InspectorRow) -> ([f32; 4], [f32; 4]) {
     let anchor = item(app, entity, "inspector-fields", &field.key, "field-picker");
     (
         rect(app, entity, named(app, entity, "field-picker-popup")),
@@ -267,12 +248,7 @@ fn document_reload_discards_the_picker_and_restores_inspector_controls() {
     run_until_idle(&mut app);
     open_field(&mut app, &thread, entity, "flags");
     let before = thread.handle().read().snapshot.nodes.clone();
-    let handle = app
-        .world
-        .get_component::<UICanvas>(entity)
-        .unwrap()
-        .document
-        .clone();
+    let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
     assert!(handle.reload_with(edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -321,10 +297,7 @@ fn combo_picker_fits_its_choices_without_a_search_field() {
     let field = open_field(&mut app, &thread, entity, "enum");
     let (popup, anchor) = popup_and_field(&app, entity, &field);
     assert_eq!(popup[2], anchor[2].max(120.0));
-    assert_eq!(
-        popup[3],
-        (field.variants.len() as f32 * 24.0 + 2.0).min(260.0)
-    );
+    assert_eq!(popup[3], (field.variants.len() as f32 * 24.0 + 2.0).min(260.0));
     let filter = named(&app, entity, "picker-filter");
     let shown = {
         let store = app.world.resource::<UiDocumentStore>();
@@ -347,9 +320,7 @@ fn inspector_field_width_settles_without_further_input() {
     let (_, before) = popup_and_field(&app, entity, &field);
     {
         // Drag the splitter on the inspector's left 80px to the left.
-        let dock = app
-            .world
-            .resource_mut::<acacia_editor_ui::dock::EditorDock>();
+        let dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
         let leaf = dock
             .frames
             .get_mut(&0)
@@ -368,11 +339,7 @@ fn inspector_field_width_settles_without_further_input() {
         anchor[2] > before[2],
         "the field widens with the inspector: {before:?} then {anchor:?}"
     );
-    assert_eq!(
-        popup[2],
-        anchor[2].max(120.0),
-        "the popup follows its field's width"
-    );
+    assert_eq!(popup[2], anchor[2].max(120.0), "the popup follows its field's width");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -395,13 +362,7 @@ fn asset_field_open_button_shows_its_asset_without_opening_the_picker() {
         .into_iter()
         .find(|row| row.component == field.component && row.field_key == field.field_key)
         .unwrap();
-    let open = item(
-        &app,
-        entity,
-        "inspector-fields",
-        &row.key,
-        "field-open-asset",
-    );
+    let open = item(&app, entity, "inspector-fields", &row.key, "field-open-asset");
     click_element(&mut app, entity, open);
     run_until_idle(&mut app);
     assert!(!is_open(&app, entity));

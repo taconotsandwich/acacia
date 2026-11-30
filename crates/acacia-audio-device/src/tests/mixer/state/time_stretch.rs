@@ -9,8 +9,7 @@ use acacia_audio_voice::voice::stream::StreamingVoiceProducerInternal;
 use acacia_audio_voice::voice::time_stretch::PreparedTimeStretch;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_voice::{
-    voice::monitor::VoiceMonitor, voice::time_stretch::TimeStretchOptions,
-    voice::time_stretch::TimeStretchQuality,
+    voice::monitor::VoiceMonitor, voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality,
 };
 
 #[path = "time_stretch_cost.rs"]
@@ -37,13 +36,7 @@ fn tone(frames: usize, hz: f32) -> Arc<[f32]> {
 fn start(options: TimeStretchOptions, monitor: &VoiceMonitor) -> VoiceStart {
     VoiceStart {
         time_stretch: Some(
-            PreparedTimeStretch::new(
-                options,
-                1,
-                48_000,
-                &acacia_audio_core::AudioMemory::default(),
-            )
-            .unwrap(),
+            PreparedTimeStretch::new(options, 1, 48_000, &acacia_audio_core::AudioMemory::default()).unwrap(),
         ),
         monitor: Some(monitor.clone()),
         ..Default::default()
@@ -68,11 +61,10 @@ fn tempo_changes_duration_and_transposition_changes_pitch_in_the_mixer() {
         play_ramp(&mut engine, &clip, start);
         let expected = (12_000.0 / f64::from(tempo * playback)).ceil() as usize;
         let mut output = vec![0.0; expected + 64];
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                let frames = output.len();
-                engine.render(&mut output, frames, 1, 48_000);
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            let frames = output.len();
+            engine.render(&mut output, frames, 1, 48_000);
+        });
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
         assert_eq!(
@@ -85,16 +77,10 @@ fn tempo_changes_duration_and_transposition_changes_pitch_in_the_mixer() {
         let marker = monitor.poll_marker().unwrap();
         assert!((marker.dsp_sample as f64 - 4_800.0 / f64::from(tempo * playback)).abs() <= 1.0);
         let clean = &output[1000..expected - 100];
-        let crossings = clean
-            .windows(2)
-            .filter(|pair| pair[0] <= 0.0 && pair[1] > 0.0)
-            .count();
+        let crossings = clean.windows(2).filter(|pair| pair[0] <= 0.0 && pair[1] > 0.0).count();
         let hz = crossings as f64 * 48_000.0 / clean.len() as f64;
         let expected_hz = 440.0 * 2.0_f64.powf(f64::from(transpose) / 12.0) * f64::from(playback);
-        assert!(
-            (hz / expected_hz - 1.0).abs() < 0.04,
-            "{hz} / {expected_hz}"
-        );
+        assert!((hz / expected_hz - 1.0).abs() < 0.04, "{hz} / {expected_hz}");
     }
 }
 
@@ -144,11 +130,7 @@ fn seek_discards_processed_lookahead_and_rearms_source_markers() {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    play_ramp(
-        &mut engine,
-        &tone(48_000, 440.0),
-        start(options(0.5, 0.0), &monitor),
-    );
+    play_ramp(&mut engine, &tone(48_000, 440.0), start(options(0.5, 0.0), &monitor));
     render_mono(&mut engine, 256);
     assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 0);
     seek(&mut engine, 10_000);
@@ -168,14 +150,7 @@ fn seek_discards_processed_lookahead_and_rearms_source_markers() {
 fn pcm_stream_cursor_tracks_playback_while_the_processor_reads_ahead() {
     let clip = tone(4000, 440.0);
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    let monitor = VoiceMonitor::new(
-        &[],
-        48_000,
-        0.0,
-        0.0,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     let (mut producer, consumer) = streaming_voice(48_000, 1).unwrap();
     let feed = consumer.monitor();
     producer.write_interleaved(&clip);
@@ -198,10 +173,7 @@ fn pcm_stream_cursor_tracks_playback_while_the_processor_reads_ahead() {
         start(options(0.5, 12.0), &VoiceMonitor::default()),
     );
     assert_eq!(first, render_mono(&mut reference, 64));
-    assert_eq!(
-        render_mono(&mut engine, 8000),
-        render_mono(&mut reference, 8000)
-    );
+    assert_eq!(render_mono(&mut engine, 8000), render_mono(&mut reference, 8000));
     assert_eq!(feed.cursor().unwrap().consumed_frames, 4000);
     assert_eq!(feed.ended_generation(), Some(producer.generation()));
 }
@@ -231,10 +203,7 @@ fn a_stream_flush_discards_old_processed_pcm_and_publishes_the_new_generation() 
         &clip,
         start(options(0.5, 0.0), &VoiceMonitor::default()),
     );
-    assert_eq!(
-        render_mono(&mut engine, 512),
-        render_mono(&mut reference, 512)
-    );
+    assert_eq!(render_mono(&mut engine, 512), render_mono(&mut reference, 512));
     assert_eq!(feed.cursor().unwrap().generation, generation);
     assert_eq!(feed.cursor().unwrap().consumed_frames, 256);
 }
@@ -242,19 +211,8 @@ fn a_stream_flush_discards_old_processed_pcm_and_publishes_the_new_generation() 
 #[test]
 fn live_rates_reuse_analysis_without_allocating_or_rewinding() {
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    let monitor = VoiceMonitor::new(
-        &[],
-        48_000,
-        0.0,
-        0.0,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
-    play_ramp(
-        &mut engine,
-        &tone(48_000, 440.0),
-        start(options(0.7, 0.0), &monitor),
-    );
+    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
+    play_ramp(&mut engine, &tone(48_000, 440.0), start(options(0.7, 0.0), &monitor));
     render_mono(&mut engine, 256);
     let mut output = [0.0; 64];
     let mut previous = monitor.position_seconds();
@@ -313,9 +271,7 @@ fn device_delivery_publishes_only_consumed_processed_audio() {
     assert!(monitor.poll_marker().is_none());
     let mut batch = PlaybackBatch::default();
     delivery.take(&mut batch);
-    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-        batch.consume(0, 64)
-    });
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| batch.consume(0, 64));
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     assert_eq!(feed.cursor().unwrap().consumed_frames, 80);
@@ -338,11 +294,7 @@ fn replacing_a_processed_stream_retires_its_routes_and_rebases_its_timeline() {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    let old = play_stream(
-        &mut engine,
-        &tone(4800, 440.0),
-        start(options(0.5, 7.0), &monitor),
-    );
+    let old = play_stream(&mut engine, &tone(4800, 440.0), start(options(0.5, 7.0), &monitor));
     render_mono(&mut engine, 256);
     let (mut next, stream) = ring(&tone(2000, 880.0));
     let feed = stream.monitor();
@@ -394,9 +346,7 @@ fn key_off_drains_processed_loop_audio_before_its_stream_release() {
     render_mono(&mut engine, 64);
     assert_eq!(public_tail.cursor().unwrap().consumed_frames, 0);
     engine
-        .apply_command(AudioCommand::KeyOffVoice {
-            voice_id: VoiceId(1),
-        })
+        .apply_command(AudioCommand::KeyOffVoice { voice_id: VoiceId(1) })
         .unwrap();
     render_mono(&mut engine, 10_000);
     assert_eq!(
@@ -419,11 +369,7 @@ fn enabling_a_buffered_loop_after_prefetch_reached_eof_keeps_the_voice_alive() {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    play_ramp(
-        &mut engine,
-        &tone(500, 440.0),
-        start(options(0.5, 0.0), &monitor),
-    );
+    play_ramp(&mut engine, &tone(500, 440.0), start(options(0.5, 0.0), &monitor));
     render_mono(&mut engine, 64);
     set_loop(&mut engine, true, Some(0..500));
     render_mono(&mut engine, 2000);

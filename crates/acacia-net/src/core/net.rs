@@ -28,8 +28,8 @@ mod messaging;
 mod session;
 
 #[cfg(feature = "script-replication")]
-fn managed_play_start_admission()
--> Result<acacia_scripting_core::dispatch::ManagedPlayServiceStartAdmission, NetError> {
+fn managed_play_start_admission() -> Result<acacia_scripting_core::dispatch::ManagedPlayServiceStartAdmission, NetError>
+{
     acacia_scripting_core::dispatch::enter_managed_play_service_start().map_err(NetError::Transport)
 }
 
@@ -195,11 +195,7 @@ impl Resource for NetworkSession {}
 /// Encode a raw payload into the wire frame layout documented in
 /// `core/codec.rs`. Mirrors `codec::encode::<T>` but takes pre-serialised
 /// bytes so the C ABI never sees `T`.
-fn encode_raw_frame(
-    type_id: MessageTypeId,
-    channel: ChannelKind,
-    payload: &[u8],
-) -> Result<Bytes, NetError> {
+fn encode_raw_frame(type_id: MessageTypeId, channel: ChannelKind, payload: &[u8]) -> Result<Bytes, NetError> {
     let frame_bytes = NATIVE_CODEC_HEADER_BYTES.saturating_add(payload.len());
     if frame_bytes > MAX_TRANSPORT_FRAME_BYTES {
         return Err(NetError::FrameTooLarge(frame_bytes));

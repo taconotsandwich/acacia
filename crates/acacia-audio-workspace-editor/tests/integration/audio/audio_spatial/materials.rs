@@ -38,13 +38,7 @@ fn world(session: &mut EditorSession) {
     assert!(session.new_world(None).is_success());
     place(session, "wall", SURFACE, [0.0; 3], &[]);
     place(session, "hall", ROOM, [0.0; 3], &[]);
-    place(
-        session,
-        "broken",
-        SURFACE,
-        [0.0; 3],
-        &[(SURFACE_FIELD, GONE)],
-    );
+    place(session, "broken", SURFACE, [0.0; 3], &[(SURFACE_FIELD, GONE)]);
     assert!(session.clear_selection().is_success());
     let (created, _) = session.create_node_with_preset("bare", &[], NodeDimension::D3);
     assert!(created.is_success(), "{created:?}");
@@ -96,10 +90,7 @@ impl Panel {
         std::fs::read_to_string(self.editor.project.path().join(MATERIAL_PATH)).unwrap()
     }
 
-    fn session<T: Send + 'static>(
-        &self,
-        job: impl FnOnce(&mut EditorSession) -> T + Send + 'static,
-    ) -> T {
+    fn session<T: Send + 'static>(&self, job: impl FnOnce(&mut EditorSession) -> T + Send + 'static) -> T {
         self.editor
             .thread
             .handle()
@@ -117,17 +108,14 @@ impl Panel {
     /// Write `value` to a node's field, the way the Inspector's row does.
     fn set(&self, name: &str, component: &'static str, field: &'static str, value: &'static str) {
         let node = node_named(&self.editor, name);
-        let set = self.session(move |session| {
-            session.set_node_component_field(&node, component, field, value)
-        });
+        let set = self.session(move |session| session.set_node_component_field(&node, component, field, value));
         assert!(set.is_success(), "{set:?}");
     }
 
     fn settle_names(&mut self, name: &str, component: &str, field: &str, reference: &str) {
         let what = format!("{name} names {reference:?}");
-        self.editor.settle(&what, |editor| {
-            names(editor, name, component, field) == reference
-        });
+        self.editor
+            .settle(&what, |editor| names(editor, name, component, field) == reference);
     }
 }
 
@@ -154,15 +142,9 @@ fn names(editor: &Documents, name: &str, component: &str, field: &str) -> String
         .with_services(move |services| {
             let snapshot = services.session().borrow().snapshot();
             let node = snapshot.nodes.iter().find(|node| node.name == wanted);
-            node.and_then(|node| {
-                node.components
-                    .get(&component)?
-                    .as_table()?
-                    .get(&field)?
-                    .as_str()
-            })
-            .unwrap_or_default()
-            .to_owned()
+            node.and_then(|node| node.components.get(&component)?.as_table()?.get(&field)?.as_str())
+                .unwrap_or_default()
+                .to_owned()
         })
         .unwrap()
 }
@@ -191,16 +173,10 @@ fn a_material_round_trips_through_its_panel() {
     panel.settle_shown(STATUS, "Saved");
     let saved = panel.disk();
     let document: toml_edit::DocumentMut = saved.parse().unwrap();
-    assert_eq!(
-        document["type"].as_str(),
-        Some("acacia.audio.audiosurfacematerial")
-    );
+    assert_eq!(document["type"].as_str(), Some("acacia.audio.audiosurfacematerial"));
     assert_eq!(document["name"].as_str(), Some("wet brick"));
     assert_eq!(document["transmission"]["occlusion"].as_float(), Some(0.25));
-    assert_eq!(
-        document["transmission"]["obstruction"].as_float(),
-        Some(0.75)
-    );
+    assert_eq!(document["transmission"]["obstruction"].as_float(), Some(0.75));
     let absorption: Vec<_> = document["absorption"]
         .as_array()
         .unwrap()
@@ -286,11 +262,7 @@ fn the_spatial_window_starts_a_new_material() {
     panel.click(NEW_MATERIAL);
     panel.show_material();
     panel.settle_shown(NAME, "tile");
-    let file = panel
-        .editor
-        .project
-        .path()
-        .join("assets/audio/tile.acaciadata");
+    let file = panel.editor.project.path().join("assets/audio/tile.acaciadata");
     let text = std::fs::read_to_string(file).unwrap();
     assert!(text.starts_with("type = \"acacia.audio.audiosurfacematerial\""));
     panel.stop();

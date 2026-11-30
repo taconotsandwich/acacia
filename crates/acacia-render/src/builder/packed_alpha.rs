@@ -22,10 +22,7 @@ impl PassBuilder<'_> {
                 depth_or_array_layers,
             } = resource.desc
             else {
-                panic!(
-                    "packed alpha inputs must be graph-owned textures: {}",
-                    resource.name
-                );
+                panic!("packed alpha inputs must be graph-owned textures: {}", resource.name);
             };
             assert_eq!(
                 resource.writers.as_slice(),

@@ -76,11 +76,7 @@ pub(super) fn entries(probe: HostProbe) -> Vec<AudioDeviceInfo> {
             list.push(entry(AudioDeviceKind::Input, input, &probe.default_input));
         }
         if let Some(output) = device.output {
-            list.push(entry(
-                AudioDeviceKind::Output,
-                output,
-                &probe.default_output,
-            ));
+            list.push(entry(AudioDeviceKind::Output, output, &probe.default_output));
         }
     }
     list
@@ -120,10 +116,9 @@ fn probe_host(host: cpal::Host) -> Result<HostProbe, AudioError> {
 fn probe_device(device: cpal::Device) -> Option<DeviceProbe> {
     // A device unplugged during the walk has no id; the next refresh drops it.
     let id = device.id().ok()?;
-    let name = device.description().map_or_else(
-        |_| device.to_string(),
-        |description| description.name().to_owned(),
-    );
+    let name = device
+        .description()
+        .map_or_else(|_| device.to_string(), |description| description.name().to_owned());
     Some(DeviceProbe {
         id: id.to_string(),
         name,
@@ -135,19 +130,13 @@ fn probe_device(device: cpal::Device) -> Option<DeviceProbe> {
             .then(|| direction(device.default_output_config())),
     })
 }
-pub fn find_device(
-    host: &cpal::Host,
-    kind: AudioDeviceKind,
-    requested: Option<&str>,
-) -> Result<cpal::Device, String> {
+pub fn find_device(host: &cpal::Host, kind: AudioDeviceKind, requested: Option<&str>) -> Result<cpal::Device, String> {
     let label = match kind {
         AudioDeviceKind::Input => "input",
         AudioDeviceKind::Output => "output",
     };
     let parsed = requested
-        .map(|id| {
-            cpal::DeviceId::from_str(id).map_err(|error| format!("{label} device {id:?}: {error}"))
-        })
+        .map(|id| cpal::DeviceId::from_str(id).map_err(|error| format!("{label} device {id:?}: {error}")))
         .transpose()?;
     let default = match kind {
         AudioDeviceKind::Input => host.default_input_device(),
@@ -210,10 +199,7 @@ fn discover(previous: &[AudioDeviceInfo]) -> Result<Vec<AudioDeviceInfo>, AudioE
 }
 
 pub(super) fn merge_probes(
-    probes: Vec<(
-        acacia_audio_mixer::backend::AudioBackend,
-        Result<HostProbe, AudioError>,
-    )>,
+    probes: Vec<(acacia_audio_mixer::backend::AudioBackend, Result<HostProbe, AudioError>)>,
     previous: &[AudioDeviceInfo],
 ) -> Result<Vec<AudioDeviceInfo>, AudioError> {
     let mut devices = Vec::new();
@@ -227,12 +213,7 @@ pub(super) fn merge_probes(
             }
             Err(error) => {
                 errors.push(format!("{}: {error}", backend.id()));
-                devices.extend(
-                    previous
-                        .iter()
-                        .filter(|device| device.backend == backend)
-                        .cloned(),
-                );
+                devices.extend(previous.iter().filter(|device| device.backend == backend).cloned());
             }
         }
     }

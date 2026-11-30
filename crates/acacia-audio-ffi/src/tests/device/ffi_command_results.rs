@@ -1,7 +1,5 @@
 use super::*;
-use crate::ffi_types::{
-    FfiAudioPcmFormat, FfiAudioPcmRead, FfiAudioPcmStatus, FfiAudioRecordingStatus,
-};
+use crate::ffi_types::{FfiAudioPcmFormat, FfiAudioPcmRead, FfiAudioPcmStatus, FfiAudioRecordingStatus};
 use acacia_audio_core::BusId;
 use acacia_audio_device::{AudioCommandCaptureLog, AudioMixer, RecordedAudioCommand};
 use acacia_audio_mixer::command::AudioCommand;
@@ -74,8 +72,7 @@ impl Run {
         for command in self.rx.try_iter() {
             self.mixer.apply_command(command).unwrap();
         }
-        self.mixer
-            .render(&mut vec![0.0; frames * 2], frames, 2, 48000);
+        self.mixer.render(&mut vec![0.0; frames * 2], frames, 2, 48000);
         self.mixer.clock.advance(frames as u64);
         self.mixer.drain_reclaims();
     }
@@ -85,9 +82,7 @@ fn ids(log: &AudioCommandCaptureLog) -> Vec<u64> {
     log.commands
         .iter()
         .filter_map(|record| match &record.command {
-            RecordedAudioCommand::Analyzer { command } => {
-                command.analyzer.as_ref().map(|analyzer| analyzer.id)
-            }
+            RecordedAudioCommand::Analyzer { command } => command.analyzer.as_ref().map(|analyzer| analyzer.id),
             _ => None,
         })
         .collect()
@@ -103,14 +98,8 @@ fn replay(log: &AudioCommandCaptureLog) -> u64 {
         StatusCode::Ok
     );
     // SAFETY: `bytes` is readable for its length.
-    let status = unsafe {
-        acacia_audio_command_log_import(
-            memory,
-            bytes.as_ptr(),
-            bytes.len() as u64,
-            Out::from(&mut stored),
-        )
-    };
+    let status =
+        unsafe { acacia_audio_command_log_import(memory, bytes.as_ptr(), bytes.len() as u64, Out::from(&mut stored)) };
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(
         acacia_audio_command_replay_create(memory, stored, Out::from(&mut replay)),
@@ -129,14 +118,8 @@ fn finish(replay: u64) {
         let mut output = [0.0; 674];
         let mut frames = 0;
         // SAFETY: `output` holds 674 writable floats.
-        let status = unsafe {
-            acacia_audio_command_replay_render(
-                replay,
-                output.as_mut_ptr(),
-                674,
-                Out::from(&mut frames),
-            )
-        };
+        let status =
+            unsafe { acacia_audio_command_replay_render(replay, output.as_mut_ptr(), 674, Out::from(&mut frames)) };
         assert_eq!(status, StatusCode::Ok);
     }
 }
@@ -158,12 +141,7 @@ fn command_replay_pcm_and_recordings_preserve_drops_and_owned_clip_lifetimes() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let mut pcm = run
         .control
-        .subscribe_pcm(
-            BusId(0),
-            acacia_audio_pcm::AudioPcmOptions {
-                capacity_frames: 19,
-            },
-        )
+        .subscribe_pcm(BusId(0), acacia_audio_pcm::AudioPcmOptions { capacity_frames: 19 })
         .unwrap();
     let recording = run
         .control
@@ -235,20 +213,12 @@ fn command_replay_pcm_and_recordings_preserve_drops_and_owned_clip_lifetimes() {
         timestamp_source: 7,
     };
     // SAFETY: `samples` holds 38 writable floats.
-    let result = unsafe {
-        acacia_audio_command_replay_read_pcm(job, ids[0], samples.as_mut_ptr(), 38, Out::null())
-    };
+    let result = unsafe { acacia_audio_command_replay_read_pcm(job, ids[0], samples.as_mut_ptr(), 38, Out::null()) };
     assert_eq!(result, StatusCode::InvalidArgument);
     assert_eq!(samples, [99.0; 38]);
     // SAFETY: `samples` holds 38 writable floats.
     let result = unsafe {
-        acacia_audio_command_replay_read_pcm(
-            job,
-            ids[0],
-            samples.as_mut_ptr(),
-            38,
-            Out::from(&mut metadata),
-        )
+        acacia_audio_command_replay_read_pcm(job, ids[0], samples.as_mut_ptr(), 38, Out::from(&mut metadata))
     };
     assert_eq!(result, StatusCode::Ok);
     assert_eq!(metadata.frames as usize, read.frames);
@@ -256,11 +226,7 @@ fn command_replay_pcm_and_recordings_preserve_drops_and_owned_clip_lifetimes() {
     assert_eq!(metadata.dsp_sample, read.dsp_sample);
     assert_eq!(samples, expected);
     assert_eq!(
-        acacia_audio_command_replay_get_recording_status(
-            job,
-            ids[1],
-            Out::from(&mut record_status),
-        ),
+        acacia_audio_command_replay_get_recording_status(job, ids[1], Out::from(&mut record_status),),
         1
     );
     assert_eq!(record_status.frames, 31);

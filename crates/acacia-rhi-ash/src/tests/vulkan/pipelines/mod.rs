@@ -1,8 +1,7 @@
 use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType,
-    ComputePipelineDescriptor, Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits,
-    ObjectHandle, PipelineConstant, PipelineConstantValue, RhiDevice, RhiError, SamplerBindingType,
-    ShaderAbiEntry, ShaderEntryPointId, ShaderStage, ShaderStages,
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ComputePipelineDescriptor, Fact,
+    GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, ObjectHandle, PipelineConstant, PipelineConstantValue,
+    RhiDevice, RhiError, SamplerBindingType, ShaderAbiEntry, ShaderEntryPointId, ShaderStage, ShaderStages,
     validation::{ShaderBindingRequirement, ValidationResolver},
 };
 
@@ -10,14 +9,11 @@ use crate::vulkan::live_device::live_adapter;
 use crate::{VulkanBindingMap, VulkanEntryPointExtension};
 
 use super::super::pipeline_validation::{
-    prepare_shader_stage, validate_immediate_size, validate_shader_bindings,
-    validate_vulkan_descriptor_limits,
+    prepare_shader_stage, validate_immediate_size, validate_shader_bindings, validate_vulkan_descriptor_limits,
 };
 use super::super::{
     shader_interfaces::ShaderEntryInterface,
-    shader_reflection::{
-        NativeShaderEntry, ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType,
-    },
+    shader_reflection::{NativeShaderEntry, ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType},
     shaders::test_compute_shader_descriptor,
 };
 
@@ -134,12 +130,8 @@ fn shader_stage_requires_exact_baked_constants_and_identity_bindings() {
 fn shader_bindings_return_neutral_buffer_requirements() {
     let entry = entry();
     let layout = layout();
-    let requirements = validate_shader_bindings(
-        "compute pipeline",
-        &[&layout],
-        &[(&entry, ShaderStages::COMPUTE)],
-    )
-    .unwrap();
+    let requirements =
+        validate_shader_bindings("compute pipeline", &[&layout], &[(&entry, ShaderStages::COMPUTE)]).unwrap();
     assert_eq!(
         requirements,
         [ShaderBindingRequirement {
@@ -151,14 +143,7 @@ fn shader_bindings_return_neutral_buffer_requirements() {
 
     let mut hidden = layout;
     hidden.entries[0].visibility = ShaderStages::VERTEX;
-    assert!(
-        validate_shader_bindings(
-            "compute pipeline",
-            &[&hidden],
-            &[(&entry, ShaderStages::COMPUTE)]
-        )
-        .is_err()
-    );
+    assert!(validate_shader_bindings("compute pipeline", &[&hidden], &[(&entry, ShaderStages::COMPUTE)]).is_err());
 }
 
 #[test]
@@ -270,8 +255,6 @@ fn live_compute_pipeline_creates_and_resolves() {
     assert_eq!(resolved.descriptor.as_ref(), &descriptor);
     assert!(resolved.binding_requirements.is_empty());
 
-    device
-        .destroy(ObjectHandle::ComputePipeline(pipeline))
-        .unwrap();
+    device.destroy(ObjectHandle::ComputePipeline(pipeline)).unwrap();
     device.destroy(ObjectHandle::Shader(shader)).unwrap();
 }

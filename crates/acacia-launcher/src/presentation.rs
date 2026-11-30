@@ -59,10 +59,7 @@ impl LauncherController {
         self.projects.get(self.selected_index() as usize)
     }
     pub fn select(&mut self, index: i32) {
-        self.selected = self
-            .projects
-            .get(index as usize)
-            .map(|project| project.path.clone());
+        self.selected = self.projects.get(index as usize).map(|project| project.path.clone());
     }
     pub fn refresh(&mut self) {
         // A refresh also forgets the editors that have exited since the last
@@ -71,8 +68,7 @@ impl LauncherController {
         if crate::lifecycle::clean_inactive_sessions(&mut self.config) {
             let _ = self.store.save_config(&self.config);
         }
-        self.projects =
-            scan_projects_with_editor_manifest(&self.config, self.editor_manifest.as_ref());
+        self.projects = scan_projects_with_editor_manifest(&self.config, self.editor_manifest.as_ref());
         if self.selection().is_none() {
             self.selected = None;
         }
@@ -82,10 +78,7 @@ impl LauncherController {
         self.refresh();
         Ok(())
     }
-    pub fn change_graphics_backend(
-        &mut self,
-        backend: GraphicsBackend,
-    ) -> Result<(), LauncherError> {
+    pub fn change_graphics_backend(&mut self, backend: GraphicsBackend) -> Result<(), LauncherError> {
         self.config.graphics_backend = backend;
         self.store.save_config(&self.config)
     }
@@ -97,12 +90,7 @@ impl LauncherController {
     /// Remove the project at `path` as `removal` says, from the projects on
     /// disk now, whichever project is selected by then. The selection stays
     /// unless it was that project.
-    pub fn remove<T: Trash>(
-        &mut self,
-        path: &Path,
-        removal: ProjectRemoval,
-        trash: &T,
-    ) -> Result<(), LauncherError> {
+    pub fn remove<T: Trash>(&mut self, path: &Path, removal: ProjectRemoval, trash: &T) -> Result<(), LauncherError> {
         self.refresh();
         let project = self
             .projects
@@ -110,9 +98,7 @@ impl LauncherController {
             .find(|project| project.path == path)
             .ok_or_else(|| LauncherError::ProjectNotListed(path.display().to_string()))?;
         match removal {
-            ProjectRemoval::Unregister
-                if removable_from_list(project.external, project.missing) =>
-            {
+            ProjectRemoval::Unregister if removable_from_list(project.external, project.missing) => {
                 unregister_project(&self.store, &mut self.config, path)?
             }
             ProjectRemoval::Unregister => return Err(LauncherError::ProjectRemovalUnavailable),

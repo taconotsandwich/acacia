@@ -186,8 +186,7 @@ mod noise {
     /// Hash an integer lattice point (2D) to a gradient/value in `[-1, 1]`.
     #[inline]
     fn hash2(ix: i32, iy: i32) -> f32 {
-        let h =
-            hash_u32((ix as u32).wrapping_mul(0x8da6_b343) ^ (iy as u32).wrapping_mul(0xd8163841));
+        let h = hash_u32((ix as u32).wrapping_mul(0x8da6_b343) ^ (iy as u32).wrapping_mul(0xd8163841));
         // Top 24 bits -> [0, 1) -> [-1, 1).
         let unit = (h >> 8) as f32 * (1.0 / (1u32 << 24) as f32);
         unit * 2.0 - 1.0

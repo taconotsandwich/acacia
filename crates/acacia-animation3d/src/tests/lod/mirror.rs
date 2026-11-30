@@ -35,17 +35,10 @@ fn mirror_twins_of_the_level_are_kept_with_their_ancestors_to_a_fixpoint() {
         GraphNode::Output { input: 1 },
     ];
     let run = |lod| {
-        let mut animator =
-            Animator3D::new(AssetId::new(), graph.state_size, &graph.parameter_layout);
+        let mut animator = Animator3D::new(AssetId::new(), graph.state_size, &graph.parameter_layout);
         animator.lod_level = lod;
         let mut scratch = AnimationEntityEvaluationScratch::default();
-        let (pose, _) = evaluate(
-            &skeleton,
-            &graph,
-            &mut animator,
-            &mut scratch,
-            Some(&server),
-        );
+        let (pose, _) = evaluate(&skeleton, &graph, &mut animator, &mut scratch, Some(&server));
         (pose, scratch)
     };
     let (full, _) = run(0);
@@ -54,10 +47,7 @@ fn mirror_twins_of_the_level_are_kept_with_their_ancestors_to_a_fixpoint() {
     let (mirrored, scratch) = run(2);
     for bone in 0..9 {
         assert!(
-            near(
-                &mirrored.local_transforms[bone],
-                &full.local_transforms[bone]
-            ),
+            near(&mirrored.local_transforms[bone], &full.local_transforms[bone]),
             "bone {bone}: {:?} at full detail, {:?} at level 2",
             full.local_transforms[bone],
             mirrored.local_transforms[bone]

@@ -50,19 +50,11 @@ pub(super) struct Navigation {
 /// Tab walks the window's order, so it can leave the canvas focus is on for
 /// one mounted in it or the one it is mounted in. An arrow stays on the canvas
 /// focus is on.
-pub(super) fn plan(
-    store: &UiDocumentStore,
-    canvases: &[Entity],
-    step: Option<UiFocusDirection>,
-) -> Option<Navigation> {
+pub(super) fn plan(store: &UiDocumentStore, canvases: &[Entity], step: Option<UiFocusDirection>) -> Option<Navigation> {
     let step = step?;
     let canvas = answering_canvas(store, canvases)?;
     if !is_sequential(step) {
-        return Some(Navigation {
-            canvas,
-            step,
-            to: None,
-        });
+        return Some(Navigation { canvas, step, to: None });
     }
     let (canvas, to) = window_step(store, canvas, step)?;
     Some(Navigation {
@@ -104,9 +96,9 @@ pub(super) fn apply(
 ) -> bool {
     let Navigation { canvas, step, to } = navigation;
     if matches!(step, UiFocusDirection::Left | UiFocusDirection::Right)
-        && state.focused_node.is_some_and(|node| {
-            control_kind(state.view(), node) == Some(ControlKind::FoldoutHeader)
-        })
+        && state
+            .focused_node
+            .is_some_and(|node| control_kind(state.view(), node) == Some(ControlKind::FoldoutHeader))
     {
         return false;
     }
@@ -121,9 +113,7 @@ pub(super) fn apply(
         && state
             .focused_node
             .is_some_and(|node| control_kind(state.view(), node) == Some(ControlKind::Radio));
-    let previous_source = state
-        .focused_node
-        .map(|node| UiActionSource::new(state, node));
+    let previous_source = state.focused_node.map(|node| UiActionSource::new(state, node));
     let target = if let Some(to) = to {
         Some(to)
     } else if let Some(target) = collection_focus_step(state, step) {
@@ -132,15 +122,7 @@ pub(super) fn apply(
         match target {
             super::tree::Navigation::Focus(target) => target,
             super::tree::Navigation::Expanded(node, expanded) => {
-                super::publish::tree_expansion(
-                    state,
-                    stream.as_deref_mut(),
-                    canvas,
-                    window,
-                    modifiers,
-                    node,
-                    expanded,
-                );
+                super::publish::tree_expansion(state, stream.as_deref_mut(), canvas, window, modifiers, node, expanded);
                 Some(node)
             }
         }
@@ -171,14 +153,7 @@ pub(super) fn apply(
         previous_source,
         Some(UiActionSource::new(state, target)),
     );
-    super::collection::select(
-        state,
-        stream.as_deref_mut(),
-        canvas,
-        modifiers,
-        target,
-        true,
-    );
+    super::collection::select(state, stream.as_deref_mut(), canvas, modifiers, target, true);
     if radio || tab {
         super::publish::invoke(state, stream, canvas, window, modifiers, target);
     }

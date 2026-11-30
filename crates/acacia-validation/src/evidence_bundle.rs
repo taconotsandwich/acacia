@@ -27,9 +27,7 @@ impl fmt::Display for EvidenceBundleParseError {
         match self {
             Self::Json(error) => write!(formatter, "invalid evidence bundle JSON: {error}"),
             Self::Validation(error) => error.fmt(formatter),
-            Self::Noncanonical => {
-                formatter.write_str("evidence bundle JSON is not canonically encoded")
-            }
+            Self::Noncanonical => formatter.write_str("evidence bundle JSON is not canonically encoded"),
         }
     }
 }
@@ -45,10 +43,7 @@ impl std::error::Error for EvidenceBundleParseError {
 }
 
 impl EvidenceBundle {
-    pub fn new(
-        run: RunIdentity,
-        mut mappings: Vec<EvidenceMapping>,
-    ) -> Result<Self, EvidenceValidationError> {
+    pub fn new(run: RunIdentity, mut mappings: Vec<EvidenceMapping>) -> Result<Self, EvidenceValidationError> {
         for mapping in &mut mappings {
             mapping.canonicalize();
         }
@@ -70,15 +65,12 @@ impl EvidenceBundle {
     }
 
     pub fn encode_json(&self) -> String {
-        serde_json::to_string(self)
-            .expect("a validated evidence bundle contains only JSON-serializable values")
+        serde_json::to_string(self).expect("a validated evidence bundle contains only JSON-serializable values")
     }
 
     pub fn parse_json(encoded: &str) -> Result<Self, EvidenceBundleParseError> {
-        let parsed =
-            serde_json::from_str::<Self>(encoded).map_err(EvidenceBundleParseError::Json)?;
-        let canonical =
-            Self::new(parsed.run, parsed.mappings).map_err(EvidenceBundleParseError::Validation)?;
+        let parsed = serde_json::from_str::<Self>(encoded).map_err(EvidenceBundleParseError::Json)?;
+        let canonical = Self::new(parsed.run, parsed.mappings).map_err(EvidenceBundleParseError::Validation)?;
         if canonical.encode_json() != encoded {
             return Err(EvidenceBundleParseError::Noncanonical);
         }
@@ -131,12 +123,8 @@ impl fmt::Display for EvidenceBundleSetParseError {
         match self {
             Self::Json(error) => write!(formatter, "invalid evidence bundle set JSON: {error}"),
             Self::Merge(error) => error.fmt(formatter),
-            Self::SummaryMismatch => {
-                formatter.write_str("evidence bundle set summary does not match its bundles")
-            }
-            Self::Noncanonical => {
-                formatter.write_str("evidence bundle set JSON is not canonically encoded")
-            }
+            Self::SummaryMismatch => formatter.write_str("evidence bundle set summary does not match its bundles"),
+            Self::Noncanonical => formatter.write_str("evidence bundle set JSON is not canonically encoded"),
         }
     }
 }
@@ -175,10 +163,7 @@ impl fmt::Display for EvidenceMergeError {
                 "evidence bundle {index} records catalog `{actual}` instead of `{expected}`"
             ),
             Self::DirtyRelease { index } => {
-                write!(
-                    formatter,
-                    "release evidence bundle {index} records a dirty repository"
-                )
+                write!(formatter, "release evidence bundle {index} records a dirty repository")
             }
             Self::DuplicateRun { run_id } => {
                 write!(formatter, "evidence bundle set replays run `{run_id}`")
@@ -206,10 +191,7 @@ pub struct EvidenceBundleSet {
 }
 
 impl EvidenceBundleSet {
-    pub fn merge(
-        mode: EvidenceMergeMode,
-        mut bundles: Vec<EvidenceBundle>,
-    ) -> Result<Self, EvidenceMergeError> {
+    pub fn merge(mode: EvidenceMergeMode, mut bundles: Vec<EvidenceBundle>) -> Result<Self, EvidenceMergeError> {
         let Some(first) = bundles.first() else {
             return Err(EvidenceMergeError::Empty);
         };
@@ -271,20 +253,15 @@ impl EvidenceBundleSet {
     }
 
     pub fn encode_json(&self) -> String {
-        serde_json::to_string(self)
-            .expect("a validated evidence bundle set contains only JSON-serializable values")
+        serde_json::to_string(self).expect("a validated evidence bundle set contains only JSON-serializable values")
     }
 
     pub fn parse_json(encoded: &str) -> Result<Self, EvidenceBundleSetParseError> {
-        let parsed =
-            serde_json::from_str::<Self>(encoded).map_err(EvidenceBundleSetParseError::Json)?;
+        let parsed = serde_json::from_str::<Self>(encoded).map_err(EvidenceBundleSetParseError::Json)?;
         let summary_commit = parsed.repository_commit;
         let summary_catalog = parsed.catalog_digest;
-        let canonical =
-            Self::merge(parsed.mode, parsed.bundles).map_err(EvidenceBundleSetParseError::Merge)?;
-        if canonical.repository_commit != summary_commit
-            || canonical.catalog_digest != summary_catalog
-        {
+        let canonical = Self::merge(parsed.mode, parsed.bundles).map_err(EvidenceBundleSetParseError::Merge)?;
+        if canonical.repository_commit != summary_commit || canonical.catalog_digest != summary_catalog {
             return Err(EvidenceBundleSetParseError::SummaryMismatch);
         }
         if canonical.encode_json() != encoded {

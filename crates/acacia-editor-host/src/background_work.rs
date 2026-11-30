@@ -9,13 +9,10 @@ use acacia_editor::session::{
 };
 use acacia_editor::state::ConsoleEntry;
 
-use crate::builds::{
-    BuildFollowUp, BuildService, BuildUpdate, PlayerBuild, PlayerBuildOrigin, ScriptBuildStart,
-};
+use crate::builds::{BuildFollowUp, BuildService, BuildUpdate, PlayerBuild, PlayerBuildOrigin, ScriptBuildStart};
 use crate::editor_events::EditorEvents;
 use crate::import_watcher::{
-    ImportWatcher, ImportedAssetActionTracker, ImportedAssetChanges, ScriptRefresh,
-    build_import_watcher,
+    ImportWatcher, ImportedAssetActionTracker, ImportedAssetChanges, ScriptRefresh, build_import_watcher,
 };
 use crate::lighting_bakes::LightingBakeJobs;
 use crate::logs::LogService;
@@ -135,24 +132,15 @@ impl BackgroundWorkCoordinator {
         Some(watcher.request_import(session, source, force))
     }
 
-    pub fn start_script_build(
-        &self,
-        session: &mut EditorSession,
-        defer_play: bool,
-    ) -> ScriptBuildStart {
-        self.state
-            .borrow_mut()
-            .as_mut()
-            .map_or_else(shut_down, |state| {
-                let native_changed = if state.builds.is_building() {
-                    false
-                } else {
-                    state.script_refresh.take_build_inputs(session)
-                };
-                state
-                    .builds
-                    .start_scripts(session, defer_play, native_changed)
-            })
+    pub fn start_script_build(&self, session: &mut EditorSession, defer_play: bool) -> ScriptBuildStart {
+        self.state.borrow_mut().as_mut().map_or_else(shut_down, |state| {
+            let native_changed = if state.builds.is_building() {
+                false
+            } else {
+                state.script_refresh.take_build_inputs(session)
+            };
+            state.builds.start_scripts(session, defer_play, native_changed)
+        })
     }
 
     pub(crate) fn reuse_play_build(
@@ -167,17 +155,11 @@ impl BackgroundWorkCoordinator {
             .reuse_for_play(session, pending)
     }
 
-    pub fn start_native_plugin_build(
-        &self,
-        session: &mut EditorSession,
-        follow_up: BuildFollowUp,
-    ) -> ScriptBuildStart {
+    pub fn start_native_plugin_build(&self, session: &mut EditorSession, follow_up: BuildFollowUp) -> ScriptBuildStart {
         self.state
             .borrow_mut()
             .as_mut()
-            .map_or_else(shut_down, |state| {
-                state.builds.start_native_plugins(session, follow_up)
-            })
+            .map_or_else(shut_down, |state| state.builds.start_native_plugins(session, follow_up))
     }
 
     /// Start a player build of the project's selected target. Its build
@@ -221,17 +203,14 @@ impl BackgroundWorkCoordinator {
                 }
                 Ok(()) => {
                     events.build_started(build.clone());
-                    self.state
-                        .borrow_mut()
-                        .as_mut()
-                        .map_or_else(shut_down, |state| {
-                            state.builds.start_platform(
-                                &mut session.borrow_mut(),
-                                build,
-                                run,
-                                state.import_watcher.as_mut(),
-                            )
-                        })
+                    self.state.borrow_mut().as_mut().map_or_else(shut_down, |state| {
+                        state.builds.start_platform(
+                            &mut session.borrow_mut(),
+                            build,
+                            run,
+                            state.import_watcher.as_mut(),
+                        )
+                    })
                 }
             },
         };
@@ -263,14 +242,11 @@ impl BackgroundWorkCoordinator {
             if build.origin == PlayerBuildOrigin::Direct {
                 return Ok(build);
             }
-            let targets = acacia_editor::project_capabilities::enabled_build_targets_for_project(
-                Path::new(session.project_path()),
-            )
+            let targets = acacia_editor::project_capabilities::enabled_build_targets_for_project(Path::new(
+                session.project_path(),
+            ))
             .map_err(build_validation)?;
-            if !targets
-                .iter()
-                .any(|target| target.token == build.target.token)
-            {
+            if !targets.iter().any(|target| target.token == build.target.token) {
                 return Err(build_validation(format!(
                     "Build target '{}' is not enabled for this project.",
                     build.target.token
@@ -308,10 +284,7 @@ impl BackgroundWorkCoordinator {
     }
 
     #[cfg(test)]
-    pub(crate) fn set_platform_builder(
-        &self,
-        builder: std::sync::Arc<dyn crate::builds::PlatformBuilder>,
-    ) {
+    pub(crate) fn set_platform_builder(&self, builder: std::sync::Arc<dyn crate::builds::PlatformBuilder>) {
         self.state
             .borrow_mut()
             .as_mut()
@@ -320,11 +293,7 @@ impl BackgroundWorkCoordinator {
             .set_platform_builder(builder);
     }
 
-    pub fn cancel_job(
-        &self,
-        session: &mut EditorSession,
-        job_id: EditorJobId,
-    ) -> Vec<EditorRefreshHint> {
+    pub fn cancel_job(&self, session: &mut EditorSession, job_id: EditorJobId) -> Vec<EditorRefreshHint> {
         let mut owner = self.state.borrow_mut();
         let Some(state) = owner.as_mut() else {
             return Vec::new();
@@ -355,16 +324,12 @@ impl BackgroundWorkCoordinator {
             .is_some_and(|watcher| watcher.request_cancel(job_id))
         {
             (
-                "Import cancellation requested; waiting for the import service's terminal result."
-                    .to_string(),
+                "Import cancellation requested; waiting for the import service's terminal result.".to_string(),
                 "assets",
             )
         } else {
             (
-                format!(
-                    "Job {} has no cancellable background worker.",
-                    job_id.as_u64()
-                ),
+                format!("Job {} has no cancellable background worker.", job_id.as_u64()),
                 "jobs",
             )
         };
@@ -412,17 +377,13 @@ impl BackgroundWorkCoordinator {
                 .get_or_insert(crate::builds::EditorExtensionReload { assembly: None });
         }
         let mut asset_changes = imports.changes;
-        let scan_due = now.saturating_duration_since(state.last_import_action_scan)
-            >= IMPORT_ACTION_SCAN_INTERVAL;
+        let scan_due = now.saturating_duration_since(state.last_import_action_scan) >= IMPORT_ACTION_SCAN_INTERVAL;
         if !asset_changes.is_empty() || scan_due {
             asset_changes.extend(state.imported_asset_actions.update(session.assets()));
             state.last_import_action_scan = now;
         }
         if scan_due && let Some(lighting) = state.lighting.as_mut() {
-            extend_hints(
-                &mut update.refresh_hints,
-                &lighting.scan_profile(session, render),
-            );
+            extend_hints(&mut update.refresh_hints, &lighting.scan_profile(session, render));
         }
         // Another window rewriting the recents reports itself nowhere, so
         // their file is checked as often as the assets: a metadata read, and
@@ -438,9 +399,7 @@ impl BackgroundWorkCoordinator {
             let changed = asset_changes.changed_ids();
             let removed = asset_changes.removed_ids();
             let visible = render.refresh_imported_assets(&changed, &removed);
-            let thumbnail = state
-                .model_thumbnails
-                .refresh_imported_assets(&changed, &removed);
+            let thumbnail = state.model_thumbnails.refresh_imported_assets(&changed, &removed);
             if let Err(error) = visible.and(thumbnail) {
                 session.push_console_entry(ConsoleEntry::error(error, "assets"));
                 extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Console]);
@@ -497,9 +456,7 @@ impl BackgroundWorkCoordinator {
         session: &RefCell<EditorSession>,
         play: &crate::play_presentation::PlayPresentation,
     ) {
-        update
-            .builds
-            .complete_script_builds(session, || play.exit());
+        update.builds.complete_script_builds(session, || play.exit());
         let mut owner = self.state.borrow_mut();
         if let Some(state) = owner.as_mut() {
             if std::mem::take(&mut update.builds.native_scripts_failed) {

@@ -48,8 +48,7 @@ impl RemoteChange {
             Standing::Saved => "saved".to_owned(),
             Standing::Conflict { file } => format!(
                 "conflict: the file now holds {}",
-                file.as_ref()
-                    .map_or("nothing".to_owned(), RemoteValue::text)
+                file.as_ref().map_or("nothing".to_owned(), RemoteValue::text)
             ),
             Standing::Blocked(reason) => format!("cannot save: {reason}"),
         };
@@ -103,9 +102,7 @@ pub fn parse_rows(text: &str, count: usize) -> Result<Vec<usize>, String> {
     }
     let mut rows = Vec::new();
     for word in words {
-        let row: usize = word
-            .parse()
-            .map_err(|_| format!("'{word}' is not a row number."))?;
+        let row: usize = word.parse().map_err(|_| format!("'{word}' is not a row number."))?;
         if row == 0 || row > count {
             return Err(format!("There is no row {row}."));
         }

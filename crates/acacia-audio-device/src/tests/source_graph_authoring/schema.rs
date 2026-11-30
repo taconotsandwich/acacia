@@ -78,10 +78,7 @@ fn every_runtime_node_has_a_descriptor() {
         "wind",
         "modal",
     ] {
-        assert!(
-            kinds.contains(&Keys::node(kind)),
-            "{kind} has no descriptor"
-        );
+        assert!(kinds.contains(&Keys::node(kind)), "{kind} has no descriptor");
     }
     assert_eq!(kinds.len(), 20);
 }
@@ -132,12 +129,10 @@ fn descriptor_ports_are_the_runtime_pins_of_a_default_node() {
                 continue;
             }
             assert!(
-                descriptor.ports.iter().any(|port| {
-                    port.reference
-                        .key
-                        .as_str()
-                        .ends_with(&format!(".{}", pin.name))
-                }),
+                descriptor
+                    .ports
+                    .iter()
+                    .any(|port| { port.reference.key.as_str().ends_with(&format!(".{}", pin.name)) }),
                 "{kind} has no port for pin '{}'",
                 pin.name
             );
@@ -177,8 +172,5 @@ fn validation_reports_what_the_compiler_would() {
 fn compilation_is_deterministic() {
     let graph = authored_tour(clip_id());
 
-    assert_eq!(
-        compile(&graph).unwrap().bytes,
-        compile(&graph).unwrap().bytes
-    );
+    assert_eq!(compile(&graph).unwrap().bytes, compile(&graph).unwrap().bytes);
 }

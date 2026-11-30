@@ -1,16 +1,15 @@
 use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, decode_request,
-    decode_response, encode_request, encode_response,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, decode_request, decode_response,
+    encode_request, encode_response,
 };
 use serde_json::{Value, json};
 
 #[test]
 fn request_uses_the_sole_unversioned_plain_json_shape() {
-    let request = EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode")
-        .with_argument(
-            "options",
-            EditorHostValue::from_json(json!({ "name": "Probe", "dimension": "3d" })),
-        );
+    let request = EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        "options",
+        EditorHostValue::from_json(json!({ "name": "Probe", "dimension": "3d" })),
+    );
     let encoded = encode_request(&request).unwrap();
     assert_eq!(
         serde_json::from_str::<Value>(&encoded).unwrap(),
@@ -89,8 +88,7 @@ fn malformed_response_envelopes_are_rejected() {
 
 #[test]
 fn non_finite_numbers_are_not_serialized_as_json_null() {
-    let request =
-        EditorHostRequest::new("X").with_argument("number", EditorHostValue::F64(f64::NAN));
+    let request = EditorHostRequest::new("X").with_argument("number", EditorHostValue::F64(f64::NAN));
     assert!(encode_request(&request).is_err());
 
     for value in [f64::INFINITY, f64::NEG_INFINITY] {

@@ -24,8 +24,7 @@ fn impulse(layout: &SpeakerLayout) -> AudioClip {
             (0..channels).map(|index| {
                 layout
                     .speakers()
-                    .map_or(index + 1, |speakers| speakers[index] as usize + 1)
-                    as f32
+                    .map_or(index + 1, |speakers| speakers[index] as usize + 1) as f32
                     * 0.01
             })
         })
@@ -50,8 +49,7 @@ fn verify(effect: &mut dyn DspEffect, layout: &SpeakerLayout) {
             let expected = if frame < 4 {
                 layout
                     .speakers()
-                    .map_or(channel + 1, |speakers| speakers[channel] as usize + 1)
-                    as f32
+                    .map_or(channel + 1, |speakers| speakers[channel] as usize + 1) as f32
                     * 0.01
             } else {
                 0.0
@@ -109,8 +107,7 @@ fn impulse_preparation_resamples_and_reorders_named_channels() {
 #[test]
 fn bus_and_voice_impulses_use_the_installed_layout_for_direct_and_asset_loading() {
     let source = SpeakerLayout::surround_7_1_4();
-    let layout =
-        SpeakerLayout::new(source.speakers().unwrap().iter().rev().copied().collect()).unwrap();
+    let layout = SpeakerLayout::new(source.speakers().unwrap().iter().rev().copied().collect()).unwrap();
     for bus in [false, true] {
         for asset in [false, true] {
             let config = AudioConfig {
@@ -152,12 +149,10 @@ fn bus_and_voice_impulses_use_the_installed_layout_for_direct_and_asset_loading(
             let command = receiver.recv().unwrap();
             let mut effect = match command {
                 AudioCommand::SetBusEffect {
-                    effect: Some(effect),
-                    ..
+                    effect: Some(effect), ..
                 }
                 | AudioCommand::SetVoiceEffect {
-                    effect: Some(effect),
-                    ..
+                    effect: Some(effect), ..
                 } => effect,
                 _ => panic!("prepared convolution command"),
             };

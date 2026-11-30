@@ -31,15 +31,10 @@ impl PlatformStream {
         }
     }
 
-    pub(super) fn buffering(
-        &self,
-        requested: Option<u32>,
-    ) -> acacia_audio_mixer::buffering::AudioStreamBuffering {
+    pub(super) fn buffering(&self, requested: Option<u32>) -> acacia_audio_mixer::buffering::AudioStreamBuffering {
         match self {
             #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
-            Self::Native(stream) => {
-                acacia_audio_mixer::buffering::stream_buffering(stream, requested)
-            }
+            Self::Native(stream) => acacia_audio_mixer::buffering::stream_buffering(stream, requested),
             #[cfg(any(target_os = "ios", target_arch = "wasm32"))]
             Self::Native(_) => {
                 let _ = requested;

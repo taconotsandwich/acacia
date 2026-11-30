@@ -33,13 +33,7 @@ fn world() -> (World, crossbeam_channel::Receiver<AudioCommand>) {
 #[test]
 fn voice_send_ffi_preserves_taps_and_reports_rejected_changes() {
     let (mut world, rx) = world();
-    let clip = acacia_audio::AudioClip::buffered(
-        std::sync::Arc::from([1.0; 4]),
-        48_000,
-        1,
-        4,
-        4.0 / 48_000.0,
-    );
+    let clip = acacia_audio::AudioClip::buffered(std::sync::Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
     let voice = world
         .resource_mut::<AudioState>()
         .play(&clip, &Default::default())
@@ -96,46 +90,31 @@ fn sends_keep_taps_independent_and_reject_cycles_and_backpressure() {
         assert_eq!(acacia_audio_bus_get_send(42, 701, 0), 0.0);
         assert_eq!(acacia_audio_bus_set_send(42, 701, 0.25, 0), StatusCode::Ok);
         assert_eq!(acacia_audio_bus_get_send(42, 701, 0), 0.25);
-        assert_eq!(
-            acacia_audio_bus_remove_send(42, 701, 0),
-            StatusCode::PoolFull
-        );
+        assert_eq!(acacia_audio_bus_remove_send(42, 701, 0), StatusCode::PoolFull);
         assert_eq!(acacia_audio_bus_get_send(42, 701, 0), 0.25);
         rx.recv().unwrap();
         assert_eq!(acacia_audio_bus_set_send(42, 701, 0.5, 1), StatusCode::Ok);
         rx.recv().unwrap();
         assert_eq!(acacia_audio_bus_get_send(42, 701, 1), 0.5);
         assert_eq!(acacia_audio_bus_get_send(42, 701, 0), 0.25);
-        assert_eq!(
-            acacia_audio_bus_set_send(701, 42, 1.0, 0),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_bus_set_send(701, 42, 1.0, 0), StatusCode::InvalidArgument);
         assert_eq!(
             acacia_audio_bus_set_send(42, 701, f32::NAN, 0),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_audio_bus_set_send(42, 701, 1.0, 2),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_bus_set_send(42, 701, 1.0, 2), StatusCode::InvalidArgument);
         assert!(acacia_audio_bus_get_send(42, 700, 0).is_nan());
         assert_eq!(acacia_audio_bus_remove_send(42, 701, 0), StatusCode::Ok);
         rx.recv().unwrap();
         assert_eq!(acacia_audio_bus_get_send(42, 701, 0), 0.0);
         assert_eq!(acacia_audio_bus_get_send(42, 701, 1), 0.5);
-        assert_eq!(
-            acacia_audio_bus_set_send(701, 42, 1.0, 0),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_bus_set_send(701, 42, 1.0, 0), StatusCode::InvalidArgument);
         assert_eq!(acacia_audio_bus_remove_send(42, 701, 1), StatusCode::Ok);
         rx.recv().unwrap();
         assert_eq!(acacia_audio_bus_set_send(701, 42, 1.0, 0), StatusCode::Ok);
     })
     .expect("no world is bound");
-    assert_eq!(
-        acacia_audio_bus_clear_sidechain(42),
-        StatusCode::InternalError
-    );
+    assert_eq!(acacia_audio_bus_clear_sidechain(42), StatusCode::InternalError);
 }
 
 #[test]
@@ -153,10 +132,7 @@ fn sidechain_converts_seconds_and_preserves_control_on_rejected_changes() {
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "settings: null pointer");
-        assert_eq!(
-            acacia_audio_bus_set_sidechain(701, 42, Some(&settings)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_bus_set_sidechain(701, 42, Some(&settings)), StatusCode::Ok);
         assert_eq!(acacia_audio_bus_clear_sidechain(701), StatusCode::PoolFull);
         let AudioCommand::SetBusSidechain {
             bus,
@@ -167,10 +143,7 @@ fn sidechain_converts_seconds_and_preserves_control_on_rejected_changes() {
         };
         assert_eq!((bus.0, duck.key_bus.0), (701, 42));
         assert_eq!((duck.attack_ms, duck.release_ms), (10.0, 100.0));
-        assert_eq!(
-            acacia_audio_bus_set_send(701, 42, 0.5, 0),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_bus_set_send(701, 42, 0.5, 0), StatusCode::InvalidArgument);
         settings.ratio = 0.5;
         assert_eq!(
             acacia_audio_bus_set_sidechain(701, 42, Some(&settings)),

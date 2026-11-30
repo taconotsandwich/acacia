@@ -1,6 +1,4 @@
-use acacia_script_cs::hosting::{
-    abi::ManagedHostKind, bridge::CoreClrHost, runtime::CoreClrRuntime,
-};
+use acacia_script_cs::hosting::{abi::ManagedHostKind, bridge::CoreClrHost, runtime::CoreClrRuntime};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
@@ -14,8 +12,8 @@ pub(super) fn prepare(root: &Path, destination: &Path, concurrent_gc: bool) {
         "managed assemblies must be built before benchmark execution"
     );
     let project = root.join("crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly");
-    let sdk = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
-        .expect("prepare the pinned .NET SDK");
+    let sdk =
+        acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default()).expect("prepare the pinned .NET SDK");
     let status = sdk
         .command_in(&project)
         .args(["build", "-c", "Release", "-p:AcaciaEditor=true"])
@@ -29,17 +27,8 @@ pub(super) fn prepare(root: &Path, destination: &Path, concurrent_gc: bool) {
     let mut json: serde_json::Value =
         serde_json::from_slice(&fs::read(&config).expect("read prepared runtime config")).unwrap();
     let hostfxr = sdk.hostfxr_path().expect("resolve the pinned hostfxr");
-    let version = hostfxr
-        .parent()
-        .unwrap()
-        .file_name()
-        .unwrap()
-        .to_str()
-        .unwrap();
-    assert_eq!(
-        json["runtimeOptions"]["framework"]["name"],
-        "Microsoft.NETCore.App"
-    );
+    let version = hostfxr.parent().unwrap().file_name().unwrap().to_str().unwrap();
+    assert_eq!(json["runtimeOptions"]["framework"]["name"], "Microsoft.NETCore.App");
     json["runtimeOptions"]["framework"]["version"] = version.into();
     json["runtimeOptions"]["rollForward"] = "Disable".into();
     let properties = &mut json["runtimeOptions"]["configProperties"];
@@ -48,13 +37,11 @@ pub(super) fn prepare(root: &Path, destination: &Path, concurrent_gc: bool) {
     }
     properties["System.Runtime.TieredCompilation"] = false.into();
     properties["System.GC.Concurrent"] = concurrent_gc.into();
-    fs::write(&config, serde_json::to_vec_pretty(&json).unwrap())
-        .expect("stage deterministic runtime settings");
+    fs::write(&config, serde_json::to_vec_pretty(&json).unwrap()).expect("stage deterministic runtime settings");
     sdk.write_hostfxr_marker(&config)
         .expect("stage the pinned hostfxr marker");
     let (assembly, config) = paths(destination);
-    let host =
-        CoreClrHost::init(&config, ManagedHostKind::Editor).expect("verify the prepared runtime");
+    let host = CoreClrHost::init(&config, ManagedHostKind::Editor).expect("verify the prepared runtime");
     let actual = loaded_runtime(host.runtime(), &assembly);
     assert_eq!(
         actual,
@@ -82,14 +69,10 @@ pub(super) fn paths(destination: &Path) -> (PathBuf, PathBuf) {
         "Acacia.Engine.dll",
         acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE,
     ] {
-        assert!(
-            managed.join(file).is_file(),
-            "managed fixture is not prepared: {file}"
-        );
+        assert!(managed.join(file).is_file(), "managed fixture is not prepared: {file}");
     }
-    let marker =
-        fs::read_to_string(managed.join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE))
-            .expect("read prepared hostfxr marker");
+    let marker = fs::read_to_string(managed.join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE))
+        .expect("read prepared hostfxr marker");
     let hostfxr = Path::new(marker.trim());
     assert!(
         hostfxr.is_absolute() && hostfxr.is_file(),
@@ -102,11 +85,8 @@ pub(super) fn paths(destination: &Path) -> (PathBuf, PathBuf) {
 }
 
 fn copy_tree(source: &Path, destination: &Path) {
-    fs::create_dir_all(destination)
-        .unwrap_or_else(|error| panic!("creating {}: {error}", destination.display()));
-    for entry in
-        fs::read_dir(source).unwrap_or_else(|error| panic!("reading {}: {error}", source.display()))
-    {
+    fs::create_dir_all(destination).unwrap_or_else(|error| panic!("creating {}: {error}", destination.display()));
+    for entry in fs::read_dir(source).unwrap_or_else(|error| panic!("reading {}: {error}", source.display())) {
         let entry = entry.unwrap();
         let output = destination.join(entry.file_name());
         if entry.file_type().unwrap().is_dir() {
@@ -117,23 +97,14 @@ fn copy_tree(source: &Path, destination: &Path) {
     }
 }
 
-pub(super) fn record_runtime(
-    destination: &Path,
-    runtime: &CoreClrRuntime,
-    assembly: &Path,
-    config: &Path,
-) {
+pub(super) fn record_runtime(destination: &Path, runtime: &CoreClrRuntime, assembly: &Path, config: &Path) {
     let directory = loaded_runtime(runtime, assembly);
     let current = runtime_metadata(config, &directory);
     let prepared: BTreeMap<String, String> = serde_json::from_slice(
-        &fs::read(destination.join("runtime-provenance.json"))
-            .expect("prepared runtime provenance is missing"),
+        &fs::read(destination.join("runtime-provenance.json")).expect("prepared runtime provenance is missing"),
     )
     .unwrap();
-    assert_eq!(
-        current, prepared,
-        "prepared hostfxr, runtime or config changed"
-    );
+    assert_eq!(current, prepared, "prepared hostfxr, runtime or config changed");
     for name in [
         "hostfxr-sha256",
         "runtime-sha256",
@@ -157,10 +128,7 @@ fn loaded_runtime(runtime: &CoreClrRuntime, assembly: &Path) -> PathBuf {
     .expect("resolve actual runtime directory");
     // SAFETY: a zero-capacity query reads no buffer and returns the required byte length.
     let length = unsafe { directory(std::ptr::null_mut(), 0) };
-    assert!(
-        (1..=32_768).contains(&length),
-        "invalid managed runtime path length"
-    );
+    assert!((1..=32_768).contains(&length), "invalid managed runtime path length");
     let mut buffer = vec![0; length as usize];
     // SAFETY: the live buffer owns exactly the requested writable capacity.
     assert_eq!(unsafe { directory(buffer.as_mut_ptr(), length) }, length);
@@ -176,24 +144,15 @@ fn runtime_metadata(config: &Path, runtime: &Path) -> BTreeMap<String, String> {
     hash_tree(runtime, runtime, &mut files);
     let runtime_hash = digest(&serde_json::to_vec(&files).unwrap());
     BTreeMap::from([
-        (
-            "hostfxr-path".into(),
-            hostfxr.to_string_lossy().into_owned(),
-        ),
+        ("hostfxr-path".into(), hostfxr.to_string_lossy().into_owned()),
         ("hostfxr-sha256".into(), digest(&fs::read(hostfxr).unwrap())),
-        (
-            "runtime-path".into(),
-            runtime.to_string_lossy().into_owned(),
-        ),
+        ("runtime-path".into(), runtime.to_string_lossy().into_owned()),
         (
             "runtime-version".into(),
             runtime.file_name().unwrap().to_str().unwrap().into(),
         ),
         ("runtime-sha256".into(), runtime_hash),
-        (
-            "runtimeconfig-sha256".into(),
-            digest(&fs::read(config).unwrap()),
-        ),
+        ("runtimeconfig-sha256".into(), digest(&fs::read(config).unwrap())),
     ])
 }
 
@@ -205,10 +164,7 @@ fn hash_tree(root: &Path, path: &Path, files: &mut BTreeMap<String, String>) {
         if kind.is_dir() {
             hash_tree(root, &entry.path(), files);
         } else {
-            assert!(
-                kind.is_file(),
-                "runtime payload contains an unsupported entry"
-            );
+            assert!(kind.is_file(), "runtime payload contains an unsupported entry");
             let relative = entry
                 .path()
                 .strip_prefix(root)
@@ -222,8 +178,5 @@ fn hash_tree(root: &Path, path: &Path, files: &mut BTreeMap<String, String>) {
 }
 
 fn digest(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }

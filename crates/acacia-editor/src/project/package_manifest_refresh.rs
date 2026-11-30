@@ -84,10 +84,7 @@ impl PackageManifestRefresh {
                 .generation_sha256()
                 .cloned();
             if entry_exists(&staging_root)? {
-                remove_incomplete_directory(
-                    &staging_root,
-                    "remove incomplete package refresh journal",
-                )?;
+                remove_incomplete_directory(&staging_root, "remove incomplete package refresh journal")?;
             }
             ensure_package_cache_root(&project_root)?;
             Ok::<_, String>((original_manifest, candidate_manifest, original_head))
@@ -118,21 +115,13 @@ impl PackageManifestRefresh {
                     staging_root.display()
                 )
             })?;
-            write_new_synced(
-                &staging_root.join(ORIGINAL_MANIFEST_FILE),
-                &original_manifest,
-            )?;
+            write_new_synced(&staging_root.join(ORIGINAL_MANIFEST_FILE), &original_manifest)?;
             sync_directory(&staging_root)?;
             #[cfg(test)]
             if fault == BeginFault::AfterOriginalManifestStaged {
-                return Err(
-                    "injected failure after staging the original package manifest".to_string(),
-                );
+                return Err("injected failure after staging the original package manifest".to_string());
             }
-            write_new_synced(
-                &staging_root.join(CANDIDATE_MANIFEST_FILE),
-                &candidate_manifest,
-            )?;
+            write_new_synced(&staging_root.join(CANDIDATE_MANIFEST_FILE), &candidate_manifest)?;
             write_new_synced(
                 &staging_root.join(ORIGINAL_HEAD_FILE),
                 head_bytes(original_head.as_ref()).as_bytes(),
@@ -170,11 +159,7 @@ impl PackageManifestRefresh {
         project_root: &Path,
         transform: impl FnOnce(&[u8]) -> Result<Vec<u8>, String>,
     ) -> Result<Self, String> {
-        Self::begin_impl(
-            project_root,
-            transform,
-            BeginFault::AfterOriginalManifestStaged,
-        )
+        Self::begin_impl(project_root, transform, BeginFault::AfterOriginalManifestStaged)
     }
 
     pub(crate) fn begin_import_write(&self) -> Result<ProjectImportWrite, String> {
@@ -194,10 +179,7 @@ impl PackageManifestRefresh {
             .map_err(|error| format!("failed to publish candidate project manifest: {error}"))
     }
 
-    pub(crate) fn require_import_base(
-        &self,
-        base_generation_sha256: Option<&Sha256Digest>,
-    ) -> Result<(), String> {
+    pub(crate) fn require_import_base(&self, base_generation_sha256: Option<&Sha256Digest>) -> Result<(), String> {
         if self.original_head.as_ref() == base_generation_sha256 {
             Ok(())
         } else {
@@ -210,10 +192,7 @@ impl PackageManifestRefresh {
         }
     }
 
-    pub(crate) fn record_candidate_head(
-        &self,
-        candidate_head: Option<&Sha256Digest>,
-    ) -> Result<(), String> {
+    pub(crate) fn record_candidate_head(&self, candidate_head: Option<&Sha256Digest>) -> Result<(), String> {
         let manifest_path = self.project_root.join("acacia.toml");
         require_file_bytes(
             &manifest_path,
@@ -224,17 +203,11 @@ impl PackageManifestRefresh {
         self.record_candidate_head_file(candidate_head)
     }
 
-    pub(crate) fn mark_committed(
-        &self,
-        candidate_head: Option<&Sha256Digest>,
-    ) -> Result<Option<String>, String> {
+    pub(crate) fn mark_committed(&self, candidate_head: Option<&Sha256Digest>) -> Result<Option<String>, String> {
         self.mark_committed_impl(candidate_head, MarkFault::None)
     }
 
-    pub(crate) fn rollback_manifest_only(
-        mut self,
-        cause: impl Into<String>,
-    ) -> Result<String, String> {
+    pub(crate) fn rollback_manifest_only(mut self, cause: impl Into<String>) -> Result<String, String> {
         let cause = cause.into();
         match restore_manifest_and_retire(
             &self.project_root,
@@ -300,8 +273,7 @@ impl PackageManifestRefresh {
                 refresh: Box::new(self),
                 import_lease: Box::new(import_lease),
                 action: PendingRecoveryAction::RetireCommitted,
-                last_error: "injected failure before package refresh journal retirement"
-                    .to_string(),
+                last_error: "injected failure before package refresh journal retirement".to_string(),
             });
         }
         if !self.journal_retired {
@@ -373,8 +345,7 @@ impl PackageManifestRefresh {
         {
             return Err((error, Box::new(import_lease)));
         }
-        let import_lease = match import_lease
-            .rollback_published_generation_retaining_lease(self.original_head.as_ref())
+        let import_lease = match import_lease.rollback_published_generation_retaining_lease(self.original_head.as_ref())
         {
             Ok((_store, lease)) => lease,
             Err(failure) => {
@@ -392,10 +363,9 @@ impl PackageManifestRefresh {
                 Box::new(import_lease),
             ));
         }
-        if let Err(error) = write_project_file_atomically(
-            &self.project_root.join("acacia.toml"),
-            &self.original_manifest,
-        ) {
+        if let Err(error) =
+            write_project_file_atomically(&self.project_root.join("acacia.toml"), &self.original_manifest)
+        {
             return Err((
                 format!("failed to restore project manifest: {error}"),
                 Box::new(import_lease),
@@ -424,11 +394,7 @@ impl PackageManifestRefresh {
         cause: impl Into<String>,
         import_lease: acacia_asset::ProjectImportCommitLease,
     ) -> Result<String, PendingPackageRefreshRecovery> {
-        self.rollback_with_import_lease_impl(
-            cause.into(),
-            import_lease,
-            RollbackFault::AfterHeadRestore,
-        )
+        self.rollback_with_import_lease_impl(cause.into(), import_lease, RollbackFault::AfterHeadRestore)
     }
 
     fn mark_committed_impl(
@@ -478,17 +444,12 @@ impl PackageManifestRefresh {
                 "injected package refresh commit marker directory sync failure".to_string(),
             ));
         }
-        Ok(sync_directory(&self.journal_root).err().map(|error| {
-            format!(
-                "package refresh commit marker is visible but its directory sync failed: {error}"
-            )
-        }))
+        Ok(sync_directory(&self.journal_root)
+            .err()
+            .map(|error| format!("package refresh commit marker is visible but its directory sync failed: {error}")))
     }
 
-    fn record_candidate_head_file(
-        &self,
-        candidate_head: Option<&Sha256Digest>,
-    ) -> Result<(), String> {
+    fn record_candidate_head_file(&self, candidate_head: Option<&Sha256Digest>) -> Result<(), String> {
         let path = self.journal_root.join(CANDIDATE_HEAD_FILE);
         if entry_exists(&path)? {
             let recorded = read_head(&path)?;
@@ -523,10 +484,7 @@ impl PackageManifestRefresh {
     }
 }
 
-fn require_current_head(
-    write_fence: &ProjectImportWriteFence,
-    expected: Option<&Sha256Digest>,
-) -> Result<(), String> {
+fn require_current_head(write_fence: &ProjectImportWriteFence, expected: Option<&Sha256Digest>) -> Result<(), String> {
     let current = write_fence
         .open()
         .map_err(|error| format!("failed to open project import store: {error}"))?

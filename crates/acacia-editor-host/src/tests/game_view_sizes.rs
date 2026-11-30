@@ -7,25 +7,11 @@ fn every_game_view_preset_resolves_against_landscape_portrait_and_small_panels()
     for (panel, expected) in [
         (
             (800, 600),
-            [
-                (800, 450),
-                (800, 500),
-                (800, 600),
-                (750, 600),
-                (800, 342),
-                (337, 600),
-            ],
+            [(800, 450), (800, 500), (800, 600), (750, 600), (800, 342), (337, 600)],
         ),
         (
             (300, 800),
-            [
-                (300, 168),
-                (300, 187),
-                (300, 225),
-                (300, 240),
-                (300, 128),
-                (300, 533),
-            ],
+            [(300, 168), (300, 187), (300, 225), (300, 240), (300, 128), (300, 533)],
         ),
         ((1, 1), [(1, 1); 6]),
     ] {
@@ -33,23 +19,14 @@ fn every_game_view_preset_resolves_against_landscape_portrait_and_small_panels()
             device_width: panel.0,
             device_height: panel.1,
         });
+        assert_eq!(game_view_render_metrics(surface, sizes[0], 1.0).unwrap().size(), panel);
         assert_eq!(
-            game_view_render_metrics(surface, sizes[0], 1.0)
-                .unwrap()
-                .size(),
-            panel
-        );
-        assert_eq!(
-            game_view_render_metrics(surface, sizes[1], 1.0)
-                .unwrap()
-                .size(),
+            game_view_render_metrics(surface, sizes[1], 1.0).unwrap().size(),
             (640, 360)
         );
         for (index, size) in expected.into_iter().enumerate() {
             assert_eq!(
-                game_view_render_metrics(surface, sizes[index + 2], 1.0)
-                    .unwrap()
-                    .size(),
+                game_view_render_metrics(surface, sizes[index + 2], 1.0).unwrap().size(),
                 size
             );
         }
@@ -58,9 +35,7 @@ fn every_game_view_preset_resolves_against_landscape_portrait_and_small_panels()
             .enumerate()
         {
             assert_eq!(
-                game_view_render_metrics(surface, sizes[index + 8], 2.0)
-                    .unwrap()
-                    .size(),
+                game_view_render_metrics(surface, sizes[index + 8], 2.0).unwrap().size(),
                 size
             );
         }

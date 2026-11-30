@@ -204,11 +204,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     },
     Scenario {
         assert: core::slots,
-        entries: &[
-            (Attribute, "slot"),
-            (Element, "ui-fill"),
-            (Element, "ui-slot"),
-        ],
+        entries: &[(Attribute, "slot"), (Element, "ui-fill"), (Element, "ui-slot")],
     },
     Scenario {
         assert: core::document_text,

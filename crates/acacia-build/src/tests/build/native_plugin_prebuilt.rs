@@ -15,9 +15,7 @@ fn write_project(project: &Path, entries: &str) {
     acacia_project::cargo_workspace::write_default(project, &members).unwrap();
     std::fs::write(
         project.join("acacia.toml"),
-        format!(
-            "[project]\nname = 'prebuilt'\n[engine.packages]\nenabled = []\n[native_plugins]\n{entries}\n"
-        ),
+        format!("[project]\nname = 'prebuilt'\n[engine.packages]\nenabled = []\n[native_plugins]\n{entries}\n"),
     )
     .unwrap();
 }
@@ -38,11 +36,7 @@ fn build_c_plugin(project: &Path) -> String {
         .arg(project.join(&relative))
         .output()
         .expect("prebuilt plugin tests require cc");
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     relative
 }
 
@@ -56,12 +50,8 @@ fn a_built_library_ships_in_dev_and_release_players() {
     for profile in [BuildProfile::Dev, BuildProfile::Release] {
         let dir = tempfile::tempdir().unwrap();
         let library = build_c_plugin(dir.path());
-        write_project(
-            dir.path(),
-            &library_entry(&format!("{TARGET_TRIPLE} = '{library}'")),
-        );
-        let mut ctx =
-            BuildContext::new(dir.path(), profile, TargetPlatform::detect_host()).unwrap();
+        write_project(dir.path(), &library_entry(&format!("{TARGET_TRIPLE} = '{library}'")));
+        let mut ctx = BuildContext::new(dir.path(), profile, TargetPlatform::detect_host()).unwrap();
 
         native_plugins::step_build_native_plugins(&mut ctx).unwrap();
 
@@ -89,12 +79,7 @@ fn a_player_target_without_a_library_refuses_the_build() {
         dir.path(),
         &library_entry("x86_64-pc-windows-msvc = 'plugins/c_plugin.dll'"),
     );
-    let mut ctx = BuildContext::new(
-        dir.path(),
-        BuildProfile::Release,
-        TargetPlatform::detect_host(),
-    )
-    .unwrap();
+    let mut ctx = BuildContext::new(dir.path(), BuildProfile::Release, TargetPlatform::detect_host()).unwrap();
 
     let error = native_plugins::step_build_native_plugins(&mut ctx)
         .unwrap_err()
@@ -145,12 +130,7 @@ fn a_release_player_links_crates_and_ships_built_libraries() {
             library_entry(&format!("{TARGET_TRIPLE} = '{library}'"))
         ),
     );
-    let mut ctx = BuildContext::new(
-        dir.path(),
-        BuildProfile::Release,
-        TargetPlatform::detect_host(),
-    )
-    .unwrap();
+    let mut ctx = BuildContext::new(dir.path(), BuildProfile::Release, TargetPlatform::detect_host()).unwrap();
 
     native_plugins::step_build_native_plugins(&mut ctx).unwrap();
 

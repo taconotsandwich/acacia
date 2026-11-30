@@ -39,11 +39,7 @@ pub(crate) struct AuthVerifierPool {
 }
 
 impl AuthVerifierPool {
-    pub(crate) fn new(
-        worker_count: usize,
-        queue_capacity: usize,
-        thread_name: &str,
-    ) -> Result<Self, String> {
+    pub(crate) fn new(worker_count: usize, queue_capacity: usize, thread_name: &str) -> Result<Self, String> {
         if worker_count == 0 || queue_capacity == 0 {
             return Err("authentication verifier limits must be non-zero".to_string());
         }
@@ -62,19 +58,14 @@ impl AuthVerifierPool {
                     #[cfg(test)]
                     worker_counter.fetch_add(1, Ordering::Release);
                     loop {
-                        let request = request_rx
-                            .lock()
-                            .unwrap_or_else(|error| error.into_inner())
-                            .recv();
+                        let request = request_rx.lock().unwrap_or_else(|error| error.into_inner()).recv();
                         let Ok(request): Result<AuthVerificationRequest, _> = request else {
                             return;
                         };
                         if request.result.is_closed() {
                             continue;
                         }
-                        let result = request
-                            .authenticator
-                            .authorize(request.addr, request.ticket.as_slice());
+                        let result = request.authenticator.authorize(request.addr, request.ticket.as_slice());
                         let _ = request.result.send(result);
                     }
                 })

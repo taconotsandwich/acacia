@@ -24,10 +24,7 @@ pub struct InspectorTarget {
 }
 
 impl InspectorTarget {
-    pub(super) fn from_snapshot(
-        snapshot: &EditorPanelSnapshot,
-        selected_structure_id: &str,
-    ) -> Self {
+    pub(super) fn from_snapshot(snapshot: &EditorPanelSnapshot, selected_structure_id: &str) -> Self {
         let mut target = Self {
             id: snapshot.inspector_target_id.clone(),
             ..Self::default()
@@ -44,11 +41,7 @@ impl InspectorTarget {
         let authored = snapshot.nodes.iter().find(|node| &node.id == id);
         let node = authored.or_else(|| {
             // A node the running game created is in its world alone.
-            snapshot
-                .play_nodes
-                .as_deref()?
-                .iter()
-                .find(|node| &node.id == id)
+            snapshot.play_nodes.as_deref()?.iter().find(|node| &node.id == id)
         });
         if let Some(node) = node {
             target.has_selection = true;

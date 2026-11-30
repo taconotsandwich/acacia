@@ -35,15 +35,7 @@ pub fn try_presentation_set_scroll_offset(
         return Ok(false);
     };
     let window = state.target_window;
-    push_scroll(
-        stream,
-        canvas,
-        state,
-        node,
-        window,
-        UiActionModifiers::EMPTY,
-        delta,
-    );
+    push_scroll(stream, canvas, state, node, window, UiActionModifiers::EMPTY, delta);
     Ok(true)
 }
 

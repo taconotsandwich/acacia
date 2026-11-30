@@ -2,9 +2,8 @@ use acacia_rhi::{QuerySetHandle, RhiError, RhiResult, TimestampWrites};
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_foundation::NSRange;
 use objc2_metal::{
-    MTLBlitCommandEncoder, MTLBlitPassDescriptor, MTLCommandBuffer, MTLCommandEncoder,
-    MTLComputeCommandEncoder, MTLComputePassDescriptor, MTLRenderCommandEncoder,
-    MTLRenderPassDescriptor,
+    MTLBlitCommandEncoder, MTLBlitPassDescriptor, MTLCommandBuffer, MTLCommandEncoder, MTLComputeCommandEncoder,
+    MTLComputePassDescriptor, MTLRenderCommandEncoder, MTLRenderPassDescriptor,
 };
 
 use super::{SamplingMode, backend_error};
@@ -23,11 +22,7 @@ impl MetalDevice {
         indices: &[Option<u32>],
     ) -> RhiResult<MetalCounterSampleBuffer> {
         let query = self.query_sets.lock().get(query_set)?.clone();
-        if indices
-            .iter()
-            .flatten()
-            .any(|index| *index >= query.descriptor.count)
-        {
+        if indices.iter().flatten().any(|index| *index >= query.descriptor.count) {
             return Err(RhiError::InvalidDescriptor {
                 object: "timestamp write",
                 reason: "sample index exceeds the query set".into(),
@@ -50,9 +45,7 @@ impl MetalDevice {
 
     pub(crate) fn has_stage_timestamp_writes(&self, writes: Option<TimestampWrites>) -> bool {
         self.stage_timestamps()
-            && writes.is_some_and(|writes| {
-                writes.beginning_of_pass.is_some() || writes.end_of_pass.is_some()
-            })
+            && writes.is_some_and(|writes| writes.beginning_of_pass.is_some() || writes.end_of_pass.is_some())
     }
 
     pub(crate) fn encode_stage_timestamp(
@@ -73,31 +66,20 @@ impl MetalDevice {
         // SAFETY: attachment zero is present in every Metal blit pass. The index was
         // checked against this sample buffer; the other index is Metal's omission sentinel.
         unsafe {
-            let attachment = descriptor
-                .sampleBufferAttachments()
-                .objectAtIndexedSubscript(0);
+            let attachment = descriptor.sampleBufferAttachments().objectAtIndexedSubscript(0);
             attachment.setSampleBuffer(Some(&buffer));
             attachment.setStartOfEncoderSampleIndex(DONT_SAMPLE);
             attachment.setEndOfEncoderSampleIndex(index as usize);
         }
         let encoder = command_buffer
             .blitCommandEncoderWithDescriptor(&descriptor)
-            .ok_or_else(|| {
-                backend_error(
-                    "timestamp_encoder",
-                    "Metal did not create a timestamp blit encoder",
-                )
-            })?;
+            .ok_or_else(|| backend_error("timestamp_encoder", "Metal did not create a timestamp blit encoder"))?;
         // Some Metal drivers omit counter writes for empty encoders. Real private scratch
         // work keeps the stage boundary observable. A blit fill requires four-byte alignment.
         // The device retains this scratch buffer,
         // and ordinary command buffers retain the resources they use through completion.
         encoder.fillBuffer_range_value(
-            support
-                .scratch
-                .as_ref()
-                .expect("stage mode owns scratch")
-                .argument(),
+            support.scratch.as_ref().expect("stage mode owns scratch").argument(),
             NSRange::new(0, 4),
             0,
         );
@@ -143,30 +125,18 @@ impl MetalDevice {
         let Some(writes) = writes.filter(|_| self.stage_timestamps()) else {
             return Ok(());
         };
-        let buffer = self.timestamp_buffer(
-            writes.query_set,
-            &[writes.beginning_of_pass, writes.end_of_pass],
-        )?;
+        let buffer = self.timestamp_buffer(writes.query_set, &[writes.beginning_of_pass, writes.end_of_pass])?;
         // SAFETY: attachment zero exists; indices are in range or the documented
         // omission sentinel. Stage mode was queried from this device, independently
         // from its command-boundary sampling capabilities.
         unsafe {
-            let attachment = descriptor
-                .sampleBufferAttachments()
-                .objectAtIndexedSubscript(0);
+            let attachment = descriptor.sampleBufferAttachments().objectAtIndexedSubscript(0);
             attachment.setSampleBuffer(Some(&buffer));
-            attachment.setStartOfVertexSampleIndex(
-                writes
-                    .beginning_of_pass
-                    .map_or(DONT_SAMPLE, |index| index as usize),
-            );
+            attachment
+                .setStartOfVertexSampleIndex(writes.beginning_of_pass.map_or(DONT_SAMPLE, |index| index as usize));
             attachment.setEndOfVertexSampleIndex(DONT_SAMPLE);
             attachment.setStartOfFragmentSampleIndex(DONT_SAMPLE);
-            attachment.setEndOfFragmentSampleIndex(
-                writes
-                    .end_of_pass
-                    .map_or(DONT_SAMPLE, |index| index as usize),
-            );
+            attachment.setEndOfFragmentSampleIndex(writes.end_of_pass.map_or(DONT_SAMPLE, |index| index as usize));
         }
         Ok(())
     }
@@ -178,28 +148,16 @@ impl MetalDevice {
         let Some(writes) = writes.filter(|_| self.stage_timestamps()) else {
             return Ok(None);
         };
-        let buffer = self.timestamp_buffer(
-            writes.query_set,
-            &[writes.beginning_of_pass, writes.end_of_pass],
-        )?;
+        let buffer = self.timestamp_buffer(writes.query_set, &[writes.beginning_of_pass, writes.end_of_pass])?;
         let descriptor = MTLComputePassDescriptor::new();
         // SAFETY: attachment zero exists; indices were bounded against the query
         // count, and stage mode supports these encoder-boundary samples.
         unsafe {
-            let attachment = descriptor
-                .sampleBufferAttachments()
-                .objectAtIndexedSubscript(0);
+            let attachment = descriptor.sampleBufferAttachments().objectAtIndexedSubscript(0);
             attachment.setSampleBuffer(Some(&buffer));
-            attachment.setStartOfEncoderSampleIndex(
-                writes
-                    .beginning_of_pass
-                    .map_or(DONT_SAMPLE, |index| index as usize),
-            );
-            attachment.setEndOfEncoderSampleIndex(
-                writes
-                    .end_of_pass
-                    .map_or(DONT_SAMPLE, |index| index as usize),
-            );
+            attachment
+                .setStartOfEncoderSampleIndex(writes.beginning_of_pass.map_or(DONT_SAMPLE, |index| index as usize));
+            attachment.setEndOfEncoderSampleIndex(writes.end_of_pass.map_or(DONT_SAMPLE, |index| index as usize));
         }
         Ok(Some(descriptor))
     }

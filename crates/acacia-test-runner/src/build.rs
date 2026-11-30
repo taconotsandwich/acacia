@@ -24,12 +24,8 @@ pub fn project_image(
 ) -> Result<TestImage, TestFailure> {
     let deadline = request.deadline()?;
     let should_cancel = || canceled.load(Ordering::Acquire);
-    acacia_process_supervisor::check_cancellation(
-        "build project tests",
-        Some(deadline),
-        &should_cancel,
-    )
-    .map_err(process_failure)?;
+    acacia_process_supervisor::check_cancellation("build project tests", Some(deadline), &should_cancel)
+        .map_err(process_failure)?;
     if request.host != TestHost::Player
         && (request.target != TestTarget::Native || request.runtime != TestRuntime::Default)
     {
@@ -41,8 +37,9 @@ pub fn project_image(
     if request.host == TestHost::Player {
         use acacia_build::{BuildOptions, TargetPlatform};
         let target = match request.target {
-            TestTarget::Native => TargetPlatform::detect_native_host()
-                .ok_or_else(|| setup("no native Player target is available"))?,
+            TestTarget::Native => {
+                TargetPlatform::detect_native_host().ok_or_else(|| setup("no native Player target is available"))?
+            }
             TestTarget::Web => TargetPlatform::Web,
             TestTarget::Android => TargetPlatform::Android,
             TestTarget::IosSimulator => TargetPlatform::IosSimulator,
@@ -73,13 +70,9 @@ pub fn project_image(
     let manifest = ProjectManifest::load(project).map_err(setup)?;
     // The managed helper selects only the project's managed packages and is a
     // no-op for a project with no managed entry assembly.
-    acacia_build::build::compile_managed_project_tests(project, canceled, deadline)
-        .map_err(build_failure)?;
+    acacia_build::build::compile_managed_project_tests(project, canceled, deadline).map_err(build_failure)?;
     if canceled.load(Ordering::Acquire) {
-        return Err(TestFailure::new(
-            FailureKind::Canceled,
-            "test build canceled",
-        ));
+        return Err(TestFailure::new(FailureKind::Canceled, "test build canceled"));
     }
     let plugins = resolve_native_plugins(project, &manifest, Some(deadline), &should_cancel)
         .map_err(|error| build_failure(error.into()))?;
@@ -127,13 +120,7 @@ pub fn project_image(
 fn player_runtime(
     target: acacia_build::TargetPlatform,
     runtime: TestRuntime,
-) -> Result<
-    (
-        acacia_build::BuildProfile,
-        Option<acacia_build::ManagedRuntimeRequest>,
-    ),
-    TestFailure,
-> {
+) -> Result<(acacia_build::BuildProfile, Option<acacia_build::ManagedRuntimeRequest>), TestFailure> {
     use acacia_build::{BuildProfile, ManagedRuntimeRequest, TargetPlatform};
     match runtime {
         TestRuntime::Default => Ok((BuildProfile::Dev, None)),
@@ -147,10 +134,7 @@ fn player_runtime(
         )),
         TestRuntime::Nativeaot if target.requires_nativeaot() => Ok((BuildProfile::Release, None)),
         TestRuntime::Coreclr => Ok((BuildProfile::Release, Some(ManagedRuntimeRequest::CoreClr))),
-        TestRuntime::Nativeaot => Ok((
-            BuildProfile::Release,
-            Some(ManagedRuntimeRequest::NativeAot),
-        )),
+        TestRuntime::Nativeaot => Ok((BuildProfile::Release, Some(ManagedRuntimeRequest::NativeAot))),
     }
 }
 
@@ -176,9 +160,7 @@ fn setup(error: impl std::fmt::Display) -> TestFailure {
     TestFailure::new(FailureKind::Setup, error.to_string())
 }
 
-fn play_image_failure(
-    error: acacia_project::native_plugins::play_image::PlayImageBuildError,
-) -> TestFailure {
+fn play_image_failure(error: acacia_project::native_plugins::play_image::PlayImageBuildError) -> TestFailure {
     use acacia_project::native_plugins::play_image::PlayImageBuildError;
     match error {
         PlayImageBuildError::Process(error) => process_failure(error),

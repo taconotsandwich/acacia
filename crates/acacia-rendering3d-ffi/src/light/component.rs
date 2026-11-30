@@ -34,9 +34,7 @@ fn require_positive(value: f32, name: &str) -> Result<(), StatusCode> {
 
 fn require_spot_angle(value: f32, name: &str) -> Result<(), StatusCode> {
     if !value.is_finite() || !(0.0..=std::f32::consts::PI).contains(&value) {
-        return invalid_light(&format!(
-            "{name} must be finite and between 0 and PI radians"
-        ));
+        return invalid_light(&format!("{name} must be finite and between 0 and PI radians"));
     }
     Ok(())
 }
@@ -124,12 +122,8 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             luminance: 0.0,
             atmosphere_light: match dl.atmosphere_light {
                 acacia_light3d::AtmosphereLight::None => crate::ffi_types::FfiAtmosphereLight::NONE,
-                acacia_light3d::AtmosphereLight::Primary => {
-                    crate::ffi_types::FfiAtmosphereLight::PRIMARY
-                }
-                acacia_light3d::AtmosphereLight::Secondary => {
-                    crate::ffi_types::FfiAtmosphereLight::SECONDARY
-                }
+                acacia_light3d::AtmosphereLight::Primary => crate::ffi_types::FfiAtmosphereLight::PRIMARY,
+                acacia_light3d::AtmosphereLight::Secondary => crate::ffi_types::FfiAtmosphereLight::SECONDARY,
             },
         });
     }
@@ -247,11 +241,7 @@ fn disc_light(data: &FfiLight) -> acacia_light3d::DiscLight {
 }
 
 /// Write an FfiLight back to the appropriate ECS component based on light_type.
-pub(crate) fn write_light(
-    world: &mut acacia_ecs::World,
-    entity: acacia_core::Entity,
-    data: &FfiLight,
-) {
+pub(crate) fn write_light(world: &mut acacia_ecs::World, entity: acacia_core::Entity, data: &FfiLight) {
     let color = glam::Vec3::new(data.color_r, data.color_g, data.color_b);
 
     if data.light_type == FfiLightType::DIRECTIONAL {
@@ -259,12 +249,8 @@ pub(crate) fn write_light(
             entity,
             acacia_light3d::DirectionalLight3D {
                 atmosphere_light: match data.atmosphere_light {
-                    crate::ffi_types::FfiAtmosphereLight::PRIMARY => {
-                        acacia_light3d::AtmosphereLight::Primary
-                    }
-                    crate::ffi_types::FfiAtmosphereLight::SECONDARY => {
-                        acacia_light3d::AtmosphereLight::Secondary
-                    }
+                    crate::ffi_types::FfiAtmosphereLight::PRIMARY => acacia_light3d::AtmosphereLight::Primary,
+                    crate::ffi_types::FfiAtmosphereLight::SECONDARY => acacia_light3d::AtmosphereLight::Secondary,
                     _ => acacia_light3d::AtmosphereLight::None,
                 },
                 color,
@@ -380,12 +366,10 @@ pub extern "C" fn acacia_light_set(entity: FfiEntity, data: In<'_, FfiLight>) ->
         // Read-your-writes: record this script's pending whole-light write so a
         // later getter in the same callback observes it.
         crate::overlays::overlay_record_light(e, ffi_light);
-        acacia_scripting_ffi::domain_commands::push_domain_command(
-            crate::commands::Render3dCommand::SetLight {
-                entity: e,
-                data: ffi_light,
-            },
-        );
+        acacia_scripting_ffi::domain_commands::push_domain_command(crate::commands::Render3dCommand::SetLight {
+            entity: e,
+            data: ffi_light,
+        });
         return StatusCode::Ok;
     }
 

@@ -14,9 +14,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             return (
                 self.report_graph_error(
                     "Graph edit failed",
-                    GraphAuthoringError::InvalidEdit(
-                        "transaction label cannot be empty".to_string(),
-                    ),
+                    GraphAuthoringError::InvalidEdit("transaction label cannot be empty".to_string()),
                 ),
                 None,
             );
@@ -34,42 +32,28 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         let revision = session.revision();
         let document = session.source().graph().clone();
 
-        let mut transaction =
-            match GraphTransaction::begin(&document, revision, label, CoalesceKey::none()) {
-                Ok(transaction) => transaction,
-                Err(error) => {
-                    return (
-                        self.report_graph_error("Graph edit failed", error.into()),
-                        None,
-                    );
-                }
-            };
+        let mut transaction = match GraphTransaction::begin(&document, revision, label, CoalesceKey::none()) {
+            Ok(transaction) => transaction,
+            Err(error) => {
+                return (self.report_graph_error("Graph edit failed", error.into()), None);
+            }
+        };
         let command_outcomes = match transaction.apply_all(commands) {
             Ok(outcomes) => outcomes,
             Err(error) => {
-                return (
-                    self.report_graph_error("Graph edit failed", error.into()),
-                    None,
-                );
+                return (self.report_graph_error("Graph edit failed", error.into()), None);
             }
         };
         let commit = match transaction.commit() {
             Ok(commit) => commit,
             Err(GraphTransactionError::NoChanges) => {
                 return (
-                    EditorCommandResult::no_op(
-                        "Graph edit made no changes.",
-                        "graph",
-                        GRAPH_REFRESH_HINTS.to_vec(),
-                    ),
+                    EditorCommandResult::no_op("Graph edit made no changes.", "graph", GRAPH_REFRESH_HINTS.to_vec()),
                     None,
                 );
             }
             Err(error) => {
-                return (
-                    self.report_graph_error("Graph edit failed", error.into()),
-                    None,
-                );
+                return (self.report_graph_error("Graph edit failed", error.into()), None);
             }
         };
 
@@ -113,10 +97,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 let message = format!(
                     "Saved Graph source, but runtime import failed; any last-good artifact was retained: {error}"
                 );
-                self.editor_mut()
-                    .edit_context()
-                    .state()
-                    .report_warn(&message, "graph");
+                self.editor_mut().edit_context().state().report_warn(&message, "graph");
                 message
             }
             GraphImportState::Imported | GraphImportState::NotAttempted => {
@@ -156,10 +137,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             }
             None => elements,
         };
-        self.apply_graph_commands(
-            "Delete Graph elements",
-            vec![GraphCommand::DeleteElements { elements }],
-        )
+        self.apply_graph_commands("Delete Graph elements", vec![GraphCommand::DeleteElements { elements }])
     }
 
     pub fn set_graph_node_property(
@@ -170,11 +148,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
         self.apply_graph_commands(
             "Set Graph node property",
-            vec![GraphCommand::SetNodeProperty {
-                node,
-                property,
-                value,
-            }],
+            vec![GraphCommand::SetNodeProperty { node, property, value }],
         )
     }
 
@@ -214,10 +188,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         };
         let Some(session) = self.graph().session.as_ref() else {
             return (
-                self.report_graph_error(
-                    "Graph property edit failed",
-                    GraphAuthoringError::NoOpenGraph,
-                ),
+                self.report_graph_error("Graph property edit failed", GraphAuthoringError::NoOpenGraph),
                 None,
             );
         };
@@ -231,17 +202,11 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 None,
             );
         };
-        let Some(current) = self
-            .graph()
-            .schemas
-            .field_value(graph, node_model, &property)
-        else {
+        let Some(current) = self.graph().schemas.field_value(graph, node_model, &property) else {
             return (
                 self.report_graph_error(
                     "Graph property edit failed",
-                    GraphAuthoringError::InvalidEdit(format!(
-                        "node {node} has no authored property '{property}'"
-                    )),
+                    GraphAuthoringError::InvalidEdit(format!("node {node} has no authored property '{property}'")),
                 ),
                 None,
             );
@@ -258,10 +223,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         let parsed = match parse_graph_value_text(&current, value) {
             Ok(value) => value,
             Err(error) => {
-                return (
-                    self.report_graph_error("Graph property edit failed", error),
-                    None,
-                );
+                return (self.report_graph_error("Graph property edit failed", error), None);
             }
         };
         self.set_graph_node_property(node, property, Some(parsed))
@@ -308,10 +270,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         };
         let Some(session) = self.graph().session.as_ref() else {
             return (
-                self.report_graph_error(
-                    "Graph property edit failed",
-                    GraphAuthoringError::NoOpenGraph,
-                ),
+                self.report_graph_error("Graph property edit failed", GraphAuthoringError::NoOpenGraph),
                 None,
             );
         };
@@ -325,17 +284,11 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 None,
             );
         };
-        let Some(current) = self
-            .graph()
-            .schemas
-            .field_value(graph, node_model, &property)
-        else {
+        let Some(current) = self.graph().schemas.field_value(graph, node_model, &property) else {
             return (
                 self.report_graph_error(
                     "Graph property edit failed",
-                    GraphAuthoringError::InvalidEdit(format!(
-                        "node {node} has no authored property '{property}'"
-                    )),
+                    GraphAuthoringError::InvalidEdit(format!("node {node} has no authored property '{property}'")),
                 ),
                 None,
             );
@@ -343,35 +296,23 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         let parsed = match parse_graph_value_component_text(&current, component, value) {
             Ok(value) => value,
             Err(error) => {
-                return (
-                    self.report_graph_error("Graph property edit failed", error),
-                    None,
-                );
+                return (self.report_graph_error("Graph property edit failed", error), None);
             }
         };
         self.set_graph_node_property(node, property, Some(parsed))
     }
 
-    pub fn connect_graph_edge(
-        &mut self,
-        edge: GraphEdge,
-    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+    pub fn connect_graph_edge(&mut self, edge: GraphEdge) -> (EditorCommandResult, Option<GraphEditOutcome>) {
         self.apply_graph_commands("Connect Graph edge", vec![GraphCommand::Connect { edge }])
     }
 }
-pub(super) fn parse_element_id(
-    kind: &str,
-    id: &str,
-) -> Result<GraphElementId, GraphAuthoringError> {
+pub(super) fn parse_element_id(kind: &str, id: &str) -> Result<GraphElementId, GraphAuthoringError> {
     let invalid = || GraphAuthoringError::InvalidElementId(format!("{kind}:{id}"));
     match kind.trim().to_ascii_lowercase().as_str() {
         "node" => id.parse().map(GraphElementId::Node).map_err(|_| invalid()),
         "port" => id.parse().map(GraphElementId::Port).map_err(|_| invalid()),
         "edge" | "wire" => id.parse().map(GraphElementId::Edge).map_err(|_| invalid()),
-        "variable" => id
-            .parse()
-            .map(GraphElementId::Variable)
-            .map_err(|_| invalid()),
+        "variable" => id.parse().map(GraphElementId::Variable).map_err(|_| invalid()),
         "group" => id.parse().map(GraphElementId::Group).map_err(|_| invalid()),
         "note" => id.parse().map(GraphElementId::Note).map_err(|_| invalid()),
         _ => Err(invalid()),
@@ -381,20 +322,12 @@ pub(super) fn parse_element_id(
 /// Whether empty text returns a declared property to unset instead of parsing as
 /// a value: a reference then names nothing, and a field edited from its blank
 /// goes back to it.
-pub(super) fn empty_text_unsets(
-    declared: &acacia_graph::PropertyDescriptor,
-    current: &GraphValue,
-) -> bool {
+pub(super) fn empty_text_unsets(declared: &acacia_graph::PropertyDescriptor, current: &GraphValue) -> bool {
     current.is_reference() || (declared.default_value.is_none() && declared.blank.is_some())
 }
 
-pub(super) fn parse_graph_value_text(
-    current: &GraphValue,
-    text: &str,
-) -> Result<GraphValue, GraphAuthoringError> {
-    let invalid = |expected: &str| {
-        GraphAuthoringError::InvalidEdit(format!("'{text}' is not a valid {expected}"))
-    };
+pub(super) fn parse_graph_value_text(current: &GraphValue, text: &str) -> Result<GraphValue, GraphAuthoringError> {
+    let invalid = |expected: &str| GraphAuthoringError::InvalidEdit(format!("'{text}' is not a valid {expected}"));
     let parsed = match current {
         GraphValue::Bool(_) => GraphValue::Bool(match text.trim().to_ascii_lowercase().as_str() {
             "true" | "1" | "on" | "yes" => true,
@@ -403,13 +336,11 @@ pub(super) fn parse_graph_value_text(
         }),
         GraphValue::I64(_) => GraphValue::I64(text.trim().parse().map_err(|_| invalid("i64"))?),
         GraphValue::U64(_) => GraphValue::U64(text.trim().parse().map_err(|_| invalid("u64"))?),
-        GraphValue::F64(_) => {
-            GraphValue::F64(text.trim().parse().map_err(|_| invalid("finite number"))?)
-        }
+        GraphValue::F64(_) => GraphValue::F64(text.trim().parse().map_err(|_| invalid("finite number"))?),
         GraphValue::String(_) => GraphValue::String(text.to_string()),
-        GraphValue::Enum(_) => GraphValue::Enum(
-            DescriptorKey::new(text.trim()).map_err(|_| invalid("descriptor key"))?,
-        ),
+        GraphValue::Enum(_) => {
+            GraphValue::Enum(DescriptorKey::new(text.trim()).map_err(|_| invalid("descriptor key"))?)
+        }
         GraphValue::Flags(_) => GraphValue::Flags(
             text.split(',')
                 .map(str::trim)
@@ -431,25 +362,15 @@ pub(super) fn parse_graph_value_text(
             },
             expected: asset.expected.clone(),
         }),
-        GraphValue::Graph(_) => {
-            GraphValue::Graph(text.trim().parse().map_err(|_| invalid("Graph UUID"))?)
-        }
-        GraphValue::Node(_) => {
-            GraphValue::Node(text.trim().parse().map_err(|_| invalid("node UUID"))?)
-        }
+        GraphValue::Graph(_) => GraphValue::Graph(text.trim().parse().map_err(|_| invalid("Graph UUID"))?),
+        GraphValue::Node(_) => GraphValue::Node(text.trim().parse().map_err(|_| invalid("node UUID"))?),
         GraphValue::Variable(_) => GraphValue::Variable(match text.trim() {
             "" => acacia_graph::VariableId::NIL,
             id => id.parse().map_err(|_| invalid("variable UUID"))?,
         }),
         GraphValue::Opaque(_) => {
-            let table = toml::from_str::<toml::Table>(&format!("value = {text}"))
-                .map_err(|_| invalid("TOML value"))?;
-            GraphValue::Opaque(
-                table
-                    .get("value")
-                    .cloned()
-                    .ok_or_else(|| invalid("TOML value"))?,
-            )
+            let table = toml::from_str::<toml::Table>(&format!("value = {text}")).map_err(|_| invalid("TOML value"))?;
+            GraphValue::Opaque(table.get("value").cloned().ok_or_else(|| invalid("TOML value"))?)
         }
         GraphValue::List(_) | GraphValue::Map(_) => {
             return Err(GraphAuthoringError::InvalidEdit(
@@ -473,9 +394,10 @@ pub(super) fn parse_graph_value_component_text(
     component: usize,
     text: &str,
 ) -> Result<GraphValue, GraphAuthoringError> {
-    let parsed = text.trim().parse::<f64>().map_err(|_| {
-        GraphAuthoringError::InvalidEdit(format!("'{text}' is not a valid finite number"))
-    })?;
+    let parsed = text
+        .trim()
+        .parse::<f64>()
+        .map_err(|_| GraphAuthoringError::InvalidEdit(format!("'{text}' is not a valid finite number")))?;
     let updated = match current {
         GraphValue::Vec2(value) => GraphValue::Vec2(replace_component(value, component, parsed)?),
         GraphValue::Vec3(value) => GraphValue::Vec3(replace_component(value, component, parsed)?),
@@ -520,14 +442,9 @@ fn parse_number_array<const N: usize>(text: &str) -> Result<[f64; N], GraphAutho
         .map(|item| item.parse::<f64>())
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| {
-            GraphAuthoringError::InvalidEdit(format!(
-                "'{text}' is not a comma-separated {N}-component number"
-            ))
+            GraphAuthoringError::InvalidEdit(format!("'{text}' is not a comma-separated {N}-component number"))
         })?;
     values.try_into().map_err(|values: Vec<f64>| {
-        GraphAuthoringError::InvalidEdit(format!(
-            "'{text}' has {} components; expected {N}",
-            values.len()
-        ))
+        GraphAuthoringError::InvalidEdit(format!("'{text}' has {} components; expected {N}", values.len()))
     })
 }

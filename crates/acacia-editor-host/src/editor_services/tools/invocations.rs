@@ -19,11 +19,7 @@ fn response(value: Value) -> Result<ToolResponse, String> {
     }
 }
 
-fn invoke_tool_pointer(
-    services: &EditorServices,
-    id: &str,
-    pointer: &ToolPointer,
-) -> Result<ToolResponse, String> {
+fn invoke_tool_pointer(services: &EditorServices, id: &str, pointer: &ToolPointer) -> Result<ToolResponse, String> {
     let provider = services.extension_invocations.borrow().tool(id)?;
     match provider {
         ExtensionProvider::CoreClr => managed_editor::tool_pointer(pointer).map_err(|error| error.to_string()),
@@ -38,15 +34,9 @@ fn invoke_tool_pointer(
 }
 
 impl EditorServices {
-    pub(super) fn invoke_tool_available(
-        &self,
-        provider: ExtensionProvider,
-        id: &str,
-    ) -> Result<bool, String> {
+    pub(super) fn invoke_tool_available(&self, provider: ExtensionProvider, id: &str) -> Result<bool, String> {
         match provider {
-            ExtensionProvider::CoreClr => {
-                managed_editor::tool_available(id).map_err(|error| error.to_string())
-            }
+            ExtensionProvider::CoreClr => managed_editor::tool_available(id).map_err(|error| error.to_string()),
             provider => self
                 .call_rust_editor(provider, "toolAvailable", id.into())?
                 .as_bool()
@@ -58,9 +48,7 @@ impl EditorServices {
         let provider = self.extension_invocations.borrow().tool(id)?;
         let id = if active { id } else { "" };
         match provider {
-            ExtensionProvider::CoreClr => {
-                managed_editor::activate_tool(id).map_err(|error| error.to_string())
-            }
+            ExtensionProvider::CoreClr => managed_editor::activate_tool(id).map_err(|error| error.to_string()),
             provider => self
                 .call_rust_editor(provider, "activateTool", id.into())?
                 .as_bool()
@@ -69,20 +57,12 @@ impl EditorServices {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn invoke_tool_pointer(
-        &self,
-        id: &str,
-        pointer: &ToolPointer,
-    ) -> Result<ToolResponse, String> {
+    pub fn invoke_tool_pointer(&self, id: &str, pointer: &ToolPointer) -> Result<ToolResponse, String> {
         invoke_tool_pointer(self, id, pointer)
     }
 
     #[cfg(not(any(test, feature = "test-support")))]
-    pub(crate) fn invoke_tool_pointer(
-        &self,
-        id: &str,
-        pointer: &ToolPointer,
-    ) -> Result<ToolResponse, String> {
+    pub(crate) fn invoke_tool_pointer(&self, id: &str, pointer: &ToolPointer) -> Result<ToolResponse, String> {
         invoke_tool_pointer(self, id, pointer)
     }
 
@@ -106,16 +86,10 @@ impl EditorServices {
         }
     }
 
-    pub(super) fn invoke_tool_draw(
-        &self,
-        id: &str,
-        view: &ToolView,
-    ) -> Result<Vec<ToolShape>, String> {
+    pub(super) fn invoke_tool_draw(&self, id: &str, view: &ToolView) -> Result<Vec<ToolShape>, String> {
         let provider = self.extension_invocations.borrow().tool(id)?;
         match provider {
-            ExtensionProvider::CoreClr => {
-                managed_editor::draw_tool(view).map_err(|error| error.to_string())
-            }
+            ExtensionProvider::CoreClr => managed_editor::draw_tool(view).map_err(|error| error.to_string()),
             provider => {
                 let view = serde_json::to_value(view).map_err(|error| error.to_string())?;
                 serde_json::from_value(self.call_rust_editor(provider, "drawTool", view)?)

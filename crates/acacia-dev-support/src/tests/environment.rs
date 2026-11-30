@@ -34,10 +34,7 @@ fn the_second_run_drops_only_the_cargo_run_names_and_keeps_the_arguments() {
             .into_iter()
             .map(OsString::from),
     );
-    assert_eq!(
-        names,
-        [OsString::from("CARGO_PKG_NAME"), OsString::from("OUT_DIR")]
-    );
+    assert_eq!(names, [OsString::from("CARGO_PKG_NAME"), OsString::from("OUT_DIR")]);
 
     let command = relaunch(
         Path::new("/bin/task"),

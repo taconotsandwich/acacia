@@ -24,25 +24,10 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
     let indices = fixture.indices;
     let supports_bindless = fixture.init.unlit_pipeline.supports_bindless();
     if supports_bindless {
-        let mut registry = BindlessTextures::new(
-            gpu,
-            fixture
-                .init
-                .unlit_pipeline
-                .bindless_textures_bgl
-                .as_ref()
-                .unwrap(),
-        )
-        .unwrap();
-        for (slot, color) in [[1.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 1.0]]
-            .into_iter()
-            .enumerate()
-        {
-            assert!(registry.register(
-                slot as u32,
-                fixture.init.white_fallback_texture,
-                &fixture.textures
-            ));
+        let mut registry =
+            BindlessTextures::new(gpu, fixture.init.unlit_pipeline.bindless_textures_bgl.as_ref().unwrap()).unwrap();
+        for (slot, color) in [[1.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 1.0]].into_iter().enumerate() {
+            assert!(registry.register(slot as u32, fixture.init.white_fallback_texture, &fixture.textures));
             assert!(registry.register_params(
                 slot as u32,
                 MaterialParams {
@@ -52,13 +37,7 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
             ));
         }
         registry
-            .rebuild_bind_group(
-                gpu,
-                fixture
-                    .textures
-                    .view(fixture.init.white_fallback_texture)
-                    .unwrap(),
-            )
+            .rebuild_bind_group(gpu, fixture.textures.view(fixture.init.white_fallback_texture).unwrap())
             .unwrap();
         world.insert_resource(registry);
     }
@@ -102,9 +81,7 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
                 let pipeline = world.resource::<acacia_material::UnlitPipelineRes>();
                 let resolve = |name: &str| {
                     let id = res.resource_names[name];
-                    res.buffers
-                        .get(res.allocations.buffer_handle(id).unwrap())
-                        .unwrap()
+                    res.buffers.get(res.allocations.buffer_handle(id).unwrap()).unwrap()
                 };
                 let instances = resolve("instance_data");
                 let visible = resolve("visible_instances");
@@ -139,9 +116,7 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
                     )
                 } else {
                     (
-                        pipeline
-                            .gpu_driven_pipeline()
-                            .expect("GPU-driven culling pipeline"),
+                        pipeline.gpu_driven_pipeline().expect("GPU-driven culling pipeline"),
                         res.bind_groups.get_group(material).unwrap(),
                     )
                 };
@@ -152,10 +127,7 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
                 pass.set_bind_group(2, &draw, &[]);
                 pass.set_bind_group(3, material, &[]);
                 pass.set_vertex_buffer(0, res.buffers.get(vertices).unwrap().slice(..));
-                pass.set_index_buffer(
-                    res.buffers.get(indices).unwrap().slice(..),
-                    api::IndexFormat::Uint32,
-                );
+                pass.set_index_buffer(res.buffers.get(indices).unwrap().slice(..), api::IndexFormat::Uint32);
                 pass.draw_indexed_indirect(indirect, 0);
             });
         });

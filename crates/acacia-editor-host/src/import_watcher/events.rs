@@ -3,9 +3,7 @@ use std::path::Path;
 
 use acacia_editor::file_stamp::FileStamp;
 use acacia_editor::session::EditorJobId;
-use acacia_import::{
-    ImportBatchCompletion, ImportBatchProgress, ImportFailure, ImportOutcome, ProjectImportService,
-};
+use acacia_import::{ImportBatchCompletion, ImportBatchProgress, ImportFailure, ImportOutcome, ProjectImportService};
 
 use super::pending::ImportDependencyIndex;
 #[cfg(test)]
@@ -70,21 +68,15 @@ pub(super) fn package_manifest_change(
 
 /// The engine packages a manifest enables, with the packages they require.
 fn enabled_packages(manifest: &[u8]) -> Option<Vec<String>> {
-    let manifest =
-        acacia_project::manifest::ProjectManifest::from_toml(std::str::from_utf8(manifest).ok()?)
-            .ok()?;
+    let manifest = acacia_project::manifest::ProjectManifest::from_toml(std::str::from_utf8(manifest).ok()?).ok()?;
     Some(manifest.resolve_engine_packages().ok()?.enabled().to_vec())
 }
 
 /// Reload the project's importers and list the extensions they import.
-pub(super) fn reload_importable_extensions(
-    service: &ProjectImportService,
-) -> Result<HashSet<String>, String> {
-    service
-        .reload_importers()
-        .map_err(|error| error.to_string())?;
-    let extensions = acacia_editor::project::project_importable_extensions(service)
-        .map_err(|error| error.to_string())?;
+pub(super) fn reload_importable_extensions(service: &ProjectImportService) -> Result<HashSet<String>, String> {
+    service.reload_importers().map_err(|error| error.to_string())?;
+    let extensions =
+        acacia_editor::project::project_importable_extensions(service).map_err(|error| error.to_string())?;
     Ok(extensions.into_iter().collect())
 }
 
@@ -162,10 +154,7 @@ pub(super) fn extension_of(rel_path: &str) -> Option<String> {
 pub(super) fn is_ignored_path(rel_path: &str) -> bool {
     let name = rel_path.rsplit('/').next().unwrap_or(rel_path);
     // Hidden files and any hidden directory in the watched asset tree.
-    if rel_path
-        .split('/')
-        .any(|component| component.starts_with('.'))
-    {
+    if rel_path.split('/').any(|component| component.starts_with('.')) {
         return true;
     }
     // Editor scratch: `hero.fbx~`, vim swap files.
@@ -243,11 +232,7 @@ pub(super) fn asset_file_name(rel_path: &str) -> &str {
 
 /// The completion message for a fully-successful batch.
 pub(super) fn completed_message(outcomes: &[ImportOutcome], requested: bool) -> String {
-    let verb = if requested {
-        "Imported"
-    } else {
-        "Auto-imported"
-    };
+    let verb = if requested { "Imported" } else { "Auto-imported" };
     match outcomes {
         [single] => format!("{verb} {}.", asset_file_name(&single.source_path)),
         many => format!("{verb} {} assets.", many.len()),

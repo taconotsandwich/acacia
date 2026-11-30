@@ -91,11 +91,7 @@ pub(super) fn rig(device_sample_rate: u32, device_channels: u16) -> Rig {
     };
     let (sender, commands) = crossbeam_channel::bounded(8);
     let (writer, reader) = ring(RING_FRAMES, usize::from(device_channels), &clock(RATE));
-    let input = AudioInputSession::with_capture(
-        reader,
-        format(device_sample_rate, device_channels, RATE, 1),
-    )
-    .unwrap();
+    let input = AudioInputSession::with_capture(reader, format(device_sample_rate, device_channels, RATE, 1)).unwrap();
     Rig {
         input,
         writer,
@@ -178,11 +174,7 @@ fn stopping_the_monitor_ends_the_voice_and_frees_the_ring() {
     rig.audio.reconcile_voices();
     assert_eq!(rig.audio.voice_state(voice), VoiceState::Inactive);
     rig.input.lock().reap_monitor();
-    assert_eq!(
-        rig.input.lock().retired.len(),
-        1,
-        "the mixer still holds the ring"
-    );
+    assert_eq!(rig.input.lock().retired.len(), 1, "the mixer still holds the ring");
     assert_eq!(rig.mixer.drain_reclaims(), 1);
     rig.input.lock().reap_monitor();
     assert!(rig.input.lock().retired.is_empty());
@@ -272,10 +264,7 @@ fn a_monitor_needs_a_capture_that_the_mixer_can_play() {
                 ..options.clone()
             }
         ),
-        Err(AudioError::InvalidParameter {
-            name: "latency_ms",
-            ..
-        })
+        Err(AudioError::InvalidParameter { name: "latency_ms", .. })
     ));
 
     let (_writer, reader) = ring(RING_FRAMES, 65, &clock(RATE));
@@ -343,9 +332,7 @@ fn the_mixer_converts_a_device_at_another_rate_and_width() {
         output.extend(rig.render(LATENCY_FRAMES, 2));
     }
 
-    let peak = output
-        .iter()
-        .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
+    let peak = output.iter().fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
     assert!(peak > 0.5, "peak {peak}");
     assert!(rig.mixer.active_voices.contains_key(&voice));
     assert_eq!(rig.input.diagnostics().monitor_underrun_frames, 0);

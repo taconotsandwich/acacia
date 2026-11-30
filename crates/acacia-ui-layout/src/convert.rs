@@ -1,7 +1,7 @@
 use acacia_ui_style::{
-    AlignContent, AlignItems, BoxSizing, ComputedStyle, Display, FlexDirection, FlexWrap,
-    GridAutoFlow, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow,
-    OverflowAxes, Position, Sides, TrackBreadth, TrackComponent, TrackRepeat, TrackSize,
+    AlignContent, AlignItems, BoxSizing, ComputedStyle, Display, FlexDirection, FlexWrap, GridAutoFlow, GridLine,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow, OverflowAxes, Position, Sides, TrackBreadth,
+    TrackComponent, TrackRepeat, TrackSize,
 };
 use taffy::prelude::TaffyGridLine;
 
@@ -36,9 +36,7 @@ fn convert_padding_side(value: &LengthPercentage) -> taffy::LengthPercentage {
     convert_lp(value)
 }
 
-fn convert_sides_lpa(
-    sides: &Sides<LengthPercentageAuto>,
-) -> taffy::Rect<taffy::LengthPercentageAuto> {
+fn convert_sides_lpa(sides: &Sides<LengthPercentageAuto>) -> taffy::Rect<taffy::LengthPercentageAuto> {
     taffy::Rect {
         left: convert_margin_side(&sides.left),
         right: convert_margin_side(&sides.right),
@@ -157,9 +155,7 @@ fn convert_track_sizing(track: &TrackSize) -> taffy::TrackSizingFunction {
         TrackBreadth::Percent(value) => taffy::MinTrackSizingFunction::percent(value / 100.0),
         TrackBreadth::MinContent => taffy::MinTrackSizingFunction::min_content(),
         TrackBreadth::MaxContent => taffy::MinTrackSizingFunction::max_content(),
-        TrackBreadth::Auto | TrackBreadth::Fr(_) | TrackBreadth::FitContent(_) => {
-            taffy::MinTrackSizingFunction::auto()
-        }
+        TrackBreadth::Auto | TrackBreadth::Fr(_) | TrackBreadth::FitContent(_) => taffy::MinTrackSizingFunction::auto(),
     };
     let max = match track.max {
         TrackBreadth::Px(value) => taffy::MaxTrackSizingFunction::length(value),
@@ -168,9 +164,7 @@ fn convert_track_sizing(track: &TrackSize) -> taffy::TrackSizingFunction {
         TrackBreadth::MinContent => taffy::MaxTrackSizingFunction::min_content(),
         TrackBreadth::MaxContent => taffy::MaxTrackSizingFunction::max_content(),
         TrackBreadth::Auto => taffy::MaxTrackSizingFunction::auto(),
-        TrackBreadth::FitContent(LengthPercentage::Px(value)) => {
-            taffy::MaxTrackSizingFunction::fit_content_px(value)
-        }
+        TrackBreadth::FitContent(LengthPercentage::Px(value)) => taffy::MaxTrackSizingFunction::fit_content_px(value),
         TrackBreadth::FitContent(LengthPercentage::Percent(value)) => {
             taffy::MaxTrackSizingFunction::fit_content_percent(value / 100.0)
         }
@@ -179,13 +173,9 @@ fn convert_track_sizing(track: &TrackSize) -> taffy::TrackSizingFunction {
 }
 
 /// Template repetition wraps the same sizing pair used by implicit tracks.
-fn convert_track_size<S: taffy::CheapCloneStr>(
-    track: &TrackComponent,
-) -> taffy::GridTemplateComponent<S> {
+fn convert_track_size<S: taffy::CheapCloneStr>(track: &TrackComponent) -> taffy::GridTemplateComponent<S> {
     match track {
-        TrackComponent::Single(track) => {
-            taffy::GridTemplateComponent::Single(convert_track_sizing(track))
-        }
+        TrackComponent::Single(track) => taffy::GridTemplateComponent::Single(convert_track_sizing(track)),
         TrackComponent::Repeat { count, tracks } => {
             taffy::GridTemplateComponent::Repeat(taffy::GridTemplateRepetition {
                 count: match count {
@@ -272,30 +262,14 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
             height: convert_lp(&style.row_gap),
         },
 
-        grid_template_columns: style
-            .grid_template_columns
-            .iter()
-            .map(convert_track_size)
-            .collect(),
-        grid_template_rows: style
-            .grid_template_rows
-            .iter()
-            .map(convert_track_size)
-            .collect(),
+        grid_template_columns: style.grid_template_columns.iter().map(convert_track_size).collect(),
+        grid_template_rows: style.grid_template_rows.iter().map(convert_track_size).collect(),
         // taffy cycles these lists over the tracks a grid creates outside its
         // template, exactly as CSS does. The cascade guarantees at least one
         // entry, so an empty list never reaches taffy's own `auto` fallback and
         // the authored value is the only thing deciding an implicit track.
-        grid_auto_columns: style
-            .grid_auto_columns
-            .iter()
-            .map(convert_track_sizing)
-            .collect(),
-        grid_auto_rows: style
-            .grid_auto_rows
-            .iter()
-            .map(convert_track_sizing)
-            .collect(),
+        grid_auto_columns: style.grid_auto_columns.iter().map(convert_track_sizing).collect(),
+        grid_auto_rows: style.grid_auto_rows.iter().map(convert_track_sizing).collect(),
         grid_column: convert_grid_placement(&style.grid_column),
         grid_row: convert_grid_placement(&style.grid_row),
         // Only the geometry of a box moves with the flow. Paint and hit testing

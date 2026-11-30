@@ -11,8 +11,8 @@ use std::sync::Arc;
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphCommandOutcome, GraphDiagnostic, GraphDocument, GraphElementId, GraphSchema,
-    GraphSourceDocument, GraphSourceError, NodeId,
+    GraphCommandOutcome, GraphDiagnostic, GraphDocument, GraphElementId, GraphSchema, GraphSourceDocument,
+    GraphSourceError, NodeId,
 };
 
 use acacia_editor::EditorTransactionId;
@@ -82,11 +82,7 @@ impl GraphViewState {
     /// path already use). Unlike the single-element additive path this never
     /// toggles -- a marquee unions, so re-covering a selected element leaves it
     /// selected.
-    pub fn set_selection_many(
-        &mut self,
-        elements: impl IntoIterator<Item = GraphElementId>,
-        additive: bool,
-    ) {
+    pub fn set_selection_many(&mut self, elements: impl IntoIterator<Item = GraphElementId>, additive: bool) {
         if !additive {
             self.selection.clear();
         }
@@ -110,10 +106,7 @@ impl GraphViewState {
         let region = self.region.last().copied();
         self.selection
             .retain(|element| region_holds(document, region, *element));
-        if self
-            .primary
-            .is_some_and(|element| !self.selection.contains(&element))
-        {
+        if self.primary.is_some_and(|element| !self.selection.contains(&element)) {
             self.primary = self.selection.iter().next_back().copied();
         }
     }
@@ -159,9 +152,7 @@ fn valid_region_depth(document: &GraphDocument, region: &[NodeId]) -> usize {
     region
         .iter()
         .take_while(|id| {
-            let holds = document
-                .node(**id)
-                .is_some_and(|node| node.parent == parent);
+            let holds = document.node(**id).is_some_and(|node| node.parent == parent);
             parent = Some(**id);
             holds
         })
@@ -180,12 +171,8 @@ fn region_holds(document: &GraphDocument, region: Option<NodeId>, element: Graph
             .iter()
             .any(|edge| edge.id == id && inside(edge.from.node) && inside(edge.to.node)),
         GraphElementId::Variable(id) => document.variables.iter().any(|item| item.id == id),
-        GraphElementId::Group(id) => {
-            region.is_none() && document.groups.iter().any(|item| item.id == id)
-        }
-        GraphElementId::Note(id) => {
-            region.is_none() && document.notes.iter().any(|item| item.id == id)
-        }
+        GraphElementId::Group(id) => region.is_none() && document.groups.iter().any(|item| item.id == id),
+        GraphElementId::Note(id) => region.is_none() && document.notes.iter().any(|item| item.id == id),
     }
 }
 
@@ -221,11 +208,7 @@ impl GraphEditorSnapshot {
         }
         let mut document = self.document.clone();
         document.nodes.retain(|node| node.parent == region);
-        let nodes = document
-            .nodes
-            .iter()
-            .map(|node| node.id)
-            .collect::<HashSet<_>>();
+        let nodes = document.nodes.iter().map(|node| node.id).collect::<HashSet<_>>();
         document
             .edges
             .retain(|edge| nodes.contains(&edge.from.node) && nodes.contains(&edge.to.node));
@@ -260,11 +243,7 @@ pub struct GraphNodeCreateOption {
 }
 
 impl GraphNodeCreateOption {
-    pub fn new(
-        kind: impl Into<String>,
-        label: impl Into<String>,
-        category: impl Into<String>,
-    ) -> Self {
+    pub fn new(kind: impl Into<String>, label: impl Into<String>, category: impl Into<String>) -> Self {
         Self {
             kind: kind.into(),
             label: label.into(),
@@ -315,10 +294,7 @@ impl GraphEditOutcome {
     }
 }
 
-fn extend_unique(
-    destination: &mut Vec<GraphElementId>,
-    elements: impl IntoIterator<Item = GraphElementId>,
-) {
+fn extend_unique(destination: &mut Vec<GraphElementId>, elements: impl IntoIterator<Item = GraphElementId>) {
     for element in elements {
         if !destination.contains(&element) {
             destination.push(element);
@@ -379,9 +355,7 @@ impl GraphEditorSession {
         source: GraphSourceDocument,
         import_state: GraphImportState,
     ) -> Self {
-        let diagnostics = acacia_graph::validate_core(source.graph())
-            .into_iter()
-            .collect();
+        let diagnostics = acacia_graph::validate_core(source.graph()).into_iter().collect();
         Self {
             asset_id,
             source_path,
@@ -448,9 +422,7 @@ impl GraphEditorSession {
         import_state: GraphImportState,
     ) {
         self.view.retain_existing(source.graph());
-        self.diagnostics = acacia_graph::validate_core(source.graph())
-            .into_iter()
-            .collect();
+        self.diagnostics = acacia_graph::validate_core(source.graph()).into_iter().collect();
         self.domain_diagnostics.clear();
         self.source_path = source_path;
         self.source = source;

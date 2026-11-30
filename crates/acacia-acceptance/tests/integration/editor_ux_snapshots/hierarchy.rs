@@ -11,22 +11,15 @@ fn hierarchy_semantics_ux_contract_snapshot() {
         &mut host,
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
-            object_value([
-                ("name", "Rules Root".into()),
-                ("dimension", "general".into()),
-            ]),
+            object_value([("name", "Rules Root".into()), ("dimension", "general".into())]),
         ),
     );
     dispatch_ok(
         &mut host,
-        EditorHostRequest::new("Acacia.Editor.World.Selection.Set")
-            .with_argument("node", general_id.clone().into()),
+        EditorHostRequest::new("Acacia.Editor.World.Selection.Set").with_argument("node", general_id.clone().into()),
     );
 
-    let snapshot_response = dispatch_json(
-        &mut host,
-        EditorHostRequest::new("Acacia.Editor.Headless.Snapshot"),
-    );
+    let snapshot_response = dispatch_json(&mut host, EditorHostRequest::new("Acacia.Editor.Headless.Snapshot"));
     let snapshot_value = &snapshot_response["value"];
     let inspector_fields = snapshot_value["inspectorFields"]
         .as_array()

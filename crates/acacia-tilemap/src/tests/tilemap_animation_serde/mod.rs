@@ -39,28 +39,12 @@ fn descriptor_requires_every_field_and_rejects_unknown_fields() {
     let registry = registry();
     let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
     let mut table = acacia_binary::Table::new();
-    table.insert(
-        "Clip".into(),
-        acacia_binary::Value::String(AssetId::new().to_string()),
-    );
+    table.insert("Clip".into(), acacia_binary::Value::String(AssetId::new().to_string()));
     table.insert("Speed".into(), acacia_binary::Value::Float(1.0));
     let entity = world.spawn();
-    assert!(
-        (descriptor.deserialize_fn)(
-            &mut world,
-            entity,
-            &acacia_binary::Value::Table(table.clone())
-        )
-        .is_err()
-    );
+    assert!((descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table.clone())).is_err());
 
     table.insert("Autoplay".into(), acacia_binary::Value::Boolean(false));
-    table.insert(
-        "Mode".into(),
-        acacia_binary::Value::String("unsupported".into()),
-    );
-    assert!(
-        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table))
-            .is_err()
-    );
+    table.insert("Mode".into(), acacia_binary::Value::String("unsupported".into()));
+    assert!((descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table)).is_err());
 }

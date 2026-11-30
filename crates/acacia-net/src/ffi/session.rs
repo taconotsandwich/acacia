@@ -5,8 +5,8 @@ use crate::core::net::ConnectionId;
 
 use super::support::{bad_arg, map_net_error, status_invalid, status_ok, with_net};
 use super::{
-    AUTHENTICATED_ABI_V1, FfiAuthenticatedIdentity, FfiNetStats, FfiSessionRole, FfiSessionState,
-    FfiSessionStatus, net_status,
+    AUTHENTICATED_ABI_V1, FfiAuthenticatedIdentity, FfiNetStats, FfiSessionRole, FfiSessionState, FfiSessionStatus,
+    net_status,
 };
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -137,11 +137,7 @@ pub extern "C" fn acacia_net_disconnect(conn: u64) -> u32 {
 /// connection count, is not accessed. The pointer is not retained.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_connections(
-    buf: *mut u64,
-    buf_capacity: i32,
-    out_count: Out<'_, i32>,
-) -> u32 {
+pub unsafe extern "C" fn acacia_net_connections(buf: *mut u64, buf_capacity: i32, out_count: Out<'_, i32>) -> u32 {
     if out_count.is_null() {
         return bad_arg("out_count", ArgError::Null { len: None });
     }

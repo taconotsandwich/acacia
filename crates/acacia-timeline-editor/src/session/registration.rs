@@ -34,10 +34,7 @@ fn read_timeline_panel(session: &EditorSession) -> Option<Box<dyn FileFact>> {
 }
 
 fn published_timeline_panel(snapshot: &EditorPanelSnapshot) -> Option<Box<dyn FileFact>> {
-    let view = snapshot
-        .timeline_panel
-        .clone()
-        .filter(|view| !view.is_tween)?;
+    let view = snapshot.timeline_panel.clone().filter(|view| !view.is_tween)?;
     Some(Box::new(TimelinePanelFact(view)))
 }
 
@@ -49,17 +46,11 @@ const NEW_TIMELINE: NewAssetProvider = NewAssetProvider {
     create_route: Some(create_timeline_route),
 };
 
-fn create_timeline(
-    session: &mut EditorSession,
-    name: &str,
-) -> (EditorCommandResult, Option<String>) {
+fn create_timeline(session: &mut EditorSession, name: &str) -> (EditorCommandResult, Option<String>) {
     session.create_timeline(name, 5.0)
 }
 
-fn create_timeline_route(
-    session: &mut EditorSession,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+fn create_timeline_route(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
     let name = match string_arg(request, "name") {
         Ok(name) => name,
         Err(response) => return response,

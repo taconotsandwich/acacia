@@ -1,6 +1,5 @@
 use acacia_rhi::{
-    AstcBlock, AstcChannel, MemoryIntent, Origin3d, TextureAspect, TextureFormat, TextureHandle,
-    TextureUsages,
+    AstcBlock, AstcChannel, MemoryIntent, Origin3d, TextureAspect, TextureFormat, TextureHandle, TextureUsages,
 };
 
 use super::*;

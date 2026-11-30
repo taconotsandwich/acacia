@@ -27,21 +27,18 @@ mod tile_data_table;
 mod cells;
 pub use cells::{
     acacia_tilemap3d_box_fill, acacia_tilemap3d_clear_all_cells, acacia_tilemap3d_compress_bounds,
-    acacia_tilemap3d_get_cell_bounds, acacia_tilemap3d_get_tile,
-    acacia_tilemap3d_get_used_cell_count, acacia_tilemap3d_get_used_cells,
-    acacia_tilemap3d_get_used_cells_by_tile, acacia_tilemap3d_resize_bounds,
+    acacia_tilemap3d_get_cell_bounds, acacia_tilemap3d_get_tile, acacia_tilemap3d_get_used_cell_count,
+    acacia_tilemap3d_get_used_cells, acacia_tilemap3d_get_used_cells_by_tile, acacia_tilemap3d_resize_bounds,
     acacia_tilemap3d_set_tile,
 };
 
 mod codec;
 pub use codec::{
-    acacia_tilemap3d_tile_data_box_fill, acacia_tilemap3d_tile_data_compress_bounds,
-    acacia_tilemap3d_tile_data_decode, acacia_tilemap3d_tile_data_dispose,
-    acacia_tilemap3d_tile_data_encode, acacia_tilemap3d_tile_data_get_cell_bounds,
+    acacia_tilemap3d_tile_data_box_fill, acacia_tilemap3d_tile_data_compress_bounds, acacia_tilemap3d_tile_data_decode,
+    acacia_tilemap3d_tile_data_dispose, acacia_tilemap3d_tile_data_encode, acacia_tilemap3d_tile_data_get_cell_bounds,
     acacia_tilemap3d_tile_data_get_tile, acacia_tilemap3d_tile_data_get_used_cell_count,
-    acacia_tilemap3d_tile_data_get_used_cells, acacia_tilemap3d_tile_data_new,
-    acacia_tilemap3d_tile_data_raycast, acacia_tilemap3d_tile_data_resize_bounds,
-    acacia_tilemap3d_tile_data_set_tile,
+    acacia_tilemap3d_tile_data_get_used_cells, acacia_tilemap3d_tile_data_new, acacia_tilemap3d_tile_data_raycast,
+    acacia_tilemap3d_tile_data_resize_bounds, acacia_tilemap3d_tile_data_set_tile,
 };
 
 mod coordinates;
@@ -52,23 +49,19 @@ pub use coordinates::{
 
 mod properties;
 pub use properties::{
-    acacia_tilemap3d_cell_has_collision, acacia_tilemap3d_tile_has_collision,
-    acacia_tilemap3d_tile_property_bool, acacia_tilemap3d_tile_property_f64,
-    acacia_tilemap3d_tile_property_i64, acacia_tilemap3d_tile_property_string,
+    acacia_tilemap3d_cell_has_collision, acacia_tilemap3d_tile_has_collision, acacia_tilemap3d_tile_property_bool,
+    acacia_tilemap3d_tile_property_f64, acacia_tilemap3d_tile_property_i64, acacia_tilemap3d_tile_property_string,
 };
 
 mod settings;
 pub use settings::{
-    acacia_tilemap3d_get_cast_shadows, acacia_tilemap3d_get_cell_size,
-    acacia_tilemap3d_get_tile_anchor, acacia_tilemap3d_set_cast_shadows,
-    acacia_tilemap3d_set_cell_size, acacia_tilemap3d_set_tile_anchor,
+    acacia_tilemap3d_get_cast_shadows, acacia_tilemap3d_get_cell_size, acacia_tilemap3d_get_tile_anchor,
+    acacia_tilemap3d_set_cast_shadows, acacia_tilemap3d_set_cell_size, acacia_tilemap3d_set_tile_anchor,
 };
 
 pub fn register() {
     struct Package;
-    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(
-        component_probe::exists,
-    );
+    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
 }
 
 acacia_scripting_core::domain_ffi_exports! {

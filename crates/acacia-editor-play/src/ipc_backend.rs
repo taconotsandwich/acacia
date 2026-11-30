@@ -35,10 +35,10 @@ use acacia_process_supervisor::LineChannel;
 use crate::frame_handles::FrameHandleSender;
 use crate::ipc::{Request, Response};
 use crate::{
-    InspectionReply, InspectionRequest, InspectionUnavailable, LiveNodeEdit, NavBakeParams,
-    NavBakeReport, PlayError, PlayInput, PlayInputState, PlayModeBackend, PlayProgress,
-    PlayRunMode, PlaySessionId, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff,
-    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
+    InspectionReply, InspectionRequest, InspectionUnavailable, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError,
+    PlayInput, PlayInputState, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionId, PlayStepResult,
+    PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
+    ScriptReloadResult, SharedFrameSlots,
 };
 
 use channel::Channel;
@@ -104,10 +104,7 @@ impl IpcPlayBackend {
         Self::spawn_command(&mut Command::new(child), timeout)
     }
 
-    pub(crate) fn spawn_command(
-        command: &mut Command,
-        timeout: Duration,
-    ) -> Result<Self, PlayError> {
+    pub(crate) fn spawn_command(command: &mut Command, timeout: Duration) -> Result<Self, PlayError> {
         // Without the channel, Play shows its frames through the ring's CPU
         // copy.
         let mut frames = match FrameHandleSender::for_child(command) {
@@ -119,8 +116,7 @@ impl IpcPlayBackend {
                 None
             }
         };
-        let channel =
-            Channel::new(LineChannel::spawn(command, timeout).map_err(PlayError::backend)?);
+        let channel = Channel::new(LineChannel::spawn(command, timeout).map_err(PlayError::backend)?);
         if let (Some(frames), Some(pid)) = (frames.as_mut(), channel.child_id()) {
             frames.spawned(pid);
         }
@@ -153,9 +149,7 @@ impl IpcPlayBackend {
         timeout: Duration,
     ) -> Self {
         Self {
-            channel: RefCell::new(Channel::new(LineChannel::over_transport(
-                answers, requests, timeout,
-            ))),
+            channel: RefCell::new(Channel::new(LineChannel::over_transport(answers, requests, timeout))),
             frames: None,
             timeout,
         }
@@ -242,11 +236,7 @@ impl PlayModeBackend for IpcPlayBackend {
         self.ack(Request::SetViewport { viewport })
     }
 
-    fn enter(
-        &mut self,
-        world: &NodeFile,
-        project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
         self.step_result(Request::Enter {
             world: world.clone(),
             project_root: project_root.to_path_buf(),
@@ -294,10 +284,7 @@ impl PlayModeBackend for IpcPlayBackend {
         None
     }
 
-    fn input_state_since(
-        &mut self,
-        query: crate::PlayInputQuery,
-    ) -> Result<crate::PlayInputDiff, PlayError> {
+    fn input_state_since(&mut self, query: crate::PlayInputQuery) -> Result<crate::PlayInputDiff, PlayError> {
         match self.call(Request::InputStateSince { query })? {
             Response::InputDiff(result) => result,
             other => Err(mismatch("InputDiff", &other)),
@@ -410,9 +397,7 @@ impl PlayModeBackend for IpcPlayBackend {
             ));
         };
         frames.send(&slots, self.timeout).map_err(|error| {
-            PlayError::FramesNotShared(format!(
-                "the frame slots did not reach the play child: {error}"
-            ))
+            PlayError::FramesNotShared(format!("the frame slots did not reach the play child: {error}"))
         })?;
         self.ack(Request::ShareFrameSlots {
             descriptor: slots.descriptor,

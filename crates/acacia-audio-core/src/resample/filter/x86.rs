@@ -18,12 +18,7 @@ pub(super) unsafe fn interpolate(output: &mut [f32], kernels: [&[f32]; 2], blend
 }
 
 #[target_feature(enable = "avx,fma")]
-pub(super) unsafe fn dot(
-    input: &[f32],
-    kernels: [&[f32]; 2],
-    blend: f32,
-    channels: usize,
-) -> [f32; 8] {
+pub(super) unsafe fn dot(input: &[f32], kernels: [&[f32]; 2], blend: f32, channels: usize) -> [f32; 8] {
     // SAFETY: the caller checks CPU support, channels is one or two, input
     // covers both kernels' frames, and the tap count is divisible by eight.
     unsafe {

@@ -23,11 +23,7 @@ pub const ENV_NEEDS: &[(&str, bool)] = &[
 
 pub fn validate(needs: &[String]) -> Result<(), String> {
     for (index, need) in needs.iter().enumerate() {
-        if !TOOL_NEEDS.contains(&need.as_str())
-            && !ENV_NEEDS
-                .iter()
-                .any(|(name, _)| need == &format!("env:{name}"))
-        {
+        if !TOOL_NEEDS.contains(&need.as_str()) && !ENV_NEEDS.iter().any(|(name, _)| need == &format!("env:{name}")) {
             return Err(format!("unknown need `{need}`"));
         }
         if needs[..index].contains(need) {

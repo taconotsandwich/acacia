@@ -1,31 +1,21 @@
 use super::support::{audio_world_with_queue_capacity, kept, make_audio_handle, play};
 use acacia_audio::{AudioCommand, ClockAutomationTarget, DspEffectKind, EffectTarget};
-use acacia_audio_ffi::ffi_types::{
-    FfiAudioAutomationPoint, FfiAudioAutomationTarget, FfiAudioEffectHandle,
-};
+use acacia_audio_ffi::ffi_types::{FfiAudioAutomationPoint, FfiAudioAutomationTarget, FfiAudioEffectHandle};
 use acacia_audio_ffi::*;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 /// Schedule `points` on `target`, writing the new handle to `out_id`.
-fn schedule(
-    target: &FfiAudioAutomationTarget,
-    points: &[FfiAudioAutomationPoint],
-    out_id: Out<'_, u64>,
-) -> StatusCode {
+fn schedule(target: &FfiAudioAutomationTarget, points: &[FfiAudioAutomationPoint], out_id: Out<'_, u64>) -> StatusCode {
     // SAFETY: `points` holds `points.len()` readable elements.
-    unsafe {
-        acacia_audio_automation_schedule(Some(target), points.as_ptr(), points.len() as i32, out_id)
-    }
+    unsafe { acacia_audio_automation_schedule(Some(target), points.as_ptr(), points.len() as i32, out_id) }
 }
 
 /// Copy a handle's points into `out` when they fit; the point count or -1.
 fn get(target: &FfiAudioAutomationTarget, id: u64, out: &mut [FfiAudioAutomationPoint]) -> i32 {
     // SAFETY: `out` holds `out.len()` writable elements.
-    unsafe {
-        acacia_audio_automation_get_points(Some(target), id, out.as_mut_ptr(), out.len() as i32)
-    }
+    unsafe { acacia_audio_automation_get_points(Some(target), id, out.as_mut_ptr(), out.len() as i32) }
 }
 
 /// Add a gain effect to a voice (kind 5) or bus (kind 6).
@@ -71,15 +61,9 @@ fn effect_curves_cross_ffi_with_generation_checks_and_atomic_queue_failure() {
                 shape: 0,
             };
             let mut id = 0;
-            assert_eq!(
-                schedule(&target, &[point], Out::from(&mut id)),
-                StatusCode::Ok
-            );
+            assert_eq!(schedule(&target, &[point], Out::from(&mut id)), StatusCode::Ok);
             assert_ne!(id, 0);
-            assert_eq!(
-                acacia_audio_automation_cancel(Some(&target), id),
-                StatusCode::PoolFull
-            );
+            assert_eq!(acacia_audio_automation_cancel(Some(&target), id), StatusCode::PoolFull);
             let AudioCommand::SetAutomation {
                 target: resolved,
                 curve,
@@ -128,25 +112,14 @@ fn effect_curves_cross_ffi_with_generation_checks_and_atomic_queue_failure() {
                 assert_eq!(get(&invalid, id, &mut output), -1);
             }
             assert_eq!(
-                acacia_audio_automation_add_point(
-                    Some(&target),
-                    id,
-                    point.dsp_sample + 16,
-                    -6.0,
-                    3
-                ),
+                acacia_audio_automation_add_point(Some(&target), id, point.dsp_sample + 16, -6.0, 3),
                 StatusCode::Ok
             );
             rx.recv().unwrap();
             assert_eq!(get(&target, id, &mut output[..1]), 2);
             assert_eq!(output[1].dsp_sample, 0);
             assert_eq!(
-                acacia_audio_automation_remove_points(
-                    Some(&target),
-                    id,
-                    point.dsp_sample,
-                    point.dsp_sample,
-                ),
+                acacia_audio_automation_remove_points(Some(&target), id, point.dsp_sample, point.dsp_sample,),
                 StatusCode::Ok
             );
             rx.recv().unwrap();
@@ -162,15 +135,9 @@ fn effect_curves_cross_ffi_with_generation_checks_and_atomic_queue_failure() {
                 StatusCode::InvalidArgument
             );
             assert!(rx.is_empty());
-            assert_eq!(
-                acacia_audio_automation_cancel(Some(&target), id),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_audio_automation_cancel(Some(&target), id), StatusCode::Ok);
             rx.recv().unwrap();
-            assert_eq!(
-                schedule(&target, &[point], Out::from(&mut id)),
-                StatusCode::Ok
-            );
+            assert_eq!(schedule(&target, &[point], Out::from(&mut id)), StatusCode::Ok);
             rx.recv().unwrap();
             assert_eq!(acacia_audio_effect_remove(effect), StatusCode::Ok);
             rx.recv().unwrap();
@@ -211,10 +178,7 @@ fn malformed_effect_automation_targets_fail_without_a_world() {
             ..target
         },
         FfiAudioAutomationTarget { slot: 8, ..target },
-        FfiAudioAutomationTarget {
-            index: 64,
-            ..target
-        },
+        FfiAudioAutomationTarget { index: 64, ..target },
         FfiAudioAutomationTarget {
             destination: 1,
             ..target
@@ -224,10 +188,7 @@ fn malformed_effect_automation_targets_fail_without_a_world() {
         FfiAudioAutomationTarget { kind: 0, ..target },
     ] {
         let mut id = 789;
-        assert_eq!(
-            schedule(&invalid, &[], Out::from(&mut id)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(schedule(&invalid, &[], Out::from(&mut id)), StatusCode::InvalidArgument);
         assert_eq!(id, 789);
     }
 }

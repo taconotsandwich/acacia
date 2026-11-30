@@ -3,8 +3,7 @@ use acacia_script_rs::{NativeScriptRegistry, ScriptTypeId};
 
 const MAX_TRACE_EVENTS: usize = 32;
 
-pub(in crate::scenario) const PROBE_SCRIPT_NAME: &str =
-    "acacia_acceptance_native_script_probe::LifecycleProbe";
+pub(in crate::scenario) const PROBE_SCRIPT_NAME: &str = "acacia_acceptance_native_script_probe::LifecycleProbe";
 pub(in crate::scenario) const TRACE_ATTACH: u8 = 1;
 pub(in crate::scenario) const TRACE_UPDATE_1: u8 = 2;
 pub(in crate::scenario) const TRACE_UPDATE_2: u8 = 3;
@@ -36,19 +35,12 @@ pub(in crate::scenario) fn trace() -> Result<Vec<u8>, String> {
 /// through the linkme slice this image carries rather than through a dlopened
 /// manifest. An empty slice would leave the registry silently empty, so the
 /// probe's own type is confirmed present before the caller can rely on it.
-pub(in crate::scenario) fn register_probe_scripts(
-    registry: &mut NativeScriptRegistry,
-) -> Result<(), String> {
+pub(in crate::scenario) fn register_probe_scripts(registry: &mut NativeScriptRegistry) -> Result<(), String> {
     registry
         .register_linked(None)
         .map_err(|error| format!("register linked native scripts: {error}"))?;
-    if registry
-        .get(ScriptTypeId::from_name(PROBE_SCRIPT_NAME))
-        .is_none()
-    {
-        return Err(format!(
-            "linked script records did not carry `{PROBE_SCRIPT_NAME}`"
-        ));
+    if registry.get(ScriptTypeId::from_name(PROBE_SCRIPT_NAME)).is_none() {
+        return Err(format!("linked script records did not carry `{PROBE_SCRIPT_NAME}`"));
     }
     Ok(())
 }

@@ -68,9 +68,7 @@ fn file_recording_retains_exact_stamped_spans_and_finalizes_without_frame_pumpin
     let wav = hound::WavReader::open(&path).unwrap();
     assert_eq!((wav.spec().sample_rate, wav.spec().channels), (48_000, 2));
     assert_eq!(
-        wav.into_samples::<f32>()
-            .collect::<Result<Vec<_>, _>>()
-            .unwrap(),
+        wav.into_samples::<f32>().collect::<Result<Vec<_>, _>>().unwrap(),
         [0.25, -0.25, 0.5, -0.5, 0.75, -0.75]
     );
     let spans = events(&path);
@@ -92,20 +90,9 @@ fn file_recording_retains_exact_stamped_spans_and_finalizes_without_frame_pumpin
             read.host_time_nanos,
             read.timestamp_source
         ),
-        (
-            0,
-            2,
-            100,
-            500,
-            96_000,
-            1_000_000_000,
-            crate::AudioTimestampSource::Host
-        )
+        (0, 2, 100, 500, 96_000, 1_000_000_000, crate::AudioTimestampSource::Host)
     );
-    assert_eq!(
-        spans.last(),
-        Some(&AudioFileRecordingEvent::Finished { status })
-    );
+    assert_eq!(spans.last(), Some(&AudioFileRecordingEvent::Finished { status }));
 }
 
 #[test]
@@ -248,10 +235,7 @@ fn file_recording_source_shutdown_completes_without_join_or_stop() {
         .finished
         .wait_timeout_while(status, crate::wait::PATIENCE, |status| !status.finished)
         .unwrap();
-    assert!(
-        status.finished,
-        "recording writer did not finish after source shutdown"
-    );
+    assert!(status.finished, "recording writer did not finish after source shutdown");
     drop(status);
     assert_eq!(recording.status().frames, 2);
     assert_eq!(hound::WavReader::open(&path).unwrap().duration(), 2);

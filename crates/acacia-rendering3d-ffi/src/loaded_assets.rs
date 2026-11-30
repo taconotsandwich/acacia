@@ -25,52 +25,41 @@ fn material(handle: u64) -> Option<acacia_scripting_ffi::ffi::asset::loaded::inf
     use acacia_material::{LitMaterial, PbrMaterial, UnlitMaterial};
     use acacia_scripting_core::assets::loaded_asset;
     if let Some(asset) = loaded_asset::<UnlitMaterial>(handle) {
-        return Some(
-            acacia_scripting_ffi::ffi::asset::loaded::info::MaterialInfo {
-                base_color: asset.base_color,
-                metallic: 0.0,
-                roughness: 0.0,
-            },
-        );
+        return Some(acacia_scripting_ffi::ffi::asset::loaded::info::MaterialInfo {
+            base_color: asset.base_color,
+            metallic: 0.0,
+            roughness: 0.0,
+        });
     }
     if let Some(asset) = loaded_asset::<LitMaterial>(handle) {
-        return Some(
-            acacia_scripting_ffi::ffi::asset::loaded::info::MaterialInfo {
-                base_color: asset.base_color,
-                metallic: 0.0,
-                roughness: 0.0,
-            },
-        );
+        return Some(acacia_scripting_ffi::ffi::asset::loaded::info::MaterialInfo {
+            base_color: asset.base_color,
+            metallic: 0.0,
+            roughness: 0.0,
+        });
     }
     let asset = loaded_asset::<PbrMaterial>(handle)?;
-    Some(
-        acacia_scripting_ffi::ffi::asset::loaded::info::MaterialInfo {
-            base_color: asset.base_color,
-            metallic: asset.metallic,
-            roughness: asset.roughness,
-        },
-    )
+    Some(acacia_scripting_ffi::ffi::asset::loaded::info::MaterialInfo {
+        base_color: asset.base_color,
+        metallic: asset.metallic,
+        roughness: asset.roughness,
+    })
 }
 
-fn diffusion_profile(
-    handle: u64,
-) -> Option<acacia_scripting_ffi::ffi::asset::loaded::info::DiffusionProfileInfo> {
-    let profile =
-        acacia_scripting_core::assets::loaded_asset::<acacia_material::DiffusionProfile>(handle)?;
-    Some(
-        acacia_scripting_ffi::ffi::asset::loaded::info::DiffusionProfileInfo {
-            values: [
-                profile.scatter_color.x,
-                profile.scatter_color.y,
-                profile.scatter_color.z,
-                profile.scatter_distance,
-                profile.transmission_tint.x,
-                profile.transmission_tint.y,
-                profile.transmission_tint.z,
-                profile.ior,
-                profile.thickness_range.x,
-                profile.thickness_range.y,
-            ],
-        },
-    )
+fn diffusion_profile(handle: u64) -> Option<acacia_scripting_ffi::ffi::asset::loaded::info::DiffusionProfileInfo> {
+    let profile = acacia_scripting_core::assets::loaded_asset::<acacia_material::DiffusionProfile>(handle)?;
+    Some(acacia_scripting_ffi::ffi::asset::loaded::info::DiffusionProfileInfo {
+        values: [
+            profile.scatter_color.x,
+            profile.scatter_color.y,
+            profile.scatter_color.z,
+            profile.scatter_distance,
+            profile.transmission_tint.x,
+            profile.transmission_tint.y,
+            profile.transmission_tint.z,
+            profile.ior,
+            profile.thickness_range.x,
+            profile.thickness_range.y,
+        ],
+    })
 }

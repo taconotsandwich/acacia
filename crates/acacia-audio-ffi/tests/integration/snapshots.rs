@@ -31,10 +31,7 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
         // passed with them.
         unsafe {
             let mut bytes = [0; 6];
-            assert_eq!(
-                acacia_audio_snapshot_get_name(handle, bytes.as_mut_ptr(), 6),
-                6
-            );
+            assert_eq!(acacia_audio_snapshot_get_name(handle, bytes.as_mut_ptr(), 6), 6);
             assert_eq!(std::str::from_utf8(&bytes).unwrap(), name);
             assert_eq!(acacia_audio_snapshot_get_fade_in(handle), 2.0);
             assert_eq!(acacia_audio_snapshot_get_fade_out(handle), 3.0);
@@ -42,19 +39,13 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
             release_asset_handle(handle).unwrap();
             assert!(acacia_audio_snapshot_get_fade_in(handle).is_nan());
             assert_eq!(acacia_audio_snapshot_is_active(name.as_ptr(), 6), 0);
-            assert_eq!(
-                acacia_audio_snapshot_activate(name.as_ptr(), 6, 500, 3),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_audio_snapshot_activate(name.as_ptr(), 6, 500, 3), StatusCode::Ok);
             assert_eq!(acacia_audio_snapshot_is_active(name.as_ptr(), 6), 1);
         }
         name
     })
     .expect("no world is bound");
-    world
-        .resource_mut::<AudioMixer>()
-        .update_snapshots()
-        .unwrap();
+    world.resource_mut::<AudioMixer>().update_snapshots().unwrap();
     let acacia_audio::AudioCommand::SetBusSnapshot { bus, mix } = rx.recv().unwrap() else {
         panic!("snapshot ramp");
     };
@@ -72,10 +63,7 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
             StatusCode::InvalidArgument
         );
         assert_eq!(acacia_audio_snapshot_is_active(name.as_ptr(), 6), 1);
-        assert_eq!(
-            acacia_audio_snapshot_deactivate(name.as_ptr(), 6, 0, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_snapshot_deactivate(name.as_ptr(), 6, 0, 0), StatusCode::Ok);
         assert_eq!(acacia_audio_snapshot_is_active(name.as_ptr(), 6), 0);
         assert_eq!(
             acacia_audio_snapshot_activate(b"unknown".as_ptr(), 7, 0, 0),
@@ -89,11 +77,7 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
     })
     .expect("no world is bound");
     assert_eq!(
-        world
-            .resource::<AudioMixer>()
-            .snapshot(name)
-            .unwrap()
-            .fade_in_seconds,
+        world.resource::<AudioMixer>().snapshot(name).unwrap().fade_in_seconds,
         2.0
     );
     assert_eq!(
@@ -109,10 +93,7 @@ fn snapshot_registration_rejects_wrong_assets_without_mutating_the_registry() {
     enter_world(&mut world, |_| {
         let wrong = make_audio_handle();
         for handle in [0, wrong, u64::MAX] {
-            assert_eq!(
-                acacia_audio_snapshot_register(handle),
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(acacia_audio_snapshot_register(handle), StatusCode::InvalidArgument);
             assert_eq!(
                 // SAFETY: a null output with capacity 0 is an empty buffer, which the export
                 // never writes.

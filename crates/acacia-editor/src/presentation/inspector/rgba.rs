@@ -19,9 +19,7 @@ pub fn find_color_channel<'a>(
 ) -> Option<&'a InspectorField> {
     fields.iter().copied().find(|field| {
         color_channel_parts(&field.name)
-            .map(|(candidate, candidate_channel)| {
-                candidate == prefix && candidate_channel == channel
-            })
+            .map(|(candidate, candidate_channel)| candidate == prefix && candidate_channel == channel)
             .unwrap_or(false)
     })
 }

@@ -129,11 +129,7 @@ impl DuckingState {
                 .flatten()
                 .find_map(|(group, gain)| (*group == id).then_some(*gain))
                 .unwrap_or(1.0);
-            let gain = if settings.can_recover {
-                gain
-            } else {
-                gain.min(previous)
-            };
+            let gain = if settings.can_recover { gain } else { gain.min(previous) };
             if gain != previous {
                 seconds = seconds.max(if gain < previous {
                     settings.attack_seconds

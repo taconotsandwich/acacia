@@ -10,11 +10,7 @@ use super::*;
 fn required_resources(step: &CatalogStep, lanes: usize) -> BTreeSet<&'static str> {
     let probes = |kinds: &[&str]| kinds.iter().any(|kind| step.needs_probe(kind));
     let requires = |name: &str| step.env.get(name) == Some(&EnvValue::Literal("1".to_owned()));
-    let names = |folder: &str| {
-        step.command_words()
-            .iter()
-            .any(|word| word.contains(folder))
-    };
+    let names = |folder: &str| step.command_words().iter().any(|word| word.contains(folder));
     let rules = [
         (
             "dotnet-output",
@@ -98,10 +94,8 @@ fn a_step_that_shares_a_resource_without_holding_it_is_named() {
     dotnet.resources = vec!["dotnet-output".to_owned()];
     let mut ui = catalog_step("ui-mac.preflight", Some("libtest"), &["cargo", "test"]);
     ui.probes = vec!["macos-gui".to_owned()];
-    ui.env.insert(
-        "ACACIA_REQUIRE_DOTNET".to_owned(),
-        EnvValue::Literal("1".to_owned()),
-    );
+    ui.env
+        .insert("ACACIA_REQUIRE_DOTNET".to_owned(), EnvValue::Literal("1".to_owned()));
     let wasm = catalog_step(
         "isolation.web-reset",
         None,
@@ -123,11 +117,7 @@ fn a_step_that_shares_a_resource_without_holding_it_is_named() {
 
 #[test]
 fn an_audio_output_step_requires_its_device_resource() {
-    let mut device = catalog_step(
-        "breadth.acacia-audio-io.device",
-        Some("libtest"),
-        &["cargo", "test"],
-    );
+    let mut device = catalog_step("breadth.acacia-audio-io.device", Some("libtest"), &["cargo", "test"]);
     device.probes = vec!["audio-output-device".to_owned()];
     assert_eq!(
         missing_resources(std::slice::from_ref(&device), 1),

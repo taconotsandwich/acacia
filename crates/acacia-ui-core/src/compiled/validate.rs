@@ -74,9 +74,7 @@ impl Checker<'_> {
                         .iter()
                         .any(|field| field.id == column.field)
                     || table.columns[..position].iter().any(|earlier| {
-                        earlier.name == column.name
-                            || earlier.header == column.header
-                            || earlier.cell == column.cell
+                        earlier.name == column.name || earlier.header == column.header || earlier.cell == column.cell
                     })
                 {
                     return Err(invalid());
@@ -107,9 +105,7 @@ impl Checker<'_> {
         self.node(id)?;
         match self.parts.nodes[id.index() as usize].kind {
             CompiledNodeKind::Element(_) => Ok(()),
-            CompiledNodeKind::Text(_) => {
-                Err(CompiledUiDocumentError::NotAnElement { node: id.index() })
-            }
+            CompiledNodeKind::Text(_) => Err(CompiledUiDocumentError::NotAnElement { node: id.index() }),
         }
     }
 
@@ -179,9 +175,7 @@ impl Checker<'_> {
                     for child in &element.children {
                         self.node(*child)?;
                         if self.parts.nodes[child.index() as usize].parent != Some(id) {
-                            return Err(CompiledUiDocumentError::ParentMismatch {
-                                node: child.index(),
-                            });
+                            return Err(CompiledUiDocumentError::ParentMismatch { node: child.index() });
                         }
                     }
                 }
@@ -211,8 +205,7 @@ impl Checker<'_> {
                 return Err(CompiledUiDocumentError::ParentMismatch { node: id.index() });
             }
             *slot = true;
-            if let CompiledNodeKind::Element(element) = &self.parts.nodes[id.index() as usize].kind
-            {
+            if let CompiledNodeKind::Element(element) = &self.parts.nodes[id.index() as usize].kind {
                 stack.extend(element.children.iter().copied());
             }
         }
@@ -236,11 +229,7 @@ impl Checker<'_> {
             let scope = self.parts.nodes[local_id.element.index() as usize].instance;
             let root = self.tree_root(local_id.element);
             if seen.contains(&(local_id.name, scope, root)) {
-                let name = self
-                    .strings()
-                    .get(local_id.name)
-                    .unwrap_or_default()
-                    .to_owned();
+                let name = self.strings().get(local_id.name).unwrap_or_default().to_owned();
                 return Err(CompiledUiDocumentError::DuplicateLocalId { name });
             }
             seen.push((local_id.name, scope, root));
@@ -261,10 +250,7 @@ impl Checker<'_> {
         for template in &self.parts.item_templates {
             self.string(template.name)?;
             self.element(template.root)?;
-            if self.parts.nodes[template.root.index() as usize]
-                .parent
-                .is_some()
-            {
+            if self.parts.nodes[template.root.index() as usize].parent.is_some() {
                 return Err(CompiledUiDocumentError::ItemTemplateRootHasParent {
                     node: template.root.index(),
                 });
@@ -302,9 +288,7 @@ impl Checker<'_> {
             self.template(view.template)?;
             let name = self.strings().get(view.name).unwrap_or_default();
             if view.collection != UiCollectionId::from_name(name) {
-                return Err(CompiledUiDocumentError::CollectionNotDerived {
-                    name: name.to_owned(),
-                });
+                return Err(CompiledUiDocumentError::CollectionNotDerived { name: name.to_owned() });
             }
         }
         Ok(())
@@ -316,17 +300,13 @@ impl Checker<'_> {
             self.string(field.name)?;
             let name = self.strings().get(field.name).unwrap_or_default();
             if field.id != UiCollectionFieldId::from_name(name) {
-                return Err(CompiledUiDocumentError::CollectionFieldNotDerived {
-                    name: name.to_owned(),
-                });
+                return Err(CompiledUiDocumentError::CollectionFieldNotDerived { name: name.to_owned() });
             }
             if self.parts.collection_fields[..index]
                 .iter()
                 .any(|earlier| earlier.id == field.id)
             {
-                return Err(CompiledUiDocumentError::DuplicateCollectionField {
-                    name: name.to_owned(),
-                });
+                return Err(CompiledUiDocumentError::DuplicateCollectionField { name: name.to_owned() });
             }
         }
         Ok(())
@@ -353,11 +333,8 @@ impl Checker<'_> {
                 continue;
             };
             self.node(text)?;
-            let is_text_child = matches!(
-                self.parts.nodes[text.index() as usize].kind,
-                CompiledNodeKind::Text(_)
-            ) && self.parts.nodes[text.index() as usize].parent
-                == Some(slot.element);
+            let is_text_child = matches!(self.parts.nodes[text.index() as usize].kind, CompiledNodeKind::Text(_))
+                && self.parts.nodes[text.index() as usize].parent == Some(slot.element);
             if !is_text_child {
                 return Err(CompiledUiDocumentError::TextSlotNotAChild {
                     element: slot.element.index(),
@@ -380,23 +357,17 @@ impl Checker<'_> {
             self.string(slot.name)?;
             let name = self.strings().get(slot.name).unwrap_or_default();
             if name.is_empty() || slot.id != UiBindingId::from_name(name) {
-                return Err(CompiledUiDocumentError::BindingSlotNotDerived {
-                    name: name.to_owned(),
-                });
+                return Err(CompiledUiDocumentError::BindingSlotNotDerived { name: name.to_owned() });
             }
             if seen.contains(&slot.id) {
-                return Err(CompiledUiDocumentError::DuplicateBindingSlot {
-                    name: name.to_owned(),
-                });
+                return Err(CompiledUiDocumentError::DuplicateBindingSlot { name: name.to_owned() });
             }
             seen.push(slot.id);
         }
         for binding in &self.parts.bindings {
             self.element(binding.element)?;
             if binding.slot as usize >= self.parts.binding_slots.len() {
-                return Err(CompiledUiDocumentError::BindingSlotOutOfRange {
-                    index: binding.slot,
-                });
+                return Err(CompiledUiDocumentError::BindingSlotOutOfRange { index: binding.slot });
             }
             if self.binding_kind(binding.element, binding.target)?
                 != self.parts.binding_slots[binding.slot as usize].kind
@@ -411,8 +382,7 @@ impl Checker<'_> {
         CompiledUiDocumentError::InvalidBindingTarget {
             node: node.index(),
             // A property no binding may drive has no attribute to name it by.
-            target: binding_attribute(target)
-                .map_or_else(|| format!("property {}", target.get()), str::to_owned),
+            target: binding_attribute(target).map_or_else(|| format!("property {}", target.get()), str::to_owned),
         }
     }
 
@@ -421,8 +391,7 @@ impl Checker<'_> {
         node: CompiledNodeId,
         target: UiPropertyId,
     ) -> Result<CompiledBindingKind, CompiledUiDocumentError> {
-        let CompiledNodeKind::Element(element) = &self.parts.nodes[node.index() as usize].kind
-        else {
+        let CompiledNodeKind::Element(element) = &self.parts.nodes[node.index() as usize].kind else {
             return Err(CompiledUiDocumentError::NotAnElement { node: node.index() });
         };
         let tag = self.strings().get(element.tag).unwrap_or_default();
@@ -445,13 +414,7 @@ impl Checker<'_> {
         let kind = surface
             .kind_of(target)
             .ok_or_else(|| Self::invalid_binding(node, target))?;
-        if target == UiPropertyId::TEXT
-            && !self
-                .parts
-                .text_slots
-                .iter()
-                .any(|slot| slot.element == node)
-        {
+        if target == UiPropertyId::TEXT && !self.parts.text_slots.iter().any(|slot| slot.element == node) {
             return Err(Self::invalid_binding(node, target));
         }
         Ok(kind)
@@ -467,9 +430,7 @@ impl Checker<'_> {
         for element in &self.parts.package_elements {
             self.element(element.element)?;
             if element.package as usize >= self.parts.packages.len() {
-                return Err(CompiledUiDocumentError::PackageOutOfRange {
-                    index: element.package,
-                });
+                return Err(CompiledUiDocumentError::PackageOutOfRange { index: element.package });
             }
         }
         Ok(())

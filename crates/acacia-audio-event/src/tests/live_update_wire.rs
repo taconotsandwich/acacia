@@ -114,14 +114,8 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
             index: 3,
             value: DspValue::Data(vec![8, 9].into()),
         },
-        EffectBypass {
-            effect,
-            bypass: true,
-        },
-        EffectMove {
-            effect,
-            position: 2,
-        },
+        EffectBypass { effect, bypass: true },
+        EffectMove { effect, position: 2 },
         EffectRemove { effect },
         EffectAdd {
             target: EffectTarget::Bus(BusId(0)),
@@ -151,9 +145,7 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
             event: AudioEventId(5),
             seconds: 0.5,
         },
-        EventKeyOff {
-            event: AudioEventId(5),
-        },
+        EventKeyOff { event: AudioEventId(5) },
         EventParameter {
             event: AudioEventId(5),
             name: "mood".into(),
@@ -265,8 +257,7 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
     } else {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../dotnet/Acacia/Engine/Tests/Fixtures/audio-live-update.json");
-        let stored: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let stored: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
         assert_eq!(stored, fixture);
     }
 }

@@ -11,10 +11,7 @@ pub(crate) fn preferred_420_format(formats: &[ImageFormat]) -> Option<ImageForma
         formats.iter().copied().find(|candidate| {
             candidate.format == *format
                 && candidate.image_type == vk::ImageType::TYPE_2D
-                && matches!(
-                    candidate.tiling,
-                    vk::ImageTiling::OPTIMAL | vk::ImageTiling::LINEAR
-                )
+                && matches!(candidate.tiling, vk::ImageTiling::OPTIMAL | vk::ImageTiling::LINEAR)
                 && identity_mapping(candidate.component_mapping)
         })
     })
@@ -36,13 +33,7 @@ pub(crate) fn format_report(formats: &[ImageFormat]) -> String {
             let mapping = format.component_mapping;
             format!(
                 "{:?}/tiling={:?}/supportedCreateFlags={:?}/mapping=({:?},{:?},{:?},{:?})",
-                format.format,
-                format.tiling,
-                format.supported_create_flags,
-                mapping.r,
-                mapping.g,
-                mapping.b,
-                mapping.a
+                format.format, format.tiling, format.supported_create_flags, mapping.r, mapping.g, mapping.b, mapping.a
             )
         })
         .collect::<Vec<_>>()

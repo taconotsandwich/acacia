@@ -84,14 +84,8 @@ fn on_demand_parse_returns_full_node() {
 
     let node = tree.get_node(camera_id).unwrap();
     assert_eq!(&*node.name, "camera");
-    assert_eq!(
-        node.transform_3d.as_ref().unwrap().position,
-        [0.0, 2.0, -5.0]
-    );
-    assert!(
-        node.components
-            .contains_key("22222222-0000-0000-0000-000000000001")
-    );
+    assert_eq!(node.transform_3d.as_ref().unwrap().position, [0.0, 2.0, -5.0]);
+    assert!(node.components.contains_key("22222222-0000-0000-0000-000000000001"));
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -136,10 +130,7 @@ fn missing_uuid_returns_error() {
 
 #[test]
 fn open_rejects_unsupported_node_format() {
-    let unsupported = TEST_TOML.replace(
-        "format_version = 1",
-        &format!("format_version = {}", u32::MAX),
-    );
+    let unsupported = TEST_TOML.replace("format_version = 1", &format!("format_version = {}", u32::MAX));
     assert!(matches!(
         LazyNodeFile::open(&unsupported),
         Err(NodeError::UnknownFormatVersion(value)) if value == u32::MAX

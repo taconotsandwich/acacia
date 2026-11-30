@@ -25,16 +25,11 @@ fn fields(request: &EditorHostRequest) -> Result<Operation<'_>, EditorHostRespon
         .get("operation")
         .and_then(object_field)
         .ok_or_else(|| invalid("An editor operation object is required."))?;
-    let kind = object_string_field(fields, "kind")
-        .ok_or_else(|| invalid("An editor operation kind is required."))?;
+    let kind = object_string_field(fields, "kind").ok_or_else(|| invalid("An editor operation kind is required."))?;
     let label = object_string_field(fields, "label")
         .filter(|label| !label.trim().is_empty())
         .ok_or_else(|| invalid("An editor operation label must not be empty."))?;
-    Ok(Operation {
-        fields,
-        kind,
-        label,
-    })
+    Ok(Operation { fields, kind, label })
 }
 
 pub(super) fn edit_request(
@@ -42,11 +37,7 @@ pub(super) fn edit_request(
     kind: &str,
     previous: bool,
 ) -> Result<EditorHostRequest, EditorHostResponse> {
-    let value = if previous {
-        "previousValue"
-    } else {
-        "newValue"
-    };
+    let value = if previous { "previousValue" } else { "newValue" };
     let name = if previous { "previousName" } else { "newName" };
     let index = if previous {
         "previousSiblingIndex"
@@ -54,30 +45,20 @@ pub(super) fn edit_request(
         "newSiblingIndex"
     };
     let (api, arguments): (&str, &[(&str, &str)]) = match kind {
-        "CreateNode" => (
-            api::WORLD_WORLD_NODES_CREATE_NODE,
-            &[("options", "options")],
-        ),
+        "CreateNode" => (api::WORLD_WORLD_NODES_CREATE_NODE, &[("options", "options")]),
         "DeleteNode" => {
             let options = fields
                 .get("options")
                 .and_then(object_field)
                 .ok_or_else(|| invalid("DeleteNode requires options.keepChildren."))?;
-            if options
-                .get("keepChildren")
-                .and_then(EditorHostValue::as_bool)
-                != Some(false)
-            {
+            if options.get("keepChildren").and_then(EditorHostValue::as_bool) != Some(false) {
                 return Err(invalid(
                     "DeleteNode with KeepChildren is not supported by the undo command host.",
                 ));
             }
             (api::WORLD_WORLD_NODES_DELETE, &[("node", "node")])
         }
-        "RenameNode" => (
-            api::WORLD_WORLD_NODES_RENAME,
-            &[("node", "node"), ("name", name)],
-        ),
+        "RenameNode" => (api::WORLD_WORLD_NODES_RENAME, &[("node", "node"), ("name", name)]),
         "ReparentNode" => {
             let options = fields
                 .get("options")
@@ -162,15 +143,8 @@ pub(super) fn edit_request(
     Ok(request)
 }
 
-pub(super) fn execute(
-    session: &mut EditorSession,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
-    let Operation {
-        fields,
-        kind,
-        label,
-    } = match fields(request) {
+pub(super) fn execute(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
+    let Operation { fields, kind, label } = match fields(request) {
         Ok(operation) => operation,
         Err(response) => return response,
     };
@@ -191,26 +165,14 @@ pub(super) fn execute(
     response
 }
 
-pub(super) fn record(
-    session: &mut EditorSession,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
-    let Operation {
-        fields,
-        kind,
-        label,
-    } = match fields(request) {
+pub(super) fn record(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
+    let Operation { fields, kind, label } = match fields(request) {
         Ok(operation) => operation,
         Err(response) => return response,
     };
     if !matches!(
         kind.as_str(),
-        "RenameNode"
-            | "ReorderNode"
-            | "SetNodeEnabled"
-            | "SetTransform2D"
-            | "SetTransform3D"
-            | "SetProperty"
+        "RenameNode" | "ReorderNode" | "SetNodeEnabled" | "SetTransform2D" | "SetTransform3D" | "SetProperty"
     ) {
         return invalid(format!(
             "Record cannot reconstruct a complete inverse for editor operation '{kind}'."
@@ -234,22 +196,17 @@ pub(super) fn record(
     if !response.is_success() {
         return response;
     }
-    command_response(
-        session.record_applied_world_edit(&label, &previous, &draft),
-        None,
-    )
+    command_response(session.record_applied_world_edit(&label, &previous, &draft), None)
 }
 
 fn dispatch_edit(session: &mut EditorSession, request: EditorHostRequest) -> EditorHostResponse {
     // An operation names its target; rename and delete must not introduce
     // a selection command before validating the edit.
     let result = match request.api.as_str() {
-        api::WORLD_WORLD_NODES_RENAME => {
-            match (string_arg(&request, "node"), string_arg(&request, "name")) {
-                (Ok(node), Ok(name)) => session.rename_node(&node, &name),
-                (Err(response), _) | (_, Err(response)) => return response,
-            }
-        }
+        api::WORLD_WORLD_NODES_RENAME => match (string_arg(&request, "node"), string_arg(&request, "name")) {
+            (Ok(node), Ok(name)) => session.rename_node(&node, &name),
+            (Err(response), _) | (_, Err(response)) => return response,
+        },
         api::WORLD_WORLD_NODES_DELETE => match string_arg(&request, "node") {
             Ok(node) => session.delete_nodes(&[&node]),
             Err(response) => return response,

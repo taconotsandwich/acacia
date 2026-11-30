@@ -1,7 +1,6 @@
 use super::*;
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-    DescriptorKey,
+    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorKey,
 };
 use acacia_api_manifest::DescriptorManifest;
 use acacia_editor::project::create_project_into_state;
@@ -29,10 +28,9 @@ fn primitive_session() -> (tempfile::TempDir, EditorSession, usize) {
     manifest
         .components
         .push(descriptor("acacia.render3d.MeshFilter3D", "MeshFilter3D"));
-    manifest.components.push(descriptor(
-        "acacia.render3d.MeshRenderer3D",
-        "MeshRenderer3D",
-    ));
+    manifest
+        .components
+        .push(descriptor("acacia.render3d.MeshRenderer3D", "MeshRenderer3D"));
 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -49,15 +47,10 @@ fn create_primitive_mesh_asset_writes_mesh_and_imports() {
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
-    let (relative_path, asset_id) =
-        create_primitive_mesh_asset(&service, &mut state, "cube", "Block").unwrap();
+    let (relative_path, asset_id) = create_primitive_mesh_asset(&service, &mut state, "cube", "Block").unwrap();
 
     assert_eq!(relative_path, "assets/meshes/Block.mesh");
-    assert!(
-        !std::fs::read(project_dir.join(&relative_path))
-            .unwrap()
-            .is_empty()
-    );
+    assert!(!std::fs::read(project_dir.join(&relative_path)).unwrap().is_empty());
     assert!(state.snapshot().assets.iter().any(|asset| {
         asset.id == asset_id.to_string()
             && asset.path == relative_path

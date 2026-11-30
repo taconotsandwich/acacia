@@ -20,13 +20,7 @@ pub(super) fn motion_scene() -> (App, Entity, usize) {
         .as_ref()
         .clone();
     let clip = graph.clip_references[0];
-    let skeleton = app
-        .world
-        .get::<SkeletonRef>(entity)
-        .unwrap()
-        .skeleton
-        .get()
-        .unwrap();
+    let skeleton = app.world.get::<SkeletonRef>(entity).unwrap().skeleton.get().unwrap();
     let schema = MotionFeatureSchema::new(
         graph.skeleton_id,
         &skeleton,
@@ -44,11 +38,7 @@ pub(super) fn motion_scene() -> (App, Entity, usize) {
     database.tags = vec![0];
     database.frame_count = 1;
     let database_id = AssetId::new();
-    crate::test_assets::load(
-        app.world.resource_mut::<AssetServer>(),
-        database_id,
-        &database,
-    );
+    crate::test_assets::load(app.world.resource_mut::<AssetServer>(), database_id, &database);
     graph.nodes = vec![
         GraphNode::MotionMatch {
             db_id: database_id,
@@ -73,9 +63,7 @@ pub(super) fn motion_scene() -> (App, Entity, usize) {
         .get_component_mut::<Animator3D>(entity)
         .unwrap()
         .set_graph_handle(loaded(graph));
-    app.world
-        .resource_mut::<MotionMatchLodConfig>()
-        .lod0_query_rate = 3;
+    app.world.resource_mut::<MotionMatchLodConfig>().lod0_query_rate = 3;
     (app, entity, dimension)
 }
 
@@ -147,11 +135,7 @@ fn pending_motion_query_round_trips_through_animator_state() {
     assert_eq!(pending.query.len(), dimension);
 
     let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
-    animator
-        .graph_instance
-        .runtime
-        .pending_motion_queries
-        .clear();
+    animator.graph_instance.runtime.pending_motion_queries.clear();
     animator
         .restore_state(&AnimatorState::from_bytes(&bytes).unwrap())
         .unwrap();

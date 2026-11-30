@@ -6,9 +6,9 @@ use acacia_animation3d::graph::authoring::{
 };
 use acacia_core::AssetId;
 use acacia_graph::{
-    DescriptorKey, DescriptorRef, EdgeId, GraphAssetValue, GraphDocument, GraphEdge, GraphEndpoint,
-    GraphId, GraphListValue, GraphMapValue, GraphNode, GraphPort, GraphValue, NodeId, OpaqueTable,
-    PortCapacity, PortDirection, PortId, PropertyMap, descriptor,
+    DescriptorKey, DescriptorRef, EdgeId, GraphAssetValue, GraphDocument, GraphEdge, GraphEndpoint, GraphId,
+    GraphListValue, GraphMapValue, GraphNode, GraphPort, GraphValue, NodeId, OpaqueTable, PortCapacity, PortDirection,
+    PortId, PropertyMap, descriptor,
 };
 
 pub(super) fn key(value: &str) -> DescriptorKey {
@@ -20,10 +20,7 @@ fn reference(value: &str) -> DescriptorRef {
 }
 
 pub(super) fn asset_value(asset: AssetId) -> GraphValue {
-    GraphValue::Asset(GraphAssetValue {
-        asset,
-        expected: None,
-    })
+    GraphValue::Asset(GraphAssetValue { asset, expected: None })
 }
 
 pub(super) struct Authored {
@@ -31,12 +28,7 @@ pub(super) struct Authored {
     pub(super) jump: NodeId,
 }
 
-fn port(
-    definition: &str,
-    direction: PortDirection,
-    capacity: PortCapacity,
-    order: i32,
-) -> GraphPort {
+fn port(definition: &str, direction: PortDirection, capacity: PortCapacity, order: i32) -> GraphPort {
     GraphPort {
         id: PortId::new(),
         definition: reference(definition),
@@ -98,14 +90,8 @@ fn state(name: &str) -> GraphValue {
 }
 
 fn edge(from: &GraphNode, to: &GraphNode, order: Option<i32>) -> GraphEdge {
-    let output = from
-        .ports
-        .iter()
-        .find(|port| port.direction == PortDirection::Output);
-    let input = to
-        .ports
-        .iter()
-        .find(|port| port.direction == PortDirection::Input);
+    let output = from.ports.iter().find(|port| port.direction == PortDirection::Output);
+    let input = to.ports.iter().find(|port| port.direction == PortDirection::Input);
     GraphEdge {
         id: EdgeId::new(),
         kind: reference(Keys::EDGE_POSE),
@@ -125,11 +111,7 @@ fn edge(from: &GraphNode, to: &GraphNode, order: Option<i32>) -> GraphEdge {
 
 /// Idle and Jump, each a state of the one channel the output shows.
 pub(super) fn authored_graph(skeleton: AssetId, idle: AssetId, jump: AssetId) -> Authored {
-    let mut graph = GraphDocument::new(
-        GraphId::new(),
-        animation_graph_domain(),
-        ANIMATION_GRAPH_DOMAIN_VERSION,
-    );
+    let mut graph = GraphDocument::new(GraphId::new(), animation_graph_domain(), ANIMATION_GRAPH_DOMAIN_VERSION);
     graph
         .settings
         .insert(key(Keys::PROPERTY_SKELETON), asset_value(skeleton));
@@ -178,8 +160,5 @@ pub(super) fn authored_graph(skeleton: AssetId, idle: AssetId, jump: AssetId) ->
     ];
     let jump_id = jump.id;
     graph.nodes = vec![idle, jump, channel, output];
-    Authored {
-        graph,
-        jump: jump_id,
-    }
+    Authored { graph, jump: jump_id }
 }

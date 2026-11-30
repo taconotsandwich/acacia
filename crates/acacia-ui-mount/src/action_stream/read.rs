@@ -7,10 +7,10 @@
 
 use acacia_core::Entity;
 use acacia_ui_api::{
-    AbiError, AbiType, UiActionBatch, UiActionCommand, UiActionCursor, UiActionCursorOverrun,
-    UiActionDrag, UiActionEvent, UiActionPayload, UiActionPayloadData, UiActionReadError,
-    UiActionReadErrorData, UiCollectionKey, UiMessageRootKind, UiMessageWriter,
-    UiOptionActionReadError, UiOptionValue, UiSliceRef, UiStringRef, UiValue, UiValueData,
+    AbiError, AbiType, UiActionBatch, UiActionCommand, UiActionCursor, UiActionCursorOverrun, UiActionDrag,
+    UiActionEvent, UiActionPayload, UiActionPayloadData, UiActionReadError, UiActionReadErrorData, UiCollectionKey,
+    UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiOptionValue, UiSliceRef, UiStringRef, UiValue,
+    UiValueData,
 };
 
 use super::UiActionStream;
@@ -45,11 +45,7 @@ impl UiActionStream {
     /// retention retires them, and a cursor older than the retained window is
     /// answered with an explicit overrun rather than with the actions that
     /// survived.
-    pub fn read(
-        &self,
-        cursor: UiActionCursor,
-        canvas: Option<Entity>,
-    ) -> Result<Vec<u8>, AbiError> {
+    pub fn read(&self, cursor: UiActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiError> {
         let records = self.frames.iter().flat_map(|frame| {
             frame
                 .records
@@ -109,11 +105,7 @@ pub fn action_batch<'a>(
             payload: rewrite_payload(event.payload, arena, &mut writer)?,
             authored_id: rewrite_str(event.authored_id, arena, &mut writer)?,
             collection_key: match event.collection_key.get() {
-                Some(key) => acacia_ui_api::UiOptionCollectionKey::some(rewrite_key(
-                    key,
-                    arena,
-                    &mut writer,
-                )?),
+                Some(key) => acacia_ui_api::UiOptionCollectionKey::some(rewrite_key(key, arena, &mut writer)?),
                 None => acacia_ui_api::UiOptionCollectionKey::none(),
             },
             ..*event
@@ -128,11 +120,7 @@ pub fn action_batch<'a>(
     })
 }
 
-fn error_batch(
-    first: UiActionCursor,
-    next: UiActionCursor,
-    error: UiActionReadErrorData,
-) -> Result<Vec<u8>, AbiError> {
+fn error_batch(first: UiActionCursor, next: UiActionCursor, error: UiActionReadErrorData) -> Result<Vec<u8>, AbiError> {
     UiMessageWriter::new(UiMessageRootKind::ActionBatch).finish(&UiActionBatch {
         first_cursor: first,
         next_cursor: next,
@@ -149,9 +137,7 @@ fn rewrite_payload(
     writer: &mut UiMessageWriter,
 ) -> Result<UiActionPayload, AbiError> {
     let data = match payload.data()? {
-        UiActionPayloadData::Value(value) => {
-            UiActionPayloadData::Value(rewrite_value(value, arena, writer)?)
-        }
+        UiActionPayloadData::Value(value) => UiActionPayloadData::Value(rewrite_value(value, arena, writer)?),
         UiActionPayloadData::Command(command) => UiActionPayloadData::Command(UiActionCommand {
             action: command.action,
             argument: rewrite_option_value(command.argument, arena, writer)?,
@@ -173,36 +159,22 @@ fn rewrite_payload(
     Ok(UiActionPayload::new(data))
 }
 
-pub fn rewrite_str(
-    text: UiStringRef,
-    arena: &[u8],
-    writer: &mut UiMessageWriter,
-) -> Result<UiStringRef, AbiError> {
+pub fn rewrite_str(text: UiStringRef, arena: &[u8], writer: &mut UiMessageWriter) -> Result<UiStringRef, AbiError> {
     if text.is_empty() {
         return Ok(UiStringRef::EMPTY);
     }
     let bytes = slice(arena, text.offset, text.byte_len, "action text")?;
-    let text = core::str::from_utf8(bytes).map_err(|_| AbiError::InvalidUtf8 {
-        what: "action text",
-    })?;
+    let text = core::str::from_utf8(bytes).map_err(|_| AbiError::InvalidUtf8 { what: "action text" })?;
     writer.push_str(text)
 }
 
-pub fn rewrite_value(
-    value: UiValue,
-    arena: &[u8],
-    writer: &mut UiMessageWriter,
-) -> Result<UiValue, AbiError> {
+pub fn rewrite_value(value: UiValue, arena: &[u8], writer: &mut UiMessageWriter) -> Result<UiValue, AbiError> {
     Ok(match value.data()? {
-        UiValueData::Text(text) => {
-            UiValue::new(UiValueData::Text(rewrite_str(text, arena, writer)?))
+        UiValueData::Text(text) => UiValue::new(UiValueData::Text(rewrite_str(text, arena, writer)?)),
+        UiValueData::CollectionKey(key) => UiValue::new(UiValueData::CollectionKey(rewrite_key(key, arena, writer)?)),
+        UiValueData::CollectionKeys(keys) => {
+            UiValue::new(UiValueData::CollectionKeys(rewrite_keys(keys, arena, writer)?))
         }
-        UiValueData::CollectionKey(key) => {
-            UiValue::new(UiValueData::CollectionKey(rewrite_key(key, arena, writer)?))
-        }
-        UiValueData::CollectionKeys(keys) => UiValue::new(UiValueData::CollectionKeys(
-            rewrite_keys(keys, arena, writer)?,
-        )),
         _ => value,
     })
 }
@@ -262,12 +234,7 @@ pub fn rewrite_keys(
     writer.push_list(&copied)
 }
 
-fn slice<'a>(
-    arena: &'a [u8],
-    offset: u32,
-    len: u32,
-    what: &'static str,
-) -> Result<&'a [u8], AbiError> {
+fn slice<'a>(arena: &'a [u8], offset: u32, len: u32, what: &'static str) -> Result<&'a [u8], AbiError> {
     let start = offset as usize;
     let end = start
         .checked_add(len as usize)

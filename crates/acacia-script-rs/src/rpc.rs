@@ -41,11 +41,7 @@ pub fn invoke_native_rpc(
     let Some(entry) = registry.get(script_type) else {
         return false;
     };
-    if !entry
-        .rpc_methods()
-        .iter()
-        .any(|descriptor| descriptor.id == method)
-    {
+    if !entry.rpc_methods().iter().any(|descriptor| descriptor.id == method) {
         return false;
     }
     let (Some(cid), Some(thunk)) = (entry.component_type_id(), entry.rpc_thunk()) else {

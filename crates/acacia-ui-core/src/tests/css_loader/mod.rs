@@ -5,9 +5,7 @@ use acacia_core::AssetId;
 fn css_loader_parses_stylesheet_from_bytes() {
     let loader = CssLoader;
     let mut ctx = LoadContext::new(AssetId::new());
-    let asset = loader
-        .load(b".x { color: red; }", &mut ctx)
-        .expect("should load");
+    let asset = loader.load(b".x { color: red; }", &mut ctx).expect("should load");
     assert!(
         !asset.stylesheet.rules.is_empty(),
         "parsed stylesheet should contain at least one rule"

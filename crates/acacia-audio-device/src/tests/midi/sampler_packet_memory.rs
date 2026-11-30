@@ -3,17 +3,8 @@ use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_midi::{MidiQueueOptions, message::MidiMessage};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
-fn packet(
-    memory: &AudioMemory,
-    bytes: &[u8],
-    at: u64,
-) -> acacia_audio_midi::sampler::queue::Packet {
-    acacia_audio_midi::sampler::queue::Packet::new(
-        MidiMessage::new(bytes).unwrap(),
-        at.into(),
-        memory,
-    )
-    .unwrap()
+fn packet(memory: &AudioMemory, bytes: &[u8], at: u64) -> acacia_audio_midi::sampler::queue::Packet {
+    acacia_audio_midi::sampler::queue::Packet::new(MidiMessage::new(bytes).unwrap(), at.into(), memory).unwrap()
 }
 
 #[test]
@@ -38,21 +29,13 @@ fn sampler_message_budget_survives_dispatch_clear_and_deferred_retirement() {
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(queue.pending, 0);
     assert_eq!(memory.usage(None).reserved_bytes, baseline + 8);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), baseline + 8)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), baseline + 8).unwrap();
     assert!(matches!(
-        acacia_audio_midi::sampler::queue::Packet::new(
-            MidiMessage::new(&[0x90, 60, 127]).unwrap(),
-            1.into(),
-            &memory
-        ),
+        acacia_audio_midi::sampler::queue::Packet::new(MidiMessage::new(&[0x90, 60, 127]).unwrap(), 1.into(), &memory),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, baseline + 8);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), baseline + 11)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), baseline + 11).unwrap();
     let second = packet(&memory, &[0x90, 60, 127], 1);
     let mut retired = None;
     let operations = measure_memory_operations(|| retired = queue.push(second).unwrap());
@@ -105,8 +88,7 @@ fn sampler_replay_queue_admits_each_payload_and_releases_partial_failure() {
         ..Default::default()
     };
     let source_memory = AudioMemory::default();
-    let mut source =
-        acacia_audio_midi::sampler::queue::Queue::new(options.queue, &source_memory).unwrap();
+    let mut source = acacia_audio_midi::sampler::queue::Queue::new(options.queue, &source_memory).unwrap();
     assert!(
         source
             .push(packet(&source_memory, &[0x90, 60, 127], 10))
@@ -122,8 +104,7 @@ fn sampler_replay_queue_admits_each_payload_and_releases_partial_failure() {
     let captured = serde_json::to_value(source.recorded()).unwrap();
     for extra in [5, 6] {
         let memory = AudioMemory::default();
-        let mut destination =
-            acacia_audio_midi::sampler::queue::Queue::new(options.queue, &memory).unwrap();
+        let mut destination = acacia_audio_midi::sampler::queue::Queue::new(options.queue, &memory).unwrap();
         let baseline = memory.usage(None).reserved_bytes;
         memory
             .set_limit(None, baseline + 2 * size_of::<u64>() as u64 + extra)

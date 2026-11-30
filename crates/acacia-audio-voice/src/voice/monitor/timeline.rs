@@ -43,9 +43,7 @@ pub struct RenderProgress {
 
 impl RenderProgress {
     pub(crate) fn slice(&self, start: u64, end: u64) -> Option<Self> {
-        let first = start
-            .saturating_sub(self.dsp_sample)
-            .min(self.frames as u64) as usize;
+        let first = start.saturating_sub(self.dsp_sample).min(self.frames as u64) as usize;
         let last = end.saturating_sub(self.dsp_sample).min(self.frames as u64) as usize;
         if first >= last {
             return None;
@@ -60,11 +58,7 @@ impl RenderProgress {
             {
                 return region.start + (next - region.start) % (region.end - region.start);
             }
-            if self.looping {
-                next
-            } else {
-                next.min(self.end)
-            }
+            if self.looping { next } else { next.min(self.end) }
         };
         Some(Self {
             start: position(first),
@@ -101,11 +95,9 @@ impl PlaybackTimeline {
         offset: f64,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
-        let mut positions = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(
-            frames.len(),
-            memory,
-            |_| Ok(frames.next().expect("counted marker position")),
-        )?;
+        let mut positions = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(frames.len(), memory, |_| {
+            Ok(frames.next().expect("counted marker position"))
+        })?;
         let markers = if positions.is_empty() {
             None
         } else {
@@ -113,13 +105,8 @@ impl PlaybackTimeline {
             let capacity = positions.len().saturating_mul(4).clamp(64, 4096);
             let ring_bytes = capacity * size_of::<VoiceMarker>()
                 + acacia_audio_core::memory::arc_storage_bytes::<rtrb::RingBuffer<VoiceMarker>>()
-                + acacia_audio_core::memory::arc_storage_bytes::<
-                    acacia_audio_core::memory::MemoryReservation,
-                >();
-            let ring = memory.reserve(
-                acacia_audio_core::AudioMemoryCategory::Dsp,
-                ring_bytes as u64,
-            )?;
+                + acacia_audio_core::memory::arc_storage_bytes::<acacia_audio_core::memory::MemoryReservation>();
+            let ring = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, ring_bytes as u64)?;
             let storage = memory.reserve(
                 acacia_audio_core::AudioMemoryCategory::Dsp,
                 size_of::<MarkerSender>() as u64,
@@ -181,8 +168,7 @@ impl PlaybackTimeline {
     /// exactly on it, as the first block does.
     pub(super) fn rebase(&self, position: f64, offset: f64) {
         self.offset.store(offset.to_bits(), Ordering::Release);
-        self.position
-            .store((position + offset).to_bits(), Ordering::Release);
+        self.position.store((position + offset).to_bits(), Ordering::Release);
         if let Some(markers) = &self.markers {
             markers.started.store(false, Ordering::Relaxed);
         }
@@ -209,11 +195,7 @@ impl PlaybackTimeline {
         self.record_markers(progress, writer);
     }
 
-    pub(super) fn record_markers(
-        &self,
-        progress: RenderProgress,
-        writer: Option<&mut MarkerWriter>,
-    ) {
+    pub(super) fn record_markers(&self, progress: RenderProgress, writer: Option<&mut MarkerWriter>) {
         let advanced = if progress.looping {
             progress.frames as f64 * progress.step
         } else {
@@ -235,10 +217,7 @@ impl PlaybackTimeline {
         let region = progress
             .loop_region
             .filter(|_| progress.looping)
-            .map(|region| {
-                snap_frame(region.start * markers.sample_rate)
-                    ..snap_frame(region.end * markers.sample_rate)
-            });
+            .map(|region| snap_frame(region.start * markers.sample_rate)..snap_frame(region.end * markers.sample_rate));
         let mut include_start = !markers.started.swap(true, Ordering::Relaxed);
         loop {
             if writer.is_full() {
@@ -248,21 +227,19 @@ impl PlaybackTimeline {
                 );
                 return;
             }
-            let length = region.as_ref().map_or(remaining, |region| {
-                remaining.min((region.end - start).max(0.0))
-            });
+            let length = region
+                .as_ref()
+                .map_or(remaining, |region| remaining.min((region.end - start).max(0.0)));
             let end = snap_frame(start + length);
             let wraps = region.as_ref().is_some_and(|region| end >= region.end);
-            let first = markers.positions.partition_point(|(position, _)| {
-                *position < start || (!include_start && *position == start)
-            });
+            let first = markers
+                .positions
+                .partition_point(|(position, _)| *position < start || (!include_start && *position == start));
             for &(position, index) in &markers.positions[first..] {
                 if position > end || (wraps && position == end) {
                     break;
                 }
-                let frame = ((traversed + position - start) / step - 1e-7)
-                    .ceil()
-                    .max(0.0) as usize;
+                let frame = ((traversed + position - start) / step - 1e-7).ceil().max(0.0) as usize;
                 if frame > progress.frames {
                     continue;
                 }
@@ -292,22 +269,16 @@ impl PlaybackTimeline {
 
 impl Markers {
     fn count_range(&self, start: f64, end: f64, include_start: bool, include_end: bool) -> u64 {
-        let first = self.positions.partition_point(|(position, _)| {
-            *position < start || (!include_start && *position == start)
-        });
+        let first = self
+            .positions
+            .partition_point(|(position, _)| *position < start || (!include_start && *position == start));
         let last = self
             .positions
             .partition_point(|(position, _)| *position < end || (include_end && *position == end));
         last.saturating_sub(first) as u64
     }
 
-    fn count_remaining(
-        &self,
-        start: f64,
-        advanced: f64,
-        include_start: bool,
-        region: Option<&Range<f64>>,
-    ) -> u64 {
+    fn count_remaining(&self, start: f64, advanced: f64, include_start: bool, region: Option<&Range<f64>>) -> u64 {
         let Some(region) = region else {
             return self.count_range(start, start + advanced, include_start, true);
         };
@@ -320,18 +291,8 @@ impl Markers {
         let length = region.end - region.start;
         let loops = (remaining / length).floor() as u64;
         count = count.saturating_add(self.count_range(region.start, region.start, true, true));
-        count = count.saturating_add(loops.saturating_mul(self.count_range(
-            region.start,
-            region.end,
-            true,
-            false,
-        )));
-        count.saturating_add(self.count_range(
-            region.start,
-            region.start + remaining % length,
-            false,
-            true,
-        ))
+        count = count.saturating_add(loops.saturating_mul(self.count_range(region.start, region.end, true, false)));
+        count.saturating_add(self.count_range(region.start, region.start + remaining % length, false, true))
     }
 }
 

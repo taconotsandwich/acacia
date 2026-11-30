@@ -2,9 +2,7 @@ use super::*;
 use acacia_window::{WindowEvent, WindowEventKind, WindowTextEvent};
 
 fn begin(world: &mut World) {
-    world
-        .resource_mut::<acacia_window::WindowInputFrames>()
-        .begin_frame();
+    world.resource_mut::<acacia_window::WindowInputFrames>().begin_frame();
     world.resource_mut::<UiActionStream>().begin_frame();
 }
 
@@ -21,11 +19,7 @@ fn keyboard_text_and_composition_are_owned_by_the_reporting_window() {
         PRIMARY_WINDOW_ID,
         WindowTextEvent::Committed("primary".into()),
     );
-    window_text(
-        &mut world,
-        SECOND_WINDOW,
-        WindowTextEvent::CompositionStarted,
-    );
+    window_text(&mut world, SECOND_WINDOW, WindowTextEvent::CompositionStarted);
     window_text(
         &mut world,
         SECOND_WINDOW,
@@ -42,10 +36,7 @@ fn keyboard_text_and_composition_are_owned_by_the_reporting_window() {
         Some("primary")
     );
     assert!(canvas(&world, primary).composition().is_none());
-    assert_eq!(
-        canvas(&world, secondary).composition().unwrap().preedit,
-        "候"
-    );
+    assert_eq!(canvas(&world, secondary).composition().unwrap().preedit, "候");
     assert!(
         canvas(&world, secondary)
             .direct_text_content(node_index(&world, secondary, "#f"))
@@ -54,16 +45,9 @@ fn keyboard_text_and_composition_are_owned_by_the_reporting_window() {
 
     begin(&mut world);
     ui_input_system(&mut world);
-    assert_eq!(
-        canvas(&world, secondary).composition().unwrap().preedit,
-        "候"
-    );
+    assert_eq!(canvas(&world, secondary).composition().unwrap().preedit, "候");
     begin(&mut world);
-    window_text(
-        &mut world,
-        SECOND_WINDOW,
-        WindowTextEvent::Committed("候選".into()),
-    );
+    window_text(&mut world, SECOND_WINDOW, WindowTextEvent::Committed("候選".into()));
     window_text(&mut world, SECOND_WINDOW, WindowTextEvent::CompositionEnded);
     ui_input_system(&mut world);
     assert_eq!(
@@ -105,38 +89,23 @@ fn keyboard_modifiers_and_shortcuts_do_not_cross_windows() {
         window_keys(&mut world, SECOND_WINDOW, keys);
         ui_input_system(&mut world);
     }
-    assert_eq!(
-        focused(&world, primary),
-        Some(node_index(&world, primary, "#a"))
-    );
+    assert_eq!(focused(&world, primary), Some(node_index(&world, primary, "#a")));
     begin(&mut world);
     window_keys(&mut world, PRIMARY_WINDOW_ID, &["ShiftLeft", "Tab"]);
     window_keys(&mut world, SECOND_WINDOW, &["Tab"]);
     ui_input_system(&mut world);
-    assert_eq!(
-        focused(&world, primary),
-        Some(node_index(&world, primary, "#c"))
-    );
-    assert_eq!(
-        focused(&world, secondary),
-        Some(node_index(&world, secondary, "#b"))
-    );
+    assert_eq!(focused(&world, primary), Some(node_index(&world, primary, "#c")));
+    assert_eq!(focused(&world, secondary), Some(node_index(&world, secondary, "#b")));
     let actions = world.resource::<UiActionStream>();
     let primary_focus = actions
         .current_frame_actions()
         .iter()
-        .find(|record| {
-            record.canvas == primary
-                && record.event.what() == (UiEventId::Focus, UiEventPhase::Start)
-        })
+        .find(|record| record.canvas == primary && record.event.what() == (UiEventId::Focus, UiEventPhase::Start))
         .unwrap();
     let secondary_focus = actions
         .current_frame_actions()
         .iter()
-        .find(|record| {
-            record.canvas == secondary
-                && record.event.what() == (UiEventId::Focus, UiEventPhase::Start)
-        })
+        .find(|record| record.canvas == secondary && record.event.what() == (UiEventId::Focus, UiEventPhase::Start))
         .unwrap();
     assert!(
         primary_focus
@@ -195,10 +164,7 @@ fn window_focus_loss_discards_only_its_composition_without_committing() {
         });
     ui_input_system(&mut world);
     assert!(canvas(&world, secondary).composition().is_none());
-    assert_eq!(
-        canvas(&world, primary).composition().unwrap().preedit,
-        "one"
-    );
+    assert_eq!(canvas(&world, primary).composition().unwrap().preedit, "one");
     assert!(
         canvas(&world, secondary)
             .direct_text_content(node_index(&world, secondary, "#f"))

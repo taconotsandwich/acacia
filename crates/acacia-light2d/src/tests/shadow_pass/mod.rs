@@ -11,10 +11,7 @@ fn feature_id_is_stable() {
 fn feature_produces_shadow_map_2d() {
     let f = ShadowRenderFeature2D;
     let produces = f.produces();
-    assert_eq!(
-        produces,
-        vec![PipelineSlot::Color(SHADOW_MAP_2D_NAME.into())]
-    );
+    assert_eq!(produces, vec![PipelineSlot::Color(SHADOW_MAP_2D_NAME.into())]);
 }
 
 #[test]

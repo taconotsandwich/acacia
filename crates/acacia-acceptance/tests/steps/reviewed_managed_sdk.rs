@@ -93,10 +93,7 @@ fn archive_requested_once(world: &mut AcceptanceWorld) {
 
 #[then("one complete SDK installation is published in the Acacia cache")]
 fn one_complete_installation(world: &mut AcceptanceWorld) {
-    record(
-        world,
-        ReviewedManagedSdkAssertion::PublishedInstallations(1),
-    );
+    record(world, ReviewedManagedSdkAssertion::PublishedInstallations(1));
 }
 
 #[then("every managed host invocation uses the same canonical cached executable")]

@@ -10,8 +10,7 @@ use std::process::Command;
 const RUNTIME_ROOTS: &[&str] = &["acacia-runtime", "acacia-engine-packages"];
 
 fn is_shader_build_tool(name: &str) -> bool {
-    matches!(name, "acacia-shader-groups" | "acacia-shader-test-support")
-        || name.ends_with("-shader-aot")
+    matches!(name, "acacia-shader-groups" | "acacia-shader-test-support") || name.ends_with("-shader-aot")
 }
 
 #[test]
@@ -29,8 +28,7 @@ fn absent_from_shipped_runtime_graph() {
         String::from_utf8_lossy(&output.stderr)
     );
 
-    let meta: serde_json::Value =
-        serde_json::from_slice(&output.stdout).expect("cargo metadata output must be JSON");
+    let meta: serde_json::Value = serde_json::from_slice(&output.stdout).expect("cargo metadata output must be JSON");
 
     // Package id -> crate name.
     let mut names: HashMap<&str, &str> = HashMap::new();

@@ -6,9 +6,7 @@ use std::f32::consts::TAU;
 use acacia_audio::{AudioEventId, EventState, Fade, Quantization};
 
 use super::*;
-use crate::audio_authoring::audio_event::stage::{
-    EDGE, Stage, assert_follows, assert_level, frame_of, ramp,
-};
+use crate::audio_authoring::audio_event::stage::{EDGE, Stage, assert_follows, assert_level, frame_of, ramp};
 
 const STEP: &str = "project://assets/step.wav";
 const POINTS: &str = "sync-automation-points";
@@ -20,10 +18,7 @@ fn points_of(text: &str) -> Vec<(f32, f32)> {
     text.split(',')
         .map(|point| {
             let (input, output) = point.split_once(':').unwrap();
-            (
-                input.trim().parse().unwrap(),
-                output.trim().parse().unwrap(),
-            )
+            (input.trim().parse().unwrap(), output.trim().parse().unwrap())
         })
         .collect()
 }
@@ -97,11 +92,7 @@ fn a_saved_parameter_is_heard_along_the_curve_the_panel_shows() {
     ];
     for (saved, shape) in shapes {
         let id = stage.start(&saved.replace(STEP, &clip), 1);
-        assert_level(
-            stage.rest(2_048),
-            LEVEL * along(&points, 0.5, shape),
-            "the default",
-        );
+        assert_level(stage.rest(2_048), LEVEL * along(&points, 0.5, shape), "the default");
         for input in [0.0, 0.25, 0.4, 0.75, 1.0] {
             stage.events().set_parameter(id, "gain", input).unwrap();
             assert_level(
@@ -139,19 +130,11 @@ fn a_saved_label_is_heard_at_its_whole_value() {
     let id = stage.start(&saved.replace(STEP, &clip), 1);
     assert_level(stage.rest(2_048), LEVEL * 0.5, "the default label");
     for (label, gain) in [("Sand", 1.0), ("Grass", 0.25), ("Stone", 0.5)] {
-        stage
-            .events()
-            .set_parameter_label(id, "surface", label)
-            .unwrap();
+        stage.events().set_parameter_label(id, "surface", label).unwrap();
         assert_level(stage.rest(2_048), LEVEL * gain, label);
         assert_eq!(stage.events().parameter_label(id, "surface"), Some(label));
     }
-    assert!(
-        stage
-            .events()
-            .set_parameter_label(id, "surface", "Mud")
-            .is_err()
-    );
+    assert!(stage.events().set_parameter_label(id, "surface", "Mud").is_err());
 }
 
 #[test]
@@ -210,10 +193,7 @@ fn a_saved_lfo_is_heard_swinging_over_its_range_from_its_phase() {
     document.type_into("sync-modulator-phase", "0.25");
     document.type_into("sync-modulator-min", "0.5");
     document.click("sync-modulator-add");
-    document.settle_shown(
-        MODULATORS,
-        "0: lfo sine 10 Hz, 0.5 to 1 -> volume, multiply",
-    );
+    document.settle_shown(MODULATORS, "0: lfo sine 10 Hz, 0.5 to 1 -> volume, multiply");
     let saved = document.disk();
     document.stop();
 
@@ -237,11 +217,9 @@ fn author_envelope() -> String {
     document.show_panel("Modulators");
     document.type_into("sync-modulator-target", "volume");
     document.type_into("sync-modulator-source", "ahdsr");
-    document
-        .editor
-        .settle("the envelope's fields show", |editor| {
-            EventDocument::visible(editor, "sync-modulator-sustain-field")
-        });
+    document.editor.settle("the envelope's fields show", |editor| {
+        EventDocument::visible(editor, "sync-modulator-sustain-field")
+    });
     for (field, value) in [
         ("attack", "0.1"),
         ("hold", "0.05"),
@@ -293,16 +271,9 @@ fn a_saved_envelope_is_heard_through_its_stages_and_starts_again_when_told() {
     // A second instance has an envelope of its own, whatever the first has reached.
     let second = stage.start(&playable, 2);
     let heard = stage.play(4_800 + NOTICE);
-    let from = begins(
-        &heard
-            .iter()
-            .map(|sample| sample - SUSTAIN)
-            .collect::<Vec<_>>(),
-    );
+    let from = begins(&heard.iter().map(|sample| sample - SUSTAIN).collect::<Vec<_>>());
     assert!(from < NOTICE, "the second started {from} frames in");
-    assert_follows(&heard, from, 4_800 - NOTICE, |frame| {
-        SUSTAIN + rising(LEVEL, frame)
-    });
+    assert_follows(&heard, from, 4_800 - NOTICE, |frame| SUSTAIN + rising(LEVEL, frame));
     stop(&mut stage, second, 1);
 
     // Key off releases from where the envelope stands, down to silence, and the
@@ -313,10 +284,7 @@ fn a_saved_envelope_is_heard_through_its_stages_and_starts_again_when_told() {
         .iter()
         .position(|sample| *sample < 0.001)
         .expect("the release ends");
-    assert!(
-        silent.abs_diff(RELEASE) <= NOTICE,
-        "the release took {silent} frames"
-    );
+    assert!(silent.abs_diff(RELEASE) <= NOTICE, "the release took {silent} frames");
     let released = silent.saturating_sub(RELEASE);
     assert_follows(&heard, released, RELEASE - EDGE, |frame| {
         SUSTAIN * (1.0 - frame as f32 / RELEASE as f32)
@@ -373,12 +341,7 @@ fn a_saved_limit_refuses_what_goes_over_it() {
     assert_level(stage.rest(1_024), 2.0 * LEVEL, "two at the limit");
 
     let refused = stage.create(&playable);
-    assert!(
-        stage
-            .events()
-            .start(refused, Quantization::Immediate)
-            .is_err()
-    );
+    assert!(stage.events().start(refused, Quantization::Immediate).is_err());
     assert_level(stage.rest(1_024), 2.0 * LEVEL, "the third is not heard");
     assert_eq!(stage.voices().len(), 2);
     assert_eq!(stage.events().state(first), EventState::Playing);
@@ -404,10 +367,7 @@ fn a_saved_limit_steals_from_the_oldest() {
     let middle = stage.start(&playable, 2);
     stage.rest(APART);
     let newest = stage.create(&playable);
-    stage
-        .events()
-        .start(newest, Quantization::Immediate)
-        .unwrap();
+    stage.events().start(newest, Quantization::Immediate).unwrap();
     // The ramps add up to their places in the sound: the middle one's, ahead by the
     // time between them, and the newest's. The oldest would be further on still.
     const PLAYED: usize = 256;

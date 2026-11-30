@@ -53,11 +53,7 @@ impl RenderWake {
         if let Some(thread) = self.0.thread.get() {
             thread.unpark();
         }
-        #[cfg(all(
-            target_arch = "wasm32",
-            feature = "web-worklet",
-            target_feature = "atomics"
-        ))]
+        #[cfg(all(target_arch = "wasm32", feature = "web-worklet", target_feature = "atomics"))]
         // SAFETY: the Arc retains this aligned atomic in shared WASM memory.
         // Notification does not wait or allocate on the audio callback thread.
         unsafe {
@@ -74,11 +70,7 @@ impl RenderWake {
         if self.snapshot() == observed {
             std::thread::park_timeout(timeout);
         }
-        #[cfg(all(
-            target_arch = "wasm32",
-            feature = "web-worklet",
-            target_feature = "atomics"
-        ))]
+        #[cfg(all(target_arch = "wasm32", feature = "web-worklet", target_feature = "atomics"))]
         // SAFETY: only the producer worker waits. The Arc keeps the aligned
         // atomic alive, and the expected value prevents losing an earlier wake.
         unsafe {

@@ -6,9 +6,7 @@ use acacia_app::Time;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::state::geometry::GeometryRay;
 use acacia_audio_spatial::spatial::paths::accumulate;
-use acacia_audio_spatial::{
-    geometry::GeometryDimension, schema::AudioSurface, spatial::occlusion::OcclusionParams,
-};
+use acacia_audio_spatial::{geometry::GeometryDimension, schema::AudioSurface, spatial::occlusion::OcclusionParams};
 use acacia_core::Entity;
 use acacia_ecs::{Active, Query, Res, ResMut};
 use acacia_loader::AssetServer;
@@ -52,9 +50,7 @@ pub(super) fn update(
                         .and_then(|worlds| worlds.get(acacia_physics2d::WorldId2D::default()))
                         .map(|world| {
                             if ray.options.surface_materials {
-                                through_surfaces(crossed_2d(world, &ray), owner, |entity| {
-                                    loss(entity, blocked)
-                                })
+                                through_surfaces(crossed_2d(world, &ray), owner, |entity| loss(entity, blocked))
                             } else {
                                 query_2d(world, &ray, owner).then_some(blocked)
                             }
@@ -70,9 +66,7 @@ pub(super) fn update(
                 {
                     physics_3d.as_deref().map(|world| {
                         if ray.options.surface_materials {
-                            through_surfaces(crossed_3d(world, &ray), owner, |entity| {
-                                loss(entity, blocked)
-                            })
+                            through_surfaces(crossed_3d(world, &ray), owner, |entity| loss(entity, blocked))
                         } else {
                             query_3d(world, &ray, owner).then_some(blocked)
                         }
@@ -109,13 +103,7 @@ fn through_surfaces(
 
 /// The direction, length, and filter of a ray. `None` when it cannot hit.
 #[cfg(feature = "physics-3d")]
-fn ray_3d(
-    ray: &GeometryRay,
-) -> Option<(
-    glam::Vec3,
-    f32,
-    acacia_physics3d::queries::PhysicsQueryFilter3D,
-)> {
+fn ray_3d(ray: &GeometryRay) -> Option<(glam::Vec3, f32, acacia_physics3d::queries::PhysicsQueryFilter3D)> {
     use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
     let delta = ray.source.as_dvec3() - ray.listener.as_dvec3();
     let distance = delta.length();
@@ -138,11 +126,7 @@ fn ray_3d(
 }
 
 #[cfg(feature = "physics-3d")]
-fn query_3d(
-    world: &acacia_physics3d::PhysicsWorld3D,
-    ray: &GeometryRay,
-    listener: Option<Entity>,
-) -> bool {
+fn query_3d(world: &acacia_physics3d::PhysicsWorld3D, ray: &GeometryRay, listener: Option<Entity>) -> bool {
     let Some((direction, distance, filter)) = ray_3d(ray) else {
         return false;
     };
@@ -154,9 +138,7 @@ fn query_3d(
             .iter()
             .any(|hit| Some(hit.entity) != listener)
     } else {
-        world
-            .raycast_query(ray.listener, direction, distance, filter)
-            .is_some()
+        world.raycast_query(ray.listener, direction, distance, filter).is_some()
     }
 }
 
@@ -174,14 +156,7 @@ fn crossed_3d(world: &acacia_physics3d::PhysicsWorld3D, ray: &GeometryRay) -> Ve
 
 /// The origin, direction, length, and filter of a ray. `None` when it cannot hit.
 #[cfg(feature = "physics-2d")]
-fn ray_2d(
-    ray: &GeometryRay,
-) -> Option<(
-    glam::Vec2,
-    glam::Vec2,
-    f32,
-    acacia_physics2d::PhysicsQuery2D,
-)> {
+fn ray_2d(ray: &GeometryRay) -> Option<(glam::Vec2, glam::Vec2, f32, acacia_physics2d::PhysicsQuery2D)> {
     use acacia_physics2d::{PhysicsQuery2D, QueryTriggerMode2D};
     let origin = ray.listener.truncate();
     let delta = ray.source.truncate().as_dvec2() - origin.as_dvec2();
@@ -204,11 +179,7 @@ fn ray_2d(
 }
 
 #[cfg(feature = "physics-2d")]
-fn query_2d(
-    world: &acacia_physics2d::PhysicsWorld2D,
-    ray: &GeometryRay,
-    listener: Option<Entity>,
-) -> bool {
+fn query_2d(world: &acacia_physics2d::PhysicsWorld2D, ray: &GeometryRay, listener: Option<Entity>) -> bool {
     let Some((origin, direction, distance, filter)) = ray_2d(ray) else {
         return false;
     };

@@ -44,26 +44,16 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
             )
             .unwrap();
         mixer.apply_command(receiver.recv().unwrap()).unwrap();
-        audio
-            .set_placement(voice, Placement::At3D(Vec3::X))
-            .unwrap();
+        audio.set_placement(voice, Placement::At3D(Vec3::X)).unwrap();
         let command = receiver.recv().unwrap();
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                mixer.apply_command(command).unwrap();
-                mixer.advance_clock(1);
-                mixer.dispatch_scheduled();
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            mixer.apply_command(command).unwrap();
+            mixer.advance_clock(1);
+            mixer.dispatch_scheduled();
+        });
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
-        let spatial = mixer
-            .active_voices
-            .iter()
-            .next()
-            .unwrap()
-            .spatial
-            .as_ref()
-            .unwrap();
+        let spatial = mixer.active_voices.iter().next().unwrap().spatial.as_ref().unwrap();
         assert_eq!(spatial.position, Vec3::X);
         assert_eq!(spatial.cone, Some(cone));
         assert_eq!(spatial.occlusion, occlusion);
@@ -81,22 +71,14 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
         };
         audio.set_cone(voice, Some(changed_cone)).unwrap();
         audio.set_occlusion(voice, changed_occlusion).unwrap();
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                for command in receiver.try_iter() {
-                    mixer.apply_command(command).unwrap();
-                }
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            for command in receiver.try_iter() {
+                mixer.apply_command(command).unwrap();
+            }
+        });
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
-        let spatial = mixer
-            .active_voices
-            .iter()
-            .next()
-            .unwrap()
-            .spatial
-            .as_ref()
-            .unwrap();
+        let spatial = mixer.active_voices.iter().next().unwrap().spatial.as_ref().unwrap();
         assert_eq!(spatial.cone, Some(changed_cone));
         assert_eq!(spatial.occlusion, changed_occlusion);
         assert_eq!(spatial.attenuation_model, attenuation.model);
@@ -124,10 +106,7 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
     let mut audio = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
     let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
-    assert!(matches!(
-        audio.set_cone(voice, None),
-        Err(AudioError::CommandQueueFull)
-    ));
+    assert!(matches!(audio.set_cone(voice, None), Err(AudioError::CommandQueueFull)));
     receiver.recv().unwrap();
     assert!(
         audio
@@ -160,18 +139,9 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
 
 #[test]
 fn fade_factories_keep_the_requested_shape() {
-    assert_eq!(
-        Fade::ease_in(0.5).shape,
-        acacia_audio_clock::FadeShape::EaseIn
-    );
-    assert_eq!(
-        Fade::ease_out(0.5).shape,
-        acacia_audio_clock::FadeShape::EaseOut
-    );
-    assert_eq!(
-        Fade::s_curve(0.5).shape,
-        acacia_audio_clock::FadeShape::SCurve
-    );
+    assert_eq!(Fade::ease_in(0.5).shape, acacia_audio_clock::FadeShape::EaseIn);
+    assert_eq!(Fade::ease_out(0.5).shape, acacia_audio_clock::FadeShape::EaseOut);
+    assert_eq!(Fade::s_curve(0.5).shape, acacia_audio_clock::FadeShape::SCurve);
 }
 
 #[test]
@@ -223,9 +193,7 @@ fn stop_at_sends_the_clock_sample_and_leaves_the_mirror_playing() {
     let voice = state.play(&clip, &PlayOptions::default()).unwrap();
     while receiver.try_recv().is_ok() {}
 
-    state
-        .stop_at(voice, (96_000).into(), Fade::linear(0.5))
-        .unwrap();
+    state.stop_at(voice, (96_000).into(), Fade::linear(0.5)).unwrap();
 
     match receiver.recv().unwrap() {
         AudioCommand::StopVoiceAt {

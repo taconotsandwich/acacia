@@ -60,18 +60,12 @@ impl ProbeVolumeData {
         if channel_count(counts) != Some(rgba16_float.len()) {
             return Err("invalid probe volume counts or texel length");
         }
-        Ok(Self {
-            counts,
-            rgba16_float,
-        })
+        Ok(Self { counts, rgba16_float })
     }
 
     /// Pack `samples`, x fastest, clamping each value to the Rgba16Float
     /// range and replacing NaN with zero.
-    pub fn from_samples(
-        counts: [u32; 3],
-        samples: &[ProbeVolumeSample],
-    ) -> Result<Self, &'static str> {
+    pub fn from_samples(counts: [u32; 3], samples: &[ProbeVolumeSample]) -> Result<Self, &'static str> {
         let probes = probe_count(counts).ok_or("invalid probe volume counts")?;
         if samples.len() != probes {
             return Err("probe sample count does not match the volume's counts");
@@ -146,8 +140,7 @@ impl ProbeVolumeData {
     }
 
     pub fn decode(bytes: &[u8]) -> Result<Self, String> {
-        acacia_binary::typed_payload::decode(Self::TYPE_NAME, bytes)
-            .map_err(|error| error.to_string())
+        acacia_binary::typed_payload::decode(Self::TYPE_NAME, bytes).map_err(|error| error.to_string())
     }
 }
 

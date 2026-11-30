@@ -10,28 +10,18 @@ pub enum WorldAssetTarget<'a> {
 impl EditorSession {
     pub fn instantiate_selected_node_asset(&mut self) -> EditorCommandResult {
         let snapshot = self.snapshot();
-        if !snapshot.assets.iter().any(|asset| {
-            asset.id == snapshot.selected_asset_id && asset.kind == "acacia.node.nodeasset"
-        }) {
-            return EditorCommandResult::no_op(
-                "Select a node asset to instantiate.",
-                "world",
-                Vec::new(),
-            );
+        if !snapshot
+            .assets
+            .iter()
+            .any(|asset| asset.id == snapshot.selected_asset_id && asset.kind == "acacia.node.nodeasset")
+        {
+            return EditorCommandResult::no_op("Select a node asset to instantiate.", "world", Vec::new());
         }
-        let parent =
-            (!snapshot.selected_node_id.is_empty()).then_some(snapshot.selected_node_id.as_str());
-        self.drop_asset_into_world(
-            &snapshot.selected_asset_id,
-            WorldAssetTarget::Hierarchy { parent },
-        )
+        let parent = (!snapshot.selected_node_id.is_empty()).then_some(snapshot.selected_node_id.as_str());
+        self.drop_asset_into_world(&snapshot.selected_asset_id, WorldAssetTarget::Hierarchy { parent })
     }
 
-    pub fn drop_asset_into_world(
-        &mut self,
-        asset_id: &str,
-        target: WorldAssetTarget<'_>,
-    ) -> EditorCommandResult {
+    pub fn drop_asset_into_world(&mut self, asset_id: &str, target: WorldAssetTarget<'_>) -> EditorCommandResult {
         let snapshot = self.snapshot();
         let Some(asset) = snapshot.assets.iter().find(|asset| asset.id == asset_id) else {
             return self.world_drop_warning("Dropped asset is no longer in the project.");
@@ -51,9 +41,7 @@ impl EditorSession {
                 .iter()
                 .find(|behavior| behavior.simple_name == stem)
             else {
-                return self.world_drop_warning(
-                    "Script is not compiled yet; run Build Scripts to attach it.",
-                );
+                return self.world_drop_warning("Script is not compiled yet; run Build Scripts to attach it.");
             };
             return self.attach_script_to_node(parent, &behavior.full_name);
         }
@@ -63,9 +51,7 @@ impl EditorSession {
                     WorldAssetTarget::Hierarchy { parent } => {
                         self.instantiate_node_asset(&path, parent.map(str::to_owned))
                     }
-                    WorldAssetTarget::Viewport { position } => {
-                        self.instantiate_node_asset_at(&path, None, position)
-                    }
+                    WorldAssetTarget::Viewport { position } => self.instantiate_node_asset_at(&path, None, position),
                 };
                 match created {
                     Ok(node) => {
@@ -84,10 +70,7 @@ impl EditorSession {
                     Err(result) => result,
                 }
             }
-            WorldAssetDrop::MeshNode {
-                asset_id,
-                base_name,
-            } => match target {
+            WorldAssetDrop::MeshNode { asset_id, base_name } => match target {
                 WorldAssetTarget::Hierarchy { parent } => {
                     self.create_mesh_node_for_existing_asset(
                         &base_name,
@@ -105,12 +88,8 @@ impl EditorSession {
                 }
             },
             WorldAssetDrop::Unsupported => self.world_drop_warning(match target {
-                WorldAssetTarget::Hierarchy { .. } => {
-                    "Only node or model assets can be dropped into the hierarchy."
-                }
-                WorldAssetTarget::Viewport { .. } => {
-                    "Only node or model assets can be dropped into the viewport."
-                }
+                WorldAssetTarget::Hierarchy { .. } => "Only node or model assets can be dropped into the hierarchy.",
+                WorldAssetTarget::Viewport { .. } => "Only node or model assets can be dropped into the viewport.",
             }),
         }
     }
@@ -127,20 +106,18 @@ impl EditorSession {
     }
 
     pub fn create_default_primitive_mesh_node(&mut self, shape: &str) -> EditorCommandResult {
-        if !crate::project_capabilities::editor_package_capabilities_for_project(
-            std::path::Path::new(self.project_path()),
-        )
+        if !crate::project_capabilities::editor_package_capabilities_for_project(std::path::Path::new(
+            self.project_path(),
+        ))
         .can_create_primitive_mesh
         {
-            return self.world_drop_warning(
-                "Primitive mesh node creation is unavailable: acacia-rendering3d is not enabled.",
-            );
+            return self
+                .world_drop_warning("Primitive mesh node creation is unavailable: acacia-rendering3d is not enabled.");
         }
         let base = crate::package::new_asset_template("primitive-mesh")
             .and_then(|provider| (provider.name)(self, shape))
             .unwrap_or_else(|| "Mesh".into());
-        let name =
-            crate::project_paths::unique_asset_stem(&self.snapshot().assets, "meshes", &base);
+        let name = crate::project_paths::unique_asset_stem(&self.snapshot().assets, "meshes", &base);
         self.create_primitive_mesh_node(shape, &name).0
     }
 

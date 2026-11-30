@@ -102,12 +102,7 @@ impl LightClustersFeature {
     /// The cluster grid for a `viewport_width` x `viewport_height` view. Its
     /// depth slices span the clip planes of the camera `world` renders from,
     /// the planes its depth buffer and camera uniforms use.
-    fn cluster_params(
-        &self,
-        viewport_width: u32,
-        viewport_height: u32,
-        world: &World,
-    ) -> LightClusterParamsGpu {
+    fn cluster_params(&self, viewport_width: u32, viewport_height: u32, world: &World) -> LightClusterParamsGpu {
         let (near_plane, far_plane) = camera_clip_planes(world);
         LightClusterParamsGpu {
             tile_size: self.config.tile_size,
@@ -176,11 +171,7 @@ impl RenderFeature for LightClustersFeature {
         ]
     }
 
-    fn warm(
-        &self,
-        world: &World,
-        _path: acacia_render::feature::RenderingPath,
-    ) -> Result<(), String> {
+    fn warm(&self, world: &World, _path: acacia_render::feature::RenderingPath) -> Result<(), String> {
         let (Some(gpu), Some(groups), Some(camera), Some(lights)) = (
             world.get_resource::<GpuDevice>(),
             world.get_resource::<acacia_gpu::BindGroupStore>(),
@@ -194,9 +185,7 @@ impl RenderFeature for LightClustersFeature {
             scene_layouts: [camera.layout, lights.bind_group_layout],
         };
         let layouts = [
-            groups
-                .get_layout(camera.layout)
-                .map_err(|error| error.to_string())?,
+            groups.get_layout(camera.layout).map_err(|error| error.to_string())?,
             groups
                 .get_layout(lights.bind_group_layout)
                 .map_err(|error| error.to_string())?,
@@ -214,8 +203,7 @@ impl RenderFeature for LightClustersFeature {
             .saturating_mul(params.tile_count_y)
             .saturating_mul(params.cluster_count_z)
             .max(1);
-        let clusters_size =
-            u64::from(cluster_count).saturating_mul(std::mem::size_of::<LightClusterGpu>() as u64);
+        let clusters_size = u64::from(cluster_count).saturating_mul(std::mem::size_of::<LightClusterGpu>() as u64);
         let indices_size = u64::from(cluster_count)
             .saturating_mul(u64::from(
                 self.config.max_lights_per_cluster + params.reflection_probe_count,
@@ -271,8 +259,7 @@ impl RenderFeature for LightClustersFeature {
                 let Ok(camera_layout) = res.bind_groups.get_layout(camera_ub.layout) else {
                     return;
                 };
-                let Ok(light_layout) = res.bind_groups.get_layout(light_buffer.bind_group_layout)
-                else {
+                let Ok(light_layout) = res.bind_groups.get_layout(light_buffer.bind_group_layout) else {
                     return;
                 };
                 let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
@@ -292,9 +279,7 @@ impl RenderFeature for LightClustersFeature {
                     device: res.gpu.id(),
                     scene_layouts: [camera_ub.layout, light_buffer.bind_group_layout],
                 };
-                let Some(cluster) =
-                    pipeline_cache.for_world(world, res.gpu, key, [camera_layout, light_layout])
-                else {
+                let Some(cluster) = pipeline_cache.for_world(world, res.gpu, key, [camera_layout, light_layout]) else {
                     return;
                 };
 
@@ -303,19 +288,16 @@ impl RenderFeature for LightClustersFeature {
                     .as_deref()
                     .filter(|_| params.reflection_probe_count > 0)
                     .map_or(&cluster.empty_probes, |lighting| &lighting.table);
-                let Ok(cluster_bg) =
-                    res.gpu
-                        .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                            label: Some("light_clusters_compute"),
-                            layout: &cluster.cluster_layout,
-                            entries: &[
-                                buffer_entry(0, params_buffer),
-                                buffer_entry(1, clusters_buffer),
-                                buffer_entry(2, indices_buffer),
-                                buffer_entry(3, reflection_table),
-                            ],
-                        })
-                else {
+                let Ok(cluster_bg) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                    label: Some("light_clusters_compute"),
+                    layout: &cluster.cluster_layout,
+                    entries: &[
+                        buffer_entry(0, params_buffer),
+                        buffer_entry(1, clusters_buffer),
+                        buffer_entry(2, indices_buffer),
+                        buffer_entry(3, reflection_table),
+                    ],
+                }) else {
                     tracing::warn!("light_clusters: cluster bind group creation failed");
                     return;
                 };
@@ -367,9 +349,7 @@ impl ClusterPipelineCache {
         self.get_or_build(key, || {
             let Some(shader_package) = world
                 .get_resource::<acacia_shader::ShaderVariantCache>()
-                .and_then(|cache| {
-                    crate::shader_package::fixed(cache.library(), "light_clusters").ok()
-                })
+                .and_then(|cache| crate::shader_package::fixed(cache.library(), "light_clusters").ok())
             else {
                 tracing::warn!("light_clusters: baked shader package missing");
                 return None;
@@ -405,38 +385,30 @@ fn build_cluster_pipeline(
     shader_package: &ShaderArtifactPackage,
 ) -> Option<ClusterPipeline> {
     let [camera_layout, light_layout] = layouts;
-    let Ok(cluster_layout) =
-        device.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("light_clusters_compute"),
-            entries: &[
-                storage_entry(0, true),
-                storage_entry(1, false),
-                storage_entry(2, false),
-                acacia_gpu::api::BindGroupLayoutEntry {
-                    ty: acacia_gpu::api::BindingType::Buffer {
-                        ty: acacia_gpu::api::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    ..storage_entry(3, true)
+    let Ok(cluster_layout) = device.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+        label: Some("light_clusters_compute"),
+        entries: &[
+            storage_entry(0, true),
+            storage_entry(1, false),
+            storage_entry(2, false),
+            acacia_gpu::api::BindGroupLayoutEntry {
+                ty: acacia_gpu::api::BindingType::Buffer {
+                    ty: acacia_gpu::api::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
                 },
-            ],
-        })
-    else {
+                ..storage_entry(3, true)
+            },
+        ],
+    }) else {
         tracing::warn!("light_clusters: cluster layout creation failed");
         return None;
     };
-    let Ok(pipeline_layout) =
-        device.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-            label: Some("light_clusters_pipeline_layout"),
-            bind_group_layouts: &[
-                Some(camera_layout),
-                Some(light_layout),
-                Some(&cluster_layout),
-            ],
-            immediate_size: 0,
-        })
-    else {
+    let Ok(pipeline_layout) = device.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+        label: Some("light_clusters_pipeline_layout"),
+        bind_group_layouts: &[Some(camera_layout), Some(light_layout), Some(&cluster_layout)],
+        immediate_size: 0,
+    }) else {
         tracing::warn!("light_clusters: pipeline layout creation failed");
         return None;
     };
@@ -447,16 +419,14 @@ fn build_cluster_pipeline(
         tracing::warn!("light_clusters: shader package creation failed");
         return None;
     };
-    let Ok(pipeline) =
-        device.create_compute_pipeline(&acacia_gpu::api::ComputePipelineDescriptor {
-            label: Some("light_clusters"),
-            layout: Some(&pipeline_layout),
-            module: &shader,
-            entry_point: Some("cs_main"),
-            compilation_options: Default::default(),
-            cache: None,
-        })
-    else {
+    let Ok(pipeline) = device.create_compute_pipeline(&acacia_gpu::api::ComputePipelineDescriptor {
+        label: Some("light_clusters"),
+        layout: Some(&pipeline_layout),
+        module: &shader,
+        entry_point: Some("cs_main"),
+        compilation_options: Default::default(),
+        cache: None,
+    }) else {
         tracing::warn!("light_clusters: compute pipeline creation failed");
         return None;
     };
@@ -478,9 +448,7 @@ fn build_cluster_pipeline(
 /// The near and far planes of the camera `world` renders from, or those of a
 /// default camera when there is none.
 fn camera_clip_planes(world: &World) -> (f32, f32) {
-    let camera = render_camera3d(world)
-        .map(|(_, camera, _)| camera)
-        .unwrap_or_default();
+    let camera = render_camera3d(world).map(|(_, camera, _)| camera).unwrap_or_default();
     (camera.near(), camera.far())
 }
 
@@ -509,10 +477,7 @@ fn storage_entry(binding: u32, read_only: bool) -> acacia_gpu::api::BindGroupLay
     }
 }
 
-fn buffer_entry(
-    binding: u32,
-    buffer: &acacia_gpu::api::Buffer,
-) -> acacia_gpu::api::BindGroupEntry<'_> {
+fn buffer_entry(binding: u32, buffer: &acacia_gpu::api::Buffer) -> acacia_gpu::api::BindGroupEntry<'_> {
     acacia_gpu::api::BindGroupEntry {
         binding,
         resource: buffer.as_entire_binding(),

@@ -3,10 +3,9 @@
 use acacia_core::Entity;
 use acacia_ecs::{Event, Resource};
 use acacia_ui_api::{
-    UiActionCommand, UiActionCursor, UiActionCursorOverrun, UiActionDrag,
-    UiActionEvent as CanonicalAction, UiActionModifiers, UiActionPayload, UiActionPayloadData,
-    UiCollectionKey, UiElementId, UiEventId, UiEventPhase, UiOptionValue, UiPropertyId, UiSliceRef,
-    UiStringRef, UiValue, UiValueData,
+    UiActionCommand, UiActionCursor, UiActionCursorOverrun, UiActionDrag, UiActionEvent as CanonicalAction,
+    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiCollectionKey, UiElementId, UiEventId, UiEventPhase,
+    UiOptionValue, UiPropertyId, UiSliceRef, UiStringRef, UiValue, UiValueData,
 };
 
 use super::arena::{UiMessageArena, arena_slice, arena_str};
@@ -46,14 +45,13 @@ impl UiActionEvent {
             action: CanonicalAction {
                 payload,
                 authored_id: copy_str(record.event.authored_id, source, &mut arena),
-                collection_key: record.event.collection_key.get().map_or_else(
-                    acacia_ui_api::UiOptionCollectionKey::none,
-                    |key| {
-                        acacia_ui_api::UiOptionCollectionKey::some(copy_key(
-                            key, source, &mut arena,
-                        ))
-                    },
-                ),
+                collection_key: record
+                    .event
+                    .collection_key
+                    .get()
+                    .map_or_else(acacia_ui_api::UiOptionCollectionKey::none, |key| {
+                        acacia_ui_api::UiOptionCollectionKey::some(copy_key(key, source, &mut arena))
+                    }),
                 ..record.event
             },
             arena,
@@ -153,18 +151,12 @@ impl UiActionEvent {
 /// A payload that does not decode is carried unchanged: it names nothing this
 /// can copy, and refusing to publish the action would lose the fact that it
 /// happened.
-fn copy_payload(
-    payload: UiActionPayload,
-    source: &[u8],
-    out: &mut UiMessageArena,
-) -> UiActionPayload {
+fn copy_payload(payload: UiActionPayload, source: &[u8], out: &mut UiMessageArena) -> UiActionPayload {
     let Ok(data) = payload.data() else {
         return payload;
     };
     let copied = match data {
-        UiActionPayloadData::Value(value) => {
-            UiActionPayloadData::Value(copy_value(value, source, out))
-        }
+        UiActionPayloadData::Value(value) => UiActionPayloadData::Value(copy_value(value, source, out)),
         UiActionPayloadData::Command(command) => UiActionPayloadData::Command(UiActionCommand {
             action: command.action,
             argument: copy_option_value(command.argument, source, out),
@@ -187,9 +179,7 @@ fn copy_str(text: UiStringRef, source: &[u8], out: &mut UiMessageArena) -> UiStr
 fn copy_value(value: UiValue, source: &[u8], out: &mut UiMessageArena) -> UiValue {
     match value.data() {
         Ok(UiValueData::Text(text)) => UiValue::text(copy_str(text, source, out)),
-        Ok(UiValueData::CollectionKey(key)) => {
-            UiValue::new(UiValueData::CollectionKey(copy_key(key, source, out)))
-        }
+        Ok(UiValueData::CollectionKey(key)) => UiValue::new(UiValueData::CollectionKey(copy_key(key, source, out))),
         Ok(UiValueData::CollectionKeys(keys)) => {
             UiValue::new(UiValueData::CollectionKeys(copy_keys(keys, source, out)))
         }
@@ -197,11 +187,7 @@ fn copy_value(value: UiValue, source: &[u8], out: &mut UiMessageArena) -> UiValu
     }
 }
 
-fn copy_option_value(
-    value: UiOptionValue,
-    source: &[u8],
-    out: &mut UiMessageArena,
-) -> UiOptionValue {
+fn copy_option_value(value: UiOptionValue, source: &[u8], out: &mut UiMessageArena) -> UiOptionValue {
     match value.get() {
         Some(value) => UiOptionValue::some(copy_value(value, source, out)),
         None => UiOptionValue::none(),

@@ -8,9 +8,7 @@ use crate::parse::{FieldAttr, FieldSpec};
 
 /// Split authored fields into the parallel lists consumed by all shared field
 /// emitters.
-pub(super) fn field_parts(
-    fields: &[FieldSpec],
-) -> (Vec<&syn::Ident>, Vec<String>, Vec<&syn::Type>) {
+pub(super) fn field_parts(fields: &[FieldSpec]) -> (Vec<&syn::Ident>, Vec<String>, Vec<&syn::Type>) {
     let idents = fields.iter().map(|field| &field.ident).collect();
     let keys = fields.iter().map(|field| field.ident.to_string()).collect();
     let types = fields.iter().map(|field| &field.ty).collect();
@@ -74,11 +72,7 @@ pub(super) fn capture_fields(
 /// Emit the concrete type and authored-field bound probes. Scripts additionally
 /// require `Clone` for their ECS blob-column clone thunk; data types omit that
 /// probe because their records carry no clone thunk.
-pub(super) fn bound_assertions(
-    ident: &syn::Ident,
-    field_types: &[&syn::Type],
-    require_clone: bool,
-) -> TokenStream {
+pub(super) fn bound_assertions(ident: &syn::Ident, field_types: &[&syn::Type], require_clone: bool) -> TokenStream {
     let clone_declaration = require_clone.then(|| {
         quote! { fn __assert_clone<T: ::core::clone::Clone>() {} }
     });
@@ -112,18 +106,28 @@ pub(super) fn field_metadata(
     field_count: usize,
     fields: &[FieldSpec],
 ) -> TokenStream {
-    let metas = fields.iter().zip(field_keys).zip(field_types).map(|((field, key), ty)| {
-        let policy = if field.replicated {
-            let predict = field.predict;
-            let interpolate = field.interpolate;
-            quote!(::acacia_script_rs::__private::ReplicationPolicy::replicated(#predict, #interpolate))
-        } else {
-            quote!(::acacia_script_rs::__private::ReplicationPolicy::NONE)
-        };
-        let attributes = field.attributes.iter().map(field_attribute);
-        let former = &field.former_names;
-        field_meta(key, ty, &policy, &quote!(&[ #(#attributes),* ]), &quote!(&[ #(#former),* ]))
-    });
+    let metas = fields
+        .iter()
+        .zip(field_keys)
+        .zip(field_types)
+        .map(|((field, key), ty)| {
+            let policy = if field.replicated {
+                let predict = field.predict;
+                let interpolate = field.interpolate;
+                quote!(::acacia_script_rs::__private::ReplicationPolicy::replicated(#predict, #interpolate))
+            } else {
+                quote!(::acacia_script_rs::__private::ReplicationPolicy::NONE)
+            };
+            let attributes = field.attributes.iter().map(field_attribute);
+            let former = &field.former_names;
+            field_meta(
+                key,
+                ty,
+                &policy,
+                &quote!(&[ #(#attributes),* ]),
+                &quote!(&[ #(#former),* ]),
+            )
+        });
     quote! {
         static __ACACIA_FIELDS:
             [::acacia_script_rs::__private::FieldMeta; #field_count] = [#(#metas),*];

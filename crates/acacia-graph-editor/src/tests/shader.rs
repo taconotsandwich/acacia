@@ -1,7 +1,7 @@
 use acacia_editor_rs::EditorPluginSession;
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, DiagnosticSeverity, GraphDiagnostics, GraphDocument,
-    GraphId, GraphNode, GraphSchema, GraphSchemaProvider, descriptor,
+    ConnectionDecision, ConnectionEnd, DiagnosticSeverity, GraphDiagnostics, GraphDocument, GraphId, GraphNode,
+    GraphSchema, GraphSchemaProvider, descriptor,
 };
 use acacia_script_rs::editor::{EDITOR_DECLARATIONS, EditorDeclarationKind, EditorGraphSchema};
 use acacia_shader::{ShaderGraphDescriptorKeys as Keys, shader_graph_domain};
@@ -52,9 +52,7 @@ fn the_package_editor_declares_the_shader_graph_domain() {
     }));
     let session = EditorPluginSession::new(|_, _| Err("no host".into()));
 
-    let reply = session
-        .call("graphSchemas", &serde_json::Value::Null)
-        .unwrap();
+    let reply = session.call("graphSchemas", &serde_json::Value::Null).unwrap();
 
     assert_eq!(reply["failures"], serde_json::json!([]));
     let schemas: Vec<GraphSchema> = serde_json::from_value(reply["schemas"].clone()).unwrap();
@@ -110,17 +108,11 @@ fn the_schema_is_valid_and_offers_every_palette_node() {
 #[test]
 fn the_template_compiles_to_a_shader() {
     let schema = schema();
-    let template = schema
-        .template(&descriptor(UNLIT_TEMPLATE).unwrap().key)
-        .unwrap();
+    let template = schema.template(&descriptor(UNLIT_TEMPLATE).unwrap().key).unwrap();
     let document = template.instantiate("ShaderGraph");
 
     assert_ne!(document.id, template.document.id);
-    assert!(
-        !diagnostics(&document).has_errors(),
-        "{:?}",
-        diagnostics(&document)
-    );
+    assert!(!diagnostics(&document).has_errors(), "{:?}", diagnostics(&document));
 }
 
 #[test]

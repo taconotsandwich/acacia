@@ -21,10 +21,7 @@ fn fragment_world(path: &str, source: NodeFile) -> EditorState {
 fn instance_member_active_state_overrides_round_trip_and_revert() {
     let path = "crate.glb#node.acacia";
     let mut state = fragment_world(path, imported_fragment_node_file());
-    state.set_nodes(vec![imported_fragment_instance(
-        &Uuid::new_v4().to_string(),
-        path,
-    )]);
+    state.set_nodes(vec![imported_fragment_instance(&Uuid::new_v4().to_string(), path)]);
     let member = knob(&state).id;
     assert!(knob(&state).active);
 
@@ -60,10 +57,7 @@ fn instance_member_inactive_in_its_source_can_be_activated_and_reverted() {
             acacia_binary::Value::Table(acacia_binary::Table::new()),
         );
     let mut state = fragment_world(path, source);
-    state.set_nodes(vec![imported_fragment_instance(
-        &Uuid::new_v4().to_string(),
-        path,
-    )]);
+    state.set_nodes(vec![imported_fragment_instance(&Uuid::new_v4().to_string(), path)]);
     let member = knob(&state).id;
     assert!(!knob(&state).active);
 

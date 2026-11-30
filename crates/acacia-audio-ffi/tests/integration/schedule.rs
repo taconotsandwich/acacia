@@ -1,7 +1,5 @@
 use acacia_app::App;
-use acacia_audio::{
-    AudioConfig, AudioEventDefinition, AudioPlugin, AudioState, PlaybackState, VoiceId,
-};
+use acacia_audio::{AudioConfig, AudioEventDefinition, AudioPlugin, AudioState, PlaybackState, VoiceId};
 use acacia_audio_ffi::*;
 use acacia_core::AssetId;
 use acacia_loader::{AssetLoaderPlugin, Handle, UntypedHandle};
@@ -72,16 +70,8 @@ fn retained_schedule_handles_drive_play_and_stop_after_release() {
             ..Default::default()
         };
         let voice = play(asset, Some(&options)).unwrap();
-        let monitor = scope.with_mut(|world| {
-            world
-                .resource::<AudioState>()
-                .voice_monitor(VoiceId(voice))
-                .unwrap()
-        });
-        assert_eq!(
-            acacia_audio_voice_stop_at(voice, 1, stop, 0, 0),
-            StatusCode::Ok
-        );
+        let monitor = scope.with_mut(|world| world.resource::<AudioState>().voice_monitor(VoiceId(voice)).unwrap());
+        assert_eq!(acacia_audio_voice_stop_at(voice, 1, stop, 0, 0), StatusCode::Ok);
         assert_eq!(acacia_audio_clock_set_bpm(60.0), StatusCode::Ok);
         assert_eq!(sample(start), 24);
         assert_eq!(acacia_audio_schedule_release(start), StatusCode::Ok);
@@ -93,14 +83,8 @@ fn retained_schedule_handles_drive_play_and_stop_after_release() {
         scope.with_mut(|world| world.resource::<AudioState>().render(48).unwrap());
         assert_eq!(monitor.read().state, PlaybackState::Stopped);
         assert_eq!(monitor.read().dsp_sample, 96);
-        assert_eq!(
-            play_kept(asset, &options),
-            (StatusCode::InvalidArgument, 99)
-        );
-        assert_eq!(
-            acacia_audio_schedule_release(start),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(play_kept(asset, &options), (StatusCode::InvalidArgument, 99));
+        assert_eq!(acacia_audio_schedule_release(start), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
 }
@@ -139,10 +123,7 @@ fn schedule_rejects_invalid_input_and_cross_world_handles() {
             start_sample: handle,
             ..Default::default()
         };
-        assert_eq!(
-            play_kept(asset, &options),
-            (StatusCode::InvalidArgument, 99)
-        );
+        assert_eq!(play_kept(asset, &options), (StatusCode::InvalidArgument, 99));
         assert_eq!(acacia_audio_schedule_release(handle), StatusCode::Ok);
     })
     .expect("no world is bound");
@@ -158,9 +139,7 @@ fn quantized_schedule_drives_playback_after_handle_release_and_tempo_edit() {
     enter_world(&mut app.world, |scope| {
         for (kind, multiple) in [(0, 1), (255, 1), (4, 0), (24, 0)] {
             assert_eq!(
-                kept(99, |out| acacia_audio_clock_schedule_quantized(
-                    kind, multiple, out
-                )),
+                kept(99, |out| acacia_audio_clock_schedule_quantized(kind, multiple, out)),
                 (StatusCode::InvalidArgument, 99)
             );
         }
@@ -177,12 +156,7 @@ fn quantized_schedule_drives_playback_after_handle_release_and_tempo_edit() {
             ..Default::default()
         };
         let voice = play(make_audio_handle(), Some(&options)).unwrap();
-        let monitor = scope.with_mut(|world| {
-            world
-                .resource::<AudioState>()
-                .voice_monitor(VoiceId(voice))
-                .unwrap()
-        });
+        let monitor = scope.with_mut(|world| world.resource::<AudioState>().voice_monitor(VoiceId(voice)).unwrap());
         assert_eq!(acacia_audio_schedule_release(handle), StatusCode::Ok);
         assert_eq!(acacia_audio_clock_set_bpm(240.0), StatusCode::Ok);
         scope.with_mut(|world| world.resource::<AudioState>().render(11_999).unwrap());
@@ -219,10 +193,7 @@ name = "speech"
         release_asset_handle(asset).unwrap();
         assert_eq!(acacia_audio_event_start(event, 23, 1), StatusCode::Ok);
         let clip = make_audio_handle();
-        assert_eq!(
-            acacia_audio_event_set_programmer_clip(event, clip),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_event_set_programmer_clip(event, clip), StatusCode::Ok);
         release_asset_handle(clip).unwrap();
         event
     })

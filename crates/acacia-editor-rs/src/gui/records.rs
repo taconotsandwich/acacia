@@ -3,11 +3,10 @@
 //! own their text and write themselves into that arena when it does.
 
 use acacia_ui_api::{
-    UiBindingId, UiBindingUpdate, UiBool, UiCollectionChange, UiCollectionChangeData,
-    UiCollectionFieldId, UiCollectionFieldValue, UiCollectionInsert, UiCollectionKey,
-    UiCollectionMove, UiCollectionRecord, UiCollectionUpdate, UiKeywordId, UiLengthPercentage,
-    UiMessageWriter, UiOptionCollectionKey, UiPropertyValue, UiPropertyValueData, UiValue,
-    UiValueData,
+    UiBindingId, UiBindingUpdate, UiBool, UiCollectionChange, UiCollectionChangeData, UiCollectionFieldId,
+    UiCollectionFieldValue, UiCollectionInsert, UiCollectionKey, UiCollectionMove, UiCollectionRecord,
+    UiCollectionUpdate, UiKeywordId, UiLengthPercentage, UiMessageWriter, UiOptionCollectionKey, UiPropertyValue,
+    UiPropertyValueData, UiValue, UiValueData,
 };
 
 /// Stable identity of one record of a collection.
@@ -43,10 +42,7 @@ impl CollectionKey {
         })
     }
 
-    fn write_option(
-        key: Option<&Self>,
-        writer: &mut UiMessageWriter,
-    ) -> Result<UiOptionCollectionKey, String> {
+    fn write_option(key: Option<&Self>, writer: &mut UiMessageWriter) -> Result<UiOptionCollectionKey, String> {
         Ok(match key {
             Some(key) => UiOptionCollectionKey::some(key.write(writer)?),
             None => UiOptionCollectionKey::none(),
@@ -143,12 +139,12 @@ impl StyleValue {
             Self::Boolean(value) => UiPropertyValueData::Boolean(UiBool::new(*value)),
             Self::Integer(value) => UiPropertyValueData::Integer(*value),
             Self::Number(value) => UiPropertyValueData::Number(finite(*value)?),
-            Self::Pixels(value) => UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(
-                finite(f64::from(*value))? as f32,
-            )),
-            Self::Percent(value) => UiPropertyValueData::LengthPercentage(
-                UiLengthPercentage::percent(finite(f64::from(*value))? as f32),
-            ),
+            Self::Pixels(value) => {
+                UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(finite(f64::from(*value))? as f32))
+            }
+            Self::Percent(value) => {
+                UiPropertyValueData::LengthPercentage(UiLengthPercentage::percent(finite(f64::from(*value))? as f32))
+            }
             Self::Color(value) => UiPropertyValueData::Color(*value),
             Self::Text(value) => UiPropertyValueData::String(push_str(writer, value)?),
         }))
@@ -280,10 +276,7 @@ fn write_fields(
     writer.push_list(&fields).map_err(|error| error.to_string())
 }
 
-pub(super) fn push_str(
-    writer: &mut UiMessageWriter,
-    text: &str,
-) -> Result<acacia_ui_api::UiStringRef, String> {
+pub(super) fn push_str(writer: &mut UiMessageWriter, text: &str) -> Result<acacia_ui_api::UiStringRef, String> {
     writer.push_str(text).map_err(|error| error.to_string())
 }
 

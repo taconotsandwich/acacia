@@ -23,16 +23,11 @@ pub(super) fn validate(model: &ApiModel) -> Result<(), LoadError> {
             {
                 let base = super::strip_pointer(reference);
                 if let Some(dependency) = model.types.iter().find(|dependency| {
-                    dependency.name == base
-                        && !dependency.rust_module.is_empty()
-                        && dependency.rust_module != *module
+                    dependency.name == base && !dependency.rust_module.is_empty() && dependency.rust_module != *module
                 }) {
                     return Err(LoadError::InvalidRustOwner {
                         ty: ty.name.clone(),
-                        reason: format!(
-                            "{reference} requires consumer module {}",
-                            dependency.rust_module
-                        ),
+                        reason: format!("{reference} requires consumer module {}", dependency.rust_module),
                     });
                 }
             }
@@ -63,10 +58,7 @@ pub(super) fn validate(model: &ApiModel) -> Result<(), LoadError> {
         {
             let mut base = reference;
             loop {
-                if let Some(inner) = base
-                    .strip_prefix("*const ")
-                    .or_else(|| base.strip_prefix("*mut "))
-                {
+                if let Some(inner) = base.strip_prefix("*const ").or_else(|| base.strip_prefix("*mut ")) {
                     base = inner;
                 } else if let Some((inner, _)) = crate::type_size::parse_fixed_array(base) {
                     base = inner;
@@ -79,12 +71,9 @@ pub(super) fn validate(model: &ApiModel) -> Result<(), LoadError> {
             }
             let dependency = model.types.iter().find(|candidate| candidate.name == base);
             if !dependency.is_some_and(|dependency| {
-                dependency.kind == TypeKind::Primitive
-                    || (dependency.generate_ffi && dependency.rust_owner == *owner)
+                dependency.kind == TypeKind::Primitive || (dependency.generate_ffi && dependency.rust_owner == *owner)
             }) {
-                return Err(fail(format!(
-                    "{reference} must belong to {owner} or be primitive"
-                )));
+                return Err(fail(format!("{reference} must belong to {owner} or be primitive")));
             }
         }
     }

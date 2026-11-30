@@ -6,8 +6,7 @@ use acacia_image::{ImageLoader, Texture};
 use acacia_loader::{AssetLoader, Handle, LoadContext};
 use acacia_material::material::MaterialTextureSources;
 use acacia_material::{
-    Material, MaterialLoader, MaterialStore, PbrMaterial, PbrMaterialLoader, StylizedMaterial,
-    StylizedMaterialLoader,
+    Material, MaterialLoader, MaterialStore, PbrMaterial, PbrMaterialLoader, StylizedMaterial, StylizedMaterialLoader,
 };
 use acacia_render3d::components::{MaterialId, MeshRenderer3D};
 
@@ -126,9 +125,7 @@ fn hydrate_material_textures(
         if !dependencies.contains(&id) || handle.get().is_some() {
             continue;
         }
-        let image = decoded
-            .entry(id)
-            .or_insert_with(|| decode_texture(id, resolve_texture));
+        let image = decoded.entry(id).or_insert_with(|| decode_texture(id, resolve_texture));
         let Some(image) = image.as_ref() else {
             continue;
         };
@@ -140,10 +137,7 @@ fn hydrate_material_textures(
     loaded
 }
 
-fn decode_texture(
-    id: AssetId,
-    resolve_texture: impl Fn(AssetId) -> Option<Vec<u8>>,
-) -> Option<Texture> {
+fn decode_texture(id: AssetId, resolve_texture: impl Fn(AssetId) -> Option<Vec<u8>>) -> Option<Texture> {
     let bytes = resolve_texture(id)?;
     let mut ctx = LoadContext::new(id);
     ctx.extension = Some("acaciadata".to_string());
@@ -194,24 +188,18 @@ fn material_texture_handles(material: &dyn Material) -> Vec<Option<&Handle<Textu
 /// The returned dependencies are hydrated by [`hydrate_material_textures`] so
 /// the material's texture handles carry real images. Untextured materials (the
 /// scaffold default) return an empty dependency list and render unchanged.
-fn insert_material_from_bytes(
-    world: &mut World,
-    asset_id: AssetId,
-    bytes: &[u8],
-) -> Option<Vec<AssetId>> {
+fn insert_material_from_bytes(world: &mut World, asset_id: AssetId, bytes: &[u8]) -> Option<Vec<AssetId>> {
     let store = world.get_resource_mut::<MaterialStore>()?;
     let material_id = MaterialId(asset_id);
     let mut ctx = LoadContext::new(asset_id);
     let inserted = match material_type_header(bytes).as_deref() {
-        Some(type_name) if type_name == PbrMaterial::TYPE_NAME => {
-            match PbrMaterialLoader.load(bytes, &mut ctx) {
-                Ok(material) => {
-                    store.insert(material_id, material);
-                    true
-                }
-                Err(_) => false,
+        Some(type_name) if type_name == PbrMaterial::TYPE_NAME => match PbrMaterialLoader.load(bytes, &mut ctx) {
+            Ok(material) => {
+                store.insert(material_id, material);
+                true
             }
-        }
+            Err(_) => false,
+        },
         Some(type_name) if type_name == StylizedMaterial::TYPE_NAME => {
             match StylizedMaterialLoader.load(bytes, &mut ctx) {
                 Ok(material) => {
@@ -237,10 +225,7 @@ fn insert_material_from_bytes(
 /// Read the `type` envelope key from a compiled material artifact.
 fn material_type_header(bytes: &[u8]) -> Option<String> {
     let value = acacia_binary::binary_value::decode(bytes).ok()?;
-    value
-        .get("type")
-        .and_then(|value| value.as_str())
-        .map(str::to_string)
+    value.get("type").and_then(|value| value.as_str()).map(str::to_string)
 }
 
 #[cfg(test)]

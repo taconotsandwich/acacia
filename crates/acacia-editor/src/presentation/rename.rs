@@ -28,21 +28,13 @@ impl RenameSession {
         })
     }
 
-    pub fn asset_element<'a>(
-        snapshot: &'a crate::state::EditorPanelSnapshot,
-        asset: &str,
-    ) -> Option<&'a Self> {
+    pub fn asset_element<'a>(snapshot: &'a crate::state::EditorPanelSnapshot, asset: &str) -> Option<&'a Self> {
         snapshot.presentation.rename.as_ref().filter(|edit| {
-            edit.kind == RenameKind::AssetElement
-                && edit.project == snapshot.project_path
-                && edit.document == asset
+            edit.kind == RenameKind::AssetElement && edit.project == snapshot.project_path && edit.document == asset
         })
     }
 
     pub fn matches(&self, project: &str, document: &str, kind: RenameKind, target: &str) -> bool {
-        self.project == project
-            && self.document == document
-            && self.kind == kind
-            && self.target == target
+        self.project == project && self.document == document && self.kind == kind && self.target == target
     }
 }

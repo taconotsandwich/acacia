@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use acacia_core::AssetId;
 use acacia_material::{
-    MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor,
-    MaterialInstanceTexture, MaterialProperty, MaterialPropertyValue, MaterialShader,
+    MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture, MaterialProperty,
+    MaterialPropertyValue, MaterialShader,
 };
 use sha2::{Digest, Sha256};
 
@@ -44,9 +44,7 @@ pub(super) fn compile(
         .keys()
         .find(|name| !declared.contains(name.as_str()))
     {
-        return Err(format!(
-            "material instance overrides unknown property '{unknown}'"
-        ));
+        return Err(format!("material instance overrides unknown property '{unknown}'"));
     }
 
     let mut uniform_words = vec![0; shader.uniform_size as usize / 4];
@@ -73,78 +71,39 @@ fn compile_property(
     textures: &mut Vec<MaterialInstanceTexture>,
 ) -> Result<(), String> {
     match property {
-        MaterialProperty::Float {
-            name,
-            offset,
-            default,
-        } => write_words(
-            words,
-            *offset,
-            &[float_value(name, override_value, *default)?],
-        ),
-        MaterialProperty::Vec2 {
-            name,
-            offset,
-            default,
-        } => write_words(
-            words,
-            *offset,
-            &vector_value(name, override_value, default)?,
-        ),
-        MaterialProperty::Vec3 {
-            name,
-            offset,
-            default,
-        } => write_words(
-            words,
-            *offset,
-            &vector_value(name, override_value, default)?,
-        ),
-        MaterialProperty::Vec4 {
-            name,
-            offset,
-            default,
+        MaterialProperty::Float { name, offset, default } => {
+            write_words(words, *offset, &[float_value(name, override_value, *default)?])
         }
-        | MaterialProperty::Color {
-            name,
-            offset,
-            default,
-        } => write_words(
-            words,
-            *offset,
-            &vector_value(name, override_value, default)?,
-        ),
-        MaterialProperty::Sint {
-            name,
-            offset,
-            default,
-        } => {
+        MaterialProperty::Vec2 { name, offset, default } => {
+            write_words(words, *offset, &vector_value(name, override_value, default)?)
+        }
+        MaterialProperty::Vec3 { name, offset, default } => {
+            write_words(words, *offset, &vector_value(name, override_value, default)?)
+        }
+        MaterialProperty::Vec4 { name, offset, default } | MaterialProperty::Color { name, offset, default } => {
+            write_words(words, *offset, &vector_value(name, override_value, default)?)
+        }
+        MaterialProperty::Sint { name, offset, default } => {
             let value = match override_value {
                 None => *default,
-                Some(MaterialPropertyValue::Integer(value)) => i32::try_from(*value)
-                    .map_err(|_| format!("material property '{name}' is outside the i32 range"))?,
+                Some(MaterialPropertyValue::Integer(value)) => {
+                    i32::try_from(*value).map_err(|_| format!("material property '{name}' is outside the i32 range"))?
+                }
                 Some(_) => return Err(type_error(name, "a signed integer")),
             };
             write_words(words, *offset, &[value as u32])
         }
-        MaterialProperty::Uint {
-            name,
-            offset,
-            default,
-        } => {
+        MaterialProperty::Uint { name, offset, default } => {
             let value = match override_value {
                 None => *default,
-                Some(MaterialPropertyValue::Integer(value)) => u32::try_from(*value)
-                    .map_err(|_| format!("material property '{name}' is outside the u32 range"))?,
+                Some(MaterialPropertyValue::Integer(value)) => {
+                    u32::try_from(*value).map_err(|_| format!("material property '{name}' is outside the u32 range"))?
+                }
                 Some(_) => return Err(type_error(name, "an unsigned integer")),
             };
             write_words(words, *offset, &[value])
         }
-        MaterialProperty::Bool {
-            name,
-            offset,
-            default,
-        } => {
+        MaterialProperty::Bool { name, offset, default } => {
             let value = match override_value {
                 None => *default,
                 Some(MaterialPropertyValue::Bool(value)) => *value,
@@ -177,11 +136,7 @@ fn compile_property(
     }
 }
 
-fn float_value(
-    name: &str,
-    value: Option<&MaterialPropertyValue>,
-    default: f32,
-) -> Result<u32, String> {
+fn float_value(name: &str, value: Option<&MaterialPropertyValue>, default: f32) -> Result<u32, String> {
     let value = match value {
         None => default,
         Some(MaterialPropertyValue::Integer(value)) => checked_f32(name, *value as f64)?,
@@ -226,9 +181,7 @@ fn checked_f32(name: &str, value: f64) -> Result<f32, String> {
 
 fn write_words(words: &mut [u32], offset: u32, values: &[u32]) -> Result<(), String> {
     if !offset.is_multiple_of(4) {
-        return Err(format!(
-            "material uniform offset {offset} is not word aligned"
-        ));
+        return Err(format!("material uniform offset {offset} is not word aligned"));
     }
     let start = offset as usize / 4;
     let end = start + values.len();
@@ -246,11 +199,7 @@ fn type_error(name: &str, expected: &str) -> String {
     format!("material property '{name}' requires {expected}")
 }
 
-fn value_digest(
-    shader: &MaterialShader,
-    uniform_words: &[u32],
-    textures: &[MaterialInstanceTexture],
-) -> [u8; 32] {
+fn value_digest(shader: &MaterialShader, uniform_words: &[u32], textures: &[MaterialInstanceTexture]) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hash_field(&mut hasher, b"acacia-material-instance-values-v1");
     hash_field(&mut hasher, &shader.descriptor_digest);

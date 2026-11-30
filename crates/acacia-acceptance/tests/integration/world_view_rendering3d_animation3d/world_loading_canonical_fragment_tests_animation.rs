@@ -107,12 +107,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
             settings: NodeSettings::default(),
         },
         nodes: vec![
-            node_3d(
-                FRAGMENT_ROOT_SOURCE_ID,
-                "animated",
-                None,
-                acacia_binary::Table::new(),
-            ),
+            node_3d(FRAGMENT_ROOT_SOURCE_ID, "animated", None, acacia_binary::Table::new()),
             node_3d(
                 CONTROLLER_SOURCE_ID,
                 "Controller",
@@ -149,10 +144,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
             format_version: 1,
             settings: NodeSettings::default(),
         },
-        nodes: vec![
-            node_3d(0x1, "Root", None, acacia_binary::Table::new()),
-            instance,
-        ],
+        nodes: vec![node_3d(0x1, "Root", None, acacia_binary::Table::new()), instance],
     };
 
     let mut renderer = ViewportRenderer::new(64, 64);
@@ -241,9 +233,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         "acacia.animation3d.animationclip3d",
         &acacia_animation3d::asset_codec::encode(&replacement_clip).unwrap(),
     );
-    renderer
-        .refresh_imported_assets(&[skeleton_id, clip_id], &[])
-        .unwrap();
+    renderer.refresh_imported_assets(&[skeleton_id, clip_id], &[]).unwrap();
 
     assert_eq!(
         renderer

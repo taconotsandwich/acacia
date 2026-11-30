@@ -8,11 +8,7 @@
 //! stay with the packages that own those features.
 
 /// Read a `u32` setting, falling back to `default` when the key is absent.
-pub fn setting_u32(
-    settings: &acacia_binary::Table,
-    key: &str,
-    default: u32,
-) -> Result<u32, String> {
+pub fn setting_u32(settings: &acacia_binary::Table, key: &str, default: u32) -> Result<u32, String> {
     let Some(value) = settings.get(key) else {
         return Ok(default);
     };
@@ -28,11 +24,7 @@ pub fn setting_u32(
 
 /// Read an `f32` setting, accepting an integer or float, falling back to
 /// `default` when the key is absent.
-pub fn setting_f32(
-    settings: &acacia_binary::Table,
-    key: &str,
-    default: f32,
-) -> Result<f32, String> {
+pub fn setting_f32(settings: &acacia_binary::Table, key: &str, default: f32) -> Result<f32, String> {
     let Some(value) = settings.get(key) else {
         return Ok(default);
     };
@@ -47,11 +39,7 @@ pub fn setting_f32(
 }
 
 /// Read a `bool` setting, falling back to `default` when the key is absent.
-pub fn setting_bool(
-    settings: &acacia_binary::Table,
-    key: &str,
-    default: bool,
-) -> Result<bool, String> {
+pub fn setting_bool(settings: &acacia_binary::Table, key: &str, default: bool) -> Result<bool, String> {
     let Some(value) = settings.get(key) else {
         return Ok(default);
     };
@@ -63,10 +51,7 @@ pub fn setting_bool(
 
 /// Read an optional string setting; an absent key or an empty string yields
 /// `None`.
-pub fn setting_string(
-    settings: &acacia_binary::Table,
-    key: &str,
-) -> Result<Option<String>, String> {
+pub fn setting_string(settings: &acacia_binary::Table, key: &str) -> Result<Option<String>, String> {
     let Some(value) = settings.get(key) else {
         return Ok(None);
     };
@@ -81,12 +66,7 @@ pub fn setting_string(
 }
 
 /// Read a `u32` setting and require it to be at least `min`.
-pub fn setting_u32_at_least(
-    settings: &acacia_binary::Table,
-    key: &str,
-    default: u32,
-    min: u32,
-) -> Result<u32, String> {
+pub fn setting_u32_at_least(settings: &acacia_binary::Table, key: &str, default: u32, min: u32) -> Result<u32, String> {
     let value = setting_u32(settings, key, default)?;
     if value < min {
         return Err(format!("setting \"{key}\" must be at least {min}"));
@@ -110,11 +90,7 @@ pub fn setting_u32_in_range(
 }
 
 /// Read an `f32` setting and require it to be strictly greater than zero.
-pub fn setting_positive_f32(
-    settings: &acacia_binary::Table,
-    key: &str,
-    default: f32,
-) -> Result<f32, String> {
+pub fn setting_positive_f32(settings: &acacia_binary::Table, key: &str, default: f32) -> Result<f32, String> {
     let value = setting_f32(settings, key, default)?;
     if value <= 0.0 {
         return Err(format!("setting \"{key}\" must be greater than zero"));
@@ -123,11 +99,7 @@ pub fn setting_positive_f32(
 }
 
 /// Read an `f32` setting and require it to be non-negative.
-pub fn setting_non_negative_f32(
-    settings: &acacia_binary::Table,
-    key: &str,
-    default: f32,
-) -> Result<f32, String> {
+pub fn setting_non_negative_f32(settings: &acacia_binary::Table, key: &str, default: f32) -> Result<f32, String> {
     let value = setting_f32(settings, key, default)?;
     if value < 0.0 {
         return Err(format!("setting \"{key}\" must be non-negative"));

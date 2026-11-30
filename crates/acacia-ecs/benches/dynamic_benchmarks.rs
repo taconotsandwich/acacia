@@ -8,10 +8,7 @@ use criterion::{BatchSize, Criterion};
 
 use super::helpers::{Blob, Health, Position, Team, Velocity};
 
-fn bench_structural_spawning(
-    c: &mut Criterion<acacia_benchmark_support::Instructions>,
-    sample_bias: u32,
-) {
+fn bench_structural_spawning(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     let mut group = c.benchmark_group("structural_spawn_10k");
     group.sample_size(20);
 
@@ -74,10 +71,7 @@ fn bench_structural_spawning(
     group.finish();
 }
 
-fn bench_dynamic_component(
-    c: &mut Criterion<acacia_benchmark_support::Instructions>,
-    sample_bias: u32,
-) {
+fn bench_dynamic_component(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     let mut group = c.benchmark_group("dynamic_component_10k");
     group.sample_size(20);
     let layout = Layout::from_size_align(32, 8).unwrap();
@@ -88,13 +82,9 @@ fn bench_dynamic_component(
             || {
                 let mut world = World::new();
                 world.register_component::<Position>("Position");
-                world.component_registry_mut().register_by_id(
-                    insert_id,
-                    layout,
-                    None,
-                    None,
-                    "DynamicBlob",
-                );
+                world
+                    .component_registry_mut()
+                    .register_by_id(insert_id, layout, None, None, "DynamicBlob");
                 let mut entities = Vec::with_capacity(10_000);
                 for index in 0..10_000u32 {
                     let entity = world.spawn();
@@ -114,9 +104,7 @@ fn bench_dynamic_component(
                 for (index, entity) in entities.into_iter().enumerate() {
                     let byte = (u32::try_from(index).unwrap() + sample_bias) as u8;
                     let blob = Blob([byte; 32]);
-                    world
-                        .add_component_by_id(entity, insert_id, &blob.0)
-                        .unwrap();
+                    world.add_component_by_id(entity, insert_id, &blob.0).unwrap();
                 }
                 std::hint::black_box(world)
             },
@@ -142,9 +130,7 @@ fn bench_dynamic_component(
             },
         );
         let blob = Blob([(index + sample_bias) as u8; 32]);
-        read_world
-            .add_component_by_id(entity, read_id, &blob.0)
-            .unwrap();
+        read_world.add_component_by_id(entity, read_id, &blob.0).unwrap();
         read_entities.push(entity);
     }
     criterion_case!(group, "ecs.dynamic-component.read-10k", |b| {
@@ -189,9 +175,7 @@ fn bench_dynamic_component(
                         },
                     );
                     let blob = ManuallyDrop::new(Blob([(index + sample_bias) as u8; 32]));
-                    world
-                        .add_component_by_id(entity, despawn_id, &blob.0)
-                        .unwrap();
+                    world.add_component_by_id(entity, despawn_id, &blob.0).unwrap();
                     entities.push(entity);
                 }
                 (world, entities)
@@ -212,13 +196,9 @@ fn bench_dynamic_component(
     let clone_fn = Some(CloneFn::new(layout, |source, destination| {
         destination.copy_from_slice(source);
     }));
-    snapshot_world.component_registry_mut().register_by_id(
-        snapshot_id,
-        layout,
-        None,
-        clone_fn,
-        "DynamicBlob",
-    );
+    snapshot_world
+        .component_registry_mut()
+        .register_by_id(snapshot_id, layout, None, clone_fn, "DynamicBlob");
     for index in 0..10_000u32 {
         let entity = snapshot_world.spawn();
         snapshot_world.insert(

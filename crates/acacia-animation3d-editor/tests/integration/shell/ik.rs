@@ -43,10 +43,7 @@ fn a_chain_is_authored_from_the_panel_with_each_problem_named_until_it_solves() 
     let mut panel = Panel::new();
     panel.open(panel.chain);
     assert!(
-        panel
-            .issues()
-            .iter()
-            .any(|issue| issue.contains("skeleton")),
+        panel.issues().iter().any(|issue| issue.contains("skeleton")),
         "{:?}",
         panel.issues()
     );
@@ -56,20 +53,12 @@ fn a_chain_is_authored_from_the_panel_with_each_problem_named_until_it_solves() 
     let view = panel.view();
     assert_eq!(view.skeleton.unwrap().to_string(), skeleton);
     assert_eq!(view.bones.unwrap().bones.len(), 2);
-    assert!(
-        !panel
-            .issues()
-            .iter()
-            .any(|issue| issue.contains("skeleton"))
-    );
+    assert!(!panel.issues().iter().any(|issue| issue.contains("skeleton")));
 
     let bones = Keys::PROPERTY_BONE_CHAIN;
     panel.press_row(bones, "ik-add");
     assert!(
-        panel
-            .issues()
-            .iter()
-            .any(|issue| issue.contains("two bones")),
+        panel.issues().iter().any(|issue| issue.contains("two bones")),
         "{:?}",
         panel.issues()
     );
@@ -98,10 +87,7 @@ fn a_chain_is_authored_from_the_panel_with_each_problem_named_until_it_solves() 
     assert_eq!(panel.text_of(panel.row(target, "ik-pick")), "None");
     panel.press_row(target, "ik-new-variable");
     let saved = panel.saved();
-    let created = saved
-        .variables
-        .iter()
-        .find(|variable| variable.id != panel.weight);
+    let created = saved.variables.iter().find(|variable| variable.id != panel.weight);
     let created = created.unwrap();
     assert_eq!(panel.value(target), created.id.to_string());
     assert_eq!(panel.text_of(panel.row(target, "ik-pick")), created.name);
@@ -123,11 +109,7 @@ fn a_chain_is_authored_from_the_panel_with_each_problem_named_until_it_solves() 
     assert_eq!(pose.bones, vec![0, 1]);
     assert_eq!(pose.handles.len(), 1);
     assert_eq!(pose.handles[0].variable, created.id);
-    assert_eq!(
-        pose.handles[0].position,
-        [0.0, 1.0, 0.0],
-        "the bone it follows"
-    );
+    assert_eq!(pose.handles[0].position, [0.0, 1.0, 0.0], "the bone it follows");
 
     // None is on offer only where the field may stay empty.
     panel.press_row(target, "ik-pick");
@@ -184,10 +166,7 @@ fn effectors_and_bone_limits_are_added_edited_and_removed_from_the_panel() {
     panel.open(panel.body);
     panel.choose_skeleton();
     assert!(
-        panel
-            .issues()
-            .iter()
-            .any(|issue| issue.contains("effector")),
+        panel.issues().iter().any(|issue| issue.contains("effector")),
         "{:?}",
         panel.issues()
     );
@@ -206,14 +185,8 @@ fn effectors_and_bone_limits_are_added_edited_and_removed_from_the_panel() {
         panel.text_of(panel.row(&format!("{effector}/bone_index"), "ik-pick")),
         "joint"
     );
-    panel.press_row(
-        &format!("{effector}/target_position_param"),
-        "ik-new-variable",
-    );
-    panel.press_row(
-        &format!("{effector}/target_rotation_param"),
-        "ik-new-variable",
-    );
+    panel.press_row(&format!("{effector}/target_position_param"), "ik-new-variable");
+    panel.press_row(&format!("{effector}/target_rotation_param"), "ik-new-variable");
     assert_eq!(panel.issues(), Vec::<String>::new());
     let view = panel.view();
     assert_eq!(view.pose.expect("the effector solves").handles.len(), 1);
@@ -248,11 +221,7 @@ fn a_node_the_preview_cannot_solve_in_full_says_so() {
     assert!(!panel.shown(panel.element("ik-limit")));
     panel.select(panel.foot);
     assert!(panel.shown(panel.element("ik-limit")));
-    assert!(
-        panel.text("ik-limit").contains("physics"),
-        "{}",
-        panel.text("ik-limit")
-    );
+    assert!(panel.text("ik-limit").contains("physics"), "{}", panel.text("ik-limit"));
     panel.finish();
 }
 

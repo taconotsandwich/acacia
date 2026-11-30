@@ -5,9 +5,7 @@ use std::time::Duration;
 use acacia_rhi::SharedTextureMemory;
 
 use crate::FrameDescriptor;
-use crate::frame_handles::{
-    FRAME_HANDLES_ENV, FrameHandleReceiver, FrameHandleSender, SharedFrameSlots,
-};
+use crate::frame_handles::{FRAME_HANDLES_ENV, FrameHandleReceiver, FrameHandleSender, SharedFrameSlots};
 
 /// Marks this test binary, started again by a test here, as the child.
 const CHILD_ENV: &str = "ACACIA_FRAME_HANDLES_TEST_CHILD";
@@ -18,13 +16,7 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 fn child_command() -> Command {
     let mut command = Command::new(std::env::current_exe().expect("the test binary"));
     command
-        .args([
-            CHILD_TEST,
-            "--exact",
-            "--ignored",
-            "--nocapture",
-            "--test-threads=1",
-        ])
+        .args([CHILD_TEST, "--exact", "--ignored", "--nocapture", "--test-threads=1"])
         .env(CHILD_ENV, "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -53,9 +45,7 @@ fn shared(generation: u64, memories: Vec<SharedTextureMemory>) -> SharedFrameSlo
 }
 
 fn layouts(prefix: &str) -> Vec<Vec<u8>> {
-    (0..3)
-        .map(|index| format!("{prefix}-{index}").into_bytes())
-        .collect()
+    (0..3).map(|index| format!("{prefix}-{index}").into_bytes()).collect()
 }
 
 #[test]
@@ -72,17 +62,11 @@ fn the_child_side_of_a_frame_handle_test() {
         .expect("receive generation 2");
     assert_eq!(slots.descriptor.generation(), 2);
     for memory in &slots.memories {
-        println!(
-            "frame-handles: layout {}",
-            String::from_utf8_lossy(&memory.layout)
-        );
+        println!("frame-handles: layout {}", String::from_utf8_lossy(&memory.layout));
     }
     platform::report_memories(slots.memories);
     let late = receiver
-        .receive(
-            FrameDescriptor::new(3, 64, 32).unwrap(),
-            Duration::from_millis(300),
-        )
+        .receive(FrameDescriptor::new(3, 64, 32).unwrap(), Duration::from_millis(300))
         .expect_err("nothing was sent for generation 3");
     println!("frame-handles: generation 3 {:?}", late.kind());
 }
@@ -126,8 +110,7 @@ fn a_process_started_without_a_channel_has_none() {
 
 #[test]
 fn more_slots_than_a_ring_holds_are_refused() {
-    let mut sender =
-        FrameHandleSender::for_child(&mut Command::new("true")).expect("a frame handle channel");
+    let mut sender = FrameHandleSender::for_child(&mut Command::new("true")).expect("a frame handle channel");
     let slots = platform::Slots::new();
     let mut memories = slots.memories(&layouts("slot"));
     memories.push(memories[0].try_clone().expect("clone a slot memory"));
@@ -149,10 +132,7 @@ fn a_hello_from_another_process_than_the_child_is_refused() {
     let slots = platform::Slots::new();
 
     let refused = sender
-        .send(
-            &shared(2, slots.memories(&layouts("layout"))),
-            Duration::from_secs(2),
-        )
+        .send(&shared(2, slots.memories(&layouts("layout"))), Duration::from_secs(2))
         .expect_err("the child's hello is not this process's");
 
     assert_eq!(refused.kind(), io::ErrorKind::TimedOut);
@@ -191,9 +171,7 @@ mod platform {
                 .zip(layouts)
                 .map(|(file, layout)| SharedTextureMemory {
                     layout: layout.clone(),
-                    handle: SharedMemoryHandle::Fd(OwnedFd::from(
-                        file.try_clone().expect("a second descriptor"),
-                    )),
+                    handle: SharedMemoryHandle::Fd(OwnedFd::from(file.try_clone().expect("a second descriptor"))),
                 })
                 .collect()
         }
@@ -207,8 +185,7 @@ mod platform {
             let mut file = File::from(fd);
             file.rewind().expect("rewind a slot file");
             let mut contents = String::new();
-            file.read_to_string(&mut contents)
-                .expect("read a slot file");
+            file.read_to_string(&mut contents).expect("read a slot file");
             println!("frame-handles: holds {contents}");
         }
         // The editor's end of the pair must not have come along.
@@ -247,9 +224,8 @@ mod platform {
     use mach2::kern_return::KERN_SUCCESS;
     use mach2::mach_port::{mach_port_allocate, mach_port_insert_right, mach_port_mod_refs};
     use mach2::message::{
-        MACH_MSG_SUCCESS, MACH_MSG_TYPE_COPY_SEND, MACH_MSG_TYPE_MAKE_SEND, MACH_MSGH_BITS,
-        MACH_RCV_MSG, MACH_RCV_TIMEOUT, MACH_SEND_MSG, MACH_SEND_TIMEOUT, mach_msg,
-        mach_msg_header_t, mach_msg_trailer_t,
+        MACH_MSG_SUCCESS, MACH_MSG_TYPE_COPY_SEND, MACH_MSG_TYPE_MAKE_SEND, MACH_MSGH_BITS, MACH_RCV_MSG,
+        MACH_RCV_TIMEOUT, MACH_SEND_MSG, MACH_SEND_TIMEOUT, mach_msg, mach_msg_header_t, mach_msg_trailer_t,
     };
     use mach2::port::{MACH_PORT_NULL, MACH_PORT_RIGHT_RECEIVE, mach_port_t};
     use mach2::traps::mach_task_self;
@@ -274,9 +250,8 @@ mod platform {
                     .map(|_| {
                         let mut port = MACH_PORT_NULL;
                         // SAFETY: allocates a receive right into `port`.
-                        let status = unsafe {
-                            mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &mut port)
-                        };
+                        let status =
+                            unsafe { mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &mut port) };
                         assert_eq!(status, KERN_SUCCESS);
                         port
                     })
@@ -291,21 +266,13 @@ mod platform {
                 .map(|(&port, layout)| {
                     // SAFETY: makes one send right from the receive right
                     // this test holds.
-                    let status = unsafe {
-                        mach_port_insert_right(
-                            mach_task_self(),
-                            port,
-                            port,
-                            MACH_MSG_TYPE_MAKE_SEND,
-                        )
-                    };
+                    let status =
+                        unsafe { mach_port_insert_right(mach_task_self(), port, port, MACH_MSG_TYPE_MAKE_SEND) };
                     assert_eq!(status, KERN_SUCCESS);
                     SharedTextureMemory {
                         layout: layout.clone(),
                         // SAFETY: the reference inserted just above.
-                        handle: SharedMemoryHandle::MachPort(unsafe {
-                            MachSendRight::from_raw(port)
-                        }),
+                        handle: SharedMemoryHandle::MachPort(unsafe { MachSendRight::from_raw(port) }),
                     }
                 })
                 .collect()
@@ -376,8 +343,6 @@ mod platform {
     }
 
     pub(super) fn expected_reports() -> Vec<String> {
-        (0..3)
-            .map(|index| format!("sent through slot {index}: true"))
-            .collect()
+        (0..3).map(|index| format!("sent through slot {index}: true")).collect()
     }
 }

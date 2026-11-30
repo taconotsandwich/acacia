@@ -23,10 +23,7 @@ impl<H: ControlHost> acacia_ecs::Resource for AudioProcessors<H> {}
 
 impl<H: ControlHost> AudioProcessors<H> {
     pub fn new(memory: &AudioMemory) -> Result<Self, AudioError> {
-        let storage = memory.reserve(
-            AudioMemoryCategory::Dsp,
-            arc_storage_bytes::<Shared<H>>() as u64,
-        )?;
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, arc_storage_bytes::<Shared<H>>() as u64)?;
         Ok(Self(Arc::new(Shared {
             registry: Mutex::new(AudioProcessorRegistry::default()),
             _storage: storage,
@@ -46,14 +43,11 @@ impl<H: ControlHost> AudioProcessors<H> {
         Ok(slot.get().expect("processor registry initialized"))
     }
 
-    pub fn dsp(
-        &self,
-        name: &str,
-    ) -> Result<acacia_audio_dsp::processor::NativeDspFactory, AudioError> {
+    pub fn dsp(&self, name: &str) -> Result<acacia_audio_dsp::processor::NativeDspFactory, AudioError> {
         let registry = self.lock();
-        let id = registry.find(name).ok_or_else(|| {
-            acacia_audio_dsp::processor::invalid("unknown or unregistered processor")
-        })?;
+        let id = registry
+            .find(name)
+            .ok_or_else(|| acacia_audio_dsp::processor::invalid("unknown or unregistered processor"))?;
         registry.get(id)?.dsp().cloned()
     }
 

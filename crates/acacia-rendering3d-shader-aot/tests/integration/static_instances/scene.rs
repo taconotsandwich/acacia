@@ -21,22 +21,10 @@ impl Scene {
         };
         let shaders = acacia_shader_aot::build_shader_library(
             &[
-                (
-                    "acacia-material",
-                    acacia_material::shader_registry::SHADER_VARIANT_SETS,
-                ),
-                (
-                    "acacia-light3d",
-                    acacia_light3d::shader_registry::VARIANT_SETS,
-                ),
-                (
-                    "acacia-render3d",
-                    acacia_render3d::shader_registry::VARIANT_SETS,
-                ),
-                (
-                    "acacia-render",
-                    acacia_render::shader_registry::VARIANT_SETS,
-                ),
+                ("acacia-material", acacia_material::shader_registry::SHADER_VARIANT_SETS),
+                ("acacia-light3d", acacia_light3d::shader_registry::VARIANT_SETS),
+                ("acacia-render3d", acacia_render3d::shader_registry::VARIANT_SETS),
+                ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
                 ("acacia-post", acacia_post::shader_registry::VARIANT_SETS),
             ],
             &[backend],
@@ -55,8 +43,7 @@ impl Scene {
             width: SIZE,
             height: SIZE,
         });
-        app.world
-            .register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         app.world.register_component::<RenderLayers>("RenderLayers");
         let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
             .with_debug_readback()
@@ -115,28 +102,24 @@ impl Scene {
     pub(super) fn insert(&mut self, offset: f32) {
         // A sentinel before the drawn range catches a lost first-instance offset.
         let instances = [100.0, -2.0, 0.0, 2.0].map(|x| InstanceData {
-            model_matrix: Mat4::from_translation(Vec3::new(x + offset, 0.0, 0.0))
-                .to_cols_array_2d(),
+            model_matrix: Mat4::from_translation(Vec3::new(x + offset, 0.0, 0.0)).to_cols_array_2d(),
             entity_index: self.owner.entity.index(),
             ..InstanceData::zeroed()
         });
-        self.app
-            .world
-            .resource_mut::<StaticInstanceBatches>()
-            .insert(
-                self.owner,
-                instances.to_vec(),
-                vec![StaticInstanceBatch {
-                    mesh: self.mesh.clone(),
-                    material: self.material,
-                    range: InstanceRange { first: 1, count: 3 },
-                    bounds: BoundingBox {
-                        min: [offset - 2.5, -0.5, -0.5],
-                        max: [offset + 2.5, 0.5, 0.5],
-                    },
-                    casts_shadows: true,
-                }],
-            );
+        self.app.world.resource_mut::<StaticInstanceBatches>().insert(
+            self.owner,
+            instances.to_vec(),
+            vec![StaticInstanceBatch {
+                mesh: self.mesh.clone(),
+                material: self.material,
+                range: InstanceRange { first: 1, count: 3 },
+                bounds: BoundingBox {
+                    min: [offset - 2.5, -0.5, -0.5],
+                    max: [offset + 2.5, 0.5, 0.5],
+                },
+                casts_shadows: true,
+            }],
+        );
     }
 
     pub(super) fn render(&mut self, gpu: &GpuDevice) -> Vec<u8> {
@@ -211,9 +194,7 @@ pub(super) fn assert_colored_pixels(pixels: &[u8], positions: &[u32], channel: u
         let got = pixel(pixels, x);
         assert!(
             got[channel] > 64
-                && (0..3).all(|other| {
-                    other == channel || u16::from(got[channel]) > u16::from(got[other]) + 32
-                }),
+                && (0..3).all(|other| { other == channel || u16::from(got[channel]) > u16::from(got[other]) + 32 }),
             "instance at {x}: {got:?}; middle row: {:?}",
             (0..SIZE)
                 .filter_map(|column| {

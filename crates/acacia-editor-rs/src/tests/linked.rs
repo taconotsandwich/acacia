@@ -60,18 +60,13 @@ fn a_linked_session_dispatches_operations_until_it_shuts_down() {
     let requests = Rc::new(RefCell::new(Vec::new()));
     let linked = LinkedEditorSession::default();
     let chosen = plugins(&[PLUGIN]);
-    linked
-        .initialize(&chosen, None, &Value::Null, host(&requests))
-        .unwrap();
+    linked.initialize(&chosen, None, &Value::Null, host(&requests)).unwrap();
     let error = linked
         .initialize(&chosen, None, &Value::Null, host(&requests))
         .unwrap_err();
     assert!(error.contains("already initialized"), "{error}");
 
-    assert_eq!(
-        linked.call("hasCommand", &json!("fixture.next")).unwrap(),
-        true
-    );
+    assert_eq!(linked.call("hasCommand", &json!("fixture.next")).unwrap(), true);
     let selection = json!({"kind": "selectionChanged", "previous": [], "current": ["node"]});
     assert_eq!(linked.call("event", &selection).unwrap(), json!([]));
     assert_eq!(CALLS.lock().unwrap().last().unwrap(), "selection");
@@ -83,9 +78,7 @@ fn a_linked_session_dispatches_operations_until_it_shuts_down() {
     assert_eq!(linked.shutdown(), json!([]));
 
     CALLS.lock().unwrap().clear();
-    linked
-        .initialize(&chosen, None, &Value::Null, host(&requests))
-        .unwrap();
+    linked.initialize(&chosen, None, &Value::Null, host(&requests)).unwrap();
     assert_eq!(*CALLS.lock().unwrap(), ["first", "loaded", "linked"]);
 }
 
@@ -96,12 +89,7 @@ fn a_malformed_window_state_leaves_the_linked_session_stopped() {
     let requests = Rc::new(RefCell::new(Vec::new()));
     let linked = LinkedEditorSession::default();
     let error = linked
-        .initialize(
-            &plugins(&[PLUGIN]),
-            None,
-            &json!({"windows": false}),
-            host(&requests),
-        )
+        .initialize(&plugins(&[PLUGIN]), None, &json!({"windows": false}), host(&requests))
         .unwrap_err();
     assert!(error.contains("sequence"), "{error}");
     assert!(!linked.is_running());
@@ -117,20 +105,12 @@ fn a_linked_session_runs_only_the_plugins_it_starts_with() {
     let linked = LinkedEditorSession::default();
     let other = plugins(&["another_package_editor"]);
 
-    let failures = linked
-        .initialize(&other, None, &Value::Null, host(&requests))
-        .unwrap();
+    let failures = linked.initialize(&other, None, &Value::Null, host(&requests)).unwrap();
     assert_eq!(failures, json!([]));
     assert!(CALLS.lock().unwrap().is_empty(), "no hook of {PLUGIN} ran");
     assert!(requests.borrow().is_empty(), "no tool of {PLUGIN} enabled");
-    assert_eq!(
-        linked.call("hasTool", &json!("fixture.paint")).unwrap(),
-        false
-    );
-    assert_eq!(
-        linked.call("hasCommand", &json!("fixture.next")).unwrap(),
-        false
-    );
+    assert_eq!(linked.call("hasTool", &json!("fixture.paint")).unwrap(), false);
+    assert_eq!(linked.call("hasCommand", &json!("fixture.next")).unwrap(), false);
     assert_eq!(linked.shutdown(), json!([]));
     assert!(requests.borrow().is_empty(), "no tool of {PLUGIN} disabled");
 }
@@ -189,10 +169,7 @@ fn only_the_chosen_plugins_package_assets_resolve() {
     let uri = "package://fixture-package/ui/panel.html";
     let linked = LinkedEditorSession::default();
     let chosen = plugins(&[PLUGIN]);
-    assert_eq!(
-        linked.package_asset(&chosen, uri).unwrap(),
-        b"compiled panel"
-    );
+    assert_eq!(linked.package_asset(&chosen, uri).unwrap(), b"compiled panel");
     for missing in [
         "package://fixture-package/ui/other.html",
         "package://another-package/ui/panel.html",

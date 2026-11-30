@@ -52,11 +52,7 @@ impl DescriptorFieldGroup for ListenerGainKey {
             .map(|volume| volume as f32)
             .ok_or_else(|| field_error(component, field, "must be a float"))?;
         if !gain.is_finite() || gain < 0.0 {
-            return Err(field_error(
-                component,
-                field,
-                "must be finite and non-negative",
-            ));
+            return Err(field_error(component, field, "must be finite and non-negative"));
         }
         Ok(gain)
     }

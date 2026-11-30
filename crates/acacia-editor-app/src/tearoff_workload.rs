@@ -51,8 +51,7 @@ pub struct TearoffWorkload {
 impl TearoffWorkload {
     pub fn new(document: &[u8]) -> Self {
         let (_, session) = acacia_editor_host::project_init::empty_editor().unwrap();
-        let thread =
-            driver::service_thread(session, acacia_editor::dock::controller::DockState::new());
+        let thread = driver::service_thread(session, acacia_editor::dock::controller::DockState::new());
         let (app, thread, _) = driver::fixture_with_document(
             thread,
             |app| {
@@ -71,9 +70,8 @@ impl TearoffWorkload {
         for trial in 0..2 {
             observed(TearoffEvent::Trial(trial));
             observed(TearoffEvent::Begin(TearoffPhase::CreateCanvas));
-            let (window, canvas) =
-                crate::native_windows::create_canvas_window(&mut self.app.world, "Log")
-                    .expect("create the secondary canvas");
+            let (window, canvas) = crate::native_windows::create_canvas_window(&mut self.app.world, "Log")
+                .expect("create the secondary canvas");
             observed(TearoffEvent::End(TearoffPhase::CreateCanvas));
             self.configure_secondary(window);
             observed(TearoffEvent::Begin(TearoffPhase::AttachScripts));
@@ -91,15 +89,8 @@ impl TearoffWorkload {
                 observed(TearoffEvent::Begin(TearoffPhase::Render));
                 self.app.run_frame(FrameExecution::RenderOnly);
                 observed(TearoffEvent::End(TearoffPhase::Render));
-                self.app
-                    .world
-                    .resource_mut::<WindowCommands>()
-                    .queue
-                    .clear();
-                let store = self
-                    .app
-                    .world
-                    .resource::<acacia_ui_mount::UiDocumentStore>();
+                self.app.world.resource_mut::<WindowCommands>().queue.clear();
+                let store = self.app.world.resource::<acacia_ui_mount::UiDocumentStore>();
                 let document = store.get(canvas);
                 let chrome = document.is_some_and(|document| {
                     document
@@ -109,11 +100,7 @@ impl TearoffWorkload {
                 let laid_out = document
                     .and_then(|document| document.layout_rect(document.root()))
                     .is_some_and(|rect| rect.width > 0.0 && rect.height > 0.0);
-                let entries = &self
-                    .app
-                    .world
-                    .resource::<acacia_ui_paint::UiOverlayDrawList>()
-                    .entries;
+                let entries = &self.app.world.resource::<acacia_ui_paint::UiOverlayDrawList>().entries;
                 let batches = |target| {
                     entries
                         .iter()
@@ -137,16 +124,10 @@ impl TearoffWorkload {
     }
 
     fn configure_secondary(&mut self, window: WindowId) {
-        self.app
-            .world
-            .resource_mut::<WindowCommands>()
-            .queue
-            .clear();
+        self.app.world.resource_mut::<WindowCommands>().queue.clear();
         let mut frame = self.app.world.resource::<EditorDock>().frames[&0].clone();
         frame.owner = acacia_editor::dock::controller::DockWindow::Floating("log".into());
-        frame
-            .leaves
-            .retain(|leaf| leaf.selected_panel == "inspector");
+        frame.leaves.retain(|leaf| leaf.selected_panel == "inspector");
         let leaf = &mut frame.leaves[0];
         (leaf.x, leaf.y, leaf.w, leaf.h) = (0.0, 0.0, 520.0, 620.0);
         leaf.selected_panel = "log".into();
@@ -166,11 +147,7 @@ impl TearoffWorkload {
 
     pub fn finish(mut self) -> Result<(), String> {
         self.app.shutdown().map_err(|error| error.to_string())?;
-        self.thread
-            .take()
-            .unwrap()
-            .stop()
-            .map_err(|error| error.to_string())?;
+        self.thread.take().unwrap().stop().map_err(|error| error.to_string())?;
         self.finished = true;
         Ok(())
     }

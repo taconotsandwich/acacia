@@ -1,8 +1,7 @@
 use crate::script_packet::{
-    DispatchAttachmentEntry, DispatchCollisionEntry, DispatchContactPoint2D,
-    DispatchContactPoint3D, DispatchControlRecord, DispatchLifecycleEntry, DispatchTriggerEntry,
-    Opcode, PACKET_HEADER_BYTES, PacketBuilder, PacketView, RetirementIdentity, WireRange,
-    WireRecord,
+    DispatchAttachmentEntry, DispatchCollisionEntry, DispatchContactPoint2D, DispatchContactPoint3D,
+    DispatchControlRecord, DispatchLifecycleEntry, DispatchTriggerEntry, Opcode, PACKET_HEADER_BYTES, PacketBuilder,
+    PacketView, RetirementIdentity, WireRange, WireRecord,
 };
 
 use super::{DispatchCollisionBatchEntry, DispatchControlBatch, ManagedDispatchState, align8};
@@ -41,9 +40,7 @@ pub(super) fn encode_request(
         );
     }
     builder.header_mut().storage_epoch = storage_epoch;
-    let used = builder
-        .finish()
-        .expect("failed to finish dispatch control packet");
+    let used = builder.finish().expect("failed to finish dispatch control packet");
     assert_eq!(used, used_bytes);
     PacketView::decode_request(&state.packet)
         .expect("native dispatch control request is invalid")
@@ -103,14 +100,7 @@ fn encode_control_payload(
             assert_record_range(encoded, record, RetirementIdentity::SIZE);
         }
         DispatchControlBatch::Collision3D { entries, contacts } => {
-            encode_collision_payload(
-                builder,
-                record,
-                entries,
-                contacts,
-                DispatchContactPoint3D::SIZE,
-                "3D",
-            );
+            encode_collision_payload(builder, record, entries, contacts, DispatchContactPoint3D::SIZE, "3D");
         }
         DispatchControlBatch::Trigger3D { entries } => {
             let encoded = builder
@@ -119,14 +109,7 @@ fn encode_control_payload(
             assert_record_range(encoded, record, DispatchTriggerEntry::SIZE);
         }
         DispatchControlBatch::Collision2D { entries, contacts } => {
-            encode_collision_payload(
-                builder,
-                record,
-                entries,
-                contacts,
-                DispatchContactPoint2D::SIZE,
-                "2D",
-            );
+            encode_collision_payload(builder, record, entries, contacts, DispatchContactPoint2D::SIZE, "2D");
         }
         DispatchControlBatch::Trigger2D { entries } => {
             let encoded = builder
@@ -145,8 +128,7 @@ fn encode_collision_payload<T: WireRecord>(
     contact_size: usize,
     dimension: &str,
 ) {
-    let contacts_offset =
-        align8(record.entries_offset as usize + entries.len() * DispatchCollisionEntry::SIZE);
+    let contacts_offset = align8(record.entries_offset as usize + entries.len() * DispatchCollisionEntry::SIZE);
     let wire_entries = collision_wire_entries(entries, contacts_offset, contact_size);
     let encoded = builder
         .append_records(&wire_entries, "dispatch collision entries")
@@ -193,8 +175,5 @@ fn collision_wire_entries(
 
 fn assert_record_range(range: WireRange, record: &DispatchControlRecord, record_size: usize) {
     assert_eq!(range.offset(), record.entries_offset);
-    assert_eq!(
-        range.length() as usize,
-        record.entry_count as usize * record_size
-    );
+    assert_eq!(range.length() as usize, record.entry_count as usize * record_size);
 }

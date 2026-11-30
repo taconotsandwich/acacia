@@ -20,9 +20,7 @@ pub use backend_console::{ConsolePersistenceProvider, ConsoleSdkBackend};
 pub use backend_fs::FilesystemBackend;
 #[cfg(target_arch = "wasm32")]
 pub use backend_local_storage::LocalStorageBackend;
-pub use backend_protected::{
-    PersistenceEncryption, PersistenceIntegrity, PersistenceProtection, ProtectedBackend,
-};
+pub use backend_protected::{PersistenceEncryption, PersistenceIntegrity, PersistenceProtection, ProtectedBackend};
 pub use options::{OptionsDocument, OptionsEntry};
 pub use saves::{SAVE_SCHEMA, SaveDocument, SaveSlotInfo};
 
@@ -33,10 +31,7 @@ pub enum PersistenceError {
     #[error("invalid persistence key: {0}")]
     InvalidKey(String),
     #[error("slot index {slot_index} is outside configured range 0..{max_save_slots}")]
-    InvalidSlot {
-        slot_index: u32,
-        max_save_slots: u32,
-    },
+    InvalidSlot { slot_index: u32, max_save_slots: u32 },
     #[error("save schema: unsupported version {actual}; expected {expected}")]
     UnsupportedSchema { expected: u32, actual: u32 },
     #[error("invalid persistence data: {0}")]
@@ -55,11 +50,7 @@ pub(crate) fn invalid(message: impl Into<String>) -> PersistenceError {
 }
 
 /// Read a document's four-byte magic and reject any other tag.
-pub(crate) fn expect_magic(
-    input: &[u8],
-    pos: &mut usize,
-    magic: &[u8; 4],
-) -> Result<(), PersistenceError> {
+pub(crate) fn expect_magic(input: &[u8], pos: &mut usize, magic: &[u8; 4]) -> Result<(), PersistenceError> {
     if read_bytes(input, pos, magic.len())? == magic {
         Ok(())
     } else {
@@ -112,10 +103,7 @@ impl PersistenceManager {
     }
 
     pub fn desktop(app_name: &str, max_save_slots: u32) -> Result<Self, PersistenceError> {
-        Ok(Self::new(
-            FilesystemBackend::for_app(app_name)?,
-            max_save_slots,
-        ))
+        Ok(Self::new(FilesystemBackend::for_app(app_name)?, max_save_slots))
     }
 
     pub fn desktop_with_protection(

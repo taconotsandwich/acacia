@@ -96,10 +96,7 @@ fn an_older_tree_is_upgraded_before_after_load() {
 
 #[test]
 fn a_current_tree_still_runs_the_upgrade_at_its_version() {
-    let stored = table(&[
-        ("$version", Value::Integer(2)),
-        ("health", Value::Integer(3)),
-    ]);
+    let stored = table(&[("$version", Value::Integer(2)), ("health", Value::Integer(3))]);
     let hero = read(&stored, LoadMode::Strict).expect("reads");
     assert_eq!(hero.health, 3);
     assert_eq!(hero.log, ["upgrade v2", "load"]);
@@ -109,10 +106,7 @@ fn a_current_tree_still_runs_the_upgrade_at_its_version() {
 fn a_newer_tree_is_a_strict_error() {
     let stored = table(&[("$version", Value::Integer(3))]);
     assert!(read(&stored, LoadMode::Strict).is_err());
-    assert_eq!(
-        read(&stored, LoadMode::Lenient).expect("lenient"),
-        Hero::default()
-    );
+    assert_eq!(read(&stored, LoadMode::Lenient).expect("lenient"), Hero::default());
 }
 
 /// The managed `TreeStat`, at its current version 2.

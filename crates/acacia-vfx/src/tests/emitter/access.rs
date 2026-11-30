@@ -79,20 +79,9 @@ fn emit_with_overrides_reach_trail_geometry_for_a_default_effect() {
 
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
-    crate::geometry::build_trail_geometry(
-        emitter.particles(),
-        Vec3::Z,
-        &mut vertices,
-        &mut indices,
-    );
-    assert_eq!(
-        vertices.len(),
-        2 * crate::geometry::TRAIL_VERTICES_PER_PARTICLE
-    );
-    assert_eq!(
-        indices.len(),
-        2 * crate::geometry::TRAIL_INDICES_PER_PARTICLE
-    );
+    crate::geometry::build_trail_geometry(emitter.particles(), Vec3::Z, &mut vertices, &mut indices);
+    assert_eq!(vertices.len(), 2 * crate::geometry::TRAIL_VERTICES_PER_PARTICLE);
+    assert_eq!(indices.len(), 2 * crate::geometry::TRAIL_INDICES_PER_PARTICLE);
     for ribbon in vertices
         .as_chunks::<{ crate::geometry::TRAIL_VERTICES_PER_PARTICLE }>()
         .0
@@ -111,10 +100,7 @@ fn emit_with_takes_world_positions_in_a_local_space_effect() {
     let at = Vec3::new(10.0, 0.0, 0.0);
     // The first step records the emitter transform.
     step_at(&mut emitter, &effect, 0.25, at);
-    emitter.emit_with(
-        1,
-        TestEmitParams::new().with_position(Vec3::new(11.0, 0.0, 0.0)),
-    );
+    emitter.emit_with(1, TestEmitParams::new().with_position(Vec3::new(11.0, 0.0, 0.0)));
     step_at(&mut emitter, &effect, 0.25, at);
     let particles = read(&emitter);
     assert_eq!(particles.len(), 1);
@@ -181,10 +167,7 @@ fn a_paused_system_takes_on_a_swapped_effect() {
     step_at(&mut emitter, &tinted, 0.25, Vec3::ZERO);
     assert!(emitter.is_paused());
     assert!(!emitter.has_parameter("scale"));
-    assert_eq!(
-        emitter.parameter("tint"),
-        Some(ParameterValue::Color(Vec4::ONE))
-    );
+    assert_eq!(emitter.parameter("tint"), Some(ParameterValue::Color(Vec4::ONE)));
     assert_eq!(
         emitter.particle_count(),
         0,
@@ -220,11 +203,7 @@ fn parameter_overrides_round_trip_through_serde() {
     let value = acacia_binary::to_value(&emitter).expect("serializes");
     let back: TestCpuSystem = acacia_binary::from_value(value).expect("deserializes");
     assert_eq!(back.parameters, emitter.parameters);
-    let kinds: Vec<ParameterKind> = back
-        .parameters
-        .iter()
-        .map(|(_, value)| value.kind())
-        .collect();
+    let kinds: Vec<ParameterKind> = back.parameters.iter().map(|(_, value)| value.kind()).collect();
     assert_eq!(
         kinds,
         [

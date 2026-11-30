@@ -202,22 +202,14 @@ fn a_reference_set_in_a_cycle_writes_the_csharp_fixture() {
 #[test]
 fn invalid_references_fail_strict_with_the_managed_path_and_read_lenient_as_none() {
     let cases = [
-        (
-            "ref_unresolved",
-            "first",
-            "'$ref' 9 names no object in the tree.",
-        ),
+        ("ref_unresolved", "first", "'$ref' 9 names no object in the tree."),
         (
             "ref_unknown_type",
             "first",
             "'Acacia.Engine.Tests.Missing' is not a known [Reference] implementation of \
              'Acacia.Engine.Tests.ITreeAbility'.",
         ),
-        (
-            "ref_with_fields",
-            "first",
-            "A '$ref' table holds no other keys.",
-        ),
+        ("ref_with_fields", "first", "A '$ref' table holds no other keys."),
         ("id_duplicate", "second", "'$id' 1 appears twice."),
     ];
     for (name, path, detail) in cases {

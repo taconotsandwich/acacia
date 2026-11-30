@@ -1,11 +1,9 @@
 use crate::{
-    CatalogCompleteness, CatalogIssue, CatalogParseError, EvidenceArtifact, EvidenceBundle,
-    EvidenceDefinitionId, EvidenceDigest, EvidenceIssue, EvidenceMapping, EvidenceSubject,
-    MutationId, NegativeControl, NegativeControlId, Oracle, OracleClass, OracleId,
-    OracleIndependence, OracleStrength, RequiredEvidence, Requirement, RequirementCriticality,
-    RequirementId, RequirementInventory, RunIdentity, SourceAuthority, SourceDisposition,
-    SourceProvenance, SourceUse, TargetCardinality, ValidationCatalog, ValidationOutcome,
-    VerificationBoundary,
+    CatalogCompleteness, CatalogIssue, CatalogParseError, EvidenceArtifact, EvidenceBundle, EvidenceDefinitionId,
+    EvidenceDigest, EvidenceIssue, EvidenceMapping, EvidenceSubject, MutationId, NegativeControl, NegativeControlId,
+    Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength, RequiredEvidence, Requirement,
+    RequirementCriticality, RequirementId, RequirementInventory, RunIdentity, SourceAuthority, SourceDisposition,
+    SourceProvenance, SourceUse, TargetCardinality, ValidationCatalog, ValidationOutcome, VerificationBoundary,
 };
 
 #[test]
@@ -96,10 +94,12 @@ fn implementation_internal_observation_cannot_claim_independence() {
     let mut requirement = requirement("test.oracle.boundary-contract");
     requirement.oracles[0].boundary = VerificationBoundary::ImplementationInternal;
     let error = catalog(vec![requirement]).validate().unwrap_err();
-    assert!(error.issues().iter().any(|issue| matches!(
-        issue,
-        CatalogIssue::OracleIndependenceContradictsBoundary { .. }
-    )));
+    assert!(
+        error
+            .issues()
+            .iter()
+            .any(|issue| matches!(issue, CatalogIssue::OracleIndependenceContradictsBoundary { .. }))
+    );
 }
 
 #[test]
@@ -116,14 +116,18 @@ fn critical_claim_needs_strength_independence_and_a_real_boundary() {
         expected_detection: "the oracle rejects the replacement".to_owned(),
     }];
     let error = catalog(vec![requirement]).validate().unwrap_err();
-    assert!(error.issues().iter().any(|issue| matches!(
-        issue,
-        CatalogIssue::CriticalRequirementLacksQualifiedOracle { .. }
-    )));
-    assert!(error.issues().iter().any(|issue| matches!(
-        issue,
-        CatalogIssue::CriticalNegativeControlUsesUnqualifiedOracle { .. }
-    )));
+    assert!(
+        error
+            .issues()
+            .iter()
+            .any(|issue| matches!(issue, CatalogIssue::CriticalRequirementLacksQualifiedOracle { .. }))
+    );
+    assert!(
+        error
+            .issues()
+            .iter()
+            .any(|issue| matches!(issue, CatalogIssue::CriticalNegativeControlUsesUnqualifiedOracle { .. }))
+    );
 }
 
 #[test]
@@ -249,10 +253,7 @@ fn one_run_cannot_impersonate_every_required_evidence_environment() {
     let missing_gpu = catalog
         .assess(&EvidenceBundle::new(run.clone(), vec![headless.clone()]).unwrap())
         .unwrap();
-    assert_eq!(
-        missing_gpu.requirements[0].outcome,
-        ValidationOutcome::NotRun
-    );
+    assert_eq!(missing_gpu.requirements[0].outcome, ValidationOutcome::NotRun);
 
     let substituted_gpu = EvidenceMapping::new(
         &run,
@@ -285,10 +286,7 @@ fn one_run_cannot_impersonate_every_required_evidence_environment() {
     let unavailable = catalog
         .assess(&EvidenceBundle::new(gpu_run, vec![unavailable_gpu]).unwrap())
         .unwrap();
-    assert_eq!(
-        unavailable.requirements[0].outcome,
-        ValidationOutcome::Unavailable
-    );
+    assert_eq!(unavailable.requirements[0].outcome, ValidationOutcome::Unavailable);
 }
 
 #[test]
@@ -314,10 +312,7 @@ fn evidence_cannot_substitute_definition_or_environment_identity() {
     let assessment = catalog
         .assess(&EvidenceBundle::new(run.clone(), vec![wrong_definition]).unwrap())
         .unwrap();
-    assert_eq!(
-        assessment.requirements[0].outcome,
-        ValidationOutcome::Disputed
-    );
+    assert_eq!(assessment.requirements[0].outcome, ValidationOutcome::Disputed);
 
     let error = EvidenceMapping::new(
         &run,
@@ -374,10 +369,7 @@ fn requirement(id: &str) -> Requirement {
 }
 
 fn catalog(requirements: Vec<Requirement>) -> ValidationCatalog {
-    let expected_requirement_ids = requirements
-        .iter()
-        .map(|requirement| requirement.id.clone())
-        .collect();
+    let expected_requirement_ids = requirements.iter().map(|requirement| requirement.id.clone()).collect();
     ValidationCatalog {
         scope: "formal catalog policy fixture".to_owned(),
         completeness: CatalogCompleteness::Complete {

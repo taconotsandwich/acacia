@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use acacia_audio::{AudioInspection, VoiceId};
 
 use super::show::{
-    banks_text, block_budget_micros, bus_row, buses_text, effects_text, events_text, memory_text,
-    render_text, summary_text, voice_row, voices_text,
+    banks_text, block_budget_micros, bus_row, buses_text, effects_text, events_text, memory_text, render_text,
+    summary_text, voice_row, voices_text,
 };
 use crate::live::views::{LiveSource, status_line};
 use acacia_audio_session_editor::live::{LiveObservation, LiveStatus};
@@ -48,57 +48,26 @@ impl Trouble {
 
     fn lines(&self, since: &Self) -> String {
         let row = |what: &str, total: u64, then: u64| {
-            format!(
-                "{what}: {total}, {} while watching",
-                total.saturating_sub(then)
-            )
+            format!("{what}: {total}, {} while watching", total.saturating_sub(then))
         };
         [
-            row(
-                "Output starved",
-                self.output_starvations,
-                since.output_starvations,
-            ),
+            row("Output starved", self.output_starvations, since.output_starvations),
             row(
                 "Output frames missed",
                 self.output_underrun_frames,
                 since.output_underrun_frames,
             ),
-            row(
-                "Streams starved",
-                self.stream_starvations,
-                since.stream_starvations,
-            ),
+            row("Streams starved", self.stream_starvations, since.stream_starvations),
             row(
                 "Stream frames missed",
                 self.stream_underrun_frames,
                 since.stream_underrun_frames,
             ),
-            row(
-                "Deadlines missed",
-                self.deadline_misses,
-                since.deadline_misses,
-            ),
-            row(
-                "Voices refused",
-                self.voices_rejected,
-                since.voices_rejected,
-            ),
-            row(
-                "Scheduled refused",
-                self.scheduled_rejected,
-                since.scheduled_rejected,
-            ),
-            row(
-                "Commands dropped",
-                self.commands_dropped,
-                since.commands_dropped,
-            ),
-            row(
-                "Reclaim overflowed",
-                self.reclaim_overflow,
-                since.reclaim_overflow,
-            ),
+            row("Deadlines missed", self.deadline_misses, since.deadline_misses),
+            row("Voices refused", self.voices_rejected, since.voices_rejected),
+            row("Scheduled refused", self.scheduled_rejected, since.scheduled_rejected),
+            row("Commands dropped", self.commands_dropped, since.commands_dropped),
+            row("Reclaim overflowed", self.reclaim_overflow, since.reclaim_overflow),
         ]
         .join("\n")
     }

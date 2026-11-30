@@ -7,9 +7,9 @@ use acacia_core::AssetId;
 use acacia_graph::{EdgeId, GraphElementId, NodeId};
 
 use crate::graph_projection::{
-    GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID, GraphCreateCandidate, GraphHit, GraphProjection,
-    GraphRect, GraphSnap, GraphWireProjection, graph_drag_snap, graph_edge_panel_at,
-    graph_elements_in_rect, graph_hit_at, graph_node_at, rank_graph_create_options,
+    GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID, GraphCreateCandidate, GraphHit, GraphProjection, GraphRect, GraphSnap,
+    GraphWireProjection, graph_drag_snap, graph_edge_panel_at, graph_elements_in_rect, graph_hit_at, graph_node_at,
+    rank_graph_create_options,
 };
 
 struct GraphHitProjection {
@@ -25,12 +25,7 @@ pub struct GraphSurfaceState {
     create_source: RefCell<Vec<GraphNodeCreateOption>>,
     last_origin: Cell<Option<(AssetId, [f32; 2])>>,
     last_region: Cell<Option<NodeId>>,
-    menus: RefCell<
-        Vec<(
-            acacia_editor::dock::controller::DockWindow,
-            menus::GraphMenus,
-        )>,
-    >,
+    menus: RefCell<Vec<(acacia_editor::dock::controller::DockWindow, menus::GraphMenus)>>,
 }
 
 impl Default for GraphSurfaceState {
@@ -100,25 +95,19 @@ impl GraphSurfaceState {
         self.hit_projection
             .borrow()
             .as_ref()
-            .map(
-                |projection| match graph_edge_panel_at(&projection.edge_panels, point) {
-                    Some(edge) => GraphHit {
-                        kind: "edge",
-                        id: edge.to_string(),
-                    },
-                    None => graph_hit_at(&projection.element_rects, &projection.wires, point),
+            .map(|projection| match graph_edge_panel_at(&projection.edge_panels, point) {
+                Some(edge) => GraphHit {
+                    kind: "edge",
+                    id: edge.to_string(),
                 },
-            )
+                None => graph_hit_at(&projection.element_rects, &projection.wires, point),
+            })
             .unwrap_or_default()
     }
 
     /// The node a dragged node would land on.
     fn node_at(&self, point: [f32; 2], dragged: &str) -> Option<String> {
-        graph_node_at(
-            &self.hit_projection.borrow().as_ref()?.element_rects,
-            point,
-            dragged,
-        )
+        graph_node_at(&self.hit_projection.borrow().as_ref()?.element_rects, point, dragged)
     }
 
     fn port_at(&self, point: [f32; 2], zoom: f32) -> Option<String> {
@@ -128,10 +117,7 @@ impl GraphSurfaceState {
             .as_ref()?
             .ports
             .iter()
-            .filter(|port| {
-                (point[0] - port.anchor[0]).abs() <= radius
-                    && (point[1] - port.anchor[1]).abs() <= radius
-            })
+            .filter(|port| (point[0] - port.anchor[0]).abs() <= radius && (point[1] - port.anchor[1]).abs() <= radius)
             .max_by_key(|port| port.id)
             .map(|port| port.id.to_string())
     }
@@ -157,9 +143,7 @@ impl GraphSurfaceState {
                     .filter(|element| {
                         matches!(
                             element,
-                            GraphElementId::Node(_)
-                                | GraphElementId::Group(_)
-                                | GraphElementId::Note(_)
+                            GraphElementId::Node(_) | GraphElementId::Group(_) | GraphElementId::Note(_)
                         )
                     })
                     .collect()
@@ -181,9 +165,11 @@ impl GraphSurfaceState {
                 guides: Vec::new(),
             };
         };
-        let dragged_id = projection.element_rects.keys().copied().find(
-            |element| matches!(element, GraphElementId::Node(node) if node.to_string() == dragged),
-        );
+        let dragged_id = projection
+            .element_rects
+            .keys()
+            .copied()
+            .find(|element| matches!(element, GraphElementId::Node(node) if node.to_string() == dragged));
         match dragged_id {
             Some(id) => graph_drag_snap(
                 &projection.element_rects,
@@ -199,20 +185,11 @@ impl GraphSurfaceState {
         }
     }
 
-    pub fn compensate_origin(
-        &self,
-        document: AssetId,
-        pan: [f32; 2],
-        zoom: f32,
-        new_origin: [f32; 2],
-    ) -> [f32; 2] {
+    pub fn compensate_origin(&self, document: AssetId, pan: [f32; 2], zoom: f32, new_origin: [f32; 2]) -> [f32; 2] {
         let previous = self.last_origin.get();
         let compensated = match previous {
             Some((previous_document, previous_origin)) if previous_document == document => {
-                let delta = [
-                    new_origin[0] - previous_origin[0],
-                    new_origin[1] - previous_origin[1],
-                ];
+                let delta = [new_origin[0] - previous_origin[0], new_origin[1] - previous_origin[1]];
                 if delta[0] != 0.0 || delta[1] != 0.0 {
                     [pan[0] - delta[0] * zoom, pan[1] - delta[1] * zoom]
                 } else {
@@ -231,10 +208,7 @@ pub mod gesture;
 mod menus;
 pub use menus::{ContextAction, GraphMenuView};
 mod project;
-pub use project::{
-    GraphCrumb, GraphPanel, project_graph_snapshot, project_node_preview,
-    reconcile_graph_origin_shift,
-};
+pub use project::{GraphCrumb, GraphPanel, project_graph_snapshot, project_node_preview, reconcile_graph_origin_shift};
 
 #[cfg(test)]
 #[path = "tests/graph_surface/mod.rs"]
@@ -276,9 +250,7 @@ impl GraphSurfaceState {
         session: &mut acacia_editor::session::EditorSession,
         port: &str,
     ) -> acacia_editor::session::EditorCommandResult {
-        let result = session
-            .graphs_mut()
-            .select_graph_element_by_id("port", port, false);
+        let result = session.graphs_mut().select_graph_element_by_id("port", port, false);
         if !result.is_success() {
             return result;
         }

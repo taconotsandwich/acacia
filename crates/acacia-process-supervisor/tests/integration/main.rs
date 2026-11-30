@@ -10,8 +10,7 @@ use std::{
 };
 
 use acacia_process_supervisor::{
-    ProcessContainment, ProcessContainmentGuarantee, ProcessSpawnStage, child_has_exited,
-    wait_error_means_reaped,
+    ProcessContainment, ProcessContainmentGuarantee, ProcessSpawnStage, child_has_exited, wait_error_means_reaped,
 };
 use rustix::{
     io::Errno,
@@ -35,9 +34,7 @@ fn process_tree_helper() {
         }
     }
     if role == "escaped-session-leaf" {
-        let pid_file = PathBuf::from(
-            std::env::var_os(HELPER_PID_FILE_ENV).expect("session leaf requires a PID file"),
-        );
+        let pid_file = PathBuf::from(std::env::var_os(HELPER_PID_FILE_ENV).expect("session leaf requires a PID file"));
         let owner_directory = pid_file.parent().expect("PID file must have a parent");
         let deadline = Instant::now() + Duration::from_secs(30);
         while owner_directory.exists() && Instant::now() < deadline {
@@ -46,9 +43,7 @@ fn process_tree_helper() {
         return;
     }
     if role == "escaped-session-root" {
-        let pid_file = PathBuf::from(
-            std::env::var_os(HELPER_PID_FILE_ENV).expect("session root requires a PID file"),
-        );
+        let pid_file = PathBuf::from(std::env::var_os(HELPER_PID_FILE_ENV).expect("session root requires a PID file"));
         let mut leaf = Command::new(std::env::current_exe().unwrap());
         leaf.args(["--exact", HELPER_TEST, "--ignored", "--nocapture"])
             .env_clear()
@@ -69,9 +64,7 @@ fn process_tree_helper() {
         return;
     }
     assert_eq!(role, "root");
-    let pid_file = PathBuf::from(
-        std::env::var_os(HELPER_PID_FILE_ENV).expect("root helper requires a PID file"),
-    );
+    let pid_file = PathBuf::from(std::env::var_os(HELPER_PID_FILE_ENV).expect("root helper requires a PID file"));
     let mut leaf = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", HELPER_TEST, "--ignored", "--nocapture"])
         .env(HELPER_ROLE_ENV, "leaf")
@@ -225,10 +218,7 @@ fn wait_for_process_ids(path: &Path) -> Vec<u32> {
                 return process_ids;
             }
         }
-        assert!(
-            Instant::now() < deadline,
-            "helper did not publish the process tree"
-        );
+        assert!(Instant::now() < deadline, "helper did not publish the process tree");
         thread::sleep(Duration::from_millis(10));
     }
 }
@@ -247,18 +237,14 @@ fn wait_until_process_is_gone(process_id: u32) {
 fn wait_until_containment_is_empty(containment: &ProcessContainment) {
     let deadline = Instant::now() + Duration::from_secs(5);
     while !containment.is_empty().unwrap() {
-        assert!(
-            Instant::now() < deadline,
-            "terminated containment retained a process"
-        );
+        assert!(Instant::now() < deadline, "terminated containment retained a process");
         thread::sleep(Duration::from_millis(10));
     }
 }
 
 fn process_exists(process_id: u32) -> bool {
     let process_id =
-        Pid::from_raw(i32::try_from(process_id).expect("helper PID fits the platform"))
-            .expect("nonzero helper PID");
+        Pid::from_raw(i32::try_from(process_id).expect("helper PID fits the platform")).expect("nonzero helper PID");
     test_kill_process(process_id) != Err(Errno::SRCH)
 }
 

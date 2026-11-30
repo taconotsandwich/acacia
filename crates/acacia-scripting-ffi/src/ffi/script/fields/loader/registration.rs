@@ -4,10 +4,7 @@ use acacia_scripting_core::managed_lifecycle::ManagedLifecycleRegistry;
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{ManagedScriptStore, StatusCode};
-use {
-    acacia_script_fields::field_map::QuarantinedScript,
-    acacia_scripting_core::script_quarantine::ScriptQuarantine,
-};
+use {acacia_script_fields::field_map::QuarantinedScript, acacia_scripting_core::script_quarantine::ScriptQuarantine};
 
 use super::{align_up, registration_error};
 
@@ -28,10 +25,7 @@ pub(super) struct RemovedNeutralizedScript {
 }
 
 fn quarantined_names(quarantined: &[QuarantinedScript]) -> HashSet<&str> {
-    quarantined
-        .iter()
-        .map(|script| script.name.as_str())
-        .collect()
+    quarantined.iter().map(|script| script.name.as_str()).collect()
 }
 
 /// Keep the staged registrations paired metadata accepted.
@@ -77,13 +71,8 @@ pub(super) fn drop_quarantined_registrations(
 }
 
 /// Record the committed quarantine on the world and warn once per script.
-pub(super) fn record_script_quarantine(
-    world: &mut acacia_ecs::World,
-    quarantined: Vec<QuarantinedScript>,
-) {
-    let mut quarantine = world
-        .remove_resource::<ScriptQuarantine>()
-        .unwrap_or_default();
+pub(super) fn record_script_quarantine(world: &mut acacia_ecs::World, quarantined: Vec<QuarantinedScript>) {
+    let mut quarantine = world.remove_resource::<ScriptQuarantine>().unwrap_or_default();
     quarantine.replace(quarantined);
     for script in quarantine.take_unreported() {
         tracing::warn!(
@@ -182,10 +171,7 @@ pub(super) fn prepare_registration_storage(
     Ok(layouts)
 }
 
-pub(super) fn apply_registration_storage(
-    world: &mut acacia_ecs::World,
-    layouts: Vec<RegistrationStorageLayout>,
-) {
+pub(super) fn apply_registration_storage(world: &mut acacia_ecs::World, layouts: Vec<RegistrationStorageLayout>) {
     let script_types = world.resource_mut::<ScriptTypeMap>();
     for layout in layouts {
         if layout.blob_size == 0 {

@@ -1,14 +1,11 @@
 use super::*;
-use acacia_app::{
-    SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsScope, SettingsSection,
-};
+use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsScope, SettingsSection};
 use acacia_editor::{
     dock::controller::DockState, presentation::inspector::InspectorRow, session::EditorSession,
     settings_fields::SettingsCategory, state::EditorState,
 };
 use acacia_editor_host::managed_editor::{
-    EditorSettingsPageDeclaration, ExtensionProvider, LoadedEditorDeclarations,
-    ManagedEditorDeclarations,
+    EditorSettingsPageDeclaration, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations,
     fixture::{build_fixture_assembly, managed_editor_dir},
     presentation::EditorDeclarationSnapshot,
 };
@@ -67,16 +64,9 @@ fn click_header(app: &mut App, thread: &SessionThread, entity: acacia_core::Enti
     let title = fields::element(app, entity, &rows[index], "field-fold");
     let rect = {
         let store = app.world.resource::<UiDocumentStore>();
-        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), title)
-            .unwrap()
+        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), title).unwrap()
     };
-    click_at(
-        app,
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 4.0,
-        ],
-    );
+    click_at(app, [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 4.0]);
 }
 
 /// The settings page the Project Settings view shows now.
@@ -193,11 +183,7 @@ fn settings_page_appears_under_its_path_and_search_matches_keywords() {
     assert_eq!(section_titles(&thread), titles);
     assert_eq!(shown_page(&thread).as_deref(), Some("Preferences/Grid"));
     click_header(&mut app, &thread, entity, "Preferences/Grid");
-    assert_eq!(
-        shown_page(&thread),
-        None,
-        "clicking the open page's header leaves it"
-    );
+    assert_eq!(shown_page(&thread), None, "clicking the open page's header leaves it");
     assert!(
         thread
             .handle()
@@ -221,8 +207,7 @@ fn user_scope_settings_save_outside_the_project() {
     let (_, mut session) = acacia_editor_host::project_init::open_project(&root).unwrap();
     session.set_settings_categories(vec![grid_category().with_scope(SettingsScope::User)]);
     let paths = acacia_paths::AcaciaPaths::from_root(temp.path().join("user"));
-    let (mut app, thread, entity) =
-        service_fixture_in(session, DockState::with_paths(paths.clone()));
+    let (mut app, thread, entity) = service_fixture_in(session, DockState::with_paths(paths.clone()));
     thread
         .handle()
         .with_session(|session| assert!(session.select_project_settings().is_success()))
@@ -250,10 +235,7 @@ fn user_scope_settings_save_outside_the_project() {
         Some(saved.clone()),
         "the runtime and the editor resolve the same user settings file"
     );
-    assert!(
-        saved.is_file(),
-        "the user's settings are saved at {saved:?}"
-    );
+    assert!(saved.is_file(), "the user's settings are saved at {saved:?}");
     assert!(!saved.starts_with(&root));
     assert!(
         !root.join("settings").join("user").exists(),
@@ -313,15 +295,8 @@ fn pages_editor(rust: bool) -> PagesEditor {
     imports.shutdown().unwrap();
     let build = tempfile::tempdir().unwrap();
     let marker = build.path().join("pages.log");
-    let source = (if rust {
-        include_str!("settings/pages.rs")
-    } else {
-        PAGES
-    })
-    .replace(
-        "MARKER",
-        &serde_json::to_string(marker.to_str().unwrap()).unwrap(),
-    );
+    let source = (if rust { include_str!("settings/pages.rs") } else { PAGES })
+        .replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap());
     let assembly = if rust {
         super::rust_plugins::build(project.path(), &source);
         None
@@ -412,16 +387,10 @@ fn acme_canvas(app: &App) -> Option<acacia_core::Entity> {
 fn acme_point(app: &App, canvas: acacia_core::Entity, element: &str) -> [f32; 2] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
-    let rect = acacia_ui_mount::presentation_element_rect(
-        &app.world,
-        document,
-        document.element_handle(element).unwrap(),
-    )
-    .unwrap();
-    [
-        rect.x + rect.width.get() / 2.0,
-        rect.y + rect.height.get() / 2.0,
-    ]
+    let rect =
+        acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(element).unwrap())
+            .unwrap();
+    [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
 
 fn grid_size(thread: &SessionThread) -> String {
@@ -460,15 +429,8 @@ fn settings_gui(rust: bool) {
         assembly,
     } = pages_editor(rust);
     let titles = section_titles(&thread);
-    assert_eq!(
-        titles[titles.len() - 2..],
-        ["Preferences/Other", "Project/Acme"]
-    );
-    assert_eq!(
-        drain(&marker),
-        "",
-        "listing the pages runs none of their code"
-    );
+    assert_eq!(titles[titles.len() - 2..], ["Preferences/Other", "Project/Acme"]);
+    assert_eq!(drain(&marker), "", "listing the pages runs none of their code");
     assert!(!page_area(&app, entity).0, "no page is shown yet");
 
     click_header(&mut app, &thread, entity, "Project/Acme");
@@ -489,10 +451,7 @@ fn settings_gui(rust: bool) {
     assert_eq!(shown.document.as_deref(), Some(ACME_DOCUMENT));
     let (visible, content) = page_area(&app, entity);
     assert!(visible, "the page area shows");
-    assert!(
-        content.width.get() > 0.0 && content.height.get() > 0.0,
-        "{content:?}"
-    );
+    assert!(content.width.get() > 0.0 && content.height.get() > 0.0, "{content:?}");
     let canvas = acme_canvas(&app).unwrap_or_else(|| panic!("no canvas presents {ACME_DOCUMENT}"));
     {
         let store = app.world.resource::<UiDocumentStore>();
@@ -521,11 +480,7 @@ fn settings_gui(rust: bool) {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_text(
-                document,
-                document.element_handle("acme-size").unwrap()
-            )
-            .unwrap(),
+            acacia_ui_mount::presentation_text(document, document.element_handle("acme-size").unwrap()).unwrap(),
             "32",
             "the page reads back what it set"
         );
@@ -540,13 +495,7 @@ fn settings_gui(rust: bool) {
             .file(&project, None, "grid")
             .is_some_and(|file| file.is_file())
     );
-    assert!(
-        thread
-            .handle()
-            .command(|session| session.undo())
-            .unwrap()
-            .is_success()
-    );
+    assert!(thread.handle().command(|session| session.undo()).unwrap().is_success());
     assert_eq!(grid_size(&thread), "24", "the edit is undoable");
 
     click_header(&mut app, &thread, entity, "Preferences/Other");
@@ -589,11 +538,7 @@ fn settings_gui(rust: bool) {
         .with_session(|session| assert!(session.select_project_settings().is_success()))
         .unwrap();
     carry_declarations(&mut app, &thread);
-    assert_eq!(
-        drain(&marker),
-        "other:create\n",
-        "coming back shows it again"
-    );
+    assert_eq!(drain(&marker), "other:create\n", "coming back shows it again");
     assert!(page_area(&app, entity).0);
 
     reload(&thread, assembly.as_deref());

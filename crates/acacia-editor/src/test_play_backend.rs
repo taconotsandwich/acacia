@@ -41,11 +41,7 @@ impl crate::play::PlayModeBackend for Backend {
         self.viewports.lock().unwrap().push(viewport);
         Ok(())
     }
-    fn enter(
-        &mut self,
-        world: &NodeFile,
-        _root: &std::path::Path,
-    ) -> Result<crate::play::PlayStepResult, PlayError> {
+    fn enter(&mut self, world: &NodeFile, _root: &std::path::Path) -> Result<crate::play::PlayStepResult, PlayError> {
         if let Some(path) = &self.script_image {
             self.entered_images
                 .lock()
@@ -81,8 +77,7 @@ impl crate::play::PlayModeBackend for Backend {
         Ok(())
     }
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
-        self.snapshots
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.snapshots.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let world = self.world.as_ref().ok_or(PlayError::NotActive)?;
         Ok(self.live.as_ref().unwrap_or(world).clone())
     }
@@ -96,12 +91,8 @@ impl crate::play::PlayModeBackend for Backend {
         self.inputs.lock().unwrap().push(input);
         Ok(())
     }
-    fn reload_scripts(
-        &mut self,
-        _root: &std::path::Path,
-    ) -> Result<crate::play::ScriptReloadResult, PlayError> {
-        self.reloads
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    fn reload_scripts(&mut self, _root: &std::path::Path) -> Result<crate::play::ScriptReloadResult, PlayError> {
+        self.reloads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Ok(crate::play::ScriptReloadResult {
             mode: crate::play::ScriptReloadMode::Patch,
             message: "Reloaded scripts".into(),

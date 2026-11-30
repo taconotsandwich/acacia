@@ -90,18 +90,14 @@ fn the_session_is_built_and_served_on_one_thread_of_its_own() {
     .expect("spawn the session thread");
     let handle = thread.handle();
 
-    let (built_on, name) = construction
-        .recv_timeout(HANDOFF_TIMEOUT)
-        .expect("the constructor ran");
+    let (built_on, name) = construction.recv_timeout(HANDOFF_TIMEOUT).expect("the constructor ran");
     let (ran, service) = mpsc::channel::<ThreadId>();
     handle.run(move |_session| {
         ran.send(std::thread::current().id())
             .expect("report the serving thread");
         EditorHostResponse::success(None)
     });
-    let served_on = service
-        .recv_timeout(HANDOFF_TIMEOUT)
-        .expect("the command ran");
+    let served_on = service.recv_timeout(HANDOFF_TIMEOUT).expect("the command ran");
 
     assert_eq!(name.as_deref(), Some(SESSION_THREAD_NAME));
     assert_eq!(built_on, served_on, "the session moved between threads");
@@ -129,8 +125,7 @@ fn every_host_bound_route_answers_the_same_through_the_handle() {
     let handle = thread.handle();
     let mut session = isolated_session(in_thread_temp.path().join("recent-projects.toml"));
     let host = EditorHost;
-    let (threaded_token, in_thread_token) =
-        (temp_token(&threaded_temp), temp_token(&in_thread_temp));
+    let (threaded_token, in_thread_token) = (temp_token(&threaded_temp), temp_token(&in_thread_temp));
 
     let (mut queries, mut mutating) = (0, 0);
     for spec in host_bound_specs() {
@@ -155,14 +150,8 @@ fn every_host_bound_route_answers_the_same_through_the_handle() {
         }
     }
 
-    assert_eq!(
-        queries, HOST_QUERY_ROUTES,
-        "host-bound query route count moved"
-    );
-    assert_eq!(
-        mutating, HOST_MUTATING_ROUTES,
-        "host-bound mutating route count moved"
-    );
+    assert_eq!(queries, HOST_QUERY_ROUTES, "host-bound query route count moved");
+    assert_eq!(mutating, HOST_MUTATING_ROUTES, "host-bound mutating route count moved");
 }
 
 /// A compound operation runs as one job on the session thread and brings its
@@ -208,10 +197,7 @@ fn a_query_answers_while_the_session_thread_runs_a_slow_command() {
             handle.run(move |session| {
                 started.send(()).expect("report the slow command started");
                 released.recv().expect("wait to be released");
-                EditorHost.dispatch(
-                    session,
-                    EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD),
-                )
+                EditorHost.dispatch(session, EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD))
             })
         }
     });
@@ -230,11 +216,7 @@ fn a_query_answers_while_the_session_thread_runs_a_slow_command() {
 
     release.send(()).expect("release the slow command");
     let reply = slow.join().expect("the slow command's caller");
-    assert!(
-        reply.response.error.is_none(),
-        "slow command: {:?}",
-        reply.response
-    );
+    assert!(reply.response.error.is_none(), "slow command: {:?}", reply.response);
 }
 
 /// Ordering: the session publishes before the reply is sent, so the next query

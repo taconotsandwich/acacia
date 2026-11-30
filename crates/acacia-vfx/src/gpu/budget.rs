@@ -80,11 +80,7 @@ impl BudgetState {
 
 /// Decide how to admit an emitter requesting `requested_max` particles whose
 /// storage costs `cost`, in the remedy order above.
-pub(crate) fn decide_admission(
-    state: BudgetState,
-    requested_max: u32,
-    cost: StorageCost,
-) -> AdmissionDecision {
+pub(crate) fn decide_admission(state: BudgetState, requested_max: u32, cost: StorageCost) -> AdmissionDecision {
     let requested_max = requested_max.max(1);
     let want = cost.bytes(requested_max);
     if want <= state.free_bytes() {

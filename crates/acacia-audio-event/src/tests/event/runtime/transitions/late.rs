@@ -18,9 +18,7 @@ fn authored_and_overridden_late_policies_control_whether_the_old_audio_keeps_pla
         data.timeline.transitions[0].quantization = Quantization::NextTick;
         data.timeline.transitions[0].late_policy = authored;
         let id = begin(&mut h, data);
-        h.events
-            .trigger_transition(id, "to-chorus", requested)
-            .unwrap();
+        h.events.trigger_transition(id, "to-chorus", requested).unwrap();
         h.tick();
         let mut producer = delay_replacement(&mut h, id, 1);
         let gate = h
@@ -40,26 +38,17 @@ fn authored_and_overridden_late_policies_control_whether_the_old_audio_keeps_pla
             }
         } else {
             assert!(waiting[0] > 0.0);
-            assert!(
-                waiting[(50 + 96 - 16) * 2..]
-                    .iter()
-                    .all(|value| *value == 0.0)
-            );
+            assert!(waiting[(50 + 96 - 16) * 2..].iter().all(|value| *value == 0.0));
         }
         assert_eq!(gate.sample(), None);
         h.tick();
-        let source_end = if effective == WaitForReady {
-            272.0
-        } else {
-            50.0
-        };
+        let source_end = if effective == WaitForReady { 272.0 } else { 50.0 };
         assert!((h.events.timeline_position(id) - source_end / 48_000.0).abs() < 1e-8);
         producer.write_interleaved(&[0.5; 1_200]);
         let mut output = [0.0; 384];
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                h.engine.render(&mut output, 192, 2, 48_000);
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            h.engine.render(&mut output, 192, 2, 48_000);
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         let at = 272;
         assert_eq!(gate.sample(), Some(at));
@@ -93,17 +82,11 @@ fn superseding_a_fading_transition_with_an_unready_one_restores_the_original_sou
 
 #[test]
 fn transition_policy_roundtrips_in_event_assets_and_defaults_to_waiting() {
-    for policy in [
-        TransitionLatePolicy::WaitForReady,
-        TransitionLatePolicy::KeepDeadline,
-    ] {
+    for policy in [TransitionLatePolicy::WaitForReady, TransitionLatePolicy::KeepDeadline] {
         let mut data = with_transition(false);
         data.timeline.transitions[0].late_policy = policy;
         let encoded = toml::to_string(&data).unwrap();
-        assert_eq!(
-            toml::from_str::<AudioEventDefinition>(&encoded).unwrap(),
-            data
-        );
+        assert_eq!(toml::from_str::<AudioEventDefinition>(&encoded).unwrap(), data);
         let without_policy = encoded
             .lines()
             .filter(|line| !line.starts_with("late_policy = "))

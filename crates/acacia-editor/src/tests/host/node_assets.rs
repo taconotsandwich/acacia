@@ -47,10 +47,7 @@ fn host_instantiate_absent_parent_ignores_selection_and_lands_top_level() {
             .with_argument("nodeAssetPath", asset_path.into()),
     );
 
-    assert!(
-        response.is_success(),
-        "absent-parent instantiate: {response:?}"
-    );
+    assert!(response.is_success(), "absent-parent instantiate: {response:?}");
     let node_id = response.value.unwrap().as_str().unwrap().to_string();
     let node = host
         .session
@@ -80,10 +77,7 @@ fn host_instantiate_null_parent_ignores_selection_and_lands_top_level() {
             .with_argument("parent", EditorHostValue::Null),
     );
 
-    assert!(
-        response.is_success(),
-        "null-parent instantiate: {response:?}"
-    );
+    assert!(response.is_success(), "null-parent instantiate: {response:?}");
     let node_id = response.value.unwrap().as_str().unwrap().to_string();
     let node = host
         .session
@@ -134,10 +128,7 @@ fn host_component_field_edit_requires_value_argument() {
             .with_argument("field", "volume".into()),
     );
 
-    assert_eq!(
-        response.error.unwrap().kind,
-        EditorHostErrorKind::InvalidArguments
-    );
+    assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
 
 #[test]
@@ -165,10 +156,7 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
     let properties = list_field(&schemas[0], "properties");
     assert_eq!(string_field(&properties[0], "kind"), "Float");
     assert_eq!(string_field(&properties[1], "kind"), "Node");
-    assert_eq!(
-        string_field(&properties[1], "typeName"),
-        "acacia.audio.AudioEmitter"
-    );
+    assert_eq!(string_field(&properties[1], "typeName"), "acacia.audio.AudioEmitter");
 
     let value = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetValue")
@@ -177,10 +165,7 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
             .with_argument("path", "volume".into()),
     );
     assert!(value.is_success());
-    assert_eq!(
-        string_field(value.value.as_ref().unwrap(), "kind"),
-        "Double"
-    );
+    assert_eq!(string_field(value.value.as_ref().unwrap(), "kind"), "Double");
     assert_eq!(f64_field(value.value.as_ref().unwrap(), "doubleValue"), 1.0);
 
     let target_value = host.dispatch(
@@ -193,10 +178,7 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
     let target_value = target_value.value.as_ref().unwrap();
     assert_eq!(string_field(target_value, "kind"), "Node");
     assert_eq!(string_field(target_value, "nodeValue"), node_id);
-    assert_eq!(
-        string_field(target_value, "typeName"),
-        "acacia.audio.AudioEmitter"
-    );
+    assert_eq!(string_field(target_value, "typeName"), "acacia.audio.AudioEmitter");
 
     let clear_target = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
@@ -242,10 +224,7 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
             .with_argument("path", "gain".into())
             .with_argument(
                 "value",
-                object([
-                    ("kind", "Double".into()),
-                    ("doubleValue", EditorHostValue::F64(0.5)),
-                ]),
+                object([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(0.5))]),
             ),
     );
     assert!(edited.is_success());
@@ -255,10 +234,7 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
             .with_argument("componentType", emitter_ref.clone())
             .with_argument("path", "gain".into()),
     );
-    assert_eq!(
-        f64_field(edited_value.value.as_ref().unwrap(), "doubleValue"),
-        0.5
-    );
+    assert_eq!(f64_field(edited_value.value.as_ref().unwrap(), "doubleValue"), 0.5);
 
     let reset = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.ResetComponent")
@@ -272,24 +248,15 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
             .with_argument("componentType", emitter_ref.clone())
             .with_argument("path", "gain".into()),
     );
-    assert_eq!(
-        f64_field(reset_value.value.as_ref().unwrap(), "doubleValue"),
-        0.75
-    );
+    assert_eq!(f64_field(reset_value.value.as_ref().unwrap(), "doubleValue"), 0.75);
 
     let context = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.Inspect")
             .with_argument("node", node_id.clone().into()),
     );
     assert!(context.is_success());
-    assert_eq!(
-        list_field(context.value.as_ref().unwrap(), "nodes").len(),
-        1
-    );
-    assert_eq!(
-        list_field(context.value.as_ref().unwrap(), "components").len(),
-        2
-    );
+    assert_eq!(list_field(context.value.as_ref().unwrap(), "nodes").len(), 1);
+    assert_eq!(list_field(context.value.as_ref().unwrap(), "components").len(), 2);
 
     let removed = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.RemoveComponent")

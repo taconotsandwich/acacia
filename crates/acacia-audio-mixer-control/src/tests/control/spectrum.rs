@@ -26,10 +26,7 @@ fn config() -> AudioConfig {
     }
 }
 
-fn controls() -> (
-    AudioMixer<MixerHost>,
-    crossbeam_channel::Receiver<AudioCommand>,
-) {
+fn controls() -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
     let config = config();
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let fixture = MixerFixture::new(sender, &config);
@@ -41,11 +38,7 @@ fn take_analyzer(
     expected: BusId,
 ) -> Option<Box<dyn AudioAnalyzer>> {
     match receiver.try_recv().expect("an analyzer command") {
-        AudioCommand::SetBusAnalyzer {
-            bus,
-            slot,
-            analyzer,
-        } => {
+        AudioCommand::SetBusAnalyzer { bus, slot, analyzer } => {
             assert_eq!(bus, expected);
             assert_eq!(slot, 0);
             analyzer
@@ -67,9 +60,7 @@ fn the_spectrum_of_a_playing_voice_reaches_the_game() {
     let bus = mixer.find_bus("Voice").unwrap();
     assert!(mixer.spectrum(bus).is_none());
     assert!(!mixer.spectrum_running(bus));
-    mixer
-        .start_spectrum(bus, &SpectrumOptions::default())
-        .unwrap();
+    mixer.start_spectrum(bus, &SpectrumOptions::default()).unwrap();
     assert!(mixer.spectrum_running(bus));
     assert!(mixer.spectrum(bus).is_none(), "nothing analyzed yet");
     let analyzer = take_analyzer(&receiver, bus).expect("an analyzer to install");
@@ -132,10 +123,7 @@ fn bad_buses_and_options_send_nothing() {
         mixer.start_spectrum(BusId(7), &SpectrumOptions::default()),
         Err(AudioError::InvalidBus(_))
     ));
-    assert!(matches!(
-        mixer.stop_spectrum(BusId(7)),
-        Err(AudioError::InvalidBus(_))
-    ));
+    assert!(matches!(mixer.stop_spectrum(BusId(7)), Err(AudioError::InvalidBus(_))));
     let options = SpectrumOptions {
         window_size: 1000,
         ..Default::default()

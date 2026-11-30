@@ -10,9 +10,7 @@ use acacia_audio_device::AudioState;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_get_stream_buffers(
-    out: Out<'_, FfiAudioStreamBufferOptions>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_get_stream_buffers(out: Out<'_, FfiAudioStreamBufferOptions>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
@@ -35,9 +33,7 @@ pub extern "C" fn acacia_audio_get_stream_buffers(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_set_stream_buffers(
-    options: In<'_, FfiAudioStreamBufferOptions>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_set_stream_buffers(options: In<'_, FfiAudioStreamBufferOptions>) -> StatusCode {
     let options = match abi::required(options) {
         Ok(options) => options,
         Err(err) => return report("options", err),
@@ -54,9 +50,7 @@ pub extern "C" fn acacia_audio_set_stream_buffers(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_get_stream_buffer_status(
-    out: Out<'_, FfiAudioStreamBufferStatus>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_get_stream_buffer_status(out: Out<'_, FfiAudioStreamBufferStatus>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,

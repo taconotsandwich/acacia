@@ -65,10 +65,7 @@ fn processor_snapshots_keep_a_bitcrusher_hold_after_a_downsample_parameter_chang
 fn processor_snapshots_reject_invalid_dynamics_phase_and_held_samples() {
     let mut compressor = Compressor::new(1000);
     for dynamics in [[-1.0f32, 0.2, 0.7], [0.5, 2.0, 0.7], [0.5, 0.2, f32::NAN]] {
-        reject(
-            &mut compressor,
-            ([-18.0f32, 4.0, 10.0, 100.0, 0.0], 1000u32, dynamics),
-        );
+        reject(&mut compressor, ([-18.0f32, 4.0, 10.0, 100.0, 0.0], 1000u32, dynamics));
     }
     let mut gate = Gate::new(1000);
     reject(
@@ -116,10 +113,7 @@ fn processor_snapshots_reject_invalid_dynamics_phase_and_held_samples() {
         (MAX_CHANNELS, 1.1, 0),
         (MAX_CHANNELS, 0.0, 64),
     ] {
-        reject(
-            &mut bitcrusher,
-            ([8.0f32, 1.0, 1.0], vec![sample; count], countdown),
-        );
+        reject(&mut bitcrusher, ([8.0f32, 1.0, 1.0], vec![sample; count], countdown));
     }
     reject(&mut Distortion::new(), [12.0f32, f32::NAN, -6.0]);
 }

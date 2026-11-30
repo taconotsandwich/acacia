@@ -7,10 +7,7 @@ use acacia_audio::{AudioStateEntry, AudioStateGroup, AudioStateTransition, Fade,
 use acacia_audio_session_editor::document::{document_table, merge_document};
 
 /// `text` with `edit` made to its group, if the group is still valid after it.
-fn edited(
-    text: &str,
-    edit: impl FnOnce(&mut AudioStateGroup) -> Result<(), String>,
-) -> Result<String, String> {
+fn edited(text: &str, edit: impl FnOnce(&mut AudioStateGroup) -> Result<(), String>) -> Result<String, String> {
     let mut group: AudioStateGroup = toml::from_str(text).map_err(|error| error.to_string())?;
     let before = document_table(&group)?;
     edit(&mut group)?;
@@ -19,10 +16,7 @@ fn edited(
     merge_document(text, &before, &after)
 }
 
-fn state_mut<'a>(
-    group: &'a mut AudioStateGroup,
-    name: &str,
-) -> Result<&'a mut AudioStateEntry, String> {
+fn state_mut<'a>(group: &'a mut AudioStateGroup, name: &str) -> Result<&'a mut AudioStateEntry, String> {
     group
         .states
         .iter_mut()
@@ -99,11 +93,7 @@ pub fn plan_set_default_state(text: &str, name: &str) -> Result<String, String> 
 }
 
 /// Hold `reference` while `state` is current; `None` leaves the mix as authored.
-pub fn plan_map_snapshot(
-    text: &str,
-    state: &str,
-    reference: Option<String>,
-) -> Result<String, String> {
+pub fn plan_map_snapshot(text: &str, state: &str, reference: Option<String>) -> Result<String, String> {
     edited(text, |group| {
         state_mut(group, state)?.snapshot = reference;
         Ok(())
@@ -221,12 +211,7 @@ pub fn transitions_text(group: &AudioStateGroup) -> String {
                 .iter()
                 .find(|transition| transition.from == from.name && transition.to == to.name);
             lines.push(match set {
-                Some(transition) => format!(
-                    "{} to {}: {}",
-                    from.name,
-                    to.name,
-                    fade_text(transition.fade)
-                ),
+                Some(transition) => format!("{} to {}: {}", from.name, to.name, fade_text(transition.fade)),
                 None => format!("{} to {}: default", from.name, to.name),
             });
         }

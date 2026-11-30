@@ -10,15 +10,12 @@ use glam::Vec3;
 use crate::AudioPlugin;
 use acacia_audio_core::{AudioClip, VoiceId};
 use acacia_audio_device::{AudioBankAsset, AudioState};
-use acacia_audio_mixer::{
-    config::AudioConfig, state::options::Placement, state::options::PlayOptions,
-};
+use acacia_audio_mixer::{config::AudioConfig, state::options::Placement, state::options::PlayOptions};
 use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 use acacia_audio_spatial::spatial::paths::VoicePath;
 use acacia_audio_spatial::{
-    reverb_zone::ReverbZoneBounds, schema::AudioPortal, schema::AudioRoom,
-    schema::AudioSurfaceMaterial, spatial::ListenerState, spatial::listeners::AudioListener,
-    spatial::occlusion::OcclusionParams,
+    reverb_zone::ReverbZoneBounds, schema::AudioPortal, schema::AudioRoom, schema::AudioSurfaceMaterial,
+    spatial::ListenerState, spatial::listeners::AudioListener, spatial::occlusion::OcclusionParams,
 };
 
 const HALL: Vec3 = Vec3::new(0.0, 0.0, 0.0);
@@ -170,10 +167,7 @@ fn a_shut_door_leaves_the_radio_heard_through_the_brick_wall_and_opening_it_rest
     let portal = spawn(&mut app, door());
     close(heard(&mut app), direct);
     let open = route(&app, radio);
-    assert_eq!(
-        (open.gain, open.occlusion),
-        (1.0, OcclusionParams::default())
-    );
+    assert_eq!((open.gain, open.occlusion), (1.0, OcclusionParams::default()));
 
     // Shut, the door gives no route, and the radio is heard through the wall
     // with the brick's transmission loss rather than not at all.

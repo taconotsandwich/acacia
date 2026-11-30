@@ -26,15 +26,9 @@ fn stores_and_retrieves_script_data() {
     let blob = vec![0x42, 0x00, 0x80, 0xBF];
     p.scripts.insert("EnemyAI".to_string(), blob.clone());
     assert_eq!(p.scripts.get("EnemyAI").unwrap(), &blob);
-    assert_eq!(
-        p.origin("EnemyAI"),
-        Some(PendingScriptFieldOrigin::AuthoredFields)
-    );
+    assert_eq!(p.origin("EnemyAI"), Some(PendingScriptFieldOrigin::AuthoredFields));
     p.insert_materialized("Clone".to_string(), blob.clone());
-    assert_eq!(
-        p.origin("Clone"),
-        Some(PendingScriptFieldOrigin::MaterializedBlob)
-    );
+    assert_eq!(p.origin("Clone"), Some(PendingScriptFieldOrigin::MaterializedBlob));
     p.insert_existing_native("Reload".to_string());
     assert!(p.scripts["Reload"].is_empty());
     assert_eq!(

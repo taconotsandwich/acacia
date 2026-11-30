@@ -11,9 +11,7 @@ fn active_bridge() -> ReplicationBridgeSession {
 fn role_transition_clears_every_protocol_queue() {
     let bridge = active_bridge();
     bridge.push_inbound(ConnectionId(7), b"in").unwrap();
-    bridge
-        .enqueue_outbound(ConnectionId(7), b"out".to_vec())
-        .unwrap();
+    bridge.enqueue_outbound(ConnectionId(7), b"out".to_vec()).unwrap();
 
     bridge.transition(ReplicationBridgeRole::Client, 2).unwrap();
 
@@ -55,12 +53,8 @@ fn role_transition_clears_disconnect_requests_and_active_lease() {
 #[test]
 fn outbound_lease_retries_without_losing_or_reordering_batch() {
     let bridge = active_bridge();
-    bridge
-        .enqueue_outbound(ConnectionId(7), b"first".to_vec())
-        .unwrap();
-    bridge
-        .enqueue_outbound(ConnectionId(7), b"second".to_vec())
-        .unwrap();
+    bridge.enqueue_outbound(ConnectionId(7), b"first".to_vec()).unwrap();
+    bridge.enqueue_outbound(ConnectionId(7), b"second".to_vec()).unwrap();
 
     let mut output = [0_u8; 16];
     let first = bridge.lease_outbound_into(&mut output).unwrap().unwrap();
@@ -81,18 +75,10 @@ fn outbound_lease_retries_without_losing_or_reordering_batch() {
 fn rejected_peer_does_not_block_another_peers_ordered_queue() {
     let bridge = active_bridge();
     bridge.connect_peer(ConnectionId(8)).unwrap();
-    bridge
-        .enqueue_outbound(ConnectionId(7), b"a-first".to_vec())
-        .unwrap();
-    bridge
-        .enqueue_outbound(ConnectionId(7), b"a-second".to_vec())
-        .unwrap();
-    bridge
-        .enqueue_outbound(ConnectionId(8), b"b-first".to_vec())
-        .unwrap();
-    bridge
-        .enqueue_outbound(ConnectionId(8), b"b-second".to_vec())
-        .unwrap();
+    bridge.enqueue_outbound(ConnectionId(7), b"a-first".to_vec()).unwrap();
+    bridge.enqueue_outbound(ConnectionId(7), b"a-second".to_vec()).unwrap();
+    bridge.enqueue_outbound(ConnectionId(8), b"b-first".to_vec()).unwrap();
+    bridge.enqueue_outbound(ConnectionId(8), b"b-second".to_vec()).unwrap();
 
     let mut output = [0_u8; 16];
     let a_first = bridge.lease_outbound_into(&mut output).unwrap().unwrap();
@@ -186,9 +172,7 @@ fn saturated_inbound_peer_preserves_capacity_for_another_peer() {
 #[test]
 fn failed_lease_probe_does_not_consume_batch() {
     let bridge = active_bridge();
-    bridge
-        .enqueue_outbound(ConnectionId(7), b"payload".to_vec())
-        .unwrap();
+    bridge.enqueue_outbound(ConnectionId(7), b"payload".to_vec()).unwrap();
 
     assert_eq!(
         bridge.lease_outbound_into(&mut [0_u8; 3]),
@@ -201,12 +185,8 @@ fn failed_lease_probe_does_not_consume_batch() {
 fn disconnect_drops_only_that_peers_work_and_active_lease() {
     let bridge = active_bridge();
     bridge.connect_peer(ConnectionId(8)).unwrap();
-    bridge
-        .enqueue_outbound(ConnectionId(7), b"gone".to_vec())
-        .unwrap();
-    bridge
-        .enqueue_outbound(ConnectionId(8), b"kept".to_vec())
-        .unwrap();
+    bridge.enqueue_outbound(ConnectionId(7), b"gone".to_vec()).unwrap();
+    bridge.enqueue_outbound(ConnectionId(8), b"kept".to_vec()).unwrap();
     let mut output = [0_u8; 8];
     bridge.lease_outbound_into(&mut output).unwrap().unwrap();
 
@@ -230,9 +210,7 @@ fn queues_are_bounded_and_reject_unknown_peers() {
     );
 
     for _ in 0..MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER {
-        bridge
-            .enqueue_outbound(ConnectionId(7), Vec::new())
-            .unwrap();
+        bridge.enqueue_outbound(ConnectionId(7), Vec::new()).unwrap();
     }
     assert_eq!(
         bridge.enqueue_outbound(ConnectionId(7), Vec::new()),
@@ -245,18 +223,13 @@ fn peer_snapshot_is_deterministic() {
     let bridge = active_bridge();
     bridge.connect_peer(ConnectionId(3)).unwrap();
     bridge.connect_peer(ConnectionId(9)).unwrap();
-    assert_eq!(
-        bridge.peers(),
-        vec![ConnectionId(3), ConnectionId(7), ConnectionId(9)]
-    );
+    assert_eq!(bridge.peers(), vec![ConnectionId(3), ConnectionId(7), ConnectionId(9)]);
 }
 
 #[test]
 fn terminal_disconnect_request_is_leased_until_transport_accepts_it() {
     let bridge = active_bridge();
-    bridge
-        .enqueue_outbound(ConnectionId(7), b"queued".to_vec())
-        .unwrap();
+    bridge.enqueue_outbound(ConnectionId(7), b"queued".to_vec()).unwrap();
 
     assert!(bridge.request_disconnect(ConnectionId(7)).unwrap());
     assert!(bridge.peers().is_empty());
@@ -286,18 +259,12 @@ fn terminal_disconnect_request_is_leased_until_transport_accepts_it() {
 fn disconnect_and_reconnect_remove_exact_peer_queue_state() {
     let bridge = active_bridge();
     bridge.connect_peer(ConnectionId(8)).unwrap();
-    bridge
-        .enqueue_outbound(ConnectionId(7), b"old-a".to_vec())
-        .unwrap();
-    bridge
-        .enqueue_outbound(ConnectionId(8), b"kept-b".to_vec())
-        .unwrap();
+    bridge.enqueue_outbound(ConnectionId(7), b"old-a".to_vec()).unwrap();
+    bridge.enqueue_outbound(ConnectionId(8), b"kept-b".to_vec()).unwrap();
 
     assert!(bridge.disconnect_peer(ConnectionId(7)));
     assert!(bridge.connect_peer(ConnectionId(7)).unwrap());
-    bridge
-        .enqueue_outbound(ConnectionId(7), b"new-a".to_vec())
-        .unwrap();
+    bridge.enqueue_outbound(ConnectionId(7), b"new-a".to_vec()).unwrap();
 
     let mut output = [0_u8; 8];
     let b = bridge.lease_outbound_into(&mut output).unwrap().unwrap();

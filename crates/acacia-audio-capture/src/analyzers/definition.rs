@@ -87,42 +87,23 @@ impl RecordedAnalyzerDefinition {
         match self {
             #[cfg(feature = "wav")]
             Self::FileCapture {
-                options,
-                sample_rate,
-                ..
+                options, sample_rate, ..
             } => acacia_audio_mixer::mixer::capture::validate(options, *sample_rate),
             Self::Recording {
                 format,
                 options,
                 layout,
-            } => acacia_audio_pcm::recording::validate(
-                *format,
-                *options,
-                layout,
-                options.max_frames as usize,
-            )
-            .map(|_| ()),
+            } => acacia_audio_pcm::recording::validate(*format, *options, layout, options.max_frames as usize)
+                .map(|_| ()),
             Self::Pcm { format, options } => options.validate(*format),
             Self::Loudness { .. } => Ok(()),
-            Self::Envelope {
-                options,
-                sample_rate,
-            } => options.validate(*sample_rate),
+            Self::Envelope { options, sample_rate } => options.validate(*sample_rate),
             #[cfg(feature = "analysis")]
-            Self::Spectrum {
-                options,
-                sample_rate,
-            } => options.validate(*sample_rate).map(|_| ()),
+            Self::Spectrum { options, sample_rate } => options.validate(*sample_rate).map(|_| ()),
             #[cfg(feature = "analysis")]
-            Self::ConstantQ {
-                options,
-                sample_rate,
-            } => options.validate(*sample_rate),
+            Self::ConstantQ { options, sample_rate } => options.validate(*sample_rate),
             #[cfg(feature = "analysis")]
-            Self::Onset {
-                options,
-                sample_rate,
-            } => options.validate(*sample_rate).map(|_| ()),
+            Self::Onset { options, sample_rate } => options.validate(*sample_rate).map(|_| ()),
         }
     }
 
@@ -172,51 +153,32 @@ impl RecordedAnalyzerDefinition {
                 )?;
                 (Box::new(analyzer), AnalyzerReader::Pcm(reader))
             }
-            Self::Envelope {
-                options,
-                sample_rate,
-            } => {
+            Self::Envelope { options, sample_rate } => {
                 let analyzer = EnvelopeAnalyzer::new(options, *sample_rate, Some(memory))?;
                 let reader = AnalyzerReader::Envelope(analyzer.shared());
                 (Box::new(analyzer), reader)
             }
-            Self::Loudness {
-                layout,
-                sample_rate,
-            } => {
+            Self::Loudness { layout, sample_rate } => {
                 let analyzer = LoudnessAnalyzer::new(*sample_rate, layout, Some(memory))?;
                 let reader = AnalyzerReader::Loudness(analyzer.shared());
                 (Box::new(analyzer), reader)
             }
             #[cfg(feature = "analysis")]
-            Self::Spectrum {
-                options,
-                sample_rate,
-            } => {
+            Self::Spectrum { options, sample_rate } => {
                 let analyzer = SpectrumAnalyzer::new(options, *sample_rate, Some(memory))?;
                 let reader = AnalyzerReader::Spectrum(analyzer.shared());
                 (Box::new(analyzer), reader)
             }
             #[cfg(feature = "analysis")]
-            Self::ConstantQ {
-                options,
-                sample_rate,
-            } => {
+            Self::ConstantQ { options, sample_rate } => {
                 let analyzer = ConstantQAnalyzer::new(options, *sample_rate, Some(memory))?;
                 let reader = AnalyzerReader::ConstantQ(analyzer.shared());
                 (Box::new(analyzer), reader)
             }
             #[cfg(feature = "analysis")]
-            Self::Onset {
-                options,
-                sample_rate,
-            } => {
-                let analyzer = OnsetAnalyzer::with_event_capacity(
-                    options,
-                    *sample_rate,
-                    capacity.events,
-                    Some(memory),
-                )?;
+            Self::Onset { options, sample_rate } => {
+                let analyzer =
+                    OnsetAnalyzer::with_event_capacity(options, *sample_rate, capacity.events, Some(memory))?;
                 let reader = AnalyzerReader::Onset(analyzer.shared());
                 (Box::new(analyzer), reader)
             }

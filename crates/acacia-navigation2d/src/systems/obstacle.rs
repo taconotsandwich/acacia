@@ -8,15 +8,8 @@ use glam::Vec2;
 use crate::NavMeshObstacle2D;
 use crate::world::{Avoidance2D, NavigationWorld2D};
 
-pub type ObstacleQuery2D<'w> = Query<
-    'w,
-    (
-        Entity,
-        &'static NavMeshObstacle2D,
-        Option<&'static GlobalTransform2D>,
-    ),
-    Active,
->;
+pub type ObstacleQuery2D<'w> =
+    Query<'w, (Entity, &'static NavMeshObstacle2D, Option<&'static GlobalTransform2D>), Active>;
 
 #[derive(Clone, Debug)]
 pub struct ObservedObstacle2D {
@@ -79,34 +72,24 @@ impl ObservedObstacle2D {
         self.obstacle != previous.obstacle
             || self.transform.rotation != previous.transform.rotation
             || self.transform.scale != previous.transform.scale
-            || self
-                .navigation_position()
-                .distance(previous.navigation_position())
+            || self.navigation_position().distance(previous.navigation_position())
                 > self.carve_move_threshold().max(0.0)
     }
 }
 
-pub fn update_nav_mesh_obstacles_2d(
-    observations: &[ObservedObstacle2D],
-    nav_world: &mut NavigationWorld2D,
-) {
+pub fn update_nav_mesh_obstacles_2d(observations: &[ObservedObstacle2D], nav_world: &mut NavigationWorld2D) {
     nav_world.obstacles.retain(|entity, _| {
         observations
             .iter()
             .any(|obstacle| obstacle.entity == *entity && obstacle.carve_enabled())
     });
-    for obstacle in observations
-        .iter()
-        .filter(|obstacle| obstacle.carve_enabled())
-    {
+    for obstacle in observations.iter().filter(|obstacle| obstacle.carve_enabled()) {
         if nav_world
             .obstacles
             .get(&obstacle.entity)
             .is_none_or(|previous| obstacle.changed_since(previous))
         {
-            nav_world
-                .obstacles
-                .insert(obstacle.entity, obstacle.clone());
+            nav_world.obstacles.insert(obstacle.entity, obstacle.clone());
         }
     }
     let mut obstacles: Vec<_> = nav_world.obstacles.values().collect();
@@ -139,11 +122,7 @@ pub fn collect_nav_mesh_obstacles_2d(
     for (entity, obstacle, transform) in obstacles.iter() {
         let transform = transform.copied().unwrap_or_default();
         let points = crate::collect::obstacle_points(obstacle, transform.affine());
-        for (&start, &end) in points
-            .iter()
-            .zip(points.iter().cycle().skip(1))
-            .take(points.len())
-        {
+        for (&start, &end) in points.iter().zip(points.iter().cycle().skip(1)).take(points.len()) {
             rvo.add_static_obstacle(start, end);
         }
         observed.push(ObservedObstacle2D {

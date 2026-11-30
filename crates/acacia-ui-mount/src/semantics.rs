@@ -149,10 +149,7 @@ impl UiSemanticRole {
     /// derives from what it is, so a misspelling never erases a control's
     /// meaning.
     pub fn from_authored(name: &str) -> Option<Self> {
-        Self::ALL
-            .iter()
-            .copied()
-            .find(|role| role.authored_name() == name)
+        Self::ALL.iter().copied().find(|role| role.authored_name() == name)
     }
 }
 

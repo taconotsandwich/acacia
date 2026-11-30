@@ -94,9 +94,7 @@ fn store(slot: &Mutex<String>, value: String) {
 }
 
 fn load(slot: &Mutex<String>) -> String {
-    slot.lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .clone()
+    slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
 }
 
 /// A script carrying one `#[field]` of each editor-relevant scalar flavour: a
@@ -130,13 +128,7 @@ impl Update for Ticker {
         UPDATE_COUNT.fetch_add(1, Ordering::SeqCst);
         store(
             &TICKER_SUMMARY,
-            format!(
-                "{}|{}|{}|{}",
-                self.speed,
-                self.label,
-                self.target.uuid(),
-                self.ticks
-            ),
+            format!("{}|{}|{}|{}", self.speed, self.label, self.target.uuid(), self.ticks),
         );
         // The declared resource read, through the host's name-keyed accessor.
         let bits = match cx.resource::<TimeResource>() {
@@ -190,10 +182,7 @@ impl Update for Trail {
             .map(|target| target.uuid().to_string())
             .collect::<Vec<_>>()
             .join(",");
-        store(
-            &TRAIL_SUMMARY,
-            format!("{:?}|{:?}|{targets}", self.weights, self.tags),
-        );
+        store(&TRAIL_SUMMARY, format!("{:?}|{:?}|{targets}", self.weights, self.tags));
     }
 }
 

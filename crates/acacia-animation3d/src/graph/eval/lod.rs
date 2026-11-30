@@ -7,9 +7,7 @@ use std::borrow::Cow;
 impl EvalContext<'_> {
     /// The animator's skeleton before bone LOD; full-index data refers to it.
     pub(super) fn full_skeleton(&self) -> &Skeleton {
-        self.sampling
-            .lod()
-            .map_or(self.skeleton, |lod| lod.source())
+        self.sampling.lod().map_or(self.skeleton, |lod| lod.source())
     }
 
     /// `pose` in the layout of [`Self::full_skeleton`].
@@ -62,10 +60,7 @@ impl EvalContext<'_> {
 
     /// `config` in evaluated indices. Pose bindings keep every effector bone,
     /// so only bones outside the skeleton and settings of culled bones drop.
-    pub(super) fn full_body_config<'a>(
-        &self,
-        config: &'a FullBodyIKConfig,
-    ) -> Cow<'a, FullBodyIKConfig> {
+    pub(super) fn full_body_config<'a>(&self, config: &'a FullBodyIKConfig) -> Cow<'a, FullBodyIKConfig> {
         if self.sampling.lod().is_none() {
             return Cow::Borrowed(config);
         }

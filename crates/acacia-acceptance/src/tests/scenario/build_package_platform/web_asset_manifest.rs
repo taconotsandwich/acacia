@@ -35,9 +35,7 @@ struct WebAssetManifestEntry {
     digest: EvidenceDigest,
 }
 
-fn deserialize_manifest_entries<'de, D>(
-    deserializer: D,
-) -> Result<Vec<WebAssetManifestEntry>, D::Error>
+fn deserialize_manifest_entries<'de, D>(deserializer: D) -> Result<Vec<WebAssetManifestEntry>, D::Error>
 where
     D: Deserializer<'de>,
 {
@@ -96,19 +94,14 @@ pub(super) fn validate_web_asset_manifest(
     workspace_root: &Path,
     artifact: &PlatformBuildArtifact,
 ) -> Result<(), String> {
-    let manifest_artifact = file(&artifact.bundle_files, WEB_ASSET_MANIFEST_BUNDLE).map_err(
-        |_| {
-            format!(
-                "Web bundle did not publish the reviewed asset manifest `{WEB_ASSET_MANIFEST_BUNDLE}`"
-            )
-        },
-    )?;
+    let manifest_artifact = file(&artifact.bundle_files, WEB_ASSET_MANIFEST_BUNDLE)
+        .map_err(|_| format!("Web bundle did not publish the reviewed asset manifest `{WEB_ASSET_MANIFEST_BUNDLE}`"))?;
     let bytes = read_file(workspace_root, manifest_artifact)?;
     require_manifest_bytes_within_limit(&bytes)?;
     let manifest = serde_json::from_slice::<WebAssetManifest>(&bytes)
         .map_err(|error| format!("parse Web asset manifest: {error}"))?;
-    let canonical = serde_json::to_vec(&manifest)
-        .map_err(|error| format!("canonicalize Web asset manifest: {error}"))?;
+    let canonical =
+        serde_json::to_vec(&manifest).map_err(|error| format!("canonicalize Web asset manifest: {error}"))?;
     if bytes != canonical {
         return Err("Web asset manifest is not exact canonical JSON".to_owned());
     }
@@ -128,21 +121,17 @@ fn require_manifest_bytes_within_limit(bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-fn expected_entries(
-    artifact: &PlatformBuildArtifact,
-) -> Result<Vec<WebAssetManifestEntry>, String> {
+fn expected_entries(artifact: &PlatformBuildArtifact) -> Result<Vec<WebAssetManifestEntry>, String> {
     let prefix = format!("{BUNDLE_ROOT}/");
     let mut expected = artifact
         .bundle_files
         .iter()
         .filter(|entry| entry.path != WEB_ASSET_MANIFEST_BUNDLE)
         .map(|entry| {
-            let path = entry.path.strip_prefix(&prefix).ok_or_else(|| {
-                format!(
-                    "Web bundle artifact `{}` is outside `{BUNDLE_ROOT}`",
-                    entry.path
-                )
-            })?;
+            let path = entry
+                .path
+                .strip_prefix(&prefix)
+                .ok_or_else(|| format!("Web bundle artifact `{}` is outside `{BUNDLE_ROOT}`", entry.path))?;
             let _ = strict_relative_path(path)?;
             Ok(WebAssetManifestEntry {
                 path: path.to_owned(),
@@ -155,10 +144,7 @@ fn expected_entries(
     Ok(expected)
 }
 
-fn qualify_manifest(
-    manifest: &WebAssetManifest,
-    expected: &[WebAssetManifestEntry],
-) -> Result<(), String> {
+fn qualify_manifest(manifest: &WebAssetManifest, expected: &[WebAssetManifestEntry]) -> Result<(), String> {
     if manifest.schema != MANIFEST_SCHEMA || manifest.version != MANIFEST_VERSION {
         return Err(format!(
             "Web asset manifest header is `{}` version {} instead of `{MANIFEST_SCHEMA}` version {MANIFEST_VERSION}",
@@ -204,10 +190,7 @@ mod tests {
         WebAssetManifest {
             schema: MANIFEST_SCHEMA.to_owned(),
             version: MANIFEST_VERSION,
-            files: vec![
-                entry("data/catalog.bin", b"catalog"),
-                entry("main.js", b"boot"),
-            ],
+            files: vec![entry("data/catalog.bin", b"catalog"), entry("main.js", b"boot")],
         }
     }
 

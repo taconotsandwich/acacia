@@ -1,7 +1,5 @@
 //! Camera bindings used only by the transparent vertex stage.
-use acacia_gpu::{
-    BindGroupLayoutHandle, BindGroupStore, BufferHandle, GpuDevice, GpuError, api::*,
-};
+use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, BufferHandle, GpuDevice, GpuError, api::*};
 use acacia_render::{PassBuilder, RenderResources};
 
 const VOLUMES: [&str; 3] = [
@@ -129,11 +127,7 @@ impl VertexMedia {
         Ok([view(0)?, view(1)?, view(2)?])
     }
 
-    pub(crate) fn bind(
-        &self,
-        camera: BufferHandle,
-        res: &RenderResources<'_>,
-    ) -> Result<BindGroup, GpuError> {
+    pub(crate) fn bind(&self, camera: BufferHandle, res: &RenderResources<'_>) -> Result<BindGroup, GpuError> {
         let views = self.views(res)?;
         self.bind_views(
             res.gpu,
@@ -182,15 +176,10 @@ impl VertexMedia {
                 resource: BindingResource::Sampler(&self.sampler),
             },
         ];
-        entries.extend(
-            views
-                .iter()
-                .enumerate()
-                .map(|(index, view)| BindGroupEntry {
-                    binding: index as u32 + 4,
-                    resource: BindingResource::TextureView(view),
-                }),
-        );
+        entries.extend(views.iter().enumerate().map(|(index, view)| BindGroupEntry {
+            binding: index as u32 + 4,
+            resource: BindingResource::TextureView(view),
+        }));
         entries.extend_from_slice(extra);
         gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("camera vertex media"),

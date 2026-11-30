@@ -48,9 +48,9 @@ pub extern "C" fn acacia_net_input_ack(
         let attached = world
             .get_resource::<ManagedScriptStore>()
             .and_then(|store| {
-                store.get(entity, ScriptTypeId(script_type)).map(|entry| {
-                    entry.attachment_identity() == attachment && entry.slot().gc_handle != 0
-                })
+                store
+                    .get(entity, ScriptTypeId(script_type))
+                    .map(|entry| entry.attachment_identity() == attachment && entry.slot().gc_handle != 0)
             })
             .unwrap_or(false);
         attached

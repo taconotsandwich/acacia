@@ -5,9 +5,7 @@
 use std::fmt::Write;
 
 use acacia_audio::spatial::paths::VoicePath;
-use acacia_audio::{
-    AudioInspection, BusHdrInspection, MixInspection, VoiceContributionInspection, VoiceId,
-};
+use acacia_audio::{AudioInspection, BusHdrInspection, MixInspection, VoiceContributionInspection, VoiceId};
 
 use crate::live::views::analysis::Units;
 
@@ -58,11 +56,7 @@ fn route_row(path: &VoicePath) -> String {
 }
 
 /// What shapes one voice, from where it starts to where it leaves the mix.
-fn voice_rows(
-    snapshot: &AudioInspection,
-    mix: &MixInspection,
-    voice: &VoiceContributionInspection,
-) -> Vec<String> {
+fn voice_rows(snapshot: &AudioInspection, mix: &MixInspection, voice: &VoiceContributionInspection) -> Vec<String> {
     let mut rows = vec![format!(
         "Voice {}: gain {}, peak {}, RMS {}",
         voice.voice.0,
@@ -93,10 +87,7 @@ fn voice_rows(
         ));
     }
     for bus in &voice.bus_path {
-        let window = mix
-            .hdr
-            .iter()
-            .find(|window| bus_named(snapshot, window) == *bus);
+        let window = mix.hdr.iter().find(|window| bus_named(snapshot, window) == *bus);
         rows.push(match window {
             Some(window) => format!("  Through {bus}: {}", window_text(window)),
             None => format!("  Through {bus}"),

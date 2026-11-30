@@ -5,15 +5,11 @@
 //! World View answers it. The brush lives in the managed editor, so only a
 //! running editor answers its routes.
 
-use acacia_editor::host::package_routes::{
-    LiveRouteServices, PackageLiveRouteHandler, PackageRouteHandler,
-};
+use acacia_editor::host::package_routes::{LiveRouteServices, PackageLiveRouteHandler, PackageRouteHandler};
 use acacia_editor::host::route_args::string_arg;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorPanelSnapshot;
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::PackageRoute,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::PackageRoute};
 
 use crate::routes::Tilemap3DRoute;
 use crate::{tile_data, tileset_tiles};
@@ -60,11 +56,7 @@ fn query(
     }
 }
 
-fn dispatch(
-    session: &mut EditorSession,
-    route: PackageRoute,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHostRequest) -> EditorHostResponse {
     let Some(operation) = Tilemap3DRoute::from_operation(route.operation) else {
         return unknown(route);
     };
@@ -77,21 +69,17 @@ fn dispatch(
             };
             match session.resolve_tilemap3d_data_path(&stem) {
                 Ok(path) => EditorHostResponse::success(Some(path.into())),
-                Err(error) => {
-                    EditorHostResponse::error(EditorHostErrorKind::State, error.to_string())
-                }
+                Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error.to_string()),
             }
         }
         Tilemap3DRoute::Tileset3DFromSelectedModel => from_selected_model(session, request),
-        Tilemap3DRoute::AssetsTileset3DGetTiles => {
-            tileset_tiles::answer(&session.snapshot(), request)
+        Tilemap3DRoute::AssetsTileset3DGetTiles => tileset_tiles::answer(&session.snapshot(), request),
+        Tilemap3DRoute::BrushGetState | Tilemap3DRoute::BrushSetState | Tilemap3DRoute::BrushChanged => {
+            EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                "The Tilemap3D brush requires a live editor session",
+            )
         }
-        Tilemap3DRoute::BrushGetState
-        | Tilemap3DRoute::BrushSetState
-        | Tilemap3DRoute::BrushChanged => EditorHostResponse::error(
-            EditorHostErrorKind::State,
-            "The Tilemap3D brush requires a live editor session",
-        ),
     }
 }
 
@@ -108,10 +96,7 @@ fn from_selected_model(session: &EditorSession, request: &EditorHostRequest) -> 
 }
 
 #[cfg(not(feature = "world-view"))]
-fn from_selected_model(
-    _session: &EditorSession,
-    _request: &EditorHostRequest,
-) -> EditorHostResponse {
+fn from_selected_model(_session: &EditorSession, _request: &EditorHostRequest) -> EditorHostResponse {
     EditorHostResponse::error(
         EditorHostErrorKind::State,
         "Tileset3D model conversion requires a live editor session",

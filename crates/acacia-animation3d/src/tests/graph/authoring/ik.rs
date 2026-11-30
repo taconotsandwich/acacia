@@ -35,11 +35,7 @@ fn chain_pole_and_axis_limits_reach_the_compiled_graph() {
         props([
             (
                 Keys::PROPERTY_BONE_CHAIN,
-                list(vec![
-                    GraphValue::U64(0),
-                    GraphValue::U64(1),
-                    GraphValue::U64(2),
-                ]),
+                list(vec![GraphValue::U64(0), GraphValue::U64(1), GraphValue::U64(2)]),
             ),
             (Keys::PROPERTY_TARGET_PARAM, variable_value(target)),
             (Keys::PROPERTY_POLE_PARAM, variable_value(pole)),
@@ -71,10 +67,7 @@ fn chain_pole_and_axis_limits_reach_the_compiled_graph() {
         [
             AxisLimit::Free,
             AxisLimit::Locked,
-            AxisLimit::Limited {
-                min: -30.0,
-                max: 45.0,
-            },
+            AxisLimit::Limited { min: -30.0, max: 45.0 },
         ]
     );
 }
@@ -100,10 +93,7 @@ fn invalid_axis_limits_name_their_bone_setting_field() {
         let diagnostic = &failure.diagnostics.as_slice()[0];
         assert_eq!(diagnostic.code, "animation3d.property_invalid", "{reason}");
         assert_eq!(diagnostic.element, Some(GraphElementId::Node(solve.id)));
-        assert_eq!(
-            diagnostic.property,
-            Some(reference(Keys::PROPERTY_BONE_SETTINGS))
-        );
+        assert_eq!(diagnostic.property, Some(reference(Keys::PROPERTY_BONE_SETTINGS)));
         assert!(
             diagnostic.message.contains(&path) && diagnostic.message.contains(reason),
             "{}",
@@ -153,10 +143,7 @@ fn full_body_ik(
             (Keys::PROPERTY_BONE_SETTINGS, list(vec![setting])),
             (Keys::PROPERTY_ITERATIONS, GraphValue::U64(20)),
             (Keys::PROPERTY_MAX_ANGLE, GraphValue::F64(180.0)),
-            (
-                Keys::PROPERTY_ROOT_BEHAVIOR,
-                GraphValue::String("Pinned".to_string()),
-            ),
+            (Keys::PROPERTY_ROOT_BEHAVIOR, GraphValue::String("Pinned".to_string())),
         ]),
     );
     builder.connect(input, &node, Keys::PORT_FULL_BODY_IK_INPUT, None);
@@ -200,12 +187,9 @@ fn solved_root_degrees(limits: Vec<(&str, GraphValue)>) -> Vec3 {
     let mut arena = PoseArena::new(graph.max_concurrent_poses, skeleton.bone_count);
     let mut state = vec![0; graph.state_size as usize];
 
-    let output = evaluate(&graph.nodes, &mut state, &params, &mut arena, &context)
-        .expect("the graph has an output");
+    let output = evaluate(&graph.nodes, &mut state, &params, &mut arena, &context).expect("the graph has an output");
 
-    let (x, y, z) = arena.slot(output).transforms[ROOT]
-        .rotation
-        .to_euler(EulerRot::XYZ);
+    let (x, y, z) = arena.slot(output).transforms[ROOT].rotation.to_euler(EulerRot::XYZ);
     Vec3::new(x.to_degrees(), y.to_degrees(), z.to_degrees())
 }
 
@@ -235,11 +219,9 @@ fn root_setting(limits: Vec<(&str, GraphValue)>) -> GraphValue {
     let GraphValue::Map(fields) = &mut setting else {
         unreachable!();
     };
-    fields.values.extend(
-        limits
-            .into_iter()
-            .map(|(field, value)| (field.to_string(), value)),
-    );
+    fields
+        .values
+        .extend(limits.into_iter().map(|(field, value)| (field.to_string(), value)));
     setting
 }
 
@@ -260,10 +242,5 @@ fn vec3_variable(builder: &mut GraphBuilder, name: &str, value: [f64; 3]) -> Var
 }
 
 fn rest_pose(builder: &mut GraphBuilder) -> NodeHandle {
-    builder.node(
-        Keys::NODE_REST_POSE,
-        Some(Keys::PORT_REST_POSE_POSE),
-        &[],
-        props([]),
-    )
+    builder.node(Keys::NODE_REST_POSE, Some(Keys::PORT_REST_POSE_POSE), &[], props([]))
 }

@@ -1,6 +1,4 @@
-use acacia_behavior::{
-    BehaviorInstanceId, BehaviorOwner, BehaviorRuntimeSet, BehaviorVm, ReleasedOwner,
-};
+use acacia_behavior::{BehaviorInstanceId, BehaviorOwner, BehaviorRuntimeSet, BehaviorVm, ReleasedOwner};
 use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
@@ -8,16 +6,8 @@ use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_teardown::is_script_attachment_retiring;
 use acacia_scripting_core::{FfiEntity, ManagedScriptStore, StatusCode};
 
-pub(super) fn owner(
-    entity: FfiEntity,
-    script_type_id: u64,
-    attachment_identity: u64,
-) -> BehaviorOwner {
-    BehaviorOwner::new(
-        acacia_core::Entity::from(entity),
-        script_type_id,
-        attachment_identity,
-    )
+pub(super) fn owner(entity: FfiEntity, script_type_id: u64, attachment_identity: u64) -> BehaviorOwner {
+    BehaviorOwner::new(acacia_core::Entity::from(entity), script_type_id, attachment_identity)
 }
 
 pub(super) fn invalid_handle(message: &str) -> StatusCode {
@@ -35,19 +25,12 @@ pub(super) fn validate_live_owner(world: &World, owner: BehaviorOwner) -> Result
         return Err(StatusCode::EntityDead);
     }
     if owner.attachment_identity == 0 {
-        return Err(invalid_handle(
-            "behavior owner attachment identity is invalid",
-        ));
+        return Err(invalid_handle("behavior owner attachment identity is invalid"));
     }
 
     let script_type_id = ScriptTypeId(owner.script_type_id);
     if acacia_scripting_ffi::systems::is_script_retiring(world, owner.entity, script_type_id)
-        || is_script_attachment_retiring(
-            world,
-            owner.entity,
-            script_type_id,
-            owner.attachment_identity,
-        )
+        || is_script_attachment_retiring(world, owner.entity, script_type_id, owner.attachment_identity)
     {
         return Err(invalid_handle("behavior owner attachment is retiring"));
     }
@@ -61,16 +44,12 @@ pub(super) fn validate_live_owner(world: &World, owner: BehaviorOwner) -> Result
         return Err(invalid_handle("behavior owner attachment is not live"));
     };
     if entry.attachment_identity() != owner.attachment_identity {
-        return Err(invalid_handle(
-            "behavior owner attachment identity is stale",
-        ));
+        return Err(invalid_handle("behavior owner attachment identity is stale"));
     }
     Ok(())
 }
 
-pub(super) fn with_bound_world<T>(
-    operation: impl FnOnce(&World) -> Result<T, StatusCode>,
-) -> Result<T, StatusCode> {
+pub(super) fn with_bound_world<T>(operation: impl FnOnce(&World) -> Result<T, StatusCode>) -> Result<T, StatusCode> {
     read_world(operation).unwrap_or_else(|| {
         set_last_error("no world pointer set");
         Err(StatusCode::InternalError)

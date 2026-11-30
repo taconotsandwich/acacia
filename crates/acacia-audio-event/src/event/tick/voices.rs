@@ -56,20 +56,13 @@ impl AudioEvents {
             .retain(|voice| !voice.monitor.read().state.is_terminal());
         if instance.state == EventState::Stopping {
             self.stop_event_destination(instance)?;
-            for voice in instance
-                .voices
-                .iter_mut()
-                .chain(instance.retiring.iter_mut())
-            {
+            for voice in instance.voices.iter_mut().chain(instance.retiring.iter_mut()) {
                 if !voice.stop_sent {
                     tick.audio.stop(voice.id, instance.stop_fade)?;
                     voice.stop_sent = true;
                 }
             }
-            if instance.voices.is_empty()
-                && instance.retiring.is_empty()
-                && instance.nested.children.is_empty()
-            {
+            if instance.voices.is_empty() && instance.retiring.is_empty() && instance.nested.children.is_empty() {
                 self.finish_parent(id, instance);
             }
             return Ok(None);
@@ -108,10 +101,9 @@ impl AudioEvents {
             let control = voice
                 .layer
                 .map_or(LayerControl::NONE, |layer| layers[usize::from(layer)]);
-            let volume = (f64::from(volume * control.gain) * f64::from(voice.layer_volume))
-                .min(f64::from(f32::MAX)) as f32;
-            let playback_rate =
-                (playback_rate * control.rate * voice.layer_playback_rate).clamp(1.0 / 16.0, 4.0);
+            let volume =
+                (f64::from(volume * control.gain) * f64::from(voice.layer_volume)).min(f64::from(f32::MAX)) as f32;
+            let playback_rate = (playback_rate * control.rate * voice.layer_playback_rate).clamp(1.0 / 16.0, 4.0);
             if voice.ducking_gain != ducking.target {
                 audio.set_event_ducking(voice.id, ducking)?;
                 voice.ducking_gain = ducking.target;

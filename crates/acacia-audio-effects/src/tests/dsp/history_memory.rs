@@ -25,16 +25,9 @@ fn effect_histories_refuse_before_allocation_and_release_partial_construction() 
         let memory = AudioMemory::default();
         memory.set_limit(None, 0).unwrap();
         let operations = measure_memory_operations(|| {
-            assert!(matches!(
-                processor(kind, &memory),
-                Err(AudioError::MemoryBudget { .. })
-            ));
+            assert!(matches!(processor(kind, &memory), Err(AudioError::MemoryBudget { .. })));
         });
-        assert_eq!(
-            (operations.allocations, operations.deallocations),
-            (0, 0),
-            "{kind:?}"
-        );
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0), "{kind:?}");
         memory.set_limit(None, u64::MAX).unwrap();
         let effect = processor(kind, &memory).unwrap();
         let retained = memory.usage(None).reserved_bytes;
@@ -42,10 +35,7 @@ fn effect_histories_refuse_before_allocation_and_release_partial_construction() 
         drop(effect);
         assert_eq!(memory.usage(None).reserved_bytes, 0);
         memory.set_limit(None, retained - 1).unwrap();
-        assert!(matches!(
-            processor(kind, &memory),
-            Err(AudioError::MemoryBudget { .. })
-        ));
+        assert!(matches!(processor(kind, &memory), Err(AudioError::MemoryBudget { .. })));
         assert_eq!(memory.usage(None).reserved_bytes, 0, "{kind:?}");
         memory.set_limit(None, retained).unwrap();
         let effect = processor(kind, &memory).unwrap();
@@ -66,24 +56,14 @@ fn effect_history_restore_reuses_storage_and_validates_before_mutating() {
         let mut restored = processor(kind, &memory).unwrap();
         let retained = memory.usage(None).reserved_bytes;
         memory.set_limit(None, retained).unwrap();
-        let operations =
-            measure_memory_operations(|| restored.restore_snapshot(&snapshot).unwrap());
-        assert_eq!(
-            (operations.allocations, operations.deallocations),
-            (0, 0),
-            "{kind:?}"
-        );
+        let operations = measure_memory_operations(|| restored.restore_snapshot(&snapshot).unwrap());
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0), "{kind:?}");
         let mut actual = Vec::new();
         restored.write_snapshot(&mut actual).unwrap();
         assert_eq!(actual, snapshot, "{kind:?}");
         let truncated = &snapshot[..snapshot.len() - 1];
-        let operations =
-            measure_memory_operations(|| assert!(restored.restore_snapshot(truncated).is_err()));
-        assert_eq!(
-            (operations.allocations, operations.deallocations),
-            (0, 0),
-            "{kind:?}"
-        );
+        let operations = measure_memory_operations(|| assert!(restored.restore_snapshot(truncated).is_err()));
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0), "{kind:?}");
         actual.clear();
         restored.write_snapshot(&mut actual).unwrap();
         assert_eq!(actual, snapshot, "{kind:?}");

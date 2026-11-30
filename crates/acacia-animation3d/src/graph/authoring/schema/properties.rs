@@ -2,8 +2,7 @@ use std::collections::BTreeMap;
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphAssetValue, GraphListValue, GraphMapValue, GraphValue, PropertyDescriptor, VariableId,
-    descriptor,
+    GraphAssetValue, GraphListValue, GraphMapValue, GraphValue, PropertyDescriptor, VariableId, descriptor,
 };
 
 use super::super::keys::AnimationGraphDescriptorKeys as Keys;
@@ -15,11 +14,7 @@ pub(super) fn properties(kind: &str) -> Vec<PropertyDescriptor> {
     match kind {
         Keys::NODE_PLAY_CLIP => vec![
             required(Keys::PROPERTY_CLIP, "Clip", Keys::TYPE_CLIP),
-            optional(
-                Keys::PROPERTY_RETARGET_MAP,
-                "Retarget Map",
-                Keys::TYPE_RETARGET_MAP,
-            ),
+            optional(Keys::PROPERTY_RETARGET_MAP, "Retarget Map", Keys::TYPE_RETARGET_MAP),
             optional(
                 Keys::PROPERTY_SPEED_PARAM,
                 "Speed Parameter",
@@ -29,11 +24,7 @@ pub(super) fn properties(kind: &str) -> Vec<PropertyDescriptor> {
         Keys::NODE_BLEND | Keys::NODE_ADDITIVE_BLEND => vec![alpha()],
         Keys::NODE_LAYER_BLEND => vec![alpha(), mask()],
         Keys::NODE_BLEND_SPACE_1D => vec![
-            required(
-                Keys::PROPERTY_PARAM,
-                "Parameter",
-                Keys::TYPE_FLOAT_PARAMETER,
-            ),
+            required(Keys::PROPERTY_PARAM, "Parameter", Keys::TYPE_FLOAT_PARAMETER),
             range(Keys::PROPERTY_RANGE_X, "Parameter Range"),
             list(
                 Keys::PROPERTY_ENTRIES,
@@ -43,16 +34,8 @@ pub(super) fn properties(kind: &str) -> Vec<PropertyDescriptor> {
             ),
         ],
         Keys::NODE_BLEND_SPACE_2D => vec![
-            required(
-                Keys::PROPERTY_PARAM_X,
-                "X Parameter",
-                Keys::TYPE_FLOAT_PARAMETER,
-            ),
-            required(
-                Keys::PROPERTY_PARAM_Y,
-                "Y Parameter",
-                Keys::TYPE_FLOAT_PARAMETER,
-            ),
+            required(Keys::PROPERTY_PARAM_X, "X Parameter", Keys::TYPE_FLOAT_PARAMETER),
+            required(Keys::PROPERTY_PARAM_Y, "Y Parameter", Keys::TYPE_FLOAT_PARAMETER),
             range(Keys::PROPERTY_RANGE_X, "X Range"),
             range(Keys::PROPERTY_RANGE_Y, "Y Range"),
             list(
@@ -63,50 +46,30 @@ pub(super) fn properties(kind: &str) -> Vec<PropertyDescriptor> {
             ),
         ],
         Keys::NODE_PLAYBACK_CHANNEL => {
-            vec![required(
-                Keys::PROPERTY_STATES,
-                "States",
-                Keys::TYPE_STATE_LIST,
-            )]
+            vec![required(Keys::PROPERTY_STATES, "States", Keys::TYPE_STATE_LIST)]
         }
         Keys::NODE_SELECT => vec![required(
             Keys::PROPERTY_CONDITION_PARAM,
             "Branch Parameter",
             Keys::TYPE_INT_PARAMETER,
         )],
-        Keys::NODE_MIRROR => vec![required(
-            Keys::PROPERTY_MIRROR_MAP,
-            "Mirror Map",
-            Keys::TYPE_MIRROR_MAP,
-        )],
+        Keys::NODE_MIRROR => vec![required(Keys::PROPERTY_MIRROR_MAP, "Mirror Map", Keys::TYPE_MIRROR_MAP)],
         Keys::NODE_INERTIALIZE => vec![float(Keys::PROPERTY_DURATION, "Duration", 0.25)],
         Keys::NODE_IK_TWO_BONE => vec![
             bone(Keys::PROPERTY_ROOT_BONE, "Root Bone"),
             bone(Keys::PROPERTY_MID_BONE, "Mid Bone"),
             bone(Keys::PROPERTY_TIP_BONE, "Tip Bone"),
             target(),
-            required(
-                Keys::PROPERTY_POLE_PARAM,
-                "Pole Parameter",
-                Keys::TYPE_VEC3_PARAMETER,
-            ),
+            required(Keys::PROPERTY_POLE_PARAM, "Pole Parameter", Keys::TYPE_VEC3_PARAMETER),
             weight(),
         ],
         Keys::NODE_IK_CHAIN => vec![
             bone_chain(),
             target(),
-            optional(
-                Keys::PROPERTY_POLE_PARAM,
-                "Pole Parameter",
-                Keys::TYPE_VEC3_PARAMETER,
-            ),
+            optional(Keys::PROPERTY_POLE_PARAM, "Pole Parameter", Keys::TYPE_VEC3_PARAMETER),
             weight(),
             integer(Keys::PROPERTY_MAX_ITERATIONS, "Maximum Iterations", 10),
-            float(
-                Keys::PROPERTY_CONVERGENCE_THRESHOLD,
-                "Convergence Threshold",
-                0.001,
-            ),
+            float(Keys::PROPERTY_CONVERGENCE_THRESHOLD, "Convergence Threshold", 0.001),
             string(Keys::PROPERTY_SOLVER, "Solver", "FABRIK"),
             float(Keys::PROPERTY_SOFT_REACH, "Soft Reach Fraction", 0.0),
         ],
@@ -140,11 +103,7 @@ pub(super) fn properties(kind: &str) -> Vec<PropertyDescriptor> {
             float(Keys::PROPERTY_RAYCAST_HEIGHT, "Raycast Height", 1.5),
             float(Keys::PROPERTY_RAYCAST_DISTANCE, "Raycast Distance", 2.0),
             float(Keys::PROPERTY_FOOT_OFFSET, "Foot Offset", 0.05),
-            float(
-                Keys::PROPERTY_HIP_ADJUSTMENT_SPEED,
-                "Hip Adjustment Speed",
-                5.0,
-            ),
+            float(Keys::PROPERTY_HIP_ADJUSTMENT_SPEED, "Hip Adjustment Speed", 5.0),
             float(Keys::PROPERTY_MAX_CORRECTION, "Maximum Correction", 0.5),
         ],
         Keys::NODE_FULL_BODY_IK => vec![
@@ -173,19 +132,11 @@ pub(super) fn properties(kind: &str) -> Vec<PropertyDescriptor> {
             string(Keys::PROPERTY_ROOT_BEHAVIOR, "Root Behavior", "PrePull"),
         ],
         Keys::NODE_MOTION_MATCH => vec![
-            required(
-                Keys::PROPERTY_DATABASE,
-                "Database",
-                Keys::TYPE_MOTION_DATABASE,
-            ),
+            required(Keys::PROPERTY_DATABASE, "Database", Keys::TYPE_MOTION_DATABASE),
             float(Keys::PROPERTY_POSE_WEIGHT, "Pose Weight", 1.0),
             float(Keys::PROPERTY_TRAJECTORY_WEIGHT, "Trajectory Weight", 1.0),
             integer(Keys::PROPERTY_QUERY_RATE, "Query Rate", 1),
-            float(
-                Keys::PROPERTY_INERTIALIZE_DURATION,
-                "Inertialize Duration",
-                0.15,
-            ),
+            float(Keys::PROPERTY_INERTIALIZE_DURATION, "Inertialize Duration", 0.15),
             float(Keys::PROPERTY_CHANGE_THRESHOLD, "Change Threshold", 0.1),
             value(
                 Keys::PROPERTY_ASYNC_QUERIES,
@@ -203,11 +154,7 @@ pub(super) fn properties(kind: &str) -> Vec<PropertyDescriptor> {
                 "Desired Facing Parameter",
                 Keys::TYPE_VEC3_PARAMETER,
             ),
-            float(
-                Keys::PROPERTY_STEERING_HALF_LIFE,
-                "Steering Half-Life",
-                0.35,
-            ),
+            float(Keys::PROPERTY_STEERING_HALF_LIFE, "Steering Half-Life", 0.35),
         ],
         Keys::NODE_MONTAGE_SLOT => vec![
             required(Keys::PROPERTY_SLOT_NAME, "Slot Name", Keys::TYPE_STRING),
@@ -247,9 +194,7 @@ fn blank(value_type: &str) -> Option<GraphValue> {
         | Keys::TYPE_MIRROR_MAP
         | Keys::TYPE_MOTION_DATABASE
         | Keys::TYPE_SKELETON => nil_asset(value_type),
-        Keys::TYPE_FLOAT_PARAMETER | Keys::TYPE_INT_PARAMETER | Keys::TYPE_VEC3_PARAMETER => {
-            nil_variable()
-        }
+        Keys::TYPE_FLOAT_PARAMETER | Keys::TYPE_INT_PARAMETER | Keys::TYPE_VEC3_PARAMETER => nil_variable(),
         Keys::TYPE_STRING => GraphValue::String(String::new()),
         Keys::TYPE_BONE => GraphValue::U64(0),
         Keys::TYPE_TWO_BONE_CHAIN => empty_list(Keys::TYPE_BONE),
@@ -277,12 +222,8 @@ fn element(list_type: &str) -> Option<GraphValue> {
         ),
         Keys::TYPE_FLOAT_LIST => GraphValue::F64(1.0),
         Keys::TYPE_BONE_LIST | Keys::TYPE_TWO_BONE_CHAIN => GraphValue::U64(0),
-        Keys::TYPE_BLEND_ENTRY_1D_LIST => {
-            blend_entry(Keys::TYPE_BLEND_ENTRY_1D, GraphValue::F64(0.0))
-        }
-        Keys::TYPE_BLEND_ENTRY_2D_LIST => {
-            blend_entry(Keys::TYPE_BLEND_ENTRY_2D, GraphValue::Vec2([0.0, 0.0]))
-        }
+        Keys::TYPE_BLEND_ENTRY_1D_LIST => blend_entry(Keys::TYPE_BLEND_ENTRY_1D, GraphValue::F64(0.0)),
+        Keys::TYPE_BLEND_ENTRY_2D_LIST => blend_entry(Keys::TYPE_BLEND_ENTRY_2D, GraphValue::Vec2([0.0, 0.0])),
         Keys::TYPE_EFFECTOR_LIST => map(
             Keys::TYPE_EFFECTOR,
             [
@@ -376,12 +317,7 @@ fn integer(key: &str, title: &str, default: i64) -> PropertyDescriptor {
 }
 
 fn string(key: &str, title: &str, default: &str) -> PropertyDescriptor {
-    value(
-        key,
-        title,
-        Keys::TYPE_STRING,
-        GraphValue::String(default.into()),
-    )
+    value(key, title, Keys::TYPE_STRING, GraphValue::String(default.into()))
 }
 
 /// An optional list that defaults to empty; `list_type` names the property's
@@ -396,12 +332,7 @@ fn list(key: &str, title: &str, list_type: &str, element_type: &str) -> Property
 
 /// The span of one blend space axis, as a `[min, max]` pair.
 fn range(key: &str, title: &str) -> PropertyDescriptor {
-    value(
-        key,
-        title,
-        Keys::TYPE_RANGE,
-        GraphValue::Vec2(Keys::RANGE_DEFAULT),
-    )
+    value(key, title, Keys::TYPE_RANGE, GraphValue::Vec2(Keys::RANGE_DEFAULT))
 }
 
 fn bone(key: &str, title: &str) -> PropertyDescriptor {

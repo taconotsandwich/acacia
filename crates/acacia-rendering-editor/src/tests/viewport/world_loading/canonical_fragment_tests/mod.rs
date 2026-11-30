@@ -67,11 +67,7 @@ pub fn write_manifest_output(
             dependencies: Vec::new(),
         }],
     };
-    acacia_editor_test_support::import_registry::register_outputs(
-        write.registry_mut(),
-        source_path,
-        &outputs,
-    );
+    acacia_editor_test_support::import_registry::register_outputs(write.registry_mut(), source_path, &outputs);
     write
         .manifest_mut(&target)
         .upsert(ImportRecord {
@@ -132,10 +128,7 @@ pub fn canonical_component_entry(
         acacia_node::file::COMPONENT_FIELDS_FIELD.to_string(),
         acacia_binary::Value::Table(encoded),
     );
-    (
-        key.descriptor_id().to_string(),
-        acacia_binary::Value::Table(payload),
-    )
+    (key.descriptor_id().to_string(), acacia_binary::Value::Table(payload))
 }
 
 pub fn canonical_mesh_components(mesh_id: AssetId, material_id: AssetId) -> acacia_binary::Table {
@@ -148,10 +141,7 @@ pub fn canonical_mesh_components(mesh_id: AssetId, material_id: AssetId) -> acac
     let (renderer_key, renderer_payload) = canonical_component_entry(
         "acacia.render3d.MeshRenderer3D",
         &[
-            (
-                "Material",
-                acacia_binary::Value::String(material_id.to_string()),
-            ),
+            ("Material", acacia_binary::Value::String(material_id.to_string())),
             ("SortLayer", acacia_binary::Value::Integer(0)),
             ("SortOrder", acacia_binary::Value::Integer(0)),
             ("CastsShadows", acacia_binary::Value::Boolean(true)),
@@ -161,12 +151,7 @@ pub fn canonical_mesh_components(mesh_id: AssetId, material_id: AssetId) -> acac
     components
 }
 
-pub fn node_3d(
-    id: u128,
-    name: &str,
-    parent: Option<u128>,
-    components: acacia_binary::Table,
-) -> NodeData {
+pub fn node_3d(id: u128, name: &str, parent: Option<u128>, components: acacia_binary::Table) -> NodeData {
     NodeData {
         id: Uuid::from_u128(id),
         name: name.into(),

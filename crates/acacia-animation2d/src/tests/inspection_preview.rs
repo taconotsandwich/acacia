@@ -16,16 +16,12 @@ const DT: f32 = 0.125;
 fn clip(repeat_count: u32) -> Handle<SpriteAnimationClip> {
     let handle = Handle::new(AssetId::new());
     assert!(handle.set_loading());
-    assert!(
-        handle.set_loaded(SpriteAnimationClip {
-            frames: (0..2)
-                .map(|_| Handle::<Sprite>::new(AssetId::new()))
-                .collect(),
-            frame_offsets: vec![0.0, 0.25, 0.5],
-            repeat_count,
-            direction: PlaybackDirection::Forward,
-        })
-    );
+    assert!(handle.set_loaded(SpriteAnimationClip {
+        frames: (0..2).map(|_| Handle::<Sprite>::new(AssetId::new())).collect(),
+        frame_offsets: vec![0.0, 0.25, 0.5],
+        repeat_count,
+        direction: PlaybackDirection::Forward,
+    }));
     handle
 }
 
@@ -50,10 +46,7 @@ fn events(preview: &SpriteAnimationPreview) -> Vec<PlaybackHistoryEvent> {
 fn time_moves_only_when_stepped_and_the_reading_says_how_far() {
     let clip = clip(0);
     let mut preview = playing(&clip);
-    assert!(
-        preview.rows().is_empty(),
-        "nothing read before the first frame"
-    );
+    assert!(preview.rows().is_empty(), "nothing read before the first frame");
     assert_eq!(preview.frame(), 0);
     let handle = preview.animator().current_playback();
     assert!(handle.is_valid());
@@ -143,11 +136,5 @@ fn a_finite_clip_completes_through_the_tick_and_a_lost_one_reads_lost() {
 #[test]
 fn opening_a_preview_touches_no_other_world_and_costs_no_asset_server() {
     let preview = SpriteAnimationPreview::open(clip(0));
-    assert!(
-        preview
-            .app
-            .world
-            .get_resource::<acacia_loader::AssetServer>()
-            .is_none()
-    );
+    assert!(preview.app.world.get_resource::<acacia_loader::AssetServer>().is_none());
 }

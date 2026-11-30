@@ -8,8 +8,8 @@ use acacia_mesh::{BoundingBox, primitives::cube_mesh};
 use acacia_node::NodeInstanceSource;
 use acacia_render::RenderingPath;
 use acacia_render3d::{
-    GlobalIllumination, IndirectDrawBuffer, InstanceData, InstanceRange, MeshFilter3D,
-    MeshRenderer3D, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
+    GlobalIllumination, IndirectDrawBuffer, InstanceData, InstanceRange, MeshFilter3D, MeshRenderer3D,
+    StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
 };
 use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
@@ -25,11 +25,7 @@ fn samples() -> [ProbeVolumeSample; 4] {
         let y = (index >> 1) as f32;
         ProbeVolumeSample {
             l0: Vec3::new(0.2 + 0.1 * x + 0.05 * y, 0.5 + 0.2 * x * y, 1.0 + 0.3 * y),
-            l1: [
-                Vec3::new(0.1, 0.0, 0.2),
-                Vec3::ZERO,
-                Vec3::new(0.2, -0.1, 0.3),
-            ],
+            l1: [Vec3::new(0.1, 0.0, 0.2), Vec3::ZERO, Vec3::new(0.2, -0.1, 0.3)],
             validity: 0.25 + 0.25 * x + 0.5 * y,
             sky_visibility: [0.0; 4],
         }
@@ -44,11 +40,8 @@ fn expected(normal: Vec3) -> Vec3 {
     let mut coverage = 0.0;
     for (sample, weight) in samples().iter().zip(weights) {
         let accepted = sample.validity * weight;
-        weighted += (sample.l0
-            + sample.l1[0] * normal.x
-            + sample.l1[1] * normal.y
-            + sample.l1[2] * normal.z)
-            * accepted;
+        weighted +=
+            (sample.l0 + sample.l1[0] * normal.x + sample.l1[1] * normal.y + sample.l1[2] * normal.z) * accepted;
         coverage += accepted;
     }
     assert!(coverage > 0.0 && coverage < 1.0);
@@ -73,11 +66,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
         let mut mesh = cube_mesh();
         mesh.uv_sets.resize_with(2, Vec::new);
         mesh.uv_sets[1] = vec![UV; mesh.vertex_count()];
-        scene
-            .world_mut()
-            .get_component_mut::<MeshFilter3D>(wall)
-            .unwrap()
-            .mesh = loaded(mesh);
+        scene.world_mut().get_component_mut::<MeshFilter3D>(wall).unwrap().mesh = loaded(mesh);
         scene
             .world_mut()
             .get_component_mut::<MeshRenderer3D>(wall)
@@ -87,8 +76,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
         let environment = crate::lighting::fixture::reflection_sky(gpu, Vec3::ZERO);
         let mut sh = [[0.0_f32; 4]; 9];
         sh[0] = [0.25, 0.5, 0.75, 0.0];
-        gpu.write_buffer(&environment.sh, 0, bytemuck::cast_slice(&sh))
-            .unwrap();
+        gpu.write_buffer(&environment.sh, 0, bytemuck::cast_slice(&sh)).unwrap();
         scene.world_mut().insert_resource(environment);
         let positive = scene.render();
         close(
@@ -160,12 +148,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             .unwrap()
             .global_illumination = GlobalIllumination::ProbeVolumes;
         let ordinary = scene.render();
-        assert!(
-            ordinary
-                .pixel(ordinary.width / 2, ordinary.height / 2)
-                .max_element()
-                < 0.0001
-        );
+        assert!(ordinary.pixel(ordinary.width / 2, ordinary.height / 2).max_element() < 0.0001);
         scene
             .world_mut()
             .get_component_mut::<MeshRenderer3D>(wall)
@@ -177,12 +160,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             .unwrap()
             .source_node = "133bc101-4553-4f56-a6bc-cb4dd3497ed2".parse().unwrap();
         let missing = scene.render();
-        assert!(
-            missing
-                .pixel(missing.width / 2, missing.height / 2)
-                .max_element()
-                < 0.0001
-        );
+        assert!(missing.pixel(missing.width / 2, missing.height / 2).max_element() < 0.0001);
         scene
             .world_mut()
             .get_component_mut::<NodeInstanceSource>(wall)
@@ -218,25 +196,14 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             22,
         );
         assert_eq!(right_handles[0].get().as_deref(), Some(&right_data));
-        let renderer = scene
-            .world_mut()
-            .get_component::<MeshRenderer3D>(wall)
-            .unwrap()
-            .clone();
-        let filter = scene
-            .world_mut()
-            .get_component::<MeshFilter3D>(wall)
-            .unwrap()
-            .clone();
+        let renderer = scene.world_mut().get_component::<MeshRenderer3D>(wall).unwrap().clone();
+        let filter = scene.world_mut().get_component::<MeshFilter3D>(wall).unwrap().clone();
         let transform = |x| GlobalTransform3D {
             position: Vec3::new(x, 0.0, -0.5),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(1.2, 4.0, 1.0),
         };
-        *scene
-            .world_mut()
-            .get_component_mut::<GlobalTransform3D>(wall)
-            .unwrap() = transform(-0.75);
+        *scene.world_mut().get_component_mut::<GlobalTransform3D>(wall).unwrap() = transform(-0.75);
         let right = scene.spawn(renderer.clone(), transform(0.75));
         scene.world_mut().add_component(right, filter);
         scene.world_mut().add_component(
@@ -281,23 +248,14 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             changed.pre_exposure,
             "other instance preserved",
         );
-        assert!(
-            changed
-                .pixel(changed.width * 3 / 4, changed.height / 2)
-                .max_element()
-                < 0.0001
-        );
+        assert!(changed.pixel(changed.width * 3 / 4, changed.height / 2).max_element() < 0.0001);
         println!("li41 {role} {config}: shared-material per-instance GI selection reached");
         scene
             .world_mut()
             .get_component_mut::<MeshRenderer3D>(right)
             .unwrap()
             .global_illumination = GlobalIllumination::Lightmap;
-        if role == "portable"
-            && config.path == RenderingPath::Forward
-            && config.samples == 1
-            && config.scale == 1.0
-        {
+        if role == "portable" && config.path == RenderingPath::Forward && config.samples == 1 && config.scale == 1.0 {
             scene.paint(PbrMaterial {
                 alpha_mode: AlphaMode::Blend,
                 ..PbrMaterial::default()
@@ -314,21 +272,11 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
                 .material = blended_material;
             let saved_indirect = scene.world_mut().remove_resource::<IndirectDrawBuffer>();
             let blended = scene.render();
-            assert!(
-                scene
-                    .world_mut()
-                    .remove_resource::<IndirectDrawBuffer>()
-                    .is_none()
-            );
+            assert!(scene.world_mut().remove_resource::<IndirectDrawBuffer>().is_none());
             {
                 let lists = scene.world_mut().resource::<acacia_material::DrawLists>();
                 assert_eq!(lists.transparent.len(), 2);
-                assert!(
-                    lists
-                        .transparent
-                        .iter()
-                        .all(|draw| draw.indirect_args_offset.is_none())
-                );
+                assert!(lists.transparent.iter().all(|draw| draw.indirect_args_offset.is_none()));
             }
             if let Some(indirect) = saved_indirect {
                 scene.world_mut().insert_resource(indirect);
@@ -352,9 +300,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
                     .unwrap()
                     .material = renderer.material;
             }
-            println!(
-                "li41 {role} {config}: actual direct blended shared-material per-instance GI selection reached"
-            );
+            println!("li41 {role} {config}: actual direct blended shared-material per-instance GI selection reached");
         }
         let static_mesh = scene
             .world_mut()
@@ -378,34 +324,25 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
                 ..InstanceData::zeroed()
             }
         });
-        scene
-            .world_mut()
-            .resource_mut::<StaticInstanceBatches>()
-            .insert(
-                StaticInstanceOwner {
-                    entity: wall,
-                    key: 41,
+        scene.world_mut().resource_mut::<StaticInstanceBatches>().insert(
+            StaticInstanceOwner { entity: wall, key: 41 },
+            records.to_vec(),
+            vec![StaticInstanceBatch {
+                mesh: static_mesh,
+                material: renderer.material,
+                range: InstanceRange { first: 1, count: 2 },
+                bounds: BoundingBox {
+                    min: [-1.35, -2.0, -1.0],
+                    max: [1.35, 2.0, 0.0],
                 },
-                records.to_vec(),
-                vec![StaticInstanceBatch {
-                    mesh: static_mesh,
-                    material: renderer.material,
-                    range: InstanceRange { first: 1, count: 2 },
-                    bounds: BoundingBox {
-                        min: [-1.35, -2.0, -1.0],
-                        max: [1.35, 2.0, 0.0],
-                    },
-                    casts_shadows: false,
-                }],
-            );
+                casts_shadows: false,
+            }],
+        );
         let static_frame = scene.render();
         let lists = scene.world_mut().resource::<acacia_material::DrawLists>();
         let commands = &lists.gbuffer;
         assert_eq!(commands.len(), 1);
-        assert!(
-            commands[0].instances.is_some(),
-            "only the actual static range may draw"
-        );
+        assert!(commands[0].instances.is_some(), "only the actual static range may draw");
         drop(lists);
         close(
             static_frame.pixel(static_frame.width / 4, static_frame.height / 2),
@@ -437,9 +374,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
                 .max_element()
                 < 0.0001
         );
-        println!(
-            "li41 {role} {config}: actual static range, per-record GI and same-buffer refresh reached"
-        );
+        println!("li41 {role} {config}: actual static range, per-record GI and same-buffer refresh reached");
     }
 }
 

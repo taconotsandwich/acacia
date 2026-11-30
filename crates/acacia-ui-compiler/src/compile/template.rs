@@ -89,11 +89,7 @@ pub(crate) fn collect_item_templates(
             .children
             .iter()
             .copied()
-            .filter(|child| {
-                source
-                    .node(*child)
-                    .is_some_and(|child| child.element().is_some())
-            })
+            .filter(|child| source.node(*child).is_some_and(|child| child.element().is_some()))
             .collect();
         match body.len() {
             0 => {
@@ -102,10 +98,7 @@ pub(crate) fn collect_item_templates(
             }
             1 => {}
             count => {
-                errors.push((
-                    range,
-                    UiCompileErrorKind::ItemTemplateHoldsMany { name, count },
-                ));
+                errors.push((range, UiCompileErrorKind::ItemTemplateHoldsMany { name, count }));
                 continue;
             }
         }
@@ -139,8 +132,7 @@ impl DocumentBuilder<'_> {
                 continue;
             };
             self.require_item_key(source, &definition, root);
-            self.item_templates
-                .push(CompiledItemTemplate { name, root });
+            self.item_templates.push(CompiledItemTemplate { name, root });
         }
     }
 
@@ -175,10 +167,7 @@ impl DocumentBuilder<'_> {
     /// The authored lines a compiled node covers, falling back to `whole` for
     /// a node the source table does not reach.
     fn range_of(&self, node: CompiledNodeId, whole: UiSourceRange) -> UiSourceRange {
-        self.source_ranges
-            .get(node.index() as usize)
-            .copied()
-            .unwrap_or(whole)
+        self.source_ranges.get(node.index() as usize).copied().unwrap_or(whole)
     }
 
     /// Record the collection `element` projects, when it projects one.
@@ -231,13 +220,10 @@ impl DocumentBuilder<'_> {
         };
         let collection = UiCollectionId::from_name(items);
         if element.tag == "select" {
-            let is_option = self
-                .item_templates
-                .get(position as usize)
-                .is_some_and(|template| {
-                    matches!(&self.nodes[template.root.index() as usize].kind,
+            let is_option = self.item_templates.get(position as usize).is_some_and(|template| {
+                matches!(&self.nodes[template.root.index() as usize].kind,
                 CompiledNodeKind::Element(node) if self.strings.get(node.tag) == Some("option"))
-                });
+            });
             if !is_option {
                 self.error(
                     range,
@@ -281,23 +267,13 @@ impl DocumentBuilder<'_> {
     ) -> Option<acacia_ui_core::compiled::collection::CompiledListLayout> {
         use acacia_ui_core::compiled::collection::CompiledListLayout;
         let attributes = ["item-height", "estimated-item-height", "overscan"];
-        if !matches!(
-            element.tag.as_str(),
-            "list-view" | "tree-view" | "table-view"
-        ) {
-            if attributes
-                .iter()
-                .any(|name| element.attribute(name).is_some())
-            {
+        if !matches!(element.tag.as_str(), "list-view" | "tree-view" | "table-view") {
+            if attributes.iter().any(|name| element.attribute(name).is_some()) {
                 self.error(range, UiCompileErrorKind::InvalidListLayout);
             }
             return None;
         }
-        let values = attributes.map(|name| {
-            element
-                .attribute(name)
-                .map(|value| self.substitute(value, range))
-        });
+        let values = attributes.map(|name| element.attribute(name).map(|value| self.substitute(value, range)));
         let parsed = (|| {
             if values[0].is_some() && values[1].is_some() {
                 return None;

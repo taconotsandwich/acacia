@@ -12,9 +12,7 @@ pub use build_config::{
     BuildFeaturesSection, BuildHostKind, BuildHostProfile, BuildHostSection, BuildReleaseSection,
     DEFAULT_BARE_HEAP_BYTES, HostSelection, PackCompression, TracingLevel,
 };
-pub use graphics_config::{
-    GraphicsDevicePreference, GraphicsSection, GraphicsSoftwareAdapterPolicy,
-};
+pub use graphics_config::{GraphicsDevicePreference, GraphicsSection, GraphicsSoftwareAdapterPolicy};
 pub use native_plugin_dep::{NativePluginDep, NativePluginSource};
 
 #[derive(Debug, thiserror::Error)]
@@ -29,10 +27,7 @@ pub enum ManifestError {
     Io(#[from] std::io::Error),
 
     #[error("failed to parse settings file {path}: {source}")]
-    SettingsParse {
-        path: String,
-        source: toml::de::Error,
-    },
+    SettingsParse { path: String, source: toml::de::Error },
 
     #[error("acacia.toml not found in {0}")]
     NotFound(String),
@@ -55,9 +50,7 @@ pub enum ManifestError {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error(
-    "project name must use lowercase letters and digits separated by single hyphens, like 'project-name'"
-)]
+#[error("project name must use lowercase letters and digits separated by single hyphens, like 'project-name'")]
 pub struct InvalidProjectName;
 
 pub fn validate_project_name(name: &str) -> Result<(), InvalidProjectName> {
@@ -456,10 +449,7 @@ pub fn load_persistence_settings(project_dir: &Path) -> Result<PersistenceSectio
 impl ProjectManifest {
     pub fn from_toml(s: &str) -> Result<Self, ManifestError> {
         let raw: toml::Value = toml::from_str(s)?;
-        let has_packages = raw
-            .get("engine")
-            .and_then(|engine| engine.get("packages"))
-            .is_some();
+        let has_packages = raw.get("engine").and_then(|engine| engine.get("packages")).is_some();
         if !has_packages {
             return Err(ManifestError::MissingEnginePackages);
         }
@@ -491,10 +481,7 @@ impl ProjectManifest {
             validate_bundle_path(format!("bundle.android.java_sources[{index}]"), source)?;
         }
         for (index, library) in self.bundle.native_libraries.iter().enumerate() {
-            validate_bundle_path(
-                format!("bundle.native_library[{index}].source"),
-                &library.source,
-            )?;
+            validate_bundle_path(format!("bundle.native_library[{index}].source"), &library.source)?;
         }
 
         for (index, resource) in self.bundle.resources.iter_mut().enumerate() {
@@ -511,13 +498,13 @@ impl ProjectManifest {
                 );
             }
             if let Some(destination) = resource.destination.as_deref() {
-                crate::bundle_staging::validate_resource_destination(destination).map_err(
-                    |_| ManifestError::InvalidBundlePath {
+                crate::bundle_staging::validate_resource_destination(destination).map_err(|_| {
+                    ManifestError::InvalidBundlePath {
                         field: format!("bundle.resource[{index}].destination"),
                         path: destination.to_owned(),
                         reason: "destination must be relative without parent components",
-                    },
-                )?;
+                    }
+                })?;
                 validate_bundle_path(format!("bundle.resource[{index}].destination"), destination)?;
             }
         }

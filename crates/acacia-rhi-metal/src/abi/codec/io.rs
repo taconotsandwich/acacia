@@ -33,15 +33,14 @@ impl Writer {
     }
 
     pub(super) fn count(&mut self, value: usize, field: &str) -> Result<(), MetalAbiError> {
-        let value = u32::try_from(value)
-            .map_err(|_| MetalAbiError::new(format!("Metal ABI {field} exceeds u32")))?;
+        let value = u32::try_from(value).map_err(|_| MetalAbiError::new(format!("Metal ABI {field} exceeds u32")))?;
         self.u32(value);
         Ok(())
     }
 
     pub(super) fn string(&mut self, value: &str, field: &str) -> Result<(), MetalAbiError> {
-        let length = u16::try_from(value.len())
-            .map_err(|_| MetalAbiError::new(format!("Metal ABI {field} exceeds u16")))?;
+        let length =
+            u16::try_from(value.len()).map_err(|_| MetalAbiError::new(format!("Metal ABI {field} exceeds u16")))?;
         self.u16(length);
         self.bytes(value.as_bytes());
         Ok(())
@@ -93,8 +92,7 @@ impl<'a> Reader<'a> {
     }
 
     pub(super) fn count(&mut self, field: &str) -> Result<usize, MetalAbiError> {
-        usize::try_from(self.u32(field)?)
-            .map_err(|_| MetalAbiError::new(format!("Metal ABI {field} exceeds usize")))
+        usize::try_from(self.u32(field)?).map_err(|_| MetalAbiError::new(format!("Metal ABI {field} exceeds usize")))
     }
 
     pub(super) fn zero_u16(&mut self, field: &str) -> Result<(), MetalAbiError> {
@@ -116,19 +114,12 @@ impl<'a> Reader<'a> {
     pub(super) fn string(&mut self, field: &str) -> Result<String, MetalAbiError> {
         let length = usize::from(self.u16(field)?);
         let value = self.take(length, field)?;
-        String::from_utf8(value.to_vec())
-            .map_err(|_| MetalAbiError::new(format!("Metal ABI {field} is not UTF-8")))
+        String::from_utf8(value.to_vec()).map_err(|_| MetalAbiError::new(format!("Metal ABI {field} is not UTF-8")))
     }
 
-    pub(super) fn bounded_capacity(
-        &self,
-        count: usize,
-        minimum_bytes: usize,
-    ) -> Result<usize, MetalAbiError> {
+    pub(super) fn bounded_capacity(&self, count: usize, minimum_bytes: usize) -> Result<usize, MetalAbiError> {
         if count > self.remaining.len() / minimum_bytes {
-            Err(MetalAbiError::new(
-                "Metal ABI collection count exceeds remaining bytes",
-            ))
+            Err(MetalAbiError::new("Metal ABI collection count exceeds remaining bytes"))
         } else {
             Ok(count)
         }

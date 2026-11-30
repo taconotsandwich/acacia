@@ -92,9 +92,7 @@ impl Plugin<'_> {
         self.emit_rust_types(&mut out);
         for function in self.functions {
             let (returns, params) = self.function_types(function);
-            let has_pointer = params
-                .iter()
-                .any(|(_, ty)| matches!(ty, Ty::Pointer { .. }));
+            let has_pointer = params.iter().any(|(_, ty)| matches!(ty, Ty::Pointer { .. }));
             let declared = params
                 .iter()
                 .map(|(name, ty)| format!("{}: {}", rust_ident(name), self.rust_type(*ty)))
@@ -114,15 +112,9 @@ impl Plugin<'_> {
                 }
             }
             if has_pointer {
-                out.push_str(
-                    "/// # Safety\n/// The pointers must be valid for what this function does with them.\n",
-                );
+                out.push_str("/// # Safety\n/// The pointers must be valid for what this function does with them.\n");
             }
-            let qualifier = if has_pointer {
-                "pub unsafe fn"
-            } else {
-                "pub fn"
-            };
+            let qualifier = if has_pointer { "pub unsafe fn" } else { "pub fn" };
             writeln!(
                 out,
                 "{qualifier} {ident}({declared}) -> Result<{returns}, PluginFunctionError> {{\n    \

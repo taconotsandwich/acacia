@@ -101,8 +101,7 @@ use acacia_core::__private::collections::HashSet;
 use acacia_core::__private::sync::{Mutex, MutexGuard};
 
 use acacia_ecs::{
-    Access, Active, ActivityPolicyKind, ComponentTypeId, Entity, IncludeInactive, System, World,
-    WorldAccess,
+    Access, Active, ActivityPolicyKind, ComponentTypeId, Entity, IncludeInactive, System, World, WorldAccess,
 };
 use acacia_scripting_core::script_commands::{CoreCommand, apply_core_commands};
 
@@ -229,9 +228,7 @@ impl System for DeclaredScriptNode {
                 let writes = { self.run_update(world, &seams, timing) };
                 self.pending_states.extend(writes);
             }
-            DeclaredStage::FixedUpdate | DeclaredStage::LateUpdate => {
-                self.run_tick(world, &seams, timing)
-            }
+            DeclaredStage::FixedUpdate | DeclaredStage::LateUpdate => self.run_tick(world, &seams, timing),
         }
         let commands = scope.commit_and_take();
         // Move this worker's buffered commands onto the node: worker thread-locals
@@ -276,16 +273,8 @@ impl DeclaredScriptNode {
     /// `cell` wraps the live world; `self.access` is the access the executor is
     /// enforcing (making this node the unique writer of `self.cid` and every
     /// declared write column); `seams` is live.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the script lifecycle owns script enable state"
-    )]
-    fn run_update(
-        &self,
-        cell: WorldAccess<'_>,
-        seams: &ScriptSeams,
-        timing: FrameTiming,
-    ) -> Vec<DeferredStateWrite> {
+    #[expect(clippy::disallowed_methods, reason = "the script lifecycle owns script enable state")]
+    fn run_update(&self, cell: WorldAccess<'_>, seams: &ScriptSeams, timing: FrameTiming) -> Vec<DeferredStateWrite> {
         let mut writes = Vec::new();
 
         // Plan the pass under one shared read of the lifecycle table, released
@@ -300,9 +289,7 @@ impl DeclaredScriptNode {
             for &entity in &column {
                 let enabled = cell.world().is_instance_enabled_by_id(entity, self.cid, 0);
                 let effective = enabled && self.is_active(cell, entity);
-                let was = states
-                    .as_ref()
-                    .is_some_and(|s| s.is_lifecycle_active(entity, self.cid));
+                let was = states.as_ref().is_some_and(|s| s.is_lifecycle_active(entity, self.cid));
                 if effective != was {
                     transitions.push((entity, effective));
                 }
@@ -408,10 +395,7 @@ impl DeclaredScriptNode {
     /// # Safety
     ///
     /// Same contract as [`Self::run_update`].
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the script lifecycle owns script enable state"
-    )]
+    #[expect(clippy::disallowed_methods, reason = "the script lifecycle owns script enable state")]
     fn run_tick(&self, cell: WorldAccess<'_>, seams: &ScriptSeams, timing: FrameTiming) {
         let Some(tick) = self.tick_thunk else {
             return;

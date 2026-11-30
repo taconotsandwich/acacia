@@ -35,11 +35,7 @@ pub(super) fn encode(
         AudioCodec::Qoa => {
             let frames = pcm.len() / usize::from(channels);
             u32::try_from(frames).map_err(|_| "QOA holds fewer than 2^32 frames".to_string())?;
-            Ok(super::qoa::encode_qoa(
-                pcm,
-                usize::from(channels),
-                sample_rate,
-            ))
+            Ok(super::qoa::encode_qoa(pcm, usize::from(channels), sample_rate))
         }
         AudioCodec::Vorbis => Err("Vorbis has no encoder".to_string()),
         AudioCodec::Mp3 => Err("MP3 has no reproducible encoder".to_string()),
@@ -71,21 +67,12 @@ fn encode_flac(pcm: &[f32], channels: u16, sample_rate: u32) -> Result<Vec<u8>, 
     const FULL_SCALE: f32 = 8_388_608.0;
     let samples: Vec<i32> = pcm
         .iter()
-        .map(|sample| {
-            (sample * FULL_SCALE)
-                .round()
-                .clamp(-FULL_SCALE, FULL_SCALE - 1.0) as i32
-        })
+        .map(|sample| (sample * FULL_SCALE).round().clamp(-FULL_SCALE, FULL_SCALE - 1.0) as i32)
         .collect();
     let config = flacenc::config::Encoder::default()
         .into_verified()
         .map_err(|(_, error)| format!("FLAC config: {error:?}"))?;
-    let source = flacenc::source::MemSource::from_samples(
-        &samples,
-        usize::from(channels),
-        BITS,
-        sample_rate as usize,
-    );
+    let source = flacenc::source::MemSource::from_samples(&samples, usize::from(channels), BITS, sample_rate as usize);
     let mut stream = flacenc::encode_with_fixed_block_size(&config, source, config.block_size)
         .map_err(|error| format!("FLAC: {error:?}"))?;
     // flacenc lowers the minimum to a short last frame. STREAMINFO's minimum
@@ -96,30 +83,21 @@ fn encode_flac(pcm: &[f32], channels: u16, sample_rate: u32) -> Result<Vec<u8>, 
         .set_block_sizes(config.block_size, config.block_size)
         .map_err(|error| format!("FLAC: {error:?}"))?;
     let mut sink = flacenc::bitsink::ByteSink::new();
-    stream
-        .write(&mut sink)
-        .map_err(|error| format!("FLAC: {error:?}"))?;
+    stream.write(&mut sink).map_err(|error| format!("FLAC: {error:?}"))?;
     Ok(sink.as_slice().to_vec())
 }
 
-fn encode_opus(
-    pcm: &[f32],
-    channels: u16,
-    sample_rate: u32,
-    quality: f32,
-) -> Result<Vec<u8>, String> {
+fn encode_opus(pcm: &[f32], channels: u16, sample_rate: u32, quality: f32) -> Result<Vec<u8>, String> {
     let width = usize::from(channels);
     let layout = if channels == 1 {
         ropus::Channels::Mono
     } else {
         ropus::Channels::Stereo
     };
-    let bits_per_channel = OPUS_MIN_BITS_PER_CHANNEL
-        + quality * (OPUS_MAX_BITS_PER_CHANNEL - OPUS_MIN_BITS_PER_CHANNEL);
+    let bits_per_channel =
+        OPUS_MIN_BITS_PER_CHANNEL + quality * (OPUS_MAX_BITS_PER_CHANNEL - OPUS_MIN_BITS_PER_CHANNEL);
     let mut encoder = ropus::Encoder::builder(sample_rate, layout, ropus::Application::Audio)
-        .bitrate(ropus::Bitrate::Bits(
-            bits_per_channel as u32 * u32::from(channels),
-        ))
+        .bitrate(ropus::Bitrate::Bits(bits_per_channel as u32 * u32::from(channels)))
         .complexity(OPUS_COMPLEXITY)
         .build()
         .map_err(|error| format!("Opus: {error}"))?;

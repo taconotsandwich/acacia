@@ -108,19 +108,14 @@ pub fn load_audio_bus_config(path: &Path) -> Result<Vec<AudioBusEntry>, AudioBus
     parse_audio_bus_config(&source, path.display().to_string())
 }
 
-fn parse_audio_bus_config(
-    source: &str,
-    path: String,
-) -> Result<Vec<AudioBusEntry>, AudioBusGenError> {
-    let file: AudioBusFile =
-        toml::from_str(source).map_err(|source| AudioBusGenError::Parse { path, source })?;
+fn parse_audio_bus_config(source: &str, path: String) -> Result<Vec<AudioBusEntry>, AudioBusGenError> {
+    let file: AudioBusFile = toml::from_str(source).map_err(|source| AudioBusGenError::Parse { path, source })?;
     validate_bus_graph(&file.buses, &file.retired_buses)?;
     resolve_bus_ids(&file.buses, &file.retired_buses)
 }
 
 pub fn next_available_project_bus_id(source: &str, path: String) -> Result<u32, AudioBusGenError> {
-    let file: AudioBusFile =
-        toml::from_str(source).map_err(|source| AudioBusGenError::Parse { path, source })?;
+    let file: AudioBusFile = toml::from_str(source).map_err(|source| AudioBusGenError::Parse { path, source })?;
     validate_bus_graph(&file.buses, &file.retired_buses)?;
 
     let used: HashSet<u32> = resolve_bus_ids(&file.buses, &file.retired_buses)?
@@ -138,10 +133,7 @@ pub fn next_available_project_bus_id(source: &str, path: String) -> Result<u32, 
 /// a bus without an `id` takes the next one in document order that no bus claims
 /// and no retired bus held. `mixer/topology/config.rs` in acacia-audio and
 /// `AudioBusesGenerator.cs` apply the same rule.
-fn resolve_bus_ids(
-    buses: &[NamedBus],
-    retired_buses: &[RetiredBus],
-) -> Result<Vec<AudioBusEntry>, AudioBusGenError> {
+fn resolve_bus_ids(buses: &[NamedBus], retired_buses: &[RetiredBus]) -> Result<Vec<AudioBusEntry>, AudioBusGenError> {
     let claimed: HashSet<u32> = buses
         .iter()
         .filter_map(|bus| bus.id)
@@ -174,10 +166,7 @@ fn resolve_bus_ids(
     Ok(entries)
 }
 
-fn validate_bus_graph(
-    buses: &[NamedBus],
-    retired_buses: &[RetiredBus],
-) -> Result<(), AudioBusGenError> {
+fn validate_bus_graph(buses: &[NamedBus], retired_buses: &[RetiredBus]) -> Result<(), AudioBusGenError> {
     let mut ids = HashSet::new();
     let mut retired_ids = HashSet::new();
     let mut parents = HashMap::from([(MASTER_AUDIO_BUS_NAME.to_owned(), None)]);
@@ -207,15 +196,11 @@ fn validate_bus_graph(
             return Err(AudioBusGenError::ReservedMasterBusName);
         }
         if parents.contains_key(name) {
-            return Err(AudioBusGenError::DuplicateBusName {
-                name: name.to_owned(),
-            });
+            return Err(AudioBusGenError::DuplicateBusName { name: name.to_owned() });
         }
         if let Some(id) = bus.id {
             if id == MASTER_AUDIO_BUS_ID {
-                return Err(AudioBusGenError::ReservedMasterBusId {
-                    name: name.to_owned(),
-                });
+                return Err(AudioBusGenError::ReservedMasterBusId { name: name.to_owned() });
             }
             if !ids.insert(id) {
                 return Err(AudioBusGenError::DuplicateBusId { id });

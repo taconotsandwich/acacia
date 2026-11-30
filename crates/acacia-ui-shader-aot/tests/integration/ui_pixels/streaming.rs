@@ -51,12 +51,7 @@ struct Frames {
 
 impl Frames {
     /// Submits one frame into a target of its own without waiting for it.
-    fn draw(
-        &mut self,
-        gpu: &GpuDevice,
-        world: &World,
-        feature: &dyn RenderFeature,
-    ) -> TextureHandle {
+    fn draw(&mut self, gpu: &GpuDevice, world: &World, feature: &dyn RenderFeature) -> TextureHandle {
         let output = self.textures.create(
             gpu,
             &acacia_gpu::TextureDescriptor {
@@ -77,10 +72,7 @@ impl Frames {
         );
         let mut graph = RenderGraph::new(SIZE, SIZE);
         graph.import_texture("ldr", output);
-        graph.import_texture(
-            "depth",
-            modes::scene_depth(gpu, &mut self.textures, [SIZE; 2]),
-        );
+        graph.import_texture("depth", modes::scene_depth(gpu, &mut self.textures, [SIZE; 2]));
         graph.add_pass("scene", |pass| {
             pass.write_color("ldr", FORMAT);
             pass.read_depth("depth");
@@ -112,13 +104,8 @@ fn cold_ui_preparation_finishes_before_the_first_nonblocking_frame() {
     let gpu = gpu.with_pipeline_waiting(false);
     let cache = gpu.pipeline_cache();
     let _recording = PipelineCache::rendering();
-    let (mut world, feature) =
-        configured_world(&gpu, scene(&[]), FORMAT, CanvasMode::Overlay, |_| {});
-    assert!(
-        world
-            .get_resource::<acacia_ui_paint::UiPipelines>()
-            .is_some()
-    );
+    let (mut world, feature) = configured_world(&gpu, scene(&[]), FORMAT, CanvasMode::Overlay, |_| {});
+    assert!(world.get_resource::<acacia_ui_paint::UiPipelines>().is_some());
     let prepared = cache.statistics();
     assert!(prepared.render_builds > 0, "{prepared:?}");
     assert!(prepared.draw_misses > 0, "{prepared:?}");
@@ -146,8 +133,7 @@ fn frames_the_gpu_still_draws_leave_the_next_frame_writing_in_place() {
     let Some(gpu) = counting_device() else {
         return;
     };
-    let (mut world, feature) =
-        configured_world(&gpu, frame(0), FORMAT, CanvasMode::Overlay, |_| {});
+    let (mut world, feature) = configured_world(&gpu, frame(0), FORMAT, CanvasMode::Overlay, |_| {});
     let mut frames = Frames::default();
     let before = gpu.transfer_statistics();
     let mut output = None;

@@ -17,15 +17,9 @@ fn energy_peaks_at_the_fetch_limited_frequency() {
 
     let strongest = (0..2000)
         .map(|step| peak * (0.5 + 1.5 * step as f32 / 2000.0))
-        .max_by(|a, b| {
-            sea.frequency_density(*a)
-                .total_cmp(&sea.frequency_density(*b))
-        })
+        .max_by(|a, b| sea.frequency_density(*a).total_cmp(&sea.frequency_density(*b)))
         .unwrap();
-    assert!(
-        (strongest - peak).abs() < 0.01 * peak,
-        "{strongest} against {peak}"
-    );
+    assert!((strongest - peak).abs() < 0.01 * peak, "{strongest} against {peak}");
 }
 
 #[test]
@@ -72,10 +66,7 @@ fn the_wavenumber_spectrum_holds_the_same_variance_as_the_frequency_spectrum() {
 #[test]
 fn a_ten_metre_per_second_wind_raises_a_two_metre_sea() {
     let significant_height = 4.0 * open_sea().height_variance(0.0, f32::INFINITY).sqrt();
-    assert!(
-        (1.5..3.0).contains(&significant_height),
-        "{significant_height}"
-    );
+    assert!((1.5..3.0).contains(&significant_height), "{significant_height}");
 }
 
 #[test]
@@ -95,13 +86,8 @@ fn more_wind_or_fetch_raises_longer_higher_waves() {
 fn band_variances_add_up_to_the_whole() {
     let sea = open_sea();
     let whole = sea.height_variance(0.0, f32::INFINITY);
-    let parts = sea.height_variance(0.0, 0.1)
-        + sea.height_variance(0.1, 0.5)
-        + sea.height_variance(0.5, f32::INFINITY);
-    assert!(
-        (whole - parts).abs() < 1e-3 * whole,
-        "{whole} against {parts}"
-    );
+    let parts = sea.height_variance(0.0, 0.1) + sea.height_variance(0.1, 0.5) + sea.height_variance(0.5, f32::INFINITY);
+    assert!((whole - parts).abs() < 1e-3 * whole, "{whole} against {parts}");
     assert_eq!(sea.wavenumber_density(Vec2::ZERO), 0.0);
     assert_eq!(sea.frequency_density(0.0), 0.0);
 }
@@ -112,19 +98,13 @@ fn weighted_variance_scales_each_wave_by_its_weight() {
     let (low, high) = (0.05, 1.0);
     let plain = sea.height_variance(low, high);
     let unit = sea.weighted_height_variance(low, high, |_| 1.0);
-    assert!(
-        (unit - plain).abs() < 1e-4 * plain,
-        "{unit} against {plain}"
-    );
+    assert!((unit - plain).abs() < 1e-4 * plain, "{unit} against {plain}");
 
     // Weighting by a step keeps exactly the waves past it.
     let split = 0.3;
     let upper = sea.weighted_height_variance(low, high, |k| if k >= split { 1.0 } else { 0.0 });
     let expected = sea.height_variance(split, high);
-    assert!(
-        (upper - expected).abs() < 1e-2 * expected,
-        "{upper} against {expected}"
-    );
+    assert!((upper - expected).abs() < 1e-2 * expected, "{upper} against {expected}");
 }
 
 #[test]

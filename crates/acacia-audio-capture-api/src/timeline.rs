@@ -41,10 +41,7 @@ impl std::fmt::Debug for Timeline {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Timeline")
             .field("capacity", &self.slots.len())
-            .field(
-                "claimed",
-                &(self.claimed.load(Ordering::Acquire) & !STOPPED),
-            )
+            .field("claimed", &(self.claimed.load(Ordering::Acquire) & !STOPPED))
             .finish()
     }
 }
@@ -78,11 +75,7 @@ impl Timeline {
     pub fn claim(&self) -> Option<usize> {
         self.claimed
             .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
-                if count < STOPPED - 1 {
-                    Some(count + 1)
-                } else {
-                    None
-                }
+                if count < STOPPED - 1 { Some(count + 1) } else { None }
             })
             .ok()
     }
@@ -99,9 +92,7 @@ impl Timeline {
         slot.frames.store(block.frames, Ordering::Relaxed);
         slot.max_frames.store(block.max_frames, Ordering::Relaxed);
         slot.format.store(
-            u64::from(block.sample_rate)
-                | (u64::from(block.channels) << 32)
-                | (u64::from(block.paused) << 48),
+            u64::from(block.sample_rate) | (u64::from(block.channels) << 32) | (u64::from(block.paused) << 48),
             Ordering::Relaxed,
         );
         slot.ready.store(true, Ordering::Release);

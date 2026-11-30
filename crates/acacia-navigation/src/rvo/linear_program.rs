@@ -32,11 +32,7 @@ const EPSILON: f32 = 1.0e-5;
 /// Returns `Ok(velocity)` if all constraints are simultaneously satisfiable,
 /// or `Err(infeasible_index)` indicating the first half-plane that could not
 /// be honored.
-pub(crate) fn solve_lp_2d(
-    planes: &[OrcaPlane],
-    preferred: Vec2,
-    max_speed: f32,
-) -> Result<Vec2, usize> {
+pub(crate) fn solve_lp_2d(planes: &[OrcaPlane], preferred: Vec2, max_speed: f32) -> Result<Vec2, usize> {
     let mut result = clamp_to_speed(preferred, max_speed);
 
     for (i, plane) in planes.iter().enumerate() {
@@ -72,12 +68,7 @@ fn clamp_to_speed(v: Vec2, max_speed: f32) -> Vec2 {
 /// The boundary line is parametrized as `plane.point + t * direction`, where
 /// `direction = perp(plane.normal)` (90 deg CCW rotation: feasible side is
 /// to the left of `direction`).
-fn solve_lp_2d_along_line(
-    planes: &[OrcaPlane],
-    line_index: usize,
-    preferred: Vec2,
-    max_speed: f32,
-) -> Option<Vec2> {
+fn solve_lp_2d_along_line(planes: &[OrcaPlane], line_index: usize, preferred: Vec2, max_speed: f32) -> Option<Vec2> {
     let plane = &planes[line_index];
     let direction = Vec2::new(-plane.normal.y, plane.normal.x);
 
@@ -86,8 +77,7 @@ fn solve_lp_2d_along_line(
     //   |direction|^2 = 1, so the quadratic in t is:
     //   t^2 + 2 * (plane.point . direction) * t + (|plane.point|^2 - max_speed^2) = 0.
     let dot_pt_dir = plane.point.dot(direction);
-    let discriminant =
-        dot_pt_dir * dot_pt_dir + max_speed * max_speed - plane.point.length_squared();
+    let discriminant = dot_pt_dir * dot_pt_dir + max_speed * max_speed - plane.point.length_squared();
     if discriminant < 0.0 {
         // The boundary line lies entirely outside the speed circle.
         return None;
@@ -147,11 +137,7 @@ fn solve_lp_2d_along_line(
 /// `[0, infeasible_start)` are candidates we must satisfy as before; planes
 /// at `[infeasible_start, planes.len())` are the infeasible group whose
 /// worst-case violation we minimize.
-pub(crate) fn solve_lp_3d_fallback(
-    planes: &[OrcaPlane],
-    infeasible_start: usize,
-    max_speed: f32,
-) -> Vec2 {
+pub(crate) fn solve_lp_3d_fallback(planes: &[OrcaPlane], infeasible_start: usize, max_speed: f32) -> Vec2 {
     // Track the current best slack `d` (largest violation we have committed
     // to) and the velocity that achieves it.
     let mut distance = 0.0_f32;

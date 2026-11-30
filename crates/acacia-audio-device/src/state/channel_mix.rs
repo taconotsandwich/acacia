@@ -27,9 +27,7 @@ impl AudioState {
             || self.runtime_config.resolved_mix_layout(2).channels() as u16,
             |format| format.channels,
         );
-        if matrix.input_channels() != usize::from(channels)
-            || matrix.output_channels() != usize::from(output)
-        {
+        if matrix.input_channels() != usize::from(channels) || matrix.output_channels() != usize::from(output) {
             return Err(acacia_audio_core::channels::invalid(
                 "voice matrix must match its source channels and the fixed mixer output channels",
             ));
@@ -37,10 +35,7 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn voice_mix_matrix(
-        &self,
-        voice: VoiceId,
-    ) -> Result<Option<&ChannelMixMatrix>, AudioError> {
+    pub fn voice_mix_matrix(&self, voice: VoiceId) -> Result<Option<&ChannelMixMatrix>, AudioError> {
         if self.voice_state(voice) == VoiceState::Inactive {
             return Err(AudioError::InvalidParameter {
                 name: "voice",

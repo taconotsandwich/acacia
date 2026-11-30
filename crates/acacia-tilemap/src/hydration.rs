@@ -85,10 +85,7 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
         world.add_component(entity, marker);
     }
 }
-fn canonical_tile_data_handle(
-    server: Option<&AssetServer>,
-    handle: &Handle<TileData>,
-) -> Handle<TileData> {
+fn canonical_tile_data_handle(server: Option<&AssetServer>, handle: &Handle<TileData>) -> Handle<TileData> {
     // A handle that already carries loaded data (baked into a node file, or set
     // up directly in tests) is authoritative — use it as-is. Only a bare runtime
     // handle, whose payload lives in the server's canonical table, needs to be

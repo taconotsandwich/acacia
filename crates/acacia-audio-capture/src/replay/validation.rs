@@ -67,9 +67,7 @@ pub(super) fn log(
             || block.sample_rate != log.sample_rate
             || usize::from(block.channels) != channels
         {
-            return Err(invalid(
-                "render timeline is discontinuous or changes format",
-            ));
+            return Err(invalid("render timeline is discontinuous or changes format"));
         }
         mixer = Some(block.mixer);
         frame = frame
@@ -103,9 +101,7 @@ pub(super) fn log(
             || at.render_block < previous_block
             || at.render_block.saturating_sub(base.render_block) > log.render_blocks.len() as u64
         {
-            return Err(invalid(
-                "capture requires prior mixer state or has unordered commands",
-            ));
+            return Err(invalid("capture requires prior mixer state or has unordered commands"));
         }
         let expected_frame = log
             .render_blocks
@@ -115,9 +111,7 @@ pub(super) fn log(
             return Err(invalid("command frame is outside its render boundary"));
         }
         mixer = Some(at.mixer);
-        order = order
-            .checked_add(1)
-            .ok_or_else(|| invalid("command order overflow"))?;
+        order = order.checked_add(1).ok_or_else(|| invalid("command order overflow"))?;
         previous_block = at.render_block;
     }
     Ok((channels, frame - base.render_frame, max_frames))
@@ -143,13 +137,11 @@ pub(super) fn command(command: &super::RecordedAudioCommand, rate: u32) -> Resul
         AudioCommand::Mixer { command } => command.validate()?,
         AudioCommand::Analyzer { command } => command.validate()?,
         AudioCommand::StreamReplacement { replacement } => replacement.validate()?,
-        AudioCommand::ControlBusModulator { slot, .. }
-        | AudioCommand::ControlVoiceModulator { slot, .. } => {
+        AudioCommand::ControlBusModulator { slot, .. } | AudioCommand::ControlVoiceModulator { slot, .. } => {
             acacia_audio_voice::voice::modulation::control::validate_slot(*slot)?;
         }
         AudioCommand::MoveEffect { slot, position, .. }
-            if *slot >= acacia_audio_effects::MAX_EFFECTS
-                || *position >= acacia_audio_effects::MAX_EFFECTS =>
+            if *slot >= acacia_audio_effects::MAX_EFFECTS || *position >= acacia_audio_effects::MAX_EFFECTS =>
         {
             return Err(invalid("effect slot is out of range"));
         }
@@ -162,9 +154,7 @@ pub(super) fn command(command: &super::RecordedAudioCommand, rate: u32) -> Resul
         {
             return Err(invalid("effect slot is out of range"));
         }
-        AudioCommand::SetBusModulator {
-            slot, modulator, ..
-        } => {
+        AudioCommand::SetBusModulator { slot, modulator, .. } => {
             if *slot >= acacia_audio_voice::voice::modulation::MAX_MODULATORS {
                 return Err(invalid("modulator slot is out of range"));
             }
@@ -172,9 +162,7 @@ pub(super) fn command(command: &super::RecordedAudioCommand, rate: u32) -> Resul
                 modulator.validate()?;
             }
         }
-        AudioCommand::SetListener { index, .. }
-            if *index >= acacia_audio_spatial::MAX_LISTENERS =>
-        {
+        AudioCommand::SetListener { index, .. } if *index >= acacia_audio_spatial::MAX_LISTENERS => {
             return Err(invalid("listener index is out of range"));
         }
         AudioCommand::SetVoiceListenerOcclusion { listener, .. }

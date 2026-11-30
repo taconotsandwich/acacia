@@ -9,16 +9,11 @@ mod vulkan_spirv;
 
 const SPIRV_HEADER_WORDS: usize = 5;
 
-pub(crate) fn parse_and_validate(
-    wgsl: &str,
-) -> Result<(naga::Module, naga::valid::ModuleInfo), String> {
+pub(crate) fn parse_and_validate(wgsl: &str) -> Result<(naga::Module, naga::valid::ModuleInfo), String> {
     let module = naga::front::wgsl::parse_str(wgsl).map_err(|e| e.emit_to_string(wgsl))?;
-    let info = naga::valid::Validator::new(
-        naga::valid::ValidationFlags::all(),
-        naga::valid::Capabilities::all(),
-    )
-    .validate(&module)
-    .map_err(|e| e.emit_to_string(wgsl))?;
+    let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+        .validate(&module)
+        .map_err(|e| e.emit_to_string(wgsl))?;
     Ok((module, info))
 }
 
@@ -36,13 +31,8 @@ pub(super) fn resolve_overrides<'a>(
     ),
     String,
 > {
-    naga::back::pipeline_constants::process_overrides(
-        module,
-        info,
-        None,
-        &naga::back::PipelineConstants::default(),
-    )
-    .map_err(|e| format!("override resolution: {e}"))
+    naga::back::pipeline_constants::process_overrides(module, info, None, &naga::back::PipelineConstants::default())
+        .map_err(|e| format!("override resolution: {e}"))
 }
 
 /// Bounds-check policies for MSL, matching wgpu's Metal HAL defaults: Metal
@@ -137,9 +127,7 @@ pub(crate) fn emit_msl(
 /// samplers), with the runtime-array sizes buffer on the next free buffer
 /// slot. This is the scheme a user Metal backend can re-derive from the
 /// module alone, without a pipeline layout.
-pub(crate) fn assign_msl_resource_slots(
-    module: &naga::Module,
-) -> Result<naga::back::msl::EntryPointResources, String> {
+pub(crate) fn assign_msl_resource_slots(module: &naga::Module) -> Result<naga::back::msl::EntryPointResources, String> {
     use naga::back::msl;
 
     let mut bound: Vec<(naga::ResourceBinding, &naga::GlobalVariable)> = module
@@ -187,9 +175,7 @@ pub(crate) fn assign_msl_resource_slots(
                 let slot = buffer_slot;
                 buffer_slot += 1;
                 let mutable = match var.space {
-                    naga::AddressSpace::Storage { access } => {
-                        access.contains(naga::StorageAccess::STORE)
-                    }
+                    naga::AddressSpace::Storage { access } => access.contains(naga::StorageAccess::STORE),
                     _ => false,
                 };
                 msl::BindTarget {
@@ -217,10 +203,7 @@ pub(crate) struct SpirvEmission {
     pub reflection_module: naga::Module,
 }
 
-pub(crate) fn emit_spirv(
-    module: &naga::Module,
-    info: &naga::valid::ModuleInfo,
-) -> Result<SpirvEmission, String> {
+pub(crate) fn emit_spirv(module: &naga::Module, info: &naga::valid::ModuleInfo) -> Result<SpirvEmission, String> {
     use naga::back::spv;
 
     let has_dynamic_binding_array = module.global_variables.iter().any(|(_, variable)| {
@@ -314,9 +297,7 @@ fn non_uniform_binding_capabilities(
     info: &naga::valid::ModuleInfo,
 ) -> Result<Vec<spirv::Capability>, String> {
     let mut capabilities = Vec::new();
-    let mut inspect = |function: &naga::Function,
-                       function_info: &naga::valid::FunctionInfo|
-     -> Result<(), String> {
+    let mut inspect = |function: &naga::Function, function_info: &naga::valid::FunctionInfo| -> Result<(), String> {
         for (_, expression) in function.expressions.iter() {
             let naga::Expression::Access { base, index } = *expression else {
                 continue;
@@ -342,16 +323,10 @@ fn non_uniform_binding_capabilities(
                     ..
                 } => spirv::Capability::StorageImageArrayNonUniformIndexing,
                 _ => match variable.space {
-                    naga::AddressSpace::Uniform => {
-                        spirv::Capability::UniformBufferArrayNonUniformIndexing
-                    }
-                    naga::AddressSpace::Storage { .. } => {
-                        spirv::Capability::StorageBufferArrayNonUniformIndexing
-                    }
+                    naga::AddressSpace::Uniform => spirv::Capability::UniformBufferArrayNonUniformIndexing,
+                    naga::AddressSpace::Storage { .. } => spirv::Capability::StorageBufferArrayNonUniformIndexing,
                     _ => {
-                        return Err(
-                            "SPIR-V binding array has an unsupported resource class".to_string()
-                        );
+                        return Err("SPIR-V binding array has an unsupported resource class".to_string());
                     }
                 },
             });
@@ -384,10 +359,7 @@ fn has_spirv_capability(words: &[u32], capability: spirv::Capability) -> Result<
     Ok(false)
 }
 
-fn ensure_spirv_capability(
-    words: &mut Vec<u32>,
-    capability: spirv::Capability,
-) -> Result<(), String> {
+fn ensure_spirv_capability(words: &mut Vec<u32>, capability: spirv::Capability) -> Result<(), String> {
     let mut index = SPIRV_HEADER_WORDS;
     while index < words.len() {
         let end = instruction_end(words, index)?;
@@ -418,17 +390,11 @@ fn ensure_spirv_extension(words: &mut Vec<u32>, extension: &str) -> Result<(), S
     let mut encoded = extension.as_bytes().to_vec();
     encoded.push(0);
     encoded.resize(encoded.len().next_multiple_of(4), 0);
-    let word_count = u32::try_from(encoded.len() / 4 + 1)
-        .map_err(|_| "SPIR-V extension declaration exceeds u32".to_string())?;
+    let word_count =
+        u32::try_from(encoded.len() / 4 + 1).map_err(|_| "SPIR-V extension declaration exceeds u32".to_string())?;
     let mut instruction = Vec::with_capacity(word_count as usize);
     instruction.push((word_count << 16) | spirv::Op::Extension as u32);
-    instruction.extend(
-        encoded
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|&word| u32::from_le_bytes(word)),
-    );
+    instruction.extend(encoded.as_chunks::<4>().0.iter().map(|&word| u32::from_le_bytes(word)));
     words.splice(index..index, instruction);
     Ok(())
 }

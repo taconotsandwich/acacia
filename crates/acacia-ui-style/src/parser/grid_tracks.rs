@@ -9,10 +9,7 @@ pub(crate) fn parse_track_list(input: &mut Parser<'_>) -> Result<Vec<TrackCompon
         if tracks.len() >= MAX_GRID_TRACKS {
             return Err(());
         }
-        let track = if input
-            .try_parse(|i| i.expect_function_matching("repeat"))
-            .is_ok()
-        {
+        let track = if input.try_parse(|i| i.expect_function_matching("repeat")).is_ok() {
             input
                 .parse_nested_block(|inner| -> Result<_, ParseError<()>> {
                     read_repeat(inner).map_err(|_| ParseError::custom(()))
@@ -45,12 +42,7 @@ pub(crate) fn parse_auto_track_list(input: &mut Parser<'_>) -> Result<Vec<TrackS
 
 fn read_repeat(input: &mut Parser<'_>) -> Result<TrackComponent, ()> {
     let count = if let Ok(value) = input.try_parse(|i| i.expect_integer()) {
-        TrackRepeat::Count(
-            u16::try_from(value)
-                .ok()
-                .filter(|value| *value > 0)
-                .ok_or(())?,
-        )
+        TrackRepeat::Count(u16::try_from(value).ok().filter(|value| *value > 0).ok_or(())?)
     } else {
         let value = input.expect_ident().map_err(|_| ())?;
         if value.eq_ignore_ascii_case("auto-fill") {

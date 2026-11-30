@@ -23,9 +23,7 @@ pub(super) fn contains_callback<'a>(
         return true;
     }
     seen.push(name);
-    ty.fields
-        .iter()
-        .any(|field| contains_callback(&field.ty, types, seen))
+    ty.fields.iter().any(|field| contains_callback(&field.ty, types, seen))
 }
 
 pub(super) fn emit_type(ty: &TypeDef, model: &ApiModel, out: &mut String) {

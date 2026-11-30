@@ -101,8 +101,7 @@ impl Playback {
             };
             let (parent_time, inherited_mirror) = if endpoint.or(start) == Some(index) {
                 (
-                    (if start.is_some() { 0. } else { node.duration } + node.settings.delay)
-                        / scale,
+                    (if start.is_some() { 0. } else { node.duration } + node.settings.delay) / scale,
                     false,
                 )
             } else {
@@ -135,35 +134,26 @@ impl Playback {
                     (node.settings.repeat.legs != 0).then_some(node.settings.repeat.legs)
                 },
             );
-            if start.is_some_and(|group| index >= group && index < self.nodes[group].subtree_end)
-                && node.duration == 0.
+            if start.is_some_and(|group| index >= group && index < self.nodes[group].subtree_end) && node.duration == 0.
             {
                 sample.leg = 0;
                 sample.progress = 0.;
             }
             let reverse = sample.leg % 2 == 1
-                && matches!(
-                    node.settings.repeat.mode,
-                    TweenCycleMode::Yoyo | TweenCycleMode::Rewind
-                );
+                && matches!(node.settings.repeat.mode, TweenCycleMode::Yoyo | TweenCycleMode::Rewind);
             let fraction = if reverse {
                 1.0 - sample.progress
             } else {
                 sample.progress
             };
-            let mirror_ease =
-                inherited_mirror ^ (reverse && node.settings.repeat.mode == TweenCycleMode::Yoyo);
+            let mirror_ease = inherited_mirror ^ (reverse && node.settings.repeat.mode == TweenCycleMode::Yoyo);
             let content = if sample.completed {
                 node.duration
             } else {
                 remainder(active_time, node.duration)
             };
             let mut time = NodeTime {
-                content: if reverse {
-                    node.duration - content
-                } else {
-                    content
-                },
+                content: if reverse { node.duration - content } else { content },
                 fraction,
                 mirror_ease,
                 cycle: sample.leg,
@@ -176,12 +166,10 @@ impl Playback {
                 };
                 let fraction = if reverse { 1. - progress } else { progress };
                 time.content =
-                    super::warp::TimeWarp::sample(&node.settings.ease, fraction, mirror_ease)
-                        * node.duration;
+                    super::warp::TimeWarp::sample(&node.settings.ease, fraction, mirror_ease) * node.duration;
             }
             self.times[index] = Some(time);
-            if endpoint.is_some_and(|group| index < group || index >= self.nodes[group].subtree_end)
-            {
+            if endpoint.is_some_and(|group| index < group || index >= self.nodes[group].subtree_end) {
                 continue;
             }
             // Establish the group's carried pose before its child writes. This
@@ -194,16 +182,11 @@ impl Playback {
                     if !child.write_enabled {
                         continue;
                     }
-                    let Some(offset) = child.offsets.iter().find(|offset| offset.group == index)
-                    else {
+                    let Some(offset) = child.offsets.iter().find(|offset| offset.group == index) else {
                         continue;
                     };
-                    if let (Some(from), NodeContent::Leaf { target, .. }) =
-                        (offset.from, &child.content)
-                    {
-                        if offset.to.is_none()
-                            && node.settings.repeat.mode == TweenCycleMode::Incremental
-                        {
+                    if let (Some(from), NodeContent::Leaf { target, .. }) = (offset.from, &child.content) {
+                        if offset.to.is_none() && node.settings.repeat.mode == TweenCycleMode::Incremental {
                             continue;
                         }
                         let value = self.apply_group_offsets(leaf, from, Some(index))?;
@@ -243,8 +226,7 @@ impl Playback {
                     }
                 }
                 if effect.is_none() && node.settings.repeat.mode == TweenCycleMode::Incremental {
-                    value = incremental(value, *from, *to, time.cycle)
-                        .ok_or(TweenOutcome::BindingInvalidated)?;
+                    value = incremental(value, *from, *to, time.cycle).ok_or(TweenOutcome::BindingInvalidated)?;
                 }
                 if !node.offsets.is_empty() {
                     value = self.apply_group_offsets(index, value, None)?;
@@ -268,40 +250,22 @@ impl Playback {
             if through.is_some_and(|group| offset.group > group) {
                 continue;
             }
-            if let (Some(from), Some(to), Some(time)) =
-                (offset.from, offset.to, self.times[offset.group])
-            {
-                value = incremental(value, from, to, time.cycle)
-                    .ok_or(TweenOutcome::BindingInvalidated)?;
+            if let (Some(from), Some(to), Some(time)) = (offset.from, offset.to, self.times[offset.group]) {
+                value = incremental(value, from, to, time.cycle).ok_or(TweenOutcome::BindingInvalidated)?;
             }
         }
         Ok(value)
     }
 }
 
-pub(super) fn incremental(
-    value: TweenValue,
-    from: TweenValue,
-    to: TweenValue,
-    cycle: u64,
-) -> Option<TweenValue> {
+pub(super) fn incremental(value: TweenValue, from: TweenValue, to: TweenValue, cycle: u64) -> Option<TweenValue> {
     let count = cycle as f32;
     let result = match (value, from, to) {
-        (TweenValue::F32(v), TweenValue::F32(a), TweenValue::F32(b)) => {
-            TweenValue::F32(v + (b - a) * count)
-        }
-        (TweenValue::Vec2(v), TweenValue::Vec2(a), TweenValue::Vec2(b)) => {
-            TweenValue::Vec2(v + (b - a) * count)
-        }
-        (TweenValue::Vec3(v), TweenValue::Vec3(a), TweenValue::Vec3(b)) => {
-            TweenValue::Vec3(v + (b - a) * count)
-        }
-        (TweenValue::Vec4(v), TweenValue::Vec4(a), TweenValue::Vec4(b)) => {
-            TweenValue::Vec4(v + (b - a) * count)
-        }
-        (TweenValue::Color(v), TweenValue::Color(a), TweenValue::Color(b)) => {
-            TweenValue::Color(v + (b - a) * count)
-        }
+        (TweenValue::F32(v), TweenValue::F32(a), TweenValue::F32(b)) => TweenValue::F32(v + (b - a) * count),
+        (TweenValue::Vec2(v), TweenValue::Vec2(a), TweenValue::Vec2(b)) => TweenValue::Vec2(v + (b - a) * count),
+        (TweenValue::Vec3(v), TweenValue::Vec3(a), TweenValue::Vec3(b)) => TweenValue::Vec3(v + (b - a) * count),
+        (TweenValue::Vec4(v), TweenValue::Vec4(a), TweenValue::Vec4(b)) => TweenValue::Vec4(v + (b - a) * count),
+        (TweenValue::Color(v), TweenValue::Color(a), TweenValue::Color(b)) => TweenValue::Color(v + (b - a) * count),
         (TweenValue::Quat(v), TweenValue::Quat(a), TweenValue::Quat(b)) => {
             let (axis, angle) = (a.inverse() * b).to_axis_angle();
             TweenValue::Quat(v * glam::Quat::from_axis_angle(axis, angle * count))

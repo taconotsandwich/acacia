@@ -148,8 +148,7 @@ fn instance_prep_scratch_reuses_upload_slots_and_capacity() {
 /// A CPU 3D emitter holding one live particle.
 fn emitter_with_a_particle() -> TestCpuSystem {
     let effect = CompiledEffect::compile(&crate::test_support::rate_effect(0.0, 10.0));
-    let inputs =
-        crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
+    let inputs = crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
     let mut emitter = TestCpuSystem::default();
     emitter.emit(1);
     emitter.simulate_compiled(&effect, 0.1, inputs);
@@ -252,10 +251,7 @@ fn texture_collection_skips_emitters_with_unresolved_effects() {
     crate::test_support::components::register_view(&mut world);
     world.register_component::<TestCpuSystem>("TestCpuSystem");
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        TestCpuSystem::from_ref(AssetRef::new(AssetId::new())),
-    );
+    world.add_component(entity, TestCpuSystem::from_ref(AssetRef::new(AssetId::new())));
     let mut wanted = vec![AssetId::new()];
     collect_authored_texture_ids(&world, &mut wanted);
     assert!(wanted.is_empty(), "collection clears and finds nothing");

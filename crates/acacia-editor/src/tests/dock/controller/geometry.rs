@@ -2,10 +2,7 @@ use super::*;
 
 #[test]
 fn set_area_ignores_zero_size_startup_callbacks() {
-    let mut state = solved(Size {
-        w: 1280.0,
-        h: 700.0,
-    });
+    let mut state = solved(Size { w: 1280.0, h: 700.0 });
     let before = state.area;
 
     state.set_area(0.0, 0.0);
@@ -15,10 +12,7 @@ fn set_area_ignores_zero_size_startup_callbacks() {
 
 #[test]
 fn select_tab_resolves_leaf_index_to_the_right_leaf() {
-    let mut state = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let mut state = solved(Size { w: 1280.0, h: 720.0 });
     // Find the solve-order index of the bottom leaf.
     let leaf_index = bottom_tool_leaf_index(&state);
     state.select_tab(leaf_index, 1);
@@ -31,10 +25,7 @@ fn select_tab_resolves_leaf_index_to_the_right_leaf() {
 
 #[test]
 fn drag_splitter_resolves_index_and_moves_the_boundary() {
-    let mut state = solved(Size {
-        w: 1280.0,
-        h: 700.0,
-    });
+    let mut state = solved(Size { w: 1280.0, h: 700.0 });
     // The first vertical gutter sits between the authoring hierarchy leaf
     // and the center column.
     let sp_index = state
@@ -56,18 +47,12 @@ fn drag_splitter_resolves_index_and_moves_the_boundary() {
         .unwrap();
     // The hierarchy leaf should now occupy roughly 40% of the usable width.
     let ratio = hierarchy_leaf.rect.w / sp.axis_available;
-    assert!(
-        (ratio - 0.40).abs() < 0.02,
-        "hierarchy width ratio was {ratio}"
-    );
+    assert!((ratio - 0.40).abs() < 0.02, "hierarchy width ratio was {ratio}");
 }
 
 #[test]
 fn drag_splitter_clamps_bottom_tool_stack_to_role_minimum() {
-    let mut state = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let mut state = solved(Size { w: 1280.0, h: 720.0 });
     let sp_index = state
         .layout
         .splitters
@@ -94,10 +79,7 @@ fn drag_splitter_clamps_bottom_tool_stack_to_role_minimum() {
 
 #[test]
 fn drop_panel_center_ignores_cross_role_target_leaf() {
-    let mut state = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let mut state = solved(Size { w: 1280.0, h: 720.0 });
     let before = state.tree.clone();
     let target = bottom_tool_leaf_index(&state);
     state.drop_panel(target, WORLD_HIERARCHY, 0.5, 0.5);
@@ -106,10 +88,7 @@ fn drop_panel_center_ignores_cross_role_target_leaf() {
 
 #[test]
 fn drop_panel_center_allows_same_role_target_leaf() {
-    let mut state = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let mut state = solved(Size { w: 1280.0, h: 720.0 });
     let target = bottom_tool_leaf_index(&state);
     state.drop_panel(target, TASKS, 0.5, 0.5);
     let (path, selected) = state.tree.find_panel(TASKS).unwrap();
@@ -127,10 +106,7 @@ fn drop_panel_center_allows_same_role_target_leaf() {
 
 #[test]
 fn drop_panel_edge_ignores_cross_role_target_leaf() {
-    let mut state = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let mut state = solved(Size { w: 1280.0, h: 720.0 });
     let before = state.tree.clone();
     let target = state
         .layout
@@ -146,10 +122,7 @@ fn drop_panel_edge_ignores_cross_role_target_leaf() {
 
 #[test]
 fn leaf_at_maps_a_pixel_to_its_leaf_and_none_outside() {
-    let state = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let state = solved(Size { w: 1280.0, h: 720.0 });
     // Every leaf's own center must hit-test back to itself.
     for (index, leaf) in state.layout.leaves.iter().enumerate() {
         let cx = leaf.rect.x + leaf.rect.w / 2.0;
@@ -167,10 +140,7 @@ fn leaf_at_maps_a_pixel_to_its_leaf_and_none_outside() {
 
 #[test]
 fn leaf_at_returns_none_in_a_splitter_gutter() {
-    let state = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let state = solved(Size { w: 1280.0, h: 720.0 });
     // The center of a vertical gutter sits between two leaves; the solved leaf
     // rects exclude the gutter, so the point belongs to no leaf.
     let gutter = state
@@ -190,10 +160,7 @@ fn leaf_at_returns_none_in_a_splitter_gutter() {
 
 #[test]
 fn hover_zone_is_non_mutating_and_agrees_with_drop_zone() {
-    let state = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let state = solved(Size { w: 1280.0, h: 720.0 });
     let tree_before = state.tree.clone();
     let leaf_index = 0;
     let r = state.layout.leaves[leaf_index].rect;
@@ -208,31 +175,21 @@ fn hover_zone_is_non_mutating_and_agrees_with_drop_zone() {
     let lx = r.x + 0.02 * r.w;
     assert_eq!(
         state.hover_zone(leaf_index, lx, by),
-        Some(crate::dock::model::DropPosition::Edge(
-            crate::dock::model::Side::Left
-        ))
+        Some(crate::dock::model::DropPosition::Edge(crate::dock::model::Side::Left))
     );
     // Top of the body -> Top edge.
     let ty = r.y + TAB_STRIP_PX + 0.02 * (r.h - TAB_STRIP_PX);
     assert_eq!(
         state.hover_zone(leaf_index, bx, ty),
-        Some(crate::dock::model::DropPosition::Edge(
-            crate::dock::model::Side::Top
-        ))
+        Some(crate::dock::model::DropPosition::Edge(crate::dock::model::Side::Top))
     );
     // hover_zone never touched the tree.
-    assert_eq!(
-        state.tree, tree_before,
-        "hover_zone must not mutate the tree"
-    );
+    assert_eq!(state.tree, tree_before, "hover_zone must not mutate the tree");
 }
 
 #[test]
 fn hover_zone_for_panel_hides_incompatible_role_targets() {
-    let state = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let state = solved(Size { w: 1280.0, h: 720.0 });
     let inspector_leaf = state
         .layout
         .leaves
@@ -254,14 +211,8 @@ fn hover_zone_matches_drop_panel_for_the_same_cursor() {
     // The zone hover_zone reports for a cursor must be the same one drop_panel
     // would apply: pick an edge point, classify it, drop there, and confirm the
     // tree split matches what drop_panel_zone produced.
-    let mut a = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
-    let mut b = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let mut a = solved(Size { w: 1280.0, h: 720.0 });
+    let mut b = solved(Size { w: 1280.0, h: 720.0 });
     let target = a
         .layout
         .leaves
@@ -286,26 +237,16 @@ fn hover_zone_matches_drop_panel_for_the_same_cursor() {
 
 #[test]
 fn drop_panel_zone_center_ignores_cross_role_target() {
-    let mut state = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let mut state = solved(Size { w: 1280.0, h: 720.0 });
     let before = state.tree.clone();
     let target = bottom_tool_leaf_index(&state);
-    state.drop_panel_zone(
-        target,
-        WORLD_HIERARCHY,
-        crate::dock::model::DropPosition::Center,
-    );
+    state.drop_panel_zone(target, WORLD_HIERARCHY, crate::dock::model::DropPosition::Center);
     assert_eq!(state.tree, before);
 }
 
 #[test]
 fn drop_panel_zone_edge_ignores_cross_role_target() {
-    let mut state = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let mut state = solved(Size { w: 1280.0, h: 720.0 });
     let before = state.tree.clone();
     let target = state
         .layout
@@ -326,10 +267,7 @@ fn drag_drop_outside_every_leaf_floats_the_panel() {
     // A release whose dock-area point lies in no leaf (here, far outside the
     // solved area) resolves to no target, so the dropped handler floats the
     // panel. This test exercises the state transition the handler performs.
-    let mut state = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let mut state = solved(Size { w: 1280.0, h: 720.0 });
     // window_to_area with a zero origin is identity; a point past the area hits
     // no leaf.
     let (ax, ay) = state.window_to_area(5000.0, 5000.0);
@@ -342,10 +280,7 @@ fn drag_drop_outside_every_leaf_floats_the_panel() {
 
 #[test]
 fn window_to_area_subtracts_the_recorded_origin() {
-    let mut state = solved(Size {
-        w: 1280.0,
-        h: 720.0,
-    });
+    let mut state = solved(Size { w: 1280.0, h: 720.0 });
     state.set_area_origin(10.0, 30.0);
     assert_eq!(state.window_to_area(110.0, 130.0), (100.0, 100.0));
     assert_eq!(state.area_origin(), (10.0, 30.0));

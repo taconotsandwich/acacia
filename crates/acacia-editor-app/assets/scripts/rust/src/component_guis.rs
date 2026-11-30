@@ -29,10 +29,7 @@ pub(crate) fn install(app: &mut App) {
 }
 
 fn sync(world: &mut World) {
-    let Some(session) = world
-        .get_resource::<SessionHandle>()
-        .map(|session| session.clone())
-    else {
+    let Some(session) = world.get_resource::<SessionHandle>().map(|session| session.clone()) else {
         return;
     };
     let desired: BTreeMap<_, _> = {
@@ -73,9 +70,7 @@ fn sync(world: &mut World) {
             host,
             target.element,
             acacia_ui_style::longhand_id("height").unwrap(),
-            &UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
-                UiLengthPercentage::px(height),
-            )),
+            &UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(height))),
             &[],
         );
         if written.is_ok() {
@@ -94,14 +89,8 @@ fn sync(world: &mut World) {
 fn row_element(store: &UiDocumentStore, id: &str) -> Option<UICanvasMount> {
     store.iter().find_map(|(canvas, document)| {
         let view = document.element_handle("inspector-fields")?;
-        let element = document.collection_item_handle(
-            view,
-            &UiSelectionKey::Text(component_gui_row_key(id)),
-            "field-gui",
-        )?;
-        Some(UICanvasMount {
-            host: *canvas,
-            element,
-        })
+        let element =
+            document.collection_item_handle(view, &UiSelectionKey::Text(component_gui_row_key(id)), "field-gui")?;
+        Some(UICanvasMount { host: *canvas, element })
     })
 }

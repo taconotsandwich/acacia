@@ -49,24 +49,15 @@ impl Collider3D {
     }
 
     pub fn capsule(half_height: f32, radius: f32) -> Self {
-        Self::Capsule {
-            half_height,
-            radius,
-        }
+        Self::Capsule { half_height, radius }
     }
 
     pub fn cylinder(half_height: f32, radius: f32) -> Self {
-        Self::Cylinder {
-            half_height,
-            radius,
-        }
+        Self::Cylinder { half_height, radius }
     }
 
     pub fn cone(half_height: f32, radius: f32) -> Self {
-        Self::Cone {
-            half_height,
-            radius,
-        }
+        Self::Cone { half_height, radius }
     }
 
     pub fn convex_hull(points: Vec<Vec3>) -> Self {

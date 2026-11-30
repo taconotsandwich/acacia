@@ -45,22 +45,13 @@ fn skip_reasons_reject_empty_and_noncanonical_text() {
     for (reason, expected) in [
         ("", ScenarioSkipConstructionError::EmptyReason),
         ("   ", ScenarioSkipConstructionError::EmptyReason),
-        (
-            " leading whitespace",
-            ScenarioSkipConstructionError::NonCanonicalReason,
-        ),
+        (" leading whitespace", ScenarioSkipConstructionError::NonCanonicalReason),
         (
             "trailing whitespace ",
             ScenarioSkipConstructionError::NonCanonicalReason,
         ),
-        (
-            "two\nlines",
-            ScenarioSkipConstructionError::NonCanonicalReason,
-        ),
-        (
-            "tab\tseparated",
-            ScenarioSkipConstructionError::NonCanonicalReason,
-        ),
+        ("two\nlines", ScenarioSkipConstructionError::NonCanonicalReason),
+        ("tab\tseparated", ScenarioSkipConstructionError::NonCanonicalReason),
     ] {
         assert_eq!(
             ScenarioSkip::runtime_step(
@@ -82,22 +73,10 @@ fn skip_step_text_rejects_empty_and_noncanonical_text() {
     for (text, expected) in [
         ("", ScenarioSkipConstructionError::EmptyStepText),
         ("   ", ScenarioSkipConstructionError::EmptyStepText),
-        (
-            " leading step",
-            ScenarioSkipConstructionError::NonCanonicalStepText,
-        ),
-        (
-            "trailing step ",
-            ScenarioSkipConstructionError::NonCanonicalStepText,
-        ),
-        (
-            "multiple\nlines",
-            ScenarioSkipConstructionError::NonCanonicalStepText,
-        ),
-        (
-            "tab\tstep",
-            ScenarioSkipConstructionError::NonCanonicalStepText,
-        ),
+        (" leading step", ScenarioSkipConstructionError::NonCanonicalStepText),
+        ("trailing step ", ScenarioSkipConstructionError::NonCanonicalStepText),
+        ("multiple\nlines", ScenarioSkipConstructionError::NonCanonicalStepText),
+        ("tab\tstep", ScenarioSkipConstructionError::NonCanonicalStepText),
     ] {
         assert_eq!(
             ScenarioSkip::runtime_step(

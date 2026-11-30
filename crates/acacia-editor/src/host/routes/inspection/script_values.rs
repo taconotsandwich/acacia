@@ -7,8 +7,8 @@ use acacia_api_desc::FieldDescriptor;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse, EditorHostValue};
 
 use super::schema::{
-    component_descriptor, is_structured_property_value, property_value_for_field,
-    property_value_to_edit_string, property_value_to_reference_type,
+    component_descriptor, is_structured_property_value, property_value_for_field, property_value_to_edit_string,
+    property_value_to_reference_type,
 };
 use crate::host::command_response;
 use crate::session::{EditorSession, ScriptFieldWrite};
@@ -67,9 +67,7 @@ impl EditorSession {
             Ok((_, field)) => field.ty.contains_reference(),
             Err(response) => return response,
         };
-        let invalid = |message: String| {
-            EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
-        };
+        let invalid = |message: String| EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message);
         let text;
         let write = if reference {
             match property_value_to_reference_type(value) {
@@ -87,10 +85,7 @@ impl EditorSession {
             };
             ScriptFieldWrite::Value(&text)
         };
-        command_response(
-            self.write_node_script_field(entity, script, path, write),
-            None,
-        )
+        command_response(self.write_node_script_field(entity, script, path, write), None)
     }
 }
 
@@ -109,26 +104,16 @@ fn script_field<'a>(
         .find(|node| node.id == entity)
         .ok_or_else(|| state(format!("Node '{entity}' was not found.")))?;
     if !node.scripts.contains_key(script) {
-        return Err(state(format!(
-            "Script '{script}' is not attached to node '{entity}'."
-        )));
+        return Err(state(format!("Script '{script}' is not attached to node '{entity}'.")));
     }
     let behavior = snapshot
         .script_behaviors
         .iter()
         .find(|behavior| behavior.is_named(script))
-        .ok_or_else(|| {
-            state(format!(
-                "Script '{script}' is not in the behaviour manifest."
-            ))
-        })?;
+        .ok_or_else(|| state(format!("Script '{script}' is not in the behaviour manifest.")))?;
     let field = behavior
         .editor_visible_fields()
         .find(|field| field.name == path)
-        .ok_or_else(|| {
-            state(format!(
-                "Script '{script}' has no top-level field '{path}'."
-            ))
-        })?;
+        .ok_or_else(|| state(format!("Script '{script}' has no top-level field '{path}'.")))?;
     Ok((node, field))
 }

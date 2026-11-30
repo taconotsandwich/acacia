@@ -1,7 +1,6 @@
 use super::*;
 use crate::{
-    CurrentPipelineWarmTarget, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, PassKind,
-    RenderTargetSettings,
+    CurrentPipelineWarmTarget, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, PassKind, RenderTargetSettings,
 };
 use acacia_gpu::{TextureFormat, TextureHandle};
 use std::sync::{Arc, Mutex};
@@ -40,11 +39,7 @@ impl RenderFeature for ObservedFeature {
 
     fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
         let target = (*world.resource::<CurrentPipelineWarmTarget>()).clone();
-        self.observations
-            .warmed
-            .lock()
-            .unwrap()
-            .push((self.id, target));
+        self.observations.warmed.lock().unwrap().push((self.id, target));
         Ok(())
     }
 }
@@ -133,8 +128,7 @@ fn warm_keeps_multisampled_geometry_and_its_scene_input() {
 
 #[test]
 fn warm_uses_the_published_single_sample_scene_for_downstream_features() {
-    let (pipeline, observations) =
-        pipeline(&[("geometry", geometry), ("post", post), ("output", output)]);
+    let (pipeline, observations) = pipeline(&[("geometry", geometry), ("post", post), ("output", output)]);
     let mut world = world();
 
     pipeline.warm(&mut world).unwrap();
@@ -160,29 +154,18 @@ fn warm_uses_the_published_single_sample_scene_for_downstream_features() {
 
 #[test]
 fn warm_skips_a_feature_whose_declared_pass_is_pruned() {
-    let (pipeline, observations) = pipeline(&[
-        ("geometry", geometry),
-        ("discarded", discarded),
-        ("output", output),
-    ]);
+    let (pipeline, observations) = pipeline(&[("geometry", geometry), ("discarded", discarded), ("output", output)]);
     let mut world = world();
 
     pipeline.warm(&mut world).unwrap();
 
-    assert_eq!(
-        *observations.built.lock().unwrap(),
-        ["geometry", "discarded", "output"]
-    );
+    assert_eq!(*observations.built.lock().unwrap(), ["geometry", "discarded", "output"]);
     let warmed = observations.warmed.lock().unwrap();
     assert_eq!(
         warmed.iter().map(|entry| entry.0).collect::<Vec<_>>(),
         ["geometry", "output"]
     );
-    assert!(
-        warmed
-            .iter()
-            .all(|entry| entry.1.pass("discarded").is_none())
-    );
+    assert!(warmed.iter().all(|entry| entry.1.pass("discarded").is_none()));
 }
 
 #[test]

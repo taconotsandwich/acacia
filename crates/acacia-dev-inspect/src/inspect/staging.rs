@@ -12,8 +12,7 @@ pub(super) fn stage_inspection_project(
     id: &str,
     software_adapter_policy: GraphicsSoftwareAdapterPolicy,
 ) -> Result<(tempfile::TempDir, PathBuf), String> {
-    let staging = tempfile::tempdir()
-        .map_err(|err| format!("create isolated inspector project for {id}: {err}"))?;
+    let staging = tempfile::tempdir().map_err(|err| format!("create isolated inspector project for {id}: {err}"))?;
     let project = staging.path().join(id);
     create_project(
         &project,
@@ -36,23 +35,17 @@ fn write_software_adapter_policy(
     project: &Path,
     software_adapter_policy: GraphicsSoftwareAdapterPolicy,
 ) -> Result<(), String> {
-    let manifest = ProjectManifest::load(project)
-        .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
+    let manifest = ProjectManifest::load(project).map_err(|err| format!("stage canonical sample {id}: {err}"))?;
     if manifest.graphics.software_adapter == software_adapter_policy {
         return Ok(());
     }
     let manifest_path = project.join("acacia.toml");
-    let text = fs::read_to_string(&manifest_path)
-        .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
-    let mut document = text.parse::<toml_edit::DocumentMut>().map_err(|err| {
-        format!(
-            "stage canonical sample {id}: parse {}: {err}",
-            manifest_path.display()
-        )
-    })?;
+    let text = fs::read_to_string(&manifest_path).map_err(|err| format!("stage canonical sample {id}: {err}"))?;
+    let mut document = text
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|err| format!("stage canonical sample {id}: parse {}: {err}", manifest_path.display()))?;
     document["graphics"]["software_adapter"] = toml_edit::value(software_adapter_policy.as_str());
-    fs::write(&manifest_path, document.to_string())
-        .map_err(|err| format!("stage canonical sample {id}: {err}"))
+    fs::write(&manifest_path, document.to_string()).map_err(|err| format!("stage canonical sample {id}: {err}"))
 }
 
 /// Compile whatever native plugin crates the staged sample declares.
@@ -65,8 +58,7 @@ fn write_software_adapter_policy(
 /// the child would turn a slow compile into a spurious inspection failure.
 /// Samples that declare no plugins do not pay for this.
 fn build_staged_native_plugins(id: &str, project: &Path) -> Result<(), String> {
-    let manifest = ProjectManifest::load(project)
-        .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
+    let manifest = ProjectManifest::load(project).map_err(|err| format!("stage canonical sample {id}: {err}"))?;
     acacia_project::native_plugins::build_runtime_plugins(project, &manifest, &|| false)
         .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
     Ok(())

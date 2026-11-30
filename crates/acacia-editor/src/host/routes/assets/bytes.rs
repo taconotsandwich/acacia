@@ -3,15 +3,10 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 
 use crate::host::{command_response, string_arg};
 use crate::session::EditorSession;
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 impl EditorSession {
-    pub(super) fn write_asset_bytes_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn write_asset_bytes_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let path = match string_arg(request, "path") {
             Ok(path) => path,
             Err(response) => return response,
@@ -29,17 +24,11 @@ impl EditorSession {
             Err(error) => {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::InvalidArguments,
-                    format!(
-                        "Route '{}' argument 'bytes' is not base64: {error}.",
-                        request.api
-                    ),
+                    format!("Route '{}' argument 'bytes' is not base64: {error}.", request.api),
                 );
             }
         };
         let (result, asset_id) = self.write_asset_bytes(&path, &bytes, &undo_label);
-        command_response(
-            result,
-            asset_id.map(|id| EditorHostValue::String(id.to_string())),
-        )
+        command_response(result, asset_id.map(|id| EditorHostValue::String(id.to_string())))
     }
 }

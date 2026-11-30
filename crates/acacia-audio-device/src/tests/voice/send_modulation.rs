@@ -3,12 +3,10 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions};
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::Modulator,
-    voice::modulation::ModulatorSource, voice::preset::AudioPreset, voice::routing::VoiceSend,
+    voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
+    voice::preset::AudioPreset, voice::routing::VoiceSend,
 };
 use std::sync::Arc;
 
@@ -124,18 +122,8 @@ fn send_modulation_multiplies_each_tap_without_changing_base_levels() {
         for block in output.chunks_mut(chunk) {
             h.render(block);
         }
-        assert_eq!(
-            h.audio
-                .send_level(h.voice, BusId(9), SendTap::PreFader)
-                .unwrap(),
-            0.5
-        );
-        assert_eq!(
-            h.audio
-                .send_level(h.voice, BusId(9), SendTap::PostFader)
-                .unwrap(),
-            0.25
-        );
+        assert_eq!(h.audio.send_level(h.voice, BusId(9), SendTap::PreFader).unwrap(), 0.5);
+        assert_eq!(h.audio.send_level(h.voice, BusId(9), SendTap::PostFader).unwrap(), 0.25);
         for (frame, sample) in output.iter().enumerate() {
             let gain = (frame % 4) as f32 / 4.0;
             let expected = 0.5 * gain * gain + 0.25 * 0.25 * gain;
@@ -158,9 +146,7 @@ fn dormant_send_phase_continues_and_target_does_not_follow_reused_route_slot() {
     let mut output = [0.0];
     h.render(&mut output);
     assert_eq!(output, [0.0]);
-    h.audio
-        .set_send(h.voice, BusId(9), 1.0, SendTap::PreFader)
-        .unwrap();
+    h.audio.set_send(h.voice, BusId(9), 1.0, SendTap::PreFader).unwrap();
     h.render(&mut output);
     assert_eq!(output, [0.25]);
     h.audio.pause(h.voice).unwrap();
@@ -168,20 +154,12 @@ fn dormant_send_phase_continues_and_target_does_not_follow_reused_route_slot() {
     h.audio.resume(h.voice).unwrap();
     h.render(&mut output);
     assert_eq!(output, [0.5]);
-    h.audio
-        .remove_send(h.voice, BusId(9), SendTap::PreFader)
-        .unwrap();
-    h.audio
-        .set_send(h.voice, BusId(31), 0.75, SendTap::PreFader)
-        .unwrap();
+    h.audio.remove_send(h.voice, BusId(9), SendTap::PreFader).unwrap();
+    h.audio.set_send(h.voice, BusId(31), 0.75, SendTap::PreFader).unwrap();
     h.render(&mut output);
     assert_eq!(output, [0.75]);
-    h.audio
-        .remove_send(h.voice, BusId(31), SendTap::PreFader)
-        .unwrap();
-    h.audio
-        .set_send(h.voice, BusId(9), 1.0, SendTap::PreFader)
-        .unwrap();
+    h.audio.remove_send(h.voice, BusId(31), SendTap::PreFader).unwrap();
+    h.audio.set_send(h.voice, BusId(9), 1.0, SendTap::PreFader).unwrap();
     h.render(&mut output);
     assert_eq!(output, [0.0]);
     h.audio.set_modulator(h.voice, 0, None).unwrap();

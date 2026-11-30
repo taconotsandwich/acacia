@@ -8,9 +8,9 @@ use std::{
 };
 
 use super::{
-    InspectedSave, LivePersistenceState, REVIEWED_FORMAT, REVIEWED_SCHEMA, ReviewedSaveError,
-    RollbackObservation, apply_slot, decode_hex, expected_inspection, inspect_reviewed_save,
-    inspect_save, observe_rollback, reviewed_metadata,
+    InspectedSave, LivePersistenceState, REVIEWED_FORMAT, REVIEWED_SCHEMA, ReviewedSaveError, RollbackObservation,
+    apply_slot, decode_hex, expected_inspection, inspect_reviewed_save, inspect_save, observe_rollback,
+    reviewed_metadata,
 };
 use crate::{AcceptanceWorld, FixtureWorkspace};
 
@@ -28,12 +28,8 @@ impl PersistenceScenario {
             "runtime-persistence-semantic-save-001" => Ok(Self::SemanticSave),
             "runtime-persistence-semantic-load-001" => Ok(Self::SemanticLoad),
             "runtime-persistence-corrupt-rollback-001" => Ok(Self::CorruptRollback),
-            "runtime-persistence-unsupported-schema-rollback-001" => {
-                Ok(Self::UnsupportedSchemaRollback)
-            }
-            other => Err(format!(
-                "reviewed persistence binding does not own scenario `{other}`"
-            )),
+            "runtime-persistence-unsupported-schema-rollback-001" => Ok(Self::UnsupportedSchemaRollback),
+            other => Err(format!("reviewed persistence binding does not own scenario `{other}`")),
         }
     }
 
@@ -68,10 +64,7 @@ impl PersistenceScenario {
     }
 
     const fn is_rollback(self) -> bool {
-        matches!(
-            self,
-            Self::CorruptRollback | Self::UnsupportedSchemaRollback
-        )
+        matches!(self, Self::CorruptRollback | Self::UnsupportedSchemaRollback)
     }
 }
 
@@ -147,10 +140,7 @@ pub(crate) struct ReviewedPersistenceDriver {
 }
 
 impl AcceptanceWorld {
-    pub fn prepare_reviewed_persistence_given(
-        &mut self,
-        given: ReviewedPersistenceGiven,
-    ) -> Result<(), String> {
+    pub fn prepare_reviewed_persistence_given(&mut self, given: ReviewedPersistenceGiven) -> Result<(), String> {
         if self.reviewed_persistence.scenario.is_none() {
             self.install_reviewed_persistence_fixture()?;
         }
@@ -204,23 +194,14 @@ impl AcceptanceWorld {
                 }
                 self.place_reviewed_persistence_slot(&bytes)?;
             }
-            ReviewedPersistenceGiven::SentinelLiveState
-            | ReviewedPersistenceGiven::RecordedLiveState => {
+            ReviewedPersistenceGiven::SentinelLiveState | ReviewedPersistenceGiven::RecordedLiveState => {
                 self.set_reviewed_persistence_live(LivePersistenceState::sentinel())?;
             }
             ReviewedPersistenceGiven::CorruptSaveSlot => {
                 let mut bytes = self.read_reviewed_save_fixture()?;
-                bytes
-                    .pop()
-                    .ok_or_else(|| "reviewed save fixture is empty".to_owned())?;
-                if !matches!(
-                    inspect_reviewed_save(&bytes),
-                    Err(ReviewedSaveError::Malformed(_))
-                ) {
-                    return Err(
-                        "reviewed corrupt save is not independently classified as malformed"
-                            .to_owned(),
-                    );
+                bytes.pop().ok_or_else(|| "reviewed save fixture is empty".to_owned())?;
+                if !matches!(inspect_reviewed_save(&bytes), Err(ReviewedSaveError::Malformed(_))) {
+                    return Err("reviewed corrupt save is not independently classified as malformed".to_owned());
                 }
                 self.place_reviewed_persistence_slot(&bytes)?;
                 self.reviewed_persistence.rollback_input = Some(bytes);
@@ -245,8 +226,7 @@ impl AcceptanceWorld {
                     })
                 {
                     return Err(
-                        "independent inspector did not classify the reviewed maximum-schema container"
-                            .to_owned(),
+                        "independent inspector did not classify the reviewed maximum-schema container".to_owned(),
                     );
                 }
                 self.place_reviewed_persistence_slot(&bytes)?;
@@ -257,10 +237,7 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn execute_reviewed_persistence_when(
-        &mut self,
-        action: ReviewedPersistenceAction,
-    ) -> Result<(), String> {
+    pub fn execute_reviewed_persistence_when(&mut self, action: ReviewedPersistenceAction) -> Result<(), String> {
         let scenario = self
             .reviewed_persistence
             .scenario
@@ -287,8 +264,7 @@ impl AcceptanceWorld {
         let result = match action {
             ReviewedPersistenceAction::SaveLiveState => self.execute_reviewed_save()?,
             ReviewedPersistenceAction::LoadApprovedSave => self.execute_reviewed_load()?,
-            ReviewedPersistenceAction::LoadCorruptSave
-            | ReviewedPersistenceAction::LoadUnsupportedSchemaSave => {
+            ReviewedPersistenceAction::LoadCorruptSave | ReviewedPersistenceAction::LoadUnsupportedSchemaSave => {
                 self.execute_reviewed_rollback()?
             }
         };
@@ -301,19 +277,13 @@ impl AcceptanceWorld {
 
     fn install_reviewed_persistence_fixture(&mut self) -> Result<(), String> {
         let scenario = PersistenceScenario::parse(self.scope.plan().scenario_id().as_str())?;
-        let identity = self
-            .scope
-            .plan()
-            .optional_fixture()
-            .cloned()
-            .ok_or_else(|| {
-                format!(
-                    "scenario `{}` has no reviewed fixture input authority",
-                    self.scope.plan().scenario_id()
-                )
-            })?;
-        let workspace =
-            FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
+        let identity = self.scope.plan().optional_fixture().cloned().ok_or_else(|| {
+            format!(
+                "scenario `{}` has no reviewed fixture input authority",
+                self.scope.plan().scenario_id()
+            )
+        })?;
+        let workspace = FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
         self.scope.install_fixture(workspace)?;
         self.scope.persistence_store()?;
         self.reviewed_persistence.scenario = Some(scenario);
@@ -328,11 +298,7 @@ impl AcceptanceWorld {
     }
 
     fn reviewed_persistence_slot(&self) -> Result<PathBuf, String> {
-        Ok(self
-            .scope
-            .persistence_store()?
-            .storage_root()
-            .join("saves/slot_0.bin"))
+        Ok(self.scope.persistence_store()?.storage_root().join("saves/slot_0.bin"))
     }
 
     fn read_reviewed_save_fixture(&self) -> Result<Vec<u8>, String> {
@@ -352,8 +318,7 @@ impl AcceptanceWorld {
         let parent = slot
             .parent()
             .ok_or_else(|| "reviewed persistence slot has no parent".to_owned())?;
-        fs::create_dir_all(parent)
-            .map_err(|error| format!("create persistence slot directory: {error}"))?;
+        fs::create_dir_all(parent).map_err(|error| format!("create persistence slot directory: {error}"))?;
         fs::write(&slot, bytes).map_err(|error| format!("write persistence slot: {error}"))
     }
 

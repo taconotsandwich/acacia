@@ -45,11 +45,7 @@ impl<T: TreeCodec> TreeCodec for Vec<T> {
         Ok(Value::Array(items))
     }
 
-    fn read_into<'a>(
-        &mut self,
-        reader: &mut TreeReader<'a>,
-        value: &'a Value,
-    ) -> Result<(), TreeError> {
+    fn read_into<'a>(&mut self, reader: &mut TreeReader<'a>, value: &'a Value) -> Result<(), TreeError> {
         *self = Self::read_new(reader, value)?;
         Ok(())
     }
@@ -58,8 +54,8 @@ impl<T: TreeCodec> TreeCodec for Vec<T> {
         let items = array_of(value)?;
         let mut result = Vec::with_capacity(items.len());
         for (index, item) in items.iter().enumerate() {
-            let element = T::read_new(reader, item)
-                .map_err(|error| reader.element_error(error, &index_segment(index)))?;
+            let element =
+                T::read_new(reader, item).map_err(|error| reader.element_error(error, &index_segment(index)))?;
             result.push(element);
         }
         Ok(result)
@@ -113,11 +109,7 @@ impl<T: TreeSetElement + Ord> TreeCodec for BTreeSet<T> {
         write_set(self.iter(), writer)
     }
 
-    fn read_into<'a>(
-        &mut self,
-        reader: &mut TreeReader<'a>,
-        value: &'a Value,
-    ) -> Result<(), TreeError> {
+    fn read_into<'a>(&mut self, reader: &mut TreeReader<'a>, value: &'a Value) -> Result<(), TreeError> {
         *self = Self::read_new(reader, value)?;
         Ok(())
     }
@@ -139,11 +131,7 @@ where
         write_set(self.iter(), writer)
     }
 
-    fn read_into<'a>(
-        &mut self,
-        reader: &mut TreeReader<'a>,
-        value: &'a Value,
-    ) -> Result<(), TreeError> {
+    fn read_into<'a>(&mut self, reader: &mut TreeReader<'a>, value: &'a Value) -> Result<(), TreeError> {
         *self = Self::read_new(reader, value)?;
         Ok(())
     }
@@ -202,20 +190,14 @@ impl<K: TreeKey + Ord, V: TreeCodec> TreeCodec for BTreeMap<K, V> {
         write_map(self.iter_mut(), writer)
     }
 
-    fn read_into<'a>(
-        &mut self,
-        reader: &mut TreeReader<'a>,
-        value: &'a Value,
-    ) -> Result<(), TreeError> {
+    fn read_into<'a>(&mut self, reader: &mut TreeReader<'a>, value: &'a Value) -> Result<(), TreeError> {
         *self = Self::read_new(reader, value)?;
         Ok(())
     }
 
     fn read_new<'a>(reader: &mut TreeReader<'a>, value: &'a Value) -> Result<Self, TreeError> {
         let mut map = Self::new();
-        read_map(reader, value, |key, element| {
-            map.insert(key, element).is_none()
-        })?;
+        read_map(reader, value, |key, element| map.insert(key, element).is_none())?;
         Ok(map)
     }
 }
@@ -231,20 +213,14 @@ where
         write_map(self.iter_mut(), writer)
     }
 
-    fn read_into<'a>(
-        &mut self,
-        reader: &mut TreeReader<'a>,
-        value: &'a Value,
-    ) -> Result<(), TreeError> {
+    fn read_into<'a>(&mut self, reader: &mut TreeReader<'a>, value: &'a Value) -> Result<(), TreeError> {
         *self = Self::read_new(reader, value)?;
         Ok(())
     }
 
     fn read_new<'a>(reader: &mut TreeReader<'a>, value: &'a Value) -> Result<Self, TreeError> {
         let mut map = Self::default();
-        read_map(reader, value, |key, element| {
-            map.insert(key, element).is_none()
-        })?;
+        read_map(reader, value, |key, element| map.insert(key, element).is_none())?;
         Ok(map)
     }
 }

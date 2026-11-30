@@ -5,27 +5,17 @@ use acacia_editor_protocol::routes::LauncherRoute;
 use crate::recent::{LauncherProjectResult, LauncherServiceError};
 
 use super::values::{launcher_project_info_value, launcher_project_result_value};
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 /// Canonical launcher command shared by headless hosts and visible editor shells.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum LauncherProjectCommand {
-    Open {
-        path: PathBuf,
-    },
-    Create {
-        path: PathBuf,
-        template_id: Option<String>,
-    },
+    Open { path: PathBuf },
+    Create { path: PathBuf, template_id: Option<String> },
 }
 
 impl LauncherProjectCommand {
-    pub fn parse(
-        route: LauncherRoute,
-        request: &EditorHostRequest,
-    ) -> Result<Self, EditorHostResponse> {
+    pub fn parse(route: LauncherRoute, request: &EditorHostRequest) -> Result<Self, EditorHostResponse> {
         match route {
             LauncherRoute::LauncherLauncherOpenProject => {
                 let path = required_path(request)?;
@@ -50,33 +40,21 @@ impl LauncherProjectCommand {
 
     pub fn success_response(&self, result: LauncherProjectResult) -> EditorHostResponse {
         match self {
-            Self::Open { .. } => {
-                EditorHostResponse::success(result.project.map(launcher_project_info_value))
-            }
-            Self::Create { .. } => {
-                EditorHostResponse::success(Some(launcher_project_result_value(result)))
-            }
+            Self::Open { .. } => EditorHostResponse::success(result.project.map(launcher_project_info_value)),
+            Self::Create { .. } => EditorHostResponse::success(Some(launcher_project_result_value(result))),
         }
     }
 
     pub fn service_error_response(&self, error: LauncherServiceError) -> EditorHostResponse {
         let kind = match error {
-            LauncherServiceError::EmptyPath | LauncherServiceError::InvalidPath(_) => {
-                EditorHostErrorKind::Validation
-            }
-            LauncherServiceError::Project(_) | LauncherServiceError::Manifest(_) => {
-                EditorHostErrorKind::Project
-            }
+            LauncherServiceError::EmptyPath | LauncherServiceError::InvalidPath(_) => EditorHostErrorKind::Validation,
+            LauncherServiceError::Project(_) | LauncherServiceError::Manifest(_) => EditorHostErrorKind::Project,
             LauncherServiceError::Io(_) => EditorHostErrorKind::Io,
         };
         self.failure_response(kind, error)
     }
 
-    pub fn failure_response(
-        &self,
-        kind: EditorHostErrorKind,
-        error: impl std::fmt::Display,
-    ) -> EditorHostResponse {
+    pub fn failure_response(&self, kind: EditorHostErrorKind, error: impl std::fmt::Display) -> EditorHostResponse {
         EditorHostResponse::error(kind, format!("{} failed: {error}", self.operation_name()))
     }
 
@@ -102,10 +80,7 @@ fn create_options(
         Some(EditorHostValue::Object(options)) => Ok(Some(options)),
         Some(_) => Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
-            format!(
-                "Route '{}' requires 'options' to be an object.",
-                request.api
-            ),
+            format!("Route '{}' requires 'options' to be an object.", request.api),
         )),
         None => Ok(None),
     }
@@ -119,10 +94,7 @@ fn optional_template_id(
         Some(EditorHostValue::String(template_id)) => Ok(Some(template_id.clone())),
         Some(_) => Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
-            format!(
-                "Route '{}' requires options.templateId to be a string.",
-                request.api
-            ),
+            format!("Route '{}' requires options.templateId to be a string.", request.api),
         )),
         None => Ok(None),
     }

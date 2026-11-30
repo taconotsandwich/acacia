@@ -1,7 +1,5 @@
 use acacia_ecs::World;
-use acacia_gpu::compute_shader::{
-    ComputeDispatchQueue, ComputeShaderEntry, ComputeShaderRegistry, PendingDispatch,
-};
+use acacia_gpu::compute_shader::{ComputeDispatchQueue, ComputeShaderEntry, ComputeShaderRegistry, PendingDispatch};
 use acacia_gpu::handle::Handle;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, PipelineCache, ShaderModuleStore};
 use acacia_scripting_core::abi::{ArgError, Out, utf8};
@@ -75,10 +73,7 @@ impl Drop for RemovedComputeGpuResources<'_> {
 /// Instantiate a mutable compute-shader binding state from a loaded baked shader asset.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_compute_shader_instantiate(
-    asset_handle: u64,
-    out_handle: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_compute_shader_instantiate(asset_handle: u64, out_handle: Out<'_, u64>) -> StatusCode {
     if asset_handle == 0 {
         set_last_error("invalid compute shader asset arguments");
         return StatusCode::InvalidArgument;
@@ -219,13 +214,7 @@ pub unsafe extern "C" fn acacia_compute_shader_find_kernel(
 /// Queue a compute shader dispatch (executed later by the render system).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_compute_shader_dispatch(
-    handle: u64,
-    kernel_index: i32,
-    x: i32,
-    y: i32,
-    z: i32,
-) -> StatusCode {
+pub extern "C" fn acacia_compute_shader_dispatch(handle: u64, kernel_index: i32, x: i32, y: i32, z: i32) -> StatusCode {
     if kernel_index < 0 {
         set_last_error("negative kernel index");
         return StatusCode::InvalidArgument;
@@ -247,13 +236,11 @@ pub extern "C" fn acacia_compute_shader_dispatch(
             return StatusCode::InvalidArgument;
         }
 
-        world
-            .resource_mut::<ComputeDispatchQueue>()
-            .push(PendingDispatch {
-                shader_handle: h,
-                kernel_index: kernel_index as usize,
-                groups: [x as u32, y as u32, z as u32],
-            });
+        world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
+            shader_handle: h,
+            kernel_index: kernel_index as usize,
+            groups: [x as u32, y as u32, z as u32],
+        });
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -268,15 +255,13 @@ pub extern "C" fn acacia_compute_shader_dispatch(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_shader_destroy(handle: u64) -> StatusCode {
-    match with_world_mut(
-        |world| match destroy_compute_shader_in_world(world, handle) {
-            Ok(()) => StatusCode::Ok,
-            Err(err) => {
-                set_last_error(&err);
-                StatusCode::InvalidArgument
-            }
-        },
-    ) {
+    match with_world_mut(|world| match destroy_compute_shader_in_world(world, handle) {
+        Ok(()) => StatusCode::Ok,
+        Err(err) => {
+            set_last_error(&err);
+            StatusCode::InvalidArgument
+        }
+    }) {
         Some(status) => status,
         None => {
             set_last_error("no world pointer set");

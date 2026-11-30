@@ -8,10 +8,7 @@ pub fn a_listening_ancestor_receives_a_copy_naming_where_it_happened() {
     let clicks = click(&mut world, UiEventId::Click);
 
     let (outer_id, inner_id) = (element(&world, outer), element(&world, inner));
-    assert_eq!(
-        clicks,
-        [(inner, inner_id, inner_id), (outer, outer_id, inner_id)]
-    );
+    assert_eq!(clicks, [(inner, inner_id, inner_id), (outer, outer_id, inner_id)]);
     let stream = world.resource::<UiActionStream>();
     let records: Vec<_> = stream
         .iter_with_arena()
@@ -26,11 +23,7 @@ pub fn a_listening_ancestor_receives_a_copy_naming_where_it_happened() {
 }
 
 pub fn an_element_an_event_stops_at_hears_it_and_ends_the_way_up() {
-    let (mut world, [_, middle, inner]) = nested([
-        r#"data-on="click""#,
-        r#"data-on="click" data-on-stop="click""#,
-        "",
-    ]);
+    let (mut world, [_, middle, inner]) = nested([r#"data-on="click""#, r#"data-on="click" data-on-stop="click""#, ""]);
 
     let nodes: Vec<_> = click(&mut world, UiEventId::Click)
         .into_iter()

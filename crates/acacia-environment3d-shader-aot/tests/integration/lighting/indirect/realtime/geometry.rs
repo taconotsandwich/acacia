@@ -3,19 +3,15 @@ use acacia_ecs::Active;
 use acacia_mesh::BoundingBox;
 use acacia_render::FrameTarget;
 use acacia_render3d::{
-    InstanceData, InstanceRange, SkinInfluence, SkinnedMeshGpuStore, SkinnedMeshRenderer3D,
-    StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
+    InstanceData, InstanceRange, SkinInfluence, SkinnedMeshGpuStore, SkinnedMeshRenderer3D, StaticInstanceBatch,
+    StaticInstanceBatches, StaticInstanceOwner,
 };
 use bytemuck::Zeroable;
 use glam::Mat4;
 
 fn measured(scene: &mut LitScene) -> Vec3 {
     let value = center(scene);
-    scene
-        .world_mut()
-        .resource::<FrameTarget>()
-        .render_result()
-        .unwrap();
+    scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
     value
 }
 
@@ -40,8 +36,7 @@ fn emitter_entity(scene: &mut LitScene, material: MaterialId) -> Entity {
 fn static_pose(scene: &mut LitScene, entity: Entity, material: MaterialId, position: Vec3) {
     let scale = Vec3::new(4.0, 4.0, 0.1);
     let instances = [Vec3::splat(1000.0), position].map(|position| {
-        let model = Mat4::from_scale_rotation_translation(scale, Quat::IDENTITY, position)
-            .to_cols_array_2d();
+        let model = Mat4::from_scale_rotation_translation(scale, Quat::IDENTITY, position).to_cols_array_2d();
         InstanceData {
             model_matrix: model,
             previous_model_matrix: model,
@@ -49,23 +44,20 @@ fn static_pose(scene: &mut LitScene, entity: Entity, material: MaterialId, posit
             ..InstanceData::zeroed()
         }
     });
-    scene
-        .world_mut()
-        .resource_mut::<StaticInstanceBatches>()
-        .insert(
-            StaticInstanceOwner { entity, key: 0 },
-            instances.to_vec(),
-            vec![StaticInstanceBatch {
-                mesh: loaded(cube_mesh()),
-                material,
-                range: InstanceRange { first: 1, count: 1 },
-                bounds: BoundingBox {
-                    min: (position - scale * 0.5).to_array(),
-                    max: (position + scale * 0.5).to_array(),
-                },
-                casts_shadows: false,
-            }],
-        );
+    scene.world_mut().resource_mut::<StaticInstanceBatches>().insert(
+        StaticInstanceOwner { entity, key: 0 },
+        instances.to_vec(),
+        vec![StaticInstanceBatch {
+            mesh: loaded(cube_mesh()),
+            material,
+            range: InstanceRange { first: 1, count: 1 },
+            bounds: BoundingBox {
+                min: (position - scale * 0.5).to_array(),
+                max: (position + scale * 0.5).to_array(),
+            },
+            casts_shadows: false,
+        }],
+    );
 }
 
 fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
@@ -104,20 +96,12 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
             scene.world_mut().add_component(entity, skin);
         } else {
             scene.world_mut().remove_component::<MeshRenderer3D>(entity);
-            assert!(
-                scene
-                    .world_mut()
-                    .get_component::<MeshRenderer3D>(entity)
-                    .is_none()
-            );
+            assert!(scene.world_mut().get_component::<MeshRenderer3D>(entity).is_none());
             static_pose(&mut scene, entity, card, Vec3::Z * 6.0);
         }
         assert!(measured(&mut scene).max_element() < 0.0001);
         let reflection = probe(&mut scene, ReflectionProbeUpdate::OnDemand, false);
-        assert!(ReflectionProbe::request_capture(
-            scene.world_mut(),
-            reflection
-        ));
+        assert!(ReflectionProbe::request_capture(scene.world_mut(), reflection));
         let blue = measured(&mut scene);
         assert!(
             blue.z > 1.0 && blue.x < 0.01 && blue.y < 0.01,
@@ -139,10 +123,7 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
         } else {
             static_pose(&mut scene, entity, card, Vec3::Z * 6.0 + Vec3::Y * 32.0);
         }
-        assert!(ReflectionProbe::request_capture(
-            scene.world_mut(),
-            reflection
-        ));
+        assert!(ReflectionProbe::request_capture(scene.world_mut(), reflection));
         let moved = measured(&mut scene);
         assert!(
             moved.max_element() < 0.01,
@@ -158,10 +139,7 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
             static_pose(&mut scene, entity, card, Vec3::Z * 6.0);
         }
         repaint(&mut scene, card, Vec3::X);
-        assert!(ReflectionProbe::request_capture(
-            scene.world_mut(),
-            reflection
-        ));
+        assert!(ReflectionProbe::request_capture(scene.world_mut(), reflection));
         let returned = measured(&mut scene);
         assert!(
             returned.x > 1.0 && returned.y < 0.01 && returned.z < 0.01,
@@ -205,10 +183,7 @@ fn realtime_capture_uses_current_skinned_deformation() {
 }
 
 fn broad_influence(scene: &mut LitScene, entity: Entity) {
-    let probe = scene
-        .world_mut()
-        .get_component_mut::<ReflectionProbe>(entity)
-        .unwrap();
+    let probe = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
     probe.size = Vec3::splat(40.0);
     probe.blend_distance = 0.0;
     probe.box_projection = false;
@@ -296,11 +271,7 @@ fn check_shared_atlas(gpu: &GpuDevice) {
                 .world_mut()
                 .set_component_enabled::<ReflectionProbe>(baked_entity, true)
         );
-        unchanged(
-            measured(&mut scene),
-            blue,
-            "baked source survives runtime retirement",
-        );
+        unchanged(measured(&mut scene), blue, "baked source survives runtime retirement");
         eprintln!("{config}: baked/runtime/opposite-face/exclusion/retirement witnesses completed");
     }
 }

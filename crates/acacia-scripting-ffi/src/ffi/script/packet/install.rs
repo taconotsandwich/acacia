@@ -6,8 +6,8 @@ use acacia_script_fields::reference_table::GCHandle;
 use acacia_script_fields::reference_table::ReferenceId;
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::script_packet::wire::{
-    INSTALL_HANDLE_RESULT_FLAG_EXISTING_WINNER, INSTALL_HANDLE_RESULT_FLAG_INSTALLED_CANDIDATE,
-    InstallHandleRecord, InstallHandleResult, OwnerKey, PacketStatus, PacketView, WireRecord,
+    INSTALL_HANDLE_RESULT_FLAG_EXISTING_WINNER, INSTALL_HANDLE_RESULT_FLAG_INSTALLED_CANDIDATE, InstallHandleRecord,
+    InstallHandleResult, OwnerKey, PacketStatus, PacketView, WireRecord,
 };
 
 use super::super::handles::collect_live_gc_handles;
@@ -57,9 +57,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
         let entity = entity_from_bits(entity_bits);
         let live = world
             .get_component::<ScriptReferenceTable>(entity)
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::NotFound, "reference table is absent")
-            })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference table is absent"))?;
         if live.owner().get() != record.owner.table_owner_id {
             return Err(PacketFailure::new(
                 PacketStatus::IdentityMismatch,
@@ -67,9 +65,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
             ));
         }
         if live.graph_revision() != record.expected_graph_revision {
-            return Err(revision_conflict(
-                "reference graph changed before INSTALL_HANDLES",
-            ));
+            return Err(revision_conflict("reference graph changed before INSTALL_HANDLES"));
         }
         tables.insert(
             entity_bits,
@@ -83,15 +79,11 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
 
     let mut pending = Vec::with_capacity(records.len());
     for record in &records {
-        let staged = tables.get_mut(&record.owner.entity_bits).ok_or_else(|| {
-            PacketFailure::new(PacketStatus::Internal, "staged reference table is absent")
-        })?;
+        let staged = tables
+            .get_mut(&record.owner.entity_bits)
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "staged reference table is absent"))?;
         if staged.table.owner().get() != record.owner.table_owner_id
-            || staged
-                .table
-                .entity()
-                .map(|entity| FfiEntityBits::from(entity).0)
-                != Some(record.owner.entity_bits)
+            || staged.table.entity().map(|entity| FfiEntityBits::from(entity).0) != Some(record.owner.entity_bits)
             || staged.base_graph_revision != record.expected_graph_revision
         {
             return Err(PacketFailure::new(
@@ -99,12 +91,12 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
                 "reference table identity changed while staging handles",
             ));
         }
-        let reference_id = ReferenceId::new(record.owner.reference_id).map_err(|error| {
-            PacketFailure::new(PacketStatus::IdentityMismatch, error.to_string())
-        })?;
-        let entry = staged.table.get(reference_id).ok_or_else(|| {
-            PacketFailure::new(PacketStatus::NotFound, "reference owner is absent")
-        })?;
+        let reference_id = ReferenceId::new(record.owner.reference_id)
+            .map_err(|error| PacketFailure::new(PacketStatus::IdentityMismatch, error.to_string()))?;
+        let entry = staged
+            .table
+            .get(reference_id)
+            .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference owner is absent"))?;
         if entry.concrete_type_id() != record.owner.concrete_type_id
             || entry.layout_id().get() != record.owner.layout_id
         {
@@ -175,9 +167,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
         .map(|pending| {
             let graph_revision = tables
                 .get(&pending.entity_bits)
-                .ok_or_else(|| {
-                    PacketFailure::new(PacketStatus::Internal, "staged table result is absent")
-                })?
+                .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "staged table result is absent"))?
                 .table
                 .graph_revision();
             Ok(InstallHandleResult {
@@ -203,12 +193,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
     }
 
     let storage_epoch = world.resource::<ScriptStorageEpoch>().get();
-    let mut response = ResponseEncoder::new::<InstallHandleResult>(
-        view.header(),
-        0,
-        storage_epoch,
-        results.len(),
-    )?;
+    let mut response = ResponseEncoder::new::<InstallHandleResult>(view.header(), 0, storage_epoch, results.len())?;
     for (index, result) in results.iter().enumerate() {
         response.set_top_record(index, result)?;
     }
@@ -216,8 +201,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
 }
 
 pub(super) fn live_handles(world: &World) -> PacketResult<HashSet<u64>> {
-    collect_live_gc_handles(world)
-        .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))
+    collect_live_gc_handles(world).map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))
 }
 
 fn compare_owner(left: OwnerKey, right: OwnerKey) -> std::cmp::Ordering {

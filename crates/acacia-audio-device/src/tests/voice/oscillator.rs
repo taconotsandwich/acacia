@@ -114,22 +114,14 @@ fn starting_and_changing_bandlimited_shapes_do_not_allocate_on_the_callback() {
     }
 }
 
-fn controls() -> (
-    AudioState,
-    MixerEngine,
-    crossbeam_channel::Receiver<AudioCommand>,
-) {
+fn controls() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioConfig {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         buffer_size: 16,
         ..Default::default()
     };
     let (tx, rx) = crossbeam_channel::bounded(32);
-    (
-        AudioState::new(tx, &config),
-        MixerEngine::new_from_config(&config),
-        rx,
-    )
+    (AudioState::new(tx, &config), MixerEngine::new_from_config(&config), rx)
 }
 
 fn apply(mixer: &mut MixerEngine, rx: &crossbeam_channel::Receiver<AudioCommand>) {
@@ -318,8 +310,7 @@ fn phase_reset_preserves_noise_sequence_and_rejects_invalid_values_without_comma
             Err(AudioError::InvalidParameter { name: "phase", .. })
         ));
     }
-    let clip =
-        acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.0; 8]), 48_000, 1, 8, 0.0);
+    let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.0; 8]), 48_000, 1, 8, 0.0);
     let buffered = audio.play(&clip, &PlayOptions::default()).unwrap();
     apply(&mut mixer, &rx);
     assert!(audio.reset_oscillator_phase(buffered, 0.0).is_err());
@@ -339,12 +330,7 @@ fn oscillator_snapshot_rejects_invalid_state_without_changing_playback() {
     }
     let size = oscillator.snapshot_size().unwrap();
     let mut original = vec![0; size];
-    assert_eq!(
-        oscillator
-            .write_snapshot(&mut original.as_mut_slice())
-            .unwrap(),
-        size
-    );
+    assert_eq!(oscillator.write_snapshot(&mut original.as_mut_slice()).unwrap(), size);
     for fault in 0..5 {
         let mut state = oscillator.snapshot();
         match fault {
@@ -358,17 +344,12 @@ fn oscillator_snapshot_rejects_invalid_state_without_changing_playback() {
         let invalid = postcard::to_allocvec(&(*b"OSCL", state)).unwrap();
         assert!(oscillator.load_snapshot(&invalid).is_err());
         let mut actual = vec![0; size];
-        oscillator
-            .write_snapshot(&mut actual.as_mut_slice())
-            .unwrap();
+        oscillator.write_snapshot(&mut actual.as_mut_slice()).unwrap();
         assert_eq!(actual, original);
     }
     let mut restored = Oscillator::new(options);
     restored.load_snapshot(&original).unwrap();
     for _ in 0..217 {
-        assert_eq!(
-            oscillator.sample(48000, 1.317),
-            restored.sample(48000, 1.317)
-        );
+        assert_eq!(oscillator.sample(48000, 1.317), restored.sample(48000, 1.317));
     }
 }

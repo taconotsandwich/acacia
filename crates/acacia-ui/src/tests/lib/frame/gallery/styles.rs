@@ -91,9 +91,7 @@ fn generated_content(value: &str) {
     let (world, entity) = input_canvas(&markup, 200, 100);
     let state = canvas(&world, entity);
     let node = state.dom().query_selector("#sample").unwrap();
-    let generated = state
-        .generated
-        .get(node, acacia_ui_style::PseudoElement::Before);
+    let generated = state.generated.get(node, acacia_ui_style::PseudoElement::Before);
     if value == "none" || value == "normal" {
         assert!(generated.is_none());
     } else {

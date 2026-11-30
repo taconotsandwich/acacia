@@ -1,10 +1,9 @@
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorRef,
-    DescriptorValue, FieldDescriptor, FieldType,
+    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorRef, DescriptorValue,
+    FieldDescriptor, FieldType,
 };
 use acacia_editor::{
-    host::EditorHost, protocol::snapshot::normalize_snapshot, recent::LauncherService,
-    session::EditorSession,
+    host::EditorHost, protocol::snapshot::normalize_snapshot, recent::LauncherService, session::EditorSession,
 };
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_ui_editor as _;
@@ -21,10 +20,7 @@ struct SnapshotEditor {
     session: EditorSession,
 }
 impl SnapshotEditor {
-    fn dispatch(
-        &mut self,
-        request: EditorHostRequest,
-    ) -> acacia_editor_protocol::EditorHostResponse {
+    fn dispatch(&mut self, request: EditorHostRequest) -> acacia_editor_protocol::EditorHostResponse {
         self.host.dispatch(&mut self.session, request)
     }
 }
@@ -32,9 +28,7 @@ fn test_host(root: &Path) -> SnapshotEditor {
     crate::initialize_editor_registry();
     let mut editor = SnapshotEditor {
         host: EditorHost::new(),
-        session: EditorSession::new().with_launcher(LauncherService::with_recents_path(
-            root.join("recents.toml"),
-        )),
+        session: EditorSession::new().with_launcher(LauncherService::with_recents_path(root.join("recents.toml"))),
     };
     // Mirror the shell's startup wiring (acacia-editor-app startup_host.rs):
     // validation and the inspector consult the package-filtered builtin
@@ -52,13 +46,9 @@ fn test_host(root: &Path) -> SnapshotEditor {
 fn resolve_component_manifest_for_project(
     project_root: &Path,
 ) -> Result<acacia_api_manifest::DescriptorManifest, String> {
-    let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
-        .map_err(|err| err.to_string())?;
-    let packages = manifest
-        .resolve_engine_packages()
-        .map_err(|err| err.to_string())?;
-    acacia_editor_manifest::build_builtin_manifest_for_packages(&packages)
-        .map_err(|error| error.to_string())
+    let manifest = acacia_project::manifest::ProjectManifest::load(project_root).map_err(|err| err.to_string())?;
+    let packages = manifest.resolve_engine_packages().map_err(|err| err.to_string())?;
+    acacia_editor_manifest::build_builtin_manifest_for_packages(&packages).map_err(|error| error.to_string())
 }
 
 fn create_project(host: &mut SnapshotEditor, project_dir: &Path) {
@@ -94,18 +84,12 @@ fn dispatch_json(host: &mut SnapshotEditor, request: EditorHostRequest) -> Value
 
 fn dispatch_ok(host: &mut SnapshotEditor, request: EditorHostRequest) {
     let response = host.dispatch(request);
-    assert!(
-        response.is_success(),
-        "editor host request failed: {response:?}"
-    );
+    assert!(response.is_success(), "editor host request failed: {response:?}");
 }
 
 fn dispatch_string(host: &mut SnapshotEditor, request: EditorHostRequest) -> String {
     let response = host.dispatch(request);
-    assert!(
-        response.is_success(),
-        "editor host request failed: {response:?}"
-    );
+    assert!(response.is_success(), "editor host request failed: {response:?}");
     response
         .value
         .and_then(|value| value.as_str().map(str::to_string))
@@ -117,9 +101,7 @@ fn refresh_scan_only_request() -> EditorHostRequest {
         .with_argument("options", object_value([("mode", "ScanOnly".into())]))
 }
 
-fn object_value(
-    entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>,
-) -> EditorHostValue {
+fn object_value(entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>) -> EditorHostValue {
     EditorHostValue::Object(
         entries
             .into_iter()
@@ -157,12 +139,9 @@ fn ux_component_manifest(project_root: &Path) -> acacia_api_manifest::Descriptor
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    actor.fields.push(field_with_default(
-        "enabled",
-        "Enabled",
-        FieldType::Bool,
-        true,
-    ));
+    actor
+        .fields
+        .push(field_with_default("enabled", "Enabled", FieldType::Bool, true));
     actor.fields.push(field_with_default(
         "mode",
         "Mode",
@@ -190,9 +169,7 @@ fn ux_component_manifest(project_root: &Path) -> acacia_api_manifest::Descriptor
         "icon",
         "Icon",
         FieldType::AssetRef {
-            asset_type: Some(DescriptorRef::new(
-                DescriptorKey::new("acacia.asset.Texture").unwrap(),
-            )),
+            asset_type: Some(DescriptorRef::new(DescriptorKey::new("acacia.asset.Texture").unwrap(),)),
         },
     ));
 
@@ -211,8 +188,8 @@ fn ux_component_manifest(project_root: &Path) -> acacia_api_manifest::Descriptor
     // The real editor's manifest is the package-filtered builtin set; the
     // fixture appends its custom descriptors on top so seeded components
     // (camera, light) resolve exactly as they do in production.
-    let mut manifest = resolve_component_manifest_for_project(project_root)
-        .expect("fixture project manifest must resolve");
+    let mut manifest =
+        resolve_component_manifest_for_project(project_root).expect("fixture project manifest must resolve");
     manifest.components.push(actor);
     manifest.components.push(spatial);
     manifest

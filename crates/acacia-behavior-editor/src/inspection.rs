@@ -2,9 +2,7 @@
 //! as inspection records, and the commands the panel sends back. The provider registers with the
 //! slice when the behavior package is in this image.
 
-use acacia_behavior::inspection::{
-    BEHAVIOR_INSPECTION_DOMAIN, BehaviorCommand, identified_records,
-};
+use acacia_behavior::inspection::{BEHAVIOR_INSPECTION_DOMAIN, BehaviorCommand, identified_records};
 use acacia_behavior::{BehaviorInstance, BehaviorInstanceId, BehaviorRuntimeSet, GraphSource};
 use acacia_ecs::World;
 use acacia_editor_play::{GraphRevision, InspectionIdentity, InspectionRecord};
@@ -15,9 +13,7 @@ use acacia_editor_runtime::inspection::InspectionProvider;
 const LINKED_PROVIDER: fn() -> Box<dyn InspectionProvider> = linked_provider;
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
-    registry.add(acacia_editor_runtime::InspectionProviderFactory(
-        LINKED_PROVIDER,
-    ));
+    registry.add(acacia_editor_runtime::InspectionProviderFactory(LINKED_PROVIDER));
 }
 
 fn linked_provider() -> Box<dyn InspectionProvider> {
@@ -54,8 +50,7 @@ impl InspectionProvider for BehaviorInspectionProvider {
             revision,
             leaf,
             value,
-        } = serde_json::from_slice(command)
-            .map_err(|error| format!("not a behavior command: {error}"))?;
+        } = serde_json::from_slice(command).map_err(|error| format!("not a behavior command: {error}"))?;
         let id: Uuid = entity
             .parse()
             .map_err(|error| format!("entity '{entity}' is not an id: {error}"))?;
@@ -101,8 +96,7 @@ fn brain_records(
                     execution: identified.execution,
                     source_node: identified.source.map(Uuid::from_u128),
                 },
-                payload: serde_json::to_vec(&identified.record)
-                    .map_err(|error| error.to_string())?,
+                payload: serde_json::to_vec(&identified.record).map_err(|error| error.to_string())?,
             })
         })
         .collect()

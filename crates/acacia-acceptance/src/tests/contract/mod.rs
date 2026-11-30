@@ -52,13 +52,9 @@ fn valid_feature() -> Feature {
 
 #[test]
 fn valid_metadata_is_fully_typed() {
-    let metadata = validate_feature_metadata(&[valid_feature()])
-        .expect("complete closed-catalog metadata must pass");
+    let metadata = validate_feature_metadata(&[valid_feature()]).expect("complete closed-catalog metadata must pass");
     let scenario = &metadata[0];
-    assert_eq!(
-        scenario.source_path,
-        PathBuf::from("contract-fixture.feature")
-    );
+    assert_eq!(scenario.source_path, PathBuf::from("contract-fixture.feature"));
     assert_eq!(scenario.source_line, 4);
     assert_eq!(scenario.scenario_id.as_str(), "runtime-play-smoke-001");
     assert!(scenario.cases.is_empty());
@@ -70,10 +66,7 @@ fn valid_metadata_is_fully_typed() {
     );
     assert_eq!(scenario.criticality, RequirementCriticality::Advisory);
     assert_eq!(scenario.oracle_class, OracleClass::StructuralInspection);
-    assert_eq!(
-        scenario.oracle_independence,
-        OracleIndependence::ImplementationCoupled
-    );
+    assert_eq!(scenario.oracle_independence, OracleIndependence::ImplementationCoupled);
     assert_eq!(scenario.automation, AutomationMode::Automated);
     assert_eq!(
         scenario.clock,
@@ -82,10 +75,7 @@ fn valid_metadata_is_fully_typed() {
     assert_eq!(scenario.randomness, RandomnessControl::None);
     assert_eq!(scenario.environment, AcceptanceEnvironment::Headless);
     assert_eq!(scenario.platform_target, None);
-    assert_eq!(
-        scenario.adapters,
-        BTreeSet::from([ScenarioAdapter::RuntimePlay])
-    );
+    assert_eq!(scenario.adapters, BTreeSet::from([ScenarioAdapter::RuntimePlay]));
     assert!(scenario.capabilities.is_empty());
 }
 
@@ -104,8 +94,8 @@ fn required_singleton_dimensions_fail_closed() {
         "@adapter:runtime-play",
     ] {
         let tags = VALID_TAGS.replace(missing, "");
-        let error = validate_feature_schema(&[parse(&tags, VALID_STEPS)])
-            .expect_err("a missing required dimension must fail");
+        let error =
+            validate_feature_schema(&[parse(&tags, VALID_STEPS)]).expect_err("a missing required dimension must fail");
         assert!(
             error.to_string().contains("missing")
                 || error.to_string().contains("exactly one")
@@ -225,10 +215,7 @@ fn platform_target_is_closed_and_environment_bound() {
          @capability:complete-descendant-containment"
     );
     let metadata = validate_feature_schema(&[parse(&valid, VALID_STEPS)]).unwrap();
-    assert_eq!(
-        metadata[0].platform_target,
-        Some(PlatformTarget::AndroidArm64)
-    );
+    assert_eq!(metadata[0].platform_target, Some(PlatformTarget::AndroidArm64));
 }
 
 #[test]
@@ -260,10 +247,7 @@ fn execution_partitions_are_automation_and_environment_exact() {
     let headless_id = "partition-headless-001";
     let gpu_id = "partition-gpu-001";
     let manual_id = "partition-manual-001";
-    let headless = parse(
-        &VALID_TAGS.replace("runtime-play-smoke-001", headless_id),
-        VALID_STEPS,
-    );
+    let headless = parse(&VALID_TAGS.replace("runtime-play-smoke-001", headless_id), VALID_STEPS);
     let gpu_tags = VALID_TAGS
         .replace("runtime-play-smoke-001", gpu_id)
         .replace("@environment:headless", "@environment:gpu");
@@ -333,18 +317,12 @@ fn platform_execution_partitions_are_target_exact() {
             .replace("@environment:headless", "@environment:platform")
             .replace("@adapter:runtime-play", "@adapter:platform-build")
     );
-    let features = vec![
-        parse(&windows_tags, VALID_STEPS),
-        parse(&android_tags, VALID_STEPS),
-    ];
+    let features = vec![parse(&windows_tags, VALID_STEPS), parse(&android_tags, VALID_STEPS)];
     let metadata = validate_feature_schema(&features).unwrap();
     let target = ExecutionTarget::for_platform(AutomationMode::Automated, PlatformTarget::Windows);
     let partition = ExecutionPartition::from_metadata(&metadata, target).unwrap();
 
-    assert_eq!(
-        partition.scenario_ids(),
-        &BTreeSet::from([windows_id.to_owned()])
-    );
+    assert_eq!(partition.scenario_ids(), &BTreeSet::from([windows_id.to_owned()]));
     assert!(partition.matches_tags(&features[0].scenarios[0].tags));
     assert!(!partition.matches_tags(&features[1].scenarios[0].tags));
 }
@@ -387,13 +365,10 @@ fn runner_capabilities_are_only_explicitly_authored_requirements() {
     let missing = execution::preflight_runner_capability_values(&capabilities, &probes, |_| None);
     assert_eq!(missing.status(), CapabilityPreflightStatus::Unavailable);
     for invalid in ["", "true", "01", " 1", "1 "] {
-        let summary = execution::preflight_runner_capability_values(&capabilities, &probes, |_| {
-            Some(invalid.into())
-        });
+        let summary = execution::preflight_runner_capability_values(&capabilities, &probes, |_| Some(invalid.into()));
         assert_eq!(summary.status(), CapabilityPreflightStatus::Failed);
     }
-    let unproven =
-        execution::preflight_runner_capability_values(&capabilities, &probes, |_| Some("1".into()));
+    let unproven = execution::preflight_runner_capability_values(&capabilities, &probes, |_| Some("1".into()));
     assert_eq!(unproven.status(), CapabilityPreflightStatus::Failed);
     assert!(unproven.outcomes().iter().all(|outcome| matches!(
         outcome,
@@ -485,18 +460,10 @@ fn duplicate_scenario_ids_across_features_are_rejected() {
 fn allow_skipped_is_forbidden_at_feature_and_scenario_scope() {
     let mut feature = valid_feature();
     feature.tags.push("allow-skipped".to_owned());
-    feature.scenarios[0]
-        .tags
-        .push("ALLOW_SKIPPED:reason".to_owned());
+    feature.scenarios[0].tags.push("ALLOW_SKIPPED:reason".to_owned());
     let display = validate_feature_schema(&[feature]).unwrap_err().to_string();
-    assert!(
-        display.contains("unknown tag `@allow-skipped`"),
-        "{display}"
-    );
-    assert!(
-        display.contains("unknown tag `@ALLOW_SKIPPED:reason`"),
-        "{display}"
-    );
+    assert!(display.contains("unknown tag `@allow-skipped`"), "{display}");
+    assert!(display.contains("unknown tag `@ALLOW_SKIPPED:reason`"), "{display}");
 }
 
 #[test]
@@ -541,10 +508,7 @@ fn scenarios_require_ordered_given_when_then_phases() {
         parse(VALID_TAGS, ""),
         parse(VALID_TAGS, "    When an action\n    Then observed"),
         parse(VALID_TAGS, "    Given a registered step\n    Then observed"),
-        parse(
-            VALID_TAGS,
-            "    Given a registered step\n    When an action",
-        ),
+        parse(VALID_TAGS, "    Given a registered step\n    When an action"),
         parse(
             VALID_TAGS,
             "    Given a registered step\n    Then observed\n    When an action",
@@ -558,10 +522,7 @@ fn scenarios_require_ordered_given_when_then_phases() {
         "no Then assertion",
         "regresses the Given/When/Then phase order",
     ] {
-        assert!(
-            display.contains(expected),
-            "missing `{expected}` in {display}"
-        );
+        assert!(display.contains(expected), "missing `{expected}` in {display}");
     }
 }
 
@@ -584,8 +545,7 @@ fn undefined_and_ambiguous_steps_are_rejected_before_execution() {
 fn feature_inventory_rejects_symlinks_and_special_entries() {
     use std::os::unix::{fs::symlink, net::UnixListener};
 
-    let root =
-        std::env::temp_dir().join(format!("acacia-contract-inventory-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("acacia-contract-inventory-{}", std::process::id()));
     if root.exists() {
         fs::remove_dir_all(&root).unwrap();
     }

@@ -7,9 +7,7 @@ fn tags_persist_names_and_resolve_against_the_destination_registry() {
     let mut source = acacia_ecs::World::new();
     source.insert_resource(TagRegistry::new(["Enemy.Boss", "Quest.Target"]).unwrap());
     let original = source.spawn();
-    source
-        .set_tags(original, ["Enemy.Boss", "Quest.Target"])
-        .unwrap();
+    source.set_tags(original, ["Enemy.Boss", "Quest.Target"]).unwrap();
     let value = descriptor.serialize_fn.as_ref().unwrap()(&source, original)
         .unwrap()
         .unwrap();

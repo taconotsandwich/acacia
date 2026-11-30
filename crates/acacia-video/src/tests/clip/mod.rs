@@ -30,9 +30,7 @@ fn loader_keeps_video_compressed_and_probes_metadata() {
 
 #[test]
 fn long_declared_duration_allocation_measurement() {
-    use crate::workloads::clip_allocations::{
-        MAX_CLIP_LOAD_ALLOCATIONS, MAX_DURATION_ALLOCATION_GROWTH, long_header,
-    };
+    use crate::workloads::clip_allocations::{MAX_CLIP_LOAD_ALLOCATIONS, MAX_DURATION_ALLOCATION_GROWTH, long_header};
     let result = long_header();
     assert!(
         result.long_bytes <= MAX_CLIP_LOAD_ALLOCATIONS,
@@ -40,10 +38,7 @@ fn long_declared_duration_allocation_measurement() {
         result.long_bytes
     );
     assert!(
-        result.long_bytes
-            <= result
-                .short_bytes
-                .saturating_add(MAX_DURATION_ALLOCATION_GROWTH),
+        result.long_bytes <= result.short_bytes.saturating_add(MAX_DURATION_ALLOCATION_GROWTH),
         "changing only the declared duration grew allocation traffic from {} to {} bytes",
         result.short_bytes,
         result.long_bytes
@@ -53,11 +48,7 @@ fn long_declared_duration_allocation_measurement() {
 #[test]
 fn loader_rejects_unknown_data() {
     let mut context = LoadContext::new(AssetId::new());
-    assert!(
-        VideoClipLoader
-            .load(b"definitely not a video", &mut context)
-            .is_err()
-    );
+    assert!(VideoClipLoader.load(b"definitely not a video", &mut context).is_err());
 }
 
 #[test]
@@ -72,14 +63,8 @@ fn every_loader_extension_names_a_container_a_backend_demuxes() {
     use crate::decode::av1::Av1Backend;
     use crate::decode::registry::{DecodeBackend, DecodeRequest};
 
-    let request = |extension: &str| {
-        DecodeRequest::new(
-            VideoCodec::Av1,
-            VideoContainer::from_backend_name(extension),
-            64,
-            64,
-        )
-    };
+    let request =
+        |extension: &str| DecodeRequest::new(VideoCodec::Av1, VideoContainer::from_backend_name(extension), 64, 64);
     for extension in VIDEO_LOADER_EXTENSIONS {
         Av1Backend
             .probe(&request(extension))
@@ -94,11 +79,7 @@ fn a_clip_exposes_its_bytes_without_naming_a_backend() {
     let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
     let source = clip.source();
     assert_eq!(source.size(), WEBM.len() as u64);
-    assert_eq!(
-        source.path(),
-        None,
-        "a memory source has no path of its own"
-    );
+    assert_eq!(source.path(), None, "a memory source has no path of its own");
 
     let mut head = [0u8; 8];
     let count = source.read_at(0, &mut head).expect("read");
@@ -149,8 +130,7 @@ fn a_clip_reports_which_backend_decodes_it() {
 #[test]
 fn a_clip_with_the_canonical_soundtrack_stays_on_the_software_backend() {
     let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
-    let (_, selection) =
-        open_with_audio(&clip, VideoAudioCodec::Opus).expect("the canonical profile is served");
+    let (_, selection) = open_with_audio(&clip, VideoAudioCodec::Opus).expect("the canonical profile is served");
     assert_eq!(selection.chosen, BackendId::Av1Software);
 }
 
@@ -176,10 +156,7 @@ fn a_clip_with_a_foreign_soundtrack_is_refused_by_name() {
         .find(|declined| declined.backend == BackendId::Av1Software)
         .expect("the software backend states why it passed");
     assert!(
-        matches!(
-            declined.reason,
-            DeclineReason::Probe(Unsupported::AudioCodec(_))
-        ),
+        matches!(declined.reason, DeclineReason::Probe(Unsupported::AudioCodec(_))),
         "expected an audio-codec decline, got {declined}"
     );
 }
@@ -190,26 +167,14 @@ fn open_with_audio(
     clip: &VideoClip,
     audio: VideoAudioCodec,
 ) -> Result<
-    (
-        Box<dyn crate::decode::VideoDecoder>,
-        crate::decode::registry::Selection,
-    ),
+    (Box<dyn crate::decode::VideoDecoder>, crate::decode::registry::Selection),
     crate::decode::registry::SelectionError,
 > {
     use crate::decode::registry::{DecodeOptions, DecodeRequest};
 
-    let request = DecodeRequest::new(
-        clip.codec.clone(),
-        clip.container.clone(),
-        clip.width,
-        clip.height,
-    )
-    .with_audio(Some(audio));
+    let request =
+        DecodeRequest::new(clip.codec.clone(), clip.container.clone(), clip.width, clip.height).with_audio(Some(audio));
     crate::decode::default_registry()
         .expect("the default registry builds")
-        .open(
-            &request,
-            Arc::clone(clip.source()),
-            DecodeOptions::default(),
-        )
+        .open(&request, Arc::clone(clip.source()), DecodeOptions::default())
 }

@@ -12,8 +12,7 @@ acacia-net = { path = "../acacia-net", default-features = false, optional = true
 "#,
     )
     .unwrap();
-    let dependencies =
-        read_cargo_dependencies(Path::new("crates/acacia-runtime/Cargo.toml"), &manifest).unwrap();
+    let dependencies = read_cargo_dependencies(Path::new("crates/acacia-runtime/Cargo.toml"), &manifest).unwrap();
     let net = dependencies.get("acacia-net").unwrap();
 
     assert!(net.optional);
@@ -48,9 +47,7 @@ acacia-host-tool = { path = "../acacia-host-tool", optional = true }
     assert!(aot.optional);
     assert_eq!(
         aot.path.as_deref(),
-        Some(Path::new(
-            "crates/acacia-editor-app/../acacia-shader-aot/Cargo.toml"
-        ))
+        Some(Path::new("crates/acacia-editor-app/../acacia-shader-aot/Cargo.toml"))
     );
     assert!(
         build_dependencies.contains_key("acacia-host-tool"),
@@ -101,8 +98,7 @@ acacia-net = { path = "../acacia-net", features = ["script-bridge"], optional = 
 "#,
     )
     .unwrap();
-    let dependencies =
-        read_cargo_dependencies(Path::new("crates/acacia/Cargo.toml"), &manifest).unwrap();
+    let dependencies = read_cargo_dependencies(Path::new("crates/acacia/Cargo.toml"), &manifest).unwrap();
 
     assert_eq!(
         dependencies.get("acacia-loader").unwrap().features,

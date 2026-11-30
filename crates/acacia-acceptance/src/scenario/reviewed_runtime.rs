@@ -3,9 +3,9 @@ use std::collections::BTreeSet;
 use acacia_node::{NodeFile, parse_node_file, read_node_file};
 
 use crate::{
-    AcceptanceWorld, FixtureIdentity, FixtureWorkspace, ObservationId, ObservedObservation,
-    RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimeWorldRootsProjection,
-    project_complete_node_file, project_named_3d_node, project_world_roots,
+    AcceptanceWorld, FixtureIdentity, FixtureWorkspace, ObservationId, ObservedObservation, RuntimeNode3dProjection,
+    RuntimeNodeFileProjection, RuntimeWorldRootsProjection, project_complete_node_file, project_named_3d_node,
+    project_world_roots,
 };
 
 mod observations;
@@ -50,9 +50,7 @@ impl RuntimeScenario {
             "runtime-play-lifecycle-001" => Ok(Self::Lifecycle),
             "runtime-physics-frame-partition-001" => Ok(Self::FramePartition),
             "runtime-physics-zero-gravity-001" => Ok(Self::ZeroGravity),
-            other => Err(format!(
-                "reviewed runtime-play binding does not own scenario `{other}`"
-            )),
+            other => Err(format!("reviewed runtime-play binding does not own scenario `{other}`")),
         }
     }
 
@@ -270,14 +268,9 @@ impl AcceptanceWorld {
                 sequence.push(LifecycleState::Inactive);
                 self.frame = 3;
                 self.snapshot = Some(frame_three_world);
-                RuntimeResult::Lifecycle {
-                    sequence,
-                    frame_three,
-                }
+                RuntimeResult::Lifecycle { sequence, frame_three }
             }
-            RuntimeScenario::FramePartition => {
-                RuntimeResult::FramePartition(partition::observe(self, &authored)?)
-            }
+            RuntimeScenario::FramePartition => RuntimeResult::FramePartition(partition::observe(self, &authored)?),
             RuntimeScenario::ZeroGravity => {
                 let authored_projection = project_named_3d_node(&authored, ZERO_GRAVITY_BODY)?;
                 require_frame(
@@ -314,10 +307,7 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn record_reviewed_runtime_then(
-        &mut self,
-        assertion: ReviewedRuntimeAssertion,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_runtime_then(&mut self, assertion: ReviewedRuntimeAssertion) -> Result<(), String> {
         let observations = self.reviewed_runtime_observations(assertion)?;
         for (id, unit, value) in observations {
             if !self.reviewed_runtime.recorded.insert(id.to_owned()) {
@@ -336,19 +326,13 @@ impl AcceptanceWorld {
 
     fn install_reviewed_runtime_fixture(&mut self) -> Result<(), String> {
         let scenario = RuntimeScenario::parse(self.scope.plan().scenario_id().as_str())?;
-        let identity = self
-            .scope
-            .plan()
-            .optional_fixture()
-            .cloned()
-            .ok_or_else(|| {
-                format!(
-                    "scenario `{}` has no reviewed fixture input authority",
-                    self.scope.plan().scenario_id()
-                )
-            })?;
-        let workspace =
-            FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
+        let identity = self.scope.plan().optional_fixture().cloned().ok_or_else(|| {
+            format!(
+                "scenario `{}` has no reviewed fixture input authority",
+                self.scope.plan().scenario_id()
+            )
+        })?;
+        let workspace = FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
         self.scope.install_fixture(workspace)?;
         let world_path = self
             .scope
@@ -357,8 +341,7 @@ impl AcceptanceWorld {
             .working_root()
             .join(WORLD_PATH);
         let world = parse_node_file(
-            &read_node_file(&world_path)
-                .map_err(|error| format!("read reviewed runtime world: {error}"))?,
+            &read_node_file(&world_path).map_err(|error| format!("read reviewed runtime world: {error}"))?,
         )
         .map_err(|error| format!("parse reviewed runtime world: {error}"))?;
         self.world = Some(world);
@@ -393,10 +376,7 @@ impl AcceptanceWorld {
             .map_err(|error| error.to_string())?;
         let prior = project_named_3d_node(&snapshot, FALLING_BODY)?;
         if prior.transform().position_bits() == authored_projection.transform().position_bits() {
-            return Err(
-                "frame-60 FallingBody position equals authored position; reset would be vacuous"
-                    .to_owned(),
-            );
+            return Err("frame-60 FallingBody position equals authored position; reset would be vacuous".to_owned());
         }
         self.reviewed_runtime.reset_precondition = Some((authored_projection, prior));
         self.frame = 60;
@@ -427,10 +407,7 @@ fn reviewed_runtime_projection() -> Result<RuntimeNodeFileProjection, String> {
     project_complete_node_file(&world)
 }
 
-fn require_projection(
-    world: &NodeFile,
-    expected: &RuntimeNodeFileProjection,
-) -> Result<(), String> {
+fn require_projection(world: &NodeFile, expected: &RuntimeNodeFileProjection) -> Result<(), String> {
     let actual = project_complete_node_file(world)?;
     if &actual == expected {
         Ok(())
@@ -465,8 +442,7 @@ fn validate_core_root_projection(projection: &RuntimeWorldRootsProjection) -> Re
 
 fn validate_zero_gravity_fixture(world: &NodeFile) -> Result<(), String> {
     let projection = project_named_3d_node(world, ZERO_GRAVITY_BODY)?;
-    if projection.transform().position_bits()
-        != [2.0_f32.to_bits(), 10.0_f32.to_bits(), (-3.0_f32).to_bits()]
+    if projection.transform().position_bits() != [2.0_f32.to_bits(), 10.0_f32.to_bits(), (-3.0_f32).to_bits()]
         || projection.transform().rotation_bits()
             != [
                 0.0_f32.to_bits(),
@@ -474,8 +450,7 @@ fn validate_zero_gravity_fixture(world: &NodeFile) -> Result<(), String> {
                 0.0_f32.to_bits(),
                 0.0_f32.to_bits(),
             ]
-        || projection.transform().scale_bits()
-            != [1.25_f32.to_bits(), 0.75_f32.to_bits(), 2.0_f32.to_bits()]
+        || projection.transform().scale_bits() != [1.25_f32.to_bits(), 0.75_f32.to_bits(), 2.0_f32.to_bits()]
     {
         return Err("zero-gravity authored transform differs from review".to_owned());
     }
@@ -485,16 +460,9 @@ fn validate_zero_gravity_fixture(world: &NodeFile) -> Result<(), String> {
         .find(|node| node.name == ZERO_GRAVITY_BODY.into())
         .ok_or_else(|| "zero-gravity fixture has no reviewed body".to_owned())?;
     if !node.scripts.is_empty()
-        || node
-            .components
-            .keys()
-            .map(String::as_str)
-            .collect::<Vec<_>>()
-            != ["Collider3D", "Rigidbody3D"]
+        || node.components.keys().map(String::as_str).collect::<Vec<_>>() != ["Collider3D", "Rigidbody3D"]
     {
-        return Err(
-            "zero-gravity body has an unreviewed script or component motion source".to_owned(),
-        );
+        return Err("zero-gravity body has an unreviewed script or component motion source".to_owned());
     }
     Ok(())
 }

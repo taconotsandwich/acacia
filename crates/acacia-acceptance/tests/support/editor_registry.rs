@@ -22,10 +22,7 @@ pub(crate) fn install() {
         acacia_navigation2d_editor::register(&mut registry);
         #[cfg(all(unix, feature = "acacia-navigation3d"))]
         acacia_navigation3d_editor::register(&mut registry);
-        #[cfg(all(
-            unix,
-            any(feature = "acacia-navigation2d", feature = "acacia-navigation3d")
-        ))]
+        #[cfg(all(unix, any(feature = "acacia-navigation2d", feature = "acacia-navigation3d")))]
         acacia_navigation_core_editor::register(&mut registry);
         #[cfg(all(unix, feature = "acacia-rendering2d"))]
         acacia_rendering2d_editor::register(&mut registry);

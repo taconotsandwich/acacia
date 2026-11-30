@@ -24,11 +24,7 @@ pub(super) fn send_outbound_with(
     let sent = send_message_with(state, conn, message, pending, send)?;
     if let Some(sent) = sent {
         commit_pending_updates(state, sent.message.tick, sent.pending);
-        state.requeue_dirty(
-            sent.deferred
-                .iter()
-                .map(|update| (update.entity, update.component)),
-        );
+        state.requeue_dirty(sent.deferred.iter().map(|update| (update.entity, update.component)));
     }
     Ok(())
 }
@@ -42,21 +38,14 @@ pub(super) fn send_message_with(
 ) -> Result<Option<SentBatch>, NetError> {
     let mut deferred_tail = Vec::new();
     debug_assert_eq!(message.entries.len(), pending.len());
-    debug_assert!(
-        pending
-            .iter()
-            .filter(|update| !update.replace_existing)
-            .count()
-            <= state.available_pending_slots()
-    );
+    debug_assert!(pending.iter().filter(|update| !update.replace_existing).count() <= state.available_pending_slots());
     loop {
         match send(conn, &message) {
             Ok(()) => break,
             Err(NetError::FrameTooLarge(_)) if message.entries.len() > 1 => {
                 let retained = message.entries.len().div_ceil(2);
                 let _tail_entries = message.entries.split_off(retained);
-                let retained_entities: HashSet<_> =
-                    message.entries.iter().map(|entry| entry.entity).collect();
+                let retained_entities: HashSet<_> = message.entries.iter().map(|entry| entry.entity).collect();
                 message
                     .spawns
                     .retain(|network_id| retained_entities.contains(network_id));
@@ -73,11 +62,7 @@ pub(super) fn send_message_with(
                         "quarantined replication value {key:?} after {size}-byte frame rejection"
                     );
                 }
-                state.requeue_dirty(
-                    deferred_tail
-                        .iter()
-                        .map(|update| (update.entity, update.component)),
-                );
+                state.requeue_dirty(deferred_tail.iter().map(|update| (update.entity, update.component)));
                 return Ok(None);
             }
             Err(error) => {
@@ -98,15 +83,8 @@ pub(super) fn send_message_with(
     }))
 }
 
-pub(super) fn commit_pending_updates(
-    state: &mut ConnectionAckState,
-    tick: u32,
-    pending: Vec<PendingUpdate>,
-) {
-    let heartbeat_due_tick = pending
-        .iter()
-        .any(|update| update.schedule_heartbeat)
-        .then_some(tick);
+pub(super) fn commit_pending_updates(state: &mut ConnectionAckState, tick: u32, pending: Vec<PendingUpdate>) {
+    let heartbeat_due_tick = pending.iter().any(|update| update.schedule_heartbeat).then_some(tick);
     state.record_sent_message(heartbeat_due_tick);
     for update in pending {
         state.mark_sent((update.entity, update.component));

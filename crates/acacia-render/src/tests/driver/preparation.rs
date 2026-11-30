@@ -59,10 +59,7 @@ fn no_target_and_missing_gpu_admission_never_prepare_or_render() {
         |_, _, ()| renders.set(renders.get() + 1),
     );
     assert_eq!((prepares.get(), renders.get()), (0, 0));
-    assert_eq!(
-        target.render_result(),
-        Err("rendering requires GpuDevice".into())
-    );
+    assert_eq!(target.render_result(), Err("rendering requires GpuDevice".into()));
     assert!(world.resource::<Order>().0.lock().unwrap().is_empty());
     assert!(world.get_resource::<RenderGraph>().is_some());
 }
@@ -112,10 +109,7 @@ fn failed_prepare_records_failure_without_begin_render_or_stale_receivers() {
         |world, _, ()| record(world, "render"),
     );
     assert_eq!(*world.resource::<Order>().0.lock().unwrap(), ["prepare"]);
-    assert_eq!(
-        target.render_result(),
-        Err("fixture frame preparation failed".into())
-    );
+    assert_eq!(target.render_result(), Err("fixture frame preparation failed".into()));
     assert!(world.get_resource::<RenderGraph>().is_some());
     assert!(world.get_resource::<crate::FrameRenderViews>().is_none());
 }

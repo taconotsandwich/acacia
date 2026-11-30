@@ -33,34 +33,22 @@ fn collect_files_does_not_descend_a_symlink_to_its_own_ancestor() {
     );
 }
 
-fn reject_scope(
-    _world: &mut acacia_ecs::World,
-    _callback: &mut dyn FnMut(&mut acacia_ecs::World),
-) -> bool {
+fn reject_scope(_world: &mut acacia_ecs::World, _callback: &mut dyn FnMut(&mut acacia_ecs::World)) -> bool {
     false
 }
 
-fn invoke_then_reject_scope(
-    world: &mut acacia_ecs::World,
-    callback: &mut dyn FnMut(&mut acacia_ecs::World),
-) -> bool {
+fn invoke_then_reject_scope(world: &mut acacia_ecs::World, callback: &mut dyn FnMut(&mut acacia_ecs::World)) -> bool {
     callback(world);
     false
 }
 
-fn double_invoke_scope(
-    world: &mut acacia_ecs::World,
-    callback: &mut dyn FnMut(&mut acacia_ecs::World),
-) -> bool {
+fn double_invoke_scope(world: &mut acacia_ecs::World, callback: &mut dyn FnMut(&mut acacia_ecs::World)) -> bool {
     callback(world);
     callback(world);
     true
 }
 
-fn swallow_panic_scope(
-    world: &mut acacia_ecs::World,
-    callback: &mut dyn FnMut(&mut acacia_ecs::World),
-) -> bool {
+fn swallow_panic_scope(world: &mut acacia_ecs::World, callback: &mut dyn FnMut(&mut acacia_ecs::World)) -> bool {
     let _ = catch_unwind(AssertUnwindSafe(|| callback(world)));
     true
 }
@@ -68,9 +56,7 @@ fn swallow_panic_scope(
 #[test]
 fn no_invocation_rejection_is_retryable() {
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_script_cs::dispatch::ScriptDispatchScope::new(
-        reject_scope,
-    ));
+    world.insert_resource(acacia_script_cs::dispatch::ScriptDispatchScope::new(reject_scope));
     let mutations = Cell::new(0usize);
 
     assert_eq!(

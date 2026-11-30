@@ -17,9 +17,7 @@ pub(crate) use projection::live_projection;
 #[cfg(test)]
 pub(crate) use artifacts::{FORMAL_CATALOG_ARTIFACT, FORMAL_INVENTORY_ARTIFACT};
 #[cfg(test)]
-pub(crate) use bindings::{
-    action_binding_records, catalog_evidence_records, parse_action_bindings,
-};
+pub(crate) use bindings::{action_binding_records, catalog_evidence_records, parse_action_bindings};
 #[cfg(test)]
 pub(crate) use catalog::{declared_domain_ids, live_catalog};
 #[cfg(test)]

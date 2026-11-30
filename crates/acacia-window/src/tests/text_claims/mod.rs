@@ -40,10 +40,7 @@ fn text_input_stays_on_until_the_last_owner_releases_it() {
         world.resource::<WindowState>().text_input_enabled,
         "the game still holds text input once the field lets go"
     );
-    assert_eq!(
-        world.resource::<WindowState>().ime_candidate_area,
-        Some(CHAT)
-    );
+    assert_eq!(world.resource::<WindowState>().ime_candidate_area, Some(CHAT));
 
     claim_text_input(&mut world, window, TextInputOwner::Game, None);
     claim_text_input(&mut world, window, TextInputOwner::Game, None);
@@ -71,15 +68,9 @@ fn text_input_stays_on_until_the_last_owner_releases_it() {
                 id: window,
                 enabled: false
             },
-            WindowCommand::SetImeCandidateArea {
-                id: window,
-                area: None
-            },
+            WindowCommand::SetImeCandidateArea { id: window, area: None },
         ],
         "the platform hears only what changed, once"
     );
-    assert_eq!(
-        world.resource::<TextInputClaims>().resolve(window),
-        (false, None)
-    );
+    assert_eq!(world.resource::<TextInputClaims>().resolve(window), (false, None));
 }

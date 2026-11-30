@@ -72,15 +72,11 @@ impl GitCache {
             let staging = tempfile::tempdir_in(&self.cache_dir)?;
             let cloned = staging.path().join("repository");
             let output = self.control.run(
-                Command::new("git")
-                    .args(["clone", "--bare", "--", url])
-                    .arg(&cloned),
+                Command::new("git").args(["clone", "--bare", "--", url]).arg(&cloned),
                 "clone package cache",
             )?;
             if !output.status.success() {
-                return Err(PkgError::PackageNotFound(format!(
-                    "git clone failed for {url}"
-                )));
+                return Err(PkgError::PackageNotFound(format!("git clone failed for {url}")));
             }
             self.control.check()?;
             std::fs::rename(cloned, &dir)?;
@@ -91,14 +87,11 @@ impl GitCache {
     /// List remote tags matching `v{semver}` pattern.
     pub fn list_tags(&self, name: &str, url: &str) -> Result<Vec<String>, PkgError> {
         let dir = self.ensure_cloned(name, url)?;
-        let output = self.control.run(
-            git_in_bare(&dir).args(["tag", "--list", "v*"]),
-            "list package tags",
-        )?;
+        let output = self
+            .control
+            .run(git_in_bare(&dir).args(["tag", "--list", "v*"]), "list package tags")?;
         if !output.status.success() {
-            return Err(PkgError::PackageNotFound(format!(
-                "git tag listing failed for {name}"
-            )));
+            return Err(PkgError::PackageNotFound(format!("git tag listing failed for {name}")));
         }
         let stdout = String::from_utf8_lossy(&output.stdout);
         let tags: Vec<String> = stdout

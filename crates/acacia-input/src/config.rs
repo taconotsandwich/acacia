@@ -5,9 +5,7 @@ use serde::Deserialize;
 use crate::accessibility::AccessibilityConfig;
 use crate::control_path::{ActionId, ControlPathInterner};
 use crate::interaction::parse_interaction;
-use crate::mapping::{
-    ActionDef, ActionMap, ActionMapSet, Binding, BindingSource, CompositeBinding, ControlScheme,
-};
+use crate::mapping::{ActionDef, ActionMap, ActionMapSet, Binding, BindingSource, CompositeBinding, ControlScheme};
 use crate::processor::Processor;
 use crate::project_input::{TomlAccessibility, TomlValueActuation, TomlValueType};
 use crate::types::{
@@ -159,68 +157,59 @@ fn parse_accessibility_mode(s: &str) -> Result<AccessibilityMode, InputConfigErr
         "TapToHold" => Ok(AccessibilityMode::TapToHold),
         "Toggle" => Ok(AccessibilityMode::Toggle),
         "AutoRepeat" => Ok(AccessibilityMode::AutoRepeat),
-        other => Err(InputConfigError::UnknownAccessibilityMode(
-            other.to_string(),
-        )),
+        other => Err(InputConfigError::UnknownAccessibilityMode(other.to_string())),
     }
 }
 
-fn parse_composite(
-    name: &str,
-    parts: Option<&TomlCompositeParts>,
-) -> Result<CompositeBinding, InputConfigError> {
+fn parse_composite(name: &str, parts: Option<&TomlCompositeParts>) -> Result<CompositeBinding, InputConfigError> {
     match name {
         "TwoKey" => {
             let p = parts.ok_or_else(|| {
-                InputConfigError::UnknownComposite(
-                    "TwoKey requires parts.negative and parts.positive".to_string(),
-                )
+                InputConfigError::UnknownComposite("TwoKey requires parts.negative and parts.positive".to_string())
             })?;
-            let negative = p.negative.clone().ok_or_else(|| {
-                InputConfigError::UnknownComposite("TwoKey missing parts.negative".to_string())
-            })?;
-            let positive = p.positive.clone().ok_or_else(|| {
-                InputConfigError::UnknownComposite("TwoKey missing parts.positive".to_string())
-            })?;
+            let negative = p
+                .negative
+                .clone()
+                .ok_or_else(|| InputConfigError::UnknownComposite("TwoKey missing parts.negative".to_string()))?;
+            let positive = p
+                .positive
+                .clone()
+                .ok_or_else(|| InputConfigError::UnknownComposite("TwoKey missing parts.positive".to_string()))?;
             Ok(CompositeBinding::TwoKey { negative, positive })
         }
         "Directions" => {
             let p = parts.ok_or_else(|| {
-                InputConfigError::UnknownComposite(
-                    "Directions requires parts.up/down/left/right".to_string(),
-                )
+                InputConfigError::UnknownComposite("Directions requires parts.up/down/left/right".to_string())
             })?;
-            let up = p.up.clone().ok_or_else(|| {
-                InputConfigError::UnknownComposite("Directions missing parts.up".to_string())
-            })?;
-            let down = p.down.clone().ok_or_else(|| {
-                InputConfigError::UnknownComposite("Directions missing parts.down".to_string())
-            })?;
-            let left = p.left.clone().ok_or_else(|| {
-                InputConfigError::UnknownComposite("Directions missing parts.left".to_string())
-            })?;
-            let right = p.right.clone().ok_or_else(|| {
-                InputConfigError::UnknownComposite("Directions missing parts.right".to_string())
-            })?;
-            Ok(CompositeBinding::Directions {
-                up,
-                down,
-                left,
-                right,
-            })
+            let up =
+                p.up.clone()
+                    .ok_or_else(|| InputConfigError::UnknownComposite("Directions missing parts.up".to_string()))?;
+            let down = p
+                .down
+                .clone()
+                .ok_or_else(|| InputConfigError::UnknownComposite("Directions missing parts.down".to_string()))?;
+            let left = p
+                .left
+                .clone()
+                .ok_or_else(|| InputConfigError::UnknownComposite("Directions missing parts.left".to_string()))?;
+            let right = p
+                .right
+                .clone()
+                .ok_or_else(|| InputConfigError::UnknownComposite("Directions missing parts.right".to_string()))?;
+            Ok(CompositeBinding::Directions { up, down, left, right })
         }
         "OneModifier" => {
             let p = parts.ok_or_else(|| {
-                InputConfigError::UnknownComposite(
-                    "OneModifier requires parts.modifier and parts.binding".to_string(),
-                )
+                InputConfigError::UnknownComposite("OneModifier requires parts.modifier and parts.binding".to_string())
             })?;
-            let modifier = p.modifier.clone().ok_or_else(|| {
-                InputConfigError::UnknownComposite("OneModifier missing parts.modifier".to_string())
-            })?;
-            let binding_path = p.binding.clone().ok_or_else(|| {
-                InputConfigError::UnknownComposite("OneModifier missing parts.binding".to_string())
-            })?;
+            let modifier = p
+                .modifier
+                .clone()
+                .ok_or_else(|| InputConfigError::UnknownComposite("OneModifier missing parts.modifier".to_string()))?;
+            let binding_path = p
+                .binding
+                .clone()
+                .ok_or_else(|| InputConfigError::UnknownComposite("OneModifier missing parts.binding".to_string()))?;
             Ok(CompositeBinding::OneModifier {
                 modifier,
                 binding: binding_path,
@@ -229,23 +218,21 @@ fn parse_composite(
         "TwoModifier" => {
             let p = parts.ok_or_else(|| {
                 InputConfigError::UnknownComposite(
-                    "TwoModifier requires parts.modifier1, parts.modifier2, and parts.binding"
-                        .to_string(),
+                    "TwoModifier requires parts.modifier1, parts.modifier2, and parts.binding".to_string(),
                 )
             })?;
-            let modifier1 = p.modifier1.clone().ok_or_else(|| {
-                InputConfigError::UnknownComposite(
-                    "TwoModifier missing parts.modifier1".to_string(),
-                )
-            })?;
-            let modifier2 = p.modifier2.clone().ok_or_else(|| {
-                InputConfigError::UnknownComposite(
-                    "TwoModifier missing parts.modifier2".to_string(),
-                )
-            })?;
-            let binding_path = p.binding.clone().ok_or_else(|| {
-                InputConfigError::UnknownComposite("TwoModifier missing parts.binding".to_string())
-            })?;
+            let modifier1 = p
+                .modifier1
+                .clone()
+                .ok_or_else(|| InputConfigError::UnknownComposite("TwoModifier missing parts.modifier1".to_string()))?;
+            let modifier2 = p
+                .modifier2
+                .clone()
+                .ok_or_else(|| InputConfigError::UnknownComposite("TwoModifier missing parts.modifier2".to_string()))?;
+            let binding_path = p
+                .binding
+                .clone()
+                .ok_or_else(|| InputConfigError::UnknownComposite("TwoModifier missing parts.binding".to_string()))?;
             Ok(CompositeBinding::TwoModifier {
                 modifier1,
                 modifier2,
@@ -307,10 +294,7 @@ fn parse_value_actuation(
             ))),
         },
         TomlValueActuation::Field(field) => {
-            let Some(schema_field) = fields
-                .iter()
-                .find(|schema_field| schema_field.name == field.field)
-            else {
+            let Some(schema_field) = fields.iter().find(|schema_field| schema_field.name == field.field) else {
                 return Err(InputConfigError::InvalidValueActuation(format!(
                     "field '{}' does not exist",
                     field.field
@@ -384,9 +368,7 @@ fn parse_threshold_actuation(
     }
 
     match schema_field.field_type.as_str() {
-        "float" | "int" | "Vector2" | "Vector3" | "Quaternion" => {
-            Ok(CustomValueActuationMode::Threshold(threshold))
-        }
+        "float" | "int" | "Vector2" | "Vector3" | "Quaternion" => Ok(CustomValueActuationMode::Threshold(threshold)),
         "bool" => Err(InputConfigError::InvalidValueActuation(format!(
             "field '{field_name}' cannot use threshold mode because bool fields use equals"
         ))),
@@ -399,23 +381,17 @@ fn parse_threshold_actuation(
     }
 }
 
-fn parse_value_schema(
-    name: &str,
-    toml_value_type: &TomlValueType,
-) -> Result<CustomValueSchema, InputConfigError> {
+fn parse_value_schema(name: &str, toml_value_type: &TomlValueType) -> Result<CustomValueSchema, InputConfigError> {
     let mut fields = Vec::with_capacity(toml_value_type.fields.len());
     let mut offset = 0_u32;
     let mut hash_fields = Vec::with_capacity(toml_value_type.fields.len());
 
     for toml_field in &toml_value_type.fields {
         let Some(normalized_type) = normalize_value_field_type(&toml_field.field_type) else {
-            return Err(InputConfigError::UnknownValueFieldType(
-                toml_field.field_type.clone(),
-            ));
+            return Err(InputConfigError::UnknownValueFieldType(toml_field.field_type.clone()));
         };
-        let size = value_field_size(normalized_type).ok_or_else(|| {
-            InputConfigError::UnknownValueFieldType(toml_field.field_type.clone())
-        })?;
+        let size = value_field_size(normalized_type)
+            .ok_or_else(|| InputConfigError::UnknownValueFieldType(toml_field.field_type.clone()))?;
         fields.push(CustomValueFieldSchema {
             name: toml_field.name.clone(),
             field_type: normalized_type.to_string(),
@@ -450,10 +426,7 @@ impl InputConfig {
         Self::project_from_table(table)
     }
     pub fn from_value(value: acacia_binary::Value) -> Result<Self, InputConfigError> {
-        let table = value
-            .as_table()
-            .cloned()
-            .ok_or(InputConfigError::MissingInputSection)?;
+        let table = value.as_table().cloned().ok_or(InputConfigError::MissingInputSection)?;
         Self::project_from_table(table)
     }
     #[cfg(any(feature = "authoring", test))]

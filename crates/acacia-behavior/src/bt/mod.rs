@@ -6,9 +6,7 @@ mod tick;
 mod types;
 
 pub(crate) use runtime::BtRegionRuntime;
-pub(crate) use types::{
-    BtCompletion, BtNodeSnapshot, BtRequest, BtResponse, BtRuntimeError, BtRuntimeNodeId,
-};
+pub(crate) use types::{BtCompletion, BtNodeSnapshot, BtRequest, BtResponse, BtRuntimeError, BtRuntimeNodeId};
 
 #[cfg(test)]
 #[path = "../tests/bt/mod.rs"]

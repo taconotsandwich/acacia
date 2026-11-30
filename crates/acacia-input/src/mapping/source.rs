@@ -80,8 +80,7 @@ pub(super) fn evaluate_sources(
             result.changed = true;
             continue;
         }
-        let input =
-            controls.retained_input(&sample.values, &sample.devices, sample.path.as_deref());
+        let input = controls.retained_input(&sample.values, &sample.devices, sample.path.as_deref());
         if input.unavailable(&binding.source) {
             result.changed = true;
             continue;
@@ -94,8 +93,7 @@ pub(super) fn evaluate_sources(
             sample.frame_delta,
         ));
         if (value.as_bool() && !result.value.as_bool())
-            || (value.as_bool() == result.value.as_bool()
-                && value.as_f32().abs() > result.value.as_f32().abs())
+            || (value.as_bool() == result.value.as_bool() && value.as_f32().abs() > result.value.as_f32().abs())
         {
             result.device = input.source_device(controls, value.as_bool());
             result.value = value;

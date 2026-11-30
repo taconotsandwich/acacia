@@ -72,10 +72,7 @@ fn pointer(world: &mut World, position: [f32; 2], buttons: &[&str]) {
 }
 
 /// The canvas and node of every action of `kind` this frame published.
-pub(super) fn sent(
-    world: &World,
-    kind: (UiEventId, UiEventPhase),
-) -> Vec<(acacia_core::Entity, u32)> {
+pub(super) fn sent(world: &World, kind: (UiEventId, UiEventPhase)) -> Vec<(acacia_core::Entity, u32)> {
     world
         .resource::<UiActionStream>()
         .current_frame_actions()
@@ -230,10 +227,7 @@ fn a_window_position_is_mapped_into_a_mounted_canvas_through_its_element() {
         canvas_position_from_window(&world, &state, ON_TARGET),
         Some([208.0, 128.0])
     );
-    assert_eq!(
-        hit_test_canvas_from_window(&world, &state, ON_TARGET),
-        Some(target)
-    );
+    assert_eq!(hit_test_canvas_from_window(&world, &state, ON_TARGET), Some(target));
     assert_eq!(
         canvas_position_from_window(&world, &state, PAST_PANEL),
         None,
@@ -255,10 +249,7 @@ fn assert_hovered(world: &World, entity: acacia_core::Entity, selector: &str, ex
 
 #[test]
 fn a_mount_host_resolves_its_hover_style_over_the_mounted_canvas() {
-    let markup = HOST_DOC.replace(
-        "#panel {",
-        "#panel:hover { background-color: #ff0000; }\n#panel {",
-    );
+    let markup = HOST_DOC.replace("#panel {", "#panel:hover { background-color: #ff0000; }\n#panel {");
     let (mut world, host) = input_world_of(&markup);
     let panel = element(&world, host, "panel");
     mount_controls(&mut world, host, panel);

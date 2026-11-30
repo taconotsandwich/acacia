@@ -67,10 +67,7 @@ fn sequence_and_selector_short_circuit_and_reactivate_from_zero() {
 
 #[test]
 fn parallel_visits_all_unfinished_children_then_cancels_left_to_right() {
-    let root = parallel(
-        ParallelPolicy::RequireOne,
-        vec![condition(0), task(1), task(2)],
-    );
+    let root = parallel(ParallelPolicy::RequireOne, vec![condition(0), task(1), task(2)]);
     let mut runtime = BtRegionRuntime::new(&root);
     let (status, requests) = tick(&mut runtime, 0.25, |request| match request {
         BtRequest::Condition { .. } => BtResponse::Condition(true),
@@ -113,21 +110,9 @@ fn parallel_visits_all_unfinished_children_then_cancels_left_to_right() {
 #[test]
 fn parallel_policies_resolve_only_after_the_full_visit() {
     let cases = [
-        (
-            ParallelPolicy::RequireOne,
-            vec![false, false],
-            LayerStatus::Failure,
-        ),
-        (
-            ParallelPolicy::RequireAll,
-            vec![true, false],
-            LayerStatus::Failure,
-        ),
-        (
-            ParallelPolicy::RequireAll,
-            vec![true, true],
-            LayerStatus::Success,
-        ),
+        (ParallelPolicy::RequireOne, vec![false, false], LayerStatus::Failure),
+        (ParallelPolicy::RequireAll, vec![true, false], LayerStatus::Failure),
+        (ParallelPolicy::RequireAll, vec![true, true], LayerStatus::Success),
     ];
 
     for (policy, values, expected) in cases {

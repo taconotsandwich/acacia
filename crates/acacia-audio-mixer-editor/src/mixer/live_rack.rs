@@ -3,8 +3,8 @@
 //! it, the handle never quietly becomes the new one.
 
 use acacia_audio::{
-    AudioEffectInspection, AudioInspection, AudioLiveEdit, AudioProcessorsInspection,
-    DspEffectConfig, EffectHandle, EffectTarget, VoiceId,
+    AudioEffectInspection, AudioInspection, AudioLiveEdit, AudioProcessorsInspection, DspEffectConfig, EffectHandle,
+    EffectTarget, VoiceId,
 };
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use acacia_audio_mixer_control::control::EffectLoadState;
@@ -37,10 +37,7 @@ impl LiveTarget {
         }
     }
 
-    pub fn chain<'a>(
-        &self,
-        mix: &'a AudioInspection,
-    ) -> Result<&'a [AudioEffectInspection], String> {
+    pub fn chain<'a>(&self, mix: &'a AudioInspection) -> Result<&'a [AudioEffectInspection], String> {
         match self {
             Self::Bus(name) => mix
                 .buses
@@ -80,20 +77,13 @@ fn load_text(state: &EffectLoadState) -> String {
 }
 
 /// A chain as the game plays it, in processing order.
-pub fn live_chain_text(
-    effects: &[AudioEffectInspection],
-    selected: Option<EffectHandle>,
-) -> String {
+pub fn live_chain_text(effects: &[AudioEffectInspection], selected: Option<EffectHandle>) -> String {
     if effects.is_empty() {
         return "No effects playing.".to_string();
     }
     let mut lines = Vec::new();
     for (index, effect) in effects.iter().enumerate() {
-        let mark = if selected == Some(effect.handle) {
-            "> "
-        } else {
-            ""
-        };
+        let mark = if selected == Some(effect.handle) { "> " } else { "" };
         let bypass = if effect.bypass { ", bypassed" } else { "" };
         lines.push(format!(
             "{mark}{index}: {}{bypass}, {}, latency {} frames",
@@ -102,10 +92,7 @@ pub fn live_chain_text(
             effect.latency_frames
         ));
         for parameter in &effect.parameters {
-            lines.push(format!(
-                "    {} = {:?}",
-                parameter.descriptor.name, parameter.value
-            ));
+            lines.push(format!("    {} = {:?}", parameter.descriptor.name, parameter.value));
         }
     }
     lines.join("\n")
@@ -149,12 +136,7 @@ impl LiveRack {
     }
 
     /// Hold the effect at `index` of the chain `target` plays now.
-    pub fn select(
-        &mut self,
-        mix: &AudioInspection,
-        target: &LiveTarget,
-        index: usize,
-    ) -> Result<(), String> {
+    pub fn select(&mut self, mix: &AudioInspection, target: &LiveTarget, index: usize) -> Result<(), String> {
         let chain = target.chain(mix)?;
         let effect = chain
             .get(index)
@@ -183,9 +165,7 @@ impl LiveRack {
     }
 
     pub fn remove(&mut self, source: &dyn MixSource) -> Result<(), String> {
-        source.send(AudioLiveEdit::EffectRemove {
-            effect: self.held()?,
-        })?;
+        source.send(AudioLiveEdit::EffectRemove { effect: self.held()? })?;
         self.selected = None;
         Ok(())
     }
@@ -213,20 +193,11 @@ impl LiveRack {
             .position(|parameter| parameter.descriptor.name == name)
             .ok_or_else(|| format!("{} has no parameter '{name}'.", playing.kind.name()))?;
         let value = parameter_value(&playing.parameters[index].descriptor, value)?;
-        source.send(AudioLiveEdit::EffectParameter {
-            effect,
-            index,
-            value,
-        })
+        source.send(AudioLiveEdit::EffectParameter { effect, index, value })
     }
 
     /// Add a `kind` effect to the chain `target` plays.
-    pub fn add(
-        source: &dyn MixSource,
-        mix: &AudioInspection,
-        target: &LiveTarget,
-        kind: &str,
-    ) -> Result<(), String> {
+    pub fn add(source: &dyn MixSource, mix: &AudioInspection, target: &LiveTarget, kind: &str) -> Result<(), String> {
         let kind = effect_kind(kind)?;
         let mut effect = toml::Table::new();
         effect.insert("type".to_string(), kind.name().into());

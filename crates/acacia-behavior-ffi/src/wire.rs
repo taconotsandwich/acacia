@@ -10,10 +10,7 @@ const YIELD_TASK_EXITED: u8 = 2;
 const YIELD_COMPLETE: u8 = 3;
 const YIELD_FEEDBACK: u8 = 4;
 
-pub(super) fn encode_yield(
-    vm: &BehaviorVm,
-    yielded: VmYield,
-) -> Result<FfiBehaviorYield, StatusCode> {
+pub(super) fn encode_yield(vm: &BehaviorVm, yielded: VmYield) -> Result<FfiBehaviorYield, StatusCode> {
     let mut wire = FfiBehaviorYield {
         graph_revision: vm.graph_revision(),
         execution: 0,

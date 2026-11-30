@@ -44,13 +44,7 @@ pub(super) fn graph(value: f32, name: &str, capacity: u32) -> SourceGraph {
                 default: Some(GraphValue::Float(1.0)),
             },
         )
-        .node(
-            3,
-            SourceGraphNodeKind::Gain {
-                channels: 1,
-                gain: 1.0,
-            },
-        )
+        .node(3, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
         .node(
             4,
             SourceGraphNodeKind::Input {
@@ -159,9 +153,7 @@ fn command_capture_replay_rebuilds_graph_replacement_assets_and_crossfade_tails(
         .set_graph_value(voice, "new", GraphValue::Float(0.4), 14)
         .unwrap();
     run.render(35);
-    run.audio
-        .replace_graph(voice, &old, 43, Fade::NONE)
-        .unwrap();
+    run.audio.replace_graph(voice, &old, 43, Fade::NONE).unwrap();
     run.audio
         .set_graph_value(voice, "old", GraphValue::Float(0.7), 44)
         .unwrap();
@@ -190,10 +182,7 @@ fn command_capture_graph_inputs_share_capture_budget_and_exclude_refused_writes(
             ..Default::default()
         })
         .unwrap();
-    let voice = run
-        .audio
-        .play(&graph(0.5, "gain", 2), &PlayOptions::default())
-        .unwrap();
+    let voice = run.audio.play(&graph(0.5, "gain", 2), &PlayOptions::default()).unwrap();
     run.audio.trigger_graph(voice, "play", 5).unwrap();
     run.audio
         .set_graph_value(voice, "gain", GraphValue::Float(0.5), 6)
@@ -228,8 +217,7 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
         .try_send(AudioCommand::PlaySourceGraph {
             voice_id: VoiceId(99),
             start: VoiceStart::default(),
-            graph: acacia_audio_source_graph::runtime::replacement::GraphVoice::new(renderer)
-                .unwrap(),
+            graph: acacia_audio_source_graph::runtime::replacement::GraphVoice::new(renderer).unwrap(),
         })
         .unwrap();
     let AudioCommand::Captured(mut captured) = run.rx.recv().unwrap() else {
@@ -241,14 +229,10 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     let mut expected = Vec::new();
     for tick in 0..64 {
         if tick == 17 {
-            control
-                .send("gain", Some(GraphValue::Float(0.5)), 0)
-                .unwrap();
+            control.send("gain", Some(GraphValue::Float(0.5)), 0).unwrap();
         }
         if tick == 31 {
-            control
-                .send("gain", Some(GraphValue::Float(0.25)), 19)
-                .unwrap();
+            control.send("gain", Some(GraphValue::Float(0.25)), 19).unwrap();
         }
         let mut sample = 0.0;
         let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -257,12 +241,8 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
         expected.push(sample);
     }
-    control
-        .send("gain", Some(GraphValue::Float(0.0)), 64)
-        .unwrap();
-    control
-        .send("gain", Some(GraphValue::Float(1.0)), 65)
-        .unwrap();
+    control.send("gain", Some(GraphValue::Float(0.0)), 64).unwrap();
+    control.send("gain", Some(GraphValue::Float(1.0)), 65).unwrap();
     capture.stop();
     let mut log = capture.snapshot();
     assert_eq!(log.graph_inputs[0].submitted_dsp_sample, 0);
@@ -273,8 +253,7 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     log.commands[0].disposition = AudioCommandDisposition::Dispatched;
     let mut log = log.rehost::<MixerHost>();
     let replay_memory = acacia_audio_core::AudioMemory::default();
-    let mut registry =
-        acacia_audio_capture::graph_replay::GraphReplayRegistry::new(&log, &replay_memory).unwrap();
+    let mut registry = acacia_audio_capture::graph_replay::GraphReplayRegistry::new(&log, &replay_memory).unwrap();
     let mut streams = acacia_audio_capture::stream::replay::StreamReplayRegistry::new(
         &log.commands,
         Vec::new(),
@@ -282,9 +261,7 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
         &replay_memory,
     )
     .unwrap();
-    let acacia_audio_capture::RecordedAudioCommand::Playback { playback } =
-        log.commands.remove(0).command
-    else {
+    let acacia_audio_capture::RecordedAudioCommand::Playback { playback } = log.commands.remove(0).command else {
         panic!("playback")
     };
     let acacia_audio_capture::RecordedSource::Graph { graph: recipe, .. } = playback.source else {
@@ -300,9 +277,7 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     replay_memory.set_limit(None, u64::MAX).unwrap();
     let mut replayed = recipe.prepare(48000, &mut registry, &mut streams).unwrap();
     let prepared = Arc::clone(&replayed.program);
-    let actual: Vec<_> = (0..64)
-        .map(|tick| replayed.sample(tick, 1.0).0[0])
-        .collect();
+    let actual: Vec<_> = (0..64).map(|tick| replayed.sample(tick, 1.0).0[0]).collect();
     assert_eq!(actual, expected);
     assert_eq!(&actual[..17], &[0.5; 17]);
     assert_eq!(&actual[17..31], &[0.25; 14]);
@@ -362,14 +337,8 @@ fn command_capture_graph_pending_controls_and_imported_receipts_are_checked() {
     assert_eq!(settled.status.applied_graph_inputs, 2);
     assert_eq!(settled.render_blocks, log.render_blocks);
     let mut duplicate = settled.clone();
-    duplicate.graph_inputs[1]
-        .application
-        .as_mut()
-        .unwrap()
-        .order = 0;
-    assert!(
-        AudioCommandReplay::new(duplicate, &acacia_audio_core::AudioMemory::default()).is_err()
-    );
+    duplicate.graph_inputs[1].application.as_mut().unwrap().order = 0;
+    assert!(AudioCommandReplay::new(duplicate, &acacia_audio_core::AudioMemory::default()).is_err());
     assert_eq!(replay(settled, &[3]), captured_samples);
     let mut changed = log.clone();
     changed.graph_inputs[0].input = usize::MAX;
@@ -381,13 +350,8 @@ fn command_capture_graph_pending_controls_and_imported_receipts_are_checked() {
     changed.graph_inputs[0].graph_id = u64::MAX;
     assert!(AudioCommandReplay::new(changed, &acacia_audio_core::AudioMemory::default()).is_err());
     let mut changed = log;
-    changed.graph_inputs[0]
-        .application
-        .as_mut()
-        .unwrap()
-        .dsp_sample += 1;
-    let mut replay =
-        AudioCommandReplay::new(changed, &acacia_audio_core::AudioMemory::default()).unwrap();
+    changed.graph_inputs[0].application.as_mut().unwrap().dsp_sample += 1;
+    let mut replay = AudioCommandReplay::new(changed, &acacia_audio_core::AudioMemory::default()).unwrap();
     assert!(replay.render(&mut [0.0; 32]).is_err());
     assert!(replay.render(&mut [0.0; 32]).is_err());
 }
@@ -418,13 +382,7 @@ fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_m
                 },
             },
         )
-        .node(
-            3,
-            SourceGraphNodeKind::Gain {
-                channels: 2,
-                gain: 1.0,
-            },
-        )
+        .node(3, SourceGraphNodeKind::Gain { channels: 2, gain: 1.0 })
         .node(
             4,
             SourceGraphNodeKind::Effect {
@@ -467,17 +425,9 @@ fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_m
             SourceGraphOptions::default(),
             |name| {
                 Some(Arc::new(if name == "ir" {
-                    AudioClip::buffered(
-                        vec![0.3, 0.8, -0.1, 0.2].into(),
-                        48000,
-                        2,
-                        2,
-                        2.0 / 48000.0,
-                    )
-                    .with_speaker_layout(
-                        SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
-                    )
-                    .unwrap()
+                    AudioClip::buffered(vec![0.3, 0.8, -0.1, 0.2].into(), 48000, 2, 2, 2.0 / 48000.0)
+                        .with_speaker_layout(SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap())
+                        .unwrap()
                 } else {
                     clip()
                 }))

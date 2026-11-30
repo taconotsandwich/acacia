@@ -106,10 +106,7 @@ fn component_field_edit_rejects_invalid_input_without_mutating() {
     state.select_node(&node_id);
 
     let invalid = state.set_selected_node_component_field("AudioListener", "volume", "abc");
-    assert!(matches!(
-        invalid,
-        Err(EditorStateError::InvalidComponentInput { .. })
-    ));
+    assert!(matches!(invalid, Err(EditorStateError::InvalidComponentInput { .. })));
     let volume = state
         .snapshot()
         .inspector_fields
@@ -121,10 +118,7 @@ fn component_field_edit_rejects_invalid_input_without_mutating() {
     assert_eq!(volume, "1.000");
 
     let bad_enum = state.set_selected_node_component_field("AudioListener", "mode", "FourD");
-    assert!(matches!(
-        bad_enum,
-        Err(EditorStateError::InvalidComponentInput { .. })
-    ));
+    assert!(matches!(bad_enum, Err(EditorStateError::InvalidComponentInput { .. })));
 
     let unknown_component = state.set_selected_node_component_field("Missing", "volume", "0.5");
     assert!(matches!(

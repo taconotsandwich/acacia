@@ -21,8 +21,6 @@ pub struct GraphViewPlugin;
 
 impl Plugin for GraphViewPlugin {
     fn build(&self, app: &mut App) {
-        app.world
-            .resource_mut::<AssetServer>()
-            .register_loader(GraphViewLoader);
+        app.world.resource_mut::<AssetServer>().register_loader(GraphViewLoader);
     }
 }

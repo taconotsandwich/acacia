@@ -101,10 +101,7 @@ fn test_negative_nan_time_uses_total_order_without_panic() {
 
 #[test]
 fn test_sample_f32_linear() {
-    let curve = AnimationCurve::new(
-        vec![kf(0.0, 1.0_f32), kf(1.0, 2.0)],
-        InterpolationMode::Linear,
-    );
+    let curve = AnimationCurve::new(vec![kf(0.0, 1.0_f32), kf(1.0, 2.0)], InterpolationMode::Linear);
 
     let v = curve.sample(0.5);
     assert!((v - 1.5).abs() < 1e-6);
@@ -112,10 +109,8 @@ fn test_sample_f32_linear() {
 
 /// Stepped keys at 0, 1 and 2 seconds: each value holds from its own key time
 /// until the next key, the first holds before the curve and the last after it.
-fn assert_step_holds_each_key_from_its_time<T>(
-    values: [T; 3],
-    sample: fn(&AnimationCurve<T>, f32) -> T,
-) where
+fn assert_step_holds_each_key_from_its_time<T>(values: [T; 3], sample: fn(&AnimationCurve<T>, f32) -> T)
+where
     T: CurveValue + PartialEq + std::fmt::Debug,
 {
     let curve = AnimationCurve::new(
@@ -148,10 +143,7 @@ fn test_sample_f32_step() {
 
 #[test]
 fn test_sample_vec3_step() {
-    assert_step_holds_each_key_from_its_time(
-        [Vec3::X, Vec3::Y, Vec3::Z],
-        AnimationCurve::<Vec3>::sample,
-    );
+    assert_step_holds_each_key_from_its_time([Vec3::X, Vec3::Y, Vec3::Z], AnimationCurve::<Vec3>::sample);
 }
 
 #[test]
@@ -169,10 +161,7 @@ fn test_sample_quat_step() {
 #[test]
 fn test_sample_vec3_linear() {
     let curve = AnimationCurve::new(
-        vec![
-            kf(0.0, Vec3::new(0.0, 0.0, 0.0)),
-            kf(1.0, Vec3::new(2.0, 4.0, 6.0)),
-        ],
+        vec![kf(0.0, Vec3::new(0.0, 0.0, 0.0)), kf(1.0, Vec3::new(2.0, 4.0, 6.0))],
         InterpolationMode::Linear,
     );
 
@@ -200,10 +189,7 @@ fn test_sample_quat_shortest_path() {
     // slerping towards the positive equivalent.
     let expected = a.slerp(b_positive, 0.5);
     let dot = mid.dot(expected).abs();
-    assert!(
-        dot > 0.999,
-        "mid-point should match shortest-path slerp, dot={dot}"
-    );
+    assert!(dot > 0.999, "mid-point should match shortest-path slerp, dot={dot}");
 }
 
 #[test]

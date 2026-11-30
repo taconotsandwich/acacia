@@ -16,10 +16,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
         adapters: &[ScenarioAdapter::NavigationQuery],
         capabilities: &[],
         observations: &[
-            text(
-                "path.route",
-                "equals the independently reconstructed Dijkstra route",
-            ),
+            text("path.route", "equals the independently reconstructed Dijkstra route"),
             text(
                 "path.traversal-cost",
                 "equals the independently accumulated centroid-distance times destination-area-cost minimum",

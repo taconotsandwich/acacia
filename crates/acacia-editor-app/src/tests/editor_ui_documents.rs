@@ -5,9 +5,7 @@ use acacia_ui_core::compiled::CompiledNodeId;
 
 use super::*;
 
-use acacia_editor_host::editor_services::{
-    EditorServices, fixture::install_linked_editors as install_linked,
-};
+use acacia_editor_host::editor_services::{EditorServices, fixture::install_linked_editors as install_linked};
 use acacia_editor_rs::LinkedEditors;
 use std::{collections::BTreeSet, rc::Rc};
 extern crate acacia_package_editor_fixture;
@@ -34,9 +32,7 @@ fn a_package_document_loads_only_while_its_package_editor_runs() {
     let project = tempfile::tempdir().unwrap();
     let services = linked_services(project.path());
     install_linked(&services, project.path(), &[]);
-    let error = load_window_document(&services, FIXTURE_DOCUMENT, None)
-        .err()
-        .unwrap();
+    let error = load_window_document(&services, FIXTURE_DOCUMENT, None).err().unwrap();
     assert!(error.contains("No package editor"), "{error}");
 
     let wanted = BTreeSet::from([FIXTURE_PLUGIN.to_owned()]);
@@ -47,14 +43,8 @@ fn a_package_document_loads_only_while_its_package_editor_runs() {
             .map(str::to_owned)
             .collect::<BTreeSet<_>>();
         (
-            wanted
-                .intersection(&available)
-                .cloned()
-                .collect::<BTreeSet<_>>(),
-            wanted
-                .difference(&available)
-                .cloned()
-                .collect::<BTreeSet<_>>(),
+            wanted.intersection(&available).cloned().collect::<BTreeSet<_>>(),
+            wanted.difference(&available).cloned().collect::<BTreeSet<_>>(),
         )
     };
     assert!(
@@ -76,9 +66,7 @@ fn a_package_document_loads_only_while_its_package_editor_runs() {
         "package://fixture-package/missing.html",
         "package://another-package/panel.html",
     ] {
-        let error = load_window_document(&services, missing, None)
-            .err()
-            .unwrap();
+        let error = load_window_document(&services, missing, None).err().unwrap();
         assert!(error.contains("No package editor"), "{missing}: {error}");
     }
 
@@ -122,13 +110,8 @@ fn import_service(project_root: &Path) -> ProjectImportService {
         std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
             .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the fixture worker"),
     );
-    ProjectImportService::open_with_worker(
-        project_root,
-        HostPluginRole::Client,
-        &ImportTarget::editor(),
-        &worker,
-    )
-    .unwrap()
+    ProjectImportService::open_with_worker(project_root, HostPluginRole::Client, &ImportTarget::editor(), &worker)
+        .unwrap()
 }
 
 fn asset_id(project_root: &Path, path: &str) -> AssetId {
@@ -167,10 +150,7 @@ fn editor_folder_document_loads_by_its_asset_id() {
 
 #[test]
 fn loading_names_an_id_that_is_no_imported_ui_document() {
-    let project = imported_project(
-        &[("assets/editor/palette.css", "button { color: red; }")],
-        true,
-    );
+    let project = imported_project(&[("assets/editor/palette.css", "button { color: red; }")], true);
     let stylesheet = asset_id(project.path(), "assets/editor/palette.css");
 
     let error = load_editor_ui_document(project.path(), stylesheet).unwrap_err();
@@ -190,10 +170,7 @@ fn a_changed_document_moves_on_and_loads_its_new_content() {
                 "assets/editor/palette.html",
                 "<html><body><button>Paint</button></body></html>",
             ),
-            (
-                "assets/ui/hud.html",
-                "<html><body><p>Score</p></body></html>",
-            ),
+            ("assets/ui/hud.html", "<html><body><p>Score</p></body></html>"),
         ],
         true,
     );
@@ -215,11 +192,7 @@ fn a_changed_document_moves_on_and_loads_its_new_content() {
         Some(loaded.revision),
         "only another document changed"
     );
-    assert_eq!(
-        documents.revision(hud),
-        None,
-        "the editor never loaded the HUD"
-    );
+    assert_eq!(documents.revision(hud), None, "the editor never loaded the HUD");
     documents.refresh_imported_assets(&[hud, palette], &[]);
     assert_eq!(documents.revision(palette), Some(loaded.revision + 1));
 

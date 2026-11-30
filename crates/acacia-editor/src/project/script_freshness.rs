@@ -12,11 +12,7 @@ use super::scripts::{BEHAVIOR_MANIFEST_FILE, EDITOR_SCRIPT_OUTPUT_DIR};
 /// generators; `settings/project/audio_mixer.acaciadata` is the audio-bus
 /// generator's only input. Together they are what `Directory.Build.props` hands the
 /// compiler, so nothing outside them can change what a rebuild produces.
-const SCRIPT_SOURCE_ROOTS: [&str; 3] = [
-    "assets",
-    "caches/bindings",
-    "settings/project/audio_mixer.acaciadata",
-];
+const SCRIPT_SOURCE_ROOTS: [&str; 3] = ["assets", "caches/bindings", "settings/project/audio_mixer.acaciadata"];
 
 /// Extensions that feed the script build. `.cs` is the compiled source; the
 /// `.csproj` selects which sources and references the build uses; `.acaciadata`
@@ -28,12 +24,7 @@ const SCRIPT_SOURCE_EXTENSIONS: [&str; 3] = ["cs", "csproj", "acaciadata"];
 /// redirects MSBuild's bin/obj into `caches/builds`, but a project that was ever
 /// compiled by bare `dotnet` tooling can still carry them here, and their
 /// generated `.cs` files are build products, not authored sources.
-const BUILD_INTERMEDIATE_DIRS: [&str; 4] = [
-    "bin",
-    "obj",
-    "target",
-    acacia_paths::PROJECT_MACHINE_LOCAL_DIR,
-];
+const BUILD_INTERMEDIATE_DIRS: [&str; 4] = ["bin", "obj", "target", acacia_paths::PROJECT_MACHINE_LOCAL_DIR];
 
 /// Where the editor's compiled script output stands against the project's C#
 /// sources, as measured against the artifacts a script build actually writes.
@@ -72,9 +63,7 @@ impl ScriptBuildState {
 
 /// Resolve the current project's compiled entry assembly using the same
 /// project selection and output directory as Build Scripts.
-pub fn built_script_assembly(
-    project_dir: &Path,
-) -> Result<Option<PathBuf>, super::EditorProjectError> {
+pub fn built_script_assembly(project_dir: &Path) -> Result<Option<PathBuf>, super::EditorProjectError> {
     let manifest = acacia_project::manifest::ProjectManifest::load(project_dir)?;
     let csproj = match acacia_project::scaffold::resolve_entry_csproj(
         &project_dir.join("assets/scripts/csharp"),
@@ -101,9 +90,7 @@ pub fn script_build_state(project_dir: &Path) -> ScriptBuildState {
     let Some((newest_source, source_modified)) = newest_script_source(project_dir) else {
         return ScriptBuildState::NoSources;
     };
-    let manifest = project_dir
-        .join(EDITOR_SCRIPT_OUTPUT_DIR)
-        .join(BEHAVIOR_MANIFEST_FILE);
+    let manifest = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR).join(BEHAVIOR_MANIFEST_FILE);
     let Some(built) = modified_time(&manifest) else {
         return ScriptBuildState::NeverBuilt;
     };

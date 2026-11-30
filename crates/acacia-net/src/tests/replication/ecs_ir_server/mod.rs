@@ -4,8 +4,8 @@ use std::num::NonZeroU64;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_script_fields::field_map::{
-    DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy,
-    canonical_network_schema_id, canonical_script_layout_fingerprint,
+    DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy, canonical_network_schema_id,
+    canonical_script_layout_fingerprint,
 };
 use acacia_scripting_core::script_packet::wire::OwnerKey;
 #[cfg(feature = "interest")]
@@ -13,8 +13,8 @@ use glam::Vec3;
 use {
     acacia_script_fields::{GCHandle, ReferenceId, ScriptReferenceTable},
     acacia_scripting_core::{
-        CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptFieldMutation,
-        ScriptMutationBatch, ScriptSlot, ScriptTypeId, ScriptTypeMap,
+        CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptFieldMutation, ScriptMutationBatch, ScriptSlot,
+        ScriptTypeId, ScriptTypeMap,
     },
 };
 
@@ -33,22 +33,17 @@ use crate::core::net::ConnectionId;
 #[cfg(feature = "interest")]
 use crate::interest::{InterestConfig, InterestTracker};
 use crate::replication::bridge::{
-    MAX_REPLICATION_BRIDGE_BATCHES, MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER,
-    ReplicationBridgeError, ReplicationBridgeRole, ReplicationBridgeSession,
+    MAX_REPLICATION_BRIDGE_BATCHES, MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER, ReplicationBridgeError,
+    ReplicationBridgeRole, ReplicationBridgeSession,
 };
 use crate::replication::ecs_ir_wire::{
-    EcsIrMessage, EcsIrScriptKey, EcsIrSnapshotBatch, MAX_SCRIPT_SNAPSHOTS_PER_BATCH,
-    decode_ecs_ir_message,
+    EcsIrMessage, EcsIrScriptKey, EcsIrSnapshotBatch, MAX_SCRIPT_SNAPSHOTS_PER_BATCH, decode_ecs_ir_message,
 };
-use crate::replication::entity::{
-    NetworkEntityId, NetworkEntityRegistry, NetworkEntityRegistryDomain,
-};
+use crate::replication::entity::{NetworkEntityId, NetworkEntityRegistry, NetworkEntityRegistryDomain};
 use crate::replication::script::{
     ScriptReplicationCatalog, decode_script_snapshot, discover_script_replication_catalog,
 };
-use crate::replication::script_reference::{
-    MAX_NETWORK_REFERENCE_ID, MAX_NETWORK_REFERENCES_PER_ENTITY,
-};
+use crate::replication::script_reference::{MAX_NETWORK_REFERENCE_ID, MAX_NETWORK_REFERENCES_PER_ENTITY};
 
 const SCRIPT_TYPE_ID: u64 = 0x5a17_0000_0000_0001;
 
@@ -126,12 +121,7 @@ fn fixture_with_count(count: usize) -> Fixture {
                 health.len(),
             )
             .unwrap();
-        acacia_scripting_core::managed_component::attach(
-            &mut world,
-            entity,
-            ScriptTypeId(SCRIPT_TYPE_ID),
-            true,
-        );
+        acacia_scripting_core::managed_component::attach(&mut world, entity, ScriptTypeId(SCRIPT_TYPE_ID), true);
         entities.push(entity);
     }
     let entity = entities[0];
@@ -178,9 +168,7 @@ fn fill_bridge_to_one_free_batch(bridge: &ReplicationBridgeSession, filler_peers
     assert_eq!(remaining, 0);
 }
 
-fn drain_snapshot_batches(
-    bridge: &ReplicationBridgeSession,
-) -> Vec<(ConnectionId, EcsIrSnapshotBatch)> {
+fn drain_snapshot_batches(bridge: &ReplicationBridgeSession) -> Vec<(ConnectionId, EcsIrSnapshotBatch)> {
     let mut snapshots = Vec::new();
     while let Some(length) = bridge.next_outbound_len().unwrap() {
         let mut bytes = vec![0; length];
@@ -243,13 +231,7 @@ fn run_saturated_phase(
     let mut hot_value = 1_000_000i32;
     for _ in 0..128 {
         fill_bridge_to_one_free_batch(bridge, filler_peers);
-        let result = server.emit(
-            &mut fixture.world,
-            &fixture.catalog,
-            peers,
-            bridge,
-            mutations,
-        );
+        let result = server.emit(&mut fixture.world, &fixture.catalog, peers, bridge, mutations);
         assert_retained_counts(server);
         for (peer, batch) in drain_snapshot_batches(bridge) {
             let keys = snapshot_keys(&batch);
@@ -267,13 +249,10 @@ fn run_saturated_phase(
                 return (seen, progress_order);
             }
             Ok(report) => {
-                assert!(
-                    report.global_backpressure().is_some() || !report.blocked_peers().is_empty()
-                );
-                let every_peer_reached_suffix = peers.iter().all(|peer| {
-                    seen.get(peer)
-                        .is_some_and(|keys| keys.len() == fixture.entities.len())
-                });
+                assert!(report.global_backpressure().is_some() || !report.blocked_peers().is_empty());
+                let every_peer_reached_suffix = peers
+                    .iter()
+                    .all(|peer| seen.get(peer).is_some_and(|keys| keys.len() == fixture.entities.len()));
                 if mutate_hot_key && !every_peer_reached_suffix {
                     let entity = fixture.entities[0];
                     set_entity_health(fixture, entity, hot_value);
@@ -291,24 +270,19 @@ fn run_saturated_phase(
             (
                 *peer,
                 seen.get(peer).map_or(0, BTreeMap::len),
-                seen.get(peer)
-                    .map_or(0, |keys| keys.values().copied().sum::<usize>()),
+                seen.get(peer).map_or(0, |keys| keys.values().copied().sum::<usize>()),
                 baseline.script_fingerprints.len(),
                 baseline
                     .script_fingerprints
                     .iter()
-                    .filter(|(key, fingerprint)| {
-                        reference_fingerprints.get(key) != Some(fingerprint)
-                    })
+                    .filter(|(key, fingerprint)| reference_fingerprints.get(key) != Some(fingerprint))
                     .count(),
                 baseline.initialized,
                 baseline.script_scan_cursor,
             )
         })
         .collect::<Vec<_>>();
-    panic!(
-        "saturated ECS IR emission did not converge (mutate_hot_key={mutate_hot_key}, diagnostics={diagnostics:?})"
-    );
+    panic!("saturated ECS IR emission did not converge (mutate_hot_key={mutate_hot_key}, diagnostics={diagnostics:?})");
 }
 
 fn entity_bits(entity: Entity) -> u64 {

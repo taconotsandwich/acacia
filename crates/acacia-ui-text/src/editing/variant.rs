@@ -59,12 +59,7 @@ pub(super) fn accepted_input(text: &str, multiline: bool, pasted: bool) -> Strin
 /// The start of `inserted` that fits when it replaces `replaced` of `text` in
 /// a field holding at most `max_length` characters. It ends between clusters,
 /// so a character drawn as one with the next is kept or cut with it.
-pub(super) fn fitting<'a>(
-    text: &str,
-    replaced: Range<usize>,
-    inserted: &'a str,
-    max_length: Option<usize>,
-) -> &'a str {
+pub(super) fn fitting<'a>(text: &str, replaced: Range<usize>, inserted: &'a str, max_length: Option<usize>) -> &'a str {
     let Some(max_length) = max_length else {
         return inserted;
     };
@@ -105,9 +100,7 @@ pub(super) fn line_start(text: &str, offset: usize) -> usize {
 }
 
 pub(super) fn line_end(text: &str, offset: usize) -> usize {
-    text[offset..]
-        .find('\n')
-        .map_or(text.len(), |at| offset + at)
+    text[offset..].find('\n').map_or(text.len(), |at| offset + at)
 }
 
 pub(super) fn vertical_offset(text: &str, offset: usize, down: bool) -> usize {

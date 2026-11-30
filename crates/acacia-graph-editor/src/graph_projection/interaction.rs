@@ -3,11 +3,7 @@ use super::*;
 /// Pick the nearest projected cubic wire within `tolerance` canvas pixels.
 /// Sampling is deterministic and sufficiently dense for the compact editor
 /// curves; stable edge id breaks an exact-distance tie.
-pub(crate) fn graph_wire_at(
-    wires: &[GraphWireProjection],
-    point: [f32; 2],
-    tolerance: f32,
-) -> Option<EdgeId> {
+pub(crate) fn graph_wire_at(wires: &[GraphWireProjection], point: [f32; 2], tolerance: f32) -> Option<EdgeId> {
     let tolerance_sq = tolerance.max(0.0).powi(2);
     wires
         .iter()
@@ -15,23 +11,13 @@ pub(crate) fn graph_wire_at(
             let mut previous = wire.start;
             let mut best = f32::INFINITY;
             for step in 1..=24 {
-                let current = cubic_point(
-                    wire.start,
-                    wire.control_a,
-                    wire.control_b,
-                    wire.end,
-                    step as f32 / 24.0,
-                );
+                let current = cubic_point(wire.start, wire.control_a, wire.control_b, wire.end, step as f32 / 24.0);
                 best = best.min(point_segment_distance_sq(point, previous, current));
                 previous = current;
             }
             (best <= tolerance_sq).then_some((best, wire.id))
         })
-        .min_by(|(distance_a, id_a), (distance_b, id_b)| {
-            distance_a
-                .total_cmp(distance_b)
-                .then_with(|| id_a.cmp(id_b))
-        })
+        .min_by(|(distance_a, id_a), (distance_b, id_b)| distance_a.total_cmp(distance_b).then_with(|| id_a.cmp(id_b)))
         .map(|(_, id)| id)
 }
 
@@ -109,10 +95,7 @@ pub(crate) fn graph_node_at(
 }
 
 /// The card covering the point, the one painted last when they overlap.
-pub(crate) fn graph_edge_panel_at(
-    panels: &[(EdgeId, GraphRect)],
-    point: [f32; 2],
-) -> Option<EdgeId> {
+pub(crate) fn graph_edge_panel_at(panels: &[(EdgeId, GraphRect)], point: [f32; 2]) -> Option<EdgeId> {
     panels
         .iter()
         .rev()
@@ -157,10 +140,7 @@ where
 }
 
 fn rect_contains(rect: &GraphRect, point: [f32; 2]) -> bool {
-    point[0] >= rect.x
-        && point[0] <= rect.x + rect.width
-        && point[1] >= rect.y
-        && point[1] <= rect.y + rect.height
+    point[0] >= rect.x && point[0] <= rect.x + rect.width && point[1] >= rect.y && point[1] <= rect.y + rect.height
 }
 
 /// Every top-level canvas element whose rect intersects the marquee `band`, in
@@ -219,10 +199,7 @@ pub struct GraphCreateCandidate<'a> {
 /// the passthrough case: every index in source order, so the popover shows the
 /// full categorized list unchanged. Pure and UI-free, so it is unit-testable
 /// without any UI or editor state.
-pub fn rank_graph_create_options(
-    candidates: &[GraphCreateCandidate<'_>],
-    filter: &str,
-) -> Vec<usize> {
+pub fn rank_graph_create_options(candidates: &[GraphCreateCandidate<'_>], filter: &str) -> Vec<usize> {
     let needle = filter.trim().to_lowercase();
     if needle.is_empty() {
         return (0..candidates.len()).collect();
@@ -321,13 +298,9 @@ pub fn graph_drag_snap(
     let x_align = axis_alignment(desired[0], dragged_rect.width, &others, threshold, |rect| {
         (rect.x, rect.x + rect.width)
     });
-    let y_align = axis_alignment(
-        desired[1],
-        dragged_rect.height,
-        &others,
-        threshold,
-        |rect| (rect.y, rect.y + rect.height),
-    );
+    let y_align = axis_alignment(desired[1], dragged_rect.height, &others, threshold, |rect| {
+        (rect.y, rect.y + rect.height)
+    });
 
     let snapped_x = x_align
         .as_ref()
@@ -459,8 +432,7 @@ fn point_segment_distance_sq(point: [f32; 2], start: [f32; 2], end: [f32; 2]) ->
     if length_sq <= f32::EPSILON {
         return (point[0] - start[0]).powi(2) + (point[1] - start[1]).powi(2);
     }
-    let t = (((point[0] - start[0]) * segment[0] + (point[1] - start[1]) * segment[1]) / length_sq)
-        .clamp(0.0, 1.0);
+    let t = (((point[0] - start[0]) * segment[0] + (point[1] - start[1]) * segment[1]) / length_sq).clamp(0.0, 1.0);
     let closest = [start[0] + segment[0] * t, start[1] + segment[1] * t];
     (point[0] - closest[0]).powi(2) + (point[1] - closest[1]).powi(2)
 }

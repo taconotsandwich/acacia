@@ -239,11 +239,7 @@ impl StreamDriver {
         options: acacia_audio_codec::stream::buffers::StreamBufferOptions,
     ) -> Result<(), AudioError> {
         options.validate()?;
-        let mut state = self
-            .shared
-            .state
-            .lock()
-            .expect("audio stream configuration");
+        let mut state = self.shared.state.lock().expect("audio stream configuration");
         if self.shared.stopped.load(Ordering::Acquire) {
             return Err(AudioError::CommandQueueFull);
         }
@@ -267,9 +263,7 @@ impl StreamDriver {
         if let Some(buffers) = state.buffers {
             request.configure(buffers)?;
         }
-        self.sender
-            .try_send(request)
-            .map_err(|_| AudioError::CommandQueueFull)
+        self.sender.try_send(request).map_err(|_| AudioError::CommandQueueFull)
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -283,12 +277,7 @@ impl StreamDriver {
     pub fn shutdown(&self) {
         self.shared.stopped.store(true, Ordering::Release);
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(thread) = self
-            .thread
-            .lock()
-            .expect("audio stream worker shutdown")
-            .take()
-        {
+        if let Some(thread) = self.thread.lock().expect("audio stream worker shutdown").take() {
             thread.thread().unpark();
             let _ = thread.join();
         }

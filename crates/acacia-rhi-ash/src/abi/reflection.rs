@@ -14,19 +14,14 @@ pub struct VulkanShaderReflection {
 }
 
 impl VulkanShaderReflection {
-    pub(super) fn validate(
-        &self,
-        shader: &ShaderAbi<VulkanEntryPointExtension>,
-    ) -> Result<(), AshAbiError> {
+    pub(super) fn validate(&self, shader: &ShaderAbi<VulkanEntryPointExtension>) -> Result<(), AshAbiError> {
         if self.payload_digest == [0; 32] || self.entries.len() != shader.entry_points.len() {
             return Err(AshAbiError::new(
                 "Vulkan reflection has no payload digest or mismatched entry count",
             ));
         }
         if !GraphicsFeatures::all().contains(self.required_features) {
-            return Err(AshAbiError::new(
-                "Vulkan reflection requires unknown graphics features",
-            ));
+            return Err(AshAbiError::new("Vulkan reflection requires unknown graphics features"));
         }
         for (entry, reflection) in shader.entry_points.iter().zip(&self.entries) {
             let mut mapped = entry
@@ -44,15 +39,11 @@ impl VulkanShaderReflection {
                 .copied()
                 .eq(reflection.bindings.iter().map(|binding| binding.key))
             {
-                return Err(AshAbiError::new(
-                    "Vulkan reflection bindings differ from the ABI map",
-                ));
+                return Err(AshAbiError::new("Vulkan reflection bindings differ from the ABI map"));
             }
             for binding in &reflection.bindings {
                 if matches!(binding.array, ShaderBindingArray::Fixed(0)) {
-                    return Err(AshAbiError::new(
-                        "Vulkan reflection has an empty binding array",
-                    ));
+                    return Err(AshAbiError::new("Vulkan reflection has an empty binding array"));
                 }
                 let mapping = entry
                     .extension
@@ -63,30 +54,21 @@ impl VulkanShaderReflection {
                             && mapping.descriptor_binding == binding.key.binding
                     })
                     .expect("reflected binding is mapped");
-                let requirement =
-                    entry
-                        .extension
-                        .buffer_binding_requirements
-                        .iter()
-                        .find(|required| {
-                            required.group == mapping.group && required.binding == mapping.binding
-                        });
+                let requirement = entry
+                    .extension
+                    .buffer_binding_requirements
+                    .iter()
+                    .find(|required| required.group == mapping.group && required.binding == mapping.binding);
                 match (binding.ty, requirement) {
                     (ShaderBindingType::Buffer { minimum_size, .. }, Some(required))
                         if minimum_size == required.minimum_size => {}
                     (ShaderBindingType::Buffer { .. }, _) | (_, Some(_)) => {
-                        return Err(AshAbiError::new(
-                            "Vulkan reflection buffer size differs from the ABI",
-                        ));
+                        return Err(AshAbiError::new("Vulkan reflection buffer size differs from the ABI"));
                     }
                     _ => {}
                 }
             }
-            if reflection
-                .sampling_pairs
-                .windows(2)
-                .any(|pair| pair[0] >= pair[1])
-            {
+            if reflection.sampling_pairs.windows(2).any(|pair| pair[0] >= pair[1]) {
                 return Err(AshAbiError::new("Vulkan sampling pairs are not canonical"));
             }
             for pair in &reflection.sampling_pairs {
@@ -97,29 +79,23 @@ impl VulkanShaderReflection {
                         .find(|binding| binding.key == key)
                         .map(|binding| binding.ty)
                 };
-                if !matches!(
-                    binding_type(pair.texture),
-                    Some(ShaderBindingType::Texture { .. })
-                ) || !matches!(
-                    binding_type(pair.sampler),
-                    Some(ShaderBindingType::Sampler { .. })
-                ) {
-                    return Err(AshAbiError::new(
-                        "Vulkan sampling pair references invalid bindings",
-                    ));
+                if !matches!(binding_type(pair.texture), Some(ShaderBindingType::Texture { .. }))
+                    || !matches!(binding_type(pair.sampler), Some(ShaderBindingType::Sampler { .. }))
+                {
+                    return Err(AshAbiError::new("Vulkan sampling pair references invalid bindings"));
                 }
             }
             for locations in [&reflection.interface.inputs, &reflection.interface.outputs] {
-                if locations.windows(2).any(|pair| {
-                    (pair[0].location, pair[0].blend_src) >= (pair[1].location, pair[1].blend_src)
-                }) || locations.iter().any(|location| {
-                    !(1..=4).contains(&location.ty.components)
-                        || !matches!(location.ty.scalar.width, 2 | 4 | 8)
-                        || location.blend_src.is_some_and(|source| source > 1)
-                }) {
-                    return Err(AshAbiError::new(
-                        "Vulkan reflected stage locations are invalid",
-                    ));
+                if locations
+                    .windows(2)
+                    .any(|pair| (pair[0].location, pair[0].blend_src) >= (pair[1].location, pair[1].blend_src))
+                    || locations.iter().any(|location| {
+                        !(1..=4).contains(&location.ty.components)
+                            || !matches!(location.ty.scalar.width, 2 | 4 | 8)
+                            || location.blend_src.is_some_and(|source| source > 1)
+                    })
+                {
+                    return Err(AshAbiError::new("Vulkan reflected stage locations are invalid"));
                 }
             }
         }

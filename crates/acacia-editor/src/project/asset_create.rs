@@ -6,9 +6,7 @@ use crate::state::EditorState;
 
 use super::data_types::package_editor_of_data_type;
 use super::paths::open_project_dir_from_state;
-use super::{
-    EditorProjectError, import_project_asset, load_data_asset_manifest, normalize_asset_stem,
-};
+use super::{EditorProjectError, import_project_asset, load_data_asset_manifest, normalize_asset_stem};
 
 /// Create an unlit material asset at `assets/materials/<name>.acaciadata` with
 /// the given base color and import it so it loads at runtime. Returns the new
@@ -24,9 +22,7 @@ pub fn create_material_asset(
     let relative_path = format!("assets/materials/{stem}.acaciadata");
     let material_path = project_dir.join(&relative_path);
     if material_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(
-            material_path.display().to_string(),
-        ));
+        return Err(EditorProjectError::AssetPathExists(material_path.display().to_string()));
     }
     if let Some(parent) = material_path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -76,9 +72,7 @@ pub fn create_data_asset(
     let relative_path = format!("assets/data/{stem}.acaciadata");
     let data_path = project_dir.join(&relative_path);
     if data_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(
-            data_path.display().to_string(),
-        ));
+        return Err(EditorProjectError::AssetPathExists(data_path.display().to_string()));
     }
     if let Some(parent) = data_path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -91,10 +85,7 @@ pub fn create_data_asset(
             return Err(err);
         }
     };
-    state.report_info(
-        format!("Created {} data asset {stem}.", schema.name),
-        "assets",
-    );
+    state.report_info(format!("Created {} data asset {stem}.", schema.name), "assets");
     Ok((relative_path, asset_id))
 }
 
@@ -129,10 +120,9 @@ fn default_field_toml(ty: &acacia_api_desc::FieldType) -> Option<String> {
         FieldType::Bool => "false".to_string(),
         FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => "0".to_string(),
         FieldType::F32 | FieldType::F64 => "0.0".to_string(),
-        FieldType::String
-        | FieldType::AssetRef { .. }
-        | FieldType::EntityRef
-        | FieldType::ComponentRef { .. } => "\"\"".to_string(),
+        FieldType::String | FieldType::AssetRef { .. } | FieldType::EntityRef | FieldType::ComponentRef { .. } => {
+            "\"\"".to_string()
+        }
         FieldType::Reference { .. } => return None,
         FieldType::Vec2 => "[0.0, 0.0]".to_string(),
         FieldType::Vec3 => "[0.0, 0.0, 0.0]".to_string(),

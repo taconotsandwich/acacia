@@ -24,10 +24,7 @@ pub(super) fn nearest_mesh(
     // releasing the world borrow before we query transforms below.
     let mut candidates = Vec::new();
     world.for_each_instance::<MeshFilter3D>(Active, |entity, filter| {
-        if overlays.gizmo_axes.contains(&entity)
-            || overlays.gizmo_tips.contains(&entity)
-            || entity == overlays.grid
-        {
+        if overlays.gizmo_axes.contains(&entity) || overlays.gizmo_tips.contains(&entity) || entity == overlays.grid {
             return;
         }
         if let Some(mesh) = filter.mesh.get() {
@@ -83,21 +80,9 @@ fn ray_aabb(origin: Vec3, dir: Vec3, min: Vec3, max: Vec3) -> Option<f32> {
     // 1/0 -> infinity is intentional: a zero-component direction never enters
     // that slab, and the min/max below collapse it to a clean miss/hit.
     let inv = Vec3::new(
-        if dir.x != 0.0 {
-            1.0 / dir.x
-        } else {
-            f32::INFINITY
-        },
-        if dir.y != 0.0 {
-            1.0 / dir.y
-        } else {
-            f32::INFINITY
-        },
-        if dir.z != 0.0 {
-            1.0 / dir.z
-        } else {
-            f32::INFINITY
-        },
+        if dir.x != 0.0 { 1.0 / dir.x } else { f32::INFINITY },
+        if dir.y != 0.0 { 1.0 / dir.y } else { f32::INFINITY },
+        if dir.z != 0.0 { 1.0 / dir.z } else { f32::INFINITY },
     );
     let t1 = (min - origin) * inv;
     let t2 = (max - origin) * inv;

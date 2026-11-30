@@ -13,18 +13,9 @@ fn the_budget_divides_the_hosts_threads_between_the_decoders_it_expects() {
 /// oversubscribes rather than refusing to play.
 #[test]
 fn a_host_too_small_to_share_still_gives_every_decoder_one_thread() {
-    assert_eq!(
-        DecodeBudget::with_threads(2, 4).threads_per_decoder().get(),
-        1
-    );
-    assert_eq!(
-        DecodeBudget::with_threads(0, 4).threads_per_decoder().get(),
-        1
-    );
-    assert_eq!(
-        DecodeBudget::with_threads(4, 0).threads_per_decoder().get(),
-        4
-    );
+    assert_eq!(DecodeBudget::with_threads(2, 4).threads_per_decoder().get(), 1);
+    assert_eq!(DecodeBudget::with_threads(0, 4).threads_per_decoder().get(), 1);
+    assert_eq!(DecodeBudget::with_threads(4, 0).threads_per_decoder().get(), 4);
 }
 
 #[test]
@@ -37,9 +28,7 @@ fn reservations_are_counted_and_returned_when_they_drop() {
     assert_eq!(budget.live_decoders(), DecodeBudget::MAX_DECODERS);
     assert_eq!(held[0].threads().get(), 4);
 
-    let full = budget
-        .reserve()
-        .expect_err("one past the cap has nowhere to go");
+    let full = budget.reserve().expect_err("one past the cap has nowhere to go");
     assert!(matches!(full, VideoError::Capacity(_)), "{full:?}");
 
     held.pop();
@@ -56,10 +45,7 @@ fn a_full_budget_reports_both_numbers() {
         .map(|_| budget.reserve().expect("room"))
         .collect::<Vec<_>>();
     let message = budget.reserve().expect_err("full").to_string();
-    assert!(
-        message.contains(&DecodeBudget::MAX_DECODERS.to_string()),
-        "{message}"
-    );
+    assert!(message.contains(&DecodeBudget::MAX_DECODERS.to_string()), "{message}");
     assert!(message.contains("thread"), "{message}");
 }
 

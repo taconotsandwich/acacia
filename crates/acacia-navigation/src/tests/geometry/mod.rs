@@ -24,12 +24,7 @@ fn contour_area(contour: &[Vec2]) -> f32 {
 }
 
 fn polygon_area(polygon: &PolygonWithHoles) -> f32 {
-    contour_area(&polygon.outer).abs()
-        - polygon
-            .holes
-            .iter()
-            .map(|hole| contour_area(hole).abs())
-            .sum::<f32>()
+    contour_area(&polygon.outer).abs() - polygon.holes.iter().map(|hole| contour_area(hole).abs()).sum::<f32>()
 }
 
 fn total_area(polygons: &[PolygonWithHoles]) -> f32 {
@@ -40,8 +35,7 @@ fn is_reflex(contour: &[Vec2]) -> bool {
     contour.iter().enumerate().any(|(index, point)| {
         let previous = contour[(index + contour.len() - 1) % contour.len()];
         let next = contour[(index + 1) % contour.len()];
-        (point.x - previous.x) * (next.y - point.y) - (point.y - previous.y) * (next.x - point.x)
-            < 0.0
+        (point.x - previous.x) * (next.y - point.y) - (point.y - previous.y) * (next.x - point.x) < 0.0
     })
 }
 
@@ -57,10 +51,7 @@ fn union_keeps_a_concave_outline() {
 
 #[test]
 fn subtraction_preserves_a_clockwise_hole() {
-    let polygons = subtract(
-        &[rectangle(0.0, 0.0, 10.0, 10.0)],
-        &[rectangle(3.0, 3.0, 7.0, 7.0)],
-    );
+    let polygons = subtract(&[rectangle(0.0, 0.0, 10.0, 10.0)], &[rectangle(3.0, 3.0, 7.0, 7.0)]);
 
     assert_eq!(polygons.len(), 1);
     assert_eq!(polygons[0].holes.len(), 1);
@@ -106,16 +97,8 @@ fn stroking_a_polyline_adds_round_end_caps() {
     let polygons = stroke_polyline(&[point(0.0, 0.0), point(4.0, 0.0)], 1.0);
 
     assert_eq!(polygons.len(), 1);
-    let min_x = polygons[0]
-        .outer
-        .iter()
-        .map(|point| point.x)
-        .min_by(f32::total_cmp);
-    let max_x = polygons[0]
-        .outer
-        .iter()
-        .map(|point| point.x)
-        .max_by(f32::total_cmp);
+    let min_x = polygons[0].outer.iter().map(|point| point.x).min_by(f32::total_cmp);
+    let max_x = polygons[0].outer.iter().map(|point| point.x).max_by(f32::total_cmp);
     assert_eq!(min_x, Some(-1023.0 / 1024.0));
     assert_eq!(max_x, Some(5119.0 / 1024.0));
 }
@@ -129,10 +112,7 @@ fn convex_partition_obeys_the_vertex_cap_for_a_concave_shape() {
     assert!(polygons.iter().all(|polygon| polygon.len() <= 3));
     assert!(polygons.iter().all(|polygon| contour_area(polygon) > 0.0));
     assert_eq!(
-        polygons
-            .iter()
-            .map(|polygon| contour_area(polygon))
-            .sum::<f32>(),
+        polygons.iter().map(|polygon| contour_area(polygon)).sum::<f32>(),
         total_area(&shape)
     );
 }
@@ -141,24 +121,13 @@ fn convex_partition_obeys_the_vertex_cap_for_a_concave_shape() {
 fn convex_partition_preserves_holes() {
     let shape = PolygonWithHoles {
         outer: rectangle(0.0, 0.0, 10.0, 10.0).outer,
-        holes: vec![vec![
-            point(3.0, 3.0),
-            point(3.0, 7.0),
-            point(7.0, 7.0),
-            point(7.0, 3.0),
-        ]],
+        holes: vec![vec![point(3.0, 3.0), point(3.0, 7.0), point(7.0, 7.0), point(7.0, 3.0)]],
     };
     let polygons = convex_partition(&[shape], 3);
 
     assert!(polygons.iter().all(|polygon| polygon.len() <= 3));
     assert!(polygons.iter().all(|polygon| contour_area(polygon) > 0.0));
-    assert_eq!(
-        polygons
-            .iter()
-            .map(|polygon| contour_area(polygon))
-            .sum::<f32>(),
-        84.0
-    );
+    assert_eq!(polygons.iter().map(|polygon| contour_area(polygon)).sum::<f32>(), 84.0);
 }
 
 #[test]
@@ -170,9 +139,6 @@ fn geometry_results_are_deterministic_across_runs() {
 
     for _ in 0..8 {
         assert_eq!(subtract(&subject, &clip), expected_difference);
-        assert_eq!(
-            convex_partition(&expected_difference, 4),
-            expected_partition
-        );
+        assert_eq!(convex_partition(&expected_difference, 4), expected_partition);
     }
 }

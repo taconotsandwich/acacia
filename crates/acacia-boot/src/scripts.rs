@@ -5,19 +5,17 @@ use alloc::vec::Vec;
 use acacia_app::{App, AppExit, ApplicationSignal, ApplicationSignalCursor};
 use acacia_ecs::{IncludeInactive, Resource, World};
 use acacia_script_rs::{
-    Callback, EventAccessRegistry, NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE,
-    NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE,
-    NativeDataRegistry, NativeScriptRegistry, ResourceAccessRegistry,
-    attach_pending_native_scripts, install_declared_script_nodes,
+    Callback, EventAccessRegistry, NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
+    NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE, NativeDataRegistry, NativeScriptRegistry,
+    ResourceAccessRegistry, attach_pending_native_scripts, install_declared_script_nodes,
     install_native_script_activity_observer, install_native_script_teardown_observer,
-    native_script_application_signal_key, native_script_fixed_update_key,
-    native_script_late_update_key, native_script_update_key, register_linked_native,
-    register_script_components, resolve_script_access, run_native_application_signal,
-    run_native_fixed_update, run_native_late_update, run_native_update,
+    native_script_application_signal_key, native_script_fixed_update_key, native_script_late_update_key,
+    native_script_update_key, register_linked_native, register_script_components, resolve_script_access,
+    run_native_application_signal, run_native_fixed_update, run_native_late_update, run_native_update,
 };
 use acacia_script_time::schedule_sets::{
-    NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET,
-    NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
+    NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET,
+    NATIVE_SCRIPTS_UPDATE_SET,
 };
 use acacia_script_time::time::{TimeResource, install_script_time};
 use {
@@ -52,8 +50,7 @@ pub fn wire_scripts(app: &mut App) -> Result<(), BootError> {
 
     let data_handle = Arc::new(data_registry);
     if registry.is_empty() {
-        app.world
-            .insert_resource(NativeDataRegistryHandle(data_handle));
+        app.world.insert_resource(NativeDataRegistryHandle(data_handle));
         ensure_attach_failures(&mut app.world);
         return Ok(());
     }
@@ -76,12 +73,10 @@ pub fn wire_scripts(app: &mut App) -> Result<(), BootError> {
         .merge(&native_reference_fields)
         .map_err(BootError::Scripts)?;
 
-    register_script_components(&mut app.world, &mut registry)
-        .map_err(|error| BootError::Scripts(error.to_string()))?;
+    register_script_components(&mut app.world, &mut registry).map_err(|error| BootError::Scripts(error.to_string()))?;
     registry.set_resource_access(build_resource_access_registry());
     registry.set_event_access(build_event_access_registry());
-    resolve_script_access(&app.world, &mut registry)
-        .map_err(|error| BootError::Scripts(error.to_string()))?;
+    resolve_script_access(&app.world, &mut registry).map_err(|error| BootError::Scripts(error.to_string()))?;
     app.world.insert_resource(reference_fields);
 
     install_script_time(app);
@@ -92,10 +87,8 @@ pub fn wire_scripts(app: &mut App) -> Result<(), BootError> {
     install_native_script_activity_observer(&mut app.world, handle.clone());
     install_lifecycle_systems(app, &handle);
     acacia_script_rs::behavior::install_behavior_systems(&mut app.schedule, handle.clone());
-    app.world
-        .insert_resource(NativeScriptRegistryHandle(handle));
-    app.world
-        .insert_resource(NativeDataRegistryHandle(data_handle));
+    app.world.insert_resource(NativeScriptRegistryHandle(handle));
+    app.world.insert_resource(NativeDataRegistryHandle(data_handle));
     ensure_attach_failures(&mut app.world);
     Ok(())
 }
@@ -191,12 +184,7 @@ pub fn route_pending_scripts(world: &mut World) {
         for failure in report.failures {
             record_failure(
                 world,
-                alloc::format!(
-                    "{} on entity {:?}: {:?}",
-                    failure.script,
-                    failure.entity,
-                    failure.error
-                ),
+                alloc::format!("{} on entity {:?}: {:?}", failure.script, failure.entity, failure.error),
             );
         }
     }
@@ -204,9 +192,7 @@ pub fn route_pending_scripts(world: &mut World) {
     let mut unknown = Vec::new();
     world.for_each_component::<PendingScriptFields>(IncludeInactive, |entity, pending| {
         for name in pending.scripts.keys() {
-            unknown.push(alloc::format!(
-                "unknown authored script '{name}' on entity {entity:?}"
-            ));
+            unknown.push(alloc::format!("unknown authored script '{name}' on entity {entity:?}"));
         }
     });
     unknown.sort();

@@ -33,9 +33,7 @@ impl CommandSink {
         send_command(
             &self.sender,
             &self.diagnostics,
-            self.runtime
-                .as_ref()
-                .map(|control| control.generation.as_ref()),
+            self.runtime.as_ref().map(|control| control.generation.as_ref()),
             self.generation,
             &self.clock,
             self.capture.as_ref(),
@@ -84,18 +82,13 @@ pub fn send_uncaptured(
     command: AudioCommand,
 ) -> Result<(), AudioCommand> {
     match sender {
-        AudioCommandSender::Direct(sender) => {
-            sender.try_send(command).map_err(|error| error.into_inner())
-        }
+        AudioCommandSender::Direct(sender) => sender.try_send(command).map_err(|error| error.into_inner()),
         AudioCommandSender::Runtime(sender) => {
             if runtime.is_some_and(|control| control.load(Ordering::Acquire) != generation) {
                 return Err(command);
             }
             sender
-                .try_send(RuntimeAudioCommand {
-                    generation,
-                    command,
-                })
+                .try_send(RuntimeAudioCommand { generation, command })
                 .map_err(|error| error.command)
         }
     }
@@ -104,6 +97,5 @@ pub fn send_uncaptured(
 #[derive(Clone)]
 pub struct RuntimeCommandControl {
     pub generation: Arc<AtomicU64>,
-    pub keepalive:
-        Arc<dyn std::any::Any + Send + Sync + std::panic::UnwindSafe + std::panic::RefUnwindSafe>,
+    pub keepalive: Arc<dyn std::any::Any + Send + Sync + std::panic::UnwindSafe + std::panic::RefUnwindSafe>,
 }

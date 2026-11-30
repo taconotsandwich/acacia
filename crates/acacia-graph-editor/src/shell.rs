@@ -109,9 +109,9 @@ impl Graph {
             self.edit_target = None;
         }
         let cancelled = self.input.observe(snapshot, frames, session, changed, now);
-        let edit_cancelled =
-            self.editing
-                .observe(snapshot, session, bounds[2] <= 0.0 || bounds[3] <= 0.0);
+        let edit_cancelled = self
+            .editing
+            .observe(snapshot, session, bounds[2] <= 0.0 || bounds[3] <= 0.0);
         let slider_cancelled = self.sliders.observe(
             snapshot,
             frames,
@@ -119,9 +119,9 @@ impl Graph {
             session,
             bounds[2] <= 0.0 || bounds[3] <= 0.0,
         );
-        let plane_changed =
-            self.plane
-                .observe(snapshot, frames, elements, session, &mut self.input.access);
+        let plane_changed = self
+            .plane
+            .observe(snapshot, frames, elements, session, &mut self.input.access);
         changed || cancelled || edit_cancelled || slider_cancelled || plane_changed
     }
 
@@ -139,12 +139,7 @@ impl Graph {
                 position,
             });
         let owner = self.menus.owner.clone();
-        let wire_source = self
-            .input
-            .preview
-            .wire
-            .as_ref()
-            .map(|wire| wire.source.clone());
+        let wire_source = self.input.preview.wire.as_ref().map(|wire| wire.source.clone());
         let Some(frame) = session.graph_frame(owner, node, wire_source) else {
             self.panel = None;
             self.error.clear();
@@ -256,11 +251,7 @@ impl ShellPanel for Graph {
         Graph::keyboard(self, frames, windows, snapshot, session)
     }
 
-    fn command(
-        &mut self,
-        action: acacia_ui_api::UiActionId,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    fn command(&mut self, action: acacia_ui_api::UiActionId, session: &SessionHandle) -> Option<Result<(), String>> {
         Graph::command(self, action, session)
     }
 
@@ -288,12 +279,7 @@ impl ShellPanel for Graph {
         (popup == CONTEXT).then(|| self.native_menu_position())
     }
 
-    fn choose_context(
-        &mut self,
-        popup: &str,
-        command: &str,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    fn choose_context(&mut self, popup: &str, command: &str, session: &SessionHandle) -> Option<Result<(), String>> {
         (popup == CONTEXT).then(|| self.native_menu_action(popup, command, session))
     }
 

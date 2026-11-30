@@ -29,11 +29,9 @@ pub fn build_packaged_project_tests(
     deadline: Instant,
 ) -> Result<TestPlayerBuild, CliError> {
     let check = || {
-        acacia_process_supervisor::check_cancellation(
-            "build packaged project tests",
-            Some(deadline),
-            &|| canceled.load(std::sync::atomic::Ordering::Acquire),
-        )
+        acacia_process_supervisor::check_cancellation("build packaged project tests", Some(deadline), &|| {
+            canceled.load(std::sync::atomic::Ordering::Acquire)
+        })
     };
     check()?;
     let TestPlayerBuildOptions {
@@ -47,8 +45,7 @@ pub fn build_packaged_project_tests(
             target.as_str()
         )));
     }
-    let mut context =
-        BuildContext::new_with_host(project, profile, target, options.host.as_deref())?;
+    let mut context = BuildContext::new_with_host(project, profile, target, options.host.as_deref())?;
     if context.host_kind().is_no_std() {
         return Err(CliError::Other(
             "Player tests require a standard-library application host".into(),
@@ -133,11 +130,9 @@ fn lock_build(
     deadline: Instant,
     canceled: &Arc<AtomicBool>,
 ) -> Result<acacia_file_lock::FileLock, CliError> {
-    acacia_process_supervisor::check_cancellation(
-        "lock Player test build",
-        Some(deadline),
-        &|| canceled.load(std::sync::atomic::Ordering::Acquire),
-    )?;
+    acacia_process_supervisor::check_cancellation("lock Player test build", Some(deadline), &|| {
+        canceled.load(std::sync::atomic::Ordering::Acquire)
+    })?;
     std::fs::create_dir_all(directory)?;
     let file = std::fs::OpenOptions::new()
         .create(true)

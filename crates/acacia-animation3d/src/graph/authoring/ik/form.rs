@@ -5,9 +5,7 @@
 //! `<property>/<index>/<field>` and, for an axis limit,
 //! `<property>/<index>/<field>/<part>`. Property keys hold no `/`.
 
-use acacia_graph::{
-    DescriptorKey, GraphListValue, GraphMapValue, GraphNode, GraphValue, VariableId, descriptor,
-};
+use acacia_graph::{DescriptorKey, GraphListValue, GraphMapValue, GraphNode, GraphValue, VariableId, descriptor};
 
 use super::super::keys::AnimationGraphDescriptorKeys as Keys;
 use super::super::values::property;
@@ -83,26 +81,12 @@ pub struct IkPropertyEdit {
 pub fn ik_rows(node: &GraphNode) -> Vec<IkRow> {
     let mut rows = Vec::new();
     for field in fields(node.kind.key.as_str()) {
-        push_field(
-            &mut rows,
-            *field,
-            property(node, field.key),
-            field.key,
-            "",
-            0,
-        );
+        push_field(&mut rows, *field, property(node, field.key), field.key, "", 0);
     }
     rows
 }
 
-fn push_field(
-    rows: &mut Vec<IkRow>,
-    field: Field,
-    value: Option<&GraphValue>,
-    path: &str,
-    prefix: &str,
-    depth: u8,
-) {
+fn push_field(rows: &mut Vec<IkRow>, field: Field, value: Option<&GraphValue>, path: &str, prefix: &str, depth: u8) {
     let title = format!("{prefix}{}", field.label);
     let row = |kind, text: String| IkRow {
         path: path.to_owned(),
@@ -123,11 +107,7 @@ fn push_field(
             let is_bone = !matches!(field.spec, Spec::Numbers);
             let chain = matches!(field.spec, Spec::Chain);
             let count = if chain { 3 } else { values.len() };
-            let heading = if chain {
-                IkRowKind::Item
-            } else {
-                IkRowKind::List
-            };
+            let heading = if chain { IkRowKind::Item } else { IkRowKind::List };
             rows.push(row(heading, String::new()));
             for index in 0..count {
                 let item = values.get(index);
@@ -143,11 +123,7 @@ fn push_field(
                     path: format!("{path}/{index}"),
                     title: format!("{title} {label}"),
                     label,
-                    kind: if is_bone {
-                        IkRowKind::Bone
-                    } else {
-                        IkRowKind::Number
-                    },
+                    kind: if is_bone { IkRowKind::Bone } else { IkRowKind::Number },
                     depth: depth + 1,
                     value: scalar_text(item),
                     removable: !chain,
@@ -238,8 +214,7 @@ fn push_field(
             rows.push(row(IkRowKind::Toggle, text));
         }
         Spec::Choice(choices) => {
-            let text =
-                value.map_or_else(|| choices[0].to_owned(), |value| scalar_text(Some(value)));
+            let text = value.map_or_else(|| choices[0].to_owned(), |value| scalar_text(Some(value)));
             rows.push(row(IkRowKind::Choice(choices), text));
         }
         Spec::Vector => {
@@ -330,12 +305,7 @@ fn field_default(spec: Spec) -> Option<GraphValue> {
     }
 }
 
-fn set(
-    value: &mut Option<GraphValue>,
-    spec: Spec,
-    rest: &[&str],
-    text: &str,
-) -> Result<(), String> {
+fn set(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str], text: &str) -> Result<(), String> {
     match (spec, rest) {
         (Spec::Bones | Spec::Chain | Spec::Numbers, [index]) => {
             let chain = matches!(spec, Spec::Chain);
@@ -362,11 +332,7 @@ fn set(
             let GraphValue::Map(map) = values.get_mut(index).ok_or(STALE)? else {
                 return Err(STALE.to_owned());
             };
-            let field = record
-                .fields
-                .iter()
-                .find(|item| item.key == *field)
-                .ok_or(STALE)?;
+            let field = record.fields.iter().find(|item| item.key == *field).ok_or(STALE)?;
             let mut slot = map.values.get(field.key).cloned();
             set(&mut slot, field.spec, rest, text)?;
             // Lowering needs every value field present; a cleared one starts over.
@@ -387,8 +353,7 @@ fn set(
             let map = limit_map(value)?;
             map.insert("kind".to_owned(), GraphValue::String(text.to_owned()));
             if text == "limited" {
-                map.entry("min".to_owned())
-                    .or_insert(GraphValue::F64(-45.0));
+                map.entry("min".to_owned()).or_insert(GraphValue::F64(-45.0));
                 map.entry("max".to_owned()).or_insert(GraphValue::F64(45.0));
             }
             Ok(())
@@ -406,9 +371,7 @@ fn set(
     }
 }
 
-fn limit_map(
-    value: &mut Option<GraphValue>,
-) -> Result<&mut std::collections::BTreeMap<String, GraphValue>, String> {
+fn limit_map(value: &mut Option<GraphValue>) -> Result<&mut std::collections::BTreeMap<String, GraphValue>, String> {
     let value = value.get_or_insert_with(|| {
         GraphValue::Map(GraphMapValue {
             value_type: descriptor(Keys::TYPE_FLOAT).expect("static animation type"),
@@ -454,10 +417,7 @@ fn parse(spec: Spec, text: &str) -> Result<Option<GraphValue>, String> {
             return Err(format!("Choose one of {}.", choices.join(", ")));
         }
         Spec::Vector => {
-            let parts: Vec<&str> = text
-                .split([',', ' '])
-                .filter(|part| !part.is_empty())
-                .collect();
+            let parts: Vec<&str> = text.split([',', ' ']).filter(|part| !part.is_empty()).collect();
             let [x, y, z] = parts.as_slice() else {
                 return Err("Enter three numbers.".to_owned());
             };

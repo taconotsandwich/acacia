@@ -22,11 +22,7 @@ fn default_selection_controls_subsequent_plays_and_can_be_cleared() {
         })
         .unwrap();
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
-    let play = |world: &mut acacia_ecs::World| {
-        world
-            .resource_mut::<AudioState>()
-            .play(&clip, &PlayOptions::default())
-    };
+    let play = |world: &mut acacia_ecs::World| world.resource_mut::<AudioState>().play(&clip, &PlayOptions::default());
     enter_world(&mut world, |scope| {
         let name = "custom-耳";
         assert_eq!(

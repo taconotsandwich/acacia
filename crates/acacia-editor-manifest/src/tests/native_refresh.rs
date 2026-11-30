@@ -15,9 +15,7 @@ fn an_unbuilt_project_preserves_metadata_without_resolving_plugin_sources() {
     }
     assert_eq!(
         refresh_native_script_manifest(project.path()).unwrap(),
-        NativeScriptManifestRefresh::NotBuilt {
-            plugin: "game".into()
-        }
+        NativeScriptManifestRefresh::NotBuilt { plugin: "game".into() }
     );
     for name in [native_manifest::FILE_NAME, native_manifest::DATA_FILE_NAME] {
         assert_eq!(
@@ -52,11 +50,7 @@ fn an_unbuilt_project_whose_plugins_name_no_script_api_reports_nothing_to_wait_f
     .unwrap();
     let scripts = project.path().join(SCRIPTS_DIR);
     std::fs::create_dir_all(&scripts).unwrap();
-    std::fs::write(
-        scripts.join(native_manifest::FILE_NAME),
-        "previous metadata",
-    )
-    .unwrap();
+    std::fs::write(scripts.join(native_manifest::FILE_NAME), "previous metadata").unwrap();
 
     assert_eq!(
         refresh_native_script_manifest(project.path()).unwrap(),

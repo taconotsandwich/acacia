@@ -64,10 +64,7 @@ fn tick_resolution_coalesces_subsample_ticks_and_handles_large_clocks() {
     clock.set_ticks_per_quarter_note(u16::MAX).unwrap();
     for frames in [1, 10_000, 1_000_000] {
         dsp.advance(frames);
-        assert_eq!(
-            clock.quantize(Quantization::NextTick),
-            dsp.current_samples()
-        );
+        assert_eq!(clock.quantize(Quantization::NextTick), dsp.current_samples());
     }
     clock.set_bpm(1_440_000.0).unwrap();
     dsp.advance(u64::MAX - dsp.current_samples() - 4096);

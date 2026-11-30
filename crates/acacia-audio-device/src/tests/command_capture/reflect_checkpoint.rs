@@ -12,11 +12,7 @@ use acacia_audio_spatial::spatial::rooms::emitters::VoiceEmitter;
 use acacia_audio_spatial::{schema::MultiPositionEmitter, schema::MultiPositionMode};
 
 fn capture(scene: &Scene) -> AudioCommandCapture {
-    scene
-        .run
-        .audio
-        .capture_commands(Default::default())
-        .unwrap()
+    scene.run.audio.capture_commands(Default::default()).unwrap()
 }
 
 fn recorded(log: AudioCommandCaptureLog) -> RecordedReflections {
@@ -58,10 +54,7 @@ fn a_capture_mid_tail_replays_the_arrivals_still_on_their_way() {
     let capture = capture(&scene);
     scene.run.samples.clear();
     scene.run.render(frames - middle);
-    let later: Vec<_> = expected
-        .iter()
-        .filter(|arrival| arrival.frame >= middle)
-        .collect();
+    let later: Vec<_> = expected.iter().filter(|arrival| arrival.frame >= middle).collect();
     assert!(later.len() >= 12, "{}", later.len());
     for arrival in later {
         let sample = at(&scene.run.samples, arrival.frame - middle);
@@ -130,10 +123,7 @@ fn a_capture_mid_sum_replays_every_position() {
         mode: MultiPositionMode::MultiSource,
     };
     let placed = VoiceEmitter::placed(&emitter, Vec3::ZERO, Quat::IDENTITY).unwrap();
-    scene
-        .run
-        .audio
-        .set_voice_emitters(HashMap::from([(voice, placed)]));
+    scene.run.audio.set_voice_emitters(HashMap::from([(voice, placed)]));
     scene.run.audio.update_room_paths(&scene.graph);
     scene.update();
     scene.run.render(1_009);
@@ -183,13 +173,9 @@ fn a_record_that_cannot_render_is_refused() {
         record.lines[index].taps[0].target_delay = record.limits.delay_frames as f32 + 1.0;
     }));
     assert!(refused(&|record| record.lines[index].taps[0].level = 1.5));
-    assert!(refused(
-        &|record| record.lines[index].taps[0].target_level = 0.5
-    ));
+    assert!(refused(&|record| record.lines[index].taps[0].target_level = 0.5));
     assert!(refused(&|record| record.lines[index].taps[0].listener = 255));
-    assert!(refused(
-        &|record| record.lines[index].taps[0].filter.gain = 2.0
-    ));
+    assert!(refused(&|record| record.lines[index].taps[0].filter.gain = 2.0));
     assert!(refused(&|record| {
         let more = record.lines[index].taps[0].clone();
         record.lines[index].taps = vec![more; record.limits.taps as usize + 1];

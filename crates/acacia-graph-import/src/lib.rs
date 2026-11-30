@@ -23,9 +23,7 @@ pub struct GraphCompilerPackages {
 /// Registers the authored Graph typed-data importer and the compilers whose
 /// packages are both compiled and enabled for this worker.
 pub fn register(registry: &mut impl ImporterRegistry, packages: GraphCompilerPackages) {
-    registry.register_typed_data(Arc::new(GraphImporter::new(built_in_graph_compilers(
-        packages,
-    ))));
+    registry.register_typed_data(Arc::new(GraphImporter::new(built_in_graph_compilers(packages))));
 }
 
 fn built_in_graph_compilers(packages: GraphCompilerPackages) -> GraphCompilerRegistry {
@@ -64,17 +62,13 @@ fn built_in_graph_compilers(packages: GraphCompilerPackages) -> GraphCompilerReg
         #[cfg(feature = "audio")]
         if packages.audio {
             compilers
-                .register(Arc::new(
-                    acacia_audio_source_graph::authoring::AudioGraphCompiler::new(),
-                ))
+                .register(Arc::new(acacia_audio_source_graph::authoring::AudioGraphCompiler::new()))
                 .expect("the built-in Audio Graph compiler domain is unique and valid");
         }
         #[cfg(feature = "behavior")]
         if packages.behavior {
             compilers
-                .register(Arc::new(
-                    acacia_behavior::authoring::BehaviorGraphCompiler::new(),
-                ))
+                .register(Arc::new(acacia_behavior::authoring::BehaviorGraphCompiler::new()))
                 .expect("the built-in Behavior Graph compiler domain is unique and valid");
         }
         compilers

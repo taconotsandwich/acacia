@@ -5,15 +5,14 @@ use std::sync::Arc;
 
 use acacia_ecs::Resource;
 use acacia_gpu::api::{
-    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, Buffer,
-    BufferBindingType, BufferDescriptor, ColorTargetState, ComputePipeline,
-    ComputePipelineDescriptor, DepthStencilState, FragmentState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor,
+    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, Buffer, BufferBindingType,
+    BufferDescriptor, ColorTargetState, ComputePipeline, ComputePipelineDescriptor, DepthStencilState, FragmentState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor,
     ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{
-    BufferUsages, ColorWrites, CompareFunction, GpuDevice, MultisampleState, PrimitiveState,
-    ShaderStages, StencilState, TextureSampleType, TextureViewDimension,
+    BufferUsages, ColorWrites, CompareFunction, GpuDevice, MultisampleState, PrimitiveState, ShaderStages,
+    StencilState, TextureSampleType, TextureViewDimension,
 };
 use acacia_render::RenderTargetSettings;
 use acacia_shader::{ShaderLibrary, ShaderVariantSet, VariantKey};
@@ -94,17 +93,11 @@ pub(super) struct FogPipelines {
 
 impl Resource for FogPipelines {}
 
-pub(super) fn fog_pipelines(
-    gpu: &GpuDevice,
-    shaders: &ShaderLibrary,
-    settings: RenderTargetSettings,
-) -> FogPipelines {
+pub(super) fn fog_pipelines(gpu: &GpuDevice, shaders: &ShaderLibrary, settings: RenderTargetSettings) -> FogPipelines {
     let module = |name: &str| {
         gpu.create_shader_module(&ShaderModuleDescriptor {
             label: Some(name),
-            package: shaders
-                .package(&VariantKey::new(name, BTreeSet::new()))
-                .unwrap(),
+            package: shaders.package(&VariantKey::new(name, BTreeSet::new())).unwrap(),
         })
         .unwrap()
     };

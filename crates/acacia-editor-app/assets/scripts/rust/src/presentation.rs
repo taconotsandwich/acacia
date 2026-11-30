@@ -5,34 +5,16 @@ use acacia_editor::{
 use acacia_ui_api::{UiBindingId, UiDocumentInstanceId, UiValue};
 use acacia_ui_script::UiPresentationCommands;
 
-pub fn text(
-    commands: &mut UiPresentationCommands,
-    document: UiDocumentInstanceId,
-    name: &str,
-    text: &str,
-) {
+pub fn text(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, name: &str, text: &str) {
     let value = commands.text_value(text);
     commands.set_binding(document, UiBindingId::from_name(name), value);
 }
 
-pub fn flag(
-    commands: &mut UiPresentationCommands,
-    document: UiDocumentInstanceId,
-    name: &str,
-    value: bool,
-) {
-    commands.set_binding(
-        document,
-        UiBindingId::from_name(name),
-        UiValue::boolean(value),
-    );
+pub fn flag(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, name: &str, value: bool) {
+    commands.set_binding(document, UiBindingId::from_name(name), UiValue::boolean(value));
 }
 
-pub fn publish(
-    commands: &mut UiPresentationCommands,
-    document: UiDocumentInstanceId,
-    snapshot: &EditorPanelSnapshot,
-) {
+pub fn publish(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, snapshot: &EditorPanelSnapshot) {
     let play = play_chrome_state(snapshot.play_session_state);
     let (label, detail, _, _) = world_viewport_context(snapshot);
     let context = if detail.is_empty() {
@@ -60,10 +42,7 @@ pub fn publish_transport(
     for (name, value) in [
         ("transport-playing", play.playing),
         ("transport-stopped", !play.playing),
-        (
-            "transport-can-play",
-            play.can_enter && !workflow.is_building,
-        ),
+        ("transport-can-play", play.can_enter && !workflow.is_building),
         ("transport-can-pause", play.can_pause),
         ("transport-can-step", play.can_step),
     ] {

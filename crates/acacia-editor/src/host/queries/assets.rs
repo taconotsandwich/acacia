@@ -5,20 +5,17 @@ use std::path::Path;
 
 use acacia_core::AssetId;
 use acacia_editor_protocol::routes::AssetsRoute;
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 
 use crate::asset_tree::{
-    asset_parent_folder, immediate_child_folder, is_user_visible_path, join_asset_folder,
-    normalize_folder_arg,
+    asset_parent_folder, immediate_child_folder, is_user_visible_path, join_asset_folder, normalize_folder_arg,
 };
 use crate::host::{
-    asset_by_id, asset_by_path, asset_folder_path_allow_root, asset_preview_dimensions,
-    asset_value, importer_descriptor_value, object, object_field, object_list_string_field,
-    object_string_field, read_editor_import_manifest, string_arg,
+    asset_by_id, asset_by_path, asset_folder_path_allow_root, asset_preview_dimensions, asset_value,
+    importer_descriptor_value, object, object_field, object_list_string_field, object_string_field,
+    read_editor_import_manifest, string_arg,
 };
 use crate::project::{EditorProjectError, project_asset_source_revision, read_project_asset_bytes};
 use crate::state::EditorPanelSnapshot;
@@ -35,9 +32,7 @@ pub(in crate::host) fn answer(
         AssetsRoute::AssetsEditorAssetsGetAssetAtPath => asset_at_path(snapshot, request),
         AssetsRoute::AssetsEditorAssetsGetPath => asset_path(snapshot, request),
         AssetsRoute::AssetsEditorAssetsReadBytes => asset_bytes(snapshot, request),
-        AssetsRoute::AssetsEditorAssetsGetSourceRevision => {
-            asset_source_revision(snapshot, request)
-        }
+        AssetsRoute::AssetsEditorAssetsGetSourceRevision => asset_source_revision(snapshot, request),
         AssetsRoute::AssetsEditorAssetsSearch => search_assets(snapshot, request),
         AssetsRoute::AssetsEditorAssetsGetPreview => asset_preview(snapshot, request),
         AssetsRoute::AssetsEditorAssetsGetDependencies => asset_dependencies(snapshot, request),
@@ -171,20 +166,14 @@ pub(in crate::host) fn search_assets(
         .assets
         .iter()
         .filter(|asset| {
-            text.is_empty()
-                || asset.name.to_lowercase().contains(&text)
-                || asset.path.to_lowercase().contains(&text)
+            text.is_empty() || asset.name.to_lowercase().contains(&text) || asset.path.to_lowercase().contains(&text)
         })
         .filter(|asset| {
-            folder.as_ref().is_none_or(|folder| {
-                asset.path == *folder || asset.path.starts_with(&format!("{folder}/"))
-            })
-        })
-        .filter(|asset| {
-            type_name
+            folder
                 .as_ref()
-                .is_none_or(|type_name| &asset.kind == type_name)
+                .is_none_or(|folder| asset.path == *folder || asset.path.starts_with(&format!("{folder}/")))
         })
+        .filter(|asset| type_name.as_ref().is_none_or(|type_name| &asset.kind == type_name))
         .filter(|asset| {
             let labels = query
                 .and_then(object_field)
@@ -238,10 +227,7 @@ pub(in crate::host) fn asset_dependencies(
         return missing_asset_response(&id);
     }
     let Ok(asset_id) = id.parse::<AssetId>() else {
-        return EditorHostResponse::error(
-            EditorHostErrorKind::Asset,
-            format!("Asset '{id}' has an invalid id."),
-        );
+        return EditorHostResponse::error(EditorHostErrorKind::Asset, format!("Asset '{id}' has an invalid id."));
     };
     let (direct_dependencies, referenced_by) = match read_editor_import_manifest(snapshot) {
         Ok(manifest) => (
@@ -265,18 +251,12 @@ pub(in crate::host) fn asset_dependencies(
     };
     EditorHostResponse::success(Some(object([
         ("asset", id.into()),
-        (
-            "directDependencies",
-            EditorHostValue::List(direct_dependencies),
-        ),
+        ("directDependencies", EditorHostValue::List(direct_dependencies)),
         ("referencedBy", EditorHostValue::List(referenced_by)),
     ])))
 }
 
-pub(in crate::host) fn asset_labels(
-    snapshot: &EditorPanelSnapshot,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+pub(in crate::host) fn asset_labels(snapshot: &EditorPanelSnapshot, request: &EditorHostRequest) -> EditorHostResponse {
     let id = match string_arg(request, "id") {
         Ok(id) => id,
         Err(response) => return response,
@@ -285,18 +265,11 @@ pub(in crate::host) fn asset_labels(
         return missing_asset_response(&id);
     };
     EditorHostResponse::success(Some(EditorHostValue::List(
-        asset
-            .labels
-            .into_iter()
-            .map(EditorHostValue::String)
-            .collect(),
+        asset.labels.into_iter().map(EditorHostValue::String).collect(),
     )))
 }
 
-pub(in crate::host) fn asset_path(
-    snapshot: &EditorPanelSnapshot,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+pub(in crate::host) fn asset_path(snapshot: &EditorPanelSnapshot, request: &EditorHostRequest) -> EditorHostResponse {
     let id = match string_arg(request, "id") {
         Ok(id) => id,
         Err(response) => return response,
@@ -309,10 +282,7 @@ pub(in crate::host) fn asset_path(
 
 /// The source file of an asset, read from the snapshot's project, as a
 /// standard base64 string.
-pub(in crate::host) fn asset_bytes(
-    snapshot: &EditorPanelSnapshot,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+pub(in crate::host) fn asset_bytes(snapshot: &EditorPanelSnapshot, request: &EditorHostRequest) -> EditorHostResponse {
     let id = match string_arg(request, "id") {
         Ok(id) => id,
         Err(response) => return response,
@@ -341,10 +311,7 @@ pub(in crate::host) fn asset_source_revision(
 }
 
 fn missing_asset_response(id: &str) -> EditorHostResponse {
-    EditorHostResponse::error(
-        EditorHostErrorKind::Asset,
-        format!("Asset '{id}' was not found."),
-    )
+    EditorHostResponse::error(EditorHostErrorKind::Asset, format!("Asset '{id}' was not found."))
 }
 
 /// The importer catalog of the open project.
@@ -358,11 +325,7 @@ pub(in crate::host) fn importer_registry(snapshot: &EditorPanelSnapshot) -> Edit
     }
     match &snapshot.asset_importers {
         Ok(importers) => EditorHostResponse::success(Some(EditorHostValue::List(
-            importers
-                .iter()
-                .cloned()
-                .map(importer_descriptor_value)
-                .collect(),
+            importers.iter().cloned().map(importer_descriptor_value).collect(),
         ))),
         Err(message) => EditorHostResponse::error(EditorHostErrorKind::Project, message.clone()),
     }

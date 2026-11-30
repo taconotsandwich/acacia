@@ -154,23 +154,13 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
                 }
             };
             assert_eq!(status, StatusCode::Ok);
-            render(if dimension == 3 {
-                [1.0, 0.0]
-            } else {
-                [0.0, 1.0]
-            });
+            render(if dimension == 3 { [1.0, 0.0] } else { [0.0, 1.0] });
             let inverse = rotation.inverse();
             assert_eq!(
-                acacia_audio_voice_set_ambisonic_rotation(
-                    voice, inverse.x, inverse.y, inverse.z, inverse.w
-                ),
+                acacia_audio_voice_set_ambisonic_rotation(voice, inverse.x, inverse.y, inverse.z, inverse.w),
                 StatusCode::Ok
             );
-            render(if dimension == 3 {
-                [0.5, 0.5]
-            } else {
-                [1.0, 0.0]
-            });
+            render(if dimension == 3 { [0.5, 0.5] } else { [1.0, 0.0] });
             let mut copied = field();
             let mut present = 0;
             assert_eq!(options(voice, &mut copied, &mut present), StatusCode::Ok);
@@ -186,39 +176,18 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
             );
             if dimension == 3 {
                 scope.with_mut(|world| {
-                    world
-                        .get_component_mut::<GlobalTransform3D>(entity)
-                        .unwrap()
-                        .rotation = rotation * rotation;
+                    world.get_component_mut::<GlobalTransform3D>(entity).unwrap().rotation = rotation * rotation;
                 });
-                assert_eq!(
-                    acacia_audio_voice_attach(voice, entity.into(), 3),
-                    StatusCode::Ok
-                );
+                assert_eq!(acacia_audio_voice_attach(voice, entity.into(), 3), StatusCode::Ok);
                 render([1.0, 0.0]);
                 assert_eq!(
-                    acacia_audio_voice_set_position3d(
-                        voice,
-                        FfiVec3 {
-                            x: 0.0,
-                            y: 0.0,
-                            z: 0.0
-                        }
-                    ),
+                    acacia_audio_voice_set_position3d(voice, FfiVec3 { x: 0.0, y: 0.0, z: 0.0 }),
                     StatusCode::Ok
                 );
                 render([0.0, 1.0]);
                 scope.with_mut(|world| {
-                    assert!(
-                        world
-                            .resource::<AudioState>()
-                            .tracked_audio_sources
-                            .is_empty()
-                    );
-                    world
-                        .get_component_mut::<GlobalTransform3D>(entity)
-                        .unwrap()
-                        .position = Vec3::NAN;
+                    assert!(world.resource::<AudioState>().tracked_audio_sources.is_empty());
+                    world.get_component_mut::<GlobalTransform3D>(entity).unwrap().position = Vec3::NAN;
                 });
                 assert_eq!(
                     acacia_audio_voice_attach(voice, entity.into(), 3),
@@ -238,13 +207,7 @@ fn ambisonic_ffi_copies_normalizes_and_rolls_back_rejected_controls() {
     rx.try_iter().for_each(drop);
     let asset = Handle::<AudioClip>::new(AssetId::new());
     asset.set_loading();
-    assert!(asset.set_loaded(AudioClip::buffered(
-        vec![0.0; 128].into(),
-        48_000,
-        4,
-        32,
-        0.0
-    )));
+    assert!(asset.set_loaded(AudioClip::buffered(vec![0.0; 128].into(), 48_000, 4, 32, 0.0)));
     let handle = alloc_asset_handle(UntypedHandle::from_typed(&asset));
     let mut field = field();
     let mut voice = u32::MAX;
@@ -299,10 +262,7 @@ fn ambisonic_ffi_copies_normalizes_and_rolls_back_rejected_controls() {
     })
     .expect("no world is bound");
     assert!(rx.is_empty());
-    assert_eq!(
-        options(voice, &mut copied, &mut present),
-        StatusCode::InternalError
-    );
+    assert_eq!(options(voice, &mut copied, &mut present), StatusCode::InternalError);
 }
 
 #[test]
@@ -313,14 +273,8 @@ fn ambisonic_ffi_rejects_invalid_formats_or_rotations_before_starting() {
         let stereo = make_audio_handle();
         for field in [
             field(),
-            FfiAudioAmbisonicOptions {
-                format: 2,
-                ..field()
-            },
-            FfiAudioAmbisonicOptions {
-                space: 2,
-                ..field()
-            },
+            FfiAudioAmbisonicOptions { format: 2, ..field() },
+            FfiAudioAmbisonicOptions { space: 2, ..field() },
             FfiAudioAmbisonicOptions {
                 rotation_w: f32::NAN,
                 ..field()
@@ -360,54 +314,33 @@ fn buffered_ffi_assets_copy_pcm_share_metadata_variants_and_select_decoding() {
     assert_eq!(status, StatusCode::Ok);
     samples.fill(99.0);
     assert_eq!(
-        acacia_audio_clip_with_ambisonic_format(
-            original,
-            0,
-            Out::from(&mut id),
-            Out::from(&mut tagged)
-        ),
+        acacia_audio_clip_with_ambisonic_format(original, 0, Out::from(&mut id), Out::from(&mut tagged)),
         StatusCode::Ok
     );
     assert_eq!(
-        acacia_audio_clip_with_ambisonic_format(
-            tagged,
-            -1,
-            Out::from(&mut id),
-            Out::from(&mut cleared)
-        ),
+        acacia_audio_clip_with_ambisonic_format(tagged, -1, Out::from(&mut id), Out::from(&mut cleared)),
         StatusCode::Ok
     );
     assert_eq!(
-        acacia_audio_clip_get_ambisonic_format(
-            original,
-            Out::from(&mut format),
-            Out::from(&mut present)
-        ),
+        acacia_audio_clip_get_ambisonic_format(original, Out::from(&mut format), Out::from(&mut present)),
         StatusCode::Ok
     );
     assert_eq!(present, 0);
     assert_eq!(
-        acacia_audio_clip_get_ambisonic_format(
-            tagged,
-            Out::from(&mut format),
-            Out::from(&mut present)
-        ),
+        acacia_audio_clip_get_ambisonic_format(tagged, Out::from(&mut format), Out::from(&mut present)),
         StatusCode::Ok
     );
     assert_eq!((format, present), (0, 1));
     let left = loaded_asset::<AudioClip>(original).unwrap();
     let right = loaded_asset::<AudioClip>(tagged).unwrap();
-    let (AudioClipData::Buffer(left), AudioClipData::Buffer(right)) = (&left.data, &right.data)
-    else {
+    let (AudioClipData::Buffer(left), AudioClipData::Buffer(right)) = (&left.data, &right.data) else {
         unreachable!()
     };
     assert!(std::sync::Arc::ptr_eq(left, right));
     assert_eq!(&**left, &[1.0, 1.0, 0.0, 0.0]);
     assert_ne!(&**left, &samples);
     assert_eq!(
-        loaded_asset::<AudioClip>(tagged)
-            .unwrap()
-            .ambisonic_format(),
+        loaded_asset::<AudioClip>(tagged).unwrap().ambisonic_format(),
         Some(AmbisonicFormat::Ambix)
     );
     release_asset_handle(original).unwrap();
@@ -439,11 +372,7 @@ fn buffered_ffi_assets_copy_pcm_share_metadata_variants_and_select_decoding() {
     };
     assert!(start.ambisonic.is_some());
     assert_eq!(
-        acacia_audio_clip_get_ambisonic_format(
-            cleared,
-            Out::from(&mut format),
-            Out::from(&mut present)
-        ),
+        acacia_audio_clip_get_ambisonic_format(cleared, Out::from(&mut format), Out::from(&mut present)),
         StatusCode::Ok
     );
     assert_eq!(present, 0);

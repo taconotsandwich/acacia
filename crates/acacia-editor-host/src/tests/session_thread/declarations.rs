@@ -1,6 +1,6 @@
 use crate::managed_editor::{
-    ComponentEditorDeclaration, ExtensionProvider, LoadedEditorDeclarations,
-    ManagedEditorDeclarations, apply_startup_component_editors,
+    ComponentEditorDeclaration, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations,
+    apply_startup_component_editors,
 };
 
 use super::*;
@@ -31,10 +31,7 @@ fn startup_declaration_replacement_publishes_after_the_session_job() {
         .with_session(|session| {
             apply_startup_component_editors(
                 session,
-                &managed_editors(&[
-                    "script://GameAssembly/Kept",
-                    "script://GameAssembly/Removed",
-                ]),
+                &managed_editors(&["script://GameAssembly/Kept", "script://GameAssembly/Removed"]),
                 &[],
             )
         })
@@ -43,26 +40,18 @@ fn startup_declaration_replacement_publishes_after_the_session_job() {
 
     let result = handle
         .with_session(|session| {
-            apply_startup_component_editors(
-                session,
-                &managed_editors(&["script://GameAssembly/Kept"]),
-                &[],
-            )
+            apply_startup_component_editors(session, &managed_editors(&["script://GameAssembly/Kept"]), &[])
         })
         .unwrap();
     assert_eq!(result.refresh_hints, vec![EditorRefreshHint::Inspector]);
     assert!(handle.read().version > before.version);
     assert_eq!(
-        handle
-            .with_session(|session| session.component_editors())
-            .unwrap(),
+        handle.with_session(|session| session.component_editors()).unwrap(),
         ["script://GameAssembly/Kept"]
     );
 
     handle
-        .with_session(|session| {
-            apply_startup_component_editors(session, &LoadedEditorDeclarations::default(), &[])
-        })
+        .with_session(|session| apply_startup_component_editors(session, &LoadedEditorDeclarations::default(), &[]))
         .unwrap();
     assert!(
         handle

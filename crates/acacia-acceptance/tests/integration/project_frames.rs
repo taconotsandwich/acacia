@@ -51,8 +51,7 @@ fn play_shows_the_frames_the_built_player_renders() {
     drop(device);
 
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let source = workspace
-        .join(std::env::var_os(PROJECT_ENV).unwrap_or_else(|| "samples/sample-2d-minimal".into()));
+    let source = workspace.join(std::env::var_os(PROJECT_ENV).unwrap_or_else(|| "samples/sample-2d-minimal".into()));
     let name = source.file_name().expect("the project has a folder name");
     let root = workspace.join("target/project-frames").join(name);
     let project = root.join("project");
@@ -80,11 +79,7 @@ fn play_shows_the_frames_the_built_player_renders() {
         let (player, play) = (open("player"), open("play"));
         assert_eq!(player.dimensions(), (WIDTH, HEIGHT));
         assert_eq!(play.dimensions(), player.dimensions());
-        let count = player
-            .pixels()
-            .zip(play.pixels())
-            .filter(|(a, b)| a != b)
-            .count();
+        let count = player.pixels().zip(play.pixels()).filter(|(a, b)| a != b).count();
         eprintln!("frame {frame}: {count} of {} pixels differ", WIDTH * HEIGHT);
         if count != 0 {
             differing.push((frame, count));
@@ -123,12 +118,7 @@ fn capture() {
 
 fn spawn_capture(root: &Path, side: &str, frame: u32, software: bool) {
     let status = Command::new(std::env::current_exe().expect("this test binary"))
-        .args([
-            "--exact",
-            "project_frames::capture",
-            "--ignored",
-            "--nocapture",
-        ])
+        .args(["--exact", "project_frames::capture", "--ignored", "--nocapture"])
         .env(ROOT_ENV, root)
         .env(SIDE_ENV, side)
         .env(FRAME_ENV, frame.to_string())
@@ -138,10 +128,7 @@ fn spawn_capture(root: &Path, side: &str, frame: u32, software: bool) {
         .stderr(Stdio::inherit())
         .status()
         .expect("spawn the capture");
-    assert!(
-        status.success(),
-        "the {side} capture of frame {frame} failed: {status}"
-    );
+    assert!(status.success(), "the {side} capture of frame {frame} failed: {status}");
 }
 
 fn frames() -> Vec<u32> {
@@ -164,9 +151,7 @@ fn required(name: &str) -> String {
 
 fn graphics() -> acacia_gpu::GraphicsConfig {
     let mut config = acacia_gpu::test_helpers::gpu_test_graphics_config();
-    if let Some(backend) =
-        acacia_runtime::graphics_backend_override().expect("the launch backend is valid")
-    {
+    if let Some(backend) = acacia_runtime::graphics_backend_override().expect("the launch backend is valid") {
         config.backend = backend;
     }
     config

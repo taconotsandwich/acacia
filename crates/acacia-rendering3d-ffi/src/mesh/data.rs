@@ -28,11 +28,7 @@ struct ChannelBuffers<'a> {
 }
 
 /// A required channel: a bad buffer reports under `arg`, an empty one sets `empty`.
-fn non_empty<'a, T>(
-    buffer: Result<&'a [T], ArgError>,
-    arg: &'static str,
-    empty: &str,
-) -> Result<&'a [T], StatusCode> {
+fn non_empty<'a, T>(buffer: Result<&'a [T], ArgError>, arg: &'static str, empty: &str) -> Result<&'a [T], StatusCode> {
     match buffer {
         Ok([]) => {
             set_last_error(empty);
@@ -46,16 +42,8 @@ fn non_empty<'a, T>(
 /// Check the caller's buffers in a fixed order (positions, indices, then the
 /// optional channels), validate the mesh they describe and encode it.
 fn encode_channels(buffers: ChannelBuffers<'_>) -> Result<Vec<u8>, StatusCode> {
-    let positions = non_empty(
-        buffers.positions,
-        "positions_ptr",
-        "mesh positions must be non-empty",
-    )?;
-    let indices = non_empty(
-        buffers.indices,
-        "indices_ptr",
-        "mesh indices must be non-empty",
-    )?;
+    let positions = non_empty(buffers.positions, "positions_ptr", "mesh positions must be non-empty")?;
+    let indices = non_empty(buffers.indices, "indices_ptr", "mesh indices must be non-empty")?;
     let normals = buffers.normals.map_err(|err| report("normals_ptr", err))?;
     let uvs = buffers.uvs.map_err(|err| report("uvs_ptr", err))?;
     let colors = buffers.colors.map_err(|err| report("colors_ptr", err))?;
@@ -123,9 +111,7 @@ pub(super) fn build_mesh_from_channels(channels: MeshChannels) -> Result<Mesh, S
         return Err("mesh index count must be a multiple of 3".into());
     }
     if let Some(&bad) = indices.iter().find(|&&i| i as usize >= vertex_count) {
-        return Err(format!(
-            "mesh index {bad} out of range for {vertex_count} vertices"
-        ));
+        return Err(format!("mesh index {bad} out of range for {vertex_count} vertices"));
     }
     if !normals.is_empty() && normals.len() != vertex_count {
         return Err("mesh normals must be empty or match the vertex count".into());
@@ -150,11 +136,7 @@ pub(super) fn build_mesh_from_channels(channels: MeshChannels) -> Result<Mesh, S
     } else {
         Vec::new()
     };
-    let uv_sets = if has_uvs {
-        vec![uvs.clone()]
-    } else {
-        Vec::new()
-    };
+    let uv_sets = if has_uvs { vec![uvs.clone()] } else { Vec::new() };
     let bounds = compute_bounds(&positions);
 
     Ok(Mesh {

@@ -140,17 +140,12 @@ impl Resource for ScriptDispatchScope {}
 /// `packet_len` is its full writable capacity. The callback consumes either a
 /// `DISPATCH_PHASE` or `DISPATCH_CONTROL` request and overwrites the same buffer
 /// with a response. Its return value must equal the response header status.
-pub type ManagedScriptDispatchPacketFn =
-    unsafe extern "C" fn(packet_ptr: *mut u8, packet_len: u32) -> u32;
+pub type ManagedScriptDispatchPacketFn = unsafe extern "C" fn(packet_ptr: *mut u8, packet_len: u32) -> u32;
 
 /// Callback invoked once after node load to instantiate managed scripts authored
 /// in scene/node data.
-pub type ManagedPlayEnterFn = unsafe extern "C" fn(
-    buf_ptr: *const u8,
-    buf_len: i32,
-    out_buf_ptr: *mut *mut u8,
-    out_buf_len: *mut i32,
-) -> i32;
+pub type ManagedPlayEnterFn =
+    unsafe extern "C" fn(buf_ptr: *const u8, buf_len: i32, out_buf_ptr: *mut *mut u8, out_buf_len: *mut i32) -> i32;
 
 /// Callback invoked when the runtime exits play mode.
 pub type ManagedPlayExitFn = extern "C" fn() -> i32;
@@ -184,9 +179,7 @@ pub struct ScriptDispatcher {
 
 impl ScriptDispatcher {
     pub fn new() -> Self {
-        Self {
-            dispatch_packet: None,
-        }
+        Self { dispatch_packet: None }
     }
 }
 

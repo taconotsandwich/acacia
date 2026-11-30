@@ -36,10 +36,7 @@ fn push_force_entry<F: FnOnce(&mut ForceBuffer2D)>(entity: Entity, push: F) -> S
 /// looked up when the command runs, so a world without a `ForceBuffer2D`
 /// silently drops the entry -- the same outcome the immediate path reports as
 /// `InternalError`, minus a diagnostic no script can observe mid-dispatch.
-fn defer_force_entry<F: FnOnce(&mut ForceBuffer2D) + Send + Sync + 'static>(
-    entity: Entity,
-    push: F,
-) -> StatusCode {
+fn defer_force_entry<F: FnOnce(&mut ForceBuffer2D) + Send + Sync + 'static>(entity: Entity, push: F) -> StatusCode {
     acacia_scripting_core::script_commands::push_world_command(move |world| {
         if !world.is_alive(entity) {
             return;
@@ -58,11 +55,7 @@ fn defer_force_entry<F: FnOnce(&mut ForceBuffer2D) + Send + Sync + 'static>(
 /// * 1 - `ForceMode2D::Impulse` (instant impulse).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody2d_apply_force(
-    entity: FfiEntity,
-    force: In<'_, FfiVec2>,
-    mode: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody2d_apply_force(entity: FfiEntity, force: In<'_, FfiVec2>, mode: u8) -> StatusCode {
     let force = match required(force) {
         Ok(force) => force,
         Err(err) => return report("force", err),
@@ -88,10 +81,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_force(
 /// Queue an instant impulse. Equivalent to `apply_force` with mode = Impulse.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody2d_apply_impulse(
-    entity: FfiEntity,
-    impulse: In<'_, FfiVec2>,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody2d_apply_impulse(entity: FfiEntity, impulse: In<'_, FfiVec2>) -> StatusCode {
     let impulse = match required(impulse) {
         Ok(impulse) => impulse,
         Err(err) => return report("impulse", err),
@@ -130,10 +120,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_torque(entity: FfiEntity, torque: f32
 /// Queue an instant torque impulse (scalar in 2D).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody2d_apply_torque_impulse(
-    entity: FfiEntity,
-    impulse: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody2d_apply_torque_impulse(entity: FfiEntity, impulse: f32) -> StatusCode {
     let impulse = match finite_scalar(impulse, "torque impulse") {
         Ok(value) => value,
         Err(status) => return status,

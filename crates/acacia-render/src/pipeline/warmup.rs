@@ -33,11 +33,7 @@ impl CurrentPipelineWarmTarget {
     }
 }
 
-fn attachment(
-    graph: &RenderGraph,
-    id: VirtualResourceId,
-    world: &World,
-) -> Option<(TextureFormat, u32)> {
+fn attachment(graph: &RenderGraph, id: VirtualResourceId, world: &World) -> Option<(TextureFormat, u32)> {
     match &graph.resources[id.0 as usize].desc {
         VirtualResourceDesc::Texture { format, .. } => Some((
             *format,
@@ -47,14 +43,12 @@ fn attachment(
                 1
             },
         )),
-        VirtualResourceDesc::ImportedTexture { handle } => {
-            world.get_resource::<TextureStore>().and_then(|textures| {
-                textures
-                    .texture(*handle)
-                    .ok()
-                    .map(|texture| (texture.format(), texture.sample_count()))
-            })
-        }
+        VirtualResourceDesc::ImportedTexture { handle } => world.get_resource::<TextureStore>().and_then(|textures| {
+            textures
+                .texture(*handle)
+                .ok()
+                .map(|texture| (texture.format(), texture.sample_count()))
+        }),
         _ => None,
     }
 }
@@ -90,36 +84,20 @@ impl RenderPipeline {
         let (name, texture) = world
             .get_resource::<FrameTarget>()
             .map(|target| (target.output_resource().to_owned(), target.texture))
-            .unwrap_or_else(|| {
-                (
-                    crate::FRAME_TARGET_GRAPH_OUTPUT.to_owned(),
-                    TextureHandle::PLACEHOLDER,
-                )
-            });
+            .unwrap_or_else(|| (crate::FRAME_TARGET_GRAPH_OUTPUT.to_owned(), TextureHandle::PLACEHOLDER));
         graph.import_texture(&name, texture);
         graph.set_output(&name);
         let capture = world
             .get_resource::<CurrentRenderCameraOutput>()
             .is_some_and(|output| output.capture);
         let mut plans = Vec::new();
-        self.build_output_graph_observed(
-            &mut graph,
-            world,
-            true,
-            capture,
-            |entry, scene, passes| {
-                plans.push((entry.feature.clone(), scene, passes));
-            },
-        );
+        self.build_output_graph_observed(&mut graph, world, true, capture, |entry, scene, passes| {
+            plans.push((entry.feature.clone(), scene, passes));
+        });
         self.warm_built(world, &graph, plans)
     }
 
-    pub(crate) fn warm_built(
-        &self,
-        world: &mut World,
-        graph: &RenderGraph,
-        plans: WarmPlans,
-    ) -> Result<(), String> {
+    pub(crate) fn warm_built(&self, world: &mut World, graph: &RenderGraph, plans: WarmPlans) -> Result<(), String> {
         let settings = world
             .get_resource::<RenderTargetSettings>()
             .map(|value| *value)
@@ -138,11 +116,7 @@ impl RenderPipeline {
         let result = (|| {
             for (feature, scene, range) in plans {
                 let passes: Vec<_> = range
-                    .filter(|index| {
-                        compiled
-                            .live_passes
-                            .contains(&crate::pass::PassId(*index as u32))
-                    })
+                    .filter(|index| compiled.live_passes.contains(&crate::pass::PassId(*index as u32)))
                     .map(|index| {
                         let pass = &graph.passes[index];
                         PipelineWarmPass {
@@ -158,9 +132,7 @@ impl RenderPipeline {
                                 .iter()
                                 .filter_map(|id| attachment(graph, *id, world))
                                 .collect(),
-                            depth: pass
-                                .depth_output
-                                .and_then(|id| attachment(graph, id, world)),
+                            depth: pass.depth_output.and_then(|id| attachment(graph, id, world)),
                         }
                     })
                     .collect();

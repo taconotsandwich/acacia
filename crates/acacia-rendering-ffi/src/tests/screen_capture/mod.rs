@@ -44,10 +44,7 @@ fn a_request_waits_for_a_frame_without_a_size_or_pixels() {
 
         assert_eq!(poll(handle), ReadbackStatus::Pending as u8);
         assert_eq!(size(handle), (StatusCode::NotReady, 0, 0));
-        assert_eq!(
-            peek_last_error(),
-            "no frame has taken the screen capture yet"
-        );
+        assert_eq!(peek_last_error(), "no frame has taken the screen capture yet");
         let mut output = [0_u8; 4];
         // SAFETY: `output` is 4 writable bytes.
         let status = unsafe { acacia_screen_capture_get_data(handle, output.as_mut_ptr(), 4) };
@@ -55,10 +52,7 @@ fn a_request_waits_for_a_frame_without_a_size_or_pixels() {
         assert_eq!(peek_last_error(), "the screen capture is not done");
 
         assert_eq!(acacia_screen_capture_release(handle), StatusCode::Ok);
-        assert_eq!(
-            acacia_screen_capture_release(handle),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_screen_capture_release(handle), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
 }
@@ -68,10 +62,7 @@ fn screen_capture_rejects_null_outputs_and_invalid_handles() {
     let mut world = capture_world();
     let _lock = WORLD_PTR_LOCK.lock().unwrap();
     enter_world(&mut world, |_| {
-        assert_eq!(
-            acacia_screen_capture_request(Out::null()),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_screen_capture_request(Out::null()), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_handle: null pointer");
         assert_eq!(
             acacia_screen_capture_poll(123, Out::null()),
@@ -103,10 +94,7 @@ fn screen_capture_rejects_null_outputs_and_invalid_handles() {
         // SAFETY: `output` is 4 writable bytes.
         let status = unsafe { acacia_screen_capture_get_data(123, output.as_mut_ptr(), 4) };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(
-            acacia_screen_capture_release(123),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_screen_capture_release(123), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
 }

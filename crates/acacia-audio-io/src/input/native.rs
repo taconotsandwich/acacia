@@ -8,9 +8,7 @@ use cpal::traits::DeviceTrait;
 use cpal::traits::StreamTrait;
 
 use crate::device_config::select_stream_config;
-pub(crate) use crate::output::{
-    ThreadOwner, requested_stream_buffer_size, should_retry_with_default,
-};
+pub(crate) use crate::output::{ThreadOwner, requested_stream_buffer_size, should_retry_with_default};
 use acacia_audio_clock::DspClock;
 use acacia_audio_core::AudioError;
 
@@ -155,8 +153,7 @@ impl NativeInput {
         // Drop the old device before opening its replacement, while retaining
         // the writer, subscribers, monitor, counters and native PCM format.
         self.stream.take();
-        let (device, mut format, mut config, sample_format) =
-            select_device(&self.options, self.preferred_rate)?;
+        let (device, mut format, mut config, sample_format) = select_device(&self.options, self.preferred_rate)?;
         self.capture.shared.report_discontinuity(false);
         self.stream = Some(device::open(
             &device,
@@ -165,11 +162,7 @@ impl NativeInput {
             self.capture.clone(),
             self.options.processing,
         )?);
-        format.buffering = self
-            .stream
-            .as_ref()
-            .expect("rebuilt input stream")
-            .buffering();
+        format.buffering = self.stream.as_ref().expect("rebuilt input stream").buffering();
         self.capture.shared.set_device_format(format);
         self.consecutive_rebuilds = consecutive_rebuilds;
         self.last_rebuild = Some(now);
@@ -199,20 +192,10 @@ pub(super) fn open(
                 ));
             }
             #[cfg(target_os = "ios")]
-            let processing =
-                super::ios::processing::Lease::open(options.processing, watch.sender(), &session)?;
-            let open_capture = || {
-                open_stream(
-                    &options,
-                    Arc::clone(&clock),
-                    sample_rate,
-                    watch.sender(),
-                    &memory,
-                )
-            };
+            let processing = super::ios::processing::Lease::open(options.processing, watch.sender(), &session)?;
+            let open_capture = || open_stream(&options, Arc::clone(&clock), sample_rate, watch.sender(), &memory);
             #[cfg(target_os = "ios")]
-            let (stream, reader, device, capture) =
-                recovery::open_route_stable(&session, open_capture)?;
+            let (stream, reader, device, capture) = recovery::open_route_stable(&session, open_capture)?;
             #[cfg(not(target_os = "ios"))]
             let (stream, reader, device, capture) = open_capture()?;
             let events = watch.events.clone();
@@ -237,23 +220,14 @@ pub(super) fn open(
         |input, _| input.service(),
         AudioError::Device,
     )?;
-    Ok(Opened {
-        owner,
-        reader,
-        device,
-    })
+    Ok(Opened { owner, reader, device })
 }
 
 fn device_error(error: impl std::fmt::Display) -> AudioError {
     AudioError::Device(error.to_string())
 }
 
-type StreamAndReader = (
-    device::Stream,
-    CaptureReader,
-    DeviceFormat,
-    Arc<port::CapturePort>,
-);
+type StreamAndReader = (device::Stream, CaptureReader, DeviceFormat, Arc<port::CapturePort>);
 
 fn open_stream(
     options: &AudioInputOptions,
@@ -262,8 +236,7 @@ fn open_stream(
     wake: crossbeam_channel::Sender<()>,
     memory: &acacia_audio_core::AudioMemory,
 ) -> Result<StreamAndReader, AudioError> {
-    let (device, mut format, mut stream_config, sample_format) =
-        select_device(options, sample_rate)?;
+    let (device, mut format, mut stream_config, sample_format) = select_device(options, sample_rate)?;
     let capacity_frames = options.capacity_frames(format.sample_rate)?;
     let session = crate::session::Session::for_clock(&clock).clone();
     let (writer, reader) = capture_ring(
@@ -289,39 +262,18 @@ fn open_stream(
 fn select_device(
     options: &AudioInputOptions,
     sample_rate: u32,
-) -> Result<
-    (
-        cpal::Device,
-        DeviceFormat,
-        cpal::StreamConfig,
-        cpal::SampleFormat,
-    ),
-    AudioError,
-> {
-    let host = acacia_audio_mixer::backend::host_for(None, options.device.as_deref())
+) -> Result<(cpal::Device, DeviceFormat, cpal::StreamConfig, cpal::SampleFormat), AudioError> {
+    let host = acacia_audio_mixer::backend::host_for(None, options.device.as_deref()).map_err(AudioError::Device)?;
+    let device = crate::devices::find_native_device(&host, crate::AudioDeviceKind::Input, options.device.as_deref())
         .map_err(AudioError::Device)?;
-    let device = crate::devices::find_native_device(
-        &host,
-        crate::AudioDeviceKind::Input,
-        options.device.as_deref(),
-    )
-    .map_err(AudioError::Device)?;
     let id = device.id().map(|id| id.to_string()).map_err(device_error)?;
-    let name = device.description().map_or_else(
-        |_| device.to_string(),
-        |description| description.name().to_owned(),
-    );
+    let name = device
+        .description()
+        .map_or_else(|_| device.to_string(), |description| description.name().to_owned());
     let default_config = device.default_input_config().map_err(device_error)?;
-    let supported: Vec<_> = device
-        .supported_input_configs()
-        .map_err(device_error)?
-        .collect();
-    let selected =
-        select_stream_config(sample_rate, default_config, &supported).ok_or_else(|| {
-            AudioError::Device(format!(
-                "input device {name:?} has no supported PCM configuration"
-            ))
-        })?;
+    let supported: Vec<_> = device.supported_input_configs().map_err(device_error)?.collect();
+    let selected = select_stream_config(sample_rate, default_config, &supported)
+        .ok_or_else(|| AudioError::Device(format!("input device {name:?} has no supported PCM configuration")))?;
     let supported_buffer = *selected.buffer_size();
     let mut stream_config = selected.config();
     options.capture_channels(stream_config.channels)?;
@@ -358,14 +310,8 @@ fn write_capture_block(
     writer.write_at(block, timestamp);
 }
 
-fn handle_stream_notice(
-    shared: &acacia_audio_mixer::input::ring::CaptureShared,
-    error: cpal::Error,
-) {
-    if matches!(
-        error.kind(),
-        cpal::ErrorKind::Xrun | cpal::ErrorKind::DeviceChanged
-    ) {
+fn handle_stream_notice(shared: &acacia_audio_mixer::input::ring::CaptureShared, error: cpal::Error) {
+    if matches!(error.kind(), cpal::ErrorKind::Xrun | cpal::ErrorKind::DeviceChanged) {
         shared.report_host_discontinuity(error.kind() == cpal::ErrorKind::Xrun);
     }
 }

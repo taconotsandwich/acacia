@@ -119,11 +119,7 @@ impl PersistenceBackend for FilesystemBackend {
     }
 }
 
-fn visit_files(
-    current: &Path,
-    keys: &mut Vec<String>,
-    backend: &FilesystemBackend,
-) -> Result<(), PersistenceError> {
+fn visit_files(current: &Path, keys: &mut Vec<String>, backend: &FilesystemBackend) -> Result<(), PersistenceError> {
     for entry in fs::read_dir(current)? {
         let entry = entry?;
         let path = entry.path();
@@ -148,11 +144,7 @@ fn sanitize_app_name(app_name: &str) -> String {
             out.push('_');
         }
     }
-    if out.is_empty() {
-        "acacia".to_string()
-    } else {
-        out
-    }
+    if out.is_empty() { "acacia".to_string() } else { out }
 }
 
 #[cfg(test)]

@@ -19,13 +19,7 @@ struct ColliderDependencies {
 }
 
 impl ColliderDependencies {
-    fn new(
-        tileset_id: AssetId,
-        tileset: Arc<Tileset>,
-        bounds: RectInt,
-        projection: Projection,
-        ppu: f32,
-    ) -> Self {
+    fn new(tileset_id: AssetId, tileset: Arc<Tileset>, bounds: RectInt, projection: Projection, ppu: f32) -> Self {
         Self {
             tileset_id,
             tile_size: tileset.tile_size,
@@ -71,18 +65,12 @@ impl TilemapColliderState {
         self.tilemap_revision
     }
 
-    pub(super) fn dependencies_match(
-        &self,
-        tilemap: &Tilemap2D,
-        tileset: &Arc<Tileset>,
-        ppu: f32,
-    ) -> bool {
+    pub(super) fn dependencies_match(&self, tilemap: &Tilemap2D, tileset: &Arc<Tileset>, ppu: f32) -> bool {
         self.dependencies.matches(tilemap, tileset, ppu)
     }
 
     pub(super) fn is_current(&self, tilemap: &Tilemap2D, tileset: &Arc<Tileset>, ppu: f32) -> bool {
-        self.tilemap_revision == tilemap.revision()
-            && self.dependencies_match(tilemap, tileset, ppu)
+        self.tilemap_revision == tilemap.revision() && self.dependencies_match(tilemap, tileset, ppu)
     }
 }
 

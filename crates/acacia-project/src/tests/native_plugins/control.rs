@@ -38,21 +38,19 @@ fn canceling_an_importer_compiler_keeps_the_published_artifact_and_releases_its_
     let project = tempfile::tempdir().unwrap();
     write_importer_plugin(project.path(), "sample", "sample-importer");
     let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
-    let artifacts = prepare_host_importer_artifacts(
-        project.path(),
-        &manifest,
-        HostPluginRole::Client,
-        None,
-        &|| false,
-    )
-    .unwrap();
+    let artifacts =
+        prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client, None, &|| false).unwrap();
     let original = std::fs::read(&artifacts[0].path).unwrap();
     let script = project.path().join("plugins/sample/build.rs");
     let started = project.path().join("plugins/sample/compiler-started");
-    std::fs::write(&script, r#"fn main() {
+    std::fs::write(
+        &script,
+        r#"fn main() {
         std::fs::write(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("compiler-started"), "ready").unwrap();
         std::thread::sleep(std::time::Duration::from_secs(30));
-    }"#).unwrap();
+    }"#,
+    )
+    .unwrap();
     let canceled = Arc::new(AtomicBool::new(false));
     let signal = Arc::clone(&canceled);
     let marker = started.clone();

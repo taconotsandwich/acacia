@@ -1,7 +1,7 @@
 use crate::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType,
-    GraphicsCapabilities, GraphicsFeatures, RhiError, RhiResult, SamplerBindingType, ShaderStages,
-    StorageTextureAccess, TextureFormatFeatures, TextureUsages,
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, GraphicsCapabilities,
+    GraphicsFeatures, RhiError, RhiResult, SamplerBindingType, ShaderStages, StorageTextureAccess,
+    TextureFormatFeatures, TextureUsages,
 };
 
 use super::super::common::limit;
@@ -75,21 +75,11 @@ pub fn validate_bind_group_layout(
             )
         })
         .count() as u64;
-    if dynamic_uniforms
-        > u64::from(
-            capabilities
-                .limits
-                .max_dynamic_uniform_buffers_per_pipeline_layout,
-        )
-    {
+    if dynamic_uniforms > u64::from(capabilities.limits.max_dynamic_uniform_buffers_per_pipeline_layout) {
         return Err(limit(
             "max_dynamic_uniform_buffers_per_pipeline_layout",
             dynamic_uniforms,
-            u64::from(
-                capabilities
-                    .limits
-                    .max_dynamic_uniform_buffers_per_pipeline_layout,
-            ),
+            u64::from(capabilities.limits.max_dynamic_uniform_buffers_per_pipeline_layout),
         ));
     }
     let dynamic_storage = descriptor
@@ -106,45 +96,27 @@ pub fn validate_bind_group_layout(
             )
         })
         .count() as u64;
-    if dynamic_storage
-        > u64::from(
-            capabilities
-                .limits
-                .max_dynamic_storage_buffers_per_pipeline_layout,
-        )
-    {
+    if dynamic_storage > u64::from(capabilities.limits.max_dynamic_storage_buffers_per_pipeline_layout) {
         return Err(limit(
             "max_dynamic_storage_buffers_per_pipeline_layout",
             dynamic_storage,
-            u64::from(
-                capabilities
-                    .limits
-                    .max_dynamic_storage_buffers_per_pipeline_layout,
-            ),
+            u64::from(capabilities.limits.max_dynamic_storage_buffers_per_pipeline_layout),
         ));
     }
     Ok(())
 }
 
-pub fn validate_layout_entry(
-    entry: &BindGroupLayoutEntry,
-    capabilities: &GraphicsCapabilities,
-) -> RhiResult<()> {
+pub fn validate_layout_entry(entry: &BindGroupLayoutEntry, capabilities: &GraphicsCapabilities) -> RhiResult<()> {
     if let Some(count) = entry.count {
         if count == 0 {
-            return Err(invalid_descriptor(
-                "bind group layout",
-                "binding array count is zero",
-            ));
+            return Err(invalid_descriptor("bind group layout", "binding array count is zero"));
         }
         let (feature, supported, limit_name, limit_value) = match entry.ty {
             BindingType::Sampler(_) => (
                 GraphicsFeatures::TEXTURE_BINDING_ARRAY,
                 "TEXTURE_BINDING_ARRAY",
                 "max_binding_array_sampler_elements_per_shader_stage",
-                capabilities
-                    .limits
-                    .max_binding_array_sampler_elements_per_shader_stage,
+                capabilities.limits.max_binding_array_sampler_elements_per_shader_stage,
             ),
             BindingType::Texture { .. } => (
                 GraphicsFeatures::TEXTURE_BINDING_ARRAY,
@@ -166,8 +138,7 @@ pub fn validate_layout_entry(
                     .max_binding_array_uniform_buffer_elements_per_shader_stage,
             ),
             BindingType::Buffer { .. } => (
-                GraphicsFeatures::BUFFER_BINDING_ARRAY
-                    | GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY,
+                GraphicsFeatures::BUFFER_BINDING_ARRAY | GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY,
                 "BUFFER_BINDING_ARRAY and STORAGE_RESOURCE_BINDING_ARRAY",
                 "max_binding_array_storage_buffer_elements_per_shader_stage",
                 capabilities
@@ -175,8 +146,7 @@ pub fn validate_layout_entry(
                     .max_binding_array_storage_buffer_elements_per_shader_stage,
             ),
             BindingType::StorageTexture { .. } => (
-                GraphicsFeatures::TEXTURE_BINDING_ARRAY
-                    | GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY,
+                GraphicsFeatures::TEXTURE_BINDING_ARRAY | GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY,
                 "TEXTURE_BINDING_ARRAY and STORAGE_RESOURCE_BINDING_ARRAY",
                 "max_binding_array_storage_image_elements_per_shader_stage",
                 capabilities
@@ -206,15 +176,11 @@ pub fn validate_layout_entry(
 
     match entry.ty {
         BindingType::Buffer {
-            ty,
-            min_binding_size,
-            ..
+            ty, min_binding_size, ..
         } => {
             let maximum = match ty {
                 BufferBindingType::Uniform => capabilities.limits.max_uniform_buffer_binding_size,
-                BufferBindingType::Storage { .. } => {
-                    capabilities.limits.max_storage_buffer_binding_size
-                }
+                BufferBindingType::Storage { .. } => capabilities.limits.max_storage_buffer_binding_size,
             };
             if min_binding_size == Some(0) {
                 return Err(invalid_descriptor(
@@ -231,9 +197,7 @@ pub fn validate_layout_entry(
             }
         }
         BindingType::Sampler(SamplerBindingType::Comparison)
-            if !capabilities
-                .features
-                .contains(GraphicsFeatures::COMPARISON_SAMPLERS) =>
+            if !capabilities.features.contains(GraphicsFeatures::COMPARISON_SAMPLERS) =>
         {
             return Err(RhiError::RequiredFeatureMissing {
                 feature: "COMPARISON_SAMPLERS",
@@ -244,12 +208,8 @@ pub fn validate_layout_entry(
                 .formats
                 .iter()
                 .find(|candidate| candidate.format == format)
-                .ok_or_else(|| {
-                    invalid_descriptor("bind group layout", "texture format is unavailable")
-                })?;
-            if !format
-                .allowed_usages
-                .contains(TextureUsages::STORAGE_BINDING)
+                .ok_or_else(|| invalid_descriptor("bind group layout", "texture format is unavailable"))?;
+            if !format.allowed_usages.contains(TextureUsages::STORAGE_BINDING)
                 || !format.features.contains(storage_feature(access))
             {
                 return Err(invalid_descriptor(

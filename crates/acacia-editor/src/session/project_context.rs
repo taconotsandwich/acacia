@@ -61,9 +61,7 @@ impl PreparedPackageRefresh {
         self.asset_registry.base_generation_sha256()
     }
 
-    pub(crate) fn expected_generation_sha256(
-        &self,
-    ) -> Result<Option<acacia_asset::Sha256Digest>, String> {
+    pub(crate) fn expected_generation_sha256(&self) -> Result<Option<acacia_asset::Sha256Digest>, String> {
         self.asset_registry
             .expected_generation_sha256()
             .map_err(|error| error.to_string())
@@ -123,10 +121,7 @@ impl EditorSession {
     ///
     /// Builder form for the common construct-then-configure path; see
     /// [`Self::set_settings_categories`] for the in-place setter.
-    pub fn with_settings_categories(
-        mut self,
-        categories: Vec<crate::settings_fields::SettingsCategory>,
-    ) -> Self {
+    pub fn with_settings_categories(mut self, categories: Vec<crate::settings_fields::SettingsCategory>) -> Self {
         self.workspace.state.set_settings_categories(categories);
         self
     }
@@ -134,16 +129,11 @@ impl EditorSession {
     /// Replace the injected project-settings schemas in place. See
     /// [`Self::with_settings_categories`] for the builder form and the shape of
     /// the list.
-    pub fn set_settings_categories(
-        &mut self,
-        categories: Vec<crate::settings_fields::SettingsCategory>,
-    ) {
+    pub fn set_settings_categories(&mut self, categories: Vec<crate::settings_fields::SettingsCategory>) {
         self.workspace.state.set_settings_categories(categories);
     }
 
-    pub fn open_project(
-        path: impl AsRef<Path>,
-    ) -> Result<(Self, LoadedProjectInfo), EditorProjectError> {
+    pub fn open_project(path: impl AsRef<Path>) -> Result<(Self, LoadedProjectInfo), EditorProjectError> {
         let mut state = EditorState::default();
         let (project, import_service) = project::open_project_into_state(&mut state, path)?;
         let component_manifest = state.component_manifest().cloned();
@@ -160,8 +150,7 @@ impl EditorSession {
         template_id: Option<String>,
     ) -> Result<(Self, LoadedProjectInfo), EditorProjectError> {
         let mut state = EditorState::default();
-        let (project, import_service) =
-            project::create_project_into_state(&mut state, path, template_id)?;
+        let (project, import_service) = project::create_project_into_state(&mut state, path, template_id)?;
         let component_manifest = state.component_manifest().cloned();
         let session = Self {
             workspace: WorkspaceDomain::from_project(state, import_service),
@@ -189,10 +178,7 @@ impl EditorSession {
         Ok(())
     }
 
-    pub fn replace_project(
-        &mut self,
-        path: impl AsRef<Path>,
-    ) -> Result<LoadedProjectInfo, ProjectReplacementError> {
+    pub fn replace_project(&mut self, path: impl AsRef<Path>) -> Result<LoadedProjectInfo, ProjectReplacementError> {
         let replacement = self.prepare_project_replacement(path)?;
         Ok(self.commit_project_replacement(replacement))
     }
@@ -203,8 +189,7 @@ impl EditorSession {
     ) -> Result<PreparedProjectReplacement, ProjectReplacementError> {
         self.preflight_project_replacement()?;
         let mut candidate_state = EditorState::default();
-        let (project, import_service) =
-            project::open_project_into_state(&mut candidate_state, path)?;
+        let (project, import_service) = project::open_project_into_state(&mut candidate_state, path)?;
         self.finish_project_replacement(candidate_state, import_service, project, None)
     }
 
@@ -220,12 +205,7 @@ impl EditorSession {
             let mut candidate_state = EditorState::default();
             let (project, import_service) =
                 project::create_project_into_state(&mut candidate_state, path, template_id)?;
-            self.finish_project_replacement(
-                candidate_state,
-                import_service,
-                project,
-                created_project_dir.clone(),
-            )
+            self.finish_project_replacement(candidate_state, import_service, project, created_project_dir.clone())
         })();
 
         match prepared {
@@ -252,8 +232,7 @@ impl EditorSession {
         project: LoadedProjectInfo,
         created_project_dir: Option<PathBuf>,
     ) -> Result<PreparedProjectReplacement, ProjectReplacementError> {
-        candidate_state
-            .set_settings_categories(self.workspace.state.settings_categories().to_vec());
+        candidate_state.set_settings_categories(self.workspace.state.settings_categories().to_vec());
         candidate_state.set_settings_pages(self.workspace.state.settings_pages().to_vec());
         candidate_state.set_user_paths(self.workspace.state.user_paths().cloned());
         let candidate_manifest = self
@@ -272,10 +251,7 @@ impl EditorSession {
         })
     }
 
-    pub(crate) fn commit_project_replacement(
-        &mut self,
-        replacement: PreparedProjectReplacement,
-    ) -> LoadedProjectInfo {
+    pub(crate) fn commit_project_replacement(&mut self, replacement: PreparedProjectReplacement) -> LoadedProjectInfo {
         self.previews_project_switched();
         self.workspace
             .replace_project(replacement.candidate_state, replacement.import_service);
@@ -320,23 +296,15 @@ impl EditorSession {
                     super::EditorJobStatus::Queued | super::EditorJobStatus::Running
                 )
         }) {
-            return Err(
-                "package changes are unavailable while asset imports are queued or running"
-                    .to_string(),
-            );
+            return Err("package changes are unavailable while asset imports are queued or running".to_string());
         }
         if self.workspace.state.snapshot().dirty_state.asset_registry {
-            return Err(
-                "package changes require the asset registry to have no unsaved edits".to_string(),
-            );
+            return Err("package changes require the asset registry to have no unsaved edits".to_string());
         }
         Ok(())
     }
 
-    pub(crate) fn retain_pending_package_refresh_recovery(
-        &mut self,
-        pending: project::PendingPackageRefreshRecovery,
-    ) {
+    pub(crate) fn retain_pending_package_refresh_recovery(&mut self, pending: project::PendingPackageRefreshRecovery) {
         debug_assert!(self.pending_package_refresh_recovery.is_none());
         self.pending_package_refresh_recovery = Some(pending);
     }
@@ -405,14 +373,11 @@ impl EditorSession {
         if project_path.as_os_str().is_empty() {
             return Err(EditorProjectError::NoOpenProject.to_string());
         }
-        let import_service = project::project_import_service_for_project(&project_path)
-            .map_err(|err| err.to_string())?;
-        let asset_registry = project::prepare_asset_registry_refresh_with_write(
-            &import_service,
-            &project_path,
-            import_write,
-        )
-        .map_err(|err| err.to_string())?;
+        let import_service =
+            project::project_import_service_for_project(&project_path).map_err(|err| err.to_string())?;
+        let asset_registry =
+            project::prepare_asset_registry_refresh_with_write(&import_service, &project_path, import_write)
+                .map_err(|err| err.to_string())?;
         let resolved_component_manifest = self.resolved_component_manifest(&project_path)?;
         Ok(PreparedPackageRefresh {
             asset_registry,
@@ -426,8 +391,8 @@ impl EditorSession {
         if project_path.as_os_str().is_empty() {
             return Err(EditorProjectError::NoOpenProject.to_string());
         }
-        let import_write = acacia_asset::ProjectImportStore::begin_write(&project_path)
-            .map_err(|error| error.to_string())?;
+        let import_write =
+            acacia_asset::ProjectImportStore::begin_write(&project_path).map_err(|error| error.to_string())?;
         let PreparedPackageRefresh {
             asset_registry,
             import_service,
@@ -436,12 +401,9 @@ impl EditorSession {
         let assets = asset_registry
             .commit(&import_service)
             .map_err(|error| error.to_string())?;
-        let generation =
-            project::import_generation(&project_path).map_err(|error| error.to_string())?;
-        let stranded = project::asset_replays_stranded(
-            generation.as_ref(),
-            self.workspace.asset_replays_from().as_ref(),
-        );
+        let generation = project::import_generation(&project_path).map_err(|error| error.to_string())?;
+        let stranded =
+            project::asset_replays_stranded(generation.as_ref(), self.workspace.asset_replays_from().as_ref());
         let rows = self.previewed_asset_rows();
         self.workspace.state.set_refreshed_assets(assets, stranded);
         self.workspace.replace_import_service(import_service);
@@ -456,9 +418,8 @@ impl EditorSession {
         &self,
         refresh: PreparedPackageRefresh,
     ) -> Result<CommittedPackageRefresh, project::AssetRegistryRefreshFailure> {
-        let (assets, generation_sha256, import_lease) = refresh
-            .asset_registry
-            .commit_retaining_lease(&refresh.import_service)?;
+        let (assets, generation_sha256, import_lease) =
+            refresh.asset_registry.commit_retaining_lease(&refresh.import_service)?;
         Ok(CommittedPackageRefresh {
             assets,
             import_service: refresh.import_service,
@@ -476,10 +437,8 @@ impl EditorSession {
             generation_sha256,
             import_lease,
         } = refresh;
-        let stranded = project::asset_replays_stranded(
-            generation_sha256.as_ref(),
-            self.workspace.asset_replays_from().as_ref(),
-        );
+        let stranded =
+            project::asset_replays_stranded(generation_sha256.as_ref(), self.workspace.asset_replays_from().as_ref());
         let rows = self.previewed_asset_rows();
         self.workspace.state.set_refreshed_assets(assets, stranded);
         self.workspace.replace_import_service(import_service);

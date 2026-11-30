@@ -96,10 +96,7 @@ fn timeline_gestures_preview_without_writes_and_commit_one_undoable_edit() {
     assert!(session.commit_timeline_drag().is_success());
     let edited = std::fs::read(&source).unwrap();
     assert_ne!(edited, before);
-    assert_eq!(
-        session.snapshot().timeline_panel.unwrap().clips[0].start,
-        2.0
-    );
+    assert_eq!(session.snapshot().timeline_panel.unwrap().clips[0].start, 2.0);
     assert!(session.undo().is_success());
     assert_eq!(std::fs::read(&source).unwrap(), before);
     assert!(session.redo().is_success());
@@ -108,18 +105,12 @@ fn timeline_gestures_preview_without_writes_and_commit_one_undoable_edit() {
     session.begin_timeline_drag(track, clip, TimeSpanDrag::TrimEnd, 100.0, 100.0);
     session.update_timeline_drag(400.0);
     session.cancel_timeline_drag();
-    assert_eq!(
-        session.commit_timeline_drag().status,
-        EditorCommandStatus::NoOp
-    );
+    assert_eq!(session.commit_timeline_drag().status, EditorCommandStatus::NoOp);
     assert_eq!(std::fs::read(&source).unwrap(), edited);
     session.begin_timeline_drag(track, clip, TimeSpanDrag::Move, 100.0, 100.0);
     session.update_timeline_drag(400.0);
     session.select_project_settings();
-    assert_eq!(
-        session.commit_timeline_drag().status,
-        EditorCommandStatus::NoOp
-    );
+    assert_eq!(session.commit_timeline_drag().status, EditorCommandStatus::NoOp);
     assert_eq!(std::fs::read(&source).unwrap(), edited);
 
     session.select_asset(&id);

@@ -1,7 +1,7 @@
 use acacia_ecs::Resource;
 use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
-    BufferStore, FrameUploadBatch, GpuDevice, SamplerCache, TextureStore,
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore,
+    FrameUploadBatch, GpuDevice, SamplerCache, TextureStore,
 };
 
 use crate::upload_snapshot::UploadSnapshot;
@@ -81,18 +81,13 @@ impl CameraUniformBuffer {
         self.upload_snapshot.invalidate();
     }
 
-    pub fn new(
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-        bind_groups: &mut BindGroupStore,
-    ) -> Self {
+    pub fn new(gpu: &GpuDevice, buffers: &mut BufferStore, bind_groups: &mut BindGroupStore) -> Self {
         let buffer = buffers.create(
             gpu,
             &acacia_gpu::BufferDescriptor {
                 label: "camera_uniforms",
                 size: std::mem::size_of::<CameraUniforms>() as u64,
-                usage: acacia_gpu::api::BufferUsages::UNIFORM
-                    | acacia_gpu::api::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
             },
         );
 
@@ -137,8 +132,7 @@ impl CameraUniformBuffer {
             layout,
             upload_snapshot: UploadSnapshot::default(),
             published: None,
-            media: crate::vertex_media::VertexMedia::new(gpu, bind_groups)
-                .expect("vertex media bindings"),
+            media: crate::vertex_media::VertexMedia::new(gpu, bind_groups).expect("vertex media bindings"),
         }
     }
 
@@ -149,8 +143,7 @@ impl CameraUniformBuffer {
         buffers: &BufferStore,
         groups: &BindGroupStore,
     ) -> Result<acacia_gpu::api::BindGroup, acacia_gpu::GpuError> {
-        self.media
-            .bind_identity(gpu, buffers.get(self.buffer)?, groups)
+        self.media.bind_identity(gpu, buffers.get(self.buffer)?, groups)
     }
 
     pub fn queue_upload(
@@ -171,13 +164,7 @@ impl CameraUniformBuffer {
         }
         let changed = self
             .upload_snapshot
-            .queue_if_changed(
-                uploads,
-                buffers,
-                self.buffer,
-                0,
-                bytemuck::bytes_of(uniforms),
-            )
+            .queue_if_changed(uploads, buffers, self.buffer, 0, bytemuck::bytes_of(uniforms))
             .expect("failed to queue camera uniforms");
         self.published = (was_published && !changed && pending.is_none()).then_some(self.buffer);
         changed

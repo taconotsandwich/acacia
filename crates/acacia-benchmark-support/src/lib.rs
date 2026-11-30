@@ -63,8 +63,8 @@ pub struct BenchmarkSamples {
 impl BenchmarkSamples {
     pub fn require(ids: &[&str]) -> Result<Self, String> {
         validate_requested_ids(ids)?;
-        let raw = env::var(ENVIRONMENT)
-            .map_err(|_| format!("{ENVIRONMENT} is required for every benchmark process"))?;
+        let raw =
+            env::var(ENVIRONMENT).map_err(|_| format!("{ENVIRONMENT} is required for every benchmark process"))?;
         let values: BTreeMap<String, String> =
             serde_json::from_str(&raw).map_err(|err| format!("parse {ENVIRONMENT}: {err}"))?;
         validate_keys(&values, ids)?;
@@ -94,18 +94,14 @@ fn validate_requested_ids(ids: &[&str]) -> Result<(), String> {
             .as_bytes()
             .first()
             .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
-            || !id.bytes().all(|byte| {
-                byte.is_ascii_lowercase()
-                    || byte.is_ascii_digit()
-                    || matches!(byte, b'-' | b'_' | b'.')
-            })
+            || !id
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_' | b'.'))
         {
             return Err(format!("invalid benchmark sample id '{id}'"));
         }
         if !requested.insert(*id) {
-            return Err(format!(
-                "benchmark sample '{id}' was required more than once"
-            ));
+            return Err(format!("benchmark sample '{id}' was required more than once"));
         }
     }
     if requested.is_empty() {
@@ -129,12 +125,8 @@ fn validate_sample(id: &str, path: &Path) -> Result<u64, String> {
     if !path.is_absolute() {
         return Err(format!("benchmark sample '{id}' path must be absolute"));
     }
-    let root = fs::canonicalize(path).map_err(|err| {
-        format!(
-            "canonicalize benchmark sample '{id}' {}: {err}",
-            path.display()
-        )
-    })?;
+    let root = fs::canonicalize(path)
+        .map_err(|err| format!("canonicalize benchmark sample '{id}' {}: {err}", path.display()))?;
     if root != path {
         return Err(format!(
             "benchmark sample '{id}' path is not canonical: {}",
@@ -149,8 +141,8 @@ fn validate_sample(id: &str, path: &Path) -> Result<u64, String> {
     }
     let manifest_path = root.join("acacia.toml");
     let manifest_text = read_text(&manifest_path, "project manifest")?;
-    let manifest: toml::Value = toml::from_str(&manifest_text)
-        .map_err(|err| format!("parse {}: {err}", manifest_path.display()))?;
+    let manifest: toml::Value =
+        toml::from_str(&manifest_text).map_err(|err| format!("parse {}: {err}", manifest_path.display()))?;
     let startup = manifest
         .get("build")
         .and_then(|build| build.get("startup_world"))
@@ -159,33 +151,24 @@ fn validate_sample(id: &str, path: &Path) -> Result<u64, String> {
     let startup_path = safe_project_path(&root, startup)?;
     let import_store = ProjectImportStore::open(&root)
         .map_err(|err| format!("open project import store {}: {err}", root.display()))?;
-    let generation = import_store.generation_sha256().ok_or_else(|| {
-        format!(
-            "project import store has no active generation: {}",
-            root.display()
-        )
-    })?;
+    let generation = import_store
+        .generation_sha256()
+        .ok_or_else(|| format!("project import store has no active generation: {}", root.display()))?;
     let registry_text = import_store
         .registry()
         .to_toml()
         .map_err(|err| format!("serialize asset registry for generation {generation}: {err}"))?;
     let world_text = read_text(&startup_path, "startup world")?;
-    let world = toml::from_str::<toml::Value>(&world_text)
-        .map_err(|err| format!("parse {}: {err}", startup_path.display()))?;
+    let world =
+        toml::from_str::<toml::Value>(&world_text).map_err(|err| format!("parse {}: {err}", startup_path.display()))?;
     let format_version = world
         .get("node_file")
         .and_then(|header| header.get("format_version"))
         .and_then(toml::Value::as_integer);
     if format_version != Some(NODE_FILE_FORMAT) {
-        return Err(format!(
-            "{} must use node-file format v1",
-            startup_path.display()
-        ));
+        return Err(format!("{} must use node-file format v1", startup_path.display()));
     }
-    Ok(workload_seed(
-        id,
-        [&manifest_text, &registry_text, &world_text],
-    ))
+    Ok(workload_seed(id, [&manifest_text, &registry_text, &world_text]))
 }
 
 fn workload_seed<'a>(id: &str, texts: impl IntoIterator<Item = &'a String>) -> u64 {
@@ -211,25 +194,19 @@ fn safe_project_path(root: &Path, relative: &str) -> Result<PathBuf, String> {
             .components()
             .any(|component| matches!(component, Component::ParentDir | Component::RootDir))
     {
-        return Err(format!(
-            "startup world path is not project-relative: {relative}"
-        ));
+        return Err(format!("startup world path is not project-relative: {relative}"));
     }
     let joined = root.join(path);
-    let canonical = fs::canonicalize(&joined)
-        .map_err(|err| format!("canonicalize startup world {}: {err}", joined.display()))?;
+    let canonical =
+        fs::canonicalize(&joined).map_err(|err| format!("canonicalize startup world {}: {err}", joined.display()))?;
     if !canonical.starts_with(root) {
-        return Err(format!(
-            "startup world escapes sample root: {}",
-            canonical.display()
-        ));
+        return Err(format!("startup world escapes sample root: {}", canonical.display()));
     }
     Ok(canonical)
 }
 
 fn read_text(path: &Path, label: &str) -> Result<String, String> {
-    let text = fs::read_to_string(path)
-        .map_err(|err| format!("read {label} {}: {err}", path.display()))?;
+    let text = fs::read_to_string(path).map_err(|err| format!("read {label} {}: {err}", path.display()))?;
     if text.trim().is_empty() {
         return Err(format!("{label} is empty: {}", path.display()));
     }

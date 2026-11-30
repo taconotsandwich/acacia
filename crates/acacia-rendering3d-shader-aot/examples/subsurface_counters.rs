@@ -18,27 +18,14 @@ fn main() -> Result<(), String> {
     if command != "run" {
         return Err("usage: subsurface_counters prepare ROOT DEST | run DEST".into());
     }
-    let directory = PathBuf::from(
-        arguments
-            .next()
-            .ok_or("missing prepared fixture directory")?,
-    );
+    let directory = PathBuf::from(arguments.next().ok_or("missing prepared fixture directory")?);
     if arguments.next().is_some() {
         return Err("unexpected execution argument".into());
     }
     let fixture = oracle::load(&directory)?;
     set_case("shader.subsurface.reference.vector-storage");
-    record_measurement(
-        "bytes",
-        (fixture.source.len() * 3 * std::mem::size_of::<f64>()) as f64,
-    );
-    let reference = oracle::check(
-        &fixture.signals[0],
-        0,
-        oracle::reference::TEXEL,
-        true,
-        |_| {},
-    );
+    record_measurement("bytes", (fixture.source.len() * 3 * std::mem::size_of::<f64>()) as f64);
+    let reference = oracle::check(&fixture.signals[0], 0, oracle::reference::TEXEL, true, |_| {});
     assert!(reference.accepted);
     set_case("shader.subsurface.oracle.signal-storage");
     record_measurement("bytes", reference.signal_storage_bytes as f64);

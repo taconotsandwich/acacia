@@ -68,9 +68,7 @@ impl StateGroupRow {
         }
         let next = match wanted {
             None => None,
-            Some(reference) if held_reference == Some(reference) => {
-                held.map(|held| Arc::clone(&held.data))
-            }
+            Some(reference) if held_reference == Some(reference) => held.map(|held| Arc::clone(&held.data)),
             Some(reference) => match poll(&mut self.loading, reference, resolve)? {
                 Some(data) => Some(data),
                 // The current state holds the mix until the next one can take over.
@@ -121,12 +119,7 @@ impl StateGroupRow {
         let Some(held) = self.held.take() else {
             return Ok(sample);
         };
-        mixer.release_snapshot_event(
-            self.claim,
-            &held.data.name,
-            sample,
-            self.group.default_transition,
-        )
+        mixer.release_snapshot_event(self.claim, &held.data.name, sample, self.group.default_transition)
     }
 
     fn inspection(&self) -> AudioStateGroupInspection {
@@ -169,15 +162,11 @@ pub(in crate::event) struct StateGroupTable {
 
 impl StateGroupTable {
     fn row(&self, name: &str) -> Option<&StateGroupRow> {
-        self.rows
-            .iter()
-            .find(|row| !row.retiring && row.group.name == name)
+        self.rows.iter().find(|row| !row.retiring && row.group.name == name)
     }
 
     fn row_mut(&mut self, name: &str) -> Option<&mut StateGroupRow> {
-        self.rows
-            .iter_mut()
-            .find(|row| !row.retiring && row.group.name == name)
+        self.rows.iter_mut().find(|row| !row.retiring && row.group.name == name)
     }
 
     pub(in crate::event) fn update(

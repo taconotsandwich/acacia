@@ -21,33 +21,30 @@ impl GraphAssets {
         nodes: &[super::Node],
         memory: &AudioMemory,
     ) -> Result<Arc<Self>, AudioError> {
-        let storage =
-            memory.reserve(AudioMemoryCategory::Dsp, arc_storage_bytes::<Self>() as u64)?;
-        let mut sources =
-            program
-                .definition
-                .nodes
-                .iter()
-                .zip(nodes)
-                .filter_map(|(definition, node)| {
-                    let crate::SourceGraphNodeKind::Clip { clip: name, .. } = &definition.kind
-                    else {
-                        return None;
-                    };
-                    if !matches!(
-                        program.clips[name].data,
-                        acacia_audio_core::AudioClipData::Streaming { .. }
-                    ) {
-                        return None;
-                    }
-                    let NodeState::Clip(clip) = &node.state else {
-                        return None;
-                    };
-                    let GraphClipSource::Buffer(samples) = clip.source() else {
-                        return None;
-                    };
-                    Some((definition.id, samples))
-                });
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, arc_storage_bytes::<Self>() as u64)?;
+        let mut sources = program
+            .definition
+            .nodes
+            .iter()
+            .zip(nodes)
+            .filter_map(|(definition, node)| {
+                let crate::SourceGraphNodeKind::Clip { clip: name, .. } = &definition.kind else {
+                    return None;
+                };
+                if !matches!(
+                    program.clips[name].data,
+                    acacia_audio_core::AudioClipData::Streaming { .. }
+                ) {
+                    return None;
+                }
+                let NodeState::Clip(clip) = &node.state else {
+                    return None;
+                };
+                let GraphClipSource::Buffer(samples) = clip.source() else {
+                    return None;
+                };
+                Some((definition.id, samples))
+            });
         let mut buffers = DspBuffer::try_from_fn(sources.clone().count(), memory, |_| {
             let (id, samples) = sources.next().expect("counted graph recording sources");
             Ok((id, Arc::clone(samples)))
@@ -121,14 +118,12 @@ impl GraphRenderer {
 
     pub fn recording_clip_name(&self, id: u32) -> Option<&str> {
         self.program.definition.nodes.iter().find_map(|definition| {
-            (definition.id == id)
-                .then_some(definition)
-                .and_then(|definition| {
-                    let crate::SourceGraphNodeKind::Clip { clip, .. } = &definition.kind else {
-                        return None;
-                    };
-                    Some(clip.as_str())
-                })
+            (definition.id == id).then_some(definition).and_then(|definition| {
+                let crate::SourceGraphNodeKind::Clip { clip, .. } = &definition.kind else {
+                    return None;
+                };
+                Some(clip.as_str())
+            })
         })
     }
 
@@ -136,9 +131,7 @@ impl GraphRenderer {
         self.program.clips.get(name).map(AsRef::as_ref)
     }
 
-    pub fn recording_clips<'a>(
-        &'a self,
-    ) -> impl Iterator<Item = (u32, &'a (dyn GraphClip + 'static))> + 'a {
+    pub fn recording_clips<'a>(&'a self) -> impl Iterator<Item = (u32, &'a (dyn GraphClip + 'static))> + 'a {
         self.program
             .definition
             .nodes

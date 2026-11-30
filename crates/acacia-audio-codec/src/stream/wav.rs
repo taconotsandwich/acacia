@@ -57,11 +57,8 @@ impl AudioDecoder for WavDecoder {
     }
     fn seek(&mut self, sample_position: u64) -> Result<u64, AudioError> {
         let position = sample_position.min(self.total_frames);
-        let offset = self.data_start
-            + position * u64::from(self.format.channels) * self.format.bytes_per_sample as u64;
-        self.reader
-            .seek(SeekFrom::Start(offset))
-            .map_err(io_error)?;
+        let offset = self.data_start + position * u64::from(self.format.channels) * self.format.bytes_per_sample as u64;
+        self.reader.seek(SeekFrom::Start(offset)).map_err(io_error)?;
         self.position = position;
         Ok(position)
     }

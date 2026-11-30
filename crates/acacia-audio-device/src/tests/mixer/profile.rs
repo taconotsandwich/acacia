@@ -173,12 +173,7 @@ fn resetting_bus_cost_while_a_block_is_in_flight_discards_that_whole_block() {
     graph.profile.publish(&graph.buses);
     let value = graph.buses[1].meter.inclusive_cost.read();
     assert_eq!(
-        (
-            value.window,
-            value.measurements,
-            value.avg_micros,
-            value.max_micros
-        ),
+        (value.window, value.measurements, value.avg_micros, value.max_micros),
         (1, 1, 40, 40)
     );
 }

@@ -64,11 +64,7 @@ fn tile_data3d_source_rejects_invalid_cells_and_disabled_package_without_output(
         acacia_asset::ImporterSettings::empty(),
     );
     let error = execute(None, &context).unwrap_err();
-    assert!(
-        error
-            .to_string()
-            .contains("requires engine package acacia-tilemap3d")
-    );
+    assert!(error.to_string().contains("requires engine package acacia-tilemap3d"));
     assert!(!Path::new(&context.output_path(context.asset_id())).exists());
     fs::write(&source, "type = \"acacia.tilemap.tiledata3d\"\nbounds_min = [0, 0, 0]\nbounds_size = [1, 1, 1]\n[[chunks]]\nkey = [0, 0, 0]\ncells = [[0, 7, 24]]\n").unwrap();
     let error = execute(Some(TileData3DImporter), &context).unwrap_err();

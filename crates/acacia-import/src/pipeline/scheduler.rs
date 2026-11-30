@@ -11,8 +11,8 @@ use super::operations::PlannedImportReadiness;
 use super::planning::ImportBatchPlan;
 use super::resolution::ResolvedImport;
 use super::{
-    ImportBatchAction, ImportBatchActionCompletion, ImportBatchProgress,
-    ImportBatchProgressReporter, ImportBatchRun, ImportOptions, ImportOutcome, ImportPipeline,
+    ImportBatchAction, ImportBatchActionCompletion, ImportBatchProgress, ImportBatchProgressReporter, ImportBatchRun,
+    ImportOptions, ImportOutcome, ImportPipeline,
 };
 
 struct ExecutionCompletion {
@@ -141,13 +141,9 @@ impl ImportPipeline {
                     let Some(Reverse(node)) = state.ready.pop() else {
                         break;
                     };
-                    let planned = actions[node]
-                        .take()
-                        .expect("each ready import action is admitted once");
+                    let planned = actions[node].take().expect("each ready import action is admitted once");
                     let action = planned.progress_action(node);
-                    reporter.emit(ImportBatchProgress::ActionStarted {
-                        action: action.clone(),
-                    });
+                    reporter.emit(ImportBatchProgress::ActionStarted { action: action.clone() });
                     if reporter.is_cancelled() {
                         cancelled = true;
                         continue;
@@ -175,17 +171,16 @@ impl ImportPipeline {
                                     sender,
                                     cancellation,
                                 };
-                                let result = catch_unwind(AssertUnwindSafe(|| {
-                                    pending.run(&importer_registry, &mut progress)
-                                }))
-                                .unwrap_or(Err(panic_failure));
-                                let _ = progress.sender.send(ExecutionEvent::Finished(Box::new(
-                                    ExecutionCompletion {
+                                let result =
+                                    catch_unwind(AssertUnwindSafe(|| pending.run(&importer_registry, &mut progress)))
+                                        .unwrap_or(Err(panic_failure));
+                                let _ = progress
+                                    .sender
+                                    .send(ExecutionEvent::Finished(Box::new(ExecutionCompletion {
                                         node,
                                         action,
                                         result,
-                                    },
-                                )));
+                                    })));
                             });
                             active += 1;
                         }
@@ -198,10 +193,7 @@ impl ImportPipeline {
                 if state.is_finished() || ((!failures.is_empty() || cancelled) && active == 0) {
                     break;
                 }
-                assert!(
-                    active != 0,
-                    "validated import batch graph must expose a ready action"
-                );
+                assert!(active != 0, "validated import batch graph must expose a ready action");
 
                 let event = receiver
                     .recv()
@@ -223,12 +215,7 @@ impl ImportPipeline {
                     match completion.result {
                         Ok(resolved) => match self.publish_resolved_import(resolved) {
                             Ok(outcome) => {
-                                state.mark_completed(
-                                    completion.node,
-                                    completion.action,
-                                    outcome,
-                                    reporter,
-                                );
+                                state.mark_completed(completion.node, completion.action, outcome, reporter);
                             }
                             Err(error) => failures.push((completion.node, error)),
                         },

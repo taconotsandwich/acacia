@@ -7,9 +7,7 @@ pub(super) fn collect_script_tables(
     entity: Entity,
     node_id: Uuid,
 ) -> Result<acacia_binary::Table, NodeError> {
-    let hooks = world
-        .get_resource::<ManagedScriptFieldReaders>()
-        .map(|hooks| *hooks);
+    let hooks = world.get_resource::<ManagedScriptFieldReaders>().map(|hooks| *hooks);
     let mut scripts = if let Some(hooks) = hooks {
         (hooks.collect)(world, entity).map_err(|error| NodeError::ScriptStorage {
             node: node_id,
@@ -35,10 +33,7 @@ pub(super) fn collect_script_tables(
 
             if matches!(
                 pending.origin(authored_name),
-                Some(
-                    PendingScriptFieldOrigin::MaterializedBlob
-                        | PendingScriptFieldOrigin::ExistingNativeStorage
-                )
+                Some(PendingScriptFieldOrigin::MaterializedBlob | PendingScriptFieldOrigin::ExistingNativeStorage)
             ) {
                 if scripts.contains_key(script_name) {
                     continue;
@@ -69,19 +64,12 @@ pub(super) fn collect_script_tables(
                     ));
                 }
                 let mut fields = blob_to_value_table(blob, &entry.fields);
-                if let Some(field) = entry
-                    .fields
-                    .iter()
-                    .find(|field| !fields.contains_key(&field.name))
-                {
+                if let Some(field) = entry.fields.iter().find(|field| !fields.contains_key(&field.name)) {
                     return Err(pending_script_storage_error(
                         node_id,
                         script_name,
                         strict_reference_graph,
-                        format!(
-                            "fixed field {:?} could not be encoded from pending storage",
-                            field.name
-                        ),
+                        format!("fixed field {:?} could not be encoded from pending storage", field.name),
                     ));
                 }
                 if fields.len() != entry.fields.len() {
@@ -89,38 +77,27 @@ pub(super) fn collect_script_tables(
                         node_id,
                         script_name,
                         strict_reference_graph,
-                        "the authoritative fixed-field layout contains duplicate field names"
-                            .to_string(),
+                        "the authoritative fixed-field layout contains duplicate field names".to_string(),
                     ));
                 }
                 if let Some(hooks) = hooks {
-                    (hooks.collect_dynamic)(world, entity, entry, &mut fields).map_err(
-                        |message| {
-                            pending_script_storage_error(
-                                node_id,
-                                script_name,
-                                strict_reference_graph,
-                                message,
-                            )
-                        },
-                    )?;
+                    (hooks.collect_dynamic)(world, entity, entry, &mut fields).map_err(|message| {
+                        pending_script_storage_error(node_id, script_name, strict_reference_graph, message)
+                    })?;
                 }
                 set_component_table_enabled(&mut fields, pending_enabled);
                 scripts.insert(script_name.to_owned(), acacia_binary::Value::Table(fields));
                 continue;
             }
-            let mut value = acacia_binary::Value::Table(
-                acacia_binary::binary_value::decode_table(blob).map_err(|error| {
+            let mut value =
+                acacia_binary::Value::Table(acacia_binary::binary_value::decode_table(blob).map_err(|error| {
                     pending_script_storage_error(
                         node_id,
                         script_name,
                         strict_reference_graph,
-                        format!(
-                            "pending script owner {script_name:?} has an undecodable field payload: {error}"
-                        ),
+                        format!("pending script owner {script_name:?} has an undecodable field payload: {error}"),
                     )
-                })?,
-            );
+                })?);
             let enabled = pending_enabled
                 && value
                     .as_table()
@@ -130,13 +107,12 @@ pub(super) fn collect_script_tables(
                 .as_ref()
                 .and_then(|field_map| field_map.get_by_name(script_name));
             if let (Some(entry), Some(table)) = (entry, value.as_table()) {
-                let normalized =
-                    canonicalize_authored_script_table(table, entry).map_err(|message| {
-                        NodeError::ScriptFieldNormalization {
-                            script: script_name.to_owned(),
-                            message,
-                        }
-                    })?;
+                let normalized = canonicalize_authored_script_table(table, entry).map_err(|message| {
+                    NodeError::ScriptFieldNormalization {
+                        script: script_name.to_owned(),
+                        message,
+                    }
+                })?;
                 value = acacia_binary::Value::Table(normalized);
             } else if let Some(table) = value.as_table_mut() {
                 super::native_scripts::rename_native_former_keys(world, script_name, table);
@@ -167,9 +143,7 @@ fn merge_active_authored_script_table(
     entry: &FieldBlobEntry,
 ) {
     for field in &entry.dynamic_fields {
-        let (Some(live_value), Some(authored_value)) =
-            (live.get_mut(&field.name), authored.get(&field.name))
-        else {
+        let (Some(live_value), Some(authored_value)) = (live.get_mut(&field.name), authored.get(&field.name)) else {
             continue;
         };
         merge_dynamic_authored_value(live_value, authored_value, field);
@@ -180,10 +154,7 @@ fn merge_active_authored_script_table(
             continue;
         }
         let recognized = entry.fields.iter().any(|field| field.name == name.as_str())
-            || entry
-                .dynamic_fields
-                .iter()
-                .any(|field| field.name == name.as_str());
+            || entry.dynamic_fields.iter().any(|field| field.name == name.as_str());
         if !recognized {
             live.entry(name.clone()).or_insert_with(|| value.clone());
         }
@@ -207,22 +178,13 @@ fn merge_dynamic_authored_value(
     field: &DynamicFieldEntry,
 ) {
     match field.kind {
-        DynamicFieldKind::Scalar => {
-            merge_dynamic_role_unknowns(live, authored, field.value_tag, &field.value_layout)
-        }
+        DynamicFieldKind::Scalar => merge_dynamic_role_unknowns(live, authored, field.value_tag, &field.value_layout),
         DynamicFieldKind::Array | DynamicFieldKind::List => {
-            let (Some(live_items), Some(authored_items)) =
-                (live.as_array_mut(), authored.as_array())
-            else {
+            let (Some(live_items), Some(authored_items)) = (live.as_array_mut(), authored.as_array()) else {
                 return;
             };
             for (live_item, authored_item) in live_items.iter_mut().zip(authored_items) {
-                merge_dynamic_role_unknowns(
-                    live_item,
-                    authored_item,
-                    field.element_tag,
-                    &field.element_layout,
-                );
+                merge_dynamic_role_unknowns(live_item, authored_item, field.element_tag, &field.element_layout);
             }
         }
         DynamicFieldKind::Dictionary => merge_dictionary_authored_value(live, authored, field),
@@ -236,8 +198,7 @@ fn merge_set_authored_value(
     authored: &acacia_binary::Value,
     field: &DynamicFieldEntry,
 ) {
-    let (Some(live_items), Some(authored_items)) = (live.as_array_mut(), authored.as_array())
-    else {
+    let (Some(live_items), Some(authored_items)) = (live.as_array_mut(), authored.as_array()) else {
         return;
     };
     let authored_identities = authored_items
@@ -247,17 +208,13 @@ fn merge_set_authored_value(
     let mut used = vec![false; authored_items.len()];
 
     for live_item in live_items {
-        let Some(live_identity) =
-            dynamic_role_identity(live_item, field.element_tag, &field.element_layout)
-        else {
+        let Some(live_identity) = dynamic_role_identity(live_item, field.element_tag, &field.element_layout) else {
             continue;
         };
         let Some(index) = authored_identities
             .iter()
             .enumerate()
-            .find_map(|(index, identity)| {
-                (!used[index] && identity.as_ref() == Some(&live_identity)).then_some(index)
-            })
+            .find_map(|(index, identity)| (!used[index] && identity.as_ref() == Some(&live_identity)).then_some(index))
         else {
             continue;
         };
@@ -283,8 +240,7 @@ fn merge_dictionary_authored_value(
     let authored_identities = authored_rows
         .iter()
         .map(|row| {
-            dictionary_row_parts(row)
-                .and_then(|(key, _)| dynamic_role_identity(key, field.key_tag, &field.key_layout))
+            dictionary_row_parts(row).and_then(|(key, _)| dynamic_role_identity(key, field.key_tag, &field.key_layout))
         })
         .collect::<Vec<_>>();
     let mut used = vec![false; authored_rows.len()];
@@ -293,18 +249,14 @@ fn merge_dictionary_authored_value(
         let Some((live_key, _)) = dictionary_row_parts(live_row) else {
             continue;
         };
-        let Some(live_identity) = dynamic_role_identity(live_key, field.key_tag, &field.key_layout)
-        else {
+        let Some(live_identity) = dynamic_role_identity(live_key, field.key_tag, &field.key_layout) else {
             continue;
         };
-        let Some(index) =
-            authored_identities
-                .iter()
-                .enumerate()
-                .rev()
-                .find_map(|(index, identity)| {
-                    (!used[index] && identity.as_ref() == Some(&live_identity)).then_some(index)
-                })
+        let Some(index) = authored_identities
+            .iter()
+            .enumerate()
+            .rev()
+            .find_map(|(index, identity)| (!used[index] && identity.as_ref() == Some(&live_identity)).then_some(index))
         else {
             continue;
         };
@@ -314,9 +266,7 @@ fn merge_dictionary_authored_value(
 }
 
 #[cfg(feature = "managed-scripting")]
-fn dictionary_row_parts(
-    row: &acacia_binary::Value,
-) -> Option<(&acacia_binary::Value, &acacia_binary::Value)> {
+fn dictionary_row_parts(row: &acacia_binary::Value) -> Option<(&acacia_binary::Value, &acacia_binary::Value)> {
     let row = row.as_table()?;
     Some((row.get("Key")?, row.get("Value")?))
 }
@@ -338,20 +288,13 @@ fn merge_dictionary_row_unknowns(
         merge_dynamic_role_unknowns(live_key, authored_key, field.key_tag, &field.key_layout);
     }
     if let Some(live_value) = live_row.get_mut("Value") {
-        merge_dynamic_role_unknowns(
-            live_value,
-            authored_value,
-            field.value_tag,
-            &field.value_layout,
-        );
+        merge_dynamic_role_unknowns(live_value, authored_value, field.value_tag, &field.value_layout);
     }
 
     if let Some(authored_row) = authored.as_table() {
         for (name, value) in authored_row {
             if name != "Key" && name != "Value" {
-                live_row
-                    .entry(name.clone())
-                    .or_insert_with(|| value.clone());
+                live_row.entry(name.clone()).or_insert_with(|| value.clone());
             }
         }
     }
@@ -378,11 +321,7 @@ fn merge_dynamic_role_unknowns(
 }
 
 #[cfg(feature = "managed-scripting")]
-fn dynamic_role_identity(
-    value: &acacia_binary::Value,
-    tag: u8,
-    layout: &[AggregateLeaf],
-) -> Option<Vec<u8>> {
+fn dynamic_role_identity(value: &acacia_binary::Value, tag: u8, layout: &[AggregateLeaf]) -> Option<Vec<u8>> {
     let projected;
     let value = if tag == DYNAMIC_TAG_AGGREGATE {
         projected = project_dynamic_aggregate(value, layout)?;
@@ -408,26 +347,17 @@ fn dynamic_role_identity(
 }
 
 #[cfg(feature = "managed-scripting")]
-fn project_dynamic_aggregate(
-    value: &acacia_binary::Value,
-    layout: &[AggregateLeaf],
-) -> Option<acacia_binary::Value> {
+fn project_dynamic_aggregate(value: &acacia_binary::Value, layout: &[AggregateLeaf]) -> Option<acacia_binary::Value> {
     let table = value.as_table()?;
     let mut projected = acacia_binary::Table::new();
     for leaf in layout {
-        projected.insert(
-            leaf.path.clone(),
-            aggregate_leaf_value(table, &leaf.path)?.clone(),
-        );
+        projected.insert(leaf.path.clone(), aggregate_leaf_value(table, &leaf.path)?.clone());
     }
     Some(acacia_binary::Value::Table(projected))
 }
 
 #[cfg(feature = "managed-scripting")]
-fn aggregate_leaf_value<'a>(
-    table: &'a acacia_binary::Table,
-    path: &str,
-) -> Option<&'a acacia_binary::Value> {
+fn aggregate_leaf_value<'a>(table: &'a acacia_binary::Table, path: &str) -> Option<&'a acacia_binary::Value> {
     if let Some(value) = table.get(path) {
         return Some(value);
     }

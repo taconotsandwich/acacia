@@ -14,12 +14,7 @@ fn canceled_dependency_inspection_does_not_start_a_tool() {
     let mut context = build_context(directory.path());
     context.process_cancellation = Some(Arc::new(AtomicBool::new(true)));
     let marker = directory.path().join("metadata-started");
-    let failure = run_cargo_metadata(
-        &context,
-        Command::new("touch").arg(&marker),
-        "metadata fixture",
-    )
-    .unwrap_err();
+    let failure = run_cargo_metadata(&context, Command::new("touch").arg(&marker), "metadata fixture").unwrap_err();
     let CliError::Process(failure) = failure else {
         panic!("lost cancellation kind");
     };
@@ -49,13 +44,9 @@ fn in_progress_metadata_cancellation_preserves_primary_process_failure() {
         "-c",
         "printf partial-metadata; touch \"$ACACIA_GRAPH_MARKER\"; sleep 30",
     ]);
-    let failure = plugin_target_directory_from_command(
-        &context,
-        cargo_path(directory.path()).unwrap(),
-        "fixture",
-        &mut command,
-    )
-    .unwrap_err();
+    let failure =
+        plugin_target_directory_from_command(&context, cargo_path(directory.path()).unwrap(), "fixture", &mut command)
+            .unwrap_err();
     cancel.join().unwrap();
     assert!(marker.exists(), "metadata tool never started: {failure}");
     let CliError::Process(failure) = failure else {
@@ -94,11 +85,7 @@ fn malformed_metadata_and_failed_tools_keep_their_diagnostics() {
         "metadata fixture",
     )
     .unwrap_err();
-    assert!(
-        failure
-            .to_string()
-            .contains("cargo metadata returned invalid JSON")
-    );
+    assert!(failure.to_string().contains("cargo metadata returned invalid JSON"));
     let failure = run_cargo_metadata(
         &context,
         Command::new("sh").args(["-c", "printf solver-error >&2; exit 13"]),

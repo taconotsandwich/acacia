@@ -71,12 +71,8 @@ pub(super) struct AppliedMutation {
 }
 
 /// Encode every specification into `output` without sharing intermediate media.
-pub(super) fn generate_all(
-    output: &Path,
-    specs: Vec<FixtureSpec>,
-) -> Result<GeneratedFixtures, String> {
-    fs::create_dir_all(output)
-        .map_err(|error| format!("create fixture directory {}: {error}", output.display()))?;
+pub(super) fn generate_all(output: &Path, specs: Vec<FixtureSpec>) -> Result<GeneratedFixtures, String> {
+    fs::create_dir_all(output).map_err(|error| format!("create fixture directory {}: {error}", output.display()))?;
     let mut fixtures = Vec::new();
     let mut absent = Vec::new();
     let capabilities = LinkedFfmpegCapabilities;
@@ -116,9 +112,7 @@ pub(super) fn generate_all(
                     return Err(error);
                 }
             },
-            Err(error)
-                if spec.video.dynamic_resize.is_some() && is_resize_encoder_error(&error) =>
-            {
+            Err(error) if spec.video.dynamic_resize.is_some() && is_resize_encoder_error(&error) => {
                 restore_previous_fixture(&path, previous.as_ref())?;
                 absent.push(AbsentFixture {
                     spec,
@@ -144,10 +138,7 @@ fn generate_one(output_dir: &Path, spec: FixtureSpec) -> Result<GeneratedFixture
     let path = output_dir.join(spec.file);
     let mut output = ff::format::output_as(&path, "webm")
         .map_err(|error| format!("open {} for WebM output: {error}", path.display()))?;
-    let global_header = output
-        .format()
-        .flags()
-        .contains(ff::format::flag::Flags::GLOBAL_HEADER);
+    let global_header = output.format().flags().contains(ff::format::flag::Flags::GLOBAL_HEADER);
     let mut video = VideoEncoder::open(&mut output, &spec, global_header)?;
     let mut audio = spec
         .audio
@@ -205,8 +196,7 @@ fn generate_one(output_dir: &Path, spec: FixtureSpec) -> Result<GeneratedFixture
 }
 
 fn apply_mutation(path: &Path, mutation: Mutation) -> Result<AppliedMutation, String> {
-    let mut bytes =
-        fs::read(path).map_err(|error| format!("read {} for mutation: {error}", path.display()))?;
+    let mut bytes = fs::read(path).map_err(|error| format!("read {} for mutation: {error}", path.display()))?;
     #[cfg(test)]
     let original_file_bytes = bytes.len();
     let packets = ebml::video_packet_payloads(&bytes)
@@ -217,16 +207,10 @@ fn apply_mutation(path: &Path, mutation: Mutation) -> Result<AppliedMutation, St
                 .iter()
                 .rev()
                 .find(|packet| packet.range.len() >= 8)
-                .ok_or_else(|| {
-                    format!(
-                        "{} has no suitable video packet to truncate",
-                        path.display()
-                    )
-                })?;
+                .ok_or_else(|| format!("{} has no suitable video packet to truncate", path.display()))?;
             let cut = packet.range.start + packet.range.len() / 2;
             bytes.truncate(cut);
-            fs::write(path, bytes)
-                .map_err(|error| format!("write truncated {}: {error}", path.display()))?;
+            fs::write(path, bytes).map_err(|error| format!("write truncated {}: {error}", path.display()))?;
             Ok(AppliedMutation {
                 byte_offset: cut,
                 #[cfg(test)]
@@ -238,25 +222,17 @@ fn apply_mutation(path: &Path, mutation: Mutation) -> Result<AppliedMutation, St
             })
         }
         Mutation::DamagePacketPayload => {
-            let damage = damage_range(&bytes, &packets).ok_or_else(|| {
-                format!(
-                    "{} has no suitable AV1 OBU payload to damage",
-                    path.display()
-                )
-            })?;
+            let damage = damage_range(&bytes, &packets)
+                .ok_or_else(|| format!("{} has no suitable AV1 OBU payload to damage", path.display()))?;
             let start = damage.content.start;
             let end = start + damage.content.len().min(64);
             if start >= end {
-                return Err(format!(
-                    "AV1 OBU in {} is too small to damage",
-                    path.display()
-                ));
+                return Err(format!("AV1 OBU in {} is too small to damage", path.display()));
             }
             for byte in &mut bytes[start..end] {
                 *byte ^= 0xff;
             }
-            fs::write(path, bytes)
-                .map_err(|error| format!("write damaged {}: {error}", path.display()))?;
+            fs::write(path, bytes).map_err(|error| format!("write damaged {}: {error}", path.display()))?;
             Ok(AppliedMutation {
                 byte_offset: start,
                 #[cfg(test)]
@@ -289,8 +265,7 @@ fn damage_range(bytes: &[u8], packets: &[ebml::PacketPayload]) -> Option<DamageT
             candidates.push(DamageTarget {
                 #[cfg(test)]
                 packet_payload: packet.range.clone(),
-                content: packet.range.start + obu.payload.start
-                    ..packet.range.start + obu.payload.end,
+                content: packet.range.start + obu.payload.start..packet.range.start + obu.payload.end,
                 key: packet.key,
             });
         }
@@ -353,25 +328,20 @@ impl PreviousFixture {
         match fs::read(path) {
             Ok(bytes) => Ok(Self::Bytes(bytes)),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Self::Missing),
-            Err(error) => Err(format!(
-                "preserve existing dynamic fixture {}: {error}",
-                path.display()
-            )),
+            Err(error) => Err(format!("preserve existing dynamic fixture {}: {error}", path.display())),
         }
     }
 }
 
 fn restore_previous_fixture(path: &Path, previous: Option<&PreviousFixture>) -> Result<(), String> {
     match previous {
-        Some(PreviousFixture::Bytes(bytes)) => fs::write(path, bytes)
-            .map_err(|error| format!("restore existing fixture {}: {error}", path.display())),
+        Some(PreviousFixture::Bytes(bytes)) => {
+            fs::write(path, bytes).map_err(|error| format!("restore existing fixture {}: {error}", path.display()))
+        }
         Some(PreviousFixture::Missing) => match fs::remove_file(path) {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(format!(
-                "remove declined fixture {}: {error}",
-                path.display()
-            )),
+            Err(error) => Err(format!("remove declined fixture {}: {error}", path.display())),
         },
         None => Ok(()),
     }

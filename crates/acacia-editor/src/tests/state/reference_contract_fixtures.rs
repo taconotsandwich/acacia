@@ -51,10 +51,7 @@ pub(super) fn direct_dynamic_field(
     }
 }
 
-pub(super) fn direct_dynamic_default(
-    field: &DynamicFieldEntry,
-    value: acacia_binary::Value,
-) -> DynamicFieldDefault {
+pub(super) fn direct_dynamic_default(field: &DynamicFieldEntry, value: acacia_binary::Value) -> DynamicFieldDefault {
     DynamicFieldDefault {
         name: field.name.clone(),
         bytes: dynamic_value_to_binary(&value, field).expect("valid test dynamic default"),
@@ -62,22 +59,8 @@ pub(super) fn direct_dynamic_default(
 }
 
 pub(super) fn direct_reference_type_entry(full_name: &str, marker: u8) -> ReferenceTypeEntry {
-    let label = direct_dynamic_field(
-        "Label",
-        DynamicFieldKind::Scalar,
-        0,
-        0,
-        DYNAMIC_TAG_U8,
-        Vec::new(),
-    );
-    let values = direct_dynamic_field(
-        "Values",
-        DynamicFieldKind::Array,
-        DYNAMIC_TAG_U8,
-        0,
-        0,
-        Vec::new(),
-    );
+    let label = direct_dynamic_field("Label", DynamicFieldKind::Scalar, 0, 0, DYNAMIC_TAG_U8, Vec::new());
+    let values = direct_dynamic_field("Values", DynamicFieldKind::Array, DYNAMIC_TAG_U8, 0, 0, Vec::new());
     let mut default_blob = vec![0; 16];
     default_blob[0] = marker;
     default_blob[1] = marker + 1;
@@ -116,10 +99,7 @@ pub(super) fn direct_reference_type_entry(full_name: &str, marker: u8) -> Refere
             dynamic_fields: vec![label.clone(), values.clone()],
             default_blob,
             dynamic_defaults: vec![
-                direct_dynamic_default(
-                    &label,
-                    acacia_binary::Value::Integer(i64::from(marker + 2)),
-                ),
+                direct_dynamic_default(&label, acacia_binary::Value::Integer(i64::from(marker + 2))),
                 direct_dynamic_default(
                     &values,
                     acacia_binary::Value::Array(vec![
@@ -132,10 +112,7 @@ pub(super) fn direct_reference_type_entry(full_name: &str, marker: u8) -> Refere
     }
 }
 
-pub(super) fn direct_reference_defaults(
-    full_name: &str,
-    marker: u8,
-) -> SerializedReferenceTypeDefaults {
+pub(super) fn direct_reference_defaults(full_name: &str, marker: u8) -> SerializedReferenceTypeDefaults {
     let entry = direct_reference_type_entry(full_name, marker);
     SerializedReferenceTypeDefaults {
         full_name: entry.full_name,
@@ -150,11 +127,7 @@ pub(super) fn direct_reference_defaults(
     }
 }
 
-pub(super) fn direct_reference_entry(
-    full_name: &str,
-    marker: u8,
-    next: u64,
-) -> SerializedReferenceEntry {
+pub(super) fn direct_reference_entry(full_name: &str, marker: u8, next: u64) -> SerializedReferenceEntry {
     let defaults = direct_reference_defaults(full_name, marker);
     let mut fixed = defaults.fixed;
     fixed[8..16].copy_from_slice(&next.to_le_bytes());
@@ -332,16 +305,12 @@ pub(super) fn direct_reference_metadata_for_fields(
     owner_layout
         .fields
         .retain(|field| fixed_fields.contains(&field.name.as_str()));
-    owner_layout.dynamic_fields.retain(|field| {
-        dynamic_fields
-            .iter()
-            .any(|(name, _, _)| *name == field.name)
-    });
-    owner_layout.dynamic_defaults.retain(|default| {
-        dynamic_fields
-            .iter()
-            .any(|(name, _, _)| *name == default.name)
-    });
+    owner_layout
+        .dynamic_fields
+        .retain(|field| dynamic_fields.iter().any(|(name, _, _)| *name == field.name));
+    owner_layout
+        .dynamic_defaults
+        .retain(|default| dynamic_fields.iter().any(|(name, _, _)| *name == default.name));
     let reference_types = vec![
         direct_reference_type_entry("Game.EnemyTarget", 10),
         direct_reference_type_entry("Game.FriendlyTarget", 20),
@@ -370,17 +339,13 @@ pub(super) fn direct_reference_metadata_for_fields(
                 contract_id: ReferenceContractId(0),
             }),
     );
-    reference_bindings.extend(
-        reference_types
-            .iter()
-            .map(|reference_type| ReferenceBinding {
-                owner_kind: SerializedTypeOwnerKind::Reference,
-                owner_type_id: reference_type.field_blob.type_id,
-                field_name: "Next".to_string(),
-                role: ReferenceFieldRole::Fixed,
-                contract_id: ReferenceContractId(0),
-            }),
-    );
+    reference_bindings.extend(reference_types.iter().map(|reference_type| ReferenceBinding {
+        owner_kind: SerializedTypeOwnerKind::Reference,
+        owner_type_id: reference_type.field_blob.type_id,
+        field_name: "Next".to_string(),
+        role: ReferenceFieldRole::Fixed,
+        contract_id: ReferenceContractId(0),
+    }));
     let resource = FieldMapResource::from_metadata(
         seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
             script_types: vec![owner_layout],
@@ -420,17 +385,13 @@ pub(super) fn nested_reference_collection_state() -> (EditorState, String, u64) 
         },
         contract_id: ReferenceContractId(0),
     }];
-    bindings.extend(
-        reference_types
-            .iter()
-            .map(|reference_type| ReferenceBinding {
-                owner_kind: SerializedTypeOwnerKind::Reference,
-                owner_type_id: reference_type.field_blob.type_id,
-                field_name: "Next".to_string(),
-                role: ReferenceFieldRole::Fixed,
-                contract_id: ReferenceContractId(0),
-            }),
-    );
+    bindings.extend(reference_types.iter().map(|reference_type| ReferenceBinding {
+        owner_kind: SerializedTypeOwnerKind::Reference,
+        owner_type_id: reference_type.field_blob.type_id,
+        field_name: "Next".to_string(),
+        role: ReferenceFieldRole::Fixed,
+        contract_id: ReferenceContractId(0),
+    }));
     let resource = FieldMapResource::from_metadata(
         seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
             script_types: vec![FieldBlobEntry {
@@ -491,9 +452,7 @@ pub(super) fn nested_reference_collection_state() -> (EditorState, String, u64) 
     let mut state = EditorState::default();
     attach_world_document(&mut state);
     state.set_component_manifest(manifest);
-    state.set_reference_editor_metadata(SerializedReferenceEditorMetadata::from_field_map(
-        &resource,
-    ));
+    state.set_reference_editor_metadata(SerializedReferenceEditorMetadata::from_field_map(&resource));
     state.set_nodes(vec![node]);
     (state, node_id, enemy_id)
 }

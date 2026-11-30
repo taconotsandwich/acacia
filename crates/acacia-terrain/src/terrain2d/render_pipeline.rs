@@ -44,11 +44,7 @@ pub(super) fn pipeline(
     let unlit_layouts = [Some(view), Some(shape), Some(texture)];
     let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("terrain2d.pipeline_layout"),
-        bind_group_layouts: if target.lit {
-            &lit_layouts
-        } else {
-            &unlit_layouts
-        },
+        bind_group_layouts: if target.lit { &lit_layouts } else { &unlit_layouts },
         immediate_size: 0,
     })?;
     let color = Some(ColorTargetState {
@@ -102,11 +98,7 @@ pub(super) fn pipeline(
         fragment: Some(FragmentState {
             module: &shader,
             entry_point: Some("fs_main"),
-            targets: if target.lit {
-                &lit_targets
-            } else {
-                &unlit_targets
-            },
+            targets: if target.lit { &lit_targets } else { &unlit_targets },
             compilation_options: PipelineCompilationOptions::default(),
         }),
         primitive: PrimitiveState::default(),

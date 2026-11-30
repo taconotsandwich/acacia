@@ -41,10 +41,10 @@ fn source(articulation: MidiArticulation, looped: bool) -> MidiSampleBank {
 fn file() -> MidiFileTimeline {
     timeline(
         &[
-            0, 0xb0, 7, 127, 0, 0xb0, 10, 16, 0, 0x90, 62, 90, 1, 0xb0, 64, 127, 0, 0x80, 62, 0, 1,
-            0xe0, 0, 0x50, 0, 0xb0, 1, 80, 0, 0xc0, 1, 0, 0x90, 67, 127, 0, 0xff, 0x51, 3, 0x03,
-            0xd0, 0x90, 1, 0xb0, 66, 127, 0, 0xb0, 64, 0, 1, 0xb0, 123, 0, 1, 0xb0, 66, 0, 2, 0xf0,
-            3, 0x7f, 0x7f, 4, 1, 0xf7, 4, 1, 0x7f, 0x7f, 0xf7, 2, 0xff, 0x2f, 0,
+            0, 0xb0, 7, 127, 0, 0xb0, 10, 16, 0, 0x90, 62, 90, 1, 0xb0, 64, 127, 0, 0x80, 62, 0, 1, 0xe0, 0, 0x50, 0,
+            0xb0, 1, 80, 0, 0xc0, 1, 0, 0x90, 67, 127, 0, 0xff, 0x51, 3, 0x03, 0xd0, 0x90, 1, 0xb0, 66, 127, 0, 0xb0,
+            64, 0, 1, 0xb0, 123, 0, 1, 0xb0, 66, 0, 2, 0xf0, 3, 0x7f, 0x7f, 4, 1, 0xf7, 4, 1, 0x7f, 0x7f, 0xf7, 2,
+            0xff, 0x2f, 0,
         ],
         48000,
     )
@@ -55,13 +55,7 @@ fn seeking_preserves_exact_state_and_future_samples_at_file_event_boundaries() {
     let file = file();
     let targets: BTreeSet<_> = file
         .events()
-        .flat_map(|event| {
-            [
-                event.sample.saturating_sub(1),
-                event.sample,
-                event.sample + 1,
-            ]
-        })
+        .flat_map(|event| [event.sample.saturating_sub(1), event.sample, event.sample + 1])
         .filter(|frame| *frame <= file.duration_frames())
         .collect();
     let base = MidiArticulation {
@@ -139,10 +133,8 @@ fn seeking_preserves_exact_state_and_future_samples_at_file_event_boundaries() {
                         sequential.sample(sample, playback_rate);
                     }
                     sought.seek_file(frame, playback_rate).unwrap();
-                    let actual =
-                        serde_json::to_value(BorrowedMidiSampler::capture(&sought)).unwrap();
-                    let expected =
-                        serde_json::to_value(BorrowedMidiSampler::capture(&sequential)).unwrap();
+                    let actual = serde_json::to_value(BorrowedMidiSampler::capture(&sought)).unwrap();
+                    let expected = serde_json::to_value(BorrowedMidiSampler::capture(&sequential)).unwrap();
                     assert_eq!(
                         actual, expected,
                         "frame={frame} playback_rate={playback_rate} looping={looping} looped={looped} art={articulation:?}"

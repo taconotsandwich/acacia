@@ -1,9 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use syn::{
-    Block, Expr, ExprAssign, ExprMethodCall, Item, ItemFn, ItemUse, Local, Pat, UseTree,
-    visit::Visit,
-};
+use syn::{Block, Expr, ExprAssign, ExprMethodCall, Item, ItemFn, ItemUse, Local, Pat, UseTree, visit::Visit};
 
 #[derive(Clone, Copy, Default)]
 struct CommandState {
@@ -72,12 +69,7 @@ impl FunctionAnalyzer {
             }
             _ => return,
         };
-        let Some(state) = command_state(
-            &node.receiver,
-            &self.imports,
-            &self.current_exe_paths,
-            &self.commands,
-        ) else {
+        let Some(state) = command_state(&node.receiver, &self.imports, &self.current_exe_paths, &self.commands) else {
             return;
         };
         let missing = missing_streams(state);
@@ -97,12 +89,7 @@ impl FunctionAnalyzer {
         } else {
             self.current_exe_paths.remove(&name);
         }
-        if let Some(state) = command_state(
-            expression,
-            &self.imports,
-            &self.current_exe_paths,
-            &self.commands,
-        ) {
+        if let Some(state) = command_state(expression, &self.imports, &self.current_exe_paths, &self.commands) {
             self.commands.insert(name, state);
         } else {
             self.commands.remove(&name);
@@ -195,20 +182,15 @@ impl ImportFacts {
     }
 
     fn extend(&mut self, other: &Self) {
-        self.command_names
-            .extend(other.command_names.iter().cloned());
-        self.process_names
-            .extend(other.process_names.iter().cloned());
+        self.command_names.extend(other.command_names.iter().cloned());
+        self.process_names.extend(other.process_names.iter().cloned());
         self.env_names.extend(other.env_names.iter().cloned());
-        self.current_exe_names
-            .extend(other.current_exe_names.iter().cloned());
+        self.current_exe_names.extend(other.current_exe_names.iter().cloned());
     }
 
     fn register(&mut self, path: &[String], local: &str, parent: &Self) {
         match path {
-            [std, process, command]
-                if std == "std" && process == "process" && command == "Command" =>
-            {
+            [std, process, command] if std == "std" && process == "process" && command == "Command" => {
                 self.command_names.insert(local.to_string());
             }
             [std, process] if std == "std" && process == "process" => {
@@ -239,12 +221,7 @@ impl ImportFacts {
     }
 }
 
-fn collect_use_tree(
-    tree: &UseTree,
-    prefix: &mut Vec<String>,
-    imports: &mut ImportFacts,
-    parent: &ImportFacts,
-) {
+fn collect_use_tree(tree: &UseTree, prefix: &mut Vec<String>, imports: &mut ImportFacts, parent: &ImportFacts) {
     match tree {
         UseTree::Path(path) => {
             prefix.push(path.ident.to_string());
@@ -293,8 +270,7 @@ fn command_state(
     match expression {
         Expr::Call(call) if command_constructor(&call.func, imports) => {
             let program = call.args.first()?;
-            current_exe_derived(program, imports, current_exe_paths)
-                .then_some(CommandState::default())
+            current_exe_derived(program, imports, current_exe_paths).then_some(CommandState::default())
         }
         Expr::MethodCall(call) => {
             let method = call.method.to_string();
@@ -316,26 +292,15 @@ fn command_state(
             .and_then(|name| commands.get(&name.to_string()).copied()),
         Expr::Group(group) => command_state(&group.expr, imports, current_exe_paths, commands),
         Expr::Paren(paren) => command_state(&paren.expr, imports, current_exe_paths, commands),
-        Expr::Reference(reference) => {
-            command_state(&reference.expr, imports, current_exe_paths, commands)
-        }
+        Expr::Reference(reference) => command_state(&reference.expr, imports, current_exe_paths, commands),
         _ => None,
     }
 }
 
-fn current_exe_derived(
-    expression: &Expr,
-    imports: &ImportFacts,
-    current_exe_paths: &BTreeSet<String>,
-) -> bool {
+fn current_exe_derived(expression: &Expr, imports: &ImportFacts, current_exe_paths: &BTreeSet<String>) -> bool {
     match expression {
         Expr::Call(call) => current_exe_call(&call.func, imports),
-        Expr::MethodCall(call)
-            if matches!(
-                call.method.to_string().as_str(),
-                "expect" | "unwrap" | "canonicalize"
-            ) =>
-        {
+        Expr::MethodCall(call) if matches!(call.method.to_string().as_str(), "expect" | "unwrap" | "canonicalize") => {
             current_exe_derived(&call.receiver, imports, current_exe_paths)
         }
         Expr::Path(path) => path
@@ -344,12 +309,8 @@ fn current_exe_derived(
             .is_some_and(|name| current_exe_paths.contains(&name.to_string())),
         Expr::Group(group) => current_exe_derived(&group.expr, imports, current_exe_paths),
         Expr::Paren(paren) => current_exe_derived(&paren.expr, imports, current_exe_paths),
-        Expr::Reference(reference) => {
-            current_exe_derived(&reference.expr, imports, current_exe_paths)
-        }
-        Expr::Try(try_expression) => {
-            current_exe_derived(&try_expression.expr, imports, current_exe_paths)
-        }
+        Expr::Reference(reference) => current_exe_derived(&reference.expr, imports, current_exe_paths),
+        Expr::Try(try_expression) => current_exe_derived(&try_expression.expr, imports, current_exe_paths),
         _ => false,
     }
 }
@@ -371,9 +332,7 @@ fn command_constructor(expression: &Expr, imports: &ImportFacts) -> bool {
             true
         }
         [command, new] if new == "new" => imports.command_names.contains(command),
-        [process, command, new] if command == "Command" && new == "new" => {
-            imports.process_names.contains(process)
-        }
+        [process, command, new] if command == "Command" && new == "new" => imports.process_names.contains(process),
         _ => false,
     }
 }

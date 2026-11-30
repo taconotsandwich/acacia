@@ -40,12 +40,7 @@ pub(super) fn render_stream(
         shape.dsp_sample,
         f64::from(voice.clip_sample_rate) * f64::from(shape.max_playback_rate),
     );
-    let input_frames = streaming_input_frames(
-        shape.frames,
-        voice.resample_phase,
-        source_rate,
-        shape.sample_rate,
-    );
+    let input_frames = streaming_input_frames(shape.frames, voice.resample_phase, source_rate, shape.sample_rate);
     let frame_channels = u64::from(voice.clip_channels);
     let start_frame = voice.playback_position / frame_channels;
     // Frames left before the release point. A span past `usize::MAX` is more
@@ -54,9 +49,7 @@ pub(super) fn render_stream(
         .loop_region
         .as_ref()
         .filter(|_| !voice.looping)
-        .map(|region| {
-            usize::try_from(region.end.saturating_sub(start_frame)).unwrap_or(usize::MAX)
-        });
+        .map(|region| usize::try_from(region.end.saturating_sub(start_frame)).unwrap_or(usize::MAX));
     let body_frames = input_frames.min(until_release.unwrap_or(usize::MAX));
     let read = stream.pull_resample_input(body_frames);
     if read.status == StreamingReadStatus::Flushed || read.generation_changed {
@@ -110,12 +103,8 @@ pub(super) fn render_stream(
     } else {
         resample::filter_lookahead(source_rate, shape.sample_rate, voice.resample_phase)
     });
-    let available_output = resample::available_output_frames(
-        usable,
-        voice.resample_phase,
-        source_rate,
-        shape.sample_rate,
-    );
+    let available_output =
+        resample::available_output_frames(usable, voice.resample_phase, source_rate, shape.sample_rate);
     convert_source_format_into(
         &scratch.decoded,
         ResampleSpec {
@@ -139,11 +128,7 @@ pub(super) fn render_stream(
     );
     let rendered = scratch.channel_matched.len() / shape.channels;
     if !ended {
-        stream.record_resample_underrun(
-            shape.frames.saturating_sub(rendered),
-            source_rate,
-            shape.sample_rate,
-        );
+        stream.record_resample_underrun(shape.frames.saturating_sub(rendered), source_rate, shape.sample_rate);
     }
     let underrun_frames = stream.underrun_frames() - underruns_before;
     let next_source = resample::snap_source_frame(
@@ -152,10 +137,7 @@ pub(super) fn render_stream(
     let consumed = (next_source.floor() as usize).min(scratch.decoded.len() / channels);
     let step = source_rate / f64::from(shape.sample_rate);
     let body_output = until_release.map_or(rendered, |remaining| {
-        (((remaining as f64 - voice.resample_phase) / step)
-            .ceil()
-            .max(0.0) as usize)
-            .min(rendered)
+        (((remaining as f64 - voice.resample_phase) / step).ceil().max(0.0) as usize).min(rendered)
     });
     stream.stage_playback(
         shape.dsp_sample,
@@ -173,9 +155,7 @@ pub(super) fn render_stream(
             consumed.saturating_sub(remaining),
         );
     }
-    voice
-        .resample_history
-        .advance(&scratch.decoded, consumed, channels);
+    voice.resample_history.advance(&scratch.decoded, consumed, channels);
     voice.resample_phase = next_source - consumed as f64;
     let mut finished;
     if until_release.is_some_and(|remaining| consumed >= remaining) {

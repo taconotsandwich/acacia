@@ -15,10 +15,7 @@ const ANDROID_ASSET_MANIFEST: &str = "acacia_asset_manifest.txt";
 /// manifest (e.g. an assetless project), and when `overrides` names a data
 /// directory: boot's own data discovery applies that override, as it does on
 /// every platform.
-pub fn prepare_assets(
-    android_app: &AndroidApp,
-    overrides: &crate::EnvOverrides,
-) -> Option<std::path::PathBuf> {
+pub fn prepare_assets(android_app: &AndroidApp, overrides: &crate::EnvOverrides) -> Option<std::path::PathBuf> {
     use std::ffi::CString;
 
     let base = android_app.internal_data_path()?;
@@ -37,11 +34,7 @@ pub fn prepare_assets(
     };
 
     let mut extracted = 0usize;
-    for rel in manifest
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-    {
+    for rel in manifest.lines().map(str::trim).filter(|line| !line.is_empty()) {
         let Ok(rel_cstr) = CString::new(rel) else {
             continue;
         };
@@ -70,10 +63,7 @@ pub fn prepare_assets(
         extracted += 1;
     }
 
-    tracing::info!(
-        "extracted {extracted} Android asset(s) into {}",
-        base.display()
-    );
+    tracing::info!("extracted {extracted} Android asset(s) into {}", base.display());
 
     if overrides.data_dir.is_some() {
         return None;
@@ -98,10 +88,7 @@ pub fn prepare_temp_dir(android_app: &AndroidApp) {
     let dir = base.join("tmp");
     let _ = std::fs::remove_dir_all(&dir);
     if let Err(err) = std::fs::create_dir_all(&dir) {
-        tracing::error!(
-            "failed to create Android temporary directory {}: {err}",
-            dir.display()
-        );
+        tracing::error!("failed to create Android temporary directory {}: {err}", dir.display());
         return;
     }
     // SAFETY: only the first activity in a process gets here, and android_main

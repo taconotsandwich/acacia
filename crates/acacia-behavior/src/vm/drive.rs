@@ -32,10 +32,7 @@ impl BehaviorVm {
     pub(super) fn drive(&mut self, mut request: RegionRequest) -> Result<VmYield, VmError> {
         loop {
             if let Some(completion) = request.completion() {
-                if matches!(
-                    completion,
-                    RegionCompletion::Abort | RegionCompletion::Reset
-                ) {
+                if matches!(completion, RegionCompletion::Abort | RegionCompletion::Reset) {
                     let current = self.current_runtime();
                     self.arena.entry_mut(current).state_execution = None;
                 }
@@ -62,9 +59,7 @@ impl BehaviorVm {
             match request {
                 RegionRequest::Fsm(FsmRequest::Condition(leaf)) => {
                     if let Some(value) = self.forced_condition(leaf) {
-                        request = self
-                            .arena
-                            .resume_fsm(current, FsmResponse::Condition(value))?;
+                        request = self.arena.resume_fsm(current, FsmResponse::Condition(value))?;
                         continue;
                     }
                     let execution = self.arena.entry(current).state_execution;
@@ -95,18 +90,12 @@ impl BehaviorVm {
                 }
                 RegionRequest::Fsm(FsmRequest::TickBody { region, delta_time }) => {
                     let child = self.require_fsm_body(current, region)?;
-                    self.push_continuation(Continuation::FsmBodyTick {
-                        parent: current,
-                        child,
-                    });
+                    self.push_continuation(Continuation::FsmBodyTick { parent: current, child });
                     request = self.arena.begin_tick(child, delta_time)?;
                 }
                 RegionRequest::Fsm(FsmRequest::AbortBody(region)) => {
                     let child = self.require_fsm_body(current, region)?;
-                    self.push_continuation(Continuation::FsmBodyAbort {
-                        parent: current,
-                        child,
-                    });
+                    self.push_continuation(Continuation::FsmBodyAbort { parent: current, child });
                     request = self.arena.begin_abort(child)?;
                 }
                 RegionRequest::Fsm(FsmRequest::DeliverStateChange(change)) => {
@@ -128,9 +117,7 @@ impl BehaviorVm {
                 }
                 RegionRequest::Bt(BtRequest::Condition { leaf, just_entered }) => {
                     if let Some(value) = self.forced_condition(leaf) {
-                        request = self
-                            .arena
-                            .resume_bt(current, BtResponse::Condition(value))?;
+                        request = self.arena.resume_bt(current, BtResponse::Condition(value))?;
                         continue;
                     }
                     self.pending = Some(ExternalPending::BtCondition(current));
@@ -182,10 +169,7 @@ impl BehaviorVm {
                 }
                 RegionRequest::Bt(BtRequest::RunTick { node, delta_time }) => {
                     let child = self.require_bt_run(current, node)?;
-                    self.push_continuation(Continuation::BtRunTick {
-                        parent: current,
-                        child,
-                    });
+                    self.push_continuation(Continuation::BtRunTick { parent: current, child });
                     request = self.arena.begin_tick(child, delta_time)?;
                 }
                 RegionRequest::Bt(BtRequest::RunAbort { node }) => {
@@ -199,9 +183,7 @@ impl BehaviorVm {
                 }
                 RegionRequest::Bt(BtRequest::LeafAbort { node, leaf }) => {
                     let Some(execution) = self.arena.end_bt_task(current, node) else {
-                        request = self
-                            .arena
-                            .resume_bt(current, BtResponse::LeafAbortDelivered)?;
+                        request = self.arena.resume_bt(current, BtResponse::LeafAbortDelivered)?;
                         continue;
                     };
                     self.pending = Some(ExternalPending::BtLeafAbort(current));
@@ -221,8 +203,7 @@ impl BehaviorVm {
                         cause,
                     }));
                 }
-                RegionRequest::Fsm(FsmRequest::Complete(_))
-                | RegionRequest::Bt(BtRequest::Complete(_)) => {
+                RegionRequest::Fsm(FsmRequest::Complete(_)) | RegionRequest::Bt(BtRequest::Complete(_)) => {
                     unreachable!("completion was handled before request dispatch")
                 }
             }
@@ -247,10 +228,7 @@ impl BehaviorVm {
     }
 
     fn current_runtime(&self) -> RuntimeId {
-        self.operation
-            .as_ref()
-            .expect("behavior operation disappeared")
-            .current
+        self.operation.as_ref().expect("behavior operation disappeared").current
     }
 
     fn next_execution_id(&mut self) -> ExecutionId {
@@ -268,10 +246,7 @@ impl BehaviorVm {
     }
 
     fn push_continuation(&mut self, continuation: Continuation) {
-        let operation = self
-            .operation
-            .as_mut()
-            .expect("behavior operation disappeared");
+        let operation = self.operation.as_mut().expect("behavior operation disappeared");
         operation.current = continuation.child();
         operation.continuations.push(continuation);
     }
@@ -287,11 +262,7 @@ impl BehaviorVm {
         Ok(child)
     }
 
-    fn require_bt_run(
-        &self,
-        parent: RuntimeId,
-        node: BtRuntimeNodeId,
-    ) -> Result<RuntimeId, VmError> {
+    fn require_bt_run(&self, parent: RuntimeId, node: BtRuntimeNodeId) -> Result<RuntimeId, VmError> {
         self.arena
             .bt_run(parent, node)
             .ok_or(VmError::RuntimeInvariant("Run node runtime is missing"))
@@ -303,10 +274,7 @@ impl BehaviorVm {
         completion: RegionCompletion,
     ) -> Result<RegionRequest, VmError> {
         let parent = continuation.parent();
-        self.operation
-            .as_mut()
-            .expect("behavior operation disappeared")
-            .current = parent;
+        self.operation.as_mut().expect("behavior operation disappeared").current = parent;
         match continuation {
             Continuation::FsmBodyTick { .. } => {
                 let RegionCompletion::Tick(status) = completion else {
@@ -314,8 +282,7 @@ impl BehaviorVm {
                         "FSM body tick completed with the wrong operation",
                     ));
                 };
-                self.arena
-                    .resume_fsm(parent, FsmResponse::BodyTicked(status))
+                self.arena.resume_fsm(parent, FsmResponse::BodyTicked(status))
             }
             Continuation::FsmBodyAbort { child, .. } => {
                 if completion != RegionCompletion::Abort {
@@ -370,6 +337,5 @@ impl Continuation {
 }
 
 pub(super) fn leaf_index(leaf: crate::LeafId) -> Result<u32, VmError> {
-    u32::try_from(leaf.index())
-        .map_err(|_| VmError::RuntimeInvariant("leaf index exceeds the VM wire range"))
+    u32::try_from(leaf.index()).map_err(|_| VmError::RuntimeInvariant("leaf index exceeds the VM wire range"))
 }

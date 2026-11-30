@@ -25,9 +25,7 @@ impl RecordedDecoder {
         let invalid = || crate::invalid("invalid recorded MIDI decoder state");
         if self.status.partial_bytes != self.bytes.len()
             || self.bytes.len() > limit
-            || self
-                .running
-                .is_some_and(|status| !(0x80..=0xef).contains(&status))
+            || self.running.is_some_and(|status| !(0x80..=0xef).contains(&status))
             || (self.dropping_sysex && (!self.bytes.is_empty() || self.running.is_some()))
         {
             return Err(invalid());

@@ -56,8 +56,8 @@ mod component_probe;
 
 mod queries;
 pub use queries::{
-    acacia_terrain_is_hole, acacia_terrain_raycast, acacia_terrain_sample_normal,
-    acacia_terrain_sample_splat, acacia_terrain_try_sample_height,
+    acacia_terrain_is_hole, acacia_terrain_raycast, acacia_terrain_sample_normal, acacia_terrain_sample_splat,
+    acacia_terrain_try_sample_height,
 };
 
 #[cfg(feature = "authoring")]
@@ -86,9 +86,7 @@ pub use tile_content::{
 
 pub fn register() {
     struct Package;
-    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(
-        component_probe::exists,
-    );
+    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
 }
 
 acacia_scripting_core::domain_ffi_exports! {

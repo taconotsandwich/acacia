@@ -39,9 +39,7 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
             .unwrap()
             .view
             .selection,
-        std::collections::BTreeSet::from([acacia_graph::GraphElementId::Node(
-            SOURCE.parse().unwrap()
-        )])
+        std::collections::BTreeSet::from([acacia_graph::GraphElementId::Node(SOURCE.parse().unwrap())])
     );
     let start = [bounds[0] + 100.0, bounds[1] + 190.0];
     let end = [start[0] + 38.0, start[1] + 24.0];
@@ -77,13 +75,7 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
             .abs()
             < 0.001
     );
-    let node = item(
-        &app,
-        entity,
-        "graph-items",
-        &format!("node:{SOURCE}"),
-        "graph-node",
-    );
+    let node = item(&app, entity, "graph-items", &format!("node:{SOURCE}"), "graph-node");
     let position = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -170,12 +162,7 @@ fn graph_pan_cancels_on_escape_hide_and_reload() {
             "escape" => viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]),
             "hide" => asset_preview::show(&mut app, "graph", "viewport"),
             "reload" => {
-                let handle = app
-                    .world
-                    .get_component::<UICanvas>(entity)
-                    .unwrap()
-                    .document
-                    .clone();
+                let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
                 assert!(handle.reload_with(edited_document()));
                 app.world
                     .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });

@@ -95,9 +95,7 @@ fn setup_latencies(
                 &PlayOptions {
                     bus,
                     looping: true,
-                    mix_matrix: Some(
-                        ChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).unwrap(),
-                    ),
+                    mix_matrix: Some(ChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).unwrap()),
                     ..Default::default()
                 },
             )
@@ -108,9 +106,7 @@ fn setup_latencies(
     }
     if prefix_frames != 0 {
         if on_voice {
-            run.audio
-                .add_effect(program.unwrap(), &delay(prefix_frames))
-                .unwrap();
+            run.audio.add_effect(program.unwrap(), &delay(prefix_frames)).unwrap();
         } else {
             mixer.add_effect(BusId(41), &delay(prefix_frames)).unwrap();
         }
@@ -120,9 +116,7 @@ fn setup_latencies(
             .add_effect(program.unwrap(), &dynamics(Some(BusId(9))))
             .unwrap()
     } else {
-        mixer
-            .add_effect(BusId(41), &dynamics(Some(BusId(9))))
-            .unwrap()
+        mixer.add_effect(BusId(41), &dynamics(Some(BusId(9)))).unwrap()
     };
     (run, mixer, handle)
 }
@@ -153,10 +147,7 @@ fn external_sidechain_matches_bus_and_voice_processing_across_key_order_and_call
             let (mut run, _, _) = setup(reverse, on_voice, 0.8);
             let actual = program_output(&mut run, &[1, 7, 37, 64, 13]);
             for (index, (actual, expected)) in actual.iter().zip(&expected).enumerate() {
-                assert_eq!(
-                    actual, expected,
-                    "reverse={reverse}, voice={on_voice}, sample={index}"
-                );
+                assert_eq!(actual, expected, "reverse={reverse}, voice={on_voice}, sample={index}");
             }
             let (mut silent, _, _) = setup(reverse, on_voice, 0.0);
             let silent = program_output(&mut silent, &[31, 64]);
@@ -233,11 +224,7 @@ fn external_sidechain_controls_reject_invalid_keys_stale_handles_and_queue_press
                 .audio
                 .add_effect(voice, &DspEffectConfig::Gain { gain_db: 0.0 })
                 .unwrap();
-            assert!(
-                run.audio
-                    .set_effect_sidechain(gain, Some(BusId(9)))
-                    .is_err()
-            );
+            assert!(run.audio.set_effect_sidechain(gain, Some(BusId(9))).is_err());
         } else {
             assert_eq!(mixer.effect_latency_frames(handle), Some(48));
             mixer.remove_effect(handle).unwrap();
@@ -264,14 +251,10 @@ fn external_sidechain_compensation_aligns_the_key_with_the_delayed_program() {
             internal_mixer.set_latency_compensation(512).unwrap();
             program_output(&mut internal, &[64]);
             for reverse in [false, true] {
-                let (mut external, mut mixer, _) =
-                    setup_latencies(reverse, on_voice, 0.4, key_frames, prefix_frames);
+                let (mut external, mut mixer, _) = setup_latencies(reverse, on_voice, 0.4, key_frames, prefix_frames);
                 mixer.set_latency_compensation(512).unwrap();
                 program_output(&mut external, &[1, 7, 37, 64, 13]);
-                assert_eq!(
-                    mixer.latency_compensation().state,
-                    LatencyCompensationState::Active
-                );
+                assert_eq!(mixer.latency_compensation().state, LatencyCompensationState::Active);
                 let maximum = external
                     .samples
                     .iter()
@@ -293,13 +276,7 @@ fn external_sidechain_compensation_preserves_shared_key_history_and_checkpoint_a
     mixer.set_latency_compensation(512).unwrap();
     program_output(&mut reference, &[64]);
     let (mut run, mut mixer, _) = setup_latencies(true, true, 0.4, 17, 193);
-    let silence = AudioClip::buffered(
-        std::sync::Arc::from([0.0; 1024]),
-        48000,
-        2,
-        512,
-        512.0 / 48000.0,
-    );
+    let silence = AudioClip::buffered(std::sync::Arc::from([0.0; 1024]), 48000, 2, 512, 512.0 / 48000.0);
     let voice = run
         .audio
         .play(
@@ -311,15 +288,10 @@ fn external_sidechain_compensation_preserves_shared_key_history_and_checkpoint_a
             },
         )
         .unwrap();
-    run.audio
-        .add_effect(voice, &dynamics(Some(BusId(9))))
-        .unwrap();
+    run.audio.add_effect(voice, &dynamics(Some(BusId(9)))).unwrap();
     mixer.set_latency_compensation(512).unwrap();
     program_output(&mut run, &[1, 7, 37, 64, 13]);
-    assert_eq!(
-        mixer.latency_compensation().state,
-        LatencyCompensationState::Active
-    );
+    assert_eq!(mixer.latency_compensation().state, LatencyCompensationState::Active);
     for (index, (actual, expected)) in run.samples.iter().zip(&reference.samples).enumerate() {
         assert!(
             (actual - expected).abs() < 1e-6,

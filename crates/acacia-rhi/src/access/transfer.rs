@@ -1,12 +1,11 @@
 use crate::{
-    BufferDataLayout, Extent3d, RhiResult, TextureAspect, TextureCopyView, TextureDescriptor,
-    TextureDimension, TransferCommand, TransferPacket,
+    BufferDataLayout, Extent3d, RhiResult, TextureAspect, TextureCopyView, TextureDescriptor, TextureDimension,
+    TransferCommand, TransferPacket,
     validation::{ResolvedTexture, TextureSubresourceRange},
 };
 
 use super::{
-    AccessPlan, BufferRange, BufferUse, CommandPosition, CommandSite, SubmissionCatalog,
-    TextureAccess, TextureUse,
+    AccessPlan, BufferRange, BufferUse, CommandPosition, CommandSite, SubmissionCatalog, TextureAccess, TextureUse,
 };
 
 /// A resolved query result is one `u64` per query.
@@ -24,11 +23,7 @@ pub(super) fn collect_transfer_accesses(
             site: CommandSite::Command(command_index),
         };
         match command {
-            TransferCommand::WriteBuffer {
-                buffer,
-                offset,
-                data,
-            } => plan.push_buffer(
+            TransferCommand::WriteBuffer { buffer, offset, data } => plan.push_buffer(
                 position,
                 *buffer,
                 BufferRange {
@@ -44,13 +39,8 @@ pub(super) fn collect_transfer_accesses(
                 size,
                 data: _data,
             } => {
-                let (_texture, access) = texture_copy_access(
-                    position,
-                    *destination,
-                    *size,
-                    TextureUse::TransferDestination,
-                    catalog,
-                )?;
+                let (_texture, access) =
+                    texture_copy_access(position, *destination, *size, TextureUse::TransferDestination, catalog)?;
                 plan.textures.push(access);
             }
             TransferCommand::CopyBufferToBuffer {
@@ -86,22 +76,12 @@ pub(super) fn collect_transfer_accesses(
                 destination,
                 size,
             } => {
-                let (texture, access) = texture_copy_access(
-                    position,
-                    *destination,
-                    *size,
-                    TextureUse::TransferDestination,
-                    catalog,
-                )?;
+                let (texture, access) =
+                    texture_copy_access(position, *destination, *size, TextureUse::TransferDestination, catalog)?;
                 plan.push_buffer(
                     position,
                     source.buffer,
-                    buffer_texture_range(
-                        source.layout,
-                        *size,
-                        &texture.descriptor,
-                        destination.aspect,
-                    ),
+                    buffer_texture_range(source.layout, *size, &texture.descriptor, destination.aspect),
                     BufferUse::TransferSource,
                     catalog,
                 )?;
@@ -112,23 +92,13 @@ pub(super) fn collect_transfer_accesses(
                 destination,
                 size,
             } => {
-                let (texture, access) = texture_copy_access(
-                    position,
-                    *source,
-                    *size,
-                    TextureUse::TransferSource,
-                    catalog,
-                )?;
+                let (texture, access) =
+                    texture_copy_access(position, *source, *size, TextureUse::TransferSource, catalog)?;
                 plan.textures.push(access);
                 plan.push_buffer(
                     position,
                     destination.buffer,
-                    buffer_texture_range(
-                        destination.layout,
-                        *size,
-                        &texture.descriptor,
-                        source.aspect,
-                    ),
+                    buffer_texture_range(destination.layout, *size, &texture.descriptor, source.aspect),
                     BufferUse::TransferDestination,
                     catalog,
                 )?;
@@ -138,28 +108,14 @@ pub(super) fn collect_transfer_accesses(
                 destination,
                 size,
             } => {
-                let (_source_texture, source_access) = texture_copy_access(
-                    position,
-                    *source,
-                    *size,
-                    TextureUse::TransferSource,
-                    catalog,
-                )?;
-                let (_destination_texture, destination_access) = texture_copy_access(
-                    position,
-                    *destination,
-                    *size,
-                    TextureUse::TransferDestination,
-                    catalog,
-                )?;
+                let (_source_texture, source_access) =
+                    texture_copy_access(position, *source, *size, TextureUse::TransferSource, catalog)?;
+                let (_destination_texture, destination_access) =
+                    texture_copy_access(position, *destination, *size, TextureUse::TransferDestination, catalog)?;
                 plan.textures.push(source_access);
                 plan.textures.push(destination_access);
             }
-            TransferCommand::ClearBuffer {
-                buffer,
-                offset,
-                size,
-            } => plan.push_buffer(
+            TransferCommand::ClearBuffer { buffer, offset, size } => plan.push_buffer(
                 position,
                 *buffer,
                 BufferRange {
@@ -256,8 +212,8 @@ fn buffer_texture_footprint(
     let bytes_in_row = row_blocks.checked_mul(block_size)?;
     let bytes_per_row = layout.bytes_per_row.unwrap_or(bytes_in_row);
     let rows_per_image = layout.rows_per_image.unwrap_or(image_rows);
-    let prior_images = u64::from(size.depth_or_array_layers.saturating_sub(1))
-        .checked_mul(u64::from(rows_per_image))?;
+    let prior_images =
+        u64::from(size.depth_or_array_layers.saturating_sub(1)).checked_mul(u64::from(rows_per_image))?;
     let prior_rows = prior_images.checked_add(u64::from(image_rows.saturating_sub(1)))?;
     prior_rows
         .checked_mul(u64::from(bytes_per_row))?

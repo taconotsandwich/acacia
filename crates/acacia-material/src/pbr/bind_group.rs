@@ -1,10 +1,7 @@
 use super::*;
 
 impl PbrMaterial {
-    pub fn bind_group_layout(
-        gpu: &GpuDevice,
-        bind_groups: &mut BindGroupStore,
-    ) -> BindGroupLayoutHandle {
+    pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> BindGroupLayoutHandle {
         use acacia_gpu::api;
         let mut entries = vec![api::BindGroupLayoutEntry {
             binding: 0,
@@ -57,12 +54,11 @@ impl PbrMaterial {
         texture_handle: TextureHandle,
         sampler_handle: SamplerHandle,
     ) -> (BufferHandle, BindGroupHandle) {
-        let texture_flags =
-            if self.albedo_texture.is_some() || self.albedo_runtime_texture.is_some() {
-                PBR_TEXTURE_BASE_COLOR
-            } else {
-                0
-            };
+        let texture_flags = if self.albedo_texture.is_some() || self.albedo_runtime_texture.is_some() {
+            PBR_TEXTURE_BASE_COLOR
+        } else {
+            0
+        };
         let uniforms = self.to_uniforms_with_texture_flags(texture_flags);
         Self::create_bind_group_raw(
             gpu,
@@ -139,12 +135,7 @@ impl PbrMaterial {
         anisotropy_texture: Option<TextureHandle>,
     ) -> (BufferHandle, BindGroupHandle) {
         let data = bytemuck::bytes_of(uniforms);
-        let buffer = buffers.create_init(
-            gpu,
-            "pbr_material",
-            data,
-            acacia_gpu::api::BufferUsages::UNIFORM,
-        );
+        let buffer = buffers.create_init(gpu, "pbr_material", data, acacia_gpu::api::BufferUsages::UNIFORM);
 
         let texture_handles = [
             albedo_texture,

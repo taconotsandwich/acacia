@@ -23,10 +23,7 @@ impl core::fmt::Debug for WorldCommand {
 }
 
 impl WorldCommand {
-    pub fn new(
-        entities: Vec<Entity>,
-        command: impl FnOnce(&mut World) -> StatusCode + Send + Sync + 'static,
-    ) -> Self {
+    pub fn new(entities: Vec<Entity>, command: impl FnOnce(&mut World) -> StatusCode + Send + Sync + 'static) -> Self {
         Self {
             command: Box::new(command),
             entities,
@@ -51,9 +48,7 @@ impl WorldCommand {
     }
 
     pub(super) fn apply(self, world: &mut World) -> StatusCode {
-        let Self {
-            command, entities, ..
-        } = self;
+        let Self { command, entities, .. } = self;
         let cleanup = ReservationCleanup { world, entities };
         if let Some(entity) = cleanup
             .entities

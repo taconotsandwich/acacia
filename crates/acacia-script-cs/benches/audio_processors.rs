@@ -4,9 +4,7 @@ use std::{
 };
 
 use acacia_benchmark_support::{Instructions, record_measurement, set_case};
-use acacia_script_cs::hosting::{
-    abi::ManagedHostKind, bridge::CoreClrHost, runtime::CoreClrRuntime,
-};
+use acacia_script_cs::hosting::{abi::ManagedHostKind, bridge::CoreClrHost, runtime::CoreClrRuntime};
 use criterion::measurement::Measurement;
 
 #[path = "support/prepare_audio.rs"]
@@ -53,20 +51,16 @@ fn probe(
 
 fn retain_exports() {
     acacia_audio_ffi::retain_domain_ffi_exports();
-    std::hint::black_box(
-        acacia_script_cs::acacia_ffi_main_program_marker as extern "C" fn() -> u32,
-    );
-    std::hint::black_box(
-        acacia_script_cs::acacia_get_last_error as unsafe extern "C" fn(*mut u8, i32) -> i32,
-    );
+    std::hint::black_box(acacia_script_cs::acacia_ffi_main_program_marker as extern "C" fn() -> u32);
+    std::hint::black_box(acacia_script_cs::acacia_get_last_error as unsafe extern "C" fn(*mut u8, i32) -> i32);
     std::hint::black_box(acacia_script_cs::acacia_clear_error as extern "C" fn());
 }
 
 fn execute(destination: &Path, kind: &str) {
     let (assembly, config) = prepare::paths(destination);
     retain_exports();
-    let host = CoreClrHost::init(&config, ManagedHostKind::Editor)
-        .expect("initialize the prepared managed processor host");
+    let host =
+        CoreClrHost::init(&config, ManagedHostKind::Editor).expect("initialize the prepared managed processor host");
     prepare::record_runtime(destination, host.runtime(), &assembly, &config);
     if kind == "realtime" {
         for kind in ["dsp-bus", "dsp-voice", "spatializer"] {

@@ -32,9 +32,7 @@ pub const TARGET_TRIPLE: &str = env!("ACACIA_PROJECT_TARGET");
 
 /// The sources of a plugin crate whose `build.rs` compiles C, C++, Objective-C
 /// or Swift.
-pub const NATIVE_SOURCE_EXTENSIONS: [&str; 10] = [
-    "c", "cc", "cpp", "cxx", "h", "hh", "hpp", "m", "mm", "swift",
-];
+pub const NATIVE_SOURCE_EXTENSIONS: [&str; 10] = ["c", "cc", "cpp", "cxx", "h", "hh", "hpp", "m", "mm", "swift"];
 
 #[derive(Clone, Debug)]
 pub struct ResolvedNativePlugin {
@@ -137,16 +135,11 @@ pub enum NativePluginError {
     )]
     InvalidKey { key: String },
 
-    #[error(
-        "native plugin key '{key}' is reserved for an engine managed import; choose a different project key"
-    )]
+    #[error("native plugin key '{key}' is reserved for an engine managed import; choose a different project key")]
     ReservedImportName { key: String },
 
     #[error("failed to resolve project directory {path}: {source}")]
-    ResolveProjectDirectory {
-        path: PathBuf,
-        source: std::io::Error,
-    },
+    ResolveProjectDirectory { path: PathBuf, source: std::io::Error },
 
     #[error("native plugin '{plugin}': failed to resolve crate directory {path}: {source}")]
     ResolvePluginDirectory {
@@ -203,10 +196,7 @@ pub enum NativePluginError {
     },
 
     #[error("native plugin '{plugin}': failed to run cargo: {source}")]
-    CargoUnavailable {
-        plugin: String,
-        source: std::io::Error,
-    },
+    CargoUnavailable { plugin: String, source: std::io::Error },
 
     #[error("native plugin '{plugin}' failed to build for the host:\n{message}")]
     BuildFailed { plugin: String, message: String },
@@ -217,14 +207,10 @@ pub enum NativePluginError {
     #[error("native plugin '{plugin}': expected host dynamic library at {path} after cargo build")]
     MissingArtifact { plugin: String, path: PathBuf },
 
-    #[error(
-        "native plugin '{plugin}' is marked as an importer but {path} [lib].crate-type does not include 'cdylib'"
-    )]
+    #[error("native plugin '{plugin}' is marked as an importer but {path} [lib].crate-type does not include 'cdylib'")]
     MissingImporterCdylib { plugin: String, path: PathBuf },
 
-    #[error(
-        "native plugin '{plugin}' is marked for the editor but {path} [lib].crate-type does not include 'cdylib'"
-    )]
+    #[error("native plugin '{plugin}' is marked for the editor but {path} [lib].crate-type does not include 'cdylib'")]
     MissingEditorCdylib { plugin: String, path: PathBuf },
 
     #[error("failed to publish the editor's native plugins to {path}: {message}")]
@@ -269,11 +255,7 @@ pub fn resolve_native_plugins(
     deadline: Option<std::time::Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
-    acacia_process_supervisor::check_cancellation(
-        "resolve native scripts",
-        deadline,
-        should_cancel,
-    )?;
+    acacia_process_supervisor::check_cancellation("resolve native scripts", deadline, should_cancel)?;
     if !manifest
         .native_plugins
         .values()
@@ -299,22 +281,12 @@ pub fn resolve_native_plugins_for_target(
     deadline: Option<std::time::Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
-    acacia_process_supervisor::check_cancellation(
-        "resolve native script graph",
-        deadline,
-        should_cancel,
-    )?;
+    acacia_process_supervisor::check_cancellation("resolve native script graph", deadline, should_cancel)?;
     let project_dir = resolve_project_dir(project_dir)?;
     let mut plugins = resolve_native_plugins_at(&project_dir, manifest, |_| true)?;
     for plugin in &mut plugins {
-        let (scripts, workspace_root) = cargo_graph::resolve(
-            &project_dir,
-            plugin,
-            target,
-            server,
-            deadline,
-            should_cancel,
-        )?;
+        let (scripts, workspace_root) =
+            cargo_graph::resolve(&project_dir, plugin, target, server, deadline, should_cancel)?;
         plugin.links_script_api = scripts;
         plugin.workspace_root = workspace_root.into_std_path_buf();
     }
@@ -334,20 +306,14 @@ pub fn crate_names_script_api(project_dir: &Path, crate_path: &str) -> Option<bo
             .and_then(toml::Value::as_table)
             .is_some_and(|dependencies| {
                 dependencies.iter().any(|(name, dependency)| {
-                    name == SCRIPT_API
-                        || dependency.get("package").and_then(toml::Value::as_str)
-                            == Some(SCRIPT_API)
+                    name == SCRIPT_API || dependency.get("package").and_then(toml::Value::as_str) == Some(SCRIPT_API)
                 })
             })
     };
     let targets = manifest.get("target").and_then(toml::Value::as_table);
     Some(
         names(manifest.get("dependencies"))
-            || targets.is_some_and(|targets| {
-                targets
-                    .values()
-                    .any(|target| names(target.get("dependencies")))
-            }),
+            || targets.is_some_and(|targets| targets.values().any(|target| names(target.get("dependencies")))),
     )
 }
 
@@ -374,28 +340,24 @@ fn resolve_native_plugins_at(
         .map(|(key, path, features)| {
             validate_plugin_key(key)?;
             let crate_dir_path = project_dir.join(path);
-            let crate_dir = std::fs::canonicalize(&crate_dir_path).map_err(|source| {
-                NativePluginError::ResolvePluginDirectory {
+            let crate_dir =
+                std::fs::canonicalize(&crate_dir_path).map_err(|source| NativePluginError::ResolvePluginDirectory {
                     plugin: key.clone(),
                     path: crate_dir_path,
                     source,
-                }
-            })?;
+                })?;
             let manifest_path = crate_dir.join("Cargo.toml");
-            let manifest_text = std::fs::read_to_string(&manifest_path).map_err(|source| {
-                NativePluginError::ReadManifest {
+            let manifest_text =
+                std::fs::read_to_string(&manifest_path).map_err(|source| NativePluginError::ReadManifest {
                     plugin: key.clone(),
                     path: manifest_path.clone(),
                     source,
-                }
-            })?;
+                })?;
             let cargo_manifest =
-                toml::from_str::<toml::Value>(&manifest_text).map_err(|source| {
-                    NativePluginError::ParseManifest {
-                        plugin: key.clone(),
-                        path: manifest_path.clone(),
-                        source: Box::new(source),
-                    }
+                toml::from_str::<toml::Value>(&manifest_text).map_err(|source| NativePluginError::ParseManifest {
+                    plugin: key.clone(),
+                    path: manifest_path.clone(),
+                    source: Box::new(source),
                 })?;
             let package_name = cargo_manifest
                 .get("package")
@@ -452,20 +414,19 @@ pub fn prebuilt_native_plugins(
         .into_iter()
         .map(|(key, plugin, libraries)| {
             validate_plugin_key(key)?;
-            let library =
-                libraries
-                    .get(target)
-                    .ok_or_else(|| NativePluginError::MissingPrebuiltLibrary {
-                        plugin: key.clone(),
-                        target: target.to_owned(),
-                    })?;
+            let library = libraries
+                .get(target)
+                .ok_or_else(|| NativePluginError::MissingPrebuiltLibrary {
+                    plugin: key.clone(),
+                    target: target.to_owned(),
+                })?;
             let path = project_dir.join(library.replace('\\', "/"));
-            acacia_dylib::prebuilt_library::validate_prebuilt_library(&path, target, key).map_err(
-                |source| NativePluginError::InvalidPrebuiltLibrary {
+            acacia_dylib::prebuilt_library::validate_prebuilt_library(&path, target, key).map_err(|source| {
+                NativePluginError::InvalidPrebuiltLibrary {
                     plugin: key.clone(),
                     source: Box::new(source),
-                },
-            )?;
+                }
+            })?;
             Ok(PrebuiltNativePlugin {
                 key: key.clone(),
                 path,
@@ -477,32 +438,23 @@ pub fn prebuilt_native_plugins(
 }
 
 fn resolve_project_dir(project_dir: &Path) -> Result<PathBuf, NativePluginError> {
-    std::fs::canonicalize(project_dir).map_err(|source| {
-        NativePluginError::ResolveProjectDirectory {
-            path: project_dir.to_path_buf(),
-            source,
-        }
+    std::fs::canonicalize(project_dir).map_err(|source| NativePluginError::ResolveProjectDirectory {
+        path: project_dir.to_path_buf(),
+        source,
     })
 }
 
 fn validate_plugin_key(key: &str) -> Result<(), NativePluginError> {
     if acacia_dylib::is_engine_import_name(key) {
-        return Err(NativePluginError::ReservedImportName {
-            key: key.to_string(),
-        });
+        return Err(NativePluginError::ReservedImportName { key: key.to_string() });
     }
     let mut chars = key.chars();
-    let valid_start = chars
-        .next()
-        .is_some_and(|value| value.is_ascii_alphanumeric());
-    let valid_rest =
-        chars.all(|value| value.is_ascii_alphanumeric() || matches!(value, '.' | '-' | '_'));
+    let valid_start = chars.next().is_some_and(|value| value.is_ascii_alphanumeric());
+    let valid_rest = chars.all(|value| value.is_ascii_alphanumeric() || matches!(value, '.' | '-' | '_'));
     if valid_start && valid_rest {
         Ok(())
     } else {
-        Err(NativePluginError::InvalidKey {
-            key: key.to_string(),
-        })
+        Err(NativePluginError::InvalidKey { key: key.to_string() })
     }
 }
 
@@ -544,10 +496,7 @@ fn rustc_host_target(
 }
 
 fn validate_host_target(host_target: &str) -> Result<(), NativePluginError> {
-    if host_target.contains("windows")
-        || host_target.contains("apple-darwin")
-        || host_target.contains("linux")
-    {
+    if host_target.contains("windows") || host_target.contains("apple-darwin") || host_target.contains("linux") {
         Ok(())
     } else {
         Err(NativePluginError::UnsupportedHostTarget {

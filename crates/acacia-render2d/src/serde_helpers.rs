@@ -11,12 +11,7 @@ pub fn field_error(component: &str, name: &str, message: impl Into<String>) -> N
     }
 }
 
-pub fn float_field(
-    component: &str,
-    table: &acacia_binary::Table,
-    name: &str,
-    default: f32,
-) -> Result<f32, NodeError> {
+pub fn float_field(component: &str, table: &acacia_binary::Table, name: &str, default: f32) -> Result<f32, NodeError> {
     let Some(value) = table.get(name) else {
         return Ok(default);
     };
@@ -27,12 +22,7 @@ pub fn float_field(
         .ok_or_else(|| field_error(component, name, "must be a float"))
 }
 
-pub fn bool_field(
-    component: &str,
-    table: &acacia_binary::Table,
-    name: &str,
-    default: bool,
-) -> Result<bool, NodeError> {
+pub fn bool_field(component: &str, table: &acacia_binary::Table, name: &str, default: bool) -> Result<bool, NodeError> {
     let Some(value) = table.get(name) else {
         return Ok(default);
     };
@@ -56,11 +46,7 @@ pub fn int_field(
         .as_integer()
         .ok_or_else(|| field_error(component, name, "must be an integer"))?;
     if !(min..=max).contains(&value) {
-        return Err(field_error(
-            component,
-            name,
-            format!("must be between {min} and {max}"),
-        ));
+        return Err(field_error(component, name, format!("must be between {min} and {max}")));
     }
     Ok(value)
 }

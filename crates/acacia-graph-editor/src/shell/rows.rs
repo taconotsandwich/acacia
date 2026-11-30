@@ -79,15 +79,7 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32, assets: &[AssetEntr
 pub(super) fn property_item(property: &GraphPropertyProjection, assets: &[AssetEntry]) -> Item {
     let key = format!("property:{}:{}", property.owner_id(), property.property);
     Item {
-        row: row(
-            &key,
-            &property.label,
-            "",
-            "property",
-            Some(property),
-            "",
-            assets,
-        ),
+        row: row(&key, &property.label, "", "property", Some(property), "", assets),
         key,
         rect: GraphRect {
             x: property.x,
@@ -135,10 +127,7 @@ fn row(
         .text("y", property.map_or("", |property| &property.value_y))
         .text("z", property.map_or("", |property| &property.value_z))
         .text("w", property.map_or("", |property| &property.value_w))
-        .flag(
-            "removable",
-            property.is_some_and(|property| property.removable),
-        )
+        .flag("removable", property.is_some_and(|property| property.removable))
         .flag("asset", control == "asset")
         .flag(
             "has-open",
@@ -148,17 +137,9 @@ fn row(
             "reference",
             property
                 .filter(|_| control == "asset")
-                .map_or(String::new(), |property| {
-                    asset_reference_label(assets, &property.value)
-                }),
+                .map_or(String::new(), |property| asset_reference_label(assets, &property.value)),
         );
     let index = property.map_or(-1, |property| property.list_index);
     let elements = property.filter(|_| list).map_or("", |row| &row.value);
-    acacia_editor_ui::list_field::row(
-        row,
-        title,
-        list,
-        true,
-        &ArrayActions::new(index, false, true, elements),
-    )
+    acacia_editor_ui::list_field::row(row, title, list, true, &ArrayActions::new(index, false, true, elements))
 }

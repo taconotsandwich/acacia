@@ -6,14 +6,13 @@
 //! editors and field drawers are shown the same way.
 
 use acacia_editor::session::{
-    ComponentEditorGui, ComponentEditorHook, ComponentEditorHooks, ComponentEditorOutcome,
-    ComponentEditorRefusal, ComponentEditorSection, ComponentEditorTarget, ComponentFieldEdit,
-    ComponentFrameBounds, DefaultFields,
+    ComponentEditorGui, ComponentEditorHook, ComponentEditorHooks, ComponentEditorOutcome, ComponentEditorRefusal,
+    ComponentEditorSection, ComponentEditorTarget, ComponentFieldEdit, ComponentFrameBounds, DefaultFields,
 };
 
 use super::{
-    ManagedEditorInvokeError, bootstrap, invoke_startup_json, live_host::DetachedHostScope,
-    paths::resolve_dotnet_dir, required_file_for_invoke, shared_managed_editor_host,
+    ManagedEditorInvokeError, bootstrap, invoke_startup_json, live_host::DetachedHostScope, paths::resolve_dotnet_dir,
+    required_file_for_invoke, shared_managed_editor_host,
 };
 
 type InvokeComponentEditorFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
@@ -59,8 +58,7 @@ pub(super) fn request_json(
 
 pub(super) fn parse_reply(reply: &str) -> Result<ComponentEditorOutcome, String> {
     let invalid = |detail: &str| format!("The component editor reply is invalid: {detail}.");
-    let reply: serde_json::Value =
-        serde_json::from_str(reply).map_err(|error| invalid(&error.to_string()))?;
+    let reply: serde_json::Value = serde_json::from_str(reply).map_err(|error| invalid(&error.to_string()))?;
     let text = |value: &serde_json::Value, field: &str| {
         value[field]
             .as_str()
@@ -101,9 +99,7 @@ pub(super) fn parse_reply(reply: &str) -> Result<ComponentEditorOutcome, String>
                         .as_f64()
                         .map(|value| value as f32)
                         .filter(|value| value.is_finite())
-                        .ok_or_else(|| {
-                            invalid(&format!("'{field}' is not three finite numbers"))
-                        })?;
+                        .ok_or_else(|| invalid(&format!("'{field}' is not three finite numbers")))?;
                 }
                 Ok(vector)
             };
@@ -132,16 +128,13 @@ pub(super) fn parse_reply(reply: &str) -> Result<ComponentEditorOutcome, String>
 pub(crate) fn show_component_editor_sections(
     sections: &[ComponentEditorSection],
 ) -> Result<Vec<ComponentEditorGui>, ManagedEditorInvokeError> {
-    let request =
-        section_request_json(sections).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let request = section_request_json(sections).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     let layouts = invoke_startup_json("ShowStartupComponentEditorSections", &request)?;
     section_guis(sections, layouts).map_err(ManagedEditorInvokeError::InvalidResult)
 }
 
 /// The request that shows `sections`.
-pub(crate) fn section_request_json(
-    sections: &[ComponentEditorSection],
-) -> serde_json::Result<String> {
+pub(crate) fn section_request_json(sections: &[ComponentEditorSection]) -> serde_json::Result<String> {
     let request = sections
         .iter()
         .map(|section| SectionRequest {
@@ -204,11 +197,7 @@ pub(crate) fn section_guis(
         .zip(layouts)
         .map(|(section, layout)| {
             if layout.id != section.id() {
-                return Err(format!(
-                    "section '{}' came back as '{}'",
-                    section.id(),
-                    layout.id
-                ));
+                return Err(format!("section '{}' came back as '{}'", section.id(), layout.id));
             }
             let default_fields = match layout.default_fields.as_deref() {
                 None => None,
@@ -228,20 +217,15 @@ pub(crate) fn section_guis(
 
 fn invoke(request: &str) -> Result<String, ManagedEditorInvokeError> {
     let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
-    let runtime_config =
-        required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
+    let runtime_config = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
     let editor_dll = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.dll"))?;
-    let request_len =
-        i32::try_from(request.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let request_len = i32::try_from(request.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     let host = shared_managed_editor_host(&runtime_config)?;
     // SAFETY: `EditorPluginBootstrap.InvokeComponentEditor` takes a request
     // and a reply buffer with their lengths and returns `int`.
     let invoke: InvokeComponentEditorFn = unsafe {
-        host.runtime().get_function_pointer(
-            &editor_dll,
-            bootstrap::BOOTSTRAP_TYPE,
-            "InvokeComponentEditor",
-        )
+        host.runtime()
+            .get_function_pointer(&editor_dll, bootstrap::BOOTSTRAP_TYPE, "InvokeComponentEditor")
     }?;
     let failed = |code| ManagedEditorInvokeError::BootstrapFailed {
         code,

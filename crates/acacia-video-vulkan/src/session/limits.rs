@@ -5,8 +5,7 @@ use super::SessionError;
 use crate::probe::VideoCapabilities;
 
 pub(crate) const DPB_SLOT_COUNT: usize = 9;
-pub(crate) const ACTIVE_REFERENCE_PICTURE_COUNT: u32 =
-    vk::MAX_VIDEO_AV1_REFERENCES_PER_FRAME_KHR as u32;
+pub(crate) const ACTIVE_REFERENCE_PICTURE_COUNT: u32 = vk::MAX_VIDEO_AV1_REFERENCES_PER_FRAME_KHR as u32;
 
 #[derive(Clone, Copy)]
 pub(super) struct VideoSessionRequest {

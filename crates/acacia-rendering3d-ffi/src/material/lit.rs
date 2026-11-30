@@ -8,11 +8,7 @@ use super::helpers::material_id_from_halves;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_material_get_shininess(
-    id_lo: u64,
-    id_hi: u64,
-    out_shininess: Out<'_, f32>,
-) -> StatusCode {
+pub extern "C" fn acacia_material_get_shininess(id_lo: u64, id_hi: u64, out_shininess: Out<'_, f32>) -> StatusCode {
     if out_shininess.is_null() {
         return report("out_shininess", ArgError::Null { len: None });
     }
@@ -39,11 +35,7 @@ pub extern "C" fn acacia_material_get_shininess(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_material_set_shininess(
-    id_lo: u64,
-    id_hi: u64,
-    shininess: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_material_set_shininess(id_lo: u64, id_hi: u64, shininess: f32) -> StatusCode {
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match write_resource_optional::<MaterialStore, _>(|store| {
         let Some(mat) = store.get_mut::<LitMaterial>(mat_id) else {

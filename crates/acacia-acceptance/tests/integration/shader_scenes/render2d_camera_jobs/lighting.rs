@@ -13,9 +13,7 @@ use glam::{Vec2, Vec3};
 
 use acacia_shader_test_support::{SIZE, loaded, texture};
 
-use super::super::render2d_frame::{
-    RENDER2D_REGISTRIES, add_render2d_plugins, atlas, render2d_resources, spawn_tile,
-};
+use super::super::render2d_frame::{RENDER2D_REGISTRIES, add_render2d_plugins, atlas, render2d_resources, spawn_tile};
 use super::post_chain::{linear_to_srgb, srgb_to_linear};
 use super::{assert_pixels, camera, camera_app_from, render, spawn_camera};
 
@@ -24,8 +22,7 @@ const GREY: u8 = 128;
 
 /// The windows a lit sprite draws into: one that encodes to sRGB on store and
 /// one that stores what it is given.
-const WINDOW_FORMATS: [TextureFormat; 2] =
-    [TextureFormat::Rgba8UnormSrgb, TextureFormat::Rgba8Unorm];
+const WINDOW_FORMATS: [TextureFormat; 2] = [TextureFormat::Rgba8UnormSrgb, TextureFormat::Rgba8Unorm];
 
 /// A 2D app with 2D lighting and a sprite of [`GREY`] covering the view of
 /// its one `Camera2D`, rendering into a 64x64 window of `format`.
@@ -61,8 +58,7 @@ fn lit_app_without_camera(gpu: &GpuDevice, format: TextureFormat) -> (App, Textu
     ));
     let entity = app.world.spawn();
     app.world.add_component(entity, SpriteRenderer::new(sprite));
-    app.world
-        .add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, GlobalTransform2D::default());
     (app, output)
 }
 
@@ -72,10 +68,7 @@ fn lit_scene(gpu: &GpuDevice, format: TextureFormat) -> (App, TextureHandle) {
     let registries: Vec<CrateRegistry> = RENDER2D_REGISTRIES
         .iter()
         .copied()
-        .chain([(
-            "acacia-light2d",
-            acacia_light2d::shader_registry::VARIANT_SETS,
-        )])
+        .chain([("acacia-light2d", acacia_light2d::shader_registry::VARIANT_SETS)])
         .collect();
     let mut app = render2d_resources(gpu, &registries, RenderPipeline::new());
     // The lighting plugin creates its light buffer in these stores, and goes
@@ -99,9 +92,7 @@ fn assert_middle(pixels: &[u8], format: TextureFormat, want: [u8; 4]) {
     let start = ((SIZE / 2 * SIZE + SIZE / 2) * 4) as usize;
     let got = &pixels[start..start + 4];
     assert!(
-        got.iter()
-            .zip(want)
-            .all(|(got, want)| got.abs_diff(want) <= 1),
+        got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 1),
         "{format:?} window: got {got:?}, want {want:?}"
     );
 }
@@ -239,16 +230,11 @@ fn a_lit_camera2d_lights_its_tiles_as_its_sprites() {
                 ..Default::default()
             },
         );
-        app.world
-            .add_component(directional, GlobalTransform2D::default());
+        app.world.add_component(directional, GlobalTransform2D::default());
 
         let pixels = render(&mut app, &gpu, output);
 
-        assert_middle(
-            &pixels,
-            format,
-            lit_grey(0.5 + 0.5 * std::f32::consts::FRAC_1_SQRT_2),
-        );
+        assert_middle(&pixels, format, lit_grey(0.5 + 0.5 * std::f32::consts::FRAC_1_SQRT_2));
     }
 }
 
@@ -282,8 +268,7 @@ fn each_camera2d_lights_its_own_view_with_the_lights_it_sees() {
                 ..Default::default()
             };
             let entity = app.world.spawn();
-            app.world
-                .add_component(entity, SpriteRenderer::new(sprite.clone()));
+            app.world.add_component(entity, SpriteRenderer::new(sprite.clone()));
             app.world.add_component(entity, transform);
             let light = app.world.spawn();
             app.world.add_component(
@@ -350,18 +335,12 @@ fn a_lit_camera2d_keeps_its_clear_unlit_and_replaces_the_view_it_clears() {
                 );
                 let pixels = render(&mut app, &gpu, output);
                 let clear = [GREY, GREY, GREY, (alpha * 255.0_f32).round() as u8];
-                let left = if camera_before {
-                    [0, 0, 255, 255]
-                } else {
-                    clear
-                };
+                let left = if camera_before { [0, 0, 255, 255] } else { clear };
                 for (x, want) in [(16, left), (48, clear)] {
                     let offset = ((32 * SIZE + x) * 4) as usize;
                     let got = &pixels[offset..offset + 4];
                     assert!(
-                        got.iter()
-                            .zip(want)
-                            .all(|(got, want)| got.abs_diff(want) <= 1),
+                        got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 1),
                         "{format:?}, alpha {alpha}, earlier camera {camera_before}, column {x}: got {got:?}, want the unlit camera clear {want:?}"
                     );
                 }
@@ -380,14 +359,8 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
                 .iter()
                 .copied()
                 .chain([
-                    (
-                        "acacia-light2d",
-                        acacia_light2d::shader_registry::VARIANT_SETS,
-                    ),
-                    (
-                        "acacia-post",
-                        acacia_post::shader_registry::SHARED_VARIANT_SETS,
-                    ),
+                    ("acacia-light2d", acacia_light2d::shader_registry::VARIANT_SETS),
+                    ("acacia-post", acacia_post::shader_registry::SHARED_VARIANT_SETS),
                 ])
                 .collect();
             let mut pipeline = RenderPipeline::new();
@@ -402,19 +375,13 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
             add_render2d_plugins(&mut app);
             acacia_post::install_fullscreen_pipelines(&mut app.world);
             let (mut app, output) = camera_app_from(&gpu, app, format);
-            let ldr = texture(
-                &gpu,
-                app.world.resource_mut::<acacia_gpu::TextureStore>(),
-                ldr_format,
-            );
+            let ldr = texture(&gpu, app.world.resource_mut::<acacia_gpu::TextureStore>(), ldr_format);
             let mut chain = RenderPipeline::new();
             chain.add_feature(Box::new(super::post_chain::CompositeLdrInput(ldr)));
             chain.add_feature(Box::new(acacia_render2d::SpritesFeature::camera2d_layer(
                 "sprite_color",
             )));
-            chain.add_feature(Box::new(acacia_light2d::LightRenderFeature2D::with_target(
-                "ldr",
-            )));
+            chain.add_feature(Box::new(acacia_light2d::LightRenderFeature2D::with_target("ldr")));
             chain.add_feature(Box::new(acacia_post::CompositeFeature));
             let mut renderers = acacia_render::CameraRenderers::default();
             renderers.insert_kind(acacia_render::CameraSourceKind::Camera2D, chain);
@@ -456,9 +423,7 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
             );
             let pixels = render(&mut app, &gpu, output);
             assert!(
-                app.world
-                    .resource::<acacia_render::RenderGraph>()
-                    .has_resource("ldr"),
+                app.world.resource::<acacia_render::RenderGraph>().has_resource("ldr"),
                 "the probe must select the LDR camera chain"
             );
             let textures = app.world.resource::<acacia_gpu::TextureStore>();
@@ -478,16 +443,12 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
                 };
                 let got = &ldr_pixels[offset..offset + 4];
                 assert!(
-                    got.iter()
-                        .zip(raw)
-                        .all(|(got, want)| got.abs_diff(want) <= 1),
+                    got.iter().zip(raw).all(|(got, want)| got.abs_diff(want) <= 1),
                     "{format:?} frame, {ldr_format:?} LDR, column {x}: got {got:?}, want linear light in the LDR attachment {raw:?}"
                 );
                 let got = &pixels[offset..offset + 4];
                 assert!(
-                    got.iter()
-                        .zip(want)
-                        .all(|(got, want)| got.abs_diff(want) <= 1),
+                    got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 1),
                     "{format:?} frame, {ldr_format:?} LDR, column {x}: got {got:?}, want sprites and their unlit clear encoded once {want:?}"
                 );
             }

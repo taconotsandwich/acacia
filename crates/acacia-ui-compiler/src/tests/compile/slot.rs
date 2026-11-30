@@ -23,11 +23,8 @@ const BADGE: &str = "<ui-component name=\"badge\">\
 
 #[test]
 fn a_slot_stands_where_the_use_site_content_goes() {
-    let compiled = compile(&document(
-        CARD,
-        "<ui-use component=\"card\"><span>hi</span></ui-use>",
-    ))
-    .expect("the document compiles");
+    let compiled =
+        compile(&document(CARD, "<ui-use component=\"card\"><span>hi</span></ui-use>")).expect("the document compiles");
 
     assert_eq!(
         tags(&compiled),
@@ -127,10 +124,7 @@ fn projected_content_keeps_its_identity_and_provenance() {
     );
     let instance = compiled.instance(holder).expect("the instance resolves");
     assert_eq!(compiled.string(instance.component), "card");
-    assert_eq!(
-        instance.source.line, 6,
-        "the instance remembers the use site"
-    );
+    assert_eq!(instance.source.line, 6, "the instance remembers the use site");
 }
 
 #[test]
@@ -154,14 +148,8 @@ fn projected_content_reads_the_scope_it_was_written_in() {
     let span = compiled.element(div).unwrap().children[0];
     let path = compiled.instance_path(span);
     assert_eq!(path.len(), 2);
-    assert_eq!(
-        compiled.string(compiled.instance(path[0]).unwrap().component),
-        "outer"
-    );
-    assert_eq!(
-        compiled.string(compiled.instance(path[1]).unwrap().component),
-        "card"
-    );
+    assert_eq!(compiled.string(compiled.instance(path[0]).unwrap().component), "outer");
+    assert_eq!(compiled.string(compiled.instance(path[1]).unwrap().component), "card");
 }
 
 #[test]
@@ -237,11 +225,8 @@ fn a_component_forwards_its_own_slot_into_another() {
 
 #[test]
 fn content_a_component_declares_nowhere_to_hold_is_rejected() {
-    let errors = compile(&document(
-        BADGE,
-        "<ui-use component=\"badge\"><div></div></ui-use>",
-    ))
-    .expect_err("the instance has nowhere to put content");
+    let errors = compile(&document(BADGE, "<ui-use component=\"badge\"><div></div></ui-use>"))
+        .expect_err("the instance has nowhere to put content");
 
     assert_eq!(
         kinds(&errors),
@@ -293,8 +278,7 @@ fn a_component_declares_each_slot_once() {
     let definition = "<ui-component name=\"card\">\
          <div><ui-slot name=\"body\"></ui-slot><ui-slot name=\"body\"></ui-slot></div>\
          </ui-component>";
-    let errors =
-        compile(&document(definition, "<div></div>")).expect_err("one name holds one place");
+    let errors = compile(&document(definition, "<div></div>")).expect_err("one name holds one place");
 
     assert_eq!(
         kinds(&errors),

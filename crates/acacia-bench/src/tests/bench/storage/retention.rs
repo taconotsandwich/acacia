@@ -56,12 +56,7 @@ fn retain_latest_results_live_baselines_and_current_preparations() {
     directories(
         home,
         "artifacts",
-        &[
-            "latest-artifact",
-            "baseline-artifact",
-            "prepared-artifact",
-            "obsolete",
-        ],
+        &["latest-artifact", "baseline-artifact", "prepared-artifact", "obsolete"],
     );
     directories(home, "raw", &["latest-run", "baseline-run", "obsolete"]);
 
@@ -131,12 +126,7 @@ fn program_directories_keep_shared_preparations_reachable() {
     directories(
         home,
         "artifacts",
-        &[
-            "current-artifact",
-            "shared-inputs",
-            "shared-binary",
-            "obsolete",
-        ],
+        &["current-artifact", "shared-inputs", "shared-binary", "obsolete"],
     );
     prune(home).unwrap();
     for name in ["current-artifact", "shared-inputs", "shared-binary"] {
@@ -173,24 +163,12 @@ fn retain_shared_objects_while_a_latest_result_or_baseline_uses_them() {
     let home = &crate::test_support::namespace(temporary.path());
     let current = run(home, "current-run", "current-artifact");
     super::super::write(&home.join("runs/cpu.json"), &current).unwrap();
-    directories(
-        home,
-        "artifacts",
-        &["current-artifact", "obsolete-artifact"],
-    );
+    directories(home, "artifacts", &["current-artifact", "obsolete-artifact"]);
     fs::create_dir_all(namespace::global(home).join("objects")).unwrap();
     let shared = "a".repeat(64);
     let unused = "b".repeat(64);
-    fs::write(
-        namespace::global(home).join("objects").join(&shared),
-        "shared binary",
-    )
-    .unwrap();
-    fs::write(
-        namespace::global(home).join("objects").join(&unused),
-        "obsolete binary",
-    )
-    .unwrap();
+    fs::write(namespace::global(home).join("objects").join(&shared), "shared binary").unwrap();
+    fs::write(namespace::global(home).join("objects").join(&unused), "obsolete binary").unwrap();
     fs::hard_link(
         namespace::global(home).join("objects").join(&shared),
         home.join("artifacts/current-artifact/program"),
@@ -209,30 +187,15 @@ fn retain_shared_objects_while_a_latest_result_or_baseline_uses_them() {
 
     prune(home).unwrap();
 
-    assert!(
-        namespace::global(home)
-            .join("objects")
-            .join(&shared)
-            .is_file()
-    );
-    assert!(
-        !namespace::global(home)
-            .join("objects")
-            .join(&unused)
-            .exists()
-    );
+    assert!(namespace::global(home).join("objects").join(&shared).is_file());
+    assert!(!namespace::global(home).join("objects").join(&unused).exists());
     assert_eq!(
         fs::read_to_string(home.join("artifacts/current-artifact/program")).unwrap(),
         "shared binary"
     );
     fs::remove_file(home.join("runs/cpu.json")).unwrap();
     prune(home).unwrap();
-    assert!(
-        !namespace::global(home)
-            .join("objects")
-            .join(&shared)
-            .exists()
-    );
+    assert!(!namespace::global(home).join("objects").join(&shared).exists());
     assert!(!home.join("artifacts/current-artifact").exists());
 }
 
@@ -242,11 +205,7 @@ fn malformed_reachable_object_inventory_preserves_inputs_without_failing_collect
     let home = &crate::test_support::namespace(temporary.path());
     let current = run(home, "current-run", "current-artifact");
     super::super::write(&home.join("runs/cpu.json"), &current).unwrap();
-    directories(
-        home,
-        "artifacts",
-        &["current-artifact", "obsolete-artifact"],
-    );
+    directories(home, "artifacts", &["current-artifact", "obsolete-artifact"]);
     super::super::write(
         &home.join("artifacts/current-artifact/objects.json"),
         &BTreeMap::from([("program", "../outside")]),
@@ -269,9 +228,13 @@ fn newer_metric_schemas_do_not_prevent_reference_collection() {
         }}, "values": [1], "absolute_limit": null, "minimum_limit": null,
         "inconclusive": null, "failed": null
     }]);
-    super::super::write(&baseline, &json!({
-        "reason": "Newer worktree baseline", "recorded_at": "future", "history": [], "run": future
-    })).unwrap();
+    super::super::write(
+        &baseline,
+        &json!({
+            "reason": "Newer worktree baseline", "recorded_at": "future", "history": [], "run": future
+        }),
+    )
+    .unwrap();
     assert!(read::<super::super::Baseline>(&baseline).is_err());
     directories(home, "artifacts", &["future-artifact", "obsolete"]);
     prune(home).unwrap();
@@ -288,11 +251,7 @@ fn unreadable_baselines_preserve_unknown_references_and_publication() {
     directories(&global, "baseline-inputs", &["unknown-baseline"]);
     fs::create_dir_all(global.join("baselines/cpu")).unwrap();
     fs::create_dir_all(global.join("objects")).unwrap();
-    fs::write(
-        global.join("objects").join("c".repeat(64)),
-        "unknown shared input",
-    )
-    .unwrap();
+    fs::write(global.join("objects").join("c".repeat(64)), "unknown shared input").unwrap();
     fs::write(global.join("baselines/cpu/broken.json"), "{").unwrap();
 
     let current = run(home, "latest-run", "latest-input");
@@ -307,19 +266,11 @@ fn unreadable_baselines_preserve_unknown_references_and_publication() {
 fn unreadable_preparation_files_do_not_block_latest_run_publication() {
     let temporary = tempfile::tempdir().unwrap();
     let home = &crate::test_support::namespace(temporary.path());
-    directories(
-        home,
-        "artifacts",
-        &["unreadable-preparation", "latest-input"],
-    );
+    directories(home, "artifacts", &["unreadable-preparation", "latest-input"]);
     fs::create_dir_all(home.join("prepared")).unwrap();
     fs::write(home.join("prepared/broken.json"), "not json").unwrap();
     let current = run(home, "latest-run", "latest-input");
-    assert!(
-        super::super::publish_run(home, "cpu", &current)
-            .unwrap()
-            .is_file()
-    );
+    assert!(super::super::publish_run(home, "cpu", &current).unwrap().is_file());
     assert!(home.join("artifacts/unreadable-preparation").is_dir());
 }
 
@@ -336,17 +287,9 @@ fn current_registry_targets_release_removed_preparation_descriptors() {
         ("set-overlapping", &removed),
         ("set-current", &retained),
     ] {
-        super::super::write(
-            &home.join("prepared").join(format!("{name}.json")),
-            artifact,
-        )
-        .unwrap();
+        super::super::write(&home.join("prepared").join(format!("{name}.json")), artifact).unwrap();
     }
-    directories(
-        home,
-        "artifacts",
-        &["retained-artifact", "removed-artifact"],
-    );
+    directories(home, "artifacts", &["retained-artifact", "removed-artifact"]);
     prune_current_targets(home, &BTreeSet::from(["workload".into()])).unwrap();
     prune(home).unwrap();
     assert!(home.join("prepared/target-workload.json").is_file());

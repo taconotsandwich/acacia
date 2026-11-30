@@ -1,13 +1,10 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
-    DialogueEvent, LayerCrossfade, MusicPlaylist, MusicSwitchContainer, SequenceMode,
-    SequenceSettings, SwitchContainer,
+    DialogueEvent, LayerCrossfade, MusicPlaylist, MusicSwitchContainer, SequenceMode, SequenceSettings, SwitchContainer,
 };
 use acacia_audio_core::error::AudioError;
-use acacia_audio_mixer::{
-    event::parameter::BuiltinParameter, event::parameter::ParameterDefinition,
-};
+use acacia_audio_mixer::{event::parameter::BuiltinParameter, event::parameter::ParameterDefinition};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -203,25 +200,18 @@ impl Instrument {
                 }
                 Ok(())
             }
-            Self::Nested {
-                event, parameters, ..
-            } => {
+            Self::Nested { event, parameters, .. } => {
                 non_empty("event", event)?;
                 super::reference::validate_overrides(parameters)
             }
             Self::Layered { layers } => {
-                if layers.is_empty()
-                    || layers.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES
-                {
+                if layers.is_empty() || layers.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES {
                     return Err(AudioError::InvalidEvent(
                         "layers: must contain one to sixteen clips".into(),
                     ));
                 }
                 for (index, layer) in layers.iter().enumerate() {
-                    acacia_audio_core::validation::nested_field(
-                        &format!("layers[{index}]"),
-                        layer.validate(),
-                    )?;
+                    acacia_audio_core::validation::nested_field(&format!("layers[{index}]"), layer.validate())?;
                 }
                 Ok(())
             }
@@ -271,9 +261,7 @@ impl Instrument {
                     )));
                 }
                 if *count == 0 {
-                    return Err(AudioError::InvalidEvent(
-                        "count: must be at least 1".to_string(),
-                    ));
+                    return Err(AudioError::InvalidEvent("count: must be at least 1".to_string()));
                 }
                 Ok(())
             }
@@ -286,10 +274,7 @@ impl Instrument {
     }
 
     /// Check what this instrument reads from the event's parameters.
-    pub(super) fn validate_parameter_references(
-        &self,
-        parameters: &[ParameterDefinition],
-    ) -> Result<(), AudioError> {
+    pub(super) fn validate_parameter_references(&self, parameters: &[ParameterDefinition]) -> Result<(), AudioError> {
         match self {
             Self::Layered { layers } => {
                 for (index, layer) in layers.iter().enumerate() {
@@ -324,9 +309,7 @@ impl Instrument {
 
 fn non_empty(field: &str, value: &str) -> Result<(), AudioError> {
     if value.is_empty() {
-        return Err(AudioError::InvalidEvent(format!(
-            "{field}: must not be empty"
-        )));
+        return Err(AudioError::InvalidEvent(format!("{field}: must not be empty")));
     }
     Ok(())
 }
@@ -342,9 +325,7 @@ fn validate_clips(clips: &[String]) -> Result<(), AudioError> {
 
 fn validate_entries(field: &str, entries: &[String]) -> Result<(), AudioError> {
     if let Some(index) = entries.iter().position(String::is_empty) {
-        return Err(AudioError::InvalidEvent(format!(
-            "{field}[{index}]: must not be empty"
-        )));
+        return Err(AudioError::InvalidEvent(format!("{field}[{index}]: must not be empty")));
     }
     Ok(())
 }

@@ -8,10 +8,7 @@ fn varint_len_matches_postcard_at_boundaries() {
         unsigned_values.extend([boundary - 1, boundary, boundary + 1]);
     }
     for value in unsigned_values {
-        assert_eq!(
-            varint_len(value),
-            postcard::to_allocvec(&value).unwrap().len()
-        );
+        assert_eq!(varint_len(value), postcard::to_allocvec(&value).unwrap().len());
     }
 
     let mut signed_values = vec![i64::MIN, -1, 0, 1, i64::MAX];
@@ -21,10 +18,7 @@ fn varint_len_matches_postcard_at_boundaries() {
     }
     for value in signed_values {
         let zigzagged = ((value as u64) << 1) ^ ((value >> 63) as u64);
-        assert_eq!(
-            varint_len(zigzagged),
-            postcard::to_allocvec(&value).unwrap().len()
-        );
+        assert_eq!(varint_len(zigzagged), postcard::to_allocvec(&value).unwrap().len());
     }
 }
 
@@ -42,10 +36,7 @@ fn replication_message_is_a_net_message() {
     // Sanity: ensure NetMessage impls compile + the wire id is stable.
     assert_ne!(ReplicationMessage::type_id().raw(), 0);
     assert_ne!(ReplicationAck::type_id().raw(), 0);
-    assert_ne!(
-        ReplicationMessage::type_id().raw(),
-        ReplicationAck::type_id().raw()
-    );
+    assert_ne!(ReplicationMessage::type_id().raw(), ReplicationAck::type_id().raw());
     assert_eq!(
         ReplicationMessage::type_id(),
         crate::MessageTypeId::from_path("acacia_net::replication::wire", "ReplicationMessage",)

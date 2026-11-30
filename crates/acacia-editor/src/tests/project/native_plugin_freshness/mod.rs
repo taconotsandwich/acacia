@@ -51,17 +51,12 @@ fn write_plugin_project(project: &Path, manifest_modified: SystemTime) {
     );
     // Match a real prior build: Cargo has already written its canonical lockfile
     // before the fixture assigns the source and artifact timestamps.
-    let output =
-        std::process::Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
-            .args(["generate-lockfile", "--offline"])
-            .current_dir(plugin_dir(project))
-            .output()
-            .expect("generate fixture lockfile");
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    let output = std::process::Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+        .args(["generate-lockfile", "--offline"])
+        .current_dir(plugin_dir(project))
+        .output()
+        .expect("generate fixture lockfile");
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let lockfile = project.join("Cargo.lock");
     write_at(
         &lockfile,
@@ -98,9 +93,7 @@ fn rust_script_freshness_uses_the_published_project_image() {
         .replace("[\"cdylib\"]", "[\"rlib\"]");
     write_at(
         &manifest,
-        &format!(
-            "{contents}\n[dependencies]\nacacia-script-rs = {{ path = \"../../script-api\" }}\n"
-        ),
+        &format!("{contents}\n[dependencies]\nacacia-script-rs = {{ path = \"../../script-api\" }}\n"),
         epoch(10),
     );
     write_at(
@@ -143,10 +136,7 @@ fn rust_script_freshness_uses_the_published_project_image() {
     };
     let descriptor = serde_json::to_string(&image).unwrap();
     write_at(&root.join("current.json"), &descriptor, epoch(20));
-    assert_eq!(
-        native_plugin_build_state(&project),
-        NativePluginBuildState::Fresh
-    );
+    assert_eq!(native_plugin_build_state(&project), NativePluginBuildState::Fresh);
     write_plugin_source(&project, "src/lib.rs", epoch(30));
     assert!(matches!(
         native_plugin_build_state(&project),
@@ -154,10 +144,7 @@ fn rust_script_freshness_uses_the_published_project_image() {
     ));
     write_at(&root.join("current.json"), &descriptor, epoch(40));
     assert_eq!(modified_time(&image.executable), Some(epoch(20)));
-    assert_eq!(
-        native_plugin_build_state(&project),
-        NativePluginBuildState::Fresh
-    );
+    assert_eq!(native_plugin_build_state(&project), NativePluginBuildState::Fresh);
 }
 
 #[test]
@@ -166,9 +153,7 @@ fn workspace_manifest_changes_invalidate_the_plugin_artifact() {
     let project = temp.path().canonicalize().unwrap();
     write_plugin_project(&project, epoch(10));
     let manifest = plugin_dir(&project).join("Cargo.toml");
-    let contents = std::fs::read_to_string(&manifest)
-        .unwrap()
-        .replace("[workspace]", "");
+    let contents = std::fs::read_to_string(&manifest).unwrap().replace("[workspace]", "");
     write_at(&manifest, &contents, epoch(10));
     let workspace_manifest = project.join("Cargo.toml");
     write_at(
@@ -176,13 +161,7 @@ fn workspace_manifest_changes_invalidate_the_plugin_artifact() {
         "[workspace]\nmembers = [\"plugins/sample\"]\nresolver = \"2\"\n",
         epoch(10),
     );
-    resolve_native_plugins(
-        &project,
-        &ProjectManifest::load(&project).unwrap(),
-        None,
-        &|| false,
-    )
-    .unwrap();
+    resolve_native_plugins(&project, &ProjectManifest::load(&project).unwrap(), None, &|| false).unwrap();
     std::fs::File::options()
         .write(true)
         .open(project.join("Cargo.lock"))
@@ -190,10 +169,7 @@ fn workspace_manifest_changes_invalidate_the_plugin_artifact() {
         .set_modified(epoch(10))
         .unwrap();
     write_plugin_artifact(&project, epoch(30));
-    assert_eq!(
-        native_plugin_build_state(&project),
-        NativePluginBuildState::Fresh
-    );
+    assert_eq!(native_plugin_build_state(&project), NativePluginBuildState::Fresh);
     std::fs::File::options()
         .write(true)
         .open(&workspace_manifest)
@@ -232,10 +208,7 @@ fn a_plugin_in_the_editor_also_waits_for_its_editor_build() {
     let pointer = editor_native::pointer(&project);
     let published = std::fs::read_to_string(&pointer).unwrap();
     write_at(&pointer, &published, epoch(20));
-    assert_eq!(
-        native_plugin_build_state(&project),
-        NativePluginBuildState::Fresh
-    );
+    assert_eq!(native_plugin_build_state(&project), NativePluginBuildState::Fresh);
 
     // Only the editor's build fell behind the source, in any language the
     // plugin's `build.rs` compiles.
@@ -255,10 +228,7 @@ fn a_plugin_in_the_editor_also_waits_for_its_editor_build() {
             "{source}"
         );
         write_at(&pointer, &published, epoch(built));
-        assert_eq!(
-            native_plugin_build_state(&project),
-            NativePluginBuildState::Fresh
-        );
+        assert_eq!(native_plugin_build_state(&project), NativePluginBuildState::Fresh);
     }
 
     // Built with other features than the manifest now selects.
@@ -275,10 +245,7 @@ fn a_project_without_native_plugins_never_needs_a_rebuild() {
     let temp = tempfile::tempdir().expect("create project root");
     let project = temp.path();
     // No manifest at all.
-    assert_eq!(
-        native_plugin_build_state(project),
-        NativePluginBuildState::NoPlugins
-    );
+    assert_eq!(native_plugin_build_state(project), NativePluginBuildState::NoPlugins);
 
     // A manifest with an empty `[native_plugins]` table is the ordinary case
     // for a project that never adopted Rust scripting.
@@ -302,10 +269,7 @@ fn a_declared_plugin_whose_path_does_not_resolve_reports_no_plugins() {
         epoch(10),
     );
 
-    assert_eq!(
-        native_plugin_build_state(project),
-        NativePluginBuildState::NoPlugins
-    );
+    assert_eq!(native_plugin_build_state(project), NativePluginBuildState::NoPlugins);
 }
 
 #[test]
@@ -335,10 +299,7 @@ fn a_source_newer_than_the_compiled_library_is_stale() {
     write_plugin_project(project, epoch(10));
     write_plugin_source(project, "src/lib.rs", epoch(20));
     write_plugin_artifact(project, epoch(30));
-    assert_eq!(
-        native_plugin_build_state(project),
-        NativePluginBuildState::Fresh
-    );
+    assert_eq!(native_plugin_build_state(project), NativePluginBuildState::Fresh);
 
     // A source edited after the build wins, and is the one reported.
     write_plugin_source(project, "src/systems/spin.rs", epoch(40));
@@ -352,14 +313,10 @@ fn a_source_newer_than_the_compiled_library_is_stale() {
 
     // The crate manifest counts as a source: editing it alone goes stale.
     write_plugin_artifact(project, epoch(50));
-    assert_eq!(
-        native_plugin_build_state(project),
-        NativePluginBuildState::Fresh
-    );
+    assert_eq!(native_plugin_build_state(project), NativePluginBuildState::Fresh);
     write_at(
         &plugin_dir(project).join("Cargo.toml"),
-        &std::fs::read_to_string(plugin_dir(project).join("Cargo.toml"))
-            .expect("read plugin manifest"),
+        &std::fs::read_to_string(plugin_dir(project).join("Cargo.toml")).expect("read plugin manifest"),
         epoch(60),
     );
     assert_eq!(
@@ -372,10 +329,7 @@ fn a_source_newer_than_the_compiled_library_is_stale() {
 
     // So does the lockfile: a different resolved graph is a different build.
     write_plugin_artifact(project, epoch(70));
-    assert_eq!(
-        native_plugin_build_state(project),
-        NativePluginBuildState::Fresh
-    );
+    assert_eq!(native_plugin_build_state(project), NativePluginBuildState::Fresh);
     let lockfile = project.join("Cargo.lock");
     write_at(
         &lockfile,
@@ -398,17 +352,10 @@ fn cargo_build_products_do_not_count_as_sources() {
     write_plugin_project(project, epoch(10));
     write_plugin_source(project, "src/lib.rs", epoch(10));
     write_plugin_artifact(project, epoch(20));
-    write_plugin_source(
-        project,
-        "target/debug/build/probe/out/generated.rs",
-        epoch(30),
-    );
+    write_plugin_source(project, "target/debug/build/probe/out/generated.rs", epoch(30));
     write_plugin_source(project, "target/.rustc_info.toml", epoch(30));
 
-    assert_eq!(
-        native_plugin_build_state(project),
-        NativePluginBuildState::Fresh
-    );
+    assert_eq!(native_plugin_build_state(project), NativePluginBuildState::Fresh);
 }
 
 #[test]
@@ -441,11 +388,7 @@ fn build_c_library(project: &Path, key: &str, flags: &[&str]) -> String {
         .arg(&library)
         .output()
         .expect("prebuilt plugin tests require cc");
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     relative
 }
 
@@ -478,10 +421,7 @@ fn a_built_library_in_the_editor_waits_only_for_its_snapshot() {
     );
 
     editor_native::build(&project, &manifest, &|| false).unwrap();
-    assert_eq!(
-        native_plugin_build_state(&project),
-        NativePluginBuildState::Fresh
-    );
+    assert_eq!(native_plugin_build_state(&project), NativePluginBuildState::Fresh);
 
     // Replaced by another build of the library, whatever its timestamp.
     build_c_library(&project, "c_plugin", &["-O2"]);
@@ -513,8 +453,5 @@ fn a_built_library_in_the_editor_waits_only_for_its_snapshot() {
     declare(&format!(
         "c_plugin = {{ importers = false, library = {{ {TARGET_TRIPLE} = \"{library}\" }} }}"
     ));
-    assert_eq!(
-        native_plugin_build_state(&project),
-        NativePluginBuildState::NoPlugins
-    );
+    assert_eq!(native_plugin_build_state(&project), NativePluginBuildState::NoPlugins);
 }

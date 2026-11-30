@@ -43,13 +43,7 @@ fn read_log(log: u64) -> Vec<u8> {
         let mut read = u32::MAX;
         // SAFETY: `chunk` holds 127 writable bytes.
         let status = unsafe {
-            acacia_audio_command_log_read(
-                log,
-                bytes.len() as u64,
-                chunk.as_mut_ptr(),
-                127,
-                Out::from(&mut read),
-            )
+            acacia_audio_command_log_read(log, bytes.len() as u64, chunk.as_mut_ptr(), 127, Out::from(&mut read))
         };
         assert_eq!(status, StatusCode::Ok);
         bytes.extend_from_slice(&chunk[..read as usize]);
@@ -143,19 +137,12 @@ fn command_capture_ffi_replays_saved_logs_after_world_and_handles_are_released()
         );
         let bytes = read_log(log);
         assert_eq!(read_log(pending), pending_bytes);
-        let decoded: acacia_audio_device::AudioCommandCaptureLog =
-            serde_json::from_slice(&bytes).unwrap();
+        let decoded: acacia_audio_device::AudioCommandCaptureLog = serde_json::from_slice(&bytes).unwrap();
         assert!(!decoded.status.recording);
         assert_eq!(decoded.status.dispatched, 2);
         assert_eq!(decoded.start_dsp_sample, u64::MAX - 1024);
-        assert_eq!(
-            acacia_audio_command_capture_release(capture),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_audio_command_capture_stop(capture),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_command_capture_release(capture), StatusCode::Ok);
+        assert_eq!(acacia_audio_command_capture_stop(capture), StatusCode::InvalidArgument);
         assert_eq!(acacia_audio_command_log_release(log), StatusCode::Ok);
         assert_eq!(acacia_audio_command_log_release(pending), StatusCode::Ok);
         (bytes, decoded)
@@ -166,12 +153,7 @@ fn command_capture_ffi_replays_saved_logs_after_world_and_handles_are_released()
     let mut imported = 0;
     // SAFETY: `bytes` is readable for its length.
     let status = unsafe {
-        acacia_audio_command_log_import(
-            memory,
-            bytes.as_ptr(),
-            bytes.len() as u64,
-            Out::from(&mut imported),
-        )
+        acacia_audio_command_log_import(memory, bytes.as_ptr(), bytes.len() as u64, Out::from(&mut imported))
     };
     assert_eq!(status, StatusCode::Ok);
     let mut replay = 0;
@@ -206,13 +188,10 @@ fn command_capture_ffi_replays_saved_logs_after_world_and_handles_are_released()
     let mut samples = [9.0; 5];
     let mut frames = 99;
     // SAFETY: `samples` holds 5 writable floats.
-    let status =
-        unsafe { acacia_audio_command_replay_render(replay, samples.as_mut_ptr(), 4, Out::null()) };
+    let status = unsafe { acacia_audio_command_replay_render(replay, samples.as_mut_ptr(), 4, Out::null()) };
     assert_eq!(status, StatusCode::InvalidArgument);
     // SAFETY: `samples` holds 5 writable floats.
-    let status = unsafe {
-        acacia_audio_command_replay_render(replay, samples.as_mut_ptr(), 5, Out::from(&mut frames))
-    };
+    let status = unsafe { acacia_audio_command_replay_render(replay, samples.as_mut_ptr(), 5, Out::from(&mut frames)) };
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(frames, 99);
     assert_eq!(samples, [9.0; 5]);
@@ -228,28 +207,15 @@ fn command_capture_ffi_replays_saved_logs_after_world_and_handles_are_released()
             let mut output = [99.0; 10];
             let mut frames = 0;
             // SAFETY: `output` holds 10 writable floats.
-            let status = unsafe {
-                acacia_audio_command_replay_render(
-                    replay,
-                    output.as_mut_ptr(),
-                    10,
-                    Out::from(&mut frames),
-                )
-            };
+            let status =
+                unsafe { acacia_audio_command_replay_render(replay, output.as_mut_ptr(), 10, Out::from(&mut frames)) };
             assert_eq!(status, StatusCode::Ok);
             rendered.extend_from_slice(&output[..frames as usize * 2]);
-            assert!(
-                output[frames as usize * 2..]
-                    .iter()
-                    .all(|value| *value == 0.0)
-            );
+            assert!(output[frames as usize * 2..].iter().all(|value| *value == 0.0));
         }
         assert_eq!(progress(replay).position_frames, 12);
         assert_eq!(acacia_audio_command_replay_release(replay), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_command_replay_release(replay),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_command_replay_release(replay), StatusCode::InvalidArgument);
         rendered
     })
     .join()
@@ -266,13 +232,11 @@ fn command_capture_ffi_replays_saved_logs_after_world_and_handles_are_released()
 fn command_capture_ffi_rejects_bad_pointers_offsets_and_wrong_handle_kinds() {
     let mut handle = 91;
     // SAFETY: the literal is readable for its 2 bytes.
-    let status =
-        unsafe { acacia_audio_command_log_import(0, b"{}".as_ptr(), 2, Out::from(&mut handle)) };
+    let status = unsafe { acacia_audio_command_log_import(0, b"{}".as_ptr(), 2, Out::from(&mut handle)) };
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(handle, 91);
     // SAFETY: a null `data` is refused before it is read.
-    let status =
-        unsafe { acacia_audio_command_log_import(0, std::ptr::null(), 3, Out::from(&mut handle)) };
+    let status = unsafe { acacia_audio_command_log_import(0, std::ptr::null(), 3, Out::from(&mut handle)) };
     assert_eq!(status, StatusCode::InvalidArgument);
     let memory = acacia_audio_core::AudioMemory::default();
     let bytes = acacia_audio_capture_api::JsonStorage::copy_from(&[1, 2, 3], &memory).unwrap();
@@ -281,30 +245,20 @@ fn command_capture_ffi_rejects_bad_pointers_offsets_and_wrong_handle_kinds() {
     let mut output = [9; 4];
     let mut read = 99;
     // SAFETY: `output` holds 4 writable bytes.
-    let status = unsafe {
-        acacia_audio_command_log_read(log, 4, output.as_mut_ptr(), 4, Out::from(&mut read))
-    };
+    let status = unsafe { acacia_audio_command_log_read(log, 4, output.as_mut_ptr(), 4, Out::from(&mut read)) };
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(output, [9; 4]);
     assert_eq!(read, 99);
     // SAFETY: `output` holds 4 writable bytes.
-    let status =
-        unsafe { acacia_audio_command_log_read(log, 0, output.as_mut_ptr(), 4, Out::null()) };
+    let status = unsafe { acacia_audio_command_log_read(log, 0, output.as_mut_ptr(), 4, Out::null()) };
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(output, [9; 4]);
     // SAFETY: a zero capacity never touches the null `out`.
-    let status =
-        unsafe { acacia_audio_command_log_read(log, 3, null_mut(), 0, Out::from(&mut read)) };
+    let status = unsafe { acacia_audio_command_log_read(log, 3, null_mut(), 0, Out::from(&mut read)) };
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(read, 0);
-    assert_eq!(
-        acacia_audio_command_capture_release(log),
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(
-        acacia_audio_command_replay_release(log),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_audio_command_capture_release(log), StatusCode::InvalidArgument);
+    assert_eq!(acacia_audio_command_replay_release(log), StatusCode::InvalidArgument);
     assert_eq!(read_log(log), [1, 2, 3]);
     assert_eq!(acacia_audio_command_log_release(log), StatusCode::Ok);
 }

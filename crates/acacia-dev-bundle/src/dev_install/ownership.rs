@@ -15,11 +15,7 @@ pub(crate) fn transaction_token() -> String {
     format!("{}-{timestamp}", std::process::id())
 }
 
-pub(crate) fn sibling_transaction_path(
-    path: &Path,
-    kind: &str,
-    token: &str,
-) -> Result<PathBuf, String> {
+pub(crate) fn sibling_transaction_path(path: &Path, kind: &str, token: &str) -> Result<PathBuf, String> {
     let parent = path
         .parent()
         .ok_or_else(|| format!("bundle path has no parent: {}", path.display()))?;
@@ -29,10 +25,7 @@ pub(crate) fn sibling_transaction_path(
         .ok_or_else(|| format!("bundle path has no valid name: {}", path.display()))?;
     let candidate = parent.join(format!(".{name}.{kind}-{token}"));
     if path_entry_exists(&candidate)? {
-        return Err(format!(
-            "stale bundle transaction path exists: {}",
-            candidate.display()
-        ));
+        return Err(format!("stale bundle transaction path exists: {}", candidate.display()));
     }
     Ok(candidate)
 }
@@ -47,8 +40,8 @@ pub(super) fn write_owner(path: &Path, owner: &BundleReceipt) -> Result<(), Stri
 }
 
 pub(super) fn validate_owned_payload(payload: &Path, owner: &BundleReceipt) -> Result<(), String> {
-    let metadata = fs::symlink_metadata(payload)
-        .map_err(|err| format!("inspect recorded bundle {}: {err}", payload.display()))?;
+    let metadata =
+        fs::symlink_metadata(payload).map_err(|err| format!("inspect recorded bundle {}: {err}", payload.display()))?;
     if !metadata.is_dir() || metadata.file_type().is_symlink() {
         return Err(format!(
             "recorded bundle payload is not an owned directory: {}",
@@ -56,16 +49,16 @@ pub(super) fn validate_owned_payload(payload: &Path, owner: &BundleReceipt) -> R
         ));
     }
     let marker = owner.shape.owner_marker(payload);
-    let marker_metadata = fs::symlink_metadata(&marker)
-        .map_err(|err| format!("inspect ownership marker {}: {err}", marker.display()))?;
+    let marker_metadata =
+        fs::symlink_metadata(&marker).map_err(|err| format!("inspect ownership marker {}: {err}", marker.display()))?;
     if !marker_metadata.is_file() || marker_metadata.file_type().is_symlink() {
         return Err(format!(
             "refusing to alter unowned bundle payload {}; ownership marker is not a regular file",
             payload.display()
         ));
     }
-    let token = fs::read_to_string(&marker)
-        .map_err(|err| format!("read ownership marker {}: {err}", marker.display()))?;
+    let token =
+        fs::read_to_string(&marker).map_err(|err| format!("read ownership marker {}: {err}", marker.display()))?;
     if token.trim_end() != owner.token {
         return Err(format!(
             "refusing to alter unowned bundle payload {}; ownership receipt does not match",

@@ -1,16 +1,15 @@
 use acacia_ecs::Resource;
 
 use crate::api::{
-    TexelCopyTextureInfo, Texture, TextureDescriptor as DeviceTextureDescriptor, TextureView,
-    TextureViewDescriptor,
+    TexelCopyTextureInfo, Texture, TextureDescriptor as DeviceTextureDescriptor, TextureView, TextureViewDescriptor,
 };
 use crate::device::GpuDevice;
 use crate::error::GpuError;
 use crate::handle::{TextureHandle, TextureViewHandle};
 use crate::slot_map::SlotMap;
 use crate::{
-    Extent3d, MemoryIntent, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDimension,
-    TextureFormat, TextureUsages,
+    Extent3d, MemoryIntent, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDimension, TextureFormat,
+    TextureUsages,
 };
 
 pub struct TextureEntry {
@@ -96,9 +95,7 @@ impl TextureStore {
         let usage = texture.usage();
         let view = usage
             .intersects(
-                TextureUsages::TEXTURE_BINDING
-                    | TextureUsages::STORAGE_BINDING
-                    | TextureUsages::RENDER_ATTACHMENT,
+                TextureUsages::TEXTURE_BINDING | TextureUsages::STORAGE_BINDING | TextureUsages::RENDER_ATTACHMENT,
             )
             .then(|| texture.create_view(&TextureViewDescriptor::default()));
         let mip_level_count = texture.mip_level_count();
@@ -157,8 +154,7 @@ impl TextureStore {
     pub fn view(&self, handle: TextureHandle) -> Result<&TextureView, GpuError> {
         self.slots.get(handle)?.view.as_ref().ok_or_else(|| {
             acacia_rhi::RhiError::UsageMismatch {
-                reason: "texture views require sampling, storage, or render-attachment usage"
-                    .to_string(),
+                reason: "texture views require sampling, storage, or render-attachment usage".to_string(),
             }
             .into()
         })

@@ -7,9 +7,8 @@ use super::super::AndroidNdkExecutableIdentities;
 use super::{
     AndroidToolchainOwner, CapabilityProbeFacts, ConcreteProbeResult,
     toolchain::{
-        ANDROID_RUST_TARGET, HostProbeSystem, ProbeIssue, ProbeSystem, canonical_directory,
-        canonical_file, find_path_tool, observed_executable_identity, resolve_rust_target,
-        run_required,
+        ANDROID_RUST_TARGET, HostProbeSystem, ProbeIssue, ProbeSystem, canonical_directory, canonical_file,
+        find_path_tool, observed_executable_identity, resolve_rust_target, run_required,
     },
 };
 use crate::executable_artifact::ExecutableFileIdentity;
@@ -18,9 +17,7 @@ pub(super) fn android_toolchain_probe() -> ConcreteProbeResult<AndroidToolchainO
     android_toolchain_probe_with(&HostProbeSystem)
 }
 
-fn android_toolchain_probe_with(
-    system: &impl ProbeSystem,
-) -> ConcreteProbeResult<AndroidToolchainOwner> {
+fn android_toolchain_probe_with(system: &impl ProbeSystem) -> ConcreteProbeResult<AndroidToolchainOwner> {
     match inspect_android_toolchain(system) {
         Ok((facts, owner)) => ConcreteProbeResult::Available { facts, owner },
         Err(ProbeIssue::Unavailable(reason)) => ConcreteProbeResult::Unavailable { reason },
@@ -46,11 +43,7 @@ fn inspect_android_toolchain(
         ndk_tools,
         rust.target_libdir,
     )
-    .map_err(|reason| {
-        ProbeIssue::failed(format!(
-            "Android toolchain owner could not be retained: {reason}"
-        ))
-    })?;
+    .map_err(|reason| ProbeIssue::failed(format!("Android toolchain owner could not be retained: {reason}")))?;
     let facts = CapabilityProbeFacts::AndroidToolchain {
         sdk_root,
         ndk_root,
@@ -64,11 +57,7 @@ fn inspect_android_toolchain(
 /// own platform-tools copy, with the SDK resolved as the build toolchain does.
 pub(super) fn android_adb(system: &impl ProbeSystem) -> Result<ExecutableFileIdentity, ProbeIssue> {
     let sdk_root = resolve_android_sdk(system)?;
-    let platform_tools = canonical_directory(
-        system,
-        &sdk_root.join("platform-tools"),
-        "Android SDK platform-tools",
-    )?;
+    let platform_tools = canonical_directory(system, &sdk_root.join("platform-tools"), "Android SDK platform-tools")?;
     let adb = required_binary(system, &platform_tools, "adb", "Android SDK platform-tools")?;
     observed_executable_identity(system, &adb, "Android SDK adb")
 }
@@ -244,10 +233,7 @@ fn android_ndk_host_tag(system: &impl ProbeSystem) -> Result<&'static str, Probe
     }
 }
 
-fn verify_ndk_tools(
-    system: &impl ProbeSystem,
-    ndk_bin: &Path,
-) -> Result<AndroidNdkExecutableIdentities, ProbeIssue> {
+fn verify_ndk_tools(system: &impl ProbeSystem, ndk_bin: &Path) -> Result<AndroidNdkExecutableIdentities, ProbeIssue> {
     let mut identities = Vec::new();
     for name in [
         "aarch64-linux-android26-clang",
@@ -277,9 +263,9 @@ fn verify_ndk_tools(
         clangxx_driver,
         lld_linker,
         llvm_ar,
-    ] = identities.try_into().map_err(|_| {
-        ProbeIssue::failed("Android NDK probe did not retain exactly six executable identities")
-    })?;
+    ] = identities
+        .try_into()
+        .map_err(|_| ProbeIssue::failed("Android NDK probe did not retain exactly six executable identities"))?;
     Ok(AndroidNdkExecutableIdentities::new(
         target_clang_wrapper,
         target_clangxx_wrapper,
@@ -309,21 +295,14 @@ fn configured_directory(
     canonical_directory(system, &candidate, label)
 }
 
-fn absolute_candidate(
-    system: &impl ProbeSystem,
-    candidate: PathBuf,
-) -> Result<PathBuf, ProbeIssue> {
+fn absolute_candidate(system: &impl ProbeSystem, candidate: PathBuf) -> Result<PathBuf, ProbeIssue> {
     if candidate.is_absolute() {
         Ok(candidate)
     } else {
         system
             .current_dir()
             .map(|current| current.join(candidate))
-            .map_err(|error| {
-                ProbeIssue::failed(format!(
-                    "current directory could not resolve toolchain path: {error}"
-                ))
-            })
+            .map_err(|error| ProbeIssue::failed(format!("current directory could not resolve toolchain path: {error}")))
     }
 }
 
@@ -349,14 +328,12 @@ fn required_binary(
 }
 
 fn ndk_version_key(path: &Path) -> Option<Vec<u64>> {
-    path.file_name()
-        .and_then(|name| name.to_str())
-        .and_then(|name| {
-            name.split('.')
-                .map(str::parse::<u64>)
-                .collect::<Result<Vec<_>, _>>()
-                .ok()
-        })
+    path.file_name().and_then(|name| name.to_str()).and_then(|name| {
+        name.split('.')
+            .map(str::parse::<u64>)
+            .collect::<Result<Vec<_>, _>>()
+            .ok()
+    })
 }
 
 #[cfg(test)]

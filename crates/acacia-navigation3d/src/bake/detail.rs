@@ -187,8 +187,7 @@ fn point_in_polygon_xz(verts: &[Vec3], x: f32, z: f32) -> bool {
         let zj = verts[j].z;
         let xi = verts[i].x;
         let xj = verts[j].x;
-        let intersects =
-            ((zi > z) != (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi + 1e-30) + xi);
+        let intersects = ((zi > z) != (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi + 1e-30) + xi);
         if intersects {
             inside = !inside;
         }

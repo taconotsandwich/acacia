@@ -33,8 +33,7 @@ java_sources = ["platform/android/SongActivity.java"]
     assert_eq!(
         manifest.bundle.native_libraries,
         vec![BundleNativeLibrary {
-            source: "native/AliasVision/.build/arm64-apple-macosx/release/libAliasVision.dylib"
-                .to_string(),
+            source: "native/AliasVision/.build/arm64-apple-macosx/release/libAliasVision.dylib".to_string(),
             platforms: vec!["macos".to_string()],
         }]
     );
@@ -52,9 +51,7 @@ java_sources = ["platform/android/SongActivity.java"]
     );
     assert_eq!(
         manifest.bundle.macos.info_plist["NSCameraUsageDescription"],
-        toml::Value::String(
-            "Alias uses the camera to let the character follow your face.".to_string()
-        )
+        toml::Value::String("Alias uses the camera to let the character follow your face.".to_string())
     );
     assert_eq!(
         manifest.bundle.macos.info_plist["LSUIElement"],

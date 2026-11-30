@@ -14,14 +14,7 @@ fn tape_ffi_keeps_target_on_queue_failure_and_rejects_bad_controls() {
     let (mut id, mut handle) = ([0; 16], 0);
     let voice = enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_audio_clip_generated(
-                0,
-                440.0,
-                1.0,
-                48_000,
-                Out::from(&mut id),
-                Out::from(&mut handle)
-            ),
+            acacia_audio_clip_generated(0, 440.0, 1.0, 48_000, Out::from(&mut id), Out::from(&mut handle)),
             StatusCode::Ok
         );
         let voice = play(handle, None).unwrap();
@@ -31,21 +24,13 @@ fn tape_ffi_keeps_target_on_queue_failure_and_rejects_bad_controls() {
         );
         assert_eq!(acacia_audio_voice_get_tape_speed(voice), 1.0);
         drop(rx.recv().unwrap());
-        assert_eq!(
-            acacia_audio_voice_set_tape_speed(voice, 0.0, 1.0, 3),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_voice_set_tape_speed(voice, 0.0, 1.0, 3), StatusCode::Ok);
         assert_eq!(acacia_audio_voice_get_tape_speed(voice), 0.0);
         assert!(
             matches!(rx.recv().unwrap(), AudioCommand::SetVoiceTapeSpeed { speed: 0.0, ramp, .. }
             if ramp.seconds == 1.0 && ramp.shape == acacia_audio::FadeShape::SCurve)
         );
-        for (speed, seconds, shape) in [
-            (2.0, 1.0, 0),
-            (f32::NAN, 1.0, 0),
-            (0.0, -1.0, 0),
-            (0.0, 1.0, 4),
-        ] {
+        for (speed, seconds, shape) in [(2.0, 1.0, 0), (f32::NAN, 1.0, 0), (0.0, -1.0, 0), (0.0, 1.0, 4)] {
             assert_eq!(
                 acacia_audio_voice_set_tape_speed(voice, speed, seconds, shape),
                 StatusCode::InvalidArgument

@@ -38,10 +38,7 @@ fn a_delay_reads_whole_samples_exactly_and_between_them_linearly() {
 fn limits_refuse_nothing_to_hold_and_more_than_a_buffer_can_address() {
     assert!(limits().validate().is_ok());
     for broken in [
-        ReflectionLimits {
-            slots: 0,
-            ..limits()
-        },
+        ReflectionLimits { slots: 0, ..limits() },
         ReflectionLimits {
             max_frames: 0,
             ..limits()
@@ -53,10 +50,7 @@ fn limits_refuse_nothing_to_hold_and_more_than_a_buffer_can_address() {
     ] {
         assert!(broken.validate().is_err());
     }
-    let wider = ReflectionLimits {
-        taps: 9,
-        ..limits()
-    };
+    let wider = ReflectionLimits { taps: 9, ..limits() };
     assert!(wider.covers(&limits()));
     assert!(!limits().covers(&wider));
     assert_eq!(limits().union(&wider), wider);
@@ -103,10 +97,7 @@ fn a_full_table_gives_up_only_a_voice_that_has_gone() {
     let mut storage = ReflectionStorage::new(limits(), &memory).unwrap();
     let taps = || vec![tap(1, 0)].into_boxed_slice();
     for voice in [VoiceId(1), VoiceId(2)] {
-        assert_eq!(
-            storage.set_voice_taps(voice, taps(), true, None),
-            (None, None)
-        );
+        assert_eq!(storage.set_voice_taps(voice, taps(), true, None), (None, None));
     }
     assert!(storage.is_full());
 
@@ -127,10 +118,7 @@ fn a_full_table_gives_up_only_a_voice_that_has_gone() {
 
     let (retired, refused) = storage.set_voice_taps(VoiceId(4), taps(), false, None);
     assert!(retired.is_none());
-    assert!(
-        refused.is_some(),
-        "a voice the mixer does not hold stays out"
-    );
+    assert!(refused.is_some(), "a voice the mixer does not hold stays out");
 }
 
 #[test]
@@ -145,10 +133,7 @@ fn a_tap_that_stays_keeps_its_place_and_one_that_left_fades() {
     line.written = true;
     line.load(&[tap(1, 9), tap(2, 2)], 7);
     assert_eq!(line.taps[0].delay, 3.0);
-    assert_eq!(
-        line.taps[0].target_delay, 7.0,
-        "clamped to what storage reads"
-    );
+    assert_eq!(line.taps[0].target_delay, 7.0, "clamped to what storage reads");
     assert_eq!(line.taps[1].level, 0.0, "fades in over what is sounding");
     assert_eq!(line.tail_frames(), 7);
 

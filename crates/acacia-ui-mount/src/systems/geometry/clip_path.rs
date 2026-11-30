@@ -1,7 +1,7 @@
 use acacia_ui_paint::ClipShape;
 use acacia_ui_style::{
-    BackgroundPosition, BackgroundPositionAxis, ClipPath, ComputedStyle, Corners, FillRule,
-    LengthPercentage, ShapeRadius, Sides,
+    BackgroundPosition, BackgroundPositionAxis, ClipPath, ComputedStyle, Corners, FillRule, LengthPercentage,
+    ShapeRadius, Sides,
 };
 
 use super::resolve_lp;
@@ -59,13 +59,8 @@ fn inset_shape(
         (height - top - bottom).max(0.0),
     ];
     // Percentages use the reference box; overlap is constrained to the inset box.
-    let radii = [
-        radii.top_left,
-        radii.top_right,
-        radii.bottom_right,
-        radii.bottom_left,
-    ]
-    .map(|[x, y]| [resolve_lp(&x, width), resolve_lp(&y, height)]);
+    let radii = [radii.top_left, radii.top_right, radii.bottom_right, radii.bottom_left]
+        .map(|[x, y]| [resolve_lp(&x, width), resolve_lp(&y, height)]);
     ClipShape::rounded_rect(rect, radii)
 }
 
@@ -98,18 +93,12 @@ fn ellipse_radii(radii: [ShapeRadius; 2], center: [f32; 2], border_box: [f32; 4]
         }
         .max(0.0)
     };
-    [
-        axis(radii[0], left, right, width),
-        axis(radii[1], top, bottom, height),
-    ]
+    [axis(radii[0], left, right, width), axis(radii[1], top, bottom, height)]
 }
 
 /// Each authored point sits somewhere in the box: `x` across it and `y` down
 /// it.
-fn polygon_points(
-    points: &[[LengthPercentage; 2]],
-    [x, y, width, height]: [f32; 4],
-) -> Vec<[f32; 2]> {
+fn polygon_points(points: &[[LengthPercentage; 2]], [x, y, width, height]: [f32; 4]) -> Vec<[f32; 2]> {
     points
         .iter()
         .map(|[px, py]| [x + resolve_lp(px, width), y + resolve_lp(py, height)])
@@ -124,10 +113,7 @@ fn side_distances([cx, cy]: [f32; 2], [x, y, width, height]: [f32; 4]) -> [f32; 
 }
 
 fn shape_center(at: BackgroundPosition, [x, y, width, height]: [f32; 4]) -> [f32; 2] {
-    [
-        position_axis(at.x, x, width),
-        position_axis(at.y, y, height),
-    ]
+    [position_axis(at.x, x, width), position_axis(at.y, y, height)]
 }
 
 /// A shape's centre is placed in the box itself, so a percentage is that far

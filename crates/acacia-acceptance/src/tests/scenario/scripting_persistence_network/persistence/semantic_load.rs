@@ -34,17 +34,10 @@ fn semantic_load_validates_the_complete_candidate_before_committing() {
     let (mut scope, scenario_root, source_artifact) = persistence_scope();
     let harness = PersistenceHarness::install(&scope);
     let mut invalid_fields = LivePersistenceState::reviewed().fields();
-    invalid_fields.insert(
-        "health".to_owned(),
-        Value::String("not-an-integer".to_owned()),
-    );
+    invalid_fields.insert("health".to_owned(), Value::String("not-an-integer".to_owned()));
     harness
         .manager
-        .write_save(
-            0,
-            encode_table(&invalid_fields).unwrap(),
-            reviewed_metadata(),
-        )
+        .write_save(0, encode_table(&invalid_fields).unwrap(), reviewed_metadata())
         .unwrap();
     let mut live = LivePersistenceState::sentinel();
     let before = live.clone();

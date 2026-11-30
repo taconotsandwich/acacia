@@ -7,22 +7,18 @@ mod native;
 mod provenance;
 mod session;
 
-use acacia_asset::{
-    AssetKey, ImportProgressUpdate, ImportTarget, ImporterCatalog, ImporterRequest,
-    ImporterResponse,
-};
+use acacia_asset::{AssetKey, ImportProgressUpdate, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse};
 use serde::{Deserialize, Serialize};
 
 pub use acacia_asset::Sha256Digest;
 pub use failure::{
-    ImportFailure, ImportFailureContext, ImportFailureContractError, ImportFailureKind,
-    ImportFailureMatchError, ImportFailurePhase, validate_failure_match,
+    ImportFailure, ImportFailureContext, ImportFailureContractError, ImportFailureKind, ImportFailureMatchError,
+    ImportFailurePhase, validate_failure_match,
 };
 pub use framing::{
-    FrameError, MAX_FRAME_BYTES, decode_importer_request, decode_importer_response,
-    encode_importer_request, encode_importer_response, read_coordinator_frame, read_session_token,
-    read_worker_frame, read_worker_hello, write_coordinator_frame, write_session_token,
-    write_worker_frame, write_worker_hello,
+    FrameError, MAX_FRAME_BYTES, decode_importer_request, decode_importer_response, encode_importer_request,
+    encode_importer_response, read_coordinator_frame, read_session_token, read_worker_frame, read_worker_hello,
+    write_coordinator_frame, write_session_token, write_worker_frame, write_worker_hello,
 };
 pub use managed::{ManagedImporterAssembly, ManagedImporterRuntime, ManagedImporterRuntimeError};
 pub use native::{NativeImporterArtifact, NativeImporterHostRole};
@@ -34,10 +30,7 @@ use native::{validate_artifact_roles, validate_sorted_artifacts};
 pub const IMPORT_PROTOCOL_IDENTITY: &str = "acacia.import.worker.complete-action";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    try_from = "WorkerInitializationFields",
-    into = "WorkerInitializationFields"
-)]
+#[serde(try_from = "WorkerInitializationFields", into = "WorkerInitializationFields")]
 pub struct WorkerInitialization {
     engine_identity: String,
     target: ImportTarget,
@@ -173,19 +166,14 @@ pub enum WorkerInitializationError {
     #[error("native importer artifact `{artifact_key}` path contains control characters")]
     ArtifactPathContainsControl { artifact_key: String },
     #[error("native importer artifact `{artifact_key}` path `{library_path}` must be absolute")]
-    NonAbsoluteArtifactPath {
-        artifact_key: String,
-        library_path: String,
-    },
+    NonAbsoluteArtifactPath { artifact_key: String, library_path: String },
     #[error("native importer artifacts must be strictly sorted; `{previous}` precedes `{current}`")]
     UnsortedArtifacts { previous: String, current: String },
     #[error("native importer artifact key `{artifact_key}` is listed more than once")]
     DuplicateArtifact { artifact_key: String },
     #[error("native importer artifact path `{library_path}` is listed more than once")]
     DuplicateArtifactPath { library_path: String },
-    #[error(
-        "native importer artifact `{artifact_key}` duplicates provenance `{package}` at {sha256}"
-    )]
+    #[error("native importer artifact `{artifact_key}` duplicates provenance `{package}` at {sha256}")]
     DuplicateArtifactProvenance {
         artifact_key: String,
         package: String,
@@ -202,10 +190,7 @@ pub enum WorkerInitializationError {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    try_from = "ImporterInvocationFields",
-    into = "ImporterInvocationFields"
-)]
+#[serde(try_from = "ImporterInvocationFields", into = "ImporterInvocationFields")]
 pub struct ImporterInvocation {
     request_id: u64,
     importer_id: String,
@@ -318,10 +303,7 @@ struct WorkerReadyFields {
 }
 
 impl WorkerReady {
-    pub fn new(
-        catalog: ImporterCatalog,
-        worker_build_identity: impl Into<String>,
-    ) -> Result<Self, WorkerReadyError> {
+    pub fn new(catalog: ImporterCatalog, worker_build_identity: impl Into<String>) -> Result<Self, WorkerReadyError> {
         let worker_build_identity = worker_build_identity.into();
         if worker_build_identity.is_empty() {
             return Err(WorkerReadyError::EmptyBuildIdentity);
@@ -366,9 +348,7 @@ pub enum WorkerReadyError {
     #[error("worker build identity must not be empty")]
     EmptyBuildIdentity,
     #[error("worker importer catalog is invalid: {source}")]
-    InvalidCatalog {
-        source: acacia_asset::ImporterCatalogError,
-    },
+    InvalidCatalog { source: acacia_asset::ImporterCatalogError },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -481,11 +461,9 @@ fn validate_sorted_engine_packages(packages: &[String]) -> Result<(), WorkerInit
 pub(crate) fn is_canonical_token(value: &str) -> bool {
     !value.is_empty()
         && value.is_ascii()
-        && value.bytes().all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || matches!(byte, b'-' | b'_' | b'.' | b':')
-        })
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_' | b'.' | b':'))
 }
 
 #[cfg(test)]

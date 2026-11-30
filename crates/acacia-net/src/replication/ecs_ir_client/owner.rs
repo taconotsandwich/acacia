@@ -5,9 +5,7 @@ use acacia_ecs::World;
 
 use crate::authority::NetworkOwner;
 use crate::core::net::ConnectionId;
-use crate::replication::{
-    InboundEntityDomain, InboundEntityLeaseState, NetworkEntityId, NetworkEntityMappings,
-};
+use crate::replication::{InboundEntityDomain, InboundEntityLeaseState, NetworkEntityId, NetworkEntityMappings};
 
 use super::EcsIrClientApplyError;
 use super::plan::{EntityTarget, SpawnLeasePlan};
@@ -73,16 +71,8 @@ pub(super) fn prepare_owners(
                     (EntityTarget::Existing(entity), Some(entity))
                 }
             };
-            let previous = existing.and_then(|entity| {
-                world
-                    .get_component::<NetworkOwner>(entity)
-                    .map(|owner| owner.0)
-            });
-            let lease = existing.and_then(|entity| {
-                world
-                    .get_component::<OwnerLease>(entity)
-                    .map(|lease| *lease)
-            });
+            let previous = existing.and_then(|entity| world.get_component::<NetworkOwner>(entity).map(|owner| owner.0));
+            let lease = existing.and_then(|entity| world.get_component::<OwnerLease>(entity).map(|lease| *lease));
             if lease.is_some_and(|lease| lease.peer != peer) {
                 return Err(EcsIrClientApplyError::CommitInvariant(
                     "ownership belongs to another authority",
@@ -99,24 +89,15 @@ pub(super) fn prepare_owners(
         .collect()
 }
 
-pub(super) fn preflight_owner(
-    world: &World,
-    plan: &OwnerPlan,
-) -> Result<(), EcsIrClientApplyError> {
+pub(super) fn preflight_owner(world: &World, plan: &OwnerPlan) -> Result<(), EcsIrClientApplyError> {
     let existing = match plan.target {
         EntityTarget::Existing(entity) => Some(entity),
         EntityTarget::Spawn { existing, .. } => existing,
     };
     if let Some(entity) = existing
         && (!world.is_alive(entity)
-            || world
-                .get_component::<NetworkOwner>(entity)
-                .map(|owner| owner.0)
-                != plan.previous
-            || world
-                .get_component::<OwnerLease>(entity)
-                .map(|lease| *lease)
-                != plan.lease)
+            || world.get_component::<NetworkOwner>(entity).map(|owner| owner.0) != plan.previous
+            || world.get_component::<OwnerLease>(entity).map(|lease| *lease) != plan.lease)
     {
         return Err(EcsIrClientApplyError::CommitInvariant(
             "ownership changed after preparation",

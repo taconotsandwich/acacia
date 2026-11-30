@@ -16,10 +16,7 @@ pub(super) fn require_exported_function(source: &str, name: &str) -> Result<(), 
     ))
 }
 
-pub(super) fn require_exported_function_calls_wasm_member(
-    source: &str,
-    name: &str,
-) -> Result<(), String> {
+pub(super) fn require_exported_function_calls_wasm_member(source: &str, name: &str) -> Result<(), String> {
     let tree = parse_module(source)?;
     let root = tree.root_node();
     let mut cursor = root.walk();
@@ -112,11 +109,7 @@ fn direct_named_function_export<'tree>(
     Ok((name == expected_name).then_some(declaration))
 }
 
-fn contains_exact_wasm_member_call(
-    body: Node<'_>,
-    source: &str,
-    expected_name: &str,
-) -> Result<bool, String> {
+fn contains_exact_wasm_member_call(body: Node<'_>, source: &str, expected_name: &str) -> Result<bool, String> {
     let mut pending = body.children(&mut body.walk()).collect::<Vec<_>>();
     while let Some(node) = pending.pop() {
         if is_function_boundary(node) {
@@ -170,9 +163,7 @@ fn is_function_boundary(node: Node<'_>) -> bool {
 
 fn has_default_keyword(statement: Node<'_>) -> bool {
     let mut cursor = statement.walk();
-    statement
-        .children(&mut cursor)
-        .any(|child| child.kind() == "default")
+    statement.children(&mut cursor).any(|child| child.kind() == "default")
 }
 
 #[cfg(test)]
@@ -226,10 +217,7 @@ mod tests {
             "export default function acacia_runtime_run_web() {}",
             "export function *acacia_runtime_run_web() {}",
         ] {
-            assert!(
-                require_exported_function(source, ENTRY).is_err(),
-                "{source}"
-            );
+            assert!(require_exported_function(source, ENTRY).is_err(), "{source}");
         }
     }
 
@@ -254,8 +242,7 @@ mod tests {
 
     #[test]
     fn nested_function_declarations_do_not_masquerade_as_module_exports() {
-        let source =
-            "if (enabled) { function acacia_runtime_run_web() {} }\nexport function other() {}";
+        let source = "if (enabled) { function acacia_runtime_run_web() {} }\nexport function other() {}";
         assert_eq!(
             require_exported_function(source, ENTRY).unwrap_err(),
             "shipped JavaScript has no ES-module function export named `acacia_runtime_run_web`"

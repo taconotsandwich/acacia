@@ -22,8 +22,7 @@ pub enum RecordedMixerCommand<G = Box<RecordedBusGraph>, Z = RecordedReverbZones
     },
 }
 
-pub(super) type BorrowedMixer<'a> =
-    RecordedMixerCommand<BorrowedBusGraph<'a>, RecordedReverbZones<&'a [ReverbZone]>>;
+pub(super) type BorrowedMixer<'a> = RecordedMixerCommand<BorrowedBusGraph<'a>, RecordedReverbZones<&'a [ReverbZone]>>;
 
 impl<'a> BorrowedMixer<'a> {
     pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
@@ -71,9 +70,7 @@ impl RecordedMixerCommand {
                     .map(|preparation| preparation.build(analyzers.memory()))
                     .transpose()?,
             },
-            Self::SetReverbZones { zones } => {
-                AudioCommand::SetReverbZones(Box::new(zones.into_prepared()))
-            }
+            Self::SetReverbZones { zones } => AudioCommand::SetReverbZones(Box::new(zones.into_prepared())),
         })
     }
 }

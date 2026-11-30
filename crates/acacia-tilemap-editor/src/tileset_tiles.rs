@@ -10,13 +10,9 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_tilemap::tilemap3d::Tileset3DLoader;
 use serde_json::json;
 
-pub(crate) fn answer(
-    snapshot: &EditorPanelSnapshot,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+pub(crate) fn answer(snapshot: &EditorPanelSnapshot, request: &EditorHostRequest) -> EditorHostResponse {
     let result = string_arg(request, "id").and_then(|id| {
-        read(snapshot, &id)
-            .map_err(|error| EditorHostResponse::error(EditorHostErrorKind::Asset, error))
+        read(snapshot, &id).map_err(|error| EditorHostResponse::error(EditorHostErrorKind::Asset, error))
     });
     match result {
         Ok(value) => EditorHostResponse::success(Some(value.into())),
@@ -28,11 +24,8 @@ fn read(snapshot: &EditorPanelSnapshot, id: &str) -> Result<String, String> {
     if snapshot.project_path.is_empty() {
         return Err("No project is open".into());
     }
-    let id: AssetId = id
-        .parse()
-        .map_err(|error| format!("Invalid tileset id: {error}"))?;
-    let store =
-        ProjectImportStore::open(&snapshot.project_path).map_err(|error| error.to_string())?;
+    let id: AssetId = id.parse().map_err(|error| format!("Invalid tileset id: {error}"))?;
+    let store = ProjectImportStore::open(&snapshot.project_path).map_err(|error| error.to_string())?;
     let bytes = store
         .read_output(&ImportTarget::default(), id)
         .map_err(|error| error.to_string())?

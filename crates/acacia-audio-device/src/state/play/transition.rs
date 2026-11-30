@@ -13,10 +13,7 @@ impl AudioState {
     fn prepare_transition(
         &mut self,
         old: &[VoiceId],
-        layers: &[(
-            &AudioClip,
-            impl acacia_audio_mixer_control::preset::PlayPresetOptions,
-        )],
+        layers: &[(&AudioClip, impl acacia_audio_mixer_control::preset::PlayPresetOptions)],
         key_off: bool,
         paused: bool,
         fade: Fade,
@@ -31,9 +28,7 @@ impl AudioState {
         ),
         AudioError,
     > {
-        let storage = self
-            .tracked_voices
-            .prepare_growth(layers.len(), &self.memory())?;
+        let storage = self.tracked_voices.prepare_growth(layers.len(), &self.memory())?;
         let source_storage = self.tracked_audio_sources.prepare(
             layers
                 .iter()
@@ -41,11 +36,8 @@ impl AudioState {
             &self.memory(),
         )?;
         let source_count = old.len() + usize::from(bridge_frames.is_some());
-        let command_storage = acacia_audio_mixer::command::VoiceTransition::reserve(
-            layers.len(),
-            source_count,
-            &self.memory(),
-        )?;
+        let command_storage =
+            acacia_audio_mixer::command::VoiceTransition::reserve(layers.len(), source_count, &self.memory())?;
         let mut prepared = DspVec::default();
         let preparation = prepared.prepare_growth(layers.len(), &self.memory())?;
         let mut ids = DspVec::default();
@@ -53,8 +45,7 @@ impl AudioState {
         prepared.commit_growth(preparation);
         ids.commit_growth(results);
         for (clip, options) in layers {
-            let mut voice =
-                self.prepare_source_mode(StartSource::Clip(clip), options, key_off, !overlap)?;
+            let mut voice = self.prepare_source_mode(StartSource::Clip(clip), options, key_off, !overlap)?;
             voice.set_ducking(ducking);
             prepared.push_reserved(voice);
         }
@@ -64,11 +55,7 @@ impl AudioState {
         });
         let start = Arc::new(
             acacia_audio_voice::voice::group::GroupStart::new(signals, &self.memory())?
-                .with_presets(
-                    prepared
-                        .iter()
-                        .filter_map(prepare::PreparedVoice::preset_monitor),
-                ),
+                .with_presets(prepared.iter().filter_map(prepare::PreparedVoice::preset_monitor)),
         );
         let instrument_signals = prepared
             .last()
@@ -100,13 +87,11 @@ impl AudioState {
             })
             .max()
             .unwrap_or(self.clock.current_samples());
-        let progress = Arc::new(
-            acacia_audio_mixer::event::transition_status::TransitionProgress::new(
-                Arc::clone(&start),
-                at.saturating_add(bridge_frames.unwrap_or(0)),
-                &self.memory(),
-            )?,
-        );
+        let progress = Arc::new(acacia_audio_mixer::event::transition_status::TransitionProgress::new(
+            Arc::clone(&start),
+            at.saturating_add(bridge_frames.unwrap_or(0)),
+            &self.memory(),
+        )?);
         let bridge = bridge_frames
             .map(|remaining| {
                 let slot = voices.len() - 1;
@@ -114,16 +99,13 @@ impl AudioState {
                     slot,
                     voice: voices[slot].as_ref().expect("prepared instrument").id,
                     start: Arc::new(
-                        acacia_audio_voice::voice::group::GroupStart::new(
-                            instrument_signals,
-                            &self.memory(),
-                        )?
-                        .with_presets(
-                            prepared
-                                .last()
-                                .and_then(prepare::PreparedVoice::preset_monitor)
-                                .into_iter(),
-                        ),
+                        acacia_audio_voice::voice::group::GroupStart::new(instrument_signals, &self.memory())?
+                            .with_presets(
+                                prepared
+                                    .last()
+                                    .and_then(prepare::PreparedVoice::preset_monitor)
+                                    .into_iter(),
+                            ),
                     ),
                     remaining,
                     last_sample: None,
@@ -201,17 +183,12 @@ impl AudioState {
             .voice_pool
             .virtual_voices
             .iter()
-            .filter(|voice| {
-                replacements.clone().any(|id| id == voice.id) && voice.state != VoiceState::Inactive
-            })
+            .filter(|voice| replacements.clone().any(|id| id == voice.id) && voice.state != VoiceState::Inactive)
             .count();
-        if self.voice_pool.virtual_count().saturating_sub(releasing) + restoring
-            > self.voice_pool.max_virtual_voices
-        {
+        if self.voice_pool.virtual_count().saturating_sub(releasing) + restoring > self.voice_pool.max_virtual_voices {
             return Err(AudioError::NoVoiceSlot);
         }
-        self.voice_pool
-            .prepare_restore(restoring.saturating_sub(releasing))?;
+        self.voice_pool.prepare_restore(restoring.saturating_sub(releasing))?;
         // All controller ownership checks precede the atomic race with the
         // outgoing fade. Only the winner may restore these original sources.
         if !progress.try_cancel() {
@@ -248,10 +225,7 @@ impl AudioState {
     pub(crate) fn transition_event_group(
         &mut self,
         old: &[VoiceId],
-        layers: &[(
-            &AudioClip,
-            impl acacia_audio_mixer_control::preset::PlayPresetOptions,
-        )],
+        layers: &[(&AudioClip, impl acacia_audio_mixer_control::preset::PlayPresetOptions)],
         key_off: bool,
         paused: bool,
         fade: Fade,
@@ -271,17 +245,13 @@ impl AudioState {
             || old.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES
         {
             return Err(AudioError::InvalidEvent(
-                "a transition needs one to sixteen layers and at most one transition instrument"
-                    .into(),
+                "a transition needs one to sixteen layers and at most one transition instrument".into(),
             ));
         }
         fade.validate()?;
         self.reconcile_voices();
-        let overlap = bridge_frames.is_some()
-            || (overlap && fade.duration_samples(self.clock.sample_rate()) > 0);
-        if overlap
-            && self.voice_pool.virtual_count() + layers.len() > self.voice_pool.max_virtual_voices
-        {
+        let overlap = bridge_frames.is_some() || (overlap && fade.duration_samples(self.clock.sample_rate()) > 0);
+        if overlap && self.voice_pool.virtual_count() + layers.len() > self.voice_pool.max_virtual_voices {
             return Err(AudioError::NoVoiceSlot);
         }
         let old_virtual = self.voice_pool.checkpoint()?;
@@ -304,11 +274,7 @@ impl AudioState {
         if result.is_err() {
             self.voice_pool.virtual_voices = old_virtual;
         } else if !overlap {
-            for voice in old_virtual
-                .iter()
-                .filter(|voice| old.contains(&voice.id))
-                .cloned()
-            {
+            for voice in old_virtual.iter().filter(|voice| old.contains(&voice.id)).cloned() {
                 if let Some(tracked) = self.tracked_voices.get_mut(&voice.id) {
                     tracked.transition_source.get_or_insert(voice);
                 }

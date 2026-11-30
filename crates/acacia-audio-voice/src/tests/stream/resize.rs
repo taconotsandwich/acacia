@@ -58,13 +58,7 @@ fn replacement_during_a_bulk_read_keeps_the_old_publication_limit() {
     assert_eq!(result.status, StreamingReadStatus::Running);
     assert_eq!(&output, frames(0, 8, 1).as_slice());
     read(&mut source, 8, &frames(8, 16, 1));
-    assert_eq!(
-        source
-            .ring
-            .consumer_ended_generation
-            .load(Ordering::Acquire),
-        1
-    );
+    assert_eq!(source.ring.consumer_ended_generation.load(Ordering::Acquire), 1);
 }
 
 #[test]

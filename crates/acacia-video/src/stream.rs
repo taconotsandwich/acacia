@@ -174,10 +174,7 @@ impl StreamState {
         selection: Selection,
     ) -> Result<Self, VideoError> {
         let interrupt = decoder.interrupt_handle();
-        let decoder = DecoderPosition {
-            decoder,
-            current: None,
-        };
+        let decoder = DecoderPosition { decoder, current: None };
         let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
         // Every response owns at most one decoded frame, so this capacity is
         // what bounds decoded frames in flight -- see the module's frame
@@ -242,10 +239,7 @@ impl StreamState {
     /// spinning the system. Un-gate it deliberately if tooling ever needs a
     /// synchronous pull -- do not make it public.
     #[cfg(test)]
-    pub(crate) fn frame_at_blocking(
-        &mut self,
-        clock: f64,
-    ) -> Result<Option<&VideoFrame>, VideoError> {
+    pub(crate) fn frame_at_blocking(&mut self, clock: f64) -> Result<Option<&VideoFrame>, VideoError> {
         let target = self.poll_frame(clock)?;
         while self.next_response()? != target {
             self.flush_pending_request()?;
@@ -285,9 +279,7 @@ impl StreamState {
     }
 
     pub(crate) fn poll_frame(&mut self, clock: f64) -> Result<u64, VideoError> {
-        let seek = self
-            .requested_clock
-            .is_some_and(|requested| clock < requested);
+        let seek = self.requested_clock.is_some_and(|requested| clock < requested);
         self.request_frame(clock, seek)
     }
 
@@ -404,19 +396,14 @@ impl StreamState {
         let Some(request) = self.pending_request.take() else {
             return Ok(());
         };
-        let requests = self
-            .requests
-            .as_ref()
-            .expect("live stream owns a request sender");
+        let requests = self.requests.as_ref().expect("live stream owns a request sender");
         match requests.try_send(request) {
             Ok(()) => Ok(()),
             Err(mpsc::TrySendError::Full(request)) => {
                 self.pending_request = Some(request);
                 Ok(())
             }
-            Err(mpsc::TrySendError::Disconnected(_)) => {
-                Err(VideoError::Decode("decoder worker stopped".into()))
-            }
+            Err(mpsc::TrySendError::Disconnected(_)) => Err(VideoError::Decode("decoder worker stopped".into())),
         }
     }
 }
@@ -490,12 +477,7 @@ impl DecoderPosition {
         // its clamped endpoint frame, and a surface with a current picture
         // decodes forward and holds the last one it finds.
         let duration = self.decoder.duration();
-        if self.current.is_none()
-            && !seek
-            && duration.is_finite()
-            && duration > 0.0
-            && clock >= duration
-        {
+        if self.current.is_none() && !seek && duration.is_finite() && duration > 0.0 && clock >= duration {
             return Ok(DecodeUpdate::Unchanged);
         }
 
@@ -514,10 +496,7 @@ impl DecoderPosition {
             replacement = self.take_next()?;
         }
 
-        while self
-            .current
-            .is_some_and(|frame| frame.pts + frame.duration <= clock)
-        {
+        while self.current.is_some_and(|frame| frame.pts + frame.duration <= clock) {
             let Some(frame) = self.take_next()? else {
                 break;
             };

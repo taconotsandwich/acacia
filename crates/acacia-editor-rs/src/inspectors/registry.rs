@@ -1,13 +1,10 @@
 use super::*;
 use crate::{EditorContext, native::GuiTarget, session::catch_callback};
-use acacia_script_rs::editor::{
-    EDITOR_DECLARATIONS, EditorDeclarationKind, document::ordered_declarations,
-};
+use acacia_script_rs::editor::{EDITOR_DECLARATIONS, EditorDeclarationKind, document::ordered_declarations};
 use std::{cell::RefCell, collections::BTreeMap};
 
 pub(super) type ComponentFactory = fn() -> Rc<dyn ComponentInstance>;
-pub(super) type DrawerFactory =
-    fn(Rc<Surface>, Rc<GuiState>, FieldHandle) -> Box<dyn InspectorGuiInstance>;
+pub(super) type DrawerFactory = fn(Rc<Surface>, Rc<GuiState>, FieldHandle) -> Box<dyn InspectorGuiInstance>;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -85,10 +82,7 @@ impl Inspectors {
                             _ => None,
                         })
                         .ok_or_else(|| {
-                            format!(
-                                "No executable Rust component editor for '{}'",
-                                component.component_type
-                            )
+                            format!("No executable Rust component editor for '{}'", component.component_type)
                         });
                     insert(&mut components, component.component_type, create);
                 }
@@ -168,9 +162,7 @@ impl Inspectors {
                     display_name: field.label.clone(),
                     arguments: field.arguments.clone(),
                 };
-                let code = catch_callback(|| {
-                    Ok(create(entry.surface.clone(), entry.gui.clone(), handle))
-                })?;
+                let code = catch_callback(|| Ok(create(entry.surface.clone(), entry.gui.clone(), handle)))?;
                 *entry.code.borrow_mut() = Some(code);
             } else {
                 let component = self.component(&entry.section.component_type)?;
@@ -279,17 +271,11 @@ impl Inspectors {
         std::mem::take(&mut *self.failures.borrow_mut())
     }
 }
-fn insert<T>(
-    entries: &mut BTreeMap<String, Result<T, String>>,
-    key: &str,
-    value: Result<T, String>,
-) {
+fn insert<T>(entries: &mut BTreeMap<String, Result<T, String>>, key: &str, value: Result<T, String>) {
     if entries.insert(key.into(), value).is_some() {
         entries.insert(
             key.into(),
-            Err(format!(
-                "More than one Rust inspector implementation for '{key}'"
-            )),
+            Err(format!("More than one Rust inspector implementation for '{key}'")),
         );
     }
 }

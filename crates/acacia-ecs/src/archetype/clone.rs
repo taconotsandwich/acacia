@@ -13,10 +13,7 @@ impl ArchetypeTable {
                 let registration = registrations
                     .get(type_id)
                     .expect("stored component column has no registration");
-                (
-                    *type_id,
-                    ColumnCell::new(registration.clone_column(&column)),
-                )
+                (*type_id, ColumnCell::new(registration.clone_column(&column)))
             })
             .collect();
 

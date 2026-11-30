@@ -140,11 +140,7 @@ fn materialized_execute_request(
     .unwrap()
 }
 
-fn sprite_settings(
-    registry: &ImporterRegistry,
-    mode: &str,
-    configure: impl FnOnce(&mut Table),
-) -> ImporterSettings {
+fn sprite_settings(registry: &ImporterRegistry, mode: &str, configure: impl FnOnce(&mut Table)) -> ImporterSettings {
     sprite_and_texture_settings(registry, mode, configure, |_| {})
 }
 
@@ -168,10 +164,7 @@ fn sprite_and_texture_settings(
         .get_mut("sprite")
         .and_then(ImporterSettingValue::as_table_mut)
         .expect("sprite settings table");
-    sprite.insert(
-        "mode".to_string(),
-        ImporterSettingValue::String(mode.to_string()),
-    );
+    sprite.insert("mode".to_string(), ImporterSettingValue::String(mode.to_string()));
     configure_sprite(sprite);
     let texture = root
         .get_mut("texture")
@@ -181,10 +174,7 @@ fn sprite_and_texture_settings(
     ImporterSettings::new(root).expect("valid sprite settings")
 }
 
-fn texture_settings(
-    registry: &ImporterRegistry,
-    configure: impl FnOnce(&mut Table),
-) -> ImporterSettings {
+fn texture_settings(registry: &ImporterRegistry, configure: impl FnOnce(&mut Table)) -> ImporterSettings {
     let defaults = registry
         .catalog_entry_by_id("image")
         .expect("image importer in worker catalog")
@@ -202,11 +192,7 @@ fn texture_settings(
 fn image_registry(target: ImportTarget) -> ImporterRegistry {
     crate::import_support::fixture_importer_registry(
         target,
-        &[
-            "acacia-rendering",
-            "acacia-rendering2d",
-            "acacia-animation2d",
-        ],
+        &["acacia-rendering", "acacia-rendering2d", "acacia-animation2d"],
     )
 }
 
@@ -317,11 +303,7 @@ fn single_sprite_settings_emit_one_sprite_and_atlas() {
     );
     let result = registry.execute("image", &ctx, &mut ()).expect("import");
     assert_eq!(result.outputs.len(), 3);
-    let types: Vec<&str> = result
-        .outputs
-        .iter()
-        .map(|o| o.type_name.as_str())
-        .collect();
+    let types: Vec<&str> = result.outputs.iter().map(|o| o.type_name.as_str()).collect();
     assert_eq!(
         types,
         vec![
@@ -415,10 +397,9 @@ fn manual_mode_uses_per_frame_entries() {
         .output_path
         .clone();
     let atlas_bytes = fs::read(&atlas_path).expect("atlas cache");
-    let stored: StoredTextureAtlasOutput = acacia_binary::from_value(
-        acacia_binary::binary_value::decode(&atlas_bytes).expect("decode atlas AVAL"),
-    )
-    .expect("parse atlas");
+    let stored: StoredTextureAtlasOutput =
+        acacia_binary::from_value(acacia_binary::binary_value::decode(&atlas_bytes).expect("decode atlas AVAL"))
+            .expect("parse atlas");
     assert_eq!(stored.sprites.len(), 2);
     assert!(stored.sprites.iter().any(|s| s.name == "idle_0"));
     assert!(stored.sprites.iter().any(|s| s.name == "idle_1"));
@@ -461,10 +442,9 @@ fn polygon_mode_writes_sprite_with_mesh() {
         .find(|o| o.type_name == "acacia.render2d.sprite")
         .expect("sprite output");
     let sprite_bytes = fs::read(&sprite.output_path).expect("sprite cache");
-    let stored: StoredSpriteOutput = acacia_binary::from_value(
-        acacia_binary::binary_value::decode(&sprite_bytes).expect("decode sprite AVAL"),
-    )
-    .expect("parse sprite");
+    let stored: StoredSpriteOutput =
+        acacia_binary::from_value(acacia_binary::binary_value::decode(&sprite_bytes).expect("decode sprite AVAL"))
+            .expect("parse sprite");
     let mesh = stored.mesh.expect("polygon mesh");
     assert_eq!(mesh.vertices.len(), 6, "hexagon has 6 vertices");
     assert_eq!(mesh.indices.len(), 12, "4 triangles = 12 indices");
@@ -527,9 +507,7 @@ fn stable_id_survives_name_rename() {
             );
         }),
     );
-    let result_one = registry
-        .execute("image", &ctx, &mut ())
-        .expect("first import");
+    let result_one = registry.execute("image", &ctx, &mut ()).expect("first import");
     let id_one = result_one
         .outputs
         .iter()
@@ -554,19 +532,14 @@ fn stable_id_survives_name_rename() {
             );
         }),
     );
-    let result_two = registry
-        .execute("image", &ctx_two, &mut ())
-        .expect("second import");
+    let result_two = registry.execute("image", &ctx_two, &mut ()).expect("second import");
     let id_two = result_two
         .outputs
         .iter()
         .find(|o| o.subasset.as_deref() == Some("sprite/first_id.acaciadata"))
         .expect("sprite output stable")
         .asset_id;
-    assert_eq!(
-        id_one, id_two,
-        "stable id must produce identical subasset id"
-    );
+    assert_eq!(id_one, id_two, "stable id must produce identical subasset id");
 
     let ctx_three = execute_request_with_settings(
         &registry,
@@ -585,9 +558,7 @@ fn stable_id_survives_name_rename() {
             );
         }),
     );
-    let result_three = registry
-        .execute("image", &ctx_three, &mut ())
-        .expect("third import");
+    let result_three = registry.execute("image", &ctx_three, &mut ()).expect("third import");
     let id_three = result_three
         .outputs
         .iter()

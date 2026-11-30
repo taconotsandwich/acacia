@@ -22,8 +22,8 @@ use acacia_app::App;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::{
-    ClientRpc, ClientRpcSender, ConnectionId, NetInbox, NetMessage, NetPlugin, NetworkSession,
-    RpcPlugin, RpcTarget, ServerRpc, broadcast_rpc,
+    ClientRpc, ClientRpcSender, ConnectionId, NetInbox, NetMessage, NetPlugin, NetworkSession, RpcPlugin, RpcTarget,
+    ServerRpc, broadcast_rpc,
 };
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -109,16 +109,8 @@ fn connect_and_wait(server: &mut App, client: &mut App, server_port: u16) -> Con
     for _ in 0..50 {
         server.update();
         client.update();
-        let s_n = server
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .len();
-        let c_n = client
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .len();
+        let s_n = server.world.resource::<NetworkSession>().connections().len();
+        let c_n = client.world.resource::<NetworkSession>().connections().len();
         if s_n >= 1 && c_n >= 1 {
             ok = true;
             break;
@@ -184,29 +176,15 @@ fn client_rpc_broadcast_to_all_clients() {
     let mut client_a = make_client(&fabric, 9201);
     let mut client_b = make_client(&fabric, 9202);
 
-    client_a
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(9200))
-        .unwrap();
-    client_b
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(9200))
-        .unwrap();
+    client_a.world.resource::<NetworkSession>().connect(addr(9200)).unwrap();
+    client_b.world.resource::<NetworkSession>().connect(addr(9200)).unwrap();
 
     let mut connected = false;
     for _ in 0..100 {
         server.update();
         client_a.update();
         client_b.update();
-        if server
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .len()
-            == 2
-        {
+        if server.world.resource::<NetworkSession>().connections().len() == 2 {
             connected = true;
             break;
         }
@@ -234,18 +212,10 @@ fn client_rpc_broadcast_to_all_clients() {
         server.update();
         client_a.update();
         client_b.update();
-        for msg in client_a
-            .world
-            .resource::<NetInbox<PlayMuzzleFlash>>()
-            .drain()
-        {
+        for msg in client_a.world.resource::<NetInbox<PlayMuzzleFlash>>().drain() {
             a_got.push(msg.message);
         }
-        for msg in client_b
-            .world
-            .resource::<NetInbox<PlayMuzzleFlash>>()
-            .drain()
-        {
+        for msg in client_b.world.resource::<NetInbox<PlayMuzzleFlash>>().drain() {
             b_got.push(msg.message);
         }
         if !a_got.is_empty() && !b_got.is_empty() {
@@ -274,28 +244,14 @@ fn client_rpc_single_target_only_routes_to_target() {
     let mut client_a = make_client(&fabric, 9301);
     let mut client_b = make_client(&fabric, 9302);
 
-    client_a
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(9300))
-        .unwrap();
-    client_b
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(9300))
-        .unwrap();
+    client_a.world.resource::<NetworkSession>().connect(addr(9300)).unwrap();
+    client_b.world.resource::<NetworkSession>().connect(addr(9300)).unwrap();
     let mut connected = false;
     for _ in 0..100 {
         server.update();
         client_a.update();
         client_b.update();
-        if server
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .len()
-            == 2
-        {
+        if server.world.resource::<NetworkSession>().connections().len() == 2 {
             connected = true;
             break;
         }
@@ -336,18 +292,10 @@ fn client_rpc_single_target_only_routes_to_target() {
         server.update();
         client_a.update();
         client_b.update();
-        for _ in client_a
-            .world
-            .resource::<NetInbox<PlayMuzzleFlash>>()
-            .drain()
-        {
+        for _ in client_a.world.resource::<NetInbox<PlayMuzzleFlash>>().drain() {
             a_count += 1;
         }
-        for _ in client_b
-            .world
-            .resource::<NetInbox<PlayMuzzleFlash>>()
-            .drain()
-        {
+        for _ in client_b.world.resource::<NetInbox<PlayMuzzleFlash>>().drain() {
             b_count += 1;
         }
     }
@@ -375,10 +323,7 @@ fn server_rpc_message_type_id_stable() {
     assert_eq!(id_a, id_b);
     assert_ne!(id_a.raw(), 0);
     // Distinguishable from the ClientRpc.
-    assert_ne!(
-        RequestFire::type_id().raw(),
-        PlayMuzzleFlash::type_id().raw()
-    );
+    assert_ne!(RequestFire::type_id().raw(), PlayMuzzleFlash::type_id().raw());
 }
 
 #[test]

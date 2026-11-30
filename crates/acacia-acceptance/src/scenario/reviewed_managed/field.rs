@@ -1,6 +1,5 @@
 use super::artifact::{
-    FieldIdentityArtifact, ManagedNegativeControlArtifact, ManagedWorkerArtifact,
-    ManagedWorkerResult,
+    FieldIdentityArtifact, ManagedNegativeControlArtifact, ManagedWorkerArtifact, ManagedWorkerResult,
 };
 use crate::{ObservationUnit, ObservationValue};
 
@@ -24,9 +23,7 @@ pub(in crate::scenario) struct ManagedFieldObservation {
     negative_controls: Vec<ManagedNegativeControlArtifact>,
 }
 
-pub(in crate::scenario) fn observe(
-    artifact: &ManagedWorkerArtifact,
-) -> Result<ManagedFieldObservation, String> {
+pub(in crate::scenario) fn observe(artifact: &ManagedWorkerArtifact) -> Result<ManagedFieldObservation, String> {
     let ManagedWorkerResult::FieldBoundary {
         script_type_name,
         script_type_id,
@@ -69,10 +66,7 @@ pub(in crate::scenario) fn observations(
 ) -> Vec<(&'static str, ObservationUnit, ObservationValue)> {
     vec![
         text("script.type-name", observation.script_type_name.clone()),
-        text(
-            "script.type-id",
-            format!("0x{:016x}", observation.script_type_id),
-        ),
+        text("script.type-id", format!("0x{:016x}", observation.script_type_id)),
         text(
             "layout.fingerprint",
             format!("0x{:016x}", observation.layout_fingerprint),
@@ -87,14 +81,8 @@ pub(in crate::scenario) fn observations(
             ObservationUnit::Bytes,
             ObservationValue::U64(u64::from(observation.blob_alignment)),
         ),
-        text(
-            "layout.fixed-fields",
-            fixed_field_text(&observation.fixed_fields),
-        ),
-        text(
-            "layout.dynamic-fields",
-            dynamic_field_text(&observation.dynamic_fields),
-        ),
+        text("layout.fixed-fields", fixed_field_text(&observation.fixed_fields)),
+        text("layout.dynamic-fields", dynamic_field_text(&observation.dynamic_fields)),
         (
             "values.managed-health",
             ObservationUnit::Unitless,
@@ -188,9 +176,7 @@ fn controls_match(controls: &[ManagedNegativeControlArtifact]) -> bool {
     wrong_layout.control_id == "wrong-layout-fingerprint"
         && wrong_layout.error_class == "registration-commit-quarantined"
         && wrong_layout.error_message.contains(FIELD_SCRIPT_NAME)
-        && wrong_layout
-            .error_message
-            .contains("uses layout fingerprint")
+        && wrong_layout.error_message.contains("uses layout fingerprint")
         && wrong_layout.error_message.contains("0xcd4a516f8e521c97")
         && wrong_layout.error_message.contains("0xcd4a516f8e521c96")
         && swapped.control_id == "swapped-field-identities"

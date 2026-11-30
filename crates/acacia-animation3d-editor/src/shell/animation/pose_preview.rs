@@ -86,15 +86,10 @@ impl PosePreview {
             })
             .collect();
         collections.publish(commands, document, "pose-preview-parameters", parameters);
-        self.layers
-            .publish(commands, document, snapshot, collections);
+        self.layers.publish(commands, document, snapshot, collections);
     }
 
-    pub(super) fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         if let Some(result) = self.layers.handle(event, session) {
             return Some(result);
         }
@@ -113,9 +108,7 @@ impl PosePreview {
                 move |session, value| session.set_pose_parameter(&name, &value),
             );
         }
-        if !id.starts_with("pose-preview-")
-            || event.what() != (UiEventId::Command, UiEventPhase::End)
-        {
+        if !id.starts_with("pose-preview-") || event.what() != (UiEventId::Command, UiEventPhase::End) {
             return None;
         }
         let row = event.item_text_key().and_then(state_of_row);
@@ -127,12 +120,8 @@ impl PosePreview {
                 session.open_pose_preview(graph.asset_id)
             }
             ("pose-preview-close", _) => session.close_pose_preview(),
-            ("pose-preview-play", Some((channel, state))) => {
-                session.play_pose_state(channel, state)
-            }
-            ("pose-preview-then", Some((channel, state))) => {
-                session.then_pose_state(channel, state)
-            }
+            ("pose-preview-play", Some((channel, state))) => session.play_pose_state(channel, state),
+            ("pose-preview-then", Some((channel, state))) => session.then_pose_state(channel, state),
             ("pose-preview-reveal", Some((channel, state))) => reveal(session, channel, state),
             _ => no_graph(),
         })?;
@@ -190,11 +179,9 @@ fn reveal(
             .source_node
     });
     match source {
-        Some(source) => {
-            session
-                .graphs_mut()
-                .select_graph_element_by_id("node", &source.to_string(), false)
-        }
+        Some(source) => session
+            .graphs_mut()
+            .select_graph_element_by_id("node", &source.to_string(), false),
         None => no_graph(),
     }
 }

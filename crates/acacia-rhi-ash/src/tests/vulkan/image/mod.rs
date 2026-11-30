@@ -97,10 +97,7 @@ fn attachment_limits_are_checked_beyond_image_format_limits() {
         ..Default::default()
     };
 
-    assert!(
-        validate_format_properties(&descriptor, &create_info, properties(), &framebuffer_limits)
-            .is_err()
-    );
+    assert!(validate_format_properties(&descriptor, &create_info, properties(), &framebuffer_limits).is_err());
 
     let framebuffer_samples = vk::PhysicalDeviceLimits {
         max_framebuffer_width: 8,
@@ -109,13 +106,5 @@ fn attachment_limits_are_checked_beyond_image_format_limits() {
         framebuffer_color_sample_counts: vk::SampleCountFlags::TYPE_2,
         ..Default::default()
     };
-    assert!(
-        validate_format_properties(
-            &descriptor,
-            &create_info,
-            properties(),
-            &framebuffer_samples
-        )
-        .is_err()
-    );
+    assert!(validate_format_properties(&descriptor, &create_info, properties(), &framebuffer_samples).is_err());
 }

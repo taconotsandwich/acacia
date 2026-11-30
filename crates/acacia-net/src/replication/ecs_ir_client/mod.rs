@@ -13,10 +13,7 @@ mod schema;
 
 use commit::{commit_batch, preflight_commit_batch};
 pub use error::EcsIrClientApplyError;
-use plan::{
-    ClientCommit, ClientOwnershipState, ClientReferenceMappingState, ClientReplicationState,
-    ScriptOwnership,
-};
+use plan::{ClientCommit, ClientOwnershipState, ClientReferenceMappingState, ClientReplicationState, ScriptOwnership};
 use prepare::{prepare_batch, prepare_peer_cleanup};
 #[cfg(test)]
 use prepare::{project_owned_script_count, project_reference_mapping_count};
@@ -29,9 +26,7 @@ use std::num::NonZeroU64;
 use acacia_core::{Entity, Resource};
 use acacia_ecs::World;
 use acacia_scripting_core::ScriptDispatchScope;
-use acacia_scripting_core::managed_dispatch::{
-    ActiveManagedDispatchSerial, has_managed_dispatch_callback,
-};
+use acacia_scripting_core::managed_dispatch::{ActiveManagedDispatchSerial, has_managed_dispatch_callback};
 
 #[cfg(test)]
 use acacia_core::ComponentTypeId;
@@ -42,25 +37,19 @@ use acacia_script_fields::reference_table::ScriptReferenceTable;
 #[cfg(test)]
 use acacia_scripting_core::script_packet::OwnerKey;
 #[cfg(test)]
-use acacia_scripting_core::script_teardown::{
-    fire_entity_reference_teardown, fire_entity_script_teardown,
-};
+use acacia_scripting_core::script_teardown::{fire_entity_reference_teardown, fire_entity_script_teardown};
 #[cfg(test)]
 use std::collections::BTreeSet;
 #[cfg(test)]
 use {
-    acacia_script_fields::{
-        DynamicFieldValue, DynamicScriptFields, PendingScriptFieldOrigin, PendingScriptFields,
-    },
+    acacia_script_fields::{DynamicFieldValue, DynamicScriptFields, PendingScriptFieldOrigin, PendingScriptFields},
     acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ScriptTypeId, ScriptTypeMap},
 };
 
 use crate::core::net::ConnectionId;
 
 use super::ecs_ir_wire::{EcsIrAck, EcsIrSnapshotBatch, EcsIrSnapshotTime};
-use super::entity::{
-    InboundEntityDomain, MAX_NETWORK_ENTITY_PEERS, NetworkEntityId, NetworkEntityMappings,
-};
+use super::entity::{InboundEntityDomain, MAX_NETWORK_ENTITY_PEERS, NetworkEntityId, NetworkEntityMappings};
 use super::script::ScriptReplicationCatalog;
 use super::script_reference::{MAX_NETWORK_REFERENCES_PER_ENTITY, NetworkReferenceMap};
 
@@ -102,14 +91,12 @@ impl EcsIrClientReplication {
                 "authority snapshot time moved backwards",
             ));
         }
-        let local_batch = catalog
-            .decode_network_batch(batch)
-            .map_err(|error| match error {
-                super::script::ScriptReplicationError::NonCanonicalSnapshotOrder { index } => {
-                    EcsIrClientApplyError::NonCanonicalScriptOrder { index }
-                }
-                error => error.into(),
-            })?;
+        let local_batch = catalog.decode_network_batch(batch).map_err(|error| match error {
+            super::script::ScriptReplicationError::NonCanonicalSnapshotOrder { index } => {
+                EcsIrClientApplyError::NonCanonicalScriptOrder { index }
+            }
+            error => error.into(),
+        })?;
         let batch = &local_batch;
         self.validate_reference_accounting()?;
         self.validate_ownership_accounting()?;
@@ -119,11 +106,7 @@ impl EcsIrClientReplication {
             });
         }
         let schema_key = client_schema_key(world, catalog)?;
-        let schema_candidate = if self
-            .schema
-            .as_ref()
-            .is_none_or(|schema| schema.key != schema_key)
-        {
+        let schema_candidate = if self.schema.as_ref().is_none_or(|schema| schema.key != schema_key) {
             let metadata = snapshot_metadata(world, catalog)?;
             let requirements = CompiledRequirementPlan::compile(&metadata)?;
             Some(CompiledClientSchema {
@@ -205,11 +188,7 @@ impl EcsIrClientReplication {
                 }
             }
         }
-        if self
-            .reference_mappings
-            .get(&peer)
-            .is_some_and(BTreeMap::is_empty)
-        {
+        if self.reference_mappings.get(&peer).is_some_and(BTreeMap::is_empty) {
             self.reference_mappings.remove(&peer);
         }
         self.reference_mapping_count = committed.reference_mapping_count;
@@ -223,21 +202,13 @@ impl EcsIrClientReplication {
                 }
             }
         }
-        if self
-            .script_ownership
-            .get(&peer)
-            .is_some_and(BTreeMap::is_empty)
-        {
+        if self.script_ownership.get(&peer).is_some_and(BTreeMap::is_empty) {
             self.script_ownership.remove(&peer);
         }
         self.owned_script_count = committed.owned_script_count;
     }
 
-    pub fn clear_peer(
-        &mut self,
-        world: &mut World,
-        peer: ConnectionId,
-    ) -> Result<usize, EcsIrClientApplyError> {
+    pub fn clear_peer(&mut self, world: &mut World, peer: ConnectionId) -> Result<usize, EcsIrClientApplyError> {
         reject_managed_dispatch_reentry(world)?;
         self.assets.clear_peer(peer);
         self.validate_reference_accounting()?;
@@ -328,9 +299,11 @@ impl EcsIrClientReplication {
             )?;
             reference_mapping_count = plan.reference_mapping_count;
             owned_script_count = plan.owned_script_count;
-            count = count.checked_add(plan.despawns.len()).ok_or(
-                EcsIrClientApplyError::CommitInvariant("client reset entity count overflowed"),
-            )?;
+            count = count
+                .checked_add(plan.despawns.len())
+                .ok_or(EcsIrClientApplyError::CommitInvariant(
+                    "client reset entity count overflowed",
+                ))?;
             preflight_commit_batch(world, peer, &plan)?;
             plans.push((peer, plan));
         }
@@ -339,8 +312,7 @@ impl EcsIrClientReplication {
                 "client reset retained ECS IR accounting",
             ));
         }
-        let storage_publication =
-            prepare_storage_publication(world, plans.iter().map(|(peer, plan)| (*peer, plan)))?;
+        let storage_publication = prepare_storage_publication(world, plans.iter().map(|(peer, plan)| (*peer, plan)))?;
         run_once_in_dispatch_scope(world, move |world| {
             world.defer_component_hooks(move |world| {
                 for (peer, plan) in &plans {
@@ -376,11 +348,7 @@ impl EcsIrClientReplication {
         self.last_applied.get(&peer).copied()
     }
 
-    fn validate_sequence(
-        &self,
-        peer: ConnectionId,
-        actual: NonZeroU64,
-    ) -> Result<(), EcsIrClientApplyError> {
+    fn validate_sequence(&self, peer: ConnectionId, actual: NonZeroU64) -> Result<(), EcsIrClientApplyError> {
         let previous = self.last_applied.get(&peer).copied();
         let expected = match previous {
             Some(previous) => previous
@@ -398,11 +366,7 @@ impl EcsIrClientReplication {
             });
         }
         if actual != expected {
-            return Err(EcsIrClientApplyError::SequenceGap {
-                peer,
-                expected,
-                actual,
-            });
+            return Err(EcsIrClientApplyError::SequenceGap { peer, expected, actual });
         }
         Ok(())
     }
@@ -465,9 +429,7 @@ impl Resource for EcsIrClientReplication {}
 
 fn reject_managed_dispatch_reentry(world: &World) -> Result<(), EcsIrClientApplyError> {
     if let Some(active) = world.get_resource::<ActiveManagedDispatchSerial>() {
-        return Err(EcsIrClientApplyError::ManagedDispatchReentry {
-            serial: active.get(),
-        });
+        return Err(EcsIrClientApplyError::ManagedDispatchReentry { serial: active.get() });
     }
     Ok(())
 }
@@ -476,10 +438,7 @@ fn run_once_in_dispatch_scope<T>(
     world: &mut World,
     operation: impl FnOnce(&mut World) -> Result<T, EcsIrClientApplyError>,
 ) -> Result<T, EcsIrClientApplyError> {
-    let Some(scope) = world
-        .get_resource::<ScriptDispatchScope>()
-        .map(|scope| *scope)
-    else {
+    let Some(scope) = world.get_resource::<ScriptDispatchScope>().map(|scope| *scope) else {
         if has_managed_dispatch_callback(world) {
             return Err(EcsIrClientApplyError::MissingDispatchScope);
         }
@@ -502,9 +461,7 @@ fn run_once_in_dispatch_scope<T>(
     };
     if invocations != 1 {
         if result.is_some() {
-            panic!(
-                "script dispatch scope violated ECS IR exact-once after applying the transaction"
-            );
+            panic!("script dispatch scope violated ECS IR exact-once after applying the transaction");
         }
         if operation.is_none() {
             panic!("script dispatch scope swallowed an ECS IR transaction panic");

@@ -13,8 +13,8 @@ use glam::Vec3;
 
 use super::ViewportRenderer;
 use acacia_editor_host::viewport_contract::{
-    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView,
-    TransformValues, ViewportDebugStats, ViewportViewMode,
+    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView, TransformValues,
+    ViewportDebugStats, ViewportViewMode,
 };
 use acacia_editor_host::world_view::{FrameOverride, WorldView};
 
@@ -35,9 +35,7 @@ impl WorldView for ViewportRenderer {
         project_root: std::path::PathBuf,
         target: acacia_asset::ImportTarget,
     ) -> Result<(), acacia_asset::AssetRegistryError> {
-        drive_world_view!(self, {
-            self.set_project_import_store(project_root, target)
-        })
+        drive_world_view!(self, { self.set_project_import_store(project_root, target) })
     }
 
     fn set_project_root(&mut self, project_root: std::path::PathBuf) {
@@ -66,20 +64,12 @@ impl WorldView for ViewportRenderer {
         })
     }
 
-    fn capture_frame(
-        &mut self,
-        surface: ViewportSurfaceKind,
-        timeout: std::time::Duration,
-    ) -> Result<Vec<u8>, String> {
-        drive_world_view!(self, {
-            ViewportRenderer::capture_frame(self, surface, timeout)
-        })
+    fn capture_frame(&mut self, surface: ViewportSurfaceKind, timeout: std::time::Duration) -> Result<Vec<u8>, String> {
+        drive_world_view!(self, { ViewportRenderer::capture_frame(self, surface, timeout) })
     }
 
     fn clear_screen_camera_preview_target(&mut self) -> bool {
-        drive_world_view!(self, {
-            ViewportRenderer::clear_screen_camera_preview_target(self)
-        })
+        drive_world_view!(self, { ViewportRenderer::clear_screen_camera_preview_target(self) })
     }
 
     fn clear_frame_override(&mut self) -> bool {
@@ -223,9 +213,7 @@ impl WorldView for ViewportRenderer {
     }
 
     fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), String> {
-        drive_world_view!(self, {
-            ViewportRenderer::reload_runtime_world(self, world)
-        })
+        drive_world_view!(self, { ViewportRenderer::reload_runtime_world(self, world) })
     }
 
     fn reload_world(&mut self, world: &NodeFile) -> Result<(), String> {
@@ -263,9 +251,7 @@ impl WorldView for ViewportRenderer {
     }
 
     fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, points: Vec<GizmoPoint>) {
-        drive_world_view!(self, {
-            ViewportRenderer::set_extension_gizmos(self, lines, points)
-        })
+        drive_world_view!(self, { ViewportRenderer::set_extension_gizmos(self, lines, points) })
     }
 
     fn set_follow_game_camera_effects(&mut self, enabled: bool) {
@@ -307,12 +293,7 @@ impl WorldView for ViewportRenderer {
         drive_world_view!(self, { ViewportRenderer::set_profiling_enabled(self, on) })
     }
 
-    fn set_screen_camera_preview_target(
-        &mut self,
-        width: u32,
-        height: u32,
-        scale_factor: f64,
-    ) -> bool {
+    fn set_screen_camera_preview_target(&mut self, width: u32, height: u32, scale_factor: f64) -> bool {
         drive_world_view!(self, {
             ViewportRenderer::set_screen_camera_preview_target(self, width, height, scale_factor)
         })
@@ -327,23 +308,15 @@ impl WorldView for ViewportRenderer {
     }
 
     fn set_ui_selection_highlight(&mut self, acacia_id: Option<String>) {
-        drive_world_view!(self, {
-            ViewportRenderer::set_ui_selection_highlight(self, acacia_id)
-        })
+        drive_world_view!(self, { ViewportRenderer::set_ui_selection_highlight(self, acacia_id) })
     }
 
     fn set_view_mode(&mut self, mode: ViewportViewMode) {
         drive_world_view!(self, { ViewportRenderer::set_view_mode(self, mode) })
     }
 
-    fn show_preview_markers(
-        &mut self,
-        markers: &acacia_editor::package::PreviewMarkers,
-        frame: bool,
-    ) {
-        drive_world_view!(self, {
-            ViewportRenderer::show_preview_markers(self, markers, frame)
-        })
+    fn show_preview_markers(&mut self, markers: &acacia_editor::package::PreviewMarkers, frame: bool) {
+        drive_world_view!(self, { ViewportRenderer::show_preview_markers(self, markers, frame) })
     }
 
     fn shows_ring_frame(&self, ring: &FrameRing) -> bool {
@@ -363,9 +336,7 @@ impl WorldView for ViewportRenderer {
     }
 
     fn try_begin_gizmo_drag(&mut self, x: f64, y: f64, start: TransformValues) -> bool {
-        drive_world_view!(self, {
-            ViewportRenderer::try_begin_gizmo_drag(self, x, y, start)
-        })
+        drive_world_view!(self, { ViewportRenderer::try_begin_gizmo_drag(self, x, y, start) })
     }
 
     fn ui_document_element_at_normalized(&self, normalized: [f32; 2]) -> Option<String> {
@@ -413,8 +384,6 @@ impl WorldView for ViewportRenderer {
     }
 
     fn apply_device_loss(&mut self, device_lost: bool) -> bool {
-        drive_world_view!(self, {
-            ViewportRenderer::apply_device_loss(self, device_lost)
-        })
+        drive_world_view!(self, { ViewportRenderer::apply_device_loss(self, device_lost) })
     }
 }

@@ -43,9 +43,7 @@ fn choose_tone(editor: &mut Documents) {
         bound(editor, "record-clip") == "assets/step.wav"
     });
     editor.click("record-clip-next");
-    editor.settle("the next clip is chosen", |editor| {
-        bound(editor, "record-clip") == TONE
-    });
+    editor.settle("the next clip is chosen", |editor| bound(editor, "record-clip") == TONE);
 }
 
 fn settle_state(editor: &mut Documents, start: &str) {
@@ -89,9 +87,7 @@ fn imported(editor: &Documents, path: &str) -> bool {
 /// The take reaches the catalog through the background import of what the
 /// window wrote, after the window has said so.
 fn settle_imported(editor: &mut Documents, path: &str) {
-    editor.settle(&format!("{path} is in the catalog"), |editor| {
-        imported(editor, path)
-    });
+    editor.settle(&format!("{path} is in the catalog"), |editor| imported(editor, path));
 }
 
 #[derive(Debug, PartialEq)]
@@ -241,9 +237,6 @@ fn a_take_the_project_will_not_hold_stays_where_it_was_written() {
     let kept = PathBuf::from(kept);
     assert_eq!(header(&kept).frames, 12_000);
     std::fs::remove_file(&kept).unwrap();
-    assert_eq!(
-        std::fs::read(root.join(RECORDINGS)).unwrap(),
-        b"a file in the way"
-    );
+    assert_eq!(std::fs::read(root.join(RECORDINGS)).unwrap(), b"a file in the way");
     editor.stop();
 }

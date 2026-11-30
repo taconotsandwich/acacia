@@ -4,15 +4,13 @@ use std::{
 };
 
 use acacia_rhi::{
-    BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, FrameOperation,
-    GraphicsFeatures, MemoryIntent, ObjectHandle, OrderedSubmission, QuerySetDescriptor,
-    QuerySetHandle, QueryType, RhiDevice, TransferCommand, TransferPacket,
+    BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, FrameOperation, GraphicsFeatures,
+    MemoryIntent, ObjectHandle, OrderedSubmission, QuerySetDescriptor, QuerySetHandle, QueryType, RhiDevice,
+    TransferCommand, TransferPacket,
 };
 use ash::vk;
 
-use super::{
-    native_query_type, query_result_flags, read_completed_timestamps, written_query_slots,
-};
+use super::{native_query_type, query_result_flags, read_completed_timestamps, written_query_slots};
 use crate::vulkan::live_device::live_adapter;
 
 #[test]
@@ -40,22 +38,13 @@ fn only_written_query_slots_are_reset_and_each_is_named_once() {
         },
     ];
 
-    assert_eq!(
-        written_query_slots(&commands),
-        vec![(query_set, 0), (query_set, 3)]
-    );
+    assert_eq!(written_query_slots(&commands), vec![(query_set, 0), (query_set, 3)]);
 }
 
 #[test]
 fn every_rhi_query_type_maps_to_its_vulkan_counterpart() {
-    assert_eq!(
-        native_query_type(QueryType::Occlusion),
-        vk::QueryType::OCCLUSION
-    );
-    assert_eq!(
-        native_query_type(QueryType::Timestamp),
-        vk::QueryType::TIMESTAMP
-    );
+    assert_eq!(native_query_type(QueryType::Occlusion), vk::QueryType::OCCLUSION);
+    assert_eq!(native_query_type(QueryType::Timestamp), vk::QueryType::TIMESTAMP);
 }
 
 #[test]
@@ -71,8 +60,7 @@ fn live_timestamp_query_resolves_into_a_buffer() {
     let Some(live) = live_adapter() else {
         return;
     };
-    let required =
-        GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
+    let required = GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
     if !live.adapter.capabilities.features.contains(required) {
         return;
     }
@@ -132,9 +120,7 @@ fn live_timestamp_query_resolves_into_a_buffer() {
             })],
         }],
     };
-    let after = device
-        .submit(submission)
-        .expect("timestamp resolve submits");
+    let after = device.submit(submission).expect("timestamp resolve submits");
 
     let request = acacia_rhi::TimestampReadback {
         query_set,
@@ -146,19 +132,12 @@ fn live_timestamp_query_resolves_into_a_buffer() {
         if let Some(results) = device.read_timestamps(&request).expect("poll timestamps") {
             break results;
         }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "timestamp readback timed out"
-        );
+        assert!(std::time::Instant::now() < deadline, "timestamp readback timed out");
         std::thread::yield_now();
     };
     assert_eq!(timestamps.values.len(), 1);
     assert_eq!(timestamps.valid_bits, Some(device.timestamp_valid_bits()));
-    assert!(
-        timestamps
-            .valid_bits
-            .is_some_and(|bits| (1..=64).contains(&bits))
-    );
+    assert!(timestamps.valid_bits.is_some_and(|bits| (1..=64).contains(&bits)));
 
     let mut future = device.read_buffer(BufferReadback {
         buffer: readback,
@@ -211,22 +190,15 @@ fn timestamp_poll_preserves_values_width_and_native_errors() {
     assert_eq!(results.values, [0x0f_ffff_fffe, 2]);
     assert_eq!(results.valid_bits, Some(36));
     assert_eq!(
-        read_completed_timestamps(&request, progress, 36, |_, _| {
-            Err(vk::Result::NOT_READY)
-        })
-        .unwrap(),
+        read_completed_timestamps(&request, progress, 36, |_, _| { Err(vk::Result::NOT_READY) }).unwrap(),
         None
     );
     assert!(matches!(
-        read_completed_timestamps(&request, progress, 36, |_, _| {
-            Err(vk::Result::ERROR_DEVICE_LOST)
-        }),
+        read_completed_timestamps(&request, progress, 36, |_, _| { Err(vk::Result::ERROR_DEVICE_LOST) }),
         Err(acacia_rhi::RhiError::DeviceLost { .. })
     ));
     assert!(matches!(
-        read_completed_timestamps(&request, progress, 36, |_, _| {
-            Err(vk::Result::ERROR_UNKNOWN)
-        }),
+        read_completed_timestamps(&request, progress, 36, |_, _| { Err(vk::Result::ERROR_UNKNOWN) }),
         Err(acacia_rhi::RhiError::Backend { .. })
     ));
 }

@@ -15,20 +15,14 @@ pub struct ViewportSurfaceMetrics {
 }
 
 impl ViewportSurfaceMetrics {
-    pub fn from_logical(
-        logical_width: f32,
-        logical_height: f32,
-        scale_factor: f32,
-    ) -> Option<Self> {
+    pub fn from_logical(logical_width: f32, logical_height: f32, scale_factor: f32) -> Option<Self> {
         if logical_width < 1.0 || logical_height < 1.0 {
             return None;
         }
         let scale = scale_factor.max(1.0e-3);
         Some(Self {
-            device_width: ((logical_width * scale).round() as i64)
-                .clamp(1, MAX_VIEWPORT_DEVICE_SIZE as i64) as u32,
-            device_height: ((logical_height * scale).round() as i64)
-                .clamp(1, MAX_VIEWPORT_DEVICE_SIZE as i64) as u32,
+            device_width: ((logical_width * scale).round() as i64).clamp(1, MAX_VIEWPORT_DEVICE_SIZE as i64) as u32,
+            device_height: ((logical_height * scale).round() as i64).clamp(1, MAX_VIEWPORT_DEVICE_SIZE as i64) as u32,
         })
     }
 
@@ -60,10 +54,7 @@ impl RenderBufferMetrics {
     }
 
     fn from_surface(surface: ViewportSurfaceMetrics, scale_factor: f64) -> Self {
-        Self {
-            surface,
-            scale_factor,
-        }
+        Self { surface, scale_factor }
     }
 
     pub fn size(self) -> (u32, u32) {

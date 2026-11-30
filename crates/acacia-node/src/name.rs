@@ -3,10 +3,7 @@ use alloc::string::String;
 pub const MAX_BYTES: usize = 256;
 
 fn reserved(character: char) -> bool {
-    matches!(
-        character,
-        '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|'
-    )
+    matches!(character, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
 }
 
 /// The name contract shared by authored nodes and imported model nodes.

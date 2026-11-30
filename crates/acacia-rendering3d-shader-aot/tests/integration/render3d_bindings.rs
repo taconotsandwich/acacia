@@ -5,9 +5,7 @@ fn all_lobe_textures_render_like_the_unpacked_scalar_reference() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    render3d::scene::all_lobe_textures_match_scalar_reference(
-        &mut render3d::fixture::Fixture::new(&gpu),
-    );
+    render3d::scene::all_lobe_textures_match_scalar_reference(&mut render3d::fixture::Fixture::new(&gpu));
 }
 
 #[test]
@@ -58,9 +56,7 @@ fn deferred_split_keeps_diffuse_apart_from_specular_and_emission() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    render3d::deferred::split_diffuse_preserves_specular_and_emission(
-        &mut render3d::fixture::Fixture::new(&gpu),
-    );
+    render3d::deferred::split_diffuse_preserves_specular_and_emission(&mut render3d::fixture::Fixture::new(&gpu));
 }
 
 #[test]
@@ -68,9 +64,7 @@ fn portable_deferred_split_keeps_diffuse_apart_from_specular_and_emission() {
     let Some(gpu) = acacia_shader_test_support::portable_gpu() else {
         return;
     };
-    render3d::deferred::split_diffuse_preserves_specular_and_emission(
-        &mut render3d::fixture::Fixture::new(&gpu),
-    );
+    render3d::deferred::split_diffuse_preserves_specular_and_emission(&mut render3d::fixture::Fixture::new(&gpu));
 }
 
 #[test]

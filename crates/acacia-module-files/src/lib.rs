@@ -65,11 +65,7 @@ impl ModuleContext {
 
     /// Resolves the `mod` item `item` declared in this context; `exists`
     /// says whether a candidate file exists.
-    pub fn declare(
-        &self,
-        item: &ItemMod,
-        exists: impl Fn(&Path) -> bool,
-    ) -> Result<Declaration, String> {
+    pub fn declare(&self, item: &ItemMod, exists: impl Fn(&Path) -> bool) -> Result<Declaration, String> {
         let name = item.ident.unraw().to_string();
         if item.attrs.iter().any(sets_path_conditionally) {
             return Err(format!(
@@ -110,15 +106,9 @@ impl ModuleContext {
     }
 
     /// The file rustc loads for `mod name;` without `#[path]`.
-    fn default_file(
-        &self,
-        name: &str,
-        exists: impl Fn(&Path) -> bool,
-    ) -> Result<DeclaredModule, String> {
+    fn default_file(&self, name: &str, exists: impl Fn(&Path) -> bool) -> Result<DeclaredModule, String> {
         if self.in_block {
-            return Err(format!(
-                "`mod {name};` inside a block loads no file without #[path]"
-            ));
+            return Err(format!("`mod {name};` inside a block loads no file without #[path]"));
         }
         let mut dir = self.dir.clone();
         dir.extend(&self.relative);
@@ -184,11 +174,8 @@ pub fn hidden_wiring(mac: &Macro) -> Option<&'static str> {
 }
 
 fn hidden_wiring_in(mut cursor: Cursor<'_>) -> Option<&'static str> {
-    let is_punct = |cursor: Cursor<'_>, expected: char| {
-        cursor
-            .punct()
-            .is_some_and(|(punct, _)| punct.as_char() == expected)
-    };
+    let is_punct =
+        |cursor: Cursor<'_>, expected: char| cursor.punct().is_some_and(|(punct, _)| punct.as_char() == expected);
     while let Some((_, next)) = cursor.token_tree() {
         if let Some((inside, ..)) = cursor.any_group()
             && let Some(hidden) = hidden_wiring_in(inside)
@@ -210,9 +197,7 @@ fn hidden_wiring_in(mut cursor: Cursor<'_>) -> Option<&'static str> {
         }
         if is_punct(cursor, '#')
             && let Some((inside, ..)) = cursor.punct().and_then(|(_, after)| after.any_group())
-            && inside
-                .ident()
-                .is_some_and(|(ident, _)| ident.unraw() == "path")
+            && inside.ident().is_some_and(|(ident, _)| ident.unraw() == "path")
         {
             return Some("a #[path] attribute");
         }
@@ -258,19 +243,14 @@ pub fn is_ident(path: &syn::Path, name: &str) -> bool {
 
 /// The first `#[path = "..."]` value, which is the one rustc takes.
 fn path_literal(attributes: &[Attribute]) -> Result<Option<String>, String> {
-    let Some(attribute) = attributes
-        .iter()
-        .find(|attribute| is_ident(attribute.path(), "path"))
-    else {
+    let Some(attribute) = attributes.iter().find(|attribute| is_ident(attribute.path(), "path")) else {
         return Ok(None);
     };
     match &attribute.meta {
         Meta::NameValue(MetaNameValue {
-            value:
-                Expr::Lit(ExprLit {
-                    lit: Lit::Str(literal),
-                    ..
-                }),
+            value: Expr::Lit(ExprLit {
+                lit: Lit::Str(literal), ..
+            }),
             ..
         }) => Ok(Some(literal.value())),
         _ => Err("`path` must be a string literal".to_owned()),

@@ -14,10 +14,7 @@ fn framework_block_admission_precedes_allocation_and_follows_the_final_copy() {
     let memory = AudioMemory::default();
     memory.set_limit(None, 0).unwrap();
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-        assert!(matches!(
-            prepare(&memory),
-            Err(AudioError::MemoryBudget { .. })
-        ));
+        assert!(matches!(prepare(&memory), Err(AudioError::MemoryBudget { .. })));
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     memory.set_limit(None, u64::MAX).unwrap();

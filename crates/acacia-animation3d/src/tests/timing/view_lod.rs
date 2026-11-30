@@ -74,14 +74,10 @@ fn view_lod_never_changes_when_a_fixed_animator_queries() {
 #[test]
 fn frame_animator_queries_at_its_view_level_rate() {
     let (mut app, entity, _) = motion_scene();
-    app.world
-        .get_component_mut::<Animator3D>(entity)
-        .unwrap()
-        .update_mode = AnimationUpdateMode::Frame;
+    app.world.get_component_mut::<Animator3D>(entity).unwrap().update_mode = AnimationUpdateMode::Frame;
     mesh(&mut app, entity, 1);
     // A render before the first update lets the view see the mesh in time.
-    app.schedule
-        .run_frame(&mut app.world, FrameExecution::RenderOnly);
+    app.schedule.run_frame(&mut app.world, FrameExecution::RenderOnly);
     let rate = app.world.resource::<MotionMatchLodConfig>().lod1_query_rate as u16;
     assert_ne!(
         rate,
@@ -103,22 +99,13 @@ fn manual_level_two_stops_a_fixed_animators_queries() {
     let (mut view, view_entity, _) = motion_scene();
     set_lod(&mut manual, manual_entity, AnimationLodMode::Manual, 2);
     set_lod(&mut view, view_entity, AnimationLodMode::View, 2);
-    let rate = view
-        .world
-        .resource::<MotionMatchLodConfig>()
-        .lod0_query_rate as u16;
+    let rate = view.world.resource::<MotionMatchLodConfig>().lod0_query_rate as u16;
     let mut view_queries = 0;
     for _ in 0..6 {
         tick(&mut manual, 0.1, FrameExecution::UpdateOnly);
         tick(&mut view, 0.1, FrameExecution::UpdateOnly);
         let animator = manual.world.get::<Animator3D>(manual_entity).unwrap();
-        assert!(
-            animator
-                .graph_instance
-                .runtime
-                .pending_motion_queries
-                .is_empty()
-        );
+        assert!(animator.graph_instance.runtime.pending_motion_queries.is_empty());
         assert_eq!(query_countdown(&manual, manual_entity), 0);
         if query_countdown(&view, view_entity) == rate - 1 {
             view_queries += 1;

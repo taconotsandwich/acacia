@@ -11,9 +11,7 @@ pub(crate) fn synchronize_script_rpc_methods(world: &mut World) -> Result<(), Sc
     #[cfg(feature = "native-script-replication")]
     let methods = {
         let mut methods = methods;
-        if let Some(native) =
-            world.get_resource::<crate::replication::script::NativeScriptReplication>()
-        {
+        if let Some(native) = world.get_resource::<crate::replication::script::NativeScriptReplication>() {
             methods.extend(
                 native
                     .registry

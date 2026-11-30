@@ -139,11 +139,7 @@ impl Bvh {
                 let right_t = slab(&self.nodes[right], ray.origin, inverse, t_max);
                 match (left_t, right_t) {
                     (Some(a), Some(b)) => {
-                        let (near, far, far_t) = if a <= b {
-                            (left, right, b)
-                        } else {
-                            (right, left, a)
-                        };
+                        let (near, far, far_t) = if a <= b { (left, right, b) } else { (right, left, a) };
                         stack[depth] = (far as u32, far_t);
                         depth += 1;
                         node = near;

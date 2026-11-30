@@ -9,9 +9,7 @@ use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
 fn single() -> AudioEventDefinition {
-    definition(Instrument::Single {
-        clip: "tone".into(),
-    })
+    definition(Instrument::Single { clip: "tone".into() })
 }
 
 #[test]
@@ -49,9 +47,7 @@ fn authored_processing_round_trips_and_drives_source_time_and_markers() {
         .events
         .drain_notices()
         .filter_map(|notice| match notice {
-            AudioNotice::Marker {
-                marker, dsp_sample, ..
-            } => Some((marker, dsp_sample)),
+            AudioNotice::Marker { marker, dsp_sample, .. } => Some((marker, dsp_sample)),
             _ => None,
         })
         .collect();
@@ -71,10 +67,7 @@ fn live_processing_retries_without_advancing_voice_cache_on_queue_failure() {
     h.events.set_tempo(id, 0.75).unwrap();
     h.events.set_transpose_semitones(id, -5.0).unwrap();
     h.tick();
-    assert_eq!(
-        h.audio.time_stretch(voice).unwrap(),
-        TimeStretchOptions::default()
-    );
+    assert_eq!(h.audio.time_stretch(voice).unwrap(), TimeStretchOptions::default());
     assert_eq!(
         h.events.instance(id).unwrap().voices[0].time_stretch,
         TimeStretchOptions::default()
@@ -83,10 +76,7 @@ fn live_processing_retries_without_advancing_voice_cache_on_queue_failure() {
     h.tick();
     let expected = h.events.instance(id).unwrap().time_stretch();
     assert_eq!(h.audio.time_stretch(voice).unwrap(), expected);
-    assert_eq!(
-        h.events.instance(id).unwrap().voices[0].time_stretch,
-        expected
-    );
+    assert_eq!(h.events.instance(id).unwrap().voices[0].time_stretch, expected);
     assert!(h.events.instance(id).unwrap().error().is_none());
     h.render(64);
     h.events.pause(id).unwrap();
@@ -198,11 +188,7 @@ fn invalid_processing_and_live_quality_changes_preserve_event_controls() {
         )
         .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
-    assert!(
-        h.events
-            .set_time_stretch(id, TimeStretchOptions::default())
-            .is_err()
-    );
+    assert!(h.events.set_time_stretch(id, TimeStretchOptions::default()).is_err());
     for tempo in [0.0, 4.1, f32::NAN, f32::INFINITY] {
         assert!(h.events.set_tempo(id, tempo).is_err());
     }
@@ -214,9 +200,7 @@ fn invalid_processing_and_live_quality_changes_preserve_event_controls() {
     assert_eq!(h.events.instance(id).unwrap().time_stretch().tempo, 1.0);
     h.events.stop(id, Fade::NONE).unwrap();
     h.tick();
-    h.events
-        .set_time_stretch(id, TimeStretchOptions::default())
-        .unwrap();
+    h.events.set_time_stretch(id, TimeStretchOptions::default()).unwrap();
     h.events.release(id).unwrap();
     assert!(h.events.set_tempo(id, 2.0).is_err());
     for instrument in [

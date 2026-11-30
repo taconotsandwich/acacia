@@ -1,9 +1,7 @@
 use acacia_behavior::{BehaviorClock, FEEDBACK_CAPACITY, PausePolicy};
 
 use super::super::access::owner;
-use super::super::{
-    acacia_behavior_configure_clock, acacia_behavior_post_feedback, acacia_behavior_step,
-};
+use super::super::{acacia_behavior_configure_clock, acacia_behavior_post_feedback, acacia_behavior_step};
 use super::*;
 
 type Identity = (FfiEntity, u64, u64);
@@ -64,23 +62,10 @@ fn native_abi_owns_the_clock_and_queues_feedback() {
     let identity = (ffi_entity, script_type_id.0, attachment_identity);
 
     enter_world(&mut world, |_| {
-        let handle = create_behavior(
-            ffi_entity,
-            script_type_id,
-            attachment_identity,
-            &task_graph(),
-        );
+        let handle = create_behavior(ffi_entity, script_type_id, attachment_identity, &task_graph());
 
         let configure = |clock: u8, tick_interval, policy: u8| {
-            acacia_behavior_configure_clock(
-                identity.0,
-                identity.1,
-                identity.2,
-                handle,
-                clock,
-                tick_interval,
-                policy,
-            )
+            acacia_behavior_configure_clock(identity.0, identity.1, identity.2, handle, clock, tick_interval, policy)
         };
         let manual = BehaviorClock::Manual as u8;
         let frame = BehaviorClock::Frame as u8;
@@ -107,29 +92,16 @@ fn native_abi_owns_the_clock_and_queues_feedback() {
         );
         assert_eq!(read_state(identity, handle).rejected_ticks, 1);
 
-        let started = call(|out| {
-            acacia_behavior_step(
-                identity.0, identity.1, identity.2, handle, frame, 3, 0.5, out,
-            )
-        });
+        let started = call(|out| acacia_behavior_step(identity.0, identity.1, identity.2, handle, frame, 3, 0.5, out));
         assert_eq!(started.kind, 0);
         assert_ne!(started.execution, 0);
         assert_eq!(started.delta_time, 0.5);
         assert_eq!(resume_running(identity, handle).kind, 3);
 
-        assert_eq!(
-            step_status(identity, handle, frame, 3),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            step_status(identity, handle, fixed, 4),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(step_status(identity, handle, frame, 3), StatusCode::InvalidArgument);
+        assert_eq!(step_status(identity, handle, fixed, 4), StatusCode::InvalidArgument);
         assert_eq!(read_state(identity, handle).rejected_ticks, 3);
-        assert_eq!(
-            step_status(identity, handle, 9, 4),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(step_status(identity, handle, 9, 4), StatusCode::InvalidArgument);
         assert_eq!(
             read_state(identity, handle).rejected_ticks,
             3,
@@ -138,18 +110,13 @@ fn native_abi_owns_the_clock_and_queues_feedback() {
 
         assert_eq!(post(identity, handle, started.execution, 11), QUEUED);
         assert_eq!(post(identity, handle, started.execution + 1000, 11), STALE);
-        let delivered = call(|out| {
-            acacia_behavior_step(
-                identity.0, identity.1, identity.2, handle, frame, 4, 0.25, out,
-            )
-        });
+        let delivered =
+            call(|out| acacia_behavior_step(identity.0, identity.1, identity.2, handle, frame, 4, 0.25, out));
         assert_eq!(delivered.kind, 4);
         assert_eq!(delivered.execution, started.execution);
         assert_eq!(delivered.outcome_kind, OUTCOME_KIND);
         assert_eq!(delivered.outcome_value, 11);
-        let leaf = call(|out| {
-            acacia_behavior_continue_event(identity.0, identity.1, identity.2, handle, out)
-        });
+        let leaf = call(|out| acacia_behavior_continue_event(identity.0, identity.1, identity.2, handle, out));
         assert_eq!(leaf.kind, 0);
         assert_eq!(leaf.execution, started.execution);
         assert_eq!(leaf.delta_time, 0.25);

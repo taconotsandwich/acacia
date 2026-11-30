@@ -78,13 +78,7 @@ gain_db = -3.0
     assert_eq!(config.kind(), DspEffectKind::ConvolutionReverb);
 
     let (mut missing, error) = config
-        .build_with_ir(
-            128,
-            2,
-            48_000,
-            None,
-            &acacia_audio_core::AudioMemory::default(),
-        )
+        .build_with_ir(128, 2, 48_000, None, &acacia_audio_core::AudioMemory::default())
         .unwrap();
     assert!(error.unwrap().to_string().contains("audio/rooms/hall.wav"));
     let mut input = [0.25, -0.5];
@@ -103,15 +97,11 @@ gain_db = -3.0
     assert!(error.is_none());
     assert_eq!(loaded.kind(), DspEffectKind::ConvolutionReverb);
     assert_eq!(
-        loaded
-            .param(ConvolutionReverb::MIX)
-            .and_then(|value| value.float()),
+        loaded.param(ConvolutionReverb::MIX).and_then(|value| value.float()),
         Some(0.75)
     );
     assert_eq!(
-        loaded
-            .param(ConvolutionReverb::GAIN_DB)
-            .and_then(|value| value.float()),
+        loaded.param(ConvolutionReverb::GAIN_DB).and_then(|value| value.float()),
         Some(-3.0)
     );
 

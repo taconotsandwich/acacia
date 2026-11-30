@@ -16,10 +16,7 @@ fn geometry(off: &Frame, on: &Frame, scale: f64) -> f64 {
     let signed_h = on.value(1, 0, 22) - on.value(0, 0, 22);
     let signed_v = on.value(0, 1, 23) - on.value(0, 0, 23);
     let h = signed_h.abs();
-    assert!(
-        (h / scale - 1.0).abs() < 1e-4,
-        "captured physical texel width"
-    );
+    assert!((h / scale - 1.0).abs() < 1e-4, "captured physical texel width");
     assert!(
         (signed_v.abs() / h - 1.0).abs() < 1e-4,
         "square projected tangent footprint"
@@ -87,17 +84,11 @@ fn signals(off: &Frame, on: &Frame, channel: usize, scale: f64, texel: f64) -> S
             let outgoing = on.diffuse(x, y, channel) - off.diffuse(x, y, channel);
             let margin = 60.0 * scale - point[0].abs().max(point[1].abs()) - 0.5 * texel;
             if margin <= 2.0 * (radius + texel) {
-                assert_eq!(
-                    incident, 0.0,
-                    "measured zero excess flux in two-support input band"
-                );
+                assert_eq!(incident, 0.0, "measured zero excess flux in two-support input band");
                 input_band += 1;
             }
             if margin <= radius + texel {
-                assert_eq!(
-                    outgoing, 0.0,
-                    "measured zero excess flux in one-support output band"
-                );
+                assert_eq!(outgoing, 0.0, "measured zero excess flux in one-support output band");
                 output_band += 1;
             }
             if r2.sqrt() > source_limit {
@@ -120,19 +111,14 @@ fn signals(off: &Frame, on: &Frame, channel: usize, scale: f64, texel: f64) -> S
             result.radius2.push(r2);
         }
     }
-    assert!(
-        input_band >= n && output_band >= n,
-        "actual padded boundary witnesses"
-    );
+    assert!(input_band >= n && output_band >= n, "actual padded boundary witnesses");
     let peak = result.input.iter().copied().fold(0.0, f64::max);
     assert!(
         peak > 1.0 && peak < 1000.0,
         "well-exposed positive finite source {peak}"
     );
     let row = n / 2;
-    let half_width = (n / 2..n)
-        .find(|&x| result.input[row * n + x] < peak * 0.5)
-        .unwrap();
+    let half_width = (n / 2..n).find(|&x| result.input[row * n + x] < peak * 0.5).unwrap();
     let hwhm = on.value(half_width, row, 22).abs() / scale;
     assert!(
         (5.0..8.0).contains(&hwhm),

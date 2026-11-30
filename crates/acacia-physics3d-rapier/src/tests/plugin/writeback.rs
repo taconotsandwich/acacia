@@ -48,8 +48,7 @@ fn writeback_rewrites_a_resting_body_under_a_falling_parent() {
     app.world.add_component(parent, Rigidbody3D::default());
     let child = spawn_body(&mut app, Vec3::new(5.0, 10.0, 0.0));
     app.world.set_parent(child, parent);
-    app.world
-        .add_component(child, make_transform(Vec3::new(5.0, 0.0, 0.0)));
+    app.world.add_component(child, make_transform(Vec3::new(5.0, 0.0, 0.0)));
     app.update();
 
     let cursor = app.world.change_cursor();
@@ -66,10 +65,7 @@ fn writeback_rewrites_a_resting_body_under_a_falling_parent() {
         .get::<LocalTransform3D>(child)
         .map(|transform| transform.position)
         .unwrap();
-    assert!(
-        parent_y < 10.0,
-        "parent should have fallen, y was {parent_y}"
-    );
+    assert!(parent_y < 10.0, "parent should have fallen, y was {parent_y}");
     assert!(
         (child_local - Vec3::new(5.0, 10.0 - parent_y, 0.0)).length() < 1e-4,
         "child local should follow the falling parent. parent y={parent_y} local={child_local:?}"

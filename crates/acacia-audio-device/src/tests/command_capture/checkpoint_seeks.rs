@@ -8,14 +8,10 @@ use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_voice::{
-    voice::stream::StreamingVoiceConsumer, voice::stream::streaming_voice,
-    voice::stream::streaming_voice_with_latency,
+    voice::stream::StreamingVoiceConsumer, voice::stream::streaming_voice, voice::stream::streaming_voice_with_latency,
 };
 
-fn replacement(
-    stream: StreamingVoiceConsumer,
-    release: Option<StreamingVoiceConsumer>,
-) -> AudioCommand {
+fn replacement(stream: StreamingVoiceConsumer, release: Option<StreamingVoiceConsumer>) -> AudioCommand {
     AudioCommand::ReplaceStream {
         voice_id: VoiceId(41),
         stream,
@@ -79,14 +75,10 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                     next.write_interleaved(&pcm(2300, 2));
                     next.prime();
                 }
-                run.audio
-                    .try_send(replacement(stream, Some(release)))
-                    .unwrap();
+                run.audio.try_send(replacement(stream, Some(release))).unwrap();
                 if paused {
                     run.audio
-                        .try_send(AudioCommand::PauseVoice {
-                            voice_id: VoiceId(41),
-                        })
+                        .try_send(AudioCommand::PauseVoice { voice_id: VoiceId(41) })
                         .unwrap();
                 }
                 run.render(if ready { 37 } else { 173 });
@@ -104,9 +96,7 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                 run.render(23);
                 if paused {
                     run.audio
-                        .try_send(AudioCommand::ResumeVoice {
-                            voice_id: VoiceId(41),
-                        })
+                        .try_send(AudioCommand::ResumeVoice { voice_id: VoiceId(41) })
                         .unwrap();
                 }
                 run.render(117);
@@ -116,9 +106,7 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                 }
                 run.render(313);
                 run.audio
-                    .try_send(AudioCommand::KeyOffVoice {
-                        voice_id: VoiceId(41),
-                    })
+                    .try_send(AudioCommand::KeyOffVoice { voice_id: VoiceId(41) })
                     .unwrap();
                 next.finish();
                 run.render(5711);
@@ -126,10 +114,7 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                 assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
                 assert!(matches!(
                     seek(&mut log),
-                    RecordedPendingSeek::Stream {
-                        release: Some(_),
-                        ..
-                    }
+                    RecordedPendingSeek::Stream { release: Some(_), .. }
                 ));
             }
         }
@@ -144,9 +129,7 @@ fn command_capture_checkpoint_retires_pending_stream_traces_across_repeated_capt
     let (_tail, release) = streaming_voice(48000, 1).unwrap();
     let mut command = start(41, stream);
     if let AudioCommand::PlayStream {
-        release: target,
-        start,
-        ..
+        release: target, start, ..
     } = &mut command
     {
         *target = Some(release);
@@ -159,9 +142,7 @@ fn command_capture_checkpoint_retires_pending_stream_traces_across_repeated_capt
     let (mut tail, release) = streaming_voice(24000, 1).unwrap();
     tail.write_interleaved(&pcm(1300, 1));
     tail.finish();
-    run.audio
-        .try_send(replacement(stream, Some(release)))
-        .unwrap();
+    run.audio.try_send(replacement(stream, Some(release))).unwrap();
     run.render(17);
     for _ in 0..3 {
         let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -180,9 +161,7 @@ fn command_capture_checkpoint_retires_pending_stream_traces_across_repeated_capt
     next.finish();
     run.render(731);
     run.audio
-        .try_send(AudioCommand::KeyOffVoice {
-            voice_id: VoiceId(41),
-        })
+        .try_send(AudioCommand::KeyOffVoice { voice_id: VoiceId(41) })
         .unwrap();
     run.render(2117);
     finish(run, capture);
@@ -197,9 +176,7 @@ fn command_capture_checkpoint_rejects_incomplete_pending_stream_history() {
     run.render(17);
     let (_next, stream) = streaming_voice_with_latency(24000, 1, 120).unwrap();
     let (_tail, release) = streaming_voice(24000, 1).unwrap();
-    run.audio
-        .try_send(replacement(stream, Some(release)))
-        .unwrap();
+    run.audio.try_send(replacement(stream, Some(release))).unwrap();
     run.render(7);
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.samples.clear();

@@ -23,8 +23,7 @@ fn editor_world_keeps_the_authored_camera3d_enable_state() {
     let status = r.runtime_camera_status();
     assert!(status.contains("Camera3D | priority 3"), "{status}");
     assert_eq!(
-        r.screen_camera_authoring_preview_rect()
-            .map(|(entity, _)| entity),
+        r.screen_camera_authoring_preview_rect().map(|(entity, _)| entity),
         Some(enabled)
     );
 }

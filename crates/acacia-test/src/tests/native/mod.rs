@@ -16,11 +16,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 static CONSTRUCTIONS: AtomicUsize = AtomicUsize::new(0);
 struct AuthoredCase;
 impl ScriptTest for AuthoredCase {
-    fn resume(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        _: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, _: &mut ScriptCtx<'_>, _: &mut TestContext) -> Result<TestStep, TestFailure> {
         Ok(TestStep::Complete)
     }
 }
@@ -60,11 +56,7 @@ fn linked_discovery_reads_metadata_without_constructing_cases() {
     assert_eq!(CONSTRUCTIONS.load(Ordering::Relaxed), 0);
     let error = discover_registrations([registration(), registration()]).unwrap_err();
     assert_eq!(error.kind, FailureKind::Setup);
-    assert!(
-        error
-            .message
-            .contains("duplicate test identity: registration::case")
-    );
+    assert!(error.message.contains("duplicate test identity: registration::case"));
 }
 
 #[test]

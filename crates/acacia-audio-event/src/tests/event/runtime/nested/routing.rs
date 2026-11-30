@@ -57,9 +57,7 @@ fn parent(path: &str) -> AudioEventDefinition {
 }
 
 fn leaf() -> AudioEventDefinition {
-    let mut leaf = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut leaf = definition(Instrument::Single { clip: "tone".into() });
     leaf.bus = "Child".into();
     leaf
 }
@@ -215,10 +213,7 @@ fn nested_bus_inheritance_applies_effect_and_send_automation_to_the_effective_bu
     asset(&mut h, "leaf", child);
     let root = begin(&mut h, parent("leaf"));
     h.tick();
-    assert_eq!(
-        h.mixer.get_send(BusId(1), BusId(3)),
-        Some((0.5, SendTap::PostFader))
-    );
+    assert_eq!(h.mixer.get_send(BusId(1), BusId(3)), Some((0.5, SendTap::PostFader)));
     assert!(h.mixer.get_send(BusId(2), BusId(3)).is_none());
     level(&h.render(16), 0.375); // 0.5 effect * 0.5 parent bus * (dry + 0.5 return).
     let child = h.events.child(root).unwrap().unwrap();
@@ -237,14 +232,7 @@ fn nested_bus_inheritance_reports_missing_routes_before_voice_admission() {
     h.tick();
     h.tick();
     assert_eq!(h.events.state(root), EventState::Stopped);
-    assert!(
-        h.events
-            .instance(root)
-            .unwrap()
-            .error()
-            .unwrap()
-            .contains("missing")
-    );
+    assert!(h.events.instance(root).unwrap().error().unwrap().contains("missing"));
     assert_eq!(h.events.instances.len(), 1);
     assert!(h.receiver.is_empty());
 }

@@ -3,15 +3,13 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use acacia_graph::{
-    DescriptorRef, GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler,
-    GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, GraphNode, GraphValue,
-    NodeId as SourceNodeId, PortDirection, PortId as SourcePortId, VariableId, VariableScope,
-    descriptor, validate_core,
+    DescriptorRef, GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDiagnostic,
+    GraphDiagnostics, GraphDocument, GraphElementId, GraphNode, GraphValue, NodeId as SourceNodeId, PortDirection,
+    PortId as SourcePortId, VariableId, VariableScope, descriptor, validate_core,
 };
 
 use crate::graph_compiler::{
-    CompileError, EdgeIR, GraphIR, MasterType, NodeIR, NodeId, NodeKind, PortType, PropertyIR,
-    compile_graph,
+    CompileError, EdgeIR, GraphIR, MasterType, NodeIR, NodeId, NodeKind, PortType, PropertyIR, compile_graph,
 };
 
 /// Canonical descriptor key for Shader Graph source documents.
@@ -145,8 +143,8 @@ impl GraphCompiler for ShaderGraphCompiler {
         }
 
         let lowered = lower(graph)?;
-        let compiled = compile_graph(&lowered.ir, &BTreeSet::new())
-            .map_err(|error| compile_failure(error, &lowered))?;
+        let compiled =
+            compile_graph(&lowered.ir, &BTreeSet::new()).map_err(|error| compile_failure(error, &lowered))?;
 
         for warning in compiled.warnings {
             let mut diagnostic = GraphDiagnostic::warning("shader.compile_warning", &warning);
@@ -156,8 +154,7 @@ impl GraphCompiler for ShaderGraphCompiler {
             context.push_diagnostic(diagnostic);
         }
 
-        let mut output =
-            GraphCompileOutput::new("acacia.shader.shader", compiled.wgsl.into_bytes());
+        let mut output = GraphCompileOutput::new("acacia.shader.shader", compiled.wgsl.into_bytes());
         output.debug_symbols = lowered.debug_symbols;
         Ok(output)
     }
@@ -253,10 +250,7 @@ fn lower(graph: &GraphDocument) -> Result<LoweredGraph, GraphCompileFailure> {
         }
 
         let wgsl_name = unique_wgsl_name(&variable.name, &mut used_wgsl_names);
-        debug_symbols.insert(
-            GraphElementId::Variable(variable.id),
-            format!("material.{wgsl_name}"),
-        );
+        debug_symbols.insert(GraphElementId::Variable(variable.id), format!("material.{wgsl_name}"));
         variable_types.insert(variable.id, ty);
         properties.push(PropertyIR {
             name: variable.name.clone(),
@@ -335,11 +329,8 @@ fn lower(graph: &GraphDocument) -> Result<LoweredGraph, GraphCompileFailure> {
         many => {
             for (source_id, _, _) in many {
                 diagnostics.push(
-                    GraphDiagnostic::error(
-                        "shader.output_multiple",
-                        "Shader Graph has more than one output node",
-                    )
-                    .with_element(GraphElementId::Node(*source_id)),
+                    GraphDiagnostic::error("shader.output_multiple", "Shader Graph has more than one output node")
+                        .with_element(GraphElementId::Node(*source_id)),
                 );
             }
         }
@@ -356,8 +347,7 @@ fn lower(graph: &GraphDocument) -> Result<LoweredGraph, GraphCompileFailure> {
         let mut ports = node.ports.iter().collect::<Vec<_>>();
         ports.sort_by_key(|port| port.id);
         for port in ports {
-            let Some((direction, index, expectation)) =
-                port_semantic(plan.category, port.definition.key.as_str())
+            let Some((direction, index, expectation)) = port_semantic(plan.category, port.definition.key.as_str())
             else {
                 diagnostics.push(
                     GraphDiagnostic::error(
@@ -522,30 +512,17 @@ fn lower(graph: &GraphDocument) -> Result<LoweredGraph, GraphCompileFailure> {
             target_node: target.ir_node,
             target_port: target.index,
         });
-        let target_symbol = if plans
-            .get(&target.node)
-            .is_some_and(|plan| plan.master.is_some())
-        {
+        let target_symbol = if plans.get(&target.node).is_some_and(|plan| plan.master.is_some()) {
             "fs_main".to_string()
         } else {
             format!("n{}", target.ir_node)
         };
         debug_symbols.insert(
             GraphElementId::Edge(edge.id),
-            format!(
-                "n{} -> {target_symbol}.input[{}]",
-                source.ir_node, target.index
-            ),
+            format!("n{} -> {target_symbol}.input[{}]", source.ir_node, target.index),
         );
     }
-    ir_edges.sort_by_key(|edge| {
-        (
-            edge.target_node,
-            edge.target_port,
-            edge.source_node,
-            edge.source_port,
-        )
-    });
+    ir_edges.sort_by_key(|edge| (edge.target_node, edge.target_port, edge.source_node, edge.source_port));
 
     if diagnostics.has_errors() {
         return Err(GraphCompileFailure {
@@ -597,11 +574,7 @@ fn plan_node(
                     _ => None,
                 })
                 .ok_or_else(|| value_property_error(node, "expected a finite vec2 value"))?;
-            (
-                NodeKind::ConstVec2(value),
-                NodeCategory::Constant(PortType::Vec2),
-                None,
-            )
+            (NodeKind::ConstVec2(value), NodeCategory::Constant(PortType::Vec2), None)
         }
         ShaderGraphDescriptorKeys::NODE_CONSTANT_VEC3 => {
             let value = property(node, ShaderGraphDescriptorKeys::PROPERTY_VALUE)
@@ -610,11 +583,7 @@ fn plan_node(
                     _ => None,
                 })
                 .ok_or_else(|| value_property_error(node, "expected a finite vec3 value"))?;
-            (
-                NodeKind::ConstVec3(value),
-                NodeCategory::Constant(PortType::Vec3),
-                None,
-            )
+            (NodeKind::ConstVec3(value), NodeCategory::Constant(PortType::Vec3), None)
         }
         ShaderGraphDescriptorKeys::NODE_CONSTANT_VEC4 => {
             let value = property(node, ShaderGraphDescriptorKeys::PROPERTY_VALUE)
@@ -623,11 +592,7 @@ fn plan_node(
                     _ => None,
                 })
                 .ok_or_else(|| value_property_error(node, "expected a finite vec4 value"))?;
-            (
-                NodeKind::ConstVec4(value),
-                NodeCategory::Constant(PortType::Vec4),
-                None,
-            )
+            (NodeKind::ConstVec4(value), NodeCategory::Constant(PortType::Vec4), None)
         }
         ShaderGraphDescriptorKeys::NODE_CONSTANT_COLOR => {
             let value = property(node, ShaderGraphDescriptorKeys::PROPERTY_VALUE)
@@ -652,11 +617,7 @@ fn plan_node(
                     ));
                 }
             };
-            let Some(variable) = graph
-                .variables
-                .iter()
-                .find(|variable| variable.id == variable_id)
-            else {
+            let Some(variable) = graph.variables.iter().find(|variable| variable.id == variable_id) else {
                 return Err(Box::new(
                     GraphDiagnostic::error(
                         "shader.parameter_missing",
@@ -678,10 +639,7 @@ fn plan_node(
                 return Err(Box::new(
                     GraphDiagnostic::error(
                         "shader.parameter_type",
-                        format!(
-                            "variable '{}' has an unsupported parameter type",
-                            variable.name
-                        ),
+                        format!("variable '{}' has an unsupported parameter type", variable.name),
                     )
                     .with_element(GraphElementId::Node(node.id)),
                 ));
@@ -693,31 +651,17 @@ fn plan_node(
             )
         }
         ShaderGraphDescriptorKeys::NODE_ADD => (NodeKind::Add, NodeCategory::Arithmetic, None),
-        ShaderGraphDescriptorKeys::NODE_SUBTRACT => {
-            (NodeKind::Subtract, NodeCategory::Arithmetic, None)
+        ShaderGraphDescriptorKeys::NODE_SUBTRACT => (NodeKind::Subtract, NodeCategory::Arithmetic, None),
+        ShaderGraphDescriptorKeys::NODE_MULTIPLY => (NodeKind::Multiply, NodeCategory::Arithmetic, None),
+        ShaderGraphDescriptorKeys::NODE_DIVIDE => (NodeKind::Divide, NodeCategory::Arithmetic, None),
+        ShaderGraphDescriptorKeys::NODE_VERTEX_UV => (NodeKind::VertexUV, NodeCategory::VertexUv, None),
+        ShaderGraphDescriptorKeys::NODE_SAMPLE_TEXTURE_2D => (NodeKind::Sample2D, NodeCategory::SampleTexture2D, None),
+        ShaderGraphDescriptorKeys::NODE_OUTPUT_UNLIT => {
+            (NodeKind::Master, NodeCategory::OutputUnlit, Some(MasterType::Unlit))
         }
-        ShaderGraphDescriptorKeys::NODE_MULTIPLY => {
-            (NodeKind::Multiply, NodeCategory::Arithmetic, None)
+        ShaderGraphDescriptorKeys::NODE_OUTPUT_PBR => {
+            (NodeKind::Master, NodeCategory::OutputPbr, Some(MasterType::Pbr))
         }
-        ShaderGraphDescriptorKeys::NODE_DIVIDE => {
-            (NodeKind::Divide, NodeCategory::Arithmetic, None)
-        }
-        ShaderGraphDescriptorKeys::NODE_VERTEX_UV => {
-            (NodeKind::VertexUV, NodeCategory::VertexUv, None)
-        }
-        ShaderGraphDescriptorKeys::NODE_SAMPLE_TEXTURE_2D => {
-            (NodeKind::Sample2D, NodeCategory::SampleTexture2D, None)
-        }
-        ShaderGraphDescriptorKeys::NODE_OUTPUT_UNLIT => (
-            NodeKind::Master,
-            NodeCategory::OutputUnlit,
-            Some(MasterType::Unlit),
-        ),
-        ShaderGraphDescriptorKeys::NODE_OUTPUT_PBR => (
-            NodeKind::Master,
-            NodeCategory::OutputPbr,
-            Some(MasterType::Pbr),
-        ),
         _ => {
             return Err(Box::new(
                 GraphDiagnostic::error(
@@ -728,11 +672,7 @@ fn plan_node(
             ));
         }
     };
-    Ok(NodePlan {
-        kind,
-        category,
-        master,
-    })
+    Ok(NodePlan { kind, category, master })
 }
 
 #[derive(Clone, Copy)]
@@ -747,27 +687,18 @@ impl PortExpectation {
             Self::Exact(expected) => actual == expected,
             Self::Numeric => matches!(
                 actual,
-                PortType::Float
-                    | PortType::Vec2
-                    | PortType::Vec3
-                    | PortType::Vec4
-                    | PortType::Color
+                PortType::Float | PortType::Vec2 | PortType::Vec3 | PortType::Vec4 | PortType::Color
             ),
         }
     }
 }
 
-fn port_semantic(
-    category: NodeCategory,
-    key: &str,
-) -> Option<(PortDirection, u32, PortExpectation)> {
+fn port_semantic(category: NodeCategory, key: &str) -> Option<(PortDirection, u32, PortExpectation)> {
     use PortDirection::{Input, Output};
     use PortExpectation::{Exact, Numeric};
 
     match category {
-        NodeCategory::Constant(ty) if key == constant_output_port(ty) => {
-            Some((Output, 0, Exact(ty)))
-        }
+        NodeCategory::Constant(ty) if key == constant_output_port(ty) => Some((Output, 0, Exact(ty))),
         NodeCategory::Parameter(ty) if key == ShaderGraphDescriptorKeys::PORT_PARAMETER_VALUE => {
             Some((Output, 0, Exact(ty)))
         }
@@ -781,13 +712,9 @@ fn port_semantic(
             Some((Output, 0, Exact(PortType::Vec2)))
         }
         NodeCategory::SampleTexture2D => match key {
-            ShaderGraphDescriptorKeys::PORT_SAMPLE_TEXTURE => {
-                Some((Input, 0, Exact(PortType::Texture2D)))
-            }
+            ShaderGraphDescriptorKeys::PORT_SAMPLE_TEXTURE => Some((Input, 0, Exact(PortType::Texture2D))),
             ShaderGraphDescriptorKeys::PORT_SAMPLE_UV => Some((Input, 1, Exact(PortType::Vec2))),
-            ShaderGraphDescriptorKeys::PORT_SAMPLE_COLOR => {
-                Some((Output, 0, Exact(PortType::Color)))
-            }
+            ShaderGraphDescriptorKeys::PORT_SAMPLE_COLOR => Some((Output, 0, Exact(PortType::Color))),
             _ => None,
         },
         NodeCategory::OutputUnlit => match key {
@@ -798,15 +725,9 @@ fn port_semantic(
         NodeCategory::OutputPbr => match key {
             ShaderGraphDescriptorKeys::PORT_PBR_ALBEDO => Some((Input, 0, Exact(PortType::Color))),
             ShaderGraphDescriptorKeys::PORT_PBR_NORMAL => Some((Input, 1, Exact(PortType::Vec3))),
-            ShaderGraphDescriptorKeys::PORT_PBR_METALLIC => {
-                Some((Input, 2, Exact(PortType::Float)))
-            }
-            ShaderGraphDescriptorKeys::PORT_PBR_ROUGHNESS => {
-                Some((Input, 3, Exact(PortType::Float)))
-            }
-            ShaderGraphDescriptorKeys::PORT_PBR_EMISSION => {
-                Some((Input, 4, Exact(PortType::Color)))
-            }
+            ShaderGraphDescriptorKeys::PORT_PBR_METALLIC => Some((Input, 2, Exact(PortType::Float))),
+            ShaderGraphDescriptorKeys::PORT_PBR_ROUGHNESS => Some((Input, 3, Exact(PortType::Float))),
+            ShaderGraphDescriptorKeys::PORT_PBR_EMISSION => Some((Input, 4, Exact(PortType::Color))),
             ShaderGraphDescriptorKeys::PORT_PBR_AO => Some((Input, 5, Exact(PortType::Float))),
             ShaderGraphDescriptorKeys::PORT_PBR_ALPHA => Some((Input, 6, Exact(PortType::Float))),
             _ => None,
@@ -841,12 +762,7 @@ fn port_type(reference: &DescriptorRef) -> Option<PortType> {
 fn parameter_type_supported(ty: PortType) -> bool {
     matches!(
         ty,
-        PortType::Float
-            | PortType::Vec2
-            | PortType::Vec3
-            | PortType::Vec4
-            | PortType::Color
-            | PortType::Texture2D
+        PortType::Float | PortType::Vec2 | PortType::Vec3 | PortType::Vec4 | PortType::Color | PortType::Texture2D
     )
 }
 
@@ -874,8 +790,8 @@ fn parameter_property_error(node: &GraphNode, message: &str) -> Box<GraphDiagnos
 }
 
 fn property_diagnostic(node: &GraphNode, key: &str, message: &str) -> GraphDiagnostic {
-    let mut diagnostic = GraphDiagnostic::error("shader.node_property", message)
-        .with_element(GraphElementId::Node(node.id));
+    let mut diagnostic =
+        GraphDiagnostic::error("shader.node_property", message).with_element(GraphElementId::Node(node.id));
     diagnostic.property = Some(descriptor(key).expect("static Shader Graph property key is valid"));
     diagnostic
 }
@@ -890,11 +806,7 @@ fn finite_array2(value: [f64; 2]) -> Option<[f32; 2]> {
 }
 
 fn finite_array3(value: [f64; 3]) -> Option<[f32; 3]> {
-    Some([
-        finite_f32(value[0])?,
-        finite_f32(value[1])?,
-        finite_f32(value[2])?,
-    ])
+    Some([finite_f32(value[0])?, finite_f32(value[1])?, finite_f32(value[2])?])
 }
 
 fn finite_array4(value: [f64; 4]) -> Option<[f32; 4]> {
@@ -920,11 +832,7 @@ fn unique_wgsl_name(name: &str, used: &mut HashSet<String>) -> String {
     if base.is_empty() {
         base.push('_');
     }
-    if base
-        .chars()
-        .next()
-        .is_some_and(|character| character.is_ascii_digit())
-    {
+    if base.chars().next().is_some_and(|character| character.is_ascii_digit()) {
         base.insert(0, '_');
     }
     let mut candidate = base.clone();
@@ -936,10 +844,7 @@ fn unique_wgsl_name(name: &str, used: &mut HashSet<String>) -> String {
     candidate
 }
 
-fn failure(
-    message: impl Into<String>,
-    diagnostics: impl IntoIterator<Item = GraphDiagnostic>,
-) -> GraphCompileFailure {
+fn failure(message: impl Into<String>, diagnostics: impl IntoIterator<Item = GraphDiagnostic>) -> GraphCompileFailure {
     let mut collected = GraphDiagnostics::new();
     collected.extend(diagnostics);
     GraphCompileFailure {
@@ -959,9 +864,7 @@ fn compile_failure(error: CompileError, lowered: &LoweredGraph) -> GraphCompileF
         CompileError::DuplicateProperty(_) => "shader.compile.duplicate_parameter",
         CompileError::Unsupported { .. } => "shader.compile.unsupported_node",
         CompileError::MissingInput { .. } => "shader.compile.missing_input",
-        CompileError::IncompatibleTypes { .. } | CompileError::TypeMismatch { .. } => {
-            "shader.compile.type_mismatch"
-        }
+        CompileError::IncompatibleTypes { .. } | CompileError::TypeMismatch { .. } => "shader.compile.type_mismatch",
         CompileError::InvalidSwizzle(_) => "shader.compile.invalid_swizzle",
         CompileError::UnknownProperty(_) => "shader.compile.unknown_parameter",
         CompileError::Validation(_) => "shader.compile.validation",
@@ -976,17 +879,11 @@ fn compile_failure(error: CompileError, lowered: &LoweredGraph) -> GraphCompileF
 }
 
 fn compile_error_element(error: &CompileError, lowered: &LoweredGraph) -> Option<GraphElementId> {
-    let node_element = |id: &NodeId| {
-        lowered
-            .source_node_by_ir
-            .get(id)
-            .copied()
-            .map(GraphElementId::Node)
-    };
+    let node_element = |id: &NodeId| lowered.source_node_by_ir.get(id).copied().map(GraphElementId::Node);
     match error {
-        CompileError::UnknownNode(id)
-        | CompileError::DuplicateNode(id)
-        | CompileError::Unsupported { id, .. } => node_element(id),
+        CompileError::UnknownNode(id) | CompileError::DuplicateNode(id) | CompileError::Unsupported { id, .. } => {
+            node_element(id)
+        }
         CompileError::MissingInput { node, port } => lowered
             .input_port_by_ir
             .get(&(*node, *port))
@@ -1010,9 +907,7 @@ fn compile_error_element(error: &CompileError, lowered: &LoweredGraph) -> Option
             .iter()
             .find(|node| matches!(&node.kind, NodeKind::Property(value) if value == name))
             .and_then(|node| node_element(&node.id)),
-        CompileError::CycleDetected => {
-            first_cycle_node(&lowered.ir).and_then(|id| node_element(&id))
-        }
+        CompileError::CycleDetected => first_cycle_node(&lowered.ir).and_then(|id| node_element(&id)),
         CompileError::NoMaster
         | CompileError::MultipleMasters
         | CompileError::DuplicateProperty(_)
@@ -1033,10 +928,7 @@ fn first_cycle_node(graph: &GraphIR) -> Option<NodeId> {
     let mut forward = BTreeMap::<NodeId, Vec<NodeId>>::new();
     for edge in &graph.edges {
         *indegree.get_mut(&edge.target_node)? += 1;
-        forward
-            .entry(edge.source_node)
-            .or_default()
-            .push(edge.target_node);
+        forward.entry(edge.source_node).or_default().push(edge.target_node);
     }
     let mut ready = indegree
         .iter()

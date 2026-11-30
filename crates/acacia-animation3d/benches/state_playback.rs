@@ -1,9 +1,7 @@
 use acacia_animation3d::systems::benchmarks::state_playback::{
     PlaybackMode, PlaybackSnapshotWorkload, StatePlaybackWorkload,
 };
-use acacia_benchmark_support::{
-    Instructions, criterion_parameterized_cases, instruction_group, record_measurement,
-};
+use acacia_benchmark_support::{Instructions, criterion_parameterized_cases, instruction_group, record_measurement};
 use criterion::{BatchSize, Criterion, criterion_main};
 
 fn state_playback(c: &mut Criterion<Instructions>) {
@@ -18,30 +16,12 @@ fn state_playback(c: &mut Criterion<Instructions>) {
             ("animation.playback.held.1024", (1024, PlaybackMode::Held)),
             ("animation.playback.held.4096", (4096, PlaybackMode::Held)),
             ("animation.playback.waiting.64", (64, PlaybackMode::Waiting)),
-            (
-                "animation.playback.waiting.1024",
-                (1024, PlaybackMode::Waiting)
-            ),
-            (
-                "animation.playback.waiting.4096",
-                (4096, PlaybackMode::Waiting)
-            ),
-            (
-                "animation.playback.decisions.64",
-                (64, PlaybackMode::Decisions)
-            ),
-            (
-                "animation.playback.decisions.1024",
-                (1024, PlaybackMode::Decisions)
-            ),
-            (
-                "animation.playback.decisions.4096",
-                (4096, PlaybackMode::Decisions)
-            ),
-            (
-                "animation.playback.every-update.64",
-                (64, PlaybackMode::EveryUpdate)
-            ),
+            ("animation.playback.waiting.1024", (1024, PlaybackMode::Waiting)),
+            ("animation.playback.waiting.4096", (4096, PlaybackMode::Waiting)),
+            ("animation.playback.decisions.64", (64, PlaybackMode::Decisions)),
+            ("animation.playback.decisions.1024", (1024, PlaybackMode::Decisions)),
+            ("animation.playback.decisions.4096", (4096, PlaybackMode::Decisions)),
+            ("animation.playback.every-update.64", (64, PlaybackMode::EveryUpdate)),
             (
                 "animation.playback.every-update.1024",
                 (1024, PlaybackMode::EveryUpdate)

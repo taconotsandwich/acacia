@@ -85,10 +85,7 @@ impl AudioSourceTracking {
         }
     }
     pub(super) fn push(&mut self, key: &AudioSourceKey, voice: VoiceId) {
-        self.0
-            .get_mut(key)
-            .expect("prepared source list")
-            .push_reserved(voice);
+        self.0.get_mut(key).expect("prepared source list").push_reserved(voice);
     }
 
     pub(crate) fn clear(&mut self) {

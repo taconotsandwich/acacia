@@ -11,9 +11,7 @@ use crate::{
 
 pub fn decode(bytes: &[u8], clip: &TweenClip) -> Result<TweenBindings, TweenError> {
     measure_stage!(Bindings);
-    let payload = bytes
-        .strip_prefix(b"ATB1")
-        .ok_or(TweenError::InvalidComposition)?;
+    let payload = bytes.strip_prefix(b"ATB1").ok_or(TweenError::InvalidComposition)?;
     let mut reader = Reader(payload);
     let targets = reader.u32()? as usize;
     let callbacks = reader.u32()? as usize;
@@ -35,9 +33,7 @@ pub fn decode(bytes: &[u8], clip: &TweenClip) -> Result<TweenBindings, TweenErro
         };
         let (mut target, mut kind) = (target, *kind);
         while let TargetBinding::Channels {
-            source,
-            source_kind,
-            ..
+            source, source_kind, ..
         } = target
         {
             target = source;
@@ -59,11 +55,7 @@ pub fn decode(bytes: &[u8], clip: &TweenClip) -> Result<TweenBindings, TweenErro
         if !binding.is_concrete() {
             return Err(TweenError::MissingBinding);
         }
-        if bindings
-            .targets
-            .insert(name.clone(), (kind, binding))
-            .is_some()
-        {
+        if bindings.targets.insert(name.clone(), (kind, binding)).is_some() {
             return Err(TweenError::InvalidComposition);
         }
     }
@@ -96,10 +88,7 @@ pub fn decode(bytes: &[u8], clip: &TweenClip) -> Result<TweenBindings, TweenErro
 struct Reader<'a>(&'a [u8]);
 impl Reader<'_> {
     fn bytes(&mut self, count: usize) -> Result<&[u8], TweenError> {
-        let (value, rest) = self
-            .0
-            .split_at_checked(count)
-            .ok_or(TweenError::InvalidComposition)?;
+        let (value, rest) = self.0.split_at_checked(count).ok_or(TweenError::InvalidComposition)?;
         self.0 = rest;
         Ok(value)
     }
@@ -154,14 +143,10 @@ impl Reader<'_> {
                 target.adapter = Some(AdapterTarget::AudioPitch { voice: self.u32()? });
             }
             7 => {
-                target.adapter = Some(AdapterTarget::CameraFieldOfView {
-                    entity: self.u64()?,
-                });
+                target.adapter = Some(AdapterTarget::CameraFieldOfView { entity: self.u64()? });
             }
             8 => {
-                target.adapter = Some(AdapterTarget::CameraOrthographicSize {
-                    entity: self.u64()?,
-                });
+                target.adapter = Some(AdapterTarget::CameraOrthographicSize { entity: self.u64()? });
             }
             9 => {
                 target.adapter = Some(AdapterTarget::Material {
@@ -192,9 +177,7 @@ pub fn validate_usage(clip: &crate::TweenClip, bindings: &TweenBindings) -> Resu
     let callbacks = &prepared.callback_names;
     if targets.len() != bindings.targets.len()
         || callbacks.len() != bindings.callbacks.len()
-        || targets
-            .iter()
-            .any(|name| !bindings.targets.contains_key(name.as_ref()))
+        || targets.iter().any(|name| !bindings.targets.contains_key(name.as_ref()))
         || callbacks
             .iter()
             .any(|name| !bindings.callbacks.contains_key(name.as_ref()))

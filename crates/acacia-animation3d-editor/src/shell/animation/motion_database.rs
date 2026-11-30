@@ -1,19 +1,12 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    motion_database_authoring::{
-        MotionDatabase, MotionDatabaseEditorSnapshot, MotionDatabaseSubject,
-    },
-    presentation::motion_database::{
-        candidate_label, issue, preview_status, query_status, stamp, status,
-    },
+    motion_database_authoring::{MotionDatabase, MotionDatabaseEditorSnapshot, MotionDatabaseSubject},
+    presentation::motion_database::{candidate_label, issue, preview_status, query_status, stamp, status},
 };
 use acacia_core::{Asset, AssetId};
 use acacia_editor::{
-    session::{
-        EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
-        EditorSession,
-    },
+    session::{EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession},
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
@@ -70,23 +63,12 @@ impl MotionDatabasePanel {
                 "motion-database-apply",
                 view.is_some_and(|view| view.dirty && view.diagnostics.is_empty()),
             ),
-            (
-                "motion-database-undo",
-                view.is_some_and(|view| view.can_undo),
-            ),
-            (
-                "motion-database-redo",
-                view.is_some_and(|view| view.can_redo),
-            ),
+            ("motion-database-undo", view.is_some_and(|view| view.can_undo)),
+            ("motion-database-redo", view.is_some_and(|view| view.can_redo)),
         ] {
             flag(commands, document, key, value);
         }
-        text(
-            commands,
-            document,
-            "motion-database-create-name",
-            &self.name,
-        );
+        text(commands, document, "motion-database-create-name", &self.name);
         let Some(view) = view else {
             for key in COLLECTIONS {
                 collections.publish(commands, document, key, Vec::new());
@@ -118,12 +100,7 @@ impl MotionDatabasePanel {
             let problem = issue(view, subject);
             let has_issue = format!("motion-database-has-{key}-issue");
             flag(commands, document, &has_issue, !problem.is_empty());
-            text(
-                commands,
-                document,
-                &format!("motion-database-{key}-issue"),
-                &problem,
-            );
+            text(commands, document, &format!("motion-database-{key}-issue"), &problem);
         }
         for (key, value) in fields(view) {
             let value = self.shown(key, value);
@@ -156,9 +133,7 @@ impl MotionDatabasePanel {
                 .pose_bones
                 .iter()
                 .enumerate()
-                .map(|(index, bone)| {
-                    row(index, MotionDatabaseSubject::PoseBone(index)).text("name", bone.clone())
-                })
+                .map(|(index, bone)| row(index, MotionDatabaseSubject::PoseBone(index)).text("name", bone.clone()))
                 .collect(),
         );
         collections.publish(
@@ -174,10 +149,7 @@ impl MotionDatabasePanel {
                     let key = index.to_string();
                     UiCollectionRow::new(key.clone()).text(
                         "time",
-                        self.shown(
-                            &format!("motion-database-trajectory-time#{key}"),
-                            time.to_string(),
-                        ),
+                        self.shown(&format!("motion-database-trajectory-time#{key}"), time.to_string()),
                     )
                 })
                 .collect(),
@@ -197,9 +169,7 @@ impl MotionDatabasePanel {
                             "map",
                             clip.retarget.map_or_else(
                                 || "No retarget map".to_owned(),
-                                |retarget| {
-                                    format!("Retarget: {}", asset_label(snapshot, retarget.map))
-                                },
+                                |retarget| format!("Retarget: {}", asset_label(snapshot, retarget.map)),
                             ),
                         )
                 })
@@ -263,8 +233,7 @@ impl MotionDatabasePanel {
                     .enumerate()
                     .map(|(index, candidate)| {
                         let clip = asset_label(snapshot, candidate.clip_id);
-                        UiCollectionRow::new(index.to_string())
-                            .text("label", candidate_label(candidate, &clip))
+                        UiCollectionRow::new(index.to_string()).text("label", candidate_label(candidate, &clip))
                     })
                     .collect()
             }),
@@ -275,11 +244,7 @@ impl MotionDatabasePanel {
         self.drafts.get(key).map_or(value, |draft| draft.0.clone())
     }
 
-    pub(super) fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         let id = event.authored_id();
         if !id.starts_with("motion-database-") {
             return None;
@@ -291,9 +256,7 @@ impl MotionDatabasePanel {
             return Some(Ok(()));
         }
         let row = event.item_text_key().map(str::to_owned);
-        let field = row
-            .as_ref()
-            .map_or_else(|| id.to_owned(), |row| format!("{id}#{row}"));
+        let field = row.as_ref().map_or_else(|| id.to_owned(), |row| format!("{id}#{row}"));
         // A field holds a draft from the first keystroke, so one only visited edits nothing.
         if event.what() == (UiEventId::Focus, UiEventPhase::Start) {
             return Some(Ok(()));
@@ -338,10 +301,7 @@ fn fields(view: &MotionDatabaseEditorSnapshot) -> [(&'static str, String); 15] {
     let config = &view.source.config;
     let search = &view.settings;
     [
-        (
-            "motion-database-sample-rate",
-            config.sample_rate.to_string(),
-        ),
+        ("motion-database-sample-rate", config.sample_rate.to_string()),
         (
             "motion-database-weight-pose-positions",
             config.weights.pose_positions.to_string(),
@@ -358,22 +318,13 @@ fn fields(view: &MotionDatabaseEditorSnapshot) -> [(&'static str, String); 15] {
             "motion-database-weight-trajectory-facings",
             config.weights.trajectory_facings.to_string(),
         ),
-        (
-            "motion-database-search-pose-weight",
-            search.pose_weight.to_string(),
-        ),
+        ("motion-database-search-pose-weight", search.pose_weight.to_string()),
         (
             "motion-database-search-trajectory-weight",
             search.trajectory_weight.to_string(),
         ),
-        (
-            "motion-database-search-query-rate",
-            search.query_rate.to_string(),
-        ),
-        (
-            "motion-database-search-threshold",
-            search.change_threshold.to_string(),
-        ),
+        ("motion-database-search-query-rate", search.query_rate.to_string()),
+        ("motion-database-search-threshold", search.change_threshold.to_string()),
         (
             "motion-database-search-inertialize",
             search.inertialize_duration.to_string(),
@@ -390,14 +341,8 @@ fn fields(view: &MotionDatabaseEditorSnapshot) -> [(&'static str, String); 15] {
             "motion-database-search-velocity-z",
             search.desired_velocity[1].to_string(),
         ),
-        (
-            "motion-database-search-facing-x",
-            search.desired_facing[0].to_string(),
-        ),
-        (
-            "motion-database-search-facing-z",
-            search.desired_facing[1].to_string(),
-        ),
+        ("motion-database-search-facing-x", search.desired_facing[0].to_string()),
+        ("motion-database-search-facing-z", search.desired_facing[1].to_string()),
     ]
 }
 

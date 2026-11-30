@@ -6,10 +6,7 @@ use acacia_loader::{AssetLoader, Handle, LoadContext};
 use acacia_mesh::{Mesh, MeshLoader};
 use acacia_render3d::components::MeshFilter3D;
 
-pub fn hydrate_mesh_assets(
-    world: &mut World,
-    resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
-) -> usize {
+pub fn hydrate_mesh_assets(world: &mut World, resolve: impl Fn(AssetId) -> Option<Vec<u8>>) -> usize {
     let mut pending = Vec::new();
     world.for_each_instance::<MeshFilter3D>(IncludeInactive, |entity, filter| {
         let id = filter.mesh.id();
@@ -43,14 +40,9 @@ pub fn rehydrate_mesh_assets(
     world.for_each_instance::<MeshFilter3D>(IncludeInactive, |entity, filter| {
         let base_id = filter.mesh.id();
         let base_changed = changed.contains(&base_id);
-        let lod_changed = filter
-            .lod_meshes
-            .iter()
-            .any(|handle| changed.contains(&handle.id()))
+        let lod_changed = filter.lod_meshes.iter().any(|handle| changed.contains(&handle.id()))
             || filter.mesh.get().is_some_and(|mesh| {
-                (0..mesh.lods.len()).any(|index| {
-                    changed.contains(&AssetId::subasset(base_id, &format!("lod/{index}")))
-                })
+                (0..mesh.lods.len()).any(|index| changed.contains(&AssetId::subasset(base_id, &format!("lod/{index}"))))
             });
         if base_changed || lod_changed {
             targets.push((entity, base_id, base_changed));
@@ -154,8 +146,7 @@ fn hydrate_lod_handles(
         .enumerate()
         .map(|(index, level)| {
             let id = AssetId::subasset(base_id, &format!("lod/{index}"));
-            let mesh = decode_mesh(id, resolve)
-                .or_else(|| (level.mesh.vertex_count() > 0).then(|| level.mesh.clone()));
+            let mesh = decode_mesh(id, resolve).or_else(|| (level.mesh.vertex_count() > 0).then(|| level.mesh.clone()));
             match mesh {
                 Some(mesh) => loaded_mesh_handle(id, mesh),
                 None => Handle::new(id),

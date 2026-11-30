@@ -2,9 +2,8 @@
 //! the tilemap's loaded tileset.
 
 use acacia_tilemap3d_ffi::{
-    acacia_tilemap3d_cell_has_collision, acacia_tilemap3d_raycast,
-    acacia_tilemap3d_tile_has_collision, acacia_tilemap3d_tile_property_bool,
-    acacia_tilemap3d_tile_property_f64, acacia_tilemap3d_tile_property_i64,
+    acacia_tilemap3d_cell_has_collision, acacia_tilemap3d_raycast, acacia_tilemap3d_tile_has_collision,
+    acacia_tilemap3d_tile_property_bool, acacia_tilemap3d_tile_property_f64, acacia_tilemap3d_tile_property_i64,
     acacia_tilemap3d_tile_property_string,
 };
 
@@ -16,12 +15,7 @@ use super::*;
 /// orientation of the hit, or `None` for a miss.
 type Hit = Option<(IVec3, IVec3, f32, i32, u8)>;
 
-fn raycast_result(
-    entity: FfiEntity,
-    origin: Vec3,
-    direction: Vec3,
-    max_distance: f32,
-) -> Result<Hit, StatusCode> {
+fn raycast_result(entity: FfiEntity, origin: Vec3, direction: Vec3, max_distance: f32) -> Result<Hit, StatusCode> {
     let (mut cell, mut normal) = (Slot::new([i32::MIN; 3]), Slot::new([i32::MIN; 3]));
     let (mut distance, mut tile) = (Slot::new(f32::NAN), Slot::new(i32::MIN));
     let (mut turn, mut found) = (Slot::new(u8::MAX), Slot::new(u8::MAX));
@@ -57,12 +51,7 @@ fn raycast(entity: FfiEntity, origin: Vec3, direction: Vec3, max_distance: f32) 
     raycast_result(entity, origin, direction, max_distance).expect("the raycast runs")
 }
 
-fn raycast_status(
-    entity: FfiEntity,
-    origin: Vec3,
-    direction: Vec3,
-    max_distance: f32,
-) -> StatusCode {
+fn raycast_status(entity: FfiEntity, origin: Vec3, direction: Vec3, max_distance: f32) -> StatusCode {
     raycast_result(entity, origin, direction, max_distance)
         .err()
         .unwrap_or(StatusCode::Ok)
@@ -76,10 +65,7 @@ fn ffi_raycast_finds_the_first_tile_in_world_space() {
             loaded_tileset(),
             &[
                 (IVec3::new(5, 0, 0), TileCell3D::new(1, orientation(13))),
-                (
-                    IVec3::new(8, 0, 0),
-                    TileCell3D::new(0, CellOrientation::IDENTITY),
-                ),
+                (IVec3::new(8, 0, 0), TileCell3D::new(0, CellOrientation::IDENTITY)),
             ],
         );
         let mut transform = GlobalTransform3D::identity();
@@ -89,10 +75,7 @@ fn ffi_raycast_finds_the_first_tile_in_world_space() {
         let origin = Vec3::new(1.5, 0.5, 0.5);
         let (cell, normal, distance, tile, turn) =
             raycast(entity, origin, Vec3::X, 10.0).expect("the ray reaches cell (5, 0, 0)");
-        assert_eq!(
-            (cell, normal, tile, turn),
-            (IVec3::new(5, 0, 0), IVec3::NEG_X, 1, 13)
-        );
+        assert_eq!((cell, normal, tile, turn), (IVec3::new(5, 0, 0), IVec3::NEG_X, 1, 13));
         assert!((distance - 4.5).abs() < 1e-4, "{distance}");
 
         assert_eq!(raycast(entity, origin, Vec3::X, 4.4), None);
@@ -106,8 +89,7 @@ fn ffi_raycast_finds_the_first_tile_in_world_space() {
                 .expect("transform present")
                 .scale = Vec3::splat(2.0);
         });
-        let (cell, _, distance, _, _) =
-            raycast(entity, Vec3::new(2.0, 1.0, 1.0), Vec3::X, 20.0).expect("a hit");
+        let (cell, _, distance, _, _) = raycast(entity, Vec3::new(2.0, 1.0, 1.0), Vec3::X, 20.0).expect("a hit");
         assert_eq!(cell, IVec3::new(5, 0, 0));
         assert!((distance - 9.0).abs() < 1e-4, "{distance}");
 
@@ -223,10 +205,7 @@ fn ffi_tile_property_lookups_enforce_exact_types() {
         // A missing key and a type mismatch both report not found, still Ok.
         assert_eq!(scalar(bool_of, entity, 4, "absent"), Ok(None));
         assert_eq!(scalar(bool_of, entity, 4, "damage"), Ok(None));
-        assert_eq!(
-            scalar(bool_of, entity, 0, "solid"),
-            Err(StatusCode::InvalidArgument)
-        );
+        assert_eq!(scalar(bool_of, entity, 0, "solid"), Err(StatusCode::InvalidArgument));
 
         let i64_of = acacia_tilemap3d_tile_property_i64;
         assert_eq!(scalar(i64_of, entity, 4, "damage"), Ok(Some(7)));
@@ -239,10 +218,7 @@ fn ffi_tile_property_lookups_enforce_exact_types() {
         let lookup = acacia_tilemap3d_tile_property_string;
         assert_eq!(string(lookup, entity, 4, "label", None), Ok((5, 1)));
         let mut buf = [0u8; 8];
-        assert_eq!(
-            string(lookup, entity, 4, "label", Some(&mut buf)),
-            Ok((5, 1))
-        );
+        assert_eq!(string(lookup, entity, 4, "label", Some(&mut buf)), Ok((5, 1)));
         assert_eq!(&buf[..5], b"stone");
 
         let bad = [0xffu8, 0xfe];

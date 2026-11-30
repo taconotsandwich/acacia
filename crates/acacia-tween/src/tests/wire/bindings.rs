@@ -19,10 +19,7 @@ fn indexed_binding_resolves_a_symbolic_source_inside_channel_targets() {
     bytes.push(1);
     assert!(decode(&bytes, &clip).is_ok());
     bytes[16] = 0;
-    assert!(matches!(
-        decode(&bytes, &clip),
-        Err(TweenError::TypeMismatch)
-    ));
+    assert!(matches!(decode(&bytes, &clip), Err(TweenError::TypeMismatch)));
 }
 
 #[test]
@@ -51,10 +48,7 @@ fn bounded_transport_rejects_truncation_wrong_indices_and_trailing_bytes() {
     assert!(decode(&invalid, &clip).is_err());
     let mut invalid = bytes.clone();
     invalid[16] = 2;
-    assert!(matches!(
-        decode(&invalid, &clip),
-        Err(TweenError::TypeMismatch)
-    ));
+    assert!(matches!(decode(&invalid, &clip), Err(TweenError::TypeMismatch)));
     bytes.push(0);
     assert!(decode(&bytes, &clip).is_err());
 }

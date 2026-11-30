@@ -27,10 +27,7 @@ struct State<N, V, P> {
 impl GraphRenderer {
     fn snapshot(
         &self,
-    ) -> Result<
-        State<nodes::Nodes<'_>, values::Values<'_>, controls::snapshot::Events<'_>>,
-        DspSnapshotError,
-    > {
+    ) -> Result<State<nodes::Nodes<'_>, values::Values<'_>, controls::snapshot::Events<'_>>, DspSnapshotError> {
         let (tick, order, pending) = self.pending.snapshot()?;
         Ok(State {
             channels: self.channels,
@@ -55,21 +52,15 @@ impl GraphRenderer {
         })
     }
 
-    pub fn write_snapshot(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, DspSnapshotError> {
-        let mut size =
-            acacia_audio_effects::dsp::snapshot::write_value((*b"SGRF", self.snapshot()?), output)?;
+    pub fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        let mut size = acacia_audio_effects::dsp::snapshot::write_value((*b"SGRF", self.snapshot()?), output)?;
         for node in &self.nodes {
             if let Some(history) = nodes::history(&node.state)? {
                 let written = history.write(output)?;
                 if written != history.byte_len() {
                     return Err(DspSnapshotError::InvalidState);
                 }
-                size = size
-                    .checked_add(written)
-                    .ok_or(DspSnapshotError::InvalidState)?;
+                size = size.checked_add(written).ok_or(DspSnapshotError::InvalidState)?;
             }
         }
         Ok(size)
@@ -77,11 +68,7 @@ impl GraphRenderer {
     pub fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), DspSnapshotError> {
         type Saved = (
             [u8; 4],
-            State<
-                Vec<nodes::SavedNode>,
-                Vec<values::SavedSample>,
-                Vec<controls::snapshot::SavedEvent>,
-            >,
+            State<Vec<nodes::SavedNode>, Vec<values::SavedSample>, Vec<controls::snapshot::SavedEvent>>,
         );
         let ((magic, saved), mut remaining): (Saved, _) =
             postcard::take_from_bytes(bytes).map_err(|_| DspSnapshotError::InvalidState)?;

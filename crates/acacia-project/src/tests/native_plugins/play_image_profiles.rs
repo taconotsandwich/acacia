@@ -9,16 +9,7 @@ fn generated_images_use_project_profiles_without_engine_overrides() {
     std::fs::write(project.path().join("Cargo.toml"), text).unwrap();
     let expected: toml::Table = toml::from_str(text).unwrap();
     for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
-        let (manifest, _) = render(
-            project.path(),
-            &engine,
-            &[],
-            false,
-            mode,
-            false,
-            &Default::default(),
-        )
-        .unwrap();
+        let (manifest, _) = render(project.path(), &engine, &[], false, mode, false, &Default::default()).unwrap();
         let manifest: toml::Table = toml::from_str(&manifest).unwrap();
         assert_eq!(manifest["profile"], expected["profile"]);
         assert_eq!(manifest["package"]["build"].as_str(), build_script.to_str());
@@ -92,15 +83,9 @@ struct Settings {
         super::super::rustc_host_target(deadline, &|| false).unwrap()
     };
     let manifest = crate::manifest::ProjectManifest::load(project.path()).unwrap();
-    let plugins = super::super::resolve_native_plugins_for_target(
-        project.path(),
-        &manifest,
-        &target,
-        false,
-        deadline,
-        &|| false,
-    )
-    .unwrap();
+    let plugins =
+        super::super::resolve_native_plugins_for_target(project.path(), &manifest, &target, false, deadline, &|| false)
+            .unwrap();
     let build = ProjectImageBuild::generate(
         project.path(),
         &plugins,

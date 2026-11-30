@@ -482,10 +482,7 @@ impl VideoState {
                 // where it finds it, copying the reason here on the way -- so
                 // the only failure a *playing* surface can carry is one the
                 // session never had: a frame the GPU refused.
-                record
-                    .last_error
-                    .clone()
-                    .or_else(|| session.last_error().cloned()),
+                record.last_error.clone().or_else(|| session.last_error().cloned()),
             ),
             None => VideoSnapshot::without_session(
                 id,

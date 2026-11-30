@@ -69,13 +69,7 @@ fn continuous_tangent_drag_mirrors_direction_and_preserves_the_other_length() {
     let point = tools.points()[0];
     assert!(point.right_tangent.distance(Vec2::new(0.2, 0.2)) < 0.0001);
     assert!((point.left_tangent.length() - 0.3).abs() < 0.0001);
-    assert!(
-        point
-            .left_tangent
-            .normalize()
-            .dot(point.right_tangent.normalize())
-            < -0.9999
-    );
+    assert!(point.left_tangent.normalize().dot(point.right_tangent.normalize()) < -0.9999);
     assert!(tools.undo());
     assert_eq!(tools.points(), original);
 }
@@ -125,35 +119,21 @@ fn transformed_point_drags_write_local_coordinates_and_draw_without_querying() {
             .is_success()
     }));
     tools.activate();
-    let transform =
-        glam::Affine2::from_scale_angle_translation(Vec2::new(-0.5, 0.7), 0.5, Vec2::new(0.2, 0.1));
+    let transform = glam::Affine2::from_scale_angle_translation(Vec2::new(-0.5, 0.7), 0.5, Vec2::new(0.2, 0.1));
     let destination = original[0].position + Vec2::new(0.2, 0.1);
     tools.pointer(
         WorldPointerPhase::Down,
         transform.transform_point2(original[0].position),
     );
-    tools.pointer(
-        WorldPointerPhase::Move,
-        transform.transform_point2(destination),
-    );
-    tools.pointer(
-        WorldPointerPhase::Up,
-        transform.transform_point2(destination),
-    );
+    tools.pointer(WorldPointerPhase::Move, transform.transform_point2(destination));
+    tools.pointer(WorldPointerPhase::Up, transform.transform_point2(destination));
     assert!(tools.points()[0].position.distance(destination) < 0.0001);
     assert!(
         !tools.with(|services| services.draw_extension_tool()),
         "drawing must not dispatch editor queries every frame"
     );
-    assert!(
-        tools
-            .shapes
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|shape| matches!(shape,
-        ToolShape::ScreenSquare { pixels, .. } if *pixels == 8.0))
-    );
+    assert!(tools.shapes.lock().unwrap().iter().any(|shape| matches!(shape,
+        ToolShape::ScreenSquare { pixels, .. } if *pixels == 8.0)));
 }
 
 #[test]
@@ -172,12 +152,7 @@ fn open_creation_and_minimum_point_count() {
         .with(|services| services.execute_extension_command("menu:Create/2D/Terrain 2D (Open)"))
         .unwrap();
     let frame = tools.thread.handle().read();
-    let created = frame
-        .snapshot
-        .nodes
-        .iter()
-        .find(|node| node.id != tools.node)
-        .unwrap();
+    let created = frame.snapshot.nodes.iter().find(|node| node.id != tools.node).unwrap();
     let terrain = Terrain2D::decode_component(&created.components["Terrain2D"]).unwrap();
     assert!(terrain.is_open_ended);
     assert_eq!(terrain.points().len(), 2);
@@ -190,9 +165,12 @@ fn point_drag_uses_the_world_viewport_snap_settings() {
     let _turn = managed_session_turn();
     let original = square();
     let tools = ShapeTools::new(&original, false);
-    let response = tools.request("Acacia.Editor.Viewports.Viewport.SnapSettings", json!({
-        "id": "world", "value": {"enabled": true, "moveStep": 0.25, "rotateDegrees": 15.0, "scaleStep": 0.1}
-    }));
+    let response = tools.request(
+        "Acacia.Editor.Viewports.Viewport.SnapSettings",
+        json!({
+            "id": "world", "value": {"enabled": true, "moveStep": 0.25, "rotateDegrees": 15.0, "scaleStep": 0.1}
+        }),
+    );
     assert!(response.is_success(), "{response:?}");
     tools.activate();
     tools.pointer(WorldPointerPhase::Down, original[0].position);

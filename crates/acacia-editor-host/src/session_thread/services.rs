@@ -42,11 +42,7 @@ impl SessionHandle {
         self.queue_services(job, waker).map(|(values, _)| values)
     }
 
-    fn queue_services<T, F>(
-        &self,
-        job: F,
-        waker: Waker,
-    ) -> Option<(Receiver<T>, Receiver<SessionReply>)>
+    fn queue_services<T, F>(&self, job: F, waker: Waker) -> Option<(Receiver<T>, Receiver<SessionReply>)>
     where
         F: FnOnce(&std::rc::Rc<EditorServices>) -> T + Send + 'static,
         T: Send + 'static,

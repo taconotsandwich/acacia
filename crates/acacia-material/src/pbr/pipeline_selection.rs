@@ -1,10 +1,7 @@
 use super::*;
 
 impl PbrPipelineRes {
-    pub fn lookup(
-        &self,
-        key: PbrVariantKey,
-    ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
+    pub fn lookup(&self, key: PbrVariantKey) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
         let pipeline = if key.instances {
             if key.crossfade {
                 return Err(acacia_gpu::GpuError::Command(
@@ -31,28 +28,19 @@ impl PbrPipelineRes {
                 (PbrPass::Transparent, false, false) => &self.transparent_pipeline,
                 (PbrPass::Transparent, true, false) => &self.transparent_pipeline_crossfade,
                 (PbrPass::Transparent, false, true) => &self.transparent_pipeline_double_sided,
-                (PbrPass::Transparent, true, true) => {
-                    &self.transparent_pipeline_crossfade_double_sided
-                }
+                (PbrPass::Transparent, true, true) => &self.transparent_pipeline_crossfade_double_sided,
                 (PbrPass::ForwardOpaque, false, false) => &self.forward_opaque_pipeline,
                 (PbrPass::ForwardOpaque, true, false) => &self.forward_opaque_pipeline_crossfade,
                 (PbrPass::ForwardOpaque, false, true) => &self.forward_opaque_pipeline_double_sided,
-                (PbrPass::ForwardOpaque, true, true) => {
-                    &self.forward_opaque_pipeline_crossfade_double_sided
-                }
+                (PbrPass::ForwardOpaque, true, true) => &self.forward_opaque_pipeline_crossfade_double_sided,
                 (PbrPass::ForwardTransmissive, false, false) => &self.forward_transmissive_pipeline,
-                (PbrPass::ForwardTransmissive, true, false) => {
-                    &self.forward_transmissive_pipeline_crossfade
-                }
-                (PbrPass::ForwardTransmissive, false, true) => {
-                    &self.forward_transmissive_pipeline_double_sided
-                }
+                (PbrPass::ForwardTransmissive, true, false) => &self.forward_transmissive_pipeline_crossfade,
+                (PbrPass::ForwardTransmissive, false, true) => &self.forward_transmissive_pipeline_double_sided,
                 (PbrPass::ForwardTransmissive, true, true) => {
                     &self.forward_transmissive_pipeline_crossfade_double_sided
                 }
                 (PbrPass::DepthNormal, crossfade, double_sided) => {
-                    &self.depth_normal_pipelines
-                        [usize::from(crossfade) + 2 * usize::from(double_sided)]
+                    &self.depth_normal_pipelines[usize::from(crossfade) + 2 * usize::from(double_sided)]
                 }
             }
         };

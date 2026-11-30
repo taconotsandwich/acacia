@@ -13,8 +13,8 @@ use acacia_gpu::{
 };
 use acacia_light3d::{CloudShadowSun, CloudShadowView, GpuCloudShadow};
 use acacia_render::{
-    CurrentRenderCamera, CurrentRenderZones, EnvironmentEffects, FrameRenderViews, FrameTarget,
-    RenderGraph, camera::CurrentRenderCameraOutput,
+    CurrentRenderCamera, CurrentRenderZones, EnvironmentEffects, FrameRenderViews, FrameTarget, RenderGraph,
+    camera::CurrentRenderCameraOutput,
 };
 use acacia_shader::{ShaderError, ShaderVariantCache};
 use glam::Vec3;
@@ -50,9 +50,7 @@ impl OpticalKey {
             params.offset[2],
         ];
         if !density.iter().all(|value| value.is_finite()) || !sun.direction.is_finite() {
-            return Err(GpuError::Command(
-                "cloud shadow optical field is not finite".into(),
-            ));
+            return Err(GpuError::Command("cloud shadow optical field is not finite".into()));
         }
         Ok(Self {
             density,
@@ -103,9 +101,7 @@ impl Resource for CloudShadows {}
 /// resolve it differently. Every output still chooses its own effective field.
 pub(crate) fn prepare_sun(world: &mut World) {
     world.remove_resource::<CloudShadowSun>();
-    if !selected_clouds(world)
-        .is_some_and(|(_, field)| field.cast_shadows && field.extinction > 0.0)
-    {
+    if !selected_clouds(world).is_some_and(|(_, field)| field.cast_shadows && field.extinction > 0.0) {
         return;
     }
     if let Some((entity, light)) = crate::atmosphere_luts::atmosphere_light_slots(world, 1.0)[0] {
@@ -127,10 +123,10 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
     let Some(mut state) = world.remove_resource::<CloudShadows>() else {
         return if producer_scheduled
             && sun.is_some()
-            && views.iter().any(|view| {
-                view.environment_effects
-                    .contains(EnvironmentEffects::CLOUDS)
-            }) {
+            && views
+                .iter()
+                .any(|view| view.environment_effects.contains(EnvironmentEffects::CLOUDS))
+        {
             Err("cloud shadow owner is unavailable".into())
         } else {
             Ok(())
@@ -146,10 +142,10 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
         if !producer_scheduled {
             return Ok(());
         }
-        if !views.iter().any(|view| {
-            view.environment_effects
-                .contains(EnvironmentEffects::CLOUDS)
-        }) {
+        if !views
+            .iter()
+            .any(|view| view.environment_effects.contains(EnvironmentEffects::CLOUDS))
+        {
             return Ok(());
         }
         let gpu = world
@@ -167,10 +163,7 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
             state.volume = None;
         }
         for view in views {
-            if !view
-                .environment_effects
-                .contains(EnvironmentEffects::CLOUDS)
-            {
+            if !view.environment_effects.contains(EnvironmentEffects::CLOUDS) {
                 continue;
             }
             let Some(field) = field_for_query(world, CloudQuery::View(view.zones), 1.0)? else {
@@ -181,11 +174,7 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
             }
             let key = OpticalKey::new(&field, sun)?;
             let corners = view.corners();
-            if let Some(existing) = state
-                .fields
-                .iter_mut()
-                .find(|candidate| candidate.key == key)
-            {
+            if let Some(existing) = state.fields.iter_mut().find(|candidate| candidate.key == key) {
                 existing.bounds.include(&corners)?;
             } else {
                 state.fields.push(PreparedField {
@@ -203,9 +192,7 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
         let library = world
             .get_resource::<ShaderVariantCache>()
             .map(|cache| cache.library().clone())
-            .ok_or_else(|| {
-                GpuError::Command("cloud shadow shader library is unavailable".into())
-            })?;
+            .ok_or_else(|| GpuError::Command("cloud shadow shader library is unavailable".into()))?;
         if state.gpu.is_none() {
             state.gpu = Some(Arc::new(ShadowGpu::new(&gpu, &library)?));
         }
@@ -213,11 +200,7 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
             .remove_resource::<TextureStore>()
             .ok_or_else(|| GpuError::Command("cloud shadow texture owner is unavailable".into()))?;
         let volume_result = (|| -> Result<(), GpuError> {
-            if state
-                .volume
-                .as_ref()
-                .is_none_or(|volume| volume.side != packing.side)
-            {
+            if state.volume.as_ref().is_none_or(|volume| volume.side != packing.side) {
                 let new = Volume::new(&gpu, &mut store, packing.side)?;
                 if let Some(old) = state.volume.replace(new) {
                     old.retire(&mut store);
@@ -232,13 +215,9 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
         let view = state.volume.as_ref().unwrap().view.clone();
         for (index, field) in state.fields.iter_mut().enumerate() {
             field.metadata = field.bounds.metadata(packing, index)?;
-            state.dispatches.push(cache.snapshot(
-                &gpu,
-                &field.field,
-                field.metadata,
-                sun.direction,
-                &view,
-            )?);
+            state
+                .dispatches
+                .push(cache.snapshot(&gpu, &field.field, field.metadata, sun.direction, &view)?);
         }
         Ok(())
     })();
@@ -298,11 +277,7 @@ fn view(world: &mut World) -> Result<(), ShaderError> {
     }
     if !world
         .get_resource::<CurrentRenderCameraOutput>()
-        .is_some_and(|output| {
-            output
-                .environment_effects
-                .contains(EnvironmentEffects::CLOUDS)
-        })
+        .is_some_and(|output| output.environment_effects.contains(EnvironmentEffects::CLOUDS))
     {
         return Ok(());
     }
@@ -339,9 +314,7 @@ fn view(world: &mut World) -> Result<(), ShaderError> {
     if !receivers {
         return Ok(());
     }
-    let query = world
-        .get_resource::<CurrentRenderZones>()
-        .map(|zones| *zones);
+    let query = world.get_resource::<CurrentRenderZones>().map(|zones| *zones);
     let Some(field) = field_for_query(world, CloudQuery::View(query), 1.0)? else {
         return Ok(());
     };
@@ -354,23 +327,16 @@ fn view(world: &mut World) -> Result<(), ShaderError> {
             .get_resource::<CloudShadows>()
             .ok_or_else(|| GpuError::Command("cloud shadow owner is unavailable".into()))?;
         if state.encoded.load(Ordering::Acquire) != state.generation {
-            return Err(GpuError::Command(
-                "cloud shadow frame producer did not complete encoding".into(),
-            )
-            .into());
+            return Err(GpuError::Command("cloud shadow frame producer did not complete encoding".into()).into());
         }
-        let field = state
-            .fields
-            .iter()
-            .find(|field| field.key == key)
-            .ok_or_else(|| {
-                GpuError::Command(
-                    "resolved cloud field is absent from the current receiver plan".into(),
-                )
+        let field =
+            state.fields.iter().find(|field| field.key == key).ok_or_else(|| {
+                GpuError::Command("resolved cloud field is absent from the current receiver plan".into())
             })?;
-        let volume = state.volume.as_ref().ok_or_else(|| {
-            GpuError::Command("cloud shadow transmission volume is unavailable".into())
-        })?;
+        let volume = state
+            .volume
+            .as_ref()
+            .ok_or_else(|| GpuError::Command("cloud shadow transmission volume is unavailable".into()))?;
         (volume.view.clone(), field.metadata)
     };
     let gpu = world

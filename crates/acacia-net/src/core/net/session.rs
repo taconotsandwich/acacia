@@ -32,11 +32,7 @@ impl NetworkSession {
     /// Start a client atomically with a restartable transport configuration.
     /// This is the preferred QUIC path because TLS trust and server name are
     /// attached to the same start command as the destination address.
-    pub fn start_client_with(
-        &self,
-        addr: SocketAddr,
-        transport: TransportConfig,
-    ) -> Result<ConnectionId, NetError> {
+    pub fn start_client_with(&self, addr: SocketAddr, transport: TransportConfig) -> Result<ConnectionId, NetError> {
         let _admission = managed_play_start_admission()?;
         self.start_client_inner(addr, Some(transport))
     }
@@ -49,9 +45,7 @@ impl NetworkSession {
         let conn = self
             .runtime
             .start_with_transport(SessionRole::Client, addr, transport.map(Into::into))?
-            .ok_or_else(|| {
-                NetError::Transport("client start did not allocate a connection".into())
-            })?;
+            .ok_or_else(|| NetError::Transport("client start did not allocate a connection".into()))?;
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.connections.clear();
         state.pending_dials.clear();
@@ -68,20 +62,12 @@ impl NetworkSession {
     /// Start a dedicated server atomically with its restartable transport
     /// configuration. QUIC servers must use this or preconfigure
     /// [`crate::NetPlugin`] with an explicit identity.
-    pub fn start_server_with(
-        &self,
-        addr: SocketAddr,
-        transport: TransportConfig,
-    ) -> Result<(), NetError> {
+    pub fn start_server_with(&self, addr: SocketAddr, transport: TransportConfig) -> Result<(), NetError> {
         let _admission = managed_play_start_admission()?;
         self.start_server_inner(addr, Some(transport))
     }
 
-    fn start_server_inner(
-        &self,
-        addr: SocketAddr,
-        transport: Option<TransportConfig>,
-    ) -> Result<(), NetError> {
+    fn start_server_inner(&self, addr: SocketAddr, transport: Option<TransportConfig>) -> Result<(), NetError> {
         self.runtime
             .start_with_transport(SessionRole::Server, addr, transport.map(Into::into))?;
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -94,11 +80,7 @@ impl NetworkSession {
     /// bind. Peer activity remains asynchronous. This is the authority FFI
     /// contract; regular Rust gameplay code can continue using
     /// [`Self::start_server`] when it does not need a receipt.
-    pub fn start_server_and_wait(
-        &self,
-        addr: SocketAddr,
-        timeout: Duration,
-    ) -> Result<(), NetError> {
+    pub fn start_server_and_wait(&self, addr: SocketAddr, timeout: Duration) -> Result<(), NetError> {
         self.start_authority_and_wait(SessionRole::Server, addr, None, timeout)
     }
 
@@ -123,20 +105,12 @@ impl NetworkSession {
 
     /// Start a listen host atomically with its restartable transport
     /// configuration.
-    pub fn start_host_with(
-        &self,
-        addr: SocketAddr,
-        transport: TransportConfig,
-    ) -> Result<(), NetError> {
+    pub fn start_host_with(&self, addr: SocketAddr, transport: TransportConfig) -> Result<(), NetError> {
         let _admission = managed_play_start_admission()?;
         self.start_host_inner(addr, Some(transport))
     }
 
-    fn start_host_inner(
-        &self,
-        addr: SocketAddr,
-        transport: Option<TransportConfig>,
-    ) -> Result<(), NetError> {
+    fn start_host_inner(&self, addr: SocketAddr, transport: Option<TransportConfig>) -> Result<(), NetError> {
         self.runtime
             .start_with_transport(SessionRole::Host, addr, transport.map(Into::into))?;
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -201,9 +175,9 @@ impl NetworkSession {
         {
             let _admission = managed_play_start_admission()?;
             debug_assert!(matches!(role, SessionRole::Server | SessionRole::Host));
-            let receipt =
-                self.runtime
-                    .start_with_transport_ack(role, addr, transport.map(Into::into))?;
+            let receipt = self
+                .runtime
+                .start_with_transport_ack(role, addr, transport.map(Into::into))?;
             {
                 let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
                 state.connections.clear();
@@ -320,11 +294,7 @@ impl NetworkSession {
     }
 
     /// Start listening with an explicit transport configuration.
-    pub fn listen_with(
-        &self,
-        addr: SocketAddr,
-        transport: TransportConfig,
-    ) -> Result<(), NetError> {
+    pub fn listen_with(&self, addr: SocketAddr, transport: TransportConfig) -> Result<(), NetError> {
         self.start_server_with(addr, transport)
     }
 
@@ -366,11 +336,7 @@ impl NetworkSession {
 
     /// Start a stopped client session with explicit transport configuration.
     /// Transport security cannot be changed on an already-active endpoint.
-    pub fn connect_with(
-        &self,
-        addr: SocketAddr,
-        transport: TransportConfig,
-    ) -> Result<ConnectionId, NetError> {
+    pub fn connect_with(&self, addr: SocketAddr, transport: TransportConfig) -> Result<ConnectionId, NetError> {
         let _admission = managed_play_start_admission()?;
         if self.status().state != SessionState::Stopped {
             return Err(NetError::Transport(
@@ -407,11 +373,7 @@ impl NetworkSession {
 
     /// Snapshot of currently-known connections.
     pub fn connections(&self) -> Vec<ConnectionId> {
-        self.state
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .connections
-            .clone()
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).connections.clone()
     }
 
     /// Snapshot current runtime counters.

@@ -2,8 +2,7 @@ use std::path::{Path, PathBuf};
 
 use super::CliError;
 
-pub(super) const RUNTIME_METADATA_ARTIFACTS: [&str; 2] =
-    ["field_map.bin", "behavior_manifest.json"];
+pub(super) const RUNTIME_METADATA_ARTIFACTS: [&str; 2] = ["field_map.bin", "behavior_manifest.json"];
 pub(super) const BUILD_METADATA_ARTIFACTS: [&str; 4] = [
     "script_fields.rs",
     "data_manifest.json",
@@ -75,9 +74,7 @@ pub(super) fn emit_script_metadata(
     Ok(assemblies)
 }
 
-pub(super) fn load_metadata_assemblies(
-    assembly_lists: &[PathBuf],
-) -> Result<Vec<PathBuf>, CliError> {
+pub(super) fn load_metadata_assemblies(assembly_lists: &[PathBuf]) -> Result<Vec<PathBuf>, CliError> {
     if assembly_lists.is_empty() {
         return Err(CliError::Other(
             "managed build produced no metadata assembly list".to_string(),

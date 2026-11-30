@@ -8,8 +8,8 @@ use acacia_node::{NodeData, NodeFile};
 use uuid::Uuid;
 
 use crate::play::{
-    LiveNodeEdit, PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff,
-    PlayWorldQuery, PlayWorldTracker, PlayWorldView,
+    LiveNodeEdit, PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff, PlayWorldQuery,
+    PlayWorldTracker, PlayWorldView,
 };
 use crate::presentation::hierarchy::world_hierarchy_rows;
 
@@ -59,11 +59,7 @@ impl PlayModeBackend for RunningGame {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        world: &NodeFile,
-        _project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
         self.active = true;
         self.sent = PlayWorldTracker::default();
         self.game.lock().unwrap().nodes = world.nodes.clone();
@@ -106,11 +102,7 @@ impl PlayModeBackend for RunningGame {
 
     fn delete_nodes(&mut self, ids: &[Uuid]) -> Result<(), PlayError> {
         let mut game = self.game.lock().unwrap();
-        if game.refuses
-            || ids
-                .iter()
-                .any(|id| !game.nodes.iter().any(|node| node.id == *id))
-        {
+        if game.refuses || ids.iter().any(|id| !game.nodes.iter().any(|node| node.id == *id)) {
             return Err(PlayError::backend("the game refused deletion"));
         }
         game.nodes.retain(|node| !ids.contains(&node.id));
@@ -159,9 +151,7 @@ fn playing() -> (EditorSession, SharedGame) {
 /// `session` in Play, its game shared with the test.
 fn playing_with(mut session: EditorSession) -> (EditorSession, SharedGame) {
     let game = SharedGame::default();
-    session
-        .install_play_backend(RunningGame::new(&game))
-        .unwrap();
+    session.install_play_backend(RunningGame::new(&game)).unwrap();
     session.enter_play_mode().unwrap();
     (session, game)
 }
@@ -224,21 +214,12 @@ fn sent(game: &SharedGame) -> Vec<(Uuid, LiveNodeEdit)> {
 /// The game's node `id`.
 fn game_node(game: &SharedGame, id: Uuid) -> NodeData {
     let game = game.lock().unwrap();
-    game.nodes
-        .iter()
-        .find(|node| node.id == id)
-        .unwrap()
-        .clone()
+    game.nodes.iter().find(|node| node.id == id).unwrap().clone()
 }
 
 /// The authored world's node names.
 fn authored(session: &EditorSession) -> Vec<String> {
-    session
-        .snapshot()
-        .nodes
-        .iter()
-        .map(|node| node.name.clone())
-        .collect()
+    session.snapshot().nodes.iter().map(|node| node.name.clone()).collect()
 }
 
 #[test]
@@ -328,11 +309,7 @@ fn the_world_is_not_asked_for_while_no_panel_shows_it() {
 
     session.set_play_world_view(hierarchy_view());
     session.step_play_mode(1).unwrap();
-    assert_eq!(
-        game.lock().unwrap().asked,
-        1,
-        "a shown panel rides on the step"
-    );
+    assert_eq!(game.lock().unwrap().asked, 1, "a shown panel rides on the step");
     session.exit_play_mode().unwrap();
 }
 
@@ -353,11 +330,7 @@ fn a_paused_session_is_asked_only_for_what_the_editor_does_not_hold() {
     }));
     session.sync_play_world().unwrap();
     session.sync_play_world().unwrap();
-    assert_eq!(
-        game.lock().unwrap().asked,
-        2,
-        "a node to inspect is read once"
-    );
+    assert_eq!(game.lock().unwrap().asked, 2, "a node to inspect is read once");
     session.exit_play_mode().unwrap();
 }
 
@@ -385,10 +358,7 @@ fn the_inspector_shows_the_running_values_of_the_node_it_targets() {
         .into_iter()
         .find(|row| row.component == "Light" && row.field_key == "weight")
         .expect("the Inspector shows the Light's weight");
-    assert_eq!(
-        weight.value, "0.250",
-        "the running weight, not the authored one"
-    );
+    assert_eq!(weight.value, "0.250", "the running weight, not the authored one");
     session.exit_play_mode().unwrap();
 }
 
@@ -449,11 +419,7 @@ fn a_node_the_game_created_is_selected_and_edited_in_the_running_game() {
         "the game gets the edited weight"
     );
     let snapshot = session.snapshot();
-    let authored = snapshot
-        .nodes
-        .iter()
-        .map(|node| node.name.as_str())
-        .collect::<Vec<_>>();
+    let authored = snapshot.nodes.iter().map(|node| node.name.as_str()).collect::<Vec<_>>();
     assert_eq!(authored, ["Lamp"], "the authored world is unchanged");
     assert_eq!(snapshot.undo_label, undo, "nothing is recorded");
 
@@ -474,10 +440,7 @@ fn a_node_the_game_created_takes_components_attached_reset_and_removed() {
 
     act(&mut session, InspectorNodeAction::AttachComponent("Fan"));
     assert!(
-        inspector(&session)
-            .rows
-            .iter()
-            .any(|row| row.component == "Fan"),
+        inspector(&session).rows.iter().any(|row| row.component == "Fan"),
         "the Inspector shows the Fan the game took"
     );
     act(&mut session, InspectorNodeAction::ResetComponent("Light"));
@@ -492,11 +455,7 @@ fn a_node_the_game_created_takes_components_attached_reset_and_removed() {
         ]
     );
     assert!(!game_node(&game, bullet).components.contains_key("Fan"));
-    assert_eq!(
-        authored(&session),
-        ["Lamp"],
-        "the authored world is unchanged"
-    );
+    assert_eq!(authored(&session), ["Lamp"], "the authored world is unchanged");
     assert_eq!(session.snapshot().undo_label, undo, "nothing is recorded");
     session.exit_play_mode().unwrap();
 }
@@ -515,17 +474,10 @@ fn a_node_the_game_created_takes_scripts_attached_and_detached() {
 
     assert_eq!(
         sent(&game),
-        [
-            (bullet, LiveNodeEdit::Scripts),
-            (bullet, LiveNodeEdit::Scripts)
-        ]
+        [(bullet, LiveNodeEdit::Scripts), (bullet, LiveNodeEdit::Scripts)]
     );
     assert!(!game_node(&game, bullet).scripts.contains_key("Game.Spin"));
-    assert_eq!(
-        authored(&session),
-        ["Lamp"],
-        "the authored world is unchanged"
-    );
+    assert_eq!(authored(&session), ["Lamp"], "the authored world is unchanged");
     assert_eq!(session.snapshot().undo_label, undo, "nothing is recorded");
     session.exit_play_mode().unwrap();
 }
@@ -539,21 +491,14 @@ fn a_node_the_game_created_is_renamed_in_the_running_game() {
     let undo = session.snapshot().undo_label;
 
     let target = inspector(&session).target;
-    assert!(
-        target.can_rename,
-        "the Inspector offers the running node's name"
-    );
+    assert!(target.can_rename, "the Inspector offers the running node's name");
     let renamed = session.rename_inspector_target(&target.stamp, "Shell");
     assert!(renamed.is_success(), "{renamed:?}");
     session.step_play_mode(1).unwrap();
 
     assert_eq!(sent(&game), [(bullet, LiveNodeEdit::Name)]);
     assert_eq!(hierarchy(&session), ["Lamp", "Shell"]);
-    assert_eq!(
-        authored(&session),
-        ["Lamp"],
-        "the authored world is unchanged"
-    );
+    assert_eq!(authored(&session), ["Lamp"], "the authored world is unchanged");
     assert_eq!(session.snapshot().undo_label, undo, "nothing is recorded");
     session.exit_play_mode().unwrap();
 }
@@ -618,9 +563,6 @@ fn an_edit_the_game_refuses_on_a_node_it_created_says_why_once() {
     let result = session.act_on_inspector_node(&target, InspectorNodeAction::SetActive(false));
 
     assert!(!result.is_success());
-    assert_eq!(
-        result.message,
-        "Running node edit blocked: the game refused the edit"
-    );
+    assert_eq!(result.message, "Running node edit blocked: the game refused the edit");
     session.exit_play_mode().unwrap();
 }

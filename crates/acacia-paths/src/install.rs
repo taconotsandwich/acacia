@@ -94,12 +94,8 @@ impl Bundle {
     pub fn tool(&self, tool: Tool) -> PathBuf {
         match self.kind {
             BundleKind::MacOs => match tool {
-                Tool::Launcher | Tool::Cli | Tool::ImportWorker => {
-                    self.root.join("MacOS").join(tool.base_name())
-                }
-                Tool::Editor | Tool::PlayChild => {
-                    self.helper_executable_dir().join(tool.base_name())
-                }
+                Tool::Launcher | Tool::Cli | Tool::ImportWorker => self.root.join("MacOS").join(tool.base_name()),
+                Tool::Editor | Tool::PlayChild => self.helper_executable_dir().join(tool.base_name()),
             },
             BundleKind::Prefix => self.root.join("bin").join(tool.file_name()),
         }
@@ -121,9 +117,7 @@ impl Bundle {
     }
 
     fn helper_executable_dir(&self) -> PathBuf {
-        self.root
-            .join(MACOS_EDITOR_HELPER_APP)
-            .join("Contents/MacOS")
+        self.root.join(MACOS_EDITOR_HELPER_APP).join("Contents/MacOS")
     }
 
     fn is_installed(&self) -> bool {
@@ -140,10 +134,7 @@ impl Bundle {
         let prefix = parent_named(executable, "bin")
             .and_then(Path::parent)
             .map(|root| Self::prefix(root.to_path_buf()));
-        [helper, app, prefix]
-            .into_iter()
-            .flatten()
-            .find(Self::is_installed)
+        [helper, app, prefix].into_iter().flatten().find(Self::is_installed)
     }
 }
 

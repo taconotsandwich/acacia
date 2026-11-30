@@ -118,11 +118,7 @@ impl RenderFeature for ContactShadowFeature {
                         light_count: lights.contact_count,
                         // Reuse the current opaque profile-usage predicate. The
                         // front mask is unchanged; only thin radiance consumes Y.
-                        padding: [
-                            u32::from(crate::subsurface::profile_usage(world).diffuse),
-                            0,
-                            0,
-                        ],
+                        padding: [u32::from(crate::subsurface::profile_usage(world).diffuse), 0, 0],
                         light_indices: lights.contact_indices,
                     };
                     let uniform = res

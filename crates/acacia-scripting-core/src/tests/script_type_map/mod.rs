@@ -7,12 +7,7 @@ fn make_id(n: u64) -> ScriptTypeId {
 }
 
 fn register(map: &mut ScriptTypeMap, id: u64, name: &str) {
-    map.register(
-        make_id(id),
-        name.to_owned(),
-        LAYOUT_FINGERPRINT,
-        CallbackMask::ALL,
-    );
+    map.register(make_id(id), name.to_owned(), LAYOUT_FINGERPRINT, CallbackMask::ALL);
 }
 
 #[test]
@@ -25,10 +20,7 @@ fn register_and_lookup() {
     assert_eq!(map.type_name(make_id(1)), Some("Player"));
     assert_eq!(map.callback_mask(make_id(1)), Some(CallbackMask::ALL));
     assert_eq!(map.layout_fingerprint(make_id(1)), Some(LAYOUT_FINGERPRINT));
-    assert_eq!(
-        map.iter_script_types().copied().collect::<Vec<_>>(),
-        vec![make_id(1)]
-    );
+    assert_eq!(map.iter_script_types().copied().collect::<Vec<_>>(), vec![make_id(1)]);
 }
 
 #[test]
@@ -38,12 +30,7 @@ fn register_overwrites_dispatch_metadata_and_preserves_storage_metadata() {
     map.set_execution_order(make_id(1), 17);
     map.set_required_components(make_id(1), vec![make_id(2)]);
     map.register_field_blob(make_id(1), 24, 16, 20);
-    map.register(
-        make_id(1),
-        "New".to_owned(),
-        LAYOUT_FINGERPRINT,
-        CallbackMask::NONE,
-    );
+    map.register(make_id(1), "New".to_owned(), LAYOUT_FINGERPRINT, CallbackMask::NONE);
 
     assert_eq!(map.type_name(make_id(1)), Some("New"));
     assert_eq!(map.callback_mask(make_id(1)), Some(CallbackMask::NONE));
@@ -76,10 +63,7 @@ fn runtime_metadata_mutators_store_values() {
     map.set_required_components(make_id(1), vec![make_id(10), make_id(20)]);
 
     assert_eq!(map.execution_order(make_id(1)), -50);
-    assert_eq!(
-        map.required_components(make_id(1)),
-        &[make_id(10), make_id(20)]
-    );
+    assert_eq!(map.required_components(make_id(1)), &[make_id(10), make_id(20)]);
 }
 
 #[test]
@@ -111,11 +95,7 @@ fn dispatch_registration_index_tracks_many_types_and_staged_commit_order() {
 
     map.begin_registration_set();
     for index in (0..TYPE_COUNT).rev() {
-        register(
-            &mut map,
-            index as u64 + 1,
-            &format!("ReloadedScript{index}"),
-        );
+        register(&mut map, index as u64 + 1, &format!("ReloadedScript{index}"));
     }
     assert_eq!(map.dispatch_registration_index(make_id(1)), Some(0));
 
@@ -168,10 +148,7 @@ fn staged_registration_is_atomic_and_abortable() {
     map.set_required_components(make_id(2), vec![make_id(3)]);
     map.set_required_native_components(make_id(2), vec!["acacia.audio.AudioListener3D".into()]);
     map.register_field_blob(make_id(2), 32, 8, 28);
-    assert_eq!(
-        map.registration_info(make_id(2)).unwrap().execution_order,
-        7
-    );
+    assert_eq!(map.registration_info(make_id(2)).unwrap().execution_order, 7);
     map.commit_registration_set();
 
     assert!(!map.is_registered(make_id(1)));

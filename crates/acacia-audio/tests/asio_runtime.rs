@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBackend, AudioClip, AudioClock, AudioConfig, AudioInput, AudioInputOptions, AudioPlugin,
-    AudioState, PlayOptions, PlaybackState, switch_audio_output_device,
+    AudioBackend, AudioClip, AudioClock, AudioConfig, AudioInput, AudioInputOptions, AudioPlugin, AudioState,
+    PlayOptions, PlaybackState, switch_audio_output_device,
 };
 
 #[path = "support/asio_fixture.rs"]
@@ -38,18 +38,14 @@ fn clock_advances(app: &mut App) {
     let before = clock.current_samples();
 
     crate::workloads::wait_until("realtime output clock did not advance", None, || {
-        (clock.current_samples() > before
-            && app.world.resource::<AudioState>().output_format().is_some())
-        .then_some(())
+        (clock.current_samples() > before && app.world.resource::<AudioState>().output_format().is_some()).then_some(())
     });
 }
 
 #[test]
 #[ignore = "requires the SDK ASIO fixture drivers with reset injection"]
 fn duplex_reset_recovers_capture_without_waiting_for_app_frames() {
-    let _test = DRIVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = DRIVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let reset = FixtureControl::new(EVENT);
     let id = std::env::var("ACACIA_ASIO_TEST_FLOAT64_DEVICE").unwrap();
     let mut app = app(id.clone());
@@ -67,11 +63,7 @@ fn duplex_reset_recovers_capture_without_waiting_for_app_frames() {
             },
         )
         .unwrap();
-    let monitor = app
-        .world
-        .resource::<AudioState>()
-        .voice_monitor(voice)
-        .unwrap();
+    let monitor = app.world.resource::<AudioState>().voice_monitor(voice).unwrap();
     let mut capture = app
         .world
         .resource_mut::<AudioInput>()
@@ -100,14 +92,9 @@ fn duplex_reset_recovers_capture_without_waiting_for_app_frames() {
     let captured_before_recovery = capture.position().captured;
 
     crate::workloads::wait_until("ASIO input did not resume after reset", None, || {
-        ((capture.is_capturing()) && (capture.position().captured > captured_before_recovery))
-            .then_some(())
+        ((capture.is_capturing()) && (capture.position().captured > captured_before_recovery)).then_some(())
     });
-    assert!(
-        capture.is_capturing(),
-        "capture was lost: {:?}",
-        capture.error()
-    );
+    assert!(capture.is_capturing(), "capture was lost: {:?}", capture.error());
     let mut pcm = [0.0; 4096];
     while capture.available_frames() > 0 {
         capture.read(&mut pcm).unwrap();
@@ -135,20 +122,14 @@ fn duplex_reset_recovers_capture_without_waiting_for_app_frames() {
 #[test]
 #[ignore = "requires two SDK ASIO fixture drivers"]
 fn switches_asio_drivers_and_restores_output_after_failed_selection() {
-    let _test = DRIVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = DRIVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let first = std::env::var("ACACIA_ASIO_TEST_FIRST_DEVICE").unwrap();
     let second = std::env::var("ACACIA_ASIO_TEST_FLOAT64_DEVICE").unwrap();
     let mut app = app(first);
     clock_advances(&mut app);
     switch_audio_output_device(&mut app.world, Some(&second), Some(AudioBackend::Asio)).unwrap();
     assert_eq!(
-        app.world
-            .resource::<AudioState>()
-            .output_format()
-            .unwrap()
-            .device_id,
+        app.world.resource::<AudioState>().output_format().unwrap().device_id,
         second
     );
     clock_advances(&mut app);
@@ -162,11 +143,7 @@ fn switches_asio_drivers_and_restores_output_after_failed_selection() {
     );
     clock_advances(&mut app);
     assert_eq!(
-        app.world
-            .resource::<AudioState>()
-            .output_format()
-            .unwrap()
-            .device_id,
+        app.world.resource::<AudioState>().output_format().unwrap().device_id,
         second
     );
 }

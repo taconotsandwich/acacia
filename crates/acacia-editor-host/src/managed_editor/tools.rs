@@ -39,10 +39,7 @@ pub struct ToolModifiers {
 
 impl ToolModifiers {
     fn bits(self) -> i32 {
-        i32::from(self.shift)
-            | i32::from(self.control) << 1
-            | i32::from(self.alt) << 2
-            | i32::from(self.meta) << 3
+        i32::from(self.shift) | i32::from(self.control) << 1 | i32::from(self.alt) << 2 | i32::from(self.meta) << 3
     }
 }
 
@@ -77,10 +74,8 @@ pub(crate) fn tool_query(
             .runtime()
             .get_function_pointer(&editor.assembly, BOOTSTRAP_TYPE, callback)
     }?;
-    let request =
-        serde_json::to_vec(request).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
-    let length =
-        i32::try_from(request.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let request = serde_json::to_vec(request).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let length = i32::try_from(request.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     // SAFETY: `request` is live for `length` bytes, and a null result with no
     // capacity only asks for the result size.
     let size = unsafe { invoke(request.as_ptr(), length, std::ptr::null_mut(), 0) };
@@ -137,11 +132,10 @@ pub fn tool_pointer(pointer: &ToolPointer) -> Result<ToolResponse, ManagedEditor
     // SAFETY: `EditorPluginBootstrap.PointerStartupTool` takes the phase,
     // button and modifiers and a pointer to 26 floats, and returns `int`.
     let send: unsafe extern "C" fn(i32, i32, i32, *const f32) -> i32 = unsafe {
-        editor.host.runtime().get_function_pointer(
-            &editor.assembly,
-            BOOTSTRAP_TYPE,
-            "PointerStartupTool",
-        )
+        editor
+            .host
+            .runtime()
+            .get_function_pointer(&editor.assembly, BOOTSTRAP_TYPE, "PointerStartupTool")
     }?;
     let phase = match pointer.phase {
         ToolPointerPhase::Down => 0,
@@ -157,33 +151,21 @@ pub fn tool_pointer(pointer: &ToolPointer) -> Result<ToolResponse, ManagedEditor
     values[8..24].copy_from_slice(&pointer.view_projection);
     values[24..].copy_from_slice(&pointer.view_size);
     // SAFETY: `values` holds the 26 floats the tool reads.
-    let code = unsafe {
-        send(
-            phase,
-            pointer.button as i32,
-            pointer.modifiers.bits(),
-            values.as_ptr(),
-        )
-    };
+    let code = unsafe { send(phase, pointer.button as i32, pointer.modifiers.bits(), values.as_ptr()) };
     editor.response(code)
 }
 
 /// Offer a key to the active tool. `key` is the key's control name, such as
 /// `"Escape"` or `"KeyW"`.
-pub fn tool_key(
-    key: &str,
-    pressed: bool,
-    modifiers: ToolModifiers,
-) -> Result<ToolResponse, ManagedEditorInvokeError> {
+pub fn tool_key(key: &str, pressed: bool, modifiers: ToolModifiers) -> Result<ToolResponse, ManagedEditorInvokeError> {
     let editor = Editor::bind()?;
     // SAFETY: `EditorPluginBootstrap.KeyStartupTool` takes a UTF-8 key name,
     // the pressed flag and the modifiers, and returns `int`.
     let send: unsafe extern "C" fn(*const u8, i32, i32, i32) -> i32 = unsafe {
-        editor.host.runtime().get_function_pointer(
-            &editor.assembly,
-            BOOTSTRAP_TYPE,
-            "KeyStartupTool",
-        )
+        editor
+            .host
+            .runtime()
+            .get_function_pointer(&editor.assembly, BOOTSTRAP_TYPE, "KeyStartupTool")
     }?;
     let bytes = key.as_bytes();
     let length = i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
@@ -199,15 +181,13 @@ pub fn draw_tool(view: &ToolView) -> Result<Vec<ToolShape>, ManagedEditorInvokeE
     // SAFETY: `EditorPluginBootstrap.DrawStartupTool` has the
     // `DrawStartupToolFn` request/result signature.
     let draw: DrawStartupToolFn = unsafe {
-        editor.host.runtime().get_function_pointer(
-            &editor.assembly,
-            BOOTSTRAP_TYPE,
-            "DrawStartupTool",
-        )
+        editor
+            .host
+            .runtime()
+            .get_function_pointer(&editor.assembly, BOOTSTRAP_TYPE, "DrawStartupTool")
     }?;
     let request = serde_json::to_vec(view).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
-    let length =
-        i32::try_from(request.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let length = i32::try_from(request.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     // SAFETY: `request` is live for `length` bytes, and a null result with no
     // capacity only asks for the result size.
     let size = unsafe { draw(request.as_ptr(), length, std::ptr::null_mut(), 0) };
@@ -233,8 +213,7 @@ struct Editor {
 
 impl Editor {
     fn bind() -> Result<Self, ManagedEditorInvokeError> {
-        let directory = super::paths::resolve_dotnet_dir()
-            .ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
+        let directory = super::paths::resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
         let config = required_file_for_invoke(directory.join("Acacia.Editor.runtimeconfig.json"))?;
         let assembly = required_file_for_invoke(directory.join("Acacia.Editor.dll"))?;
         let host = shared_managed_editor_host(&config)?;

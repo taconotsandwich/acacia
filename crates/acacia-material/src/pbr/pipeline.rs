@@ -109,14 +109,7 @@ impl PbrPipelineRes {
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let material_bg_layout = PbrMaterial::bind_group_layout(gpu, bind_groups);
-        Self::build(
-            gpu,
-            shaders,
-            bind_groups,
-            layouts,
-            material_bg_layout,
-            target_settings,
-        )
+        Self::build(gpu, shaders, bind_groups, layouts, material_bg_layout, target_settings)
     }
 
     /// These pipelines rebuilt for the targets of `target_settings`. They
@@ -138,14 +131,7 @@ impl PbrPipelineRes {
         let material_bg_layout = self.material_bg_layout;
         // The stale pipelines go before their replacements are built.
         drop(self);
-        Self::build(
-            gpu,
-            shaders,
-            bind_groups,
-            layouts,
-            material_bg_layout,
-            target_settings,
-        )
+        Self::build(gpu, shaders, bind_groups, layouts, material_bg_layout, target_settings)
     }
 
     fn build(
@@ -170,11 +156,8 @@ impl PbrPipelineRes {
         let coverage = (sample_count > 1).then_some("ALPHA_TO_COVERAGE");
         let module = |label: &'static str, defines: &[&str]| {
             let defines = defines.iter().copied().chain(coverage);
-            let package = crate::shader_package::variant(
-                shaders,
-                "pbr_gbuffer",
-                defines.map(str::to_string).collect(),
-            )?;
+            let package =
+                crate::shader_package::variant(shaders, "pbr_gbuffer", defines.map(str::to_string).collect())?;
             let module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
                 label: Some(label),
                 package: &package,
@@ -194,19 +177,18 @@ impl PbrPipelineRes {
         let forward_lighting = layouts.lighting.variant(gpu, 10, false);
         let opaque_lighting = layouts.lighting.variant(gpu, 10, true);
         let transmissive_lighting = layouts.lighting.variant(gpu, 11, false);
-        let shadowed = if LightingVariant::Shadowed == forward_lighting
-            || LightingVariant::Shadowed == transmissive_lighting
-        {
-            Some([
-                module("pbr_forward_shader_shadows", &["HAS_SHADOWS"])?,
-                module(
-                    "pbr_forward_shader_shadows_crossfade",
-                    &["HAS_SHADOWS", "LOD_CROSSFADE"],
-                )?,
-            ])
-        } else {
-            None
-        };
+        let shadowed =
+            if LightingVariant::Shadowed == forward_lighting || LightingVariant::Shadowed == transmissive_lighting {
+                Some([
+                    module("pbr_forward_shader_shadows", &["HAS_SHADOWS"])?,
+                    module(
+                        "pbr_forward_shader_shadows_crossfade",
+                        &["HAS_SHADOWS", "LOD_CROSSFADE"],
+                    )?,
+                ])
+            } else {
+                None
+            };
         let modules = |variant| match (&shadowed, variant) {
             (Some(shadowed), LightingVariant::Shadowed) => [&shadowed[0], &shadowed[1]],
             _ => [&plain[0], &plain[1]],
@@ -236,16 +218,14 @@ impl PbrPipelineRes {
         } else {
             None
         };
-        let opaque_modules = reflected_modules.as_ref().map_or_else(
-            || modules(opaque_lighting),
-            |modules| [&modules[0], &modules[1]],
-        );
+        let opaque_modules = reflected_modules
+            .as_ref()
+            .map_or_else(|| modules(opaque_lighting), |modules| [&modules[0], &modules[1]]);
 
-        let empty_layout =
-            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("empty"),
-                entries: &[],
-            })?;
+        let empty_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+            label: Some("empty"),
+            entries: &[],
+        })?;
 
         let empty_bg = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("empty"),
@@ -278,8 +258,7 @@ impl PbrPipelineRes {
         let mut scene_color_entries = vec![
             acacia_gpu::api::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: acacia_gpu::api::ShaderStages::VERTEX
-                    | acacia_gpu::api::ShaderStages::FRAGMENT,
+                visibility: acacia_gpu::api::ShaderStages::VERTEX | acacia_gpu::api::ShaderStages::FRAGMENT,
                 ty: acacia_gpu::api::BindingType::Buffer {
                     ty: acacia_gpu::api::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
@@ -300,9 +279,7 @@ impl PbrPipelineRes {
             acacia_gpu::api::BindGroupLayoutEntry {
                 binding: 2,
                 visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                ty: acacia_gpu::api::BindingType::Sampler(
-                    acacia_gpu::api::SamplerBindingType::Filtering,
-                ),
+                ty: acacia_gpu::api::BindingType::Sampler(acacia_gpu::api::SamplerBindingType::Filtering),
                 count: None,
             },
             acacia_gpu::api::BindGroupLayoutEntry {
@@ -317,11 +294,10 @@ impl PbrPipelineRes {
             },
         ];
         scene_color_entries.extend(crate::vertex_media::entries().into_iter().skip(1));
-        let scene_color_bg_layout =
-            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("pbr_scene_color_bgl"),
-                entries: &scene_color_entries,
-            })?;
+        let scene_color_bg_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+            label: Some("pbr_scene_color_bgl"),
+            entries: &scene_color_entries,
+        })?;
         let transmissive_pipeline_layout = crate::binding_layouts::GeometryLayouts {
             camera: &scene_color_bg_layout,
             scene: bind_groups.get_layout(layouts.lighting.layout(transmissive_lighting))?,
@@ -399,15 +375,7 @@ impl PbrPipelineRes {
             let back = Some(acacia_gpu::api::Face::Back);
             let variant = |suffix: &str, module, cull_mode| {
                 let label = format!("{label}{suffix}");
-                make(
-                    &label,
-                    layout,
-                    module,
-                    entry_point,
-                    targets,
-                    depth,
-                    cull_mode,
-                )
+                make(&label, layout, module, entry_point, targets, depth, cull_mode)
             };
             Ok::<_, acacia_gpu::GpuError>([
                 variant("", module, back)?,
@@ -451,12 +419,7 @@ impl PbrPipelineRes {
         ];
         let less = acacia_gpu::api::CompareFunction::Less;
 
-        let [
-            gbuffer,
-            gbuffer_fade,
-            gbuffer_two_sided,
-            gbuffer_fade_two_sided,
-        ] = family(
+        let [gbuffer, gbuffer_fade, gbuffer_two_sided, gbuffer_fade_two_sided] = family(
             "pbr_gbuffer_opaque",
             &pipeline_layout,
             [&plain[0], &plain[1]],
@@ -473,12 +436,7 @@ impl PbrPipelineRes {
             (false, less),
         )?;
         // Equal passes, for the geometry the depth-normal prepass drew first.
-        let [
-            forward,
-            forward_fade,
-            forward_two_sided,
-            forward_fade_two_sided,
-        ] = family(
+        let [forward, forward_fade, forward_two_sided, forward_fade_two_sided] = family(
             "pbr_forward_opaque",
             &forward_pipeline_layout,
             opaque_modules,

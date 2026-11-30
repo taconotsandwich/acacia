@@ -9,20 +9,10 @@ pub struct RawResponse {
     pub body: Vec<u8>,
 }
 
-pub fn request(
-    address: SocketAddr,
-    method: &str,
-    target: &str,
-    headers: &[(&str, &str)],
-    body: &[u8],
-) -> RawResponse {
+pub fn request(address: SocketAddr, method: &str, target: &str, headers: &[(&str, &str)], body: &[u8]) -> RawResponse {
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(2)).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(3)))
-        .unwrap();
-    stream
-        .set_write_timeout(Some(Duration::from_secs(3)))
-        .unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+    stream.set_write_timeout(Some(Duration::from_secs(3))).unwrap();
     write!(
         stream,
         "{method} {target} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\nContent-Length: {}\r\n",
@@ -52,17 +42,11 @@ pub fn request(
     let mut body = response[header_end + 4..].to_vec();
     if headers.lines().any(|line| {
         line.eq_ignore_ascii_case("transfer-encoding: chunked")
-            || line
-                .to_ascii_lowercase()
-                .starts_with("transfer-encoding: chunked")
+            || line.to_ascii_lowercase().starts_with("transfer-encoding: chunked")
     }) {
         body = decode_chunked(&body);
     }
-    RawResponse {
-        status,
-        headers,
-        body,
-    }
+    RawResponse { status, headers, body }
 }
 
 fn decode_chunked(input: &[u8]) -> Vec<u8> {

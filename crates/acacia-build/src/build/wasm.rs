@@ -9,11 +9,7 @@ const REQUIRED_WEB_ENTRY_EXPORT: &str = "acacia_runtime_run_web";
 #[path = "wasm/audio_thread.rs"]
 mod audio_thread;
 
-pub(super) fn run_wasm_bindgen(
-    ctx: &BuildContext,
-    wasm_path: &Path,
-    out_dir: &Path,
-) -> Result<(), CliError> {
+pub(super) fn run_wasm_bindgen(ctx: &BuildContext, wasm_path: &Path, out_dir: &Path) -> Result<(), CliError> {
     let bindgen = resolve_wasm_bindgen_cli(ctx)?;
     let mut command = std::process::Command::new(&bindgen);
     command
@@ -44,22 +40,15 @@ pub(super) fn run_wasm_bindgen(
 }
 
 fn require_web_entry_export(wasm_path: &Path) -> Result<(), CliError> {
-    let bytes = std::fs::read(wasm_path).map_err(|error| {
-        CliError::Other(format!(
-            "failed to read web artifact {}: {error}",
-            wasm_path.display()
-        ))
-    })?;
+    let bytes = std::fs::read(wasm_path)
+        .map_err(|error| CliError::Other(format!("failed to read web artifact {}: {error}", wasm_path.display())))?;
     let exports = wasm_function_exports(&bytes).map_err(|error| {
         CliError::Other(format!(
             "failed to inspect web artifact {}: {error}",
             wasm_path.display()
         ))
     })?;
-    if exports
-        .iter()
-        .any(|export| export == REQUIRED_WEB_ENTRY_EXPORT)
-    {
+    if exports.iter().any(|export| export == REQUIRED_WEB_ENTRY_EXPORT) {
         return Ok(());
     }
     Err(CliError::Other(format!(
@@ -168,21 +157,14 @@ fn wasm_bindgen_profile_args(profile: BuildProfile) -> &'static [&'static str] {
 
 fn resolve_wasm_bindgen_cli(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     let version = locked_wasm_bindgen_version()?;
-    let root = ctx
-        .cache_dir
-        .join("tools")
-        .join("wasm-bindgen")
-        .join(&version);
+    let root = ctx.cache_dir.join("tools").join("wasm-bindgen").join(&version);
     let binary = root.join("bin").join(wasm_bindgen_binary_name());
     let _lock = lock_wasm_bindgen_install(ctx, &root)?;
     if wasm_bindgen_binary_matches(ctx, &binary, &version)? {
         return Ok(binary);
     }
 
-    eprintln!(
-        "  installing wasm-bindgen-cli {version} into {}",
-        root.display()
-    );
+    eprintln!("  installing wasm-bindgen-cli {version} into {}", root.display());
     std::fs::create_dir_all(&root)?;
     let mut command = install_command(&workspace_root(), &root, &version)?;
     let output = ctx.run_command(&mut command, "install wasm-bindgen-cli")?;
@@ -211,10 +193,7 @@ fn wasm_bindgen_binary_name() -> &'static str {
     }
 }
 
-fn lock_wasm_bindgen_install(
-    ctx: &BuildContext,
-    root: &Path,
-) -> Result<acacia_file_lock::FileLock, CliError> {
+fn lock_wasm_bindgen_install(ctx: &BuildContext, root: &Path) -> Result<acacia_file_lock::FileLock, CliError> {
     let should_cancel = || {
         ctx.process_cancellation
             .as_ref()
@@ -240,11 +219,7 @@ fn lock_wasm_bindgen_install(
     )?)
 }
 
-fn wasm_bindgen_binary_matches(
-    ctx: &BuildContext,
-    binary: &Path,
-    version: &str,
-) -> Result<bool, CliError> {
+fn wasm_bindgen_binary_matches(ctx: &BuildContext, binary: &Path, version: &str) -> Result<bool, CliError> {
     if !binary.is_file() {
         return Ok(false);
     }
@@ -295,11 +270,7 @@ pub(super) fn locked_wasm_bindgen_version_from_str(lock_text: &str) -> Result<St
 #[path = "../tests/build/wasm/mod.rs"]
 mod tests;
 
-fn install_command(
-    engine_root: &Path,
-    root: &Path,
-    version: &str,
-) -> Result<std::process::Command, CliError> {
+fn install_command(engine_root: &Path, root: &Path, version: &str) -> Result<std::process::Command, CliError> {
     let mut command = std::process::Command::new("cargo");
     command
         .arg("install")
@@ -310,8 +281,7 @@ fn install_command(
         .arg(root)
         .arg("--locked");
     super::cargo_jobs::apply_cargo_build_settings(&mut command);
-    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
-        .map_err(CliError::Other)?;
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root).map_err(CliError::Other)?;
     Ok(command)
 }
 

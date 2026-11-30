@@ -52,11 +52,7 @@ pub(crate) trait ComponentColumn: sealed::Sealed + Send + Sync {
     /// the ids or concrete column implementations differ.
     fn move_to(&mut self, index: usize, destination: &mut dyn ComponentColumn);
     fn push_boxed(&mut self, value: Box<dyn Any + Send + Sync>);
-    fn swap_boxed(
-        &mut self,
-        row: usize,
-        value: Box<dyn Any + Send + Sync>,
-    ) -> Box<dyn Any + Send + Sync>;
+    fn swap_boxed(&mut self, row: usize, value: Box<dyn Any + Send + Sync>) -> Box<dyn Any + Send + Sync>;
 
     fn as_any(&self) -> &dyn Any;
     fn as_any_mut(&mut self) -> &mut dyn Any;
@@ -157,9 +153,7 @@ impl<T: Send + Sync + 'static> ComponentColumn for TypedColumn<T> {
     }
 
     fn row_any_mut(&mut self, index: usize) -> Option<&mut dyn Any> {
-        self.values
-            .get_mut(index)
-            .map(|value| value as &mut dyn Any)
+        self.values.get_mut(index).map(|value| value as &mut dyn Any)
     }
 
     fn swap_remove_forget(&mut self, index: usize) {
@@ -190,26 +184,16 @@ impl<T: Send + Sync + 'static> ComponentColumn for TypedColumn<T> {
     }
 
     fn push_boxed(&mut self, value: Box<dyn Any + Send + Sync>) {
-        let value = value.downcast::<T>().unwrap_or_else(|_| {
-            panic!(
-                "boxed component value does not contain {}",
-                type_name::<T>()
-            )
-        });
+        let value = value
+            .downcast::<T>()
+            .unwrap_or_else(|_| panic!("boxed component value does not contain {}", type_name::<T>()));
         self.values.push(*value);
     }
 
-    fn swap_boxed(
-        &mut self,
-        row: usize,
-        value: Box<dyn Any + Send + Sync>,
-    ) -> Box<dyn Any + Send + Sync> {
-        let value = value.downcast::<T>().unwrap_or_else(|_| {
-            panic!(
-                "boxed component value does not contain {}",
-                type_name::<T>()
-            )
-        });
+    fn swap_boxed(&mut self, row: usize, value: Box<dyn Any + Send + Sync>) -> Box<dyn Any + Send + Sync> {
+        let value = value
+            .downcast::<T>()
+            .unwrap_or_else(|_| panic!("boxed component value does not contain {}", type_name::<T>()));
         Box::new(mem::replace(&mut self.values[row], *value))
     }
 
@@ -368,9 +352,7 @@ impl ColumnRegistration {
         drop_fn: Option<DropFn>,
         clone_fn: Option<CloneFn>,
     ) -> Self {
-        let cloner = clone_fn
-            .is_some()
-            .then_some(clone_raw_column as ColumnCloner);
+        let cloner = clone_fn.is_some().then_some(clone_raw_column as ColumnCloner);
         let row_cloner = clone_fn.is_some().then_some(clone_raw_row as RowCloner);
         Self {
             enableable: false,
@@ -404,8 +386,7 @@ impl ColumnRegistration {
     }
 
     pub(crate) fn clone_column(&self, column: &OwnedColumn) -> OwnedColumn {
-        self.cloner
-            .expect("component column was not registered as clonable")(column)
+        self.cloner.expect("component column was not registered as clonable")(column)
     }
 
     pub(crate) fn clone_row(&self, column: &OwnedColumn, row: usize) -> Option<OwnedValue> {
@@ -440,10 +421,7 @@ fn clone_raw_column(column: &OwnedColumn) -> OwnedColumn {
     OwnedColumn::new(Box::new(column.clone_from()))
 }
 
-fn clone_typed_row<T: Clone + Send + Sync + 'static>(
-    column: &OwnedColumn,
-    row: usize,
-) -> OwnedValue {
+fn clone_typed_row<T: Clone + Send + Sync + 'static>(column: &OwnedColumn, row: usize) -> OwnedValue {
     let values = column
         .get()
         .as_any()

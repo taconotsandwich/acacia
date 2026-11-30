@@ -107,16 +107,10 @@ impl Plugin for VfxPlugin {
             .add_system_to_set(Phase::Update, PARTICLE_BUDGET_SET, vfx_budget_begin_frame);
 
         // The budget reset must run before the simulate systems draw it down.
-        app.schedule.configure_set_order(
-            Phase::Update,
-            PARTICLE_BUDGET_SET,
-            PARTICLE_BUDGET_ACCOUNT_SET,
-        );
-        app.schedule.configure_set_order(
-            Phase::Update,
-            PARTICLE_BUDGET_ACCOUNT_SET,
-            PARTICLE_SIMULATE_SET,
-        );
+        app.schedule
+            .configure_set_order(Phase::Update, PARTICLE_BUDGET_SET, PARTICLE_BUDGET_ACCOUNT_SET);
+        app.schedule
+            .configure_set_order(Phase::Update, PARTICLE_BUDGET_ACCOUNT_SET, PARTICLE_SIMULATE_SET);
     }
 }
 
@@ -161,23 +155,14 @@ impl Plugin for VfxRenderPlugin {
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
             pipeline.add_feature(Box::new(billboard));
         } else {
-            tracing::warn!(
-                "VfxRenderPlugin: RenderPipeline resource missing; vfx render feature not registered"
-            );
+            tracing::warn!("VfxRenderPlugin: RenderPipeline resource missing; vfx render feature not registered");
         }
-        if app
-            .world
-            .get_resource::<acacia_render::CameraRenderers>()
-            .is_none()
-        {
+        if app.world.get_resource::<acacia_render::CameraRenderers>().is_none() {
             app.add_resource(acacia_render::CameraRenderers::default());
         }
         app.world
             .resource_mut::<acacia_render::CameraRenderers>()
-            .register_kind_initializer(
-                acacia_render::CameraSourceKind::Camera2D,
-                insert_camera2d_vfx,
-            );
+            .register_kind_initializer(acacia_render::CameraSourceKind::Camera2D, insert_camera2d_vfx);
         // Includes the GPU executor (PreRender), a no-op without a GPU.
         register_vfx_render_systems(app);
     }

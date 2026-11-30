@@ -1,9 +1,8 @@
 use acacia_loader::catalog::GroupId;
 use acacia_scripting_core::abi::{ArgError, IdOut, Out, copy_truncating, query_out_slice, utf8};
 use acacia_scripting_core::assets::{
-    AssetOpError, dispose_group, group_error_at, group_error_count, group_failed_count,
-    group_has_failed, group_is_complete, group_loaded_count, group_total_count, load_group,
-    load_label, preload_label,
+    AssetOpError, dispose_group, group_error_at, group_error_count, group_failed_count, group_has_failed,
+    group_is_complete, group_loaded_count, group_total_count, load_group, load_label, preload_label,
 };
 use acacia_scripting_core::{StatusCode, report};
 
@@ -104,11 +103,7 @@ pub extern "C" fn acacia_group_error_count(handle: u64) -> i32 {
 /// Copy the failed asset ID for a group error into a 16-byte UUID buffer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_group_error_id(
-    handle: u64,
-    index: i32,
-    out_asset_id_ptr: IdOut<'_>,
-) -> StatusCode {
+pub extern "C" fn acacia_group_error_id(handle: u64, index: i32, out_asset_id_ptr: IdOut<'_>) -> StatusCode {
     if out_asset_id_ptr.is_null() {
         return report("out_asset_id_ptr", ArgError::Null { len: None });
     }
@@ -133,12 +128,7 @@ pub extern "C" fn acacia_group_error_id(
 /// `out_ptr` is null or points to `out_len` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_group_error_message(
-    handle: u64,
-    index: i32,
-    out_ptr: *mut u8,
-    out_len: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_group_error_message(handle: u64, index: i32, out_ptr: *mut u8, out_len: i32) -> i32 {
     // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
     let out = match unsafe { query_out_slice(out_ptr, out_len) } {
         Ok(out) => out,

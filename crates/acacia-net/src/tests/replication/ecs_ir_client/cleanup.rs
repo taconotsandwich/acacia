@@ -7,12 +7,7 @@ fn reset_despawns_reserved_entity_before_first_snapshot() {
     fixture
         .world
         .resource_mut::<NetworkEntityMappings>()
-        .reserve(
-            fixture.peer,
-            fixture.network_id,
-            entity,
-            InboundEntityDomain::EcsIr,
-        )
+        .reserve(fixture.peer, fixture.network_id, entity, InboundEntityDomain::EcsIr)
         .unwrap();
     assert_eq!(fixture.client.last_applied(fixture.peer), None);
     assert_eq!(fixture.client.reset(&mut fixture.world).unwrap(), 1);
@@ -28,13 +23,9 @@ fn reset_joins_despawns_then_publishes_a_postcommit_epoch() {
     impl Resource for ObservedStorageEpochs {}
 
     fn observe_entity_removal(world: &mut World, _: Entity) {
-        let revision = acacia_scripting_core::script_mutation::
-            advance_or_join_script_storage_mutation_publication(world)
-            .unwrap();
-        world
-            .resource_mut::<ObservedStorageEpochs>()
-            .0
-            .push(revision.get());
+        let revision =
+            acacia_scripting_core::script_mutation::advance_or_join_script_storage_mutation_publication(world).unwrap();
+        world.resource_mut::<ObservedStorageEpochs>().0.push(revision.get());
     }
 
     let mut fixture = Fixture::new();
@@ -44,32 +35,16 @@ fn reset_joins_despawns_then_publishes_a_postcommit_epoch() {
     fixture
         .world
         .resource_mut::<NetworkEntityMappings>()
-        .reserve(
-            fixture.peer,
-            fixture.network_id,
-            first,
-            InboundEntityDomain::EcsIr,
-        )
+        .reserve(fixture.peer, fixture.network_id, first, InboundEntityDomain::EcsIr)
         .unwrap();
     fixture
         .world
         .resource_mut::<NetworkEntityMappings>()
-        .reserve(
-            fixture.peer,
-            second_network_id,
-            second,
-            InboundEntityDomain::EcsIr,
-        )
+        .reserve(fixture.peer, second_network_id, second, InboundEntityDomain::EcsIr)
         .unwrap();
-    fixture
-        .world
-        .insert_resource(ObservedStorageEpochs::default());
-    fixture
-        .world
-        .register_despawn_observer(observe_entity_removal);
-    fixture
-        .world
-        .insert_resource(ScriptTeardownObserverInstalled);
+    fixture.world.insert_resource(ObservedStorageEpochs::default());
+    fixture.world.register_despawn_observer(observe_entity_removal);
+    fixture.world.insert_resource(ScriptTeardownObserverInstalled);
 
     assert_eq!(fixture.client.reset(&mut fixture.world).unwrap(), 2);
     assert!(!fixture.world.is_alive(first));
@@ -91,14 +66,10 @@ fn reset_uses_installed_observer_without_double_firing_and_reaches_zero_budget()
     let entity = fixture.install_managed_lifecycle();
     fixture.world.register_despawn_observer(|world, entity| {
         fire_entity_script_teardown(world, entity);
-        world
-            .resource_mut::<ManagedScriptStore>()
-            .remove_entity(entity);
+        world.resource_mut::<ManagedScriptStore>().remove_entity(entity);
         fire_entity_reference_teardown(world, entity).unwrap();
     });
-    fixture
-        .world
-        .insert_resource(ScriptTeardownObserverInstalled);
+    fixture.world.insert_resource(ScriptTeardownObserverInstalled);
     assert_eq!(fixture.client.reference_mapping_count, 1);
     assert_eq!(fixture.client.reset(&mut fixture.world).unwrap(), 1);
     assert!(!fixture.world.is_alive(entity));
@@ -111,9 +82,7 @@ fn reset_uses_installed_observer_without_double_firing_and_reaches_zero_budget()
 fn ecs_ir_spawn_reuses_component_entity_and_clear_preserves_component_domain() {
     let mut fixture = ReferenceFixture::new();
     let entity = fixture.world.spawn();
-    fixture
-        .world
-        .add_component(entity, ComponentDomainMarker(41));
+    fixture.world.add_component(entity, ComponentDomainMarker(41));
     fixture
         .world
         .resource_mut::<NetworkEntityMappings>()
@@ -138,11 +107,7 @@ fn ecs_ir_spawn_reuses_component_entity_and_clear_preserves_component_domain() {
         Ok(Some(entity))
     );
     assert_eq!(fixture.world.resource::<NetworkEntityMappings>().len(), 1);
-    assert!(has_managed_script(
-        &fixture.world,
-        entity,
-        REFERENCE_SCRIPT_A
-    ));
+    assert!(has_managed_script(&fixture.world, entity, REFERENCE_SCRIPT_A));
     assert_eq!(
         fixture
             .world
@@ -151,32 +116,14 @@ fn ecs_ir_spawn_reuses_component_entity_and_clear_preserves_component_domain() {
         Some(1)
     );
 
-    assert_eq!(
-        fixture
-            .client
-            .clear_peer(&mut fixture.world, fixture.peer)
-            .unwrap(),
-        1
-    );
+    assert_eq!(fixture.client.clear_peer(&mut fixture.world, fixture.peer).unwrap(), 1);
     assert!(fixture.world.is_alive(entity));
     assert_eq!(
-        *fixture
-            .world
-            .get_component::<ComponentDomainMarker>(entity)
-            .unwrap(),
+        *fixture.world.get_component::<ComponentDomainMarker>(entity).unwrap(),
         ComponentDomainMarker(41)
     );
-    assert!(!has_managed_script(
-        &fixture.world,
-        entity,
-        REFERENCE_SCRIPT_A
-    ));
-    assert!(
-        fixture
-            .world
-            .get_component::<ScriptReferenceTable>(entity)
-            .is_none()
-    );
+    assert!(!has_managed_script(&fixture.world, entity, REFERENCE_SCRIPT_A));
+    assert!(fixture.world.get_component::<ScriptReferenceTable>(entity).is_none());
     assert!(
         fixture
             .world
@@ -184,19 +131,10 @@ fn ecs_ir_spawn_reuses_component_entity_and_clear_preserves_component_domain() {
             .dynamic_fields(entity)
             .is_none()
     );
-    assert!(
-        fixture
-            .world
-            .get_component::<PendingScriptFields>(entity)
-            .is_none()
-    );
+    assert!(fixture.world.get_component::<PendingScriptFields>(entity).is_none());
     let mappings = fixture.world.resource::<NetworkEntityMappings>();
     assert_eq!(
-        mappings.inbound_state(
-            fixture.peer,
-            fixture.network_id,
-            InboundEntityDomain::Components,
-        ),
+        mappings.inbound_state(fixture.peer, fixture.network_id, InboundEntityDomain::Components,),
         Ok(Some(InboundEntityLeaseState::Active))
     );
     assert_eq!(
@@ -207,11 +145,7 @@ fn ecs_ir_spawn_reuses_component_entity_and_clear_preserves_component_domain() {
     let release = fixture
         .world
         .resource_mut::<NetworkEntityMappings>()
-        .release_inbound(
-            fixture.peer,
-            fixture.network_id,
-            InboundEntityDomain::Components,
-        )
+        .release_inbound(fixture.peer, fixture.network_id, InboundEntityDomain::Components)
         .unwrap();
     assert!(release.physical_removed);
     assert!(fixture.world.despawn(entity));

@@ -44,16 +44,8 @@ fn entity_trajectory_is_expressed_in_the_current_entity_frame() {
 
         let trajectory = entity_trajectory(&[0.5, 1.0], Some(current), Some(previous), DT, None);
 
-        assert!(
-            trajectory[0]
-                .position
-                .abs_diff_eq(Vec2::new(0.0, 1.0), 1e-5)
-        );
-        assert!(
-            trajectory[1]
-                .position
-                .abs_diff_eq(Vec2::new(0.0, 2.0), 1e-5)
-        );
+        assert!(trajectory[0].position.abs_diff_eq(Vec2::new(0.0, 1.0), 1e-5));
+        assert!(trajectory[1].position.abs_diff_eq(Vec2::new(0.0, 2.0), 1e-5));
         for point in &trajectory {
             assert!(point.facing.abs_diff_eq(Vec2::Y, 1e-5), "{point:?}");
         }
@@ -67,17 +59,9 @@ fn entity_trajectory_extrapolates_turns_along_an_arc() {
 
     let trajectory = entity_trajectory(&[FRAC_PI_2, PI], current, previous, DT, None);
 
-    assert!(
-        trajectory[0]
-            .position
-            .abs_diff_eq(Vec2::new(1.0, 1.0), 1e-4)
-    );
+    assert!(trajectory[0].position.abs_diff_eq(Vec2::new(1.0, 1.0), 1e-4));
     assert!(trajectory[0].facing.abs_diff_eq(Vec2::X, 1e-4));
-    assert!(
-        trajectory[1]
-            .position
-            .abs_diff_eq(Vec2::new(2.0, 0.0), 1e-4)
-    );
+    assert!(trajectory[1].position.abs_diff_eq(Vec2::new(2.0, 0.0), 1e-4));
     assert!(trajectory[1].facing.abs_diff_eq(-Vec2::Y, 1e-4));
 }
 
@@ -103,18 +87,11 @@ fn entity_trajectory_without_motion_history_stands_still() {
 fn samples_follow_the_given_times() {
     let (current, previous) = moving(Vec2::new(0.0, 2.0));
     for steering in [None, steer(Some(Vec2::X), Some(Vec2::X))] {
-        assert_eq!(
-            entity_trajectory(&[0.5], current, previous, DT, steering).len(),
-            1
-        );
+        assert_eq!(entity_trajectory(&[0.5], current, previous, DT, steering).len(), 1);
         assert!(entity_trajectory(&[], current, previous, DT, steering).is_empty());
     }
     let trajectory = entity_trajectory(&[0.5], current, previous, DT, None);
-    assert!(
-        trajectory[0]
-            .position
-            .abs_diff_eq(Vec2::new(0.0, 1.0), 1e-5)
-    );
+    assert!(trajectory[0].position.abs_diff_eq(Vec2::new(0.0, 1.0), 1e-5));
 }
 
 #[test]
@@ -183,19 +160,12 @@ fn without_a_facing_request_the_entity_turns_toward_the_requested_velocity() {
     let times = [HALF_LIFE, 20.0 * HALF_LIFE];
     // A facing request without a direction is no facing request.
     for facing in [None, Some(Vec2::ZERO)] {
-        let trajectory =
-            entity_trajectory(&times, entity, previous, DT, steer(Some(desired), facing));
+        let trajectory = entity_trajectory(&times, entity, previous, DT, steer(Some(desired), facing));
         assert!((yaw(trajectory[0].facing) + FRAC_PI_4).abs() < 1e-5);
         assert!(trajectory[1].facing.abs_diff_eq(-Vec2::X, 1e-4));
     }
     // A facing request wins over the velocity's direction.
-    let trajectory = entity_trajectory(
-        &times,
-        entity,
-        previous,
-        DT,
-        steer(Some(desired), Some(Vec2::X)),
-    );
+    let trajectory = entity_trajectory(&times, entity, previous, DT, steer(Some(desired), Some(Vec2::X)));
     assert!(trajectory[1].facing.abs_diff_eq(Vec2::X, 1e-4));
 }
 
@@ -212,11 +182,7 @@ fn a_stop_request_brakes_along_the_current_heading() {
         assert_eq!(stopping.facing, free.facing);
     }
     // It comes to rest (current speed) * half-life / ln 2 along its current heading.
-    assert!(
-        stopping[1]
-            .position
-            .abs_diff_eq(Vec2::Y * HALF_LIFE / LN_2, 1e-4)
-    );
+    assert!(stopping[1].position.abs_diff_eq(Vec2::Y * HALF_LIFE / LN_2, 1e-4));
 }
 
 #[test]

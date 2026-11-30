@@ -9,8 +9,8 @@ use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
 use crate::viewport_contract::{
-    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView,
-    TransformValues, ViewportDebugStats, ViewportViewMode,
+    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView, TransformValues,
+    ViewportDebugStats, ViewportViewMode,
 };
 use crate::world_view::{FrameOverride, WorldView, WorldViewConfiguration};
 
@@ -243,8 +243,7 @@ impl WorldView for TestWorldView {
     }
 
     fn ray_at(&self, x: f32, y: f32) -> ([f32; 3], [f32; 3]) {
-        self.pointer_ray
-            .map_or(([0.0; 3], [0.0; 3]), |ray| ray(x, y))
+        self.pointer_ray.map_or(([0.0; 3], [0.0; 3]), |ray| ray(x, y))
     }
 
     fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), String> {
@@ -327,12 +326,7 @@ impl WorldView for TestWorldView {
         self.profiling = on;
     }
 
-    fn set_screen_camera_preview_target(
-        &mut self,
-        _width: u32,
-        _height: u32,
-        _scale_factor: f64,
-    ) -> bool {
+    fn set_screen_camera_preview_target(&mut self, _width: u32, _height: u32, _scale_factor: f64) -> bool {
         false
     }
 
@@ -348,12 +342,7 @@ impl WorldView for TestWorldView {
         self.mode = mode;
     }
 
-    fn show_preview_markers(
-        &mut self,
-        _markers: &acacia_editor::package::PreviewMarkers,
-        _frame: bool,
-    ) {
-    }
+    fn show_preview_markers(&mut self, _markers: &acacia_editor::package::PreviewMarkers, _frame: bool) {}
 
     fn shows_ring_frame(&self, _ring: &FrameRing) -> bool {
         false
@@ -431,14 +420,13 @@ impl WorldView for TestWorldView {
 }
 
 #[cfg(test)]
-const TEST_WORLD_VIEW: crate::world_view::factory::WorldViewFactory =
-    crate::world_view::factory::WorldViewFactory {
-        package: "acacia-editor",
-        headless: |width, height| Box::new(TestWorldView::new(width, height)),
-        offscreen: || Err(crate::render_coordinator::NO_WORLD_VIEW.into()),
-        app: authoring_app,
-        compile_renderer: |_| Ok(None),
-    };
+const TEST_WORLD_VIEW: crate::world_view::factory::WorldViewFactory = crate::world_view::factory::WorldViewFactory {
+    package: "acacia-editor",
+    headless: |width, height| Box::new(TestWorldView::new(width, height)),
+    offscreen: || Err(crate::render_coordinator::NO_WORLD_VIEW.into()),
+    app: authoring_app,
+    compile_renderer: |_| Ok(None),
+};
 
 #[cfg(test)]
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {

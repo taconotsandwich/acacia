@@ -30,8 +30,8 @@ pub(super) struct EventVoice {
     pub layer_playback_rate: f32,
     /// Index into the layers of a layered instrument, when this voice plays one.
     pub layer: Option<u8>,
-    pub sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
-        acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+    pub sends:
+        [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub modulators: [Option<acacia_audio_voice::voice::modulation::control::ModulatorSlot>;
         acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     pub id: VoiceId,
@@ -47,16 +47,14 @@ pub(super) struct EventVoice {
 }
 
 pub struct EventInstance {
-    pub(super) bank_leases:
-        acacia_audio_core::memory::buffer::DspBuffer<Arc<acacia_audio_device::AudioBankLease>>,
+    pub(super) bank_leases: acacia_audio_core::memory::buffer::DspBuffer<Arc<acacia_audio_device::AudioBankLease>>,
     pub(super) listeners: Option<acacia_audio_spatial::spatial::listeners::ListenerSelection>,
     pub(super) timeline_actions: super::timeline_actions::TimelineActions,
     pub(super) time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
     pub(super) ducking: acacia_audio_mixer::event::ducking::DuckingState,
     pub(super) concurrency_owner: u64,
     pub(super) transition: Option<super::transition_runtime::PendingTransition>,
-    pub(super) last_transition:
-        Option<acacia_audio_mixer::event::transition_status::TransitionObservation>,
+    pub(super) last_transition: Option<acacia_audio_mixer::event::transition_status::TransitionObservation>,
     pub(super) transition_matches: acacia_audio_core::memory::buffer::DspBuffer<bool>,
     pub(super) layer_start: Option<Arc<acacia_audio_voice::voice::group::GroupStart>>,
     pub(super) auto_release: bool,
@@ -65,8 +63,8 @@ pub struct EventInstance {
     pub(super) music: super::music::MusicState,
     pub(super) inherited: super::nested::InheritedControls,
     pub(super) effects: acacia_audio_core::memory::buffer::DspBuffer<super::effects::EventEffect>,
-    pub(super) sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
-        acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+    pub(super) sends:
+        [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub(super) modulators: [Option<acacia_audio_voice::voice::modulation::control::ModulatorSlot>;
         acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     pub(super) definition: Arc<AudioEventDefinition>,
@@ -98,8 +96,7 @@ pub struct EventInstance {
     pub(super) error: Option<String>,
     pub(super) previous_position: Option<glam::Vec3>,
     pub(super) position: Option<glam::Vec3>,
-    pub(super) pending_layers:
-        acacia_audio_core::memory::vector::DspVec<acacia_loader::Handle<AudioClip>>,
+    pub(super) pending_layers: acacia_audio_core::memory::vector::DspVec<acacia_loader::Handle<AudioClip>>,
     pub(super) pending_clip: Option<acacia_loader::Handle<AudioClip>>,
     pub(super) pending_offset: glam::Vec3,
 }
@@ -129,16 +126,12 @@ impl EventInstance {
         effects: acacia_audio_core::memory::buffer::DspBuffer<super::effects::EventEffect>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, AudioError> {
-        let transition_matches = acacia_audio_core::memory::buffer::DspBuffer::filled(
-            definition.timeline.transitions.len(),
-            false,
-            memory,
-        )?;
-        let parameters = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(
-            definition.parameters.len(),
-            memory,
-            |index| Ok(ParameterValue::new(&definition.parameters[index])),
-        )?;
+        let transition_matches =
+            acacia_audio_core::memory::buffer::DspBuffer::filled(definition.timeline.transitions.len(), false, memory)?;
+        let parameters =
+            acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(definition.parameters.len(), memory, |index| {
+                Ok(ParameterValue::new(&definition.parameters[index]))
+            })?;
         Ok(Self {
             bank_leases: Default::default(),
             listeners: definition.listeners,
@@ -228,10 +221,7 @@ impl EventInstance {
     /// Effective bus for playback and bus automation. A nested parent may
     /// override the asset's bus when creating this instance.
     pub fn bus(&self) -> &str {
-        self.nested
-            .inherited_bus
-            .as_deref()
-            .unwrap_or(&self.definition.bus)
+        self.nested.inherited_bus.as_deref().unwrap_or(&self.definition.bus)
     }
     pub fn state(&self) -> EventState {
         self.state

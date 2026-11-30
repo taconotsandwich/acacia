@@ -26,9 +26,7 @@ fn action(position_seconds: f32, value: f32) -> TimelineAction {
 }
 
 fn source(actions: Vec<TimelineAction>) -> AudioEventDefinition {
-    let mut data = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut data = definition(Instrument::Single { clip: "tone".into() });
     data.max_instances = 16;
     data.parameters.push(ParameterDefinition {
         name: "cue".into(),
@@ -68,9 +66,7 @@ fn launch(position_seconds: f32, path: &str) -> TimelineAction {
 }
 
 fn target() -> AudioEventDefinition {
-    let mut target = definition(Instrument::Programmer {
-        name: "target".into(),
-    });
+    let mut target = definition(Instrument::Programmer { name: "target".into() });
     target.name = "target".into();
     target.max_instances = 16;
     target
@@ -157,10 +153,7 @@ fn loading_preserves_order_and_pending_actions_keep_the_finished_source_alive() 
     let mut h = Harness::new(32);
     h.clip("tone", 12_000);
     let handle = pending(&mut h, "child");
-    let id = begin(
-        &mut h,
-        source(vec![launch(0.0625, "child"), action(0.125, 2.0)]),
-    );
+    let id = begin(&mut h, source(vec![launch(0.0625, "child"), action(0.125, 2.0)]));
     h.render(12_001);
     h.tick();
     assert_eq!(h.events.state(id), EventState::Playing);
@@ -185,10 +178,7 @@ fn stopping_cancels_pending_loading_and_later_actions() {
     let mut h = Harness::new(32);
     h.clip("tone", 12_000);
     let handle = pending(&mut h, "child");
-    let id = begin(
-        &mut h,
-        source(vec![launch(0.0, "child"), action(0.125, 2.0)]),
-    );
+    let id = begin(&mut h, source(vec![launch(0.0, "child"), action(0.125, 2.0)]));
     h.render(6_001);
     h.tick();
     h.events.stop(id, Fade::NONE).unwrap();
@@ -237,10 +227,7 @@ fn dispatch_budget_defers_work_without_dropping_or_repeating_actions() {
     assert_eq!(h.events.state(ids[4]), EventState::Playing);
     h.tick();
     assert_eq!(h.events.global_parameter("cue"), Some(5.0));
-    assert!(
-        ids.iter()
-            .all(|id| h.events.state(*id) == EventState::Stopped)
-    );
+    assert!(ids.iter().all(|id| h.events.state(*id) == EventState::Stopped));
 }
 
 #[test]
@@ -269,11 +256,7 @@ fn transitioning_tail_cannot_dispatch_commands_after_the_jump() {
     let mut h = Harness::new(32);
     h.clip("tone", 96_000);
     pending(&mut h, "tail").set_loaded(target());
-    let mut data = source(vec![
-        action(0.49, 1.0),
-        launch(0.501, "tail"),
-        action(0.751, 3.0),
-    ]);
+    let mut data = source(vec![action(0.49, 1.0), launch(0.501, "tail"), action(0.751, 3.0)]);
     data.timeline.markers.push(Marker {
         name: "destination".into(),
         position_seconds: 0.75,
@@ -344,14 +327,7 @@ fn timeline_reference_cycles_and_marker_overflow_fail_without_unbounded_dispatch
     h.tick();
     h.render(1);
     h.tick();
-    assert!(
-        h.events
-            .instance(id)
-            .unwrap()
-            .error()
-            .unwrap()
-            .contains("cycle")
-    );
+    assert!(h.events.instance(id).unwrap().error().unwrap().contains("cycle"));
     assert_eq!(h.events.instances.len(), 1);
     h.tick();
     h.render(1);
@@ -366,13 +342,6 @@ fn timeline_reference_cycles_and_marker_overflow_fail_without_unbounded_dispatch
     let id = begin(&mut h, data);
     h.render(10_000);
     h.tick();
-    assert!(
-        h.events
-            .instance(id)
-            .unwrap()
-            .error()
-            .unwrap()
-            .contains("overflow")
-    );
+    assert!(h.events.instance(id).unwrap().error().unwrap().contains("overflow"));
     assert_eq!(h.events.global_parameter("cue"), Some(0.0));
 }

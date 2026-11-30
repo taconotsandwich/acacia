@@ -176,10 +176,7 @@ impl<T: Lerp + Copy> Curve<T> {
     /// Construction never fails; an empty input yields an empty curve whose
     /// [`sample`](Self::sample) returns `T::default()`.
     pub fn from_pairs(pairs: impl IntoIterator<Item = (f32, T)>) -> Self {
-        let mut keys: Vec<CurveKey<T>> = pairs
-            .into_iter()
-            .map(|(t, value)| CurveKey::new(t, value))
-            .collect();
+        let mut keys: Vec<CurveKey<T>> = pairs.into_iter().map(|(t, value)| CurveKey::new(t, value)).collect();
         sort_keys(&mut keys);
         Self { keys }
     }
@@ -243,10 +240,7 @@ impl<T: Lerp + Copy> TryFrom<KeysRepr<T>> for Gradient<T> {
 impl<T: Lerp + Copy> Gradient<T> {
     /// Build a gradient from `(t, value)` pairs. The keys are sorted by `t`.
     pub fn from_pairs(pairs: impl IntoIterator<Item = (f32, T)>) -> Self {
-        let mut keys: Vec<CurveKey<T>> = pairs
-            .into_iter()
-            .map(|(t, value)| CurveKey::new(t, value))
-            .collect();
+        let mut keys: Vec<CurveKey<T>> = pairs.into_iter().map(|(t, value)| CurveKey::new(t, value)).collect();
         sort_keys(&mut keys);
         Self { keys }
     }

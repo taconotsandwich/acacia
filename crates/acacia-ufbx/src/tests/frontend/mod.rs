@@ -1,7 +1,7 @@
 use super::*;
 use acacia_asset::{
-    ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest, ImportPrimaryInput,
-    ImporterActionIdentity, ImporterImplementation, hash_bytes,
+    ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest, ImportPrimaryInput, ImporterActionIdentity,
+    ImporterImplementation, hash_bytes,
 };
 use acacia_model_import::{ModelImportSettings, SamplerFilter};
 
@@ -66,8 +66,7 @@ fn ufbx_wrap_modes_map_to_model_sampler_with_linear_filtering() {
 
 #[test]
 fn orthographic_camera_uses_ufbx_projection_plane_size() {
-    let (aspect, orthographic_size) =
-        resolve_camera_frame(CameraProjection::Orthographic, 16.0 / 9.0, 12.0, 8.0, 20.0);
+    let (aspect, orthographic_size) = resolve_camera_frame(CameraProjection::Orthographic, 16.0 / 9.0, 12.0, 8.0, 20.0);
 
     assert_eq!(aspect, 1.5);
     assert_eq!(orthographic_size, 8.0);
@@ -93,11 +92,7 @@ fn transmission_semantics_are_limited_to_physical_shader_types() {
         assert!(shader_type_has_transmission_semantics(shader_type));
     }
 
-    for shader_type in [
-        ShaderType::Unknown,
-        ShaderType::FbxLambert,
-        ShaderType::FbxPhong,
-    ] {
+    for shader_type in [ShaderType::Unknown, ShaderType::FbxLambert, ShaderType::FbxPhong] {
         assert!(!shader_type_has_transmission_semantics(shader_type));
     }
 }
@@ -168,8 +163,8 @@ fn fbx_wrap_sampler_is_stored_on_texture_and_material_slot() {
     )
     .expect("load textured fixture");
     let ctx = execute_request("textured.fbx");
-    let settings = ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
-        .expect("resolve settings");
+    let settings =
+        ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx).expect("resolve settings");
     let mut external = ExternalTextures::new();
     let texture_id = scene
         .textures
@@ -189,11 +184,7 @@ fn fbx_wrap_sampler_is_stored_on_texture_and_material_slot() {
     let document = build_document(&scene, &settings, "fbx-test", &external).unwrap();
     let texture_sampler = document.textures[0].sampler.expect("texture sampler");
     let material = &document.materials[0];
-    let material_sampler = material
-        .ext
-        .samplers
-        .base_color
-        .expect("material slot sampler");
+    let material_sampler = material.ext.samplers.base_color.expect("material slot sampler");
 
     assert_eq!(texture_sampler, material_sampler);
     assert_eq!(material_sampler.wrap_u, SamplerWrap::Clamp);
@@ -216,10 +207,7 @@ fn fbx_wrap_sampler_is_stored_on_texture_and_material_slot() {
     assert!((material.tiling[1] - 0.5).abs() < 1.0e-5);
     assert!((material.offset[0] - 0.01674682).abs() < 1.0e-5);
     assert!((material.offset[1] - 0.72099364).abs() < 1.0e-5);
-    assert!(
-        (material.ext.uv_rotation.expect("UV rotation") - std::f32::consts::FRAC_PI_6).abs()
-            < 1.0e-5
-    );
+    assert!((material.ext.uv_rotation.expect("UV rotation") - std::f32::consts::FRAC_PI_6).abs() < 1.0e-5);
 }
 
 #[test]
@@ -237,8 +225,8 @@ fn first_non_base_texture_supplies_shared_uv_transform() {
     )
     .expect("load normal-only textured fixture");
     let ctx = execute_request("normal-textured.fbx");
-    let settings = ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
-        .expect("resolve settings");
+    let settings =
+        ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx).expect("resolve settings");
     let mut external = ExternalTextures::new();
     let texture_id = scene
         .textures
@@ -264,10 +252,7 @@ fn first_non_base_texture_supplies_shared_uv_transform() {
     assert!((material.tiling[1] - 0.5).abs() < 1.0e-5);
     assert!((material.offset[0] - 0.01674682).abs() < 1.0e-5);
     assert!((material.offset[1] - 0.72099364).abs() < 1.0e-5);
-    assert!(
-        (material.ext.uv_rotation.expect("UV rotation") - std::f32::consts::FRAC_PI_6).abs()
-            < 1.0e-5
-    );
+    assert!((material.ext.uv_rotation.expect("UV rotation") - std::f32::consts::FRAC_PI_6).abs() < 1.0e-5);
 }
 
 #[test]
@@ -301,8 +286,8 @@ Connections:  {"#,
     )
     .expect("load distinct-specular fixture");
     let ctx = execute_request("distinct-specular.fbx");
-    let settings = ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
-        .expect("resolve settings");
+    let settings =
+        ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx).expect("resolve settings");
     let mut external = ExternalTextures::new();
     for texture in &scene.textures {
         external.insert(
@@ -334,8 +319,8 @@ fn each_mesh_keeps_its_own_bind_pose() {
     )
     .expect("load multi-skin fixture");
     let ctx = execute_request("multi_skin.fbx");
-    let settings = ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
-        .expect("resolve settings");
+    let settings =
+        ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx).expect("resolve settings");
     let document = build_document(&scene, &settings, "fbx-test", &ExternalTextures::new()).unwrap();
 
     let skeleton = document.skeleton.as_ref().expect("skeleton");
@@ -382,10 +367,7 @@ fn each_mesh_keeps_its_own_bind_pose() {
 
     // The Root bone (index 0) is bound at 1.0 by one mesh and 1.1177547 by
     // the other; the recovered matrices must reproduce both.
-    let mut root_scales: Vec<f32> = authored
-        .iter()
-        .map(|matrices| matrices[0].x_axis.x)
-        .collect();
+    let mut root_scales: Vec<f32> = authored.iter().map(|matrices| matrices[0].x_axis.x).collect();
     root_scales.sort_by(|a, b| a.partial_cmp(b).unwrap());
     assert!(
         (root_scales[0] - 1.0).abs() < 1.0e-5,
@@ -412,8 +394,8 @@ fn the_rest_pose_comes_from_the_bind_pose_not_the_scene_pose() {
     )
     .expect("load posed-skin fixture");
     let ctx = execute_request("posed_skin.fbx");
-    let settings = ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
-        .expect("resolve settings");
+    let settings =
+        ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx).expect("resolve settings");
     let document = build_document(&scene, &settings, "fbx-test", &ExternalTextures::new()).unwrap();
 
     let skeleton = document.skeleton.as_ref().expect("skeleton");
@@ -461,11 +443,7 @@ fn the_rest_pose_comes_from_the_bind_pose_not_the_scene_pose() {
     // animation playing at all.
     let mut model_space: Vec<glam::Mat4> = Vec::new();
     for (bone, rest) in skeleton.rest_pose.iter().enumerate() {
-        let local = glam::Mat4::from_scale_rotation_translation(
-            rest.scale,
-            rest.rotation,
-            rest.translation,
-        );
+        let local = glam::Mat4::from_scale_rotation_translation(rest.scale, rest.rotation, rest.translation);
         let parent = skeleton.parent_indices[bone];
         model_space.push(if parent < 0 {
             local
@@ -505,8 +483,8 @@ fn a_single_skin_model_stores_no_bind_correction() {
     )
     .expect("load skinned fixture");
     let ctx = execute_request("skinned.fbx");
-    let settings = ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
-        .expect("resolve settings");
+    let settings =
+        ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx).expect("resolve settings");
     let document = build_document(&scene, &settings, "fbx-test", &ExternalTextures::new()).unwrap();
 
     assert!(!document.skins.is_empty(), "fixture is skinned");
@@ -537,8 +515,8 @@ fn a_skinned_mesh_node_transform_stays_out_of_the_rest_palette() {
     )
     .expect("load multi-skin fixture");
     let ctx = execute_request("multi_skin.fbx");
-    let settings = ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
-        .expect("resolve settings");
+    let settings =
+        ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx).expect("resolve settings");
     let document = build_document(&scene, &settings, "fbx-test", &ExternalTextures::new()).unwrap();
 
     let skeleton = document.skeleton.as_ref().expect("skeleton");
@@ -546,8 +524,7 @@ fn a_skinned_mesh_node_transform_stays_out_of_the_rest_palette() {
     // Mirror `acacia_animation3d::skinning::compute_skinning_matrices`.
     let mut model_space: Vec<Mat4> = Vec::new();
     for (bone, rest) in skeleton.rest_pose.iter().enumerate() {
-        let local =
-            Mat4::from_scale_rotation_translation(rest.scale, rest.rotation, rest.translation);
+        let local = Mat4::from_scale_rotation_translation(rest.scale, rest.rotation, rest.translation);
         let parent = skeleton.parent_indices[bone];
         model_space.push(if parent < 0 {
             local
@@ -560,9 +537,7 @@ fn a_skinned_mesh_node_transform_stays_out_of_the_rest_palette() {
         let NodeAttachment::Mesh { mesh } = &node.attachment else {
             continue;
         };
-        let skin_index = document.meshes[*mesh]
-            .skin
-            .expect("both meshes are skinned");
+        let skin_index = document.meshes[*mesh].skin.expect("both meshes are skinned");
         let skin = &document.skins[skin_index];
         assert!(node.parent.is_none(), "fixture mesh nodes are model roots");
         let node_model = node.transform.to_mat4();

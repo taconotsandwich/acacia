@@ -2,8 +2,8 @@
 
 use acacia_app::App;
 use acacia_light2d::{
-    AmbientLight2D, DirectionalLight2D, GpuLight2D, LightActive2D, LightPlugin2D, LightViewport2D,
-    PointLight2D, ShadowCaster2D,
+    AmbientLight2D, DirectionalLight2D, GpuLight2D, LightActive2D, LightPlugin2D, LightViewport2D, PointLight2D,
+    ShadowCaster2D,
 };
 use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_render::RenderPipeline;
@@ -87,8 +87,7 @@ fn light2d_round_trips_components_on_entity() {
     let entity = app.world.spawn();
 
     app.world.add_component(entity, PointLight2D::default());
-    app.world
-        .add_component(entity, DirectionalLight2D::default());
+    app.world.add_component(entity, DirectionalLight2D::default());
     app.world.add_component(entity, AmbientLight2D::default());
     app.world.add_component(entity, ShadowCaster2D::default());
 
@@ -97,10 +96,7 @@ fn light2d_round_trips_components_on_entity() {
         &PointLight2D::default()
     );
     assert_eq!(
-        &*app
-            .world
-            .get_component::<DirectionalLight2D>(entity)
-            .unwrap(),
+        &*app.world.get_component::<DirectionalLight2D>(entity).unwrap(),
         &DirectionalLight2D::default()
     );
     assert_eq!(
@@ -137,11 +133,7 @@ fn light2d_round_trips_non_default_values() {
         intensity: 0.1,
     };
     let shadow = ShadowCaster2D {
-        shape: vec![
-            Vec2::new(-1.0, -1.0),
-            Vec2::new(1.0, -1.0),
-            Vec2::new(0.0, 1.0),
-        ],
+        shape: vec![Vec2::new(-1.0, -1.0), Vec2::new(1.0, -1.0), Vec2::new(0.0, 1.0)],
     };
 
     app.world.add_component(entity, point.clone());
@@ -149,25 +141,13 @@ fn light2d_round_trips_non_default_values() {
     app.world.add_component(entity, ambient.clone());
     app.world.add_component(entity, shadow.clone());
 
+    assert_eq!(&*app.world.get_component::<PointLight2D>(entity).unwrap(), &point);
     assert_eq!(
-        &*app.world.get_component::<PointLight2D>(entity).unwrap(),
-        &point
-    );
-    assert_eq!(
-        &*app
-            .world
-            .get_component::<DirectionalLight2D>(entity)
-            .unwrap(),
+        &*app.world.get_component::<DirectionalLight2D>(entity).unwrap(),
         &directional
     );
-    assert_eq!(
-        &*app.world.get_component::<AmbientLight2D>(entity).unwrap(),
-        &ambient
-    );
-    assert_eq!(
-        &*app.world.get_component::<ShadowCaster2D>(entity).unwrap(),
-        &shadow
-    );
+    assert_eq!(&*app.world.get_component::<AmbientLight2D>(entity).unwrap(), &ambient);
+    assert_eq!(&*app.world.get_component::<ShadowCaster2D>(entity).unwrap(), &shadow);
 }
 
 /// `LightViewport2D` is this crate's resource even though `acacia-render2d`'s
@@ -253,9 +233,7 @@ fn gpu_light2d_size_is_64_bytes() {
 /// Verify the light type constants match the values in `shaders/light2d/light2d.wgsl`.
 #[test]
 fn gpu_light2d_type_constants() {
-    use acacia_light2d::light_buffer::{
-        LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL, LIGHT_2D_TYPE_POINT,
-    };
+    use acacia_light2d::light_buffer::{LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL, LIGHT_2D_TYPE_POINT};
     assert_eq!(LIGHT_2D_TYPE_AMBIENT, 0.0_f32);
     assert_eq!(LIGHT_2D_TYPE_DIRECTIONAL, 1.0_f32);
     assert_eq!(LIGHT_2D_TYPE_POINT, 2.0_f32);

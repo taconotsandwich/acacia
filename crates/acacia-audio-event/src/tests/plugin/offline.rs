@@ -77,13 +77,9 @@ fn manual_render_applies_more_than_one_realtime_command_batch_before_mixing() {
     play_ramp(&app);
     let state = app.world.resource::<AudioState>();
     for _ in 0..300 {
-        state
-            .try_send(AudioCommand::SetMasterVolume { volume: 1.0 })
-            .unwrap();
+        state.try_send(AudioCommand::SetMasterVolume { volume: 1.0 }).unwrap();
     }
-    state
-        .try_send(AudioCommand::SetMasterVolume { volume: 0.0 })
-        .unwrap();
+    state.try_send(AudioCommand::SetMasterVolume { volume: 0.0 }).unwrap();
     drop(state);
     let output = app.world.resource::<AudioState>().render(17).unwrap();
     assert_eq!(output, [0.0; 34]);
@@ -124,10 +120,7 @@ fn an_offline_render_is_captured_to_a_file() {
     assert!(status.finished && status.error.is_none(), "{status:?}");
 
     let mut reader = hound::WavReader::open(&path).unwrap();
-    let samples: Vec<f32> = reader
-        .samples::<f32>()
-        .map(|sample| sample.unwrap())
-        .collect();
+    let samples: Vec<f32> = reader.samples::<f32>().map(|sample| sample.unwrap()).collect();
     let _ = std::fs::remove_file(&path);
     assert!(expected.iter().any(|&sample| sample != 0.0));
     assert_eq!(samples, expected);

@@ -128,14 +128,7 @@ pub extern "C" fn acacia_tilemap3d_raycast(
     out_orientation: Out<'_, u8>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    let outputs = match HitOutputs::new(
-        out_cell,
-        out_normal,
-        out_distance,
-        out_tile,
-        out_orientation,
-        out_found,
-    ) {
+    let outputs = match HitOutputs::new(out_cell, out_normal, out_distance, out_tile, out_orientation, out_found) {
         Ok(outputs) => outputs,
         Err(status) => return status,
     };

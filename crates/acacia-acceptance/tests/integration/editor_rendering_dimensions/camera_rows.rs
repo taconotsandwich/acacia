@@ -39,10 +39,6 @@ fn camera_renderer_rows_pick_their_family_renderer() {
             .find(|field| field.component == camera && field.field_key == "Renderer")
             .unwrap_or_else(|| panic!("{camera} has no Renderer row"));
         assert_eq!(renderer.editor_kind, "asset", "{camera}.Renderer");
-        assert_eq!(
-            renderer.asset_type.as_deref(),
-            Some(asset_type),
-            "{camera}.Renderer"
-        );
+        assert_eq!(renderer.asset_type.as_deref(), Some(asset_type), "{camera}.Renderer");
     }
 }

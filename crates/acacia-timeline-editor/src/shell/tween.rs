@@ -63,10 +63,7 @@ impl TweenControls {
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
     ) {
-        let view = snapshot
-            .timeline_panel
-            .as_ref()
-            .filter(|view| view.is_tween);
+        let view = snapshot.timeline_panel.as_ref().filter(|view| view.is_tween);
         let asset = view.map_or("", |view| view.asset_id.as_str());
         if self.asset != asset {
             *self = Self {
@@ -80,27 +77,15 @@ impl TweenControls {
             commands,
             document,
             "timeline-ordinary",
-            snapshot
-                .timeline_panel
-                .as_ref()
-                .is_some_and(|view| !view.is_tween),
+            snapshot.timeline_panel.as_ref().is_some_and(|view| !view.is_tween),
         );
         text(commands, document, "tween-kind", KINDS[self.kind]);
-        text(
-            commands,
-            document,
-            "tween-parent",
-            &snapshot.timeline_selection.track,
-        );
+        text(commands, document, "tween-parent", &snapshot.timeline_selection.track);
         text(commands, document, "tween-offset", &self.offset);
         text(commands, document, "tween-time", &self.time);
     }
 
-    pub(super) fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         let id = event.authored_id().strip_prefix("timeline-tween-")?;
         if id == "stop" && event.what() == (UiEventId::Command, UiEventPhase::End) {
             self.previewing = false;
@@ -159,9 +144,7 @@ impl TweenControls {
         let kind = KINDS[self.kind];
         Some(
             session
-                .command(move |session| {
-                    session.compose_selected_tween(&revision, kind, placement, at)
-                })
+                .command(move |session| session.compose_selected_tween(&revision, kind, placement, at))
                 .map(acacia_editor_ui::actions::result)
                 .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
         )
@@ -179,13 +162,7 @@ pub(super) fn sample(session: &SessionHandle, revision: &str, time: f64) -> Resu
         .with_services(move |services| {
             let session = services.session().borrow();
             let (clip, bindings) = session.tween_preview_request(&revision)?;
-            acacia_tweening_editor::tween_preview::frame::preview(
-                services.render(),
-                &session,
-                &clip,
-                &bindings,
-                time,
-            )
+            acacia_tweening_editor::tween_preview::frame::preview(services.render(), &session, &clip, &bindings, time)
         })
         .unwrap_or_else(|| Err("The editor services are unavailable.".into()))
 }

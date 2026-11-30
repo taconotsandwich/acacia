@@ -73,10 +73,7 @@ impl NavPath3D {
 }
 
 fn compute_length(waypoints: &[Vec3]) -> f32 {
-    waypoints
-        .windows(2)
-        .map(|window| window[0].distance(window[1]))
-        .sum()
+    waypoints.windows(2).map(|window| window[0].distance(window[1])).sum()
 }
 
 #[cfg(test)]

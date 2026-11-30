@@ -49,23 +49,12 @@ fn save_exists_reports_written_slot() {
 #[test]
 fn save_outputs_name_a_null_argument() {
     with_temp_manager(|| {
-        assert_eq!(
-            acacia_save_exists(0, Out::null()),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_save_exists(0, Out::null()), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_exists: null pointer");
 
         let mut written = 0_u32;
         // SAFETY: `out_buf` is null, so only the size is reported.
-        let status = unsafe {
-            acacia_save_read(
-                0,
-                std::ptr::null_mut(),
-                0,
-                Out::from(&mut written),
-                Out::null(),
-            )
-        };
+        let status = unsafe { acacia_save_read(0, std::ptr::null_mut(), 0, Out::from(&mut written), Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_schema_version: null pointer");
 
@@ -115,17 +104,10 @@ fn save_buffers_name_a_bad_argument() {
             )
         };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(
-            peek_last_error(),
-            "metadata_keys: null pointer with length 1"
-        );
+        assert_eq!(peek_last_error(), "metadata_keys: null pointer with length 1");
 
         let words = [0u64; 2];
-        let misaligned_keys = words
-            .as_ptr()
-            .cast::<u8>()
-            .wrapping_add(1)
-            .cast::<*const u8>();
+        let misaligned_keys = words.as_ptr().cast::<u8>().wrapping_add(1).cast::<*const u8>();
         // SAFETY: a misaligned `metadata_keys` is rejected unread.
         let status = unsafe {
             acacia_save_write(
@@ -138,22 +120,10 @@ fn save_buffers_name_a_bad_argument() {
             )
         };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(
-            peek_last_error(),
-            "metadata_keys: misaligned pointer for alignment 8"
-        );
+        assert_eq!(peek_last_error(), "metadata_keys: misaligned pointer for alignment 8");
 
         // SAFETY: a null `data` with a non-zero length is rejected unread.
-        let handle = unsafe {
-            acacia_save_write_async(
-                0,
-                std::ptr::null(),
-                2,
-                std::ptr::null(),
-                std::ptr::null(),
-                0,
-            )
-        };
+        let handle = unsafe { acacia_save_write_async(0, std::ptr::null(), 2, std::ptr::null(), std::ptr::null(), 0) };
         assert_eq!(handle, 0);
         assert_eq!(peek_last_error(), "data: null pointer with length 2");
     });
@@ -203,10 +173,7 @@ fn save_metadata_names_a_bad_key_or_value() {
         }
 
         let mut exists = u8::MAX;
-        assert_eq!(
-            acacia_save_exists(0, Out::from(&mut exists)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_save_exists(0, Out::from(&mut exists)), StatusCode::Ok);
         assert_eq!(exists, 0);
     });
 }
@@ -247,22 +214,14 @@ fn options_ffi_round_trips_and_resets_type_data() {
 
         let mut required = 0_u32;
         // SAFETY: `out_buf` is null, so only the size is reported.
-        let status =
-            unsafe { acacia_options_load(44, std::ptr::null_mut(), 0, Out::from(&mut required)) };
+        let status = unsafe { acacia_options_load(44, std::ptr::null_mut(), 0, Out::from(&mut required)) };
         assert_eq!(status, StatusCode::Ok);
         assert!(required > 0);
 
         let mut out = vec![0u8; required as usize];
         let mut written = 0_u32;
         // SAFETY: `out` is a live buffer of `out.len()` writable bytes.
-        let status = unsafe {
-            acacia_options_load(
-                44,
-                out.as_mut_ptr(),
-                out.len() as u32,
-                Out::from(&mut written),
-            )
-        };
+        let status = unsafe { acacia_options_load(44, out.as_mut_ptr(), out.len() as u32, Out::from(&mut written)) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out, encoded);
 
@@ -270,8 +229,7 @@ fn options_ffi_round_trips_and_resets_type_data() {
         assert_eq!(status, StatusCode::Ok);
         let mut written = 0_u32;
         // SAFETY: `out_buf` is null, so only the size is reported.
-        let status =
-            unsafe { acacia_options_load(44, std::ptr::null_mut(), 0, Out::from(&mut written)) };
+        let status = unsafe { acacia_options_load(44, std::ptr::null_mut(), 0, Out::from(&mut written)) };
         assert_eq!(status, StatusCode::ComponentNotFound);
     });
 }
@@ -334,14 +292,11 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
 
         let mut required = 0_u32;
         // SAFETY: `out_buf` is null, so only the size is reported.
-        let status =
-            unsafe { acacia_save_list_slots(std::ptr::null_mut(), 0, Out::from(&mut required)) };
+        let status = unsafe { acacia_save_list_slots(std::ptr::null_mut(), 0, Out::from(&mut required)) };
         assert_eq!(status, StatusCode::Ok);
         let mut list = vec![0u8; required as usize];
         // SAFETY: `list` is a live buffer of `list.len()` writable bytes.
-        let (status, _) = out_value(|out| unsafe {
-            acacia_save_list_slots(list.as_mut_ptr(), list.len() as u32, out)
-        });
+        let (status, _) = out_value(|out| unsafe { acacia_save_list_slots(list.as_mut_ptr(), list.len() as u32, out) });
         assert_eq!(status, StatusCode::Ok);
         let slots: serde_json::Value = serde_json::from_slice(&list).unwrap();
         assert_eq!(slots[0]["slot_index"], 1);
@@ -433,13 +388,8 @@ fn wait_for_async(handle: u64) {
 #[test]
 fn every_persistence_export_is_registered() {
     let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let missing = acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports(
-        &source,
-        &crate::DOMAIN_FFI_EXPORTS,
-    )
-    .unwrap();
-    assert!(
-        missing.is_empty(),
-        "unregistered persistence exports: {missing:?}"
-    );
+    let missing =
+        acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports(&source, &crate::DOMAIN_FFI_EXPORTS)
+            .unwrap();
+    assert!(missing.is_empty(), "unregistered persistence exports: {missing:?}");
 }

@@ -51,11 +51,7 @@ impl DispatchPhaseRecord {
                 known: 0,
             });
         }
-        validate_offset_pair(
-            self.entries_offset,
-            self.entry_count,
-            "DispatchPhaseRecord.entries",
-        )?;
+        validate_offset_pair(self.entries_offset, self.entry_count, "DispatchPhaseRecord.entries")?;
         ensure_limit(LimitKind::PhaseEntries, self.entry_count as usize)?;
         validate_nonzero(self.dispatch_serial, "DispatchPhaseRecord.dispatch_serial")?;
         if !self.delta_seconds.is_finite() || self.delta_seconds < 0.0 {
@@ -73,9 +69,7 @@ impl DispatchPhaseRecord {
             ));
         }
         if self.phase != ScriptDispatchPhase::Update
-            && entries
-                .iter()
-                .any(|entry| entry.flags & PHASE_ENTRY_FLAG_START != 0)
+            && entries.iter().any(|entry| entry.flags & PHASE_ENTRY_FLAG_START != 0)
         {
             return Err(WireError::InvalidSemantics(
                 "START is only valid in the Update dispatch phase",
@@ -220,16 +214,9 @@ impl DispatchControlRecord {
                 known: 0,
             });
         }
-        validate_offset_pair(
-            self.entries_offset,
-            self.entry_count,
-            "DispatchControlRecord.entries",
-        )?;
+        validate_offset_pair(self.entries_offset, self.entry_count, "DispatchControlRecord.entries")?;
         ensure_limit(LimitKind::PhaseEntries, self.entry_count as usize)?;
-        validate_nonzero(
-            self.dispatch_serial,
-            "DispatchControlRecord.dispatch_serial",
-        )?;
+        validate_nonzero(self.dispatch_serial, "DispatchControlRecord.dispatch_serial")?;
 
         let context_control = self.control == ScriptDispatchControl::EntityDestroyed;
         let empty_control = context_control
@@ -252,10 +239,7 @@ impl DispatchControlRecord {
             ));
         }
         if self.control == ScriptDispatchControl::RetireReferences || context_control {
-            validate_nonzero(
-                self.context_entity_bits,
-                "DispatchControlRecord.context_entity_bits",
-            )?;
+            validate_nonzero(self.context_entity_bits, "DispatchControlRecord.context_entity_bits")?;
         } else if self.context_entity_bits != 0 {
             return Err(WireError::NonZeroReserved {
                 field: "DispatchControlRecord.context_entity_bits",
@@ -347,18 +331,10 @@ impl DispatchAttachmentEntry {
     fn validate(&self) -> WireResult<()> {
         validate_nonzero(self.gc_handle, "DispatchAttachmentEntry.gc_handle")?;
         validate_nonzero(self.entity_bits, "DispatchAttachmentEntry.entity_bits")?;
-        validate_nonzero(
-            self.script_type_id,
-            "DispatchAttachmentEntry.script_type_id",
-        )?;
-        validate_nonzero(
-            self.attachment_identity,
-            "DispatchAttachmentEntry.attachment_identity",
-        )?;
+        validate_nonzero(self.script_type_id, "DispatchAttachmentEntry.script_type_id")?;
+        validate_nonzero(self.attachment_identity, "DispatchAttachmentEntry.attachment_identity")?;
         if self.enabled > 1 {
-            return Err(WireError::InvalidSemantics(
-                "DispatchAttachmentEntry.enabled",
-            ));
+            return Err(WireError::InvalidSemantics("DispatchAttachmentEntry.enabled"));
         }
         Ok(())
     }
@@ -415,10 +391,7 @@ impl DispatchCollisionEntry {
     fn validate(&self) -> WireResult<()> {
         validate_nonzero(self.gc_handle, "DispatchCollisionEntry.gc_handle")?;
         validate_nonzero(self.entity_bits, "DispatchCollisionEntry.entity_bits")?;
-        validate_nonzero(
-            self.other_entity_bits,
-            "DispatchCollisionEntry.other_entity_bits",
-        )?;
+        validate_nonzero(self.other_entity_bits, "DispatchCollisionEntry.other_entity_bits")?;
         validate_offset_pair(
             self.contacts_offset,
             self.contacts_count,
@@ -471,10 +444,7 @@ impl DispatchTriggerEntry {
     fn validate(&self) -> WireResult<()> {
         validate_nonzero(self.gc_handle, "DispatchTriggerEntry.gc_handle")?;
         validate_nonzero(self.entity_bits, "DispatchTriggerEntry.entity_bits")?;
-        validate_nonzero(
-            self.other_entity_bits,
-            "DispatchTriggerEntry.other_entity_bits",
-        )?;
+        validate_nonzero(self.other_entity_bits, "DispatchTriggerEntry.other_entity_bits")?;
         validate_event_kind(self.kind, "dispatch trigger kind")?;
         Ok(())
     }

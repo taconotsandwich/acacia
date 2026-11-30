@@ -1,14 +1,13 @@
 use super::*;
 use crate::loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput, ImportTarget,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_bytes,
+    AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput, ImportTarget, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings, hash_bytes,
 };
 use acacia_ecs::{Active, IntoSystem, System, World};
 use acacia_loader::{Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId, MemoryProvider};
 use acacia_model_import::{
-    MaterialCore, MaterialPipeline, ModelDocument, ModelImportSettings, ModelMaterial,
-    PassthroughEncoder, emit_model,
+    MaterialCore, MaterialPipeline, ModelDocument, ModelImportSettings, ModelMaterial, PassthroughEncoder, emit_model,
 };
 use acacia_render3d::MaterialId;
 use std::sync::{Arc, Mutex};
@@ -140,20 +139,9 @@ fn emitted_material(pipeline: MaterialPipeline) -> (AssetId, String, Vec<u8>) {
     .unwrap();
 
     let output_dir = tempfile::tempdir().expect("import output directory");
-    let ctx = ImportExecuteRequest::new(
-        identity,
-        source_path,
-        output_dir.path().to_string_lossy(),
-        "/assets",
-    )
-    .unwrap();
-    let result = emit_model(
-        &ctx,
-        &document,
-        &ModelImportSettings::default(),
-        &PassthroughEncoder,
-    )
-    .expect("the model importer emits the document");
+    let ctx = ImportExecuteRequest::new(identity, source_path, output_dir.path().to_string_lossy(), "/assets").unwrap();
+    let result = emit_model(&ctx, &document, &ModelImportSettings::default(), &PassthroughEncoder)
+        .expect("the model importer emits the document");
 
     // With no meshes and no skeleton the sole material takes the primary
     // asset id, so it is the one output carrying no sub-asset fragment.
@@ -227,10 +215,7 @@ fn imported_material_reaches_store(pipeline: MaterialPipeline) -> bool {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
     loop {
         system.run(&mut world);
-        if world
-            .resource::<MaterialStore>()
-            .contains(MaterialId(material_id))
-        {
+        if world.resource::<MaterialStore>().contains(MaterialId(material_id)) {
             return true;
         }
         if std::time::Instant::now() >= deadline {
@@ -273,16 +258,11 @@ fn an_unclaimed_material_catalog_type_name_is_reported_once() {
     }
     drop(guard);
 
-    assert!(
-        !world
-            .resource::<MaterialStore>()
-            .contains(MaterialId(material_id))
-    );
+    assert!(!world.resource::<MaterialStore>().contains(MaterialId(material_id)));
     let warnings = capture.events.lock().unwrap().clone();
     assert_eq!(warnings.len(), 1, "{warnings:?}");
     assert!(
-        warnings[0].contains(&material_id.to_string())
-            && warnings[0].contains("acacia.material.holographic"),
+        warnings[0].contains(&material_id.to_string()) && warnings[0].contains("acacia.material.holographic"),
         "{warnings:?}"
     );
 }
@@ -317,25 +297,19 @@ fn a_material_absent_from_the_catalog_is_reported_once() {
 
     let warnings = capture.events.lock().unwrap().clone();
     assert_eq!(warnings.len(), 1, "{warnings:?}");
-    assert!(
-        warnings[0].contains(&material_id.to_string()),
-        "{warnings:?}"
-    );
+    assert!(warnings[0].contains(&material_id.to_string()), "{warnings:?}");
 }
 
 #[test]
 fn static_batch_material_hydrates_without_a_mesh_renderer() {
     use acacia_render3d::{
-        InstanceData, InstanceRange, StaticInstanceBatch, StaticInstanceBatches,
-        StaticInstanceOwner,
+        InstanceData, InstanceRange, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
     };
     use bytemuck::Zeroable;
     let (material_id, type_name, body) = emitted_material(MaterialPipeline::Unlit);
     let mut world = material_world(material_id, type_name, body);
     let mut renderers = Vec::new();
-    world.query_each::<acacia_core::Entity, Active, acacia_ecs::With<MeshRenderer3D>>(|entity| {
-        renderers.push(entity)
-    });
+    world.query_each::<acacia_core::Entity, Active, acacia_ecs::With<MeshRenderer3D>>(|entity| renderers.push(entity));
     for entity in renderers {
         assert!(world.remove_component::<MeshRenderer3D>(entity));
     }

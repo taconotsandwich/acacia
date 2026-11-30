@@ -53,10 +53,7 @@ fn a_stopped_session_does_not_advance() {
 fn reaching_the_end_stops_the_transport() {
     let mut session = session();
     session.play();
-    assert_eq!(
-        session.step_clock(None, 0.5, 0.2),
-        vec![VideoEventKind::Ended]
-    );
+    assert_eq!(session.step_clock(None, 0.5, 0.2), vec![VideoEventKind::Ended]);
     assert_eq!(session.state(), PlaybackState::Stopped);
     assert!((session.position() - 0.2).abs() < 1e-9);
 }
@@ -66,10 +63,7 @@ fn wrapping_a_looping_clip_leaves_the_transport_running() {
     let mut session = session();
     session.play();
     session.set_looping(true);
-    assert_eq!(
-        session.step_clock(None, 0.25, 0.2),
-        vec![VideoEventKind::Looped]
-    );
+    assert_eq!(session.step_clock(None, 0.25, 0.2), vec![VideoEventKind::Looped]);
     assert_eq!(session.state(), PlaybackState::Playing);
     assert!((session.position() - 0.05).abs() < 1e-9);
 }
@@ -101,10 +95,8 @@ fn engine_time_waits_while_cold_audio_is_priming() {
 
     let clip = Arc::new(VideoClip::from_bytes(WEBM).expect("fixture loads"));
     let mut session = session();
-    session.audio.stream = Some(
-        crate::audio_stream::AudioDecodeStream::for_clip(clip, 0.0, false)
-            .expect("audio stream opens"),
-    );
+    session.audio.stream =
+        Some(crate::audio_stream::AudioDecodeStream::for_clip(clip, 0.0, false).expect("audio stream opens"));
     session.set_clock_source(ClockSource::EngineTime);
     session.play();
 
@@ -255,23 +247,14 @@ fn the_transport_reports_where_it_moved_to_and_not_where_it_stayed() {
     let mut session = session();
 
     session.play();
-    assert_eq!(
-        session.tick(0.0, no_audio!()).events,
-        [VideoEventKind::Started]
-    );
+    assert_eq!(session.tick(0.0, no_audio!()).events, [VideoEventKind::Started]);
     assert!(session.tick(0.0, no_audio!()).events.is_empty());
 
     session.pause();
-    assert_eq!(
-        session.tick(0.0, no_audio!()).events,
-        [VideoEventKind::Paused]
-    );
+    assert_eq!(session.tick(0.0, no_audio!()).events, [VideoEventKind::Paused]);
 
     session.stop();
-    assert_eq!(
-        session.tick(0.0, no_audio!()).events,
-        [VideoEventKind::Stopped]
-    );
+    assert_eq!(session.tick(0.0, no_audio!()).events, [VideoEventKind::Stopped]);
 }
 
 /// A play and a pause between two ticks leave the transport where it started,
@@ -309,9 +292,7 @@ fn a_failure_is_reported_before_the_stop_it_caused() {
     session.play();
     session.note_transport(&mut Vec::new());
 
-    let mut events = session
-        .fail(PlaybackError::source("boom"), no_audio!())
-        .events;
+    let mut events = session.fail(PlaybackError::source("boom"), no_audio!()).events;
     session.note_transport(&mut events);
     assert_eq!(
         events,
@@ -411,10 +392,7 @@ fn a_rate_of_zero_holds_the_position_without_leaving_playing() {
 
     session.set_speed(1.0);
     session.step_clock(None, 0.1, 1.0);
-    assert!(
-        session.position() > held,
-        "the rate was the only thing holding it"
-    );
+    assert!(session.position() > held, "the rate was the only thing holding it");
 }
 
 /// Pausing keeps the position it paused at, so playing again continues from
@@ -459,10 +437,7 @@ fn a_seek_completes_only_when_its_own_frame_arrives() {
     // that lands is a picture appearing as well as a seek arriving.
     let mut events = Vec::new();
     session.note_picture(Picture::settled(true), &mut events);
-    assert_eq!(
-        events,
-        [VideoEventKind::Ready, VideoEventKind::SeekCompleted]
-    );
+    assert_eq!(events, [VideoEventKind::Ready, VideoEventKind::SeekCompleted]);
 }
 
 /// A stall is the decoder falling behind the clock, which is a picture that no

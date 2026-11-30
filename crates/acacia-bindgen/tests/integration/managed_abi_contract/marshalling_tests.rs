@@ -25,8 +25,7 @@ fn declared_types() -> BTreeSet<String> {
 
 fn marshalling_errors(source: &str) -> Vec<String> {
     let mut imports = Vec::new();
-    parse_managed_imports(Path::new("fixture.cs"), source, &mut imports)
-        .expect("parse marshalling fixture");
+    parse_managed_imports(Path::new("fixture.cs"), source, &mut imports).expect("parse marshalling fixture");
     validate_import_marshalling(Path::new(""), &imports, &declared_types())
 }
 
@@ -40,8 +39,7 @@ fn engine_fixture(sources: &[(&str, &str)]) -> PathBuf {
     let _ = std::fs::remove_dir_all(&root);
     for (relative, source) in sources {
         let path = root.join("dotnet/Acacia/Engine").join(relative);
-        std::fs::create_dir_all(path.parent().expect("fixture path has a parent"))
-            .expect("create fixture directory");
+        std::fs::create_dir_all(path.parent().expect("fixture path has a parent")).expect("create fixture directory");
         std::fs::write(&path, source).expect("write fixture source");
     }
     root
@@ -66,8 +64,7 @@ fn runtime_marshalling_validator_requires_exactly_one_engine_declaration() {
         0
     );
 
-    let declared =
-        engine_fixture(&[("AssemblyInfo.cs", "[assembly: DisableRuntimeMarshalling]\n")]);
+    let declared = engine_fixture(&[("AssemblyInfo.cs", "[assembly: DisableRuntimeMarshalling]\n")]);
     assert!(validate_runtime_marshalling_disabled(&declared).is_empty());
 
     let missing = engine_fixture(&[("Acacia.cs", "internal sealed class Acacia { }\n")]);
@@ -91,10 +88,7 @@ fn runtime_marshalling_validator_requires_exactly_one_engine_declaration() {
         "{errors:#?}"
     );
 
-    let uncompiled = engine_fixture(&[(
-        "Tests/AssemblyInfo.cs",
-        "[assembly: DisableRuntimeMarshalling]\n",
-    )]);
+    let uncompiled = engine_fixture(&[("Tests/AssemblyInfo.cs", "[assembly: DisableRuntimeMarshalling]\n")]);
     let errors = validate_runtime_marshalling_disabled(&uncompiled);
     assert!(
         errors
@@ -258,10 +252,7 @@ fn marshalling_validator_fails_closed_on_unmodelled_constructs() {
     for (source, expected) in unparsed {
         let error = parse_managed_imports(Path::new("fixture.cs"), &source, &mut Vec::new())
             .expect_err("unmodelled marshalling construct must fail closed");
-        assert!(
-            error.contains(expected),
-            "expected `{expected}`, got {error}"
-        );
+        assert!(error.contains(expected), "expected `{expected}`, got {error}");
     }
 }
 
@@ -275,8 +266,7 @@ fn marshalling_validator_reads_function_pointer_parameters() {
     };
     let parsed = |source: &str| {
         let mut imports = Vec::new();
-        parse_managed_imports(Path::new("fixture.cs"), source, &mut imports)
-            .expect("parse function pointer fixture");
+        parse_managed_imports(Path::new("fixture.cs"), source, &mut imports).expect("parse function pointer fixture");
         imports.remove(0).signature.params
     };
 
@@ -295,16 +285,14 @@ fn marshalling_validator_reads_function_pointer_parameters() {
 
     // Another calling convention is not the C ABI the export takes.
     let other_convention = parsed(&declaration("delegate* unmanaged<ulong, int, byte>"));
-    assert!(
-        matches!(other_convention[1], AbiType::Named(_)),
-        "{other_convention:?}"
-    );
+    assert!(matches!(other_convention[1], AbiType::Named(_)), "{other_convention:?}");
 
     let unmarshalled = declaration("delegate* unmanaged[Cdecl]<ulong, char, byte>");
     let errors = marshalling_errors(&unmarshalled);
     assert!(
-        errors.iter().any(|error| error
-            .contains("non-blittable delegate* unmanaged[Cdecl]<ulong, char, byte> parameter")),
+        errors
+            .iter()
+            .any(|error| error.contains("non-blittable delegate* unmanaged[Cdecl]<ulong, char, byte> parameter")),
         "{errors:#?}"
     );
 }

@@ -10,11 +10,7 @@ mod windows;
 #[cfg(feature = "window")]
 pub use windows::report_frame;
 
-pub fn queue(
-    world: &mut acacia_ecs::World,
-    pending: &mut PendingInput,
-    command: &TestCommand,
-) -> Result<(), String> {
+pub fn queue(world: &mut acacia_ecs::World, pending: &mut PendingInput, command: &TestCommand) -> Result<(), String> {
     #[cfg(feature = "window")]
     {
         windows::queue(world, pending, command)
@@ -41,11 +37,7 @@ fn window_id(command: &TestCommand) -> u64 {
     }
 }
 
-fn queue_pending(
-    world: &acacia_ecs::World,
-    pending: &mut PendingInput,
-    command: &TestCommand,
-) -> Result<(), String> {
+fn queue_pending(world: &acacia_ecs::World, pending: &mut PendingInput, command: &TestCommand) -> Result<(), String> {
     let input = world
         .get_resource::<InputResource>()
         .ok_or("the test host has no input state")?;
@@ -78,11 +70,7 @@ fn queue_pending(
                 .ok_or_else(|| format!("unknown gamepad button {button}"))?;
             pending.queue_gamepad_button(*device, name, *pressed);
         }
-        TestCommand::SetGamepadAxis {
-            device,
-            axis,
-            value,
-        } => {
+        TestCommand::SetGamepadAxis { device, axis, value } => {
             controls::validate_gamepad_device(*device)?;
             let name = controls::GAMEPAD_AXES
                 .get(*axis as usize)

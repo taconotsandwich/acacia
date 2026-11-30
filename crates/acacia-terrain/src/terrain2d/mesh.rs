@@ -123,13 +123,8 @@ impl ShapeMesh {
 
         let mut mesh = Self::default();
         let fill_scale = settings.fill_pixels_per_unit;
-        if outline.closed
-            && profile.fill.texture.is_some()
-            && fill_scale.is_finite()
-            && fill_scale > 0.0
-        {
-            (mesh.fill_vertices, mesh.fill_indices) =
-                build_fill(&outline, profile.fill.offset, fill_scale);
+        if outline.closed && profile.fill.texture.is_some() && fill_scale.is_finite() && fill_scale > 0.0 {
+            (mesh.fill_vertices, mesh.fill_indices) = build_fill(&outline, profile.fill.offset, fill_scale);
         }
         let corners = place_corners(&outline, settings.corner_angle_threshold, profile, &frame);
         mesh.edge_batches = build_edges(&outline, &corners, profile, settings.stretch_uv, &frame);
@@ -143,11 +138,7 @@ impl ShapeMesh {
 
     /// Whether the mesh draws nothing.
     pub fn is_empty(&self) -> bool {
-        self.fill_indices.is_empty()
-            && self
-                .edge_batches
-                .iter()
-                .all(|batch| batch.indices.is_empty())
+        self.fill_indices.is_empty() && self.edge_batches.iter().all(|batch| batch.indices.is_empty())
     }
 }
 
@@ -223,11 +214,7 @@ pub(super) struct FlatOutline {
 }
 
 impl FlatOutline {
-    fn new(
-        points: &[ShapePoint],
-        settings: &ShapeMeshSettings,
-        profile: &ShapeProfile,
-    ) -> Option<Self> {
+    fn new(points: &[ShapePoint], settings: &ShapeMeshSettings, profile: &ShapeProfile) -> Option<Self> {
         let open = settings.open_ended;
         let count = segment_count(points.len(), open);
         if count == 0 {
@@ -250,10 +237,7 @@ impl FlatOutline {
                     let (position, height) = if step == steps {
                         (end.position, end.height)
                     } else {
-                        (
-                            bezier(start, end, t),
-                            start.height + (end.height - start.height) * t,
-                        )
+                        (bezier(start, end, t), start.height + (end.height - start.height) * t)
                     };
                     let last = samples.len() - 1;
                     if samples[last].distance_squared(position) > MERGE_DISTANCE_SQUARED {
@@ -267,12 +251,7 @@ impl FlatOutline {
                 let chord = end.position - start.position;
                 let range = (samples.len() > 1 && chord.length_squared() > MERGE_DISTANCE_SQUARED)
                     .then(|| outer_normal_angle(outer_normal(chord, closed)))
-                    .and_then(|degrees| {
-                        profile
-                            .angle_ranges
-                            .iter()
-                            .position(|range| range.contains(degrees))
-                    });
+                    .and_then(|degrees| profile.angle_ranges.iter().position(|range| range.contains(degrees)));
                 FlatSegment {
                     samples,
                     heights,

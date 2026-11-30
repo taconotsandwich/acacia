@@ -12,25 +12,17 @@ fn deferred_component_hooks_observe_final_storage() {
         ComponentHook {
             label: "deferred_add",
             callback: Arc::new(move |world, entity| {
-                hook_observed.lock().unwrap().push(
-                    world
-                        .get_component::<Health>(entity)
-                        .map(|health| health.hp),
-                );
+                hook_observed
+                    .lock()
+                    .unwrap()
+                    .push(world.get_component::<Health>(entity).map(|health| health.hp));
             }),
         },
     );
     let entity = world.spawn();
 
     world.defer_component_hooks(|world| {
-        world.add_component(
-            entity,
-            Position {
-                x: 1.0,
-                y: 2.0,
-                z: 3.0,
-            },
-        );
+        world.add_component(entity, Position { x: 1.0, y: 2.0, z: 3.0 });
         assert!(observed.lock().unwrap().is_empty());
         world.add_component(entity, Health { hp: 77 });
     });
@@ -51,9 +43,7 @@ fn deferred_component_hooks_preserve_live_storage_despawn_observers() {
         observer_events.lock().unwrap().push((
             "observer",
             world.is_alive(observed),
-            world
-                .get_component::<Health>(observed)
-                .map(|health| health.hp),
+            world.get_component::<Health>(observed).map(|health| health.hp),
         ));
     });
     let hook_events = Arc::clone(&events);
@@ -65,9 +55,7 @@ fn deferred_component_hooks_preserve_live_storage_despawn_observers() {
                 hook_events.lock().unwrap().push((
                     "remove",
                     world.is_alive(observed),
-                    world
-                        .get_component::<Health>(observed)
-                        .map(|health| health.hp),
+                    world.get_component::<Health>(observed).map(|health| health.hp),
                 ));
             }),
         },
@@ -75,10 +63,7 @@ fn deferred_component_hooks_preserve_live_storage_despawn_observers() {
 
     world.defer_component_hooks(|world| {
         assert!(world.despawn(entity));
-        assert_eq!(
-            events.lock().unwrap().as_slice(),
-            &[("observer", true, Some(77))]
-        );
+        assert_eq!(events.lock().unwrap().as_slice(), &[("observer", true, Some(77))]);
     });
 
     assert_eq!(
@@ -107,14 +92,7 @@ fn panicking_deferred_component_hook_scope_resets_deferral_state() {
 
     let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
         world.defer_component_hooks(|world| {
-            world.add_component(
-                entity,
-                Position {
-                    x: 1.0,
-                    y: 2.0,
-                    z: 3.0,
-                },
-            );
+            world.add_component(entity, Position { x: 1.0, y: 2.0, z: 3.0 });
             panic!("stop deferred transaction");
         });
     }));
@@ -122,14 +100,7 @@ fn panicking_deferred_component_hook_scope_resets_deferral_state() {
     assert_eq!(calls.load(Ordering::SeqCst), 0);
 
     assert!(world.remove_component::<Position>(entity));
-    world.add_component(
-        entity,
-        Position {
-            x: 4.0,
-            y: 5.0,
-            z: 6.0,
-        },
-    );
+    world.add_component(entity, Position { x: 4.0, y: 5.0, z: 6.0 });
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
 

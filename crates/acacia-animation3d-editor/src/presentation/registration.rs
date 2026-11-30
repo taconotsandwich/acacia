@@ -43,8 +43,7 @@ fn hint(rendered: &str, renders_3d: bool) -> String {
 /// clip, an IK solve, a montage, a motion database and a retarget map.
 fn preview_context(snapshot: &EditorPanelSnapshot) -> Option<AssetPreviewContext> {
     let renders_3d = snapshot.presentation.renders_3d;
-    let selected =
-        |asset_id: &acacia_core::AssetId| asset_id.to_string() == snapshot.selected_asset_id;
+    let selected = |asset_id: &acacia_core::AssetId| asset_id.to_string() == snapshot.selected_asset_id;
     if let Some(preview) = clip_preview::selected_clip_preview(snapshot) {
         return Some((
             "Animation clip preview".into(),
@@ -68,10 +67,7 @@ fn preview_context(snapshot: &EditorPanelSnapshot) -> Option<AssetPreviewContext
         return Some((
             "Inverse kinematics preview".into(),
             view.title.clone(),
-            hint(
-                "Drag a target to move it. Drag elsewhere to orbit.",
-                renders_3d,
-            ),
+            hint("Drag a target to move it. Drag elsewhere to orbit.", renders_3d),
             renders_3d && view.pose.is_some(),
         ));
     }
@@ -97,10 +93,7 @@ fn preview_context(snapshot: &EditorPanelSnapshot) -> Option<AssetPreviewContext
         .filter(|view| selected(&view.asset_id))
     {
         let (detail, enabled) = match &view.preview {
-            Ok(preview) => (
-                motion_database::preview_status(preview),
-                preview.pose.is_ok(),
-            ),
+            Ok(preview) => (motion_database::preview_status(preview), preview.pose.is_ok()),
             Err(error) => (error.clone(), false),
         };
         return Some((

@@ -20,19 +20,17 @@ impl ImageResource {
     ) -> Result<Self, SessionError> {
         // SAFETY: `create_info` and its pNext chain are alive for the call; the
         // returned image is owned by the resource being constructed.
-        let image = unsafe { device.create_image(create_info, None) }
-            .map_err(|result| vk_error("vkCreateImage", result))?;
+        let image =
+            unsafe { device.create_image(create_info, None) }.map_err(|result| vk_error("vkCreateImage", result))?;
         let info = vk::ImageMemoryRequirementsInfo2::default().image(image);
         let mut dedicated_requirements = vk::MemoryDedicatedRequirements::default();
-        let mut requirements =
-            vk::MemoryRequirements2::default().push_next(&mut dedicated_requirements);
+        let mut requirements = vk::MemoryRequirements2::default().push_next(&mut dedicated_requirements);
         // SAFETY: `image` was just created on this logical device, and the
         // writable requirements chain remains alive for the call.
         unsafe { device.get_image_memory_requirements2(&info, &mut requirements) };
         let requirements = requirements.memory_requirements;
         let mut dedicated = vk::MemoryDedicatedAllocateInfo::default().image(image);
-        let dedicated = (dedicated_requirements.requires_dedicated_allocation != vk::FALSE)
-            .then_some(&mut dedicated);
+        let dedicated = (dedicated_requirements.requires_dedicated_allocation != vk::FALSE).then_some(&mut dedicated);
         let allocation = allocate_memory_with_dedicated(
             instance,
             device,
@@ -81,11 +79,7 @@ impl ImageResource {
                 }
             }
         }
-        Ok(Self {
-            image,
-            views,
-            memory,
-        })
+        Ok(Self { image, views, memory })
     }
 
     pub(super) fn view(&self, index: usize) -> Option<vk::ImageView> {
@@ -141,19 +135,17 @@ impl BufferResource {
         }
         // SAFETY: the create info has no dangling pointers; the returned
         // buffer is owned by this resource.
-        let buffer = unsafe { device.create_buffer(&create_info, None) }
-            .map_err(|result| vk_error("vkCreateBuffer", result))?;
+        let buffer =
+            unsafe { device.create_buffer(&create_info, None) }.map_err(|result| vk_error("vkCreateBuffer", result))?;
         let info = vk::BufferMemoryRequirementsInfo2::default().buffer(buffer);
         let mut dedicated_requirements = vk::MemoryDedicatedRequirements::default();
-        let mut requirements =
-            vk::MemoryRequirements2::default().push_next(&mut dedicated_requirements);
+        let mut requirements = vk::MemoryRequirements2::default().push_next(&mut dedicated_requirements);
         // SAFETY: `buffer` belongs to `device`, and the writable requirements
         // chain remains alive for the call.
         unsafe { device.get_buffer_memory_requirements2(&info, &mut requirements) };
         let requirements = requirements.memory_requirements;
         let mut dedicated = vk::MemoryDedicatedAllocateInfo::default().buffer(buffer);
-        let dedicated = (dedicated_requirements.requires_dedicated_allocation != vk::FALSE)
-            .then_some(&mut dedicated);
+        let dedicated = (dedicated_requirements.requires_dedicated_allocation != vk::FALSE).then_some(&mut dedicated);
         let allocation = allocate_memory_with_dedicated(
             instance,
             device,
@@ -190,12 +182,7 @@ impl BufferResource {
         })
     }
 
-    pub(super) fn write(
-        &self,
-        device: &ash::Device,
-        bytes: &[u8],
-        padded_len: usize,
-    ) -> Result<(), SessionError> {
+    pub(super) fn write(&self, device: &ash::Device, bytes: &[u8], padded_len: usize) -> Result<(), SessionError> {
         if padded_len as u64 > self.capacity || bytes.len() > padded_len {
             return Err(SessionError::InvalidSubmission(format!(
                 "{} packet bytes with padded length {padded_len} exceed {}-byte bitstream buffer",
@@ -205,15 +192,8 @@ impl BufferResource {
         }
         // SAFETY: the allocation is HOST_VISIBLE, the requested map range is
         // within it, and no queue reads this reusable buffer while it is mapped.
-        let mapped = unsafe {
-            device.map_memory(
-                self.memory,
-                0,
-                self.allocation_size,
-                vk::MemoryMapFlags::empty(),
-            )
-        }
-        .map_err(|result| vk_error("vkMapMemory(bitstream)", result))?;
+        let mapped = unsafe { device.map_memory(self.memory, 0, self.allocation_size, vk::MemoryMapFlags::empty()) }
+            .map_err(|result| vk_error("vkMapMemory(bitstream)", result))?;
         // SAFETY: the mapped pointer covers at least `padded_len` bytes; zeroing
         // padding makes aligned bytes outside the packet deterministic, and the
         // source and destination do not overlap.
@@ -238,11 +218,7 @@ impl BufferResource {
         flush_result
     }
 
-    pub(super) fn read(
-        &self,
-        device: &ash::Device,
-        byte_len: usize,
-    ) -> Result<Vec<u8>, SessionError> {
+    pub(super) fn read(&self, device: &ash::Device, byte_len: usize) -> Result<Vec<u8>, SessionError> {
         if byte_len as u64 > self.capacity {
             return Err(SessionError::InvalidSubmission(format!(
                 "readback length {byte_len} exceeds {}-byte buffer",
@@ -251,15 +227,8 @@ impl BufferResource {
         }
         // SAFETY: the allocation is HOST_VISIBLE, the decode fence is signaled,
         // and the requested range is inside the allocation.
-        let mapped = unsafe {
-            device.map_memory(
-                self.memory,
-                0,
-                self.allocation_size,
-                vk::MemoryMapFlags::empty(),
-            )
-        }
-        .map_err(|result| vk_error("vkMapMemory(readback)", result))?;
+        let mapped = unsafe { device.map_memory(self.memory, 0, self.allocation_size, vk::MemoryMapFlags::empty()) }
+            .map_err(|result| vk_error("vkMapMemory(readback)", result))?;
         let invalidate_result = if self.coherent {
             Ok(())
         } else {

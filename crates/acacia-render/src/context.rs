@@ -45,8 +45,7 @@ impl<'a> RenderPassContext<'a> {
         layout: TexelCopyBufferLayout,
         size: Extent3d,
     ) {
-        self.pass
-            .write_texture_before(destination, data, layout, size);
+        self.pass.write_texture_before(destination, data, layout, size);
     }
 }
 
@@ -74,7 +73,6 @@ impl<'a> ComputePassContext<'a> {
         layout: TexelCopyBufferLayout,
         size: Extent3d,
     ) {
-        self.pass
-            .write_texture_before(destination, data, layout, size);
+        self.pass.write_texture_before(destination, data, layout, size);
     }
 }

@@ -1,12 +1,9 @@
 use acacia_validation::{EvidenceDigest, MutationId, MutationOutcome, NegativeControlId, OracleId};
 
 use super::super::control::{
-    WireMutation, WireMutationOutcome, WireMutationSource, WireNegativeControl,
-    WireNegativeControlAttempt,
+    WireMutation, WireMutationOutcome, WireMutationSource, WireNegativeControl, WireNegativeControlAttempt,
 };
-use super::{
-    QualificationArtifact, QualificationValidatedObservation, artifact, execution_id, observation,
-};
+use super::{QualificationArtifact, QualificationValidatedObservation, artifact, execution_id, observation};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum QualificationMutationSource {
@@ -48,9 +45,7 @@ pub(crate) struct QualificationNegativeControl {
     pub(crate) attempt: QualificationNegativeControlAttempt,
 }
 
-pub(super) fn negative_control(
-    value: &WireNegativeControl,
-) -> Result<QualificationNegativeControl, String> {
+pub(super) fn negative_control(value: &WireNegativeControl) -> Result<QualificationNegativeControl, String> {
     Ok(QualificationNegativeControl {
         control_id: value.control_id.clone(),
         mutation_id: value.mutation_id.clone(),
@@ -74,27 +69,18 @@ fn mutation(value: &WireMutation) -> QualificationMutation {
 fn source(value: &WireMutationSource) -> QualificationMutationSource {
     match value {
         WireMutationSource::CodeUnderTest { digest } => {
-            QualificationMutationSource::CodeUnderTest {
-                digest: digest.clone(),
-            }
+            QualificationMutationSource::CodeUnderTest { digest: digest.clone() }
         }
-        WireMutationSource::ControlStimulus { control_id, digest } => {
-            QualificationMutationSource::ControlStimulus {
-                control_id: control_id.clone(),
-                digest: digest.clone(),
-            }
-        }
+        WireMutationSource::ControlStimulus { control_id, digest } => QualificationMutationSource::ControlStimulus {
+            control_id: control_id.clone(),
+            digest: digest.clone(),
+        },
     }
 }
 
-fn attempt(
-    value: &WireNegativeControlAttempt,
-) -> Result<QualificationNegativeControlAttempt, String> {
+fn attempt(value: &WireNegativeControlAttempt) -> Result<QualificationNegativeControlAttempt, String> {
     Ok(QualificationNegativeControlAttempt {
-        execution_id: execution_id(
-            &value.execution.scenario_id,
-            value.execution.case_id.as_deref(),
-        )?,
+        execution_id: execution_id(&value.execution.scenario_id, value.execution.case_id.as_deref())?,
         authority_digest: value.authority_digest.clone(),
         control_id: value.control_id.clone(),
         observations: value
@@ -107,11 +93,7 @@ fn attempt(
                     .collect::<Result<Vec<_>, _>>()
             })
             .transpose()?,
-        artifacts: value
-            .artifacts
-            .iter()
-            .map(artifact)
-            .collect::<Result<_, _>>()?,
+        artifacts: value.artifacts.iter().map(artifact).collect::<Result<_, _>>()?,
         attempt_digest: value.attempt_digest.clone(),
     })
 }

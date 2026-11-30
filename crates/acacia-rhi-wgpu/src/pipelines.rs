@@ -1,18 +1,15 @@
 use std::{num::NonZeroU32, sync::Arc};
 
 use acacia_rhi::{
-    BlendFactor, BlendOperation, ComputePipelineDescriptor, ComputePipelineHandle, Face, FrontFace,
-    IndexFormat, PrimitiveTopology, RenderPipelineDescriptor, RenderPipelineHandle, RhiError,
-    RhiResult, ShaderStage, StencilOperation, VertexFormat, VertexStepMode,
+    BlendFactor, BlendOperation, ComputePipelineDescriptor, ComputePipelineHandle, Face, FrontFace, IndexFormat,
+    PrimitiveTopology, RenderPipelineDescriptor, RenderPipelineHandle, RhiError, RhiResult, ShaderStage,
+    StencilOperation, VertexFormat, VertexStepMode,
     validation::{validate_compute_workgroup, validate_pipeline_layouts, validate_render_pipeline},
 };
 
 use crate::{
     descriptor_map::compare_function,
-    device::{
-        NativeComputePipeline, NativePipelineLayoutMetadata, NativeRenderPipeline, NativeShader,
-        WgpuDevice,
-    },
+    device::{NativeComputePipeline, NativePipelineLayoutMetadata, NativeRenderPipeline, NativeShader, WgpuDevice},
     formats::texture_format,
     pipeline_bindings::validate_shader_bindings,
     pipeline_shader::{PreparedShaderStage, prepare_shader_stage, validate_immediate_size},
@@ -31,15 +28,8 @@ impl WgpuDevice {
             .collect();
         let layouts = layouts?;
         let layout_refs: Vec<_> = layouts.iter().map(|layout| Some(&layout.value)).collect();
-        let layout_descriptors: Vec<_> = layouts
-            .iter()
-            .map(|layout| layout.descriptor.as_ref())
-            .collect();
-        validate_pipeline_layouts(
-            "render pipeline",
-            &layout_descriptors,
-            &self.info.capabilities,
-        )?;
+        let layout_descriptors: Vec<_> = layouts.iter().map(|layout| layout.descriptor.as_ref()).collect();
+        validate_pipeline_layouts("render pipeline", &layout_descriptors, &self.info.capabilities)?;
         validate_render_pipeline(descriptor, &self.info.capabilities)?;
         let vertex_shader = self.shaders.lock().get_cloned(descriptor.vertex.shader)?;
         let vertex_stage = prepare_shader_stage(
@@ -83,11 +73,7 @@ impl WgpuDevice {
                         })
                     })
                     .collect();
-                Ok::<_, RhiError>(PreparedFragment {
-                    shader,
-                    stage,
-                    targets,
-                })
+                Ok::<_, RhiError>(PreparedFragment { shader, stage, targets })
             })
             .transpose()?;
         let binding_requirements = match &fragment {
@@ -122,13 +108,11 @@ impl WgpuDevice {
                 &[(&vertex_shader.metadata, ShaderStage::Vertex)],
             )?,
         };
-        let layout = self
-            .device
-            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: descriptor.label.as_deref(),
-                bind_group_layouts: &layout_refs,
-                immediate_size,
-            });
+        let layout = self.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: descriptor.label.as_deref(),
+            bind_group_layouts: &layout_refs,
+            immediate_size,
+        });
         let vertex_attributes: Vec<Vec<_>> = descriptor
             .vertex
             .buffers
@@ -172,56 +156,52 @@ impl WgpuDevice {
             },
             targets: &prepared.targets,
         });
-        let value = self
-            .device
-            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: descriptor.label.as_deref(),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &vertex_shader.value,
-                    entry_point: Some(vertex_stage.entry_point.as_str()),
-                    compilation_options: wgpu::PipelineCompilationOptions {
-                        constants: &vertex_constants,
-                        zero_initialize_workgroup_memory: true,
-                    },
-                    buffers: &vertex_buffers,
+        let value = self.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: descriptor.label.as_deref(),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &vertex_shader.value,
+                entry_point: Some(vertex_stage.entry_point.as_str()),
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants: &vertex_constants,
+                    zero_initialize_workgroup_memory: true,
                 },
-                primitive: wgpu::PrimitiveState {
-                    topology: primitive_topology(descriptor.primitive.topology),
-                    strip_index_format: descriptor.primitive.strip_index_format.map(index_format),
-                    front_face: front_face(descriptor.primitive.front_face),
-                    cull_mode: descriptor.primitive.cull_mode.map(face),
-                    unclipped_depth: descriptor.primitive.unclipped_depth,
-                    polygon_mode: wgpu::PolygonMode::Fill,
-                    conservative: false,
+                buffers: &vertex_buffers,
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: primitive_topology(descriptor.primitive.topology),
+                strip_index_format: descriptor.primitive.strip_index_format.map(index_format),
+                front_face: front_face(descriptor.primitive.front_face),
+                cull_mode: descriptor.primitive.cull_mode.map(face),
+                unclipped_depth: descriptor.primitive.unclipped_depth,
+                polygon_mode: wgpu::PolygonMode::Fill,
+                conservative: false,
+            },
+            depth_stencil: descriptor.depth_stencil.map(|depth| wgpu::DepthStencilState {
+                format: texture_format(depth.format),
+                depth_write_enabled: depth.depth_write_enabled,
+                depth_compare: depth.depth_compare.map(compare_function),
+                stencil: wgpu::StencilState {
+                    front: stencil_face(depth.stencil.front),
+                    back: stencil_face(depth.stencil.back),
+                    read_mask: depth.stencil.read_mask,
+                    write_mask: depth.stencil.write_mask,
                 },
-                depth_stencil: descriptor
-                    .depth_stencil
-                    .map(|depth| wgpu::DepthStencilState {
-                        format: texture_format(depth.format),
-                        depth_write_enabled: depth.depth_write_enabled,
-                        depth_compare: depth.depth_compare.map(compare_function),
-                        stencil: wgpu::StencilState {
-                            front: stencil_face(depth.stencil.front),
-                            back: stencil_face(depth.stencil.back),
-                            read_mask: depth.stencil.read_mask,
-                            write_mask: depth.stencil.write_mask,
-                        },
-                        bias: wgpu::DepthBiasState {
-                            constant: depth.bias.constant,
-                            slope_scale: depth.bias.slope_scale,
-                            clamp: depth.bias.clamp,
-                        },
-                    }),
-                multisample: wgpu::MultisampleState {
-                    count: descriptor.multisample.count,
-                    mask: descriptor.multisample.mask,
-                    alpha_to_coverage_enabled: descriptor.multisample.alpha_to_coverage_enabled,
+                bias: wgpu::DepthBiasState {
+                    constant: depth.bias.constant,
+                    slope_scale: depth.bias.slope_scale,
+                    clamp: depth.bias.clamp,
                 },
-                fragment: fragment_state,
-                multiview_mask: descriptor.multiview_mask.and_then(NonZeroU32::new),
-                cache: self.pipeline_cache.as_ref(),
-            });
+            }),
+            multisample: wgpu::MultisampleState {
+                count: descriptor.multisample.count,
+                mask: descriptor.multisample.mask,
+                alpha_to_coverage_enabled: descriptor.multisample.alpha_to_coverage_enabled,
+            },
+            fragment: fragment_state,
+            multiview_mask: descriptor.multiview_mask.and_then(NonZeroU32::new),
+            cache: self.pipeline_cache.as_ref(),
+        });
         self.checkpoint_pipeline_cache(false);
         Ok(self.render_pipelines.lock().insert(NativeRenderPipeline {
             value,
@@ -244,15 +224,8 @@ impl WgpuDevice {
             .collect();
         let layouts = layouts?;
         let layout_refs: Vec<_> = layouts.iter().map(|layout| Some(&layout.value)).collect();
-        let layout_descriptors: Vec<_> = layouts
-            .iter()
-            .map(|layout| layout.descriptor.as_ref())
-            .collect();
-        validate_pipeline_layouts(
-            "compute pipeline",
-            &layout_descriptors,
-            &self.info.capabilities,
-        )?;
+        let layout_descriptors: Vec<_> = layouts.iter().map(|layout| layout.descriptor.as_ref()).collect();
+        validate_pipeline_layouts("compute pipeline", &layout_descriptors, &self.info.capabilities)?;
         let shader = self.shaders.lock().get_cloned(descriptor.shader)?;
         let stage = prepare_shader_stage(
             "compute pipeline",
@@ -277,27 +250,23 @@ impl WgpuDevice {
             &self.info.capabilities,
             &[(&shader.metadata, ShaderStage::Compute)],
         )?;
-        let layout = self
-            .device
-            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: descriptor.label.as_deref(),
-                bind_group_layouts: &layout_refs,
-                immediate_size,
-            });
+        let layout = self.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: descriptor.label.as_deref(),
+            bind_group_layouts: &layout_refs,
+            immediate_size,
+        });
         let constants = stage.constants();
-        let value = self
-            .device
-            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: descriptor.label.as_deref(),
-                layout: Some(&layout),
-                module: &shader.value,
-                entry_point: Some(stage.entry_point.as_str()),
-                compilation_options: wgpu::PipelineCompilationOptions {
-                    constants: &constants,
-                    zero_initialize_workgroup_memory: true,
-                },
-                cache: self.pipeline_cache.as_ref(),
-            });
+        let value = self.device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: descriptor.label.as_deref(),
+            layout: Some(&layout),
+            module: &shader.value,
+            entry_point: Some(stage.entry_point.as_str()),
+            compilation_options: wgpu::PipelineCompilationOptions {
+                constants: &constants,
+                zero_initialize_workgroup_memory: true,
+            },
+            cache: self.pipeline_cache.as_ref(),
+        });
         self.checkpoint_pipeline_cache(false);
         Ok(self.compute_pipelines.lock().insert(NativeComputePipeline {
             value,

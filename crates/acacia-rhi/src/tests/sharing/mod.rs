@@ -1,8 +1,5 @@
 use super::validate_shared_texture_descriptor;
-use crate::{
-    Extent3d, MemoryIntent, RhiError, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureUsages,
-};
+use crate::{Extent3d, MemoryIntent, RhiError, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages};
 #[cfg(unix)]
 use crate::{SharedMemoryHandle, SharedTextureMemory};
 
@@ -118,8 +115,7 @@ fn a_cloned_send_right_holds_a_reference_of_its_own() {
     let send_refs = |name: u32| {
         let mut refs = 0;
         // SAFETY: `name` is a port name of this task and `refs` is a live out-parameter.
-        let status =
-            unsafe { mach_port_get_refs(mach_task_self_, name, MACH_PORT_RIGHT_SEND, &mut refs) };
+        let status = unsafe { mach_port_get_refs(mach_task_self_, name, MACH_PORT_RIGHT_SEND, &mut refs) };
         assert_eq!(status, 0);
         refs
     };

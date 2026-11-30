@@ -46,11 +46,7 @@ impl FixturePreview {
 }
 
 impl PreviewHooks for FixturePreview {
-    fn on_event(
-        &mut self,
-        event: PreviewEvent,
-        _session: &mut EditorSession,
-    ) -> PreviewDisposition {
+    fn on_event(&mut self, event: PreviewEvent, _session: &mut EditorSession) -> PreviewDisposition {
         self.heard.lock().unwrap().push(Heard::Event(event));
         if self.keep.contains(&event) {
             PreviewDisposition::Keep
@@ -86,11 +82,7 @@ struct DefaultPreview;
 
 impl PreviewHooks for DefaultPreview {}
 
-fn open(
-    session: &mut EditorSession,
-    subject: PreviewSubject,
-    preview: FixturePreview,
-) -> (PreviewOwnerId, HeardLog) {
+fn open(session: &mut EditorSession, subject: PreviewSubject, preview: FixturePreview) -> (PreviewOwnerId, HeardLog) {
     let heard = Arc::clone(&preview.heard);
     let id = session.open_preview("test.fixture", subject, Box::new(preview));
     (id, heard)
@@ -110,11 +102,7 @@ fn every_preview_has_an_identifiable_owner_and_ids_are_never_reused() {
     let asset_id = AssetId::new();
 
     let (world, _) = open(&mut session, PreviewSubject::World, Default::default());
-    let (asset, _) = open(
-        &mut session,
-        PreviewSubject::Asset(asset_id),
-        Default::default(),
-    );
+    let (asset, _) = open(&mut session, PreviewSubject::Asset(asset_id), Default::default());
 
     assert_ne!(world, asset);
     assert_eq!(
@@ -150,11 +138,7 @@ fn a_domain_finds_its_preview_by_type() {
 
     let (other, _) = open(&mut session, PreviewSubject::World, Default::default());
     assert!(session.preview::<DefaultPreview>().is_none());
-    let id = session.open_preview(
-        "test.default",
-        PreviewSubject::World,
-        Box::new(DefaultPreview),
-    );
+    let id = session.open_preview("test.default", PreviewSubject::World, Box::new(DefaultPreview));
 
     assert_eq!(session.preview::<DefaultPreview>().unwrap().0, id);
     let (found, preview) = session.preview_mut::<FixturePreview>().unwrap();
@@ -182,11 +166,7 @@ fn closing_the_world_document_tears_down_world_previews_only() {
     let mut session = EditorSession::default();
     session.new_world(Some("assets/worlds/main.acacia".to_string()));
     let (_, on_world) = open(&mut session, PreviewSubject::World, Default::default());
-    let (_, on_asset) = open(
-        &mut session,
-        PreviewSubject::Asset(AssetId::new()),
-        Default::default(),
-    );
+    let (_, on_asset) = open(&mut session, PreviewSubject::Asset(AssetId::new()), Default::default());
 
     let closed = session.close_world_document();
 
@@ -230,11 +210,7 @@ fn a_project_switch_tears_down_every_preview_without_asking() {
         PreviewSubject::World,
         FixturePreview::keeping(&[PreviewEvent::ProjectSwitched]),
     );
-    let (_, on_asset) = open(
-        &mut session,
-        PreviewSubject::Asset(AssetId::new()),
-        Default::default(),
-    );
+    let (_, on_asset) = open(&mut session, PreviewSubject::Asset(AssetId::new()), Default::default());
 
     session.replace_project(&second_root).unwrap();
 
@@ -311,9 +287,6 @@ fn an_explicit_close_and_an_event_end_a_preview_once_in_either_order() {
     session.new_world(Some("assets/worlds/main.acacia".to_string()));
     let (event_first, log) = open(&mut session, PreviewSubject::World, Default::default());
     session.close_world_document();
-    assert_eq!(
-        session.close_preview(event_first).status,
-        EditorCommandStatus::NoOp
-    );
+    assert_eq!(session.close_preview(event_first).status, EditorCommandStatus::NoOp);
     assert_eq!(heard(&log), torn_down_by(PreviewEvent::DocumentClosed));
 }

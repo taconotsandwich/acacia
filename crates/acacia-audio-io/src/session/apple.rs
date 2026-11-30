@@ -6,9 +6,8 @@ use objc2::rc::Retained;
 use objc2::runtime::{NSObjectProtocol, ProtocolObject};
 use objc2_avf_audio::{
     AVAudioSession, AVAudioSessionCategoryOptions, AVAudioSessionInterruptionNotification,
-    AVAudioSessionInterruptionOptionKey, AVAudioSessionInterruptionOptions,
-    AVAudioSessionInterruptionReasonKey, AVAudioSessionInterruptionType,
-    AVAudioSessionInterruptionTypeKey, AVAudioSessionMediaServicesWereLostNotification,
+    AVAudioSessionInterruptionOptionKey, AVAudioSessionInterruptionOptions, AVAudioSessionInterruptionReasonKey,
+    AVAudioSessionInterruptionType, AVAudioSessionInterruptionTypeKey, AVAudioSessionMediaServicesWereLostNotification,
     AVAudioSessionMediaServicesWereResetNotification, AVAudioSessionRouteChangeNotification,
     AVAudioSessionRouteChangeReason, AVAudioSessionRouteChangeReasonKey,
 };
@@ -53,10 +52,7 @@ impl Controller {
     }
 }
 
-fn queue_resume(
-    session: &Session,
-    requests: &crossbeam_channel::Sender<u64>,
-) -> Result<(), AudioError> {
+fn queue_resume(session: &Session, requests: &crossbeam_channel::Sender<u64>) -> Result<(), AudioError> {
     if let Some(revision) = session.begin_resume()? {
         queue_activation(session, requests, revision)?;
     }
@@ -83,15 +79,11 @@ struct Observer {
 }
 
 impl Observer {
-    fn new(
-        session: Weak<Session>,
-        requests: crossbeam_channel::Sender<u64>,
-    ) -> Result<Self, String> {
+    fn new(session: Weak<Session>, requests: crossbeam_channel::Sender<u64>) -> Result<Self, String> {
         // SAFETY: the shared session and its configuration getters are thread-safe.
         let audio = unsafe { AVAudioSession::sharedInstance() };
         // SAFETY: the configuration getters only read the thread-safe shared session.
-        let (category, mode, options) =
-            unsafe { (audio.category(), audio.mode(), audio.categoryOptions()) };
+        let (category, mode, options) = unsafe { (audio.category(), audio.mode(), audio.categoryOptions()) };
         let mut observer = Self {
             tokens: Vec::new(),
             category,
@@ -128,12 +120,10 @@ impl Observer {
                     // SAFETY: the framework owns notification keys for the process
                     // lifetime.
                     let option_key = unsafe { AVAudioSessionInterruptionOptionKey };
-                    let options = AVAudioSessionInterruptionOptions(
-                        number(notification, option_key).unwrap_or(0),
-                    );
-                    if let Some(revision) = session.interruption_ended(
-                        options.contains(AVAudioSessionInterruptionOptions::ShouldResume),
-                    ) {
+                    let options = AVAudioSessionInterruptionOptions(number(notification, option_key).unwrap_or(0));
+                    if let Some(revision) =
+                        session.interruption_ended(options.contains(AVAudioSessionInterruptionOptions::ShouldResume))
+                    {
                         let _ = queue_activation(&session, &requests, revision);
                     }
                 }
@@ -159,8 +149,8 @@ impl Observer {
             }
         });
         // SAFETY: the framework owns notification constants for the process lifetime.
-        let route = unsafe { AVAudioSessionRouteChangeNotification }
-            .ok_or("audio route-change notification unavailable")?;
+        let route =
+            unsafe { AVAudioSessionRouteChangeNotification }.ok_or("audio route-change notification unavailable")?;
         // SAFETY: the shared session is a process-wide singleton, and reading its
         // category is a thread-safe Objective-C message without arguments.
         let route_category = Mutex::new(unsafe { audio.category() });
@@ -227,22 +217,17 @@ impl Observer {
         // SAFETY: configuration and activation run on the session owner thread.
         let audio = unsafe { AVAudioSession::sharedInstance() };
         if reset {
-            if crate::input::ios::processing::restore_session()
-                .map_err(|error| error.to_string())?
-            {
+            if crate::input::ios::processing::restore_session().map_err(|error| error.to_string())? {
                 return Ok(());
             }
             // SAFETY: restoring the configuration read at startup runs on the
             // session owner thread.
-            unsafe {
-                audio.setCategory_mode_options_error(&self.category, &self.mode, self.options)
-            }
-            .map_err(|error| format!("audio session restoration: {error}"))?;
+            unsafe { audio.setCategory_mode_options_error(&self.category, &self.mode, self.options) }
+                .map_err(|error| format!("audio session restoration: {error}"))?;
         }
         // SAFETY: activation runs on the session owner thread, off the game and
         // render threads.
-        unsafe { audio.setActive_error(true) }
-            .map_err(|error| format!("audio session activation: {error}"))
+        unsafe { audio.setActive_error(true) }.map_err(|error| format!("audio session activation: {error}"))
     }
 }
 

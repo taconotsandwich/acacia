@@ -10,10 +10,7 @@ use acacia_ui_mount::{UICanvas, UiDocumentStore};
 fn entity(bits: u64) -> Entity {
     Entity::new(bits as u32, (bits >> 32) as u32)
 }
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_ui_install() -> u64 {
     std::panic::catch_unwind(|| {
@@ -25,10 +22,7 @@ pub extern "C" fn acacia_test_tween_ui_install() -> u64 {
     })
     .unwrap_or(0)
 }
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_ui_element(canvas: u64, second: u8, generation: u8) -> u64 {
     std::panic::catch_unwind(|| {
@@ -51,17 +45,9 @@ pub extern "C" fn acacia_test_tween_ui_element(canvas: u64, second: u8, generati
     })
     .unwrap_or(0)
 }
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_test_tween_ui_value(
-    canvas: u64,
-    slot: u64,
-    generation: u32,
-    field: u8,
-) -> f32 {
+pub extern "C" fn acacia_test_tween_ui_value(canvas: u64, slot: u64, generation: u32, field: u8) -> f32 {
     std::panic::catch_unwind(|| {
         write_world(|world| {
             let store = world.get_resource::<UiDocumentStore>()?;
@@ -116,9 +102,7 @@ pub extern "C" fn acacia_test_tween_ui_value(
                         position.y
                     };
                     match axis {
-                        acacia_ui_style::BackgroundPositionAxis::Offset(
-                            acacia_ui_style::LengthPercentage::Px(v),
-                        ) => v,
+                        acacia_ui_style::BackgroundPositionAxis::Offset(acacia_ui_style::LengthPercentage::Px(v)) => v,
                         _ => f32::NAN,
                     }
                 }
@@ -130,10 +114,7 @@ pub extern "C" fn acacia_test_tween_ui_value(
     })
     .unwrap_or(f32::NAN)
 }
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_ui_change(canvas: u64, change: u8) -> u8 {
     std::panic::catch_unwind(|| {
@@ -152,9 +133,7 @@ pub extern "C" fn acacia_test_tween_ui_change(canvas: u64, change: u8) -> u8 {
                         .get_resource_mut::<UiDocumentStore>()
                         .and_then(|s| s.get_mut(canvas))
                     {
-                        acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
-                            state, &document,
-                        );
+                        acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(state, &document);
                     }
                 }
                 3 => {

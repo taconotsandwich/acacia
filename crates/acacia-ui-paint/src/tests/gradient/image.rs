@@ -10,12 +10,7 @@ fn quarter_fill(degrees: f32) -> NormalizedGradient {
             from: UiAngle::radians(degrees.to_radians()),
             center: [0.5, 0.5],
         },
-        &[
-            stop(BLACK, 0.0),
-            stop(BLACK, 0.25),
-            stop(CLEAR, 0.25),
-            stop(CLEAR, 1.0),
-        ],
+        &[stop(BLACK, 0.0), stop(BLACK, 0.25), stop(CLEAR, 0.25), stop(CLEAR, 1.0)],
     )
     .expect("four stops normalize")
 }
@@ -45,11 +40,7 @@ fn a_conic_image_fills_the_sector_clockwise_of_its_start() {
 fn turning_the_start_turns_the_filled_sector() {
     let image = UiGradientImage::new(quarter_fill(180.0), [40.0, 40.0]).expect("a box with pixels");
     let texels = image.rasterize();
-    assert_eq!(
-        alpha(&image, &texels, [10, 30]),
-        255,
-        "bottom left is filled"
-    );
+    assert_eq!(alpha(&image, &texels, [10, 30]), 255, "bottom left is filled");
     assert_eq!(alpha(&image, &texels, [30, 10]), 0, "top right is not");
     assert_eq!(alpha(&image, &texels, [30, 30]), 0, "bottom right is not");
 }
@@ -71,10 +62,7 @@ fn a_linear_image_runs_along_its_line() {
     let middle = alpha(&image, &texels, [32, 4]);
     let right = alpha(&image, &texels, [63, 4]);
     assert!(left < 8, "the start is clear: {left}");
-    assert!(
-        (120..=136).contains(&middle),
-        "the middle is half: {middle}"
-    );
+    assert!((120..=136).contains(&middle), "the middle is half: {middle}");
     assert!(right > 247, "the end is opaque: {right}");
 }
 

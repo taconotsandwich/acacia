@@ -74,20 +74,13 @@ impl EventDocument {
     }
 
     fn undo_label(&self) -> String {
-        self.editor
-            .thread
-            .handle()
-            .read()
-            .snapshot
-            .undo_label
-            .clone()
+        self.editor.thread.handle().read().snapshot.undo_label.clone()
     }
 
     fn settle_shown(&mut self, id: &str, part: &str) {
-        self.editor
-            .settle(&format!("{id} shows {part:?}"), |editor| {
-                editor.shown(id).contains(part)
-            });
+        self.editor.settle(&format!("{id} shows {part:?}"), |editor| {
+            editor.shown(id).contains(part)
+        });
     }
 
     fn settle_diagnostic(&mut self, part: &str) {
@@ -103,16 +96,14 @@ impl EventDocument {
 
     fn settle_changed(&mut self, from: &str) {
         let path = self.editor.project.path().join(EVENT_PATH);
-        self.editor.settle("the file changes", |_| {
-            std::fs::read_to_string(&path).unwrap() != from
-        });
+        self.editor
+            .settle("the file changes", |_| std::fs::read_to_string(&path).unwrap() != from);
     }
 
     fn settle_absent(&mut self, id: &str, part: &str) {
-        self.editor
-            .settle(&format!("{id} no longer shows {part:?}"), |editor| {
-                !editor.shown(id).contains(part)
-            });
+        self.editor.settle(&format!("{id} no longer shows {part:?}"), |editor| {
+            !editor.shown(id).contains(part)
+        });
     }
 
     fn settle_line(&mut self, what: &str, done: impl Fn(&str) -> bool) {
@@ -135,9 +126,7 @@ impl EventDocument {
     /// Press the handle `id`, travel `by` in five moves, and let go.
     fn drag(&mut self, id: &str, by: [f32; 2]) {
         self.editor
-            .settle(&format!("{id} stands visible"), |editor| {
-                Self::visible(editor, id)
-            });
+            .settle(&format!("{id} stands visible"), |editor| Self::visible(editor, id));
         let from = self.editor.center(id);
         self.pointer(from, true);
         for step in 1..=5 {
@@ -162,10 +151,7 @@ impl EventDocument {
             return String::new();
         };
         let store = editor.app.world.resource::<UiDocumentStore>();
-        match presentation_binding(
-            store.get(canvas).unwrap(),
-            UiBindingId::from_name("sync-curve-line"),
-        ) {
+        match presentation_binding(store.get(canvas).unwrap(), UiBindingId::from_name("sync-curve-line")) {
             Ok(Some(UiBindingValue::Text(path))) => path.to_string(),
             _ => String::new(),
         }
@@ -210,15 +196,9 @@ fn parameters_are_authored_through_the_event_document() {
 
     // A continuous parameter at its boundaries.
     document.set_parameter(&[("min", "0"), ("max", "1"), ("default", "1")]);
-    document.settle_shown(
-        "sync-parameter-list",
-        "tension: continuous 0 to 1, default 1",
-    );
+    document.settle_shown("sync-parameter-list", "tension: continuous 0 to 1, default 1");
     let continuous = document.disk();
-    assert!(
-        continuous.contains("# Footsteps on every surface."),
-        "{continuous}"
-    );
+    assert!(continuous.contains("# Footsteps on every surface."), "{continuous}");
     assert!(continuous.contains("tension"), "{continuous}");
     assert_eq!(document.undo_label(), "Set Parameter");
 
@@ -303,8 +283,7 @@ fn automation_curves_are_shaped_on_the_control_and_undo_as_one_gesture() {
     assert!(added.contains("# Footsteps on every surface."), "{added}");
     assert_eq!(document.undo_label(), "Add Automation");
     document.editor.settle("the curve shows", |editor| {
-        EventDocument::visible(editor, "sync-curve-point-1")
-            && !EventDocument::visible(editor, "sync-curve-point-2")
+        EventDocument::visible(editor, "sync-curve-point-1") && !EventDocument::visible(editor, "sync-curve-point-2")
     });
     document.settle_line("the line is drawn", |line| !line.is_empty());
     let flat = EventDocument::line(&document.editor);
@@ -355,11 +334,9 @@ fn automation_curves_are_shaped_on_the_control_and_undo_as_one_gesture() {
     document.click("sync-automation-set");
     document.settle_shown("sync-automation-list", "13 points");
     document.settle_shown("sync-automation-note", "Edit this curve as text");
-    document
-        .editor
-        .settle("the curve leaves the control", |editor| {
-            !EventDocument::visible(editor, "sync-curve-surface")
-        });
+    document.editor.settle("the curve leaves the control", |editor| {
+        !EventDocument::visible(editor, "sync-curve-surface")
+    });
     document.click(UNDO);
     document.settle_shown("sync-automation-list", "2 points");
     document.editor.settle("the curve comes back", |editor| {

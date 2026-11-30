@@ -10,11 +10,7 @@ fn headless_snapshot_projects_asset_import_diagnostic_scope() {
     let asset_id = AssetId::new();
     let asset_path = "assets/projected.test";
     let mut state = EditorState::default();
-    state.set_project(
-        "Import diagnostics",
-        project.path().to_string_lossy(),
-        "Ready",
-    );
+    state.set_project("Import diagnostics", project.path().to_string_lossy(), "Ready");
     state.set_assets(vec![AssetEntry::new(
         asset_id.to_string(),
         "Projected",

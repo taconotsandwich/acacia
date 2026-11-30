@@ -5,11 +5,7 @@ use std::{
     process::{self, Command},
 };
 
-pub fn positive_env_usize(
-    name: &str,
-    value: Option<&OsStr>,
-    default: usize,
-) -> Result<usize, String> {
+pub fn positive_env_usize(name: &str, value: Option<&OsStr>, default: usize) -> Result<usize, String> {
     let Some(value) = value else {
         return Ok(default);
     };
@@ -52,11 +48,7 @@ fn cargo_run_variables(names: impl Iterator<Item = OsString>) -> Vec<OsString> {
 }
 
 /// This binary again, with the same arguments and without `names`.
-fn relaunch(
-    executable: &Path,
-    arguments: impl Iterator<Item = OsString>,
-    names: &[OsString],
-) -> Command {
+fn relaunch(executable: &Path, arguments: impl Iterator<Item = OsString>, names: &[OsString]) -> Command {
     let mut command = Command::new(executable);
     command.args(arguments);
     #[cfg(unix)]
@@ -98,11 +90,7 @@ fn is_cargo_package_variable(name: &str) -> bool {
     name.starts_with("CARGO_PKG_")
         || matches!(
             name,
-            "CARGO"
-                | "OUT_DIR"
-                | "CARGO_MANIFEST_DIR"
-                | "CARGO_MANIFEST_PATH"
-                | "CARGO_MANIFEST_LINKS"
+            "CARGO" | "OUT_DIR" | "CARGO_MANIFEST_DIR" | "CARGO_MANIFEST_PATH" | "CARGO_MANIFEST_LINKS"
         )
 }
 

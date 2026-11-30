@@ -62,16 +62,11 @@ pub(super) trait ProbeSystem {
     fn executable_identity(&self, path: &Path) -> io::Result<ExecutableFileIdentity> {
         let canonical_path = self.canonicalize(path)?;
         let bytes = self.read_file(&canonical_path)?;
-        ExecutableFileIdentity::from_observed_bytes(canonical_path, &bytes)
-            .map_err(io::Error::other)
+        ExecutableFileIdentity::from_observed_bytes(canonical_path, &bytes).map_err(io::Error::other)
     }
     fn read_dir(&self, path: &Path) -> io::Result<Vec<PathBuf>>;
     fn run(&self, program: &Path, arguments: &[&str]) -> io::Result<ProbeCommandOutput>;
-    fn compile_rust_target(
-        &self,
-        rustc: &Path,
-        target: &str,
-    ) -> io::Result<RustTargetCompileOutput>;
+    fn compile_rust_target(&self, rustc: &Path, target: &str) -> io::Result<RustTargetCompileOutput>;
 }
 
 pub(super) struct HostProbeSystem;
@@ -156,19 +151,12 @@ impl ProbeSystem for HostProbeSystem {
         })
     }
 
-    fn compile_rust_target(
-        &self,
-        rustc: &Path,
-        target: &str,
-    ) -> io::Result<RustTargetCompileOutput> {
+    fn compile_rust_target(&self, rustc: &Path, target: &str) -> io::Result<RustTargetCompileOutput> {
         target_compile::compile_host_rust_target(rustc, target)
     }
 }
 
-pub(super) fn resolve_rust_target(
-    system: &impl ProbeSystem,
-    target: &str,
-) -> Result<RustTargetProbe, ProbeIssue> {
+pub(super) fn resolve_rust_target(system: &impl ProbeSystem, target: &str) -> Result<RustTargetProbe, ProbeIssue> {
     let rustc_candidate = configured_or_path_tool(system, "RUSTC", "rustc", "Rust compiler")?;
     let sysroot_output = run_required(
         system,
@@ -192,12 +180,7 @@ pub(super) fn resolve_rust_target(
         )));
     }
     let rustc_path = canonical_file(system, &rustc_path, "actual Rust compiler")?;
-    let version_output = run_required(
-        system,
-        &rustc_path,
-        &["-vV"],
-        "actual Rust compiler version probe",
-    )?;
+    let version_output = run_required(system, &rustc_path, &["-vV"], "actual Rust compiler version probe")?;
     required_stdout_text(&version_output, "actual Rust compiler version probe")?;
     let rustc = observed_executable_identity(system, &rustc_path, "actual Rust compiler")?;
 
@@ -207,39 +190,23 @@ pub(super) fn resolve_rust_target(
         &["--target", target, "--print", "target-libdir"],
         &format!("Rust target `{target}` probe"),
     )?;
-    let target_text =
-        required_stdout_line(&target_output, &format!("Rust target `{target}` probe"))?;
-    let target_candidate = absolute_observed_path(
-        system,
-        target_text,
-        &format!("Rust target `{target}` libdir"),
-    )?;
+    let target_text = required_stdout_line(&target_output, &format!("Rust target `{target}` probe"))?;
+    let target_candidate = absolute_observed_path(system, target_text, &format!("Rust target `{target}` libdir"))?;
     if !system.is_dir(&target_candidate) {
         return Err(ProbeIssue::unavailable(format!(
             "Rust target `{target}` is not installed at {}",
             target_candidate.display()
         )));
     }
-    let target_libdir = canonical_directory(
-        system,
-        &target_candidate,
-        &format!("Rust target `{target}` libdir"),
-    )?;
+    let target_libdir = canonical_directory(system, &target_candidate, &format!("Rust target `{target}` libdir"))?;
     let external_linker = if target == WEB_RUST_TARGET {
-        Some(web_linker::resolve_web_rust_lld(
-            system,
-            &sysroot,
-            &version_output,
-        )?)
+        Some(web_linker::resolve_web_rust_lld(system, &sysroot, &version_output)?)
     } else {
         None
     };
     target_compile::require_target_compilation(system, &rustc_path, target)?;
-    let rustc_after_probe = observed_executable_identity(
-        system,
-        &rustc_path,
-        "actual Rust compiler after target probe",
-    )?;
+    let rustc_after_probe =
+        observed_executable_identity(system, &rustc_path, "actual Rust compiler after target probe")?;
     if rustc_after_probe != rustc {
         return Err(ProbeIssue::failed(format!(
             "actual Rust compiler `{}` changed during the target `{target}` compile probe",
@@ -247,11 +214,8 @@ pub(super) fn resolve_rust_target(
         )));
     }
     if let Some(linker) = &external_linker {
-        let linker_after_probe = observed_executable_identity(
-            system,
-            linker.canonical_path(),
-            "Web Rust linker after target probe",
-        )?;
+        let linker_after_probe =
+            observed_executable_identity(system, linker.canonical_path(), "Web Rust linker after target probe")?;
         if linker_after_probe != *linker {
             return Err(ProbeIssue::failed(format!(
                 "Web Rust linker `{}` changed during the target `{target}` compile probe",
@@ -264,9 +228,8 @@ pub(super) fn resolve_rust_target(
     let cargo_path = if system.is_file(&sysroot_cargo) {
         canonical_file(system, &sysroot_cargo, "Cargo executable")?
     } else {
-        find_path_tool(system, "cargo")?.ok_or_else(|| {
-            ProbeIssue::unavailable("Cargo executable `cargo` was not found on PATH")
-        })?
+        find_path_tool(system, "cargo")?
+            .ok_or_else(|| ProbeIssue::unavailable("Cargo executable `cargo` was not found on PATH"))?
     };
     let cargo_output = run_required(system, &cargo_path, &["--version"], "Cargo version probe")?;
     required_stdout_text(&cargo_output, "Cargo version probe")?;
@@ -286,21 +249,15 @@ pub(super) fn observed_executable_identity(
     label: &str,
 ) -> Result<ExecutableFileIdentity, ProbeIssue> {
     let canonical_path = canonical_file(system, path, label)?;
-    system
-        .executable_identity(&canonical_path)
-        .map_err(|error| {
-            ProbeIssue::failed(format!(
-                "{label} `{}` could not be captured from one executable handle: {error}",
-                canonical_path.display()
-            ))
-        })
+    system.executable_identity(&canonical_path).map_err(|error| {
+        ProbeIssue::failed(format!(
+            "{label} `{}` could not be captured from one executable handle: {error}",
+            canonical_path.display()
+        ))
+    })
 }
 
-pub(super) fn canonical_directory(
-    system: &impl ProbeSystem,
-    path: &Path,
-    label: &str,
-) -> Result<PathBuf, ProbeIssue> {
+pub(super) fn canonical_directory(system: &impl ProbeSystem, path: &Path, label: &str) -> Result<PathBuf, ProbeIssue> {
     if !system.is_dir(path) {
         return Err(ProbeIssue::failed(format!(
             "{label} `{}` is not a directory",
@@ -317,16 +274,13 @@ pub(super) fn canonical_directory(
     Ok(canonical)
 }
 
-pub(super) fn find_path_tool(
-    system: &impl ProbeSystem,
-    name: &str,
-) -> Result<Option<PathBuf>, ProbeIssue> {
+pub(super) fn find_path_tool(system: &impl ProbeSystem, name: &str) -> Result<Option<PathBuf>, ProbeIssue> {
     let Some(path) = system.var_os("PATH") else {
         return Ok(None);
     };
-    let current_dir = system.current_dir().map_err(|error| {
-        ProbeIssue::failed(format!("current directory could not be resolved: {error}"))
-    })?;
+    let current_dir = system
+        .current_dir()
+        .map_err(|error| ProbeIssue::failed(format!("current directory could not be resolved: {error}")))?;
     for directory in std::env::split_paths(&path) {
         let directory = if directory.as_os_str().is_empty() {
             current_dir.clone()
@@ -352,12 +306,9 @@ pub(super) fn run_required(
     arguments: &[&str],
     label: &str,
 ) -> Result<ProbeCommandOutput, ProbeIssue> {
-    let output = system.run(program, arguments).map_err(|error| {
-        ProbeIssue::failed(format!(
-            "{label} could not execute `{}`: {error}",
-            program.display()
-        ))
-    })?;
+    let output = system
+        .run(program, arguments)
+        .map_err(|error| ProbeIssue::failed(format!("{label} could not execute `{}`: {error}", program.display())))?;
     if output.success {
         Ok(output)
     } else {
@@ -369,32 +320,22 @@ pub(super) fn run_required(
     }
 }
 
-pub(super) fn required_stdout_line<'a>(
-    output: &'a ProbeCommandOutput,
-    label: &str,
-) -> Result<&'a str, ProbeIssue> {
-    let stdout = std::str::from_utf8(&output.stdout)
-        .map_err(|_| ProbeIssue::failed(format!("{label} stdout is not UTF-8")))?;
+pub(super) fn required_stdout_line<'a>(output: &'a ProbeCommandOutput, label: &str) -> Result<&'a str, ProbeIssue> {
+    let stdout =
+        std::str::from_utf8(&output.stdout).map_err(|_| ProbeIssue::failed(format!("{label} stdout is not UTF-8")))?;
     let stdout = stdout.trim();
     if stdout.is_empty() || stdout.contains('\n') {
-        return Err(ProbeIssue::failed(format!(
-            "{label} did not return one non-empty line"
-        )));
+        return Err(ProbeIssue::failed(format!("{label} did not return one non-empty line")));
     }
     Ok(stdout)
 }
 
-pub(super) fn required_stdout_text<'a>(
-    output: &'a ProbeCommandOutput,
-    label: &str,
-) -> Result<&'a str, ProbeIssue> {
-    let stdout = std::str::from_utf8(&output.stdout)
-        .map_err(|_| ProbeIssue::failed(format!("{label} stdout is not UTF-8")))?;
+pub(super) fn required_stdout_text<'a>(output: &'a ProbeCommandOutput, label: &str) -> Result<&'a str, ProbeIssue> {
+    let stdout =
+        std::str::from_utf8(&output.stdout).map_err(|_| ProbeIssue::failed(format!("{label} stdout is not UTF-8")))?;
     let stdout = stdout.trim();
     if stdout.is_empty() {
-        return Err(ProbeIssue::failed(format!(
-            "{label} did not return non-empty stdout"
-        )));
+        return Err(ProbeIssue::failed(format!("{label} did not return non-empty stdout")));
     }
     Ok(stdout)
 }
@@ -407,9 +348,7 @@ pub(super) fn configured_or_path_tool(
 ) -> Result<PathBuf, ProbeIssue> {
     if let Some(configured) = system.var_os(environment_variable) {
         if configured.is_empty() {
-            return Err(ProbeIssue::failed(format!(
-                "{environment_variable} is empty"
-            )));
+            return Err(ProbeIssue::failed(format!("{environment_variable} is empty")));
         }
         let configured = PathBuf::from(configured);
         let candidate = if configured.components().count() == 1 {
@@ -455,22 +394,14 @@ pub(super) fn absolute_observed_path(
     } else {
         system
             .current_dir()
-            .map_err(|error| {
-                ProbeIssue::failed(format!(
-                    "current directory could not resolve {label}: {error}"
-                ))
-            })?
+            .map_err(|error| ProbeIssue::failed(format!("current directory could not resolve {label}: {error}")))?
             .join(path)
     };
     require_absolute_utf8(&path, label)?;
     Ok(path)
 }
 
-pub(super) fn canonical_file(
-    system: &impl ProbeSystem,
-    path: &Path,
-    label: &str,
-) -> Result<PathBuf, ProbeIssue> {
+pub(super) fn canonical_file(system: &impl ProbeSystem, path: &Path, label: &str) -> Result<PathBuf, ProbeIssue> {
     let canonical = system.canonicalize(path).map_err(|error| {
         ProbeIssue::failed(format!(
             "{label} `{}` could not be canonicalized: {error}",
@@ -495,9 +426,7 @@ fn require_absolute_utf8(path: &Path, label: &str) -> Result<(), ProbeIssue> {
         )));
     }
     if path.to_str().is_none() {
-        return Err(ProbeIssue::failed(format!(
-            "{label} path is not valid UTF-8"
-        )));
+        return Err(ProbeIssue::failed(format!("{label} path is not valid UTF-8")));
     }
     Ok(())
 }

@@ -107,12 +107,7 @@ fn a_transition_voice_built_before_its_route_delivers_each_marker_once() {
                 voices: Box::new([Some(voice)]),
                 old: Box::new([]),
                 progress: Arc::new(
-                    crate::event::transition_status::TransitionProgress::new(
-                        Arc::clone(&start),
-                        0,
-                        &memory,
-                    )
-                    .unwrap(),
+                    crate::event::transition_status::TransitionProgress::new(Arc::clone(&start), 0, &memory).unwrap(),
                 ),
                 start,
                 at: 0,
@@ -146,14 +141,7 @@ fn a_transition_voice_built_before_its_route_delivers_each_marker_once() {
 
 #[test]
 fn retirement_stops_queued_voices_and_discards_unheard_markers() {
-    let mut monitor = VoiceMonitor::new(
-        &[0.0],
-        48_000,
-        0.0,
-        0.0,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut monitor = VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     let public = monitor.clone();
     let delivery = DeliveryQueue::default();
     delivery.prepare(3, 0).unwrap();

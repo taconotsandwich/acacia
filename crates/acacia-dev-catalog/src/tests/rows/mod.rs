@@ -49,10 +49,7 @@ fn libtest_rows_print_the_runner_keys_in_order() {
         r#""optional":false,"#,
         r#""after":["import.fixture-worker"]}"#,
     )
-    .replace(
-        "<worker>",
-        &serde_json::to_string(worker.to_str().unwrap()).unwrap(),
-    );
+    .replace("<worker>", &serde_json::to_string(worker.to_str().unwrap()).unwrap());
     let line = json_line(root.path(), &row).unwrap();
     assert_eq!(line, expected);
 }

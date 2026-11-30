@@ -3,23 +3,21 @@
 //! the PCM of a real mixer.
 
 use acacia_audio::{
-    AudioEventDefinition, AudioInspection, AudioProcessorInspection, AudioProcessorsInspection,
-    DspEffectConfig, DspEffectKind, DspParam, DspParamKind,
+    AudioEventDefinition, AudioInspection, AudioProcessorInspection, AudioProcessorsInspection, DspEffectConfig,
+    DspEffectKind, DspParam, DspParamKind,
 };
-use acacia_audio_mixer::{
-    processor::registry::AudioProcessorId, processor::registry::AudioProcessorKind,
-};
+use acacia_audio_mixer::{processor::registry::AudioProcessorId, processor::registry::AudioProcessorKind};
 
 use super::console::Game;
 use crate::mixer::console::MixSource;
 use crate::mixer::live_rack::{LiveRack, LiveTarget, live_chain_text, processors_text};
 use crate::mixer::rack::{
-    ParamPlace, bus_chain, descriptors_text, effect_kinds, kinds_text, param_place,
-    plan_add_effect, plan_move_effect, plan_remove_effect, plan_set_parameter,
+    ParamPlace, bus_chain, descriptors_text, effect_kinds, kinds_text, param_place, plan_add_effect, plan_move_effect,
+    plan_remove_effect, plan_set_parameter,
 };
 use crate::mixer::voice_rack::{
-    voice_add_builtin, voice_add_registered, voice_chain_text, voice_move, voice_remove,
-    voice_set_bypass, voice_set_parameter,
+    voice_add_builtin, voice_add_registered, voice_chain_text, voice_move, voice_remove, voice_set_bypass,
+    voice_set_parameter,
 };
 use acacia_audio_session_editor::document::FieldEdit;
 
@@ -47,10 +45,7 @@ fn settled(game: &Game) -> f32 {
 #[track_caller]
 fn assert_plays(game: &Game, expected: f32) {
     let played = settled(game);
-    assert!(
-        (played - expected).abs() < 1e-3,
-        "played {played}, expected {expected}"
-    );
+    assert!((played - expected).abs() < 1e-3, "played {played}, expected {expected}");
 }
 
 /// A value inside `param`, which is not its default.
@@ -71,10 +66,7 @@ fn config_with(kind: DspEffectKind, name: &str, value: f64) -> Option<toml::Tabl
         }
         ParamPlace::Band(band, key) => {
             let mut bands = vec![toml::Value::Table(toml::Table::new()); 3];
-            bands[band]
-                .as_table_mut()
-                .unwrap()
-                .insert(key, value.into());
+            bands[band].as_table_mut().unwrap().insert(key, value.into());
             effect.insert("bands".to_string(), toml::Value::Array(bands));
         }
         ParamPlace::TopBand(key) => {
@@ -261,8 +253,7 @@ fn a_multiband_writes_each_band_where_the_runtime_reads_it() {
 
 #[test]
 fn what_the_editor_does_not_know_is_shown_and_refused_and_kept() {
-    let text =
-        format!("{CHAIN}future_knob = 3\n\n[[buses.effects]]\ntype = \"FutureVerb\"\nsize = 9.0\n");
+    let text = format!("{CHAIN}future_knob = 3\n\n[[buses.effects]]\ntype = \"FutureVerb\"\nsize = 9.0\n");
     let chain = bus_chain(&text, "Music").unwrap();
     let shown = chain.text();
     assert!(
@@ -305,8 +296,7 @@ fn a_live_rack_moves_and_bypasses_and_the_pcm_says_so() {
     rack.set_bypass(&game, false).unwrap();
     assert_plays(&game, 0.125);
 
-    rack.set_parameter(&game, &mix(&game), "gain_db", 0.0)
-        .unwrap();
+    rack.set_parameter(&game, &mix(&game), "gain_db", 0.0).unwrap();
     assert_plays(&game, LEVEL);
 }
 
@@ -332,18 +322,14 @@ fn a_stale_handle_is_refused_and_never_reaches_what_replaced_it() {
 
     let mut current = LiveRack::default();
     current.select(&after, &music(), 1).unwrap();
-    current
-        .set_parameter(&game, &after, "gain_db", -12.0412)
-        .unwrap();
+    current.set_parameter(&game, &after, "gain_db", -12.0412).unwrap();
     assert_plays(&game, 0.125);
 
     let sent = game.sent.get();
     stale.set_bypass(&game, true).unwrap_err();
     stale.move_to(&game, 0).unwrap_err();
     assert_eq!(game.sent.get(), sent, "the game refused both");
-    let refused = stale
-        .set_parameter(&game, &after, "gain_db", 0.0)
-        .unwrap_err();
+    let refused = stale.set_parameter(&game, &after, "gain_db", 0.0).unwrap_err();
     assert!(refused.contains("no longer plays"), "{refused}");
     assert_plays(&game, 0.125);
     stale.remove(&game).unwrap_err();
@@ -359,23 +345,16 @@ fn a_value_out_of_range_never_goes_to_the_game() {
     let no_selection = rack.set_bypass(&game, true).unwrap_err();
     assert!(no_selection.contains("Select an effect"), "{no_selection}");
     rack.select(&mix(&game), &music(), 0).unwrap();
-    let refused = rack
-        .set_parameter(&game, &mix(&game), "gain_db", 1_000.0)
-        .unwrap_err();
+    let refused = rack.set_parameter(&game, &mix(&game), "gain_db", 1_000.0).unwrap_err();
     assert!(refused.contains("runs from"), "{refused}");
-    let unknown = rack
-        .set_parameter(&game, &mix(&game), "nope", 0.0)
-        .unwrap_err();
+    let unknown = rack.set_parameter(&game, &mix(&game), "nope", 0.0).unwrap_err();
     assert!(unknown.contains("Gain has no parameter"), "{unknown}");
     assert_eq!(game.sent.get(), sent);
 }
 
 #[test]
 fn a_live_target_is_a_bus_or_a_voice() {
-    assert_eq!(
-        LiveTarget::parse(" ").unwrap(),
-        LiveTarget::Bus("Master".to_string())
-    );
+    assert_eq!(LiveTarget::parse(" ").unwrap(), LiveTarget::Bus("Master".to_string()));
     assert_eq!(LiveTarget::parse("Music").unwrap(), music());
     assert!(matches!(
         LiveTarget::parse("voice 7").unwrap(),
@@ -421,9 +400,7 @@ const EVENT: &str = "type = \"acacia.audio.audioevent\"\nname = \"footstep\"\nbu
 
 #[track_caller]
 fn event_chain(text: &str) -> Vec<acacia_audio::EffectPreset> {
-    toml::from_str::<AudioEventDefinition>(text)
-        .unwrap()
-        .effects
+    toml::from_str::<AudioEventDefinition>(text).unwrap().effects
 }
 
 #[test]
@@ -444,14 +421,8 @@ fn a_voice_chain_edits_keep_the_event_and_read_back() {
 
     let moved = voice_move(&text, 0, 1).unwrap();
     let shown = voice_chain_text(&moved, None).unwrap();
-    assert!(
-        shown.starts_with("0: com.acme.echo [not checked"),
-        "{shown}"
-    );
-    assert!(
-        shown.contains("1: Gain gain_db = -6.0, bypassed"),
-        "{shown}"
-    );
+    assert!(shown.starts_with("0: com.acme.echo [not checked"), "{shown}");
+    assert!(shown.contains("1: Gain gain_db = -6.0, bypassed"), "{shown}");
 
     let removed = voice_remove(&text, 0).unwrap();
     let removed = voice_remove(&removed, 0).unwrap();
@@ -461,11 +432,7 @@ fn a_voice_chain_edits_keep_the_event_and_read_back() {
         "No effects on this event's voices."
     );
 
-    assert!(
-        voice_remove(&removed, 0)
-            .unwrap_err()
-            .contains("no effect 0")
-    );
+    assert!(voice_remove(&removed, 0).unwrap_err().contains("no effect 0"));
     assert!(voice_add_builtin(EVENT, "Nonsense", "").is_err());
     assert!(voice_add_registered(EVENT, "").is_err());
     assert!(
@@ -482,11 +449,7 @@ fn a_voice_chain_runs_no_more_than_the_runtime_allows() {
         text = voice_add_builtin(&text, "Gain", "").unwrap();
     }
     assert_eq!(event_chain(&text).len(), 8);
-    assert!(
-        voice_add_builtin(&text, "Gain", "")
-            .unwrap_err()
-            .contains("at most 8")
-    );
+    assert!(voice_add_builtin(&text, "Gain", "").unwrap_err().contains("at most 8"));
 }
 
 #[test]
@@ -500,10 +463,7 @@ fn a_registered_processor_is_set_by_what_the_game_says_and_kept_when_missing() {
     assert!(missing.contains("com.none.echo [missing:"), "{missing}");
     assert!(missing.contains(", bypassed"), "{missing}");
     assert!(missing.contains("parameters = [[4,"), "{missing}");
-    assert!(
-        missing.contains("kept as written: future_knob = 3"),
-        "{missing}"
-    );
+    assert!(missing.contains("kept as written: future_knob = 3"), "{missing}");
     assert!(
         voice_set_parameter(&text, 0, "time", 0.5, Some(&game))
             .unwrap_err()
@@ -529,11 +489,7 @@ fn a_registered_processor_is_set_by_what_the_game_says_and_kept_when_missing() {
     assert!(shown.contains("available, live 2, faults 1"), "{shown}");
     let set = voice_set_parameter(&on_game, 0, "time", 0.5, Some(&game)).unwrap();
     let chain = event_chain(&set);
-    assert_eq!(
-        chain[0].parameters.len(),
-        2,
-        "the row it does not name stays"
-    );
+    assert_eq!(chain[0].parameters.len(), 2, "the row it does not name stays");
     assert!(
         voice_set_parameter(&on_game, 0, "time", 9.0, Some(&game))
             .unwrap_err()

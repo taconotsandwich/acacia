@@ -4,9 +4,7 @@ use acacia_editor::session::{EditorCommandStatus, EditorSession};
 use acacia_project::manifest::ProjectManifest;
 use std::path::{Component, Path, PathBuf};
 
-pub(super) fn validate_paths(
-    request: &HierarchyCallbackRequest,
-) -> Result<(PathBuf, PathBuf), DriverErrorProjection> {
+pub(super) fn validate_paths(request: &HierarchyCallbackRequest) -> Result<(PathBuf, PathBuf), DriverErrorProjection> {
     if !request.project_root.is_absolute() {
         return Err(fault(
             DriverErrorCode::InvalidProjectRoot,
@@ -16,10 +14,7 @@ pub(super) fn validate_paths(
     let project_root = request.project_root.canonicalize().map_err(|error| {
         fault(
             DriverErrorCode::InvalidProjectRoot,
-            format!(
-                "failed to canonicalize '{}': {error}",
-                request.project_root.display()
-            ),
+            format!("failed to canonicalize '{}': {error}", request.project_root.display()),
         )
     })?;
     if project_root != request.project_root {
@@ -94,12 +89,7 @@ pub(super) fn apply_initial_selection(
     let Some(selected_node_id) = selected_node_id else {
         return Ok(());
     };
-    if !session
-        .snapshot()
-        .nodes
-        .iter()
-        .any(|node| node.id == selected_node_id)
-    {
+    if !session.snapshot().nodes.iter().any(|node| node.id == selected_node_id) {
         return Err(fault(
             DriverErrorCode::SelectionSetupFailed,
             format!("selected node '{selected_node_id}' does not exist"),
@@ -109,10 +99,7 @@ pub(super) fn apply_initial_selection(
     if result.status != EditorCommandStatus::Succeeded {
         return Err(fault(
             DriverErrorCode::SelectionSetupFailed,
-            format!(
-                "failed to select node '{selected_node_id}': {}",
-                result.message
-            ),
+            format!("failed to select node '{selected_node_id}': {}", result.message),
         ));
     }
     Ok(())

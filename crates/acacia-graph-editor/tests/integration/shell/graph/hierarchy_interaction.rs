@@ -79,11 +79,7 @@ fn a_drag_reorders_ordered_children_in_one_undo_step() {
 #[test]
 fn a_node_moves_into_a_container_by_a_drop_and_out_by_its_menu() {
     let mut fixture = fixture(None);
-    let (machine, inner, held) = (
-        fixture.nodes.machine,
-        fixture.nodes.inner,
-        fixture.nodes.held,
-    );
+    let (machine, inner, held) = (fixture.nodes.machine, fixture.nodes.inner, fixture.nodes.held);
     fixture.enter(machine);
     let parent = |fixture: &HierarchyFixture| fixture.graph().node(held).unwrap().parent;
     assert_eq!(parent(&fixture), Some(machine));

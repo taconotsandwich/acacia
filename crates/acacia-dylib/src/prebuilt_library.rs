@@ -15,19 +15,14 @@ use crate::PLUGIN_ENTRY_PREFIX;
 #[derive(Debug, thiserror::Error)]
 pub enum PrebuiltLibraryError {
     #[error("failed to read native plugin library {path}: {source}")]
-    Io {
-        path: PathBuf,
-        source: std::io::Error,
-    },
+    Io { path: PathBuf, source: std::io::Error },
     #[error("invalid native plugin library {path}: {reason}")]
     InvalidImage { path: PathBuf, reason: String },
     #[error(
         "native plugin library {path} is a universal binary; list one single-architecture library per target, such as one made with `lipo -thin`"
     )]
     Universal { path: PathBuf },
-    #[error(
-        "native plugin library {path} is a {found} image, but {target} loads {expected} libraries"
-    )]
+    #[error("native plugin library {path} is a {found} image, but {target} loads {expected} libraries")]
     FormatMismatch {
         path: PathBuf,
         target: String,
@@ -60,11 +55,7 @@ pub fn prebuilt_library_file_name(library: &str, target: &str) -> Option<String>
 
 /// Checks that `path` holds one library image built for `target`, a Rust target
 /// triple, and that it exports the entry of `library`.
-pub fn validate_prebuilt_library(
-    path: &Path,
-    target: &str,
-    library: &str,
-) -> Result<(), PrebuiltLibraryError> {
+pub fn validate_prebuilt_library(path: &Path, target: &str, library: &str) -> Result<(), PrebuiltLibraryError> {
     let unsupported = || PrebuiltLibraryError::UnsupportedTarget {
         target: target.to_owned(),
     };

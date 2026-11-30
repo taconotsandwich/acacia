@@ -1,6 +1,5 @@
 use crate::ffi_types::{
-    FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioPcmStreamOptions,
-    FfiAudioPcmStreamStatus,
+    FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioPcmStreamOptions, FfiAudioPcmStreamStatus,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, ArgError, In, Out};
@@ -20,23 +19,13 @@ fn missing() -> StatusCode {
     StatusCode::InternalError
 }
 
-fn change<T>(
-    id: u64,
-    operation: impl FnOnce(&mut AudioPcmStream) -> Result<T, AudioError>,
-) -> Result<T, StatusCode> {
+fn change<T>(id: u64, operation: impl FnOnce(&mut AudioPcmStream) -> Result<T, AudioError>) -> Result<T, StatusCode> {
     write_resource_optional::<ManagedSubscriptions, _>(|registry| {
-        let stream = registry
-            .streams
-            .get_mut(&id)
-            .ok_or(AudioError::InvalidParameter {
-                name: "stream",
-                reason: "unknown or released PCM stream",
-            })?;
-        operation(
-            stream
-                .get_mut()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
-        )
+        let stream = registry.streams.get_mut(&id).ok_or(AudioError::InvalidParameter {
+            name: "stream",
+            reason: "unknown or released PCM stream",
+        })?;
+        operation(stream.get_mut().unwrap_or_else(std::sync::PoisonError::into_inner))
     })
     .flatten()
     .ok_or_else(missing)?
@@ -67,11 +56,10 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_open(
     if voice.is_null() {
         return report("voice", ArgError::Null { len: None });
     }
-    let fade_in =
-        match crate::conversions::fade::resolve_fade(options.fade_in_seconds, options.fade_shape) {
-            Ok(fade) => fade,
-            Err(error) => return status_from_audio_error(error),
-        };
+    let fade_in = match crate::conversions::fade::resolve_fade(options.fade_in_seconds, options.fade_shape) {
+        Ok(fade) => fade,
+        Err(error) => return status_from_audio_error(error),
+    };
     // SAFETY: the caller passes the concurrency groups as this export's
     // contract states.
     let concurrency = match unsafe { super::concurrency::resolve_options(concurrency) } {
@@ -137,10 +125,7 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_write(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_pcm_stream_get_status(
-    id: u64,
-    out: Out<'_, FfiAudioPcmStreamStatus>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_pcm_stream_get_status(id: u64, out: Out<'_, FfiAudioPcmStreamStatus>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
@@ -180,9 +165,7 @@ pub extern "C" fn acacia_audio_pcm_stream_try_resize_buffer(
     value::write(
         resized,
         change(id, |stream| {
-            stream
-                .try_resize_buffer(capacity_frames as usize)
-                .map(u8::from)
+            stream.try_resize_buffer(capacity_frames as usize).map(u8::from)
         }),
     )
 }

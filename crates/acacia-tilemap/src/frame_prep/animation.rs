@@ -65,12 +65,7 @@ impl TileAnimations {
     /// Swap `collected`'s unanimated lookup tables, and their upload keys,
     /// for the animated ones of `tileset` at `clock_secs`. A tileset without
     /// animated tiles costs one map lookup and keeps its tables.
-    pub(super) fn apply(
-        &mut self,
-        tileset: &Tileset,
-        clock_secs: f64,
-        collected: &mut CollectedTilemap,
-    ) {
+    pub(super) fn apply(&mut self, tileset: &Tileset, clock_secs: f64, collected: &mut CollectedTilemap) {
         let base = collected.upload_keys.tile_uvs;
         let animation = self
             .tilesets
@@ -100,10 +95,7 @@ impl TilesetAnimation {
         let tiles = (0u32..)
             .zip(&tileset.tiles)
             .filter(|(_, def)| !def.animation.is_empty())
-            .map(|(tile, _)| AnimatedTile {
-                tile,
-                frame_tile: tile,
-            })
+            .map(|(tile, _)| AnimatedTile { tile, frame_tile: tile })
             .collect();
         Self {
             tiles,
@@ -138,18 +130,8 @@ impl TilesetAnimation {
             animation_step: self.step,
             ..collected.upload_keys.tile_geom
         };
-        collected.tile_uvs = animated_table(
-            &mut self.tile_uvs,
-            tile_uvs_key,
-            &collected.tile_uvs,
-            &self.tiles,
-        );
-        collected.tile_geom = animated_table(
-            &mut self.tile_geom,
-            tile_geom_key,
-            &collected.tile_geom,
-            &self.tiles,
-        );
+        collected.tile_uvs = animated_table(&mut self.tile_uvs, tile_uvs_key, &collected.tile_uvs, &self.tiles);
+        collected.tile_geom = animated_table(&mut self.tile_geom, tile_geom_key, &collected.tile_geom, &self.tiles);
         collected.upload_keys.tile_uvs = tile_uvs_key;
         collected.upload_keys.tile_geom = tile_geom_key;
     }
@@ -159,10 +141,7 @@ impl TilesetAnimation {
 /// frame durations and each frame covers `[start, start + duration)`, the
 /// same forward loop as a sprite animation clip.
 fn frame_tile_at(frames: &[TileAnimationFrame], clock_secs: f64) -> Option<u32> {
-    let cycle_secs: f64 = frames
-        .iter()
-        .map(|frame| f64::from(frame.duration_secs))
-        .sum();
+    let cycle_secs: f64 = frames.iter().map(|frame| f64::from(frame.duration_secs)).sum();
     let mut time = clock_secs.rem_euclid(cycle_secs);
     for frame in frames {
         let duration = f64::from(frame.duration_secs);

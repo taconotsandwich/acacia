@@ -18,10 +18,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
     renderer.app.world.assign_specific_id(entity, node_id);
     renderer.world_entities.push(entity);
     renderer.entity_to_node.insert(entity, node_id.to_string());
-    renderer
-        .app
-        .world
-        .add_component(entity, LocalTransform2D::identity());
+    renderer.app.world.add_component(entity, LocalTransform2D::identity());
 
     let authored_doc = acacia_editor_test_support::ui_documents::document(
         r#"<html><body><div id="state">static edit document</div></body></html>"#,
@@ -29,10 +26,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
     let handle = Handle::<acacia_ui_core::CompiledUiDocument>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(authored_doc);
-    renderer
-        .app
-        .world
-        .add_component(entity, screen_space_canvas(handle));
+    renderer.app.world.add_component(entity, screen_space_canvas(handle));
     acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system(&mut renderer.app.world);
 
     let live = test_world(vec![node_2d(node_id, [12.0, 34.0])]);
@@ -41,10 +35,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
     );
 
     renderer
-        .apply_runtime_snapshot(
-            &live.nodes,
-            &[play_ui_canvas_snapshot(node_id, runtime_doc)],
-        )
+        .apply_runtime_snapshot(&live.nodes, &[play_ui_canvas_snapshot(node_id, runtime_doc)])
         .expect("runtime snapshot applies");
 
     let transform = renderer
@@ -69,14 +60,10 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
     );
 }
 
-fn play_ui_canvas_snapshot(
-    node_id: Uuid,
-    document: acacia_ui_core::CompiledUiDocument,
-) -> PlayUiCanvasSnapshot {
+fn play_ui_canvas_snapshot(node_id: Uuid, document: acacia_ui_core::CompiledUiDocument) -> PlayUiCanvasSnapshot {
     let state = acacia_ui_mount::MountedUiInstance::new(std::sync::Arc::new(document), None);
     PlayUiCanvasSnapshot {
         node_id,
-        presentation: acacia_ui_mount::snapshot::capture(&state)
-            .expect("capture compiled presentation"),
+        presentation: acacia_ui_mount::snapshot::capture(&state).expect("capture compiled presentation"),
     }
 }

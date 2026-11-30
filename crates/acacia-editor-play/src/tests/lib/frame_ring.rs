@@ -52,18 +52,11 @@ fn producer_and_consumer_never_hold_the_same_slot() {
     let read = editor.begin_read(0).unwrap();
     for frame in 2..20u8 {
         let mut write = child.begin_write().expect("a slot beside the read");
-        assert_ne!(
-            write.slot(),
-            read.slot(),
-            "frame {frame} reused the slot being read"
-        );
+        assert_ne!(write.slot(), read.slot(), "frame {frame} reused the slot being read");
         write.bytes_mut().fill(frame);
         write.commit();
     }
-    assert!(
-        read.bytes().iter().all(|byte| *byte == 1),
-        "the held frame changed"
-    );
+    assert!(read.bytes().iter().all(|byte| *byte == 1), "the held frame changed");
     drop(read);
 
     let newest = editor.begin_read(1).unwrap();
@@ -124,8 +117,7 @@ fn concurrent_producer_and_consumer_never_share_a_slot_or_tear_a_frame() {
     let dir = tempfile::tempdir().unwrap();
     let path = ring_path(&dir, "ring");
     let editor = FrameRing::create(&path, descriptor(1, 64, 32), FrameStorage::Memory).unwrap();
-    let holders: Arc<[AtomicU8; FRAME_RING_SLOTS]> =
-        Arc::new(std::array::from_fn(|_| AtomicU8::new(0)));
+    let holders: Arc<[AtomicU8; FRAME_RING_SLOTS]> = Arc::new(std::array::from_fn(|_| AtomicU8::new(0)));
 
     let producer = {
         let path = path.clone();
@@ -155,10 +147,7 @@ fn concurrent_producer_and_consumer_never_share_a_slot_or_tear_a_frame() {
 
     let mut shown = 0;
     while shown < FRAMES {
-        assert!(
-            Instant::now() < deadline,
-            "the consumer stalled at frame {shown}"
-        );
+        assert!(Instant::now() < deadline, "the consumer stalled at frame {shown}");
         let Some(read) = editor.begin_read(shown) else {
             std::thread::yield_now();
             continue;
@@ -191,36 +180,21 @@ fn generation_switch_moves_the_producer_to_the_new_ring() {
     let new = FrameRing::create(&new_path, descriptor(2, 64, 32), FrameStorage::Memory).unwrap();
     assert!(matches!(
         FrameRing::open(&new_path, descriptor(1, 64, 32)),
-        Err(FrameRingError::Generation {
-            expected: 1,
-            found: 2
-        })
+        Err(FrameRingError::Generation { expected: 1, found: 2 })
     ));
     let child_new = FrameRing::open(&new_path, descriptor(2, 64, 32)).unwrap();
     assert_eq!(
-        (
-            child_new.generation(),
-            child_new.width(),
-            child_new.height()
-        ),
+        (child_new.generation(), child_new.width(), child_new.height()),
         (2, 64, 32)
     );
     assert_eq!(child_new.row_stride(), 256);
     drop(child_old);
 
-    assert_eq!(
-        publish(&child_new, 7),
-        1,
-        "a new ring counts from its own start"
-    );
+    assert_eq!(publish(&child_new, 7), 1, "a new ring counts from its own start");
     let read = new.begin_read(0).unwrap();
     assert_eq!(read.bytes().len(), 256 * 32);
     assert!(read.bytes().iter().all(|byte| *byte == 7));
-    assert_eq!(
-        old.begin_read(0).unwrap().sequence(),
-        1,
-        "the old ring stays readable"
-    );
+    assert_eq!(old.begin_read(0).unwrap().sequence(), 1, "the old ring stays readable");
 
     drop(old);
     assert!(!old_path.exists(), "the editor removes the ring it dropped");
@@ -398,9 +372,7 @@ fn a_gpu_slot_the_editor_still_samples_is_never_drawn_into() {
     let (sampling, sequence) = editor.claim_read(1).unwrap();
     assert_eq!((sampling, sequence), (second, 2));
 
-    let third = child
-        .claim_write()
-        .expect("the slot the editor does not hold");
+    let third = child.claim_write().expect("the slot the editor does not hold");
     assert!(third != shown && third != sampling);
     child.commit_slot(third);
     assert_eq!(
@@ -441,8 +413,7 @@ fn gpu_slots_committed_and_freed_late_are_never_shared() {
     let path = ring_path(&dir, "ring");
     let editor = FrameRing::create(&path, descriptor(1, 8, 4), FrameStorage::Gpu).unwrap();
     let child = Arc::new(FrameRing::open(&path, descriptor(1, 8, 4)).unwrap());
-    let holders: Arc<[AtomicU8; FRAME_RING_SLOTS]> =
-        Arc::new(std::array::from_fn(|_| AtomicU8::new(0)));
+    let holders: Arc<[AtomicU8; FRAME_RING_SLOTS]> = Arc::new(std::array::from_fn(|_| AtomicU8::new(0)));
     let (drawn, completed) = std::sync::mpsc::channel::<usize>();
 
     let publisher = {
@@ -477,10 +448,7 @@ fn gpu_slots_committed_and_freed_late_are_never_shared() {
     let mut shown = 0;
     let mut sampled: Option<usize> = None;
     while shown < FRAMES {
-        assert!(
-            Instant::now() < deadline,
-            "the editor stalled at frame {shown}"
-        );
+        assert!(Instant::now() < deadline, "the editor stalled at frame {shown}");
         let Some((slot, sequence)) = editor.claim_read(shown) else {
             std::thread::yield_now();
             continue;
@@ -510,10 +478,7 @@ fn a_resize_moves_gpu_frames_to_a_ring_of_the_next_generation() {
     let new = FrameRing::create(&new_path, descriptor(2, 64, 32), FrameStorage::Gpu).unwrap();
     assert!(matches!(
         FrameRing::open(&new_path, descriptor(1, 64, 32)),
-        Err(FrameRingError::Generation {
-            expected: 1,
-            found: 2
-        })
+        Err(FrameRingError::Generation { expected: 1, found: 2 })
     ));
     let child_new = FrameRing::open(&new_path, descriptor(2, 64, 32)).unwrap();
     assert_eq!(
@@ -528,11 +493,7 @@ fn a_resize_moves_gpu_frames_to_a_ring_of_the_next_generation() {
     drop(child_old);
 
     let first = child_new.claim_write().unwrap();
-    assert_eq!(
-        child_new.commit_slot(first),
-        1,
-        "a new ring counts from its own start"
-    );
+    assert_eq!(child_new.commit_slot(first), 1, "a new ring counts from its own start");
     assert_eq!(new.claim_read(0), Some((first, 1)));
     old.release_slot(held);
     assert_eq!(old.newest_sequence(), 1, "the old ring stays readable");
@@ -545,10 +506,6 @@ fn unsupported_frame_handle_platforms_do_not_offer_a_channel() {
     let mut command = std::process::Command::new(std::env::current_exe().unwrap());
     let error = FrameHandleSender::for_child(&mut command).unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::Unsupported);
-    assert!(
-        command
-            .get_envs()
-            .all(|(name, _)| name != FRAME_HANDLES_ENV)
-    );
+    assert!(command.get_envs().all(|(name, _)| name != FRAME_HANDLES_ENV));
     assert!(FrameHandleReceiver::from_env().unwrap().is_none());
 }

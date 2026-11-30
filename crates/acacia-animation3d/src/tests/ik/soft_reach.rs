@@ -4,25 +4,18 @@ use super::*;
 fn soft_reach_is_opt_in_and_leaves_the_near_region_exact() {
     let (skeleton, pose) = make_chain_skeleton(3);
     for target in [Vec3::ZERO, Vec3::Y, Vec3::new(3.0, 4.0, 0.0)] {
-        assert_eq!(
-            soften_chain_target(&skeleton, &pose, &[0, 1, 2], target, 0.0),
-            target
-        );
+        assert_eq!(soften_chain_target(&skeleton, &pose, &[0, 1, 2], target, 0.0), target);
     }
     for distance in [0.0, 0.5, 1.0, 1.5] {
         let target = Vec3::X * distance;
-        assert_eq!(
-            soften_chain_target(&skeleton, &pose, &[0, 1, 2], target, 0.25),
-            target
-        );
+        assert_eq!(soften_chain_target(&skeleton, &pose, &[0, 1, 2], target, 0.25), target);
     }
 }
 
 #[test]
 fn soft_reach_is_continuous_at_the_zone_and_full_extension() {
     let (skeleton, pose) = make_chain_skeleton(3);
-    let soften =
-        |distance| soften_chain_target(&skeleton, &pose, &[0, 1, 2], Vec3::X * distance, 0.25).x;
+    let soften = |distance| soften_chain_target(&skeleton, &pose, &[0, 1, 2], Vec3::X * distance, 0.25).x;
     let step = 0.001;
     for boundary in [1.5, 2.0] {
         let before = soften(boundary - step);
@@ -45,12 +38,6 @@ fn soft_reach_scales_and_rotates_with_the_rig() {
     pose.transforms[0].translation = origin;
     pose.transforms[0].rotation = rotation;
     pose.transforms[0].scale = Vec3::splat(3.0);
-    let result = soften_chain_target(
-        &skeleton,
-        &pose,
-        &[0, 1, 2],
-        origin + rotation * target * 3.0,
-        0.25,
-    );
+    let result = soften_chain_target(&skeleton, &pose, &[0, 1, 2], origin + rotation * target * 3.0, 0.25);
     assert!(result.abs_diff_eq(origin + rotation * original * 3.0, 1e-5));
 }

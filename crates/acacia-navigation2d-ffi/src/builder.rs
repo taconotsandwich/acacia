@@ -107,11 +107,7 @@ pub unsafe extern "C" fn acacia_nav2d_builder_add_outline(
     point_count: u32,
     area_id: u8,
 ) -> bool {
-    let area = if area_id == u8::MAX {
-        AREA_WALKABLE
-    } else {
-        area_id
-    };
+    let area = if area_id == u8::MAX { AREA_WALKABLE } else { area_id };
     if usize::from(area) >= MAX_AREAS {
         set_last_error("area must be below 64 or the walkable sentinel 255");
         return false;
@@ -125,19 +121,13 @@ pub unsafe extern "C" fn acacia_nav2d_builder_add_outline(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav2d_builder_add_obstacle_circle(
-    handle: u64,
-    center: FfiVec2,
-    radius: f32,
-) -> bool {
+pub extern "C" fn acacia_nav2d_builder_add_obstacle_circle(handle: u64, center: FfiVec2, radius: f32) -> bool {
     let center = vec2_from_ffi(center);
     if !center.is_finite() || !radius.is_finite() || radius <= 0.0 {
         set_last_error("circle requires a finite center and positive finite radius");
         return false;
     }
-    mutate(handle, |builder| {
-        builder.add_obstacle_circle(center, radius)
-    })
+    mutate(handle, |builder| builder.add_obstacle_circle(center, radius))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -150,11 +140,7 @@ pub extern "C" fn acacia_nav2d_builder_add_obstacle_box(
 ) -> bool {
     let center = vec2_from_ffi(center);
     let half_extents = vec2_from_ffi(half_extents);
-    if !center.is_finite()
-        || !half_extents.is_finite()
-        || half_extents.min_element() <= 0.0
-        || !rotation.is_finite()
-    {
+    if !center.is_finite() || !half_extents.is_finite() || half_extents.min_element() <= 0.0 || !rotation.is_finite() {
         set_last_error("box requires finite geometry and positive half extents");
         return false;
     }
@@ -266,14 +252,12 @@ pub extern "C" fn acacia_nav2d_builder_bake(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_bake_scene(agent_type_id: u32) -> StatusCode {
-    write_world(
-        |world| match NavigationWorld2D::bake_scene(world, agent_type_id) {
-            Ok(()) => StatusCode::Ok,
-            Err(error) => {
-                set_last_error(&error.to_string());
-                StatusCode::InvalidArgument
-            }
-        },
-    )
+    write_world(|world| match NavigationWorld2D::bake_scene(world, agent_type_id) {
+        Ok(()) => StatusCode::Ok,
+        Err(error) => {
+            set_last_error(&error.to_string());
+            StatusCode::InvalidArgument
+        }
+    })
     .unwrap_or_else(no_world)
 }

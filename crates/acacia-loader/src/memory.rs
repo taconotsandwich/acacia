@@ -13,9 +13,7 @@ impl ResidentFootprint {
     pub fn bytes(self) -> u64 {
         match self {
             Self::Unknown => 0,
-            Self::Measured(bytes) | Self::Declared(bytes) | Self::SerializedEstimate(bytes) => {
-                bytes
-            }
+            Self::Measured(bytes) | Self::Declared(bytes) | Self::SerializedEstimate(bytes) => bytes,
         }
     }
 }
@@ -40,12 +38,8 @@ impl ResidentMemory {
         self.allocations += 1;
         match footprint {
             ResidentFootprint::Unknown => self.unknown_allocations += 1,
-            ResidentFootprint::Measured(bytes) => {
-                self.measured_bytes = self.measured_bytes.saturating_add(bytes)
-            }
-            ResidentFootprint::Declared(bytes) => {
-                self.declared_bytes = self.declared_bytes.saturating_add(bytes)
-            }
+            ResidentFootprint::Measured(bytes) => self.measured_bytes = self.measured_bytes.saturating_add(bytes),
+            ResidentFootprint::Declared(bytes) => self.declared_bytes = self.declared_bytes.saturating_add(bytes),
             ResidentFootprint::SerializedEstimate(bytes) => {
                 self.estimated_bytes = self.estimated_bytes.saturating_add(bytes)
             }

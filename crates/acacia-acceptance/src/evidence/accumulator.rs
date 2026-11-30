@@ -3,9 +3,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_validation::EvidenceDigest;
 
 use crate::{
-    CapabilityExecutionDecision, CapabilityExecutionPlan, CapabilityPreflightStatus,
-    ExecutionTarget, FixtureIdentity, ScenarioExecutionId, ScenarioReviewStatus,
-    ScenarioTeardownReport, contract::ScenarioEvidenceAuthority, fixture::fixture_step_selection,
+    CapabilityExecutionDecision, CapabilityExecutionPlan, CapabilityPreflightStatus, ExecutionTarget, FixtureIdentity,
+    ScenarioExecutionId, ScenarioReviewStatus, ScenarioTeardownReport, contract::ScenarioEvidenceAuthority,
+    fixture::fixture_step_selection,
 };
 
 use super::{
@@ -77,9 +77,7 @@ impl EvidenceAccumulator {
             return Err("scenario evidence collector requires an automated target".to_owned());
         }
         if seeds.is_empty() {
-            return Err(format!(
-                "{target} has no reviewed scenario evidence authorities"
-            ));
+            return Err(format!("{target} has no reviewed scenario evidence authorities"));
         }
         let decision_ids = decisions.keys().cloned().collect::<BTreeSet<_>>();
         let approved_ids = seeds
@@ -138,15 +136,12 @@ impl EvidenceAccumulator {
         }
         match seed.authority.review_status() {
             ScenarioReviewStatus::Disputed => {
-                let outcome = ScenarioOutcomeEvidence::disputed(&seed.authority)
-                    .map_err(|error| error.to_string())?;
+                let outcome = ScenarioOutcomeEvidence::disputed(&seed.authority).map_err(|error| error.to_string())?;
                 self.insert_record(seed.authority, seed.fixture, outcome)?;
             }
             ScenarioReviewStatus::Approved => {
                 let decision = decisions.get(&execution_id).ok_or_else(|| {
-                    format!(
-                        "approved execution identity `{execution_id}` has no capability decision"
-                    )
+                    format!("approved execution identity `{execution_id}` has no capability decision")
                 })?;
                 match decision.status() {
                     CapabilityPreflightStatus::Available => {
@@ -155,24 +150,19 @@ impl EvidenceAccumulator {
                             RunnableScenario {
                                 authority: seed.authority,
                                 fixture: seed.fixture,
-                                fixture_selection_step_expected: seed
-                                    .fixture_selection_step_expected,
+                                fixture_selection_step_expected: seed.fixture_selection_step_expected,
                                 capability_decision: decision.clone(),
                             },
                         );
                     }
                     CapabilityPreflightStatus::Unavailable => {
-                        let outcome = ScenarioOutcomeEvidence::capability_unavailable(
-                            &seed.authority,
-                            decision,
-                        )
-                        .map_err(|error| error.to_string())?;
+                        let outcome = ScenarioOutcomeEvidence::capability_unavailable(&seed.authority, decision)
+                            .map_err(|error| error.to_string())?;
                         self.insert_record(seed.authority, seed.fixture, outcome)?;
                     }
                     CapabilityPreflightStatus::Failed => {
-                        let outcome =
-                            ScenarioOutcomeEvidence::capability_failed(&seed.authority, decision)
-                                .map_err(|error| error.to_string())?;
+                        let outcome = ScenarioOutcomeEvidence::capability_failed(&seed.authority, decision)
+                            .map_err(|error| error.to_string())?;
                         self.insert_record(seed.authority, seed.fixture, outcome)?;
                     }
                 }
@@ -207,23 +197,19 @@ impl EvidenceAccumulator {
         teardown: ScenarioTeardownReport,
     ) -> Result<(), String> {
         if self.sealed {
-            return Err(
-                "scenario completion cannot mutate a sealed evidence accumulator".to_owned(),
-            );
+            return Err("scenario completion cannot mutate a sealed evidence accumulator".to_owned());
         }
-        let result = self
-            .validate_completion(execution_id, &draft)
-            .and_then(|()| {
-                if self.completions.contains_key(execution_id) {
-                    return Err(format!(
+        let result = self.validate_completion(execution_id, &draft).and_then(|()| {
+            if self.completions.contains_key(execution_id) {
+                return Err(format!(
                     "scenario completion for execution identity `{execution_id}` was recorded more \
                      than once"
                 ));
-                }
-                self.completions
-                    .insert(execution_id.clone(), ScenarioCompletion { draft, teardown });
-                Ok(())
-            });
+            }
+            self.completions
+                .insert(execution_id.clone(), ScenarioCompletion { draft, teardown });
+            Ok(())
+        });
         if let Err(error) = &result {
             self.record_internal_error("scenario.completion.invalid", error.clone());
         }
@@ -235,9 +221,10 @@ impl EvidenceAccumulator {
         execution_id: &ScenarioExecutionId,
         draft: &ScenarioCompletionDraft,
     ) -> Result<(), String> {
-        let expected = self.runnable.get(execution_id).ok_or_else(|| {
-            format!("scenario completion for execution identity `{execution_id}` is not runnable")
-        })?;
+        let expected = self
+            .runnable
+            .get(execution_id)
+            .ok_or_else(|| format!("scenario completion for execution identity `{execution_id}` is not runnable"))?;
         if !self.running.contains_key(execution_id) {
             return Err(format!(
                 "scenario completion for execution identity `{execution_id}` arrived without a \
@@ -263,9 +250,7 @@ impl EvidenceAccumulator {
         {
             self.record_internal_error(
                 "scenario.start.duplicate",
-                format!(
-                    "duplicate scenario evidence start for execution identity `{execution_id}`"
-                ),
+                format!("duplicate scenario evidence start for execution identity `{execution_id}`"),
             );
             return;
         }
@@ -285,20 +270,15 @@ impl EvidenceAccumulator {
             expected.authority.metadata(),
         )
         .err();
-        self.running
-            .insert(execution_id.clone(), RunningScenario::default());
+        self.running.insert(execution_id.clone(), RunningScenario::default());
         if let Some(error) = tag_error {
-            let failure = lifecycle::harness_failure("runtime.tags.invalid", error)
-                .expect("fixed runtime-tag failure is valid");
+            let failure =
+                lifecycle::harness_failure("runtime.tags.invalid", error).expect("fixed runtime-tag failure is valid");
             self.record_event_failure(&execution_id, failure);
         }
     }
 
-    pub(super) fn record_event_failure(
-        &mut self,
-        execution_id: &ScenarioExecutionId,
-        failure: ScenarioFailure,
-    ) {
+    pub(super) fn record_event_failure(&mut self, execution_id: &ScenarioExecutionId, failure: ScenarioFailure) {
         if self.sealed {
             return;
         }
@@ -314,11 +294,7 @@ impl EvidenceAccumulator {
         }
     }
 
-    pub(super) fn observe_fixture_step(
-        &mut self,
-        execution_id: &ScenarioExecutionId,
-        step_value: &str,
-    ) {
+    pub(super) fn observe_fixture_step(&mut self, execution_id: &ScenarioExecutionId, step_value: &str) {
         if self.sealed {
             return;
         }
@@ -328,9 +304,7 @@ impl EvidenceAccumulator {
         let Some(running) = self.running.get_mut(execution_id) else {
             self.record_internal_error(
                 "scenario.fixture.without-start",
-                format!(
-                    "fixture-selection step for execution identity `{execution_id}` without a start"
-                ),
+                format!("fixture-selection step for execution identity `{execution_id}` without a start"),
             );
             return;
         };
@@ -344,12 +318,7 @@ impl EvidenceAccumulator {
         if let Some(expected) = expected
             && (fixture_name != expected.name || source_kind != expected.source_kind)
         {
-            match ScenarioFailure::fixture_binding(
-                expected.clone(),
-                source_kind,
-                fixture_name,
-                None,
-            ) {
+            match ScenarioFailure::fixture_binding(expected.clone(), source_kind, fixture_name, None) {
                 Ok(failure) => running.failures.push(failure),
                 Err(error) => self.record_internal_error(
                     "scenario.fixture.failure-invalid",
@@ -375,10 +344,9 @@ impl EvidenceAccumulator {
             .get(execution_id)
             .expect("a running scenario must retain its reviewed seed")
             .fixture_selection_step_expected;
-        if let Some(failure) = lifecycle::fixture_selection_failure(
-            running.fixture_steps_started,
-            fixture_selection_step_expected,
-        ) {
+        if let Some(failure) =
+            lifecycle::fixture_selection_failure(running.fixture_steps_started, fixture_selection_step_expected)
+        {
             running.failures.push(failure);
         }
         let Some(completion) = self.completions.remove(execution_id) else {
@@ -405,9 +373,7 @@ impl EvidenceAccumulator {
         );
         match ScenarioOutcomeEvidence::completed(&expected.authority, completed) {
             Ok(outcome) => {
-                if let Err(error) =
-                    self.insert_record(expected.authority, expected.fixture, outcome)
-                {
+                if let Err(error) = self.insert_record(expected.authority, expected.fixture, outcome) {
                     self.record_internal_error("scenario.record.invalid", error);
                 }
             }
@@ -418,11 +384,7 @@ impl EvidenceAccumulator {
         }
     }
 
-    fn record_missing_completion(
-        &mut self,
-        execution_id: &ScenarioExecutionId,
-        failures: Vec<ScenarioFailure>,
-    ) {
+    fn record_missing_completion(&mut self, execution_id: &ScenarioExecutionId, failures: Vec<ScenarioFailure>) {
         let Some(expected) = self.runnable.get(execution_id).cloned() else {
             self.record_internal_error(
                 "scenario.terminal.unknown",
@@ -430,15 +392,9 @@ impl EvidenceAccumulator {
             );
             return;
         };
-        match ScenarioOutcomeEvidence::harness_failed(
-            &expected.authority,
-            &expected.capability_decision,
-            failures,
-        ) {
+        match ScenarioOutcomeEvidence::harness_failed(&expected.authority, &expected.capability_decision, failures) {
             Ok(outcome) => {
-                if let Err(error) =
-                    self.insert_record(expected.authority, expected.fixture, outcome)
-                {
+                if let Err(error) = self.insert_record(expected.authority, expected.fixture, outcome) {
                     self.record_internal_error("scenario.record.invalid", error);
                 }
             }
@@ -449,11 +405,7 @@ impl EvidenceAccumulator {
         }
     }
 
-    fn record_invalid_completion(
-        &mut self,
-        execution_id: &ScenarioExecutionId,
-        diagnostic: String,
-    ) {
+    fn record_invalid_completion(&mut self, execution_id: &ScenarioExecutionId, diagnostic: String) {
         let failure = lifecycle::harness_failure("scenario.evidence.invalid", diagnostic)
             .expect("fixed harness failure is valid");
         self.record_missing_completion(execution_id, vec![failure]);
@@ -467,11 +419,7 @@ impl EvidenceAccumulator {
     ) -> Result<(), String> {
         let execution_id = authority.execution_id().clone();
         let record = AutomatedScenarioEvidenceRecord::from_runtime(&authority, fixture, outcome)?;
-        if self
-            .completed
-            .insert(execution_id.clone(), record)
-            .is_some()
-        {
+        if self.completed.insert(execution_id.clone(), record).is_some() {
             return Err(format!(
                 "duplicate completed scenario evidence for execution identity `{execution_id}`"
             ));
@@ -494,10 +442,7 @@ impl EvidenceAccumulator {
             return;
         }
         if self.run_finished {
-            self.record_internal_error(
-                "cucumber.finished.duplicate",
-                "duplicate Cucumber finished event",
-            );
+            self.record_internal_error("cucumber.finished.duplicate", "duplicate Cucumber finished event");
         }
         self.run_finished = true;
     }

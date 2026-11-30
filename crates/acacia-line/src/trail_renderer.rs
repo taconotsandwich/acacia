@@ -7,9 +7,7 @@ use acacia_ecs::{
 use glam::Vec3;
 
 use crate::line_renderer::{LineMeshCache, active_camera_position};
-use crate::mesh_gen::{
-    RibbonOptions, generate_ribbon_with_options, interpolate_colors, interpolate_widths,
-};
+use crate::mesh_gen::{RibbonOptions, generate_ribbon_with_options, interpolate_colors, interpolate_widths};
 use crate::types::{LineAlignment, TextureMode};
 
 const MAX_TRAIL_SAMPLES_PER_UPDATE: usize = 4096;
@@ -87,10 +85,7 @@ impl TrailRingBuffer {
             self.grow();
         }
 
-        self.buffer[self.head] = TrailPoint {
-            position,
-            timestamp,
-        };
+        self.buffer[self.head] = TrailPoint { position, timestamp };
         self.head = (self.head + 1) % self.buffer.len();
         self.count += 1;
         true
@@ -319,11 +314,10 @@ impl TrailRendererData {
         let spacing = self.min_vertex_distance.max(0.0);
         if spacing <= f32::EPSILON {
             self.sampling.distance_since_recorded = 0.0;
-            return usize::from(self.ring_buffer.record(
-                current.position,
-                current.timestamp,
-                f32::EPSILON,
-            ));
+            return usize::from(
+                self.ring_buffer
+                    .record(current.position, current.timestamp, f32::EPSILON),
+            );
         }
 
         let accumulated = self.sampling.distance_since_recorded + segment_length;
@@ -364,13 +358,13 @@ impl TrailRendererData {
         let lifetime = self.time.max(0.0);
         let deadline = current_time - lifetime;
         let previous_partial = self.partial_point;
-        let evicted_partial =
-            self.ring_buffer
-                .evict(current_time, lifetime)
-                .map(|(position, _)| TrailPoint {
-                    position,
-                    timestamp: deadline,
-                });
+        let evicted_partial = self
+            .ring_buffer
+            .evict(current_time, lifetime)
+            .map(|(position, _)| TrailPoint {
+                position,
+                timestamp: deadline,
+            });
         self.partial_point = evicted_partial.or_else(|| {
             let oldest = self.ring_buffer.active_points().next().copied()?;
             advance_partial_point(previous_partial?, oldest, deadline)
@@ -450,11 +444,7 @@ impl TrailRendererData {
     }
 }
 
-fn advance_partial_point(
-    previous: TrailPoint,
-    oldest: TrailPoint,
-    deadline: f32,
-) -> Option<TrailPoint> {
+fn advance_partial_point(previous: TrailPoint, oldest: TrailPoint, deadline: f32) -> Option<TrailPoint> {
     if previous.timestamp >= oldest.timestamp || deadline >= oldest.timestamp {
         return None;
     }
@@ -492,11 +482,7 @@ pub fn trail_renderer_update(
 
     for (entity, trail, transform) in trails.iter_mut() {
         trail.update_points(transform.position, current_time);
-        if trail.autodestruct
-            && !trail.emitting
-            && trail.ring_buffer.is_empty()
-            && trail.partial_point.is_none()
-        {
+        if trail.autodestruct && !trail.emitting && trail.ring_buffer.is_empty() && trail.partial_point.is_none() {
             commands.despawn(entity);
         }
     }

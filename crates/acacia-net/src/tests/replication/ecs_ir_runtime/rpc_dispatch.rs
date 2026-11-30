@@ -6,8 +6,7 @@ use crate::rpc::{ScriptRpcInbox, queue_script_rpc};
 use {
     acacia_script_fields::GCHandle,
     acacia_scripting_core::{
-        CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId,
-        dispatch::ScriptDispatcher,
+        CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId, dispatch::ScriptDispatcher,
     },
 };
 
@@ -39,9 +38,7 @@ fn queued_calls(handle: u64) -> (App, acacia_core::Entity) {
     });
     server
         .world
-        .insert_resource(acacia_scripting_core::ScriptDispatchScope::new(
-            callback_scope,
-        ));
+        .insert_resource(acacia_scripting_core::ScriptDispatchScope::new(callback_scope));
     super::rpc::at_fixed_step(&mut client, u64::from(u32::MAX));
     for payload in [&[8][..], &[9][..]] {
         queue_script_rpc(&mut client.world, client_entity, 1, None, payload).unwrap();
@@ -82,10 +79,7 @@ fn generated_rpcs_wait_for_hydration_then_dispatch_in_order_with_host_context() 
                 u64::from_le_bytes(payload[16..24].try_into().unwrap()),
                 index as u64 + 1
             );
-            assert_eq!(
-                u32::from_le_bytes(payload[32..36].try_into().unwrap()),
-                u32::MAX
-            );
+            assert_eq!(u32::from_le_bytes(payload[32..36].try_into().unwrap()), u32::MAX);
             assert_eq!(&payload[40..], &[index as u8 + 8]);
         }
     }
@@ -109,10 +103,7 @@ fn replacing_a_script_attachment_discards_calls_received_for_the_previous_instan
     assert!(take_calls().is_empty());
 }
 
-fn callback_scope(
-    world: &mut acacia_ecs::World,
-    callback: &mut dyn FnMut(&mut acacia_ecs::World),
-) -> bool {
+fn callback_scope(world: &mut acacia_ecs::World, callback: &mut dyn FnMut(&mut acacia_ecs::World)) -> bool {
     use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
     acacia_scripting_core::ffi::world_ptr::enter_world(world, |scope| {
         scope.with_mut(|world| {
@@ -137,9 +128,7 @@ fn managed_rpc_input_commands_wait_for_the_host_callback_scope() {
     crate::rpc::dispatch::dispatch_script_rpcs(&mut server.world);
     assert_eq!(server.world.resource::<ScriptRpcInbox>().pending_len(), 2);
     assert!(take_calls().is_empty());
-    server
-        .world
-        .insert_resource(ScriptDispatchScope::new(callback_scope));
+    server.world.insert_resource(ScriptDispatchScope::new(callback_scope));
     crate::rpc::dispatch::dispatch_script_rpcs(&mut server.world);
     assert_eq!(take_calls().len(), 2);
     // Both calls carry the same tick, so the second acknowledgment is a
@@ -148,19 +137,12 @@ fn managed_rpc_input_commands_wait_for_the_host_callback_scope() {
         crate::ffi::take_acknowledgments(),
         [0, crate::ffi::net_status::Conflict]
     );
-    let progress = server
-        .world
-        .resource::<crate::replication::ScriptInputProgress>();
+    let progress = server.world.resource::<crate::replication::ScriptInputProgress>();
     assert_eq!(progress.server.len(), 1);
     assert_eq!(
         progress.server.values().next().unwrap().sequence,
         crate::prediction::InputSeq(u32::MAX)
     );
-    assert!(
-        server
-            .world
-            .get_resource::<crate::rpc::ScriptRpcExecution>()
-            .is_none()
-    );
+    assert!(server.world.get_resource::<crate::rpc::ScriptRpcExecution>().is_none());
     assert!(acacia_scripting_core::ffi::access::read_world(|_| ()).is_none());
 }

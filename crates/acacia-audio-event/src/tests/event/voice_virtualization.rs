@@ -8,18 +8,14 @@ use acacia_audio_core::{AudioError, VoiceId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_event_model::Timeline;
 use acacia_audio_event_model::{
-    AudioEventDefinition, EventLayer, EventTransition, Instrument, Marker, Region, StealingMode,
-    TransitionDestination,
+    AudioEventDefinition, EventLayer, EventTransition, Instrument, Marker, Region, StealingMode, TransitionDestination,
 };
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy,
-    state::options::PlayOptions,
+    command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy, state::options::PlayOptions,
 };
-use acacia_audio_mixer::{
-    event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings,
-};
+use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
 use acacia_audio_voice::{voice::monitor::PlaybackState, voice::oscillator::OscillatorOptions};
 use acacia_core::AssetId;
 use acacia_loader::Handle;
@@ -72,13 +68,7 @@ impl Harness {
     fn clip(&mut self, path: &str) {
         let handle = Handle::new(AssetId::new());
         handle.set_loading();
-        handle.set_loaded(AudioClip::buffered(
-            vec![0.5; 48_000].into(),
-            48_000,
-            1,
-            48_000,
-            1.0,
-        ));
+        handle.set_loaded(AudioClip::buffered(vec![0.5; 48_000].into(), 48_000, 1, 48_000, 1.0));
         self.clips.insert(path.into(), handle);
     }
 
@@ -153,9 +143,7 @@ fn definition(instrument: Instrument) -> AudioEventDefinition {
 }
 
 fn single() -> AudioEventDefinition {
-    definition(Instrument::Single {
-        clip: "short".into(),
-    })
+    definition(Instrument::Single { clip: "short".into() })
 }
 
 fn layer(clip: &str) -> EventLayer {
@@ -241,10 +229,7 @@ fn transition_destination_voices_carry_the_timeline_settings() {
         let voices = &h.events.instance(id).unwrap().voices;
         assert_eq!(voices.len(), count);
         for voice in voices {
-            assert!(
-                !before.contains(&voice.id),
-                "the destination is a new voice"
-            );
+            assert!(!before.contains(&voice.id), "the destination is a new voice");
             assert_eq!(h.carried(voice.id), SETTINGS);
         }
     }

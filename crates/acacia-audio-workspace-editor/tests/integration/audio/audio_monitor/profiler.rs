@@ -24,19 +24,11 @@ fn the_window_reads_a_game_and_follows_a_voice_until_it_goes() {
         game.borrow_mut().frame();
         editor.shown(STATUS).contains("Live.") && editor.shown("profiler-voices").contains(&row)
     });
-    assert!(
-        editor
-            .shown("profiler-summary")
-            .starts_with("1 voices, 0 events, ")
-    );
+    assert!(editor.shown("profiler-summary").starts_with("1 voices, 0 events, "));
     assert!(editor.shown("profiler-buses").contains("Master: peak "));
     assert!(editor.shown("profiler-render").starts_with("Render "));
     assert!(editor.shown("profiler-memory").starts_with("Samples "));
-    assert!(
-        editor
-            .shown("profiler-trouble")
-            .contains("Output starved: ")
-    );
+    assert!(editor.shown("profiler-trouble").contains("Output starved: "));
     assert_eq!(editor.shown("profiler-events"), "The game runs no events.");
 
     editor.type_into("profiler-follow", &voice.0.to_string());

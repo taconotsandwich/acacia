@@ -25,10 +25,7 @@ fn fixed_platforms_resolve_their_pinned_triple() {
         let resolved = ResolvedBuildTarget::resolve(platform, &selection).unwrap();
         assert_eq!(resolved.platform, platform);
         assert_eq!(resolved.triple, platform.fixed_rust_target().unwrap());
-        assert_eq!(
-            resolved.architecture,
-            platform.fixed_architecture().unwrap()
-        );
+        assert_eq!(resolved.architecture, platform.fixed_architecture().unwrap());
     }
 }
 

@@ -19,17 +19,8 @@ fn add_cube(scene: &mut BakeScene, half: f32, inward: bool, material: MaterialId
             let v = Vec3::AXES[(axis + 2) % 3] * (half * sign);
             let center = normal * half;
             let first = positions.len() as u32;
-            positions.extend([
-                center - u - v,
-                center + u - v,
-                center + u + v,
-                center - u + v,
-            ]);
-            let quad = if inward {
-                [0, 2, 1, 0, 3, 2]
-            } else {
-                [0, 1, 2, 0, 2, 3]
-            };
+            positions.extend([center - u - v, center + u - v, center + u + v, center - u + v]);
+            let quad = if inward { [0, 2, 1, 0, 3, 2] } else { [0, 1, 2, 0, 2, 3] };
             indices.extend(quad.map(|index| first + index));
         }
     }
@@ -47,12 +38,7 @@ fn add_floor(scene: &mut BakeScene, half: f32, height: f32, material: MaterialId
         Vec3::new(-half, height, half),
     ];
     scene
-        .add_mesh(
-            &positions,
-            &[0, 3, 2, 0, 2, 1],
-            Affine3A::IDENTITY,
-            material,
-        )
+        .add_mesh(&positions, &[0, 3, 2, 0, 2, 1], Affine3A::IDENTITY, material)
         .unwrap();
 }
 
@@ -81,9 +67,7 @@ const SUN_ILLUMINANCE: f32 = 1000.0;
 /// A grey floor under a sun shining straight down.
 fn sunlit_floor() -> BakeScene {
     let mut scene = BakeScene::new();
-    let grey = scene
-        .add_material(BakeMaterial::diffuse(Vec3::splat(0.5)))
-        .unwrap();
+    let grey = scene.add_material(BakeMaterial::diffuse(Vec3::splat(0.5))).unwrap();
     add_floor(&mut scene, 1.0e4, 0.0, grey);
     scene.lights.push(BakeLight::Directional {
         direction: Vec3::NEG_Y,
@@ -106,11 +90,7 @@ fn a_uniform_environment_projects_to_pi_times_its_radiance() {
     // Band 0 is exact; band 1 cancels over the evenly spread directions.
     assert!(probe.coefficients[0].abs_diff_eq(scene.environment * (4.0 * PI * 0.282_094_8), 1e-4));
     for normal in [Vec3::X, Vec3::NEG_Y, Vec3::Z] {
-        assert!(
-            probe
-                .irradiance(normal)
-                .abs_diff_eq(scene.environment * PI, 0.05)
-        );
+        assert!(probe.irradiance(normal).abs_diff_eq(scene.environment * PI, 0.05));
     }
 }
 
@@ -129,11 +109,7 @@ fn every_path_in_a_glowing_closed_box_gathers_the_same_geometric_series() {
         .unwrap();
     add_cube(&mut scene, 1.0, true, glow);
 
-    let probes = bake(
-        &scene,
-        &[Vec3::ZERO, Vec3::new(0.5, -0.3, 0.7)],
-        settings(256, 2),
-    );
+    let probes = bake(&scene, &[Vec3::ZERO, Vec3::new(0.5, -0.3, 0.7)], settings(256, 2));
 
     for probe in probes {
         assert!((probe.coefficients[0].x - 1.75 * 4.0 * PI * 0.282_094_8).abs() < 1e-3);
@@ -152,10 +128,7 @@ fn a_probe_sees_the_sun_only_through_the_floor_it_lights() {
     // The floor's radiance is albedo E / pi over the whole lower hemisphere,
     // so a surface facing down receives albedo E and one facing up nothing.
     let down = probe.irradiance(Vec3::NEG_Y).x;
-    assert!(
-        (down - 0.5 * SUN_ILLUMINANCE).abs() < 0.01 * SUN_ILLUMINANCE,
-        "{down}"
-    );
+    assert!((down - 0.5 * SUN_ILLUMINANCE).abs() < 0.01 * SUN_ILLUMINANCE, "{down}");
     assert!(probe.irradiance(Vec3::Y).x.abs() < 0.01 * SUN_ILLUMINANCE);
 }
 
@@ -191,10 +164,7 @@ fn lights_and_the_sun_are_never_seen_directly() {
         range: 0.0,
         radius: 0.5,
     });
-    assert_eq!(
-        bake(&scene, &[Vec3::ZERO], settings(64, 3)),
-        vec![ShL1::default()]
-    );
+    assert_eq!(bake(&scene, &[Vec3::ZERO], settings(64, 3)), vec![ShL1::default()]);
 }
 
 #[test]
@@ -215,10 +185,7 @@ fn single_sided_walls_seen_from_behind_are_black() {
     };
 
     assert!(
-        inside
-            .coefficients
-            .iter()
-            .all(|c| c.abs().max_element() < 1e-3),
+        inside.coefficients.iter().all(|c| c.abs().max_element() < 1e-3),
         "{inside:?}"
     );
 }
@@ -237,9 +204,7 @@ fn one_seed_bakes_the_same_bits_on_any_number_of_threads() {
         range: 20.0,
         radius: 0.2,
     });
-    let positions: Vec<Vec3> = (0..40)
-        .map(|i| Vec3::new(-6.0 + 0.3 * i as f32, 1.0, 4.0))
-        .collect();
+    let positions: Vec<Vec3> = (0..40).map(|i| Vec3::new(-6.0 + 0.3 * i as f32, 1.0, 4.0)).collect();
     let seeded = |seed, threads| BakeSettings {
         samples: 32,
         bounces: 4,
@@ -258,10 +223,7 @@ fn one_seed_bakes_the_same_bits_on_any_number_of_threads() {
 #[test]
 fn no_samples_or_no_probes_bake_nothing() {
     let scene = sunlit_floor();
-    assert_eq!(
-        bake(&scene, &[Vec3::Y], settings(0, 3)),
-        vec![ShL1::default()]
-    );
+    assert_eq!(bake(&scene, &[Vec3::Y], settings(0, 3)), vec![ShL1::default()]);
     assert!(bake(&scene, &[], settings(16, 3)).is_empty());
 }
 

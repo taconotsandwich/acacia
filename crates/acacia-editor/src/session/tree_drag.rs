@@ -9,9 +9,7 @@ impl EditorSession {
         asset: &str,
         action: crate::package::AssetStructureAction<'_>,
     ) -> EditorCommandResult {
-        let panel = crate::presentation::asset_structure::AssetStructurePanel::from_snapshot(
-            &self.snapshot(),
-        );
+        let panel = crate::presentation::asset_structure::AssetStructurePanel::from_snapshot(&self.snapshot());
         if panel.asset_id != asset || !panel.authorable {
             return stale_drag();
         }
@@ -85,11 +83,7 @@ impl EditorSession {
         self.presentation.asset_structure.drag = None;
     }
 
-    pub fn finish_asset_structure_drag(
-        &mut self,
-        index: i32,
-        position: DropPosition,
-    ) -> EditorCommandResult {
+    pub fn finish_asset_structure_drag(&mut self, index: i32, position: DropPosition) -> EditorCommandResult {
         use crate::presentation::asset_structure::AssetStructurePanel;
         let Some(drag) = self.presentation.asset_structure.drag.take() else {
             return stale_drag();
@@ -102,25 +96,13 @@ impl EditorSession {
         {
             return stale_drag();
         }
-        let Some(drop) = drag.resolve(
-            &snapshot.project_path,
-            &panel.asset_id,
-            &panel.rows,
-            index,
-            position,
-        ) else {
+        let Some(drop) = drag.resolve(&snapshot.project_path, &panel.asset_id, &panel.rows, index, position) else {
             return stale_drag();
         };
         let Some(provider) = crate::package::asset_structure_editing(&panel) else {
             return stale_drag();
         };
-        (provider.move_element)(
-            self,
-            &panel.asset_id,
-            &drop.source_id,
-            &drop.target_id,
-            position,
-        )
+        (provider.move_element)(self, &panel.asset_id, &drop.source_id, &drop.target_id, position)
     }
 }
 

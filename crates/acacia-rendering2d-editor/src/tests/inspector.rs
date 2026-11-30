@@ -18,8 +18,8 @@ fn a_fieldless_component_is_a_section_without_rows() {
     state.set_world_document("assets/worlds/main.acacia", &header);
     state.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
     let node_id = Uuid::new_v4().to_string();
-    let mut node = Node::new_with_dimension(&node_id, "Sorted", NodeDimension::D2)
-        .with_transform_2d(Default::default());
+    let mut node =
+        Node::new_with_dimension(&node_id, "Sorted", NodeDimension::D2).with_transform_2d(Default::default());
     for component in ["YSort", "Unknown"] {
         node.components.insert(
             component.to_string(),
@@ -40,11 +40,7 @@ fn a_fieldless_component_is_a_section_without_rows() {
             (section.title.as_str(), section.kind, section.is_removable),
             (title, SectionKind::Component, true)
         );
-        assert!(
-            section.fields.is_empty(),
-            "{component}: {:?}",
-            section.fields
-        );
+        assert!(section.fields.is_empty(), "{component}: {:?}", section.fields);
         assert!(
             !snapshot
                 .inspector_fields

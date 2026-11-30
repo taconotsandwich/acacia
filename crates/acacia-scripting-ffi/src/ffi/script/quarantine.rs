@@ -32,11 +32,7 @@ pub extern "C" fn acacia_script_quarantine_count() -> i32 {
 /// `out_buf` must point to at least `buf_len` writable bytes, or be null.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_script_quarantine_get_name(
-    index: i32,
-    out_buf: *mut u8,
-    buf_len: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_script_quarantine_get_name(index: i32, out_buf: *mut u8, buf_len: i32) -> i32 {
     if index < 0 || buf_len < 0 {
         return 0;
     }

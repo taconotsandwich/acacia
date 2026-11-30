@@ -43,11 +43,7 @@ pub fn graph_variable_types(schema: Option<&GraphSchema>) -> Vec<GraphVariableTy
 impl GraphProjection {
     /// Add the rows of `graph`'s settings and variables. A variable's rows name
     /// it: its name, under the label of its type, then the default it holds.
-    pub(crate) fn add_document_rows(
-        &mut self,
-        graph: &GraphDocument,
-        schema: Option<&GraphSchema>,
-    ) {
+    pub(crate) fn add_document_rows(&mut self, graph: &GraphDocument, schema: Option<&GraphSchema>) {
         let Some(schema) = schema else {
             return;
         };
@@ -68,8 +64,7 @@ impl GraphProjection {
             for variable in variables {
                 let row = |value: &GraphValue, property: &str, label: String| {
                     let key = &variable.data_type.key;
-                    let mut row =
-                        classify_property_row(variable.id.uuid(), key, value, 0.0, 0.0, 0.0);
+                    let mut row = classify_property_row(variable.id.uuid(), key, value, 0.0, 0.0, 0.0);
                     row.property = property.to_string();
                     row.label = label;
                     row
@@ -82,11 +77,7 @@ impl GraphProjection {
                         || descriptor_label(&variable.data_type.key).to_string(),
                         |declared| declared.display_name.clone(),
                     );
-                let mut name = row(
-                    &GraphValue::String(variable.name.clone()),
-                    VARIABLE_NAME,
-                    label,
-                );
+                let mut name = row(&GraphValue::String(variable.name.clone()), VARIABLE_NAME, label);
                 name.removable = true;
                 self.properties.push(name);
                 if let Some(default) = &variable.default_value {
@@ -165,14 +156,8 @@ pub fn graph_point_plane(
         _ => [0.0, 1.0],
     };
     let positions = element_positions(&list, surface);
-    let x_range = widened(
-        range(Some(&surface.x_range)),
-        positions.iter().map(|p| p.1[0]),
-    );
-    let y_range = widened(
-        range(surface.y_range.as_ref()),
-        positions.iter().map(|p| p.1[1]),
-    );
+    let x_range = widened(range(Some(&surface.x_range)), positions.iter().map(|p| p.1[0]));
+    let y_range = widened(range(surface.y_range.as_ref()), positions.iter().map(|p| p.1[1]));
     let points = positions
         .into_iter()
         .map(|(index, position, label, label_asset)| GraphPlanePoint {
@@ -205,24 +190,14 @@ pub fn graph_point_plane(
         two_axes: surface.y_range.is_some(),
         x_range,
         y_range,
-        range_rows: field_rows(
-            node.id.uuid(),
-            ranges,
-            &node.properties,
-            NO_RECT,
-            0.0,
-            &graph.variables,
-        ),
+        range_rows: field_rows(node.id.uuid(), ranges, &node.properties, NO_RECT, 0.0, &graph.variables),
         points,
     })
 }
 
 /// The index, position and label of each element holding a position, and whether
 /// that label is an asset's id.
-fn element_positions(
-    list: &GraphListValue,
-    surface: &GraphPointSurface,
-) -> Vec<(usize, [f64; 2], String, bool)> {
+fn element_positions(list: &GraphListValue, surface: &GraphPointSurface) -> Vec<(usize, [f64; 2], String, bool)> {
     list.values
         .iter()
         .enumerate()
@@ -248,9 +223,7 @@ fn element_positions(
 }
 
 fn widened(range: [f64; 2], samples: impl Iterator<Item = f64>) -> [f64; 2] {
-    samples.fold(range, |[min, max], sample| {
-        [min.min(sample), max.max(sample)]
-    })
+    samples.fold(range, |[min, max], sample| [min.min(sample), max.max(sample)])
 }
 
 fn normalized(value: f64, [min, max]: [f64; 2]) -> f32 {

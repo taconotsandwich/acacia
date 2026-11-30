@@ -5,29 +5,21 @@ use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
-use acacia_audio_voice::voice::modulation::control::{
-    ModulatorSlot, invalid_handle, validate_slot,
-};
+use acacia_audio_voice::voice::modulation::control::{ModulatorSlot, invalid_handle, validate_slot};
 use acacia_audio_voice::{
-    voice::modulation::Modulator, voice::modulation::ModulatorAction,
-    voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
+    voice::modulation::Modulator, voice::modulation::ModulatorAction, voice::modulation::ModulatorHandle,
+    voice::modulation::ModulatorOwner,
 };
 
 impl AudioEvents {
     /// Find an event's desired modulator. Changes reach every live voice
     /// during event updates; a full command queue is retried on the next update.
-    pub fn modulator_handle(
-        &self,
-        event: AudioEventId,
-        slot: usize,
-    ) -> Result<Option<ModulatorHandle>, AudioError> {
+    pub fn modulator_handle(&self, event: AudioEventId, slot: usize) -> Result<Option<ModulatorHandle>, AudioError> {
         validate_slot(slot)?;
         let instance = self
             .instance(event)
             .filter(|instance| !instance.is_released())
-            .ok_or_else(|| {
-                acacia_audio_event_model::parameter_value::invalid("unknown or released event")
-            })?;
+            .ok_or_else(|| acacia_audio_event_model::parameter_value::invalid("unknown or released event"))?;
         Ok(instance.modulators[slot].map(|value| value.handle(ModulatorOwner::Event(event), slot)))
     }
 
@@ -64,11 +56,7 @@ impl AudioEvents {
         self.control_modulator(handle, ModulatorAction::Release)
     }
 
-    fn control_modulator(
-        &mut self,
-        handle: ModulatorHandle,
-        action: ModulatorAction,
-    ) -> Result<(), AudioError> {
+    fn control_modulator(&mut self, handle: ModulatorHandle, action: ModulatorAction) -> Result<(), AudioError> {
         action.validate(self.modulator(handle)?)?;
         let ModulatorOwner::Event(event) = handle.owner else {
             return Err(invalid_handle());
@@ -94,16 +82,12 @@ impl AudioEvents {
             let instance = self
                 .instance(event)
                 .filter(|instance| !instance.is_released())
-                .ok_or_else(|| {
-                    acacia_audio_event_model::parameter_value::invalid("unknown or released event")
-                })?;
+                .ok_or_else(|| acacia_audio_event_model::parameter_value::invalid("unknown or released event"))?;
             modulator.validate_custom_target(|slot| {
                 instance
                     .effects
                     .get(slot)
-                    .filter(|effect| {
-                        effect.schema.kind() == acacia_audio_effects::dsp::DspEffectKind::Custom
-                    })
+                    .filter(|effect| effect.schema.kind() == acacia_audio_effects::dsp::DspEffectKind::Custom)
                     .map(|effect| effect.schema.descriptors())
             })?;
         }
@@ -147,9 +131,7 @@ pub(super) fn sync_modulators(
                 desired.and_then(|value| value.control_since(None)),
             )?;
         } else if let Some(action) = desired.and_then(|value| value.control_since(previous)) {
-            let handle = audio
-                .modulator_handle(voice.id, slot)?
-                .ok_or_else(invalid_handle)?;
+            let handle = audio.modulator_handle(voice.id, slot)?.ok_or_else(invalid_handle)?;
             audio.control_modulator(handle, action)?;
         }
         voice.modulators[slot] = desired;

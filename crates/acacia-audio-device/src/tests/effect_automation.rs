@@ -55,8 +55,7 @@ impl Harness {
         engine
             .prepare_render(acacia_audio_core::RenderLimits::new(4, 1), 1000)
             .unwrap();
-        let runtime =
-            acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
+        let runtime = acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
         runtime.set_render_resources(engine.render_resources().unwrap());
         audio.runtime_control = Some(runtime);
         let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -102,11 +101,7 @@ impl Harness {
             index,
         }
     }
-    fn schedule(
-        &mut self,
-        index: usize,
-        points: &[AutomationPoint],
-    ) -> Result<AutomationHandle, AudioError> {
+    fn schedule(&mut self, index: usize, points: &[AutomationPoint]) -> Result<AutomationHandle, AudioError> {
         let target = self.target(index);
         if target.is_bus() {
             self.mixer.schedule_automation(target, points)
@@ -245,10 +240,7 @@ fn clock_effect_handles_reject_replacements_bad_ranges_and_queue_failure() {
         for _ in 0..32 {
             h.audio.set_pan(h.voice, 0.0).unwrap();
         }
-        assert!(matches!(
-            h.cancel(handle),
-            Err(AudioError::CommandQueueFull)
-        ));
+        assert!(matches!(h.cancel(handle), Err(AudioError::CommandQueueFull)));
         assert_eq!(h.points(handle).unwrap(), &[point(0, -6.0)]);
         assert!((h.sample() - 0.1 * db(-6.0)).abs() < 1e-6);
         h.replace_gain();
@@ -257,21 +249,13 @@ fn clock_effect_handles_reject_replacements_bad_ranges_and_queue_failure() {
     }
     for bus in [false, true] {
         for (kind, index) in [
-            (
-                DspEffectKind::Limiter,
-                acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS,
-            ),
+            (DspEffectKind::Limiter, acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS),
             (
                 DspEffectKind::MultibandDynamics,
                 acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS,
             ),
         ] {
-            let mut h = Harness::new(
-                bus,
-                DspEffectConfig::for_kind(kind).unwrap(),
-                &[0.1; 4],
-                true,
-            );
+            let mut h = Harness::new(bus, DspEffectConfig::for_kind(kind).unwrap(), &[0.1; 4], true);
             assert!(h.schedule(index, &[point(0, 1.0)]).is_err());
         }
     }

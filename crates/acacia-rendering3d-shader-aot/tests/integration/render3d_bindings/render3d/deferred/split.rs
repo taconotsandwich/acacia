@@ -58,15 +58,13 @@ fn draw_variant(fixture: &Fixture, gbuffer: &api::BindGroup, split: bool) -> Vec
     {
         let mut pass = encoder.begin_render_pass(&api::RenderPassDescriptor {
             color_attachments: &attachments,
-            depth_stencil_attachment: depth.as_ref().map(|view| {
-                api::RenderPassDepthStencilAttachment {
-                    view,
-                    depth_ops: Some(api::Operations {
-                        load: api::LoadOp::Clear(0.5),
-                        store: api::StoreOp::Store,
-                    }),
-                    stencil_ops: None,
-                }
+            depth_stencil_attachment: depth.as_ref().map(|view| api::RenderPassDepthStencilAttachment {
+                view,
+                depth_ops: Some(api::Operations {
+                    load: api::LoadOp::Clear(0.5),
+                    store: api::StoreOp::Store,
+                }),
+                stencil_ops: None,
             }),
             ..Default::default()
         });
@@ -86,19 +84,18 @@ fn draw_variant(fixture: &Fixture, gbuffer: &api::BindGroup, split: bool) -> Vec
 
 pub fn split_diffuse_preserves_specular_and_emission(fixture: &mut Fixture) {
     for samples in [1, 4] {
-        fixture.init.deferred_lighting_pipeline =
-            acacia_material::DeferredLightingPipelineRes::new(
-                &fixture.gpu,
-                &fixture.shaders,
-                &fixture.groups,
-                fixture.init.deferred_lighting_pipeline.layouts,
-                &RenderTargetSettings {
-                    hdr_format: api::TextureFormat::Rgba8Unorm,
-                    sample_count: samples,
-                    ..Default::default()
-                },
-            )
-            .unwrap();
+        fixture.init.deferred_lighting_pipeline = acacia_material::DeferredLightingPipelineRes::new(
+            &fixture.gpu,
+            &fixture.shaders,
+            &fixture.groups,
+            fixture.init.deferred_lighting_pipeline.layouts,
+            &RenderTargetSettings {
+                hdr_format: api::TextureFormat::Rgba8Unorm,
+                sample_count: samples,
+                ..Default::default()
+            },
+        )
+        .unwrap();
         for area in [false, true] {
             let light = acacia_material::GpuLight3D {
                 direction_type: if area {
@@ -152,30 +149,20 @@ pub fn split_diffuse_preserves_specular_and_emission(fixture: &mut Fixture) {
                         );
                     }
                     if model[0] >> 4 == 0 || metallic == 255 || model[3] == 255 {
-                        assert_eq!(
-                            specular, full,
-                            "ineligible pixels retain ordinary radiance exactly"
-                        );
+                        assert_eq!(specular, full, "ineligible pixels retain ordinary radiance exactly");
                         assert_eq!(irradiance, [0; 4], "ineligible pixels do not diffuse");
                     }
                     if model[0] == 1 {
-                        assert_eq!(
-                            irradiance, [0; 4],
-                            "Hair stays entirely in the sharp output"
-                        );
+                        assert_eq!(irradiance, [0; 4], "Hair stays entirely in the sharp output");
                     }
                     for channel in 0..3 {
                         let reconstructed = f32::from(specular[channel])
-                            + f32::from(irradiance[channel]) * f32::from(colors[0][channel])
-                                / 255.0;
+                            + f32::from(irradiance[channel]) * f32::from(colors[0][channel]) / 255.0;
                         assert!(
                             (reconstructed.min(255.0) - f32::from(full[channel])).abs() <= 2.0,
                             "samples={samples}, area={area}, model={model:?}, metallic={metallic}: full={full:?}, sharp={specular:?}, diffuse={irradiance:?}"
                         );
-                        assert!(
-                            specular[channel] >= colors[3][channel],
-                            "emission remains sharp"
-                        );
+                        assert!(specular[channel] >= colors[3][channel], "emission remains sharp");
                     }
                 }
             }

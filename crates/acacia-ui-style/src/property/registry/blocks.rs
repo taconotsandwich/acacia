@@ -30,11 +30,7 @@ impl UiPropertyBlock {
 }
 
 const fn block(first: u32, last: u32, concern: &'static str) -> UiPropertyBlock {
-    UiPropertyBlock {
-        first,
-        last,
-        concern,
-    }
+    UiPropertyBlock { first, last, concern }
 }
 
 /// Every reserved range, in identifier order.

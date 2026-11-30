@@ -15,24 +15,17 @@ fn web_toolchain_probe_with(system: &impl ProbeSystem) -> ConcreteProbeResult<We
     }
 }
 
-fn inspect_web_toolchain(
-    system: &impl ProbeSystem,
-) -> Result<(CapabilityProbeFacts, WebToolchainOwner), ProbeIssue> {
+fn inspect_web_toolchain(system: &impl ProbeSystem) -> Result<(CapabilityProbeFacts, WebToolchainOwner), ProbeIssue> {
     let rust = resolve_rust_target(system, WEB_RUST_TARGET)?;
     let facts = CapabilityProbeFacts::WebToolchain {
         rustc_path: rust.rustc.canonical_path().to_path_buf(),
         target: WEB_RUST_TARGET.to_owned(),
     };
-    let rust_lld = rust.external_linker.ok_or_else(|| {
-        ProbeIssue::failed("Web Rust target probe did not retain its external linker")
-    })?;
-    let owner =
-        WebToolchainOwner::from_observed(rust.rustc, rust.cargo, rust_lld, rust.target_libdir)
-            .map_err(|reason| {
-                ProbeIssue::failed(format!(
-                    "Web toolchain owner could not be retained: {reason}"
-                ))
-            })?;
+    let rust_lld = rust
+        .external_linker
+        .ok_or_else(|| ProbeIssue::failed("Web Rust target probe did not retain its external linker"))?;
+    let owner = WebToolchainOwner::from_observed(rust.rustc, rust.cargo, rust_lld, rust.target_libdir)
+        .map_err(|reason| ProbeIssue::failed(format!("Web toolchain owner could not be retained: {reason}")))?;
     Ok((facts, owner))
 }
 

@@ -9,8 +9,8 @@ use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse, EditorHost
 #[path = "schema/value.rs"]
 mod value;
 pub(super) use value::{
-    is_structured_property_value, property_reference_value, property_value_for_field,
-    property_value_to_edit_string, property_value_to_field_value, property_value_to_reference_type,
+    is_structured_property_value, property_reference_value, property_value_for_field, property_value_to_edit_string,
+    property_value_to_field_value, property_value_to_reference_type,
 };
 
 /// Resolve a component by any of the names the wire accepts, against the
@@ -44,17 +44,8 @@ pub(super) fn attached_component_descriptors<'a>(
         .collect()
 }
 
-pub(super) fn inspector_context_value(
-    snapshot: &EditorPanelSnapshot,
-    targets: &[String],
-) -> EditorHostValue {
-    let target_values = EditorHostValue::List(
-        targets
-            .iter()
-            .cloned()
-            .map(EditorHostValue::String)
-            .collect(),
-    );
+pub(super) fn inspector_context_value(snapshot: &EditorPanelSnapshot, targets: &[String]) -> EditorHostValue {
+    let target_values = EditorHostValue::List(targets.iter().cloned().map(EditorHostValue::String).collect());
     let Some(first_target) = targets.first() else {
         return object([
             ("nodes", target_values),
@@ -68,11 +59,10 @@ pub(super) fn inspector_context_value(
         ]);
     };
 
-    let component_states =
-        attached_component_descriptors(first_node, &snapshot.component_descriptors)
-            .into_iter()
-            .map(|descriptor| inspector_component_state_value(snapshot, targets, descriptor))
-            .collect();
+    let component_states = attached_component_descriptors(first_node, &snapshot.component_descriptors)
+        .into_iter()
+        .map(|descriptor| inspector_component_state_value(snapshot, targets, descriptor))
+        .collect();
     object([
         ("nodes", target_values),
         ("components", EditorHostValue::List(component_states)),
@@ -105,9 +95,10 @@ fn inspector_component_state_value(
                     ))
                 })
                 .collect::<Vec<_>>();
-            let first = values.first().cloned().unwrap_or_else(|| {
-                property_value_for_field(&field.ty, None, field.default_value.as_ref(), None)
-            });
+            let first = values
+                .first()
+                .cloned()
+                .unwrap_or_else(|| property_value_for_field(&field.ty, None, field.default_value.as_ref(), None));
             let has_multiple_values = values.iter().any(|value| value != &first);
             // A property is overridden if any target's effective value differs
             // from its node_asset baseline (only set for node_asset-instance members).
@@ -159,10 +150,7 @@ fn inspector_component_state_value(
 pub(super) fn component_schema_value(descriptor: &ComponentDescriptor) -> EditorHostValue {
     object([
         ("componentType", component_type_ref_value(descriptor)),
-        (
-            "displayName",
-            component_display_name(descriptor).to_string().into(),
-        ),
+        ("displayName", component_display_name(descriptor).to_string().into()),
         ("source", "Generated".into()),
         ("allowMultiple", false.into()),
         (
@@ -182,10 +170,7 @@ pub(super) fn component_schema_value(descriptor: &ComponentDescriptor) -> Editor
 fn component_type_ref_value(descriptor: &ComponentDescriptor) -> EditorHostValue {
     object([
         ("stableId", descriptor.key.as_str().to_string().into()),
-        (
-            "displayName",
-            component_display_name(descriptor).to_string().into(),
-        ),
+        ("displayName", component_display_name(descriptor).to_string().into()),
     ])
 }
 
@@ -205,10 +190,7 @@ pub(super) fn property_schema_value(field: &FieldDescriptor) -> EditorHostValue 
         ("typeName", inspector_type_name(&field.ty).into()),
         ("source", "Generated".into()),
         ("isReadOnly", (!field_is_inline_editable(&field.ty)).into()),
-        (
-            "isNullable",
-            matches!(&field.ty, FieldType::Reference { .. }).into(),
-        ),
+        ("isNullable", matches!(&field.ty, FieldType::Reference { .. }).into()),
         ("group", EditorHostValue::Null),
         ("tooltip", EditorHostValue::Null),
         ("min", EditorHostValue::Null),
@@ -293,10 +275,7 @@ fn property_options_value(ty: &FieldType) -> EditorHostValue {
             std::iter::once(object([
                 (
                     "value",
-                    object([
-                        ("kind", "ReferenceType".into()),
-                        ("typeId", EditorHostValue::U64(0)),
-                    ]),
+                    object([("kind", "ReferenceType".into()), ("typeId", EditorHostValue::U64(0))]),
                 ),
                 ("typeId", EditorHostValue::U64(0)),
                 ("fullName", EditorHostValue::Null),
@@ -306,10 +285,7 @@ fn property_options_value(ty: &FieldType) -> EditorHostValue {
                 object([
                     (
                         "value",
-                        object([
-                            ("kind", "ReferenceType".into()),
-                            ("typeId", implementer.type_id.into()),
-                        ]),
+                        object([("kind", "ReferenceType".into()), ("typeId", implementer.type_id.into())]),
                     ),
                     ("typeId", implementer.type_id.into()),
                     ("fullName", implementer.full_name.clone().into()),

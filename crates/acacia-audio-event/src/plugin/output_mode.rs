@@ -6,10 +6,7 @@ use acacia_ecs::{Command, World};
 
 /// Apply an output-mode request. `false` means the browser worker or callback
 /// is still handing ownership back; the plugin retries on the next frame.
-pub fn switch_audio_output_mode(
-    world: &mut World,
-    mode: AudioOutputMode,
-) -> Result<bool, AudioError> {
+pub fn switch_audio_output_mode(world: &mut World, mode: AudioOutputMode) -> Result<bool, AudioError> {
     let (control, generation, config, current, format) = {
         let state = world
             .get_resource::<AudioState>()

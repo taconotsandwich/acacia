@@ -59,9 +59,6 @@ fn backend_list_checks_storage_and_writes_a_complete_host_snapshot() {
             entry.shared_duplex_rate_and_buffer,
             u8::from(info.shared_duplex_rate_and_buffer)
         );
-        assert_eq!(
-            entry.external_port_routing,
-            u8::from(info.external_port_routing)
-        );
+        assert_eq!(entry.external_port_routing, u8::from(info.external_port_routing));
     }
 }

@@ -47,20 +47,14 @@ fn gates(mixer: &MixerEngine) -> impl Iterator<Item = &Arc<GroupStart>> {
                 .checkpoint_transitions()
                 .iter()
                 .flatten()
-                .flat_map(|group| {
-                    std::iter::once(&group.start)
-                        .chain(group.bridge.iter().map(|bridge| &bridge.start))
-                }),
+                .flat_map(|group| std::iter::once(&group.start).chain(group.bridge.iter().map(|bridge| &bridge.start))),
         )
 }
 
 impl Groups {
     pub(super) fn new(memory: &acacia_audio_core::AudioMemory) -> Result<Self, AudioError> {
         Ok(Self {
-            captured: CapturedQueue::new(
-                acacia_audio_mixer::mixer::voice_table::MAX_VIRTUAL_VOICES * 4,
-                memory,
-            )?,
+            captured: CapturedQueue::new(acacia_audio_mixer::mixer::voice_table::MAX_VIRTUAL_VOICES * 4, memory)?,
         })
     }
 
@@ -101,9 +95,7 @@ impl Groups {
                     .iter()
                     .flatten()
                     .filter_map(|transition| transition.checkpoint)
-                    .flat_map(|state| {
-                        std::iter::once(state.start).chain(state.bridge.map(|bridge| bridge.start))
-                    }),
+                    .flat_map(|state| std::iter::once(state.start).chain(state.bridge.map(|bridge| bridge.start))),
             );
         for id in ids {
             let Some(saved) = captured.next() else {
@@ -152,22 +144,17 @@ pub(crate) fn prepare(
         );
         for (id, decision) in values {
             if decisions.insert(id, decision).is_some() {
-                return Err(super::super::replay::invalid(
-                    "duplicate transition gate owner",
-                ));
+                return Err(super::super::replay::invalid("duplicate transition gate owner"));
             }
         }
     }
     for group in recorded {
         if group.id == 0 || result.contains_key(&group.id) {
-            return Err(super::super::replay::invalid(
-                "invalid checkpoint group identity",
-            ));
+            return Err(super::super::replay::invalid("invalid checkpoint group identity"));
         }
         let mut gate = GroupStart::from_checkpoint(group.initial, group.outcome, frame, memory)?;
         if let Some(decision) = decisions.remove(&group.id) {
-            gate.readiness =
-                acacia_audio_capture_api::DecisionTrace::replay(decision, Arc::clone(&failed))?;
+            gate.readiness = acacia_audio_capture_api::DecisionTrace::replay(decision, Arc::clone(&failed))?;
         }
         result.insert(group.id, Arc::new(gate));
     }

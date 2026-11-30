@@ -59,10 +59,7 @@ fn seek_matches_full_decode_tail() {
     assert_eq!(decoder.seek(TARGET as u64).unwrap(), TARGET as u64);
 
     let mut actual = vec![0.0; (FRAMES - TARGET) * CHANNELS];
-    assert_eq!(
-        decoder.decode(&mut actual, FRAMES).unwrap(),
-        FRAMES - TARGET
-    );
+    assert_eq!(decoder.decode(&mut actual, FRAMES).unwrap(), FRAMES - TARGET);
     assert_eq!(actual, expected[TARGET * CHANNELS..]);
 }
 
@@ -77,10 +74,7 @@ fn random_seeks_include_packet_edges_eof_and_unknown_duration() {
             bytes[22..26].fill(0);
         }
         let mut decoder = SymphoniaDecoder::new(AudioCodec::Flac, &bytes).unwrap();
-        assert_eq!(
-            decoder.total_frames(),
-            (!unknown_duration).then_some(FRAMES as u64)
-        );
+        assert_eq!(decoder.total_frames(), (!unknown_duration).then_some(FRAMES as u64));
         let mut chunk = [0.0; 97 * CHANNELS];
         for target in [FRAMES - 1, 0, 4095, 4096, 4097, 8192, 5, FRAMES - 97] {
             assert_eq!(decoder.seek(target as u64).unwrap(), target as u64);

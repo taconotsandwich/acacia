@@ -1,22 +1,13 @@
 use crate::scene_view_mode;
-use crate::viewport_startup::{
-    configure_viewport_project_assets, load_initial_world, project_supports_render,
-};
+use crate::viewport_startup::{configure_viewport_project_assets, load_initial_world, project_supports_render};
 use crate::world_view::WorldViews;
 use acacia_editor::{session::EditorSession, state::ConsoleEntry};
 use acacia_paths::AcaciaPaths;
 
 /// Native renderer construction belongs to the frontend; all four render
 /// domains then receive the same project configuration through this path.
-pub fn initialize_renderers(
-    session: &mut EditorSession,
-    visible: &mut WorldViews,
-    user_paths: Option<&AcaciaPaths>,
-) {
-    crate::viewport_input::apply_active_tool(
-        &mut *visible.viewport,
-        &session.snapshot().active_tool,
-    );
+pub fn initialize_renderers(session: &mut EditorSession, visible: &mut WorldViews, user_paths: Option<&AcaciaPaths>) {
+    crate::viewport_input::apply_active_tool(&mut *visible.viewport, &session.snapshot().active_tool);
     if session.project_path().is_empty() {
         return;
     }

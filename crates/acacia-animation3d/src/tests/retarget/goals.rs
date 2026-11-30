@@ -58,9 +58,12 @@ fn retarget_with(
 ) -> PoseBuffer {
     let map = descriptor.compile(source, target).unwrap();
     let output = retarget(&map, source, target, pose);
-    assert!(output.transforms.iter().all(|bone| {
-        bone.translation.is_finite() && bone.scale.is_finite() && bone.rotation.is_normalized()
-    }));
+    assert!(
+        output
+            .transforms
+            .iter()
+            .all(|bone| { bone.translation.is_finite() && bone.scale.is_finite() && bone.rotation.is_normalized() })
+    );
     output
 }
 
@@ -97,27 +100,16 @@ fn bits(pose: &PoseBuffer) -> Vec<u32> {
 
 /// Samples a clip that bends every source bone through `map` at three times,
 /// in full and on the target LOD that requires bone `required`.
-fn sampled(
-    map: &RetargetMap,
-    source: &Skeleton,
-    target: &Skeleton,
-    required: u16,
-) -> Vec<(PoseBuffer, PoseBuffer)> {
+fn sampled(map: &RetargetMap, source: &Skeleton, target: &Skeleton, required: u16) -> Vec<(PoseBuffer, PoseBuffer)> {
     let mut clip = AnimationClip3D::new(map.source_skeleton(), 1.0, 30.0);
     for bone in 0..source.bone_count {
         let translation = source.rest_pose[bone as usize].translation;
         let bend = if bone % 2 == 0 { 0.6 } else { -1.2 };
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: bone,
-            translations: AnimationCurve::new(
-                keys(translation, translation),
-                InterpolationMode::Linear,
-            ),
+            translations: AnimationCurve::new(keys(translation, translation), InterpolationMode::Linear),
             rotations: AnimationCurve::new(
-                keys(
-                    Quat::IDENTITY,
-                    Quat::from_rotation_z(bend) * Quat::from_rotation_x(0.1),
-                ),
+                keys(Quat::IDENTITY, Quat::from_rotation_z(bend) * Quat::from_rotation_x(0.1)),
                 InterpolationMode::Linear,
             ),
             scales: AnimationCurve::new(keys(Vec3::ONE, Vec3::ONE), InterpolationMode::Linear),
@@ -138,12 +130,8 @@ fn sampled(
         .map(|time| {
             let mut full = PoseBuffer::new(0);
             let mut compact = PoseBuffer::new(0);
-            loaded
-                .sample(&target, time, &mut full, &mut full_scratch)
-                .unwrap();
-            loaded
-                .sample_lod(&lod, time, &mut compact, &mut lod_scratch)
-                .unwrap();
+            loaded.sample(&target, time, &mut full, &mut full_scratch).unwrap();
+            loaded.sample_lod(&lod, time, &mut compact, &mut lod_scratch).unwrap();
             (full, compact)
         })
         .collect()
@@ -205,10 +193,7 @@ fn chain_goals_preserve_relative_precision_across_rig_scales() {
             translation_scale: 2.0 * scale,
             ..leg(4, goal(Model, 1.0))
         };
-        let reached = positions(
-            &target,
-            &retarget_with(&descriptor, &source, &target, &pose),
-        )[6] / scale;
+        let reached = positions(&target, &retarget_with(&descriptor, &source, &target, &pose))[6] / scale;
         assert!(
             reached.distance(expected) <= 4e-4,
             "scale {scale}: {reached} did not reach {expected}"
@@ -314,10 +299,7 @@ fn an_unreachable_goal_straightens_the_chain_toward_it() {
     for segments in [&[0.5, 0.7][..], &[0.2, 0.3, 0.4, 0.3]] {
         let target = limb(Vec3::Y, segments);
         let descriptor = leg(segments.len(), goal(Model, 1.0));
-        let joints = positions(
-            &target,
-            &retarget_with(&descriptor, &source, &target, &pose),
-        );
+        let joints = positions(&target, &retarget_with(&descriptor, &source, &target, &pose));
         let direction = (goal_position - joints[2]).normalize();
         let mut reach = 0.0;
         for (joint, length) in joints[3..].iter().zip(segments) {
@@ -348,12 +330,7 @@ fn a_straight_chain_bends_like_its_rest_pose_or_stays_as_retargeted() {
     let goal_position = positions(&source, &pose)[4];
     let rotated = retarget_with(&leg(2, None), &source, &target, &pose);
     let straight = positions(&target, &rotated);
-    assert!(
-        (straight[3] - straight[2])
-            .cross(straight[4] - straight[2])
-            .length()
-            < 1e-5
-    );
+    assert!((straight[3] - straight[2]).cross(straight[4] - straight[2]).length() < 1e-5);
     let solved = retarget_with(&leg(2, goal(Model, 1.0)), &source, &target, &pose);
     let solved = positions(&target, &solved);
     assert!(solved[4].distance(goal_position) < 1e-4, "{}", solved[4]);
@@ -381,16 +358,9 @@ fn a_child_chain_solves_after_its_parent_chain_goal_moved_it() {
     descriptor.chains.insert(0, arm);
     let pose = bent(&source, &[(0, 0.3), (1, -0.6), (3, 0.5), (4, -1.0)]);
     let goals = positions(&source, &pose);
-    let reached = positions(
-        &target,
-        &retarget_with(&descriptor, &source, &target, &pose),
-    );
+    let reached = positions(&target, &retarget_with(&descriptor, &source, &target, &pose));
     for tip in [4, 7] {
-        assert!(
-            reached[tip].distance(goals[tip]) < 1e-4,
-            "{tip}: {}",
-            reached[tip]
-        );
+        assert!(reached[tip].distance(goals[tip]) < 1e-4, "{tip}: {}", reached[tip]);
     }
 }
 
@@ -434,9 +404,7 @@ fn goals_need_three_target_bones_a_unit_weight_and_a_source_length() {
 fn tampered_goals_fail_validation() {
     let source = limb(Vec3::Y, &[1.0, 1.0]);
     let target = limb(Vec3::Y, &[0.6, 1.4]);
-    let valid = leg(2, goal(ChainRoot, 1.0))
-        .compile(&source, &target)
-        .unwrap();
+    let valid = leg(2, goal(ChainRoot, 1.0)).compile(&source, &target).unwrap();
     let tampering: [fn(&mut ChainGoal); 6] = [
         |goal| {
             goal.chain.pop();
@@ -484,10 +452,7 @@ fn lod_keeps_a_goal_only_with_its_chain_tip() {
         .iter()
         .zip(&sampled(&without, &source, &target, 4))
     {
-        let (solved, rotated) = (
-            solved.transforms[2].rotation,
-            rotated.transforms[2].rotation,
-        );
+        let (solved, rotated) = (solved.transforms[2].rotation, rotated.transforms[2].rotation);
         assert!(!same_rotation(solved, rotated, 1e-3));
     }
     // With the tip, the LOD solves like the full pose; without it, the goal

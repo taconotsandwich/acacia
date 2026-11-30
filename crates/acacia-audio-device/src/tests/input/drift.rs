@@ -14,14 +14,7 @@ fn independent_clocks_stay_bounded_for_ten_minutes() {
             let dt = block as f64 / 48_000.0;
             let mut previous = 0.0;
             for tick in 0..60_000 {
-                let correction = controller.update(
-                    &meter,
-                    queued as usize,
-                    rate,
-                    block,
-                    48_000,
-                    tick * block as u64,
-                );
+                let correction = controller.update(&meter, queued as usize, rate, block, 48_000, tick * block as u64);
                 assert!(correction.abs() <= 1000.0);
                 assert!((correction - previous).abs() <= 5.000001);
                 queued += f64::from(rate) * dt * (ppm - correction) / 1_000_000.0;
@@ -35,10 +28,7 @@ fn independent_clocks_stay_bounded_for_ten_minutes() {
                 (queued - f64::from(target)).abs() < 2.0,
                 "queue {queued}, target {target}"
             );
-            assert!(
-                (previous - ppm).abs() < 40.0,
-                "correction {previous}, drift {ppm}"
-            );
+            assert!((previous - ppm).abs() < 40.0, "correction {previous}, drift {ppm}");
         }
     }
 }
@@ -51,10 +41,7 @@ fn callback_jitter_is_filtered_and_a_clock_break_resets_the_controller() {
     for tick in 0..10_000 {
         let queued = if tick % 2 == 0 { 720 } else { 1200 };
         correction = controller.update(&meter, queued, 48_000, 480, 48_000, tick * 480);
-        assert!(
-            correction.abs() < 80.0,
-            "jitter changed rate by {correction} ppm"
-        );
+        assert!(correction.abs() < 80.0, "jitter changed rate by {correction} ppm");
     }
     assert!(correction.abs() < 60.0);
     for tick in 10_000..10_500 {

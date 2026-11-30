@@ -1,7 +1,6 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::{
-    AudioAnalyzer, EnvelopeAnalyzer, EnvelopeOptions, EnvelopeShared, LoudnessAnalyzer,
-    LoudnessShared,
+    AudioAnalyzer, EnvelopeAnalyzer, EnvelopeOptions, EnvelopeShared, LoudnessAnalyzer, LoudnessShared,
 };
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, BusId, SpeakerLayout};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
@@ -26,23 +25,20 @@ fn fixed_analyzers_keep_shared_results_charged_after_reclamation() {
     for loudness in [false, true] {
         let memory = AudioMemory::default();
         let (mut analyzer, reading): (Box<dyn AudioAnalyzer>, Reading) = if loudness {
-            let analyzer =
-                LoudnessAnalyzer::new(48_000, &SpeakerLayout::stereo(), Some(&memory)).unwrap();
+            let analyzer = LoudnessAnalyzer::new(48_000, &SpeakerLayout::stereo(), Some(&memory)).unwrap();
             let reading = Reading::Loudness(analyzer.shared());
             (Box::new(analyzer), reading)
         } else {
-            let analyzer =
-                EnvelopeAnalyzer::new(&EnvelopeOptions::default(), 48_000, Some(&memory)).unwrap();
+            let analyzer = EnvelopeAnalyzer::new(&EnvelopeOptions::default(), 48_000, Some(&memory)).unwrap();
             let reading = Reading::Envelope(analyzer.shared());
             (Box::new(analyzer), reading)
         };
         let retained = memory.usage(None).reserved_bytes;
         assert!(retained > 0);
         let samples = [0.25; 9600];
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                analyzer.analyze(&samples, 2, 48_000, 0);
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            analyzer.analyze(&samples, 2, 48_000, 0);
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert!(reading.ready());
         drop(analyzer);
@@ -115,10 +111,7 @@ fn fixed_tap_admission_and_replacement_roll_back_without_disturbing_the_live_tap
                     analyzer: None,
                 })
                 .unwrap();
-            assert!(matches!(
-                start(&mut mixer, loudness),
-                Err(AudioError::CommandQueueFull)
-            ));
+            assert!(matches!(start(&mut mixer, loudness), Err(AudioError::CommandQueueFull)));
             assert!(running(&mixer, loudness));
             assert_eq!(memory.usage(None).reserved_bytes, retained);
             drop(receiver.try_recv().unwrap());

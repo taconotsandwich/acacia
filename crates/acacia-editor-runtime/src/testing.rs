@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use acacia_editor_play::{PlayError, PlayModeBackend};
 use acacia_paths::AcaciaPaths;
 use acacia_test::{
-    FailureKind, TestFailure, TestHost, TestLanguage, TestOptions, TestPresentation,
-    TestSessionRequest, TestSessionResponse, native,
+    FailureKind, TestFailure, TestHost, TestLanguage, TestOptions, TestPresentation, TestSessionRequest,
+    TestSessionResponse, native,
 };
 
 use super::presenter::PlayAdapter;
@@ -42,18 +42,11 @@ impl RuntimePlayBackend {
     /// The fixture nodes of the running project test, by the names the case
     /// gives them, for a test that drives the case's game through the host.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn test_fixture_aliases(
-        &self,
-    ) -> Option<&std::collections::BTreeMap<String, acacia_script_rs::NodeRef>> {
-        self.test_session
-            .as_ref()
-            .map(|session| session.case.aliases())
+    pub fn test_fixture_aliases(&self) -> Option<&std::collections::BTreeMap<String, acacia_script_rs::NodeRef>> {
+        self.test_session.as_ref().map(|session| session.case.aliases())
     }
 
-    pub(super) fn dispatch_test(
-        &mut self,
-        request: TestSessionRequest,
-    ) -> Result<TestSessionResponse, PlayError> {
+    pub(super) fn dispatch_test(&mut self, request: TestSessionRequest) -> Result<TestSessionResponse, PlayError> {
         match request {
             TestSessionRequest::Discover {
                 project_root,
@@ -62,8 +55,7 @@ impl RuntimePlayBackend {
                 if self.is_active() || self.test_session.is_some() {
                     return Err(PlayError::AlreadyActive);
                 }
-                let mut tests =
-                    native::discover().map_err(|error| PlayError::backend(error.to_string()))?;
+                let mut tests = native::discover().map_err(|error| PlayError::backend(error.to_string()))?;
                 if managed::has_scripts(&project_root) {
                     self.test_host = Some(TestHost::App);
                     self.test_gpu_adapter = gpu_adapter;
@@ -102,31 +94,21 @@ impl RuntimePlayBackend {
                 if let Err(failure) = preflight(&project_root, &options, self.linked_packages) {
                     return Ok(TestSessionResponse::Rejected { failure });
                 }
-                match self.start_test(
-                    &project_root,
-                    &id,
-                    options,
-                    artifact_root,
-                    user_root,
-                    update_baselines,
-                ) {
+                match self.start_test(&project_root, &id, options, artifact_root, user_root, update_baselines) {
                     Ok(response) => Ok(response),
                     Err(failure) => {
-                        let failure =
-                            match acacia_test::ProjectTestWorker::shutdown_test_worker(self) {
-                                Ok(()) => failure,
-                                Err(mut cleanup) => {
-                                    cleanup.message = format!(
-                                        "{}; test startup cleanup failed: {}",
-                                        failure.message, cleanup.message
-                                    );
-                                    cleanup.actual = Some(Box::new(serde_json::json!({
-                                        "startup": failure,
-                                        "cleanup": cleanup.actual.take(),
-                                    })));
-                                    cleanup
-                                }
-                            };
+                        let failure = match acacia_test::ProjectTestWorker::shutdown_test_worker(self) {
+                            Ok(()) => failure,
+                            Err(mut cleanup) => {
+                                cleanup.message =
+                                    format!("{}; test startup cleanup failed: {}", failure.message, cleanup.message);
+                                cleanup.actual = Some(Box::new(serde_json::json!({
+                                    "startup": failure,
+                                    "cleanup": cleanup.actual.take(),
+                                })));
+                                cleanup
+                            }
+                        };
                         Ok(TestSessionResponse::Rejected { failure })
                     }
                 }
@@ -155,8 +137,7 @@ impl RuntimePlayBackend {
         {
             let open = super::editor_capture::opener(&resolve_packages(root)?)?;
             let (width, height) = self.viewport_size();
-            self.test_editor_viewport =
-                Some(host.install_viewport(open, width, height, options.gpu_adapter)?);
+            self.test_editor_viewport = Some(host.install_viewport(open, width, height, options.gpu_adapter)?);
         }
         let mut world = if editor_host.is_some() {
             fixture::empty()
@@ -178,10 +159,8 @@ impl RuntimePlayBackend {
             fixed_delta_secs: options.fixed_delta_secs,
         })
         .map_err(setup)?;
-        let mut evidence =
-            Evidence::new(artifact_root, root, id, update_baselines).map_err(setup)?;
-        let offscreen =
-            options.host == TestHost::App && options.presentation == TestPresentation::Offscreen;
+        let mut evidence = Evidence::new(artifact_root, root, id, update_baselines).map_err(setup)?;
+        let offscreen = options.host == TestHost::App && options.presentation == TestPresentation::Offscreen;
         self.test_offscreen = offscreen;
         self.test_host = Some(options.host);
         self.test_gpu_adapter = options.gpu_adapter;
@@ -196,15 +175,9 @@ impl RuntimePlayBackend {
             Ok(())
         })
         .map_err(setup)?;
-        let play = self
-            .session
-            .as_mut()
-            .expect("enter installed the play session");
+        let play = self.session.as_mut().expect("enter installed the play session");
         capture_logs(&mut play.app.world);
-        if options
-            .requires
-            .iter()
-            .any(|requirement| requirement == "csharp")
+        if options.requires.iter().any(|requirement| requirement == "csharp")
             && !acacia_runtime::managed_test_host_loaded(&play.app.world)
         {
             return Err(TestFailure::new(
@@ -222,9 +195,7 @@ impl RuntimePlayBackend {
                 .ok_or_else(|| setup(format!("unknown project test: {id}")))?,
         };
         descriptor.options = options;
-        let callback = editor_host
-            .as_ref()
-            .map(editor::EditorTestHost::managed_callback);
+        let callback = editor_host.as_ref().map(editor::EditorTestHost::managed_callback);
         let managed = descriptor.language == TestLanguage::Csharp;
         let mut session = TestSession {
             case: acacia_test_host::TestSession::new(descriptor, evidence, aliases),
@@ -268,25 +239,17 @@ fn setup(error: impl std::fmt::Display) -> TestFailure {
 }
 
 /// The engine packages the project at `root` resolves.
-fn resolve_packages(
-    root: &Path,
-) -> Result<acacia_engine_packages::ResolvedEnginePackages, TestFailure> {
+fn resolve_packages(root: &Path) -> Result<acacia_engine_packages::ResolvedEnginePackages, TestFailure> {
     acacia_project::manifest::ProjectManifest::load(root)
         .map_err(setup)?
         .resolve_engine_packages()
         .map_err(setup)
 }
 
-fn preflight(
-    root: &Path,
-    options: &TestOptions,
-    linked_packages: &[&str],
-) -> Result<(), TestFailure> {
+fn preflight(root: &Path, options: &TestOptions, linked_packages: &[&str]) -> Result<(), TestFailure> {
     let setup = |message: String| TestFailure::new(FailureKind::Setup, message);
     options.validate().map_err(setup)?;
-    if !matches!(options.host, TestHost::App | TestHost::Editor)
-        || options.presentation == TestPresentation::Windowed
-    {
+    if !matches!(options.host, TestHost::App | TestHost::Editor) || options.presentation == TestPresentation::Windowed {
         return Err(TestFailure::new(
             FailureKind::Capability,
             "this worker supports App and Editor Headless/Offscreen presentation",
@@ -297,9 +260,7 @@ fn preflight(
     }
     let packages = resolve_packages(root)?;
     let rendering = packages.contains("acacia-rendering");
-    if (options.presentation == TestPresentation::Offscreen || options.gpu_adapter.is_some())
-        && !rendering
-    {
+    if (options.presentation == TestPresentation::Offscreen || options.gpu_adapter.is_some()) && !rendering {
         return Err(TestFailure::new(
             FailureKind::Capability,
             "GPU-backed tests require the rendering package in the project and worker",

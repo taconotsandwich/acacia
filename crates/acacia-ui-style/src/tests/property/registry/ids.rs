@@ -162,11 +162,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (299, "scrollbar-active-button-shrink", "2px"),
     (300, "scrollbar-button-step", "10px"),
     (301, "scrollbar-track-press", "drag"),
-    (
-        302,
-        "scrollbar-transition",
-        "thumb-size 150ms ease-out 150ms",
-    ),
+    (302, "scrollbar-transition", "thumb-size 150ms ease-out 150ms"),
     (320, "mix-blend-mode", "multiply"),
     (340, "fill", "#00ff00"),
     (341, "fill-rule", "evenodd"),
@@ -222,9 +218,7 @@ fn longhand_ids_are_explicit_not_declaration_positions() {
 #[test]
 fn descriptors_are_ordered_by_id_so_lookup_can_binary_search() {
     assert!(
-        longhands()
-            .windows(2)
-            .all(|w| w[0].id().get() < w[1].id().get()),
+        longhands().windows(2).all(|w| w[0].id().get() < w[1].id().get()),
         "the table must be sorted by identifier"
     );
     for row in longhands() {
@@ -236,8 +230,7 @@ fn descriptors_are_ordered_by_id_so_lookup_can_binary_search() {
 #[test]
 fn every_longhand_name_parses_back_to_its_own_identifier() {
     for (id, name, value) in PINNED {
-        let declarations = presentation_declarations(name, value)
-            .expect("a pinned value is one the grammar accepts");
+        let declarations = presentation_declarations(name, value).expect("a pinned value is one the grammar accepts");
         assert_eq!(
             declarations.len(),
             1,
@@ -278,10 +271,7 @@ fn shorthands_have_no_identifier_and_are_not_longhands() {
     }
     for row in longhands() {
         let name = row.name();
-        assert!(
-            !is_shorthand(name),
-            "longhand `{name}` must not also be a shorthand"
-        );
+        assert!(!is_shorthand(name), "longhand `{name}` must not also be a shorthand");
         assert!(
             shorthand_longhands(name).is_empty(),
             "longhand `{name}` expands into nothing"

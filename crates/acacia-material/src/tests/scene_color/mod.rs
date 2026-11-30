@@ -17,10 +17,7 @@ fn copy_feature_slots() {
     let feature = SceneColorCopyFeature;
     assert_eq!(feature.id(), "acacia::scene_color_copy");
     assert_eq!(feature.requires(), vec![PipelineSlot::Color("hdr".into())]);
-    assert_eq!(
-        feature.produces(),
-        vec![PipelineSlot::Buffer(SCENE_COLOR_READY.into())]
-    );
+    assert_eq!(feature.produces(), vec![PipelineSlot::Buffer(SCENE_COLOR_READY.into())]);
 }
 
 #[test]

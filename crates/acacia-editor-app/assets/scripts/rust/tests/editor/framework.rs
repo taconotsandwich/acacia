@@ -15,11 +15,7 @@ struct InspectorHistory {
 }
 
 impl ScriptTest for InspectorHistory {
-    fn resume(
-        &mut self,
-        cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         let snapshot = cx.resource::<SessionHandle>().unwrap().read().snapshot;
         let window = test.ui_window(0);
         match self.step {
@@ -27,10 +23,7 @@ impl ScriptTest for InspectorHistory {
                 self.count = snapshot.nodes.len();
                 window.element("menu-edit-open").click();
             }
-            1 => window
-                .element("menu-edit")
-                .item("duplicate", "menu-command")
-                .click(),
+            1 => window.element("menu-edit").item("duplicate", "menu-command").click(),
             2 => {
                 Expect::equal(self.count + 1, snapshot.nodes.len())?;
                 self.original = snapshot.selected_node_position.clone();
@@ -47,12 +40,7 @@ impl ScriptTest for InspectorHistory {
                 } else {
                     "ControlLeft"
                 };
-                for (key, down) in [
-                    (modifier, true),
-                    ("KeyA", true),
-                    ("KeyA", false),
-                    (modifier, false),
-                ] {
+                for (key, down) in [(modifier, true), ("KeyA", true), ("KeyA", false), (modifier, false)] {
                     field.key(key, down);
                 }
             }
@@ -73,10 +61,7 @@ impl ScriptTest for InspectorHistory {
                 window.element("status").click();
             }
             8 => window.element("menu-edit-open").click(),
-            9 => window
-                .element("menu-edit")
-                .item("undo", "menu-command")
-                .click(),
+            9 => window.element("menu-edit").item("undo", "menu-command").click(),
             10 => {
                 Expect::equal(&self.original, &snapshot.selected_node_position)?;
                 window.element("menu-edit-open").click();
@@ -90,13 +75,9 @@ impl ScriptTest for InspectorHistory {
                 Expect::equal(&self.edited, &snapshot.selected_node_position)?;
                 window.element("hierarchy-filter").click();
             }
-            13 => window
-                .element("hierarchy-filter")
-                .type_text("no-node-matches-this"),
+            13 => window.element("hierarchy-filter").type_text("no-node-matches-this"),
             14 => {
-                window
-                    .element("hierarchy-filter")
-                    .expect_text("no-node-matches-this");
+                window.element("hierarchy-filter").expect_text("no-node-matches-this");
                 Expect::equal(self.count + 1, snapshot.nodes.len())?;
                 test.observe("edited-position", &self.edited)?;
                 return Ok(TestStep::Complete);
@@ -112,11 +93,8 @@ fn position(
     snapshot: &acacia_editor::state::EditorPanelSnapshot,
     test: &TestContext,
 ) -> Result<acacia_test::native::TestUiElement, TestFailure> {
-    use acacia_editor::presentation::{
-        asset_structure::AssetStructurePanel, inspector::InspectorPanel,
-    };
-    let panel =
-        InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot));
+    use acacia_editor::presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel};
+    let panel = InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot));
     let row = panel
         .rows
         .into_iter()

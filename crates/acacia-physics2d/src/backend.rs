@@ -60,12 +60,7 @@ pub trait PhysicsBackend2D: Send + Sync {
     );
 
     /// Rebuild the collider owned by `entity` after a shape or property change.
-    fn rebuild_collider(
-        &mut self,
-        entity: Entity,
-        collider: &Collider2D,
-        props: Option<&ColliderProps2D>,
-    );
+    fn rebuild_collider(&mut self, entity: Entity, collider: &Collider2D, props: Option<&ColliderProps2D>);
 
     /// Build and attach a child collider to `parent_entity`'s body, folding in
     /// the child's local offset. No-op when the parent body is absent.
@@ -165,22 +160,10 @@ pub trait PhysicsBackend2D: Send + Sync {
     fn trigger_events(&self) -> &[TriggerEvent2D];
 
     /// Cast a ray and return the first hit.
-    fn raycast(
-        &self,
-        origin: Vec2,
-        dir: Vec2,
-        max_distance: f32,
-        query: PhysicsQuery2D,
-    ) -> Option<PhysicsHit2D>;
+    fn raycast(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQuery2D) -> Option<PhysicsHit2D>;
 
     /// Cast a ray and return all hits sorted by distance.
-    fn raycast_all(
-        &self,
-        origin: Vec2,
-        dir: Vec2,
-        max_distance: f32,
-        query: PhysicsQuery2D,
-    ) -> Vec<PhysicsHit2D>;
+    fn raycast_all(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQuery2D) -> Vec<PhysicsHit2D>;
 
     /// Cast a shape and return the first hit.
     fn shapecast(
@@ -205,17 +188,10 @@ pub trait PhysicsBackend2D: Send + Sync {
     ) -> Vec2;
 
     /// All colliders overlapping a circle.
-    fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQuery2D)
-    -> Vec<OverlapHit2D>;
+    fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQuery2D) -> Vec<OverlapHit2D>;
 
     /// All colliders overlapping a box.
-    fn overlap_box(
-        &self,
-        center: Vec2,
-        half_extents: Vec2,
-        angle: f32,
-        query: PhysicsQuery2D,
-    ) -> Vec<OverlapHit2D>;
+    fn overlap_box(&self, center: Vec2, half_extents: Vec2, angle: f32, query: PhysicsQuery2D) -> Vec<OverlapHit2D>;
 
     /// All colliders containing a point.
     fn point_inside(&self, point: Vec2, query: PhysicsQuery2D) -> Vec<OverlapHit2D>;

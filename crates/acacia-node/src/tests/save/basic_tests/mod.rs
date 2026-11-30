@@ -11,18 +11,9 @@ fn save_simple_hierarchy() {
     let mut registry = NodeComponentRegistry::new();
     registry.register_with_fields::<Speed>(
         "Speed",
-        vec![acacia_api_desc::field_descriptor!(
-            "value",
-            "Value",
-            FieldType::F32
-        )],
+        vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
     );
-    let speed_component_key = registry
-        .get_by_name("Speed")
-        .unwrap()
-        .descriptor
-        .id
-        .to_string();
+    let speed_component_key = registry.get_by_name("Speed").unwrap().descriptor.id.to_string();
 
     let parent = spawn_3d(
         &mut world,
@@ -47,14 +38,7 @@ fn save_simple_hierarchy() {
     world.set_parent(child, parent);
 
     let node_file_id = Uuid::new_v4();
-    let tree = save_node(
-        &world,
-        &registry,
-        node_file_id,
-        "Test Tree",
-        &[parent, child],
-    )
-    .unwrap();
+    let tree = save_node(&world, &registry, node_file_id, "Test Tree", &[parent, child]).unwrap();
 
     assert_eq!(tree.nodes.len(), 2);
     assert_eq!(tree.nodes[0].id, parent_id);
@@ -87,13 +71,7 @@ fn save_rejects_multiple_roots() {
     world.assign_id(root_b);
     world.add_component(root_b, LocalTransform3D::default());
 
-    let result = save_node(
-        &world,
-        &registry,
-        Uuid::new_v4(),
-        "MultiRoot",
-        &[root_a, root_b],
-    );
+    let result = save_node(&world, &registry, Uuid::new_v4(), "MultiRoot", &[root_a, root_b]);
 
     assert!(matches!(result, Err(NodeError::InvalidRootCount(2))));
 }
@@ -194,30 +172,14 @@ fn disabled_component_round_trips_through_binary_nodes() {
     let mut registry = NodeComponentRegistry::new();
     registry.register_with_fields::<Speed>(
         "Speed",
-        vec![acacia_api_desc::field_descriptor!(
-            "value",
-            "Value",
-            FieldType::F32
-        )],
+        vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
     );
     let entity = spawn_3d(&mut world, LocalTransform3D::default());
     let id = world.assign_id(entity);
     world.add_component(entity, Speed { value: 7.0 });
     world.set_component_enabled::<Speed>(entity, false);
-    let saved = save_node(
-        &world,
-        &registry,
-        Uuid::new_v4(),
-        "Disabled component",
-        &[entity],
-    )
-    .unwrap();
-    let key = registry
-        .get_by_name("Speed")
-        .unwrap()
-        .descriptor
-        .id
-        .to_string();
+    let saved = save_node(&world, &registry, Uuid::new_v4(), "Disabled component", &[entity]).unwrap();
+    let key = registry.get_by_name("Speed").unwrap().descriptor.id.to_string();
     assert!(!crate::component_table_enabled(
         saved.nodes[0].components[&key].as_table().unwrap()
     ));
@@ -266,14 +228,7 @@ fn inactive_nodes_preserve_transforms_through_text_and_binary() {
         let mut registry = NodeComponentRegistry::new();
         crate::plugin::register_disabled_node_descriptor(&mut registry);
         assert!(!world.is_active_in_hierarchy(entity));
-        let saved = save_node(
-            &world,
-            &registry,
-            Uuid::new_v4(),
-            "Inactive node",
-            &[entity],
-        )
-        .unwrap();
+        let saved = save_node(&world, &registry, Uuid::new_v4(), "Inactive node", &[entity]).unwrap();
         let text = toml::to_string(&saved).unwrap();
         let text_file = crate::parse_node_file(&text).unwrap();
         let bytes = crate::binary::write_binary(&text_file).unwrap();
@@ -379,18 +334,9 @@ fn engine_transforms_and_disabled_marker_round_trip_through_save_and_load() {
         let text = toml::to_string(&saved).unwrap();
         let mut loaded = World::new();
         crate::plugin::ensure_node_runtime(&mut loaded);
-        crate::load::load_node_file(
-            &mut loaded,
-            &registry,
-            &crate::parse_node_file(&text).unwrap(),
-        )
-        .unwrap();
+        crate::load::load_node_file(&mut loaded, &registry, &crate::parse_node_file(&text).unwrap()).unwrap();
         let restored = loaded.lookup_by_id(id).unwrap();
-        assert!(
-            loaded
-                .get_component::<acacia_ecs::Disabled>(restored)
-                .is_some()
-        );
+        assert!(loaded.get_component::<acacia_ecs::Disabled>(restored).is_some());
         let resaved = save_node(&loaded, &registry, file_id, "Round trip", &[restored]).unwrap();
         assert_eq!(toml::to_string(&resaved).unwrap(), text);
     }

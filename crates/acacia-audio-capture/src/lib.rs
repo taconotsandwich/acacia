@@ -8,8 +8,8 @@ static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
 
 use acacia_audio_capture_api::document::CaptureDocument;
 use acacia_audio_capture_api::{
-    AudioCommandApplication, AudioCommandCaptureLog, AudioCommandCaptureOptions,
-    AudioCommandCaptureStatus, AudioCommandDisposition, AudioCommandRecord, Timeline,
+    AudioCommandApplication, AudioCommandCaptureLog, AudioCommandCaptureOptions, AudioCommandCaptureStatus,
+    AudioCommandDisposition, AudioCommandRecord, Timeline,
 };
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_source_graph::{GraphInputDisposition, RecordedGraphInput};
@@ -42,16 +42,16 @@ pub mod commands;
 #[cfg(not(feature = "test-support"))]
 mod commands;
 use acacia_audio_capture_api::{
-    RecordedAnalyzerObservation, RecordedDecision, RecordedFade, RecordedStream,
-    RecordedStreamObservation, RecordedStreamReplacement,
+    RecordedAnalyzerObservation, RecordedDecision, RecordedFade, RecordedStream, RecordedStreamObservation,
+    RecordedStreamReplacement,
 };
 #[cfg(feature = "test-support")]
 pub mod transition_voice;
 #[cfg(not(feature = "test-support"))]
 pub(crate) mod transition_voice;
 pub use transition_voice::{
-    RecordedPendingSeek, RecordedPendingStop, RecordedPreparedVoice, RecordedReverbSends,
-    RecordedStreamRoute, RecordedVoiceTransport,
+    RecordedPendingSeek, RecordedPendingStop, RecordedPreparedVoice, RecordedReverbSends, RecordedStreamRoute,
+    RecordedVoiceTransport,
 };
 #[cfg(feature = "test-support")]
 pub mod transition;
@@ -59,8 +59,7 @@ pub mod transition;
 pub(crate) mod transition;
 pub use commands::RecordedAudioCommand;
 pub use transition::{
-    RecordedTransition, RecordedTransitionBridge, RecordedTransitionBridgeState,
-    RecordedTransitionCheckpoint,
+    RecordedTransition, RecordedTransitionBridge, RecordedTransitionBridgeState, RecordedTransitionCheckpoint,
 };
 #[cfg(feature = "test-support")]
 pub mod source;
@@ -123,9 +122,7 @@ mod schedule;
 pub mod spatializers;
 #[cfg(not(feature = "test-support"))]
 pub(crate) mod spatializers;
-pub use schedule::{
-    RecordedSnapshotLayer, RecordedSnapshotMix, RecordedSnapshotRamp, RecordedTimedCommand,
-};
+pub use schedule::{RecordedSnapshotLayer, RecordedSnapshotMix, RecordedSnapshotRamp, RecordedTimedCommand};
 pub use spatializers::RecordedSpatializers;
 #[cfg(feature = "test-support")]
 pub mod replay;
@@ -135,12 +132,11 @@ pub use replay::AudioCommandReplay;
 
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 #[serde(bound = "")]
-pub struct MixerCaptureDocument<
-    H: acacia_audio_clock::ports::ControlHost = acacia_audio_source_graph::MixerHost,
->(std::marker::PhantomData<H>);
+pub struct MixerCaptureDocument<H: acacia_audio_clock::ports::ControlHost = acacia_audio_source_graph::MixerHost>(
+    std::marker::PhantomData<H>,
+);
 
-type MixerCheckpointVoice<GraphDefinition> =
-    RecordedPreparedVoice<RecordedPlayback<GraphDefinition>>;
+type MixerCheckpointVoice<GraphDefinition> = RecordedPreparedVoice<RecordedPlayback<GraphDefinition>>;
 pub(crate) type MixerCheckpoint<GraphDefinition> = RecordedMixerState<
     RecordedBusGraph,
     Vec<Option<RecordedMixerVoice<MixerCheckpointVoice<GraphDefinition>>>>,
@@ -153,15 +149,12 @@ pub(crate) type MixerCheckpoint<GraphDefinition> = RecordedMixerState<
 >;
 
 /// The engine's capture envelope for one queued command.
-type Envelope =
-    acacia_audio_capture_api::CapturedCommand<AudioCommand, acacia_audio_mixer::mixer::MixerEngine>;
+type Envelope = acacia_audio_capture_api::CapturedCommand<AudioCommand, acacia_audio_mixer::mixer::MixerEngine>;
 
 impl<H: acacia_audio_clock::ports::ControlHost> CaptureDocument for MixerCaptureDocument<H> {
     type AnalyzerObservation = RecordedAnalyzerObservation;
-    type Checkpoint =
-        MixerCheckpoint<acacia_audio_source_graph::definition::SourceGraphDefinition<H>>;
-    type Command =
-        RecordedAudioCommand<acacia_audio_source_graph::definition::SourceGraphDefinition<H>>;
+    type Checkpoint = MixerCheckpoint<acacia_audio_source_graph::definition::SourceGraphDefinition<H>>;
+    type Command = RecordedAudioCommand<acacia_audio_source_graph::definition::SourceGraphDefinition<H>>;
     type Config = acacia_audio_mixer::AudioConfig;
     type GraphInput = RecordedGraphInput;
     type StreamObservation = RecordedStreamObservation;
@@ -187,11 +180,7 @@ impl AudioCommandCapture {
     }
 
     pub fn snapshot(&self) -> AudioCommandCaptureLog<MixerCaptureDocument> {
-        let data = self
-            .shared
-            .data
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let data = self.shared.data.lock().unwrap_or_else(PoisonError::into_inner);
         let mut status = data.status.clone();
         let (render_blocks, pending, missed) = self.shared.timeline.snapshot();
         status.pending_render_blocks = pending;
@@ -208,9 +197,7 @@ impl AudioCommandCapture {
                     AudioCommandDisposition::Discarded => status.discarded += 1,
                 }
                 let mut command = record.command.decode();
-                if let (RecordedAudioCommand::Group { group }, Some(observed)) =
-                    (&mut command, &record.group)
-                {
+                if let (RecordedAudioCommand::Group { group }, Some(observed)) = (&mut command, &record.group) {
                     group.gate = observed.recorded();
                 }
                 if let (RecordedAudioCommand::Transition { transition }, Some(observed)) =
@@ -334,13 +321,11 @@ impl CaptureSlot {
         )?;
         let config = acacia_audio_mixer::mixer::graph::config::PreparedConfig::new(config, memory)?;
         let timeline = Arc::new(Timeline::new(options.max_render_blocks, memory)?);
-        let inputs = Arc::new(
-            acacia_audio_capture_api::observations::InputCaptureBuffer::new(
-                options.max_input_bytes,
-                Arc::clone(&timeline),
-                memory,
-            )?,
-        );
+        let inputs = Arc::new(acacia_audio_capture_api::observations::InputCaptureBuffer::new(
+            options.max_input_bytes,
+            Arc::clone(&timeline),
+            memory,
+        )?);
         let shared = Arc::new(Shared {
             checkpoint: Arc::new(checkpoint::Checkpoint::new(
                 options.max_checkpoint_bytes,
@@ -389,14 +374,8 @@ impl CaptureSlot {
     }
 
     pub fn retire(&self) {
-        let shared = self
-            .owner
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .upgrade();
-        if let Some(shared) =
-            shared.filter(|shared| shared.timeline.active() || shared.timeline.has_inflight())
-        {
+        let shared = self.owner.lock().unwrap_or_else(PoisonError::into_inner).upgrade();
+        if let Some(shared) = shared.filter(|shared| shared.timeline.active() || shared.timeline.has_inflight()) {
             self.stop(&shared, true);
         }
     }
@@ -456,9 +435,7 @@ impl acacia_audio_capture_api::CommandRecorder<AudioCommand> for CaptureSlot {
             analyzers::attach(&mut command, None);
         }
         let group = match &command {
-            AudioCommand::PlayGroup(group) if recorded.kind == commands::Kind::Group => {
-                Some(Arc::clone(&group.start))
-            }
+            AudioCommand::PlayGroup(group) if recorded.kind == commands::Kind::Group => Some(Arc::clone(&group.start)),
             _ => None,
         };
         let transition = match &command {
@@ -476,10 +453,7 @@ impl acacia_audio_capture_api::CommandRecorder<AudioCommand> for CaptureSlot {
         }));
         if let Err(returned) = send(wrapped) {
             let mut returned = match returned {
-                AudioCommand::Captured(mut returned) => returned
-                    .command
-                    .take()
-                    .expect("queued command owns payload"),
+                AudioCommand::Captured(mut returned) => returned.command.take().expect("queued command owns payload"),
                 other => other,
             };
             stream::detach(&mut returned);

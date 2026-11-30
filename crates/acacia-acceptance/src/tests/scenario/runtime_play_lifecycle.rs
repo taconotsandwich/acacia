@@ -5,8 +5,8 @@ use acacia_node::{NodeFile, parse_node_file, read_node_file};
 
 use super::*;
 use crate::{
-    ArtifactLogicalPath, ArtifactMediaType, ObservationId, ObservationUnit, ObservationValue,
-    ObservedObservation, ScenarioArtifact, ScenarioArtifactId,
+    ArtifactLogicalPath, ArtifactMediaType, ObservationId, ObservationUnit, ObservationValue, ObservedObservation,
+    ScenarioArtifact, ScenarioArtifactId,
 };
 
 const FRAME_COUNT: u32 = 3;
@@ -71,11 +71,7 @@ fn runtime_play_lifecycle_preserves_the_reviewed_public_projection() {
         Err(PlayError::NotActive)
     ));
 
-    let entered = scope
-        .runtime_play_mut()
-        .unwrap()
-        .enter(&copied_authored)
-        .unwrap();
+    let entered = scope.runtime_play_mut().unwrap().enter(&copied_authored).unwrap();
     states.push(LifecycleState::Active(entered.frame));
     assert_eq!(entered.frame, 0);
     let frame_zero = scope.runtime_play().unwrap().snapshot().unwrap();
@@ -103,11 +99,7 @@ fn runtime_play_lifecycle_preserves_the_reviewed_public_projection() {
         ]
     );
 
-    let reentered = scope
-        .runtime_play_mut()
-        .unwrap()
-        .enter(&copied_authored)
-        .unwrap();
+    let reentered = scope.runtime_play_mut().unwrap().enter(&copied_authored).unwrap();
     assert_eq!(reentered.frame, 0);
     let reentered_snapshot = scope.runtime_play().unwrap().snapshot().unwrap();
     let reentered_projection = project_complete_node_file(&reentered_snapshot).unwrap();
@@ -136,18 +128,15 @@ fn runtime_play_lifecycle_preserves_the_reviewed_public_projection() {
         scope.runtime_play().unwrap().snapshot(),
         Err(PlayError::NotActive)
     ));
-    source_identity.validate_current_source().expect(
-        "shared core source path, bytes, digests, and permission modes must remain unchanged",
-    );
+    source_identity
+        .validate_current_source()
+        .expect("shared core source path, bytes, digests, and permission modes must remain unchanged");
 
     let records = recorded.borrow();
     assert_eq!(records.len(), 1);
     let (draft, recorded_report) = &records[0];
     assert_eq!(recorded_report, &report);
-    assert_eq!(
-        draft.workspace_root.as_deref(),
-        Some(working_root.as_path())
-    );
+    assert_eq!(draft.workspace_root.as_deref(), Some(working_root.as_path()));
     assert_eq!(draft.installed_adapters, [installation]);
     assert_eq!(draft.observations, [observation]);
     assert_eq!(
@@ -157,8 +146,7 @@ fn runtime_play_lifecycle_preserves_the_reviewed_public_projection() {
 }
 
 fn installed_shared_scope() -> (ScenarioScope, CompletionRecords) {
-    let (plan, recorded) =
-        plan_with_completion_from(FIXTURE_NAME, FixtureSourceKind::Shared, metadata());
+    let (plan, recorded) = plan_with_completion_from(FIXTURE_NAME, FixtureSourceKind::Shared, metadata());
     let mut scope = ScenarioScope::default();
     scope.install(plan).unwrap();
     (scope, recorded)

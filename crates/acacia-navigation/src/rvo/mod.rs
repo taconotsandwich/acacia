@@ -229,11 +229,7 @@ impl RvoSimulation {
         // worth the complexity for typical crowd sizes. Cost is O(n log n)
         // per build and O(log n + k) per per-agent query, replacing the
         // previous O(n^2) brute-force pairwise scan.
-        let positions: Vec<(Vec2, usize)> = snapshot
-            .iter()
-            .enumerate()
-            .map(|(idx, entry)| (entry.0, idx))
-            .collect();
+        let positions: Vec<(Vec2, usize)> = snapshot.iter().enumerate().map(|(idx, entry)| (entry.0, idx)).collect();
         let tree = KdTree2D::build(&positions);
 
         let mut new_velocities: Vec<Vec2> = Vec::with_capacity(self.agents.len());
@@ -390,9 +386,7 @@ impl RvoSimulation {
         // Solve the LP. On infeasibility fall back to the 3D safest velocity.
         match solve_lp_2d(&planes, lp_preferred, agent.max_speed) {
             Ok(v) => v,
-            Err(infeasible_start) => {
-                solve_lp_3d_fallback(&planes, infeasible_start, agent.max_speed)
-            }
+            Err(infeasible_start) => solve_lp_3d_fallback(&planes, infeasible_start, agent.max_speed),
         }
     }
 }

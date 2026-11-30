@@ -26,15 +26,13 @@ pub fn qualify(gpu: &GpuDevice) {
                 let mut render = |coverage: Option<f32>, enabled: bool, quality: CloudQuality| {
                     renderer.render_pixels(&scene, false, |app| {
                         app.world
-                            .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(
-                                |(camera,)| {
-                                    camera.clear_mode = CameraClearMode::Sky;
-                                    if !enabled {
-                                        camera.environment_effects = camera.environment_effects
-                                            & !EnvironmentEffects::CLOUDS;
-                                    }
-                                },
-                            );
+                            .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(camera,)| {
+                                camera.clear_mode = CameraClearMode::Sky;
+                                if !enabled {
+                                    camera.environment_effects =
+                                        camera.environment_effects & !EnvironmentEffects::CLOUDS;
+                                }
+                            });
                         if let Some(coverage) = coverage {
                             let entity = app.world.spawn();
                             app.world.insert(
@@ -107,11 +105,9 @@ pub fn qualify_depth(gpu: &GpuDevice) {
                 let mut render = |quality: CloudQuality, clouds: bool| {
                     renderer.render_pixels(&scene, false, |app| {
                         app.world
-                            .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(
-                                |(camera,)| {
-                                    camera.clear_mode = CameraClearMode::Sky;
-                                },
-                            );
+                            .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(camera,)| {
+                                camera.clear_mode = CameraClearMode::Sky;
+                            });
                         if clouds {
                             let entity = app.world.spawn();
                             app.world.insert(

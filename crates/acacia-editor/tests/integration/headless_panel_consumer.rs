@@ -62,12 +62,7 @@ impl HeadlessPanelConsumer {
     fn new(snapshot: &EditorPanelSnapshot) -> Self {
         let panels = panels::PANELS
             .iter()
-            .map(|descriptor| {
-                (
-                    descriptor.id,
-                    HeadlessPanelState::new(*descriptor, snapshot),
-                )
-            })
+            .map(|descriptor| (descriptor.id, HeadlessPanelState::new(*descriptor, snapshot)))
             .collect();
         let consumer = Self {
             host: EditorHost::new(),
@@ -88,11 +83,7 @@ impl HeadlessPanelConsumer {
             .unwrap_or_else(|| panic!("panel '{id}' is not bound"))
     }
 
-    fn dispatch(
-        &mut self,
-        session: &mut EditorSession,
-        request: EditorHostRequest,
-    ) -> DispatchObservation {
+    fn dispatch(&mut self, session: &mut EditorSession, request: EditorHostRequest) -> DispatchObservation {
         let response = self.host.dispatch(session, request);
         let hints = decode_refresh_hints(&response.refresh_hints);
         let updated = self.sync_hints(&session.snapshot(), &hints);
@@ -103,11 +94,7 @@ impl HeadlessPanelConsumer {
         }
     }
 
-    fn sync_hints(
-        &mut self,
-        snapshot: &EditorPanelSnapshot,
-        hints: &[EditorRefreshHint],
-    ) -> Vec<&'static str> {
+    fn sync_hints(&mut self, snapshot: &EditorPanelSnapshot, hints: &[EditorRefreshHint]) -> Vec<&'static str> {
         let mut updated = Vec::new();
         for descriptor in panels::PANELS {
             let state = self
@@ -154,10 +141,7 @@ fn panel_projection(id: &str, snapshot: &EditorPanelSnapshot) -> PanelProjection
             status: snapshot.viewport_status.clone(),
         },
         panels::ASSET_STRUCTURE => PanelProjection {
-            rows: node_rows(snapshot)
-                .into_iter()
-                .chain(asset_rows(snapshot))
-                .collect(),
+            rows: node_rows(snapshot).into_iter().chain(asset_rows(snapshot)).collect(),
             selection: asset_selection(snapshot).or_else(|| node_selection(snapshot)),
             status: snapshot.asset_browser_folder.clone(),
         },
@@ -350,10 +334,7 @@ fn presentation_surface(id: &str) -> Option<ViewportPresentationSurface> {
     }
 }
 
-fn request<const N: usize>(
-    api: &str,
-    arguments: [(&str, EditorHostValue); N],
-) -> EditorHostRequest {
+fn request<const N: usize>(api: &str, arguments: [(&str, EditorHostValue); N]) -> EditorHostRequest {
     let mut request = EditorHostRequest::new(api);
     request.arguments = arguments
         .into_iter()
@@ -372,11 +353,7 @@ fn object(entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>) ->
 }
 
 fn assert_success(response: &EditorHostResponse) {
-    assert!(
-        response.error.is_none(),
-        "route failed: {:?}",
-        response.error
-    );
+    assert!(response.error.is_none(), "route failed: {:?}", response.error);
 }
 
 fn response_string(response: &EditorHostResponse) -> &str {
@@ -432,9 +409,7 @@ fn binds_every_registry_descriptor_to_owned_headless_state() {
     assert_eq!(consumer.panels.len(), panels::PANELS.len());
     assert_eq!(panels::verify_panel_bindings(consumer.bound_ids()), Ok(()));
     assert_eq!(
-        PanelAvailability::all()
-            .descriptor_ids()
-            .collect::<Vec<_>>(),
+        PanelAvailability::all().descriptor_ids().collect::<Vec<_>>(),
         consumer.bound_ids().collect::<Vec<_>>()
     );
 
@@ -452,9 +427,7 @@ fn registration_rejects_each_single_missing_panel() {
     let consumer = HeadlessPanelConsumer::new(&session.snapshot());
 
     for missing in panels::PANELS {
-        let error =
-            panels::verify_panel_bindings(consumer.bound_ids().filter(|id| *id != missing.id))
-                .unwrap_err();
+        let error = panels::verify_panel_bindings(consumer.bound_ids().filter(|id| *id != missing.id)).unwrap_err();
         assert_eq!(error.missing, vec![missing.id]);
         assert!(error.unknown.is_empty());
     }
@@ -519,10 +492,7 @@ fn route_actions_drive_hint_scoped_panel_projections() {
         &mut session,
         request(
             api::WORLD_WORLD_NODES_RENAME,
-            [
-                ("node", node_id.clone().into()),
-                ("name", "Final Node".into()),
-            ],
+            [("node", node_id.clone().into()), ("name", "Final Node".into())],
         ),
     );
     assert_success(&rename.response);
@@ -547,10 +517,7 @@ fn route_actions_drive_hint_scoped_panel_projections() {
     );
     assert!(verify.hints.is_empty());
     assert!(verify.updated.is_empty());
-    assert_eq!(
-        response_object_string(&verify.response, "name"),
-        "Final Node"
-    );
+    assert_eq!(response_object_string(&verify.response, "name"), "Final Node");
 
     let log_rows_before = consumer.panel(panels::LOG).projection.rows.len();
     let hierarchy_updates_before = consumer.panel(panels::WORLD_HIERARCHY).hint_updates;
@@ -597,10 +564,7 @@ fn presentation_panels_hold_both_public_surface_kinds() {
     assert_eq!(editor.overlay_plane, ViewportOverlayPlane::Separate);
     assert_eq!(editor.payload_route, ViewportPayloadRoute::CpuReadbackFrame);
     assert_eq!(editor.tight_bytes_per_row(), 960 * 4);
-    assert_eq!(
-        consumer.panel(panels::VIEWPORT).projection.status,
-        "No world loaded."
-    );
+    assert_eq!(consumer.panel(panels::VIEWPORT).projection.status, "No world loaded.");
 
     let runtime = consumer
         .panel(panels::GAME_VIEW)
@@ -609,10 +573,7 @@ fn presentation_panels_hold_both_public_surface_kinds() {
     assert_eq!(runtime.kind, ViewportSurfaceKind::RuntimeGameView);
     assert_eq!(runtime.source_texture_id.get(), 0x2001);
     assert_eq!(runtime.overlay_plane, ViewportOverlayPlane::None);
-    assert_eq!(
-        runtime.payload_route,
-        ViewportPayloadRoute::CpuReadbackFrame
-    );
+    assert_eq!(runtime.payload_route, ViewportPayloadRoute::CpuReadbackFrame);
     assert_eq!(runtime.tight_bytes_per_row(), 1280 * 4);
 
     assert_eq!(

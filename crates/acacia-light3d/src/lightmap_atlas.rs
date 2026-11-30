@@ -20,11 +20,7 @@ pub struct LightmapAtlasLayout {
 }
 
 impl LightmapAtlasLayout {
-    pub fn pack(
-        data: &[&LightmapData],
-        max_dimension: u32,
-        max_layers: u32,
-    ) -> Result<Self, GpuError> {
+    pub fn pack(data: &[&LightmapData], max_dimension: u32, max_layers: u32) -> Result<Self, GpuError> {
         let fail = |message: &str| GpuError::Command(message.into());
         if max_dimension < 256 || max_layers < 3 {
             return Err(fail("the device cannot hold the canonical lookup block"));
@@ -47,10 +43,7 @@ impl LightmapAtlasLayout {
             let [width, height] = map.size();
             if width > max_dimension
                 || height > max_dimension
-                || map
-                    .rgba16_float()
-                    .iter()
-                    .any(|bits| bits & 0x7c00 == 0x7c00)
+                || map.rgba16_float().iter().any(|bits| bits & 0x7c00 == 0x7c00)
             {
                 return Err(fail("lightmap dimensions or coefficients are invalid"));
             }
@@ -79,20 +72,13 @@ impl LightmapAtlasLayout {
         let mut layers = 0u32;
         while !remaining.is_empty() {
             if layers.checked_add(4).is_none_or(|count| count > max_layers) {
-                return Err(fail(
-                    "lightmap coefficient pages exceed the device array-layer limit",
-                ));
+                return Err(fail("lightmap coefficient pages exceed the device array-layer limit"));
             }
             // The first four-layer page shares its top strip with the three
             // fixed lookup blocks. Later pages contain only coefficients.
             let strip = if layers == 0 { 256 } else { 0 };
             let packed = match crunch::pack(
-                crunch::Rect::new(
-                    0,
-                    strip,
-                    max_dimension as usize,
-                    max_dimension as usize - strip,
-                ),
+                crunch::Rect::new(0, strip, max_dimension as usize, max_dimension as usize - strip),
                 remaining.iter().cloned(),
             ) {
                 Ok(all) => all,
@@ -143,9 +129,7 @@ impl LightmapAtlasLayout {
         previous: &crate::LightingLookup,
     ) -> Result<crate::LightingLookup, GpuError> {
         if data.len() != self.rows.len() {
-            return Err(GpuError::Command(
-                "lightmap placement/input count changed".into(),
-            ));
+            return Err(GpuError::Command("lightmap placement/input count changed".into()));
         }
         let revision = previous
             .revision()
@@ -174,11 +158,7 @@ impl LightmapAtlasLayout {
                 api::TexelCopyTextureInfo {
                     texture: &texture,
                     mip_level: 0,
-                    origin: api::Origin3d {
-                        x: 0,
-                        y: 0,
-                        z: layer,
-                    },
+                    origin: api::Origin3d { x: 0, y: 0, z: layer },
                     aspect: api::TextureAspect::All,
                 },
                 &zeros,
@@ -197,9 +177,7 @@ impl LightmapAtlasLayout {
         for (map, placement) in data.iter().zip(&self.rows) {
             let [x, y, width, height] = placement.rect;
             if map.size() != [width, height] {
-                return Err(GpuError::Command(
-                    "lightmap placement dimensions changed".into(),
-                ));
+                return Err(GpuError::Command("lightmap placement dimensions changed".into()));
             }
             let channels = width as usize * height as usize * 4;
             for coefficient in 0..4 {

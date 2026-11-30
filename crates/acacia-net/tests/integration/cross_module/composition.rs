@@ -11,29 +11,19 @@ fn replication_plus_interpolation_coexist_via_fanout() {
     let mut server = build_server_rep_position(&fabric, 8020);
     let mut client = build_client_rep_plus_interp(&fabric, 8021);
 
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(8020))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(8020)).unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s
-                .world
-                .resource::<NetworkSession>()
-                .connections()
-                .is_empty(),
+            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
             50
         ),
         "no connection"
     );
 
     let server_entity = server.world.spawn();
-    server
-        .world
-        .insert(server_entity, Position::from_vec(Vec3::ZERO));
+    server.world.insert(server_entity, Position::from_vec(Vec3::ZERO));
 
     // Drive ticks until the client *both* has Position written by the
     // replication apply path AND the snapshot buffer is non-empty
@@ -45,11 +35,7 @@ fn replication_plus_interpolation_coexist_via_fanout() {
         |s, c| {
             mapped_client_entity(s, c, server_entity).is_some_and(|entity| {
                 let has_component = c.world.get_component::<Position>(entity).is_some();
-                let buf_has = c
-                    .world
-                    .resource::<SnapshotBuffer<Position>>()
-                    .newest(entity)
-                    .is_some();
+                let buf_has = c.world.resource::<SnapshotBuffer<Position>>().newest(entity).is_some();
                 has_component && buf_has
             })
         },
@@ -69,11 +55,7 @@ fn replication_plus_interpolation_coexist_via_fanout() {
     // `interpolation/systems.rs::net_interp_ingest` doc). The W6 win
     // tested here is that the replication apply did NOT silently no-op
     // because interpolation stole the inbox.
-    let initial_x = client
-        .world
-        .get_component::<Position>(client_entity)
-        .unwrap()
-        .xyz[0];
+    let initial_x = client.world.get_component::<Position>(client_entity).unwrap().xyz[0];
     assert!(
         (initial_x - 0.0).abs() < 0.001,
         "client Position should match server's initial zero"
@@ -146,31 +128,18 @@ fn authority_clamped_value_replicates_not_raw() {
     let mut server = build_server_auth_rep(&fabric, 8030);
     let mut client = build_client_rep_velocity(&fabric, 8031);
 
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(8030))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(8030)).unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s
-                .world
-                .resource::<NetworkSession>()
-                .connections()
-                .is_empty(),
+            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
             50
         ),
         "no connection"
     );
 
-    let conn = *server
-        .world
-        .resource::<NetworkSession>()
-        .connections()
-        .first()
-        .unwrap();
+    let conn = *server.world.resource::<NetworkSession>().connections().first().unwrap();
 
     // Spawn an owned entity with starting Velocity at zero.
     let server_entity = server.world.spawn();
@@ -188,11 +157,8 @@ fn authority_clamped_value_replicates_not_raw() {
         &mut server,
         &mut client,
         |s, c| {
-            mapped_client_entity(s, c, server_entity).is_some_and(|entity| {
-                c.world
-                    .get_component::<ReplicatedVelocity>(entity)
-                    .is_some()
-            })
+            mapped_client_entity(s, c, server_entity)
+                .is_some_and(|entity| c.world.get_component::<ReplicatedVelocity>(entity).is_some())
         },
         50,
     );
@@ -200,10 +166,9 @@ fn authority_clamped_value_replicates_not_raw() {
     let client_entity = mapped_client_entity(&server, &client, server_entity).unwrap();
 
     // Cheater: set Velocity to a magnitude WAY above max_velocity (100).
-    server.world.insert(
-        server_entity,
-        ReplicatedVelocity::from_vec(Vec3::new(1000.0, 0.0, 0.0)),
-    );
+    server
+        .world
+        .insert(server_entity, ReplicatedVelocity::from_vec(Vec3::new(1000.0, 0.0, 0.0)));
     // Drive enough ticks for: (a) authority to clamp in LateUpdate, (b)
     // replication to ship the clamped value.
     for _ in 0..20 {
@@ -212,10 +177,7 @@ fn authority_clamped_value_replicates_not_raw() {
     }
 
     // The server-side value is clamped.
-    let server_v = server
-        .world
-        .get_component::<ReplicatedVelocity>(server_entity)
-        .unwrap();
+    let server_v = server.world.get_component::<ReplicatedVelocity>(server_entity).unwrap();
     let server_mag = server_v.vec().length();
     assert!(
         server_mag <= 100.001,
@@ -223,10 +185,7 @@ fn authority_clamped_value_replicates_not_raw() {
     );
 
     // And the client sees the CLAMPED value, not 1000.
-    let client_v = client
-        .world
-        .get_component::<ReplicatedVelocity>(client_entity)
-        .unwrap();
+    let client_v = client.world.get_component::<ReplicatedVelocity>(client_entity).unwrap();
     let client_mag = client_v.vec().length();
     assert!(
         client_mag <= 100.001,
@@ -278,19 +237,16 @@ fn prediction_bridge_reconciles_from_replication() {
             bridge_predicted_entity,
             |world: &World, entity: Entity| -> Option<PlayerState> {
                 let pos = world.get_component::<Position>(entity)?;
-                Some(PlayerState {
-                    x: pos.xyz[0] as i32,
-                })
+                Some(PlayerState { x: pos.xyz[0] as i32 })
             },
         );
         let bridge = bridge.register_net(&plugin);
         // Prediction plugin: initial state, an input producer that
         // returns zero, and no server conn (we don't actually send
         // inputs in this test — we only verify reconciliation).
-        let pred =
-            PredictionPlugin::<PlayerState>::new(PlayerState { x: 0 }, || PlayerInput { dx: 0 })
-                .fixed_dt(1.0 / 50.0)
-                .register_net(&plugin);
+        let pred = PredictionPlugin::<PlayerState>::new(PlayerState { x: 0 }, || PlayerInput { dx: 0 })
+            .fixed_dt(1.0 / 50.0)
+            .register_net(&plugin);
 
         app.add_plugin(plugin);
         app.add_plugin(rep);
@@ -300,20 +256,12 @@ fn prediction_bridge_reconciles_from_replication() {
         app
     };
 
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(8040))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(8040)).unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s
-                .world
-                .resource::<NetworkSession>()
-                .connections()
-                .is_empty(),
+            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
             50
         ),
         "no connection"

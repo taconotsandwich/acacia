@@ -1,17 +1,16 @@
 use std::path::Path;
 
 use acacia_editor_play::{
-    InspectionReply, InspectionRequest, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError,
-    PlayInput, PlayInputState, PlayModeBackend, PlaySessionId, PlayStepResult,
-    PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
-    RenderedFrame, ScriptReloadResult, SharedFrameSlots,
+    InspectionReply, InspectionRequest, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput,
+    PlayInputState, PlayModeBackend, PlaySessionId, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff,
+    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 use acacia_node::{NodeData, NodeFile};
 use acacia_scripting_ffi::ffi::debug::set_current_frame;
 
 use super::{
-    RuntimePlayBackend, live_world, logs, navmesh, node_hierarchy, offscreen_render, play_ui,
-    presenter, project_config, script_command, script_reload, session_extension, world_node,
+    RuntimePlayBackend, live_world, logs, navmesh, node_hierarchy, offscreen_render, play_ui, presenter,
+    project_config, script_command, script_reload, session_extension, world_node,
 };
 
 impl PlayModeBackend for RuntimePlayBackend {
@@ -41,11 +40,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         }
     }
 
-    fn enter(
-        &mut self,
-        node_file: &NodeFile,
-        project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, node_file: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
         self.enter_with(node_file, project_root, |_| Ok(()))
     }
 
@@ -76,10 +71,7 @@ impl PlayModeBackend for RuntimePlayBackend {
             #[cfg(feature = "project-tests")]
             super::testing::capture_logs(&mut session.app.world);
             if let Err(panic) = outcome {
-                return Err(self.end_panicked_session(format!(
-                    "script panic on frame {frame_no}: {}",
-                    panic.message
-                )));
+                return Err(self.end_panicked_session(format!("script panic on frame {frame_no}: {}", panic.message)));
             }
             session.frame += 1;
         }
@@ -141,10 +133,9 @@ impl PlayModeBackend for RuntimePlayBackend {
     }
 
     fn cursor(&self) -> acacia_editor_play::PlayCursor {
-        self.session.as_ref().map_or_else(
-            acacia_editor_play::PlayCursor::default,
-            session_extension::cursor,
-        )
+        self.session
+            .as_ref()
+            .map_or_else(acacia_editor_play::PlayCursor::default, session_extension::cursor)
     }
 
     fn text_input(&self) -> acacia_editor_play::PlayTextInput {
@@ -189,9 +180,8 @@ impl PlayModeBackend for RuntimePlayBackend {
             #[cfg(feature = "native-play")]
             native_registry.as_deref(),
         );
-        let managed_runtime_was_terminated = result.is_err()
-            && had_managed_runtime
-            && !acacia_runtime::managed_play_is_loaded(&session.app.world);
+        let managed_runtime_was_terminated =
+            result.is_err() && had_managed_runtime && !acacia_runtime::managed_play_is_loaded(&session.app.world);
         if managed_runtime_was_terminated {
             self.session = None;
         }
@@ -215,9 +205,8 @@ impl PlayModeBackend for RuntimePlayBackend {
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         let had_managed_runtime = session.scripting.is_some();
         let result = script_reload::reload_scripts(session);
-        let managed_runtime_was_terminated = result.is_err()
-            && had_managed_runtime
-            && !acacia_runtime::managed_play_is_loaded(&session.app.world);
+        let managed_runtime_was_terminated =
+            result.is_err() && had_managed_runtime && !acacia_runtime::managed_play_is_loaded(&session.app.world);
         if managed_runtime_was_terminated {
             self.session = None;
         }
@@ -258,8 +247,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         // is the frame the Game View shows.
         if let Some(session) = self.session.as_ref()
             && let Some(presenter) = presenter::linked()
-            && let Some(frame) =
-                presenter.save_presented(&session.app.world, width, height, output)?
+            && let Some(frame) = presenter.save_presented(&session.app.world, width, height, output)?
         {
             return Ok(frame);
         }
@@ -279,13 +267,8 @@ impl PlayModeBackend for RuntimePlayBackend {
     /// leaves the pace to the loop, as it leaves it to vsync in the player.
     fn target_frame_rate(&self) -> Option<u32> {
         let session = self.session.as_ref()?;
-        let config = session
-            .app
-            .world
-            .get_resource::<acacia_app::PlayerConfig>()?;
-        u32::try_from(config.target_frame_rate)
-            .ok()
-            .filter(|rate| *rate > 0)
+        let config = session.app.world.get_resource::<acacia_app::PlayerConfig>()?;
+        u32::try_from(config.target_frame_rate).ok().filter(|rate| *rate > 0)
     }
 
     fn inspection_session(&self) -> Option<PlaySessionId> {
@@ -305,9 +288,7 @@ impl PlayModeBackend for RuntimePlayBackend {
     }
 
     fn scripts_loaded(&self) -> bool {
-        self.session
-            .as_ref()
-            .is_some_and(|session| session.scripting.is_some())
+        self.session.as_ref().is_some_and(|session| session.scripting.is_some())
             || self
                 .cleanup_pending
                 .as_ref()

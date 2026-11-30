@@ -103,9 +103,7 @@ impl MountedUiInstance {
                     .unwrap_or_else(|| context_box(&mut self.layout_tree, node));
                 self.inline_layout.contexts.insert(node, context);
                 self.inline_layout.pending_order.insert(node);
-            } else if self.inline_layout.contexts[&node].depth
-                != super::node_depth(self.view(), node)
-            {
+            } else if self.inline_layout.contexts[&node].depth != super::node_depth(self.view(), node) {
                 self.inline_layout.pending_order.insert(node);
             }
             self.inline_layout.invalidate_inputs(node);
@@ -113,9 +111,9 @@ impl MountedUiInstance {
         self.inline_layout
             .managed_by
             .retain(|node, owner| !nodes.contains(node) && !nodes.contains(owner));
-        self.inline_layout.box_owner.retain(|node, owner| {
-            (*node == root || !nodes.contains(node)) && !nodes.contains(owner)
-        });
+        self.inline_layout
+            .box_owner
+            .retain(|node, owner| (*node == root || !nodes.contains(node)) && !nodes.contains(owner));
         self.inline_layout.managed_by.extend(discovery.managed_by);
         self.inline_layout.box_owner.extend(discovery.box_owner);
 
@@ -145,8 +143,7 @@ impl MountedUiInstance {
                         .children
                         .iter()
                         .filter(|child| {
-                            !self.inline_layout.manages(**child)
-                                && !self.inline_layout.box_owner.contains_key(child)
+                            !self.inline_layout.manages(**child) && !self.inline_layout.box_owner.contains_key(child)
                         })
                         .filter_map(|&child| self.nodes[child as usize].taffy_node),
                 );

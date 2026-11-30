@@ -23,8 +23,8 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, MAX_LAYERS, StreamingConfig, Terrain3D, TerrainData,
-    TerrainGpuReleaseQueue, TerrainTile, TexelRect, TileData, TileState, write_heights_region,
+    HeightmapFormat, HoleMask, MAX_LAYERS, StreamingConfig, Terrain3D, TerrainData, TerrainGpuReleaseQueue,
+    TerrainTile, TexelRect, TileData, TileState, write_heights_region,
 };
 use acacia_terrain3d_ffi::ffi_types::FfiTerrainPhysics;
 use acacia_terrain3d_ffi::ffi_types::FfiTerrainSettings;
@@ -124,8 +124,7 @@ fn spawn_active_tile(world: &mut World, parent: Entity) {
         },
     );
     world.add_component(child, Parent(parent));
-    let mut existing_kids: Vec<acacia_core::Entity> = match world.get_component::<Children>(parent)
-    {
+    let mut existing_kids: Vec<acacia_core::Entity> = match world.get_component::<Children>(parent) {
         Some(c) => c.0.iter().copied().collect(),
         None => Vec::new(),
     };

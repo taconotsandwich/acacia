@@ -78,10 +78,7 @@ impl DescriptorFieldGroup for ClearModeKey {
     }
 
     fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
-        table.insert(
-            field.to_string(),
-            clear_mode_from_raw(*value).encode_field(),
-        );
+        table.insert(field.to_string(), clear_mode_from_raw(*value).encode_field());
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {

@@ -1,8 +1,6 @@
 use super::bake::{self, PendingBake, Readback, ReflectionBakeError, ReflectionBakeEvent};
 use super::*;
-use acacia_gpu::{
-    Handle as GpuHandle, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TextureStore,
-};
+use acacia_gpu::{Handle as GpuHandle, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TextureStore};
 use acacia_light3d::{IblFilter, IblPrefilteredEnv, PREFILTER_BASE_SIZE, ReflectionProbeRequests};
 use acacia_render::RenderPipelineFrame;
 use std::collections::HashMap;
@@ -38,16 +36,13 @@ impl RuntimeState {
 
     fn fail_bakes(&mut self, error: &str) {
         for (_, bake) in self.bakes.drain() {
-            bake.request
-                .finish(Err(ReflectionBakeError::Failed(error.to_string())));
+            bake.request.finish(Err(ReflectionBakeError::Failed(error.to_string())));
         }
     }
 
     fn receive_bakes(&mut self, world: &mut World) {
         for request in bake::take_requests(world) {
-            if let std::collections::hash_map::Entry::Vacant(slot) =
-                self.bakes.entry(request.entity)
-            {
+            if let std::collections::hash_map::Entry::Vacant(slot) = self.bakes.entry(request.entity) {
                 slot.insert(ActiveBake {
                     request,
                     started: false,
@@ -67,9 +62,7 @@ impl RuntimeState {
                     return Some((entity, Err(ReflectionBakeError::Cancelled)));
                 }
                 match bake.readback.as_mut().map(Readback::poll) {
-                    Some(Poll::Ready(result)) => {
-                        Some((entity, result.map_err(ReflectionBakeError::Failed)))
-                    }
+                    Some(Poll::Ready(result)) => Some((entity, result.map_err(ReflectionBakeError::Failed))),
                     _ => None,
                 }
             })
@@ -80,9 +73,7 @@ impl RuntimeState {
     }
 
     pub fn retire_target(&mut self, world: &mut World) {
-        if world.get_resource::<RenderTextureRegistry>().is_none()
-            || world.get_resource::<TextureStore>().is_none()
-        {
+        if world.get_resource::<RenderTextureRegistry>().is_none() || world.get_resource::<TextureStore>().is_none() {
             return;
         }
         if let Some(target) = self.target.take()
@@ -151,19 +142,17 @@ pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
     state.runtime.receive_bakes(world);
     let mut authored = Vec::new();
     let mut candidates = Vec::new();
-    world.query_each::<(Entity, &ReflectionProbe, &GlobalTransform3D), Active, ()>(
-        |(entity, probe, transform)| {
-            if valid(probe, transform) {
-                authored.push((entity, probe.clone(), *transform));
-            }
-            if valid(probe, transform)
-                && (probe.mode == ReflectionProbeMode::Realtime
-                    || state.loaded.iter().any(|loaded| loaded.entity == entity))
-            {
-                candidates.push((entity, probe.clone(), *transform));
-            }
-        },
-    );
+    world.query_each::<(Entity, &ReflectionProbe, &GlobalTransform3D), Active, ()>(|(entity, probe, transform)| {
+        if valid(probe, transform) {
+            authored.push((entity, probe.clone(), *transform));
+        }
+        if valid(probe, transform)
+            && (probe.mode == ReflectionProbeMode::Realtime
+                || state.loaded.iter().any(|loaded| loaded.entity == entity))
+        {
+            candidates.push((entity, probe.clone(), *transform));
+        }
+    });
     authored.sort_by_key(|(entity, _, _)| *entity);
     candidates.sort_by_key(|(entity, probe, _)| (std::cmp::Reverse(probe.importance), *entity));
     candidates.truncate(MAX_REFLECTION_PROBES);
@@ -187,45 +176,26 @@ pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
             )));
     }
     state.runtime.probes.retain(|entity, _| {
-        state.runtime.bakes.contains_key(entity)
-            || candidates
-                .iter()
-                .any(|(candidate, _, _)| candidate == entity)
+        state.runtime.bakes.contains_key(entity) || candidates.iter().any(|(candidate, _, _)| candidate == entity)
     });
-    let requests = world
-        .remove_resource::<ReflectionProbeRequests>()
-        .unwrap_or_default();
+    let requests = world.remove_resource::<ReflectionProbeRequests>().unwrap_or_default();
     let mut jobs = Vec::new();
     for (entity, probe, transform) in candidates {
-        let entry = state
-            .runtime
-            .probes
-            .entry(entity)
-            .or_insert_with(|| RuntimeProbe {
-                cycle: Cycle::default(),
-                raw: None,
-                completed: None,
-            });
+        let entry = state.runtime.probes.entry(entity).or_insert_with(|| RuntimeProbe {
+            cycle: Cycle::default(),
+            raw: None,
+            completed: None,
+        });
         let key = CaptureKey {
             position: transform.position,
             culling_mask: probe.culling_mask,
         };
-        if entry
-            .cycle
-            .plan(key, probe.update, requests.contains(entity))
-        {
+        if entry.cycle.plan(key, probe.update, requests.contains(entity)) {
             let budget = if probe.time_sliced { 1 } else { 6 };
             let faces = entry
                 .cycle
                 .planned_faces(budget)
-                .map(|face| {
-                    crate::systems::plan_probe_face(
-                        entity,
-                        transform.position,
-                        probe.culling_mask,
-                        face,
-                    )
-                })
+                .map(|face| crate::systems::plan_probe_face(entity, transform.position, probe.culling_mask, face))
                 .collect();
             jobs.push(CaptureJob { entity, faces });
         }
@@ -240,15 +210,11 @@ pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
             continue;
         }
         bake_budget -= 1;
-        let entry = state
-            .runtime
-            .probes
-            .entry(entity)
-            .or_insert_with(|| RuntimeProbe {
-                cycle: Cycle::default(),
-                raw: None,
-                completed: None,
-            });
+        let entry = state.runtime.probes.entry(entity).or_insert_with(|| RuntimeProbe {
+            cycle: Cycle::default(),
+            raw: None,
+            completed: None,
+        });
         let key = CaptureKey {
             position: transform.position,
             culling_mask: probe.culling_mask,
@@ -264,14 +230,7 @@ pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
         let faces = entry
             .cycle
             .planned_faces(1)
-            .map(|face| {
-                crate::systems::plan_probe_face(
-                    entity,
-                    transform.position,
-                    probe.culling_mask,
-                    face,
-                )
-            })
+            .map(|face| crate::systems::plan_probe_face(entity, transform.position, probe.culling_mask, face))
             .collect();
         jobs.push(CaptureJob { entity, faces });
     }
@@ -282,11 +241,7 @@ pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
     Some(CapturePlan { gpu, shaders, jobs })
 }
 
-pub(crate) fn capture(
-    world: &mut World,
-    frame: &mut RenderPipelineFrame<'_>,
-    plan: Option<CapturePlan>,
-) {
+pub(crate) fn capture(world: &mut World, frame: &mut RenderPipelineFrame<'_>, plan: Option<CapturePlan>) {
     let Some(CapturePlan { gpu, shaders, jobs }) = plan else {
         return;
     };
@@ -303,12 +258,9 @@ pub(crate) fn capture(
         } else {
             crate::systems::with_probe_capture_state(world, |world| {
                 for CaptureJob { entity, faces } in jobs {
-                    if let Err(error) =
-                        capture_probe(world, frame, &gpu, &mut state, entity, &faces)
-                    {
+                    if let Err(error) = capture_probe(world, frame, &gpu, &mut state, entity, &faces) {
                         if let Some(bake) = state.runtime.bakes.remove(&entity) {
-                            bake.request
-                                .finish(Err(ReflectionBakeError::Failed(error.clone())));
+                            bake.request.finish(Err(ReflectionBakeError::Failed(error.clone())));
                         }
                         tracing::warn!("reflection capture failed: {error}");
                     } else if let Some(bake) = state.runtime.bakes.get_mut(&entity) {
@@ -316,9 +268,7 @@ pub(crate) fn capture(
                         let _ = bake
                             .request
                             .events
-                            .send(ReflectionBakeEvent::FacesCompleted(
-                                entry.cycle.completed_faces(),
-                            ));
+                            .send(ReflectionBakeEvent::FacesCompleted(entry.cycle.completed_faces()));
                         if entry.cycle.completed_faces() == 6 {
                             match entry
                                 .completed
@@ -361,12 +311,9 @@ fn ensure_gpu(
     }
     let hdr_format = world
         .get_resource::<acacia_render::RenderTargetSettings>()
-        .map_or(api::TextureFormat::Rgba16Float, |settings| {
-            settings.hdr_format
-        });
-    let format = RenderTextureFormat::from_color_format(hdr_format).ok_or_else(|| {
-        acacia_gpu::GpuError::Command("unsupported reflection capture color format".into())
-    })?;
+        .map_or(api::TextureFormat::Rgba16Float, |settings| settings.hdr_format);
+    let format = RenderTextureFormat::from_color_format(hdr_format)
+        .ok_or_else(|| acacia_gpu::GpuError::Command("unsupported reflection capture color format".into()))?;
     let target_matches = match (
         world.get_resource::<RenderTextureRegistry>(),
         world.get_resource::<TextureStore>(),
@@ -384,9 +331,7 @@ fn ensure_gpu(
         state.runtime.retire_target(world);
     }
     if state.runtime.target.is_none() {
-        if world.get_resource::<RenderTextureRegistry>().is_none()
-            || world.get_resource::<TextureStore>().is_none()
-        {
+        if world.get_resource::<RenderTextureRegistry>().is_none() || world.get_resource::<TextureStore>().is_none() {
             return Ok(());
         }
         let (Some(mut registry), Some(mut textures)) = (
@@ -395,13 +340,8 @@ fn ensure_gpu(
         ) else {
             return Ok(());
         };
-        state.runtime.target = registry.create_with_gpu(
-            PREFILTER_BASE_SIZE,
-            PREFILTER_BASE_SIZE,
-            format,
-            gpu,
-            &mut textures,
-        );
+        state.runtime.target =
+            registry.create_with_gpu(PREFILTER_BASE_SIZE, PREFILTER_BASE_SIZE, format, gpu, &mut textures);
         world.insert_resource(registry);
         world.insert_resource(textures);
     }
@@ -416,23 +356,9 @@ fn capture_probe(
     entity: Entity,
     faces: &[crate::systems::ProbeFace],
 ) -> Result<(), String> {
-    let target = state
-        .runtime
-        .target
-        .ok_or("reflection capture target unavailable")?;
-    let copy = Arc::clone(
-        state
-            .copy
-            .as_ref()
-            .ok_or("reflection copy pipeline unavailable")?,
-    );
-    let filter = Arc::clone(
-        state
-            .runtime
-            .filter
-            .as_ref()
-            .ok_or("reflection filter unavailable")?,
-    );
+    let target = state.runtime.target.ok_or("reflection capture target unavailable")?;
+    let copy = Arc::clone(state.copy.as_ref().ok_or("reflection copy pipeline unavailable")?);
+    let filter = Arc::clone(state.runtime.filter.as_ref().ok_or("reflection filter unavailable")?);
     let entry = state.runtime.probes.get_mut(&entity).unwrap();
     if entry.raw.is_none() {
         entry.raw = Some(
@@ -495,11 +421,7 @@ fn capture_probe(
                     let pass = context.pass();
                     pass.set_pipeline(&copy.pipeline);
                     pass.set_bind_group(0, &group, &[]);
-                    pass.dispatch_workgroups(
-                        PREFILTER_BASE_SIZE.div_ceil(8),
-                        PREFILTER_BASE_SIZE.div_ceil(8),
-                        1,
-                    );
+                    pass.dispatch_workgroups(PREFILTER_BASE_SIZE.div_ceil(8), PREFILTER_BASE_SIZE.div_ceil(8), 1);
                 });
             });
         })?;
@@ -517,9 +439,7 @@ fn capture_probe(
         frame.execute_graph(world, |graph, _| {
             graph.add_compute_pass("reflection_capture_prefilter", |builder| {
                 builder.set_side_effect();
-                builder.set_compute_execute(move |context, _| {
-                    filter.dispatch(context.pass(), &targets)
-                });
+                builder.set_compute_execute(move |context, _| filter.dispatch(context.pass(), &targets));
             });
         })?;
         entry.completed = Some(Arc::new(completed));

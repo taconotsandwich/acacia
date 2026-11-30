@@ -23,17 +23,11 @@ fn clouds_validate_loaded_scene_fields() {
     );
     let clouds = authored();
     let json = serde_json::to_string(&clouds).unwrap();
-    assert_eq!(
-        serde_json::from_str::<VolumetricClouds>(&json).unwrap(),
-        clouds
-    );
+    assert_eq!(serde_json::from_str::<VolumetricClouds>(&json).unwrap(), clouds);
     for field in ["coverage", "cloud_type", "scattering_albedo"] {
         for value in [-0.01, 1.01] {
             let json = format!("{{\"{field}\":{value}}}");
-            assert!(
-                serde_json::from_str::<VolumetricClouds>(&json).is_err(),
-                "{json}"
-            );
+            assert!(serde_json::from_str::<VolumetricClouds>(&json).is_err(), "{json}");
         }
     }
     for json in [r#"{"thickness":0}"#, r#"{"extinction":-0.01}"#] {
@@ -68,10 +62,7 @@ fn clouds_authoring_registration_loads_validated_fields() {
             .get(ComponentTypeId::of::<VolumetricClouds>())
             .is_some()
     );
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     let descriptor = registry.get_by_name("VolumetricClouds").unwrap();
     assert_eq!(
         descriptor.component_descriptor.dimension,
@@ -85,9 +76,7 @@ fn clouds_authoring_registration_loads_validated_fields() {
             assert_eq!(
                 field.ty,
                 FieldType::AssetRef {
-                    asset_type: Some(DescriptorRef::new(
-                        DescriptorKey::new("acacia.image.texture").unwrap()
-                    )),
+                    asset_type: Some(DescriptorRef::new(DescriptorKey::new("acacia.image.texture").unwrap())),
                 }
             );
         }
@@ -102,14 +91,7 @@ fn clouds_authoring_registration_loads_validated_fields() {
     );
     let mut invalid = table.clone();
     invalid.insert("thickness".into(), acacia_binary::Value::Float(-1.0));
-    assert!(
-        deserialize(
-            &mut app.world,
-            entity,
-            &acacia_binary::Value::Table(invalid)
-        )
-        .is_err()
-    );
+    assert!(deserialize(&mut app.world, entity, &acacia_binary::Value::Table(invalid)).is_err());
     assert_eq!(
         *app.world.get_component::<VolumetricClouds>(entity).unwrap(),
         authored()

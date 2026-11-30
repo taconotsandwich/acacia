@@ -34,39 +34,26 @@ fn project_2d_engine_packages_expose_managed_component_probes() {
 
     let entity = create_node(&mut app.world, acacia_node::NodeDimension::D2);
     app.world.assign_id(entity);
-    app.world
-        .add_component(entity, acacia_audio::AudioSource2D::default());
+    app.world.add_component(entity, acacia_audio::AudioSource2D::default());
     app.world.add_component(
         entity,
-        acacia_animation2d::Animator2D::new(acacia_loader::Handle::<
-            acacia_animation2d::SpriteAnimationClip,
-        >::new(AssetId::new())),
+        acacia_animation2d::Animator2D::new(acacia_loader::Handle::<acacia_animation2d::SpriteAnimationClip>::new(
+            AssetId::new(),
+        )),
     );
 
     assert_eq!(
-        acacia_scripting_ffi::ffi::component_probe::managed_component_exists(
-            &app.world,
-            entity,
-            TRANSFORM_2D_KIND
-        ),
+        acacia_scripting_ffi::ffi::component_probe::managed_component_exists(&app.world, entity, TRANSFORM_2D_KIND),
         Some(true),
         "scripted editor play must expose Transform2D to managed component wrappers"
     );
     assert_eq!(
-        acacia_scripting_ffi::ffi::component_probe::managed_component_exists(
-            &app.world,
-            entity,
-            ANIMATOR_2D_KIND
-        ),
+        acacia_scripting_ffi::ffi::component_probe::managed_component_exists(&app.world, entity, ANIMATOR_2D_KIND),
         Some(true),
         "scripted editor play must expose Animator2D to managed component wrappers"
     );
     assert_eq!(
-        acacia_scripting_ffi::ffi::component_probe::managed_component_exists(
-            &app.world,
-            entity,
-            AUDIO_SOURCE_2D_KIND
-        ),
+        acacia_scripting_ffi::ffi::component_probe::managed_component_exists(&app.world, entity, AUDIO_SOURCE_2D_KIND),
         Some(true),
         "scripted editor play must expose AudioSource2D to managed component wrappers"
     );

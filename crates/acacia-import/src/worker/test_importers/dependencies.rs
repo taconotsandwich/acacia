@@ -2,13 +2,11 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
-    ImportProgressSink, ImportResult, ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportProgressSink, ImportResult,
+    ImportStage, Importer, ImporterMetadata,
 };
 
-use super::{
-    PACKAGE_AGGREGATE_ORDER, PACKAGE_DEPENDENCY_CHAIN, PACKAGE_DEPENDENCY_CYCLE, source_metadata,
-};
+use super::{PACKAGE_AGGREGATE_ORDER, PACKAGE_DEPENDENCY_CHAIN, PACKAGE_DEPENDENCY_CYCLE, source_metadata};
 
 fn dependency_analysis(
     request: &ImportAnalyzeRequest,
@@ -52,10 +50,7 @@ impl Importer for AggregateOrderImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let dependency = aggregate_order_dependency(source_file_name(request.source_path())?)?;
         dependency_analysis(request, self.metadata().algorithm_version, dependency)
     }
@@ -116,21 +111,14 @@ impl DependencyChainImporter {
 
 impl Importer for DependencyChainImporter {
     fn metadata(&self) -> ImporterMetadata {
-        source_metadata(
-            "test-dependency-chain",
-            PACKAGE_DEPENDENCY_CHAIN,
-            &["chain"],
-        )
+        source_metadata("test-dependency-chain", PACKAGE_DEPENDENCY_CHAIN, &["chain"])
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let dependency = dependency_chain_dependency(source_file_name(request.source_path())?)?;
         dependency_analysis(request, self.metadata().algorithm_version, dependency)
     }
@@ -169,9 +157,7 @@ impl Importer for DependencyChainImporter {
     }
 }
 
-fn dependency_chain_dependency(
-    file_name: &str,
-) -> Result<Option<&'static str>, AssetRegistryError> {
+fn dependency_chain_dependency(file_name: &str) -> Result<Option<&'static str>, AssetRegistryError> {
     match file_name {
         "c-leaf.chain" => Ok(None),
         "b-middle.chain" => Ok(Some("project://assets/c-leaf.chain")),
@@ -192,21 +178,14 @@ impl DependencyCycleImporter {
 
 impl Importer for DependencyCycleImporter {
     fn metadata(&self) -> ImporterMetadata {
-        source_metadata(
-            "test-dependency-cycle",
-            PACKAGE_DEPENDENCY_CYCLE,
-            &["cycle"],
-        )
+        source_metadata("test-dependency-cycle", PACKAGE_DEPENDENCY_CYCLE, &["cycle"])
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let dependency = dependency_cycle_reference(source_file_name(request.source_path())?)?;
         dependency_analysis(request, self.metadata().algorithm_version, Some(dependency))
     }
@@ -257,7 +236,7 @@ fn required_asset_reference(
     request: &ImportExecuteRequest,
     reference: &str,
 ) -> Result<acacia_core::AssetId, AssetRegistryError> {
-    request.resolve_asset_reference(reference).ok_or_else(|| {
-        AssetRegistryError::Import(format!("test dependency did not resolve: {reference}"))
-    })
+    request
+        .resolve_asset_reference(reference)
+        .ok_or_else(|| AssetRegistryError::Import(format!("test dependency did not resolve: {reference}")))
 }

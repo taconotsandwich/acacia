@@ -18,8 +18,7 @@ fn combine_mode_priority_order() {
 
 #[test]
 fn resolve_average() {
-    let result =
-        PhysicsMaterial3D::resolve(0.4, CombineMode3D::Average, 0.6, CombineMode3D::Average);
+    let result = PhysicsMaterial3D::resolve(0.4, CombineMode3D::Average, 0.6, CombineMode3D::Average);
     assert!((result - 0.5).abs() < f32::EPSILON);
 }
 
@@ -41,15 +40,13 @@ fn resolve_maximum_wins_over_average() {
 
 #[test]
 fn resolve_multiply() {
-    let result =
-        PhysicsMaterial3D::resolve(0.5, CombineMode3D::Multiply, 0.4, CombineMode3D::Multiply);
+    let result = PhysicsMaterial3D::resolve(0.5, CombineMode3D::Multiply, 0.4, CombineMode3D::Multiply);
     assert!((result - 0.2).abs() < f32::EPSILON);
 }
 
 #[test]
 fn resolve_minimum() {
-    let result =
-        PhysicsMaterial3D::resolve(0.3, CombineMode3D::Minimum, 0.7, CombineMode3D::Minimum);
+    let result = PhysicsMaterial3D::resolve(0.3, CombineMode3D::Minimum, 0.7, CombineMode3D::Minimum);
     assert!((result - 0.3).abs() < f32::EPSILON);
 }
 

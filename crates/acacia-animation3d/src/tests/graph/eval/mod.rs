@@ -13,9 +13,7 @@ mod playback_channel;
 fn make_skeleton(bone_count: u16) -> Skeleton {
     Skeleton::new(
         (0..bone_count).map(|i| format!("bone_{i}")).collect(),
-        (0..bone_count as i16)
-            .map(|i| if i == 0 { -1 } else { 0 })
-            .collect(),
+        (0..bone_count as i16).map(|i| if i == 0 { -1 } else { 0 }).collect(),
         vec![BoneTransform::IDENTITY; bone_count as usize],
         vec![Mat4::IDENTITY; bone_count as usize],
     )
@@ -210,10 +208,8 @@ fn test_evaluate_sample_clip_advances_cursor() {
     let mut server = acacia_loader::AssetServer::new();
     server.register_loader(crate::clip::AnimationClipLoader3D);
     let clip = crate::clip::AnimationClip3D::new(AssetId::NIL, 1.0, 30.0);
-    let handle = server.load_from_bytes::<crate::clip::AnimationClip3D>(
-        clip_id,
-        &crate::asset_codec::encode(&clip).unwrap(),
-    );
+    let handle =
+        server.load_from_bytes::<crate::clip::AnimationClip3D>(clip_id, &crate::asset_codec::encode(&clip).unwrap());
     assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
     let mut ctx = make_ctx(&skel);
     ctx.asset_server = Some(&server);
@@ -280,10 +276,7 @@ fn test_evaluate_rest_pose_writes_skeleton_rest_pose_without_clip_state() {
     let layout = ParameterLayout::default();
     let params = AnimationParameters::new(&layout);
     let mut arena = PoseArena::new(1, 2);
-    let nodes = vec![
-        GraphNode::RestPose { out: 0 },
-        GraphNode::Output { input: 0 },
-    ];
+    let nodes = vec![GraphNode::RestPose { out: 0 }, GraphNode::Output { input: 0 }];
 
     let output = evaluate(&nodes, &mut [], &params, &mut arena, &ctx);
 

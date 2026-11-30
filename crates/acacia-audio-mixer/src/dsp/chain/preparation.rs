@@ -100,9 +100,7 @@ impl RetainedPreparation {
 
     #[cfg(feature = "convolution")]
     pub fn set_impulse(&mut self, samples: &[f32], channels: usize) -> Result<(), AudioError> {
-        let storage = self
-            ._storage
-            .reserve_additional(impulse_bytes(samples.len())?)?;
+        let storage = self._storage.reserve_additional(impulse_bytes(samples.len())?)?;
         let impulse = EffectImpulse {
             samples: samples.to_vec(),
             channels,
@@ -179,9 +177,7 @@ impl EffectPreparation {
             #[cfg(not(feature = "convolution"))]
             {
                 let _ = impulse;
-                return Err(AudioError::UnsupportedFormat(
-                    "convolution support is disabled".into(),
-                ));
+                return Err(AudioError::UnsupportedFormat("convolution support is disabled".into()));
             }
         } else {
             preparation.config.build(

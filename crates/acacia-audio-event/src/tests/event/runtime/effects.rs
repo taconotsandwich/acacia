@@ -9,9 +9,7 @@ use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
 
 fn event() -> AudioEventDefinition {
-    let mut definition = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.effects = vec![DspEffectConfig::Gain { gain_db: -6.0 }.into()];
     definition.modulators = vec![Modulator::effect_parameter(
         0,
@@ -44,8 +42,7 @@ fn db(value: f32) -> f32 {
 fn authored_effects_roundtrip_and_start_atomically_with_modulation() {
     let mut definition = event();
     definition.effects[0].parameters = vec![(0, (-9.0).into()), (0, (-12.0).into())];
-    let decoded: AudioEventDefinition =
-        toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();
+    let decoded: AudioEventDefinition = toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();
     assert_eq!(decoded, definition);
     assert_eq!(
         AudioEventDefinition::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
@@ -56,10 +53,7 @@ fn authored_effects_roundtrip_and_start_atomically_with_modulation() {
     let id = h.events.create(Arc::new(definition)).unwrap();
     assert_eq!(h.events.effect_count(id).unwrap(), 1);
     assert_eq!(h.events.effect_kind(id, 0).unwrap(), DspEffectKind::Gain);
-    assert_eq!(
-        h.events.effect_param(id, 0, 0).unwrap().float().unwrap(),
-        -12.0
-    );
+    assert_eq!(h.events.effect_param(id, 0, 0).unwrap().float().unwrap(), -12.0);
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     assert_eq!(h.receiver.len(), 1);
@@ -79,10 +73,7 @@ fn authored_effects_roundtrip_and_start_atomically_with_modulation() {
     h.tick();
     assert_level(&h.render(8), 1.0);
     assert!(h.events.effect_bypass(id, 0).unwrap());
-    assert_eq!(
-        h.events.effect_param(id, 0, 0).unwrap().float().unwrap(),
-        -6.0
-    );
+    assert_eq!(h.events.effect_param(id, 0, 0).unwrap().float().unwrap(), -6.0);
 }
 
 #[test]
@@ -158,23 +149,12 @@ fn event_effect_validation_matches_built_processors_and_rejects_invalid_edits() 
             .unwrap();
         for index in 0..processor.params().len() {
             assert_eq!(
-                h.events
-                    .effect_param(id, 0, index)
-                    .unwrap()
-                    .float()
-                    .unwrap(),
-                processor
-                    .param(index)
-                    .and_then(|value| value.float())
-                    .unwrap()
+                h.events.effect_param(id, 0, index).unwrap().float().unwrap(),
+                processor.param(index).and_then(|value| value.float()).unwrap()
             );
             h.events.set_effect_param(id, 0, index, f32::MAX).unwrap();
             assert_eq!(
-                h.events
-                    .effect_param(id, 0, index)
-                    .unwrap()
-                    .float()
-                    .unwrap(),
+                h.events.effect_param(id, 0, index).unwrap().float().unwrap(),
                 processor.params()[index].float_bounds().unwrap().1
             );
         }

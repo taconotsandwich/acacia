@@ -15,8 +15,8 @@ use acacia_script_time::time::TimeResource;
 
 use super::eq_record;
 use super::{
-    E, Health, Position, RCHILDREN, RNAME, RPOS, RTIME, RVEL, Velocity, WHP, WPOS, attach_all,
-    run_both, scripts, snapshot, spawn_scripted,
+    E, Health, Position, RCHILDREN, RNAME, RPOS, RTIME, RVEL, Velocity, WHP, WPOS, attach_all, run_both, scripts,
+    snapshot, spawn_scripted,
 };
 use crate::callbacks::{FixedUpdate, LateUpdate, Start, Update};
 use crate::ctx::ScriptCtx;
@@ -44,10 +44,7 @@ struct Mover {
 impl Update for Mover {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let v = cx.get::<Velocity>().map(|c| c.v).unwrap_or(0.0);
-        let dt = cx
-            .resource::<TimeResource>()
-            .map(|t| t.delta_time)
-            .unwrap_or(0.0);
+        let dt = cx.resource::<TimeResource>().map(|t| t.delta_time).unwrap_or(0.0);
         self.integrated += v * dt;
         if let Some(p) = cx.get_mut::<Position>() {
             p.x += v * dt;
@@ -62,12 +59,7 @@ fn own_node_read_write_and_resource_are_equivalent() {
         for k in 0..4 {
             let e = spawn_scripted(world, "eq::Mover");
             world.add_component(e, Position { x: 0.0 });
-            world.add_component(
-                e,
-                Velocity {
-                    v: (k as f32) + 1.0,
-                },
-            );
+            world.add_component(e, Velocity { v: (k as f32) + 1.0 });
         }
         attach_all(world, registry, 4);
     };
@@ -168,10 +160,7 @@ fn deferred_set_parent_and_set_enabled_are_equivalent() {
     let victim = REPARENT_VICTIM.lock().unwrap().take().unwrap();
     let parent = REPARENT_TO.lock().unwrap().take().unwrap();
     let _ = DISABLE_TARGET.lock().unwrap().take();
-    assert_eq!(
-        dw.get_component::<Parent>(victim).map(|p| p.0),
-        Some(parent)
-    );
+    assert_eq!(dw.get_component::<Parent>(victim).map(|p| p.0), Some(parent));
 }
 
 // ---- 4. Deferred destroy ----------------------------------------------------
@@ -238,14 +227,7 @@ impl Update for DelayedKiller {
 
 #[test]
 fn delayed_destroy_of_a_subtree_is_equivalent() {
-    let records = [eq_record!(
-        DelayedKiller,
-        "eq::DelayedKiller",
-        RCHILDREN,
-        E,
-        E,
-        E
-    )];
+    let records = [eq_record!(DelayedKiller, "eq::DelayedKiller", RCHILDREN, E, E, E)];
     let populate = |world: &mut World, registry: &NativeScriptRegistry| {
         let s = spawn_scripted(world, "eq::DelayedKiller");
         // Subtree: root + two children.
@@ -268,11 +250,7 @@ fn delayed_destroy_of_a_subtree_is_equivalent() {
     assert!(!ew.is_alive(root), "exclusive: subtree root destroyed");
     // The children (indices root+1, root+2) are gone too - collected when the
     // command applies at the flush, in both arms.
-    assert_eq!(
-        dw.entities().count(),
-        ew.entities().count(),
-        "same number of survivors",
-    );
+    assert_eq!(dw.entities().count(), ew.entities().count(), "same number of survivors",);
 }
 
 // ---- 6. find_node (gated read(Name)) ----------------------------------------

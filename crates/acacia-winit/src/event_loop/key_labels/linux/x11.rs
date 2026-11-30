@@ -7,8 +7,8 @@ use std::ptr::{NonNull, null_mut};
 use acacia_input_core::key_labels::KeyLabels;
 use x11_dl::xlib_xcb::Xlib_xcb;
 use xkbcommon_dl::x11::{
-    XKB_X11_MIN_MAJOR_XKB_VERSION, XKB_X11_MIN_MINOR_XKB_VERSION, XkbCommonX11,
-    xkb_x11_setup_xkb_extension_flags, xkbcommon_x11_option,
+    XKB_X11_MIN_MAJOR_XKB_VERSION, XKB_X11_MIN_MINOR_XKB_VERSION, XkbCommonX11, xkb_x11_setup_xkb_extension_flags,
+    xkbcommon_x11_option,
 };
 use xkbcommon_dl::xkb_keymap_compile_flags;
 
@@ -34,8 +34,7 @@ impl X11KeyLabels {
         let xlib_xcb = Xlib_xcb::open().ok()?;
         // SAFETY: the caller keeps the display live; its XCB connection
         // lives as long.
-        let connection =
-            NonNull::new(unsafe { (xlib_xcb.XGetXCBConnection)(display.as_ptr().cast()) })?;
+        let connection = NonNull::new(unsafe { (xlib_xcb.XGetXCBConnection)(display.as_ptr().cast()) })?;
         // SAFETY: the connection is live; the version and event outputs may
         // be null.
         let ready = unsafe {

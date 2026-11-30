@@ -1,11 +1,7 @@
 use super::*;
 
 fn validate(metadata: &ScenarioMetadata, tags: &[String]) -> Result<(), String> {
-    crate::evidence::runtime_metadata::validate_runtime_tags(
-        tags,
-        metadata.scenario_id.as_str(),
-        metadata,
-    )
+    crate::evidence::runtime_metadata::validate_runtime_tags(tags, metadata.scenario_id.as_str(), metadata)
 }
 
 #[test]

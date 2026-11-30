@@ -100,11 +100,7 @@ pub(crate) fn prepare_shadows(
         }
         for face_index in 0..POINT_SHADOW_FACE_COUNT {
             state.local_shadows.push(LocalShadowData {
-                view_proj: compute_point_cube_face_view_proj(
-                    transform.position,
-                    face_index,
-                    light.range,
-                ),
+                view_proj: compute_point_cube_face_view_proj(transform.position, face_index, light.range),
                 world_position: transform.position,
                 viewport: [0, 0, point_resolution, point_resolution],
                 uv_rect: [0.0; 4],
@@ -137,9 +133,7 @@ pub(crate) fn prepare_shadows(
     // One projected area map covers the cone containing 99% of a
     // Lambertian emitter's flux: sin²(half_angle) = 0.99. Emission and
     // range remain physical; shadow samples outside this cone are unmapped.
-    let area_outer_angle = acacia_light3d::shadow::AREA_SHADOW_TAN_HALF_ANGLE_SQUARED
-        .sqrt()
-        .atan();
+    let area_outer_angle = acacia_light3d::shadow::AREA_SHADOW_TAN_HALF_ANGLE_SQUARED.sqrt().atan();
     let projected_lights = spot_lights
         .iter()
         .map(|(entity, light, transform)| {
@@ -178,18 +172,11 @@ pub(crate) fn prepare_shadows(
         }
         let light_index = light_count as u32;
         light_count += 1;
-        if !casts_shadows
-            || next_spot >= MAX_SPOT_SHADOWS
-            || next_slot >= MAX_LOCAL_SHADOW_SLOTS as u32
-        {
+        if !casts_shadows || next_spot >= MAX_SPOT_SHADOWS || next_slot >= MAX_LOCAL_SHADOW_SLOTS as u32 {
             continue;
         }
-        let view_proj = compute_spot_light_view_proj(
-            transform.position,
-            transform.rotation * Vec3::Z,
-            outer_angle,
-            range,
-        );
+        let view_proj =
+            compute_spot_light_view_proj(transform.position, transform.rotation * Vec3::Z, outer_angle, range);
         state.local_shadows.push(LocalShadowData {
             view_proj,
             world_position: transform.position,
@@ -213,12 +200,7 @@ pub(crate) fn prepare_shadows(
     }
     for (window, vps) in spot_window_vps.iter().enumerate() {
         if !vps.is_empty() {
-            shadow_pipeline.upload_spot_view_projections(
-                &mut uploads,
-                &buffers,
-                window as u32,
-                vps,
-            );
+            shadow_pipeline.upload_spot_view_projections(&mut uploads, &buffers, window as u32, vps);
         }
     }
     if !state.local_shadows.is_empty() {

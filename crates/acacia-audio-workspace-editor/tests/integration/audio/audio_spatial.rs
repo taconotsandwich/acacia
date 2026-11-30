@@ -128,11 +128,7 @@ impl LinkedEditors for AimedEditors {
         Ok(result)
     }
 
-    fn package_asset(
-        &self,
-        plugins: &std::collections::BTreeSet<String>,
-        uri: &str,
-    ) -> Result<&'static [u8], String> {
+    fn package_asset(&self, plugins: &std::collections::BTreeSet<String>, uri: &str) -> Result<&'static [u8], String> {
         self.linked.package_asset(plugins, uri)
     }
 
@@ -143,13 +139,7 @@ impl LinkedEditors for AimedEditors {
 
 /// A new 3D node at the root holding `component` with `fields`, in the text
 /// the Inspector takes.
-fn place(
-    session: &mut EditorSession,
-    name: &str,
-    component: &str,
-    position: Vec3,
-    fields: &[(&str, &str)],
-) -> String {
+fn place(session: &mut EditorSession, name: &str, component: &str, position: Vec3, fields: &[(&str, &str)]) -> String {
     // A new node goes under the selected one.
     assert!(session.clear_selection().is_success());
     let (created, node) = session.create_node_with_preset(name, &[component], NodeDimension::D3);
@@ -170,8 +160,8 @@ fn place(
 /// The spatial components, as an editor that links the audio package has them.
 fn audio_manifest() -> acacia_api_manifest::DescriptorManifest {
     use acacia_audio::spatial::rooms::descriptors::{
-        register_audio_portal_descriptor, register_audio_room_descriptor,
-        register_audio_surface_descriptor, register_multi_position_emitter_descriptor,
+        register_audio_portal_descriptor, register_audio_room_descriptor, register_audio_surface_descriptor,
+        register_multi_position_emitter_descriptor,
     };
     use acacia_audio::{register_audio_listener3d_descriptor, register_audio_source3d_descriptor};
     let mut registry = acacia_node::NodeComponentRegistry::new();
@@ -191,10 +181,7 @@ fn audio_manifest() -> acacia_api_manifest::DescriptorManifest {
             let defaults = descriptor.default_fn.as_ref().expect("a default factory");
             let defaults = serde_json::to_value(defaults().unwrap()).unwrap();
             for field in &mut component.fields {
-                field.default_value = defaults
-                    .get(&field.name)
-                    .cloned()
-                    .map(acacia_api_desc::DescriptorValue);
+                field.default_value = defaults.get(&field.name).cloned().map(acacia_api_desc::DescriptorValue);
             }
             component
         })
@@ -225,10 +212,7 @@ impl Spatial {
     }
 
     /// On a project of the audio documents and what `write` adds, imported.
-    fn on_project(
-        write: impl FnOnce(&std::path::Path),
-        prepare: impl FnOnce(&mut EditorSession),
-    ) -> Self {
+    fn on_project(write: impl FnOnce(&std::path::Path), prepare: impl FnOnce(&mut EditorSession)) -> Self {
         let _managed_editor = managed_editor_dir();
         let project = tempfile::tempdir().unwrap();
         crate::audio_documents::write_documents(project.path());
@@ -238,11 +222,7 @@ impl Spatial {
         Self::start(project, session, prepare)
     }
 
-    fn start(
-        project: tempfile::TempDir,
-        mut session: EditorSession,
-        prepare: impl FnOnce(&mut EditorSession),
-    ) -> Self {
+    fn start(project: tempfile::TempDir, mut session: EditorSession, prepare: impl FnOnce(&mut EditorSession)) -> Self {
         crate::initialize_editor_registry();
         session.set_component_manifest(audio_manifest());
         assert!(session.new_world(None).is_success());
@@ -296,10 +276,7 @@ impl Spatial {
         self.thread.stop().unwrap();
     }
 
-    fn session<T: Send + 'static>(
-        &self,
-        job: impl FnOnce(&mut EditorSession) -> T + Send + 'static,
-    ) -> T {
+    fn session<T: Send + 'static>(&self, job: impl FnOnce(&mut EditorSession) -> T + Send + 'static) -> T {
         self.thread
             .handle()
             .with_services(move |services| job(&mut services.session().borrow_mut()))
@@ -343,9 +320,7 @@ impl Spatial {
     fn node(&self, name: &str) -> String {
         let snapshot = self.snapshot();
         let node = snapshot.nodes.iter().find(|node| node.name == name);
-        node.unwrap_or_else(|| panic!("no node named {name}"))
-            .id
-            .clone()
+        node.unwrap_or_else(|| panic!("no node named {name}")).id.clone()
     }
 
     /// One gesture on a handle of `gizmo`: the row keeps its value through
@@ -382,11 +357,7 @@ impl Spatial {
             "{field}: one undo restores the gesture"
         );
         self.redo();
-        assert_eq!(
-            self.row(component, field).value,
-            dragged.value,
-            "{field}: redo"
-        );
+        assert_eq!(self.row(component, field).value, dragged.value, "{field}: redo");
 
         self.select(typed);
         if dragged.editor_kind == "vec3" {
@@ -417,9 +388,7 @@ impl Spatial {
         self.thread
             .handle()
             .with_services(|services| {
-                services
-                    .render()
-                    .request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+                services.render().request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
                 services.draw_extension_tool();
             })
             .unwrap();
@@ -429,10 +398,7 @@ impl Spatial {
     /// The Inspector's row for `field` of the selected node's `component`.
     fn row(&self, component: &str, field: &str) -> InspectorRow {
         let snapshot = self.snapshot();
-        let panel = InspectorPanel::from_snapshot(
-            &snapshot,
-            &AssetStructurePanel::from_snapshot(&snapshot),
-        );
+        let panel = InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
         let rows = panel.rows;
         rows.iter()
             .find(|row| row.component == component && row.field_key == field)
@@ -450,9 +416,8 @@ impl Spatial {
     fn type_value(&self, component: &str, field: &str, value: &str) {
         let stamp = self.row(component, field).stamp;
         let value = value.to_owned();
-        let edited = self.session(move |session| {
-            session.edit_inspector_field(&stamp, InspectorFieldEdit::Value(&value))
-        });
+        let edited =
+            self.session(move |session| session.edit_inspector_field(&stamp, InspectorFieldEdit::Value(&value)));
         assert!(edited.is_success(), "{edited:?}");
     }
 
@@ -461,13 +426,7 @@ impl Spatial {
         let stamp = self.row(component, field).stamp;
         let value = value.to_owned();
         let edited = self.session(move |session| {
-            session.edit_inspector_field(
-                &stamp,
-                InspectorFieldEdit::Channel {
-                    index,
-                    value: &value,
-                },
-            )
+            session.edit_inspector_field(&stamp, InspectorFieldEdit::Channel { index, value: &value })
         });
         assert!(edited.is_success(), "{edited:?}");
     }
@@ -485,21 +444,13 @@ impl Spatial {
     /// The component's whole stored table on `node`, as text.
     fn stored(&self, node: &str, component: &str) -> String {
         let snapshot = self.snapshot();
-        let node = snapshot
-            .nodes
-            .iter()
-            .find(|candidate| candidate.id == node)
-            .unwrap();
+        let node = snapshot.nodes.iter().find(|candidate| candidate.id == node).unwrap();
         format!("{:?}", node.components[component])
     }
 }
 
 fn distance(a: Vec3, b: Vec3) -> f32 {
-    a.iter()
-        .zip(b)
-        .map(|(a, b)| (a - b) * (a - b))
-        .sum::<f32>()
-        .sqrt()
+    a.iter().zip(b).map(|(a, b)| (a - b) * (a - b)).sum::<f32>().sqrt()
 }
 
 /// Whether the lines include a whole ring `radius` from `center`.
@@ -507,8 +458,7 @@ fn draws_sphere(lines: &[Line], center: Vec3, radius: f32) -> bool {
     lines
         .iter()
         .filter(|line| {
-            (distance(line.from, center) - radius).abs() < 1e-3
-                && (distance(line.to, center) - radius).abs() < 1e-3
+            (distance(line.from, center) - radius).abs() < 1e-3 && (distance(line.to, center) - radius).abs() < 1e-3
         })
         .count()
         >= 48
@@ -520,9 +470,9 @@ fn draws_box(lines: &[Line], [x, y, z]: Vec3, [hx, hy, hz]: Vec3) -> bool {
         [-1.0, 1.0].iter().all(|sy| {
             [-1.0, 1.0].iter().all(|sz| {
                 let corner = [x + sx * hx, y + sy * hy, z + sz * hz];
-                lines.iter().any(|line| {
-                    distance(line.from, corner) < 1e-3 || distance(line.to, corner) < 1e-3
-                })
+                lines
+                    .iter()
+                    .any(|line| distance(line.from, corner) < 1e-3 || distance(line.to, corner) < 1e-3)
             })
         })
     })

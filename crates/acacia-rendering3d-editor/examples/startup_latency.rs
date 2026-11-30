@@ -20,11 +20,7 @@ fn main() -> Result<(), String> {
     if command != "run" {
         return Err("usage: startup_latency prepare ROOT DEST | run DEST".into());
     }
-    let directory = PathBuf::from(
-        arguments
-            .next()
-            .ok_or("missing prepared fixture directory")?,
-    );
+    let directory = PathBuf::from(arguments.next().ok_or("missing prepared fixture directory")?);
     if arguments.next().is_some() || !directory.join("project/acacia.toml").is_file() {
         return Err("run requires the prepared startup fixture directory".into());
     }
@@ -48,18 +44,12 @@ fn main() -> Result<(), String> {
     set_case("editor.startup.initialize");
     record_measurement(
         "nanoseconds",
-        initialized
-            .ok_or("initialization milestone missing")?
-            .as_secs_f64()
-            * 1e9,
+        initialized.ok_or("initialization milestone missing")?.as_secs_f64() * 1e9,
     );
     set_case("editor.startup.first-frame");
     record_measurement(
         "nanoseconds",
-        first_frame
-            .ok_or("first-frame milestone missing")?
-            .as_secs_f64()
-            * 1e9,
+        first_frame.ok_or("first-frame milestone missing")?.as_secs_f64() * 1e9,
     );
     Ok(())
 }

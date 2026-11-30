@@ -44,9 +44,7 @@ fn repeated_exit_probes_leave_the_child_available_to_reap() {
     let mut child = spawn_exited_child();
 
     let exited_again = child_has_exited(&mut child);
-    let status = child
-        .wait()
-        .expect("reap the child after repeated exit probes");
+    let status = child.wait().expect("reap the child after repeated exit probes");
 
     assert!(exited_again.expect("probe an exited child again"));
     assert!(status.success());
@@ -61,9 +59,7 @@ fn probing_a_reaped_child_preserves_the_kernel_wait_error() {
 
     assert_eq!(error.raw_os_error(), Some(Errno::CHILD.raw_os_error()));
     assert!(wait_error_means_reaped(&error));
-    assert!(!wait_error_means_reaped(&std::io::Error::other(
-        "probe failed"
-    )));
+    assert!(!wait_error_means_reaped(&std::io::Error::other("probe failed")));
 }
 
 // macOS answers getpgid for live processes only, so a child that finishes before
@@ -87,9 +83,7 @@ fn terminating_a_group_holding_only_an_unreaped_exit_succeeds() {
     let mut child = spawn_exited_child();
     let group = ProcessGroup::attach(&child).expect("attach a child that has already exited");
 
-    group
-        .terminate()
-        .expect("terminate a group with nothing to signal");
+    group.terminate().expect("terminate a group with nothing to signal");
     abort_prepared(&child).expect("abort a prepared child with nothing to signal");
 
     child.wait().expect("reap the child");
@@ -119,9 +113,5 @@ fn an_unprepared_child_cannot_attach_to_its_parents_group() {
     child.wait().expect("reap the unprepared child");
     let error = attachment.expect_err("reject a child that is not its group leader");
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
-    assert!(
-        error
-            .to_string()
-            .contains("prepare the command before spawning")
-    );
+    assert!(error.to_string().contains("prepare the command before spawning"));
 }

@@ -9,9 +9,7 @@ use acacia_animation3d::Skeleton;
 use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as Keys;
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
-use acacia_graph::{
-    EdgeId, GraphCommand, GraphDocument, GraphEdge, GraphEndpoint, GraphNode, GraphValue, NodeId,
-};
+use acacia_graph::{EdgeId, GraphCommand, GraphDocument, GraphEdge, GraphEndpoint, GraphNode, GraphValue, NodeId};
 
 use crate::pose_preview::{PoseMaskBone, PoseMaskView, PosePreviewFrame};
 use crate::project::inspect_skeleton;
@@ -76,21 +74,14 @@ fn layer_ports(node: &GraphNode) -> Option<LayerPorts> {
 }
 
 fn port_endpoint(node: &GraphNode, key: &str) -> Option<GraphEndpoint> {
-    let port = node
-        .ports
-        .iter()
-        .find(|port| port.definition.key.as_str() == key)?;
+    let port = node.ports.iter().find(|port| port.definition.key.as_str() == key)?;
     Some(GraphEndpoint {
         node: node.id,
         port: Some(port.id),
     })
 }
 
-fn input_edge<'a>(
-    document: &'a GraphDocument,
-    node: &GraphNode,
-    key: &str,
-) -> Option<&'a GraphEdge> {
+fn input_edge<'a>(document: &'a GraphDocument, node: &GraphNode, key: &str) -> Option<&'a GraphEdge> {
     let to = port_endpoint(node, key)?;
     document.edges.iter().find(|edge| edge.to == to)
 }
@@ -115,9 +106,7 @@ pub fn pose_layer_stack(graph: &GraphEditorSnapshot) -> Vec<PoseLayerRow> {
     let mut rows = Vec::new();
     let mut seen = HashSet::new();
     let mut edge = input_edge(document, output, Keys::PORT_OUTPUT_INPUT);
-    while let Some((into, node)) =
-        edge.and_then(|edge| Some((edge, document.node(edge.from.node)?)))
-    {
+    while let Some((into, node)) = edge.and_then(|edge| Some((edge, document.node(edge.from.node)?))) {
         if !seen.insert(node.id) {
             break;
         }
@@ -137,9 +126,7 @@ pub fn pose_layer_stack(graph: &GraphEditorSnapshot) -> Vec<PoseLayerRow> {
         };
         rows.push(PoseLayerRow {
             node: node.id,
-            kind: ports
-                .as_ref()
-                .map_or(PoseLayerKind::Base, |ports| ports.kind),
+            kind: ports.as_ref().map_or(PoseLayerKind::Base, |ports| ports.kind),
             title: title(node),
             source,
             alpha: ports.as_ref().and(alpha),
@@ -174,10 +161,7 @@ pub(crate) fn swap_pose_layers(
     };
     let into_d = edge(x.into)?;
     let into_x = edge(y.into)?;
-    let into_y = stack
-        .get(upper + 2)
-        .map(|below| edge(below.into))
-        .transpose()?;
+    let into_y = stack.get(upper + 2).map(|below| edge(below.into)).transpose()?;
     let y_node = document
         .node(y.node)
         .ok_or("The stack changed while it was being edited.")?;
@@ -204,10 +188,7 @@ pub(crate) fn swap_pose_layers(
 }
 
 pub(crate) fn takes_mask(node: &GraphNode) -> bool {
-    matches!(
-        node.kind.key.as_str(),
-        Keys::NODE_LAYER_BLEND | Keys::NODE_MONTAGE_SLOT
-    )
+    matches!(node.kind.key.as_str(), Keys::NODE_LAYER_BLEND | Keys::NODE_MONTAGE_SLOT)
 }
 
 /// The weights a node's mask holds, by bone index.
@@ -261,11 +242,7 @@ pub struct PoseMaskEditor {
 }
 
 impl PoseMaskEditor {
-    pub(crate) fn new(
-        asset_id: AssetId,
-        node: NodeId,
-        skeleton: Result<SkeletonPoseView, String>,
-    ) -> Self {
+    pub(crate) fn new(asset_id: AssetId, node: NodeId, skeleton: Result<SkeletonPoseView, String>) -> Self {
         Self {
             asset_id,
             node,
@@ -316,10 +293,7 @@ impl PoseMaskEditor {
         let mut covered = vec![false; bones.len()];
         let mut below = Vec::new();
         for entry in bones.iter().skip(bone + 1) {
-            if entry
-                .parent
-                .is_some_and(|parent| parent == bone || covered[parent])
-            {
+            if entry.parent.is_some_and(|parent| parent == bone || covered[parent]) {
                 covered[entry.index] = true;
                 below.push(entry.index);
             }
@@ -386,12 +360,7 @@ fn node_title(graph: &GraphEditorSnapshot, node: &GraphNode) -> String {
     graph
         .schema
         .as_ref()
-        .and_then(|schema| {
-            schema
-                .nodes
-                .iter()
-                .find(|kind| kind.reference.key == node.kind.key)
-        })
+        .and_then(|schema| schema.nodes.iter().find(|kind| kind.reference.key == node.kind.key))
         .map_or_else(|| node.kind.key.to_string(), |kind| kind.title.clone())
 }
 

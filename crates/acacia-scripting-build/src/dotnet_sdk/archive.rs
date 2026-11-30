@@ -26,13 +26,9 @@ pub(crate) fn extract(
     }
 }
 
-fn extract_tar_gz(
-    archive_path: &Path,
-    destination: &Path,
-    control: &DotnetSdkControl,
-) -> Result<(), DotnetSdkError> {
-    let file = File::open(archive_path)
-        .map_err(|source| DotnetSdkError::io("open SDK archive", archive_path, source))?;
+fn extract_tar_gz(archive_path: &Path, destination: &Path, control: &DotnetSdkControl) -> Result<(), DotnetSdkError> {
+    let file =
+        File::open(archive_path).map_err(|source| DotnetSdkError::io("open SDK archive", archive_path, source))?;
     let mut archive = tar::Archive::new(GzDecoder::new(file));
     let entries = archive
         .entries()
@@ -72,15 +68,10 @@ fn extract_tar_gz(
     Ok(())
 }
 
-fn extract_zip(
-    archive_path: &Path,
-    destination: &Path,
-    control: &DotnetSdkControl,
-) -> Result<(), DotnetSdkError> {
-    let file = File::open(archive_path)
-        .map_err(|source| DotnetSdkError::io("open SDK archive", archive_path, source))?;
-    let mut archive =
-        zip::ZipArchive::new(file).map_err(|error| DotnetSdkError::Archive(error.to_string()))?;
+fn extract_zip(archive_path: &Path, destination: &Path, control: &DotnetSdkControl) -> Result<(), DotnetSdkError> {
+    let file =
+        File::open(archive_path).map_err(|source| DotnetSdkError::io("open SDK archive", archive_path, source))?;
+    let mut archive = zip::ZipArchive::new(file).map_err(|error| DotnetSdkError::Archive(error.to_string()))?;
     let mut expanded = 0_u64;
     for index in 0..archive.len() {
         control.check()?;
@@ -137,8 +128,7 @@ fn validate_relative_path(path: &Path) -> Result<bool, DotnetSdkError> {
 }
 
 fn create_directory(path: &Path) -> Result<(), DotnetSdkError> {
-    std::fs::create_dir_all(path)
-        .map_err(|source| DotnetSdkError::io("create SDK directory", path, source))
+    std::fs::create_dir_all(path).map_err(|source| DotnetSdkError::io("create SDK directory", path, source))
 }
 
 fn write_file(
@@ -147,12 +137,9 @@ fn write_file(
     mut expanded: u64,
     control: &DotnetSdkControl,
 ) -> Result<u64, DotnetSdkError> {
-    let parent = output.parent().ok_or_else(|| {
-        DotnetSdkError::Archive(format!(
-            "SDK archive path has no parent: {}",
-            output.display()
-        ))
-    })?;
+    let parent = output
+        .parent()
+        .ok_or_else(|| DotnetSdkError::Archive(format!("SDK archive path has no parent: {}", output.display())))?;
     create_directory(parent)?;
     let mut destination = OpenOptions::new()
         .write(true)
@@ -163,10 +150,7 @@ fn write_file(
     loop {
         control.check()?;
         let count = source.read(&mut chunk).map_err(|source| {
-            DotnetSdkError::Archive(format!(
-                "could not read archive entry {}: {source}",
-                output.display()
-            ))
+            DotnetSdkError::Archive(format!("could not read archive entry {}: {source}", output.display()))
         })?;
         if count == 0 {
             break;
@@ -174,9 +158,7 @@ fn write_file(
         expanded = expanded
             .checked_add(count as u64)
             .filter(|total| *total <= MAX_EXPANDED_BYTES)
-            .ok_or_else(|| {
-                DotnetSdkError::Archive(format!("expanded SDK exceeds {MAX_EXPANDED_BYTES} bytes"))
-            })?;
+            .ok_or_else(|| DotnetSdkError::Archive(format!("expanded SDK exceeds {MAX_EXPANDED_BYTES} bytes")))?;
         destination
             .write_all(&chunk[..count])
             .map_err(|source| DotnetSdkError::io("write SDK file", output, source))?;

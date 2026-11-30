@@ -21,11 +21,7 @@ fn managed_editor_bundle_does_not_copy_the_build_machine_hostfxr_marker() {
 
     copy_managed_editor_bundle(&editor_dir, &bundle_dir).unwrap();
 
-    assert!(
-        bundle_dir
-            .join("Acacia.Editor.runtimeconfig.json")
-            .is_file()
-    );
+    assert!(bundle_dir.join("Acacia.Editor.runtimeconfig.json").is_file());
     assert!(
         !bundle_dir
             .join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE)

@@ -16,12 +16,7 @@ pub fn collect_collider_obstacles(world: &World, layers: u32, builder: &mut NavM
     }
 }
 
-pub(crate) fn collect_entity(
-    world: &World,
-    entity: Entity,
-    layers: u32,
-    builder: &mut NavMeshBuilder2D,
-) {
+pub(crate) fn collect_entity(world: &World, entity: Entity, layers: u32, builder: &mut NavMeshBuilder2D) {
     let Some(collider) = world.query_one::<&Collider2D, Active, ()>(entity) else {
         return;
     };
@@ -47,10 +42,7 @@ pub(crate) fn collect_entity(
             Vec2::new(half_extents.x, half_extents.y),
             Vec2::new(-half_extents.x, half_extents.y),
         ],
-        Collider2D::Capsule {
-            half_height,
-            radius,
-        } => capsule_points(*half_height, *radius),
+        Collider2D::Capsule { half_height, radius } => capsule_points(*half_height, *radius),
         Collider2D::Polygon { vertices } => vertices.clone(),
         Collider2D::Edge { points } => {
             builder.add_obstacle_polyline(&transform_points(points, transform));

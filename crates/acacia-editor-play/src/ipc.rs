@@ -24,10 +24,9 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    FrameDescriptor, InspectionReply, InspectionRequest, LiveNodeEdit, NavBakeParams,
-    NavBakeReport, PlayError, PlayInput, PlayInputState, PlayProgress, PlayRunMode, PlaySessionId,
-    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery,
-    PresentTarget, RenderedFrame, ScriptReloadResult,
+    FrameDescriptor, InspectionReply, InspectionRequest, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError,
+    PlayInput, PlayInputState, PlayProgress, PlayRunMode, PlaySessionId, PlayStepResult, PlayUiCanvasSnapshot,
+    PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
 };
 
 /// A request paired with the id its answer must echo, or with no id when the
@@ -46,10 +45,7 @@ pub struct RequestEnvelope {
 impl RequestEnvelope {
     /// A call whose answer must echo `id`.
     pub fn call(id: u64, request: Request) -> Self {
-        Self {
-            id: Some(id),
-            request,
-        }
+        Self { id: Some(id), request }
     }
 
     /// A message the child never answers.
@@ -71,10 +67,7 @@ pub struct ResponseEnvelope {
 impl ResponseEnvelope {
     /// An answer to the request numbered `id`.
     pub fn to(id: u64, response: Response) -> Self {
-        Self {
-            id: Some(id),
-            response,
-        }
+        Self { id: Some(id), response }
     }
 
     /// An answer to a frame that could not be read as a request.

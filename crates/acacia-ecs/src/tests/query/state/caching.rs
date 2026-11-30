@@ -6,14 +6,7 @@ fn query_state_caches_archetypes() {
 
     let mut world = World::new();
     let e1 = world.spawn();
-    world.insert(
-        e1,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e1, Position { x: 1.0, y: 0.0, z: 0.0 });
 
     let state = QueryState::<&Position, Active>::new(&world);
     assert_eq!(state.matched_archetypes().len(), 1);
@@ -42,22 +35,8 @@ fn query_state_scans_only_appended_archetypes() {
     assert_eq!(ARCHETYPE_CHECKS.load(Ordering::SeqCst), 1);
 
     let entity = world.spawn();
-    world.insert(
-        entity,
-        Position {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
-    );
-    world.insert(
-        entity,
-        Velocity {
-            x: 4.0,
-            y: 5.0,
-            z: 6.0,
-        },
-    );
+    world.insert(entity, Position { x: 1.0, y: 2.0, z: 3.0 });
+    world.insert(entity, Velocity { x: 4.0, y: 5.0, z: 6.0 });
 
     state.update_archetypes(world.archetypes());
     assert_eq!(ARCHETYPE_CHECKS.load(Ordering::SeqCst), 3);
@@ -80,35 +59,14 @@ fn query_state_detects_new_archetypes() {
 
     let mut world = World::new();
     let e1 = world.spawn();
-    world.insert(
-        e1,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e1, Position { x: 1.0, y: 0.0, z: 0.0 });
 
     let mut state = QueryState::<&Position, Active>::new(&world);
     assert_eq!(state.matched_archetypes().len(), 1);
 
     let e2 = world.spawn();
-    world.insert(
-        e2,
-        Position {
-            x: 2.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
-    world.insert(
-        e2,
-        Velocity {
-            x: 0.0,
-            y: 1.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e2, Position { x: 2.0, y: 0.0, z: 0.0 });
+    world.insert(e2, Velocity { x: 0.0, y: 1.0, z: 0.0 });
 
     state.update_archetypes(world.archetypes());
     assert_eq!(
@@ -122,25 +80,11 @@ fn query_state_detects_new_archetypes() {
 fn query_option_mut_modifies() {
     let mut world = World::new();
     let e1 = world.spawn();
-    world.insert(
-        e1,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e1, Position { x: 1.0, y: 0.0, z: 0.0 });
     world.insert(e1, Health { hp: 100 });
 
     let e2 = world.spawn();
-    world.insert(
-        e2,
-        Position {
-            x: 2.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e2, Position { x: 2.0, y: 0.0, z: 0.0 });
 
     world.query_each_mut::<(&Position, Option<&mut Health>), Active, ()>(|(_pos, health)| {
         if let Some(h) = health {
@@ -155,14 +99,7 @@ fn query_option_mut_modifies() {
 fn query_unit_matches_all_non_empty() {
     let mut world = World::new();
     let e1 = world.spawn();
-    world.insert(
-        e1,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e1, Position { x: 1.0, y: 0.0, z: 0.0 });
     let e2 = world.spawn();
     world.insert(e2, Tag);
 
@@ -170,10 +107,7 @@ fn query_unit_matches_all_non_empty() {
     world.query_each::<(), Active, ()>(|()| {
         count += 1;
     });
-    assert!(
-        count >= 2,
-        "unit query should match all non-empty archetypes"
-    );
+    assert!(count >= 2, "unit query should match all non-empty archetypes");
 }
 
 // -----------------------------------------------------------------------

@@ -27,10 +27,8 @@ pub extern "C" fn acacia_input_touchscreen_available() -> u8 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_touch_count() -> i32 {
-    read_resource::<InputResource, _>(|input| {
-        state(input).map_or(0, |touch| touch.active_touches().count() as i32)
-    })
-    .unwrap_or(0)
+    read_resource::<InputResource, _>(|input| state(input).map_or(0, |touch| touch.active_touches().count() as i32))
+        .unwrap_or(0)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

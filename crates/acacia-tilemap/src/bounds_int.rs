@@ -101,11 +101,7 @@ impl BoundsInt {
     /// The smallest box holding this one and `cell`, or `None` when it is
     /// not representable. An empty box grows to the single cell.
     pub fn encapsulate(self, cell: IVec3) -> Option<Self> {
-        let end = IVec3::new(
-            cell.x.checked_add(1)?,
-            cell.y.checked_add(1)?,
-            cell.z.checked_add(1)?,
-        );
+        let end = IVec3::new(cell.x.checked_add(1)?, cell.y.checked_add(1)?, cell.z.checked_add(1)?);
         if self.is_empty() {
             return Self::from_min_max(cell, end);
         }
@@ -130,9 +126,8 @@ impl BoundsInt {
     /// of [`Self::index_of`].
     pub fn cells(self) -> impl Iterator<Item = IVec3> {
         let (min, max) = (self.min(), self.max());
-        (min.z..max.z).flat_map(move |z| {
-            (min.y..max.y).flat_map(move |y| (min.x..max.x).map(move |x| IVec3::new(x, y, z)))
-        })
+        (min.z..max.z)
+            .flat_map(move |z| (min.y..max.y).flat_map(move |y| (min.x..max.x).map(move |x| IVec3::new(x, y, z))))
     }
 }
 
@@ -141,12 +136,7 @@ impl std::fmt::Display for BoundsInt {
         write!(
             f,
             "BoundsInt({}, {}, {}, {}, {}, {})",
-            self.position.x,
-            self.position.y,
-            self.position.z,
-            self.size.x,
-            self.size.y,
-            self.size.z
+            self.position.x, self.position.y, self.position.z, self.size.x, self.size.y, self.size.z
         )
     }
 }

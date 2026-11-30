@@ -7,8 +7,7 @@ use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_effects::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspValue};
 use acacia_audio_voice::{
-    voice::preset::AudioPreset, voice::preset::EffectDefinition, voice::preset::EffectPreset,
-    voice::routing::VoiceSend,
+    voice::preset::AudioPreset, voice::preset::EffectDefinition, voice::preset::EffectPreset, voice::routing::VoiceSend,
 };
 use acacia_scripting_core::abi;
 use std::borrow::Cow;
@@ -32,8 +31,7 @@ unsafe fn slice<'a, T>(data: *const T, count: u32, max: u32) -> Result<&'a [T], 
 /// The contract of [`slice`] for `count` bytes at `data`.
 unsafe fn text<'a>(data: *const u8, count: u32, max: u32) -> Result<&'a str, AudioError> {
     // SAFETY: the caller's contract covers the text bytes.
-    std::str::from_utf8(unsafe { slice(data, count, max)? })
-        .map_err(|_| invalid("preset text must be UTF-8"))
+    std::str::from_utf8(unsafe { slice(data, count, max)? }).map_err(|_| invalid("preset text must be UTF-8"))
 }
 
 /// # Safety
@@ -65,9 +63,7 @@ unsafe fn validate_effect(effect: &FfiAudioEffectPreset) -> Result<usize, AudioE
         return Err(invalid("bypass must be 0 or 1"));
     }
     let kind = DspEffectKind::try_from(effect.kind)?;
-    if effect.has_sidechain > 1
-        || (effect.has_sidechain != 0 && kind != DspEffectKind::MultibandDynamics)
-    {
+    if effect.has_sidechain > 1 || (effect.has_sidechain != 0 && kind != DspEffectKind::MultibandDynamics) {
         return Err(invalid("invalid preset external detector"));
     }
     // SAFETY: the caller's contract covers the processor name.
@@ -86,15 +82,8 @@ unsafe fn validate_effect(effect: &FfiAudioEffectPreset) -> Result<usize, AudioE
         return Err(invalid("only convolution effects accept an impulse key"));
     }
     // SAFETY: the caller's contract covers the parameter records.
-    let parameters = unsafe {
-        slice(
-            effect.parameters,
-            effect.parameter_count,
-            MAX_DSP_PARAMETERS as u32,
-        )?
-    };
-    let mut bytes =
-        name.len() + impulse.len() + parameters.len() * size_of::<(usize, DspValue<'static>)>();
+    let parameters = unsafe { slice(effect.parameters, effect.parameter_count, MAX_DSP_PARAMETERS as u32)? };
+    let mut bytes = name.len() + impulse.len() + parameters.len() * size_of::<(usize, DspValue<'static>)>();
     for value in parameters {
         let index = value.index as usize;
         if index >= MAX_DSP_PARAMETERS {
@@ -141,8 +130,7 @@ impl<'a> PresetInput<'a> {
         let modulators = unsafe { slice(raw.modulators, raw.modulator_count, 8)? };
         let mut bytes = effects.len() * size_of::<EffectPreset>()
             + sends.len() * size_of::<VoiceSend>()
-            + modulators.len()
-                * size_of::<Option<acacia_audio_voice::voice::modulation::Modulator>>();
+            + modulators.len() * size_of::<Option<acacia_audio_voice::voice::modulation::Modulator>>();
         for effect in effects {
             // SAFETY: the caller's contract covers each effect's nested arrays.
             bytes += unsafe { validate_effect(effect)? };
@@ -153,8 +141,7 @@ impl<'a> PresetInput<'a> {
             }
         }
         for modulator in modulators {
-            super::super::modulation::resolve(*modulator)
-                .map_err(|_| invalid("invalid preset modulator"))?;
+            super::super::modulation::resolve(*modulator).map_err(|_| invalid("invalid preset modulator"))?;
         }
         Ok(Self {
             effects,
@@ -166,10 +153,7 @@ impl<'a> PresetInput<'a> {
 
     /// Reserves the copy's bytes from `memory`, then copies the preset. The
     /// result keeps no reference to the managed input.
-    pub(crate) fn resolve(
-        self,
-        memory: &AudioMemory,
-    ) -> Result<(AudioPreset, MemoryReservation), AudioError> {
+    pub(crate) fn resolve(self, memory: &AudioMemory) -> Result<(AudioPreset, MemoryReservation), AudioError> {
         let storage = memory.reserve(AudioMemoryCategory::Dsp, self.bytes as u64)?;
         let mut preset = AudioPreset {
             effects: Vec::with_capacity(self.effects.len()),
@@ -193,10 +177,9 @@ impl<'a> PresetInput<'a> {
             });
         }
         for modulator in self.modulators {
-            preset.modulators.push(
-                super::super::modulation::resolve(*modulator)
-                    .map_err(|_| invalid("invalid preset modulator"))?,
-            );
+            preset
+                .modulators
+                .push(super::super::modulation::resolve(*modulator).map_err(|_| invalid("invalid preset modulator"))?);
         }
         Ok((preset, storage))
     }
@@ -217,8 +200,7 @@ unsafe fn copy_effect(effect: &FfiAudioEffectPreset) -> Result<EffectPreset, Aud
     } else {
         let mut config = DspEffectConfig::for_kind(kind)?;
         if let DspEffectConfig::MultibandDynamics { sidechain, .. } = &mut config {
-            *sidechain =
-                (effect.has_sidechain != 0).then_some(acacia_audio_core::BusId(effect.sidechain));
+            *sidechain = (effect.has_sidechain != 0).then_some(acacia_audio_core::BusId(effect.sidechain));
         }
         #[cfg(feature = "convolution")]
         if let DspEffectConfig::ConvolutionReverb { ir, .. } = &mut config {
@@ -230,13 +212,7 @@ unsafe fn copy_effect(effect: &FfiAudioEffectPreset) -> Result<EffectPreset, Aud
         EffectDefinition::BuiltIn(config)
     };
     // SAFETY: the caller's contract covers the parameter records.
-    let raw_parameters = unsafe {
-        slice(
-            effect.parameters,
-            effect.parameter_count,
-            MAX_DSP_PARAMETERS as u32,
-        )?
-    };
+    let raw_parameters = unsafe { slice(effect.parameters, effect.parameter_count, MAX_DSP_PARAMETERS as u32)? };
     let mut parameters = Vec::with_capacity(raw_parameters.len());
     for value in raw_parameters {
         parameters.push((

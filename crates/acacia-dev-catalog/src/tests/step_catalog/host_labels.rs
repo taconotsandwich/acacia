@@ -21,11 +21,7 @@ const PLATFORM_TARGETS: &[(&str, &str)] = &[("wasm32-", "web"), ("aarch64-unknow
 /// Why an `any` step's result can depend on its host, given each package's
 /// first platform cfg, or `None` when it cannot.
 fn host_dependence(step: &CatalogStep, cfgs: &BTreeMap<String, String>) -> Option<String> {
-    if let Some(probe) = step
-        .probes
-        .iter()
-        .find(|probe| !TOOL_PROBES.contains(&probe.as_str()))
-    {
+    if let Some(probe) = step.probes.iter().find(|probe| !TOOL_PROBES.contains(&probe.as_str())) {
         return Some(format!("probe `{probe}` looks for a device"));
     }
     if step.program() != "cargo" {
@@ -61,11 +57,7 @@ fn selected_packages<'a>(cargo: &[&'a str]) -> Vec<&'a str> {
         .zip(cargo.iter().skip(1))
         .filter(|&(flag, _)| matches!(*flag, "-p" | "--package"))
         .map(|(_, package)| *package)
-        .chain(
-            cargo
-                .iter()
-                .filter_map(|arg| arg.strip_prefix("--package=")),
-        )
+        .chain(cargo.iter().filter_map(|arg| arg.strip_prefix("--package=")))
         .collect()
 }
 
@@ -143,14 +135,7 @@ fn a_step_is_per_host_when_a_package_it_names_tests_a_platform_cfg() {
     let step = catalog_step(
         "fixture.winit",
         Some("libtest"),
-        &[
-            "cargo",
-            "test",
-            "-p",
-            "fixture-ecs",
-            "--package",
-            "fixture-winit",
-        ],
+        &["cargo", "test", "-p", "fixture-ecs", "--package", "fixture-winit"],
     );
     assert_eq!(
         host_dependence(&step, &cfgs).as_deref(),
@@ -235,13 +220,7 @@ fn a_web_or_no_std_target_pin_takes_its_own_label() {
     let step = catalog_step(
         "fixture.bare",
         None,
-        &[
-            "cargo",
-            "check",
-            "-p",
-            "fixture-ecs",
-            "--target=aarch64-unknown-none",
-        ],
+        &["cargo", "check", "-p", "fixture-ecs", "--target=aarch64-unknown-none"],
     );
     assert_eq!(
         host_dependence(&step, &cfgs).as_deref(),

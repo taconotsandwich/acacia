@@ -16,8 +16,7 @@ fn only_declaration(css: &str) -> Declaration {
 
 /// The one declaration a runtime override of a single longhand writes.
 fn only_override(name: &str, value: &str) -> Declaration {
-    let mut declarations =
-        presentation_declarations(name, value).expect("the grammar accepts this override");
+    let mut declarations = presentation_declarations(name, value).expect("the grammar accepts this override");
     assert_eq!(declarations.len(), 1, "one longhand takes one declaration");
     declarations.remove(0)
 }
@@ -131,24 +130,18 @@ fn a_runtime_override_that_depends_on_the_element_waits_for_the_cascade() {
 
 #[test]
 fn a_runtime_shorthand_override_writes_every_longhand_from_one_value() {
-    let declarations = presentation_declarations("padding", "1px 2px")
-        .expect("`padding: 1px 2px` is a value the grammar accepts");
+    let declarations =
+        presentation_declarations("padding", "1px 2px").expect("`padding: 1px 2px` is a value the grammar accepts");
 
     let written: Vec<&str> = declarations
         .iter()
         .map(|declaration| {
-            longhand_css_name(declaration.longhand().expect("a longhand"))
-                .expect("a longhand has a name")
+            longhand_css_name(declaration.longhand().expect("a longhand")).expect("a longhand has a name")
         })
         .collect();
     assert_eq!(
         written,
-        [
-            "padding-top",
-            "padding-right",
-            "padding-bottom",
-            "padding-left"
-        ]
+        ["padding-top", "padding-right", "padding-bottom", "padding-left"]
     );
     for declaration in &declarations {
         assert_eq!(declaration.value.written_as(), "padding");

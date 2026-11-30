@@ -27,19 +27,9 @@ fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
         let element = self::canvas(&world, canvas).identify(target);
         {
             let store = world.resource_mut::<UiDocumentStore>();
-            acacia_ui_mount::try_presentation_focus(
-                store.get_mut(canvas).unwrap(),
-                None,
-                canvas,
-                element,
-            )
-            .unwrap();
+            acacia_ui_mount::try_presentation_focus(store.get_mut(canvas).unwrap(), None, canvas, element).unwrap();
         }
-        let held = if shift {
-            vec!["ShiftLeft", key]
-        } else {
-            vec![key]
-        };
+        let held = if shift { vec!["ShiftLeft", key] } else { vec![key] };
         hold_keys(&mut world, &held);
         assert_eq!(
             focused(&world, canvas),
@@ -80,10 +70,7 @@ fn a_key_claim_only_keeps_the_keys_it_names() {
         assert_eq!(focused(&world, canvas), Some(target), "{key}");
     }
     tap_key(&mut world, &[], "ArrowRight");
-    assert_eq!(
-        focused(&world, canvas),
-        Some(node_index(&world, canvas, "#right"))
-    );
+    assert_eq!(focused(&world, canvas), Some(node_index(&world, canvas, "#right")));
 }
 
 #[test]

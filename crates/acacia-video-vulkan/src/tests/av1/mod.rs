@@ -3,16 +3,12 @@ use std::sync::Arc;
 use acacia_video::{Demuxer, MemorySource};
 
 use crate::av1::{
-    FrameType, ParsedFrame, Parser, Picture, ReferenceSlotError, ReferenceSlots, SequenceHeader,
-    test_support,
+    FrameType, ParsedFrame, Parser, Picture, ReferenceSlotError, ReferenceSlots, SequenceHeader, test_support,
 };
 
-const WEBM: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_opus.webm");
-const MP4: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4");
-const HARDWARE: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/hardware_decode_256.webm");
+const WEBM: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_opus.webm");
+const MP4: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4");
+const HARDWARE: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/hardware_decode_256.webm");
 
 fn fixture_configuration() -> Vec<u8> {
     Demuxer::open(MemorySource::new(MP4), Arc::default())
@@ -32,8 +28,7 @@ struct ParsedFixture {
 }
 
 fn parse_fixture(bytes: &'static [u8]) -> ParsedFixture {
-    let mut demuxer =
-        Demuxer::open(MemorySource::new(bytes), Arc::default()).expect("fixture container opens");
+    let mut demuxer = Demuxer::open(MemorySource::new(bytes), Arc::default()).expect("fixture container opens");
     let configuration = demuxer.video().codec_configurations[0].clone();
     let mut parser = Parser::new();
     let configuration_sequence = parser
@@ -111,22 +106,8 @@ fn both_fixtures_parse_hidden_and_visible_frames_in_decode_order() {
                 .iter()
                 .all(|picture| picture.frame_type == FrameType::Inter)
         );
-        assert_eq!(
-            fixture
-                .pictures
-                .iter()
-                .filter(|picture| picture.show_frame)
-                .count(),
-            4
-        );
-        assert_eq!(
-            fixture
-                .pictures
-                .iter()
-                .filter(|picture| !picture.show_frame)
-                .count(),
-            2
-        );
+        assert_eq!(fixture.pictures.iter().filter(|picture| picture.show_frame).count(), 4);
+        assert_eq!(fixture.pictures.iter().filter(|picture| !picture.show_frame).count(), 2);
         assert!(
             fixture
                 .pictures
@@ -165,20 +146,13 @@ fn the_hardware_fixture_uses_a_supported_256_by_256_sequence() {
     let sequence = &fixture.configuration_sequence;
     assert_eq!(sequence.profile, 0);
     assert_eq!(sequence.operating_point_level(), 0);
-    assert_eq!(
-        (sequence.max_frame_width, sequence.max_frame_height),
-        (256, 256)
-    );
+    assert_eq!((sequence.max_frame_width, sequence.max_frame_height), (256, 256));
     assert_eq!(sequence.color_config.bit_depth, 8);
     assert!(sequence.color_config.subsampling_x);
     assert!(sequence.color_config.subsampling_y);
     assert!(!fixture.shown_existing_slots.is_empty());
-    let displayed = fixture
-        .pictures
-        .iter()
-        .filter(|picture| picture.show_frame)
-        .count()
-        + fixture.shown_existing_slots.len();
+    let displayed =
+        fixture.pictures.iter().filter(|picture| picture.show_frame).count() + fixture.shown_existing_slots.len();
     assert_eq!(displayed, 6);
 }
 
@@ -211,10 +185,7 @@ fn a_named_reference_to_an_unfilled_dpb_slot_is_reported_as_a_bug() {
         error,
         ReferenceSlotError::UnfilledReference { av1_slot: 3, .. }
     ));
-    assert_eq!(
-        error.to_string(),
-        "LAST_FRAME references unfilled AV1 DPB slot 3"
-    );
+    assert_eq!(error.to_string(), "LAST_FRAME references unfilled AV1 DPB slot 3");
 }
 
 #[test]
@@ -232,13 +203,11 @@ fn refresh_flags_replace_only_the_named_av1_dpb_slots() {
 #[test]
 fn signed_segmentation_features_use_a_magnitude_followed_by_a_sign() {
     assert_eq!(
-        test_support::segmentation_feature(&[0x05, 0x80], 8, true)
-            .expect("negative feature parses"),
+        test_support::segmentation_feature(&[0x05, 0x80], 8, true).expect("negative feature parses"),
         -5
     );
     assert_eq!(
-        test_support::segmentation_feature(&[0x05, 0x00], 8, true)
-            .expect("positive feature parses"),
+        test_support::segmentation_feature(&[0x05, 0x00], 8, true).expect("positive feature parses"),
         5
     );
 }
@@ -251,8 +220,8 @@ fn cdef_secondary_strengths_keep_the_raw_two_bit_values() {
 
 #[test]
 fn enabled_zero_width_segmentation_features_keep_zero_data() {
-    let (enabled, data) = test_support::segmentation_features(&[0x02, 0, 0, 0, 0, 0, 0, 0])
-        .expect("all feature flags parse");
+    let (enabled, data) =
+        test_support::segmentation_features(&[0x02, 0, 0, 0, 0, 0, 0, 0]).expect("all feature flags parse");
     assert_eq!(enabled[0], 1 << 6);
     assert_eq!(data[0][6], 0);
 }
@@ -261,8 +230,8 @@ fn enabled_zero_width_segmentation_features_keep_zero_data() {
 fn loop_restoration_maps_syntax_values_to_std_video_values() {
     let mut sequence = parse_fixture(WEBM).configuration_sequence;
     sequence.enable_restoration = true;
-    let parsed = test_support::loop_restoration(&[0x6c], &sequence, false, false)
-        .expect("restoration parameters parse");
+    let parsed =
+        test_support::loop_restoration(&[0x6c], &sequence, false, false).expect("restoration parameters parse");
     assert_eq!(parsed.0, [3, 1, 2]);
     assert_eq!(parsed.1, [1, 1, 1]);
 }
@@ -284,15 +253,13 @@ fn subexponential_final_symbols_use_the_remaining_symbol_count() {
 
 #[test]
 fn high_reference_subexponential_values_recenter_inside_the_symbol_range() {
-    let value =
-        test_support::signed_subexp(&[0x60], 5, 3).expect("signed subexponential value parses");
+    let value = test_support::signed_subexp(&[0x60], 5, 3).expect("signed subexponential value parses");
     assert_eq!(value, 2);
 }
 
 #[test]
 fn signed_subexponentials_include_the_positive_endpoint() {
-    let value =
-        test_support::signed_subexp(&[0xe0], 0, 1).expect("positive signed endpoint parses");
+    let value = test_support::signed_subexp(&[0xe0], 0, 1).expect("positive signed endpoint parses");
     assert_eq!(value, 2);
 }
 
@@ -314,8 +281,7 @@ fn combined_frame_obus_require_zero_byte_alignment_padding() {
         test_support::frame_obu_alignment(&[0xa0], 3).expect("zero padding is valid"),
         1
     );
-    let error =
-        test_support::frame_obu_alignment(&[0xb0], 3).expect_err("one alignment bit is non-zero");
+    let error = test_support::frame_obu_alignment(&[0xb0], 3).expect_err("one alignment bit is non-zero");
     assert_eq!(
         error.to_string(),
         "invalid AV1 OBU_FRAME byte alignment: non-zero byte_alignment() padding"
@@ -324,8 +290,7 @@ fn combined_frame_obus_require_zero_byte_alignment_padding() {
 
 #[test]
 fn tile_groups_require_zero_byte_alignment_padding() {
-    let error =
-        test_support::tile_group(&[0xb0]).expect_err("tile-group alignment contains a one bit");
+    let error = test_support::tile_group(&[0xb0]).expect_err("tile-group alignment contains a one bit");
     assert_eq!(
         error.to_string(),
         "invalid AV1 tile group byte_alignment: non-zero byte_alignment() padding"
@@ -419,8 +384,7 @@ fn packet_layer_preflight_happens_before_sequence_state_changes() {
 #[test]
 fn every_fixture_packet_truncation_returns_a_result_without_panicking() {
     for bytes in [WEBM, MP4] {
-        let mut demuxer = Demuxer::open(MemorySource::new(bytes), Arc::default())
-            .expect("fixture container opens");
+        let mut demuxer = Demuxer::open(MemorySource::new(bytes), Arc::default()).expect("fixture container opens");
         let configuration = demuxer.video().codec_configurations[0].clone();
         let packet = demuxer
             .next_video_packet()

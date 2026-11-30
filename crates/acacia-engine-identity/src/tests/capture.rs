@@ -20,11 +20,7 @@ fn git(root: &Path, args: &[&str]) -> String {
         .env_remove("GIT_INDEX_FILE")
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     String::from_utf8(output.stdout).unwrap().trim().into()
 }
 
@@ -86,21 +82,12 @@ fn worktree_uses_its_own_head_and_dirty_state() {
     let tree = parent.path().join("engine");
     git(
         repo.path(),
-        &[
-            "worktree",
-            "add",
-            "-b",
-            "engine-test",
-            tree.to_str().unwrap(),
-        ],
+        &["worktree", "add", "-b", "engine-test", tree.to_str().unwrap()],
     );
     git(&tree, &["commit", "--allow-empty", "-m", "worktree"]);
     let identity = capture::from_source(&tree).unwrap();
     assert_eq!(identity.commit(), git(&tree, &["rev-parse", "HEAD"]));
-    assert_ne!(
-        identity.commit(),
-        capture::from_source(repo.path()).unwrap().commit()
-    );
+    assert_ne!(identity.commit(), capture::from_source(repo.path()).unwrap().commit());
     assert!(!identity.is_dirty());
 }
 
@@ -167,12 +154,7 @@ fn rerun_inputs_are_head_the_index_its_reflog_and_the_branch_ref() {
     let inputs = capture::rerun_inputs(root).unwrap();
     assert_eq!(
         inputs,
-        sorted(vec![
-            dir.join("HEAD"),
-            dir.join("index"),
-            dir.join("logs/HEAD"),
-            branch,
-        ])
+        sorted(vec![dir.join("HEAD"), dir.join("index"), dir.join("logs/HEAD"), branch,])
     );
     assert!(inputs.iter().all(|input| input.exists()));
 }
@@ -206,11 +188,7 @@ fn detached_head_watches_no_branch_ref() {
     assert!(branch.exists());
     assert_eq!(
         capture::rerun_inputs(root).unwrap(),
-        sorted(vec![
-            dir.join("HEAD"),
-            dir.join("index"),
-            dir.join("logs/HEAD")
-        ])
+        sorted(vec![dir.join("HEAD"), dir.join("index"), dir.join("logs/HEAD")])
     );
 }
 
@@ -221,13 +199,7 @@ fn worktree_watches_its_own_head_and_index_and_the_shared_branch_ref() {
     let tree = parent.path().join("engine");
     git(
         repo.path(),
-        &[
-            "worktree",
-            "add",
-            "-b",
-            "engine-test",
-            tree.to_str().unwrap(),
-        ],
+        &["worktree", "add", "-b", "engine-test", tree.to_str().unwrap()],
     );
     git(&tree, &["commit", "--allow-empty", "-m", "worktree"]);
     let common = git_dir(repo.path());
@@ -265,10 +237,7 @@ fn source_capture_leaves_the_index_untouched() {
         .set_modified(SystemTime::now() - Duration::from_secs(24 * 60 * 60))
         .unwrap();
     assert!(!capture::from_source(root).unwrap().is_dirty());
-    assert!(
-        fs::read(&index).unwrap() == before,
-        "capture rewrote the index"
-    );
+    assert!(fs::read(&index).unwrap() == before, "capture rewrote the index");
     // A plain status refreshes the stale entry, so the check above can fail.
     git(root, &["status"]);
     assert!(fs::read(&index).unwrap() != before, "status kept the index");

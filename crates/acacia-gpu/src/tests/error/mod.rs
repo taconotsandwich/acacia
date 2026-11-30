@@ -43,17 +43,11 @@ fn surface_issue_names_what_a_surface_reported() {
         SurfaceIssue::Timeout,
         SurfaceIssue::OutOfMemory,
     ] {
-        assert_eq!(
-            GpuError::Rhi(RhiError::Surface(issue)).surface_issue(),
-            Some(issue)
-        );
+        assert_eq!(GpuError::Rhi(RhiError::Surface(issue)).surface_issue(), Some(issue));
     }
     let lost_device = GpuError::Rhi(RhiError::DeviceLost {
         reason: "reset".to_string(),
     });
     assert_eq!(lost_device.surface_issue(), None);
-    assert_eq!(
-        GpuError::Command("closed".to_string()).surface_issue(),
-        None
-    );
+    assert_eq!(GpuError::Command("closed".to_string()).surface_issue(), None);
 }

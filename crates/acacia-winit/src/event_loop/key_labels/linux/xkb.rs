@@ -6,8 +6,7 @@ use std::ffi::CStr;
 use acacia_input_core::key_labels::KeyLabels;
 use winit::platform::scancode::PhysicalKeyExtScancode;
 use xkbcommon_dl::{
-    XkbCommon, keysyms, xkb_context, xkb_context_flags, xkb_keymap, xkb_keysym_t, xkb_state,
-    xkbcommon_option,
+    XkbCommon, keysyms, xkb_context, xkb_context_flags, xkb_keymap, xkb_keysym_t, xkb_state, xkbcommon_option,
 };
 
 use super::super::labels_from;
@@ -27,8 +26,7 @@ impl Context {
         let xkb = xkbcommon_option()?;
         // SAFETY: returns a new reference or null. A keymap comes from the
         // display server, so the environment's default names are not read.
-        let raw =
-            unsafe { (xkb.xkb_context_new)(xkb_context_flags::XKB_CONTEXT_NO_ENVIRONMENT_NAMES) };
+        let raw = unsafe { (xkb.xkb_context_new)(xkb_context_flags::XKB_CONTEXT_NO_ENVIRONMENT_NAMES) };
         (!raw.is_null()).then_some(Self { xkb, raw })
     }
 }
@@ -99,12 +97,7 @@ impl State {
         use xkbcommon_dl::xkb_state_component;
 
         // SAFETY: the state is live.
-        unsafe {
-            (self.xkb.xkb_state_serialize_layout)(
-                self.raw,
-                xkb_state_component::XKB_STATE_LAYOUT_EFFECTIVE,
-            )
-        }
+        unsafe { (self.xkb.xkb_state_serialize_layout)(self.raw, xkb_state_component::XKB_STATE_LAYOUT_EFFECTIVE) }
     }
 }
 
@@ -127,11 +120,7 @@ fn symbol_text(xkb: &XkbCommon, symbol: xkb_keysym_t) -> Option<String> {
     if written <= 0 {
         return None;
     }
-    CStr::from_bytes_until_nul(&text)
-        .ok()?
-        .to_str()
-        .ok()
-        .map(str::to_owned)
+    CStr::from_bytes_until_nul(&text).ok()?.to_str().ok().map(str::to_owned)
 }
 
 fn dead_key_mark(symbol: xkb_keysym_t) -> Option<char> {

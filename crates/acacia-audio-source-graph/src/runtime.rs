@@ -58,11 +58,7 @@ impl Sample {
         }
     }
     fn float(self) -> f32 {
-        if let Self::Float(value) = self {
-            value
-        } else {
-            0.0
-        }
+        if let Self::Float(value) = self { value } else { 0.0 }
     }
 
     fn boolean(self) -> bool {

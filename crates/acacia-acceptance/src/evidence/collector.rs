@@ -19,14 +19,13 @@ use cucumber::{
 };
 
 use super::{
-    AutomatedEvidenceReport, ScenarioFailure, ScenarioHookErrorKind, ScenarioHookPhase,
-    ScenarioStepErrorKind, ScenarioStepKind, ScenarioStepPhase,
+    AutomatedEvidenceReport, ScenarioFailure, ScenarioHookErrorKind, ScenarioHookPhase, ScenarioStepErrorKind,
+    ScenarioStepKind, ScenarioStepPhase,
     accumulator::{EvidenceAccumulator, EvidenceSeed},
 };
 use crate::{
-    CapabilityExecutionPlan, ExecutionPartition, FixtureIdentity, ReviewedFeatureCorpus,
-    ScenarioCompletionSink, ScenarioExecutionId, ScenarioPlan, ScenarioReviewStatus,
-    runtime_scenario_execution_id,
+    CapabilityExecutionPlan, ExecutionPartition, FixtureIdentity, ReviewedFeatureCorpus, ScenarioCompletionSink,
+    ScenarioExecutionId, ScenarioPlan, ScenarioReviewStatus, runtime_scenario_execution_id,
 };
 
 #[derive(Clone, Debug)]
@@ -45,16 +44,11 @@ impl ScenarioEvidenceCollector {
     ) -> Result<Self, String> {
         let target = partition.target();
         validate_fixture_inventory(reviewed, &fixtures)?;
-        let explicit_fixture_steps =
-            crate::fixture::explicit_fixture_selection_scenario_ids(reviewed.features())
-                .map_err(|error| error.to_string())?;
+        let explicit_fixture_steps = crate::fixture::explicit_fixture_selection_scenario_ids(reviewed.features())
+            .map_err(|error| error.to_string())?;
         let mut seeds = Vec::new();
         let mut approved_ids = BTreeSet::new();
-        for metadata in reviewed
-            .metadata()
-            .iter()
-            .filter(|metadata| target.matches(metadata))
-        {
+        for metadata in reviewed.metadata().iter().filter(|metadata| target.matches(metadata)) {
             let fixture = fixtures.get(metadata.scenario_id.as_str()).cloned();
             for execution_id in metadata.execution_ids() {
                 let authority = reviewed.evidence_authority(&execution_id)?;
@@ -64,8 +58,7 @@ impl ScenarioEvidenceCollector {
                 seeds.push(EvidenceSeed {
                     authority,
                     fixture: fixture.clone(),
-                    fixture_selection_step_expected: explicit_fixture_steps
-                        .contains(metadata.scenario_id.as_str()),
+                    fixture_selection_step_expected: explicit_fixture_steps.contains(metadata.scenario_id.as_str()),
                 });
             }
         }
@@ -102,12 +95,9 @@ impl ScenarioEvidenceCollector {
             let execution_id = authority.execution_id().clone();
             let metadata = authority.metadata().clone();
             let sink_state = Rc::clone(&state);
-            let completion_sink =
-                ScenarioCompletionSink::from_recorder(move |execution_id, draft, report| {
-                    sink_state
-                        .borrow_mut()
-                        .record_completion(execution_id, draft, report)
-                });
+            let completion_sink = ScenarioCompletionSink::from_recorder(move |execution_id, draft, report| {
+                sink_state.borrow_mut().record_completion(execution_id, draft, report)
+            });
             let plan = ScenarioPlan::new(
                 execution_id.clone(),
                 metadata,
@@ -136,10 +126,7 @@ impl ScenarioEvidenceCollector {
         }
     }
 
-    pub fn take_scenario_plan(
-        &self,
-        execution_id: &ScenarioExecutionId,
-    ) -> Result<ScenarioPlan, String> {
+    pub fn take_scenario_plan(&self, execution_id: &ScenarioExecutionId) -> Result<ScenarioPlan, String> {
         if let Some(plan) = self.plans.borrow_mut().remove(execution_id) {
             return Ok(plan);
         }
@@ -169,11 +156,7 @@ pub struct ScenarioEvidenceWriter {
 impl<W: World> Writer<W> for ScenarioEvidenceWriter {
     type Cli = cli::Empty;
 
-    async fn handle_event(
-        &mut self,
-        event: parser::Result<Event<CucumberEvent<W>>>,
-        _: &Self::Cli,
-    ) {
+    async fn handle_event(&mut self, event: parser::Result<Event<CucumberEvent<W>>>, _: &Self::Cli) {
         handle_event(&mut self.state.borrow_mut(), event);
     }
 }
@@ -199,17 +182,11 @@ impl fmt::Display for EvidenceAggregationError {
 
 impl std::error::Error for EvidenceAggregationError {}
 
-fn handle_event<W: World>(
-    state: &mut EvidenceAccumulator,
-    event: parser::Result<Event<CucumberEvent<W>>>,
-) {
+fn handle_event<W: World>(state: &mut EvidenceAccumulator, event: parser::Result<Event<CucumberEvent<W>>>) {
     let event = match event {
         Ok(event) => event.into_inner(),
         Err(error) => {
-            state.record_error(
-                "cucumber.parser.invalid",
-                format!("Cucumber parser error: {error}"),
-            );
+            state.record_error("cucumber.parser.invalid", format!("Cucumber parser error: {error}"));
             return;
         }
     };
@@ -219,18 +196,13 @@ fn handle_event<W: World>(
                 handle_scenario(state, &scenario, &retryable.event);
             }
         }
-        CucumberEvent::Feature(
-            _,
-            FeatureEvent::Rule(_, RuleEvent::Scenario(scenario, retryable)),
-        ) => {
+        CucumberEvent::Feature(_, FeatureEvent::Rule(_, RuleEvent::Scenario(scenario, retryable))) => {
             if !reject_retry_metadata(state, retryable.retries) {
                 handle_scenario(state, &scenario, &retryable.event);
             }
         }
         CucumberEvent::Finished => state.mark_run_finished(),
-        CucumberEvent::Started
-        | CucumberEvent::ParsingFinished { .. }
-        | CucumberEvent::Feature(_, _) => {}
+        CucumberEvent::Started | CucumberEvent::ParsingFinished { .. } | CucumberEvent::Feature(_, _) => {}
     }
 }
 
@@ -251,14 +223,11 @@ fn handle_scenario<W: World>(
     };
     match event {
         ScenarioEvent::Started => state.start_scenario(execution_id, &scenario.tags),
-        ScenarioEvent::Hook(hook_type, Hook::Failed(_, info)) => {
-            match hook_failure(*hook_type, info) {
-                Ok(failure) => state.record_event_failure(&execution_id, failure),
-                Err(error) => state.record_error("cucumber.hook-failure.invalid", error),
-            }
-        }
-        ScenarioEvent::Step(step, StepEvent::Started)
-        | ScenarioEvent::Background(step, StepEvent::Started) => {
+        ScenarioEvent::Hook(hook_type, Hook::Failed(_, info)) => match hook_failure(*hook_type, info) {
+            Ok(failure) => state.record_event_failure(&execution_id, failure),
+            Err(error) => state.record_error("cucumber.hook-failure.invalid", error),
+        },
+        ScenarioEvent::Step(step, StepEvent::Started) | ScenarioEvent::Background(step, StepEvent::Started) => {
             state.observe_fixture_step(&execution_id, &step.value);
         }
         ScenarioEvent::Step(step, StepEvent::Skipped) => record_step_failure(
@@ -278,22 +247,10 @@ fn handle_scenario<W: World>(
             "step has no matching definition",
         ),
         ScenarioEvent::Step(step, StepEvent::Failed(_, _, _, error)) => {
-            record_cucumber_step_failure(
-                state,
-                &execution_id,
-                step,
-                ScenarioStepPhase::Scenario,
-                error,
-            );
+            record_cucumber_step_failure(state, &execution_id, step, ScenarioStepPhase::Scenario, error);
         }
         ScenarioEvent::Background(step, StepEvent::Failed(_, _, _, error)) => {
-            record_cucumber_step_failure(
-                state,
-                &execution_id,
-                step,
-                ScenarioStepPhase::Background,
-                error,
-            );
+            record_cucumber_step_failure(state, &execution_id, step, ScenarioStepPhase::Background, error);
         }
         ScenarioEvent::Finished => state.finish_scenario(&execution_id),
         ScenarioEvent::Hook(_, _)
@@ -352,10 +309,7 @@ fn record_step_failure(
     }
 }
 
-fn hook_failure(
-    hook_type: HookType,
-    info: &cucumber::event::Info,
-) -> Result<ScenarioFailure, String> {
+fn hook_failure(hook_type: HookType, info: &cucumber::event::Info) -> Result<ScenarioFailure, String> {
     let phase = match hook_type {
         HookType::Before => ScenarioHookPhase::Before,
         HookType::After => ScenarioHookPhase::After,
@@ -369,11 +323,7 @@ fn panic_diagnostic(info: &cucumber::event::Info) -> String {
     payload
         .downcast_ref::<String>()
         .cloned()
-        .or_else(|| {
-            payload
-                .downcast_ref::<&str>()
-                .map(|value| (*value).to_owned())
-        })
+        .or_else(|| payload.downcast_ref::<&str>().map(|value| (*value).to_owned()))
         .unwrap_or_else(|| "hook panicked with a non-string payload".to_owned())
 }
 
@@ -409,8 +359,7 @@ fn validate_fixture_inventory(
     reviewed: &ReviewedFeatureCorpus,
     fixtures: &BTreeMap<String, FixtureIdentity>,
 ) -> Result<(), String> {
-    crate::fixture::validate_scenario_fixture_inventory(reviewed, fixtures)
-        .map_err(|error| error.to_string())
+    crate::fixture::validate_scenario_fixture_inventory(reviewed, fixtures).map_err(|error| error.to_string())
 }
 
 fn execution_inventory_mismatch(
@@ -418,17 +367,9 @@ fn execution_inventory_mismatch(
     expected: &BTreeSet<ScenarioExecutionId>,
     actual: &BTreeSet<ScenarioExecutionId>,
 ) -> String {
-    let missing = expected
-        .difference(actual)
-        .map(ToString::to_string)
-        .collect::<Vec<_>>();
-    let unexpected = actual
-        .difference(expected)
-        .map(ToString::to_string)
-        .collect::<Vec<_>>();
-    format!(
-        "{label} does not match reviewed authority; missing={missing:?}, unexpected={unexpected:?}"
-    )
+    let missing = expected.difference(actual).map(ToString::to_string).collect::<Vec<_>>();
+    let unexpected = actual.difference(expected).map(ToString::to_string).collect::<Vec<_>>();
+    format!("{label} does not match reviewed authority; missing={missing:?}, unexpected={unexpected:?}")
 }
 
 #[cfg(test)]

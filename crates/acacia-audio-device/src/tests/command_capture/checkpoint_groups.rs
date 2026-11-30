@@ -100,11 +100,7 @@ fn command_capture_checkpoint_preserves_group_cancellation_rejection_and_capacit
             let (gate, _) = groups::group(&run);
             run.render(37);
             let cancel = || {
-                if rejected {
-                    gate.reject()
-                } else {
-                    gate.cancel()
-                }
+                if rejected { gate.reject() } else { gate.cancel() }
             };
             if before_capture {
                 cancel();
@@ -137,13 +133,9 @@ fn command_capture_checkpoint_preserves_group_cancellation_rejection_and_capacit
             assert_eq!(
                 group.outcome,
                 if rejected {
-                    RecordedGroupGate::Rejected {
-                        render_frame: frame,
-                    }
+                    RecordedGroupGate::Rejected { render_frame: frame }
                 } else {
-                    RecordedGroupGate::Cancelled {
-                        render_frame: frame,
-                    }
+                    RecordedGroupGate::Cancelled { render_frame: frame }
                 }
             );
         }
@@ -158,12 +150,10 @@ fn command_capture_checkpoint_keeps_scheduled_and_independent_group_gates_separa
         let signal = Arc::new(AtomicBool::new(false));
         let gate = Arc::new(
             GroupStart::new(
-                vec![
-                    acacia_audio_voice::voice::stream::manual::PrimingSignal::new(
-                        Arc::clone(&signal),
-                        None,
-                    ),
-                ],
+                vec![acacia_audio_voice::voice::stream::manual::PrimingSignal::new(
+                    Arc::clone(&signal),
+                    None,
+                )],
                 &acacia_audio_core::AudioMemory::default(),
             )
             .unwrap(),
@@ -179,17 +169,11 @@ fn command_capture_checkpoint_keeps_scheduled_and_independent_group_gates_separa
             })
             .collect();
         run.audio
-            .try_send(AudioCommand::PlayGroup(
-                acacia_audio_mixer::command::VoiceGroup {
-                    _storage: acacia_audio_mixer::command::VoiceGroup::reserve(
-                        2,
-                        &run.audio.memory(),
-                    )
-                    .unwrap(),
-                    commands,
-                    start: gate,
-                },
-            ))
+            .try_send(AudioCommand::PlayGroup(acacia_audio_mixer::command::VoiceGroup {
+                _storage: acacia_audio_mixer::command::VoiceGroup::reserve(2, &run.audio.memory()).unwrap(),
+                commands,
+                start: gate,
+            }))
             .unwrap();
         signals.push(signal);
     }
@@ -232,10 +216,7 @@ fn command_capture_checkpoint_retains_group_outcomes_after_stop_and_live_owner_d
     assert_eq!(saved(&waiting).outcome, RecordedGroupGate::Waiting);
     assert!(matches!(
         saved(&settled).outcome,
-        RecordedGroupGate::Started {
-            render_frame: 56,
-            ..
-        }
+        RecordedGroupGate::Started { render_frame: 56, .. }
     ));
     assert_eq!(replay(waiting, &[13]), expected);
     assert_eq!(replay(settled, &[17]), expected);
@@ -255,18 +236,11 @@ fn command_capture_checkpoint_preserves_unprimed_stream_group_members_across_cap
         .unwrap(),
     );
     run.audio
-        .try_send(AudioCommand::PlayGroup(
-            acacia_audio_mixer::command::VoiceGroup {
-                _storage: acacia_audio_mixer::command::VoiceGroup::reserve(2, &run.audio.memory())
-                    .unwrap(),
-                commands: vec![
-                    Some(groups::oscillator(40, -0.3)),
-                    Some(streams::start(41, stream)),
-                ]
-                .into_boxed_slice(),
-                start: Arc::clone(&gate),
-            },
-        ))
+        .try_send(AudioCommand::PlayGroup(acacia_audio_mixer::command::VoiceGroup {
+            _storage: acacia_audio_mixer::command::VoiceGroup::reserve(2, &run.audio.memory()).unwrap(),
+            commands: vec![Some(groups::oscillator(40, -0.3)), Some(streams::start(41, stream))].into_boxed_slice(),
+            start: Arc::clone(&gate),
+        }))
         .unwrap();
     run.render(17);
     for prime in [false, true] {
@@ -304,15 +278,7 @@ fn command_capture_checkpoint_rejects_missing_or_inconsistent_group_state() {
             0 => state.groups.clear(),
             1 => state.groups[0].id = 0,
             2 => state.groups.push(state.groups[0]),
-            3 => {
-                state
-                    .active
-                    .iter_mut()
-                    .flatten()
-                    .next()
-                    .unwrap()
-                    .group_start = Some(u64::MAX)
-            }
+            3 => state.active.iter_mut().flatten().next().unwrap().group_start = Some(u64::MAX),
             4 => {
                 for voice in state.active.iter_mut().flatten() {
                     voice.group_start = None;

@@ -5,15 +5,10 @@ use super::*;
 
 const HELPER_ACTION: &str = "ACACIA_PACKAGE_REFRESH_HELPER_ACTION";
 const HELPER_PROJECT: &str = "ACACIA_PACKAGE_REFRESH_HELPER_PROJECT";
-const HELPER_TEST: &str =
-    "project::package_manifest_refresh::process_tests::package_refresh_fence_subprocess_helper";
+const HELPER_TEST: &str = "project::package_manifest_refresh::process_tests::package_refresh_fence_subprocess_helper";
 
 fn seed_project(project: &Path) -> Sha256Digest {
-    std::fs::write(
-        project.join("acacia.toml"),
-        b"[project]\nname = \"original\"\n",
-    )
-    .expect("write original manifest");
+    std::fs::write(project.join("acacia.toml"), b"[project]\nname = \"original\"\n").expect("write original manifest");
     let mut write = ProjectImportStore::begin_write(project).expect("begin seed write");
     write
         .registry_mut()
@@ -43,10 +38,8 @@ fn run_helper(project: &Path, action: &str) -> Output {
 fn subprocess_readers_cannot_complete_a_mixed_snapshot_and_writers_are_excluded() {
     let project = tempfile::tempdir().expect("project");
     let original_head = seed_project(project.path());
-    let refresh = PackageManifestRefresh::begin(project.path(), |_| {
-        Ok(b"[project]\nname = \"candidate\"\n".to_vec())
-    })
-    .expect("begin refresh");
+    let refresh = PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\nname = \"candidate\"\n".to_vec()))
+        .expect("begin refresh");
     refresh.publish_candidate().expect("publish candidate");
 
     let read = run_helper(project.path(), "read");
@@ -80,12 +73,9 @@ fn subprocess_readers_cannot_complete_a_mixed_snapshot_and_writers_are_excluded(
 fn subprocesses_fail_closed_between_head_and_manifest_recovery() {
     let project = tempfile::tempdir().expect("project");
     let original_head = seed_project(project.path());
-    let original_manifest =
-        std::fs::read(project.path().join("acacia.toml")).expect("original manifest");
-    let refresh = PackageManifestRefresh::begin(project.path(), |_| {
-        Ok(b"[project]\nname = \"candidate\"\n".to_vec())
-    })
-    .expect("begin refresh");
+    let original_manifest = std::fs::read(project.path().join("acacia.toml")).expect("original manifest");
+    let refresh = PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\nname = \"candidate\"\n".to_vec()))
+        .expect("begin refresh");
     refresh.publish_candidate().expect("publish candidate");
     let mut write = refresh.begin_import_write().expect("begin candidate write");
     write
@@ -101,8 +91,7 @@ fn subprocesses_fail_closed_between_head_and_manifest_recovery() {
     write.commit().expect("publish candidate generation");
     drop(refresh);
 
-    recover_interrupted_with_fault(project.path(), RecoveryFault::RestoreManifest)
-        .expect_err("manifest restore fault");
+    recover_interrupted_with_fault(project.path(), RecoveryFault::RestoreManifest).expect_err("manifest restore fault");
 
     let read = run_helper(project.path(), "read");
     assert_eq!(read.status.code(), Some(42));
@@ -135,8 +124,7 @@ fn package_refresh_fence_subprocess_helper() {
     let Some(action) = std::env::var_os(HELPER_ACTION) else {
         return;
     };
-    let project =
-        PathBuf::from(std::env::var_os(HELPER_PROJECT).expect("package refresh helper project"));
+    let project = PathBuf::from(std::env::var_os(HELPER_PROJECT).expect("package refresh helper project"));
     match action.to_str().expect("UTF-8 package refresh action") {
         "read" => {
             let result = (|| {

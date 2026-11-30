@@ -8,8 +8,8 @@ use std::{fs::OpenOptions, io::Write as _};
 use acacia_validation::EvidenceDigest;
 
 use super::artifact::{
-    ManagedClockArtifact, ManagedExternalFileArtifact, ManagedProducerFileArtifact,
-    ManagedWorkerArtifact, ManagedWorkerCase,
+    ManagedClockArtifact, ManagedExternalFileArtifact, ManagedProducerFileArtifact, ManagedWorkerArtifact,
+    ManagedWorkerCase,
 };
 
 pub(in crate::scenario) const RESULT_FILE: &str = "managed-worker-result.json";
@@ -98,8 +98,8 @@ pub(in crate::scenario) fn read_strict_result(
     expected_case: ManagedWorkerCase,
     expected_clock: ManagedClockArtifact,
 ) -> Result<ManagedWorkerArtifact, String> {
-    let metadata = fs::symlink_metadata(result_path)
-        .map_err(|error| format!("inspect managed worker result: {error}"))?;
+    let metadata =
+        fs::symlink_metadata(result_path).map_err(|error| format!("inspect managed worker result: {error}"))?;
     if metadata.file_type().is_symlink() || !metadata.is_file() {
         return Err("managed worker result must be one regular file".to_owned());
     }
@@ -109,12 +109,11 @@ pub(in crate::scenario) fn read_strict_result(
             metadata.len()
         ));
     }
-    let bytes =
-        fs::read(result_path).map_err(|error| format!("read managed worker result: {error}"))?;
+    let bytes = fs::read(result_path).map_err(|error| format!("read managed worker result: {error}"))?;
     let artifact = serde_json::from_slice::<ManagedWorkerArtifact>(&bytes)
         .map_err(|error| format!("parse managed worker result: {error}"))?;
-    let canonical = serde_json::to_vec(&artifact)
-        .map_err(|error| format!("canonicalize managed worker result: {error}"))?;
+    let canonical =
+        serde_json::to_vec(&artifact).map_err(|error| format!("canonicalize managed worker result: {error}"))?;
     if bytes != canonical {
         return Err("managed worker result is not exact canonical JSON".to_owned());
     }
@@ -124,8 +123,7 @@ pub(in crate::scenario) fn read_strict_result(
 }
 
 fn validate_producer(working_root: &Path, artifact: &ManagedWorkerArtifact) -> Result<(), String> {
-    if artifact.producer.sdk_version.trim() != artifact.producer.sdk_version
-        || artifact.producer.sdk_version.is_empty()
+    if artifact.producer.sdk_version.trim() != artifact.producer.sdk_version || artifact.producer.sdk_version.is_empty()
     {
         return Err("managed producer SDK version is not canonical".to_owned());
     }
@@ -139,14 +137,11 @@ fn validate_producer(working_root: &Path, artifact: &ManagedWorkerArtifact) -> R
     {
         return Err("managed producer SDK path is not canonical absolute".to_owned());
     }
-    let sdk_metadata = fs::symlink_metadata(sdk_path)
-        .map_err(|error| format!("inspect managed SDK path: {error}"))?;
+    let sdk_metadata = fs::symlink_metadata(sdk_path).map_err(|error| format!("inspect managed SDK path: {error}"))?;
     if sdk_metadata.file_type().is_symlink() || !sdk_metadata.is_dir() {
         return Err("managed producer SDK path must be one real directory".to_owned());
     }
-    if sdk_path.file_name().and_then(|name| name.to_str())
-        != Some(artifact.producer.sdk_version.as_str())
-    {
+    if sdk_path.file_name().and_then(|name| name.to_str()) != Some(artifact.producer.sdk_version.as_str()) {
         return Err("managed producer SDK path/version do not match".to_owned());
     }
     if artifact.producer.hostfxr_version.trim() != artifact.producer.hostfxr_version
@@ -165,14 +160,12 @@ fn validate_producer(working_root: &Path, artifact: &ManagedWorkerArtifact) -> R
     {
         return Err("managed producer runtime path is not canonical absolute".to_owned());
     }
-    let runtime_metadata = fs::symlink_metadata(runtime_path)
-        .map_err(|error| format!("inspect managed runtime path: {error}"))?;
+    let runtime_metadata =
+        fs::symlink_metadata(runtime_path).map_err(|error| format!("inspect managed runtime path: {error}"))?;
     if runtime_metadata.file_type().is_symlink() || !runtime_metadata.is_dir() {
         return Err("managed producer runtime path must be one real directory".to_owned());
     }
-    if runtime_path.file_name().and_then(|name| name.to_str())
-        != Some(artifact.producer.runtime_version.as_str())
-    {
+    if runtime_path.file_name().and_then(|name| name.to_str()) != Some(artifact.producer.runtime_version.as_str()) {
         return Err("managed producer runtime path/version do not match".to_owned());
     }
     let expected_anchors = [
@@ -190,12 +183,7 @@ fn validate_producer(working_root: &Path, artifact: &ManagedWorkerArtifact) -> R
             expected_anchors.len()
         ));
     }
-    for (anchor, expected_name) in artifact
-        .producer
-        .toolchain_files
-        .iter()
-        .zip(expected_anchors)
-    {
+    for (anchor, expected_name) in artifact.producer.toolchain_files.iter().zip(expected_anchors) {
         validate_external_file(anchor, "dotnet SDK anchor")?;
         let anchor_path = Path::new(&anchor.path);
         let expected_parent = if matches!(expected_name, "dotnet.dll" | "MSBuild.dll" | "csc.dll") {
@@ -238,8 +226,7 @@ fn validate_producer(working_root: &Path, artifact: &ManagedWorkerArtifact) -> R
             PRODUCER_FILES.len()
         ));
     }
-    for (file, (expected_role, expected_path)) in artifact.producer.files.iter().zip(PRODUCER_FILES)
-    {
+    for (file, (expected_role, expected_path)) in artifact.producer.files.iter().zip(PRODUCER_FILES) {
         if file.role != *expected_role || file.path != *expected_path {
             return Err(format!(
                 "managed producer file {:?} is not reviewed role/path {expected_role:?}/{expected_path:?}",
@@ -281,10 +268,7 @@ const fn coreclr_library_name() -> &'static str {
     }
 }
 
-fn validate_producer_file(
-    working_root: &Path,
-    artifact: &ManagedProducerFileArtifact,
-) -> Result<(), String> {
+fn validate_producer_file(working_root: &Path, artifact: &ManagedProducerFileArtifact) -> Result<(), String> {
     let path = strict_relative_path(&artifact.path)?;
     let absolute = working_root.join(&path);
     let metadata = fs::symlink_metadata(&absolute)
@@ -303,8 +287,7 @@ fn validate_producer_file(
             artifact.byte_length
         ));
     }
-    let bytes = fs::read(&absolute)
-        .map_err(|error| format!("read managed producer `{}`: {error}", artifact.role))?;
+    let bytes = fs::read(&absolute).map_err(|error| format!("read managed producer `{}`: {error}", artifact.role))?;
     let actual = EvidenceDigest::from_bytes(&bytes);
     if actual != artifact.digest {
         return Err(format!(
@@ -315,10 +298,7 @@ fn validate_producer_file(
     Ok(())
 }
 
-fn validate_external_file(
-    artifact: &ManagedExternalFileArtifact,
-    label: &str,
-) -> Result<(), String> {
+fn validate_external_file(artifact: &ManagedExternalFileArtifact, label: &str) -> Result<(), String> {
     let path = Path::new(&artifact.path);
     if !path.is_absolute()
         || path
@@ -328,8 +308,7 @@ fn validate_external_file(
     {
         return Err(format!("{label} path is not canonical absolute"));
     }
-    let metadata =
-        fs::symlink_metadata(path).map_err(|error| format!("inspect {label}: {error}"))?;
+    let metadata = fs::symlink_metadata(path).map_err(|error| format!("inspect {label}: {error}"))?;
     if metadata.file_type().is_symlink() || !metadata.is_file() {
         return Err(format!("{label} must be one regular file"));
     }
@@ -340,14 +319,9 @@ fn validate_external_file(
             artifact.byte_length
         ));
     }
-    let digest = EvidenceDigest::from_bytes(
-        &fs::read(path).map_err(|error| format!("read {label}: {error}"))?,
-    );
+    let digest = EvidenceDigest::from_bytes(&fs::read(path).map_err(|error| format!("read {label}: {error}"))?);
     if digest != artifact.digest {
-        return Err(format!(
-            "{label} digest {digest} does not match {}",
-            artifact.digest
-        ));
+        return Err(format!("{label} digest {digest} does not match {}", artifact.digest));
     }
     Ok(())
 }
@@ -362,29 +336,20 @@ fn strict_relative_path(value: &str) -> Result<PathBuf, String> {
             .components()
             .any(|component| !matches!(component, Component::Normal(_)))
     {
-        return Err(format!(
-            "managed producer path `{value}` is not a strict relative path"
-        ));
+        return Err(format!("managed producer path `{value}` is not a strict relative path"));
     }
     Ok(path.to_owned())
 }
 
 #[cfg(test)]
 pub(in crate::scenario) fn worker_paths() -> (PathBuf, PathBuf, ManagedClockArtifact) {
-    let root = PathBuf::from(
-        std::env::var_os(WORKER_ROOT_ENV).expect("managed child requires its isolated root"),
-    );
-    let result = PathBuf::from(
-        std::env::var_os(WORKER_RESULT_ENV).expect("managed child requires its result path"),
-    );
-    let root = root
-        .canonicalize()
-        .expect("managed child root must canonicalize");
+    let root = PathBuf::from(std::env::var_os(WORKER_ROOT_ENV).expect("managed child requires its isolated root"));
+    let result = PathBuf::from(std::env::var_os(WORKER_RESULT_ENV).expect("managed child requires its result path"));
+    let root = root.canonicalize().expect("managed child root must canonicalize");
     assert_eq!(result, root.join(RESULT_FILE));
     assert!(!result.exists());
     let clock = ManagedClockArtifact::parse_environment_value(
-        &std::env::var(MANAGED_CLOCK_ENV)
-            .expect("managed child requires its installed clock control"),
+        &std::env::var(MANAGED_CLOCK_ENV).expect("managed child requires its installed clock control"),
     )
     .expect("managed child clock control must be canonical");
     (root, result, clock)
@@ -401,10 +366,8 @@ pub(in crate::scenario) fn publish_worker_result(path: &Path, artifact: &Managed
         .write(true)
         .open(&temporary)
         .expect("create managed worker temporary result");
-    file.write_all(&bytes)
-        .expect("write managed worker temporary result");
-    file.sync_all()
-        .expect("sync managed worker temporary result");
+    file.write_all(&bytes).expect("write managed worker temporary result");
+    file.sync_all().expect("sync managed worker temporary result");
     drop(file);
     fs::rename(&temporary, path).expect("publish managed worker result atomically");
 }

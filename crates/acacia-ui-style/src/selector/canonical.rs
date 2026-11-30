@@ -97,15 +97,13 @@ pub(super) enum NthKind {
 impl CanonicalSelector {
     pub(crate) fn reads_structure(&self) -> bool {
         self.compounds.iter().any(|compound| {
-            matches!(
-                compound.relation,
-                Some(Relation::NextSibling | Relation::LaterSibling)
-            ) || compound.simple.iter().any(|simple| match simple {
-                Simple::Root | Simple::Scope | Simple::Empty | Simple::Nth { .. } => true,
-                Simple::State(PseudoClass::FirstChild | PseudoClass::LastChild) => true,
-                Simple::Not(selectors) => selectors.iter().any(Self::reads_structure),
-                _ => false,
-            })
+            matches!(compound.relation, Some(Relation::NextSibling | Relation::LaterSibling))
+                || compound.simple.iter().any(|simple| match simple {
+                    Simple::Root | Simple::Scope | Simple::Empty | Simple::Nth { .. } => true,
+                    Simple::State(PseudoClass::FirstChild | PseudoClass::LastChild) => true,
+                    Simple::Not(selectors) => selectors.iter().any(Self::reads_structure),
+                    _ => false,
+                })
         })
     }
 
@@ -133,34 +131,25 @@ impl CanonicalSelector {
             })
     }
 
-    pub(super) fn new(
-        compounds: Vec<Compound>,
-        pseudo: Option<PseudoElement>,
-    ) -> Result<Self, &'static str> {
+    pub(super) fn new(compounds: Vec<Compound>, pseudo: Option<PseudoElement>) -> Result<Self, &'static str> {
         if compounds.is_empty() {
             return Err("empty selector");
         }
         let mut specificity = u32::from(pseudo.is_some());
         for (index, compound) in compounds.iter().enumerate() {
-            if compound.simple.is_empty()
-                || compound.relation.is_some() != (index + 1 < compounds.len())
-            {
+            if compound.simple.is_empty() || compound.relation.is_some() != (index + 1 < compounds.len()) {
                 return Err("invalid selector compound");
             }
             for simple in &compound.simple {
                 let value = match simple {
-                    Simple::Type(name) | Simple::Id(name) | Simple::Class(name)
-                        if name.is_empty() =>
-                    {
+                    Simple::Type(name) | Simple::Id(name) | Simple::Class(name) if name.is_empty() => {
                         return Err("empty selector name");
                     }
                     Simple::Type(_) => 1,
                     Simple::Id(_) => 1 << 20,
                     Simple::Universal | Simple::AnyNamespace | Simple::NoNamespace => 0,
                     Simple::Not(nested) => {
-                        if nested.is_empty()
-                            || nested.iter().any(|selector| selector.pseudo.is_some())
-                        {
+                        if nested.is_empty() || nested.iter().any(|selector| selector.pseudo.is_some()) {
                             return Err("invalid negation");
                         }
                         nested.iter().map(Self::specificity).max().unwrap_or(0)
@@ -188,15 +177,7 @@ impl CanonicalSelector {
     /// holding one class and no pseudo-element, as `.keyword` is.
     pub(crate) fn bare_class(&self) -> Option<&str> {
         match (self.compounds.as_slice(), self.pseudo) {
-            (
-                [
-                    Compound {
-                        simple,
-                        relation: None,
-                    },
-                ],
-                None,
-            ) => match simple.as_slice() {
+            ([Compound { simple, relation: None }], None) => match simple.as_slice() {
                 [Simple::Class(class)] => Some(class),
                 _ => None,
             },
@@ -211,9 +192,7 @@ impl CanonicalSelector {
     pub(crate) fn collect_custom_states(&self, states: &mut Vec<UiStateId>) {
         for simple in self.compounds.iter().flat_map(|compound| &compound.simple) {
             match simple {
-                Simple::State(PseudoClass::State(state)) if !states.contains(state) => {
-                    states.push(*state)
-                }
+                Simple::State(PseudoClass::State(state)) if !states.contains(state) => states.push(*state),
                 Simple::Not(nested) => {
                     for selector in nested {
                         selector.collect_custom_states(states);

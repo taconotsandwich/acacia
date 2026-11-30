@@ -8,10 +8,7 @@ use crate::Sha256Digest;
 /// The .NET runtime and the verified assemblies a worker hosts managed
 /// importers from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    try_from = "ManagedImporterRuntimeFields",
-    into = "ManagedImporterRuntimeFields"
-)]
+#[serde(try_from = "ManagedImporterRuntimeFields", into = "ManagedImporterRuntimeFields")]
 pub struct ManagedImporterRuntime {
     hostfxr_path: String,
     editor_assembly_dir: String,
@@ -81,11 +78,7 @@ impl TryFrom<ManagedImporterRuntimeFields> for ManagedImporterRuntime {
     type Error = ManagedImporterRuntimeError;
 
     fn try_from(fields: ManagedImporterRuntimeFields) -> Result<Self, Self::Error> {
-        Self::new(
-            fields.hostfxr_path,
-            fields.editor_assembly_dir,
-            fields.assemblies,
-        )
+        Self::new(fields.hostfxr_path, fields.editor_assembly_dir, fields.assemblies)
     }
 }
 
@@ -102,10 +95,7 @@ impl From<ManagedImporterRuntime> for ManagedImporterRuntimeFields {
 /// A managed assembly whose declared importers the worker loads, pinned to
 /// the digest the worker verifies before loading it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    try_from = "ManagedImporterAssemblyFields",
-    into = "ManagedImporterAssemblyFields"
-)]
+#[serde(try_from = "ManagedImporterAssemblyFields", into = "ManagedImporterAssemblyFields")]
 pub struct ManagedImporterAssembly {
     assembly_path: String,
     sha256: Sha256Digest,
@@ -119,16 +109,10 @@ struct ManagedImporterAssemblyFields {
 }
 
 impl ManagedImporterAssembly {
-    pub fn new(
-        assembly_path: impl Into<String>,
-        sha256: Sha256Digest,
-    ) -> Result<Self, ManagedImporterRuntimeError> {
+    pub fn new(assembly_path: impl Into<String>, sha256: Sha256Digest) -> Result<Self, ManagedImporterRuntimeError> {
         let assembly_path = assembly_path.into();
         validate_path(&assembly_path)?;
-        Ok(Self {
-            assembly_path,
-            sha256,
-        })
+        Ok(Self { assembly_path, sha256 })
     }
 
     pub fn assembly_path(&self) -> &str {
@@ -172,9 +156,7 @@ pub enum ManagedImporterRuntimeError {
     MalformedPath { path: String },
     #[error("managed importer runtime declares no assemblies")]
     NoAssemblies,
-    #[error(
-        "managed importer assemblies must be strictly sorted by path; `{previous}` precedes `{current}`"
-    )]
+    #[error("managed importer assemblies must be strictly sorted by path; `{previous}` precedes `{current}`")]
     UnsortedAssemblies { previous: String, current: String },
     #[error("managed importer assembly digest {sha256} is listed more than once")]
     DuplicateAssemblyDigest { sha256: Sha256Digest },

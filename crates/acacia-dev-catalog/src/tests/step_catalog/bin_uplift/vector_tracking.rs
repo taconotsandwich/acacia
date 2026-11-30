@@ -36,10 +36,9 @@ impl Collector {
 
     pub(super) fn vector(&self, expression: &Expr) -> Option<Vector> {
         match expression {
-            Expr::Path(path) if path.path.segments.len() == 1 => self
-                .vectors
-                .get(&path.path.segments[0].ident.to_string())
-                .cloned(),
+            Expr::Path(path) if path.path.segments.len() == 1 => {
+                self.vectors.get(&path.path.segments[0].ident.to_string()).cloned()
+            }
             Expr::Paren(value) => self.vector(&value.expr),
             Expr::Group(value) => self.vector(&value.expr),
             Expr::MethodCall(collect) if collect.method == "collect" && collect.args.is_empty() => {
@@ -51,8 +50,7 @@ impl Collector {
                     return None;
                 }
                 let vec = &ty.path.segments[0];
-                if vec.ident != "Vec" || !matches!(vec.arguments, PathArguments::AngleBracketed(_))
-                {
+                if vec.ident != "Vec" || !matches!(vec.arguments, PathArguments::AngleBracketed(_)) {
                     return None;
                 }
                 let Expr::MethodCall(skip) = &*collect.receiver else {
@@ -69,15 +67,12 @@ impl Collector {
 
     pub(super) fn first_argument(&self, expression: &Expr) -> Option<Argument> {
         match expression {
-            Expr::Path(path) if path.path.segments.len() == 1 => self
-                .arguments
-                .get(&path.path.segments[0].ident.to_string())
-                .cloned(),
+            Expr::Path(path) if path.path.segments.len() == 1 => {
+                self.arguments.get(&path.path.segments[0].ident.to_string()).cloned()
+            }
             Expr::Paren(value) => self.first_argument(&value.expr),
             Expr::Group(value) => self.first_argument(&value.expr),
-            Expr::Reference(value) if value.mutability.is_none() => {
-                self.first_argument(&value.expr)
-            }
+            Expr::Reference(value) if value.mutability.is_none() => self.first_argument(&value.expr),
             Expr::MethodCall(call) => {
                 if call.method == "map" && call.args.len() == 1 {
                     if let Expr::Path(converter) = call.args.first()?
@@ -149,12 +144,10 @@ fn argv_path(expression: &Expr) -> Option<Vec<String>> {
 pub(super) fn binding(pattern: &Pat) -> Option<&syn::PatIdent> {
     match pattern {
         Pat::Ident(binding) => Some(binding),
-        Pat::TupleStruct(some) if some.path.is_ident("Some") && some.elems.len() == 1 => {
-            match &some.elems[0] {
-                Pat::Ident(binding) => Some(binding),
-                _ => None,
-            }
-        }
+        Pat::TupleStruct(some) if some.path.is_ident("Some") && some.elems.len() == 1 => match &some.elems[0] {
+            Pat::Ident(binding) => Some(binding),
+            _ => None,
+        },
         _ => None,
     }
 }

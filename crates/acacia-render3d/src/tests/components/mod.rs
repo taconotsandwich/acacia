@@ -67,8 +67,5 @@ fn component_names_match_3d_public_api() {
 
 #[test]
 fn billboard_indices_expand_per_quad() {
-    assert_eq!(
-        billboard_indices(2),
-        vec![0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4]
-    );
+    assert_eq!(billboard_indices(2), vec![0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4]);
 }

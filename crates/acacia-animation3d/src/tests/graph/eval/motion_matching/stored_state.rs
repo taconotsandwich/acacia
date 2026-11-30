@@ -39,11 +39,7 @@ fn stored(instance: &GraphInstance) -> (u16, f32, u16) {
 fn store(instance: &mut GraphInstance, (clip, cursor, countdown): (u16, f32, u16)) {
     write_u16(&mut instance.state, MOTION_MATCH_CLIP_OFFSET, clip);
     write_f32(&mut instance.state, MOTION_MATCH_CURSOR_OFFSET, cursor);
-    write_u16(
-        &mut instance.state,
-        MOTION_MATCH_QUERY_COUNTER_OFFSET,
-        countdown,
-    );
+    write_u16(&mut instance.state, MOTION_MATCH_QUERY_COUNTER_OFFSET, countdown);
 }
 
 /// The baked frame time nearest the middle of `clip`.
@@ -210,11 +206,7 @@ fn a_clip_that_fails_to_sample_keeps_its_selection_and_countdown() {
             if evaluation < 4 {
                 // The selected cursor stays put, as a failing `SampleClip` does.
                 // An asynchronous query answers only at the next boundary.
-                let selected = if async_queries {
-                    (WALK, 0.0)
-                } else {
-                    (STRAFE, time)
-                };
+                let selected = if async_queries { (WALK, 0.0) } else { (STRAFE, time) };
                 assert_eq!((clip, cursor), selected, "async {async_queries}");
             }
         }

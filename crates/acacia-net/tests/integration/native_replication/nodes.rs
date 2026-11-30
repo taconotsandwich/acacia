@@ -62,12 +62,7 @@ fn replicated_nodes_hydrate_new_reserved_and_shared_entities_before_scripts() {
             }
             assert_eq!(target.world.alive_count(), 1);
             assert!(target.world.get_component::<NodeMarker>(replica).is_some());
-            assert!(
-                target
-                    .world
-                    .get_component::<GlobalTransform2D>(replica)
-                    .is_some()
-            );
+            assert!(target.world.get_component::<GlobalTransform2D>(replica).is_some());
             assert_eq!(
                 acacia_node::node_dimension(&target.world, replica),
                 Some(NodeDimension::D2)
@@ -112,18 +107,8 @@ fn conflicting_node_dimension_rejects_the_whole_snapshot_without_mutation() {
         acacia_node::node_dimension(&target.world, existing),
         Some(NodeDimension::General)
     );
-    assert!(
-        target
-            .world
-            .get_component::<LocalTransform2D>(existing)
-            .is_none()
-    );
-    assert!(
-        target
-            .world
-            .get_component::<PendingScriptFields>(existing)
-            .is_none()
-    );
+    assert!(target.world.get_component::<LocalTransform2D>(existing).is_none());
+    assert!(target.world.get_component::<PendingScriptFields>(existing).is_none());
     assert_eq!(
         target
             .world

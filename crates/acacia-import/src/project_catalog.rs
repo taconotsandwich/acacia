@@ -2,9 +2,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{AssetKey, ImportRole, ImportTarget};
 use acacia_import_protocol::{
-    ImportFailure, ImportFailureKind, ImportFailurePhase, ManagedImporterRuntime,
-    NativeImporterArtifact, NativeImporterHostRole, WorkerInitialization,
-    WorkerInitializationError,
+    ImportFailure, ImportFailureKind, ImportFailurePhase, ManagedImporterRuntime, NativeImporterArtifact,
+    NativeImporterHostRole, WorkerInitialization, WorkerInitializationError,
 };
 use acacia_project::{
     manifest::{ManifestError, ProjectManifest},
@@ -41,9 +40,7 @@ enum ProjectImporterCatalogError {
     #[error("failed to resolve the project import worker: {0}")]
     ResolveWorker(String),
 
-    #[error(
-        "native importer host role `{host_role}` does not match import target role `{target_role}`"
-    )]
+    #[error("native importer host role `{host_role}` does not match import target role `{target_role}`")]
     PluginRoleTargetMismatch {
         host_role: &'static str,
         target_role: &'static str,
@@ -112,8 +109,7 @@ fn build_project_importer_registry(
         None => resolve_worker_executable(),
     }
     .map_err(|error| ProjectImporterCatalogError::ResolveWorker(error.to_string()))?;
-    ImporterRegistry::start_worker(&executable, &initialization, control.clone())
-        .map_err(Into::into)
+    ImporterRegistry::start_worker(&executable, &initialization, control.clone()).map_err(Into::into)
 }
 
 fn project_worker_initialization(
@@ -126,10 +122,9 @@ fn project_worker_initialization(
     validate_host_role(role, target)?;
     let manifest = ProjectManifest::load(project_dir)?;
     let engine_packages = manifest.resolve_engine_packages()?.enabled().to_vec();
-    let host_artifacts =
-        prepare_host_importer_artifacts(project_dir, &manifest, role, control.deadline, &|| {
-            control.canceled.load(std::sync::atomic::Ordering::Acquire)
-        })?;
+    let host_artifacts = prepare_host_importer_artifacts(project_dir, &manifest, role, control.deadline, &|| {
+        control.canceled.load(std::sync::atomic::Ordering::Acquire)
+    })?;
     let artifact_role = match role {
         HostPluginRole::Client => NativeImporterHostRole::Client,
         HostPluginRole::Server => NativeImporterHostRole::Server,
@@ -137,12 +132,14 @@ fn project_worker_initialization(
     let mut native_importers = host_artifacts
         .into_iter()
         .map(|artifact| {
-            let library_path = artifact.path.to_str().ok_or_else(|| {
-                ProjectImporterCatalogError::NonUtf8ArtifactPath {
-                    artifact_key: artifact.key.clone(),
-                    path: artifact.path.clone(),
-                }
-            })?;
+            let library_path =
+                artifact
+                    .path
+                    .to_str()
+                    .ok_or_else(|| ProjectImporterCatalogError::NonUtf8ArtifactPath {
+                        artifact_key: artifact.key.clone(),
+                        path: artifact.path.clone(),
+                    })?;
             NativeImporterArtifact::new(
                 artifact.key.clone(),
                 artifact.package_name,
@@ -192,10 +189,7 @@ fn script_crates_below_assets(project_dir: &Path, manifest: &ProjectManifest) ->
         .collect()
 }
 
-fn validate_host_role(
-    host_role: HostPluginRole,
-    target: &ImportTarget,
-) -> Result<(), ProjectImporterCatalogError> {
+fn validate_host_role(host_role: HostPluginRole, target: &ImportTarget) -> Result<(), ProjectImporterCatalogError> {
     let matches = match host_role {
         HostPluginRole::Client => {
             matches!(target.role(), ImportRole::Editor | ImportRole::Client)

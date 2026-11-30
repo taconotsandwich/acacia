@@ -71,17 +71,10 @@ fn workload_rejects_a_decoder_failure_after_successful_playback() {
             break update;
         }
         assert_playback_healthy(&session, &update);
-        assert!(
-            Instant::now() < deadline,
-            "late decoder failure did not arrive"
-        );
+        assert!(Instant::now() < deadline, "late decoder failure did not arrive");
         std::thread::yield_now();
     };
-    assert_eq!(
-        session.readiness(),
-        Readiness::Ready,
-        "asset itself is still loaded"
-    );
+    assert_eq!(session.readiness(), Readiness::Ready, "asset itself is still loaded");
     assert!(
         failed
             .events

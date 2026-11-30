@@ -56,10 +56,7 @@ fn active_routes_invalidate_devices_and_wake_owners_even_when_notices_coalesce()
     let inner = session.inner.lock().unwrap();
     assert_eq!(inner.notices.len(), 1);
     assert_eq!(inner.last_change.reason, AudioSessionReason::RouteChanged);
-    assert_eq!(
-        inner.last_change.recovery,
-        AudioSessionRecovery::NotAttempted
-    );
+    assert_eq!(inner.last_change.recovery, AudioSessionRecovery::NotAttempted);
 }
 
 #[test]

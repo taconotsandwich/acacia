@@ -1,11 +1,8 @@
 use glam::Vec3;
 
-use crate::cloth_data::{
-    CapsuleColliderDef, ClothData, ClothParticle, DistanceConstraint, SphereColliderDef,
-};
+use crate::cloth_data::{CapsuleColliderDef, ClothData, ClothParticle, DistanceConstraint, SphereColliderDef};
 use crate::collision::{
-    ContactParams, ContactProjection, solve_capsule_collisions_recording,
-    solve_sphere_collisions_recording,
+    ContactParams, ContactProjection, solve_capsule_collisions_recording, solve_sphere_collisions_recording,
 };
 use crate::self_collision::solve_self_collisions;
 
@@ -24,26 +21,15 @@ mod bend;
 pub fn simulate(cloth: &mut ClothData, dt: f32) {
     let substeps = cloth.solver_frequency.max(1);
     let sub_dt = dt / substeps as f32;
-    let capsule_velocities = capsule_collider_velocities(
-        &cloth.resolved_capsules,
-        &cloth.previous_resolved_capsules,
-        dt,
-    );
-    let sphere_velocities = sphere_collider_velocities(
-        &cloth.resolved_spheres,
-        &cloth.previous_resolved_spheres,
-        dt,
-    );
+    let capsule_velocities =
+        capsule_collider_velocities(&cloth.resolved_capsules, &cloth.previous_resolved_capsules, dt);
+    let sphere_velocities = sphere_collider_velocities(&cloth.resolved_spheres, &cloth.previous_resolved_spheres, dt);
     let mut capsule_contacts = Vec::new();
     let mut sphere_contacts = Vec::new();
 
     for _ in 0..substeps {
         // 1. Apply external forces
-        let accel = if cloth.use_gravity {
-            cloth.gravity
-        } else {
-            Vec3::ZERO
-        } + cloth.external_acceleration;
+        let accel = if cloth.use_gravity { cloth.gravity } else { Vec3::ZERO } + cloth.external_acceleration;
 
         for p in &mut cloth.particles {
             if p.inv_mass == 0.0 {
@@ -63,11 +49,7 @@ pub fn simulate(cloth: &mut ClothData, dt: f32) {
         );
 
         // 3. Solve bend constraints
-        solve_bend_constraints(
-            &mut cloth.particles,
-            &cloth.bend_constraints,
-            cloth.bend_stiffness,
-        );
+        solve_bend_constraints(&mut cloth.particles, &cloth.bend_constraints, cloth.bend_stiffness);
 
         // 4. Solve contacts. The cloth meets itself first, so a body collider
         //    gets the last word on being penetrated.
@@ -105,11 +87,7 @@ pub fn simulate(cloth: &mut ClothData, dt: f32) {
     }
 }
 
-fn capsule_collider_velocities(
-    current: &[CapsuleColliderDef],
-    previous: &[CapsuleColliderDef],
-    dt: f32,
-) -> Vec<Vec3> {
+fn capsule_collider_velocities(current: &[CapsuleColliderDef], previous: &[CapsuleColliderDef], dt: f32) -> Vec<Vec3> {
     if dt <= 1e-7 || current.len() != previous.len() {
         return vec![Vec3::ZERO; current.len()];
     }
@@ -117,17 +95,11 @@ fn capsule_collider_velocities(
     current
         .iter()
         .zip(previous)
-        .map(|(current, previous)| {
-            ((current.start - previous.start) + (current.end - previous.end)) * scale
-        })
+        .map(|(current, previous)| ((current.start - previous.start) + (current.end - previous.end)) * scale)
         .collect()
 }
 
-fn sphere_collider_velocities(
-    current: &[SphereColliderDef],
-    previous: &[SphereColliderDef],
-    dt: f32,
-) -> Vec<Vec3> {
+fn sphere_collider_velocities(current: &[SphereColliderDef], previous: &[SphereColliderDef], dt: f32) -> Vec<Vec3> {
     if dt <= 1e-7 || current.len() != previous.len() {
         return vec![Vec3::ZERO; current.len()];
     }
@@ -159,11 +131,7 @@ fn clamp_contact_velocities(
 /// For each constraint, moves the two particles toward their rest distance,
 /// weighted by their inverse masses. Pinned particles (inv_mass = 0) are
 /// not moved.
-fn solve_distance_constraints(
-    particles: &mut [ClothParticle],
-    constraints: &[DistanceConstraint],
-    stiffness: f32,
-) {
+fn solve_distance_constraints(particles: &mut [ClothParticle], constraints: &[DistanceConstraint], stiffness: f32) {
     if stiffness < 1e-7 {
         return;
     }

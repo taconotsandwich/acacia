@@ -55,9 +55,7 @@ mod enable;
 mod exports;
 pub use enable::{acacia_component_get_enabled, acacia_component_set_enabled};
 
-pub use exports::{
-    acacia_component_at, acacia_component_count, acacia_component_exists, acacia_component_first,
-};
+pub use exports::{acacia_component_at, acacia_component_count, acacia_component_exists, acacia_component_first};
 
 fn resolve_component(
     world: &acacia_ecs::world::World,
@@ -71,11 +69,7 @@ fn resolve_component(
             .find_map(|probe| probe(world, entity, kind))
     })
 }
-pub fn managed_component_exists(
-    world: &acacia_ecs::World,
-    entity: acacia_core::Entity,
-    kind: u32,
-) -> Option<bool> {
+pub fn managed_component_exists(world: &acacia_ecs::World, entity: acacia_core::Entity, kind: u32) -> Option<bool> {
     resolve_component(world, entity, kind).map(|(_, exists)| exists)
 }
 
@@ -132,14 +126,10 @@ pub fn managed_component_at(
 #[path = "../tests/ffi/component_probe/mod.rs"]
 mod tests;
 
-pub type ComponentProbe = fn(
-    &acacia_ecs::World,
-    acacia_core::Entity,
-    u32,
-) -> Option<(acacia_core::ComponentTypeId, bool)>;
+pub type ComponentProbe =
+    fn(&acacia_ecs::World, acacia_core::Entity, u32) -> Option<(acacia_core::ComponentTypeId, bool)>;
 
-static PROBES: crate::package_hooks::Registry<ComponentProbe> =
-    crate::package_hooks::Registry::new();
+static PROBES: crate::package_hooks::Registry<ComponentProbe> = crate::package_hooks::Registry::new();
 
 pub fn register_component_probe<Owner: 'static>(probe: ComponentProbe) {
     PROBES.register::<Owner>(probe);

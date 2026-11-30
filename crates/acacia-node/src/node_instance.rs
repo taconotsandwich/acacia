@@ -12,12 +12,7 @@ pub use normalize::*;
 pub use script_references::*;
 pub use types::*;
 
-#[cfg(all(
-    test,
-    feature = "std",
-    feature = "dimension-2d",
-    feature = "dimension-3d"
-))]
+#[cfg(all(test, feature = "std", feature = "dimension-2d", feature = "dimension-3d"))]
 #[path = "tests/node_instance/dimension_tests/mod.rs"]
 mod dimension_tests;
 #[cfg(all(test, feature = "std"))]

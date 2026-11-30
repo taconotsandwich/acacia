@@ -22,10 +22,7 @@ const COMPONENT_DOCUMENT: &str = concat!(
 );
 
 /// The inspector rows for `markup` with `element_id` selected.
-fn authoring_rows(
-    markup: &str,
-    element_id: &str,
-) -> Vec<acacia_editor::presentation::inspector::InspectorRow> {
+fn authoring_rows(markup: &str, element_id: &str) -> Vec<acacia_editor::presentation::inspector::InspectorRow> {
     let temp = tempfile::tempdir().unwrap();
     let document_path = temp.path().join("assets/ui/hud.html");
     std::fs::create_dir_all(document_path.parent().unwrap()).unwrap();
@@ -48,9 +45,7 @@ fn authoring_rows(
 }
 
 /// The name and value of every row the authoring group owns.
-fn authoring_pairs(
-    rows: &[acacia_editor::presentation::inspector::InspectorRow],
-) -> Vec<(String, String)> {
+fn authoring_pairs(rows: &[acacia_editor::presentation::inspector::InspectorRow]) -> Vec<(String, String)> {
     rows.iter()
         .filter(|row| row.group.as_str() == "UI Authoring")
         .map(|row| (row.name.to_string(), row.value.to_string()))
@@ -123,9 +118,10 @@ fn a_use_site_reads_every_slot_and_what_supplies_it() {
         pairs.contains(&("Slot footer".to_string(), "filled here".to_string())),
         "the named slot is filled by this site's own fill: {pairs:?}"
     );
-    for row in rows.iter().filter(|row| {
-        row.group.as_str() == "UI Authoring" && row.name.as_str().starts_with("Slot ")
-    }) {
+    for row in rows
+        .iter()
+        .filter(|row| row.group.as_str() == "UI Authoring" && row.name.as_str().starts_with("Slot "))
+    {
         assert!(
             !row.editable,
             "a slot is filled by writing content, not by editing a field"
@@ -148,10 +144,7 @@ fn the_elements_this_build_declares_are_reported_from_the_manifest() {
     let templated = declared.iter().filter(|element| element.templated).count();
 
     assert!(
-        pairs.contains(&(
-            "Elements".to_string(),
-            format!("{} declared", declared.len())
-        )),
+        pairs.contains(&("Elements".to_string(), format!("{} declared", declared.len()))),
         "the manifest decides how many elements are offered: {pairs:?}"
     );
     assert!(
@@ -212,11 +205,9 @@ fn an_element_offers_every_binding_the_compiler_says_it_can_carry() {
         .map(|(name, _)| name)
         .collect::<Vec<_>>();
 
-    let description = crate::ui_document::describe(None, COMPONENT_DOCUMENT)
-        .expect("the document compiles against this build");
-    let element = description
-        .element_by_identity("foot")
-        .expect("the label is described");
+    let description =
+        crate::ui_document::describe(None, COMPONENT_DOCUMENT).expect("the document compiles against this build");
+    let element = description.element_by_identity("foot").expect("the label is described");
     assert!(
         !element.bindable().is_empty(),
         "a label carries bindings for this test to be about anything"
@@ -252,15 +243,11 @@ fn a_selection_binding_reads_as_the_collection_keys_it_drives() {
         .collect::<Vec<_>>();
 
     assert!(
-        names
-            .iter()
-            .any(|i: &String| i == "Selected Keys (collection keys)"),
+        names.iter().any(|i: &String| i == "Selected Keys (collection keys)"),
         "declaring a multiple selection is what offers the keyed binding: {names:?}"
     );
     assert!(
-        !names
-            .iter()
-            .any(|i: &String| i == "Selected Key (collection key)"),
+        !names.iter().any(|i: &String| i == "Selected Key (collection key)"),
         "the single-keyed binding belongs to a single selection: {names:?}"
     );
 }

@@ -56,8 +56,7 @@ pub struct EditorServiceInputs {
 pub struct EditorServices {
     pub(crate) agentic_board: std::sync::Arc<crate::agentic::Board>,
     #[cfg(test)]
-    pub(crate) agentic_test_provider:
-        RefCell<Option<Rc<dyn acacia_scripting_tools::AgenticProvider>>>,
+    pub(crate) agentic_test_provider: RefCell<Option<Rc<dyn acacia_scripting_tools::AgenticProvider>>>,
     pub(crate) agentic_jobs: RefCell<crate::agentic::jobs::Jobs>,
     pub(crate) agentic_pumping: Cell<bool>,
     pub(crate) agentic_project: RefCell<Option<PathBuf>>,
@@ -92,9 +91,8 @@ pub struct EditorServices {
     /// The package editors the running linked session was started with.
     linked_plugins: RefCell<std::collections::BTreeSet<String>>,
     /// The windows each Rust provider had when a reload retired it.
-    rust_window_reload: RefCell<
-        std::collections::BTreeMap<crate::managed_editor::ExtensionProvider, serde_json::Value>,
-    >,
+    rust_window_reload:
+        RefCell<std::collections::BTreeMap<crate::managed_editor::ExtensionProvider, serde_json::Value>>,
     rust_window_storage: RefCell<rust_extensions::persistence::RustWindowStorage>,
     extension_windows: RefCell<windows::ExtensionWindows>,
     viewport_overlays: RefCell<overlays::ViewportOverlays>,
@@ -153,25 +151,20 @@ impl EditorServices {
     pub fn new(inputs: EditorServiceInputs) -> Result<Self, String> {
         #[cfg(test)]
         crate::initialize_editor_registry();
-        let project_windows = Rc::new(
-            ProjectWindowCoordinator::from_current_process().map_err(|error| error.to_string())?,
-        );
+        let project_windows =
+            Rc::new(ProjectWindowCoordinator::from_current_process().map_err(|error| error.to_string())?);
         let (visible, thumbnails) = inputs.world_views.map(WorldViews::split).unzip();
         {
             let mut session = inputs.session.borrow_mut();
             session.install_play_backend(PlayChild::new())?;
             // Play presents into textures the Game View samples where the
             // frames land, while the session can use them.
-            if let Some(exporter) = visible
-                .as_ref()
-                .and_then(|views| views.game_view.frame_slot_exporter())
-            {
+            if let Some(exporter) = visible.as_ref().and_then(|views| views.game_view.frame_slot_exporter()) {
                 session.set_play_frame_exporter(exporter);
             }
             // The 3D previews render only through a World View that draws 3D.
-            session.presentation_mut().renders_3d = visible
-                .as_ref()
-                .is_some_and(|views| views.asset_preview.draws_3d());
+            session.presentation_mut().renders_3d =
+                visible.as_ref().is_some_and(|views| views.asset_preview.draws_3d());
             // User-scope settings are stored under the same user directories as
             // the dock layout.
             session.set_user_paths(inputs.dock.user_paths().cloned());
@@ -185,8 +178,7 @@ impl EditorServices {
         );
         let dock = Rc::new(RefCell::new(inputs.dock));
         let editor_events = Rc::new(EditorEvents::default());
-        let play_presentation =
-            PlayPresentation::new(&inputs.session, &render, &dock, &editor_events);
+        let play_presentation = PlayPresentation::new(&inputs.session, &render, &dock, &editor_events);
         let services = Self {
             agentic_board: Default::default(),
             #[cfg(test)]
@@ -259,9 +251,7 @@ impl EditorServices {
             self.refresh_settings_page();
         }
         self.sync_settings_page();
-        self.agentic_board
-            .events()
-            .sample(&self.session.borrow().snapshot());
+        self.agentic_board.events().sample(&self.session.borrow().snapshot());
     }
 
     /// Deliver where no `Rc` is at hand to refresh the managed windows
@@ -292,8 +282,7 @@ impl EditorServices {
         for hook in acacia_editor_protocol::editor_registry().entries::<ImportObserver>() {
             (hook.changed)(self, &changes.changed_ids(), &changes.removed_ids());
         }
-        self.editor_events
-            .postprocess_assets(changes, &self.session);
+        self.editor_events.postprocess_assets(changes, &self.session);
     }
 
     pub fn dispatch(
@@ -315,20 +304,15 @@ impl EditorServices {
             );
         }
         if self.agentic_atomic.get()
-            && !acacia_editor_protocol::routes::route_spec(&request.api)
-                .is_some_and(|spec| spec.rolls_back())
+            && !acacia_editor_protocol::routes::route_spec(&request.api).is_some_and(|spec| spec.rolls_back())
         {
             return acacia_editor_protocol::EditorHostResponse::error(
                 acacia_editor_protocol::EditorHostErrorKind::State,
-                format!(
-                    "{} cannot be undone, so an atomic batch cannot call it",
-                    request.api
-                ),
+                format!("{} cannot be undone, so an atomic batch cannot call it", request.api),
             );
         }
         self.route_dispatches.set(self.route_dispatches.get() + 1);
-        let dispatch =
-            || crate::live_routes::dispatch_request(host, self, metrics, request).response;
+        let dispatch = || crate::live_routes::dispatch_request(host, self, metrics, request).response;
         // An invocation's steps are timed and named by the invocation.
         let mut response = if self.agentic_pumping.get() {
             dispatch()
@@ -336,14 +320,8 @@ impl EditorServices {
             self.agentic_board.timed(None, &request.api, dispatch)
         };
         let hints = acacia_editor::protocol::refresh_hints(&response);
-        let refresh = self
-            .render
-            .refresh_editor(&mut self.session.borrow_mut(), &hints);
-        response.refresh_hints = refresh
-            .hints
-            .iter()
-            .map(|hint| format!("{hint:?}"))
-            .collect();
+        let refresh = self.render.refresh_editor(&mut self.session.borrow_mut(), &hints);
+        response.refresh_hints = refresh.hints.iter().map(|hint| format!("{hint:?}")).collect();
         self.session.borrow_mut().publish_snapshot();
         response
     }
@@ -498,10 +476,7 @@ impl EditorServices {
         if (session.play_session_state().can_stop() || session.play_backend_active())
             && let Err(error) = session.exit_play_mode()
         {
-            session.push_console_entry(ConsoleEntry::error(
-                format!("Play shutdown failed: {error}"),
-                "play",
-            ));
+            session.push_console_entry(ConsoleEntry::error(format!("Play shutdown failed: {error}"), "play"));
         }
         self.render.shutdown();
     }

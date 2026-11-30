@@ -1,20 +1,15 @@
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorValue,
-    FieldType,
+    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorValue, FieldType,
 };
 use acacia_api_manifest::DescriptorManifest;
 use acacia_editor::{
     host::EditorHost,
     recent::{LauncherProjectAction, LauncherService},
-    session::{
-        EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobStatus, EditorSession,
-    },
+    session::{EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobStatus, EditorSession},
     state::AssetLifecycleState,
 };
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue};
-use acacia_script_fields::field_map::{
-    FIELD_MAP_V1, FieldBlobEntry, seal_script_layout_fingerprint,
-};
+use acacia_script_fields::field_map::{FIELD_MAP_V1, FieldBlobEntry, seal_script_layout_fingerprint};
 use std::collections::BTreeMap;
 
 mod assets;
@@ -47,10 +42,7 @@ impl EditorFixture {
         }
     }
 
-    fn dispatch(
-        &mut self,
-        request: EditorHostRequest,
-    ) -> acacia_editor_protocol::EditorHostResponse {
+    fn dispatch(&mut self, request: EditorHostRequest) -> acacia_editor_protocol::EditorHostResponse {
         self.host.dispatch(&mut self.session, request)
     }
 }
@@ -61,9 +53,7 @@ fn enable_test_engine_package(project_dir: &std::path::Path, package: &str) {
         .unwrap()
         .parse::<toml_edit::DocumentMut>()
         .unwrap();
-    let enabled = manifest["engine"]["packages"]["enabled"]
-        .as_array_mut()
-        .unwrap();
+    let enabled = manifest["engine"]["packages"]["enabled"].as_array_mut().unwrap();
     if !enabled.iter().any(|value| value.as_str() == Some(package)) {
         enabled.push(package);
     }
@@ -115,8 +105,7 @@ fn write_behavior_manifest(project_dir: &std::path::Path, full_name: &str, name:
 fn any_overridden(value: &EditorHostValue) -> bool {
     match value {
         EditorHostValue::Object(map) => {
-            matches!(map.get("isOverridden"), Some(EditorHostValue::Bool(true)))
-                || map.values().any(any_overridden)
+            matches!(map.get("isOverridden"), Some(EditorHostValue::Bool(true))) || map.values().any(any_overridden)
         }
         EditorHostValue::List(items) => items.iter().any(any_overridden),
         _ => false,
@@ -138,13 +127,12 @@ fn headless_component_manifest(project_root: &std::path::Path) -> DescriptorMani
     // The real editor resolves the package-filtered builtin manifest for the
     // opened project (acacia-editor-app startup_host.rs); build on top of it
     // so the components seeded by the default template resolve here too.
-    let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
-        .expect("fixture project manifest must load");
+    let manifest =
+        acacia_project::manifest::ProjectManifest::load(project_root).expect("fixture project manifest must load");
     let packages = manifest
         .resolve_engine_packages()
         .expect("fixture project packages must resolve");
-    let mut manifest =
-        acacia_editor_manifest::build_builtin_manifest_for_packages(&packages).unwrap();
+    let mut manifest = acacia_editor_manifest::build_builtin_manifest_for_packages(&packages).unwrap();
     manifest.components.push(descriptor);
     manifest
 }
@@ -224,9 +212,7 @@ fn f64_object_field(value: &EditorHostValue, name: &str) -> f64 {
         .expect("expected number field")
 }
 
-fn object_value(
-    entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>,
-) -> EditorHostValue {
+fn object_value(entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>) -> EditorHostValue {
     EditorHostValue::Object(
         entries
             .into_iter()

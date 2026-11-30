@@ -26,9 +26,6 @@ fn humanize_title_cases_snake_case_wire_names() {
 #[test]
 fn dimensioned_component_names_are_their_own_display_names() {
     assert_eq!(component_display_name("MeshRenderer3D"), "MeshRenderer3D");
-    assert_eq!(
-        component_display_name("ParticleSystem2D"),
-        "ParticleSystem2D"
-    );
+    assert_eq!(component_display_name("ParticleSystem2D"), "ParticleSystem2D");
     assert_eq!(component_display_name("ParallaxLayer"), "Parallax Layer");
 }

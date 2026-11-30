@@ -15,19 +15,17 @@ use std::path::{Path, PathBuf};
 use crate::frontend;
 use crate::local_inputs::{load_gltf_inputs, resolve_gltf_dependencies};
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, ImportValidateSettingsRequest, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
+    ImportValidateSettingsRequest, Importer, ImporterMetadata,
 };
 use acacia_model_import::{
-    ModelImportCapabilities, ModelSourceDependency, PassthroughEncoder,
-    ResolvedModelImportSettings, TextureEncoder, decode_model_import_settings, emit_model,
+    ModelImportCapabilities, ModelSourceDependency, PassthroughEncoder, ResolvedModelImportSettings, TextureEncoder,
+    decode_model_import_settings, emit_model,
 };
 
 /// Typed-payload algorithms distinguish the asset shape emitted with animation.
-pub const GLTF_IMPORTER_STATIC_ALGORITHM: &str = concat!(
-    "typed-payload-static-",
-    acacia_model_import::model_import_algorithm!()
-);
+pub const GLTF_IMPORTER_STATIC_ALGORITHM: &str =
+    concat!("typed-payload-static-", acacia_model_import::model_import_algorithm!());
 pub const GLTF_IMPORTER_ANIMATED_ALGORITHM: &str = concat!(
     "typed-payload-acaciadata-animation-",
     acacia_model_import::model_import_algorithm!()
@@ -35,10 +33,7 @@ pub const GLTF_IMPORTER_ANIMATED_ALGORITHM: &str = concat!(
 
 #[must_use]
 pub const fn model_import_capabilities(animation_enabled: bool) -> ModelImportCapabilities {
-    ModelImportCapabilities::gltf(
-        animation_enabled && cfg!(feature = "animation"),
-        cfg!(feature = "mesh"),
-    )
+    ModelImportCapabilities::gltf(animation_enabled && cfg!(feature = "animation"), cfg!(feature = "mesh"))
 }
 
 /// Imports `.gltf` and `.glb` models (glTF 2.0, text and binary) into the
@@ -71,8 +66,7 @@ impl GltfImporter {
         let resolved = ResolvedModelImportSettings::resolve(&raw, ctx)?;
 
         let loaded = load_gltf_inputs(&source, Path::new(ctx.asset_root()))?;
-        let doc =
-            frontend::build_document(&loaded.document, &loaded.buffers, &loaded.images, &resolved)?;
+        let doc = frontend::build_document(&loaded.document, &loaded.buffers, &loaded.images, &resolved)?;
 
         // A hard error is reserved for the case where the only geometry is
         // behind a mesh-compression extension the pipeline requires but cannot
@@ -111,10 +105,7 @@ impl Importer for GltfImporter {
         acacia_model_import::model_import_settings_schema(model_import_capabilities(true))
     }
 
-    fn validate_settings(
-        &self,
-        request: &ImportValidateSettingsRequest,
-    ) -> Result<(), AssetRegistryError> {
+    fn validate_settings(&self, request: &ImportValidateSettingsRequest) -> Result<(), AssetRegistryError> {
         decode_model_import_settings(&request.settings, model_import_capabilities(true))?;
         Ok(())
     }
@@ -127,10 +118,7 @@ impl Importer for GltfImporter {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         self.analyze_with_animation(request, true)
     }
 }
@@ -141,10 +129,7 @@ impl GltfImporter {
         request: &ImportAnalyzeRequest,
         animation_enabled: bool,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let settings = decode_model_import_settings(
-            request.settings(),
-            model_import_capabilities(animation_enabled),
-        )?;
+        let settings = decode_model_import_settings(request.settings(), model_import_capabilities(animation_enabled))?;
         let source = Path::new(request.source_path());
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
             .with_source_inputs(model_input_files(source, Path::new(request.asset_root()))?)?
@@ -159,10 +144,7 @@ impl GltfImporter {
 /// [`GltfImporter::import_with_encoder`] and [`GltfImporter::analyze`]
 /// so the registered input set never drifts from what the import reads.
 ///
-pub fn model_input_files(
-    source: &Path,
-    asset_root: &Path,
-) -> Result<Vec<PathBuf>, AssetRegistryError> {
+pub fn model_input_files(source: &Path, asset_root: &Path) -> Result<Vec<PathBuf>, AssetRegistryError> {
     Ok(model_dependencies(source, asset_root)?
         .into_iter()
         .map(|dependency| dependency.source_path().to_owned())
@@ -171,10 +153,7 @@ pub fn model_input_files(
         .collect())
 }
 
-pub fn model_dependencies(
-    source: &Path,
-    asset_root: &Path,
-) -> Result<Vec<ModelSourceDependency>, AssetRegistryError> {
+pub fn model_dependencies(source: &Path, asset_root: &Path) -> Result<Vec<ModelSourceDependency>, AssetRegistryError> {
     resolve_gltf_dependencies(source, asset_root)
 }
 

@@ -236,17 +236,12 @@ fn fallback_and_multi_path_cover_identical_buffer_ranges() {
             DispatchCall::Multi { .. } => panic!("fallback path should not emit multi-draw"),
         })
         .collect();
-    let expected: Vec<u64> = (0..u64::from(count))
-        .map(|i| base + i * INDIRECT_ARGS_STRIDE)
-        .collect();
+    let expected: Vec<u64> = (0..u64::from(count)).map(|i| base + i * INDIRECT_ARGS_STRIDE).collect();
     assert_eq!(fallback_byte_range, expected);
 
     assert_eq!(multi.calls.len(), 1);
     match &multi.calls[0] {
-        DispatchCall::Multi {
-            base_offset,
-            count: c,
-        } => {
+        DispatchCall::Multi { base_offset, count: c } => {
             assert_eq!(*base_offset, base);
             assert_eq!(*c, count);
             let multi_range = (*base_offset)..(*base_offset + u64::from(*c) * INDIRECT_ARGS_STRIDE);

@@ -14,12 +14,10 @@ use std::collections::BTreeMap;
 use acacia_core::Entity;
 use acacia_ecs::Resource;
 use acacia_ecs::system::param::{Res, ResMut};
-use acacia_gpu::api::{
-    BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages,
-};
+use acacia_gpu::api::{BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages};
 use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferDescriptor,
-    BufferHandle, BufferStore, FrameUploadBatch, GpuDevice, GpuError, SamplerCache, TextureStore,
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferDescriptor, BufferHandle,
+    BufferStore, FrameUploadBatch, GpuDevice, GpuError, SamplerCache, TextureStore,
 };
 use acacia_loader::Handle;
 use acacia_mesh::{BoundingBox, Mesh};
@@ -228,21 +226,16 @@ impl StaticInstanceBatches {
 
     /// Number of owners whose latest instances are not on the GPU yet.
     pub fn pending_upload_count(&self) -> usize {
-        self.entries
-            .values()
-            .filter(|entry| entry.pending.is_some())
-            .count()
+        self.entries.values().filter(|entry| entry.pending.is_some()).count()
     }
 
     /// Every retained batch, including queued replacements, for asset tracking.
     pub fn batches(&self) -> impl Iterator<Item = &StaticInstanceBatch> {
         self.entries.values().flat_map(|entry| {
-            entry.batches.iter().chain(
-                entry
-                    .pending
-                    .iter()
-                    .flat_map(|pending| pending.batches.iter()),
-            )
+            entry
+                .batches
+                .iter()
+                .chain(entry.pending.iter().flat_map(|pending| pending.batches.iter()))
         })
     }
 
@@ -275,17 +268,9 @@ impl StaticInstanceBatches {
     }
 
     /// Use the model layout shared by the material pipelines.
-    pub fn initialize_gpu(
-        &mut self,
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-        layout: BindGroupLayoutHandle,
-    ) {
+    pub fn initialize_gpu(&mut self, gpu: &GpuDevice, buffers: &mut BufferStore, layout: BindGroupLayoutHandle) {
         if let Some(shared) = &self.shared {
-            assert_eq!(
-                shared.layout, layout,
-                "static instances keep their model layout"
-            );
+            assert_eq!(shared.layout, layout, "static instances keep their model layout");
         } else {
             self.shared = Some(create_shared_gpu(gpu, buffers, layout));
         }
@@ -314,10 +299,7 @@ impl StaticInstanceBatches {
         if pending.is_empty() {
             return Ok(0);
         }
-        let shared = self
-            .shared
-            .as_ref()
-            .expect("static model layout is initialized");
+        let shared = self.shared.as_ref().expect("static model layout is initialized");
         for (owner, instances) in &pending {
             let entry = self
                 .entries
@@ -329,11 +311,7 @@ impl StaticInstanceBatches {
     }
 }
 
-fn create_shared_gpu(
-    gpu: &GpuDevice,
-    buffers: &mut BufferStore,
-    layout: BindGroupLayoutHandle,
-) -> SharedGpu {
+fn create_shared_gpu(gpu: &GpuDevice, buffers: &mut BufferStore, layout: BindGroupLayoutHandle) -> SharedGpu {
     let identity = glam::Mat4::IDENTITY.to_cols_array_2d();
     let identity_model = buffers.create_init(
         gpu,
@@ -341,10 +319,7 @@ fn create_shared_gpu(
         bytemuck::bytes_of(&identity),
         BufferUsages::UNIFORM,
     );
-    SharedGpu {
-        layout,
-        identity_model,
-    }
+    SharedGpu { layout, identity_model }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -359,11 +334,7 @@ fn upload_entry(
 ) -> Result<(), GpuError> {
     // A storage binding needs at least one record, even for an empty entry.
     let zeroed = [InstanceData::zeroed()];
-    let records: &[InstanceData] = if instances.is_empty() {
-        &zeroed
-    } else {
-        instances
-    };
+    let records: &[InstanceData] = if instances.is_empty() { &zeroed } else { instances };
     let needed = records.len() as u32;
 
     if let Some(current) = entry.gpu.as_ref().filter(|gpu| gpu.capacity >= needed) {
@@ -409,14 +380,8 @@ fn upload_entry(
             current.capacity = capacity;
         }
         None => {
-            let bind_group = bind_groups.create_group(
-                gpu,
-                shared.layout,
-                &group_entries,
-                buffers,
-                &textures,
-                &samplers,
-            )?;
+            let bind_group =
+                bind_groups.create_group(gpu, shared.layout, &group_entries, buffers, &textures, &samplers)?;
             entry.gpu = Some(EntryGpu {
                 buffer,
                 bind_group,

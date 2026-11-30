@@ -61,53 +61,33 @@ pub fn edit_list(
     operation: ComponentArrayOp,
 ) -> EditorCommandResult {
     let edited = if session.graphs().graph_has_edge(owner) {
-        session
-            .graphs_mut()
-            .edit_graph_edge_list(owner, property, operation)
+        session.graphs_mut().edit_graph_edge_list(owner, property, operation)
     } else {
-        session
-            .graphs_mut()
-            .edit_graph_node_list(owner, property, operation)
+        session.graphs_mut().edit_graph_node_list(owner, property, operation)
     };
     edited.0
 }
 
 impl GraphSurfaceState {
-    pub fn paste_at(
-        &self,
-        session: &mut EditorSession,
-        surface_point: [f32; 2],
-    ) -> EditorCommandResult {
+    pub fn paste_at(&self, session: &mut EditorSession, surface_point: [f32; 2]) -> EditorCommandResult {
         let origin = self.origin();
-        let offset = session
-            .graphs()
-            .graph_clipboard_bounds()
-            .map_or([0.0; 2], |bounds| {
-                [
-                    surface_point[0] - origin[0] - bounds[0],
-                    surface_point[1] - origin[1] - bounds[1],
-                ]
-            });
+        let offset = session.graphs().graph_clipboard_bounds().map_or([0.0; 2], |bounds| {
+            [
+                surface_point[0] - origin[0] - bounds[0],
+                surface_point[1] - origin[1] - bounds[1],
+            ]
+        });
         session.graphs_mut().paste_graph_clipboard(offset).0
     }
     pub fn duplicate(&self, session: &mut EditorSession) -> EditorCommandResult {
-        session
-            .graphs_mut()
-            .duplicate_graph_selection([40.0, 40.0])
-            .0
+        session.graphs_mut().duplicate_graph_selection([40.0, 40.0]).0
     }
-    pub fn frame_selection(
-        &self,
-        session: &mut EditorSession,
-        viewport: [f32; 2],
-    ) -> EditorCommandResult {
+    pub fn frame_selection(&self, session: &mut EditorSession, viewport: [f32; 2]) -> EditorCommandResult {
         session
             .graphs_mut()
             .frame_graph_selection_in_viewport(viewport, self.origin())
     }
     pub fn origin(&self) -> [f32; 2] {
-        self.last_origin
-            .get()
-            .map_or([0.0; 2], |(_, origin)| origin)
+        self.last_origin.get().map_or([0.0; 2], |(_, origin)| origin)
     }
 }

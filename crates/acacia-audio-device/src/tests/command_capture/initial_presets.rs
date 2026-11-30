@@ -39,8 +39,7 @@ fn impulse() -> acacia_loader::Handle<AudioClip> {
 fn command_capture_replays_initial_preset_waits_and_checkpoints_without_advancing_sources() {
     for checkpoint in [false, true] {
         let mut run = Run::new();
-        let mut capture =
-            (!checkpoint).then(|| run.audio.capture_commands(Default::default()).unwrap());
+        let mut capture = (!checkpoint).then(|| run.audio.capture_commands(Default::default()).unwrap());
         let voice = run.audio.play(&clip(), &options()).unwrap();
         run.render(37);
         assert!(run.samples.iter().all(|sample| *sample == 0.0));
@@ -49,10 +48,7 @@ fn command_capture_replays_initial_preset_waits_and_checkpoints_without_advancin
             run.samples.clear();
         }
         run.render(17);
-        assert_eq!(
-            run.audio.voice_monitor(voice).unwrap().played_seconds(),
-            0.0
-        );
+        assert_eq!(run.audio.voice_monitor(voice).unwrap().played_seconds(), 0.0);
         let room = impulse();
         run.audio.update_impulse_responses(|_| Ok(room.clone()));
         run.render(513);
@@ -78,14 +74,7 @@ fn command_capture_replays_failed_initial_preset_retirement() {
     run.audio
         .update_impulse_responses(|_| panic!("retirement needs no asset lookup"));
     run.render(53);
-    assert!(
-        run.audio
-            .voice_monitor(voice)
-            .unwrap()
-            .read()
-            .state
-            .is_terminal()
-    );
+    assert!(run.audio.voice_monitor(voice).unwrap().read().state.is_terminal());
     capture.stop();
     let log = capture.snapshot();
     assert_eq!(log.status.unavailable, 0);

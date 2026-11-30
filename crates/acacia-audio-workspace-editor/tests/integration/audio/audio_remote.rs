@@ -67,10 +67,7 @@ fn bound(editor: &Documents, binding: &str) -> String {
     };
     let store = editor.app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
-    match acacia_ui_mount::presentation_binding(
-        document,
-        acacia_ui_api::UiBindingId::from_name(binding),
-    ) {
+    match acacia_ui_mount::presentation_binding(document, acacia_ui_api::UiBindingId::from_name(binding)) {
         Ok(Some(acacia_ui_mount::UiBindingValue::Text(text))) => text.to_string(),
         _ => String::new(),
     }
@@ -131,29 +128,14 @@ fn nothing_reaches_the_file_until_saved_and_one_undo_takes_a_save_back() {
         "bus Music volume: -6.5, not saved",
     );
     play(&mut editor, &game, "vca Group", "-2");
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "VCA Group volume: -2, not saved",
-    );
+    settle_on(&mut editor, &game, "remote_changes", "VCA Group volume: -2, not saved");
     play(&mut editor, &game, "effect Music 0 gain_db", "-4");
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "gain_db: -4, not saved",
-    );
+    settle_on(&mut editor, &game, "remote_changes", "gain_db: -4, not saved");
     assert!((game.borrow().volume("Music") - db_to_linear(-6.5)).abs() < 1e-3);
     assert_eq!(editor.disk(MIXER_PATH), AUTHORED, "playing writes nothing");
 
     save(&mut editor, "1");
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "bus Music volume: -6.5, saved",
-    );
+    settle_on(&mut editor, &game, "remote_changes", "bus Music volume: -6.5, saved");
     let first_save = editor.disk(MIXER_PATH);
     assert!(first_save.contains("volume_db = -6.5"), "{first_save}");
     assert!(first_save.contains("# Under the dialogue."), "{first_save}");
@@ -164,52 +146,23 @@ fn nothing_reaches_the_file_until_saved_and_one_undo_takes_a_save_back() {
     );
 
     save(&mut editor, "");
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_result",
-        "Saved 2 changes as one undo step.",
-    );
+    settle_on(&mut editor, &game, "remote_result", "Saved 2 changes as one undo step.");
     let second_save = editor.disk(MIXER_PATH);
     assert!(second_save.contains("gain_db = -4"), "{second_save}");
     assert!(second_save.contains("volume_db = -2"), "{second_save}");
 
     editor.click("remote-undo");
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "gain_db: -4, not saved",
-    );
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "VCA Group volume: -2, not saved",
-    );
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "bus Music volume: -6.5, saved",
-    );
-    assert_eq!(
-        editor.disk(MIXER_PATH),
-        first_save,
-        "one undo, the whole save"
-    );
+    settle_on(&mut editor, &game, "remote_changes", "gain_db: -4, not saved");
+    settle_on(&mut editor, &game, "remote_changes", "VCA Group volume: -2, not saved");
+    settle_on(&mut editor, &game, "remote_changes", "bus Music volume: -6.5, saved");
+    assert_eq!(editor.disk(MIXER_PATH), first_save, "one undo, the whole save");
 
     editor.click("remote-redo");
     settle_on(&mut editor, &game, "remote_changes", "gain_db: -4, saved");
     assert_eq!(editor.disk(MIXER_PATH), second_save);
 
     editor.click("remote-undo");
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "gain_db: -4, not saved",
-    );
+    settle_on(&mut editor, &game, "remote_changes", "gain_db: -4, not saved");
     editor.click("remote-undo");
     settle_on(
         &mut editor,
@@ -217,11 +170,7 @@ fn nothing_reaches_the_file_until_saved_and_one_undo_takes_a_save_back() {
         "remote_changes",
         "bus Music volume: -6.5, not saved",
     );
-    assert_eq!(
-        editor.disk(MIXER_PATH),
-        AUTHORED,
-        "back to the author's bytes"
-    );
+    assert_eq!(editor.disk(MIXER_PATH), AUTHORED, "back to the author's bytes");
     editor.stop();
 }
 
@@ -234,46 +183,22 @@ fn a_place_changed_outside_refuses_the_save_and_another_place_does_not() {
     live(&mut editor, &game);
     play(&mut editor, &game, "bus Music", "-6.5");
     play(&mut editor, &game, "vca Group", "-2");
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "VCA Group volume: -2, not saved",
-    );
+    settle_on(&mut editor, &game, "remote_changes", "VCA Group volume: -2, not saved");
 
     let theirs = AUTHORED.replace("volume_db = -3.0", "volume_db = -9.0");
     editor.write_outside(MIXER_PATH, &theirs);
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "conflict: the file now holds -9",
-    );
+    settle_on(&mut editor, &game, "remote_changes", "conflict: the file now holds -9");
 
     save(&mut editor, "");
     settle_on(&mut editor, &game, "remote_result", "Nothing was saved");
-    assert_eq!(
-        editor.disk(MIXER_PATH),
-        theirs,
-        "every row asked for, or none"
-    );
+    assert_eq!(editor.disk(MIXER_PATH), theirs, "every row asked for, or none");
 
     // The row that stands on another place can still go, past the edit outside.
     let also = theirs.replace("parent = \"Music\"", "parent = \"Music\"\nvolume_db = -7.0");
     editor.write_outside(MIXER_PATH, &also);
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "VCA Group volume: -2, not saved",
-    );
+    settle_on(&mut editor, &game, "remote_changes", "VCA Group volume: -2, not saved");
     save(&mut editor, "2");
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "VCA Group volume: -2, saved",
-    );
+    settle_on(&mut editor, &game, "remote_changes", "VCA Group volume: -2, saved");
     let saved = editor.disk(MIXER_PATH);
     assert!(saved.contains("volume_db = -9.0"), "{saved}");
     assert!(saved.contains("volume_db = -7.0"), "{saved}");
@@ -281,19 +206,9 @@ fn a_place_changed_outside_refuses_the_save_and_another_place_does_not() {
 
     // Played again, the row stands on what the file holds now.
     play(&mut editor, &game, "bus Music", "-5");
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "bus Music volume: -5, not saved",
-    );
+    settle_on(&mut editor, &game, "remote_changes", "bus Music volume: -5, not saved");
     save(&mut editor, "");
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "bus Music volume: -5, saved",
-    );
+    settle_on(&mut editor, &game, "remote_changes", "bus Music volume: -5, saved");
     let saved = editor.disk(MIXER_PATH);
     assert!(saved.contains("volume_db = -5"), "{saved}");
     assert!(saved.contains("volume_db = -7.0"), "{saved}");
@@ -333,45 +248,22 @@ fn a_refused_token_connects_to_nothing_and_a_restart_replays_nothing() {
     );
 
     game.borrow_mut().restart();
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "played on an earlier run",
-    );
+    settle_on(&mut editor, &game, "remote_changes", "played on an earlier run");
     live(&mut editor, &game);
     let authored = game.borrow().volume("Music");
-    assert!(
-        (authored - db_to_linear(-3.0)).abs() < 1e-3,
-        "nothing replayed"
-    );
+    assert!((authored - db_to_linear(-3.0)).abs() < 1e-3, "nothing replayed");
     assert_eq!(editor.disk(MIXER_PATH), AUTHORED);
 
     play(&mut editor, &game, "bus Music", "-7");
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "bus Music volume: -7, not saved",
-    );
+    settle_on(&mut editor, &game, "remote_changes", "bus Music volume: -7, not saved");
     assert!(!bound(&editor, "remote_changes").contains("earlier run"));
     save(&mut editor, "");
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "bus Music volume: -7, saved",
-    );
+    settle_on(&mut editor, &game, "remote_changes", "bus Music volume: -7, saved");
     assert!(editor.disk(MIXER_PATH).contains("volume_db = -7"));
 
     editor.click("remote-disconnect");
     settle_on(&mut editor, &game, "remote_status", "Not connected.");
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_changes",
-        "bus Music volume: -7, saved",
-    );
+    settle_on(&mut editor, &game, "remote_changes", "bus Music volume: -7, saved");
     editor.stop();
 }
 
@@ -398,12 +290,7 @@ fn an_edit_on_a_run_that_has_gone_is_refused_and_keeps_nothing() {
 
     // A voice only the new run has shows its report has come.
     let voice = game.borrow_mut().voice();
-    settle_on(
-        &mut editor,
-        &game,
-        "remote_controls",
-        &format!("voice {}", voice.0),
-    );
+    settle_on(&mut editor, &game, "remote_controls", &format!("voice {}", voice.0));
     play(&mut editor, &game, "bus Music", "-6.5");
     settle_on(
         &mut editor,

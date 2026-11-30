@@ -2,10 +2,7 @@ use crate::session::EditorSession;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, routes::JobsRoute};
 
 use crate::{
-    host::{
-        command_response, optional_string_arg, queries::session as snapshot_queries, string_arg,
-        u64_arg,
-    },
+    host::{command_response, optional_string_arg, queries::session as snapshot_queries, string_arg, u64_arg},
     session::{EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest},
 };
 
@@ -23,16 +20,12 @@ pub(in crate::host) fn dispatch(
 }
 
 impl EditorSession {
-    fn enqueue_import_asset_job_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    fn enqueue_import_asset_job_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let path = match string_arg(request, "path") {
             Ok(path) => path,
             Err(response) => return response,
         };
-        let label =
-            optional_string_arg(request, "label").unwrap_or_else(|| format!("Import {path}"));
+        let label = optional_string_arg(request, "label").unwrap_or_else(|| format!("Import {path}"));
         let id = self.enqueue_job_request(
             EditorJobRequest::new(EditorJobKind::ImportAssets, label)
                 .with_operation(EditorJobOperation::ImportAsset(path)),

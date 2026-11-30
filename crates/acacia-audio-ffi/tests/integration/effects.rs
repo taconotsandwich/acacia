@@ -1,6 +1,4 @@
-use acacia_audio::{
-    AudioCommand, AudioConfig, AudioMixer, AudioState, BusId, DspEffect, DspEffectKind, DspParam,
-};
+use acacia_audio::{AudioCommand, AudioConfig, AudioMixer, AudioState, BusId, DspEffect, DspEffectKind, DspParam};
 use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::ffi_types::{FfiAudioBusCpuCost, FfiAudioCpuCost, FfiAudioEffectHandle};
 use acacia_audio_ffi::*;
@@ -54,27 +52,18 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
         assert_eq!(effect.target_id, voice.0);
         assert_eq!(acacia_audio_voice_get_effect_count(voice.0), 1);
         assert_eq!(acacia_audio_bus_get_effect_count(0), 0);
-        assert_eq!(
-            acacia_audio_effect_set_param(effect, 0, -6.0206),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_effect_set_param(effect, 0, -6.0206), StatusCode::Ok);
         assert_eq!(acacia_audio_effect_get_param(effect, 0), -6.0206);
-        assert_eq!(
-            acacia_audio_effect_get_type(effect),
-            DspEffectKind::Gain as i32
-        );
+        assert_eq!(acacia_audio_effect_get_type(effect), DspEffectKind::Gain as i32);
         assert_eq!(acacia_audio_effect_get_load_state(effect), 0);
         assert_eq!(
-            kept(u64::MAX, |out| acacia_audio_effect_get_latency_frames(
-                effect, out
-            )),
+            kept(u64::MAX, |out| acacia_audio_effect_get_latency_frames(effect, out)),
             (StatusCode::Ok, 0)
         );
         assert_eq!(
-            kept(
-                u64::MAX,
-                |out| acacia_audio_voice_get_effect_latency_frames(voice.0, out)
-            ),
+            kept(u64::MAX, |out| acacia_audio_voice_get_effect_latency_frames(
+                voice.0, out
+            )),
             (StatusCode::Ok, 0)
         );
         assert_eq!(acacia_audio_effect_set_bypass(effect, 1), StatusCode::Ok);
@@ -85,10 +74,7 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
             target_id: 0,
             ..effect
         };
-        assert_eq!(
-            acacia_audio_effect_remove(wrong),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_effect_remove(wrong), StatusCode::InvalidArgument);
         assert_eq!(
             kept(wrong, |out| acacia_audio_voice_get_effect(voice.0, 0, out)),
             (StatusCode::Ok, effect)
@@ -97,12 +83,8 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
     })
     .expect("no world is bound");
 
-    assert!(
-        matches!(rx.recv().unwrap(), AudioCommand::PlayVoice { voice_id, .. } if voice_id == voice)
-    );
-    assert!(
-        matches!(rx.recv().unwrap(), AudioCommand::SetVoiceEffect { voice_id, slot: 0, .. } if voice_id == voice)
-    );
+    assert!(matches!(rx.recv().unwrap(), AudioCommand::PlayVoice { voice_id, .. } if voice_id == voice));
+    assert!(matches!(rx.recv().unwrap(), AudioCommand::SetVoiceEffect { voice_id, slot: 0, .. } if voice_id == voice));
     assert!(
         matches!(rx.recv().unwrap(), AudioCommand::SetVoiceEffectParam { voice_id, index: 0, value, .. } if voice_id == voice && value.borrowed() == (-6.0206).into())
     );
@@ -125,10 +107,7 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
         assert_eq!(status, StatusCode::Ok);
         assert_eq!((cost.window, cost.measurements), (2, 0));
         assert_eq!(acacia_audio_mixer_reset_bus_cost(0), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_mixer_reset_bus_cost(u32::MAX),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_mixer_reset_bus_cost(u32::MAX), StatusCode::InvalidArgument);
         let marked = FfiAudioBusCpuCost {
             exclusive_avg_micros: 99,
             exclusive_max_micros: 99,
@@ -141,22 +120,13 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
         };
         let (status, bus_cost) = kept(marked, |out| acacia_audio_mixer_get_bus_cost(0, out));
         assert_eq!(status, StatusCode::Ok);
+        assert_eq!((bus_cost.exclusive_window, bus_cost.inclusive_window), (2, 2));
         assert_eq!(
-            (bus_cost.exclusive_window, bus_cost.inclusive_window),
-            (2, 2)
-        );
-        assert_eq!(
-            (
-                bus_cost.exclusive_measurements,
-                bus_cost.inclusive_measurements
-            ),
+            (bus_cost.exclusive_measurements, bus_cost.inclusive_measurements),
             (0, 0)
         );
         assert_eq!(acacia_audio_effect_remove(effect), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_effect_reset_cost(effect),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_effect_reset_cost(effect), StatusCode::InvalidArgument);
         let (status, queried) = kept(blank, |out| {
             acacia_audio_voice_add_effect(voice.0, DspEffectKind::Gain as u8, out)
         });
@@ -166,10 +136,7 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
             acacia_audio_effect_set_param(effect, 0, 0.0),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_audio_effect_remove(effect),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_effect_remove(effect), StatusCode::InvalidArgument);
         assert_eq!(acacia_audio_effect_get_param(queried, 0), 0.0);
     })
     .expect("no world is bound");
@@ -196,20 +163,11 @@ fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(slot.slot, 0);
         assert_eq!(acacia_audio_bus_get_effect_count(0), 1);
-        assert_eq!(
-            acacia_audio_effect_get_type(slot),
-            i32::from(DspEffectKind::Gain as u8)
-        );
-        assert_eq!(
-            acacia_audio_effect_set_param(slot, 0, -6.0),
-            StatusCode::PoolFull
-        );
+        assert_eq!(acacia_audio_effect_get_type(slot), i32::from(DspEffectKind::Gain as u8));
+        assert_eq!(acacia_audio_effect_set_param(slot, 0, -6.0), StatusCode::PoolFull);
         assert_eq!(acacia_audio_effect_get_param(slot, 0), 0.0);
         assert_eq!(acacia_audio_effect_remove(slot), StatusCode::PoolFull);
-        assert_eq!(
-            acacia_audio_effect_set_bypass(slot, 1),
-            StatusCode::PoolFull
-        );
+        assert_eq!(acacia_audio_effect_set_bypass(slot, 1), StatusCode::PoolFull);
         assert_eq!(acacia_audio_effect_get_bypass(slot), 0);
         rx.recv().unwrap();
         assert_eq!(acacia_audio_effect_set_param(slot, 0, -6.0), StatusCode::Ok);
@@ -226,10 +184,7 @@ fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
             acacia_audio_effect_set_param(slot, 99, 0.0),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_audio_effect_set_bypass(slot, 2),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_effect_set_bypass(slot, 2), StatusCode::InvalidArgument);
         assert_eq!(acacia_audio_effect_set_bypass(slot, 1), StatusCode::Ok);
         assert_eq!(acacia_audio_effect_get_bypass(slot), 1);
         rx.recv().unwrap();
@@ -238,10 +193,7 @@ fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
         assert_eq!(acacia_audio_bus_get_effect_count(0), 0);
         assert!(acacia_audio_effect_get_param(slot, 0).is_nan());
         assert_eq!(acacia_audio_effect_get_type(slot), -1);
-        assert_eq!(
-            acacia_audio_effect_remove(slot),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_effect_remove(slot), StatusCode::InvalidArgument);
         rx.recv().unwrap();
         let (status, slot) = kept(UNSET, |out| {
             acacia_audio_bus_add_effect(0, DspEffectKind::Pan as u8, out)
@@ -250,42 +202,24 @@ fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
         assert_eq!(slot.slot, 0);
         assert_ne!(removed.generation, slot.generation);
         assert!(acacia_audio_effect_get_param(removed, 0).is_nan());
-        assert_eq!(
-            acacia_audio_effect_remove(removed),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_effect_remove(removed), StatusCode::InvalidArgument);
         assert_eq!(
             acacia_audio_effect_set_param(removed, 0, 0.5),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_audio_effect_set_bypass(removed, 1),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_audio_effect_get_type(slot),
-            i32::from(DspEffectKind::Pan as u8)
-        );
+        assert_eq!(acacia_audio_effect_set_bypass(removed, 1), StatusCode::InvalidArgument);
+        assert_eq!(acacia_audio_effect_get_type(slot), i32::from(DspEffectKind::Pan as u8));
         assert_eq!(
             kept(removed, |out| acacia_audio_bus_get_effect(0, 0, out)),
             (StatusCode::Ok, slot)
         );
-        let wrong_target = FfiAudioEffectHandle {
-            target_kind: 1,
-            ..slot
-        };
-        assert_eq!(
-            acacia_audio_effect_remove(wrong_target),
-            StatusCode::InvalidArgument
-        );
+        let wrong_target = FfiAudioEffectHandle { target_kind: 1, ..slot };
+        assert_eq!(acacia_audio_effect_remove(wrong_target), StatusCode::InvalidArgument);
         let malformed = FfiAudioEffectHandle {
             target_kind: 255,
             ..slot
         };
-        assert_eq!(
-            acacia_audio_effect_remove(malformed),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_effect_remove(malformed), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
 }
@@ -399,14 +333,8 @@ fn effect_cost_reads_an_occupied_slot_and_refuses_the_rest_without_writing() {
         kept(untouched, |out| acacia_audio_effect_get_cost(slot, out)),
         (StatusCode::InternalError, untouched)
     );
-    assert_eq!(
-        acacia_audio_effect_reset_cost(slot),
-        StatusCode::InternalError
-    );
-    assert_eq!(
-        acacia_audio_mixer_reset_bus_cost(0),
-        StatusCode::InternalError
-    );
+    assert_eq!(acacia_audio_effect_reset_cost(slot), StatusCode::InternalError);
+    assert_eq!(acacia_audio_mixer_reset_bus_cost(0), StatusCode::InternalError);
     assert_eq!(acacia_audio_reset_costs(), StatusCode::InternalError);
     assert_eq!(acacia_audio_mixer_reset_costs(), StatusCode::InternalError);
 }
@@ -431,10 +359,7 @@ fn bus_latency_reports_intrinsic_frames_and_preserves_output_on_error() {
     world.insert_resource(mixer);
     enter_world(&mut world, |_| {
         assert_eq!(
-            kept(99, |out| acacia_audio_effect_get_latency_frames(
-                handle.into_ffi(),
-                out
-            )),
+            kept(99, |out| acacia_audio_effect_get_latency_frames(handle.into_ffi(), out)),
             (StatusCode::Ok, 240)
         );
         assert_eq!(
@@ -442,9 +367,7 @@ fn bus_latency_reports_intrinsic_frames_and_preserves_output_on_error() {
             (StatusCode::Ok, 240)
         );
         assert_eq!(
-            kept(240, |out| acacia_audio_bus_get_effect_latency_frames(
-                999, out
-            )),
+            kept(240, |out| acacia_audio_bus_get_effect_latency_frames(999, out)),
             (StatusCode::InvalidArgument, 240)
         );
         assert_eq!(
@@ -485,10 +408,7 @@ impl DspEffect for Scale {
                 let Some(value) = value.float() else {
                     return false;
                 };
-                self.0 = value.clamp(
-                    param.float_bounds().unwrap().0,
-                    param.float_bounds().unwrap().1,
-                );
+                self.0 = value.clamp(param.float_bounds().unwrap().0, param.float_bounds().unwrap().1);
                 true
             }
             None => false,
@@ -544,10 +464,7 @@ fn managed_code_tunes_a_custom_effect_but_cannot_add_one() {
         assert_eq!(acacia_audio_effect_get_param(slot, 0), 1.0);
         assert_eq!(acacia_audio_effect_set_param(slot, 0, 10.0), StatusCode::Ok);
         assert_eq!(acacia_audio_effect_get_param(slot, 0), 4.0);
-        assert_eq!(
-            acacia_audio_effect_set_param(slot, 1, 0.0),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_effect_set_param(slot, 1, 0.0), StatusCode::InvalidArgument);
         assert_eq!(acacia_audio_effect_remove(slot), StatusCode::Ok);
         assert_eq!(acacia_audio_bus_get_effect_count(0), 0);
     })
@@ -584,20 +501,15 @@ fn convolution_exposes_waiting_loading_and_failed_states() {
         assert_eq!(acacia_audio_effect_get_load_state(loading.into_ffi()), 2);
     })
     .expect("no world is bound");
-    world
-        .resource_mut::<AudioMixer>()
-        .update_impulse_responses(|path| {
-            assert_eq!(path, "room");
-            Err(acacia_audio::AudioError::Decode(
-                "missing room asset".into(),
-            ))
-        });
+    world.resource_mut::<AudioMixer>().update_impulse_responses(|path| {
+        assert_eq!(path, "room");
+        Err(acacia_audio::AudioError::Decode("missing room asset".into()))
+    });
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_effect_get_load_state(loading.into_ffi()), 3);
         let mut bytes = [0u8; 128];
         // SAFETY: `bytes` is writable for the capacity passed with it.
-        let len =
-            unsafe { acacia_audio_effect_get_error(loading.into_ffi(), bytes.as_mut_ptr(), 128) };
+        let len = unsafe { acacia_audio_effect_get_error(loading.into_ffi(), bytes.as_mut_ptr(), 128) };
         assert!(len > 0);
         assert!(
             std::str::from_utf8(&bytes[..len as usize])

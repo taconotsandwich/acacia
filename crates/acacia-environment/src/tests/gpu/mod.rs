@@ -23,8 +23,8 @@ use acacia_app::App;
 use acacia_core::Entity;
 use acacia_gpu::api::*;
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureHandle,
-    TexturePool, TextureStore,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureHandle, TexturePool,
+    TextureStore,
 };
 use acacia_render::RenderGraph;
 use acacia_render3d::{EnvironmentPasses, SkyEnvironmentUpdate};
@@ -63,12 +63,9 @@ fn app(gpu: &GpuDevice) -> App {
     let mut registry = ShaderRegistry::default();
     acacia_environment3d_shader_aot::register(&mut registry);
     let mut registries = registry.registries;
-    registries.push((
-        "acacia-light3d",
-        acacia_light3d::shader_registry::VARIANT_SETS,
-    ));
-    let library = build_shader_library(&registries, &backends)
-        .expect("bake the environment shaders for the local backends");
+    registries.push(("acacia-light3d", acacia_light3d::shader_registry::VARIANT_SETS));
+    let library =
+        build_shader_library(&registries, &backends).expect("bake the environment shaders for the local backends");
     let mut app = App::new();
     app.add_resource(gpu.clone());
     app.add_resource(TextureStore::new());
@@ -81,12 +78,7 @@ fn app(gpu: &GpuDevice) -> App {
 
 /// Run `graph` with the world's stores, allocating what it does not import
 /// from `pool`.
-pub(crate) fn execute(
-    app: &mut App,
-    gpu: &GpuDevice,
-    graph: &mut RenderGraph,
-    pool: &mut TexturePool,
-) {
+pub(crate) fn execute(app: &mut App, gpu: &GpuDevice, graph: &mut RenderGraph, pool: &mut TexturePool) {
     let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
     let mut buffers = app.world.remove_resource::<BufferStore>().unwrap();
     let groups = app.world.remove_resource::<BindGroupStore>().unwrap();
@@ -136,12 +128,7 @@ fn render_with(app: &mut App, gpu: &GpuDevice, update: SkyEnvironmentUpdate) -> 
 /// The RGB of each texel of a half-float table, row by row.
 fn read_table(app: &App, gpu: &GpuDevice, handle: TextureHandle, size: Extent3d) -> Vec<Vec3> {
     let textures = app.world.resource::<TextureStore>();
-    read_texture(
-        gpu,
-        textures.texture(handle).expect("table texture"),
-        0,
-        size,
-    )
+    read_texture(gpu, textures.texture(handle).expect("table texture"), 0, size)
 }
 
 /// The RGB of each texel of `mip_level` of a half-float texture, `size` at
@@ -155,17 +142,9 @@ fn read_texture(gpu: &GpuDevice, texture: &Texture, mip_level: u32, size: Extent
 
 /// The worst error over `texels` of the table against `expected`, and
 /// where it is.
-fn worst_error(
-    table: &[Vec3],
-    width: u32,
-    texels: &[[u32; 2]],
-    expected: impl Fn(u32, u32) -> Vec3,
-) -> (f32, String) {
+fn worst_error(table: &[Vec3], width: u32, texels: &[[u32; 2]], expected: impl Fn(u32, u32) -> Vec3) -> (f32, String) {
     let reference: Vec<Vec3> = texels.iter().map(|&[x, y]| expected(x, y)).collect();
-    let peak = reference
-        .iter()
-        .map(|value| value.max_element())
-        .fold(0.0, f32::max);
+    let peak = reference.iter().map(|value| value.max_element()).fold(0.0, f32::max);
     let floor = Vec3::splat(ERROR_FLOOR * peak);
     let mut worst = (0.0, String::new());
     for (&[x, y], expected) in texels.iter().zip(reference) {
@@ -176,10 +155,7 @@ fn worst_error(
             f32::INFINITY
         };
         if error >= worst.0 {
-            worst = (
-                error,
-                format!("texel ({x}, {y}): GPU {actual:?}, CPU {expected:?}"),
-            );
+            worst = (error, format!("texel ({x}, {y}): GPU {actual:?}, CPU {expected:?}"));
         }
     }
     worst
@@ -193,9 +169,7 @@ fn check_tables(app: &App, gpu: &GpuDevice, medium: &AtmosphereMedium) {
         .expect("the tables are made");
     let size = [TRANSMITTANCE_SIZE.width, TRANSMITTANCE_SIZE.height];
     let table = read_table(app, gpu, transmittance, TRANSMITTANCE_SIZE);
-    let texels: Vec<[u32; 2]> = (0..size[1])
-        .flat_map(|y| (0..size[0]).map(move |x| [x, y]))
-        .collect();
+    let texels: Vec<[u32; 2]> = (0..size[1]).flat_map(|y| (0..size[0]).map(move |x| [x, y])).collect();
     let (error, at) = worst_error(&table, size[0], &texels, |x, y| {
         reference::transmittance(medium, x, y, size)
     });
@@ -260,8 +234,7 @@ fn check_atmosphere_tables(gpu: &GpuDevice) {
 /// and closing devices while others named objects, and the Vulkan loader
 /// faults walking its device list then.
 pub(crate) fn portable_gpu() -> Option<GpuDevice> {
-    static GPU: acacia_gpu_test_support::GpuTestHarness =
-        acacia_gpu_test_support::GpuTestHarness::new();
+    static GPU: acacia_gpu_test_support::GpuTestHarness = acacia_gpu_test_support::GpuTestHarness::new();
     GPU.get_or_probe(|| {
         GpuDevice::new_with_config(&acacia_gpu::GraphicsConfig {
             backend: acacia_gpu::GraphicsBackendPreference::Wgpu,

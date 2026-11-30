@@ -90,16 +90,8 @@ fn skinned_skeleton_skin_and_clips() {
         &fs::read(&by_subasset(&result, "animation/1.acaciadata").output_path).unwrap(),
     )
     .unwrap();
-    assert!(
-        (clip0.duration - 1.0).abs() < 1e-3,
-        "clip0 dur {}",
-        clip0.duration
-    );
-    assert!(
-        (clip1.duration - 0.5).abs() < 1e-3,
-        "clip1 dur {}",
-        clip1.duration
-    );
+    assert!((clip0.duration - 1.0).abs() < 1e-3, "clip0 dur {}", clip0.duration);
+    assert!((clip1.duration - 0.5).abs() < 1e-3, "clip1 dur {}", clip1.duration);
     assert!(!clip0.tracks.resident().unwrap().bones.is_empty());
 
     // The graph wires the skeleton and clip 0.

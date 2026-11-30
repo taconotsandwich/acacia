@@ -34,8 +34,7 @@ impl Plugin for TilemapRenderPlugin3D {
             (BUILD_TILEMAP3D_BATCHES_SET, "PrepareStaticInstanceLayout"),
             (BUILD_TILEMAP3D_BATCHES_SET, "UploadStaticInstances"),
         ] {
-            app.schedule
-                .configure_set_order(Phase::PreRender, before, after);
+            app.schedule.configure_set_order(Phase::PreRender, before, after);
         }
     }
 }

@@ -5,11 +5,7 @@ use acacia_audio_core::{AudioClip, AudioError, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
 
-fn playing_voice() -> (
-    AudioState,
-    crossbeam_channel::Receiver<AudioCommand>,
-    VoiceId,
-) {
+fn playing_voice() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>, VoiceId) {
     let config = AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
@@ -48,10 +44,7 @@ fn seek_rejects_bad_positions_and_unknown_voices() {
 
     assert!(matches!(
         audio.seek(voice, -1.0),
-        Err(AudioError::InvalidParameter {
-            name: "seconds",
-            ..
-        })
+        Err(AudioError::InvalidParameter { name: "seconds", .. })
     ));
     assert!(matches!(
         audio.seek(voice, 2.0),
@@ -92,10 +85,7 @@ fn loop_region_and_looping_are_validated_sent_and_remembered() {
     assert!(audio.voice_looping(voice));
     assert_eq!(audio.voice_loop_region(voice), Some(100..200));
 
-    let reversed = std::ops::Range {
-        start: 200,
-        end: 100,
-    };
+    let reversed = std::ops::Range { start: 200, end: 100 };
     for bad in [reversed, 0..48_001] {
         assert!(matches!(
             audio.set_loop_region(voice, Some(bad)),
@@ -111,9 +101,7 @@ fn loop_region_and_looping_are_validated_sent_and_remembered() {
     audio.set_looping(voice, false).unwrap();
     match receiver.recv().unwrap() {
         AudioCommand::SetVoiceLoop {
-            looping,
-            loop_region,
-            ..
+            looping, loop_region, ..
         } => {
             assert!(!looping);
             assert_eq!(loop_region, Some(100..200));
@@ -165,14 +153,10 @@ mod streamed {
 
     /// The play command comes back as well: dropping it releases its stream
     /// handle, which hands the stream slot back to the worker.
-    fn streaming_voice(
-        config: AudioConfig,
-    ) -> (AudioState, Receiver<AudioCommand>, VoiceId, AudioCommand) {
+    fn streaming_voice(config: AudioConfig) -> (AudioState, Receiver<AudioCommand>, VoiceId, AudioCommand) {
         let (sender, receiver) = crossbeam_channel::bounded(8);
         let mut audio = AudioState::new(sender, &config);
-        let voice = audio
-            .play(&streamed_clip(), &PlayOptions::default())
-            .unwrap();
+        let voice = audio.play(&streamed_clip(), &PlayOptions::default()).unwrap();
         let play = receiver.recv().unwrap();
         assert!(matches!(play, AudioCommand::PlayStream { .. }));
         (audio, receiver, voice, play)
@@ -209,9 +193,7 @@ mod streamed {
     fn loop_flag(command: AudioCommand) -> (bool, Option<Range<u64>>) {
         match command {
             AudioCommand::SetVoiceLoop {
-                looping,
-                loop_region,
-                ..
+                looping, loop_region, ..
             } => (looping, loop_region),
             _ => panic!("expected a loop flag change"),
         }
@@ -291,10 +273,7 @@ mod streamed {
         let first = receiver.recv().unwrap();
         replacement(&first);
 
-        assert!(matches!(
-            audio.seek(voice, 0.5),
-            Err(AudioError::NoVoiceSlot)
-        ));
+        assert!(matches!(audio.seek(voice, 0.5), Err(AudioError::NoVoiceSlot)));
         assert!(receiver.try_recv().is_err());
     }
 }

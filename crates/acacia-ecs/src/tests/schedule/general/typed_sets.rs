@@ -31,9 +31,7 @@ fn typed_set_add_system_in_set() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
 
     let mut schedule = Schedule::new();
     schedule.add_system_in_set::<SetB, _>(Phase::Update, sys_b);
@@ -58,9 +56,7 @@ fn typed_set_three_set_ordering() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
 
     let mut schedule = Schedule::new();
     schedule.add_system_in_set::<SetC, _>(Phase::Update, sys_c);
@@ -86,9 +82,7 @@ fn typed_set_in_set_builder() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
 
     let mut schedule = Schedule::new();
     schedule.add_system_config(Phase::Update, sys_b.in_set::<SetB>());
@@ -110,9 +104,7 @@ fn typed_set_interop_with_string_sets() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
 
     let mut schedule = Schedule::new();
     schedule.add_system_in_set::<SetA, _>(Phase::Update, sys_typed);
@@ -134,9 +126,7 @@ fn typed_set_mixed_ordering() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
 
     let mut schedule = Schedule::new();
     schedule.add_system_in_set::<SetB, _>(Phase::Update, sys_b);

@@ -1,7 +1,5 @@
 use super::*;
-use acacia_test::{
-    TestEvent, TestLog, TestProgress, TestSessionResponse, WorkerResponse, WorkerResponseEnvelope,
-};
+use acacia_test::{TestEvent, TestLog, TestProgress, TestSessionResponse, WorkerResponse, WorkerResponseEnvelope};
 
 #[test]
 fn microphone_grants_require_an_explicit_mobile_device_before_building() {
@@ -35,11 +33,7 @@ fn fixture_result(
 ) -> (tempfile::TempDir, crate::TestRunner) {
     let adapter = serde_json::to_string(&result_descriptor.options.gpu_adapter).unwrap();
     let frame = |id, response| {
-        let json = serde_json::to_string(&WorkerResponseEnvelope {
-            id: Some(id),
-            response,
-        })
-        .unwrap();
+        let json = serde_json::to_string(&WorkerResponseEnvelope { id: Some(id), response }).unwrap();
         format!(
             "printf '%s\\n' '{}'\n",
             json.replace(char::from(39), &format!("'{}''", char::from(92)))
@@ -110,10 +104,7 @@ fn adapter_override_reaches_the_worker_request_and_case_report() {
         request.gpu_adapter = Some(adapter);
         let report = runner.run(&request, |_| {}).unwrap();
         assert!(report.passed(), "{report:?}");
-        assert_eq!(
-            report.results[0].descriptor.options.gpu_adapter,
-            Some(adapter)
-        );
+        assert_eq!(report.results[0].descriptor.options.gpu_adapter, Some(adapter));
     }
 }
 
@@ -121,19 +112,11 @@ fn adapter_override_reaches_the_worker_request_and_case_report() {
 fn a_finished_reply_must_be_terminal_and_belong_to_the_selected_case() {
     let mut wrong = descriptor();
     wrong.id = "another-case".into();
-    for (descriptor, status) in [
-        (descriptor(), TestStatus::Running),
-        (wrong, TestStatus::Passed),
-    ] {
+    for (descriptor, status) in [(descriptor(), TestStatus::Running), (wrong, TestStatus::Passed)] {
         let (project, runner) = fixture_result(0, descriptor, status);
-        let report = runner
-            .run(&TestRunRequest::new(project.path()), |_| {})
-            .unwrap();
+        let report = runner.run(&TestRunRequest::new(project.path()), |_| {}).unwrap();
         assert!(!report.passed());
-        assert_eq!(
-            report.results[0].failures[0].kind,
-            FailureKind::Infrastructure
-        );
+        assert_eq!(report.results[0].failures[0].kind, FailureKind::Infrastructure);
     }
 }
 
@@ -143,9 +126,7 @@ fn run_streams_case_logs_and_retains_shutdown_failures_in_its_report() {
         let (project, runner) = fixture(exit);
         let mut events = Vec::new();
         let report = runner
-            .run(&TestRunRequest::new(project.path()), |event| {
-                events.push(event)
-            })
+            .run(&TestRunRequest::new(project.path()), |event| events.push(event))
             .unwrap();
         assert_eq!(report.results.len(), 1);
         assert_eq!(report.results[0].frames, 1);

@@ -5,19 +5,14 @@ use acacia_asset::AssetRegistryError;
 use image::{Rgba, RgbaImage};
 
 use crate::document::{
-    ColorSpace, MaterialPipeline, ModelDocument, ModelMaterial, ModelTexture, TextureBinding,
-    TextureSource,
+    ColorSpace, MaterialPipeline, ModelDocument, ModelMaterial, ModelTexture, TextureBinding, TextureSource,
 };
 
 fn index(binding: &Option<TextureBinding>) -> Option<usize> {
-    binding
-        .as_ref()
-        .map(|TextureBinding::Texture(index)| *index)
+    binding.as_ref().map(|TextureBinding::Texture(index)| *index)
 }
 
-pub(crate) fn pack_pbr_textures(
-    doc: &mut ModelDocument,
-) -> Result<BTreeSet<usize>, AssetRegistryError> {
+pub(crate) fn pack_pbr_textures(doc: &mut ModelDocument) -> Result<BTreeSet<usize>, AssetRegistryError> {
     let original_count = doc.textures.len();
     for material_index in 0..doc.materials.len() {
         let material = &doc.materials[material_index];
@@ -32,16 +27,8 @@ pub(crate) fn pack_pbr_textures(
                 material_samplers.base_color,
                 0,
             ),
-            (
-                index(&material.textures.alpha).is_some(),
-                material_samplers.alpha,
-                0,
-            ),
-            (
-                index(&material.textures.normal).is_some(),
-                material_samplers.normal,
-                1,
-            ),
+            (index(&material.textures.alpha).is_some(), material_samplers.alpha, 0),
+            (index(&material.textures.normal).is_some(), material_samplers.normal, 1),
             (
                 index(&material.textures.metallic_roughness).is_some(),
                 material_samplers.metallic_roughness,
@@ -57,11 +44,7 @@ pub(crate) fn pack_pbr_textures(
                 material_samplers.emissive,
                 3,
             ),
-            (
-                material.ext.clearcoat_texture.is_some(),
-                material_samplers.clearcoat,
-                2,
-            ),
+            (material.ext.clearcoat_texture.is_some(), material_samplers.clearcoat, 2),
             (
                 material.ext.clearcoat_roughness_texture.is_some(),
                 material_samplers.clearcoat_roughness,
@@ -83,8 +66,7 @@ pub(crate) fn pack_pbr_textures(
                 0,
             ),
             (
-                material.ext.specular_texture.is_some()
-                    || material.ext.specular_color_texture.is_some(),
+                material.ext.specular_texture.is_some() || material.ext.specular_color_texture.is_some(),
                 material_samplers.specular,
                 0,
             ),
@@ -93,11 +75,7 @@ pub(crate) fn pack_pbr_textures(
                 material_samplers.transmission,
                 2,
             ),
-            (
-                material.ext.thickness_texture.is_some(),
-                material_samplers.thickness,
-                2,
-            ),
+            (material.ext.thickness_texture.is_some(), material_samplers.thickness, 2),
             (
                 material.ext.anisotropy_texture.is_some(),
                 material_samplers.anisotropy,
@@ -110,9 +88,10 @@ pub(crate) fn pack_pbr_textures(
                 .find(|&&(bound, _, slot_group)| bound && slot_group == group)
                 .and_then(|&(_, sampler, _)| sampler)
         });
-        if sampler_slots.iter().any(|&(bound, sampler, group)| {
-            bound && sampler.unwrap_or_default() != shared[group].unwrap_or_default()
-        }) {
+        if sampler_slots
+            .iter()
+            .any(|&(bound, sampler, group)| bound && sampler.unwrap_or_default() != shared[group].unwrap_or_default())
+        {
             doc.diagnostics.push(format!("material {material_index}: PBR textures share four GPU samplers; using the first bound map in each group"));
         }
         material_samplers.base_color = shared[0];
@@ -128,36 +107,16 @@ pub(crate) fn pack_pbr_textures(
         let textures = &material.textures;
         let ext = &material.ext;
         let groups = [
-            (
-                index(&textures.albedo),
-                index(&textures.alpha),
-                Packing::Base,
-            ),
+            (index(&textures.albedo), index(&textures.alpha), Packing::Base),
             (
                 index(&textures.metallic_roughness),
                 index(&textures.occlusion),
                 Packing::Orm,
             ),
-            (
-                ext.clearcoat_texture,
-                ext.clearcoat_roughness_texture,
-                Packing::Coat,
-            ),
-            (
-                ext.sheen_color_texture,
-                ext.sheen_roughness_texture,
-                Packing::Sheen,
-            ),
-            (
-                ext.specular_color_texture,
-                ext.specular_texture,
-                Packing::Specular,
-            ),
-            (
-                ext.transmission_texture,
-                ext.thickness_texture,
-                Packing::Volume,
-            ),
+            (ext.clearcoat_texture, ext.clearcoat_roughness_texture, Packing::Coat),
+            (ext.sheen_color_texture, ext.sheen_roughness_texture, Packing::Sheen),
+            (ext.specular_color_texture, ext.specular_texture, Packing::Specular),
+            (ext.transmission_texture, ext.thickness_texture, Packing::Volume),
         ];
         let mut packed = [None; 6];
         for (slot, (first, second, packing)) in groups.into_iter().enumerate() {
@@ -186,29 +145,18 @@ fn authored_lobe_flags(material: &ModelMaterial) -> u32 {
     let ext = &material.ext;
     let active = [
         ext.clearcoat.unwrap_or(0.0) > 0.0 || ext.clearcoat_texture.is_some(),
-        ext.sheen_color
-            .unwrap_or([0.0; 3])
-            .iter()
-            .any(|&value| value > 0.0)
-            || ext.sheen_color_texture.is_some(),
+        ext.sheen_color.unwrap_or([0.0; 3]).iter().any(|&value| value > 0.0) || ext.sheen_color_texture.is_some(),
         ext.transmission.unwrap_or(0.0) > 0.0 || ext.transmission_texture.is_some(),
         ext.specular.unwrap_or(1.0).clamp(0.0, 1.0) != 1.0
-            || ext
-                .specular_color
-                .unwrap_or([1.0; 3])
-                .map(|value| value.max(0.0))
-                != [1.0; 3]
+            || ext.specular_color.unwrap_or([1.0; 3]).map(|value| value.max(0.0)) != [1.0; 3]
             || ext.specular_texture.is_some()
             || ext.specular_color_texture.is_some(),
-        ext.anisotropy_strength.unwrap_or(0.0).clamp(-1.0, 1.0) != 0.0
-            || ext.anisotropy_texture.is_some(),
+        ext.anisotropy_strength.unwrap_or(0.0).clamp(-1.0, 1.0) != 0.0 || ext.anisotropy_texture.is_some(),
     ];
     active
         .into_iter()
         .enumerate()
-        .fold(0, |flags, (index, active)| {
-            flags | (u32::from(active) << (index + 1))
-        })
+        .fold(0, |flags, (index, active)| flags | (u32::from(active) << (index + 1)))
 }
 
 #[derive(Clone, Copy)]
@@ -283,9 +231,7 @@ fn pack_slot(
         };
         let source = &textures
             .get(index)
-            .ok_or_else(|| {
-                AssetRegistryError::Import(format!("PBR texture index {index} is out of range"))
-            })?
+            .ok_or_else(|| AssetRegistryError::Import(format!("PBR texture index {index} is out of range")))?
             .source;
         match source {
             TextureSource::Embedded { bytes, .. } => image::load_from_memory(bytes)
@@ -305,18 +251,12 @@ fn pack_slot(
             (width.max(image.width()), height.max(image.height()))
         });
     let resize = |image: Option<RgbaImage>| {
-        image.map(|image| {
-            image::imageops::resize(&image, width, height, image::imageops::FilterType::Triangle)
-        })
+        image.map(|image| image::imageops::resize(&image, width, height, image::imageops::FilterType::Triangle))
     };
     let first_image = resize(first_image);
     let second_image = resize(second_image);
     let pixels = RgbaImage::from_fn(width, height, |x, y| {
-        let sample = |image: &Option<RgbaImage>| {
-            image
-                .as_ref()
-                .map_or([255; 4], |image| image.get_pixel(x, y).0)
-        };
+        let sample = |image: &Option<RgbaImage>| image.as_ref().map_or([255; 4], |image| image.get_pixel(x, y).0);
         Rgba(packing.pixel(sample(&first_image), sample(&second_image)))
     });
     let mut bytes = Cursor::new(Vec::new());

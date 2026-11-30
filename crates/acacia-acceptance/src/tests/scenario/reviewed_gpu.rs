@@ -10,10 +10,9 @@ use std::{
 use super::*;
 use crate::executable_artifact::{ExecutableLocations, ExecutableRole, acceptance_test_worker};
 use crate::{
-    AcceptanceEnvironment, AcceptanceWorld, AutomationMode, CapabilityPreflightOutcome,
-    CapabilityProbeLease, ExecutionTarget, FeatureCorpusSnapshot, GPU_CAPABILITY_ENV,
-    ProcessContainmentGuarantee, ReviewedFeatureCorpus, ReviewedGpuAssertion, ScenarioExecutionId,
-    collect_host_capability_probes,
+    AcceptanceEnvironment, AcceptanceWorld, AutomationMode, CapabilityPreflightOutcome, CapabilityProbeLease,
+    ExecutionTarget, FeatureCorpusSnapshot, GPU_CAPABILITY_ENV, ProcessContainmentGuarantee, ReviewedFeatureCorpus,
+    ReviewedGpuAssertion, ScenarioExecutionId, collect_host_capability_probes,
     contract::{preflight_runner_capability_values, runner_capability},
 };
 
@@ -50,10 +49,7 @@ fn reviewed_gpu_scenarios_record_the_exact_catalog_evidence() {
                 "readback.active-pixels".to_owned(),
                 text("every RGBA8 pixel equals the independent CPU quadrant reference"),
             ),
-            (
-                "tight.trailing-byte-count".to_owned(),
-                ObservationValue::U64(0),
-            ),
+            ("tight.trailing-byte-count".to_owned(), ObservationValue::U64(0),),
             (
                 "padded.padding-bytes".to_owned(),
                 text("every padding byte in each padded row retains the sentinel value"),
@@ -86,18 +82,9 @@ fn reviewed_gpu_scenarios_record_the_exact_catalog_evidence() {
                 "replacement.active-pixels".to_owned(),
                 text("exactly 7 by 2 blue RGBA8 pixels"),
             ),
-            (
-                "replacement.old-row-count".to_owned(),
-                ObservationValue::U64(0),
-            ),
-            (
-                "replacement.red-pixel-count".to_owned(),
-                ObservationValue::U64(0),
-            ),
-            (
-                "replacement.tight-tail-byte-count".to_owned(),
-                ObservationValue::U64(0),
-            ),
+            ("replacement.old-row-count".to_owned(), ObservationValue::U64(0),),
+            ("replacement.red-pixel-count".to_owned(), ObservationValue::U64(0),),
+            ("replacement.tight-tail-byte-count".to_owned(), ObservationValue::U64(0),),
             (
                 "replacement.padding-byte-change-count".to_owned(),
                 ObservationValue::U64(0),
@@ -127,12 +114,7 @@ fn execute(
     drafts[0]
         .observations
         .iter()
-        .map(|observation| {
-            (
-                observation.id().as_str().to_owned(),
-                observation.value().clone(),
-            )
-        })
+        .map(|observation| (observation.id().as_str().to_owned(), observation.value().clone()))
         .collect()
 }
 
@@ -167,14 +149,11 @@ fn reviewed_gpu_world(
     (world, drafts)
 }
 
-fn capability_decision(
-    execution_id: ScenarioExecutionId,
-    gpu: &CapabilityProbeLease,
-) -> CapabilityExecutionDecision {
-    let containment = CapabilityProbeLease::complete_descendant_containment_for_test(
-        "reviewed-gpu-containment",
-        || Some(ProcessContainmentGuarantee::CompleteDescendantTree),
-    );
+fn capability_decision(execution_id: ScenarioExecutionId, gpu: &CapabilityProbeLease) -> CapabilityExecutionDecision {
+    let containment =
+        CapabilityProbeLease::complete_descendant_containment_for_test("reviewed-gpu-containment", || {
+            Some(ProcessContainmentGuarantee::CompleteDescendantTree)
+        });
     CapabilityExecutionDecision::for_test(
         execution_id,
         vec![
@@ -217,10 +196,8 @@ fn reviewed_corpus() -> ReviewedFeatureCorpus {
         .join("../..")
         .canonicalize()
         .unwrap();
-    let snapshot = FeatureCorpusSnapshot::capture(
-        repository_root.join("crates/acacia-acceptance/tests/features"),
-    )
-    .unwrap();
+    let snapshot =
+        FeatureCorpusSnapshot::capture(repository_root.join("crates/acacia-acceptance/tests/features")).unwrap();
     crate::checked_in_scenario_catalog()
         .review(&repository_root, snapshot)
         .unwrap()

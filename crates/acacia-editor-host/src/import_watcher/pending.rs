@@ -15,8 +15,7 @@ impl PendingImports {
     }
 
     pub(super) fn forget(&mut self, path: &str) {
-        self.pending
-            .retain(|queued| !import_path_matches(queued, path));
+        self.pending.retain(|queued| !import_path_matches(queued, path));
     }
 
     pub(super) fn retain(&mut self, mut keep: impl FnMut(&str) -> bool) {
@@ -155,9 +154,7 @@ impl DeferredDependencyEvents {
         for path in paths {
             let event = self.paths.entry(path.clone()).or_default();
             event.handled.extend(handled_after_event.iter().cloned());
-            event
-                .owners
-                .extend(dependency_owners(index, &path).cloned());
+            event.owners.extend(dependency_owners(index, &path).cloned());
         }
     }
 

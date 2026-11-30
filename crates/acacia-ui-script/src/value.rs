@@ -8,9 +8,7 @@
 //! with, and none of them guesses.
 
 use acacia_core::AssetId;
-use acacia_ui_api::{
-    UiCollectionKey, UiCollectionKeyKind, UiCommandError, UiStringRef, UiValue, UiValueData,
-};
+use acacia_ui_api::{UiCollectionKey, UiCollectionKeyKind, UiCommandError, UiStringRef, UiValue, UiValueData};
 use uuid::Uuid;
 
 use super::arena::{UiMessageArena, arena_slice, arena_str};
@@ -18,10 +16,7 @@ use acacia_ui_mount::mounted::UiSelectionKey;
 use acacia_ui_mount::presentation::UiBindingValue;
 
 /// The mounted key `key` names, reading its text out of `arena`.
-pub(super) fn selection_key(
-    key: UiCollectionKey,
-    arena: &[u8],
-) -> Result<UiSelectionKey, UiCommandError> {
+pub(super) fn selection_key(key: UiCollectionKey, arena: &[u8]) -> Result<UiSelectionKey, UiCommandError> {
     match key.kind {
         UiCollectionKeyKind::Integer => Ok(UiSelectionKey::Integer(key.integer)),
         UiCollectionKeyKind::Text => arena_str(arena, key.text)
@@ -42,26 +37,17 @@ pub(super) fn collection_key(key: &UiSelectionKey, arena: &mut UiMessageArena) -
 ///
 /// A value spelling no binding slot holds -- nothing, or a colour -- is refused
 /// rather than mapped onto the nearest slot that would take it.
-pub(super) fn binding_value(
-    value: UiValue,
-    arena: &[u8],
-) -> Result<UiBindingValue, UiCommandError> {
+pub(super) fn binding_value(value: UiValue, arena: &[u8]) -> Result<UiBindingValue, UiCommandError> {
     let data = value.data().map_err(|_| UiCommandError::WrongValueKind)?;
     Ok(match data {
         UiValueData::Boolean(value) => UiBindingValue::Boolean(bool::from(value)),
         UiValueData::Integer(value) => UiBindingValue::Integer(value),
         UiValueData::Number(value) => UiBindingValue::Number(value),
-        UiValueData::Text(text) => UiBindingValue::Text(
-            arena_str(arena, text)
-                .ok_or(UiCommandError::WrongValueKind)?
-                .to_owned(),
-        ),
-        UiValueData::AssetId(bytes) => {
-            UiBindingValue::Asset(AssetId::from_uuid(Uuid::from_bytes(bytes)))
+        UiValueData::Text(text) => {
+            UiBindingValue::Text(arena_str(arena, text).ok_or(UiCommandError::WrongValueKind)?.to_owned())
         }
-        UiValueData::CollectionKey(key) => {
-            UiBindingValue::CollectionKey(selection_key(key, arena)?)
-        }
+        UiValueData::AssetId(bytes) => UiBindingValue::Asset(AssetId::from_uuid(Uuid::from_bytes(bytes))),
+        UiValueData::CollectionKey(key) => UiBindingValue::CollectionKey(selection_key(key, arena)?),
         UiValueData::CollectionKeys(keys) => UiBindingValue::CollectionKeys(
             arena_slice(arena, keys)
                 .ok_or(UiCommandError::WrongValueKind)?
@@ -81,14 +67,9 @@ pub(super) fn wire_value(value: &UiBindingValue, arena: &mut UiMessageArena) -> 
         UiBindingValue::Number(value) => UiValue::number(*value),
         UiBindingValue::Text(text) => UiValue::text(arena.push_str(text)),
         UiBindingValue::Asset(id) => UiValue::asset(id.uuid().into_bytes()),
-        UiBindingValue::CollectionKey(key) => {
-            UiValue::new(UiValueData::CollectionKey(collection_key(key, arena)))
-        }
+        UiBindingValue::CollectionKey(key) => UiValue::new(UiValueData::CollectionKey(collection_key(key, arena))),
         UiBindingValue::CollectionKeys(keys) => {
-            let keys: Vec<UiCollectionKey> = keys
-                .iter()
-                .map(|key| collection_key(key, arena))
-                .collect::<Vec<_>>();
+            let keys: Vec<UiCollectionKey> = keys.iter().map(|key| collection_key(key, arena)).collect::<Vec<_>>();
             UiValue::new(UiValueData::CollectionKeys(arena.push_slice(&keys)))
         }
     }

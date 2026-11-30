@@ -96,13 +96,7 @@ impl InstalledAdapterReport {
         clock: InstalledClockControl,
         randomness: InstalledRandomnessControl,
     ) -> Self {
-        Self::observed(
-            adapter,
-            filesystem_root,
-            workspace_ownership,
-            clock,
-            randomness,
-        )
+        Self::observed(adapter, filesystem_root, workspace_ownership, clock, randomness)
     }
 
     #[must_use]
@@ -152,10 +146,7 @@ impl InstalledAdapterRegistry {
             return Err(error);
         }
         if self.installed.contains(&adapter) {
-            let error = format!(
-                "adapter `{}` was installed more than once",
-                adapter.as_str()
-            );
+            let error = format!("adapter `{}` was installed more than once", adapter.as_str());
             self.rejected_installations.push(error.clone());
             return Err(error);
         }
@@ -297,9 +288,7 @@ fn validate_clock<'a>(
                     let mut matching = false;
                     for (adapter, clock) in installed {
                         match clock {
-                            InstalledClockControl::FixedSeconds { seconds_bits }
-                                if seconds_bits == expected_bits =>
-                            {
+                            InstalledClockControl::FixedSeconds { seconds_bits } if seconds_bits == expected_bits => {
                                 matching = true;
                             }
                             InstalledClockControl::None => {}
@@ -334,9 +323,7 @@ fn validate_clock<'a>(
                 }
             }
             if !matching {
-                failures.push(
-                    "reviewed wall clock was not observed from any installed adapter".to_owned(),
-                );
+                failures.push("reviewed wall clock was not observed from any installed adapter".to_owned());
             }
         }
     }
@@ -366,9 +353,7 @@ fn validate_randomness<'a>(
             let mut matching = false;
             for (adapter, randomness) in installed {
                 match randomness {
-                    InstalledRandomnessControl::Seed(actual_seed)
-                        if actual_seed == expected_seed =>
-                    {
+                    InstalledRandomnessControl::Seed(actual_seed) if actual_seed == expected_seed => {
                         matching = true;
                     }
                     InstalledRandomnessControl::None => {}

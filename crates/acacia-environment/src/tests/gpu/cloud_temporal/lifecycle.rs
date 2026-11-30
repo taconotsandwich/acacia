@@ -9,11 +9,7 @@ fn qualify(gpu: &GpuDevice) {
             fixture.clouds().scattering_albedo = 0.9;
             super::super::sky_view::spawn_light(
                 &mut fixture.scene.app,
-                super::super::sky_view::sun(
-                    acacia_light3d::AtmosphereLight::Primary,
-                    Vec3::ONE,
-                    10.0,
-                ),
+                super::super::sky_view::sun(acacia_light3d::AtmosphereLight::Primary, Vec3::ONE, 10.0),
                 Vec3::Y,
             );
             let weather = fixture.weather(super::super::clouds::weather(&[255; 4]));
@@ -48,30 +44,12 @@ fn qualify(gpu: &GpuDevice) {
                 stable = fixture.frame(gpu, view, high);
                 skipped += stable.skipped();
             }
-            assert!(
-                skipped > 0,
-                "positive High reuse control must run before reset oracles"
-            );
-            assert!(
-                stable
-                    .image()
-                    .iter()
-                    .any(|pixel| pixel.x > 0.01 && pixel.w < 0.9)
-            );
-            let exposed = fixture.frame(
-                gpu,
-                view,
-                Options {
-                    exposure: 4.0,
-                    ..high
-                },
-            );
+            assert!(skipped > 0, "positive High reuse control must run before reset oracles");
+            assert!(stable.image().iter().any(|pixel| pixel.x > 0.01 && pixel.w < 0.9));
+            let exposed = fixture.frame(gpu, view, Options { exposure: 4.0, ..high });
             assert_eq!(exposed.frame, stable.frame + 1);
             for (a, b) in exposed.image().iter().zip(stable.image()) {
-                assert!(
-                    (a.w - b.w).abs() < 0.001,
-                    "exposure cannot scale transmission"
-                );
+                assert!((a.w - b.w).abs() < 0.001, "exposure cannot scale transmission");
                 assert!(
                     (a.truncate() - b.truncate() * 4.0).abs().max_element() < 0.02,
                     "only retained radiance uses actual pre-exposure ratio"
@@ -133,49 +111,23 @@ fn qualify(gpu: &GpuDevice) {
             let restored = fixture.frame(gpu, view, high);
             assert_eq!(restored.skipped(), 0);
             assert!(restored.image().iter().any(|pixel| pixel.w < 0.9));
-            let masked = fixture.frame(
-                gpu,
-                view,
-                Options {
-                    clouds: false,
-                    ..high
-                },
-            );
+            let masked = fixture.frame(gpu, view, Options { clouds: false, ..high });
             assert!(masked.raw.is_none() && masked.resolved.is_none());
             for pixel in masked.hdr {
-                assert!(
-                    (pixel - Vec4::new(8.0, 12.0, 16.0, 0.375))
-                        .abs()
-                        .max_element()
-                        < 0.004
-                );
+                assert!((pixel - Vec4::new(8.0, 12.0, 16.0, 0.375)).abs().max_element() < 0.004);
             }
             assert_eq!(
                 fixture.frame(gpu, view, high).skipped(),
                 0,
                 "disabled output cannot revive old fields"
             );
-            fixture.frame(
-                gpu,
-                view,
-                Options {
-                    publish: false,
-                    ..high
-                },
-            );
+            fixture.frame(gpu, view, Options { publish: false, ..high });
             assert_eq!(
                 fixture.frame(gpu, view, high).skipped(),
                 0,
                 "typed metadata alone cannot replace actual retained textures"
             );
-            let capture = fixture.frame(
-                gpu,
-                view,
-                Options {
-                    capture: true,
-                    ..high
-                },
-            );
+            let capture = fixture.frame(gpu, view, Options { capture: true, ..high });
             assert!(
                 capture.resolved.is_none() && capture.skipped() == 0,
                 "captures bypass view accumulation and checkerboard"
@@ -185,14 +137,7 @@ fn qualify(gpu: &GpuDevice) {
             let gap = fixture.frame(gpu, view, high);
             assert_eq!(gap.frame, 0);
             assert_eq!(gap.skipped(), 0);
-            let resized = fixture.frame(
-                gpu,
-                view,
-                Options {
-                    size: (20, 12),
-                    ..high
-                },
-            );
+            let resized = fixture.frame(gpu, view, Options { size: (20, 12), ..high });
             assert_eq!(resized.frame, 0);
             assert_eq!(resized.resolved_size, Some((20, 12)));
         }
@@ -225,29 +170,25 @@ fn qualify(gpu: &GpuDevice) {
             ..Default::default()
         },
     );
-    let raw_edges = moved_image
-        .raw
-        .as_ref()
-        .zip(moved_image.raw_size)
-        .map(|(raw, size)| {
-            let width = size.0.max(1) as usize;
-            raw[0]
-                .chunks(width)
-                .enumerate()
-                .take(4)
-                .map(|(y, row)| {
-                    let edge = |x: usize| {
-                        let at = y * width + x;
-                        (
-                            raw[0].get(at).copied(),
-                            raw[2].get(at).map(|v| v.x),
-                            raw[3].get(at).map(|v| v.w),
-                        )
-                    };
-                    (y, edge(0), edge(row.len().saturating_sub(1)))
-                })
-                .collect::<Vec<_>>()
-        });
+    let raw_edges = moved_image.raw.as_ref().zip(moved_image.raw_size).map(|(raw, size)| {
+        let width = size.0.max(1) as usize;
+        raw[0]
+            .chunks(width)
+            .enumerate()
+            .take(4)
+            .map(|(y, row)| {
+                let edge = |x: usize| {
+                    let at = y * width + x;
+                    (
+                        raw[0].get(at).copied(),
+                        raw[2].get(at).map(|v| v.x),
+                        raw[3].get(at).map(|v| v.w),
+                    )
+                };
+                (y, edge(0), edge(row.len().saturating_sub(1)))
+            })
+            .collect::<Vec<_>>()
+    });
     eprintln!(
         "cloud lifecycle moved perspective frame={} current_size={:?} raw_size={:?} reference_size={:?} skipped={} raw_first4_left_right_transport_stop_radius={raw_edges:?}",
         moved_image.frame,

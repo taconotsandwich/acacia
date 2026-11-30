@@ -13,10 +13,7 @@ pub struct CapturedNavigationQueue {
 
 impl Resource for CapturedNavigationQueue {}
 
-pub fn capture_navigation_queue(
-    queue: Res<ImmediateDrawQueue>,
-    mut captured: ResMut<CapturedNavigationQueue>,
-) {
+pub fn capture_navigation_queue(queue: Res<ImmediateDrawQueue>, mut captured: ResMut<CapturedNavigationQueue>) {
     captured.lines = queue.line_count();
     captured.triangles = queue.triangle_count();
 }

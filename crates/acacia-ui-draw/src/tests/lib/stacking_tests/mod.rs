@@ -18,9 +18,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     );
 
     let rects = &world.resource::<UiDrawList>().rect_instances;
-    let top = rects
-        .last()
-        .expect("overlapping elements should paint rects");
+    let top = rects.last().expect("overlapping elements should paint rects");
     assert!(
         top.color[0] > 0.9 && top.color[2] < 0.1,
         "the highest z-index sibling should paint last"

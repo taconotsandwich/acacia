@@ -51,9 +51,7 @@ impl RecordedGraphReplacementState {
             || (self.started && self.fade.duration != 0 && self.fade.elapsed == 0)
             || self.fade.elapsed > self.fade.duration
         {
-            return Err(super::replay::invalid(
-                "invalid recorded graph replacement state",
-            ));
+            return Err(super::replay::invalid("invalid recorded graph replacement state"));
         }
         let mut expected = acacia_audio_capture_api::FadeState::new_fade_in(
             self.requested_fade.duration_samples(rate),
@@ -81,11 +79,8 @@ impl RecordedGraphReplacementState {
         graphs: &mut super::graph_replay::GraphReplayRegistry,
         streams: &mut super::stream::StreamReplayRegistry,
     ) -> Result<Box<GraphReplacement>, AudioError> {
-        let mut replacement = GraphReplacement::new(
-            self.graph.prepare(rate, graphs, streams)?,
-            self.at,
-            self.requested_fade,
-        )?;
+        let mut replacement =
+            GraphReplacement::new(self.graph.prepare(rate, graphs, streams)?, self.at, self.requested_fade)?;
         replacement.restore_history(self.fade.prepare(), self.started, self.complete);
         if !replacement.has_valid_history() {
             return Err(super::replay::invalid(

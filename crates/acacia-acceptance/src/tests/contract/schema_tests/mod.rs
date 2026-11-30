@@ -14,7 +14,8 @@ const VALID_TAGS: &str = "@scenario:runtime-play-smoke-001 \
     @randomness:none \
     @environment:headless \
     @adapter:runtime-play";
-const VALID_STEPS: &str = "    Given an immutable setup\n    When one product action occurs\n    Then a public result is observed";
+const VALID_STEPS: &str =
+    "    Given an immutable setup\n    When one product action occurs\n    Then a public result is observed";
 
 fn parse(tags: &str) -> Feature {
     parse_with_steps(tags, VALID_STEPS)
@@ -42,19 +43,10 @@ fn without_tag(tag: &str) -> FeatureContractError {
 #[test]
 fn identity_and_oracle_fields_are_required() {
     for (tag, expected) in [
-        (
-            "@requirement:runtime.play-mode.snapshot",
-            "missing requirement ID tag",
-        ),
-        (
-            "@criticality:required",
-            "missing requirement criticality tag",
-        ),
+        ("@requirement:runtime.play-mode.snapshot", "missing requirement ID tag"),
+        ("@criticality:required", "missing requirement criticality tag"),
         ("@oracle:state-transition", "missing oracle class tag"),
-        (
-            "@independence:independently-derived",
-            "missing oracle independence tag",
-        ),
+        ("@independence:independently-derived", "missing oracle independence tag"),
         ("@automation:automated", "missing automation tag"),
         ("@environment:headless", "missing environment tag"),
     ] {
@@ -118,9 +110,7 @@ fn duplicate_and_malformed_singletons_are_rejected() {
         @criticality:mandatory @oracle:self-confirming \
         @independence:self-confirming @automation:automatic \
         @clock:later @randomness:random @environment:anywhere @adapter:future";
-    let display = validate_feature_schema(&[parse(malformed)])
-        .unwrap_err()
-        .to_string();
+    let display = validate_feature_schema(&[parse(malformed)]).unwrap_err().to_string();
     for expected in [
         "must be lowercase kebab-case",
         "malformed requirement ID",
@@ -133,10 +123,7 @@ fn duplicate_and_malformed_singletons_are_rejected() {
         "unknown acceptance environment",
         "unknown adapter",
     ] {
-        assert!(
-            display.contains(expected),
-            "missing `{expected}` in {display}"
-        );
+        assert!(display.contains(expected), "missing `{expected}` in {display}");
     }
 }
 
@@ -173,12 +160,8 @@ fn clock_and_randomness_values_are_typed_and_canonical() {
 fn all_closed_platform_targets_parse_exactly() {
     for target in ["android-arm64", "web-wasm32", "windows", "ios", "android"] {
         let capability = match target {
-            "android-arm64" => {
-                " @capability:android-toolchain @capability:complete-descendant-containment"
-            }
-            "web-wasm32" => {
-                " @capability:web-toolchain @capability:complete-descendant-containment"
-            }
+            "android-arm64" => " @capability:android-toolchain @capability:complete-descendant-containment",
+            "web-wasm32" => " @capability:web-toolchain @capability:complete-descendant-containment",
             "windows" | "ios" | "android" => " @capability:complete-descendant-containment",
             _ => unreachable!("closed target table"),
         };
@@ -326,10 +309,7 @@ fn clock_none_is_a_positive_non_simulation_control() {
         .replace("@adapter:runtime-play", "@adapter:asset-server");
     let metadata = validate_feature_schema(&[parse(&tags)]).unwrap();
     assert_eq!(metadata[0].clock, ClockControl::None);
-    assert_eq!(
-        metadata[0].adapters,
-        BTreeSet::from([ScenarioAdapter::AssetServer])
-    );
+    assert_eq!(metadata[0].adapters, BTreeSet::from([ScenarioAdapter::AssetServer]));
 }
 
 #[test]
@@ -346,10 +326,7 @@ fn platform_capabilities_reject_mismatched_targets() {
                 .replace("@adapter:runtime-play", "@adapter:platform-build")
         );
         let error = validate_feature_schema(&[parse(&tags)]).unwrap_err();
-        assert!(
-            error.to_string().contains(expected),
-            "missing `{expected}` in {error}"
-        );
+        assert!(error.to_string().contains(expected), "missing `{expected}` in {error}");
     }
 }
 
@@ -363,10 +340,7 @@ fn public_boundary_adapters_are_distinct_canonical_schema_values() {
         ("semantic-ui", ScenarioAdapter::SemanticUi),
         ("asset-server", ScenarioAdapter::AssetServer),
         ("editor-session", ScenarioAdapter::EditorSession),
-        (
-            "editor-ndjson-process",
-            ScenarioAdapter::EditorNdjsonProcess,
-        ),
+        ("editor-ndjson-process", ScenarioAdapter::EditorNdjsonProcess),
         ("editor-ui", ScenarioAdapter::EditorUi),
         ("import-process", ScenarioAdapter::ImportProcess),
         ("cargo-process", ScenarioAdapter::CargoProcess),
@@ -547,10 +521,7 @@ fn scenario_outline_requires_unique_case_ids() {
         .unwrap();
         feature.path = Some(PathBuf::from("outline-schema.feature"));
         let error = validate_feature_schema(&[feature]).unwrap_err();
-        assert!(
-            error.to_string().contains(expected),
-            "missing `{expected}` in {error}"
-        );
+        assert!(error.to_string().contains(expected), "missing `{expected}` in {error}");
     }
 }
 
@@ -570,10 +541,7 @@ fn scenario_without_then_is_rejected() {
 
 #[test]
 fn scenario_id_requires_numeric_ordinal_suffix() {
-    let tags = VALID_TAGS.replace(
-        "@scenario:runtime-play-smoke-001",
-        "@scenario:runtime-play-smoke",
-    );
+    let tags = VALID_TAGS.replace("@scenario:runtime-play-smoke-001", "@scenario:runtime-play-smoke");
     assert!(
         validate_feature_schema(&[parse(&tags)])
             .unwrap_err()

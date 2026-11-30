@@ -9,13 +9,8 @@ fn canceled_build_requests_stop_before_project_resolution_for_every_host() {
             host,
             ..Default::default()
         };
-        let failure = project_image(
-            &project,
-            request,
-            &Default::default(),
-            &Arc::new(AtomicBool::new(true)),
-        )
-        .unwrap_err();
+        let failure =
+            project_image(&project, request, &Default::default(), &Arc::new(AtomicBool::new(true))).unwrap_err();
         assert_eq!(failure.kind, FailureKind::Canceled, "{host:?}: {failure}");
         assert!(!project.exists());
     }
@@ -56,11 +51,7 @@ fn player_runtime_requests_reach_the_builders_effective_runtime() {
         TargetPlatform::Android,
         TargetPlatform::IosSimulator,
     ] {
-        for runtime in [
-            TestRuntime::Default,
-            TestRuntime::Coreclr,
-            TestRuntime::Nativeaot,
-        ] {
+        for runtime in [TestRuntime::Default, TestRuntime::Coreclr, TestRuntime::Nativeaot] {
             if target.requires_nativeaot() && runtime == TestRuntime::Coreclr {
                 continue;
             }
@@ -75,15 +66,9 @@ fn player_runtime_requests_reach_the_builders_effective_runtime() {
                 ManagedHostMode::CoreClr
             };
             assert_eq!(effective, expected, "{target:?}/{runtime:?}");
-            assert_eq!(
-                profile == BuildProfile::Release,
-                runtime != TestRuntime::Default
-            );
+            assert_eq!(profile == BuildProfile::Release, runtime != TestRuntime::Default);
             if target.requires_nativeaot() {
-                assert!(
-                    mode.is_none(),
-                    "fixed mobile runtime must not receive a CLI override"
-                );
+                assert!(mode.is_none(), "fixed mobile runtime must not receive a CLI override");
             }
         }
     }

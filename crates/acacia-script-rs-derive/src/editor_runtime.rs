@@ -23,11 +23,11 @@ pub(crate) fn implementation(item: &TokenStream, expected: &str) -> syn::Result<
             "Editor extensions must not be generic",
         ));
     }
-    if !input.trait_.as_ref().is_some_and(|(path, _)| {
-        path.segments
-            .last()
-            .is_some_and(|part| part.ident == expected)
-    }) {
+    if !input
+        .trait_
+        .as_ref()
+        .is_some_and(|(path, _)| path.segments.last().is_some_and(|part| part.ident == expected))
+    {
         return Err(syn::Error::new_spanned(
             &input.self_ty,
             format!("This attribute belongs on an impl {expected} for Type"),
@@ -41,9 +41,11 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
     let ty = &input.self_ty;
     let mut args = Args::parse_terminated.parse2(attr.clone())?.into_iter();
     let id = match args.next() {
-        Some(Expr::Lit(ExprLit {
-            lit: Lit::Str(id), ..
-        })) if !id.value().trim().is_empty() && id.value().trim() == id.value() => id,
+        Some(Expr::Lit(ExprLit { lit: Lit::Str(id), .. }))
+            if !id.value().trim().is_empty() && id.value().trim() == id.value() =>
+        {
+            id
+        }
         _ => {
             return Err(syn::Error::new_spanned(
                 attr.clone(),
@@ -52,18 +54,12 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
         }
     };
     if matches!(id.value().as_str(), "select" | "move" | "rotate" | "scale") {
-        return Err(syn::Error::new_spanned(
-            id,
-            "Built-in tool ids cannot be redeclared",
-        ));
+        return Err(syn::Error::new_spanned(id, "Built-in tool ids cannot be redeclared"));
     }
-    let (mut name, mut icon, mut order, mut component, mut dimensions) =
-        (None, None, None, None, None);
+    let (mut name, mut icon, mut order, mut component, mut dimensions) = (None, None, None, None, None);
     for arg in args {
         match named_argument(&arg) {
-            Some((key, value)) if key == "name" && name.is_none() => {
-                name = Some(string_value("name", value)?)
-            }
+            Some((key, value)) if key == "name" && name.is_none() => name = Some(string_value("name", value)?),
             Some((key, value)) if key == "icon" && icon.is_none() => {
                 let value = string_value("icon", value)?;
                 if let Some(error) = acacia_script_manifest::editor::tool_icon_error(&value) {
@@ -74,9 +70,7 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
                 }
                 icon = Some(value);
             }
-            Some((key, value)) if key == "order" && order.is_none() => {
-                order = Some(order_value(value)?)
-            }
+            Some((key, value)) if key == "order" && order.is_none() => order = Some(order_value(value)?),
             Some((key, value)) if key == "component_target" && component.is_none() => {
                 component = Some(string_value("component_target", value)?)
             }
@@ -104,9 +98,7 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
             }
         }
     }
-    let icon = icon.ok_or_else(|| {
-        syn::Error::new_spanned(&attr, "An editor tool needs icon = \"assets/...\"")
-    })?;
+    let icon = icon.ok_or_else(|| syn::Error::new_spanned(&attr, "An editor tool needs icon = \"assets/...\""))?;
     let name = name.unwrap_or_else(|| match ty.as_ref() {
         syn::Type::Path(path) => path.path.segments.last().unwrap().ident.to_string(),
         _ => quote!(#ty).to_string(),
@@ -155,8 +147,7 @@ fn graph_schema_registration(attr: TokenStream, item: &TokenStream) -> syn::Resu
     let domain = match (args.next(), args.next()) {
         (
             Some(Expr::Lit(ExprLit {
-                lit: Lit::Str(domain),
-                ..
+                lit: Lit::Str(domain), ..
             })),
             None,
         ) if !domain.value().trim().is_empty() && domain.value().trim() == domain.value() => domain,
@@ -193,17 +184,16 @@ pub fn asset_preview_provider(attr: TokenStream, item: TokenStream) -> TokenStre
     }
 }
 
-fn preview_provider_registration(
-    attr: TokenStream,
-    item: &TokenStream,
-) -> syn::Result<TokenStream> {
+fn preview_provider_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStream> {
     let input = implementation(item, "AssetPreviewProvider")?;
     let ty = &input.self_ty;
     let mut args = Args::parse_terminated.parse2(attr.clone())?.into_iter();
     let id = match args.next() {
-        Some(Expr::Lit(ExprLit {
-            lit: Lit::Str(id), ..
-        })) if !id.value().trim().is_empty() && id.value().trim() == id.value() => id,
+        Some(Expr::Lit(ExprLit { lit: Lit::Str(id), .. }))
+            if !id.value().trim().is_empty() && id.value().trim() == id.value() =>
+        {
+            id
+        }
         _ => {
             return Err(syn::Error::new_spanned(
                 attr,
@@ -214,12 +204,8 @@ fn preview_provider_registration(
     let (mut name, mut data_types, mut extensions, mut order) = (None, None, None, None);
     for arg in args {
         match named_argument(&arg) {
-            Some((key, value)) if key == "name" && name.is_none() => {
-                name = Some(string_value("name", value)?)
-            }
-            Some((key, value)) if key == "order" && order.is_none() => {
-                order = Some(order_value(value)?)
-            }
+            Some((key, value)) if key == "name" && name.is_none() => name = Some(string_value("name", value)?),
+            Some((key, value)) if key == "order" && order.is_none() => order = Some(order_value(value)?),
             Some((key, Expr::Array(array))) if key == "data_types" && data_types.is_none() => {
                 let mut values = Vec::new();
                 for value in &array.elems {
@@ -295,34 +281,21 @@ pub fn processor(trait_name: &str, attr: TokenStream, item: TokenStream) -> Toke
         let mut order = None;
         for arg in Args::parse_terminated.parse2(attr)? {
             match named_argument(&arg) {
-                Some((key, value)) if key == "order" && order.is_none() => {
-                    order = Some(order_value(value)?)
-                }
+                Some((key, value)) if key == "order" && order.is_none() => order = Some(order_value(value)?),
                 _ => {
-                    return Err(syn::Error::new_spanned(
-                        arg,
-                        "A processor takes only order = <integer>",
-                    ));
+                    return Err(syn::Error::new_spanned(arg, "A processor takes only order = <integer>"));
                 }
             }
         }
         let order = order.unwrap_or(0);
-        let type_name = quote!(::core::concat!(
-            ::core::module_path!(),
-            "::",
-            ::core::stringify!(#ty)
-        ));
+        let type_name = quote!(::core::concat!(::core::module_path!(), "::", ::core::stringify!(#ty)));
         let thunks = if trait_name == "BuildProcessor" {
             vec![
                 ("buildPreprocess", "preprocess", quote!(run_preprocessor)),
                 ("buildPostprocess", "postprocess", quote!(run_postprocessor)),
             ]
         } else {
-            vec![(
-                "assetPostprocess",
-                "assets",
-                quote!(run_asset_postprocessor),
-            )]
+            vec![("assetPostprocess", "assets", quote!(run_asset_postprocessor))]
         };
         let callbacks: Vec<_> = thunks
             .into_iter()

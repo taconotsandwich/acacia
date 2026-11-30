@@ -61,22 +61,10 @@ static BONE_SETTING: Record = Record {
     item: "Bone Setting",
     fields: &[
         field("bone_index", "Bone", Spec::Bone),
-        field(
-            "rotation_stiffness",
-            "Rotation Stiffness",
-            Spec::Number(0.0),
-        ),
-        field(
-            "position_stiffness",
-            "Position Stiffness",
-            Spec::Number(0.0),
-        ),
+        field("rotation_stiffness", "Rotation Stiffness", Spec::Number(0.0)),
+        field("position_stiffness", "Position Stiffness", Spec::Number(0.0)),
         field("preferred_angles", "Preferred Angles", Spec::Vector),
-        field(
-            "use_preferred_angles",
-            "Use Preferred Angles",
-            Spec::Toggle(false),
-        ),
+        field("use_preferred_angles", "Use Preferred Angles", Spec::Toggle(false)),
         field("x_limit", "X Limit", Spec::Limit),
         field("y_limit", "Y Limit", Spec::Limit),
         field("z_limit", "Z Limit", Spec::Limit),
@@ -102,11 +90,7 @@ pub(super) fn fields(kind: &str) -> &'static [Field] {
             Spec::OptionalVariable(Keys::TYPE_VEC3),
         ),
         field(Keys::PROPERTY_BLEND_WEIGHT, "Weight", FLOAT),
-        field(
-            Keys::PROPERTY_SOLVER,
-            "Solver",
-            Spec::Choice(&["FABRIK", "CCD"]),
-        ),
+        field(Keys::PROPERTY_SOLVER, "Solver", Spec::Choice(&["FABRIK", "CCD"])),
         field(
             Keys::PROPERTY_MAX_ITERATIONS,
             "Maximum Iterations",
@@ -117,104 +101,44 @@ pub(super) fn fields(kind: &str) -> &'static [Field] {
             "Convergence Threshold",
             Spec::Number(0.001),
         ),
-        field(
-            Keys::PROPERTY_SOFT_REACH,
-            "Soft Reach Fraction",
-            Spec::Number(0.0),
-        ),
+        field(Keys::PROPERTY_SOFT_REACH, "Soft Reach Fraction", Spec::Number(0.0)),
     ];
     const LOOK_AT: &[Field] = &[
         field(Keys::PROPERTY_BONE_CHAIN, "Bone Chain", Spec::Bones),
         field(Keys::PROPERTY_CHAIN_WEIGHTS, "Chain Weights", Spec::Numbers),
         field(Keys::PROPERTY_TARGET_PARAM, "Target", VEC3),
-        field(
-            Keys::PROPERTY_CLAMP_HORIZONTAL,
-            "Horizontal Clamp",
-            Spec::Number(90.0),
-        ),
-        field(
-            Keys::PROPERTY_CLAMP_VERTICAL,
-            "Vertical Clamp",
-            Spec::Number(60.0),
-        ),
+        field(Keys::PROPERTY_CLAMP_HORIZONTAL, "Horizontal Clamp", Spec::Number(90.0)),
+        field(Keys::PROPERTY_CLAMP_VERTICAL, "Vertical Clamp", Spec::Number(60.0)),
         field(Keys::PROPERTY_SPEED, "Speed", Spec::Number(10.0)),
     ];
     const FOOT: &[Field] = &[
         field(Keys::PROPERTY_LEFT_FOOT_BONE, "Left Foot Bone", Spec::Bone),
         field(Keys::PROPERTY_LEFT_IK_CHAIN, "Left Leg Chain", Spec::Chain),
-        field(
-            Keys::PROPERTY_RIGHT_FOOT_BONE,
-            "Right Foot Bone",
-            Spec::Bone,
-        ),
-        field(
-            Keys::PROPERTY_RIGHT_IK_CHAIN,
-            "Right Leg Chain",
-            Spec::Chain,
-        ),
+        field(Keys::PROPERTY_RIGHT_FOOT_BONE, "Right Foot Bone", Spec::Bone),
+        field(Keys::PROPERTY_RIGHT_IK_CHAIN, "Right Leg Chain", Spec::Chain),
         field(Keys::PROPERTY_HIP_BONE, "Hip Bone", Spec::Bone),
-        field(
-            Keys::PROPERTY_RAYCAST_HEIGHT,
-            "Raycast Height",
-            Spec::Number(1.5),
-        ),
-        field(
-            Keys::PROPERTY_RAYCAST_DISTANCE,
-            "Raycast Distance",
-            Spec::Number(2.0),
-        ),
-        field(
-            Keys::PROPERTY_FOOT_OFFSET,
-            "Foot Offset",
-            Spec::Number(0.05),
-        ),
+        field(Keys::PROPERTY_RAYCAST_HEIGHT, "Raycast Height", Spec::Number(1.5)),
+        field(Keys::PROPERTY_RAYCAST_DISTANCE, "Raycast Distance", Spec::Number(2.0)),
+        field(Keys::PROPERTY_FOOT_OFFSET, "Foot Offset", Spec::Number(0.05)),
         field(
             Keys::PROPERTY_HIP_ADJUSTMENT_SPEED,
             "Hip Adjustment Speed",
             Spec::Number(5.0),
         ),
-        field(
-            Keys::PROPERTY_MAX_CORRECTION,
-            "Maximum Correction",
-            Spec::Number(0.5),
-        ),
+        field(Keys::PROPERTY_MAX_CORRECTION, "Maximum Correction", Spec::Number(0.5)),
     ];
     const FULL_BODY: &[Field] = &[
-        field(
-            Keys::PROPERTY_EFFECTORS,
-            "Effectors",
-            Spec::Records(&EFFECTOR),
-        ),
+        field(Keys::PROPERTY_EFFECTORS, "Effectors", Spec::Records(&EFFECTOR)),
         field(
             Keys::PROPERTY_BONE_SETTINGS,
             "Bone Settings",
             Spec::Records(&BONE_SETTING),
         ),
-        field(
-            Keys::PROPERTY_ITERATIONS,
-            "Iterations",
-            Spec::Integer(8, U8_MAX),
-        ),
-        field(
-            Keys::PROPERTY_MASS_MULTIPLIER,
-            "Mass Multiplier",
-            Spec::Number(1.0),
-        ),
-        field(
-            Keys::PROPERTY_ALLOW_STRETCH,
-            "Allow Stretch",
-            Spec::Toggle(false),
-        ),
-        field(
-            Keys::PROPERTY_MAX_ANGLE,
-            "Maximum Angle",
-            Spec::Number(45.0),
-        ),
-        field(
-            Keys::PROPERTY_OVER_RELAXATION,
-            "Over Relaxation",
-            Spec::Number(1.3),
-        ),
+        field(Keys::PROPERTY_ITERATIONS, "Iterations", Spec::Integer(8, U8_MAX)),
+        field(Keys::PROPERTY_MASS_MULTIPLIER, "Mass Multiplier", Spec::Number(1.0)),
+        field(Keys::PROPERTY_ALLOW_STRETCH, "Allow Stretch", Spec::Toggle(false)),
+        field(Keys::PROPERTY_MAX_ANGLE, "Maximum Angle", Spec::Number(45.0)),
+        field(Keys::PROPERTY_OVER_RELAXATION, "Over Relaxation", Spec::Number(1.3)),
         field(
             Keys::PROPERTY_ROOT_BEHAVIOR,
             "Root Behavior",

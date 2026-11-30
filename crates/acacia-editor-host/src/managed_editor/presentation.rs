@@ -57,27 +57,19 @@ pub fn node_create_menu_entries(
         })
         .collect::<Vec<_>>();
     entries.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
-    entries
-        .into_iter()
-        .map(|(_, _, entry)| entry)
-        .collect::<Vec<_>>()
+    entries.into_iter().map(|(_, _, entry)| entry).collect::<Vec<_>>()
 }
 
 fn node_create_entry_supported(
     entry: &super::NodeCreationDeclaration,
     manifest: &acacia_api_manifest::DescriptorManifest,
 ) -> bool {
-    let supports_dimension =
-        match acacia_editor::state::NodeDimension::from_serialized_key(&entry.dimension) {
-            Some(acacia_editor::state::NodeDimension::General) => true,
-            Some(acacia_editor::state::NodeDimension::D2) => {
-                manifest_has_component(manifest, "LocalTransform2D")
-            }
-            Some(acacia_editor::state::NodeDimension::D3) => {
-                manifest_has_component(manifest, "LocalTransform3D")
-            }
-            None => false,
-        };
+    let supports_dimension = match acacia_editor::state::NodeDimension::from_serialized_key(&entry.dimension) {
+        Some(acacia_editor::state::NodeDimension::General) => true,
+        Some(acacia_editor::state::NodeDimension::D2) => manifest_has_component(manifest, "LocalTransform2D"),
+        Some(acacia_editor::state::NodeDimension::D3) => manifest_has_component(manifest, "LocalTransform3D"),
+        None => false,
+    };
     supports_dimension
         && entry
             .component_names()
@@ -86,10 +78,7 @@ fn node_create_entry_supported(
 }
 
 fn manifest_has_component(manifest: &acacia_api_manifest::DescriptorManifest, name: &str) -> bool {
-    manifest
-        .components
-        .iter()
-        .any(|component| component.name == name)
+    manifest.components.iter().any(|component| component.name == name)
 }
 
 pub fn managed_menu_entries(declarations: &ManagedEditorDeclarations) -> Vec<ManagedMenuEntry> {
@@ -101,9 +90,7 @@ pub fn managed_menu_entries(declarations: &ManagedEditorDeclarations) -> Vec<Man
 }
 
 /// The `Assets/...` entries: asset actions that run a command.
-pub fn managed_asset_menu_entries(
-    declarations: &ManagedEditorDeclarations,
-) -> Vec<ManagedMenuEntry> {
+pub fn managed_asset_menu_entries(declarations: &ManagedEditorDeclarations) -> Vec<ManagedMenuEntry> {
     let items = declarations.asset_actions.iter().filter_map(|action| {
         let command_id = action.command_id.as_ref()?;
         Some((action.order, &action.menu_path, command_id))
@@ -116,12 +103,7 @@ fn menu_entries<'a>(
     items: impl Iterator<Item = (i32, &'a String, &'a String)>,
 ) -> Vec<ManagedMenuEntry> {
     let mut entries = items
-        .filter(|(_, _, command_id)| {
-            declarations
-                .commands
-                .iter()
-                .any(|command| &command.id == *command_id)
-        })
+        .filter(|(_, _, command_id)| declarations.commands.iter().any(|command| &command.id == *command_id))
         .map(|(order, path, command_id)| {
             (
                 order,
@@ -137,16 +119,10 @@ fn menu_entries<'a>(
         })
         .collect::<Vec<_>>();
     entries.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
-    entries
-        .into_iter()
-        .map(|(_, _, entry)| entry)
-        .collect::<Vec<_>>()
+    entries.into_iter().map(|(_, _, entry)| entry).collect::<Vec<_>>()
 }
 
-fn global_shortcut(
-    declarations: &ManagedEditorDeclarations,
-    command_id: &str,
-) -> Option<ShortcutChord> {
+fn global_shortcut(declarations: &ManagedEditorDeclarations, command_id: &str) -> Option<ShortcutChord> {
     declarations
         .shortcuts
         .iter()
@@ -171,15 +147,12 @@ pub fn shortcut_entries(declarations: &ManagedEditorDeclarations) -> Vec<Shortcu
         .collect()
 }
 
-pub fn managed_window_panels(
-    declarations: &ManagedEditorDeclarations,
-) -> Vec<ManagedPanelDescriptor> {
+pub fn managed_window_panels(declarations: &ManagedEditorDeclarations) -> Vec<ManagedPanelDescriptor> {
     let mut panels = declarations
         .windows
         .iter()
         .map(|window| {
-            let (default_region, default_floating) =
-                managed_window_dock_defaults(window.default_dock_area.as_str());
+            let (default_region, default_floating) = managed_window_dock_defaults(window.default_dock_area.as_str());
             ManagedPanelDescriptor {
                 id: window.id.clone(),
                 title: window.title.clone(),
@@ -237,9 +210,7 @@ impl EditorDeclarationSnapshot {
         let session = services.session().borrow();
         let declarations = services.managed_editor().borrow();
         let menu = |mut entry: ManagedMenuEntry| {
-            entry.unavailable = services
-                .extension_command_availability(&entry.command_id)
-                .err();
+            entry.unavailable = services.extension_command_availability(&entry.command_id).err();
             entry.enabled = services.extension_command_enabled(&entry.command_id);
             entry
         };
@@ -276,10 +247,7 @@ impl EditorDeclarationSnapshot {
                     entry
                 })
                 .collect(),
-            menus: managed_menu_entries(&declarations)
-                .into_iter()
-                .map(menu)
-                .collect(),
+            menus: managed_menu_entries(&declarations).into_iter().map(menu).collect(),
             asset_menus: managed_asset_menu_entries(&declarations)
                 .into_iter()
                 .map(menu)

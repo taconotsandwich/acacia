@@ -9,18 +9,16 @@ use crate::core::channel::ChannelKind;
 use crate::core::codec::{self, FrameHeader};
 use crate::core::error::NetError;
 use crate::core::message::{MessageTypeId, NetIncoming, NetMessage};
-use crate::core::net::{
-    ConnectionId, NetEvent, NetStats, SessionGeneration, SessionRole, SessionState, SessionStatus,
-};
+use crate::core::net::{ConnectionId, NetEvent, NetStats, SessionGeneration, SessionRole, SessionState, SessionStatus};
 use crate::core::transport::TransportChoice;
 
 #[cfg(feature = "tap")]
 use crate::core::tap::RawInbound;
 
 use super::budgets::{
-    COMMAND_QUEUE_BYTE_CAPACITY, INBOX_QUEUE_CAPACITY, TYPED_INBOX_BYTE_CAPACITY,
-    TYPED_INBOX_GLOBAL_BYTE_CAPACITY, TypedWireBudget, reconcile_typed_wire_budget,
-    record_typed_inbox_drops, release_bytes, sync_all_typed_inbox_budgets, try_reserve_bytes,
+    COMMAND_QUEUE_BYTE_CAPACITY, INBOX_QUEUE_CAPACITY, TYPED_INBOX_BYTE_CAPACITY, TYPED_INBOX_GLOBAL_BYTE_CAPACITY,
+    TypedWireBudget, reconcile_typed_wire_budget, record_typed_inbox_drops, release_bytes,
+    sync_all_typed_inbox_budgets, try_reserve_bytes,
 };
 use super::helpers::reset_session_event_queues;
 use super::{DecodeOutcome, DecoderFn, ErasedInboxHandle, NetCommand, NetRuntimeHandle};
@@ -34,11 +32,7 @@ impl NetRuntimeHandle {
             return Err(NetError::Transport("network thread is gone".into()));
         }
         let queued_bytes = cmd.queued_bytes();
-        if !try_reserve_bytes(
-            &self.inner.command_bytes,
-            queued_bytes,
-            COMMAND_QUEUE_BYTE_CAPACITY,
-        ) {
+        if !try_reserve_bytes(&self.inner.command_bytes, queued_bytes, COMMAND_QUEUE_BYTE_CAPACITY) {
             self.record_stats(|stats| {
                 stats.command_backpressure += 1;
                 stats.command_byte_backpressure += 1;
@@ -133,9 +127,7 @@ impl NetRuntimeHandle {
                 )));
             }
             reset_session_event_queues(&self.inner);
-            self.inner
-                .authoritative_client_id
-                .store(0, Ordering::Release);
+            self.inner.authoritative_client_id.store(0, Ordering::Release);
             let previous = *status;
             let next = status.generation.0.wrapping_add(1).max(1);
             let generation = SessionGeneration(next);
@@ -204,10 +196,7 @@ impl NetRuntimeHandle {
 
     /// Attach a real per-`T` inbox shared queue so the runtime can push
     /// decoded `NetIncoming<T>` into it. Called by the plugin builder.
-    pub(crate) fn attach_inbox<T: NetMessage>(
-        &self,
-        queue: Arc<Mutex<std::collections::VecDeque<NetIncoming<T>>>>,
-    ) {
+    pub(crate) fn attach_inbox<T: NetMessage>(&self, queue: Arc<Mutex<std::collections::VecDeque<NetIncoming<T>>>>) {
         let wire_budget = Arc::new(Mutex::new(TypedWireBudget::default()));
         let sync_budget: Arc<dyn Fn() + Send + Sync + 'static> = {
             let queue = queue.clone();
@@ -224,10 +213,7 @@ impl NetRuntimeHandle {
             let wire_budget = wire_budget.clone();
             let shared = self.inner.clone();
             Arc::new(
-                move |from: ConnectionId,
-                      channel: ChannelKind,
-                      header: &FrameHeader,
-                      payload: &[u8]| {
+                move |from: ConnectionId, channel: ChannelKind, header: &FrameHeader, payload: &[u8]| {
                     let payload_len = payload.len();
                     if payload_len > TYPED_INBOX_BYTE_CAPACITY {
                         record_typed_inbox_drops(&shared, 1, payload_len as u64);
@@ -237,21 +223,14 @@ impl NetRuntimeHandle {
                     {
                         let mut queue = queue.lock().unwrap_or_else(|e| e.into_inner());
                         let mut budget = wire_budget.lock().unwrap_or_else(|e| e.into_inner());
-                        reconcile_typed_wire_budget(
-                            queue.len(),
-                            &mut budget,
-                            &shared.typed_inbox_bytes,
-                        );
+                        reconcile_typed_wire_budget(queue.len(), &mut budget, &shared.typed_inbox_bytes);
                         while queue.len() >= INBOX_QUEUE_CAPACITY
                             || budget.bytes.saturating_add(payload_len) > TYPED_INBOX_BYTE_CAPACITY
                         {
                             let Some(_dropped) = queue.pop_front() else {
                                 break;
                             };
-                            let encoded_bytes = budget
-                                .sizes
-                                .pop_front()
-                                .expect("typed inbox wire ledger drift");
+                            let encoded_bytes = budget.sizes.pop_front().expect("typed inbox wire ledger drift");
                             budget.bytes -= encoded_bytes;
                             release_bytes(&shared.typed_inbox_bytes, encoded_bytes);
                             dropped_messages += 1;
@@ -260,18 +239,12 @@ impl NetRuntimeHandle {
                     }
                     record_typed_inbox_drops(&shared, dropped_messages, dropped_bytes);
 
-                    let mut reserved = try_reserve_bytes(
-                        &shared.typed_inbox_bytes,
-                        payload_len,
-                        TYPED_INBOX_GLOBAL_BYTE_CAPACITY,
-                    );
+                    let mut reserved =
+                        try_reserve_bytes(&shared.typed_inbox_bytes, payload_len, TYPED_INBOX_GLOBAL_BYTE_CAPACITY);
                     if !reserved {
                         sync_all_typed_inbox_budgets(&shared);
-                        reserved = try_reserve_bytes(
-                            &shared.typed_inbox_bytes,
-                            payload_len,
-                            TYPED_INBOX_GLOBAL_BYTE_CAPACITY,
-                        );
+                        reserved =
+                            try_reserve_bytes(&shared.typed_inbox_bytes, payload_len, TYPED_INBOX_GLOBAL_BYTE_CAPACITY);
                     }
                     if !reserved {
                         record_typed_inbox_drops(&shared, 1, payload_len as u64);
@@ -294,27 +267,15 @@ impl NetRuntimeHandle {
 
                     let mut queue = queue.lock().unwrap_or_else(|e| e.into_inner());
                     let mut budget = wire_budget.lock().unwrap_or_else(|e| e.into_inner());
-                    reconcile_typed_wire_budget(
-                        queue.len(),
-                        &mut budget,
-                        &shared.typed_inbox_bytes,
-                    );
-                    queue.push_back(NetIncoming {
-                        from,
-                        channel,
-                        message,
-                    });
+                    reconcile_typed_wire_budget(queue.len(), &mut budget, &shared.typed_inbox_bytes);
+                    queue.push_back(NetIncoming { from, channel, message });
                     budget.sizes.push_back(payload_len);
                     budget.bytes += payload_len;
                     DecodeOutcome::Routed
                 },
             )
         };
-        let mut map = self
-            .inner
-            .decoders
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let mut map = self.inner.decoders.lock().unwrap_or_else(|e| e.into_inner());
         map.insert(T::type_id(), decoder);
         // Mark inbox present (sentinel).
         self.inner
@@ -339,9 +300,7 @@ impl NetRuntimeHandle {
 
     #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
     pub(crate) fn new_raw_inbox(&self) -> RawInboxQueue {
-        Arc::new(Mutex::new(RawInboxBuffer::new(
-            self.inner.raw_inbox_budget.clone(),
-        )))
+        Arc::new(Mutex::new(RawInboxBuffer::new(self.inner.raw_inbox_budget.clone())))
     }
 
     /// Attach a raw-bytes inbox keyed by `MessageTypeId`. The C ABI uses
@@ -379,11 +338,7 @@ impl NetRuntimeHandle {
     #[cfg(feature = "tap")]
     pub(crate) fn attach_tap(&self, queue: Arc<Mutex<std::collections::VecDeque<RawInbound>>>) {
         *self.inner.tap.lock().unwrap_or_else(|e| e.into_inner()) = Some(queue);
-        *self
-            .inner
-            .tap_budget
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = TypedWireBudget::default();
+        *self.inner.tap_budget.lock().unwrap_or_else(|e| e.into_inner()) = TypedWireBudget::default();
     }
 
     pub(crate) fn drain_events(&self) -> Vec<NetEvent> {
@@ -399,11 +354,7 @@ impl NetRuntimeHandle {
     /// beyond the requested capacity remain queued for the next call.
     #[cfg(feature = "script-bridge")]
     pub(crate) fn drain_ffi_events(&self, capacity: usize) -> Vec<NetEvent> {
-        let mut events = self
-            .inner
-            .ffi_event_buffer
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let mut events = self.inner.ffi_event_buffer.lock().unwrap_or_else(|e| e.into_inner());
         let count = capacity.min(events.len());
         events.drain(..count).collect()
     }
@@ -430,11 +381,7 @@ impl NetRuntimeHandle {
     }
 
     pub(crate) fn stats(&self) -> NetStats {
-        self.inner
-            .stats
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+        self.inner.stats.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     pub(crate) fn record_stats(&self, f: impl FnOnce(&mut NetStats)) {

@@ -142,9 +142,7 @@ impl SpeakerLayout {
 
     pub fn new(speakers: Vec<Speaker>) -> Result<Self, AudioError> {
         if speakers.is_empty() || speakers.len() > Speaker::ALL.len() {
-            return Err(invalid(
-                "speaker layout must contain 1..=18 unique speakers",
-            ));
+            return Err(invalid("speaker layout must contain 1..=18 unique speakers"));
         }
         let mut mask = 0u32;
         for speaker in &speakers {
@@ -244,9 +242,7 @@ impl SpeakerLayout {
             return Self::for_channels(channels);
         }
         if mask >> Speaker::ALL.len() != 0 || mask.count_ones() != u32::from(channels) {
-            return Err(invalid(
-                "WAVE speaker mask must name exactly the declared channels",
-            ));
+            return Err(invalid("WAVE speaker mask must name exactly the declared channels"));
         }
         let mut speakers = Vec::with_capacity(usize::from(channels));
         speakers.extend(
@@ -260,17 +256,10 @@ impl SpeakerLayout {
     /// WAVE masks require ascending speaker-bit order; a reordered layout has no mask.
     pub fn wave_mask(&self) -> Option<u32> {
         let speakers = self.speakers()?;
-        if speakers
-            .windows(2)
-            .any(|pair| pair[0] as u8 >= pair[1] as u8)
-        {
+        if speakers.windows(2).any(|pair| pair[0] as u8 >= pair[1] as u8) {
             return None;
         }
-        Some(
-            speakers
-                .iter()
-                .fold(0, |mask, speaker| mask | (1 << *speaker as u8)),
-        )
+        Some(speakers.iter().fold(0, |mask, speaker| mask | (1 << *speaker as u8)))
     }
 
     fn standard(speakers: &[Speaker]) -> Self {
@@ -292,12 +281,8 @@ impl SpeakerLayoutInternal for SpeakerLayout {
             return None;
         }
         Some([
-            speakers
-                .iter()
-                .position(|speaker| *speaker == Speaker::FrontLeft)?,
-            speakers
-                .iter()
-                .position(|speaker| *speaker == Speaker::FrontRight)?,
+            speakers.iter().position(|speaker| *speaker == Speaker::FrontLeft)?,
+            speakers.iter().position(|speaker| *speaker == Speaker::FrontRight)?,
         ])
     }
 }

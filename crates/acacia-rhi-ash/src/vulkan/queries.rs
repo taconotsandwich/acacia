@@ -1,9 +1,8 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    PollMode, QuerySetDescriptor, QuerySetHandle, QueryType, RhiResult, SubmissionProgress,
-    TimestampReadback, TimestampResults, TransferCommand,
-    validation::validate_query_set_descriptor,
+    PollMode, QuerySetDescriptor, QuerySetHandle, QueryType, RhiResult, SubmissionProgress, TimestampReadback,
+    TimestampResults, TransferCommand, validation::validate_query_set_descriptor,
 };
 use ash::vk;
 
@@ -28,10 +27,7 @@ impl Drop for NativeQuerySet {
 }
 
 impl VulkanDevice {
-    pub(super) fn create_query_set_impl(
-        &self,
-        descriptor: &QuerySetDescriptor,
-    ) -> RhiResult<QuerySetHandle> {
+    pub(super) fn create_query_set_impl(&self, descriptor: &QuerySetDescriptor) -> RhiResult<QuerySetHandle> {
         validate_query_set_descriptor(descriptor, &self.adapter().capabilities)?;
         let create_info = vk::QueryPoolCreateInfo::default()
             .query_type(native_query_type(descriptor.ty))
@@ -48,31 +44,20 @@ impl VulkanDevice {
         Ok(lock(&self.query_sets).insert(Arc::new(native)))
     }
 
-    pub(super) fn read_timestamps_impl(
-        &self,
-        request: &TimestampReadback,
-    ) -> RhiResult<Option<TimestampResults>> {
+    pub(super) fn read_timestamps_impl(&self, request: &TimestampReadback) -> RhiResult<Option<TimestampResults>> {
         let query_set = lock(&self.query_sets).get_cloned(request.query_set)?;
         let progress = self.poll_impl(PollMode::Poll)?;
         request.validate(&query_set.descriptor, progress.latest_submitted)?;
-        read_completed_timestamps(
-            request,
-            progress,
-            self.timestamp_valid_bits(),
-            |values, flags| {
-                // SAFETY: api_gate excludes query destruction and concurrent recording. The live
-                // timestamp pool and validated range match the u64 output span. The preceding
-                // submission completed; TYPE_64 alone never waits for unavailable query results.
-                unsafe {
-                    self.owner.raw().get_query_pool_results(
-                        query_set.value,
-                        request.range.start,
-                        values,
-                        flags,
-                    )
-                }
-            },
-        )
+        read_completed_timestamps(request, progress, self.timestamp_valid_bits(), |values, flags| {
+            // SAFETY: api_gate excludes query destruction and concurrent recording. The live
+            // timestamp pool and validated range match the u64 output span. The preceding
+            // submission completed; TYPE_64 alone never waits for unavailable query results.
+            unsafe {
+                self.owner
+                    .raw()
+                    .get_query_pool_results(query_set.value, request.range.start, values, flags)
+            }
+        })
     }
 }
 
@@ -124,16 +109,10 @@ pub(super) fn reset_written_queries<'a>(
 }
 
 // A resolve reads slots an earlier submission may have written, so only writes name a slot here.
-fn written_query_slots<'a>(
-    commands: impl IntoIterator<Item = &'a TransferCommand<'a>>,
-) -> Vec<(QuerySetHandle, u32)> {
+fn written_query_slots<'a>(commands: impl IntoIterator<Item = &'a TransferCommand<'a>>) -> Vec<(QuerySetHandle, u32)> {
     let mut written = Vec::new();
     for command in commands {
-        let TransferCommand::WriteTimestamp {
-            query_set,
-            query_index,
-        } = command
-        else {
+        let TransferCommand::WriteTimestamp { query_set, query_index } = command else {
             continue;
         };
         if !written.contains(&(*query_set, *query_index)) {

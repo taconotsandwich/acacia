@@ -64,14 +64,7 @@ fn create_without_selection_adds_new_world_root() {
     let snapshot = state.snapshot();
 
     assert_eq!(snapshot.nodes.len(), 2);
-    assert_eq!(
-        snapshot
-            .nodes
-            .iter()
-            .filter(|node| node.parent_id.is_none())
-            .count(),
-        2
-    );
+    assert_eq!(snapshot.nodes.iter().filter(|node| node.parent_id.is_none()).count(), 2);
     assert!(
         snapshot
             .nodes
@@ -87,11 +80,7 @@ fn duplicate_root_creates_second_top_level_root_with_same_local_transform() {
     let root_id = Uuid::new_v4().to_string();
     let child_id = Uuid::new_v4().to_string();
     state.set_nodes(vec![
-        Node::new(root_id.clone(), "Root").with_transform(
-            [2.5, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 1.0],
-            [1.0, 1.0, 1.0],
-        ),
+        Node::new(root_id.clone(), "Root").with_transform([2.5, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]),
         Node::new(child_id, "Child").with_parent_id(Some(root_id.clone())),
     ]);
 
@@ -103,24 +92,16 @@ fn duplicate_root_creates_second_top_level_root_with_same_local_transform() {
     // Duplicating a root must yield a SECOND top-level root (sibling), not a
     // child of the original -- a child would compound the original's
     // transform onto the duplicate's own local transform.
-    assert_eq!(
+    assert_eq!(snapshot.nodes.iter().filter(|node| node.parent_id.is_none()).count(), 2);
+    let copied_root = snapshot.nodes.iter().find(|node| node.name == "Root Copy").unwrap();
+    assert!(copied_root.parent_id.is_none());
+    assert_eq!(copied_root.position, [2.5, 0.0, 0.0]);
+    assert!(
         snapshot
             .nodes
             .iter()
-            .filter(|node| node.parent_id.is_none())
-            .count(),
-        2
+            .any(|node| { node.name == "Child" && node.parent_id.as_deref() == Some(copied_root.id.as_str()) })
     );
-    let copied_root = snapshot
-        .nodes
-        .iter()
-        .find(|node| node.name == "Root Copy")
-        .unwrap();
-    assert!(copied_root.parent_id.is_none());
-    assert_eq!(copied_root.position, [2.5, 0.0, 0.0]);
-    assert!(snapshot.nodes.iter().any(|node| {
-        node.name == "Child" && node.parent_id.as_deref() == Some(copied_root.id.as_str())
-    }));
 }
 
 #[test]
@@ -148,16 +129,8 @@ fn duplicate_nodes_copies_multiple_siblings_in_one_command() {
 
     let snapshot = state.snapshot();
     assert_eq!(snapshot.nodes.len(), 5);
-    let copy_a = snapshot
-        .nodes
-        .iter()
-        .find(|node| node.id == new_ids[0])
-        .unwrap();
-    let copy_b = snapshot
-        .nodes
-        .iter()
-        .find(|node| node.id == new_ids[1])
-        .unwrap();
+    let copy_a = snapshot.nodes.iter().find(|node| node.id == new_ids[0]).unwrap();
+    let copy_b = snapshot.nodes.iter().find(|node| node.id == new_ids[1]).unwrap();
     // Names follow the single-node "Copy" rule.
     assert_eq!(copy_a.name, "A Copy");
     assert_eq!(copy_b.name, "B Copy");
@@ -185,11 +158,7 @@ fn duplicate_nodes_copies_multiple_siblings_in_one_command() {
         "one undo restores the pre-op tree exactly"
     );
     state.redo();
-    assert_eq!(
-        state.snapshot().nodes.len(),
-        5,
-        "one redo re-creates every copy"
-    );
+    assert_eq!(state.snapshot().nodes.len(), 5, "one redo re-creates every copy");
 }
 
 #[test]
@@ -212,26 +181,21 @@ fn duplicate_nodes_collapses_overlapping_descendant_selection() {
     // Selecting both a node and one of its descendants duplicates the subtree
     // once -- the ancestor's copy already reproduces the descendant.
     let new_ids = state.duplicate_nodes(&[parent.as_str(), child.as_str()]);
-    assert_eq!(
-        new_ids.len(),
-        1,
-        "only the parent subtree root is duplicated"
-    );
+    assert_eq!(new_ids.len(), 1, "only the parent subtree root is duplicated");
 
     let snapshot = state.snapshot();
     // Original 3 + copied subtree (parent + child) = 5, not 6.
     assert_eq!(snapshot.nodes.len(), 5);
-    let copy_root = snapshot
-        .nodes
-        .iter()
-        .find(|node| node.id == new_ids[0])
-        .unwrap();
+    let copy_root = snapshot.nodes.iter().find(|node| node.id == new_ids[0]).unwrap();
     assert_eq!(copy_root.name, "Parent Copy");
     assert_eq!(copy_root.parent_id.as_deref(), Some(root.as_str()));
     // The copied child is remapped under the copy root (not the original parent).
-    assert!(snapshot.nodes.iter().any(|node| {
-        node.name == "Child" && node.parent_id.as_deref() == Some(copy_root.id.as_str())
-    }));
+    assert!(
+        snapshot
+            .nodes
+            .iter()
+            .any(|node| { node.name == "Child" && node.parent_id.as_deref() == Some(copy_root.id.as_str()) })
+    );
     // The original parent keeps exactly its one original child.
     assert_eq!(
         snapshot
@@ -264,22 +228,11 @@ fn duplicate_nodes_gives_same_named_siblings_distinct_copy_names() {
     let snapshot = state.snapshot();
     let names = new_ids
         .iter()
-        .map(|id| {
-            snapshot
-                .nodes
-                .iter()
-                .find(|node| &node.id == id)
-                .unwrap()
-                .name
-                .clone()
-        })
+        .map(|id| snapshot.nodes.iter().find(|node| &node.id == id).unwrap().name.clone())
         .collect::<Vec<_>>();
     // The second copy cannot reuse "Node Copy" (the first copy is already in the
     // working set), so it falls through to the next free duplicate name.
-    assert_eq!(
-        names,
-        vec!["Node Copy".to_string(), "Node Copy 2".to_string()]
-    );
+    assert_eq!(names, vec!["Node Copy".to_string(), "Node Copy 2".to_string()]);
 }
 
 #[test]

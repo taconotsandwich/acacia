@@ -2,12 +2,10 @@ use super::*;
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
-use acacia_audio_voice::voice::modulation::control::{
-    ModulatorSlot, invalid_handle, validate_slot,
-};
+use acacia_audio_voice::voice::modulation::control::{ModulatorSlot, invalid_handle, validate_slot};
 use acacia_audio_voice::{
-    voice::modulation::Modulator, voice::modulation::ModulatorAction,
-    voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
+    voice::modulation::Modulator, voice::modulation::ModulatorAction, voice::modulation::ModulatorHandle,
+    voice::modulation::ModulatorOwner,
 };
 
 impl<H: ControlHost> AudioMixer<H> {
@@ -16,15 +14,10 @@ impl<H: ControlHost> AudioMixer<H> {
         self.resources.limits.max_frames
     }
 
-    pub fn modulator_handle(
-        &self,
-        bus: BusId,
-        slot: usize,
-    ) -> Result<Option<ModulatorHandle>, AudioError> {
+    pub fn modulator_handle(&self, bus: BusId, slot: usize) -> Result<Option<ModulatorHandle>, AudioError> {
         validate_slot(slot)?;
         let index = self.bus_index(bus)?;
-        Ok(self.buses[index].modulators[slot]
-            .map(|value| value.handle(ModulatorOwner::Bus(bus), slot)))
+        Ok(self.buses[index].modulators[slot].map(|value| value.handle(ModulatorOwner::Bus(bus), slot)))
     }
 
     pub fn modulator(&self, handle: ModulatorHandle) -> Result<Modulator, AudioError> {
@@ -52,33 +45,22 @@ impl<H: ControlHost> AudioMixer<H> {
             modulator.validate_custom_target(|slot| {
                 self.buses[index].effects[slot]
                     .as_ref()
-                    .filter(|effect| {
-                        effect.kind == acacia_audio_effects::dsp::DspEffectKind::Custom
-                    })
+                    .filter(|effect| effect.kind == acacia_audio_effects::dsp::DspEffectKind::Custom)
                     .map(|effect| &effect.parameters[..])
             })?;
-            if let acacia_audio_voice::voice::modulation::ModulationTarget::SendLevel {
-                bus: target,
-                ..
-            } = modulator.target
+            if let acacia_audio_voice::voice::modulation::ModulationTarget::SendLevel { bus: target, .. } =
+                modulator.target
             {
                 self.bus_index(target)?;
                 if target == bus {
-                    return Err(invalid(
-                        "bus modulator",
-                        "send destination must differ from its source",
-                    ));
+                    return Err(invalid("bus modulator", "send destination must differ from its source"));
                 }
             }
         }
-        self.sender.send(AudioCommand::SetBusModulator {
-            bus,
-            slot,
-            modulator,
-        })?;
+        self.sender
+            .send(AudioCommand::SetBusModulator { bus, slot, modulator })?;
         self.buses[index].modulators[slot] = modulator.map(ModulatorSlot::new);
-        Ok(self.buses[index].modulators[slot]
-            .map(|value| value.handle(ModulatorOwner::Bus(bus), slot)))
+        Ok(self.buses[index].modulators[slot].map(|value| value.handle(ModulatorOwner::Bus(bus), slot)))
     }
 
     pub fn remove_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
@@ -99,11 +81,7 @@ impl<H: ControlHost> AudioMixer<H> {
         self.control_modulator(handle, ModulatorAction::Release)
     }
 
-    fn control_modulator(
-        &mut self,
-        handle: ModulatorHandle,
-        action: ModulatorAction,
-    ) -> Result<(), AudioError> {
+    fn control_modulator(&mut self, handle: ModulatorHandle, action: ModulatorAction) -> Result<(), AudioError> {
         action.validate(self.modulator(handle)?)?;
         let ModulatorOwner::Bus(bus) = handle.owner else {
             return Err(invalid_handle());

@@ -1,12 +1,11 @@
 use acacia_core::{Asset, AssetId, ComponentTypeId};
 use acacia_ecs::World;
 use acacia_graph_view::{
-    GraphView, GraphViewDiagnosticSeverity, GraphViewElementId, GraphViewExecutionStatus,
-    GraphViewNodeId, GraphViewPortCapacity, GraphViewPortDirection, GraphViewRuntimeDiagnostic,
-    GraphViewSelectionMode, GraphViewTelemetry, GraphViewVariableScope, GraphViewer, RawGraphView,
-    RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint, RawGraphViewGroup,
-    RawGraphViewNode, RawGraphViewNote, RawGraphViewPort, RawGraphViewVariable,
-    decode_graph_view_asset,
+    GraphView, GraphViewDiagnosticSeverity, GraphViewElementId, GraphViewExecutionStatus, GraphViewNodeId,
+    GraphViewPortCapacity, GraphViewPortDirection, GraphViewRuntimeDiagnostic, GraphViewSelectionMode,
+    GraphViewTelemetry, GraphViewVariableScope, GraphViewer, RawGraphView, RawGraphViewDescriptor, RawGraphViewEdge,
+    RawGraphViewEndpoint, RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote, RawGraphViewPort,
+    RawGraphViewVariable, decode_graph_view_asset,
 };
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
@@ -14,20 +13,16 @@ use acacia_ui_style::{CssProperty, LengthPercentageAuto};
 use uuid::Uuid;
 use {
     acacia_ui_api::{
-        UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionScroll, UiEventId,
-        UiEventPhase, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
-        UiPointerType, UiUnitScalar,
+        UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionScroll, UiEventId, UiEventPhase,
+        UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
     },
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionStream,
-        UiDocumentStore, systems::canvas_sync::ui_canvas_sync_system,
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionStream, UiDocumentStore,
+        systems::canvas_sync::ui_canvas_sync_system,
     },
 };
 
-use crate::{
-    GraphViewUi, GraphViewUiBundle, graph_view_ui_system, project_graph_view,
-    register_graph_view_descriptor,
-};
+use crate::{GraphViewUi, GraphViewUiBundle, graph_view_ui_system, project_graph_view, register_graph_view_descriptor};
 
 const NODE_A: u128 = 2;
 const NODE_B: u128 = 3;
@@ -44,9 +39,7 @@ fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
     let asset = fixture_asset();
     let node = GraphViewElementId::Node(GraphViewNodeId::from_uuid(Uuid::from_u128(NODE_A)));
     let mut state = acacia_graph_view::GraphViewState::default();
-    state
-        .select(&asset, node, GraphViewSelectionMode::Replace)
-        .unwrap();
+    state.select(&asset, node, GraphViewSelectionMode::Replace).unwrap();
     state.set_hovered(&asset, Some(node)).unwrap();
     state.set_pan([12.0, 18.0]).unwrap();
     state.set_zoom(1.5).unwrap();
@@ -68,10 +61,8 @@ fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
     state.set_telemetry(&asset, node, telemetry).unwrap();
 
     let projection = project_graph_view(&asset, &state);
-    let mut mounted = acacia_ui_mount::MountedUiInstance::new(
-        std::sync::Arc::new(crate::projection::document().clone()),
-        None,
-    );
+    let mut mounted =
+        acacia_ui_mount::MountedUiInstance::new(std::sync::Arc::new(crate::projection::document().clone()), None);
     assert!(projection.apply(&mut mounted).unwrap());
     let identities = projection.identities(&mounted);
     assert_eq!(identities.len(), 8);
@@ -83,18 +74,11 @@ fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
         .collection_item_handle(view, &crate::projection::key(node), "item")
         .unwrap();
     let index = mounted.resolve(item).unwrap();
-    assert!(
-        mounted
-            .classes_at(index)
-            .iter()
-            .any(|class| class == "is-selected")
-    );
+    assert!(mounted.classes_at(index).iter().any(|class| class == "is-selected"));
     assert!(
         acacia_ui_style::DomAccess::presentation_declarations(&mounted.view(), index)
             .iter()
-            .any(|declaration| {
-                declaration.parsed() == Some(&CssProperty::Left(LengthPercentageAuto::Px(42.0)))
-            })
+            .any(|declaration| { declaration.parsed() == Some(&CssProperty::Left(LengthPercentageAuto::Px(42.0))) })
     );
     let label = mounted
         .collection_item_handle(view, &crate::projection::key(node), "label")
@@ -104,9 +88,7 @@ fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
         "Compute <script id=\"injected\">bad</script> & \"x\""
     );
     let generation = mounted.generation();
-    let port = GraphViewElementId::Port(acacia_graph_view::GraphViewPortId::from_uuid(
-        Uuid::from_u128(PORT_A),
-    ));
+    let port = GraphViewElementId::Port(acacia_graph_view::GraphViewPortId::from_uuid(Uuid::from_u128(PORT_A)));
     let port = mounted
         .collection_item_handle(view, &crate::projection::key(port), "port")
         .unwrap();
@@ -183,9 +165,9 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
     let selected = graph.state().selection().collect::<Vec<_>>();
     assert_eq!(
         selected,
-        vec![GraphViewElementId::Node(GraphViewNodeId::from_uuid(
-            Uuid::from_u128(NODE_A)
-        ))]
+        vec![GraphViewElementId::Node(GraphViewNodeId::from_uuid(Uuid::from_u128(
+            NODE_A
+        )))]
     );
     assert!(graph.state().zoom() > 1.0);
     assert_eq!(graph.state().pan()[0], -7.0);
@@ -204,14 +186,10 @@ fn stale_input_cannot_select_a_recycled_graph_record() {
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(entity).unwrap();
         let view = state.element_handle("variables").unwrap();
-        let records = acacia_ui_mount::presentation_collection(
-            state,
-            acacia_ui_api::UiCollectionId::from_name("variables"),
-        )
-        .unwrap();
-        let handle = state
-            .collection_item_handle(view, &records[0].key, "item")
-            .unwrap();
+        let records =
+            acacia_ui_mount::presentation_collection(state, acacia_ui_api::UiCollectionId::from_name("variables"))
+                .unwrap();
+        let handle = state.collection_item_handle(view, &records[0].key, "item").unwrap();
         (state.resolve(handle).unwrap(), handle)
     };
     assert!(asset.reload_with(fixture_asset_for_variable(10)));
@@ -221,9 +199,8 @@ fn stale_input_cannot_select_a_recycled_graph_record() {
         let state = store.get(entity).unwrap();
         assert!(state.resolve(old_handle).is_err());
         let view = state.element_handle("variables").unwrap();
-        let replacement = GraphViewElementId::Variable(
-            acacia_graph_view::GraphViewVariableId::from_uuid(Uuid::from_u128(10)),
-        );
+        let replacement =
+            GraphViewElementId::Variable(acacia_graph_view::GraphViewVariableId::from_uuid(Uuid::from_u128(10)));
         let handle = state
             .collection_item_handle(view, &crate::projection::key(replacement), "item")
             .unwrap();
@@ -271,38 +248,20 @@ fn authored_scene_descriptor_restores_asset_and_surface_without_view_state() {
     let entity = world.spawn();
     let asset_id = AssetId::new();
     let value = acacia_binary::Value::Table(acacia_binary::Table::from_iter([
-        (
-            "Asset".to_owned(),
-            acacia_binary::Value::String(asset_id.to_string()),
-        ),
-        (
-            "Interactive".to_owned(),
-            acacia_binary::Value::Boolean(false),
-        ),
+        ("Asset".to_owned(), acacia_binary::Value::String(asset_id.to_string())),
+        ("Interactive".to_owned(), acacia_binary::Value::Boolean(false)),
     ]));
     (descriptor.deserialize_fn)(&mut world, entity, &value).unwrap();
 
     assert_eq!(
-        world
-            .get_component::<GraphViewer>(entity)
-            .unwrap()
-            .asset()
-            .id(),
+        world.get_component::<GraphViewer>(entity).unwrap().asset().id(),
         asset_id
     );
-    assert!(
-        !world
-            .get_component::<GraphViewUi>(entity)
-            .unwrap()
-            .interactive()
-    );
+    assert!(!world.get_component::<GraphViewUi>(entity).unwrap().interactive());
     let serialized = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
         .unwrap()
         .unwrap();
-    assert_eq!(
-        serialized["Asset"].as_str(),
-        Some(asset_id.to_string().as_str())
-    );
+    assert_eq!(serialized["Asset"].as_str(), Some(asset_id.to_string().as_str()));
     assert_eq!(serialized["Interactive"].as_bool(), Some(false));
 }
 
@@ -316,9 +275,7 @@ fn graph_ui_world() -> World {
     world
 }
 
-fn loaded_asset_handle(
-    asset: acacia_graph_view::GraphView,
-) -> Handle<acacia_graph_view::GraphView> {
+fn loaded_asset_handle(asset: acacia_graph_view::GraphView) -> Handle<acacia_graph_view::GraphView> {
     let handle = Handle::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(asset));

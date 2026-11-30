@@ -38,10 +38,7 @@ fn still_frame_writes(gpu: &GpuDevice, line: bool) -> Vec<(u64, u64)> {
     let written = frame_writes(gpu, FRAMES, || {
         app.run_frame(FrameExecution::UpdateAndRender);
     });
-    written[STILL_FROM..]
-        .iter()
-        .map(|writes| writes.total())
-        .collect()
+    written[STILL_FROM..].iter().map(|writes| writes.total()).collect()
 }
 
 #[test]
@@ -69,14 +66,8 @@ fn a_moving_line_draws_where_each_frame_puts_it() {
     // The 60 degree view spans x in [-5.8, 5.8] at z = 10, so x = -3 lands
     // about 16 pixels right of the middle and x = 3 as far left.
     for frame in 0..FRAMES {
-        let (x, drawn, clear) = if frame % 2 == 0 {
-            (-3.0, 49, 15)
-        } else {
-            (3.0, 15, 49)
-        };
-        *app.world
-            .get_component_mut::<LineRendererData>(entity)
-            .unwrap() = upright_line(x);
+        let (x, drawn, clear) = if frame % 2 == 0 { (-3.0, 49, 15) } else { (3.0, 15, 49) };
+        *app.world.get_component_mut::<LineRendererData>(entity).unwrap() = upright_line(x);
         let pixels = render(&mut app, &target, &gpu);
         let (on, off) = (pixel(&pixels, drawn), pixel(&pixels, clear));
         assert!(

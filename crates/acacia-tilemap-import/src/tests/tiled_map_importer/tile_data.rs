@@ -210,9 +210,7 @@ fn every_tiled_flip_combination_is_retained() {
         (false, true, true),
         (true, true, true),
     ]
-    .map(|(horizontal, vertical, diagonal)| {
-        TileCell::transformed(0, horizontal, vertical, diagonal)
-    });
+    .map(|(horizontal, vertical, diagonal)| TileCell::transformed(0, horizontal, vertical, diagonal));
     assert_eq!(tile_data.tiles(), expected);
 
     fs::remove_dir_all(&dir).ok();
@@ -347,9 +345,7 @@ fn tileset_without_tilecount_derives_from_image_dimensions() {
     fs::write(&map_path, map_xml).expect("write tmx");
 
     let ctx = make_ctx(&map_path, &cache_dir);
-    let result = TiledMapImporter
-        .execute(&ctx, &mut ())
-        .expect("import should succeed");
+    let result = TiledMapImporter.execute(&ctx, &mut ()).expect("import should succeed");
 
     let tiledata_output = result
         .outputs

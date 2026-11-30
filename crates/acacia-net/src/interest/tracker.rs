@@ -64,9 +64,7 @@ static NEXT_INTEREST_TRACKER_INSTANCE: AtomicU64 = AtomicU64::new(1);
 
 fn take_interest_tracker_instance() -> u64 {
     NEXT_INTEREST_TRACKER_INSTANCE
-        .try_update(Ordering::Relaxed, Ordering::Relaxed, |next| {
-            next.checked_add(1)
-        })
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |next| next.checked_add(1))
         .unwrap_or(0)
 }
 
@@ -158,9 +156,7 @@ impl RelevancyRules {
     /// Resolve the relevancy rule for `entity` (defaults to
     /// `NetworkRelevancy::Default` when no override exists).
     pub fn rule_for(&self, entity: Entity) -> &NetworkRelevancy {
-        self.entity_rules
-            .get(&entity)
-            .unwrap_or(&NetworkRelevancy::Default)
+        self.entity_rules.get(&entity).unwrap_or(&NetworkRelevancy::Default)
     }
 
     /// World-free relevancy evaluation. Returns:
@@ -172,12 +168,7 @@ impl RelevancyRules {
     ///   [`InterestUpdatePlan::resolve_custom`]).
     ///
     /// `in_radius` is the spatial-pass result already computed by the tracker.
-    pub(crate) fn evaluate_static(
-        &self,
-        entity: Entity,
-        conn: ConnectionId,
-        in_radius: bool,
-    ) -> StaticRuleOutcome {
+    pub(crate) fn evaluate_static(&self, entity: Entity, conn: ConnectionId, in_radius: bool) -> StaticRuleOutcome {
         match self.rule_for(entity) {
             NetworkRelevancy::Default => StaticRuleOutcome::Decided(in_radius),
             NetworkRelevancy::AlwaysRelevant => StaticRuleOutcome::Decided(true),
@@ -204,13 +195,7 @@ impl RelevancyRules {
     /// mutable borrow on a [`World`]-owned [`InterestTracker`] — the
     /// two-phase API avoids the aliased `&mut tracker` + `&World` borrow
     /// pattern that violates Stacked Borrows.
-    pub fn is_relevant(
-        &self,
-        entity: Entity,
-        conn: ConnectionId,
-        in_radius: bool,
-        world: &World,
-    ) -> bool {
+    pub fn is_relevant(&self, entity: Entity, conn: ConnectionId, in_radius: bool, world: &World) -> bool {
         match self.evaluate_static(entity, conn, in_radius) {
             StaticRuleOutcome::Decided(b) => b,
             StaticRuleOutcome::Pending(f) => f(world, entity, conn),

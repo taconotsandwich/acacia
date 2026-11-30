@@ -44,9 +44,7 @@ impl Menus {
         commands: &mut UiPresentationCommands,
     ) -> Option<Result<(), String>> {
         let id = event.authored_id();
-        if event.what() == (UiEventId::Popup, UiEventPhase::End)
-            && matches!(id, COMPONENT | OVERRIDES)
-        {
+        if event.what() == (UiEventId::Popup, UiEventPhase::End) && matches!(id, COMPONENT | OVERRIDES) {
             self.cancel();
             return Some(Ok(()));
         }
@@ -67,9 +65,7 @@ impl Menus {
             && snapshot.selected_is_node_instance
         {
             (OVERRIDES, Target::Overrides)
-        } else if (id == "field-menu" && event.what() == (UiEventId::Command, UiEventPhase::End))
-            || secondary
-        {
+        } else if (id == "field-menu" && event.what() == (UiEventId::Command, UiEventPhase::End)) || secondary {
             let row = panel.rows.iter().find(|row| {
                 Some(row.key.as_str()) == event.item_text_key()
                     && row.editor_kind == "section-header"
@@ -98,8 +94,7 @@ impl Menus {
 
     pub fn menu(&self, snapshot: &EditorPanelSnapshot, popup: &str) -> Option<WindowMenu> {
         let target = self.target.as_ref()?;
-        let panel =
-            InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot));
+        let panel = InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot));
         let enabled = target.stamp == panel.target.stamp
             && panel.target.target_type == "node"
             && snapshot.inspector_selection_count <= 1
@@ -114,29 +109,11 @@ impl Menus {
                             && row.is_removable
                     });
                 if *script {
-                    vec![item(
-                        "inspector-remove-script",
-                        "Remove Script",
-                        enabled,
-                        None,
-                        true,
-                    )]
+                    vec![item("inspector-remove-script", "Remove Script", enabled, None, true)]
                 } else {
                     vec![
-                        item(
-                            "inspector-reset-component",
-                            "Reset Component",
-                            enabled,
-                            None,
-                            true,
-                        ),
-                        item(
-                            "inspector-remove-component",
-                            "Remove Component",
-                            enabled,
-                            None,
-                            true,
-                        ),
+                        item("inspector-reset-component", "Reset Component", enabled, None, true),
+                        item("inspector-remove-component", "Remove Component", enabled, None, true),
                     ]
                 }
             }
@@ -147,10 +124,7 @@ impl Menus {
                         "inspector-source",
                         &format!(
                             "Source: {}",
-                            snapshot
-                                .selected_node_asset_path
-                                .as_deref()
-                                .unwrap_or_default()
+                            snapshot.selected_node_asset_path.as_deref().unwrap_or_default()
                         ),
                         false,
                         None,
@@ -176,8 +150,9 @@ impl Menus {
             None => return Err("The inspector menu has no target.".into()),
         };
         let enabled = self.menu(&snapshot, popup).is_some_and(|menu| {
-            menu.entries.iter().any(|entry|
-                matches!(entry, WindowMenuEntry::Item(item) if item.id == command && item.enabled))
+            menu.entries
+                .iter()
+                .any(|entry| matches!(entry, WindowMenuEntry::Item(item) if item.id == command && item.enabled))
         });
         let target = self.target.take().unwrap();
         if !enabled {

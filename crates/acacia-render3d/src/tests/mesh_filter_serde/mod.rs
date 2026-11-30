@@ -52,10 +52,7 @@ fn mesh_filter_descriptor_writes_runtime_component() {
     let entity = world.spawn();
     let descriptor = registry.get_by_name("MeshFilter3D").unwrap();
     let mut table = acacia_binary::Table::new();
-    table.insert(
-        "Mesh".into(),
-        acacia_binary::Value::String(mesh.to_string()),
-    );
+    table.insert("Mesh".into(), acacia_binary::Value::String(mesh.to_string()));
 
     (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table)).unwrap();
 
@@ -76,9 +73,7 @@ fn mesh_filter_descriptor_rejects_non_asset_id_mesh() {
     let mut table = acacia_binary::Table::new();
     table.insert("Mesh".into(), acacia_binary::Value::Integer(1));
 
-    let error =
-        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table))
-            .unwrap_err();
+    let error = (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table)).unwrap_err();
 
     assert_eq!(
         error.to_string(),

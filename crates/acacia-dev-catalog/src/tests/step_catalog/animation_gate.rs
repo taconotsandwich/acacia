@@ -261,15 +261,10 @@ fn unenforced(steps: &[CatalogStep]) -> Vec<String> {
             } else if !names_one_test(kind.unwrap_or_default(), &step.args()) {
                 "its step does not name one test exactly"
             } else if kind == Some("dotnet")
-                && step.env.get("ACACIA_REQUIRE_NATIVE_FFI")
-                    != Some(&EnvValue::Literal("1".to_owned()))
+                && step.env.get("ACACIA_REQUIRE_NATIVE_FFI") != Some(&EnvValue::Literal("1".to_owned()))
             {
                 "its test can return early without the native library"
-            } else if !step
-                .tiers
-                .iter()
-                .any(|tier| GATHERED.contains(&tier.as_str()))
-            {
+            } else if !step.tiers.iter().any(|tier| GATHERED.contains(&tier.as_str())) {
                 "no gathered tier runs its step"
             } else {
                 return None;
@@ -303,18 +298,12 @@ fn a_promise_whose_step_is_gone_or_can_pass_without_its_test_is_named() {
     let native = "animation.playback.finite-completion.sprite";
     let managed = "animation.native-managed.results.pose-round-trip";
 
-    let gone: Vec<CatalogStep> = steps
-        .iter()
-        .filter(|step| step.id != native)
-        .cloned()
-        .collect();
+    let gone: Vec<CatalogStep> = steps.iter().filter(|step| step.id != native).cloned().collect();
     assert_eq!(unenforced(&gone), [format!("{native}: no step keeps it")]);
 
     assert_eq!(
         changed(native, |step| step.kind = None),
-        [format!(
-            "{native}: its step can pass without running a test"
-        )]
+        [format!("{native}: its step can pass without running a test")]
     );
     assert_eq!(
         changed(native, |step| step.command.retain(|word| word != "--exact")),
@@ -328,9 +317,7 @@ fn a_promise_whose_step_is_gone_or_can_pass_without_its_test_is_named() {
                 }
             }
         }),
-        [format!(
-            "{managed}: its step does not name one test exactly"
-        )]
+        [format!("{managed}: its step does not name one test exactly")]
     );
     assert_eq!(
         changed(managed, |step| {

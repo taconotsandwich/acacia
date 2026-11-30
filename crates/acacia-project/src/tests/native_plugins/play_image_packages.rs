@@ -34,11 +34,7 @@ fn play_images_name_the_project_packages_and_their_requirements() {
                 let manifest: toml::Table = toml::from_str(&manifest).unwrap();
                 let child = &manifest["dependencies"]["acacia-play-child"];
                 assert_eq!(child["default-features"].as_bool(), Some(false));
-                let backend = if tests {
-                    "project-tests"
-                } else {
-                    "play-backend"
-                };
+                let backend = if tests { "project-tests" } else { "play-backend" };
                 let expected: Vec<toml::Value> = if mode == ScriptImageMode::Play {
                     std::iter::once(backend)
                         .chain(["dimension-2d", "dimension-3d"])

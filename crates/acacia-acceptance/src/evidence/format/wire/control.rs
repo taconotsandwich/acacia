@@ -57,9 +57,7 @@ pub(super) enum WireMutationSource {
 impl WireMutationSource {
     fn from_source(value: &MutationSource) -> Self {
         match value {
-            MutationSource::CodeUnderTest(digest) => Self::CodeUnderTest {
-                digest: digest.clone(),
-            },
+            MutationSource::CodeUnderTest(digest) => Self::CodeUnderTest { digest: digest.clone() },
             MutationSource::ControlStimulus(stimulus) => Self::ControlStimulus {
                 control_id: stimulus.control_id().clone(),
                 digest: stimulus.digest().clone(),
@@ -118,9 +116,7 @@ impl WireNegativeControlAttempt {
         }
         validate_artifacts(&self.artifacts)?;
         if self.expected_digest(policy_digest) != self.attempt_digest {
-            return Err(
-                "negative-control attempt digest does not match its exact evidence".to_owned(),
-            );
+            return Err("negative-control attempt digest does not match its exact evidence".to_owned());
         }
         Ok(())
     }
@@ -129,10 +125,7 @@ impl WireNegativeControlAttempt {
         let mut encoded = Vec::new();
         push_text(&mut encoded, "acacia-negative-control-attempt");
         push_text(&mut encoded, &self.execution.scenario_id);
-        push_text(
-            &mut encoded,
-            self.execution.case_id.as_deref().unwrap_or_default(),
-        );
+        push_text(&mut encoded, self.execution.case_id.as_deref().unwrap_or_default());
         push_text(&mut encoded, self.authority_digest.as_str());
         push_text(&mut encoded, policy_digest.as_str());
         push_text(&mut encoded, self.control_id.as_str());
@@ -245,14 +238,10 @@ impl WireNegativeControl {
         }
         self.attempt.validate(policy_digest)?;
         if self.mutation.oracle_input_digest != self.attempt.attempt_digest {
-            return Err(
-                "negative-control mutation does not bind its exact attempt digest".to_owned(),
-            );
+            return Err("negative-control mutation does not bind its exact attempt digest".to_owned());
         }
         if self.mutation.expected_digest() != self.mutation.digest {
-            return Err(
-                "negative-control mutation digest does not match its exact fields".to_owned(),
-            );
+            return Err("negative-control mutation digest does not match its exact fields".to_owned());
         }
         let bound_observation = self.attempt.observations.as_ref().and_then(|observations| {
             observations
@@ -265,25 +254,17 @@ impl WireNegativeControl {
                     observation.verdict != super::observation::WireObservationVerdict::Mismatch
                 }) =>
             {
-                return Err(
-                    "caught negative control lacks its mismatching bound observation".to_owned(),
-                );
+                return Err("caught negative control lacks its mismatching bound observation".to_owned());
             }
             WireMutationOutcome::Survived
                 if bound_observation.is_none_or(|observation| {
                     observation.verdict != super::observation::WireObservationVerdict::Match
                 }) =>
             {
-                return Err(
-                    "surviving negative control lacks its matching bound observation".to_owned(),
-                );
+                return Err("surviving negative control lacks its matching bound observation".to_owned());
             }
-            WireMutationOutcome::Timeout | WireMutationOutcome::Unviable
-                if bound_observation.is_some() =>
-            {
-                return Err(
-                    "unobserved negative-control outcome carries a bound observation".to_owned(),
-                );
+            WireMutationOutcome::Timeout | WireMutationOutcome::Unviable if bound_observation.is_some() => {
+                return Err("unobserved negative-control outcome carries a bound observation".to_owned());
             }
             WireMutationOutcome::Caught
             | WireMutationOutcome::Survived

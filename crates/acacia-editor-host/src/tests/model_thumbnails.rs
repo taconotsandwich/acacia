@@ -60,10 +60,7 @@ fn enqueue_skips_cached_and_deduplicates() {
 #[test]
 fn failed_keys_are_not_retried_until_the_action_digest_changes() {
     let mut queue = ThumbnailQueue::new();
-    let assets = vec![
-        model("m1", "fp1", "assets/a.fbx"),
-        node("assets/a.fbx#node.acacia"),
-    ];
+    let assets = vec![model("m1", "fp1", "assets/a.fbx"), node("assets/a.fbx#node.acacia")];
     let targets = imported_model_targets(&assets);
     queue.enqueue_missing(&targets, |_| false);
     let target = queue.pending.pop_front().unwrap();
@@ -74,10 +71,7 @@ fn failed_keys_are_not_retried_until_the_action_digest_changes() {
     assert!(queue.pending.is_empty());
 
     // A reimport (new action digest => new key) clears the failure and retries.
-    let reimported = vec![
-        model("m1", "fp2", "assets/a.fbx"),
-        node("assets/a.fbx#node.acacia"),
-    ];
+    let reimported = vec![model("m1", "fp2", "assets/a.fbx"), node("assets/a.fbx#node.acacia")];
     let reimported = imported_model_targets(&reimported);
     queue.enqueue_missing(&reimported, |_| false);
     assert_eq!(queue.pending_ids(), vec!["m1".to_string()]);
@@ -108,10 +102,7 @@ fn invalidating_imported_content_drops_all_queue_state_and_rescans_immediately()
 #[test]
 fn enqueue_returns_the_live_key_set_for_eviction() {
     let mut queue = ThumbnailQueue::new();
-    let assets = vec![
-        model("m1", "fp", "assets/a.fbx"),
-        node("assets/a.fbx#node.acacia"),
-    ];
+    let assets = vec![model("m1", "fp", "assets/a.fbx"), node("assets/a.fbx#node.acacia")];
     let targets = imported_model_targets(&assets);
     let live = queue.enqueue_missing(&targets, |_| false);
     assert!(live.contains(&("m1".to_string(), "fp".to_string())));

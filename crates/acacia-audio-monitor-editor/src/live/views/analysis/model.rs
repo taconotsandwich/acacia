@@ -7,17 +7,15 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioBusInspection, BusAnalysisInspection, BusId, LoudnessInspection, SpectrumInspection,
-    SpectrumOptions, SpectrumWindow,
+    AudioBusInspection, BusAnalysisInspection, BusId, LoudnessInspection, SpectrumInspection, SpectrumOptions,
+    SpectrumWindow,
 };
 use serde_json::json;
 
 use super::clip::{ClipReading, ClipRun};
 use super::show::{Units, graph_path, levels_text, loudness_text, spectrum_text};
 use crate::live::views::{LiveSource, mix_edit, status_line};
-use acacia_audio_session_editor::live::{
-    LiveCommandId, LiveCommandState, LiveObservation, LiveStatus,
-};
+use acacia_audio_session_editor::live::{LiveCommandId, LiveCommandState, LiveObservation, LiveStatus};
 
 /// How long a reading goes without news before the view says it is held.
 pub const HELD_AFTER: Duration = Duration::from_secs(1);
@@ -258,10 +256,7 @@ impl<Id: Copy> AnalysisView<Id> {
         self.problem = self.try_analyze_bus(source).err();
     }
 
-    fn try_analyze_bus(
-        &mut self,
-        source: &mut impl LiveSource<CommandId = Id>,
-    ) -> Result<(), String> {
+    fn try_analyze_bus(&mut self, source: &mut impl LiveSource<CommandId = Id>) -> Result<(), String> {
         let options = self.fields.parse()?;
         let seen = source
             .observation()
@@ -466,9 +461,7 @@ impl<Id: Copy> AnalysisView<Id> {
                 text.graph = graph_path(&empty);
             }
             Target::Bus(watch) => self.bus_text(watch, seen, now, &mut text),
-            Target::Clip { path, reading, .. } => {
-                clip_text(path, reading.as_deref(), self.units, &mut text)
-            }
+            Target::Clip { path, reading, .. } => clip_text(path, reading.as_deref(), self.units, &mut text),
         }
         if let Some(problem) = &self.problem {
             text.status = format!("{}\n{problem}", text.status);
@@ -476,19 +469,10 @@ impl<Id: Copy> AnalysisView<Id> {
         text
     }
 
-    fn bus_text(
-        &self,
-        watch: &BusWatch<Id>,
-        seen: Option<&LiveObservation>,
-        now: Instant,
-        text: &mut AnalysisText,
-    ) {
+    fn bus_text(&self, watch: &BusWatch<Id>, seen: Option<&LiveObservation>, now: Instant, text: &mut AnalysisText) {
         text.status = format!("{} Reading {}.", text.status, watch.path);
         let spectrum = watch.spectrum.value.as_ref();
-        let quiet = watch
-            .spectrum
-            .held_since(now)
-            .or(watch.loudness.held_since(now));
+        let quiet = watch.spectrum.held_since(now).or(watch.loudness.held_since(now));
         if let Some(quiet) = quiet {
             text.status = format!(
                 "{} No new analysis for {:.1} s, as when the game is paused.",
@@ -499,10 +483,11 @@ impl<Id: Copy> AnalysisView<Id> {
         text.levels = seen
             .and_then(|seen| seen.snapshot.buses.iter().find(|info| info.id == watch.bus))
             .map_or_else(String::new, |info| levels_text(&info.meter, self.units));
-        text.loudness = watch.loudness.value.as_ref().map_or_else(
-            || waiting(watch.loudness_running, "loudness"),
-            loudness_text,
-        );
+        text.loudness = watch
+            .loudness
+            .value
+            .as_ref()
+            .map_or_else(|| waiting(watch.loudness_running, "loudness"), loudness_text);
         text.spectrum = spectrum.map_or_else(
             || waiting(watch.spectrum_running, "spectrum"),
             |spectrum| spectrum_text(spectrum, self.units),
@@ -529,31 +514,19 @@ fn clip_text(path: &Path, reading: Option<&ClipReading>, units: Units, text: &mu
         "{state} {name}: {:.2} s of {:.2} s.",
         reading.seconds, reading.total_seconds
     );
-    text.levels = format!(
-        "Peak {}, RMS {}",
-        units.level(reading.peak),
-        units.level(reading.rms)
-    );
-    text.loudness = reading.loudness.as_ref().map_or_else(
-        || "Too short for a loudness reading.".to_owned(),
-        loudness_text,
-    );
+    text.levels = format!("Peak {}, RMS {}", units.level(reading.peak), units.level(reading.rms));
+    text.loudness = reading
+        .loudness
+        .as_ref()
+        .map_or_else(|| "Too short for a loudness reading.".to_owned(), loudness_text);
     text.spectrum = reading.spectrum.as_ref().map_or_else(
         || "Too short for a spectrum reading.".to_owned(),
-        |spectrum| {
-            format!(
-                "The most each band read.\n{}",
-                spectrum_text(spectrum, units)
-            )
-        },
+        |spectrum| format!("The most each band read.\n{}", spectrum_text(spectrum, units)),
     );
     text.graph = graph_path(reading.spectrum.as_ref().unwrap_or(&empty));
 }
 
-fn start_taps<Id: Copy>(
-    watch: &mut BusWatch<Id>,
-    source: &mut impl LiveSource<CommandId = Id>,
-) -> Result<(), String> {
+fn start_taps<Id: Copy>(watch: &mut BusWatch<Id>, source: &mut impl LiveSource<CommandId = Id>) -> Result<(), String> {
     let spectrum = mix_edit(json!({
         "operation": "start_spectrum",
         "bus": watch.bus,

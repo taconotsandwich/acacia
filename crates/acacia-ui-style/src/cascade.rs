@@ -70,10 +70,7 @@ pub struct StyleContext<'a> {
 impl StyleContext<'_> {
     /// A surface with no query containers on it.
     pub fn on(media: MediaEnvironment) -> Self {
-        StyleContext {
-            media,
-            containers: &(),
-        }
+        StyleContext { media, containers: &() }
     }
 }
 
@@ -319,9 +316,7 @@ fn cascade(
 ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
     matched.sort_by_key(MatchedDeclaration::weight);
 
-    let mut style = parent_style
-        .map(ComputedStyle::inherited_from)
-        .unwrap_or_default();
+    let mut style = parent_style.map(ComputedStyle::inherited_from).unwrap_or_default();
     let mut diagnostics = Vec::new();
     let winners = winning_declarations(&matched);
 
@@ -483,8 +478,7 @@ pub fn condition_flip_readers(
         .flat_map(|sheet| &sheet.rules)
         .filter(|rule| match &rule.condition {
             Some(condition) => {
-                condition.facts().intersects(changed)
-                    && condition.matches(previous) != condition.matches(current)
+                condition.facts().intersects(changed) && condition.matches(previous) != condition.matches(current)
             }
             None => false,
         })
@@ -495,11 +489,9 @@ pub fn condition_flip_readers(
 
     let mut readers = Vec::new();
     for index in 0..node_count {
-        let matched = flipped.iter().any(|rule| {
-            rule.selectors
-                .iter()
-                .any(|selector| selector.matches(dom, index))
-        });
+        let matched = flipped
+            .iter()
+            .any(|rule| rule.selectors.iter().any(|selector| selector.matches(dom, index)));
         if matched {
             readers.push(index);
         }
@@ -536,10 +528,7 @@ pub fn container_flip_readers(
     for index in 0..node_count {
         let flipped = conditional.iter().any(|rule| {
             rule.applies_to(previous, index) != rule.applies_to(current, index)
-                && rule
-                    .selectors
-                    .iter()
-                    .any(|selector| selector.matches(dom, index))
+                && rule.selectors.iter().any(|selector| selector.matches(dom, index))
         });
         if flipped {
             readers.push(index);

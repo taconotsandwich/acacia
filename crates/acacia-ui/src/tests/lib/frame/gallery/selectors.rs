@@ -91,12 +91,7 @@ fn states() {
     let state = resolved(
         r#"<html><head><style>button:disabled { opacity: 0.25; }</style></head><body><button id="off" disabled></button></body></html>"#,
     );
-    assert_eq!(
-        state
-            .style(state.dom().query_selector("#off").unwrap())
-            .opacity,
-        0.25
-    );
+    assert_eq!(state.style(state.dom().query_selector("#off").unwrap()).opacity, 0.25);
 }
 
 fn generated() {

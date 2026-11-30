@@ -24,16 +24,11 @@ pub struct HierarchyIssueSummary {
     tooltip: String,
 }
 
-pub fn hierarchy_issue_summaries(
-    diagnostics: &[EditorDiagnostic],
-) -> HashMap<String, HierarchyIssueSummary> {
+pub fn hierarchy_issue_summaries(diagnostics: &[EditorDiagnostic]) -> HashMap<String, HierarchyIssueSummary> {
     let mut grouped: HashMap<String, Vec<&EditorDiagnostic>> = HashMap::new();
     for diagnostic in diagnostics {
         if let Some(node_id) = diagnostic.node_id() {
-            grouped
-                .entry(node_id.to_string())
-                .or_default()
-                .push(diagnostic);
+            grouped.entry(node_id.to_string()).or_default().push(diagnostic);
         }
     }
     grouped
@@ -93,9 +88,7 @@ pub fn flatten_hierarchy(
     let filter = filter.trim();
     if !filter.is_empty() {
         let filter_lc = filter.to_lowercase();
-        let script_query = filter_lc
-            .strip_prefix("s:")
-            .map(|query| query.trim().to_string());
+        let script_query = filter_lc.strip_prefix("s:").map(|query| query.trim().to_string());
         let mut rows = Vec::new();
         for index in preorder_indices(nodes) {
             let node = &nodes[index];
@@ -214,10 +207,7 @@ pub fn preorder_indices(nodes: &[Node]) -> Vec<usize> {
     let mut stack: Vec<usize> = root_indices_sorted(nodes).into_iter().rev().collect();
     while let Some(index) = stack.pop() {
         out.push(index);
-        for child_index in child_indices_sorted(nodes, &nodes[index].id)
-            .into_iter()
-            .rev()
-        {
+        for child_index in child_indices_sorted(nodes, &nodes[index].id).into_iter().rev() {
             stack.push(child_index);
         }
     }
@@ -262,13 +252,12 @@ fn has_descriptor(components: &acacia_binary::Table, descriptor: &ComponentDescr
 }
 
 fn node_icon<'a>(node: &Node, snapshot: &'a EditorPanelSnapshot) -> &'a str {
-    if let Some(descriptor) = snapshot.component_descriptors.iter().find(|descriptor| {
-        visible_authoring(descriptor) && has_descriptor(&node.components, descriptor)
-    }) {
-        return descriptor
-            .icon
-            .as_deref()
-            .unwrap_or_else(|| node_kind_icon_token(node));
+    if let Some(descriptor) = snapshot
+        .component_descriptors
+        .iter()
+        .find(|descriptor| visible_authoring(descriptor) && has_descriptor(&node.components, descriptor))
+    {
+        return descriptor.icon.as_deref().unwrap_or_else(|| node_kind_icon_token(node));
     }
     if let Some(behavior) = snapshot.script_behaviors.iter().find(|behavior| {
         visible_authoring(&behavior.descriptor)
@@ -276,11 +265,7 @@ fn node_icon<'a>(node: &Node, snapshot: &'a EditorPanelSnapshot) -> &'a str {
                 || node.scripts.contains_key(&behavior.simple_name)
                 || has_descriptor(&node.scripts, &behavior.descriptor))
     }) {
-        return behavior
-            .descriptor
-            .icon
-            .as_deref()
-            .unwrap_or(EditorIcons::SCRIPT);
+        return behavior.descriptor.icon.as_deref().unwrap_or(EditorIcons::SCRIPT);
     }
     node_kind_icon_token(node)
 }
@@ -311,11 +296,6 @@ pub fn reparent_mark(snapshot: &crate::state::EditorPanelSnapshot) -> (&str, Str
         .nodes
         .iter()
         .find(|node| node.id == snapshot.presentation.reparent_marked_node)
-        .map(|node| {
-            (
-                node.id.as_str(),
-                super::selection::reparent_mark_status(&node.name),
-            )
-        })
+        .map(|node| (node.id.as_str(), super::selection::reparent_mark_status(&node.name)))
         .unwrap_or_default()
 }

@@ -160,16 +160,8 @@ fn two_agents_walking_through_each_other_avoid() {
     let mut min_dist = f32::INFINITY;
     for _ in 0..480 {
         tick(&mut app);
-        let pa = app
-            .world
-            .get_component::<LocalTransform3D>(a)
-            .unwrap()
-            .position;
-        let pb = app
-            .world
-            .get_component::<LocalTransform3D>(b)
-            .unwrap()
-            .position;
+        let pa = app.world.get_component::<LocalTransform3D>(a).unwrap().position;
+        let pb = app.world.get_component::<LocalTransform3D>(b).unwrap().position;
         let d = ((pa.x - pb.x).powi(2) + (pa.z - pb.z).powi(2)).sqrt();
         if d < min_dist {
             min_dist = d;

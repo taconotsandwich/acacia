@@ -4,8 +4,7 @@ use super::*;
 mod cases {
     use acacia_ecs::world::World;
     use acacia_render3d::{
-        BillboardRenderer, Decal, DecalChannels, MeshFilter3D, MeshRenderer3D,
-        SkinnedMeshRenderer3D,
+        BillboardRenderer, Decal, DecalChannels, MeshFilter3D, MeshRenderer3D, SkinnedMeshRenderer3D,
     };
 
     use super::*;

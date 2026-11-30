@@ -14,10 +14,7 @@ pub(super) fn configure_runtime_build_env(
     match target {
         TargetPlatform::Android => configure_android_runtime_build_env(command),
         TargetPlatform::Ios | TargetPlatform::IosSimulator => {
-            command.env(
-                "IPHONEOS_DEPLOYMENT_TARGET",
-                crate::platform::IOS_DEPLOYMENT_TARGET,
-            );
+            command.env("IPHONEOS_DEPLOYMENT_TARGET", crate::platform::IOS_DEPLOYMENT_TARGET);
             Ok(())
         }
         TargetPlatform::Windows
@@ -29,10 +26,9 @@ pub(super) fn configure_runtime_build_env(
         {
             configure_windows_runtime_build_env(command)
         }
-        TargetPlatform::Linux
-        | TargetPlatform::SteamOS
-        | TargetPlatform::Fedora
-        | TargetPlatform::Ubuntu => configure_linux_runtime_build_env(command),
+        TargetPlatform::Linux | TargetPlatform::SteamOS | TargetPlatform::Fedora | TargetPlatform::Ubuntu => {
+            configure_linux_runtime_build_env(command)
+        }
         TargetPlatform::Web => {
             configure_web_runtime_build_env(command);
             Ok(())
@@ -41,11 +37,7 @@ pub(super) fn configure_runtime_build_env(
     }
 }
 
-pub(super) fn windows_gnu_cross_toolchain_required(
-    target_triple: &str,
-    host_os: &str,
-    host_environment: &str,
-) -> bool {
+pub(super) fn windows_gnu_cross_toolchain_required(target_triple: &str, host_os: &str, host_environment: &str) -> bool {
     target_triple.ends_with("-windows-gnu") && (host_os != "windows" || host_environment != "gnu")
 }
 
@@ -193,9 +185,7 @@ fn linux_cross_tool_names(tool: &str) -> [String; 2] {
 }
 
 /// Wire the Android NDK cross toolchain into the runtime `cargo build`.
-fn configure_android_runtime_build_env(
-    command: &mut std::process::Command,
-) -> Result<(), CliError> {
+fn configure_android_runtime_build_env(command: &mut std::process::Command) -> Result<(), CliError> {
     let ndk = resolve_android_ndk().ok_or_else(|| {
         CliError::Other(
             "Android build requires the Android NDK. Set ANDROID_NDK_HOME, or install an NDK into the Android SDK (ANDROID_HOME, the default SDK directory, or the SDK whose adb is on PATH).".to_string(),
@@ -212,10 +202,7 @@ fn configure_android_runtime_build_env(
     let ar = bin_dir.join("llvm-ar");
     for tool in [&clang, &clangxx, &ar] {
         if !tool.exists() {
-            return Err(CliError::Other(format!(
-                "Android NDK is missing {}",
-                tool.display()
-            )));
+            return Err(CliError::Other(format!("Android NDK is missing {}", tool.display())));
         }
     }
 
@@ -240,9 +227,7 @@ fn configure_android_runtime_build_env(
 /// native deps (meshopt, etc.). Absolute paths are resolved so the build works
 /// even when the caller's PATH omits the toolchain directory (the editor invokes
 /// the CLI with a controlled PATH).
-fn configure_windows_runtime_build_env(
-    command: &mut std::process::Command,
-) -> Result<(), CliError> {
+fn configure_windows_runtime_build_env(command: &mut std::process::Command) -> Result<(), CliError> {
     let gcc = resolve_mingw_tool("x86_64-w64-mingw32-gcc")?;
     let gxx = resolve_mingw_tool("x86_64-w64-mingw32-g++")?;
     let ar = resolve_mingw_tool("x86_64-w64-mingw32-ar")?;
@@ -258,9 +243,7 @@ fn configure_windows_runtime_build_env(
 /// On Android this is the NDK's LLVM `bin` directory: ILC shells out to
 /// `clang` as the linker, and it must be the bionic cross-compiler rather than
 /// any host clang earlier on `PATH`. Empty for every other target.
-pub(super) fn nativeaot_toolchain_path_prepends(
-    target: TargetPlatform,
-) -> Result<Vec<PathBuf>, CliError> {
+pub(super) fn nativeaot_toolchain_path_prepends(target: TargetPlatform) -> Result<Vec<PathBuf>, CliError> {
     if target != TargetPlatform::Android {
         return Ok(Vec::new());
     }
@@ -303,11 +286,7 @@ fn resolve_android_ndk() -> Option<PathBuf> {
 fn ndk_version_key(path: &Path) -> Vec<u64> {
     path.file_name()
         .and_then(|name| name.to_str())
-        .map(|name| {
-            name.split('.')
-                .map(|part| part.parse::<u64>().unwrap_or(0))
-                .collect()
-        })
+        .map(|name| name.split('.').map(|part| part.parse::<u64>().unwrap_or(0)).collect())
         .unwrap_or_default()
 }
 

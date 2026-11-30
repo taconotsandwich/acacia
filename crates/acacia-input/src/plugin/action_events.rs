@@ -39,9 +39,9 @@ pub(super) fn publish_action_events(input: &InputResource, events: &mut EventWri
                 ActionPhase::Canceled => InputActionEvent::Canceled,
                 ActionPhase::Waiting => continue,
             };
-            let source = sources.next().filter(|source| {
-                source.action_id == action.action_id && source.phase == action.phase
-            });
+            let source = sources
+                .next()
+                .filter(|source| source.action_id == action.action_id && source.phase == action.phase);
             phases.push((
                 source.map_or(0, |source| source.order),
                 ActionEvent {

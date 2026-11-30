@@ -36,10 +36,7 @@ impl SpriteOutputCounters {
 fn install(app: &mut App) {
     app.add_resource(SpriteOutputCounters::default());
     app.add_exclusive_system(Phase::PreRender, reset);
-    let mut preparers = app
-        .world
-        .remove_resource::<RenderOutputPreparers>()
-        .unwrap_or_default();
+    let mut preparers = app.world.remove_resource::<RenderOutputPreparers>().unwrap_or_default();
     preparers.register(&["acacia::sprites", "acacia::world_sprites"], collect);
     app.world.insert_resource(preparers);
 }
@@ -97,12 +94,7 @@ impl WorldViewExtension for SpriteStats {
         install(app);
     }
 
-    fn debug_stats(
-        &self,
-        world: &World,
-        _status: WorldViewAssetStatus,
-        stats: &mut ViewportDebugStats,
-    ) {
+    fn debug_stats(&self, world: &World, _status: WorldViewAssetStatus, stats: &mut ViewportDebugStats) {
         world.for_each_instance::<Camera2D>(IncludeInactive, |_, _| {
             stats.cameras_2d += 1;
         });
@@ -110,16 +102,12 @@ impl WorldViewExtension for SpriteStats {
             stats.global_transforms_2d += 1;
         });
         stats.collected_sprites = acacia_render2d::collect_sprites(world).sprites.len();
-        stats.sprite_render_resources = world
-            .get_resource::<acacia_render2d::SpriteRenderResources>()
-            .is_some();
+        stats.sprite_render_resources = world.get_resource::<acacia_render2d::SpriteRenderResources>().is_some();
         stats.sprite_view_buffer = world
             .get_resource::<acacia_render2d::view_uniform::SpriteViewBuffer>()
             .is_some();
         stats.sprite_prepared_frame = world.get_resource::<SpritePreparedFrame>().is_some();
-        stats.sprite_instance_buffer = world
-            .get_resource::<acacia_render2d::SpriteInstanceBuffer>()
-            .is_some();
+        stats.sprite_instance_buffer = world.get_resource::<acacia_render2d::SpriteInstanceBuffer>().is_some();
         if let Some(frame) = world.get_resource::<SpritePreparedFrame>() {
             stats.prepared_sprites = frame.frame_sprites;
             stats.prepared_alpha_max = frame
@@ -140,10 +128,7 @@ impl WorldViewExtension for SpriteStats {
         world.for_each_instance::<SpriteRenderer>(IncludeInactive, |_, renderer| {
             stats.sprite_renderers += 1;
             let id = renderer.sprite.id();
-            if server
-                .as_ref()
-                .is_some_and(|server| server.has_catalog_entry(id))
-            {
+            if server.as_ref().is_some_and(|server| server.has_catalog_entry(id)) {
                 stats.sprite_catalog_hits += 1;
             }
             let loaded = renderer.sprite.get().is_some()

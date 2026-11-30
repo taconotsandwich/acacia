@@ -71,8 +71,7 @@ impl Checkpoint {
         inputs: Arc<acacia_audio_capture_api::observations::InputCaptureBuffer>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
-        let storage =
-            acacia_audio_capture_api::storage::reserve::<Self, AtomicU8>(capacity, memory)?;
+        let storage = acacia_audio_capture_api::storage::reserve::<Self, AtomicU8>(capacity, memory)?;
         Ok(Self {
             bytes: (0..capacity).map(|_| AtomicU8::new(0)).collect(),
             length: AtomicUsize::new(0),
@@ -96,8 +95,7 @@ impl Checkpoint {
             .and_then(|bytes| bytes.checked_add(transitions::Transitions::bytes(mixer)))
             .unwrap_or(usize::MAX);
         if retained > self.bytes.len() {
-            self.retained_bytes
-                .store(self.bytes.len(), Ordering::Relaxed);
+            self.retained_bytes.store(self.bytes.len(), Ordering::Relaxed);
             self.state.store(3, Ordering::Release);
             return;
         }
@@ -164,13 +162,10 @@ impl Checkpoint {
         } else {
             1
         };
-        self.length
-            .store(writer.length.min(available), Ordering::Relaxed);
-        self.compensation_length
-            .store(compensation_length, Ordering::Relaxed);
+        self.length.store(writer.length.min(available), Ordering::Relaxed);
+        self.compensation_length.store(compensation_length, Ordering::Relaxed);
         self.graphs_length.store(graphs_length, Ordering::Relaxed);
-        self.analyzers_length
-            .store(analyzers_length, Ordering::Relaxed);
+        self.analyzers_length.store(analyzers_length, Ordering::Relaxed);
         self.state.store(state, Ordering::Release);
     }
     pub(super) fn snapshot(&self) -> (AudioCheckpointStatus, usize, Option<RecordedMixerState>) {
@@ -186,15 +181,7 @@ impl Checkpoint {
         let length = self.length.load(Ordering::Relaxed);
         let retained = length + self.retained_bytes.load(Ordering::Relaxed);
         if state != 1 {
-            return (
-                if state == 3 {
-                    CapacityExceeded
-                } else {
-                    Unavailable
-                },
-                retained,
-                None,
-            );
+            return (if state == 3 { CapacityExceeded } else { Unavailable }, retained, None);
         }
         let bytes: Vec<_> = self.bytes[..length]
             .iter()

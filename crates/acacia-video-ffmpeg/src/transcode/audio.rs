@@ -30,11 +30,7 @@ fn decode_error(input_index: usize, operation: &str, error: impl std::fmt::Displ
     VideoError::Decode(format!("audio stream {input_index}: {operation}: {error}"))
 }
 
-fn unsupported_error(
-    input_index: usize,
-    operation: &str,
-    error: impl std::fmt::Display,
-) -> VideoError {
+fn unsupported_error(input_index: usize, operation: &str, error: impl std::fmt::Display) -> VideoError {
     VideoError::Unsupported(format!("audio stream {input_index}: {operation}: {error}"))
 }
 
@@ -75,9 +71,7 @@ impl AudioLeg {
         let codec = parameters.id();
         let decoder = ff::codec::context::Context::from_parameters(parameters)
             .and_then(|context| context.decoder().audio())
-            .map_err(|error| {
-                crate::input_decoder_open_error("audio", input_index, codec, "open decoder", error)
-            })?;
+            .map_err(|error| crate::input_decoder_open_error("audio", input_index, codec, "open decoder", error))?;
         if decoder.rate() == 0 || decoder.channels() == 0 {
             return Err(unsupported_error(
                 input_index,
@@ -157,10 +151,7 @@ impl AudioLeg {
         self.drain(muxer)
     }
 
-    pub(super) fn finish(
-        mut self,
-        muxer: &mut ff::format::context::Output,
-    ) -> Result<AudioSummary, VideoError> {
+    pub(super) fn finish(mut self, muxer: &mut ff::format::context::Output) -> Result<AudioSummary, VideoError> {
         self.decoder
             .send_eof()
             .map_err(|e| decode_error(self.input_index, "decoder eof", e))?;
@@ -209,9 +200,8 @@ impl AudioLeg {
     fn flush_resampler(&mut self) -> Result<(), VideoError> {
         while let Some(delay) = self.resampler.delay() {
             let output = *self.resampler.output();
-            let samples = usize::try_from(delay.output.max(1)).map_err(|_| {
-                decode_error(self.input_index, "resampler delay", "value is too large")
-            })?;
+            let samples = usize::try_from(delay.output.max(1))
+                .map_err(|_| decode_error(self.input_index, "resampler delay", "value is too large"))?;
             let mut out = ff::frame::Audio::new(output.format, samples, output.channel_layout);
             let remaining = self
                 .resampler
@@ -225,21 +215,14 @@ impl AudioLeg {
         Ok(())
     }
 
-    fn encode_whole_frames(
-        &mut self,
-        muxer: &mut ff::format::context::Output,
-    ) -> Result<(), VideoError> {
+    fn encode_whole_frames(&mut self, muxer: &mut ff::format::context::Output) -> Result<(), VideoError> {
         while let Some(planes) = self.fifo.take(self.frame_samples) {
             self.encode_frame(&planes, muxer)?;
         }
         Ok(())
     }
 
-    fn encode_frame(
-        &mut self,
-        planes: &Planes,
-        muxer: &mut ff::format::context::Output,
-    ) -> Result<(), VideoError> {
+    fn encode_frame(&mut self, planes: &Planes, muxer: &mut ff::format::context::Output) -> Result<(), VideoError> {
         let mut frame = ff::frame::Audio::new(self.format, planes.samples, self.layout);
         frame.set_rate(SAMPLE_RATE);
         for (index, bytes) in planes.data.iter().enumerate() {

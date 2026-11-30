@@ -13,8 +13,7 @@ use crate::tests::RecordingBackend;
 fn a_line_that_is_not_a_request_is_answered_and_the_loop_keeps_serving() {
     let mut backend = RecordingBackend::default();
 
-    let valid = ipc::encode(&RequestEnvelope::call(7, Request::Step { frames: 2 }))
-        .expect("a request must encode");
+    let valid = ipc::encode(&RequestEnvelope::call(7, Request::Step { frames: 2 })).expect("a request must encode");
     let input = format!("not json\n\n{{\"id\":1}}\n{valid}");
 
     let envelopes = drive_lines(&input, &mut backend);
@@ -49,8 +48,7 @@ fn a_line_that_is_not_a_request_is_answered_and_the_loop_keeps_serving() {
 #[test]
 fn bytes_that_are_not_text_are_answered_and_the_loop_keeps_serving() {
     let mut backend = RecordingBackend::default();
-    let valid =
-        ipc::encode(&RequestEnvelope::call(5, Request::IsActive)).expect("a request must encode");
+    let valid = ipc::encode(&RequestEnvelope::call(5, Request::IsActive)).expect("a request must encode");
 
     let mut input = b"\xff\xfe\n".to_vec();
     input.extend_from_slice(valid.as_bytes());
@@ -82,8 +80,7 @@ fn end_of_input_ends_the_loop_without_an_answer() {
 fn a_final_frame_without_its_newline_is_still_served() {
     let mut backend = RecordingBackend::default();
 
-    let frame = ipc::encode(&RequestEnvelope::call(3, Request::Step { frames: 1 }))
-        .expect("a request must encode");
+    let frame = ipc::encode(&RequestEnvelope::call(3, Request::Step { frames: 1 })).expect("a request must encode");
 
     let envelopes = drive_lines(frame.trim_end(), &mut backend);
 

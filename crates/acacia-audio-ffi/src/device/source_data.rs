@@ -2,9 +2,7 @@ use crate::ffi_types::FfiAudioSource;
 use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
 
-pub fn source_cone(
-    data: FfiAudioSource,
-) -> Option<acacia_audio_spatial::spatial::cone::DirectionalCone> {
+pub fn source_cone(data: FfiAudioSource) -> Option<acacia_audio_spatial::spatial::cone::DirectionalCone> {
     (data.cone_enabled != 0).then_some(acacia_audio_spatial::spatial::cone::DirectionalCone {
         inner_angle: data.cone_inner_angle,
         outer_angle: data.cone_outer_angle,
@@ -15,16 +13,11 @@ pub fn source_cone(
 
 pub fn source_time_stretch(
     data: FfiAudioSource,
-) -> Result<
-    acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
-    acacia_audio_core::AudioError,
-> {
+) -> Result<acacia_audio_voice::voice::time_stretch::TimeStretchOptions, acacia_audio_core::AudioError> {
     let options = acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
         tempo: data.tempo,
         transpose_semitones: data.transpose_semitones,
-        quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::try_from(
-            data.time_stretch_quality,
-        )?,
+        quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::try_from(data.time_stretch_quality)?,
     };
     options.validate()?;
     Ok(options)

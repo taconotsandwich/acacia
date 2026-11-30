@@ -1,8 +1,8 @@
 use acacia_ecs::World;
 use acacia_editor_host::viewport_contract::game_ui_hooks;
 use acacia_editor_host::world_view::extensions::{
-    WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewGuidePainter,
-    WorldViewInfo, WorldViewScreenPreview,
+    WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewGuidePainter, WorldViewInfo,
+    WorldViewScreenPreview,
 };
 
 const HIGHLIGHT_THICKNESS: f32 = 2.0;
@@ -14,20 +14,13 @@ pub(super) struct UiSelectionHighlight {
 
 impl WorldViewExtension for UiSelectionHighlight {
     fn has_2d_surface(&self, world: &World) -> bool {
-        acacia_editor_host::viewport_contract::world_space_canvases(
-            world,
-            acacia_ecs::IncludeInactive,
-        )
-        .iter()
-        .filter_map(|canvas| canvas.placement)
-        .any(|entity| {
-            world
-                .get_component::<acacia_ecs::GlobalTransform2D>(entity)
-                .is_some()
-                || world
-                    .get_component::<acacia_ecs::LocalTransform2D>(entity)
-                    .is_some()
-        })
+        acacia_editor_host::viewport_contract::world_space_canvases(world, acacia_ecs::IncludeInactive)
+            .iter()
+            .filter_map(|canvas| canvas.placement)
+            .any(|entity| {
+                world.get_component::<acacia_ecs::GlobalTransform2D>(entity).is_some()
+                    || world.get_component::<acacia_ecs::LocalTransform2D>(entity).is_some()
+            })
     }
 
     fn initialize(&self, app: &mut acacia_app::App) {

@@ -7,14 +7,11 @@ use acacia_environment::{Atmosphere, EnvironmentPlugin};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_material::{
-    AlphaMode, LitMaterial, MaterialPipelineKind, MaterialStore, PbrMaterial, StylizedMaterial,
-    UnlitMaterial,
+    AlphaMode, LitMaterial, MaterialPipelineKind, MaterialStore, PbrMaterial, StylizedMaterial, UnlitMaterial,
 };
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::ExposureMode;
-use acacia_render::{
-    CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings,
-};
+use acacia_render::{CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings};
 use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use glam::{Quat, Vec3};
@@ -53,8 +50,7 @@ impl SurfaceScene {
         configure: impl FnOnce(&mut App) -> C,
         readback: impl FnOnce(&App, Vec<u8>, C) -> R,
     ) -> R {
-        SurfaceRenderer::new(gpu, shaders, self.samples)
-            .render_readback(self, reference, configure, readback)
+        SurfaceRenderer::new(gpu, shaders, self.samples).render_readback(self, reference, configure, readback)
     }
 }
 
@@ -88,10 +84,8 @@ impl SurfaceRenderer {
         app.add_plugin(acacia_material::LitPlugin);
         app.add_plugin(acacia_material::PbrPlugin);
         app.add_plugin(EnvironmentPlugin);
-        app.world
-            .register_component::<GlobalTransform3D>("GlobalTransform3D");
-        app.world
-            .register_component::<DirectionalLight3D>("DirectionalLight3D");
+        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
             .with_debug_readback()
             .create(gpu, app.world.resource_mut::<TextureStore>());
@@ -112,12 +106,7 @@ impl SurfaceRenderer {
         self.render_with(scene, reference, |_| {})
     }
 
-    pub fn render_with(
-        &mut self,
-        scene: &SurfaceScene,
-        reference: bool,
-        configure: impl FnOnce(&mut App),
-    ) -> [u8; 3] {
+    pub fn render_with(&mut self, scene: &SurfaceScene, reference: bool, configure: impl FnOnce(&mut App)) -> [u8; 3] {
         let pixels = self.render_pixels(scene, reference, configure);
         let center = ((SIZE / 2 * SIZE + SIZE / 2) * 4) as usize;
         pixels[center..center + 3].try_into().unwrap()
@@ -164,11 +153,7 @@ impl SurfaceRenderer {
         app.world.add_component(
             entity,
             DirectionalLight3D {
-                atmosphere_light: if reference {
-                    AtmosphereLight::None
-                } else {
-                    scene.role
-                },
+                atmosphere_light: if reference { AtmosphereLight::None } else { scene.role },
                 color: if reference { transmission } else { Vec3::ONE },
                 intensity: 10_000.0,
                 casts_shadows: false,
@@ -280,9 +265,7 @@ impl SurfaceRenderer {
         );
         let configured = configure(app);
         app.run_frame(FrameExecution::UpdateAndRender);
-        target
-            .render_result()
-            .expect("surface frame renders successfully");
+        target.render_result().expect("surface frame renders successfully");
         let textures = app.world.resource::<TextureStore>();
         let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
             gpu,

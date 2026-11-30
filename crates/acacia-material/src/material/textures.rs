@@ -217,9 +217,7 @@ impl PbrTextureBindings {
         self.slots()
             .into_iter()
             .enumerate()
-            .fold(0, |mask, (slot, binding)| {
-                mask | (u32::from(binding.ready) << slot)
-            })
+            .fold(0, |mask, (slot, binding)| mask | (u32::from(binding.ready) << slot))
     }
 }
 
@@ -253,9 +251,7 @@ impl StylizedTextureBindings {
         self.slots()
             .into_iter()
             .enumerate()
-            .fold(0, |mask, (slot, binding)| {
-                mask | (u32::from(binding.ready) << slot)
-            })
+            .fold(0, |mask, (slot, binding)| mask | (u32::from(binding.ready) << slot))
     }
 }
 

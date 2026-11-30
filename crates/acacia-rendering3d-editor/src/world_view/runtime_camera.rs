@@ -18,12 +18,7 @@ pub(super) fn active(world: &World, editor_camera: Entity) -> Option<(Entity, Ca
     acacia_render3d::select_main_camera3d(cameras).map(|(entity, camera, ())| (entity, camera))
 }
 
-pub(super) fn status(
-    world: &World,
-    editor_camera: Entity,
-    [width, height]: [u32; 2],
-    output: &str,
-) -> Option<String> {
+pub(super) fn status(world: &World, editor_camera: Entity, [width, height]: [u32; 2], output: &str) -> Option<String> {
     let (_entity, camera) = active(world, editor_camera)?;
     let rect = camera.viewport.pixel_rect(width, height);
     Some(format!(
@@ -45,11 +40,7 @@ pub(super) fn count(world: &World, editor_camera: Entity) -> usize {
     count
 }
 
-pub(super) fn viewport(
-    world: &World,
-    entity: Entity,
-    [width, height]: [u32; 2],
-) -> Option<[u32; 4]> {
+pub(super) fn viewport(world: &World, entity: Entity, [width, height]: [u32; 2]) -> Option<[u32; 4]> {
     let camera = world.get_component::<Camera3D>(entity)?;
     let rect = camera.viewport.pixel_rect(width, height);
     Some([rect.x, rect.y, rect.width, rect.height])

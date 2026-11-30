@@ -2,9 +2,7 @@
 use crate::test_prelude::*;
 
 use super::*;
-use crate::__private::{
-    AuthoredFieldError, AuthoredScriptFields, DeserializeFields, Probe, RpcSlot,
-};
+use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields, Probe, RpcSlot};
 use crate::registry::records::ScriptRecord;
 use crate::test_support::{cid_of, record, registry_of, script, stage, world_with_columns};
 use crate::{NativeScriptRegistry, ScriptTypeId, attach_pending_native_scripts};
@@ -18,10 +16,7 @@ struct RpcActor {
 }
 
 impl DeserializeFields for RpcActor {
-    fn acacia_deserialize_fields(
-        &mut self,
-        _: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, _: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         Ok(())
     }
 }
@@ -76,37 +71,19 @@ fn fixture() -> (World, NativeScriptRegistry, Entity) {
     let mut world = world_with_columns(&mut registry);
     let entity = world.spawn();
     stage(&mut world, entity, &[(NAME, b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        1
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 1);
     (world, registry, entity)
 }
 
-fn invoke(
-    world: &mut World,
-    registry: &NativeScriptRegistry,
-    entity: Entity,
-    arguments: &[u8],
-) -> bool {
-    invoke_native_rpc(
-        world,
-        registry,
-        entity,
-        ScriptTypeId::from_name(NAME),
-        7,
-        arguments,
-    )
+fn invoke(world: &mut World, registry: &NativeScriptRegistry, entity: Entity, arguments: &[u8]) -> bool {
+    invoke_native_rpc(world, registry, entity, ScriptTypeId::from_name(NAME), 7, arguments)
 }
 
 #[test]
 fn rpc_dispatch_uses_the_live_instance_and_releases_its_borrow_before_flush() {
     let (mut world, registry, entity) = fixture();
     assert!(invoke(&mut world, &registry, entity, &[0]));
-    assert_eq!(
-        script::<RpcActor>(&world, entity, cid_of(&registry, NAME)).calls,
-        1
-    );
+    assert_eq!(script::<RpcActor>(&world, entity, cid_of(&registry, NAME)).calls, 1);
     assert!(invoke(&mut world, &registry, entity, &[1]));
     assert!(!world.is_alive(entity));
     assert!(!invoke(&mut world, &registry, entity, &[0]));
@@ -138,10 +115,7 @@ fn rpc_failure_discards_deferred_commands_and_next_call_can_run() {
     #[cfg(feature = "std")]
     assert_eq!(faults.load(core::sync::atomic::Ordering::SeqCst), 3);
     assert!(invoke(&mut world, &registry, entity, &[0]));
-    assert_eq!(
-        script::<RpcActor>(&world, entity, cid_of(&registry, NAME)).calls,
-        1
-    );
+    assert_eq!(script::<RpcActor>(&world, entity, cid_of(&registry, NAME)).calls, 1);
 }
 
 #[test]
@@ -172,11 +146,7 @@ fn rpc_registry_rejects_malformed_dispatch_metadata() {
             _ => unreachable!(),
         }
         record.rpc_methods = Box::leak(methods.into_boxed_slice());
-        assert!(
-            NativeScriptRegistry::new()
-                .register_records(&[record], None)
-                .is_err()
-        );
+        assert!(NativeScriptRegistry::new().register_records(&[record], None).is_err());
     }
 }
 
@@ -193,8 +163,5 @@ fn rpc_dispatch_rejects_unregistered_methods_and_absent_attachments() {
     ));
     let absent = world.spawn();
     assert!(!invoke(&mut world, &registry, absent, &[0]));
-    assert_eq!(
-        script::<RpcActor>(&world, entity, cid_of(&registry, NAME)).calls,
-        0
-    );
+    assert_eq!(script::<RpcActor>(&world, entity, cid_of(&registry, NAME)).calls, 0);
 }

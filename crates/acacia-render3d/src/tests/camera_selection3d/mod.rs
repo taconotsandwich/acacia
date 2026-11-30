@@ -193,10 +193,7 @@ fn probe_snapshot_is_scoped_and_missing_or_mismatched_faces_never_use_primary() 
     assert_eq!(camera.target_texture, 7);
     assert!(world.get_component::<Camera3D>(probe).is_none());
     assert_eq!(
-        world
-            .get_component::<GlobalTransform3D>(probe)
-            .unwrap()
-            .position,
+        world.get_component::<GlobalTransform3D>(probe).unwrap().position,
         glam::Vec3::ZERO
     );
     world.resource_mut::<CurrentRenderCamera>().target_texture = Some(8);
@@ -205,9 +202,7 @@ fn probe_snapshot_is_scoped_and_missing_or_mismatched_faces_never_use_primary() 
     world.resource_mut::<CurrentRenderView>().entity = Some(main);
     assert_eq!(render_entity(&world), None);
     world.insert_resource(view);
-    world
-        .resource_mut::<CurrentRenderView>()
-        .unjittered_view_projection = glam::Mat4::IDENTITY;
+    world.resource_mut::<CurrentRenderView>().unjittered_view_projection = glam::Mat4::IDENTITY;
     assert_eq!(render_entity(&world), None);
     world.remove_resource::<CaptureCamera3D>();
     draw(&mut world, main);

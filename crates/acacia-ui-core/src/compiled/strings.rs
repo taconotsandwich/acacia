@@ -85,8 +85,6 @@ impl CompiledStringsBuilder {
 
     /// The finished table.
     pub fn finish(self) -> CompiledStrings {
-        CompiledStrings {
-            entries: self.entries,
-        }
+        CompiledStrings { entries: self.entries }
     }
 }

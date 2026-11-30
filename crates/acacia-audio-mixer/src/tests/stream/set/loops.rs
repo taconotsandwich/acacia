@@ -65,9 +65,7 @@ fn prefetched_loops_key_off_into_the_outro_without_allocating_or_using_an_extra_
     .unwrap();
     let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    engine
-        .prepare_render(RenderLimits::new(64, 1), 1_000)
-        .unwrap();
+    engine.prepare_render(RenderLimits::new(64, 1), 1_000).unwrap();
     engine
         .apply_command(paired_voice(&mut set, &count, 1_000, 8..16, 0))
         .unwrap();
@@ -81,31 +79,18 @@ fn prefetched_loops_key_off_into_the_outro_without_allocating_or_using_an_extra_
     let operations = measure_memory_operations(|| {
         engine.render(&mut before, 35, 1, 1_000);
         engine
-            .apply_command(AudioCommand::KeyOffVoice {
-                voice_id: VoiceId(1),
-            })
+            .apply_command(AudioCommand::KeyOffVoice { voice_id: VoiceId(1) })
             .unwrap();
         engine.render(&mut after, 30, 1, 1_000);
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     for (frame, sample) in before.iter().enumerate() {
-        let source = if frame < 16 {
-            frame
-        } else {
-            8 + (frame - 8) % 8
-        };
+        let source = if frame < 16 { frame } else { 8 + (frame - 8) % 8 };
         assert_eq!(*sample, source as f32 / 32.0);
     }
     for (frame, sample) in after.iter().enumerate() {
-        assert_eq!(
-            *sample,
-            if frame < 21 {
-                (11 + frame) as f32 / 32.0
-            } else {
-                0.0
-            }
-        );
+        assert_eq!(*sample, if frame < 21 { (11 + frame) as f32 / 32.0 } else { 0.0 });
     }
     assert!(engine.active_voices.is_empty());
     engine.drain_reclaims();
@@ -116,11 +101,9 @@ fn prefetched_loops_key_off_into_the_outro_without_allocating_or_using_an_extra_
 
 #[test]
 fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_rate() {
-    for (source_rate, output_rate, playback_rate) in [
-        (44_100, 48_000, 0.7),
-        (48_000, 44_100, 1.3),
-        (8_000, 48_000, 1.1),
-    ] {
+    for (source_rate, output_rate, playback_rate) in
+        [(44_100, 48_000, 0.7), (48_000, 44_100, 1.3), (8_000, 48_000, 1.1)]
+    {
         for region in [8..16, 0..32] {
             for start in [0, 9] {
                 let mut set = StreamSet::new(
@@ -132,14 +115,9 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
                 let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
                 let mut stream = MixerEngine::new_from_config(&AudioConfig::default());
                 let mut buffer = MixerEngine::new_from_config(&AudioConfig::default());
-                stream
-                    .prepare_render(RenderLimits::new(7, 1), output_rate)
-                    .unwrap();
-                buffer
-                    .prepare_render(RenderLimits::new(7, 1), output_rate)
-                    .unwrap();
-                let mut command =
-                    paired_voice(&mut set, &count, source_rate, region.clone(), start);
+                stream.prepare_render(RenderLimits::new(7, 1), output_rate).unwrap();
+                buffer.prepare_render(RenderLimits::new(7, 1), output_rate).unwrap();
+                let mut command = paired_voice(&mut set, &count, source_rate, region.clone(), start);
                 let AudioCommand::PlayStream { start: options, .. } = &mut command else {
                     unreachable!()
                 };
@@ -168,9 +146,7 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
                     if callback == 11 {
                         for engine in [&mut stream, &mut buffer] {
                             engine
-                                .apply_command(AudioCommand::KeyOffVoice {
-                                    voice_id: VoiceId(1),
-                                })
+                                .apply_command(AudioCommand::KeyOffVoice { voice_id: VoiceId(1) })
                                 .unwrap();
                         }
                     }
@@ -242,9 +218,7 @@ fn a_loop_end_more_than_two_to_the_thirty_second_frames_ahead_decodes_to_the_cli
     .unwrap();
     let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    engine
-        .prepare_render(RenderLimits::new(64, 1), 1_000)
-        .unwrap();
+    engine.prepare_render(RenderLimits::new(64, 1), 1_000).unwrap();
     // The loop end lies 2^32 + 8 frames past the decoder, so a span cut to
     // 32 bits would stop the 32-frame clip after 8 frames.
     engine
@@ -257,11 +231,7 @@ fn a_loop_end_more_than_two_to_the_thirty_second_frames_ahead_decodes_to_the_cli
     engine.render(&mut output, 64, 1, 1_000);
     for (frame, sample) in output.iter().enumerate() {
         // The clip runs out before the loop end and restarts at the loop start.
-        let source = if frame < 32 {
-            frame
-        } else {
-            8 + (frame - 8) % 24
-        };
+        let source = if frame < 32 { frame } else { 8 + (frame - 8) % 24 };
         assert_eq!(*sample, source as f32 / 32.0, "frame {frame}");
     }
 }

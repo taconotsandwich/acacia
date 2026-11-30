@@ -6,8 +6,8 @@ use glam::{Quat, Vec3};
 use super::occlusion::OcclusionFilter;
 use super::paths::{VoicePath, VoicePaths, accumulate};
 use crate::{
-    AudioDiffractionSettings, AudioPortal, AudioRoom, ListenerSelection, ListenerSet,
-    OcclusionParams, ReverbZone, ReverbZoneBounds,
+    AudioDiffractionSettings, AudioPortal, AudioRoom, ListenerSelection, ListenerSet, OcclusionParams, ReverbZone,
+    ReverbZoneBounds,
 };
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -64,16 +64,11 @@ fn level(path: &VoicePath) -> f32 {
 impl RoomGraph {
     /// Build from world-space bounds. Anything invalid is left out and reported
     /// through [`Self::issues`], so one bad component cannot silence a scene.
-    pub fn new(
-        rooms: &[(&AudioRoom, ReverbZoneBounds)],
-        portals: &[(&AudioPortal, ReverbZoneBounds)],
-    ) -> Self {
+    pub fn new(rooms: &[(&AudioRoom, ReverbZoneBounds)], portals: &[(&AudioPortal, ReverbZoneBounds)]) -> Self {
         let mut graph = Self::default();
         for (room, (definition, bounds)) in rooms.iter().enumerate() {
             if let Err(error) = definition.validate() {
-                graph
-                    .issues
-                    .push(format!("room '{}': {error}", definition.name));
+                graph.issues.push(format!("room '{}': {error}", definition.name));
                 continue;
             }
             let node = graph.intern(&definition.name);
@@ -86,9 +81,7 @@ impl RoomGraph {
         }
         graph.regions.sort_by(|a, b| {
             let name = |region: &Region| graph.names[region.node - 1].as_str();
-            b.priority
-                .cmp(&a.priority)
-                .then_with(|| name(a).cmp(name(b)))
+            b.priority.cmp(&a.priority).then_with(|| name(a).cmp(name(b)))
         });
         // In name order, so two routes of one length resolve the same way
         // whatever order the scene lists them in.
@@ -117,8 +110,7 @@ impl RoomGraph {
 
     fn add_portal(&mut self, portal: &AudioPortal, bounds: ReverbZoneBounds) {
         if let Err(error) = portal.validate() {
-            self.issues
-                .push(format!("portal '{}': {error}", portal.name));
+            self.issues.push(format!("portal '{}': {error}", portal.name));
             return;
         }
         let mut side = |room: &Option<String>| match room {
@@ -138,9 +130,7 @@ impl RoomGraph {
             && portal.openness > 0.0
         {
             let center = match bounds {
-                ReverbZoneBounds::Sphere { center, .. } | ReverbZoneBounds::Box { center, .. } => {
-                    center
-                }
+                ReverbZoneBounds::Sphere { center, .. } | ReverbZoneBounds::Box { center, .. } => center,
             };
             self.edges.push(Edge {
                 a,
@@ -203,18 +193,12 @@ impl RoomGraph {
     }
 
     fn node_at(&self, position: Vec3) -> usize {
-        self.region_at(position)
-            .map_or(OUTDOORS, |region| region.node)
+        self.region_at(position).map_or(OUTDOORS, |region| region.node)
     }
 
     /// The shortest route from `source` to `listener` through open portals.
     /// `None` when they share a space or no open portals connect them.
-    pub fn route(
-        &self,
-        source: Vec3,
-        listener: Vec3,
-        settings: &AudioDiffractionSettings,
-    ) -> Option<RoomRoute> {
+    pub fn route(&self, source: Vec3, listener: Vec3, settings: &AudioDiffractionSettings) -> Option<RoomRoute> {
         let (from, to) = (self.node_at(source), self.node_at(listener));
         if from == to {
             return None;
@@ -230,12 +214,7 @@ impl RoomGraph {
     /// What `source` publishes for `listener`: `None` when they share a space,
     /// or else the louder of the way through portals and the way through walls.
     /// A zero gain when neither exists.
-    pub fn path(
-        &self,
-        source: Vec3,
-        listener: Vec3,
-        settings: &AudioDiffractionSettings,
-    ) -> Option<VoicePath> {
+    pub fn path(&self, source: Vec3, listener: Vec3, settings: &AudioDiffractionSettings) -> Option<VoicePath> {
         let (from, to) = (self.node_at(source), self.node_at(listener));
         if from == to {
             return None;
@@ -299,11 +278,7 @@ impl RoomGraph {
 }
 
 /// Bounds authored on an entity, moved by its transform. Scale does not apply.
-pub fn world_bounds(
-    bounds: ReverbZoneBounds,
-    translation: Vec3,
-    rotation: Quat,
-) -> ReverbZoneBounds {
+pub fn world_bounds(bounds: ReverbZoneBounds, translation: Vec3, rotation: Quat) -> ReverbZoneBounds {
     match bounds {
         ReverbZoneBounds::Sphere { center, radius } => ReverbZoneBounds::Sphere {
             center: translation + rotation * center,

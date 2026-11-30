@@ -5,9 +5,7 @@ use thiserror::Error;
 
 use crate::core::net::ConnectionId;
 
-use super::super::bridge::{
-    MAX_REPLICATION_BRIDGE_PEERS, ReplicationBridgeError, ReplicationBridgeRole,
-};
+use super::super::bridge::{MAX_REPLICATION_BRIDGE_PEERS, ReplicationBridgeError, ReplicationBridgeRole};
 use super::super::ecs_ir_wire::EcsIrWireError;
 use super::super::entity::{NetworkEntityError, NetworkEntityId};
 use super::super::script::ScriptReplicationError;
@@ -29,9 +27,7 @@ pub enum EcsIrServerError {
     ZeroBridgeGeneration,
     #[error("network entity registry instance space is exhausted")]
     RegistryInstanceSpaceExhausted,
-    #[error(
-        "network entity registry changed from instance {previous} to {current} while ECS IR peers were active"
-    )]
+    #[error("network entity registry changed from instance {previous} to {current} while ECS IR peers were active")]
     RegistryInstanceChanged { previous: u64, current: u64 },
     #[error("ECS IR ready peer count {actual} exceeds {MAX_REPLICATION_BRIDGE_PEERS}")]
     ReadyPeerLimit { actual: usize },
@@ -61,9 +57,7 @@ pub enum EcsIrServerError {
     MissingRuntimeScript { script_type_id: u64 },
     #[error("catalog script type {script_type_id:#018x} is missing")]
     MissingCatalogScript { script_type_id: u64 },
-    #[error(
-        "script type {script_type_id:#018x} runtime blob size mismatch: expected {expected}, got {actual}"
-    )]
+    #[error("script type {script_type_id:#018x} runtime blob size mismatch: expected {expected}, got {actual}")]
     RuntimeBlobSizeMismatch {
         script_type_id: u64,
         expected: usize,
@@ -75,17 +69,13 @@ pub enum EcsIrServerError {
     PeerEntityBaselineLimit,
     #[error("peer script baseline capacity exceeded")]
     PeerScriptBaselineLimit,
-    #[error(
-        "peer {peer:?} raises aggregate entity baseline count to {projected}, exceeding {limit}"
-    )]
+    #[error("peer {peer:?} raises aggregate entity baseline count to {projected}, exceeding {limit}")]
     AggregatePeerEntityBaselineLimit {
         peer: ConnectionId,
         projected: usize,
         limit: usize,
     },
-    #[error(
-        "peer {peer:?} raises aggregate script baseline count to {projected}, exceeding {limit}"
-    )]
+    #[error("peer {peer:?} raises aggregate script baseline count to {projected}, exceeding {limit}")]
     AggregatePeerScriptBaselineLimit {
         peer: ConnectionId,
         projected: usize,
@@ -110,10 +100,7 @@ pub enum EcsIrServerError {
     #[error("replicated script dependency graph contains a cycle")]
     ScriptDependencyCycle,
     #[error("network entity {entity:?} reference identity count exceeds {limit}")]
-    ReferenceIdentityCapacity {
-        entity: NetworkEntityId,
-        limit: usize,
-    },
+    ReferenceIdentityCapacity { entity: NetworkEntityId, limit: usize },
     #[error("aggregate server reference identity count exceeds {limit}")]
     AggregateReferenceIdentityLimit { limit: usize },
     #[error("network entity {entity:?} reference identity space is exhausted")]
@@ -145,17 +132,9 @@ pub enum EcsIrServerError {
     #[error("script type {script_type_id:#018x} has no dynamic storage")]
     MissingDynamicStorage { script_type_id: u64 },
     #[error("script type {script_type_id:#018x} is missing dynamic field {field_name}")]
-    MissingDynamicField {
-        script_type_id: u64,
-        field_name: String,
-    },
-    #[error(
-        "script type {script_type_id:#018x} dynamic field {field_name} is not canonical binary"
-    )]
-    NonCanonicalDynamicEncoding {
-        script_type_id: u64,
-        field_name: String,
-    },
+    MissingDynamicField { script_type_id: u64, field_name: String },
+    #[error("script type {script_type_id:#018x} dynamic field {field_name} is not canonical binary")]
+    NonCanonicalDynamicEncoding { script_type_id: u64, field_name: String },
     #[error("ECS IR peer {peer:?} bridge enqueue failed: {source}")]
     PeerBridge {
         peer: ConnectionId,

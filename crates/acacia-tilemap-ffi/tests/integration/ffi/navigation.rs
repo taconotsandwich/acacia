@@ -72,11 +72,7 @@ fn navigation_queries_read_full_polygon_and_absent_data_without_a_navigation_fea
 #[test]
 fn navigation_queries_validate_outputs_entities_components_and_assets() {
     assert_eq!(
-        query(|out| acacia_tilemap_tile_has_navigation(
-            FfiEntity::from(acacia_core::Entity::PLACEHOLDER),
-            0,
-            out
-        )),
+        query(|out| acacia_tilemap_tile_has_navigation(FfiEntity::from(acacia_core::Entity::PLACEHOLDER), 0, out)),
         (StatusCode::InternalError, u8::MAX)
     );
     let mut world = setup_world();
@@ -94,11 +90,7 @@ fn navigation_queries_validate_outputs_entities_components_and_assets() {
             query(|out| acacia_tilemap_cell_has_navigation(entity, 0, 0, out)),
             (StatusCode::ComponentNotFound, u8::MAX)
         );
-        let unloaded = spawn_tilemap(
-            Handle::new(AssetId::new()),
-            UVec2::ONE,
-            vec![TileCell::EMPTY],
-        );
+        let unloaded = spawn_tilemap(Handle::new(AssetId::new()), UVec2::ONE, vec![TileCell::EMPTY]);
         assert_eq!(
             query(|out| acacia_tilemap_cell_has_navigation(unloaded, 0, 0, out)),
             (StatusCode::InvalidArgument, u8::MAX)

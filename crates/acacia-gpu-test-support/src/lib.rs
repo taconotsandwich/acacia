@@ -6,10 +6,9 @@ use std::sync::{Mutex, Once, OnceLock};
 use acacia_gpu::{GpuDevice, GpuError, SoftwareAdapterPolicy};
 
 pub use acacia_gpu::test_helpers::{
-    GPU_TEST_ADAPTER_ENV, GpuFacts, GpuProbeDisposition, GpuProbeEvidence, GpuProbeFailure,
-    GpuProbeFailureClass, GpuRequirement, GpuRequirementParseError, GpuTestAdapterParseError,
-    REQUIRE_GPU_ENV, classify_probe, gpu_requirement, gpu_test_adapter_policy,
-    gpu_test_graphics_config, parse_gpu_requirement, parse_gpu_test_adapter,
+    GPU_TEST_ADAPTER_ENV, GpuFacts, GpuProbeDisposition, GpuProbeEvidence, GpuProbeFailure, GpuProbeFailureClass,
+    GpuRequirement, GpuRequirementParseError, GpuTestAdapterParseError, REQUIRE_GPU_ENV, classify_probe,
+    gpu_requirement, gpu_test_adapter_policy, gpu_test_graphics_config, parse_gpu_requirement, parse_gpu_test_adapter,
     validate_gpu_test_adapter,
 };
 
@@ -37,10 +36,7 @@ impl GpuTestHarness {
         }
     }
 
-    pub fn get_or_probe(
-        &'static self,
-        probe: impl FnOnce() -> Result<GpuDevice, GpuError>,
-    ) -> Option<GpuDevice> {
+    pub fn get_or_probe(&'static self, probe: impl FnOnce() -> Result<GpuDevice, GpuError>) -> Option<GpuDevice> {
         let requirement = gpu_requirement();
         let result = self.probe.get_or_init(|| {
             probe()
@@ -64,9 +60,7 @@ impl GpuTestHarness {
                         .lock()
                         .unwrap_or_else(|poisoned| poisoned.into_inner())
                         .push(self);
-                    acacia_gpu::test_helpers::register_exit_teardown(
-                        drop_registered_harness_devices,
-                    );
+                    acacia_gpu::test_helpers::register_exit_teardown(drop_registered_harness_devices);
                 });
                 // A test panic must not prevent later callers or exit teardown from reaching the master.
                 available
@@ -80,10 +74,7 @@ impl GpuTestHarness {
                 let Err(failure) = result else {
                     unreachable!("a successful probe cannot have a fail disposition");
                 };
-                panic!(
-                    "{REQUIRE_GPU_ENV}=1 requires a usable GPU: {}",
-                    failure.evidence_line()
-                )
+                panic!("{REQUIRE_GPU_ENV}=1 requires a usable GPU: {}", failure.evidence_line())
             }
         }
     }
@@ -117,10 +108,7 @@ fn drop_registered_harness_devices() {
         if std::env::var_os("ACACIA_PIPELINE_PROFILE").is_some()
             && let Some(device) = &device
         {
-            eprintln!(
-                "pipeline_device_metrics={:?}",
-                device.pipeline_cache().statistics()
-            );
+            eprintln!("pipeline_device_metrics={:?}", device.pipeline_cache().statistics());
         }
         drop(device);
     }
@@ -146,8 +134,7 @@ pub fn play_project_on_linked_gpu(project: &Path) {
     let gpu = linked_gpu().expect("the project renders on a GPU");
     let software = SoftwareAdapterPolicy::Require.admits(gpu.adapter_info().device_class);
     let path = project.join("acacia.toml");
-    let mut manifest: toml::Table =
-        toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let mut manifest: toml::Table = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     manifest
         .entry("graphics")
         .or_insert_with(|| toml::Table::new().into())
@@ -192,10 +179,7 @@ fn resolve_probe<T>(result: Result<T, GpuProbeFailure>) -> Option<T> {
     resolve_probe_with_requirement(gpu_requirement(), result)
 }
 
-fn resolve_probe_with_requirement<T>(
-    requirement: GpuRequirement,
-    result: Result<T, GpuProbeFailure>,
-) -> Option<T> {
+fn resolve_probe_with_requirement<T>(requirement: GpuRequirement, result: Result<T, GpuProbeFailure>) -> Option<T> {
     match classify_probe(requirement, &result) {
         GpuProbeDisposition::Run => result.ok(),
         GpuProbeDisposition::Skip => {
@@ -209,10 +193,7 @@ fn resolve_probe_with_requirement<T>(
             let Err(failure) = &result else {
                 unreachable!("a successful probe cannot have a fail disposition");
             };
-            panic!(
-                "{REQUIRE_GPU_ENV}=1 requires a usable GPU: {}",
-                failure.evidence_line()
-            )
+            panic!("{REQUIRE_GPU_ENV}=1 requires a usable GPU: {}", failure.evidence_line())
         }
     }
 }

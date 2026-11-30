@@ -4,8 +4,8 @@ use std::collections::HashSet;
 
 use crate::graph::eval::GraphInstance;
 use crate::graph::node::{
-    AnimationGraph, FOOT_PLACEMENT_STATE_BYTES, GraphNode, INERTIALIZE_STATE_BYTES,
-    LOOK_AT_BONE_STATE_BYTES, MOTION_MATCH_STATE_BYTES, PLAYBACK_CHANNEL_STATE_BYTES,
+    AnimationGraph, FOOT_PLACEMENT_STATE_BYTES, GraphNode, INERTIALIZE_STATE_BYTES, LOOK_AT_BONE_STATE_BYTES,
+    MOTION_MATCH_STATE_BYTES, PLAYBACK_CHANNEL_STATE_BYTES,
 };
 
 /// Transfer state from an old graph instance to a new one.
@@ -16,11 +16,9 @@ pub fn transfer_state(
     old_graph: &AnimationGraph,
     new_graph: &AnimationGraph,
 ) -> GraphInstance {
-    let mut new_instance =
-        GraphInstance::from_handle(old_instance.graph.clone(), new_graph.state_size);
+    let mut new_instance = GraphInstance::from_handle(old_instance.graph.clone(), new_graph.state_size);
 
-    new_instance.runtime.previous_previous_output_pose =
-        old_instance.runtime.previous_previous_output_pose.clone();
+    new_instance.runtime.previous_previous_output_pose = old_instance.runtime.previous_previous_output_pose.clone();
     new_instance.runtime.previous_output_pose = old_instance.runtime.previous_output_pose.clone();
     new_instance.runtime.previous_entity_global = old_instance.runtime.previous_entity_global;
 
@@ -29,23 +27,20 @@ pub fn transfer_state(
         let Some(new_node) = new_graph.nodes.get(new_index) else {
             continue;
         };
-        let Some(old_index) =
-            old_graph
-                .state_metadata
-                .iter()
-                .enumerate()
-                .find_map(|(old_index, old_meta)| {
-                    if used_old_nodes.contains(&old_index) {
-                        return None;
-                    }
-                    if old_meta.node_name == new_meta.node_name
-                        && old_meta.node_type == new_meta.node_type
-                    {
-                        Some(old_index)
-                    } else {
-                        None
-                    }
-                })
+        let Some(old_index) = old_graph
+            .state_metadata
+            .iter()
+            .enumerate()
+            .find_map(|(old_index, old_meta)| {
+                if used_old_nodes.contains(&old_index) {
+                    return None;
+                }
+                if old_meta.node_name == new_meta.node_name && old_meta.node_type == new_meta.node_type {
+                    Some(old_index)
+                } else {
+                    None
+                }
+            })
         else {
             continue;
         };
@@ -54,24 +49,13 @@ pub fn transfer_state(
         };
 
         used_old_nodes.insert(old_index);
-        copy_node_state(
-            old_node,
-            new_node,
-            &old_instance.state,
-            &mut new_instance.state,
-        );
+        copy_node_state(old_node, new_node, &old_instance.state, &mut new_instance.state);
         copy_node_runtime(old_node, new_node, old_instance, &mut new_instance);
     }
     new_instance
 }
 
-fn copy_state_range(
-    old_state: &[u8],
-    new_state: &mut [u8],
-    old_offset: u32,
-    new_offset: u32,
-    size: u32,
-) {
+fn copy_state_range(old_state: &[u8], new_state: &mut [u8], old_offset: u32, new_offset: u32, size: u32) {
     let old_start = old_offset as usize;
     let new_start = new_offset as usize;
     let size = size as usize;
@@ -83,12 +67,7 @@ fn copy_state_range(
     new_state[new_start..new_end].copy_from_slice(&old_state[old_start..old_end]);
 }
 
-fn copy_node_state(
-    old_node: &GraphNode,
-    new_node: &GraphNode,
-    old_state: &[u8],
-    new_state: &mut [u8],
-) {
+fn copy_node_state(old_node: &GraphNode, new_node: &GraphNode, old_state: &[u8], new_state: &mut [u8]) {
     match (old_node, new_node) {
         (
             GraphNode::SampleClip {
@@ -102,18 +81,17 @@ fn copy_node_state(
         ) => copy_state_range(old_state, new_state, *old_offset, *new_offset, 4),
         (
             GraphNode::BlendSpace1D {
-                entries: old_entries,
-                ..
+                entries: old_entries, ..
             },
             GraphNode::BlendSpace1D {
-                entries: new_entries,
-                ..
+                entries: new_entries, ..
             },
         ) => {
             for new_entry in new_entries {
-                let Some(old_entry) = old_entries.iter().find(|old_entry| {
-                    old_entry.clip == new_entry.clip && old_entry.position == new_entry.position
-                }) else {
+                let Some(old_entry) = old_entries
+                    .iter()
+                    .find(|old_entry| old_entry.clip == new_entry.clip && old_entry.position == new_entry.position)
+                else {
                     continue;
                 };
                 copy_state_range(
@@ -127,18 +105,17 @@ fn copy_node_state(
         }
         (
             GraphNode::BlendSpace2D {
-                entries: old_entries,
-                ..
+                entries: old_entries, ..
             },
             GraphNode::BlendSpace2D {
-                entries: new_entries,
-                ..
+                entries: new_entries, ..
             },
         ) => {
             for new_entry in new_entries {
-                let Some(old_entry) = old_entries.iter().find(|old_entry| {
-                    old_entry.clip == new_entry.clip && old_entry.position == new_entry.position
-                }) else {
+                let Some(old_entry) = old_entries
+                    .iter()
+                    .find(|old_entry| old_entry.clip == new_entry.clip && old_entry.position == new_entry.position)
+                else {
                     continue;
                 };
                 copy_state_range(
@@ -175,13 +152,7 @@ fn copy_node_state(
                 state_offset: new_offset,
                 ..
             },
-        ) => copy_state_range(
-            old_state,
-            new_state,
-            *old_offset,
-            *new_offset,
-            MOTION_MATCH_STATE_BYTES,
-        ),
+        ) => copy_state_range(old_state, new_state, *old_offset, *new_offset, MOTION_MATCH_STATE_BYTES),
         (
             GraphNode::Inertialize {
                 state_offset: old_offset,
@@ -191,13 +162,7 @@ fn copy_node_state(
                 state_offset: new_offset,
                 ..
             },
-        ) => copy_state_range(
-            old_state,
-            new_state,
-            *old_offset,
-            *new_offset,
-            INERTIALIZE_STATE_BYTES,
-        ),
+        ) => copy_state_range(old_state, new_state, *old_offset, *new_offset, INERTIALIZE_STATE_BYTES),
         (
             GraphNode::FootPlacement {
                 state_offset: old_offset,
@@ -227,11 +192,7 @@ fn copy_node_state(
             },
         ) => {
             for (new_index, new_bone) in new_config.bone_chain.iter().enumerate() {
-                let Some(old_index) = old_config
-                    .bone_chain
-                    .iter()
-                    .position(|old_bone| old_bone == new_bone)
-                else {
+                let Some(old_index) = old_config.bone_chain.iter().position(|old_bone| old_bone == new_bone) else {
                     continue;
                 };
                 copy_state_range(
@@ -265,10 +226,7 @@ fn copy_node_runtime(
     ) = (old_node, new_node)
     {
         if let Some(state) = old_instance.runtime.inertializers.get(old_offset).cloned() {
-            new_instance
-                .runtime
-                .inertializers
-                .insert(*new_offset, state);
+            new_instance.runtime.inertializers.insert(*new_offset, state);
         }
     } else if let (
         GraphNode::MotionMatch {
@@ -281,12 +239,7 @@ fn copy_node_runtime(
         },
     ) = (old_node, new_node)
     {
-        if let Some(state) = old_instance
-            .runtime
-            .motion_match_inertializers
-            .get(old_offset)
-            .cloned()
-        {
+        if let Some(state) = old_instance.runtime.motion_match_inertializers.get(old_offset).cloned() {
             new_instance
                 .runtime
                 .motion_match_inertializers
@@ -305,33 +258,14 @@ fn copy_node_runtime(
         },
     ) = (old_node, new_node)
     {
-        if let Some(pose) = old_instance
-            .runtime
-            .channel_fade_poses
-            .get(old_offset)
-            .cloned()
-        {
-            new_instance
-                .runtime
-                .channel_fade_poses
-                .insert(*new_offset, pose);
+        if let Some(pose) = old_instance.runtime.channel_fade_poses.get(old_offset).cloned() {
+            new_instance.runtime.channel_fade_poses.insert(*new_offset, pose);
         }
-        if let Some(delta) = old_instance
-            .runtime
-            .channel_fade_deltas
-            .get(old_offset)
-            .copied()
-        {
-            new_instance
-                .runtime
-                .channel_fade_deltas
-                .insert(*new_offset, delta);
+        if let Some(delta) = old_instance.runtime.channel_fade_deltas.get(old_offset).copied() {
+            new_instance.runtime.channel_fade_deltas.insert(*new_offset, delta);
         }
         if let Some(channel) = old_instance.runtime.playback_channels.get(old_id).cloned() {
-            new_instance
-                .runtime
-                .playback_channels
-                .insert(*new_id, channel);
+            new_instance.runtime.playback_channels.insert(*new_id, channel);
         }
     }
 }

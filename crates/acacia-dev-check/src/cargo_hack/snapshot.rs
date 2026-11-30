@@ -44,10 +44,11 @@ impl SourceSnapshot {
         // locations without Windows' verbatim prefix when ordinary paths work:
         // tools such as nasm-rs append forward slashes to their include paths.
         let caller = dunce::canonicalize(root).map_err(|error| error.to_string())?;
-        let temporary = dunce::canonicalize(env::temp_dir())
-            .map_err(|error| format!("resolve TMPDIR: {error}"))?;
+        let temporary = dunce::canonicalize(env::temp_dir()).map_err(|error| format!("resolve TMPDIR: {error}"))?;
         if temporary.starts_with(&caller) {
-            return Err("disposable feature workspace must be outside caller sources; choose an external TMPDIR".to_owned());
+            return Err(
+                "disposable feature workspace must be outside caller sources; choose an external TMPDIR".to_owned(),
+            );
         }
         let lockfile = Lockfile::read(root)?;
         let (lane, lock) = claim_lane(&caller, lanes)?;
@@ -90,8 +91,7 @@ impl SourceSnapshot {
         let mut metadata = Command::new("cargo");
         metadata.args(["metadata", "--no-deps", "--format-version", "1"]);
         snapshot.configure(&mut metadata);
-        let output = run(&mut metadata)
-            .map_err(|error| format!("inspect disposable feature workspace: {error}"))?;
+        let output = run(&mut metadata).map_err(|error| format!("inspect disposable feature workspace: {error}"))?;
         if !output.status.success() {
             return Err(format!(
                 "inspect disposable feature workspace: {}: {}",
@@ -127,8 +127,7 @@ impl SourceSnapshot {
             .args(["--", "capture-identity"])
             .arg(root)
             .arg(self.source.join(ENGINE_IDENTITY_FILE));
-        let output =
-            run(&mut command).map_err(|error| format!("capture engine identity: {error}"))?;
+        let output = run(&mut command).map_err(|error| format!("capture engine identity: {error}"))?;
         if !output.status.success() {
             return Err(format!(
                 "capture engine identity: {}",
@@ -150,11 +149,7 @@ impl SourceSnapshot {
         run: &mut impl FnMut(&mut Command) -> io::Result<Output>,
     ) -> Result<(), String> {
         let cache = root.join("vendor");
-        if !self
-            .source
-            .join("crates/acacia-xatlas/Cargo.toml")
-            .is_file()
-        {
+        if !self.source.join("crates/acacia-xatlas/Cargo.toml").is_file() {
             return Ok(());
         }
         // Export pinned native inputs into this lane's source copy using
@@ -162,16 +157,12 @@ impl SourceSnapshot {
         // acacia-acl builds against acl and rtm, acacia-xatlas against xatlas.
         let mut command = Command::new("cmake");
         command
-            .args([
-                "-DACACIA_VENDOR_OFFLINE=ON",
-                "-DACACIA_VENDOR_SOURCES=acl;rtm;xatlas",
-            ])
+            .args(["-DACACIA_VENDOR_OFFLINE=ON", "-DACACIA_VENDOR_SOURCES=acl;rtm;xatlas"])
             .arg(format!("-DACACIA_VENDOR_CACHE_ROOT={}", cache.display()))
             .arg("-P")
             .arg(self.source.join(".config/vendor/sources.cmake"))
             .current_dir(&self.source);
-        let output = run(&mut command)
-            .map_err(|error| format!("prepare disposable native sources: {error}"))?;
+        let output = run(&mut command).map_err(|error| format!("prepare disposable native sources: {error}"))?;
         if !output.status.success() {
             return Err(format!(
                 "prepare disposable native sources: {}: {}",
@@ -183,10 +174,7 @@ impl SourceSnapshot {
     }
 
     fn validate_paths(&self, metadata: &Metadata) -> Result<(), String> {
-        let source = self
-            .source
-            .canonicalize()
-            .map_err(|error| error.to_string())?;
+        let source = self.source.canonicalize().map_err(|error| error.to_string())?;
         for package in &metadata.packages {
             self.require_internal(&source, package.manifest_path.as_std_path())?;
             for dependency in &package.dependencies {
@@ -265,8 +253,7 @@ fn refresh_source(root: &Path, source: &Path, paths: &BTreeSet<String>) -> Resul
     let reusable = fs::symlink_metadata(source).is_ok_and(|metadata| metadata.is_dir())
         && fs::symlink_metadata(&owner).is_ok_and(|metadata| metadata.is_file())
         && fs::read(&owner).is_ok_and(|bytes| bytes == root.as_os_str().as_encoded_bytes())
-        && fs::symlink_metadata(&marker)
-            .is_err_and(|error| error.kind() == io::ErrorKind::NotFound);
+        && fs::symlink_metadata(&marker).is_err_and(|error| error.kind() == io::ErrorKind::NotFound);
     if reusable {
         fs::write(&marker, b"").map_err(|error| format!("mark feature source refresh: {error}"))?;
     }
@@ -294,23 +281,16 @@ fn reset_source(source: &Path) -> Result<(), String> {
     if fs::symlink_metadata(source).is_ok_and(|metadata| metadata.is_dir())
         && fs::symlink_metadata(&owner).is_ok_and(|metadata| metadata.is_file())
     {
-        fs::remove_file(&owner)
-            .map_err(|error| format!("invalidate feature source owner: {error}"))?;
+        fs::remove_file(&owner).map_err(|error| format!("invalidate feature source owner: {error}"))?;
     }
     remove(source)?;
     fs::create_dir(source).map_err(|error| format!("create feature workspace: {error}"))?;
-    fs::write(source.join(REFRESH_MARKER), b"")
-        .map_err(|error| format!("mark feature source refresh: {error}"))
+    fs::write(source.join(REFRESH_MARKER), b"").map_err(|error| format!("mark feature source refresh: {error}"))
 }
 
 // Return whether the directory is empty after removing stale files. Never
 // follow links in a retained copy, including links left by a failed row.
-fn prune_source(
-    root: &Path,
-    source: &Path,
-    relative: &Path,
-    paths: &BTreeSet<PathBuf>,
-) -> io::Result<bool> {
+fn prune_source(root: &Path, source: &Path, relative: &Path, paths: &BTreeSet<PathBuf>) -> io::Result<bool> {
     let mut empty = true;
     for entry in fs::read_dir(source.join(relative))? {
         let entry = entry?;
@@ -340,17 +320,12 @@ fn copy_file(root: &Path, source: &Path, relative: &Path) -> Result<(), String> 
     let mut path = root.to_path_buf();
     for component in relative.components() {
         let Component::Normal(name) = component else {
-            return Err(format!(
-                "source path is not repository-relative: {relative:?}"
-            ));
+            return Err(format!("source path is not repository-relative: {relative:?}"));
         };
         path.push(name);
         match fs::symlink_metadata(&path) {
             Ok(metadata) if metadata.file_type().is_symlink() => {
-                return Err(format!(
-                    "feature snapshot refuses source symlink: {}",
-                    path.display()
-                ));
+                return Err(format!("feature snapshot refuses source symlink: {}", path.display()));
             }
             // A tracked deletion is part of the caller's current source state.
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
@@ -359,8 +334,7 @@ fn copy_file(root: &Path, source: &Path, relative: &Path) -> Result<(), String> 
         }
     }
     let destination = source.join(relative);
-    let metadata =
-        fs::metadata(&path).map_err(|error| format!("inspect {}: {error}", path.display()))?;
+    let metadata = fs::metadata(&path).map_err(|error| format!("inspect {}: {error}", path.display()))?;
     let modified = metadata
         .modified()
         .map_err(|error| format!("read modification time for {}: {error}", path.display()))?;
@@ -385,8 +359,7 @@ fn copy_file(root: &Path, source: &Path, relative: &Path) -> Result<(), String> 
             }
             // Unlink first so read-only copies can be refreshed, and writing
             // a changed file cannot modify a hard link outside the copy.
-            fs::remove_file(&destination)
-                .map_err(|error| format!("replace {}: {error}", destination.display()))?;
+            fs::remove_file(&destination).map_err(|error| format!("replace {}: {error}", destination.display()))?;
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(error) => return Err(format!("inspect {}: {error}", destination.display())),
@@ -446,10 +419,7 @@ fn claim_lane(caller: &Path, lanes: usize) -> Result<(Option<usize>, FileLock), 
                 Ok(lock) => return Ok((Some(lane), lock)),
                 Err(TryLockError::WouldBlock(_)) => {}
                 Err(TryLockError::Error(error)) => {
-                    return Err(format!(
-                        "lock {}: {error}",
-                        lock_path(caller, Some(lane)).display()
-                    ));
+                    return Err(format!("lock {}: {error}", lock_path(caller, Some(lane)).display()));
                 }
             }
         }
@@ -462,10 +432,7 @@ fn claim_lane(caller: &Path, lanes: usize) -> Result<(Option<usize>, FileLock), 
 }
 
 fn target_path(caller: &Path, lane: Option<usize>) -> PathBuf {
-    caller.join(lane.map_or_else(
-        || TARGET_DIR.to_owned(),
-        |lane| format!("{TARGET_DIR}-{lane}"),
-    ))
+    caller.join(lane.map_or_else(|| TARGET_DIR.to_owned(), |lane| format!("{TARGET_DIR}-{lane}")))
 }
 
 fn lock_path(caller: &Path, lane: Option<usize>) -> PathBuf {
@@ -478,10 +445,7 @@ fn lock_path(caller: &Path, lane: Option<usize>) -> PathBuf {
 /// The one source copy path of a caller checkout lane.
 fn source_path(temporary: &Path, caller: &Path, lane: Option<usize>) -> PathBuf {
     let digest = Sha256::digest(caller.as_os_str().as_encoded_bytes());
-    let key = digest[..8]
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
+    let key = digest[..8].iter().map(|byte| format!("{byte:02x}")).collect::<String>();
     let suffix = lane.map_or_else(String::new, |lane| format!("-{lane}"));
     temporary.join(format!("acacia-feature-coverage-{key}{suffix}"))
 }

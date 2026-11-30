@@ -13,12 +13,7 @@ fn weak_forward_keeps_feature_escalation_on_an_existing_data_dependency() {
         dev_dependencies: BTreeMap::new(),
     };
     assert_eq!(
-        incremental_feature_dependencies(
-            &manifest,
-            &package_ids,
-            "ffi",
-            &BTreeSet::from(["data".into()]),
-        ),
+        incremental_feature_dependencies(&manifest, &package_ids, "ffi", &BTreeSet::from(["data".into()]),),
         BTreeSet::from(["acacia-render2d".into()]),
         "a new feature on an existing dependency still needs attribution",
     );
@@ -30,26 +25,15 @@ fn weak_forward_attributes_new_edges_beyond_its_owners_data_features() {
     let manifest = CargoManifestInfo {
         features: BTreeMap::from([
             ("data".into(), vec!["dep:acacia-render2d".into()]),
-            (
-                "physics".into(),
-                vec!["data".into(), "dep:acacia-physics2d".into()],
-            ),
-            (
-                "ffi".into(),
-                vec!["data".into(), "dep:acacia-render".into()],
-            ),
+            ("physics".into(), vec!["data".into(), "dep:acacia-physics2d".into()]),
+            ("ffi".into(), vec!["data".into(), "dep:acacia-render".into()]),
         ]),
         dependencies: BTreeMap::new(),
         build_dependencies: BTreeMap::new(),
         dev_dependencies: BTreeMap::new(),
     };
     assert_eq!(
-        incremental_feature_dependencies(
-            &manifest,
-            &package_ids,
-            "physics",
-            &BTreeSet::from(["data".into()]),
-        ),
+        incremental_feature_dependencies(&manifest, &package_ids, "physics", &BTreeSet::from(["data".into()]),),
         BTreeSet::from(["acacia-physics2d".into()]),
     );
     assert_eq!(
@@ -64,11 +48,7 @@ fn weak_forward_attributes_new_edges_beyond_its_owners_data_features() {
     );
 }
 
-fn unconditional(
-    path: Option<&str>,
-    default_features: bool,
-    features: &[&str],
-) -> CargoDependencyInfo {
+fn unconditional(path: Option<&str>, default_features: bool, features: &[&str]) -> CargoDependencyInfo {
     CargoDependencyInfo {
         optional: false,
         default_features,
@@ -97,14 +77,7 @@ fn an_editor_crate_reaches_the_editor_package_and_nothing_further() {
         "an editor crate only ever links beside the editor package",
     );
     assert_eq!(
-        crate_ownership_mismatches(
-            &workspace,
-            "acacia-audio",
-            "dependencies",
-            &dependencies,
-            &owners
-        )
-        .len(),
+        crate_ownership_mismatches(&workspace, "acacia-audio", "dependencies", &dependencies, &owners).len(),
         2,
         "a runtime crate of the same package does not",
     );
@@ -133,10 +106,7 @@ fn an_unconditional_edge_brings_in_what_its_features_switch_on() {
         CargoManifestInfo {
             features: BTreeMap::from([
                 ("default".into(), vec!["editor-package-acacia-graph".into()]),
-                (
-                    "editor-package-acacia-graph".into(),
-                    vec!["dep:acacia-graph".into()],
-                ),
+                ("editor-package-acacia-graph".into(), vec!["dep:acacia-graph".into()]),
                 (
                     "editor-package-acacia-timeline".into(),
                     vec![
@@ -158,11 +128,7 @@ fn an_unconditional_edge_brings_in_what_its_features_switch_on() {
         features: BTreeMap::new(),
         dependencies: BTreeMap::from([(
             "acacia-editor".into(),
-            unconditional(
-                editor.to_str(),
-                default_features,
-                &["editor-package-acacia-timeline"],
-            ),
+            unconditional(editor.to_str(), default_features, &["editor-package-acacia-timeline"]),
         )]),
         build_dependencies: BTreeMap::new(),
         dev_dependencies: BTreeMap::new(),

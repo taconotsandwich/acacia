@@ -48,26 +48,20 @@ pub(in crate::scenario) fn inspect_checkouts(
     }
 
     let lock_directories = usize::from(!reviewed.is_empty());
-    let mut entries = read_bounded_directory(
-        &packages_root,
-        reviewed.len() + lock_directories,
-        "CLI checkout root",
-    )?;
+    let mut entries = read_bounded_directory(&packages_root, reviewed.len() + lock_directories, "CLI checkout root")?;
     entries.sort_by_key(fs::DirEntry::file_name);
     if !reviewed.is_empty() {
         let locks = entries
             .iter()
             .position(|entry| entry.file_name() == CHECKOUT_LOCKS_DIRECTORY)
-            .ok_or_else(|| {
-                format!("CLI checkout root has no `{CHECKOUT_LOCKS_DIRECTORY}` directory")
-            })?;
+            .ok_or_else(|| format!("CLI checkout root has no `{CHECKOUT_LOCKS_DIRECTORY}` directory"))?;
         require_exact_checkout_locks(&entries.remove(locks).path(), reviewed.keys().copied())?;
     }
     let mut checkouts = BTreeMap::new();
     for entry in entries {
         let checkout = entry.path();
-        let metadata = fs::symlink_metadata(&checkout)
-            .map_err(|error| format!("inspect CLI checkout type: {error}"))?;
+        let metadata =
+            fs::symlink_metadata(&checkout).map_err(|error| format!("inspect CLI checkout type: {error}"))?;
         if metadata.file_type().is_symlink() || !metadata.is_dir() {
             return Err(format!(
                 "CLI checkout entry {} is not one real directory",
@@ -78,16 +72,12 @@ pub(in crate::scenario) fn inspect_checkouts(
             .file_name()
             .into_string()
             .map_err(|_| "CLI checkout directory name is not UTF-8".to_owned())?;
-        let expected = reviewed.get(directory_name.as_str()).ok_or_else(|| {
-            format!("CLI checkout directory `{directory_name}` is not in the reviewed lock")
-        })?;
+        let expected = reviewed
+            .get(directory_name.as_str())
+            .ok_or_else(|| format!("CLI checkout directory `{directory_name}` is not in the reviewed lock"))?;
         require_exact_checkout_inventory(&checkout)?;
         let source_repository = root.join(".c11-local-registry").join(&directory_name);
-        let expected_source = format!(
-            "git+{}?tag=v{}",
-            source_repository.display(),
-            expected.version
-        );
+        let expected_source = format!("git+{}?tag=v{}", source_repository.display(), expected.version);
         if expected.source != expected_source {
             return Err(format!(
                 "reviewed CLI lock source `{}` is not `{expected_source}`",
@@ -95,8 +85,8 @@ pub(in crate::scenario) fn inspect_checkouts(
             ));
         }
         let exact = inspect_exact_checkout_files(&checkout, &source_repository, &expected.commit)?;
-        let manifest = PackageManifest::load(&checkout)
-            .map_err(|error| format!("load CLI checkout manifest: {error}"))?;
+        let manifest =
+            PackageManifest::load(&checkout).map_err(|error| format!("load CLI checkout manifest: {error}"))?;
         if manifest.package.name != directory_name || manifest.package.version != expected.version {
             return Err(format!(
                 "CLI checkout directory `{directory_name}` contains package {} v{} instead of \
@@ -134,10 +124,7 @@ pub(in crate::scenario) fn inspect_checkouts(
             },
         )?;
     }
-    let observed = checkouts
-        .keys()
-        .map(String::as_str)
-        .collect::<BTreeSet<_>>();
+    let observed = checkouts.keys().map(String::as_str).collect::<BTreeSet<_>>();
     let expected = reviewed.keys().copied().collect::<BTreeSet<_>>();
     if observed != expected {
         return Err(format!(
@@ -147,24 +134,17 @@ pub(in crate::scenario) fn inspect_checkouts(
     Ok(checkouts)
 }
 
-fn reviewed_entries(
-    lockfile: &Lockfile,
-) -> Result<BTreeMap<&str, &acacia_pkg::lockfile::LockfileEntry>, String> {
+fn reviewed_entries(lockfile: &Lockfile) -> Result<BTreeMap<&str, &acacia_pkg::lockfile::LockfileEntry>, String> {
     let mut reviewed = BTreeMap::new();
     for entry in &lockfile.packages {
         if reviewed.insert(entry.name.as_str(), entry).is_some() {
-            return Err(format!(
-                "reviewed CLI lock repeats package `{}`",
-                entry.name
-            ));
+            return Err(format!("reviewed CLI lock repeats package `{}`", entry.name));
         }
     }
     Ok(reviewed)
 }
 
-pub(in crate::scenario) fn reviewed_checkout_identities(
-    lockfile: &Lockfile,
-) -> BTreeMap<String, CheckoutIdentity> {
+pub(in crate::scenario) fn reviewed_checkout_identities(lockfile: &Lockfile) -> BTreeMap<String, CheckoutIdentity> {
     lockfile
         .packages
         .iter()
@@ -197,8 +177,8 @@ fn require_exact_checkout_inventory(checkout: &Path) -> Result<(), String> {
     let mut observed = BTreeSet::new();
     for entry in read_bounded_directory(checkout, expected.len(), "CLI checkout inventory")? {
         let path = entry.path();
-        let metadata = fs::symlink_metadata(&path)
-            .map_err(|error| format!("inspect CLI checkout inventory: {error}"))?;
+        let metadata =
+            fs::symlink_metadata(&path).map_err(|error| format!("inspect CLI checkout inventory: {error}"))?;
         if metadata.file_type().is_symlink() || !metadata.is_file() {
             return Err(format!(
                 "CLI checkout inventory contains non-file path {}",
@@ -221,21 +201,15 @@ fn require_exact_checkout_inventory(checkout: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn require_exact_checkout_locks<'a>(
-    locks: &Path,
-    packages: impl Iterator<Item = &'a str>,
-) -> Result<(), String> {
-    let metadata = fs::symlink_metadata(locks)
-        .map_err(|error| format!("inspect CLI checkout locks: {error}"))?;
+fn require_exact_checkout_locks<'a>(locks: &Path, packages: impl Iterator<Item = &'a str>) -> Result<(), String> {
+    let metadata = fs::symlink_metadata(locks).map_err(|error| format!("inspect CLI checkout locks: {error}"))?;
     if metadata.file_type().is_symlink() || !metadata.is_dir() {
         return Err(format!(
             "CLI checkout locks {} is not one real directory",
             locks.display()
         ));
     }
-    let expected = packages
-        .map(|name| format!("{name}.lock"))
-        .collect::<BTreeSet<_>>();
+    let expected = packages.map(|name| format!("{name}.lock")).collect::<BTreeSet<_>>();
     let mut observed = BTreeSet::new();
     for entry in read_bounded_directory(locks, expected.len(), "CLI checkout locks")? {
         require_package_lock_file(&entry.path(), "CLI checkout lock")?;
@@ -254,11 +228,7 @@ fn require_exact_checkout_locks<'a>(
     Ok(())
 }
 
-fn read_bounded_directory(
-    directory: &Path,
-    maximum_entries: usize,
-    label: &str,
-) -> Result<Vec<fs::DirEntry>, String> {
+fn read_bounded_directory(directory: &Path, maximum_entries: usize, label: &str) -> Result<Vec<fs::DirEntry>, String> {
     let mut entries = Vec::new();
     for entry in fs::read_dir(directory).map_err(|error| format!("read {label}: {error}"))? {
         if entries.len() == maximum_entries {
@@ -284,9 +254,7 @@ fn insert_unique_checkout(
     identity: CheckoutIdentity,
 ) -> Result<(), String> {
     if checkouts.insert(name.clone(), identity).is_some() {
-        return Err(format!(
-            "CLI checkout inventory repeats logical package `{name}`"
-        ));
+        return Err(format!("CLI checkout inventory repeats logical package `{name}`"));
     }
     Ok(())
 }

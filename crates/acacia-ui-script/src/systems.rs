@@ -10,9 +10,7 @@
 //! the box this frame lays out even on the frame a document mounts.
 
 use acacia_ecs::World;
-use acacia_ui_api::{
-    UiActionCursor, UiActionCursorOverrun, UiCommandResult, UiPresentationCommand,
-};
+use acacia_ui_api::{UiActionCursor, UiActionCursorOverrun, UiCommandResult, UiPresentationCommand};
 
 use super::action::{UiActionEvent, UiScriptActionCursor};
 use super::apply::{apply_commands, reads_layout};
@@ -97,14 +95,7 @@ pub fn ui_script_command_system(world: &mut World) {
             return;
         };
         let mut stream = resources.borrow_mut::<UiActionStream>();
-        apply_commands(
-            world,
-            &mut store,
-            stream.as_deref_mut(),
-            &now,
-            arena.bytes(),
-            &mut out,
-        )
+        apply_commands(world, &mut store, stream.as_deref_mut(), &now, arena.bytes(), &mut out)
     };
     if let Some(mut pending) = world.resources().borrow_mut::<UiScriptCommandResults>() {
         pending.hold(results, out, reads);
@@ -118,10 +109,7 @@ pub fn ui_script_command_system(world: &mut World) {
 /// would drop it, so the count a read carries is its place among the results.
 fn defer_reads(
     commands: Vec<UiPresentationCommand>,
-) -> (
-    Vec<UiPresentationCommand>,
-    Vec<(usize, UiPresentationCommand)>,
-) {
+) -> (Vec<UiPresentationCommand>, Vec<(usize, UiPresentationCommand)>) {
     let mut now = Vec::with_capacity(commands.len());
     let mut reads = Vec::new();
     for command in commands {
@@ -159,14 +147,7 @@ fn answer_reads(
             return results;
         };
         let mut stream = resources.borrow_mut::<UiActionStream>();
-        apply_commands(
-            world,
-            &mut store,
-            stream.as_deref_mut(),
-            &commands,
-            &[],
-            arena,
-        )
+        apply_commands(world, &mut store, stream.as_deref_mut(), &commands, &[], arena)
     };
     let mut answers = positions.into_iter().zip(answers).peekable();
     let mut merged = Vec::with_capacity(results.len() + commands.len());

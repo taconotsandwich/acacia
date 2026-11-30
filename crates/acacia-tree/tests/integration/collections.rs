@@ -49,8 +49,7 @@ tree_object!(
     TreeCollections,
     "Acacia.Engine.Tests.TreeCollections",
     [
-        actions, costs, damages, flags, maybes, names, numbers, optional, resist, scores, slots,
-        stats, tags
+        actions, costs, damages, flags, maybes, names, numbers, optional, resist, scores, slots, stats, tags
     ]
 );
 
@@ -121,11 +120,7 @@ fn invalid_collections_fail_strict_with_the_managed_path() {
             "slots[\"+2\"]",
             "Dictionary key '+2' is not an integer in canonical decimal form.",
         ),
-        (
-            "key_duplicate_decoded",
-            "resist[\"fire\"]",
-            "the key appears twice.",
-        ),
+        ("key_duplicate_decoded", "resist[\"fire\"]", "the key appears twice."),
     ];
     for (name, path, detail) in cases {
         let bytes = fixture(&format!("{name}.invalid.aval"));

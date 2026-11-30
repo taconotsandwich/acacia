@@ -13,8 +13,7 @@ const MODEL_KEY: &str = "project://assets/imported/reviewed-textured/reviewed-te
 const TEXTURE_KEY: &str = "project://assets/imported/reviewed-textured/textures/reviewed-red.png";
 const SOURCE_PROJECTION: &str = "exact hand-authored source dependency path and digest projection";
 const STAGED_PROJECTION: &str = "exact hand-authored staged dependency path and digest projection";
-const SCENE_PROJECTION: &str =
-    "exact hand-authored hierarchy, mesh fields, material binding, and texture key";
+const SCENE_PROJECTION: &str = "exact hand-authored hierarchy, mesh fields, material binding, and texture key";
 const REGISTRY_PROJECTION: &str = "exact hand-authored registry dependency graph";
 const OBJECT_PROJECTION: &str = "every published object digest equals the hand-authored projection";
 
@@ -30,14 +29,8 @@ pub(super) struct SupportedImportObservation {
 impl SupportedImportObservation {
     pub(super) fn dependency_observations(&self) -> Vec<(&'static str, ObservationValue)> {
         vec![
-            (
-                "dependencies.source-paths-digests",
-                self.source_paths.clone(),
-            ),
-            (
-                "dependencies.staged-paths-digests",
-                self.staged_paths.clone(),
-            ),
+            ("dependencies.source-paths-digests", self.source_paths.clone()),
+            ("dependencies.staged-paths-digests", self.staged_paths.clone()),
         ]
     }
 
@@ -61,8 +54,8 @@ pub(super) fn execute(
     let report = cmd_import_model_with_service(project, &source.gltf, service)
         .map_err(|error| format!("real import worker rejected reviewed textured glTF: {error}"))?;
     let target = ImportTarget::default();
-    let store = ProjectImportStore::open(project)
-        .map_err(|error| format!("open published reviewed import store: {error}"))?;
+    let store =
+        ProjectImportStore::open(project).map_err(|error| format!("open published reviewed import store: {error}"))?;
     let registry = store.registry();
     let model_key = AssetKey::parse(MODEL_KEY).map_err(|error| error.to_string())?;
     let texture_key = AssetKey::parse(TEXTURE_KEY).map_err(|error| error.to_string())?;
@@ -73,14 +66,8 @@ pub(super) fn execute(
     let texture_record = manifest.and_then(|manifest| manifest.get(&texture_key));
 
     Ok(SupportedImportObservation {
-        source_paths: qualified_text(
-            SOURCE_PROJECTION,
-            validate_source_projection(&report, source),
-        ),
-        staged_paths: qualified_text(
-            STAGED_PROJECTION,
-            validate_staged_projection(&report, project),
-        ),
+        source_paths: qualified_text(SOURCE_PROJECTION, validate_source_projection(&report, source)),
+        staged_paths: qualified_text(STAGED_PROJECTION, validate_staged_projection(&report, project)),
         scene: qualified_text(
             SCENE_PROJECTION,
             validate_scene_projection(
@@ -111,10 +98,7 @@ pub(super) fn execute(
     })
 }
 
-fn validate_source_projection(
-    report: &ImportModelReport,
-    source: &ReviewedModelSource,
-) -> Result<(), String> {
+fn validate_source_projection(report: &ImportModelReport, source: &ReviewedModelSource) -> Result<(), String> {
     let canonical_source = source
         .gltf
         .canonicalize()
@@ -158,10 +142,7 @@ fn validate_source_projection(
                     path_text(&dependency.source_relative_path),
                     hash_file(&dependency.source_path)
                         .map_err(|error| {
-                            format!(
-                                "hash source dependency {}: {error}",
-                                dependency.source_path.display()
-                            )
+                            format!("hash source dependency {}: {error}", dependency.source_path.display())
                         })?
                         .to_string(),
                     dependency.kind,
@@ -186,10 +167,10 @@ fn validate_staged_projection(report: &ImportModelReport, project: &Path) -> Res
             expected_primary.display()
         ));
     }
-    let source_digest = hash_file(&report.source_path)
-        .map_err(|error| format!("hash reviewed primary source: {error}"))?;
-    let staged_digest = hash_file(&report.staged_path)
-        .map_err(|error| format!("hash staged primary source: {error}"))?;
+    let source_digest =
+        hash_file(&report.source_path).map_err(|error| format!("hash reviewed primary source: {error}"))?;
+    let staged_digest =
+        hash_file(&report.staged_path).map_err(|error| format!("hash staged primary source: {error}"))?;
     if source_digest != staged_digest {
         return Err(format!(
             "staged primary digest {staged_digest} differs from source digest {source_digest}"
@@ -209,18 +190,10 @@ fn validate_staged_projection(report: &ImportModelReport, project: &Path) -> Res
         .staged_dependencies
         .iter()
         .map(|dependency| {
-            let source = hash_file(&dependency.source_path).map_err(|error| {
-                format!(
-                    "hash source dependency {}: {error}",
-                    dependency.source_path.display()
-                )
-            })?;
-            let staged = hash_file(&dependency.staged_path).map_err(|error| {
-                format!(
-                    "hash staged dependency {}: {error}",
-                    dependency.staged_path.display()
-                )
-            })?;
+            let source = hash_file(&dependency.source_path)
+                .map_err(|error| format!("hash source dependency {}: {error}", dependency.source_path.display()))?;
+            let staged = hash_file(&dependency.staged_path)
+                .map_err(|error| format!("hash staged dependency {}: {error}", dependency.staged_path.display()))?;
             if source != staged {
                 return Err(format!(
                     "staged dependency `{}` digest {staged} differs from source digest {source}",
@@ -255,14 +228,10 @@ fn validate_scene_projection(
     model_record: Option<&acacia_asset::ImportRecord>,
     texture_record: Option<&acacia_asset::ImportRecord>,
 ) -> Result<(), String> {
-    let model_entry =
-        model_entry.ok_or_else(|| "reviewed model registry entry is absent".to_owned())?;
-    let texture_entry =
-        texture_entry.ok_or_else(|| "reviewed texture registry entry is absent".to_owned())?;
-    let model_record =
-        model_record.ok_or_else(|| "reviewed model manifest record is absent".to_owned())?;
-    let texture_record =
-        texture_record.ok_or_else(|| "reviewed texture manifest record is absent".to_owned())?;
+    let model_entry = model_entry.ok_or_else(|| "reviewed model registry entry is absent".to_owned())?;
+    let texture_entry = texture_entry.ok_or_else(|| "reviewed texture registry entry is absent".to_owned())?;
+    let model_record = model_record.ok_or_else(|| "reviewed model manifest record is absent".to_owned())?;
+    let texture_record = texture_record.ok_or_else(|| "reviewed texture manifest record is absent".to_owned())?;
     let texture_id = report
         .imported_texture_ids
         .first()
@@ -306,9 +275,7 @@ fn validate_scene_projection(
         .map(|output| (output.subasset.as_deref(), output.type_name.as_str()))
         .collect::<Vec<_>>();
     if texture_outputs != [(None, "acacia.image.texture")] {
-        return Err(format!(
-            "texture output projection observed {texture_outputs:?}"
-        ));
+        return Err(format!("texture output projection observed {texture_outputs:?}"));
     }
     let texture_bytes = store
         .read_output(target, texture_id)

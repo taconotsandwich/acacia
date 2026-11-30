@@ -43,9 +43,9 @@ pub(super) fn asset_status(error: AssetCallError) -> StatusCode {
     record_asset_error(&error);
     match error {
         AssetCallError::NoWorld => StatusCode::InternalError,
-        AssetCallError::Op(
-            AssetOpError::NoAssetServer | AssetOpError::HandleReleased | AssetOpError::Load(_),
-        ) => StatusCode::InternalError,
+        AssetCallError::Op(AssetOpError::NoAssetServer | AssetOpError::HandleReleased | AssetOpError::Load(_)) => {
+            StatusCode::InternalError
+        }
         AssetCallError::Op(_) => StatusCode::InvalidArgument,
     }
 }
@@ -69,9 +69,7 @@ pub(super) fn asset_failed(error: AssetCallError) {
 }
 
 /// Run an asset operation against the world the managed host installed.
-pub(super) fn asset_op<T>(
-    op: impl FnOnce(&World) -> Result<T, AssetOpError>,
-) -> Result<T, AssetCallError> {
+pub(super) fn asset_op<T>(op: impl FnOnce(&World) -> Result<T, AssetOpError>) -> Result<T, AssetCallError> {
     match read_world(op) {
         Some(result) => result.map_err(AssetCallError::Op),
         None => Err(AssetCallError::NoWorld),
@@ -79,9 +77,7 @@ pub(super) fn asset_op<T>(
 }
 
 /// Run an asset operation that changes the server itself.
-pub(super) fn asset_op_mut<T>(
-    op: impl FnOnce(&mut World) -> Result<T, AssetOpError>,
-) -> Result<T, AssetCallError> {
+pub(super) fn asset_op_mut<T>(op: impl FnOnce(&mut World) -> Result<T, AssetOpError>) -> Result<T, AssetCallError> {
     match write_world(op) {
         Some(result) => result.map_err(AssetCallError::Op),
         None => Err(AssetCallError::NoWorld),
@@ -119,9 +115,9 @@ pub fn required_asset_id(asset_id: IdIn<'_>, arg: &'static str) -> Option<AssetI
 mod catalog;
 pub use catalog::{
     acacia_asset_add_catalog, acacia_asset_dependency_count_ref, acacia_asset_dependency_ref,
-    acacia_asset_dependent_count_ref, acacia_asset_dependent_ref, acacia_asset_path_ref,
-    acacia_asset_resident_count, acacia_asset_resolve_key, acacia_asset_type_compatible_ref,
-    acacia_asset_type_name_ref, acacia_asset_unload_label, register_material_request_matcher,
+    acacia_asset_dependent_count_ref, acacia_asset_dependent_ref, acacia_asset_path_ref, acacia_asset_resident_count,
+    acacia_asset_resolve_key, acacia_asset_type_compatible_ref, acacia_asset_type_name_ref, acacia_asset_unload_label,
+    register_material_request_matcher,
 };
 
 mod loading;
@@ -130,15 +126,13 @@ pub use loading::{acacia_asset_load, acacia_asset_load_ref, acacia_asset_reload_
 mod group;
 pub use group::{
     acacia_asset_load_group, acacia_asset_load_label, acacia_asset_preload, acacia_group_dispose,
-    acacia_group_error_count, acacia_group_error_id, acacia_group_error_message,
-    acacia_group_failed_count, acacia_group_has_failed, acacia_group_is_complete,
-    acacia_group_loaded_count, acacia_group_total_count,
+    acacia_group_error_count, acacia_group_error_id, acacia_group_error_message, acacia_group_failed_count,
+    acacia_group_has_failed, acacia_group_is_complete, acacia_group_loaded_count, acacia_group_total_count,
 };
 
 mod handle_ops;
 pub use handle_ops::{
-    acacia_handle_add_ref, acacia_handle_error, acacia_handle_progress, acacia_handle_release,
-    acacia_handle_state,
+    acacia_handle_add_ref, acacia_handle_error, acacia_handle_progress, acacia_handle_release, acacia_handle_state,
 };
 
 pub mod loaded;

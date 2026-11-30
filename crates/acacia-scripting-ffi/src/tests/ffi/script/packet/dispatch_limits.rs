@@ -5,21 +5,14 @@ fn physics_reverse_scope_commits_visible_rid_and_epoch_changes_for_collision_and
     for collision in [true, false] {
         let mut fixture = Fixture::new(false);
         let initial_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
-        fixture
-            .world
-            .remove_resource::<ActiveManagedDispatchSerial>()
-            .unwrap();
+        fixture.world.remove_resource::<ActiveManagedDispatchSerial>().unwrap();
         fixture.world.insert_resource(ScriptDispatcher {
             dispatch_packet: Some(reverse_physics_transaction),
         });
+        fixture.world.insert_resource(ManagedDispatchState::default());
         fixture
             .world
-            .insert_resource(ManagedDispatchState::default());
-        fixture
-            .world
-            .insert_resource(ManagedDispatchTransactionCleanup::new(
-                abort_expired_transactions,
-            ));
+            .insert_resource(ManagedDispatchTransactionCleanup::new(abort_expired_transactions));
         REVERSE_TRANSACTION_OWNER.with(|owner| owner.set(Some(fixture.owner_a)));
 
         let batch = if collision {
@@ -56,19 +49,11 @@ fn physics_reverse_scope_commits_visible_rid_and_epoch_changes_for_collision_and
         };
 
         REVERSE_TRANSACTION_OK.store(false, Ordering::SeqCst);
-        assert!(crate::systems::run_script_dispatch_scope(
-            &mut fixture.world,
-            |world| {
-                assert!(dispatch_controls(world, &[batch]));
-            }
-        ));
+        assert!(crate::systems::run_script_dispatch_scope(&mut fixture.world, |world| {
+            assert!(dispatch_controls(world, &[batch]));
+        }));
         assert!(REVERSE_TRANSACTION_OK.load(Ordering::SeqCst));
-        assert!(
-            fixture
-                .world
-                .get_resource::<ActiveManagedDispatchSerial>()
-                .is_none()
-        );
+        assert!(fixture.world.get_resource::<ActiveManagedDispatchSerial>().is_none());
         let reference_id = u64::from_le_bytes(fixture.fixed_a().try_into().unwrap());
         assert_ne!(reference_id, 0);
         let table = fixture
@@ -90,10 +75,7 @@ fn physics_reverse_scope_commits_visible_rid_and_epoch_changes_for_collision_and
 fn dispatch_expiry_aborts_unfinished_transactions_without_visible_changes() {
     let mut fixture = Fixture::new(false);
     let initial_fixed = fixture.fixed_a();
-    let prepared = exchange(
-        &mut fixture.world,
-        prepare_packet(fixture.owner_a, 1, 20, 512),
-    );
+    let prepared = exchange(&mut fixture.world, prepare_packet(fixture.owner_a, 1, 20, 512));
     let transaction_id = prepared.header().transaction_id;
     assert_ne!(transaction_id, 0);
 
@@ -121,10 +103,7 @@ fn active_transaction_limit_is_enforced_without_mutating_sources() {
         owners.push(fixture.add_script_a_entity());
     }
     for (index, owner) in owners.iter().take(64).enumerate() {
-        let response = exchange(
-            &mut fixture.world,
-            prepare_packet(*owner, 1, 100 + index as u64, 512),
-        );
+        let response = exchange(&mut fixture.world, prepare_packet(*owner, 1, 100 + index as u64, 512));
         assert_eq!(response.header().status, PacketStatus::Ok);
     }
     let limited = exchange(&mut fixture.world, prepare_packet(owners[64], 1, 200, 512));
@@ -143,10 +122,7 @@ fn active_transaction_limit_is_enforced_without_mutating_sources() {
 fn malformed_and_stale_prepare_responses_match_return_status_and_fatality() {
     let mut fixture = Fixture::new(false);
 
-    let stale = exchange_with_return(
-        &mut fixture.world,
-        prepare_packet(fixture.owner_a, 2, 300, 512),
-    );
+    let stale = exchange_with_return(&mut fixture.world, prepare_packet(fixture.owner_a, 2, 300, 512));
     assert_eq!(stale.0, u32::from(PacketStatus::RevisionConflict));
     assert_eq!(stale.1.header().status, PacketStatus::RevisionConflict);
     assert_ne!(stale.1.header().flags & PACKET_FLAG_FATAL, 0);

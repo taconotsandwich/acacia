@@ -51,8 +51,7 @@ fn settled() -> Settled {
 }
 
 fn loaded(author: &Author) -> BehaviorGraph {
-    BehaviorGraph::from_runtime_bytes(&runtime_bytes(&compile(&author.document)))
-        .expect("the runtime loads the graph")
+    BehaviorGraph::from_runtime_bytes(&runtime_bytes(&compile(&author.document))).expect("the runtime loads the graph")
 }
 
 /// Two ticks, so the states are entered and their tasks are running.
@@ -123,10 +122,7 @@ fn every_running_element_under_run_leads_back_to_its_authored_node() {
         .collect::<Vec<_>>();
     assert_eq!(
         tasks,
-        [
-            ("Strike", Some(id(settled.strike))),
-            ("Walk", Some(id(settled.walk))),
-        ]
+        [("Strike", Some(id(settled.strike))), ("Walk", Some(id(settled.walk))),]
     );
 
     let node_sources = inspection
@@ -144,12 +140,7 @@ fn every_running_element_under_run_leads_back_to_its_authored_node() {
             .iter()
             .any(|entry| entry.source == Some(id(settled.walk)))
     );
-    assert!(
-        inspection
-            .history
-            .iter()
-            .all(|entry| entry.graph == inspection.source)
-    );
+    assert!(inspection.history.iter().all(|entry| entry.graph == inspection.source));
 }
 
 #[test]
@@ -160,9 +151,7 @@ fn moving_a_node_keeps_the_revision_and_changing_what_it_does_does_not() {
     settled.author.node_mut(settled.walk).position = [640.0, 480.0];
     assert_eq!(authored_revision(&settled.author.document), Some(revision));
 
-    settled
-        .author
-        .set(settled.walk, Keys::PROPERTY_LEAF, text("Run"));
+    settled.author.set(settled.walk, Keys::PROPERTY_LEAF, text("Run"));
     let changed = authored_revision(&settled.author.document).expect("the document compiles");
     assert_ne!(changed, revision);
     assert_eq!(
@@ -177,9 +166,7 @@ fn moving_a_node_keeps_the_revision_and_changing_what_it_does_does_not() {
 #[test]
 fn a_document_that_does_not_compile_has_no_revision() {
     let mut settled = settled();
-    settled
-        .author
-        .set(settled.walk, Keys::PROPERTY_LEAF, text(""));
+    settled.author.set(settled.walk, Keys::PROPERTY_LEAF, text(""));
 
     assert_eq!(authored_revision(&settled.author.document), None);
 }

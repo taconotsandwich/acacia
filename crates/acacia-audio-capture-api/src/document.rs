@@ -1,7 +1,4 @@
-use crate::{
-    AudioCommandApplication, AudioCommandCaptureStatus, AudioCommandDisposition,
-    AudioRecordedRenderBlock,
-};
+use crate::{AudioCommandApplication, AudioCommandCaptureStatus, AudioCommandDisposition, AudioRecordedRenderBlock};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 pub trait CaptureDocument: Sized {

@@ -8,8 +8,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioCommandCaptureLog, AudioLiveCommand, AudioLiveEdit, AudioLiveErrorCode, AudioLiveOutcome,
-    AudioLiveRequest, AudioLiveResponse,
+    AudioCommandCaptureLog, AudioLiveCommand, AudioLiveEdit, AudioLiveErrorCode, AudioLiveOutcome, AudioLiveRequest,
+    AudioLiveResponse,
 };
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_runtime::RuntimePlayBackend;
@@ -50,11 +50,7 @@ impl Peer {
     }
 
     /// Send one request and run the game until the answer is in.
-    fn ask(
-        &mut self,
-        backend: &mut RuntimePlayBackend,
-        command: AudioLiveCommand,
-    ) -> AudioLiveResponse {
+    fn ask(&mut self, backend: &mut RuntimePlayBackend, command: AudioLiveCommand) -> AudioLiveResponse {
         self.next += 1;
         let body = serde_json::to_vec(&AudioLiveRequest {
             id: self.next,
@@ -62,9 +58,7 @@ impl Peer {
             command,
         })
         .unwrap();
-        self.stream
-            .write_all(&(body.len() as u32).to_le_bytes())
-            .unwrap();
+        self.stream.write_all(&(body.len() as u32).to_le_bytes()).unwrap();
         self.stream.write_all(&body).unwrap();
 
         let deadline = Instant::now() + Duration::from_secs(30);
@@ -85,8 +79,7 @@ impl Peer {
                 .map(|header| u32::from_le_bytes(*header) as usize)
                 && bytes.len() >= 4 + length
             {
-                let response: AudioLiveResponse =
-                    serde_json::from_slice(&bytes[4..4 + length]).unwrap();
+                let response: AudioLiveResponse = serde_json::from_slice(&bytes[4..4 + length]).unwrap();
                 assert_eq!(response.id, self.next);
                 return response;
             }
@@ -162,10 +155,7 @@ fn play_serves_the_game_audio_and_stop_closes_it() {
     );
 
     backend.exit().unwrap();
-    assert!(
-        !endpoint_path(project.path()).exists(),
-        "Stop takes the endpoint away"
-    );
+    assert!(!endpoint_path(project.path()).exists(), "Stop takes the endpoint away");
     peer.assert_closed();
     assert!(
         TcpStream::connect(endpoint.address).is_err(),
@@ -303,10 +293,7 @@ fn play_keeps_a_log_of_each_capture_and_closes_a_running_one_on_stop() {
         "{refused:?}"
     );
     let started = edit(&mut backend, "start_capture");
-    assert!(
-        matches!(started, AudioLiveOutcome::Applied { .. }),
-        "{started:?}"
-    );
+    assert!(matches!(started, AudioLiveOutcome::Applied { .. }), "{started:?}");
     let again = edit(&mut backend, "start_capture");
     assert!(
         matches!(&again, AudioLiveOutcome::Error { message, .. } if message.contains("already running")),
@@ -314,16 +301,10 @@ fn play_keeps_a_log_of_each_capture_and_closes_a_running_one_on_stop() {
     );
     backend.step(1).unwrap();
     let stopped = edit(&mut backend, "stop_capture");
-    assert!(
-        matches!(stopped, AudioLiveOutcome::Applied { .. }),
-        "{stopped:?}"
-    );
+    assert!(matches!(stopped, AudioLiveOutcome::Applied { .. }), "{stopped:?}");
 
     let started = edit(&mut backend, "start_capture");
-    assert!(
-        matches!(started, AudioLiveOutcome::Applied { .. }),
-        "{started:?}"
-    );
+    assert!(matches!(started, AudioLiveOutcome::Applied { .. }), "{started:?}");
     backend.step(1).unwrap();
     backend.exit().unwrap();
 
@@ -331,12 +312,8 @@ fn play_keeps_a_log_of_each_capture_and_closes_a_running_one_on_stop() {
     assert_eq!(logs.len(), 2, "{logs:?}");
     for path in &logs {
         let name = path.file_name().unwrap().to_str().unwrap();
-        assert!(
-            name.starts_with("play-") && name.ends_with(".json"),
-            "{name}"
-        );
-        let log: AudioCommandCaptureLog =
-            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        assert!(name.starts_with("play-") && name.ends_with(".json"), "{name}");
+        let log: AudioCommandCaptureLog = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
         assert!(!log.status.recording, "{name}");
     }
 }

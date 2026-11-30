@@ -3,10 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::{TestFailure, TestSessionRequest, TestSessionResponse};
 
 pub trait ProjectTestWorker {
-    fn test_session(
-        &mut self,
-        request: TestSessionRequest,
-    ) -> Result<TestSessionResponse, TestFailure>;
+    fn test_session(&mut self, request: TestSessionRequest) -> Result<TestSessionResponse, TestFailure>;
     fn shutdown_test_worker(&mut self) -> Result<(), TestFailure>;
     fn evidence(&mut self, _: EvidenceRequest) -> Result<EvidenceResponse, TestFailure> {
         Err(TestFailure::new(
@@ -22,15 +19,8 @@ pub const EVIDENCE_MAX_TRANSFER_BYTES: usize = 256 * 1024 * 1024;
 
 #[derive(Debug, Deserialize, Serialize)]
 pub enum EvidenceRequest {
-    Write {
-        path: String,
-        offset: u64,
-        bytes: Vec<u8>,
-    },
-    Read {
-        path: String,
-        offset: u64,
-    },
+    Write { path: String, offset: u64, bytes: Vec<u8> },
+    Read { path: String, offset: u64 },
     List,
 }
 

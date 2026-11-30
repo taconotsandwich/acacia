@@ -21,9 +21,7 @@ fn microphone_grant_requires_an_explicit_device() {
         "--grant-microphone",
     ])
     .unwrap();
-    let TestAction::Run(args) = cli.action else {
-        panic!()
-    };
+    let TestAction::Run(args) = cli.action else { panic!() };
     assert!(args.grant_microphone);
     assert_eq!(args.device.as_deref(), Some("owned"));
 }
@@ -66,20 +64,12 @@ fn selection_and_report_options_parse_into_the_shared_runner_request() {
         "--update-baselines",
     ])
     .unwrap();
-    let TestAction::Run(args) = cli.action else {
-        panic!()
-    };
+    let TestAction::Run(args) = cli.action else { panic!() };
     assert_eq!(args.host, Some(acacia_test::TestHost::Player));
     assert_eq!(args.target, acacia_test_runner::TestTarget::Web);
-    assert_eq!(
-        args.presentation,
-        Some(acacia_test::TestPresentation::Offscreen)
-    );
+    assert_eq!(args.presentation, Some(acacia_test::TestPresentation::Offscreen));
     assert_eq!(args.format, OutputFormat::Jsonl);
-    assert_eq!(
-        args.gpu_adapter,
-        Some(acacia_test::TestGpuAdapter::Software)
-    );
+    assert_eq!(args.gpu_adapter, Some(acacia_test::TestGpuAdapter::Software));
     assert_eq!(args.json_report, Some("ci/results.json".into()));
     assert_eq!(args.junit_report, Some("ci/results.xml".into()));
     assert_eq!(args.coverage_report, Some("ci/coverage.json".into()));
@@ -99,20 +89,12 @@ fn image_budgets_parse_for_list_run_and_the_editor_build_command() {
             default.action.build_timeout(),
             acacia_test_runner::DEFAULT_BUILD_TIMEOUT
         );
-        let selected =
-            TestCli::try_parse_from(["acacia-test", action, "--build-timeout-secs", "3600"])
-                .unwrap();
+        let selected = TestCli::try_parse_from(["acacia-test", action, "--build-timeout-secs", "3600"]).unwrap();
         assert_eq!(selected.action.build_timeout(), Duration::from_secs(3600));
-        assert!(
-            TestCli::try_parse_from(["acacia-test", action, "--build-timeout-secs", "0",]).is_err()
-        );
+        assert!(TestCli::try_parse_from(["acacia-test", action, "--build-timeout-secs", "0",]).is_err());
     }
-    let editor =
-        TestCli::try_parse_from(["acacia-test", "build", "--build-timeout-ms", "1234567"]).unwrap();
-    assert_eq!(
-        editor.action.build_timeout(),
-        Duration::from_millis(1234567)
-    );
+    let editor = TestCli::try_parse_from(["acacia-test", "build", "--build-timeout-ms", "1234567"]).unwrap();
+    assert_eq!(editor.action.build_timeout(), Duration::from_millis(1234567));
 }
 
 #[test]
@@ -129,9 +111,7 @@ fn malformed_modes_and_unpaired_coverage_options_fail_before_execution() {
         assert!(TestCli::try_parse_from(["acacia-test", "run", option, value]).is_err());
     }
     let cli = TestCli::try_parse_from(["acacia-test", "run"]).unwrap();
-    let TestAction::Run(args) = cli.action else {
-        panic!()
-    };
+    let TestAction::Run(args) = cli.action else { panic!() };
     assert!(!args.update_baselines);
     assert_eq!(args.format, OutputFormat::Human);
 }

@@ -13,10 +13,7 @@ use acacia_ui_style::{Display, Visibility};
 use acacia_window::WindowId;
 use glam::{Mat4, Vec3, Vec4};
 
-use super::{
-    authoring_screen_camera_target, canvas_layout_size, screen_camera_viewport_for_state,
-    ui_frame_context,
-};
+use super::{authoring_screen_camera_target, canvas_layout_size, screen_camera_viewport_for_state, ui_frame_context};
 use crate::mounted::{MountedDom, MountedUiInstance};
 
 #[derive(Clone, Copy)]
@@ -39,10 +36,7 @@ impl HitTestRect {
     }
 
     fn contains(self, point: [f32; 2]) -> bool {
-        point[0] >= self.left
-            && point[0] <= self.right
-            && point[1] >= self.top
-            && point[1] <= self.bottom
+        point[0] >= self.left && point[0] <= self.right && point[1] >= self.top && point[1] <= self.bottom
     }
 }
 
@@ -87,14 +81,13 @@ fn hit_test_node(
         return;
     }
 
-    let (child_space, placement, node_clip) = if let Some(coordinates) =
-        crate::systems::coordinates::node_coordinates(
-            context.tree,
-            context.layout_tree,
-            context.inline_layout,
-            idx,
-            walk_state.space,
-        ) {
+    let (child_space, placement, node_clip) = if let Some(coordinates) = crate::systems::coordinates::node_coordinates(
+        context.tree,
+        context.layout_tree,
+        context.inline_layout,
+        idx,
+        walk_state.space,
+    ) {
         // The pointer is one point and the boxes are many, so the point is
         // mapped back into the space they are measured in rather than every
         // box being mapped forward into the canvas. A subtree whose transform
@@ -147,9 +140,7 @@ fn hit_test_node(
         if node.is_element() && contains_point && clips.contains(node_clip, context.point) {
             hit(
                 idx,
-                walk_state.reachable
-                    && style.pointer_events.hits_box()
-                    && style.visibility != Visibility::Hidden,
+                walk_state.reachable && style.pointer_events.hits_box() && style.visibility != Visibility::Hidden,
             );
         }
         (
@@ -227,11 +218,7 @@ pub fn on_open_popup(state: &MountedUiInstance, canvas_position: [f32; 2]) -> bo
 }
 
 /// Hand `hit` every box that holds `canvas_position`, bottom first.
-pub fn walk_boxes_at(
-    state: &MountedUiInstance,
-    canvas_position: [f32; 2],
-    mut hit: impl FnMut(u32, bool),
-) {
+pub fn walk_boxes_at(state: &MountedUiInstance, canvas_position: [f32; 2], mut hit: impl FnMut(u32, bool)) {
     let context = HitTestContext {
         tree: state.view(),
         layout_tree: &state.layout_tree,
@@ -266,12 +253,7 @@ pub fn canvas_position_from_window(
 ) -> Option<[f32; 2]> {
     let frame_context = ui_frame_context(world);
     if state.render_mode == crate::canvas::RenderMode::WorldSpace && state.mount.is_none() {
-        return world_space_canvas_position(
-            world,
-            state,
-            window_position,
-            &frame_context.window_sizes,
-        );
+        return world_space_canvas_position(world, state, window_position, &frame_context.window_sizes);
     }
     let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
     canvas_pointer_position(
@@ -321,12 +303,8 @@ pub fn world_space_canvas_position(
 
     let ndc_x = window_position[0] / viewport_width * 2.0 - 1.0;
     let ndc_y = 1.0 - window_position[1] / viewport_height * 2.0;
-    let canvas_world = acacia_ui_paint::ui_canvas_world_transform(
-        world,
-        state.world_placement?,
-        state.face_camera,
-        &view,
-    )?;
+    let canvas_world =
+        acacia_ui_paint::ui_canvas_world_transform(world, state.world_placement?, state.face_camera, &view)?;
     let canvas_to_world = canvas_world * local_from_canvas_pixels_state(state);
     let world_to_canvas = canvas_to_world.inverse();
 
@@ -361,11 +339,7 @@ pub fn world_space_canvas_position(
     Some([canvas_point.x, canvas_point.y])
 }
 
-pub fn hit_test_canvas_from_window(
-    world: &World,
-    state: &MountedUiInstance,
-    window_position: [f32; 2],
-) -> Option<u32> {
+pub fn hit_test_canvas_from_window(world: &World, state: &MountedUiInstance, window_position: [f32; 2]) -> Option<u32> {
     canvas_position_from_window(world, state, window_position)
         .and_then(|canvas_position| hit_test_canvas_at(state, canvas_position))
 }
@@ -404,12 +378,7 @@ pub fn window_position_from_canvas(
         (
             target_width,
             target_height,
-            [
-                rect_x as f32,
-                rect_y as f32,
-                rect_width as f32,
-                rect_height as f32,
-            ],
+            [rect_x as f32, rect_y as f32, rect_width as f32, rect_height as f32],
         )
     } else if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
         let [x, y, width, height] = runtime_viewport?;
@@ -476,11 +445,7 @@ pub fn canvas_pointer_position(
         let rect_width = rect_width as f32;
         let rect_height = rect_height as f32;
         let [window_x, window_y] = window_position;
-        if window_x < rect_x
-            || window_x > rect_x + rect_width
-            || window_y < rect_y
-            || window_y > rect_y + rect_height
-        {
+        if window_x < rect_x || window_x > rect_x + rect_width || window_y < rect_y || window_y > rect_y + rect_height {
             return None;
         }
 
@@ -499,27 +464,13 @@ pub fn canvas_pointer_position(
         let rect_width = width * window_width;
         let rect_height = height * window_height;
         let [window_x, window_y] = window_position;
-        if window_x < rect_x
-            || window_x > rect_x + rect_width
-            || window_y < rect_y
-            || window_y > rect_y + rect_height
-        {
+        if window_x < rect_x || window_x > rect_x + rect_width || window_y < rect_y || window_y > rect_y + rect_height {
             return None;
         }
-        (
-            rect_width,
-            rect_height,
-            window_x - rect_x,
-            window_y - rect_y,
-        )
+        (rect_width, rect_height, window_x - rect_x, window_y - rect_y)
     } else {
         let (viewport_width, viewport_height) = sizes.get(&state.target_window).copied()?;
-        (
-            viewport_width,
-            viewport_height,
-            window_position[0],
-            window_position[1],
-        )
+        (viewport_width, viewport_height, window_position[0], window_position[1])
     };
 
     if viewport_width <= 0.0 || viewport_height <= 0.0 {

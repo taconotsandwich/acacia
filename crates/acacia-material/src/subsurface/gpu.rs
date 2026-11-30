@@ -127,15 +127,14 @@ pub(super) fn bind(
     let model = texture("model", false)?;
     let depth_id = *resources.resource_names.get("depth")?;
     let depth_handle = resources.allocations.texture_handle(depth_id)?;
-    let depth =
-        resources
-            .textures
-            .texture(depth_handle)
-            .ok()?
-            .create_view(&TextureViewDescriptor {
-                aspect: TextureAspect::DepthOnly,
-                ..Default::default()
-            });
+    let depth = resources
+        .textures
+        .texture(depth_handle)
+        .ok()?
+        .create_view(&TextureViewDescriptor {
+            aspect: TextureAspect::DepthOnly,
+            ..Default::default()
+        });
     let profiles = world.get_resource::<crate::diffusion_profile::DiffusionProfileGpu>()?;
     let buffer = resources.buffers.get(profiles.buffer).ok()?;
     resources

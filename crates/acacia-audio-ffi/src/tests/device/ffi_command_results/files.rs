@@ -68,13 +68,7 @@ fn command_replay_file_export_retries_after_io_failure_and_retains_the_capture()
     assert_eq!(result, StatusCode::InvalidArgument);
     // SAFETY: `path` is readable for its length.
     let result = unsafe {
-        acacia_audio_command_replay_export_capture(
-            job,
-            analyzer,
-            path.as_ptr(),
-            path.len() as i32,
-            Out::null(),
-        )
+        acacia_audio_command_replay_export_capture(job, analyzer, path.as_ptr(), path.len() as i32, Out::null())
     };
     assert_eq!(result, StatusCode::InvalidArgument);
     assert!(!destination.exists());
@@ -91,10 +85,7 @@ fn command_replay_file_export_retries_after_io_failure_and_retains_the_capture()
         };
         assert_eq!(result, StatusCode::Ok);
         assert_eq!(status.frames, 37);
-        assert_eq!(
-            std::fs::read(&source).unwrap(),
-            std::fs::read(&destination).unwrap()
-        );
+        assert_eq!(std::fs::read(&source).unwrap(), std::fs::read(&destination).unwrap());
     }
     assert_eq!(acacia_audio_command_replay_release(job), StatusCode::Ok);
     fixture(

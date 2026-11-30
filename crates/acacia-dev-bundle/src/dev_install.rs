@@ -6,9 +6,7 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use crate::{
-    build_bundle, host_target_platform, target_platform::TargetPlatform as InstallPlatform,
-};
+use crate::{build_bundle, host_target_platform, target_platform::TargetPlatform as InstallPlatform};
 
 #[path = "dev_install/activation.rs"]
 mod activation;
@@ -50,9 +48,7 @@ pub(crate) fn validate_outside_dev_slots(path: &Path) -> Result<(), String> {
     }
     Ok(())
 }
-use named_options::{
-    BundleInstallOptions, BundleListOptions, BundleUninstallOptions, BundleUseOptions,
-};
+use named_options::{BundleInstallOptions, BundleListOptions, BundleUninstallOptions, BundleUseOptions};
 
 fn holds_owner_marker(payload: &Path) -> Result<bool, String> {
     for shape in [metadata::BundleShape::Tree, metadata::BundleShape::App] {
@@ -63,10 +59,7 @@ fn holds_owner_marker(payload: &Path) -> Result<bool, String> {
     Ok(false)
 }
 
-pub(crate) fn cmd_dev_bundle(
-    mut args: Vec<String>,
-    overrides: acacia_build::EnvOverrides,
-) -> Result<(), String> {
+pub(crate) fn cmd_dev_bundle(mut args: Vec<String>, overrides: acacia_build::EnvOverrides) -> Result<(), String> {
     while args.first().is_some_and(|arg| arg == "--") {
         args.remove(0);
     }
@@ -88,10 +81,7 @@ pub(crate) fn cmd_dev_bundle(
     }
 }
 
-fn cmd_bundle_install(
-    args: Vec<String>,
-    overrides: acacia_build::EnvOverrides,
-) -> Result<(), String> {
+fn cmd_bundle_install(args: Vec<String>, overrides: acacia_build::EnvOverrides) -> Result<(), String> {
     let options = BundleInstallOptions::parse(args)?;
     if options.help {
         named_options::print_bundle_install_help();
@@ -119,11 +109,7 @@ fn cmd_bundle_install(
         &slot,
         |app| crate::dev_bundle::seal_dev_app(&crate::dev_bundle::workspace_root()?, app),
     )?;
-    println!(
-        "installed bundle '{}' at {}",
-        options.id,
-        installed.display()
-    );
+    println!("installed bundle '{}' at {}", options.id, installed.display());
     Ok(())
 }
 
@@ -186,9 +172,7 @@ fn cmd_bundle_uninstall(args: Vec<String>) -> Result<(), String> {
 }
 
 fn current_layout(prefix: Option<&Path>) -> Result<BundleLayout, String> {
-    let home = env::var_os("HOME")
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from);
+    let home = env::var_os("HOME").filter(|value| !value.is_empty()).map(PathBuf::from);
     BundleLayout::resolve(prefix, home.as_deref())
 }
 
@@ -198,20 +182,14 @@ fn parse_prefix(value: &str) -> Result<PathBuf, String> {
     }
     let path = PathBuf::from(value);
     if !path.is_absolute() {
-        return Err(format!(
-            "--prefix must be an absolute path, got '{}'",
-            path.display()
-        ));
+        return Err(format!("--prefix must be an absolute path, got '{}'", path.display()));
     }
     Ok(path)
 }
 
 pub(crate) fn canonicalize_available_path(path: &Path, label: &str) -> Result<PathBuf, String> {
     if !path.is_absolute() {
-        return Err(format!(
-            "{label} must be an absolute path, got '{}'",
-            path.display()
-        ));
+        return Err(format!("{label} must be an absolute path, got '{}'", path.display()));
     }
     let mut canonical = PathBuf::new();
     let mut unresolved = Vec::<OsString>::new();
@@ -222,10 +200,7 @@ pub(crate) fn canonicalize_available_path(path: &Path, label: &str) -> Result<Pa
             Component::CurDir => {}
             Component::ParentDir => {
                 if unresolved.pop().is_none() && !canonical.pop() {
-                    return Err(format!(
-                        "{label} escapes the filesystem root: {}",
-                        path.display()
-                    ));
+                    return Err(format!("{label} escapes the filesystem root: {}", path.display()));
                 }
             }
             Component::Normal(component) => {
@@ -236,9 +211,8 @@ pub(crate) fn canonicalize_available_path(path: &Path, label: &str) -> Result<Pa
                 let candidate = canonical.join(component);
                 match fs::symlink_metadata(&candidate) {
                     Ok(_) => {
-                        canonical = fs::canonicalize(&candidate).map_err(|err| {
-                            format!("canonicalize {label} {}: {err}", candidate.display())
-                        })?;
+                        canonical = fs::canonicalize(&candidate)
+                            .map_err(|err| format!("canonicalize {label} {}: {err}", candidate.display()))?;
                     }
                     Err(err) if err.kind() == ErrorKind::NotFound => {
                         unresolved.push(component.to_os_string());

@@ -264,10 +264,7 @@ impl UiPipelineRes {
             sampler,
             sampler_pixelated,
         } = shared;
-        let view_matrix_stride = align_to(
-            64,
-            u64::from(gpu.limits().min_uniform_buffer_offset_alignment),
-        ) as u32;
+        let view_matrix_stride = align_to(64, u64::from(gpu.limits().min_uniform_buffer_offset_alignment)) as u32;
 
         let rect_package = fixed_package(shaders, "ui_rect", target_format)?;
         let text_package = fixed_package(shaders, "ui_text", target_format)?;
@@ -290,49 +287,36 @@ impl UiPipelineRes {
             label: Some("ui_image_shader"),
             package: &image_package,
         })?;
-        let gradient_module =
-            gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                label: Some("ui_gradient_shader"),
-                package: &gradient_package,
-            })?;
+        let gradient_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+            label: Some("ui_gradient_shader"),
+            package: &gradient_package,
+        })?;
 
-        let rect_pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("ui_rect_pipeline"),
-                bind_group_layouts: &[Some(&view_bg_layout)],
-                immediate_size: 0,
-            })?;
-        let shadow_pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("ui_shadow_pipeline"),
-                bind_group_layouts: &[Some(&view_bg_layout)],
-                immediate_size: 0,
-            })?;
-        let text_pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("ui_text_pipeline"),
-                bind_group_layouts: &[Some(&view_bg_layout), Some(&text_bg_layout)],
-                immediate_size: 0,
-            })?;
+        let rect_pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+            label: Some("ui_rect_pipeline"),
+            bind_group_layouts: &[Some(&view_bg_layout)],
+            immediate_size: 0,
+        })?;
+        let shadow_pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+            label: Some("ui_shadow_pipeline"),
+            bind_group_layouts: &[Some(&view_bg_layout)],
+            immediate_size: 0,
+        })?;
+        let text_pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+            label: Some("ui_text_pipeline"),
+            bind_group_layouts: &[Some(&view_bg_layout), Some(&text_bg_layout)],
+            immediate_size: 0,
+        })?;
 
-        let rect_pipeline = create_ui_pipeline(
-            gpu,
-            "ui_rect",
-            &rect_pipeline_layout,
-            &rect_module,
-            target_format,
-            None,
-        )?;
+        let rect_pipeline =
+            create_ui_pipeline(gpu, "ui_rect", &rect_pipeline_layout, &rect_module, target_format, None)?;
         let rect_depth_pipeline = create_ui_pipeline(
             gpu,
             "ui_rect_depth",
             &rect_pipeline_layout,
             &rect_module,
             target_format,
-            Some(depth_state(
-                depth_format,
-                acacia_gpu::api::CompareFunction::LessEqual,
-            )),
+            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::LessEqual)),
         )?;
         let rect_depth_always_pipeline = create_ui_pipeline(
             gpu,
@@ -340,29 +324,17 @@ impl UiPipelineRes {
             &rect_pipeline_layout,
             &rect_module,
             target_format,
-            Some(depth_state(
-                depth_format,
-                acacia_gpu::api::CompareFunction::Always,
-            )),
+            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::Always)),
         )?;
-        let text_pipeline = create_ui_pipeline(
-            gpu,
-            "ui_text",
-            &text_pipeline_layout,
-            &text_module,
-            target_format,
-            None,
-        )?;
+        let text_pipeline =
+            create_ui_pipeline(gpu, "ui_text", &text_pipeline_layout, &text_module, target_format, None)?;
         let text_depth_pipeline = create_ui_pipeline(
             gpu,
             "ui_text_depth",
             &text_pipeline_layout,
             &text_module,
             target_format,
-            Some(depth_state(
-                depth_format,
-                acacia_gpu::api::CompareFunction::LessEqual,
-            )),
+            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::LessEqual)),
         )?;
         let text_depth_always_pipeline = create_ui_pipeline(
             gpu,
@@ -370,10 +342,7 @@ impl UiPipelineRes {
             &text_pipeline_layout,
             &text_module,
             target_format,
-            Some(depth_state(
-                depth_format,
-                acacia_gpu::api::CompareFunction::Always,
-            )),
+            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::Always)),
         )?;
         let shadow_pipeline = create_ui_pipeline(
             gpu,
@@ -389,10 +358,7 @@ impl UiPipelineRes {
             &shadow_pipeline_layout,
             &shadow_module,
             target_format,
-            Some(depth_state(
-                depth_format,
-                acacia_gpu::api::CompareFunction::LessEqual,
-            )),
+            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::LessEqual)),
         )?;
         let shadow_depth_always_pipeline = create_ui_pipeline(
             gpu,
@@ -400,18 +366,14 @@ impl UiPipelineRes {
             &shadow_pipeline_layout,
             &shadow_module,
             target_format,
-            Some(depth_state(
-                depth_format,
-                acacia_gpu::api::CompareFunction::Always,
-            )),
+            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::Always)),
         )?;
 
-        let image_pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("ui_image_pipeline"),
-                bind_group_layouts: &[Some(&view_bg_layout), Some(&text_bg_layout)],
-                immediate_size: 0,
-            })?;
+        let image_pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+            label: Some("ui_image_pipeline"),
+            bind_group_layouts: &[Some(&view_bg_layout), Some(&text_bg_layout)],
+            immediate_size: 0,
+        })?;
 
         let image_pipeline = create_ui_pipeline(
             gpu,
@@ -427,10 +389,7 @@ impl UiPipelineRes {
             &image_pipeline_layout,
             &image_module,
             target_format,
-            Some(depth_state(
-                depth_format,
-                acacia_gpu::api::CompareFunction::LessEqual,
-            )),
+            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::LessEqual)),
         )?;
         let image_depth_always_pipeline = create_ui_pipeline(
             gpu,
@@ -438,18 +397,14 @@ impl UiPipelineRes {
             &image_pipeline_layout,
             &image_module,
             target_format,
-            Some(depth_state(
-                depth_format,
-                acacia_gpu::api::CompareFunction::Always,
-            )),
+            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::Always)),
         )?;
 
-        let gradient_pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("ui_gradient_pipeline"),
-                bind_group_layouts: &[Some(&view_bg_layout), Some(&text_bg_layout)],
-                immediate_size: 0,
-            })?;
+        let gradient_pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+            label: Some("ui_gradient_pipeline"),
+            bind_group_layouts: &[Some(&view_bg_layout), Some(&text_bg_layout)],
+            immediate_size: 0,
+        })?;
 
         let gradient_pipeline = create_ui_pipeline(
             gpu,
@@ -465,10 +420,7 @@ impl UiPipelineRes {
             &gradient_pipeline_layout,
             &gradient_module,
             target_format,
-            Some(depth_state(
-                depth_format,
-                acacia_gpu::api::CompareFunction::LessEqual,
-            )),
+            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::LessEqual)),
         )?;
         let gradient_depth_always_pipeline = create_ui_pipeline(
             gpu,
@@ -476,29 +428,23 @@ impl UiPipelineRes {
             &gradient_pipeline_layout,
             &gradient_module,
             target_format,
-            Some(depth_state(
-                depth_format,
-                acacia_gpu::api::CompareFunction::Always,
-            )),
+            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::Always)),
         )?;
         let composite_package = plain_package(shaders, "ui_composite")?;
-        let composite_module =
-            gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                label: Some("ui_composite_shader"),
-                package: &composite_package,
-            })?;
-        let composite_pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("ui_composite_pipeline"),
-                bind_group_layouts: &[Some(&composite_bg_layout)],
-                immediate_size: 0,
-            })?;
-        let layer_clear_pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("ui_layer_clear_pipeline"),
-                bind_group_layouts: &[],
-                immediate_size: 0,
-            })?;
+        let composite_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+            label: Some("ui_composite_shader"),
+            package: &composite_package,
+        })?;
+        let composite_pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+            label: Some("ui_composite_pipeline"),
+            bind_group_layouts: &[Some(&composite_bg_layout)],
+            immediate_size: 0,
+        })?;
+        let layer_clear_pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+            label: Some("ui_layer_clear_pipeline"),
+            bind_group_layouts: &[],
+            immediate_size: 0,
+        })?;
         let composite = blend::UiCompositePipelines::new(
             gpu,
             &composite_pipeline_layout,
@@ -506,25 +452,18 @@ impl UiPipelineRes {
             target_format,
             depth_format,
         )?;
-        let layer = layer::UiLayerPipelines::new(
-            gpu,
-            &composite_pipeline_layout,
-            &composite_module,
-            target_format,
-        )?;
+        let layer = layer::UiLayerPipelines::new(gpu, &composite_pipeline_layout, &composite_module, target_format)?;
 
         let clip_mask_package = plain_package(shaders, "ui_clip_mask")?;
-        let clip_mask_module =
-            gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                label: Some("ui_clip_mask_shader"),
-                package: &clip_mask_package,
-            })?;
-        let clip_mask_pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("ui_clip_mask_pipeline"),
-                bind_group_layouts: &[Some(&clip_mask_bg_layout)],
-                immediate_size: 0,
-            })?;
+        let clip_mask_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+            label: Some("ui_clip_mask_shader"),
+            package: &clip_mask_package,
+        })?;
+        let clip_mask_pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+            label: Some("ui_clip_mask_pipeline"),
+            bind_group_layouts: &[Some(&clip_mask_bg_layout)],
+            immediate_size: 0,
+        })?;
         let stencil = UiStencilPipelines::new(
             gpu,
             stencil::UiStencilInputs {
@@ -549,8 +488,7 @@ impl UiPipelineRes {
             depth_format,
         )?;
 
-        let path =
-            path::UiPathPipelines::new(gpu, shaders, &view_bg_layout, target_format, depth_format)?;
+        let path = path::UiPathPipelines::new(gpu, shaders, &view_bg_layout, target_format, depth_format)?;
         Ok(Self {
             path,
             target_format,
@@ -594,13 +532,8 @@ impl UiPipelineRes {
 }
 
 /// A variant set with one member: nothing about it depends on the target.
-fn plain_package(
-    shaders: &ShaderLibrary,
-    name: &str,
-) -> Result<acacia_gpu::ShaderArtifactPackage, ShaderError> {
-    shaders
-        .package(&VariantKey::new(name, BTreeSet::new()))
-        .cloned()
+fn plain_package(shaders: &ShaderLibrary, name: &str) -> Result<acacia_gpu::ShaderArtifactPackage, ShaderError> {
+    shaders.package(&VariantKey::new(name, BTreeSet::new())).cloned()
 }
 
 fn fixed_package(
@@ -611,9 +544,7 @@ fn fixed_package(
     let defines = if target_format.is_srgb() {
         BTreeSet::new()
     } else {
-        ["TARGET_NEEDS_SRGB_ENCODE".to_string()]
-            .into_iter()
-            .collect()
+        ["TARGET_NEEDS_SRGB_ENCODE".to_string()].into_iter().collect()
     };
     shaders.package(&VariantKey::new(name, defines)).cloned()
 }

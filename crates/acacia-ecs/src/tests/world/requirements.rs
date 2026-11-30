@@ -74,10 +74,7 @@ fn resolve_requirements_direct() {
 
     world.add_component(e, Camera { fov: 90.0 });
 
-    assert_eq!(
-        world.get_component::<Camera>(e).as_deref(),
-        Some(&Camera { fov: 90.0 })
-    );
+    assert_eq!(world.get_component::<Camera>(e).as_deref(), Some(&Camera { fov: 90.0 }));
     assert_eq!(
         world.get_component::<Transform3D>(e).as_deref(),
         Some(&Transform3D::default())
@@ -116,24 +113,14 @@ fn resolve_requirements_already_present() {
     let e = world.spawn();
 
     // Add Transform3D first with specific values.
-    let custom_t = Transform3D {
-        x: 1.0,
-        y: 2.0,
-        z: 3.0,
-    };
+    let custom_t = Transform3D { x: 1.0, y: 2.0, z: 3.0 };
     world.add_component(e, custom_t);
 
     // Now add Camera: Transform3D should NOT be overwritten.
     world.add_component(e, Camera { fov: 90.0 });
 
-    assert_eq!(
-        world.get_component::<Transform3D>(e).as_deref(),
-        Some(&custom_t)
-    );
-    assert_eq!(
-        world.get_component::<Camera>(e).as_deref(),
-        Some(&Camera { fov: 90.0 })
-    );
+    assert_eq!(world.get_component::<Transform3D>(e).as_deref(), Some(&custom_t));
+    assert_eq!(world.get_component::<Camera>(e).as_deref(), Some(&Camera { fov: 90.0 }));
 }
 
 #[test]
@@ -294,13 +281,9 @@ fn add_component_by_id_resolves_requirements() {
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform3D");
     let camera_tid = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        camera_tid,
-        Layout::new::<Camera>(),
-        None,
-        None,
-        "DynamicCamera",
-    );
+    world
+        .component_registry_mut()
+        .register_by_id(camera_tid, Layout::new::<Camera>(), None, None, "DynamicCamera");
     assert!(world.component_registry_mut().add_required::<Transform3D>(
         camera_tid,
         "Transform3D",
@@ -313,10 +296,7 @@ fn add_component_by_id_resolves_requirements() {
     assert!(result.is_ok());
 
     let camera_bytes = world.get_component_bytes_by_id(e, camera_tid).unwrap();
-    assert_eq!(
-        f32::from_ne_bytes(camera_bytes[..4].try_into().expect("f32 row")),
-        75.0
-    );
+    assert_eq!(f32::from_ne_bytes(camera_bytes[..4].try_into().expect("f32 row")), 75.0);
     assert_eq!(
         world.get_component::<Transform3D>(e).as_deref(),
         Some(&Transform3D::default())
@@ -343,14 +323,7 @@ fn hooks_fire_on_add() {
     );
 
     let e = world.spawn();
-    world.add_component(
-        e,
-        Position {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
-    );
+    world.add_component(e, Position { x: 1.0, y: 2.0, z: 3.0 });
 
     assert_eq!(counter.load(Ordering::SeqCst), 1);
 }
@@ -375,14 +348,7 @@ fn hooks_fire_on_remove() {
     );
 
     let e = world.spawn();
-    world.add_component(
-        e,
-        Position {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
-    );
+    world.add_component(e, Position { x: 1.0, y: 2.0, z: 3.0 });
 
     let removed = world.remove_component::<Position>(e);
     assert!(removed);

@@ -20,52 +20,36 @@ fn every_adapter_that_decodes_av1_opens_a_gated_video_decode_queue() {
             .video_decode_profile_support(VideoDecodeProfile::Av1Main8Bit420)
             .unwrap_or_else(|error| panic!("adapter {index} profile query failed: {error}"))
             == Fact::exact(true);
-        let interop = VulkanInterop::from_rhi(Arc::clone(&owner))
-            .expect("an ash device exposes its Vulkan handles");
+        let interop = VulkanInterop::from_rhi(Arc::clone(&owner)).expect("an ash device exposes its Vulkan handles");
 
         if decodes {
-            let family = interop.queue_family_index().unwrap_or_else(|| {
-                panic!("adapter {index} decodes AV1 but opened no decode queue")
-            });
-            let queue = interop
-                .queue_index()
-                .expect("a recorded family has a queue index");
+            let family = interop
+                .queue_family_index()
+                .unwrap_or_else(|| panic!("adapter {index} decodes AV1 but opened no decode queue"));
+            let queue = interop.queue_index().expect("a recorded family has a queue index");
             // Video queue properties are defined only where the profile fact found
             // the video extensions, so only a decoding adapter is asked for them.
             // SAFETY: the interop retains the device that owns this instance
             // and its physical device.
-            let families =
-                unsafe { video_queue_families(interop.instance(), interop.physical_device()) };
+            let families = unsafe { video_queue_families(interop.instance(), interop.physical_device()) };
             let reported = families[family as usize];
             assert!(reported.decodes_av1(), "adapter {index} family {family}");
-            assert!(
-                queue < reported.queue_count,
-                "adapter {index} queue {queue}"
-            );
-            let transfers =
-                |family: &VideoQueueFamily| family.queue_flags.contains(vk::QueueFlags::TRANSFER);
+            assert!(queue < reported.queue_count, "adapter {index} queue {queue}");
+            let transfers = |family: &VideoQueueFamily| family.queue_flags.contains(vk::QueueFlags::TRANSFER);
             assert_eq!(
                 transfers(&reported),
-                families
-                    .iter()
-                    .any(|family| family.decodes_av1() && transfers(family)),
+                families.iter().any(|family| family.decodes_av1() && transfers(family)),
                 "adapter {index} opens a decode family that also transfers whenever one exists"
             );
             for extension in AV1_DECODE_EXTENSIONS {
-                assert!(
-                    interop.has_device_extension(extension),
-                    "adapter {index} {extension:?}"
-                );
+                assert!(interop.has_device_extension(extension), "adapter {index} {extension:?}");
             }
             assert_eq!(
                 interop.has_device_extension(ash::khr::synchronization2::NAME),
                 interop.api_version() < vk::API_VERSION_1_3,
                 "adapter {index} enables synchronization2 as an extension only below Vulkan 1.3"
             );
-            assert_eq!(
-                interop.with_video_queue(|queue| queue != vk::Queue::null()),
-                Some(true)
-            );
+            assert_eq!(interop.with_video_queue(|queue| queue != vk::Queue::null()), Some(true));
         } else {
             assert_eq!(interop.queue_family_index(), None, "adapter {index}");
             assert_eq!(interop.queue_index(), None, "adapter {index}");
@@ -96,10 +80,7 @@ fn the_interop_hands_out_the_device_it_was_taken_from() {
     let interop = VulkanInterop::from_rhi(Arc::clone(&owner)).expect("an ash device");
     assert_eq!(interop.device().handle(), expected);
     assert_eq!(interop.render_queue_family_index(), render_queue.0);
-    assert_eq!(
-        interop.with_render_queue(|queue| queue),
-        Some(render_queue.1)
-    );
+    assert_eq!(interop.with_render_queue(|queue| queue), Some(render_queue.1));
     assert!(interop.api_version() >= vk::API_VERSION_1_1);
     let clone = interop.clone();
     drop(owner);
@@ -133,8 +114,7 @@ fn every_adapter_that_decodes_av1_reports_its_decode_capabilities() {
             );
             continue;
         }
-        let capabilities =
-            answer.unwrap_or_else(|result| panic!("adapter {index} capability query: {result:?}"));
+        let capabilities = answer.unwrap_or_else(|result| panic!("adapter {index} capability query: {result:?}"));
         assert!(capabilities.max_dpb_slots > 0, "adapter {index}");
         assert!(
             capabilities.max_coded_extent.width >= capabilities.min_coded_extent.width

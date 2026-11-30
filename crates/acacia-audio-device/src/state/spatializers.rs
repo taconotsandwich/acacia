@@ -8,9 +8,7 @@ use acacia_audio_core::{
     },
 };
 use acacia_audio_dsp::processor::NativeSpatializerFactory;
-use acacia_audio_mixer::{
-    processor::registry::AudioProcessor, processor::registry::AudioProcessorId,
-};
+use acacia_audio_mixer::{processor::registry::AudioProcessor, processor::registry::AudioProcessorId};
 use acacia_audio_spatial::spatial::hrtf::{self, HrtfSpatializer, Spatializer};
 use acacia_audio_spatial::spatial::renderers::PreparedSpatializersInternal;
 
@@ -61,10 +59,7 @@ impl PreparedNativeSpatializers<'_> {
         });
         self.insertion
             .commit((0..self.count).map(|_| native.next().expect("prepared native count")));
-        assert!(
-            native.next().is_none(),
-            "all native registrations were prepared"
-        );
+        assert!(native.next().is_none(), "all native registrations were prepared");
     }
 }
 
@@ -83,10 +78,7 @@ impl Spatializers {
         selection: Option<&str>,
         sample_rate: u32,
         memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<
-        Option<Box<acacia_audio_spatial::spatial::renderers::PreparedSpatializers>>,
-        AudioError,
-    > {
+    ) -> Result<Option<Box<acacia_audio_spatial::spatial::renderers::PreparedSpatializers>>, AudioError> {
         let Some(name) = selection.or(self.default_name()) else {
             return Ok(None);
         };
@@ -152,9 +144,7 @@ impl AudioState {
             .factories
             .iter()
             .position(|entry| entry.name() == name);
-        if existing
-            .is_some_and(|index| matches!(self.spatializers.factories[index], Factory::Native(..)))
-        {
+        if existing.is_some_and(|index| matches!(self.spatializers.factories[index], Factory::Native(..))) {
             return Err(AudioError::InvalidParameter {
                 name: "spatializer",
                 reason: "unregister the native processor before replacing its spatializer",
@@ -162,13 +152,13 @@ impl AudioState {
         }
         let memory = self.memory();
         let build = || {
-            let bytes = name
-                .len()
-                .checked_add(std::mem::size_of_val(&factory))
-                .ok_or(AudioError::InvalidParameter {
-                    name: "spatializer storage",
-                    reason: "size exceeds the addressable range",
-                })?;
+            let bytes =
+                name.len()
+                    .checked_add(std::mem::size_of_val(&factory))
+                    .ok_or(AudioError::InvalidParameter {
+                        name: "spatializer storage",
+                        reason: "size exceeds the addressable range",
+                    })?;
             let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
             Ok(Factory::Rust {
                 name: name.into(),
@@ -180,21 +170,14 @@ impl AudioState {
             self.spatializers.factories[index] = build()?;
         } else {
             let index = self.spatializers.factories.len();
-            self.spatializers
-                .factories
-                .try_insert_with(index, &memory, build)?;
+            self.spatializers.factories.try_insert_with(index, &memory, build)?;
         }
         Ok(())
     }
 
     pub(crate) fn validate_native_spatializer_name(&self, name: &str) -> Result<(), AudioError> {
         validate_name(name)?;
-        if self
-            .spatializers
-            .factories
-            .iter()
-            .any(|entry| entry.name() == name)
-        {
+        if self.spatializers.factories.iter().any(|entry| entry.name() == name) {
             return Err(AudioError::InvalidParameter {
                 name: "spatializer",
                 reason: "spatializer name is already registered",
@@ -209,17 +192,14 @@ impl AudioState {
     ) -> Result<PreparedNativeSpatializers<'_>, AudioError> {
         let memory = self.memory();
         let index = self.spatializers.factories.len();
-        let insertion = self
-            .spatializers
-            .factories
-            .prepare_insert(index, count, &memory)?;
+        let insertion = self.spatializers.factories.prepare_insert(index, count, &memory)?;
         Ok(PreparedNativeSpatializers { insertion, count })
     }
 
     pub(crate) fn remove_native_spatializer(&mut self, id: AudioProcessorId, name: &str) {
-        let index = self.spatializers.factories.iter().position(|entry| {
-            matches!(entry, Factory::Native(current, factory) if *current == id && factory.name() == name)
-        });
+        let index = self.spatializers.factories.iter().position(
+            |entry| matches!(entry, Factory::Native(current, factory) if *current == id && factory.name() == name),
+        );
         if let Some(index) = index {
             self.spatializers.factories.remove(index);
             if self.spatializers.default_name() == Some(name) {
@@ -228,9 +208,10 @@ impl AudioState {
         }
     }
     pub(crate) fn has_native_spatializer(&self, id: AudioProcessorId, name: &str) -> bool {
-        self.spatializers.factories.iter().any(|entry| {
-            matches!(entry, Factory::Native(current, factory) if *current == id && factory.name() == name)
-        })
+        self.spatializers
+            .factories
+            .iter()
+            .any(|entry| matches!(entry, Factory::Native(current, factory) if *current == id && factory.name() == name))
     }
 
     /// Select the default for subsequent spatial voices. None uses AudioConfig.
@@ -239,9 +220,7 @@ impl AudioState {
             if !self.spatializers.contains(name) {
                 return Err(unknown(name));
             }
-            let storage = self
-                .memory()
-                .reserve(AudioMemoryCategory::Dsp, name.len() as u64)?;
+            let storage = self.memory().reserve(AudioMemoryCategory::Dsp, name.len() as u64)?;
             Some(DefaultName {
                 name: name.into(),
                 _storage: storage,
@@ -254,12 +233,7 @@ impl AudioState {
     }
 }
 fn validate_name(name: &str) -> Result<(), AudioError> {
-    if name.trim().is_empty()
-        || name.len() > 256
-        || name.contains('\0')
-        || name == "panning"
-        || name == "hrtf"
-    {
+    if name.trim().is_empty() || name.len() > 256 || name.contains('\0') || name == "panning" || name == "hrtf" {
         Err(AudioError::InvalidParameter {
             name: "spatializer",
             reason: "name must contain 1..256 bytes without NUL and cannot replace a built-in",
@@ -288,10 +262,7 @@ impl acacia_audio_clock::ports::SpatializerHost<AudioProcessorId, AudioProcessor
     fn validate_native_spatializer_name(&self, name: &str) -> Result<(), AudioError> {
         self.validate_native_spatializer_name(name)
     }
-    fn prepare_native_spatializers(
-        &mut self,
-        count: usize,
-    ) -> Result<Self::Insertion<'_>, AudioError> {
+    fn prepare_native_spatializers(&mut self, count: usize) -> Result<Self::Insertion<'_>, AudioError> {
         self.prepare_native_spatializers(count)
     }
     fn has_native_spatializer(&self, id: AudioProcessorId, name: &str) -> bool {

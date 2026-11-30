@@ -62,10 +62,7 @@ fn publication_and_envelope_are_independent_of_callback_partitioning() {
     }
     assert_eq!(whole.shared.read(), split.shared.read());
     assert_eq!(whole.shared.read().unwrap().sequence, 1024 / 19);
-    assert_eq!(
-        whole.shared.read().unwrap().dsp_sample,
-        100 + 1024 / 19 * 19
-    );
+    assert_eq!(whole.shared.read().unwrap().dsp_sample, 100 + 1024 / 19 * 19);
 }
 
 #[test]

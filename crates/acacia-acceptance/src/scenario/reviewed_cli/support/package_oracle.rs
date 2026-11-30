@@ -7,8 +7,8 @@ use std::{
 use acacia_validation::EvidenceDigest;
 
 use super::inventory::{
-    InventoryBudget, InventoryLimits, REVIEWED_INVENTORY_LIMITS, next_inventory_depth,
-    read_bounded_artifact_file, require_inventory_depth,
+    InventoryBudget, InventoryLimits, REVIEWED_INVENTORY_LIMITS, next_inventory_depth, read_bounded_artifact_file,
+    require_inventory_depth,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -23,10 +23,7 @@ pub(in crate::scenario) struct ReviewedLockEntry {
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum ProjectTreeEntry {
     Directory,
-    File {
-        byte_length: u64,
-        digest: EvidenceDigest,
-    },
+    File { byte_length: u64, digest: EvidenceDigest },
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -34,9 +31,7 @@ pub(in crate::scenario) struct ProjectTreeSnapshot {
     entries: BTreeMap<String, ProjectTreeEntry>,
 }
 
-pub(in crate::scenario) fn render_reviewed_lock(
-    entries: &[ReviewedLockEntry],
-) -> Result<String, String> {
+pub(in crate::scenario) fn render_reviewed_lock(entries: &[ReviewedLockEntry]) -> Result<String, String> {
     let mut previous_name: Option<&str> = None;
     let mut rendered = "version = 1\n".to_owned();
     for entry in entries {
@@ -79,18 +74,13 @@ pub(in crate::scenario) fn render_reviewed_lock(
     Ok(rendered)
 }
 
-pub(in crate::scenario) fn capture_project_tree(
-    root: &Path,
-) -> Result<ProjectTreeSnapshot, String> {
+pub(in crate::scenario) fn capture_project_tree(root: &Path) -> Result<ProjectTreeSnapshot, String> {
     capture_project_tree_with_limits(root, REVIEWED_INVENTORY_LIMITS)
 }
 
-fn capture_project_tree_with_limits(
-    root: &Path,
-    limits: InventoryLimits,
-) -> Result<ProjectTreeSnapshot, String> {
-    let root_metadata = fs::symlink_metadata(root)
-        .map_err(|error| format!("inspect package project tree root: {error}"))?;
+fn capture_project_tree_with_limits(root: &Path, limits: InventoryLimits) -> Result<ProjectTreeSnapshot, String> {
+    let root_metadata =
+        fs::symlink_metadata(root).map_err(|error| format!("inspect package project tree root: {error}"))?;
     if root_metadata.file_type().is_symlink() || !root_metadata.is_dir() {
         return Err(format!(
             "package project tree root `{}` is not one real directory",
@@ -109,14 +99,7 @@ fn capture_project_tree_with_limits(
     }
     let mut snapshot = ProjectTreeSnapshot::default();
     let mut budget = InventoryBudget::default();
-    collect_project_tree(
-        &canonical_root,
-        &canonical_root,
-        0,
-        limits,
-        &mut budget,
-        &mut snapshot,
-    )?;
+    collect_project_tree(&canonical_root, &canonical_root, 0, limits, &mut budget, &mut snapshot)?;
     Ok(snapshot)
 }
 
@@ -181,9 +164,7 @@ pub(in crate::scenario) fn validate_no_publication(
     for root in reviewed_output_roots {
         let root = validate_output_root(root)?;
         if before.contains_root(root) || after.contains_root(root) {
-            return Err(format!(
-                "rejected package operation retained publication root `{root}`"
-            ));
+            return Err(format!("rejected package operation retained publication root `{root}`"));
         }
     }
     Ok(observed)
@@ -211,10 +192,7 @@ fn collect_project_tree(
         let metadata = fs::symlink_metadata(&path)
             .map_err(|error| format!("inspect package project path {}: {error}", path.display()))?;
         if metadata.file_type().is_symlink() {
-            return Err(format!(
-                "package project tree contains symlink {}",
-                path.display()
-            ));
+            return Err(format!("package project tree contains symlink {}", path.display()));
         }
         let relative = normalized_relative(root, &path)?;
         if metadata.is_dir() {
@@ -248,11 +226,7 @@ fn collect_project_tree(
     Ok(())
 }
 
-fn insert_tree_entry(
-    snapshot: &mut ProjectTreeSnapshot,
-    path: String,
-    entry: ProjectTreeEntry,
-) -> Result<(), String> {
+fn insert_tree_entry(snapshot: &mut ProjectTreeSnapshot, path: String, entry: ProjectTreeEntry) -> Result<(), String> {
     if snapshot.entries.insert(path.clone(), entry).is_some() {
         return Err(format!("package project tree repeats path `{path}`"));
     }
@@ -260,13 +234,9 @@ fn insert_tree_entry(
 }
 
 fn normalized_relative(root: &Path, path: &Path) -> Result<String, String> {
-    let relative = path.strip_prefix(root).map_err(|_| {
-        format!(
-            "package project path {} escapes {}",
-            path.display(),
-            root.display()
-        )
-    })?;
+    let relative = path
+        .strip_prefix(root)
+        .map_err(|_| format!("package project path {} escapes {}", path.display(), root.display()))?;
     let mut parts = Vec::new();
     for component in relative.components() {
         let Component::Normal(part) = component else {
@@ -277,9 +247,7 @@ fn normalized_relative(root: &Path, path: &Path) -> Result<String, String> {
         };
         parts.push(
             part.to_str()
-                .ok_or_else(|| {
-                    format!("package project path {} is not valid UTF-8", path.display())
-                })?
+                .ok_or_else(|| format!("package project path {} is not valid UTF-8", path.display()))?
                 .to_owned(),
         );
     }
@@ -291,9 +259,7 @@ fn normalized_relative(root: &Path, path: &Path) -> Result<String, String> {
 
 fn validate_output_root(root: &str) -> Result<&str, String> {
     if root.is_empty() || root.contains('/') || root.contains('\\') || root == "." || root == ".." {
-        return Err(format!(
-            "reviewed publication root `{root}` is not one top-level path"
-        ));
+        return Err(format!("reviewed publication root `{root}` is not one top-level path"));
     }
     Ok(root)
 }

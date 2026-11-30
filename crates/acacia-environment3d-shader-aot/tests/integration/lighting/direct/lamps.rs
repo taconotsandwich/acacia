@@ -86,8 +86,7 @@ impl Lamp {
             shape,
             position: self.transform.position.as_dvec3(),
             rotation: self.transform.rotation.as_dquat(),
-            radiance: self.color.as_dvec3() * f64::from(POWER)
-                / (std::f64::consts::PI * shape.area()),
+            radiance: self.color.as_dvec3() * f64::from(POWER) / (std::f64::consts::PI * shape.area()),
         }
     }
 }

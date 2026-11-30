@@ -1,8 +1,7 @@
 use crate::bus_graph::BorrowedBusGraph;
 use crate::spatial_voice::{BorrowedSpatialVoice, RecordedSpatialVoice};
 use crate::{
-    RecordedBusGraph, RecordedPreparedVoice, graph_replay::ReplayContext,
-    transition_voice::BorrowedPreparedVoice,
+    RecordedBusGraph, RecordedPreparedVoice, graph_replay::ReplayContext, transition_voice::BorrowedPreparedVoice,
 };
 use acacia_audio_capture_api::AudioCommandApplication;
 use acacia_audio_core::{AudioError, BusId, RenderLimits, SpeakerLayout};
@@ -60,9 +59,7 @@ pub struct RecordedMixerState<
 }
 
 impl<D> crate::MixerCheckpoint<D> {
-    pub(crate) fn voices(
-        &self,
-    ) -> impl Iterator<Item = &RecordedPreparedVoice<crate::RecordedPlayback<D>>> {
+    pub(crate) fn voices(&self) -> impl Iterator<Item = &RecordedPreparedVoice<crate::RecordedPlayback<D>>> {
         self.active
             .iter()
             .chain(&self.scheduled)
@@ -173,47 +170,36 @@ pub(crate) fn restore_checkpoint(
         mixer.render_scratch.memory(),
     )?;
     let mut used_groups = std::collections::BTreeSet::new();
-    let graph = state
-        .graph
-        .prepare(&mut context.analyzers, &mut context.schedule)?;
+    let graph = state.graph.prepare(&mut context.analyzers, &mut context.schedule)?;
     if !graph.buses.iter().any(|bus| bus.id == state.master_id) {
         return Err(invalid());
     }
-    let zones = crate::RecordedMixerCommand::SetReverbZones {
-        zones: state.reverb,
-    }
-    .prepare(&mut context.analyzers, &mut context.schedule)?;
+    let zones = crate::RecordedMixerCommand::SetReverbZones { zones: state.reverb }
+        .prepare(&mut context.analyzers, &mut context.schedule)?;
     let acacia_audio_mixer::AudioCommand::SetReverbZones(reverb) = zones else {
         unreachable!("reverb preparation");
     };
-    let mut restore =
-        |saved: Option<RecordedMixerVoice>| -> Result<Option<ActiveVoice>, AudioError> {
-            saved
-                .map(|saved| {
-                    let mut voice =
-                        saved
-                            .voice
-                            .prepare(&state.layout, state.sample_rate, context)?;
-                    voice.physical_slot = saved.physical_slot;
-                    if let Some(id) = saved.group_start {
-                        let gate = groups.get(&id).ok_or_else(invalid)?;
-                        used_groups.insert(id);
-                        voice.group_start = Some(Arc::clone(gate));
-                    }
-                    Ok(voice)
-                })
-                .transpose()
-        };
+    let mut restore = |saved: Option<RecordedMixerVoice>| -> Result<Option<ActiveVoice>, AudioError> {
+        saved
+            .map(|saved| {
+                let mut voice = saved.voice.prepare(&state.layout, state.sample_rate, context)?;
+                voice.physical_slot = saved.physical_slot;
+                if let Some(id) = saved.group_start {
+                    let gate = groups.get(&id).ok_or_else(invalid)?;
+                    used_groups.insert(id);
+                    voice.group_start = Some(Arc::clone(gate));
+                }
+                Ok(voice)
+            })
+            .transpose()
+    };
     let mut active = Vec::with_capacity(state.active.len());
     for saved in state.active {
         active.push(restore(saved)?);
     }
     let mut scheduled = Vec::with_capacity(state.scheduled.len());
     for saved in state.scheduled {
-        scheduled.push(
-            restore(saved)?
-                .map(|voice| acacia_audio_mixer::mixer::voice_table::ScheduledVoice { voice }),
-        );
+        scheduled.push(restore(saved)?.map(|voice| acacia_audio_mixer::mixer::voice_table::ScheduledVoice { voice }));
     }
     let mut pending = 0;
     for transition in state.transitions.iter().flatten() {
@@ -233,13 +219,7 @@ pub(crate) fn restore_checkpoint(
         .map(|transition| {
             transition
                 .map(|transition| {
-                    transition.prepare_checkpoint(
-                        &groups,
-                        &mut used_groups,
-                        &state.layout,
-                        state.sample_rate,
-                        context,
-                    )
+                    transition.prepare_checkpoint(&groups, &mut used_groups, &state.layout, state.sample_rate, context)
                 })
                 .transpose()
         })
@@ -251,21 +231,14 @@ pub(crate) fn restore_checkpoint(
     let mut saved_spatial = state.spatial.into_iter();
     let memory = mixer.render_scratch.memory();
     let spatial = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(count, memory, |_| {
-        saved_spatial
-            .next()
-            .expect("validated spatial slots")
-            .map_or_else(
-                || SpatialVoiceState::new(state.spatializer, state.sample_rate, memory),
-                |saved| saved.prepare(state.spatializer, state.sample_rate, memory),
-            )
+        saved_spatial.next().expect("validated spatial slots").map_or_else(
+            || SpatialVoiceState::new(state.spatializer, state.sample_rate, memory),
+            |saved| saved.prepare(state.spatializer, state.sample_rate, memory),
+        )
     })?;
     let compensation = state
         .compensation
-        .map(|snapshot| {
-            acacia_audio_mixer::mixer::compensation::LatencyCompensation::from_snapshot(
-                &snapshot, memory,
-            )
-        })
+        .map(|snapshot| acacia_audio_mixer::mixer::compensation::LatencyCompensation::from_snapshot(&snapshot, memory))
         .transpose()?;
     let reflections = state
         .reflections
@@ -275,9 +248,7 @@ pub(crate) fn restore_checkpoint(
     mixer.compensation = compensation;
     mixer.reverb_zones = reverb;
     mixer.active_voices.restore_slots(active, active_storage);
-    mixer
-        .scheduled_voices
-        .restore_slots(scheduled, scheduled_storage);
+    mixer.scheduled_voices.restore_slots(scheduled, scheduled_storage);
     mixer.spatial_voices = spatial;
     mixer.reflections = reflections.map(Box::new);
     mixer.transitions = transitions;

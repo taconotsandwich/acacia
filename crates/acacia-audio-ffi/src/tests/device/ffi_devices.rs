@@ -7,10 +7,9 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use crate::device::{
-    FFI_ERROR_BOOL, acacia_audio_devices_count, acacia_audio_devices_get,
-    acacia_audio_devices_get_generation, acacia_audio_devices_get_id,
-    acacia_audio_devices_get_name, acacia_audio_devices_is_watching, acacia_audio_devices_refresh,
-    acacia_audio_devices_unwatch, acacia_audio_devices_watch,
+    FFI_ERROR_BOOL, acacia_audio_devices_count, acacia_audio_devices_get, acacia_audio_devices_get_generation,
+    acacia_audio_devices_get_id, acacia_audio_devices_get_name, acacia_audio_devices_is_watching,
+    acacia_audio_devices_refresh, acacia_audio_devices_unwatch, acacia_audio_devices_watch,
 };
 use acacia_audio_io::{AudioDeviceInfo, AudioDeviceKind, AudioDevices};
 
@@ -124,18 +123,9 @@ fn device_backend_crosses_the_abi_independently_of_its_direction() {
             sample_rate: 0,
             backend: 255,
         };
-        assert_eq!(
-            acacia_audio_devices_get(0, Out::from(&mut value)),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            value.backend,
-            acacia_audio_mixer::backend::AudioBackend::WebAudio as u8
-        );
-        assert_eq!(
-            (value.kind, value.channels, value.sample_rate),
-            (0, 1, 48_000)
-        );
+        assert_eq!(acacia_audio_devices_get(0, Out::from(&mut value)), StatusCode::Ok);
+        assert_eq!(value.backend, acacia_audio_mixer::backend::AudioBackend::WebAudio as u8);
+        assert_eq!((value.kind, value.channels, value.sample_rate), (0, 1, 48_000));
     })
     .expect("no world is bound");
 }
@@ -157,10 +147,7 @@ fn the_list_crosses_by_index_with_kinds_defaults_formats_and_text() {
         assert_eq!(info(3), Ok((1, 1, 2, 48_000)));
         assert_eq!(text(acacia_audio_devices_get_id, 1), "core:duplex");
         assert_eq!(text(acacia_audio_devices_get_id, 2), "core:duplex");
-        assert_eq!(
-            text(acacia_audio_devices_get_name, 1),
-            "Scarlett 2i2 (ünïcode)"
-        );
+        assert_eq!(text(acacia_audio_devices_get_name, 1), "Scarlett 2i2 (ünïcode)");
         assert_eq!(text(acacia_audio_devices_get_name, 3), "Speakers");
 
         // A short buffer learns the length and stays untouched.
@@ -181,10 +168,7 @@ fn the_list_crosses_by_index_with_kinds_defaults_formats_and_text() {
             unsafe { acacia_audio_devices_get_name(4, null_mut(), 0) },
             -1
         );
-        assert_eq!(
-            acacia_audio_devices_get(0, Out::null()),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_devices_get(0, Out::null()), StatusCode::InvalidArgument);
         assert_eq!(
             acacia_audio_devices_get_generation(Out::null()),
             StatusCode::InvalidArgument

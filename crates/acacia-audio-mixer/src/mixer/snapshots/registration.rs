@@ -29,13 +29,7 @@ impl Snapshots {
             .is_some_and(|active| active.audible(sample))
     }
 
-    pub fn activate(
-        &mut self,
-        name: &str,
-        sample: u64,
-        rate: u32,
-        fade: Fade,
-    ) -> Result<(), AudioError> {
+    pub fn activate(&mut self, name: &str, sample: u64, rate: u32, fade: Fade) -> Result<(), AudioError> {
         let data = self
             .definitions
             .iter()
@@ -129,26 +123,14 @@ impl SnapshotActivation {
             match self.owners.binary_search_by_key(&owner, |(id, _)| *id) {
                 Ok(index) => {
                     let claim = &mut self.owners[index].1;
-                    *claim = SnapshotClaim::new(
-                        claim.ramp.weight_at(sample),
-                        intensity,
-                        start_at,
-                        rate,
-                        fade,
-                    );
+                    *claim = SnapshotClaim::new(claim.ramp.weight_at(sample), intensity, start_at, rate, fade);
                 }
                 Err(index) => self.owners.try_insert_with(index, memory, || {
-                    Ok((
-                        owner,
-                        SnapshotClaim::new(0.0, intensity, start_at, rate, fade),
-                    ))
+                    Ok((owner, SnapshotClaim::new(0.0, intensity, start_at, rate, fade)))
                 })?,
             }
         } else {
-            let from = self
-                .manual
-                .as_ref()
-                .map_or(0.0, |claim| claim.ramp.weight_at(sample));
+            let from = self.manual.as_ref().map_or(0.0, |claim| claim.ramp.weight_at(sample));
             self.manual = Some(SnapshotClaim::new(from, 1.0, start_at, rate, fade));
         }
         Ok(())

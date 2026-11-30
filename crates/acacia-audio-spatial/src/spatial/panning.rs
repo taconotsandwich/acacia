@@ -14,12 +14,7 @@ pub fn constant_power_pan(angle: f32) -> (f32, f32) {
 
 /// Compute pan angle from source position relative to listener.
 /// Returns angle in [-PI/2, PI/2] where negative is left, positive is right.
-pub fn compute_pan_angle(
-    source_pos: Vec3,
-    listener_pos: Vec3,
-    listener_forward: Vec3,
-    listener_up: Vec3,
-) -> f32 {
+pub fn compute_pan_angle(source_pos: Vec3, listener_pos: Vec3, listener_forward: Vec3, listener_up: Vec3) -> f32 {
     let to_source = source_pos - listener_pos;
     let distance = to_source.length();
     if distance < 1e-6 {

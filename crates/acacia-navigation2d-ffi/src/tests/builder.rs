@@ -58,31 +58,12 @@ fn builder_rejects_bad_inputs_and_reports_missing_world() {
     let points = square(0.0, 12.0);
     // SAFETY: every call reads within the four-element array.
     unsafe {
-        assert!(!acacia_nav2d_builder_add_outline(
-            handle,
-            points.as_ptr(),
-            4,
-            64
-        ));
-        assert!(!acacia_nav2d_builder_add_obstacle_polygon(
-            handle,
-            points.as_ptr(),
-            2
-        ));
-        assert!(!acacia_nav2d_builder_add_obstacle_polyline(
-            handle,
-            points.as_ptr(),
-            1
-        ));
+        assert!(!acacia_nav2d_builder_add_outline(handle, points.as_ptr(), 4, 64));
+        assert!(!acacia_nav2d_builder_add_obstacle_polygon(handle, points.as_ptr(), 2));
+        assert!(!acacia_nav2d_builder_add_obstacle_polyline(handle, points.as_ptr(), 1));
     }
-    assert!(!acacia_nav2d_builder_add_obstacle_circle(
-        handle,
-        ORIGIN,
-        f32::NAN
-    ));
-    assert!(!acacia_nav2d_builder_add_obstacle_box(
-        handle, ORIGIN, ORIGIN, 0.0
-    ));
+    assert!(!acacia_nav2d_builder_add_obstacle_circle(handle, ORIGIN, f32::NAN));
+    assert!(!acacia_nav2d_builder_add_obstacle_box(handle, ORIGIN, ORIGIN, 0.0));
     outline(handle, 0);
     assert_eq!(
         acacia_nav2d_builder_bake(handle, SETTINGS, 0),
@@ -127,26 +108,15 @@ fn builder_bakes_each_obstacle_input_using_configured_agent_radius_and_area_cost
     let edge = [ffi_vec2(5.0, 0.0), ffi_vec2(5.0, 12.0)];
     // SAFETY: both arrays have their declared readable lengths.
     unsafe {
-        assert!(acacia_nav2d_builder_add_obstacle_polygon(
-            handle,
-            polygon.as_ptr(),
-            4
-        ));
-        assert!(acacia_nav2d_builder_add_obstacle_polyline(
-            handle,
-            edge.as_ptr(),
-            2
-        ));
+        assert!(acacia_nav2d_builder_add_obstacle_polygon(handle, polygon.as_ptr(), 4));
+        assert!(acacia_nav2d_builder_add_obstacle_polyline(handle, edge.as_ptr(), 2));
     }
     enter_world(&mut world, |scope| {
         assert_eq!(
             acacia_nav2d_builder_bake(handle, SETTINGS, 0),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_nav2d_builder_bake(handle, SETTINGS, 7),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_nav2d_builder_bake(handle, SETTINGS, 7), StatusCode::Ok);
         scope.with_mut(|world| {
             let nav = world.resource::<NavigationWorld2D>();
             let query = nav.get_query(7).unwrap();
@@ -179,12 +149,7 @@ fn builder_bakes_each_obstacle_input_using_configured_agent_radius_and_area_cost
             ),
             StatusCode::InvalidArgument
         );
-        scope.with_mut(|world| {
-            assert_eq!(
-                world.resource::<NavigationWorld2D>().navmesh_generation(7),
-                1
-            )
-        });
+        scope.with_mut(|world| assert_eq!(world.resource::<NavigationWorld2D>().navmesh_generation(7), 1));
     })
     .unwrap();
     assert!(acacia_nav2d_builder_destroy(handle));
@@ -211,40 +176,22 @@ fn rooted_sources_and_scene_bake_load_the_world_and_reject_dead_roots() {
     let handle = acacia_nav2d_builder_create();
     enter_world(&mut world, |scope| {
         let root = acacia_scripting_core::ffi::access::ffi_entity(root);
-        assert_eq!(
-            acacia_nav2d_builder_add_sources(handle, root),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_nav2d_builder_bake(handle, SETTINGS, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_nav2d_builder_add_sources(handle, root), StatusCode::Ok);
+        assert_eq!(acacia_nav2d_builder_bake(handle, SETTINGS, 0), StatusCode::Ok);
         assert_eq!(acacia_nav2d_bake_scene(0), StatusCode::Ok);
         scope.with_mut(|world| {
             let nav = world.resource::<NavigationWorld2D>();
             assert_eq!(nav.navmesh_generation(0), 2);
             let mesh = nav.get_query(0).unwrap().navmesh();
             assert_eq!(mesh.bounds(), (Vec2::splat(0.5), Vec2::splat(11.5)));
-            assert!(
-                mesh.polygons()
-                    .iter()
-                    .all(|polygon| polygon.vertex_indices.len() <= 3)
-            );
+            assert!(mesh.polygons().iter().all(|polygon| polygon.vertex_indices.len() <= 3));
         });
         scope.with_mut(|world| {
             world.despawn(acacia_core::Entity::from(root));
         });
-        assert_eq!(
-            acacia_nav2d_builder_add_sources(handle, root),
-            StatusCode::EntityDead
-        );
+        assert_eq!(acacia_nav2d_builder_add_sources(handle, root), StatusCode::EntityDead);
         assert_eq!(acacia_nav2d_bake_scene(0), StatusCode::InvalidArgument);
-        scope.with_mut(|world| {
-            assert_eq!(
-                world.resource::<NavigationWorld2D>().navmesh_generation(0),
-                2
-            )
-        });
+        scope.with_mut(|world| assert_eq!(world.resource::<NavigationWorld2D>().navmesh_generation(0), 2));
     })
     .unwrap();
     assert!(acacia_nav2d_builder_destroy(handle));

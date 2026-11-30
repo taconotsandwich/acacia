@@ -6,22 +6,18 @@ use super::console::ConsoleEntry;
 use super::field_path::default_value_for_type;
 use super::field_values::invalid_component_input;
 use super::node_instance_overrides::{
-    prune_overrides, remove_override_owner, remove_override_refs, set_override_owner_removed,
-    set_override_owner_table, set_override_refs, v1_override_delta,
+    prune_overrides, remove_override_owner, remove_override_refs, set_override_owner_removed, set_override_owner_table,
+    set_override_refs, v1_override_delta,
 };
 use super::node_instances::ExpansionMeta;
 use super::requirements::with_requirements;
 use super::{
-    EditorState, EditorStateError, Node, NodeDimension, component_attaches_to,
-    component_dimension_label, dimension_label,
+    EditorState, EditorStateError, Node, NodeDimension, component_attaches_to, component_dimension_label,
+    dimension_label,
 };
 
 impl EditorState {
-    pub fn attach_component_to_node(
-        &mut self,
-        node_id: &str,
-        component: &str,
-    ) -> Result<(), EditorStateError> {
+    pub fn attach_component_to_node(&mut self, node_id: &str, component: &str) -> Result<(), EditorStateError> {
         let descriptor = self
             .find_component_descriptor(component)
             .cloned()
@@ -29,11 +25,7 @@ impl EditorState {
         // A node instance's root and members are expanded from its source, so
         // what they hold is the source's node with the instance's overrides.
         let instance = self.expansion.contains_key(node_id);
-        let nodes = if instance {
-            &self.expanded_nodes
-        } else {
-            &self.nodes
-        };
+        let nodes = if instance { &self.expanded_nodes } else { &self.nodes };
         let Some(node) = nodes.iter().find(|node| node.id == node_id).cloned() else {
             self.console_entries.push(ConsoleEntry::warn(
                 format!("Node '{node_id}' no longer exists."),
@@ -142,8 +134,7 @@ impl EditorState {
             .iter()
             .position(|node| node.id == meta.instance_root_id)
             .ok_or_else(|| EditorStateError::InvalidNodeId(meta.instance_root_id.clone()))?;
-        let mut overrides =
-            v1_override_delta(nodes[root].overrides.as_ref(), &meta.instance_root_id)?;
+        let mut overrides = v1_override_delta(nodes[root].overrides.as_ref(), &meta.instance_root_id)?;
         let sections = [
             (
                 "components",
@@ -179,12 +170,7 @@ impl EditorState {
                 remove_override_refs(&mut overrides, key);
             } else {
                 let refs = acacia_binary::to_value(&after.refs).map_err(|error| {
-                    invalid_component_input(
-                        owner,
-                        "",
-                        "",
-                        format!("serialized-reference override: {error}"),
-                    )
+                    invalid_component_input(owner, "", "", format!("serialized-reference override: {error}"))
                 })?;
                 set_override_refs(&mut overrides, key, refs);
             }
@@ -193,11 +179,7 @@ impl EditorState {
         Ok((root, (!overrides.is_empty()).then_some(overrides)))
     }
 
-    pub fn remove_component_from_node(
-        &mut self,
-        node_id: &str,
-        component: &str,
-    ) -> Result<(), EditorStateError> {
+    pub fn remove_component_from_node(&mut self, node_id: &str, component: &str) -> Result<(), EditorStateError> {
         let descriptor = self
             .find_component_descriptor(component)
             .cloned()
@@ -238,11 +220,7 @@ impl EditorState {
         Ok(())
     }
 
-    pub fn reset_component_on_node(
-        &mut self,
-        node_id: &str,
-        component: &str,
-    ) -> Result<(), EditorStateError> {
+    pub fn reset_component_on_node(&mut self, node_id: &str, component: &str) -> Result<(), EditorStateError> {
         let descriptor = self
             .find_component_descriptor(component)
             .cloned()
@@ -253,11 +231,7 @@ impl EditorState {
                 .entry(field.name.clone())
                 .or_insert_with(|| default_value_for_type(&field.ty));
         }
-        if self.try_reset_instance_component_with_reference_graph(
-            node_id,
-            &descriptor.name,
-            instance_reset,
-        )? {
+        if self.try_reset_instance_component_with_reference_graph(node_id, &descriptor.name, instance_reset)? {
             return Ok(());
         }
         let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
@@ -268,9 +242,7 @@ impl EditorState {
             return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
         if !self.nodes[index].components.contains_key(&descriptor.name) {
-            return Err(EditorStateError::ComponentNotAttached(
-                descriptor.name.clone(),
-            ));
+            return Err(EditorStateError::ComponentNotAttached(descriptor.name.clone()));
         }
 
         let mut next_node = self.nodes[index].clone();

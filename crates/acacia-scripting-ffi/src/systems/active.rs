@@ -3,9 +3,7 @@ use acacia_ecs::world::World;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
 
-use crate::lifecycle_graph::{
-    ManagedLifecycleEvent, ManagedLifecycleEventWave, dispatch_lifecycle_event_waves,
-};
+use crate::lifecycle_graph::{ManagedLifecycleEvent, ManagedLifecycleEventWave, dispatch_lifecycle_event_waves};
 
 use super::index::{ScriptDispatchIndex, ensure_dispatch_index};
 use super::sequential::run_script_dispatch_scope;
@@ -15,9 +13,7 @@ pub fn dispatch_active_transitions(world: &mut World) {
     if !ensure_dispatch_index(world) {
         return;
     }
-    let mut scratch = world
-        .remove_resource::<ScriptDispatchScratch>()
-        .unwrap_or_default();
+    let mut scratch = world.remove_resource::<ScriptDispatchScratch>().unwrap_or_default();
     scratch.transitions.clear();
     let mut index = world.remove_resource::<ScriptDispatchIndex>().unwrap();
     index.capture_activity_changes(world);
@@ -29,9 +25,7 @@ pub fn dispatch_active_transitions(world: &mut World) {
         return;
     }
     let mut events = Vec::with_capacity(scratch.transitions.len());
-    for (attachment, gc_handle, entity_bits, script_type_id, _callback_mask, active) in
-        scratch.transitions.drain(..)
-    {
+    for (attachment, gc_handle, entity_bits, script_type_id, _callback_mask, active) in scratch.transitions.drain(..) {
         let current_attachment = world
             .get_resource::<acacia_scripting_core::ManagedScriptStore>()
             .is_some_and(|store| {
@@ -79,10 +73,7 @@ impl Resource for ScriptActivityObserverInstalled {}
 /// managed dispatch still holds the world leaves them to the next
 /// `script_active_transitions` pass.
 pub fn install_script_activity_observer(world: &mut World) {
-    if world
-        .get_resource::<ScriptActivityObserverInstalled>()
-        .is_some()
-    {
+    if world.get_resource::<ScriptActivityObserverInstalled>().is_some() {
         return;
     }
     script_commands::register_activity_observer(world, |world, _root| {

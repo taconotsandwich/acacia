@@ -16,8 +16,8 @@ mod compression;
 pub mod streaming;
 mod tracks;
 pub use compression::{
-    ClipCompressionError, ClipCompressionSettings, MorphTrackKey, ResolvedClipCompression,
-    RootMotionErrorBounds, TransformErrorBounds,
+    ClipCompressionError, ClipCompressionSettings, MorphTrackKey, ResolvedClipCompression, RootMotionErrorBounds,
+    TransformErrorBounds,
 };
 pub use streaming::{ClipStreamError, ClipTrackStorage};
 pub use tracks::ClipTracks;
@@ -103,13 +103,7 @@ impl RootMotionTrack {
     /// When the playback crosses a loop boundary (`curr_time < prev_time` in
     /// `LoopMode::Loop`), the delta is accumulated across the boundary using the
     /// cumulative values at the start and end of the clip.
-    pub fn compute_delta(
-        &self,
-        prev_time: f32,
-        curr_time: f32,
-        duration: f32,
-        loop_mode: LoopMode,
-    ) -> (Vec3, Quat) {
+    pub fn compute_delta(&self, prev_time: f32, curr_time: f32, duration: f32, loop_mode: LoopMode) -> (Vec3, Quat) {
         if duration <= 0.0 {
             return (Vec3::ZERO, Quat::IDENTITY);
         }
@@ -152,12 +146,7 @@ impl RootMotionTrack {
     ///
     /// Unlike [`compute_delta`], this preserves whole-loop displacement when
     /// both wrapped times are identical, such as `0.0 -> duration`.
-    pub fn compute_delta_raw_loop(
-        &self,
-        prev_raw_time: f32,
-        curr_raw_time: f32,
-        duration: f32,
-    ) -> (Vec3, Quat) {
+    pub fn compute_delta_raw_loop(&self, prev_raw_time: f32, curr_raw_time: f32, duration: f32) -> (Vec3, Quat) {
         if duration <= 0.0 {
             return (Vec3::ZERO, Quat::IDENTITY);
         }
@@ -223,10 +212,7 @@ impl RootMotionTransform {
 }
 
 fn repeat_transform(translation: Vec3, rotation: Quat, count: i64) -> RootMotionTransform {
-    let transform = RootMotionTransform {
-        translation,
-        rotation,
-    };
+    let transform = RootMotionTransform { translation, rotation };
     if count < 0 {
         return repeat_transform_positive(transform.inverse(), count.unsigned_abs());
     }
@@ -275,8 +261,8 @@ impl AssetLoader for AnimationClipLoader3D {
     type Asset = AnimationClip3D;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AnimationClip3D, AssetError> {
-        let clip: AnimationClip3D = crate::asset_codec::decode(bytes)
-            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        let clip: AnimationClip3D =
+            crate::asset_codec::decode(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))?;
         clip.validate_tracks()
             .map_err(|err| AssetError::Deserialize(err.to_string()))?;
         Ok(clip)
@@ -288,11 +274,7 @@ impl AssetLoader for AnimationClipLoader3D {
 }
 
 impl AnimationClip3D {
-    pub fn root_motion_delta(
-        &self,
-        previous: f32,
-        cursor: f32,
-    ) -> crate::root_motion::RootMotionDelta {
+    pub fn root_motion_delta(&self, previous: f32, cursor: f32) -> crate::root_motion::RootMotionDelta {
         let Some(root) = &self.root_motion else {
             return crate::root_motion::RootMotionDelta::default();
         };
@@ -306,10 +288,7 @@ impl AnimationClip3D {
                 self.loop_mode,
             )
         };
-        crate::root_motion::RootMotionDelta {
-            translation,
-            rotation,
-        }
+        crate::root_motion::RootMotionDelta { translation, rotation }
     }
 
     /// Create a new empty animation clip.
@@ -350,12 +329,7 @@ impl AnimationClip3D {
     /// and written to `output.transforms[bone_index]`. Bones without a
     /// corresponding track are left unchanged, allowing callers to pre-fill the
     /// buffer with a rest pose or a previous layer's output.
-    pub fn sample(
-        &self,
-        time: f32,
-        skeleton: &Skeleton,
-        output: &mut PoseBuffer,
-    ) -> Result<(), ClipStreamError> {
+    pub fn sample(&self, time: f32, skeleton: &Skeleton, output: &mut PoseBuffer) -> Result<(), ClipStreamError> {
         let t = self.wrap_time(time);
         self.tracks.resident()?.sample(t, skeleton, output);
         Ok(())
@@ -363,9 +337,7 @@ impl AnimationClip3D {
 
     pub(crate) fn validate_tracks(&self) -> Result<(), ClipStreamError> {
         if self.magic != 0x414e_434c || self.version != 2 {
-            return Err(ClipStreamError::Invalid(
-                "unsupported animation clip header".into(),
-            ));
+            return Err(ClipStreamError::Invalid("unsupported animation clip header".into()));
         }
         if !self.duration.is_finite() || self.duration < 0.0 {
             return Err(ClipStreamError::Invalid("invalid clip duration".into()));

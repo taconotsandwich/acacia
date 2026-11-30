@@ -1,9 +1,6 @@
 /// Run a bundle command; the player builds take `overrides`, the user
 /// overrides the entry point read.
-pub fn cmd_bundle(
-    mut args: Vec<String>,
-    overrides: acacia_build::EnvOverrides,
-) -> Result<(), String> {
+pub fn cmd_bundle(mut args: Vec<String>, overrides: acacia_build::EnvOverrides) -> Result<(), String> {
     while args.first().is_some_and(|arg| arg == "--") {
         args.remove(0);
     }

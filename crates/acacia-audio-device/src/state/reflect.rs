@@ -42,10 +42,7 @@ impl AudioState {
     }
 
     /// Takes effect on the next room update.
-    pub fn set_reflection_settings(
-        &mut self,
-        settings: AudioReflectSettings,
-    ) -> Result<(), AudioError> {
+    pub fn set_reflection_settings(&mut self, settings: AudioReflectSettings) -> Result<(), AudioError> {
         settings.validate()?;
         self.lanes.reflect.settings = settings;
         Ok(())
@@ -60,11 +57,7 @@ impl AudioState {
     /// The taps the last update published for this voice, each with where it
     /// seems to come from relative to the voice.
     pub fn voice_reflections(&self, voice: VoiceId) -> &[VoiceTap] {
-        self.lanes
-            .reflect
-            .published
-            .get(&voice)
-            .map_or(&[], |taps| taps)
+        self.lanes.reflect.published.get(&voice).map_or(&[], |taps| taps)
     }
 }
 
@@ -93,11 +86,7 @@ impl AudioState {
     /// taps to render. Storage is built here and sent ahead of the taps that
     /// need it, so the mixer never sizes anything. What a full queue refuses is
     /// still different next update, and goes again then.
-    pub(crate) fn publish_voice_taps(
-        &mut self,
-        desired: HashMap<VoiceId, Box<[VoiceTap]>>,
-        issues: &mut Vec<String>,
-    ) {
+    pub(crate) fn publish_voice_taps(&mut self, desired: HashMap<VoiceId, Box<[VoiceTap]>>, issues: &mut Vec<String>) {
         if !desired.is_empty() && !self.prepare_reflection_storage(&desired, issues) {
             return;
         }
@@ -159,11 +148,7 @@ impl AudioState {
         let demand = ReflectionLimits {
             slots: physical,
             // Every voice the mixer can hold, and as many it has yet to retire.
-            entries: self
-                .runtime_config
-                .virtual_voices
-                .max(physical)
-                .saturating_mul(4),
+            entries: self.runtime_config.virtual_voices.max(physical).saturating_mul(4),
             delay_frames,
             taps: (taps as u32).max(4).saturating_mul(2),
             max_frames: self.runtime_config.buffer_size.max(1),

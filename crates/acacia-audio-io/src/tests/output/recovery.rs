@@ -15,10 +15,7 @@ fn format() -> AudioOutputFormat {
 
 #[test]
 fn recovery_defaults_to_the_requested_backend_when_a_device_disappears() {
-    for selected in [
-        None,
-        Some(acacia_audio_mixer::backend::AudioBackend::Wasapi),
-    ] {
+    for selected in [None, Some(acacia_audio_mixer::backend::AudioBackend::Wasapi)] {
         let config = AudioConfig {
             output_backend: selected,
             output_device: Some("wasapi:missing".into()),
@@ -43,10 +40,7 @@ fn recovery_defaults_to_the_requested_backend_when_a_device_disappears() {
         })
         .unwrap();
         assert_eq!(attempts, 2);
-        assert_eq!(
-            output.format.backend,
-            acacia_audio_mixer::backend::AudioBackend::Wasapi
-        );
+        assert_eq!(output.format.backend, acacia_audio_mixer::backend::AudioBackend::Wasapi);
     }
 }
 
@@ -112,23 +106,15 @@ fn recovery_reports_both_failures_and_never_retries_the_default_twice() {
 #[ignore = "requires a real default audio output device; injects device failure"]
 fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voice() {
     let config = AudioConfig {
-        output_backend: Some(
-            acacia_audio_mixer::backend::AudioBackend::from_host(cpal::default_host().id())
-                .unwrap(),
-        ),
+        output_backend: Some(acacia_audio_mixer::backend::AudioBackend::from_host(cpal::default_host().id()).unwrap()),
         buffer_size: 256,
         physical_voices: 2,
         ..Default::default()
     };
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
-    let (owner, resources) = OutputLifetime::open(
-        config.clone(),
-        AudioDiagnostics::default(),
-        control.clone(),
-        None,
-    )
-    .unwrap();
+    let (owner, resources) =
+        OutputLifetime::open(config.clone(), AudioDiagnostics::default(), control.clone(), None).unwrap();
     let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::default();
     resources
         .commands
@@ -165,21 +151,14 @@ fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voic
     // default fallback alive even when the manual device cannot open.
     assert!(owner.switch_device(&missing).is_err());
     let recovered = pending.try_recv().unwrap().unwrap();
-    eprintln!(
-        "backend recovery: {:?} -> {:?}",
-        resources.format, recovered.format
-    );
+    eprintln!("backend recovery: {:?} -> {:?}", resources.format, recovered.format);
     assert_eq!(Some(recovered.format.backend), config.output_backend);
     assert_eq!(recovered.device, None);
-    assert_eq!(
-        recovered.format.device_id,
-        resources.format.as_ref().unwrap().device_id
-    );
+    assert_eq!(recovered.format.device_id, resources.format.as_ref().unwrap().device_id);
     assert!(!owner.has_error());
 
     crate::workloads::wait::wait_until("recovery did not complete", None, || {
-        ((resources.clock.current_samples() > before) && (monitor.played_seconds() > played))
-            .then_some(())
+        ((resources.clock.current_samples() > before) && (monitor.played_seconds() > played)).then_some(())
     });
     assert_eq!(
         monitor.read().state,

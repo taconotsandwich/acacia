@@ -51,10 +51,7 @@ fn deserialize_thunk_applies_authored_fields() {
     let mut h2 = Holder::default();
     // SAFETY: live instance; `bad` is valid for its length.
     let status = (holder.deserialize())(&mut h2, &bad);
-    assert_eq!(
-        status,
-        acacia_script_rs::DeserializeStatus::FIELD_TYPE_MISMATCH
-    );
+    assert_eq!(status, acacia_script_rs::DeserializeStatus::FIELD_TYPE_MISMATCH);
 }
 
 #[test]
@@ -136,10 +133,7 @@ fn the_derive_deserializes_authored_lists() {
                 Value::Float(3.0),
             ])]),
         ),
-        (
-            "targets".to_string(),
-            Value::Array(vec![Value::String(id.to_string())]),
-        ),
+        ("targets".to_string(), Value::Array(vec![Value::String(id.to_string())])),
     ]))
     .unwrap();
     let mut c = Collector::default();
@@ -156,11 +150,7 @@ fn the_derive_deserializes_authored_lists() {
 
     // An authored empty array is a value in its own right, and a bad element is
     // a hard mismatch reported against its index.
-    let empty = encode_table(&Table::from([(
-        "tags".to_string(),
-        Value::Array(Vec::new()),
-    )]))
-    .unwrap();
+    let empty = encode_table(&Table::from([("tags".to_string(), Value::Array(Vec::new()))])).unwrap();
     let mut c2 = Collector::default();
     // SAFETY: live instance; `empty` is valid for its length.
     let status = (collector.deserialize())(&mut c2, &empty);
@@ -175,10 +165,7 @@ fn the_derive_deserializes_authored_lists() {
     let mut c3 = Collector::default();
     // SAFETY: live instance; `bad` is valid for its length.
     let status = (collector.deserialize())(&mut c3, &bad);
-    assert_eq!(
-        status,
-        acacia_script_rs::DeserializeStatus::FIELD_TYPE_MISMATCH
-    );
+    assert_eq!(status, acacia_script_rs::DeserializeStatus::FIELD_TYPE_MISMATCH);
 }
 
 #[test]

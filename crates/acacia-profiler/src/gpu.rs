@@ -31,10 +31,7 @@ impl GpuFrameTimings {
         valid_bits: Option<u32>,
         period_ns: f32,
     ) -> Option<Self> {
-        if timestamps.len() != labels.len().checked_mul(2)?
-            || !period_ns.is_finite()
-            || period_ns <= 0.0
-        {
+        if timestamps.len() != labels.len().checked_mul(2)? || !period_ns.is_finite() || period_ns <= 0.0 {
             return None;
         }
         let passes = labels
@@ -43,16 +40,11 @@ impl GpuFrameTimings {
             .map(|(name, &[begin, end])| {
                 Some(GpuPassTiming {
                     name: name.clone(),
-                    duration_us: timestamp_delta(begin, end, valid_bits)? as f64
-                        * f64::from(period_ns)
-                        / 1000.0,
+                    duration_us: timestamp_delta(begin, end, valid_bits)? as f64 * f64::from(period_ns) / 1000.0,
                 })
             })
             .collect::<Option<Vec<_>>>()?;
-        Some(Self {
-            frame_number,
-            passes,
-        })
+        Some(Self { frame_number, passes })
     }
 }
 

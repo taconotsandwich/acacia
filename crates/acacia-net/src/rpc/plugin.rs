@@ -48,16 +48,12 @@ impl RpcPlugin {
     /// open the channels for server semantics (server reads `ServerRpc`s,
     /// sends `ClientRpc`s).
     pub fn server(_plugin: &NetPlugin) -> Self {
-        Self {
-            role: RpcRole::Server,
-        }
+        Self { role: RpcRole::Server }
     }
 
     /// Construct for the client side.
     pub fn client(_plugin: &NetPlugin) -> Self {
-        Self {
-            role: RpcRole::Client,
-        }
+        Self { role: RpcRole::Client }
     }
 
     pub fn role(&self) -> RpcRole {

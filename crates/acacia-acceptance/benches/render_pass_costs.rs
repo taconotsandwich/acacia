@@ -27,12 +27,7 @@ fn gpu_or_exit() -> GpuDevice {
 }
 
 /// Report the GPU time of the passes `selects` names as the time of each frame.
-fn time_passes(
-    bencher: &mut Bencher<'_>,
-    app: &mut App,
-    gpu: &GpuDevice,
-    selects: impl Fn(&str) -> bool,
-) {
+fn time_passes(bencher: &mut Bencher<'_>, app: &mut App, gpu: &GpuDevice, selects: impl Fn(&str) -> bool) {
     bencher.iter_custom(|frames| {
         let mut micros = 0.0;
         for _ in 0..frames {
@@ -85,13 +80,9 @@ fn benchmark_suite(c: &mut Criterion) {
             time_passes(b, &mut app, &gpu, is_deferred_lighting);
         });
         scenes::set_cascades(&mut app, light, false);
-        criterion_case!(
-            group,
-            "render-pass.directional-pcss.lighting-unshadowed",
-            |b| {
-                time_passes(b, &mut app, &gpu, is_deferred_lighting);
-            }
-        );
+        criterion_case!(group, "render-pass.directional-pcss.lighting-unshadowed", |b| {
+            time_passes(b, &mut app, &gpu, is_deferred_lighting);
+        });
     }
     {
         let (mut app, _) = scenes::shadow_scene(&gpu, true);
@@ -138,8 +129,7 @@ fn benchmark_suite(c: &mut Criterion) {
     }
     group.finish();
 
-    gpu.poll_and_destroy()
-        .expect("destroy benchmark GPU after completion");
+    gpu.poll_and_destroy().expect("destroy benchmark GPU after completion");
 }
 
 criterion_group!(benches, benchmark_suite);

@@ -6,12 +6,10 @@ pub mod world_view;
 /// it, for tools that target the camera in a host without its package.
 pub fn builtin_manifest_with_camera_3d() -> acacia_api_manifest::DescriptorManifest {
     let mut manifest = acacia_editor_manifest::build_builtin_manifest().unwrap();
-    manifest
-        .components
-        .push(acacia_api_desc::ComponentDescriptor::new(
-            acacia_api_desc::DescriptorKey::new("acacia.render3d.Camera3D").unwrap(),
-            "Camera3D",
-            acacia_api_desc::ComponentDimension::Requires3D,
-        ));
+    manifest.components.push(acacia_api_desc::ComponentDescriptor::new(
+        acacia_api_desc::DescriptorKey::new("acacia.render3d.Camera3D").unwrap(),
+        "Camera3D",
+        acacia_api_desc::ComponentDimension::Requires3D,
+    ));
     manifest
 }

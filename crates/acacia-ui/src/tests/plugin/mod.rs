@@ -5,16 +5,14 @@ use acacia_ecs::{Resource, World};
 use acacia_input::InputResource;
 use acacia_loader::Handle;
 use acacia_ui_api::{
-    UiActionBatch, UiActionCommand, UiActionCursor, UiActionId, UiActionPayloadData, UiEventId,
-    UiEventPhase, UiMessage, UiOptionValue,
+    UiActionBatch, UiActionCommand, UiActionCursor, UiActionId, UiActionPayloadData, UiEventId, UiEventPhase,
+    UiMessage, UiOptionValue,
 };
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 use acacia_ui_core::CompiledUiDocument;
 use acacia_ui_mount::action_stream::UiActionStream;
-use acacia_ui_mount::canvas::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount,
-};
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount};
 
 mod commands;
 mod render_only;
@@ -126,10 +124,7 @@ fn input_publishes_actions_before_gameplay_update() {
     // Frame 1 mounts and lays the canvas out; no pointer has moved yet.
     app.run_frame(FrameExecution::UpdateOnly);
     assert!(
-        app.world
-            .resource::<UiDocumentStore>()
-            .get(canvas)
-            .is_some(),
+        app.world.resource::<UiDocumentStore>().get(canvas).is_some(),
         "the canvas should mount on its first frame"
     );
 
@@ -199,11 +194,7 @@ fn actions_stay_readable_for_the_rest_of_the_producing_frame() {
         .find(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
         .expect("the authored data-action must publish its own command");
     assert_eq!(
-        command
-            .event
-            .payload
-            .data()
-            .expect("command payload decodes"),
+        command.event.payload.data().expect("command payload decodes"),
         UiActionPayloadData::Command(UiActionCommand {
             action: UiActionId::from_name("play"),
             argument: UiOptionValue::none(),
@@ -255,24 +246,14 @@ fn mount_published_after_update_is_readable_from_the_next_frame() {
 
     app.run_frame(FrameExecution::UpdateOnly);
     let stream = app.world.resource::<UiActionStream>();
-    assert!(
-        stream.frame() > mount_frame,
-        "a new frame is open by the second Update"
-    );
+    assert!(stream.frame() > mount_frame, "a new frame is open by the second Update");
     let bytes = stream
         .read(UiActionCursor::new(0), Some(canvas))
         .expect("a cursor inside the retained window reads");
     let message = UiMessage::parse(&bytes).expect("the batch is a well-formed message");
-    let batch = message
-        .root::<UiActionBatch>()
-        .expect("the root is an action batch");
-    assert!(
-        !batch.error.is_present(),
-        "an in-window read reports no error"
-    );
-    let events = message
-        .list(batch.events)
-        .expect("the batch names its events");
+    let batch = message.root::<UiActionBatch>().expect("the root is an action batch");
+    assert!(!batch.error.is_present(), "an in-window read reports no error");
+    let events = message.list(batch.events).expect("the batch names its events");
     assert!(
         events
             .iter()

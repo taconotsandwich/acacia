@@ -4,9 +4,8 @@ use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 
 use acacia_asset::{
-    AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
-    ImportAssetDependency, ImportManifest, ImportPrimaryInput, ImportSourceInput,
-    ImporterActionIdentity, ImporterCatalogEntry, hash_file,
+    AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency,
+    ImportManifest, ImportPrimaryInput, ImportSourceInput, ImporterActionIdentity, ImporterCatalogEntry, hash_file,
 };
 use acacia_core::AssetId;
 
@@ -20,11 +19,7 @@ pub(crate) fn validate_action_request(
     request: &ImportAnalyzeRequest,
 ) -> Result<ValidatedActionRequest, AssetRegistryError> {
     let asset_root = canonical_asset_root(Path::new(request.asset_root()))?;
-    let primary_path = canonical_existing_input(
-        Path::new(request.source_path()),
-        &asset_root,
-        "primary source",
-    )?;
+    let primary_path = canonical_existing_input(Path::new(request.source_path()), &asset_root, "primary source")?;
     let primary_key = project_key_for_input(&primary_path, &asset_root)?;
     if &primary_key != request.source_key() {
         return Err(AssetRegistryError::Import(format!(
@@ -84,9 +79,7 @@ pub(crate) fn materialize_import_action(
         .map(|asset_id| {
             ImportAssetDependency::new(
                 *asset_id,
-                manifest
-                    .output(*asset_id)
-                    .map(|output| output.object_sha256.clone()),
+                manifest.output(*asset_id).map(|output| output.object_sha256.clone()),
                 references_by_asset.remove(asset_id).unwrap_or_default(),
             )
             .map_err(action_identity_error)
@@ -127,11 +120,7 @@ fn canonical_asset_root(asset_root: &Path) -> Result<PathBuf, AssetRegistryError
     Ok(canonical)
 }
 
-fn canonical_existing_input(
-    path: &Path,
-    asset_root: &Path,
-    kind: &str,
-) -> Result<PathBuf, AssetRegistryError> {
+fn canonical_existing_input(path: &Path, asset_root: &Path, kind: &str) -> Result<PathBuf, AssetRegistryError> {
     require_absolute_normalized_path(path, kind)?;
     let canonical = path.canonicalize()?;
     require_under_asset_root(&canonical, asset_root, kind)?;
@@ -161,10 +150,7 @@ fn materialize_source_input(
     }
 }
 
-fn project_key_for_declared_input(
-    path: &Path,
-    asset_root: &Path,
-) -> Result<AssetKey, AssetRegistryError> {
+fn project_key_for_declared_input(path: &Path, asset_root: &Path) -> Result<AssetKey, AssetRegistryError> {
     require_absolute_normalized_path(path, "claimed source input")?;
     match path.canonicalize() {
         Ok(canonical) => {
@@ -195,15 +181,10 @@ fn project_key_for_input(path: &Path, asset_root: &Path) -> Result<AssetKey, Ass
     }
     let relative = super::paths::canonical_project_relative_path(relative, path, "import input")?;
     let project_path = format!("assets/{relative}");
-    AssetKey::project(project_path)
-        .map_err(|error| AssetRegistryError::InvalidAssetKey(error.to_string()))
+    AssetKey::project(project_path).map_err(|error| AssetRegistryError::InvalidAssetKey(error.to_string()))
 }
 
-fn canonical_missing_input(
-    path: &Path,
-    asset_root: &Path,
-    kind: &str,
-) -> Result<PathBuf, AssetRegistryError> {
+fn canonical_missing_input(path: &Path, asset_root: &Path, kind: &str) -> Result<PathBuf, AssetRegistryError> {
     require_absolute_normalized_path(path, kind)?;
     let mut ancestor = path;
     let mut suffix = Vec::<OsString>::new();
@@ -231,21 +212,13 @@ fn canonical_missing_input(
                 require_under_asset_root(&resolved, asset_root, kind)?;
                 return Ok(resolved);
             }
-            Err(error)
-                if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) =>
-            {
+            Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
                 let component = ancestor.file_name().ok_or_else(|| {
-                    AssetRegistryError::Import(format!(
-                        "{kind} `{}` has no existing ancestor",
-                        path.display()
-                    ))
+                    AssetRegistryError::Import(format!("{kind} `{}` has no existing ancestor", path.display()))
                 })?;
                 suffix.push(component.to_owned());
                 ancestor = ancestor.parent().ok_or_else(|| {
-                    AssetRegistryError::Import(format!(
-                        "{kind} `{}` has no existing ancestor",
-                        path.display()
-                    ))
+                    AssetRegistryError::Import(format!("{kind} `{}` has no existing ancestor", path.display()))
                 })?;
             }
             Err(error) => return Err(error.into()),
@@ -253,11 +226,7 @@ fn canonical_missing_input(
     }
 }
 
-fn require_under_asset_root(
-    path: &Path,
-    asset_root: &Path,
-    kind: &str,
-) -> Result<(), AssetRegistryError> {
+fn require_under_asset_root(path: &Path, asset_root: &Path, kind: &str) -> Result<(), AssetRegistryError> {
     if path.starts_with(asset_root) && path != asset_root {
         return Ok(());
     }

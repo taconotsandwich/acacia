@@ -53,20 +53,10 @@ fn managed_voice_subscriptions_share_the_reader_abi() {
         engine.render(&mut out, 4, 2, 1000);
         assert_eq!(
             // SAFETY: `out` is writable for the 8 floats passed with it.
-            unsafe {
-                crate::device::pcm::acacia_audio_pcm_read(
-                    id,
-                    out.as_mut_ptr(),
-                    8,
-                    Out::from(&mut info),
-                )
-            },
+            unsafe { crate::device::pcm::acacia_audio_pcm_read(id, out.as_mut_ptr(), 8, Out::from(&mut info),) },
             StatusCode::Ok
         );
-        assert_eq!(
-            crate::device::pcm::acacia_audio_pcm_release(id),
-            StatusCode::Ok
-        );
+        assert_eq!(crate::device::pcm::acacia_audio_pcm_release(id), StatusCode::Ok);
     })
     .expect("no world is bound");
     assert_eq!(info.frames, 4);

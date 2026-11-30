@@ -41,11 +41,7 @@ pub(super) fn dihedral_angle_gradients(
 }
 
 /// Solve bend constraints by projecting the signed dihedral angle error.
-pub(super) fn solve_bend_constraints(
-    particles: &mut [ClothParticle],
-    constraints: &[BendConstraint],
-    stiffness: f32,
-) {
+pub(super) fn solve_bend_constraints(particles: &mut [ClothParticle], constraints: &[BendConstraint], stiffness: f32) {
     if stiffness < 1e-7 {
         return;
     }
@@ -80,10 +76,8 @@ pub(super) fn solve_bend_constraints(
         }
 
         let scale = -(angle_diff * stiffness / denominator);
-        for ((particle_index, inverse_mass), gradient) in particle_indices
-            .into_iter()
-            .zip(inverse_masses)
-            .zip(gradients)
+        for ((particle_index, inverse_mass), gradient) in
+            particle_indices.into_iter().zip(inverse_masses).zip(gradients)
         {
             particles[particle_index].position += gradient * (scale * inverse_mass);
         }

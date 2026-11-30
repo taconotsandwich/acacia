@@ -63,8 +63,5 @@ fn deferred_frame_graph_pass_order() {
 
     let compiled = graph.compile().expect("graph should compile");
     let names = compiled_pass_names(&graph, &compiled);
-    assert_eq!(
-        names,
-        vec!["gbuffer", "deferred_lighting", "tonemap", "composite"]
-    );
+    assert_eq!(names, vec!["gbuffer", "deferred_lighting", "tonemap", "composite"]);
 }

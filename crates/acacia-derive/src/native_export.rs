@@ -8,10 +8,7 @@ pub(crate) fn expand(input: TokenStream) -> syn::Result<TokenStream> {
     if !name.starts_with("acacia_") {
         return Ok(quote!(#function));
     }
-    let directive = LitByteStr::new(
-        format!(" /EXPORT:{name} ").as_bytes(),
-        function.sig.ident.span(),
-    );
+    let directive = LitByteStr::new(format!(" /EXPORT:{name} ").as_bytes(), function.sig.ident.span());
     let length = directive.value().len();
     // MSVC does not export an executable's no_mangle functions by default.
     // A COFF directive retains the entry point and exposes the host's live state.

@@ -56,9 +56,7 @@ impl MeasuredHrtf {
 
     pub(super) fn restore_state(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
         let mut reader = super::super::snapshot::reader(super::super::Spatializer::Hrtf, input)?;
-        if reader.read::<u32>()? != self.dataset.sample_rate()
-            || reader.read::<usize>()? != self.dataset.frames
-        {
+        if reader.read::<u32>()? != self.dataset.sample_rate() || reader.read::<usize>()? != self.dataset.frames {
             return Err(DspSnapshotError::InvalidState);
         }
         if reader.read::<Option<()>>()?.is_some() {
@@ -86,9 +84,8 @@ impl MeasuredHrtf {
         reader.finish()?;
         if cursor >= self.history.len()
             || transition > (self.dataset.sample_rate() as usize / 1000).max(1)
-            || direction.is_some_and(|direction| {
-                !direction.is_finite() || (direction.length_squared() - 1.0).abs() > 1e-5
-            })
+            || direction
+                .is_some_and(|direction| !direction.is_finite() || (direction.length_squared() - 1.0).abs() > 1e-5)
             || (direction.is_none() && transition != 0)
         {
             return Err(DspSnapshotError::InvalidState);

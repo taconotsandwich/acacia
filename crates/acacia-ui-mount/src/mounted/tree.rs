@@ -32,9 +32,7 @@ impl MountedUiInstance {
         if self.view().node(element).tag != "tree-view" {
             return None;
         }
-        self.collection_views
-            .iter()
-            .position(|view| view.element == element)
+        self.collection_views.iter().position(|view| view.element == element)
     }
 
     pub fn tree_item(&self, node: u32) -> Option<(usize, usize)> {

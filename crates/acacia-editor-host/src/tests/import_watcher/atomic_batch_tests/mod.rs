@@ -3,8 +3,7 @@ use std::time::Duration;
 
 use acacia_editor::session::EditorJobId;
 use acacia_import::{
-    ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions,
-    ProjectImportService,
+    ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions, ProjectImportService,
 };
 
 use super::events::ImportWorkerMessage;
@@ -80,10 +79,7 @@ fn run_batch_with_options(
         options,
     );
 
-    match rx
-        .recv_timeout(Duration::from_secs(5))
-        .expect("receive worker start")
-    {
+    match rx.recv_timeout(Duration::from_secs(5)).expect("receive worker start") {
         ImportWorkerMessage::Started {
             job_id: started_job,
             count,
@@ -132,12 +128,8 @@ fn run_batch_with_options(
 fn a_forced_batch_reruns_the_importer_that_an_unforced_batch_skips() {
     let (_project, service) = fixture_project(&[("first.txt", "first")]);
     let executed = |options| {
-        let (_, completion, _) = run_batch_with_options(
-            &service,
-            ImportBatchCancellation::new(),
-            &["assets/first.txt"],
-            options,
-        );
+        let (_, completion, _) =
+            run_batch_with_options(&service, ImportBatchCancellation::new(), &["assets/first.txt"], options);
         let ImportBatchCompletion::Published { outcomes, .. } = completion else {
             panic!("the batch was never cancelled");
         };
@@ -163,10 +155,7 @@ fn changed_file_batch_streams_progress_and_publishes_once() {
         &["assets/first.txt", "assets/second.txt"],
     );
 
-    assert!(matches!(
-        progress.first(),
-        Some(ImportBatchProgress::Planning)
-    ));
+    assert!(matches!(progress.first(), Some(ImportBatchProgress::Planning)));
     assert!(progress.iter().any(|event| matches!(
         event,
         ImportBatchProgress::Planned { actions } if actions.len() == 2
@@ -203,31 +192,12 @@ fn changed_file_batch_streams_progress_and_publishes_once() {
             .collect::<Vec<_>>(),
         ["first.txt", "second.txt"]
     );
-    assert_eq!(
-        published_generation_count(project.path()),
-        before_generations + 1
-    );
+    assert_eq!(published_generation_count(project.path()), before_generations + 1);
 
-    let store =
-        acacia_asset::ProjectImportStore::open(project.path()).expect("open published generation");
-    assert!(
-        store
-            .registry()
-            .lookup_by_path("assets/first.txt")
-            .is_some()
-    );
-    assert!(
-        store
-            .registry()
-            .lookup_by_path("assets/second.txt")
-            .is_some()
-    );
-    assert!(
-        store
-            .registry()
-            .lookup_by_path("assets/query-only.txt")
-            .is_none()
-    );
+    let store = acacia_asset::ProjectImportStore::open(project.path()).expect("open published generation");
+    assert!(store.registry().lookup_by_path("assets/first.txt").is_some());
+    assert!(store.registry().lookup_by_path("assets/second.txt").is_some());
+    assert!(store.registry().lookup_by_path("assets/query-only.txt").is_none());
 }
 
 #[test]
@@ -237,22 +207,12 @@ fn cancelled_changed_file_batch_does_not_publish() {
     let cancellation = ImportBatchCancellation::new();
     cancellation.cancel();
 
-    let (progress, completion, dependency_index) =
-        run_batch(&service, cancellation, &["assets/cancelled.txt"]);
+    let (progress, completion, dependency_index) = run_batch(&service, cancellation, &["assets/cancelled.txt"]);
 
     assert_eq!(progress, vec![ImportBatchProgress::Planning]);
     assert_eq!(completion, ImportBatchCompletion::Cancelled);
     assert!(dependency_index.is_none());
-    assert_eq!(
-        published_generation_count(project.path()),
-        before_generations
-    );
-    let store =
-        acacia_asset::ProjectImportStore::open(project.path()).expect("open baseline generation");
-    assert!(
-        store
-            .registry()
-            .lookup_by_path("assets/cancelled.txt")
-            .is_none()
-    );
+    assert_eq!(published_generation_count(project.path()), before_generations);
+    let store = acacia_asset::ProjectImportStore::open(project.path()).expect("open baseline generation");
+    assert!(store.registry().lookup_by_path("assets/cancelled.txt").is_none());
 }

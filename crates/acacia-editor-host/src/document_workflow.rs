@@ -3,8 +3,8 @@ use std::path::Path;
 use acacia_editor::project_capabilities::render_authoring_capabilities_for_project;
 use acacia_editor::project_paths::project_relative_path;
 use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
-    EditorSession, PreviewOwnerId, UnsavedPreview,
+    EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession, PreviewOwnerId,
+    UnsavedPreview,
 };
 use acacia_editor::state::{ConsoleEntry, NodeDimension};
 
@@ -74,11 +74,7 @@ impl DocumentWorkflow {
         }
     }
 
-    pub fn decide(
-        &mut self,
-        session: &mut EditorSession,
-        decision: SaveDecision,
-    ) -> DocumentUpdate {
+    pub fn decide(&mut self, session: &mut EditorSession, decision: SaveDecision) -> DocumentUpdate {
         let Some(intent) = self.pending.take() else {
             return DocumentUpdate::default();
         };
@@ -116,11 +112,7 @@ impl DocumentWorkflow {
         }
     }
 
-    pub fn choose_world(
-        &mut self,
-        session: &mut EditorSession,
-        picked: Option<&Path>,
-    ) -> DocumentUpdate {
+    pub fn choose_world(&mut self, session: &mut EditorSession, picked: Option<&Path>) -> DocumentUpdate {
         if !std::mem::take(&mut self.choosing_world) {
             return DocumentUpdate::default();
         }
@@ -147,9 +139,8 @@ impl DocumentWorkflow {
             }
             DocumentIntent::Close => update.commands.push(session.close_world_document()),
             DocumentIntent::New(dimension) => {
-                let (_, d2, d3) =
-                    render_authoring_capabilities_for_project(Path::new(session.project_path()))
-                        .unwrap_or((false, false, false));
+                let (_, d2, d3) = render_authoring_capabilities_for_project(Path::new(session.project_path()))
+                    .unwrap_or((false, false, false));
                 let allowed = match dimension {
                     NodeDimension::General => true,
                     NodeDimension::D2 => d2,
@@ -174,12 +165,8 @@ impl DocumentWorkflow {
 }
 
 pub fn world_open_argument(project_root: &Path, picked: &Path) -> Result<String, String> {
-    project_relative_path(project_root, picked).ok_or_else(|| {
-        format!(
-            "Open world failed: {} is outside the project.",
-            picked.display()
-        )
-    })
+    project_relative_path(project_root, picked)
+        .ok_or_else(|| format!("Open world failed: {} is outside the project.", picked.display()))
 }
 
 fn rejected(session: &mut EditorSession, message: String) -> EditorCommandResult {

@@ -39,9 +39,7 @@ impl Shape {
             .flat_map(|i| (0..SAMPLES).map(move |j| (i as f64 + 0.5, j as f64 + 0.5)))
             .map(|(i, j)| {
                 let point = match self {
-                    Shape::Rect { width, height } => {
-                        DVec2::new((i / n - 0.5) * width, (j / n - 0.5) * height)
-                    }
+                    Shape::Rect { width, height } => DVec2::new((i / n - 0.5) * width, (j / n - 0.5) * height),
                     Shape::Disc { radius } => {
                         let (sin, cos) = (2.0 * PI * j / n).sin_cos();
                         radius * (i / n).sqrt() * DVec2::new(cos, sin)
@@ -91,21 +89,14 @@ fn schlick(cos: f64, f0: DVec3) -> DVec3 {
 
 /// The radiance `surface` at `point`, facing `normal`, reflects from
 /// `emitter` toward the unit `view` direction.
-pub(super) fn reflected(
-    emitter: &Emitter,
-    surface: &Surface,
-    point: DVec3,
-    normal: DVec3,
-    view: DVec3,
-) -> DVec3 {
+pub(super) fn reflected(emitter: &Emitter, surface: &Surface, point: DVec3, normal: DVec3, view: DVec3) -> DVec3 {
     let facing = emitter.rotation * DVec3::Z;
     let axis_x = emitter.rotation * DVec3::X;
     let axis_y = emitter.rotation * DVec3::Y;
     let alpha = surface.roughness.max(0.04).powi(2);
     let n_dot_v = normal.dot(view).max(1e-4);
     let f0 = DVec3::splat(0.04).lerp(surface.base, surface.metallic);
-    let diffuse =
-        (DVec3::ONE - schlick(n_dot_v, f0)) * (1.0 - surface.metallic) * surface.base / PI;
+    let diffuse = (DVec3::ONE - schlick(n_dot_v, f0)) * (1.0 - surface.metallic) * surface.base / PI;
     let mut sum = DVec3::ZERO;
     for (offset, area) in emitter.shape.samples() {
         let to_light = emitter.position + axis_x * offset.x + axis_y * offset.y - point;
@@ -119,8 +110,7 @@ pub(super) fn reflected(
         let solid_angle = area * emitted / distance2;
         let half = (light + view).normalize();
         let masking = 1.0 / (1.0 + lambda(n_dot_v, alpha) + lambda(n_dot_l, alpha));
-        let specular = schlick(view.dot(half), f0) * ggx(normal.dot(half), alpha) * masking
-            / (4.0 * n_dot_v * n_dot_l);
+        let specular = schlick(view.dot(half), f0) * ggx(normal.dot(half), alpha) * masking / (4.0 * n_dot_v * n_dot_l);
         sum += (diffuse + specular) * n_dot_l * solid_angle;
     }
     sum * emitter.radiance

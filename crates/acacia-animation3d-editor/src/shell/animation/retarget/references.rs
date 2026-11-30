@@ -5,9 +5,7 @@ use std::sync::Arc;
 
 use crate::{
     presentation::retarget::{path_label, stamp},
-    retarget_authoring::{
-        AnimationClip3D, BonePath, RetargetEditorSnapshot, RetargetMapEdit, Skeleton,
-    },
+    retarget_authoring::{AnimationClip3D, BonePath, RetargetEditorSnapshot, RetargetMapEdit, Skeleton},
     session::RetargetEditing,
 };
 use acacia_core::{Asset, AssetId};
@@ -27,15 +25,8 @@ enum Slot {
     SourceSkeleton,
     TargetSkeleton,
     PreviewClip,
-    MappingBone {
-        index: usize,
-        source: bool,
-    },
-    ChainBone {
-        index: usize,
-        source: bool,
-        tip: bool,
-    },
+    MappingBone { index: usize, source: bool },
+    ChainBone { index: usize, source: bool, tip: bool },
 }
 
 impl Slot {
@@ -78,11 +69,7 @@ impl Slot {
         match self {
             Self::MappingBone { index, source } => {
                 let mapping = view.descriptor.mappings.get(index)?;
-                Some(if source {
-                    &mapping.source
-                } else {
-                    &mapping.target
-                })
+                Some(if source { &mapping.source } else { &mapping.target })
             }
             Self::ChainBone { index, source, tip } => {
                 let chain = view.descriptor.chains.get(index)?;
@@ -109,11 +96,7 @@ impl Slot {
         }
     }
 
-    fn bone_edit(
-        self,
-        view: &RetargetEditorSnapshot,
-        value: &str,
-    ) -> Result<RetargetMapEdit, String> {
+    fn bone_edit(self, view: &RetargetEditorSnapshot, value: &str) -> Result<RetargetMapEdit, String> {
         let path = value
             .parse::<usize>()
             .ok()
@@ -154,12 +137,7 @@ impl Slot {
         }
     }
 
-    fn commit(
-        self,
-        session: &mut EditorSession,
-        expected: &str,
-        value: &str,
-    ) -> Result<EditorCommandResult, String> {
+    fn commit(self, session: &mut EditorSession, expected: &str, value: &str) -> Result<EditorCommandResult, String> {
         let view = session
             .retarget_snapshot()
             .filter(|view| stamp(view) == expected)

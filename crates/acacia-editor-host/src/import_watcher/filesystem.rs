@@ -12,11 +12,7 @@ impl ImportWatcher {
         let Ok(catalog) = self.import_service.catalog_snapshot() else {
             return;
         };
-        let claimed = |path: &str| {
-            catalog
-                .entry_for_source(std::path::Path::new(path))
-                .is_some()
-        };
+        let claimed = |path: &str| catalog.entry_for_source(std::path::Path::new(path)).is_some();
         self.pending_imports.retain(claimed);
         self.held_retries.retain(claimed);
     }
@@ -53,17 +49,10 @@ impl ImportWatcher {
         }
         self.retain_claimed_paths();
         let pending_targets = self.pending_imports.pending_paths();
-        self.deferred_dependency_events
-            .note_later_targets(&pending_targets);
-        if self.in_flight.is_some()
-            || self.dependency_index_retry_in_flight
-            || self.pending_imports.has_pending()
-        {
-            self.deferred_dependency_events.defer_paths(
-                observed_paths,
-                &pending_targets,
-                &self.dependency_index,
-            );
+        self.deferred_dependency_events.note_later_targets(&pending_targets);
+        if self.in_flight.is_some() || self.dependency_index_retry_in_flight || self.pending_imports.has_pending() {
+            self.deferred_dependency_events
+                .defer_paths(observed_paths, &pending_targets, &self.dependency_index);
             return;
         }
         for path in observed_paths {
@@ -83,15 +72,13 @@ impl ImportWatcher {
             Instant::now(),
             self.in_flight.is_some() || self.dependency_index_retry_in_flight,
             || {
-                let watcher =
-                    AssetWatcher::new(&self.watch_root).map_err(|error| error.to_string())?;
+                let watcher = AssetWatcher::new(&self.watch_root).map_err(|error| error.to_string())?;
                 let mut candidates = self.known_paths.clone();
                 candidates.extend(self.dependency_index.keys().cloned());
                 candidates.extend(self.dependency_index.values().flatten().cloned());
                 candidates.extend(self.pending_imports.pending_paths());
                 candidates.extend(self.held_retries.paths().cloned());
-                let paths =
-                    scan_project(session, &self.project_dir, &self.watch_root, &candidates)?;
+                let paths = scan_project(session, &self.project_dir, &self.watch_root, &candidates)?;
                 Ok((watcher, paths))
             },
         );
@@ -114,10 +101,7 @@ impl ImportWatcher {
         record_console(
             session,
             &mut self.refresh_hints,
-            ConsoleEntry::warn(
-                format!("Auto-import watcher reconciliation pending: {error}"),
-                "assets",
-            ),
+            ConsoleEntry::warn(format!("Auto-import watcher reconciliation pending: {error}"), "assets"),
         );
     }
 }

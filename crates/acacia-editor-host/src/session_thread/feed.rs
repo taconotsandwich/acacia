@@ -58,12 +58,7 @@ impl SessionFeed {
     }
 
     pub(super) fn take_submitted(&self) -> Vec<EditorCommandResult> {
-        std::mem::take(
-            &mut *self
-                .submitted
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner),
-        )
+        std::mem::take(&mut *self.submitted.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
     pub(super) fn revision(&self) -> u64 {
@@ -75,10 +70,7 @@ impl SessionFeed {
     }
 
     pub(super) fn take(&self) -> Option<SessionFrame> {
-        self.parked
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
+        self.parked.lock().unwrap_or_else(PoisonError::into_inner).take()
     }
 
     /// The presentation batches the frame not taken yet carries, ahead of it.
@@ -197,10 +189,8 @@ impl Pump {
             // streams in on every tick while the profiler records, and the
             // panels around it show nothing new. So do presentation writes,
             // which the frontend's UI world lays out itself.
-            redraw = frame.carries_images()
-                || frame.profiler.is_some()
-                || windows_updated
-                || !frame.presentation.is_empty();
+            redraw =
+                frame.carries_images() || frame.profiler.is_some() || windows_updated || !frame.presentation.is_empty();
             self.facts = Some(facts);
             if news || redraw {
                 self.feed.park(frame);
@@ -216,10 +206,7 @@ impl Pump {
     /// Make the thumbnails the frontend wants with `make`, unless neither what
     /// it wants nor anything the panels show changed since they were last
     /// made, and wake it when they came out different.
-    pub(super) fn make_thumbnails(
-        &mut self,
-        make: impl FnOnce(&WantedThumbnails) -> AssetThumbnails,
-    ) {
+    pub(super) fn make_thumbnails(&mut self, make: impl FnOnce(&WantedThumbnails) -> AssetThumbnails) {
         let revision = self.feed.revision();
         if self.stocked == Some((self.feed.thumbnails.asked(), revision)) {
             return;

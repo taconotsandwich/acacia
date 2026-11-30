@@ -70,12 +70,7 @@ impl<'a, T> GizmoTarget<'a, T> {
     pub fn get<V: FieldValue>(&self, field: &str) -> Result<V, String> {
         V::read_authored(self.input.fields, field)
             .map_err(|error| error.to_string())?
-            .ok_or_else(|| {
-                format!(
-                    "Node '{}' has no authored value for field '{field}'.",
-                    self.node()
-                )
-            })
+            .ok_or_else(|| format!("Node '{}' has no authored value for field '{field}'.", self.node()))
     }
 }
 

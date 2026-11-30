@@ -9,21 +9,19 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::{Entity, Phase, Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBinding, BufferBindingType,
-    BufferDescriptor, ColorTargetState, ComputePipeline, ComputePipelineDescriptor, FragmentState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline,
-    RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, Buffer, BufferBinding, BufferBindingType, BufferDescriptor, ColorTargetState,
+    ComputePipeline, ComputePipelineDescriptor, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
+    RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{
-    BufferUsages, Color, ColorWrites, GpuDevice, MultisampleState, PrimitiveState, ShaderStages,
-    TextureFormat, TextureSampleType, TextureStore, TextureViewDimension,
+    BufferUsages, Color, ColorWrites, GpuDevice, MultisampleState, PrimitiveState, ShaderStages, TextureFormat,
+    TextureSampleType, TextureStore, TextureViewDimension,
 };
 use acacia_render::{
     CameraSourceKind, CameraViewport, CurrentViewHistory, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget,
-    FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature,
-    RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderTargetSettings,
-    drive_render_pipeline,
+    FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature, RenderGraph,
+    RenderOutputDescriptor, RenderPipeline, RenderTargetSettings, drive_render_pipeline,
 };
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
@@ -175,9 +173,7 @@ impl RenderFeature for KeptFeature {
                         layout: &kept.texture_layout,
                         entries: &[BindGroupEntry {
                             binding: 0,
-                            resource: BindingResource::TextureView(
-                                resources.textures.view(previous).unwrap(),
-                            ),
+                            resource: BindingResource::TextureView(resources.textures.view(previous).unwrap()),
                         }],
                     })
                     .unwrap();
@@ -214,12 +210,7 @@ struct KeptApp {
 }
 
 impl KeptApp {
-    fn new(
-        gpu: &GpuDevice,
-        shaders: &Arc<ShaderLibrary>,
-        sample_count: u32,
-        render_scale: f32,
-    ) -> Self {
+    fn new(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, sample_count: u32, render_scale: f32) -> Self {
         let mut app = App::new();
         app.add_resource(ShaderVariantCache::new(shaders.clone()));
         acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
@@ -245,10 +236,7 @@ impl KeptApp {
         .with_debug_readback()
         .create(gpu, app.world.resource_mut::<TextureStore>());
         app.add_resource(target);
-        Self {
-            app,
-            gpu: gpu.clone(),
-        }
+        Self { app, gpu: gpu.clone() }
     }
 
     /// How many times the kept pass ran.
@@ -268,12 +256,7 @@ impl KeptApp {
             target.width,
             target.height,
         ));
-        pixels
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|pixel| steps(pixel[0]))
-            .collect()
+        pixels.as_chunks::<4>().0.iter().map(|pixel| steps(pixel[0])).collect()
     }
 }
 
@@ -294,10 +277,7 @@ fn a_graph_runs_the_passes_whose_only_result_leaves_it() {
         return;
     };
     let registries = [
-        (
-            "acacia-render",
-            acacia_render::shader_registry::VARIANT_SETS,
-        ),
+        ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
         ("kept-passes-test", TEST_SHADERS),
     ];
     let shaders = Arc::new(build_shader_library(&registries, &[shader_backend(&gpu)]).unwrap());
@@ -311,11 +291,7 @@ fn a_graph_runs_the_passes_whose_only_result_leaves_it() {
                 assert_eq!(kept.runs(), frame, "{config}, frame {frame}");
                 // The first frame has no history to show.
                 let shown = u32::from(frame > 1);
-                assert_eq!(
-                    kept.shown(),
-                    BTreeSet::from([shown]),
-                    "{config}, frame {frame}"
-                );
+                assert_eq!(kept.shown(), BTreeSet::from([shown]), "{config}, frame {frame}");
             }
         }
     }
@@ -420,9 +396,7 @@ fn kept(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Kept {
 fn module(gpu: &GpuDevice, shaders: &ShaderLibrary, name: &str) -> acacia_gpu::api::ShaderModule {
     gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some(name),
-        package: shaders
-            .package(&VariantKey::new(name, BTreeSet::new()))
-            .unwrap(),
+        package: shaders.package(&VariantKey::new(name, BTreeSet::new())).unwrap(),
     })
     .unwrap()
 }
@@ -438,9 +412,7 @@ fn pipeline(
     let layout = gpu
         .create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some(name),
-            bind_group_layouts: &texture_layout
-                .map(|layout| vec![Some(layout)])
-                .unwrap_or_default(),
+            bind_group_layouts: &texture_layout.map(|layout| vec![Some(layout)]).unwrap_or_default(),
             immediate_size: 0,
         })
         .unwrap();

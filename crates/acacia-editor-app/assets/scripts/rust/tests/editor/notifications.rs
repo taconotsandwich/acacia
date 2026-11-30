@@ -25,30 +25,25 @@ pub(super) fn toasts(app: &App, entity: acacia_core::Entity) -> Vec<(String, boo
             .width
             .get()
     };
-    acacia_ui_mount::presentation_collection(
-        document,
-        acacia_ui_api::UiCollectionId::from_name("notifications"),
-    )
-    .unwrap()
-    .iter()
-    .map(|row| {
-        let chip = document
-            .collection_item_handle(view, &row.key, "notification")
-            .unwrap();
-        let label = document
-            .collection_item_handle(view, &row.key, "notification-message")
-            .unwrap();
-        let error = document
-            .classes_at(document.resolve(chip).unwrap())
-            .iter()
-            .any(|class| class == "error");
-        (
-            acacia_ui_mount::presentation_text(document, label).unwrap(),
-            error,
-            width(chip) - width(label),
-        )
-    })
-    .collect()
+    acacia_ui_mount::presentation_collection(document, acacia_ui_api::UiCollectionId::from_name("notifications"))
+        .unwrap()
+        .iter()
+        .map(|row| {
+            let chip = document.collection_item_handle(view, &row.key, "notification").unwrap();
+            let label = document
+                .collection_item_handle(view, &row.key, "notification-message")
+                .unwrap();
+            let error = document
+                .classes_at(document.resolve(chip).unwrap())
+                .iter()
+                .any(|class| class == "error");
+            (
+                acacia_ui_mount::presentation_text(document, label).unwrap(),
+                error,
+                width(chip) - width(label),
+            )
+        })
+        .collect()
 }
 
 /// Slint posts every Save World's outcome as a toast
@@ -57,10 +52,7 @@ pub(super) fn toasts(app: &App, entity: acacia_core::Entity) -> Vec<(String, boo
 #[test]
 fn every_save_posts_a_world_saved_toast() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
-    thread
-        .handle()
-        .command(|session| session.new_world(None))
-        .unwrap();
+    thread.handle().command(|session| session.new_world(None)).unwrap();
     run_until_idle(&mut app);
     for _ in 0..2 {
         assert!(
@@ -86,10 +78,7 @@ fn every_save_posts_a_world_saved_toast() {
 #[test]
 fn a_failed_save_posts_its_error_once() {
     let (mut app, thread, entity) = fixture();
-    thread
-        .handle()
-        .command(|session| session.new_world(None))
-        .unwrap();
+    thread.handle().command(|session| session.new_world(None)).unwrap();
     run_until_idle(&mut app);
     assert!(
         app.world
@@ -129,18 +118,11 @@ fn notifications_mount_once_and_dismiss_by_their_stable_key() {
         let document = store.get(entity).unwrap();
         let view = document.element_handle("notifications").unwrap();
         let toast = document
-            .collection_item_handle(
-                view,
-                &acacia_ui_mount::UiSelectionKey::Text("0".into()),
-                "notification",
-            )
+            .collection_item_handle(view, &acacia_ui_mount::UiSelectionKey::Text("0".into()), "notification")
             .unwrap();
         assert_eq!(message(document, "0"), "World saved");
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, toast).unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
     click_at(&mut app, point);
     {
@@ -149,11 +131,7 @@ fn notifications_mount_once_and_dismiss_by_their_stable_key() {
         let view = document.element_handle("notifications").unwrap();
         assert!(
             document
-                .collection_item_handle(
-                    view,
-                    &acacia_ui_mount::UiSelectionKey::Text("0".into()),
-                    "notification"
-                )
+                .collection_item_handle(view, &acacia_ui_mount::UiSelectionKey::Text("0".into()), "notification")
                 .is_none()
         );
         assert_eq!(message(document, "1"), "Export failed");
@@ -213,9 +191,7 @@ fn a_timer_a_slow_frame_outlasts_waits_for_its_time() {
     app.add_exclusive_system(acacia_ecs::Phase::Update, ask_for_a_frame_almost_at_once);
     run_until_idle(&mut app);
     assert_eq!(
-        app.world
-            .resource::<acacia_app::FrameDemand>()
-            .time_until_timed_frame(),
+        app.world.resource::<acacia_app::FrameDemand>().time_until_timed_frame(),
         Some(std::time::Duration::ZERO),
         "the timer is still there, and already due"
     );
@@ -276,28 +252,17 @@ fn rejected_edits_show_a_toast_without_resizing_the_workspace() {
                 .starts_with("World | Selected node: ")
         );
     }
-    thread
-        .handle()
-        .command(|session| session.clear_selection())
-        .unwrap();
+    thread.handle().command(|session| session.clear_selection()).unwrap();
     run_until_idle(&mut app);
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_text(
-                document,
-                document.element_handle("status-selection").unwrap()
-            )
-            .unwrap(),
+            acacia_ui_mount::presentation_text(document, document.element_handle("status-selection").unwrap()).unwrap(),
             ""
         );
         assert_eq!(
-            acacia_ui_mount::presentation_text(
-                document,
-                document.element_handle("status-context").unwrap()
-            )
-            .unwrap(),
+            acacia_ui_mount::presentation_text(document, document.element_handle("status-context").unwrap()).unwrap(),
             "World | No selection"
         );
     }
@@ -330,17 +295,10 @@ fn the_hovered_toast_washes_after_a_newer_one_pushes_it_up() {
                 "notification",
             )
             .unwrap();
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap();
-        let fill = document
-            .style(document.resolve(handle).unwrap())
-            .background_color
-            .r;
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap();
+        let fill = document.style(document.resolve(handle).unwrap()).background_color.r;
         (
-            [
-                rect.x + rect.width.get() / 2.0,
-                rect.y + rect.height.get() / 2.0,
-            ],
+            [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0],
             (fill * 255.0).round() as u8,
         )
     };
@@ -351,11 +309,7 @@ fn the_hovered_toast_washes_after_a_newer_one_pushes_it_up() {
     push(&mut app);
     let (upper, _) = chip(&app, "0");
     assert!(upper[1] < lower[1], "the older chip moves up");
-    assert_eq!(
-        chip(&app, "1").0,
-        lower,
-        "the newer chip takes the bottom slot"
-    );
+    assert_eq!(chip(&app, "1").0, lower, "the newer chip takes the bottom slot");
     super::menu_keys::hover(&mut app, [upper[0] + 1.0, upper[1]]);
     assert_eq!(
         (chip(&app, "0").1, chip(&app, "1").1),

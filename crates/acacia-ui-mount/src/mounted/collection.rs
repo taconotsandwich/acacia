@@ -214,9 +214,7 @@ impl MountedUiInstance {
     /// What the collection `collection` holds, in projected order, or `None`
     /// when this document projects no such collection.
     pub fn collection_records(&self, collection: UiCollectionId) -> Option<&[UiCollectionRecord]> {
-        self.collections
-            .get(collection)
-            .map(|state| state.records.as_slice())
+        self.collections.get(collection).map(|state| state.records.as_slice())
     }
 
     /// Store `records` as what `collection` holds, reporting whether that

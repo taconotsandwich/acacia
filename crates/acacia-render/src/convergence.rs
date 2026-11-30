@@ -36,10 +36,7 @@ impl RenderConvergence {
 
     /// Frames completed without a view change or explicit invalidation.
     pub fn stable_frames(&self) -> u64 {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .stable_frames
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).stable_frames
     }
 
     /// Request at least this many additional frames. Contributions from
@@ -53,18 +50,12 @@ impl RenderConvergence {
     /// Keep an animated view rendering without extending its finite accumulation.
     /// Like finite requests, this contribution expires when the next view frame begins.
     pub fn request_animation_frame(&self) {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .animation = true;
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).animation = true;
     }
 
     /// Finite history work that a still capture must finish.
     pub fn finite_remaining_frames(&self) -> u32 {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remaining
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).remaining
     }
 
     /// All demand used by interactive and scripted convergence queries.

@@ -32,8 +32,7 @@ impl Lockfile {
     }
 
     pub fn from_toml(s: &str) -> Result<Self, PkgError> {
-        let lockfile: Self =
-            toml::from_str(s).map_err(|e| PkgError::LockfileParseError(e.to_string()))?;
+        let lockfile: Self = toml::from_str(s).map_err(|e| PkgError::LockfileParseError(e.to_string()))?;
         lockfile.require_v1()?;
         Ok(lockfile)
     }

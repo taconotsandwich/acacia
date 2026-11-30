@@ -114,10 +114,8 @@ impl EditorState {
         parent: NewNodeParent<'_>,
     ) -> Result<String, EditorStateError> {
         if self.world_document.is_none() {
-            self.console_entries.push(ConsoleEntry::warn(
-                "Open a world before creating nodes.",
-                "world nodes",
-            ));
+            self.console_entries
+                .push(ConsoleEntry::warn("Open a world before creating nodes.", "world nodes"));
             return Err(EditorStateError::NoWorldDocument);
         }
 
@@ -131,11 +129,7 @@ impl EditorState {
             .collect::<Result<Vec<_>, _>>()?;
 
         let parent_id = self.resolve_new_node_parent(parent, dimension)?;
-        self.check_dimension_edge(
-            DimensionEdgeFraming::Create,
-            dimension,
-            parent_id.as_deref(),
-        )?;
+        self.check_dimension_edge(DimensionEdgeFraming::Create, dimension, parent_id.as_deref())?;
         let order = self.next_sibling_order(parent_id.as_deref());
         let node_id = Uuid::new_v4().to_string();
         let node_name = self.next_node_name(base_name);
@@ -165,10 +159,7 @@ impl EditorState {
         if let Some((component, field, value)) = field_seed
             && let Some(acacia_binary::Value::Table(table)) = node.components.get_mut(component)
         {
-            table.insert(
-                field.to_string(),
-                acacia_binary::Value::String(value.to_string()),
-            );
+            table.insert(field.to_string(), acacia_binary::Value::String(value.to_string()));
         }
         node.refresh_inspector_fields();
 

@@ -9,11 +9,7 @@ use super::*;
 #[test]
 fn the_cursor_is_the_one_the_game_asks_its_window_for() {
     let mut backend = backend();
-    assert_eq!(
-        backend.cursor(),
-        PlayCursor::default(),
-        "no game asks for a cursor"
-    );
+    assert_eq!(backend.cursor(), PlayCursor::default(), "no game asks for a cursor");
     backend.enter(&two_root_world(), Path::new(".")).unwrap();
     assert_eq!(
         backend.cursor(),
@@ -83,11 +79,7 @@ fn a_cursor_the_editor_frees_reads_free_to_the_game() {
 
     lock(&mut backend);
     backend.step(1).unwrap();
-    assert_eq!(
-        backend.cursor(),
-        locked,
-        "a game that locks it again has it"
-    );
+    assert_eq!(backend.cursor(), locked, "a game that locks it again has it");
     backend.exit().unwrap();
 }
 
@@ -167,10 +159,7 @@ fn reload(backend: &mut RuntimePlayBackend, managed_reload: ManagedReload) -> Pl
 fn a_script_reload_starts_the_game_cursor_over() {
     let mut backend = backend();
     backend.enter(&two_root_world(), Path::new(".")).unwrap();
-    backend
-        .play_session_mut()
-        .unwrap()
-        .mark_scripts_running_for_tests();
+    backend.play_session_mut().unwrap().mark_scripts_running_for_tests();
     lock(&mut backend);
     {
         let world = backend.play_session_mut().unwrap().world_mut();
@@ -198,11 +187,7 @@ fn a_script_reload_starts_the_game_cursor_over() {
         let state = world.resource::<WindowState>();
         assert_eq!(
             (state.cursor_grab, state.cursor_visible, state.cursor_icon),
-            (
-                acacia_app::CursorLockMode::None,
-                true,
-                WindowCursorIcon::Default
-            ),
+            (acacia_app::CursorLockMode::None, true, WindowCursorIcon::Default),
             "the game reads its window's cursor as a new window's"
         );
     }

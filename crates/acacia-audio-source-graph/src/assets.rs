@@ -13,30 +13,26 @@ use acacia_audio_core::GraphError;
 
 impl<H: ControlHost> SourceGraphDefinition<H> {
     pub fn from_value(value: Value) -> Result<Self, GraphError> {
-        let definition: Self = acacia_binary::from_value(value)
-            .map_err(|error| GraphError::new(None, None, error.to_string()))?;
+        let definition: Self =
+            acacia_binary::from_value(value).map_err(|error| GraphError::new(None, None, error.to_string()))?;
         definition.validate_structure()?;
         Ok(definition)
     }
 
     pub fn from_runtime_bytes(bytes: &[u8]) -> Result<Self, GraphError> {
-        let value = binary_value::decode(bytes)
-            .map_err(|error| GraphError::new(None, None, error.to_string()))?;
+        let value = binary_value::decode(bytes).map_err(|error| GraphError::new(None, None, error.to_string()))?;
         Self::from_value(value)
     }
 
     pub fn to_runtime_bytes(&self) -> Result<Vec<u8>, GraphError> {
         self.validate_structure()?;
-        let value = acacia_binary::to_value(self)
-            .map_err(|error| GraphError::new(None, None, error.to_string()))?;
+        let value = acacia_binary::to_value(self).map_err(|error| GraphError::new(None, None, error.to_string()))?;
         binary_value::encode(&value).map_err(|error| GraphError::new(None, None, error.to_string()))
     }
 
     pub fn asset_references(&self) -> impl Iterator<Item = &str> {
         self.nodes.iter().filter_map(|node| match &node.kind {
-            SourceGraphNodeKind::Clip { clip, .. } | SourceGraphNodeKind::Granular { clip, .. } => {
-                Some(clip.as_str())
-            }
+            SourceGraphNodeKind::Clip { clip, .. } | SourceGraphNodeKind::Granular { clip, .. } => Some(clip.as_str()),
             #[cfg(feature = "convolution")]
             SourceGraphNodeKind::Effect { effect, .. } => {
                 if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
@@ -56,8 +52,9 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
         let mut references = Vec::new();
         for node in &mut self.nodes {
             match &mut node.kind {
-                SourceGraphNodeKind::Clip { clip, .. }
-                | SourceGraphNodeKind::Granular { clip, .. } => references.push(clip),
+                SourceGraphNodeKind::Clip { clip, .. } | SourceGraphNodeKind::Granular { clip, .. } => {
+                    references.push(clip)
+                }
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => {
                     if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
@@ -91,17 +88,14 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
         mut resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
     ) -> Result<GraphLayout, GraphError> {
         if sample_rate == 0 {
-            return Err(GraphError::new(
-                None,
-                None,
-                "mixer sample rate must be positive",
-            ));
+            return Err(GraphError::new(None, None, "mixer sample rate must be positive"));
         }
         for node in &self.nodes {
             let fail = |pin, message| GraphError::new(Some(node.id), Some(pin), message);
             let reference = match &node.kind {
-                SourceGraphNodeKind::Clip { clip, .. }
-                | SourceGraphNodeKind::Granular { clip, .. } => Some(("clip", clip)),
+                SourceGraphNodeKind::Clip { clip, .. } | SourceGraphNodeKind::Granular { clip, .. } => {
+                    Some(("clip", clip))
+                }
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => match &effect.effect {
                     acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
@@ -120,18 +114,14 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
             let Some((pin, reference)) = reference else {
                 continue;
             };
-            let clip = resolve(reference)
-                .ok_or_else(|| fail(pin, format!("missing or unloaded clip '{reference}'")))?;
-            acacia_audio_core::validate_clip(&clip, sample_rate)
-                .map_err(|error| fail(pin, error.to_string()))?;
+            let clip =
+                resolve(reference).ok_or_else(|| fail(pin, format!("missing or unloaded clip '{reference}'")))?;
+            acacia_audio_core::validate_clip(&clip, sample_rate).map_err(|error| fail(pin, error.to_string()))?;
             match &node.kind {
                 SourceGraphNodeKind::Clip { channels, .. } if clip.channels != *channels => {
                     return Err(fail(
                         "channels",
-                        format!(
-                            "clip has {} channels, pin declares {channels}",
-                            clip.channels
-                        ),
+                        format!("clip has {} channels, pin declares {channels}", clip.channels),
                     ));
                 }
                 SourceGraphNodeKind::Granular { .. } => {
@@ -140,18 +130,13 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
                 }
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { channels, .. } => {
-                    if !matches!(&clip.data, acacia_audio_core::AudioClipData::Buffer(samples) if !samples.is_empty())
-                    {
-                        return Err(fail(
-                            pin,
-                            "impulse response must contain nonempty buffered PCM".into(),
-                        ));
+                    if !matches!(&clip.data, acacia_audio_core::AudioClipData::Buffer(samples) if !samples.is_empty()) {
+                        return Err(fail(pin, "impulse response must contain nonempty buffered PCM".into()));
                     }
                     if clip.channels != 1 && clip.channels != *channels {
                         return Err(fail(
                             pin,
-                            "impulse response must be mono or match the effect channel count"
-                                .into(),
+                            "impulse response must be mono or match the effect channel count".into(),
                         ));
                     }
                 }

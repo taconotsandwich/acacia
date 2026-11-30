@@ -39,9 +39,7 @@ pub enum NodeError {
     #[error("script field normalization error for {script}: {message}")]
     ScriptFieldNormalization { script: String, message: String },
 
-    #[error(
-        "node {node} authored fields for script {script}, but no selected script host owns that script"
-    )]
+    #[error("node {node} authored fields for script {script}, but no selected script host owns that script")]
     UnclaimedScriptFields { node: uuid::Uuid, script: String },
 
     #[error("script fields for {script} on node {node} must be a table")]
@@ -54,9 +52,7 @@ pub enum NodeError {
         message: String,
     },
 
-    #[error(
-        "expanded node instance has an ambiguous reference for source node {source_node} in scope {source_scope}"
-    )]
+    #[error("expanded node instance has an ambiguous reference for source node {source_node} in scope {source_scope}")]
     AmbiguousInstanceReference {
         source_scope: uuid::Uuid,
         source_node: uuid::Uuid,
@@ -106,13 +102,8 @@ pub enum NodeError {
     #[error("duplicate node ID: {0} is already loaded")]
     DuplicateNodeId(uuid::Uuid),
 
-    #[error(
-        "mixed-dimension hierarchy: child {child} has a different transform type than parent {parent}"
-    )]
-    MixedDimensionHierarchy {
-        child: uuid::Uuid,
-        parent: uuid::Uuid,
-    },
+    #[error("mixed-dimension hierarchy: child {child} has a different transform type than parent {parent}")]
+    MixedDimensionHierarchy { child: uuid::Uuid, parent: uuid::Uuid },
 
     #[error("node {0} has both [node.transform_3d] and [node.transform_2d]; pick one")]
     ConflictingTransforms(uuid::Uuid),
@@ -123,23 +114,14 @@ pub enum NodeError {
     #[error("node file: unsupported version {0}; expected {NODE_FILE_FORMAT}")]
     UnknownFormatVersion(u32),
 
-    #[error(
-        "node {0} is missing the required `dimension` key (the node format requires it on every node)"
-    )]
+    #[error("node {0} is missing the required `dimension` key (the node format requires it on every node)")]
     MissingDimension(uuid::Uuid),
 
-    #[error(
-        "node {node} has unknown dimension {value:?}; valid values are \"general\", \"2d\", \"3d\""
-    )]
+    #[error("node {node} has unknown dimension {value:?}; valid values are \"general\", \"2d\", \"3d\"")]
     UnknownDimension { node: uuid::Uuid, value: String },
 
-    #[error(
-        "node {node} uses dimension {dimension:?}, but this player was built without that dimension slice"
-    )]
-    UnavailableDimension {
-        node: uuid::Uuid,
-        dimension: &'static str,
-    },
+    #[error("node {node} uses dimension {dimension:?}, but this player was built without that dimension slice")]
+    UnavailableDimension { node: uuid::Uuid, dimension: &'static str },
 
     #[error("node {node} declares dimension \"{dimension}\" but {detail}")]
     DimensionTransformMismatch {
@@ -148,9 +130,7 @@ pub enum NodeError {
         detail: String,
     },
 
-    #[error(
-        "dimension hierarchy violation: {child} ({child_kind}) cannot be a child of {parent} ({parent_kind})"
-    )]
+    #[error("dimension hierarchy violation: {child} ({child_kind}) cannot be a child of {parent} ({parent_kind})")]
     InvalidDimensionEdge {
         child: uuid::Uuid,
         child_kind: String,
@@ -180,10 +160,7 @@ pub enum NodeError {
     UnknownOverrideSchema(i64),
 
     #[error("invalid instance override at `{path}`: expected {expected}")]
-    InvalidOverrideShape {
-        path: String,
-        expected: &'static str,
-    },
+    InvalidOverrideShape { path: String, expected: &'static str },
 
     #[error("instance {detail} override targets {node} ({node_kind}), which does not accept it")]
     InvalidTransformOverride {

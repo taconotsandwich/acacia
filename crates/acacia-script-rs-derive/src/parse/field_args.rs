@@ -19,8 +19,7 @@ const USAGE: &str = "expected `name = \"..\"`, `order = n`, `tooltip = \"..\"`, 
                      `file_path = \"..\"`, `folder_path`, `bitmask(\"..\", ..)`, \
                      `formerly_named(\"..\", ..)` or `inspector = Attribute { .. }`";
 
-const FORMERLY_NAMED_USAGE: &str =
-    "`formerly_named` takes string literals, e.g. `formerly_named(\"old_name\")`";
+const FORMERLY_NAMED_USAGE: &str = "`formerly_named` takes string literals, e.g. `formerly_named(\"old_name\")`";
 
 const INSPECTOR_USAGE: &str = "`inspector` takes an `#[inspector_attribute]` type as a unit or \
                                struct literal of literal values, e.g. \
@@ -106,9 +105,7 @@ pub(super) fn parse_field_args(
         Meta::NameValue(_) => {
             return Err(syn::Error::new_spanned(
                 &attr.meta,
-                format!(
-                    "#[field] takes its arguments in a list, e.g. #[field(tooltip = \"..\")]: {USAGE}"
-                ),
+                format!("#[field] takes its arguments in a list, e.g. #[field(tooltip = \"..\")]: {USAGE}"),
             ));
         }
     };
@@ -130,10 +127,7 @@ pub(super) fn parse_field_args(
                     format!("`inspector` names `{ty}` twice"),
                 ));
             }
-        } else if attributes
-            .iter()
-            .any(|earlier| earlier.argument() == parsed.argument())
-        {
+        } else if attributes.iter().any(|earlier| earlier.argument() == parsed.argument()) {
             let name = path.to_token_stream().to_string();
             return Err(syn::Error::new_spanned(path, format!("duplicate `{name}`")));
         }
@@ -144,18 +138,12 @@ pub(super) fn parse_field_args(
 
 /// `formerly_named("..", ..)`: the names a field or script was authored under
 /// before, as C# `[FormerlyNamed]` gives them. Each is non-empty and given once.
-pub(crate) fn parse_former_names(
-    entry: &Meta,
-    former_names: &mut Vec<syn::LitStr>,
-) -> syn::Result<()> {
+pub(crate) fn parse_former_names(entry: &Meta, former_names: &mut Vec<syn::LitStr>) -> syn::Result<()> {
     let Meta::List(list) = entry else {
         return Err(syn::Error::new_spanned(entry, FORMERLY_NAMED_USAGE));
     };
     if !former_names.is_empty() {
-        return Err(syn::Error::new_spanned(
-            entry.path(),
-            "duplicate `formerly_named`",
-        ));
+        return Err(syn::Error::new_spanned(entry.path(), "duplicate `formerly_named`"));
     }
     let names = list
         .parse_args_with(Punctuated::<syn::LitStr, Token![,]>::parse_terminated)
@@ -170,10 +158,7 @@ pub(crate) fn parse_former_names(
                 "a `formerly_named` name must not be empty",
             ));
         }
-        if former_names
-            .iter()
-            .any(|earlier| earlier.value() == name.value())
-        {
+        if former_names.iter().any(|earlier| earlier.value() == name.value()) {
             return Err(syn::Error::new_spanned(
                 &name,
                 format!("`formerly_named` repeats \"{}\"", name.value()),
@@ -186,17 +171,12 @@ pub(crate) fn parse_former_names(
 
 fn parse_entry(entry: &Meta) -> syn::Result<(&Path, FieldAttr)> {
     let path = entry.path();
-    let ident = path
-        .get_ident()
-        .map(ToString::to_string)
-        .unwrap_or_default();
+    let ident = path.get_ident().map(ToString::to_string).unwrap_or_default();
     let parsed = match (ident.as_str(), entry) {
         ("name", Meta::NameValue(value)) => FieldAttr::Name(string(value, "name")?),
         ("tooltip", Meta::NameValue(value)) => FieldAttr::Tooltip(string(value, "tooltip")?),
         ("group", Meta::NameValue(value)) => FieldAttr::Group(string(value, "group")?),
-        ("file_path", Meta::NameValue(value)) => {
-            FieldAttr::FilePath(Some(string(value, "file_path")?))
-        }
+        ("file_path", Meta::NameValue(value)) => FieldAttr::FilePath(Some(string(value, "file_path")?)),
         ("file_path", Meta::Path(_)) => FieldAttr::FilePath(None),
         ("order", Meta::NameValue(value)) => FieldAttr::Order(int_literal(
             &value.value,
@@ -239,9 +219,7 @@ fn parse_entry(entry: &Meta) -> syn::Result<(&Path, FieldAttr)> {
                 })?;
             FieldAttr::Bitmask(names.into_iter().collect())
         }
-        ("inspector", Meta::NameValue(value)) => {
-            FieldAttr::Inspector(Box::new(inspector(&value.value)?))
-        }
+        ("inspector", Meta::NameValue(value)) => FieldAttr::Inspector(Box::new(inspector(&value.value)?)),
         ("end_group", Meta::Path(_)) => FieldAttr::EndGroup,
         ("hide", Meta::Path(_)) => FieldAttr::Hide,
         ("folder_path", Meta::Path(_)) => FieldAttr::FolderPath,
@@ -309,10 +287,7 @@ fn inspector_literal(expr: &Expr) -> syn::Result<InspectorLit> {
         Lit::Float(float) => {
             let magnitude: f64 = float.base10_parse()?;
             if !magnitude.is_finite() {
-                return Err(syn::Error::new_spanned(
-                    expr,
-                    "an `inspector` float must be finite",
-                ));
+                return Err(syn::Error::new_spanned(expr, "an `inspector` float must be finite"));
             }
             InspectorLit::Float(if negated { -magnitude } else { magnitude })
         }
@@ -324,8 +299,7 @@ fn inspector_literal(expr: &Expr) -> syn::Result<InspectorLit> {
 fn string(value: &syn::MetaNameValue, name: &str) -> syn::Result<syn::LitStr> {
     match &value.value {
         Expr::Lit(syn::ExprLit {
-            lit: Lit::Str(text),
-            ..
+            lit: Lit::Str(text), ..
         }) => Ok(text.clone()),
         _ => Err(syn::Error::new_spanned(
             value,

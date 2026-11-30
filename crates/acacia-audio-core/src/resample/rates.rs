@@ -20,18 +20,10 @@ impl SourceRates<'_> {
         for frame in 0..frames {
             let rate = self.at(frame);
             if rate == 0.0 {
-                required = required.max(
-                    (position.floor() as usize).saturating_add(super::MAX_FILTER_LOOKAHEAD + 1),
-                );
+                required = required.max((position.floor() as usize).saturating_add(super::MAX_FILTER_LOOKAHEAD + 1));
             }
-            required = required.max(super::streaming_input_frames(
-                1,
-                position,
-                rate,
-                output_rate,
-            ));
-            position = position.floor()
-                + super::snap_source_frame(position.fract() + rate / f64::from(output_rate));
+            required = required.max(super::streaming_input_frames(1, position, rate, output_rate));
+            position = position.floor() + super::snap_source_frame(position.fract() + rate / f64::from(output_rate));
         }
         required
     }
@@ -61,17 +53,11 @@ impl SourceRates<'_> {
         }
     }
 
-    pub(super) fn output_frames(
-        self,
-        input: usize,
-        phase: f64,
-        output_rate: u32,
-        limit: usize,
-    ) -> usize {
+    pub(super) fn output_frames(self, input: usize, phase: f64, output_rate: u32, limit: usize) -> usize {
         match self {
-            Self::Constant(rate) => (((input as f64 - phase) / (rate / f64::from(output_rate)))
-                .ceil() as usize)
-                .min(limit),
+            Self::Constant(rate) => {
+                (((input as f64 - phase) / (rate / f64::from(output_rate))).ceil() as usize).min(limit)
+            }
             Self::PerFrame(values) => values.len().min(limit),
         }
     }

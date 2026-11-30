@@ -43,20 +43,12 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
                 "Listener Blend",
                 desc::enum_field_type!(vec!["Nearest".into(), "Weighted".into()]),
             ),
-            field(
-                "Sound",
-                "Sound",
-                desc::FieldType::AssetRef { asset_type: None },
-            ),
+            field("Sound", "Sound", desc::FieldType::AssetRef { asset_type: None }),
             field("Bus", "Bus", desc::FieldType::U32),
             field("Volume", "Volume", desc::FieldType::F32),
             field("PlaybackRate", "Playback Rate", desc::FieldType::F32),
             field("Tempo", "Tempo", desc::FieldType::F32),
-            field(
-                "TransposeSemitones",
-                "Transpose Semitones",
-                desc::FieldType::F32,
-            ),
+            field("TransposeSemitones", "Transpose Semitones", desc::FieldType::F32),
             field(
                 "TimeStretchQuality",
                 "Time Stretch Quality",
@@ -92,10 +84,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
     }
 
     fn encode_group(value: &Self::Value, _field: &str, table: &mut Table) {
-        table.insert(
-            "ListenerMask".into(),
-            Value::Integer(i64::from(value.listeners.mask)),
-        );
+        table.insert("ListenerMask".into(), Value::Integer(i64::from(value.listeners.mask)));
         table.insert(
             "ListenerBlend".into(),
             Value::String(
@@ -111,15 +100,9 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
         }
         table.insert("Bus".to_string(), Value::Integer(value.bus.0 as i64));
         table.insert("Volume".to_string(), Value::Float(value.volume as f64));
-        table.insert(
-            "PlaybackRate".to_string(),
-            Value::Float(value.playback_rate as f64),
-        );
+        table.insert("PlaybackRate".to_string(), Value::Float(value.playback_rate as f64));
         table.insert("Pan".to_string(), Value::Float(value.pan as f64));
-        table.insert(
-            "Tempo".into(),
-            Value::Float(f64::from(value.time_stretch.tempo)),
-        );
+        table.insert("Tempo".into(), Value::Float(f64::from(value.time_stretch.tempo)));
         table.insert(
             "TransposeSemitones".into(),
             Value::Float(f64::from(value.time_stretch.transpose_semitones)),
@@ -128,15 +111,9 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             "TimeStretchQuality".into(),
             Value::String(
                 match value.time_stretch.quality {
-                    acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency => {
-                        "LowLatency"
-                    }
-                    acacia_audio_voice::voice::time_stretch::TimeStretchQuality::Balanced => {
-                        "Balanced"
-                    }
-                    acacia_audio_voice::voice::time_stretch::TimeStretchQuality::HighQuality => {
-                        "HighQuality"
-                    }
+                    acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency => "LowLatency",
+                    acacia_audio_voice::voice::time_stretch::TimeStretchQuality::Balanced => "Balanced",
+                    acacia_audio_voice::voice::time_stretch::TimeStretchQuality::HighQuality => "HighQuality",
                 }
                 .into(),
             ),
@@ -152,33 +129,17 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
         ] {
             table.insert(key.into(), Value::Float(f64::from(value)));
         }
-        table.insert(
-            "MinDistance".to_string(),
-            Value::Float(value.min_distance as f64),
-        );
-        table.insert(
-            "MaxDistance".to_string(),
-            Value::Float(value.max_distance as f64),
-        );
+        table.insert("MinDistance".to_string(), Value::Float(value.min_distance as f64));
+        table.insert("MaxDistance".to_string(), Value::Float(value.max_distance as f64));
         table.insert(
             "AttenuationModel".to_string(),
             Value::String(attenuation_model_to_str(&value.attenuation_model).to_string()),
         );
-        table.insert(
-            "LoopEnabled".to_string(),
-            Value::Boolean(value.loop_enabled),
-        );
-        table.insert(
-            "PlayOnStart".to_string(),
-            Value::Boolean(value.play_on_start),
-        );
+        table.insert("LoopEnabled".to_string(), Value::Boolean(value.loop_enabled));
+        table.insert("PlayOnStart".to_string(), Value::Boolean(value.play_on_start));
     }
 
-    fn decode_group(
-        component: &str,
-        _field: &str,
-        table: &Table,
-    ) -> Result<Self::Value, NodeError> {
+    fn decode_group(component: &str, _field: &str, table: &Table) -> Result<Self::Value, NodeError> {
         let sound_id = optional_asset_id_field(component, table, "Sound")?;
         let sound = sound_id.map(Handle::<AudioClip>::new);
         Ok(AudioSourceSettings {
@@ -214,11 +175,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
     }
 }
 
-fn field(
-    name: &'static str,
-    _display_name: &'static str,
-    ty: desc::FieldType,
-) -> desc::FieldDescriptor {
+fn field(name: &'static str, _display_name: &'static str, ty: desc::FieldType) -> desc::FieldDescriptor {
     desc::field_descriptor!(name, _display_name, ty)
 }
 
@@ -232,10 +189,7 @@ fn listener_selection(
         "Nearest" => acacia_audio_spatial::spatial::listeners::ListenerBlend::Nearest,
         "Weighted" => acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted,
         _ => {
-            return Err(component_error(
-                component,
-                "ListenerBlend must be Nearest or Weighted",
-            ));
+            return Err(component_error(component, "ListenerBlend must be Nearest or Weighted"));
         }
     };
     Ok(acacia_audio_spatial::spatial::listeners::ListenerSelection { mask, blend })
@@ -298,11 +252,7 @@ fn attenuation_model_field(component: &str, table: &Table) -> Result<Attenuation
     })
 }
 
-fn optional_asset_id_field(
-    component: &str,
-    table: &Table,
-    name: &str,
-) -> Result<Option<AssetId>, NodeError> {
+fn optional_asset_id_field(component: &str, table: &Table, name: &str) -> Result<Option<AssetId>, NodeError> {
     let Some(value) = table.get(name) else {
         return Ok(None);
     };
@@ -320,12 +270,7 @@ fn optional_asset_id_field(
         .map_err(|err| component_error(component, format!("field '{name}' must be valid: {err}")))
 }
 
-fn string_field<'a>(
-    component: &str,
-    table: &'a Table,
-    name: &str,
-    default: &'a str,
-) -> Result<&'a str, NodeError> {
+fn string_field<'a>(component: &str, table: &'a Table, name: &str, default: &'a str) -> Result<&'a str, NodeError> {
     match table.get(name) {
         Some(value) => value
             .as_str()
@@ -334,18 +279,10 @@ fn string_field<'a>(
     }
 }
 
-fn bool_field(
-    component: &str,
-    table: &Table,
-    name: &str,
-    default: bool,
-) -> Result<bool, NodeError> {
+fn bool_field(component: &str, table: &Table, name: &str, default: bool) -> Result<bool, NodeError> {
     match table.get(name) {
         Some(Value::Boolean(value)) => Ok(*value),
-        Some(_) => Err(component_error(
-            component,
-            format!("field '{name}' must be a boolean"),
-        )),
+        Some(_) => Err(component_error(component, format!("field '{name}' must be a boolean"))),
         None => Ok(default),
     }
 }
@@ -365,16 +302,10 @@ fn u32_field(component: &str, table: &Table, name: &str, default: u32) -> Result
         return Ok(default);
     };
     let Some(value) = value.as_integer() else {
-        return Err(component_error(
-            component,
-            format!("field '{name}' must be an integer"),
-        ));
+        return Err(component_error(component, format!("field '{name}' must be an integer")));
     };
     if !(0..=u32::MAX as i64).contains(&value) {
-        return Err(component_error(
-            component,
-            format!("field '{name}' must fit in u32"),
-        ));
+        return Err(component_error(component, format!("field '{name}' must fit in u32")));
     }
     Ok(value as u32)
 }

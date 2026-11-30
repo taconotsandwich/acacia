@@ -12,12 +12,6 @@ fn registered_probe_exposes_the_2d_terrain() {
     world.add_component(terrain, Terrain2D::default());
     let bare = world.spawn();
 
-    assert_eq!(
-        managed_component_exists(&world, terrain, TERRAIN_2D_KIND),
-        Some(true)
-    );
-    assert_eq!(
-        managed_component_exists(&world, bare, TERRAIN_2D_KIND),
-        Some(false)
-    );
+    assert_eq!(managed_component_exists(&world, terrain, TERRAIN_2D_KIND), Some(true));
+    assert_eq!(managed_component_exists(&world, bare, TERRAIN_2D_KIND), Some(false));
 }

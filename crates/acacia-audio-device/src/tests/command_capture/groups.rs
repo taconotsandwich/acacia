@@ -30,26 +30,20 @@ pub(super) fn group(run: &Run) -> (Arc<GroupStart>, Arc<AtomicBool>) {
     let ready = Arc::new(AtomicBool::new(false));
     let gate = Arc::new(
         GroupStart::new(
-            vec![
-                acacia_audio_voice::voice::stream::manual::PrimingSignal::new(
-                    Arc::clone(&ready),
-                    None,
-                ),
-            ],
+            vec![acacia_audio_voice::voice::stream::manual::PrimingSignal::new(
+                Arc::clone(&ready),
+                None,
+            )],
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap(),
     );
     run.audio
-        .try_send(AudioCommand::PlayGroup(
-            acacia_audio_mixer::command::VoiceGroup {
-                _storage: acacia_audio_mixer::command::VoiceGroup::reserve(2, &run.audio.memory())
-                    .unwrap(),
-                commands: vec![Some(oscillator(40, -0.5)), Some(oscillator(41, 0.5))]
-                    .into_boxed_slice(),
-                start: Arc::clone(&gate),
-            },
-        ))
+        .try_send(AudioCommand::PlayGroup(acacia_audio_mixer::command::VoiceGroup {
+            _storage: acacia_audio_mixer::command::VoiceGroup::reserve(2, &run.audio.memory()).unwrap(),
+            commands: vec![Some(oscillator(40, -0.5)), Some(oscillator(41, 0.5))].into_boxed_slice(),
+            start: Arc::clone(&gate),
+        }))
         .unwrap();
     (gate, ready)
 }
@@ -82,13 +76,7 @@ fn command_capture_replay_keeps_event_layers_in_one_group() {
                         ..options.clone()
                     },
                 ),
-                (
-                    &second,
-                    PlayOptions {
-                        pan: 0.6,
-                        ..options
-                    },
-                ),
+                (&second, PlayOptions { pan: 0.6, ..options }),
             ],
             false,
             acacia_audio_mixer::command::DuckingRamp::default(),
@@ -142,8 +130,7 @@ fn command_capture_replay_uses_render_progress_when_group_clock_does_not_advance
 }
 
 #[test]
-fn command_capture_replay_does_not_free_cancelled_group_capacity_before_its_original_render_frame()
-{
+fn command_capture_replay_does_not_free_cancelled_group_capacity_before_its_original_render_frame() {
     let mut run = Run::configured(AudioConfig {
         buffer_size: 64,
         physical_voices: 1,
@@ -163,9 +150,7 @@ fn command_capture_replay_does_not_free_cancelled_group_capacity_before_its_orig
     let log = capture.snapshot();
     assert!(matches!(
         recorded_gate(&log),
-        RecordedGroupGate::Cancelled {
-            render_frame: Some(96)
-        }
+        RecordedGroupGate::Cancelled { render_frame: Some(96) }
     ));
     assert!(run.samples[..256].iter().all(|sample| *sample == 0.0));
     assert!(run.samples[256..].iter().any(|sample| sample.abs() > 0.01));
@@ -182,19 +167,13 @@ fn command_capture_replay_keeps_a_waiting_group_silent_after_recording_stops() {
     capture.stop();
     let waiting = capture.snapshot();
     let expected = std::mem::take(&mut run.samples);
-    assert!(matches!(
-        recorded_gate(&waiting),
-        RecordedGroupGate::Waiting
-    ));
+    assert!(matches!(recorded_gate(&waiting), RecordedGroupGate::Waiting));
     ready.store(true, Ordering::Release);
     run.render(64);
     let settled = capture.snapshot();
     assert!(matches!(
         recorded_gate(&settled),
-        RecordedGroupGate::Started {
-            render_frame: 128,
-            ..
-        }
+        RecordedGroupGate::Started { render_frame: 128, .. }
     ));
     assert_eq!(waiting.render_blocks, settled.render_blocks);
     assert_eq!(replay(waiting, &[13]), expected);

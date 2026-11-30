@@ -73,10 +73,7 @@ fn colour_range() -> vk::ImageSubresourceRange {
 /// Brings a new shared image, whose contents are undefined, to its resting layout. Record it with
 /// source stage `TOP_OF_PIPE` and destination stage `ALL_COMMANDS`, before its first release.
 #[cfg(unix)]
-pub(in super::super) fn initial_barrier(
-    image: vk::Image,
-    shared: SharedImage,
-) -> vk::ImageMemoryBarrier<'static> {
+pub(in super::super) fn initial_barrier(image: vk::Image, shared: SharedImage) -> vk::ImageMemoryBarrier<'static> {
     vk::ImageMemoryBarrier::default()
         .src_access_mask(vk::AccessFlags::empty())
         .dst_access_mask(vk::AccessFlags::empty())
@@ -90,10 +87,7 @@ pub(in super::super) fn initial_barrier(
 
 /// Takes a resting image from the external queue family. Record it with source stage
 /// `TOP_OF_PIPE` and destination stage `ALL_COMMANDS`.
-pub(in super::super) fn acquire_barrier(
-    image: vk::Image,
-    shared: SharedImage,
-) -> vk::ImageMemoryBarrier<'static> {
+pub(in super::super) fn acquire_barrier(image: vk::Image, shared: SharedImage) -> vk::ImageMemoryBarrier<'static> {
     vk::ImageMemoryBarrier::default()
         .src_access_mask(vk::AccessFlags::empty())
         .dst_access_mask(vk::AccessFlags::MEMORY_READ | vk::AccessFlags::MEMORY_WRITE)
@@ -107,10 +101,7 @@ pub(in super::super) fn acquire_barrier(
 
 /// Hands a resting image to the external queue family. Record it with source stage
 /// `ALL_COMMANDS` and destination stage `BOTTOM_OF_PIPE`.
-pub(in super::super) fn release_barrier(
-    image: vk::Image,
-    shared: SharedImage,
-) -> vk::ImageMemoryBarrier<'static> {
+pub(in super::super) fn release_barrier(image: vk::Image, shared: SharedImage) -> vk::ImageMemoryBarrier<'static> {
     vk::ImageMemoryBarrier::default()
         .src_access_mask(vk::AccessFlags::MEMORY_WRITE)
         .dst_access_mask(vk::AccessFlags::empty())
@@ -133,11 +124,7 @@ pub(super) fn acquire_first_use(
     state: &mut BarrierState,
 ) -> ImageState {
     acquires.push(acquire_barrier(image, shared));
-    uses.push(SharedUse {
-        texture,
-        image,
-        shared,
-    });
+    uses.push(SharedUse { texture, image, shared });
     let acquired = acquired(shared);
     state.set_image(colour_subresource(texture), acquired);
     acquired
@@ -149,9 +136,7 @@ pub(super) fn release_all(uses: &[SharedUse], state: &mut BarrierState) -> Share
     let mut releases = SharedReleases::default();
     for shared_use in uses {
         let subresource = colour_subresource(shared_use.texture);
-        let current = state
-            .image(subresource)
-            .unwrap_or(acquired(shared_use.shared));
+        let current = state.image(subresource).unwrap_or(acquired(shared_use.shared));
         if current.layout != shared_use.shared.resting {
             releases.transition_stages |= current.access.stages;
             releases.transitions.push(

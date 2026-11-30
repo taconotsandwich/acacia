@@ -21,10 +21,7 @@ pub(super) fn project(root: &Path, words: &[String]) -> Result<Project, String> 
     let mut properties = BTreeMap::new();
     let mut project = None;
     for word in words {
-        if let Some(assignment) = word
-            .strip_prefix("-p:")
-            .or_else(|| word.strip_prefix("/p:"))
-        {
+        if let Some(assignment) = word.strip_prefix("-p:").or_else(|| word.strip_prefix("/p:")) {
             if let Some((name, value)) = assignment.split_once('=') {
                 properties.insert(name.to_owned(), value.to_owned());
             }
@@ -37,13 +34,7 @@ pub(super) fn project(root: &Path, words: &[String]) -> Result<Project, String> 
         return Ok(found);
     };
     let mut seen = BTreeSet::new();
-    visit(
-        root,
-        &normalize(&project),
-        &properties,
-        &mut seen,
-        &mut found,
-    )?;
+    visit(root, &normalize(&project), &properties, &mut seen, &mut found)?;
     Ok(found)
 }
 
@@ -57,10 +48,8 @@ fn visit(
     if !seen.insert(project.to_owned()) {
         return Ok(());
     }
-    let text = std::fs::read_to_string(root.join(project))
-        .map_err(|error| format!("read {project}: {error}"))?;
-    let document =
-        roxmltree::Document::parse(&text).map_err(|error| format!("parse {project}: {error}"))?;
+    let text = std::fs::read_to_string(root.join(project)).map_err(|error| format!("read {project}: {error}"))?;
+    let document = roxmltree::Document::parse(&text).map_err(|error| format!("parse {project}: {error}"))?;
     let folder = project.rsplit_once('/').map_or("", |(folder, _)| folder);
     let mut properties = given.clone();
     properties.insert("MSBuildThisFileDirectory".to_owned(), format!("{folder}/"));
@@ -110,10 +99,7 @@ fn expand(text: &str, properties: &BTreeMap<String, String>) -> String {
         ("$([System.IO.Path]::GetFullPath('", "'))"),
         ("$([MSBuild]::NormalizePath('", "'))"),
     ] {
-        if let Some(inner) = text
-            .strip_prefix(prefix)
-            .and_then(|rest| rest.strip_suffix(suffix))
-        {
+        if let Some(inner) = text.strip_prefix(prefix).and_then(|rest| rest.strip_suffix(suffix)) {
             text = normalize(&expand(inner, properties));
         }
     }

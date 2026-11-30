@@ -167,10 +167,7 @@ fn agent_navigates_around_dynamically_placed_obstacle() {
     // `set_destination(...)` again to invalidate cached paths. We do that
     // here so the smoke test exercises the post-carve pathfind.
     {
-        let nav_agent = app
-            .world
-            .get_component_mut::<NavMeshAgent3D>(agent_entity)
-            .unwrap();
+        let nav_agent = app.world.get_component_mut::<NavMeshAgent3D>(agent_entity).unwrap();
         nav_agent.reset_path();
         nav_agent.set_destination(Vec3::new(9.0, 0.0, 9.0));
     }

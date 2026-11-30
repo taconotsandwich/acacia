@@ -27,9 +27,6 @@ impl NativeScriptReplication {
                 ));
             }
         }
-        Ok(Self {
-            registry,
-            field_map,
-        })
+        Ok(Self { registry, field_map })
     }
 }

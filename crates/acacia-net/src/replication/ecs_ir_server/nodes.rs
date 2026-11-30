@@ -78,11 +78,11 @@ pub(super) fn snapshot(
         node.source = Some(EcsIrNodeSource {
             asset,
             source_node: source.source_node,
-            instance_root: registry.id_for(source.instance_root).ok_or(
-                EcsIrServerError::MissingNetworkIdentity {
+            instance_root: registry
+                .id_for(source.instance_root)
+                .ok_or(EcsIrServerError::MissingNetworkIdentity {
                     entity: source.instance_root,
-                },
-            )?,
+                })?,
         });
     }
     // A parent outside the replicated graph cannot be resolved by the peer.
@@ -91,9 +91,7 @@ pub(super) fn snapshot(
     if dimension == acacia_node::NodeDimension::D2 {
         use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
         let pose = if node.parent.is_some() {
-            world
-                .get_component::<LocalTransform2D>(entity)
-                .map(|pose| *pose)
+            world.get_component::<LocalTransform2D>(entity).map(|pose| *pose)
         } else {
             world
                 .get_component::<GlobalTransform2D>(entity)
@@ -102,11 +100,7 @@ pub(super) fn snapshot(
                     rotation: pose.rotation,
                     scale: pose.scale,
                 })
-                .or_else(|| {
-                    world
-                        .get_component::<LocalTransform2D>(entity)
-                        .map(|pose| *pose)
-                })
+                .or_else(|| world.get_component::<LocalTransform2D>(entity).map(|pose| *pose))
         }
         .ok_or(EcsIrServerError::MissingNodePose { entity })?;
         node.local_pose = Some(SpawnPlacement::D2 {
@@ -119,9 +113,7 @@ pub(super) fn snapshot(
     if dimension == acacia_node::NodeDimension::D3 {
         use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
         let pose = if node.parent.is_some() {
-            world
-                .get_component::<LocalTransform3D>(entity)
-                .map(|pose| *pose)
+            world.get_component::<LocalTransform3D>(entity).map(|pose| *pose)
         } else {
             world
                 .get_component::<GlobalTransform3D>(entity)
@@ -130,11 +122,7 @@ pub(super) fn snapshot(
                     rotation: pose.rotation,
                     scale: pose.scale,
                 })
-                .or_else(|| {
-                    world
-                        .get_component::<LocalTransform3D>(entity)
-                        .map(|pose| *pose)
-                })
+                .or_else(|| world.get_component::<LocalTransform3D>(entity).map(|pose| *pose))
         }
         .ok_or(EcsIrServerError::MissingNodePose { entity })?;
         node.local_pose = Some(SpawnPlacement::D3 {
@@ -174,9 +162,7 @@ pub(super) fn ordered_spawn_groups(
                 .get_component::<acacia_ecs::hierarchy::Parent>(entity)
                 .and_then(|parent| registry.id_for(parent.0))
                 .map(root_for);
-            if let Some(parent) =
-                parent.filter(|parent| parent != root && groups.contains_key(parent))
-            {
+            if let Some(parent) = parent.filter(|parent| parent != root && groups.contains_key(parent)) {
                 parents.insert(parent);
                 dependents.entry(parent).or_default().insert(*root);
             }

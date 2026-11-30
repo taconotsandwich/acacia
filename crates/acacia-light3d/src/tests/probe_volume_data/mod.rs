@@ -31,9 +31,7 @@ fn probe_volume_data_packs_coefficient_blocks_and_round_trips() {
     assert_eq!(data.probe_count(), 12);
     assert_eq!(data.rgba16_float().len(), 12 * 20);
     let at = |block: usize, probe: usize, channel: usize| {
-        f32::from(f16::from_bits(
-            data.rgba16_float()[(block * 12 + probe) * 4 + channel],
-        ))
+        f32::from(f16::from_bits(data.rgba16_float()[(block * 12 + probe) * 4 + channel]))
     };
     assert_eq!(at(0, 5, 0), 5.0);
     assert_eq!(at(0, 5, 1), 10.0);
@@ -50,16 +48,12 @@ fn probe_volume_data_packs_coefficient_blocks_and_round_trips() {
 
     let bytes = data.encode().unwrap();
     assert_eq!(
-        acacia_binary::typed_payload::decode::<ProbeVolumeData>(ProbeVolumeData::TYPE_NAME, &bytes)
-            .unwrap(),
+        acacia_binary::typed_payload::decode::<ProbeVolumeData>(ProbeVolumeData::TYPE_NAME, &bytes).unwrap(),
         data
     );
     assert_eq!(ProbeVolumeData::decode(&bytes).unwrap(), data);
     let mut context = acacia_loader::LoadContext::new(acacia_core::AssetId::new());
-    assert_eq!(
-        ProbeVolumeDataLoader.load(&bytes, &mut context).unwrap(),
-        data
-    );
+    assert_eq!(ProbeVolumeDataLoader.load(&bytes, &mut context).unwrap(), data);
 }
 
 #[test]
@@ -74,21 +68,12 @@ fn probe_volume_samples_clamp_to_the_half_float_range() {
 #[test]
 fn probe_volume_data_rejects_invalid_counts_lengths_and_headers() {
     for counts in [[1, 2, 2], [2, 65, 2], [0, 0, 0]] {
-        assert!(
-            ProbeVolumeData::new(counts, Vec::new()).is_err(),
-            "{counts:?}"
-        );
-        assert!(
-            ProbeVolumeData::from_samples(counts, &[]).is_err(),
-            "{counts:?}"
-        );
+        assert!(ProbeVolumeData::new(counts, Vec::new()).is_err(), "{counts:?}");
+        assert!(ProbeVolumeData::from_samples(counts, &[]).is_err(), "{counts:?}");
     }
     assert!(ProbeVolumeData::new([2, 2, 2], vec![0; 127]).is_err());
     assert!(ProbeVolumeData::from_samples([2, 2, 2], &ramp(7)).is_err());
-    let bytes = ProbeVolumeData::new([2, 2, 2], vec![0; 160])
-        .unwrap()
-        .encode()
-        .unwrap();
+    let bytes = ProbeVolumeData::new([2, 2, 2], vec![0; 160]).unwrap().encode().unwrap();
     let mut trailing = bytes.clone();
     trailing.push(0);
     let mut version = bytes.clone();

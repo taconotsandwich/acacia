@@ -19,8 +19,5 @@ fn package_selection_follows_the_activated_cargo_features() {
         }),
         vec!["acacia-rendering", "acacia-post"]
     );
-    assert!(
-        packages_enabled_by_cargo_features_with(CargoFeatureContext::EditorApp, |_| false)
-            .is_empty()
-    );
+    assert!(packages_enabled_by_cargo_features_with(CargoFeatureContext::EditorApp, |_| false).is_empty());
 }

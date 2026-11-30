@@ -54,8 +54,7 @@ pub(super) fn clamp_float_rect_to_render_target(
     h: f32,
     render_target: Option<[u32; 4]>,
 ) -> Option<[u32; 4]> {
-    if !x.is_finite() || !y.is_finite() || !w.is_finite() || !h.is_finite() || w <= 0.0 || h <= 0.0
-    {
+    if !x.is_finite() || !y.is_finite() || !w.is_finite() || !h.is_finite() || w <= 0.0 || h <= 0.0 {
         return None;
     }
     let Some([target_x, target_y, target_width, target_height]) = render_target else {
@@ -66,12 +65,7 @@ pub(super) fn clamp_float_rect_to_render_target(
         if right <= left || bottom <= top {
             return None;
         }
-        return Some([
-            left as u32,
-            top as u32,
-            (right - left) as u32,
-            (bottom - top) as u32,
-        ]);
+        return Some([left as u32, top as u32, (right - left) as u32, (bottom - top) as u32]);
     };
     if target_width == 0 || target_height == 0 {
         return None;
@@ -87,10 +81,5 @@ pub(super) fn clamp_float_rect_to_render_target(
     if right <= left || bottom <= top {
         return None;
     }
-    Some([
-        left as u32,
-        top as u32,
-        (right - left) as u32,
-        (bottom - top) as u32,
-    ])
+    Some([left as u32, top as u32, (right - left) as u32, (bottom - top) as u32])
 }

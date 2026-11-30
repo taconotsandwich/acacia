@@ -4,14 +4,8 @@ use std::fs;
 #[test]
 fn importer_algorithm_identity_tracks_shared_writer() {
     assert_eq!(
-        [
-            GLTF_IMPORTER_STATIC_ALGORITHM,
-            GLTF_IMPORTER_ANIMATED_ALGORITHM,
-        ],
-        [
-            "typed-payload-static-emit3",
-            "typed-payload-acaciadata-animation-emit3",
-        ],
+        [GLTF_IMPORTER_STATIC_ALGORITHM, GLTF_IMPORTER_ANIMATED_ALGORITHM,],
+        ["typed-payload-static-emit3", "typed-payload-acaciadata-animation-emit3",],
         "changing the shared model-import writer REQUIRES bumping MODEL_IMPORT_ALGORITHM because \
          the constant is the import cache's invalidation key"
     );
@@ -27,8 +21,7 @@ fn analyze_request(source: &Path, asset_root: &Path) -> ImportAnalyzeRequest {
         source_key.clone(),
         source.to_string_lossy(),
         asset_root.to_string_lossy(),
-        acacia_model_import::model_import_settings_schema(model_import_capabilities(true))
-            .defaults(),
+        acacia_model_import::model_import_settings_schema(model_import_capabilities(true)).defaults(),
         acacia_asset::ImportTarget::default(),
         [(source_key, asset_id)].into_iter().collect(),
     )
@@ -108,9 +101,7 @@ fn analysis_rejects_missing_external_inputs() {
     )
     .expect("write gltf");
 
-    let error = GltfImporter
-        .analyze(&analyze_request(&gltf, dir.path()))
-        .unwrap_err();
+    let error = GltfImporter.analyze(&analyze_request(&gltf, dir.path())).unwrap_err();
     assert!(error.to_string().contains("missing.bin"));
 }
 
@@ -124,9 +115,7 @@ fn analysis_rejects_unsupported_uri_schemes() {
     )
     .expect("write gltf");
 
-    let error = GltfImporter
-        .analyze(&analyze_request(&gltf, dir.path()))
-        .unwrap_err();
+    let error = GltfImporter.analyze(&analyze_request(&gltf, dir.path())).unwrap_err();
     assert!(error.to_string().contains("unsupported"));
 }
 
@@ -171,11 +160,10 @@ fn analysis_rejects_nonregular_external_inputs_before_loading() {
 }
 
 fn settings_with_texture_reference(reference: &str) -> acacia_asset::ImporterSettings {
-    let mut values =
-        acacia_model_import::model_import_settings_schema(model_import_capabilities(true))
-            .defaults()
-            .values()
-            .clone();
+    let mut values = acacia_model_import::model_import_settings_schema(model_import_capabilities(true))
+        .defaults()
+        .values()
+        .clone();
     values.insert(
         "textures".to_owned(),
         acacia_asset::ImporterSettingValue::Table(
@@ -216,26 +204,13 @@ fn analysis_declares_model_registry_texture_references() {
 
     let analysis = GltfImporter.analyze(&request).unwrap();
     analysis.validate_for(&request).unwrap();
-    assert_eq!(
-        analysis.resolved_asset_references().get(&reference),
-        Some(&texture_id)
-    );
+    assert_eq!(analysis.resolved_asset_references().get(&reference), Some(&texture_id));
     assert_eq!(analysis.asset_dependencies(), &[texture_id]);
 
-    let execute = acacia_import_test_support::test_execute_request(
-        &GltfImporter,
-        &request,
-        &analysis,
-        Path::new("/tmp"),
-    );
-    assert_eq!(
-        execute.resolve_asset_reference(&reference),
-        Some(texture_id)
-    );
-    assert_eq!(
-        execute.resolve_asset_reference("project://assets/undeclared.png"),
-        None
-    );
+    let execute =
+        acacia_import_test_support::test_execute_request(&GltfImporter, &request, &analysis, Path::new("/tmp"));
+    assert_eq!(execute.resolve_asset_reference(&reference), Some(texture_id));
+    assert_eq!(execute.resolve_asset_reference("project://assets/undeclared.png"), None);
 }
 
 #[test]

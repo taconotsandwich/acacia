@@ -23,8 +23,7 @@
 
 mod playback;
 pub use playback::{
-    acacia_animator2d_pause, acacia_animator2d_play, acacia_animator2d_resume,
-    acacia_animator2d_set_speed,
+    acacia_animator2d_pause, acacia_animator2d_play, acacia_animator2d_resume, acacia_animator2d_set_speed,
 };
 pub(crate) use playback::{write_pause, write_play, write_resume, write_speed};
 
@@ -34,9 +33,8 @@ pub use queries::{acacia_animator2d_current_frame, acacia_animator2d_just_finish
 mod owned;
 pub(crate) use owned::write_play_owned;
 pub use owned::{
-    acacia_animator2d_play_owned, acacia_animator2d_query_playback,
-    acacia_animator2d_release_playback, acacia_animator2d_release_playback_owner,
-    acacia_animator2d_stop_playback,
+    acacia_animator2d_play_owned, acacia_animator2d_query_playback, acacia_animator2d_release_playback,
+    acacia_animator2d_release_playback_owner, acacia_animator2d_stop_playback,
 };
 
 #[cfg(test)]

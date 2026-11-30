@@ -53,11 +53,7 @@ pub enum EntryProjectError {
          assembly name of any C# script project under {dir}.\ncandidates (assembly \
          name = project):\n{list}"
     )]
-    EntryNotFound {
-        name: String,
-        dir: String,
-        list: String,
-    },
+    EntryNotFound { name: String, dir: String, list: String },
 }
 
 fn xml_escape(s: &str) -> String {
@@ -116,10 +112,8 @@ fn collect_csprojs_inner(dir: &Path, out: &mut Vec<PathBuf>) {
                 .file_name()
                 .and_then(|n| n.to_str())
                 .map(|n| {
-                    matches!(
-                        n,
-                        "bin" | "obj" | "target" | acacia_paths::PROJECT_MACHINE_LOCAL_DIR
-                    ) || n.starts_with('.')
+                    matches!(n, "bin" | "obj" | "target" | acacia_paths::PROJECT_MACHINE_LOCAL_DIR)
+                        || n.starts_with('.')
                 })
                 .unwrap_or(false);
             if !skip {
@@ -139,15 +133,10 @@ fn collect_csprojs_inner(dir: &Path, out: &mut Vec<PathBuf>) {
 ///   matches (`EntryNotFound` if none match);
 /// - multiple `.csproj` + `entry_assembly` unset -> `Ambiguous` (loud error);
 /// - zero `.csproj` -> `NoCsproj` (callers treat this as "no scripts to build").
-pub fn resolve_entry_csproj(
-    scripts_dir: &Path,
-    entry_assembly: Option<&str>,
-) -> Result<PathBuf, EntryProjectError> {
+pub fn resolve_entry_csproj(scripts_dir: &Path, entry_assembly: Option<&str>) -> Result<PathBuf, EntryProjectError> {
     let candidates = collect_csprojs(scripts_dir);
     match candidates.len() {
-        0 => Err(EntryProjectError::NoCsproj(
-            scripts_dir.display().to_string(),
-        )),
+        0 => Err(EntryProjectError::NoCsproj(scripts_dir.display().to_string())),
         1 => Ok(candidates.into_iter().next().expect("len checked")),
         _ => {
             let format_list = || {
@@ -226,8 +215,7 @@ pub fn generate_directory_build_props(
         )
     };
     let output_properties = output_build_properties(project_dir)?;
-    let input_sources =
-        input_sources::additional_files(project_dir, packages, managed_project_references)?;
+    let input_sources = input_sources::additional_files(project_dir, packages, managed_project_references)?;
     // Only the editor's script build sets `AcaciaEditor`, so player, package
     // and test builds neither see `Acacia.Editor` nor copy it to their output.
     let editor_reference = match &paths.editor_dll {
@@ -239,10 +227,7 @@ pub fn generate_directory_build_props(
         None => String::new(),
     };
     let analyzer_section = match &paths.source_generator_dll {
-        Some(p) => format!(
-            "\n    <Analyzer Include=\"{}\" />",
-            xml_escape(&p.to_string_lossy())
-        ),
+        Some(p) => format!("\n    <Analyzer Include=\"{}\" />", xml_escape(&p.to_string_lossy())),
         None => String::new(),
     };
     let managed_project_reference_section = if managed_project_references.is_empty() {
@@ -258,9 +243,7 @@ pub fn generate_directory_build_props(
             })
             .collect::<Vec<_>>()
             .join("\n");
-        format!(
-            "\n  <ItemGroup Condition=\"'$(AcaciaEntryAssembly)' == 'true'\">\n{references}\n  </ItemGroup>"
-        )
+        format!("\n  <ItemGroup Condition=\"'$(AcaciaEntryAssembly)' == 'true'\">\n{references}\n  </ItemGroup>")
     };
 
     // The IL weave target runs the Acacia weaver over the freshly compiled game
@@ -435,9 +418,7 @@ pub fn generate_directory_build_props(
     // is deliberately avoided.
     let entry_assembly_property = match entry_csproj {
         Some(csproj) => {
-            let canonical = csproj
-                .canonicalize()
-                .unwrap_or_else(|_| csproj.to_path_buf());
+            let canonical = csproj.canonicalize().unwrap_or_else(|_| csproj.to_path_buf());
             format!(
                 "\n  <PropertyGroup Condition=\"'$(MSBuildProjectFullPath)' == '{}'\">\n    \
                  <AcaciaEntryAssembly>true</AcaciaEntryAssembly>\n    \
@@ -516,10 +497,7 @@ pub fn ensure_csproj(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectE
 
     std::fs::create_dir_all(&scripts_dir)?;
 
-    std::fs::write(
-        &csproj_path,
-        DEFAULT_CSPROJ.replace("{namespace}", &namespace),
-    )?;
+    std::fs::write(&csproj_path, DEFAULT_CSPROJ.replace("{namespace}", &namespace))?;
 
     // Create SampleBehaviour.cs if no .cs files exist yet.
     let has_cs = std::fs::read_dir(&scripts_dir)?
@@ -572,10 +550,7 @@ pub fn write_dotnet_global_json(project_dir: &Path) -> Result<(), ProjectError> 
 /// Write `bytes` to `path` through a temporary file in the same directory and
 /// a rename, so a reader sees the old file or the new one, never a partial one.
 fn replace_file_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let file_name = path
-        .file_name()
-        .map(|name| name.to_string_lossy())
-        .unwrap_or_default();
+    let file_name = path.file_name().map(|name| name.to_string_lossy()).unwrap_or_default();
     let temporary = path.with_file_name(format!(".{file_name}.{}.tmp", uuid::Uuid::new_v4()));
     let mut file = std::fs::OpenOptions::new()
         .write(true)

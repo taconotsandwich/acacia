@@ -1,6 +1,4 @@
-use acacia_editor::project::{
-    AssetFilesystemOperation, CurveKeyEdit, CurveRules, EditorProjectError, apply_key_edit,
-};
+use acacia_editor::project::{AssetFilesystemOperation, CurveKeyEdit, CurveRules, EditorProjectError, apply_key_edit};
 use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
 
@@ -52,8 +50,7 @@ pub fn timeline_edit_key(
                 limit: clip_local_length(clip),
                 minimum: 0,
             };
-            selected = apply_key_edit(clip, &rules, edit)
-                .map_err(EditorProjectError::InvalidTimelineEdit)?;
+            selected = apply_key_edit(clip, &rules, edit).map_err(EditorProjectError::InvalidTimelineEdit)?;
             Ok(())
         },
     )?;

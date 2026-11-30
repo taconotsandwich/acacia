@@ -45,11 +45,7 @@ impl LoudnessAnalyzer {
             sequence: self.shared.sequence.load(Ordering::Relaxed),
             published_sample: self.shared.dsp_sample.load(Ordering::Relaxed),
             published_rate: self.shared.sample_rate.load(Ordering::Relaxed),
-            levels: self
-                .shared
-                .levels
-                .each_ref()
-                .map(|value| value.load(Ordering::Relaxed)),
+            levels: self.shared.levels.each_ref().map(|value| value.load(Ordering::Relaxed)),
             reset: self.shared.reset_requested.load(Ordering::Acquire),
         }
     }
@@ -57,10 +53,7 @@ impl LoudnessAnalyzer {
     pub(super) fn saved_size(&self) -> Result<usize, DspSnapshotError> {
         snapshot::size(self.name(), self.snapshot())
     }
-    pub(super) fn write_saved(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, DspSnapshotError> {
+    pub(super) fn write_saved(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
         snapshot::write(self.name(), self.snapshot(), output)
     }
     pub(super) fn restore_saved(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
@@ -86,9 +79,10 @@ impl LoudnessAnalyzer {
             || state.peak < 0.0
             || state.sequence & 1 != 0
             || (state.sequence != 0 && !(1..=384000).contains(&state.published_rate))
-            || state.levels.iter().any(|bits| {
-                f32::from_bits(*bits).is_nan() || f32::from_bits(*bits) == f32::INFINITY
-            })
+            || state
+                .levels
+                .iter()
+                .any(|bits| f32::from_bits(*bits).is_nan() || f32::from_bits(*bits) == f32::INFINITY)
         {
             return Err(DspSnapshotError::InvalidState);
         }
@@ -103,29 +97,16 @@ impl LoudnessAnalyzer {
         self.block_power = state.block_power;
         self.peak = state.peak;
         self.dsp_sample = state.dsp_sample;
-        for (to, from) in self
-            .shared
-            .histogram
-            .iter()
-            .zip(self.integrator.histogram())
-        {
+        for (to, from) in self.shared.histogram.iter().zip(self.integrator.histogram()) {
             to.store(*from, Ordering::Relaxed);
         }
         for (to, from) in self.shared.levels.iter().zip(state.levels) {
             to.store(from, Ordering::Relaxed);
         }
-        self.shared
-            .sample_rate
-            .store(state.published_rate, Ordering::Relaxed);
-        self.shared
-            .dsp_sample
-            .store(state.published_sample, Ordering::Relaxed);
-        self.shared
-            .sequence
-            .store(state.sequence, Ordering::Release);
-        self.shared
-            .reset_requested
-            .store(state.reset, Ordering::Release);
+        self.shared.sample_rate.store(state.published_rate, Ordering::Relaxed);
+        self.shared.dsp_sample.store(state.published_sample, Ordering::Relaxed);
+        self.shared.sequence.store(state.sequence, Ordering::Release);
+        self.shared.reset_requested.store(state.reset, Ordering::Release);
         self.recording.used();
         Ok(())
     }

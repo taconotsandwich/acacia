@@ -238,8 +238,8 @@ fn css_asset_structure_and_inspector_rows_edit_stylesheet_fields() {
     assert_eq!(rows[1].id.as_str(), "decl:0:0");
     assert!(rows[1].selected);
 
-    let selector_rows = css_asset_inspector_rows(&snapshot, "selector:0")
-        .expect("selected CSS asset should expose stylesheet rows");
+    let selector_rows =
+        css_asset_inspector_rows(&snapshot, "selector:0").expect("selected CSS asset should expose stylesheet rows");
     let selector = selector_rows
         .iter()
         .find(|row| row.field_key.as_str() == "selector:0")
@@ -335,20 +335,14 @@ fn asset_structure_uses_selected_html_asset_without_inspector_target() {
 
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
-    state.set_assets(vec![AssetEntry::new(
-        "ui-asset",
-        "menu.htm",
-        "Document",
-        "ui/menu.htm",
-    )]);
+    state.set_assets(vec![AssetEntry::new("ui-asset", "menu.htm", "Document", "ui/menu.htm")]);
     state.select_asset("ui-asset");
 
     let mut snapshot = state.snapshot();
     snapshot.inspector_target_type.clear();
     snapshot.inspector_target_id.clear();
 
-    let asset = ui_document_target_asset(&snapshot)
-        .expect("Asset Structure should use the selected HTML asset");
+    let asset = ui_document_target_asset(&snapshot).expect("Asset Structure should use the selected HTML asset");
     assert_eq!(asset.id, "ui-asset");
 
     let outline = read_ui_document_outline(&snapshot.project_path, asset)
@@ -398,8 +392,7 @@ dimension = "general"
     state.select_asset("node-asset");
 
     let snapshot = state.snapshot();
-    let nodes =
-        read_node_asset_nodes(&snapshot.project_path, &asset).expect("read node asset nodes");
+    let nodes = read_node_asset_nodes(&snapshot.project_path, &asset).expect("read node asset nodes");
     let selected = selected_node_asset_row(&nodes, "", "node-asset", "");
     let selected_ids = HashSet::new();
     let rows = flatten_hierarchy(
@@ -482,10 +475,7 @@ Power = 9
     assert_eq!(name.editor_kind.as_str(), "node-asset-text");
     assert!(name.editable);
     assert_eq!(name.raw_value.as_str(), "node-asset");
-    assert_eq!(
-        name.component.as_str(),
-        "22222222-2222-4222-8222-222222222222"
-    );
+    assert_eq!(name.component.as_str(), "22222222-2222-4222-8222-222222222222");
     assert_eq!(name.field_key.as_str(), "name");
 
     let active = rows
@@ -494,10 +484,7 @@ Power = 9
         .expect("active row");
     assert_eq!(active.editor_kind.as_str(), "node-asset-bool");
 
-    let order = rows
-        .iter()
-        .find(|row| row.name.as_str() == "Order")
-        .expect("order row");
+    let order = rows.iter().find(|row| row.name.as_str() == "Order").expect("order row");
     assert_eq!(order.editor_kind.as_str(), "node-asset-int");
     assert_eq!(order.value.as_str(), "7");
 

@@ -64,8 +64,7 @@ impl Transport for QuicTransport {
                     unreachable!("accepted connection metadata requires a Connected event");
                 };
                 self.senders.insert(*conn, accepted.sender);
-                self.authenticated_clients
-                    .insert(*conn, accepted.client_data);
+                self.authenticated_clients.insert(*conn, accepted.client_data);
             }
             if let TransportEvent::Disconnected { conn, .. } = &ev {
                 self.retire_connection(*conn);
@@ -76,21 +75,17 @@ impl Transport for QuicTransport {
         self.reap_retiring_drivers();
     }
 
-    fn send(
-        &mut self,
-        conn: Self::ConnectionId,
-        channel: ChannelKind,
-        payload: Bytes,
-    ) -> Result<(), TransportError> {
+    fn send(&mut self, conn: Self::ConnectionId, channel: ChannelKind, payload: Bytes) -> Result<(), TransportError> {
         if payload.len() > MAX_FRAME_BYTES {
             return Err(TransportError::Other(format!(
                 "QUIC payload {} bytes exceeds MAX_FRAME_BYTES ({MAX_FRAME_BYTES})",
                 payload.len()
             )));
         }
-        let sender = self.senders.get(&conn).ok_or_else(|| {
-            TransportError::UnknownConnection(format!("quic conn {conn} not found"))
-        })?;
+        let sender = self
+            .senders
+            .get(&conn)
+            .ok_or_else(|| TransportError::UnknownConnection(format!("quic conn {conn} not found")))?;
         if !sender.authenticated.load(Ordering::Acquire) {
             return Err(TransportError::Other(
                 "connection authentication is still pending".into(),
@@ -315,12 +310,10 @@ pub(super) async fn drive_connection(
     // W10 M3: bounded channel; use send_async so a backlogged engine
     // cannot block the tokio worker on the final Disconnected event.
     let _ = inbound_tx
-        .send_async(QueuedInboundEvent::lifecycle(
-            TransportEvent::Disconnected {
-                conn: conn_id,
-                reason,
-            },
-        ))
+        .send_async(QueuedInboundEvent::lifecycle(TransportEvent::Disconnected {
+            conn: conn_id,
+            reason,
+        }))
         .await;
 }
 
@@ -418,10 +411,7 @@ pub(crate) fn truncate_reason(bytes: &[u8]) -> String {
     out
 }
 
-async fn write_framed(
-    send: &mut quinn::SendStream,
-    payload: &[u8],
-) -> Result<(), quinn::WriteError> {
+async fn write_framed(send: &mut quinn::SendStream, payload: &[u8]) -> Result<(), quinn::WriteError> {
     let length_prefix = (payload.len() as u32).to_be_bytes();
     send.write_all(&length_prefix).await?;
     send.write_all(payload).await

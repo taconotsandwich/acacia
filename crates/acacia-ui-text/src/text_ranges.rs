@@ -74,11 +74,7 @@ pub(crate) fn attrs<'a>(base: &Attrs<'a>, ranges: &[ClassedRange], metadata: usi
 /// trailing line ending opens, which is where a text field puts its caret
 /// after a newline. So the text goes in plain and each line takes the part of
 /// the spans that falls on it.
-pub(crate) fn set_line_spans(
-    buffer: &mut Buffer,
-    spans: &[(&str, Attrs<'_>)],
-    uniform: &Attrs<'_>,
-) {
+pub(crate) fn set_line_spans(buffer: &mut Buffer, spans: &[(&str, Attrs<'_>)], uniform: &Attrs<'_>) {
     let mut offset = 0;
     let mut spans = spans
         .iter()

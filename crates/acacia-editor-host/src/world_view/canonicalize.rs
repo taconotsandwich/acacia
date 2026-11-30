@@ -2,9 +2,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use acacia_asset::{ImportTarget, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource};
-use acacia_node::{
-    NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver, expand_all_instances,
-};
+use acacia_node::{NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver, expand_all_instances};
 
 pub fn canonicalize_node_file(
     node_file: &NodeFile,
@@ -12,16 +10,10 @@ pub fn canonicalize_node_file(
     keep_scripts: bool,
 ) -> (NodeFile, Vec<String>) {
     let (mut out, issues) = acacia_node::canonicalize_node_components(node_file, registry);
-    let mut warnings: Vec<String> = issues
-        .into_iter()
-        .map(|issue| format!("Skipped {issue}."))
-        .collect();
+    let mut warnings: Vec<String> = issues.into_iter().map(|issue| format!("Skipped {issue}.")).collect();
     for node in &mut out.nodes {
         if !keep_scripts && !node.scripts.is_empty() {
-            warnings.push(format!(
-                "Scripts on '{}' are not executed in the Viewport.",
-                node.name
-            ));
+            warnings.push(format!("Scripts on '{}' are not executed in the Viewport.", node.name));
             node.scripts = acacia_binary::Table::new();
         }
     }
@@ -75,20 +67,12 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
         if let Some(existing) = self.cache.get(source_path) {
             return Ok(existing.clone());
         }
-        let source = self
-            .source_resolver
-            .resolve(source_path)
-            .map_err(NodeError::Io)?;
+        let source = self.source_resolver.resolve(source_path).map_err(NodeError::Io)?;
         let node_file = match source {
-            ResolvedNodeInstanceSource::AuthoredToml(source) => {
-                acacia_node::parse_node_file(&source)?
-            }
-            ResolvedNodeInstanceSource::ImportedPacked(bytes) => {
-                acacia_node::binary::read_binary(&bytes)?
-            }
+            ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source)?,
+            ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read_binary(&bytes)?,
         };
-        self.cache
-            .insert(source_path.to_string(), node_file.clone());
+        self.cache.insert(source_path.to_string(), node_file.clone());
         Ok(node_file)
     }
 }

@@ -42,10 +42,7 @@ pub(super) fn preflight_dynamic_tables(
     program_headers: &[ProgramHeader],
     label: &str,
 ) -> Result<(), String> {
-    let Some(dynamic) = program_headers
-        .iter()
-        .find(|header| header.kind == PT_DYNAMIC)
-    else {
+    let Some(dynamic) = program_headers.iter().find(|header| header.kind == PT_DYNAMIC) else {
         return Ok(());
     };
     let info = read_dynamic_info(bytes, dynamic, label)?;
@@ -90,30 +87,19 @@ pub(super) fn preflight_dynamic_tables(
             ));
         }
         let offset = match info.symbol_table {
-            Some(address) => virtual_to_file_offset(program_headers, address).ok_or_else(|| {
-                format!("{label} dynamic symbol table is not mapped by a load segment")
-            })?,
+            Some(address) => virtual_to_file_offset(program_headers, address)
+                .ok_or_else(|| format!("{label} dynamic symbol table is not mapped by a load segment"))?,
             None => 0,
         };
         let byte_length = symbol_count
             .checked_mul(ELF64_SYMBOL_BYTES)
             .ok_or_else(|| format!("{label} dynamic symbol table byte length overflows u64"))?;
-        checked_file_range(
-            offset,
-            byte_length,
-            bytes.len(),
-            label,
-            "dynamic symbol table",
-        )?;
+        checked_file_range(offset, byte_length, bytes.len(), label, "dynamic symbol table")?;
     }
     Ok(())
 }
 
-fn read_dynamic_info(
-    bytes: &[u8],
-    dynamic: &ProgramHeader,
-    label: &str,
-) -> Result<DynamicInfo, String> {
+fn read_dynamic_info(bytes: &[u8], dynamic: &ProgramHeader, label: &str) -> Result<DynamicInfo, String> {
     let entries = dynamic.file_size / ELF64_DYNAMIC_BYTES;
     require_count(entries, MAX_ELF_DYNAMIC_ENTRIES, label, "dynamic")?;
     let base = usize::try_from(dynamic.file_offset)
@@ -172,15 +158,9 @@ fn preflight_sysv_hash(
     let byte_length = words
         .checked_mul(4)
         .ok_or_else(|| format!("{label} System V hash table byte length overflows u64"))?;
-    require_table_bytes(
-        byte_length,
-        MAX_ELF_HASH_TABLE_BYTES,
-        label,
-        "System V hash table",
-    )?;
+    require_table_bytes(byte_length, MAX_ELF_HASH_TABLE_BYTES, label, "System V hash table")?;
     checked_file_range(
-        u64::try_from(offset)
-            .map_err(|_| format!("{label} System V hash offset does not fit ELF64"))?,
+        u64::try_from(offset).map_err(|_| format!("{label} System V hash offset does not fit ELF64"))?,
         byte_length,
         bytes.len(),
         label,
@@ -197,12 +177,7 @@ fn preflight_gnu_hash(
 ) -> Result<u64, String> {
     let offset = mapped_offset(program_headers, address, label, "GNU hash table")?;
     let bucket_count = u64::from(read_u32(bytes, offset, label, "GNU hash bucket count")?);
-    let minimum_symbol = u64::from(read_u32(
-        bytes,
-        offset + 4,
-        label,
-        "GNU hash minimum symbol",
-    )?);
+    let minimum_symbol = u64::from(read_u32(bytes, offset + 4, label, "GNU hash minimum symbol")?);
     let bloom_count = u64::from(read_u32(bytes, offset + 8, label, "GNU hash bloom count")?);
     require_count(bucket_count, MAX_ELF_HASH_BUCKETS, label, "GNU hash bucket")?;
     require_count(bloom_count, MAX_ELF_HASH_BUCKETS, label, "GNU hash bloom")?;
@@ -219,14 +194,11 @@ fn preflight_gnu_hash(
         .ok_or_else(|| format!("{label} GNU hash bucket offset overflows usize"))?;
     let bucket_end = bucket_offset
         .checked_add(
-            usize::try_from(bucket_bytes)
-                .map_err(|_| format!("{label} GNU hash bucket bytes do not fit this host"))?,
+            usize::try_from(bucket_bytes).map_err(|_| format!("{label} GNU hash bucket bytes do not fit this host"))?,
         )
         .ok_or_else(|| format!("{label} GNU hash bucket range overflows usize"))?;
     if bucket_end > bytes.len() {
-        return Err(format!(
-            "{label} GNU hash buckets extend past the object bytes"
-        ));
+        return Err(format!("{label} GNU hash buckets extend past the object bytes"));
     }
     let mut maximum_bucket = 0_u64;
     for index in 0..bucket_count {
@@ -273,8 +245,7 @@ fn preflight_gnu_hash(
             .checked_sub(offset)
             .ok_or_else(|| format!("{label} GNU hash table range underflows"))?;
         require_table_bytes(
-            u64::try_from(table_bytes)
-                .map_err(|_| format!("{label} GNU hash table bytes do not fit ELF64"))?,
+            u64::try_from(table_bytes).map_err(|_| format!("{label} GNU hash table bytes do not fit ELF64"))?,
             MAX_ELF_HASH_TABLE_BYTES,
             label,
             "GNU hash table",
@@ -293,18 +264,8 @@ fn preflight_dynamic_relocations(
 ) -> Result<u64, String> {
     let mut maximum_symbol = 0_u64;
     for (address, byte_length, entry_size, table) in [
-        (
-            info.rela,
-            info.rela_size,
-            ELF64_RELA_BYTES,
-            "dynamic RELA table",
-        ),
-        (
-            info.rel,
-            info.rel_size,
-            ELF64_REL_BYTES,
-            "dynamic REL table",
-        ),
+        (info.rela, info.rela_size, ELF64_RELA_BYTES, "dynamic RELA table"),
+        (info.rel, info.rel_size, ELF64_REL_BYTES, "dynamic REL table"),
         (
             info.jump_relocations,
             info.jump_relocations_size,
@@ -332,18 +293,14 @@ fn preflight_dynamic_relocations(
             ));
         }
         if !byte_length.is_multiple_of(entry_size) {
-            return Err(format!(
-                "{label} {table} byte length is not divisible by {entry_size}"
-            ));
+            return Err(format!("{label} {table} byte length is not divisible by {entry_size}"));
         }
         let count = byte_length / entry_size;
         require_count(count, MAX_ELF_RELOCATIONS, label, "dynamic relocation")?;
-        let address =
-            address.ok_or_else(|| format!("{label} {table} size has no table address"))?;
+        let address = address.ok_or_else(|| format!("{label} {table} size has no table address"))?;
         let offset = mapped_offset(program_headers, address, label, table)?;
         checked_file_range(
-            u64::try_from(offset)
-                .map_err(|_| format!("{label} {table} offset does not fit ELF64"))?,
+            u64::try_from(offset).map_err(|_| format!("{label} {table} offset does not fit ELF64"))?,
             byte_length,
             bytes.len(),
             label,
@@ -355,8 +312,7 @@ fn preflight_dynamic_relocations(
                 .ok_or_else(|| format!("{label} {table} entry offset overflows u64"))?;
             let entry_offset = offset
                 .checked_add(
-                    usize::try_from(relative)
-                        .map_err(|_| format!("{label} {table} offset does not fit this host"))?,
+                    usize::try_from(relative).map_err(|_| format!("{label} {table} offset does not fit this host"))?,
                 )
                 .ok_or_else(|| format!("{label} {table} offset overflows usize"))?;
             let relocation_info = read_u64(bytes, entry_offset + 8, label, table)?;
@@ -372,12 +328,7 @@ fn preflight_dynamic_relocations(
     }
 }
 
-fn mapped_offset(
-    program_headers: &[ProgramHeader],
-    address: u64,
-    label: &str,
-    table: &str,
-) -> Result<usize, String> {
+fn mapped_offset(program_headers: &[ProgramHeader], address: u64, label: &str, table: &str) -> Result<usize, String> {
     let offset = virtual_to_file_offset(program_headers, address)
         .ok_or_else(|| format!("{label} {table} is not mapped by a load segment"))?;
     usize::try_from(offset).map_err(|_| format!("{label} {table} offset does not fit this host"))
@@ -431,11 +382,7 @@ mod tests {
     #[test]
     fn gnu_hash_bucket_count_is_rejected_before_goblin() {
         let (mut bytes, load) = mapped_control(64);
-        write_u32(
-            &mut bytes,
-            32,
-            u32::try_from(MAX_ELF_HASH_BUCKETS + 1).unwrap(),
-        );
+        write_u32(&mut bytes, 32, u32::try_from(MAX_ELF_HASH_BUCKETS + 1).unwrap());
         write_u32(&mut bytes, 36, 1);
         write_u32(&mut bytes, 40, 1);
         assert!(

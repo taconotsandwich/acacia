@@ -24,20 +24,14 @@ impl SamplerCache {
         }
     }
 
-    pub fn get_or_create(
-        &mut self,
-        gpu: &GpuDevice,
-        desc: &SamplerDescriptor<'_>,
-    ) -> SamplerHandle {
+    pub fn get_or_create(&mut self, gpu: &GpuDevice, desc: &SamplerDescriptor<'_>) -> SamplerHandle {
         let hash = hash_sampler_desc(desc);
         if let Some(&handle) = self.cache.get(&hash)
             && self.slots.get(handle).is_ok()
         {
             return handle;
         }
-        let sampler = gpu
-            .create_sampler(desc)
-            .expect("validated Acacia sampler descriptor");
+        let sampler = gpu.create_sampler(desc).expect("validated Acacia sampler descriptor");
         let handle = self.slots.insert(sampler);
         self.cache.insert(hash, handle);
         handle

@@ -21,13 +21,12 @@ use std::{
 };
 
 use acacia_acceptance::{
-    AcceptanceQualification, AcceptanceRunAuthoritySeed, AcceptanceWorld,
-    AutomatedEvidenceEnvelope, AutomatedEvidenceReport, AutomatedRunAuthority, EvidenceOutput,
-    ExecutionPartition, FeatureCorpusSnapshot, FixtureIdentity, ReviewedFeatureCorpus,
-    ScenarioEvidenceCollector, collect_host_capability_probes, default_features_path,
-    default_local_fixtures_path, default_shared_samples_path, plan_runner_capability_environment,
-    qualify_acceptance_report, required_runner_capabilities, resolve_scenario_fixtures,
-    review_feature_corpus, runtime_scenario_execution_id, validate_feature_suite,
+    AcceptanceQualification, AcceptanceRunAuthoritySeed, AcceptanceWorld, AutomatedEvidenceEnvelope,
+    AutomatedEvidenceReport, AutomatedRunAuthority, EvidenceOutput, ExecutionPartition, FeatureCorpusSnapshot,
+    FixtureIdentity, ReviewedFeatureCorpus, ScenarioEvidenceCollector, collect_host_capability_probes,
+    default_features_path, default_local_fixtures_path, default_shared_samples_path,
+    plan_runner_capability_environment, qualify_acceptance_report, required_runner_capabilities,
+    resolve_scenario_fixtures, review_feature_corpus, runtime_scenario_execution_id, validate_feature_suite,
 };
 use cucumber::{World, WriterExt as _, feature::Ext as _, gherkin::Feature, parser, writer::Basic};
 use futures::FutureExt as _;
@@ -65,18 +64,15 @@ fn main() {
         eprintln!("acceptance execution selection failed: {error}");
         std::process::exit(1);
     });
-    let snapshot =
-        FeatureCorpusSnapshot::capture(default_features_path()).unwrap_or_else(|error| {
-            eprintln!("acceptance feature snapshot failed: {error}");
+    let snapshot = FeatureCorpusSnapshot::capture(default_features_path()).unwrap_or_else(|error| {
+        eprintln!("acceptance feature snapshot failed: {error}");
+        std::process::exit(1);
+    });
+    let validated_metadata = validate_feature_suite(snapshot.features(), &AcceptanceWorld::collection())
+        .unwrap_or_else(|error| {
+            eprintln!("{error}");
             std::process::exit(1);
         });
-    let validated_metadata =
-        validate_feature_suite(snapshot.features(), &AcceptanceWorld::collection()).unwrap_or_else(
-            |error| {
-                eprintln!("{error}");
-                std::process::exit(1);
-            },
-        );
     let repository_root = repository_root().unwrap_or_else(|error| {
         eprintln!("acceptance repository root failed: {error}");
         std::process::exit(1);
@@ -94,20 +90,18 @@ fn main() {
         eprintln!("acceptance execution partition failed: {error}");
         std::process::exit(1);
     });
-    let capabilities =
-        required_runner_capabilities(&metadata, &partition).unwrap_or_else(|error| {
-            eprintln!("acceptance runner capability policy failed: {error}");
-            std::process::exit(1);
-        });
+    let capabilities = required_runner_capabilities(&metadata, &partition).unwrap_or_else(|error| {
+        eprintln!("acceptance runner capability policy failed: {error}");
+        std::process::exit(1);
+    });
     let probes = collect_host_capability_probes(&capabilities, target).unwrap_or_else(|error| {
         eprintln!("acceptance runner capability probes failed: {error}");
         std::process::exit(1);
     });
-    let capability_plan = plan_runner_capability_environment(&metadata, &partition, &probes)
-        .unwrap_or_else(|error| {
-            eprintln!("acceptance runner capability plan failed: {error}");
-            std::process::exit(1);
-        });
+    let capability_plan = plan_runner_capability_environment(&metadata, &partition, &probes).unwrap_or_else(|error| {
+        eprintln!("acceptance runner capability plan failed: {error}");
+        std::process::exit(1);
+    });
     let runnable_ids = capability_plan.available_ids().clone();
     let fixtures = resolve_scenario_fixtures(
         &reviewed,
@@ -118,37 +112,28 @@ fn main() {
         eprintln!("acceptance fixture identity failed: {error}");
         std::process::exit(1);
     });
-    let authority_seed = AcceptanceRunAuthoritySeed::capture(&reviewed, &fixtures, target)
-        .unwrap_or_else(|error| {
-            eprintln!("acceptance authority capture failed: {error}");
-            std::process::exit(1);
-        });
-    let collector = ScenarioEvidenceCollector::new(
-        &reviewed,
-        fixtures.clone(),
-        partition.clone(),
-        capability_plan,
-    )
-    .unwrap_or_else(|error| {
-        eprintln!("acceptance evidence metadata failed: {error}");
+    let authority_seed = AcceptanceRunAuthoritySeed::capture(&reviewed, &fixtures, target).unwrap_or_else(|error| {
+        eprintln!("acceptance authority capture failed: {error}");
         std::process::exit(1);
     });
+    let collector = ScenarioEvidenceCollector::new(&reviewed, fixtures.clone(), partition.clone(), capability_plan)
+        .unwrap_or_else(|error| {
+            eprintln!("acceptance evidence metadata failed: {error}");
+            std::process::exit(1);
+        });
     let human_writer = Basic::stdout::<AcceptanceWorld>().fail_on_skipped();
     let evidence_writer = collector.writer().assert_normalized();
     let scope_plans = collector.clone();
 
     let selected_partition = partition.clone();
-    let reviewed_execution = reviewed
-        .materialize_for_execution()
-        .unwrap_or_else(|error| {
-            eprintln!("acceptance reviewed source materialization failed: {error}");
-            std::process::exit(1);
-        });
-    let executable_snapshot = FeatureCorpusSnapshot::capture(reviewed_execution.path())
-        .unwrap_or_else(|error| {
-            eprintln!("acceptance reviewed source reload failed: {error}");
-            std::process::exit(1);
-        });
+    let reviewed_execution = reviewed.materialize_for_execution().unwrap_or_else(|error| {
+        eprintln!("acceptance reviewed source materialization failed: {error}");
+        std::process::exit(1);
+    });
+    let executable_snapshot = FeatureCorpusSnapshot::capture(reviewed_execution.path()).unwrap_or_else(|error| {
+        eprintln!("acceptance reviewed source reload failed: {error}");
+        std::process::exit(1);
+    });
     if executable_snapshot.digest() != reviewed.digest() {
         eprintln!("materialized acceptance feature bytes differ from the reviewed feature corpus");
         std::process::exit(1);
@@ -217,11 +202,10 @@ fn main() {
         eprintln!("acceptance fixture revalidation evidence failed: {error}");
         std::process::exit(1);
     });
-    let passed = qualify_and_publish(&reviewed, &fixtures, &authority_seed, report, output)
-        .unwrap_or_else(|error| {
-            eprintln!("acceptance evidence completion failed: {error}");
-            std::process::exit(1);
-        });
+    let passed = qualify_and_publish(&reviewed, &fixtures, &authority_seed, report, output).unwrap_or_else(|error| {
+        eprintln!("acceptance evidence completion failed: {error}");
+        std::process::exit(1);
+    });
     if !passed {
         std::process::exit(1);
     }
@@ -245,11 +229,7 @@ fn record_fixture_revalidation(
     original: &BTreeMap<String, FixtureIdentity>,
     report: &mut AutomatedEvidenceReport,
 ) -> Result<(), String> {
-    match resolve_scenario_fixtures(
-        reviewed,
-        &default_local_fixtures_path(),
-        &default_shared_samples_path(),
-    ) {
+    match resolve_scenario_fixtures(reviewed, &default_local_fixtures_path(), &default_shared_samples_path()) {
         Ok(observed) if observed == *original => Ok(()),
         Ok(_) => report.record_run_failure(
             "run.fixture-drift",
@@ -275,10 +255,7 @@ fn bind_canonical_evidence(
     if document.as_bytes() != exact_bytes {
         return Err("parsed canonical evidence differs from its constructed bytes".to_owned());
     }
-    Ok(BoundCanonicalEvidence {
-        document,
-        authority,
-    })
+    Ok(BoundCanonicalEvidence { document, authority })
 }
 
 fn qualify_and_publish(
@@ -292,12 +269,7 @@ fn qualify_and_publish(
     let first = bind_canonical_evidence(&report, seed)?;
     match qualify_bound(reviewed, fixtures, seed, &locator, &first) {
         Ok(qualification) if qualification.qualifies_scope() == first.document.is_success() => {
-            return publish_qualified(
-                output,
-                &first.document,
-                Ok(qualification),
-                &report.failure_lines(),
-            );
+            return publish_qualified(output, &first.document, Ok(qualification), &report.failure_lines());
         }
         Ok(qualification) => {
             report.record_run_failure(
@@ -316,12 +288,7 @@ fn qualify_and_publish(
 
     let rebuilt = bind_canonical_evidence(&report, seed)?;
     let qualification = qualify_bound(reviewed, fixtures, seed, &locator, &rebuilt);
-    publish_qualified(
-        output,
-        &rebuilt.document,
-        qualification,
-        &report.failure_lines(),
-    )
+    publish_qualified(output, &rebuilt.document, qualification, &report.failure_lines())
 }
 
 fn qualify_bound(

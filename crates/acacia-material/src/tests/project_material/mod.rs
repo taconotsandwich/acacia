@@ -28,10 +28,7 @@ fn asset() -> AuthoredMaterialAsset {
             samplers: Vec::new(),
             passes: Vec::new(),
         }),
-        Arc::new(Shader::new(VariantKey::new(
-            "project://test",
-            BTreeSet::new(),
-        ))),
+        Arc::new(Shader::new(VariantKey::new("project://test", BTreeSet::new()))),
         Vec::new(),
     )
 }
@@ -80,10 +77,7 @@ fn override_asset() -> (AuthoredMaterialAsset, AssetRef<Texture>, AssetRef<Textu
             samplers: Vec::new(),
             passes: Vec::new(),
         }),
-        Arc::new(Shader::new(VariantKey::new(
-            "project://override-test",
-            BTreeSet::new(),
-        ))),
+        Arc::new(Shader::new(VariantKey::new("project://override-test", BTreeSet::new()))),
         vec![None],
     );
     (asset, original_texture, replacement_texture)
@@ -136,10 +130,7 @@ fn typed_overrides_apply_and_clear_back_to_baked_values() {
             .unwrap(),
         &[0.75f32.to_bits()]
     );
-    assert_eq!(
-        asset.texture(signature, surface_texture).unwrap(),
-        replacement_texture
-    );
+    assert_eq!(asset.texture(signature, surface_texture).unwrap(), replacement_texture);
     assert!(!asset.apply_overrides(overrides.get(material)).unwrap());
 
     assert!(overrides.clear(material, signature).unwrap());
@@ -150,10 +141,7 @@ fn typed_overrides_apply_and_clear_back_to_baked_values() {
             .unwrap(),
         &[0.25f32.to_bits()]
     );
-    assert_eq!(
-        asset.texture(signature, surface_texture).unwrap(),
-        original_texture
-    );
+    assert_eq!(asset.texture(signature, surface_texture).unwrap(), original_texture);
 }
 
 #[test]
@@ -206,9 +194,7 @@ fn clearing_one_override_restores_that_property_and_preserves_other_overrides() 
             &[0.75f32.to_bits()],
         )
         .unwrap();
-    overrides
-        .set_texture(id, signature, texture_key, texture)
-        .unwrap();
+    overrides.set_texture(id, signature, texture_key, texture).unwrap();
     asset.apply_overrides(overrides.get(id)).unwrap();
     assert!(overrides.clear_property(id, signature, key).unwrap());
     assert!(!overrides.clear_property(id, signature, key).unwrap());
@@ -221,11 +207,7 @@ fn clearing_one_override_restores_that_property_and_preserves_other_overrides() 
     );
     assert_eq!(asset.texture(signature, texture_key).unwrap(), texture);
     assert!(overrides.reservation_is_current(id, &reservation));
-    assert!(
-        overrides
-            .clear_property(id, signature + 1, texture_key)
-            .is_err()
-    );
+    assert!(overrides.clear_property(id, signature + 1, texture_key).is_err());
 }
 
 #[test]
@@ -301,9 +283,7 @@ fn pending_override_replaces_a_stale_shader_schema() {
     let current = overrides.get(material).unwrap();
     assert_eq!(current.binding_signature(), 2);
     assert_eq!(
-        current
-            .uniform(property, AuthoredMaterialPropertyKind::Float)
-            .unwrap(),
+        current.uniform(property, AuthoredMaterialPropertyKind::Float).unwrap(),
         &[0.75f32.to_bits()]
     );
 }

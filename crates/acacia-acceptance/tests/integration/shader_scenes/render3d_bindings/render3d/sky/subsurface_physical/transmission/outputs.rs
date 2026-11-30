@@ -24,17 +24,9 @@ enum Kind {
     Blocker,
 }
 
-pub(super) fn spawn(
-    app: &mut App,
-    material: PbrMaterial,
-    position: Vec3,
-    scale: Vec3,
-    casts: bool,
-) {
+pub(super) fn spawn(app: &mut App, material: PbrMaterial, position: Vec3, scale: Vec3, casts: bool) {
     let id = MaterialId(AssetId::new());
-    app.world
-        .resource_mut::<MaterialStore>()
-        .insert(id, material);
+    app.world.resource_mut::<MaterialStore>().insert(id, material);
     let e = app.world.spawn();
     app.world.add_component(
         e,
@@ -62,12 +54,7 @@ pub(super) fn spawn(
 }
 
 fn configure(app: &mut App, kind: Kind, linked: bool, case: Case) {
-    let ids: Vec<_> = app
-        .world
-        .resource::<MaterialStore>()
-        .iter()
-        .map(|(id, _)| id)
-        .collect();
+    let ids: Vec<_> = app.world.resource::<MaterialStore>().iter().map(|(id, _)| id).collect();
     assert_eq!(ids.len(), 1);
     let store = app.world.resource_mut::<MaterialStore>();
     let material = store.get_mut::<PbrMaterial>(ids[0]).unwrap();
@@ -157,12 +144,7 @@ fn pixels(
                     .entities()
                     .find(|&e| app.world.get_component::<DirectionalLight3D>(e).is_some())
                     .unwrap();
-                let direction = app
-                    .world
-                    .get_component::<GlobalTransform3D>(e)
-                    .unwrap()
-                    .rotation
-                    * Vec3::Z;
+                let direction = app.world.get_component::<GlobalTransform3D>(e).unwrap().rotation * Vec3::Z;
                 let light_index = {
                     let lights = app.world.resource::<acacia_material::LightBuffer3D>();
                     let buffers = app.world.resource::<acacia_gpu::BufferStore>();
@@ -177,18 +159,12 @@ fn pixels(
                         .iter()
                         .enumerate()
                         .filter_map(|(index, bytes)| {
-                            let record: acacia_material::GpuLight3D =
-                                bytemuck::pod_read_unaligned(bytes);
-                            (record.direction_type[3] == 0.0
-                                && record.direction_type[..3] == direction.to_array())
-                            .then_some(index as u32)
+                            let record: acacia_material::GpuLight3D = bytemuck::pod_read_unaligned(bytes);
+                            (record.direction_type[3] == 0.0 && record.direction_type[..3] == direction.to_array())
+                                .then_some(index as u32)
                         })
                         .collect();
-                    assert_eq!(
-                        matching.len(),
-                        1,
-                        "the actual directional light is uploaded once"
-                    );
+                    assert_eq!(matching.len(), 1, "the actual directional light is uploaded once");
                     matching[0]
                 };
                 let state = app.world.resource::<ShadowState>();
@@ -235,18 +211,9 @@ pub(super) fn ordinary_and_forward(gpu: &GpuDevice) {
         "positive thin forward term at render-scale .75"
     );
     let case = Case::default();
-    for kind in [
-        Kind::Profile0,
-        Kind::Mask0,
-        Kind::Metal,
-        Kind::Hair,
-        Kind::Iris,
-    ] {
+    for kind in [Kind::Profile0, Kind::Mask0, Kind::Metal, Kind::Hair, Kind::Iris] {
         let front = pixels(gpu, &shaders, State::Front, kind, false, case);
-        assert!(
-            energy(&front) > 64 * 3 * 5,
-            "{kind:?} actual lit ordinary geometry"
-        );
+        assert!(energy(&front) > 64 * 3 * 5, "{kind:?} actual lit ordinary geometry");
         let reference = pixels(gpu, &shaders, State::Back, kind, false, case);
         let linked = pixels(gpu, &shaders, State::Back, kind, true, case);
         assert_eq!(
@@ -284,10 +251,7 @@ pub(super) fn shadows(gpu: &GpuDevice) {
         State::Back,
         Kind::Blocker,
         true,
-        Case {
-            shadows: false,
-            ..case
-        },
+        Case { shadows: false, ..case },
     );
     assert!(
         energy(&visible) > energy(&blocked) + 1000,

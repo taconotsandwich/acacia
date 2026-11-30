@@ -83,12 +83,9 @@ fn cached_type_id(key: TypeId) -> ComponentTypeId {
     }
 
     let id = {
-        let mut map = type_id_map()
-            .lock()
-            .expect("component type id map poisoned");
-        *map.entry(key).or_insert_with(|| {
-            ComponentTypeId(NEXT_TYPED_COMPONENT_ID.fetch_add(2, Ordering::Relaxed))
-        })
+        let mut map = type_id_map().lock().expect("component type id map poisoned");
+        *map.entry(key)
+            .or_insert_with(|| ComponentTypeId(NEXT_TYPED_COMPONENT_ID.fetch_add(2, Ordering::Relaxed)))
     };
 
     THREAD_TYPE_ID_CACHE.with(|cache| {
@@ -199,9 +196,7 @@ impl<T: 'static> Hash for TypedComponentTypeId<T> {
 
 impl<T: 'static> fmt::Debug for TypedComponentTypeId<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("TypedComponentTypeId")
-            .field(&self.raw)
-            .finish()
+        f.debug_tuple("TypedComponentTypeId").field(&self.raw).finish()
     }
 }
 

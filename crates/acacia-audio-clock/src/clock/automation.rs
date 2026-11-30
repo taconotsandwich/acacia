@@ -71,19 +71,13 @@ impl AutomationCurve {
         inspect(points.iter().copied()).map(|_| ())
     }
 
-    pub fn validate_points_range(
-        points: &[AutomationPoint],
-        min: f32,
-        max: f32,
-    ) -> Result<(), AudioError> {
+    pub fn validate_points_range(points: &[AutomationPoint], min: f32, max: f32) -> Result<(), AudioError> {
         validate_bounds(inspect(points.iter().copied())?, min, max)
     }
 
     pub fn points(&self) -> &[AutomationPoint] {
         if self.enabled {
-            self.points
-                .as_ref()
-                .map_or(&[], |points| points.values.as_ref())
+            self.points.as_ref().map_or(&[], |points| points.values.as_ref())
         } else {
             &[]
         }
@@ -96,17 +90,12 @@ impl AutomationCurve {
         self.enabled = false;
     }
 
-    pub fn with_point(
-        &self,
-        point: AutomationPoint,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub fn with_point(&self, point: AutomationPoint, memory: &AudioMemory) -> Result<Self, AudioError> {
         let points = self.points();
-        let (index, replaced) =
-            match points.binary_search_by_key(&point.dsp_sample, |p| p.dsp_sample) {
-                Ok(index) => (index, 1),
-                Err(index) => (index, 0),
-            };
+        let (index, replaced) = match points.binary_search_by_key(&point.dsp_sample, |p| p.dsp_sample) {
+            Ok(index) => (index, 1),
+            Err(index) => (index, 0),
+        };
         let count = points.len() + 1 - replaced;
         let values = points[..index]
             .iter()
@@ -116,11 +105,7 @@ impl AutomationCurve {
         Self::prepare(count, values, memory)
     }
 
-    pub fn without_points(
-        &self,
-        range: RangeInclusive<u64>,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub fn without_points(&self, range: RangeInclusive<u64>, memory: &AudioMemory) -> Result<Self, AudioError> {
         if range.is_empty() {
             return Err(invalid("automation range must be ordered"));
         }
@@ -149,9 +134,7 @@ impl AutomationCurve {
     }
 }
 
-fn inspect(
-    points: impl Iterator<Item = AutomationPoint>,
-) -> Result<Option<(f32, f32)>, AudioError> {
+fn inspect(points: impl Iterator<Item = AutomationPoint>) -> Result<Option<(f32, f32)>, AudioError> {
     let mut bounds: Option<(f32, f32)> = None;
     let mut previous = None;
     for (index, point) in points.enumerate() {
@@ -162,9 +145,7 @@ fn inspect(
             return Err(invalid("automation value must be finite"));
         }
         if previous.is_some_and(|sample| sample >= point.dsp_sample) {
-            return Err(invalid(
-                "automation points must have strictly increasing samples",
-            ));
+            return Err(invalid("automation points must have strictly increasing samples"));
         }
         previous = Some(point.dsp_sample);
         bounds = Some(bounds.map_or((point.value, point.value), |(min, max)| {

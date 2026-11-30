@@ -29,12 +29,7 @@ fn world(session: &mut EditorSession) {
     assert!(created.is_success(), "{created:?}");
     assert!(
         session
-            .set_node_transform_3d(
-                &rig.unwrap(),
-                [4.0, 0.0, 0.0],
-                [0.0, 0.0, 0.0, 1.0],
-                [1.0; 3]
-            )
+            .set_node_transform_3d(&rig.unwrap(), [4.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3])
             .is_success()
     );
     let (created, _) = session.create_node_with_preset("ears", &[LISTENER], NodeDimension::D3);
@@ -65,18 +60,8 @@ fn a_source_gizmo_and_its_rows_give_the_same_values() {
             along_z([17.0, 0.0, 0.0]),
             15.0,
         ),
-        (
-            "MinDistance",
-            along_z([3.0, 0.0, 0.0]),
-            along_z([6.0, 0.0, 0.0]),
-            4.0,
-        ),
-        (
-            "ConeInnerAngle",
-            along_y(ring_at(60.0)),
-            along_y([3.0, 0.0, 1.0]),
-            90.0,
-        ),
+        ("MinDistance", along_z([3.0, 0.0, 0.0]), along_z([6.0, 0.0, 0.0]), 4.0),
+        ("ConeInnerAngle", along_y(ring_at(60.0)), along_y([3.0, 0.0, 1.0]), 90.0),
         (
             "ConeOuterAngle",
             along_y(ring_at(120.0)),
@@ -109,22 +94,8 @@ fn a_drag_past_a_bound_stops_there_and_leaves_the_other_field() {
     let gizmo = editor.node("gizmo");
     editor.select(&gizmo);
     editor.gesture(along_z([3.0, 0.0, 0.0]), along_z([40.0, 0.0, 0.0]));
-    assert_eq!(
-        editor
-            .row(SOURCE, "MinDistance")
-            .value
-            .parse::<f32>()
-            .unwrap(),
-        10.0
-    );
-    assert_eq!(
-        editor
-            .row(SOURCE, "MaxDistance")
-            .value
-            .parse::<f32>()
-            .unwrap(),
-        10.0
-    );
+    assert_eq!(editor.row(SOURCE, "MinDistance").value.parse::<f32>().unwrap(), 10.0);
+    assert_eq!(editor.row(SOURCE, "MaxDistance").value.parse::<f32>().unwrap(), 10.0);
     editor.stop();
 }
 
@@ -143,32 +114,18 @@ fn a_listener_draws_its_axes_and_its_rows_undo() {
     ];
     let moved = {
         let ears = ears.clone();
-        editor.session(move |session| {
-            session.set_node_transform_3d(&ears, [1.0, 0.0, 0.0], turned, [1.0; 3])
-        })
+        editor.session(move |session| session.set_node_transform_3d(&ears, [1.0, 0.0, 0.0], turned, [1.0; 3]))
     };
     assert!(moved.is_success(), "{moved:?}");
     let lines = editor.drawn();
     assert_eq!(lines.len(), 2, "{lines:?}");
-    assert!(
-        distance(lines[0].from, [5.0, 0.0, 0.0]) < 1e-3,
-        "from: {lines:?}"
-    );
-    assert!(
-        distance(lines[0].to, [6.0, 0.0, 0.0]) < 1e-3,
-        "forward: {lines:?}"
-    );
-    assert!(
-        distance(lines[1].to, [5.0, 1.0, 0.0]) < 1e-3,
-        "up: {lines:?}"
-    );
+    assert!(distance(lines[0].from, [5.0, 0.0, 0.0]) < 1e-3, "from: {lines:?}");
+    assert!(distance(lines[0].to, [6.0, 0.0, 0.0]) < 1e-3, "forward: {lines:?}");
+    assert!(distance(lines[1].to, [5.0, 1.0, 0.0]) < 1e-3, "up: {lines:?}");
 
     let before = editor.row(LISTENER, "Weight").value;
     editor.type_value(LISTENER, "Weight", "0.25");
-    assert_eq!(
-        editor.row(LISTENER, "Weight").value.parse::<f32>().unwrap(),
-        0.25
-    );
+    assert_eq!(editor.row(LISTENER, "Weight").value.parse::<f32>().unwrap(), 0.25);
     editor.undo();
     assert_eq!(editor.row(LISTENER, "Weight").value, before);
     editor.stop();

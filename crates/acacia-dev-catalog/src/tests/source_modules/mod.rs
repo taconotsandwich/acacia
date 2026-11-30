@@ -34,15 +34,9 @@ fn path_inside_an_inline_module_resolves_below_its_module_directories() {
         ("c/src/outer/p.rs", ""),
         ("c/src/a.rs", "mod inline { #[path = \"q.rs\"] mod inner; }"),
         ("c/src/a/inline/q.rs", ""),
-        (
-            "c/src/b/mod.rs",
-            "mod inline { #[path = \"r.rs\"] mod inner; }",
-        ),
+        ("c/src/b/mod.rs", "mod inline { #[path = \"r.rs\"] mod inner; }"),
         ("c/src/b/inline/r.rs", ""),
-        (
-            "c/src/loaded.rs",
-            "mod inline { #[path = \"s.rs\"] mod inner; }",
-        ),
+        ("c/src/loaded.rs", "mod inline { #[path = \"s.rs\"] mod inner; }"),
         ("c/src/inline/s.rs", ""),
     ]);
     assert_eq!(tree.errors, BTreeSet::new());
@@ -117,10 +111,7 @@ fn wiring_the_walk_cannot_place_fails_closed() {
         "c/src/lib.rs: renames include!, whose uses cannot be resolved",
         "c/src/lib.rs: include! of a computed path cannot be resolved",
     ] {
-        assert!(
-            errors.contains(expected),
-            "{expected} missing from:\n{errors}"
-        );
+        assert!(errors.contains(expected), "{expected} missing from:\n{errors}");
     }
     assert_eq!(tree.errors.len(), 8, "{errors}");
 }
@@ -142,10 +133,7 @@ fn unit_tests_are_recorded_outside_test_only_modules_only() {
              #[cfg(test)] mod hidden { cases! { #[test] fn h() {} } }",
         ),
         ("c/src/plain/unix_tests.rs", "#[test] fn hidden() {}"),
-        (
-            "c/src/tests/mod.rs",
-            "#[test] fn wired() {} include!(\"more.rs\");",
-        ),
+        ("c/src/tests/mod.rs", "#[test] fn wired() {} include!(\"more.rs\");"),
         ("c/src/tests/more.rs", "#[tokio::test] async fn more() {}"),
         ("c/src/flat.rs", "#[test] fn flat() {}"),
     ]);
@@ -223,23 +211,11 @@ fn each_root_places_a_file_at_the_module_path_it_reaches_it_by() {
 
 #[test]
 fn parallel_roots_match_the_serial_walk_including_errors() {
-    let roots = [
-        "c/src/lib.rs",
-        "c/src/main.rs",
-        "c/src/broken.rs",
-        "c/src/missing.rs",
-    ]
-    .map(PathBuf::from);
+    let roots = ["c/src/lib.rs", "c/src/main.rs", "c/src/broken.rs", "c/src/missing.rs"].map(PathBuf::from);
     let sources = [
         ("c/src/lib.rs", "#[path = \"shared.rs\"] mod shared;"),
-        (
-            "c/src/main.rs",
-            "#[cfg(test)] #[path = \"shared.rs\"] mod shared;",
-        ),
-        (
-            "c/src/shared.rs",
-            "#[test] fn shared() {} include!(\"shared.rs\");",
-        ),
+        ("c/src/main.rs", "#[cfg(test)] #[path = \"shared.rs\"] mod shared;"),
+        ("c/src/shared.rs", "#[test] fn shared() {} include!(\"shared.rs\");"),
         ("c/src/broken.rs", "fn {"),
     ]
     .into_iter()

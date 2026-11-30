@@ -1,9 +1,7 @@
 use super::*;
 
 fn ownership() -> &'static CoreClrPlayOwnership {
-    Box::leak(Box::new(std::sync::Mutex::new(
-        CoreClrPlayOwnershipState::default(),
-    )))
+    Box::leak(Box::new(std::sync::Mutex::new(CoreClrPlayOwnershipState::default())))
 }
 
 #[test]

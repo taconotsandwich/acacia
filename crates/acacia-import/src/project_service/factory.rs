@@ -4,9 +4,7 @@ use std::sync::Arc;
 use acacia_asset::ImportTarget;
 #[cfg(feature = "import-worker-fixtures")]
 use acacia_import_protocol::WorkerInitialization;
-use acacia_import_protocol::{
-    ImportFailure, ImportFailureKind, ImportFailurePhase, ManagedImporterRuntime,
-};
+use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase, ManagedImporterRuntime};
 
 use super::ImportPreparationControl;
 use super::action_cache::resolve_project_action_cache;
@@ -66,13 +64,7 @@ impl ImporterRegistryFactory {
             Self::Project {
                 control,
                 managed_importers,
-            } => project_importer_registry(
-                project_root,
-                role,
-                target,
-                control,
-                managed_importers.as_ref(),
-            ),
+            } => project_importer_registry(project_root, role, target, control, managed_importers.as_ref()),
             #[cfg(feature = "import-worker-fixtures")]
             Self::Fixture {
                 executable,
@@ -97,10 +89,7 @@ impl ImporterRegistryFactory {
     }
 }
 
-pub(super) fn canonical_project_root(
-    project_root: &Path,
-    target: &ImportTarget,
-) -> Result<PathBuf, ImportFailure> {
+pub(super) fn canonical_project_root(project_root: &Path, target: &ImportTarget) -> Result<PathBuf, ImportFailure> {
     project_root.canonicalize().map_err(|error| {
         project_failure(
             project_root,

@@ -80,10 +80,7 @@ impl AudioEvents {
         } else {
             self.stop_chain_at(current, tick.audio, &handover.at, fade)?;
             self.stop_chain_at(handover.bridge, tick.audio, &arrival, fade)?;
-            if let Some(bridge) = handover
-                .bridge
-                .filter(|_| clock >= handover.at.dsp_sample())
-            {
+            if let Some(bridge) = handover.bridge.filter(|_| clock >= handover.at.dsp_sample()) {
                 self.take_over(instance, bridge, fade)?;
                 handover.departed = true;
             }
@@ -119,10 +116,7 @@ impl AudioEvents {
             if !self.held_ready(bridge, tick)? {
                 if late {
                     handover.at = self.next_boundary(instance, tick, on, handover)?;
-                    self.instances
-                        .get_mut(&bridge)
-                        .expect("held segment")
-                        .start_at = Some(handover.at.clone());
+                    self.instances.get_mut(&bridge).expect("held segment").start_at = Some(handover.at.clone());
                 }
                 return Ok(false);
             }
@@ -134,8 +128,7 @@ impl AudioEvents {
         let destination = match handover.destination {
             Some(destination) => destination,
             None => {
-                let Some(definition) = instance.nested.pending.as_ref().and_then(Handle::get)
-                else {
+                let Some(definition) = instance.nested.pending.as_ref().and_then(Handle::get) else {
                     return Ok(false);
                 };
                 let entry = MusicEntry {
@@ -145,8 +138,7 @@ impl AudioEvents {
                     at: handover.arrival.clone().expect("known above"),
                 };
                 let parameters = &on.switch.child.parameters;
-                let child =
-                    self.start_music_child(on.id, instance, definition, entry, parameters)?;
+                let child = self.start_music_child(on.id, instance, definition, entry, parameters)?;
                 self.project_onto(instance, child, on.controls.0, on.controls.1);
                 handover.destination = Some(child);
                 child
@@ -163,20 +155,13 @@ impl AudioEvents {
         }
         handover.at = self.next_boundary(instance, tick, on, handover)?;
         handover.arrival = Some(handover.at.clone());
-        self.instances
-            .get_mut(&destination)
-            .expect("held segment")
-            .start_at = Some(handover.at.clone());
+        self.instances.get_mut(&destination).expect("held segment").start_at = Some(handover.at.clone());
         Ok(false)
     }
 
     /// Whether a held segment is certain to sound at its sample, ticked out of turn
     /// so its start and the stop of what it replaces reach the renderer together.
-    fn held_ready(
-        &mut self,
-        id: AudioEventId,
-        tick: &mut EventTick<'_>,
-    ) -> Result<bool, AudioError> {
+    fn held_ready(&mut self, id: AudioEventId, tick: &mut EventTick<'_>) -> Result<bool, AudioError> {
         if !self.destination_ready(id) {
             self.tick_destination(id, tick)?;
         }
@@ -209,11 +194,7 @@ impl AudioEvents {
     }
 
     /// Where a started bridge leaves. None until its segment has loaded.
-    fn bridge_exit(
-        &self,
-        bridge: AudioEventId,
-        tick: &mut EventTick<'_>,
-    ) -> Result<Option<ScheduledTime>, AudioError> {
+    fn bridge_exit(&self, bridge: AudioEventId, tick: &mut EventTick<'_>) -> Result<Option<ScheduledTime>, AudioError> {
         let held = self.instances.get(&bridge).expect("held segment");
         let segment = self.playing_segment(held);
         if !segment.definition.instrument.has_clip_timeline() {
@@ -231,18 +212,9 @@ impl AudioEvents {
         )
     }
 
-    fn take_over(
-        &mut self,
-        instance: &mut EventInstance,
-        child: AudioEventId,
-        fade: Fade,
-    ) -> Result<(), AudioError> {
+    fn take_over(&mut self, instance: &mut EventInstance, child: AudioEventId, fade: Fade) -> Result<(), AudioError> {
         self.replace_child(instance, child, fade)?;
-        self.instances
-            .get_mut(&child)
-            .expect("held segment")
-            .music
-            .held = false;
+        self.instances.get_mut(&child).expect("held segment").music.held = false;
         Ok(())
     }
 
@@ -264,18 +236,11 @@ impl AudioEvents {
     /// A move no stop has been sent for goes back to nothing, with the playing
     /// segment untouched.
     pub(super) fn drop_unsent(&mut self, instance: &mut EventInstance) -> Result<(), AudioError> {
-        let handover = instance
-            .music
-            .switch
-            .handover
-            .take_if(|handover| !handover.stop_sent);
+        let handover = instance.music.switch.handover.take_if(|handover| !handover.stop_sent);
         let Some(handover) = handover else {
             return Ok(());
         };
-        for held in [handover.bridge, handover.destination]
-            .into_iter()
-            .flatten()
-        {
+        for held in [handover.bridge, handover.destination].into_iter().flatten() {
             self.retire_destination(instance, held)?;
         }
         Ok(())

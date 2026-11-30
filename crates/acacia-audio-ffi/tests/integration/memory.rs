@@ -16,9 +16,7 @@ const BLANK_USAGE: FfiAudioMemoryUsage = FfiAudioMemoryUsage {
 
 fn usage(category: i32) -> FfiAudioMemoryUsage {
     let memory = runtime_memory();
-    let (status, value) = kept(BLANK_USAGE, |out| {
-        acacia_audio_memory_usage(memory.0, category, out)
-    });
+    let (status, value) = kept(BLANK_USAGE, |out| acacia_audio_memory_usage(memory.0, category, out));
     assert_eq!(status, StatusCode::Ok);
     value
 }
@@ -102,9 +100,7 @@ fn memory_category_and_pointer_validation_leave_output_and_limits_unchanged() {
         };
         let memory = runtime_memory();
         for category in [5, -2] {
-            let (status, value) = kept(sentinel, |out| {
-                acacia_audio_memory_usage(memory.0, category, out)
-            });
+            let (status, value) = kept(sentinel, |out| acacia_audio_memory_usage(memory.0, category, out));
             assert_eq!(status, StatusCode::InvalidArgument);
             assert_eq!(value.limit_bytes, 77);
         }
@@ -127,17 +123,13 @@ fn memory_category_and_pointer_validation_leave_output_and_limits_unchanged() {
 fn retained_memory_handles_keep_their_runtime_and_work_without_a_world() {
     let (mut world, _) = audio_world();
     let original = world.resource::<AudioState>().memory();
-    let (first, second) = enter_world(&mut world, |_| (runtime_memory(), runtime_memory()))
-        .expect("no world is bound");
+    let (first, second) = enter_world(&mut world, |_| (runtime_memory(), runtime_memory())).expect("no world is bound");
     drop(world);
     let (mut replacement, _) = audio_world();
     enter_world(&mut replacement, |_| {
         let second_handle = second.0;
         std::thread::spawn(move || {
-            assert_eq!(
-                acacia_audio_set_memory_limit(second_handle, -1, 8192),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_audio_set_memory_limit(second_handle, -1, 8192), StatusCode::Ok);
         })
         .join()
         .unwrap();
@@ -149,9 +141,7 @@ fn retained_memory_handles_keep_their_runtime_and_work_without_a_world() {
             limit_bytes: 777,
             ..usage(-1)
         };
-        let (status, value) = kept(sentinel, |out| {
-            acacia_audio_memory_usage(first_handle, -1, out)
-        });
+        let (status, value) = kept(sentinel, |out| acacia_audio_memory_usage(first_handle, -1, out));
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(value.limit_bytes, 777);
         let (status, value) = kept(sentinel, |out| acacia_audio_memory_usage(second.0, -1, out));
@@ -163,10 +153,7 @@ fn retained_memory_handles_keep_their_runtime_and_work_without_a_world() {
 
 #[test]
 fn standalone_handles_are_independent_and_bad_outputs_do_not_publish_handles() {
-    assert_eq!(
-        acacia_audio_memory_create(Out::null()),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_audio_memory_create(Out::null()), StatusCode::InvalidArgument);
     assert_eq!(
         acacia_audio_memory_from_runtime(Out::null()),
         StatusCode::InvalidArgument
@@ -177,16 +164,9 @@ fn standalone_handles_are_independent_and_bad_outputs_do_not_publish_handles() {
     );
     let handle = written(|out| acacia_audio_memory_create(out)).unwrap();
     let standalone = MemoryHandle(handle);
-    assert_eq!(
-        acacia_audio_set_memory_limit(standalone.0, -1, 4096),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_audio_set_memory_limit(standalone.0, -1, 4096), StatusCode::Ok);
     let (mut world, _) = audio_world();
-    enter_world(&mut world, |_| assert_eq!(usage(-1).limit_bytes, u64::MAX))
-        .expect("no world is bound");
+    enter_world(&mut world, |_| assert_eq!(usage(-1).limit_bytes, u64::MAX)).expect("no world is bound");
     drop(standalone);
-    assert_eq!(
-        acacia_audio_memory_release(handle),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_audio_memory_release(handle), StatusCode::InvalidArgument);
 }

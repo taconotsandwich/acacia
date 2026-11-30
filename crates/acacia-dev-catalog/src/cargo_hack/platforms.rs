@@ -297,8 +297,6 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-winit"
         | "acacia-world-hydrate"
         | "acacia-zone" => Ok(true),
-        _ => Err(format!(
-            "feature coverage has no platform classification for {package}"
-        )),
+        _ => Err(format!("feature coverage has no platform classification for {package}")),
     }
 }

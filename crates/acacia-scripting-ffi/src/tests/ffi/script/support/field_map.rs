@@ -47,10 +47,7 @@ pub(crate) fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             let bytes: [u8; 4] = entry.default_blob[offset..offset + 4]
                 .try_into()
                 .expect("fixed i32 declaration default");
-            defaults.insert(
-                field.name.clone(),
-                serde_json::Value::from(i32::from_le_bytes(bytes)),
-            );
+            defaults.insert(field.name.clone(), serde_json::Value::from(i32::from_le_bytes(bytes)));
         }
         let defaults = serde_json::to_vec(&defaults).expect("serialize declaration defaults");
         data.extend_from_slice(&(defaults.len() as u32).to_le_bytes());
@@ -101,8 +98,7 @@ pub(crate) fn write_field_map(entries: &[FieldBlobEntry], behaviors: &[(&str, u6
     let data = build_field_map_bin(entries);
     let path = dir.join("field_map.bin");
     let mut file = File::create(&path).expect("failed to create temporary field_map.bin");
-    file.write_all(&data)
-        .expect("failed to write temporary field_map.bin");
+    file.write_all(&data).expect("failed to write temporary field_map.bin");
     let behaviors = behaviors
         .iter()
         .map(|(full_name, type_id)| {
@@ -141,10 +137,7 @@ pub(crate) fn call_field_map_load(path: &std::path::Path) -> StatusCode {
     unsafe { acacia_field_map_load(bytes.as_ptr(), bytes.len() as i32) }
 }
 
-pub(crate) fn preloaded_named_field_map(
-    entries: &[FieldBlobEntry],
-    names: &[&str],
-) -> FieldMapResource {
+pub(crate) fn preloaded_named_field_map(entries: &[FieldBlobEntry], names: &[&str]) -> FieldMapResource {
     assert_eq!(entries.len(), names.len());
     let behaviors = entries
         .iter()
@@ -154,21 +147,14 @@ pub(crate) fn preloaded_named_field_map(
     let path = write_field_map(entries, &behaviors);
     let field_map_bytes = std::fs::read(&path).expect("read field-map fixture");
     let behavior_manifest_bytes =
-        std::fs::read(path.parent().unwrap().join("behavior_manifest.json"))
-            .expect("read behavior-manifest fixture");
-    let resource = acacia_script_fields::field_map::parse_named_field_map(
-        &field_map_bytes,
-        &behavior_manifest_bytes,
-    )
-    .expect("parse paired script metadata fixture");
+        std::fs::read(path.parent().unwrap().join("behavior_manifest.json")).expect("read behavior-manifest fixture");
+    let resource = acacia_script_fields::field_map::parse_named_field_map(&field_map_bytes, &behavior_manifest_bytes)
+        .expect("parse paired script metadata fixture");
     remove_field_map_pair(&path);
     resource
 }
 
-pub(crate) fn field_map_layout(
-    user_field_size: usize,
-    requested_alignment: usize,
-) -> (usize, usize) {
+pub(crate) fn field_map_layout(user_field_size: usize, requested_alignment: usize) -> (usize, usize) {
     let total_blob_size = align_up(user_field_size, requested_alignment).unwrap();
     (requested_alignment, total_blob_size)
 }

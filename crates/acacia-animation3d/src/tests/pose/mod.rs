@@ -68,10 +68,7 @@ fn test_pose_arena_slot_access() {
     // Write to slot 1 and verify it doesn't affect slot 0.
     arena.slot_mut(1).transforms[0].translation = Vec3::new(1.0, 2.0, 3.0);
     assert_eq!(arena.slot(0).transforms[0].translation, Vec3::ZERO);
-    assert_eq!(
-        arena.slot(1).transforms[0].translation,
-        Vec3::new(1.0, 2.0, 3.0)
-    );
+    assert_eq!(arena.slot(1).transforms[0].translation, Vec3::new(1.0, 2.0, 3.0));
 }
 
 #[test]

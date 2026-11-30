@@ -2,8 +2,7 @@ use std::sync::Arc;
 
 use super::{capture, restore};
 use crate::{
-    MountedUiInstance, UiBindingValue, UiCollectionChange, UiCollectionId, UiCollectionRecord,
-    UiSelectionKey,
+    MountedUiInstance, UiBindingValue, UiCollectionChange, UiCollectionId, UiCollectionRecord, UiSelectionKey,
 };
 
 const MARKUP: &str = r#"<html><head><ui-template name="row">
@@ -72,15 +71,9 @@ fn keyed_recycling_restores_full_typed_keys_and_compiled_template_identity() {
     assert_eq!(source.resolve(old), Err(crate::UiHandleRefusal::Stale));
     let current = label(&source, &UiSelectionKey::Integer(0));
     source.write_text(current, "runtime label").unwrap();
+    source.write_class(current, "selected-record", true).unwrap();
     source
-        .write_class(current, "selected-record", true)
-        .unwrap();
-    source
-        .write_custom_state(
-            current,
-            crate::intern_custom_state("snapshot-selected"),
-            true,
-        )
+        .write_custom_state(current, crate::intern_custom_state("snapshot-selected"), true)
         .unwrap();
 
     let mut target = mount(MARKUP);
@@ -90,14 +83,8 @@ fn keyed_recycling_restores_full_typed_keys_and_compiled_template_identity() {
     assert!(target.resolve(previous).is_err());
     let zero = label(&target, &UiSelectionKey::Integer(0));
     let empty = label(&target, &UiSelectionKey::Text(String::new()));
-    assert_eq!(
-        target.read_text(zero).unwrap().as_deref(),
-        Some("runtime label")
-    );
-    assert_eq!(
-        target.read_text(empty).unwrap().as_deref(),
-        Some("empty text")
-    );
+    assert_eq!(target.read_text(zero).unwrap().as_deref(), Some("runtime label"));
+    assert_eq!(target.read_text(empty).unwrap().as_deref(), Some("empty text"));
     assert!(
         target
             .view()
@@ -115,9 +102,7 @@ fn asset_remount_restores_presentation_focus_popup_and_composition() {
     let mut source = mount(MARKUP);
     let field_handle = source.element_handle("field").unwrap();
     let field = source.resolve(field_handle).unwrap();
-    let menu = source
-        .resolve(source.element_handle("menu").unwrap())
-        .unwrap();
+    let menu = source.resolve(source.element_handle("menu").unwrap()).unwrap();
     source.focused_node = Some(field);
     source.focus_visible = true;
     source.focus_modality = crate::UiFocusModality::Keyboard;
@@ -154,9 +139,7 @@ fn asset_remount_restores_presentation_focus_popup_and_composition() {
     restore(&mut target, &capture(&source).unwrap()).unwrap();
     assert!(target.resolve(old).is_err());
     assert_eq!(target.document.bytes(), source.document.bytes());
-    let field = target
-        .resolve(target.element_handle("field").unwrap())
-        .unwrap();
+    let field = target.resolve(target.element_handle("field").unwrap()).unwrap();
     assert_eq!(target.focused_node, Some(field));
     assert_eq!(target.focus_modality, crate::UiFocusModality::Keyboard);
     assert_eq!(target.nodes[field as usize].scroll_offset, [3.0, 0.0]);
@@ -200,14 +183,12 @@ fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
         UiCollectionId::from_name("rows"),
         vec![
             record(UiSelectionKey::Integer(0), "parent"),
-            record(UiSelectionKey::Text(String::new()), "child")
-                .with_parent(UiSelectionKey::Integer(0)),
+            record(UiSelectionKey::Text(String::new()), "child").with_parent(UiSelectionKey::Integer(0)),
         ],
     )
     .unwrap();
     let view = source.element_handle("list").unwrap();
-    crate::set_presentation_tree_expanded(&mut source, view, &UiSelectionKey::Integer(0), true)
-        .unwrap();
+    crate::set_presentation_tree_expanded(&mut source, view, &UiSelectionKey::Integer(0), true).unwrap();
     let child = label(&source, &UiSelectionKey::Text(String::new()));
     source.write_text(child, "expanded child").unwrap();
     let child_node = source.resolve(child).unwrap();
@@ -223,19 +204,13 @@ fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
         vec![UiSelectionKey::Integer(0)]
     );
     let child = label(&target, &UiSelectionKey::Text(String::new()));
-    assert_eq!(
-        target.read_text(child).unwrap().as_deref(),
-        Some("expanded child")
-    );
+    assert_eq!(target.read_text(child).unwrap().as_deref(), Some("expanded child"));
     assert_eq!(
         target.nodes[target.resolve(child).unwrap() as usize].presentation,
         source.nodes[child_node as usize].presentation
     );
     assert_eq!(
-        target
-            .collection_records(UiCollectionId::from_name("rows"))
-            .unwrap()[1]
-            .parent,
+        target.collection_records(UiCollectionId::from_name("rows")).unwrap()[1].parent,
         Some(UiSelectionKey::Integer(0))
     );
 }

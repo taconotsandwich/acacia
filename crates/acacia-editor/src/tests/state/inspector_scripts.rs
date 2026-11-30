@@ -18,9 +18,11 @@ fn inspector_lock_keeps_target_when_selection_changes() {
     assert_eq!(snapshot.inspector_target_type, "node");
     assert_eq!(snapshot.inspector_selection_count, 1);
     assert!(snapshot.inspector_locked);
-    assert!(snapshot.inspector_fields.iter().any(|field| {
-        field.group == "Node" && field.name == "Id" && field.value == snapshot.inspector_target_id
-    }));
+    assert!(
+        snapshot.inspector_fields.iter().any(|field| {
+            field.group == "Node" && field.name == "Id" && field.value == snapshot.inspector_target_id
+        })
+    );
 }
 
 #[test]
@@ -110,9 +112,9 @@ fn editor_kind_for_script_value_maps_each_base_type() {
         ("none", false)
     );
     assert_eq!(
-        editor_kind_for_script_value(&acacia_binary::Value::Array(vec![
-            acacia_binary::Value::String("a".to_string()),
-        ])),
+        editor_kind_for_script_value(&acacia_binary::Value::Array(vec![acacia_binary::Value::String(
+            "a".to_string()
+        ),])),
         ("none", false)
     );
     assert_eq!(
@@ -158,10 +160,7 @@ fn flags_attributed_u32_maps_to_layer_mask_kind() {
     mask.attributes
         .push(acacia_api_desc::FieldAttribute::marker("RenderLayers"));
     assert_eq!(editor_kind_for_descriptor_field(&mask).0, "flags");
-    assert!(
-        editor_kind_for_descriptor_field(&mask).2,
-        "mask stays editable"
-    );
+    assert!(editor_kind_for_descriptor_field(&mask).2, "mask stays editable");
 
     let mut not_a_mask = acacia_api_desc::field_descriptor!("name", "Name", FieldType::String);
     not_a_mask
@@ -207,16 +206,9 @@ fn custom_inspector_attribute_keeps_the_default_row() {
         name: slider.to_string(),
         arguments: serde_json::json!({ "min": 0.0, "max": 90.0 }),
     });
-    field
-        .attributes
-        .push(acacia_api_desc::FieldAttribute::marker("Flags"));
-    field
-        .attributes
-        .push(acacia_api_desc::FieldAttribute::marker(secret));
-    assert_eq!(
-        inspector_attribute_keys(&field).collect::<Vec<_>>(),
-        [slider, secret]
-    );
+    field.attributes.push(acacia_api_desc::FieldAttribute::marker("Flags"));
+    field.attributes.push(acacia_api_desc::FieldAttribute::marker(secret));
+    assert_eq!(inspector_attribute_keys(&field).collect::<Vec<_>>(), [slider, secret]);
     assert_eq!(editor_kind_for_descriptor_field(&field).0, "flags");
 
     let plain = acacia_api_desc::field_descriptor!("speed", "Speed", FieldType::F32);
@@ -321,11 +313,9 @@ fn flags_component_field_reaches_inspector_as_layer_mask_with_names() {
         .attributes
         .push(acacia_api_desc::FieldAttribute::marker("RenderLayers"));
     descriptor.fields.push(layers);
-    descriptor.fields.push(acacia_api_desc::field_descriptor!(
-        "count",
-        "Count",
-        FieldType::U32
-    ));
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("count", "Count", FieldType::U32));
     let mut manifest = DescriptorManifest::new();
     manifest.components.push(descriptor);
 
@@ -373,8 +363,7 @@ fn unsigned_field_round_trips_through_format_and_parse_as_integer() {
     // The integer widget commits plain text; the parse path must keep it a
     // whole number, reject a fractional value, and the formatter must print
     // it back without a decimal point.
-    let stored =
-        parse_component_field_value(&FieldType::U32, "42", "C", "f").expect("whole number parses");
+    let stored = parse_component_field_value(&FieldType::U32, "42", "C", "f").expect("whole number parses");
     assert_eq!(stored, acacia_binary::Value::Integer(42));
     assert_eq!(format_component_value(&FieldType::U32, &stored), "42");
     assert!(
@@ -382,8 +371,7 @@ fn unsigned_field_round_trips_through_format_and_parse_as_integer() {
         "a fractional value is rejected for an unsigned field"
     );
     // A signed integer still parses (and keeps its sign) through the text path.
-    let signed = parse_component_field_value(&FieldType::I32, "-7", "C", "f")
-        .expect("negative whole number parses");
+    let signed = parse_component_field_value(&FieldType::I32, "-7", "C", "f").expect("negative whole number parses");
     assert_eq!(signed, acacia_binary::Value::Integer(-7));
     assert_eq!(format_component_value(&FieldType::I32, &signed), "-7");
 }
@@ -489,10 +477,7 @@ fn script_scalar_edits_round_trip_and_preserve_type() {
         .and_then(acacia_binary::Value::as_table)
         .cloned()
         .unwrap();
-    assert_eq!(
-        table.get("enabled"),
-        Some(&acacia_binary::Value::Boolean(false))
-    );
+    assert_eq!(table.get("enabled"), Some(&acacia_binary::Value::Boolean(false)));
     assert_eq!(table.get("lives"), Some(&acacia_binary::Value::Integer(5)));
     assert_eq!(table.get("speed"), Some(&acacia_binary::Value::Float(9.25)));
     assert_eq!(
@@ -566,10 +551,7 @@ fn script_field_edit_rejects_invalid_input_without_mutating() {
         Err(EditorStateError::InvalidScriptFieldValue { .. })
     ));
     let bad_int = state.set_selected_node_script_field("PlayerController", "lives", "abc");
-    assert!(matches!(
-        bad_int,
-        Err(EditorStateError::InvalidScriptFieldValue { .. })
-    ));
+    assert!(matches!(bad_int, Err(EditorStateError::InvalidScriptFieldValue { .. })));
     let bad_array = state.set_selected_node_script_field("PlayerController", "scores", "1, x");
     assert!(matches!(
         bad_array,
@@ -620,9 +602,11 @@ fn script_field_edit_without_selection_warns() {
     let result = state.set_selected_node_script_field("PlayerController", "lives", "1");
 
     assert!(matches!(result, Err(EditorStateError::NoSelectedNode)));
-    assert!(state.snapshot().console_entries.iter().any(|entry| {
-        entry
-            .message
-            .contains("Select a node before editing scripts.")
-    }));
+    assert!(
+        state
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| { entry.message.contains("Select a node before editing scripts.") })
+    );
 }

@@ -4,19 +4,17 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_gpu::api::{
-    ColorTargetState, DepthStencilState, FragmentState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor,
-    ShaderModuleDescriptor, VertexState,
+    ColorTargetState, DepthStencilState, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
+    RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{
-    Color, ColorWrites, CompareFunction, GpuDevice, Handle, MultisampleState, PrimitiveState,
-    RenderTexture, RenderTextureFormat, RenderTextureRegistry, StencilState, TextureFormat,
-    TextureHandle, TexturePool, TextureStore,
+    Color, ColorWrites, CompareFunction, GpuDevice, Handle, MultisampleState, PrimitiveState, RenderTexture,
+    RenderTextureFormat, RenderTextureRegistry, StencilState, TextureFormat, TextureHandle, TexturePool, TextureStore,
 };
 use acacia_render::{
-    CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot,
-    RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline,
-    RenderTargetSettings, SCENE_COLOR_GRAPH_TEXTURE, drive_render_pipeline,
+    CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature,
+    RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderTargetSettings, SCENE_COLOR_GRAPH_TEXTURE,
+    drive_render_pipeline,
 };
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
@@ -137,11 +135,7 @@ fn app(
         ..Default::default()
     });
     acacia_post::install_fullscreen_pipelines(&mut app.world);
-    app.add_resource(ScenePipeline(Arc::new(scene_pipeline(
-        gpu,
-        shaders,
-        sample_count,
-    ))));
+    app.add_resource(ScenePipeline(Arc::new(scene_pipeline(gpu, shaders, sample_count))));
     let mut pipeline = RenderPipeline::new();
     pipeline.add_feature(Box::new(SceneFeature));
     pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
@@ -160,11 +154,7 @@ fn app(
     let capture = app
         .world
         .resource_mut::<RenderTextureRegistry>()
-        .create(
-            CAPTURE_WIDTH,
-            CAPTURE_HEIGHT,
-            RenderTextureFormat::RGBA16Float,
-        )
+        .create(CAPTURE_WIDTH, CAPTURE_HEIGHT, RenderTextureFormat::RGBA16Float)
         .unwrap();
     let texture = capture::initialize_capture(&mut app.world, gpu, capture);
     app.add_resource(CaptureTarget {
@@ -182,10 +172,7 @@ fn captures_keep_raw_scene_color_at_their_own_size_without_retaining_it() {
         return;
     };
     let registries = [
-        (
-            "acacia-render",
-            acacia_render::shader_registry::VARIANT_SETS,
-        ),
+        ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
         ("acacia-post", acacia_post::shader_registry::VARIANT_SETS),
         ("capture-outputs-test", TEST_SHADERS),
     ];
@@ -226,12 +213,8 @@ fn captures_keep_raw_scene_color_at_their_own_size_without_retaining_it() {
                             .all(|pixel| (200..255).contains(&pixel[0]) && pixel[3] == 255),
                         "ordinary camera is tonemapped: {config}"
                     );
-                    let pixels = capture::read_hdr(
-                        &gpu,
-                        textures.texture(capture).unwrap(),
-                        CAPTURE_WIDTH,
-                        CAPTURE_HEIGHT,
-                    );
+                    let pixels =
+                        capture::read_hdr(&gpu, textures.texture(capture).unwrap(), CAPTURE_WIDTH, CAPTURE_HEIGHT);
                     assert_eq!(pixels.len(), (CAPTURE_WIDTH * CAPTURE_HEIGHT) as usize);
                     let left = viewport.pixel_rect(CAPTURE_WIDTH, CAPTURE_HEIGHT).x;
                     assert!(

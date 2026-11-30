@@ -13,9 +13,7 @@ mod facts;
 #[path = "style/selectors.rs"]
 mod selectors;
 
-pub use facts::{
-    UiStyleAnimation, UiStyleCondition, UiStyleConditionKind, UiStyleFacts, ui_style_facts,
-};
+pub use facts::{UiStyleAnimation, UiStyleCondition, UiStyleConditionKind, UiStyleFacts, ui_style_facts};
 
 use css_spans::{css_rule_spans, find_matching_css_close_brace};
 use selectors::{StyleMatchTree, escape_css_identifier};
@@ -140,11 +138,9 @@ pub fn resolve_element_style_properties(
 
     for source in stylesheets {
         for rule in stylesheet_rules(source.css) {
-            let Ok(Some(selector_match)) = acacia_ui_style::match_selector_text(
-                &match_tree,
-                match_tree.target(),
-                &rule.selector,
-            ) else {
+            let Ok(Some(selector_match)) =
+                acacia_ui_style::match_selector_text(&match_tree, match_tree.target(), &rule.selector)
+            else {
                 order = order.saturating_add(1);
                 continue;
             };
@@ -169,10 +165,7 @@ pub fn resolve_element_style_properties(
     }
 
     if let Some(inline_style) = match_tree.target_inline_style() {
-        for (index, declaration) in inline_style_declarations(inline_style)
-            .into_iter()
-            .enumerate()
-        {
+        for (index, declaration) in inline_style_declarations(inline_style).into_iter().enumerate() {
             let candidate = StyleCandidate {
                 value: strip_important(&declaration.value).trim().to_string(),
                 source_kind: UiStyleSourceKind::Inline,
@@ -205,10 +198,7 @@ pub fn resolve_element_style_properties(
     Ok(properties)
 }
 
-pub fn css_selector_for_element(
-    source: &UiSourceDocument,
-    element_id: &str,
-) -> Result<String, UiDocumentError> {
+pub fn css_selector_for_element(source: &UiSourceDocument, element_id: &str) -> Result<String, UiDocumentError> {
     let element = element_with_local_id(source, element_id)
         .ok_or_else(|| UiDocumentError::MissingElement(element_id.to_string()))?;
     let id = source
@@ -251,8 +241,7 @@ pub fn set_stylesheet_property(
                 return Ok(replace_range(css, declaration.value_range.clone(), value));
             }
         }
-        let insert_at = find_matching_css_close_brace(css, span.selector_range.end)
-            .unwrap_or(span.selector_range.end);
+        let insert_at = find_matching_css_close_brace(css, span.selector_range.end).unwrap_or(span.selector_range.end);
         let indent = declaration_indent(css, insert_at);
         let insertion = format!("{indent}{property}: {value};\n");
         let mut next = String::with_capacity(css.len() + insertion.len());
@@ -269,9 +258,7 @@ pub fn set_stylesheet_property(
     } else {
         "\n\n"
     };
-    Ok(format!(
-        "{css}{separator}{selector} {{\n  {property}: {value};\n}}\n"
-    ))
+    Ok(format!("{css}{separator}{selector} {{\n  {property}: {value};\n}}\n"))
 }
 
 pub fn set_inline_style_property(
@@ -293,9 +280,7 @@ pub fn set_inline_style_property(
     let next = set_inline_style_value(current, property, value);
     // Splice the new `style` attribute in place so the surrounding markup —
     // doctype, comments, and untouched `<style>` blocks — survives verbatim.
-    Ok(html_spans::set_attribute(
-        path, markup, element_id, "style", &next,
-    )?)
+    Ok(html_spans::set_attribute(path, markup, element_id, "style", &next)?)
 }
 
 pub fn stylesheet_rules(css: &str) -> Vec<UiStylesheetRule> {
@@ -323,11 +308,7 @@ pub fn stylesheet_rules(css: &str) -> Vec<UiStylesheetRule> {
         .collect()
 }
 
-pub fn edit_stylesheet_field(
-    css: &str,
-    field: &str,
-    value: &str,
-) -> Result<String, UiDocumentError> {
+pub fn edit_stylesheet_field(css: &str, field: &str, value: &str) -> Result<String, UiDocumentError> {
     let spans = css_rule_spans(css);
     if let Some(rule_index) = field.strip_prefix("selector:") {
         let rule_index = parse_stylesheet_index(field, rule_index)?;
@@ -352,9 +333,7 @@ pub fn edit_stylesheet_field(
             .ok_or_else(|| UiDocumentError::UnsupportedStylesheetField(field.to_string()))
             .and_then(|part| parse_stylesheet_index(field, part))?;
         if parts.next().is_some() {
-            return Err(UiDocumentError::UnsupportedStylesheetField(
-                field.to_string(),
-            ));
+            return Err(UiDocumentError::UnsupportedStylesheetField(field.to_string()));
         }
         let Some(rule) = spans.get(rule_index) else {
             return Err(UiDocumentError::MissingStylesheetRule(rule_index));
@@ -372,9 +351,7 @@ pub fn edit_stylesheet_field(
         return Ok(replace_range(css, declaration.value_range.clone(), value));
     }
 
-    Err(UiDocumentError::UnsupportedStylesheetField(
-        field.to_string(),
-    ))
+    Err(UiDocumentError::UnsupportedStylesheetField(field.to_string()))
 }
 
 #[derive(Clone, Debug)]
@@ -396,11 +373,7 @@ struct InlineDeclaration {
     value: String,
 }
 
-fn set_style_candidate(
-    candidates: &mut HashMap<String, StyleCandidate>,
-    property: String,
-    candidate: StyleCandidate,
-) {
+fn set_style_candidate(candidates: &mut HashMap<String, StyleCandidate>, property: String, candidate: StyleCandidate) {
     if !candidates
         .get(&property)
         .is_some_and(|existing| style_candidate_wins(existing, &candidate))
@@ -499,10 +472,7 @@ fn split_css_top_level(source: &str, delimiter: char) -> Vec<String> {
 
 fn strip_important(value: &str) -> &str {
     let trimmed = value.trim();
-    trimmed
-        .strip_suffix("!important")
-        .map(str::trim_end)
-        .unwrap_or(trimmed)
+    trimmed.strip_suffix("!important").map(str::trim_end).unwrap_or(trimmed)
 }
 
 /// The editor authors only properties the engine implements. Which names exist,
@@ -513,21 +483,14 @@ fn validate_stylesheet_property(property: &str) -> Result<&str, UiDocumentError>
     if property.is_empty() {
         return Err(UiDocumentError::EmptyStylesheetProperty);
     }
-    if acacia_ui_style::descriptor_by_name(property).is_none()
-        && !acacia_ui_style::is_shorthand(property)
-    {
-        return Err(UiDocumentError::UnsupportedStylesheetField(
-            property.to_string(),
-        ));
+    if acacia_ui_style::descriptor_by_name(property).is_none() && !acacia_ui_style::is_shorthand(property) {
+        return Err(UiDocumentError::UnsupportedStylesheetField(property.to_string()));
     }
     Ok(property)
 }
 
 fn declaration_indent(css: &str, close_brace: usize) -> String {
-    let line_start = css[..close_brace]
-        .rfind('\n')
-        .map(|index| index + 1)
-        .unwrap_or(0);
+    let line_start = css[..close_brace].rfind('\n').map(|index| index + 1).unwrap_or(0);
     let current_indent = css[line_start..close_brace]
         .chars()
         .take_while(|ch| ch.is_whitespace())

@@ -54,8 +54,7 @@ impl UiCoverageMask {
         let cells = [width.div_ceil(factor), height.div_ceil(factor)];
         let mut alpha = vec![0u8; cells[0] as usize * cells[1] as usize];
         let (texels, _) = texture.data.as_chunks::<4>();
-        for (index, [_, _, _, texel_alpha]) in texels.iter().take(texture.pixel_count()).enumerate()
-        {
+        for (index, [_, _, _, texel_alpha]) in texels.iter().take(texture.pixel_count()).enumerate() {
             let [x, y] = [index as u32 % width, index as u32 / width];
             let cell = &mut alpha[((y / factor) * cells[0] + x / factor) as usize];
             *cell = (*cell).max(*texel_alpha);

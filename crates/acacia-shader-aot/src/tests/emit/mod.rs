@@ -36,18 +36,14 @@ const RESOURCE_SET: &[ShaderVariantSet] = &[ShaderVariantSet {
 
 #[test]
 fn emits_both_targets_with_real_bindings() {
-    let report = emit_registries(&[("doctored-crate", RESOURCE_SET)], EmitTarget::ALL)
-        .unwrap_or_else(|e| panic!("{e}"));
+    let report =
+        emit_registries(&[("doctored-crate", RESOURCE_SET)], EmitTarget::ALL).unwrap_or_else(|e| panic!("{e}"));
 
     assert_eq!(report.corpus_variants, 1);
     assert_eq!(report.count_for(EmitTarget::Msl), 1);
     assert_eq!(report.count_for(EmitTarget::SpirV), 1);
 
-    let msl = report
-        .artifacts
-        .iter()
-        .find(|a| a.target == EmitTarget::Msl)
-        .unwrap();
+    let msl = report.artifacts.iter().find(|a| a.target == EmitTarget::Msl).unwrap();
     let source = std::str::from_utf8(&msl.bytes).expect("MSL must be UTF-8");
     assert!(source.contains("#include <metal_stdlib>"), "{source}");
     // Deterministic per-class slots: first buffer, texture, sampler all
@@ -64,33 +60,23 @@ fn emits_both_targets_with_real_bindings() {
         );
     }
 
-    let spirv = report
-        .artifacts
-        .iter()
-        .find(|a| a.target == EmitTarget::SpirV)
-        .unwrap();
+    let spirv = report.artifacts.iter().find(|a| a.target == EmitTarget::SpirV).unwrap();
     assert_eq!(spirv.bytes.len() % 4, 0);
     let magic = u32::from_le_bytes(spirv.bytes[0..4].try_into().unwrap());
     assert_eq!(magic, 0x0723_0203, "SPIR-V magic number");
     let version = u32::from_le_bytes(spirv.bytes[4..8].try_into().unwrap());
     assert_eq!(version, 0x0001_0300, "SPIR-V 1.3");
     assert_eq!(spirv.entry_points.len(), 2);
-    assert_eq!(
-        spirv.entry_points[0].name,
-        spirv.entry_points[0].emitted_name
-    );
+    assert_eq!(spirv.entry_points[0].name, spirv.entry_points[0].emitted_name);
 
     assert_eq!(msl.content_key, spirv.content_key);
-    assert_eq!(
-        msl.file_name(),
-        format!("resource_set.{:016x}.msl", msl.content_key)
-    );
+    assert_eq!(msl.file_name(), format!("resource_set.{:016x}.msl", msl.content_key));
 }
 
 #[test]
 fn reflection_captures_resource_shapes_and_visibility() {
-    let report = emit_registries(&[("doctored-crate", RESOURCE_SET)], EmitTarget::ALL)
-        .unwrap_or_else(|e| panic!("{e}"));
+    let report =
+        emit_registries(&[("doctored-crate", RESOURCE_SET)], EmitTarget::ALL).unwrap_or_else(|e| panic!("{e}"));
 
     assert_eq!(report.reflections.len(), 1);
     let reflection = &report.reflections[0];
@@ -170,8 +156,8 @@ fn broken_set_aggregates_pre_codegen_failure() {
         define_sets: &[&[]],
     }];
 
-    let err = emit_registries(&[("doctored-crate", BROKEN)], EmitTarget::ALL)
-        .expect_err("broken WGSL must fail emission");
+    let err =
+        emit_registries(&[("doctored-crate", BROKEN)], EmitTarget::ALL).expect_err("broken WGSL must fail emission");
     assert_eq!(err.failures.len(), 1);
     let failure = &err.failures[0];
     assert_eq!(failure.crate_name, "doctored-crate");

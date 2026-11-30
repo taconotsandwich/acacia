@@ -117,10 +117,7 @@ fn a_seek_before_playback_follows_the_retimed_source_constraint_until_its_fade_c
     h.clip("short", 48_000);
     h.clip("long", 48_000);
     h.render(16);
-    let id = h
-        .events
-        .create(Arc::new(super::super::layer_seek::layered()))
-        .unwrap();
+    let id = h.events.create(Arc::new(super::super::layer_seek::layered())).unwrap();
     h.events.start(id, Quantization::NextBeat).unwrap();
     h.tick();
     h.render(1);

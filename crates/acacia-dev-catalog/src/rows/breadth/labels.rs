@@ -8,10 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::{
-    cargo_hack::platforms::supports_windows, cargo_selection::command_selection,
-    step_catalog::CatalogStep,
-};
+use crate::{cargo_hack::platforms::supports_windows, cargo_selection::command_selection, step_catalog::CatalogStep};
 
 use super::{Capability, Host, Row, RowKind};
 
@@ -21,11 +18,7 @@ pub const MAC_ONLY_PACKAGES: &[&str] = &[];
 
 /// Set each row's host and the tier that runs it there, given each package's
 /// first platform cfg and the named steps a row can wait for.
-pub(super) fn label(
-    rows: &mut [Row],
-    cfgs: &BTreeMap<String, String>,
-    named: &[CatalogStep],
-) -> Result<(), String> {
+pub(super) fn label(rows: &mut [Row], cfgs: &BTreeMap<String, String>, named: &[CatalogStep]) -> Result<(), String> {
     let hosts = named
         .iter()
         .map(|step| (step.id.as_str(), step.host.as_str()))
@@ -47,9 +40,7 @@ pub(super) fn label(
             after_host_step |= *host != "any";
         }
         row.host = if libtest.capability == Capability::MetalToolchain
-            || packages
-                .iter()
-                .any(|package| MAC_ONLY_PACKAGES.contains(package))
+            || packages.iter().any(|package| MAC_ONLY_PACKAGES.contains(package))
         {
             Host::MacOsAarch64
         } else if !windows {

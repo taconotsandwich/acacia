@@ -53,9 +53,7 @@ impl EditorState {
         // is valid.
         let source_dim = self.nodes[source_index].dimension();
         if let Err(err) = self.check_dimension_edge(
-            DimensionEdgeFraming::Reparent {
-                child_id: source_id,
-            },
+            DimensionEdgeFraming::Reparent { child_id: source_id },
             source_dim,
             new_parent.as_deref(),
         ) {
@@ -80,9 +78,7 @@ impl EditorState {
         let mut siblings = self
             .nodes
             .iter()
-            .filter(|node| {
-                node.parent_id.as_deref() == new_parent.as_deref() && node.id != source_id
-            })
+            .filter(|node| node.parent_id.as_deref() == new_parent.as_deref() && node.id != source_id)
             .map(|node| (node.order, node.id.clone()))
             .collect::<Vec<_>>();
         siblings.sort_by_key(|(order, _)| *order);
@@ -130,11 +126,7 @@ impl EditorState {
         Ok(())
     }
 
-    pub fn reparent_node(
-        &mut self,
-        child_id: &str,
-        new_parent_id: Option<&str>,
-    ) -> Result<(), EditorStateError> {
+    pub fn reparent_node(&mut self, child_id: &str, new_parent_id: Option<&str>) -> Result<(), EditorStateError> {
         let Some(index) = self.nodes.iter().position(|node| node.id == child_id) else {
             self.console_entries.push(ConsoleEntry::warn(
                 format!("Node '{child_id}' no longer exists."),
@@ -150,9 +142,7 @@ impl EditorState {
                 format!("Parent node '{new_parent_id}' no longer exists."),
                 "world nodes",
             ));
-            return Err(EditorStateError::InvalidParentNodeId(
-                new_parent_id.to_string(),
-            ));
+            return Err(EditorStateError::InvalidParentNodeId(new_parent_id.to_string()));
         }
 
         if self.nodes[index].parent_id.as_deref() == new_parent_id {
@@ -164,11 +154,9 @@ impl EditorState {
         // checking the moved node against the new parent is sufficient; moving to
         // top level (no parent) is always valid.
         let child_dim = self.nodes[index].dimension();
-        if let Err(err) = self.check_dimension_edge(
-            DimensionEdgeFraming::Reparent { child_id },
-            child_dim,
-            new_parent_id,
-        ) {
+        if let Err(err) =
+            self.check_dimension_edge(DimensionEdgeFraming::Reparent { child_id }, child_dim, new_parent_id)
+        {
             let parent_dim = new_parent_id
                 .map(|id| self.node_dimension_for_id(id))
                 .unwrap_or(child_dim);
@@ -204,11 +192,7 @@ impl EditorState {
         Ok(())
     }
 
-    pub fn reorder_node(
-        &mut self,
-        node_id: &str,
-        sibling_index: i32,
-    ) -> Result<(), EditorStateError> {
+    pub fn reorder_node(&mut self, node_id: &str, sibling_index: i32) -> Result<(), EditorStateError> {
         let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
             self.console_entries.push(ConsoleEntry::warn(
                 format!("Node '{node_id}' no longer exists."),
@@ -229,10 +213,7 @@ impl EditorState {
         let insert_at = usize::try_from(sibling_index.max(0))
             .unwrap_or_default()
             .min(sibling_ids.len());
-        let mut ordered_ids = sibling_ids
-            .into_iter()
-            .map(|(_, id)| id)
-            .collect::<Vec<_>>();
+        let mut ordered_ids = sibling_ids.into_iter().map(|(_, id)| id).collect::<Vec<_>>();
         ordered_ids.insert(insert_at, node_id.to_string());
 
         let mut after = self.current_world_state();

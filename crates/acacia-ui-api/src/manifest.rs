@@ -25,8 +25,8 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use crate::abi::{
-    AbiConstraint, AbiEnum, AbiFieldDesc, AbiId, AbiMask, AbiRecord, AbiType, AbiUnion,
-    AbiVariantDesc, UI_ABI_SCHEMA_VERSION,
+    AbiConstraint, AbiEnum, AbiFieldDesc, AbiId, AbiMask, AbiRecord, AbiType, AbiUnion, AbiVariantDesc,
+    UI_ABI_SCHEMA_VERSION,
 };
 
 /// Path of the committed manifest, relative to the crate root.
@@ -103,9 +103,7 @@ impl AbiTypeDesc {
                 }
             }
             AbiShape::Union {
-                discriminant,
-                variants,
-                ..
+                discriminant, variants, ..
             } => {
                 names.push(discriminant);
                 for variant in variants {
@@ -162,9 +160,7 @@ pub fn reference<T: AbiRecord>() -> AbiTypeDesc {
         name: T::ABI_NAME,
         size: T::ABI_SIZE,
         align: T::ABI_ALIGN,
-        shape: AbiShape::Reference {
-            fields: T::ABI_FIELDS,
-        },
+        shape: AbiShape::Reference { fields: T::ABI_FIELDS },
     }
 }
 
@@ -210,9 +206,7 @@ pub fn record<T: AbiRecord>() -> AbiTypeDesc {
         name: T::ABI_NAME,
         size: T::ABI_SIZE,
         align: T::ABI_ALIGN,
-        shape: AbiShape::Record {
-            fields: T::ABI_FIELDS,
-        },
+        shape: AbiShape::Record { fields: T::ABI_FIELDS },
     }
 }
 
@@ -289,11 +283,7 @@ fn lifetime_of(resolved: &BTreeMap<&'static str, AbiLifetime>, name: &str) -> Ab
     resolved.get(name).copied().unwrap_or(AbiLifetime::Inline)
 }
 
-fn write_fields(
-    out: &mut String,
-    fields: &[AbiFieldDesc],
-    resolved: &BTreeMap<&'static str, AbiLifetime>,
-) {
+fn write_fields(out: &mut String, fields: &[AbiFieldDesc], resolved: &BTreeMap<&'static str, AbiLifetime>) {
     for field in fields {
         let _ = write!(out, "  field {}: {}", field.name, field.ty);
         if let Some(element) = field.element {
@@ -330,11 +320,7 @@ fn write_variants(out: &mut String, variants: &[AbiVariantDesc]) {
     }
 }
 
-fn write_type(
-    out: &mut String,
-    desc: &AbiTypeDesc,
-    resolved: &BTreeMap<&'static str, AbiLifetime>,
-) {
+fn write_type(out: &mut String, desc: &AbiTypeDesc, resolved: &BTreeMap<&'static str, AbiLifetime>) {
     let _ = write!(
         out,
         "{} {} size={} align={}",
@@ -365,11 +351,7 @@ fn write_type(
             );
         }
     }
-    let _ = writeln!(
-        out,
-        " lifetime={}",
-        lifetime_of(resolved, desc.name).label()
-    );
+    let _ = writeln!(out, " lifetime={}", lifetime_of(resolved, desc.name).label());
 
     match desc.shape {
         AbiShape::Primitive { .. } => {}
@@ -415,11 +397,7 @@ pub fn emit() -> String {
 
     out.push('\n');
     for row in crate::action::UI_EVENT_TABLE {
-        let _ = writeln!(
-            out,
-            "event {:?} {:?} payload={:?}",
-            row.id, row.phase, row.payload
-        );
+        let _ = writeln!(out, "event {:?} {:?} payload={:?}", row.id, row.phase, row.payload);
     }
     out
 }

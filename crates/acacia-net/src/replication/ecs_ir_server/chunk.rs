@@ -5,8 +5,7 @@ use super::super::EcsIrEntityOwner;
 use super::super::bridge::ReplicationBridgeSession;
 use super::super::ecs_ir_wire::{EcsIrInputAck, EcsIrSnapshotTime};
 use super::super::ecs_ir_wire::{
-    EcsIrMessage, EcsIrScriptKey, EcsIrSnapshotBatch, MAX_SCRIPT_SNAPSHOTS_PER_BATCH,
-    encode_ecs_ir_message,
+    EcsIrMessage, EcsIrScriptKey, EcsIrSnapshotBatch, MAX_SCRIPT_SNAPSHOTS_PER_BATCH, encode_ecs_ir_message,
 };
 use super::super::entity::NetworkEntityId;
 use super::super::wire::MAX_STRUCTURAL_ENTITIES_PER_MESSAGE;
@@ -28,10 +27,7 @@ pub(super) enum Change {
 }
 
 pub(super) struct InitialSpawn {
-    pub(super) nodes: Vec<(
-        EcsIrEntityOwner,
-        Option<super::super::ecs_ir_wire::EcsIrNode>,
-    )>,
+    pub(super) nodes: Vec<(EcsIrEntityOwner, Option<super::super::ecs_ir_wire::EcsIrNode>)>,
     pub(super) scripts: Vec<(EcsIrScriptKey, ScriptSnapshotFingerprint, Vec<u8>)>,
     pub(super) input_acks: Vec<EcsIrInputAck>,
 }
@@ -42,11 +38,7 @@ impl InitialSpawn {
             .iter()
             .map(|(_, node)| 24 + node.as_ref().map_or(0, |node| node.encoded_len()))
             .sum::<usize>()
-            + self
-                .scripts
-                .iter()
-                .map(|(_, _, bytes)| 4 + bytes.len())
-                .sum::<usize>()
+            + self.scripts.iter().map(|(_, _, bytes)| 4 + bytes.len()).sum::<usize>()
             + self.input_acks.len() * EcsIrInputAck::ENCODED_LEN
     }
 }
@@ -112,10 +104,7 @@ pub(super) fn flush_chunk(
         script_fingerprints.push((key, fingerprint));
         scripts.push(bytes);
     }
-    let script_keys = script_fingerprints
-        .iter()
-        .map(|(key, _)| *key)
-        .collect::<Vec<_>>();
+    let script_keys = script_fingerprints.iter().map(|(key, _)| *key).collect::<Vec<_>>();
     let batch = EcsIrSnapshotBatch::new(sequence, time, spawns, despawns, removals, scripts)?
         .with_owners(owners)?
         .with_nodes(nodes)?
@@ -127,16 +116,8 @@ pub(super) fn flush_chunk(
     bridge
         .enqueue_outbound(peer, payload)
         .map_err(|source| EcsIrServerError::PeerBridge { peer, source })?;
-    baseline.apply_retained(
-        &batch,
-        &script_fingerprints,
-        scan_cursor_after,
-        next_sequence,
-    );
-    report.chunks = report
-        .chunks
-        .checked_add(1)
-        .ok_or(EcsIrServerError::CounterOverflow)?;
+    baseline.apply_retained(&batch, &script_fingerprints, scan_cursor_after, next_sequence);
+    report.chunks = report.chunks.checked_add(1).ok_or(EcsIrServerError::CounterOverflow)?;
     report.bytes = report
         .bytes
         .checked_add(payload_len)

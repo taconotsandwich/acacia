@@ -32,11 +32,7 @@ impl ApplicationHost {
         self.app.as_ref().map(|app| &app.world)
     }
 
-    pub fn new(
-        app: App,
-        clock: ControlledClock,
-        presentation: TestPresentation,
-    ) -> Result<Self, TestFailure> {
+    pub fn new(app: App, clock: ControlledClock, presentation: TestPresentation) -> Result<Self, TestFailure> {
         let mut host = Self {
             app: Some(app),
             clock: Some(clock),
@@ -57,11 +53,7 @@ impl ApplicationHost {
         Ok(host)
     }
 
-    fn prepare(
-        app: &mut App,
-        clock: ControlledClock,
-        presentation: TestPresentation,
-    ) -> Result<(), TestFailure> {
+    fn prepare(app: &mut App, clock: ControlledClock, presentation: TestPresentation) -> Result<(), TestFailure> {
         if presentation == TestPresentation::Windowed {
             return Err(capability(
                 "controlled application tests require headless or offscreen presentation",
@@ -177,8 +169,7 @@ impl Host for ApplicationHost {
                 .app
                 .as_mut()
                 .ok_or_else(|| TestFailure::assertion("application test is not active"))?;
-            crate::input::queue(&mut app.world, &mut self.pending, command)
-                .map_err(TestFailure::assertion)
+            crate::input::queue(&mut app.world, &mut self.pending, command).map_err(TestFailure::assertion)
         }
         #[cfg(not(feature = "input"))]
         {
@@ -198,8 +189,7 @@ impl Host for ApplicationHost {
                     .app
                     .as_ref()
                     .ok_or_else(|| capability("application test is not active"))?;
-                crate::rendering::capture(&app.world, app.world.resource::<Time>().frame_count())
-                    .await
+                crate::rendering::capture(&app.world, app.world.resource::<Time>().frame_count()).await
             }
             #[cfg(not(feature = "rendering"))]
             Err(capability("application has no rendering package"))

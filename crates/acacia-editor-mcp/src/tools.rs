@@ -22,8 +22,7 @@ pub fn tool_list() -> Vec<Tool> {
 pub fn build_request(name: &str, args: &Value) -> Result<EditorHostRequest, String> {
     let api = match name {
         "editor.list" => {
-            serde_json::from_value::<ListArguments>(args.clone())
-                .map_err(|error| error.to_string())?;
+            serde_json::from_value::<ListArguments>(args.clone()).map_err(|error| error.to_string())?;
             "agentic.list"
         }
         "editor.run" => {
@@ -34,8 +33,7 @@ pub fn build_request(name: &str, args: &Value) -> Result<EditorHostRequest, Stri
             "agentic.run"
         }
         "editor.observe" => {
-            serde_json::from_value::<ObserveArguments>(args.clone())
-                .map_err(|error| error.to_string())?;
+            serde_json::from_value::<ObserveArguments>(args.clone()).map_err(|error| error.to_string())?;
             "agentic.observe"
         }
         _ => return Err(format!("Unknown tool '{name}'")),
@@ -43,11 +41,7 @@ pub fn build_request(name: &str, args: &Value) -> Result<EditorHostRequest, Stri
     agentic::request(api, args.clone())
 }
 
-pub async fn call_tool(
-    client: &mut EditorClient,
-    _name: &str,
-    request: &EditorHostRequest,
-) -> CallToolResult {
+pub async fn call_tool(client: &mut EditorClient, _name: &str, request: &EditorHostRequest) -> CallToolResult {
     let arguments = match serde_json::to_value(&request.arguments) {
         Ok(value) => value,
         Err(error) => return error_result(&error.to_string()),

@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphAssetValue, GraphCapabilities, GraphId, GraphListValue, GraphMapValue, GraphPointSurface,
-    GraphVariable, NodeCapabilities, NodeKindDescriptor, OpaqueTable, PropertyDescriptor,
-    VariableId, VariableScope, VariableTypeDescriptor, descriptor,
+    GraphAssetValue, GraphCapabilities, GraphId, GraphListValue, GraphMapValue, GraphPointSurface, GraphVariable,
+    NodeCapabilities, NodeKindDescriptor, OpaqueTable, PropertyDescriptor, VariableId, VariableScope,
+    VariableTypeDescriptor, descriptor,
 };
 
 use super::*;
@@ -75,16 +75,8 @@ fn schema() -> GraphSchema {
                     blank: Some(samples(Vec::new()).1),
                     ..declared(SAMPLES, "acacia.test.type.list", None)
                 },
-                declared(
-                    X_RANGE,
-                    "acacia.test.type.range",
-                    Some(GraphValue::Vec2([0.0, 1.0])),
-                ),
-                declared(
-                    Y_RANGE,
-                    "acacia.test.type.range",
-                    Some(GraphValue::Vec2([0.0, 1.0])),
-                ),
+                declared(X_RANGE, "acacia.test.type.range", Some(GraphValue::Vec2([0.0, 1.0]))),
+                declared(Y_RANGE, "acacia.test.type.range", Some(GraphValue::Vec2([0.0, 1.0]))),
             ],
         )
     };
@@ -94,20 +86,12 @@ fn schema() -> GraphSchema {
         capabilities: GraphCapabilities::empty(),
         types: Vec::new(),
         edges: Vec::new(),
-        nodes: vec![
-            kind(NODE_FLAT, Vec::new()),
-            plane(NODE_PLANE),
-            plane(NODE_LINE),
-        ],
+        nodes: vec![kind(NODE_FLAT, Vec::new()), plane(NODE_PLANE), plane(NODE_LINE)],
         templates: Vec::new(),
         settings: vec![
             declared(SPEED, "acacia.test.type.number", Some(GraphValue::F64(1.5))),
             // A number between 0 and 1 reads as a slider on a node's card.
-            declared(
-                WEIGHT,
-                "acacia.test.type.number",
-                Some(GraphValue::F64(0.5)),
-            ),
+            declared(WEIGHT, "acacia.test.type.number", Some(GraphValue::F64(0.5))),
         ],
         variable_types: vec![
             VariableTypeDescriptor {
@@ -183,11 +167,7 @@ fn samples(values: Vec<GraphValue>) -> (&'static str, GraphValue) {
 }
 
 fn plane(graph: &GraphDocument) -> Option<GraphPointPlane> {
-    graph_point_plane(
-        graph,
-        Some(&schema()),
-        &[GraphElementId::Node(graph.nodes[0].id)],
-    )
+    graph_point_plane(graph, Some(&schema()), &[GraphElementId::Node(graph.nodes[0].id)])
 }
 
 #[test]
@@ -198,9 +178,7 @@ fn a_document_projects_rows_for_its_settings_and_variables_in_order() {
     graph
         .settings
         .insert(DescriptorKey::new(SPEED).unwrap(), GraphValue::F64(3.0));
-    let mut projection = GraphProjector::default()
-        .project(&graph, &HashSet::new())
-        .unwrap();
+    let mut projection = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
     assert!(projection.properties.is_empty());
 
     projection.add_document_rows(&graph, Some(&schema()));
@@ -238,9 +216,7 @@ fn a_document_projects_rows_for_its_settings_and_variables_in_order() {
 #[test]
 fn a_document_without_a_schema_projects_no_document_rows() {
     let graph = document(Vec::new(), vec![variable("Float", FLOAT, 0, Some(0.0))]);
-    let mut projection = GraphProjector::default()
-        .project(&graph, &HashSet::new())
-        .unwrap();
+    let mut projection = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
     projection.add_document_rows(&graph, None);
     assert!(projection.properties.is_empty());
     assert!(projection.settings.is_empty() && projection.variables.is_empty());
@@ -273,10 +249,7 @@ fn a_field_naming_a_variable_reads_as_its_name() {
     };
     let variables = [held.clone()];
     assert_eq!(read(held.id, &variables), ("enum", "Alpha".to_string()));
-    assert_eq!(
-        read(VariableId::NIL, &variables),
-        ("enum", "None".to_string())
-    );
+    assert_eq!(read(VariableId::NIL, &variables), ("enum", "None".to_string()));
     assert_eq!(read(gone, &variables), ("enum", "Missing".to_string()));
 }
 
@@ -300,25 +273,15 @@ fn a_map_element_flattens_into_a_header_and_a_row_per_field() {
     assert_eq!(
         shape,
         [
-            (
-                "list",
-                descriptor_label(&DescriptorKey::new(SAMPLES).unwrap()),
-                "1"
-            ),
+            ("list", descriptor_label(&DescriptorKey::new(SAMPLES).unwrap()), "1"),
             ("header", "Element 0", ""),
             ("text", "At", "0.25"),
             ("text", "Bone Index", "3"),
             ("enum", "Drive", "Alpha"),
         ]
     );
-    assert_eq!(
-        list_element(&rows[1].property),
-        Some((SAMPLES, 0, Vec::new()))
-    );
-    assert_eq!(
-        list_element(&rows[2].property),
-        Some((SAMPLES, 0, vec!["at"]))
-    );
+    assert_eq!(list_element(&rows[1].property), Some((SAMPLES, 0, Vec::new())));
+    assert_eq!(list_element(&rows[2].property), Some((SAMPLES, 0, vec!["at"])));
     assert_eq!(rows[4].owner, holder.id.uuid());
     assert!(
         rows[4].y + PROPERTY_ROW_HEIGHT <= layout.y + layout.height,
@@ -370,11 +333,7 @@ fn a_selected_node_places_its_elements_on_the_plane_its_schema_declares() {
     // The second sample's x stands outside the range, so the plane widens to it.
     assert_eq!(plane.x_range, [-1.0, 1.0]);
     assert_eq!(plane.y_range, [0.0, 2.0]);
-    assert_eq!(
-        plane.points.len(),
-        2,
-        "an element with no position is no point"
-    );
+    assert_eq!(plane.points.len(), 2, "an element with no position is no point");
     assert_eq!(plane.points[0].index, 0);
     assert_eq!(plane.points[0].position, [0.5, 1.0]);
     assert_eq!(plane.points[0].normalized, [0.75, 0.5]);
@@ -391,10 +350,7 @@ fn a_selected_node_places_its_elements_on_the_plane_its_schema_declares() {
         .collect::<Vec<_>>();
     assert_eq!(
         ranges,
-        [
-            (X_RANGE, graph.nodes[0].id.uuid()),
-            (Y_RANGE, graph.nodes[0].id.uuid())
-        ]
+        [(X_RANGE, graph.nodes[0].id.uuid()), (Y_RANGE, graph.nodes[0].id.uuid())]
     );
 }
 
@@ -431,8 +387,5 @@ fn only_one_selected_node_of_a_declaring_kind_has_a_plane() {
         for_selection(&[GraphElementId::Node(line_id), GraphElementId::Node(flat_id)]),
         None
     );
-    assert_eq!(
-        graph_point_plane(&graph, None, &[GraphElementId::Node(line_id)]),
-        None
-    );
+    assert_eq!(graph_point_plane(&graph, None, &[GraphElementId::Node(line_id)]), None);
 }

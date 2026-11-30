@@ -1,24 +1,15 @@
-use crate::{
-    EditorShell, dock::EditorDock, surfaces::EditorSurfaces, thumbnails::EditorThumbnails,
-};
+use crate::{EditorShell, dock::EditorDock, surfaces::EditorSurfaces, thumbnails::EditorThumbnails};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::ScriptCtx;
 use acacia_window::{WindowCommands, WindowId, WindowInputFrames};
 
 impl EditorShell {
     pub(super) fn next_frame_expiry(&self, now: f64, session: &SessionHandle) -> Option<f64> {
-        [
-            self.notifications.next_expiry(now),
-            self.menus.next_expiry(now),
-        ]
-        .into_iter()
-        .chain(
-            self.panels
-                .iter()
-                .map(|panel| panel.next_expiry(now, session)),
-        )
-        .flatten()
-        .reduce(f64::min)
+        [self.notifications.next_expiry(now), self.menus.next_expiry(now)]
+            .into_iter()
+            .chain(self.panels.iter().map(|panel| panel.next_expiry(now, session)))
+            .flatten()
+            .reduce(f64::min)
     }
 
     pub(super) fn update_window_focus(
@@ -50,9 +41,8 @@ impl EditorShell {
         let previous = self.managed_focus.take().map(|focus| focus.0);
         self.managed_focus = current.clone();
         let current = current.map(|focus| focus.0);
-        let _ = session.with_services(move |services| {
-            services.focus_extension_window(previous.as_deref(), current.as_deref())
-        });
+        let _ = session
+            .with_services(move |services| services.focus_extension_window(previous.as_deref(), current.as_deref()));
         true
     }
 }
@@ -73,9 +63,7 @@ impl acacia_script_rs::OnDisable for EditorShell {
         let session = cx.resource::<SessionHandle>().map(|handle| handle.clone());
         if let Some(session) = session {
             if let Some((previous, _)) = self.managed_focus.take() {
-                let _ = session.with_services(move |services| {
-                    services.focus_extension_window(Some(&previous), None)
-                });
+                let _ = session.with_services(move |services| services.focus_extension_window(Some(&previous), None));
             }
             self.cancel_panels(cx.elapsed(), &session);
             self.assets.cancel(&session);

@@ -24,10 +24,7 @@ fn every_registered_authoring_component_declares_an_editor_icon() {
         }
     }
     missing.sort();
-    assert!(
-        missing.is_empty(),
-        "components without editor icons: {missing:?}"
-    );
+    assert!(missing.is_empty(), "components without editor icons: {missing:?}");
 }
 
 /// Guards the assembly against silent re-export or feature-gate drift:
@@ -136,9 +133,7 @@ fn default_authored_tables_only_use_declared_fields() {
             }
         };
         checked.push(descriptor.name);
-        if let Err(error) =
-            acacia_node::file::encode_component_payload(&descriptor.component_descriptor, authored)
-        {
+        if let Err(error) = acacia_node::file::encode_component_payload(&descriptor.component_descriptor, authored) {
             failures.push(format!(
                 "'{}' default violates its descriptor: {error}",
                 descriptor.name
@@ -282,32 +277,18 @@ BackgroundA = 1.0
 Priority = 0
 "#;
     let node_file = acacia_node::parse_node_file(authored).unwrap();
-    let (canonical, issues) =
-        acacia_node::canonicalize_node_components(&node_file, &authoring.registry);
-    assert!(
-        issues.is_empty(),
-        "unexpected canonicalize issues: {issues:?}"
-    );
+    let (canonical, issues) = acacia_node::canonicalize_node_components(&node_file, &authoring.registry);
+    assert!(issues.is_empty(), "unexpected canonicalize issues: {issues:?}");
 
-    let enabled =
-        authoring.validate_enabled_packages(&canonical, |package| package == "acacia-rendering2d");
-    assert!(
-        enabled.is_empty(),
-        "an enabled owner must pass: {enabled:?}"
-    );
+    let enabled = authoring.validate_enabled_packages(&canonical, |package| package == "acacia-rendering2d");
+    assert!(enabled.is_empty(), "an enabled owner must pass: {enabled:?}");
 
     let disabled = authoring.validate_enabled_packages(&canonical, |_| false);
     assert_eq!(disabled.len(), 1, "{disabled:?}");
     let message = &disabled[0];
-    assert!(
-        message.contains("Camera2D"),
-        "names the component: {message}"
-    );
+    assert!(message.contains("Camera2D"), "names the component: {message}");
     assert!(message.contains("MainCamera"), "names the node: {message}");
-    assert!(
-        message.contains("acacia-rendering2d"),
-        "names the package: {message}"
-    );
+    assert!(message.contains("acacia-rendering2d"), "names the package: {message}");
     assert!(
         message.contains("[engine.packages]"),
         "hints at the acacia.toml fix: {message}"

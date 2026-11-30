@@ -127,19 +127,12 @@ fn invoke_maps_each_failure_to_a_status_and_message() {
                 StatusCode::ScriptNotFound,
                 "Rust script type is not registered",
             ),
-            (
-                "fault",
-                StatusCode::InternalError,
-                "Rust script method faulted",
-            ),
+            ("fault", StatusCode::InternalError, "Rust script method faulted"),
         ] {
             assert_eq!(invoke(entity, DOOR, method), status);
             assert_eq!(peek_last_error(), message);
         }
-        assert_eq!(
-            invoke(FfiEntity::from(dead), DOOR, "open"),
-            StatusCode::EntityDead
-        );
+        assert_eq!(invoke(FfiEntity::from(dead), DOOR, "open"), StatusCode::EntityDead);
     })
     .expect("no world is bound");
 }

@@ -11,29 +11,19 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::{DirectionalLight3D, PointLight3D};
-use acacia_material::{
-    Anisotropy, Clearcoat, Eye, Hair, MaterialStore, PbrMaterial, ShadingModel, ShadingPath, Sheen,
-};
+use acacia_material::{Anisotropy, Clearcoat, Eye, Hair, MaterialStore, PbrMaterial, ShadingModel, ShadingPath, Sheen};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use glam::{Quat, Vec3};
 
 use super::super::NO_EXTRA;
-use super::{
-    Extra, FACE, FORWARD, SIZE, face_pixel, glossy_black, lamp, loaded, pixel, render, sun,
-    world_space_app,
-};
+use super::{Extra, FACE, FORWARD, SIZE, face_pixel, glossy_black, lamp, loaded, pixel, render, sun, world_space_app};
 
 /// Check that the lobe or shading model of `material`, which brightens or
 /// darkens the green of the middle of the face lit by `lights` by 16 levels
 /// or more over `plain`, routes to the G-buffer and lights the face there as
 /// it does on a forward renderer.
-fn check_deferred_as_forward(
-    gpu: &GpuDevice,
-    plain: PbrMaterial,
-    material: PbrMaterial,
-    lights: fn(&mut App),
-) {
+fn check_deferred_as_forward(gpu: &GpuDevice, plain: PbrMaterial, material: PbrMaterial, lights: fn(&mut App)) {
     for sample_count in [1, 4] {
         let without = face_pixel(gpu, sample_count, FORWARD, plain.clone(), lights);
         let forward = face_pixel(gpu, sample_count, FORWARD, material.clone(), lights);
@@ -43,10 +33,7 @@ fn check_deferred_as_forward(
         );
         let deferred = face_pixel(gpu, sample_count, NO_EXTRA, material.clone(), lights);
         assert!(
-            deferred
-                .iter()
-                .zip(forward)
-                .all(|(d, f)| d.abs_diff(f) <= 8),
+            deferred.iter().zip(forward).all(|(d, f)| d.abs_diff(f) <= 8),
             "at {sample_count}x got {deferred:?} deferred, want {forward:?} as forward"
         );
     }
@@ -212,9 +199,7 @@ fn banded(model: ShadingModel, cornea_ior: f32) -> PbrMaterial {
 /// its normal at the sides.
 fn spawn_sheet(app: &mut App, material: PbrMaterial) {
     let id = MaterialId(AssetId::new());
-    app.world
-        .resource_mut::<MaterialStore>()
-        .insert(id, material);
+    app.world.resource_mut::<MaterialStore>().insert(id, material);
     let sheet = app.world.spawn();
     app.world.add_component(
         sheet,
@@ -282,10 +267,7 @@ fn band(row: &[u8]) -> (usize, usize) {
     let brightest = *row.iter().max().unwrap();
     assert!(brightest >= 64, "the sun leaves the band dark: {row:?}");
     let lit = |green: &u8| *green > brightest / 2;
-    (
-        row.iter().position(lit).unwrap(),
-        row.iter().rposition(lit).unwrap(),
-    )
+    (row.iter().position(lit).unwrap(), row.iter().rposition(lit).unwrap())
 }
 
 fn width((first, last): (usize, usize)) -> usize {
@@ -302,11 +284,7 @@ fn an_eye_refracts_the_view_through_its_cornea_onto_its_iris() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let surface = band(&row_green(
-        &gpu,
-        FORWARD,
-        banded(ShadingModel::Standard, 1.376),
-    ));
+    let surface = band(&row_green(&gpu, FORWARD, banded(ShadingModel::Standard, 1.376)));
     let eye = banded(ShadingModel::Eye, 1.376);
     let forward = row_green(&gpu, FORWARD, eye.clone());
     let refracted = band(&forward);
@@ -325,10 +303,7 @@ fn an_eye_refracts_the_view_through_its_cornea_onto_its_iris() {
     );
     let deferred = row_green(&gpu, NO_EXTRA, eye.clone());
     assert!(
-        deferred
-            .iter()
-            .zip(&forward)
-            .all(|(d, f)| d.abs_diff(*f) <= 8),
+        deferred.iter().zip(&forward).all(|(d, f)| d.abs_diff(*f) <= 8),
         "got {deferred:?} deferred, want {forward:?} as forward"
     );
     assert_eq!(eye.shading_path(), ShadingPath::Deferred);

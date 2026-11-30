@@ -3,8 +3,8 @@ use acacia_graph::{GraphValue, PortCapacity};
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
 use crate::graph::descriptor::{
-    AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationNodeDescriptor,
-    AnimationNodeId, AnimationParameterId, AnimationSlotId,
+    AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationNodeDescriptor, AnimationNodeId,
+    AnimationParameterId, AnimationSlotId,
 };
 use crate::pose::BoneMask;
 
@@ -13,19 +13,12 @@ use super::builders::*;
 #[test]
 fn rest_pose_round_trips() {
     let mut builder = GraphBuilder::new(asset("skeleton"));
-    let rest_pose = builder.node(
-        Keys::NODE_REST_POSE,
-        Some(Keys::PORT_REST_POSE_POSE),
-        &[],
-        props([]),
-    );
+    let rest_pose = builder.node(Keys::NODE_REST_POSE, Some(Keys::PORT_REST_POSE_POSE), &[], props([]));
     builder.output(&rest_pose);
 
     assert_eq!(
         compile_decode(&builder.graph).nodes,
-        vec![AnimationNodeDescriptor::RestPose {
-            id: AnimationNodeId(1),
-        }]
+        vec![AnimationNodeDescriptor::RestPose { id: AnimationNodeId(1) }]
     );
 }
 
@@ -272,10 +265,7 @@ fn montage_slot_round_trips_and_declares_slot() {
         Keys::NODE_MONTAGE_SLOT,
         Some(Keys::PORT_MONTAGE_SLOT_POSE),
         &[(Keys::PORT_MONTAGE_SLOT_SOURCE, PortCapacity::Single)],
-        props([(
-            Keys::PROPERTY_SLOT_NAME,
-            GraphValue::String("UpperBody".to_string()),
-        )]),
+        props([(Keys::PROPERTY_SLOT_NAME, GraphValue::String("UpperBody".to_string()))]),
     );
     builder.connect(&source, &slot, Keys::PORT_MONTAGE_SLOT_SOURCE, None);
     builder.output(&slot);
@@ -311,12 +301,7 @@ pub(super) fn play_clip(
     if let Some(speed) = speed {
         properties.insert(key(Keys::PROPERTY_SPEED_PARAM), variable_value(speed));
     }
-    builder.node(
-        Keys::NODE_PLAY_CLIP,
-        Some(Keys::PORT_PLAY_CLIP_POSE),
-        &[],
-        properties,
-    )
+    builder.node(Keys::NODE_PLAY_CLIP, Some(Keys::PORT_PLAY_CLIP_POSE), &[], properties)
 }
 
 pub(super) fn asset(name: &str) -> AssetId {
@@ -342,10 +327,7 @@ fn assert_two_input_blend(
     let blend = builder.node(
         kind,
         Some(output),
-        &[
-            (input_a, PortCapacity::Single),
-            (input_b, PortCapacity::Single),
-        ],
+        &[(input_a, PortCapacity::Single), (input_b, PortCapacity::Single)],
         props([(Keys::PROPERTY_ALPHA_PARAM, variable_value(alpha))]),
     );
     builder.connect(&a, &blend, input_a, None);
@@ -371,12 +353,7 @@ fn assert_single_input(
 ) {
     let mut builder = GraphBuilder::new(asset("skeleton"));
     let source = play_clip(&mut builder, asset("clip"), None);
-    let node = builder.node(
-        kind,
-        Some(output),
-        &[(input, PortCapacity::Single)],
-        properties,
-    );
+    let node = builder.node(kind, Some(output), &[(input, PortCapacity::Single)], properties);
     builder.connect(&source, &node, input, None);
     builder.output(&node);
     assert_eq!(

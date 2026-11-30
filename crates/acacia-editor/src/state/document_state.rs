@@ -1,16 +1,14 @@
 use acacia_api_desc::ComponentDescriptor;
 use acacia_api_manifest::DescriptorManifest;
-use acacia_node::{
-    NodeData, NodeError, NodeFile, NodeHeader, NodeSettings, TransformData2D, TransformData3D,
-};
+use acacia_node::{NodeData, NodeError, NodeFile, NodeHeader, NodeSettings, TransformData2D, TransformData3D};
 use uuid::Uuid;
 
 use super::node_instances::canonicalized_authored_nodes;
 use super::script_field_defaults::rename_former_script_layer_keys;
 use super::script_model::merged_script_behaviors;
 use super::{
-    AssetEntry, ConsoleEntry, EditorCommand, EditorState, EditorStateError, NODE_FILE_FORMAT, Node,
-    NodeDimension, ScriptBehaviorEntry, SelectionState, WorldDocumentMetadata,
+    AssetEntry, ConsoleEntry, EditorCommand, EditorState, EditorStateError, NODE_FILE_FORMAT, Node, NodeDimension,
+    ScriptBehaviorEntry, SelectionState, WorldDocumentMetadata,
 };
 
 impl EditorState {
@@ -66,11 +64,7 @@ impl EditorState {
         self.saved_nodes = self.nodes.clone();
         self.history.clear();
         self.rebuild_expanded();
-        if !self.selected_node_id.is_empty()
-            && !self
-                .expanded_nodes
-                .iter()
-                .any(|node| node.id == self.selected_node_id)
+        if !self.selected_node_id.is_empty() && !self.expanded_nodes.iter().any(|node| node.id == self.selected_node_id)
         {
             self.selected_node_id.clear();
         }
@@ -89,11 +83,7 @@ impl EditorState {
     /// written until the world is saved. A general root carries no transform; a
     /// 2D root carries an identity `transform_2d`; a 3D root an identity
     /// `transform_3d`.
-    pub fn new_world_with_root(
-        &mut self,
-        relative_path: impl Into<String>,
-        root_dimension: NodeDimension,
-    ) {
+    pub fn new_world_with_root(&mut self, relative_path: impl Into<String>, root_dimension: NodeDimension) {
         let relative_path = relative_path.into();
         let header = NodeHeader {
             id: Uuid::new_v4(),
@@ -138,13 +128,7 @@ impl EditorState {
     ) -> Result<(), NodeError> {
         acacia_node::require_node_format(node_file.header.format_version)?;
         self.set_world_document(relative_path, &node_file.header);
-        self.set_nodes(
-            node_file
-                .nodes
-                .into_iter()
-                .map(Node::from_node_data)
-                .collect(),
-        );
+        self.set_nodes(node_file.nodes.into_iter().map(Node::from_node_data).collect());
         self.selected_node_id.clear();
         self.selected_node_ids.clear();
         self.inspector_locked_target = None;
@@ -153,10 +137,7 @@ impl EditorState {
 
     /// Point the active world document at a new project-relative path (Save As).
     /// Keeps the in-memory nodes; the next save writes them to the new path.
-    pub fn set_world_document_path(
-        &mut self,
-        relative_path: impl Into<String>,
-    ) -> Result<(), EditorStateError> {
+    pub fn set_world_document_path(&mut self, relative_path: impl Into<String>) -> Result<(), EditorStateError> {
         let relative_path = relative_path.into();
         match &mut self.world_document {
             Some(document) => {
@@ -206,9 +187,7 @@ impl EditorState {
         discovery_error: Option<String>,
     ) {
         self.drop_missing_icons(
-            behaviors
-                .iter_mut()
-                .map(|behavior| &mut behavior.descriptor),
+            behaviors.iter_mut().map(|behavior| &mut behavior.descriptor),
             "scripting",
         );
         self.managed_script_behaviors = behaviors;
@@ -221,9 +200,7 @@ impl EditorState {
     /// the managed half and the C# discovery error are untouched.
     pub fn set_native_script_behaviors(&mut self, mut behaviors: Vec<ScriptBehaviorEntry>) {
         self.drop_missing_icons(
-            behaviors
-                .iter_mut()
-                .map(|behavior| &mut behavior.descriptor),
+            behaviors.iter_mut().map(|behavior| &mut behavior.descriptor),
             "scripting",
         );
         self.native_script_behaviors = behaviors;
@@ -234,11 +211,7 @@ impl EditorState {
     /// a console warning, so the inspector shows the default icon rather than
     /// a broken one. The descriptor already checked the path's shape; whether
     /// the asset exists is only known here, where the project is.
-    fn drop_missing_icons<'a>(
-        &mut self,
-        descriptors: impl Iterator<Item = &'a mut ComponentDescriptor>,
-        source: &str,
-    ) {
+    fn drop_missing_icons<'a>(&mut self, descriptors: impl Iterator<Item = &'a mut ComponentDescriptor>, source: &str) {
         let root = std::path::Path::new(&self.project_path);
         for descriptor in descriptors {
             let Some(icon) = &descriptor.icon else {
@@ -284,10 +257,7 @@ impl EditorState {
                 return;
             }
         }
-        self.script_behaviors = merged_script_behaviors(
-            &self.managed_script_behaviors,
-            &self.native_script_behaviors,
-        );
+        self.script_behaviors = merged_script_behaviors(&self.managed_script_behaviors, &self.native_script_behaviors);
         self.rebuild_expanded();
     }
 
@@ -314,9 +284,7 @@ impl EditorState {
     }
 
     pub fn world_document_name(&self) -> Option<&str> {
-        self.world_document
-            .as_ref()
-            .map(|document| document.name.as_str())
+        self.world_document.as_ref().map(|document| document.name.as_str())
     }
 
     /// Build a standalone [`NodeFile`] from the subtree rooted at `node_id` (the
@@ -325,11 +293,7 @@ impl EditorState {
     /// selected object and everything under it. Authoring-only — components and
     /// scripts are carried verbatim; descendant parent links stay within the
     /// subtree. The header gets a fresh id and `name`.
-    pub fn subtree_node_file(
-        &self,
-        node_id: &str,
-        name: &str,
-    ) -> Result<NodeFile, EditorStateError> {
+    pub fn subtree_node_file(&self, node_id: &str, name: &str) -> Result<NodeFile, EditorStateError> {
         if !self.nodes.iter().any(|node| node.id == node_id) {
             return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         }
@@ -339,9 +303,7 @@ impl EditorState {
         while cursor < ids.len() {
             let parent = ids[cursor].clone();
             for node in self.nodes.iter() {
-                if node.parent_id.as_deref() == Some(parent.as_str())
-                    && !ids.iter().any(|id| id == &node.id)
-                {
+                if node.parent_id.as_deref() == Some(parent.as_str()) && !ids.iter().any(|id| id == &node.id) {
                     ids.push(node.id.clone());
                 }
             }
@@ -400,10 +362,7 @@ impl EditorState {
 
     /// `node` as saved: script fields stored under a former name, in the node's own scripts
     /// or in any instance layer, are written under the field's current name.
-    fn node_data_with_current_script_keys(
-        &self,
-        node: &Node,
-    ) -> Result<NodeData, EditorStateError> {
+    fn node_data_with_current_script_keys(&self, node: &Node) -> Result<NodeData, EditorStateError> {
         let mut data = node.to_node_data()?;
         rename_former_script_layer_keys(&mut data, &self.script_behaviors).map_err(|source| {
             EditorStateError::InvalidNodeInstanceOverrides {
@@ -488,10 +447,7 @@ impl EditorState {
         let mut after = self.current_asset_state();
         *after.assets = assets;
         if !after.selection.asset_id.is_empty()
-            && !after
-                .assets
-                .iter()
-                .any(|asset| asset.id == after.selection.asset_id)
+            && !after.assets.iter().any(|asset| asset.id == after.selection.asset_id)
         {
             after.selection = SelectionState::empty();
             after.viewport_status = "Asset selection cleared.".to_string();

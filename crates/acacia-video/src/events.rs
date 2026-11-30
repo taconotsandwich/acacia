@@ -191,10 +191,7 @@ impl VideoEventQueue {
     }
 
     /// Remove and return up to `count` events, oldest first.
-    pub fn drain_front(
-        &mut self,
-        count: usize,
-    ) -> std::collections::vec_deque::Drain<'_, VideoEvent> {
+    pub fn drain_front(&mut self, count: usize) -> std::collections::vec_deque::Drain<'_, VideoEvent> {
         let count = count.min(self.events.len());
         self.events.drain(0..count)
     }
@@ -234,17 +231,11 @@ impl VideoEventQueue {
             .iter()
             .rev()
             .find(|queued| queued.same_surface(event))
-            .is_some_and(|latest| {
-                latest.kind == event.kind && latest.generation == event.generation
-            })
+            .is_some_and(|latest| latest.kind == event.kind && latest.generation == event.generation)
     }
 
     fn evict_one(&mut self) {
-        let index = self
-            .events
-            .iter()
-            .position(|event| !event.kind.is_error())
-            .unwrap_or(0);
+        let index = self.events.iter().position(|event| !event.kind.is_error()).unwrap_or(0);
         self.events.remove(index);
         self.dropped = self.dropped.saturating_add(1);
     }

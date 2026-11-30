@@ -156,10 +156,7 @@ fn mp3_probe_counts_complete_frames_without_pcm_decoder_features() {
     for (bytes, frames) in [
         (&include_bytes!("../fixtures/tone-cbr.mp3")[..], 22_050),
         (&include_bytes!("../fixtures/tone-vbr-id3.mp3")[..], 22_050),
-        (
-            &include_bytes!("../fixtures/tone-vbr-no-xing.mp3")[..],
-            24_192,
-        ),
+        (&include_bytes!("../fixtures/tone-vbr-no-xing.mp3")[..], 24_192),
     ] {
         assert_eq!(
             probe(bytes).unwrap(),
@@ -205,15 +202,10 @@ fn mp3_decode_opt_out_keeps_metadata_probe_available() {
     let source = include_bytes!("../fixtures/tone-cbr.mp3");
     assert_eq!(probe(source).unwrap().codec, AudioCodec::Mp3);
     assert!(!codec_enabled(AudioCodec::Mp3));
-    let error = PreparedDecoder::new(
-        AudioCodec::Mp3,
-        StreamSource::Bytes(Arc::from(&source[..])),
-        None,
-        None,
-    )
-    .and_then(|prepared| prepared.open(crate::stream::buffers::default_read_chunk_bytes()))
-    .err()
-    .unwrap();
+    let error = PreparedDecoder::new(AudioCodec::Mp3, StreamSource::Bytes(Arc::from(&source[..])), None, None)
+        .and_then(|prepared| prepared.open(crate::stream::buffers::default_read_chunk_bytes()))
+        .err()
+        .unwrap();
     assert!(error.to_string().contains("disabled"));
 }
 

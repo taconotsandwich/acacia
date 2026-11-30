@@ -11,11 +11,7 @@ pub(super) struct LiveHandleAlias {
 
 impl fmt::Display for LiveHandleAlias {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "two live managed objects alias GC handle {}",
-            self.handle
-        )
+        write!(formatter, "two live managed objects alias GC handle {}", self.handle)
     }
 }
 

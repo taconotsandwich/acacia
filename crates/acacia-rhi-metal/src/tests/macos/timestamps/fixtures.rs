@@ -28,10 +28,7 @@ kernel void timestamp_compute(device atomic_uint* value [[buffer(0)]]) {
 "#;
 
 pub(super) fn open_device() -> Option<MetalDevice> {
-    let native = MTLCopyAllDevices()
-        .iter()
-        .next()
-        .expect("a native Metal device");
+    let native = MTLCopyAllDevices().iter().next().expect("a native Metal device");
     let info = adapter_info(0, &native);
     let queue = native.newCommandQueue().expect("native command queue");
     let device = MetalDevice::new(native, queue, info);
@@ -202,23 +199,14 @@ pub(super) fn pipelines(
 }
 
 pub(super) fn transfer(commands: Vec<TransferCommand<'static>>) -> FrameOperation<'static> {
-    FrameOperation::Transfer(TransferPacket {
-        label: None,
-        commands,
-    })
+    FrameOperation::Transfer(TransferPacket { label: None, commands })
 }
 
-pub(super) fn submit(
-    device: &MetalDevice,
-    operations: Vec<FrameOperation<'static>>,
-) -> SubmissionId {
+pub(super) fn submit(device: &MetalDevice, operations: Vec<FrameOperation<'static>>) -> SubmissionId {
     submit_packets(device, vec![operations])
 }
 
-pub(super) fn submit_packets(
-    device: &MetalDevice,
-    packets: Vec<Vec<FrameOperation<'static>>>,
-) -> SubmissionId {
+pub(super) fn submit_packets(device: &MetalDevice, packets: Vec<Vec<FrameOperation<'static>>>) -> SubmissionId {
     device
         .submit(OrderedSubmission {
             label: None,
@@ -244,10 +232,7 @@ pub(super) fn query(device: &MetalDevice, count: u32) -> QuerySetHandle {
 }
 
 pub(super) fn write(query_set: QuerySetHandle, query_index: u32) -> TransferCommand<'static> {
-    TransferCommand::WriteTimestamp {
-        query_set,
-        query_index,
-    }
+    TransferCommand::WriteTimestamp { query_set, query_index }
 }
 
 pub(super) fn resolve_buffer(device: &MetalDevice) -> BufferHandle {
@@ -301,10 +286,7 @@ pub(super) fn read_completed(
         if let Some(values) = device.read_timestamps(&request).unwrap() {
             return values;
         }
-        assert!(
-            Instant::now() < deadline,
-            "native timestamp readback did not complete"
-        );
+        assert!(Instant::now() < deadline, "native timestamp readback did not complete");
         std::thread::yield_now();
     }
 }
@@ -315,11 +297,7 @@ pub(super) fn read_buffer(
     range: std::ops::Range<u64>,
     after: SubmissionId,
 ) -> Vec<u8> {
-    let mut future = device.read_buffer(BufferReadback {
-        buffer,
-        range,
-        after,
-    });
+    let mut future = device.read_buffer(BufferReadback { buffer, range, after });
     let mut context = Context::from_waker(Waker::noop());
     let Poll::Ready(result) = Future::poll(future.as_mut(), &mut context) else {
         panic!("native readback is ready after its submission completed");
@@ -330,12 +308,7 @@ pub(super) fn read_buffer(
 pub(super) fn assert_samples(values: &TimestampResults, count: usize) {
     assert_eq!(values.valid_bits, None);
     assert_eq!(values.values.len(), count);
-    assert!(
-        values
-            .values
-            .iter()
-            .all(|value| *value > 0 && *value != u64::MAX)
-    );
+    assert!(values.values.iter().all(|value| *value > 0 && *value != u64::MAX));
 }
 
 pub(super) fn assert_raw_resolve(

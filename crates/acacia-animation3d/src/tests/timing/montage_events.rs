@@ -2,9 +2,7 @@
 //! tags while the montage covers them.
 
 use super::*;
-use crate::montage::{
-    BlendCurve, BlendParams, Montage, MontagePlayOptions, MontageSection, SlotReplacement,
-};
+use crate::montage::{BlendCurve, BlendParams, Montage, MontagePlayOptions, MontageSection, SlotReplacement};
 use crate::tags::TagEventType;
 
 fn tag(name: &str, start_time: f32, end_time: f32) -> AnimationTag {
@@ -40,17 +38,15 @@ fn playing(sections: Vec<SectionSpec>, speed: f32) -> (App, Entity) {
         slot: "upper".into(),
         sections: sections
             .into_iter()
-            .map(
-                |(name, clip_start, clip_end, next_section, tags)| MontageSection {
-                    name,
-                    clip: ids.clip.into(),
-                    clip_start,
-                    clip_end,
-                    next_section,
-                    speed: 1.0,
-                    tags,
-                },
-            )
+            .map(|(name, clip_start, clip_end, next_section, tags)| MontageSection {
+                name,
+                clip: ids.clip.into(),
+                clip_start,
+                clip_end,
+                next_section,
+                speed: 1.0,
+                tags,
+            })
             .collect(),
         duration: 1.0,
         blend_in: instant,
@@ -60,11 +56,7 @@ fn playing(sections: Vec<SectionSpec>, speed: f32) -> (App, Entity) {
         interruption: Default::default(),
     };
     let montage_id = AssetId::new();
-    crate::test_assets::load(
-        app.world.resource_mut::<AssetServer>(),
-        montage_id,
-        &montage,
-    );
+    crate::test_assets::load(app.world.resource_mut::<AssetServer>(), montage_id, &montage);
     let graph = AnimationGraph {
         skeleton_id: ids.skeleton,
         nodes: vec![
@@ -111,10 +103,7 @@ fn update(app: &mut App, dt: f32) -> Vec<(String, TagEventType)> {
 }
 
 fn fired(name: &str) -> Vec<(String, TagEventType)> {
-    vec![
-        (name.into(), TagEventType::Enter),
-        (name.into(), TagEventType::Exit),
-    ]
+    vec![(name.into(), TagEventType::Enter), (name.into(), TagEventType::Exit)]
 }
 
 #[test]
@@ -132,13 +121,7 @@ fn events_count_from_their_section_and_fire_as_the_cursor_covers_them() {
                     tag("section.late", 0.45, 0.45),
                 ],
             ),
-            section(
-                "second",
-                0.5,
-                1.0,
-                None,
-                vec![tag("section.strike", 0.25, 0.25)],
-            ),
+            section("second", 0.5, 1.0, None, vec![tag("section.strike", 0.25, 0.25)]),
         ],
         1.0,
     );
@@ -164,10 +147,7 @@ fn a_section_linked_to_itself_fires_its_marker_every_loop() {
             0.0,
             0.5,
             Some("loop"),
-            vec![
-                tag("section.mark", 0.25, 0.25),
-                tag("section.start", 0.0, 0.0),
-            ],
+            vec![tag("section.mark", 0.25, 0.25), tag("section.start", 0.0, 0.0)],
         )],
         1.0,
     );
@@ -198,10 +178,7 @@ fn leaving_a_section_backwards_lands_on_none_of_its_ranges() {
                 0.0,
                 0.5,
                 Some("second"),
-                vec![
-                    tag("section.edge", 0.0, 0.05),
-                    tag("section.mark", 0.25, 0.25),
-                ],
+                vec![tag("section.edge", 0.0, 0.05), tag("section.mark", 0.25, 0.25)],
             ),
             section("second", 0.5, 1.0, None, Vec::new()),
         ],

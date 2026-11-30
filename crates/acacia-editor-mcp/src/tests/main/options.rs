@@ -52,10 +52,7 @@ fn a_bare_http_flag_binds_loopback() {
         DEFAULT_HTTP_ADDR.ip().is_loopback(),
         "{DEFAULT_HTTP_ADDR} is not a loopback address"
     );
-    assert_eq!(
-        parse(&["--http"], None).unwrap().http,
-        Some(DEFAULT_HTTP_ADDR)
-    );
+    assert_eq!(parse(&["--http"], None).unwrap().http, Some(DEFAULT_HTTP_ADDR));
     assert_eq!(parse(&[], Some("")).unwrap().http, Some(DEFAULT_HTTP_ADDR));
 }
 
@@ -71,15 +68,11 @@ fn an_explicit_http_address_is_honored() {
         Some(SocketAddr::from(([0, 0, 0, 0], 9123)))
     );
     assert_eq!(
-        parse(&["--allow-plain-http"], Some("192.168.4.7:1234"))
-            .unwrap()
-            .http,
+        parse(&["--allow-plain-http"], Some("192.168.4.7:1234")).unwrap().http,
         Some(SocketAddr::from(([192, 168, 4, 7], 1234)))
     );
     assert_eq!(
-        parse(&["--http=127.0.0.1:1"], Some("0.0.0.0:2"))
-            .unwrap()
-            .http,
+        parse(&["--http=127.0.0.1:1"], Some("0.0.0.0:2")).unwrap().http,
         Some(SocketAddr::from((Ipv4Addr::LOCALHOST, 1)))
     );
 }
@@ -94,11 +87,7 @@ fn plain_http_off_loopback_needs_asking_for() {
         assert!(error.contains("--allow-plain-http"), "{error}");
     }
     let tls = parse(
-        &[
-            "--http=0.0.0.0:9123",
-            "--tls-cert=/cert.pem",
-            "--tls-key=/key.pem",
-        ],
+        &["--http=0.0.0.0:9123", "--tls-cert=/cert.pem", "--tls-key=/key.pem"],
         None,
     )
     .unwrap()
@@ -136,13 +125,7 @@ fn the_socket_comes_from_the_flag_then_the_environment() {
     )
     .unwrap();
     assert_eq!(separate.socket, Some(PathBuf::from("/one.sock")));
-    let joined = parse_options(
-        arguments(&["--host=live", "--socket=/two.sock"]),
-        None,
-        None,
-        None,
-    )
-    .unwrap();
+    let joined = parse_options(arguments(&["--host=live", "--socket=/two.sock"]), None, None, None).unwrap();
     assert_eq!(joined.socket, Some(PathBuf::from("/two.sock")));
     let environment = parse_options(
         arguments(&host),
@@ -165,29 +148,11 @@ fn the_socket_comes_from_the_flag_then_the_environment() {
 
 #[test]
 fn the_project_comes_from_the_flag_then_the_environment() {
-    let separate = parse_options(
-        arguments(&["--host", "live", "--project", "/one"]),
-        None,
-        None,
-        None,
-    )
-    .unwrap();
+    let separate = parse_options(arguments(&["--host", "live", "--project", "/one"]), None, None, None).unwrap();
     assert_eq!(separate.target.project, Some(PathBuf::from("/one")));
-    let joined = parse_options(
-        arguments(&["--host=live", "--project=/two"]),
-        None,
-        None,
-        None,
-    )
-    .unwrap();
+    let joined = parse_options(arguments(&["--host=live", "--project=/two"]), None, None, None).unwrap();
     assert_eq!(joined.target.project, Some(PathBuf::from("/two")));
-    let environment = parse_options(
-        arguments(&["--host=live"]),
-        Some(OsString::from("/three")),
-        None,
-        None,
-    )
-    .unwrap();
+    let environment = parse_options(arguments(&["--host=live"]), Some(OsString::from("/three")), None, None).unwrap();
     assert_eq!(environment.target.project, Some(PathBuf::from("/three")));
 }
 
@@ -212,10 +177,7 @@ fn the_command_line_replaces_the_environments_whole_target() {
         None,
     )
     .unwrap();
-    assert_eq!(
-        flag_over_environment.socket,
-        Some(PathBuf::from("/flag.sock"))
-    );
+    assert_eq!(flag_over_environment.socket, Some(PathBuf::from("/flag.sock")));
     assert_eq!(flag_over_environment.target.project, None);
 }
 

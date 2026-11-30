@@ -50,12 +50,9 @@ pub(super) fn refresh(
         }
     }
     let sounding = group.old.iter().any(|id| {
-        active.get(id).is_some_and(|voice| {
-            voice
-                .group_start
-                .as_ref()
-                .is_none_or(|gate| gate.sample().is_some())
-        })
+        active
+            .get(id)
+            .is_some_and(|voice| voice.group_start.as_ref().is_none_or(|gate| gate.sample().is_some()))
     });
     if group.overlap {
         at = at.max(now);

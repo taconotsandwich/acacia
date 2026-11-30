@@ -86,9 +86,7 @@ impl MaterialStore {
     /// material's base-color from a live runtime texture without knowing its
     /// concrete type (see [`Material::set_base_runtime_texture`]).
     pub fn material_mut(&mut self, id: MaterialId) -> Option<&mut dyn Material> {
-        self.materials
-            .get_mut(&id)
-            .map(|entry| entry.value.as_mut())
+        self.materials.get_mut(&id).map(|entry| entry.value.as_mut())
     }
 
     /// Records that `id` could not be hydrated and answers whether that is news.

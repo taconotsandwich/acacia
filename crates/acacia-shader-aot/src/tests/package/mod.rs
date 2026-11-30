@@ -43,10 +43,7 @@ fn empty_metal_library_is_baked_and_round_trips() {
         assert!(library.is_empty());
 
         let encoded = library.encode().unwrap();
-        assert_eq!(
-            encoded.as_slice(),
-            acacia_shader::EMPTY_SHADER_LIBRARY.as_slice()
-        );
+        assert_eq!(encoded.as_slice(), acacia_shader::EMPTY_SHADER_LIBRARY.as_slice());
         let decoded = ShaderLibrary::decode(&encoded).unwrap();
         assert!(decoded.is_empty());
     }
@@ -67,13 +64,7 @@ fn wgpu_library_is_baked_and_round_trips() {
 #[test]
 fn backend_selection_must_be_nonempty_and_unique() {
     assert!(build_shader_library(&[("fixture", SETS)], &[]).is_err());
-    assert!(
-        build_shader_library(
-            &[("fixture", SETS)],
-            &[ShaderBackend::Wgpu, ShaderBackend::Wgpu]
-        )
-        .is_err()
-    );
+    assert!(build_shader_library(&[("fixture", SETS)], &[ShaderBackend::Wgpu, ShaderBackend::Wgpu]).is_err());
 }
 
 #[test]
@@ -96,10 +87,10 @@ fn artifact_digest_changes_with_backend_payload() {
 #[test]
 fn project_root_is_baked_and_include_stays_build_only() {
     let sources = [
-            ProjectShaderSource {
-                library_key: "project://root".to_string(),
-                virtual_path: "assets/shaders/root.wgsl".to_string(),
-                source: r#"#import "common.wgsl"
+        ProjectShaderSource {
+            library_key: "project://root".to_string(),
+            virtual_path: "assets/shaders/root.wgsl".to_string(),
+            source: r#"#import "common.wgsl"
 struct Parameters {
     multiplier: vec4<f32>,
 }
@@ -114,18 +105,17 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     values[id.x] = scale_value(values[id.x], parameters.multiplier.x);
 }
 "#
-                .to_string(),
-            },
-            ProjectShaderSource {
-                library_key: "project://common".to_string(),
-                virtual_path: "assets/shaders/common.wgsl".to_string(),
-                source: "fn scale_value(value: f32, multiplier: f32) -> f32 { return value * multiplier; }\n".to_string(),
-            },
-        ];
+            .to_string(),
+        },
+        ProjectShaderSource {
+            library_key: "project://common".to_string(),
+            virtual_path: "assets/shaders/common.wgsl".to_string(),
+            source: "fn scale_value(value: f32, multiplier: f32) -> f32 { return value * multiplier; }\n".to_string(),
+        },
+    ];
 
     let (library, built) =
-        build_player_shader_library(&[], &sources, &[], &[ShaderBackend::Wgpu], None, &|| false)
-            .unwrap();
+        build_player_shader_library(&[], &sources, &[], &[ShaderBackend::Wgpu], None, &|| false).unwrap();
     let root = built
         .iter()
         .find(|shader| shader.library_key == "project://root")
@@ -149,11 +139,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     let encoded = asset.encode().unwrap();
     assert_eq!(&encoded[..4], b"ACSA");
-    assert!(
-        !encoded
-            .windows(b"@compute".len())
-            .any(|window| window == b"@compute")
-    );
+    assert!(!encoded.windows(b"@compute".len()).any(|window| window == b"@compute"));
     assert_eq!(Shader::decode(&encoded).unwrap(), *asset);
 }
 
@@ -182,17 +168,12 @@ fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
         ),
     }];
     let (library, built) =
-        build_player_shader_library(&[], &project, &[], &[ShaderBackend::Wgpu], None, &|| false)
-            .unwrap();
+        build_player_shader_library(&[], &project, &[], &[ShaderBackend::Wgpu], None, &|| false).unwrap();
     let asset = built[0]
         .asset
         .as_ref()
         .expect("entry-point shader must have a runtime asset");
-    let descriptor = library
-        .package(asset.key())
-        .unwrap()
-        .artifact(BackendId::WGPU)
-        .unwrap();
+    let descriptor = library.package(asset.key()).unwrap().artifact(BackendId::WGPU).unwrap();
     let wgsl = std::str::from_utf8(&descriptor.artifact.payload).unwrap();
 
     assert!(!wgsl.contains("#import"));
@@ -216,18 +197,11 @@ fn project_shader_paths_and_library_keys_must_be_unique() {
         },
     ];
     assert!(
-        build_player_shader_library(
-            &[],
-            &duplicate_key,
-            &[],
-            &[ShaderBackend::Wgpu],
-            None,
-            &|| false
-        )
-        .err()
-        .expect("duplicate library key must fail")
-        .to_string()
-        .contains("library key")
+        build_player_shader_library(&[], &duplicate_key, &[], &[ShaderBackend::Wgpu], None, &|| false)
+            .err()
+            .expect("duplicate library key must fail")
+            .to_string()
+            .contains("library key")
     );
 
     let duplicate_path = [
@@ -243,18 +217,11 @@ fn project_shader_paths_and_library_keys_must_be_unique() {
         },
     ];
     assert!(
-        build_player_shader_library(
-            &[],
-            &duplicate_path,
-            &[],
-            &[ShaderBackend::Wgpu],
-            None,
-            &|| false
-        )
-        .err()
-        .expect("duplicate virtual path must fail")
-        .to_string()
-        .contains("shader path")
+        build_player_shader_library(&[], &duplicate_path, &[], &[ShaderBackend::Wgpu], None, &|| false)
+            .err()
+            .expect("duplicate virtual path must fail")
+            .to_string()
+            .contains("shader path")
     );
 }
 
@@ -273,10 +240,9 @@ fn main() {
 "#
         .to_string(),
     }];
-    let error =
-        build_player_shader_library(&[], &project, &[], &[ShaderBackend::Wgpu], None, &|| false)
-            .err()
-            .expect("sampler-backed ComputeShader must fail");
+    let error = build_player_shader_library(&[], &project, &[], &[ShaderBackend::Wgpu], None, &|| false)
+        .err()
+        .expect("sampler-backed ComputeShader must fail");
 
     assert!(error.to_string().contains("unsupported binding 0"));
 }
@@ -290,8 +256,7 @@ fn project_root_joins_the_shared_engine_metal_library() {
         source: SOURCE.to_string(),
     }];
     let (library, built) =
-        build_player_shader_library(&[], &project, &[], &[ShaderBackend::Metal], None, &|| false)
-            .unwrap();
+        build_player_shader_library(&[], &project, &[], &[ShaderBackend::Metal], None, &|| false).unwrap();
     let asset = built[0].asset.as_ref().unwrap();
     let project_package = library.package(asset.key()).unwrap();
     assert!(project_package.artifact(BackendId::WGPU).is_none());
@@ -329,8 +294,7 @@ fn project_root_joins_the_shared_engine_metal_library() {
 #[test]
 #[cfg(target_os = "macos")]
 fn metal_library_contains_only_metal_artifact() {
-    let library =
-        build_shader_library(&[("fixture", METAL_BINDING_SETS)], &[ShaderBackend::Metal]).unwrap();
+    let library = build_shader_library(&[("fixture", METAL_BINDING_SETS)], &[ShaderBackend::Metal]).unwrap();
     let encoded = library.encode().unwrap();
     let decoded = ShaderLibrary::decode(&encoded).unwrap();
     let package = decoded.iter().next().unwrap().1;

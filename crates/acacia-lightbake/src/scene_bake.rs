@@ -20,15 +20,11 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use acacia_light3d::{
-    LightingBakeProfile, LightmapData, MAX_PROBE_VOLUMES, ProbeVolumeData, ProbeVolumeSample,
-};
+use acacia_light3d::{LightingBakeProfile, LightmapData, MAX_PROBE_VOLUMES, ProbeVolumeData, ProbeVolumeSample};
 use glam::Vec3;
 use uuid::Uuid;
 
-use crate::{
-    BakeCancelled, BakeControl, BakeSceneError, BakeSettings, CpuBackend, ShL1, bake_probes,
-};
+use crate::{BakeCancelled, BakeControl, BakeSceneError, BakeSettings, CpuBackend, ShL1, bake_probes};
 
 /// One probe volume's baked probes and where they belong.
 #[derive(Debug, Clone, PartialEq)]
@@ -63,19 +59,13 @@ impl SceneBake {
             if let Some(parent) = volume.path.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            std::fs::write(
-                &volume.path,
-                volume.data.to_source().map_err(io::Error::other)?,
-            )?;
+            std::fs::write(&volume.path, volume.data.to_source().map_err(io::Error::other)?)?;
         }
         for lightmap in &self.lightmaps {
             if let Some(parent) = lightmap.path.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            std::fs::write(
-                &lightmap.path,
-                lightmap.data.to_source().map_err(io::Error::other)?,
-            )?;
+            std::fs::write(&lightmap.path, lightmap.data.to_source().map_err(io::Error::other)?)?;
         }
         Ok(())
     }
@@ -109,9 +99,7 @@ impl fmt::Display for SceneBakeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Cancelled => f.write_str("Lighting bake cancelled."),
-            Self::InvalidProfile => {
-                f.write_str("the lighting bake profile has invalid samples or lightmap resolution")
-            }
+            Self::InvalidProfile => f.write_str("the lighting bake profile has invalid samples or lightmap resolution"),
             Self::Read { path, error } => write!(f, "failed to read {}: {error}", path.display()),
             Self::Load(error) => f.write_str(error),
             Self::MissingMesh { node } => write!(
@@ -147,7 +135,10 @@ pub fn parse_lighting_bake_profile(source: &str) -> Result<LightingBakeProfile, 
         .try_into()
         .map_err(|error: toml::de::Error| error.to_string())?;
     if !profile.is_valid() {
-        return Err("a lighting bake profile needs positive samples and texel density, with lightmap size from 1 to 2048".to_string());
+        return Err(
+            "a lighting bake profile needs positive samples and texel density, with lightmap size from 1 to 2048"
+                .to_string(),
+        );
     }
     Ok(profile)
 }
@@ -168,12 +159,7 @@ pub fn bake_scene_lighting(
     let mut loaded = load::load_scene(project, scene)?;
     control.checkpoint()?;
     let bake_scene = gather::gather_scene(&loaded.app.world, &loaded.names)?;
-    let volumes = gather::gather_volumes(
-        &loaded.app.world,
-        &loaded.nodes,
-        &loaded.names,
-        &mut loaded.warnings,
-    );
+    let volumes = gather::gather_volumes(&loaded.app.world, &loaded.nodes, &loaded.names, &mut loaded.warnings);
     if volumes.len() > MAX_PROBE_VOLUMES {
         loaded.warnings.push(format!(
             "The scene has {} probe volumes; the probe atlas holds at most {MAX_PROBE_VOLUMES}.",
@@ -188,14 +174,7 @@ pub fn bake_scene_lighting(
             data,
         })
         .collect();
-    let lightmaps = lightmaps::bake(
-        &loaded.app.world,
-        &loaded.nodes,
-        scene,
-        &bake_scene,
-        profile,
-        control,
-    )?;
+    let lightmaps = lightmaps::bake(&loaded.app.world, &loaded.nodes, scene, &bake_scene, profile, control)?;
     control.checkpoint()?;
     Ok(SceneBake {
         volumes,
@@ -225,9 +204,7 @@ pub(crate) fn bake_volumes(
             .collect();
         let cells = Vec3::from_array(volume.volume.probe_counts().map(|n| (n - 1) as f32));
         let step = (volume.volume.size / cells).min_element();
-        placed.extend(placement::place_probes(
-            scene, &backend, &grid, step, control,
-        )?);
+        placed.extend(placement::place_probes(scene, &backend, &grid, step, control)?);
     }
     let positions: Vec<Vec3> = placed.iter().map(|probe| probe.position).collect();
     let settings = BakeSettings {
@@ -245,12 +222,7 @@ pub(crate) fn bake_volumes(
         &settings,
         &control.phase("Probe volumes"),
     )?;
-    let sky = sky_visibility::bake(
-        &backend,
-        &positions,
-        settings.samples,
-        &control.phase("Sky visibility"),
-    )?;
+    let sky = sky_visibility::bake(&backend, &positions, settings.samples, &control.phase("Sky visibility"))?;
     let mut rest = probes.iter().zip(&placed).zip(&sky);
     Ok(volumes
         .iter()
@@ -266,8 +238,7 @@ pub(crate) fn bake_volumes(
                 })
                 .collect();
             placement::dilate(counts, &mut samples);
-            let data = ProbeVolumeData::from_samples(counts, &samples)
-                .expect("probe counts come from the volume");
+            let data = ProbeVolumeData::from_samples(counts, &samples).expect("probe counts come from the volume");
             (volume.node, data)
         })
         .collect())

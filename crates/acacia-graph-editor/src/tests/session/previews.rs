@@ -3,8 +3,7 @@ use std::path::{Path, PathBuf};
 use crate::session::GraphEditing;
 use acacia_core::AssetId;
 use acacia_editor::session::{
-    EditorCommandStatus, EditorSession, PreviewDisposition, PreviewEvent, PreviewHooks,
-    PreviewSubject,
+    EditorCommandStatus, EditorSession, PreviewDisposition, PreviewEvent, PreviewHooks, PreviewSubject,
 };
 use std::sync::{Arc, Mutex};
 
@@ -58,11 +57,7 @@ impl FixturePreview {
     }
 }
 impl PreviewHooks for FixturePreview {
-    fn on_event(
-        &mut self,
-        event: PreviewEvent,
-        _session: &mut EditorSession,
-    ) -> PreviewDisposition {
+    fn on_event(&mut self, event: PreviewEvent, _session: &mut EditorSession) -> PreviewDisposition {
         self.heard.lock().unwrap().push(Heard::Event(event));
         if self.keep.contains(&event) {
             PreviewDisposition::Keep
@@ -98,19 +93,13 @@ fn graph_asset(session: &mut EditorSession, project_dir: &Path, name: &str) -> A
     let file = project_dir.join(&path);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(&file, source.source_bytes()).unwrap();
-    assert_eq!(
-        session.refresh_assets().status,
-        EditorCommandStatus::Succeeded
-    );
+    assert_eq!(session.refresh_assets().status, EditorCommandStatus::Succeeded);
     asset_id_at(session, &path)
 }
 
 fn open_graph(session: &mut EditorSession, asset_id: AssetId) {
     assert_eq!(
-        session
-            .graphs_mut()
-            .open_graph_asset(&asset_id.to_string())
-            .status,
+        session.graphs_mut().open_graph_asset(&asset_id.to_string()).status,
         EditorCommandStatus::Succeeded
     );
 }
@@ -155,10 +144,7 @@ fn deleting_an_open_graph_overlaps_two_events_and_tears_down_once() {
     let graph = graph_asset(&mut project.session, &project_dir, "open");
     open_graph(&mut project.session, graph);
     let ended_by_first = project.open(graph, Default::default());
-    let ended_by_second = project.open(
-        graph,
-        FixturePreview::keeping(&[PreviewEvent::AssetReplaced]),
-    );
+    let ended_by_second = project.open(graph, FixturePreview::keeping(&[PreviewEvent::AssetReplaced]));
 
     // One command: the journal says the asset was replaced, then the Graph
     // session notices its source is gone and closes the document.
@@ -166,10 +152,7 @@ fn deleting_an_open_graph_overlaps_two_events_and_tears_down_once() {
 
     assert_eq!(deleted.status, EditorCommandStatus::Succeeded);
     assert!(project.session.graphs().graph_snapshot().is_none());
-    assert_eq!(
-        heard(&ended_by_first),
-        torn_down_by(PreviewEvent::AssetReplaced)
-    );
+    assert_eq!(heard(&ended_by_first), torn_down_by(PreviewEvent::AssetReplaced));
     assert_eq!(
         heard(&ended_by_second),
         vec![

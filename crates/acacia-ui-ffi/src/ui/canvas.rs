@@ -6,41 +6,34 @@ use super::*;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_ui_canvas_get(
-    entity: FfiEntity,
-    out_data: Out<'_, FfiUiCanvas>,
-) -> StatusCode {
+pub extern "C" fn acacia_ui_canvas_get(entity: FfiEntity, out_data: Out<'_, FfiUiCanvas>) -> StatusCode {
     if out_data.is_null() {
         return report("out_data", ArgError::Null { len: None });
     }
 
     let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<acacia_ui_mount::UICanvas, _>(
-        e,
-        "entity has no UICanvas",
-        |canvas| {
-            let doc_id = *canvas.document.id().uuid().as_bytes();
-            out_data.write(FfiUiCanvas {
-                document_id: doc_id,
-                render_mode: render_mode_to_u8(canvas.mode),
-                scale_mode: scale_mode_to_u8(canvas.scale_mode),
-                target_window: canvas.target_window.0,
-                sort_order: canvas.sort_order,
-                target_camera: optional_entity_to_bits(canvas.target_camera),
-                world_placement: optional_entity_to_bits(canvas.world_placement),
-                reference_resolution_x: canvas.reference_resolution[0],
-                reference_resolution_y: canvas.reference_resolution[1],
-                screen_match_mode: screen_match_mode_to_u8(canvas.screen_match_mode),
-                match_width_or_height: canvas.match_width_or_height,
-                pixels_per_unit: canvas.pixels_per_unit,
-                world_size_x: canvas.world_size[0],
-                world_size_y: canvas.world_size[1],
-                depth_test: u8::from(canvas.depth_test),
-                face_camera: u8::from(canvas.face_camera),
-            });
-            StatusCode::Ok
-        },
-    )
+    read_component_or_report::<acacia_ui_mount::UICanvas, _>(e, "entity has no UICanvas", |canvas| {
+        let doc_id = *canvas.document.id().uuid().as_bytes();
+        out_data.write(FfiUiCanvas {
+            document_id: doc_id,
+            render_mode: render_mode_to_u8(canvas.mode),
+            scale_mode: scale_mode_to_u8(canvas.scale_mode),
+            target_window: canvas.target_window.0,
+            sort_order: canvas.sort_order,
+            target_camera: optional_entity_to_bits(canvas.target_camera),
+            world_placement: optional_entity_to_bits(canvas.world_placement),
+            reference_resolution_x: canvas.reference_resolution[0],
+            reference_resolution_y: canvas.reference_resolution[1],
+            screen_match_mode: screen_match_mode_to_u8(canvas.screen_match_mode),
+            match_width_or_height: canvas.match_width_or_height,
+            pixels_per_unit: canvas.pixels_per_unit,
+            world_size_x: canvas.world_size[0],
+            world_size_y: canvas.world_size[1],
+            depth_test: u8::from(canvas.depth_test),
+            face_camera: u8::from(canvas.face_camera),
+        });
+        StatusCode::Ok
+    })
     .unwrap_or_else(|status| status)
 }
 
@@ -111,8 +104,7 @@ pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUiCanv
                 canvas.sort_order = ffi.sort_order;
                 canvas.target_camera = target_camera;
                 canvas.world_placement = world_placement;
-                canvas.reference_resolution =
-                    [ffi.reference_resolution_x, ffi.reference_resolution_y];
+                canvas.reference_resolution = [ffi.reference_resolution_x, ffi.reference_resolution_y];
                 canvas.screen_match_mode = screen_match_mode;
                 canvas.match_width_or_height = ffi.match_width_or_height;
                 canvas.pixels_per_unit = ffi.pixels_per_unit;
@@ -149,10 +141,7 @@ pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUiCanv
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if world
-            .get_component::<acacia_ui_mount::UICanvas>(e)
-            .is_some()
-        {
+        if world.get_component::<acacia_ui_mount::UICanvas>(e).is_some() {
             set_last_error("entity already has a UICanvas");
             return StatusCode::AlreadyExists;
         }

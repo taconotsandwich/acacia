@@ -8,12 +8,7 @@ pub struct DspParamRange {
     pub max: f32,
 }
 
-pub(super) fn bounds(
-    table: &[DspParam],
-    ranges: &[DspParamRange],
-    index: usize,
-    current: f32,
-) -> (f32, f32) {
+pub(super) fn bounds(table: &[DspParam], ranges: &[DspParamRange], index: usize, current: f32) -> (f32, f32) {
     let Some((min, max, _)) = table[index].float_bounds() else {
         return (current, current);
     };

@@ -1,12 +1,9 @@
 use acacia_rhi::{
-    AttachmentOps, Color, LoadOp, RenderPassDescriptor, RhiResult, StoreOp, TextureAspect,
-    TextureSampleClass,
+    AttachmentOps, Color, LoadOp, RenderPassDescriptor, RhiResult, StoreOp, TextureAspect, TextureSampleClass,
 };
 use ash::vk;
 
-use super::{
-    device::VulkanDevice, resources::NativeTextureView, submission_lifetime::RecordingResources,
-};
+use super::{device::VulkanDevice, resources::NativeTextureView, submission_lifetime::RecordingResources};
 
 pub(super) struct PreparedRendering {
     pub colors: Vec<vk::RenderingAttachmentInfo<'static>>,
@@ -56,10 +53,8 @@ impl PreparedRendering {
         if let Some(attachment) = descriptor.depth_stencil_attachment {
             let view = resources.retain_texture_view(device, attachment.view)?;
             remember_dimensions(&mut extent, &mut layer_count, &view);
-            let selected_depth =
-                view.format.has_depth_aspect() && view.aspect != TextureAspect::StencilOnly;
-            let selected_stencil =
-                view.format.has_stencil_aspect() && view.aspect != TextureAspect::DepthOnly;
+            let selected_depth = view.format.has_depth_aspect() && view.aspect != TextureAspect::StencilOnly;
+            let selected_stencil = view.format.has_stencil_aspect() && view.aspect != TextureAspect::DepthOnly;
             if selected_depth {
                 depth = Some(match attachment.depth_ops {
                     Some(ops) => attachment_info(
@@ -68,10 +63,7 @@ impl PreparedRendering {
                         ops,
                         depth_clear_value(ops.load),
                     ),
-                    None => read_only_attachment_info(
-                        view.value,
-                        vk::ImageLayout::DEPTH_READ_ONLY_OPTIMAL,
-                    ),
+                    None => read_only_attachment_info(view.value, vk::ImageLayout::DEPTH_READ_ONLY_OPTIMAL),
                 });
             }
             if selected_stencil {
@@ -82,10 +74,7 @@ impl PreparedRendering {
                         ops,
                         stencil_clear_value(ops.load),
                     ),
-                    None => read_only_attachment_info(
-                        view.value,
-                        vk::ImageLayout::STENCIL_READ_ONLY_OPTIMAL,
-                    ),
+                    None => read_only_attachment_info(view.value, vk::ImageLayout::STENCIL_READ_ONLY_OPTIMAL),
                 });
             }
         }
@@ -105,11 +94,7 @@ impl PreparedRendering {
     }
 }
 
-fn remember_dimensions(
-    extent: &mut Option<vk::Extent2D>,
-    layer_count: &mut Option<u32>,
-    view: &NativeTextureView,
-) {
+fn remember_dimensions(extent: &mut Option<vk::Extent2D>, layer_count: &mut Option<u32>, view: &NativeTextureView) {
     extent.get_or_insert(vk::Extent2D {
         width: (view.texture_descriptor.size.width >> view.base_mip_level).max(1),
         height: (view.texture_descriptor.size.height >> view.base_mip_level).max(1),
@@ -131,10 +116,7 @@ fn attachment_info<T: Copy>(
         .clear_value(clear)
 }
 
-fn read_only_attachment_info(
-    view: vk::ImageView,
-    layout: vk::ImageLayout,
-) -> vk::RenderingAttachmentInfo<'static> {
+fn read_only_attachment_info(view: vk::ImageView, layout: vk::ImageLayout) -> vk::RenderingAttachmentInfo<'static> {
     vk::RenderingAttachmentInfo::default()
         .image_view(view)
         .image_layout(layout)
@@ -166,42 +148,24 @@ fn color_resolve_mode(sample_class: Option<TextureSampleClass>) -> vk::ResolveMo
     }
 }
 
-fn color_clear_value(
-    load: LoadOp<Color>,
-    sample_class: Option<TextureSampleClass>,
-) -> vk::ClearValue {
+fn color_clear_value(load: LoadOp<Color>, sample_class: Option<TextureSampleClass>) -> vk::ClearValue {
     let LoadOp::Clear(color) = load else {
         return vk::ClearValue::default();
     };
     match sample_class.expect("core validation requires a color attachment sample class") {
         TextureSampleClass::Uint => vk::ClearValue {
             color: vk::ClearColorValue {
-                uint32: [
-                    color.r as u32,
-                    color.g as u32,
-                    color.b as u32,
-                    color.a as u32,
-                ],
+                uint32: [color.r as u32, color.g as u32, color.b as u32, color.a as u32],
             },
         },
         TextureSampleClass::Sint => vk::ClearValue {
             color: vk::ClearColorValue {
-                int32: [
-                    color.r as i32,
-                    color.g as i32,
-                    color.b as i32,
-                    color.a as i32,
-                ],
+                int32: [color.r as i32, color.g as i32, color.b as i32, color.a as i32],
             },
         },
         TextureSampleClass::Float => vk::ClearValue {
             color: vk::ClearColorValue {
-                float32: [
-                    color.r as f32,
-                    color.g as f32,
-                    color.b as f32,
-                    color.a as f32,
-                ],
+                float32: [color.r as f32, color.g as f32, color.b as f32, color.a as f32],
             },
         },
         TextureSampleClass::Depth => {

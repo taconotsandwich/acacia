@@ -1,6 +1,5 @@
 use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
-    EditorSession,
+    EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession,
 };
 use acacia_editor::state::ConsoleEntry;
 use acacia_import::{ImportFailure, ImportFailureContext, ImportOutcome};
@@ -58,9 +57,7 @@ pub(super) fn apply_background_import_terminal(
                     // Outcomes name their sources relative to assets/.
                     let asset = requested.and_then(|source| {
                         let source = source.strip_prefix("assets/").unwrap_or(source);
-                        outcomes
-                            .iter()
-                            .find(|outcome| outcome.source_path == source)
+                        outcomes.iter().find(|outcome| outcome.source_path == source)
                     });
                     match asset {
                         Some(outcome) => session.complete_job_with_result(

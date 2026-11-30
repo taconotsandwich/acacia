@@ -1,19 +1,13 @@
 use std::io;
 use std::path::Path;
 
-pub fn retain_coreclr_runtime_config(
-    scripts_dir: &Path,
-    entry_assembly: Option<&str>,
-) -> io::Result<()> {
+pub fn retain_coreclr_runtime_config(scripts_dir: &Path, entry_assembly: Option<&str>) -> io::Result<()> {
     if let Some(stem) = entry_assembly {
         let config = scripts_dir.join(format!("{stem}.runtimeconfig.json"));
         if !config.is_file() {
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
-                format!(
-                    "CoreCLR entry runtime configuration is missing: {}",
-                    config.display()
-                ),
+                format!("CoreCLR entry runtime configuration is missing: {}", config.display()),
             ));
         }
     }

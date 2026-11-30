@@ -40,10 +40,7 @@ fn a_script_named_after_the_probe_carrier_dispatches() {
     let record = registry
         .get(id_of(&derived("Probe")))
         .expect("a script named Probe must register");
-    assert_eq!(
-        record.callback_mask(),
-        combine([Callback::Update.mask_bit()])
-    );
+    assert_eq!(record.callback_mask(), combine([Callback::Update.mask_bit()]));
 
     let mut inst = Probe::default();
     let mut cx = ctx();
@@ -59,10 +56,7 @@ fn a_script_named_after_a_probe_trait_dispatches() {
     let record = registry
         .get(id_of(&derived("UpdateSlot")))
         .expect("a script named UpdateSlot must register");
-    assert_eq!(
-        record.callback_mask(),
-        combine([Callback::Update.mask_bit()])
-    );
+    assert_eq!(record.callback_mask(), combine([Callback::Update.mask_bit()]));
 
     let mut inst = UpdateSlot::default();
     let mut cx = ctx();

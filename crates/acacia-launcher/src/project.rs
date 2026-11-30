@@ -53,9 +53,7 @@ pub fn scan_projects_with_editor_manifest(
         }
     }
     for record in &config.known_projects {
-        paths
-            .entry(record.path.clone())
-            .or_insert(record.last_opened_unix);
+        paths.entry(record.path.clone()).or_insert(record.last_opened_unix);
     }
     for record in &config.recent_projects {
         paths
@@ -71,19 +69,12 @@ pub fn scan_projects_with_editor_manifest(
     paths
         .into_iter()
         .map(|(path, last_opened_unix)| {
-            apply_editor_manifest_support(
-                project_info(config, path, last_opened_unix),
-                editor_manifest,
-            )
+            apply_editor_manifest_support(project_info(config, path, last_opened_unix), editor_manifest)
         })
         .collect()
 }
 
-pub(crate) fn project_info(
-    config: &LauncherConfig,
-    path: PathBuf,
-    last_opened_unix: Option<u64>,
-) -> ProjectInfo {
+pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_unix: Option<u64>) -> ProjectInfo {
     let external = !path.starts_with(&config.project_root);
     if !path.exists() {
         return ProjectInfo {
@@ -179,9 +170,7 @@ pub fn create_project_with_git(
     fs::create_dir_all(&config.project_root)?;
     let project_dir = config.project_root.join(&slug);
     if project_dir.exists() {
-        return Err(LauncherError::ProjectAlreadyExists(
-            project_dir.display().to_string(),
-        ));
+        return Err(LauncherError::ProjectAlreadyExists(project_dir.display().to_string()));
     }
 
     acacia_project::scaffold::create_project_with_packages(
@@ -212,9 +201,7 @@ pub fn create_project_from_template(
     fs::create_dir_all(&config.project_root)?;
     let project_dir = config.project_root.join(&slug);
     if project_dir.exists() {
-        return Err(LauncherError::ProjectAlreadyExists(
-            project_dir.display().to_string(),
-        ));
+        return Err(LauncherError::ProjectAlreadyExists(project_dir.display().to_string()));
     }
 
     acacia_project::scaffold::create_project(
@@ -266,10 +253,7 @@ pub fn package_options_for_selection_with_editor_manifest(
     editor_manifest: Option<&EditorPackageBuildManifest>,
 ) -> Result<Vec<ProjectPackageInfo>, LauncherError> {
     let resolved = resolve_engine_packages(selected_engine_packages.iter().map(String::as_str))?;
-    let selected = selected_engine_packages
-        .iter()
-        .cloned()
-        .collect::<BTreeSet<_>>();
+    let selected = selected_engine_packages.iter().cloned().collect::<BTreeSet<_>>();
     Ok(catalog()
         .iter()
         .filter(|spec| spec.domain != EnginePackageDomain::Editor)
@@ -302,14 +286,12 @@ pub fn template_presets() -> Result<Vec<(String, String)>, LauncherError> {
 
 /// The explicit default in the canonical sample catalog.
 pub fn default_template_id() -> Result<String, LauncherError> {
-    acacia_project::scaffold::default_template_id()
-        .map_err(|err| LauncherError::ProjectCreate(err.to_string()))
+    acacia_project::scaffold::default_template_id().map_err(|err| LauncherError::ProjectCreate(err.to_string()))
 }
 
 /// Resolve a named template to the package list in its canonical sample.
 pub fn packages_for_template(id: &str) -> Result<Vec<String>, LauncherError> {
-    acacia_project::scaffold::template_project_packages(id)
-        .map_err(|err| LauncherError::ProjectCreate(err.to_string()))
+    acacia_project::scaffold::template_project_packages(id).map_err(|err| LauncherError::ProjectCreate(err.to_string()))
 }
 
 fn package_domain_label(domain: EnginePackageDomain) -> &'static str {
@@ -324,11 +306,7 @@ fn package_domain_label(domain: EnginePackageDomain) -> &'static str {
 }
 
 fn add_known_project(config: &mut LauncherConfig, path: PathBuf) {
-    if !config
-        .known_projects
-        .iter()
-        .any(|record| record.path == path)
-    {
+    if !config.known_projects.iter().any(|record| record.path == path) {
         config.known_projects.push(ProjectRecord {
             path,
             last_opened_unix: None,
@@ -354,9 +332,6 @@ fn upsert_record(records: &mut Vec<ProjectRecord>, path: PathBuf, last_opened_un
     if let Some(record) = records.iter_mut().find(|record| record.path == path) {
         record.last_opened_unix = last_opened_unix.or(record.last_opened_unix);
     } else {
-        records.push(ProjectRecord {
-            path,
-            last_opened_unix,
-        });
+        records.push(ProjectRecord { path, last_opened_unix });
     }
 }

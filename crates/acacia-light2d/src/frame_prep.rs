@@ -5,8 +5,7 @@ use acacia_gpu::GpuDevice;
 
 use crate::components::{AmbientLight2D, DirectionalLight2D, LightViewport2D, PointLight2D};
 use crate::light_buffer::{
-    GpuLight2D, LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL, LIGHT_2D_TYPE_POINT,
-    LightBuffer2D, MAX_LIGHTS_2D,
+    GpuLight2D, LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL, LIGHT_2D_TYPE_POINT, LightBuffer2D, MAX_LIGHTS_2D,
 };
 use crate::shadow::ShadowPreparedFrame;
 
@@ -45,32 +44,29 @@ pub fn prepare_lights_2d(world: &mut World, viewport: Option<LightViewport2D>) {
         }
     });
     let shadow = world.get_resource::<ShadowPreparedFrame>();
-    world.query_each::<(Entity, &GlobalTransform2D, &PointLight2D), Active, ()>(
-        |(entity, transform, light)| {
-            if lights.len() >= MAX_LIGHTS_2D {
-                return;
-            }
-            let position = transform.position;
-            if viewport.as_ref().is_some_and(|viewport| {
-                !point_light_intersects_viewport(position.x, position.y, light.radius, viewport)
-            }) {
-                return;
-            }
-            lights.push(GpuLight2D {
-                position_range: [position.x, position.y, 0.0, light.radius],
-                direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT],
-                color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
-                spot_angles: [
-                    light.falloff,
-                    shadow
-                        .as_deref()
-                        .map_or(-1.0, |shadow| shadow.slot_index_for(entity)),
-                    0.0,
-                    0.0,
-                ],
-            });
-        },
-    );
+    world.query_each::<(Entity, &GlobalTransform2D, &PointLight2D), Active, ()>(|(entity, transform, light)| {
+        if lights.len() >= MAX_LIGHTS_2D {
+            return;
+        }
+        let position = transform.position;
+        if viewport
+            .as_ref()
+            .is_some_and(|viewport| !point_light_intersects_viewport(position.x, position.y, light.radius, viewport))
+        {
+            return;
+        }
+        lights.push(GpuLight2D {
+            position_range: [position.x, position.y, 0.0, light.radius],
+            direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT],
+            color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+            spot_angles: [
+                light.falloff,
+                shadow.as_deref().map_or(-1.0, |shadow| shadow.slot_index_for(entity)),
+                0.0,
+                0.0,
+            ],
+        });
+    });
     if let Err(error) = light_buf.upload(&gpu, &lights) {
         tracing::warn!("light2d: light upload failed: {error}");
     }
@@ -85,12 +81,7 @@ pub fn prepare_lights_2d(world: &mut World, viewport: Option<LightViewport2D>) {
 /// a point light is visible iff any part of its lit circle overlaps the
 /// viewport. Consequently, an off-screen light is culled even when its shadow
 /// could reach the viewport.
-fn point_light_intersects_viewport(
-    light_x: f32,
-    light_y: f32,
-    radius: f32,
-    vp: &LightViewport2D,
-) -> bool {
+fn point_light_intersects_viewport(light_x: f32, light_y: f32, radius: f32, vp: &LightViewport2D) -> bool {
     let [vp_min_x, vp_min_y, vp_max_x, vp_max_y] = vp.world_rect;
     // Closest point on the rect to the circle center:
     let closest_x = light_x.clamp(vp_min_x, vp_max_x);

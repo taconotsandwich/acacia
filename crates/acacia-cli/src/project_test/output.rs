@@ -6,11 +6,7 @@ use serde::Serialize;
 
 use super::OutputFormat;
 
-pub(super) fn list(
-    output: &mut impl Write,
-    format: OutputFormat,
-    tests: &[TestDescriptor],
-) -> io::Result<()> {
+pub(super) fn list(output: &mut impl Write, format: OutputFormat, tests: &[TestDescriptor]) -> io::Result<()> {
     match format {
         OutputFormat::Human => {
             for test in tests {
@@ -35,11 +31,7 @@ pub(super) fn list(
     }
 }
 
-pub(super) fn event(
-    output: &mut impl Write,
-    format: OutputFormat,
-    event: &TestEvent,
-) -> io::Result<()> {
+pub(super) fn event(output: &mut impl Write, format: OutputFormat, event: &TestEvent) -> io::Result<()> {
     match format {
         OutputFormat::Jsonl => json(output, event, false)?,
         OutputFormat::Human => match event {
@@ -102,18 +94,10 @@ pub(super) fn event(
     output.flush()
 }
 
-pub(super) fn report(
-    output: &mut impl Write,
-    format: OutputFormat,
-    report: &TestRunReport,
-) -> io::Result<()> {
+pub(super) fn report(output: &mut impl Write, format: OutputFormat, report: &TestRunReport) -> io::Result<()> {
     match format {
         OutputFormat::Human => {
-            let passed = report
-                .results
-                .iter()
-                .filter(|result| result.passed())
-                .count();
+            let passed = report.results.iter().filter(|result| result.passed()).count();
             writeln!(
                 output,
                 "{passed} passed, {} failed or canceled, {} selected from {} discovered",
@@ -137,11 +121,7 @@ pub(super) fn report(
     }
 }
 
-pub(super) fn failure(
-    output: &mut impl Write,
-    format: OutputFormat,
-    failure: &TestFailure,
-) -> io::Result<()> {
+pub(super) fn failure(output: &mut impl Write, format: OutputFormat, failure: &TestFailure) -> io::Result<()> {
     if format != OutputFormat::Human {
         json(
             output,
@@ -152,19 +132,13 @@ pub(super) fn failure(
     Ok(())
 }
 
-fn json(
-    output: &mut impl Write,
-    value: &(impl Serialize + ?Sized),
-    pretty: bool,
-) -> io::Result<()> {
+fn json(output: &mut impl Write, value: &(impl Serialize + ?Sized), pretty: bool) -> io::Result<()> {
     if pretty {
         serde_json::to_writer_pretty(&mut *output, value)
     } else {
         serde_json::to_writer(&mut *output, value)
     }
-    .map_err(|error| {
-        io::Error::new(error.io_error_kind().unwrap_or(io::ErrorKind::Other), error)
-    })?;
+    .map_err(|error| io::Error::new(error.io_error_kind().unwrap_or(io::ErrorKind::Other), error))?;
     writeln!(output)
 }
 

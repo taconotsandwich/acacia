@@ -1,9 +1,8 @@
 use acacia_rhi::{BackendId, RhiError};
 
 use crate::api::{
-    Color, CommandEncoderDescriptor, Extent3d, LoadOp, Operations, RenderPassColorAttachment,
-    RenderPassDescriptor, StoreOp, Texture, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureUsages, TextureViewDescriptor,
+    Color, CommandEncoderDescriptor, Extent3d, LoadOp, Operations, RenderPassColorAttachment, RenderPassDescriptor,
+    StoreOp, Texture, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureViewDescriptor,
 };
 use crate::test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter};
 use crate::{GpuDevice, GpuError, read_texture_rgba8};
@@ -23,9 +22,7 @@ fn frame() -> TextureDescriptor<'static> {
         sample_count: 1,
         dimension: TextureDimension::D2,
         format: TextureFormat::Rgba8Unorm,
-        usage: TextureUsages::RENDER_ATTACHMENT
-            | TextureUsages::TEXTURE_BINDING
-            | TextureUsages::COPY_SRC,
+        usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
         view_formats: &[],
     }
 }
@@ -72,8 +69,7 @@ fn pixels_one_device_draws_into_shared_memory_are_read_by_another() {
         .expect("a second device on the test adapter");
     let (shown, memory) = match showing.create_shared_texture(&frame()) {
         Err(GpuError::Rhi(RhiError::Unsupported { .. }))
-            if showing.backend().id != BackendId::VULKAN
-                && showing.backend().id != BackendId::METAL =>
+            if showing.backend().id != BackendId::VULKAN && showing.backend().id != BackendId::METAL =>
         {
             return;
         }

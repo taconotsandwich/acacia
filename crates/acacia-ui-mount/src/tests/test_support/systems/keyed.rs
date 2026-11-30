@@ -34,9 +34,7 @@ pub fn layout(world: &mut acacia_ecs::World) {
     ui_layout_system(world);
 }
 pub fn scroll(state: &mut MountedUiInstance, offset: f32) {
-    let list = state
-        .resolve(state.element_handle("list").unwrap())
-        .unwrap();
+    let list = state.resolve(state.element_handle("list").unwrap()).unwrap();
     crate::systems::scroll::scroll_to(state, list, [0.0, offset]).unwrap();
 }
 pub fn focus_key(

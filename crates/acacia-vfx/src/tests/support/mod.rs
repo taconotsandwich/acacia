@@ -88,12 +88,7 @@ impl<V: SimVec> Env<'_, V> {
 }
 
 /// Step `emitter` once against `effect`, compiled for this step.
-pub(crate) fn step_env<E: TestEmitter>(
-    emitter: &mut E,
-    effect: &ParticleEffect,
-    dt: f32,
-    env: Env<'_, E::V>,
-) {
+pub(crate) fn step_env<E: TestEmitter>(emitter: &mut E, effect: &ParticleEffect, dt: f32, env: Env<'_, E::V>) {
     let compiled = CompiledEffect::compile(effect);
     let inputs = StepInputs {
         owner: acacia_core::Entity::PLACEHOLDER,

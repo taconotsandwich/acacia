@@ -71,8 +71,7 @@ fn marker_and_region_offsets_seek_pcm_and_rearm_only_destination_markers() {
             h.events.trigger_transition(id, "to-chorus", None).unwrap();
             h.tick();
             let output = h.render(64);
-            let expected =
-                0.625 * std::f32::consts::FRAC_1_SQRT_2 * if layered { 2.0 } else { 1.0 };
+            let expected = 0.625 * std::f32::consts::FRAC_1_SQRT_2 * if layered { 2.0 } else { 1.0 };
             assert!((output[0] - expected).abs() < 1e-6);
             h.tick();
             assert!((h.events.timeline_position(id) - (0.625 + 64.0 / 48_000.0)).abs() < 1e-8);
@@ -80,9 +79,7 @@ fn marker_and_region_offsets_seek_pcm_and_rearm_only_destination_markers() {
                 .events
                 .drain_notices()
                 .filter_map(|notice| match notice {
-                    AudioNotice::Marker {
-                        marker, dsp_sample, ..
-                    } => Some((marker, dsp_sample)),
+                    AudioNotice::Marker { marker, dsp_sample, .. } => Some((marker, dsp_sample)),
                     _ => None,
                 })
                 .collect();
@@ -110,13 +107,11 @@ fn automatic_region_transitions_resolve_the_same_offset() {
         flags: ParameterFlags::GLOBAL,
     });
     data.timeline.transitions[0].automatic = true;
-    data.timeline.transitions[0]
-        .conditions
-        .push(TransitionCondition {
-            parameter: "mode".into(),
-            min: 1.0,
-            max: 1.0,
-        });
+    data.timeline.transitions[0].conditions.push(TransitionCondition {
+        parameter: "mode".into(),
+        min: 1.0,
+        max: 1.0,
+    });
     let mut h = Harness::new(16);
     let id = start_pcm(&mut h, data);
     h.events.set_global_parameter("mode", 1.0).unwrap();
@@ -213,10 +208,7 @@ fn destination_validation_rejects_invalid_offsets_and_ambiguous_names() {
         },
     );
     assert!(marker.validate().is_ok());
-    marker
-        .timeline
-        .markers
-        .push(marker.timeline.markers[1].clone());
+    marker.timeline.markers.push(marker.timeline.markers[1].clone());
     assert!(marker.validate().is_err());
     let mut region = with_destination(
         false,
@@ -226,10 +218,7 @@ fn destination_validation_rejects_invalid_offsets_and_ambiguous_names() {
         },
     );
     assert!(region.validate().is_ok());
-    region
-        .timeline
-        .regions
-        .push(region.timeline.regions[1].clone());
+    region.timeline.regions.push(region.timeline.regions[1].clone());
     assert!(region.validate().is_err());
 }
 

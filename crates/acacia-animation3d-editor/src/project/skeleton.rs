@@ -3,9 +3,7 @@ use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::{Asset, AssetId};
 use glam::{Mat4, Vec3};
 
-use acacia_editor::state::{
-    EditorState, SkeletonBoneView, SkeletonInspectionView, SkeletonPoseView,
-};
+use acacia_editor::state::{EditorState, SkeletonBoneView, SkeletonInspectionView, SkeletonPoseView};
 
 /// The imported skeleton `id`, for what solves against it.
 #[cfg(feature = "graph")]
@@ -14,11 +12,8 @@ pub(crate) fn read_imported_skeleton(
     target: &ImportTarget,
     id: AssetId,
 ) -> Result<Skeleton, String> {
-    let store =
-        ProjectImportStore::open(state.project_path()).map_err(|error| error.to_string())?;
-    let output = store
-        .manifest(target)
-        .and_then(|manifest| manifest.output(id));
+    let store = ProjectImportStore::open(state.project_path()).map_err(|error| error.to_string())?;
+    let output = store.manifest(target).and_then(|manifest| manifest.output(id));
     if !output.is_some_and(|output| output.type_name == Skeleton::TYPE_NAME) {
         return Err(format!(
             "Skeleton {id} has no imported output. Reimport it for the editor target."
@@ -28,8 +23,7 @@ pub(crate) fn read_imported_skeleton(
         .read_output(target, id)
         .map_err(|error| error.to_string())?
         .ok_or_else(|| "Skeleton output is unavailable. Reimport the asset.".to_string())?;
-    acacia_animation3d::asset_codec::decode(&bytes)
-        .map_err(|error| format!("Cannot decode skeleton {id}: {error}"))
+    acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| format!("Cannot decode skeleton {id}: {error}"))
 }
 
 pub(crate) fn selected_skeleton_view(
@@ -60,8 +54,7 @@ pub(crate) fn skeleton_view_for_asset(
             .id
             .parse()
             .map_err(|error| format!("Invalid skeleton asset id: {error}"))?;
-        let store =
-            ProjectImportStore::open(state.project_path()).map_err(|error| error.to_string())?;
+        let store = ProjectImportStore::open(state.project_path()).map_err(|error| error.to_string())?;
         let output = store
             .manifest(target)
             .and_then(|manifest| manifest.output(id))
@@ -138,9 +131,7 @@ pub(crate) fn inspect_skeleton(skeleton: &Skeleton) -> Result<SkeletonPoseView, 
         }
         let bind_model = inverse_bind.inverse();
         if !valid_affine(rest_model) || !valid_affine(bind_model) {
-            return Err(format!(
-                "Bone {index} produces a nonfinite model-space transform."
-            ));
+            return Err(format!("Bone {index} produces a nonfinite model-space transform."));
         }
         let mut path = parent.map_or_else(Vec::new, |parent| bones[parent].path.clone());
         path.push(skeleton.bone_names[index].clone());

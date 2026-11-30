@@ -24,15 +24,10 @@ pub(super) mod array {
 }
 
 pub fn size(kind: &str, state: impl Serialize) -> Result<usize, DspSnapshotError> {
-    postcard::experimental::serialized_size(&(kind, state))
-        .map_err(|_| DspSnapshotError::InvalidState)
+    postcard::experimental::serialized_size(&(kind, state)).map_err(|_| DspSnapshotError::InvalidState)
 }
 
-pub fn write(
-    kind: &str,
-    state: impl Serialize,
-    output: &mut dyn Write,
-) -> Result<usize, DspSnapshotError> {
+pub fn write(kind: &str, state: impl Serialize, output: &mut dyn Write) -> Result<usize, DspSnapshotError> {
     acacia_audio_effects::dsp::snapshot::write_value((kind, state), output)
 }
 
@@ -130,10 +125,7 @@ impl WindowState {
             && self.since_hop < hop
             && self.sequence & 1 == 0
             && self.ring.iter().all(|value| value.is_finite())
-            && self
-                .magnitudes
-                .iter()
-                .all(|value| value.is_finite() && *value >= 0.0)
+            && self.magnitudes.iter().all(|value| value.is_finite() && *value >= 0.0)
             && self
                 .phases
                 .iter()

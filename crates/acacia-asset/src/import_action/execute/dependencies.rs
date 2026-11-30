@@ -18,10 +18,7 @@ impl ImportExecuteRequest {
     /// Read exactly the dependency content whose digest was captured by analysis.
     pub fn read_asset_dependency(&self, asset_id: AssetId) -> Result<Vec<u8>, AssetRegistryError> {
         let fail = |reason: &str| {
-            AssetRegistryError::Import(format!(
-                "{} dependency {asset_id}: {reason}",
-                self.source_path()
-            ))
+            AssetRegistryError::Import(format!("{} dependency {asset_id}: {reason}", self.source_path()))
         };
         let dependency = self
             .asset_dependencies()
@@ -35,8 +32,8 @@ impl ImportExecuteRequest {
             .dependency_objects
             .get(&asset_id)
             .ok_or_else(|| fail("has no object available to this execution"))?;
-        let bytes = std::fs::read(path)
-            .map_err(|error| fail(&format!("could not read {}: {error}", path.display())))?;
+        let bytes =
+            std::fs::read(path).map_err(|error| fail(&format!("could not read {}: {error}", path.display())))?;
         let actual = hash_bytes(&bytes);
         if &actual != expected {
             return Err(fail(&format!(
@@ -65,9 +62,7 @@ impl ImportExecuteRequest {
                     .components()
                     .any(|component| matches!(component, Component::CurDir | Component::ParentDir))
             {
-                return Err(invalid(
-                    "the object location must be an absolute normalized path",
-                ));
+                return Err(invalid("the object location must be an absolute normalized path"));
             }
         }
         Ok(())

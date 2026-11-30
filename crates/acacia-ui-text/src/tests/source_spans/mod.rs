@@ -14,10 +14,7 @@ fn a_single_span_resolves_clusters_against_its_own_source() {
 #[test]
 fn concatenated_spans_resolve_clusters_against_the_fragment_that_owns_them() {
     let fragments = prepare_inline_fragments(
-        &[
-            InlineFragment::normal("one "),
-            InlineFragment::normal("two"),
-        ],
+        &[InlineFragment::normal("one "), InlineFragment::normal("two")],
         InlinePreparation::default(),
     );
     let spans = SourceSpans::concatenated(fragments.iter());
@@ -32,10 +29,7 @@ fn concatenated_spans_resolve_clusters_against_the_fragment_that_owns_them() {
 
 #[test]
 fn a_collapsed_cluster_resolves_to_the_white_space_it_replaced() {
-    let fragments = prepare_inline_fragments(
-        &[InlineFragment::normal("a   b")],
-        InlinePreparation::default(),
-    );
+    let fragments = prepare_inline_fragments(&[InlineFragment::normal("a   b")], InlinePreparation::default());
     let spans = SourceSpans::concatenated(fragments.iter());
     let cluster = spans.resolve(1..2);
     assert_eq!(cluster.range, 1..4);

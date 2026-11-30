@@ -106,21 +106,12 @@ unsafe extern "C" {
     #[link_name = "CVPixelBufferGetHeightOfPlane"]
     pub fn cv_pixel_buffer_get_height_of_plane(buffer: CVImageBufferRef, plane: usize) -> usize;
     #[link_name = "CVPixelBufferGetBaseAddressOfPlane"]
-    pub fn cv_pixel_buffer_get_base_address_of_plane(
-        buffer: CVImageBufferRef,
-        plane: usize,
-    ) -> *const u8;
+    pub fn cv_pixel_buffer_get_base_address_of_plane(buffer: CVImageBufferRef, plane: usize) -> *const u8;
     #[link_name = "CVPixelBufferGetBytesPerRowOfPlane"]
-    pub fn cv_pixel_buffer_get_bytes_per_row_of_plane(
-        buffer: CVImageBufferRef,
-        plane: usize,
-    ) -> usize;
+    pub fn cv_pixel_buffer_get_bytes_per_row_of_plane(buffer: CVImageBufferRef, plane: usize) -> usize;
     #[link_name = "CVBufferGetAttachment"]
-    pub fn cv_buffer_get_attachment(
-        buffer: CVImageBufferRef,
-        key: CFStringRef,
-        attachment_mode: *mut u32,
-    ) -> CFTypeRef;
+    pub fn cv_buffer_get_attachment(buffer: CVImageBufferRef, key: CFStringRef, attachment_mode: *mut u32)
+    -> CFTypeRef;
     #[link_name = "CVYCbCrMatrixGetIntegerCodePointForString"]
     pub fn cv_ycbcr_matrix_code_point(value: CFStringRef) -> i32;
     #[link_name = "CVColorPrimariesGetIntegerCodePointForString"]
@@ -162,9 +153,7 @@ unsafe extern "C" {
         info_flags: *mut u32,
     ) -> OSStatus;
     #[link_name = "VTDecompressionSessionWaitForAsynchronousFrames"]
-    pub fn vt_decompression_session_wait_for_asynchronous_frames(
-        session: VTDecompressionSessionRef,
-    ) -> OSStatus;
+    pub fn vt_decompression_session_wait_for_asynchronous_frames(session: VTDecompressionSessionRef) -> OSStatus;
     #[link_name = "VTDecompressionSessionInvalidate"]
     pub fn vt_decompression_session_invalidate(session: VTDecompressionSessionRef);
 }

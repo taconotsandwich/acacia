@@ -113,11 +113,7 @@ impl ClipStreamCache {
 
     /// Hold the travel segments `admit` accepts, nearest first, and release
     /// the refused ones no sampler of this cache reads.
-    pub(super) fn hold_travel(
-        &mut self,
-        server: &AssetServer,
-        mut admit: impl FnMut(AssetId) -> bool,
-    ) {
+    pub(super) fn hold_travel(&mut self, server: &AssetServer, mut admit: impl FnMut(AssetId) -> bool) {
         let travel = std::mem::take(&mut self.travel);
         for &id in &travel {
             if admit(id) {
@@ -150,19 +146,15 @@ impl ClipStreamCache {
 
     /// Each held segment, and whether this cache's latest frame sampled it.
     pub(super) fn holdings(&self) -> impl Iterator<Item = (&Handle<ClipSegment>, bool)> {
-        self.entries
-            .values()
-            .map(|entry| (&entry.handle, entry.sampled))
+        self.entries.values().map(|entry| (&entry.handle, entry.sampled))
     }
 }
 
 /// The shared handle of segment `id`, starting its load when a catalog has it.
 pub(super) fn request(server: &AssetServer, id: AssetId) -> Option<Handle<ClipSegment>> {
-    server.get_handle::<ClipSegment>(id).or_else(|| {
-        server
-            .has_catalog_entry(id)
-            .then(|| server.load::<ClipSegment>(id))
-    })
+    server
+        .get_handle::<ClipSegment>(id)
+        .or_else(|| server.has_catalog_entry(id).then(|| server.load::<ClipSegment>(id)))
 }
 
 pub(crate) enum SampleTracks<'a> {
@@ -191,17 +183,11 @@ impl crate::clip::AnimationClip3D {
             ClipTrackStorage::Resident(tracks) => Ok(SampleTracks::Resident(tracks)),
             ClipTrackStorage::Segmented(index) => {
                 let reference = index.at(self.wrap_time(time)).ok_or_else(|| {
-                    crate::clip::ClipStreamError::Invalid(
-                        "sample time is outside the segment table".into(),
-                    )
+                    crate::clip::ClipStreamError::Invalid("sample time is outside the segment table".into())
                 })?;
-                let server = server.ok_or(ClipSampleError::Unavailable {
-                    asset: reference.id,
-                })?;
+                let server = server.ok_or(ClipSampleError::Unavailable { asset: reference.id })?;
                 let segment = cache.resolve(server, reference)?;
-                if segment.tracks.bones.len() + segment.tracks.morphs.len()
-                    != index.track_count as usize
-                {
+                if segment.tracks.bones.len() + segment.tracks.morphs.len() != index.track_count as usize {
                     return Err(crate::clip::ClipStreamError::Invalid(
                         "segment track count differs from clip metadata".into(),
                     )

@@ -1,16 +1,16 @@
 use super::*;
 use crate::clip_source::ClipSource;
 use crate::graph::descriptor::{
-    AnimationGraphDescriptor, AnimationMotionMatchDescriptor, AnimationNodeDescriptor,
-    AnimationNodeId, encode_animation_graph_descriptor,
+    AnimationGraphDescriptor, AnimationMotionMatchDescriptor, AnimationNodeDescriptor, AnimationNodeId,
+    encode_animation_graph_descriptor,
 };
 use crate::graph::node::{DEFAULT_STEERING_HALF_LIFE, MotionMatchConfig};
 use crate::motion_matching::builder::{MotionDatabaseBuildConfig, build_database};
 use crate::motion_matching::features::FeatureWeights;
 use crate::motion_matching::query::query_database;
 use crate::retarget::{
-    BonePath, RetargetChain, RetargetChainMapping, RetargetGoal, RetargetGoalSpace,
-    RetargetMapDescriptor, RetargetTranslation, UnmappedBonePolicy,
+    BonePath, RetargetChain, RetargetChainMapping, RetargetGoal, RetargetGoalSpace, RetargetMapDescriptor,
+    RetargetTranslation, UnmappedBonePolicy,
 };
 
 fn rig(lengths: &[f32]) -> Skeleton {
@@ -128,8 +128,7 @@ fn authored_scene(motion_matching: bool) -> (App, Entity) {
             steering_half_life: DEFAULT_STEERING_HALF_LIFE,
         };
         for frame in 0..database.frame_count as usize {
-            let result =
-                query_database(&database, database.frame(frame).unwrap(), 0, &config).unwrap();
+            let result = query_database(&database, database.frame(frame).unwrap(), 0, &config).unwrap();
             assert_eq!(result.cost, 0.0);
         }
         let database_id = AssetId::new();
@@ -167,16 +166,9 @@ fn authored_scene(motion_matching: bool) -> (App, Entity) {
     let graph_id = AssetId::new();
     crate::test_assets::add_asset_catalog(
         server,
-        &[(
-            "project://tool.acaciadata",
-            graph_id,
-            AnimationGraph::TYPE_NAME,
-        )],
+        &[("project://tool.acaciadata", graph_id, AnimationGraph::TYPE_NAME)],
     );
-    let graph = server.load_from_bytes::<AnimationGraph>(
-        graph_id,
-        &encode_animation_graph_descriptor(&descriptor),
-    );
+    let graph = server.load_from_bytes::<AnimationGraph>(graph_id, &encode_animation_graph_descriptor(&descriptor));
     server.process_dependencies();
     assert_eq!(graph.state(), HandleState::Loaded, "{:?}", graph.error());
     let mut animator = Animator3D::from_graph_handle(graph);
@@ -203,12 +195,7 @@ fn authored_retargeted_clips_and_baked_motion_databases_play_and_replay() {
         for _ in 0..3 {
             tick(&mut app, 0.1, FrameExecution::UpdateOnly);
         }
-        let pose = app
-            .world
-            .get::<PoseOutput>(entity)
-            .unwrap()
-            .local_transforms
-            .clone();
+        let pose = app.world.get::<PoseOutput>(entity).unwrap().local_transforms.clone();
         assert_eq!(pose.len(), 4);
         assert!(
             pose.iter()
@@ -221,12 +208,8 @@ fn authored_retargeted_clips_and_baked_motion_databases_play_and_replay() {
                 .fold(Mat4::IDENTITY, |model, local| model * local.to_mat4())
                 .w_axis
                 .truncate();
-            let expected =
-                Quat::from_rotation_z(0.38) * Vec3::Y + Quat::from_rotation_z(-0.42) * Vec3::Y;
-            assert!(
-                tip.abs_diff_eq(expected, 0.001),
-                "tip {tip}, expected {expected}"
-            );
+            let expected = Quat::from_rotation_z(0.38) * Vec3::Y + Quat::from_rotation_z(-0.42) * Vec3::Y;
+            assert!(tip.abs_diff_eq(expected, 0.001), "tip {tip}, expected {expected}");
         }
         let mut saved = AnimationSnapshot::from_bytes(
             &AnimationSnapshot::capture(&app.world, entity)

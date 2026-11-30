@@ -18,10 +18,9 @@ fn resolves_only_the_exact_sibling() {
     let directory = tempfile::tempdir().unwrap();
     let host = directory.path().join("acacia");
     executable(&host);
-    let worker = directory.path().join(format!(
-        "acacia-import-worker{}",
-        std::env::consts::EXE_SUFFIX
-    ));
+    let worker = directory
+        .path()
+        .join(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX));
     executable(&worker);
 
     assert_eq!(
@@ -37,10 +36,9 @@ fn resolves_through_a_symlinked_host() {
     let directory = tempfile::tempdir().unwrap();
     let host = directory.path().join("acacia");
     executable(&host);
-    let worker = directory.path().join(format!(
-        "acacia-import-worker{}",
-        std::env::consts::EXE_SUFFIX
-    ));
+    let worker = directory
+        .path()
+        .join(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX));
     executable(&worker);
     let link = installed.path().join("acacia");
     std::os::unix::fs::symlink(&host, &link).unwrap();
@@ -70,10 +68,7 @@ fn outer_bundle_named(root: &Path, outer_dir: &str) -> (PathBuf, PathBuf) {
     .unwrap();
     let outer_macos = root.join(outer_dir).join("Contents").join("MacOS");
     std::fs::create_dir_all(&outer_macos).unwrap();
-    let worker = outer_macos.join(format!(
-        "acacia-import-worker{}",
-        std::env::consts::EXE_SUFFIX
-    ));
+    let worker = outer_macos.join(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX));
     executable(&worker);
     let helper_macos = root
         .join(outer_dir)
@@ -138,12 +133,8 @@ fn missing_sibling_is_a_hard_error() {
     let message = error.to_string();
 
     assert!(matches!(error, WorkerExecutableError::NotFound(_)));
-    let sibling = directory.path().join(format!(
-        "acacia-import-worker{}",
-        std::env::consts::EXE_SUFFIX
-    ));
-    assert!(
-        message.contains(&sibling.display().to_string()),
-        "{message}"
-    );
+    let sibling = directory
+        .path()
+        .join(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX));
+    assert!(message.contains(&sibling.display().to_string()), "{message}");
 }

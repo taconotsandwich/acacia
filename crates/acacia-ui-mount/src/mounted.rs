@@ -16,10 +16,7 @@
 pub mod collection;
 pub mod compiled;
 mod damage;
-use compiled::{
-    MountSeed, UiBinding, UiBindingSlot, UiCollectionField, UiCollectionView, UiItemTemplate,
-    UiTextSlot,
-};
+use compiled::{MountSeed, UiBinding, UiBindingSlot, UiCollectionField, UiCollectionView, UiItemTemplate, UiTextSlot};
 pub mod generated;
 mod identity;
 pub mod interaction;
@@ -361,12 +358,7 @@ impl MountedUiInstance {
             style_dirty_stack: Vec::with_capacity(node_count),
             bindings: vec![None; seed.binding_slots.len()],
             collections: collection::UiCollections::of(&seed.collection_views),
-            authored_children: seed
-                .dom
-                .nodes
-                .iter()
-                .map(|node| node.children.clone())
-                .collect(),
+            authored_children: seed.dom.nodes.iter().map(|node| node.children.clone()).collect(),
             dom: seed.dom,
             compiled_nodes: seed.compiled_nodes,
             text_slots: seed.text_slots,
@@ -544,12 +536,7 @@ impl MountedUiInstance {
     }
 
     pub fn layout_rect(&self, node: u32) -> Option<LayoutResult> {
-        crate::systems::coordinates::absolute_layout_rect(
-            self.view(),
-            &self.layout_tree,
-            &self.inline_layout,
-            node,
-        )
+        crate::systems::coordinates::absolute_layout_rect(self.view(), &self.layout_tree, &self.inline_layout, node)
     }
 
     /// What this mount means, as of the last refresh.

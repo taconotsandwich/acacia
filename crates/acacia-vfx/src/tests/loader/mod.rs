@@ -53,10 +53,7 @@ acceleration = [0.0, -9.81, 0.0]
     assert_eq!(effect.shape, EmitterShapeDesc::Hemisphere { radius: 0.35 });
     assert_eq!(effect.render.mode, RenderMode::Billboard);
     assert_eq!(effect.emission.bursts.len(), 1);
-    assert_eq!(
-        effect.emission.bursts[0].count,
-        ParticleValue::Constant(24.0)
-    );
+    assert_eq!(effect.emission.bursts[0].count, ParticleValue::Constant(24.0));
     assert!(matches!(
         &effect.modifiers[0],
         ModifierDesc::Gravity(gravity)

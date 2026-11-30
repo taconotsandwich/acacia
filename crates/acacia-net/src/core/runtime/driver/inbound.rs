@@ -16,12 +16,7 @@ use super::super::helpers::{bound_event_detail, push_bounded_event, truncate_utf
 use super::super::{DecodeOutcome, NetDriver};
 
 impl NetDriver {
-    pub(super) fn handle_inbound(
-        &mut self,
-        from: ConnectionId,
-        channel: ChannelKind,
-        bytes: Bytes,
-    ) {
+    pub(super) fn handle_inbound(&mut self, from: ConnectionId, channel: ChannelKind, bytes: Bytes) {
         // The bytes may contain one or more length-prefixed frames; the
         // transport already de-framed at the QUIC stream level, but the
         // codec frames sit on top. Decode all frames we can.
@@ -37,8 +32,7 @@ impl NetDriver {
                     self.record_stats(|stats| stats.frames_received += 1);
                     match codec::decode_internal_control(&frame.header, &frame.payload) {
                         Ok(Some(control)) => {
-                            if let Err(error) = self.apply_internal_control(from, channel, control)
-                            {
+                            if let Err(error) = self.apply_internal_control(from, channel, control) {
                                 self.disconnect_protocol_violation(from, error);
                                 return;
                             }
@@ -60,8 +54,7 @@ impl NetDriver {
                     {
                         self.disconnect_protocol_violation(
                             from,
-                            "gameplay frame arrived before authoritative identity assignment"
-                                .into(),
+                            "gameplay frame arrived before authoritative identity assignment".into(),
                         );
                         return;
                     }
@@ -69,21 +62,14 @@ impl NetDriver {
                     // registration).
                     #[cfg(feature = "tap")]
                     {
-                        if let Some(tap) = self
-                            .shared
-                            .tap
-                            .lock()
-                            .unwrap_or_else(|e| e.into_inner())
-                            .as_ref()
-                        {
+                        if let Some(tap) = self.shared.tap.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
                             let raw = RawInbound {
                                 from,
                                 type_id: frame.header.type_id,
                                 channel,
                                 bytes: frame.payload.clone(),
                             };
-                            let (messages_dropped, bytes_dropped) =
-                                push_bounded_tap(&self.shared, tap, raw);
+                            let (messages_dropped, bytes_dropped) = push_bounded_tap(&self.shared, tap, raw);
                             if messages_dropped > 0 {
                                 self.record_stats(|stats| {
                                     stats.tap_messages_dropped += messages_dropped;
@@ -125,10 +111,7 @@ impl NetDriver {
                             stats.raw_inbox_bytes_dropped += outcome.bytes_dropped;
                         });
                         if overflowed {
-                            self.disconnect_protocol_violation(
-                                from,
-                                "reliable protocol inbox overflow".into(),
-                            );
+                            self.disconnect_protocol_violation(from, "reliable protocol inbox overflow".into());
                             return;
                         }
                     }
@@ -141,17 +124,15 @@ impl NetDriver {
                         .get(&frame.header.type_id)
                         .cloned();
                     match decoder {
-                        Some(decoder) => {
-                            match decoder(from, channel, &frame.header, &frame.payload) {
-                                DecodeOutcome::Routed => {
-                                    self.record_stats(|stats| stats.typed_messages_routed += 1);
-                                }
-                                DecodeOutcome::DecodeError => {
-                                    self.record_stats(|stats| stats.typed_decode_errors += 1);
-                                }
-                                DecodeOutcome::Dropped => {}
+                        Some(decoder) => match decoder(from, channel, &frame.header, &frame.payload) {
+                            DecodeOutcome::Routed => {
+                                self.record_stats(|stats| stats.typed_messages_routed += 1);
                             }
-                        }
+                            DecodeOutcome::DecodeError => {
+                                self.record_stats(|stats| stats.typed_decode_errors += 1);
+                            }
+                            DecodeOutcome::Dropped => {}
+                        },
                         None if raw_routed => {
                             // Handled by the raw inbox above; no warning.
                         }
@@ -229,17 +210,11 @@ impl NetDriver {
             Ok(_) => {
                 if let Some((conn, addr)) = self.pending_client_connected.take() {
                     if conn != from {
-                        return Err(
-                            "identity assignment did not match the pending authority".into()
-                        );
+                        return Err("identity assignment did not match the pending authority".into());
                     }
                     self.push_event(NetEvent::Connected { conn, addr });
                     self.record_stats(|stats| stats.connections_opened += 1);
-                    self.set_session_state(
-                        status.generation,
-                        SessionRole::Client,
-                        SessionState::Running,
-                    );
+                    self.set_session_state(status.generation, SessionRole::Client, SessionState::Running);
                 }
                 Ok(())
             }
@@ -274,9 +249,7 @@ impl NetDriver {
         if self.client_authority_conn == Some(from) {
             self.client_authority_conn = None;
             self.pending_client_connected = None;
-            self.shared
-                .authoritative_client_id
-                .store(0, Ordering::Release);
+            self.shared.authoritative_client_id.store(0, Ordering::Release);
         }
         if let Some(transport) = self.transport.as_mut() {
             transport.disconnect(transport_conn);
@@ -308,9 +281,7 @@ impl NetDriver {
             engine_event,
         );
         if engine_dropped {
-            self.shared
-                .engine_events_dropped
-                .fetch_add(1, Ordering::Relaxed);
+            self.shared.engine_events_dropped.fetch_add(1, Ordering::Relaxed);
         }
         #[cfg(feature = "script-bridge")]
         {
@@ -320,9 +291,7 @@ impl NetDriver {
                 ev,
             );
             if ffi_dropped {
-                self.shared
-                    .ffi_events_dropped
-                    .fetch_add(1, Ordering::Relaxed);
+                self.shared.ffi_events_dropped.fetch_add(1, Ordering::Relaxed);
             }
         }
     }

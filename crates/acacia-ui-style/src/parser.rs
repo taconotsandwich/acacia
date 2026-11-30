@@ -1,7 +1,7 @@
 use acacia_ui_api::UiStateId;
 use cssparser::{
-    AtRuleParser, BasicParseErrorKind, CowRcStr, DeclarationParser, ParseError, ParseErrorKind,
-    Parser, QualifiedRuleParser, RuleBodyItemParser, SourceLocation, StyleSheetParser, Token,
+    AtRuleParser, BasicParseErrorKind, CowRcStr, DeclarationParser, ParseError, ParseErrorKind, Parser,
+    QualifiedRuleParser, RuleBodyItemParser, SourceLocation, StyleSheetParser, Token,
 };
 
 use crate::keyframes::KeyframesRule;
@@ -105,11 +105,7 @@ impl std::fmt::Display for CssDiagnostic {
             (CssDropReason::UnsupportedAtRule, _) => write!(f, "unsupported at-rule")?,
             (CssDropReason::MalformedSyntax, _) => write!(f, "malformed CSS")?,
         }
-        write!(
-            f,
-            " at line {}, column {}",
-            self.location.line, self.location.column
-        )?;
+        write!(f, " at line {}, column {}", self.location.line, self.location.column)?;
         if !self.snippet.is_empty() {
             write!(f, " (dropped `{}`)", self.snippet)?;
         }
@@ -195,9 +191,7 @@ pub fn parse_stylesheet_with_diagnostics(css: &str) -> (Stylesheet, Vec<CssDiagn
                 Ok(rule) => rules.extend(rule),
                 // Rule-level drop: bad selector, unsupported at-rule, or a
                 // malformed/blockless rule.
-                Err((err, slice, location)) => {
-                    diagnostics.push(diagnostic_from(err, slice, location))
-                }
+                Err((err, slice, location)) => diagnostics.push(diagnostic_from(err, slice, location)),
             }
         }
     }
@@ -227,8 +221,7 @@ pub fn parse_style_rule(
     declarations: Vec<Declaration>,
 ) -> Result<StyleRule, StyleParseError> {
     let mut parser = Parser::new(selector);
-    let selectors = parse_selectors(&mut parser)
-        .map_err(|error| StyleParseError::Parse(format!("{error:?}")))?;
+    let selectors = parse_selectors(&mut parser).map_err(|error| StyleParseError::Parse(format!("{error:?}")))?;
     Ok(StyleRule {
         selectors,
         declarations,
@@ -259,10 +252,7 @@ pub fn parse_container_condition(css: &str) -> Result<ContainerCondition, StyleP
 }
 
 /// Read the whole of `css` with `condition`, refusing anything left over.
-fn whole_condition<T>(
-    css: &str,
-    condition: impl for<'i> FnOnce(&mut Parser<'i>) -> Result<T, ()>,
-) -> Result<T, ()> {
+fn whole_condition<T>(css: &str, condition: impl for<'i> FnOnce(&mut Parser<'i>) -> Result<T, ()>) -> Result<T, ()> {
     let mut parser = Parser::new(css);
     let value = condition(&mut parser)?;
     parser.is_exhausted().then_some(value).ok_or(())
@@ -289,26 +279,14 @@ pub fn parse_inline_style_with_diagnostics(style: &str) -> (Vec<Declaration>, Ve
 /// Build an author-facing diagnostic from a dropped rule/declaration: the
 /// cssparser error (whose custom payload carries our classification) plus the
 /// raw source slice that was dropped.
-fn diagnostic_from(
-    err: ParseError<DropPayload>,
-    snippet: &str,
-    location: SourceLocation,
-) -> CssDiagnostic {
+fn diagnostic_from(err: ParseError<DropPayload>, snippet: &str, location: SourceLocation) -> CssDiagnostic {
     let location = css_location(location);
     let (reason, property) = match err.kind {
-        ParseErrorKind::Custom(DropPayload::UnknownProperty(name)) => {
-            (CssDropReason::UnknownProperty, Some(name))
-        }
-        ParseErrorKind::Custom(DropPayload::UnsupportedValue(name)) => {
-            (CssDropReason::UnsupportedValue, Some(name))
-        }
-        ParseErrorKind::Custom(DropPayload::UnsupportedSelector) => {
-            (CssDropReason::UnsupportedSelector, None)
-        }
+        ParseErrorKind::Custom(DropPayload::UnknownProperty(name)) => (CssDropReason::UnknownProperty, Some(name)),
+        ParseErrorKind::Custom(DropPayload::UnsupportedValue(name)) => (CssDropReason::UnsupportedValue, Some(name)),
+        ParseErrorKind::Custom(DropPayload::UnsupportedSelector) => (CssDropReason::UnsupportedSelector, None),
         ParseErrorKind::Basic(BasicParseErrorKind::AtRuleInvalid)
-        | ParseErrorKind::Basic(BasicParseErrorKind::AtRuleBodyInvalid) => {
-            (CssDropReason::UnsupportedAtRule, None)
-        }
+        | ParseErrorKind::Basic(BasicParseErrorKind::AtRuleBodyInvalid) => (CssDropReason::UnsupportedAtRule, None),
         ParseErrorKind::Basic(_) => (CssDropReason::MalformedSyntax, None),
     };
     CssDiagnostic {
@@ -348,10 +326,7 @@ fn tidy_snippet(raw: &str) -> String {
 /// This is the one reading of a value's component values: the parser calls it
 /// where a declaration is written, and the cascade calls it for a value whose
 /// meaning was not known until the declaration won.
-pub(crate) fn parse_property_value(
-    name: &str,
-    css: &str,
-) -> Result<Vec<CssProperty>, PropertyError> {
+pub(crate) fn parse_property_value(name: &str, css: &str) -> Result<Vec<CssProperty>, PropertyError> {
     let mut parser = Parser::new(css);
     let properties = parse_property(name, &mut parser)?;
     // A declaration is all of what was written or none of it: component
@@ -445,9 +420,7 @@ impl<'i> QualifiedRuleParser<'i> for TopLevelParser {
         for result in iter {
             match result {
                 Ok(expanded) => declarations.extend(expanded),
-                Err((err, slice, location)) => {
-                    self.diagnostics.push(diagnostic_from(err, slice, location))
-                }
+                Err((err, slice, location)) => self.diagnostics.push(diagnostic_from(err, slice, location)),
             }
         }
         Ok(vec![StyleRule {
@@ -510,9 +483,7 @@ impl<'i> DeclarationParser<'i> for PropertyParser {
         specified::declarations(&name, css, origin, important).map_err(|e| {
             let payload = match e {
                 PropertyError::Unknown => DropPayload::UnknownProperty(name.as_ref().to_owned()),
-                PropertyError::UnsupportedValue => {
-                    DropPayload::UnsupportedValue(name.as_ref().to_owned())
-                }
+                PropertyError::UnsupportedValue => DropPayload::UnsupportedValue(name.as_ref().to_owned()),
             };
             ParseError::custom(payload)
         })
@@ -533,10 +504,7 @@ impl<'i> RuleBodyItemParser<'i, Vec<Declaration>, DropPayload> for PropertyParse
 /// A shorthand is expanded here, before the cascade: it produces every
 /// longhand it writes, in the order the cascade must apply them, and never
 /// survives as a value of its own.
-fn parse_property<'i>(
-    name: &str,
-    input: &mut Parser<'i>,
-) -> Result<Vec<CssProperty>, PropertyError> {
+fn parse_property<'i>(name: &str, input: &mut Parser<'i>) -> Result<Vec<CssProperty>, PropertyError> {
     if let Some(expand) = shorthand::shorthand_expander(name) {
         return expand(input).map_err(|()| PropertyError::UnsupportedValue);
     }

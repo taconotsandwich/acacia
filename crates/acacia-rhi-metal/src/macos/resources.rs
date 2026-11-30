@@ -5,19 +5,17 @@ use std::{
 };
 
 use acacia_rhi::{
-    BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutHandle, BufferDescriptor,
-    BufferHandle, ComputePipelineDescriptor, Extent3d, QuerySetDescriptor,
-    RenderPipelineDescriptor, SamplerDescriptor, ShaderAbiEntry, SubmissionId,
-    SurfaceConfiguration, SurfaceFrameHandle, SurfaceHandle, TextureAspect, TextureDescriptor,
-    TextureDimension, TextureHandle, TextureViewDescriptor, TextureViewDimension,
+    BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutHandle, BufferDescriptor, BufferHandle,
+    ComputePipelineDescriptor, Extent3d, QuerySetDescriptor, RenderPipelineDescriptor, SamplerDescriptor,
+    ShaderAbiEntry, SubmissionId, SurfaceConfiguration, SurfaceFrameHandle, SurfaceHandle, TextureAspect,
+    TextureDescriptor, TextureDimension, TextureHandle, TextureViewDescriptor, TextureViewDimension,
     validation::{BoundBufferSizes, DynamicBinding, ShaderBindingRequirement},
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_foundation::{NSError, NSRange, NSString};
 use objc2_metal::{
-    MTLBuffer, MTLCommandBuffer, MTLCommandBufferStatus, MTLComputePipelineState,
-    MTLCounterSampleBuffer, MTLDepthStencilState, MTLLibrary, MTLRenderPipelineState, MTLResource,
-    MTLSamplerState, MTLStorageMode, MTLTexture,
+    MTLBuffer, MTLCommandBuffer, MTLCommandBufferStatus, MTLComputePipelineState, MTLCounterSampleBuffer,
+    MTLDepthStencilState, MTLLibrary, MTLRenderPipelineState, MTLResource, MTLSamplerState, MTLStorageMode, MTLTexture,
 };
 use objc2_quartz_core::CAMetalDrawable;
 use parking_lot::Mutex;
@@ -92,11 +90,7 @@ pub(crate) struct NativeBindGroupLayout {
 
 #[derive(Clone)]
 pub(crate) enum NativeBindingResource {
-    Buffer {
-        value: MetalBuffer,
-        offset: u64,
-        size: u64,
-    },
+    Buffer { value: MetalBuffer, offset: u64, size: u64 },
     Sampler(Retained<ProtocolObject<dyn MTLSamplerState>>),
     Texture(MetalTexture),
 }
@@ -200,26 +194,17 @@ impl MetalBuffer {
     /// Reading or writing through the pointer is the caller's to order against the GPU and other
     /// threads.
     pub(crate) fn bytes(&self, range: Range<usize>) -> Option<NonNull<[u8]>> {
-        let reachable = matches!(
-            self.0.storageMode(),
-            MTLStorageMode::Shared | MTLStorageMode::Managed
-        );
+        let reachable = matches!(self.0.storageMode(), MTLStorageMode::Shared | MTLStorageMode::Managed);
         if !reachable || range.start > range.end || range.end > self.0.length() {
             return None;
         }
-        let start = self
-            .0
-            .contents()
-            .cast::<u8>()
-            .as_ptr()
-            .wrapping_add(range.start);
+        let start = self.0.contents().cast::<u8>().as_ptr().wrapping_add(range.start);
         NonNull::new(std::ptr::slice_from_raw_parts_mut(start, range.len()))
     }
 
     /// Tells Metal the host wrote `range` of this managed buffer.
     pub(crate) fn did_modify_range(&self, range: Range<usize>) {
-        self.0
-            .didModifyRange(NSRange::new(range.start, range.len()));
+        self.0.didModifyRange(NSRange::new(range.start, range.len()));
     }
 
     /// The buffer as an argument to an encoder command or a pass-descriptor setter, the only
@@ -249,10 +234,7 @@ unsafe impl Sync for MetalTexture {}
 
 impl MetalTexture {
     /// Wraps a texture this thread just created or took from a drawable, labeling it first.
-    pub(crate) fn new(
-        value: Retained<ProtocolObject<dyn MTLTexture>>,
-        label: Option<&str>,
-    ) -> Self {
+    pub(crate) fn new(value: Retained<ProtocolObject<dyn MTLTexture>>, label: Option<&str>) -> Self {
         if let Some(label) = label {
             value.setLabel(Some(&NSString::from_str(label)));
         }

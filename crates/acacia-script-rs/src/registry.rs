@@ -40,8 +40,7 @@ use acacia_binary::Value;
 use acacia_ecs::{Access, ComponentTypeId};
 use {
     acacia_script_fields::{
-        ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape,
-        ScriptReferenceValueShape,
+        ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape, ScriptReferenceValueShape,
     },
     acacia_scripting_core::{CallbackMask, ScriptTypeId},
 };
@@ -50,8 +49,8 @@ use crate::access::{AccessAxis, EventAccessRegistry, ResourceAccessRegistry};
 use crate::identity::ScriptName;
 use crate::mask::Callback;
 use crate::registry::records::{
-    CallbackThunk, ConstructThunk, DeserializeThunk, FieldContainer, FieldKind, RegisterColumnFn,
-    ScriptPresentation, ScriptRecord,
+    CallbackThunk, ConstructThunk, DeserializeThunk, FieldContainer, FieldKind, RegisterColumnFn, ScriptPresentation,
+    ScriptRecord,
 };
 
 mod data_registry;
@@ -180,13 +179,7 @@ impl ForeignClaimTable {
     pub fn claim_csharp(&mut self, name: impl Into<String>) {
         let name = name.into();
         let id = ScriptTypeId::from_name(&name);
-        self.by_id.insert(
-            id,
-            ForeignClaim {
-                name,
-                language: "C#",
-            },
-        );
+        self.by_id.insert(id, ForeignClaim { name, language: "C#" });
     }
 
     /// Number of claimed ids.
@@ -336,9 +329,7 @@ impl ScriptTypeEntry {
     }
 
     pub fn has_method(&self, method: &str) -> bool {
-        self.methods
-            .binary_search_by(|name| name.as_str().cmp(method))
-            .is_ok()
+        self.methods.binary_search_by(|name| name.as_str().cmp(method)).is_ok()
     }
 
     pub fn method_thunk(&self) -> Option<crate::methods::MethodThunk> {
@@ -524,8 +515,7 @@ impl NativeScriptRegistry {
                 })
                 .collect();
             references.register_former_keys(script.name().as_str(), renamed);
-            references
-                .register_former_script_names(script.name().as_str(), script.former_names.clone());
+            references.register_former_script_names(script.name().as_str(), script.former_names.clone());
         }
         Ok(references)
     }
@@ -570,11 +560,7 @@ impl NativeScriptRegistry {
     /// [`crate::access::resolve_script_access`] once it has validated and mapped
     /// the script's declared name lists. Errors if no script with `script` is
     /// registered.
-    pub(crate) fn assign_resolved_access(
-        &mut self,
-        script: ScriptTypeId,
-        access: Access,
-    ) -> Result<(), RegistryError> {
+    pub(crate) fn assign_resolved_access(&mut self, script: ScriptTypeId, access: Access) -> Result<(), RegistryError> {
         match self.by_id.get_mut(&script) {
             Some(entry) => {
                 entry.resolved_access = Some(access);
@@ -599,9 +585,7 @@ pub(crate) fn node_ref_field(
     let direct = ScriptReferenceValueShape::Direct;
     let shape = match container {
         FieldContainer::Single if node_ref => ScriptReferenceFieldShape::Value(direct),
-        FieldContainer::List | FieldContainer::Set if node_ref => {
-            ScriptReferenceFieldShape::Sequence(direct)
-        }
+        FieldContainer::List | FieldContainer::Set if node_ref => ScriptReferenceFieldShape::Sequence(direct),
         FieldContainer::Dictionary if map_value_node_ref => ScriptReferenceFieldShape::Dictionary {
             key: None,
             value: Some(direct),

@@ -5,10 +5,7 @@ use crate::snapshot::FrameInput;
 /// Where a raw event's value came from, named by its control's path.
 fn raw_event_location(event: &RawInputEvent, interner: &ControlPathInterner) -> InputValueLocation {
     InputValueLocation::RawEvent {
-        control_path: interner
-            .resolve(event.control.0)
-            .unwrap_or_default()
-            .to_owned(),
+        control_path: interner.resolve(event.control.0).unwrap_or_default().to_owned(),
     }
 }
 
@@ -34,13 +31,8 @@ fn is_finite(value: &ActionValue) -> bool {
         ActionValue::Vector2(value) => value.iter().all(|v| v.is_finite()),
         ActionValue::Vector3(value) => value.iter().all(|v| v.is_finite()),
         ActionValue::Quaternion(value) => value.iter().all(|v| v.is_finite()),
-        ActionValue::Pose { position, rotation } => position
-            .iter()
-            .chain(rotation.iter())
-            .all(|v| v.is_finite()),
-        ActionValue::Custom {
-            actuation_amount, ..
-        } => actuation_amount.is_finite(),
+        ActionValue::Pose { position, rotation } => position.iter().chain(rotation.iter()).all(|v| v.is_finite()),
+        ActionValue::Custom { actuation_amount, .. } => actuation_amount.is_finite(),
     }
 }
 
@@ -87,10 +79,7 @@ pub(super) fn validate_raw_event_value(
 }
 
 #[cfg(feature = "action-maps")]
-pub(super) fn validate_frame_input(
-    action_maps: &ActionMapSet,
-    frame_input: &FrameInput,
-) -> Result<(), InputPollError> {
+pub(super) fn validate_frame_input(action_maps: &ActionMapSet, frame_input: &FrameInput) -> Result<(), InputPollError> {
     for state in frame_input.actions.iter().chain(&frame_input.actuated) {
         validate_frame_action(action_maps, state)?;
     }
@@ -168,10 +157,7 @@ pub(super) fn validate_custom_value(
 }
 
 #[cfg(feature = "action-maps")]
-pub(super) fn action_value_type(
-    action_maps: &ActionMapSet,
-    value: &ActionValue,
-) -> ActionValueType {
+pub(super) fn action_value_type(action_maps: &ActionMapSet, value: &ActionValue) -> ActionValueType {
     match value {
         ActionValue::None => ActionValueType::None,
         ActionValue::Bool(_) => ActionValueType::Button,
@@ -194,11 +180,7 @@ pub(super) fn normalize_frame_input(action_maps: &ActionMapSet, frame_input: &mu
         .retain(|action| action_maps.action_value_type(*action).is_some());
     frame_input.delta_actions.sort_by_key(|action| action.0);
     frame_input.delta_actions.dedup();
-    for state in frame_input
-        .actions
-        .iter_mut()
-        .chain(&mut frame_input.actuated)
-    {
+    for state in frame_input.actions.iter_mut().chain(&mut frame_input.actuated) {
         state.value = action_maps.normalize_action_value(std::mem::take(&mut state.value));
     }
     frame_input.actuated.retain(|state| state.value.as_bool());

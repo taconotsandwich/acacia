@@ -15,11 +15,7 @@ struct ReplayFromFixed {
 }
 
 impl ScriptTest for ReplayFromFixed {
-    fn resume(
-        &mut self,
-        _cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, _cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         self.state += 1;
         match self.state {
             1 => Ok(TestStep::WaitFixedTicks(1)),
@@ -52,11 +48,7 @@ impl ScriptTest for ReplayFromFixed {
         }
     }
 
-    fn after_each(
-        &mut self,
-        _cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<(), TestFailure> {
+    fn after_each(&mut self, _cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
         test.input.release_all();
         Ok(())
     }
@@ -159,11 +151,7 @@ fn recording_preserves_offsets_and_rejects_mismatch_without_input() {
     let recording = context.input.end_record().unwrap();
     assert_eq!(recording.duration_frames, 2);
     assert_eq!(
-        recording
-            .commands
-            .iter()
-            .map(|entry| entry.frame)
-            .collect::<Vec<_>>(),
+        recording.commands.iter().map(|entry| entry.frame).collect::<Vec<_>>(),
         [0, 1]
     );
     context.drain_commands();

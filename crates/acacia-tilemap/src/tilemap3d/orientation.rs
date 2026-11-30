@@ -162,9 +162,7 @@ impl CellOrientation {
     pub fn rotate(self, offset: IVec3) -> IVec3 {
         let v = offset.to_array();
         let rows = self.rows();
-        IVec3::from_array(
-            rows.map(|row| (0..3).fold(0i32, |sum, c| sum.wrapping_add(row[c].wrapping_mul(v[c])))),
-        )
+        IVec3::from_array(rows.map(|row| (0..3).fold(0i32, |sum, c| sum.wrapping_add(row[c].wrapping_mul(v[c])))))
     }
 
     /// The orientation that undoes this one.
@@ -221,9 +219,7 @@ impl Mul for CellOrientation {
 
     fn mul(self, rhs: Self) -> Self {
         let (a, b) = (self.rows(), rhs.rows());
-        let product = std::array::from_fn(|r| {
-            std::array::from_fn(|c| (0..3).map(|k| a[r][k] * b[k][c]).sum())
-        });
+        let product = std::array::from_fn(|r| std::array::from_fn(|c| (0..3).map(|k| a[r][k] * b[k][c]).sum()));
         Self::from_rows(product).expect("the orientations are closed under composition")
     }
 }

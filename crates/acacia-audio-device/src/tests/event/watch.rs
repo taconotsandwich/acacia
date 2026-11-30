@@ -3,8 +3,7 @@ use acacia_app::App;
 use acacia_audio_clock::DspClock;
 use acacia_audio_io::input::session::SessionState;
 use acacia_audio_io::{
-    AudioDeviceInfo, AudioDeviceKind, AudioDevices, AudioInput, AudioInputMonitorOptions,
-    AudioInputSession,
+    AudioDeviceInfo, AudioDeviceKind, AudioDevices, AudioInput, AudioInputMonitorOptions, AudioInputSession,
 };
 use acacia_audio_mixer::input::ring::{CaptureReader, CaptureWriter, capture_ring};
 use acacia_audio_mixer::input::types::AudioInputFormat;
@@ -15,11 +14,7 @@ use std::sync::Arc;
 fn clock(sample_rate: u32) -> Arc<DspClock> {
     Arc::new(DspClock::new(sample_rate))
 }
-fn ring(
-    capacity_frames: usize,
-    channels: usize,
-    clock: &Arc<DspClock>,
-) -> (CaptureWriter, CaptureReader) {
+fn ring(capacity_frames: usize, channels: usize, clock: &Arc<DspClock>) -> (CaptureWriter, CaptureReader) {
     capture_ring(
         capacity_frames,
         channels,
@@ -29,12 +24,7 @@ fn ring(
     )
     .unwrap()
 }
-fn format(
-    device_sample_rate: u32,
-    device_channels: u16,
-    sample_rate: u32,
-    channels: u16,
-) -> AudioInputFormat {
+fn format(device_sample_rate: u32, device_channels: u16, sample_rate: u32, channels: u16) -> AudioInputFormat {
     AudioInputFormat {
         buffering: Default::default(),
         device_id: "test:mic".into(),
@@ -102,23 +92,13 @@ fn independent_sessions_keep_reads_positions_and_lost_notices_separate() {
         .iter()
         .cloned()
         .collect();
-    assert_eq!(
-        notices,
-        [AudioNotice::InputDeviceLost { session: left.id() }]
-    );
+    assert_eq!(notices, [AudioNotice::InputDeviceLost { session: left.id() }]);
     assert!(!left.is_capturing());
     assert!(right.is_capturing());
     assert_eq!(right.error(), None);
     app.update();
     app.world.swap_events();
-    assert_eq!(
-        app.world
-            .read_events::<AudioNotice>()
-            .unwrap()
-            .iter()
-            .count(),
-        0
-    );
+    assert_eq!(app.world.read_events::<AudioNotice>().unwrap().iter().count(), 0);
 }
 
 #[test]
@@ -148,14 +128,7 @@ fn a_dropped_monitor_session_keeps_retired_pcm_off_the_audio_thread() {
     engine.drain_reclaims();
     let mut app = watched(input);
     app.update();
-    assert!(
-        app.world
-            .resource::<AudioInput>()
-            .retired
-            .lock()
-            .unwrap()
-            .is_empty()
-    );
+    assert!(app.world.resource::<AudioInput>().retired.lock().unwrap().is_empty());
 }
 
 #[test]

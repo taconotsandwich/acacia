@@ -11,14 +11,7 @@ fn schema() -> MotionFeatureSchema {
         vec![BoneTransform::IDENTITY],
         vec![Mat4::IDENTITY],
     );
-    MotionFeatureSchema::new(
-        AssetId::NIL,
-        &skeleton,
-        vec![0],
-        vec![0.5],
-        FeatureWeights::default(),
-    )
-    .unwrap()
+    MotionFeatureSchema::new(AssetId::NIL, &skeleton, vec![0], vec![0.5], FeatureWeights::default()).unwrap()
 }
 
 fn one_frame() -> MotionDatabase {
@@ -99,10 +92,7 @@ fn inconsistent_databases_are_rejected_at_load() {
             |db| db.features[3] = f32::INFINITY,
             "sample rate, frame times and features must be finite",
         ),
-        (
-            |db| db.clip_indices[0] = 1,
-            "a frame references a missing clip",
-        ),
+        (|db| db.clip_indices[0] = 1, "a frame references a missing clip"),
     ];
     for (mutate, reason) in mutations {
         let mut db = one_frame();
@@ -153,8 +143,7 @@ fn old_layouts_and_versions_ask_for_a_rebake() {
     ] {
         let error = load_error(&bytes);
         assert!(
-            error.contains(MotionDatabase::TYPE_NAME)
-                && error.contains("re-bake the motion database"),
+            error.contains(MotionDatabase::TYPE_NAME) && error.contains("re-bake the motion database"),
             "{error}"
         );
     }

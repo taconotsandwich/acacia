@@ -27,9 +27,8 @@ fn project_window_child_process_fixture() {
     let Some(ready_path) = std::env::var_os("ACACIA_PROJECT_WINDOW_CHILD_READY") else {
         return;
     };
-    let release_path = PathBuf::from(
-        std::env::var_os("ACACIA_PROJECT_WINDOW_CHILD_RELEASE").expect("child release path"),
-    );
+    let release_path =
+        PathBuf::from(std::env::var_os("ACACIA_PROJECT_WINDOW_CHILD_RELEASE").expect("child release path"));
     std::fs::write(ready_path, []).expect("signal child ready");
     let deadline = Instant::now() + Duration::from_secs(10);
     while !release_path.is_file() && Instant::now() < deadline {
@@ -75,17 +74,13 @@ fn child_reaping_preserves_a_live_sibling_then_reaps_it_after_exit() {
 
 #[test]
 fn project_command_targets_the_bound_editor_and_selected_project() {
-    let coordinator =
-        ProjectWindowCoordinator::new(PathBuf::from("/opt/acacia/bin/acacia-editor-app"));
+    let coordinator = ProjectWindowCoordinator::new(PathBuf::from("/opt/acacia/bin/acacia-editor-app"));
     let project = Path::new("/work/games/forest");
 
     let command = coordinator.command_for_project(project);
     let environment = command_environment(&command);
 
-    assert_eq!(
-        command.get_program(),
-        OsStr::new("/opt/acacia/bin/acacia-editor-app")
-    );
+    assert_eq!(command.get_program(), OsStr::new("/opt/acacia/bin/acacia-editor-app"));
     assert_eq!(command.get_args().count(), 0);
     assert_eq!(
         environment.get(OsStr::new("ACACIA_EDITOR_PROJECT")),
@@ -153,10 +148,7 @@ fn create_distinguishes_a_post_scaffold_spawn_failure() {
     assert_eq!(source.kind(), std::io::ErrorKind::NotFound);
     let canonical_project = project.canonicalize().expect("scaffolded project path");
     assert_eq!(
-        result
-            .project
-            .as_ref()
-            .map(|entry| PathBuf::from(&entry.path)),
+        result.project.as_ref().map(|entry| PathBuf::from(&entry.path)),
         Some(canonical_project)
     );
     assert!(project.join("acacia.toml").is_file());
@@ -170,11 +162,7 @@ fn host_open_requires_the_canonical_path_argument() {
     let mut session = isolated_session(&temp);
     let request = EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT);
 
-    let response = coordinator.dispatch_host_route(
-        LauncherRoute::LauncherLauncherOpenProject,
-        &mut session,
-        &request,
-    );
+    let response = coordinator.dispatch_host_route(LauncherRoute::LauncherLauncherOpenProject, &mut session, &request);
 
     assert_eq!(
         response.error.as_ref().map(|error| &error.kind),
@@ -191,8 +179,7 @@ fn host_open_keeps_the_visible_session_on_its_current_project() {
     let root = temp.path().canonicalize().expect("canonical tempdir");
     let current_project = root.join("current-project");
     let candidate_project = root.join("candidate-project");
-    let (session, _) =
-        EditorSession::create_project(&current_project, None).expect("create current project");
+    let (session, _) = EditorSession::create_project(&current_project, None).expect("create current project");
     let mut session = session.with_launcher(LauncherService::with_recents_path(
         temp.path().join("recent-projects.toml"),
     ));
@@ -201,11 +188,7 @@ fn host_open_keeps_the_visible_session_on_its_current_project() {
     let request = EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT)
         .with_argument("path", candidate_project.display().to_string().into());
 
-    let response = coordinator.dispatch_host_route(
-        LauncherRoute::LauncherLauncherOpenProject,
-        &mut session,
-        &request,
-    );
+    let response = coordinator.dispatch_host_route(LauncherRoute::LauncherLauncherOpenProject, &mut session, &request);
 
     assert_eq!(
         response.error.as_ref().map(|error| &error.kind),
@@ -222,20 +205,13 @@ fn host_create_parses_options_and_maps_spawn_failure_to_io() {
     let project_name = "remote-created";
     let options = EditorHostValue::Object(BTreeMap::from([
         ("name".to_string(), project_name.into()),
-        (
-            "location".to_string(),
-            temp.path().display().to_string().into(),
-        ),
+        ("location".to_string(), temp.path().display().to_string().into()),
         ("templateId".to_string(), "sample-core".into()),
     ]));
-    let request = EditorHostRequest::new(api::LAUNCHER_LAUNCHER_CREATE_PROJECT)
-        .with_argument("options", options);
+    let request = EditorHostRequest::new(api::LAUNCHER_LAUNCHER_CREATE_PROJECT).with_argument("options", options);
 
-    let response = coordinator.dispatch_host_route(
-        LauncherRoute::LauncherLauncherCreateProject,
-        &mut session,
-        &request,
-    );
+    let response =
+        coordinator.dispatch_host_route(LauncherRoute::LauncherLauncherCreateProject, &mut session, &request);
 
     assert_eq!(
         response.error.as_ref().map(|error| &error.kind),
@@ -284,15 +260,10 @@ fn host_success_values_keep_the_canonical_launcher_shapes() {
         panic!("create response must contain LauncherProjectResult");
     };
     assert_eq!(
-        create_result
-            .get("action")
-            .and_then(EditorHostValue::as_str),
+        create_result.get("action").and_then(EditorHostValue::as_str),
         Some("Created")
     );
-    assert!(matches!(
-        create_result.get("project"),
-        Some(EditorHostValue::Object(_))
-    ));
+    assert!(matches!(create_result.get("project"), Some(EditorHostValue::Object(_))));
     assert!(matches!(
         create_result.get("recentProjects"),
         Some(EditorHostValue::List(projects)) if projects.len() == 1

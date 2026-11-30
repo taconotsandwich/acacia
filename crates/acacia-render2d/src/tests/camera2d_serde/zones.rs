@@ -14,13 +14,7 @@ fn camera_zone_layers_default_to_all_and_round_trip() {
         &acacia_binary::Value::Table(acacia_binary::Table::new()),
     )
     .unwrap();
-    assert_eq!(
-        world
-            .get_component::<Camera2D>(omitted)
-            .unwrap()
-            .zone_layers,
-        u32::MAX
-    );
+    assert_eq!(world.get_component::<Camera2D>(omitted).unwrap().zone_layers, u32::MAX);
     let original = world.spawn();
     world.add_component(
         original,
@@ -34,10 +28,7 @@ fn camera_zone_layers_default_to_all_and_round_trip() {
         .unwrap();
     let loaded = world.spawn();
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
-    assert_eq!(
-        world.get_component::<Camera2D>(loaded).unwrap().zone_layers,
-        0b1010
-    );
+    assert_eq!(world.get_component::<Camera2D>(loaded).unwrap().zone_layers, 0b1010);
 }
 
 #[test]

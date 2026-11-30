@@ -30,10 +30,7 @@ pub(super) fn reorder_children(
     for (order, child) in children.iter().enumerate() {
         let node = require_node_mut(graph, *child)?;
         if node.parent != Some(parent) {
-            return Err(GraphCommandError::NotAChild {
-                parent,
-                node: *child,
-            });
+            return Err(GraphCommandError::NotAChild { parent, node: *child });
         }
         node.order = Some(order as i32);
     }

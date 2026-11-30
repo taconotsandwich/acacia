@@ -41,19 +41,15 @@ impl TimestampOrdering {
         device: &ProtocolObject<dyn MTLDevice>,
         command_buffer: &ProtocolObject<dyn MTLCommandBuffer>,
     ) -> RhiResult<()> {
-        let value = self
-            .value
-            .checked_add(1)
-            .ok_or(RhiError::ResourceExhausted {
-                reason: "Metal timestamp ordering value space is exhausted".into(),
-            })?;
+        let value = self.value.checked_add(1).ok_or(RhiError::ResourceExhausted {
+            reason: "Metal timestamp ordering value space is exhausted".into(),
+        })?;
         if self.event.is_none() {
-            self.event = Some(device.newSharedEvent().ok_or_else(|| {
-                backend_error(
-                    "timestamp_ordering",
-                    "Metal did not allocate an ordering event",
-                )
-            })?);
+            self.event = Some(
+                device
+                    .newSharedEvent()
+                    .ok_or_else(|| backend_error("timestamp_ordering", "Metal did not allocate an ordering event"))?,
+            );
         }
         let event = self.event.as_ref().expect("ordering event was allocated");
         let native = ProtocolObject::<dyn MTLEvent>::from_ref(&**event);

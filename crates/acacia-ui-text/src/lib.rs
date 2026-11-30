@@ -26,11 +26,10 @@ pub use decoration::DecorationRun;
 pub use direction::Direction;
 pub use edit::{CaretRect, SelectionRect, TextAffinity, TextHit};
 pub use editing::{
-    ClipboardAction, ClipboardEdit, HistoryStep, TEXT_UNDO_DEPTH, TextComposition, TextEditHistory,
-    TextEditKeys, TextEditKind, TextEditSnapshot, TextFieldChange, TextFieldOp, TextFieldPolicy,
-    TextFieldState, TextInputFilter, TextSelection, accepted_paste, apply_clipboard_action,
-    apply_text_edit, clamp_grapheme_boundary, mask_text, masked_offset, numeric_draft,
-    placeholder_display, unmasked_offset,
+    ClipboardAction, ClipboardEdit, HistoryStep, TEXT_UNDO_DEPTH, TextComposition, TextEditHistory, TextEditKeys,
+    TextEditKind, TextEditSnapshot, TextFieldChange, TextFieldOp, TextFieldPolicy, TextFieldState, TextInputFilter,
+    TextSelection, accepted_paste, apply_clipboard_action, apply_text_edit, clamp_grapheme_boundary, mask_text,
+    masked_offset, numeric_draft, placeholder_display, unmasked_offset,
 };
 pub use ellipsis::LineOverflow;
 pub use error::TextError;

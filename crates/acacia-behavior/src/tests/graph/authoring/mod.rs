@@ -9,18 +9,16 @@ use acacia_binary::binary_value;
 use acacia_binary::value::Value;
 use acacia_core::AssetId;
 use acacia_graph::{
-    DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext,
-    GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDiagnostic, GraphDocument,
-    GraphEdge, GraphElementId, GraphEndpoint, GraphId, GraphNode, GraphSchema, GraphSchemaProvider,
-    GraphTargetProfile, GraphValue, NodeId,
+    DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure,
+    GraphCompileOutput, GraphCompiler, GraphDiagnostic, GraphDocument, GraphEdge, GraphElementId, GraphEndpoint,
+    GraphId, GraphNode, GraphSchema, GraphSchemaProvider, GraphTargetProfile, GraphValue, NodeId,
 };
 use base64::Engine;
 
 use super::keys::key_ref;
 use super::{
     BEHAVIOR_GRAPH_DOMAIN_VERSION, BEHAVIOR_TASK_MANIFEST_FILE, BehaviorGraphCompiler,
-    BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema, BehaviorTaskCatalog,
-    behavior_graph_domain,
+    BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema, BehaviorTaskCatalog, behavior_graph_domain,
 };
 
 const MANIFEST: &str = r#"{
@@ -59,8 +57,7 @@ fn field(name: &str) -> String {
 
 fn load_manifest(text: &str) -> BehaviorTaskCatalog {
     let directory = tempfile::tempdir().expect("a temporary directory");
-    std::fs::write(directory.path().join(BEHAVIOR_TASK_MANIFEST_FILE), text)
-        .expect("the manifest is written");
+    std::fs::write(directory.path().join(BEHAVIOR_TASK_MANIFEST_FILE), text).expect("the manifest is written");
     BehaviorTaskCatalog::load(directory.path())
 }
 
@@ -78,11 +75,7 @@ impl Author {
     fn with_catalog(catalog: BehaviorTaskCatalog) -> Self {
         Self {
             schema: BehaviorGraphSchema::new(catalog).schema(),
-            document: GraphDocument::new(
-                GraphId::new(),
-                behavior_graph_domain(),
-                BEHAVIOR_GRAPH_DOMAIN_VERSION,
-            ),
+            document: GraphDocument::new(GraphId::new(), behavior_graph_domain(), BEHAVIOR_GRAPH_DOMAIN_VERSION),
         }
     }
 
@@ -131,9 +124,7 @@ impl Author {
     }
 
     fn set(&mut self, node: NodeId, key: &str, value: GraphValue) {
-        self.node_mut(node)
-            .properties
-            .insert(key_ref(key).key, value);
+        self.node_mut(node).properties.insert(key_ref(key).key, value);
     }
 
     fn transition(&mut self, from: NodeId, to: NodeId) -> EdgeId {
@@ -213,10 +204,7 @@ impl GraphAssetResolver for KnownAssets {
 fn compile_with(
     document: &GraphDocument,
     assets: &[AssetId],
-) -> (
-    Result<GraphCompileOutput, GraphCompileFailure>,
-    Vec<AssetId>,
-) {
+) -> (Result<GraphCompileOutput, GraphCompileFailure>, Vec<AssetId>) {
     let target = GraphTargetProfile::default();
     let mut resolver = KnownAssets(assets.to_vec());
     let mut context = GraphCompileContext::new(&target, &mut resolver);

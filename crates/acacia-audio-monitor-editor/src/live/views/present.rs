@@ -87,11 +87,7 @@ impl Shown {
 
     /// Bring the bindings up to date. A remounted document holds nothing, so it
     /// gets everything again; before one mounts there is nothing to write.
-    pub fn write(
-        &mut self,
-        ui: &UiPresentation,
-        values: &[(&'static str, &str)],
-    ) -> Result<(), String> {
+    pub fn write(&mut self, ui: &UiPresentation, values: &[(&'static str, &str)]) -> Result<(), String> {
         let Some(document) = ui.document_instance()? else {
             return Ok(());
         };

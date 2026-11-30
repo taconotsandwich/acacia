@@ -5,10 +5,7 @@ use std::sync::Arc;
 pub trait DeadlineSink: Send + Sync {
     fn memory(&self) -> &acacia_audio_core::AudioMemory;
 
-    fn publish_deadline_update(
-        &self,
-        update: DeadlineUpdate,
-    ) -> Result<(), acacia_audio_core::AudioError>;
+    fn publish_deadline_update(&self, update: DeadlineUpdate) -> Result<(), acacia_audio_core::AudioError>;
 }
 
 pub trait ScheduleHost {
@@ -27,10 +24,7 @@ pub trait SpatializerHost<Id, Processor> {
         Self: 'a;
 
     fn memory(&self) -> acacia_audio_core::AudioMemory;
-    fn validate_native_spatializer_name(
-        &self,
-        name: &str,
-    ) -> Result<(), acacia_audio_core::AudioError>;
+    fn validate_native_spatializer_name(&self, name: &str) -> Result<(), acacia_audio_core::AudioError>;
     fn prepare_native_spatializers(
         &mut self,
         count: usize,

@@ -37,8 +37,7 @@ fn an_ancestor_hears_only_the_events_it_named() {
 
 #[test]
 fn listeners_are_reached_nearest_first() {
-    let (mut world, [outer, middle, inner]) =
-        nested([r#"data-on="click""#, r#"data-on="hover click""#, ""]);
+    let (mut world, [outer, middle, inner]) = nested([r#"data-on="click""#, r#"data-on="hover click""#, ""]);
 
     let nodes: Vec<_> = click(&mut world, UiEventId::Click)
         .into_iter()
@@ -50,8 +49,7 @@ fn listeners_are_reached_nearest_first() {
 
 #[test]
 pub(crate) fn an_element_an_event_stops_at_hears_it_and_ends_the_way_up() {
-    crate::test_support::event_delivery::an_element_an_event_stops_at_hears_it_and_ends_the_way_up(
-    );
+    crate::test_support::event_delivery::an_element_an_event_stops_at_hears_it_and_ends_the_way_up();
 }
 
 #[test]

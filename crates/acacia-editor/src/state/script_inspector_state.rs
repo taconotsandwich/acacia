@@ -7,15 +7,13 @@ use super::FieldHints;
 use super::component_inspector_state::append_table_fields;
 use super::component_tables::seed_script_table;
 use super::field_display::{
-    format_component_field, format_component_value, raw_number_field, raw_number_value,
-    scalar_value_string,
+    format_component_field, format_component_value, raw_number_field, raw_number_value, scalar_value_string,
 };
 use super::field_path::{field_path_value, parse_field_path};
 use super::inspector::InspectorField;
 use super::inspector_rows::{raw_script_field_rows, script_header_row, script_notice_row};
 use super::reference_field_commands::{
-    EditorReferenceRole, reference_role_display, reference_role_option_values,
-    reference_role_variants,
+    EditorReferenceRole, reference_role_display, reference_role_option_values, reference_role_variants,
 };
 use super::script_field_defaults::{script_field_value, stored_script_field};
 use super::{
@@ -52,10 +50,7 @@ impl EditorState {
             // Defensive: a non-table script value should not occur, but keep it
             // visible as a read-only row rather than dropping it.
             let Some(table) = script_value.as_table() else {
-                fields.push(script_header_row(
-                    script_name,
-                    scalar_value_string(script_value),
-                ));
+                fields.push(script_header_row(script_name, scalar_value_string(script_value)));
                 continue;
             };
 
@@ -63,12 +58,7 @@ impl EditorState {
 
             match self.find_script_behavior(script_name) {
                 Some(behavior) => {
-                    fields.extend(self.descriptor_script_field_rows(
-                        node,
-                        script_name,
-                        behavior,
-                        table,
-                    ));
+                    fields.extend(self.descriptor_script_field_rows(node, script_name, behavior, table));
                 }
                 None => {
                     // No manifest entry — surface a non-blocking notice so the
@@ -100,10 +90,7 @@ impl EditorState {
             .scripts
             .entry(script.to_string())
             .or_insert_with(|| acacia_binary::Value::Table(defaults));
-        let table = baseline
-            .scripts
-            .get(script)
-            .and_then(acacia_binary::Value::as_table);
+        let table = baseline.scripts.get(script).and_then(acacia_binary::Value::as_table);
         let Some(table) = table else {
             return;
         };
@@ -111,33 +98,18 @@ impl EditorState {
             Some(behavior) => self.descriptor_script_field_rows(&baseline, script, behavior, table),
             None => raw_script_field_rows(script, table),
         };
-        let current = node
-            .scripts
-            .get(script)
-            .and_then(acacia_binary::Value::as_table);
+        let current = node.scripts.get(script).and_then(acacia_binary::Value::as_table);
         for row in rows.iter_mut().filter(|row| !row.field_key.is_empty()) {
-            let source_row = original
-                .iter()
-                .find(|source| source.field_key == row.field_key);
-            let stored = parse_field_path(&row.field_key).and_then(|path| {
-                Some((
-                    field_path_value(current?, &path)?,
-                    field_path_value(table, &path)?,
-                ))
-            });
+            let source_row = original.iter().find(|source| source.field_key == row.field_key);
+            let stored = parse_field_path(&row.field_key)
+                .and_then(|path| Some((field_path_value(current?, &path)?, field_path_value(table, &path)?)));
             row.is_overridden |= stored.map_or_else(
-                || {
-                    source_row.is_none_or(|source| {
-                        row.value != source.value || row.raw_value != source.raw_value
-                    })
-                },
+                || source_row.is_none_or(|source| row.value != source.value || row.raw_value != source.raw_value),
                 |(current, source)| current != source,
             );
-            row.revert_value = row.is_overridden.then(|| {
-                source_row
-                    .map(|source| source.value.clone())
-                    .unwrap_or_default()
-            });
+            row.revert_value = row
+                .is_overridden
+                .then(|| source_row.map(|source| source.value.clone()).unwrap_or_default());
         }
     }
 
@@ -156,12 +128,8 @@ impl EditorState {
         table: &acacia_binary::Table,
     ) -> Vec<InspectorField> {
         let mut rows = Vec::new();
-        let reference_roles = self
-            .script_reference_roles(node, script_name)
-            .unwrap_or_default();
-        let reference_collection_paths = self
-            .script_reference_collection_paths(script_name)
-            .unwrap_or_default();
+        let reference_roles = self.script_reference_roles(node, script_name).unwrap_or_default();
+        let reference_collection_paths = self.script_reference_collection_paths(script_name).unwrap_or_default();
         let baseline_reference_roles = self
             .expansion
             .get(&node.id)
@@ -169,26 +137,17 @@ impl EditorState {
                 let mut baseline = node.clone();
                 baseline.scripts = meta.source_baseline_scripts.clone();
                 baseline.refs = meta.source_baseline_refs.clone();
-                self.script_reference_roles(&baseline, script_name)
-                    .unwrap_or_default()
+                self.script_reference_roles(&baseline, script_name).unwrap_or_default()
             })
             .unwrap_or_default();
         let shown = ordered(behavior.editor_visible_fields());
         for field in shown.iter().copied() {
             let effective = script_field_value(field, stored_script_field(table, field));
             let stored = Some(&effective);
-            let value = reference_picker_display(
-                &field.ty,
-                &node.refs,
-                stored,
-                field.default_value.as_ref(),
-            )
-            .unwrap_or_else(|| {
-                format_component_field(&field.ty, stored, field.default_value.as_ref())
-            });
+            let value = reference_picker_display(&field.ty, &node.refs, stored, field.default_value.as_ref())
+                .unwrap_or_else(|| format_component_field(&field.ty, stored, field.default_value.as_ref()));
             let name = field_label(field);
-            let (editor_kind, mut enum_variants, editable) =
-                editor_kind_for_descriptor_field(field);
+            let (editor_kind, mut enum_variants, editable) = editor_kind_for_descriptor_field(field);
             // A C# `[Flags]` script field shares the layer-mask checklist: its
             // resolved layer names (authored slots first, attribute names next,
             // `Layer N` fallback) go in `enum_variants` like a component mask.
@@ -210,9 +169,7 @@ impl EditorState {
                     collection_counts.entry(path.clone()).or_insert(0);
                 }
                 if let FieldType::Array { .. } = &field.ty {
-                    let count = stored
-                        .and_then(acacia_binary::Value::as_array)
-                        .map_or(0, Vec::len);
+                    let count = stored.and_then(acacia_binary::Value::as_array).map_or(0, Vec::len);
                     rows.push(InspectorField {
                         group: script_name.to_string(),
                         name: name.to_string(),
@@ -284,8 +241,7 @@ impl EditorState {
                         option_values: reference_role_option_values(role),
                         is_script: true,
                         is_overridden,
-                        revert_value: baseline_role
-                            .map(|baseline| reference_role_display(baseline, baseline_refs)),
+                        revert_value: baseline_role.map(|baseline| reference_role_display(baseline, baseline_refs)),
                         array_index: reference_role_array_index(&role.path),
                         fixed_size: false,
                         asset_type: None,
@@ -413,15 +369,9 @@ fn script_reference_role_label(role: &EditorReferenceRole, root: &str, root_labe
     }
 }
 
-fn script_reference_entry_type(
-    refs: &acacia_node::SerializedReferenceTable,
-    rid: u64,
-) -> Option<u64> {
+fn script_reference_entry_type(refs: &acacia_node::SerializedReferenceTable, rid: u64) -> Option<u64> {
     (rid != 0)
-        .then(|| {
-            refs.get(rid)
-                .map(acacia_node::SerializedReferenceEntry::type_id)
-        })
+        .then(|| refs.get(rid).map(acacia_node::SerializedReferenceEntry::type_id))
         .flatten()
 }
 
@@ -437,11 +387,7 @@ fn reference_collection_counts(roles: &[&EditorReferenceRole]) -> BTreeMap<Strin
         let Some(open) = role.path.find('[') else {
             continue;
         };
-        let Some((index, _)) = role
-            .path
-            .get(open + 1..)
-            .and_then(|tail| tail.split_once(']'))
-        else {
+        let Some((index, _)) = role.path.get(open + 1..).and_then(|tail| tail.split_once(']')) else {
             continue;
         };
         let Ok(index) = index.parse::<usize>() else {

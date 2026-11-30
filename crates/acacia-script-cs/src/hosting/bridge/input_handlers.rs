@@ -51,8 +51,7 @@ fn read_snapshot(read: ReadInputHandlers) -> Result<Vec<InputHandlerInfo>, Strin
             "input handler snapshot length changed from {required} to {copied}"
         ));
     }
-    serde_json::from_slice(&bytes)
-        .map_err(|error| format!("invalid input handler snapshot: {error}"))
+    serde_json::from_slice(&bytes).map_err(|error| format!("invalid input handler snapshot: {error}"))
 }
 
 #[cfg(test)]

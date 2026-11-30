@@ -93,9 +93,7 @@ impl PendingReplyQueues {
                 .by_peer
                 .get_mut(&peer)
                 .expect("ready pending-reply peer disappeared");
-            queue
-                .pop_front()
-                .expect("ready pending-reply peer has no queued reply");
+            queue.pop_front().expect("ready pending-reply peer has no queued reply");
             queue.is_empty()
         };
         self.len -= 1;
@@ -178,18 +176,10 @@ pub(super) struct RuntimeResources {
 impl RuntimeResources {
     pub(super) fn take(world: &mut World) -> Option<Self> {
         let bridge = world.get_resource::<ReplicationBridgeSession>()?.clone();
-        let runtime = world
-            .remove_resource::<EcsIrRuntimeState>()
-            .unwrap_or_default();
-        let client = world
-            .remove_resource::<EcsIrClientReplication>()
-            .unwrap_or_default();
-        let server = world
-            .remove_resource::<EcsIrServerReplication>()
-            .unwrap_or_default();
-        let status = world
-            .remove_resource::<EcsIrReplicationStatus>()
-            .unwrap_or_default();
+        let runtime = world.remove_resource::<EcsIrRuntimeState>().unwrap_or_default();
+        let client = world.remove_resource::<EcsIrClientReplication>().unwrap_or_default();
+        let server = world.remove_resource::<EcsIrServerReplication>().unwrap_or_default();
+        let status = world.remove_resource::<EcsIrReplicationStatus>().unwrap_or_default();
         Some(Self {
             bridge,
             runtime,

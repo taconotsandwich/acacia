@@ -3,9 +3,9 @@ use std::{collections::BTreeMap, fmt};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    CatalogCompleteness, EvidenceDefinitionId, MutationId, NegativeControlId, Oracle, OracleClass,
-    OracleId, OracleIndependence, OracleStrength, Requirement, RequirementCriticality,
-    RequirementId, SourceAuthority, SourceDisposition, SourceUse, VerificationBoundary,
+    CatalogCompleteness, EvidenceDefinitionId, MutationId, NegativeControlId, Oracle, OracleClass, OracleId,
+    OracleIndependence, OracleStrength, Requirement, RequirementCriticality, RequirementId, SourceAuthority,
+    SourceDisposition, SourceUse, VerificationBoundary,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -73,9 +73,7 @@ impl ValidationCatalog {
     }
 
     pub fn requirement(&self, id: &RequirementId) -> Option<&Requirement> {
-        self.requirements
-            .iter()
-            .find(|requirement| requirement.id == *id)
+        self.requirements.iter().find(|requirement| requirement.id == *id)
     }
 }
 
@@ -92,11 +90,7 @@ impl CatalogValidationError {
 
 impl fmt::Display for CatalogValidationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "validation catalog contains {} issue(s)",
-            self.issues.len()
-        )
+        write!(formatter, "validation catalog contains {} issue(s)", self.issues.len())
     }
 }
 
@@ -240,9 +234,7 @@ fn validate_completeness(
             if rationale.trim().is_empty() {
                 issues.push(CatalogIssue::MissingPartialRationale);
             }
-            if omitted_scopes.is_empty()
-                || omitted_scopes.iter().any(|scope| scope.trim().is_empty())
-            {
+            if omitted_scopes.is_empty() || omitted_scopes.iter().any(|scope| scope.trim().is_empty()) {
                 issues.push(CatalogIssue::MissingOmittedScope);
             }
         }
@@ -273,8 +265,7 @@ fn validate_completeness(
             }
             for (id, count) in &inventory_counts {
                 if *count > 1 {
-                    issues
-                        .push(CatalogIssue::DuplicateInventoryRequirementId { id: (*id).clone() });
+                    issues.push(CatalogIssue::DuplicateInventoryRequirementId { id: (*id).clone() });
                 }
             }
 
@@ -284,27 +275,19 @@ fn validate_completeness(
                 .collect::<std::collections::BTreeSet<_>>();
             for id in inventory_counts.keys() {
                 if !requirement_ids.contains(id) {
-                    issues.push(CatalogIssue::InventoryRequirementMissingFromCatalog {
-                        id: (*id).clone(),
-                    });
+                    issues.push(CatalogIssue::InventoryRequirementMissingFromCatalog { id: (*id).clone() });
                 }
             }
             for id in requirement_ids {
                 if !inventory_counts.contains_key(id) {
-                    issues.push(CatalogIssue::CatalogRequirementMissingFromInventory {
-                        id: id.clone(),
-                    });
+                    issues.push(CatalogIssue::CatalogRequirementMissingFromInventory { id: id.clone() });
                 }
             }
         }
     }
 }
 
-fn validate_requirement(
-    requirement: &Requirement,
-    complete_catalog: bool,
-    issues: &mut Vec<CatalogIssue>,
-) {
+fn validate_requirement(requirement: &Requirement, complete_catalog: bool, issues: &mut Vec<CatalogIssue>) {
     if requirement.statement.trim().is_empty() {
         issues.push(CatalogIssue::MissingRequirementStatement {
             id: requirement.id.clone(),
@@ -331,18 +314,13 @@ fn validate_requirement(
                 });
             }
         }
-        if complete_catalog
-            && source.source_use == SourceUse::Normative
-            && !source.authority.is_trusted()
-        {
+        if complete_catalog && source.source_use == SourceUse::Normative && !source.authority.is_trusted() {
             issues.push(CatalogIssue::UntrustedNormativeRequirementSource {
                 id: requirement.id.clone(),
                 source_index,
             });
         }
-        if source.source_use == SourceUse::Normative
-            && source.disposition != SourceDisposition::Accepted
-        {
+        if source.source_use == SourceUse::Normative && source.disposition != SourceDisposition::Accepted {
             issues.push(CatalogIssue::NonacceptedNormativeRequirementSource {
                 id: requirement.id.clone(),
                 source_index,
@@ -357,11 +335,9 @@ fn validate_requirement(
                 && source.disposition == SourceDisposition::Accepted
         })
     {
-        issues.push(
-            CatalogIssue::CompleteRequirementLacksTrustedNormativeSource {
-                id: requirement.id.clone(),
-            },
-        );
+        issues.push(CatalogIssue::CompleteRequirementLacksTrustedNormativeSource {
+            id: requirement.id.clone(),
+        });
     }
 
     if requirement.oracles.is_empty() {
@@ -387,8 +363,7 @@ fn validate_requirement(
                 | OracleClass::RegressionSnapshot
         );
         if (weak_semantic_class && oracle.strength.qualifies_critical())
-            || (oracle.class == OracleClass::BoundedModelCheck
-                && oracle.strength != OracleStrength::Proof)
+            || (oracle.class == OracleClass::BoundedModelCheck && oracle.strength != OracleStrength::Proof)
         {
             issues.push(CatalogIssue::OracleStrengthContradictsClass {
                 id: requirement.id.clone(),
@@ -420,12 +395,7 @@ fn validate_requirement(
             id: requirement.id.clone(),
         });
     }
-    if complete_catalog
-        && !requirement
-            .evidence
-            .iter()
-            .any(|evidence| evidence.required)
-    {
+    if complete_catalog && !requirement.evidence.iter().any(|evidence| evidence.required) {
         issues.push(CatalogIssue::CompleteRequirementLacksRequiredEvidence {
             id: requirement.id.clone(),
         });
@@ -438,11 +408,7 @@ fn validate_requirement(
                 field: "environment",
             });
         }
-        if !requirement
-            .oracles
-            .iter()
-            .any(|oracle| oracle.id == evidence.oracle_id)
-        {
+        if !requirement.oracles.iter().any(|oracle| oracle.id == evidence.oracle_id) {
             issues.push(CatalogIssue::EvidenceReferencesUnknownOracle {
                 id: requirement.id.clone(),
                 evidence_id: evidence.id.clone(),
@@ -497,11 +463,7 @@ fn validate_requirement(
                 });
             }
         }
-        let Some(oracle) = requirement
-            .oracles
-            .iter()
-            .find(|oracle| oracle.id == control.oracle_id)
-        else {
+        let Some(oracle) = requirement.oracles.iter().find(|oracle| oracle.id == control.oracle_id) else {
             issues.push(CatalogIssue::NegativeControlReferencesUnknownOracle {
                 id: requirement.id.clone(),
                 control_id: control.id.clone(),
@@ -520,9 +482,7 @@ fn validate_requirement(
                 oracle_id: control.oracle_id.clone(),
             });
         }
-        if requirement.criticality == RequirementCriticality::Critical
-            && !oracle_qualifies_critical(oracle)
-        {
+        if requirement.criticality == RequirementCriticality::Critical && !oracle_qualifies_critical(oracle) {
             issues.push(CatalogIssue::CriticalNegativeControlUsesUnqualifiedOracle {
                 id: requirement.id.clone(),
                 control_id: control.id.clone(),

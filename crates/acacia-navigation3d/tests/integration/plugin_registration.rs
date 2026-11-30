@@ -9,9 +9,7 @@ use acacia_core::ComponentTypeId;
 use acacia_navigation::config::NavigationConfig;
 use acacia_navigation3d::config::NavigationConfig3D;
 use acacia_navigation3d::{Avoidance3D, NavigationWorld3D, OffMeshLink, OffMeshLinkTraversal};
-use acacia_navigation3d::{
-    NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationPlugin3D,
-};
+use acacia_navigation3d::{NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationPlugin3D};
 use acacia_node::{NodeComponentRegistry, NodePlugin};
 
 fn make_app() -> App {
@@ -46,16 +44,8 @@ fn plugin_registers_components() {
     let app = make_app();
     // Each of the four component types must be registered with the world's
     // component registry under the canonical name expected by the spec.
-    for name in [
-        "NavMeshSurface3D",
-        "NavMeshAgent3D",
-        "NavMeshObstacle3D",
-        "OffMeshLink",
-    ] {
-        assert!(
-            world_has_component(&app, name),
-            "component {name} should be registered"
-        );
+    for name in ["NavMeshSurface3D", "NavMeshAgent3D", "NavMeshObstacle3D", "OffMeshLink"] {
+        assert!(world_has_component(&app, name), "component {name} should be registered");
     }
 }
 
@@ -103,10 +93,7 @@ fn plugin_schedules_systems_in_order() {
 }
 
 fn world_has_component(app: &App, name: &str) -> bool {
-    app.world
-        .component_registry()
-        .iter()
-        .any(|info| info.name == name)
+    app.world.component_registry().iter().any(|info| info.name == name)
 }
 
 #[test]
@@ -138,12 +125,7 @@ fn plugin_registers_navigation_node_descriptors() {
     app.add_plugin(NodePlugin);
     app.add_plugin(NavigationPlugin3D);
     let registry = app.world.resource::<NodeComponentRegistry>();
-    for name in [
-        "NavMeshSurface3D",
-        "NavMeshAgent3D",
-        "NavMeshObstacle3D",
-        "OffMeshLink",
-    ] {
+    for name in ["NavMeshSurface3D", "NavMeshAgent3D", "NavMeshObstacle3D", "OffMeshLink"] {
         assert!(
             registry.get_by_name(name).is_some(),
             "node component {name} should be registered"

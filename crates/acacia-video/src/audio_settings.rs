@@ -46,11 +46,7 @@ impl VideoAudioSettings {
     }
 
     pub fn set_volume(&mut self, volume: f32) {
-        self.volume = if volume.is_finite() {
-            volume.max(0.0)
-        } else {
-            0.0
-        };
+        self.volume = if volume.is_finite() { volume.max(0.0) } else { 0.0 };
     }
 
     /// Whether the surface is silenced while still holding its voice.

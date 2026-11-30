@@ -1,6 +1,6 @@
 use acacia_gpu::{
-    AdapterInfo, Fact, FactQuality, GraphicsCapabilities, GraphicsLimits, GraphicsRuntimeInfo,
-    LinkedBackend, MemoryHeapInfo, QueueInfo, SelectionOutcome,
+    AdapterInfo, Fact, FactQuality, GraphicsCapabilities, GraphicsLimits, GraphicsRuntimeInfo, LinkedBackend,
+    MemoryHeapInfo, QueueInfo, SelectionOutcome,
 };
 use acacia_scripting_core::abi::{copy_exact, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -142,11 +142,7 @@ fn adapter_snapshot(adapter: &AdapterInfo) -> AdapterSnapshot<'_> {
         removable: fact_snapshot(&adapter.removable),
         headless: fact_snapshot(&adapter.headless),
         queues: adapter.queues.iter().map(queue_snapshot).collect(),
-        memory_heaps: adapter
-            .memory_heaps
-            .iter()
-            .map(memory_heap_snapshot)
-            .collect(),
+        memory_heaps: adapter.memory_heaps.iter().map(memory_heap_snapshot).collect(),
         capabilities: capability_snapshot(&adapter.capabilities),
     }
 }

@@ -100,10 +100,8 @@ impl Concurrency {
         let storage = cause
             .as_ref()
             .map(|cause| {
-                self.memory.reserve(
-                    acacia_audio_core::AudioMemoryCategory::Dsp,
-                    cause.name.len() as u64,
-                )
+                self.memory
+                    .reserve(acacia_audio_core::AudioMemoryCategory::Dsp, cause.name.len() as u64)
             })
             .transpose()?;
         let insertion = victims.prepare_insert(&id, &self.memory)?;
@@ -170,12 +168,7 @@ impl Concurrency {
         }
     }
 
-    pub fn reject(
-        &mut self,
-        id: ConcurrencyPlayback,
-        owner: u64,
-        rejection: Rejection<'_>,
-    ) -> AudioError {
+    pub fn reject(&mut self, id: ConcurrencyPlayback, owner: u64, rejection: Rejection<'_>) -> AudioError {
         self.rejected = self.rejected.saturating_add(1);
         self.decisions.push_concurrency(
             ConcurrencyDecision {

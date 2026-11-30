@@ -52,17 +52,8 @@ fn builtin_layouts_name_every_engine_control() {
     for control in GAMEPAD_BUTTONS.iter().chain(GAMEPAD_AXES) {
         assert!(gamepad.iter().any(|name| name == control), "{control}");
     }
-    for control in [
-        "LeftButton",
-        "RightButton",
-        "MiddleButton",
-        "Position",
-        "Delta",
-    ] {
-        assert!(
-            table.control(&format!("Mouse/{control}")).is_some(),
-            "{control}"
-        );
+    for control in ["LeftButton", "RightButton", "MiddleButton", "Position", "Delta"] {
+        assert!(table.control(&format!("Mouse/{control}")).is_some(), "{control}");
     }
     for finger in 0..crate::raw::touch::MAX_FINGERS {
         for control in ["Position", "Delta", "Pressure", "Radius", "Phase"] {
@@ -74,9 +65,7 @@ fn builtin_layouts_name_every_engine_control() {
 
 #[test]
 fn dualsense_layout_inherits_gamepad_controls_and_usages() {
-    let table = builtin_layouts()
-        .with([LayoutFile::parse(DUALSENSE).unwrap()])
-        .unwrap();
+    let table = builtin_layouts().with([LayoutFile::parse(DUALSENSE).unwrap()]).unwrap();
     let dualsense = table.get("DualSense").unwrap();
 
     assert_eq!(dualsense.base().map(|base| base.name()), Some("Gamepad"));
@@ -85,19 +74,10 @@ fn dualsense_layout_inherits_gamepad_controls_and_usages() {
     assert!(!table.is("Gamepad", "DualSense"));
     let south = dualsense.control("South").unwrap();
     assert_eq!(south.path(), "Gamepad/South");
-    assert_eq!(
-        dualsense.control("Touchpad").unwrap().path(),
-        "DualSense/Touchpad"
-    );
-    assert_eq!(
-        dualsense.controls().len(),
-        names(&table, "Gamepad").len() + 2
-    );
+    assert_eq!(dualsense.control("Touchpad").unwrap().path(), "DualSense/Touchpad");
+    assert_eq!(dualsense.controls().len(), names(&table, "Gamepad").len() + 2);
     assert_eq!(dualsense.usage("Submit").unwrap().path(), "Gamepad/South");
-    assert_eq!(
-        dualsense.usage("Menu").unwrap().path(),
-        "DualSense/TouchpadPress"
-    );
+    assert_eq!(dualsense.usage("Menu").unwrap().path(), "DualSense/TouchpadPress");
     assert_eq!(
         table.get("Gamepad").unwrap().usage("Menu").unwrap().path(),
         "Gamepad/Start"

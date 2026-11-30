@@ -60,13 +60,9 @@ impl Drop for CaptureDirectory {
     }
 }
 
-pub(super) fn output(
-    command: &mut Command,
-    label: &str,
-    timeout: Duration,
-) -> Result<Output, Error> {
-    let capture = CaptureDirectory::create()
-        .map_err(|error| Error::Run(format!("{label}: create output capture: {error}")))?;
+pub(super) fn output(command: &mut Command, label: &str, timeout: Duration) -> Result<Output, Error> {
+    let capture =
+        CaptureDirectory::create().map_err(|error| Error::Run(format!("{label}: create output capture: {error}")))?;
     let stdout = File::create(capture.path().join("stdout"))
         .map_err(|error| Error::Run(format!("{label}: create stdout capture: {error}")))?;
     let stderr = File::create(capture.path().join("stderr"))
@@ -117,8 +113,7 @@ pub(super) fn output(
 fn spawn_process_tree(command: &mut Command) -> Result<(Child, ProcessTree), Error> {
     // The supervisor suspends the root until a kill-on-close Job Object owns it,
     // closing the parent-exit race before Cargo or rustc can spawn descendants.
-    ProcessTree::spawn(command)
-        .map_err(|error| Error::Run(format!("could not spawn contained child: {error}")))
+    ProcessTree::spawn(command).map_err(|error| Error::Run(format!("could not spawn contained child: {error}")))
 }
 
 #[cfg(not(windows))]
@@ -156,9 +151,7 @@ fn terminate_process_tree(child: &mut Child, _process_tree: &ProcessTree) -> Str
         });
     let direct_kill_fallback = process_group_kill.is_err().then(|| child.kill());
     let reap = child.wait();
-    format!(
-        "process_group_kill={process_group_kill:?}; direct_kill_fallback={direct_kill_fallback:?}; reap={reap:?}"
-    )
+    format!("process_group_kill={process_group_kill:?}; direct_kill_fallback={direct_kill_fallback:?}; reap={reap:?}")
 }
 
 #[cfg(windows)]
@@ -242,26 +235,14 @@ fn terminate_process_tree(child: &mut Child, _process_tree: &ProcessTree) -> Str
     format!("direct_kill={direct_kill:?}; reap={reap:?}")
 }
 
-fn finished_output(
-    capture: &CaptureDirectory,
-    label: &str,
-    status: ExitStatus,
-) -> Result<Output, Error> {
+fn finished_output(capture: &CaptureDirectory, label: &str, status: ExitStatus) -> Result<Output, Error> {
     let (stdout, stderr) = capture
         .read()
         .map_err(|error| Error::Run(format!("{label}: read child output: {error}")))?;
-    Ok(Output {
-        status,
-        stdout,
-        stderr,
-    })
+    Ok(Output { status, stdout, stderr })
 }
 
-fn child_failure(
-    label: &str,
-    reason: &str,
-    captured: std::io::Result<(Vec<u8>, Vec<u8>)>,
-) -> String {
+fn child_failure(label: &str, reason: &str, captured: std::io::Result<(Vec<u8>, Vec<u8>)>) -> String {
     match captured {
         Ok((stdout, stderr)) => format!(
             "{label} {reason}\nstdout:\n{}\nstderr:\n{}",

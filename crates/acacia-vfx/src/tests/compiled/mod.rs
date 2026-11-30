@@ -1,8 +1,8 @@
 use super::*;
 
 use crate::effect::{
-    Burst, ColorModifier, DragModifier, GravityModifier, InheritVelocityModifier, InitialValues,
-    SizeModifier, TextureSheetModifier,
+    Burst, ColorModifier, DragModifier, GravityModifier, InheritVelocityModifier, InitialValues, SizeModifier,
+    TextureSheetModifier,
 };
 use crate::parameters::ParameterValue;
 use crate::random::particle_seed;
@@ -24,11 +24,7 @@ fn lut_rows_hit_curve_endpoints_and_interpolate_between_taps() {
     // Out-of-range and non-finite inputs clamp instead of reading past the row.
     assert_eq!(luts.sample(row, 7.0).x, 2.0);
     assert_eq!(luts.sample(row, f32::NAN).x, 0.0);
-    assert_eq!(
-        luts.sample(row + 1, 0.5),
-        Vec4::ZERO,
-        "a missing row reads zero"
-    );
+    assert_eq!(luts.sample(row + 1, 0.5), Vec4::ZERO, "a missing row reads zero");
     assert_eq!(luts.max_abs(row, 1), 2.0);
 }
 
@@ -47,18 +43,8 @@ fn range_values_are_a_pure_function_of_the_particle_seed() {
         assert_eq!(a, b, "a range does not depend on x");
         assert!((2.0..4.0).contains(&a), "{a}");
     }
-    let first = value.eval(
-        0.0,
-        ParticleRandom::new(particle_seed(7, 0)),
-        channel::SPEED,
-        ctx,
-    );
-    let other = value.eval(
-        0.0,
-        ParticleRandom::new(particle_seed(7, 1)),
-        channel::SPEED,
-        ctx,
-    );
+    let first = value.eval(0.0, ParticleRandom::new(particle_seed(7, 0)), channel::SPEED, ctx);
+    let other = value.eval(0.0, ParticleRandom::new(particle_seed(7, 1)), channel::SPEED, ctx);
     assert_ne!(first, other, "different particles draw different values");
 }
 
@@ -82,12 +68,7 @@ fn per_component_ranges_draw_each_component_independently() {
     let v = value.eval(0.0, ParticleRandom::new(99), 0x10, ctx);
     assert!(v.x != v.y || v.y != v.z, "{v}");
 
-    let uniform = CompiledValue::compile(
-        &ParticleValue::range(Vec3::ZERO, Vec3::ONE),
-        &mut luts,
-        &[],
-        Vec3::ZERO,
-    );
+    let uniform = CompiledValue::compile(&ParticleValue::range(Vec3::ZERO, Vec3::ONE), &mut luts, &[], Vec3::ZERO);
     let ctx = EvalContext {
         luts: &luts,
         parameters: &[],
@@ -120,19 +101,16 @@ fn bindings_read_their_parameter_slot_scaled_by_the_multiplier() {
     );
     let random = ParticleRandom::new(1);
     let defaults = compiled.default_parameters.clone();
-    let speed =
-        compiled
-            .initial
-            .speed
-            .eval(0.0, random, channel::SPEED, eval_ctx(&compiled, &defaults));
+    let speed = compiled
+        .initial
+        .speed
+        .eval(0.0, random, channel::SPEED, eval_ctx(&compiled, &defaults));
     assert_eq!(speed, 6.0);
     let overridden = [Vec4::ZERO, Vec4::new(5.0, 0.0, 0.0, 0.0)];
-    let speed = compiled.initial.speed.eval(
-        0.0,
-        random,
-        channel::SPEED,
-        eval_ctx(&compiled, &overridden),
-    );
+    let speed = compiled
+        .initial
+        .speed
+        .eval(0.0, random, channel::SPEED, eval_ctx(&compiled, &overridden));
     assert_eq!(speed, 10.0);
 }
 
@@ -232,24 +210,15 @@ fn bursts_sanitize_their_timing_and_probability() {
 fn world_queries_need_world_mode_and_something_that_reads_the_hits() {
     let mut effect = ParticleEffect::default();
     effect.collision.response = true;
-    assert!(
-        !CompiledEffect::compile(&effect).queries_world(),
-        "mode None"
-    );
+    assert!(!CompiledEffect::compile(&effect).queries_world(), "mode None");
     effect.collision.mode = CollisionMode::World;
     assert!(CompiledEffect::compile(&effect).queries_world());
     effect.collision.response = false;
-    assert!(
-        !CompiledEffect::compile(&effect).queries_world(),
-        "nothing reads hits"
-    );
+    assert!(!CompiledEffect::compile(&effect).queries_world(), "nothing reads hits");
     effect.events.collision = true;
     assert!(CompiledEffect::compile(&effect).queries_world());
     effect.collision.mode = CollisionMode::Depth;
-    assert!(
-        !CompiledEffect::compile(&effect).queries_world(),
-        "depth is GPU-only"
-    );
+    assert!(!CompiledEffect::compile(&effect).queries_world(), "depth is GPU-only");
 }
 
 #[test]
@@ -304,11 +273,7 @@ fn sheet_frames_wrap_inside_the_cycles_and_snap_only_at_the_end() {
     assert_eq!(sheet_frame(0.5, 2, 4), 0);
     assert_eq!(sheet_frame(0.49, 2, 4), 3);
     assert_eq!(sheet_frame(f32::NAN, 2, 4), 0);
-    assert_eq!(
-        sheet_frame(0.5, 0, 0),
-        0,
-        "degenerate sheets read cell zero"
-    );
+    assert_eq!(sheet_frame(0.5, 0, 0), 0, "degenerate sheets read cell zero");
 }
 
 #[test]

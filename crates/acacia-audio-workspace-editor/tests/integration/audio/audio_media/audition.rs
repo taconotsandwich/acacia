@@ -85,9 +85,7 @@ fn the_window_shows_the_open_clip_and_plays_it_only_when_asked() {
         })
         .unwrap();
     editor.settle("the window waiting for a clip", |editor| {
-        editor
-            .shown("audition-clip")
-            .contains("Asset Preview panel")
+        editor.shown("audition-clip").contains("Asset Preview panel")
     });
 
     let asset = select_new_clip(&mut editor);
@@ -108,28 +106,20 @@ fn the_window_shows_the_open_clip_and_plays_it_only_when_asked() {
         editor.shown("audition-position").starts_with("Playing")
     });
     let (_, counters) = opened(&editor);
-    assert_eq!(
-        (counters.voices, counters.auditions),
-        (1, 1),
-        "{counters:?}"
-    );
+    assert_eq!((counters.voices, counters.auditions), (1, 1), "{counters:?}");
     assert_eq!(counters.devices, 0, "{counters:?}");
 
     // The view belongs to the window: it changes the path and not the voice.
     let whole = bound(&editor, "audition-wave");
     editor.click("audition-zoom-in");
-    editor.settle("the view closer in", |editor| {
-        bound(editor, "audition-wave") != whole
-    });
+    editor.settle("the view closer in", |editor| bound(editor, "audition-wave") != whole);
     let closer = bound(&editor, "audition-wave");
     editor.click("audition-later");
     editor.settle("the view further along", |editor| {
         bound(editor, "audition-wave") != closer
     });
     editor.click("audition-fit");
-    editor.settle("the whole clip again", |editor| {
-        bound(editor, "audition-wave") == whole
-    });
+    editor.settle("the whole clip again", |editor| bound(editor, "audition-wave") == whole);
 
     editor.type_into("audition-seek-at", "30");
     editor.click("audition-seek");
@@ -151,9 +141,7 @@ fn the_window_shows_the_open_clip_and_plays_it_only_when_asked() {
     });
     editor.click("audition-loop");
     editor.settle("the voice in the loop", |editor| {
-        editor
-            .shown("audition-position")
-            .contains("looping 1.000 to 2.000 s")
+        editor.shown("audition-position").contains("looping 1.000 to 2.000 s")
             && playing_at(editor).is_some_and(|at| (1.0..2.0).contains(&at))
     });
     editor.click("audition-loop");
@@ -170,9 +158,7 @@ fn the_window_shows_the_open_clip_and_plays_it_only_when_asked() {
     editor.type_into("audition-transpose", "-2");
     editor.click("audition-stretch");
     editor.settle("the stretch on the clip", |editor| {
-        editor
-            .shown("audition-format")
-            .contains("tempo 1.5, transpose -2")
+        editor.shown("audition-format").contains("tempo 1.5, transpose -2")
     });
     assert!(playing_at(&editor).is_some(), "{:?}", opened(&editor));
 

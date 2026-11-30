@@ -2,9 +2,7 @@ use super::*;
 use crate::cargo_inventory::{FeaturePredicate, InventoryKind, InventoryPackage, ModuleTest};
 use crate::step_catalog::live_catalog_steps;
 use crate::step_catalog::omissions::{target_omissions, validate_deferred_target_ledger_text};
-use crate::step_catalog::tests::{
-    catalog_step, fixture_inventory, fixture_target, fixture_test, gated_module,
-};
+use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_target, fixture_test, gated_module};
 
 fn live_inventory() -> CargoInventory {
     CargoInventory::workspace(&acacia_dev_support::workspace_root().expect("workspace root"))
@@ -12,19 +10,12 @@ fn live_inventory() -> CargoInventory {
 }
 
 fn guard_error(inventory: &CargoInventory, command: &[&str]) -> String {
-    validate(
-        inventory,
-        &[catalog_step("fixture.step", Some("libtest"), command)],
-    )
-    .expect_err("the guard rejects the step")
+    validate(inventory, &[catalog_step("fixture.step", Some("libtest"), command)])
+        .expect_err("the guard rejects the step")
 }
 
 /// Packages with no features, each with one target named after it.
-fn one_target_packages(
-    packages: &[&str],
-    target_kind: &str,
-    kind: InventoryKind,
-) -> CargoInventory {
+fn one_target_packages(packages: &[&str], target_kind: &str, kind: InventoryKind) -> CargoInventory {
     CargoInventory {
         packages: packages
             .iter()
@@ -51,8 +42,7 @@ fn verifier_cargo_targets_match_workspace_metadata() {
         omissions.windows(2).all(|pair| pair[0] < pair[1]),
         "global Cargo target omissions must be sorted and unique: {omissions:?}"
     );
-    let deferral_errors =
-        validate_deferred_target_ledger(&inventory, &covered_targets(&inventory, &tests));
+    let deferral_errors = validate_deferred_target_ledger(&inventory, &covered_targets(&inventory, &tests));
     assert!(
         deferral_errors.is_empty(),
         "deferred Cargo target ledger mismatches:\n{}",
@@ -64,10 +54,7 @@ fn verifier_cargo_targets_match_workspace_metadata() {
 #[test]
 fn inventory_rejects_missing_required_features() {
     let inventory = fixture_inventory(vec![fixture_test("gated_test", false)]);
-    let error = guard_error(
-        &inventory,
-        &["cargo", "test", "-p", "fixture", "--test", "gated_test"],
-    );
+    let error = guard_error(&inventory, &["cargo", "test", "-p", "fixture", "--test", "gated_test"]);
     assert!(error.contains("requires features"), "{error}");
 }
 
@@ -194,10 +181,7 @@ fn inventory_rejects_nonexistent_suite_targets() {
             "gated",
         ],
     );
-    assert!(
-        error.contains("no target matching test:missing_test"),
-        "{error}"
-    );
+    assert!(error.contains("no target matching test:missing_test"), "{error}");
 }
 
 #[test]
@@ -226,10 +210,7 @@ fn unsupported_broad_selection_fails_the_guard() {
     unsupported.target_kind = "future-target".to_owned();
     unsupported.required_features.clear();
     let inventory = fixture_inventory(vec![unsupported]);
-    let error = guard_error(
-        &inventory,
-        &["cargo", "test", "-p", "fixture", "--all-targets"],
-    );
+    let error = guard_error(&inventory, &["cargo", "test", "-p", "fixture", "--all-targets"]);
     assert!(error.contains("unsupported metadata target"), "{error}");
 }
 
@@ -258,8 +239,7 @@ fn native_window_coverage_preserves_libtest_targets_and_accounts_for_manual_harn
 
     let mut without_docs = tests.clone();
     without_docs.remove("fast.window-docs");
-    let errors =
-        validate_deferred_target_ledger(&inventory, &covered_targets(&inventory, &without_docs));
+    let errors = validate_deferred_target_ledger(&inventory, &covered_targets(&inventory, &without_docs));
     assert!(
         errors
             .iter()
@@ -285,9 +265,8 @@ fn named_step_coverage_requires_an_executing_cargo_test_step() {
     // `acacia-editor-mcp` has only a binary target.
     let inventory = one_target_packages(&["acacia-editor-mcp"], "bin", InventoryKind::Binary);
     let named = BTreeSet::from(["acacia-editor-mcp".to_owned()]);
-    let executed = |steps: &[CatalogStep]| {
-        named_step_packages(&cargo_tests(&inventory, steps).expect("cargo test steps"))
-    };
+    let executed =
+        |steps: &[CatalogStep]| named_step_packages(&cargo_tests(&inventory, steps).expect("cargo test steps"));
 
     let error = validate_named_step_execution(&named, &executed(&[])).unwrap_err();
     assert!(error.contains("acacia-editor-mcp"), "{error}");
@@ -322,11 +301,7 @@ fn named_step_coverage_requires_an_executing_cargo_test_step() {
 fn breadth_step(id: &str, package: &str) -> CatalogStep {
     CatalogStep {
         host: "macos-aarch64".to_owned(),
-        ..catalog_step(
-            id,
-            Some("libtest"),
-            &["cargo", "test", "-p", package, "--lib"],
-        )
+        ..catalog_step(id, Some("libtest"), &["cargo", "test", "-p", package, "--lib"])
     }
 }
 
@@ -345,14 +320,9 @@ fn breadth_check<R>(steps: &[CatalogStep], check: impl FnOnce(&[BreadthStep<'_>]
 #[test]
 fn breadth_steps_are_package_bound() {
     let packages = BTreeSet::from(["acacia-core".to_owned(), "acacia-render".to_owned()]);
-    let active = |steps: &[CatalogStep]| {
-        breadth_check(steps, |steps| active_breadth_packages(&packages, steps))
-    };
+    let active = |steps: &[CatalogStep]| breadth_check(steps, |steps| active_breadth_packages(&packages, steps));
     let valid = breadth_step("breadth.acacia-core", "acacia-core");
-    assert_eq!(
-        active(&[valid]).unwrap(),
-        BTreeSet::from(["acacia-core".to_owned()])
-    );
+    assert_eq!(active(&[valid]).unwrap(), BTreeSet::from(["acacia-core".to_owned()]));
 
     let mismatched = breadth_step("breadth.acacia-render", "acacia-core");
     let error = active(&[mismatched]).unwrap_err();
@@ -366,9 +336,7 @@ fn breadth_steps_are_package_bound() {
 #[test]
 fn every_breadth_package_must_be_executed() {
     let packages = BTreeSet::from(["acacia-core".to_owned(), "acacia-pkg".to_owned()]);
-    let check = |steps: &[CatalogStep]| {
-        breadth_check(steps, |steps| validate_breadth_steps(&packages, steps))
-    };
+    let check = |steps: &[CatalogStep]| breadth_check(steps, |steps| validate_breadth_steps(&packages, steps));
     let partial = breadth_step("breadth.acacia-core", "acacia-core");
     let error = check(&[partial]).unwrap_err();
     assert!(error.contains("missing=[\"acacia-pkg\"]"), "{error}");
@@ -386,15 +354,9 @@ fn gated_module_inventory() -> CargoInventory {
     let mut suite = fixture_target("suite", "test", InventoryKind::IntegrationTest);
     suite.module_feature_gates = BTreeMap::from([(
         "gated_module".to_owned(),
-        gated_module(
-            "gated_module",
-            FeaturePredicate::Feature("gated".to_owned()),
-        ),
+        gated_module("gated_module", FeaturePredicate::Feature("gated".to_owned())),
     )]);
-    fixture_inventory(vec![
-        fixture_target("fixture", "lib", InventoryKind::Library),
-        suite,
-    ])
+    fixture_inventory(vec![fixture_target("fixture", "lib", InventoryKind::Library), suite])
 }
 
 /// The module check over one step per entry, each running
@@ -412,10 +374,7 @@ fn module_check_in(inventory: &CargoInventory, commands: &[&[&str]]) -> Result<(
             catalog_step(&format!("fixture.step-{index}"), None, &command)
         })
         .collect::<Vec<_>>();
-    group_coverage(
-        inventory,
-        &cargo_tests(inventory, &steps).expect("cargo test steps"),
-    )
+    group_coverage(inventory, &cargo_tests(inventory, &steps).expect("cargo test steps"))
 }
 
 #[test]
@@ -445,10 +404,7 @@ fn every_gated_module_of_an_executed_suite_must_be_reached() {
 
     let reached: &[&[&[&str]]] = &[
         &[&["--features", "gated"]],
-        &[
-            &[],
-            &["--features", "gated", "--", "other::", "gated_module::case"],
-        ],
+        &[&[], &["--features", "gated", "--", "other::", "gated_module::case"]],
         &[&["--features", "gated", "--", "--skip", "gated", "--exact"]],
         &[&["--features", "gated", "--", "gated_module"]],
         &[&["--features", "gated", "--", "--exact", "gated_module::case"]],
@@ -493,10 +449,7 @@ fn every_gate_of_a_suites_tests_must_be_reached() {
     let check = |commands: &[&[&str]]| module_check_in(&inventory, commands);
     let module_quic = "module gated_module (+gated) tests (+quic)";
     let root_quic = "tests (+quic)";
-    assert_eq!(
-        check(&[&["--features", "gated"]]),
-        unreached(&[module_quic, root_quic])
-    );
+    assert_eq!(check(&[&["--features", "gated"]]), unreached(&[module_quic, root_quic]));
     assert_eq!(
         check(&[&["--features", "gated,quic", "--", "quic_case"]]),
         unreached(&["module gated_module (+gated)", root_quic])
@@ -506,10 +459,7 @@ fn every_gate_of_a_suites_tests_must_be_reached() {
         unreached(&["module gated_module (+gated)", module_quic])
     );
     assert_eq!(
-        check(&[
-            &["--features", "gated"],
-            &["--features", "gated,quic", "--", "quic"]
-        ]),
+        check(&[&["--features", "gated"], &["--features", "gated,quic", "--", "quic"]]),
         Ok(())
     );
     assert_eq!(check(&[&["--features", "gated,quic"]]), Ok(()));

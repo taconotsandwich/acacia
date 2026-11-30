@@ -18,9 +18,7 @@ impl PreparedMeters {
         let bytes = meters
             .len()
             .checked_mul(size_of::<Arc<BusMeter>>())
-            .and_then(|bytes| {
-                bytes.checked_add(acacia_audio_core::memory::arc_storage_bytes::<Self>())
-            })
+            .and_then(|bytes| bytes.checked_add(acacia_audio_core::memory::arc_storage_bytes::<Self>()))
             .filter(|bytes| *bytes <= isize::MAX as usize)
             .ok_or(AudioError::InvalidParameter {
                 name: "render meters",

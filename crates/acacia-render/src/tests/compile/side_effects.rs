@@ -29,20 +29,14 @@ fn graph_with_side_effect(kind: crate::pass::PassKind, enabled: bool) -> RenderG
 
 #[test]
 fn side_effects_keep_inputs_live_and_order_external_accesses() {
-    for kind in [
-        crate::pass::PassKind::Render,
-        crate::pass::PassKind::Compute,
-    ] {
+    for kind in [crate::pass::PassKind::Render, crate::pass::PassKind::Compute] {
         let graph = graph_with_side_effect(kind, true);
         let compiled = graph.compile().unwrap();
         assert_eq!(
             crate::debug::compiled_pass_names(&graph, &compiled),
             ["inputs", "before", "external_write", "after"]
         );
-        assert_eq!(
-            compiled.recording_schedule.initial_dependencies,
-            [0, 0, 2, 2]
-        );
+        assert_eq!(compiled.recording_schedule.initial_dependencies, [0, 0, 2, 2]);
         assert_eq!(
             compiled.recording_schedule.dependents,
             [vec![2], vec![2, 3], vec![3], vec![]]
@@ -61,10 +55,7 @@ fn side_effects_keep_inputs_live_and_order_external_accesses() {
 
 #[test]
 fn ordinary_read_only_passes_and_their_inputs_are_pruned() {
-    for kind in [
-        crate::pass::PassKind::Render,
-        crate::pass::PassKind::Compute,
-    ] {
+    for kind in [crate::pass::PassKind::Render, crate::pass::PassKind::Compute] {
         let graph = graph_with_side_effect(kind, false);
         let compiled = graph.compile().unwrap();
         assert_eq!(

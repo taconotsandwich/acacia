@@ -38,13 +38,10 @@ impl App {
         if self.world.get_resource::<ShutdownHooks>().is_none() {
             self.world.insert_resource(ShutdownHooks(Vec::new()));
         }
-        self.world
-            .resource_mut::<ShutdownHooks>()
-            .0
-            .push(ShutdownHookRecord {
-                name,
-                hook: Box::new(hook),
-            });
+        self.world.resource_mut::<ShutdownHooks>().0.push(ShutdownHookRecord {
+            name,
+            hook: Box::new(hook),
+        });
         self
     }
 

@@ -47,19 +47,13 @@ impl EditorEvents {
 }
 
 impl EditorEvents {
-    pub fn subscribe(
-        &self,
-        kind: EditorEventKind,
-        handler: impl Fn(&EditorEvent) + 'static,
-    ) -> Result<u64, String> {
+    pub fn subscribe(&self, kind: EditorEventKind, handler: impl Fn(&EditorEvent) + 'static) -> Result<u64, String> {
         let mut state = self.0.borrow_mut();
         if !state.active {
             return Err("The Rust editor session has unloaded".into());
         }
         let id = state.next_id;
-        state.next_id = id
-            .checked_add(1)
-            .ok_or("Too many editor event subscriptions")?;
+        state.next_id = id.checked_add(1).ok_or("Too many editor event subscriptions")?;
         state.handlers.push((id, kind, Rc::new(handler)));
         Ok(id)
     }
@@ -142,12 +136,7 @@ thread_local! {
 }
 
 impl EditorContext {
-    pub fn set_section_enabled(
-        &self,
-        node: &str,
-        section: &str,
-        enabled: bool,
-    ) -> Result<(), String> {
+    pub fn set_section_enabled(&self, node: &str, section: &str, enabled: bool) -> Result<(), String> {
         self.invoke(
             acacia_editor_protocol::routes::api::INSPECTION_INSPECTOR_SET_SECTION_ENABLED,
             serde_json::json!({"node": node, "section": section, "enabled": enabled}),
@@ -190,11 +179,7 @@ impl EditorContext {
 
     /// Subscribe `handler` to the session's events of `kind`. Like
     /// [`Self::invoke`], it only works inside this context's editor callback.
-    pub fn subscribe(
-        &self,
-        kind: EditorEventKind,
-        handler: impl Fn(&EditorEvent) + 'static,
-    ) -> Result<u64, String> {
+    pub fn subscribe(&self, kind: EditorEventKind, handler: impl Fn(&EditorEvent) + 'static) -> Result<u64, String> {
         self.check_active()?;
         self.events.subscribe(kind, handler)
     }
@@ -215,11 +200,7 @@ impl EditorContext {
     }
 
     #[cfg(feature = "plugin")]
-    pub(crate) fn scoped(
-        host: Host,
-        plugins: crate::plugins::PluginScope,
-        project: Option<&std::path::Path>,
-    ) -> Self {
+    pub(crate) fn scoped(host: Host, plugins: crate::plugins::PluginScope, project: Option<&std::path::Path>) -> Self {
         Self {
             events: EditorEvents::new(),
             host,

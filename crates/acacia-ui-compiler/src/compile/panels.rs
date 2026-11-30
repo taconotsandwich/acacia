@@ -17,24 +17,23 @@ impl DocumentBuilder<'_> {
                     match &self.nodes[child.index() as usize].kind {
                         CompiledNodeKind::Element(_) => panes += 1,
                         CompiledNodeKind::Text(text) => {
-                            stray_text |= !self
-                                .strings
-                                .get(*text)
-                                .unwrap_or_default()
-                                .trim()
-                                .is_empty()
+                            stray_text |= !self.strings.get(*text).unwrap_or_default().trim().is_empty()
                         }
                     }
                 }
-                (panes != 2 || stray_text).then_some(
-                    "write exactly two direct content panes and put text inside them".to_owned(),
-                )
+                (panes != 2 || stray_text)
+                    .then_some("write exactly two direct content panes and put text inside them".to_owned())
             }
             "foldout" => {
-                let headers = element.children.iter().filter(|id| matches!(&self.nodes[id.index() as usize].kind,
-                    CompiledNodeKind::Element(child) if self.strings.get(child.tag) == Some("header"))).count();
-                (headers != 1)
-                    .then_some("write exactly one direct <header> for the disclosure".to_owned())
+                let headers = element
+                    .children
+                    .iter()
+                    .filter(|id| {
+                        matches!(&self.nodes[id.index() as usize].kind,
+                    CompiledNodeKind::Element(child) if self.strings.get(child.tag) == Some("header"))
+                    })
+                    .count();
+                (headers != 1).then_some("write exactly one direct <header> for the disclosure".to_owned())
             }
             _ => None,
         };

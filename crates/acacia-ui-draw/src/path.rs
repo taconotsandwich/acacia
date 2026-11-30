@@ -2,8 +2,8 @@ use acacia_ui_layout::LayoutResult;
 use acacia_ui_paint::UiPathVertex;
 use acacia_ui_style::FillRule;
 use lyon_tessellation::{
-    BuffersBuilder, FillOptions, FillTessellator, FillVertex, LineCap, LineJoin, StrokeOptions,
-    StrokeTessellator, StrokeVertex, VertexBuffers,
+    BuffersBuilder, FillOptions, FillTessellator, FillVertex, LineCap, LineJoin, StrokeOptions, StrokeTessellator,
+    StrokeVertex, VertexBuffers,
     path::{
         Path, PathEvent,
         iterator::PathIterator,
@@ -39,10 +39,7 @@ pub(super) fn append_path(
     let Some(data) = view.value(idx, "d") else {
         return;
     };
-    let width = view
-        .value(idx, "stroke-width")
-        .unwrap_or("1")
-        .parse::<f32>();
+    let width = view.value(idx, "stroke-width").unwrap_or("1").parse::<f32>();
     let Ok(width) = width else { return };
     let style = view.style(idx);
     let origin = [layout.x, layout.y];
@@ -333,10 +330,7 @@ fn center_on_covered_path(triangle: [[Point; 2]; 3], half_width: f32, out: &mut 
     for side in sides {
         let normal = side - join;
         let along = vector(-normal.y, normal.x);
-        out.extend(
-            [side, triangle[inner][0], join]
-                .map(|position| [position, on_line(position, join, along)]),
-        );
+        out.extend([side, triangle[inner][0], join].map(|position| [position, on_line(position, join, along)]));
     }
     out.extend([sides[0], sides[1], join].map(|position| [position, join]));
 }
@@ -368,19 +362,8 @@ pub(super) fn parse_path(data: &str) -> Result<Path, String> {
             SimplePathSegment::LineTo { x, y } => {
                 builder.line_to(coordinate(x, y)?);
             }
-            SimplePathSegment::CurveTo {
-                x1,
-                y1,
-                x2,
-                y2,
-                x,
-                y,
-            } => {
-                builder.cubic_bezier_to(
-                    coordinate(x1, y1)?,
-                    coordinate(x2, y2)?,
-                    coordinate(x, y)?,
-                );
+            SimplePathSegment::CurveTo { x1, y1, x2, y2, x, y } => {
+                builder.cubic_bezier_to(coordinate(x1, y1)?, coordinate(x2, y2)?, coordinate(x, y)?);
             }
             SimplePathSegment::Quadratic { x1, y1, x, y } => {
                 builder.quadratic_bezier_to(coordinate(x1, y1)?, coordinate(x, y)?);

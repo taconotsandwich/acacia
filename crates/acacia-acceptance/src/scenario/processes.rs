@@ -55,19 +55,13 @@ pub struct ScenarioProcessRegistry {
 }
 
 impl ScenarioProcessRegistry {
-    pub fn spawn(
-        &mut self,
-        name: impl Into<String>,
-        command: &mut Command,
-    ) -> Result<ScenarioProcessId, String> {
+    pub fn spawn(&mut self, name: impl Into<String>, command: &mut Command) -> Result<ScenarioProcessId, String> {
         let name = name.into();
         if name.is_empty() {
             return Err("scenario process name must not be empty".to_owned());
         }
         if self.roots.iter().any(|root| root.name == name) {
-            return Err(format!(
-                "scenario process root `{name}` was registered more than once"
-            ));
+            return Err(format!("scenario process root `{name}` was registered more than once"));
         }
         if self.termination_attempted {
             return Err(format!(
@@ -130,19 +124,12 @@ impl ScenarioProcessRegistry {
 
     pub(crate) fn containment_is_empty(&self, id: ScenarioProcessId) -> Result<bool, String> {
         let root = self.root(id)?;
-        root.containment.is_empty().map_err(|error| {
-            format!(
-                "inspect containment for scenario process identifier {}: {error}",
-                id.0
-            )
-        })
+        root.containment
+            .is_empty()
+            .map_err(|error| format!("inspect containment for scenario process identifier {}: {error}", id.0))
     }
 
-    pub fn wait_for_exit(
-        &mut self,
-        id: ScenarioProcessId,
-        timeout: Duration,
-    ) -> Result<ExitStatus, String> {
+    pub fn wait_for_exit(&mut self, id: ScenarioProcessId, timeout: Duration) -> Result<ExitStatus, String> {
         if timeout.is_zero() {
             return Err("scenario process exit timeout must be greater than zero".to_owned());
         }
@@ -182,10 +169,7 @@ impl ScenarioProcessRegistry {
                     .expect("exited scenario root must retain its child handle")
                     .wait()
                     .map_err(|error| {
-                        format!(
-                            "reap scenario process identifier {} after observed exit: {error}",
-                            id.0
-                        )
+                        format!("reap scenario process identifier {} after observed exit: {error}", id.0)
                     })?;
                 root.child = None;
                 root.root_reaped = true;
@@ -222,19 +206,17 @@ impl ScenarioProcessRegistry {
     pub(super) fn terminate_all(&mut self) -> ResourceCleanupReport {
         self.termination_attempted = true;
         let mut report = ResourceCleanupReport::default();
-        report
-            .failures
-            .extend(
-                self.unproven_spawn_cleanups
-                    .iter()
-                    .map(|failure| ResourceCleanupFailure {
-                        resource: failure.resource.clone(),
-                        message: format!(
-                            "spawned-process cleanup was not proven before registration: {}",
-                            failure.message
-                        ),
-                    }),
-            );
+        report.failures.extend(
+            self.unproven_spawn_cleanups
+                .iter()
+                .map(|failure| ResourceCleanupFailure {
+                    resource: failure.resource.clone(),
+                    message: format!(
+                        "spawned-process cleanup was not proven before registration: {}",
+                        failure.message
+                    ),
+                }),
+        );
         for root in &mut self.roots {
             match root.containment.terminate() {
                 Ok(()) => report.observations.push(ResourceCleanupObservation {
@@ -244,26 +226,17 @@ impl ScenarioProcessRegistry {
                 Err(error) => {
                     report.failures.push(ResourceCleanupFailure {
                         resource: root.name.clone(),
-                        message: format!(
-                            "terminate containment for root pid {}: {error}",
-                            root.pid
-                        ),
+                        message: format!("terminate containment for root pid {}: {error}", root.pid),
                     });
                     if let Some(child) = root.child.as_mut() {
                         match child.kill() {
                             Ok(()) => report.observations.push(ResourceCleanupObservation {
                                 resource: root.name.clone(),
-                                detail: format!(
-                                    "fallback root kill requested for pid {}",
-                                    root.pid
-                                ),
+                                detail: format!("fallback root kill requested for pid {}", root.pid),
                             }),
                             Err(kill_error) => report.failures.push(ResourceCleanupFailure {
                                 resource: root.name.clone(),
-                                message: format!(
-                                    "fallback kill root pid {}: {kill_error}",
-                                    root.pid
-                                ),
+                                message: format!("fallback kill root pid {}: {kill_error}", root.pid),
                             }),
                         }
                     }
@@ -281,24 +254,18 @@ impl ScenarioProcessRegistry {
 
     pub(super) fn reap_all(&mut self) -> ResourceCleanupReport {
         let mut report = ResourceCleanupReport::default();
-        report
-            .failures
-            .extend(
-                self.unproven_spawn_cleanups
-                    .iter()
-                    .map(|failure| ResourceCleanupFailure {
-                        resource: failure.resource.clone(),
-                        message: format!(
-                            "spawned-process cleanup remains unproven: {}",
-                            failure.message
-                        ),
-                    }),
-            );
+        report.failures.extend(
+            self.unproven_spawn_cleanups
+                .iter()
+                .map(|failure| ResourceCleanupFailure {
+                    resource: failure.resource.clone(),
+                    message: format!("spawned-process cleanup remains unproven: {}", failure.message),
+                }),
+        );
         if !self.termination_attempted && self.roots.iter().any(|root| root.child.is_some()) {
             report.failures.push(ResourceCleanupFailure {
                 resource: "process-registry".to_owned(),
-                message: "process roots cannot be reaped before termination is attempted"
-                    .to_owned(),
+                message: "process roots cannot be reaped before termination is attempted".to_owned(),
             });
             return report;
         }
@@ -311,10 +278,7 @@ impl ScenarioProcessRegistry {
                 {
                     report.observations.push(ResourceCleanupObservation {
                         resource: root.name.clone(),
-                        detail: format!(
-                            "reaped root pid {} with previously observed status {status}",
-                            root.pid
-                        ),
+                        detail: format!("reaped root pid {} with previously observed status {status}", root.pid),
                     });
                     root.reap_observation_recorded = true;
                 }
@@ -328,10 +292,7 @@ impl ScenarioProcessRegistry {
                                 root.reap_observation_recorded = true;
                                 report.observations.push(ResourceCleanupObservation {
                                     resource: root.name.clone(),
-                                    detail: format!(
-                                        "reaped root pid {} with status {status}",
-                                        root.pid
-                                    ),
+                                    detail: format!("reaped root pid {} with status {status}", root.pid),
                                 });
                             }
                             Err(error) if wait_error_means_reaped(&error) => {
@@ -383,10 +344,7 @@ impl ScenarioProcessRegistry {
                             root.drained = true;
                             report.observations.push(ResourceCleanupObservation {
                                 resource: root.name.clone(),
-                                detail: format!(
-                                    "process containment for root pid {} is empty",
-                                    root.pid
-                                ),
+                                detail: format!("process containment for root pid {} is empty", root.pid),
                             });
                         }
                         Ok(false) => {}
@@ -394,10 +352,7 @@ impl ScenarioProcessRegistry {
                             root.drain_probe_failed = true;
                             report.failures.push(ResourceCleanupFailure {
                                 resource: root.name.clone(),
-                                message: format!(
-                                    "inspect containment for root pid {}: {error}",
-                                    root.pid
-                                ),
+                                message: format!("inspect containment for root pid {}: {error}", root.pid),
                             });
                         }
                     }
@@ -411,10 +366,7 @@ impl ScenarioProcessRegistry {
             if root.child.is_some() && !root.reap_probe_failed {
                 report.failures.push(ResourceCleanupFailure {
                     resource: root.name.clone(),
-                    message: format!(
-                        "root pid {} did not exit before the shared reap deadline",
-                        root.pid
-                    ),
+                    message: format!("root pid {} did not exit before the shared reap deadline", root.pid),
                 });
             }
             if root.root_reaped && !root.drained && !root.drain_probe_failed {
@@ -447,8 +399,7 @@ impl ScenarioProcessRegistry {
     fn cleanup_settled(&self) -> bool {
         self.roots.iter().all(|root| {
             let root_settled = root.root_reaped || root.reap_probe_failed;
-            let containment_settled =
-                root.drained || root.drain_probe_failed || root.child.is_some();
+            let containment_settled = root.drained || root.drain_probe_failed || root.child.is_some();
             root_settled && containment_settled
         })
     }

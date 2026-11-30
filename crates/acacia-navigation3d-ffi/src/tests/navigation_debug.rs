@@ -8,9 +8,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec3, StatusCode};
 use glam::Vec3;
 
-use crate::navigation_debug::{
-    FfiNavMeshStats3D, acacia_nav3d_debug_get_stats, acacia_nav3d_debug_loaded_agent_types,
-};
+use crate::navigation_debug::{FfiNavMeshStats3D, acacia_nav3d_debug_get_stats, acacia_nav3d_debug_loaded_agent_types};
 use acacia_scripting_core::abi::{Out, out_value};
 
 fn simple_navmesh() -> NavMesh3D {
@@ -47,9 +45,8 @@ fn loaded_agent_types_returns_count_and_writes_buffer() {
     enter_world(&mut world, |_| {
         let mut buf = [0u32; 4];
         // SAFETY: `buf` holds 4 writable `u32` slots.
-        let (status, required) = out_value(|out| unsafe {
-            acacia_nav3d_debug_loaded_agent_types(buf.as_mut_ptr(), 4, out)
-        });
+        let (status, required) =
+            out_value(|out| unsafe { acacia_nav3d_debug_loaded_agent_types(buf.as_mut_ptr(), 4, out) });
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(required, 1);
         assert_eq!(buf[0], 7);
@@ -69,9 +66,8 @@ fn loaded_agent_types_truncated_reports_the_total_and_succeeds() {
     enter_world(&mut world, |_| {
         let mut buf = [0u32; 1];
         // SAFETY: `buf` holds 1 writable `u32` slot.
-        let (status, required) = out_value(|out| unsafe {
-            acacia_nav3d_debug_loaded_agent_types(buf.as_mut_ptr(), 1, out)
-        });
+        let (status, required) =
+            out_value(|out| unsafe { acacia_nav3d_debug_loaded_agent_types(buf.as_mut_ptr(), 1, out) });
         assert_eq!(status, StatusCode::Ok, "truncation is not an error");
         assert_eq!(required, 2);
     })
@@ -83,8 +79,7 @@ fn loaded_agent_types_null_required_reports_the_argument() {
     let mut world = world_with_nav(7);
     enter_world(&mut world, |_| {
         // SAFETY: a null buffer is a size query and is never written.
-        let status =
-            unsafe { acacia_nav3d_debug_loaded_agent_types(std::ptr::null_mut(), 0, Out::null()) };
+        let status = unsafe { acacia_nav3d_debug_loaded_agent_types(std::ptr::null_mut(), 0, Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_required: null pointer");
     })
@@ -99,16 +94,8 @@ fn unwritten_stats() -> FfiNavMeshStats3D {
         polygon_count: 0,
         off_mesh_link_count: 0,
         _padding: 0,
-        bounds_min: FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
-        bounds_max: FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
+        bounds_min: FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
+        bounds_max: FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
     }
 }
 
@@ -143,9 +130,8 @@ fn loaded_agent_types_null_buffer_reports_the_count() {
     enter_world(&mut world, |_| {
         for capacity in [0, 4] {
             // SAFETY: a null buffer is a size query and is never written.
-            let (status, required) = out_value(|out| unsafe {
-                acacia_nav3d_debug_loaded_agent_types(std::ptr::null_mut(), capacity, out)
-            });
+            let (status, required) =
+                out_value(|out| unsafe { acacia_nav3d_debug_loaded_agent_types(std::ptr::null_mut(), capacity, out) });
             assert_eq!(status, StatusCode::Ok);
             assert_eq!(required, 1);
         }

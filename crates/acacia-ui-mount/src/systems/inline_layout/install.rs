@@ -24,19 +24,12 @@ fn placement(layout: LayoutResult) -> [u32; 3] {
     [layout.x, layout.y, layout.width].map(f32::to_bits)
 }
 
-pub(super) fn is_current(
-    state: &MountedUiInstance,
-    root: u32,
-    revision: u64,
-    layout: LayoutResult,
-) -> bool {
+pub(super) fn is_current(state: &MountedUiInstance, root: u32, revision: u64, layout: LayoutResult) -> bool {
     state
         .inline_layout
         .installed
         .get(&root)
-        .is_some_and(|installed| {
-            installed.revision == revision && installed.placement == placement(layout)
-        })
+        .is_some_and(|installed| installed.revision == revision && installed.placement == placement(layout))
 }
 
 pub(super) fn discard_context(state: &mut MountedUiInstance, root: u32) {
@@ -142,8 +135,7 @@ pub(super) fn install_context(
 
     // The context root is the block container these lines belong to, so it is
     // the one whose `text-overflow` every shape in it was cut with.
-    let overflow =
-        super::super::layout::line_overflow(state.style(root).text_overflow, context_layout.width);
+    let overflow = super::super::layout::line_overflow(state.style(root).text_overflow, context_layout.width);
     // The base direction is the block container's too: it is what the lines of
     // this context were shaped under, whatever direction a span inside states.
     let direction = super::super::layout::text_direction(state.style(root));

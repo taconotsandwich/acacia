@@ -1,9 +1,6 @@
 use super::*;
 
-pub(crate) unsafe extern "C" fn reverse_physics_transaction(
-    packet_ptr: *mut u8,
-    packet_len: u32,
-) -> u32 {
+pub(crate) unsafe extern "C" fn reverse_physics_transaction(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     // SAFETY: this mock is only installed as `ScriptDispatcher::dispatch_packet`, so it is called
     // by the native control crossing with the non-null pointer and exact length of that crossing's
     // packet Vec, held by `&mut` for the call. The nested `managed_exchange` calls build their own
@@ -38,14 +35,7 @@ pub(crate) unsafe extern "C" fn reverse_physics_transaction(
                 .get()
         })
         .unwrap();
-        let prepare = managed_exchange(prepare_adoption_packet(
-            owner,
-            1,
-            1,
-            1,
-            reference_layout,
-            request_id,
-        ));
+        let prepare = managed_exchange(prepare_adoption_packet(owner, 1, 1, 1, reference_layout, request_id));
         assert_eq!(prepare.header().status, PacketStatus::Ok);
         let transaction_id = prepare.header().transaction_id;
         let receipt = prepare
@@ -62,11 +52,7 @@ pub(crate) unsafe extern "C" fn reverse_physics_transaction(
             .records::<PreparedPlanHeader>(64, 1, "reverse prepared plan")
             .unwrap()[0];
         let adoption = fetched
-            .records::<AdoptionIdentity>(
-                plan.adoptions_offset,
-                plan.adoption_count,
-                "reverse adoption identity",
-            )
+            .records::<AdoptionIdentity>(plan.adoptions_offset, plan.adoption_count, "reverse adoption identity")
             .unwrap()[0];
         let retirement_digest = acacia_scripting_core::ffi::access::read_world(|world| {
             world
@@ -121,10 +107,7 @@ pub(crate) unsafe extern "C" fn reverse_physics_transaction(
     u32::from(PacketStatus::Ok)
 }
 
-pub(crate) unsafe extern "C" fn capture_retirement_dispatch(
-    packet_ptr: *mut u8,
-    packet_len: u32,
-) -> u32 {
+pub(crate) unsafe extern "C" fn capture_retirement_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     // SAFETY: the handle and fixture tests install this mock only as
     // `ScriptDispatcher::dispatch_packet`, and the native retirement crossing calls it with the
     // non-null pointer and exact length of its own mutably borrowed packet Vec, so the slice covers
@@ -134,11 +117,7 @@ pub(crate) unsafe extern "C" fn capture_retirement_dispatch(
         let view = PacketView::decode_request(packet).expect("valid retirement dispatch request");
         let header = view.header();
         let controls = view
-            .records::<DispatchControlRecord>(
-                header.records_offset,
-                header.record_count,
-                "retirement controls",
-            )
+            .records::<DispatchControlRecord>(header.records_offset, header.record_count, "retirement controls")
             .expect("retirement controls");
         assert_eq!(controls.len(), 1);
         assert_eq!(controls[0].control, ScriptDispatchControl::RetireReferences);

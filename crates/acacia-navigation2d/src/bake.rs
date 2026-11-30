@@ -21,9 +21,7 @@ pub struct NavMeshBakeSettings2D {
 
 impl Default for NavMeshBakeSettings2D {
     fn default() -> Self {
-        Self {
-            max_verts_per_poly: 6,
-        }
+        Self { max_verts_per_poly: 6 }
     }
 }
 
@@ -101,8 +99,7 @@ impl NavMeshBuilder2D {
     }
 
     pub fn add_obstacle_circle(&mut self, center: Vec2, radius: f32) {
-        self.obstructions
-            .push(Obstruction::Circle { center, radius });
+        self.obstructions.push(Obstruction::Circle { center, radius });
     }
 
     pub fn add_obstacle_box(&mut self, center: Vec2, half_extents: Vec2, rotation: f32) {
@@ -114,13 +111,11 @@ impl NavMeshBuilder2D {
     }
 
     pub fn add_obstacle_polygon(&mut self, points: &[Vec2]) {
-        self.obstructions
-            .push(Obstruction::Polygon(points.to_vec()));
+        self.obstructions.push(Obstruction::Polygon(points.to_vec()));
     }
 
     pub fn add_obstacle_polyline(&mut self, points: &[Vec2]) {
-        self.obstructions
-            .push(Obstruction::Polyline(points.to_vec()));
+        self.obstructions.push(Obstruction::Polyline(points.to_vec()));
     }
 
     pub fn add_sources(&mut self, world: &World, root: Entity) {
@@ -141,15 +136,9 @@ impl NavMeshBuilder2D {
         self.obstructions.clear();
     }
 
-    pub fn bake(
-        &self,
-        agent_type: &AgentType,
-        settings: &NavMeshBakeSettings2D,
-    ) -> Result<NavMesh2D, BakeError2D> {
+    pub fn bake(&self, agent_type: &AgentType, settings: &NavMeshBakeSettings2D) -> Result<NavMesh2D, BakeError2D> {
         if settings.max_verts_per_poly < 3 {
-            return Err(BakeError2D::InvalidSettings(
-                "max_verts_per_poly must be at least 3",
-            ));
+            return Err(BakeError2D::InvalidSettings("max_verts_per_poly must be at least 3"));
         }
         if !agent_type.radius.is_finite() || agent_type.radius < 0.0 {
             return Err(BakeError2D::InvalidSettings(
@@ -159,9 +148,7 @@ impl NavMeshBuilder2D {
         let mut areas = vec![Vec::new(); MAX_AREAS];
         let mut blocked = Vec::new();
         for (index, outline) in self.outlines.iter().enumerate() {
-            if !outline.agent_type_ids.is_empty()
-                && !outline.agent_type_ids.contains(&agent_type.id)
-            {
+            if !outline.agent_type_ids.is_empty() && !outline.agent_type_ids.contains(&agent_type.id) {
                 continue;
             }
             validate_polygon(&outline.points, index)?;
@@ -194,9 +181,7 @@ impl NavMeshBuilder2D {
                     if !center.is_finite() || !radius.is_finite() || *radius <= 0.0 {
                         return Err(BakeError2D::InvalidPolygon { index });
                     }
-                    blocked.push(PolygonWithHoles::simple(geometry::circle_footprint(
-                        *center, *radius,
-                    )));
+                    blocked.push(PolygonWithHoles::simple(geometry::circle_footprint(*center, *radius)));
                 }
                 Obstruction::Box {
                     center,
@@ -217,9 +202,7 @@ impl NavMeshBuilder2D {
                         Vec2::new(-half_extents.x, half_extents.y),
                     ];
                     let transform = Affine2::from_angle_translation(*rotation, *center);
-                    blocked.push(PolygonWithHoles::simple(transform_points(
-                        &points, transform,
-                    )));
+                    blocked.push(PolygonWithHoles::simple(transform_points(&points, transform)));
                 }
             }
         }
@@ -240,8 +223,7 @@ impl NavMeshBuilder2D {
             );
             free = geometry::subtract(&free, &region);
         }
-        let mut mesh =
-            crate::bake_mesh::build_mesh(agent_type.id, polygons, settings.max_verts_per_poly)?;
+        let mut mesh = crate::bake_mesh::build_mesh(agent_type.id, polygons, settings.max_verts_per_poly)?;
         mesh.agent_radius = agent_type.radius;
         mesh.max_verts_per_poly = settings.max_verts_per_poly;
         Ok(mesh)
@@ -249,10 +231,7 @@ impl NavMeshBuilder2D {
 }
 
 pub(crate) fn transform_points(points: &[Vec2], transform: Affine2) -> Vec<Vec2> {
-    points
-        .iter()
-        .map(|&point| transform.transform_point2(point))
-        .collect()
+    points.iter().map(|&point| transform.transform_point2(point)).collect()
 }
 
 fn validate_polygon(points: &[Vec2], index: usize) -> Result<(), BakeError2D> {

@@ -6,19 +6,15 @@ fn cancellation_stops_a_running_compiler_and_its_child() {
     let directory = tempfile::tempdir().unwrap();
     let marker = directory.path().join("child");
     let mut command = Command::new("sh");
-    command.env("ACACIA_CHILD_PID", &marker).args([
-        "-c",
-        "sleep 30 & printf '%s' $! > \"$ACACIA_CHILD_PID\"; wait",
-    ]);
+    command
+        .env("ACACIA_CHILD_PID", &marker)
+        .args(["-c", "sleep 30 & printf '%s' $! > \"$ACACIA_CHILD_PID\"; wait"]);
     let start = Instant::now();
     let failure = run_cancellable_cargo_build("fixture", command, &|| {
         marker.exists() || start.elapsed() > Duration::from_secs(5)
     })
     .unwrap_err();
-    assert!(
-        matches!(failure, NativePluginError::BuildCancelled { .. }),
-        "{failure}"
-    );
+    assert!(matches!(failure, NativePluginError::BuildCancelled { .. }), "{failure}");
     assert!(marker.exists(), "compiler never started");
     let pid = std::fs::read_to_string(marker).unwrap();
     assert!(
@@ -48,8 +44,7 @@ fn compiler_exit_cannot_leave_a_pipe_holding_descendant_running() {
 
 #[test]
 fn failed_cleanup_is_never_reported_as_successful_cancellation() {
-    let mut failure =
-        acacia_process_supervisor::check_cancellation("fixture", None, &|| true).unwrap_err();
+    let mut failure = acacia_process_supervisor::check_cancellation("fixture", None, &|| true).unwrap_err();
     failure.cleanup_complete = false;
     failure.stderr = b"cleanup failure details".to_vec();
     let NativePluginError::BuildFailed { message, .. } = process_failure("fixture", failure) else {

@@ -17,8 +17,8 @@ pub(super) struct Report {
 }
 
 pub(crate) fn qualify(root: &Path, bytes: &[u8]) -> Result<String, String> {
-    let report: Report = serde_json::from_slice(bytes)
-        .map_err(|error| format!("invalid classification proof report: {error}"))?;
+    let report: Report =
+        serde_json::from_slice(bytes).map_err(|error| format!("invalid classification proof report: {error}"))?;
     qualify_source(report, &super::source::whole_tree_source_identity(root)?)
 }
 
@@ -45,10 +45,7 @@ fn qualify_source(report: Report, source: &str) -> Result<String, String> {
 }
 
 fn qualify_identity(report: &Report, source: &str) -> Result<(), String> {
-    if report.schema != 1
-        || report.contract != super::registry::contract()
-        || report.source != source
-    {
+    if report.schema != 1 || report.contract != super::registry::contract() || report.source != source {
         return Err("proof report has stale source or an unexpected contract".into());
     }
     Ok(())

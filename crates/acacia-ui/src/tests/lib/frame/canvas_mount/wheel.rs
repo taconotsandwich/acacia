@@ -21,22 +21,12 @@ const ON_INNER: [f32; 2] = [650.0, 90.0];
 
 /// Mount a canvas of [`SCROLL_DOC`] at `#inner` of `host`, with `style` added
 /// to its box, and scroll that box to its end.
-fn mount_scroll_at_its_end(
-    world: &mut World,
-    host: acacia_core::Entity,
-    style: &str,
-) -> acacia_core::Entity {
+fn mount_scroll_at_its_end(world: &mut World, host: acacia_core::Entity, style: &str) -> acacia_core::Entity {
     let inner = element(world, host, "inner");
     let markup = SCROLL_DOC.replace("overflow: auto;", &format!("overflow: auto; {style}"));
     let child = world.spawn();
     world.add_component(child, overlay(loaded(&markup), OTHER_WINDOW));
-    world.add_component(
-        child,
-        UICanvasMount {
-            host,
-            element: inner,
-        },
-    );
+    world.add_component(child, UICanvasMount { host, element: inner });
     settle(world);
     let scroll = node_index(world, child, "#scroll");
     let state = world
@@ -94,9 +84,7 @@ fn scrolls(world: &World) -> Vec<(acacia_core::Entity, u32, [f32; 2])> {
         .iter()
         .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update))
         .map(|record| match record.event.payload.data() {
-            Ok(UiActionPayloadData::Scroll(scroll)) => {
-                (record.canvas, record.node, [scroll.delta_x, scroll.delta_y])
-            }
+            Ok(UiActionPayloadData::Scroll(scroll)) => (record.canvas, record.node, [scroll.delta_x, scroll.delta_y]),
             other => panic!("a scroll action must carry a scroll, got {other:?}"),
         })
         .collect()
@@ -178,10 +166,7 @@ fn a_press_in_a_mounted_canvas_stops_the_host_box_its_wheel_set_gliding() {
     frame(&mut world, 0.0, &[], &[notch]);
     frame(&mut world, 0.09, &["LeftButton"], &[]);
     let pressed = scrolled(&world, host, "#scroller");
-    assert!(
-        (pressed - 30.0).abs() < 0.05,
-        "90 ms in, the box is at {pressed}"
-    );
+    assert!((pressed - 30.0).abs() < 0.05, "90 ms in, the box is at {pressed}");
     frame(&mut world, 0.1, &[], &[]);
     frame(&mut world, 0.1, &[], &[]);
     assert_eq!(

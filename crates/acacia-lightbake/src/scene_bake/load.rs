@@ -5,16 +5,14 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use acacia_app::App;
-use acacia_asset::{
-    ImportTarget, ProjectImportStore, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource,
-};
+use acacia_asset::{ImportTarget, ProjectImportStore, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource};
 use acacia_core::AssetId;
 use acacia_ecs::Entity;
 use acacia_light3d::LightPlugin3D;
 use acacia_material::MaterialStore;
 use acacia_node::{
-    NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver, NodePlugin,
-    canonicalize_node_components, expand_all_instances, load_node_file_into_world_with_sources,
+    NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver, NodePlugin, canonicalize_node_components,
+    expand_all_instances, load_node_file_into_world_with_sources,
 };
 use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
 use uuid::Uuid;
@@ -37,8 +35,7 @@ pub(crate) fn bake_app() -> App {
     app.add_plugin(NodePlugin);
     app.add_plugin(LightPlugin3D);
     app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world
-        .register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     let registry = app.world.resource_mut::<NodeComponentRegistry>();
     acacia_render3d::mesh_filter_serde::register_mesh_filter_descriptor(registry);
     acacia_render3d::mesh_renderer_serde::register_mesh_renderer_descriptor(registry);
@@ -53,28 +50,19 @@ pub(crate) fn load_scene(project: &Path, scene: &Path) -> Result<LoadedScene, Sc
     })?;
     let file = acacia_node::parse_node_file(&source).map_err(load_error("scene"))?;
     let mut resolver = ProjectResolver::open(project)?;
-    let (expanded, instances) =
-        expand_all_instances(file, &mut resolver).map_err(load_error("node instance"))?;
+    let (expanded, instances) = expand_all_instances(file, &mut resolver).map_err(load_error("node instance"))?;
     let mut app = bake_app();
     let (canonical, issues) = {
         let registry = app.world.resource::<NodeComponentRegistry>();
         canonicalize_node_components(&expanded, &registry)
     };
-    let mut warnings: Vec<String> = issues
-        .into_iter()
-        .map(|issue| format!("Skipped {issue}."))
-        .collect();
+    let mut warnings: Vec<String> = issues.into_iter().map(|issue| format!("Skipped {issue}.")).collect();
     warnings.extend(instances.into_iter().flat_map(|meta| meta.warnings));
-    let loaded = load_node_file_into_world_with_sources(&mut app.world, &canonical)
-        .map_err(load_error("scene"))?;
+    let loaded = load_node_file_into_world_with_sources(&mut app.world, &canonical).map_err(load_error("scene"))?;
     app.world.propagate_transforms_3d();
     hydrate(&mut app, resolver.source.store())?;
 
-    let node_names: HashMap<Uuid, &str> = canonical
-        .nodes
-        .iter()
-        .map(|node| (node.id, &*node.name))
-        .collect();
+    let node_names: HashMap<Uuid, &str> = canonical.nodes.iter().map(|node| (node.id, &*node.name)).collect();
     let mut nodes = HashMap::new();
     let mut names = HashMap::new();
     for (id, entity) in loaded.source_entities {
@@ -126,11 +114,12 @@ struct ProjectResolver {
 
 impl ProjectResolver {
     fn open(project: &Path) -> Result<Self, SceneBakeError> {
-        let source = ProjectNodeInstanceSourceResolver::open(project, ImportTarget::default())
-            .map_err(|error| SceneBakeError::Read {
+        let source = ProjectNodeInstanceSourceResolver::open(project, ImportTarget::default()).map_err(|error| {
+            SceneBakeError::Read {
                 path: project.to_path_buf(),
                 error,
-            })?;
+            }
+        })?;
         Ok(Self {
             source,
             cache: HashMap::new(),
@@ -144,12 +133,8 @@ impl NodeInstanceResolver for ProjectResolver {
             return Ok(file.clone());
         }
         let file = match self.source.resolve(path).map_err(NodeError::Io)? {
-            ResolvedNodeInstanceSource::AuthoredToml(source) => {
-                acacia_node::parse_node_file(&source)?
-            }
-            ResolvedNodeInstanceSource::ImportedPacked(bytes) => {
-                acacia_node::binary::read_binary(&bytes)?
-            }
+            ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source)?,
+            ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read_binary(&bytes)?,
         };
         self.cache.insert(path.to_string(), file.clone());
         Ok(file)

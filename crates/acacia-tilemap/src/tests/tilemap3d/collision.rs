@@ -11,9 +11,8 @@ use acacia_physics3d::{BodyType3D, Collider3D, ColliderProps3D, Rigidbody3D};
 use glam::{Affine3A, IVec3, Quat, Vec3};
 
 use crate::tilemap3d::{
-    CellOrientation, ChunkColliderChild, ChunkColliderState, TileBox3D, TileCell3D,
-    TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tilemap3D, TilemapPlugin3D,
-    Tileset3D, generate_tilemap3d_colliders_system,
+    CellOrientation, ChunkColliderChild, ChunkColliderState, TileBox3D, TileCell3D, TileCollision3D, TileDef3D,
+    TileNavigationSource, TilePart3D, Tilemap3D, TilemapPlugin3D, Tileset3D, generate_tilemap3d_colliders_system,
 };
 
 const UNIT_BOX: TileCollision3D = TileCollision3D::Box(Some(TileBox3D {
@@ -112,11 +111,7 @@ fn collider_children(world: &World) -> Vec<Entity> {
 fn two_full_box_neighbours_share_no_faces() {
     let mut app = app();
     let world = &mut app.world;
-    let entity = spawn_tilemap(
-        world,
-        vec![tile(0, AssetId::new(), UNIT_BOX)],
-        &[IVec3::ZERO, IVec3::X],
-    );
+    let entity = spawn_tilemap(world, vec![tile(0, AssetId::new(), UNIT_BOX)], &[IVec3::ZERO, IVec3::X]);
     generate_tilemap3d_colliders_system(world);
 
     let child = child(world, entity, IVec3::ZERO).expect("the chunk collides");
@@ -125,11 +120,7 @@ fn two_full_box_neighbours_share_no_faces() {
         ChunkColliderChild { chunk: IVec3::ZERO }
     );
     let (vertices, indices) = trimesh(world, child);
-    assert_eq!(
-        indices.len(),
-        20,
-        "the shared face is dropped from both boxes"
-    );
+    assert_eq!(indices.len(), 20, "the shared face is dropped from both boxes");
     assert_eq!(vertices.len(), 12, "corners that meet are welded");
     let min = vertices.iter().copied().fold(Vec3::INFINITY, Vec3::min);
     let max = vertices.iter().copied().fold(Vec3::NEG_INFINITY, Vec3::max);
@@ -161,19 +152,11 @@ fn editing_one_cell_replaces_only_its_chunk_collider() {
     let rebuilt = child(world, entity, near_chunk).unwrap();
     assert_ne!(rebuilt, near);
     assert!(!world.is_alive(near), "the old near collider is despawned");
-    assert_eq!(
-        child(world, entity, far_chunk),
-        Some(far),
-        "the far chunk is untouched"
-    );
+    assert_eq!(child(world, entity, far_chunk), Some(far), "the far chunk is untouched");
     assert_eq!(trimesh(world, rebuilt).1.len(), 12);
 
     generate_tilemap3d_colliders_system(world);
-    assert_eq!(
-        child(world, entity, near_chunk),
-        Some(rebuilt),
-        "nothing changed"
-    );
+    assert_eq!(child(world, entity, near_chunk), Some(rebuilt), "nothing changed");
 
     set_cell(world, entity, far_cell, TileCell3D::EMPTY);
     generate_tilemap3d_colliders_system(world);
@@ -186,11 +169,7 @@ fn editing_one_cell_replaces_only_its_chunk_collider() {
 fn no_rigidbody_means_no_colliders() {
     let mut app = app();
     let world = &mut app.world;
-    let entity = spawn_tilemap(
-        world,
-        vec![tile(0, AssetId::new(), UNIT_BOX)],
-        &[IVec3::ZERO],
-    );
+    let entity = spawn_tilemap(world, vec![tile(0, AssetId::new(), UNIT_BOX)], &[IVec3::ZERO]);
     let body = *world.get_component::<Rigidbody3D>(entity).unwrap();
     world.remove_component::<Rigidbody3D>(entity);
     generate_tilemap3d_colliders_system(world);
@@ -205,10 +184,7 @@ fn no_rigidbody_means_no_colliders() {
     world.remove_component::<Rigidbody3D>(entity);
     generate_tilemap3d_colliders_system(world);
     assert!(world.get_component::<ChunkColliderState>(entity).is_none());
-    assert!(
-        !world.is_alive(children[0]),
-        "losing the body drops the colliders"
-    );
+    assert!(!world.is_alive(children[0]), "losing the body drops the colliders");
 }
 
 #[test]
@@ -259,11 +235,7 @@ fn part_meshes_give_box_none_its_bounds_and_mesh_none_its_triangles() {
 fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_props() {
     let mut app = app();
     let world = &mut app.world;
-    let entity = spawn_tilemap(
-        world,
-        vec![tile(0, AssetId::new(), UNIT_BOX)],
-        &[IVec3::ZERO, IVec3::X],
-    );
+    let entity = spawn_tilemap(world, vec![tile(0, AssetId::new(), UNIT_BOX)], &[IVec3::ZERO, IVec3::X]);
     world.add_component(
         entity,
         GlobalTransform3D {
@@ -281,11 +253,7 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_props() {
 
     let first = child(world, entity, IVec3::ZERO).unwrap();
     let (vertices, indices) = trimesh(world, first);
-    assert_eq!(
-        indices.len(),
-        20,
-        "a mirroring scale still drops the shared face"
-    );
+    assert_eq!(indices.len(), 20, "a mirroring scale still drops the shared face");
     let min = vertices.iter().copied().fold(Vec3::INFINITY, Vec3::min);
     assert_eq!(
         min,
@@ -293,18 +261,12 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_props() {
         "scale baked in, position left to the body"
     );
     assert!((signed_volume(&vertices, &indices) - 4.0).abs() < 1e-5);
-    assert_eq!(
-        *world.get_component::<ColliderProps3D>(first).unwrap(),
-        trigger
-    );
+    assert_eq!(*world.get_component::<ColliderProps3D>(first).unwrap(), trigger);
 
     let solid = ColliderProps3D::default();
     world.add_component(entity, solid.clone());
     generate_tilemap3d_colliders_system(world);
     let second = child(world, entity, IVec3::ZERO).unwrap();
     assert_ne!(second, first, "new props rebuild the chunk");
-    assert_eq!(
-        *world.get_component::<ColliderProps3D>(second).unwrap(),
-        solid
-    );
+    assert_eq!(*world.get_component::<ColliderProps3D>(second).unwrap(), solid);
 }

@@ -61,9 +61,7 @@ impl InertializationState {
         Self {
             remaining_time: 0.0,
             duration: 0.0,
-            bones: (0..bone_count)
-                .map(|_| BoneInertializationState::default())
-                .collect(),
+            bones: (0..bone_count).map(|_| BoneInertializationState::default()).collect(),
         }
     }
 
@@ -78,13 +76,7 @@ impl InertializationState {
     ///
     /// `dt` is the frame delta used to estimate velocity. If zero, velocities
     /// are left at zero.
-    pub fn onset(
-        &mut self,
-        prev_pose: &PoseBuffer,
-        curr_target: &PoseBuffer,
-        duration: f32,
-        dt: f32,
-    ) {
+    pub fn onset(&mut self, prev_pose: &PoseBuffer, curr_target: &PoseBuffer, duration: f32, dt: f32) {
         let count = self
             .bones
             .len()
@@ -167,46 +159,16 @@ impl InertializationState {
 
             // Rotation correction — decay the angle-axis offset and reconstruct
             // a quaternion correction (tangent-space decay per spec section 7.3).
-            let rx = decay_value(
-                bone.rotation_offset.x,
-                bone.rotation_velocity.x,
-                decay_rate,
-                elapsed,
-            );
-            let ry = decay_value(
-                bone.rotation_offset.y,
-                bone.rotation_velocity.y,
-                decay_rate,
-                elapsed,
-            );
-            let rz = decay_value(
-                bone.rotation_offset.z,
-                bone.rotation_velocity.z,
-                decay_rate,
-                elapsed,
-            );
+            let rx = decay_value(bone.rotation_offset.x, bone.rotation_velocity.x, decay_rate, elapsed);
+            let ry = decay_value(bone.rotation_offset.y, bone.rotation_velocity.y, decay_rate, elapsed);
+            let rz = decay_value(bone.rotation_offset.z, bone.rotation_velocity.z, decay_rate, elapsed);
             let offset_quat = angle_axis_to_quat(Vec3::new(rx, ry, rz));
             t.rotation = (offset_quat * t.rotation).normalize();
 
             // Scale correction
-            let sx = decay_value(
-                bone.scale_offset.x,
-                bone.scale_velocity.x,
-                decay_rate,
-                elapsed,
-            );
-            let sy = decay_value(
-                bone.scale_offset.y,
-                bone.scale_velocity.y,
-                decay_rate,
-                elapsed,
-            );
-            let sz = decay_value(
-                bone.scale_offset.z,
-                bone.scale_velocity.z,
-                decay_rate,
-                elapsed,
-            );
+            let sx = decay_value(bone.scale_offset.x, bone.scale_velocity.x, decay_rate, elapsed);
+            let sy = decay_value(bone.scale_offset.y, bone.scale_velocity.y, decay_rate, elapsed);
+            let sz = decay_value(bone.scale_offset.z, bone.scale_velocity.z, decay_rate, elapsed);
             t.scale += Vec3::new(sx, sy, sz);
         }
     }

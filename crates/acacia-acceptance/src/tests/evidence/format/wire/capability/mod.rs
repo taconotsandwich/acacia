@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
-    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CompleteDescendantContainmentFacts,
-    ProcessContainmentBackend, ProcessContainmentGuarantee,
+    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CompleteDescendantContainmentFacts, ProcessContainmentBackend,
+    ProcessContainmentGuarantee,
 };
 
 #[test]
@@ -68,10 +68,7 @@ fn containment_facts_round_trip_with_typed_expected_observed_backend_and_owner()
     assert_eq!(value["expected"], "process-group-only");
     assert_eq!(value["observed"], "process-group-only");
     assert_eq!(value["backend"], "unix-process-group");
-    assert_eq!(
-        value["owner_identity"],
-        COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID
-    );
+    assert_eq!(value["owner_identity"], COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID);
     let decoded: WireCapabilityFacts = serde_json::from_value(value).unwrap();
     assert_eq!(decoded, wire);
 }

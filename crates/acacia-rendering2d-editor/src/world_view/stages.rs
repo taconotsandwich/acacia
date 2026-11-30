@@ -3,9 +3,7 @@
 
 use acacia_app::App;
 use acacia_ecs::World;
-use acacia_editor_host::world_view::stages::{
-    WorldViewAppStage, WorldViewRendererStage, WorldViewStage,
-};
+use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewRendererStage, WorldViewStage};
 use acacia_render::config::{PipelineConfig, RenderFeatureConstructorRegistry};
 use acacia_render::{CameraRenderers, CameraSourceKind, RenderPipeline};
 use acacia_render2d::SpritesFeature;
@@ -15,21 +13,14 @@ use acacia_render2d::SpritesFeature;
 /// chain, until the opened project places it.
 fn add_pipeline_features(app: &mut App) {
     if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-        acacia_render::config::insert_feature_in_canonical_order(
-            pipeline,
-            Box::new(SpritesFeature::world_sprites()),
-        );
+        acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(SpritesFeature::world_sprites()));
         pipeline.add_feature(Box::new(SpritesFeature::camera2d_layer("ldr")));
     }
 }
 
 /// Draw a 2D-only project's 2D cameras with the pipeline prepared for its
 /// authored renderer, and sort its sprites as it says.
-fn finish_scene_renderer(
-    world: &mut World,
-    config: &PipelineConfig,
-    prepared: Option<RenderPipeline>,
-) {
+fn finish_scene_renderer(world: &mut World, config: &PipelineConfig, prepared: Option<RenderPipeline>) {
     if let Some(pipeline) = prepared {
         world
             .resource_mut::<CameraRenderers>()
@@ -58,9 +49,9 @@ const RENDER2D_CONSTRUCTORS: WorldViewAppStage = WorldViewAppStage(WorldViewStag
     package: "acacia-rendering2d",
     order: 34,
     apply: |app| {
-        acacia_render2d::register_authored_feature_constructors(
-            RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
-        );
+        acacia_render2d::register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(
+            &mut app.world,
+        ));
     },
 });
 

@@ -93,9 +93,7 @@ impl ParamType {
 /// `tone` followed by the text `-pressed`.
 pub(crate) fn is_parameter_identity(value: &str) -> bool {
     let mut characters = value.chars();
-    characters
-        .next()
-        .is_some_and(|first| first.is_ascii_alphabetic())
+    characters.next().is_some_and(|first| first.is_ascii_alphabetic())
         && characters.all(|rest| rest.is_ascii_alphanumeric() || rest == '_')
 }
 
@@ -164,9 +162,7 @@ impl ComponentDefinitions {
 
     /// The definition named `name`.
     pub(crate) fn get(&self, name: &str) -> Option<&ComponentDefinition> {
-        self.definitions
-            .iter()
-            .find(|definition| definition.name == name)
+        self.definitions.iter().find(|definition| definition.name == name)
     }
 }
 
@@ -344,11 +340,11 @@ fn split_body(
             body.push(*child);
             continue;
         }
-        if child_node.children.iter().any(|held| {
-            source
-                .node(*held)
-                .is_some_and(|held| held.element().is_some())
-        }) {
+        if child_node
+            .children
+            .iter()
+            .any(|held| source.node(*held).is_some_and(|held| held.element().is_some()))
+        {
             errors.push((child_node.range(), UiCompileErrorKind::ParamHoldsContent));
             continue;
         }
@@ -380,9 +376,7 @@ fn compile_param(
     if !is_parameter_identity(name) {
         errors.push((
             range,
-            UiCompileErrorKind::InvalidComponentParamName {
-                value: name.to_owned(),
-            },
+            UiCompileErrorKind::InvalidComponentParamName { value: name.to_owned() },
         ));
         return None;
     }
@@ -426,10 +420,7 @@ fn compile_param(
 }
 
 /// Report every `<ui-param>` written where no definition can read it.
-fn report_stray_params(
-    source: &UiSourceDocument,
-    errors: &mut Vec<(UiSourceRange, UiCompileErrorKind)>,
-) {
+fn report_stray_params(source: &UiSourceDocument, errors: &mut Vec<(UiSourceRange, UiCompileErrorKind)>) {
     for index in source.elements_by_tag(PARAM_TAG) {
         let Some(node) = source.node(index) else {
             continue;
@@ -446,10 +437,7 @@ fn report_stray_params(
 }
 
 /// Report every `<ui-slot>` and `<ui-fill>` written where nothing reads it.
-fn report_stray_slots(
-    source: &UiSourceDocument,
-    errors: &mut Vec<(UiSourceRange, UiCompileErrorKind)>,
-) {
+fn report_stray_slots(source: &UiSourceDocument, errors: &mut Vec<(UiSourceRange, UiCompileErrorKind)>) {
     for index in source.elements_by_tag(SLOT_TAG) {
         let Some(node) = source.node(index) else {
             continue;

@@ -71,9 +71,7 @@ fn next_cue(
 ) -> Result<Option<ScheduledTime>, AudioError> {
     let markers = &instance.definition.timeline.markers;
     if !markers.iter().any(|marker| marker.name == name) {
-        return Err(AudioError::InvalidEvent(format!(
-            "no marker named '{name}' to sync on"
-        )));
+        return Err(AudioError::InvalidEvent(format!("no marker named '{name}' to sync on")));
     }
     let Some(playhead) = playhead(instance, audio, beat) else {
         return Ok(None);
@@ -84,9 +82,7 @@ fn next_cue(
         .filter_map(|marker| playhead.reach(f64::from(marker.position_seconds)))
         .min()
         .map(|sample| Some(sample.into()))
-        .ok_or_else(|| {
-            AudioError::InvalidEvent(format!("the segment does not reach marker '{name}' again"))
-        })
+        .ok_or_else(|| AudioError::InvalidEvent(format!("the segment does not reach marker '{name}' again")))
 }
 
 /// Where the segment leaves. Without an authored exit that is the end of its
@@ -127,11 +123,7 @@ fn clip_seconds(instance: &EventInstance) -> Option<f64> {
     if let Some(clip) = &instance.programmer_clip {
         return Some(clip.duration);
     }
-    if let Some(clip) = instance
-        .pending_clip
-        .as_ref()
-        .and_then(|handle| handle.get())
-    {
+    if let Some(clip) = instance.pending_clip.as_ref().and_then(|handle| handle.get()) {
         return Some(clip.duration);
     }
     instance
@@ -142,11 +134,7 @@ fn clip_seconds(instance: &EventInstance) -> Option<f64> {
         .reduce(f64::max)
 }
 
-fn playhead(
-    instance: &EventInstance,
-    audio: &AudioState,
-    beat: &BeatClock,
-) -> Option<SegmentPlayhead> {
+fn playhead(instance: &EventInstance, audio: &AudioState, beat: &BeatClock) -> Option<SegmentPlayhead> {
     SegmentPlayhead::of(
         instance,
         beat.clock_sample(),

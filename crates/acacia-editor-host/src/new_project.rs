@@ -31,10 +31,7 @@ impl NewProjectDraft {
             open: true,
             location: location.display().to_string(),
             template: template.as_ref().cloned().unwrap_or_default(),
-            error: template
-                .err()
-                .map(|error| error.to_string())
-                .unwrap_or_default(),
+            error: template.err().map(|error| error.to_string()).unwrap_or_default(),
             ..Default::default()
         };
     }
@@ -74,10 +71,7 @@ pub struct ValidatedNewProject {
 /// 1. The trimmed name follows the shared project-name convention.
 /// 2. A parent location is chosen, exists, and is a directory.
 /// 3. The target `parent/name` does not already exist.
-pub fn validate_new_project(
-    name: &str,
-    parent_location: &str,
-) -> Result<ValidatedNewProject, String> {
+pub fn validate_new_project(name: &str, parent_location: &str) -> Result<ValidatedNewProject, String> {
     let trimmed = name.trim();
     if trimmed.is_empty() {
         return Err("Enter a project name.".to_string());
@@ -98,9 +92,7 @@ pub fn validate_new_project(
 
     let project_dir = parent.join(trimmed);
     if project_dir.exists() {
-        return Err(format!(
-            "A file or folder named '{trimmed}' already exists here."
-        ));
+        return Err(format!("A file or folder named '{trimmed}' already exists here."));
     }
 
     Ok(ValidatedNewProject {

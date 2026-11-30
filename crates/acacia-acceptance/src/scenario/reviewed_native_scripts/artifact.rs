@@ -67,10 +67,7 @@ pub(in crate::scenario) struct NativeTeardownArtifact {
 }
 
 impl NativeWorkerArtifact {
-    pub(in crate::scenario) fn validate_header(
-        &self,
-        expected_case: NativeWorkerCase,
-    ) -> Result<(), String> {
+    pub(in crate::scenario) fn validate_header(&self, expected_case: NativeWorkerCase) -> Result<(), String> {
         if self.schema != RESULT_SCHEMA {
             return Err(format!(
                 "native worker schema `{}` is not `{RESULT_SCHEMA}`",
@@ -84,10 +81,7 @@ impl NativeWorkerArtifact {
             ));
         }
         if self.case != expected_case {
-            return Err(format!(
-                "native worker returned {:?} for {expected_case:?}",
-                self.case
-            ));
+            return Err(format!("native worker returned {:?} for {expected_case:?}", self.case));
         }
         if !self.teardown.play_exited {
             return Err("native worker did not publish completed play teardown".to_owned());

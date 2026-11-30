@@ -13,19 +13,13 @@ pub(super) fn features() -> [(GraphicsFeatures, N); 11] {
     use GraphicsFeatures as G;
     [
         (G::IMMEDIATE_DATA, N::IMMEDIATES),
-        (
-            G::TEXTURE_BINDING_ARRAY,
-            N::TEXTURE_AND_SAMPLER_BINDING_ARRAY,
-        ),
+        (G::TEXTURE_BINDING_ARRAY, N::TEXTURE_AND_SAMPLER_BINDING_ARRAY),
         (G::BUFFER_BINDING_ARRAY, N::BUFFER_BINDING_ARRAY),
         (
             G::STORAGE_RESOURCE_BINDING_ARRAY,
             N::STORAGE_BUFFER_BINDING_ARRAY | N::STORAGE_TEXTURE_BINDING_ARRAY,
         ),
-        (
-            G::TEXTURE_FORMAT_16BIT_NORM,
-            N::STORAGE_TEXTURE_16BIT_NORM_FORMATS,
-        ),
+        (G::TEXTURE_FORMAT_16BIT_NORM, N::STORAGE_TEXTURE_16BIT_NORM_FORMATS),
         (G::CUBE_ARRAY_TEXTURES, N::CUBE_ARRAY_TEXTURES),
         (G::DUAL_SOURCE_BLENDING, N::DUAL_SOURCE_BLENDING),
         (G::MULTIVIEW, N::MULTIVIEW),
@@ -37,8 +31,7 @@ pub(super) fn features() -> [(GraphicsFeatures, N); 11] {
         ),
         (
             G::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX,
-            N::BUFFER_BINDING_ARRAY_NON_UNIFORM_INDEXING
-                | N::STORAGE_TEXTURE_BINDING_ARRAY_NON_UNIFORM_INDEXING,
+            N::BUFFER_BINDING_ARRAY_NON_UNIFORM_INDEXING | N::STORAGE_TEXTURE_BINDING_ARRAY_NON_UNIFORM_INDEXING,
         ),
     ]
 }
@@ -46,9 +39,7 @@ pub(super) fn features() -> [(GraphicsFeatures, N); 11] {
 pub(super) fn supported() -> N {
     features()
         .iter()
-        .fold(baseline() | N::MULTISAMPLED_SHADING, |all, (_, caps)| {
-            all | *caps
-        })
+        .fold(baseline() | N::MULTISAMPLED_SHADING, |all, (_, caps)| all | *caps)
 }
 
 pub(super) fn reflect(module: &naga::Module) -> (GraphicsFeatures, bool) {
@@ -66,9 +57,8 @@ pub(super) fn reflect(module: &naga::Module) -> (GraphicsFeatures, bool) {
             needed -= capabilities;
         }
     }
-    let sample_rate_shading =
-        Validator::new(ValidationFlags::all(), needed - N::MULTISAMPLED_SHADING)
-            .validate(module)
-            .is_err();
+    let sample_rate_shading = Validator::new(ValidationFlags::all(), needed - N::MULTISAMPLED_SHADING)
+        .validate(module)
+        .is_err();
     (required, sample_rate_shading)
 }

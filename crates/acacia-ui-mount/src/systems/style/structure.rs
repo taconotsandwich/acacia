@@ -8,9 +8,7 @@ pub(crate) fn restyle_structural_readers(state: &mut MountedUiInstance) {
     let readers = std::mem::take(&mut state.structural_readers.pending);
     for node in readers {
         let index = node as usize;
-        if !state.dom().nodes[index].is_element()
-            || state.nodes[index].dirty.contains(DirtyFlags::STYLE_DIRTY)
-        {
+        if !state.dom().nodes[index].is_element() || state.nodes[index].dirty.contains(DirtyFlags::STYLE_DIRTY) {
             continue;
         }
         let matches = read_matches(state, node);

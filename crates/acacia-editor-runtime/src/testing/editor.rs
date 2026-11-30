@@ -30,32 +30,25 @@ impl EditorTestHost {
             .tempdir()
             .map_err(setup)?;
         if project.path().starts_with(&source) {
-            return Err(setup(
-                "editor fixture copy must be outside the source project",
-            ));
+            return Err(setup("editor fixture copy must be outside the source project"));
         }
         copy_project(&source, project.path())?;
         let (session, _) = EditorSession::open_project(project.path()).map_err(setup)?;
         let mut session = session.with_settings_categories(
             acacia_editor_manifest::project_settings_metadata()
                 .into_iter()
-                .map(
-                    |metadata| acacia_editor::settings_fields::SettingsCategory {
-                        scope: metadata.scope,
-                        key: metadata.key.into(),
-                        label: metadata.label.into(),
-                        schema: metadata.schema,
-                        type_name: metadata.type_name.map(str::to_owned),
-                    },
-                )
+                .map(|metadata| acacia_editor::settings_fields::SettingsCategory {
+                    scope: metadata.scope,
+                    key: metadata.key.into(),
+                    label: metadata.label.into(),
+                    schema: metadata.schema,
+                    type_name: metadata.type_name.map(str::to_owned),
+                })
                 .collect(),
         );
-        session.set_component_manifest_resolver(
-            acacia_editor_manifest::build_project_component_manifest,
-        );
+        session.set_component_manifest_resolver(acacia_editor_manifest::build_project_component_manifest);
         session.set_component_manifest(
-            acacia_editor_manifest::build_project_component_manifest(project.path())
-                .map_err(setup)?,
+            acacia_editor_manifest::build_project_component_manifest(project.path()).map_err(setup)?,
         );
         let session = Rc::new(RefCell::new(session));
         MANAGED_HOST.with(|current| {
@@ -80,12 +73,7 @@ impl EditorTestHost {
         height: u32,
         adapter: Option<acacia_test::TestGpuAdapter>,
     ) -> Result<std::rc::Weak<super::CaptureCell>, TestFailure> {
-        let viewport = Rc::new(RefCell::new(open(
-            self.session.clone(),
-            width,
-            height,
-            adapter,
-        )?));
+        let viewport = Rc::new(RefCell::new(open(self.session.clone(), width, height, adapter)?));
         let target = Rc::downgrade(&viewport);
         self.viewport = Some(viewport);
         Ok(target)
@@ -94,11 +82,8 @@ impl EditorTestHost {
     pub(super) fn native_callback(&self) -> EditorRouteCallback {
         let session = self.session.clone();
         Rc::new(move |api, arguments| {
-            let request =
-                serde_json::from_value(serde_json::json!({ "api": api, "arguments": arguments }))
-                    .map_err(|error| {
-                    TestFailure::assertion(format!("invalid editor route arguments: {error}"))
-                })?;
+            let request = serde_json::from_value(serde_json::json!({ "api": api, "arguments": arguments }))
+                .map_err(|error| TestFailure::assertion(format!("invalid editor route arguments: {error}")))?;
             let response = dispatch(&session, request);
             if let Some(error) = response.error {
                 let kind = if error.kind == EditorHostErrorKind::MissingRoute {
@@ -215,21 +200,13 @@ fn dispatch(session: &RefCell<EditorSession>, request: EditorHostRequest) -> Edi
     }
     match session.try_borrow_mut() {
         Ok(mut session) => EditorHost::new().dispatch(&mut session, request),
-        Err(_) => EditorHostResponse::error(
-            EditorHostErrorKind::State,
-            "editor route dispatch cannot be reentered",
-        ),
+        Err(_) => EditorHostResponse::error(EditorHostErrorKind::State, "editor route dispatch cannot be reentered"),
     }
 }
 
 // Same cached UTF8 ABI as the managed testing dispatcher: mutations execute
 // exactly once, and a null-request call only copies the retained response.
-unsafe extern "C" fn dispatch_managed(
-    request: *const u8,
-    length: i32,
-    output: *mut u8,
-    capacity: i32,
-) -> i32 {
+unsafe extern "C" fn dispatch_managed(request: *const u8, length: i32, output: *mut u8, capacity: i32) -> i32 {
     // SAFETY: The caller supplies non-overlapping request and output buffers
     // valid for length and capacity; exchange validates counts and nulls.
     RESPONSE.with(|response| unsafe {

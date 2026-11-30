@@ -14,10 +14,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 /// # Safety
 ///
 /// The contract of [`PresetInput::new`] for this call.
-unsafe fn resolve(
-    raw: &FfiAudioPreset,
-    memory: &AudioMemory,
-) -> Result<(AudioPreset, MemoryReservation), AudioError> {
+unsafe fn resolve(raw: &FfiAudioPreset, memory: &AudioMemory) -> Result<(AudioPreset, MemoryReservation), AudioError> {
     // SAFETY: the caller upholds the contract of `PresetInput::new`.
     unsafe { PresetInput::new(raw) }.and_then(|preset| preset.resolve(memory))
 }
@@ -70,18 +67,9 @@ fn typed_preset_resolution_admits_all_copies_before_allocation() {
     memory.set_limit(None, u64::MAX).unwrap();
     // SAFETY: `raw` borrows arrays that outlive this call.
     let (preset, storage) = unsafe { resolve(&raw, &memory) }.unwrap();
-    let expected = size_of::<EffectPreset>()
-        + size_of::<(usize, DspValue<'static>)>()
-        + name.len()
-        + data.len();
-    assert_eq!(
-        memory.usage(None).reserved_bytes,
-        baseline + expected as u64
-    );
-    assert_eq!(
-        preset.effects[0].parameters[0].1,
-        DspValue::Data(Cow::Borrowed(&data))
-    );
+    let expected = size_of::<EffectPreset>() + size_of::<(usize, DspValue<'static>)>() + name.len() + data.len();
+    assert_eq!(memory.usage(None).reserved_bytes, baseline + expected as u64);
+    assert_eq!(preset.effects[0].parameters[0].1, DspValue::Data(Cow::Borrowed(&data)));
     drop(preset);
     drop(storage);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);

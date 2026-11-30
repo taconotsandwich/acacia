@@ -43,8 +43,7 @@ pub fn entity_trajectory(
     let (velocity, yaw_rate) = match (current, previous) {
         (Some(current), Some(previous)) if dt > 0.0 => {
             let (_, rotation, position) = current.to_scale_rotation_translation();
-            let (_, previous_rotation, previous_position) =
-                previous.to_scale_rotation_translation();
+            let (_, previous_rotation, previous_position) = previous.to_scale_rotation_translation();
             let velocity = rotation.inverse() * (position - previous_position) / dt;
             let turn = previous_rotation.inverse() * rotation * Vec3::Z;
             (Vec2::new(velocity.x, velocity.z), turn.x.atan2(turn.z) / dt)

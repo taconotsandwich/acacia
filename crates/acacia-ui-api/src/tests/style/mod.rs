@@ -6,14 +6,12 @@ use crate::geometry::UiElementRect;
 use crate::ids::{UiKeywordId, UiPropertyId};
 use crate::option::UiOptionLengthPercentage;
 use crate::style::{
-    UiAngle, UiClipInset, UiClipPath, UiClipPathData, UiCornerRadii, UiCubicBezier, UiDropShadow,
-    UiDuration, UiEdgeSizes, UiFilterItem, UiFilterItemData, UiFilterList, UiGradient,
-    UiGradientGeometry, UiGradientGeometryData, UiGradientRadial, UiGradientStop,
-    UiLengthPercentage, UiLengthPercentageUnit, UiPosition2, UiPropertyValue, UiPropertyValueData,
-    UiPropertyValueKind, UiRadialGradientShape, UiRange, UiShadow, UiStepPosition, UiSteps,
-    UiTimingFunction, UiTimingFunctionData, UiTrack, UiTrackKind, UiTrackRepeat, UiTrackRepeatData,
-    UiTransformList, UiTransformMatrix3d, UiTransformOp, UiTransformOpData, UiTransformRotation3d,
-    UiTransformScale, UiTransformScale3d,
+    UiAngle, UiClipInset, UiClipPath, UiClipPathData, UiCornerRadii, UiCubicBezier, UiDropShadow, UiDuration,
+    UiEdgeSizes, UiFilterItem, UiFilterItemData, UiFilterList, UiGradient, UiGradientGeometry, UiGradientGeometryData,
+    UiGradientRadial, UiGradientStop, UiLengthPercentage, UiLengthPercentageUnit, UiPosition2, UiPropertyValue,
+    UiPropertyValueData, UiPropertyValueKind, UiRadialGradientShape, UiRange, UiShadow, UiStepPosition, UiSteps,
+    UiTimingFunction, UiTimingFunctionData, UiTrack, UiTrackKind, UiTrackRepeat, UiTrackRepeatData, UiTransformList,
+    UiTransformMatrix3d, UiTransformOp, UiTransformOpData, UiTransformRotation3d, UiTransformScale, UiTransformScale3d,
 };
 use crate::value::{UiCollectionKey, UiValue};
 
@@ -145,10 +143,7 @@ fn a_track_zeroes_the_fields_its_kind_does_not_use() {
     dirty.scalar = 1.0;
     assert!(matches!(
         UiTrack::abi_read(&encoded(&dirty)),
-        Err(AbiError::ReservedNotZero {
-            field: "scalar",
-            ..
-        })
+        Err(AbiError::ReservedNotZero { field: "scalar", .. })
     ));
 
     let mut dirty = auto;
@@ -162,10 +157,7 @@ fn a_track_zeroes_the_fields_its_kind_does_not_use() {
     dirty.repeat = UiTrackRepeat::count(2);
     assert!(matches!(
         UiTrack::abi_read(&encoded(&dirty)),
-        Err(AbiError::ReservedNotZero {
-            field: "repeat",
-            ..
-        })
+        Err(AbiError::ReservedNotZero { field: "repeat", .. })
     ));
 }
 
@@ -203,10 +195,7 @@ fn a_repeat_track_needs_children_and_a_nonzero_count() {
     track.repeat = UiTrackRepeat::count(0);
     assert!(matches!(
         UiTrack::abi_read(&encoded(&track)),
-        Err(AbiError::OutOfRange {
-            field: "repeat",
-            ..
-        })
+        Err(AbiError::OutOfRange { field: "repeat", .. })
     ));
 
     track.repeat = UiTrackRepeat::new(UiTrackRepeatData::AutoFill);
@@ -307,10 +296,7 @@ fn a_shadow_keeps_its_physical_field_order() {
         .iter()
         .map(|field| field.name)
         .collect();
-    assert_eq!(
-        names,
-        vec!["offset_x", "offset_y", "blur", "spread", "color", "inset"]
-    );
+    assert_eq!(names, vec!["offset_x", "offset_y", "blur", "spread", "color", "inset"]);
     assert_eq!(UiShadow::abi_read(&encoded(&shadow)), Ok(shadow));
 }
 
@@ -336,21 +322,14 @@ fn every_scalar_becomes_the_property_value_that_says_the_same_and_back() {
         (UiValue::integer(-3), UiPropertyValueKind::Integer),
         (UiValue::number(0.5), UiPropertyValueKind::Number),
         (UiValue::text(text), UiPropertyValueKind::String),
-        (
-            UiValue::color([0.0, 1.0, 0.0, 1.0]),
-            UiPropertyValueKind::Color,
-        ),
+        (UiValue::color([0.0, 1.0, 0.0, 1.0]), UiPropertyValueKind::Color),
         (UiValue::asset([4u8; 16]), UiPropertyValueKind::AssetId),
         (
-            UiValue::new(crate::value::UiValueData::CollectionKey(
-                UiCollectionKey::integer(9),
-            )),
+            UiValue::new(crate::value::UiValueData::CollectionKey(UiCollectionKey::integer(9))),
             UiPropertyValueKind::CollectionKey,
         ),
         (
-            UiValue::new(crate::value::UiValueData::CollectionKeys(UiSliceRef::new(
-                64, 2,
-            ))),
+            UiValue::new(crate::value::UiValueData::CollectionKeys(UiSliceRef::new(64, 2))),
             UiPropertyValueKind::CollectionKeyList,
         ),
     ];

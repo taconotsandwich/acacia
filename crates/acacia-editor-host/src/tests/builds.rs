@@ -42,13 +42,8 @@ fn cancelled_build_discards_a_late_success() {
         .unwrap();
     let update = work.poll_completions(&mut session);
 
-    assert!(
-        matches!(update.events.as_slice(), [BuildEvent::Finished { job_id: id }] if *id == job_id)
-    );
-    assert_eq!(
-        job_status(&session, job_id),
-        Some(EditorJobStatus::Cancelled)
-    );
+    assert!(matches!(update.events.as_slice(), [BuildEvent::Finished { job_id: id }] if *id == job_id));
+    assert_eq!(job_status(&session, job_id), Some(EditorJobStatus::Cancelled));
     assert!(!work.is_building());
 }
 
@@ -76,10 +71,7 @@ fn stale_completion_cannot_finish_a_different_build() {
     let update = work.poll_completions(&mut session);
 
     assert!(update.events.is_empty());
-    assert_eq!(
-        job_status(&session, current),
-        Some(EditorJobStatus::Running)
-    );
+    assert_eq!(job_status(&session, current), Some(EditorJobStatus::Running));
     assert!(work.owns(current, BuildKind::NativePlugins));
 }
 
@@ -130,10 +122,7 @@ fn shutdown_cancels_and_joins_the_active_worker() {
 }
 
 fn web_build() -> PlayerBuild {
-    PlayerBuild::new(
-        acacia_engine_packages::platform_build_target("web").unwrap(),
-        "dev",
-    )
+    PlayerBuild::new(acacia_engine_packages::platform_build_target("web").unwrap(), "dev")
 }
 
 #[test]
@@ -156,10 +145,7 @@ fn profile_payload_preserves_the_fields_of_the_rust_profile_twin() {
     build.output_path = Some(profile.output_path.into());
     build.startup_node_asset = Some(profile.startup_node_asset.into());
     for choice in [None, Some(false), Some(true)] {
-        let profile = BuildProfile {
-            aot: choice,
-            ..profile
-        };
+        let profile = BuildProfile { aot: choice, ..profile };
         build.aot = profile.aot;
         let json = build.to_json();
         assert_eq!(json["outputPath"], profile.output_path);
@@ -170,10 +156,7 @@ fn profile_payload_preserves_the_fields_of_the_rust_profile_twin() {
 
 /// A player build of the web target whose worker is running.
 fn running_player_build(session: &mut EditorSession, work: &mut BuildService) -> EditorJobId {
-    let job_id = session.enqueue_job(
-        EditorJobKind::Custom("PlatformBuild".into()),
-        "Build Web (dev)",
-    );
+    let job_id = session.enqueue_job(EditorJobKind::Custom("PlatformBuild".into()), "Build Web (dev)");
     session.start_job(job_id);
     work.active = Some(ActiveBuild {
         job_id,
@@ -280,9 +263,7 @@ fn waiting_for_one_player_build_preserves_other_completion_reports() {
     work.platform_tx
         .send(PlatformBuildMessage::Done {
             job_id,
-            result: Ok(project::PlatformBuildSummary {
-                label: "Done".into(),
-            }),
+            result: Ok(project::PlatformBuildSummary { label: "Done".into() }),
         })
         .unwrap();
     let report = work.wait_platform(&session, job_id, None).unwrap();
@@ -346,9 +327,7 @@ fn script_worker_preserves_the_complete_outcome_when_delivering_success() {
     let expected = BuildOutcome {
         output_dir: directory.path().join("script output"),
         behaviors: Vec::new(),
-        reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(
-            &Default::default(),
-        ),
+        reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(&Default::default()),
         info_message: "Built project scripts".into(),
         descriptor_warning: Some("Missing field descriptors".into()),
         descriptor_level: Some(acacia_editor::state::ConsoleLevel::Warn),

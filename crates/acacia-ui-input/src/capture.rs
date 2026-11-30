@@ -52,10 +52,7 @@ impl UiPointerCapture {
 
     /// What every pointer bound on `window` is holding: the pointer, the canvas
     /// it pressed on, and the element it is bound to there.
-    pub fn bound_on(
-        &self,
-        window: WindowId,
-    ) -> impl Iterator<Item = (UiPointerId, Entity, u32)> + '_ {
+    pub fn bound_on(&self, window: WindowId) -> impl Iterator<Item = (UiPointerId, Entity, u32)> + '_ {
         self.held
             .iter()
             .filter(move |((held_on, _), _)| *held_on == window)
@@ -84,12 +81,7 @@ impl UiPointerCapture {
         );
     }
 
-    pub(super) fn disclosure_on(
-        &self,
-        window: WindowId,
-        pointer: UiPointerId,
-        canvas: Entity,
-    ) -> bool {
+    pub(super) fn disclosure_on(&self, window: WindowId, pointer: UiPointerId, canvas: Entity) -> bool {
         self.held
             .get(&(window, pointer))
             .is_some_and(|capture| capture.canvas == canvas && capture.disclosure)
@@ -97,12 +89,7 @@ impl UiPointerCapture {
 
     /// The element `pointer` is bound to on `canvas`, where `canvas` is the one
     /// that captured it.
-    pub(super) fn node_on(
-        &self,
-        window: WindowId,
-        pointer: UiPointerId,
-        canvas: Entity,
-    ) -> Option<u32> {
+    pub(super) fn node_on(&self, window: WindowId, pointer: UiPointerId, canvas: Entity) -> Option<u32> {
         self.held
             .get(&(window, pointer))
             .filter(|capture| capture.canvas == canvas)
@@ -111,12 +98,7 @@ impl UiPointerCapture {
 
     /// Whether `pointer` is bound to a canvas other than `canvas`, and so is
     /// not `canvas`'s to route this frame however near it passes.
-    pub(super) fn is_bound_elsewhere(
-        &self,
-        window: WindowId,
-        pointer: UiPointerId,
-        canvas: Entity,
-    ) -> bool {
+    pub(super) fn is_bound_elsewhere(&self, window: WindowId, pointer: UiPointerId, canvas: Entity) -> bool {
         self.held
             .get(&(window, pointer))
             .is_some_and(|capture| capture.canvas != canvas)

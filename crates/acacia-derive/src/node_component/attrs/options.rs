@@ -52,9 +52,7 @@ impl FromMeta for Skip {
 
 impl<T: Parse> FromMeta for Bare<T> {
     fn from_expr(expr: &Expr) -> darling::Result<Self> {
-        syn::parse2(expr.to_token_stream())
-            .map(Self)
-            .map_err(Into::into)
+        syn::parse2(expr.to_token_stream()).map(Self).map_err(Into::into)
     }
 }
 
@@ -72,9 +70,7 @@ pub(super) fn parse<T: FromMeta>(attrs: &[Attribute]) -> syn::Result<T> {
 fn parse_option(input: ParseStream) -> syn::Result<Meta> {
     let ahead = input.fork();
     let path = ahead.call(Path::parse_mod_style)?;
-    if ahead.peek(Token![=])
-        && (path.is_ident("group") || path.is_ident("category") || path.is_ident("default"))
-    {
+    if ahead.peek(Token![=]) && (path.is_ident("group") || path.is_ident("category") || path.is_ident("default")) {
         input.call(Path::parse_mod_style)?;
         let eq_token = input.parse()?;
         let value = if path.is_ident("group") {
@@ -86,11 +82,7 @@ fn parse_option(input: ParseStream) -> syn::Result<Meta> {
             // full Expr grammar, including attributes on an overridden value.
             input.parse()?
         };
-        return Ok(Meta::NameValue(MetaNameValue {
-            path,
-            eq_token,
-            value,
-        }));
+        return Ok(Meta::NameValue(MetaNameValue { path, eq_token, value }));
     }
     input.parse()
 }

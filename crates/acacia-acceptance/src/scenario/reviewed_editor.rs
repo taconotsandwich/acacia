@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use crate::{
-    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit,
-    ObservationValue, ObservedObservation,
+    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit, ObservationValue,
+    ObservedObservation,
 };
 
 #[cfg(unix)]
@@ -24,17 +24,15 @@ const AUTHORING_CASE_MAP: &str = "create-top-level-node=>Gameplay Root top-level
 const HISTORY_TRACE: &str =
     "renamed projection, exact initial projection after undo, exact renamed projection after redo";
 const HISTORY_IDENTITY: &str = "undo and redo report the same nonempty transaction ID";
-const SAVED_BYTES: &str =
-    "byte-identical to independently reviewed canonical Main Camera world bytes";
+const SAVED_BYTES: &str = "byte-identical to independently reviewed canonical Main Camera world bytes";
 const REOPENED_PROJECTION: &str = "exact reviewed Main Camera projection";
 const REOPENED_CLEAN: &str = "clear";
-const ROUTE_RESPONSES: &str =
-    "exact reviewed select Camera, rename Main Camera, enable disabled root responses";
+const ROUTE_RESPONSES: &str = "exact reviewed select Camera, rename Main Camera, enable disabled root responses";
 const ROUTE_PROJECTION: &str = "exact reviewed edited project projection";
-const ROUTE_PARITY: &str =
-    "direct and NDJSON response sequences and final projections are identical";
+const ROUTE_PARITY: &str = "direct and NDJSON response sequences and final projections are identical";
 const MALFORMED_RESPONSE: &str = "InvalidArguments naming the missing name argument";
-const MALFORMED_UNCHANGED: &str = "world, selection, undo, redo, dirty-state, and disk projections equal their recorded pre-request values";
+const MALFORMED_UNCHANGED: &str =
+    "world, selection, undo, redo, dirty-state, and disk projections equal their recorded pre-request values";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum EditorAction {
@@ -53,9 +51,7 @@ impl EditorAction {
             "rename-camera" => Ok(Self::RenameCamera),
             "disable-camera" => Ok(Self::DisableCamera),
             "enable-disabled-root" => Ok(Self::EnableDisabledRoot),
-            other => Err(format!(
-                "reviewed editor authoring binding does not own case `{other}`"
-            )),
+            other => Err(format!("reviewed editor authoring binding does not own case `{other}`")),
         }
     }
 
@@ -103,16 +99,12 @@ impl EditorScenario {
                 let case_id = execution
                     .case_id()
                     .ok_or_else(|| "reviewed editor authoring Outline has no case ID".to_owned())?;
-                Ok(Self::Authoring(EditorAction::from_case_id(
-                    case_id.as_str(),
-                )?))
+                Ok(Self::Authoring(EditorAction::from_case_id(case_id.as_str())?))
             }
             "editor-history-undo-redo-001" if execution.case_id().is_none() => Ok(Self::History),
             "editor-save-reopen-001" if execution.case_id().is_none() => Ok(Self::SaveReopen),
             "editor-ndjson-parity-001" if execution.case_id().is_none() => Ok(Self::Parity),
-            "editor-malformed-route-rollback-001" if execution.case_id().is_none() => {
-                Ok(Self::MalformedRollback)
-            }
+            "editor-malformed-route-rollback-001" if execution.case_id().is_none() => Ok(Self::MalformedRollback),
             other => Err(format!(
                 "reviewed editor binding does not own execution `{execution}` for scenario \
                  `{other}`"
@@ -160,9 +152,7 @@ impl AcceptanceWorld {
         {
             let scenario = EditorScenario::from_world(self)?;
             if !matches!(scenario, EditorScenario::Authoring(_)) {
-                return Err(format!(
-                    "reviewed editor authoring Given received {scenario:?}"
-                ));
+                return Err(format!("reviewed editor authoring Given received {scenario:?}"));
             }
             self.prepare_reviewed_editor(scenario)
         }
@@ -182,9 +172,7 @@ impl AcceptanceWorld {
                 .as_mut()
                 .ok_or_else(|| "reviewed editor authoring When ran before Given".to_owned())?;
             match state {
-                EditorState::Authoring(state) if state.action() == action => {
-                    state.execute(&self.scope)
-                }
+                EditorState::Authoring(state) if state.action() == action => state.execute(&self.scope),
                 EditorState::Authoring(state) => Err(format!(
                     "reviewed editor action {action:?} differs from case action {:?}",
                     state.action()
@@ -201,17 +189,12 @@ impl AcceptanceWorld {
         }
     }
 
-    pub fn record_reviewed_editor_action_projection(
-        &mut self,
-        projection: &str,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_editor_action_projection(&mut self, projection: &str) -> Result<(), String> {
         #[cfg(unix)]
         {
             let projection_action = EditorAction::from_projection_text(projection)?;
             let result = match self.reviewed_editor.state.as_ref() {
-                Some(EditorState::Authoring(state)) if state.action() == projection_action => {
-                    state.qualify()
-                }
+                Some(EditorState::Authoring(state)) if state.action() == projection_action => state.qualify(),
                 Some(EditorState::Authoring(state)) => Err(format!(
                     "reviewed editor projection {projection_action:?} differs from case action {:?}",
                     state.action()
@@ -287,9 +270,7 @@ impl AcceptanceWorld {
                 Some(other) => Err(format!(
                     "reviewed editor request sequence does not belong to state {other:?}"
                 )),
-                None => Err(
-                    "reviewed editor request-sequence Given ran before project Given".to_owned(),
-                ),
+                None => Err("reviewed editor request-sequence Given ran before project Given".to_owned()),
             }
         }
         #[cfg(not(unix))]
@@ -336,10 +317,7 @@ impl AcceptanceWorld {
         }
     }
 
-    pub fn record_reviewed_editor(
-        &mut self,
-        assertion: ReviewedEditorAssertion,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_editor(&mut self, assertion: ReviewedEditorAssertion) -> Result<(), String> {
         #[cfg(unix)]
         {
             let observations = match (assertion, self.reviewed_editor.state.as_ref()) {
@@ -403,17 +381,11 @@ impl AcceptanceWorld {
                         qualified_text(ROUTE_PARITY, state.qualify_route_parity()),
                     )]
                 }
-                (
-                    ReviewedEditorAssertion::MalformedResponse,
-                    Some(EditorState::Malformed(state)),
-                ) => vec![unitless(
+                (ReviewedEditorAssertion::MalformedResponse, Some(EditorState::Malformed(state))) => vec![unitless(
                     "route.response",
                     qualified_text(MALFORMED_RESPONSE, state.qualify_response()),
                 )],
-                (
-                    ReviewedEditorAssertion::MalformedUnchanged,
-                    Some(EditorState::Malformed(state)),
-                ) => vec![unitless(
+                (ReviewedEditorAssertion::MalformedUnchanged, Some(EditorState::Malformed(state))) => vec![unitless(
                     "editor.projection-digests",
                     qualified_text(MALFORMED_UNCHANGED, state.qualify_unchanged()),
                 )],
@@ -460,20 +432,15 @@ impl AcceptanceWorld {
             .scope
             .fixture_identity(FixtureSourceKind::Local, fixture::FIXTURE_NAME)?
             .clone();
-        let workspace =
-            FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
+        let workspace = FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
         self.scope.install_fixture(workspace)?;
         let state = match scenario {
             EditorScenario::Authoring(action) => {
                 EditorState::Authoring(authoring::AuthoringState::prepare(&self.scope, action)?)
             }
-            EditorScenario::History => {
-                EditorState::History(history::HistoryState::prepare(&self.scope)?)
-            }
+            EditorScenario::History => EditorState::History(history::HistoryState::prepare(&self.scope)?),
             EditorScenario::SaveReopen => EditorState::Save(save::SaveState::prepare(&self.scope)?),
-            EditorScenario::Parity => {
-                EditorState::Parity(ndjson::ParityState::prepare(&mut self.scope)?)
-            }
+            EditorScenario::Parity => EditorState::Parity(ndjson::ParityState::prepare(&mut self.scope)?),
             EditorScenario::MalformedRollback => {
                 EditorState::Malformed(ndjson::MalformedState::prepare(&mut self.scope)?)
             }
@@ -511,10 +478,7 @@ fn qualified_text(expected: &str, result: Result<(), String>) -> ObservationValu
     })
 }
 
-fn unitless(
-    id: &'static str,
-    value: ObservationValue,
-) -> (&'static str, ObservationUnit, ObservationValue) {
+fn unitless(id: &'static str, value: ObservationValue) -> (&'static str, ObservationUnit, ObservationValue) {
     (id, ObservationUnit::Unitless, value)
 }
 

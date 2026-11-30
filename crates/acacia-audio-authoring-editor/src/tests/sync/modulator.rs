@@ -1,8 +1,8 @@
 //! The modulator panel's rules that hold without an editor.
 
 use acacia_audio::{
-    AudioEventDefinition, BusId, DspEffectKind, EventCommand, Instrument, LfoWaveform,
-    ModulationCombination, ModulationTarget, Modulator, ModulatorSource, SendTap, VoiceSend,
+    AudioEventDefinition, BusId, DspEffectKind, EventCommand, Instrument, LfoWaveform, ModulationCombination,
+    ModulationTarget, Modulator, ModulatorSource, SendTap, VoiceSend,
 };
 use acacia_audio_effects::{dsp::Limiter, dsp::MultibandDynamics};
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
@@ -108,10 +108,7 @@ fn every_target_round_trips_through_its_text() {
 #[test]
 fn a_target_no_event_can_drive_is_refused() {
     let limiter = format!("effect_param 0 Limiter {} 1", Limiter::LOOKAHEAD_MS);
-    let multiband = format!(
-        "effect_param 0 MultibandDynamics {} 1",
-        MultibandDynamics::LOOKAHEAD_MS
-    );
+    let multiband = format!("effect_param 0 MultibandDynamics {} 1", MultibandDynamics::LOOKAHEAD_MS);
     for (target, reason) in [
         ("pitch", "not a target"),
         ("bus_volume Music", "not a target"),
@@ -270,10 +267,7 @@ fn a_missing_sidechain_is_reported_and_still_saves() {
     assert!(warnings(sidechain(BusId(0))).is_empty());
     let missing = warnings(sidechain(BusId(7)));
     assert_eq!(missing.len(), 1);
-    assert_eq!(
-        missing[0].field.as_deref(),
-        Some("modulators[0].source.key_bus")
-    );
+    assert_eq!(missing[0].field.as_deref(), Some("modulators[0].source.key_bus"));
     assert!(missing[0].message.contains("Key bus 7"), "{missing:?}");
     assert!(missing[0].message.contains("silence"), "{missing:?}");
 
@@ -281,12 +275,7 @@ fn a_missing_sidechain_is_reported_and_still_saves() {
     form.source = "sidechain".to_string();
     form.settings.insert(KEY_BUS, "7".to_string());
     let saved = form.modulator(&buses()).unwrap();
-    assert_eq!(
-        saved,
-        ModulatorForm::of(&saved, &buses())
-            .modulator(&buses())
-            .unwrap()
-    );
+    assert_eq!(saved, ModulatorForm::of(&saved, &buses()).modulator(&buses()).unwrap());
     let mut event = event();
     event.modulators.push(saved);
     assert!(event.validate().is_ok());
@@ -302,26 +291,11 @@ fn a_target_with_nothing_to_bind_is_reported() {
         })
     };
     let undeclared = send(BusId(7), SendTap::PostFader);
-    assert!(
-        undeclared[0].message.contains("Send bus 7"),
-        "{undeclared:?}"
-    );
+    assert!(undeclared[0].message.contains("Send bus 7"), "{undeclared:?}");
     let unsent = send(BusId(1), SendTap::PreFader);
-    assert!(
-        unsent[0].message.contains("no pre_fader send to Music"),
-        "{unsent:?}"
-    );
-    let unbound = warnings(Modulator::effect_parameter(
-        3,
-        DspEffectKind::LowPass,
-        0,
-        1.0,
-        SEEDED,
-    ));
-    assert!(
-        unbound[0].message.contains("slot 3 holds no LowPass"),
-        "{unbound:?}"
-    );
+    assert!(unsent[0].message.contains("no pre_fader send to Music"), "{unsent:?}");
+    let unbound = warnings(Modulator::effect_parameter(3, DspEffectKind::LowPass, 0, 1.0, SEEDED));
+    assert!(unbound[0].message.contains("slot 3 holds no LowPass"), "{unbound:?}");
 
     let mut sent = event();
     sent.sends.push(VoiceSend {
@@ -371,11 +345,7 @@ fn the_form_lists_the_limits_and_an_effects_parameters() {
 fn a_line_names_the_source_and_where_it_goes() {
     let buses = buses();
     assert_eq!(
-        modulator_line(
-            1,
-            &Modulator::send(BusId(1), SendTap::PostFader, SEEDED),
-            &buses
-        ),
+        modulator_line(1, &Modulator::send(BusId(1), SendTap::PostFader, SEEDED), &buses),
         "1: random 4 Hz, 0.25 to 1, seed 9 -> send_level Music post_fader, multiply"
     );
     assert_eq!(
@@ -409,10 +379,7 @@ fn modulators_round_trip_through_the_document() {
         sidechain(BusId(7)),
     ];
     let written = merged(EVENT, |event| event.modulators = modulators.clone());
-    assert!(
-        written.starts_with("# Footsteps on every surface."),
-        "{written}"
-    );
+    assert!(written.starts_with("# Footsteps on every surface."), "{written}");
     let read: AudioEventDefinition = toml::from_str(&written).unwrap();
     assert_eq!(read.modulators, modulators);
     assert!(read.validate().is_ok());

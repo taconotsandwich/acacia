@@ -7,10 +7,5 @@ pub fn ambisonic_direction(position: Option<Vec3>) -> Option<Vec3> {
 }
 
 pub fn loudest(energy: &[f32]) -> usize {
-    energy
-        .iter()
-        .enumerate()
-        .max_by(|a, b| a.1.total_cmp(b.1))
-        .unwrap()
-        .0
+    energy.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).unwrap().0
 }

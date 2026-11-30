@@ -128,14 +128,7 @@ pub fn detect_transitions(
     time_secs: f64,
     reduced_motion: bool,
 ) -> Vec<TransitionState> {
-    detect_transitions_where(
-        old_style,
-        new_style,
-        existing,
-        time_secs,
-        reduced_motion,
-        |_| true,
-    )
+    detect_transitions_where(old_style, new_style, existing, time_secs, reduced_motion, |_| true)
 }
 
 /// Reconcile only the longhands the caller allows CSS transitions to own.
@@ -155,9 +148,7 @@ pub fn detect_transitions_where(
         if !accepts(row.id()) {
             continue;
         }
-        let running = existing
-            .iter()
-            .position(|active| active.segment.property == row.id());
+        let running = existing.iter().position(|active| active.segment.property == row.id());
         let outcome = movement_for(
             row,
             old_style,
@@ -202,10 +193,7 @@ fn movement_for(
     // value has no numeric form this frame, such as `auto` or a percentage
     // layout has not resolved. CSS transitions move interpolable values only,
     // so a change in anything else applies at once even where it is listed.
-    let (Some(old_value), Some(new_value)) = (
-        row.animatable_value(old_style),
-        row.animatable_value(new_style),
-    ) else {
+    let (Some(old_value), Some(new_value)) = (row.animatable_value(old_style), row.animatable_value(new_style)) else {
         return Outcome::Cancel;
     };
 

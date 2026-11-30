@@ -12,9 +12,7 @@ impl<'a> GraphReader<'a> {
         Self { bytes, offset: 0 }
     }
 
-    pub(super) fn read_exact<const N: usize>(
-        &mut self,
-    ) -> Result<[u8; N], AnimationGraphDecodeError> {
+    pub(super) fn read_exact<const N: usize>(&mut self) -> Result<[u8; N], AnimationGraphDecodeError> {
         let end = self
             .offset
             .checked_add(N)
@@ -73,9 +71,7 @@ impl<'a> GraphReader<'a> {
     }
 
     pub(super) fn read_asset_id(&mut self) -> Result<AssetId, AnimationGraphDecodeError> {
-        Ok(AssetId::from_uuid(Uuid::from_bytes(
-            self.read_exact::<16>()?,
-        )))
+        Ok(AssetId::from_uuid(Uuid::from_bytes(self.read_exact::<16>()?)))
     }
 
     pub(super) fn finish(&self) -> Result<(), AnimationGraphDecodeError> {

@@ -84,11 +84,7 @@ impl ProfilerState {
     /// Attach delayed GPU data only to the frame that recorded it. Returns
     /// false if that frame has not been collected or has already been evicted.
     pub fn append_gpu_passes(&mut self, frame_number: u64, passes: Vec<GpuPassTiming>) -> bool {
-        let Some(frame) = self
-            .frames
-            .iter_mut()
-            .find(|f| f.frame_number == frame_number)
-        else {
+        let Some(frame) = self.frames.iter_mut().find(|f| f.frame_number == frame_number) else {
             return false;
         };
         frame.gpu_passes.extend(passes);
@@ -107,11 +103,7 @@ impl ProfilerState {
 
     /// Get a range of frames by index (0 = oldest).
     pub fn range(&self, start: usize, end: usize) -> Vec<&FrameRecord> {
-        self.frames
-            .iter()
-            .skip(start)
-            .take(end.saturating_sub(start))
-            .collect()
+        self.frames.iter().skip(start).take(end.saturating_sub(start)).collect()
     }
 
     pub fn len(&self) -> usize {

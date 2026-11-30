@@ -12,10 +12,7 @@ use crate::types::{FfiRigidbody2D, rigidbody_from_ffi, rigidbody_to_ffi};
 /// Copy the entity's `Rigidbody2D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody2d_get(
-    entity: FfiEntity,
-    out: Out<'_, FfiRigidbody2D>,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody2d_get(entity: FfiEntity, out: Out<'_, FfiRigidbody2D>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -59,9 +56,7 @@ fn replace_rigidbody(world: &mut acacia_ecs::World, e: Entity, new_rb: Rigidbody
         .get_component::<Rigidbody2D>(e)
         .map(|prev| (prev.world, prev.body_type));
     let needs_rebuild = prev_meta
-        .map(|(prev_world, prev_body_type)| {
-            prev_world != new_rb.world || prev_body_type != new_rb.body_type
-        })
+        .map(|(prev_world, prev_body_type)| prev_world != new_rb.world || prev_body_type != new_rb.body_type)
         .unwrap_or(false);
     if needs_rebuild {
         let prev_world = prev_meta.map(|(w, _)| w).unwrap_or_default();
@@ -78,10 +73,7 @@ fn replace_rigidbody(world: &mut acacia_ecs::World, e: Entity, new_rb: Rigidbody
 /// Write the entity's `Rigidbody2D`. Adds the component if missing.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody2d_set(
-    entity: FfiEntity,
-    data: In<'_, FfiRigidbody2D>,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody2d_set(entity: FfiEntity, data: In<'_, FfiRigidbody2D>) -> StatusCode {
     let data = match required(data) {
         Ok(data) => data,
         Err(err) => return report("data", err),

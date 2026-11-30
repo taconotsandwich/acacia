@@ -24,9 +24,7 @@ mod storage;
 mod voices;
 
 fn event(name: &str, groups: &[&str]) -> AudioEventDefinition {
-    let mut definition = definition(Instrument::Programmer {
-        name: "pending".into(),
-    });
+    let mut definition = definition(Instrument::Programmer { name: "pending".into() });
     definition.name = name.into();
     definition.concurrency = groups.iter().map(|name| (*name).into()).collect();
     definition
@@ -119,16 +117,13 @@ fn priority_rules_reject_lower_priority_and_resolve_equal_priorities() {
     ] {
         for priority in [127, 128, 129] {
             let mut h = Harness::new(8);
-            h.audio
-                .configure_concurrency("shared", settings(rule))
-                .unwrap();
+            h.audio.configure_concurrency("shared", settings(rule)).unwrap();
             let a = create(&mut h, "a", &["shared"]);
             start(&mut h, a);
             let mut definition = event("b", &["shared"]);
             definition.priority = priority;
             let b = h.events.create(Arc::new(definition)).unwrap();
-            let accepted =
-                priority > 128 || priority == 128 && rule == ConcurrencyRule::StopLowestPriority;
+            let accepted = priority > 128 || priority == 128 && rule == ConcurrencyRule::StopLowestPriority;
             assert_eq!(h.events.start(b, Quantization::Immediate).is_ok(), accepted);
             assert_eq!(
                 h.events.state(a),
@@ -151,9 +146,7 @@ fn distance_rules_use_current_positions_and_reject_more_distant_incoming_sounds(
     ] {
         for distance in [1.0, 2.0, 3.0] {
             let mut h = Harness::new(8);
-            h.audio
-                .configure_concurrency("shared", settings(rule))
-                .unwrap();
+            h.audio.configure_concurrency("shared", settings(rule)).unwrap();
             let a = create(&mut h, "a", &["shared"]);
             start(&mut h, a);
             let b = create(&mut h, "b", &["shared"]);
@@ -176,8 +169,7 @@ fn distance_rules_use_current_positions_and_reject_more_distant_incoming_sounds(
                 )
                 .unwrap();
             h.events.update_spatial(0.01, |_| None);
-            let accepted = distance < 2.0
-                || distance == 2.0 && rule == ConcurrencyRule::StopFarthestThenOldest;
+            let accepted = distance < 2.0 || distance == 2.0 && rule == ConcurrencyRule::StopFarthestThenOldest;
             assert_eq!(h.events.start(b, Quantization::Immediate).is_ok(), accepted);
             assert_eq!(
                 h.events.state(a),
@@ -297,9 +289,7 @@ fn stealing_fades_survive_command_backpressure_and_release_the_reservation_immed
         )
         .unwrap();
     let mut a = event("a", &["shared"]);
-    a.instrument = Instrument::Single {
-        clip: "tone".into(),
-    };
+    a.instrument = Instrument::Single { clip: "tone".into() };
     let a = h.events.create(Arc::new(a)).unwrap();
     start(&mut h, a);
     h.tick();

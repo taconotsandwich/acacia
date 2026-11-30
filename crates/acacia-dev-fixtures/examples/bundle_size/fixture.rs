@@ -24,12 +24,8 @@ pub(super) fn configure(engine_root: &Path, project_dir: &Path) -> Result<(), St
 }
 
 fn pin_manifest(manifest_path: &Path) -> Result<(), String> {
-    let text = fs::read_to_string(manifest_path).map_err(|error| {
-        format!(
-            "read scaffold manifest {}: {error}",
-            manifest_path.display()
-        )
-    })?;
+    let text = fs::read_to_string(manifest_path)
+        .map_err(|error| format!("read scaffold manifest {}: {error}", manifest_path.display()))?;
     let pinned = pinned_manifest(&text)?;
     fs::write(manifest_path, pinned)
         .map_err(|error| format!("write pinned manifest {}: {error}", manifest_path.display()))
@@ -60,14 +56,8 @@ fn pinned_manifest(text: &str) -> Result<String, String> {
         .and_then(toml::Value::as_table_mut)
         .ok_or_else(|| "scaffold manifest has no [build] table".to_string())?;
     let mut release = toml::Table::new();
-    release.insert(
-        "opt_level".to_string(),
-        toml::Value::String("z".to_string()),
-    );
-    release.insert(
-        "pack_compression".to_string(),
-        toml::Value::String("none".to_string()),
-    );
+    release.insert("opt_level".to_string(), toml::Value::String("z".to_string()));
+    release.insert("pack_compression".to_string(), toml::Value::String("none".to_string()));
     build.insert("release".to_string(), toml::Value::Table(release));
 
     let mut features = toml::Table::new();
@@ -76,10 +66,7 @@ fn pinned_manifest(text: &str) -> Result<String, String> {
     features.insert("gamepad".to_string(), toml::Value::Boolean(false));
     features.insert("hot_reload".to_string(), toml::Value::Boolean(false));
     features.insert("submit_validation".to_string(), toml::Value::Boolean(false));
-    features.insert(
-        "tracing_level".to_string(),
-        toml::Value::String("off".to_string()),
-    );
+    features.insert("tracing_level".to_string(), toml::Value::String("off".to_string()));
     build.insert("features".to_string(), toml::Value::Table(features));
 
     let mut plugin = toml::Table::new();
@@ -97,12 +84,8 @@ fn pinned_manifest(text: &str) -> Result<String, String> {
 
 fn install_rust_script_plugin(engine_root: &Path, project_dir: &Path) -> Result<(), String> {
     let plugin_dir = project_dir.join(PLUGIN_RELATIVE_PATH);
-    fs::create_dir_all(plugin_dir.join("src")).map_err(|error| {
-        format!(
-            "create Rust script fixture {}: {error}",
-            plugin_dir.display()
-        )
-    })?;
+    fs::create_dir_all(plugin_dir.join("src"))
+        .map_err(|error| format!("create Rust script fixture {}: {error}", plugin_dir.display()))?;
     let render2d_path = dependency_path(engine_root, "acacia-render2d")?;
     let script_path = dependency_path(engine_root, "acacia-script-rs")?;
     let cargo_toml = format!(
@@ -129,10 +112,7 @@ fn install_rust_script_plugin(engine_root: &Path, project_dir: &Path) -> Result<
 fn dependency_path(engine_root: &Path, crate_name: &str) -> Result<String, String> {
     let path = engine_root.join("crates").join(crate_name);
     if !path.join("Cargo.toml").is_file() {
-        return Err(format!(
-            "engine root has no crate '{crate_name}' at {}",
-            path.display()
-        ));
+        return Err(format!("engine root has no crate '{crate_name}' at {}", path.display()));
     }
     let path = path
         .to_str()
@@ -144,8 +124,7 @@ fn attach_rust_script(world_path: &Path) -> Result<(), String> {
     let text = fs::read_to_string(world_path)
         .map_err(|error| format!("read scaffold world {}: {error}", world_path.display()))?;
     let attached = world_with_script(&text)?;
-    fs::write(world_path, attached)
-        .map_err(|error| format!("write scripted world {}: {error}", world_path.display()))
+    fs::write(world_path, attached).map_err(|error| format!("write scripted world {}: {error}", world_path.display()))
 }
 
 fn world_with_script(text: &str) -> Result<String, String> {
@@ -183,15 +162,10 @@ fn world_with_script(text: &str) -> Result<String, String> {
         .as_table_mut()
         .ok_or_else(|| "scaffold Camera2D node scripts value is not a table".to_string())?;
     if scripts
-        .insert(
-            SCRIPT_TYPE.to_string(),
-            toml::Value::Table(toml::Table::new()),
-        )
+        .insert(SCRIPT_TYPE.to_string(), toml::Value::Table(toml::Table::new()))
         .is_some()
     {
-        return Err(format!(
-            "scaffold Camera2D node already has script '{SCRIPT_TYPE}'"
-        ));
+        return Err(format!("scaffold Camera2D node already has script '{SCRIPT_TYPE}'"));
     }
     toml::to_string(&world).map_err(|error| format!("serialize scripted world: {error}"))
 }

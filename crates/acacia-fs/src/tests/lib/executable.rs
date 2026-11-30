@@ -3,10 +3,7 @@ use super::*;
 fn write_executable(path: &Path) -> io::Result<()> {
     #[cfg(windows)]
     {
-        if let Some(parent) = path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-        {
+        if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
             fs::create_dir_all(parent)?;
         }
         fs::copy(std::env::current_exe()?, path)?;
@@ -119,10 +116,7 @@ fn find_executable_resolves_nothing_without_path() -> io::Result<()> {
     let path = std::env::join_paths([&dir]).expect("a temp dir is a valid PATH entry");
 
     assert_eq!(find_executable_on("tool", None), None);
-    assert_eq!(
-        find_executable_on("tool", Some(path)),
-        Some(dir.join("tool"))
-    );
+    assert_eq!(find_executable_on("tool", Some(path)), Some(dir.join("tool")));
     Ok(())
 }
 
@@ -132,10 +126,7 @@ fn empty_names_and_directory_lists_resolve_nothing() -> io::Result<()> {
     write_executable(&temp.path().join("tool"))?;
 
     assert_eq!(find_executable_in("", [temp.path()]), None);
-    assert_eq!(
-        find_executable_in("tool", std::iter::empty::<&Path>()),
-        None
-    );
+    assert_eq!(find_executable_in("tool", std::iter::empty::<&Path>()), None);
     Ok(())
 }
 
@@ -283,10 +274,7 @@ fn lookup_subprocess() -> io::Result<()> {
         "empty-path" => {
             write_executable(Path::new("tool"))?;
             assert_eq!(find_executable_in("tool", [""]), Some("tool".into()));
-            assert_eq!(
-                find_executable_on("tool", Some(OsString::new())),
-                Some("tool".into())
-            );
+            assert_eq!(find_executable_on("tool", Some(OsString::new())), Some("tool".into()));
         }
         "missing-path" => {
             write_executable(Path::new("tool"))?;
@@ -294,10 +282,7 @@ fn lookup_subprocess() -> io::Result<()> {
         }
         "tilde" => {
             write_executable(Path::new("~/bin/tool"))?;
-            assert_eq!(
-                find_executable_in("tool", ["~/bin"]),
-                Some("~/bin/tool".into())
-            );
+            assert_eq!(find_executable_in("tool", ["~/bin"]), Some("~/bin/tool".into()));
         }
         #[cfg(unix)]
         "delimiter" => {
@@ -311,23 +296,14 @@ fn lookup_subprocess() -> io::Result<()> {
         "extension-order" => {
             write_file(Path::new("bin/tool.cmd"), b"@exit /b 0\r\n")?;
             write_executable(Path::new("bin/tool.exe"))?;
-            assert_eq!(
-                find_executable_in("tool", ["bin"]),
-                Some("bin/tool.cmd".into())
-            );
-            assert_eq!(
-                find_executable_in("tool.exe", ["bin"]),
-                Some("bin/tool.exe".into())
-            );
+            assert_eq!(find_executable_in("tool", ["bin"]), Some("bin/tool.cmd".into()));
+            assert_eq!(find_executable_in("tool.exe", ["bin"]), Some("bin/tool.exe".into()));
         }
         #[cfg(windows)]
         "missing-pathext" | "empty-pathext" => {
             write_executable(Path::new("bin/tool.exe"))?;
             assert_eq!(find_executable_in("tool", ["bin"]), None);
-            assert_eq!(
-                find_executable_in("tool.exe", ["bin"]),
-                Some("bin/tool.exe".into())
-            );
+            assert_eq!(find_executable_in("tool.exe", ["bin"]), Some("bin/tool.exe".into()));
         }
         #[cfg(windows)]
         "windows-directory-order" => {

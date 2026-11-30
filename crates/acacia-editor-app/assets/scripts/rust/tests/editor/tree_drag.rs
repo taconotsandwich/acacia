@@ -13,10 +13,7 @@ fn point(app: &App, entity: acacia_core::Entity, tree: &str, key: &str, local: &
         )
         .unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
-    [
-        rect.x + rect.width.get() / 2.0,
-        rect.y + rect.height.get() / 2.0,
-    ]
+    [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
 
 /// Start a world holding two root nodes, returning their ids.
@@ -53,13 +50,7 @@ fn lit(app: &App, entity: acacia_core::Entity, key: &str) -> bool {
 }
 
 /// Whether `tree` fills row `key` white, as the row a drag drops into.
-pub(super) fn lit_in(
-    app: &App,
-    entity: acacia_core::Entity,
-    tree: &str,
-    local: &str,
-    key: &str,
-) -> bool {
+pub(super) fn lit_in(app: &App, entity: acacia_core::Entity, tree: &str, local: &str, key: &str) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let row = document
@@ -69,11 +60,7 @@ pub(super) fn lit_in(
             local,
         )
         .unwrap();
-    document
-        .style(document.resolve(row).unwrap())
-        .background_color
-        .r
-        > 0.5
+    document.style(document.resolve(row).unwrap()).background_color.r > 0.5
 }
 
 #[test]
@@ -90,11 +77,7 @@ fn outline_drag_reparents_once_and_escape_cancels_the_next_drag() {
     let snapshot = thread.handle().read().snapshot;
     let panel = AssetStructurePanel::from_snapshot(&snapshot);
     let target = panel.selected_id.clone();
-    let asset = snapshot
-        .assets
-        .iter()
-        .find(|asset| asset.id == panel.asset_id)
-        .unwrap();
+    let asset = snapshot.assets.iter().find(|asset| asset.id == panel.asset_id).unwrap();
     let file = std::path::Path::new(&snapshot.project_path).join(&asset.path);
     let before = std::fs::read_to_string(&file).unwrap();
     let start = point(&app, entity, "asset-structure", &source, "structure-row");
@@ -103,36 +86,14 @@ fn outline_drag_reparents_once_and_escape_cancels_the_next_drag() {
     pointer_frame(&mut app, end, true);
     run_until_idle(&mut app);
     // Slint fills the row a drag drops into with the accent.
-    assert!(lit_in(
-        &app,
-        entity,
-        "asset-structure",
-        "structure-row",
-        &target
-    ));
+    assert!(lit_in(&app, entity, "asset-structure", "structure-row", &target));
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
     pointer_frame(&mut app, end, false);
     run_until_idle(&mut app);
-    assert!(!lit_in(
-        &app,
-        entity,
-        "asset-structure",
-        "structure-row",
-        &target
-    ));
+    assert!(!lit_in(&app, entity, "asset-structure", "structure-row", &target));
     let after = AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot);
-    let source_depth = after
-        .rows
-        .iter()
-        .find(|row| row.id == source)
-        .unwrap()
-        .depth;
-    let target_depth = after
-        .rows
-        .iter()
-        .find(|row| row.id == target)
-        .unwrap()
-        .depth;
+    let source_depth = after.rows.iter().find(|row| row.id == source).unwrap().depth;
+    let target_depth = after.rows.iter().find(|row| row.id == target).unwrap().depth;
     assert_eq!(source_depth, target_depth + 1);
     assert_ne!(std::fs::read_to_string(&file).unwrap(), before);
     thread.handle().command(|session| session.undo()).unwrap();
@@ -145,13 +106,7 @@ fn outline_drag_reparents_once_and_escape_cancels_the_next_drag() {
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
     pointer_frame(&mut app, end, false);
     run_until_idle(&mut app);
-    assert!(!lit_in(
-        &app,
-        entity,
-        "asset-structure",
-        "structure-row",
-        &target
-    ));
+    assert!(!lit_in(&app, entity, "asset-structure", "structure-row", &target));
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
     // A press in a window without focus still drags the structure, as it
     // does the world hierarchy.
@@ -160,13 +115,7 @@ fn outline_drag_reparents_once_and_escape_cancels_the_next_drag() {
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
     run_until_idle(&mut app);
-    assert!(lit_in(
-        &app,
-        entity,
-        "asset-structure",
-        "structure-row",
-        &target
-    ));
+    assert!(lit_in(&app, entity, "asset-structure", "structure-row", &target));
     pointer_frame(&mut app, end, false);
     run_until_idle(&mut app);
     assert_ne!(std::fs::read_to_string(&file).unwrap(), before);
@@ -274,14 +223,7 @@ fn a_hierarchy_drag_reparents_while_play_runs() {
         })
         .unwrap();
     run_until_idle(&mut app);
-    assert!(
-        thread
-            .handle()
-            .read()
-            .snapshot
-            .play_session_state
-            .is_active()
-    );
+    assert!(thread.handle().read().snapshot.play_session_state.is_active());
     // Slint's hierarchy has no Play gate: the row drops as it does in edit.
     let start = point(&app, entity, "hierarchy", &first, "hierarchy-row");
     let end = point(&app, entity, "hierarchy", &second, "hierarchy-row");

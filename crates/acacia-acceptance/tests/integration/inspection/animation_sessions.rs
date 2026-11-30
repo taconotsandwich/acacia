@@ -13,16 +13,15 @@ use acacia_animation3d::inspection::{
 };
 use acacia_binary::typed_payload;
 use acacia_core::playback::{
-    PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHandle, PlaybackHistoryEntry,
-    PlaybackHistoryEvent, PlaybackOwner, PlaybackPhase, PlaybackResult, PlaybackRow,
-    SPRITE_PLAYBACK_INSPECTION_DOMAIN,
+    PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHandle, PlaybackHistoryEntry, PlaybackHistoryEvent,
+    PlaybackOwner, PlaybackPhase, PlaybackResult, PlaybackRow, SPRITE_PLAYBACK_INSPECTION_DOMAIN,
 };
 use acacia_ecs::World;
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_play::ipc_backend::IpcPlayBackend;
 use acacia_editor_play::{
-    GraphRevision, InspectionIdentity, InspectionRecord, InspectionRequest, InspectionSnapshot,
-    PlayModeBackend, PlaySessionId,
+    GraphRevision, InspectionIdentity, InspectionRecord, InspectionRequest, InspectionSnapshot, PlayModeBackend,
+    PlaySessionId,
 };
 use acacia_editor_runtime::{ControlledClock, InspectionProvider, RuntimePlayBackend};
 use serde::de::DeserializeOwned;
@@ -91,11 +90,7 @@ fn asking(session: PlaySessionId, domain: &str) -> InspectionRequest {
     }
 }
 
-fn payload_of<T: DeserializeOwned>(
-    snapshot: &InspectionSnapshot,
-    entity: Uuid,
-    payload_type: &str,
-) -> Option<T> {
+fn payload_of<T: DeserializeOwned>(snapshot: &InspectionSnapshot, entity: Uuid, payload_type: &str) -> Option<T> {
     let record = snapshot
         .records
         .iter()
@@ -108,8 +103,7 @@ fn animator_of(snapshot: &InspectionSnapshot, entity: Uuid) -> Option<AnimatorIn
 }
 
 fn history_of(snapshot: &InspectionSnapshot) -> Vec<PlaybackHistoryEntry> {
-    payload_of(snapshot, Uuid::nil(), PLAYBACK_HISTORY_PAYLOAD)
-        .expect("every answer carries the history")
+    payload_of(snapshot, Uuid::nil(), PLAYBACK_HISTORY_PAYLOAD).expect("every answer carries the history")
 }
 
 /// Run the game until what `domain` answers satisfies `done`.
@@ -143,30 +137,21 @@ fn play_child() -> PathBuf {
             Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../../target/acacia-dev/play-child-fixture/debug/acacia-play-child")
         });
-    assert!(
-        child.is_file(),
-        "stage the compiled play child at {child:?}"
-    );
+    assert!(child.is_file(), "stage the compiled play child at {child:?}");
     child
 }
 
 #[test]
 fn a_compiled_play_child_says_what_its_animators_are_doing() {
     let project = project();
-    let mut child = IpcPlayBackend::spawn_with_timeout(&play_child(), LOAD_TIMEOUT)
-        .expect("the compiled child must spawn");
+    let mut child =
+        IpcPlayBackend::spawn_with_timeout(&play_child(), LOAD_TIMEOUT).expect("the compiled child must spawn");
     child.enter(&project.world, project.dir.path()).unwrap();
     let session = child.inspection_session().unwrap();
 
-    let snapshot = run_until(
-        &mut child,
-        session,
-        ANIMATION3D_INSPECTION_DOMAIN,
-        |snapshot| {
-            animator_of(snapshot, project.walker)
-                .is_some_and(|reading| reading.graph_revision.is_some())
-        },
-    );
+    let snapshot = run_until(&mut child, session, ANIMATION3D_INSPECTION_DOMAIN, |snapshot| {
+        animator_of(snapshot, project.walker).is_some_and(|reading| reading.graph_revision.is_some())
+    });
 
     let record = snapshot
         .records
@@ -190,27 +175,18 @@ fn a_compiled_play_child_says_what_its_animators_are_doing() {
     assert_eq!(graph.channels[0].channel, CHANNEL);
     assert_eq!(graph.channels[0].state_name, "Idle");
     assert!(
-        graph
-            .active_nodes
-            .iter()
-            .any(|node| node.source_node == IDLE_NODE),
+        graph.active_nodes.iter().any(|node| node.source_node == IDLE_NODE),
         "{graph:?}"
     );
     assert_eq!(graph.parameters[0].name, "mix");
     assert_eq!(graph.parameters[0].value, ParameterValue::Float(0.25));
     assert_eq!(history_of(&snapshot), Vec::new());
 
-    let snapshot = run_until(
-        &mut child,
-        session,
-        SPRITE_PLAYBACK_INSPECTION_DOMAIN,
-        |snapshot| {
-            payload_of::<Vec<PlaybackRow>>(snapshot, project.sprite, PLAYBACK_ROWS_PAYLOAD)
-                .is_some_and(|rows| !rows.is_empty())
-        },
-    );
-    let rows: Vec<PlaybackRow> =
-        payload_of(&snapshot, project.sprite, PLAYBACK_ROWS_PAYLOAD).unwrap();
+    let snapshot = run_until(&mut child, session, SPRITE_PLAYBACK_INSPECTION_DOMAIN, |snapshot| {
+        payload_of::<Vec<PlaybackRow>>(snapshot, project.sprite, PLAYBACK_ROWS_PAYLOAD)
+            .is_some_and(|rows| !rows.is_empty())
+    });
+    let rows: Vec<PlaybackRow> = payload_of(&snapshot, project.sprite, PLAYBACK_ROWS_PAYLOAD).unwrap();
     assert_eq!(rows[0].asset, Some(project.sprite_clip));
     assert_eq!(rows[0].handle, PlaybackHandle::INVALID);
     assert_eq!(rows[0].phase, PlaybackPhase::Paused);
@@ -234,16 +210,12 @@ fn a_session_lists_a_playback_from_its_start_to_its_end() {
     crate::initialize_editor_registry();
     let project = project();
     let owner = PlaybackOwner::from_raw(9);
-    let mut backend = RuntimePlayBackend::new(&[
-        "acacia-animation3d",
-        "acacia-animation2d",
-        "acacia-rendering2d",
-    ])
-    .with_linked_inspection_providers()
-    .with_inspection_provider(Game {
-        walker: project.walker,
-        owner,
-    });
+    let mut backend = RuntimePlayBackend::new(&["acacia-animation3d", "acacia-animation2d", "acacia-rendering2d"])
+        .with_linked_inspection_providers()
+        .with_inspection_provider(Game {
+            walker: project.walker,
+            owner,
+        });
     // The clip is a quarter of a second. Time from a clock of frames, not the wall, keeps
     // it playing for the reading below however slow the machine.
     backend
@@ -254,75 +226,43 @@ fn a_session_lists_a_playback_from_its_start_to_its_end() {
         .unwrap();
     backend.enter(&project.world, project.dir.path()).unwrap();
     let session = backend.inspection_session().unwrap();
-    run_until(
-        &mut backend,
-        session,
-        ANIMATION3D_INSPECTION_DOMAIN,
-        |snapshot| {
-            animator_of(snapshot, project.walker)
-                .is_some_and(|reading| reading.graph_revision.is_some())
-        },
-    );
+    run_until(&mut backend, session, ANIMATION3D_INSPECTION_DOMAIN, |snapshot| {
+        animator_of(snapshot, project.walker).is_some_and(|reading| reading.graph_revision.is_some())
+    });
 
-    let started = backend
-        .inspection_command(asking(session, GAME_DOMAIN))
-        .unwrap();
+    let started = backend.inspection_command(asking(session, GAME_DOMAIN)).unwrap();
     let handle = PlaybackHandle::from_raw(u64::from_le_bytes(
         started.records[0].payload.as_slice().try_into().unwrap(),
     ));
 
-    let playing = run_until(
-        &mut backend,
-        session,
-        ANIMATION3D_INSPECTION_DOMAIN,
-        |snapshot| {
-            let reading = animator_of(snapshot, project.walker).unwrap();
-            reading.playbacks.iter().any(|row| row.handle == handle)
-        },
-    );
+    let playing = run_until(&mut backend, session, ANIMATION3D_INSPECTION_DOMAIN, |snapshot| {
+        let reading = animator_of(snapshot, project.walker).unwrap();
+        reading.playbacks.iter().any(|row| row.handle == handle)
+    });
     let reading = animator_of(&playing, project.walker).unwrap();
-    let row = reading
-        .playbacks
-        .iter()
-        .find(|row| row.handle == handle)
-        .unwrap();
+    let row = reading.playbacks.iter().find(|row| row.handle == handle).unwrap();
     assert_eq!(row.owner, owner);
     assert_eq!(row.asset, Some(project.jump));
     assert_eq!(row.source_node, Some(JUMP_NODE));
     assert_eq!(row.phase, PlaybackPhase::Playing);
     assert_eq!(row.result, PlaybackResult::Active);
     assert!(row.time.is_some_and(|time| time < 0.25), "{row:?}");
-    assert!(
-        row.progress.is_some_and(|progress| progress < 1.0),
-        "{row:?}"
-    );
+    assert!(row.progress.is_some_and(|progress| progress < 1.0), "{row:?}");
 
-    let ended = run_until(
-        &mut backend,
-        session,
-        ANIMATION3D_INSPECTION_DOMAIN,
-        |snapshot| {
-            history_of(snapshot).iter().any(|entry| {
-            matches!(entry.event, PlaybackHistoryEvent::Ended { handle: ended, .. } if ended == handle)
-        })
-        },
-    );
+    let ended = run_until(&mut backend, session, ANIMATION3D_INSPECTION_DOMAIN, |snapshot| {
+        history_of(snapshot)
+            .iter()
+            .any(|entry| matches!(entry.event, PlaybackHistoryEvent::Ended { handle: ended, .. } if ended == handle))
+    });
     let reading = animator_of(&ended, project.walker).unwrap();
-    let row = reading
-        .playbacks
-        .iter()
-        .find(|row| row.handle == handle)
-        .unwrap();
+    let row = reading.playbacks.iter().find(|row| row.handle == handle).unwrap();
     assert_eq!(
         row.phase,
         PlaybackPhase::Holding,
         "a clip played once rests on its last pose"
     );
     assert_eq!(row.result, PlaybackResult::Completed);
-    let events: Vec<_> = history_of(&ended)
-        .into_iter()
-        .map(|entry| entry.event)
-        .collect();
+    let events: Vec<_> = history_of(&ended).into_iter().map(|entry| entry.event).collect();
     assert!(
         events.contains(&PlaybackHistoryEvent::Started {
             handle,
@@ -350,10 +290,7 @@ fn a_session_with_nothing_animating_answers_with_no_rows() {
     let session = backend.inspection_session().unwrap();
     backend.step(2).unwrap();
 
-    for domain in [
-        ANIMATION3D_INSPECTION_DOMAIN,
-        SPRITE_PLAYBACK_INSPECTION_DOMAIN,
-    ] {
+    for domain in [ANIMATION3D_INSPECTION_DOMAIN, SPRITE_PLAYBACK_INSPECTION_DOMAIN] {
         let snapshot = backend.inspect(asking(session, domain)).unwrap();
         assert_eq!(snapshot.records.len(), 1, "{domain}: only its history");
         assert_eq!(history_of(&snapshot), Vec::new());

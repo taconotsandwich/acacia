@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use acacia_core::Resource;
 use acacia_script_fields::{DynamicScriptFields, ReferenceId, ReferencePayload};
 use acacia_scripting_core::script_packet::limits::{
-    MAX_ACTIVE_TRANSACTIONS_PER_TABLE_OR_SOURCE, MAX_ACTIVE_TRANSACTIONS_PER_WORLD,
-    MAX_STAGED_TRANSACTION_BYTES, MAX_STAGED_WORLD_BYTES,
+    MAX_ACTIVE_TRANSACTIONS_PER_TABLE_OR_SOURCE, MAX_ACTIVE_TRANSACTIONS_PER_WORLD, MAX_STAGED_TRANSACTION_BYTES,
+    MAX_STAGED_WORLD_BYTES,
 };
 use acacia_scripting_core::script_packet::transaction::{
     PlanDigest, PreparedReferenceTransaction, PreparedTransactionError,
@@ -16,10 +16,7 @@ use super::owner::{PreparedOwnerRevisionCommit, ScriptOwnerIdentity};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(super) enum TransactionLock {
-    Table {
-        entity_bits: u64,
-        table_owner_id: u64,
-    },
+    Table { entity_bits: u64, table_owner_id: u64 },
 }
 
 pub(super) struct PreparedScriptSource {
@@ -102,9 +99,7 @@ impl PreparedTransactionRegistry {
         let next_staged = self
             .staged_bytes
             .checked_add(entry.staged_bytes)
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::LimitExceeded, "staged-byte total overflow")
-            })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::LimitExceeded, "staged-byte total overflow"))?;
         if next_staged > MAX_STAGED_WORLD_BYTES {
             return Err(PacketFailure::new(
                 PacketStatus::LimitExceeded,
@@ -115,9 +110,7 @@ impl PreparedTransactionRegistry {
             .next_id
             .checked_add(1)
             .filter(|value| *value != 0)
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::Internal, "transaction ID space exhausted")
-            })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "transaction ID space exhausted"))?;
         self.next_id = transaction_id;
         self.staged_bytes = next_staged;
         self.entries.insert(transaction_id, entry);
@@ -172,8 +165,7 @@ impl PreparedTransactionRegistry {
             .filter(|(_, entry)| entry.expiry_dispatch_serial <= serial)
             .map(|(_, entry)| entry.staged_bytes)
             .sum::<usize>();
-        self.entries
-            .retain(|_, entry| entry.expiry_dispatch_serial > serial);
+        self.entries.retain(|_, entry| entry.expiry_dispatch_serial > serial);
         self.staged_bytes = self
             .staged_bytes
             .checked_sub(removed_bytes)
@@ -219,9 +211,7 @@ pub(super) fn staged_bytes(transaction: &PreparedReferenceTransaction) -> Packet
     for (_, entry) in transaction.staged_table().iter() {
         total = total
             .checked_add(payload_bytes(entry.payload())?)
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::LimitExceeded, "staged-byte total overflow")
-            })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::LimitExceeded, "staged-byte total overflow"))?;
     }
     total = total
         .checked_add(
@@ -229,9 +219,7 @@ pub(super) fn staged_bytes(transaction: &PreparedReferenceTransaction) -> Packet
                 .adoptions()
                 .len()
                 .checked_mul(40)
-                .ok_or_else(|| {
-                    PacketFailure::new(PacketStatus::LimitExceeded, "adoption byte overflow")
-                })?,
+                .ok_or_else(|| PacketFailure::new(PacketStatus::LimitExceeded, "adoption byte overflow"))?,
         )
         .and_then(|total| {
             transaction
@@ -240,9 +228,7 @@ pub(super) fn staged_bytes(transaction: &PreparedReferenceTransaction) -> Packet
                 .checked_mul(48)
                 .and_then(|bytes| total.checked_add(bytes))
         })
-        .ok_or_else(|| {
-            PacketFailure::new(PacketStatus::LimitExceeded, "retirement byte overflow")
-        })?;
+        .ok_or_else(|| PacketFailure::new(PacketStatus::LimitExceeded, "retirement byte overflow"))?;
     Ok(total)
 }
 
@@ -254,9 +240,7 @@ fn payload_bytes(payload: &ReferencePayload) -> PacketResult<usize> {
             total
                 .checked_add(name.len())
                 .and_then(|total| total.checked_add(value.len()))
-                .ok_or_else(|| {
-                    PacketFailure::new(PacketStatus::LimitExceeded, "owner payload byte overflow")
-                })
+                .ok_or_else(|| PacketFailure::new(PacketStatus::LimitExceeded, "owner payload byte overflow"))
         })
 }
 

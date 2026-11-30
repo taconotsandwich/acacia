@@ -16,8 +16,7 @@ pub fn decode_model_import_settings(
     settings: &ImporterSettings,
     capabilities: ModelImportCapabilities,
 ) -> Result<ModelImportSettings, AssetRegistryError> {
-    let settings = crate::model_import_settings_schema(capabilities)
-        .materialize_optional_defaults(settings)?;
+    let settings = crate::model_import_settings_schema(capabilities).materialize_optional_defaults(settings)?;
     let values = settings.values();
     let decoded = ModelImportSettings {
         lightmap_uvs: LightmapUvImportSettings {
@@ -33,21 +32,14 @@ pub fn decode_model_import_settings(
         animation_sample_rate: read_float(values, "animation_sample_rate")?,
         animation_loop: read_boolean(values, "animation_loop")?,
         #[cfg(feature = "animation")]
-        animation_compression: crate::compression_settings::decode(
-            values.get("animation_compression"),
-        )?,
+        animation_compression: crate::compression_settings::decode(values.get("animation_compression"))?,
         #[cfg(feature = "animation")]
-        animation_streaming: crate::compression_settings::decode_streaming(
-            values.get("animation_streaming"),
-        )?,
+        animation_streaming: crate::compression_settings::decode_streaming(values.get("animation_streaming"))?,
         scale: read_float(values, "scale")?,
         flip_uv_v: read_boolean(values, "flip_uv_v")?,
         material_pipeline: decode_material_pipeline(read_string(values, "material_pipeline")?)?,
         cubic_spline: decode_cubic_spline(read_string(values, "cubic_spline")?)?,
-        texture_color_space: decode_texture_color_space(read_string(
-            values,
-            "texture_color_space",
-        )?)?,
+        texture_color_space: decode_texture_color_space(read_string(values, "texture_color_space")?)?,
         textures: decode_texture_overrides(read_table(values, "textures")?)?,
         materials: decode_material_overrides(read_table(values, "materials")?)?,
         morph_bindings: decode_morph_binding_overrides(read_table(values, "morph_bindings")?)?,
@@ -70,10 +62,7 @@ fn decode_texture_overrides(
     for (source_reference, value) in values {
         let canonical = canonical_model_texture_reference(source_reference);
         if canonical.is_empty() {
-            return Err(invalid_setting(
-                "$.textures",
-                "texture reference key must not be empty",
-            ));
+            return Err(invalid_setting("$.textures", "texture reference key must not be empty"));
         }
         if let Some(previous) = origins.insert(canonical.clone(), source_reference.clone()) {
             return Err(invalid_setting(
@@ -109,10 +98,7 @@ fn decode_morph_binding_overrides(
     for (source_node_name, value) in values {
         let node_name = source_node_name.trim();
         if node_name.is_empty() {
-            return Err(invalid_setting(
-                "$.morph_bindings",
-                "node name key must not be empty",
-            ));
+            return Err(invalid_setting("$.morph_bindings", "node name key must not be empty"));
         }
         let class_name = value
             .as_str()
@@ -124,10 +110,7 @@ fn decode_morph_binding_overrides(
                 "class name must not be empty",
             ));
         }
-        if decoded
-            .insert(node_name.to_owned(), class_name.to_owned())
-            .is_some()
-        {
+        if decoded.insert(node_name.to_owned(), class_name.to_owned()).is_some() {
             return Err(invalid_setting(
                 "$.morph_bindings",
                 &format!("node name '{node_name}' is bound twice"),
@@ -193,9 +176,7 @@ fn decode_material_settings(
     })
 }
 
-fn decode_lod(
-    values: &BTreeMap<String, ImporterSettingValue>,
-) -> Result<LodSettings, AssetRegistryError> {
+fn decode_lod(values: &BTreeMap<String, ImporterSettingValue>) -> Result<LodSettings, AssetRegistryError> {
     Ok(LodSettings {
         enabled: read_boolean(values, "enabled")?,
         target_ratios: read_float_array(values, "target_ratios")?,
@@ -276,9 +257,7 @@ fn validate_capabilities(
     settings: &ModelImportSettings,
     capabilities: ModelImportCapabilities,
 ) -> Result<(), AssetRegistryError> {
-    if !capabilities.animation()
-        && (settings.import_animations || settings.import_skinning || settings.import_morphs)
-    {
+    if !capabilities.animation() && (settings.import_animations || settings.import_skinning || settings.import_morphs) {
         return Err(invalid_setting(
             "$",
             &format!(
@@ -324,26 +303,17 @@ fn validate_lod(lod: &LodSettings) -> Result<(), AssetRegistryError> {
     validate_strictly_decreasing_unit_interval("$.lod.target_ratios", &lod.target_ratios)?;
     validate_strictly_decreasing_unit_interval("$.lod.screen_thresholds", &lod.screen_thresholds)?;
     if !lod.target_error.is_finite() || lod.target_error <= 0.0 {
-        return Err(invalid_setting(
-            "$.lod.target_error",
-            "must be positive and finite",
-        ));
+        return Err(invalid_setting("$.lod.target_error", "must be positive and finite"));
     }
     Ok(())
 }
 
-fn validate_strictly_decreasing_unit_interval(
-    path: &str,
-    values: &[f32],
-) -> Result<(), AssetRegistryError> {
+fn validate_strictly_decreasing_unit_interval(path: &str, values: &[f32]) -> Result<(), AssetRegistryError> {
     if values
         .iter()
         .any(|value| !value.is_finite() || *value <= 0.0 || *value >= 1.0)
     {
-        return Err(invalid_setting(
-            path,
-            "values must be finite and inside (0, 1)",
-        ));
+        return Err(invalid_setting(path, "values must be finite and inside (0, 1)"));
     }
     if values.windows(2).any(|pair| pair[0] <= pair[1]) {
         return Err(invalid_setting(path, "values must be strictly decreasing"));
@@ -412,20 +382,14 @@ fn read_optional_reference(
     Ok((!value.is_empty()).then(|| value.to_owned()))
 }
 
-fn read_boolean(
-    values: &BTreeMap<String, ImporterSettingValue>,
-    key: &str,
-) -> Result<bool, AssetRegistryError> {
+fn read_boolean(values: &BTreeMap<String, ImporterSettingValue>, key: &str) -> Result<bool, AssetRegistryError> {
     values
         .get(key)
         .and_then(ImporterSettingValue::as_bool)
         .ok_or_else(|| invalid_setting(&format!("$.{key}"), "expected boolean"))
 }
 
-fn read_u32(
-    values: &BTreeMap<String, ImporterSettingValue>,
-    key: &str,
-) -> Result<u32, AssetRegistryError> {
+fn read_u32(values: &BTreeMap<String, ImporterSettingValue>, key: &str) -> Result<u32, AssetRegistryError> {
     values
         .get(key)
         .and_then(ImporterSettingValue::as_integer)
@@ -433,10 +397,7 @@ fn read_u32(
         .ok_or_else(|| invalid_setting(&format!("$.{key}"), "expected nonnegative integer"))
 }
 
-fn read_float(
-    values: &BTreeMap<String, ImporterSettingValue>,
-    key: &str,
-) -> Result<f32, AssetRegistryError> {
+fn read_float(values: &BTreeMap<String, ImporterSettingValue>, key: &str) -> Result<f32, AssetRegistryError> {
     values
         .get(key)
         .and_then(ImporterSettingValue::as_float)

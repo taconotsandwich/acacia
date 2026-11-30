@@ -33,17 +33,10 @@ impl AudioState {
 
     /// Change future grains without restarting active grains or the playhead.
     /// Pool capacity is fixed at creation; changing max_grains is rejected.
-    pub fn set_granular(
-        &mut self,
-        voice_id: VoiceId,
-        options: GranularOptions,
-    ) -> Result<(), AudioError> {
+    pub fn set_granular(&mut self, voice_id: VoiceId, options: GranularOptions) -> Result<(), AudioError> {
         options.validate()?;
         if options.max_grains != self.tracked_granular(voice_id)?.options.max_grains {
-            return Err(invalid(
-                "max_grains",
-                "cannot change an active grain pool's capacity",
-            ));
+            return Err(invalid("max_grains", "cannot change an active grain pool's capacity"));
         }
         self.send_control(AudioCommand::SetGranular { voice_id, options })?;
         self.tracked_voices
@@ -58,12 +51,7 @@ impl AudioState {
 
     /// Move the source playhead, optionally interpolating over 0..=600 seconds.
     /// Existing grains finish normally; this affects future grain origins only.
-    pub fn seek_granular(
-        &self,
-        voice_id: VoiceId,
-        seconds: f64,
-        interpolation_seconds: f32,
-    ) -> Result<(), AudioError> {
+    pub fn seek_granular(&self, voice_id: VoiceId, seconds: f64, interpolation_seconds: f32) -> Result<(), AudioError> {
         let source = self.tracked_granular(voice_id)?;
         if !seconds.is_finite()
             || !(0.0..=source.duration).contains(&seconds)

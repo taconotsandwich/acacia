@@ -42,9 +42,8 @@ pub(super) fn minimize<const D: usize>(
             *value /= D as f64;
         }
         let worst = points[highest];
-        let toward = |t: f64| -> [f64; D] {
-            std::array::from_fn(|axis| centroid[axis] + t * (centroid[axis] - worst[axis]))
-        };
+        let toward =
+            |t: f64| -> [f64; D] { std::array::from_fn(|axis| centroid[axis] + t * (centroid[axis] - worst[axis])) };
 
         let reflected = toward(1.0);
         let reflected_value = objective(&reflected);
@@ -79,8 +78,6 @@ pub(super) fn minimize<const D: usize>(
             }
         }
     }
-    let best = (0..=D)
-        .min_by(|&a, &b| values[a].total_cmp(&values[b]))
-        .unwrap_or(0);
+    let best = (0..=D).min_by(|&a, &b| values[a].total_cmp(&values[b])).unwrap_or(0);
     (points[best], values[best])
 }

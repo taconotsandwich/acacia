@@ -128,19 +128,13 @@ mod with_the_asset_stack {
         );
         // Not UTF-8, so `TextLoader` refuses it and the handle carries why.
         assert_eq!(
-            server
-                .load_from_bytes::<Text>(broken, &[0xff, 0xfe])
-                .state(),
+            server.load_from_bytes::<Text>(broken, &[0xff, 0xfe]).state(),
             HandleState::Failed
         );
 
         let mut world = World::new();
         world.insert_resource(server);
-        Fixture {
-            world,
-            text,
-            binary,
-        }
+        Fixture { world, text, binary }
     }
 
     /// The seams a host hands a script: the asset entries point at this image's
@@ -151,14 +145,7 @@ mod with_the_asset_stack {
 
     pub(super) fn exclusive_ctx<'w>(world: &'w mut World, seams: &'w ScriptSeams) -> ScriptCtx<'w> {
         let entity = world.spawn();
-        ScriptCtx::new(
-            entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(world),
-            seams,
-        )
+        ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(world), seams)
     }
 
     #[test]
@@ -172,10 +159,7 @@ mod with_the_asset_stack {
                 format_version: acacia_node::NODE_FILE_FORMAT,
                 settings: Default::default(),
             },
-            nodes: vec![acacia_node::NodeData::general(
-                uuid::Uuid::new_v4(),
-                "Actor",
-            )],
+            nodes: vec![acacia_node::NodeData::general(uuid::Uuid::new_v4(), "Actor")],
         };
         let mut server = AssetServer::new();
         struct NodeFixtureLoader(acacia_node::NodeFile);
@@ -193,11 +177,7 @@ mod with_the_asset_stack {
             }
         }
         server.register_loader(NodeFixtureLoader(node_file));
-        server.add_catalog(TestCatalog::new().with_entry(
-            id,
-            "project://actor",
-            crate::NodeAsset::TYPE_NAME,
-        ));
+        server.add_catalog(TestCatalog::new().with_entry(id, "project://actor", crate::NodeAsset::TYPE_NAME));
         let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, &[]);
         assert_eq!(loaded.state(), HandleState::Loaded);
         let mut world = World::new();
@@ -208,16 +188,12 @@ mod with_the_asset_stack {
         let root = {
             let mut ctx = exclusive_ctx(scope.world(), &seams);
             let asset = ctx.load_asset_by_id::<crate::NodeAsset>(id).unwrap();
-            ctx.spawn_node(&asset, crate::SpawnOptions::default())
-                .unwrap()
+            ctx.spawn_node(&asset, crate::SpawnOptions::default()).unwrap()
         };
         assert_eq!(tabled(id), 0);
         assert!(scope.world().is_reserved_entity(root));
         scope.commit();
-        assert_eq!(
-            flush_core_commands(&mut world),
-            acacia_scripting_core::StatusCode::Ok
-        );
+        assert_eq!(flush_core_commands(&mut world), acacia_scripting_core::StatusCode::Ok);
         assert!(acacia_node::is_node_entity(&world, root));
         assert_eq!(
             world
@@ -249,9 +225,7 @@ mod with_the_asset_stack {
         let seams = seams();
         let ctx = exclusive_ctx(&mut fixture.world, &seams);
 
-        let handle = ctx
-            .load_asset::<Text>(TEXT_KEY)
-            .expect("the catalog files the key");
+        let handle = ctx.load_asset::<Text>(TEXT_KEY).expect("the catalog files the key");
 
         assert_eq!(handle.state(), AssetState::Loaded);
         assert!(handle.is_loaded());
@@ -286,11 +260,7 @@ mod with_the_asset_stack {
             ctx.load_asset_by_id::<Bytes>(fixture.text),
             Err(AssetError::WrongType)
         ));
-        assert_eq!(
-            tabled(fixture.text),
-            0,
-            "a refused claim must not take a reference"
-        );
+        assert_eq!(tabled(fixture.text), 0, "a refused claim must not take a reference");
 
         let handle = ctx
             .load_asset_by_id::<Text>(fixture.text)
@@ -305,21 +275,12 @@ mod with_the_asset_stack {
         let seams = seams();
         let ctx = exclusive_ctx(&mut fixture.world, &seams);
 
-        assert_eq!(
-            ctx.asset_type_name(fixture.binary).unwrap(),
-            Bytes::TYPE_NAME
-        );
+        assert_eq!(ctx.asset_type_name(fixture.binary).unwrap(), Bytes::TYPE_NAME);
         assert_eq!(ctx.asset_path(fixture.binary).unwrap(), BINARY_KEY);
 
         let unknown = AssetId::new();
-        assert!(matches!(
-            ctx.asset_type_name(unknown),
-            Err(AssetError::AssetIdNotFound)
-        ));
-        assert!(matches!(
-            ctx.asset_path(unknown),
-            Err(AssetError::AssetIdNotFound)
-        ));
+        assert!(matches!(ctx.asset_type_name(unknown), Err(AssetError::AssetIdNotFound)));
+        assert!(matches!(ctx.asset_path(unknown), Err(AssetError::AssetIdNotFound)));
     }
 
     /// The reference is per handle, not per asset: a clone takes one of its own,
@@ -369,9 +330,7 @@ mod with_the_asset_stack {
         let ctx = exclusive_ctx(&mut fixture.world, &seams);
 
         let text = ctx.load_asset::<Text>(TEXT_KEY).expect("the key resolves");
-        let binary = ctx
-            .load_asset::<Bytes>(BINARY_KEY)
-            .expect("the key resolves");
+        let binary = ctx.load_asset::<Bytes>(BINARY_KEY).expect("the key resolves");
 
         assert_eq!(text.text().unwrap(), "hello");
         assert!(matches!(text.bytes(), Err(AssetError::NotLoaded)));
@@ -392,9 +351,7 @@ mod with_the_asset_stack {
         assert_eq!(healthy.state(), AssetState::Loaded);
         assert_eq!(healthy.error(), None);
 
-        let broken = ctx
-            .load_asset::<Text>(BROKEN_KEY)
-            .expect("the key resolves");
+        let broken = ctx.load_asset::<Text>(BROKEN_KEY).expect("the key resolves");
         assert_eq!(broken.state(), AssetState::Failed);
         let message = broken.error().expect("a failed load carries its message");
         assert!(
@@ -456,28 +413,15 @@ mod without_the_asset_stack {
         let mut world = World::new();
         let entity = world.spawn();
         let seams = ScriptSeams::default();
-        let ctx = ScriptCtx::new(
-            entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams,
-        );
+        let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         let id = AssetId::new();
 
         assert!(matches!(
             ctx.load_asset::<Text>("project://assets/texts/story.txt"),
             Err(AssetError::Unavailable)
         ));
-        assert!(matches!(
-            ctx.load_asset_by_id::<Text>(id),
-            Err(AssetError::Unavailable)
-        ));
-        assert!(matches!(
-            ctx.asset_type_name(id),
-            Err(AssetError::Unavailable)
-        ));
+        assert!(matches!(ctx.load_asset_by_id::<Text>(id), Err(AssetError::Unavailable)));
+        assert!(matches!(ctx.asset_type_name(id), Err(AssetError::Unavailable)));
         assert!(matches!(ctx.asset_path(id), Err(AssetError::Unavailable)));
     }
 }

@@ -13,21 +13,12 @@ fn registration_commit_applies_staged_storage_and_preserves_field_map() {
 
         assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
         assert_eq!(
-            register_type_with_metadata(
-                FfiScriptTypeId(entry.type_id),
-                name,
-                entry.layout_fingerprint,
-            ),
+            register_type_with_metadata(FfiScriptTypeId(entry.type_id), name, entry.layout_fingerprint,),
             StatusCode::Ok
         );
         let type_id = ScriptTypeId(entry.type_id);
         scope.with_mut(|world| {
-            assert!(
-                world
-                    .resource::<ScriptTypeMap>()
-                    .active_info(type_id)
-                    .is_none()
-            );
+            assert!(world.resource::<ScriptTypeMap>().active_info(type_id).is_none());
         });
 
         assert_eq!(
@@ -40,9 +31,7 @@ fn registration_commit_applies_staged_storage_and_preserves_field_map() {
         scope.with_mut(|world| {
             let script_types = world.resource::<ScriptTypeMap>();
             assert!(!script_types.registration_set_active());
-            let active = script_types
-                .active_info(type_id)
-                .expect("active registration");
+            let active = script_types.active_info(type_id).expect("active registration");
             assert_eq!(active.user_field_size, entry.blob_size as usize);
             assert_eq!(active.field_blob_size, entry.blob_size as usize);
             assert_eq!(active.field_blob_alignment, entry.blob_alignment as usize);
@@ -65,10 +54,7 @@ fn registration_commit_aborts_when_field_map_is_missing() {
         assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
         let registry_len = scope.with_mut(|world| world.component_registry().iter().count());
 
-        assert_eq!(
-            acacia_script_registration_commit(),
-            StatusCode::InternalError
-        );
+        assert_eq!(acacia_script_registration_commit(), StatusCode::InternalError);
         scope.with_mut(|world| {
             let script_types = world.resource::<ScriptTypeMap>();
             assert!(!script_types.registration_set_active());
@@ -91,11 +77,7 @@ fn registration_commit_without_staged_set_preserves_active_state() {
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
         assert_eq!(
-            register_type_with_metadata(
-                FfiScriptTypeId(entry.type_id),
-                name,
-                entry.layout_fingerprint,
-            ),
+            register_type_with_metadata(FfiScriptTypeId(entry.type_id), name, entry.layout_fingerprint,),
             StatusCode::Ok
         );
         assert_eq!(acacia_script_registration_commit(), StatusCode::Ok);
@@ -108,14 +90,10 @@ fn registration_commit_without_staged_set_preserves_active_state() {
                 .expect("active registration")
                 .clone()
         });
-        let active_revision =
-            scope.with_mut(|world| world.resource::<ScriptTypeMap>().active_revision());
+        let active_revision = scope.with_mut(|world| world.resource::<ScriptTypeMap>().active_revision());
         let registry_len = scope.with_mut(|world| world.component_registry().iter().count());
 
-        assert_eq!(
-            acacia_script_registration_commit(),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_script_registration_commit(), StatusCode::InvalidArgument);
         scope.with_mut(|world| {
             let script_types = world.resource::<ScriptTypeMap>();
             assert!(!script_types.registration_set_active());
@@ -171,11 +149,7 @@ fn registration_commit_quarantines_a_layout_mismatch_and_keeps_authored_fields()
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
         assert_eq!(
-            register_type_with_metadata(
-                FfiScriptTypeId(entry.type_id),
-                name,
-                entry.layout_fingerprint,
-            ),
+            register_type_with_metadata(FfiScriptTypeId(entry.type_id), name, entry.layout_fingerprint,),
             StatusCode::Ok
         );
         assert_eq!(acacia_script_registration_commit(), StatusCode::Ok);
@@ -196,11 +170,7 @@ fn registration_commit_quarantines_a_layout_mismatch_and_keeps_authored_fields()
 
         assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
         assert_eq!(
-            register_type_with_metadata(
-                FfiScriptTypeId(entry.type_id),
-                name,
-                mismatched_fingerprint,
-            ),
+            register_type_with_metadata(FfiScriptTypeId(entry.type_id), name, mismatched_fingerprint,),
             StatusCode::Ok
         );
         assert_eq!(
@@ -267,10 +237,7 @@ fn registration_commit_registers_the_healthy_subset_beside_a_quarantined_type() 
     let healthy = fixed_i32_field_map_entry(healthy_name, "Value");
     let refused_name = "Game.MismatchedSubsetScript";
     let refused = fixed_i32_field_map_entry(refused_name, "Value");
-    let field_map = preloaded_named_field_map(
-        &[healthy.clone(), refused.clone()],
-        &[healthy_name, refused_name],
-    );
+    let field_map = preloaded_named_field_map(&[healthy.clone(), refused.clone()], &[healthy_name, refused_name]);
     world.insert_resource(field_map);
     enter_world(&mut world, |scope| {
         let entity = scope.with_mut(|world| world.spawn());
@@ -295,11 +262,7 @@ fn registration_commit_registers_the_healthy_subset_beside_a_quarantined_type() 
             StatusCode::Ok
         );
         assert_eq!(
-            register_type_with_metadata(
-                FfiScriptTypeId(refused.type_id),
-                refused_name,
-                mismatched_fingerprint,
-            ),
+            register_type_with_metadata(FfiScriptTypeId(refused.type_id), refused_name, mismatched_fingerprint,),
             StatusCode::Ok
         );
         assert_eq!(
@@ -316,11 +279,7 @@ fn registration_commit_registers_the_healthy_subset_beside_a_quarantined_type() 
                 .expect("the healthy script registers beside a quarantined one");
             assert_eq!(healthy_info.user_field_size, healthy.blob_size as usize);
             assert_eq!(healthy_info.field_blob_size, healthy.blob_size as usize);
-            assert!(
-                script_types
-                    .active_info(ScriptTypeId(refused.type_id))
-                    .is_none()
-            );
+            assert!(script_types.active_info(ScriptTypeId(refused.type_id)).is_none());
         });
         scope.with_mut(|world| {
             let quarantine = world.resource::<ScriptQuarantine>();
@@ -348,11 +307,7 @@ fn registration_commit_registers_the_healthy_subset_beside_a_quarantined_type() 
         assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
         for (entry, name) in [(&healthy, healthy_name), (&refused, refused_name)] {
             assert_eq!(
-                register_type_with_metadata(
-                    FfiScriptTypeId(entry.type_id),
-                    name,
-                    entry.layout_fingerprint,
-                ),
+                register_type_with_metadata(FfiScriptTypeId(entry.type_id), name, entry.layout_fingerprint,),
                 StatusCode::Ok
             );
         }

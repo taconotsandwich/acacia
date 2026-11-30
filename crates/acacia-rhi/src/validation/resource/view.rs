@@ -1,6 +1,5 @@
 use crate::{
-    RhiResult, TextureDescriptor, TextureDimension, TextureFormat, TextureViewDescriptor,
-    TextureViewDimension,
+    RhiResult, TextureDescriptor, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
 };
 
 use super::super::common::invalid_descriptor;
@@ -22,12 +21,8 @@ pub fn validate_texture_view(
     let layer_count = if texture.dimension == TextureDimension::D3 {
         1
     } else {
-        view.array_layer_count.unwrap_or(
-            texture
-                .size
-                .depth_or_array_layers
-                .saturating_sub(view.base_array_layer),
-        )
+        view.array_layer_count
+            .unwrap_or(texture.size.depth_or_array_layers.saturating_sub(view.base_array_layer))
     };
     if mip_count == 0
         || layer_count == 0
@@ -65,20 +60,14 @@ pub fn validate_texture_view(
         TextureDimension::D3 => TextureViewDimension::D3,
     });
     let dimension_valid = match (texture.dimension, dimension) {
-        (TextureDimension::D1, TextureViewDimension::D1) => {
-            view.base_array_layer == 0 && layer_count == 1
-        }
+        (TextureDimension::D1, TextureViewDimension::D1) => view.base_array_layer == 0 && layer_count == 1,
         (TextureDimension::D2, TextureViewDimension::D2) => layer_count == 1,
         (TextureDimension::D2, TextureViewDimension::D2Array) => true,
         (TextureDimension::D2, TextureViewDimension::Cube) => {
-            texture.sample_count == 1
-                && layer_count == 6
-                && texture.size.width == texture.size.height
+            texture.sample_count == 1 && layer_count == 6 && texture.size.width == texture.size.height
         }
         (TextureDimension::D2, TextureViewDimension::CubeArray) => {
-            texture.sample_count == 1
-                && layer_count.is_multiple_of(6)
-                && texture.size.width == texture.size.height
+            texture.sample_count == 1 && layer_count.is_multiple_of(6) && texture.size.width == texture.size.height
         }
         (TextureDimension::D3, TextureViewDimension::D3) => {
             view.base_array_layer == 0 && view.array_layer_count.is_none()

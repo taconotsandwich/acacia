@@ -24,9 +24,7 @@ pub(super) fn resolve(
             .get(name)
             .ok_or_else(|| format!("{what}: unknown fixture environment `{name}`"))?;
         if !seen.insert(name) {
-            return Err(format!(
-                "{what}: fixture environment `{name}` is named twice"
-            ));
+            return Err(format!("{what}: fixture environment `{name}` is named twice"));
         }
         env.extend(
             values

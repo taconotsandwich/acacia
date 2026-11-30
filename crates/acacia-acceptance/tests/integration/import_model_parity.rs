@@ -94,15 +94,10 @@ fn import(label: &'static str, importer_id: &str, package: &str, file: &str) -> 
     let asset_dir = project.join("assets");
     fs::create_dir(&asset_dir).expect("create parity asset directory");
     for fixture in ["parity.fbx", "parity.gltf", "parity_texture.png"] {
-        fs::copy(fixtures_dir().join(fixture), asset_dir.join(fixture))
-            .expect("copy parity fixture");
+        fs::copy(fixtures_dir().join(fixture), asset_dir.join(fixture)).expect("copy parity fixture");
     }
     let source = asset_dir.join(file);
-    let service = support::import_service(
-        &project,
-        ImportTarget::default(),
-        &["acacia-animation3d", package],
-    );
+    let service = support::import_service(&project, ImportTarget::default(), &["acacia-animation3d", package]);
     let outcome = service
         .import_file(&source)
         .unwrap_or_else(|err| panic!("{label} import of {file} failed: {err:?}"));
@@ -117,30 +112,28 @@ fn import(label: &'static str, importer_id: &str, package: &str, file: &str) -> 
         ))
         .expect("deserialize skeleton"),
         clip_durations: {
-            let mut d: Vec<f32> =
-                read_all_typed(&outcome.artifacts, "acacia.animation3d.animationclip3d")
-                    .iter()
-                    .map(|bytes| {
-                        acacia_animation3d::asset_codec::decode::<AnimationClip3D>(bytes)
-                            .expect("deserialize clip")
-                            .duration
-                    })
-                    .collect();
+            let mut d: Vec<f32> = read_all_typed(&outcome.artifacts, "acacia.animation3d.animationclip3d")
+                .iter()
+                .map(|bytes| {
+                    acacia_animation3d::asset_codec::decode::<AnimationClip3D>(bytes)
+                        .expect("deserialize clip")
+                        .duration
+                })
+                .collect();
             d.sort_by(|a, b| a.total_cmp(b));
             d
         },
         morph_names: {
-            let mut names: Vec<String> =
-                read_all_typed(&outcome.artifacts, "acacia.animation3d.morphtargetdata")
-                    .iter()
-                    .flat_map(|bytes| {
-                        acacia_animation3d::asset_codec::decode::<MorphTargetData>(bytes)
-                            .expect("deserialize morph")
-                            .targets
-                            .into_iter()
-                            .map(|target| target.name)
-                    })
-                    .collect();
+            let mut names: Vec<String> = read_all_typed(&outcome.artifacts, "acacia.animation3d.morphtargetdata")
+                .iter()
+                .flat_map(|bytes| {
+                    acacia_animation3d::asset_codec::decode::<MorphTargetData>(bytes)
+                        .expect("deserialize morph")
+                        .targets
+                        .into_iter()
+                        .map(|target| target.name)
+                })
+                .collect();
             names.sort();
             names
         },
@@ -194,11 +187,7 @@ fn base_color_key(artifacts: &[ArtifactChange]) -> Option<String> {
 // -- node-tree helpers -------------------------------------------------------
 
 fn node_names(file: &NodeFile) -> BTreeSet<String> {
-    let names: BTreeSet<String> = file
-        .nodes
-        .iter()
-        .map(|node| node.name.to_string())
-        .collect();
+    let names: BTreeSet<String> = file.nodes.iter().map(|node| node.name.to_string()).collect();
     assert_eq!(
         names.len(),
         file.nodes.len(),
@@ -318,9 +307,7 @@ fn local_transforms_agree_and_marker_is_the_handedness_arbiter() {
             .transform_3d
             .as_ref()
             .expect("marker transform");
-        for (axis, (&position, &expected)) in
-            marker.position.iter().zip(expected.iter()).enumerate()
-        {
+        for (axis, (&position, &expected)) in marker.position.iter().zip(expected.iter()).enumerate() {
             assert!(
                 (position - expected).abs() < EPS,
                 "{label} marker axis {axis} = {} (expected {}); a handedness/axis flip is present",
@@ -346,10 +333,7 @@ fn component_sets_match_per_node() {
     for name in node_names(&fbx.node_file) {
         let f = component_keys(node_by_name(&fbx.node_file, &name));
         let g = component_keys(node_by_name(&gltf.node_file, &name));
-        assert_eq!(
-            f, g,
-            "component set for node {name} differs between frontends"
-        );
+        assert_eq!(f, g, "component set for node {name} differs between frontends");
     }
 
     // The generated root owns the shared controller state. Body keeps only the
@@ -409,10 +393,7 @@ fn animation_clip_count_and_durations_match() {
     assert_eq!(fbx.clip_durations.len(), 1, "expected exactly one clip");
 
     for (f, g) in fbx.clip_durations.iter().zip(&gltf.clip_durations) {
-        assert!(
-            (f - g).abs() < DUR_EPS,
-            "clip duration mismatch: fbx={f} gltf={g}"
-        );
+        assert!((f - g).abs() < DUR_EPS, "clip duration mismatch: fbx={f} gltf={g}");
         assert!(
             (f - 1.0).abs() < DUR_EPS,
             "clip should be the authored 1.0s, got fbx={f}"

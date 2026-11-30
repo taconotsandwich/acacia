@@ -12,10 +12,7 @@ fn a_pin_is_the_quoted_value_of_its_own_key() {
                 chrome-for-testing = \"1.2.3.4\"\n\
                 just = 1.0\n";
     assert_eq!(pin(pins, "chrome-for-testing"), Some(PINNED));
-    assert_eq!(
-        pin(pins, "chrome-for-testing-linux64-sha256"),
-        Some("0123abcd")
-    );
+    assert_eq!(pin(pins, "chrome-for-testing-linux64-sha256"), Some("0123abcd"));
     assert_eq!(pin(pins, "chrome"), None);
     assert_eq!(pin(pins, "just"), None);
 }
@@ -32,10 +29,7 @@ fn an_unset_variable_is_not_configured() {
 #[test]
 fn an_empty_variable_is_misconfigured() {
     let missing = locate_version(Some(OsString::new()), PINNED).unwrap_err();
-    assert_eq!(
-        missing,
-        Missing::Misconfigured("the value is empty".to_owned())
-    );
+    assert_eq!(missing, Missing::Misconfigured("the value is empty".to_owned()));
     let message = missing.to_string();
     assert!(message.contains(PATH_ENV), "{message}");
 }
@@ -67,25 +61,15 @@ fn only_the_pinned_version_is_located() {
     };
     let wrong = browser("wrong", "echo 'Google Chrome for Testing 1.0.0.0'");
     let failing = browser("failing", "echo 'no display' >&2; exit 3");
-    let pinned = browser(
-        "pinned",
-        &format!("echo 'Google Chrome for Testing {PINNED} '"),
-    );
+    let pinned = browser("pinned", &format!("echo 'Google Chrome for Testing {PINNED} '"));
 
-    let Err(Missing::Misconfigured(reason)) =
-        locate_version(Some(wrong.clone().into_os_string()), PINNED)
-    else {
+    let Err(Missing::Misconfigured(reason)) = locate_version(Some(wrong.clone().into_os_string()), PINNED) else {
         panic!("a wrong version must be misconfigured");
     };
     assert!(reason.contains(&wrong.display().to_string()), "{reason}");
-    assert!(
-        reason.contains("Google Chrome for Testing 1.0.0.0"),
-        "{reason}"
-    );
+    assert!(reason.contains("Google Chrome for Testing 1.0.0.0"), "{reason}");
 
-    let Err(Missing::Misconfigured(reason)) =
-        locate_version(Some(failing.into_os_string()), PINNED)
-    else {
+    let Err(Missing::Misconfigured(reason)) = locate_version(Some(failing.into_os_string()), PINNED) else {
         panic!("a nonzero exit must be misconfigured");
     };
     assert!(reason.contains("no display"), "{reason}");

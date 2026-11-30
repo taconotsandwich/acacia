@@ -1,18 +1,14 @@
 use super::*;
 use crate::graph::node::{
-    ChainIKConfig, ChainIKSolver, FBIKEffector, FBIKRootBehavior, FBIKSolverSettings,
-    FootPlacementConfig, FullBodyIKConfig, LookAtConfig, TwoBoneIKConfig,
+    ChainIKConfig, ChainIKSolver, FBIKEffector, FBIKRootBehavior, FBIKSolverSettings, FootPlacementConfig,
+    FullBodyIKConfig, LookAtConfig, TwoBoneIKConfig,
 };
 use glam::Quat;
 
 fn constraint_graph(node: GraphNode, state_size: u32) -> AnimationGraph {
     AnimationGraph {
         skeleton_id: AssetId::NIL,
-        nodes: vec![
-            GraphNode::RestPose { out: 0 },
-            node,
-            GraphNode::Output { input: 1 },
-        ],
+        nodes: vec![GraphNode::RestPose { out: 0 }, node, GraphNode::Output { input: 1 }],
         parameter_layout: ParameterLayout {
             float_names: HashMap::from([("weight".into(), 0)]),
             float_defaults: vec![1.0],
@@ -27,11 +23,7 @@ fn constraint_graph(node: GraphNode, state_size: u32) -> AnimationGraph {
     }
 }
 
-fn run_constraint(
-    skeleton: &Skeleton,
-    graph: &AnimationGraph,
-    lod: u8,
-) -> (Animator3D, PoseOutput) {
+fn run_constraint(skeleton: &Skeleton, graph: &AnimationGraph, lod: u8) -> (Animator3D, PoseOutput) {
     let mut animator = Animator3D::new(AssetId::new(), graph.state_size, &graph.parameter_layout);
     animator.lod_level = lod;
     let (pose, _) = evaluate(
@@ -164,18 +156,12 @@ fn full_body_effector_the_level_omits_solves_as_at_full_detail() {
         0,
     );
     let (_, full) = run_constraint(&skeleton, &graph, 0);
-    assert_ne!(
-        full.local_transforms[0].rotation,
-        skeleton.rest_pose[0].rotation
-    );
+    assert_ne!(full.local_transforms[0].rotation, skeleton.rest_pose[0].rotation);
     // Level 1 requires the head but not the effector.
     let (_, compact) = run_constraint(&skeleton, &graph, 1);
     for bone in 0..4 {
         assert!(
-            near(
-                &compact.local_transforms[bone],
-                &full.local_transforms[bone]
-            ),
+            near(&compact.local_transforms[bone], &full.local_transforms[bone]),
             "bone {bone}: {:?} at full detail, {:?} at level 1",
             full.local_transforms[bone],
             compact.local_transforms[bone]
@@ -187,8 +173,7 @@ fn full_body_effector_the_level_omits_solves_as_at_full_detail() {
 #[test]
 fn foot_placement_keeps_its_feet_chains_and_hip() {
     let names = [
-        "root", "hip", "l_foot", "r_foot", "l_thigh", "l_shin", "l_ankle", "r_thigh", "r_shin",
-        "r_ankle", "tail",
+        "root", "hip", "l_foot", "r_foot", "l_thigh", "l_shin", "l_ankle", "r_thigh", "r_shin", "r_ankle", "tail",
     ];
     let mut skeleton = Skeleton::new(
         names.map(str::to_owned).to_vec(),
@@ -222,13 +207,7 @@ fn foot_placement_keeps_its_feet_chains_and_hip() {
     let mut animator = Animator3D::new(AssetId::new(), graph.state_size, &graph.parameter_layout);
     animator.lod_level = 1;
     let mut scratch = AnimationEntityEvaluationScratch::default();
-    evaluate(
-        &Arc::new(skeleton),
-        &graph,
-        &mut animator,
-        &mut scratch,
-        None,
-    );
+    evaluate(&Arc::new(skeleton), &graph, &mut animator, &mut scratch, None);
     assert_eq!(bound_bones(&scratch), (0..10).collect::<Vec<_>>());
 }
 
@@ -263,10 +242,7 @@ fn fabrik_chain_node_reaches_a_general_target() {
         .fold(Mat4::IDENTITY, |model, local| model * local);
     let end = head.w_axis.truncate();
     let target = graph.parameter_layout.vec3_defaults[0];
-    assert!(
-        (end - target).length() < 0.001,
-        "end {end}, target {target}"
-    );
+    assert!((end - target).length() < 0.001, "end {end}, target {target}");
 }
 
 #[test]
@@ -374,13 +350,7 @@ fn layer_masks_address_original_bones_not_compact_slots() {
     let mut animator = Animator3D::new(AssetId::new(), graph.state_size, &graph.parameter_layout);
     animator.lod_level = 1;
     let mut scratch = AnimationEntityEvaluationScratch::default();
-    let (pose, _) = evaluate(
-        &skeleton,
-        &graph,
-        &mut animator,
-        &mut scratch,
-        Some(&server),
-    );
+    let (pose, _) = evaluate(&skeleton, &graph, &mut animator, &mut scratch, Some(&server));
     assert_eq!(scratch.arena.slot(2).bone_count(), 3);
     assert!((pose.local_transforms[3].translation.x - 9.125).abs() < 1e-5);
     assert_eq!(pose.local_transforms[2], skeleton.rest_pose[2]);

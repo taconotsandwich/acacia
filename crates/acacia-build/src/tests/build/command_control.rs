@@ -14,13 +14,9 @@ fn context() -> (tempfile::TempDir, BuildContext) {
     std::fs::write(
         directory.path().join("acacia.toml"),
         "[project]\nname = \"command-control\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
-    ).unwrap();
-    let context = BuildContext::new(
-        directory.path(),
-        BuildProfile::Dev,
-        TargetPlatform::detect_host(),
     )
     .unwrap();
+    let context = BuildContext::new(directory.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
     (directory, context)
 }
 
@@ -52,19 +48,14 @@ fn cancellation_during_a_build_command_retains_output_and_stops_its_child() {
         canceled.store(true, Ordering::Release);
     });
     let result = context.run_command(
-        Command::new("sh")
-            .env("ACACIA_TEST_STARTED", &started)
-            .args([
-                "-c",
-                "printf building; printf ready > \"$ACACIA_TEST_STARTED\"; sleep 30 & wait",
-            ]),
+        Command::new("sh").env("ACACIA_TEST_STARTED", &started).args([
+            "-c",
+            "printf building; printf ready > \"$ACACIA_TEST_STARTED\"; sleep 30 & wait",
+        ]),
         "running compiler fixture",
     );
     cancel.join().unwrap();
-    assert!(
-        started.exists(),
-        "compiler fixture did not start: {result:?}"
-    );
+    assert!(started.exists(), "compiler fixture did not start: {result:?}");
     let CliError::Process(failure) = result.unwrap_err() else {
         panic!("build command lost its structured process failure");
     };
@@ -85,9 +76,7 @@ fn successive_build_commands_share_one_absolute_deadline() {
             .status
             .success()
     );
-    std::thread::sleep(
-        deadline.saturating_duration_since(Instant::now()) + Duration::from_millis(10),
-    );
+    std::thread::sleep(deadline.saturating_duration_since(Instant::now()) + Duration::from_millis(10));
     let marker = directory.path().join("late-command");
     let failure = context
         .run_command(Command::new("touch").arg(&marker), "second build step")

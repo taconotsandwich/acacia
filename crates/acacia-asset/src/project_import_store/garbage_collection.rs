@@ -5,14 +5,12 @@ use std::path::{Path, PathBuf};
 use crate::{AssetRegistryError, Sha256Digest};
 
 use super::layout::{
-    SHA256_DIR, StoreLayout, is_ignorable_os_metadata, optional_metadata,
-    require_confined_directory, require_file, sync_directory,
+    SHA256_DIR, StoreLayout, is_ignorable_os_metadata, optional_metadata, require_confined_directory, require_file,
+    sync_directory,
 };
 use super::read::load_generation;
 
-pub(super) fn collect_unreferenced_objects(
-    layout: &StoreLayout,
-) -> Result<usize, AssetRegistryError> {
+pub(super) fn collect_unreferenced_objects(layout: &StoreLayout) -> Result<usize, AssetRegistryError> {
     let referenced = collect_referenced_objects(layout)?;
     let ObjectInventory { prefixes, objects } = collect_object_inventory(layout)?;
     let unreferenced = objects
@@ -41,9 +39,7 @@ struct StoredObject {
     path: PathBuf,
 }
 
-fn collect_referenced_objects(
-    layout: &StoreLayout,
-) -> Result<BTreeSet<Sha256Digest>, AssetRegistryError> {
+fn collect_referenced_objects(layout: &StoreLayout) -> Result<BTreeSet<Sha256Digest>, AssetRegistryError> {
     let generations = layout.generations();
     let Some(metadata) = optional_metadata(&generations)? else {
         return Ok(BTreeSet::new());
@@ -84,12 +80,7 @@ fn collect_referenced_objects(
         let generation = load_generation(layout, &digest)?;
         for manifest in generation.manifests.values() {
             for record in manifest.all_records() {
-                referenced.extend(
-                    record
-                        .outputs
-                        .iter()
-                        .map(|output| output.object_sha256.clone()),
-                );
+                referenced.extend(record.outputs.iter().map(|output| output.object_sha256.clone()));
             }
         }
     }
@@ -165,18 +156,13 @@ fn collect_sha256_inventory(sha256: &Path) -> Result<ObjectInventory, AssetRegis
                 path.display()
             )));
         }
-        inventory
-            .objects
-            .extend(collect_prefix_inventory(&path, name)?);
+        inventory.objects.extend(collect_prefix_inventory(&path, name)?);
         inventory.prefixes.insert(path);
     }
     Ok(inventory)
 }
 
-fn collect_prefix_inventory(
-    prefix_path: &Path,
-    prefix: &str,
-) -> Result<Vec<StoredObject>, AssetRegistryError> {
+fn collect_prefix_inventory(prefix_path: &Path, prefix: &str) -> Result<Vec<StoredObject>, AssetRegistryError> {
     let mut entries = Vec::new();
     for entry in std::fs::read_dir(prefix_path)? {
         let entry = entry?;
@@ -242,10 +228,7 @@ fn delete_objects(
     Ok(deleted)
 }
 
-fn revalidate_object_path(
-    layout: &StoreLayout,
-    object: &StoredObject,
-) -> Result<(), AssetRegistryError> {
+fn revalidate_object_path(layout: &StoreLayout, object: &StoredObject) -> Result<(), AssetRegistryError> {
     let expected = layout.object(&object.digest);
     if object.path != expected {
         return Err(AssetRegistryError::Import(format!(
@@ -253,18 +236,12 @@ fn revalidate_object_path(
             object.path.display()
         )));
     }
-    let prefix = object
-        .path
-        .parent()
-        .expect("canonical object path has a digest prefix");
+    let prefix = object.path.parent().expect("canonical object path has a digest prefix");
     require_confined_directory(&layout.project_root, prefix)?;
     require_file(&object.path, "project import object")
 }
 
-fn sync_object_directories(
-    layout: &StoreLayout,
-    prefixes: &BTreeSet<PathBuf>,
-) -> Result<(), AssetRegistryError> {
+fn sync_object_directories(layout: &StoreLayout, prefixes: &BTreeSet<PathBuf>) -> Result<(), AssetRegistryError> {
     if prefixes.is_empty() {
         return Ok(());
     }
@@ -276,11 +253,7 @@ fn sync_object_directories(
     sync_directory(&layout.live_root)
 }
 
-fn canonical_name<'a>(
-    name: &'a OsStr,
-    kind: &str,
-    path: &Path,
-) -> Result<&'a str, AssetRegistryError> {
+fn canonical_name<'a>(name: &'a OsStr, kind: &str, path: &Path) -> Result<&'a str, AssetRegistryError> {
     name.to_str().ok_or_else(|| {
         AssetRegistryError::Import(format!(
             "{kind} entry {} does not have a canonical UTF-8 name",

@@ -3,8 +3,7 @@ use super::{
     worker::ManagedWorkerScenario,
 };
 use crate::scenario::reviewed_managed::{
-    ManagedWorkerArtifact, ManagedWorkerCase, ManagedWorkerResult, publish_worker_result,
-    worker_paths,
+    ManagedWorkerArtifact, ManagedWorkerCase, ManagedWorkerResult, publish_worker_result, worker_paths,
 };
 
 const EXPECTED_TRACE: &[&str] = &[
@@ -84,13 +83,7 @@ fn managed_lifecycle_worker() {
         attachment_alive_after_second_update,
     };
     let teardown = harness.finish(0);
-    let artifact = ManagedWorkerArtifact::new(
-        ManagedWorkerCase::Lifecycle,
-        clock,
-        producer,
-        result,
-        teardown,
-    );
+    let artifact = ManagedWorkerArtifact::new(ManagedWorkerCase::Lifecycle, clock, producer, result, teardown);
     publish_worker_result(&result_path, &artifact);
 }
 

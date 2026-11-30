@@ -56,10 +56,7 @@ fn canvas_of(entity: FfiEntity) -> Result<FfiUiCanvas, StatusCode> {
 
 #[test]
 fn canvas_get_no_world() {
-    assert_eq!(
-        canvas_of(FfiEntity(1)).err(),
-        Some(StatusCode::InternalError)
-    );
+    assert_eq!(canvas_of(FfiEntity(1)).err(), Some(StatusCode::InternalError));
 }
 
 #[test]
@@ -72,10 +69,7 @@ fn canvas_get_null_ptr() {
             acacia_scripting_core::error_buffer::peek_last_error(),
             "out_data: null pointer"
         );
-        assert_eq!(
-            acacia_ui_canvas_set(FfiEntity(1), None),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_ui_canvas_set(FfiEntity(1), None), StatusCode::InvalidArgument);
         assert_eq!(
             acacia_scripting_core::error_buffer::peek_last_error(),
             "data: null pointer"
@@ -192,13 +186,8 @@ fn presentation_actions_read_names_a_bad_output_buffer() {
     ] {
         // SAFETY: a null buffer with a nonzero capacity is refused before it
         // is touched.
-        let read = unsafe {
-            acacia_ui_presentation_actions_read(FfiEntity(1), 0, core::ptr::null_mut(), capacity)
-        };
+        let read = unsafe { acacia_ui_presentation_actions_read(FfiEntity(1), 0, core::ptr::null_mut(), capacity) };
         assert_eq!(read, -1);
-        assert_eq!(
-            acacia_scripting_core::error_buffer::peek_last_error(),
-            error
-        );
+        assert_eq!(acacia_scripting_core::error_buffer::peek_last_error(), error);
     }
 }

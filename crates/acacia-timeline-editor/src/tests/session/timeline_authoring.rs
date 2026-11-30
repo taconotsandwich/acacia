@@ -50,10 +50,7 @@ impl Shot {
     /// The slots the document declares, as `(id, kind)`.
     fn slots(&self) -> Vec<(String, String)> {
         let document = self.document();
-        let Some(slots) = document
-            .get("bindings")
-            .and_then(|item| item.as_array_of_tables())
-        else {
+        let Some(slots) = document.get("bindings").and_then(|item| item.as_array_of_tables()) else {
             return Vec::new();
         };
         slots
@@ -81,11 +78,7 @@ impl Shot {
         let appended = self.session.timeline_append_clip();
         assert!(appended.is_success(), "{appended:?}");
         let view = self.view();
-        let clip = view
-            .clips
-            .iter()
-            .rfind(|clip| clip.track_id == track)
-            .unwrap();
+        let clip = view.clips.iter().rfind(|clip| clip.track_id == track).unwrap();
         self.session.select_timeline_clip(&track, &clip.id);
         clip.clone()
     }
@@ -111,11 +104,7 @@ impl Shot {
     }
 
     /// `edit` is refused, with a message holding `because`, and writes nothing.
-    fn refused(
-        &mut self,
-        because: &str,
-        edit: impl FnOnce(&mut EditorSession) -> EditorCommandResult,
-    ) {
+    fn refused(&mut self, because: &str, edit: impl FnOnce(&mut EditorSession) -> EditorCommandResult) {
         let before = self.bytes();
         let result = edit(&mut self.session);
         assert!(!result.is_success(), "{result:?}");
@@ -167,9 +156,7 @@ fn keys_run_in_the_clip_own_time_and_stay_in_order() {
     assert_eq!(shot.key_times(), [1.0, 1.5, 3.0]);
     assert_eq!(shot.session.snapshot().timeline_selection.key, Some(2));
     let document = shot.document();
-    let keys = document["tracks"][0]["clips"][0]["keyframes"]
-        .as_value()
-        .unwrap();
+    let keys = document["tracks"][0]["clips"][0]["keyframes"].as_value().unwrap();
     let times: Vec<f64> = keys
         .as_array()
         .unwrap()
@@ -178,17 +165,11 @@ fn keys_run_in_the_clip_own_time_and_stay_in_order() {
         .collect();
     assert_eq!(times, [1.0, 1.5, 3.0]);
 
-    assert!(
-        shot.session
-            .timeline_set_key_value(1, "[1, 2, 3]")
-            .is_success()
-    );
+    assert!(shot.session.timeline_set_key_value(1, "[1, 2, 3]").is_success());
     assert_eq!(shot.clip().keys[1].value, "[1, 2, 3]");
     shot.refused("3", |session| session.timeline_set_key_value(1, "[1, 2]"));
     shot.refused("", |session| session.timeline_set_key_value(1, "true"));
-    shot.refused("no key", |session| {
-        session.timeline_set_key_value(9, "[1, 2, 3]")
-    });
+    shot.refused("no key", |session| session.timeline_set_key_value(9, "[1, 2, 3]"));
 
     let before = shot.bytes();
     assert!(shot.session.timeline_remove_key(1).is_success());
@@ -223,9 +204,7 @@ fn a_clip_without_a_curve_refuses_keys() {
     for type_name in ["Activation", "Audio", "MethodCall", "Control"] {
         let clip = shot.add_clip(type_name);
         assert!(!clip.curve, "{type_name}");
-        shot.refused("holds no keys", |session| {
-            session.timeline_add_key_at_playhead("1")
-        });
+        shot.refused("holds no keys", |session| session.timeline_add_key_at_playhead("1"));
     }
 }
 
@@ -242,14 +221,8 @@ fn a_property_track_takes_its_kind_from_its_first_key() {
         "the strict loader needs the key to exist"
     );
 
-    shot.refused("first key", |session| {
-        session.timeline_add_key_at_playhead("")
-    });
-    assert!(
-        shot.session
-            .timeline_add_key_at_playhead("true")
-            .is_success()
-    );
+    shot.refused("first key", |session| session.timeline_add_key_at_playhead(""));
+    assert!(shot.session.timeline_add_key_at_playhead("true").is_success());
     let clip = shot.clip();
     assert!(clip.discrete, "a flag can only step");
     assert_eq!(clip.keys[0].value, "true");
@@ -258,25 +231,17 @@ fn a_property_track_takes_its_kind_from_its_first_key() {
     assert_eq!(interpolation.choices, ["Step"]);
     let document = shot.document();
     assert!(
-        document["tracks"][0]["clips"][0]
-            .get("interpolation")
-            .is_none(),
+        document["tracks"][0]["clips"][0].get("interpolation").is_none(),
         "the runtime refuses any other mode, and a discrete clip may leave it out"
     );
     shot.refused("step", |session| {
         session.timeline_edit_field("clip.interpolation", "Linear")
     });
-    shot.refused("true or false", |session| {
-        session.timeline_set_key_value(0, "2.5")
-    });
+    shot.refused("true or false", |session| session.timeline_set_key_value(0, "2.5"));
 
     // Emptied, it can become something else.
     assert!(shot.session.timeline_remove_key(0).is_success());
-    assert!(
-        shot.session
-            .timeline_add_key_at_playhead("0.5")
-            .is_success()
-    );
+    assert!(shot.session.timeline_add_key_at_playhead("0.5").is_success());
     let clip = shot.clip();
     assert!(!clip.discrete);
     let interpolation = field_of(&clip.fields, "interpolation");
@@ -292,16 +257,10 @@ fn a_property_track_takes_its_kind_from_its_first_key() {
     assert!(clip.keys.is_empty());
     assert!(shot.session.timeline_add_key_at_playhead("3").is_success());
     assert!(shot.clip().discrete);
-    shot.refused("whole number", |session| {
-        session.timeline_set_key_value(0, "off")
-    });
+    shot.refused("whole number", |session| session.timeline_set_key_value(0, "off"));
     let clip = shot.add_clip("Game.Scene.LampLabelTrack");
     assert!(clip.keys.is_empty());
-    assert!(
-        shot.session
-            .timeline_add_key_at_playhead("off")
-            .is_success()
-    );
+    assert!(shot.session.timeline_add_key_at_playhead("off").is_success());
     assert!(shot.clip().discrete);
 }
 
@@ -310,9 +269,7 @@ fn a_binding_names_a_slot_and_a_slot_goes_with_the_last_thing_naming_it() {
     let mut shot = Shot::new();
     shot.add_clip("TransformPosition");
     let track = shot.session.snapshot().timeline_selection.track;
-    let first = field_of(&shot.view().tracks[0].fields, "binding")
-        .value
-        .clone();
+    let first = field_of(&shot.view().tracks[0].fields, "binding").value.clone();
     assert_eq!(shot.slot_ids(), vec![first.clone()]);
 
     shot.set("track.binding", "Hero");
@@ -325,11 +282,7 @@ fn a_binding_names_a_slot_and_a_slot_goes_with_the_last_thing_naming_it() {
     shot.set("track.binding", "Hero");
     assert_eq!(shot.slot_ids(), ["Hero"]);
     shot.set("track.binding", "Friend");
-    assert_eq!(
-        shot.slot_ids(),
-        ["Hero", "Friend"],
-        "the first track still names Hero"
-    );
+    assert_eq!(shot.slot_ids(), ["Hero", "Friend"], "the first track still names Hero");
     shot.session.select_timeline_track(&track);
     shot.set("track.binding", "Friend");
     assert_eq!(shot.slot_ids(), ["Friend"]);
@@ -340,54 +293,35 @@ fn a_binding_names_a_slot_and_a_slot_goes_with_the_last_thing_naming_it() {
         session.timeline_edit_field("clip.camera", "Friend")
     });
     shot.set("clip.camera", "Close");
-    assert!(
-        shot.slots()
-            .contains(&("Close".to_owned(), "CameraRig".to_owned()))
-    );
+    assert!(shot.slots().contains(&("Close".to_owned(), "CameraRig".to_owned())));
 }
 
 #[test]
 fn a_field_takes_only_what_the_runtime_reads() {
     let mut shot = Shot::new();
     shot.add_clip("TransformPosition");
-    shot.refused("nope", |session| {
-        session.timeline_edit_field("clip.nope", "1")
-    });
+    shot.refused("nope", |session| session.timeline_edit_field("clip.nope", "1"));
     shot.refused("Sideways", |session| {
         session.timeline_edit_field("clip.post_extrapolation", "Sideways")
     });
-    shot.refused("above 0", |session| {
-        session.timeline_edit_field("clip.duration", "0")
-    });
-    shot.refused("number", |session| {
-        session.timeline_edit_field("clip.start", "soon")
-    });
+    shot.refused("above 0", |session| session.timeline_edit_field("clip.duration", "0"));
+    shot.refused("number", |session| session.timeline_edit_field("clip.start", "soon"));
     shot.refused("true or false", |session| {
         session.timeline_edit_field("track.muted", "maybe")
     });
 
     shot.set("clip.post_extrapolation", "Loop");
-    assert_eq!(
-        field_of(&shot.clip().fields, "post_extrapolation").value,
-        "Loop"
-    );
+    assert_eq!(field_of(&shot.clip().fields, "post_extrapolation").value, "Loop");
     shot.set("clip.post_extrapolation", "");
     assert!(
         shot.document()["tracks"][0]["clips"][0]
             .get("post_extrapolation")
             .is_none()
     );
-    assert_eq!(
-        field_of(&shot.clip().fields, "post_extrapolation").value,
-        "None"
-    );
+    assert_eq!(field_of(&shot.clip().fields, "post_extrapolation").value, "None");
 
     // Cycling walks the choices, and a method call has only a start.
-    assert!(
-        shot.session
-            .timeline_cycle_field("track.muted")
-            .is_success()
-    );
+    assert!(shot.session.timeline_cycle_field("track.muted").is_success());
     assert_eq!(shot.document()["tracks"][0]["muted"].as_bool(), Some(true));
     let call = shot.add_clip("MethodCall");
     let keys: Vec<&str> = call.fields.iter().map(|field| field.key.as_str()).collect();
@@ -399,9 +333,7 @@ fn a_field_takes_only_what_the_runtime_reads() {
 
     // A locked track takes nothing but its lock.
     shot.set("track.locked", "true");
-    shot.refused("Unlock", |session| {
-        session.timeline_edit_field("track.name", "Other")
-    });
+    shot.refused("Unlock", |session| session.timeline_edit_field("track.name", "Other"));
     shot.set("track.locked", "false");
     shot.set("track.name", "Other");
 }
@@ -420,10 +352,7 @@ fn nested_and_control_clips_bind_the_slot_kind_the_runtime_validates() {
     assert_eq!(field_of(&shot.clip().fields, "mode").value, "EnableEntity");
     let kind_of = |shot: &Shot, id: &str| {
         let slots = shot.slots();
-        slots
-            .into_iter()
-            .find(|slot| slot.0 == id)
-            .map(|slot| slot.1)
+        slots.into_iter().find(|slot| slot.0 == id).map(|slot| slot.1)
     };
     assert_eq!(kind_of(&shot, &binding).as_deref(), Some("Entity"));
 
@@ -440,11 +369,7 @@ fn nested_and_control_clips_bind_the_slot_kind_the_runtime_validates() {
         let now = field_of(&shot.clip().fields, "binding").value.clone();
         assert_eq!(kind_of(&shot, &now).as_deref(), Some(kind), "{mode}");
         if now != held && held != binding {
-            assert_eq!(
-                kind_of(&shot, &held),
-                None,
-                "{held} is named by nothing now"
-            );
+            assert_eq!(kind_of(&shot, &held), None, "{held} is named by nothing now");
         }
         held = now;
     }
@@ -452,14 +377,10 @@ fn nested_and_control_clips_bind_the_slot_kind_the_runtime_validates() {
     assert_eq!(kind_of(&shot, &binding).as_deref(), Some("Entity"));
     let moved = shot.slot_ids();
     assert!(
-        moved
-            .iter()
-            .all(|id| !id.starts_with(&format!("{binding}-"))),
+        moved.iter().all(|id| !id.starts_with(&format!("{binding}-"))),
         "{moved:?}"
     );
-    shot.refused("Nope", |session| {
-        session.timeline_edit_field("clip.mode", "Nope")
-    });
+    shot.refused("Nope", |session| session.timeline_edit_field("clip.mode", "Nope"));
 }
 
 #[test]

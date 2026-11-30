@@ -19,13 +19,11 @@ const UPDATE_ENV: &str = "ACACIA_UPDATE_SERIALIZATION_FIXTURES";
 const GOLDEN_OPTIONS_ID: u64 = 0x4EFB_6EE5_E77A_19F0;
 
 fn fixture_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/serialization/storage/options.acop")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/serialization/storage/options.acop")
 }
 
 fn payload_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/serialization/persistence/options.aval")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/serialization/persistence/options.aval")
 }
 
 fn golden_document() -> OptionsDocument {
@@ -72,12 +70,8 @@ fn options_document_encodes_to_its_fixture() {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, &actual).unwrap();
     }
-    let expected = fs::read(&path).unwrap_or_else(|error| {
-        panic!(
-            "missing fixture {}: {error}; run with {UPDATE_ENV}=1",
-            path.display()
-        )
-    });
+    let expected = fs::read(&path)
+        .unwrap_or_else(|error| panic!("missing fixture {}: {error}; run with {UPDATE_ENV}=1", path.display()));
     assert_eq!(expected, actual);
 
     // Magic, format 1, the u32 entry count, then the first u64 type id.

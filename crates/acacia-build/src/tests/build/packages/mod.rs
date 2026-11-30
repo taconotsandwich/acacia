@@ -33,8 +33,7 @@ fn package_installation_uses_the_original_budget_before_project_access() {
 
 #[test]
 fn package_errors_keep_process_kind_output_and_failed_cleanup() {
-    let mut process =
-        ProcessRunError::cleanup_failure("fetch package", "SSH child retained its pipe");
+    let mut process = ProcessRunError::cleanup_failure("fetch package", "SSH child retained its pipe");
     process.stdout = b"git progress".to_vec();
     let expected = process.clone();
     let CliError::Process(actual) = pkg_err(PkgError::Process(process)) else {

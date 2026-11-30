@@ -60,16 +60,10 @@ impl PointerGesture {
         drag_enabled: bool,
         policy: Policy,
     ) -> Effect {
-        if event == Event::Cancel
-            || (event != Event::Press && self.phase != Phase::Idle && self.target != target)
-        {
+        if event == Event::Cancel || (event != Event::Press && self.phase != Phase::Idle && self.target != target) {
             let had_capture = self.phase != Phase::Idle;
             *self = Self::default();
-            return if had_capture {
-                Effect::Cancel
-            } else {
-                Effect::None
-            };
+            return if had_capture { Effect::Cancel } else { Effect::None };
         }
         match event {
             Event::Press => {
@@ -79,11 +73,7 @@ impl PointerGesture {
                     target: target.into(),
                     origin: position,
                 };
-                if dragging {
-                    Effect::Cancel
-                } else {
-                    Effect::None
-                }
+                if dragging { Effect::Cancel } else { Effect::None }
             }
             Event::Move if self.phase == Phase::Dragging => {
                 if drag_enabled {

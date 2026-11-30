@@ -7,10 +7,7 @@ fn custom_metrics_round_trip_as_string_ids() {
     assert_eq!(metric.as_str(), "triangles-per-frame");
     assert_eq!(format!("{metric}"), "triangles-per-frame");
     assert_eq!(format!("{metric:?}"), "triangles-per-frame");
-    assert_eq!(
-        serde_json::to_string(&metric).unwrap(),
-        "\"triangles-per-frame\""
-    );
+    assert_eq!(serde_json::to_string(&metric).unwrap(), "\"triangles-per-frame\"");
     assert_eq!(Metric::default(), Metric::Instructions);
     assert!(metric.definition().is_none());
     assert!(metric.threshold().is_nan());
@@ -62,9 +59,7 @@ relative_threshold = 0.15
     let decoded: MetricTable = toml::from_str(&encoded).unwrap();
     assert_eq!(metrics, decoded);
 
-    let resolved = Metric::from("triangles-per-frame")
-        .resolve(&metrics)
-        .unwrap();
+    let resolved = Metric::from("triangles-per-frame").resolve(&metrics).unwrap();
     assert_eq!(resolved.threshold(), 0.025);
     assert_eq!(resolved.unit(), Some("triangles"));
     assert_eq!(resolved.direction(), Some(Direction::Higher));
@@ -91,12 +86,7 @@ fn metric_definitions_reject_invalid_thresholds_and_units() {
             relative_threshold: threshold,
             ..Default::default()
         };
-        assert!(
-            definition
-                .validate()
-                .unwrap_err()
-                .contains("relative_threshold")
-        );
+        assert!(definition.validate().unwrap_err().contains("relative_threshold"));
     }
     for unit in ["", " ", "ns\n"] {
         let definition = MetricDefinition {
@@ -163,10 +153,7 @@ noise = 0.01
     assert!(!counter.time());
     assert!(!counter.quiet());
     assert!(!counter.paired());
-    assert_eq!(
-        counter.definition().unwrap().counter_fields,
-        ["events", "retries"]
-    );
+    assert_eq!(counter.definition().unwrap().counter_fields, ["events", "retries"]);
 
     let instructions = Metric::from("cpu-work").resolve(&metrics).unwrap();
     assert!(instructions.instructions());
@@ -199,12 +186,7 @@ fn metric_policy_rejects_invalid_scale_noise_and_repetition() {
             minimum_repeats,
             ..Default::default()
         };
-        assert!(
-            definition
-                .validate()
-                .unwrap_err()
-                .contains("minimum_repeats")
-        );
+        assert!(definition.validate().unwrap_err().contains("minimum_repeats"));
     }
     for counter_fields in [vec!["".into()], vec!["bytes".into(), "bytes".into()]] {
         let definition = MetricDefinition {
@@ -212,11 +194,6 @@ fn metric_policy_rejects_invalid_scale_noise_and_repetition() {
             counter_fields,
             ..Default::default()
         };
-        assert!(
-            definition
-                .validate()
-                .unwrap_err()
-                .contains("counter_fields")
-        );
+        assert!(definition.validate().unwrap_err().contains("counter_fields"));
     }
 }

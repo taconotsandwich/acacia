@@ -28,13 +28,7 @@ pub fn flatten_ui_structure(
                 continue;
             }
             let row_index = rows.len() as i32;
-            rows.push(ui_structure_row(
-                outline_row,
-                selected_element_id,
-                0,
-                true,
-                row_index,
-            ));
+            rows.push(ui_structure_row(outline_row, selected_element_id, 0, true, row_index));
         }
         return rows;
     }
@@ -64,10 +58,7 @@ pub fn flatten_ui_structure(
     rows
 }
 
-fn ui_document_outline_matches(
-    row: &crate::ui_document::UiDocumentOutlineRow,
-    filter: &str,
-) -> bool {
+fn ui_document_outline_matches(row: &crate::ui_document::UiDocumentOutlineRow, filter: &str) -> bool {
     row.label.to_lowercase().contains(filter)
         || row.text.to_lowercase().contains(filter)
         || row.tag.to_lowercase().contains(filter)

@@ -83,12 +83,7 @@ impl Fixture {
                 8,
             )
             .unwrap();
-        acacia_scripting_core::managed_component::attach(
-            &mut world,
-            entity,
-            ScriptTypeId(TYPE_A),
-            true,
-        );
+        acacia_scripting_core::managed_component::attach(&mut world, entity, ScriptTypeId(TYPE_A), true);
         if two_scripts {
             world
                 .resource_mut::<ManagedScriptStore>()
@@ -102,12 +97,7 @@ impl Fixture {
                     8,
                 )
                 .unwrap();
-            acacia_scripting_core::managed_component::attach(
-                &mut world,
-                entity,
-                ScriptTypeId(TYPE_B),
-                true,
-            );
+            acacia_scripting_core::managed_component::attach(&mut world, entity, ScriptTypeId(TYPE_B), true);
         }
         let attachment_a = world
             .resource::<ManagedScriptStore>()
@@ -125,9 +115,9 @@ impl Fixture {
             world,
             entity,
             owner_a: OwnerKey::script(entity_bits, TYPE_A, layout_a, attachment_a).unwrap(),
-            owner_b: layout_b.zip(attachment_b).map(|(layout, attachment)| {
-                OwnerKey::script(entity_bits, TYPE_B, layout, attachment).unwrap()
-            }),
+            owner_b: layout_b
+                .zip(attachment_b)
+                .map(|(layout, attachment)| OwnerKey::script(entity_bits, TYPE_B, layout, attachment).unwrap()),
         }
     }
 
@@ -146,12 +136,7 @@ impl Fixture {
                 8,
             )
             .unwrap();
-        acacia_scripting_core::managed_component::attach(
-            &mut self.world,
-            entity,
-            ScriptTypeId(TYPE_A),
-            true,
-        );
+        acacia_scripting_core::managed_component::attach(&mut self.world, entity, ScriptTypeId(TYPE_A), true);
         OwnerKey::script(
             entity_bits,
             TYPE_A,
@@ -211,11 +196,7 @@ impl Fixture {
     }
 
     pub(crate) fn insert_reference(&mut self) -> OwnerKey {
-        if self
-            .world
-            .get_component::<ScriptReferenceTable>(self.entity)
-            .is_none()
-        {
+        if self.world.get_component::<ScriptReferenceTable>(self.entity).is_none() {
             let schema = self.world.resource::<FieldMapResource>().reference_schema();
             let mut table = ScriptReferenceTable::new(schema);
             table.bind_entity(self.entity).unwrap();
@@ -226,10 +207,7 @@ impl Fixture {
             .get_component_mut::<ScriptReferenceTable>(self.entity)
             .unwrap();
         let reference_id = table
-            .insert(
-                REFERENCE_TYPE,
-                ReferencePayload::new(vec![0; 16], BTreeMap::new()),
-            )
+            .insert(REFERENCE_TYPE, ReferencePayload::new(vec![0; 16], BTreeMap::new()))
             .unwrap();
         let entry = table.get(reference_id).unwrap();
         OwnerKey::reference(
@@ -257,15 +235,11 @@ pub(crate) fn install_reference_handle(fixture: &mut Fixture) -> ReferenceId {
 
 pub(crate) fn install_retirement_capture(fixture: &mut Fixture) -> ReferenceId {
     let reference_id = install_reference_handle(fixture);
-    fixture
-        .world
-        .remove_resource::<ActiveManagedDispatchSerial>();
+    fixture.world.remove_resource::<ActiveManagedDispatchSerial>();
     fixture.world.insert_resource(ScriptDispatcher {
         dispatch_packet: Some(capture_retirement_dispatch),
     });
-    fixture
-        .world
-        .insert_resource(ManagedDispatchState::default());
+    fixture.world.insert_resource(ManagedDispatchState::default());
     RETIREMENT_DISPATCH_EPOCH.with(|epoch| epoch.set(0));
     reference_id
 }

@@ -50,10 +50,7 @@ impl SwitchContainer {
         acacia_audio_core::validation::nested_field("child", self.child.validate())
     }
 
-    pub(super) fn validate_parameters(
-        &self,
-        parameters: &[ParameterDefinition],
-    ) -> Result<(), AudioError> {
+    pub(super) fn validate_parameters(&self, parameters: &[ParameterDefinition]) -> Result<(), AudioError> {
         validate_case_labels(&self.parameter, &self.cases, parameters)
     }
 }
@@ -64,14 +61,10 @@ pub(super) fn validate_cases(
     default_event: Option<&str>,
 ) -> Result<(), AudioError> {
     if parameter.is_empty() {
-        return Err(AudioError::InvalidEvent(
-            "parameter: must not be empty".into(),
-        ));
+        return Err(AudioError::InvalidEvent("parameter: must not be empty".into()));
     }
     if cases.is_empty() {
-        return Err(AudioError::InvalidEvent(
-            "cases: must hold at least one case".into(),
-        ));
+        return Err(AudioError::InvalidEvent("cases: must hold at least one case".into()));
     }
     for (index, case) in cases.iter().enumerate() {
         if case.label.is_empty() || cases[..index].iter().any(|other| other.label == case.label) {
@@ -86,9 +79,7 @@ pub(super) fn validate_cases(
         }
     }
     if default_event.is_some_and(str::is_empty) {
-        return Err(AudioError::InvalidEvent(
-            "default_event: must not be empty".into(),
-        ));
+        return Err(AudioError::InvalidEvent("default_event: must not be empty".into()));
     }
     Ok(())
 }

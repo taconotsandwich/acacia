@@ -99,12 +99,7 @@ impl GamepadState {
             GamepadStick::Left => ["Gamepad/LeftStickX", "Gamepad/LeftStickY"],
             GamepadStick::Right => ["Gamepad/RightStickX", "Gamepad/RightStickY"],
         };
-        paths.map(|path| {
-            interner
-                .lookup(path)
-                .map(|id| self.axis(ControlId(id)))
-                .unwrap_or(0.0)
-        })
+        paths.map(|path| interner.lookup(path).map(|id| self.axis(ControlId(id))).unwrap_or(0.0))
     }
 
     pub fn axis(&self, id: ControlId) -> f32 {

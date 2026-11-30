@@ -51,19 +51,16 @@ impl DescriptorFieldGroup for PointValues {
     }
 
     fn encode_group(points: &Self::Value, field: &str, table: &mut Table) {
-        table.insert(
-            field.into(),
-            Value::Array(points.iter().map(encode_point).collect()),
-        );
+        table.insert(field.into(), Value::Array(points.iter().map(encode_point).collect()));
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
         let Some(value) = table.get(field) else {
             return Ok(Vec::new());
         };
-        let values = value.as_array().ok_or_else(|| {
-            acacia_node::node_component::field_error(component, field, "must be an array")
-        })?;
+        let values = value
+            .as_array()
+            .ok_or_else(|| acacia_node::node_component::field_error(component, field, "must be an array"))?;
         values
             .iter()
             .map(|value| decode_point(component, field, value))
@@ -94,9 +91,9 @@ fn encode_point(point: &ShapePoint) -> Value {
 }
 
 fn decode_point(component: &str, field: &str, value: &Value) -> Result<ShapePoint, NodeError> {
-    let table = value.as_table().ok_or_else(|| {
-        acacia_node::node_component::field_error(component, field, "must contain point tables")
-    })?;
+    let table = value
+        .as_table()
+        .ok_or_else(|| acacia_node::node_component::field_error(component, field, "must contain point tables"))?;
     let vector = |prefix: &str| -> Result<Vec2, NodeError> {
         Ok(Vec2::new(
             group_key(component, &format!("{prefix}X"), table, 0.0)?,
@@ -125,8 +122,8 @@ fn decode_point(component: &str, field: &str, value: &Value) -> Result<ShapePoin
         sprite_variant: group_key(component, "SpriteVariant", table, 0)?,
         corner: group_key(component, "Corner", table, true)?,
     };
-    point.validate().map_err(|error| {
-        acacia_node::node_component::field_error(component, field, error.to_string())
-    })?;
+    point
+        .validate()
+        .map_err(|error| acacia_node::node_component::field_error(component, field, error.to_string()))?;
     Ok(point)
 }

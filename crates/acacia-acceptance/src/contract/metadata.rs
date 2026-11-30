@@ -1,8 +1,6 @@
 use std::{collections::BTreeSet, fmt, path::PathBuf, str::FromStr};
 
-use acacia_validation::{
-    GherkinScenarioId, OracleClass, OracleIndependence, RequirementCriticality, RequirementId,
-};
+use acacia_validation::{GherkinScenarioId, OracleClass, OracleIndependence, RequirementCriticality, RequirementId};
 
 use super::{ScenarioCaseMetadata, ScenarioExecutionId};
 
@@ -49,9 +47,7 @@ impl FromStr for AutomationMode {
     type Err = String;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        Self::parse(value).ok_or_else(|| {
-            format!("unknown automation mode `{value}`; expected `automated` or `manual`")
-        })
+        Self::parse(value).ok_or_else(|| format!("unknown automation mode `{value}`; expected `automated` or `manual`"))
     }
 }
 
@@ -256,9 +252,7 @@ impl ClockControl {
             "wall" => Ok(Self::Wall),
             _ => value
                 .strip_prefix("timestep:")
-                .ok_or_else(|| {
-                    format!("expected `none`, `wall`, or `timestep:<rational>`, found `{value}`")
-                })
+                .ok_or_else(|| format!("expected `none`, `wall`, or `timestep:<rational>`, found `{value}`"))
                 .and_then(FixedTimestep::parse)
                 .map(Self::Fixed),
         }
@@ -330,17 +324,14 @@ pub(crate) fn platform_binding_violations(
 ) -> Vec<String> {
     let mut violations = Vec::new();
     if environment != AcceptanceEnvironment::Platform && platform_target.is_some() {
-        violations
-            .push("`@target:` metadata is forbidden outside `@environment:platform`".to_owned());
+        violations.push("`@target:` metadata is forbidden outside `@environment:platform`".to_owned());
     }
     if environment == AcceptanceEnvironment::Platform && platform_target.is_none() {
-        violations
-            .push("`@environment:platform` requires exactly one canonical `@target:`".to_owned());
+        violations.push("`@environment:platform` requires exactly one canonical `@target:`".to_owned());
     }
     if adapters.contains(&ScenarioAdapter::CargoProcess) && adapters.len() != 1 {
         violations.push(
-            "`@adapter:cargo-process` is a sealed process boundary and must be the scenario's only adapter"
-                .to_owned(),
+            "`@adapter:cargo-process` is a sealed process boundary and must be the scenario's only adapter".to_owned(),
         );
     }
     let target_required = adapters.contains(&ScenarioAdapter::PlatformBuild)
@@ -357,12 +348,9 @@ pub(crate) fn platform_binding_violations(
     if capabilities.contains(&ScenarioCapability::AndroidToolchain)
         && platform_target != Some(PlatformTarget::AndroidArm64)
     {
-        violations
-            .push("`@capability:android-toolchain` requires `@target:android-arm64`".to_owned());
+        violations.push("`@capability:android-toolchain` requires `@target:android-arm64`".to_owned());
     }
-    if capabilities.contains(&ScenarioCapability::WebToolchain)
-        && platform_target != Some(PlatformTarget::WebWasm32)
-    {
+    if capabilities.contains(&ScenarioCapability::WebToolchain) && platform_target != Some(PlatformTarget::WebWasm32) {
         violations.push("`@capability:web-toolchain` requires `@target:web-wasm32`".to_owned());
     }
     if capabilities.contains(&ScenarioCapability::TargetDevice)
@@ -421,9 +409,7 @@ fn required_adapter_capabilities(
     if adapters.iter().any(|adapter| {
         matches!(
             adapter,
-            ScenarioAdapter::EditorSession
-                | ScenarioAdapter::EditorNdjsonProcess
-                | ScenarioAdapter::EditorUi
+            ScenarioAdapter::EditorSession | ScenarioAdapter::EditorNdjsonProcess | ScenarioAdapter::EditorUi
         )
     }) {
         required.insert(ScenarioCapability::UnixEditorHost);
@@ -442,8 +428,7 @@ fn required_adapter_capabilities(
             Some(PlatformTarget::WebWasm32) => {
                 required.insert(ScenarioCapability::WebToolchain);
             }
-            Some(PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android)
-            | None => {}
+            Some(PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android) | None => {}
         }
     }
     required
@@ -466,10 +451,7 @@ fn optional_adapter_capabilities(
         optional.insert(ScenarioCapability::NativeFfi);
     }
     if adapters.contains(&ScenarioAdapter::CliProcess) {
-        optional.extend([
-            ScenarioCapability::NativeFfi,
-            ScenarioCapability::BareToolchain,
-        ]);
+        optional.extend([ScenarioCapability::NativeFfi, ScenarioCapability::BareToolchain]);
     }
     if adapters.contains(&ScenarioAdapter::ImportProcess) {
         optional.insert(ScenarioCapability::UnixEditorHost);
@@ -515,9 +497,7 @@ impl ScenarioMetadata {
         }
         self.cases
             .iter()
-            .map(|case| {
-                ScenarioExecutionId::outline(self.scenario_id.clone(), case.case_id().clone())
-            })
+            .map(|case| ScenarioExecutionId::outline(self.scenario_id.clone(), case.case_id().clone()))
             .collect()
     }
 }

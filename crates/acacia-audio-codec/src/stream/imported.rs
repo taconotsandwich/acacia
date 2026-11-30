@@ -61,9 +61,7 @@ pub fn write_imported_audio_header(
 
 fn parse_imported_audio_inner(bytes: &[u8]) -> Result<ImportedAudioBytes, AudioError> {
     if bytes.len() < IMPORTED_AUDIO_HEADER_LEN {
-        return Err(AudioError::Decode(
-            "imported audio header is truncated".to_string(),
-        ));
+        return Err(AudioError::Decode("imported audio header is truncated".to_string()));
     }
 
     let version = read_u32(bytes, 4)?;
@@ -85,9 +83,7 @@ fn parse_imported_audio_inner(bytes: &[u8]) -> Result<ImportedAudioBytes, AudioE
         1 => Some(acacia_audio_core::AmbisonicFormat::Ambix),
         2 => Some(acacia_audio_core::AmbisonicFormat::Fuma),
         value => {
-            return Err(AudioError::Decode(format!(
-                "unsupported ambisonic format {value}"
-            )));
+            return Err(AudioError::Decode(format!("unsupported ambisonic format {value}")));
         }
     };
     if ambisonic_format.is_some() && channels != 4 {
@@ -100,9 +96,7 @@ fn parse_imported_audio_inner(bytes: &[u8]) -> Result<ImportedAudioBytes, AudioE
         .checked_add(data_len)
         .ok_or_else(|| AudioError::Decode("imported audio data length overflow".to_string()))?;
     if bytes.len() < data_end {
-        return Err(AudioError::Decode(
-            "imported audio data is truncated".to_string(),
-        ));
+        return Err(AudioError::Decode("imported audio data is truncated".to_string()));
     }
 
     Ok(ImportedAudioBytes {
@@ -135,9 +129,7 @@ fn codec_from_u32(value: u32) -> Result<AudioCodec, AudioError> {
         3 => Ok(AudioCodec::Flac),
         4 => Ok(AudioCodec::Qoa),
         5 => Ok(AudioCodec::Mp3),
-        _ => Err(AudioError::Decode(format!(
-            "unsupported imported audio codec {value}"
-        ))),
+        _ => Err(AudioError::Decode(format!("unsupported imported audio codec {value}"))),
     }
 }
 

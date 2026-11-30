@@ -60,8 +60,7 @@ const BUILDING: [&str; 5] = ["build", "run", "test", "bench", "rustc"];
 /// The Cargo subcommands the workspace's code starts that build no bin in
 /// the target folder: they read the workspace, or build elsewhere.
 const OTHERS: [&str; 11] = [
-    "check", "clippy", "doc", "hack", "install", "metadata", "miri", "tree", "bloat", "kani",
-    "mutants",
+    "check", "clippy", "doc", "hack", "install", "metadata", "miri", "tree", "bloat", "kani", "mutants",
 ];
 
 /// The bin a literal names: its last path component, without the platform
@@ -102,14 +101,7 @@ fn starts_process(
     test: Option<usize>,
     features: Option<&Features>,
 ) -> bool {
-    let runs = program.reach(
-        [id],
-        words,
-        program.links(id.0),
-        test,
-        features,
-        SIBLING_CALLEES,
-    );
+    let runs = program.reach([id], words, program.links(id.0), test, features, SIBLING_CALLEES);
     runs.into_keys()
         .chain(callers(program, id, words, test, features))
         .any(|at| {
@@ -122,13 +114,7 @@ fn starts_process(
 }
 
 /// The existing caller candidates whose edges this invocation selects.
-fn callers(
-    program: &Program,
-    id: Id,
-    words: &[String],
-    test: Option<usize>,
-    features: Option<&Features>,
-) -> Vec<Id> {
+fn callers(program: &Program, id: Id, words: &[String], test: Option<usize>, features: Option<&Features>) -> Vec<Id> {
     program
         .callers(id)
         .iter()
@@ -169,8 +155,7 @@ pub(super) fn sites(
                 {
                     add(Site::BinExe(bin.0.clone()));
                 }
-                if let Some(site) = target_site(literal, &workspace.bins)
-                    .filter(|_| !directory_data.contains(literal))
+                if let Some(site) = target_site(literal, &workspace.bins).filter(|_| !directory_data.contains(literal))
                 {
                     paths.entry(id).or_default().insert(site);
                 }
@@ -194,9 +179,8 @@ pub(super) fn sites(
             // A frame that names its bins, a subcommand that builds none or
             // another workspace's manifest settles the call: no caller
             // changes what it builds.
-            let whole = site.is_some()
-                || subcommand(&own).is_some_and(|it| OTHERS.contains(&it))
-                || foreign(workspace, &own);
+            let whole =
+                site.is_some() || subcommand(&own).is_some_and(|it| OTHERS.contains(&it)) || foreign(workspace, &own);
             if let Some(site) = site {
                 found.entry(id).or_default().insert(Site::Cargo(site));
             }
@@ -229,9 +213,7 @@ pub(super) fn sites(
         }
     }
     for (id, sites) in paths {
-        if program.item(id).kind != Kind::Value
-            && starts_process(program, id, words, test, features)
-        {
+        if program.item(id).kind != Kind::Value && starts_process(program, id, words, test, features) {
             found.entry(id).or_default().extend(sites);
         }
     }

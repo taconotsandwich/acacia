@@ -79,9 +79,7 @@ pub(super) fn setup_scripting(
 // genuinely missing engine assembly.
 fn check_editor_managed_engine(scripts_dir: &Path) -> Result<(), String> {
     let engine_dll = scripts_dir.join("Acacia.Engine.dll");
-    if !engine_dll.is_file()
-        || acacia_engine_packages::is_editor_managed_engine_assembly(&engine_dll)
-    {
+    if !engine_dll.is_file() || acacia_engine_packages::is_editor_managed_engine_assembly(&engine_dll) {
         return Ok(());
     }
     Err(format!(

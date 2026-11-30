@@ -11,13 +11,11 @@ mod sample_templates;
 mod templates;
 
 pub use dotnet_project::{
-    EntryProjectError, PROJECT_AUDIO_MIXER_CONFIG, PROJECT_INPUT_SETTINGS, collect_csprojs,
-    csproj_assembly_name, ensure_csproj, ensure_sln, generate_directory_build_props,
-    resolve_entry_csproj, write_dotnet_global_json,
+    EntryProjectError, PROJECT_AUDIO_MIXER_CONFIG, PROJECT_INPUT_SETTINGS, collect_csprojs, csproj_assembly_name,
+    ensure_csproj, ensure_sln, generate_directory_build_props, resolve_entry_csproj, write_dotnet_global_json,
 };
 pub use sample_templates::{
-    TemplatePreset, bundled_template_presets, default_template_id, sample_project_path,
-    template_project_packages,
+    TemplatePreset, bundled_template_presets, default_template_id, sample_project_path, template_project_packages,
 };
 use templates::*;
 
@@ -140,8 +138,7 @@ struct PackageScaffoldPlan<'a> {
 
 impl<'a> PackageScaffoldPlan<'a> {
     fn resolve(options: PackageScaffoldOptions<'a>) -> Result<Self, ProjectError> {
-        let resolved_packages =
-            resolve_engine_packages(options.engine_packages.iter().map(String::as_str))?;
+        let resolved_packages = resolve_engine_packages(options.engine_packages.iter().map(String::as_str))?;
         let sample_id = sample_id_for_packages(&resolved_packages);
         Ok(Self {
             options,
@@ -168,11 +165,7 @@ fn sample_id_for_packages(engine_packages: &ResolvedEnginePackages) -> &'static 
     }
 }
 
-pub fn create_project(
-    project_dir: &Path,
-    name: &str,
-    options: ScaffoldOptions<'_>,
-) -> Result<(), ProjectError> {
+pub fn create_project(project_dir: &Path, name: &str, options: ScaffoldOptions<'_>) -> Result<(), ProjectError> {
     let ScaffoldOptions {
         force,
         template_id,
@@ -180,14 +173,7 @@ pub fn create_project(
         engine_paths,
     } = options;
     let template = sample_templates::resolve_template(&template_id)?;
-    create_project_from_sample(
-        project_dir,
-        name,
-        force,
-        &template,
-        skip_git_init,
-        engine_paths,
-    )
+    create_project_from_sample(project_dir, name, force, &template, skip_git_init, engine_paths)
 }
 
 fn create_project_from_sample(
@@ -277,13 +263,7 @@ fn finalize_sample_project(
                     manifest.scripting.entry_assembly.as_deref(),
                 )
                 .ok();
-                generate_directory_build_props(
-                    project_dir,
-                    paths,
-                    &resolved_packages,
-                    entry_csproj.as_deref(),
-                    &[],
-                )?;
+                generate_directory_build_props(project_dir, paths, &resolved_packages, entry_csproj.as_deref(), &[])?;
             }
             None => {
                 dotnet_project::generate_output_build_props(project_dir)?;
@@ -307,8 +287,8 @@ fn finalize_sample_project(
 /// it applies them again with the user's resolved set; this call carries the
 /// sample's own list, which is all a template scaffold has.
 fn apply_sample_package_defaults(project_dir: &Path) -> Result<(), ProjectError> {
-    let manifest = crate::manifest::ProjectManifest::load(project_dir)
-        .map_err(|err| ProjectError::Other(err.to_string()))?;
+    let manifest =
+        crate::manifest::ProjectManifest::load(project_dir).map_err(|err| ProjectError::Other(err.to_string()))?;
     let resolved_packages = manifest
         .resolve_engine_packages()
         .map_err(|err| ProjectError::Other(err.to_string()))?;
@@ -320,19 +300,13 @@ fn apply_sample_package_defaults(project_dir: &Path) -> Result<(), ProjectError>
 /// automatic exposure. The settings name no renderer, so the plugin-assembled
 /// pipeline stays its default. A project without them, one made before this,
 /// keeps the engine's Fixed default and so its brightness.
-fn write_render_pipeline_settings(
-    project_dir: &Path,
-    packages: &ResolvedEnginePackages,
-) -> Result<(), ProjectError> {
+fn write_render_pipeline_settings(project_dir: &Path, packages: &ResolvedEnginePackages) -> Result<(), ProjectError> {
     if !packages.contains("acacia-rendering3d") {
         return Ok(());
     }
     let settings_dir = project_dir.join("settings/project");
     std::fs::create_dir_all(&settings_dir)?;
-    std::fs::write(
-        settings_dir.join("render_pipeline.acaciadata"),
-        DEFAULT_RENDER_PIPELINE,
-    )?;
+    std::fs::write(settings_dir.join("render_pipeline.acaciadata"), DEFAULT_RENDER_PIPELINE)?;
     Ok(())
 }
 
@@ -424,9 +398,7 @@ fn require_git_success(action: &str, output: std::process::Output) -> Result<(),
     } else {
         detail
     };
-    Err(ProjectError::Other(format!(
-        "git failed to {action} project: {detail}"
-    )))
+    Err(ProjectError::Other(format!("git failed to {action} project: {detail}")))
 }
 
 pub fn create_project_with_packages(
@@ -469,11 +441,7 @@ fn create_project_package_driven(
         std::fs::create_dir_all(project_dir.join("assets/scripts/csharp"))?;
     }
 
-    rewrite_manifest_packages(
-        &project_dir.join("acacia.toml"),
-        &engine_packages,
-        scaffold_csharp,
-    )?;
+    rewrite_manifest_packages(&project_dir.join("acacia.toml"), &engine_packages, scaffold_csharp)?;
     // After the rewrite, never before it: until now the enabled list is still
     // the sample's, not the set the user asked for.
     rust_project::apply_engine_package_features(project_dir, &resolved_packages)?;
@@ -488,10 +456,7 @@ fn create_project_package_driven(
     // Before the props below, which give the audio-bus generator this file only
     // when it exists.
     if has_audio_settings {
-        std::fs::write(
-            project_dir.join(PROJECT_AUDIO_MIXER_CONFIG),
-            DEFAULT_AUDIO_MIXER,
-        )?;
+        std::fs::write(project_dir.join(PROJECT_AUDIO_MIXER_CONFIG), DEFAULT_AUDIO_MIXER)?;
     }
 
     if scaffold_csharp {
@@ -515,13 +480,9 @@ fn create_project_package_driven(
 
         let entry_csproj = project_dir.join(format!("assets/scripts/csharp/{}.csproj", namespace));
         match engine_paths {
-            Some(paths) => generate_directory_build_props(
-                project_dir,
-                paths,
-                &resolved_packages,
-                Some(&entry_csproj),
-                &[],
-            )?,
+            Some(paths) => {
+                generate_directory_build_props(project_dir, paths, &resolved_packages, Some(&entry_csproj), &[])?
+            }
             None => {
                 dotnet_project::generate_output_build_props(project_dir)?;
                 tracing::warn!(
@@ -534,10 +495,7 @@ fn create_project_package_driven(
     }
 
     if has_physics3d_settings {
-        std::fs::write(
-            project_dir.join("settings/project/physics.acaciadata"),
-            DEFAULT_PHYSICS,
-        )?;
+        std::fs::write(project_dir.join("settings/project/physics.acaciadata"), DEFAULT_PHYSICS)?;
     }
     if has_physics2d_settings {
         std::fs::write(
@@ -553,18 +511,12 @@ fn create_project_package_driven(
         project_dir.join("settings/project/collision.acaciadata"),
         DEFAULT_COLLISION,
     )?;
-    std::fs::write(
-        project_dir.join("settings/player/player.acaciadata"),
-        DEFAULT_PLAYER,
-    )?;
+    std::fs::write(project_dir.join("settings/player/player.acaciadata"), DEFAULT_PLAYER)?;
     std::fs::write(
         project_dir.join("settings/player/persistence.acaciadata"),
         DEFAULT_PERSISTENCE,
     )?;
-    std::fs::write(
-        project_dir.join("settings/project/tags.acaciadata"),
-        DEFAULT_TAGS,
-    )?;
+    std::fs::write(project_dir.join("settings/project/tags.acaciadata"), DEFAULT_TAGS)?;
     if !skip_git_init {
         init_git(project_dir)?;
     }

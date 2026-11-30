@@ -1,11 +1,6 @@
-use super::{
-    BuildContext, BuildOptions, BuildProfile, CliError, ManagedRuntimeRequest, TargetPlatform,
-};
+use super::{BuildContext, BuildOptions, BuildProfile, CliError, ManagedRuntimeRequest, TargetPlatform};
 
-pub(super) fn apply(
-    ctx: &mut BuildContext,
-    options: &BuildOptions,
-) -> Result<Option<ManagedRuntimeRequest>, CliError> {
+pub(super) fn apply(ctx: &mut BuildContext, options: &BuildOptions) -> Result<Option<ManagedRuntimeRequest>, CliError> {
     let mode = managed_mode(ctx.target, ctx.profile, options)?;
     if let Some(startup) = &options.startup_node_asset {
         super::runtime_manifest::validated_startup_world_path(startup)?;
@@ -43,8 +38,7 @@ fn managed_mode(
         }
         return Ok(None);
     }
-    if matches!(target, TargetPlatform::Web | TargetPlatform::Bare) || profile == BuildProfile::Dev
-    {
+    if matches!(target, TargetPlatform::Web | TargetPlatform::Bare) || profile == BuildProfile::Dev {
         if aot {
             return Err(CliError::Other(format!(
                 "AOT {aot} is incompatible with target '{}' and profile '{}'",

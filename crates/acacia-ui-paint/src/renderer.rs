@@ -122,10 +122,7 @@ pub fn register_ui_camera_target_validator(world: &mut World, validator: UiCamer
 
 /// Replace `viewports` with the rectangle every live camera owns, and the
 /// render texture it draws into when it draws into one.
-pub fn collect_ui_camera_viewports(
-    world: &World,
-    viewports: &mut HashMap<Entity, UiCameraViewport>,
-) {
+pub fn collect_ui_camera_viewports(world: &World, viewports: &mut HashMap<Entity, UiCameraViewport>) {
     let mut collected: HashMap<Entity, CameraViewport> = HashMap::new();
     acacia_render::collect_camera_viewports(world, &mut collected);
     let mut targets: HashMap<Entity, u64> = HashMap::new();
@@ -194,9 +191,7 @@ pub fn ui_canvas_world_transform(
         (true, UiViewSpace::World3D) => view.camera_rotation,
         (true, UiViewSpace::World2D) => Quat::IDENTITY,
     };
-    Some(Mat4::from_scale_rotation_translation(
-        scale, rotation, position,
-    ))
+    Some(Mat4::from_scale_rotation_translation(scale, rotation, position))
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -233,18 +228,11 @@ pub fn world_ui_raster_scale(world: &World, entry: &crate::UiCanvasDrawEntry) ->
     let scale = (matrix.project_point3(glam::Vec3::X) - origin)
         .truncate()
         .length()
-        .max(
-            (matrix.project_point3(glam::Vec3::Y) - origin)
-                .truncate()
-                .length(),
-        );
+        .max((matrix.project_point3(glam::Vec3::Y) - origin).truncate().length());
     (scale.is_finite() && scale > 0.0).then_some(scale.max(0.0001))
 }
 
-pub(crate) fn world_ui_pixel_grid(
-    world: &World,
-    entry: &crate::UiCanvasDrawEntry,
-) -> Option<crate::UiPixelGrid> {
+pub(crate) fn world_ui_pixel_grid(world: &World, entry: &crate::UiCanvasDrawEntry) -> Option<crate::UiPixelGrid> {
     let matrix = world_ui_pixel_matrix(world, entry)?;
     // A perspective plane, rotation or skew has no shared physical row.
     if matrix.x_axis.w != 0.0 || matrix.y_axis.w != 0.0 || matrix.w_axis.w == 0.0 {
@@ -337,8 +325,7 @@ fn insert_camera2d_ui_features(pipeline: &mut RenderPipeline) {
 }
 
 fn insert_ui_features_into(pipeline: &mut RenderPipeline, overlay_target: &'static str) {
-    let depth =
-        pipeline.has_feature("acacia::opaque_unlit") || pipeline.has_feature("acacia::gbuffer");
+    let depth = pipeline.has_feature("acacia::opaque_unlit") || pipeline.has_feature("acacia::gbuffer");
     let target = if pipeline.has_feature("acacia::composite") {
         "ldr"
     } else {
@@ -365,10 +352,7 @@ fn insert_ui_features_into(pipeline: &mut RenderPipeline, overlay_target: &'stat
 /// Drawing to the graph output means drawing after the composite; drawing to a
 /// target the composite consumes means drawing before it. With neither pass
 /// present the overlay follows the tone map, and failing that it goes last.
-pub(crate) fn insert_overlay_feature_into(
-    pipeline: &mut RenderPipeline,
-    overlay_target: &'static str,
-) {
+pub(crate) fn insert_overlay_feature_into(pipeline: &mut RenderPipeline, overlay_target: &'static str) {
     if pipeline.has_feature("acacia::ui_overlay") {
         return;
     }
@@ -382,11 +366,7 @@ pub(crate) fn insert_overlay_feature_into(
                 index
             }
         })
-        .or_else(|| {
-            pipeline
-                .feature_index("acacia::tonemap")
-                .map(|index| index + 1)
-        })
+        .or_else(|| pipeline.feature_index("acacia::tonemap").map(|index| index + 1))
         .unwrap_or(pipeline.feature_count());
     pipeline.insert_feature(idx, Box::new(UiOverlayTargetFeature::new(overlay_target)));
 }

@@ -50,8 +50,7 @@ fn collision_event_sequence_snapshot() {
 
     let floor = app.world.spawn();
     app.world.insert(floor, make_static());
-    app.world
-        .insert(floor, Collider2D::rect(Vec2::new(10.0, 0.5)));
+    app.world.insert(floor, Collider2D::rect(Vec2::new(10.0, 0.5)));
     insert_transform_2d(&mut app.world, floor, Vec2::new(0.0, 0.0));
 
     let ball = app.world.spawn();
@@ -81,10 +80,7 @@ fn collision_event_sequence_snapshot() {
     }
 
     let has_enter = sequence.iter().any(|(_, k)| *k == "Enter");
-    assert!(
-        has_enter,
-        "expected at least one Enter event in collision sequence"
-    );
+    assert!(has_enter, "expected at least one Enter event in collision sequence");
     // Contact points should be present on the Enter event — otherwise the
     // snapshot is meaningless (impacts at impossible coordinates).
     let enter_seen_with_contact = app
@@ -120,8 +116,7 @@ fn trigger_event_sequence_snapshot() {
 
     let sensor = app.world.spawn();
     app.world.insert(sensor, make_static());
-    app.world
-        .insert(sensor, Collider2D::rect(Vec2::new(10.0, 0.5)));
+    app.world.insert(sensor, Collider2D::rect(Vec2::new(10.0, 0.5)));
     app.world.insert(
         sensor,
         ColliderProps2D {
@@ -167,10 +162,7 @@ fn trigger_event_sequence_snapshot() {
         sequence.iter().any(|(_, k)| *k == "Enter"),
         "expected at least one trigger Enter event in sequence"
     );
-    assert!(
-        !saw_collision_for_pair,
-        "trigger pair must NOT emit CollisionEvent2D"
-    );
+    assert!(!saw_collision_for_pair, "trigger pair must NOT emit CollisionEvent2D");
 
     insta::assert_debug_snapshot!("trigger_event_sequence", sequence);
 }

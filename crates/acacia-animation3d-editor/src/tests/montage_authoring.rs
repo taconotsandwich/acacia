@@ -59,9 +59,7 @@ fn an_edit_keeps_comments_on_what_it_did_not_touch() {
     assert!(text(&edited).contains("# Header note"));
     assert!(text(&edited).contains("# Slot note"));
     assert_eq!(
-        MontageDocument::parse(edited.source_bytes())
-            .unwrap()
-            .descriptor(),
+        MontageDocument::parse(edited.source_bytes()).unwrap().descriptor(),
         edited.descriptor()
     );
 }
@@ -73,17 +71,10 @@ fn floats_are_written_as_they_were_typed() {
     set.clip_end = 0.3;
 
     let edited = document
-        .edited(MontageEdit::SetSection {
-            index: 0,
-            section: set,
-        })
+        .edited(MontageEdit::SetSection { index: 0, section: set })
         .unwrap();
 
-    assert!(
-        text(&edited).contains("clip_end = 0.3\n"),
-        "{}",
-        text(&edited)
-    );
+    assert!(text(&edited).contains("clip_end = 0.3\n"), "{}", text(&edited));
     assert!(!text(&edited).contains("0.30000"), "{}", text(&edited));
 }
 
@@ -107,9 +98,7 @@ fn renaming_a_section_renames_the_links_to_it() {
 
 #[test]
 fn removing_a_section_clears_the_links_to_it() {
-    let edited = linked()
-        .edited(MontageEdit::RemoveSection { index: 1 })
-        .unwrap();
+    let edited = linked().edited(MontageEdit::RemoveSection { index: 1 }).unwrap();
 
     let sections = &edited.descriptor().sections;
     assert_eq!(sections.len(), 1);
@@ -127,20 +116,12 @@ fn the_last_section_stays() {
 
 #[test]
 fn moving_a_section_changes_where_playback_enters() {
-    let edited = linked()
-        .edited(MontageEdit::MoveSection { index: 1, by: -1 })
-        .unwrap();
+    let edited = linked().edited(MontageEdit::MoveSection { index: 1, by: -1 }).unwrap();
     assert_eq!(edited.descriptor().sections[0].name, "Swing");
-    assert_eq!(
-        edited.descriptor().sections[1].next_section.as_deref(),
-        Some("Swing")
-    );
+    assert_eq!(edited.descriptor().sections[1].next_section.as_deref(), Some("Swing"));
 
     let refused = edited.edited(MontageEdit::MoveSection { index: 0, by: -1 });
-    assert!(matches!(
-        refused,
-        Err(MontageAuthoringError::SectionIndex(0))
-    ));
+    assert!(matches!(refused, Err(MontageAuthoringError::SectionIndex(0))));
 }
 
 #[test]
@@ -173,18 +154,10 @@ fn events_and_markers_are_authored_per_section() {
         .unwrap();
     assert_eq!(set.descriptor().sections[1].events, vec![marker]);
 
-    let missing = set.edited(MontageEdit::RemoveEvent {
-        section: 1,
-        index: 1,
-    });
+    let missing = set.edited(MontageEdit::RemoveEvent { section: 1, index: 1 });
     assert!(matches!(missing, Err(MontageAuthoringError::EventIndex(1))));
 
-    let removed = set
-        .edited(MontageEdit::RemoveEvent {
-            section: 1,
-            index: 0,
-        })
-        .unwrap();
+    let removed = set.edited(MontageEdit::RemoveEvent { section: 1, index: 0 }).unwrap();
     assert!(removed.descriptor().sections[1].events.is_empty());
 }
 

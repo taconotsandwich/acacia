@@ -4,8 +4,7 @@ use acacia_loader::Handle;
 use glam::{Quat, Vec3};
 
 use crate::{
-    Zone3D, ZoneOverride, ZoneParameters, ZoneProfile, ZoneShape3D, ZoneValue, Zones, install,
-    register_zone_override,
+    Zone3D, ZoneOverride, ZoneParameters, ZoneProfile, ZoneShape3D, ZoneValue, Zones, install, register_zone_override,
 };
 
 mod asset;

@@ -34,10 +34,7 @@ pub(super) fn step_link(
                     let exe_path = staging_dir.join(&product_name);
                     std::fs::copy(runtime, &exe_path)?;
                     make_executable(&exe_path)?;
-                    eprintln!(
-                        "  staged executable: {}",
-                        output_dir.join(&product_name).display()
-                    );
+                    eprintln!("  staged executable: {}", output_dir.join(&product_name).display());
                 }
                 Some(NoStdHostShape::BareStaticlib) => {
                     stage_bare_host(runtime_dir, staging_dir)?;
@@ -58,10 +55,7 @@ pub(super) fn step_link(
             std::fs::remove_dir_all(&staged_data)?;
             std::fs::create_dir_all(&staged_data)?;
             std::fs::rename(temporary_image, staged_data.join("content.image"))?;
-            eprintln!(
-                "  content image: {} entries, {} bytes",
-                summary.entries, summary.bytes
-            );
+            eprintln!("  content image: {} entries, {} bytes", summary.entries, summary.bytes);
             return Ok(());
         }
 
@@ -88,10 +82,7 @@ pub(super) fn step_link(
                 let exe_path = staging_dir.join(&product_name);
                 std::fs::copy(runtime, &exe_path)?;
                 make_executable(&exe_path)?;
-                eprintln!(
-                    "  staged executable: {}",
-                    output_dir.join(&product_name).display()
-                );
+                eprintln!("  staged executable: {}", output_dir.join(&product_name).display());
             }
             TargetPlatform::Android => {
                 let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
@@ -217,12 +208,10 @@ fn find_runtime_wasm_artifact(runtime_dir: &Path) -> Result<PathBuf, CliError> {
         let depth = path.components().count();
         (depth, path.clone())
     });
-    candidates.into_iter().next().ok_or_else(|| {
-        CliError::Other(format!(
-            "wasm runtime artifact not found in {}",
-            runtime_dir.display()
-        ))
-    })
+    candidates
+        .into_iter()
+        .next()
+        .ok_or_else(|| CliError::Other(format!("wasm runtime artifact not found in {}", runtime_dir.display())))
 }
 
 pub(super) fn runtime_artifact_name(target: TargetPlatform) -> Result<&'static str, CliError> {
@@ -293,8 +282,7 @@ pub(super) fn prune_non_runtime_script_artifacts(
     if !scripts_dir.exists() {
         return Ok(());
     }
-    let runtime_metadata_present =
-        RUNTIME_METADATA_ARTIFACTS.map(|artifact| scripts_dir.join(artifact).is_file());
+    let runtime_metadata_present = RUNTIME_METADATA_ARTIFACTS.map(|artifact| scripts_dir.join(artifact).is_file());
     if runtime_metadata_present[0] != runtime_metadata_present[1] {
         return Err(CliError::Other(format!(
             "runtime script metadata must stage {} and {} together",

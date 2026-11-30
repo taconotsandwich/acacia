@@ -11,34 +11,14 @@ pub enum WireEase {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum EaseDefinition {
-    BuiltIn {
-        ease: u8,
-    },
-    InBack {
-        overshoot: f32,
-    },
-    OutBack {
-        overshoot: f32,
-    },
-    InOutBack {
-        overshoot: f32,
-    },
-    InElastic {
-        amplitude: f32,
-        period: f32,
-    },
-    OutElastic {
-        amplitude: f32,
-        period: f32,
-    },
-    InOutElastic {
-        amplitude: f32,
-        period: f32,
-    },
-    Curve {
-        interpolation: u8,
-        keys: Vec<[f32; 4]>,
-    },
+    BuiltIn { ease: u8 },
+    InBack { overshoot: f32 },
+    OutBack { overshoot: f32 },
+    InOutBack { overshoot: f32 },
+    InElastic { amplitude: f32, period: f32 },
+    OutElastic { amplitude: f32, period: f32 },
+    InOutElastic { amplitude: f32, period: f32 },
+    Curve { interpolation: u8, keys: Vec<[f32; 4]> },
 }
 
 pub fn built_in(value: u8) -> Result<TweenEase, TweenError> {
@@ -58,19 +38,10 @@ impl WireEase {
                 EaseDefinition::InBack { overshoot } => TweenEase::in_back(*overshoot),
                 EaseDefinition::OutBack { overshoot } => TweenEase::out_back(*overshoot),
                 EaseDefinition::InOutBack { overshoot } => TweenEase::in_out_back(*overshoot),
-                EaseDefinition::InElastic { amplitude, period } => {
-                    TweenEase::in_elastic(*amplitude, *period)
-                }
-                EaseDefinition::OutElastic { amplitude, period } => {
-                    TweenEase::out_elastic(*amplitude, *period)
-                }
-                EaseDefinition::InOutElastic { amplitude, period } => {
-                    TweenEase::in_out_elastic(*amplitude, *period)
-                }
-                EaseDefinition::Curve {
-                    interpolation,
-                    keys,
-                } => {
+                EaseDefinition::InElastic { amplitude, period } => TweenEase::in_elastic(*amplitude, *period),
+                EaseDefinition::OutElastic { amplitude, period } => TweenEase::out_elastic(*amplitude, *period),
+                EaseDefinition::InOutElastic { amplitude, period } => TweenEase::in_out_elastic(*amplitude, *period),
+                EaseDefinition::Curve { interpolation, keys } => {
                     let keys: Vec<_> = keys
                         .iter()
                         .map(|key| TweenCurveKey {
@@ -80,10 +51,7 @@ impl WireEase {
                             out_tangent: key[3],
                         })
                         .collect();
-                    Ok(TweenEase::curve(TweenCurve::create(
-                        &keys,
-                        mode(*interpolation)?,
-                    )?))
+                    Ok(TweenEase::curve(TweenCurve::create(&keys, mode(*interpolation)?)?))
                 }
             },
         }

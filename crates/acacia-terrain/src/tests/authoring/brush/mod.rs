@@ -72,26 +72,11 @@ fn square_shape_uses_chebyshev_distance() {
 fn non_positive_radius_returns_zero() {
     let z = brush_intensity(0.0, &BrushFalloff::Constant, BrushShape::Circle, Vec2::ZERO);
     assert_eq!(z, 0.0);
-    let z = brush_intensity(
-        -1.0,
-        &BrushFalloff::Constant,
-        BrushShape::Circle,
-        Vec2::ZERO,
-    );
+    let z = brush_intensity(-1.0, &BrushFalloff::Constant, BrushShape::Circle, Vec2::ZERO);
     assert_eq!(z, 0.0);
-    let z = brush_intensity(
-        f32::NAN,
-        &BrushFalloff::Constant,
-        BrushShape::Circle,
-        Vec2::ZERO,
-    );
+    let z = brush_intensity(f32::NAN, &BrushFalloff::Constant, BrushShape::Circle, Vec2::ZERO);
     assert_eq!(z, 0.0);
-    let z = brush_intensity(
-        f32::INFINITY,
-        &BrushFalloff::Constant,
-        BrushShape::Circle,
-        Vec2::ZERO,
-    );
+    let z = brush_intensity(f32::INFINITY, &BrushFalloff::Constant, BrushShape::Circle, Vec2::ZERO);
     assert_eq!(z, 0.0);
 }
 

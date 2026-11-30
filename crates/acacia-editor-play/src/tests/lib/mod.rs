@@ -104,26 +104,10 @@ fn default_session_state_is_stopped_and_enterable() {
 fn session_state_capabilities_and_editor_modes_match_each_phase() {
     for expected in STATE_EXPECTATIONS {
         let state = expected.state;
-        assert_eq!(
-            state.is_active(),
-            expected.active,
-            "{state:?} active capability"
-        );
-        assert_eq!(
-            state.is_paused(),
-            expected.paused,
-            "{state:?} paused projection"
-        );
-        assert_eq!(
-            state.can_enter(),
-            expected.enterable,
-            "{state:?} enter capability"
-        );
-        assert_eq!(
-            state.can_stop(),
-            expected.stoppable,
-            "{state:?} stop capability"
-        );
+        assert_eq!(state.is_active(), expected.active, "{state:?} active capability");
+        assert_eq!(state.is_paused(), expected.paused, "{state:?} paused projection");
+        assert_eq!(state.can_enter(), expected.enterable, "{state:?} enter capability");
+        assert_eq!(state.can_stop(), expected.stoppable, "{state:?} stop capability");
         assert_eq!(
             state.can_toggle_pause(),
             expected.pause_toggleable,
@@ -134,11 +118,7 @@ fn session_state_capabilities_and_editor_modes_match_each_phase() {
             expected.pause_toggleable,
             "{state:?} pause transition availability"
         );
-        assert_eq!(
-            state.editor_mode_name(),
-            expected.mode,
-            "{state:?} editor mode"
-        );
+        assert_eq!(state.editor_mode_name(), expected.mode, "{state:?} editor mode");
     }
 }
 
@@ -172,11 +152,7 @@ impl PlayModeBackend for DefaultOnlyBackend {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        _world: &NodeFile,
-        _project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
         Err(PlayError::NotActive)
     }
 
@@ -251,10 +227,7 @@ fn default_backend_optional_capabilities_report_specific_errors() {
     let world = empty_world();
     let node = empty_node();
 
-    assert_backend_error(
-        backend.input_state(),
-        "this play backend does not expose input state",
-    );
+    assert_backend_error(backend.input_state(), "this play backend does not expose input state");
     assert_backend_error(
         backend.send_command("Game", "command", "move"),
         "this play backend does not support command injection",
@@ -264,13 +237,7 @@ fn default_backend_optional_capabilities_report_specific_errors() {
         "this play backend does not support input injection",
     );
     assert_backend_error(
-        backend.render_frame(
-            &world,
-            Path::new("/project"),
-            640,
-            480,
-            Path::new("/frame.png"),
-        ),
+        backend.render_frame(&world, Path::new("/project"), 640, 480, Path::new("/frame.png")),
         "this play backend does not support headless rendering",
     );
     assert_backend_error(
@@ -289,9 +256,6 @@ fn default_backend_optional_capabilities_report_specific_errors() {
         backend.set_run_mode(PlayRunMode::Running),
         "this play backend has no loop of its own",
     );
-    assert_backend_error(
-        backend.poll(None),
-        "this play backend has no loop of its own",
-    );
+    assert_backend_error(backend.poll(None), "this play backend has no loop of its own");
     assert_eq!(backend.target_frame_rate(), None);
 }

@@ -78,10 +78,7 @@ fn runtime_graph_feature_tree_contains_view_but_not_authoring_or_encoder() {
         .collect::<Vec<_>>();
     assert!(package_names.contains(&"acacia-graph-view"), "{tree}");
     assert!(!package_names.contains(&"acacia-graph"), "{tree}");
-    assert!(
-        !package_names.contains(&"acacia-graph-view-build"),
-        "{tree}"
-    );
+    assert!(!package_names.contains(&"acacia-graph-view-build"), "{tree}");
     assert!(!package_names.contains(&"acacia-import"), "{tree}");
     assert!(!package_names.contains(&"acacia-editor"), "{tree}");
 }
@@ -120,8 +117,5 @@ fn editor_without_graph_package_excludes_authoring_view_and_encoder() {
     assert!(package_names.contains(&"acacia-import"), "{tree}");
     assert!(!package_names.contains(&"acacia-graph"), "{tree}");
     assert!(!package_names.contains(&"acacia-graph-view"), "{tree}");
-    assert!(
-        !package_names.contains(&"acacia-graph-view-build"),
-        "{tree}"
-    );
+    assert!(!package_names.contains(&"acacia-graph-view-build"), "{tree}");
 }

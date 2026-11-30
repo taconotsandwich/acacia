@@ -74,13 +74,7 @@ pub fn region(cue: u32, options: &[u8], art: &[u8]) -> Vec<u8> {
     link.extend_from_slice(&cue.to_le_bytes());
     list(
         b"rgn ",
-        &[
-            options,
-            art,
-            &chunk(b"wlnk", &link),
-            &chunk(b"rgnh", &header),
-        ]
-        .concat(),
+        &[options, art, &chunk(b"wlnk", &link), &chunk(b"rgnh", &header)].concat(),
     )
 }
 

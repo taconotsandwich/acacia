@@ -97,11 +97,9 @@ impl Resources {
             BorrowCell::new_named(
                 ResourceEntry {
                     value: Box::new(resource),
-                    clone_fn: Some(
-                        |any: &(dyn Any + Send + Sync)| -> Box<dyn Any + Send + Sync> {
-                            Box::new(any.downcast_ref::<R>().unwrap().clone())
-                        },
-                    ),
+                    clone_fn: Some(|any: &(dyn Any + Send + Sync)| -> Box<dyn Any + Send + Sync> {
+                        Box::new(any.downcast_ref::<R>().unwrap().clone())
+                    }),
                 },
                 core::any::type_name::<R>(),
             ),
@@ -123,25 +121,21 @@ impl Resources {
 
     /// Acquire a checked shared resource projection without requiring `&mut self`.
     pub fn borrow<R: Resource>(&self) -> Option<Borrow<'_, R>> {
-        self.cell(&TypeId::of::<R>())
-            .map(BorrowCell::borrow)
-            .map(|entry| {
-                Borrow::map(entry, |entry| {
-                    entry
-                        .value
-                        .downcast_ref::<R>()
-                        .expect("resource type id resolved to a different type")
-                })
+        self.cell(&TypeId::of::<R>()).map(BorrowCell::borrow).map(|entry| {
+            Borrow::map(entry, |entry| {
+                entry
+                    .value
+                    .downcast_ref::<R>()
+                    .expect("resource type id resolved to a different type")
             })
+        })
     }
 
     /// Acquire a checked exclusive resource projection without requiring `&mut self`.
     pub fn borrow_mut<R: Resource>(&self) -> Option<BorrowMut<'_, R>> {
         self.cell(&TypeId::of::<R>())
             .map(BorrowCell::borrow_mut)
-            .and_then(|entry| {
-                BorrowMut::try_map(entry, |entry| entry.value.downcast_mut::<R>()).ok()
-            })
+            .and_then(|entry| BorrowMut::try_map(entry, |entry| entry.value.downcast_mut::<R>()).ok())
     }
 
     pub fn remove<R: Resource>(&mut self) -> Option<R> {

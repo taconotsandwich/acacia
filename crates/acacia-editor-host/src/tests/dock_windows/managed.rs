@@ -44,11 +44,7 @@ fn window_fixture(source: &str) -> (tempfile::TempDir, Rc<EditorServices>, std::
         "MARKER",
         &serde_json::to_string(fixture.path().join("close.txt").to_str().unwrap()).unwrap(),
     );
-    let assembly = build_fixture_assembly(
-        &managed_editor_dir(),
-        fixture.path(),
-        &[("DirtyWindow.cs", &source)],
-    );
+    let assembly = build_fixture_assembly(&managed_editor_dir(), fixture.path(), &[("DirtyWindow.cs", &source)]);
     let (_, logs) = acacia_console::LogCollector::channel();
     let renderer = || TestWorldView::new(1, 1);
     let services = Rc::new(
@@ -83,9 +79,7 @@ fn window_fixture(source: &str) -> (tempfile::TempDir, Rc<EditorServices>, std::
 
 #[test]
 fn user_close_with_unsaved_changes_prompts_then_runs_on_closed() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let (fixture, services, _) = window_fixture(&DIRTY_WINDOW.replace("SAVE_FAILURE", "false"));
     let instance = services.extension_window_content("dirty").unwrap().instance;
     services.dock().borrow_mut().toggle_panel("dirty");
@@ -105,9 +99,7 @@ fn user_close_with_unsaved_changes_prompts_then_runs_on_closed() {
         services.take_window_close_prompts().is_empty(),
         "a pending prompt is sent once"
     );
-    services
-        .complete_window_close(canceled, SaveDecision::Cancel)
-        .unwrap();
+    services.complete_window_close(canceled, SaveDecision::Cancel).unwrap();
     assert!(drain(&fixture).is_empty());
     assert!(services.dock().borrow().is_panel_mounted("dirty"));
 
@@ -115,50 +107,37 @@ fn user_close_with_unsaved_changes_prompts_then_runs_on_closed() {
     services.sync_extension_windows();
     assert!(services.request_extension_window_close("dirty").unwrap());
     let floating = services.take_window_close_prompts().pop().unwrap();
-    services
-        .complete_window_close(&floating, SaveDecision::Cancel)
-        .unwrap();
+    services.complete_window_close(&floating, SaveDecision::Cancel).unwrap();
     assert!(
         services.dock().borrow().is_floating("dirty"),
         "Cancel preserves the floating placement"
     );
-    assert_eq!(
-        services.extension_window_content("dirty").unwrap().instance,
-        instance
-    );
+    assert_eq!(services.extension_window_content("dirty").unwrap().instance, instance);
     assert!(drain(&fixture).is_empty());
 
     assert!(services.request_extension_window_close("dirty").unwrap());
     let saving = services.take_window_close_prompts().pop().unwrap();
     assert_ne!(saving.request, canceled.request);
-    services
-        .complete_window_close(canceled, SaveDecision::Save)
-        .unwrap();
+    services.complete_window_close(canceled, SaveDecision::Save).unwrap();
     assert!(
         drain(&fixture).is_empty(),
         "an old answer cannot complete another request"
     );
-    services
-        .complete_window_close(&saving, SaveDecision::Save)
-        .unwrap();
+    services.complete_window_close(&saving, SaveDecision::Save).unwrap();
     assert_eq!(drain(&fixture), "save\ndisable\nclosed\n");
     assert!(services.extension_window_content("dirty").is_none());
     assert!(!services.dock().borrow().is_panel_mounted("dirty"));
 
     services.dock().borrow_mut().open_or_select_panel("dirty");
     services.sync_extension_windows();
-    services
-        .complete_window_close(&saving, SaveDecision::Save)
-        .unwrap();
+    services.complete_window_close(&saving, SaveDecision::Save).unwrap();
     assert!(
         drain(&fixture).is_empty(),
         "an old instance's answer cannot close its replacement"
     );
     assert!(services.request_extension_window_close("dirty").unwrap());
     let discard = services.take_window_close_prompts().pop().unwrap();
-    services
-        .complete_window_close(&discard, SaveDecision::Discard)
-        .unwrap();
+    services.complete_window_close(&discard, SaveDecision::Discard).unwrap();
     assert_eq!(drain(&fixture), "discard\ndisable\nclosed\n");
     assert!(services.extension_window_content("dirty").is_none());
     services.shutdown_with_host();
@@ -166,33 +145,25 @@ fn user_close_with_unsaved_changes_prompts_then_runs_on_closed() {
 
 #[test]
 fn a_failed_save_keeps_the_window_dirty_and_does_not_run_on_closed() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let (fixture, services, _) = window_fixture(&DIRTY_WINDOW.replace("SAVE_FAILURE", "true"));
     assert!(services.request_extension_window_close("dirty").unwrap());
     let prompt = services.take_window_close_prompts().pop().unwrap();
-    let error = services
-        .complete_window_close(&prompt, SaveDecision::Save)
-        .unwrap_err();
+    let error = services.complete_window_close(&prompt, SaveDecision::Save).unwrap_err();
     assert!(error.contains("save failed"));
     assert_eq!(drain(&fixture), "save\n");
     assert!(services.extension_window_content("dirty").is_some());
     assert!(services.request_extension_window_close("dirty").unwrap());
     let retry = services.take_window_close_prompts().pop().unwrap();
     assert_ne!(retry.request, prompt.request);
-    services
-        .complete_window_close(&retry, SaveDecision::Discard)
-        .unwrap();
+    services.complete_window_close(&retry, SaveDecision::Discard).unwrap();
     assert_eq!(drain(&fixture), "discard\ndisable\nclosed\n");
     services.shutdown_with_host();
 }
 
 #[test]
 fn failed_native_creation_retires_without_a_user_close_callback() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let source = DIRTY_WINDOW.replace("SAVE_FAILURE", "false").replace(
         "Title = \"Dirty Window\"",
         "Title = \"Dirty Window\", Dock = DockArea.Floating",
@@ -207,9 +178,7 @@ fn failed_native_creation_retires_without_a_user_close_callback() {
 
 #[test]
 fn a_close_requested_from_a_selection_hook_publishes_its_prompt_without_a_document() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let source = DIRTY_WINDOW.replace("SAVE_FAILURE", "false").replace(
         "public bool FailSave",
         "public override void OnSelectionChanged() => Close();\n    public bool FailSave",
@@ -233,9 +202,7 @@ fn a_close_requested_from_a_selection_hook_publishes_its_prompt_without_a_docume
 
 #[test]
 fn reload_does_not_run_on_closed() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let (fixture, services, assembly) = window_fixture(
         r#"
 using Acacia.Editor;
@@ -268,8 +235,5 @@ public sealed class ReloadWindow : EditorWindow
         "reloading disables the old window without a user close callback"
     );
     services.shutdown_with_host();
-    assert!(
-        !marker.exists(),
-        "editor shutdown is not a user window close either"
-    );
+    assert!(!marker.exists(), "editor shutdown is not a user window close either");
 }

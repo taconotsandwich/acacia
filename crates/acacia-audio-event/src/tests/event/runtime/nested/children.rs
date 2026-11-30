@@ -30,21 +30,11 @@ fn playing(h: &mut Harness) -> (AudioEventId, AudioEventId) {
 
 /// The sequence a selecting instrument runs on a live reselect: room first,
 /// then the new child, and only then does anything about the old child change.
-fn replace(
-    h: &mut Harness,
-    root: AudioEventId,
-    next: AudioEventDefinition,
-    fade: Fade,
-) -> AudioEventId {
+fn replace(h: &mut Harness, root: AudioEventId, next: AudioEventDefinition, fade: Fade) -> AudioEventId {
     let memory = h.audio.memory();
     let mut instance = h.events.instances.remove(&root).unwrap();
     h.events.updating += 1;
-    let growth = instance
-        .nested
-        .children
-        .retiring
-        .prepare_growth(1, &memory)
-        .unwrap();
+    let growth = instance.nested.children.retiring.prepare_growth(1, &memory).unwrap();
     let next = h
         .events
         .start_child(root, &instance, Arc::new(next), "next", &Default::default())
@@ -57,14 +47,7 @@ fn replace(
 }
 
 fn retiring(h: &Harness, root: AudioEventId) -> Vec<AudioEventId> {
-    h.events
-        .instances
-        .get(&root)
-        .unwrap()
-        .nested
-        .children
-        .retiring[..]
-        .to_vec()
+    h.events.instances.get(&root).unwrap().nested.children.retiring[..].to_vec()
 }
 
 #[test]
@@ -225,25 +208,12 @@ fn retiring_and_reaping_do_not_allocate() {
     let previous = instance.nested.children.current;
     let next = h
         .events
-        .start_child(
-            root,
-            &instance,
-            Arc::new(single("old")),
-            "again",
-            &Default::default(),
-        )
+        .start_child(root, &instance, Arc::new(single("old")), "again", &Default::default())
         .unwrap();
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-        let growth = instance
-            .nested
-            .children
-            .retiring
-            .prepare_growth(1, &memory)
-            .unwrap();
+        let growth = instance.nested.children.retiring.prepare_growth(1, &memory).unwrap();
         instance.nested.children.retiring.commit_growth(growth);
-        h.events
-            .replace_child(&mut instance, next, Fade::NONE)
-            .unwrap();
+        h.events.replace_child(&mut instance, next, Fade::NONE).unwrap();
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(instance.nested.children.retiring.capacity(), capacity);

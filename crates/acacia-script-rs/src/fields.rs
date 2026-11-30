@@ -59,8 +59,8 @@ mod collections;
 mod nested;
 
 pub use nested::{
-    FieldTable, enum_to_authored, read_enum_field, read_enum_list, read_table, read_table_into,
-    read_table_list, table_to_authored,
+    FieldTable, enum_to_authored, read_enum_field, read_enum_list, read_table, read_table_into, read_table_list,
+    table_to_authored,
 };
 
 /// A Rust type that can be read from an authored script-field table and declares
@@ -110,10 +110,7 @@ pub trait FieldValue: Sized {
     /// Read this type's value for `key`, or `None` if the field was not authored
     /// (in which case the member keeps its `Default`). A present-but-invalid
     /// value is a hard [`AuthoredFieldError`].
-    fn read_authored(
-        fields: &AuthoredScriptFields,
-        key: &str,
-    ) -> Result<Option<Self>, AuthoredFieldError>;
+    fn read_authored(fields: &AuthoredScriptFields, key: &str) -> Result<Option<Self>, AuthoredFieldError>;
 
     /// Overlay the value authored for `key` onto `self`, reading from the first
     /// of `former_keys` that was authored when `key` was not. A field left
@@ -158,10 +155,7 @@ pub trait FieldValue: Sized {
 pub trait FieldElement: FieldValue {
     /// Read a whole authored array of `Self` for `key`, or `None` if the field
     /// was not authored. An authored empty array reads as `Some(vec![])`.
-    fn read_authored_list(
-        fields: &AuthoredScriptFields,
-        key: &str,
-    ) -> Result<Option<Vec<Self>>, AuthoredFieldError>;
+    fn read_authored_list(fields: &AuthoredScriptFields, key: &str) -> Result<Option<Vec<Self>>, AuthoredFieldError>;
 }
 
 /// A `Vec<T>` field: an authored array of `T`, decoded element by element with
@@ -177,10 +171,7 @@ impl<T: FieldElement> FieldValue for Vec<T> {
     const CHILDREN: &'static [FieldMeta] = T::CHILDREN;
     const VARIANTS: &'static [&'static str] = T::VARIANTS;
 
-    fn read_authored(
-        fields: &AuthoredScriptFields,
-        key: &str,
-    ) -> Result<Option<Self>, AuthoredFieldError> {
+    fn read_authored(fields: &AuthoredScriptFields, key: &str) -> Result<Option<Self>, AuthoredFieldError> {
         T::read_authored_list(fields, key)
     }
 
@@ -197,10 +188,7 @@ macro_rules! field_value {
         impl FieldValue for $ty {
             const KIND: FieldKind = FieldKind::$kind;
 
-            fn read_authored(
-                fields: &AuthoredScriptFields,
-                key: &str,
-            ) -> Result<Option<Self>, AuthoredFieldError> {
+            fn read_authored(fields: &AuthoredScriptFields, key: &str) -> Result<Option<Self>, AuthoredFieldError> {
                 fields.$reader(key)
             }
 
@@ -240,36 +228,21 @@ field_value!(f64, read_f64, F64, |v| Value::Float(*v));
 field_value!(char, read_char, Char, |v| Value::String(v.to_string()));
 field_value!(String, read_string, String, |v| Value::String(v.clone()));
 field_value!(Vec2, read_vec2, Vec2, |v| authored_components(&[v.x, v.y]));
-field_value!(Vec3, read_vec3, Vec3, |v| authored_components(&[
-    v.x, v.y, v.z
-]));
-field_value!(Vec4, read_vec4, Vec4, |v| authored_components(&[
-    v.x, v.y, v.z, v.w
-]));
-field_value!(Quat, read_quat, Quat, |v| authored_components(&[
-    v.x, v.y, v.z, v.w
-]));
+field_value!(Vec3, read_vec3, Vec3, |v| authored_components(&[v.x, v.y, v.z]));
+field_value!(Vec4, read_vec4, Vec4, |v| authored_components(&[v.x, v.y, v.z, v.w]));
+field_value!(Quat, read_quat, Quat, |v| authored_components(&[v.x, v.y, v.z, v.w]));
 
 /// A vector/quaternion's authored form: an array of its components as floats
 /// (`[x, y, z]` / `[x, y, z, w]`), matching what the strict readers accept.
 fn authored_components(components: &[f32]) -> Value {
-    Value::Array(
-        components
-            .iter()
-            .map(|&c| Value::Float(f64::from(c)))
-            .collect(),
-    )
+    Value::Array(components.iter().map(|&c| Value::Float(f64::from(c))).collect())
 }
 
 /// A reference's authored form: its UUID as a hyphenated string, with the nil
 /// UUID rendered as the empty string - the same "unset" spelling
 /// [`parse_ref_uuid`] maps back to nil, so the round-trip is exact.
 fn authored_ref_uuid(id: Uuid) -> Value {
-    Value::String(if id.is_nil() {
-        String::new()
-    } else {
-        id.to_string()
-    })
+    Value::String(if id.is_nil() { String::new() } else { id.to_string() })
 }
 
 /// A node reference: authored as the target node's UUID string, resolved to a
@@ -278,10 +251,7 @@ fn authored_ref_uuid(id: Uuid) -> Value {
 impl FieldValue for NodeRef {
     const KIND: FieldKind = FieldKind::NodeRef;
 
-    fn read_authored(
-        fields: &AuthoredScriptFields,
-        key: &str,
-    ) -> Result<Option<Self>, AuthoredFieldError> {
+    fn read_authored(fields: &AuthoredScriptFields, key: &str) -> Result<Option<Self>, AuthoredFieldError> {
         Ok(read_ref_uuid(fields, key, "NodeRef")?.map(NodeRef::from_uuid))
     }
 
@@ -291,12 +261,8 @@ impl FieldValue for NodeRef {
 }
 
 impl FieldElement for NodeRef {
-    fn read_authored_list(
-        fields: &AuthoredScriptFields,
-        key: &str,
-    ) -> Result<Option<Vec<Self>>, AuthoredFieldError> {
-        Ok(read_ref_uuid_list(fields, key, "NodeRef")?
-            .map(|ids| ids.into_iter().map(NodeRef::from_uuid).collect()))
+    fn read_authored_list(fields: &AuthoredScriptFields, key: &str) -> Result<Option<Vec<Self>>, AuthoredFieldError> {
+        Ok(read_ref_uuid_list(fields, key, "NodeRef")?.map(|ids| ids.into_iter().map(NodeRef::from_uuid).collect()))
     }
 }
 
@@ -307,10 +273,7 @@ impl<T: Asset> FieldValue for AssetRef<T> {
     const KIND: FieldKind = FieldKind::AssetRef;
     const ASSET_TYPE: Option<&'static str> = Some(T::TYPE_NAME);
 
-    fn read_authored(
-        fields: &AuthoredScriptFields,
-        key: &str,
-    ) -> Result<Option<Self>, AuthoredFieldError> {
+    fn read_authored(fields: &AuthoredScriptFields, key: &str) -> Result<Option<Self>, AuthoredFieldError> {
         Ok(read_ref_uuid(fields, key, "AssetRef")?.map(AssetRef::from_uuid))
     }
 
@@ -320,12 +283,8 @@ impl<T: Asset> FieldValue for AssetRef<T> {
 }
 
 impl<T: Asset> FieldElement for AssetRef<T> {
-    fn read_authored_list(
-        fields: &AuthoredScriptFields,
-        key: &str,
-    ) -> Result<Option<Vec<Self>>, AuthoredFieldError> {
-        Ok(read_ref_uuid_list(fields, key, "AssetRef")?
-            .map(|ids| ids.into_iter().map(AssetRef::from_uuid).collect()))
+    fn read_authored_list(fields: &AuthoredScriptFields, key: &str) -> Result<Option<Vec<Self>>, AuthoredFieldError> {
+        Ok(read_ref_uuid_list(fields, key, "AssetRef")?.map(|ids| ids.into_iter().map(AssetRef::from_uuid).collect()))
     }
 }
 
@@ -366,11 +325,7 @@ fn read_ref_uuid_list(
 
 /// An authored id string -> a UUID: empty (after trimming) is the nil UUID, an
 /// explicit "unset"; anything unparseable is a hard mismatch against `field`.
-fn parse_ref_uuid(
-    text: &str,
-    field: String,
-    expected: &'static str,
-) -> Result<Uuid, AuthoredFieldError> {
+fn parse_ref_uuid(text: &str, field: String, expected: &'static str) -> Result<Uuid, AuthoredFieldError> {
     let trimmed = text.trim_ascii();
     if trimmed.is_empty() {
         return Ok(Uuid::nil());
@@ -391,10 +346,7 @@ fn parse_ref_uuid(
 pub trait DeserializeFields {
     /// Read every declared `#[field]` from `fields` and assign it onto `self`.
     /// Members without a `#[field]` marker are left untouched (i.e. `Default`).
-    fn acacia_deserialize_fields(
-        &mut self,
-        fields: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError>;
+    fn acacia_deserialize_fields(&mut self, fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError>;
 }
 
 /// Map a deserialization error onto its ABI status code.

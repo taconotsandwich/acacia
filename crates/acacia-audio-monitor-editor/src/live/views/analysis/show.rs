@@ -61,10 +61,7 @@ pub fn levels_text(meter: &BusMeterSnapshot, units: Units) -> String {
 /// LUFS and dBTP stay in their own units: they are not linear levels.
 pub fn loudness_text(loudness: &LoudnessInspection) -> String {
     let lufs = |value: Option<f32>, unit: &str| {
-        value.map_or_else(
-            || "not measured".to_owned(),
-            |value| format!("{value:.1} {unit}"),
-        )
+        value.map_or_else(|| "not measured".to_owned(), |value| format!("{value:.1} {unit}"))
     };
     format!(
         "Momentary {}, loudest {}\nShort term {}, loudest {}\nIntegrated {}\nRange {:.1} LU\nTrue peak {}",
@@ -135,10 +132,7 @@ fn hz_range(spectrum: &SpectrumInspection) -> (f32, f32) {
         .len()
         .checked_sub(1)
         .map_or(0.0, |last| spectrum.band_hz(last)[1]);
-    let first = spectrum
-        .bands
-        .first()
-        .map_or(LOWEST_HZ, |_| spectrum.band_hz(0)[0]);
+    let first = spectrum.bands.first().map_or(LOWEST_HZ, |_| spectrum.band_hz(0)[0]);
     let low = first.max(LOWEST_HZ);
     (low, top.max(low * 10.0))
 }

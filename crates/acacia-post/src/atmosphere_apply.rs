@@ -76,9 +76,7 @@ pub fn warm_atmosphere_apply(world: &World) -> Result<(), String> {
         .ok_or_else(|| "atmosphere-apply warm pass has no color target".to_string())?;
     let target = ApplyTarget {
         color,
-        depth: pass
-            .depth
-            .map_or(settings.depth_format, |(format, _)| format),
+        depth: pass.depth.map_or(settings.depth_format, |(format, _)| format),
         samples,
     };
     cache
@@ -195,19 +193,15 @@ pub fn build_atmosphere_apply(graph: &mut RenderGraph, world: &World) {
                             .resource_names
                             .get(*name)
                             .and_then(|id| resources.allocations.texture_handle(*id))
-                            .ok_or_else(|| {
-                                GpuError::Command(format!("missing atmosphere input {name}"))
-                            })?;
-                        let view = resources.textures.texture(handle)?.create_view(
-                            &TextureViewDescriptor {
-                                aspect: if *name == "depth" {
-                                    TextureAspect::DepthOnly
-                                } else {
-                                    TextureAspect::All
-                                },
-                                ..Default::default()
+                            .ok_or_else(|| GpuError::Command(format!("missing atmosphere input {name}")))?;
+                        let view = resources.textures.texture(handle)?.create_view(&TextureViewDescriptor {
+                            aspect: if *name == "depth" {
+                                TextureAspect::DepthOnly
+                            } else {
+                                TextureAspect::All
                             },
-                        );
+                            ..Default::default()
+                        });
                         views.push((*binding, view));
                     }
                     let mut entries = vec![

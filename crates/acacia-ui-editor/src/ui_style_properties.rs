@@ -8,9 +8,7 @@
 //! engine does not implement resolves to nothing rather than to a row the
 //! editor invented.
 
-use acacia_ui_style::{
-    UiPropertyDescriptor, descriptor, descriptor_by_name, shorthand_css_names, shorthand_longhands,
-};
+use acacia_ui_style::{UiPropertyDescriptor, descriptor, descriptor_by_name, shorthand_css_names, shorthand_longhands};
 
 pub use acacia_ui_style::{UiEditorControl, UiPropertyId};
 

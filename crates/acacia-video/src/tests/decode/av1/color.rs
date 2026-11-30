@@ -51,12 +51,7 @@ fn signaled_supported_matrices_match_independent_luma_equations() {
                 range,
                 ..FrameColor::default()
             };
-            for (y, cb, cr) in [
-                (16, 128, 128),
-                (235, 128, 128),
-                (90, 160, 180),
-                (170, 80, 100),
-            ] {
+            for (y, cb, cr) in [(16, 128, 128), (235, 128, 128), (90, 160, 180), (170, 80, 100)] {
                 let (luma, u, v) = match range {
                     ColorRange::Limited => (
                         (f64::from(y) - 16.0) / 219.0,
@@ -72,8 +67,7 @@ fn signaled_supported_matrices_match_independent_luma_equations() {
                 let red = luma + 2.0 * (1.0 - kr) * v;
                 let blue = luma + 2.0 * (1.0 - kb) * u;
                 let green = (luma - kr * red - kb * blue) / (1.0 - kr - kb);
-                let expected =
-                    [red, green, blue].map(|value| (value.clamp(0.0, 1.0) * 255.0).round() as u8);
+                let expected = [red, green, blue].map(|value| (value.clamp(0.0, 1.0) * 255.0).round() as u8);
                 let planes = Yuv420Planes {
                     y: vec![y; 4],
                     u: vec![cb],

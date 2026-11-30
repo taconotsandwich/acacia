@@ -15,10 +15,7 @@ const BRICK: OcclusionParams = OcclusionParams {
 fn room(name: &str, center: Vec3, wall: Option<&str>) -> AudioRoom {
     AudioRoom {
         name: name.into(),
-        bounds: ReverbZoneBounds::Sphere {
-            center,
-            radius: 5.0,
-        },
+        bounds: ReverbZoneBounds::Sphere { center, radius: 5.0 },
         priority: 0,
         reverb_bus: None,
         reverb_level: 1.0,
@@ -51,10 +48,7 @@ fn transmission(reference: &str) -> Option<OcclusionParams> {
 
 fn graph(rooms: &[AudioRoom], portals: &[AudioPortal]) -> RoomGraph {
     let rooms: Vec<_> = rooms.iter().map(|room| (room, room.bounds)).collect();
-    let portals: Vec<_> = portals
-        .iter()
-        .map(|portal| (portal, portal.bounds))
-        .collect();
+    let portals: Vec<_> = portals.iter().map(|portal| (portal, portal.bounds)).collect();
     let mut graph = RoomGraph::new(&rooms, &portals);
     graph.resolve_walls(&rooms, transmission);
     graph

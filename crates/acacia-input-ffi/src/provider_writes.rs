@@ -12,20 +12,12 @@ fn control(
     context: u64,
     device: u32,
     path: u32,
-) -> Option<(
-    super::provider_state::Shared,
-    String,
-    acacia_input::ActionValueType,
-)> {
+) -> Option<(super::provider_state::Shared, String, acacia_input::ActionValueType)> {
     let shared = stream(context, device)?;
     let (path, kind) = read_resource::<InputResource, _>(|input| {
         let path = name(input, path)?;
         let control = input.layouts().control(path)?;
-        let device = input
-            .providers
-            .devices()
-            .iter()
-            .find(|d| d.id.0 == device)?;
+        let device = input.providers.devices().iter().find(|d| d.id.0 == device)?;
         if !input.layouts().is(&device.layout, control.layout) {
             return None;
         }
@@ -53,11 +45,7 @@ pub extern "C" fn acacia_input_provider_write(
     };
     let kind = read_resource::<InputResource, _>(|input| {
         let control = input.layouts().control(name(input, path)?)?;
-        let device = input
-            .providers
-            .devices()
-            .iter()
-            .find(|d| d.id.0 == device)?;
+        let device = input.providers.devices().iter().find(|d| d.id.0 == device)?;
         input
             .layouts()
             .is(&device.layout, control.layout)
@@ -129,21 +117,12 @@ pub unsafe extern "C" fn acacia_input_provider_display(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_input_provider_usage(
-    context: u64,
-    device: u32,
-    usage: u32,
-    path: u32,
-) -> StatusCode {
+pub extern "C" fn acacia_input_provider_usage(context: u64, device: u32, usage: u32, path: u32) -> StatusCode {
     let Some((shared, path, kind)) = control(context, device, path) else {
         return StatusCode::InvalidArgument;
     };
     let usage = read_resource::<InputResource, _>(|input| {
-        let device = input
-            .providers
-            .devices()
-            .iter()
-            .find(|entry| entry.id.0 == device)?;
+        let device = input.providers.devices().iter().find(|entry| entry.id.0 == device)?;
         let usage = name(input, usage)?;
         let declared = input.layouts().get(&device.layout)?.usage(usage)?;
         (declared.control.value.value_type() == kind).then(|| usage.to_owned())

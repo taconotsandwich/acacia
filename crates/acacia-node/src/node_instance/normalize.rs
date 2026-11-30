@@ -40,11 +40,7 @@ pub(super) use alloc::collections::VecDeque;
 use alloc::format;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use alloc::string::{String, ToString};
-#[cfg(any(
-    feature = "authoring",
-    feature = "scripting",
-    all(test, feature = "std")
-))]
+#[cfg(any(feature = "authoring", feature = "scripting", all(test, feature = "std")))]
 use alloc::vec::Vec;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub(super) use std::path::{Component, Path, PathBuf};
@@ -54,9 +50,7 @@ pub(super) use uuid::Uuid;
 #[cfg(feature = "scripting")]
 use acacia_script_fields::ScriptReferenceFieldRegistry;
 #[cfg(feature = "managed-scripting")]
-pub(super) use acacia_script_fields::field_map::{
-    FieldMapResource, canonicalize_authored_script_table,
-};
+pub(super) use acacia_script_fields::field_map::{FieldMapResource, canonicalize_authored_script_table};
 
 pub(super) use crate::error::NodeError;
 #[cfg(feature = "dimension-2d")]
@@ -68,11 +62,7 @@ pub(super) use crate::load::{resolve_added_node_dimension, topological_sort};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(super) use crate::plugin::NodeDimension;
 
-#[cfg(any(
-    feature = "authoring",
-    feature = "scripting",
-    all(test, feature = "std")
-))]
+#[cfg(any(feature = "authoring", feature = "scripting", all(test, feature = "std")))]
 use super::expand::{InstanceRootMeta, expand_all_instances};
 
 /// Node-key alias for the instance root inside the `structural` maps.
@@ -143,20 +133,13 @@ pub struct ScriptSchemas<'a> {
 impl ScriptLayerNormalizer for ScriptSchemas<'_> {
     fn current_script_name(&self, name: &str) -> Option<&str> {
         #[cfg(feature = "managed-scripting")]
-        if let Some(current) = self
-            .field_map
-            .and_then(|field_map| field_map.current_script_name(name))
-        {
+        if let Some(current) = self.field_map.and_then(|field_map| field_map.current_script_name(name)) {
             return Some(current);
         }
         self.script_fields.current_script_name(name)
     }
 
-    fn normalize_table(
-        &self,
-        script: &str,
-        table: &mut acacia_binary::Table,
-    ) -> Result<(), NodeError> {
+    fn normalize_table(&self, script: &str, table: &mut acacia_binary::Table) -> Result<(), NodeError> {
         #[cfg(feature = "managed-scripting")]
         if let Some(field_map) = self.field_map {
             canonicalize_managed_table(field_map, script, table)?;
@@ -231,10 +214,7 @@ pub fn normalize_node_file_script_fields(
 /// Normalize a single node's authored script table and each independent
 /// override or structurally-added-node layer beneath it.
 #[cfg(feature = "managed-scripting")]
-pub fn normalize_node_data_script_fields(
-    node: &mut NodeData,
-    field_map: &FieldMapResource,
-) -> Result<(), NodeError> {
+pub fn normalize_node_data_script_fields(node: &mut NodeData, field_map: &FieldMapResource) -> Result<(), NodeError> {
     normalize_node_script_layers(node, &ManagedScripts(field_map))
 }
 
@@ -248,11 +228,7 @@ impl ScriptLayerNormalizer for ManagedScripts<'_> {
         self.0.current_script_name(name)
     }
 
-    fn normalize_table(
-        &self,
-        script: &str,
-        table: &mut acacia_binary::Table,
-    ) -> Result<(), NodeError> {
+    fn normalize_table(&self, script: &str, table: &mut acacia_binary::Table) -> Result<(), NodeError> {
         canonicalize_managed_table(self.0, script, table)
     }
 }
@@ -284,11 +260,7 @@ pub trait ScriptLayerNormalizer {
 
     /// Bring the table authored for `script`, named by its current name, to
     /// the keys the script reads.
-    fn normalize_table(
-        &self,
-        script: &str,
-        table: &mut acacia_binary::Table,
-    ) -> Result<(), NodeError>;
+    fn normalize_table(&self, script: &str, table: &mut acacia_binary::Table) -> Result<(), NodeError>;
 }
 
 /// Bring every script layer `node` authors (its own scripts, each root or
@@ -323,9 +295,7 @@ fn normalize_script_collection(
         })
         .collect::<Vec<_>>();
     for (former, current) in renames {
-        let table = scripts
-            .remove(&former)
-            .expect("the former name was just read");
+        let table = scripts.remove(&former).expect("the former name was just read");
         scripts.entry(current).or_insert(table);
     }
     for (script, value) in scripts.iter_mut() {
@@ -338,20 +308,14 @@ fn normalize_script_collection(
 
 /// Rename every script a `removed_scripts` entry names by a former name, once.
 #[cfg(feature = "scripting")]
-fn rename_removed_scripts(
-    structural: &mut acacia_binary::Table,
-    normalizer: &dyn ScriptLayerNormalizer,
-) {
+fn rename_removed_scripts(structural: &mut acacia_binary::Table, normalizer: &dyn ScriptLayerNormalizer) {
     let Some(removals) = structural
         .get_mut("removed_scripts")
         .and_then(acacia_binary::Value::as_table_mut)
     else {
         return;
     };
-    for names in removals
-        .values_mut()
-        .filter_map(acacia_binary::Value::as_array_mut)
-    {
+    for names in removals.values_mut().filter_map(acacia_binary::Value::as_array_mut) {
         let mut seen = HashSet::new();
         names.retain_mut(|name| {
             if let acacia_binary::Value::String(name) = name
@@ -377,14 +341,8 @@ fn normalize_override_layers(
     {
         normalize_script_collection(scripts, normalizer)?;
     }
-    if let Some(nodes) = overrides
-        .get_mut("nodes")
-        .and_then(acacia_binary::Value::as_table_mut)
-    {
-        for node_override in nodes
-            .iter_mut()
-            .filter_map(|(_, value)| value.as_table_mut())
-        {
+    if let Some(nodes) = overrides.get_mut("nodes").and_then(acacia_binary::Value::as_table_mut) {
+        for node_override in nodes.iter_mut().filter_map(|(_, value)| value.as_table_mut()) {
             if let Some(scripts) = node_override
                 .get_mut("scripts")
                 .and_then(acacia_binary::Value::as_table_mut)
@@ -404,20 +362,11 @@ fn normalize_override_layers(
         .get_mut("added_nodes")
         .and_then(acacia_binary::Value::as_array_mut)
     {
-        for added in added_nodes
-            .iter_mut()
-            .filter_map(acacia_binary::Value::as_table_mut)
-        {
-            if let Some(scripts) = added
-                .get_mut("scripts")
-                .and_then(acacia_binary::Value::as_table_mut)
-            {
+        for added in added_nodes.iter_mut().filter_map(acacia_binary::Value::as_table_mut) {
+            if let Some(scripts) = added.get_mut("scripts").and_then(acacia_binary::Value::as_table_mut) {
                 normalize_script_collection(scripts, normalizer)?;
             }
-            if let Some(overrides) = added
-                .get_mut("overrides")
-                .and_then(acacia_binary::Value::as_table_mut)
-            {
+            if let Some(overrides) = added.get_mut("overrides").and_then(acacia_binary::Value::as_table_mut) {
                 normalize_override_layers(overrides, normalizer)?;
             }
         }
@@ -481,8 +430,7 @@ impl NodeInstanceResolver for ProjectNodeInstanceResolver {
         let path = self.source_path(source_path)?;
         let content = std::fs::read_to_string(&path).map_err(NodeError::Io)?;
         let node_file = crate::load::parse_node_file(&content)?;
-        self.cache
-            .insert(source_path.to_string(), node_file.clone());
+        self.cache.insert(source_path.to_string(), node_file.clone());
         Ok(node_file)
     }
 }

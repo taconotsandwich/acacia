@@ -24,16 +24,12 @@ pub(crate) fn exists(
         78 => component_exists!(
             78,
             acacia_water::WaterSurface,
-            world
-                .get_component::<acacia_water::WaterSurface>(entity)
-                .is_some()
+            world.get_component::<acacia_water::WaterSurface>(entity).is_some()
         ),
         79 => component_exists!(
             79,
             acacia_water::Buoyancy,
-            world
-                .get_component::<acacia_water::Buoyancy>(entity)
-                .is_some()
+            world.get_component::<acacia_water::Buoyancy>(entity).is_some()
         ),
         _ => None,
     }

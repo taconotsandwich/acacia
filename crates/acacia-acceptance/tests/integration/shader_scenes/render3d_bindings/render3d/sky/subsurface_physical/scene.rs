@@ -6,9 +6,7 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
-use acacia_material::{
-    DiffusionProfile, MaterialPipelineKind, MaterialStore, PbrMaterial, SubsurfaceFeature,
-};
+use acacia_material::{DiffusionProfile, MaterialPipelineKind, MaterialStore, PbrMaterial, SubsurfaceFeature};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{RenderPipeline, RenderingPath};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
@@ -31,9 +29,7 @@ fn texture(width: u32, height: u32, data: Vec<u8>) -> acacia_loader::Handle<Text
 
 fn spawn(app: &mut App, material: PbrMaterial, x: f32, z: f32, width: f32) {
     let id = MaterialId(AssetId::new());
-    app.world
-        .resource_mut::<MaterialStore>()
-        .insert(id, material);
+    app.world.resource_mut::<MaterialStore>().insert(id, material);
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
@@ -66,10 +62,7 @@ fn setup(app: &mut App, distance: f32, kind: Kind) {
         .filter(|&e| app.world.get_component::<Camera3D>(e).is_some())
         .collect();
     assert_eq!(cameras.len(), 1);
-    app.world
-        .get_component_mut::<Camera3D>(cameras[0])
-        .unwrap()
-        .projection = Projection::Orthographic {
+    app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap().projection = Projection::Orthographic {
         left: -1.0,
         right: 1.0,
         bottom: -1.0,
@@ -142,21 +135,12 @@ fn setup(app: &mut App, distance: f32, kind: Kind) {
             };
             right.subsurface_thickness = 1.0;
             spawn(app, left, -0.5, 4.0, 1.0);
-            spawn(
-                app,
-                right,
-                0.5,
-                if kind == Kind::DepthEdge { 4.6 } else { 4.0 },
-                1.0,
-            );
+            spawn(app, right, 0.5, if kind == Kind::DepthEdge { 4.6 } else { 4.0 }, 1.0);
         }
     }
     let pipeline = app.world.resource_mut::<RenderPipeline>();
     pipeline.shape_for(Some(RenderingPath::Deferred));
-    acacia_render::config::insert_feature_in_canonical_order(
-        pipeline,
-        Box::new(SubsurfaceFeature::new()),
-    );
+    acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(SubsurfaceFeature::new()));
 }
 
 pub(super) fn render(

@@ -125,35 +125,13 @@ impl CaptureGpu {
         let clear_sh = projection.target(gpu, &clear)?;
         let clouds = CloudCapture::new(gpu, library, &clear_faces, &faces, &projection.nearest)?;
         let capture = Self {
-            atmosphere: capture_pipeline(
-                gpu,
-                library,
-                "sky_capture_atmosphere",
-                "cs_main",
-                &atmosphere_layout,
-            )?,
+            atmosphere: capture_pipeline(gpu, library, "sky_capture_atmosphere", "cs_main", &atmosphere_layout)?,
             atmosphere_layout,
-            cubemap: capture_pipeline(
-                gpu,
-                library,
-                "sky_capture_cubemap",
-                "cs_main",
-                &cubemap_layout,
-            )?,
+            cubemap: capture_pipeline(gpu, library, "sky_capture_cubemap", "cs_main", &cubemap_layout)?,
             cubemap_layout,
-            black: capture_pipeline(
-                gpu,
-                library,
-                "sky_capture_cubemap",
-                "cs_black",
-                &black_layout,
-            )?,
+            black: capture_pipeline(gpu, library, "sky_capture_cubemap", "cs_black", &black_layout)?,
             black_layout,
-            view: uniform_buffer(
-                gpu,
-                "environment capture view",
-                std::mem::size_of::<GpuSkyView>(),
-            )?,
+            view: uniform_buffer(gpu, "environment capture view", std::mem::size_of::<GpuSkyView>())?,
             cubemap_params: uniform_buffer(
                 gpu,
                 "environment capture cubemap",
@@ -248,11 +226,7 @@ impl CaptureGpu {
     }
 
     fn target(&self, clouds: bool) -> &TextureView {
-        if clouds {
-            &self.clear_faces
-        } else {
-            &self.faces
-        }
+        if clouds { &self.clear_faces } else { &self.faces }
     }
 
     pub(super) fn black_group(&self, gpu: &GpuDevice, clouds: bool) -> Result<BindGroup, GpuError> {
@@ -273,11 +247,7 @@ impl CaptureGpu {
     }
 
     /// Write how a cubemap sky is captured next.
-    pub(super) fn write_cubemap(
-        &self,
-        gpu: &GpuDevice,
-        params: &GpuCubemapCapture,
-    ) -> Result<(), GpuError> {
+    pub(super) fn write_cubemap(&self, gpu: &GpuDevice, params: &GpuCubemapCapture) -> Result<(), GpuError> {
         gpu.write_buffer(&self.cubemap_params, 0, bytemuck::bytes_of(params))?;
         Ok(())
     }
@@ -320,9 +290,7 @@ fn capture_texture(gpu: &GpuDevice, label: &str) -> Result<Texture, GpuError> {
         sample_count: 1,
         dimension: TextureDimension::D2,
         format: TextureFormat::Rgba16Float,
-        usage: TextureUsages::STORAGE_BINDING
-            | TextureUsages::TEXTURE_BINDING
-            | TextureUsages::COPY_SRC,
+        usage: TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
         view_formats: &[],
     })
 }

@@ -82,9 +82,7 @@ impl<'a> SourceSpans<'a> {
         let mut cursor = 0;
         for line in &buffer.lines {
             let text = line.text();
-            let start = self.text[cursor..]
-                .find(text)
-                .map_or(cursor, |offset| cursor + offset);
+            let start = self.text[cursor..].find(text).map_or(cursor, |offset| cursor + offset);
             starts.push(start);
             cursor = (start + text.len()).min(self.text.len());
         }
@@ -94,9 +92,7 @@ impl<'a> SourceSpans<'a> {
     /// Resolve a cluster's byte range in the concatenated prepared text into
     /// the source range of the fragment that authored it.
     pub(crate) fn resolve(&self, prepared: Range<usize>) -> SourceCluster<'a> {
-        let index = self
-            .spans
-            .partition_point(|span| span.end <= prepared.start);
+        let index = self.spans.partition_point(|span| span.end <= prepared.start);
         let Some(span) = self.spans.get(index) else {
             return SourceCluster {
                 range: 0..0,

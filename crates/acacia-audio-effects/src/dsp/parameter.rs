@@ -143,17 +143,11 @@ impl DspParam {
 
     pub fn validate(&self) -> Result<(), AudioError> {
         if self.name.is_empty() || self.name.len() > 256 || self.name.contains('\0') {
-            return Err(invalid(
-                "parameter name must contain 1..256 bytes without NUL",
-            ));
+            return Err(invalid("parameter name must contain 1..256 bytes without NUL"));
         }
         let valid = match &self.kind {
             DspParamKind::Float { min, max, default } => {
-                min.is_finite()
-                    && max.is_finite()
-                    && default.is_finite()
-                    && min <= default
-                    && default <= max
+                min.is_finite() && max.is_finite() && default.is_finite() && min <= default && default <= max
             }
             DspParamKind::Integer { min, max, default } => min <= default && default <= max,
             DspParamKind::Boolean { .. } => true,
@@ -179,17 +173,11 @@ impl DspParam {
             (DspParamKind::Integer { min, max, .. }, DspValue::Integer(value)) => {
                 Ok(DspValue::Integer(value.clamp(*min, *max)))
             }
-            (DspParamKind::Boolean { .. }, DspValue::Boolean(value)) => {
-                Ok(DspValue::Boolean(value))
-            }
-            (DspParamKind::Data { max_bytes, .. }, DspValue::Data(value))
-                if value.len() <= *max_bytes =>
-            {
+            (DspParamKind::Boolean { .. }, DspValue::Boolean(value)) => Ok(DspValue::Boolean(value)),
+            (DspParamKind::Data { max_bytes, .. }, DspValue::Data(value)) if value.len() <= *max_bytes => {
                 Ok(DspValue::Data(value))
             }
-            _ => Err(invalid(
-                "parameter type mismatch, non-finite value, or oversized data",
-            )),
+            _ => Err(invalid("parameter type mismatch, non-finite value, or oversized data")),
         }
     }
 }
@@ -201,15 +189,10 @@ pub fn validate_effect(effect: &dyn super::DspEffect) -> Result<(), AudioError> 
     }
     for (index, parameter) in parameters.iter().enumerate() {
         parameter.validate()?;
-        if parameters[..index]
-            .iter()
-            .any(|other| other.name == parameter.name)
-        {
+        if parameters[..index].iter().any(|other| other.name == parameter.name) {
             return Err(invalid("duplicate parameter name"));
         }
-        let value = effect
-            .param(index)
-            .ok_or_else(|| invalid("missing parameter value"))?;
+        let value = effect.param(index).ok_or_else(|| invalid("missing parameter value"))?;
         if parameter.clamp(value.borrowed())? != value {
             return Err(invalid("initial parameter value is outside its bounds"));
         }

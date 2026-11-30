@@ -275,9 +275,7 @@ impl WindowAccessibility {
         Some(WindowAccessibilityUpdate {
             root: published.root,
             focus: published.focus,
-            changed: std::mem::take(&mut published.changed)
-                .into_values()
-                .collect(),
+            changed: std::mem::take(&mut published.changed).into_values().collect(),
             removed: std::mem::take(&mut published.removed).into_iter().collect(),
         })
     }

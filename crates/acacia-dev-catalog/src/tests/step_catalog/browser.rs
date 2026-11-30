@@ -14,9 +14,7 @@ const BROWSER_TEST_MODULES: &[&str] = &[
 ];
 
 fn drives_the_browser(step: &CatalogStep, module: &str) -> bool {
-    step.command_words()
-        .iter()
-        .any(|word| word.starts_with(module))
+    step.command_words().iter().any(|word| word.starts_with(module))
 }
 
 /// The browser steps without the probe, and the modules no step runs.
@@ -79,13 +77,7 @@ fn a_browser_step_without_the_probe_is_named() {
     let plain = catalog_step("fast.rustfmt", None, &["cargo", "fmt", "--check"]);
 
     assert_eq!(
-        unprobed(&[
-            audio.clone(),
-            input.clone(),
-            managed,
-            server.clone(),
-            plain.clone()
-        ]),
+        unprobed(&[audio.clone(), input.clone(), managed, server.clone(), plain.clone()]),
         ["web.project-tests-managed"]
     );
     assert_eq!(

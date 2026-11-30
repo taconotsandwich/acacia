@@ -88,10 +88,7 @@ fn add_layer(
     // A blend that reads its backdrop composites against a copy of what lies
     // behind the layer, drawn the way a backdrop filter's surface is.
     if let Some(backdrop) = ui_layer_backdrop_name(targets.prefix, plan) {
-        let draw = SurfaceDraw {
-            index,
-            behind: true,
-        };
+        let draw = SurfaceDraw { index, behind: true };
         add_surface_pass(targets, graph, plans, layers, entry, draw, backdrop);
     }
     let surface = ui_layer_surface_name(targets.prefix, plan.layer);
@@ -158,12 +155,7 @@ fn add_surface_pass(
     });
 }
 
-fn add_ui_filter_passes(
-    targets: LayerTargets,
-    graph: &mut RenderGraph,
-    plans: &Arc<Vec<UiLayerPlan>>,
-    index: usize,
-) {
+fn add_ui_filter_passes(targets: LayerTargets, graph: &mut RenderGraph, plans: &Arc<Vec<UiLayerPlan>>, index: usize) {
     let plan = &plans[index];
     for stage in 0..plan.passes.len() {
         let from = ui_layer_filter_name(targets.prefix, plan, stage);
@@ -225,13 +217,8 @@ fn draw_ui_layer(
     let base = plan.view_matrix();
     let [x, y, width, height] = plan.surface_rect();
     let steps = super::backdrop::source_steps(&draw_list.layers, plans, plan, entry, draw.behind);
-    let parent_clip = ui_layer_plan(plans, plan.parent)
-        .map_or(crate::ClipId::ROOT, |(_, parent)| parent.boundary_clip);
-    let clip_stop = if draw.behind {
-        parent_clip
-    } else {
-        plan.boundary_clip
-    };
+    let parent_clip = ui_layer_plan(plans, plan.parent).map_or(crate::ClipId::ROOT, |(_, parent)| parent.boundary_clip);
+    let clip_stop = if draw.behind { parent_clip } else { plan.boundary_clip };
     let batches = if draw.behind {
         entry.batch_start..draw_list.layers.batches(plan.layer).start
     } else {
@@ -246,25 +233,11 @@ fn draw_ui_layer(
     pass.set_pipeline(&pipeline_res.stencil.layer_clear);
     pass.draw(0..6, 0..1);
     if draw.behind && plan.parent == UiLayerId::ROOT {
-        super::backdrop::capture_root(
-            pass,
-            res,
-            pipeline_res,
-            &gpu_buffers,
-            root_target,
-            entry,
-            plan,
-        );
+        super::backdrop::capture_root(pass, res, pipeline_res, &gpu_buffers, root_target, entry, plan);
     }
 
     gpu_buffers.record_view_matrix_at(pass, plan.view_base, &base);
-    record_transform_views(
-        pass,
-        &gpu_buffers,
-        &draw_list.batches[batches],
-        plan.view_base,
-        &base,
-    );
+    record_transform_views(pass, &gpu_buffers, &draw_list.batches[batches], plan.view_base, &base);
 
     for step in steps {
         match step {
@@ -356,8 +329,7 @@ fn draw_ui_layer_filter(
             None,
         ),
         UiEffectPass::Color(effect) => {
-            let mut uniform =
-                UiCompositeUniform::new([0.0; 16], [0.0; 4], plan.content, plan.surface, effect);
+            let mut uniform = UiCompositeUniform::new([0.0; 16], [0.0; 4], plan.content, plan.surface, effect);
             // The pass covers the whole surface, not only the layer's corner.
             let surface = [
                 plan.surface.0 as f32 / plan.raster_scale[0],
@@ -368,22 +340,13 @@ fn draw_ui_layer_filter(
         }
         // The shadow's coverage is the stage just written, so it goes where a
         // mask would; what lands on top is the stage before the blur.
-        UiEffectPass::Shadow {
-            offset,
-            color,
-            source,
-        } => {
-            let Some(under) =
-                graph_texture_view(res, &ui_layer_filter_name(targets.prefix, plan, *source))
-            else {
+        UiEffectPass::Shadow { offset, color, source } => {
+            let Some(under) = graph_texture_view(res, &ui_layer_filter_name(targets.prefix, plan, *source)) else {
                 return;
             };
             let coverage = view;
             view = under;
-            let offset = [
-                offset[0] * plan.raster_scale[0],
-                offset[1] * plan.raster_scale[1],
-            ];
+            let offset = [offset[0] * plan.raster_scale[0], offset[1] * plan.raster_scale[1]];
             (
                 UiCompositeUniform::shadow(plan.content, plan.surface, offset, *color),
                 &pipeline_res.layer.shadow,
@@ -393,8 +356,7 @@ fn draw_ui_layer_filter(
     };
     let pass = ctx.pass();
     gpu_buffers.record_composite_at(pass, slot, &uniform);
-    let Some(bind_group) = gpu_buffers.composite_bind_group(res.gpu, pipeline_res, slot, view, aux)
-    else {
+    let Some(bind_group) = gpu_buffers.composite_bind_group(res.gpu, pipeline_res, slot, view, aux) else {
         return;
     };
     pass.set_pipeline(pipeline);
@@ -490,29 +452,20 @@ pub(super) fn composite_ui_layer(
         CompositeTarget::Depth { .. } => None,
     };
     let slot = plan.uniform_base;
-    let mut uniform = UiCompositeUniform::new(
-        *base,
-        plan.bounds,
-        plan.content,
-        plan.surface,
-        &plan.composite,
-    );
+    let mut uniform = UiCompositeUniform::new(*base, plan.bounds, plan.content, plan.surface, &plan.composite);
     let extent = [plan.bounds[2], plan.bounds[3]];
     let mask = mask_view(gpu_buffers, &plan.composite, &mut uniform, plan, extent);
     gpu_buffers.record_composite_at(pass, slot, &uniform);
     // The backdrop is bound where a mask would be: a layer whose blend reads
     // one runs its mask as a pass of its own.
-    let Some(bind_group) =
-        gpu_buffers.composite_bind_group(res.gpu, pipeline_res, slot, view, backdrop.or(mask))
+    let Some(bind_group) = gpu_buffers.composite_bind_group(res.gpu, pipeline_res, slot, view, backdrop.or(mask))
     else {
         return;
     };
     let flavours = pipeline_res.composite.for_blend(plan.composite.blend);
     pass.set_pipeline(match attachment {
         CompositeTarget::Stencil { .. } => &flavours.stencil,
-        CompositeTarget::Depth {
-            attached: false, ..
-        } => &flavours.plain,
+        CompositeTarget::Depth { attached: false, .. } => &flavours.plain,
         CompositeTarget::Depth {
             test: true,
             attached: true,
@@ -567,12 +520,7 @@ fn projected_clip_scissor(
         return None;
     }
     let matrix = Mat4::from_cols_array(base);
-    let corners = [
-        [x, y],
-        [x + width, y],
-        [x, y + height],
-        [x + width, y + height],
-    ];
+    let corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]];
     let mut min = [f32::INFINITY; 2];
     let mut max = [f32::NEG_INFINITY; 2];
     for [x, y] in corners {
@@ -589,13 +537,7 @@ fn projected_clip_scissor(
             max[axis] = max[axis].max(pixel[axis]);
         }
     }
-    super::scissor::clamp_float_rect_to_render_target(
-        min[0],
-        min[1],
-        max[0] - min[0],
-        max[1] - min[1],
-        Some(viewport),
-    )
+    super::scissor::clamp_float_rect_to_render_target(min[0], min[1], max[0] - min[0], max[1] - min[1], Some(viewport))
 }
 
 /// The texture the render graph is holding under `name`, if it has one.

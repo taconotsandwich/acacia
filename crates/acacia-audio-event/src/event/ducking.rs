@@ -4,9 +4,7 @@ use acacia_audio_mixer::event::ducking::DuckEnvelope;
 
 impl EventInstance {
     pub(super) fn ducking_envelope(&self, sample: u64) -> DuckEnvelope {
-        self.ducking
-            .envelope
-            .combine(self.inherited.ducking, sample)
+        self.ducking.envelope.combine(self.inherited.ducking, sample)
     }
 }
 

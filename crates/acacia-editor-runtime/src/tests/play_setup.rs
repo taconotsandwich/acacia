@@ -57,14 +57,10 @@ fn a_play_setup_that_fails_stops_the_entry() {
     std::fs::write(project.path().join(REFUSE), "").unwrap();
     let mut backend = RuntimePlayBackend::new(&[]);
 
-    let error = backend
-        .enter(&two_root_world(), project.path())
-        .unwrap_err();
+    let error = backend.enter(&two_root_world(), project.path()).unwrap_err();
 
     assert!(
-        error
-            .to_string()
-            .contains("the fixture setup refuses this project"),
+        error.to_string().contains("the fixture setup refuses this project"),
         "{error}"
     );
     assert!(!backend.is_active());

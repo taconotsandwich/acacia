@@ -5,10 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use acacia_core::AssetId;
 use acacia_ecs::World;
-use acacia_render::{
-    CameraRenderers, FrameTargetDescriptor, RenderFeature, RenderGraph, RenderPipeline,
-    Renderer3DId,
-};
+use acacia_render::{CameraRenderers, FrameTargetDescriptor, RenderFeature, RenderGraph, RenderPipeline, Renderer3DId};
 use acacia_render3d::Projection;
 
 use super::*;
@@ -68,9 +65,7 @@ fn each_camera_job_carries_the_renderer_its_camera_names() {
     let renderers = camera_render_jobs(&world)
         .into_iter()
         .map(|job| {
-            let output = job
-                .settings
-                .render_output(Some(job.entity), job.is_main, None);
+            let output = job.settings.render_output(Some(job.entity), job.is_main, None);
             (job.entity, output.renderer)
         })
         .collect::<Vec<_>>();
@@ -155,8 +150,5 @@ fn render3d_pipeline_builds_each_camera_with_its_renderer() {
 
     // A camera naming a renderer the build did not bake falls back to the
     // project default rather than drawing nothing.
-    assert_eq!(
-        *log.lock().unwrap(),
-        ["project default", "named", "project default"]
-    );
+    assert_eq!(*log.lock().unwrap(), ["project default", "named", "project default"]);
 }

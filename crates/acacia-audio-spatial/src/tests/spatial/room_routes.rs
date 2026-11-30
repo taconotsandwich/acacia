@@ -37,10 +37,7 @@ fn door(name: &str, front: &str, back: &str, at: Vec3) -> AudioPortal {
 
 fn graph(rooms: &[AudioRoom], portals: &[AudioPortal]) -> RoomGraph {
     let rooms: Vec<_> = rooms.iter().map(|room| (room, room.bounds)).collect();
-    let portals: Vec<_> = portals
-        .iter()
-        .map(|portal| (portal, portal.bounds))
-        .collect();
+    let portals: Vec<_> = portals.iter().map(|portal| (portal, portal.bounds)).collect();
     RoomGraph::new(&rooms, &portals)
 }
 
@@ -167,12 +164,7 @@ fn the_leg_to_the_listener_counts_in_choosing_a_door() {
     let graph = graph(
         &[room("Hall", HALL), room("Cellar", CELLAR)],
         &[
-            door(
-                "Near the source",
-                "Hall",
-                "Cellar",
-                Vec3::new(1.0, 0.0, 0.0),
-            ),
+            door("Near the source", "Hall", "Cellar", Vec3::new(1.0, 0.0, 0.0)),
             door("Between them", "Hall", "Cellar", Vec3::new(0.0, 5.0, 0.0)),
         ],
     );
@@ -193,11 +185,7 @@ fn a_chain_of_portals_adds_its_lengths_and_turns() {
         ..door("Second", "Kitchen", "Cellar", Vec3::new(5.0, 5.0, 0.0))
     };
     let graph = graph(
-        &[
-            room("Hall", HALL),
-            room("Kitchen", KITCHEN),
-            room("Cellar", CELLAR),
-        ],
+        &[room("Hall", HALL), room("Kitchen", KITCHEN), room("Cellar", CELLAR)],
         &[first, second],
     );
     let route = route(&graph, HALL, CELLAR);
@@ -212,11 +200,7 @@ fn a_chain_of_portals_adds_its_lengths_and_turns() {
 #[test]
 fn turns_beyond_half_a_circle_hold_at_180_degrees() {
     let graph = graph(
-        &[
-            room("Hall", HALL),
-            room("Kitchen", KITCHEN),
-            room("Cellar", CELLAR),
-        ],
+        &[room("Hall", HALL), room("Kitchen", KITCHEN), room("Cellar", CELLAR)],
         &[
             door("First", "Hall", "Kitchen", Vec3::new(5.0, -1.0, 0.0)),
             door("Second", "Kitchen", "Cellar", Vec3::new(-1.0, 1.0, 0.0)),
@@ -231,11 +215,7 @@ fn turns_beyond_half_a_circle_hold_at_180_degrees() {
 
 fn chain() -> RoomGraph {
     graph(
-        &[
-            room("Hall", HALL),
-            room("Kitchen", KITCHEN),
-            room("Cellar", CELLAR),
-        ],
+        &[room("Hall", HALL), room("Kitchen", KITCHEN), room("Cellar", CELLAR)],
         &[
             door("First", "Hall", "Kitchen", Vec3::new(5.0, 0.0, 0.0)),
             door("Second", "Kitchen", "Cellar", Vec3::new(5.0, 5.0, 0.0)),
@@ -266,11 +246,7 @@ fn max_portals_limits_the_chain() {
 fn a_shorter_chain_past_the_limit_gives_way_to_a_longer_route_within_it() {
     let far_door = door("Far", "Hall", "Cellar", Vec3::new(-20.0, 5.0, 0.0));
     let graph = graph(
-        &[
-            room("Hall", HALL),
-            room("Kitchen", KITCHEN),
-            room("Cellar", CELLAR),
-        ],
+        &[room("Hall", HALL), room("Kitchen", KITCHEN), room("Cellar", CELLAR)],
         &[
             door("First", "Hall", "Kitchen", Vec3::new(5.0, 0.0, 0.0)),
             door("Second", "Kitchen", "Cellar", Vec3::new(5.0, 5.0, 0.0)),
@@ -327,16 +303,10 @@ fn the_curve_shape_bends_between_points_and_keeps_them() {
         let settings = settings(shape);
         assert_eq!(settings.obstruction(0.0), 0.2);
         assert_eq!(settings.obstruction(100.0), 0.8);
-        near(
-            settings.obstruction(25.0),
-            0.2 + 0.6 * shape.sample(0.25) as f32,
-        );
+        near(settings.obstruction(25.0), 0.2 + 0.6 * shape.sample(0.25) as f32);
     }
     near(settings(CurveShape::Constant).obstruction(99.0), 0.2);
-    assert!(
-        settings(CurveShape::Log).obstruction(50.0)
-            > settings(CurveShape::Exponential).obstruction(50.0)
-    );
+    assert!(settings(CurveShape::Log).obstruction(50.0) > settings(CurveShape::Exponential).obstruction(50.0));
 }
 
 fn at(position: Vec3) -> AudioListener {
@@ -383,12 +353,7 @@ fn nearest_selection_measures_along_the_route() {
     listeners.set(0, Some(at(other_side))).unwrap();
     listeners.set(1, Some(at(same_room))).unwrap();
     let selection = ListenerSelection::default();
-    let paths = graph.paths(
-        source,
-        &listeners,
-        selection,
-        &AudioDiffractionSettings::default(),
-    );
+    let paths = graph.paths(source, &listeners, selection, &AudioDiffractionSettings::default());
     let chosen: Vec<_> = paths
         .listeners(&listeners)
         .unwrap()

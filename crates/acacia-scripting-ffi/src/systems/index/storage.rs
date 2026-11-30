@@ -42,11 +42,9 @@ impl ScriptDispatchIndex {
             index.rebuild_count = 1;
             return index;
         };
-        let mut index =
-            Self::empty_with_store_revisions(type_map.dispatch_revision(), store.revisions());
+        let mut index = Self::empty_with_store_revisions(type_map.dispatch_revision(), store.revisions());
         for (entity, script_type_id, stored) in store.iter() {
-            let Some(registration_index) = type_map.dispatch_registration_index(script_type_id)
-            else {
+            let Some(registration_index) = type_map.dispatch_registration_index(script_type_id) else {
                 continue;
             };
             let slot = stored.slot();
@@ -58,10 +56,7 @@ impl ScriptDispatchIndex {
                 registration_index,
                 sequence: stored.insertion_sequence(),
             };
-            let key = DispatchIndexKey {
-                entity,
-                script_type_id,
-            };
+            let key = DispatchIndexKey { entity, script_type_id };
             let active_in_hierarchy = world.is_active_in_hierarchy(entity);
             index.entries.push(DispatchEntry {
                 sort_key,
@@ -70,10 +65,7 @@ impl ScriptDispatchIndex {
                     attachment_identity: stored.attachment_identity(),
                     gc_handle: slot.gc_handle,
                     entity_bits: slot.entity_bits,
-                    callback_mask: type_map
-                        .callback_mask(script_type_id)
-                        .unwrap_or(CallbackMask::ALL)
-                        .0,
+                    callback_mask: type_map.callback_mask(script_type_id).unwrap_or(CallbackMask::ALL).0,
                     enabled: u8::from(acacia_scripting_core::managed_component::is_enabled(
                         world,
                         entity,

@@ -8,11 +8,7 @@ use quote::{format_ident, quote};
 use crate::Args;
 use crate::asset::{Action, Layouts, Map, ValueKind, read_maps};
 
-pub(crate) fn expand(
-    source_file: Option<PathBuf>,
-    args: &Args,
-    item: &syn::ItemStruct,
-) -> syn::Result<TokenStream> {
+pub(crate) fn expand(source_file: Option<PathBuf>, args: &Args, item: &syn::ItemStruct) -> syn::Result<TokenStream> {
     if !matches!(item.fields, syn::Fields::Unit) || !item.generics.params.is_empty() {
         return Err(syn::Error::new_spanned(
             item,
@@ -23,17 +19,15 @@ pub(crate) fn expand(
     let dir = source_file
         .as_deref()
         .and_then(Path::parent)
-        .ok_or_else(|| {
-            asset_error("#[controls] needs the file it is in, to find the asset".into())
-        })?;
+        .ok_or_else(|| asset_error("#[controls] needs the file it is in, to find the asset".into()))?;
     let mut layouts = Layouts::builtin();
     let mut tracked = Vec::new();
     for layout in &args.layouts {
         let path = dir.join(layout.value());
         let source = read(&path).map_err(|error| syn::Error::new(layout.span(), error))?;
-        layouts.add(&source).map_err(|error| {
-            syn::Error::new(layout.span(), format!("{}: {error}", layout.value()))
-        })?;
+        layouts
+            .add(&source)
+            .map_err(|error| syn::Error::new(layout.span(), format!("{}: {error}", layout.value())))?;
         tracked.push(path);
     }
     let asset = dir.join(args.asset.value());
@@ -76,8 +70,7 @@ pub(crate) fn expand(
 }
 
 fn read(path: &Path) -> Result<String, String> {
-    std::fs::read_to_string(path)
-        .map_err(|error| format!("cannot read {}: {error}", path.display()))
+    std::fs::read_to_string(path).map_err(|error| format!("cannot read {}: {error}", path.display()))
 }
 
 /// The map's constant on the controls struct, and its handle and frame
@@ -92,10 +85,7 @@ fn map_items(module: &syn::Ident, map: &Map) -> syn::Result<(TokenStream, TokenS
         .collect::<syn::Result<Vec<_>>>()?;
     let handles = map.actions.iter().map(|action| handle_type(action.value));
     let ids = map.actions.iter().map(|action| action.id);
-    let paths = map
-        .actions
-        .iter()
-        .map(|action| format!("{}/{}", map.name, action.name));
+    let paths = map.actions.iter().map(|action| format!("{}/{}", map.name, action.name));
     let map_id = map.id;
     let map_name = &map.name;
     let constant = quote! {
@@ -121,29 +111,14 @@ fn map_items(module: &syn::Ident, map: &Map) -> syn::Result<(TokenStream, TokenS
 }
 
 /// The map's frame at a fixed step: none when an action is untyped.
-fn frame_items(
-    map: &Map,
-    map_type: &syn::Ident,
-    fields: &[syn::Ident],
-) -> syn::Result<TokenStream> {
-    if map
-        .actions
-        .iter()
-        .any(|action| action.value == ValueKind::Untyped)
-    {
+fn frame_items(map: &Map, map_type: &syn::Ident, fields: &[syn::Ident]) -> syn::Result<TokenStream> {
+    if map.actions.iter().any(|action| action.value == ValueKind::Untyped) {
         return Ok(TokenStream::new());
     }
-    if let Some(action) = map
-        .actions
-        .iter()
-        .find(|action| snake_case(&action.name) == "tick")
-    {
+    if let Some(action) = map.actions.iter().find(|action| snake_case(&action.name) == "tick") {
         return Err(syn::Error::new(
             Span::call_site(),
-            format!(
-                "action {}/{} would hide the frame's tick",
-                map.name, action.name
-            ),
+            format!("action {}/{} would hide the frame's tick", map.name, action.name),
         ));
     }
     let frame = format_ident!("{}Frame", map_type);
@@ -219,21 +194,13 @@ fn snake_case(name: &str) -> String {
 
 /// A Rust identifier for an asset name, raw when the name is a keyword.
 fn ident(name: &str) -> syn::Result<syn::Ident> {
-    let error = || {
-        syn::Error::new(
-            Span::call_site(),
-            format!("{name} is not a Rust identifier"),
-        )
-    };
+    let error = || syn::Error::new(Span::call_site(), format!("{name} is not a Rust identifier"));
     let mut chars = name.chars();
-    let valid = chars
-        .next()
-        .is_some_and(|first| first.is_ascii_alphabetic())
+    let valid = chars.next().is_some_and(|first| first.is_ascii_alphabetic())
         && chars.all(|letter| letter.is_ascii_alphanumeric() || letter == '_');
     if !valid || matches!(name, "self" | "super" | "crate" | "Self") {
         return Err(error());
     }
     // A keyword such as `move` becomes `r#move`.
-    Ok(syn::parse_str::<syn::Ident>(name)
-        .unwrap_or_else(|_| syn::Ident::new_raw(name, Span::call_site())))
+    Ok(syn::parse_str::<syn::Ident>(name).unwrap_or_else(|_| syn::Ident::new_raw(name, Span::call_site())))
 }

@@ -31,11 +31,7 @@ pub struct CurvePoint<I> {
 
 impl<I> CurvePoint<I> {
     pub fn new(x: f64, y: f64, interpolation: I) -> Self {
-        Self {
-            x,
-            y,
-            interpolation,
-        }
+        Self { x, y, interpolation }
     }
 }
 
@@ -71,14 +67,9 @@ impl CurveAxis {
     fn check(&self, name: &str) -> Result<(), String> {
         let [low, high] = self.range;
         if !low.is_finite() || !high.is_finite() || low >= high {
-            return Err(format!(
-                "The curve's {name} range must be finite and rising"
-            ));
+            return Err(format!("The curve's {name} range must be finite and rising"));
         }
-        if self
-            .snap
-            .is_some_and(|step| !step.is_finite() || step <= 0.0)
-        {
+        if self.snap.is_some_and(|step| !step.is_finite() || step <= 0.0) {
             return Err(format!("The curve's {name} snap step must be positive"));
         }
         Ok(())
@@ -89,9 +80,7 @@ impl CurveAxis {
     }
 
     fn snapped(&self, value: f64) -> f64 {
-        let value = self
-            .snap
-            .map_or(value, |step| (value / step).round() * step);
+        let value = self.snap.map_or(value, |step| (value / step).round() * step);
         self.clamped(value)
     }
 }
@@ -187,10 +176,7 @@ impl CurveView {
     /// Where a domain position lands on the surface. Values rise upward.
     pub fn to_pixel(&self, x: f64, y: f64) -> [f32; 2] {
         let [scale_x, scale_y] = self.scale();
-        [
-            ((x - self.x[0]) * scale_x) as f32,
-            ((self.y[1] - y) * scale_y) as f32,
-        ]
+        [((x - self.x[0]) * scale_x) as f32, ((self.y[1] - y) * scale_y) as f32]
     }
 
     fn contains(&self, x: f64, y: f64) -> bool {

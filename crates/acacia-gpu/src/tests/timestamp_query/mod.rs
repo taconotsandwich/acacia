@@ -9,10 +9,7 @@ fn completed_readback_preserves_query_range_submission_and_counter_width() {
     let pool = TimestampQueryPool::new(&fixture.gpu, 3).unwrap();
     let submission = fixture.submit(&pool, 4);
     let writes = fixture.raw.writes(submission);
-    assert_eq!(
-        writes.iter().map(|(_, index)| *index).collect::<Vec<_>>(),
-        [0, 1, 2, 3]
-    );
+    assert_eq!(writes.iter().map(|(_, index)| *index).collect::<Vec<_>>(), [0, 1, 2, 3]);
     assert_eq!(fixture.raw.state().queries[0].1.count, 6);
     fixture.raw.respond(submission, Ok(None));
     let expected = TimestampResults {
@@ -21,11 +18,7 @@ fn completed_readback_preserves_query_range_submission_and_counter_width() {
     };
     fixture.raw.respond(submission, Ok(Some(expected.clone())));
 
-    assert!(
-        pool.read_completed(&fixture.gpu, 4, submission)
-            .unwrap()
-            .is_none()
-    );
+    assert!(pool.read_completed(&fixture.gpu, 4, submission).unwrap().is_none());
     assert_eq!(
         pool.read_completed(&fixture.gpu, 4, submission).unwrap(),
         Some(expected)
@@ -78,10 +71,7 @@ fn unavailable_features_period_or_capacity_do_not_allocate_queries() {
     assert!(TimestampQueryPool::new(&fixture.gpu, 0).is_none());
     assert!(TimestampQueryPool::new(&fixture.gpu, u32::MAX).is_none());
     assert!(fixture.raw.state().queries.is_empty());
-    assert_eq!(
-        TimestampQueryPool::timestamp_period_ns(&fixture.gpu),
-        Some(2.0)
-    );
+    assert_eq!(TimestampQueryPool::timestamp_period_ns(&fixture.gpu), Some(2.0));
 }
 
 #[test]

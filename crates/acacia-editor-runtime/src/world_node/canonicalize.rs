@@ -6,8 +6,8 @@ use acacia_asset::{ImportTarget, ProjectNodeInstanceSourceResolver, ResolvedNode
 use acacia_editor_play::{PlayError, PlayLog, PlayLogLevel};
 use acacia_node::file::{component_storage_key, encode_component_payload};
 use acacia_node::{
-    InstanceRootMeta, NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver,
-    ScriptSchemas, expand_all_instances_with_schemas,
+    InstanceRootMeta, NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver, ScriptSchemas,
+    expand_all_instances_with_schemas,
 };
 use acacia_script_fields::ScriptReferenceFieldRegistry;
 use acacia_script_fields::field_map::FieldMapResource;
@@ -26,9 +26,7 @@ pub(crate) fn expand_project_instances(
     project_root: &Path,
 ) -> Result<(NodeFile, Vec<InstanceRootMeta>), PlayError> {
     let mut resolver = ProjectRegistryResolver::open(project_root, ImportTarget::default())
-        .map_err(|error| {
-            PlayError::backend(format!("project import store load failed: {error}"))
-        })?;
+        .map_err(|error| PlayError::backend(format!("project import store load failed: {error}")))?;
     let schemas = ScriptSchemas {
         field_map,
         script_fields,
@@ -61,8 +59,7 @@ pub(crate) fn canonicalize_file(
     project_root: &Path,
 ) -> Result<(NodeFile, Vec<PlayLog>), PlayError> {
     let mut logs = Vec::new();
-    let (mut out, instance_metas) =
-        expand_project_instances(node_file, field_map, script_fields, project_root)?;
+    let (mut out, instance_metas) = expand_project_instances(node_file, field_map, script_fields, project_root)?;
     for meta in instance_metas {
         for warning in meta.warnings {
             logs.push(PlayLog::new(PlayLogLevel::Warn, warning, "play"));
@@ -81,20 +78,16 @@ pub(crate) fn canonicalize_file(
                     .and_then(|key| registry.get_by_descriptor_key(&key))
             });
             match descriptor {
-                Some(descriptor) => {
-                    match encode_component_payload(&descriptor.component_descriptor, value.clone())
-                    {
-                        Ok(payload) => {
-                            canonical
-                                .insert(component_storage_key(descriptor.descriptor.id), payload);
-                        }
-                        Err(err) => logs.push(PlayLog::new(
-                            PlayLogLevel::Warn,
-                            format!("Skipped component '{name}' on '{}': {err}", node.name),
-                            "play",
-                        )),
+                Some(descriptor) => match encode_component_payload(&descriptor.component_descriptor, value.clone()) {
+                    Ok(payload) => {
+                        canonical.insert(component_storage_key(descriptor.descriptor.id), payload);
                     }
-                }
+                    Err(err) => logs.push(PlayLog::new(
+                        PlayLogLevel::Warn,
+                        format!("Skipped component '{name}' on '{}': {err}", node.name),
+                        "play",
+                    )),
+                },
                 None => logs.push(PlayLog::new(
                     PlayLogLevel::Warn,
                     format!(
@@ -110,10 +103,7 @@ pub(crate) fn canonicalize_file(
         if !keep_scripts && !node.scripts.is_empty() {
             logs.push(PlayLog::new(
                 PlayLogLevel::Warn,
-                format!(
-                    "Scripts on '{}' are not executed in this preview.",
-                    node.name
-                ),
+                format!("Scripts on '{}' are not executed in this preview.", node.name),
                 "play",
             ));
             node.scripts = acacia_binary::Table::new();
@@ -144,20 +134,12 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
         if let Some(existing) = self.cache.get(source_path) {
             return Ok(existing.clone());
         }
-        let source = self
-            .source_resolver
-            .resolve(source_path)
-            .map_err(NodeError::Io)?;
+        let source = self.source_resolver.resolve(source_path).map_err(NodeError::Io)?;
         let node_file = match source {
-            ResolvedNodeInstanceSource::AuthoredToml(source) => {
-                acacia_node::parse_node_file(&source)?
-            }
-            ResolvedNodeInstanceSource::ImportedPacked(bytes) => {
-                acacia_node::binary::read_binary(&bytes)?
-            }
+            ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source)?,
+            ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read_binary(&bytes)?,
         };
-        self.cache
-            .insert(source_path.to_string(), node_file.clone());
+        self.cache.insert(source_path.to_string(), node_file.clone());
         Ok(node_file)
     }
 }

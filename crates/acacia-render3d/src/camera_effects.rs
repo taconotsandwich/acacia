@@ -10,9 +10,7 @@ use acacia_node::node_component::group_key;
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeError};
 
 /// A set of lens effects, stored as bit flags.
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
-)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "u8", into = "u8")]
 pub struct CameraEffects(u8);
 
@@ -89,19 +87,16 @@ impl DescriptorFieldGroup for CameraEffects {
     type Value = Self;
 
     fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
-        [
-            ("DepthOfField", "Depth Of Field"),
-            ("MotionBlur", "Motion Blur"),
-        ]
-        .into_iter()
-        .map(|(suffix, _label)| {
-            desc::field_descriptor!(
-                format!("{field}{suffix}"),
-                format!("{_display} {_label}"),
-                desc::FieldType::Bool
-            )
-        })
-        .collect()
+        [("DepthOfField", "Depth Of Field"), ("MotionBlur", "Motion Blur")]
+            .into_iter()
+            .map(|(suffix, _label)| {
+                desc::field_descriptor!(
+                    format!("{field}{suffix}"),
+                    format!("{_display} {_label}"),
+                    desc::FieldType::Bool
+                )
+            })
+            .collect()
     }
 
     fn encode_group(value: &Self, field: &str, table: &mut Table) {
@@ -109,10 +104,7 @@ impl DescriptorFieldGroup for CameraEffects {
             ("DepthOfField", Self::DEPTH_OF_FIELD),
             ("MotionBlur", Self::MOTION_BLUR),
         ] {
-            table.insert(
-                format!("{field}{suffix}"),
-                value.contains(flag).encode_field(),
-            );
+            table.insert(format!("{field}{suffix}"), value.contains(flag).encode_field());
         }
     }
 
@@ -122,10 +114,7 @@ impl DescriptorFieldGroup for CameraEffects {
             ("DepthOfField", Self::DEPTH_OF_FIELD),
             ("MotionBlur", Self::MOTION_BLUR),
         ] {
-            effects.set(
-                flag,
-                group_key(component, &format!("{field}{suffix}"), table, false)?,
-            );
+            effects.set(flag, group_key(component, &format!("{field}{suffix}"), table, false)?);
         }
         Ok(effects)
     }

@@ -162,10 +162,7 @@ fn agent_paths_against_registered_tiled_navmesh() {
     tick(&mut app, 1);
 
     let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
-    assert!(
-        !agent.path().is_empty(),
-        "agent should have a path after tick"
-    );
+    assert!(!agent.path().is_empty(), "agent should have a path after tick");
     // The agent must have observed the tiled mesh's generation -- non-zero
     // when a tiled mesh was used.
     assert_eq!(
@@ -201,10 +198,7 @@ fn tile_unload_during_traversal_invalidates_cached_path() {
     tick(&mut app, 1);
     let observed_before = {
         let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
-        assert!(
-            !agent.path().is_empty(),
-            "agent should have a path before any unload"
-        );
+        assert!(!agent.path().is_empty(), "agent should have a path before any unload");
         agent.last_tiled_generation()
     };
     assert!(observed_before > 0);
@@ -310,28 +304,16 @@ fn mixed_registry_routes_per_agent_type() {
 
     tick(&mut app, 1);
 
-    let single_agent = app
-        .world
-        .get_component::<NavMeshAgent3D>(single_entity)
-        .unwrap();
-    assert!(
-        !single_agent.path().is_empty(),
-        "single-mesh agent should have a path"
-    );
+    let single_agent = app.world.get_component::<NavMeshAgent3D>(single_entity).unwrap();
+    assert!(!single_agent.path().is_empty(), "single-mesh agent should have a path");
     assert_eq!(
         single_agent.last_tiled_generation(),
         0,
         "single-mesh agent must NOT observe a tiled generation (none registered for type 0)"
     );
 
-    let tiled_agent = app
-        .world
-        .get_component::<NavMeshAgent3D>(tiled_entity)
-        .unwrap();
-    assert!(
-        !tiled_agent.path().is_empty(),
-        "tiled agent should have a path"
-    );
+    let tiled_agent = app.world.get_component::<NavMeshAgent3D>(tiled_entity).unwrap();
+    assert!(!tiled_agent.path().is_empty(), "tiled agent should have a path");
     assert!(
         tiled_agent.last_tiled_generation() > 0,
         "tiled agent must observe the registered tiled generation"
@@ -373,10 +355,7 @@ fn register_then_unregister_tiled_falls_back_to_single_mesh() {
         assert!(nav.unregister_tiled_navmesh(0).is_some());
     }
     {
-        let agent = app
-            .world
-            .get_component_mut::<NavMeshAgent3D>(entity)
-            .unwrap();
+        let agent = app.world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();
         agent.set_destination(Vec3::new(15.0, 0.0, 15.0));
     }
 

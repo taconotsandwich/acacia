@@ -21,8 +21,7 @@ use core::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 
 use acacia_ecs::{
-    ActivityPolicyKind, Children, Component, ComponentTypeId, Disabled, Entity, Name, Parent,
-    World, WorldAccess,
+    ActivityPolicyKind, Children, Component, ComponentTypeId, Disabled, Entity, Name, Parent, World, WorldAccess,
 };
 use acacia_scripting_core::script_commands;
 
@@ -84,9 +83,7 @@ fn register_script<T: Default + Clone + Send + Sync + 'static>(
 ) -> ComponentTypeId {
     let records = [record::<T>(name)];
     let mut registry = NativeScriptRegistry::new();
-    registry
-        .register_records(&records, None)
-        .expect("records register");
+    registry.register_records(&records, None).expect("records register");
     register_script_components(world, &mut registry).expect("columns register");
     registry
         .get(ScriptTypeId::from_name(name))
@@ -95,12 +92,7 @@ fn register_script<T: Default + Clone + Send + Sync + 'static>(
         .unwrap()
 }
 
-fn attach_value<T: Send + Sync + 'static>(
-    world: &mut World,
-    entity: Entity,
-    cid: ComponentTypeId,
-    value: T,
-) {
+fn attach_value<T: Send + Sync + 'static>(world: &mut World, entity: Entity, cid: ComponentTypeId, value: T) {
     world
         .add_boxed_component_by_id(entity, cid, Box::new(value))
         .expect("insert must succeed");

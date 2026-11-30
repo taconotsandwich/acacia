@@ -142,8 +142,11 @@ fn a_waiting_group_keeps_commands_responsive_and_cancels_on_fade_stop() {
     assert!(render(&mut engine, 1).iter().all(|value| *value == 0.0));
     assert!(gate.cancelled());
     assert!(engine.active_voices.is_empty());
-    assert!(monitors.iter().all(|monitor| monitor.read().state
-        == acacia_audio_voice::voice::monitor::PlaybackState::Stopped));
+    assert!(
+        monitors
+            .iter()
+            .all(|monitor| monitor.read().state == acacia_audio_voice::voice::monitor::PlaybackState::Stopped)
+    );
     engine.drain_reclaims();
 }
 
@@ -262,15 +265,7 @@ fn a_decoder_priming_after_boundary_selection_does_not_skip_the_outgoing_fade() 
     producer.write_interleaved(&[0.5; 1_400]);
     engine.apply_transitions_at(16);
     assert_eq!(engine.active_voices.len(), 1);
-    assert_eq!(
-        engine
-            .active_voices
-            .get(&VoiceId(3))
-            .unwrap()
-            .seek_ramp
-            .target,
-        1.0
-    );
+    assert_eq!(engine.active_voices.get(&VoiceId(3)).unwrap().seek_ramp.target, 1.0);
     let output = render(&mut engine, 128);
     assert!(output[0] > 0.0);
     assert!(output[95 * 2].abs() < 1e-6);

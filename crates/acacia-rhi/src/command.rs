@@ -1,8 +1,8 @@
 use std::borrow::Cow;
 
 use crate::{
-    BindGroupHandle, BufferHandle, Color, ComputePipelineHandle, IndexFormat, Origin3d,
-    QuerySetHandle, RenderPipelineHandle, TextureAspect, TextureHandle, TextureViewHandle,
+    BindGroupHandle, BufferHandle, Color, ComputePipelineHandle, IndexFormat, Origin3d, QuerySetHandle,
+    RenderPipelineHandle, TextureAspect, TextureHandle, TextureViewHandle,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

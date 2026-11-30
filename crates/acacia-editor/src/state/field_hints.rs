@@ -62,10 +62,7 @@ impl FieldRange {
             FieldType::Array { element } => element.as_ref(),
             ty => ty,
         };
-        let whole = matches!(
-            ty,
-            FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64
-        );
+        let whole = matches!(ty, FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64);
         let number = whole || matches!(ty, FieldType::F32 | FieldType::F64);
         let bound = |name| {
             argument(field, "Range", name)?
@@ -97,11 +94,7 @@ impl FieldRange {
 /// `value` clamped into the `Range` of the field `path` ends at among
 /// `fields`, when that field is a ranged number or `path` names an element
 /// of a ranged array.
-pub(super) fn clamp_to_range(
-    fields: &[FieldDescriptor],
-    path: &[FieldPathSeg],
-    value: Value,
-) -> Value {
+pub(super) fn clamp_to_range(fields: &[FieldDescriptor], path: &[FieldPathSeg], value: Value) -> Value {
     match field_at(fields, path).and_then(FieldRange::of) {
         Some(range) => range.clamp(value),
         None => value,
@@ -110,10 +103,7 @@ pub(super) fn clamp_to_range(
 
 /// The field `path` ends at among `fields`: the last field it names, where
 /// an index steps into an array's elements.
-fn field_at<'a>(
-    fields: &'a [FieldDescriptor],
-    path: &[FieldPathSeg],
-) -> Option<&'a FieldDescriptor> {
+fn field_at<'a>(fields: &'a [FieldDescriptor], path: &[FieldPathSeg]) -> Option<&'a FieldDescriptor> {
     let (FieldPathSeg::Key(root), rest) = path.split_first()? else {
         return None;
     };
@@ -147,9 +137,7 @@ pub(crate) fn field_label(field: &FieldDescriptor) -> &str {
 
 /// `fields` in the order their rows show: by `InspectorOrder`, lowest first,
 /// a field without one at 0, and fields that tie in declaration order.
-pub(crate) fn ordered<'a>(
-    fields: impl IntoIterator<Item = &'a FieldDescriptor>,
-) -> Vec<&'a FieldDescriptor> {
+pub(crate) fn ordered<'a>(fields: impl IntoIterator<Item = &'a FieldDescriptor>) -> Vec<&'a FieldDescriptor> {
     let mut fields = fields.into_iter().collect::<Vec<_>>();
     fields.sort_by_key(|field| {
         argument(field, "InspectorOrder", "order")
@@ -205,19 +193,11 @@ fn map_foldouts(
             format!("{table}.{}", field.name)
         };
         if let FieldType::Table { fields: children } = &field.ty {
-            let children = ordered(
-                children
-                    .iter()
-                    .filter(|child| child.visibility.editor_visible),
-            );
+            let children = ordered(children.iter().filter(|child| child.visibility.editor_visible));
             map_foldouts(foldouts, &key, &path, &children);
         }
         foldouts.insert(key, path);
-        if field
-            .attributes
-            .iter()
-            .any(|attribute| attribute.name == "EndGroup")
-        {
+        if field.attributes.iter().any(|attribute| attribute.name == "EndGroup") {
             open = None;
         }
     }
@@ -229,11 +209,7 @@ pub(crate) fn foldout_key(section: &str, path: &[String]) -> String {
     format!("{section}/{}", path.join("/"))
 }
 
-fn argument<'a>(
-    field: &'a FieldDescriptor,
-    attribute: &str,
-    argument: &str,
-) -> Option<&'a serde_json::Value> {
+fn argument<'a>(field: &'a FieldDescriptor, attribute: &str, argument: &str) -> Option<&'a serde_json::Value> {
     field
         .attributes
         .iter()

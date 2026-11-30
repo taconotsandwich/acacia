@@ -8,15 +8,12 @@
 use std::collections::HashSet;
 
 use acacia_editor_protocol::routes::InspectionRoute;
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 use super::args::{component_type_arg, node_targets_arg, property_path_arg};
 use super::schema::{
-    attached_component_descriptors, component_descriptor, component_schema_value,
-    inspector_context_value, missing_component_manifest_response, property_reference_value,
-    property_value_for_field,
+    attached_component_descriptors, component_descriptor, component_schema_value, inspector_context_value,
+    missing_component_manifest_response, property_reference_value, property_value_for_field,
 };
 use super::script_values::{script_of, script_value};
 use super::scripts::node_scripts_value;
@@ -30,24 +27,15 @@ pub(in crate::host) fn answer(
 ) -> Option<EditorHostResponse> {
     Some(match route {
         InspectionRoute::InspectionInspectorInspect => inspect(snapshot, request),
-        InspectionRoute::InspectionInspectorGetComponentSchemas => {
-            component_schemas(snapshot, request)
-        }
-        InspectionRoute::InspectionInspectorGetAttachableComponents => {
-            attachable_components(snapshot, request)
-        }
-        InspectionRoute::InspectionInspectorGetAttachableScripts => {
-            attachable_scripts(snapshot, request)
-        }
+        InspectionRoute::InspectionInspectorGetComponentSchemas => component_schemas(snapshot, request),
+        InspectionRoute::InspectionInspectorGetAttachableComponents => attachable_components(snapshot, request),
+        InspectionRoute::InspectionInspectorGetAttachableScripts => attachable_scripts(snapshot, request),
         InspectionRoute::InspectionInspectorGetValue => inspector_get_value(snapshot, request),
         _ => return None,
     })
 }
 
-pub(in crate::host) fn inspect(
-    snapshot: &EditorPanelSnapshot,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+pub(in crate::host) fn inspect(snapshot: &EditorPanelSnapshot, request: &EditorHostRequest) -> EditorHostResponse {
     let targets = match node_targets_arg(request) {
         Ok(targets) => targets,
         Err(response) => return response,
@@ -63,13 +51,7 @@ pub(in crate::host) fn inspect(
         object([
             (
                 "nodes",
-                EditorHostValue::List(
-                    targets
-                        .iter()
-                        .cloned()
-                        .map(EditorHostValue::String)
-                        .collect(),
-                ),
+                EditorHostValue::List(targets.iter().cloned().map(EditorHostValue::String).collect()),
             ),
             ("components", EditorHostValue::List(Vec::new())),
         ])
@@ -77,10 +59,7 @@ pub(in crate::host) fn inspect(
     // Attached C# scripts live in a separate table from native components;
     // surface them so an agent can read back what AttachScript wrote.
     if let EditorHostValue::Object(ref mut fields) = context {
-        fields.insert(
-            "scripts".to_string(),
-            node_scripts_value(snapshot, &targets),
-        );
+        fields.insert("scripts".to_string(), node_scripts_value(snapshot, &targets));
     }
     EditorHostResponse::success(Some(context))
 }
@@ -153,10 +132,7 @@ pub(in crate::host) fn attachable_scripts(
 }
 
 fn missing_node_response(node_id: &str) -> EditorHostResponse {
-    EditorHostResponse::error(
-        EditorHostErrorKind::State,
-        format!("Node '{node_id}' was not found."),
-    )
+    EditorHostResponse::error(EditorHostErrorKind::State, format!("Node '{node_id}' was not found."))
 }
 
 /// Read one component property from the published snapshot.
@@ -200,10 +176,7 @@ pub(in crate::host) fn inspector_get_value(
         );
     };
     let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
-        return EditorHostResponse::error(
-            EditorHostErrorKind::State,
-            format!("Node '{entity}' was not found."),
-        );
+        return EditorHostResponse::error(EditorHostErrorKind::State, format!("Node '{entity}' was not found."));
     };
     let Some(table) = node
         .components
@@ -212,10 +185,7 @@ pub(in crate::host) fn inspector_get_value(
     else {
         return EditorHostResponse::error(
             EditorHostErrorKind::State,
-            format!(
-                "Component '{}' is not attached to node '{entity}'.",
-                descriptor.name
-            ),
+            format!("Component '{}' is not attached to node '{entity}'.", descriptor.name),
         );
     };
     if field.ty.contains_reference() {
@@ -224,10 +194,7 @@ pub(in crate::host) fn inspector_get_value(
     if path != root {
         return EditorHostResponse::error(
             EditorHostErrorKind::State,
-            format!(
-                "Component '{}' has no scalar field '{path}'.",
-                descriptor.name
-            ),
+            format!("Component '{}' has no scalar field '{path}'.", descriptor.name),
         );
     }
     EditorHostResponse::success(Some(property_value_for_field(
@@ -238,12 +205,7 @@ pub(in crate::host) fn inspector_get_value(
     )))
 }
 
-fn reference_value(
-    snapshot: &EditorPanelSnapshot,
-    entity: &str,
-    component: &str,
-    path: &str,
-) -> EditorHostResponse {
+fn reference_value(snapshot: &EditorPanelSnapshot, entity: &str, component: &str, path: &str) -> EditorHostResponse {
     let missing_role = || {
         EditorStateError::InvalidComponentInput {
             component: component.to_string(),

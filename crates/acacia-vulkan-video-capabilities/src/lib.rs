@@ -8,8 +8,8 @@
 
 use acacia_rhi::{BackendId, Fact, RhiError, RhiResult, VideoDecodeProfile};
 use acacia_vulkan_host::{
-    has_av1_video_decode_queue, has_extension, is_unsupported_video_profile_result,
-    query_av1_video_capabilities, video_queue_dependencies_available,
+    has_av1_video_decode_queue, has_extension, is_unsupported_video_profile_result, query_av1_video_capabilities,
+    video_queue_dependencies_available,
 };
 use ash::vk;
 
@@ -29,9 +29,7 @@ pub unsafe fn video_decode_profile_support(
 ) -> RhiResult<Fact<bool>> {
     let api_version = api_version.min(vk::API_VERSION_1_3);
     match profile {
-        VideoDecodeProfile::Av1Main8Bit420 => {
-            av1_video_decode_support(entry, instance, physical_device, api_version)
-        }
+        VideoDecodeProfile::Av1Main8Bit420 => av1_video_decode_support(entry, instance, physical_device, api_version),
     }
 }
 
@@ -60,19 +58,14 @@ fn av1_video_decode_support(
 
     // SAFETY: the physical device belongs to this live instance, per the
     // caller's contract.
-    profile_result(
-        unsafe { query_av1_video_capabilities(entry, instance, physical_device) }.map(|_| ()),
-    )
+    profile_result(unsafe { query_av1_video_capabilities(entry, instance, physical_device) }.map(|_| ()))
 }
 
 fn profile_result(result: Result<(), vk::Result>) -> RhiResult<Fact<bool>> {
     match result {
         Ok(()) => Ok(Fact::exact(true)),
         Err(result) if is_unsupported_video_profile_result(result) => Ok(Fact::exact(false)),
-        Err(result) => Err(backend_error(
-            "query Vulkan AV1 video decode capabilities",
-            result,
-        )),
+        Err(result) => Err(backend_error("query Vulkan AV1 video decode capabilities", result)),
     }
 }
 

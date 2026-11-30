@@ -16,8 +16,7 @@ fn admission_charges_both_ring_and_decoded_storage_before_allocating() {
     ));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory.set_limit(category, 128).unwrap();
-    let (producer, consumer) =
-        streaming_voice_with_capacity(1000, 2, 8, 8, None, Some(&memory)).unwrap();
+    let (producer, consumer) = streaming_voice_with_capacity(1000, 2, 8, 8, None, Some(&memory)).unwrap();
     assert_eq!(memory.usage(category).reserved_bytes, 128);
     drop(producer);
     assert_eq!(memory.usage(None).reserved_bytes, 128);
@@ -29,8 +28,7 @@ fn admission_charges_both_ring_and_decoded_storage_before_allocating() {
 fn replacement_charge_follows_the_storage_through_callback_handoff() {
     let memory = AudioMemory::default();
     memory.set_limit(None, 127).unwrap();
-    let (mut producer, consumer) =
-        streaming_voice_with_capacity(1000, 1, 8, 8, None, Some(&memory)).unwrap();
+    let (mut producer, consumer) = streaming_voice_with_capacity(1000, 1, 8, 8, None, Some(&memory)).unwrap();
     let mut source = consumer.claim();
     producer.write_interleaved(&[0.25; 8]);
     assert!(matches!(
@@ -62,8 +60,7 @@ fn replacement_charge_follows_the_storage_through_callback_handoff() {
 #[test]
 fn abandoned_preparation_and_unclaimed_replacement_release_their_own_storage() {
     let memory = AudioMemory::default();
-    let (mut producer, consumer) =
-        streaming_voice_with_capacity(1000, 1, 8, 8, None, Some(&memory)).unwrap();
+    let (mut producer, consumer) = streaming_voice_with_capacity(1000, 1, 8, 8, None, Some(&memory)).unwrap();
     let prepared = producer.prepare_buffer(16).unwrap();
     assert_eq!(memory.usage(None).reserved_bytes, 128);
     drop(prepared);

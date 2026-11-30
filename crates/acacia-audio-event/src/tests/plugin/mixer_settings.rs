@@ -10,10 +10,10 @@ use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::{
     config::AudioConfig, event::automation::Automation, event::automation::AutomationTarget,
-    event::bus_bindings::AudioBusBindings, event::concurrency::ConcurrencySettings,
-    event::ducking::ConcurrencyDucking, event::parameter::ParameterDefinition,
-    event::parameter::ParameterFlags, event::parameter::ParameterKind, schema::hdr::HdrConfig,
-    schema::hdr::HdrReleaseMode, schema::output::AudioObjectConfig, state::options::PlayOptions,
+    event::bus_bindings::AudioBusBindings, event::concurrency::ConcurrencySettings, event::ducking::ConcurrencyDucking,
+    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
+    schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, schema::output::AudioObjectConfig,
+    state::options::PlayOptions,
 };
 use acacia_audio_mixer::{
     config::BusConfig, config::ConcurrencyGroupConfig, config::HapticBusRow, config::MasterConfig,
@@ -99,12 +99,7 @@ impl Mix {
     /// Hold a steady half-scale clip on Music, at full voice volume.
     fn playing(config: AudioConfig) -> Self {
         let mix = Self::of(config);
-        let bus = mix
-            .app
-            .world
-            .resource::<AudioMixer>()
-            .find_bus("Music")
-            .unwrap();
+        let bus = mix.app.world.resource::<AudioMixer>().find_bus("Music").unwrap();
         let frames = 64 * BLOCK;
         let clip = AudioClip::buffered(
             vec![0.5; frames].into(),
@@ -131,12 +126,7 @@ impl Mix {
     fn level_db(&mut self) -> f32 {
         let mut block = Vec::new();
         for _ in 0..8 {
-            block = self
-                .app
-                .world
-                .resource::<AudioState>()
-                .render(BLOCK)
-                .unwrap();
+            block = self.app.world.resource::<AudioState>().render(BLOCK).unwrap();
         }
         let energy: f32 = block.iter().map(|sample| sample * sample).sum();
         10.0 * (energy / block.len() as f32).log10()
@@ -148,19 +138,12 @@ impl Mix {
     }
 
     fn installed(&self) -> AudioBusBindings {
-        self.app
-            .world
-            .resource::<AudioEvents>()
-            .audio_bus_bindings()
-            .clone()
+        self.app.world.resource::<AudioEvents>().audio_bus_bindings().clone()
     }
 }
 
 fn assert_near(got: f32, expected: f32, what: &str) {
-    assert!(
-        (got - expected).abs() < 0.1,
-        "{what}: {got} is not {expected}"
-    );
+    assert!((got - expected).abs() < 0.1, "{what}: {got} is not {expected}");
 }
 
 #[test]
@@ -178,8 +161,7 @@ fn a_built_or_reset_graph_holds_its_declared_windows() {
         bus_bindings: table(1.0),
         ..mixer(Some(WINDOW), None)
     };
-    let mut graph =
-        BusGraph::from_config(&config, &RenderLimits::new(4, 1), &AudioMemory::default()).unwrap();
+    let mut graph = BusGraph::from_config(&config, &RenderLimits::new(4, 1), &AudioMemory::default()).unwrap();
     assert!(graph.hdr.active());
     assert_eq!(graph.hdr.config(0), None);
     assert_eq!(graph.hdr.config(1), Some(WINDOW));
@@ -190,12 +172,7 @@ fn a_built_or_reset_graph_holds_its_declared_windows() {
     assert_eq!(graph.hdr.config(1), Some(WINDOW));
     assert_eq!(graph.hdr.reduction_db(1), 0.0);
 
-    let open = BusGraph::from_config(
-        &mixer(None, None),
-        &RenderLimits::new(4, 1),
-        &AudioMemory::default(),
-    )
-    .unwrap();
+    let open = BusGraph::from_config(&mixer(None, None), &RenderLimits::new(4, 1), &AudioMemory::default()).unwrap();
     assert!(!open.hdr.active(), "a mixer with no window pays for none");
     // The events hold the table, so the graph neither keeps nor accounts for it.
     assert_eq!(graph.recording_config().bus_bindings, Default::default());
@@ -209,11 +186,7 @@ fn a_declared_table_drives_its_bus_once_the_plugin_builds() {
     });
     assert_eq!(mix.installed(), table(1.0));
     mix.app.run_once();
-    let rows = mix
-        .app
-        .world
-        .resource::<AudioEvents>()
-        .audio_bus_binding_inspection();
+    let rows = mix.app.world.resource::<AudioEvents>().audio_bus_binding_inspection();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].error, None);
     assert_eq!(rows[0].value, Some(0.5));
@@ -319,15 +292,9 @@ fn a_mixer_file_round_trips_and_refuses_what_it_cannot_run() {
         panic!("a bus binding on an instance parameter was accepted");
     };
     assert_eq!(field, "bus_bindings");
-    assert!(
-        message.contains("must read a global parameter"),
-        "{message}"
-    );
+    assert!(message.contains("must read a global parameter"), "{message}");
 
-    let closed = HdrConfig {
-        ratio: 0.5,
-        ..WINDOW
-    };
+    let closed = HdrConfig { ratio: 0.5, ..WINDOW };
     let refused = mixer(Some(closed), None).prepare_apply(&world);
     let Err(SettingsError::InvalidValue { field, .. }) = refused else {
         panic!("a ratio under one was accepted");
@@ -363,10 +330,7 @@ fn grouped(groups: Vec<ConcurrencyGroupConfig>) -> AudioConfig {
 
 impl Mix {
     /// Start a voice in the group `name`, as a game does.
-    fn join(
-        &mut self,
-        name: &str,
-    ) -> Result<acacia_audio_core::VoiceId, acacia_audio_core::AudioError> {
+    fn join(&mut self, name: &str) -> Result<acacia_audio_core::VoiceId, acacia_audio_core::AudioError> {
         let clip = AudioClip::buffered(vec![0.5; 480].into(), 48_000, 1, 480, 0.01);
         let options = PlayOptions {
             concurrency: ConcurrencyOptions {
@@ -375,17 +339,11 @@ impl Mix {
             },
             ..Default::default()
         };
-        self.app
-            .world
-            .resource_mut::<AudioState>()
-            .play(&clip, &options)
+        self.app.world.resource_mut::<AudioState>().play(&clip, &options)
     }
 
     fn group(&self, name: &str) -> Option<ConcurrencySettings> {
-        self.app
-            .world
-            .resource::<AudioState>()
-            .concurrency_settings(name)
+        self.app.world.resource::<AudioState>().concurrency_settings(name)
     }
 }
 
@@ -498,11 +456,7 @@ impl Mix {
 #[test]
 fn a_game_that_starts_opens_the_rows_its_mixer_declares() {
     let row = output("Monitor", "Music", -6.0);
-    let mix = Mix::of(with_rows(
-        vec![row.clone()],
-        vec![objects(4)],
-        vec![haptic(3)],
-    ));
+    let mix = Mix::of(with_rows(vec![row.clone()], vec![objects(4)], vec![haptic(3)]));
     assert_eq!(mix.outputs(), ["Monitor"]);
     assert_eq!(
         mix.app
@@ -518,10 +472,7 @@ fn a_game_that_starts_opens_the_rows_its_mixer_declares() {
 #[test]
 fn a_changed_file_moves_the_rows_and_leaves_a_scripts() {
     let mut mix = Mix::of(with_rows(
-        vec![
-            output("Monitor", "Music", -6.0),
-            output("Gone", "Music", 0.0),
-        ],
+        vec![output("Monitor", "Music", -6.0), output("Gone", "Music", 0.0)],
         vec![objects(4)],
         vec![haptic(3)],
     ));
@@ -533,10 +484,7 @@ fn a_changed_file_moves_the_rows_and_leaves_a_scripts() {
         state.open_secondary_output(&mut mixer, &script).unwrap();
     }
     mix.apply(with_rows(
-        vec![
-            output("Monitor", "Music", -3.0),
-            output("Stream", "Master", 0.0),
-        ],
+        vec![output("Monitor", "Music", -3.0), output("Stream", "Master", 0.0)],
         Vec::new(),
         vec![haptic(5)],
     ));

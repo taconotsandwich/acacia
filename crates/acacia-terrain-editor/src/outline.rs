@@ -1,7 +1,5 @@
 use crate::routes::Terrain2DRoute;
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 use acacia_terrain::terrain2d::{ShapePoint, outline};
 use glam::Vec2;
 use serde::de::DeserializeOwned;
@@ -19,12 +17,7 @@ fn query(route: Terrain2DRoute, request: &EditorHostRequest) -> Result<Value, St
         Terrain2DRoute::ShapeOutlineCompute => {
             let points = points(request)?;
             let mut result = Vec::new();
-            outline::compute(
-                &points,
-                arg(request, "openEnded")?,
-                detail(request)?,
-                &mut result,
-            );
+            outline::compute(&points, arg(request, "openEnded")?, detail(request)?, &mut result);
             Ok(json!(result))
         }
         Terrain2DRoute::ShapeOutlineEvaluate => {
@@ -44,12 +37,7 @@ fn query(route: Terrain2DRoute, request: &EditorHostRequest) -> Result<Value, St
             if !position.is_finite() {
                 return Err("shape query position must be finite".into());
             }
-            let nearest = outline::find_nearest(
-                &points,
-                arg(request, "openEnded")?,
-                detail(request)?,
-                position,
-            );
+            let nearest = outline::find_nearest(&points, arg(request, "openEnded")?, detail(request)?, position);
             Ok(match nearest {
                 Some(hit) => {
                     json!({"found": true, "segment": hit.segment, "t": hit.t, "distance": hit.distance})
@@ -77,10 +65,7 @@ fn query(route: Terrain2DRoute, request: &EditorHostRequest) -> Result<Value, St
 }
 
 fn arg<T: DeserializeOwned>(request: &EditorHostRequest, name: &str) -> Result<T, String> {
-    let value = request
-        .arguments
-        .get(name)
-        .ok_or_else(|| format!("missing '{name}'"))?;
+    let value = request.arguments.get(name).ok_or_else(|| format!("missing '{name}'"))?;
     let json = serde_json::to_value(value).map_err(|error| error.to_string())?;
     serde_json::from_value(json).map_err(|error| format!("invalid '{name}': {error}"))
 }

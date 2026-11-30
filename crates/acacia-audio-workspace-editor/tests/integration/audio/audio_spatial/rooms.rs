@@ -116,21 +116,9 @@ fn a_box_rooms_gizmo_and_rows_give_the_same_extents() {
     assert!(draws_box(&editor.drawn(), center, [2.0, 3.0, 4.0]));
 
     let gestures = [
-        (
-            along_z([3.0, 0.0, 10.0]),
-            along_z([7.0, 0.0, 10.0]),
-            [6.0, 3.0, 4.0],
-        ),
-        (
-            along_z([1.0, 3.0, 10.0]),
-            along_z([1.0, 5.0, 10.0]),
-            [6.0, 5.0, 4.0],
-        ),
-        (
-            along_y([1.0, 0.0, 14.0]),
-            along_y([1.0, 0.0, 11.0]),
-            [6.0, 5.0, 1.0],
-        ),
+        (along_z([3.0, 0.0, 10.0]), along_z([7.0, 0.0, 10.0]), [6.0, 3.0, 4.0]),
+        (along_z([1.0, 3.0, 10.0]), along_z([1.0, 5.0, 10.0]), [6.0, 5.0, 4.0]),
+        (along_y([1.0, 0.0, 14.0]), along_y([1.0, 0.0, 11.0]), [6.0, 5.0, 1.0]),
     ];
     for (from, to, expected) in gestures {
         let row = editor.gesture_matches_typing(ROOM, "BoundsHalfExtents", twins, from, to);
@@ -155,9 +143,7 @@ fn a_turned_box_draws_and_drags_along_its_own_axes() {
     editor.select(&room);
     let turned = {
         let room = room.clone();
-        editor.session(move |session| {
-            session.set_node_transform_3d(&room, [0.0, 0.0, 10.0], TURNED, [1.0; 3])
-        })
+        editor.session(move |session| session.set_node_transform_3d(&room, [0.0, 0.0, 10.0], TURNED, [1.0; 3]))
     };
     assert!(turned.is_success(), "{turned:?}");
     // The node's X turns to world -Z, and its center goes with it.

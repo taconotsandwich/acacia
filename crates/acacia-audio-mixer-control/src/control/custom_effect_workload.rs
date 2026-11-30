@@ -2,9 +2,7 @@ use super::{AudioMixer, MixerParts};
 use crate::fixture::MixerFixture;
 use acacia_audio_clock::EffectHandle;
 use acacia_audio_clock::ports::ControlHost;
-use acacia_audio_core::{
-    AudioMemory, BusId, PreparedMixMatrix, PreparedResampleHistory, SpeakerLayout, VoiceId,
-};
+use acacia_audio_core::{AudioMemory, BusId, PreparedMixMatrix, PreparedResampleHistory, SpeakerLayout, VoiceId};
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::{dsp::DspEffect, dsp::DspEffectKind, dsp::DspParam};
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
@@ -99,11 +97,7 @@ impl DspEffect for Sleep {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(
-        &mut self,
-        _index: usize,
-        _value: acacia_audio_effects::dsp::DspValue<'_>,
-    ) -> bool {
+    fn set_param(&mut self, _index: usize, _value: acacia_audio_effects::dsp::DspValue<'_>) -> bool {
         false
     }
     fn param(&self, _index: usize) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
@@ -168,9 +162,7 @@ impl Harness {
                 clip_channels: 1,
                 start: VoiceStart {
                     resample_history: PreparedResampleHistory::new(1, &memory).unwrap(),
-                    default_mix_matrix: Some(
-                        PreparedMixMatrix::for_layouts(&mono, &mono, &memory).unwrap(),
-                    ),
+                    default_mix_matrix: Some(PreparedMixMatrix::for_layouts(&mono, &mono, &memory).unwrap()),
                     looping: true,
                     loop_region: Some(0..4),
                     ..Default::default()
@@ -196,11 +188,8 @@ impl<H: ControlHost> Harness<H> {
         // A live output hands the mixer the meters the engine renders into;
         // offline, the engine takes a graph on the mixer's meters instead,
         // as it does when the process runtime is re-entered.
-        let graph = AudioMixer::<H>::reset_graph(config, &mixer.resources, &AudioMemory::default())
-            .unwrap();
-        engine
-            .apply_command(AudioCommand::SetBusGraph { graph })
-            .unwrap();
+        let graph = AudioMixer::<H>::reset_graph(config, &mixer.resources, &AudioMemory::default()).unwrap();
+        engine.apply_command(AudioCommand::SetBusGraph { graph }).unwrap();
         engine.drain_reclaims();
         Self {
             mixer,
@@ -227,9 +216,7 @@ impl<H: ControlHost> Harness<H> {
 
     #[cfg(test)]
     pub(crate) fn add_scale(&mut self) -> EffectHandle {
-        self.mixer
-            .add_custom_effect(MASTER, |_, _, _| Scale::boxed())
-            .unwrap()
+        self.mixer.add_custom_effect(MASTER, |_, _, _| Scale::boxed()).unwrap()
     }
 }
 
@@ -247,11 +234,7 @@ pub fn mix_and_effect_costs(measured: bool) -> EffectMeasurements {
             .unwrap();
         let unrendered = h.mixer.effect_cost(slot).unwrap();
         assert_eq!(
-            (
-                unrendered.avg_micros,
-                unrendered.max_micros,
-                unrendered.measurements
-            ),
+            (unrendered.avg_micros, unrendered.max_micros, unrendered.measurements),
             (0, 0, 0)
         );
         let empty = EffectHandle { slot: 1, ..slot };
@@ -262,19 +245,13 @@ pub fn mix_and_effect_costs(measured: bool) -> EffectMeasurements {
         if !measured {
             assert_eq!(cost.avg_micros, 2_000);
         }
-        assert_eq!(
-            cost.max_micros, cost.avg_micros,
-            "the first block seeds both"
-        );
+        assert_eq!(cost.max_micros, cost.avg_micros, "the first block seeds both");
         let diagnostics = h.engine.diagnostics();
         let bus_cost = h.mixer.bus(MASTER).unwrap().cost();
         assert!(bus_cost.exclusive.avg_micros >= cost.avg_micros);
         assert!(bus_cost.inclusive.avg_micros >= bus_cost.exclusive.avg_micros);
         assert!(diagnostics.render_avg_micros >= bus_cost.inclusive.avg_micros);
-        assert!(
-            diagnostics.render_avg_micros >= cost.avg_micros,
-            "{diagnostics:?}"
-        );
+        assert!(diagnostics.render_avg_micros >= cost.avg_micros, "{diagnostics:?}");
         assert_eq!(diagnostics.render_max_micros, diagnostics.render_avg_micros);
         assert_eq!(h.mixer.effect_cost(empty), None);
 
@@ -298,10 +275,7 @@ pub fn mix_and_effect_costs(measured: bool) -> EffectMeasurements {
             },
             "the next effect in the slot starts from zero"
         );
-        EffectMeasurements {
-            effect: cost,
-            bypassed,
-        }
+        EffectMeasurements { effect: cost, bypassed }
     };
     if measured {
         run()
@@ -327,15 +301,9 @@ pub fn graph_resets(measured: bool) -> u64 {
 
         // What re-entering the process runtime installs: the configured
         // effects, on the meters the control side already reads.
-        let graph = AudioMixer::<MixerHost>::reset_graph(
-            &config(),
-            &h.mixer.resources,
-            &AudioMemory::default(),
-        )
-        .unwrap();
-        h.engine
-            .apply_command(AudioCommand::SetBusGraph { graph })
-            .unwrap();
+        let graph =
+            AudioMixer::<MixerHost>::reset_graph(&config(), &h.mixer.resources, &AudioMemory::default()).unwrap();
+        h.engine.apply_command(AudioCommand::SetBusGraph { graph }).unwrap();
         assert_eq!(
             meter.effects[slot.slot].cost.read(),
             CpuCost {

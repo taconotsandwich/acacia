@@ -31,24 +31,15 @@ fn fade_curve_validation_editing_and_large_clock_precision() {
     assert_eq!(curve.value_at(origin + 5).unwrap_or(1.0), 0.5);
     assert_eq!(curve.value_at(u64::MAX).unwrap_or(1.0), 1.0);
     let curve = curve
-        .with_point(
-            point(origin + 5, 0.75),
-            &acacia_audio_core::AudioMemory::default(),
-        )
+        .with_point(point(origin + 5, 0.75), &acacia_audio_core::AudioMemory::default())
         .unwrap();
     let curve = curve
-        .with_point(
-            point(origin + 5, 0.25),
-            &acacia_audio_core::AudioMemory::default(),
-        )
+        .with_point(point(origin + 5, 0.25), &acacia_audio_core::AudioMemory::default())
         .unwrap();
     assert_eq!(curve.points().len(), 3);
     assert_eq!(curve.value_at(origin + 5).unwrap_or(1.0), 0.25);
     let curve = curve
-        .without_points(
-            origin..=origin + 5,
-            &acacia_audio_core::AudioMemory::default(),
-        )
+        .without_points(origin..=origin + 5, &acacia_audio_core::AudioMemory::default())
         .unwrap();
     assert_eq!(curve.points(), &[point(origin + 10, 1.0)]);
     assert!(
@@ -74,13 +65,7 @@ fn fade_curve_validation_editing_and_large_clock_precision() {
         .is_err()
     );
     for volume in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
-        assert!(
-            AutomationCurve::new(
-                &[point(0, volume)],
-                &acacia_audio_core::AudioMemory::default()
-            )
-            .is_err()
-        );
+        assert!(AutomationCurve::new(&[point(0, volume)], &acacia_audio_core::AudioMemory::default()).is_err());
     }
     assert_eq!(AutomationCurve::default().value_at(123).unwrap_or(1.0), 1.0);
     let points: Vec<_> = (0..AutomationCurve::MAX_POINTS as u64)
@@ -143,11 +128,7 @@ fn signed_automation_curves_interpolate_extremes_and_preserve_bounds_on_edits() 
 #[test]
 fn signed_automation_cannot_replace_a_gain_curve_even_through_raw_commands() {
     let mut mixer = constant_voice(None);
-    let curve = AutomationCurve::new(
-        &[point(0, -1.0)],
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let curve = AutomationCurve::new(&[point(0, -1.0)], &acacia_audio_core::AudioMemory::default()).unwrap();
     let voice = AudioCommand::SetAutomation {
         prepared: None,
         target: ClockAutomationTarget::VoiceGain(VoiceId(1)),
@@ -161,8 +142,7 @@ fn signed_automation_cannot_replace_a_gain_curve_even_through_raw_commands() {
     let pan = AudioCommand::SetAutomation {
         prepared: None,
         target: ClockAutomationTarget::VoicePan(VoiceId(1)),
-        curve: AutomationCurve::new(&[point(0, 1.1)], &acacia_audio_core::AudioMemory::default())
-            .unwrap(),
+        curve: AutomationCurve::new(&[point(0, 1.1)], &acacia_audio_core::AudioMemory::default()).unwrap(),
     };
     let mut output = [0.0; 8];
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -209,13 +189,7 @@ fn fade_point_shape_controls_the_outgoing_segment() {
         (FadeShape::SCurve, 0.15625),
     ] {
         let curve = AutomationCurve::new(
-            &[
-                AutomationPoint {
-                    shape,
-                    ..point(0, 0.0)
-                },
-                point(4, 1.0),
-            ],
+            &[AutomationPoint { shape, ..point(0, 0.0) }, point(4, 1.0)],
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap();
@@ -242,11 +216,7 @@ fn voice_and_bus_gain_automation_are_sample_accurate_across_render_chunks() {
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
             target: ClockAutomationTarget::BusGain(BusId(0)),
-            curve: AutomationCurve::new(
-                &[point(0, 0.5)],
-                &acacia_audio_core::AudioMemory::default(),
-            )
-            .unwrap(),
+            curve: AutomationCurve::new(&[point(0, 0.5)], &acacia_audio_core::AudioMemory::default()).unwrap(),
         })
         .unwrap();
     let output = render_mono(&mut mixer, 25);
@@ -274,34 +244,18 @@ fn paused_voice_uses_current_clock_curve_on_resume() {
         .unwrap();
     render_mono(&mut mixer, 4);
     mixer
-        .apply_command(AudioCommand::PauseVoice {
-            voice_id: VoiceId(1),
-        })
+        .apply_command(AudioCommand::PauseVoice { voice_id: VoiceId(1) })
         .unwrap();
     assert!(render_mono(&mut mixer, 6).iter().all(|value| *value == 0.0));
     mixer
-        .apply_command(AudioCommand::ResumeVoice {
-            voice_id: VoiceId(1),
-        })
+        .apply_command(AudioCommand::ResumeVoice { voice_id: VoiceId(1) })
         .unwrap();
     assert_close(render_mono(&mut mixer, 1)[0], 0.125);
     mixer.clock.set_paused(true);
-    let position = mixer
-        .active_voices
-        .get(&VoiceId(1))
-        .unwrap()
-        .playback_position;
-    assert!(
-        render_mono(&mut mixer, 32)
-            .iter()
-            .all(|sample| *sample == 0.0)
-    );
+    let position = mixer.active_voices.get(&VoiceId(1)).unwrap().playback_position;
+    assert!(render_mono(&mut mixer, 32).iter().all(|sample| *sample == 0.0));
     assert_eq!(
-        mixer
-            .active_voices
-            .get(&VoiceId(1))
-            .unwrap()
-            .playback_position,
+        mixer.active_voices.get(&VoiceId(1)).unwrap().playback_position,
         position
     );
     mixer.advance_clock(5);
@@ -314,11 +268,7 @@ fn paused_voice_uses_current_clock_curve_on_resume() {
 fn clock_pause_keeps_scheduled_starts_and_stops_pending_across_large_callbacks() {
     let mut mixer = constant_voice(Some(8));
     mixer.clock.set_paused(true);
-    assert!(
-        render_mono(&mut mixer, 64)
-            .iter()
-            .all(|sample| *sample == 0.0)
-    );
+    assert!(render_mono(&mut mixer, 64).iter().all(|sample| *sample == 0.0));
     assert_eq!(mixer.clock.current_samples(), 0);
     assert!(mixer.active_voices.get(&VoiceId(1)).is_none());
     mixer.clock.set_paused(false);
@@ -333,11 +283,7 @@ fn clock_pause_keeps_scheduled_starts_and_stops_pending_across_large_callbacks()
         })
         .unwrap();
     mixer.clock.set_paused(true);
-    assert!(
-        render_mono(&mut mixer, 64)
-            .iter()
-            .all(|sample| *sample == 0.0)
-    );
+    assert!(render_mono(&mut mixer, 64).iter().all(|sample| *sample == 0.0));
     assert!(mixer.active_voices.get(&VoiceId(1)).is_some());
     assert_eq!(mixer.clock.current_samples(), 12);
     mixer.clock.set_paused(false);
@@ -351,8 +297,7 @@ fn fade_curve_replace_render_and_reset_do_not_allocate_or_free() {
     let mut mixer = constant_voice(None);
     for bus in &mut mixer.graph.buses {
         bus.gain_automation =
-            AutomationCurve::new(&[point(0, 0.5)], &acacia_audio_core::AudioMemory::default())
-                .unwrap();
+            AutomationCurve::new(&[point(0, 0.5)], &acacia_audio_core::AudioMemory::default()).unwrap();
     }
     let voice = AudioCommand::SetAutomation {
         prepared: None,
@@ -366,14 +311,12 @@ fn fade_curve_replace_render_and_reset_do_not_allocate_or_free() {
     let bus = AudioCommand::SetAutomation {
         prepared: None,
         target: ClockAutomationTarget::BusGain(BusId(0)),
-        curve: AutomationCurve::new(&[point(0, 0.3)], &acacia_audio_core::AudioMemory::default())
-            .unwrap(),
+        curve: AutomationCurve::new(&[point(0, 0.3)], &acacia_audio_core::AudioMemory::default()).unwrap(),
     };
     let missing = AudioCommand::SetAutomation {
         prepared: None,
         target: ClockAutomationTarget::VoiceGain(VoiceId(999)),
-        curve: AutomationCurve::new(&[point(0, 0.4)], &acacia_audio_core::AudioMemory::default())
-            .unwrap(),
+        curve: AutomationCurve::new(&[point(0, 0.4)], &acacia_audio_core::AudioMemory::default()).unwrap(),
     };
     let mut output = [0.0; 32];
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -485,9 +428,6 @@ fn spatial_pan_automation_balances_each_output_sample() {
     for frame in 0..24 {
         let pan = (frame as f32 / 8.0 - 1.0).min(1.0);
         assert_close(output[2 * frame], base[2 * frame] * (1.0 - pan.max(0.0)));
-        assert_close(
-            output[2 * frame + 1],
-            base[2 * frame + 1] * (1.0 + pan.min(0.0)),
-        );
+        assert_close(output[2 * frame + 1], base[2 * frame + 1] * (1.0 + pan.min(0.0)));
     }
 }

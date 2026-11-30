@@ -28,9 +28,7 @@ impl Permission {
     pub fn request(&mut self) -> Result<(), AudioError> {
         match self.state {
             AudioInputPermission::Granted | AudioInputPermission::Pending => Ok(()),
-            AudioInputPermission::Denied => {
-                Err(AudioError::InputPermission(AudioInputPermission::Denied))
-            }
+            AudioInputPermission::Denied => Err(AudioError::InputPermission(AudioInputPermission::Denied)),
             AudioInputPermission::Undetermined => {
                 self.state = AudioInputPermission::Pending;
                 self.requests += 1;

@@ -2,8 +2,8 @@ use super::*;
 use crate::api::{TexelCopyTextureInfo, TextureDescriptor};
 use crate::test_helpers::try_init_gpu;
 use crate::{
-    Extent3d, MemoryIntent, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDimension,
-    TextureFormat, TextureUsages,
+    Extent3d, MemoryIntent, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDimension, TextureFormat,
+    TextureUsages,
 };
 
 const WIDTH: u32 = 3;
@@ -51,11 +51,7 @@ fn texture_with(gpu: &GpuDevice, format: TextureFormat, pixels: &[u8]) -> Textur
 }
 
 /// Poll `handle` until its worker finishes or a generous deadline passes.
-fn poll_until_finished(
-    registry: &mut ReadbackRegistry,
-    gpu: &GpuDevice,
-    handle: ReadbackHandle,
-) -> ReadbackStatus {
+fn poll_until_finished(registry: &mut ReadbackRegistry, gpu: &GpuDevice, handle: ReadbackHandle) -> ReadbackStatus {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
     loop {
         let status = registry.poll(handle, Some(gpu)).unwrap();
@@ -85,10 +81,7 @@ fn an_attached_rgba_texture_reads_back_as_tight_rows_of_its_size() {
         "a request takes one texture"
     );
 
-    assert_eq!(
-        poll_until_finished(&mut registry, &gpu, handle),
-        ReadbackStatus::Done
-    );
+    assert_eq!(poll_until_finished(&mut registry, &gpu, handle), ReadbackStatus::Done);
     assert_eq!(registry.get_data(handle), Some(pixels.as_slice()));
 }
 
@@ -102,10 +95,7 @@ fn an_attached_bgra_texture_reads_back_as_rgba() {
 
     assert!(registry.attach_texture(handle, &gpu, &texture, (WIDTH, HEIGHT), true));
 
-    assert_eq!(
-        poll_until_finished(&mut registry, &gpu, handle),
-        ReadbackStatus::Done
-    );
+    assert_eq!(poll_until_finished(&mut registry, &gpu, handle), ReadbackStatus::Done);
     let rgba: Vec<u8> = bgra
         .as_chunks::<4>()
         .0

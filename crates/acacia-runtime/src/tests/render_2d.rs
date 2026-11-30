@@ -43,8 +43,7 @@ fn app_with_runtime_2d_plugins(config: &RuntimeConfig) -> App {
 fn isometric_angle_from_authored_renderer_is_applied_after_sprite_plugin() {
     let config = authored_2d_runtime_config();
     let mut app = app_with_runtime_2d_plugins(&config);
-    apply_project_renderer_merge(&mut app.world, &config)
-        .expect("authored 2D renderer merge succeeds");
+    apply_project_renderer_merge(&mut app.world, &config).expect("authored 2D renderer merge succeeds");
 
     let proj = app
         .world
@@ -76,10 +75,7 @@ fn runtime_2d_group_registers_unified_sprites_feature() {
 
     let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
     let features: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
-    let sprites_count = features
-        .iter()
-        .filter(|id| **id == "acacia::sprites")
-        .count();
+    let sprites_count = features.iter().filter(|id| **id == "acacia::sprites").count();
 
     assert_eq!(
         sprites_count, 1,
@@ -98,11 +94,7 @@ fn runtime_2d_group_registers_unified_sprites_feature() {
     );
 }
 
-#[cfg(all(
-    feature = "acacia-rendering2d",
-    feature = "acacia-tilemap",
-    not(feature = "server")
-))]
+#[cfg(all(feature = "acacia-rendering2d", feature = "acacia-tilemap", not(feature = "server")))]
 #[test]
 fn tilemap_package_installs_the_integrated_2d_feature() {
     let mut config = runtime_2d_config();
@@ -115,13 +107,7 @@ fn tilemap_package_installs_the_integrated_2d_feature() {
 
     let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
     let features: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
-    assert_eq!(
-        features
-            .iter()
-            .filter(|id| **id == "acacia::sprites")
-            .count(),
-        1
-    );
+    assert_eq!(features.iter().filter(|id| **id == "acacia::sprites").count(), 1);
     assert!(!features.contains(&"acacia::tilemap"));
     assert!(
         app.world
@@ -229,8 +215,7 @@ fn runtime_2d_render_pipeline_draws_every_camera2d() {
     use acacia_ecs::{GlobalTransform2D, Resource};
     use acacia_gpu::{GpuPlugin, TextureStore};
     use acacia_render::{
-        CameraSourceKind, CurrentRenderCamera, FrameTargetDescriptor, RenderGraph,
-        RenderOutputPreparers,
+        CameraSourceKind, CurrentRenderCamera, FrameTargetDescriptor, RenderGraph, RenderOutputPreparers,
     };
     use acacia_render2d::{Camera2D, ScreenSize, SpritePlugin};
 
@@ -247,12 +232,8 @@ fn runtime_2d_render_pipeline_draws_every_camera2d() {
     app.add_plugin(SpritePlugin);
     GpuPlugin::insert_device(&mut app, gpu.clone());
     app.add_resource(RenderGraph::new(16, 16));
-    app.add_resource(ScreenSize {
-        width: 16,
-        height: 16,
-    });
-    let target = FrameTargetDescriptor::game_view(16, 16)
-        .create(&gpu, app.world.resource_mut::<TextureStore>());
+    app.add_resource(ScreenSize { width: 16, height: 16 });
+    let target = FrameTargetDescriptor::game_view(16, 16).create(&gpu, app.world.resource_mut::<TextureStore>());
     app.add_resource(target.clone());
     app.add_resource(PreparedCameras::default());
     let mut preparers = RenderOutputPreparers::default();
@@ -271,22 +252,15 @@ fn runtime_2d_render_pipeline_draws_every_camera2d() {
                 ..Default::default()
             },
         );
-        app.world
-            .add_component(entity, GlobalTransform2D::default());
+        app.world.add_component(entity, GlobalTransform2D::default());
         entity
     });
 
     app.run_frame(acacia_app::FrameExecution::RenderOnly);
-    target
-        .render_result()
-        .expect("the camera jobs submit their output");
+    target.render_result().expect("the camera jobs submit their output");
     let prepared = app.world.resource::<PreparedCameras>();
     assert_eq!(
-        prepared
-            .0
-            .iter()
-            .map(|camera| camera.entity)
-            .collect::<Vec<_>>(),
+        prepared.0.iter().map(|camera| camera.entity).collect::<Vec<_>>(),
         [Some(cameras[1]), Some(cameras[0])],
         "the runtime renders each camera once in priority order"
     );
@@ -312,11 +286,7 @@ fn a_mixed_composition_renders_camera2d_jobs_among_camera3d_jobs() {
         let chain = app
             .world
             .get_resource::<CameraRenderers>()
-            .is_some_and(|renderers| {
-                renderers
-                    .kind_pipeline(CameraSourceKind::Camera2D)
-                    .is_some()
-            });
+            .is_some_and(|renderers| renderers.kind_pipeline(CameraSourceKind::Camera2D).is_some());
         let jobs = app.world.get_resource::<InterleavedCameraJobs>().is_some();
         (jobs, chain)
     };
@@ -325,10 +295,7 @@ fn a_mixed_composition_renders_camera2d_jobs_among_camera3d_jobs() {
         renders_camera2d_jobs(&["acacia-rendering2d", "acacia-rendering3d"]),
         (true, true)
     );
-    assert_eq!(
-        renders_camera2d_jobs(&["acacia-rendering2d"]),
-        (false, false)
-    );
+    assert_eq!(renders_camera2d_jobs(&["acacia-rendering2d"]), (false, false));
 }
 
 #[test]
@@ -379,9 +346,7 @@ fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
         "acacia_test_world_uninstall",
     ] {
         assert!(
-            navigation_fixtures.contains(&format!(
-                "#[cfg(feature = \"test-fixtures\")]\n        {symbol},"
-            )),
+            navigation_fixtures.contains(&format!("#[cfg(feature = \"test-fixtures\")]\n        {symbol},")),
             "gated navigation fixture retention must own `{symbol}`"
         );
         assert!(

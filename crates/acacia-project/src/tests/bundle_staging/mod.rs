@@ -29,11 +29,7 @@ fn resource(source: &str, destination: Option<&str>) -> BundleResource {
     }
 }
 
-fn resource_for_platforms(
-    source: &str,
-    destination: Option<&str>,
-    platforms: &[&str],
-) -> BundleResource {
+fn resource_for_platforms(source: &str, destination: Option<&str>, platforms: &[&str]) -> BundleResource {
     BundleResource {
         source: source.to_string(),
         destination: destination.map(str::to_string),
@@ -118,8 +114,7 @@ fn editor_play_staging_reports_a_missing_source_by_its_declared_name() {
         ..BundleSection::default()
     };
 
-    let error = stage_editor_play_native_payload(project.path(), &bundle, "macos", payload.path())
-        .unwrap_err();
+    let error = stage_editor_play_native_payload(project.path(), &bundle, "macos", payload.path()).unwrap_err();
 
     assert!(
         error.to_string().contains("native/libvision.dylib"),
@@ -133,13 +128,7 @@ fn editor_play_staging_without_declarations_leaves_no_payload_behind() {
     let payload = TempDir::new().unwrap();
     let payload_dir = payload.path().join("native-payload");
 
-    stage_editor_play_native_payload(
-        project.path(),
-        &BundleSection::default(),
-        "macos",
-        &payload_dir,
-    )
-    .unwrap();
+    stage_editor_play_native_payload(project.path(), &BundleSection::default(), "macos", &payload_dir).unwrap();
 
     assert!(
         !payload_dir.exists(),
@@ -160,13 +149,7 @@ fn editor_play_staging_drops_a_file_whose_declaration_was_removed() {
     stage_editor_play_native_payload(project.path(), &declared, "macos", &payload_dir).unwrap();
     assert!(payload_dir.join("libvision.dylib").exists());
 
-    stage_editor_play_native_payload(
-        project.path(),
-        &BundleSection::default(),
-        "macos",
-        &payload_dir,
-    )
-    .unwrap();
+    stage_editor_play_native_payload(project.path(), &BundleSection::default(), "macos", &payload_dir).unwrap();
 
     assert!(
         !payload_dir.join("libvision.dylib").exists(),
@@ -202,11 +185,7 @@ fn a_resource_declared_for_linux_applies_to_every_linux_distribution_token() {
 
 #[test]
 fn a_source_escaping_the_project_root_is_rejected() {
-    for source in [
-        "../outside.dylib",
-        "/etc/passwd",
-        "nested/../../outside.dylib",
-    ] {
+    for source in ["../outside.dylib", "/etc/passwd", "nested/../../outside.dylib"] {
         let error = declared_source_path(Path::new("/project"), "native library", source)
             .expect_err("a source escaping the project root must be rejected");
         assert!(

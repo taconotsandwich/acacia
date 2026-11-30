@@ -76,8 +76,8 @@ pub(super) fn collect_current_scripts(
     world: &mut World,
     catalog: &ScriptReplicationCatalog,
 ) -> Result<CurrentScripts, EcsIrServerError> {
-    let revision = script_registration_revision(world)
-        .ok_or(EcsIrServerError::MissingResource("script registration"))?;
+    let revision =
+        script_registration_revision(world).ok_or(EcsIrServerError::MissingResource("script registration"))?;
     if revision != catalog.registration_revision() {
         return Err(EcsIrServerError::CatalogRevisionMismatch {
             catalog: catalog.registration_revision(),
@@ -152,37 +152,24 @@ pub(super) fn collect_current_scripts(
         attached
     };
     if attached.len() > MAX_ECS_IR_SERVER_SCRIPTS {
-        return Err(EcsIrServerError::CurrentScriptLimit {
-            actual: attached.len(),
-        });
+        return Err(EcsIrServerError::CurrentScriptLimit { actual: attached.len() });
     }
 
     let dependencies = catalog
         .records()
         .map(|schema| {
             let script_type_id = schema.script_type_id().get();
-            (
-                script_type_id,
-                catalog.replicated_requirements(script_type_id).to_vec(),
-            )
+            (script_type_id, catalog.replicated_requirements(script_type_id).to_vec())
         })
         .collect::<BTreeMap<_, _>>();
-    attached.sort_unstable_by_key(|(entity, script_type_id, _)| {
-        (entity.index(), entity.generation(), *script_type_id)
-    });
+    attached.sort_unstable_by_key(|(entity, script_type_id, _)| (entity.index(), entity.generation(), *script_type_id));
 
-    let mut replicated_entities = attached
-        .iter()
-        .map(|(entity, _, _)| *entity)
-        .collect::<Vec<_>>();
+    let mut replicated_entities = attached.iter().map(|(entity, _, _)| *entity).collect::<Vec<_>>();
     let local_groups = super::nodes::collect_groups(world, &mut replicated_entities)?;
     world
         .get_resource_mut::<NetworkEntityRegistry>()
         .ok_or(EcsIrServerError::MissingResource("NetworkEntityRegistry"))?
-        .reconcile_domain(
-            NetworkEntityRegistryDomain::EcsIr,
-            replicated_entities.iter().copied(),
-        )?;
+        .reconcile_domain(NetworkEntityRegistryDomain::EcsIr, replicated_entities.iter().copied())?;
 
     let registry = world
         .get_resource::<NetworkEntityRegistry>()
@@ -227,10 +214,7 @@ pub(super) fn collect_current_scripts(
             )
             .is_some()
         {
-            return Err(EcsIrServerError::DuplicateAttachedScript {
-                entity,
-                script_type_id,
-            });
+            return Err(EcsIrServerError::DuplicateAttachedScript { entity, script_type_id });
         }
         local_keys.insert((entity, script_type_id), key);
         entity_scripts.entry(entity).or_default().push(key);
@@ -322,11 +306,11 @@ fn collect_dirty_owner(
                 if runtime.attachment_identity != owner.table_owner_id {
                     return Ok(());
                 }
-                let schema = catalog.record(owner.concrete_type_id).ok_or(
-                    EcsIrServerError::MissingCatalogScript {
+                let schema = catalog
+                    .record(owner.concrete_type_id)
+                    .ok_or(EcsIrServerError::MissingCatalogScript {
                         script_type_id: owner.concrete_type_id,
-                    },
-                )?;
+                    })?;
                 if owner.layout_id != schema.layout_id().get() {
                     return Err(EcsIrServerError::MutationLayoutMismatch {
                         script_type_id: owner.concrete_type_id,

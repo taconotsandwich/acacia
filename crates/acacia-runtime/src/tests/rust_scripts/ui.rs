@@ -69,10 +69,7 @@ fn the_action_event_resolves_to_the_event_a_script_can_read() {
     let action = events
         .resolve("UiActionEvent")
         .expect("a player with the UI package exposes the action stream");
-    assert_eq!(
-        action.type_id(),
-        TypeId::of::<acacia_ui_script::UiActionEvent>()
-    );
+    assert_eq!(action.type_id(), TypeId::of::<acacia_ui_script::UiActionEvent>());
     assert_ne!(
         action.type_id(),
         TypeId::of::<acacia_ui_api::UiActionEvent>(),
@@ -80,10 +77,7 @@ fn the_action_event_resolves_to_the_event_a_script_can_read() {
          declaration reaches"
     );
     assert_eq!(action.size(), size_of::<acacia_ui_script::UiActionEvent>());
-    assert_eq!(
-        action.align(),
-        align_of::<acacia_ui_script::UiActionEvent>()
-    );
+    assert_eq!(action.align(), align_of::<acacia_ui_script::UiActionEvent>());
 }
 
 /// Without the UI package there is nothing to name.

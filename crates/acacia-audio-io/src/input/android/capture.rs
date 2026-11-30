@@ -13,9 +13,7 @@ use super::{Ready, device};
 use crate::input::android_recovery::Recovery;
 use acacia_audio_clock::DspClock;
 use acacia_audio_mixer::input::ring::capture_ring;
-use acacia_audio_mixer::{
-    input::processing::AudioInputProcessingStatus, input::types::AudioInputOptions,
-};
+use acacia_audio_mixer::{input::processing::AudioInputProcessingStatus, input::types::AudioInputOptions};
 use acacia_audio_pcm::{AudioTimestampSource, CaptureTimestamp};
 
 const READ_NON_BLOCKING: i32 = 1;
@@ -35,9 +33,7 @@ pub(super) fn run(
     ready: &mut Option<Ready>,
 ) -> Result<(), String> {
     let session = crate::session::Session::for_clock(&clock).clone();
-    session
-        .ensure_platform()
-        .map_err(|error| error.to_string())?;
+    session.ensure_platform().map_err(|error| error.to_string())?;
     if session.suspended() {
         return Err("cannot open capture while the audio session is suspended".into());
     }
@@ -78,11 +74,7 @@ pub(super) fn run(
     };
     let array = call(env, |env| env.new_float_array(samples))?;
     let timestamp = call(env, |env| {
-        env.new_object(
-            jni::jni_str!("android/media/AudioTimestamp"),
-            jni::jni_sig!("()V"),
-            &[],
-        )
+        env.new_object(jni::jni_str!("android/media/AudioTimestamp"), jni::jni_sig!("()V"), &[])
     })?;
     let mut block = vec![0.0; samples];
     let shared = writer.shared();
@@ -179,10 +171,7 @@ pub(super) fn run(
             if Instant::now() >= next_check {
                 let actual = active.status(env);
                 *status.lock().unwrap_or_else(PoisonError::into_inner) = actual;
-                options
-                    .processing
-                    .verify(actual)
-                    .map_err(|error| error.to_string())?;
+                options.processing.verify(actual).map_err(|error| error.to_string())?;
                 if route.is_some() && device::routed_id(env, active.object())? != route {
                     return Err("Android input route changed".into());
                 }
@@ -277,23 +266,15 @@ fn capture_time(
     .max(0) as u64;
     let (first, source) = if available {
         let position = call(env, |env| {
-            env.get_field(
-                timestamp,
-                jni::jni_str!("framePosition"),
-                jni::jni_sig!("J"),
-            )?
-            .j()
+            env.get_field(timestamp, jni::jni_str!("framePosition"), jni::jni_sig!("J"))?
+                .j()
         })?;
         let nanos = call(env, |env| {
             env.get_field(timestamp, jni::jni_str!("nanoTime"), jni::jni_sig!("J"))?
                 .j()
         })?;
-        let first = i128::from(nanos)
-            + (i128::from(frames) - i128::from(position)) * 1_000_000_000 / i128::from(rate);
-        (
-            first.clamp(0, i128::from(u64::MAX)) as u64,
-            AudioTimestampSource::Host,
-        )
+        let first = i128::from(nanos) + (i128::from(frames) - i128::from(position)) * 1_000_000_000 / i128::from(rate);
+        (first.clamp(0, i128::from(u64::MAX)) as u64, AudioTimestampSource::Host)
     } else {
         (
             now.saturating_sub(count as u64 * 1_000_000_000 / u64::from(rate)),

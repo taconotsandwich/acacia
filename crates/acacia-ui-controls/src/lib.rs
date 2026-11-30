@@ -24,10 +24,7 @@ pub use progress::{ProgressDisplay, progress_display};
 pub use radio::{RadioMember, RadioPress};
 pub use range::normalize;
 pub use scrub::linear_value;
-pub use slider::{
-    StepOp, fraction_from_pointer, fraction_of_value, step_value, value_at_fraction,
-    value_from_pointer,
-};
+pub use slider::{StepOp, fraction_from_pointer, fraction_of_value, step_value, value_at_fraction, value_from_pointer};
 
 mod ruler;
 mod tree;

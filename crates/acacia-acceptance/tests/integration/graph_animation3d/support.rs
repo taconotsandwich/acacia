@@ -7,9 +7,7 @@ use acacia_editor_ui::dock::EditorDock;
 use acacia_graph_editor::session::GraphEditing;
 use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
 use acacia_ui_mount::UiDocumentStore;
-use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent,
-};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent};
 
 use crate::editor_driver::{host_frame, run_until_idle, service_fixture_with};
 
@@ -30,11 +28,8 @@ pub(crate) fn project_fixture_packages(
     let root = temp.path().join("graph");
     acacia_editor::session::EditorSession::create_project(&root, None).unwrap();
     let manifest_path = root.join("acacia.toml");
-    let mut manifest: toml::Table =
-        toml::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
-    let enabled = manifest["engine"]["packages"]["enabled"]
-        .as_array_mut()
-        .unwrap();
+    let mut manifest: toml::Table = toml::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
+    let enabled = manifest["engine"]["packages"]["enabled"].as_array_mut().unwrap();
     for package in packages {
         enabled.push(toml::Value::from(*package));
     }
@@ -55,9 +50,7 @@ pub(crate) fn project_fixture_packages(
         .clone();
     assert!(session.select_asset(&asset).is_success());
     assert!(session.graphs().graph_snapshot().is_some());
-    session
-        .graphs_mut()
-        .set_graph_viewport([-200.0, -200.0], 1.0);
+    session.graphs_mut().set_graph_viewport([-200.0, -200.0], 1.0);
     let (mut app, thread, entity) = service_fixture_with(session);
     show(&mut app, "viewport", "graph");
     run_until_idle(&mut app);
@@ -66,17 +59,8 @@ pub(crate) fn project_fixture_packages(
 
 /// Select `panel` in the dock leaf that shows `old`.
 pub(crate) fn show(app: &mut App, old: &str, panel: &str) {
-    let frame = app
-        .world
-        .resource_mut::<EditorDock>()
-        .frames
-        .get_mut(&0)
-        .unwrap();
-    let leaf = frame
-        .leaves
-        .iter_mut()
-        .find(|leaf| leaf.selected_panel == old)
-        .unwrap();
+    let frame = app.world.resource_mut::<EditorDock>().frames.get_mut(&0).unwrap();
+    let leaf = frame.leaves.iter_mut().find(|leaf| leaf.selected_panel == old).unwrap();
     leaf.selected_panel = panel.into();
     run_until_idle(app);
 }
@@ -84,11 +68,7 @@ pub(crate) fn show(app: &mut App, old: &str, panel: &str) {
 pub(crate) fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
     let frames = app.world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();
-    frames.drive_pointer(
-        PRIMARY_WINDOW_ID,
-        position,
-        if pressed { &["LeftButton"] } else { &[] },
-    );
+    frames.drive_pointer(PRIMARY_WINDOW_ID, position, if pressed { &["LeftButton"] } else { &[] });
     host_frame(app);
 }
 
@@ -144,23 +124,13 @@ pub(crate) fn item(
         .unwrap()
 }
 
-pub(crate) fn rect(
-    app: &App,
-    entity: acacia_core::Entity,
-    element: acacia_ui_api::UiElementId,
-) -> [f32; 4] {
+pub(crate) fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
     let store = app.world.resource::<UiDocumentStore>();
-    let rect =
-        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
-            .unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
-pub(crate) fn center(
-    app: &App,
-    entity: acacia_core::Entity,
-    element: acacia_ui_api::UiElementId,
-) -> [f32; 2] {
+pub(crate) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 2] {
     let bounds = rect(app, entity, element);
     [bounds[0] + bounds[2] / 2.0, bounds[1] + bounds[3] / 2.0]
 }
@@ -176,27 +146,13 @@ pub(crate) fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
     )
 }
 
-pub(crate) fn rows(
-    app: &App,
-    canvas: acacia_core::Entity,
-    name: &str,
-) -> Vec<acacia_ui_mount::UiCollectionRecord> {
+pub(crate) fn rows(app: &App, canvas: acacia_core::Entity, name: &str) -> Vec<acacia_ui_mount::UiCollectionRecord> {
     let store = app.world.resource::<UiDocumentStore>();
-    acacia_ui_mount::presentation_collection(
-        store.get(canvas).unwrap(),
-        UiCollectionId::from_name(name),
-    )
-    .unwrap()
+    acacia_ui_mount::presentation_collection(store.get(canvas).unwrap(), UiCollectionId::from_name(name)).unwrap()
 }
 
 /// The text a row of `group` shows in `field`.
-pub(crate) fn row_text(
-    app: &App,
-    entity: acacia_core::Entity,
-    group: &str,
-    key: &str,
-    field: &str,
-) -> String {
+pub(crate) fn row_text(app: &App, entity: acacia_core::Entity, group: &str, key: &str, field: &str) -> String {
     let rows = rows(app, entity, group);
     let row = rows
         .iter()

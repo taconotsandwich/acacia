@@ -70,14 +70,12 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_bool(
         Ok(key) => key,
         Err(status) => return status,
     };
-    tile_property(entity, tile_id, key, out_found, |value| {
-        match value.as_bool() {
-            Some(v) => {
-                out_value.write(u8::from(v));
-                true
-            }
-            None => false,
+    tile_property(entity, tile_id, key, out_found, |value| match value.as_bool() {
+        Some(v) => {
+            out_value.write(u8::from(v));
+            true
         }
+        None => false,
     })
 }
 
@@ -109,14 +107,12 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_i64(
         Ok(key) => key,
         Err(status) => return status,
     };
-    tile_property(entity, tile_id, key, out_found, |value| {
-        match value.as_integer() {
-            Some(v) => {
-                out_value.write(v);
-                true
-            }
-            None => false,
+    tile_property(entity, tile_id, key, out_found, |value| match value.as_integer() {
+        Some(v) => {
+            out_value.write(v);
+            true
         }
+        None => false,
     })
 }
 
@@ -148,14 +144,12 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_f64(
         Ok(key) => key,
         Err(status) => return status,
     };
-    tile_property(entity, tile_id, key, out_found, |value| {
-        match value.as_float() {
-            Some(v) => {
-                out_value.write(v);
-                true
-            }
-            None => false,
+    tile_property(entity, tile_id, key, out_found, |value| match value.as_float() {
+        Some(v) => {
+            out_value.write(v);
+            true
         }
+        None => false,
     })
 }
 
@@ -200,15 +194,13 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_string(
     };
     let mut out_len = out_len;
     out_len.reborrow().write(0);
-    tile_property(entity, tile_id, key, out_found, |value| {
-        match value.as_str() {
-            Some(s) => {
-                let bytes = s.as_bytes();
-                out_len.write(bytes.len() as i32);
-                let _ = copy_exact(out_buf, bytes);
-                true
-            }
-            None => false,
+    tile_property(entity, tile_id, key, out_found, |value| match value.as_str() {
+        Some(s) => {
+            let bytes = s.as_bytes();
+            out_len.write(bytes.len() as i32);
+            let _ = copy_exact(out_buf, bytes);
+            true
         }
+        None => false,
     })
 }

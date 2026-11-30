@@ -24,16 +24,9 @@ fn build_route_accepts_both_managed_overloads_and_rejects_ambiguous_requests() {
     let LiveArguments::BuildPipelineBuild(parsed) = resolve_live_arguments(&id).unwrap() else {
         panic!("build is not a live route");
     };
-    assert_eq!(
-        parsed.selection,
-        BuildSelection::Id(BuildProfileId("linux-dev".into()))
-    );
+    assert_eq!(parsed.selection, BuildSelection::Id(BuildProfileId("linux-dev".into())));
     assert_eq!(parsed.options, BuildOptions::default());
-    let profile = BuildProfile::platform(
-        BuildTarget::MacOs,
-        BuildConfiguration::Release,
-        "macOS".into(),
-    );
+    let profile = BuildProfile::platform(BuildTarget::MacOs, BuildConfiguration::Release, "macOS".into());
     let value = serde_json::to_value(&profile).unwrap();
     assert_eq!(value["target"], "MacOS");
     assert_eq!(value["configuration"], "Release");
@@ -70,10 +63,7 @@ fn build_report_uses_the_managed_millisecond_wire_contract() {
     assert_eq!(value["profile"], "linux-dev");
     assert_eq!(value["result"], "Succeeded");
     assert_eq!(value["durationMs"], 1250.0);
-    assert_eq!(
-        serde_json::from_value::<BuildReport>(value.clone()).unwrap(),
-        report
-    );
+    assert_eq!(serde_json::from_value::<BuildReport>(value.clone()).unwrap(), report);
     for bad in [json!(-1), json!("00:00:01")] {
         let mut invalid = value.clone();
         invalid["durationMs"] = bad;
@@ -84,11 +74,7 @@ fn build_report_uses_the_managed_millisecond_wire_contract() {
 #[test]
 fn build_profiles_preserve_all_three_aot_choices() {
     crate::initialize_editor_registry();
-    let profile = BuildProfile::platform(
-        BuildTarget::Linux,
-        BuildConfiguration::Release,
-        "Linux".into(),
-    );
+    let profile = BuildProfile::platform(BuildTarget::Linux, BuildConfiguration::Release, "Linux".into());
     for choice in [json!(false), json!(true), json!(null)] {
         let mut value = serde_json::to_value(&profile).unwrap();
         value["aot"] = choice.clone();

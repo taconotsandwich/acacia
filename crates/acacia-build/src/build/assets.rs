@@ -1,9 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{
-    ImportTarget, ProjectImportStore, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource,
-};
+use acacia_asset::{ImportTarget, ProjectImportStore, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource};
 use acacia_fs::{WalkOptions, walk_files};
 use acacia_import::{HostPluginRole, ProjectImportService, RegistryValidationMode};
 use acacia_node::{NodeError, NodeFile, NodeInstanceResolver};
@@ -49,9 +47,7 @@ pub(super) fn step_validate_project_audio_buses(ctx: &BuildContext) -> Result<()
     Ok(())
 }
 
-pub(super) fn project_import_service_for_build(
-    ctx: &BuildContext,
-) -> Result<ProjectImportService, CliError> {
+pub(super) fn project_import_service_for_build(ctx: &BuildContext) -> Result<ProjectImportService, CliError> {
     project_import_service_with_worker(ctx, ctx.import_worker.clone())
 }
 
@@ -80,10 +76,7 @@ pub(super) fn project_import_service_with_worker(
     )?)
 }
 
-pub(super) fn step_import(
-    ctx: &BuildContext,
-    import_service: &ProjectImportService,
-) -> Result<(), CliError> {
+pub(super) fn step_import(ctx: &BuildContext, import_service: &ProjectImportService) -> Result<(), CliError> {
     if !ctx.asset_dir.exists() {
         import_service.begin()?.commit()?;
         eprintln!("  no assets/ directory, committed an empty target manifest");
@@ -129,20 +122,17 @@ pub(super) fn step_merge_package_assets_with_catalog(
     }
 
     // Load the project's asset registry.
-    let mut project_registry = ProjectImportStore::open(&ctx.project_dir)?
-        .registry()
-        .clone();
+    let mut project_registry = ProjectImportStore::open(&ctx.project_dir)?.registry().clone();
     validate_registry_for_build(ctx, importer_catalog, &project_registry)?;
 
     let mut total_merged = 0;
 
     for (name, dir) in &ctx.package_dirs {
-        let manifest = acacia_pkg::manifest::PackageManifest::load(dir)
-            .map_err(|e| CliError::Other(e.to_string()))?;
+        let manifest = acacia_pkg::manifest::PackageManifest::load(dir).map_err(|e| CliError::Other(e.to_string()))?;
 
         // Load the package's asset registry.
-        let pkg_registry = acacia_pkg::asset_merge::load_package_registry(dir)
-            .map_err(|e| CliError::Other(e.to_string()))?;
+        let pkg_registry =
+            acacia_pkg::asset_merge::load_package_registry(dir).map_err(|e| CliError::Other(e.to_string()))?;
         if pkg_registry.all_entries().is_empty()
             && (!manifest.exports.assets.is_empty() || !manifest.exports.worlds.is_empty())
         {
@@ -159,14 +149,10 @@ pub(super) fn step_merge_package_assets_with_catalog(
             for entry in walk_files(&worlds_dir, WalkOptions::default())? {
                 if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
                     let content = std::fs::read_to_string(&entry)?;
-                    let tree_file = acacia_node::parse_node_file(&content).map_err(|e| {
-                        CliError::Other(format!("failed to parse {}: {e}", entry.display()))
-                    })?;
+                    let tree_file = acacia_node::parse_node_file(&content)
+                        .map_err(|e| CliError::Other(format!("failed to parse {}: {e}", entry.display())))?;
                     for node in &tree_file.nodes {
-                        let refs = acacia_pkg::asset_merge::extract_asset_refs_from_node(
-                            &node.name,
-                            &node.components,
-                        );
+                        let refs = acacia_pkg::asset_merge::extract_asset_refs_from_node(&node.name, &node.components);
                         all_refs.extend(refs);
 
                         // Also check instance references.
@@ -230,21 +216,15 @@ pub(super) fn step_pack_nodes_with_catalog(
     let field_map = load_build_field_map(ctx)?;
     let mut script_references = ctx.script_reference_fields.clone();
     if let Some(field_map) = field_map.as_ref() {
-        replace_script_reference_fields(&mut script_references, None, field_map).map_err(
-            |error| {
-                CliError::Other(format!(
-                    "compiled script metadata conflicts with another selected script host: {error}"
-                ))
-            },
-        )?;
+        replace_script_reference_fields(&mut script_references, None, field_map).map_err(|error| {
+            CliError::Other(format!(
+                "compiled script metadata conflicts with another selected script host: {error}"
+            ))
+        })?;
     }
     let authoring = super::authoring_registry::authoring_components();
     let mut resolver = ProjectRegistryResolver::new(&ctx.project_dir, ctx.import_target()?)?;
-    validate_registry_for_build(
-        ctx,
-        importer_catalog,
-        resolver.source_resolver.store().registry(),
-    )?;
+    validate_registry_for_build(ctx, importer_catalog, resolver.source_resolver.store().registry())?;
     // The catalog step builds its entries from this same registry, so an id it
     // does not hold is an id no player will ever be able to load.
     let registered_assets: HashSet<acacia_core::AssetId> = resolver
@@ -325,17 +305,14 @@ fn pack_node_file(
         field_map,
         script_fields: script_references,
     };
-    let (mut tree_file, instances) = acacia_node::expand_all_instances_with_schemas(
-        tree_file, resolver, schemas,
-    )
-    .map_err(|e| CliError::Other(format!("failed to expand {}: {e}", source_path.display())))?;
-    acacia_node::remap_expanded_script_references(&mut tree_file, &instances, script_references)
-        .map_err(|error| {
-            CliError::Other(format!(
-                "failed to resolve authored script fields in {}: {error}",
-                source_path.display()
-            ))
-        })?;
+    let (mut tree_file, instances) = acacia_node::expand_all_instances_with_schemas(tree_file, resolver, schemas)
+        .map_err(|e| CliError::Other(format!("failed to expand {}: {e}", source_path.display())))?;
+    acacia_node::remap_expanded_script_references(&mut tree_file, &instances, script_references).map_err(|error| {
+        CliError::Other(format!(
+            "failed to resolve authored script fields in {}: {error}",
+            source_path.display()
+        ))
+    })?;
     // Read before canonicalization, while the emitters' values are plain
     // tables.
     capabilities.observe_particle_emitters(super::particle_validation::particle_emitters(
@@ -345,8 +322,7 @@ fn pack_node_file(
     ));
     // Players decode only descriptor-id component keys, so authored names
     // must leave the build in canonical form or fail here, not at boot.
-    let (tree_file, issues) =
-        acacia_node::canonicalize_node_components(&tree_file, &authoring.registry);
+    let (tree_file, issues) = acacia_node::canonicalize_node_components(&tree_file, &authoring.registry);
     if !issues.is_empty() {
         return Err(CliError::Other(format!(
             "failed to canonicalize components in {}: {}",
@@ -357,8 +333,8 @@ fn pack_node_file(
     // The authoring registry is a superset of every engine package, so a
     // component from a package this game disables canonicalizes fine but no
     // player could decode it. Fail the build here, naming the fix.
-    let package_issues = authoring
-        .validate_enabled_packages(&tree_file, |package| ctx.engine_packages.contains(package));
+    let package_issues =
+        authoring.validate_enabled_packages(&tree_file, |package| ctx.engine_packages.contains(package));
     if !package_issues.is_empty() {
         return Err(CliError::Other(format!(
             "unpackable components in {}: {}",
@@ -367,10 +343,7 @@ fn pack_node_file(
         )));
     }
     validate_node_asset_references(source_path, &tree_file, authoring, registered_assets)?;
-    let mut out_path = ctx
-        .build_dir
-        .join("data")
-        .join(asset_relative_path(ctx, source_path)?);
+    let mut out_path = ctx.build_dir.join("data").join(asset_relative_path(ctx, source_path)?);
     out_path.set_extension("bin");
     if let Some(parent) = out_path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -398,13 +371,12 @@ fn validate_node_asset_references(
     registered_assets: &HashSet<acacia_core::AssetId>,
 ) -> Result<(), CliError> {
     let references =
-        acacia_node::collect_resolvable_node_asset_references(&authoring.registry, tree_file)
-            .map_err(|error| {
-                CliError::Other(format!(
-                    "failed to read asset references in {}: {error}",
-                    source_path.display()
-                ))
-            })?;
+        acacia_node::collect_resolvable_node_asset_references(&authoring.registry, tree_file).map_err(|error| {
+            CliError::Other(format!(
+                "failed to read asset references in {}: {error}",
+                source_path.display()
+            ))
+        })?;
 
     let mut unresolved: Vec<String> = Vec::new();
     let mut reported: HashSet<(String, acacia_core::AssetId)> = HashSet::new();
@@ -482,12 +454,7 @@ fn asset_relative_path(ctx: &BuildContext, source_path: &Path) -> Result<PathBuf
     source_path
         .strip_prefix(&ctx.asset_dir)
         .map(Path::to_path_buf)
-        .map_err(|_| {
-            CliError::Other(format!(
-                "node file {} is outside assets/",
-                source_path.display()
-            ))
-        })
+        .map_err(|_| CliError::Other(format!("node file {} is outside assets/", source_path.display())))
 }
 
 /// Resolves node `instance` source paths against one project-import snapshot,
@@ -523,11 +490,7 @@ pub(super) fn validate_registry_for_build(
     importer_catalog: &acacia_asset::ImporterCatalog,
     registry: &acacia_asset::AssetRegistry,
 ) -> Result<Vec<String>, CliError> {
-    Ok(importer_catalog.validate_registry_for_target(
-        registry,
-        &ctx.import_target()?,
-        ctx.host_kind().is_no_std(),
-    )?)
+    Ok(importer_catalog.validate_registry_for_target(registry, &ctx.import_target()?, ctx.host_kind().is_no_std())?)
 }
 
 impl NodeInstanceResolver for ProjectRegistryResolver {
@@ -535,20 +498,12 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
         if let Some(existing) = self.cache.get(source_path) {
             return Ok(existing.clone());
         }
-        let source = self
-            .source_resolver
-            .resolve(source_path)
-            .map_err(NodeError::Io)?;
+        let source = self.source_resolver.resolve(source_path).map_err(NodeError::Io)?;
         let node_file = match source {
-            ResolvedNodeInstanceSource::AuthoredToml(source) => {
-                acacia_node::parse_node_file(&source)?
-            }
-            ResolvedNodeInstanceSource::ImportedPacked(bytes) => {
-                acacia_node::binary::read_binary(&bytes)?
-            }
+            ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source)?,
+            ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read_binary(&bytes)?,
         };
-        self.cache
-            .insert(source_path.to_string(), node_file.clone());
+        self.cache.insert(source_path.to_string(), node_file.clone());
         Ok(node_file)
     }
 }

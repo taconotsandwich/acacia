@@ -15,10 +15,7 @@ fn host_describes_one_registry_spec_for_agent_discovery() {
 
     assert!(response.is_success(), "{response:?}");
     let value = response.value.unwrap();
-    assert_eq!(
-        string_field(&value, "api"),
-        api::ASSETS_EDITOR_ASSETS_IMPORT
-    );
+    assert_eq!(string_field(&value, "api"), api::ASSETS_EDITOR_ASSETS_IMPORT);
     assert_eq!(string_field(&value, "kind"), "job");
     let EditorHostValue::Object(fields) = &value else {
         panic!("route descriptor must be an object");
@@ -44,9 +41,10 @@ fn host_describes_one_registry_spec_for_agent_discovery() {
         .expect("path must be described");
     assert!(bool_field(path, "required"));
     assert_eq!(string_field(path, "type"), "string");
-    assert!(args.iter().any(|argument| {
-        string_field(argument, "name") == "force" && !bool_field(argument, "required")
-    }));
+    assert!(
+        args.iter()
+            .any(|argument| { string_field(argument, "name") == "force" && !bool_field(argument, "required") })
+    );
     assert!(!fields.contains_key("routeId"));
     assert!(!fields.contains_key("schemaVersion"));
     assert!(!fields.contains_key("request"));
@@ -57,22 +55,17 @@ fn describe_route_accepts_only_the_canonical_api_argument() {
     crate::initialize_editor_registry();
     let mut host = EditorFixture::new();
     for request in [
-        EditorHostRequest::new(api::HEADLESS_DESCRIBE_ROUTE)
-            .with_argument("route", api::HEADLESS_SNAPSHOT.into()),
+        EditorHostRequest::new(api::HEADLESS_DESCRIBE_ROUTE).with_argument("route", api::HEADLESS_SNAPSHOT.into()),
         EditorHostRequest::new(api::HEADLESS_DESCRIBE_ROUTE)
             .with_argument("api", api::HEADLESS_SNAPSHOT.into())
             .with_argument("route", api::HEADLESS_SNAPSHOT.into()),
     ] {
         let response = host.dispatch(request);
-        assert_eq!(
-            response.error.unwrap().kind,
-            EditorHostErrorKind::InvalidArguments
-        );
+        assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
     }
 
     let response = host.dispatch(
-        EditorHostRequest::new(api::HEADLESS_DESCRIBE_ROUTE)
-            .with_argument("api", api::HEADLESS_SNAPSHOT.into()),
+        EditorHostRequest::new(api::HEADLESS_DESCRIBE_ROUTE).with_argument("api", api::HEADLESS_SNAPSHOT.into()),
     );
     assert!(response.is_success(), "{response:?}");
 
@@ -80,10 +73,7 @@ fn describe_route_accepts_only_the_canonical_api_argument() {
         EditorHostRequest::new(api::HEADLESS_DESCRIBE_ROUTE)
             .with_argument("api", "Acacia.Editor.Does.Not.Exist".into()),
     );
-    assert_eq!(
-        missing.error.unwrap().kind,
-        EditorHostErrorKind::MissingRoute
-    );
+    assert_eq!(missing.error.unwrap().kind, EditorHostErrorKind::MissingRoute);
 }
 
 #[test]
@@ -109,10 +99,7 @@ fn registry_requirements_match_optional_and_hard_inspector_capabilities() {
     let requirements = |api| route_spec(api).unwrap().requirements;
     assert_eq!(
         requirements(api::ASSETS_EDITOR_ASSETS_CREATE_DATA_ASSET),
-        &[
-            RouteRequirement::OpenProject,
-            RouteRequirement::DataManifest
-        ]
+        &[RouteRequirement::OpenProject, RouteRequirement::DataManifest]
     );
     assert_eq!(
         requirements(api::EDITOR_APPLICATION_EXIT_PLAY_MODE),
@@ -120,10 +107,7 @@ fn registry_requirements_match_optional_and_hard_inspector_capabilities() {
     );
     assert_eq!(
         requirements(api::EDITOR_APPLICATION_RENDER_FRAME),
-        &[
-            RouteRequirement::RuntimeBackend,
-            RouteRequirement::ActiveWorld,
-        ]
+        &[RouteRequirement::RuntimeBackend, RouteRequirement::ActiveWorld,]
     );
     for api in [
         api::INSPECTION_INSPECTOR_INSPECT,
@@ -141,10 +125,7 @@ fn registry_requirements_match_optional_and_hard_inspector_capabilities() {
     ] {
         assert_eq!(
             requirements(api),
-            &[
-                RouteRequirement::ActiveWorld,
-                RouteRequirement::CompiledScripts,
-            ]
+            &[RouteRequirement::ActiveWorld, RouteRequirement::CompiledScripts,]
         );
     }
     for api in [
@@ -188,8 +169,7 @@ fn registry_routes_without_hard_world_requirements_dispatch_before_project_open(
         EditorHostRequest::new(api::WORLD_SELECTION_SET),
         EditorHostRequest::new(api::WORLD_SELECTION_CLEAR),
         EditorHostRequest::new(api::WORLD_WORLD_NODES_GET_ROOT_NODES),
-        EditorHostRequest::new(api::WORLD_WORLD_NODES_FIND_BY_NAME)
-            .with_argument("name", "missing".into()),
+        EditorHostRequest::new(api::WORLD_WORLD_NODES_FIND_BY_NAME).with_argument("name", "missing".into()),
     ] {
         let response = host.dispatch(request);
         assert!(response.is_success(), "{response:?}");
@@ -210,10 +190,7 @@ fn selection_set_rejects_values_outside_its_registry_contract() {
             .with_argument("nodes", EditorHostValue::List(vec!["two".into()])),
     ] {
         let response = host.dispatch(request);
-        assert_eq!(
-            response.error.unwrap().kind,
-            EditorHostErrorKind::InvalidArguments
-        );
+        assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
     }
 }
 
@@ -231,10 +208,7 @@ fn inspect_enforces_its_exclusive_non_empty_target_union() {
             .with_argument("nodes", EditorHostValue::List(vec!["two".into()])),
     ] {
         let response = host.dispatch(request);
-        assert_eq!(
-            response.error.unwrap().kind,
-            EditorHostErrorKind::InvalidArguments
-        );
+        assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
     }
 }
 
@@ -251,9 +225,7 @@ fn generated_descriptors_are_in_exact_registry_parity() {
         panic!("DescribeRoutes must return an object");
     };
     assert_eq!(
-        described
-            .get("fingerprint")
-            .and_then(EditorHostValue::as_str),
+        described.get("fingerprint").and_then(EditorHostValue::as_str),
         Some(acacia_editor_protocol::routes::registry_fingerprint().as_str())
     );
     let Some(EditorHostValue::List(actual)) = described.get("routes").cloned() else {
@@ -268,20 +240,11 @@ fn generated_descriptors_are_in_exact_registry_parity() {
         assert_eq!(fields.len(), 9);
         assert_eq!(string_field(descriptor, "api"), spec.api);
         assert_eq!(string_field(descriptor, "kind"), spec.kind.as_str());
-        assert_eq!(
-            list_field(descriptor, "arguments").len(),
-            spec.arguments.len()
-        );
-        assert_eq!(
-            list_field(descriptor, "requirements").len(),
-            spec.requirements.len()
-        );
+        assert_eq!(list_field(descriptor, "arguments").len(), spec.arguments.len());
+        assert_eq!(list_field(descriptor, "requirements").len(), spec.requirements.len());
         assert_eq!(list_field(descriptor, "refresh").len(), spec.refresh.len());
         if spec.kind == RouteKind::Query {
-            assert!(
-                spec.refresh.is_empty(),
-                "queries have no static refresh expectation"
-            );
+            assert!(spec.refresh.is_empty(), "queries have no static refresh expectation");
         }
     }
 }
@@ -303,22 +266,14 @@ fn plain_commands_never_advertise_a_success_value() {
 fn registry_argument_shape_is_executable_at_the_host_boundary() {
     crate::initialize_editor_registry();
     let mut host = EditorFixture::new();
-    let unknown = host.dispatch(
-        EditorHostRequest::new(api::ASSETS_EDITOR_ASSETS_SEARCH)
-            .with_argument("text", "hero".into()),
-    );
-    assert_eq!(
-        unknown.error.unwrap().kind,
-        EditorHostErrorKind::InvalidArguments
-    );
+    let unknown =
+        host.dispatch(EditorHostRequest::new(api::ASSETS_EDITOR_ASSETS_SEARCH).with_argument("text", "hero".into()));
+    assert_eq!(unknown.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 
     let unsupported_import_settings = host.dispatch(
         EditorHostRequest::new(api::ASSETS_EDITOR_ASSETS_IMPORT)
             .with_argument("path", "assets/hero.png".into())
-            .with_argument(
-                "settings",
-                EditorHostValue::Object(std::collections::BTreeMap::new()),
-            ),
+            .with_argument("settings", EditorHostValue::Object(std::collections::BTreeMap::new())),
     );
     assert_eq!(
         unsupported_import_settings.error.unwrap().kind,
@@ -326,20 +281,11 @@ fn registry_argument_shape_is_executable_at_the_host_boundary() {
     );
 
     let missing = host.dispatch(EditorHostRequest::new(api::WORLD_WORLD_NODES_CREATE_NODE));
-    assert_eq!(
-        missing.error.unwrap().kind,
-        EditorHostErrorKind::InvalidArguments
-    );
+    assert_eq!(missing.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 
     let mismatch_spec = route_spec(api::HEADLESS_SNAPSHOT).unwrap();
-    let mismatch = host.dispatch_spec(
-        mismatch_spec,
-        &EditorHostRequest::new(api::HEADLESS_DESCRIBE_ROUTES),
-    );
-    assert_eq!(
-        mismatch.error.unwrap().kind,
-        EditorHostErrorKind::InvalidArguments
-    );
+    let mismatch = host.dispatch_spec(mismatch_spec, &EditorHostRequest::new(api::HEADLESS_DESCRIBE_ROUTES));
+    assert_eq!(mismatch.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
 
 #[test]

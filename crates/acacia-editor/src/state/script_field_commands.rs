@@ -4,15 +4,13 @@ use super::command_state::EditorCommand;
 use super::console::ConsoleEntry;
 use super::field_hints::clamp_to_range;
 use super::field_path::{
-    ComponentArrayOp, FieldPathSeg, array_at_path, default_value_for_type, parse_field_path,
-    resolve_leaf_type, set_field_path_value,
+    ComponentArrayOp, FieldPathSeg, array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
+    set_field_path_value,
 };
-use super::field_values::{
-    invalid_script_field, parse_component_field_value, parse_script_field_value,
-};
+use super::field_values::{invalid_script_field, parse_component_field_value, parse_script_field_value};
 use super::script_field_defaults::{
-    canonicalize_script_path, canonicalize_script_segments, find_script_field,
-    materialize_script_path, normalize_script_table,
+    canonicalize_script_path, canonicalize_script_segments, find_script_field, materialize_script_path,
+    normalize_script_table,
 };
 use super::{EditorState, EditorStateError, Node};
 
@@ -37,10 +35,8 @@ impl EditorState {
         value: &str,
     ) -> Result<(), EditorStateError> {
         if self.selected_node_id.is_empty() {
-            self.console_entries.push(ConsoleEntry::warn(
-                "Select a node before editing scripts.",
-                "inspector",
-            ));
+            self.console_entries
+                .push(ConsoleEntry::warn("Select a node before editing scripts.", "inspector"));
             return Err(EditorStateError::NoSelectedNode);
         }
         let node_id = self.selected_node_id.clone();
@@ -66,18 +62,14 @@ impl EditorState {
         self.write_script_field_edit(&node, script, field, edit, value)
     }
 
-    pub(crate) fn script_field_type(
-        &self,
-        script: &str,
-        field: &str,
-    ) -> Result<FieldType, EditorStateError> {
-        let mut segments = parse_field_path(field)
-            .ok_or_else(|| invalid_script_field(script, field, "", "malformed field path"))?;
-        let behavior =
-            self.find_script_behavior(script)
-                .ok_or_else(|| EditorStateError::UnknownScript {
-                    script: script.to_string(),
-                })?;
+    pub(crate) fn script_field_type(&self, script: &str, field: &str) -> Result<FieldType, EditorStateError> {
+        let mut segments =
+            parse_field_path(field).ok_or_else(|| invalid_script_field(script, field, "", "malformed field path"))?;
+        let behavior = self
+            .find_script_behavior(script)
+            .ok_or_else(|| EditorStateError::UnknownScript {
+                script: script.to_string(),
+            })?;
         canonicalize_script_segments(&behavior.descriptor.fields, &mut segments);
         let FieldPathSeg::Key(root) = &segments[0] else {
             return Err(invalid_script_field(
@@ -95,14 +87,7 @@ impl EditorState {
         })?;
         resolve_leaf_type(&root.ty, &segments[1..])
             .cloned()
-            .ok_or_else(|| {
-                invalid_script_field(
-                    script,
-                    field,
-                    "",
-                    "field path does not match the script's shape",
-                )
-            })
+            .ok_or_else(|| invalid_script_field(script, field, "", "field path does not match the script's shape"))
     }
 
     pub(crate) fn set_node_script_field_with(
@@ -113,11 +98,7 @@ impl EditorState {
         build: impl FnOnce(&FieldType) -> Result<acacia_binary::Value, EditorStateError>,
     ) -> Result<(), EditorStateError> {
         let node = self.script_edit_node(node_id)?;
-        if !node
-            .scripts
-            .get(script)
-            .is_some_and(acacia_binary::Value::is_table)
-        {
+        if !node.scripts.get(script).is_some_and(acacia_binary::Value::is_table) {
             return Err(EditorStateError::UnknownScript {
                 script: script.to_string(),
             });
@@ -129,13 +110,7 @@ impl EditorState {
             .expect("the field type resolved its script");
         canonicalize_script_segments(&behavior.descriptor.fields, &mut segments);
         let value = clamp_to_range(&behavior.descriptor.fields, &segments, build(&ty)?);
-        self.write_script_field_edit(
-            &node,
-            script,
-            field,
-            ScriptFieldEdit { segments, value },
-            "",
-        )
+        self.write_script_field_edit(&node, script, field, ScriptFieldEdit { segments, value }, "")
     }
 
     fn write_script_field_edit(
@@ -194,18 +169,17 @@ impl EditorState {
         field: &str,
         verb: &str,
     ) -> Result<(), EditorStateError> {
-        if let (Some(meta), Some(behavior)) = (
-            self.expansion.get(&node.id),
-            self.find_script_behavior(script),
-        ) && let (Some(table), Some(baseline)) = (
-            next_node
-                .scripts
-                .get_mut(script)
-                .and_then(acacia_binary::Value::as_table_mut),
-            meta.source_baseline_scripts
-                .get(script)
-                .and_then(acacia_binary::Value::as_table),
-        ) {
+        if let (Some(meta), Some(behavior)) = (self.expansion.get(&node.id), self.find_script_behavior(script))
+            && let (Some(table), Some(baseline)) = (
+                next_node
+                    .scripts
+                    .get_mut(script)
+                    .and_then(acacia_binary::Value::as_table_mut),
+                meta.source_baseline_scripts
+                    .get(script)
+                    .and_then(acacia_binary::Value::as_table),
+            )
+        {
             normalize_script_table(table, baseline, &behavior.descriptor.fields);
         }
         if node.scripts == next_node.scripts && node.refs == next_node.refs {
@@ -215,14 +189,8 @@ impl EditorState {
         let label_name = node.label_for_status();
         let mut after = self.current_world_state();
         if self.expansion.contains_key(&node.id) {
-            let (root, overrides) = Self::instance_overrides_holding(
-                &self.nodes,
-                &self.expansion,
-                &node.id,
-                node,
-                &next_node,
-                script,
-            )?;
+            let (root, overrides) =
+                Self::instance_overrides_holding(&self.nodes, &self.expansion, &node.id, node, &next_node, script)?;
             after.nodes[root].overrides = overrides;
             after.nodes[root].refresh_inspector_fields();
         } else {
@@ -283,12 +251,7 @@ impl EditorState {
         let parsed = match descriptor_root {
             Some((fields, root_ty)) => {
                 let leaf_ty = resolve_leaf_type(root_ty, &segments[1..]).ok_or_else(|| {
-                    invalid_script_field(
-                        script,
-                        field,
-                        value,
-                        "field path does not match the script's shape",
-                    )
+                    invalid_script_field(script, field, value, "field path does not match the script's shape")
                 })?;
                 let parsed = parse_component_field_value(leaf_ty, value, script, field)?;
                 clamp_to_range(fields, &segments, parsed)
@@ -302,13 +265,10 @@ impl EditorState {
                         "nested field editing needs the script in the manifest",
                     ));
                 }
-                let existing =
-                    existing
-                        .as_ref()
-                        .ok_or_else(|| EditorStateError::UnknownScriptField {
-                            script: script.to_string(),
-                            field: field.to_string(),
-                        })?;
+                let existing = existing.as_ref().ok_or_else(|| EditorStateError::UnknownScriptField {
+                    script: script.to_string(),
+                    field: field.to_string(),
+                })?;
                 parse_script_field_value(existing, value, script, field)?
             }
         };
@@ -330,10 +290,8 @@ impl EditorState {
         op: ComponentArrayOp,
     ) -> Result<(), EditorStateError> {
         if self.selected_node_id.is_empty() {
-            self.console_entries.push(ConsoleEntry::warn(
-                "Select a node before editing scripts.",
-                "inspector",
-            ));
+            self.console_entries
+                .push(ConsoleEntry::warn("Select a node before editing scripts.", "inspector"));
             return Err(EditorStateError::NoSelectedNode);
         }
         let node_id = self.selected_node_id.clone();
@@ -353,16 +311,11 @@ impl EditorState {
         path: &str,
         op: ComponentArrayOp,
     ) -> Result<(), EditorStateError> {
-        let mut segments = parse_field_path(path)
-            .ok_or_else(|| invalid_script_field(script, path, "", "malformed field path"))?;
+        let mut segments =
+            parse_field_path(path).ok_or_else(|| invalid_script_field(script, path, "", "malformed field path"))?;
         let element_ty = {
             let behavior = self.find_script_behavior(script).ok_or_else(|| {
-                invalid_script_field(
-                    script,
-                    path,
-                    "",
-                    "array editing needs the script in the manifest",
-                )
+                invalid_script_field(script, path, "", "array editing needs the script in the manifest")
             })?;
             canonicalize_script_segments(&behavior.descriptor.fields, &mut segments);
             let FieldPathSeg::Key(root_field) = &segments[0] else {
@@ -393,13 +346,7 @@ impl EditorState {
         };
 
         if element_ty.contains_reference() {
-            return self.mutate_node_script_reference_collection(
-                node_id,
-                script,
-                path,
-                &element_ty,
-                op,
-            );
+            return self.mutate_node_script_reference_collection(node_id, script, path, &element_ty, op);
         }
 
         let node = self.script_edit_node(node_id)?;
@@ -427,29 +374,19 @@ impl EditorState {
             canonicalize_script_path(table, &behavior.descriptor.fields, &mut segments);
             materialize_script_path(table, &behavior.descriptor.fields, &segments)
                 .map_err(|message| invalid_script_field(script, path, "", message))?;
-            let array = array_at_path(table, &segments)
-                .map_err(|message| invalid_script_field(script, path, "", message))?;
+            let array =
+                array_at_path(table, &segments).map_err(|message| invalid_script_field(script, path, "", message))?;
             match op {
                 ComponentArrayOp::Insert => array.push(default_value_for_type(&element_ty)),
                 ComponentArrayOp::Remove(i) => {
                     if i >= array.len() {
-                        return Err(invalid_script_field(
-                            script,
-                            path,
-                            "",
-                            "array index out of bounds",
-                        ));
+                        return Err(invalid_script_field(script, path, "", "array index out of bounds"));
                     }
                     array.remove(i);
                 }
                 ComponentArrayOp::Move { from, to } => {
                     if from >= array.len() || to >= array.len() {
-                        return Err(invalid_script_field(
-                            script,
-                            path,
-                            "",
-                            "array index out of bounds",
-                        ));
+                        return Err(invalid_script_field(script, path, "", "array index out of bounds"));
                     }
                     let value = array.remove(from);
                     array.insert(to, value);

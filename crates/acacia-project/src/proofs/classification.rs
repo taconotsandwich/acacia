@@ -30,9 +30,7 @@ fn descendant_membership_rename_and_reverse() {
 fn rejected_tag_edits() {
     let duplicate: bool = kani::any();
     let mut used = vec![String::from("B")];
-    assert!(
-        renamed_membership(Some("A"), &mut used, "A", if duplicate { "B" } else { "" }).is_err()
-    );
+    assert!(renamed_membership(Some("A"), &mut used, "A", if duplicate { "B" } else { "" }).is_err());
     assert_eq!(used.len(), 1);
     assert_eq!(used[0], "B");
     kani::cover!(true, "proof input is reachable");

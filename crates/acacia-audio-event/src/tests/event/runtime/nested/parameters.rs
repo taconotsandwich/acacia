@@ -34,10 +34,7 @@ fn labeled(labels: &[&str]) -> ParameterDefinition {
 
 fn parent(parameters: Vec<ParameterDefinition>) -> AudioEventDefinition {
     let mut definition = reference("root", "leaf");
-    let Instrument::Nested {
-        inherit_parameters, ..
-    } = &mut definition.instrument
-    else {
+    let Instrument::Nested { inherit_parameters, .. } = &mut definition.instrument else {
         unreachable!()
     };
     *inherit_parameters = true;
@@ -46,9 +43,7 @@ fn parent(parameters: Vec<ParameterDefinition>) -> AudioEventDefinition {
 }
 
 fn leaf(parameters: Vec<ParameterDefinition>) -> AudioEventDefinition {
-    let mut definition = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.parameters = parameters;
     definition
 }
@@ -58,14 +53,9 @@ fn nested_parameter_inheritance_drives_audio_and_restores_child_base() {
     let mut h = Harness::new(32);
     h.clip("tone", 96_000);
     let mut child_definition = leaf(vec![continuous("gain", 1.0)]);
-    child_definition.automation.push(
-        Automation::new(
-            "gain",
-            AutomationTarget::Volume,
-            vec![(0.0, 0.0), (1.0, 1.0)],
-        )
-        .unwrap(),
-    );
+    child_definition
+        .automation
+        .push(Automation::new("gain", AutomationTarget::Volume, vec![(0.0, 0.0), (1.0, 1.0)]).unwrap());
     asset(&mut h, "leaf", child_definition);
     let definition = parent(vec![continuous("gain", 0.75)]);
     assert_eq!(
@@ -227,14 +217,7 @@ fn nested_parameter_inheritance_rejects_incompatible_children_atomically() {
         h.tick();
         h.tick();
         assert_eq!(h.events.state(root), EventState::Stopped);
-        assert!(
-            h.events
-                .instance(root)
-                .unwrap()
-                .error()
-                .unwrap()
-                .contains("mode")
-        );
+        assert!(h.events.instance(root).unwrap().error().unwrap().contains("mode"));
         assert_eq!(h.events.instances.len(), 1);
         assert!(h.receiver.is_empty());
         let root = h.events.create(Arc::new(definition)).unwrap();
@@ -294,12 +277,8 @@ fn nested_parameter_inheritance_crosses_three_levels_without_double_smoothing() 
     h.tick();
     let middle = h.events.child(root).unwrap().unwrap();
     let child = h.events.child(middle).unwrap().unwrap();
-    h.events
-        .set_parameter_velocity(middle, "gain", 0.01)
-        .unwrap();
-    h.events
-        .set_parameter_velocity(child, "gain", 0.01)
-        .unwrap();
+    h.events.set_parameter_velocity(middle, "gain", 0.01).unwrap();
+    h.events.set_parameter_velocity(child, "gain", 0.01).unwrap();
     h.events.set_parameter(child, "gain", 1.0).unwrap();
     h.render(4800);
     h.tick();

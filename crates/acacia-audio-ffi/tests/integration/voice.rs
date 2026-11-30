@@ -1,13 +1,11 @@
 //! Voice control: the commands each entry point sends and the sentinels the
 //! getters return when the voice is gone.
 
-use acacia_audio::{
-    AttenuationModel, AudioCommand, AudioState, BusId, Fade, VirtualVoice, VoiceId, VoiceState,
-};
+use acacia_audio::{AttenuationModel, AudioCommand, AudioState, BusId, Fade, VirtualVoice, VoiceId, VoiceState};
 use acacia_audio_ffi::{
-    acacia_audio_voice_get_playback_rate, acacia_audio_voice_get_volume,
-    acacia_audio_voice_is_finished, acacia_audio_voice_pause, acacia_audio_voice_resume,
-    acacia_audio_voice_set_playback_rate, acacia_audio_voice_set_volume, acacia_audio_voice_stop,
+    acacia_audio_voice_get_playback_rate, acacia_audio_voice_get_volume, acacia_audio_voice_is_finished,
+    acacia_audio_voice_pause, acacia_audio_voice_resume, acacia_audio_voice_set_playback_rate,
+    acacia_audio_voice_set_volume, acacia_audio_voice_stop,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -62,12 +60,7 @@ fn voice_pause_sends_command() {
         let status = acacia_audio_voice_pause(7);
         assert_eq!(status, StatusCode::Ok);
         let cmd = rx.try_recv().unwrap();
-        assert!(matches!(
-            cmd,
-            AudioCommand::PauseVoice {
-                voice_id: VoiceId(7)
-            }
-        ));
+        assert!(matches!(cmd, AudioCommand::PauseVoice { voice_id: VoiceId(7) }));
     })
     .expect("no world is bound");
 }
@@ -79,12 +72,7 @@ fn voice_resume_sends_command() {
         let status = acacia_audio_voice_resume(7);
         assert_eq!(status, StatusCode::Ok);
         let cmd = rx.try_recv().unwrap();
-        assert!(matches!(
-            cmd,
-            AudioCommand::ResumeVoice {
-                voice_id: VoiceId(7)
-            }
-        ));
+        assert!(matches!(cmd, AudioCommand::ResumeVoice { voice_id: VoiceId(7) }));
     })
     .expect("no world is bound");
 }
@@ -96,12 +84,7 @@ fn voice_set_volume_sends_command() {
         let status = acacia_audio_voice_set_volume(5, 0.75, 200, 1);
         assert_eq!(status, StatusCode::Ok);
         let cmd = rx.try_recv().unwrap();
-        let AudioCommand::SetVoiceVolume {
-            voice_id,
-            volume,
-            fade,
-        } = cmd
-        else {
+        let AudioCommand::SetVoiceVolume { voice_id, volume, fade } = cmd else {
             panic!("expected SetVoiceVolume command");
         };
         assert_eq!(voice_id, VoiceId(5));

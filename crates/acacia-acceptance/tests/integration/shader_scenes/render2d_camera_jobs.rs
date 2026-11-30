@@ -3,12 +3,10 @@ use acacia_core::Entity;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{Active, Phase, RenderLayers};
 use acacia_gpu::{
-    BufferPool, BufferStore, GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureFormat,
-    TextureHandle, TexturePool, TextureStore,
+    BufferPool, BufferStore, GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureFormat, TextureHandle,
+    TexturePool, TextureStore,
 };
-use acacia_render::{
-    CameraClearMode, FrameTarget, FrameTargetKind, RenderGraph, RenderTargetSettings,
-};
+use acacia_render::{CameraClearMode, FrameTarget, FrameTargetKind, RenderGraph, RenderTargetSettings};
 use acacia_render2d::{Camera2D, render2d_pipeline_system};
 use acacia_tilemap::Tilemap2D;
 use glam::Vec2;
@@ -75,12 +73,7 @@ fn spawn_camera(app: &mut App, camera: Camera2D, position: Vec2) {
     );
 }
 
-fn camera(
-    priority: i32,
-    viewport: [f32; 4],
-    mode: CameraClearMode,
-    background: [f32; 4],
-) -> Camera2D {
+fn camera(priority: i32, viewport: [f32; 4], mode: CameraClearMode, background: [f32; 4]) -> Camera2D {
     Camera2D {
         priority,
         viewport,
@@ -110,9 +103,7 @@ fn assert_pixels_in(pixels: &[u8], width: u32, expected: &[(u32, u32, [u8; 4])])
         let start = ((y * width + x) * 4) as usize;
         let got = &pixels[start..start + 4];
         assert!(
-            got.iter()
-                .zip(want)
-                .all(|(got, want)| got.abs_diff(want) <= 1),
+            got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 1),
             "pixel ({x}, {y}): got {got:?}, want {want:?}"
         );
     }
@@ -301,10 +292,7 @@ fn a_camera2d_renders_into_its_target_texture_at_the_targets_size() {
     let window = render(&mut app, &gpu, output);
 
     // The window is BGRA.
-    assert_pixels(
-        &window,
-        &[(16, 32, [255, 128, 0, 255]), (48, 32, [255, 128, 0, 255])],
-    );
+    assert_pixels(&window, &[(16, 32, [255, 128, 0, 255]), (48, 32, [255, 128, 0, 255])]);
     let texture = app
         .world
         .resource::<RenderTextureRegistry>()
@@ -337,9 +325,7 @@ fn camera2d_jobs_draw_into_their_single_sampled_targets_under_multisampling() {
     };
     let (mut app, output) = camera_app(&gpu);
     // A 2D frame tests no depth, so its targets stay single-sampled.
-    app.world
-        .resource_mut::<RenderTargetSettings>()
-        .sample_count = 4;
+    app.world.resource_mut::<RenderTargetSettings>().sample_count = 4;
     // The second camera fills its viewport and the first draws the tile.
     spawn_camera(
         &mut app,
@@ -374,16 +360,9 @@ fn each_camera2d_sees_its_own_parallax_offset() {
         return;
     };
     for priorities in [[0, 1], [1, 0]] {
-        let app = render2d_app(
-            &gpu,
-            RENDER2D_REGISTRIES,
-            acacia_render::RenderPipeline::new(),
-        );
+        let app = render2d_app(&gpu, RENDER2D_REGISTRIES, acacia_render::RenderPipeline::new());
         let (mut app, output) = camera_app_from(&gpu, app, TextureFormat::Rgba8UnormSrgb);
-        for (index, position) in [Vec2::new(-32.0, 0.0), Vec2::new(32.0, 0.0)]
-            .into_iter()
-            .enumerate()
-        {
+        for (index, position) in [Vec2::new(-32.0, 0.0), Vec2::new(32.0, 0.0)].into_iter().enumerate() {
             spawn_camera(
                 &mut app,
                 camera(
@@ -404,8 +383,7 @@ fn each_camera2d_sees_its_own_parallax_offset() {
         ));
         let entity = app.world.spawn();
         app.world.add_component(entity, SpriteRenderer::new(sprite));
-        app.world
-            .add_component(entity, GlobalTransform2D::default());
+        app.world.add_component(entity, GlobalTransform2D::default());
         app.world.add_component(
             entity,
             ParallaxLayer {
@@ -427,8 +405,7 @@ fn a_camera2d_recomputes_parallax_when_it_moves_in_a_render_only_frame() {
     let view = camera(0, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, RED);
     let camera = app.world.spawn();
     app.world.add_component(camera, view);
-    app.world
-        .add_component(camera, GlobalTransform2D::default());
+    app.world.add_component(camera, GlobalTransform2D::default());
     let atlas = super::render2d_frame::white_atlas(&mut app, &gpu);
     let sprite = acacia_shader_test_support::loaded(acacia_render2d::Sprite::from_atlas(
         atlas,
@@ -439,8 +416,7 @@ fn a_camera2d_recomputes_parallax_when_it_moves_in_a_render_only_frame() {
     let entity = app.world.spawn();
     app.world
         .add_component(entity, acacia_render2d::SpriteRenderer::new(sprite));
-    app.world
-        .add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, GlobalTransform2D::default());
     app.world.add_component(
         entity,
         acacia_render2d::ParallaxLayer {
@@ -480,15 +456,13 @@ fn sprite_preparation_skips_outputs_that_do_not_draw_the_sprite_feature() {
         let entity = app.world.spawn();
         app.world
             .add_component(entity, acacia_render2d::SpriteRenderer::new(sprite));
-        app.world
-            .add_component(entity, GlobalTransform2D::default());
+        app.world.add_component(entity, GlobalTransform2D::default());
         let id = acacia_core::AssetId::new();
         let mut renderers = acacia_render::CameraRenderers::default();
         if mode != "missing renderer" {
             let mut pipeline = acacia_render::RenderPipeline::new();
             if mode == "disabled" {
-                pipeline
-                    .add_feature_enabled(Box::new(acacia_render2d::SpritesFeature::new()), false);
+                pipeline.add_feature_enabled(Box::new(acacia_render2d::SpritesFeature::new()), false);
             }
             assert!(pipeline.validate().is_ok());
             renderers.insert(id, pipeline);

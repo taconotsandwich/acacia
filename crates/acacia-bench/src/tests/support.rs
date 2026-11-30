@@ -14,13 +14,10 @@ pub(crate) fn metric(id: &str) -> Metric {
 pub(crate) fn registry_text(text: &str) -> Result<String, String> {
     let mut document: toml::Value = toml::from_str(text).map_err(|error| error.to_string())?;
     if document.get("metrics").is_none() {
-        document
-            .as_table_mut()
-            .ok_or("registry is not a table")?
-            .insert(
-                "metrics".into(),
-                toml::Value::try_from(metrics()).map_err(|error| error.to_string())?,
-            );
+        document.as_table_mut().ok_or("registry is not a table")?.insert(
+            "metrics".into(),
+            toml::Value::try_from(metrics()).map_err(|error| error.to_string())?,
+        );
     }
     toml::to_string(&document).map_err(|error| error.to_string())
 }

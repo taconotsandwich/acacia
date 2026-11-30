@@ -46,11 +46,7 @@ pub extern "C" fn acacia_audio_voice_set_loop_region(
 /// when the voice has none or is unknown, and -1 on failure.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_get_loop_region(
-    voice_id: u32,
-    start: Out<'_, u64>,
-    end: Out<'_, u64>,
-) -> i32 {
+pub extern "C" fn acacia_audio_voice_get_loop_region(voice_id: u32, start: Out<'_, u64>, end: Out<'_, u64>) -> i32 {
     if start.is_null() {
         report("start", ArgError::Null { len: None });
         return -1;

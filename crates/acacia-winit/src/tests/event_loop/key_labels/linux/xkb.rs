@@ -35,18 +35,12 @@ pub(in super::super) fn keymap(context: &Context, layout: &CStr) -> Keymap {
 #[test]
 fn xkb_fr_keymap_labels_key_w_as_z() {
     let context = Context::new().expect("libxkbcommon is installed");
-    let labels = keymap(&context, c"fr")
-        .labels(0)
-        .expect("xkb makes a state");
+    let labels = keymap(&context, c"fr").labels(0).expect("xkb makes a state");
     assert_eq!(labels.label("KeyW"), Some("Z"));
     assert_eq!(labels.label("KeyQ"), Some("A"));
     assert_eq!(labels.label("Semicolon"), Some("M"));
     assert_eq!(labels.label("Digit1"), Some("&"));
-    assert_eq!(
-        labels.label("BracketLeft"),
-        Some("^"),
-        "a dead key shows its mark"
-    );
+    assert_eq!(labels.label("BracketLeft"), Some("^"), "a dead key shows its mark");
 }
 
 #[test]

@@ -4,26 +4,19 @@ use acacia_ecs::{Children, GlobalTransform2D, Parent};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::config::NavigationConfig;
 use acacia_navigation2d::{
-    BakeError2D, NavMeshBakeSettings2D, NavMeshBuilder2D, NavMeshObstacle2D, NavMeshSource,
-    NavMeshSurface2D, NavigationConfig2D, NavigationPlugin2D, NavigationWorld2D, ObstacleShape2D,
-    SourceOutline,
+    BakeError2D, NavMeshBakeSettings2D, NavMeshBuilder2D, NavMeshObstacle2D, NavMeshSource, NavMeshSurface2D,
+    NavigationConfig2D, NavigationPlugin2D, NavigationWorld2D, ObstacleShape2D, SourceOutline,
 };
 use glam::Vec2;
 
 fn outline() -> Vec<Vec2> {
-    vec![
-        Vec2::ZERO,
-        Vec2::new(8.0, 0.0),
-        Vec2::splat(8.0),
-        Vec2::new(0.0, 8.0),
-    ]
+    vec![Vec2::ZERO, Vec2::new(8.0, 0.0), Vec2::splat(8.0), Vec2::new(0.0, 8.0)]
 }
 
 fn app() -> App {
     let mut app = App::new();
     app.add_plugin(NavigationPlugin2D);
-    app.world
-        .register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     app.world.register_component::<Parent>("Parent");
     app.world.register_component::<Children>("Children");
     app.world
@@ -123,13 +116,9 @@ fn scene_bake_collects_active_transformed_surfaces_and_static_obstacles() {
         .unwrap()
         .navmesh()
         .clone();
-    assert_eq!(
-        mesh.bounds(),
-        (Vec2::new(10.0, 20.0), Vec2::new(18.0, 28.0))
-    );
+    assert_eq!(mesh.bounds(), (Vec2::new(10.0, 20.0), Vec2::new(18.0, 28.0)));
     assert!(mesh.locate(Vec2::new(14.0, 24.0)).is_none());
-    app.world
-        .set_component_enabled::<NavMeshObstacle2D>(obstacle, false);
+    app.world.set_component_enabled::<NavMeshObstacle2D>(obstacle, false);
     NavigationWorld2D::bake_scene(&mut app.world, 0).unwrap();
     assert!(
         app.world
@@ -140,8 +129,7 @@ fn scene_bake_collects_active_transformed_surfaces_and_static_obstacles() {
             .locate(Vec2::new(14.0, 24.0))
             .is_some()
     );
-    app.world
-        .set_component_enabled::<NavMeshSurface2D>(surface, false);
+    app.world.set_component_enabled::<NavMeshSurface2D>(surface, false);
     assert_eq!(
         NavigationWorld2D::bake_scene(&mut app.world, 0),
         Err(BakeError2D::NoWalkableArea)
@@ -175,8 +163,7 @@ fn rooted_sources_honor_surface_area_agent_filter_and_collect_children() {
             obstructions: Vec::new(),
         },
     );
-    app.world
-        .add_component(source, GlobalTransform2D::identity());
+    app.world.add_component(source, GlobalTransform2D::identity());
     app.world.set_parent(source, root);
     let outside = app.world.spawn();
     app.world.add_component(
@@ -193,15 +180,11 @@ fn rooted_sources_honor_surface_area_agent_filter_and_collect_children() {
     builder.add_sources(&app.world, root);
     let mut agent = app.world.resource::<NavigationConfig>().agent_types[0].clone();
     assert_eq!(
-        builder
-            .bake(&agent, &NavMeshBakeSettings2D::default())
-            .unwrap_err(),
+        builder.bake(&agent, &NavMeshBakeSettings2D::default()).unwrap_err(),
         BakeError2D::NoWalkableArea
     );
     agent.id = 3;
-    let mesh = builder
-        .bake(&agent, &NavMeshBakeSettings2D::default())
-        .unwrap();
+    let mesh = builder.bake(&agent, &NavMeshBakeSettings2D::default()).unwrap();
     assert!(mesh.polygons().iter().all(|polygon| polygon.area == 4));
     app.world
         .get_component_mut::<NavMeshSurface2D>(root)
@@ -210,9 +193,7 @@ fn rooted_sources_honor_surface_area_agent_filter_and_collect_children() {
     builder.clear();
     builder.add_sources(&app.world, root);
     assert_eq!(
-        builder
-            .bake(&agent, &NavMeshBakeSettings2D::default())
-            .unwrap_err(),
+        builder.bake(&agent, &NavMeshBakeSettings2D::default()).unwrap_err(),
         BakeError2D::NoWalkableArea
     );
 }

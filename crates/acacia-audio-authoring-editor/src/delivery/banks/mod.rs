@@ -10,8 +10,7 @@ use std::rc::Rc;
 use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{
-    EditorContext, EditorEventKind, EditorGui, EditorWindow, Value, WindowHandle, editor_window,
-    json,
+    EditorContext, EditorEventKind, EditorGui, EditorWindow, Value, WindowHandle, editor_window, json,
 };
 
 use acacia_audio_session_editor::document::{action_text, host};
@@ -79,15 +78,9 @@ impl EditorWindow for AudioBanksWindow {
         button(gui, "banks-unpin", |window| {
             window.residency.set_pinned(&window.group, false)
         })?;
-        button(gui, "banks-retain", |window| {
-            window.residency.retain(&window.group)
-        })?;
-        button(gui, "banks-release", |window| {
-            window.residency.release(&window.group)
-        })?;
-        button(gui, "banks-unload", |window| {
-            window.residency.unload(&window.group)
-        })?;
+        button(gui, "banks-retain", |window| window.residency.retain(&window.group))?;
+        button(gui, "banks-release", |window| window.residency.release(&window.group))?;
+        button(gui, "banks-unload", |window| window.residency.unload(&window.group))?;
         button(gui, "banks-set-limit", |window| {
             window.residency.set_limit(window.parsed_bytes()?)
         })?;
@@ -139,8 +132,7 @@ impl AudioBanksWindow {
             .plan
             .group(&self.group)
             .ok_or_else(|| format!("The project declares no content group '{}'.", self.group))?;
-        self.residency
-            .load(closure, |asset| host::read_bytes(&asset.id))
+        self.residency.load(closure, |asset| host::read_bytes(&asset.id))
     }
 
     fn parsed_bytes(&self) -> Result<u64, String> {
@@ -221,33 +213,21 @@ fn button(
 
 fn read_plan() -> Result<DeliveryPlan, String> {
     let context = EditorContext::current()?;
-    let root = context
-        .project_root()
-        .ok_or_else(|| "No project is open.".to_owned())?;
-    let manifest =
-        std::fs::read_to_string(root.join("acacia.toml")).map_err(|error| error.to_string())?;
+    let root = context.project_root().ok_or_else(|| "No project is open.".to_owned())?;
+    let manifest = std::fs::read_to_string(root.join("acacia.toml")).map_err(|error| error.to_string())?;
     let catalog = context.invoke(api::ASSETS_EDITOR_ASSETS_SEARCH, json!({}))?;
     let assets = catalog["assets"].as_array().map_or(&[][..], Vec::as_slice);
-    DeliveryPlan::resolve(content_groups(&manifest)?, |id| {
-        catalog_asset(&context, assets, id)
-    })
+    DeliveryPlan::resolve(content_groups(&manifest)?, |id| catalog_asset(&context, assets, id))
 }
 
 /// The asset `id` of the catalog `assets`, with what the last import found it
 /// needs. The route for one asset answers an error for an id it does not hold,
 /// and a label may name one.
-fn catalog_asset(
-    context: &EditorContext,
-    assets: &[Value],
-    id: &str,
-) -> Result<Option<CatalogAsset>, String> {
+fn catalog_asset(context: &EditorContext, assets: &[Value], id: &str) -> Result<Option<CatalogAsset>, String> {
     let Some(asset) = assets.iter().find(|asset| asset["id"].as_str() == Some(id)) else {
         return Ok(None);
     };
-    let reply = context.invoke(
-        api::ASSETS_EDITOR_ASSETS_GET_DEPENDENCIES,
-        json!({ "id": id }),
-    )?;
+    let reply = context.invoke(api::ASSETS_EDITOR_ASSETS_GET_DEPENDENCIES, json!({ "id": id }))?;
     let dependencies = reply["directDependencies"]
         .as_array()
         .into_iter()

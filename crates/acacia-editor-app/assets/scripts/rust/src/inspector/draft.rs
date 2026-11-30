@@ -10,10 +10,7 @@ use crate::actions;
 pub(super) enum Edit {
     Name(String),
     Labels(String),
-    Field {
-        stamp: String,
-        channel: Option<usize>,
-    },
+    Field { stamp: String, channel: Option<usize> },
 }
 
 #[derive(Clone)]
@@ -36,10 +33,7 @@ impl Draft {
         draft
     }
 
-    pub(super) fn transition(
-        &mut self,
-        event: FieldEvent,
-    ) -> acacia_ui_controls::field::FieldEffect {
+    pub(super) fn transition(&mut self, event: FieldEvent) -> acacia_ui_controls::field::FieldEffect {
         let target = match &self.edit {
             Edit::Name(stamp) | Edit::Labels(stamp) | Edit::Field { stamp, .. } => stamp,
         };
@@ -67,10 +61,9 @@ pub(super) fn commit(session: &SessionHandle, draft: Draft) -> Result<(), String
             let result = match &draft.edit {
                 Edit::Name(stamp) => session.rename_inspector_target(stamp, &draft.value),
                 Edit::Labels(stamp) => session.set_inspector_asset_labels(stamp, &draft.value),
-                Edit::Field {
-                    stamp,
-                    channel: None,
-                } => session.edit_inspector_field(stamp, InspectorFieldEdit::Value(&draft.value)),
+                Edit::Field { stamp, channel: None } => {
+                    session.edit_inspector_field(stamp, InspectorFieldEdit::Value(&draft.value))
+                }
                 Edit::Field {
                     stamp,
                     channel: Some(index),

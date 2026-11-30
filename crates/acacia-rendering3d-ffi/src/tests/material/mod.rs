@@ -18,9 +18,7 @@ fn read_out<T: Copy + Default>(get: impl FnOnce(Out<'_, T>) -> StatusCode) -> T 
 }
 
 /// Calls a getter with two out slots and returns the values it wrote.
-fn read_out2<A: Copy + Default, B: Copy + Default>(
-    get: impl FnOnce(Out<'_, A>, Out<'_, B>) -> StatusCode,
-) -> (A, B) {
+fn read_out2<A: Copy + Default, B: Copy + Default>(get: impl FnOnce(Out<'_, A>, Out<'_, B>) -> StatusCode) -> (A, B) {
     let mut a = A::default();
     let mut b = B::default();
     assert_eq!(get(Out::from(&mut a), Out::from(&mut b)), StatusCode::Ok);
@@ -30,14 +28,7 @@ fn read_out2<A: Copy + Default, B: Copy + Default>(
 fn color(lo: u64, hi: u64) -> [f32; 4] {
     let mut out = [0.0; 4];
     let [r, g, b, a] = &mut out;
-    let status = acacia_material_get_color(
-        lo,
-        hi,
-        Out::from(r),
-        Out::from(g),
-        Out::from(b),
-        Out::from(a),
-    );
+    let status = acacia_material_get_color(lo, hi, Out::from(r), Out::from(g), Out::from(b), Out::from(a));
     assert_eq!(status, StatusCode::Ok);
     out
 }
@@ -287,8 +278,7 @@ fn get_color_no_world() {
     crate::register();
     let mut out = [0.0_f32; 4];
     let [r, g, b, a] = &mut out;
-    let status =
-        acacia_material_get_color(0, 0, Out::from(r), Out::from(g), Out::from(b), Out::from(a));
+    let status = acacia_material_get_color(0, 0, Out::from(r), Out::from(g), Out::from(b), Out::from(a));
     assert_eq!(status, StatusCode::InternalError);
 }
 

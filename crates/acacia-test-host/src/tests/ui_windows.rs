@@ -49,15 +49,10 @@ fn two_windows() -> (World, BTreeMap<String, NodeRef>) {
     let (mut world, aliases) = fixture(1.0);
     let (mut other, other_aliases) = fixture(2.0);
     let other_canvas = other.lookup_by_id(other_aliases["Hud"].uuid()).unwrap();
-    let mut document = other
-        .resource_mut::<UiDocumentStore>()
-        .remove(other_canvas)
-        .unwrap();
+    let mut document = other.resource_mut::<UiDocumentStore>().remove(other_canvas).unwrap();
     document.target_window = WindowId(7);
     let canvas = world.spawn();
-    world
-        .resource_mut::<UiDocumentStore>()
-        .insert(canvas, document);
+    world.resource_mut::<UiDocumentStore>().insert(canvas, document);
     let mut windows = Windows::from_primary(world.resource::<WindowState>().clone());
     windows.insert(WindowState {
         id: WindowId(7),
@@ -85,20 +80,8 @@ fn same_authored_id_in_two_windows_routes_using_the_destination_scale() {
         "Inspector",
         WindowTestAction::Focus { focused: true },
     );
-    perform(
-        &mut world,
-        &aliases,
-        &target,
-        UiTestAction::Click,
-        &mut pending,
-    );
-    resolve(
-        &world,
-        &aliases,
-        &target,
-        UiTestAction::ExpectChecked { value: true },
-    )
-    .unwrap();
+    perform(&mut world, &aliases, &target, UiTestAction::Click, &mut pending);
+    resolve(&world, &aliases, &target, UiTestAction::ExpectChecked { value: true }).unwrap();
     resolve(
         &world,
         &aliases,
@@ -107,10 +90,7 @@ fn same_authored_id_in_two_windows_routes_using_the_destination_scale() {
     )
     .unwrap();
     let frames = world.resource::<WindowInputFrames>();
-    assert_eq!(
-        frames.get(WindowId(7)).unwrap().cursor_position(),
-        Some([48.0, 48.0])
-    );
+    assert_eq!(frames.get(WindowId(7)).unwrap().cursor_position(), Some([48.0, 48.0]));
     assert!(
         frames
             .get(PRIMARY_WINDOW_ID)
@@ -124,19 +104,8 @@ fn window_focus_cancels_held_input_and_does_not_replay_it_on_refocus() {
     let (mut world, aliases) = two_windows();
     let target = UiTestTarget::window(7, "choice");
     let mut pending = PendingInput::default();
-    perform(
-        &mut world,
-        &aliases,
-        &target,
-        UiTestAction::PointerDown,
-        &mut pending,
-    );
-    window_action(
-        &mut world,
-        &mut pending,
-        7,
-        WindowTestAction::Focus { focused: false },
-    );
+    perform(&mut world, &aliases, &target, UiTestAction::PointerDown, &mut pending);
+    window_action(&mut world, &mut pending, 7, WindowTestAction::Focus { focused: false });
     frame(&mut world, &mut pending);
     let frames = world.resource::<WindowInputFrames>();
     assert!(frames.get(WindowId(7)).unwrap().focus_lost());
@@ -148,44 +117,17 @@ fn window_focus_cancels_held_input_and_does_not_replay_it_on_refocus() {
             .contains(acacia_window::WindowMouseButton::Left)
     );
     drop(frames);
-    window_action(
-        &mut world,
-        &mut pending,
-        7,
-        WindowTestAction::Focus { focused: true },
-    );
+    window_action(&mut world, &mut pending, 7, WindowTestAction::Focus { focused: true });
     frame(&mut world, &mut pending);
-    resolve(
-        &world,
-        &aliases,
-        &target,
-        UiTestAction::ExpectChecked { value: false },
-    )
-    .unwrap();
-    perform(
-        &mut world,
-        &aliases,
-        &target,
-        UiTestAction::Click,
-        &mut pending,
-    );
-    resolve(
-        &world,
-        &aliases,
-        &target,
-        UiTestAction::ExpectChecked { value: true },
-    )
-    .unwrap();
+    resolve(&world, &aliases, &target, UiTestAction::ExpectChecked { value: false }).unwrap();
+    perform(&mut world, &aliases, &target, UiTestAction::Click, &mut pending);
+    resolve(&world, &aliases, &target, UiTestAction::ExpectChecked { value: true }).unwrap();
 }
 
 #[test]
 fn duplicate_window_titles_and_occluded_canvases_fail_instead_of_clicking_another_control() {
     let (mut world, aliases) = two_windows();
-    world
-        .resource_mut::<Windows>()
-        .get_mut(WindowId(7))
-        .unwrap()
-        .title = "Acacia".into();
+    world.resource_mut::<Windows>().get_mut(WindowId(7)).unwrap().title = "Acacia".into();
     assert!(
         resolve(
             &world,
@@ -199,14 +141,9 @@ fn duplicate_window_titles_and_occluded_canvases_fail_instead_of_clicking_anothe
     );
     let (mut overlay, overlay_aliases) = fixture(1.0);
     let canvas = overlay.lookup_by_id(overlay_aliases["Hud"].uuid()).unwrap();
-    let document = overlay
-        .resource_mut::<UiDocumentStore>()
-        .remove(canvas)
-        .unwrap();
+    let document = overlay.resource_mut::<UiDocumentStore>().remove(canvas).unwrap();
     let entity = world.spawn();
-    world
-        .resource_mut::<UiDocumentStore>()
-        .insert(entity, document);
+    world.resource_mut::<UiDocumentStore>().insert(entity, document);
     assert!(
         resolve(
             &world,
@@ -241,10 +178,7 @@ html, body {margin: 0; padding: 0;} list-view {width: 200px; height: 100px;} tog
     let canvas = world.lookup_by_id(aliases["Hud"].uuid()).unwrap();
     let fill = |world: &mut World, keys: &[i64]| {
         acacia_ui_mount::replace_presentation_collection(
-            world
-                .resource_mut::<UiDocumentStore>()
-                .get_mut(canvas)
-                .unwrap(),
+            world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(),
             UiCollectionId::from_name("rows"),
             keys.iter()
                 .map(|key| UiCollectionRecord::new(UiSelectionKey::Integer(*key), vec![]))
@@ -261,35 +195,11 @@ html, body {margin: 0; padding: 0;} list-view {width: 200px; height: 100px;} tog
         element: "choice".into(),
     });
     let mut pending = PendingInput::default();
-    perform(
-        &mut world,
-        &aliases,
-        &target,
-        UiTestAction::Click,
-        &mut pending,
-    );
-    resolve(
-        &world,
-        &aliases,
-        &target,
-        UiTestAction::ExpectChecked { value: true },
-    )
-    .unwrap();
+    perform(&mut world, &aliases, &target, UiTestAction::Click, &mut pending);
+    resolve(&world, &aliases, &target, UiTestAction::ExpectChecked { value: true }).unwrap();
     fill(&mut world, &[20, 10]);
-    perform(
-        &mut world,
-        &aliases,
-        &target,
-        UiTestAction::Click,
-        &mut pending,
-    );
-    resolve(
-        &world,
-        &aliases,
-        &target,
-        UiTestAction::ExpectChecked { value: false },
-    )
-    .unwrap();
+    perform(&mut world, &aliases, &target, UiTestAction::Click, &mut pending);
+    resolve(&world, &aliases, &target, UiTestAction::ExpectChecked { value: false }).unwrap();
     fill(&mut world, &[10]);
     assert!(
         resolve(&world, &aliases, &target, UiTestAction::Click)
@@ -312,18 +222,8 @@ fn input_before_and_after_focus_change_keeps_its_order_in_one_frame() {
         },
     )
     .unwrap();
-    window_action(
-        &mut world,
-        &mut pending,
-        7,
-        WindowTestAction::Focus { focused: false },
-    );
-    window_action(
-        &mut world,
-        &mut pending,
-        7,
-        WindowTestAction::Focus { focused: true },
-    );
+    window_action(&mut world, &mut pending, 7, WindowTestAction::Focus { focused: false });
+    window_action(&mut world, &mut pending, 7, WindowTestAction::Focus { focused: true });
     crate::input::queue(
         &mut world,
         &mut pending,
@@ -337,10 +237,7 @@ fn input_before_and_after_focus_change_keeps_its_order_in_one_frame() {
     let frames = world.resource::<WindowInputFrames>();
     let transitions = frames.get(WindowId(7)).unwrap().key_transitions();
     assert_eq!(
-        transitions
-            .iter()
-            .map(|key| key.pressed)
-            .collect::<Vec<_>>(),
+        transitions.iter().map(|key| key.pressed).collect::<Vec<_>>(),
         [true, false, true]
     );
     assert!(
@@ -370,29 +267,19 @@ input {width:100px;height:30px;}</style></head><body><input id="name"></input></
         .message
         .contains("focus")
     );
+    perform(&mut world, &aliases, &target, UiTestAction::Click, &mut pending);
     perform(
         &mut world,
         &aliases,
         &target,
-        UiTestAction::Click,
-        &mut pending,
-    );
-    perform(
-        &mut world,
-        &aliases,
-        &target,
-        UiTestAction::TypeText {
-            text: "test".into(),
-        },
+        UiTestAction::TypeText { text: "test".into() },
         &mut pending,
     );
     resolve(
         &world,
         &aliases,
         &target,
-        UiTestAction::ExpectText {
-            value: "test".into(),
-        },
+        UiTestAction::ExpectText { value: "test".into() },
     )
     .unwrap();
     for pressed in [true, false] {
@@ -415,17 +302,10 @@ input {width:100px;height:30px;}</style></head><body><input id="name"></input></
         &world,
         &aliases,
         &target,
-        UiTestAction::ExpectText {
-            value: "tes".into(),
-        },
+        UiTestAction::ExpectText { value: "tes".into() },
     )
     .unwrap();
-    window_action(
-        &mut world,
-        &mut pending,
-        0,
-        WindowTestAction::Focus { focused: false },
-    );
+    window_action(&mut world, &mut pending, 0, WindowTestAction::Focus { focused: false });
     frame(&mut world, &mut pending);
     assert!(
         resolve(

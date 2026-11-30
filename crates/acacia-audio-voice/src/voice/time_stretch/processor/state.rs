@@ -52,14 +52,10 @@ impl PreparedTimeStretch {
     }
 
     pub fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
-        postcard::experimental::serialized_size(&self.snapshot_state())
-            .map_err(|_| DspSnapshotError::InvalidState)
+        postcard::experimental::serialized_size(&self.snapshot_state()).map_err(|_| DspSnapshotError::InvalidState)
     }
 
-    pub fn write_snapshot(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, DspSnapshotError> {
+    pub fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
         acacia_audio_effects::dsp::snapshot::write_value(self.snapshot_state(), output)
     }
 
@@ -80,9 +76,7 @@ impl PreparedTimeStretch {
         let ended = reader.read()?;
         let last_input = reader.read()?;
         let mapping = self.mapping.read_snapshot(&mut reader, input_frames)?;
-        let samples = reader.bounded_sequence(PCM_CAPACITY * self.channels, |_, value: f32| {
-            value.is_finite()
-        })?;
+        let samples = reader.bounded_sequence(PCM_CAPACITY * self.channels, |_, value: f32| value.is_finite())?;
         let positions = reader.bounded_sequence(PCM_CAPACITY, |_, value: f64| value.is_finite())?;
         let next_position = reader.read()?;
         reader.finish()?;
@@ -102,9 +96,7 @@ impl PreparedTimeStretch {
             positions,
             next_position,
         };
-        if !self.valid_state(&saved)
-            || (input_frames > 0 && saved.mapping.last_frame() != Some(last_input))
-        {
+        if !self.valid_state(&saved) || (input_frames > 0 && saved.mapping.last_frame() != Some(last_input)) {
             return Err(DspSnapshotError::InvalidState);
         }
         self.options = saved.options;
@@ -131,8 +123,7 @@ impl PreparedTimeStretch {
         let valid_position = |position: f64| {
             position.is_finite()
                 && position >= first as f64
-                && (position < saved.input_frames as f64
-                    || (saved.input_frames == 0 && position == 0.0))
+                && (position < saved.input_frames as f64 || (saved.input_frames == 0 && position == 0.0))
         };
         saved.options.validate().is_ok()
             && saved.options.quality == self.options.quality

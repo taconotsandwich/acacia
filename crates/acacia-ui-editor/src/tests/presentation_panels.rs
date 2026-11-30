@@ -10,7 +10,11 @@ mod ui {
         crate::initialize_editor_registry();
         let temp = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(temp.path().join("assets")).unwrap();
-        std::fs::write(temp.path().join("assets/ui.html"), "<panel data-acacia-id=\"root\"><button data-acacia-id=\"button\" id=\"submit\">Go</button></panel>").unwrap();
+        std::fs::write(
+            temp.path().join("assets/ui.html"),
+            "<panel data-acacia-id=\"root\"><button data-acacia-id=\"button\" id=\"submit\">Go</button></panel>",
+        )
+        .unwrap();
         let mut state = EditorState::default();
         state.set_project("Test", temp.path().display().to_string(), "Loaded");
         state.set_assets(vec![AssetEntry::new(
@@ -21,9 +25,7 @@ mod ui {
         )]);
         state.select_asset("ui");
         let mut session = EditorSession::from_state(state);
-        session
-            .presentation_mut()
-            .select_asset_element("ui", "button");
+        session.presentation_mut().select_asset_element("ui", "button");
         (temp, session)
     }
 
@@ -32,12 +34,7 @@ mod ui {
         let (_temp, mut session) = fixture();
         assert!(session.select_asset_structure_row("button").is_success());
         assert_eq!(
-            session
-                .presentation()
-                .inspector
-                .asset_detail
-                .selection
-                .element_id,
+            session.presentation().inspector.asset_detail.selection.element_id,
             "button"
         );
         let before = session.presentation().clone();
@@ -67,10 +64,7 @@ mod ui {
         assert_eq!(selection.element_id, "button");
         assert_eq!(selection.ui_mode, UiDocumentPreviewMode::Camera2D);
         let another_structure = AssetStructurePanel::from_snapshot(&snapshot);
-        assert_eq!(
-            InspectorPanel::from_snapshot(&snapshot, &another_structure),
-            inspector
-        );
+        assert_eq!(InspectorPanel::from_snapshot(&snapshot, &another_structure), inspector);
         assert_eq!(another_structure, structure);
     }
 
@@ -89,11 +83,7 @@ mod ui {
         let inspector = InspectorPanel::from_snapshot(&snapshot, &structure);
         assert_eq!(inspector.target.target_type, "asset");
         assert_eq!(inspector.target.id, "ui");
-        assert!(
-            AssetPreviewSelection::from_snapshot(&snapshot)
-                .element_id
-                .is_empty()
-        );
+        assert!(AssetPreviewSelection::from_snapshot(&snapshot).element_id.is_empty());
     }
 
     #[test]

@@ -105,10 +105,7 @@ fn switching_needs_an_installed_output() {
     ));
     let state = offline.world.resource::<AudioState>();
     assert!(state.output_error().unwrap().contains("any"));
-    assert_eq!(
-        state.output_mode(),
-        Some(acacia_audio_mixer::AudioOutputMode::Manual)
-    );
+    assert_eq!(state.output_mode(), Some(acacia_audio_mixer::AudioOutputMode::Manual));
     assert!(state.output_format().is_none());
     drop(state);
 
@@ -205,9 +202,7 @@ fn selecting_a_server_moved_device_must_apply_the_new_request() {
     // The fake device cannot open. Returning success would mean that merely
     // matching the server's current route silently ignored the new request.
     let result = switch_audio_output_device(&mut app.world, Some("acacia-test:moved"), None);
-    assert!(
-        matches!(result, Err(AudioError::Device(message)) if message.contains("acacia-test:moved"))
-    );
+    assert!(matches!(result, Err(AudioError::Device(message)) if message.contains("acacia-test:moved")));
 }
 
 #[test]

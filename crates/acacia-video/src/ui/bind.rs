@@ -1,8 +1,6 @@
 use acacia_ecs::World;
 use acacia_ui_mount::UiDocumentStore;
-use acacia_ui_paint::{
-    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicPlanarFrame,
-};
+use acacia_ui_paint::{UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicPlanarFrame};
 
 use super::VideoUiScratch;
 use super::scratch::UploadedFrame;
@@ -22,15 +20,9 @@ pub fn video_ui_bind_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
         .uploads
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    uploads
-        .frames
-        .retain(|id, _| scratch.showing_picture.contains_key(id));
+    uploads.frames.retain(|id, _| scratch.showing_picture.contains_key(id));
     for (id, &source) in &scratch.showing_picture {
-        let Some(presented) = state
-            .sessions
-            .get(id)
-            .and_then(|session| session.presented())
-        else {
+        let Some(presented) = state.sessions.get(id).and_then(|session| session.presented()) else {
             continue;
         };
         let Some(snapshot) = state.snapshot(id.token()) else {
@@ -68,9 +60,11 @@ pub fn video_ui_bind_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
                 && last.transform == transform
         });
         if !unchanged {
-            let revision = match uploads.frames.get(id).filter(|last| {
-                last.generation == snapshot.generation && last.source_revision == presented.revision
-            }) {
+            let revision = match uploads
+                .frames
+                .get(id)
+                .filter(|last| last.generation == snapshot.generation && last.source_revision == presented.revision)
+            {
                 Some(last) => last.revision,
                 None => {
                     uploads.next_revision = uploads.next_revision.wrapping_add(1);
@@ -116,8 +110,6 @@ pub fn video_ui_bind_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
         if outcome.is_err() {
             uploads.frames.remove(id);
         }
-        uploads
-            .outcomes
-            .push((id.clone(), snapshot.generation, outcome));
+        uploads.outcomes.push((id.clone(), snapshot.generation, outcome));
     }
 }

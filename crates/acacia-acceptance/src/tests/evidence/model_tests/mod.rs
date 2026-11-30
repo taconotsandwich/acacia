@@ -1,13 +1,12 @@
 use crate::{
-    CapabilityExecutionDecision, CapabilityPreflightOutcome, CapabilityPreflightReason,
-    CapabilityPreflightStatus, CapabilityProbeFacts, CapabilityProbeLease, DOTNET_CAPABILITY_ENV,
-    GPU_CAPABILITY_ENV, RunnerCapability, ScenarioCapability, ScenarioExecutionId,
-    ScenarioTeardownPhase, ScenarioTeardownReport,
+    CapabilityExecutionDecision, CapabilityPreflightOutcome, CapabilityPreflightReason, CapabilityPreflightStatus,
+    CapabilityProbeFacts, CapabilityProbeLease, DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV, RunnerCapability,
+    ScenarioCapability, ScenarioExecutionId, ScenarioTeardownPhase, ScenarioTeardownReport,
 };
 
 use super::model::{
-    CapabilityDecision, CapabilityDecisionEvidence, CapabilityDecisionEvidenceError,
-    ScenarioTeardownEvidence, ScenarioTeardownEvidenceError, ScenarioTeardownNotStartedKind,
+    CapabilityDecision, CapabilityDecisionEvidence, CapabilityDecisionEvidenceError, ScenarioTeardownEvidence,
+    ScenarioTeardownEvidenceError, ScenarioTeardownNotStartedKind,
 };
 
 pub(super) fn gpu_requirement() -> RunnerCapability {
@@ -22,9 +21,7 @@ pub(super) fn available_gpu_decision() -> CapabilityDecisionEvidence {
     CapabilityDecisionEvidence::try_from_preflight(&available_outcome()).unwrap()
 }
 
-pub(super) fn available_gpu_execution_decision(
-    execution_id: ScenarioExecutionId,
-) -> CapabilityExecutionDecision {
+pub(super) fn available_gpu_execution_decision(execution_id: ScenarioExecutionId) -> CapabilityExecutionDecision {
     CapabilityExecutionDecision::for_test(execution_id, vec![available_outcome()])
 }
 
@@ -52,15 +49,11 @@ fn available_outcome() -> CapabilityPreflightOutcome {
     }
 }
 
-pub(super) fn unavailable_gpu_execution_decision(
-    execution_id: ScenarioExecutionId,
-) -> CapabilityExecutionDecision {
+pub(super) fn unavailable_gpu_execution_decision(execution_id: ScenarioExecutionId) -> CapabilityExecutionDecision {
     CapabilityExecutionDecision::for_test(execution_id, vec![unavailable_outcome()])
 }
 
-pub(super) fn failed_gpu_execution_decision(
-    execution_id: ScenarioExecutionId,
-) -> CapabilityExecutionDecision {
+pub(super) fn failed_gpu_execution_decision(execution_id: ScenarioExecutionId) -> CapabilityExecutionDecision {
     CapabilityExecutionDecision::for_test(execution_id, vec![failed_outcome()])
 }
 
@@ -130,8 +123,7 @@ fn capability_decision_preserves_available_probe_facts_without_a_lease() {
 
 #[test]
 fn capability_decision_preserves_typed_unavailable_and_failed_reasons() {
-    let unavailable =
-        CapabilityDecisionEvidence::try_from_preflight(&unavailable_outcome()).unwrap();
+    let unavailable = CapabilityDecisionEvidence::try_from_preflight(&unavailable_outcome()).unwrap();
     assert_eq!(unavailable.status(), CapabilityPreflightStatus::Unavailable);
     assert!(matches!(
         unavailable.decision(),
@@ -231,13 +223,7 @@ fn capability_decision_rejects_noncanonical_requirements_and_foreign_leases() {
     };
     let foreign_lease = CapabilityPreflightOutcome::Available {
         requirement: dotnet_requirement(),
-        probe: CapabilityProbeLease::from_probe(
-            ScenarioCapability::Gpu,
-            "gpu-probe",
-            gpu_facts,
-            (),
-        )
-        .unwrap(),
+        probe: CapabilityProbeLease::from_probe(ScenarioCapability::Gpu, "gpu-probe", gpu_facts, ()).unwrap(),
     };
     assert_eq!(
         CapabilityDecisionEvidence::try_from_preflight(&foreign_lease).unwrap_err(),
@@ -247,11 +233,8 @@ fn capability_decision_rejects_noncanonical_requirements_and_foreign_leases() {
 
 #[test]
 fn teardown_evidence_preserves_completed_phase_failures() {
-    let report = ScenarioTeardownReport::failed_for_test(
-        ScenarioTeardownPhase::ReapProcesses,
-        "runtime-child",
-        "wait failed",
-    );
+    let report =
+        ScenarioTeardownReport::failed_for_test(ScenarioTeardownPhase::ReapProcesses, "runtime-child", "wait failed");
     let evidence = ScenarioTeardownEvidence::completed(&report);
 
     assert!(!evidence.is_success());
@@ -265,10 +248,8 @@ fn teardown_evidence_preserves_completed_phase_failures() {
 
 #[test]
 fn teardown_terminal_rows_do_not_fabricate_completed_phases() {
-    let unavailable_decision =
-        CapabilityDecisionEvidence::try_from_preflight(&unavailable_outcome()).unwrap();
-    let evidence =
-        ScenarioTeardownEvidence::capability_unavailable(vec![unavailable_decision]).unwrap();
+    let unavailable_decision = CapabilityDecisionEvidence::try_from_preflight(&unavailable_outcome()).unwrap();
+    let evidence = ScenarioTeardownEvidence::capability_unavailable(vec![unavailable_decision]).unwrap();
 
     let ScenarioTeardownEvidence::NotStarted(not_started) = evidence else {
         panic!("capability-unavailable evidence must not claim completed teardown");
@@ -279,8 +260,7 @@ fn teardown_terminal_rows_do_not_fabricate_completed_phases() {
     );
     assert_eq!(not_started.capability_decisions().len(), 1);
 
-    let failed_decision =
-        CapabilityDecisionEvidence::try_from_preflight(&failed_outcome()).unwrap();
+    let failed_decision = CapabilityDecisionEvidence::try_from_preflight(&failed_outcome()).unwrap();
     assert!(ScenarioTeardownEvidence::capability_unavailable(vec![failed_decision]).is_err());
     assert!(ScenarioTeardownEvidence::capability_failed(Vec::new()).is_err());
 
@@ -297,14 +277,10 @@ fn teardown_terminal_rows_do_not_fabricate_completed_phases() {
 #[test]
 fn teardown_terminal_capabilities_are_canonical_and_unique() {
     let gpu = CapabilityDecisionEvidence::try_from_preflight(&unavailable_outcome()).unwrap();
-    let dotnet =
-        CapabilityDecisionEvidence::try_from_preflight(&dotnet_unavailable_outcome()).unwrap();
+    let dotnet = CapabilityDecisionEvidence::try_from_preflight(&dotnet_unavailable_outcome()).unwrap();
 
-    let forward =
-        ScenarioTeardownEvidence::capability_unavailable(vec![gpu.clone(), dotnet.clone()])
-            .unwrap();
-    let reversed =
-        ScenarioTeardownEvidence::capability_unavailable(vec![dotnet, gpu.clone()]).unwrap();
+    let forward = ScenarioTeardownEvidence::capability_unavailable(vec![gpu.clone(), dotnet.clone()]).unwrap();
+    let reversed = ScenarioTeardownEvidence::capability_unavailable(vec![dotnet, gpu.clone()]).unwrap();
     assert_eq!(forward, reversed);
 
     assert_eq!(

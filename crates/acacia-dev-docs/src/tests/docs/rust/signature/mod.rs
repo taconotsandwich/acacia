@@ -89,10 +89,7 @@ fn types_print_the_way_they_are_written() {
             "*mut u8",
         ),
         (json!({"slice": prim("u8")}), "[u8]"),
-        (
-            json!({"array": {"type": prim("u8"), "len": "4"}}),
-            "[u8; 4]",
-        ),
+        (json!({"array": {"type": prim("u8"), "len": "4"}}), "[u8; 4]"),
         (json!({"tuple": []}), "()"),
         (json!({"tuple": [prim("u8")]}), "(u8,)"),
         (json!({"tuple": [prim("u8"), prim("i8")]}), "(u8, i8)"),
@@ -102,10 +99,7 @@ fn types_print_the_way_they_are_written() {
             "impl Copy + 'a",
         ),
         (dyn_trait(&["Any"], None), "dyn Any"),
-        (
-            dyn_trait(&["Any", "Send"], Some("'a")),
-            "dyn Any + Send + 'a",
-        ),
+        (dyn_trait(&["Any", "Send"], Some("'a")), "dyn Any + Send + 'a"),
         (
             json!({"qualified_path": {"name": "Item", "args": null, "self_type": generic("T"), "trait": trait_path("Iterator")}}),
             "<T as Iterator>::Item",
@@ -198,11 +192,9 @@ fn function(inputs: &[(&str, Value)], output: Option<&Value>) -> Value {
 #[test]
 fn a_function_prints_its_header_in_rusts_order() {
     let mut full = function(&[], None);
-    full["function"]["header"] = json!({"is_const": true, "is_unsafe": true, "is_async": true, "abi": {"C": {"unwind": true}}});
-    assert_eq!(
-        printed(&full),
-        "pub const async unsafe extern \"C\" fn Name()"
-    );
+    full["function"]["header"] =
+        json!({"is_const": true, "is_unsafe": true, "is_async": true, "abi": {"C": {"unwind": true}}});
+    assert_eq!(printed(&full), "pub const async unsafe extern \"C\" fn Name()");
     assert_eq!(
         printed(&function(&[("a", prim("u8"))], Some(&prim("i8")))),
         "pub fn Name(a: u8) -> i8"
@@ -217,10 +209,7 @@ fn a_receiver_prints_as_it_is_written() {
         (borrowed(None, false, &this), "&self"),
         (borrowed(None, true, &this), "&mut self"),
         (borrowed(Some("'a"), false, &this), "&'a self"),
-        (
-            with_args("Box", angle(std::slice::from_ref(&this))),
-            "self: Box<Self>",
-        ),
+        (with_args("Box", angle(std::slice::from_ref(&this))), "self: Box<Self>"),
     ] {
         assert_eq!(
             printed(&function(&[("self", ty)], None)),
@@ -298,10 +287,7 @@ fn a_struct_prints_by_its_kind() {
         &json!({"struct": {"kind": {"tuple": [1, 2, null]}, "generics": no_generics(), "impls": []}}),
     ))
     .unwrap();
-    assert_eq!(
-        item_signature(&krate, &tuple),
-        "pub struct Name(pub u8, u8, _);"
-    );
+    assert_eq!(item_signature(&krate, &tuple), "pub struct Name(pub u8, u8, _);");
 }
 
 #[test]
@@ -319,11 +305,7 @@ fn a_variant_prints_by_its_kind() {
     .unwrap();
     for (kind, discriminant, expected) in [
         (json!("plain"), json!(null), "Name"),
-        (
-            json!("plain"),
-            json!({"expr": "4", "value": "4"}),
-            "Name = 4",
-        ),
+        (json!("plain"), json!({"expr": "4", "value": "4"}), "Name = 4"),
         (json!({"tuple": [1]}), json!(null), "Name(u8)"),
         (
             json!({"struct": {"fields": [2, 3], "has_stripped_fields": false}}),
@@ -342,15 +324,10 @@ fn a_variant_prints_by_its_kind() {
 
 #[test]
 fn a_constant_shows_the_value_rustdoc_has() {
-    let constant = |expr: &str, value: Value| json!({"constant": {"type": prim("u8"), "const": {"expr": expr, "value": value}}});
-    assert_eq!(
-        printed(&constant("4", json!("4"))),
-        "pub const Name: u8 = 4;"
-    );
-    assert_eq!(
-        printed(&constant("_", json!("4"))),
-        "pub const Name: u8 = 4;"
-    );
+    let constant =
+        |expr: &str, value: Value| json!({"constant": {"type": prim("u8"), "const": {"expr": expr, "value": value}}});
+    assert_eq!(printed(&constant("4", json!("4"))), "pub const Name: u8 = 4;");
+    assert_eq!(printed(&constant("_", json!("4"))), "pub const Name: u8 = 4;");
     assert_eq!(printed(&constant("_", json!(null))), "pub const Name: u8;");
 }
 
@@ -446,10 +423,7 @@ fn an_impl_that_only_repeats_its_type_gets_no_header() {
     for (generics, for_type) in [
         (no_generics(), named("Foo")),
         (no_generics(), with_args("Foo", args(&[&anonymous]))),
-        (
-            params(&[lifetime_param("'a")]),
-            with_args("Foo", args(&[&lifetime])),
-        ),
+        (params(&[lifetime_param("'a")]), with_args("Foo", args(&[&lifetime]))),
         (
             params(&[type_param("T", &[], None, false)]),
             with_args("Foo", args(&[&anonymous, &t])),
@@ -466,11 +440,7 @@ fn an_impl_that_narrows_its_type_keeps_its_header() {
         "where_predicates": [],
     });
     for (generics, for_type, expected) in [
-        (
-            no_generics(),
-            with_args("Foo", angle(&[prim("u8")])),
-            "impl Foo<u8>",
-        ),
+        (no_generics(), with_args("Foo", angle(&[prim("u8")])), "impl Foo<u8>"),
         (
             bounded,
             with_args("Foo", angle(&[generic("T")])),
@@ -482,9 +452,6 @@ fn an_impl_that_narrows_its_type_keeps_its_header() {
             "impl<T> Foo<Vec<T>>",
         ),
     ] {
-        assert_eq!(
-            impl_header(&an_impl(&generics, &for_type)).as_deref(),
-            Some(expected)
-        );
+        assert_eq!(impl_header(&an_impl(&generics, &for_type)).as_deref(), Some(expected));
     }
 }

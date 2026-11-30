@@ -15,9 +15,7 @@ fn package_gallery_checks_compile_ownership_and_schema_without_claiming_behavior
     let core = assemble_authoring_manifest(&[]).unwrap();
     assert!(compile_ui_document("gallery.html", markup, &core).is_err());
     let manifest = assemble_authoring_manifest(&[package(3)]).unwrap();
-    let entry = manifest
-        .entry(UiAuthoringEntryKind::Element, "video")
-        .unwrap();
+    let entry = manifest.entry(UiAuthoringEntryKind::Element, "video").unwrap();
     assert!(
         matches!(entry.obligation(), UiAuthoringObligation::Package { owner, .. } if owner.as_str() == "acacia-video")
     );
@@ -30,10 +28,7 @@ fn package_gallery_checks_compile_ownership_and_schema_without_claiming_behavior
         .find(|package| loaded.string(package.owner) == "acacia-video")
         .unwrap();
     assert_eq!(requirement.schema_version, 3);
-    assert_eq!(
-        loaded.string(requirement.runtime_extension.unwrap()),
-        "acacia-video.ui"
-    );
+    assert_eq!(loaded.string(requirement.runtime_extension.unwrap()), "acacia-video.ui");
     assert_eq!(loaded.package_elements()[0].entry, entry.id());
     let newer = assemble_authoring_manifest(&[package(4)]).unwrap();
     assert_ne!(newer.digest(), loaded.manifest_digest());

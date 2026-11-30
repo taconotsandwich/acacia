@@ -65,10 +65,7 @@ fn write_octal(field: &mut [u8], value: u64) -> Result<(), String> {
     let width = field.len().saturating_sub(1);
     let encoded = format!("{value:0width$o}\0");
     if encoded.len() != field.len() {
-        return Err(format!(
-            "tar value {value} does not fit {} bytes",
-            field.len()
-        ));
+        return Err(format!("tar value {value} does not fit {} bytes", field.len()));
     }
     field.copy_from_slice(encoded.as_bytes());
     Ok(())

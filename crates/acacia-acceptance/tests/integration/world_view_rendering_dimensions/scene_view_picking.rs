@@ -59,15 +59,11 @@ fn the_2d_view_picks_a_mesh_through_its_orthographic_camera() {
     let mut r = ViewportRenderer::new(256, 256);
     r.set_view_mode(ViewportViewMode::D2);
     spawn_cube_node(&mut r, "cube", Vec3::ZERO, 1.0);
-    let small =
-        acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(32.0, 100.0, Vec2::splat(0.5)));
+    let small = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(32.0, 100.0, Vec2::splat(0.5)));
     spawn_sprite_node(&mut r, "sprite", Vec2::splat(0.25), small);
     r.configure_editor_camera_2d();
 
-    assert_eq!(
-        pick_at_world(&r, Vec2::splat(-0.25)).as_deref(),
-        Some("cube")
-    );
+    assert_eq!(pick_at_world(&r, Vec2::splat(-0.25)).as_deref(), Some("cube"));
     assert_eq!(
         pick_at_world(&r, Vec2::splat(0.25)).as_deref(),
         Some("sprite"),
@@ -117,17 +113,16 @@ fn the_3d_view_outlines_a_selected_sprite() {
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, sprite_064());
     r.set_selection(Some("sprite".to_string()));
 
-    let (transform, projection) =
-        camera_of(perspective_pose(r.editor_camera.global_transform(), 1.0));
+    let (transform, projection) = camera_of(perspective_pose(r.editor_camera.global_transform(), 1.0));
     let view_proj = view_projection(&transform, projection);
     let square = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, y)| {
-        project_world_point(Vec3::new(0.32 * x, 0.32 * y, 0.0), view_proj, 256.0, 256.0)
-            .expect("the square is in view")
+        project_world_point(Vec3::new(0.32 * x, 0.32 * y, 0.0), view_proj, 256.0, 256.0).expect("the square is in view")
     });
-    let expected = square.iter().fold(
-        (i32::MAX, i32::MAX, i32::MIN, i32::MIN),
-        |(x0, y0, x1, y1), &(x, y)| (x0.min(x), y0.min(y), x1.max(x), y1.max(y)),
-    );
+    let expected = square
+        .iter()
+        .fold((i32::MAX, i32::MAX, i32::MIN, i32::MIN), |(x0, y0, x1, y1), &(x, y)| {
+            (x0.min(x), y0.min(y), x1.max(x), y1.max(y))
+        });
     assert_bounds_near(selection_outline(&r), expected);
 }
 

@@ -23,13 +23,7 @@ pub(super) fn finalize_camera_draws(world: &mut acacia_ecs::World) {
     let mut draw_lists = world.remove_resource::<DrawLists>().unwrap();
     let mut buffers = world.remove_resource::<BufferStore>().unwrap();
     let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
-    if let Err(error) = crate::baked_indirect::upload_static_gi(
-        world,
-        &gpu,
-        &mut buffers,
-        &mut uploads,
-        &gi_indices,
-    ) {
+    if let Err(error) = crate::baked_indirect::upload_static_gi(world, &gpu, &mut buffers, &mut uploads, &gi_indices) {
         tracing::warn!("static GI upload failed; withdrawing baked lighting: {error}");
         world.remove_resource::<crate::baked_indirect::BakedIndirectLighting>();
         gi_indices.clear();
@@ -41,8 +35,7 @@ pub(super) fn finalize_camera_draws(world: &mut acacia_ecs::World) {
         if let Some(models) = world.get_resource::<ModelBindGroupStore>() {
             models.update_instance_history(&mut instances);
         }
-        if let Some(slots) = world.get_resource::<crate::gpu_driven_unlit::BindlessInstanceSlots>()
-        {
+        if let Some(slots) = world.get_resource::<crate::gpu_driven_unlit::BindlessInstanceSlots>() {
             instances.remap_material_ids(&slots.0);
         }
         world.insert_resource(instances);
@@ -127,9 +120,7 @@ pub(super) fn upload_instance_buffer_for_job(world: &mut acacia_ecs::World) -> b
         let cpu_buffer = world.resource::<InstanceBuffer>();
         gpu_buffer
             .upload(&gpu, &mut buffers, &mut uploads, &cpu_buffer)
-            .and_then(|_| {
-                model_groups.rebind_instances(&gpu, &buffers, &mut bind_groups, gpu_buffer.buffer)
-            })
+            .and_then(|_| model_groups.rebind_instances(&gpu, &buffers, &mut bind_groups, gpu_buffer.buffer))
     };
     world.insert_resource(buffers);
     world.insert_resource(uploads);

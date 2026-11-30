@@ -57,10 +57,8 @@ impl ViewportRenderer {
         color: [u8; 4],
     ) {
         let projected = points.map(|point| {
-            let x = ((point.x - view_rect.min.x) / view_rect.width() * self.width.max(1) as f32)
-                .round() as i32;
-            let y = ((view_rect.max.y - point.y) / view_rect.height() * self.height.max(1) as f32)
-                .round() as i32;
+            let x = ((point.x - view_rect.min.x) / view_rect.width() * self.width.max(1) as f32).round() as i32;
+            let y = ((view_rect.max.y - point.y) / view_rect.height() * self.height.max(1) as f32).round() as i32;
             (x, y)
         });
         marks.polyline(&projected, color);

@@ -51,9 +51,10 @@ pub(super) fn resolve_camera_renderer_row(snapshot: &EditorPanelSnapshot, row: &
     let asset = |id: AssetId| {
         snapshot.assets.iter().find(|asset| {
             asset.id == id.to_string()
-                && asset.data_type_name.as_deref().is_some_and(|name| {
-                    name.strip_prefix("Acacia.Engine.").unwrap_or(name) == expected
-                })
+                && asset
+                    .data_type_name
+                    .as_deref()
+                    .is_some_and(|name| name.strip_prefix("Acacia.Engine.").unwrap_or(name) == expected)
         })
     };
     match resolve_asset_reference(assigned, project, |id| asset(id).is_some()) {

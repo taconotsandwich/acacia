@@ -2,8 +2,8 @@ use acacia_api_desc as desc;
 use acacia_app::App;
 use acacia_core::ComponentTypeId;
 use acacia_navigation2d::{
-    Avoidance2D, NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D, NavigationPlugin2D,
-    NavigationWorld2D, register_nav_mesh_obstacle_2d_descriptor,
+    Avoidance2D, NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D, NavigationPlugin2D, NavigationWorld2D,
+    register_nav_mesh_obstacle_2d_descriptor,
 };
 use acacia_node::NodeComponentRegistry;
 
@@ -20,10 +20,7 @@ fn plugin_registers_2d_components_and_descriptors() {
 
     for name in ["NavMeshSurface2D", "NavMeshAgent2D", "NavMeshObstacle2D"] {
         assert!(
-            app.world
-                .component_registry()
-                .iter()
-                .any(|info| info.name == name),
+            app.world.component_registry().iter().any(|info| info.name == name),
             "component {name} should be registered"
         );
         assert!(
@@ -84,8 +81,5 @@ fn obstacle_descriptor_keeps_the_navigation2d_shape_key() {
     let desc::FieldType::Custom { descriptor } = &shape.ty else {
         panic!("shape should be a custom descriptor");
     };
-    assert_eq!(
-        descriptor.key.as_str(),
-        "acacia.navigation2d.ObstacleShape2D"
-    );
+    assert_eq!(descriptor.key.as_str(), "acacia.navigation2d.ObstacleShape2D");
 }

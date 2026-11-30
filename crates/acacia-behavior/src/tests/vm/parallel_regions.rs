@@ -1,24 +1,17 @@
 use crate::{
-    AbortPolicy, BehaviorClock, BehaviorGraph, BehaviorOutcome, BtNodeKind, ExecutionId,
-    ExecutionPhase, ExitCause, FeedbackRejected, LayerStatus, ParallelPolicy, PausePolicy,
-    TaskExit, VmFeedback,
+    AbortPolicy, BehaviorClock, BehaviorGraph, BehaviorOutcome, BtNodeKind, ExecutionId, ExecutionPhase, ExitCause,
+    FeedbackRejected, LayerStatus, ParallelPolicy, PausePolicy, TaskExit, VmFeedback,
 };
 
 use super::driver::{Driver, write_state, write_transition};
 use super::{
-    header, write_f32, write_i32, write_node, write_optional_status, write_optional_string,
-    write_string, write_u32,
+    header, write_f32, write_i32, write_node, write_optional_status, write_optional_string, write_string, write_u32,
 };
 
 const GAMEPLAY: [&str; 3] = ["Grounded", "Airborne", "Attacking"];
 const BODY: [&str; 5] = ["Locomotion", "Jump", "Land", "Pivot", "TurnInPlace"];
 
-pub(super) fn write_root_parallel(
-    bytes: &mut Vec<u8>,
-    policy: ParallelPolicy,
-    first: &str,
-    second: &str,
-) {
+pub(super) fn write_root_parallel(bytes: &mut Vec<u8>, policy: ParallelPolicy, first: &str, second: &str) {
     write_string(bytes, "Root");
     bytes.push(1);
     bytes.push(BtNodeKind::Parallel as u8);
@@ -173,10 +166,7 @@ fn both_regions_enter_on_the_first_evaluation_and_run_on_every_later_one() {
 
     assert_eq!(evaluate(&mut driver, &[]), ["state:0", "state:0"]);
     for _ in 0..4 {
-        assert_eq!(
-            evaluate(&mut driver, &[]),
-            ["task:GroundedTask", "task:LocomotionTask"]
-        );
+        assert_eq!(evaluate(&mut driver, &[]), ["task:GroundedTask", "task:LocomotionTask"]);
     }
 }
 
@@ -221,10 +211,7 @@ fn a_body_transition_leaves_gameplay_running() {
             "state:1",
         ]
     );
-    assert_eq!(
-        evaluate(&mut driver, &[]),
-        ["task:GroundedTask", "task:JumpTask"]
-    );
+    assert_eq!(evaluate(&mut driver, &[]), ["task:GroundedTask", "task:JumpTask"]);
 
     assert_eq!(
         runs_of(&driver, "GroundedTask"),
@@ -249,10 +236,7 @@ fn both_regions_can_transition_in_one_evaluation_without_affecting_each_other() 
             "state:1",
         ]
     );
-    assert_eq!(
-        evaluate(&mut driver, &[]),
-        ["task:AirborneTask", "task:JumpTask"]
-    );
+    assert_eq!(evaluate(&mut driver, &[]), ["task:AirborneTask", "task:JumpTask"]);
 }
 
 #[test]
@@ -288,10 +272,7 @@ fn a_reentered_attack_is_a_new_execution_and_its_old_feedback_is_stale() {
     let first = attack(&mut driver);
     evaluate(&mut driver, &["AttackFinished"]);
 
-    assert_eq!(
-        driver.vm.post_feedback(first, outcome(1)),
-        Err(FeedbackRejected::Stale)
-    );
+    assert_eq!(driver.vm.post_feedback(first, outcome(1)), Err(FeedbackRejected::Stale));
 
     let second = attack(&mut driver);
     assert_ne!(first, second);
@@ -299,10 +280,7 @@ fn a_reentered_attack_is_a_new_execution_and_its_old_feedback_is_stale() {
         runs_of(&driver, "AttackingTask"),
         [(first, true), (first, false), (second, true)]
     );
-    assert_eq!(
-        driver.vm.post_feedback(first, outcome(1)),
-        Err(FeedbackRejected::Stale)
-    );
+    assert_eq!(driver.vm.post_feedback(first, outcome(1)), Err(FeedbackRejected::Stale));
     driver.vm.post_feedback(second, outcome(2)).expect("queued");
 
     assert_eq!(
@@ -324,17 +302,11 @@ fn feedback_queued_for_an_attack_that_ended_first_is_dropped_not_delivered() {
     let first = attack(&mut driver);
     driver.vm.post_feedback(first, outcome(1)).expect("queued");
 
-    let forced = driver
-        .vm
-        .begin_force_state("Gameplay", "Grounded")
-        .expect("force");
+    let forced = driver.vm.begin_force_state("Gameplay", "Grounded").expect("force");
     driver.pump(forced);
     driver.take_trace();
 
-    assert_eq!(
-        evaluate(&mut driver, &[]),
-        ["task:GroundedTask", "task:LocomotionTask"]
-    );
+    assert_eq!(evaluate(&mut driver, &[]), ["task:GroundedTask", "task:LocomotionTask"]);
     assert!(driver.feedback.is_empty());
     assert_eq!(driver.vm.dropped_feedback(), 1);
 }
@@ -345,18 +317,9 @@ fn feedback_reaches_only_the_execution_it_was_posted_for() {
     let attacking = attack(&mut driver);
     let locomotion = driver.execution_of("LocomotionTask");
 
-    driver
-        .vm
-        .post_feedback(attacking, outcome(1))
-        .expect("queued");
-    driver
-        .vm
-        .post_feedback(locomotion, outcome(2))
-        .expect("queued");
-    driver
-        .vm
-        .post_feedback(attacking, outcome(3))
-        .expect("queued");
+    driver.vm.post_feedback(attacking, outcome(1)).expect("queued");
+    driver.vm.post_feedback(locomotion, outcome(2)).expect("queued");
+    driver.vm.post_feedback(attacking, outcome(3)).expect("queued");
     evaluate(&mut driver, &[]);
 
     assert_eq!(
@@ -388,10 +351,7 @@ fn an_attack_answered_by_its_feedback_leaves_beside_a_body_that_keeps_running() 
         ["task:AttackingTask", "task:LocomotionTask"]
     );
 
-    driver
-        .vm
-        .post_feedback(attacking, outcome(1))
-        .expect("queued");
+    driver.vm.post_feedback(attacking, outcome(1)).expect("queued");
     // The leaf is managed: it sees the outcome in its feedback hook and answers its next tick.
     driver.succeeding_tasks = vec!["AttackingTask"];
     assert_eq!(
@@ -407,10 +367,7 @@ fn an_attack_answered_by_its_feedback_leaves_beside_a_body_that_keeps_running() 
     );
     driver.succeeding_tasks.clear();
 
-    assert_eq!(
-        evaluate(&mut driver, &[]),
-        ["task:GroundedTask", "task:LocomotionTask"]
-    );
+    assert_eq!(evaluate(&mut driver, &[]), ["task:GroundedTask", "task:LocomotionTask"]);
     assert_eq!(driver.execution_of("LocomotionTask"), locomotion);
     assert_eq!(
         driver.vm.post_feedback(attacking, outcome(2)),
@@ -451,10 +408,7 @@ fn stop_tears_both_regions_down_child_first_with_one_exit_per_activation() {
 #[test]
 fn reset_tears_both_regions_down_child_first_and_starts_them_again() {
     let mut driver = mid_flight();
-    let (attacking, pivot) = (
-        driver.execution_of("AttackingTask"),
-        driver.execution_of("PivotTask"),
-    );
+    let (attacking, pivot) = (driver.execution_of("AttackingTask"), driver.execution_of("PivotTask"));
 
     driver.reset();
 
@@ -470,26 +424,20 @@ fn reset_tears_both_regions_down_child_first_and_starts_them_again() {
     assert_one_exit_per_activation(&driver, &driver.exits);
 
     assert_eq!(evaluate(&mut driver, &[]), ["state:0", "state:0"]);
-    assert_eq!(
-        evaluate(&mut driver, &[]),
-        ["task:GroundedTask", "task:LocomotionTask"]
-    );
+    assert_eq!(evaluate(&mut driver, &[]), ["task:GroundedTask", "task:LocomotionTask"]);
     assert_eq!(driver.vm.phase(), ExecutionPhase::Active);
     assert_eq!(
         driver.vm.post_feedback(attacking, outcome(1)),
         Err(FeedbackRejected::Stale)
     );
-    assert_eq!(
-        driver.vm.post_feedback(pivot, outcome(1)),
-        Err(FeedbackRejected::Stale)
-    );
+    assert_eq!(driver.vm.post_feedback(pivot, outcome(1)), Err(FeedbackRejected::Stale));
 }
 
 #[test]
 fn replacing_the_graph_tears_both_regions_down_child_first_under_the_old_leaves() {
     let mut driver = mid_flight();
-    let replacement = BehaviorGraph::from_runtime_bytes(&regions_graph(ParallelPolicy::RequireOne))
-        .expect("replacement");
+    let replacement =
+        BehaviorGraph::from_runtime_bytes(&regions_graph(ParallelPolicy::RequireOne)).expect("replacement");
 
     let first = driver.vm.begin_swap(replacement, false).expect("swap");
     driver.pump(first);
@@ -510,10 +458,7 @@ fn replacing_the_graph_tears_both_regions_down_child_first_under_the_old_leaves(
 #[test]
 fn owner_release_ends_both_regions_child_first_without_managed_code() {
     let mut driver = mid_flight();
-    let (attacking, pivot) = (
-        driver.execution_of("AttackingTask"),
-        driver.execution_of("PivotTask"),
-    );
+    let (attacking, pivot) = (driver.execution_of("AttackingTask"), driver.execution_of("PivotTask"));
     let mut exits = std::mem::take(&mut driver.exits);
 
     let released = driver.vm.release_owner();
@@ -523,10 +468,7 @@ fn owner_release_ends_both_regions_child_first_without_managed_code() {
             .iter()
             .map(|exit| (exit.execution, exit.cause))
             .collect::<Vec<_>>(),
-        [
-            (attacking, ExitCause::OwnerLost),
-            (pivot, ExitCause::OwnerLost)
-        ]
+        [(attacking, ExitCause::OwnerLost), (pivot, ExitCause::OwnerLost)]
     );
     assert!(driver.take_trace().is_empty());
     assert_eq!(driver.vm.phase(), ExecutionPhase::Stopped);
@@ -593,14 +535,8 @@ fn a_lower_rate_clock_keeps_both_regions_in_step() {
     driver.true_conditions.clear();
 
     assert!(advance(&mut driver, 13..=15).is_empty());
-    assert_eq!(
-        advance(&mut driver, 16..=16),
-        ["task:AttackingTask", "task:PivotTask"]
-    );
-    assert_eq!(
-        driver.task_deltas, [1.0; 6],
-        "every run sees the full interval"
-    );
+    assert_eq!(advance(&mut driver, 16..=16), ["task:AttackingTask", "task:PivotTask"]);
+    assert_eq!(driver.task_deltas, [1.0; 6], "every run sees the full interval");
 
     driver
         .vm

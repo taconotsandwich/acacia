@@ -1,9 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_app::{App, MinimalPlugins};
-use acacia_audio::{
-    AudioClip, AudioConfig, AudioMixer, AudioOutputMode, AudioState, EnvelopeOptions, PlayOptions,
-};
+use acacia_audio::{AudioClip, AudioConfig, AudioMixer, AudioOutputMode, AudioState, EnvelopeOptions, PlayOptions};
 use acacia_input::control_path::DeviceId;
 use acacia_input::provider::{DeviceInfo, RawInputEvent};
 use acacia_input::raw::TextInputEvent;
@@ -128,11 +126,7 @@ fn a_bus_envelope_moves_a_device_and_stopping_the_bus_stops_it() {
             .start_haptic_bus(&mut mixer, "Music", PAD, 1.0, 0.5, &instant)
             .unwrap();
     }
-    let bus = app
-        .world
-        .resource::<AudioMixer>()
-        .find_bus("Music")
-        .unwrap();
+    let bus = app.world.resource::<AudioMixer>().find_bus("Music").unwrap();
     let frames = 48_000;
     let clip = AudioClip::buffered(vec![0.5; frames].into(), 48_000, 1, frames as u64, 1.0);
     app.world

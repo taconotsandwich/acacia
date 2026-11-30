@@ -8,12 +8,8 @@ use acacia_core::AssetId;
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::{AssetServer, Handle, HandleState, MemoryProvider, TomlCatalog};
 use acacia_physics2d::{BodyType2D, Rigidbody2D};
-use acacia_render2d::{
-    AlphaMode, FilterMode, Rect2, StoredAtlasEntry, StoredTextureAtlas, TextureAtlas,
-};
-use acacia_tilemap::{
-    RectInt, TileCell, TileData, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset,
-};
+use acacia_render2d::{AlphaMode, FilterMode, Rect2, StoredAtlasEntry, StoredTextureAtlas, TextureAtlas};
+use acacia_tilemap::{RectInt, TileCell, TileData, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset};
 use glam::{IVec2, Vec2};
 use serde::Serialize;
 
@@ -43,13 +39,7 @@ fn encode_fixture(value: &impl Serialize) -> Vec<u8> {
     acacia_binary::binary_value::encode(&value).unwrap()
 }
 
-fn catalog_entry(
-    id: AssetId,
-    type_name: &str,
-    key: &str,
-    bytes: &[u8],
-    dependencies: &[AssetId],
-) -> String {
+fn catalog_entry(id: AssetId, type_name: &str, key: &str, bytes: &[u8], dependencies: &[AssetId]) -> String {
     let dependencies = dependencies
         .iter()
         .map(|dependency| format!("\"{dependency}\""))
@@ -103,9 +93,8 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
         }],
     });
 
-    let mut catalog = String::from(
-        "schema = 1\n\n[[groups]]\nid = 1\nfile = \"authored.bin\"\ncompression = \"none\"\n\n",
-    );
+    let mut catalog =
+        String::from("schema = 1\n\n[[groups]]\nid = 1\nfile = \"authored.bin\"\ncompression = \"none\"\n\n");
     catalog.push_str(&catalog_entry(
         texture_id,
         "acacia.image.texture",
@@ -141,25 +130,14 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
         server.add_provider(provider);
     }
 
-    let tileset = app
-        .world
-        .resource::<AssetServer>()
-        .load::<Tileset>(tileset_id);
+    let tileset = app.world.resource::<AssetServer>().load::<Tileset>(tileset_id);
     let deadline = Instant::now() + Duration::from_secs(5);
     while tileset.state() == HandleState::Loading {
-        assert!(
-            Instant::now() < deadline,
-            "tileset dependency load timed out"
-        );
+        assert!(Instant::now() < deadline, "tileset dependency load timed out");
         app.world.resource::<AssetServer>().process_dependencies();
         std::thread::sleep(Duration::from_millis(1));
     }
-    assert_eq!(
-        tileset.state(),
-        HandleState::Loaded,
-        "{:?}",
-        tileset.error()
-    );
+    assert_eq!(tileset.state(), HandleState::Loaded, "{:?}", tileset.error());
 
     {
         let server = app.world.resource::<AssetServer>();
@@ -188,8 +166,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
     app.world
         .add_component(entity, Tilemap2D::empty(tileset, tile_data, one_cell, 0, 0));
     app.world.add_component(entity, LocalTransform2D::default());
-    app.world
-        .add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, GlobalTransform2D::default());
     app.world.add_component(
         entity,
         Rigidbody2D {
@@ -201,15 +178,13 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
     app.run_once();
 
     assert_eq!(
-        app.world
-            .get_component::<Tilemap2D>(entity)
-            .unwrap()
-            .tiles(),
+        app.world.get_component::<Tilemap2D>(entity).unwrap().tiles(),
         vec![TileCell::new(0)],
     );
-    assert!(app.world.collect_descendants(entity).iter().any(|child| {
+    assert!(
         app.world
-            .get_component::<TilemapColliderChild>(*child)
-            .is_some()
-    }));
+            .collect_descendants(entity)
+            .iter()
+            .any(|child| { app.world.get_component::<TilemapColliderChild>(*child).is_some() })
+    );
 }

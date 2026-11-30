@@ -44,9 +44,7 @@ fn compile_owned_types(module: &str) {
     }
     let directory = tempfile::tempdir().unwrap();
     let sdk = directory.path().join("sdk.rs");
-    let generated = emit_rust_ffi_modules(&model)
-        .remove("ffi_audio_sdk.rs")
-        .unwrap();
+    let generated = emit_rust_ffi_modules(&model).remove("ffi_audio_sdk.rs").unwrap();
     std::fs::write(&sdk, format!("#![no_std]\n{generated}")).unwrap();
     let library = directory.path().join("libaudio_sdk.rlib");
     let output = Command::new("rustc")
@@ -61,19 +59,11 @@ fn compile_owned_types(module: &str) {
         .arg(&library)
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 
     if !module.is_empty() {
         let shared = directory.path().join("shared.rs");
-        std::fs::write(
-            &shared,
-            format!("{}\nfn main() {{}}", emit_rust_ffi_types(&model)),
-        )
-        .unwrap();
+        std::fs::write(&shared, format!("{}\nfn main() {{}}", emit_rust_ffi_types(&model))).unwrap();
         let output = Command::new("rustc")
             .args(["--edition=2021", "-Dwarnings"])
             .arg(&shared)
@@ -81,11 +71,7 @@ fn compile_owned_types(module: &str) {
             .arg(directory.path().join("shared"))
             .output()
             .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     }
 
     let engine = directory.path().join("engine.rs");
@@ -112,11 +98,9 @@ fn main() {
         ),
     )
     .unwrap();
-    let binary = directory.path().join(if cfg!(windows) {
-        "engine.exe"
-    } else {
-        "engine"
-    });
+    let binary = directory
+        .path()
+        .join(if cfg!(windows) { "engine.exe" } else { "engine" });
     let output = Command::new("rustc")
         .args(["--edition=2021", "-Dwarnings", "--extern"])
         .arg(format!("audio_sdk={}", library.display()))
@@ -125,17 +109,9 @@ fn main() {
         .arg(&binary)
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let output = Command::new(binary).output().unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 }
 
 #[test]
@@ -152,10 +128,5 @@ fn owned_types_cannot_reference_engine_types_or_escape_the_output_directory() {
         "name = \"EngineTable\"\nrust_module = \"audio\"",
     );
     assert!(ApiModel::load_str(&scoped).is_ok());
-    assert!(
-        ApiModel::load_str(
-            &scoped.replace("rust_module = \"audio\"", "rust_module = \"../audio\"")
-        )
-        .is_err()
-    );
+    assert!(ApiModel::load_str(&scoped.replace("rust_module = \"audio\"", "rust_module = \"../audio\"")).is_err());
 }

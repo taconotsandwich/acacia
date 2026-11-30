@@ -9,11 +9,7 @@ fn cutting(inertialized: bool) -> Player {
     let mut server = clip_server();
     let a = ramp(&mut server, AssetId::NIL, 4.0, LoopMode::Loop, 1.0);
     let b = ramp(&mut server, AssetId::NIL, 4.0, LoopMode::Loop, 3.0);
-    let mut nodes = vec![
-        clip(1, a),
-        clip(2, b),
-        channel(3, vec![state("a", 1), state("b", 2)]),
-    ];
+    let mut nodes = vec![clip(1, a), clip(2, b), channel(3, vec![state("a", 1), state("b", 2)])];
     let output = if inertialized {
         nodes.push(AnimationNodeDescriptor::Inertialize {
             id: node(4),

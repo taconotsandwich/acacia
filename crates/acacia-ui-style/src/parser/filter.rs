@@ -30,11 +30,7 @@ pub(crate) fn parse_filter<'i>(input: &mut Parser<'i>) -> Result<FilterList, ()>
 /// the list, so a rule asking for one is dropped whole with a diagnostic
 /// instead of quietly applying the part that was understood.
 fn parse_filter_function<'i>(input: &mut Parser<'i>) -> Result<FilterOp, ()> {
-    let name = input
-        .expect_function()
-        .map_err(|_| ())?
-        .as_ref()
-        .to_ascii_lowercase();
+    let name = input.expect_function().map_err(|_| ())?.as_ref().to_ascii_lowercase();
     input
         .parse_nested_block(|inner| -> Result<FilterOp, ParseError<()>> {
             let op = read_filter_function(&name, inner)?;
@@ -47,10 +43,7 @@ fn parse_filter_function<'i>(input: &mut Parser<'i>) -> Result<FilterOp, ()> {
         .map_err(|_: ParseError<()>| ())
 }
 
-fn read_filter_function<'i>(
-    name: &str,
-    input: &mut Parser<'i>,
-) -> Result<FilterOp, ParseError<()>> {
+fn read_filter_function<'i>(name: &str, input: &mut Parser<'i>) -> Result<FilterOp, ParseError<()>> {
     let op = match name {
         "blur" => FilterOp::Blur(blur_radius(input)?),
         "brightness" => FilterOp::Brightness(amount(input, 1.0)?),

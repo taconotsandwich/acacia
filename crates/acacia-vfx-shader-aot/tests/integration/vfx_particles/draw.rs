@@ -34,8 +34,7 @@ fn a_gpu_emitter_draws_its_billboards_into_the_frame() {
     let emitter = app.world.spawn();
     app.world
         .add_component(emitter, GpuParticleSystem3D::from_ref(AssetRef::new(id)));
-    app.world
-        .add_component(emitter, GlobalTransform3D::default());
+    app.world.add_component(emitter, GlobalTransform3D::default());
 
     let frame = |app: &mut acacia_app::App| {
         app.world

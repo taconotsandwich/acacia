@@ -47,11 +47,7 @@ impl BuildService {
         mut imports: Option<&mut crate::import_watcher::ImportWatcher>,
     ) -> Result<PlayerBuildReport, String> {
         loop {
-            if let Some(index) = self
-                .player_builds
-                .iter()
-                .position(|(id, _)| *id == Some(job_id))
-            {
+            if let Some(index) = self.player_builds.iter().position(|(id, _)| *id == Some(job_id)) {
                 return Ok(self.player_builds.remove(index).1);
             }
             if !self.owns(job_id, BuildKind::Platform) {
@@ -65,11 +61,7 @@ impl BuildService {
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
                 Err(error) => return Err(error.to_string()),
             };
-            self.apply_platform_message(
-                &mut session.borrow_mut(),
-                &mut BuildCompletions::default(),
-                message,
-            );
+            self.apply_platform_message(&mut session.borrow_mut(), &mut BuildCompletions::default(), message);
         }
     }
 }

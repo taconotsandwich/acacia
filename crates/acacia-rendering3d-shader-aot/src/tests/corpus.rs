@@ -19,12 +19,7 @@ pub(super) fn package_registries(names: &[&str]) -> Vec<CrateRegistry> {
 }
 
 fn registries() -> Vec<CrateRegistry> {
-    package_registries(&[
-        "acacia-light3d",
-        "acacia-line",
-        "acacia-material",
-        "acacia-render3d",
-    ])
+    package_registries(&["acacia-light3d", "acacia-line", "acacia-material", "acacia-render3d"])
 }
 
 #[test]

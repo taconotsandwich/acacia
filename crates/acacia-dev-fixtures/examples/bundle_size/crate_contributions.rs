@@ -52,19 +52,11 @@ pub(super) fn measure(
         ));
     }
     let parsed = parse_output(&output.stdout)?;
-    fs::create_dir_all(report_dir).map_err(|error| {
-        format!(
-            "create bundle measurement directory {}: {error}",
-            report_dir.display()
-        )
-    })?;
+    fs::create_dir_all(report_dir)
+        .map_err(|error| format!("create bundle measurement directory {}: {error}", report_dir.display()))?;
     let json_path = report_dir.join("crate-contributions.json");
-    fs::write(&json_path, &output.stdout).map_err(|error| {
-        format!(
-            "write cargo-bloat JSON report {}: {error}",
-            json_path.display()
-        )
-    })?;
+    fs::write(&json_path, &output.stdout)
+        .map_err(|error| format!("write cargo-bloat JSON report {}: {error}", json_path.display()))?;
     let path = report_dir.join("crate-contributions.tsv");
     write_report(&path, &parsed)?;
     Ok(CrateContributionMeasurement {
@@ -110,18 +102,12 @@ fn parse_output(bytes: &[u8]) -> Result<CargoBloatOutput, String> {
             return Err("cargo-bloat returned an unnamed crate contribution".to_string());
         }
         if !names.insert(contribution.name.clone()) {
-            return Err(format!(
-                "cargo-bloat returned duplicate crate '{}'",
-                contribution.name
-            ));
+            return Err(format!("cargo-bloat returned duplicate crate '{}'", contribution.name));
         }
     }
-    parsed.crates.sort_by(|left, right| {
-        right
-            .size
-            .cmp(&left.size)
-            .then_with(|| left.name.cmp(&right.name))
-    });
+    parsed
+        .crates
+        .sort_by(|left, right| right.size.cmp(&left.size).then_with(|| left.name.cmp(&right.name)));
     Ok(parsed)
 }
 
@@ -146,12 +132,7 @@ fn write_report(path: &Path, measurement: &CargoBloatOutput) -> Result<(), Strin
         report.push_str(&contribution.size.to_string());
         report.push('\n');
     }
-    fs::write(path, report).map_err(|error| {
-        format!(
-            "write crate contribution report {}: {error}",
-            path.display()
-        )
-    })
+    fs::write(path, report).map_err(|error| format!("write crate contribution report {}: {error}", path.display()))
 }
 
 #[cfg(test)]

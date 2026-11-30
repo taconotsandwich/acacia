@@ -76,12 +76,7 @@ impl BackendId {
 
     /// Every name [`BackendId::as_str`] can produce, for parsing and for
     /// telling a person what they could have written instead.
-    pub const ALL: &'static [BackendId] = &[
-        Self::Av1Software,
-        Self::Vulkan,
-        Self::VideoToolbox,
-        Self::WebCodecs,
-    ];
+    pub const ALL: &'static [BackendId] = &[Self::Av1Software, Self::Vulkan, Self::VideoToolbox, Self::WebCodecs];
 }
 
 impl fmt::Display for BackendId {
@@ -198,11 +193,7 @@ pub trait DecodeBackend: Send + Sync {
     /// the registry treats that as a fallback rather than a hard failure.
     fn probe(&self, request: &DecodeRequest) -> Result<(), Unsupported>;
 
-    fn open(
-        &self,
-        source: Arc<dyn VideoSource>,
-        options: DecodeOptions,
-    ) -> Result<Box<dyn VideoDecoder>, VideoError>;
+    fn open(&self, source: Arc<dyn VideoSource>, options: DecodeOptions) -> Result<Box<dyn VideoDecoder>, VideoError>;
 
     /// Whether this is the backend everything else degrades to.
     ///
@@ -351,9 +342,7 @@ pub enum RegistryError {
 impl fmt::Display for RegistryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NoTerminalBackend => {
-                f.write_str("no terminal backend: nothing for the others to degrade to")
-            }
+            Self::NoTerminalBackend => f.write_str("no terminal backend: nothing for the others to degrade to"),
             Self::SeveralTerminalBackends(ids) => {
                 f.write_str("several terminal backends: ")?;
                 for (index, id) in ids.iter().enumerate() {
@@ -509,13 +498,7 @@ impl BackendRegistry {
             }
             match backend.open(source.clone(), options) {
                 Ok(decoder) => {
-                    return Ok((
-                        decoder,
-                        Selection {
-                            chosen: id,
-                            declined,
-                        },
-                    ));
+                    return Ok((decoder, Selection { chosen: id, declined }));
                 }
                 Err(error) => declined.push(Declined {
                     backend: id,
@@ -555,9 +538,7 @@ impl std::error::Error for ForcedBackendParseError {}
 ///
 /// Split from the environment read so the mapping is testable without a
 /// process-wide variable, matching how the GPU adapter policy is parsed.
-pub fn parse_forced_backend(
-    value: Option<&OsStr>,
-) -> Result<Option<BackendId>, ForcedBackendParseError> {
+pub fn parse_forced_backend(value: Option<&OsStr>) -> Result<Option<BackendId>, ForcedBackendParseError> {
     let Some(value) = value else {
         return Ok(None);
     };

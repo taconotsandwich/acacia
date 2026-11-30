@@ -30,18 +30,8 @@ fn outline(examples: &str) -> Feature {
 
 #[test]
 fn case_ids_are_closed_canonical_values() {
-    assert_eq!(
-        ScenarioCaseId::parse("first-case").unwrap().as_str(),
-        "first-case"
-    );
-    for invalid in [
-        "",
-        "First-case",
-        "-first",
-        "first-",
-        "first_case",
-        "first--case",
-    ] {
+    assert_eq!(ScenarioCaseId::parse("first-case").unwrap().as_str(), "first-case");
+    for invalid in ["", "First-case", "-first", "first-", "first_case", "first--case"] {
         assert!(
             ScenarioCaseId::parse(invalid).is_err(),
             "`{invalid}` unexpectedly parsed"
@@ -88,10 +78,7 @@ fn expanded_rows_extract_the_exact_case_from_each_examples_table() {
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>(),
-        [
-            "runtime-outline-001[first-case]",
-            "runtime-outline-001[second-case]"
-        ]
+        ["runtime-outline-001[first-case]", "runtime-outline-001[second-case]"]
     );
 }
 
@@ -123,10 +110,7 @@ fn runtime_case_extraction_uses_values_when_descriptions_and_row_gaps_shift_line
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>(),
-        [
-            "runtime-outline-001[first-case]",
-            "runtime-outline-001[second-case]"
-        ]
+        ["runtime-outline-001[first-case]", "runtime-outline-001[second-case]"]
     );
 }
 
@@ -144,9 +128,7 @@ fn runtime_identity_rejects_unexpanded_missing_duplicate_and_malformed_rows() {
 
     let expanded = unexpanded.expand_examples().unwrap();
     let mut duplicate_tables = expanded.scenarios[0].clone();
-    duplicate_tables
-        .examples
-        .push(duplicate_tables.examples[0].clone());
+    duplicate_tables.examples.push(duplicate_tables.examples[0].clone());
     assert!(
         runtime_scenario_execution_id(&duplicate_tables)
             .unwrap_err()
@@ -155,12 +137,7 @@ fn runtime_identity_rejects_unexpanded_missing_duplicate_and_malformed_rows() {
 
     let mut duplicate_rows = expanded.scenarios[0].clone();
     let extra_row = duplicate_rows.examples[0].table.as_ref().unwrap().rows[1].clone();
-    duplicate_rows.examples[0]
-        .table
-        .as_mut()
-        .unwrap()
-        .rows
-        .push(extra_row);
+    duplicate_rows.examples[0].table.as_mut().unwrap().rows.push(extra_row);
     assert!(
         runtime_scenario_execution_id(&duplicate_rows)
             .unwrap_err()
@@ -178,8 +155,7 @@ fn runtime_identity_rejects_unexpanded_missing_duplicate_and_malformed_rows() {
 
 #[test]
 fn runtime_identity_rejects_noncanonical_scenario_kinds_and_pairings() {
-    let with_examples =
-        "\n\n    Examples:\n      | case_id | value |\n      | first-case | first |\n";
+    let with_examples = "\n\n    Examples:\n      | case_id | value |\n      | first-case | first |\n";
     for (keyword, examples, expected) in [
         (
             "Scenario",

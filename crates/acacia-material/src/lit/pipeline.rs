@@ -63,14 +63,7 @@ impl LitPipelineRes {
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let material_bg_layout = LitMaterial::bind_group_layout(gpu, bind_groups);
-        Self::build(
-            gpu,
-            shaders,
-            bind_groups,
-            layouts,
-            material_bg_layout,
-            target_settings,
-        )
+        Self::build(gpu, shaders, bind_groups, layouts, material_bg_layout, target_settings)
     }
 
     /// These pipelines rebuilt for the targets of `target_settings`. They
@@ -92,14 +85,7 @@ impl LitPipelineRes {
         let material_bg_layout = self.material_bg_layout;
         // The stale pipelines go before their replacements are built.
         drop(self);
-        Self::build(
-            gpu,
-            shaders,
-            bind_groups,
-            layouts,
-            material_bg_layout,
-            target_settings,
-        )
+        Self::build(gpu, shaders, bind_groups, layouts, material_bg_layout, target_settings)
     }
 
     fn build(
@@ -125,13 +111,11 @@ impl LitPipelineRes {
 
         let mut crossfade_defines = BTreeSet::new();
         crossfade_defines.insert("LOD_CROSSFADE".to_string());
-        let crossfade_package =
-            crate::shader_package::variant(shaders, "lit_forward", crossfade_defines)?;
-        let crossfade_shader_module =
-            gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                label: Some("lit_shader_crossfade"),
-                package: &crossfade_package,
-            })?;
+        let crossfade_package = crate::shader_package::variant(shaders, "lit_forward", crossfade_defines)?;
+        let crossfade_shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+            label: Some("lit_shader_crossfade"),
+            package: &crossfade_package,
+        })?;
 
         let camera_layout = bind_groups.get_layout(layouts.camera_bg_layout).unwrap();
         let light_layout = bind_groups.get_layout(layouts.lighting.lights)?;
@@ -164,18 +148,10 @@ impl LitPipelineRes {
          -> Result<RenderPipelineRequest, acacia_gpu::GpuError> {
             RenderPipelineRequest::new(&acacia_gpu::api::RenderPipelineDescriptor {
                 label: Some(label),
-                layout: Some(if blend.is_some() {
-                    &media_layout
-                } else {
-                    layout
-                }),
+                layout: Some(if blend.is_some() { &media_layout } else { layout }),
                 vertex: acacia_gpu::api::VertexState {
                     module,
-                    entry_point: Some(if blend.is_some() {
-                        "vs_media"
-                    } else {
-                        "vs_main"
-                    }),
+                    entry_point: Some(if blend.is_some() { "vs_media" } else { "vs_main" }),
                     buffers: std::slice::from_ref(&vertex_layout),
                     compilation_options: Default::default(),
                 },
@@ -211,10 +187,8 @@ impl LitPipelineRes {
             })
         };
 
-        let opaque_pipeline =
-            make_pipeline("lit_opaque", &shader_module, &pipeline_layout, None, true)?;
-        let cutoff_pipeline =
-            make_pipeline("lit_cutoff", &shader_module, &pipeline_layout, None, true)?;
+        let opaque_pipeline = make_pipeline("lit_opaque", &shader_module, &pipeline_layout, None, true)?;
+        let cutoff_pipeline = make_pipeline("lit_cutoff", &shader_module, &pipeline_layout, None, true)?;
         let blend_pipeline = make_pipeline(
             "lit_blend",
             &shader_module,
@@ -250,117 +224,96 @@ impl LitPipelineRes {
             "lit_forward",
             BTreeSet::from(["STORAGE_INSTANCES".to_string()]),
         )?;
-        let storage_module =
-            gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                label: Some("lit_static_instances"),
-                package: &package,
-            })?;
+        let storage_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+            label: Some("lit_static_instances"),
+            package: &package,
+        })?;
         let static_pipelines = [
-            make_pipeline(
-                "lit_static_opaque",
-                &storage_module,
-                &pipeline_layout,
-                None,
-                true,
-            )?,
-            make_pipeline(
-                "lit_static_cutoff",
-                &storage_module,
-                &pipeline_layout,
-                None,
-                true,
-            )?,
+            make_pipeline("lit_static_opaque", &storage_module, &pipeline_layout, None, true)?,
+            make_pipeline("lit_static_cutoff", &storage_module, &pipeline_layout, None, true)?,
         ];
 
         // --- GPU-driven + BINDLESS lit pipeline (slice 5) ---
         // The instance layout fills the GPU-driven lit pipeline's group 2 in
         // place of the model group, and the bindless textures group 3.
-        let gpu_driven_instance_bgl =
-            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("lit_instance_buffer_gpu_driven"),
-                entries: &crate::binding_layouts::instance_entries(true),
-            })?;
+        let gpu_driven_instance_bgl = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+            label: Some("lit_instance_buffer_gpu_driven"),
+            entries: &crate::binding_layouts::instance_entries(true),
+        })?;
 
         // Built only when the adapter advertises the bindless features (mirrors
         // the unlit path). Absent them, the lit GPU-driven path is never taken.
         let bindless_features = acacia_gpu::api::GraphicsFeatures::TEXTURE_BINDING_ARRAY
             | acacia_gpu::api::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
             | acacia_gpu::api::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
-        let (bindless_pipeline, bindless_textures_bgl) =
-            if gpu.features().contains(bindless_features) {
-                let mut bindless_defines = BTreeSet::new();
-                bindless_defines.insert("GPU_DRIVEN_INSTANCING".to_string());
-                bindless_defines.insert("BINDLESS".to_string());
-                let bindless_package =
-                    crate::shader_package::variant(shaders, "lit_forward", bindless_defines)?;
-                let bindless_shader_module =
-                    gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                        label: Some("lit_shader_bindless"),
-                        package: &bindless_package,
-                    })?;
+        let (bindless_pipeline, bindless_textures_bgl) = if gpu.features().contains(bindless_features) {
+            let mut bindless_defines = BTreeSet::new();
+            bindless_defines.insert("GPU_DRIVEN_INSTANCING".to_string());
+            bindless_defines.insert("BINDLESS".to_string());
+            let bindless_package = crate::shader_package::variant(shaders, "lit_forward", bindless_defines)?;
+            let bindless_shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                label: Some("lit_shader_bindless"),
+                package: &bindless_package,
+            })?;
 
-                // Retain this layout for both the pipeline and its material registry.
-                let bindless_textures_bgl =
-                    gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                        label: Some("lit_bindless_textures"),
-                        entries: &crate::binding_layouts::bindless_entries(
-                            crate::bindless::DEFAULT_BINDLESS_CAPACITY,
-                        ),
-                    })?;
+            // Retain this layout for both the pipeline and its material registry.
+            let bindless_textures_bgl = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+                label: Some("lit_bindless_textures"),
+                entries: &crate::binding_layouts::bindless_entries(crate::bindless::DEFAULT_BINDLESS_CAPACITY),
+            })?;
 
-                let bindless_pipeline_layout = crate::binding_layouts::GeometryLayouts {
-                    camera: camera_layout,
-                    scene: light_layout,
-                    model: &gpu_driven_instance_bgl,
-                    material: &bindless_textures_bgl,
-                }
-                .create(gpu, "lit_pipeline_bindless")?;
+            let bindless_pipeline_layout = crate::binding_layouts::GeometryLayouts {
+                camera: camera_layout,
+                scene: light_layout,
+                model: &gpu_driven_instance_bgl,
+                material: &bindless_textures_bgl,
+            }
+            .create(gpu, "lit_pipeline_bindless")?;
 
-                let pipeline =
-                    RenderPipelineRequest::new(&acacia_gpu::api::RenderPipelineDescriptor {
-                        label: Some("lit_bindless"),
-                        layout: Some(&bindless_pipeline_layout),
-                        vertex: acacia_gpu::api::VertexState {
-                            module: &bindless_shader_module,
-                            entry_point: Some("vs_main"),
-                            buffers: std::slice::from_ref(&vertex_layout),
-                            compilation_options: Default::default(),
-                        },
-                        fragment: Some(acacia_gpu::api::FragmentState {
-                            module: &bindless_shader_module,
-                            entry_point: Some("fs_main"),
-                            targets: &[Some(acacia_gpu::api::ColorTargetState {
-                                format: hdr_format,
-                                blend: None,
-                                write_mask: acacia_gpu::api::ColorWrites::ALL,
-                            })],
-                            compilation_options: Default::default(),
-                        }),
-                        primitive: acacia_gpu::api::PrimitiveState {
-                            topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                            front_face: acacia_gpu::api::FrontFace::Ccw,
-                            cull_mode: Some(acacia_gpu::api::Face::Back),
-                            ..Default::default()
-                        },
-                        depth_stencil: Some(acacia_gpu::api::DepthStencilState {
-                            format: depth_format,
-                            depth_write_enabled: Some(true),
-                            depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
-                            stencil: acacia_gpu::api::StencilState::default(),
-                            bias: acacia_gpu::api::DepthBiasState::default(),
-                        }),
-                        multisample: acacia_gpu::api::MultisampleState {
-                            count: sample_count,
-                            ..Default::default()
-                        },
-                        multiview_mask: None,
-                        cache: None,
-                    })?;
+            let pipeline = RenderPipelineRequest::new(&acacia_gpu::api::RenderPipelineDescriptor {
+                label: Some("lit_bindless"),
+                layout: Some(&bindless_pipeline_layout),
+                vertex: acacia_gpu::api::VertexState {
+                    module: &bindless_shader_module,
+                    entry_point: Some("vs_main"),
+                    buffers: std::slice::from_ref(&vertex_layout),
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(acacia_gpu::api::FragmentState {
+                    module: &bindless_shader_module,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(acacia_gpu::api::ColorTargetState {
+                        format: hdr_format,
+                        blend: None,
+                        write_mask: acacia_gpu::api::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: acacia_gpu::api::PrimitiveState {
+                    topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                    front_face: acacia_gpu::api::FrontFace::Ccw,
+                    cull_mode: Some(acacia_gpu::api::Face::Back),
+                    ..Default::default()
+                },
+                depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+                    format: depth_format,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
+                    stencil: acacia_gpu::api::StencilState::default(),
+                    bias: acacia_gpu::api::DepthBiasState::default(),
+                }),
+                multisample: acacia_gpu::api::MultisampleState {
+                    count: sample_count,
+                    ..Default::default()
+                },
+                multiview_mask: None,
+                cache: None,
+            })?;
 
-                (Some(pipeline), Some(bindless_textures_bgl))
-            } else {
-                (None, None)
-            };
+            (Some(pipeline), Some(bindless_textures_bgl))
+        } else {
+            (None, None)
+        };
 
         Ok(Self {
             gpu: gpu.clone(),
@@ -395,10 +348,7 @@ impl LitPipelineRes {
         self.static_pipelines[alpha].resolve(&self.gpu).map(Some)
     }
 
-    pub fn pipeline_for(
-        &self,
-        alpha_mode: AlphaMode,
-    ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
+    pub fn pipeline_for(&self, alpha_mode: AlphaMode) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
         self.pipeline_for_with_crossfade(alpha_mode, false)
     }
 
@@ -419,9 +369,7 @@ impl LitPipelineRes {
         request.resolve(&self.gpu)
     }
 
-    pub fn bindless_pipeline(
-        &self,
-    ) -> Result<Option<acacia_gpu::api::RenderPipeline>, acacia_gpu::GpuError> {
+    pub fn bindless_pipeline(&self) -> Result<Option<acacia_gpu::api::RenderPipeline>, acacia_gpu::GpuError> {
         self.bindless_pipeline
             .as_ref()
             .map(|request| request.resolve(&self.gpu))

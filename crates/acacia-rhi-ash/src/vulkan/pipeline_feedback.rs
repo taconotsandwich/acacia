@@ -4,10 +4,7 @@ use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::sync::{Mutex, OnceLock};
 
-pub(super) fn record_render(
-    descriptor: &RenderPipelineDescriptor,
-    feedback: &vk::PipelineCreationFeedback,
-) {
+pub(super) fn record_render(descriptor: &RenderPipelineDescriptor, feedback: &vk::PipelineCreationFeedback) {
     record(feedback, || {
         let label = descriptor.label.as_deref().unwrap_or_default();
         let mut key = descriptor.clone();
@@ -21,10 +18,7 @@ pub(super) fn record_render(
     });
 }
 
-pub(super) fn record_compute(
-    descriptor: &ComputePipelineDescriptor,
-    feedback: &vk::PipelineCreationFeedback,
-) {
+pub(super) fn record_compute(descriptor: &ComputePipelineDescriptor, feedback: &vk::PipelineCreationFeedback) {
     record(feedback, || {
         let label = descriptor.label.as_deref().unwrap_or_default();
         let mut key = descriptor.clone();
@@ -49,9 +43,7 @@ fn record(feedback: &vk::PipelineCreationFeedback, describe: impl FnOnce() -> St
     });
     if let Some(output) = output {
         let label = describe().replace('"', "\"\"");
-        let valid = feedback
-            .flags
-            .contains(vk::PipelineCreationFeedbackFlags::VALID);
+        let valid = feedback.flags.contains(vk::PipelineCreationFeedbackFlags::VALID);
         let hit = feedback
             .flags
             .contains(vk::PipelineCreationFeedbackFlags::APPLICATION_PIPELINE_CACHE_HIT);

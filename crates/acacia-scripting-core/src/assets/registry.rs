@@ -48,11 +48,7 @@ impl AssetHandleEntry {
         if self
             .refs
             .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
-                if count == 0 {
-                    None
-                } else {
-                    count.checked_add(1)
-                }
+                if count == 0 { None } else { count.checked_add(1) }
             })
             .is_ok()
         {
@@ -66,9 +62,7 @@ impl AssetHandleEntry {
     pub fn release_ref(&self) -> Option<u32> {
         let previous = self
             .refs
-            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
-                count.checked_sub(1)
-            })
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| count.checked_sub(1))
             .ok()?;
         self.handle.remove_ref();
         Some(previous - 1)
@@ -89,9 +83,7 @@ pub fn alloc_asset_handle(handle: UntypedHandle) -> u64 {
 
 /// Take one more reference to an asset handle on the script's behalf.
 pub fn add_asset_ref(handle: u64) -> Result<(), AssetOpError> {
-    let entry = asset_handles()
-        .get(&handle)
-        .ok_or(AssetOpError::InvalidHandle)?;
+    let entry = asset_handles().get(&handle).ok_or(AssetOpError::InvalidHandle)?;
 
     if entry.add_ref() {
         Ok(())
@@ -102,9 +94,7 @@ pub fn add_asset_ref(handle: u64) -> Result<(), AssetOpError> {
 
 /// Drop one script reference to an asset handle, forgetting it at zero.
 pub fn release_asset_handle(handle: u64) -> Result<(), AssetOpError> {
-    let entry = asset_handles()
-        .get(&handle)
-        .ok_or(AssetOpError::InvalidHandle)?;
+    let entry = asset_handles().get(&handle).ok_or(AssetOpError::InvalidHandle)?;
 
     let remaining = entry.release_ref().ok_or(AssetOpError::InvalidHandle)?;
     drop(entry);
@@ -121,14 +111,8 @@ pub fn loaded_asset<T: acacia_core::Asset>(handle: u64) -> Option<Arc<T>> {
     typed.get()
 }
 
-pub fn with_loaded_asset(
-    handle: u64,
-    visit: &mut dyn FnMut(&dyn std::any::Any),
-) -> Result<(), AssetOpError> {
-    let asset = asset_handles()
-        .get(&handle)
-        .ok_or(AssetOpError::InvalidHandle)?
-        .clone();
+pub fn with_loaded_asset(handle: u64, visit: &mut dyn FnMut(&dyn std::any::Any)) -> Result<(), AssetOpError> {
+    let asset = asset_handles().get(&handle).ok_or(AssetOpError::InvalidHandle)?.clone();
     if asset.handle().with_loaded(visit) {
         Ok(())
     } else {

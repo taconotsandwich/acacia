@@ -1,6 +1,5 @@
 use acacia_gizmos::{
-    GizmoAxis, GizmoTool, gizmo_hit_test, gizmo_screen_scale, project_mouse_onto_axis,
-    project_mouse_onto_plane,
+    GizmoAxis, GizmoTool, gizmo_hit_test, gizmo_screen_scale, project_mouse_onto_axis, project_mouse_onto_plane,
 };
 use glam::{Quat, Vec3};
 
@@ -21,11 +20,7 @@ pub(super) enum GizmoCamera {
     },
     /// The 2D editor camera: the world rect the view shows, Y up, looking
     /// down -Z. The 2D overlay draws the X and Y handles in screen pixels.
-    Flat {
-        rect: ViewBounds,
-        width: u32,
-        height: u32,
-    },
+    Flat { rect: ViewBounds, width: u32, height: u32 },
 }
 
 /// How close to a drawn 2D handle, in pixels, a click still grabs it; the
@@ -45,28 +40,11 @@ impl GizmoCamera {
                 fov,
                 width,
                 height,
-            } => gizmo_hit_test(
-                origin,
-                eye,
-                target,
-                fov,
-                x,
-                y,
-                width,
-                height,
-                GizmoTool::Move,
-            ),
-            Self::Flat {
-                rect,
-                width,
-                height,
-            } => {
-                let Some((sx, sy)) = super::drawing::world_point_to_screen_2d(
-                    rect,
-                    glam::Vec2::new(origin.x, origin.y),
-                    width,
-                    height,
-                ) else {
+            } => gizmo_hit_test(origin, eye, target, fov, x, y, width, height, GizmoTool::Move),
+            Self::Flat { rect, width, height } => {
+                let Some((sx, sy)) =
+                    super::drawing::world_point_to_screen_2d(rect, glam::Vec2::new(origin.x, origin.y), width, height)
+                else {
                     return GizmoAxis::None;
                 };
                 let (sx, sy) = (f64::from(sx), f64::from(sy));
@@ -79,10 +57,7 @@ impl GizmoCamera {
                         GizmoAxis::None
                     };
                 }
-                let handles = [
-                    (GizmoAxis::X, (sx + length, sy)),
-                    (GizmoAxis::Y, (sx, sy - length)),
-                ];
+                let handles = [(GizmoAxis::X, (sx + length, sy)), (GizmoAxis::Y, (sx, sy - length))];
                 let mut best = (GizmoAxis::None, FLAT_HANDLE_GRAB_PX);
                 for (axis, end) in handles {
                     let distance = segment_distance((x, y), (sx, sy), end);
@@ -106,11 +81,7 @@ impl GizmoCamera {
                 width,
                 height,
             } => project_mouse_onto_axis(x, y, width, height, eye, target, fov, origin, axis),
-            Self::Flat {
-                rect,
-                width,
-                height,
-            } => {
+            Self::Flat { rect, width, height } => {
                 let point = flat_point(rect, width, height, x, y, origin.z);
                 origin + axis * (point - origin).dot(axis)
             }
@@ -128,11 +99,7 @@ impl GizmoCamera {
                 width,
                 height,
             } => project_mouse_onto_plane(x, y, width, height, eye, target, fov, origin, normal),
-            Self::Flat {
-                rect,
-                width,
-                height,
-            } => {
+            Self::Flat { rect, width, height } => {
                 if normal.z.abs() < 1e-6 {
                     return None;
                 }
@@ -146,9 +113,7 @@ impl GizmoCamera {
     /// The world length of the drawn handles for a gizmo at `origin`.
     fn screen_scale(&self, origin: Vec3) -> f32 {
         match *self {
-            Self::Perspective { eye, .. } => {
-                gizmo_screen_scale(origin, Vec3::from_array(eye.map(|v| v as f32)))
-            }
+            Self::Perspective { eye, .. } => gizmo_screen_scale(origin, Vec3::from_array(eye.map(|v| v as f32))),
             Self::Flat { rect, height, .. } => {
                 super::gizmo_2d::EDITOR_GIZMO_2D_LENGTH_PX * rect.height() / height.max(1) as f32
             }
@@ -204,12 +169,7 @@ impl GizmoDrag {
         })
     }
 
-    pub(super) fn transform_at(
-        &self,
-        x: f64,
-        y: f64,
-        camera: &GizmoCamera,
-    ) -> Option<TransformValues> {
+    pub(super) fn transform_at(&self, x: f64, y: f64, camera: &GizmoCamera) -> Option<TransformValues> {
         let mut result = self.start;
         match self.tool {
             GizmoTool::Move => {

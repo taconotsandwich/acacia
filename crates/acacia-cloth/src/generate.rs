@@ -13,9 +13,7 @@
 
 use glam::Vec3;
 
-use crate::cloth_data::{
-    BendConstraint, ClothData, ClothParticle, ClothSkinningCoefficient, DistanceConstraint,
-};
+use crate::cloth_data::{BendConstraint, ClothData, ClothParticle, ClothSkinningCoefficient, DistanceConstraint};
 use crate::constraint::{generate_bend_constraints, generate_stretch_constraints};
 
 /// Inverse mass for the vertex at `index`, i.e. whether it is pinned.
@@ -68,10 +66,7 @@ impl ClothGeometry {
         if positions.is_empty() || indices.len() < 3 {
             return None;
         }
-        if indices
-            .iter()
-            .any(|index| *index as usize >= positions.len())
-        {
+        if indices.iter().any(|index| *index as usize >= positions.len()) {
             return None;
         }
 

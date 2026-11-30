@@ -39,11 +39,7 @@ pub(crate) fn build_fixture(name: &str) -> PathBuf {
     let workspace_target = match std::env::var_os("CARGO_TARGET_DIR") {
         Some(value) => {
             let path = PathBuf::from(value);
-            if path.is_absolute() {
-                path
-            } else {
-                workspace.join(path)
-            }
+            if path.is_absolute() { path } else { workspace.join(path) }
         }
         None => workspace.join("target"),
     };
@@ -66,7 +62,5 @@ pub(crate) fn build_fixture(name: &str) -> PathBuf {
         String::from_utf8_lossy(&output.stderr),
     );
 
-    shared_target
-        .join("debug")
-        .join(acacia_dylib::dylib_filename(name))
+    shared_target.join("debug").join(acacia_dylib::dylib_filename(name))
 }

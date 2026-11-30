@@ -74,20 +74,14 @@ impl DspClock {
     }
 
     pub fn session_suspended(&self) -> bool {
-        self.session
-            .get()
-            .is_some_and(|session| session.suspended())
+        self.session.get().is_some_and(|session| session.suspended())
     }
     pub fn session_capture_epoch(&self) -> u64 {
         self.session_epoch.load(Ordering::Acquire)
     }
     pub fn is_paused(&self) -> bool {
         self.manually_paused()
-            || (!self.manual_output()
-                && self
-                    .session
-                    .get()
-                    .is_some_and(|session| session.suspended()))
+            || (!self.manual_output() && self.session.get().is_some_and(|session| session.suspended()))
     }
 
     /// The estimated frames between a sample the mixer renders now and the
@@ -114,9 +108,7 @@ impl Resource for AudioClock {}
 #[path = "../tests/clock/dsp_clock/mod.rs"]
 mod tests;
 
-pub trait SessionRuntime:
-    std::any::Any + Send + Sync + std::panic::UnwindSafe + std::panic::RefUnwindSafe
-{
+pub trait SessionRuntime: std::any::Any + Send + Sync + std::panic::UnwindSafe + std::panic::RefUnwindSafe {
     fn state(&self) -> crate::session::AudioSessionState;
     fn error(&self) -> Option<String>;
     fn resume(self: Arc<Self>) -> Result<(), acacia_audio_core::AudioError>;
@@ -147,10 +139,7 @@ impl DspClockInternal for DspClock {
         &self,
         create: impl FnOnce(Arc<AtomicU64>) -> Arc<dyn SessionRuntime>,
     ) -> Arc<dyn SessionRuntime> {
-        Arc::clone(
-            self.session
-                .get_or_init(|| create(Arc::clone(&self.session_epoch))),
-        )
+        Arc::clone(self.session.get_or_init(|| create(Arc::clone(&self.session_epoch))))
     }
 
     fn advance_rendered(&self, frames: u64) {
@@ -197,9 +186,7 @@ impl DspClock {
     pub fn session_state(&self) -> crate::session::AudioSessionState {
         self.session
             .get()
-            .map_or(crate::session::AudioSessionState::Active, |session| {
-                session.state()
-            })
+            .map_or(crate::session::AudioSessionState::Active, |session| session.state())
     }
     /// Last session or device failure, cleared by a new activation or platform transition.
     pub fn session_error(&self) -> Option<String> {
@@ -214,8 +201,6 @@ impl DspClock {
                 "no browser output owns this audio session".into(),
             ));
         }
-        self.session
-            .get()
-            .map_or(Ok(()), |session| session.clone().resume())
+        self.session.get().map_or(Ok(()), |session| session.clone().resume())
     }
 }

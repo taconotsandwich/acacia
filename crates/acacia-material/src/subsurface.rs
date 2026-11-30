@@ -62,8 +62,7 @@ pub(crate) fn profile_usage(world: &World) -> ProfileUsage {
         // The producer packs a valid profile even when its mask, metal or
         // iris suppresses diffuse scattering, or the feature is absent.
         usage.packed = true;
-        let sclera = material.shading_model != crate::ShadingModel::Eye
-            || material.clearcoat_texture.is_some();
+        let sclera = material.shading_model != crate::ShadingModel::Eye || material.clearcoat_texture.is_some();
         usage.diffuse |= material.subsurface_mask > 0.0
             && sclera
             && (material.metallic < 1.0 || material.metallic_roughness_texture.is_some());
@@ -89,10 +88,7 @@ impl RenderFeature for SubsurfaceFeature {
         RenderingPaths::only(RenderingPath::Deferred)
     }
     fn requires(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color("hdr".into()),
-            PipelineSlot::Depth("depth".into()),
-        ]
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
     fn warm(&self, world: &World, path: RenderingPath) -> Result<(), String> {
         if path != RenderingPath::Deferred
@@ -194,14 +190,10 @@ impl RenderFeature for SubsurfaceFeature {
                 let Some(package) = package.as_ref() else {
                     return;
                 };
-                let Some(deferred) = world.get_resource::<crate::DeferredLightingPipelineRes>()
-                else {
+                let Some(deferred) = world.get_resource::<crate::DeferredLightingPipelineRes>() else {
                     return;
                 };
-                let Ok(camera_layout) = resources
-                    .bind_groups
-                    .get_layout(deferred.layouts.camera_bg_layout)
-                else {
+                let Ok(camera_layout) = resources.bind_groups.get_layout(deferred.layouts.camera_bg_layout) else {
                     return;
                 };
                 let target = gpu::Target {
@@ -209,13 +201,10 @@ impl RenderFeature for SubsurfaceFeature {
                     samples,
                     depth_format: (samples > 1).then_some(deferred.target.depth_format),
                 };
-                let Ok(pipeline) =
-                    subsurface_pipeline(&cell, resources.gpu, camera_layout, package, target)
-                else {
+                let Ok(pipeline) = subsurface_pipeline(&cell, resources.gpu, camera_layout, package, target) else {
                     return;
                 };
-                let Some(group) = gpu::bind(resources, world, &pipeline.layout, &source, samples)
-                else {
+                let Some(group) = gpu::bind(resources, world, &pipeline.layout, &source, samples) else {
                     return;
                 };
                 let Some(camera) = world.get_resource::<crate::CameraUniformBuffer>() else {
@@ -246,8 +235,7 @@ fn shader_package(world: &World, samples: u32) -> Result<ShaderArtifactPackage, 
     let cache = world
         .get_resource::<ShaderVariantCache>()
         .ok_or_else(|| "baked subsurface shader library is missing".to_string())?;
-    crate::shader_package::variant(cache.library(), "subsurface", defines)
-        .map_err(|error| error.to_string())
+    crate::shader_package::variant(cache.library(), "subsurface", defines).map_err(|error| error.to_string())
 }
 
 fn subsurface_pipeline(

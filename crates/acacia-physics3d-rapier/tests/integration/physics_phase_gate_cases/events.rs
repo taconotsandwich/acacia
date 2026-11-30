@@ -6,8 +6,7 @@ fn collision_stay_fires_while_in_contact() {
 
     let floor = app.world.spawn();
     app.world.insert(floor, make_static());
-    app.world
-        .insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
+    app.world.insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
     insert_transform(&mut app.world, floor, Vec3::new(0.0, 0.0, 0.0));
 
     let ball = app.world.spawn();
@@ -38,14 +37,8 @@ fn collision_stay_fires_while_in_contact() {
         }
     }
 
-    assert!(
-        enter_found,
-        "collision Enter event should fire when ball hits floor"
-    );
-    assert!(
-        stay_found,
-        "collision Stay event should fire while ball rests on floor"
-    );
+    assert!(enter_found, "collision Enter event should fire when ball hits floor");
+    assert!(stay_found, "collision Stay event should fire while ball rests on floor");
 }
 
 #[test]
@@ -75,8 +68,8 @@ fn trigger_stay_fires_while_overlapping() {
     for _ in 0..30 {
         app.update();
         for ev in trigger_events(&app).as_deref().unwrap_or_default() {
-            let involves_pair = (ev.entity_a == sensor || ev.entity_b == sensor)
-                && (ev.entity_a == mover || ev.entity_b == mover);
+            let involves_pair =
+                (ev.entity_a == sensor || ev.entity_b == sensor) && (ev.entity_a == mover || ev.entity_b == mover);
             if involves_pair {
                 match ev.kind {
                     TriggerEventKind3D::Enter => enter_found = true,
@@ -183,8 +176,7 @@ fn collision_event_sequence_snapshot() {
             ..Rigidbody3D::default()
         },
     );
-    app.world
-        .insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
+    app.world.insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
     insert_transform(&mut app.world, floor, Vec3::new(0.0, 0.0, 0.0));
 
     let ball = app.world.spawn();
@@ -216,10 +208,7 @@ fn collision_event_sequence_snapshot() {
     }
 
     let has_enter = sequence.iter().any(|(_, k)| *k == "Enter");
-    assert!(
-        has_enter,
-        "expected at least one Enter event in collision sequence"
-    );
+    assert!(has_enter, "expected at least one Enter event in collision sequence");
 
     insta::assert_debug_snapshot!("collision_event_sequence", sequence);
 }
@@ -266,11 +255,7 @@ fn destroy_entity_no_dangling_handle() {
 
     {
         let pw = app.world.resource_mut::<PhysicsWorld3D>();
-        assert_eq!(
-            pw.body_count(),
-            1,
-            "body should be registered before despawn"
-        );
+        assert_eq!(pw.body_count(), 1, "body should be registered before despawn");
         pw.remove_body(entity);
     }
 

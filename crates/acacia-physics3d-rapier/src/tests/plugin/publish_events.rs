@@ -16,16 +16,14 @@ fn make_ball_on_floor(initial_y: f32) -> (App, acacia_core::Entity, acacia_core:
             ..Rigidbody3D::default()
         },
     );
-    app.world
-        .insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
+    app.world.insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
     app.world.insert(floor, make_transform(Vec3::ZERO));
     app.world.insert(floor, make_global_transform(Vec3::ZERO));
 
     let ball = app.world.spawn();
     app.world.insert(ball, Rigidbody3D::default());
     app.world.insert(ball, Collider3D::sphere(0.5));
-    app.world
-        .insert(ball, make_transform(Vec3::new(0.0, initial_y, 0.0)));
+    app.world.insert(ball, make_transform(Vec3::new(0.0, initial_y, 0.0)));
     app.world
         .insert(ball, make_global_transform(Vec3::new(0.0, initial_y, 0.0)));
 
@@ -48,19 +46,16 @@ fn collision_enter_reaches_the_ecs_event_stream() {
     let mut enter = None;
     for _ in 0..300 {
         app.update();
-        enter = app
-            .world
-            .read_events::<CollisionEvent3D>()
-            .and_then(|events| {
-                events
-                    .iter()
-                    .find(|ev| {
-                        ev.kind == CollisionEventKind3D::Enter
-                            && [ev.entity_a, ev.entity_b].contains(&ball)
-                            && [ev.entity_a, ev.entity_b].contains(&floor)
-                    })
-                    .cloned()
-            });
+        enter = app.world.read_events::<CollisionEvent3D>().and_then(|events| {
+            events
+                .iter()
+                .find(|ev| {
+                    ev.kind == CollisionEventKind3D::Enter
+                        && [ev.entity_a, ev.entity_b].contains(&ball)
+                        && [ev.entity_a, ev.entity_b].contains(&floor)
+                })
+                .cloned()
+        });
         if enter.is_some() {
             break;
         }
@@ -105,33 +100,25 @@ fn trigger_enter_reaches_the_ecs_event_stream() {
         },
     );
     app.world.insert(mover, Collider3D::sphere(0.5));
-    app.world
-        .insert(mover, make_transform(Vec3::new(0.5, 0.0, 0.0)));
-    app.world
-        .insert(mover, make_global_transform(Vec3::new(0.5, 0.0, 0.0)));
+    app.world.insert(mover, make_transform(Vec3::new(0.5, 0.0, 0.0)));
+    app.world.insert(mover, make_global_transform(Vec3::new(0.5, 0.0, 0.0)));
 
     let mut entered = false;
     for _ in 0..30 {
         app.update();
-        entered = app
-            .world
-            .read_events::<TriggerEvent3D>()
-            .is_some_and(|events| {
-                events.iter().any(|ev| {
-                    ev.kind == TriggerEventKind3D::Enter
-                        && [ev.entity_a, ev.entity_b].contains(&sensor)
-                        && [ev.entity_a, ev.entity_b].contains(&mover)
-                })
-            });
+        entered = app.world.read_events::<TriggerEvent3D>().is_some_and(|events| {
+            events.iter().any(|ev| {
+                ev.kind == TriggerEventKind3D::Enter
+                    && [ev.entity_a, ev.entity_b].contains(&sensor)
+                    && [ev.entity_a, ev.entity_b].contains(&mover)
+            })
+        });
         if entered {
             break;
         }
     }
 
-    assert!(
-        entered,
-        "trigger Enter must reach EventReader<TriggerEvent3D>"
-    );
+    assert!(entered, "trigger Enter must reach EventReader<TriggerEvent3D>");
 }
 
 #[test]

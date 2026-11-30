@@ -21,22 +21,13 @@ fn representative_formats_map_exactly() {
 
 #[test]
 fn unsupported_compression_families_are_not_advertised() {
-    let formats = format_capabilities(
-        false,
-        false,
-        false,
-        MTLReadWriteTextureTier::TierNone,
-        &[1, 4],
-    );
+    let formats = format_capabilities(false, false, false, MTLReadWriteTextureTier::TierNone, &[1, 4]);
     assert!(!formats.iter().any(|value| value.format.is_compressed()));
     let rgba = formats
         .iter()
         .find(|value| value.format == TextureFormat::Rgba8Unorm)
         .unwrap();
-    assert!(
-        rgba.features
-            .contains(TextureFormatFeatures::MULTISAMPLE_X4)
-    );
+    assert!(rgba.features.contains(TextureFormatFeatures::MULTISAMPLE_X4));
 }
 
 #[test]
@@ -48,16 +39,8 @@ fn float32_filtering_probe_controls_only_float32_formats() {
         TextureFormat::Rgba32Float,
     ] {
         let capability = formats.iter().find(|value| value.format == format).unwrap();
-        assert!(
-            !capability
-                .features
-                .contains(TextureFormatFeatures::FILTERABLE)
-        );
-        assert!(
-            capability
-                .features
-                .contains(TextureFormatFeatures::BLENDABLE)
-        );
+        assert!(!capability.features.contains(TextureFormatFeatures::FILTERABLE));
+        assert!(capability.features.contains(TextureFormatFeatures::BLENDABLE));
     }
     let rgba16 = formats
         .iter()
@@ -72,10 +55,6 @@ fn float32_filtering_probe_controls_only_float32_formats() {
         TextureFormat::Rgba32Float,
     ] {
         let capability = formats.iter().find(|value| value.format == format).unwrap();
-        assert!(
-            capability
-                .features
-                .contains(TextureFormatFeatures::FILTERABLE)
-        );
+        assert!(capability.features.contains(TextureFormatFeatures::FILTERABLE));
     }
 }

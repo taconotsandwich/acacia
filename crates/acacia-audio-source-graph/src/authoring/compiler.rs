@@ -1,13 +1,12 @@
 use acacia_core::{Asset, AssetId};
 use acacia_graph::{
-    DescriptorRef, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext,
-    GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDiagnostic, GraphDocument,
-    GraphElementId, GraphTargetProfile, validate_core,
+    DescriptorRef, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure,
+    GraphCompileOutput, GraphCompiler, GraphDiagnostic, GraphDocument, GraphElementId, GraphTargetProfile,
+    validate_core,
 };
 
 use super::keys::{
-    AUDIO_GRAPH_COMPILER_VERSION, AUDIO_GRAPH_DOMAIN_KEY, AUDIO_GRAPH_DOMAIN_VERSION,
-    audio_graph_domain,
+    AUDIO_GRAPH_COMPILER_VERSION, AUDIO_GRAPH_DOMAIN_KEY, AUDIO_GRAPH_DOMAIN_VERSION, audio_graph_domain,
 };
 use super::lower::{SourceNodes, lower};
 use crate::SourceGraphDefinition;
@@ -26,10 +25,7 @@ impl AudioGraphCompiler {
 
     /// Compile `graph` taking every asset reference as it stands, for a caller
     /// that looks the assets up itself, or not at all.
-    pub fn compile_any_asset(
-        &self,
-        graph: &GraphDocument,
-    ) -> Result<GraphCompileOutput, GraphCompileFailure> {
+    pub fn compile_any_asset(&self, graph: &GraphDocument) -> Result<GraphCompileOutput, GraphCompileFailure> {
         let target = GraphTargetProfile::default();
         let mut resolver = AnyAsset;
         let mut context = GraphCompileContext::new(&target, &mut resolver);

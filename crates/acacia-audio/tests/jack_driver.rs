@@ -37,14 +37,8 @@ fn jack_discovery_matches_server_availability_and_device_direction() {
             assert!(input || id == "jack:output", "unstable JACK identity: {id}");
             assert_eq!(device.supports_input(), input);
             assert_eq!(device.supports_output(), !input);
-            assert_eq!(
-                device.supported_input_configs().unwrap().next().is_some(),
-                input
-            );
-            assert_eq!(
-                device.supported_output_configs().unwrap().next().is_some(),
-                !input
-            );
+            assert_eq!(device.supported_input_configs().unwrap().next().is_some(), input);
+            assert_eq!(device.supported_output_configs().unwrap().next().is_some(), !input);
             assert_eq!(device.default_input_config().is_ok(), input);
             assert_eq!(device.default_output_config().is_ok(), !input);
             let default = if input {

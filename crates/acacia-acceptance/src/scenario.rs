@@ -38,38 +38,33 @@ use acacia_validation::{MutationOutcome, NegativeControlId};
 
 use crate::fixture::ConstructedWorkspace;
 use crate::{
-    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, NegativeControlEvidence,
-    ObservedObservation, ScenarioAdapter, ScenarioArtifact, ScenarioArtifactSet, ScenarioFailure,
-    ScenarioSkip,
+    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, NegativeControlEvidence, ObservedObservation,
+    ScenarioAdapter, ScenarioArtifact, ScenarioArtifactSet, ScenarioFailure, ScenarioSkip,
 };
 #[cfg(test)]
 use crate::{GherkinScenarioId, ScenarioExecutionId, ScenarioMetadata};
 
 pub(crate) use adapters::fixed_timestep_seconds;
 pub use adapters::{
-    AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, EditorUiAdapter,
-    GpuReadbackAdapter, HeadlessCanvas, ImportProcessAdapter, InputFrameAdapter,
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, LoopbackAdapter,
-    LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition, ManagedCoreclrAdapter,
+    AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, EditorUiAdapter, GpuReadbackAdapter, HeadlessCanvas,
+    ImportProcessAdapter, InputFrameAdapter, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
+    LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition, ManagedCoreclrAdapter,
     NavigationQueryAdapter, PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter,
     ScenarioAdapterResources, SemanticUiAdapter, TargetDeviceConfiguration,
 };
 pub(in crate::scenario) use adapters::{
-    CargoProcessAction, prepare_command_environment, set_controlled_command_path,
-    system_command_directories,
+    CargoProcessAction, prepare_command_environment, set_controlled_command_path, system_command_directories,
 };
 #[cfg(unix)]
 pub use adapters::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
 pub(crate) use evidence::ScenarioCompletionDraft;
 use evidence::ScenarioEvidenceDraft;
 pub use oracles::{
-    AppliedComponentRemovalProjection, AppliedReplicationEntryProjection,
-    AppliedReplicationMessageProjection, ExpectedOnePumpReplication,
-    MalformedPacketCounterObservation, NetworkHealthProjection, NetworkOracleError,
-    NetworkStateProjection, OnePumpReplicationObservation, QuadrantReadbackObservation,
-    ResizeReadbackObservation, Rgba8ReadbackProjection, RuntimeNode3dProjection,
-    RuntimeNodeFileProjection, RuntimeRootNodeProjection, RuntimeTransform3dProjection,
-    RuntimeWorldRootsProjection, project_complete_node_file, project_named_3d_node,
+    AppliedComponentRemovalProjection, AppliedReplicationEntryProjection, AppliedReplicationMessageProjection,
+    ExpectedOnePumpReplication, MalformedPacketCounterObservation, NetworkHealthProjection, NetworkOracleError,
+    NetworkStateProjection, OnePumpReplicationObservation, QuadrantReadbackObservation, ResizeReadbackObservation,
+    Rgba8ReadbackProjection, RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimeRootNodeProjection,
+    RuntimeTransform3dProjection, RuntimeWorldRootsProjection, project_complete_node_file, project_named_3d_node,
     project_world_roots, qualify_malformed_packet_counter_atomicity, qualify_one_pump_replication,
     qualify_quadrant_readback, qualify_resize_readback,
 };
@@ -104,32 +99,24 @@ pub(crate) use reviewed_navigation::ReviewedNavigationDriver;
 pub use reviewed_nostd::ReviewedNostdAssertion;
 pub(crate) use reviewed_nostd::ReviewedNostdDriver;
 pub(crate) use reviewed_persistence::ReviewedPersistenceDriver;
-pub use reviewed_persistence::{
-    ReviewedPersistenceAction, ReviewedPersistenceAssertion, ReviewedPersistenceGiven,
-};
+pub use reviewed_persistence::{ReviewedPersistenceAction, ReviewedPersistenceAssertion, ReviewedPersistenceGiven};
 pub use reviewed_platform_build::ReviewedPlatformBuildAssertion;
 pub(crate) use reviewed_platform_build::ReviewedPlatformBuildDriver;
 pub(crate) use reviewed_platform_runtime::ReviewedPlatformRuntimeDriver;
 pub use reviewed_platform_runtime::{
-    ReviewedPlatformRuntimeAssertion, TARGET_RUNTIME_EXECUTABLE_PATH_ENV,
-    TARGET_RUNTIME_PACKAGE_PATH_ENV,
+    ReviewedPlatformRuntimeAssertion, TARGET_RUNTIME_EXECUTABLE_PATH_ENV, TARGET_RUNTIME_PACKAGE_PATH_ENV,
 };
 pub use reviewed_runtime::ReviewedRuntimeAssertion;
 pub(crate) use reviewed_runtime::ReviewedRuntimeDriver;
 pub(crate) use reviewed_rust_facade::ReviewedRustFacadeDriver;
-pub use reviewed_rust_facade::{
-    ReviewedRustFacadeAssertion, ReviewedRustFacadeExecution, ReviewedRustFacadeProbe,
-};
+pub use reviewed_rust_facade::{ReviewedRustFacadeAssertion, ReviewedRustFacadeExecution, ReviewedRustFacadeProbe};
 pub(crate) use reviewed_semantic_ui::ReviewedSemanticUiDriver;
 pub use reviewed_semantic_ui::{
-    ReviewedSemanticUiDispatch, ReviewedSemanticUiExclusion, ReviewedSemanticUiInput,
-    ReviewedSemanticUiSetup,
+    ReviewedSemanticUiDispatch, ReviewedSemanticUiExclusion, ReviewedSemanticUiInput, ReviewedSemanticUiSetup,
 };
 pub use reviewed_unroutable_script::ReviewedUnroutableAssertion;
 pub(crate) use reviewed_unroutable_script::ReviewedUnroutableDriver;
-use state::{
-    ResourceCleanupFailure, ResourceCleanupObservation, ResourceCleanupReport, ScenarioWorkspace,
-};
+use state::{ResourceCleanupFailure, ResourceCleanupObservation, ResourceCleanupReport, ScenarioWorkspace};
 pub use state::{
     ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation, ScenarioTeardownPhase,
     ScenarioTeardownPhaseReport, ScenarioTeardownReport,
@@ -155,11 +142,7 @@ impl ScenarioScope {
             .expect("scenario plan must be installed by the before hook")
     }
 
-    pub fn fixture_identity(
-        &self,
-        source_kind: FixtureSourceKind,
-        name: &str,
-    ) -> Result<&FixtureIdentity, String> {
+    pub fn fixture_identity(&self, source_kind: FixtureSourceKind, name: &str) -> Result<&FixtureIdentity, String> {
         let fixture = self.plan().optional_fixture().ok_or_else(|| {
             format!(
                 "scenario `{}` constructs its reviewed input programmatically and has no project \
@@ -209,44 +192,19 @@ impl ScenarioScope {
             return Err("a scenario workspace cannot be installed after teardown".to_owned());
         }
         self.workspace = Some(workspace);
-        if self
-            .plan()
-            .metadata()
-            .adapters
-            .contains(&ScenarioAdapter::RuntimePlay)
-        {
+        if self.plan().metadata().adapters.contains(&ScenarioAdapter::RuntimePlay) {
             self.install_runtime_play()?;
         }
-        if self
-            .plan()
-            .metadata()
-            .adapters
-            .contains(&ScenarioAdapter::AssetServer)
-        {
+        if self.plan().metadata().adapters.contains(&ScenarioAdapter::AssetServer) {
             self.install_asset_server()?;
         }
-        if self
-            .plan()
-            .metadata()
-            .adapters
-            .contains(&ScenarioAdapter::CargoProcess)
-        {
+        if self.plan().metadata().adapters.contains(&ScenarioAdapter::CargoProcess) {
             self.install_cargo_process()?;
         }
-        if self
-            .plan()
-            .metadata()
-            .adapters
-            .contains(&ScenarioAdapter::CliProcess)
-        {
+        if self.plan().metadata().adapters.contains(&ScenarioAdapter::CliProcess) {
             self.install_cli_process()?;
         }
-        if self
-            .plan()
-            .metadata()
-            .adapters
-            .contains(&ScenarioAdapter::EditorUi)
-        {
+        if self.plan().metadata().adapters.contains(&ScenarioAdapter::EditorUi) {
             self.install_editor_ui()?;
         }
         #[cfg(unix)]
@@ -267,12 +225,7 @@ impl ScenarioScope {
         {
             self.install_editor_ndjson_process()?;
         }
-        if self
-            .plan()
-            .metadata()
-            .adapters
-            .contains(&ScenarioAdapter::GpuReadback)
-        {
+        if self.plan().metadata().adapters.contains(&ScenarioAdapter::GpuReadback) {
             self.install_gpu_readback()?;
         }
         if self
@@ -283,20 +236,10 @@ impl ScenarioScope {
         {
             self.install_import_process()?;
         }
-        if self
-            .plan()
-            .metadata()
-            .adapters
-            .contains(&ScenarioAdapter::InputFrame)
-        {
+        if self.plan().metadata().adapters.contains(&ScenarioAdapter::InputFrame) {
             self.install_input_frame()?;
         }
-        if self
-            .plan()
-            .metadata()
-            .adapters
-            .contains(&ScenarioAdapter::Loopback)
-        {
+        if self.plan().metadata().adapters.contains(&ScenarioAdapter::Loopback) {
             self.install_loopback()?;
         }
         if self
@@ -323,12 +266,7 @@ impl ScenarioScope {
         {
             self.install_persistence_store()?;
         }
-        if self
-            .plan()
-            .metadata()
-            .adapters
-            .contains(&ScenarioAdapter::SemanticUi)
-        {
+        if self.plan().metadata().adapters.contains(&ScenarioAdapter::SemanticUi) {
             self.install_semantic_ui()?;
         }
         if self
@@ -339,11 +277,7 @@ impl ScenarioScope {
         {
             self.install_platform_build()?;
         }
-        if self
-            .plan()
-            .metadata()
-            .adapters
-            .contains(&ScenarioAdapter::RuntimePlay)
+        if self.plan().metadata().adapters.contains(&ScenarioAdapter::RuntimePlay)
             && self
                 .plan()
                 .metadata()
@@ -376,9 +310,9 @@ impl ScenarioScope {
         let clock = metadata.clock;
         let randomness = metadata.randomness;
         if !declared.contains(&ScenarioAdapter::RuntimePlay) {
-            return Err(self.installed_adapters.reject(
-                "adapter `runtime-play` was installed but is not declared by the reviewed scenario",
-            ));
+            return Err(self
+                .installed_adapters
+                .reject("adapter `runtime-play` was installed but is not declared by the reviewed scenario"));
         }
         if self.runtime_play.is_some() {
             return Err(self
@@ -392,12 +326,7 @@ impl ScenarioScope {
         };
         let filesystem_root = filesystem_root.to_owned();
         let scenario_root = scenario_root.to_owned();
-        let adapter = match RuntimePlayAdapter::install(
-            clock,
-            randomness,
-            &filesystem_root,
-            &scenario_root,
-        ) {
+        let adapter = match RuntimePlayAdapter::install(clock, randomness, &filesystem_root, &scenario_root) {
             Ok(adapter) => adapter,
             Err(error) => {
                 let error = format!("install adapter `runtime-play`: {error}");
@@ -455,25 +384,16 @@ impl ScenarioScope {
             .as_ref()
             .is_some_and(|draft| draft.contains_negative_control(control_id))
         {
-            return Err(format!(
-                "negative control `{control_id}` was recorded more than once"
-            ));
+            return Err(format!("negative control `{control_id}` was recorded more than once"));
         }
         let authority = self
             .plan
             .as_ref()
-            .ok_or_else(|| {
-                "negative-control evidence requires an installed scenario plan".to_owned()
-            })?
+            .ok_or_else(|| "negative-control evidence requires an installed scenario plan".to_owned())?
             .evidence_authority();
-        let evidence = NegativeControlEvidence::from_catalog_attempt(
-            authority,
-            control_id,
-            outcome,
-            observations,
-            artifacts,
-        )
-        .map_err(|error| format!("record negative control `{control_id}`: {error}"))?;
+        let evidence =
+            NegativeControlEvidence::from_catalog_attempt(authority, control_id, outcome, observations, artifacts)
+                .map_err(|error| format!("record negative control `{control_id}`: {error}"))?;
         self.evidence_mut()?.record_negative_control(evidence)
     }
 
@@ -492,9 +412,7 @@ impl ScenarioScope {
             return Err("scenario completion was attempted more than once".to_owned());
         }
         if self.teardown_report.is_some() {
-            return Err(
-                "scenario evidence cannot be completed after standalone teardown".to_owned(),
-            );
+            return Err("scenario evidence cannot be completed after standalone teardown".to_owned());
         }
         self.completion_attempted = true;
         let workspace_root = self
@@ -513,12 +431,7 @@ impl ScenarioScope {
             .take()
             .ok_or_else(|| "scenario completion has no installed scenario plan".to_owned())?;
         let (execution_id, capability_decision, completion_sink) = plan.into_completion();
-        let draft = evidence.complete(
-            workspace_root,
-            installed_adapters,
-            capability_decision,
-            duration,
-        );
+        let draft = evidence.complete(workspace_root, installed_adapters, capability_decision, duration);
         completion_sink.record(&execution_id, draft, report.clone())?;
         Ok(report)
     }
@@ -539,22 +452,16 @@ impl ScenarioScope {
         let mut report = ScenarioTeardownReport::new();
         let exit = match self.runtime_play.as_mut() {
             Some(runtime_play) => {
-                match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| runtime_play.exit()))
-                {
+                match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| runtime_play.exit())) {
                     Ok(Ok(())) => ResourceCleanupReport::success("runtime-play", "exit completed"),
-                    Ok(Err(error)) => {
-                        ResourceCleanupReport::failure("runtime-play", error.to_string())
-                    }
+                    Ok(Err(error)) => ResourceCleanupReport::failure("runtime-play", error.to_string()),
                     Err(payload) => ResourceCleanupReport::failure(
                         "runtime-play",
                         format!("exit panicked: {}", panic_payload(payload)),
                     ),
                 }
             }
-            None => ResourceCleanupReport::success(
-                "runtime-play",
-                "no runtime-play adapter was installed",
-            ),
+            None => ResourceCleanupReport::success("runtime-play", "no runtime-play adapter was installed"),
         };
         report.push(ScenarioTeardownPhase::ExitPlay, exit);
         report.push(
@@ -579,8 +486,7 @@ impl ScenarioScope {
             }
             None => adapter_cleanup.failures.push(ResourceCleanupFailure {
                 resource: "installed-adapter-registry".to_owned(),
-                message: "adapter installation cannot be validated without a scenario plan"
-                    .to_owned(),
+                message: "adapter installation cannot be validated without a scenario plan".to_owned(),
             }),
         }
         report.push(ScenarioTeardownPhase::CloseAdapters, adapter_cleanup);
@@ -591,25 +497,16 @@ impl ScenarioScope {
                 Some(workspace) => {
                     let resource = workspace.resource_name();
                     let root = workspace.scenario_root().display().to_string();
-                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        workspace.remove()
-                    })) {
-                        Ok(Ok(())) => {
-                            ResourceCleanupReport::success(resource, format!("removed {root}"))
-                        }
-                        Ok(Err(error)) => {
-                            ResourceCleanupReport::failure(resource, error.to_string())
-                        }
+                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| workspace.remove())) {
+                        Ok(Ok(())) => ResourceCleanupReport::success(resource, format!("removed {root}")),
+                        Ok(Err(error)) => ResourceCleanupReport::failure(resource, error.to_string()),
                         Err(payload) => ResourceCleanupReport::failure(
                             resource,
                             format!("removal panicked: {}", panic_payload(payload)),
                         ),
                     }
                 }
-                None => ResourceCleanupReport::success(
-                    "scenario-workspace",
-                    "no workspace was installed",
-                ),
+                None => ResourceCleanupReport::success("scenario-workspace", "no workspace was installed"),
             }
         } else if !processes_reaped {
             ResourceCleanupReport::failure(

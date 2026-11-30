@@ -102,12 +102,7 @@ fn considered<'a>(
 }
 
 /// Cost of database frame `frame` against `query`, with the same metric as [`query_database`].
-pub fn frame_cost(
-    db: &MotionDatabase,
-    frame: usize,
-    query: &[f32],
-    config: &MotionMatchConfig,
-) -> Option<f32> {
+pub fn frame_cost(db: &MotionDatabase, frame: usize, query: &[f32], config: &MotionMatchConfig) -> Option<f32> {
     db.schema.cost(query, db.frame(frame)?, config)
 }
 

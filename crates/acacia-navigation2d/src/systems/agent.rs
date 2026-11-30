@@ -10,15 +10,7 @@ use crate::{NavMeshAgent2D, NavPath2D};
 
 const WAYPOINT_ARRIVE_FALLBACK: f32 = 0.25;
 
-pub type AgentQuery2D<'w> = Query<
-    'w,
-    (
-        Entity,
-        &'static mut NavMeshAgent2D,
-        &'static GlobalTransform2D,
-    ),
-    Active,
->;
+pub type AgentQuery2D<'w> = Query<'w, (Entity, &'static mut NavMeshAgent2D, &'static GlobalTransform2D), Active>;
 
 /// Update 2D agent steering before the 2D RVO step.
 pub fn nav_mesh_agent_system_2d(
@@ -35,10 +27,7 @@ pub fn nav_mesh_agent_system_2d(
         .unwrap_or_else(|| time.delta_secs())
         .max(0.0);
 
-    let Avoidance2D {
-        simulation,
-        registry,
-    } = &mut *avoidance;
+    let Avoidance2D { simulation, registry } = &mut *avoidance;
     update_nav_mesh_agents_2d(agents, &nav_world, simulation, registry, dt);
 }
 

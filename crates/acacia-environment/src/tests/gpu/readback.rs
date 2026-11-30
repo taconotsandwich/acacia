@@ -1,11 +1,6 @@
 use super::*;
 
-pub(super) fn read_texture_rgba(
-    gpu: &GpuDevice,
-    texture: &Texture,
-    mip_level: u32,
-    size: Extent3d,
-) -> Vec<Vec4> {
+pub(super) fn read_texture_rgba(gpu: &GpuDevice, texture: &Texture, mip_level: u32, size: Extent3d) -> Vec<Vec4> {
     let texel_bytes = match texture.format() {
         TextureFormat::Rgba16Float => 8,
         TextureFormat::Rgba32Float => 16,

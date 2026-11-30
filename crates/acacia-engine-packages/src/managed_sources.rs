@@ -80,14 +80,12 @@ fn editor_packages() -> BTreeSet<String> {
 impl ManagedSourceCatalog {
     pub fn load(root: &Path) -> Result<Self, String> {
         let path = root.join(CATALOG_PATH);
-        let text = std::fs::read_to_string(&path)
-            .map_err(|error| format!("read {}: {error}", path.display()))?;
+        let text = std::fs::read_to_string(&path).map_err(|error| format!("read {}: {error}", path.display()))?;
         Self::parse(&text)
     }
 
     pub fn parse(text: &str) -> Result<Self, String> {
-        let catalog: Self = toml::from_str(text)
-            .map_err(|error| format!("parse managed source catalog: {error}"))?;
+        let catalog: Self = toml::from_str(text).map_err(|error| format!("parse managed source catalog: {error}"))?;
         let mut projects = BTreeSet::new();
         let mut generated = BTreeSet::new();
         for item in &catalog.generated_types {
@@ -95,23 +93,14 @@ impl ManagedSourceCatalog {
                 return Err(format!("invalid generated type ownership {}", item.name));
             }
             for clause in &item.requirements {
-                if clause.is_empty() || clause.iter().any(|package| package_spec(package).is_none())
-                {
-                    return Err(format!(
-                        "invalid generated type requirements for {}",
-                        item.name
-                    ));
+                if clause.is_empty() || clause.iter().any(|package| package_spec(package).is_none()) {
+                    return Err(format!("invalid generated type requirements for {}", item.name));
                 }
             }
         }
         for project in &catalog.projects {
-            if !PROJECTS.contains(&project.project.as_str())
-                || !projects.insert(project.project.as_str())
-            {
-                return Err(format!(
-                    "unknown or repeated managed project {}",
-                    project.project
-                ));
+            if !PROJECTS.contains(&project.project.as_str()) || !projects.insert(project.project.as_str()) {
+                return Err(format!("unknown or repeated managed project {}", project.project));
             }
             let mut files = BTreeSet::new();
             for directory in &project.excluded_directories {
@@ -136,16 +125,10 @@ impl ManagedSourceCatalog {
                 }
                 for file in &group.files {
                     if !valid_path(file) || !file.ends_with(".cs") || project.excluded(file) {
-                        return Err(format!(
-                            "invalid managed source {file} in {}",
-                            project.project
-                        ));
+                        return Err(format!("invalid managed source {file} in {}", project.project));
                     }
                     if !files.insert(file) {
-                        return Err(format!(
-                            "conflicting source ownership: {}: {file}",
-                            project.project
-                        ));
+                        return Err(format!("conflicting source ownership: {}: {file}", project.project));
                     }
                 }
             }
@@ -271,16 +254,10 @@ fn inventory(
     project: &ManagedProjectSources,
     output: &mut BTreeSet<String>,
 ) -> Result<(), String> {
-    for entry in std::fs::read_dir(directory)
-        .map_err(|error| format!("read {}: {error}", directory.display()))?
-    {
+    for entry in std::fs::read_dir(directory).map_err(|error| format!("read {}: {error}", directory.display()))? {
         let entry = entry.map_err(|error| error.to_string())?;
         let path = entry.path();
-        let relative = path
-            .strip_prefix(root)
-            .unwrap()
-            .to_string_lossy()
-            .replace('\\', "/");
+        let relative = path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
         if project.excluded(&relative) {
             continue;
         }
@@ -314,8 +291,7 @@ pub fn sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackageSyncRep
         };
         let drift = actual != expected;
         if write && drift {
-            std::fs::write(&path, expected)
-                .map_err(|error| format!("write {}: {error}", path.display()))?;
+            std::fs::write(&path, expected).map_err(|error| format!("write {}: {error}", path.display()))?;
         }
         let mut mismatches = inventory
             .iter()

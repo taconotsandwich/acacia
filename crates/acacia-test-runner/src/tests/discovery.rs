@@ -74,10 +74,7 @@ fn discovery_rejects_invalid_or_ambiguous_metadata_before_selection() {
     invalid.options.max_frames = 0;
     let (project, runner) = worker(&replies(1, vec![invalid]), 0);
     assert_eq!(
-        runner
-            .discover(project.path(), Default::default())
-            .unwrap_err()
-            .kind,
+        runner.discover(project.path(), Default::default()).unwrap_err().kind,
         FailureKind::Setup
     );
 }
@@ -90,9 +87,7 @@ fn worker_rejections_keep_their_failure_kind_and_authored_source() {
     responses[0].response = WorkerResponse::Session(Err(failure.clone()));
     let (project, runner) = worker(&responses, 0);
     assert_eq!(
-        runner
-            .discover(project.path(), Default::default())
-            .unwrap_err(),
+        runner.discover(project.path(), Default::default()).unwrap_err(),
         failure
     );
 }

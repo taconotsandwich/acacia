@@ -3,8 +3,8 @@ use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
 
 use super::{
-    ECS_IR_APPLY_SET, ECS_IR_EMIT_SET, MAX_REPLICATION_BRIDGE_BATCHES, ReplicationBridgeError,
-    ReplicationBridgeRole, ReplicationBridgeSession,
+    ECS_IR_APPLY_SET, ECS_IR_EMIT_SET, MAX_REPLICATION_BRIDGE_BATCHES, ReplicationBridgeError, ReplicationBridgeRole,
+    ReplicationBridgeSession,
 };
 use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;
@@ -86,11 +86,7 @@ fn bridge_error(error: ReplicationBridgeError) -> NetError {
 }
 
 impl NativeReplicationTransport {
-    fn synchronize(
-        &mut self,
-        net: &NetworkSession,
-        bridge: &ReplicationBridgeSession,
-    ) -> Result<bool, NetError> {
+    fn synchronize(&mut self, net: &NetworkSession, bridge: &ReplicationBridgeSession) -> Result<bool, NetError> {
         let status = net.status();
         let current = bridge.status();
         if self
@@ -129,10 +125,7 @@ impl NativeReplicationTransport {
                 "world replication already has an active transport".into(),
             ));
         }
-        if self
-            .owned
-            .is_none_or(|(generation, _)| generation != status.generation)
-        {
+        if self.owned.is_none_or(|(generation, _)| generation != status.generation) {
             let generation = bridge.restart(role).map_err(bridge_error)?;
             self.owned = Some((status.generation, generation));
             self.pending = None;
@@ -181,13 +174,10 @@ impl NativeReplicationTransport {
         let Some(inbox) = &self.inbox else {
             return Ok(());
         };
-        let count = (inbox.lock().unwrap().len() + usize::from(self.pending.is_some()))
-            .min(MAX_REPLICATION_BRIDGE_BATCHES);
+        let count =
+            (inbox.lock().unwrap().len() + usize::from(self.pending.is_some())).min(MAX_REPLICATION_BRIDGE_BATCHES);
         for _ in 0..count {
-            let entry = self
-                .pending
-                .take()
-                .or_else(|| inbox.lock().unwrap().pop_front());
+            let entry = self.pending.take().or_else(|| inbox.lock().unwrap().pop_front());
             let Some((peer, channel, payload)) = entry else {
                 break;
             };
@@ -209,20 +199,14 @@ impl NativeReplicationTransport {
                     self.pending = Some((peer, channel, payload));
                     break;
                 }
-                Err(
-                    ReplicationBridgeError::UnknownPeer | ReplicationBridgeError::DisconnectPending,
-                ) => {}
+                Err(ReplicationBridgeError::UnknownPeer | ReplicationBridgeError::DisconnectPending) => {}
                 Err(error) => return Err(bridge_error(error)),
             }
         }
         Ok(())
     }
 
-    fn send(
-        &mut self,
-        net: &NetworkSession,
-        bridge: &ReplicationBridgeSession,
-    ) -> Result<(), NetError> {
+    fn send(&mut self, net: &NetworkSession, bridge: &ReplicationBridgeSession) -> Result<(), NetError> {
         for _ in 0..MAX_REPLICATION_BRIDGE_BATCHES {
             let Some(lease) = bridge.lease_disconnect_request().map_err(bridge_error)? else {
                 break;
@@ -241,34 +225,18 @@ impl NativeReplicationTransport {
                 break;
             };
             let mut payload = vec![0; length];
-            let Some(lease) = bridge
-                .lease_outbound_into(&mut payload)
-                .map_err(bridge_error)?
-            else {
+            let Some(lease) = bridge.lease_outbound_into(&mut payload).map_err(bridge_error)? else {
                 break;
             };
-            match net.send_raw(
-                lease.peer,
-                message_type_id(),
-                ChannelKind::ReliableOrdered,
-                &payload,
-            ) {
-                Ok(()) => bridge
-                    .complete_outbound(lease.id, true)
-                    .map_err(bridge_error)?,
+            match net.send_raw(lease.peer, message_type_id(), ChannelKind::ReliableOrdered, &payload) {
+                Ok(()) => bridge.complete_outbound(lease.id, true).map_err(bridge_error)?,
                 Err(NetError::Backpressure) => {
-                    bridge
-                        .complete_outbound(lease.id, false)
-                        .map_err(bridge_error)?;
+                    bridge.complete_outbound(lease.id, false).map_err(bridge_error)?;
                     break;
                 }
                 Err(_) => {
-                    bridge
-                        .complete_outbound(lease.id, true)
-                        .map_err(bridge_error)?;
-                    bridge
-                        .request_disconnect(lease.peer)
-                        .map_err(bridge_error)?;
+                    bridge.complete_outbound(lease.id, true).map_err(bridge_error)?;
+                    bridge.request_disconnect(lease.peer).map_err(bridge_error)?;
                 }
             }
         }

@@ -9,8 +9,7 @@ use oracle::reference::{DIVISIONS, Kernel, SIZE, TEXEL, compact_source, footprin
 
 fn run(c: &mut Criterion<Instructions>) {
     let directory = PathBuf::from(
-        env::var_os("ACACIA_BENCH_FIXTURE")
-            .expect("the registry must prepare the subsurface oracle source"),
+        env::var_os("ACACIA_BENCH_FIXTURE").expect("the registry must prepare the subsurface oracle source"),
     );
     let fixture = oracle::load(&directory).expect("load prepared subsurface source");
     let mut group = c.benchmark_group("subsurface-reference");
@@ -20,10 +19,7 @@ fn run(c: &mut Criterion<Instructions>) {
         b.iter(|| {
             let coarse = Kernel::new(1.0, 1.0, DIVISIONS[0]);
             let fine = Kernel::new(1.0, 1.0, DIVISIONS[1]);
-            black_box((
-                coarse.apply(&fixture.source, SIZE),
-                fine.apply(&fixture.source, SIZE),
-            ))
+            black_box((coarse.apply(&fixture.source, SIZE), fine.apply(&fixture.source, SIZE)))
         });
     });
     acacia_benchmark_support::criterion_case!(group, "shader.subsurface.reference.c0", |b| b
@@ -42,10 +38,7 @@ fn run(c: &mut Criterion<Instructions>) {
 
 fn main() -> Result<(), String> {
     let mut arguments = env::args_os().skip(1);
-    if arguments
-        .next()
-        .is_some_and(|argument| argument == "prepare")
-    {
+    if arguments.next().is_some_and(|argument| argument == "prepare") {
         let root = PathBuf::from(arguments.next().ok_or("missing engine root")?);
         let destination = PathBuf::from(arguments.next().ok_or("missing fixture directory")?);
         if !root.is_dir() || arguments.next().is_some() {

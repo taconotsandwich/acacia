@@ -38,10 +38,7 @@ fn typing(text: &str) -> Vec<Report> {
 /// Pressing `key` and letting it go with `held` down around it, as
 /// `xdotool key` does. A chord commits no text.
 fn chord(held: &[&str], key: &str) -> Vec<Report> {
-    let mut reports: Vec<Report> = held
-        .iter()
-        .map(|name| Report::Down((*name).to_owned()))
-        .collect();
+    let mut reports: Vec<Report> = held.iter().map(|name| Report::Down((*name).to_owned())).collect();
     reports.push(Report::Down(key.to_owned()));
     reports.push(Report::Up(key.to_owned()));
     reports.extend(held.iter().rev().map(|name| Report::Up((*name).to_owned())));
@@ -60,9 +57,7 @@ fn frame(app: &mut App, groups: &[Vec<Report>]) {
         frames.begin_frame();
         for report in groups.iter().flatten() {
             let kind = match report {
-                Report::Text(text) => {
-                    WindowEventKind::Text(WindowTextEvent::Committed(text.clone()))
-                }
+                Report::Text(text) => WindowEventKind::Text(WindowTextEvent::Committed(text.clone())),
                 Report::Down(key) | Report::Up(key) => WindowEventKind::KeyboardInput {
                     control_path: format!("Keyboard/{key}"),
                     pressed: matches!(report, Report::Down(_)),
@@ -95,11 +90,7 @@ fn text(app: &App, entity: acacia_core::Entity, id: &str) -> String {
     acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
 }
 
-fn typed(
-    id: &str,
-    first: &[Vec<Report>],
-    rest: &[Vec<Report>],
-) -> (App, SessionThread, acacia_core::Entity) {
+fn typed(id: &str, first: &[Vec<Report>], rest: &[Vec<Report>]) -> (App, SessionThread, acacia_core::Entity) {
     let (mut app, thread, entity) = fixture();
     if id.starts_with("new-project-") {
         menus::open(&mut app, entity, "menu-file");
@@ -116,11 +107,7 @@ fn typed(
 
 #[test]
 fn select_all_typed_between_letters_in_one_frame_takes_in_the_letters_before_it() {
-    let rest = [
-        typing("bc"),
-        chord(&[PRIMARY_MODIFIER], "KeyA"),
-        typing("x"),
-    ];
+    let rest = [typing("bc"), chord(&[PRIMARY_MODIFIER], "KeyA"), typing("x")];
     for id in ["hierarchy-filter", "new-project-name"] {
         assert_eq!(typed_in(id, &[typing("a")], &rest), "x", "{id}");
     }

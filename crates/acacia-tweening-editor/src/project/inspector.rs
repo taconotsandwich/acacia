@@ -11,17 +11,13 @@ mod settings;
 mod target;
 pub(in crate::project) use edit::set_inspector_field;
 
-pub(in crate::project) fn inspector_fields(
-    project_dir: &Path,
-    registry_path: &str,
-) -> Vec<InspectorField> {
+pub(in crate::project) fn inspector_fields(project_dir: &Path, registry_path: &str) -> Vec<InspectorField> {
     let path = source_path_from_registry_path(registry_path);
     if !path.ends_with(".tween.json") {
         return Vec::new();
     }
     let read = || {
-        let file = resolve_asset_source_file(project_dir, &path)?
-            .ok_or_else(|| invalid("tween asset is missing"))?;
+        let file = resolve_asset_source_file(project_dir, &path)?.ok_or_else(|| invalid("tween asset is missing"))?;
         TweenDocument::read(&std::fs::read(file)?)
     };
     match read() {
@@ -67,21 +63,13 @@ fn fields(document: &TweenDocument) -> Vec<InspectorField> {
             0 => {
                 target::fields(&mut fields, node);
                 fields.value("Duration (s)", "/duration", &node["duration"]);
-                fields.boolean(
-                    "Capture start on activation",
-                    "@capture",
-                    node["from"].is_null(),
-                );
+                fields.boolean("Capture start on activation", "@capture", node["from"].is_null());
                 let kind = node["value_kind"].as_u64().expect("value kind");
                 if !node["from"].is_null() {
                     fields.vector("From", "/from", &node["from"], kind);
                 }
                 fields.vector(
-                    if node["effect"].is_null() {
-                        "To"
-                    } else {
-                        "Amplitude"
-                    },
+                    if node["effect"].is_null() { "To" } else { "Amplitude" },
                     "/to",
                     &node["to"],
                     kind,
@@ -97,11 +85,7 @@ fn fields(document: &TweenDocument) -> Vec<InspectorField> {
                     &["None", "Shake", "Punch"],
                 );
                 if !node["effect"].is_null() {
-                    fields.value(
-                        "Frequency",
-                        "/effect/frequency",
-                        &node["effect"]["frequency"],
-                    );
+                    fields.value("Frequency", "/effect/frequency", &node["effect"]["frequency"]);
                     fields.value("Damping", "/effect/damping", &node["effect"]["damping"]);
                     if node["effect"]["kind"] == 0 {
                         fields.value("Seed", "/effect/seed", &node["effect"]["seed"]);
@@ -152,9 +136,7 @@ impl Fields<'_> {
         self.row(
             name,
             path,
-            value
-                .as_str()
-                .map_or_else(|| value.to_string(), str::to_string),
+            value.as_str().map_or_else(|| value.to_string(), str::to_string),
             "text",
         );
     }
@@ -165,17 +147,11 @@ impl Fields<'_> {
 
     fn options(&mut self, name: &str, path: &str, selected: &str, options: &[impl AsRef<str>]) {
         self.row(name, path, selected.to_string(), "enum");
-        self.rows.last_mut().expect("row").enum_variants =
-            options.iter().map(|v| v.as_ref().to_string()).collect();
+        self.rows.last_mut().expect("row").enum_variants = options.iter().map(|v| v.as_ref().to_string()).collect();
     }
 
     fn enumeration(&mut self, name: &str, path: &str, value: &Value, labels: &[&str]) {
-        self.options(
-            name,
-            path,
-            labels[value.as_u64().expect("enum value") as usize],
-            labels,
-        );
+        self.options(name, path, labels[value.as_u64().expect("enum value") as usize], labels);
     }
 
     fn vector(&mut self, name: &str, path: &str, value: &Value, kind: u64) {

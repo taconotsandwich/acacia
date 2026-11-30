@@ -19,10 +19,7 @@ where
     T: Ord,
 {
     let mut command = Command::new("git");
-    command
-        .current_dir(root)
-        .args(LS_FILES_ARGS)
-        .args(trailing_args);
+    command.current_dir(root).args(LS_FILES_ARGS).args(trailing_args);
     let output = run(&mut command).map_err(|error| format!("{error_label}: {error}"))?;
     if !output.status.success() {
         return Err(format!("{error_label} failed with {}", output.status));

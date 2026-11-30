@@ -44,11 +44,17 @@ fn tuple_chunk_eligibility_is_a_conjunction() {
     let left_ineligible = <(Eligible, Ineligible) as QueryFilter<Active>>::init_fetch(table);
     let right_ineligible = <(Ineligible, Eligible) as QueryFilter<Active>>::init_fetch(table);
 
-    assert!(<(Eligible, Eligible) as QueryFilter<Active>>::matches_chunk(&eligible, 0, read));
-    assert!(
-        !<(Eligible, Ineligible) as QueryFilter<Active>>::matches_chunk(&left_ineligible, 0, read)
-    );
-    assert!(
-        !<(Ineligible, Eligible) as QueryFilter<Active>>::matches_chunk(&right_ineligible, 0, read)
-    );
+    assert!(<(Eligible, Eligible) as QueryFilter<Active>>::matches_chunk(
+        &eligible, 0, read
+    ));
+    assert!(!<(Eligible, Ineligible) as QueryFilter<Active>>::matches_chunk(
+        &left_ineligible,
+        0,
+        read
+    ));
+    assert!(!<(Ineligible, Eligible) as QueryFilter<Active>>::matches_chunk(
+        &right_ineligible,
+        0,
+        read
+    ));
 }

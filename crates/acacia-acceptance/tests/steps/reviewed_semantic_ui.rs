@@ -1,6 +1,6 @@
 use acacia_acceptance::{
-    AcceptanceWorld, ReviewedSemanticUiDispatch, ReviewedSemanticUiExclusion,
-    ReviewedSemanticUiInput, ReviewedSemanticUiSetup,
+    AcceptanceWorld, ReviewedSemanticUiDispatch, ReviewedSemanticUiExclusion, ReviewedSemanticUiInput,
+    ReviewedSemanticUiSetup,
 };
 
 fn prepare(world: &mut AcceptanceWorld, setup: ReviewedSemanticUiSetup) {
@@ -19,16 +19,12 @@ fn exclude(world: &mut AcceptanceWorld, expected: ReviewedSemanticUiExclusion) {
     crate::steps::require_reviewed_step(world.record_reviewed_semantic_ui_exclusion(expected));
 }
 
-#[cucumber::given(
-    "the hand-authored clipped overflowing child above a background semantic UI projection"
-)]
+#[cucumber::given("the hand-authored clipped overflowing child above a background semantic UI projection")]
 fn clipping_setup(world: &mut AcceptanceWorld) {
     prepare(world, ReviewedSemanticUiSetup::AncestorClipping);
 }
 
-#[cucumber::given(
-    "the hand-authored high and low controls with overlapping geometry semantic UI projection"
-)]
+#[cucumber::given("the hand-authored high and low controls with overlapping geometry semantic UI projection")]
 fn z_order_setup(world: &mut AcceptanceWorld) {
     prepare(world, ReviewedSemanticUiSetup::ZOrder);
 }
@@ -38,9 +34,7 @@ fn disabled_setup(world: &mut AcceptanceWorld) {
     prepare(world, ReviewedSemanticUiSetup::DisabledState);
 }
 
-#[cucumber::given(
-    "the hand-authored two independently positioned focusable text inputs semantic UI projection"
-)]
+#[cucumber::given("the hand-authored two independently positioned focusable text inputs semantic UI projection")]
 fn focus_setup(world: &mut AcceptanceWorld) {
     prepare(world, ReviewedSemanticUiSetup::FocusRouting);
 }
@@ -55,9 +49,7 @@ fn z_order_input(world: &mut AcceptanceWorld) {
     execute(world, ReviewedSemanticUiInput::ClickOverlap);
 }
 
-#[cucumber::when(
-    "I inject the reviewed click disabled control then click enabled peer input sequence"
-)]
+#[cucumber::when("I inject the reviewed click disabled control then click enabled peer input sequence")]
 fn disabled_input(world: &mut AcceptanceWorld) {
     execute(world, ReviewedSemanticUiInput::ClickDisabledThenEnabled);
 }
@@ -72,16 +64,12 @@ fn clipping_dispatch(world: &mut AcceptanceWorld) {
     dispatch(world, ReviewedSemanticUiDispatch::BackgroundActivated);
 }
 
-#[cucumber::then(
-    "the exact reviewed dispatch result is high control receives exactly 1 activation"
-)]
+#[cucumber::then("the exact reviewed dispatch result is high control receives exactly 1 activation")]
 fn z_order_dispatch(world: &mut AcceptanceWorld) {
     dispatch(world, ReviewedSemanticUiDispatch::HighActivated);
 }
 
-#[cucumber::then(
-    "the exact reviewed dispatch result is enabled peer receives exactly 1 activation"
-)]
+#[cucumber::then("the exact reviewed dispatch result is enabled peer receives exactly 1 activation")]
 fn disabled_dispatch(world: &mut AcceptanceWorld) {
     dispatch(world, ReviewedSemanticUiDispatch::EnabledPeerActivated);
 }
@@ -101,19 +89,12 @@ fn z_order_exclusion(world: &mut AcceptanceWorld) {
     exclude(world, ReviewedSemanticUiExclusion::LowInactive);
 }
 
-#[cucumber::then(
-    "every ineligible element satisfies disabled control receives none and receives no focus"
-)]
+#[cucumber::then("every ineligible element satisfies disabled control receives none and receives no focus")]
 fn disabled_exclusion(world: &mut AcceptanceWorld) {
-    exclude(
-        world,
-        ReviewedSemanticUiExclusion::DisabledInactiveAndUnfocused,
-    );
+    exclude(world, ReviewedSemanticUiExclusion::DisabledInactiveAndUnfocused);
 }
 
-#[cucumber::then(
-    "every ineligible element satisfies neither input receives the other input's text"
-)]
+#[cucumber::then("every ineligible element satisfies neither input receives the other input's text")]
 fn focus_exclusion(world: &mut AcceptanceWorld) {
     exclude(world, ReviewedSemanticUiExclusion::NoCrossRoutedText);
 }

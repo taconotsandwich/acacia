@@ -46,12 +46,7 @@ pub(crate) struct CameraTarget {
 }
 
 impl CameraTarget {
-    pub(super) fn resolve(
-        world: &World,
-        entity: u64,
-        fov: bool,
-        kind: TweenValueKind,
-    ) -> Result<Self, TweenError> {
+    pub(super) fn resolve(world: &World, entity: u64, fov: bool, kind: TweenValueKind) -> Result<Self, TweenError> {
         if kind != TweenValueKind::Scalar {
             return Err(TweenError::TypeMismatch);
         }
@@ -60,20 +55,13 @@ impl CameraTarget {
             return Err(TweenError::MissingBinding);
         }
         #[cfg(all(feature = "camera-2d", feature = "camera-3d"))]
-        if world
-            .get_component::<acacia_render2d::Camera2D>(entity)
-            .is_some()
-            && world
-                .get_component::<acacia_render3d::Camera3D>(entity)
-                .is_some()
+        if world.get_component::<acacia_render2d::Camera2D>(entity).is_some()
+            && world.get_component::<acacia_render3d::Camera3D>(entity).is_some()
         {
             return Err(TweenError::InvalidComposition);
         }
         #[cfg(feature = "camera-3d")]
-        if world
-            .get_component::<acacia_render3d::Camera3D>(entity)
-            .is_some()
-        {
+        if world.get_component::<acacia_render3d::Camera3D>(entity).is_some() {
             let target = Self {
                 entity,
                 property: if fov {
@@ -86,11 +74,7 @@ impl CameraTarget {
             return Ok(target);
         }
         #[cfg(feature = "camera-2d")]
-        if !fov
-            && world
-                .get_component::<acacia_render2d::Camera2D>(entity)
-                .is_some()
-        {
+        if !fov && world.get_component::<acacia_render2d::Camera2D>(entity).is_some() {
             let target = Self {
                 entity,
                 property: CameraProperty::Size2D,
@@ -195,15 +179,14 @@ impl CameraTarget {
                         top,
                         ..
                     } => {
-                        let aspect = (f64::from(*right) - f64::from(*left))
-                            / (f64::from(*top) - f64::from(*bottom));
+                        let aspect = (f64::from(*right) - f64::from(*left)) / (f64::from(*top) - f64::from(*bottom));
                         let x = (f64::from(*left) + f64::from(*right)) * 0.5;
                         let y = (f64::from(*top) + f64::from(*bottom)) * 0.5;
                         // Preserve the center and aspect within representable
                         // bounds, including cameras centered away from zero.
                         let minimum = minimum_extent(y).max(minimum_extent(x) / aspect);
-                        let maximum = (2. * (f64::from(f32::MAX) - y.abs()))
-                            .min(2. * (f64::from(f32::MAX) - x.abs()) / aspect);
+                        let maximum =
+                            (2. * (f64::from(f32::MAX) - y.abs())).min(2. * (f64::from(f32::MAX) - x.abs()) / aspect);
                         if !minimum.is_finite() || !maximum.is_finite() || minimum > maximum {
                             return Err(TweenOutcome::BindingInvalidated);
                         }
@@ -215,10 +198,7 @@ impl CameraTarget {
                             (y - height * 0.5) as f32,
                             (y + height * 0.5) as f32,
                         ];
-                        if !bounds.iter().all(|v| v.is_finite())
-                            || bounds[1] <= bounds[0]
-                            || bounds[3] <= bounds[2]
-                        {
+                        if !bounds.iter().all(|v| v.is_finite()) || bounds[1] <= bounds[0] || bounds[3] <= bounds[2] {
                             return Err(TweenOutcome::BindingInvalidated);
                         }
                         [*left, *right, *bottom, *top] = bounds;
@@ -233,8 +213,7 @@ impl CameraTarget {
                     let camera = world
                         .get_component::<acacia_render2d::Camera2D>(self.entity)
                         .ok_or(TweenOutcome::BindingInvalidated)?;
-                    (f64::from(height_at_unit_zoom(world, &camera)?) / f64::from(value))
-                        .min(f64::from(f32::MAX)) as f32
+                    (f64::from(height_at_unit_zoom(world, &camera)?) / f64::from(value)).min(f64::from(f32::MAX)) as f32
                 };
                 if !zoom.is_finite() || zoom <= 0. {
                     return Err(TweenOutcome::BindingInvalidated);
@@ -290,10 +269,7 @@ fn minimum_extent(center: f64) -> f64 {
 }
 
 #[cfg(feature = "camera-2d")]
-fn height_at_unit_zoom(
-    world: &World,
-    camera: &acacia_render2d::Camera2D,
-) -> Result<f32, TweenOutcome> {
+fn height_at_unit_zoom(world: &World, camera: &acacia_render2d::Camera2D) -> Result<f32, TweenOutcome> {
     use acacia_render2d::{PixelsPerUnit, ScreenSize};
     let screen = world
         .get_resource::<ScreenSize>()
@@ -307,11 +283,7 @@ fn height_at_unit_zoom(
     if screen.width == 0 || screen.height == 0 || !ppu.is_finite() || ppu <= 0. {
         return Err(TweenOutcome::BindingInvalidated);
     }
-    let height = camera
-        .viewport()
-        .pixel_rect(screen.width, screen.height)
-        .height as f32
-        / ppu;
+    let height = camera.viewport().pixel_rect(screen.width, screen.height).height as f32 / ppu;
     if height.is_finite() && height > 0. {
         Ok(height)
     } else {

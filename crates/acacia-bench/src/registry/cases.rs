@@ -34,9 +34,7 @@ impl Cases {
                 )
             }
             (Some(_), false) => {
-                return Err(
-                    "case parameter map is unused; add an exact {cases} workload argument".into(),
-                );
+                return Err("case parameter map is unused; add an exact {cases} workload argument".into());
             }
             (None, true) => {
                 return Err("{cases} requires cases declared as a parameter map".into());
@@ -67,10 +65,7 @@ impl Cases {
 
 impl From<Vec<String>> for Cases {
     fn from(ids: Vec<String>) -> Self {
-        Self {
-            ids,
-            parameters: None,
-        }
+        Self { ids, parameters: None }
     }
 }
 
@@ -102,8 +97,7 @@ impl Serialize for Cases {
     where
         S: Serializer,
     {
-        self.validate_parameters()
-            .map_err(serde::ser::Error::custom)?;
+        self.validate_parameters().map_err(serde::ser::Error::custom)?;
         match &self.parameters {
             Some(parameters) => parameters.serialize(serializer),
             None => self.ids.serialize(serializer),

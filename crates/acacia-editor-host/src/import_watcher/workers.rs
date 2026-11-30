@@ -2,8 +2,7 @@ use std::thread::JoinHandle;
 
 use acacia_editor::session::EditorJobId;
 use acacia_import::{
-    ImportBatchCancellation, ImportBatchCompletion, ImportFailure, ImportOptions,
-    ProjectImportService,
+    ImportBatchCancellation, ImportBatchCompletion, ImportFailure, ImportOptions, ProjectImportService,
 };
 
 use super::ImportFlight;
@@ -25,10 +24,7 @@ pub(super) fn reap_finished_threads(worker_threads: &mut Vec<JoinHandle<()>>) ->
     reaped
 }
 
-pub(super) fn cancel_and_join_threads(
-    in_flight: &mut Option<ImportFlight>,
-    worker_threads: &mut Vec<JoinHandle<()>>,
-) {
+pub(super) fn cancel_and_join_threads(in_flight: &mut Option<ImportFlight>, worker_threads: &mut Vec<JoinHandle<()>>) {
     if let Some(flight) = in_flight.as_ref() {
         flight.request_cancel(flight.job_id);
     }
@@ -38,13 +34,9 @@ pub(super) fn cancel_and_join_threads(
     *in_flight = None;
 }
 
-fn dependency_index_result(
-    import_service: &ProjectImportService,
-) -> Result<ImportDependencyIndex, String> {
+fn dependency_index_result(import_service: &ProjectImportService) -> Result<ImportDependencyIndex, String> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        import_service
-            .dependency_index()
-            .map_err(|error| error.to_string())
+        import_service.dependency_index().map_err(|error| error.to_string())
     }))
     .unwrap_or_else(|_| Err("dependency tracking refresh panicked".to_string()))
 }
@@ -79,21 +71,13 @@ pub(super) fn spawn_import_worker(
                 .iter()
                 .map(|relative| import_service.project_root().join(relative))
                 .collect::<Vec<_>>();
-            let completion = import_service.import_files_with_progress(
-                &paths,
-                options,
-                &cancel,
-                |progress| {
-                    let _ = tx.send(ImportWorkerMessage::Progress { job_id, progress });
-                },
-            )?;
+            let completion = import_service.import_files_with_progress(&paths, options, &cancel, |progress| {
+                let _ = tx.send(ImportWorkerMessage::Progress { job_id, progress });
+            })?;
             let dependency_index = match &completion {
-                ImportBatchCompletion::Published {
-                    generation_sha256, ..
-                } => Some(generation_dependency_index_result(
-                    &import_service,
-                    generation_sha256,
-                )),
+                ImportBatchCompletion::Published { generation_sha256, .. } => {
+                    Some(generation_dependency_index_result(&import_service, generation_sha256))
+                }
                 ImportBatchCompletion::Cancelled => None,
             };
             Ok::<_, acacia_import::ImportFailure>((completion, dependency_index))
@@ -103,10 +87,7 @@ pub(super) fn spawn_import_worker(
     })
 }
 
-type ImportWorkerCompletion = (
-    ImportBatchCompletion,
-    Option<Result<ImportDependencyIndex, String>>,
-);
+type ImportWorkerCompletion = (ImportBatchCompletion, Option<Result<ImportDependencyIndex, String>>);
 
 fn import_worker_terminal_message(
     job_id: EditorJobId,

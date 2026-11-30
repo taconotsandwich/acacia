@@ -19,22 +19,13 @@ fn ordinary_components_reject_authored_and_binary_enablement_metadata() {
     let mut registry = NodeComponentRegistry::new();
     registry.register_with_fields::<Data>(
         "Data",
-        vec![acacia_api_desc::field_descriptor!(
-            "value",
-            "Value",
-            FieldType::F32
-        )],
+        vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
     );
     let entity = spawn_3d(&mut world, LocalTransform3D::default());
     world.assign_id(entity);
     world.add_component(entity, Data { value: 7.0 });
     let saved = save_node(&world, &registry, Uuid::new_v4(), "Data", &[entity]).unwrap();
-    let descriptor_id = registry
-        .get_by_name("Data")
-        .unwrap()
-        .descriptor
-        .id
-        .to_string();
+    let descriptor_id = registry.get_by_name("Data").unwrap().descriptor.id.to_string();
     assert!(
         !saved.nodes[0].components[&descriptor_id]
             .as_table()
@@ -80,9 +71,7 @@ fn ordinary_components_reject_authored_and_binary_enablement_metadata() {
                 crate::load::load_node_file(&mut loaded, &registry, &decoded).unwrap_err()
             };
             assert!(
-                error
-                    .to_string()
-                    .contains("does not support enablement metadata"),
+                error.to_string().contains("does not support enablement metadata"),
                 "{error}"
             );
             assert_eq!(loaded.entities().count(), 0);

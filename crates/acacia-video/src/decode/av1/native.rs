@@ -8,8 +8,8 @@ use rav1d::include::dav1d::{
     picture::Dav1dPicture,
 };
 use rav1d::src::lib::{
-    dav1d_close, dav1d_data_create, dav1d_data_unref, dav1d_default_settings, dav1d_flush,
-    dav1d_get_picture, dav1d_open, dav1d_picture_unref, dav1d_send_data,
+    dav1d_close, dav1d_data_create, dav1d_data_unref, dav1d_default_settings, dav1d_flush, dav1d_get_picture,
+    dav1d_open, dav1d_picture_unref, dav1d_send_data,
 };
 
 // These entry points belong to this Rust decoder. ELF consumers such as
@@ -42,11 +42,7 @@ pub(super) struct NativeDecoder {
 unsafe impl Send for NativeDecoder {}
 
 impl NativeDecoder {
-    pub(super) fn open(
-        threads: u32,
-        frame_size_limit: u32,
-        apply_grain: bool,
-    ) -> Result<Self, i32> {
+    pub(super) fn open(threads: u32, frame_size_limit: u32, apply_grain: bool) -> Result<Self, i32> {
         let mut settings = MaybeUninit::<Dav1dSettings>::uninit();
         // SAFETY: The function initializes the entire settings struct.
         unsafe { dav1d_default_settings(NonNull::from(&mut settings).cast()) };
@@ -57,12 +53,7 @@ impl NativeDecoder {
         settings.frame_size_limit = frame_size_limit;
         let mut context = None;
         // SAFETY: Both pointers are valid for the duration of the call.
-        let result = unsafe {
-            dav1d_open(
-                Some(NonNull::from(&mut context)),
-                Some(NonNull::from(&mut settings)),
-            )
-        };
+        let result = unsafe { dav1d_open(Some(NonNull::from(&mut context)), Some(NonNull::from(&mut settings))) };
         if result.0 < 0 {
             return Err(result.0);
         }
@@ -72,20 +63,11 @@ impl NativeDecoder {
         })
     }
 
-    pub(super) fn send(
-        &mut self,
-        bytes: &[u8],
-        timestamp: Option<i64>,
-        duration: Option<i64>,
-    ) -> Result<(), i32> {
-        assert_eq!(
-            self.pending.sz, 0,
-            "pending AV1 packet must be consumed first"
-        );
+    pub(super) fn send(&mut self, bytes: &[u8], timestamp: Option<i64>, duration: Option<i64>) -> Result<(), i32> {
+        assert_eq!(self.pending.sz, 0, "pending AV1 packet must be consumed first");
         self.clear_pending();
         // SAFETY: The writable struct is retained until the allocation is released.
-        let allocation =
-            unsafe { dav1d_data_create(Some(NonNull::from(&mut self.pending)), bytes.len()) };
+        let allocation = unsafe { dav1d_data_create(Some(NonNull::from(&mut self.pending)), bytes.len()) };
         let Some(allocation) = NonNull::new(allocation) else {
             return Err(-libc::ENOMEM);
         };
@@ -103,8 +85,7 @@ impl NativeDecoder {
 
     pub(super) fn retry(&mut self) -> Result<(), i32> {
         // SAFETY: The context is open and pending owns its initialized packet.
-        let result =
-            unsafe { dav1d_send_data(self.context, Some(NonNull::from(&mut self.pending))) };
+        let result = unsafe { dav1d_send_data(self.context, Some(NonNull::from(&mut self.pending))) };
         if result.0 < 0 {
             if result.0 != -libc::EAGAIN {
                 self.clear_pending();
@@ -121,8 +102,7 @@ impl NativeDecoder {
     pub(super) fn picture(&mut self) -> Result<NativePicture, i32> {
         let mut picture = NativePicture(Dav1dPicture::default());
         // SAFETY: The context is open and the output struct is writable.
-        let result =
-            unsafe { dav1d_get_picture(self.context, Some(NonNull::from(&mut picture.0))) };
+        let result = unsafe { dav1d_get_picture(self.context, Some(NonNull::from(&mut picture.0))) };
         if result.0 < 0 {
             // The released API also returns owned metadata on a failed output.
             // NativePicture releases it on this error path as well as on success.
@@ -157,12 +137,7 @@ impl NativePicture {
     pub(super) fn header(&self) -> &Dav1dSequenceHeader {
         // SAFETY: Successful decoded pictures retain their sequence header
         // until NativePicture is dropped. No mutable access is exposed.
-        unsafe {
-            self.0
-                .seq_hdr
-                .expect("decoded AV1 sequence header")
-                .as_ref()
-        }
+        unsafe { self.0.seq_hdr.expect("decoded AV1 sequence header").as_ref() }
     }
 
     pub(super) fn plane(&self, component: usize, rows: usize) -> &[u8] {

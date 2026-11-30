@@ -49,11 +49,7 @@ where
 /// A reference to a dead entity resolves to nothing on every tick, so the
 /// collider would silently never collide with anything. Refusing at the call
 /// site is the only place a script can hear about it.
-pub(super) fn with_cloth_and_collider_mut<F>(
-    entity: FfiEntity,
-    collider: FfiEntity,
-    f: F,
-) -> StatusCode
+pub(super) fn with_cloth_and_collider_mut<F>(entity: FfiEntity, collider: FfiEntity, f: F) -> StatusCode
 where
     F: FnOnce(&mut ClothData, Entity) -> StatusCode,
 {

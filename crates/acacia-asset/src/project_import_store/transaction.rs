@@ -9,24 +9,22 @@ use acacia_core::AssetId;
 use sha2::{Digest, Sha256};
 
 use crate::{
-    AssetRegistry, AssetRegistryError, ImportManifest, ImportTarget, ImporterCatalog, Sha256Digest,
-    hash::hash_reader, hash_bytes,
+    AssetRegistry, AssetRegistryError, ImportManifest, ImportTarget, ImporterCatalog, Sha256Digest, hash::hash_reader,
+    hash_bytes,
 };
 
 use super::ProjectImportStore;
 use super::fence::{ExclusiveFenceInner, ProjectImportFenceGuard};
 use super::layout::{
-    GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE, StoreLayout, create_confined_directory,
-    optional_metadata, require_confined_directory, sync_directory,
+    GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE, StoreLayout, create_confined_directory, optional_metadata,
+    require_confined_directory, sync_directory,
 };
 use super::read::{
-    baseline_selects, load_current, load_exact, load_generation, validate_output_reference,
-    validated_output_path,
+    baseline_selects, load_current, load_exact, load_generation, validate_output_reference, validated_output_path,
 };
 use super::schema::{GenerationFile, GenerationManifest, HeadFile};
 use super::secure_fs::{
-    FileAccess, hash_confined_regular_file, open_confined_regular_file,
-    validate_relative_components,
+    FileAccess, hash_confined_regular_file, open_confined_regular_file, validate_relative_components,
 };
 
 #[path = "transaction/commit.rs"]
@@ -95,10 +93,7 @@ impl ProjectImportCommitLease {
         self,
         generation_sha256: Option<&Sha256Digest>,
     ) -> Result<(ProjectImportStore, Self), ProjectImportCommitFailure> {
-        match self
-            .write
-            .restore_head_for_recovery_inner(generation_sha256)
-        {
+        match self.write.restore_head_for_recovery_inner(generation_sha256) {
             Ok(store) => Ok((store, self)),
             Err(error) => Err(ProjectImportCommitFailure {
                 error,
@@ -124,10 +119,7 @@ impl ProjectImportCommitLease {
         mut self,
         generation_sha256: Option<&Sha256Digest>,
     ) -> Result<(ProjectImportStore, Self), ProjectImportCommitFailure> {
-        let store = match self
-            .write
-            .restore_head_for_recovery_inner(generation_sha256)
-        {
+        let store = match self.write.restore_head_for_recovery_inner(generation_sha256) {
             Ok(store) => store,
             Err(error) => {
                 return Err(ProjectImportCommitFailure {
@@ -160,10 +152,7 @@ impl ProjectImportCommitLease {
 }
 
 impl ProjectImportCommitFailure {
-    pub fn from_error_and_lease(
-        error: AssetRegistryError,
-        lease: ProjectImportCommitLease,
-    ) -> Self {
+    pub fn from_error_and_lease(error: AssetRegistryError, lease: ProjectImportCommitLease) -> Self {
         Self {
             error,
             lease: Box::new(lease),
@@ -195,17 +184,12 @@ impl ProjectImportWrite {
         Self::begin_locked(layout, write_fence)
     }
 
-    pub(super) fn begin_fenced(
-        fence: Arc<ExclusiveFenceInner>,
-    ) -> Result<Self, AssetRegistryError> {
+    pub(super) fn begin_fenced(fence: Arc<ExclusiveFenceInner>) -> Result<Self, AssetRegistryError> {
         let layout = fence.layout.clone();
         Self::begin_locked(layout, ProjectImportFenceGuard::fenced(fence))
     }
 
-    fn begin_locked(
-        layout: StoreLayout,
-        write_fence: ProjectImportFenceGuard,
-    ) -> Result<Self, AssetRegistryError> {
+    fn begin_locked(layout: StoreLayout, write_fence: ProjectImportFenceGuard) -> Result<Self, AssetRegistryError> {
         let snapshot = load_current(&layout)?;
         let base_generation_sha256 = snapshot.generation_sha256.clone();
         let transaction_id = AssetId::new().to_string();
@@ -240,17 +224,11 @@ impl ProjectImportWrite {
         self.base_generation_sha256.as_ref()
     }
 
-    pub fn open_generation(
-        &self,
-        generation_sha256: &Sha256Digest,
-    ) -> Result<ProjectImportStore, AssetRegistryError> {
+    pub fn open_generation(&self, generation_sha256: &Sha256Digest) -> Result<ProjectImportStore, AssetRegistryError> {
         load_exact(&self.layout, generation_sha256)
     }
 
-    pub fn require_base_generation(
-        &self,
-        expected_generation_sha256: &Sha256Digest,
-    ) -> Result<(), AssetRegistryError> {
+    pub fn require_base_generation(&self, expected_generation_sha256: &Sha256Digest) -> Result<(), AssetRegistryError> {
         if self.base_generation_sha256.as_ref() == Some(expected_generation_sha256) {
             return Ok(());
         }
@@ -311,12 +289,8 @@ impl ProjectImportWrite {
         })
     }
 
-    pub fn publish_savepoint(
-        &self,
-        prepared: ProjectImportPreparedSavepoint,
-    ) -> Result<(), AssetRegistryError> {
-        self.object_publication_started
-            .store(true, Ordering::Release);
+    pub fn publish_savepoint(&self, prepared: ProjectImportPreparedSavepoint) -> Result<(), AssetRegistryError> {
+        self.object_publication_started.store(true, Ordering::Release);
         let ProjectImportPreparedSavepoint { savepoint, objects } = prepared;
         if savepoint.transaction_id != self.transaction_id
             || savepoint.layout.live_root != self.layout.live_root
@@ -340,18 +314,14 @@ impl ProjectImportWrite {
         self.layout.object(object_sha256)
     }
 
-    pub fn record_outputs_are_valid(
-        &self,
-        record: &crate::ImportRecord,
-    ) -> Result<bool, AssetRegistryError> {
+    pub fn record_outputs_are_valid(&self, record: &crate::ImportRecord) -> Result<bool, AssetRegistryError> {
         super::read::record_outputs_are_valid(&self.layout.live_root, record)
     }
 
     pub fn collect_unreferenced_objects(&mut self) -> Result<usize, AssetRegistryError> {
         if self.object_publication_started.load(Ordering::Acquire) {
             return Err(AssetRegistryError::Import(
-                "cannot collect project import objects after object publication has started"
-                    .to_owned(),
+                "cannot collect project import objects after object publication has started".to_owned(),
             ));
         }
         super::garbage_collection::collect_unreferenced_objects(&self.layout)
@@ -382,10 +352,7 @@ impl ProjectImportWrite {
     ) -> Result<(), AssetRegistryError> {
         let staged_objects = self.staging_root.join("objects");
         create_confined_directory(&self.layout.project_root, &staged_objects)?;
-        let staged_copy = staged_objects.join(format!(
-            "{savepoint_id}-{ordinal}-{}",
-            object.output.object_sha256
-        ));
+        let staged_copy = staged_objects.join(format!("{savepoint_id}-{ordinal}-{}", object.output.object_sha256));
         let copy_result = self.copy_staged_object(object, &staged_copy);
         if copy_result.is_err() {
             let _ = std::fs::remove_file(&staged_copy);
@@ -445,21 +412,14 @@ impl ProjectImportWrite {
         sync_result
     }
 
-    fn copy_staged_object(
-        &self,
-        object: &PreparedObject,
-        staged_copy: &Path,
-    ) -> Result<(), AssetRegistryError> {
+    fn copy_staged_object(&self, object: &PreparedObject, staged_copy: &Path) -> Result<(), AssetRegistryError> {
         let mut source = open_confined_regular_file(
             &self.layout.project_root,
             &object.source,
             "importer staged output",
             FileAccess::Read,
         )?;
-        let mut copy = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(staged_copy)?;
+        let mut copy = OpenOptions::new().write(true).create_new(true).open(staged_copy)?;
         let mut hasher = Sha256::new();
         let mut chunk = [0u8; 65_536];
         loop {
@@ -487,10 +447,7 @@ impl ProjectImportSavepoint {
         &self.output_dir
     }
 
-    pub fn prepare(
-        self,
-        staged_paths: &[PathBuf],
-    ) -> Result<ProjectImportPreparedSavepoint, AssetRegistryError> {
+    pub fn prepare(self, staged_paths: &[PathBuf]) -> Result<ProjectImportPreparedSavepoint, AssetRegistryError> {
         validate_savepoint_directory_chain(&self)?;
         let mut sources = BTreeSet::new();
         let mut objects = Vec::with_capacity(staged_paths.len());
@@ -503,11 +460,7 @@ impl ProjectImportSavepoint {
                 ))
             })?;
             validate_relative_components(relative)?;
-            let digest = hash_confined_regular_file(
-                &self.layout.project_root,
-                staged_path,
-                "importer staged output",
-            )?;
+            let digest = hash_confined_regular_file(&self.layout.project_root, staged_path, "importer staged output")?;
             if !sources.insert(staged_path.clone()) {
                 return Err(AssetRegistryError::Duplicate(format!(
                     "staged importer output {}",
@@ -516,9 +469,7 @@ impl ProjectImportSavepoint {
             }
             objects.push(PreparedObject {
                 source: staged_path.clone(),
-                output: ProjectImportPreparedOutput {
-                    object_sha256: digest,
-                },
+                output: ProjectImportPreparedOutput { object_sha256: digest },
             });
         }
         Ok(ProjectImportPreparedSavepoint {
@@ -560,13 +511,8 @@ pub(super) fn write_exclusive(path: &Path, contents: &[u8]) -> Result<(), AssetR
     Ok(())
 }
 
-fn validate_savepoint_directory_chain(
-    savepoint: &ProjectImportSavepoint,
-) -> Result<(), AssetRegistryError> {
-    let expected_root = savepoint
-        .staging_root
-        .join("savepoints")
-        .join(&savepoint.id);
+fn validate_savepoint_directory_chain(savepoint: &ProjectImportSavepoint) -> Result<(), AssetRegistryError> {
+    let expected_root = savepoint.staging_root.join("savepoints").join(&savepoint.id);
     if savepoint.root != expected_root || savepoint.output_dir != expected_root.join("outputs") {
         return Err(AssetRegistryError::Import(format!(
             "import savepoint '{}' has a malformed staging layout",

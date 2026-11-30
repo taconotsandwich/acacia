@@ -18,10 +18,7 @@ fn resolve(root: &Path, source: &Path) -> Result<PathBuf, Error> {
     let resolved = std::fs::canonicalize(source).map_err(|error| {
         Error::new(
             error.kind(),
-            format!(
-                "cannot resolve bundle source '{}': {error}",
-                source.display()
-            ),
+            format!("cannot resolve bundle source '{}': {error}", source.display()),
         )
     })?;
     if !resolved.starts_with(root) {
@@ -37,10 +34,7 @@ fn resolve(root: &Path, source: &Path) -> Result<PathBuf, Error> {
     Ok(resolved)
 }
 
-pub(super) fn resource_tree(
-    project_dir: &Path,
-    source: &Path,
-) -> Result<Vec<ResourceEntry>, Error> {
+pub(super) fn resource_tree(project_dir: &Path, source: &Path) -> Result<Vec<ResourceEntry>, Error> {
     let root = std::fs::canonicalize(project_dir)?;
     let mut entries = Vec::new();
     visit(&root, source, Path::new(""), &mut Vec::new(), &mut entries)?;

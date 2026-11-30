@@ -27,8 +27,8 @@ use acacia_audio_device::{AudioSourceDomain, AudioSourceKey};
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_spatial::spatial::rooms::descriptors::{
-    register_audio_portal_descriptor, register_audio_room_descriptor,
-    register_audio_surface_descriptor, register_multi_position_emitter_descriptor,
+    register_audio_portal_descriptor, register_audio_room_descriptor, register_audio_surface_descriptor,
+    register_multi_position_emitter_descriptor,
 };
 use acacia_audio_spatial::spatial::rooms::emitters::VoiceEmitter;
 use acacia_audio_spatial::spatial::rooms::{ReflectiveRoom, RoomGraph, world_bounds};
@@ -104,10 +104,7 @@ pub(in crate::plugin) fn install_rooms(app: &mut App) {
     app.add_resource(RoomTones::default());
     app.add_resource(SurfaceMaterials::default());
     app.add_system(Phase::LateUpdate, update_rooms);
-    app.add_system(
-        Phase::LateUpdate,
-        super::surfaces::release_unnamed_materials,
-    );
+    app.add_system(Phase::LateUpdate, super::surfaces::release_unnamed_materials);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -149,9 +146,7 @@ fn update_rooms(
         });
         for ((room, _), reflective) in placed_rooms.iter().zip(&mut reflective) {
             if let Some(reference) = &room.wall_material {
-                reflective.absorption = materials
-                    .absorption(reference, banks, assets.as_deref())
-                    .unwrap_or(0.0);
+                reflective.absorption = materials.absorption(reference, banks, assets.as_deref()).unwrap_or(0.0);
             }
         }
         issues.extend(materials.issues());
@@ -165,13 +160,7 @@ fn update_rooms(
     audio.sync_room_zones(&zones, &mut issues);
     if let (Some(mut tones), Some(mut events)) = (tones, events) {
         let desired = desired_tones(&graph, &placed_rooms, &audio);
-        tones.update(
-            &desired,
-            &audio,
-            &mut events,
-            assets.as_deref(),
-            &mut issues,
-        );
+        tones.update(&desired, &audio, &mut events, assets.as_deref(), &mut issues);
     }
     audio.set_room_issues(issues);
 }
@@ -219,11 +208,7 @@ fn room_zones(
 ) -> Vec<(Entity, ReverbZone)> {
     let mut zones = Vec::new();
     for (&entity, &(room, bounds)) in entities.iter().zip(rooms) {
-        let Some(bus) = room
-            .reverb_bus
-            .as_deref()
-            .filter(|_| room.validate().is_ok())
-        else {
+        let Some(bus) = room.reverb_bus.as_deref().filter(|_| room.validate().is_ok()) else {
             continue;
         };
         match mixer.and_then(|mixer| mixer.find_bus(bus)) {
@@ -263,9 +248,7 @@ fn desired_tones<'a>(
         };
         let room = rooms[index].0;
         if let Some(tone) = room.room_tone.as_deref() {
-            desired
-                .entry(tone)
-                .or_insert((position, room.room_tone_volume));
+            desired.entry(tone).or_insert((position, room.room_tone_volume));
         }
     }
     desired
@@ -330,12 +313,7 @@ impl RoomTones {
 impl RoomTone {
     /// Keep the event on the listener, starting it once the definition loads
     /// and again whenever it ends on its own.
-    fn drive(
-        &mut self,
-        events: &mut AudioEvents,
-        position: Vec3,
-        volume: f32,
-    ) -> Result<(), AudioError> {
+    fn drive(&mut self, events: &mut AudioEvents, position: Vec3, volume: f32) -> Result<(), AudioError> {
         if let Some(id) = self.event
             && events.state(id) == EventState::Stopped
         {
@@ -347,9 +325,9 @@ impl RoomTone {
             None => {
                 let Some(definition) = self.definition.get() else {
                     return match self.definition.state() {
-                        HandleState::Failed | HandleState::Missing => Err(
-                            AudioError::InvalidEvent("the event could not be loaded".to_string()),
-                        ),
+                        HandleState::Failed | HandleState::Missing => {
+                            Err(AudioError::InvalidEvent("the event could not be loaded".to_string()))
+                        }
                         _ => Ok(()),
                     };
                 };
@@ -393,9 +371,8 @@ fn resolve_tone(
     if let Some(resolved) = audio.banks().resolve(reference) {
         return resolved;
     }
-    let assets = assets.ok_or_else(|| {
-        AudioError::InvalidEvent("no asset server resolves this reference".to_string())
-    })?;
+    let assets =
+        assets.ok_or_else(|| AudioError::InvalidEvent("no asset server resolves this reference".to_string()))?;
     if let Ok(id) = reference.parse::<AssetId>() {
         return Ok(assets.load(id));
     }

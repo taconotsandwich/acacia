@@ -48,8 +48,7 @@ impl Vocoder {
         {
             return Err(DspSnapshotError::InvalidState);
         }
-        let phases =
-            |_: usize, value: f64| value.is_finite() && value.abs() <= std::f64::consts::PI;
+        let phases = |_: usize, value: f64| value.is_finite() && value.abs() <= std::f64::consts::PI;
         let accumulated = reader.sequence(self.phase_accum.len(), phases)?;
         let previous = reader.sequence(self.prev_phase.len(), |_, value: f64| {
             value.is_finite() && value.abs() <= f64::from(std::f32::consts::PI)

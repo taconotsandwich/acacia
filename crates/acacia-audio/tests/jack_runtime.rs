@@ -8,9 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_audio::{
-    AudioBackend, AudioClock, AudioInputSession, AudioState, PlaybackState, VoiceMonitor,
-};
+use acacia_audio::{AudioBackend, AudioClock, AudioInputSession, AudioState, PlaybackState, VoiceMonitor};
 use serde_json::json;
 
 #[path = "support/backend_control.rs"]
@@ -62,19 +60,13 @@ fn assert_cleanup(app: App, capture: AudioInputSession) {
     drop(capture);
     drop(app);
     let state = control(json!({"action": "inspect"}));
-    assert_eq!(
-        state["ports"],
-        json!([]),
-        "Acacia JACK ports survived cleanup"
-    );
+    assert_eq!(state["ports"], json!([]), "Acacia JACK ports survived cleanup");
 }
 
 #[test]
 #[ignore = "requires the isolated JACK fixture"]
 fn duplex_routes_stereo_through_buffer_changes_and_releases_only_owned_ports() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     for _ in 0..3 {
         let (mut app, mut capture, _) = duplex();
         read_signal(&mut app, &mut capture);
@@ -93,9 +85,7 @@ fn duplex_routes_stereo_through_buffer_changes_and_releases_only_owned_ports() {
             still held when another client opens after a server restart, as \
             fixtures/jack/native_lifecycle.c reproduces"]
 fn duplex_recovers_after_server_restart_and_sample_rate_change() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let (mut app, mut capture, monitor) = duplex();
     read_signal(&mut app, &mut capture);
     let discovery = DiscoveryProbe::start();
@@ -116,9 +106,7 @@ fn duplex_recovers_after_server_restart_and_sample_rate_change() {
                 .resource::<AudioState>()
                 .output_format()
                 .is_some_and(|format| format.sample_rate == rate)
-                && capture
-                    .format()
-                    .is_some_and(|format| format.device_sample_rate == rate)
+                && capture.format().is_some_and(|format| format.device_sample_rate == rate)
                 && capture.is_capturing()
                 && app.world.resource::<AudioClock>().0.current_samples() > before;
             if ready {
@@ -148,9 +136,7 @@ fn duplex_recovers_after_server_restart_and_sample_rate_change() {
             returns Ok from play() after a server restart invalidated it"]
 fn invalidated_stream_handles_cannot_be_resumed_after_server_restart() {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     control(json!({"action": "restart"}));
     let host = cpal::host_from_id(cpal::HostId::Jack).unwrap();
     let input = host.default_input_device().unwrap();
@@ -187,9 +173,7 @@ fn invalidated_stream_handles_cannot_be_resumed_after_server_restart() {
             .recv_timeout(deadline.saturating_duration_since(Instant::now()))
             .unwrap()
         {
-            cpal::ErrorKind::StreamInvalidated | cpal::ErrorKind::DeviceNotAvailable => {
-                invalidated += 1
-            }
+            cpal::ErrorKind::StreamInvalidated | cpal::ErrorKind::DeviceNotAvailable => invalidated += 1,
             cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied => {}
             error => panic!("server restart reported {error:?} instead of stream loss"),
         }
@@ -225,9 +209,7 @@ fn invalidated_stream_handles_cannot_be_resumed_after_server_restart() {
             fixtures/jack/native_lifecycle.c reproduces"]
 fn server_restart_during_discovery_keeps_native_stream_drop_safe() {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let host = cpal::host_from_id(cpal::HostId::Jack).unwrap();
     let input = host.default_input_device().unwrap();
     let stream = input
@@ -253,9 +235,7 @@ fn server_restart_during_discovery_keeps_native_stream_drop_safe() {
 fn terminal_capture_releases_its_client_before_the_game_observes_loss() {
     use acacia_audio::{AudioError, AudioInput, AudioInputOptions, AudioMemory, AudioPcmOptions};
     use cpal::traits::HostTrait;
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let clock = AudioClock(Arc::new(acacia_audio::DspClock::new(48_000)));
     let memory = AudioMemory::default();
     let mut input = AudioInput::default();
@@ -270,9 +250,7 @@ fn terminal_capture_releases_its_client_before_the_game_observes_loss() {
             &memory,
         )
         .unwrap();
-    let options = AudioPcmOptions {
-        capacity_frames: 16,
-    };
+    let options = AudioPcmOptions { capacity_frames: 16 };
     assert!(capture.subscribe_pcm(options).is_ok());
     control(json!({"action": "restart", "downtime_ms": 500}));
     let deadline = Instant::now() + crate::workloads::PATIENCE;
@@ -287,10 +265,7 @@ fn terminal_capture_releases_its_client_before_the_game_observes_loss() {
             Ok(_) | Err(AudioError::CommandQueueFull) => {}
             Err(error) => panic!("unexpected subscription error before loss: {error}"),
         }
-        assert!(
-            Instant::now() < deadline,
-            "capture did not report terminal loss"
-        );
+        assert!(Instant::now() < deadline, "capture did not report terminal loss");
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(capture.is_capturing());
@@ -298,10 +273,7 @@ fn terminal_capture_releases_its_client_before_the_game_observes_loss() {
     // already be closed before publishing loss to callers that may enumerate.
     let host = cpal::host_from_id(cpal::HostId::Jack).unwrap();
     assert!(host.default_input_device().is_some());
-    assert!(matches!(
-        capture.read(&mut [0.0; 2]),
-        Err(AudioError::DeviceLost(_))
-    ));
+    assert!(matches!(capture.read(&mut [0.0; 2]), Err(AudioError::DeviceLost(_))));
     assert!(!capture.is_capturing());
     assert!(capture.error().is_some());
     assert_eq!(capture.read(&mut [0.0; 2]).unwrap().frames, 0);

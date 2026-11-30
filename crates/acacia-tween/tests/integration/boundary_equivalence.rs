@@ -10,10 +10,7 @@ use std::sync::{
 
 #[test]
 fn sole_root_staging_matches_general_ordering_for_capture_repetition_and_markers() {
-    fn fixture(
-        general: bool,
-        mode: TweenCycleMode,
-    ) -> (World, acacia_core::Entity, TweenHandle, Arc<AtomicUsize>) {
+    fn fixture(general: bool, mode: TweenCycleMode) -> (World, acacia_core::Entity, TweenHandle, Arc<AtomicUsize>) {
         let mut world = World::new();
         world.register_component::<LocalTransform3D>("Transform");
         let entity = world.spawn();
@@ -69,16 +66,12 @@ fn sole_root_staging_matches_general_ordering_for_capture_repetition_and_markers
             let (mut general, b, right, b_calls) = fixture(true, mode);
             for &delta in deltas {
                 for world in [&mut fast, &mut general] {
-                    runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update)
-                        .unwrap();
+                    runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
                     assert!(TweenPlugin::drain_callbacks(world).failures.is_empty());
                 }
                 assert_eq!(
                     fast.get_component::<LocalTransform3D>(a).unwrap().position,
-                    general
-                        .get_component::<LocalTransform3D>(b)
-                        .unwrap()
-                        .position,
+                    general.get_component::<LocalTransform3D>(b).unwrap().position,
                     "{mode:?}, delta={delta}"
                 );
                 let a = left.get_snapshot(&fast);
@@ -93,10 +86,7 @@ fn sole_root_staging_matches_general_ordering_for_capture_repetition_and_markers
                         reported_outcome(&mut general, &right)
                     );
                 }
-                assert_eq!(
-                    a_calls.load(Ordering::Relaxed),
-                    b_calls.load(Ordering::Relaxed)
-                );
+                assert_eq!(a_calls.load(Ordering::Relaxed), b_calls.load(Ordering::Relaxed));
             }
         }
     }

@@ -13,8 +13,7 @@ fn failed_duplex_preserves_existing(mode: &str) {
         let device = host.device_by_id(&id).unwrap();
         let frames = Arc::new(AtomicUsize::new(0));
         let failed = Arc::new(AtomicBool::new(false));
-        let active =
-            build_direction(&device, input, config, frames.clone(), failed.clone()).unwrap();
+        let active = build_direction(&device, input, config, frames.clone(), failed.clone()).unwrap();
         active.play().unwrap();
         wait_for_frames(&frames, &failed);
         let failure = FixtureControl::new(FAILURE);
@@ -28,8 +27,7 @@ fn failed_duplex_preserves_existing(mode: &str) {
         assert_eq!(active.buffer_size().unwrap(), 256);
         assert_eq!(new_frames.load(Ordering::Relaxed), 0);
         // The failed setup must also leave the driver usable for a later retry.
-        let second =
-            build_direction(&device, !input, config, new_frames.clone(), failed.clone()).unwrap();
+        let second = build_direction(&device, !input, config, new_frames.clone(), failed.clone()).unwrap();
         second.play().unwrap();
         frames.store(0, Ordering::Relaxed);
         wait_for_frames(&frames, &failed);
@@ -70,23 +68,13 @@ fn failed_restoration_invalidates_existing_stream() {
     wait_for_frames(&frames, &failed);
     let failure = FixtureControl::new(FAILURE);
     failure.set("restore");
-    let result = build_direction(
-        &device,
-        true,
-        config,
-        frames,
-        Arc::new(AtomicBool::new(false)),
-    );
+    let result = build_direction(&device, true, config, frames, Arc::new(AtomicBool::new(false)));
     assert!(result.is_err());
 
-    crate::workloads::wait_until(
-        "existing stream did not report failed restoration",
-        None,
-        || (failed.load(Ordering::Relaxed)).then_some(()),
-    );
-    assert!(
-        matches!(active.buffer_size(), Err(error) if error.kind() == cpal::ErrorKind::StreamInvalidated)
-    );
+    crate::workloads::wait_until("existing stream did not report failed restoration", None, || {
+        (failed.load(Ordering::Relaxed)).then_some(())
+    });
+    assert!(matches!(active.buffer_size(), Err(error) if error.kind() == cpal::ErrorKind::StreamInvalidated));
     drop(failure);
     drop(active);
 }

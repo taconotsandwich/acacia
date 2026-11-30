@@ -5,11 +5,7 @@
 //! lists and the platform audio session.
 
 #![cfg_attr(
-    all(
-        target_arch = "wasm32",
-        feature = "web-worklet",
-        target_feature = "atomics"
-    ),
+    all(target_arch = "wasm32", feature = "web-worklet", target_feature = "atomics"),
     feature(stdarch_wasm_atomic_wait)
 )]
 
@@ -27,14 +23,13 @@ pub mod runtime_control;
 pub mod session;
 
 pub use devices::{
-    AudioDefaultDeviceChange, AudioDeviceInfo, AudioDeviceKind, AudioDeviceListChange,
-    AudioDeviceUpdate, AudioDevices,
+    AudioDefaultDeviceChange, AudioDeviceInfo, AudioDeviceKind, AudioDeviceListChange, AudioDeviceUpdate, AudioDevices,
 };
 #[cfg(all(not(test), target_os = "android"))]
 pub use input::set_android_activity;
 pub use input::{
-    AudioInput, AudioInputInspection, AudioInputMonitorOptions, AudioInputSession,
-    AudioInputSessionId, AudioInputSessionInspection,
+    AudioInput, AudioInputInspection, AudioInputMonitorOptions, AudioInputSession, AudioInputSessionId,
+    AudioInputSessionInspection,
 };
 pub use output::{
     AUDIO_OUTPUT_PROBE_SAMPLE_RATE, AudioOutputFormat, AudioOutputStream, audio_has_error,

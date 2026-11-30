@@ -8,8 +8,8 @@ use criterion::Criterion;
 use glam::{Quat, Vec2, Vec3};
 
 use super::zone_api::{
-    Zone2D, Zone3D, ZoneOverride, ZoneParameters, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneValue,
-    Zones, install, register_zone_override,
+    Zone2D, Zone3D, ZoneOverride, ZoneParameters, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneValue, Zones, install,
+    register_zone_override,
 };
 
 pub const ZONES: usize = 256;
@@ -153,12 +153,7 @@ pub fn run(criterion: &mut Criterion<Instructions>) {
         bencher.iter(|| {
             for step in 0..8 {
                 let point = Vec2::new(step as f32 * 0.25, 0.5);
-                black_box(Zones::evaluate_2d(
-                    &world,
-                    black_box(point),
-                    u32::MAX,
-                    base(),
-                ));
+                black_box(Zones::evaluate_2d(&world, black_box(point), u32::MAX, base()));
             }
         });
     });

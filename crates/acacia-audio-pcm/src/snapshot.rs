@@ -55,11 +55,7 @@ impl Recipe {
                     options: expected_options,
                     layout,
                 },
-            ) => {
-                format == expected_format
-                    && options == expected_options
-                    && speakers.as_deref() == layout.speakers()
-            }
+            ) => format == expected_format && options == expected_options && speakers.as_deref() == layout.speakers(),
             _ => false,
         }
     }
@@ -99,10 +95,7 @@ impl Tap {
     pub(super) fn saved_size(&self) -> Result<usize, DspSnapshotError> {
         snapshot::size(self.name(), self.snapshot()?)
     }
-    pub(super) fn write_saved(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, DspSnapshotError> {
+    pub(super) fn write_saved(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
         snapshot::write(self.name(), self.snapshot()?, output)
     }
     pub(super) fn restore_saved(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
@@ -111,9 +104,7 @@ impl Tap {
             return Err(DspSnapshotError::InvalidState);
         }
         match (&mut self.writer, state.writer) {
-            (Sink::Reader(writer), WriterState::Reader(state)) => {
-                writer.restore_pcm_checkpoint(state)?
-            }
+            (Sink::Reader(writer), WriterState::Reader(state)) => writer.restore_pcm_checkpoint(state)?,
             (Sink::Recording(writer), WriterState::Recording(saved)) => {
                 writer.restore_checkpoint(saved, state.finished)?
             }
@@ -123,9 +114,7 @@ impl Tap {
         self.source_frames = state.source_frames;
         self.reset = state.reset;
         self.shared.closed.store(state.closed, Ordering::Release);
-        self.shared
-            .finished
-            .store(state.finished, Ordering::Release);
+        self.shared.finished.store(state.finished, Ordering::Release);
         self.recording.used();
         Ok(())
     }

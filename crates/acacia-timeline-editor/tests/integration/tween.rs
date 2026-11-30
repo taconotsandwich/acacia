@@ -21,11 +21,7 @@ fn tween_fixture() -> (
     let thread = SessionThread::spawn(move || {
         let (mut session, _) = EditorSession::open_project(&root).unwrap();
         assert!(session.new_world(None).is_success());
-        assert!(
-            session
-                .create_and_select_asset(AssetCreation::Tween)
-                .is_success()
-        );
+        assert!(session.create_and_select_asset(AssetCreation::Tween).is_success());
         session
     })
     .unwrap();
@@ -35,14 +31,9 @@ fn tween_fixture() -> (
     let snapshot = thread.handle().read().snapshot;
     let view = snapshot.timeline_panel.as_ref().unwrap();
     assert!(view.is_tween);
-    let path = temp.path().join(
-        &snapshot
-            .assets
-            .iter()
-            .find(|a| a.id == view.asset_id)
-            .unwrap()
-            .path,
-    );
+    let path = temp
+        .path()
+        .join(&snapshot.assets.iter().find(|a| a.id == view.asset_id).unwrap().path);
     (temp, app, thread, entity, path)
 }
 
@@ -100,23 +91,12 @@ fn button(app: &mut App, entity: acacia_core::Entity, name: &str) {
 #[test]
 fn every_tween_kind_button_creates_its_native_clip() {
     let (_temp, mut app, thread, entity, path) = tween_fixture();
-    for (index, (kind, value_kind)) in [
-        (0, 0),
-        (0, 1),
-        (0, 2),
-        (0, 3),
-        (0, 4),
-        (1, 0),
-        (2, 0),
-        (3, 0),
-        (0, 5),
-    ]
-    .into_iter()
-    .enumerate()
+    for (index, (kind, value_kind)) in [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (1, 0), (2, 0), (3, 0), (0, 5)]
+        .into_iter()
+        .enumerate()
     {
         button(&mut app, entity, "append");
-        let doc: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let doc: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         let nodes = doc["nodes"].as_array().unwrap();
         assert_eq!(nodes.len(), index + 2, "clip type {index}");
         assert_eq!(nodes[index + 1]["kind"], kind);
@@ -129,28 +109,15 @@ fn every_tween_kind_button_creates_its_native_clip() {
     thread.stop().unwrap();
 }
 
-fn collection_point(
-    app: &App,
-    entity: acacia_core::Entity,
-    collection: &str,
-    key: &str,
-    child: &str,
-) -> [f32; 2] {
+fn collection_point(app: &App, entity: acacia_core::Entity, collection: &str, key: &str, child: &str) -> [f32; 2] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let collection = document.element_handle(collection).unwrap();
     let element = document
-        .collection_item_handle(
-            collection,
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
-            child,
-        )
+        .collection_item_handle(collection, &acacia_ui_mount::UiSelectionKey::Text(key.into()), child)
         .unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
-    [
-        rect.x + rect.width.get() / 2.,
-        rect.y + rect.height.get() / 2.,
-    ]
+    [rect.x + rect.width.get() / 2., rect.y + rect.height.get() / 2.]
 }
 
 #[test]
@@ -183,13 +150,7 @@ fn nested_tween_insert_move_remove_use_parent_local_time() {
         .resource_mut::<acacia_app::Time>()
         .advance_seconds_before_schedule(0.2);
     run_until_idle(&mut app);
-    let point = collection_point(
-        &app,
-        entity,
-        "timeline-tracks",
-        nested,
-        "timeline-track-select",
-    );
+    let point = collection_point(&app, entity, "timeline-tracks", nested, "timeline-track-select");
     click_at(&mut app, point);
     assert_eq!(
         &thread.handle().read().snapshot.timeline_selection.track,
@@ -226,12 +187,9 @@ fn nested_tween_insert_move_remove_use_parent_local_time() {
     let scale = {
         let store = app.world.resource::<UiDocumentStore>();
         let doc = store.get(entity).unwrap();
-        let rect = acacia_ui_mount::presentation_element_rect(
-            &app.world,
-            doc,
-            doc.element_handle("timeline-ruler").unwrap(),
-        )
-        .unwrap();
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&app.world, doc, doc.element_handle("timeline-ruler").unwrap())
+                .unwrap();
         (rect.width.get() - 196.) / view.duration
     };
     let end = [start[0] + scale * 0.25, start[1]];
@@ -248,13 +206,7 @@ fn nested_tween_insert_move_remove_use_parent_local_time() {
     let doc: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     assert_eq!(doc["nodes"].as_array().unwrap().len(), 2);
     for bytes in [moved, before] {
-        assert!(
-            thread
-                .handle()
-                .command(|session| session.undo())
-                .unwrap()
-                .is_success()
-        );
+        assert!(thread.handle().command(|session| session.undo()).unwrap().is_success());
         assert_eq!(std::fs::read(&path).unwrap(), bytes);
     }
     app.shutdown().unwrap();

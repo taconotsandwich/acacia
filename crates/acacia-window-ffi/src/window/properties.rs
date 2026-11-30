@@ -4,8 +4,8 @@ use acacia_scripting_core::{StatusCode, report};
 use acacia_window::{WindowCommand, WindowId};
 
 use super::{
-    FFI_ERROR_BOOL, FFI_ERROR_ENUM, bool_from_u8, cursor_lock_from_u8, cursor_lock_to_u8,
-    fullscreen_from_u8, fullscreen_to_u8, update_state_and_queue_by_id, with_window_state_by_id,
+    FFI_ERROR_BOOL, FFI_ERROR_ENUM, bool_from_u8, cursor_lock_from_u8, cursor_lock_to_u8, fullscreen_from_u8,
+    fullscreen_to_u8, update_state_and_queue_by_id, with_window_state_by_id,
 };
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -17,17 +17,12 @@ pub extern "C" fn acacia_window_get_width_by_id(window_id: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_get_height_by_id(window_id: u64) -> i32 {
-    with_window_state_by_id(window_id, |state| state.height.min(i32::MAX as u32) as i32)
-        .unwrap_or(0)
+    with_window_state_by_id(window_id, |state| state.height.min(i32::MAX as u32) as i32).unwrap_or(0)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_window_set_size_by_id(
-    window_id: u64,
-    width: i32,
-    height: i32,
-) -> StatusCode {
+pub extern "C" fn acacia_window_set_size_by_id(window_id: u64, width: i32, height: i32) -> StatusCode {
     if width <= 0 || height <= 0 {
         set_last_error("window size must be greater than zero");
         return StatusCode::InvalidArgument;
@@ -61,11 +56,7 @@ pub extern "C" fn acacia_window_set_size_by_id(
 /// `out_buf` must be null or point to at least `buf_len` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_window_get_title_by_id(
-    window_id: u64,
-    out_buf: *mut u8,
-    buf_len: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_window_get_title_by_id(window_id: u64, out_buf: *mut u8, buf_len: i32) -> i32 {
     // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the length.
     let out = match unsafe { query_out_slice(out_buf, buf_len) } {
         Ok(out) => out,
@@ -90,11 +81,7 @@ pub unsafe extern "C" fn acacia_window_get_title_by_id(
 /// `ptr` must point to `len` readable bytes unless `len` is zero.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_window_set_title_by_id(
-    window_id: u64,
-    ptr: *const u8,
-    len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_window_set_title_by_id(window_id: u64, ptr: *const u8, len: i32) -> StatusCode {
     // SAFETY: C# passes `ptr` as `len` readable UTF-8 bytes.
     let title = match unsafe { utf8(ptr, len) } {
         Ok(value) => value.to_owned(),
@@ -142,8 +129,7 @@ pub extern "C" fn acacia_window_get_presentation_wait_seconds_by_id(window_id: u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_is_close_requested_by_id(window_id: u64) -> u8 {
-    with_window_state_by_id(window_id, |state| u8::from(state.close_requested))
-        .unwrap_or(FFI_ERROR_BOOL)
+    with_window_state_by_id(window_id, |state| u8::from(state.close_requested)).unwrap_or(FFI_ERROR_BOOL)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -155,8 +141,7 @@ pub extern "C" fn acacia_window_is_resized_this_frame_by_id(window_id: u64) -> u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_get_mode_by_id(window_id: u64) -> u8 {
-    with_window_state_by_id(window_id, |state| fullscreen_to_u8(state.fullscreen))
-        .unwrap_or(FFI_ERROR_ENUM)
+    with_window_state_by_id(window_id, |state| fullscreen_to_u8(state.fullscreen)).unwrap_or(FFI_ERROR_ENUM)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -226,16 +211,12 @@ pub extern "C" fn acacia_window_set_vsync_by_id(window_id: u64, vsync: u8) -> St
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_is_cursor_visible_by_id(window_id: u64) -> u8 {
-    with_window_state_by_id(window_id, |state| u8::from(state.cursor_visible))
-        .unwrap_or(FFI_ERROR_BOOL)
+    with_window_state_by_id(window_id, |state| u8::from(state.cursor_visible)).unwrap_or(FFI_ERROR_BOOL)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_window_set_cursor_visible_by_id(
-    window_id: u64,
-    visible: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_window_set_cursor_visible_by_id(window_id: u64, visible: u8) -> StatusCode {
     let visible = match bool_from_u8(visible, "cursor visible") {
         Ok(value) => value,
         Err(status) => return status,
@@ -253,8 +234,7 @@ pub extern "C" fn acacia_window_set_cursor_visible_by_id(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_get_cursor_lock_mode_by_id(window_id: u64) -> u8 {
-    with_window_state_by_id(window_id, |state| cursor_lock_to_u8(state.cursor_grab))
-        .unwrap_or(FFI_ERROR_ENUM)
+    with_window_state_by_id(window_id, |state| cursor_lock_to_u8(state.cursor_grab)).unwrap_or(FFI_ERROR_ENUM)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -278,8 +258,7 @@ pub extern "C" fn acacia_window_set_cursor_lock_mode_by_id(window_id: u64, mode:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_is_text_input_enabled_by_id(window_id: u64) -> u8 {
-    with_window_state_by_id(window_id, |state| u8::from(state.text_input_enabled))
-        .unwrap_or(FFI_ERROR_BOOL)
+    with_window_state_by_id(window_id, |state| u8::from(state.text_input_enabled)).unwrap_or(FFI_ERROR_BOOL)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

@@ -12,16 +12,12 @@ pub(crate) fn check(mut args: Vec<String>) -> Result<(), String> {
         "toolchain" => crate::toolchain::check,
         "environment" => crate::toolchain::environment::check,
         _ => {
-            return Err(format!(
-                "check requires one of <{CHECK_TASKS}>; received {args:?}"
-            ));
+            return Err(format!("check requires one of <{CHECK_TASKS}>; received {args:?}"));
         }
     };
     args.remove(0);
     if let Some(description) = gate_description(&command) {
-        simple_task(&format!("check {command}"), description, args, || {
-            run(Vec::new())
-        })
+        simple_task(&format!("check {command}"), description, args, || run(Vec::new()))
     } else {
         run(args)
     }

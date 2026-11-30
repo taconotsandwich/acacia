@@ -6,9 +6,7 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use acacia_editor_rs::ui::{
-    UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
-};
+use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
 use acacia_editor_rs::{EditorGui, EditorWindow, UiAction};
 
 use acacia_audio_session_editor::audio_panel;
@@ -75,9 +73,7 @@ pub(super) fn injected_source() -> Option<Rc<dyn MixSource>> {
 
 /// What a page reads the game through: the injected source, or the link `held`
 /// keeps, because a link tells only of the edits it sent itself.
-pub(super) fn page_source(
-    held: &mut Option<Rc<dyn MixSource>>,
-) -> Result<Rc<dyn MixSource>, String> {
+pub(super) fn page_source(held: &mut Option<Rc<dyn MixSource>>) -> Result<Rc<dyn MixSource>, String> {
     if let Some(source) = injected_source().or_else(|| held.clone()) {
         return Ok(source);
     }
@@ -115,10 +111,9 @@ impl ConsoleBench {
         let source = self.source()?;
         source.update();
         self.console.flush(&*source);
-        let meters = source.observation().map_or_else(
-            || NO_GAME.to_string(),
-            |seen| self.console.meters(&seen.snapshot),
-        );
+        let meters = source
+            .observation()
+            .map_or_else(|| NO_GAME.to_string(), |seen| self.console.meters(&seen.snapshot));
         let status = self.console.status(source.refusal());
         let meters = (self.meters != meters).then(|| {
             self.meters.clone_from(&meters);
@@ -201,20 +196,13 @@ impl ConsolePanel {
     }
 
     /// Set the fader to the open gesture on its strip, or else to the file.
-    fn show_fader(
-        host: &PanelHost<'_>,
-        id: &str,
-        strip: &Strip,
-        open: Option<f32>,
-    ) -> Result<Option<String>, String> {
-        let (volume_db, problem) =
-            match open.map_or_else(|| strip.authored_db(host.document.text()), Ok) {
-                Ok(volume_db) => (volume_db, None),
-                Err(problem) => (0.0, Some(problem)),
-            };
+    fn show_fader(host: &PanelHost<'_>, id: &str, strip: &Strip, open: Option<f32>) -> Result<Option<String>, String> {
+        let (volume_db, problem) = match open.map_or_else(|| strip.authored_db(host.document.text()), Ok) {
+            Ok(volume_db) => (volume_db, None),
+            Err(problem) => (0.0, Some(problem)),
+        };
         if let Some(element) = host.presentation.find_element(id)? {
-            host.presentation
-                .set_number(element, f64::from(volume_db))?;
+            host.presentation.set_number(element, f64::from(volume_db))?;
         }
         Ok(problem)
     }
@@ -232,8 +220,7 @@ impl ConsolePanel {
     fn click(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
         match id {
             APPLY => {
-                let plan =
-                    BENCH.with_borrow(|bench| bench.console.plan_apply(host.document.text()))?;
+                let plan = BENCH.with_borrow(|bench| bench.console.plan_apply(host.document.text()))?;
                 if let Some((label, edits)) = plan
                     && host.document.edit_fields(&label, &edits)?
                 {

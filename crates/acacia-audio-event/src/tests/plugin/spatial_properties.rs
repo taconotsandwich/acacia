@@ -8,8 +8,7 @@ use acacia_audio_mixer::components::{AudioSource3D, AudioSourceSettings};
 #[test]
 fn spatial_update_sends_component_runtime_properties() {
     let mut app = App::new();
-    app.world
-        .register_component::<AudioSource3D>("AudioSource3D");
+    app.world.register_component::<AudioSource3D>("AudioSource3D");
     app.world
         .register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
     let (state, rx) = test_audio_state();
@@ -32,8 +31,7 @@ fn spatial_update_sends_component_runtime_properties() {
                 pan: -0.25,
                 min_distance: 4.0,
                 max_distance: 64.0,
-                attenuation_model:
-                    acacia_audio_spatial::spatial::attenuation::AttenuationModel::Logarithmic,
+                attenuation_model: acacia_audio_spatial::spatial::attenuation::AttenuationModel::Logarithmic,
                 ..Default::default()
             },
         },
@@ -74,10 +72,7 @@ fn spatial_update_sends_component_runtime_properties() {
     assert!(rx.try_recv().is_err(), "first update must emit one command");
 
     app.update();
-    assert!(
-        rx.try_recv().is_err(),
-        "an unchanged source must not emit an update"
-    );
+    assert!(rx.try_recv().is_err(), "an unchanged source must not emit an update");
 
     app.world
         .get_component_mut::<acacia_ecs::GlobalTransform3D>(entity)
@@ -96,10 +91,7 @@ fn spatial_update_sends_component_runtime_properties() {
     };
     assert_eq!(voice_id, VoiceId(17));
     assert_eq!(spatial.position, glam::Vec3::new(6.0, 6.0, 7.0));
-    assert!(
-        rx.try_recv().is_err(),
-        "changed source must emit one command"
-    );
+    assert!(rx.try_recv().is_err(), "changed source must emit one command");
 }
 
 #[test]
@@ -158,10 +150,6 @@ fn component_cleanup_frees_voices() {
     assert!(stopped_ids.contains(&v2));
 
     let state = app.world.resource::<AudioState>();
-    assert!(
-        !state
-            .tracked_audio_sources
-            .contains_key(&source3d_key(entity))
-    );
+    assert!(!state.tracked_audio_sources.contains_key(&source3d_key(entity)));
     assert_eq!(state.voice_pool.virtual_voices.len(), 0);
 }

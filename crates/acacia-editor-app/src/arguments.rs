@@ -38,10 +38,7 @@ impl EditorArguments {
                 continue;
             }
             if !positional && arg.to_string_lossy().starts_with('-') {
-                return Err(format!(
-                    "unknown editor argument: {}",
-                    arg.to_string_lossy()
-                ));
+                return Err(format!("unknown editor argument: {}", arg.to_string_lossy()));
             }
             if parsed.project.replace(arg).is_some() {
                 return Err("the editor accepts one project path".into());

@@ -13,10 +13,7 @@ fn capable() -> HostGpu {
 }
 #[test]
 fn bindless_requires_both_descriptor_features_and_sampled_image_capacity() {
-    assert_eq!(
-        bindless_preflight(Ok(capable())),
-        CapabilityPreflight::Ready
-    );
+    assert_eq!(bindless_preflight(Ok(capable())), CapabilityPreflight::Ready);
     let mut gpu = capable();
     gpu.arrays = 16;
     let CapabilityPreflight::Unavailable(reason) = bindless_preflight(Ok(gpu)) else {

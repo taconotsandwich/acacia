@@ -35,8 +35,7 @@ impl World {
                     drop(extras_after_hook);
                 }));
                 if let Err(payload) = extras_drop {
-                    let detached_remaining =
-                        self.detach_component_extras(entity, &removed_types[index + 1..]);
+                    let detached_remaining = self.detach_component_extras(entity, &removed_types[index + 1..]);
                     for extras in detached_remaining {
                         drop_column_without_unwinding(extras);
                     }
@@ -47,8 +46,7 @@ impl World {
                 self.fire_on_remove_hooks(entity, &[type_id]);
             }));
             if let Err(payload) = hook_result {
-                let detached_remaining =
-                    self.detach_component_extras(entity, &removed_types[index..]);
+                let detached_remaining = self.detach_component_extras(entity, &removed_types[index..]);
                 for extras in detached_remaining {
                     drop_column_without_unwinding(extras);
                 }

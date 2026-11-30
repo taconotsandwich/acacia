@@ -85,14 +85,8 @@ impl TilemapUploadKeys {
         atlas: AssetId,
         tile_count: u32,
     ) -> Self {
-        let tile_world_size = [
-            info.tile_world_size[0].to_bits(),
-            info.tile_world_size[1].to_bits(),
-        ];
-        let atlas_size_px = [
-            info.atlas_size_px[0].to_bits(),
-            info.atlas_size_px[1].to_bits(),
-        ];
+        let tile_world_size = [info.tile_world_size[0].to_bits(), info.tile_world_size[1].to_bits()];
+        let atlas_size_px = [info.atlas_size_px[0].to_bits(), info.atlas_size_px[1].to_bits()];
         Self {
             info: TilemapInfoKey {
                 origin: [info.origin[0].to_bits(), info.origin[1].to_bits()],
@@ -299,17 +293,13 @@ pub fn prepare_tilemap(
     )
 }
 
-fn prepare_tilemap_with_revision(
-    preparation: TilemapPreparation<'_>,
-    viewport: Rect2,
-) -> Option<CollectedTilemap> {
+fn prepare_tilemap_with_revision(preparation: TilemapPreparation<'_>, viewport: Rect2) -> Option<CollectedTilemap> {
     let ppu = preparation.pixels_per_unit.abs().max(f32::EPSILON);
     let tile_world_size = Vec2::new(
         preparation.tileset.tile_size.x as f32 / ppu,
         preparation.tileset.tile_size.y as f32 / ppu,
     );
-    let tile_geom: Arc<[[f32; 4]]> =
-        build_tile_geom_table(preparation.tileset, tile_world_size).into();
+    let tile_geom: Arc<[[f32; 4]]> = build_tile_geom_table(preparation.tileset, tile_world_size).into();
     let range = tilemap_visible_range(
         preparation.tilemap,
         preparation.world_origin,
@@ -317,8 +307,7 @@ fn prepare_tilemap_with_revision(
         viewport,
         tile_geom.as_ref(),
     );
-    let tile_uvs: Arc<[[f32; 4]]> =
-        build_tile_uv_table(preparation.tileset, preparation.atlas).into();
+    let tile_uvs: Arc<[[f32; 4]]> = build_tile_uv_table(preparation.tileset, preparation.atlas).into();
     prepare_tilemap_with_prepared_tables(
         preparation,
         TilemapPreparedTables {
@@ -351,10 +340,7 @@ fn prepare_tilemap_with_prepared_tables(
         return None;
     }
     let ppu = pixels_per_unit.abs().max(f32::EPSILON);
-    let tile_world_size = Vec2::new(
-        tileset.tile_size.x as f32 / ppu,
-        tileset.tile_size.y as f32 / ppu,
-    );
+    let tile_world_size = Vec2::new(tileset.tile_size.x as f32 / ppu, tileset.tile_size.y as f32 / ppu);
     if range.is_empty() {
         return None;
     }
@@ -460,11 +446,7 @@ pub fn build_tile_geom_table(tileset: &Tileset, tile_world_size: Vec2) -> Vec<[f
     // World units per source-image pixel, derived from how the cell's pixel
     // size maps onto its world size so oversized rects scale consistently
     // with their grid.
-    let scale = tile_world_size
-        / Vec2::new(
-            tileset.tile_size.x.max(1) as f32,
-            tileset.tile_size.y.max(1) as f32,
-        );
+    let scale = tile_world_size / Vec2::new(tileset.tile_size.x.max(1) as f32, tileset.tile_size.y.max(1) as f32);
     tileset
         .tiles
         .iter()
@@ -519,12 +501,8 @@ fn tilemap_visible_range_with_overhang(
     let origin = cell_bounds_origin(tilemap, world_origin, tile_world_size);
     let grid_size = tilemap.cell_bounds().size().as_uvec2();
     match tilemap.projection() {
-        Projection::Orthogonal => {
-            visible_tile_range(origin, tile_world_size, grid_size, cull_viewport)
-        }
-        Projection::Isometric => {
-            visible_tile_range_iso(origin, tile_world_size, grid_size, cull_viewport)
-        }
+        Projection::Orthogonal => visible_tile_range(origin, tile_world_size, grid_size, cull_viewport),
+        Projection::Isometric => visible_tile_range_iso(origin, tile_world_size, grid_size, cull_viewport),
     }
 }
 
@@ -543,10 +521,7 @@ mod animation;
 mod system;
 
 pub(crate) use system::prepare_tilemap_frame;
-pub use system::{
-    TilemapFramePrepCache, TilemapFramePrepScratch, TilemapPreparedFrame,
-    prepare_tilemap_frame_system,
-};
+pub use system::{TilemapFramePrepCache, TilemapFramePrepScratch, TilemapPreparedFrame, prepare_tilemap_frame_system};
 #[cfg(test)]
 use system::{tilemap_geometry_table_key, tilemap_lookup_table_key, tilemap_prepared_cache_key};
 

@@ -75,16 +75,8 @@ fn object_motion_follows_every_pass_that_draws_the_depth() {
             .unwrap_or_else(|| panic!("{name} missing from {names:?}"))
     };
     let motion = pos("object_motion");
-    for opaque in [
-        "gbuffer",
-        "deferred_lighting",
-        "unlit_forward",
-        "forward_opaque_pbr",
-    ] {
-        assert!(
-            pos(opaque) < motion,
-            "{opaque} after object_motion: {names:?}"
-        );
+    for opaque in ["gbuffer", "deferred_lighting", "unlit_forward", "forward_opaque_pbr"] {
+        assert!(pos(opaque) < motion, "{opaque} after object_motion: {names:?}");
     }
     assert!(motion < pos("motion_probe"), "{names:?}");
 }

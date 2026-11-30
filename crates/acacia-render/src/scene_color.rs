@@ -32,11 +32,10 @@ impl PassBuilder<'_> {
     /// Publish `name`, a colour texture this pass writes, as the latest
     /// scene colour: the passes after this one read it.
     pub fn publish_scene_color(&mut self, name: &str) {
-        let written = self.graph.resource_id(name).filter(|id| {
-            self.graph.passes[self.pass_id.0 as usize]
-                .color_outputs
-                .contains(id)
-        });
+        let written = self
+            .graph
+            .resource_id(name)
+            .filter(|id| self.graph.passes[self.pass_id.0 as usize].color_outputs.contains(id));
         let Some(id) = written else {
             panic!("a pass publishes only a colour texture it writes, not \"{name}\"");
         };

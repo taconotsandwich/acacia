@@ -42,9 +42,8 @@ impl TweenRuntime {
             if playback.write_failed || !playback.advances_in(clock, phase) {
                 continue;
             }
-            let next = sample_at.unwrap_or_else(|| {
-                (playback.elapsed + delta * playback.time_scale).min(playback.duration())
-            });
+            let next =
+                sample_at.unwrap_or_else(|| (playback.elapsed + delta * playback.time_scale).min(playback.duration()));
             let result = playback.check_targets(world).and_then(|()| {
                 playback.sample_values(next, |node, target, value| {
                     self.writes.push(WriteRecord {
@@ -62,8 +61,7 @@ impl TweenRuntime {
                 self.retiring.push((id, outcome, at));
             }
         }
-        self.writes
-            .sort_unstable_by_key(|write| (write.depth, write.order));
+        self.writes.sort_unstable_by_key(|write| (write.depth, write.order));
         for write in self.writes.drain(..) {
             let Some(playback) = self.playbacks.get_mut(write.owner) else {
                 continue;
@@ -75,8 +73,7 @@ impl TweenRuntime {
             let NodeContent::Leaf { target, .. } = &playback.nodes[write.node].content else {
                 continue;
             };
-            if let Err(outcome) = target.write(world, &mut self.outputs, playback.id, &write.value)
-            {
+            if let Err(outcome) = target.write(world, &mut self.outputs, playback.id, &write.value) {
                 playback.write_failed = true;
                 self.retiring.push((write.owner, outcome, at));
             }

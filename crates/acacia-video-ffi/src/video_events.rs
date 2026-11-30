@@ -110,9 +110,7 @@ pub unsafe extern "C" fn acacia_video_events_read(
                 entity: FfiEntity::from(event.entity()).0,
                 surface: event.token().get(),
                 event_type: FfiVideoEventType(event.kind.code()),
-                error_category: FfiVideoErrorCategory(
-                    error.map_or(0, |error| error.category().code()),
-                ),
+                error_category: FfiVideoErrorCategory(error.map_or(0, |error| error.category().code())),
                 error_backend: FfiVideoBackend(
                     error
                         .and_then(PlaybackError::backend)
@@ -198,11 +196,7 @@ pub unsafe extern "C" fn acacia_video_event_message(index: i32, buf: *mut u8, bu
 /// the last error set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_video_surface_token(
-    entity: u64,
-    id: *const u8,
-    id_len: i32,
-) -> u64 {
+pub unsafe extern "C" fn acacia_video_surface_token(entity: u64, id: *const u8, id_len: i32) -> u64 {
     // SAFETY: C# passes `id` as `id_len` readable bytes.
     let id = match unsafe { utf8(id, id_len) } {
         Ok(id) => id,
@@ -215,9 +209,7 @@ pub unsafe extern "C" fn acacia_video_surface_token(
         set_last_error("video surface id is empty");
         return 0;
     }
-    VideoSurfaceId::authored(FfiEntity(entity).into(), id)
-        .token()
-        .get()
+    VideoSurfaceId::authored(FfiEntity(entity).into(), id).token().get()
 }
 
 #[cfg(test)]

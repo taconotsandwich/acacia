@@ -20,9 +20,7 @@ use acacia_editor::session::{
 use acacia_graph::{GraphNode, GraphValue, NodeId};
 use serde_json::{Value, json};
 
-use super::super::behavior_graphs::{
-    connect, enter, errors, imported, named, property_key, set_text,
-};
+use super::super::behavior_graphs::{connect, enter, errors, imported, named, property_key, set_text};
 use super::super::graph_schemas::create;
 use super::SLOT;
 use crate::rig;
@@ -33,12 +31,7 @@ const ANIMATOR: &str = "acacia.animation.Animator3D";
 const SPEED: &str = "speed";
 /// What the character can do. Each clip holds the rig's joint at a height of its own, so what a
 /// blend shows is plain in the numbers, and is long enough that nothing ends here by running out.
-const CLIPS: [(&str, f32); 4] = [
-    ("idle", 1.0),
-    ("walk", 3.0),
-    ("strike", 10.0),
-    ("flinch", 20.0),
-];
+const CLIPS: [(&str, f32); 4] = [("idle", 1.0), ("walk", 3.0), ("strike", 10.0), ("flinch", 20.0)];
 const CLIP_SECONDS: f32 = 600.0;
 
 pub(super) const BRAIN: &str = r#"using Acacia.Engine;
@@ -240,26 +233,19 @@ pub(super) fn author_locomotion(session: &mut EditorSession, character: &Charact
         None,
         &character.skeleton.to_string(),
     ));
-    done(
-        session
-            .graphs_mut()
-            .create_graph_variable(AnimationKeys::TYPE_FLOAT),
-    );
+    done(session.graphs_mut().create_graph_variable(AnimationKeys::TYPE_FLOAT));
     let document = session.graphs().graph_snapshot().unwrap().document;
     let speed = document.variables.last().unwrap().id.to_string();
     done(session.graphs_mut().rename_graph_variable(&speed, SPEED));
 
     let blend = create(session, AnimationKeys::NODE_BLEND_SPACE_1D);
     let blend_id = blend.id.to_string();
-    done(session.graphs_mut().set_graph_node_property_by_text(
-        &blend_id,
-        AnimationKeys::PROPERTY_PARAM,
-        &speed,
-    ));
-    for (index, (position, clip)) in [("0", character.idle), ("1", character.walk)]
-        .into_iter()
-        .enumerate()
-    {
+    done(
+        session
+            .graphs_mut()
+            .set_graph_node_property_by_text(&blend_id, AnimationKeys::PROPERTY_PARAM, &speed),
+    );
+    for (index, (position, clip)) in [("0", character.idle), ("1", character.walk)].into_iter().enumerate() {
         done(session.graphs_mut().add_graph_node_list_element_with(
             &blend_id,
             AnimationKeys::PROPERTY_ENTRIES,
@@ -345,12 +331,7 @@ pub(super) fn author_montage(
     ] {
         // What a new montage already holds stands as it is.
         let edited = session.edit_montage(edit);
-        assert_ne!(
-            edited.status,
-            EditorCommandStatus::Failed,
-            "{}",
-            edited.message
-        );
+        assert_ne!(edited.status, EditorCommandStatus::Failed, "{}", edited.message);
     }
     let applied = session.apply_montage();
     assert!(applied.is_success(), "{}", applied.message);
@@ -416,12 +397,7 @@ pub(super) fn author_behavior(session: &mut EditorSession) -> Behavior {
     assert_eq!(errors(session), Vec::<String>::new());
     imported(session);
     Behavior {
-        asset: session
-            .graphs()
-            .graph_snapshot()
-            .unwrap()
-            .asset_id
-            .to_string(),
+        asset: session.graphs().graph_snapshot().unwrap().asset_id.to_string(),
         attacking: attacking.id,
         flinching: flinching.id,
         walk,
@@ -441,10 +417,7 @@ pub(super) fn author_world(
 ) {
     let created = session.new_world(Some(WORLD.to_string()));
     assert!(created.is_success(), "{}", created.message);
-    let dropped = session.drop_asset_into_world(
-        &character.model,
-        WorldAssetTarget::Hierarchy { parent: None },
-    );
+    let dropped = session.drop_asset_into_world(&character.model, WorldAssetTarget::Hierarchy { parent: None });
     assert!(dropped.is_success(), "{}", dropped.message);
     let hero = session.snapshot().selected_node_id;
     let on_graph = session.set_node_component_field(&hero, ANIMATOR, "Graph", &graph.to_string());

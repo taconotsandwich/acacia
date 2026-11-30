@@ -8,10 +8,7 @@ fn minimap_fit_region_unions_content_and_viewport() {
     let content = rect(-100.0, -50.0, 200.0, 100.0);
     let viewport = rect(0.0, 0.0, 400.0, 300.0);
     // Union spans x [-100, 400] (width 500) and y [-50, 300] (height 350).
-    assert_eq!(
-        minimap_fit_region(content, viewport),
-        rect(-100.0, -50.0, 500.0, 350.0)
-    );
+    assert_eq!(minimap_fit_region(content, viewport), rect(-100.0, -50.0, 500.0, 350.0));
 }
 
 #[test]
@@ -19,10 +16,7 @@ fn minimap_fit_region_ignores_empty_content_sentinel() {
     // The empty-graph sentinel (zero-size content) drops out entirely: the
     // map frames the viewport rect alone.
     let viewport = rect(10.0, 20.0, 300.0, 200.0);
-    assert_eq!(
-        minimap_fit_region(rect(0.0, 0.0, 0.0, 0.0), viewport),
-        viewport
-    );
+    assert_eq!(minimap_fit_region(rect(0.0, 0.0, 0.0, 0.0), viewport), viewport);
 }
 
 #[test]
@@ -174,13 +168,7 @@ fn graph_drag_snap_threshold_boundary_is_inclusive() {
     // Exactly at the threshold: inclusive, so x snaps to the alignment.
     let at = graph_drag_snap(&rects, dragged, [0.0, 0.0], 8.0, 6.0);
     assert_eq!(at.position[0], 6.0);
-    assert_eq!(
-        at.guides
-            .iter()
-            .filter(|g| g.orientation == "vertical")
-            .count(),
-        1
-    );
+    assert_eq!(at.guides.iter().filter(|g| g.orientation == "vertical").count(), 1);
 
     // One pixel further out (distance 7): no alignment, x grid-snaps -1 -> 0.
     let past = graph_drag_snap(&rects, dragged, [-1.0, 0.0], 8.0, 6.0);

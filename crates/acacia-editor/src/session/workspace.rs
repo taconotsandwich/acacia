@@ -31,13 +31,8 @@ impl OperationHistory {
     /// replay from: the one the newest of them to undo left, else the one the
     /// next of them to redo starts from. An operation whose step the history
     /// dropped never replays again, so it has no say.
-    fn asset_replays_from(
-        &self,
-        held: &HashSet<EditorTransactionId>,
-    ) -> Option<&acacia_asset::Sha256Digest> {
-        let held = |operation: &&project::AssetFilesystemOperation| {
-            held.contains(&operation.transaction_id)
-        };
+    fn asset_replays_from(&self, held: &HashSet<EditorTransactionId>) -> Option<&acacia_asset::Sha256Digest> {
+        let held = |operation: &&project::AssetFilesystemOperation| held.contains(&operation.transaction_id);
         self.asset_undo
             .iter()
             .rev()
@@ -190,11 +185,7 @@ impl WorkspaceDomain {
         workspace
     }
 
-    pub(super) fn replace_project(
-        &mut self,
-        mut state: EditorState,
-        import_service: ProjectImportService,
-    ) {
+    pub(super) fn replace_project(&mut self, mut state: EditorState, import_service: ProjectImportService) {
         state.adopt_operation_scopes(&self.state);
         self.state = state;
         self.history = OperationHistory::default();
@@ -281,27 +272,15 @@ impl WorkspaceDomain {
         let protected_sources = operations
             .iter()
             .flat_map(|operation| operation.touched().1)
-            .filter_map(|path| {
-                path.strip_prefix(project_dir)
-                    .ok()
-                    .map(std::path::Path::to_path_buf)
-            })
-            .filter_map(|path| {
-                acacia_asset::AssetKey::project(path.to_string_lossy().replace('\\', "/")).ok()
-            })
+            .filter_map(|path| path.strip_prefix(project_dir).ok().map(std::path::Path::to_path_buf))
+            .filter_map(|path| acacia_asset::AssetKey::project(path.to_string_lossy().replace('\\', "/")).ok())
             .collect();
-        if let Some(rebased) = project::preserve_independent_imports(
-            service,
-            &mut self.state,
-            &before,
-            &generations,
-            &protected_sources,
-        )? {
+        if let Some(rebased) =
+            project::preserve_independent_imports(service, &mut self.state, &before, &generations, &protected_sources)?
+        {
             for operation in operations {
-                operation.before_generation_sha256 =
-                    rebased[&operation.before_generation_sha256].clone();
-                operation.after_generation_sha256 =
-                    rebased[&operation.after_generation_sha256].clone();
+                operation.before_generation_sha256 = rebased[&operation.before_generation_sha256].clone();
+                operation.after_generation_sha256 = rebased[&operation.after_generation_sha256].clone();
             }
         }
         Ok(())
@@ -313,12 +292,10 @@ impl WorkspaceDomain {
         transaction_ids: &[EditorTransactionId],
     ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
         let import_service = self.import_service.as_ref();
-        let replays = transaction_ids
-            .iter()
-            .try_fold(Vec::new(), |mut replays, &id| {
-                replays.extend(self.history.undo_if_matches(Some(id), import_service)?);
-                Ok(replays)
-            });
+        let replays = transaction_ids.iter().try_fold(Vec::new(), |mut replays, &id| {
+            replays.extend(self.history.undo_if_matches(Some(id), import_service)?);
+            Ok(replays)
+        });
         self.reread_player_settings();
         replays
     }
@@ -329,12 +306,10 @@ impl WorkspaceDomain {
         transaction_ids: &[EditorTransactionId],
     ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
         let import_service = self.import_service.as_ref();
-        let replays = transaction_ids
-            .iter()
-            .try_fold(Vec::new(), |mut replays, &id| {
-                replays.extend(self.history.redo_if_matches(Some(id), import_service)?);
-                Ok(replays)
-            });
+        let replays = transaction_ids.iter().try_fold(Vec::new(), |mut replays, &id| {
+            replays.extend(self.history.redo_if_matches(Some(id), import_service)?);
+            Ok(replays)
+        });
         self.reread_player_settings();
         replays
     }

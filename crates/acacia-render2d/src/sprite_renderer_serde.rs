@@ -13,8 +13,7 @@ use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use glam::Vec2;
 
 use crate::renderer::{
-    FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT, FLAG_VISIBLE, SpriteRenderer,
-    SpriteRendererFlags,
+    FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT, FLAG_VISIBLE, SpriteRenderer, SpriteRendererFlags,
 };
 use crate::serde_helpers::{bool_field, float_field, int_field, parse_asset_id_field};
 use crate::sprite_asset::Sprite;
@@ -35,62 +34,23 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             return Ok(None);
         };
         let mut t = acacia_binary::Table::new();
-        t.insert(
-            "Sprite".into(),
-            acacia_binary::Value::String(r.sprite.id().to_string()),
-        );
-        t.insert(
-            "PivotX".into(),
-            acacia_binary::Value::Float(r.pivot.x as f64),
-        );
-        t.insert(
-            "PivotY".into(),
-            acacia_binary::Value::Float(r.pivot.y as f64),
-        );
-        t.insert(
-            "ColorR".into(),
-            acacia_binary::Value::Float(r.color[0] as f64),
-        );
-        t.insert(
-            "ColorG".into(),
-            acacia_binary::Value::Float(r.color[1] as f64),
-        );
-        t.insert(
-            "ColorB".into(),
-            acacia_binary::Value::Float(r.color[2] as f64),
-        );
-        t.insert(
-            "ColorA".into(),
-            acacia_binary::Value::Float(r.color[3] as f64),
-        );
-        t.insert(
-            "FillR".into(),
-            acacia_binary::Value::Float(r.fill[0] as f64),
-        );
-        t.insert(
-            "FillG".into(),
-            acacia_binary::Value::Float(r.fill[1] as f64),
-        );
-        t.insert(
-            "FillB".into(),
-            acacia_binary::Value::Float(r.fill[2] as f64),
-        );
-        t.insert(
-            "FillA".into(),
-            acacia_binary::Value::Float(r.fill[3] as f64),
-        );
-        t.insert(
-            "SortLayer".into(),
-            acacia_binary::Value::Integer(r.sort_layer as i64),
-        );
+        t.insert("Sprite".into(), acacia_binary::Value::String(r.sprite.id().to_string()));
+        t.insert("PivotX".into(), acacia_binary::Value::Float(r.pivot.x as f64));
+        t.insert("PivotY".into(), acacia_binary::Value::Float(r.pivot.y as f64));
+        t.insert("ColorR".into(), acacia_binary::Value::Float(r.color[0] as f64));
+        t.insert("ColorG".into(), acacia_binary::Value::Float(r.color[1] as f64));
+        t.insert("ColorB".into(), acacia_binary::Value::Float(r.color[2] as f64));
+        t.insert("ColorA".into(), acacia_binary::Value::Float(r.color[3] as f64));
+        t.insert("FillR".into(), acacia_binary::Value::Float(r.fill[0] as f64));
+        t.insert("FillG".into(), acacia_binary::Value::Float(r.fill[1] as f64));
+        t.insert("FillB".into(), acacia_binary::Value::Float(r.fill[2] as f64));
+        t.insert("FillA".into(), acacia_binary::Value::Float(r.fill[3] as f64));
+        t.insert("SortLayer".into(), acacia_binary::Value::Integer(r.sort_layer as i64));
         t.insert(
             "OrderInLayer".into(),
             acacia_binary::Value::Integer(r.order_in_layer as i64),
         );
-        t.insert(
-            "Visible".into(),
-            acacia_binary::Value::Boolean(r.is_visible()),
-        );
+        t.insert("Visible".into(), acacia_binary::Value::Boolean(r.is_visible()));
         t.insert("FlipX".into(), acacia_binary::Value::Boolean(r.flip_x()));
         t.insert("FlipY".into(), acacia_binary::Value::Boolean(r.flip_y()));
         t.insert(
@@ -101,12 +61,10 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
     });
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
-        let t = value
-            .as_table()
-            .ok_or_else(|| NodeError::ComponentDeserialize {
-                component: SCHEMA_NAME.to_string(),
-                message: "expected value table".to_string(),
-            })?;
+        let t = value.as_table().ok_or_else(|| NodeError::ComponentDeserialize {
+            component: SCHEMA_NAME.to_string(),
+            message: "expected value table".to_string(),
+        })?;
 
         let sprite_id = parse_asset_id_field(SCHEMA_NAME, t, "Sprite", AssetId::NIL)?;
         let pivot = Vec2::new(
@@ -126,14 +84,7 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             float_field(SCHEMA_NAME, t, "FillA", 0.0)?,
         ];
         let sort_layer = int_field(SCHEMA_NAME, t, "SortLayer", 0, 0, u8::MAX as i64)? as u8;
-        let order_in_layer = int_field(
-            SCHEMA_NAME,
-            t,
-            "OrderInLayer",
-            0,
-            i16::MIN as i64,
-            i16::MAX as i64,
-        )? as i16;
+        let order_in_layer = int_field(SCHEMA_NAME, t, "OrderInLayer", 0, i16::MIN as i64, i16::MAX as i64)? as i16;
 
         let visible = bool_field(SCHEMA_NAME, t, "Visible", true)?;
         let flip_x = bool_field(SCHEMA_NAME, t, "FlipX", false)?;
@@ -176,10 +127,7 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
     #[cfg(any(feature = "authoring", test))]
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut t = acacia_binary::Table::new();
-        t.insert(
-            "Sprite".into(),
-            acacia_binary::Value::String(AssetId::NIL.to_string()),
-        );
+        t.insert("Sprite".into(), acacia_binary::Value::String(AssetId::NIL.to_string()));
         t.insert("PivotX".into(), acacia_binary::Value::Float(0.5));
         t.insert("PivotY".into(), acacia_binary::Value::Float(0.5));
         t.insert("ColorR".into(), acacia_binary::Value::Float(1.0));
@@ -214,81 +162,39 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             "Sprite",
             desc::FieldType::AssetRef { asset_type: None },
         ));
-        cd.fields.push(desc::field_descriptor!(
-            "PivotX",
-            "Pivot X",
-            desc::FieldType::F32,
-        ));
-        cd.fields.push(desc::field_descriptor!(
-            "PivotY",
-            "Pivot Y",
-            desc::FieldType::F32,
-        ));
-        cd.fields.push(desc::field_descriptor!(
-            "ColorR",
-            "Color R",
-            desc::FieldType::F32,
-        ));
-        cd.fields.push(desc::field_descriptor!(
-            "ColorG",
-            "Color G",
-            desc::FieldType::F32,
-        ));
-        cd.fields.push(desc::field_descriptor!(
-            "ColorB",
-            "Color B",
-            desc::FieldType::F32,
-        ));
-        cd.fields.push(desc::field_descriptor!(
-            "ColorA",
-            "Color A",
-            desc::FieldType::F32,
-        ));
-        cd.fields.push(desc::field_descriptor!(
-            "FillR",
-            "Fill R",
-            desc::FieldType::F32,
-        ));
-        cd.fields.push(desc::field_descriptor!(
-            "FillG",
-            "Fill G",
-            desc::FieldType::F32,
-        ));
-        cd.fields.push(desc::field_descriptor!(
-            "FillB",
-            "Fill B",
-            desc::FieldType::F32,
-        ));
-        cd.fields.push(desc::field_descriptor!(
-            "FillA",
-            "Fill A",
-            desc::FieldType::F32,
-        ));
-        cd.fields.push(desc::field_descriptor!(
-            "SortLayer",
-            "Sort Layer",
-            desc::FieldType::U32,
-        ));
+        cd.fields
+            .push(desc::field_descriptor!("PivotX", "Pivot X", desc::FieldType::F32,));
+        cd.fields
+            .push(desc::field_descriptor!("PivotY", "Pivot Y", desc::FieldType::F32,));
+        cd.fields
+            .push(desc::field_descriptor!("ColorR", "Color R", desc::FieldType::F32,));
+        cd.fields
+            .push(desc::field_descriptor!("ColorG", "Color G", desc::FieldType::F32,));
+        cd.fields
+            .push(desc::field_descriptor!("ColorB", "Color B", desc::FieldType::F32,));
+        cd.fields
+            .push(desc::field_descriptor!("ColorA", "Color A", desc::FieldType::F32,));
+        cd.fields
+            .push(desc::field_descriptor!("FillR", "Fill R", desc::FieldType::F32,));
+        cd.fields
+            .push(desc::field_descriptor!("FillG", "Fill G", desc::FieldType::F32,));
+        cd.fields
+            .push(desc::field_descriptor!("FillB", "Fill B", desc::FieldType::F32,));
+        cd.fields
+            .push(desc::field_descriptor!("FillA", "Fill A", desc::FieldType::F32,));
+        cd.fields
+            .push(desc::field_descriptor!("SortLayer", "Sort Layer", desc::FieldType::U32,));
         cd.fields.push(desc::field_descriptor!(
             "OrderInLayer",
             "Order In Layer",
             desc::FieldType::I32,
         ));
-        cd.fields.push(desc::field_descriptor!(
-            "Visible",
-            "Visible",
-            desc::FieldType::Bool,
-        ));
-        cd.fields.push(desc::field_descriptor!(
-            "FlipX",
-            "Flip X",
-            desc::FieldType::Bool,
-        ));
-        cd.fields.push(desc::field_descriptor!(
-            "FlipY",
-            "Flip Y",
-            desc::FieldType::Bool,
-        ));
+        cd.fields
+            .push(desc::field_descriptor!("Visible", "Visible", desc::FieldType::Bool,));
+        cd.fields
+            .push(desc::field_descriptor!("FlipX", "Flip X", desc::FieldType::Bool,));
+        cd.fields
+            .push(desc::field_descriptor!("FlipY", "Flip Y", desc::FieldType::Bool,));
         cd.fields.push(desc::field_descriptor!(
             "UseAssetPivot",
             "Use Asset Pivot",
@@ -297,13 +203,8 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         cd
     };
 
-    let descriptor = NodeComponentDescriptor::with_component_descriptor(
-        SCHEMA_NAME,
-        cd,
-        type_id,
-        deserialize_fn,
-        Vec::new(),
-    );
+    let descriptor =
+        NodeComponentDescriptor::with_component_descriptor(SCHEMA_NAME, cd, type_id, deserialize_fn, Vec::new());
     #[cfg(any(feature = "authoring", test))]
     let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
     registry.register_custom(descriptor);

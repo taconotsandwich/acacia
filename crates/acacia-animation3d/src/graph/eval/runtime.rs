@@ -71,8 +71,7 @@ pub struct GraphRuntimeState {
     #[serde(serialize_with = "crate::state_codec::ordered_map")]
     pub motion_match_inertializers: HashMap<u32, InertializeRuntimeState>,
     #[serde(serialize_with = "crate::state_codec::ordered_map")]
-    pub pending_motion_queries:
-        HashMap<u32, crate::motion_matching::async_query::MotionMatchRequest>,
+    pub pending_motion_queries: HashMap<u32, crate::motion_matching::async_query::MotionMatchRequest>,
     #[serde(serialize_with = "crate::state_codec::ordered_map")]
     pub channel_fade_poses: HashMap<u32, PoseBuffer>,
     #[serde(serialize_with = "crate::state_codec::ordered_map")]
@@ -118,9 +117,7 @@ impl GraphRuntimeState {
                 // The query in flight, if any, is never applied.
                 self.pending_motion_queries.remove(state_offset);
             }
-            GraphNode::PlaybackChannel {
-                id, state_offset, ..
-            } => {
+            GraphNode::PlaybackChannel { id, state_offset, .. } => {
                 self.channel_fade_poses.remove(state_offset);
                 self.channel_fade_deltas.remove(state_offset);
                 if let Some(channel) = self.playback_channels.get_mut(id) {

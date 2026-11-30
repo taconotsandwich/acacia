@@ -28,12 +28,7 @@ macro_rules! enum_field {
         field(
             $name,
             $display_name,
-            desc::enum_field_type!(
-                $variants
-                    .iter()
-                    .map(|variant| variant.to_string())
-                    .collect()
-            ),
+            desc::enum_field_type!($variants.iter().map(|variant| variant.to_string()).collect()),
         )
     };
 }
@@ -50,19 +45,14 @@ pub struct ParticleSystemDescriptor {
     pub dimension: desc::ComponentDimension,
 }
 
-pub fn register_particle_system_descriptor<C>(
-    registry: &mut NodeComponentRegistry,
-    system: &ParticleSystemDescriptor,
-) where
+pub fn register_particle_system_descriptor<C>(registry: &mut NodeComponentRegistry, system: &ParticleSystemDescriptor)
+where
     C: ParticleSystemComponent + Default + serde::Serialize + serde::de::DeserializeOwned,
 {
     if registry.get_by_name(system.name).is_some() {
         return;
     }
-    registry.register_with_default_component_descriptor::<C>(
-        system.name,
-        vfx_descriptor(system, emitter_fields()),
-    );
+    registry.register_with_default_component_descriptor::<C>(system.name, vfx_descriptor(system, emitter_fields()));
 }
 
 /// Authored (serde-visible) fields shared by every particle system. These
@@ -78,11 +68,7 @@ fn emitter_fields() -> Vec<desc::FieldDescriptor> {
         field("auto_play", "Auto Play", desc::FieldType::Bool),
         field("simulation_speed", "Simulation Speed", desc::FieldType::F32),
         field("sorting_order", "Sorting Order", desc::FieldType::I32),
-        enum_field!(
-            "finished_action",
-            "Finished Action",
-            &["None", "Disable", "Destroy"]
-        ),
+        enum_field!("finished_action", "Finished Action", &["None", "Disable", "Destroy"]),
         field(
             "parameters",
             "Parameters",
@@ -90,11 +76,7 @@ fn emitter_fields() -> Vec<desc::FieldDescriptor> {
                 element: Box::new(desc::FieldType::Table {
                     fields: vec![
                         field("name", "Name", desc::FieldType::String),
-                        enum_field!(
-                            "type",
-                            "Type",
-                            &["Float", "Int", "Bool", "Vec2", "Vec3", "Color"]
-                        ),
+                        enum_field!("type", "Type", &["Float", "Int", "Bool", "Vec2", "Vec3", "Color"]),
                         field("value", "Value", desc::FieldType::Vec4),
                     ],
                 }),
@@ -103,10 +85,7 @@ fn emitter_fields() -> Vec<desc::FieldDescriptor> {
     ]
 }
 
-fn vfx_descriptor(
-    system: &ParticleSystemDescriptor,
-    fields: Vec<desc::FieldDescriptor>,
-) -> desc::ComponentDescriptor {
+fn vfx_descriptor(system: &ParticleSystemDescriptor, fields: Vec<desc::FieldDescriptor>) -> desc::ComponentDescriptor {
     // A particle system spawns into world space, so it requires a node of
     // its dimension. Its editor name is its type name.
     let mut descriptor = desc::component_descriptor!(
@@ -122,18 +101,10 @@ fn vfx_descriptor(
     descriptor.in_group(desc::DescriptorKey::new(system.group).unwrap())
 }
 
-fn field(
-    name: &'static str,
-    _display_name: &'static str,
-    ty: desc::FieldType,
-) -> desc::FieldDescriptor {
+fn field(name: &'static str, _display_name: &'static str, ty: desc::FieldType) -> desc::FieldDescriptor {
     desc::field_descriptor!(name, _display_name, ty)
 }
 
 fn asset_ref_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
-    field(
-        name,
-        display_name,
-        desc::FieldType::AssetRef { asset_type: None },
-    )
+    field(name, display_name, desc::FieldType::AssetRef { asset_type: None })
 }

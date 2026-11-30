@@ -3,9 +3,8 @@ use std::collections::HashMap;
 use acacia_ui_layout::LayoutResult;
 use acacia_ui_style::{FontSizeFit, TextAlign, TextOverflow};
 use acacia_ui_text::{
-    BreakPolicy, FontSystem, InlineFragment, InlinePreparation, LineBreaks, LineOverflow,
-    PreparedText, ShapedGlyph, ShapedLine, ShapedText, ShapingSpan, TextShaper, decoration,
-    fitted_size, prepare_inline_fragments,
+    BreakPolicy, FontSystem, InlineFragment, InlinePreparation, LineBreaks, LineOverflow, PreparedText, ShapedGlyph,
+    ShapedLine, ShapedText, ShapingSpan, TextShaper, decoration, fitted_size, prepare_inline_fragments,
 };
 
 use crate::mounted::MountedUiInstance;
@@ -115,15 +114,7 @@ pub(super) fn format_context(
     if fits(&whole) || root_style.text_overflow == TextOverflow::Clip {
         return whole;
     }
-    format_scaled(
-        state,
-        root,
-        width,
-        items,
-        size / font_size,
-        true,
-        font_system,
-    )
+    format_scaled(state, root, width, items, size / font_size, true, font_system)
 }
 
 fn format_scaled(
@@ -141,11 +132,7 @@ fn format_scaled(
         state,
         root,
         width,
-        breaks: BreakPolicy::resolve(
-            root_style.white_space,
-            root_style.overflow_wrap,
-            root_style.word_break,
-        ),
+        breaks: BreakPolicy::resolve(root_style.white_space, root_style.overflow_wrap, root_style.word_break),
         default_line_height,
         scale,
         elide,
@@ -181,9 +168,7 @@ fn format_scaled(
 
 impl Formatter<'_> {
     fn place_box(&mut self, node: u32, [width, height]: [f32; 2]) {
-        if self.current_line().width > 0.0
-            && width > (self.width - self.current_line().width).max(0.0)
-        {
+        if self.current_line().width > 0.0 && width > (self.width - self.current_line().width).max(0.0) {
             self.start_line();
         }
         let line = self.lines.len() - 1;
@@ -194,12 +179,7 @@ impl Formatter<'_> {
         self.boxes.push(PlacedBox {
             node,
             line,
-            rect: LayoutResult {
-                x,
-                y,
-                width,
-                height,
-            },
+            rect: LayoutResult { x, y, width, height },
         });
     }
 
@@ -270,12 +250,7 @@ impl Formatter<'_> {
         }
     }
 
-    fn shape_items(
-        &self,
-        items: &[InlineItem],
-        width: f32,
-        font_system: &mut FontSystem,
-    ) -> ShapedText {
+    fn shape_items(&self, items: &[InlineItem], width: f32, font_system: &mut FontSystem) -> ShapedText {
         #[cfg(any(test, feature = "test-support"))]
         for item in items {
             if let InlineItem::Text { node, .. } = item {
@@ -295,8 +270,7 @@ impl Formatter<'_> {
                 let font_size = style.font_size * self.scale;
                 Some(ShapingSpan {
                     text,
-                    family: (style.font_family != "sans-serif")
-                        .then_some(style.font_family.as_str()),
+                    family: (style.font_family != "sans-serif").then_some(style.font_family.as_str()),
                     font_size,
                     line_height: style.line_height.resolve(font_size),
                     weight: style.font_weight,
@@ -309,11 +283,7 @@ impl Formatter<'_> {
             .collect();
         let root_style = self.state.style(self.root);
         let root_size = root_style.font_size * self.scale;
-        let mut shaper = TextShaper::new(
-            font_system,
-            root_size,
-            root_style.line_height.resolve(root_size),
-        );
+        let mut shaper = TextShaper::new(font_system, root_size, root_style.line_height.resolve(root_size));
         let overflow = self.line_overflow(width);
         let width = if self.breaks.breaks == LineBreaks::None {
             f32::INFINITY
@@ -336,9 +306,7 @@ impl Formatter<'_> {
     /// states it for the whole context.
     fn line_overflow(&self, width: f32) -> LineOverflow {
         match self.state.style(self.root).text_overflow {
-            TextOverflow::Ellipsis if self.elide => LineOverflow::Ellipsis {
-                width: width.max(0.0),
-            },
+            TextOverflow::Ellipsis if self.elide => LineOverflow::Ellipsis { width: width.max(0.0) },
             _ => LineOverflow::Clip,
         }
     }
@@ -361,19 +329,11 @@ impl Formatter<'_> {
                 TextAlign::Right => remaining,
                 TextAlign::Left | TextAlign::Justify => 0.0,
             };
-            for glyph in self
-                .glyphs
-                .iter_mut()
-                .filter(|glyph| glyph.line == line_index)
-            {
+            for glyph in self.glyphs.iter_mut().filter(|glyph| glyph.line == line_index) {
                 glyph.glyph.layout_x += offset;
                 glyph.glyph.x += offset;
             }
-            for placed in self
-                .boxes
-                .iter_mut()
-                .filter(|placed| placed.line == line_index)
-            {
+            for placed in self.boxes.iter_mut().filter(|placed| placed.line == line_index) {
                 placed.rect.x += offset;
                 placed.rect.y = line.y + (line.height - placed.rect.height).max(0.0);
             }
@@ -437,9 +397,7 @@ impl Formatter<'_> {
         }
         let mut per_node: HashMap<u32, Vec<(usize, ShapedLine)>> = HashMap::new();
         for ((node, line), mut shape_line) in shape_lines {
-            shape_line
-                .glyphs
-                .sort_by(|left, right| left.x.total_cmp(&right.x));
+            shape_line.glyphs.sort_by(|left, right| left.x.total_cmp(&right.x));
             let line_box = self.lines[line];
             per_node.entry(node).or_default().push((
                 line,
@@ -447,11 +405,7 @@ impl Formatter<'_> {
                     // The rules go where the glyphs ended up: this context
                     // moved them onto its own lines and aligned them, so the
                     // ones the shaper placed no longer describe this line.
-                    decorations: decoration::line_runs(
-                        &shape_line.glyphs,
-                        shape_line.baseline,
-                        font_system,
-                    ),
+                    decorations: decoration::line_runs(&shape_line.glyphs, shape_line.baseline, font_system),
                     glyphs: shape_line.glyphs,
                     source_line: shape_line.source_line,
                     rtl: shape_line.rtl,
@@ -510,20 +464,14 @@ impl Formatter<'_> {
     }
 
     fn current_line_mut(&mut self) -> &mut LineBox {
-        self.lines
-            .last_mut()
-            .expect("formatter always owns one line")
+        self.lines.last_mut().expect("formatter always owns one line")
     }
 }
 
 /// Replace each text item's prepared form with the collapsed text the shaper
 /// sees, keeping every prepared byte mapped to the authored bytes of its own
 /// node so selection and caret positions stay expressible in source offsets.
-fn prepare_text_items(
-    state: &MountedUiInstance,
-    items: &mut [InlineItem],
-    options: InlinePreparation,
-) {
+fn prepare_text_items(state: &MountedUiInstance, items: &mut [InlineItem], options: InlinePreparation) {
     let prepared = {
         let fragments: Vec<InlineFragment<'_>> = items
             .iter()

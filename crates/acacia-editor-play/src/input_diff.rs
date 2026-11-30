@@ -68,9 +68,7 @@ impl PlayInputTracker {
             }
             let entries: Vec<_> = retained
                 .into_iter()
-                .filter(|entry| {
-                    entry.sequence > self.trace_cursors.get(&entry.user).copied().unwrap_or(0)
-                })
+                .filter(|entry| entry.sequence > self.trace_cursors.get(&entry.user).copied().unwrap_or(0))
                 .collect();
             for entry in &entries {
                 let cursor = self.trace_cursors.entry(entry.user).or_default();

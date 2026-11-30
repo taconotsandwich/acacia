@@ -58,10 +58,7 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
     let initial_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
 
     let label = vec![1, 0, 0, 0, b'x'];
-    let patched = exchange(
-        &mut fixture.world,
-        patch_packet(fixture.owner_a, 1, 3, 1, &label, 540),
-    );
+    let patched = exchange(&mut fixture.world, patch_packet(fixture.owner_a, 1, 3, 1, &label, 540));
     assert_eq!(patched.header().status, PacketStatus::Ok);
     assert_eq!(patched.header().used_bytes, 160);
     let revision = patched
@@ -69,13 +66,8 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
         .unwrap()[0];
     assert_eq!(revision.owner_revision, 2);
     assert_eq!(revision.fixed_revision, 1);
-    assert_eq!(
-        (revision.patch_results_offset, revision.patch_result_count),
-        (144, 1)
-    );
-    let result = patched
-        .records::<PatchResult>(144, 1, "script patch result")
-        .unwrap()[0];
+    assert_eq!((revision.patch_results_offset, revision.patch_result_count), (144, 1));
+    let result = patched.records::<PatchResult>(144, 1, "script patch result").unwrap()[0];
     assert_eq!(result.field_id, 3);
     assert_eq!(result.field_revision, 2);
     let mut expected_result = [0; 16];
@@ -102,10 +94,7 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
         }]
     );
 
-    let no_op = exchange(
-        &mut fixture.world,
-        patch_packet(fixture.owner_a, 2, 3, 2, &label, 541),
-    );
+    let no_op = exchange(&mut fixture.world, patch_packet(fixture.owner_a, 2, 3, 2, &label, 541));
     let no_op_revision = no_op
         .records::<OwnerRevisionRecord>(64, 1, "no-op patch revision")
         .unwrap()[0];
@@ -129,20 +118,14 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
             .bytes,
         label
     );
-    assert_eq!(
-        fixture.world.resource::<ScriptStorageEpoch>().get(),
-        changed_epoch
-    );
+    assert_eq!(fixture.world.resource::<ScriptStorageEpoch>().get(), changed_epoch);
 
     let rid_rejected = exchange(
         &mut fixture.world,
         patch_packet(fixture.owner_a, 2, 2, 1, &0u64.to_le_bytes(), 543),
     );
     assert_eq!(rid_rejected.header().status, PacketStatus::InvalidPacket);
-    assert_eq!(
-        fixture.world.resource::<ScriptStorageEpoch>().get(),
-        changed_epoch
-    );
+    assert_eq!(fixture.world.resource::<ScriptStorageEpoch>().get(), changed_epoch);
     assert!(drain_mutations(&mut fixture.world).is_empty());
 
     let reference_graph = fixture
@@ -210,10 +193,7 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
 
     let mut values = 1i32.to_le_bytes().to_vec();
     values.extend_from_slice(&7i32.to_le_bytes());
-    let collection = exchange(
-        &mut fixture.world,
-        patch_packet(fixture.owner_a, 2, 4, 1, &values, 546),
-    );
+    let collection = exchange(&mut fixture.world, patch_packet(fixture.owner_a, 2, 4, 1, &values, 546));
     assert_eq!(collection.header().status, PacketStatus::Ok);
     assert_eq!(
         drain_mutations(&mut fixture.world).fields,
@@ -241,12 +221,9 @@ fn mutations_for_two_script_types_on_one_entity_remain_isolated() {
         PacketStatus::Ok
     );
     assert_eq!(
-        exchange(
-            &mut fixture.world,
-            patch_packet(owner_b, 1, 3, 1, &second_label, 548)
-        )
-        .header()
-        .status,
+        exchange(&mut fixture.world, patch_packet(owner_b, 1, 3, 1, &second_label, 548))
+            .header()
+            .status,
         PacketStatus::Ok
     );
 

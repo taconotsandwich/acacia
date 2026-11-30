@@ -15,9 +15,7 @@ fn sustain_sostenuto_all_notes_off_and_all_sound_off_have_distinct_lifetimes() {
     close(value.sample(0, 1.0)[0], 1.0);
     value.message(&[0xb0, 64, 0]);
     close(value.sample(0, 1.0)[0], 0.0);
-    value.message(&[
-        0x90, 60, 127, 0xb0, 66, 127, 0x80, 60, 0, 0x90, 61, 127, 0x80, 61, 0,
-    ]);
+    value.message(&[0x90, 60, 127, 0xb0, 66, 127, 0x80, 60, 0, 0x90, 61, 127, 0x80, 61, 0]);
     assert_eq!(value.engine.active(), 1);
     value.message(&[0xb0, 64, 127, 0xb0, 66, 0]);
     assert_eq!(value.engine.active(), 1);
@@ -30,27 +28,17 @@ fn sustain_sostenuto_all_notes_off_and_all_sound_off_have_distinct_lifetimes() {
 fn controller_reset_keeps_volume_pan_and_program_but_releases_sustained_notes() {
     let mut value = sampler(MidiArticulation::default());
     value.message(&[
-        0x90, 60, 127, 0xb0, 7, 72, 0xb0, 10, 40, 0xb0, 11, 10, 0xb0, 64, 127, 0x80, 60, 0, 0xb0,
-        0, 2, 0xc0, 7, 0xb0, 1, 100, 0xe0, 127, 127,
+        0x90, 60, 127, 0xb0, 7, 72, 0xb0, 10, 40, 0xb0, 11, 10, 0xb0, 64, 127, 0x80, 60, 0, 0xb0, 0, 2, 0xc0, 7, 0xb0,
+        1, 100, 0xe0, 127, 127,
     ]);
     value.message(&[0xb0, 121, 0]);
     let channel = value.engine.channels[0];
     assert_eq!(
-        (
-            channel.volume,
-            channel.pan,
-            channel.expression,
-            channel.modulation
-        ),
+        (channel.volume, channel.pan, channel.expression, channel.modulation),
         (72, 40, 127, 0)
     );
     assert_eq!(
-        (
-            channel.bank,
-            channel.program,
-            channel.pitch_bend,
-            channel.rpn
-        ),
+        (channel.bank, channel.program, channel.pitch_bend, channel.rpn),
         (256, 7, 8192, 16383)
     );
     assert!(!channel.sustain);
@@ -109,9 +97,7 @@ fn bank_select_waits_for_program_change_and_coarse_tuning_selects_regions_before
     .unwrap();
     value.message(&[0xb0, 0, 1, 0xb0, 32, 2, 0x90, 60, 127]);
     assert_eq!(value.engine.slots[0].note.as_ref().unwrap().instrument, 0);
-    value.message(&[
-        0xc0, 3, 0xb0, 101, 0, 0xb0, 100, 2, 0xb0, 6, 76, 0x90, 60, 127,
-    ]);
+    value.message(&[0xc0, 3, 0xb0, 101, 0, 0xb0, 100, 2, 0xb0, 6, 76, 0x90, 60, 127]);
     let note = value
         .engine
         .slots

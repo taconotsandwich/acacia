@@ -18,17 +18,21 @@ fn hierarchy_notifications_track_structure_and_names_without_transform_edits() {
     session.borrow_mut().rename_node(&node, "Renamed");
     events.deliver(&session);
     let heard = code.take();
-    assert!(heard.iter().any(
-        |event| serde_json::from_str::<serde_json::Value>(event).unwrap()["kind"]
-            == "hierarchyChanged"
-    ));
+    assert!(
+        heard
+            .iter()
+            .any(|event| serde_json::from_str::<serde_json::Value>(event).unwrap()["kind"] == "hierarchyChanged")
+    );
     session
         .borrow_mut()
         .set_node_transform(&node, [1.0, 2.0, 3.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
     events.deliver(&session);
-    assert!(!code.take().iter().any(|event| {
-        serde_json::from_str::<serde_json::Value>(event).unwrap()["kind"] == "hierarchyChanged"
-    }));
+    assert!(
+        !code
+            .take()
+            .iter()
+            .any(|event| { serde_json::from_str::<serde_json::Value>(event).unwrap()["kind"] == "hierarchyChanged" })
+    );
     events.deliver(&session);
     assert!(code.take().is_empty());
 }
@@ -87,17 +91,9 @@ fn changes_are_told_in_order_and_only_to_connected_code() {
         .collect();
     assert_eq!(
         kinds,
-        [
-            "worldChanged",
-            "hierarchyChanged",
-            "selectionChanged",
-            "undoChanged"
-        ]
+        ["worldChanged", "hierarchyChanged", "selectionChanged", "undoChanged"]
     );
-    assert!(
-        heard[0].contains("assets/worlds/second.acacia"),
-        "{heard:?}"
-    );
+    assert!(heard[0].contains("assets/worlds/second.acacia"), "{heard:?}");
 
     events.disconnect();
     session.borrow_mut().create_node();
@@ -203,10 +199,7 @@ fn menu_state_is_read_on_connect_after_any_change_and_after_a_command() {
 }
 
 fn web_build() -> PlayerBuild {
-    PlayerBuild::new(
-        acacia_engine_packages::platform_build_target("web").unwrap(),
-        "release",
-    )
+    PlayerBuild::new(acacia_engine_packages::platform_build_target("web").unwrap(), "release")
 }
 
 fn failed_web_build() -> PlayerBuildReport {
@@ -253,10 +246,7 @@ fn preprocess_fails_with_the_first_processor_that_threw() {
         })
     );
 
-    events.connect(
-        Rc::new(Recorder::with_failures(&session, true)),
-        &session.borrow(),
-    );
+    events.connect(Rc::new(Recorder::with_failures(&session, true)), &session.borrow());
     assert_eq!(
         events.preprocess_build(&web_build()),
         Err("Build preprocessors could not run: the session is gone".into())
@@ -299,10 +289,7 @@ fn build_events_follow_the_observed_changes() {
         ]
     );
     let build = web_build().to_json();
-    assert_eq!(
-        heard[4],
-        serde_json::json!({ "kind": "buildStarted", "build": build })
-    );
+    assert_eq!(heard[4], serde_json::json!({ "kind": "buildStarted", "build": build }));
     assert_eq!(
         heard[5],
         serde_json::json!({
@@ -334,10 +321,7 @@ fn postprocessor_failures_reach_the_console_and_the_build_still_finishes() {
     let finished: serde_json::Value = serde_json::from_str(code.take().last().unwrap()).unwrap();
     assert_eq!(finished["kind"], "buildFinished");
 
-    events.connect(
-        Rc::new(Recorder::with_failures(&session, true)),
-        &session.borrow(),
-    );
+    events.connect(Rc::new(Recorder::with_failures(&session, true)), &session.borrow());
     events.postprocess_build(failed_web_build(), &session);
     assert_eq!(
         build_console(&session).last().unwrap(),
@@ -385,10 +369,7 @@ fn asset_postprocessor_failures_reach_the_console_and_the_change_is_still_told()
         &EditorEvent::AssetsChanged(changes.clone()).to_json()
     );
 
-    events.connect(
-        Rc::new(Recorder::with_failures(&session, true)),
-        &session.borrow(),
-    );
+    events.connect(Rc::new(Recorder::with_failures(&session, true)), &session.borrow());
     events.postprocess_assets(changes, &session);
     assert_eq!(
         asset_console(&session).last().unwrap(),

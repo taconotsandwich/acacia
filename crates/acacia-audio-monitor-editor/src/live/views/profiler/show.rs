@@ -4,8 +4,7 @@
 use std::fmt::Write;
 
 use acacia_audio::{
-    AudioBusInspection, AudioDiagnosticsSnapshot, AudioEffectInspection, AudioInspection,
-    AudioVoiceInspection,
+    AudioBusInspection, AudioDiagnosticsSnapshot, AudioEffectInspection, AudioInspection, AudioVoiceInspection,
 };
 use acacia_audio_mixer_control::control::EffectLoadState;
 
@@ -54,10 +53,7 @@ fn rows(total: usize, what: &str, shown: impl Iterator<Item = String>) -> String
 }
 
 pub fn summary_text(snapshot: &AudioInspection) -> String {
-    let events = snapshot
-        .events
-        .as_ref()
-        .map_or(0, |events| events.instances.len());
+    let events = snapshot.events.as_ref().map_or(0, |events| events.instances.len());
     format!(
         "{} voices, {events} events, {} buses at {} Hz. {}Played {:.2} s. Master {:.2}. Output latency {} frames.",
         snapshot.voices.len(),
@@ -108,18 +104,10 @@ pub fn memory_text(snapshot: &AudioInspection) -> String {
 
 /// What one voice's effects cost it, on average, per block.
 fn voice_cost(voice: &AudioVoiceInspection) -> u64 {
-    voice
-        .effects
-        .iter()
-        .map(|effect| effect.cost.avg_micros)
-        .sum()
+    voice.effects.iter().map(|effect| effect.cost.avg_micros).sum()
 }
 
-pub fn voice_row(
-    snapshot: &AudioInspection,
-    voice: &AudioVoiceInspection,
-    budget: Option<f64>,
-) -> String {
+pub fn voice_row(snapshot: &AudioInspection, voice: &AudioVoiceInspection, budget: Option<f64>) -> String {
     let bus = snapshot
         .buses
         .iter()
@@ -146,9 +134,7 @@ pub fn voices_text(snapshot: &AudioInspection, budget: Option<f64>) -> String {
     rows(
         voices.len(),
         "voices",
-        voices
-            .into_iter()
-            .map(|voice| voice_row(snapshot, voice, budget)),
+        voices.into_iter().map(|voice| voice_row(snapshot, voice, budget)),
     )
 }
 
@@ -181,11 +167,7 @@ pub fn events_text(snapshot: &AudioInspection) -> String {
 
 pub fn bus_row(bus: &AudioBusInspection, budget: Option<f64>) -> String {
     let mut flags = String::new();
-    for (on, name) in [
-        (bus.muted, " muted"),
-        (bus.soloed, " soloed"),
-        (bus.paused, " paused"),
-    ] {
+    for (on, name) in [(bus.muted, " muted"), (bus.soloed, " soloed"), (bus.paused, " paused")] {
         if on {
             flags.push_str(name);
         }
@@ -248,9 +230,7 @@ pub fn effects_text(snapshot: &AudioInspection, budget: Option<f64>) -> String {
     rows(
         effects.len(),
         "effects",
-        effects
-            .iter()
-            .map(|(owner, effect)| effect_row(owner, effect, budget)),
+        effects.iter().map(|(owner, effect)| effect_row(owner, effect, budget)),
     )
 }
 

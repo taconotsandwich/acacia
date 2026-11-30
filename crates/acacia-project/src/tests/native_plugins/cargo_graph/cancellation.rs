@@ -14,8 +14,7 @@ fn manifest() -> ProjectManifest {
 #[test]
 fn cancellation_is_checked_before_native_host_probe_or_project_resolution() {
     let missing = Path::new("/a-project-that-does-not-exist");
-    let result =
-        crate::native_plugins::resolve_native_plugins(missing, &manifest(), None, &|| true);
+    let result = crate::native_plugins::resolve_native_plugins(missing, &manifest(), None, &|| true);
     let Err(NativePluginError::Process(error)) = result else {
         panic!("expected typed cancellation");
     };

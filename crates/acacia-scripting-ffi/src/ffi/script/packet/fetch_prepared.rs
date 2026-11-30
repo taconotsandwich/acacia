@@ -6,15 +6,10 @@ use acacia_scripting_core::script_packet::wire::{
 
 use super::decode::{PacketResult, ResponseEncoder};
 use super::transaction::{
-    PreparedTransactionRegistry, digest_to_wire, map_transaction_error, require_active_serial,
-    require_entry_serial,
+    PreparedTransactionRegistry, digest_to_wire, map_transaction_error, require_active_serial, require_entry_serial,
 };
 
-pub(super) fn handle(
-    view: &PacketView<'_>,
-    world: &mut World,
-    capacity: usize,
-) -> PacketResult<Vec<u8>> {
+pub(super) fn handle(view: &PacketView<'_>, world: &mut World, capacity: usize) -> PacketResult<Vec<u8>> {
     view.validate_empty_body()?;
     let active_serial = require_active_serial(world)?;
     let transaction_id = view.header().transaction_id;
@@ -48,12 +43,7 @@ pub(super) fn handle(
                 reason: retirement.reason() as u32,
             })
             .collect::<Vec<_>>();
-        let mut response = ResponseEncoder::new::<PreparedPlanHeader>(
-            view.header(),
-            transaction_id,
-            storage_epoch,
-            1,
-        )?;
+        let mut response = ResponseEncoder::new::<PreparedPlanHeader>(view.header(), transaction_id, storage_epoch, 1)?;
         let (adoptions_offset, adoption_count) = response.append_records(&adoptions)?;
         let (retirements_offset, retirement_count) = response.append_records(&retirements)?;
         response.set_top_record(
@@ -75,9 +65,6 @@ pub(super) fn handle(
         .resource_mut::<PreparedTransactionRegistry>()
         .get_mut(transaction_id)?;
     require_entry_serial(entry, active_serial)?;
-    entry
-        .transaction
-        .mark_fetched()
-        .map_err(map_transaction_error)?;
+    entry.transaction.mark_fetched().map_err(map_transaction_error)?;
     Ok(response)
 }

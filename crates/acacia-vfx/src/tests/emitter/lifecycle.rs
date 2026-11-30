@@ -111,8 +111,7 @@ fn play_while_finishing_emits_again_and_keeps_the_live_particles() {
     assert_eq!(emitter.state(), EmitterState::Playing);
     step(&mut emitter, &effect, 0.25);
     assert_eq!(emitter.particle_count(), 7);
-    let seeds: std::collections::HashSet<u32> =
-        emitter.particles().seeds().iter().copied().collect();
+    let seeds: std::collections::HashSet<u32> = emitter.particles().seeds().iter().copied().collect();
     assert_eq!(seeds.len(), 7, "new particles do not repeat live seeds");
 }
 

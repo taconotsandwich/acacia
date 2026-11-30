@@ -15,10 +15,7 @@ impl Harmonizer {
         HarmonizerState {
             values: self.values,
             channels: self.channels,
-            voices: [
-                self.voices[0].snapshot_state(),
-                self.voices[1].snapshot_state(),
-            ],
+            voices: [self.voices[0].snapshot_state(), self.voices[1].snapshot_state()],
             dry: self.dry.as_ref(),
             elapsed: self.elapsed,
             pristine_unity: self.pristine_unity,

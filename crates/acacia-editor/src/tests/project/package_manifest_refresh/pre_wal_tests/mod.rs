@@ -2,11 +2,7 @@ use super::tests::assert_writer_lease_is_held;
 use super::*;
 
 fn seed_project(project: &Path) -> Sha256Digest {
-    std::fs::write(
-        project.join("acacia.toml"),
-        b"[project]\nname = \"original\"\n",
-    )
-    .expect("write original manifest");
+    std::fs::write(project.join("acacia.toml"), b"[project]\nname = \"original\"\n").expect("write original manifest");
     let mut write = ProjectImportStore::begin_write(project).expect("begin original write");
     write
         .registry_mut()
@@ -34,8 +30,7 @@ fn transform_rejection_does_not_publish_or_strand_the_write_fence() {
     assert!(error.contains("injected manifest transform rejection"));
     assert!(!project.path().join("caches/imports/.write-fence").exists());
     assert!(!journal_directory(project.path()).exists());
-    ProjectImportStore::begin_write(project.path())
-        .expect("transform rejection must release ordinary writers");
+    ProjectImportStore::begin_write(project.path()).expect("transform rejection must release ordinary writers");
 }
 
 #[test]
@@ -54,20 +49,16 @@ fn pre_wal_io_failure_removes_staging_and_clears_the_write_fence() {
     assert!(!staging_directory(project.path()).exists());
     assert!(!journal_directory(project.path()).exists());
     assert!(ProjectImportStore::open(project.path()).is_ok());
-    ProjectImportStore::begin_write(project.path())
-        .expect("pre-WAL failure must release ordinary writers");
+    ProjectImportStore::begin_write(project.path()).expect("pre-WAL failure must release ordinary writers");
 }
 
 #[test]
 fn live_refresh_fence_rejects_external_import_writers() {
     let project = tempfile::tempdir().expect("project");
     let original_head = seed_project(project.path());
-    let original_manifest =
-        std::fs::read(project.path().join("acacia.toml")).expect("original manifest");
-    let refresh = PackageManifestRefresh::begin(project.path(), |_| {
-        Ok(b"[project]\nname = \"candidate\"\n".to_vec())
-    })
-    .expect("begin refresh");
+    let original_manifest = std::fs::read(project.path().join("acacia.toml")).expect("original manifest");
+    let refresh = PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\nname = \"candidate\"\n".to_vec()))
+        .expect("begin refresh");
     refresh.publish_candidate().expect("publish candidate");
 
     drop(assert_writer_lease_is_held(project.path()));
@@ -91,12 +82,9 @@ fn live_refresh_fence_rejects_external_import_writers() {
 fn live_refresh_fence_rejects_external_store_reads_during_the_candidate_manifest_window() {
     let project = tempfile::tempdir().expect("project");
     let original_head = seed_project(project.path());
-    let original_manifest =
-        std::fs::read(project.path().join("acacia.toml")).expect("original manifest");
-    let refresh = PackageManifestRefresh::begin(project.path(), |_| {
-        Ok(b"[project]\nname = \"candidate\"\n".to_vec())
-    })
-    .expect("begin refresh");
+    let original_manifest = std::fs::read(project.path().join("acacia.toml")).expect("original manifest");
+    let refresh = PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\nname = \"candidate\"\n".to_vec()))
+        .expect("begin refresh");
     refresh.publish_candidate().expect("publish candidate");
 
     assert_eq!(

@@ -21,19 +21,12 @@ pub(crate) fn fixed_i32_field_map_entry(name: &str, field_name: &str) -> FieldBl
     .expect("seal transactional registration fixture")
 }
 
-pub(crate) fn load_staged_registration_set(
-    entries: &[FieldBlobEntry],
-    names: &[&str],
-) -> StatusCode {
+pub(crate) fn load_staged_registration_set(entries: &[FieldBlobEntry], names: &[&str]) -> StatusCode {
     assert_eq!(entries.len(), names.len());
     assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
     for (entry, name) in entries.iter().zip(names) {
         assert_eq!(
-            register_type_with_metadata(
-                FfiScriptTypeId(entry.type_id),
-                name,
-                entry.layout_fingerprint,
-            ),
+            register_type_with_metadata(FfiScriptTypeId(entry.type_id), name, entry.layout_fingerprint,),
             StatusCode::Ok
         );
     }
@@ -58,12 +51,7 @@ pub(crate) fn insert_registration_test_script(
     let slot = ScriptSlot::new(GCHandle(gc_handle), entity_bits, CallbackMask::NONE);
     world
         .resource_mut::<ManagedScriptStore>()
-        .insert(
-            entity,
-            type_id,
-            ManagedScriptEntry::new(slot, vec![0; 4]),
-            4,
-        )
+        .insert(entity, type_id, ManagedScriptEntry::new(slot, vec![0; 4]), 4)
         .expect("registration test script storage");
     acacia_scripting_core::managed_component::attach(world, entity, type_id, true);
     entity

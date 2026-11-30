@@ -44,14 +44,10 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
         .find(|output| output.type_name == "acacia.animation3d.skeleton")
         .expect("synthetic animation skeleton");
     let skeleton: Skeleton =
-        acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap())
-            .unwrap();
+        acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap()).unwrap();
     assert_eq!(skeleton.bone_count, 1);
     assert_eq!(skeleton.bone_names, vec!["AnimatedNode"]);
-    assert_eq!(
-        skeleton.rest_pose[0].translation.to_array(),
-        [1.0, 2.0, 3.0]
-    );
+    assert_eq!(skeleton.rest_pose[0].translation.to_array(), [1.0, 2.0, 3.0]);
     assert_eq!(skeleton.rest_pose[0].scale.to_array(), [2.0, 3.0, 4.0]);
 
     let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(
@@ -60,11 +56,7 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
     .unwrap();
     assert_eq!(clip.tracks.resident().unwrap().bones.len(), 1);
     assert_eq!(clip.tracks.resident().unwrap().bones[0].bone_index, 0);
-    assert!(
-        clip.tracks.resident().unwrap().bones[0]
-            .rotations
-            .is_empty()
-    );
+    assert!(clip.tracks.resident().unwrap().bones[0].rotations.is_empty());
     assert!(clip.tracks.resident().unwrap().bones[0].scales.is_empty());
 
     let file = node_file(by_subasset(&imported.result, "node.acacia"));
@@ -84,16 +76,11 @@ fn animated_scene_root_retains_nondefault_import_scale() {
     let source = tempfile::tempdir().unwrap();
     let path = source.path().join("scaled.glb");
     fs::write(&path, unskinned_translation_glb()).unwrap();
-    let mut values = acacia_model_import::model_import_settings_schema(
-        acacia_gltf::model_import_capabilities(true),
-    )
-    .defaults()
-    .values()
-    .clone();
-    values.insert(
-        "scale".to_string(),
-        acacia_asset::ImporterSettingValue::Float(2.5),
-    );
+    let mut values = acacia_model_import::model_import_settings_schema(acacia_gltf::model_import_capabilities(true))
+        .defaults()
+        .values()
+        .clone();
+    values.insert("scale".to_string(), acacia_asset::ImporterSettingValue::Float(2.5));
     let settings = acacia_asset::ImporterSettings::new(values).unwrap();
 
     let imported = import_path_with_settings(&path, settings).unwrap();
@@ -102,12 +89,7 @@ fn animated_scene_root_retains_nondefault_import_scale() {
     let transform = animated.transform_3d.as_ref().unwrap();
     assert_eq!(transform.position, [2.5, 5.0, 7.5]);
     assert_eq!(transform.scale, [5.0, 7.5, 10.0]);
-    assert!(
-        animated
-            .components
-            .values()
-            .any(|value| contains_float(value, 2.5))
-    );
+    assert!(animated.components.values().any(|value| contains_float(value, 2.5)));
 }
 
 #[test]
@@ -123,8 +105,7 @@ fn animated_non_joint_ancestor_precedes_and_parents_skin_joint() {
         .find(|output| output.type_name == "acacia.animation3d.skeleton")
         .unwrap();
     let skeleton: Skeleton =
-        acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap())
-            .unwrap();
+        acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap()).unwrap();
     assert_eq!(skeleton.bone_names, vec!["Armature", "Pivot", "Joint"]);
     assert_eq!(skeleton.parent_indices, vec![-1, 0, 1]);
     assert!(skeleton.validate_parent_ordering());
@@ -143,8 +124,7 @@ fn out_of_scene_child_first_skin_keeps_parent_ordering() {
         .find(|output| output.type_name == "acacia.animation3d.skeleton")
         .unwrap();
     let skeleton: Skeleton =
-        acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap())
-            .unwrap();
+        acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap()).unwrap();
     assert_eq!(skeleton.bone_names, vec!["Parent", "Child"]);
     assert_eq!(skeleton.parent_indices, vec![-1, 0]);
     assert!(skeleton.validate_parent_ordering());
@@ -153,8 +133,7 @@ fn out_of_scene_child_first_skin_keeps_parent_ordering() {
 #[test]
 #[cfg(not(feature = "animation"))]
 fn skinned_import_omits_animation_assets() {
-    let imported =
-        import_path(&fixtures_dir().join("SimpleSkinEmbedded.gltf")).expect("SimpleSkin import");
+    let imported = import_path(&fixtures_dir().join("SimpleSkinEmbedded.gltf")).expect("SimpleSkin import");
     assert!(imported.result.outputs.iter().all(|output| !matches!(
         output.type_name.as_str(),
         "acacia.animation3d.skeleton"
@@ -170,8 +149,7 @@ fn cc0_fixtures_all_import() {
     let dir = fixtures_dir();
     for name in ["BoxVertexColors.glb", "SimpleSkinEmbedded.gltf"] {
         let path = dir.join(name);
-        let imported = import_path(&path)
-            .unwrap_or_else(|err| panic!("fixture {name} failed to import: {err:?}"));
+        let imported = import_path(&path).unwrap_or_else(|err| panic!("fixture {name} failed to import: {err:?}"));
         assert!(
             !imported.result.outputs.is_empty(),
             "fixture {name} produced no outputs"
@@ -190,10 +168,7 @@ fn stage_external_gltf() -> (TempDir, PathBuf, PathBuf, PathBuf) {
     push_indices(&mut bin, &[0, 1, 2]);
     pad_to_four(&mut bin);
     let pos_off = bin.len();
-    push_positions(
-        &mut bin,
-        &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-    );
+    push_positions(&mut bin, &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]);
     let uv_off = bin.len();
     for uv in [[0.0f32, 0.0], [1.0, 0.0], [0.0, 1.0]] {
         for component in uv {
@@ -247,10 +222,7 @@ fn external_buffer_and_image_are_tracked_by_analysis() {
     let analysis = GltfImporter
         .analyze(&analyze_request(
             &gltf,
-            acacia_model_import::model_import_settings_schema(
-                acacia_gltf::model_import_capabilities(true),
-            )
-            .defaults(),
+            acacia_model_import::model_import_settings_schema(acacia_gltf::model_import_capabilities(true)).defaults(),
         ))
         .expect("analyze external-file glTF");
     let mut registered = analysis.source_inputs().to_vec();
@@ -267,10 +239,7 @@ fn external_buffer_and_image_are_tracked_by_analysis() {
     let asset_root = gltf.parent().unwrap().canonicalize().unwrap();
     let mut declared = acacia_gltf::gltf_model_input_files(&gltf, &asset_root).unwrap();
     declared.sort();
-    assert_eq!(
-        declared, registered,
-        "analyze must equal the set import registers"
-    );
+    assert_eq!(declared, registered, "analyze must equal the set import registers");
 }
 
 /// Set `ACACIA_TEST_GLTF` to a real `.gltf`/`.glb` path to exercise the importer
@@ -278,8 +247,8 @@ fn external_buffer_and_image_are_tracked_by_analysis() {
 #[test]
 #[ignore = "requires an external production glTF fixture in ACACIA_TEST_GLTF"]
 fn real_file_smoke_test() {
-    let path = std::env::var("ACACIA_TEST_GLTF")
-        .expect("ACACIA_TEST_GLTF must name an external production glTF fixture");
+    let path =
+        std::env::var("ACACIA_TEST_GLTF").expect("ACACIA_TEST_GLTF must name an external production glTF fixture");
     let imported = import_path(Path::new(&path)).expect("real glTF import should succeed");
     assert!(!imported.result.outputs.is_empty());
 }
@@ -335,25 +304,14 @@ mod mesh_feature {
         let path = source.path().join("triangle.glb");
         fs::write(&path, triangle_glb()).unwrap();
         let plain = import_path(&path).unwrap();
-        assert!(
-            decode_mesh(mesh_outputs(&plain.result)[0])
-                .lightmap_uvs()
-                .is_none()
-        );
-        let mut values = acacia_model_import::model_import_settings_schema(
-            acacia_gltf::model_import_capabilities(true),
-        )
-        .defaults()
-        .values()
-        .clone();
-        values.insert(
-            "generate_lightmap_uvs".into(),
-            ImporterSettingValue::Boolean(true),
-        );
-        values.insert(
-            "lightmap_uv_resolution".into(),
-            ImporterSettingValue::Integer(128),
-        );
+        assert!(decode_mesh(mesh_outputs(&plain.result)[0]).lightmap_uvs().is_none());
+        let mut values =
+            acacia_model_import::model_import_settings_schema(acacia_gltf::model_import_capabilities(true))
+                .defaults()
+                .values()
+                .clone();
+        values.insert("generate_lightmap_uvs".into(), ImporterSettingValue::Boolean(true));
+        values.insert("lightmap_uv_resolution".into(), ImporterSettingValue::Integer(128));
         let settings = ImporterSettings::new(values).unwrap();
         let first = import_path_with_settings(&path, settings.clone()).unwrap();
         let second = import_path_with_settings(&path, settings).unwrap();
@@ -361,11 +319,7 @@ mod mesh_feature {
         let mesh = decode_mesh(output);
         let uv = mesh.lightmap_uvs().expect("generated lightmap UV set");
         assert_eq!(uv.len(), mesh.vertex_count());
-        assert!(
-            uv.iter()
-                .flatten()
-                .all(|v| v.is_finite() && (0.0..=1.0).contains(v))
-        );
+        assert!(uv.iter().flatten().all(|v| v.is_finite() && (0.0..=1.0).contains(v)));
         assert_eq!(
             fs::read(&output.output_path).unwrap(),
             fs::read(&mesh_outputs(&second.result)[0].output_path).unwrap()
@@ -384,8 +338,7 @@ mod mesh_feature {
 
     #[test]
     fn box_vertex_colors_decodes_with_colors() {
-        let imported = import_path(&fixtures_dir().join("BoxVertexColors.glb"))
-            .expect("BoxVertexColors import");
+        let imported = import_path(&fixtures_dir().join("BoxVertexColors.glb")).expect("BoxVertexColors import");
         let meshes = mesh_outputs(&imported.result);
         assert_eq!(meshes.len(), 1);
         let mesh = decode_mesh(meshes[0]);
@@ -398,8 +351,7 @@ mod mesh_feature {
     #[test]
     #[cfg(feature = "animation")]
     fn simple_skin_emits_skeleton_and_clip() {
-        let imported = import_path(&fixtures_dir().join("SimpleSkinEmbedded.gltf"))
-            .expect("SimpleSkin import");
+        let imported = import_path(&fixtures_dir().join("SimpleSkinEmbedded.gltf")).expect("SimpleSkin import");
 
         let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(
             &fs::read(&by_subasset(&imported.result, "skeleton.acaciadata").output_path).unwrap(),
@@ -433,8 +385,7 @@ mod mesh_feature {
         // bind the shared joint at different scales (1.0 and 1.1177547). The
         // skeleton can hold only one inverse-bind matrix per bone, so the second
         // skin has to carry a correction away from it.
-        let imported =
-            import_path(&fixtures_dir().join("multi_skin.gltf")).expect("multi-skin import");
+        let imported = import_path(&fixtures_dir().join("multi_skin.gltf")).expect("multi-skin import");
 
         let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(
             &fs::read(&by_subasset(&imported.result, "skeleton.acaciadata").output_path).unwrap(),
@@ -447,10 +398,7 @@ mod mesh_feature {
             .outputs
             .iter()
             .filter(|output| output.type_name == "acacia.animation3d.skin")
-            .map(|output| {
-                acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap())
-                    .unwrap()
-            })
+            .map(|output| acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap()).unwrap())
             .collect();
         assert_eq!(skins.len(), 2, "one skin asset per skinned node");
 
@@ -483,18 +431,14 @@ mod mesh_feature {
     fn a_single_skin_model_stores_no_bind_correction() {
         use acacia_animation3d::Skin;
 
-        let imported = import_path(&fixtures_dir().join("SimpleSkinEmbedded.gltf"))
-            .expect("SimpleSkin import");
+        let imported = import_path(&fixtures_dir().join("SimpleSkinEmbedded.gltf")).expect("SimpleSkin import");
 
         let skins: Vec<Skin> = imported
             .result
             .outputs
             .iter()
             .filter(|output| output.type_name == "acacia.animation3d.skin")
-            .map(|output| {
-                acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap())
-                    .unwrap()
-            })
+            .map(|output| acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap()).unwrap())
             .collect();
         assert!(!skins.is_empty(), "fixture is skinned");
         for skin in &skins {
@@ -518,8 +462,7 @@ mod mesh_feature {
         assert_eq!(skeleton.bone_count, 1);
 
         let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(
-            &fs::read(&by_subasset(&imported.result, "animation/0.acaciadata").output_path)
-                .unwrap(),
+            &fs::read(&by_subasset(&imported.result, "animation/0.acaciadata").output_path).unwrap(),
         )
         .unwrap();
         assert!(clip.tracks.resident().unwrap().bones.is_empty());
@@ -548,8 +491,7 @@ mod mesh_feature {
 
         let imported = import_bytes("two-faces.glb", &same_named_morphs_on_two_nodes_glb());
         let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(
-            &fs::read(&by_subasset(&imported.result, "animation/0.acaciadata").output_path)
-                .unwrap(),
+            &fs::read(&by_subasset(&imported.result, "animation/0.acaciadata").output_path).unwrap(),
         )
         .unwrap();
         assert_eq!(clip.tracks.resident().unwrap().morphs.len(), 2);

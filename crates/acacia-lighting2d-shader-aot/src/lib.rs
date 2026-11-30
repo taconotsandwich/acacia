@@ -14,9 +14,8 @@ pub const SHADER_GROUPS: &[ShaderGroup] = &[ShaderGroup {
 }];
 
 pub fn register(registry: &mut ShaderRegistry) {
-    registry.registries.push((
-        "acacia-lighting2d",
-        acacia_light2d::shader_registry::VARIANT_SETS,
-    ));
+    registry
+        .registries
+        .push(("acacia-lighting2d", acacia_light2d::shader_registry::VARIANT_SETS));
     registry.groups.extend_from_slice(SHADER_GROUPS);
 }

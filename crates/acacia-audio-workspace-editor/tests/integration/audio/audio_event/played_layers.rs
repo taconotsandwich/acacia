@@ -44,8 +44,7 @@ points = [[0.0, 0.0], [1.0, 1.0]]
 type = "single"
 clip = "project://assets/step.wav"
 "#;
-const QUIET_MUSIC: &str =
-    "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Music\"\nid = 1\nvolume_db = -6.0206\n";
+const QUIET_MUSIC: &str = "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Music\"\nid = 1\nvolume_db = -6.0206\n";
 
 /// The footstep event as the window turns it into a nest of the child, under an
 /// override of `gain`, following the parent's `level` and bus.
@@ -74,9 +73,7 @@ fn author_nested() -> String {
     }
     editor.choose_panel("Instrument");
     editor.click("instrument-kind-nested");
-    editor.settle("the kind changes", |editor| {
-        editor.shown("instrument-kind") == "nested"
-    });
+    editor.settle("the kind changes", |editor| editor.shown("instrument-kind") == "nested");
     editor.type_into("nested-event", CHILD_REFERENCE);
     editor.type_into("nested-parameters", "gain=0.5");
     editor.click("nested-inherit-parameters");
@@ -139,17 +136,13 @@ fn a_saved_blend_is_heard_following_the_curve_dragged_in_its_panel() {
     editor.write_outside(EVENT_PATH, LAYERED);
     editor.open_asset(EVENT_PATH);
     editor.choose_panel("Blend");
-    editor.settle("the curve shows the crossfade", |editor| {
-        !line(editor).is_empty()
-    });
+    editor.settle("the curve shows the crossfade", |editor| !line(editor).is_empty());
 
     // The surface is 400 pixels across the parameter's one unit, so this takes
     // the layer's fade in from 0.25 to 0.35.
     let to = drag(&mut editor, "blend-point-1", [40.0, 0.0]);
     pointer(&mut editor, to, false);
-    editor.settle("the release commits", |editor| {
-        label(editor) == "Move Curve Point"
-    });
+    editor.settle("the release commits", |editor| label(editor) == "Move Curve Point");
     let saved = editor.disk(EVENT_PATH);
     editor.stop();
 
@@ -170,10 +163,6 @@ fn a_saved_blend_is_heard_following_the_curve_dragged_in_its_panel() {
         (1.0, 0.0),
     ] {
         stage.events().set_parameter(id, "mix", mix).unwrap();
-        assert_level(
-            stage.rest(2_048),
-            BED + LAYER * gain,
-            &format!("the layers at {mix}"),
-        );
+        assert_level(stage.rest(2_048), BED + LAYER * gain, &format!("the layers at {mix}"));
     }
 }

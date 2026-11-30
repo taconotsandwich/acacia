@@ -1,6 +1,4 @@
-use acacia_audio_effects::{
-    dsp::DspEffect, dsp::DspEffectKind, dsp::DspParam, dsp::DspSidechain, dsp::DspValue,
-};
+use acacia_audio_effects::{dsp::DspEffect, dsp::DspEffectKind, dsp::DspParam, dsp::DspSidechain, dsp::DspValue};
 
 pub struct TypedEffect {
     pub parameters: Vec<DspParam>,
@@ -18,12 +16,7 @@ impl TypedEffect {
                 DspParam::boolean("enabled", true),
                 DspParam::data("curve", 16, &[1]),
             ],
-            values: vec![
-                1.0.into(),
-                1.into(),
-                true.into(),
-                DspValue::Data(data.into()),
-            ],
+            values: vec![1.0.into(), 1.into(), true.into(), DspValue::Data(data.into())],
         }
     }
 }

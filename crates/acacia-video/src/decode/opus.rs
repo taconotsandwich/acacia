@@ -99,9 +99,7 @@ impl OpusStreamDecoder {
 
     #[cfg(test)]
     pub(crate) fn packet_buffer_bytes(&self) -> usize {
-        self.frame
-            .capacity()
-            .saturating_mul(std::mem::size_of::<f32>())
+        self.frame.capacity().saturating_mul(std::mem::size_of::<f32>())
     }
 
     /// Discard decoder state and position the next produced sample at `time`.
@@ -110,9 +108,7 @@ impl OpusStreamDecoder {
             return Err(VideoError::Decode("audio seek time must be finite".into()));
         }
         let requested = seconds_to_frames(time.max(0.0))?;
-        let position = self
-            .target_frames
-            .map_or(requested, |target| requested.min(target));
+        let position = self.target_frames.map_or(requested, |target| requested.min(target));
         let position_seconds = position as f64 / f64::from(OUTPUT_SAMPLE_RATE);
         let positioned_on_packet = self.demuxer.seek_audio(position_seconds)?;
         self.decoder = ropus::Decoder::new(OUTPUT_SAMPLE_RATE, opus_channels(self.channels)?)
@@ -191,11 +187,7 @@ impl OpusStreamDecoder {
         }
     }
 
-    fn prepare_packet(
-        &mut self,
-        decoded_frames: usize,
-        packet_pts: Option<f64>,
-    ) -> Result<(), VideoError> {
+    fn prepare_packet(&mut self, decoded_frames: usize, packet_pts: Option<f64>) -> Result<(), VideoError> {
         let mut skip = self.pre_skip.min(decoded_frames);
         self.pre_skip -= skip;
 
@@ -231,8 +223,7 @@ impl OpusStreamDecoder {
             .map(|target| target.saturating_sub(self.position_frames))
             .unwrap_or(0);
         self.pending_start = 0;
-        self.pending_frames =
-            MAX_FRAME_SAMPLES.min(usize::try_from(remaining).unwrap_or(usize::MAX));
+        self.pending_frames = MAX_FRAME_SAMPLES.min(usize::try_from(remaining).unwrap_or(usize::MAX));
         let samples = self.pending_frames * usize::from(self.channels);
         self.frame[..samples].fill(0.0);
     }

@@ -3,11 +3,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemoryCategory};
 use acacia_audio_voice::voice::monitor::PlaybackState;
 
-fn setup() -> (
-    AudioState,
-    crossbeam_channel::Receiver<AudioCommand>,
-    AudioClip,
-) {
+fn setup() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>, AudioClip) {
     let config = AudioConfig {
         physical_voices: 2,
         virtual_voices: 8,
@@ -44,9 +40,7 @@ fn group_receipts_keep_their_admitted_storage_after_playback_owners_drop() {
             drop(progress);
             ids
         } else {
-            let (ids, gate) = state
-                .play_event_group(&layers, false, Default::default())
-                .unwrap();
+            let (ids, gate) = state.play_event_group(&layers, false, Default::default()).unwrap();
             drop(gate);
             ids
         };
@@ -83,30 +77,20 @@ fn source_pose_budget_refusal_preserves_updates_and_releases_removed_storage() {
     let first = key(0, AudioSourceDomain::Source3D);
     let second = key(0, AudioSourceDomain::Source2D);
     let third = key(1, AudioSourceDomain::Source3D);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), dsp)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), dsp).unwrap();
     assert!(matches!(
         state.observe_source_pose(first, Vec3::X, Quat::IDENTITY),
         Err(AudioError::MemoryBudget { available: 0, .. })
     ));
     assert!(state.source_poses.is_empty());
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
-    state
-        .observe_source_pose(first, Vec3::X, Quat::IDENTITY)
-        .unwrap();
-    state
-        .observe_source_pose(second, Vec3::Y, Quat::IDENTITY)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
+    state.observe_source_pose(first, Vec3::X, Quat::IDENTITY).unwrap();
+    state.observe_source_pose(second, Vec3::Y, Quat::IDENTITY).unwrap();
     let admitted = memory.usage(None).reserved_bytes;
     assert!(admitted > baseline);
     let dsp = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), dsp)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), dsp).unwrap();
     assert!(matches!(
         state.observe_source_pose(third, Vec3::Z, Quat::IDENTITY),
         Err(AudioError::MemoryBudget { available: 0, .. })
@@ -118,11 +102,7 @@ fn source_pose_budget_refusal_preserves_updates_and_releases_removed_storage() {
     assert_eq!(state.source_poses[&second].position, Vec3::Y);
     assert!(!state.source_poses.contains_key(&third));
     assert_eq!(memory.usage(None).reserved_bytes, admitted);
-    assert!(
-        state
-            .observe_source_pose(first, Vec3::NAN, rotation)
-            .is_err()
-    );
+    assert!(state.observe_source_pose(first, Vec3::NAN, rotation).is_err());
     assert!(
         state
             .observe_source_pose(first, Vec3::X, Quat::from_array([0.0; 4]))
@@ -133,9 +113,7 @@ fn source_pose_budget_refusal_preserves_updates_and_releases_removed_storage() {
     assert_eq!(state.source_poses.len(), 1);
     state.source_poses.retain(|_, _| false);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     state.observe_source_pose(third, Vec3::Z, rotation).unwrap();
     assert!(memory.usage(None).reserved_bytes > baseline);
     assert!(rx.is_empty());
@@ -150,9 +128,7 @@ fn voice_storage_refusal_precedes_every_start_path() {
         let memory = state.memory();
         let before = memory.usage(None).reserved_bytes;
         let dsp = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
-        memory
-            .set_limit(Some(AudioMemoryCategory::Dsp), dsp)
-            .unwrap();
+        memory.set_limit(Some(AudioMemoryCategory::Dsp), dsp).unwrap();
         let options = PlayOptions::default();
         let result = match kind {
             0 => state.play(&clip, &options).map(drop),
@@ -160,16 +136,11 @@ fn voice_storage_refusal_precedes_every_start_path() {
                 .play_event_voice(&clip, &options, false, Default::default())
                 .map(drop),
             2 => state
-                .play_event_group(
-                    &[(&clip, options.clone()), (&clip, options)],
-                    false,
-                    Default::default(),
-                )
+                .play_event_group(&[(&clip, options.clone()), (&clip, options)], false, Default::default())
                 .map(drop),
             _ => {
                 let (_producer, consumer) =
-                    acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 10)
-                        .unwrap();
+                    acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 10).unwrap();
                 state
                     .play_stream(
                         consumer,
@@ -210,9 +181,7 @@ fn failed_growth_preserves_existing_voices_and_queue_failure_releases_preparatio
     let memory = state.memory();
     let before = memory.usage(None).reserved_bytes;
     let dsp = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), dsp)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), dsp).unwrap();
     assert!(matches!(
         state.play(&clip, &options),
         Err(AudioError::MemoryBudget { .. })
@@ -230,18 +199,11 @@ fn failed_growth_preserves_existing_voices_and_queue_failure_releases_preparatio
     );
     assert_eq!(memory.usage(None).reserved_bytes, before);
 
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     while !rx.is_full() {
-        state
-            .try_send(AudioCommand::SetMasterVolume { volume: 1.0 })
-            .unwrap();
+        state.try_send(AudioCommand::SetMasterVolume { volume: 1.0 }).unwrap();
     }
-    assert!(matches!(
-        state.play(&clip, &options),
-        Err(AudioError::CommandQueueFull)
-    ));
+    assert!(matches!(state.play(&clip, &options), Err(AudioError::CommandQueueFull)));
     assert_eq!(memory.usage(None).reserved_bytes, before);
     assert_eq!(state.voice_pool.virtual_count(), 2);
     assert_eq!(state.tracked_voices.len(), 2);
@@ -251,10 +213,7 @@ fn failed_growth_preserves_existing_voices_and_queue_failure_releases_preparatio
     drop(rx.try_iter().collect::<Vec<_>>());
     assert!(memory.usage(None).reserved_bytes > before);
     for id in [first, second, third] {
-        state
-            .voice_monitor(id)
-            .unwrap()
-            .update(PlaybackState::Stopped, 0);
+        state.voice_monitor(id).unwrap().update(PlaybackState::Stopped, 0);
     }
     state.reconcile_voices();
     assert!(state.tracked_voices.is_empty());
@@ -279,9 +238,7 @@ fn rejected_transition_restores_sources_and_does_not_retain_table_growth() {
     let memory = state.memory();
     let before = memory.usage(None).reserved_bytes;
     let dsp = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), dsp)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), dsp).unwrap();
     for overlap in [false, true] {
         let result = state.transition_event_group(
             &old,
@@ -320,10 +277,7 @@ fn grouped_command_budget_refusal_rolls_back_and_retry_releases_queued_storage()
     memory
         .set_limit(Some(AudioMemoryCategory::Dsp), dsp + preparing)
         .unwrap();
-    let layers = [
-        (&clip, PlayOptions::default()),
-        (&clip, PlayOptions::default()),
-    ];
+    let layers = [(&clip, PlayOptions::default()), (&clip, PlayOptions::default())];
     let bytes = (2 * size_of::<Option<AudioCommand>>()) as u64;
     assert!(matches!(
         state.play_event_group(&layers, false, Default::default()),
@@ -332,12 +286,8 @@ fn grouped_command_budget_refusal_rolls_back_and_retry_releases_queued_storage()
     assert!(rx.is_empty());
     assert_eq!(state.voice_pool.virtual_count(), 0);
     assert_eq!(memory.usage(None).reserved_bytes, before);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
-    let (voices, gate) = state
-        .play_event_group(&layers, false, Default::default())
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
+    let (voices, gate) = state.play_event_group(&layers, false, Default::default()).unwrap();
     assert_eq!(voices.len(), 2);
     let command = rx.try_recv().unwrap();
     drop((state, clip, gate, rx, voices));
@@ -350,13 +300,8 @@ fn grouped_command_budget_refusal_rolls_back_and_retry_releases_queued_storage()
 fn transition_payload_budget_failure_restores_sources_and_retry_keeps_storage_until_release() {
     for bridge_frames in [None, Some(64)] {
         let (mut state, rx, clip) = setup();
-        let layers = [
-            (&clip, PlayOptions::default()),
-            (&clip, PlayOptions::default()),
-        ];
-        let (old, gate) = state
-            .play_event_group(&layers, false, Default::default())
-            .unwrap();
+        let layers = [(&clip, PlayOptions::default()), (&clip, PlayOptions::default())];
+        let (old, gate) = state.play_event_group(&layers, false, Default::default()).unwrap();
         drop((rx.try_recv().unwrap(), gate));
         let memory = state.memory();
         let before = memory.usage(None).reserved_bytes;
@@ -370,8 +315,7 @@ fn transition_payload_budget_failure_restores_sources_and_retry_keeps_storage_un
             .unwrap();
         let bytes = (size_of::<acacia_audio_mixer::command::VoiceTransition>()
             + 2 * size_of::<Option<acacia_audio_mixer::mixer::state::ActiveVoice>>()
-            + (old.len() + usize::from(bridge_frames.is_some())) * size_of::<VoiceId>())
-            as u64;
+            + (old.len() + usize::from(bridge_frames.is_some())) * size_of::<VoiceId>()) as u64;
         let transition = |state: &mut AudioState| {
             state.transition_event_group(
                 &old,
@@ -399,9 +343,7 @@ fn transition_payload_budget_failure_restores_sources_and_retry_keeps_storage_un
             );
         }
         assert_eq!(memory.usage(None).reserved_bytes, before);
-        memory
-            .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-            .unwrap();
+        memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
         let (ids, progress) = transition(&mut state).unwrap();
         assert_eq!(ids.len(), 2);
         let command = rx.try_recv().unwrap();

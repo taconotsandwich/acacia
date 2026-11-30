@@ -2,10 +2,7 @@ use crate::value;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-pub fn attached(
-    entity: FfiEntity,
-    dimension: u8,
-) -> Result<acacia_audio_mixer::state::options::Placement, StatusCode> {
+pub fn attached(entity: FfiEntity, dimension: u8) -> Result<acacia_audio_mixer::state::options::Placement, StatusCode> {
     use acacia_audio_device::state::internal::AudioStateInternal as _;
     use acacia_scripting_core::ffi::access::write_world;
     let entity = acacia_core::Entity::from(entity);
@@ -32,9 +29,7 @@ pub fn attached(
                         rotation,
                     )
                     .map_err(super::status_from_audio_error)?;
-                return Ok(acacia_audio_mixer::state::options::Placement::Attached3D(
-                    entity,
-                ));
+                return Ok(acacia_audio_mixer::state::options::Placement::Attached3D(entity));
             }
         }
         #[cfg(feature = "dimension-2d")]
@@ -60,9 +55,7 @@ pub fn attached(
                         rotation,
                     )
                     .map_err(super::status_from_audio_error)?;
-                return Ok(acacia_audio_mixer::state::options::Placement::Attached2D(
-                    entity,
-                ));
+                return Ok(acacia_audio_mixer::state::options::Placement::Attached2D(entity));
             }
         }
         Err(value::invalid(
@@ -85,9 +78,7 @@ pub extern "C" fn acacia_audio_voice_set_position3d(
     super::voice::with_audio_state_mut(|state| {
         state.set_placement(
             acacia_audio_core::VoiceId(voice_id),
-            acacia_audio_mixer::state::options::Placement::At3D(glam::Vec3::new(
-                position.x, position.y, position.z,
-            )),
+            acacia_audio_mixer::state::options::Placement::At3D(glam::Vec3::new(position.x, position.y, position.z)),
         )
     })
 }
@@ -102,20 +93,14 @@ pub extern "C" fn acacia_audio_voice_set_position2d(
     super::voice::with_audio_state_mut(|state| {
         state.set_placement(
             acacia_audio_core::VoiceId(voice_id),
-            acacia_audio_mixer::state::options::Placement::At2D(glam::Vec2::new(
-                position.x, position.y,
-            )),
+            acacia_audio_mixer::state::options::Placement::At2D(glam::Vec2::new(position.x, position.y)),
         )
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_attach(
-    voice_id: u32,
-    entity: FfiEntity,
-    dimension: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_attach(voice_id: u32, entity: FfiEntity, dimension: u8) -> StatusCode {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     {
         match attached(entity, dimension) {

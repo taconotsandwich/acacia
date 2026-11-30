@@ -4,9 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_app::App;
-use acacia_audio::{
-    AudioBackend, AudioCodec, AudioConfig, AudioOutputMode, AudioPlugin, switch_audio_output_mode,
-};
+use acacia_audio::{AudioBackend, AudioCodec, AudioConfig, AudioOutputMode, AudioPlugin, switch_audio_output_mode};
 use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::{EditorContext, EditorEventKind, json};
 use acacia_loader::AssetLoaderPlugin;
@@ -26,12 +24,11 @@ pub enum PreviewOutput {
 impl PreviewOutput {
     /// An engine with the mixer of `config`, holding no device yet.
     pub fn engine(self, config: AudioConfig) -> App {
-        let output_backend =
-            (self == Self::Unavailable).then_some(if cfg!(target_os = "windows") {
-                AudioBackend::CoreAudio
-            } else {
-                AudioBackend::Wasapi
-            });
+        let output_backend = (self == Self::Unavailable).then_some(if cfg!(target_os = "windows") {
+            AudioBackend::CoreAudio
+        } else {
+            AudioBackend::Wasapi
+        });
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
         app.add_resource(AudioConfig {
@@ -97,8 +94,6 @@ pub fn codec_of(file: &Path) -> Result<AudioCodec, String> {
         "flac" => Ok(AudioCodec::Flac),
         "qoa" => Ok(AudioCodec::Qoa),
         "mp3" => Ok(AudioCodec::Mp3),
-        _ => Err(format!(
-            "'.{extension}' is not a sound file this editor plays."
-        )),
+        _ => Err(format!("'.{extension}' is not a sound file this editor plays.")),
     }
 }

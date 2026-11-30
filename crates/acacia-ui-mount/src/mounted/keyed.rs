@@ -40,9 +40,7 @@ impl MountedUiInstance {
 
     pub fn logical_keys(&self, view: usize) -> Vec<UiSelectionKey> {
         let definition = &self.collection_views[view];
-        let records = self
-            .collection_records(definition.collection)
-            .unwrap_or_default();
+        let records = self.collection_records(definition.collection).unwrap_or_default();
         let Some(projection) = self.collections.projection(view) else {
             return Vec::new();
         };
@@ -51,10 +49,7 @@ impl MountedUiInstance {
         } else {
             super::table::order(records, projection.sort)
         };
-        order
-            .into_iter()
-            .map(|(index, _)| records[index].key.clone())
-            .collect()
+        order.into_iter().map(|(index, _)| records[index].key.clone()).collect()
     }
 
     pub(crate) fn normalized_selection(
@@ -82,8 +77,7 @@ impl MountedUiInstance {
             .collection_records(self.collection_views[view].collection)
             .unwrap_or_default();
         if selection.keys.iter().enumerate().any(|(index, key)| {
-            !records.iter().any(|record| &record.key == key)
-                || selection.keys[index + 1..].contains(key)
+            !records.iter().any(|record| &record.key == key) || selection.keys[index + 1..].contains(key)
         }) {
             return Err(UiCommandError::WrongValueKind);
         }
@@ -101,11 +95,9 @@ impl MountedUiInstance {
             && let Some(index) = selection.index
         {
             let index = usize::try_from(index).map_err(|_| UiCommandError::WrongValueKind)?;
-            selection.keys.push(
-                keys.get(index)
-                    .ok_or(UiCommandError::WrongValueKind)?
-                    .clone(),
-            );
+            selection
+                .keys
+                .push(keys.get(index).ok_or(UiCommandError::WrongValueKind)?.clone());
         }
         selection.index = selection
             .keys

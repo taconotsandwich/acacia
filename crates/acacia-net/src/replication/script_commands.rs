@@ -8,9 +8,7 @@ use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use crate::core::net::ConnectionId;
 
 #[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
-use super::{
-    NetworkIdentityError, ReplicationBridgeSession, disconnect_network_peer, set_network_owner,
-};
+use super::{NetworkIdentityError, ReplicationBridgeSession, disconnect_network_peer, set_network_owner};
 
 /// Host entrypoints into the existing script command queue, shared by both scripting languages.
 #[cfg_attr(
@@ -24,8 +22,7 @@ pub struct NetworkScriptCommands {
     #[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
     disconnect: fn(ConnectionId, u64) -> Result<(), NetworkIdentityError>,
     #[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
-    send_rpc:
-        fn(crate::rpc::script_commands::ScriptRpcRequest) -> Result<(), crate::rpc::ScriptRpcError>,
+    send_rpc: fn(crate::rpc::script_commands::ScriptRpcRequest) -> Result<(), crate::rpc::ScriptRpcError>,
 }
 
 impl Resource for NetworkScriptCommands {}
@@ -51,10 +48,7 @@ impl NetworkScriptCommands {
         &self,
         mut request: crate::rpc::script_commands::ScriptRpcRequest,
     ) -> Result<(), crate::rpc::ScriptRpcError> {
-        request.permit = Some(
-            self.rpc_budget
-                .reserve(request.generation, request.payload.len())?,
-        );
+        request.permit = Some(self.rpc_budget.reserve(request.generation, request.payload.len())?);
         (self.send_rpc)(request)
     }
 
@@ -67,11 +61,7 @@ impl NetworkScriptCommands {
         (self.set_owner)(entity, owner, generation)
     }
 
-    pub(crate) fn disconnect(
-        &self,
-        peer: ConnectionId,
-        generation: u64,
-    ) -> Result<(), NetworkIdentityError> {
+    pub(crate) fn disconnect(&self, peer: ConnectionId, generation: u64) -> Result<(), NetworkIdentityError> {
         (self.disconnect)(peer, generation)
     }
 }
@@ -100,10 +90,7 @@ pub(crate) fn enqueue_owner_change(
 }
 
 #[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
-pub(crate) fn enqueue_disconnect(
-    peer: ConnectionId,
-    generation: u64,
-) -> Result<(), NetworkIdentityError> {
+pub(crate) fn enqueue_disconnect(peer: ConnectionId, generation: u64) -> Result<(), NetworkIdentityError> {
     if !is_deferred() {
         return Err(NetworkIdentityError::CommandsUnavailable);
     }

@@ -7,17 +7,15 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType,
-    ColorTargetState, FilterMode, FragmentState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, Buffer, BufferBindingType, ColorTargetState, FilterMode, FragmentState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
     SamplerBindingType, SamplerDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureView,
     TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
-    BufferUsages, ColorWrites, GpuDevice, GpuError, MipmapFilterMode, MultisampleState,
-    PrimitiveState, PrimitiveTopology, ShaderArtifactPackage, ShaderStages, StreamedBuffer,
-    TextureFormat,
+    BufferUsages, ColorWrites, GpuDevice, GpuError, MipmapFilterMode, MultisampleState, PrimitiveState,
+    PrimitiveTopology, ShaderArtifactPackage, ShaderStages, StreamedBuffer, TextureFormat,
 };
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::{RenderGraph, RenderTargetSettings};
@@ -174,10 +172,7 @@ impl RenderFeature for ColorGradingFeature {
     }
 
     fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
-        if !self.is_active()
-            || !self.draws_in_output(world)
-            || self.view_config(world).mode == ColorGradingMode::Off
-        {
+        if !self.is_active() || !self.draws_in_output(world) || self.view_config(world).mode == ColorGradingMode::Off {
             return Ok(());
         }
         let Some(gpu) = world.get_resource::<GpuDevice>() else {
@@ -237,9 +232,7 @@ impl RenderFeature for ColorGradingFeature {
                     tracing::warn!("color_grading: baked shader package missing");
                     return;
                 };
-                let Ok(pipeline) =
-                    color_grading_pipeline(&cell, device, hdr_format, shader_package)
-                else {
+                let Ok(pipeline) = color_grading_pipeline(&cell, device, hdr_format, shader_package) else {
                     return;
                 };
                 let Ok(sampler) = linear_sampler(device, "color_grading_sampler") else {
@@ -255,11 +248,9 @@ impl RenderFeature for ColorGradingFeature {
                     _pad1: 0.0,
                     _pad2: 0.0,
                 };
-                let Ok(params_buffer) =
-                    params_stream.write(device, &params.encode(), |buffer, bytes| {
-                        ctx.write_buffer(buffer, 0, bytes);
-                    })
-                else {
+                let Ok(params_buffer) = params_stream.write(device, &params.encode(), |buffer, bytes| {
+                    ctx.write_buffer(buffer, 0, bytes);
+                }) else {
                     return;
                 };
                 let Ok(bind_group) = texture_params_bind_group(
@@ -313,10 +304,7 @@ fn linear_sampler(gpu: &GpuDevice, label: &'static str) -> Result<Sampler, GpuEr
     })
 }
 
-fn texture_params_layout(
-    gpu: &GpuDevice,
-    label: &'static str,
-) -> Result<BindGroupLayout, GpuError> {
+fn texture_params_layout(gpu: &GpuDevice, label: &'static str) -> Result<BindGroupLayout, GpuError> {
     gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some(label),
         entries: &[

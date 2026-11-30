@@ -38,10 +38,7 @@ pub extern "C" fn acacia_audio_mixer_get_bus_at(index: u32, out: Out<'_, u32>) -
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_mixer_get_bus_info(
-    bus_id: u32,
-    out: Out<'_, FfiAudioBusInfo>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_mixer_get_bus_info(bus_id: u32, out: Out<'_, FfiAudioBusInfo>) -> StatusCode {
     value::write(
         out,
         mixer::read(|mixer| {
@@ -61,11 +58,7 @@ pub extern "C" fn acacia_audio_mixer_get_bus_info(
 /// `out` must be null or point to `capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_mixer_get_bus_path(
-    bus_id: u32,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_mixer_get_bus_path(bus_id: u32, out: *mut u8, capacity: i32) -> i32 {
     mixer::read(|mixer| {
         let bus = mixer.bus(BusId(bus_id)).ok_or_else(missing_bus)?;
         // SAFETY: the caller passes `out` as null or writable for `capacity`
@@ -80,26 +73,17 @@ pub unsafe extern "C" fn acacia_audio_mixer_get_bus_path(
 /// `path` must be null or point to `len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_mixer_find_bus(
-    path: *const u8,
-    len: i32,
-    out: Out<'_, u32>,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_mixer_find_bus(path: *const u8, len: i32, out: Out<'_, u32>) -> StatusCode {
     // SAFETY: the caller passes `path` as null or readable for `len` bytes,
     // as this export's contract states.
     let path = value::name("path", unsafe { abi::utf8(path, len) });
-    let result = path.and_then(|path| {
-        mixer::read(|mixer| mixer.find_bus(path).map(|id| id.0).ok_or_else(missing_bus))
-    });
+    let result = path.and_then(|path| mixer::read(|mixer| mixer.find_bus(path).map(|id| id.0).ok_or_else(missing_bus)));
     value::write(out, result)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_mixer_get_bus_meter(
-    bus_id: u32,
-    out: Out<'_, FfiAudioBusMeter>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_mixer_get_bus_meter(bus_id: u32, out: Out<'_, FfiAudioBusMeter>) -> StatusCode {
     value::write(
         out,
         mixer::read(|mixer| {
@@ -123,17 +107,11 @@ pub extern "C" fn acacia_audio_vca_count() -> i32 {
 /// `name` must be null or point to `len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_vca_find(
-    name: *const u8,
-    len: i32,
-    out: Out<'_, u32>,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_vca_find(name: *const u8, len: i32, out: Out<'_, u32>) -> StatusCode {
     // SAFETY: the caller passes `name` as null or readable for `len` bytes,
     // as this export's contract states.
     let name = value::name("name", unsafe { abi::utf8(name, len) });
-    let result = name.and_then(|name| {
-        mixer::read(|mixer| mixer.find_vca(name).map(|id| id.0).ok_or_else(missing_vca))
-    });
+    let result = name.and_then(|name| mixer::read(|mixer| mixer.find_vca(name).map(|id| id.0).ok_or_else(missing_vca)));
     value::write(out, result)
 }
 
@@ -156,23 +134,12 @@ pub unsafe extern "C" fn acacia_audio_vca_get_name(vca: u32, out: *mut u8, capac
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_vca_get_volume(vca: u32) -> f32 {
-    mixer::read(|mixer| {
-        mixer
-            .vca(VcaId(vca))
-            .map(|vca| vca.volume)
-            .ok_or_else(missing_vca)
-    })
-    .unwrap_or(f32::NAN)
+    mixer::read(|mixer| mixer.vca(VcaId(vca)).map(|vca| vca.volume).ok_or_else(missing_vca)).unwrap_or(f32::NAN)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_vca_set_volume(
-    vca: u32,
-    volume: f32,
-    fade_ms: u32,
-    shape: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_vca_set_volume(vca: u32, volume: f32, fade_ms: u32, shape: u8) -> StatusCode {
     mixer::mutate(|mixer| {
         mixer.set_vca_volume(
             VcaId(vca),

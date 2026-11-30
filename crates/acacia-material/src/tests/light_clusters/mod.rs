@@ -20,10 +20,7 @@ fn config_is_sanitized() {
 fn feature_metadata() {
     let feature = LightClustersFeature::new();
     assert_eq!(feature.id(), "acacia::light_clusters");
-    assert_eq!(
-        feature.requires(),
-        vec![PipelineSlot::Buffer("light_buffer".into())]
-    );
+    assert_eq!(feature.requires(), vec![PipelineSlot::Buffer("light_buffer".into())]);
     assert!(
         feature
             .produces()
@@ -108,10 +105,7 @@ fn opaque_pass_keeps_the_light_clusters_pass_live() {
 
     let compiled = graph.compile().expect("the clustered graph compiles");
     let names = acacia_render::debug::compiled_pass_names(&graph, &compiled);
-    assert_eq!(
-        names,
-        vec!["light_clusters", "unlit_forward", "tonemap", "composite"]
-    );
+    assert_eq!(names, vec!["light_clusters", "unlit_forward", "tonemap", "composite"]);
 }
 
 #[test]

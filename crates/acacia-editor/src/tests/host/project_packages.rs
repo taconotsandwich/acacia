@@ -1,6 +1,4 @@
-use super::package_test_support::{
-    import_store_tree, package_aware_manifest, reject_after_staged_registry_refresh,
-};
+use super::package_test_support::{import_store_tree, package_aware_manifest, reject_after_staged_registry_refresh};
 use super::*;
 
 #[test]
@@ -16,9 +14,7 @@ fn host_routes_launcher_open_project_and_recents() {
         EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.OpenProject")
             .with_argument("path", project_dir.display().to_string().into()),
     );
-    let recents_response = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Launcher.Launcher.RecentProjects",
-    ));
+    let recents_response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.RecentProjects"));
 
     assert!(opened.is_success());
     assert_eq!(host.session.snapshot().project_name, "sample-project");
@@ -42,12 +38,9 @@ fn launcher_project_routes_preflight_before_disk_or_recents_side_effects() {
     let recents = root.join("recents.toml");
     let (mut session, _) = EditorSession::create_project(&current_project, None).unwrap();
     EditorSession::create_project(&open_candidate, None).unwrap();
-    session
-        .install_play_backend(LogPlayBackend::new(Vec::new()))
-        .unwrap();
+    session.install_play_backend(LogPlayBackend::new(Vec::new())).unwrap();
     session.enter_play_mode().unwrap();
-    let mut fixture =
-        EditorFixture::with_parts(session, LauncherService::with_recents_path(&recents));
+    let mut fixture = EditorFixture::with_parts(session, LauncherService::with_recents_path(&recents));
 
     let open_response = fixture.dispatch(
         EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT)
@@ -58,18 +51,9 @@ fn launcher_project_routes_preflight_before_disk_or_recents_side_effects() {
             .with_argument("path", create_candidate.display().to_string().into()),
     );
 
-    assert_eq!(
-        open_response.error.unwrap().kind,
-        EditorHostErrorKind::State
-    );
-    assert_eq!(
-        create_response.error.unwrap().kind,
-        EditorHostErrorKind::State
-    );
-    assert_eq!(
-        fixture.session.project_path(),
-        current_project.to_string_lossy()
-    );
+    assert_eq!(open_response.error.unwrap().kind, EditorHostErrorKind::State);
+    assert_eq!(create_response.error.unwrap().kind, EditorHostErrorKind::State);
+    assert_eq!(fixture.session.project_path(), current_project.to_string_lossy());
     assert!(fixture.session.recent_projects().is_empty());
     assert!(!create_candidate.exists());
 }
@@ -93,8 +77,7 @@ fn launcher_project_routes_leave_session_disk_and_recents_untouched_on_prepare_f
     let (mut session, _) = EditorSession::create_project(&current_project, None).unwrap();
     EditorSession::create_project(&open_candidate, None).unwrap();
     session.set_component_manifest_resolver(reject_project_manifest);
-    let mut fixture =
-        EditorFixture::with_parts(session, LauncherService::with_recents_path(&recents));
+    let mut fixture = EditorFixture::with_parts(session, LauncherService::with_recents_path(&recents));
 
     let open_response = fixture.dispatch(
         EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT)
@@ -105,18 +88,9 @@ fn launcher_project_routes_leave_session_disk_and_recents_untouched_on_prepare_f
             .with_argument("path", create_candidate.display().to_string().into()),
     );
 
-    assert_eq!(
-        open_response.error.unwrap().kind,
-        EditorHostErrorKind::State
-    );
-    assert_eq!(
-        create_response.error.unwrap().kind,
-        EditorHostErrorKind::State
-    );
-    assert_eq!(
-        fixture.session.project_path(),
-        current_project.to_string_lossy()
-    );
+    assert_eq!(open_response.error.unwrap().kind, EditorHostErrorKind::State);
+    assert_eq!(create_response.error.unwrap().kind, EditorHostErrorKind::State);
+    assert_eq!(fixture.session.project_path(), current_project.to_string_lossy());
     assert!(fixture.session.recent_projects().is_empty());
     assert!(!create_candidate.exists());
 }
@@ -133,21 +107,16 @@ fn host_reapplies_component_manifest_after_open_project() {
     let mut nodes = authoring.snapshot().nodes;
     let mut listener = acacia_binary::Table::new();
     listener.insert("volume".to_string(), acacia_binary::Value::Float(0.25));
-    nodes[0].components.insert(
-        "AudioListener".to_string(),
-        acacia_binary::Value::Table(listener),
-    );
+    nodes[0]
+        .components
+        .insert("AudioListener".to_string(), acacia_binary::Value::Table(listener));
     authoring.set_nodes(nodes);
     crate::project::save_project_world_from_state(&mut authoring).unwrap();
 
     // Fresh host with the manifest installed, then open the authored project.
     let recents = temp.path().join("recents.toml");
-    let mut host = EditorFixture::with_parts(
-        EditorSession::new(),
-        LauncherService::with_recents_path(&recents),
-    );
-    host.session
-        .set_component_manifest(audio_listener_manifest());
+    let mut host = EditorFixture::with_parts(EditorSession::new(), LauncherService::with_recents_path(&recents));
+    host.session.set_component_manifest(audio_listener_manifest());
 
     let opened = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.OpenProject")
@@ -181,9 +150,7 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
     std::fs::write(&source, b"package-owned-source").unwrap();
     let original_root = session.snapshot().nodes[0].clone();
     assert_eq!(
-        session
-            .rename_node(&original_root.id, "Renamed Root")
-            .status,
+        session.rename_node(&original_root.id, "Renamed Root").status,
         EditorCommandStatus::Succeeded
     );
     assert!(session.snapshot().can_undo);
@@ -204,15 +171,11 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
         panic!("enabled should be a list");
     };
     assert!(
-        enabled
-            .iter()
-            .any(|value| value.as_str() == Some("acacia-core")),
+        enabled.iter().any(|value| value.as_str() == Some("acacia-core")),
         "resolved package list must include required core package"
     );
     assert!(
-        !enabled
-            .iter()
-            .any(|value| value.as_str() == Some("acacia-editor")),
+        !enabled.iter().any(|value| value.as_str() == Some("acacia-editor")),
         "project package list must not include editor tooling package"
     );
     assert!(
@@ -307,15 +270,11 @@ fn host_engine_packages_set_rolls_back_disk_and_session_when_refresh_fails() {
     let original_store = import_store_tree(&project_dir);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
-            "enabled",
-            EditorHostValue::List(vec!["acacia-import-obj".into()]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+            .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
 
-    let error = response
-        .error
-        .expect("refresh failure must reject the route");
+    let error = response.error.expect("refresh failure must reject the route");
     assert_eq!(error.kind, EditorHostErrorKind::State);
     assert!(
         error
@@ -332,10 +291,7 @@ fn host_engine_packages_set_rolls_back_disk_and_session_when_refresh_fails() {
     );
     let after = host.session.snapshot();
     assert_eq!(after.assets, original_snapshot.assets);
-    assert_eq!(
-        after.component_descriptors,
-        original_snapshot.component_descriptors
-    );
+    assert_eq!(after.component_descriptors, original_snapshot.component_descriptors);
     assert_eq!(after.can_undo, original_snapshot.can_undo);
     assert_eq!(after.dirty_state, original_snapshot.dirty_state);
     assert!(
@@ -360,15 +316,10 @@ fn host_engine_packages_set_rolls_back_when_candidate_service_rejects_the_regist
     std::fs::write(&source, b"package-owned-source").unwrap();
     let mut host = EditorFixture::with_session(session);
     let enabled = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
-            "enabled",
-            EditorHostValue::List(vec!["acacia-import-obj".into()]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+            .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
-    assert!(
-        enabled.is_success(),
-        "initial package enable failed: {enabled:?}"
-    );
+    assert!(enabled.is_success(), "initial package enable failed: {enabled:?}");
     let manifest_path = project_dir.join("acacia.toml");
     let original_manifest = std::fs::read(&manifest_path).unwrap();
     let original_store = import_store_tree(&project_dir);
@@ -387,10 +338,7 @@ fn host_engine_packages_set_rolls_back_when_candidate_service_rejects_the_regist
     assert_eq!(import_store_tree(&project_dir), original_store);
     let after = host.session.snapshot();
     assert_eq!(after.assets, original_snapshot.assets);
-    assert_eq!(
-        after.component_descriptors,
-        original_snapshot.component_descriptors
-    );
+    assert_eq!(after.component_descriptors, original_snapshot.component_descriptors);
     assert!(
         host.session
             .project_import_service()
@@ -429,19 +377,13 @@ fn host_engine_packages_set_rejects_dirty_asset_state_without_side_effects() {
     assert!(original_snapshot.can_undo);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
-            "enabled",
-            EditorHostValue::List(vec!["acacia-import-obj".into()]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+            .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
 
     let error = response.error.expect("dirty preflight must fail");
     assert_eq!(error.kind, EditorHostErrorKind::State);
-    assert!(
-        error
-            .message
-            .contains("asset registry to have no unsaved edits")
-    );
+    assert!(error.message.contains("asset registry to have no unsaved edits"));
     assert_eq!(std::fs::read(&manifest_path).unwrap(), original_manifest);
     assert_eq!(import_store_tree(&project_dir), original_store);
     let after = host.session.snapshot();
@@ -455,9 +397,7 @@ fn host_engine_packages_set_rejects_active_play_without_side_effects() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("package-play-preflight");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    session
-        .install_play_backend(LogPlayBackend::new(Vec::new()))
-        .unwrap();
+    session.install_play_backend(LogPlayBackend::new(Vec::new())).unwrap();
     session.enter_play_mode().unwrap();
     let mut host = EditorFixture::with_session(session);
     let manifest_path = project_dir.join("acacia.toml");
@@ -465,10 +405,8 @@ fn host_engine_packages_set_rejects_active_play_without_side_effects() {
     let original_store = import_store_tree(&project_dir);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
-            "enabled",
-            EditorHostValue::List(vec!["acacia-import-obj".into()]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+            .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
 
     let error = response.error.expect("active-play preflight must fail");
@@ -491,10 +429,7 @@ fn host_engine_packages_set_rejects_required_engine_package() {
             .with_argument("enabled", EditorHostValue::List(vec!["acacia-core".into()])),
     );
 
-    assert_eq!(
-        response.error.unwrap().kind,
-        EditorHostErrorKind::InvalidArguments
-    );
+    assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
 
 #[test]
@@ -502,18 +437,10 @@ fn host_reports_missing_routes_and_bad_arguments() {
     let mut host = EditorFixture::new();
 
     let missing = host.dispatch(EditorHostRequest::new("missing.route"));
-    assert_eq!(
-        missing.error.unwrap().kind,
-        EditorHostErrorKind::MissingRoute
-    );
+    assert_eq!(missing.error.unwrap().kind, EditorHostErrorKind::MissingRoute);
 
-    let invalid = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Assets.EditorAssets.Import",
-    ));
-    assert_eq!(
-        invalid.error.unwrap().kind,
-        EditorHostErrorKind::InvalidArguments
-    );
+    let invalid = host.dispatch(EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Import"));
+    assert_eq!(invalid.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
 
 #[test]

@@ -17,9 +17,7 @@ fn cloning_pending_script_fields_yields_independent_maps() {
         .insert("EnemyAI".to_string(), vec![0x42, 0x00, 0x80, 0xBF]);
     world.add_component(source, pending);
 
-    let clone = world
-        .clone_entity_recursive(source, None)
-        .expect("clone succeeds");
+    let clone = world.clone_entity_recursive(source, None).expect("clone succeeds");
 
     // Deterministic no-alias proof: the cloned blob must live at a *different*
     // address than the source's. A raw memcpy would share the same allocation
@@ -43,9 +41,7 @@ fn cloning_pending_script_fields_yields_independent_maps() {
             .get_component_mut::<PendingScriptFields>(clone)
             .expect("clone pending present");
         clone_pending.scripts.clear();
-        clone_pending
-            .scripts
-            .insert("Other".to_string(), vec![1, 2, 3]);
+        clone_pending.scripts.insert("Other".to_string(), vec![1, 2, 3]);
     }
     let src_pending = world
         .get_component::<PendingScriptFields>(source)
@@ -164,10 +160,8 @@ fn clone_reshell_wins_over_colliding_pending_entry() {
 
         // Lingering authored entry for the SAME type, with different bytes.
         let mut lingering = PendingScriptFields::default();
-        lingering
-            .insert_authored_fields(canonical_name.to_string(), authored_fields("speed = 0.5\n"));
-        lingering
-            .insert_authored_fields("TestScript".to_string(), authored_fields("speed = 1.0\n"));
+        lingering.insert_authored_fields(canonical_name.to_string(), authored_fields("speed = 0.5\n"));
+        lingering.insert_authored_fields("TestScript".to_string(), authored_fields("speed = 1.0\n"));
         scope.with_mut(|world| world.add_component(source_entity, lingering));
 
         let clone = scope.with_mut(|world| {
@@ -177,9 +171,7 @@ fn clone_reshell_wins_over_colliding_pending_entry() {
         });
 
         scope.with_mut(|world| {
-            let clone_pending = world
-                .get_component::<PendingScriptFields>(clone)
-                .expect("clone staged");
+            let clone_pending = world.get_component::<PendingScriptFields>(clone).expect("clone staged");
             assert_eq!(
                 clone_pending.scripts.len(),
                 1,
@@ -241,21 +233,13 @@ fn clone_deep_copies_dynamic_script_fields() {
 
         let entity = acacia_entity_create();
         let mut pending = PendingScriptFields::default();
-        pending.insert_authored_fields(
-            "TestScript".to_string(),
-            authored_fields("label = \"Spawned\"\n"),
-        );
+        pending.insert_authored_fields("TestScript".to_string(), authored_fields("label = \"Spawned\"\n"));
         scope.with_mut(PendingScriptFields::register);
         scope.with_mut(|world| world.add_component(acacia_core::Entity::from(entity), pending));
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         // Model a fully-attached prototype: the runtime consumes PendingScriptFields
         // once the managed instance exists, so a real clone never aliases it.
-        scope.with_mut(|world| {
-            world.remove_component::<PendingScriptFields>(acacia_core::Entity::from(entity))
-        });
+        scope.with_mut(|world| world.remove_component::<PendingScriptFields>(acacia_core::Entity::from(entity)));
 
         let clone = scope.with_mut(|world| {
             world

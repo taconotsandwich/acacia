@@ -1,14 +1,14 @@
 //! Concurrency groups: what a plan writes, how a group reads, and what conflicts.
 
 use acacia_audio::{
-    AudioConfig, AudioEventDefinition, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings,
-    DuckingMode, Fade, FadeShape,
+    AudioConfig, AudioEventDefinition, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, Fade,
+    FadeShape,
 };
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 
 use crate::mixer::concurrency::{
-    event_group_problems, group_problems, group_settings, groups_text, parse_ducking_mode,
-    parse_rule, parse_steal_shape, plan_remove_group, plan_set_group,
+    event_group_problems, group_problems, group_settings, groups_text, parse_ducking_mode, parse_rule,
+    parse_steal_shape, plan_remove_group, plan_set_group,
 };
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::FieldEdit;
@@ -122,10 +122,7 @@ fn removing_needs_the_group_and_names_its_place() {
 fn a_group_reads_as_the_file_holds_it_and_defaults_when_it_does_not() {
     let config = load_mixer(HELD).unwrap();
     assert_eq!(group_settings(&config, "Steps").max_count, 2);
-    assert_eq!(
-        group_settings(&config, "Wind"),
-        ConcurrencySettings::default()
-    );
+    assert_eq!(group_settings(&config, "Wind"), ConcurrencySettings::default());
     assert_eq!(groups_text(BARE), "No concurrency groups.");
     assert_eq!(
         groups_text(HELD),
@@ -143,10 +140,7 @@ fn the_names_the_page_takes_are_the_files() {
             "stop_farthest_then_prevent_new",
             ConcurrencyRule::StopFarthestThenPreventNew,
         ),
-        (
-            "stop_farthest_then_oldest",
-            ConcurrencyRule::StopFarthestThenOldest,
-        ),
+        ("stop_farthest_then_oldest", ConcurrencyRule::StopFarthestThenOldest),
         ("stop_lowest_priority", ConcurrencyRule::StopLowestPriority),
         ("stop_quietest", ConcurrencyRule::StopQuietest),
         (
@@ -204,13 +198,7 @@ fn settings_that_work_against_each_other_show() {
     );
 
     for (settings, shown) in [
-        (
-            ConcurrencySettings {
-                max_count: 9,
-                ..quiet
-            },
-            "above the 8 voices",
-        ),
+        (ConcurrencySettings { max_count: 9, ..quiet }, "above the 8 voices"),
         (
             ConcurrencySettings {
                 steal_fade: Fade {
@@ -280,10 +268,7 @@ fn groups_and_events_that_do_not_meet_show() {
 
     let lines = problems(quiet, &[joining(&["Steps"], 4)]);
     assert_eq!(lines.len(), 1, "{lines:?}");
-    assert!(
-        lines[0].contains("A limit of 4 cannot be reached"),
-        "{lines:?}"
-    );
+    assert!(lines[0].contains("A limit of 4 cannot be reached"), "{lines:?}");
 
     // Per owner, the group's count is not the whole game's.
     let owned = ConcurrencySettings {

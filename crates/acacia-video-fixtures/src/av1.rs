@@ -26,9 +26,7 @@ impl Obu {
     #[cfg(test)]
     pub(super) fn shows_existing_frame(&self, packet: &[u8]) -> bool {
         matches!(self.kind, OBU_FRAME_HEADER | OBU_FRAME)
-            && packet
-                .get(self.payload.start)
-                .is_some_and(|first| first & 0x80 != 0)
+            && packet.get(self.payload.start).is_some_and(|first| first & 0x80 != 0)
     }
 }
 
@@ -60,8 +58,8 @@ pub(super) fn parse(packet: &[u8]) -> Result<Vec<Obu>, String> {
         let payload_start = cursor
             .checked_add(length_bytes)
             .ok_or_else(|| "AV1 OBU payload offset overflows usize".to_owned())?;
-        let payload_len = usize::try_from(payload_len)
-            .map_err(|_| "AV1 OBU payload is too large for this host".to_owned())?;
+        let payload_len =
+            usize::try_from(payload_len).map_err(|_| "AV1 OBU payload is too large for this host".to_owned())?;
         let payload_end = payload_start
             .checked_add(payload_len)
             .filter(|end| *end <= packet.len())
@@ -78,9 +76,7 @@ pub(super) fn parse(packet: &[u8]) -> Result<Vec<Obu>, String> {
 /// Read the three-bit AV1 sequence profile when a packet carries its header.
 #[cfg(test)]
 pub(super) fn sequence_profile(packet: &[u8]) -> Result<Option<u8>, String> {
-    let sequence = parse(packet)?
-        .into_iter()
-        .find(|obu| obu.kind == OBU_SEQUENCE_HEADER);
+    let sequence = parse(packet)?.into_iter().find(|obu| obu.kind == OBU_SEQUENCE_HEADER);
     let Some(sequence) = sequence else {
         return Ok(None);
     };

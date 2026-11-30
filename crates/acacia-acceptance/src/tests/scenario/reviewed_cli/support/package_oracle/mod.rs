@@ -7,9 +7,7 @@ fn file(bytes: &[u8]) -> ProjectTreeEntry {
     }
 }
 
-fn snapshot(
-    entries: impl IntoIterator<Item = (&'static str, ProjectTreeEntry)>,
-) -> ProjectTreeSnapshot {
+fn snapshot(entries: impl IntoIterator<Item = (&'static str, ProjectTreeEntry)>) -> ProjectTreeSnapshot {
     ProjectTreeSnapshot {
         entries: entries
             .into_iter()
@@ -43,8 +41,8 @@ fn reviewed_lock_renderer_rejects_unreviewed_ordering() {
         commit: "0123456789abcdef".to_owned(),
         dependencies: Vec::new(),
     };
-    let error = render_reviewed_lock(&[entry("beta"), entry("alpha")])
-        .expect_err("noncanonical reviewed ordering must fail");
+    let error =
+        render_reviewed_lock(&[entry("beta"), entry("alpha")]).expect_err("noncanonical reviewed ordering must fail");
     assert!(error.contains("not strictly sorted"), "{error}");
 }
 
@@ -59,8 +57,8 @@ fn publication_delta_rejects_unreviewed_source_mutation() {
         (".c11-local-registry", ProjectTreeEntry::Directory),
         ("packages.lock", file(b"version = 1\n")),
     ]);
-    let error = validate_publication_delta(&before, &after, &["packages.lock"])
-        .expect_err("source mutation must be rejected");
+    let error =
+        validate_publication_delta(&before, &after, &["packages.lock"]).expect_err("source mutation must be rejected");
     assert!(error.contains("acacia.toml"), "{error}");
 }
 

@@ -12,9 +12,7 @@
 use acacia_ui_api::UiAuthoringEntryKind;
 use acacia_ui_compiler::{CompiledBindingKind, CompiledUiDocument, compile_ui_document};
 
-use acacia_ui_editor::ui_document::html_spans::{
-    InsertPosition, delete_element, insert_element, set_text,
-};
+use acacia_ui_editor::ui_document::html_spans::{InsertPosition, delete_element, insert_element, set_text};
 use acacia_ui_editor::ui_document::{
     authoring_manifest, edit_ui_element_field, insert_ui_element_template, outline_rows, ui_source,
 };
@@ -56,8 +54,7 @@ fn inserts_video_template_with_tag_class_and_css() {
 
     // A `src` can then be set through the standard attribute-edit path the
     // inspector uses, producing the runtime-resolvable `<video src=...>`.
-    let with_src =
-        edit_ui_element_field(None, &edited, "video", "attr:src", "clips/intro.gif").unwrap();
+    let with_src = edit_ui_element_field(None, &edited, "video", "attr:src", "clips/intro.gif").unwrap();
     assert!(with_src.contains("src=\"clips/intro.gif\""));
 }
 
@@ -113,8 +110,7 @@ fn shipped_bytes(markup: &str) -> Vec<u8> {
 
 /// The document a runtime loads for `markup`: the import's bytes, read back.
 fn shipped(markup: &str) -> CompiledUiDocument {
-    CompiledUiDocument::from_bytes(&shipped_bytes(markup))
-        .expect("the bytes an import wrote are a document")
+    CompiledUiDocument::from_bytes(&shipped_bytes(markup)).expect("the bytes an import wrote are a document")
 }
 
 /// The text each element named `name` carries, one entry per expansion that
@@ -299,8 +295,7 @@ fn an_edit_to_the_component_body_reaches_every_expansion() {
 
 #[test]
 fn an_edit_at_a_use_site_reaches_only_the_expansion_holding_it() {
-    let edited =
-        set_text(None, DOCUMENT, "footer", "done").expect("a leaf label's text is writable");
+    let edited = set_text(None, DOCUMENT, "footer", "done").expect("a leaf label's text is writable");
 
     assert_eq!(
         edited,
@@ -320,8 +315,7 @@ fn an_edit_at_a_use_site_reaches_only_the_expansion_holding_it() {
 fn an_edit_and_its_inverse_return_the_document_and_its_bytes() {
     let inserted = insert_element(None, DOCUMENT, "reading", InsertPosition::After, NOTE)
         .expect("a label may stand beside the one it follows");
-    let restored =
-        delete_element(None, &inserted, "note").expect("what was inserted can be removed");
+    let restored = delete_element(None, &inserted, "note").expect("what was inserted can be removed");
 
     assert_eq!(
         restored, DOCUMENT,

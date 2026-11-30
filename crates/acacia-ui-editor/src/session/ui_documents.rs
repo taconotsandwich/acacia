@@ -15,9 +15,7 @@ impl UiEditing for EditorSession {
         value: &str,
     ) -> EditorCommandResult {
         match self.edit_context().project(|service, state| {
-            project::edit_ui_document_element_field_journaled(
-                service, state, asset_id, element_id, field, value,
-            )
+            project::edit_ui_document_element_field_journaled(service, state, asset_id, element_id, field, value)
         }) {
             Ok(operation) => {
                 let refresh_hints = vec![
@@ -54,9 +52,7 @@ impl UiEditing for EditorSession {
         value: &str,
     ) -> EditorCommandResult {
         match self.edit_context().project(|service, state| {
-            project::edit_ui_document_stylesheet_field_journaled(
-                service, state, asset_id, href, field, value,
-            )
+            project::edit_ui_document_stylesheet_field_journaled(service, state, asset_id, href, field, value)
         }) {
             Ok(operation) => {
                 let refresh_hints = vec![
@@ -68,11 +64,7 @@ impl UiEditing for EditorSession {
                 ];
                 if operation.has_effect() {
                     self.edit_context().record(operation);
-                    EditorCommandResult::succeeded(
-                        format!("Edited UI stylesheet {href}.{field}."),
-                        "ui",
-                        refresh_hints,
-                    )
+                    EditorCommandResult::succeeded(format!("Edited UI stylesheet {href}.{field}."), "ui", refresh_hints)
                 } else {
                     EditorCommandResult::no_op(
                         format!("UI stylesheet {href}.{field} already has that value."),
@@ -93,9 +85,7 @@ impl UiEditing for EditorSession {
         value: &str,
     ) -> EditorCommandResult {
         match self.edit_context().project(|service, state| {
-            project::set_ui_document_style_property_journaled(
-                service, state, asset_id, element_id, property, value,
-            )
+            project::set_ui_document_style_property_journaled(service, state, asset_id, element_id, property, value)
         }) {
             Ok(operation) => {
                 let refresh_hints = vec![
@@ -154,8 +144,7 @@ impl UiEditing for EditorSession {
                 ];
                 if operation.has_effect() {
                     self.edit_context().record(operation);
-                    self.presentation_mut()
-                        .select_asset_element(asset_id, &inserted_id);
+                    self.presentation_mut().select_asset_element(asset_id, &inserted_id);
                     (
                         EditorCommandResult::succeeded(
                             format!("Inserted UI element {inserted_id}."),
@@ -175,10 +164,7 @@ impl UiEditing for EditorSession {
                     )
                 }
             }
-            Err(err) => (
-                report_ui_error(self, "UI template insert failed", "ui", err),
-                None,
-            ),
+            Err(err) => (report_ui_error(self, "UI template insert failed", "ui", err), None),
         }
     }
 
@@ -212,11 +198,7 @@ impl UiEditing for EditorSession {
                 ];
                 if operation.has_effect() {
                     self.edit_context().record(operation);
-                    EditorCommandResult::succeeded(
-                        format!("Moved UI element {element_id}."),
-                        "ui",
-                        refresh_hints,
-                    )
+                    EditorCommandResult::succeeded(format!("Moved UI element {element_id}."), "ui", refresh_hints)
                 } else {
                     EditorCommandResult::no_op(
                         format!("UI element {element_id} already in that position."),
@@ -244,11 +226,7 @@ impl UiEditing for EditorSession {
                 ];
                 if operation.has_effect() {
                     self.edit_context().record(operation);
-                    EditorCommandResult::succeeded(
-                        format!("Deleted UI element {element_id}."),
-                        "ui",
-                        refresh_hints,
-                    )
+                    EditorCommandResult::succeeded(format!("Deleted UI element {element_id}."), "ui", refresh_hints)
                 } else {
                     EditorCommandResult::no_op(
                         format!("UI element {element_id} was already absent."),
@@ -264,11 +242,7 @@ impl UiEditing for EditorSession {
     /// Duplicate a UI document element as its following sibling, with fresh
     /// `data-acacia-id`s on the copy. Returns the command result plus the copied
     /// root's new id so the shell can select it.
-    fn duplicate_ui_element(
-        &mut self,
-        asset_id: &str,
-        element_id: &str,
-    ) -> (EditorCommandResult, Option<String>) {
+    fn duplicate_ui_element(&mut self, asset_id: &str, element_id: &str) -> (EditorCommandResult, Option<String>) {
         match self.edit_context().project(|service, state| {
             project::duplicate_ui_document_element_journaled(service, state, asset_id, element_id)
         }) {
@@ -282,8 +256,7 @@ impl UiEditing for EditorSession {
                 ];
                 if operation.has_effect() {
                     self.edit_context().record(operation);
-                    self.presentation_mut()
-                        .select_asset_element(asset_id, &new_id);
+                    self.presentation_mut().select_asset_element(asset_id, &new_id);
                     (
                         EditorCommandResult::succeeded(
                             format!("Duplicated UI element {element_id} as {new_id}."),
@@ -303,30 +276,16 @@ impl UiEditing for EditorSession {
                     )
                 }
             }
-            Err(err) => (
-                report_ui_error(self, "UI element duplicate failed", "ui", err),
-                None,
-            ),
+            Err(err) => (report_ui_error(self, "UI element duplicate failed", "ui", err), None),
         }
     }
 
     /// Set the element's author-facing HTML `id` attribute, or remove it when
     /// `new_html_id` is empty. This never touches `data-acacia-id`, the immutable
     /// authoring identity. One journaled command.
-    fn rename_ui_element_id(
-        &mut self,
-        asset_id: &str,
-        element_id: &str,
-        new_html_id: &str,
-    ) -> EditorCommandResult {
+    fn rename_ui_element_id(&mut self, asset_id: &str, element_id: &str, new_html_id: &str) -> EditorCommandResult {
         match self.edit_context().project(|service, state| {
-            project::rename_ui_document_element_id_journaled(
-                service,
-                state,
-                asset_id,
-                element_id,
-                new_html_id,
-            )
+            project::rename_ui_document_element_id_journaled(service, state, asset_id, element_id, new_html_id)
         }) {
             Ok(operation) => {
                 let refresh_hints = vec![
@@ -338,11 +297,7 @@ impl UiEditing for EditorSession {
                 ];
                 if operation.has_effect() {
                     self.edit_context().record(operation);
-                    EditorCommandResult::succeeded(
-                        format!("Renamed UI element {element_id} id."),
-                        "ui",
-                        refresh_hints,
-                    )
+                    EditorCommandResult::succeeded(format!("Renamed UI element {element_id} id."), "ui", refresh_hints)
                 } else {
                     EditorCommandResult::no_op(
                         format!("UI element {element_id} id already has that value."),
@@ -360,9 +315,10 @@ impl UiEditing for EditorSession {
     /// fallback path: after this command, the normal parser/editor paths use the
     /// persisted ids.
     fn prepare_ui_document_authoring_ids(&mut self, asset_id: &str) -> EditorCommandResult {
-        match self.edit_context().project(|service, state| {
-            project::prepare_ui_document_authoring_ids_journaled(service, state, asset_id)
-        }) {
+        match self
+            .edit_context()
+            .project(|service, state| project::prepare_ui_document_authoring_ids_journaled(service, state, asset_id))
+        {
             Ok((operation, inserted_count)) => {
                 let refresh_hints = vec![
                     EditorRefreshHint::World,
@@ -405,10 +361,7 @@ impl UiEditing for EditorSession {
                 ),
                 Some(path),
             ),
-            Err(err) => (
-                report_ui_error(self, "Create UI document failed", "assets", err),
-                None,
-            ),
+            Err(err) => (report_ui_error(self, "Create UI document failed", "assets", err), None),
         }
     }
 }

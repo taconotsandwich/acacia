@@ -7,11 +7,7 @@ use std::rc::Rc;
 fn editor_context_reports_game_view_key_validation_errors() {
     let context = EditorContext::scoped(
         Rc::new(|request| {
-            let HostRequest::Editor {
-                api: route,
-                arguments,
-            } = request
-            else {
+            let HostRequest::Editor { api: route, arguments } = request else {
                 panic!("expected an editor request");
             };
             assert_eq!(route, api::GAME_VIEW_SEND_INPUT);

@@ -104,11 +104,7 @@ pub trait PreviewHooks: Any + std::fmt::Debug + Send {
     /// What `event` means for this preview. The default ends it. A project
     /// switch does not ask: the project the preview belongs to is going away,
     /// and unsaved work has already refused the switch.
-    fn on_event(
-        &mut self,
-        _event: PreviewEvent,
-        _session: &mut EditorSession,
-    ) -> PreviewDisposition {
+    fn on_event(&mut self, _event: PreviewEvent, _session: &mut EditorSession) -> PreviewDisposition {
         PreviewDisposition::TearDown
     }
 
@@ -166,11 +162,7 @@ impl EditorSession {
         self.previews.next_id += 1;
         let id = PreviewOwnerId(self.previews.next_id);
         let source_file = self.preview_source_file(subject);
-        let owner = PreviewOwner {
-            id,
-            domain,
-            subject,
-        };
+        let owner = PreviewOwner { id, domain, subject };
         self.previews.entries.insert(
             id,
             PreviewEntry {
@@ -256,9 +248,7 @@ impl EditorSession {
     }
 
     pub(super) fn previews_document_closed(&mut self, subject: PreviewSubject) {
-        self.dispatch_preview_event(PreviewEvent::DocumentClosed, |entry| {
-            entry.owner.subject == subject
-        });
+        self.dispatch_preview_event(PreviewEvent::DocumentClosed, |entry| entry.owner.subject == subject);
     }
 
     /// Tell previews what an import replaced. One source can import to several
@@ -266,8 +256,7 @@ impl EditorSession {
     /// replaced along with it.
     pub(super) fn previews_imports_replaced(&mut self, asset_ids: &[AssetId]) {
         let state = &self.workspace.state;
-        let source_file =
-            |id: &AssetId| project::registered_asset_source_file(state, &id.to_string());
+        let source_file = |id: &AssetId| project::registered_asset_source_file(state, &id.to_string());
         let paths: Vec<_> = asset_ids.iter().filter_map(source_file).collect();
         let watched = self
             .previews
@@ -281,12 +270,7 @@ impl EditorSession {
 
     pub(super) fn previews_assets_replaced(&mut self, asset_ids: &[AssetId], paths: &[PathBuf]) {
         self.dispatch_preview_event(PreviewEvent::AssetReplaced, |entry| {
-            if entry
-                .hooks
-                .watched_assets()
-                .iter()
-                .any(|id| asset_ids.contains(id))
-            {
+            if entry.hooks.watched_assets().iter().any(|id| asset_ids.contains(id)) {
                 return true;
             }
             let PreviewSubject::Asset(asset_id) = entry.owner.subject else {
@@ -362,11 +346,7 @@ impl EditorSession {
         }
     }
 
-    fn dispatch_preview_event(
-        &mut self,
-        event: PreviewEvent,
-        reaches: impl Fn(&PreviewEntry) -> bool,
-    ) {
+    fn dispatch_preview_event(&mut self, event: PreviewEvent, reaches: impl Fn(&PreviewEntry) -> bool) {
         let entries = self.previews.entries.values();
         let reached: Vec<_> = entries
             .filter(|entry| reaches(entry))

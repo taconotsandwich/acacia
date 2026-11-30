@@ -17,11 +17,7 @@ const _: fn() = || {
 };
 
 fn position() -> Position {
-    Position {
-        x: 1.0,
-        y: 2.0,
-        z: 3.0,
-    }
+    Position { x: 1.0, y: 2.0, z: 3.0 }
 }
 
 fn setup_positions() -> World {
@@ -38,9 +34,7 @@ fn spawn_with_position(world: &mut World) -> Entity {
 
 fn changed_active(world: &World, reader: &mut ChangeReader) -> Vec<Entity> {
     let mut seen = Vec::new();
-    world.query_each_tracked::<Entity, Active, Changed<Position>>(reader, |entity| {
-        seen.push(entity)
-    });
+    world.query_each_tracked::<Entity, Active, Changed<Position>>(reader, |entity| seen.push(entity));
     seen
 }
 
@@ -53,24 +47,17 @@ fn added_active(world: &World, reader: &mut ChangeReader) -> Vec<Entity> {
 fn changed_or_added_all(world: &World, reader: ChangeReader) -> Vec<Entity> {
     let mut seen = Vec::new();
     let mut changed = reader;
-    world.query_each_tracked::<Entity, IncludeInactive, Changed<Position>>(
-        &mut changed,
-        |(_, entity)| seen.push(entity),
-    );
+    world.query_each_tracked::<Entity, IncludeInactive, Changed<Position>>(&mut changed, |(_, entity)| {
+        seen.push(entity)
+    });
     let mut added = reader;
-    world.query_each_tracked::<Entity, IncludeInactive, Added<Position>>(
-        &mut added,
-        |(_, entity)| seen.push(entity),
-    );
+    world.query_each_tracked::<Entity, IncludeInactive, Added<Position>>(&mut added, |(_, entity)| seen.push(entity));
     seen
 }
 
 fn deactivated(world: &World, reader: &mut ChangeReader) -> Vec<Entity> {
     let mut seen = Vec::new();
-    world.query_each_tracked::<Entity, IncludeInactive, Deactivated<Position>>(
-        reader,
-        |(_, entity)| seen.push(entity),
-    );
+    world.query_each_tracked::<Entity, IncludeInactive, Deactivated<Position>>(reader, |(_, entity)| seen.push(entity));
     seen.sort();
     seen
 }

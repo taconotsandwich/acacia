@@ -99,11 +99,7 @@ impl Control {
         let slot = self
             .slots
             .iter()
-            .position(|entry| {
-                entry
-                    .as_ref()
-                    .is_none_or(|shared| shared.closed() || shared.finished())
-            })
+            .position(|entry| entry.as_ref().is_none_or(|shared| shared.closed() || shared.finished()))
             .ok_or(AudioError::InvalidParameter {
                 name: "subscription",
                 reason: "the input already has eight PCM subscribers",
@@ -118,10 +114,7 @@ impl Control {
             .map_err(|_| AudioError::CommandQueueFull)?;
         self.slots[slot] = Some(shared);
         if self.source_finished.load(Ordering::Acquire) {
-            self.slots[slot]
-                .as_ref()
-                .expect("installed subscription")
-                .finish();
+            self.slots[slot].as_ref().expect("installed subscription").finish();
         }
         Ok(reader)
     }

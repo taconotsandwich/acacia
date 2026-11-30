@@ -30,10 +30,7 @@ fn repeated_slot_reuse_keeps_every_retired_identity_stale() {
         current.kill(&mut world).unwrap();
         assert!(runtime::dispatch(&mut world).is_empty());
     }
-    assert_eq!(
-        reported_outcome(&mut world, &original),
-        TweenOutcome::Killed
-    );
+    assert_eq!(reported_outcome(&mut world, &original), TweenOutcome::Killed);
 }
 
 #[test]

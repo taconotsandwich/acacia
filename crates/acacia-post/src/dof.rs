@@ -30,10 +30,7 @@ use acacia_render3d::{Camera3D, CameraEffects};
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::uniforms::DepthOfFieldParamsGpu;
-use gpu::{
-    CompositePipeline, HalfPipelines, bind_group, depth_view, linear_sampler, params_buffer,
-    texture_view,
-};
+use gpu::{CompositePipeline, HalfPipelines, bind_group, depth_view, linear_sampler, params_buffer, texture_view};
 
 /// The half-resolution scene colour, with each texel's circle of confusion.
 const HALF: &str = "dof_half";
@@ -56,9 +53,7 @@ pub struct DepthOfFieldConfig {
 
 impl Default for DepthOfFieldConfig {
     fn default() -> Self {
-        Self {
-            max_blur_radius: 0.015,
-        }
+        Self { max_blur_radius: 0.015 }
     }
 }
 
@@ -102,10 +97,7 @@ impl Default for DepthOfFieldFeature {
 /// depth of field: its effects leave depth of field out, it is
 /// orthographic, its lens has no aperture or sensor, or `max_blur_radius`
 /// allows no blur.
-pub(crate) fn lens_params(
-    camera: &Camera3D,
-    max_blur_radius: f32,
-) -> Option<DepthOfFieldParamsGpu> {
+pub(crate) fn lens_params(camera: &Camera3D, max_blur_radius: f32) -> Option<DepthOfFieldParamsGpu> {
     if !camera.effects.contains(CameraEffects::DEPTH_OF_FIELD) {
         return None;
     }
@@ -121,9 +113,7 @@ pub(crate) fn lens_params(
     let focal_length = camera.focal_length()? / 1000.0;
     let diameter = focal_length / lens.aperture;
     let focus_distance = lens.focus_distance.max(focal_length + MIN_FOCUS_GAP);
-    let coc_scale = 0.5 * diameter * focal_length
-        / (focus_distance - focal_length)
-        / (lens.sensor_height / 1000.0);
+    let coc_scale = 0.5 * diameter * focal_length / (focus_distance - focal_length) / (lens.sensor_height / 1000.0);
     coc_scale.is_finite().then_some(DepthOfFieldParamsGpu {
         coc_scale,
         focus_distance,
@@ -160,10 +150,7 @@ fn gather_corner_angle(blade_rotation: f32) -> f32 {
 
 /// The lens of the camera being rendered, when it is a 3D camera that draws
 /// depth of field.
-pub(crate) fn current_lens_params(
-    world: &World,
-    max_blur_radius: f32,
-) -> Option<DepthOfFieldParamsGpu> {
+pub(crate) fn current_lens_params(world: &World, max_blur_radius: f32) -> Option<DepthOfFieldParamsGpu> {
     let entity = world.get_resource::<CurrentRenderCamera>()?.entity?;
     if !crate::camera_effect_availability::available_in_view(world) {
         return None;
@@ -172,10 +159,7 @@ pub(crate) fn current_lens_params(
     let base = DepthOfFieldConfig { max_blur_radius };
     let settings = crate::zone::in_view(
         world,
-        crate::DepthOfFieldOverride::inherit(
-            camera.effects.contains(CameraEffects::DEPTH_OF_FIELD),
-            base,
-        ),
+        crate::DepthOfFieldOverride::inherit(camera.effects.contains(CameraEffects::DEPTH_OF_FIELD), base),
     )
     .applied_to(base)?;
     camera.effects.set(CameraEffects::DEPTH_OF_FIELD, true);
@@ -204,10 +188,7 @@ impl RenderFeature for DepthOfFieldFeature {
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color("hdr".into()),
-            PipelineSlot::Depth(DEPTH.into()),
-        ]
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth(DEPTH.into())]
     }
 
     fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
@@ -232,15 +213,9 @@ impl RenderFeature for DepthOfFieldFeature {
                 passes: Vec::new(),
             });
         half_pipelines(&self.half, &gpu, &package).map_err(|error| error.to_string())?;
-        composite_pipeline(
-            &self.composite,
-            &gpu,
-            &package,
-            target.format,
-            target.sample_count,
-        )
-        .map(|_| ())
-        .map_err(|error| error.to_string())
+        composite_pipeline(&self.composite, &gpu, &package, target.format, target.sample_count)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -276,14 +251,7 @@ impl RenderFeature for DepthOfFieldFeature {
             Arc::clone(&self.half),
             package.clone(),
         );
-        add_composite_pass(
-            graph,
-            scene,
-            hdr_format,
-            params,
-            Arc::clone(&self.composite),
-            package,
-        );
+        add_composite_pass(graph, scene, hdr_format, params, Arc::clone(&self.composite), package);
     }
 }
 
@@ -325,8 +293,7 @@ fn add_half_pass(
             let Ok(pipelines) = half_pipelines(&cell, gpu, package) else {
                 return;
             };
-            let Some(group) = pass_bind_group(resources, label, &pipelines.layout, &input, params)
-            else {
+            let Some(group) = pass_bind_group(resources, label, &pipelines.layout, &input, params) else {
                 return;
             };
             let pass = context.pass();
@@ -377,9 +344,7 @@ fn add_composite_pass(
             let Ok(pipeline) = composite_pipeline(&cell, gpu, package, format, sample_count) else {
                 return;
             };
-            let Some(group) =
-                pass_bind_group(resources, "dof_composite", &pipeline.layout, BLUR, params)
-            else {
+            let Some(group) = pass_bind_group(resources, "dof_composite", &pipeline.layout, BLUR, params) else {
                 return;
             };
             let pass = context.pass();
@@ -418,10 +383,9 @@ fn half_pipelines(
     gpu: &GpuDevice,
     package: &ShaderArtifactPackage,
 ) -> Result<Arc<HalfPipelines>, GpuError> {
-    cell.get_or_try_build(
-        PostPipelineKey::variant_only(gpu.supports_f16(), gpu.id()),
-        || HalfPipelines::build(gpu, package, HALF_FORMAT),
-    )
+    cell.get_or_try_build(PostPipelineKey::variant_only(gpu.supports_f16(), gpu.id()), || {
+        HalfPipelines::build(gpu, package, HALF_FORMAT)
+    })
 }
 
 fn composite_pipeline(

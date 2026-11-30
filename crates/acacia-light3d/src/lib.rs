@@ -36,35 +36,29 @@ pub use area::{AREA_LIGHT_CUTOFF_LUX, DiscLight, RectLight};
 pub use bake_profile::LightingBakeProfile;
 pub use cloud_shadow::{CLOUD_SHADOW_COOKIE_SLOT, CloudShadowSun, CloudShadowView, GpuCloudShadow};
 pub use components::{AtmosphereLight, DirectionalLight3D, PointLight3D, SpotLight3D};
-pub use environment_lighting::{
-    AtmosphereTransmittance, ENVIRONMENT_SH_COEFFICIENTS, EnvironmentLighting,
-};
+pub use environment_lighting::{AtmosphereTransmittance, ENVIRONMENT_SH_COEFFICIENTS, EnvironmentLighting};
 pub use ibl_filter::{IblFilter, IblFilterTargets};
 pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
 pub use lighting_lookup::{BRDF_LUT_SIZE, LightingLookup};
 pub use lightmap_atlas::{GpuLightmap, LightmapAtlasLayout};
 pub use lightmap_data::{LIGHTMAP_COEFFICIENT_LAYERS, LightmapData, MAX_LIGHTMAP_SIZE};
 pub use node_descriptors::{
-    register_directional_light_descriptor, register_point_light_descriptor,
-    register_spot_light_descriptor,
+    register_directional_light_descriptor, register_point_light_descriptor, register_spot_light_descriptor,
 };
 pub use probe_atlas::{
-    GpuProbeVolume, GpuProbeVolumeTable, MAX_PROBE_VOLUMES, ProbeVolumeAtlas,
-    ProbeVolumeAtlasEntry, ProbeVolumeAtlasError, ProbeVolumeAtlasGpu,
+    GpuProbeVolume, GpuProbeVolumeTable, MAX_PROBE_VOLUMES, ProbeVolumeAtlas, ProbeVolumeAtlasEntry,
+    ProbeVolumeAtlasError, ProbeVolumeAtlasGpu,
 };
-pub use probe_volume::{
-    MAX_PROBES_PER_AXIS, ProbeVolume, ProbeVolumeMode, register_probe_volume_descriptor,
-};
+pub use probe_volume::{MAX_PROBES_PER_AXIS, ProbeVolume, ProbeVolumeMode, register_probe_volume_descriptor};
 pub use probe_volume_data::{PROBE_VOLUME_TEXELS_PER_PROBE, ProbeVolumeData, ProbeVolumeSample};
 pub use reflection::{
-    ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeRequests,
-    ReflectionProbeUpdate,
+    ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeRequests, ReflectionProbeUpdate,
 };
 pub use reflection_data::ReflectionProbeData;
 pub use scene_light_buffer::SceneLightBuffer;
 pub use shadow::{
-    CascadeData, LightShadowSlots, MAX_CASCADES, ShadowAtlas, ShadowBuffer, ShadowConfig,
-    ShadowFilter, ShadowState, compute_cascade_splits, compute_cascade_view_proj,
+    CascadeData, LightShadowSlots, MAX_CASCADES, ShadowAtlas, ShadowBuffer, ShadowConfig, ShadowFilter, ShadowState,
+    compute_cascade_splits, compute_cascade_view_proj,
 };
 pub use units::{luminous_intensity, luminous_power};
 
@@ -80,20 +74,14 @@ pub struct LightPlugin3D;
 
 impl Plugin for LightPlugin3D {
     fn build(&self, app: &mut App) {
-        app.world
-            .register_component::<DirectionalLight3D>("DirectionalLight3D");
+        app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         app.world.register_component::<PointLight3D>("PointLight3D");
         app.world.register_component::<SpotLight3D>("SpotLight3D");
         app.world.register_component::<RectLight>("RectLight");
         app.world.register_component::<DiscLight>("DiscLight");
-        app.world
-            .register_component::<ReflectionProbe>("ReflectionProbe");
+        app.world.register_component::<ReflectionProbe>("ReflectionProbe");
         app.world.register_component::<ProbeVolume>("ProbeVolume");
-        if app
-            .world
-            .get_resource::<acacia_loader::AssetServer>()
-            .is_none()
-        {
+        if app.world.get_resource::<acacia_loader::AssetServer>().is_none() {
             app.add_resource(acacia_loader::AssetServer::new());
         }
         app.world

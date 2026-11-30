@@ -5,11 +5,7 @@ use super::runtime::BtRegionRuntime;
 use super::state::{Action, Yielded};
 
 impl BtRegionRuntime {
-    pub(super) fn sequence_continue(
-        &mut self,
-        node: BtRuntimeNodeId,
-        delta_time: f32,
-    ) -> Option<Yielded> {
+    pub(super) fn sequence_continue(&mut self, node: BtRuntimeNodeId, delta_time: f32) -> Option<Yielded> {
         let cursor = self.node(node).cursor;
         if cursor == self.node(node).children.len() {
             self.node_mut(node).active = false;
@@ -26,11 +22,7 @@ impl BtRegionRuntime {
         None
     }
 
-    pub(super) fn sequence_after_child(
-        &mut self,
-        node: BtRuntimeNodeId,
-        delta_time: f32,
-    ) -> Option<Yielded> {
+    pub(super) fn sequence_after_child(&mut self, node: BtRuntimeNodeId, delta_time: f32) -> Option<Yielded> {
         match self.take_status() {
             LayerStatus::Running => self.finish_status(node, LayerStatus::Running),
             LayerStatus::Failure => {
@@ -82,9 +74,7 @@ impl BtRegionRuntime {
                 delta_time,
                 candidate,
             });
-            self.push(Action::Abort {
-                node: current_child,
-            });
+            self.push(Action::Abort { node: current_child });
         } else {
             self.push(Action::SelectorPrecheck {
                 node,
@@ -95,11 +85,7 @@ impl BtRegionRuntime {
         None
     }
 
-    pub(super) fn selector_continue(
-        &mut self,
-        node: BtRuntimeNodeId,
-        delta_time: f32,
-    ) -> Option<Yielded> {
+    pub(super) fn selector_continue(&mut self, node: BtRuntimeNodeId, delta_time: f32) -> Option<Yielded> {
         let cursor = self.node(node).cursor;
         if cursor == self.node(node).children.len() {
             self.node_mut(node).active = false;
@@ -116,11 +102,7 @@ impl BtRegionRuntime {
         None
     }
 
-    pub(super) fn selector_after_child(
-        &mut self,
-        node: BtRuntimeNodeId,
-        delta_time: f32,
-    ) -> Option<Yielded> {
+    pub(super) fn selector_after_child(&mut self, node: BtRuntimeNodeId, delta_time: f32) -> Option<Yielded> {
         match self.take_status() {
             LayerStatus::Running => self.finish_status(node, LayerStatus::Running),
             LayerStatus::Success => {
@@ -135,12 +117,7 @@ impl BtRegionRuntime {
         None
     }
 
-    pub(super) fn parallel_visit(
-        &mut self,
-        node: BtRuntimeNodeId,
-        delta_time: f32,
-        index: usize,
-    ) -> Option<Yielded> {
+    pub(super) fn parallel_visit(&mut self, node: BtRuntimeNodeId, delta_time: f32, index: usize) -> Option<Yielded> {
         if index == self.node(node).children.len() {
             self.push(Action::ParallelResolve { node });
         } else if self.node(node).done[index] {
@@ -216,20 +193,13 @@ impl BtRegionRuntime {
         None
     }
 
-    pub(super) fn parallel_abort_unfinished(
-        &mut self,
-        node: BtRuntimeNodeId,
-        mut index: usize,
-    ) -> Option<Yielded> {
+    pub(super) fn parallel_abort_unfinished(&mut self, node: BtRuntimeNodeId, mut index: usize) -> Option<Yielded> {
         while index < self.node(node).children.len() && self.node(node).done[index] {
             index += 1;
         }
         if index < self.node(node).children.len() {
             let child = self.node(node).children[index];
-            self.push(Action::ParallelAbortUnfinished {
-                node,
-                index: index + 1,
-            });
+            self.push(Action::ParallelAbortUnfinished { node, index: index + 1 });
             self.push(Action::Abort { node: child });
         }
         None

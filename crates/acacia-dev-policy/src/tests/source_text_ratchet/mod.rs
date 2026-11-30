@@ -20,9 +20,7 @@ mod synthetic_sources;
 #[path = "test_inventory.rs"]
 mod test_inventory;
 
-use {
-    file_walk::workspace_files, ledger::LEGACY_SOURCE_TEXT_TESTS, test_inventory::DeclaredModules,
-};
+use {file_walk::workspace_files, ledger::LEGACY_SOURCE_TEXT_TESTS, test_inventory::DeclaredModules};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct FunctionId {
@@ -171,8 +169,7 @@ fn repository_sources(root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
         .into_iter()
         .map(|relative| {
             let path = root.join(&relative);
-            let source = std::fs::read_to_string(&path)
-                .map_err(|error| format!("read {}: {error}", path.display()))?;
+            let source = std::fs::read_to_string(&path).map_err(|error| format!("read {}: {error}", path.display()))?;
             Ok((relative, source))
         })
         .collect()
@@ -186,14 +183,9 @@ fn inventory_from_sources(sources: &[(&str, &str)]) -> Result<Vec<(String, Strin
     inventory_from_owned_sources(&owned)
 }
 
-fn inventory_from_owned_sources(
-    sources: &[(PathBuf, String)],
-) -> Result<Vec<(String, String)>, String> {
+fn inventory_from_owned_sources(sources: &[(PathBuf, String)]) -> Result<Vec<(String, String)>, String> {
     let modules = owned_modules(sources)?;
-    let files = sources
-        .iter()
-        .map(|(path, _)| path.clone())
-        .collect::<Vec<_>>();
+    let files = sources.iter().map(|(path, _)| path.clone()).collect::<Vec<_>>();
     source_inputs::inventory(sources, &files, &modules)
 }
 
@@ -205,27 +197,20 @@ fn for_each_source_scope(
 ) -> Result<(), String> {
     let mut scopes = BTreeMap::<String, Vec<_>>::new();
     for source in sources {
-        scopes
-            .entry(source_scope(&source.0).0)
-            .or_default()
-            .push(source);
+        scopes.entry(source_scope(&source.0).0).or_default().push(source);
     }
     for scope in scopes.into_values() {
         let parsed = scope
             .iter()
             .map(|(path, source)| {
-                let syntax = syn::parse_file(source)
-                    .map_err(|error| format!("parse {}: {error}", path.display()))?;
+                let syntax = syn::parse_file(source).map_err(|error| format!("parse {}: {error}", path.display()))?;
                 Ok(ParsedSource {
                     path: path.clone(),
                     syntax,
                 })
             })
             .collect::<Result<Vec<_>, String>>()?;
-        let texts = scope
-            .into_iter()
-            .map(|(_, text)| text.clone())
-            .collect::<Vec<_>>();
+        let texts = scope.into_iter().map(|(_, text)| text.clone()).collect::<Vec<_>>();
         visit(&parsed, &texts);
     }
     Ok(())
@@ -234,21 +219,12 @@ fn for_each_source_scope(
 // A file sits in the module its declaration establishes, not the one its directory spells: a
 // `#[path]` redirect or an `include!` splice moves it. Deriving the module from the directory
 // instead both misnames the test and cuts call resolution to helpers in the declaring module.
-fn functions_with_declared_modules(
-    sources: &[ParsedSource],
-    overrides: &DeclaredModules,
-) -> Vec<FunctionFacts> {
+fn functions_with_declared_modules(sources: &[ParsedSource], overrides: &DeclaredModules) -> Vec<FunctionFacts> {
     let mut functions = Vec::new();
     for source in sources {
         let (scope, default_module) = source_scope(&source.path);
         for module in test_inventory::source_modules(&source.path, &default_module, overrides) {
-            collect_functions(
-                &source.path,
-                &scope,
-                &module,
-                &source.syntax.items,
-                &mut functions,
-            );
+            collect_functions(&source.path, &scope, &module, &source.syntax.items, &mut functions);
         }
     }
     functions
@@ -275,13 +251,7 @@ fn split_test_call_site(call_site: &str) -> Option<(String, String)> {
     Some((path.to_string(), test.to_string()))
 }
 
-fn collect_functions(
-    path: &Path,
-    scope: &str,
-    module: &[String],
-    items: &[Item],
-    output: &mut Vec<FunctionFacts>,
-) {
+fn collect_functions(path: &Path, scope: &str, module: &[String], items: &[Item], output: &mut Vec<FunctionFacts>) {
     for item in items {
         match item {
             Item::Fn(function) => {
@@ -341,13 +311,7 @@ fn function_facts(path: &Path, scope: &str, module: &[String], function: &ItemFn
     }
 }
 
-fn expression_facts(
-    path: &Path,
-    scope: &str,
-    module: &[String],
-    name: String,
-    expression: &Expr,
-) -> FunctionFacts {
+fn expression_facts(path: &Path, scope: &str, module: &[String], name: String, expression: &Expr) -> FunctionFacts {
     let mut visitor = BodyVisitor::default();
     visitor.visit_expr(expression);
     FunctionFacts {
@@ -403,11 +367,7 @@ fn reaches_source_text(
     })
 }
 
-fn resolve_call(
-    caller: &FunctionId,
-    call: &CallPath,
-    index: &BTreeMap<FunctionId, usize>,
-) -> Option<FunctionId> {
+fn resolve_call(caller: &FunctionId, call: &CallPath, index: &BTreeMap<FunctionId, usize>) -> Option<FunctionId> {
     let (name, prefix) = call.segments.split_last()?;
     let mut module = caller.module.clone();
     if let Some(first) = prefix.first() {
@@ -456,24 +416,15 @@ fn source_scope(path: &Path) -> (String, Vec<String>) {
         .collect::<Vec<_>>();
     if let Some(source_index) = components.iter().position(|part| part == "src") {
         let scope = components[..source_index].join("/");
-        return (
-            scope,
-            module_from_relative(&components[source_index + 1..], true),
-        );
+        return (scope, module_from_relative(&components[source_index + 1..], true));
     }
     if let Some(test_index) = components.iter().position(|part| part == "tests") {
         let mut scope = components[..test_index].join("/");
         scope.push_str("/tests");
-        return (
-            scope,
-            module_from_relative(&components[test_index + 1..], false),
-        );
+        return (scope, module_from_relative(&components[test_index + 1..], false));
     }
     (
-        path.parent()
-            .unwrap_or_else(|| Path::new(""))
-            .display()
-            .to_string(),
+        path.parent().unwrap_or_else(|| Path::new("")).display().to_string(),
         module_from_relative(&components, false),
     )
 }

@@ -54,9 +54,7 @@ impl<T> Handle<T> {
         if generation == 0 {
             None
         } else {
-            Some(Self::from_bits_unchecked(
-                ((generation as u64) << 32) | index as u64,
-            ))
+            Some(Self::from_bits_unchecked(((generation as u64) << 32) | index as u64))
         }
     }
 

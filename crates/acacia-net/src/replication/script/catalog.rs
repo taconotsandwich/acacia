@@ -21,19 +21,19 @@ pub enum ReplicatedRecordId {
 
 impl ReplicatedRecordId {
     pub fn native(type_id: ReplicatedTypeId) -> Result<Self, ScriptReplicationError> {
-        NonZeroU64::new(type_id.raw()).map(Self::Native).ok_or(
-            ScriptReplicationError::ZeroIdentity {
+        NonZeroU64::new(type_id.raw())
+            .map(Self::Native)
+            .ok_or(ScriptReplicationError::ZeroIdentity {
                 field: "native record type ID",
-            },
-        )
+            })
     }
 
     pub fn script(script_type_id: u64) -> Result<Self, ScriptReplicationError> {
-        NonZeroU64::new(script_type_id).map(Self::Script).ok_or(
-            ScriptReplicationError::ZeroIdentity {
+        NonZeroU64::new(script_type_id)
+            .map(Self::Script)
+            .ok_or(ScriptReplicationError::ZeroIdentity {
                 field: "script record type ID",
-            },
-        )
+            })
     }
 
     pub const fn value(self) -> u64 {
@@ -215,11 +215,11 @@ pub fn discover_script_replication_catalog(
                 script_type_id: entry.type_id,
             });
         }
-        let runtime = runtime_types.get(&entry.type_id).ok_or(
-            ScriptReplicationError::MissingRuntimeScript {
+        let runtime = runtime_types
+            .get(&entry.type_id)
+            .ok_or(ScriptReplicationError::MissingRuntimeScript {
                 script_type_id: entry.type_id,
-            },
-        )?;
+            })?;
         let canonical_layout = field_map
             .script_packet_layout_id(entry.type_id)
             .map_err(ScriptReplicationError::InvalidMetadata)?;
@@ -262,22 +262,17 @@ pub fn discover_script_replication_catalog(
                 "script requirement graph has no canonical metadata for type {script_type_id:#018x}"
             ))
         })?;
-        let &(layout_id, network_schema_id) = validated_metadata
-            .get(&script_type_id)
-            .ok_or_else(|| {
-                ScriptReplicationError::InvalidMetadata(format!(
-                    "script requirement graph has no validated metadata for type {script_type_id:#018x}"
-                ))
-            })?;
+        let &(layout_id, network_schema_id) = validated_metadata.get(&script_type_id).ok_or_else(|| {
+            ScriptReplicationError::InvalidMetadata(format!(
+                "script requirement graph has no validated metadata for type {script_type_id:#018x}"
+            ))
+        })?;
         required_composition_node(
             entry,
             layout_id,
             network_schema_id,
             info.execution_order,
-            info.required_components
-                .iter()
-                .map(|required| required.0)
-                .collect(),
+            info.required_components.iter().map(|required| required.0).collect(),
         )
     })?;
 
@@ -292,8 +287,7 @@ pub fn discover_script_replication_catalog(
 
         let script_type_id = nonzero_u64(entry.type_id, "script type ID")?;
         let layout_id = nonzero_u64(canonical_layout, "script layout ID")?;
-        let effective_network_schema =
-            composition_plan.effective_schema_id(entry.type_id, canonical_network_schema)?;
+        let effective_network_schema = composition_plan.effective_schema_id(entry.type_id, canonical_network_schema)?;
         let network_schema_id = nonzero_u64(effective_network_schema, "script network schema ID")?;
         let deterministic_ids = field_map
             .script_packet_field_ids(entry.type_id)
@@ -325,12 +319,8 @@ pub fn discover_script_replication_catalog(
         );
     }
 
-    let wire = super::wire_contract::WireContracts::compile(
-        field_map,
-        &runtime_types,
-        &records,
-        &replicated_requirements,
-    )?;
+    let wire =
+        super::wire_contract::WireContracts::compile(field_map, &runtime_types, &records, &replicated_requirements)?;
     let rows = wire.rows();
     let reference_schema_digest = field_map
         .reference_schema()
@@ -339,9 +329,7 @@ pub fn discover_script_replication_catalog(
             record
                 .fields
                 .iter()
-                .any(|field| {
-                    field.canonical_name == field_name && field.contains_reference_ordinals
-                })
+                .any(|field| field.canonical_name == field_name && field.contains_reference_ordinals)
                 .then_some(runtime_types[&type_id].network_type_id)
         })
         .map_err(|error| ScriptReplicationError::InvalidMetadata(error.to_string()))?;
@@ -361,12 +349,10 @@ fn discover_fields(
 ) -> Result<Vec<ScriptFieldSchema>, ScriptReplicationError> {
     let mut fields = Vec::new();
     for assignment in deterministic_ids.assignments() {
-        let field_id = NonZeroU32::new(assignment.id).ok_or(
-            ScriptReplicationError::InvalidMetadata(format!(
-                "script type {:#018x} assigned reserved field ID zero",
-                entry.type_id
-            )),
-        )?;
+        let field_id = NonZeroU32::new(assignment.id).ok_or(ScriptReplicationError::InvalidMetadata(format!(
+            "script type {:#018x} assigned reserved field ID zero",
+            entry.type_id
+        )))?;
         match assignment.storage {
             PacketFieldStorage::Fixed => {
                 let field = entry
@@ -440,9 +426,7 @@ fn discover_fields(
         }
     }
     if fields.len() > MAX_SCRIPT_FIELDS_PER_SNAPSHOT {
-        return Err(ScriptReplicationError::FieldCountLimit {
-            actual: fields.len(),
-        });
+        return Err(ScriptReplicationError::FieldCountLimit { actual: fields.len() });
     }
     Ok(fields)
 }

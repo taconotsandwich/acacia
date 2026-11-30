@@ -2,8 +2,8 @@ use acacia_core::Entity;
 
 use super::*;
 use crate::replication::{
-    InboundEntityDomain, NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry,
-    NetworkEntityRegistryDomain, ReplicationBridgeRole, ReplicationBridgeSession,
+    InboundEntityDomain, NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, NetworkEntityRegistryDomain,
+    ReplicationBridgeRole, ReplicationBridgeSession,
 };
 use acacia_ecs::World;
 use acacia_scripting_core::abi::{Out, out_value};
@@ -35,9 +35,7 @@ fn identity_ffi_reads_live_full_width_ids_and_enforces_authority() {
     let id = NetworkEntityId::new(u64::MAX).unwrap();
     let peer = ConnectionId(1 << 63);
     let mut mappings = NetworkEntityMappings::new();
-    mappings
-        .insert(peer, id, entity, InboundEntityDomain::EcsIr)
-        .unwrap();
+    mappings.insert(peer, id, entity, InboundEntityDomain::EcsIr).unwrap();
     mappings
         .reserve(
             peer,
@@ -95,9 +93,7 @@ fn identity_ffi_reads_live_full_width_ids_and_enforces_authority() {
             assert_eq!(snapshot.owner, peer.0);
             {
                 let mut discarded = DeferredWorldScope::enter(world);
-                let status = cross_world(discarded.world(), || {
-                    acacia_net_entity_set_owner(ffi_entity(entity), 0)
-                });
+                let status = cross_world(discarded.world(), || acacia_net_entity_set_owner(ffi_entity(entity), 0));
                 assert_eq!(status, 0);
             }
             flush_core_commands(world);
@@ -105,10 +101,7 @@ fn identity_ffi_reads_live_full_width_ids_and_enforces_authority() {
             assert_eq!(snapshot.owner, peer.0);
         });
         scope.with_mut(|world| world.despawn(entity));
-        assert_eq!(
-            identity_of(entity).err(),
-            Some(StatusCode::EntityDead as u32)
-        );
+        assert_eq!(identity_of(entity).err(), Some(StatusCode::EntityDead as u32));
         assert_eq!(
             acacia_net_entity_identity(ffi_entity(reserved), Out::null()),
             StatusCode::InvalidArgument as u32
@@ -132,10 +125,7 @@ fn peer_disconnect_ffi_reaches_the_session_only_from_the_authority_on_commit() {
     app.world.insert_resource(NetworkScriptCommands::default());
     let bridge = app.world.resource::<ReplicationBridgeSession>().clone();
     enter_world(&mut app.world, |scope| {
-        assert_eq!(
-            acacia_net_peer_disconnect(0),
-            StatusCode::InvalidArgument as u32
-        );
+        assert_eq!(acacia_net_peer_disconnect(0), StatusCode::InvalidArgument as u32);
         assert_eq!(acacia_net_peer_disconnect(peer.0), net_status::Conflict);
         bridge.transition(ReplicationBridgeRole::Client, 1).unwrap();
         assert_eq!(acacia_net_peer_disconnect(peer.0), net_status::Conflict);

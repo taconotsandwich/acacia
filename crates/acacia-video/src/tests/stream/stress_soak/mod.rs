@@ -40,16 +40,10 @@ fn run_resource_probe(mode: &str) {
     let label = format!("isolated {mode} resource probe");
     let mut command = Command::new(std::env::current_exe().expect("current video test executable"));
     command
-        .args([
-            "--exact",
-            CHILD_FILTER,
-            "--ignored",
-            "--nocapture",
-            "--test-threads=1",
-        ])
+        .args(["--exact", CHILD_FILTER, "--ignored", "--nocapture", "--test-threads=1"])
         .env(CHILD_MODE, mode);
-    let output = watchdog::output(&mut command, &label, RESOURCE_PROBE_TIMEOUT)
-        .unwrap_or_else(|error| panic!("{error}"));
+    let output =
+        watchdog::output(&mut command, &label, RESOURCE_PROBE_TIMEOUT).unwrap_or_else(|error| panic!("{error}"));
     forward_child_output(&output);
     assert!(
         output.status.success(),
@@ -129,9 +123,7 @@ fn run_seek_burst(name: &str, targets: &[f64]) -> usize {
     let gate = Arc::new(Gate::default());
     let seek_calls = Arc::new(AtomicUsize::new(0));
     let decode_budget = budget();
-    let lease = decode_budget
-        .reserve()
-        .expect("budget room for burst decoder");
+    let lease = decode_budget.reserve().expect("budget room for burst decoder");
     let decoder = BurstDecoder {
         gate: Arc::clone(&gate),
         seek_calls: Arc::clone(&seek_calls),
@@ -174,10 +166,7 @@ fn run_seek_burst(name: &str, targets: &[f64]) -> usize {
         {
             break;
         }
-        assert!(
-            Instant::now() < deadline,
-            "{name} seek burst did not settle"
-        );
+        assert!(Instant::now() < deadline, "{name} seek burst did not settle");
         std::thread::sleep(Duration::from_millis(1));
     }
     let serviced = seek_calls.load(Ordering::SeqCst);
@@ -202,9 +191,7 @@ fn hostile_seek_bursts_3_by_256_collapse_to_latest_generation() {
     let mut random_state = 0x4d59_5df4_d0f3_3173u64;
     let random: Vec<f64> = (0..SEEK_BURST)
         .map(|_| {
-            random_state = random_state
-                .wrapping_mul(6_364_136_223_846_793_005)
-                .wrapping_add(1);
+            random_state = random_state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
             (random_state >> 32) as f64 / u32::MAX as f64 * 9.9
         })
         .collect();

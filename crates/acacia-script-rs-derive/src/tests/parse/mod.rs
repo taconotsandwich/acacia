@@ -13,12 +13,7 @@ fn script_icon_accepts_a_typed_editor_name() {
     )
     .unwrap();
     assert_eq!(
-        script
-            .presentation
-            .icon
-            .unwrap()
-            .to_token_stream()
-            .to_string(),
+        script.presentation.icon.unwrap().to_token_stream().to_string(),
         "acacia_script_rs :: EditorIcons :: CAMERA",
     );
 }
@@ -84,12 +79,7 @@ fn script_menu_arguments_parse() {
 
     let placed = script(quote!(menu = "Gameplay/Health", menu_order = -10)).unwrap();
     assert_eq!(
-        placed
-            .presentation
-            .menu
-            .as_ref()
-            .map(syn::LitStr::value)
-            .as_deref(),
+        placed.presentation.menu.as_ref().map(syn::LitStr::value).as_deref(),
         Some("Gameplay/Health")
     );
     assert_eq!(placed.presentation.menu_order, -10);
@@ -110,27 +100,15 @@ fn script_menu_arguments_parse() {
             quote!(menu = "Gameplay/Health", hide_in_menu),
             "cannot also name a `menu` path",
         ),
-        (
-            quote!(menu = "Gameplay//Health"),
-            "segment must be nonempty",
-        ),
+        (quote!(menu = "Gameplay//Health"), "segment must be nonempty"),
         (quote!(menu = "Gameplay/"), "segment must be nonempty"),
         (quote!(menu = ""), "segment must be nonempty"),
         (quote!(menu = "Gameplay/ Health"), "must not start or end"),
         (quote!(menu = Health), "`menu` takes a string"),
         (quote!(menu = "A", menu = "B"), "duplicate `menu`"),
-        (
-            quote!(menu_order = "first"),
-            "`menu_order` takes one integer",
-        ),
-        (
-            quote!(menu_order = 1, menu_order = 2),
-            "duplicate `menu_order`",
-        ),
-        (
-            quote!(hide_in_menu, hide_in_menu),
-            "duplicate `hide_in_menu`",
-        ),
+        (quote!(menu_order = "first"), "`menu_order` takes one integer"),
+        (quote!(menu_order = 1, menu_order = 2), "duplicate `menu_order`"),
+        (quote!(hide_in_menu, hide_in_menu), "duplicate `hide_in_menu`"),
         (quote!(hide_in_menu = true), "unknown `#[script]` argument"),
     ] {
         let error = match script(attr.clone()) {
@@ -176,47 +154,23 @@ fn script_help_url_and_icon_parse() {
     assert!(plain.presentation.help_url.is_none() && plain.presentation.icon.is_none());
 
     for (attr, message) in [
-        (
-            quote!(help_url = "docs/health"),
-            "absolute http:// or https://",
-        ),
-        (
-            quote!(help_url = "ftp://example.com/health"),
-            "absolute http://",
-        ),
+        (quote!(help_url = "docs/health"), "absolute http:// or https://"),
+        (quote!(help_url = "ftp://example.com/health"), "absolute http://"),
         (quote!(help_url = "https:///health"), "with a host"),
-        (
-            quote!(help_url = "https://example.com/a b"),
-            "no whitespace",
-        ),
+        (quote!(help_url = "https://example.com/a b"), "no whitespace"),
         (quote!(help_url = 3), "`help_url` takes a string"),
         (
-            quote!(
-                help_url = "https://a.example",
-                help_url = "https://b.example"
-            ),
+            quote!(help_url = "https://a.example", help_url = "https://b.example"),
             "duplicate `help_url`",
         ),
         (quote!(icon = "icons/health.png"), "must start with assets/"),
-        (
-            quote!(icon = "Assets/icons/health.png"),
-            "must start with assets/",
-        ),
-        (
-            quote!(icon = "assets/../secret.png"),
-            "without empty, . or ..",
-        ),
+        (quote!(icon = "Assets/icons/health.png"), "must start with assets/"),
+        (quote!(icon = "assets/../secret.png"), "without empty, . or .."),
         (quote!(icon = "assets/"), "without empty, . or .."),
-        (
-            quote!(icon = "assets\\icons\\health.png"),
-            "forward slashes",
-        ),
+        (quote!(icon = "assets\\icons\\health.png"), "forward slashes"),
         (quote!(icon = " assets/icons/health.png"), "padding"),
         (quote!(icon = 42), "`icon` takes a string"),
-        (
-            quote!(icon = "assets/a.png", icon = "assets/b.png"),
-            "duplicate `icon`",
-        ),
+        (quote!(icon = "assets/a.png", icon = "assets/b.png"), "duplicate `icon`"),
     ] {
         let error = match script(attr.clone()) {
             Err(error) => error.to_string(),
@@ -239,22 +193,11 @@ fn script_selection_base_parses() {
 
     let base = script(quote!(selection_base, menu = "Vehicles/Cart")).unwrap();
     assert!(base.presentation.selection_base);
-    assert!(
-        !script(TokenStream::new())
-            .unwrap()
-            .presentation
-            .selection_base
-    );
+    assert!(!script(TokenStream::new()).unwrap().presentation.selection_base);
 
     for (attr, message) in [
-        (
-            quote!(selection_base, selection_base),
-            "duplicate `selection_base`",
-        ),
-        (
-            quote!(selection_base = true),
-            "unknown `#[script]` argument",
-        ),
+        (quote!(selection_base, selection_base), "duplicate `selection_base`"),
+        (quote!(selection_base = true), "unknown `#[script]` argument"),
     ] {
         let error = match script(attr.clone()) {
             Err(error) => error.to_string(),
@@ -287,10 +230,7 @@ fn script_requires_parses() {
     for (attr, message) in [
         (quote!(requires()), "names one or more"),
         (quote!(requires(Armor, Armor)), "names `Armor` twice"),
-        (
-            quote!(requires(Armor), requires(Stamina)),
-            "duplicate `requires`",
-        ),
+        (quote!(requires(Armor), requires(Stamina)), "duplicate `requires`"),
         (quote!(requires = Armor), "unknown `#[script]` argument"),
         (quote!(requires("Armor")), "expected identifier"),
     ] {
@@ -325,10 +265,7 @@ fn field_inspector_arguments_parse() {
             format!("file_path {:?}", filter.as_ref().map(syn::LitStr::value))
         }
         FieldAttr::FolderPath => "folder_path".to_owned(),
-        FieldAttr::Bitmask(names) => format!(
-            "bitmask {:?}",
-            names.iter().map(syn::LitStr::value).collect::<Vec<_>>()
-        ),
+        FieldAttr::Bitmask(names) => format!("bitmask {:?}", names.iter().map(syn::LitStr::value).collect::<Vec<_>>()),
         FieldAttr::Inspector(inspector) => {
             let arguments = inspector.arguments.iter().map(|(name, value)| {
                 let value = match value {
@@ -378,11 +315,7 @@ fn field_inspector_arguments_parse() {
     );
     let filtered = fields(quote!(#[field(file_path = "*.png", bitmask)])).unwrap();
     assert_eq!(
-        filtered[0]
-            .attributes
-            .iter()
-            .map(summary)
-            .collect::<Vec<_>>(),
+        filtered[0].attributes.iter().map(summary).collect::<Vec<_>>(),
         ["file_path Some(\"*.png\")", "bitmask []"]
     );
     let inspected = fields(quote!(#[field(
@@ -393,11 +326,7 @@ fn field_inspector_arguments_parse() {
     )]))
     .unwrap();
     assert_eq!(
-        inspected[0]
-            .attributes
-            .iter()
-            .map(summary)
-            .collect::<Vec<_>>(),
+        inspected[0].attributes.iter().map(summary).collect::<Vec<_>>(),
         [
             "inspector RangeSlider max=90f step=-0.5f notches=-3i label=\"Arc\" snap=true",
             "inspector Wide",
@@ -412,43 +341,22 @@ fn field_inspector_arguments_parse() {
     assert!(fields(quote!(#[field])).unwrap()[0].attributes.is_empty());
 
     for (marker, message) in [
-        (
-            quote!(#[field(rename = "speed")]),
-            "unknown `#[field]` argument",
-        ),
+        (quote!(#[field(rename = "speed")]), "unknown `#[field]` argument"),
         (quote!(#[field(range = 1)]), "unknown `#[field]` argument"),
         (quote!(#[field(hide = true)]), "unknown `#[field]` argument"),
         (quote!(#[field = "speed"]), "takes its arguments in a list"),
         (quote!(#[field(name = 3)]), "`name` takes a string"),
         (quote!(#[field(tooltip = text)]), "`tooltip` takes a string"),
-        (
-            quote!(#[field(file_path = 3)]),
-            "`file_path` takes a string",
-        ),
-        (
-            quote!(#[field(order = "first")]),
-            "`order` takes one integer",
-        ),
-        (
-            quote!(#[field(range(1.0))]),
-            "`range` takes two number literals",
-        ),
-        (
-            quote!(#[field(range(low, high))]),
-            "`range` takes two number literals",
-        ),
+        (quote!(#[field(file_path = 3)]), "`file_path` takes a string"),
+        (quote!(#[field(order = "first")]), "`order` takes one integer"),
+        (quote!(#[field(range(1.0))]), "`range` takes two number literals"),
+        (quote!(#[field(range(low, high))]), "`range` takes two number literals"),
         (quote!(#[field(range(2.0, 1.0))]), "must not exceed"),
         (quote!(#[field(range(0.0, 1e40))]), "finite 32-bit"),
-        (
-            quote!(#[field(bitmask(Ground))]),
-            "`bitmask` takes string literals",
-        ),
+        (quote!(#[field(bitmask(Ground))]), "`bitmask` takes string literals"),
         (quote!(#[field(hide, hide)]), "duplicate `hide`"),
         (quote!(#[field(name = "A", name = "B")]), "duplicate `name`"),
-        (
-            quote!(#[field(range(0.0, 1.0), range(0.0, 2.0))]),
-            "duplicate `range`",
-        ),
+        (quote!(#[field(range(0.0, 1.0), range(0.0, 2.0))]), "duplicate `range`"),
         (quote!(#[field(hide)] #[field(hide)]), "duplicate `hide`"),
         (
             quote!(#[field(inspector = Slider(1.0))]),
@@ -470,10 +378,7 @@ fn field_inspector_arguments_parse() {
             quote!(#[field(inspector = Slider { snap: -true })]),
             "takes a bool, integer, float or string literal",
         ),
-        (
-            quote!(#[field(inspector = Slider { max: 1e999 })]),
-            "must be finite",
-        ),
+        (quote!(#[field(inspector = Slider { max: 1e999 })]), "must be finite"),
         (
             quote!(#[field(inspector = Wide, inspector = Wide {})]),
             "`inspector` names `Wide` twice",
@@ -494,54 +399,25 @@ fn field_inspector_arguments_parse() {
 #[test]
 fn field_former_names_parse() {
     let fields = |body: TokenStream| {
-        ScriptInput::parse(TokenStream::new(), quote!(struct Fighter { #body }))
-            .map(|input| input.fields)
+        ScriptInput::parse(TokenStream::new(), quote!(struct Fighter { #body })).map(|input| input.fields)
     };
-    let names = |field: &FieldSpec| {
-        field
-            .former_names
-            .iter()
-            .map(syn::LitStr::value)
-            .collect::<Vec<_>>()
-    };
+    let names = |field: &FieldSpec| field.former_names.iter().map(syn::LitStr::value).collect::<Vec<_>>();
     let renamed = fields(quote! {
         #[field(formerly_named("speed", "pace"), tooltip = "Run.")] velocity: f32,
         #[field] health: i32,
     })
     .unwrap();
     assert_eq!(names(&renamed[0]), ["speed", "pace"]);
-    assert_eq!(
-        renamed[0].attributes.len(),
-        1,
-        "other arguments still parse"
-    );
+    assert_eq!(renamed[0].attributes.len(), 1, "other arguments still parse");
     assert!(names(&renamed[1]).is_empty());
 
     for (body, message) in [
-        (
-            quote!(#[field(formerly_named)] a: f32),
-            "takes string literals",
-        ),
-        (
-            quote!(#[field(formerly_named = "b")] a: f32),
-            "takes string literals",
-        ),
-        (
-            quote!(#[field(formerly_named())] a: f32),
-            "takes string literals",
-        ),
-        (
-            quote!(#[field(formerly_named(b))] a: f32),
-            "takes string literals",
-        ),
-        (
-            quote!(#[field(formerly_named(""))] a: f32),
-            "must not be empty",
-        ),
-        (
-            quote!(#[field(formerly_named("b", "b"))] a: f32),
-            "repeats \"b\"",
-        ),
+        (quote!(#[field(formerly_named)] a: f32), "takes string literals"),
+        (quote!(#[field(formerly_named = "b")] a: f32), "takes string literals"),
+        (quote!(#[field(formerly_named())] a: f32), "takes string literals"),
+        (quote!(#[field(formerly_named(b))] a: f32), "takes string literals"),
+        (quote!(#[field(formerly_named(""))] a: f32), "must not be empty"),
+        (quote!(#[field(formerly_named("b", "b"))] a: f32), "repeats \"b\""),
         (
             quote!(#[field(formerly_named("b"), formerly_named("c"))] a: f32),
             "duplicate `formerly_named`",

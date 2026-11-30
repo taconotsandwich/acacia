@@ -2,9 +2,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 use super::detach::{detach_all_managed_scripts, drain_managed_reference_handles};
 use super::session::{
-    begin_managed_play_shutdown, finish_managed_play_shutdown, invoke_managed_play_exit,
-    remove_managed_play_resources, reset_native_play_administrative_state,
-    shutdown_managed_play_runtime, stop_native_play_services, validate_managed_play_owner,
+    begin_managed_play_shutdown, finish_managed_play_shutdown, invoke_managed_play_exit, remove_managed_play_resources,
+    reset_native_play_administrative_state, shutdown_managed_play_runtime, stop_native_play_services,
+    validate_managed_play_owner,
 };
 
 pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, String> {
@@ -28,9 +28,7 @@ pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, Str
                     drain_managed_reference_handles(world)?;
                     detach_all_managed_scripts(world)
                 }),
-                recover_gameplay: Box::new(|world| {
-                    discard_managed_play_gameplay(world).map(|_| ())
-                }),
+                recover_gameplay: Box::new(|world| discard_managed_play_gameplay(world).map(|_| ())),
                 stop_reactivated_services: Box::new(stop_native_play_services),
                 reset_native_state: Box::new(|world| {
                     acacia_script_cs::ffi::script::reset_script_packet_storage(world)?;

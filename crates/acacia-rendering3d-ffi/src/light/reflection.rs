@@ -2,9 +2,7 @@ use crate::ffi_types::FfiReflectionProbe;
 use crate::ffi_types::FfiReflectionProbeInfluence;
 use crate::ffi_types::FfiReflectionProbeMode;
 use crate::ffi_types::FfiReflectionProbeUpdate;
-use acacia_light3d::{
-    ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate,
-};
+use acacia_light3d::{ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate};
 use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
@@ -91,10 +89,7 @@ fn encode(probe: &ReflectionProbe) -> FfiReflectionProbe {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_reflection_probe_get(
-    entity: FfiEntity,
-    out: Out<'_, FfiReflectionProbe>,
-) -> StatusCode {
+pub extern "C" fn acacia_reflection_probe_get(entity: FfiEntity, out: Out<'_, FfiReflectionProbe>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -123,10 +118,7 @@ pub extern "C" fn acacia_reflection_probe_get(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_reflection_probe_set(
-    entity: FfiEntity,
-    data: In<'_, FfiReflectionProbe>,
-) -> StatusCode {
+pub extern "C" fn acacia_reflection_probe_set(entity: FfiEntity, data: In<'_, FfiReflectionProbe>) -> StatusCode {
     let value = match required(data) {
         Ok(data) => *data,
         Err(err) => return report("data", err),
@@ -171,8 +163,7 @@ pub extern "C" fn acacia_reflection_probe_request_capture(entity: FfiEntity) -> 
             if !world.is_alive(entity) {
                 return StatusCode::EntityDead;
             }
-            let pending: Option<FfiReflectionProbe> =
-                script_commands::overlay_get_value(entity, KEY);
+            let pending: Option<FfiReflectionProbe> = script_commands::overlay_get_value(entity, KEY);
             let mode = pending.map(|probe| probe.mode).or_else(|| {
                 world
                     .get_component::<ReflectionProbe>(entity)
@@ -225,9 +216,7 @@ pub unsafe extern "C" fn acacia_reflection_probe_data_values(
             return -1;
         }
     };
-    let Some(data) =
-        acacia_scripting_core::assets::loaded_asset::<acacia_light3d::ReflectionProbeData>(handle)
-    else {
+    let Some(data) = acacia_scripting_core::assets::loaded_asset::<acacia_light3d::ReflectionProbeData>(handle) else {
         set_last_error("handle is not loaded reflection data");
         return -1;
     };

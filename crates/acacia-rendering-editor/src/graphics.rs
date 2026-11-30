@@ -10,10 +10,7 @@ use acacia_project::manifest::{
 use acacia_runtime::PlayerGraphics;
 
 /// The project's graphics settings, on `adapter`.
-pub fn graphics_config(
-    project_root: &Path,
-    adapter: PlayAdapter,
-) -> Result<acacia_gpu::GraphicsConfig, PlayError> {
+pub fn graphics_config(project_root: &Path, adapter: PlayAdapter) -> Result<acacia_gpu::GraphicsConfig, PlayError> {
     let graphics = match ProjectManifest::load(project_root) {
         Ok(manifest) => manifest.graphics,
         Err(ManifestError::NotFound(_)) => ProjectManifest::default().graphics,
@@ -37,15 +34,11 @@ pub fn graphics_config(
     match adapter {
         PlayAdapter::Project => {}
         PlayAdapter::Editor => {
-            if let Some(backend) =
-                acacia_runtime::graphics_backend_override().map_err(PlayError::backend)?
-            {
+            if let Some(backend) = acacia_runtime::graphics_backend_override().map_err(PlayError::backend)? {
                 config.backend = backend;
             }
         }
-        PlayAdapter::Hardware => {
-            config.adapter.software = acacia_gpu::SoftwareAdapterPolicy::Forbid
-        }
+        PlayAdapter::Hardware => config.adapter.software = acacia_gpu::SoftwareAdapterPolicy::Forbid,
         PlayAdapter::Software => {
             config.adapter.software = acacia_gpu::SoftwareAdapterPolicy::Require;
         }
@@ -53,9 +46,7 @@ pub fn graphics_config(
     Ok(config)
 }
 
-fn software_adapter_policy(
-    authored: GraphicsSoftwareAdapterPolicy,
-) -> acacia_gpu::SoftwareAdapterPolicy {
+fn software_adapter_policy(authored: GraphicsSoftwareAdapterPolicy) -> acacia_gpu::SoftwareAdapterPolicy {
     match authored {
         GraphicsSoftwareAdapterPolicy::Require => acacia_gpu::SoftwareAdapterPolicy::Require,
         GraphicsSoftwareAdapterPolicy::Forbid => unrequired_software_adapter_policy(),
@@ -81,11 +72,7 @@ pub(crate) fn install_play_device(
     project_root: &Path,
     adapter: PlayAdapter,
 ) -> Result<PlayerGraphics, PlayError> {
-    if app
-        .world
-        .get_resource::<acacia_gpu::GraphicsConfig>()
-        .is_none()
-    {
+    if app.world.get_resource::<acacia_gpu::GraphicsConfig>().is_none() {
         app.add_resource(graphics_config(project_root, adapter)?);
     }
     // Without this every play-mode test opens its own backend device, and
@@ -100,17 +87,15 @@ pub(crate) fn install_play_device(
     // invalidates the material pipelines and buffers created with that device.
     #[cfg(any(test, feature = "test-support"))]
     if app.world.get_resource::<acacia_gpu::GpuDevice>().is_none()
-        && *app.world.resource::<acacia_gpu::GraphicsConfig>()
-            == acacia_gpu::test_helpers::gpu_test_graphics_config()
+        && *app.world.resource::<acacia_gpu::GraphicsConfig>() == acacia_gpu::test_helpers::gpu_test_graphics_config()
         && let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu()
     {
         // Sharing a test device keeps the host's asynchronous pipeline policy
         // outside this crate's unit tests.
         GpuPlugin::insert_device(app, gpu.with_pipeline_waiting(cfg!(test)));
     }
-    GpuPlugin::try_build(app).map_err(|err| {
-        PlayError::backend(format!("failed to initialize play-mode graphics: {err}"))
-    })?;
+    GpuPlugin::try_build(app)
+        .map_err(|err| PlayError::backend(format!("failed to initialize play-mode graphics: {err}")))?;
     Ok(PlayerGraphics::Device {
         device: app.world.resource::<acacia_gpu::GpuDevice>().clone(),
         shaders: acacia_editor_shaders::editor_shader_library(),

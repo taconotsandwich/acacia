@@ -33,20 +33,11 @@ fn supported_native_failures_are_not_treated_as_success() {
         locked: true,
         ..Default::default()
     };
-    let result = apply(
-        capabilities,
-        PointerOperation::Grab(CursorLockMode::Locked),
-        || Err(winit::error::ExternalError::Ignored),
-    );
+    let result = apply(capabilities, PointerOperation::Grab(CursorLockMode::Locked), || {
+        Err(winit::error::ExternalError::Ignored)
+    });
     assert!(result.is_err());
-    assert!(
-        apply(
-            capabilities,
-            PointerOperation::Grab(CursorLockMode::Locked),
-            || Ok(())
-        )
-        .is_ok()
-    );
+    assert!(apply(capabilities, PointerOperation::Grab(CursorLockMode::Locked), || Ok(())).is_ok());
 }
 
 #[test]
@@ -66,11 +57,7 @@ fn refused_lock_reports_the_applied_mode() {
             Ok(())
         }
     });
-    assert_eq!(
-        applied,
-        Lock::Confined,
-        "a refused lock falls back to confinement"
-    );
+    assert_eq!(applied, Lock::Confined, "a refused lock falls back to confinement");
     assert_eq!(attempts, [Lock::Locked, Lock::Confined]);
     let applied = apply_grab(capabilities, Lock::Locked, |_| {
         Err(winit::error::ExternalError::Ignored)
@@ -94,7 +81,7 @@ fn custom_cursor_images_go_wherever_icons_do() {
 
 #[test]
 fn a_checked_cursor_picture_becomes_a_platform_cursor() {
-    let image = acacia_window::WindowCursorImage::new(vec![255; 4 * 4 * 4].into(), 4, 4, [1, 2])
-        .expect("a showable picture");
+    let image =
+        acacia_window::WindowCursorImage::new(vec![255; 4 * 4 * 4].into(), 4, 4, [1, 2]).expect("a showable picture");
     assert!(cursor_source(&image).is_ok());
 }

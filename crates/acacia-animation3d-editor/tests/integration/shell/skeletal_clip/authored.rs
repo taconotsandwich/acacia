@@ -128,10 +128,7 @@ fn a_compressed_streamed_clip_shows_morphs_root_motion_and_events() {
         let morph = preview.frame.morphs.first().unwrap();
         assert_eq!(morph.0, "smile");
         assert!((morph.1 - time).abs() < 0.02, "{morph:?}");
-        assert_eq!(
-            fixture.output("morph-smile").unwrap(),
-            format!("{:.3}", morph.1)
-        );
+        assert_eq!(fixture.output("morph-smile").unwrap(), format!("{:.3}", morph.1));
         let root = preview.frame.root_motion.unwrap();
         assert!((root.translation[2] - 4.0 * time).abs() < 0.05, "{root:?}");
         let moved = fixture.output("root-motion").unwrap();
@@ -172,11 +169,7 @@ keyframes = [{ time = 0.0, value = [1.0, 1.0, 1.0] }]
         .thread
         .handle()
         .with_session(|session| {
-            assert!(
-                session
-                    .register_asset("assets/loose.acaciadata")
-                    .is_success()
-            );
+            assert!(session.register_asset("assets/loose.acaciadata").is_success());
             assert!(session.import_asset("assets/loose.acaciadata").is_success());
             session
                 .snapshot()

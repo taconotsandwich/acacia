@@ -11,21 +11,14 @@ pub enum InputRumbleError {
 }
 
 impl InputResource {
-    pub fn rumble(
-        &mut self,
-        user: InputUser,
-        low: f32,
-        high: f32,
-        duration: Duration,
-    ) -> Result<(), InputRumbleError> {
+    pub fn rumble(&mut self, user: InputUser, low: f32, high: f32, duration: Duration) -> Result<(), InputRumbleError> {
         self.user(user)?;
         if !(0.0..=1.0).contains(&low) || !(0.0..=1.0).contains(&high) {
             return Err(InputRumbleError::InvalidIntensity);
         }
         let devices = self.user(user)?.paired_devices().collect::<Vec<_>>();
         for device in devices {
-            self.providers
-                .set_haptics(device, low, high, duration.as_secs_f32());
+            self.providers.set_haptics(device, low, high, duration.as_secs_f32());
         }
         Ok(())
     }

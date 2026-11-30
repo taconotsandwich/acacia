@@ -43,10 +43,9 @@ pub mod registry;
 pub mod watcher;
 
 pub use abi::{
-    EDITOR_FAILED, EDITOR_SERVICE, EditorCommandFn, EditorEventFn, EditorV1, LOG_DEBUG, LOG_ERROR,
-    LOG_INFO, LOG_SERVICE, LOG_TRACE, LOG_WARN, LibMeta, LogV1, NativePluginEntry, PLUGIN_ABI,
-    PLUGIN_ENTRY_PREFIX, PLUGIN_LOAD_FAILED, PLUGIN_OK, PROFILER_SERVICE, PluginExport, PluginHost,
-    PluginInfo, ProfilerV1,
+    EDITOR_FAILED, EDITOR_SERVICE, EditorCommandFn, EditorEventFn, EditorV1, LOG_DEBUG, LOG_ERROR, LOG_INFO,
+    LOG_SERVICE, LOG_TRACE, LOG_WARN, LibMeta, LogV1, NativePluginEntry, PLUGIN_ABI, PLUGIN_ENTRY_PREFIX,
+    PLUGIN_LOAD_FAILED, PLUGIN_OK, PROFILER_SERVICE, PluginExport, PluginHost, PluginInfo, ProfilerV1,
 };
 #[cfg(feature = "host")]
 pub use description::PluginFault;
@@ -73,10 +72,9 @@ pub use last_error::{get_last_error, set_last_error};
 pub use linkme as __linkme;
 #[cfg(feature = "native-importer")]
 pub use native_importer::{
-    LoadedNativeImporter, NATIVE_IMPORTER_ABI, NATIVE_IMPORTER_MANIFEST_SYMBOL,
-    NATIVE_IMPORTER_RESPONSE_ERROR, NATIVE_IMPORTER_RESPONSE_OK, NativeBytes,
-    NativeImporterCallback, NativeImporterDeclaration, NativeImporterManifest,
-    NativeImporterManifestCallback, NativeImporterReleaseCallback, NativeImporterResponse,
+    LoadedNativeImporter, NATIVE_IMPORTER_ABI, NATIVE_IMPORTER_MANIFEST_SYMBOL, NATIVE_IMPORTER_RESPONSE_ERROR,
+    NATIVE_IMPORTER_RESPONSE_OK, NativeBytes, NativeImporterCallback, NativeImporterDeclaration,
+    NativeImporterManifest, NativeImporterManifestCallback, NativeImporterReleaseCallback, NativeImporterResponse,
     release_owned_native_importer_response,
 };
 #[cfg(feature = "loader")]
@@ -263,20 +261,9 @@ pub fn dylib_filename(crate_name: &str) -> String {
 
 /// Derive the full path to a plugin's compiled dylib.
 #[cfg(feature = "std")]
-pub fn dylib_output_path(
-    crate_dir: &std::path::Path,
-    crate_name: &str,
-    profile: &str,
-) -> std::path::PathBuf {
-    let dir = if profile == "release" {
-        "release"
-    } else {
-        "debug"
-    };
-    crate_dir
-        .join("target")
-        .join(dir)
-        .join(dylib_filename(crate_name))
+pub fn dylib_output_path(crate_dir: &std::path::Path, crate_name: &str, profile: &str) -> std::path::PathBuf {
+    let dir = if profile == "release" { "release" } else { "debug" };
+    crate_dir.join("target").join(dir).join(dylib_filename(crate_name))
 }
 
 /// The directory under a plugin's target directory that holds the generated

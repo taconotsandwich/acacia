@@ -11,13 +11,7 @@ impl PassBuilder<'_> {
     /// output. The physical texture is `D2` with `depth_or_array_layers =
     /// layer_count`; its default view is `D2Array`, which a multiview pass
     /// renders to across all layers at once. Pair with `set_multiview(layer_count)`.
-    pub fn write_depth_array(
-        &mut self,
-        name: &str,
-        format: TextureFormat,
-        layer_resolution: u32,
-        layer_count: u32,
-    ) {
+    pub fn write_depth_array(&mut self, name: &str, format: TextureFormat, layer_resolution: u32, layer_count: u32) {
         let res_id = self.get_or_create_texture(
             name,
             format,
@@ -95,10 +89,7 @@ impl PassBuilder<'_> {
         total_layers: u32,
         layer: u32,
     ) {
-        assert!(
-            layer < total_layers,
-            "depth array layer exceeds its layer count"
-        );
+        assert!(layer < total_layers, "depth array layer exceeds its layer count");
         let res_id = self.claim_texture(
             name,
             format,

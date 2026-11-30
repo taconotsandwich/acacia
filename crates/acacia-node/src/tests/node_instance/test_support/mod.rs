@@ -36,28 +36,18 @@ pub(super) fn node(id: u128, name: &str, parent: Option<u128>) -> NodeData {
     }
 }
 
-pub(super) fn with_component(
-    mut n: NodeData,
-    comp: &str,
-    fields: acacia_binary::Table,
-) -> NodeData {
+pub(super) fn with_component(mut n: NodeData, comp: &str, fields: acacia_binary::Table) -> NodeData {
     n.components
         .insert(comp.to_string(), acacia_binary::Value::Table(fields));
     n
 }
 
 pub(super) fn table(pairs: &[(&str, acacia_binary::Value)]) -> acacia_binary::Table {
-    pairs
-        .iter()
-        .map(|(k, v)| (k.to_string(), v.clone()))
-        .collect()
+    pairs.iter().map(|(k, v)| (k.to_string(), v.clone())).collect()
 }
 
 pub(super) fn override_delta(mut delta: acacia_binary::Table) -> acacia_binary::Table {
-    delta.insert(
-        "schema".into(),
-        acacia_binary::Value::Integer(OVERRIDE_SCHEMA),
-    );
+    delta.insert("schema".into(), acacia_binary::Value::Integer(OVERRIDE_SCHEMA));
     delta
 }
 

@@ -96,13 +96,9 @@ impl RecordedBusGraph {
         self.validate()?;
         let memory = analyzers.memory().clone();
         let mut graph = BusGraph::from_config(&self.config, &self.limits, &memory)?;
-        graph
-            .layout
-            .restore_recorded(&self.sends, &self.sidechains)?;
+        graph.layout.restore_recorded(&self.sends, &self.sidechains)?;
         for (index, (bus, recorded)) in graph.buses.iter_mut().zip(self.buses).enumerate() {
-            graph
-                .hdr
-                .restore(index, recorded.hdr, recorded.hdr_reduction_db);
+            graph.hdr.restore(index, recorded.hdr, recorded.hdr_reduction_db);
             bus.volume = recorded.volume;
             bus.fade = recorded.fade.prepare();
             bus.muted = recorded.muted;
@@ -112,15 +108,12 @@ impl RecordedBusGraph {
             bus.gain_automation = AutomationCurve::new(&recorded.gain_automation, &memory)?;
             bus.snapshot = recorded.snapshot.prepare(schedule, &memory)?;
             bus.duck_gain = recorded.duck_gain;
-            bus.sidechain_levels =
-                SidechainHistory::from_recorded(recorded.sidechain_levels, &memory)?;
+            bus.sidechain_levels = SidechainHistory::from_recorded(recorded.sidechain_levels, &memory)?;
             for (slot, modulator) in bus.modulators.iter_mut().zip(recorded.modulators) {
                 *slot = modulator.map(RecordedModulator::prepare).transpose()?;
             }
             for (slot, analyzer) in bus.analyzers.iter_mut().zip(recorded.analyzers) {
-                *slot = analyzer
-                    .map(|analyzer| analyzers.prepare(analyzer))
-                    .transpose()?;
+                *slot = analyzer.map(|analyzer| analyzers.prepare(analyzer)).transpose()?;
             }
         }
         for (curve, points) in graph.send_automation.iter_mut().zip(self.send_automation) {
@@ -161,9 +154,7 @@ impl<'a> BorrowedBus<'a> {
             gain_automation: bus.gain_automation.points(),
             analyzers,
             snapshot: &bus.snapshot,
-            modulators: bus
-                .modulators
-                .map(|state| state.map(|state| state.snapshot())),
+            modulators: bus.modulators.map(|state| state.map(|state| state.snapshot())),
             duck_gain: bus.duck_gain,
             sidechain_levels: bus.sidechain_levels.snapshot(),
             hdr,
@@ -191,10 +182,7 @@ impl<'a> BorrowedBusGraph<'a> {
             };
             if bus.id != route.id
                 || bus.name != name
-                || bus.parent
-                    != route
-                        .parent
-                        .map(|parent| graph.layout.routes[parent as usize].id)
+                || bus.parent != route.parent.map(|parent| graph.layout.routes[parent as usize].id)
                 || !bus.children.iter().copied().eq(graph
                     .layout
                     .routes
@@ -247,9 +235,8 @@ impl Serialize for Buses<'_> {
         let mut sequence = serializer.serialize_seq(Some(self.0.buses.len()))?;
         for (index, bus) in self.0.buses.iter().enumerate() {
             let hdr = &self.0.hdr;
-            let recorded =
-                BorrowedBus::capture(bus, hdr.config(index), hdr.reduction_db(index), self.1)
-                    .ok_or_else(|| serde::ser::Error::custom("bus state cannot be captured"))?;
+            let recorded = BorrowedBus::capture(bus, hdr.config(index), hdr.reduction_db(index), self.1)
+                .ok_or_else(|| serde::ser::Error::custom("bus state cannot be captured"))?;
             sequence.serialize_element(&recorded)?;
         }
         sequence.end()

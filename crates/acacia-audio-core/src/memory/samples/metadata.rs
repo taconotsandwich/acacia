@@ -26,9 +26,7 @@ impl MetadataPreparation {
     ) -> Result<(Arc<AudioClipMetadata>, Box<Record>), AudioError> {
         let bytes = metadata.storage_bytes()?;
         if bytes > self.bytes {
-            return Err(super::invalid(
-                "clip metadata exceeded its memory reservation",
-            ));
+            return Err(super::invalid("clip metadata exceeded its memory reservation"));
         }
         let metadata = Arc::new(metadata);
         let record_storage = self.storage.split(size_of::<Record>() as u64);

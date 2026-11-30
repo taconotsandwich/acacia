@@ -27,12 +27,7 @@ impl Color {
 
     pub(super) fn from_frame(frame: &ff::frame::Video) -> Result<Self, VideoError> {
         Ok(Self {
-            space: matrix(
-                frame.color_space(),
-                frame.format(),
-                frame.width(),
-                frame.height(),
-            )?,
+            space: matrix(frame.color_space(), frame.format(), frame.width(), frame.height())?,
             range: range(frame.color_range(), frame.format()),
             primaries: frame.color_primaries(),
             transfer: frame.color_transfer_characteristic(),
@@ -89,12 +84,7 @@ impl Color {
     }
 }
 
-fn matrix(
-    space: Space,
-    format: ff::format::Pixel,
-    width: u32,
-    height: u32,
-) -> Result<Space, VideoError> {
+fn matrix(space: Space, format: ff::format::Pixel, width: u32, height: u32) -> Result<Space, VideoError> {
     match space {
         Space::BT709 | Space::BT470BG | Space::SMPTE170M => Ok(space),
         Space::RGB | Space::Unspecified if is_rgb(format) => Ok(Space::BT709),
@@ -130,9 +120,7 @@ fn is_rgb(format: ff::format::Pixel) -> bool {
     unsafe {
         let descriptor = ff::ffi::av_pix_fmt_desc_get(format.into());
         !descriptor.is_null()
-            && (*descriptor).flags
-                & (ff::ffi::AV_PIX_FMT_FLAG_RGB | ff::ffi::AV_PIX_FMT_FLAG_PAL) as u64
-                != 0
+            && (*descriptor).flags & (ff::ffi::AV_PIX_FMT_FLAG_RGB | ff::ffi::AV_PIX_FMT_FLAG_PAL) as u64 != 0
     }
 }
 

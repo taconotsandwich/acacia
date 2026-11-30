@@ -23,10 +23,7 @@ fn project_import_service_serializes_concurrent_imports() {
         let source_file = custom.join(name);
         handles.push(std::thread::spawn(move || {
             service
-                .import_file_with_options(
-                    &source_file,
-                    acacia_import::ImportOptions { force: true },
-                )
+                .import_file_with_options(&source_file, acacia_import::ImportOptions { force: true })
                 .unwrap();
         }));
     }
@@ -46,10 +43,7 @@ fn project_import_service_serializes_concurrent_imports() {
         .filter(|asset| asset.lifecycle_state == crate::state::AssetLifecycleState::Imported)
         .map(|asset| asset.path)
         .collect();
-    for name in worker_names
-        .iter()
-        .chain(std::iter::once(&"main.txt".to_string()))
-    {
+    for name in worker_names.iter().chain(std::iter::once(&"main.txt".to_string())) {
         assert!(imported.contains(&format!("assets/custom/{name}")));
     }
 }

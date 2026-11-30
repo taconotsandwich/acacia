@@ -92,10 +92,7 @@ impl EffectChain {
                 let stopwatch = Stopwatch::start();
                 if !bypass {
                     if let Some(compensation) = &mut compensation {
-                        let samples = block
-                            .frames
-                            .saturating_mul(block.channels)
-                            .min(buffer.len());
+                        let samples = block.frames.saturating_mul(block.channels).min(buffer.len());
                         compensation.delay(index, &mut buffer[..samples]);
                     }
                     let sidechain = compensation
@@ -111,11 +108,7 @@ impl EffectChain {
                 }
                 if let Some(meters) = meters {
                     meters[index].cost.record(window, stopwatch.elapsed());
-                    meters[index].report_latency(if bypass {
-                        0
-                    } else {
-                        effect.processor.latency_frames()
-                    });
+                    meters[index].report_latency(if bypass { 0 } else { effect.processor.latency_frames() });
                 }
             }
         }
@@ -134,10 +127,7 @@ impl EffectChain {
             .fold(0usize, usize::saturating_add)
     }
 
-    pub(crate) fn tail_frames(
-        &self,
-        modulators: &acacia_audio_voice::voice::effect_modulation::Modulators,
-    ) -> usize {
+    pub(crate) fn tail_frames(&self, modulators: &acacia_audio_voice::voice::effect_modulation::Modulators) -> usize {
         self.slots
             .iter()
             .zip(self.bypass)
@@ -179,10 +169,7 @@ impl EffectChain {
             );
         }
     }
-    pub fn sync_modulation(
-        &mut self,
-        modulators: &acacia_audio_voice::voice::effect_modulation::Modulators,
-    ) {
+    pub fn sync_modulation(&mut self, modulators: &acacia_audio_voice::voice::effect_modulation::Modulators) {
         for (slot, effect) in self.slots.iter_mut().enumerate() {
             if let Some(effect) = effect {
                 effect.sync_modulation(slot, modulators);
@@ -190,12 +177,7 @@ impl EffectChain {
         }
     }
 
-    pub fn set_param(
-        &mut self,
-        slot: usize,
-        index: usize,
-        value: acacia_audio_effects::dsp::DspValue<'_>,
-    ) {
+    pub fn set_param(&mut self, slot: usize, index: usize, value: acacia_audio_effects::dsp::DspValue<'_>) {
         if let Some(effect) = self.slots.get_mut(slot).and_then(Option::as_mut) {
             effect.set_param(index, value);
         }

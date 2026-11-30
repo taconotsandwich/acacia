@@ -49,9 +49,7 @@ fn a_windows_instance_policy_reaches_the_shared_declaration_document() {
         unreachable!();
     };
     window.instances = EditorWindowInstances::Multiple;
-    let document =
-        acacia_script_manifest::editor::parse_declarations(&declarations_json(&[entry]).unwrap())
-            .unwrap();
+    let document = acacia_script_manifest::editor::parse_declarations(&declarations_json(&[entry]).unwrap()).unwrap();
     assert_eq!(
         document.windows[0].instances,
         acacia_script_manifest::editor::EditorWindowInstances::Multiple
@@ -73,11 +71,7 @@ fn link_order_cannot_change_the_emitted_document() {
     );
 
     let document = declarations_from(&forward);
-    let ids: Vec<&str> = document
-        .windows
-        .iter()
-        .map(|window| window.id.as_str())
-        .collect();
+    let ids: Vec<&str> = document.windows.iter().map(|window| window.id.as_str()).collect();
     assert_eq!(ids, ["fixture.order.a", "fixture.order.b"]);
     assert_eq!(
         document.loaded_plugin_assemblies,
@@ -109,12 +103,7 @@ fn asset_postprocessor_declarations_are_emitted_and_sorted_like_build_processors
     assert_eq!(declarations_json(&reversed).unwrap(), json);
 }
 
-fn hook_entry(
-    kind: &'static str,
-    type_name: &'static str,
-    method: &'static str,
-    order: i32,
-) -> EditorDeclaration {
+fn hook_entry(kind: &'static str, type_name: &'static str, method: &'static str, order: i32) -> EditorDeclaration {
     EditorDeclaration {
         plugin: "hooks_plugin",
         kind: EditorDeclarationKind::Hook(EditorHook {
@@ -140,12 +129,7 @@ fn hooks_are_emitted_in_run_order() {
     let hooks: Vec<String> = document
         .hooks
         .iter()
-        .map(|hook| {
-            format!(
-                "{} {}::{} {}",
-                hook.kind, hook.type_name, hook.method, hook.order
-            )
-        })
+        .map(|hook| format!("{} {}::{} {}", hook.kind, hook.type_name, hook.method, hook.order))
         .collect();
     assert_eq!(
         hooks,
@@ -191,12 +175,7 @@ fn gizmo_drawers_are_emitted_by_type_then_method() {
     let drawers: Vec<String> = document
         .gizmos
         .iter()
-        .map(|drawer| {
-            format!(
-                "{} {}::{}",
-                drawer.component, drawer.type_name, drawer.method
-            )
-        })
+        .map(|drawer| format!("{} {}::{}", drawer.component, drawer.type_name, drawer.method))
         .collect();
     assert_eq!(
         drawers,

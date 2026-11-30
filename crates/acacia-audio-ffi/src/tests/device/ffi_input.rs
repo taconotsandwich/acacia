@@ -10,11 +10,7 @@ use std::sync::Arc;
 fn clock(sample_rate: u32) -> Arc<DspClock> {
     Arc::new(DspClock::new(sample_rate))
 }
-fn ring(
-    capacity_frames: usize,
-    channels: usize,
-    clock: &Arc<DspClock>,
-) -> (CaptureWriter, CaptureReader) {
+fn ring(capacity_frames: usize, channels: usize, clock: &Arc<DspClock>) -> (CaptureWriter, CaptureReader) {
     capture_ring(
         capacity_frames,
         channels,
@@ -24,12 +20,7 @@ fn ring(
     )
     .unwrap()
 }
-fn format(
-    device_sample_rate: u32,
-    device_channels: u16,
-    sample_rate: u32,
-    channels: u16,
-) -> AudioInputFormat {
+fn format(device_sample_rate: u32, device_channels: u16, sample_rate: u32, channels: u16) -> AudioInputFormat {
     AudioInputFormat {
         buffering: Default::default(),
         device_id: "test:mic".into(),
@@ -64,10 +55,7 @@ fn releasing_a_managed_session_rejects_stale_ids_without_touching_another_captur
     world.insert_resource(input);
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_input_release(first.0), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_input_release(first.0),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_input_release(first.0), StatusCode::InvalidArgument);
         assert_eq!(acacia_audio_input_is_capturing(first.0), FFI_ERROR_BOOL);
         assert_eq!(acacia_audio_input_is_capturing(second.0), 1);
         assert_eq!(acacia_audio_input_close_all(), StatusCode::Ok);

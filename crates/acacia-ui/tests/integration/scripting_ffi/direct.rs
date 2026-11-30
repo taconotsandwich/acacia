@@ -2,8 +2,7 @@ use super::*;
 use acacia_scripting_core::abi::Out;
 use acacia_ui_api::*;
 use acacia_ui_ffi::{
-    acacia_ui_presentation_canvas_alive, acacia_ui_presentation_execute,
-    acacia_ui_presentation_result_release,
+    acacia_ui_presentation_canvas_alive, acacia_ui_presentation_execute, acacia_ui_presentation_result_release,
 };
 
 fn call(writer: UiMessageWriter, commands: &[UiPresentationCommand]) -> Vec<u8> {
@@ -47,9 +46,7 @@ fn execute(input: &[u8]) -> (StatusCode, *mut u8, i32) {
 fn results(bytes: &[u8]) -> Vec<UiCommandResult> {
     let message = UiMessage::parse(bytes).unwrap();
     assert_eq!(message.header().root_kind, UiMessageRootKind::DirectResult);
-    message
-        .list(message.root::<UiDirectResult>().unwrap().results)
-        .unwrap()
+    message.list(message.root::<UiDirectResult>().unwrap().results).unwrap()
 }
 
 #[test]
@@ -68,16 +65,15 @@ fn direct_commands_resolve_handles_and_own_result_text() {
         let authored_id = writer.push_str("label").unwrap();
         let lookup = call(
             writer,
-            &[UiPresentationCommand::new(
-                UiPresentationCommandData::TryFindElement(UiCommandFindElement {
+            &[UiPresentationCommand::new(UiPresentationCommandData::TryFindElement(
+                UiCommandFindElement {
                     command: UiCommandId::new(1),
                     document_instance: instance,
                     authored_id,
-                }),
-            )],
+                },
+            ))],
         );
-        let UiCommandResultValueData::Element(element) = results(&lookup)[0].value.data().unwrap()
-        else {
+        let UiCommandResultValueData::Element(element) = results(&lookup)[0].value.data().unwrap() else {
             panic!("handle");
         };
         let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
@@ -85,21 +81,17 @@ fn direct_commands_resolve_handles_and_own_result_text() {
         let response = call(
             writer,
             &[
-                UiPresentationCommand::new(UiPresentationCommandData::TrySet(
-                    UiCommandTargetValue {
-                        command: UiCommandId::new(1),
-                        element,
-                        property: UiPropertyId::TEXT,
-                        value: UiPropertyValue::new(UiPropertyValueData::String(text)),
-                    },
-                )),
-                UiPresentationCommand::new(UiPresentationCommandData::TryGet(
-                    UiCommandTargetProperty {
-                        command: UiCommandId::new(2),
-                        element,
-                        property: UiPropertyId::TEXT,
-                    },
-                )),
+                UiPresentationCommand::new(UiPresentationCommandData::TrySet(UiCommandTargetValue {
+                    command: UiCommandId::new(1),
+                    element,
+                    property: UiPropertyId::TEXT,
+                    value: UiPropertyValue::new(UiPropertyValueData::String(text)),
+                })),
+                UiPresentationCommand::new(UiPresentationCommandData::TryGet(UiCommandTargetProperty {
+                    command: UiCommandId::new(2),
+                    element,
+                    property: UiPropertyId::TEXT,
+                })),
             ],
         );
         let answer = results(&response);
@@ -110,24 +102,19 @@ fn direct_commands_resolve_handles_and_own_result_text() {
         let UiPropertyValueData::String(text) = value.data().unwrap() else {
             panic!("text");
         };
-        assert_eq!(
-            UiMessage::parse(&response).unwrap().string(text).unwrap(),
-            "Hero"
-        );
+        assert_eq!(UiMessage::parse(&response).unwrap().string(text).unwrap(), "Hero");
         scope.with_mut(|world| {
-            world
-                .resource_mut::<acacia_ui_mount::UiDocumentStore>()
-                .remove(canvas);
+            world.resource_mut::<acacia_ui_mount::UiDocumentStore>().remove(canvas);
         });
         let stale = call(
             UiMessageWriter::new(UiMessageRootKind::PresentationCommands),
-            &[UiPresentationCommand::new(
-                UiPresentationCommandData::TryGet(UiCommandTargetProperty {
+            &[UiPresentationCommand::new(UiPresentationCommandData::TryGet(
+                UiCommandTargetProperty {
                     command: UiCommandId::new(1),
                     element,
                     property: UiPropertyId::TEXT,
-                }),
-            )],
+                },
+            ))],
         );
         assert!(results(&stale)[0].error.is_present());
     })
@@ -152,9 +139,7 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
                 command: UiCommandId::new(2),
                 element,
                 property: UiPropertyId::new(60),
-                value: UiPropertyValue::new(UiPropertyValueData::AnimationNameList(
-                    UiSliceRef::new(8, 1),
-                )),
+                value: UiPropertyValue::new(UiPropertyValueData::AnimationNameList(UiSliceRef::new(8, 1))),
             }),
             UiPresentationCommandData::TryFocusCollectionItem(UiCommandCollectionFocus {
                 command: UiCommandId::new(2),
@@ -187,14 +172,12 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
             let text = writer.push_str("must not apply").unwrap();
             let commands = writer
                 .push_list(&[
-                    UiPresentationCommand::new(UiPresentationCommandData::TrySet(
-                        UiCommandTargetValue {
-                            command: UiCommandId::new(1),
-                            element,
-                            property: UiPropertyId::TEXT,
-                            value: UiPropertyValue::new(UiPropertyValueData::String(text)),
-                        },
-                    )),
+                    UiPresentationCommand::new(UiPresentationCommandData::TrySet(UiCommandTargetValue {
+                        command: UiCommandId::new(1),
+                        element,
+                        property: UiPropertyId::TEXT,
+                        value: UiPropertyValue::new(UiPropertyValueData::String(text)),
+                    })),
                     UiPresentationCommand::new(followup),
                 ])
                 .unwrap();
@@ -267,25 +250,12 @@ fn direct_input_errors_name_the_argument() {
             )
         };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(
-            acacia_scripting_core::error_buffer::peek_last_error(),
-            error
-        );
+        assert_eq!(acacia_scripting_core::error_buffer::peek_last_error(), error);
     }
     // SAFETY: a zero length never reads the input.
-    let status = unsafe {
-        acacia_ui_presentation_execute(
-            std::ptr::null(),
-            0,
-            Out::from(&mut message),
-            Out::from(&mut len),
-        )
-    };
-    assert_eq!(
-        status,
-        execute(&[]).0,
-        "a null input of length 0 is the empty batch"
-    );
+    let status =
+        unsafe { acacia_ui_presentation_execute(std::ptr::null(), 0, Out::from(&mut message), Out::from(&mut len)) };
+    assert_eq!(status, execute(&[]).0, "a null input of length 0 is the empty batch");
     assert_eq!(status, StatusCode::InternalError, "and finds no world");
 }
 
@@ -299,11 +269,8 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
         let document = acacia_ui_core::CompiledUiDocumentLoader
             .load(&compiled_document(markup), &mut context)
             .unwrap();
-        let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(
-            &document,
-            None,
-            canvas_build_config(),
-        );
+        let state =
+            acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(&document, None, canvas_build_config());
         let view = state.element_handle("pick").unwrap();
         let instance = state.document_instance();
         let canvas = world.spawn();
@@ -346,43 +313,32 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
                         records,
                     },
                 )),
-                UiPresentationCommand::new(UiPresentationCommandData::TrySetBinding(
-                    UiCommandBindingValue {
-                        command: UiCommandId::new(2),
-                        document_instance,
-                        binding: UiBindingId::from_name("chosen"),
-                        value: UiValue::new(UiValueData::CollectionKeys(selected)),
-                    },
-                )),
-                UiPresentationCommand::new(UiPresentationCommandData::TryGet(
-                    UiCommandTargetProperty {
-                        command: UiCommandId::new(3),
-                        element: view,
-                        property: UiPropertyId::SELECTED_KEYS,
-                    },
-                )),
-                UiPresentationCommand::new(UiPresentationCommandData::TryFindCollectionItem(
-                    UiCommandFindItem {
-                        command: UiCommandId::new(4),
-                        view,
-                        key: empty,
-                        authored_id,
-                    },
-                )),
-                UiPresentationCommand::new(UiPresentationCommandData::TryGetBinding(
-                    UiCommandBinding {
-                        command: UiCommandId::new(5),
-                        document_instance: mounts[0].0,
-                        binding: UiBindingId::from_name("chosen"),
-                    },
-                )),
+                UiPresentationCommand::new(UiPresentationCommandData::TrySetBinding(UiCommandBindingValue {
+                    command: UiCommandId::new(2),
+                    document_instance,
+                    binding: UiBindingId::from_name("chosen"),
+                    value: UiValue::new(UiValueData::CollectionKeys(selected)),
+                })),
+                UiPresentationCommand::new(UiPresentationCommandData::TryGet(UiCommandTargetProperty {
+                    command: UiCommandId::new(3),
+                    element: view,
+                    property: UiPropertyId::SELECTED_KEYS,
+                })),
+                UiPresentationCommand::new(UiPresentationCommandData::TryFindCollectionItem(UiCommandFindItem {
+                    command: UiCommandId::new(4),
+                    view,
+                    key: empty,
+                    authored_id,
+                })),
+                UiPresentationCommand::new(UiPresentationCommandData::TryGetBinding(UiCommandBinding {
+                    command: UiCommandId::new(5),
+                    document_instance: mounts[0].0,
+                    binding: UiBindingId::from_name("chosen"),
+                })),
             ],
         );
         let answers = results(&response);
-        assert!(
-            answers.iter().all(|answer| answer.error.get().is_none()),
-            "{answers:?}"
-        );
+        assert!(answers.iter().all(|answer| answer.error.get().is_none()), "{answers:?}");
         let message = UiMessage::parse(&response).unwrap();
         let UiCommandResultValueData::Property(value) = answers[2].value.data().unwrap() else {
             panic!("selection value")
@@ -397,25 +353,21 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
         };
         let text = call(
             UiMessageWriter::new(UiMessageRootKind::PresentationCommands),
-            &[UiPresentationCommand::new(
-                UiPresentationCommandData::TryGet(UiCommandTargetProperty {
+            &[UiPresentationCommand::new(UiPresentationCommandData::TryGet(
+                UiCommandTargetProperty {
                     command: UiCommandId::new(1),
                     element: option,
                     property: UiPropertyId::TEXT,
-                }),
-            )],
+                },
+            ))],
         );
-        let UiCommandResultValueData::Property(value) = results(&text)[0].value.data().unwrap()
-        else {
+        let UiCommandResultValueData::Property(value) = results(&text)[0].value.data().unwrap() else {
             panic!("option text");
         };
         let UiPropertyValueData::String(text_ref) = value.data().unwrap() else {
             panic!("text")
         };
-        assert_eq!(
-            UiMessage::parse(&text).unwrap().string(text_ref).unwrap(),
-            "empty"
-        );
+        assert_eq!(UiMessage::parse(&text).unwrap().string(text_ref).unwrap(), "empty");
         let UiCommandResultValueData::Binding(binding) = answers[4].value.data().unwrap() else {
             panic!("binding")
         };
@@ -445,13 +397,9 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
     let mut forwarder = acacia_ui_script::UiPresentationForwarder::default();
     forwarder.present(canvas);
     let forward = forwarder.forward(&world).unwrap();
-    let reaches = |entity: acacia_core::Entity| {
-        bool::from(acacia_ui_presentation_canvas_alive(FfiEntity::from(entity)))
-    };
-    assert!(
-        !reaches(canvas),
-        "without a world or a proxy nothing is reached"
-    );
+    let reaches =
+        |entity: acacia_core::Entity| bool::from(acacia_ui_presentation_canvas_alive(FfiEntity::from(entity)));
+    assert!(!reaches(canvas), "without a world or a proxy nothing is reached");
 
     let proxy = acacia_ui_script::UiPresentationProxy::default();
     let binding = proxy.bind();
@@ -462,29 +410,25 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
     let text = writer.push_str("proxied").unwrap();
     let written = call(
         writer,
-        &[UiPresentationCommand::new(
-            UiPresentationCommandData::TrySet(UiCommandTargetValue {
+        &[UiPresentationCommand::new(UiPresentationCommandData::TrySet(
+            UiCommandTargetValue {
                 command: UiCommandId::new(1),
                 element: label,
                 property: UiPropertyId::TEXT,
                 value: UiPropertyValue::new(UiPropertyValueData::String(text)),
-            }),
-        )],
+            },
+        ))],
     );
-    assert!(
-        results(&written)
-            .iter()
-            .all(|result| result.error.get().is_none())
-    );
+    assert!(results(&written).iter().all(|result| result.error.get().is_none()));
     let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
     let commands = writer
-        .push_list(&[UiPresentationCommand::new(
-            UiPresentationCommandData::TryGet(UiCommandTargetProperty {
+        .push_list(&[UiPresentationCommand::new(UiPresentationCommandData::TryGet(
+            UiCommandTargetProperty {
                 command: UiCommandId::new(2),
                 element: label,
                 property: UiPropertyId::TEXT,
-            }),
-        )])
+            },
+        ))])
         .unwrap();
     let read = writer
         .finish(&UiPresentationCommands {
@@ -492,11 +436,7 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
             commands,
         })
         .unwrap();
-    assert_eq!(
-        execute(&read).0,
-        StatusCode::Unsupported,
-        "a live read needs the world"
-    );
+    assert_eq!(execute(&read).0, StatusCode::Unsupported, "a live read needs the world");
     drop(binding);
 
     acacia_ui_script::apply_presentation_messages(&world, &proxy.take_recorded());

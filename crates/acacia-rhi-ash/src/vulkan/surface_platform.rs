@@ -10,10 +10,7 @@ pub(super) struct PlatformSurface {
 }
 
 impl VulkanInstance {
-    pub(super) fn create_platform_surface(
-        &self,
-        target: SharedSurfaceTarget,
-    ) -> RhiResult<PlatformSurface> {
+    pub(super) fn create_platform_surface(&self, target: SharedSurfaceTarget) -> RhiResult<PlatformSurface> {
         if !self.surface_extension_enabled() {
             return Err(RhiError::Unsupported {
                 operation: "Vulkan surface creation without VK_KHR_surface",
@@ -51,12 +48,10 @@ impl VulkanInstance {
                 if !self.xcb_surface_extension_enabled() {
                     return Err(missing_extension("Vulkan XCB surface creation"));
                 }
-                let connection = display
-                    .connection
-                    .ok_or_else(|| RhiError::InvalidDescriptor {
-                        object: "surface",
-                        reason: "the XCB connection handle is null".into(),
-                    })?;
+                let connection = display.connection.ok_or_else(|| RhiError::InvalidDescriptor {
+                    object: "surface",
+                    reason: "the XCB connection handle is null".into(),
+                })?;
                 let create_info = vk::XcbSurfaceCreateInfoKHR::default()
                     .connection(connection.as_ptr().cast())
                     .window(window.window.get());
@@ -96,8 +91,8 @@ impl VulkanInstance {
                 if !self.android_surface_extension_enabled() {
                     return Err(missing_extension("Vulkan Android surface creation"));
                 }
-                let create_info = vk::AndroidSurfaceCreateInfoKHR::default()
-                    .window(window.a_native_window.as_ptr().cast());
+                let create_info =
+                    vk::AndroidSurfaceCreateInfoKHR::default().window(window.a_native_window.as_ptr().cast());
                 let loader = ash::khr::android_surface::Instance::new(self.entry(), self.raw());
                 // SAFETY: the native window came from the retained target, the matching instance
                 // extension is enabled, and the target outlives the returned surface.
@@ -107,8 +102,7 @@ impl VulkanInstance {
             _ => {
                 return Err(RhiError::InvalidDescriptor {
                     object: "surface",
-                    reason: "display and window handles are mismatched or unsupported by Vulkan"
-                        .into(),
+                    reason: "display and window handles are mismatched or unsupported by Vulkan".into(),
                 });
             }
         };

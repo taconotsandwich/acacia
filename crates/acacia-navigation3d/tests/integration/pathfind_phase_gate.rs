@@ -155,8 +155,7 @@ fn astar_finds_optimal_path_on_known_navmesh() {
 
     // Analytic shortest path: start -> (4, 0, 2) -> goal.
     // (4, 0, 2) is the inner corner that the funnel must hug.
-    let expected_length =
-        start.distance(Vec3::new(4.0, 0.0, 2.0)) + Vec3::new(4.0, 0.0, 2.0).distance(goal);
+    let expected_length = start.distance(Vec3::new(4.0, 0.0, 2.0)) + Vec3::new(4.0, 0.0, 2.0).distance(goal);
     let actual_length = path.total_length();
     assert!(
         (actual_length - expected_length).abs() < 1e-3,
@@ -211,9 +210,7 @@ struct GraphNode {
 fn random_polygon_graph(seed: u64) -> Vec<GraphNode> {
     // Use a simple LCG to keep the test deterministic without pulling in a
     // dedicated RNG crate.
-    let mut state = seed
-        .wrapping_mul(6364136223846793005)
-        .wrapping_add(1442695040888963407);
+    let mut state = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
     let mut rand_f32 = || {
         state = state
             .wrapping_mul(6364136223846793005)
@@ -314,11 +311,7 @@ fn ssfa_waypoints_lie_in_corridor() {
                 break;
             }
         }
-        assert!(
-            inside_any,
-            "waypoint {:?} not inside any corridor polygon",
-            waypoint
-        );
+        assert!(inside_any, "waypoint {:?} not inside any corridor polygon", waypoint);
     }
     // Squash the unused-import warning from proptest setup pulling in things
     // the second test does not need.

@@ -1,9 +1,7 @@
 use std::{collections::BTreeSet, rc::Rc};
 
 use acacia_script_manifest::editor::DeclarationLevel;
-use acacia_script_rs::editor::{
-    EDITOR_CALLBACKS, EDITOR_DECLARATIONS, EditorCallback, EditorDeclaration,
-};
+use acacia_script_rs::editor::{EDITOR_CALLBACKS, EDITOR_DECLARATIONS, EditorCallback, EditorDeclaration};
 
 /// The plugins whose declarations and callbacks one session runs. An editor
 /// image runs every plugin linked into it; the linked session runs only the
@@ -26,16 +24,12 @@ impl PluginScope {
     }
 
     pub(crate) fn admits(&self, plugin: &str) -> bool {
-        self.0
-            .as_ref()
-            .is_none_or(|plugins| plugins.contains(plugin))
+        self.0.as_ref().is_none_or(|plugins| plugins.contains(plugin))
     }
 
     /// The admitted declarations, in link order.
     pub(crate) fn declarations(&self) -> impl Iterator<Item = &'static EditorDeclaration> + '_ {
-        EDITOR_DECLARATIONS
-            .iter()
-            .filter(|entry| self.admits(entry.plugin))
+        EDITOR_DECLARATIONS.iter().filter(|entry| self.admits(entry.plugin))
     }
 
     /// Copies of the admitted declarations, for the document builders.
@@ -44,9 +38,7 @@ impl PluginScope {
     }
 
     pub(crate) fn callbacks(&self) -> impl Iterator<Item = &'static EditorCallback> + '_ {
-        EDITOR_CALLBACKS
-            .iter()
-            .filter(|callback| self.admits(callback.plugin))
+        EDITOR_CALLBACKS.iter().filter(|callback| self.admits(callback.plugin))
     }
 }
 

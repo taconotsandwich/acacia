@@ -80,8 +80,7 @@ fn vulkan_conforms_on_every_fixture_it_accepts_and_names_the_ones_it_declines() 
 #[test]
 #[ignore = "requires the vulkan-av1-decoder capability"]
 fn the_declared_vulkan_tolerance_is_the_delta_this_hardware_measured() {
-    let device =
-        gpu_or_skip().expect("requires the vulkan-av1-decoder capability: no native Vulkan device");
+    let device = gpu_or_skip().expect("requires the vulkan-av1-decoder capability: no native Vulkan device");
     let run = run_forcing(device, BackendId::Vulkan);
     let failures = run.failures().map(ToString::to_string).collect::<Vec<_>>();
     assert!(failures.is_empty(), "{}", failures.join("\n"));

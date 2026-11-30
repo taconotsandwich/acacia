@@ -112,10 +112,7 @@ pub(super) fn retire_readbacks() {
     READBACKS.with(|readbacks| {
         let mut readbacks = readbacks.borrow_mut();
         for slot in readbacks.iter_mut() {
-            if slot
-                .as_ref()
-                .is_some_and(|task| task.lifetime.strong_count() == 0)
-            {
+            if slot.as_ref().is_some_and(|task| task.lifetime.strong_count() == 0) {
                 *slot = None;
             }
         }
@@ -152,10 +149,7 @@ impl Readback {
         let lifetime = Arc::new(());
         let slot = READBACKS.with(|readbacks| {
             let mut readbacks = readbacks.borrow_mut();
-            let slot = readbacks
-                .iter()
-                .position(Option::is_none)
-                .unwrap_or(readbacks.len());
+            let slot = readbacks.iter().position(Option::is_none).unwrap_or(readbacks.len());
             let task = Some(LocalReadback {
                 lifetime: Arc::downgrade(&lifetime),
                 future,
@@ -176,9 +170,7 @@ impl Readback {
 
     pub fn poll(&mut self) -> Poll<Result<ReflectionProbeData, String>> {
         if self.owner != std::thread::current().id() {
-            return Poll::Ready(Err(
-                "Reflection bake readback changed render threads.".into()
-            ));
+            return Poll::Ready(Err("Reflection bake readback changed render threads.".into()));
         }
         let Some(slot) = self.slot else {
             return Poll::Ready(Err("Reflection bake readback is already retired.".into()));
@@ -188,9 +180,7 @@ impl Readback {
             let Some(task) = readbacks.get_mut(slot).and_then(Option::as_mut) else {
                 return Poll::Ready(Err("Reflection bake readback is unavailable.".into()));
             };
-            task.future
-                .as_mut()
-                .poll(&mut Context::from_waker(Waker::noop()))
+            task.future.as_mut().poll(&mut Context::from_waker(Waker::noop()))
         });
         if result.is_ready() {
             self.slot = None;
@@ -243,9 +233,7 @@ impl Readback {
                 },
             );
         }
-        let submission = gpu
-            .submit(encoder.finish())
-            .map_err(|error| error.to_string())?;
+        let submission = gpu.submit(encoder.finish()).map_err(|error| error.to_string())?;
         let gpu = gpu.clone();
         let future = Box::pin(async move {
             let bytes = gpu
@@ -261,8 +249,7 @@ impl Readback {
                     }
                 }
             }
-            ReflectionProbeData::new(PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT, channels)
-                .map_err(str::to_string)
+            ReflectionProbeData::new(PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT, channels).map_err(str::to_string)
         });
         Ok(Self::retain(future))
     }

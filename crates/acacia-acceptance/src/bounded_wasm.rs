@@ -50,9 +50,7 @@ fn validate_bounded_core_wasm_with_limits(
     let mut function_exports = BTreeSet::new();
     let mut code_body_count = 0_u32;
     for payload in parser.parse_all(bytes) {
-        match payload
-            .map_err(|error| format!("inspect bounded core WebAssembly module: {error}"))?
-        {
+        match payload.map_err(|error| format!("inspect bounded core WebAssembly module: {error}"))? {
             Payload::Version {
                 encoding: Encoding::Module,
                 ..
@@ -61,17 +59,12 @@ fn validate_bounded_core_wasm_with_limits(
                 encoding: Encoding::Component,
                 ..
             } => {
-                return Err(
-                    "bounded WebAssembly validator accepted a component instead of a core module"
-                        .to_owned(),
-                );
+                return Err("bounded WebAssembly validator accepted a component instead of a core module".to_owned());
             }
             #[cfg(test)]
             Payload::ExportSection(section) => {
                 for export in section {
-                    let export = export.map_err(|error| {
-                        format!("inspect bounded core WebAssembly export: {error}")
-                    })?;
+                    let export = export.map_err(|error| format!("inspect bounded core WebAssembly export: {error}"))?;
                     if export.kind == ExternalKind::Func {
                         function_exports.insert(export.name.to_owned());
                     }

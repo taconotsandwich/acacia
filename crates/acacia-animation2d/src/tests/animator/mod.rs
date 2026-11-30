@@ -14,9 +14,7 @@ fn make_animation(
         frame_offsets.push(frame_duration * frame as f32);
     }
     SpriteAnimationClip {
-        frames: (0..frames)
-            .map(|_| Handle::<Sprite>::new(AssetId::new()))
-            .collect(),
+        frames: (0..frames).map(|_| Handle::<Sprite>::new(AssetId::new())).collect(),
         frame_offsets,
         repeat_count,
         direction,
@@ -24,12 +22,7 @@ fn make_animation(
 }
 
 fn forward_animation(frames: usize, frame_duration: f32, repeat_count: u32) -> SpriteAnimationClip {
-    make_animation(
-        frames,
-        frame_duration,
-        repeat_count,
-        PlaybackDirection::Forward,
-    )
+    make_animation(frames, frame_duration, repeat_count, PlaybackDirection::Forward)
 }
 
 fn loaded_handle(anim: SpriteAnimationClip) -> Handle<SpriteAnimationClip> {
@@ -115,12 +108,7 @@ fn ping_pong_skips_the_turning_endpoint() {
 
 #[test]
 fn ping_pong_reverse_starts_reverse_then_alternates_forward() {
-    let h = loaded_handle(make_animation(
-        4,
-        0.25,
-        0,
-        PlaybackDirection::PingPongReverse,
-    ));
+    let h = loaded_handle(make_animation(4, 0.25, 0, PlaybackDirection::PingPongReverse));
     let mut p = Animator2D::new(h);
     assert_eq!(p.current_frame(), Some(3));
     p.seek(0.80);
@@ -135,21 +123,11 @@ fn ping_pong_reverse_starts_reverse_then_alternates_forward() {
 
 #[test]
 fn finite_repeat_count_clamps_to_authored_terminal_endpoint() {
-    let mut one = Animator2D::new(loaded_handle(make_animation(
-        4,
-        0.25,
-        1,
-        PlaybackDirection::PingPong,
-    )));
+    let mut one = Animator2D::new(loaded_handle(make_animation(4, 0.25, 1, PlaybackDirection::PingPong)));
     one.seek(8.0);
     assert_eq!(one.current_frame(), Some(3));
 
-    let mut two = Animator2D::new(loaded_handle(make_animation(
-        4,
-        0.25,
-        2,
-        PlaybackDirection::PingPong,
-    )));
+    let mut two = Animator2D::new(loaded_handle(make_animation(4, 0.25, 2, PlaybackDirection::PingPong)));
     two.seek(8.0);
     assert_eq!(two.current_frame(), Some(0));
 }

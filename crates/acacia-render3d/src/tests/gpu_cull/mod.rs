@@ -363,12 +363,8 @@ fn phase1_shader_has_phase1_entry_and_bindings() {
     assert!(!src.contains("fn cs_main"), "phase 1 drops cs_main");
     assert!(!src.contains("fn cs_phase2"), "phase 1 drops cs_phase2");
     // Phase-1 bindings: visible(2), rejected(3) as atomic arrays, hiz(4).
-    assert!(src.contains(
-        "@group(0) @binding(2) var<storage, read_write> visible_indices: array<atomic<u32>>"
-    ));
-    assert!(src.contains(
-        "@group(0) @binding(3) var<storage, read_write> rejected_indices: array<atomic<u32>>"
-    ));
+    assert!(src.contains("@group(0) @binding(2) var<storage, read_write> visible_indices: array<atomic<u32>>"));
+    assert!(src.contains("@group(0) @binding(3) var<storage, read_write> rejected_indices: array<atomic<u32>>"));
     assert!(src.contains("@group(0) @binding(4) var<storage, read> hiz_pyramid"));
     // HiZ helpers must be inlined for the occlusion test.
     assert!(src.contains("fn hiz_cull"), "phase 1 needs the HiZ helpers");
@@ -389,9 +385,7 @@ fn phase2_shader_has_phase2_entry_and_bindings() {
     assert!(!src.contains("fn cs_phase1"), "phase 2 drops cs_phase1");
     // Phase-2 bindings: rejected(2) read-only input, visible(3) rw, hiz(4).
     assert!(src.contains("@group(0) @binding(2) var<storage, read> rejected_indices: array<u32>"));
-    assert!(src.contains(
-        "@group(0) @binding(3) var<storage, read_write> visible_indices: array<atomic<u32>>"
-    ));
+    assert!(src.contains("@group(0) @binding(3) var<storage, read_write> visible_indices: array<atomic<u32>>"));
     assert!(src.contains("@group(0) @binding(4) var<storage, read> hiz_pyramid"));
     assert!(src.contains("fn hiz_cull"), "phase 2 needs the HiZ helpers");
     assert!(

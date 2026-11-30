@@ -46,10 +46,7 @@ impl Scene {
             "{case}: only {blue} pixels looking down show the water's blue"
         );
         let red = count(&clear, reddish);
-        assert!(
-            red > 20,
-            "{case}: only {red} pixels of the box through clear water"
-        );
+        assert!(red > 20, "{case}: only {red} pixels of the box through clear water");
         // Off the box, whose edges a scaled view blends toward the black
         // around it, clear water adds no light.
         let lit = clear[down]
@@ -80,10 +77,7 @@ impl Scene {
             "{case}: only {blue} pixels past the window mirror the water's blue"
         );
         let red = count(&clear, reddish);
-        assert!(
-            red > 20,
-            "{case}: only {red} pixels of the box through the window"
-        );
+        assert!(red > 20, "{case}: only {red} pixels of the box through the window");
     }
 
     /// 2 cm above or under calm water and looking level, the view splits
@@ -98,17 +92,13 @@ impl Scene {
             let position = self.place_camera(Vec3::new(0.0, height, 0.0));
             let pixels = self.render();
             self.place_camera(position);
-            let rows = |range: std::ops::Range<usize>| {
-                &pixels[range.start * WIDTH as usize..range.end * WIDTH as usize]
-            };
+            let rows =
+                |range: std::ops::Range<usize>| &pixels[range.start * WIDTH as usize..range.end * WIDTH as usize];
             let lit = rows(sky)
                 .iter()
                 .filter(|pixel| pixel[..3].iter().any(|channel| *channel > 8))
                 .count();
-            assert_eq!(
-                lit, 0,
-                "{case}, {height} m: {lit} pixels lit above the waterline"
-            );
+            assert_eq!(lit, 0, "{case}, {height} m: {lit} pixels lit above the waterline");
             let under = rows(water.start..pixels.len() / WIDTH as usize);
             let blue = count(under, bluish);
             assert_eq!(

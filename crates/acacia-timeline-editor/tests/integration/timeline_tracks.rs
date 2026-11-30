@@ -8,9 +8,7 @@ use acacia_editor::{
     state::{InspectorField, TimelinePanelView, TimelineSampleValue},
 };
 use acacia_timeline_editor::{
-    project::{
-        TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor, register_timeline_track,
-    },
+    project::{TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor, register_timeline_track},
     session::TimelineEditing,
 };
 use std::{
@@ -43,12 +41,7 @@ impl TimelineTrackDescriptor for CueTrack {
         Ok(payload)
     }
 
-    fn edit_clip(
-        &self,
-        clip: &mut toml_edit::Table,
-        field: &str,
-        value: &str,
-    ) -> Result<(), String> {
+    fn edit_clip(&self, clip: &mut toml_edit::Table, field: &str, value: &str) -> Result<(), String> {
         if field != "cue" {
             return Err(format!("no field '{field}'"));
         }
@@ -109,13 +102,7 @@ fn open_editor(root: &Path, path: &str) -> (App, SessionThread, acacia_core::Ent
 }
 
 fn panel(thread: &SessionThread) -> TimelinePanelView {
-    thread
-        .handle()
-        .read()
-        .snapshot
-        .timeline_panel
-        .clone()
-        .unwrap()
+    thread.handle().read().snapshot.timeline_panel.clone().unwrap()
 }
 
 fn click(app: &mut App, entity: acacia_core::Entity, id: &str) {
@@ -173,10 +160,7 @@ fn edit_row(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity, 
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, field).unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
     click_at(app, at);
     viewport::keys(app, &[("End", true), ("End", false)]);
@@ -193,9 +177,7 @@ fn edit_row(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity, 
     frames.begin_frame();
     frames.ingest(&acacia_window::WindowEvent {
         id: PRIMARY_WINDOW_ID,
-        kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
-            value.into(),
-        )),
+        kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(value.into())),
     });
     app.update();
     app.world
@@ -212,10 +194,7 @@ fn ruler_point(app: &App, entity: acacia_core::Entity, time: f32) -> [f32; 2] {
     let ruler = document.element_handle("timeline-ruler").unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, ruler).unwrap();
     let scale = (rect.width.get() - 196.0) / 8.0;
-    [
-        rect.x + 186.0 + time * scale,
-        rect.y + rect.height.get() / 2.0,
-    ]
+    [rect.x + 186.0 + time * scale, rect.y + rect.height.get() / 2.0]
 }
 
 #[test]
@@ -230,10 +209,7 @@ fn a_registered_track_goes_from_the_picker_to_a_reopened_project() {
     // Transform tracks work as they did: the first type on offer is what `+ Track`
     // adds.
     assert_eq!(panel(&thread).track_types[0], "TransformPosition");
-    assert_eq!(
-        text_of(&app, entity, "timeline-track-type"),
-        "TransformPosition"
-    );
+    assert_eq!(text_of(&app, entity, "timeline-track-type"), "TransformPosition");
     click(&mut app, entity, "timeline-add-track");
     let view = panel(&thread);
     assert_eq!(view.tracks[0].type_name, "TransformPosition");
@@ -256,10 +232,7 @@ fn a_registered_track_goes_from_the_picker_to_a_reopened_project() {
     let view = panel(&thread);
     let track = view.tracks[1].clone();
     assert_eq!(track.type_name, TRACK_TYPE);
-    assert_eq!(
-        thread.handle().read().snapshot.timeline_selection.track,
-        track.id
-    );
+    assert_eq!(thread.handle().read().snapshot.timeline_selection.track, track.id);
 
     // `+ Clip` lands on it, and the lane shows the clip's payload.
     click(&mut app, entity, "timeline-add-clip");

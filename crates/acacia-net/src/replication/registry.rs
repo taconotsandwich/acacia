@@ -32,8 +32,7 @@ pub(crate) type EncodeDeltaFn = Arc<dyn Fn(&World, Entity, &[u8]) -> Option<Vec<
 
 pub(crate) type PreparedComponentApply = Box<dyn FnOnce(&mut World, Entity) + Send>;
 
-pub(crate) type PrepareFullFn =
-    Arc<dyn Fn(&[u8]) -> Result<PreparedComponentApply, String> + Send + Sync>;
+pub(crate) type PrepareFullFn = Arc<dyn Fn(&[u8]) -> Result<PreparedComponentApply, String> + Send + Sync>;
 
 pub(crate) type PrepareDeltaFn =
     Arc<dyn Fn(&World, Entity, &[u8]) -> Result<PreparedComponentApply, String> + Send + Sync>;
@@ -94,9 +93,7 @@ impl ReplicationRegistry {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &Arc<ReplicatedTypeRecord>> {
-        self.order
-            .iter()
-            .filter_map(move |tid| self.by_rust.get(tid))
+        self.order.iter().filter_map(move |tid| self.by_rust.get(tid))
     }
 
     pub fn len(&self) -> usize {

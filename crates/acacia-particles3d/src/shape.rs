@@ -92,12 +92,7 @@ impl MeshSampleData {
 
         if mesh.indices.len() >= 3 {
             for tri in mesh.indices.as_chunks::<3>().0 {
-                push_tri(
-                    tri[0] as usize,
-                    tri[1] as usize,
-                    tri[2] as usize,
-                    &mut triangles,
-                );
+                push_tri(tri[0] as usize, tri[1] as usize, tri[2] as usize, &mut triangles);
             }
         } else {
             let tri_count = positions.len() / 3;
@@ -113,10 +108,7 @@ impl MeshSampleData {
         if total_area <= f32::EPSILON {
             return None;
         }
-        Some(Self {
-            triangles,
-            total_area,
-        })
+        Some(Self { triangles, total_area })
     }
 
     /// Number of usable (positive-area) triangles.
@@ -145,12 +137,7 @@ impl SurfaceSamples for MeshSampleData {
         self.triangles
             .iter()
             .map(|t| MeshTriangleGpu {
-                p0_area: [
-                    t.positions[0].x,
-                    t.positions[0].y,
-                    t.positions[0].z,
-                    t.cumulative_area,
-                ],
+                p0_area: [t.positions[0].x, t.positions[0].y, t.positions[0].z, t.cumulative_area],
                 p1: [t.positions[1].x, t.positions[1].y, t.positions[1].z, 0.0],
                 p2: [t.positions[2].x, t.positions[2].y, t.positions[2].z, 0.0],
                 n0: [t.normals[0].x, t.normals[0].y, t.normals[0].z, 0.0],
@@ -180,8 +167,7 @@ impl SurfaceSamples for MeshSampleData {
         }
         let w = 1.0 - u - v;
         let pos = tri.positions[0] * w + tri.positions[1] * u + tri.positions[2] * v;
-        let normal =
-            (tri.normals[0] * w + tri.normals[1] * u + tri.normals[2] * v).normalize_or_zero();
+        let normal = (tri.normals[0] * w + tri.normals[1] * u + tri.normals[2] * v).normalize_or_zero();
         // Fall back to a stable axis if interpolated normals cancel out.
         let normal = if normal == Vec3::ZERO { UP_3D } else { normal };
         (pos, normal)
@@ -207,11 +193,9 @@ pub fn resolve_mesh_sample_data(server: &AssetServer, mesh_id: AssetId) -> Optio
     if mesh_id == AssetId::NIL {
         return None;
     }
-    let handle = server.get_handle::<Mesh>(mesh_id).or_else(|| {
-        server
-            .has_catalog_entry(mesh_id)
-            .then(|| server.load::<Mesh>(mesh_id))
-    })?;
+    let handle = server
+        .get_handle::<Mesh>(mesh_id)
+        .or_else(|| server.has_catalog_entry(mesh_id).then(|| server.load::<Mesh>(mesh_id)))?;
     if handle.state() != HandleState::Loaded {
         return None;
     }

@@ -21,13 +21,10 @@ pub fn build_runtime_plugins(
         return Ok(Vec::new());
     }
     let project_dir = resolve_project_dir(project_dir)?;
-    let plugins =
-        resolve_native_plugins(&project_dir, manifest, None, should_cancel).map_err(|error| {
-            match error {
-                NativePluginError::Process(error) => process_failure("project-play", error),
-                other => other,
-            }
-        })?;
+    let plugins = resolve_native_plugins(&project_dir, manifest, None, should_cancel).map_err(|error| match error {
+        NativePluginError::Process(error) => process_failure("project-play", error),
+        other => other,
+    })?;
     let scripts = plugins
         .iter()
         .filter(|plugin| plugin.links_script_api)
@@ -44,12 +41,10 @@ pub fn build_runtime_plugins(
         let plugin_cache_dir = acacia_paths::project_cache_dir(&project_dir)
             .join("native-plugins")
             .join(&plugin.key);
-        std::fs::create_dir_all(&plugin_cache_dir).map_err(|source| {
-            NativePluginError::PrepareBuildDirectory {
-                plugin: plugin.key.clone(),
-                path: plugin_cache_dir.clone(),
-                source,
-            }
+        std::fs::create_dir_all(&plugin_cache_dir).map_err(|source| NativePluginError::PrepareBuildDirectory {
+            plugin: plugin.key.clone(),
+            path: plugin_cache_dir.clone(),
+            source,
         })?;
         let build_lock_path = plugin_cache_dir.join("build.lock");
         let _build_lock = acacia_process_supervisor::lock_file(
@@ -69,8 +64,7 @@ pub fn build_runtime_plugins(
             });
         }
 
-        let artifact =
-            acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug");
+        let artifact = acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug");
         if !artifact.is_file() {
             return Err(NativePluginError::MissingArtifact {
                 plugin: plugin.key,
@@ -112,17 +106,13 @@ pub fn build_runtime_plugins(
                 plugin: "project-play".to_owned(),
             });
         }
-        let image = image
-            .publish(None, should_cancel)
-            .map_err(play_image_failure)?;
+        let image = image.publish(None, should_cancel).map_err(play_image_failure)?;
         artifacts.push(image.executable);
     }
-    super::editor_native::build(&project_dir, manifest, should_cancel).map_err(
-        |error| match error {
-            NativePluginError::Process(error) => process_failure("editor-native", error),
-            other => other,
-        },
-    )?;
+    super::editor_native::build(&project_dir, manifest, should_cancel).map_err(|error| match error {
+        NativePluginError::Process(error) => process_failure("editor-native", error),
+        other => other,
+    })?;
     Ok(artifacts)
 }
 
@@ -138,22 +128,17 @@ pub(super) fn run_cancellable_cargo_build(
         .map_err(|error| process_failure(plugin, error))
 }
 
-fn process_failure(
-    plugin: &str,
-    error: acacia_process_supervisor::ProcessRunError,
-) -> NativePluginError {
+fn process_failure(plugin: &str, error: acacia_process_supervisor::ProcessRunError) -> NativePluginError {
     match error.kind {
         acacia_process_supervisor::ProcessRunErrorKind::Canceled if error.cleanup_complete => {
             NativePluginError::BuildCancelled {
                 plugin: plugin.to_owned(),
             }
         }
-        acacia_process_supervisor::ProcessRunErrorKind::Spawn => {
-            NativePluginError::CargoUnavailable {
-                plugin: plugin.to_owned(),
-                source: std::io::Error::other(error),
-            }
-        }
+        acacia_process_supervisor::ProcessRunErrorKind::Spawn => NativePluginError::CargoUnavailable {
+            plugin: plugin.to_owned(),
+            source: std::io::Error::other(error),
+        },
         _ => NativePluginError::BuildFailed {
             plugin: plugin.to_owned(),
             message: error.to_string(),
@@ -178,9 +163,7 @@ mod tests;
 
 fn play_image_failure(error: super::play_image::PlayImageBuildError) -> NativePluginError {
     match error {
-        super::play_image::PlayImageBuildError::Process(error) => {
-            process_failure("project-play", error)
-        }
+        super::play_image::PlayImageBuildError::Process(error) => process_failure("project-play", error),
         super::play_image::PlayImageBuildError::Other(message) => NativePluginError::BuildFailed {
             plugin: "project-play".to_owned(),
             message,
@@ -188,10 +171,7 @@ fn play_image_failure(error: super::play_image::PlayImageBuildError) -> NativePl
     }
 }
 
-fn plugin_command(
-    project_dir: &Path,
-    plugin: &super::ResolvedNativePlugin,
-) -> Result<Command, NativePluginError> {
+fn plugin_command(project_dir: &Path, plugin: &super::ResolvedNativePlugin) -> Result<Command, NativePluginError> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
     let mut command = Command::new(cargo);
     // The target directory is pinned rather than left to cargo's default:

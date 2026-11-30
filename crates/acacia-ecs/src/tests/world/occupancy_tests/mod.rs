@@ -55,10 +55,7 @@ fn occupancy_tracks_one_and_multi_row_structural_transitions() {
     assert_eq!(
         world.remove_components_by_id(
             second,
-            &[
-                ComponentTypeId::of::<OccupancyA>(),
-                ComponentTypeId::of::<OccupancyB>(),
-            ],
+            &[ComponentTypeId::of::<OccupancyA>(), ComponentTypeId::of::<OccupancyB>(),],
         ),
         Ok(2)
     );
@@ -118,8 +115,5 @@ fn occupancy_survives_reserved_bundle_command_clone_and_snapshot_paths() {
     let snapshot = world.snapshot();
     assert_active_matches_nonempty(&world);
     assert_active_matches_nonempty(&snapshot);
-    assert_eq!(
-        snapshot.archetypes().active_ids(),
-        world.archetypes().active_ids()
-    );
+    assert_eq!(snapshot.archetypes().active_ids(), world.archetypes().active_ids());
 }

@@ -9,9 +9,7 @@ use acacia_ui_mount::UiDocumentStore;
 
 use crate::editor_driver::{fixture_from, run_until_idle};
 use crate::graph_animation3d::AnimationHooks;
-use crate::graph_animation3d::support::{
-    center, click_at, item, pointer_frame, rect, show, viewport,
-};
+use crate::graph_animation3d::support::{center, click_at, item, pointer_frame, rect, show, viewport};
 use crate::rig;
 
 mod clip;

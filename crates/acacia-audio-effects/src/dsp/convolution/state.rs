@@ -95,11 +95,7 @@ impl ConvolutionReverb {
         self.values = saved.values;
         self.gain = saved.gain;
         saved.time_windows.copy_to(&mut self.time_windows);
-        for (target, [re, im]) in self
-            .ir_partitions
-            .iter_mut()
-            .zip(saved.ir_partitions.iter())
-        {
+        for (target, [re, im]) in self.ir_partitions.iter_mut().zip(saved.ir_partitions.iter()) {
             *target = Complex::new(re, im);
         }
         for (target, [re, im]) in self.input_fdl.iter_mut().zip(saved.input_fdl.iter()) {

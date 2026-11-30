@@ -46,35 +46,24 @@ fn session_jobs_capture_failures() {
     let mut session = EditorSession::new();
     let job_id = session.enqueue_job(EditorJobKind::Custom("scan".to_string()), "Scan assets");
 
-    let failed = session.fail_job(
-        job_id,
-        EditorCommandErrorKind::ExternalTool,
-        "Scanner failed.",
-    );
+    let failed = session.fail_job(job_id, EditorCommandErrorKind::ExternalTool, "Scanner failed.");
 
     assert_eq!(failed.status, EditorCommandStatus::Failed);
     assert_eq!(session.jobs()[0].status, EditorJobStatus::Failed);
-    assert_eq!(
-        session.jobs()[0].error_kind,
-        Some(EditorCommandErrorKind::ExternalTool)
-    );
+    assert_eq!(session.jobs()[0].error_kind, Some(EditorCommandErrorKind::ExternalTool));
     assert_eq!(session.jobs()[0].message, "Scanner failed.");
 }
 
 #[test]
 fn prepare_build_scripts_params_uses_open_project_dir() {
-    let params = project::prepare_build_scripts_params("/tmp/example-project")
-        .expect("a non-empty path should prepare params");
-    assert_eq!(
-        params.project_dir,
-        std::path::PathBuf::from("/tmp/example-project")
-    );
+    let params =
+        project::prepare_build_scripts_params("/tmp/example-project").expect("a non-empty path should prepare params");
+    assert_eq!(params.project_dir, std::path::PathBuf::from("/tmp/example-project"));
 }
 
 #[test]
 fn prepare_build_scripts_params_rejects_no_open_project() {
-    let err =
-        project::prepare_build_scripts_params("").expect_err("an empty path means no open project");
+    let err = project::prepare_build_scripts_params("").expect_err("an empty path means no open project");
     assert!(matches!(err, EditorProjectError::NoOpenProject));
 }
 
@@ -111,9 +100,12 @@ fn apply_script_build_result_success_marks_scripts_saved_and_reports_info() {
     assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
     let snapshot = session.snapshot();
     assert!(!snapshot.are_scripts_dirty);
-    assert!(snapshot.console_entries.iter().any(
-        |entry| entry.source == "scripting" && entry.message == "C# scripts built to /tmp/out."
-    ));
+    assert!(
+        snapshot
+            .console_entries
+            .iter()
+            .any(|entry| entry.source == "scripting" && entry.message == "C# scripts built to /tmp/out.")
+    );
     assert_eq!(snapshot.script_behaviors.len(), 1);
     assert_eq!(snapshot.script_behaviors[0].simple_name, "Player");
 }
@@ -213,10 +205,7 @@ fn apply_script_build_result_keeps_native_behaviors() {
     let result = session.apply_script_build_result(Ok(managed_build_outcome()));
 
     assert_eq!(result.status, EditorCommandStatus::Succeeded);
-    assert_eq!(
-        behavior_names(&session),
-        vec!["Game.Player", "my_game::Spinner"]
-    );
+    assert_eq!(behavior_names(&session), vec!["Game.Player", "my_game::Spinner"]);
 }
 
 /// A project with a registered text asset renamed through the asset journal,
@@ -317,10 +306,7 @@ fn reload_native_script_behaviors_installs_the_manifest_on_disk() {
 
     assert_eq!(result.status, EditorCommandStatus::Succeeded);
     assert!(result.refresh_hints.contains(&EditorRefreshHint::Inspector));
-    assert_eq!(
-        behavior_names(&session),
-        vec!["Game.Player", "my_game::Spinner"]
-    );
+    assert_eq!(behavior_names(&session), vec!["Game.Player", "my_game::Spinner"]);
 }
 
 #[test]
@@ -338,9 +324,13 @@ fn reload_native_script_behaviors_warns_on_a_broken_manifest() {
 
     assert_eq!(result.status, EditorCommandStatus::Succeeded);
     assert_eq!(behavior_names(&session), vec!["Game.Player"]);
-    assert!(session.snapshot().console_entries.iter().any(
-        |entry| entry.source == "scripting" && entry.level == crate::state::ConsoleLevel::Warn
-    ));
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.source == "scripting" && entry.level == crate::state::ConsoleLevel::Warn)
+    );
 }
 
 fn behavior_names(session: &EditorSession) -> Vec<String> {
@@ -395,10 +385,7 @@ fn managed_build_outcome() -> project::BuildOutcome {
     }
 }
 
-fn descriptor_build_outcome(
-    level: crate::state::ConsoleLevel,
-    reason: &str,
-) -> project::BuildOutcome {
+fn descriptor_build_outcome(level: crate::state::ConsoleLevel, reason: &str) -> project::BuildOutcome {
     let mut outcome = managed_build_outcome();
     let message = format!(
         "script field descriptors at /tmp/out/descriptor_manifest.json could not be loaded: \
@@ -414,9 +401,7 @@ fn descriptor_error_count(session: &EditorSession) -> usize {
         .snapshot()
         .console_entries
         .iter()
-        .filter(|entry| {
-            entry.source == "scripting" && entry.level == crate::state::ConsoleLevel::Error
-        })
+        .filter(|entry| entry.source == "scripting" && entry.level == crate::state::ConsoleLevel::Error)
         .count()
 }
 
@@ -430,19 +415,18 @@ fn write_native_manifest(project_dir: &std::path::Path, json: &str) {
 #[test]
 fn apply_script_build_result_failure_reports_error() {
     let mut session = EditorSession::new();
-    let result = session.apply_script_build_result(Err(EditorProjectError::DotnetBuildFailed(
-        "boom".to_string(),
-    )));
+    let result = session.apply_script_build_result(Err(EditorProjectError::DotnetBuildFailed("boom".to_string())));
 
     assert_eq!(result.status, EditorCommandStatus::Failed);
-    assert_eq!(
-        result.error_kind,
-        Some(EditorCommandErrorKind::ExternalTool)
-    );
+    assert_eq!(result.error_kind, Some(EditorCommandErrorKind::ExternalTool));
     assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
-    assert!(session.snapshot().console_entries.iter().any(|entry| {
-        entry.source == "scripting" && entry.message.starts_with("Script build failed:")
-    }));
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| { entry.source == "scripting" && entry.message.starts_with("Script build failed:") })
+    );
 }
 
 #[test]
@@ -486,11 +470,8 @@ fn snapshot_includes_live_jobs() {
 fn running_a_background_owned_job_cannot_complete_it_before_its_worker() {
     let mut session = EditorSession::new();
     let id = session.enqueue_job_request(
-        EditorJobRequest::new(
-            EditorJobKind::Custom("LightingBake".into()),
-            "Bake lighting",
-        )
-        .with_operation(EditorJobOperation::Background),
+        EditorJobRequest::new(EditorJobKind::Custom("LightingBake".into()), "Bake lighting")
+            .with_operation(EditorJobOperation::Background),
     );
     session.start_job(id);
     assert_eq!(session.run_job(id).status, EditorCommandStatus::NoOp);

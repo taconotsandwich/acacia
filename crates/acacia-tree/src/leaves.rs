@@ -6,8 +6,8 @@ use crate::codec::{TreeCodec, TreeKey};
 use crate::error::TreeError;
 use crate::reader::{TreeReader, integer_key, narrow_key, string_key, uint64_key};
 use crate::values::{
-    double_value, integer_in_range, single_value, to_asset_id, to_boolean, to_char, to_double,
-    to_i64, to_single, to_text, to_uuid,
+    double_value, integer_in_range, single_value, to_asset_id, to_boolean, to_char, to_double, to_i64, to_single,
+    to_text, to_uuid,
 };
 use crate::writer::{TreeWriter, is_null, key_of, null};
 use acacia_binary::Value;
@@ -51,9 +51,7 @@ macro_rules! leaf_codec {
 
 pub(crate) use leaf_codec;
 
-leaf_codec!(bool, |value| Ok(Value::Boolean(*value)), |tree| to_boolean(
-    tree
-));
+leaf_codec!(bool, |value| Ok(Value::Boolean(*value)), |tree| to_boolean(tree));
 
 macro_rules! narrow_integers {
     ($($type:ty => $name:literal),* $(,)?) => {$(
@@ -167,11 +165,7 @@ impl<T: Resource> TreeCodec for AssetRef<T> {
         }))
     }
 
-    fn read_into<'a>(
-        &mut self,
-        reader: &mut TreeReader<'a>,
-        value: &'a Value,
-    ) -> Result<(), TreeError> {
+    fn read_into<'a>(&mut self, reader: &mut TreeReader<'a>, value: &'a Value) -> Result<(), TreeError> {
         *self = Self::read_new(reader, value)?;
         Ok(())
     }
@@ -193,11 +187,7 @@ impl<T: TreeCodec> TreeCodec for Option<T> {
         }
     }
 
-    fn read_into<'a>(
-        &mut self,
-        reader: &mut TreeReader<'a>,
-        value: &'a Value,
-    ) -> Result<(), TreeError> {
+    fn read_into<'a>(&mut self, reader: &mut TreeReader<'a>, value: &'a Value) -> Result<(), TreeError> {
         if is_null(value) {
             *self = None;
             return Ok(());
@@ -228,11 +218,7 @@ impl<T: TreeCodec> TreeCodec for Box<T> {
         self.as_mut().write(writer)
     }
 
-    fn read_into<'a>(
-        &mut self,
-        reader: &mut TreeReader<'a>,
-        value: &'a Value,
-    ) -> Result<(), TreeError> {
+    fn read_into<'a>(&mut self, reader: &mut TreeReader<'a>, value: &'a Value) -> Result<(), TreeError> {
         self.as_mut().read_into(reader, value)
     }
 
@@ -240,10 +226,7 @@ impl<T: TreeCodec> TreeCodec for Box<T> {
         T::read_new(reader, value).map(Box::new)
     }
 
-    fn read_nullable<'a>(
-        reader: &mut TreeReader<'a>,
-        value: &'a Value,
-    ) -> Result<Option<Self>, TreeError> {
+    fn read_nullable<'a>(reader: &mut TreeReader<'a>, value: &'a Value) -> Result<Option<Self>, TreeError> {
         T::read_nullable(reader, value).map(|read| read.map(Box::new))
     }
 

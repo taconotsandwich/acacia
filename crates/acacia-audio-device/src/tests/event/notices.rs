@@ -36,27 +36,14 @@ fn notice_names_are_admitted_before_copying_and_follow_each_engine_owner() {
         assert!(notices.poll_managed_entry().is_none());
     }
     assert_eq!(notices.dropped(), 6);
-    memory
-        .set_limit(None, baseline + 2 * name.len() as u64)
-        .unwrap();
+    memory.set_limit(None, baseline + 2 * name.len() as u64).unwrap();
     notices.push_concurrency(decision(), &name);
-    assert_eq!(
-        memory.usage(None).reserved_bytes,
-        baseline + 2 * name.len() as u64
-    );
+    assert_eq!(memory.usage(None).reserved_bytes, baseline + 2 * name.len() as u64);
     let managed = notices.poll_managed_entry().unwrap();
-    assert_eq!(
-        memory.usage(None).reserved_bytes,
-        baseline + 2 * name.len() as u64
-    );
+    assert_eq!(memory.usage(None).reserved_bytes, baseline + 2 * name.len() as u64);
     let rust = notices.drain_rust().next().unwrap();
-    assert!(
-        matches!(rust, AudioNotice::ConcurrencyDecision(ref decision) if decision.name == name)
-    );
-    assert_eq!(
-        memory.usage(None).reserved_bytes,
-        baseline + name.len() as u64
-    );
+    assert!(matches!(rust, AudioNotice::ConcurrencyDecision(ref decision) if decision.name == name));
+    assert_eq!(memory.usage(None).reserved_bytes, baseline + name.len() as u64);
     drop(notices);
     assert_eq!(memory.usage(None).reserved_bytes, name.len() as u64);
     drop(managed);
@@ -67,20 +54,14 @@ fn notice_names_are_admitted_before_copying_and_follow_each_engine_owner() {
 fn notice_storage_is_admitted_before_construction_and_released_with_its_owner() {
     let memory = AudioMemory::default();
     memory.set_limit(None, 0).unwrap();
-    assert!(matches!(
-        Notices::new(&memory),
-        Err(AudioError::MemoryBudget { .. })
-    ));
+    assert!(matches!(Notices::new(&memory), Err(AudioError::MemoryBudget { .. })));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory.set_limit(None, u64::MAX).unwrap();
     let notices = Notices::new(&memory).unwrap();
     let used = memory.usage(None).reserved_bytes;
     assert!(used > 0);
     memory.set_limit(None, used).unwrap();
-    assert!(matches!(
-        Notices::new(&memory),
-        Err(AudioError::MemoryBudget { .. })
-    ));
+    assert!(matches!(Notices::new(&memory), Err(AudioError::MemoryBudget { .. })));
     assert_eq!(memory.usage(None).reserved_bytes, used);
     drop(notices);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
@@ -104,21 +85,14 @@ fn bounded_notice_delivery_and_overflow_allocate_nothing_after_admission() {
             });
         }
         for (offset, notice) in notices.drain_rust().enumerate() {
-            assert!(
-                matches!(notice, AudioNotice::Marker { marker, .. } if marker as usize == offset + 5)
-            );
+            assert!(matches!(notice, AudioNotice::Marker { marker, .. } if marker as usize == offset + 5));
         }
         for index in 5..MAX_PENDING_NOTICES + 5 {
             assert!(
                 matches!(notices.poll_managed_entry().map(|stored| stored.notice), Some(AudioNotice::Marker { marker, .. }) if marker as usize == index)
             );
         }
-        assert!(
-            notices
-                .poll_managed_entry()
-                .map(|stored| stored.notice)
-                .is_none()
-        );
+        assert!(notices.poll_managed_entry().map(|stored| stored.notice).is_none());
         notices.push_managed(AudioNotice::OutputDeviceChanged);
         assert_eq!(
             notices.poll_managed_entry().map(|stored| stored.notice),

@@ -16,12 +16,8 @@ fn editor_plugin_must_belong_to_the_project_workspace() {
     let manifest = ProjectManifest::from_toml("[project]\nname = 'membership'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n[editor_plugins.plugin]\npath = 'plugin'\n").unwrap();
     crate::cargo_workspace::write_default(project.path(), &["unrelated"]).unwrap();
     let engine = super::super::EngineSource::editor_root().unwrap();
-    let error =
-        validate_project_members(project.path(), &engine, &manifest, &|| false).unwrap_err();
-    assert!(
-        error.contains("editor plugin 'plugin' must be a member"),
-        "{error}"
-    );
+    let error = validate_project_members(project.path(), &engine, &manifest, &|| false).unwrap_err();
+    assert!(error.contains("editor plugin 'plugin' must be a member"), "{error}");
     crate::cargo_workspace::write_default(project.path(), &["unrelated", "plugin"]).unwrap();
     validate_project_members(project.path(), &engine, &manifest, &|| false).unwrap();
 }

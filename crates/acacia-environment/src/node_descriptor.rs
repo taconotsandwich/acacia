@@ -8,10 +8,7 @@ pub fn register_atmosphere_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name("Atmosphere").is_some() {
         return;
     }
-    registry.register_with_default_component_descriptor::<Atmosphere>(
-        "Atmosphere",
-        atmosphere_descriptor(),
-    );
+    registry.register_with_default_component_descriptor::<Atmosphere>("Atmosphere", atmosphere_descriptor());
 }
 
 fn atmosphere_descriptor() -> desc::ComponentDescriptor {
@@ -42,10 +39,7 @@ pub fn register_sky_cubemap_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name("SkyCubemap").is_some() {
         return;
     }
-    registry.register_with_default_component_descriptor::<SkyCubemap>(
-        "SkyCubemap",
-        sky_cubemap_descriptor(),
-    );
+    registry.register_with_default_component_descriptor::<SkyCubemap>("SkyCubemap", sky_cubemap_descriptor());
 }
 
 fn sky_cubemap_descriptor() -> desc::ComponentDescriptor {
@@ -105,19 +99,12 @@ pub fn register_clouds_descriptor(registry: &mut NodeComponentRegistry) {
         desc::field_descriptor!("coverage", "Coverage", desc::FieldType::F32),
         desc::field_descriptor!("cloud_type", "Cloud Type", desc::FieldType::F32),
         desc::field_descriptor!("extinction", "Extinction", desc::FieldType::F32),
-        desc::field_descriptor!(
-            "scattering_albedo",
-            "Scattering Albedo",
-            desc::FieldType::F32
-        ),
+        desc::field_descriptor!("scattering_albedo", "Scattering Albedo", desc::FieldType::F32),
         desc::field_descriptor!("wind", "Wind", desc::FieldType::Vec2),
         face("weather_map", "Weather Map"),
         desc::field_descriptor!("cast_shadows", "Cast Shadows", desc::FieldType::Bool),
     ];
-    registry.register_with_default_component_descriptor::<VolumetricClouds>(
-        "VolumetricClouds",
-        descriptor,
-    );
+    registry.register_with_default_component_descriptor::<VolumetricClouds>("VolumetricClouds", descriptor);
 }
 
 /// Register the scene fog's authoring fields.
@@ -139,8 +126,7 @@ pub fn register_fog_descriptor(registry: &mut NodeComponentRegistry) {
         desc::field_descriptor!("absorption", "Absorption", desc::FieldType::F32),
         desc::field_descriptor!("anisotropy", "Anisotropy", desc::FieldType::F32),
     ];
-    registry
-        .register_with_default_component_descriptor::<VolumetricFog>("VolumetricFog", descriptor);
+    registry.register_with_default_component_descriptor::<VolumetricFog>("VolumetricFog", descriptor);
 }
 
 #[cfg(test)]

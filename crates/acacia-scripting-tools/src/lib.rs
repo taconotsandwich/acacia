@@ -82,12 +82,7 @@ pub fn empty_arguments() -> Value {
 }
 
 pub fn validate_name(name: &str) -> Result<(), AgenticError> {
-    if name.is_empty()
-        || name.len() > 160
-        || !name
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
-    {
+    if name.is_empty() || name.len() > 160 || !name.bytes().all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c)) {
         return Err(AgenticError::new(
             "invalid_name",
             "Tool names must contain 1–160 ASCII letters, digits, dots, underscores or hyphens",
@@ -123,8 +118,7 @@ impl AgenticRequest {
         if !arguments.is_null() {
             message["arguments"] = arguments.clone();
         }
-        serde_json::from_value(message)
-            .map_err(|error| AgenticError::new("invalid_request", error.to_string()))
+        serde_json::from_value(message).map_err(|error| AgenticError::new("invalid_request", error.to_string()))
     }
 
     pub fn operation(&self) -> &'static str {

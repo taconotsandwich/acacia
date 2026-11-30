@@ -35,35 +35,25 @@ pub(crate) fn graphics_limits(
         max_binding_array_storage_buffer_elements_per_shader_stage: array_limit(
             limits.max_per_stage_descriptor_storage_buffers,
         ),
-        max_binding_array_sampler_elements_per_shader_stage: array_limit(
-            limits.max_per_stage_descriptor_samplers,
-        ),
+        max_binding_array_sampler_elements_per_shader_stage: array_limit(limits.max_per_stage_descriptor_samplers),
         max_sampled_textures_per_shader_stage: limits.max_per_stage_descriptor_sampled_images,
         max_samplers_per_shader_stage: limits.max_per_stage_descriptor_samplers,
         max_storage_buffers_per_shader_stage: limits.max_per_stage_descriptor_storage_buffers,
         max_storage_textures_per_shader_stage: limits.max_per_stage_descriptor_storage_images,
         max_uniform_buffers_per_shader_stage: limits.max_per_stage_descriptor_uniform_buffers,
-        max_dynamic_uniform_buffers_per_pipeline_layout: limits
-            .max_descriptor_set_uniform_buffers_dynamic,
-        max_dynamic_storage_buffers_per_pipeline_layout: limits
-            .max_descriptor_set_storage_buffers_dynamic,
+        max_dynamic_uniform_buffers_per_pipeline_layout: limits.max_descriptor_set_uniform_buffers_dynamic,
+        max_dynamic_storage_buffers_per_pipeline_layout: limits.max_descriptor_set_storage_buffers_dynamic,
         max_uniform_buffer_binding_size: u64::from(limits.max_uniform_buffer_range),
         max_storage_buffer_binding_size: u64::from(limits.max_storage_buffer_range),
-        min_uniform_buffer_offset_alignment: device_size_as_u32(
-            limits.min_uniform_buffer_offset_alignment,
-        ),
-        min_storage_buffer_offset_alignment: device_size_as_u32(
-            limits.min_storage_buffer_offset_alignment,
-        ),
+        min_uniform_buffer_offset_alignment: device_size_as_u32(limits.min_uniform_buffer_offset_alignment),
+        min_storage_buffer_offset_alignment: device_size_as_u32(limits.min_storage_buffer_offset_alignment),
         max_buffer_size: u64::from(limits.max_storage_buffer_range),
         max_vertex_buffers: limits.max_vertex_input_bindings,
         max_vertex_attributes: limits.max_vertex_input_attributes,
         max_vertex_buffer_array_stride: limits.max_vertex_input_binding_stride,
         max_inter_stage_shader_components,
         max_inter_stage_shader_variables: max_inter_stage_shader_components / 4,
-        max_color_attachments: limits
-            .max_color_attachments
-            .min(limits.max_fragment_output_attachments),
+        max_color_attachments: limits.max_color_attachments.min(limits.max_fragment_output_attachments),
         // Vulkan has no equivalent; 32 bytes is the portable WebGPU floor, not a device fact.
         max_color_attachment_bytes_per_sample: 32,
         max_compute_workgroup_storage_size: limits.max_compute_shared_memory_size,

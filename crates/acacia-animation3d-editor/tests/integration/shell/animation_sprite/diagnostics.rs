@@ -78,11 +78,7 @@ fn missing_frames_are_diagnosed_on_the_frame_and_the_clip_and_recover() {
     assert!(!project.shown("animation-key-problem"));
     project.select_frame(1);
     assert!(project.shown("animation-key-problem"));
-    assert!(
-        project
-            .text("animation-key-problem")
-            .ends_with("is missing")
-    );
+    assert!(project.text("animation-key-problem").ends_with("is missing"));
     // The clip still plays, so what is wrong can be seen in place.
     assert!(project.preview().playable);
 
@@ -114,15 +110,11 @@ fn a_clip_that_cannot_import_says_why_and_can_be_mended_in_the_panel() {
     assert_eq!(
         problems,
         vec![
-            "Frame 0 references missing sprite project://assets/sprites/gone.png#sprite/x"
-                .to_string(),
+            "Frame 0 references missing sprite project://assets/sprites/gone.png#sprite/x".to_string(),
             "Frame 1 has no positive duration".to_string(),
         ]
     );
-    assert_eq!(
-        project.text("animation-problems"),
-        format!("{} (+1 more)", problems[0])
-    );
+    assert_eq!(project.text("animation-problems"), format!("{} (+1 more)", problems[0]));
     let preview = project.preview();
     assert!(!preview.playable);
     assert_eq!(preview.problem, "Frame 1 has no positive duration to play.");
@@ -137,10 +129,7 @@ fn a_clip_that_cannot_import_says_why_and_can_be_mended_in_the_panel() {
 
     // No frames at all reads as a problem too, and Add starts over.
     std::fs::write(project.root.join(CLIP), clip_document(&[])).unwrap();
-    assert!(
-        !project.reimport_clip(),
-        "the importer refuses this clip too"
-    );
+    assert!(!project.reimport_clip(), "the importer refuses this clip too");
     assert_eq!(project.panel().problems, ["The clip has no frames"]);
     assert!(!project.preview().playable);
     project.click("animation-frame-add");

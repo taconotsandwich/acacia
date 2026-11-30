@@ -15,9 +15,9 @@ impl ImportPipeline {
         let graph = PublishedImportGraph::from_manifest(&self.manifest, &self.registry);
         let mut retained = BTreeSet::new();
         for path in selected {
-            let registry_path = self.registry_asset_path(path).map_err(|error| {
-                selected_source_failure(path, &self.target, ImportFailureKind::InvalidInput, error)
-            })?;
+            let registry_path = self
+                .registry_asset_path(path)
+                .map_err(|error| selected_source_failure(path, &self.target, ImportFailureKind::InvalidInput, error))?;
             let source_key = AssetKey::project(&registry_path).map_err(|error| {
                 selected_source_failure(
                     path,

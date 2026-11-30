@@ -140,20 +140,12 @@ fn collections_outputs_name_a_null_argument() {
         index: 0,
         generation: 0,
     };
-    assert!(!acacia_collections_spatial_map_remove(
-        map,
-        handle,
-        Out::null()
-    ));
+    assert!(!acacia_collections_spatial_map_remove(map, handle, Out::null()));
     assert_eq!(peek_last_error(), "out_value: null pointer");
     acacia_collections_spatial_map_dispose(map);
 
     let kd = empty_kd_tree();
-    assert!(!acacia_collections_kd_tree_nearest(
-        kd,
-        Vec3::ZERO,
-        Out::null()
-    ));
+    assert!(!acacia_collections_kd_tree_nearest(kd, Vec3::ZERO, Out::null()));
     assert_eq!(peek_last_error(), "out_result: null pointer");
     acacia_collections_kd_tree_dispose(kd);
 
@@ -193,11 +185,7 @@ fn collections_buffers_name_a_bad_argument() {
     let floats = [0.0f32; 4];
     let misaligned_points = floats.as_ptr().cast::<u8>().wrapping_add(1).cast::<Vec3>();
     let mut words = [0u64; 4];
-    let misaligned_hits = words
-        .as_mut_ptr()
-        .cast::<u8>()
-        .wrapping_add(4)
-        .cast::<FfiRayHit>();
+    let misaligned_hits = words.as_mut_ptr().cast::<u8>().wrapping_add(4).cast::<FfiRayHit>();
     let mut nearest = MaybeUninit::uninit();
 
     // SAFETY: every call rejects its buffer before reading or writing it;
@@ -212,10 +200,7 @@ fn collections_buffers_name_a_bad_argument() {
             acacia_collections_kd_tree_build(misaligned_points, values.as_ptr(), 1),
             0
         );
-        assert_eq!(
-            peek_last_error(),
-            "points: misaligned pointer for alignment 4"
-        );
+        assert_eq!(peek_last_error(), "points: misaligned pointer for alignment 4");
         assert_eq!(
             acacia_collections_bvh_tree_build(std::ptr::null(), values.as_ptr(), 1),
             0
@@ -228,12 +213,7 @@ fn collections_buffers_name_a_bad_argument() {
         );
         assert_eq!(peek_last_error(), "out_buf: negative length -1");
         assert_eq!(
-            acacia_collections_spatial_map_query_aabb(
-                0,
-                unit_aabb_at(Vec3::ZERO),
-                std::ptr::null_mut(),
-                2,
-            ),
+            acacia_collections_spatial_map_query_aabb(0, unit_aabb_at(Vec3::ZERO), std::ptr::null_mut(), 2,),
             0
         );
         assert_eq!(peek_last_error(), "out_buf: null pointer with length 2");
@@ -241,10 +221,7 @@ fn collections_buffers_name_a_bad_argument() {
             acacia_collections_bvh_tree_raycast(0, Vec3::ZERO, Vec3::X, 1.0, misaligned_hits, 1),
             0
         );
-        assert_eq!(
-            peek_last_error(),
-            "out_buf: misaligned pointer for alignment 8"
-        );
+        assert_eq!(peek_last_error(), "out_buf: misaligned pointer for alignment 8");
     }
 }
 
@@ -255,10 +232,7 @@ fn collections_ffi_rejects_invalid_geometry() {
     let inverted_aabb = ffi_aabb(Vec3::splat(2.0), Vec3::ONE);
 
     assert_eq!(acacia_collections_spatial_map_new(invalid_aabb, 4, 3), 0);
-    assert_eq!(
-        acacia_collections_spatial_map_new(unit_aabb_at(Vec3::ZERO), 0, 3),
-        0
-    );
+    assert_eq!(acacia_collections_spatial_map_new(unit_aabb_at(Vec3::ZERO), 0, 3), 0);
 
     let map = acacia_collections_spatial_map_new(unit_aabb_at(Vec3::ZERO), 4, 3);
     let kd = empty_kd_tree();
@@ -335,14 +309,7 @@ fn collections_ffi_rejects_invalid_geometry() {
             distance: 0.0,
         }];
         assert_eq!(
-            acacia_collections_bvh_tree_raycast(
-                bvh,
-                Vec3::ZERO,
-                Vec3::ZERO,
-                1.0,
-                hits.as_mut_ptr(),
-                hits.len() as i32,
-            ),
+            acacia_collections_bvh_tree_raycast(bvh, Vec3::ZERO, Vec3::ZERO, 1.0, hits.as_mut_ptr(), hits.len() as i32,),
             0
         );
     }

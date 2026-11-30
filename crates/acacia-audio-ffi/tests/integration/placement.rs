@@ -89,15 +89,9 @@ fn invalid_placement_leaves_the_queue_and_attachment_unchanged() {
             StatusCode::InvalidArgument
         );
         scope.with_mut(|world| {
-            world.add_component(
-                acacia_core::Entity::from(entity),
-                GlobalTransform3D::default(),
-            );
+            world.add_component(acacia_core::Entity::from(entity), GlobalTransform3D::default());
         });
-        assert_eq!(
-            acacia_audio_voice_attach(voice.0, entity, 3),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_voice_attach(voice.0, entity, 3), StatusCode::Ok);
         rx.recv().unwrap();
 
         assert_eq!(
@@ -126,10 +120,7 @@ fn invalid_placement_leaves_the_queue_and_attachment_unchanged() {
             StatusCode::InvalidArgument
         );
         scope.with_mut(|world| {
-            assert_eq!(
-                world.resource::<AudioState>().tracked_audio_sources.len(),
-                1
-            );
+            assert_eq!(world.resource::<AudioState>().tracked_audio_sources.len(), 1);
         });
         assert!(rx.is_empty());
     })
@@ -143,9 +134,7 @@ fn key_off_propagates_commands_backpressure_and_missing_world() {
         assert_eq!(acacia_audio_voice_key_off(42), StatusCode::Ok);
         assert!(matches!(
             rx.recv().unwrap(),
-            AudioCommand::KeyOffVoice {
-                voice_id: VoiceId(42)
-            }
+            AudioCommand::KeyOffVoice { voice_id: VoiceId(42) }
         ));
         drop(rx);
         assert_eq!(acacia_audio_voice_key_off(42), StatusCode::PoolFull);

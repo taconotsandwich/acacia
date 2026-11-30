@@ -14,12 +14,9 @@ pub(crate) fn query_video_decode_profile_support(
         return Ok(Fact::unavailable());
     };
     let instance = adapter.shared_instance();
-    let api_version = instance.instance_api_version().min(
-        adapter
-            .physical_device_capabilities()
-            .properties()
-            .api_version,
-    );
+    let api_version = instance
+        .instance_api_version()
+        .min(adapter.physical_device_capabilities().properties().api_version);
     // SAFETY: all handles and the available API version come from this live
     // HAL adapter and are borrowed only for the synchronous query.
     unsafe {

@@ -78,11 +78,7 @@ impl Menus {
         self.context = None;
         self.enum_focus = None;
         if let Some(owner) = self.owner.clone() {
-            session.with_services(move |services| {
-                services
-                    .domain::<GraphSurfaceState>()
-                    .close_window_menus(&owner)
-            });
+            session.with_services(move |services| services.domain::<GraphSurfaceState>().close_window_menus(&owner));
         }
         changed
     }
@@ -93,11 +89,9 @@ impl Menus {
         };
         self.cancel(session);
         session.with_services(move |services| {
-            services.domain::<GraphSurfaceState>().open_create(
-                &services.session().borrow(),
-                &owner,
-                point,
-            )
+            services
+                .domain::<GraphSurfaceState>()
+                .open_create(&services.session().borrow(), &owner, point)
         });
         self.point = point;
         self.current = Some("graph-create-popup");
@@ -116,11 +110,9 @@ impl Menus {
                     (point[0] - snapshot.view.pan[0]) / snapshot.view.zoom,
                     (point[1] - snapshot.view.pan[1]) / snapshot.view.zoom,
                 ];
-                let (kind, _) = services.domain::<GraphSurfaceState>().open_context(
-                    &mut session,
-                    &owner,
-                    surface,
-                );
+                let (kind, _) = services
+                    .domain::<GraphSurfaceState>()
+                    .open_context(&mut session, &owner, surface);
                 Some((kind, (snapshot.asset_id, snapshot.revision)))
             })
             .flatten()
@@ -142,16 +134,12 @@ impl Menus {
         if event.authored_id().starts_with("graph-") {
             self.window = event.window();
         }
-        if event.what() == (UiEventId::Popup, UiEventPhase::End)
-            && self.current == Some(event.authored_id())
-        {
+        if event.what() == (UiEventId::Popup, UiEventPhase::End) && self.current == Some(event.authored_id()) {
             self.cancel(session);
             return Some(Ok(()));
         }
         let owner = self.owner.clone()?;
-        if event.authored_id() == "graph-enum-popup"
-            && event.what() == (UiEventId::Popup, UiEventPhase::Start)
-        {
+        if event.authored_id() == "graph-enum-popup" && event.what() == (UiEventId::Popup, UiEventPhase::Start) {
             self.enum_focus = self
                 .view
                 .enum_options
@@ -168,11 +156,7 @@ impl Menus {
         ) && event.authored_id() == "graph-enum-option"
         {
             let key = event.item_text_key()?;
-            let index = self
-                .view
-                .enum_options
-                .iter()
-                .position(|option| option.value == key)?;
+            let index = self.view.enum_options.iter().position(|option| option.value == key)?;
             if event.what() == (UiEventId::Hover, UiEventPhase::Start) {
                 self.enum_focus = Some(key.to_owned());
             }
@@ -183,9 +167,7 @@ impl Menus {
             })?;
             return Some(Ok(()));
         }
-        if event.authored_id() == "graph-create-option"
-            && event.what() == (UiEventId::Hover, UiEventPhase::Start)
-        {
+        if event.authored_id() == "graph-create-option" && event.what() == (UiEventId::Hover, UiEventPhase::Start) {
             let index = self
                 .view
                 .rows
@@ -202,9 +184,7 @@ impl Menus {
             if event.changed() == Some(UiPropertyId::TEXT) {
                 let filter = event.text()?.to_owned();
                 session.with_services(move |services| {
-                    services
-                        .domain::<GraphSurfaceState>()
-                        .filter_create(&owner, &filter)
+                    services.domain::<GraphSurfaceState>().filter_create(&owner, &filter)
                 })?;
                 return Some(Ok(()));
             }
@@ -220,10 +200,11 @@ impl Menus {
                 self.open_create(session, [bounds[2] / 2.0, bounds[3] / 2.0]);
                 Some(Ok(()))
             }
-            "graph-delete" => Some(acacia_editor_ui::actions::result(
-                session
-                    .command(|session| session.graphs_mut().delete_selected_graph_elements().0)?,
-            )),
+            "graph-delete" => {
+                Some(acacia_editor_ui::actions::result(session.command(|session| {
+                    session.graphs_mut().delete_selected_graph_elements().0
+                })?))
+            }
             "graph-create-option" | "graph-enum-option" => {
                 Some(self.choose(session, event.item_text_key().map(str::to_owned)))
             }
@@ -231,10 +212,7 @@ impl Menus {
                 Some(self.choose(session, Some(self.view.filter.clone())))
             }
             "graph-property-enum" => {
-                let (element, property) = event
-                    .item_text_key()?
-                    .strip_prefix("property:")?
-                    .split_once(':')?;
+                let (element, property) = event.item_text_key()?.strip_prefix("property:")?.split_once(':')?;
                 let element = element.to_owned();
                 let property = property.to_owned();
                 self.cancel(session);
@@ -244,8 +222,7 @@ impl Menus {
                 let point = session.with_services(move |services| {
                     let session = services.session().borrow();
                     let snapshot = session.graphs().graph_snapshot()?;
-                    let projection =
-                        crate::graph_surface::project_graph_snapshot(&snapshot).ok()?;
+                    let projection = crate::graph_surface::project_graph_snapshot(&snapshot).ok()?;
                     let row = projection
                         .properties
                         .iter()
@@ -321,10 +298,9 @@ impl Menus {
                     .domain::<GraphSurfaceState>()
                     .frame_selection(&mut session, [bounds[2], bounds[3]])
             } else if key == "select-all" {
-                session.graphs_mut().select_graph_elements(
-                    services.domain::<GraphSurfaceState>().selectable_elements(),
-                    false,
-                )
+                session
+                    .graphs_mut()
+                    .select_graph_elements(services.domain::<GraphSurfaceState>().selectable_elements(), false)
             } else {
                 services.domain::<GraphSurfaceState>().paste_at(
                     &mut session,
@@ -334,46 +310,37 @@ impl Menus {
                     ],
                 )
             };
-            services
-                .render()
-                .refresh_editor(&mut session, &result.refresh_hints);
+            services.render().refresh_editor(&mut session, &result.refresh_hints);
             acacia_editor_ui::actions::result(result)
         })
     }
 
-    pub(super) fn choose(
-        &mut self,
-        session: &SessionHandle,
-        key: Option<String>,
-    ) -> Result<(), String> {
+    pub(super) fn choose(&mut self, session: &SessionHandle, key: Option<String>) -> Result<(), String> {
         let owner = self.owner.clone().ok_or("The graph window closed")?;
         let current = self.current.take();
         session
             .with_services(move |services| {
                 let mut session = services.session().borrow_mut();
-                let result =
-                    match current {
-                        Some("graph-create-popup") => services
+                let result = match current {
+                    Some("graph-create-popup") => {
+                        services
                             .domain::<GraphSurfaceState>()
-                            .create_from_palette(&mut session, &owner, key.as_deref()),
-                        Some("graph-enum-popup") => services
+                            .create_from_palette(&mut session, &owner, key.as_deref())
+                    }
+                    Some("graph-enum-popup") => {
+                        services
                             .domain::<GraphSurfaceState>()
-                            .choose_enum(&mut session, &owner, key.as_deref()),
-                        _ => return Ok(()),
-                    };
-                services
-                    .render()
-                    .refresh_editor(&mut session, &result.refresh_hints);
+                            .choose_enum(&mut session, &owner, key.as_deref())
+                    }
+                    _ => return Ok(()),
+                };
+                services.render().refresh_editor(&mut session, &result.refresh_hints);
                 acacia_editor_ui::actions::result(result)
             })
             .unwrap_or_else(|| Err("Graph services are unavailable".into()))
     }
 
-    pub fn keyboard(
-        &mut self,
-        frames: &WindowInputFrames,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub fn keyboard(&mut self, frames: &WindowInputFrames, session: &SessionHandle) -> Option<Result<(), String>> {
         let current = self.current?;
         // Slint's popovers stay open when their window loses focus: only
         // Escape, a choice or a click outside closes them.
@@ -418,14 +385,8 @@ impl Menus {
     /// the context menu is placed by the shared popup rules instead.
     fn popover_origin(&self, bounds: [f32; 4]) -> [f32; 2] {
         let (width, height) = match self.current {
-            Some("graph-create-popup") => (
-                300.0,
-                (76.0 + 20.0 * self.view.rows.len() as f32).min(360.0),
-            ),
-            Some("graph-enum-popup") => (
-                200.0,
-                (8.0 + 20.0 * self.view.enum_options.len() as f32).min(320.0),
-            ),
+            Some("graph-create-popup") => (300.0, (76.0 + 20.0 * self.view.rows.len() as f32).min(360.0)),
+            Some("graph-enum-popup") => (200.0, (8.0 + 20.0 * self.view.enum_options.len() as f32).min(320.0)),
             _ => return self.point,
         };
         [

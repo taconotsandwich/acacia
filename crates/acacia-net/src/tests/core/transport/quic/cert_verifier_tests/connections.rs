@@ -2,17 +2,14 @@ use super::*;
 
 #[test]
 fn endpoint_factory_binds_ipv4_clients_for_ipv4_peers_across_restarts() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let server = local_server(&development.server_identity());
     let server_addr = server.local_addr().expect("server local address");
     let mut factory = EndpointFactory::new(
-        Some(TransportChoice::Quic(
-            QuicEndpointConfig::client_authenticated(
-                development.client_trust(),
-                test_credentials(),
-            ),
-        )),
+        Some(TransportChoice::Quic(QuicEndpointConfig::client_authenticated(
+            development.client_trust(),
+            test_credentials(),
+        ))),
         None,
     );
 
@@ -37,8 +34,7 @@ fn endpoint_factory_binds_ipv6_clients_for_ipv6_peers_when_available() {
     };
     drop(probe);
 
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let server = QuicTransport::listen_with_identity_and_auth(
         "[::1]:0".parse().expect("IPv6 loopback address"),
         &development.server_identity(),
@@ -47,12 +43,10 @@ fn endpoint_factory_binds_ipv6_clients_for_ipv6_peers_when_available() {
     .expect("listen on IPv6 loopback");
     let server_addr = server.local_addr().expect("server local address");
     let mut factory = EndpointFactory::new(
-        Some(TransportChoice::Quic(
-            QuicEndpointConfig::client_authenticated(
-                development.client_trust(),
-                test_credentials(),
-            ),
-        )),
+        Some(TransportChoice::Quic(QuicEndpointConfig::client_authenticated(
+            development.client_trust(),
+            test_credentials(),
+        ))),
         None,
     );
 
@@ -63,8 +57,7 @@ fn endpoint_factory_binds_ipv6_clients_for_ipv6_peers_when_available() {
 
 #[test]
 fn disconnect_signal_closes_a_real_connection() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let mut server = local_server(&development.server_identity());
     let addr = server.local_addr().expect("server local address");
     let mut client = local_client(&development.client_trust());
@@ -109,8 +102,7 @@ fn disconnect_signal_closes_a_real_connection() {
 
 #[test]
 fn disconnect_then_immediate_transport_drop_reaches_the_remote_peer() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let mut server = local_server(&development.server_identity());
     let addr = server.local_addr().expect("server local address");
     let mut client = local_client(&development.client_trust());
@@ -158,30 +150,21 @@ fn disconnect_then_immediate_transport_drop_reaches_the_remote_peer() {
 
 #[test]
 fn identity_clones_share_a_redacted_zeroizing_key_allocation() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let identity = development.server_identity();
     let clone = identity.clone();
 
-    assert!(Arc::ptr_eq(
-        &identity.private_key_der,
-        &clone.private_key_der
-    ));
-    assert_eq!(
-        format!("{:?}", identity.private_key_der),
-        "<redacted private key>"
-    );
+    assert!(Arc::ptr_eq(&identity.private_key_der, &clone.private_key_der));
+    assert_eq!(format!("{:?}", identity.private_key_der), "<redacted private key>");
     assert!(!format!("{identity:?}").contains("PrivatePkcs8KeyDer"));
 }
 
 #[test]
 fn incompatible_alpn_is_rejected_during_real_handshake() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let server = local_server(&development.server_identity());
     let trust = development.client_trust();
-    let mut rustls_cfg =
-        make_rustls_client_config_with_trust(&trust).expect("rustls client config");
+    let mut rustls_cfg = make_rustls_client_config_with_trust(&trust).expect("rustls client config");
     rustls_cfg.alpn_protocols = vec![b"acacia-game/unsupported".to_vec()];
     let client_cfg = wrap_client_config(rustls_cfg).expect("quinn client config");
     let client = QuicTransport::client_with_config_and_server_name_and_credentials(
@@ -196,8 +179,7 @@ fn incompatible_alpn_is_rejected_during_real_handshake() {
 
 #[test]
 fn pending_handshake_saturation_refuses_without_spawning_a_connection() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let server = local_server_with_limits(
         &development.server_identity(),
         ServerAdmissionLimits {
@@ -213,8 +195,7 @@ fn pending_handshake_saturation_refuses_without_spawning_a_connection() {
 
 #[test]
 fn active_connection_saturation_closes_excess_connection() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let mut server = local_server_with_limits(
         &development.server_identity(),
         ServerAdmissionLimits {
@@ -230,9 +211,7 @@ fn active_connection_saturation_closes_excess_connection() {
     let first_deadline = Instant::now() + Duration::from_secs(5);
     let mut first_client_connected = false;
     let mut server_connected_count = 0;
-    while Instant::now() < first_deadline
-        && !(first_client_connected && server_connected_count == 1)
-    {
+    while Instant::now() < first_deadline && !(first_client_connected && server_connected_count == 1) {
         first_client_connected |= poll_events(&mut first)
             .iter()
             .any(|event| matches!(event, TransportEvent::Connected { .. }));
@@ -243,10 +222,7 @@ fn active_connection_saturation_closes_excess_connection() {
         std::thread::sleep(Duration::from_millis(10));
     }
     assert!(first_client_connected, "first client did not connect");
-    assert_eq!(
-        server_connected_count, 1,
-        "server did not accept first client"
-    );
+    assert_eq!(server_connected_count, 1, "server did not accept first client");
     assert_eq!(server.senders.len(), 1);
 
     let mut second = local_client(&development.client_trust());
@@ -265,18 +241,14 @@ fn active_connection_saturation_closes_excess_connection() {
         std::thread::sleep(Duration::from_millis(10));
     }
 
-    assert!(
-        second_disconnected,
-        "excess client was not closed at active capacity"
-    );
+    assert!(second_disconnected, "excess client was not closed at active capacity");
     assert_eq!(server_connected_count, 1);
     assert_eq!(server.senders.len(), 1);
 }
 
 #[test]
 fn sender_publication_saturation_closes_without_waiting_for_engine_poll() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let mut server = local_server_with_limits(
         &development.server_identity(),
         ServerAdmissionLimits {
@@ -338,8 +310,7 @@ fn sender_publication_saturation_closes_without_waiting_for_engine_poll() {
 #[test]
 fn exact_pin_rejects_another_valid_development_identity() {
     let expected = QuicLocalDevelopmentIdentity::generate("localhost").expect("expected identity");
-    let presented =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("presented identity");
+    let presented = QuicLocalDevelopmentIdentity::generate("localhost").expect("presented identity");
     let server = local_server(&presented.server_identity());
     let client = local_client(&expected.client_trust());
     assert!(!run_handshake(server, client));
@@ -347,13 +318,10 @@ fn exact_pin_rejects_another_valid_development_identity() {
 
 #[test]
 fn exact_pin_still_enforces_server_name() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
-    let wrong_name = QuicClientTrust::pinned_certificate(
-        "not-localhost.invalid",
-        development.certificate_der().to_vec(),
-    )
-    .expect("pin config");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let wrong_name =
+        QuicClientTrust::pinned_certificate("not-localhost.invalid", development.certificate_der().to_vec())
+            .expect("pin config");
     let server = local_server(&development.server_identity());
     let client = local_client(&wrong_name);
     assert!(!run_handshake(server, client));
@@ -361,11 +329,9 @@ fn exact_pin_still_enforces_server_name() {
 
 #[test]
 fn custom_root_completes_real_handshake() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let trust =
-        QuicClientTrust::custom_roots("localhost", vec![development.certificate_der().to_vec()])
-            .expect("custom root");
+        QuicClientTrust::custom_roots("localhost", vec![development.certificate_der().to_vec()]).expect("custom root");
     let server = local_server(&development.server_identity());
     let client = local_client(&trust);
     assert!(run_handshake(server, client));
@@ -373,11 +339,9 @@ fn custom_root_completes_real_handshake() {
 
 #[test]
 fn default_webpki_client_rejects_self_signed_server() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let server = local_server(&development.server_identity());
-    let client =
-        QuicTransport::client_with_credentials(test_credentials()).expect("default client");
+    let client = QuicTransport::client_with_credentials(test_credentials()).expect("default client");
     assert!(!run_handshake(server, client));
 }
 

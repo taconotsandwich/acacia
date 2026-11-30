@@ -20,8 +20,7 @@ fn boot_ticks_and_shuts_down() {
     let mut host = Host::boot(&image, SEED).expect("host should boot");
     for _ in 0..3 {
         assert_eq!(
-            host.tick(Duration::from_millis(16))
-                .expect("tick should run"),
+            host.tick(Duration::from_millis(16)).expect("tick should run"),
             TickStatus::Running
         );
     }
@@ -33,8 +32,7 @@ fn boot_ticks_and_shuts_down() {
 fn host_time_is_fed_by_tick_delta() {
     let image = scripted_image();
     let mut host = Host::boot(&image, SEED).expect("host should boot");
-    host.tick(Duration::from_millis(25))
-        .expect("tick should run");
+    host.tick(Duration::from_millis(25)).expect("tick should run");
 
     let counter = counter(&host);
     assert!((counter.last_delta - 0.025).abs() < f32::EPSILON);
@@ -49,8 +47,7 @@ fn tick_reports_exit_request_then_errors() {
     host.app().world.resource::<AppExit>().request_with_code(23);
 
     assert_eq!(
-        host.tick(Duration::ZERO)
-            .expect("first exit tick should run"),
+        host.tick(Duration::ZERO).expect("first exit tick should run"),
         TickStatus::Exit(23)
     );
     assert_eq!(host.tick(Duration::ZERO), Err(TickError::Exited(23)));
@@ -60,18 +57,12 @@ fn tick_reports_exit_request_then_errors() {
 #[test]
 fn run_headless_once_returns_exit_code() {
     let image = empty_image();
-    assert_eq!(
-        run_headless_once(&image, SEED).expect("headless run should succeed"),
-        0
-    );
+    assert_eq!(run_headless_once(&image, SEED).expect("headless run should succeed"), 0);
 }
 
 #[test]
 fn boot_fails_on_bad_image_magic() {
-    assert!(matches!(
-        Host::boot(b"not an image", SEED),
-        Err(BootError::Image(_))
-    ));
+    assert!(matches!(Host::boot(b"not an image", SEED), Err(BootError::Image(_))));
 }
 
 #[test]
@@ -79,22 +70,12 @@ fn boot_applies_project_settings() {
     let _scratch = tempfile::tempdir().expect("test scratch directory should be available");
     let path = "settings/project/render_layers.acaciadata";
     let mut layers = Table::new();
-    layers.insert(
-        "layer_names".to_string(),
-        Value::String("Gameplay,UI".to_string()),
-    );
-    let image = content_image(
-        runtime_manifest(vec![path.to_string()], None),
-        &[(path, layers)],
-        None,
-    );
+    layers.insert("layer_names".to_string(), Value::String("Gameplay,UI".to_string()));
+    let image = content_image(runtime_manifest(vec![path.to_string()], None), &[(path, layers)], None);
 
     let host = Host::boot(&image, SEED).expect("host should boot");
     assert_eq!(
-        host.app()
-            .world
-            .resource::<RenderLayerSettings>()
-            .layer_names,
+        host.app().world.resource::<RenderLayerSettings>().layer_names,
         "Gameplay,UI,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"
     );
     host.shutdown().expect("host should shut down");

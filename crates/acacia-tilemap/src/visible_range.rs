@@ -66,14 +66,8 @@ impl TileRange {
 ///   `Tilemap2D::cell_bounds`.
 /// - `viewport` — the camera's world-space viewport rect (from
 ///   `acacia_render2d::camera2d::viewport_rect`).
-pub fn visible_tile_range(
-    tilemap_origin: Vec2,
-    tile_world_size: Vec2,
-    grid_size: UVec2,
-    viewport: Rect2,
-) -> TileRange {
-    if grid_size.x == 0 || grid_size.y == 0 || tile_world_size.x <= 0.0 || tile_world_size.y <= 0.0
-    {
+pub fn visible_tile_range(tilemap_origin: Vec2, tile_world_size: Vec2, grid_size: UVec2, viewport: Rect2) -> TileRange {
+    if grid_size.x == 0 || grid_size.y == 0 || tile_world_size.x <= 0.0 || tile_world_size.y <= 0.0 {
         return TileRange::EMPTY;
     }
 
@@ -126,8 +120,7 @@ pub fn visible_tile_range_iso(
     grid_size: UVec2,
     viewport: Rect2,
 ) -> TileRange {
-    if grid_size.x == 0 || grid_size.y == 0 || tile_world_size.x <= 0.0 || tile_world_size.y <= 0.0
-    {
+    if grid_size.x == 0 || grid_size.y == 0 || tile_world_size.x <= 0.0 || tile_world_size.y <= 0.0 {
         return TileRange::EMPTY;
     }
     let grid_x = grid_size.x as i64;

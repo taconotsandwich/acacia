@@ -25,14 +25,8 @@ fn a_run_of_typing_is_one_transaction() {
     assert_eq!(text, "abc");
 
     let back = history.undo(state(&text)).expect("something to undo");
-    assert_eq!(
-        back.text, "",
-        "one step takes back everything that was typed"
-    );
-    assert!(
-        !history.can_undo(),
-        "and there was only the one transaction"
-    );
+    assert_eq!(back.text, "", "one step takes back everything that was typed");
+    assert!(!history.can_undo(), "and there was only the one transaction");
 }
 
 #[test]
@@ -45,10 +39,7 @@ fn a_caret_that_moved_between_keystrokes_splits_the_run() {
     history.record(&before, 1, TextEditKind::Typing);
     let text = format!("z{text}");
 
-    assert_eq!(
-        history.undo(state(&text)).expect("the second run").text,
-        "ab"
-    );
+    assert_eq!(history.undo(state(&text)).expect("the second run").text, "ab");
     assert_eq!(history.undo(state("ab")).expect("the first run").text, "");
 }
 
@@ -125,10 +116,7 @@ fn editing_after_a_step_back_abandons_the_way_forward() {
     assert!(history.can_redo());
 
     type_run(&mut history, &back.text, "z");
-    assert!(
-        !history.can_redo(),
-        "the state that was undone is no longer reachable"
-    );
+    assert!(!history.can_redo(), "the state that was undone is no longer reachable");
 }
 
 #[test]
@@ -150,10 +138,7 @@ fn sealing_ends_the_run_the_way_losing_focus_does() {
     history.seal();
     let text = type_run(&mut history, &text, "c");
 
-    assert_eq!(
-        history.undo(state(&text)).expect("after the seal").text,
-        "ab"
-    );
+    assert_eq!(history.undo(state(&text)).expect("after the seal").text, "ab");
     assert_eq!(history.undo(state("ab")).expect("before it").text, "");
 }
 
@@ -166,10 +151,7 @@ fn the_history_is_bounded_and_forgets_the_oldest_transactions() {
 
     assert_eq!(history.undo(state("xxxx")).expect("one").text, "xxx");
     assert_eq!(history.undo(state("xxx")).expect("two").text, "xx");
-    assert!(
-        !history.can_undo(),
-        "only the last two transactions are kept"
-    );
+    assert!(!history.can_undo(), "only the last two transactions are kept");
 }
 
 #[test]

@@ -161,11 +161,7 @@ fn validation_names_the_first_field_out_of_range() {
     for (field, atmosphere) in cases {
         let error = atmosphere.validate().expect_err(field);
         assert_eq!(error.field, field);
-        assert!(
-            error
-                .to_string()
-                .starts_with(&format!("Atmosphere {field} must be"))
-        );
+        assert!(error.to_string().starts_with(&format!("Atmosphere {field} must be")));
     }
 }
 
@@ -178,10 +174,7 @@ fn serialized_atmospheres_round_trip_and_fill_missing_fields_with_earths() {
         ..Atmosphere::default()
     };
     let json = serde_json::to_string(&atmosphere).unwrap();
-    assert_eq!(
-        serde_json::from_str::<Atmosphere>(&json).unwrap(),
-        atmosphere
-    );
+    assert_eq!(serde_json::from_str::<Atmosphere>(&json).unwrap(), atmosphere);
 
     let sparse: Atmosphere = serde_json::from_str(r#"{"haze": 0.5}"#).unwrap();
     assert_eq!(
@@ -195,8 +188,8 @@ fn serialized_atmospheres_round_trip_and_fill_missing_fields_with_earths() {
 
 #[test]
 fn deserialization_refuses_an_atmosphere_the_medium_rejects() {
-    let error = serde_json::from_str::<Atmosphere>(r#"{"thickness": 0.0}"#)
-        .expect_err("a zero thickness must not load");
+    let error =
+        serde_json::from_str::<Atmosphere>(r#"{"thickness": 0.0}"#).expect_err("a zero thickness must not load");
     assert!(error.to_string().contains("Atmosphere thickness must be"));
 }
 

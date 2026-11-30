@@ -3,8 +3,7 @@ use crate::cargo_inventory::InventoryTarget;
 
 mod defaults;
 
-const POLICY_HEADER: &str =
-    "kind\tstep_id\tname\tpackage\targs\ttargets\ttimeout\tfixture\tcapability";
+const POLICY_HEADER: &str = "kind\tstep_id\tname\tpackage\targs\ttargets\ttimeout\tfixture\tcapability";
 
 fn policy_fixture(rows: &str) -> &'static str {
     leak(format!("{POLICY_HEADER}\n{rows}"))
@@ -31,12 +30,7 @@ fn package(features: &[&str], targets: Vec<InventoryTarget>) -> InventoryPackage
     }
 }
 
-fn target(
-    name: &str,
-    kind: InventoryKind,
-    required_features: &[&str],
-    doctest: bool,
-) -> InventoryTarget {
+fn target(name: &str, kind: InventoryKind, required_features: &[&str], doctest: bool) -> InventoryTarget {
     let target_kind = match kind {
         InventoryKind::Library => "lib",
         InventoryKind::Binary => "bin",
@@ -47,10 +41,7 @@ fn target(
         name: name.to_owned(),
         target_kind: target_kind.to_owned(),
         kind,
-        required_features: required_features
-            .iter()
-            .map(|feature| (*feature).to_owned())
-            .collect(),
+        required_features: required_features.iter().map(|feature| (*feature).to_owned()).collect(),
         source_feature_gate: None,
         modules: BTreeMap::new(),
         module_feature_gates: BTreeMap::new(),
@@ -63,10 +54,7 @@ fn target(
 }
 
 fn library_package(name: &str) -> InventoryPackage {
-    package(
-        &["default"],
-        vec![target(name, InventoryKind::Library, &[], true)],
-    )
+    package(&["default"], vec![target(name, InventoryKind::Library, &[], true)])
 }
 
 fn packages(names: &[&str]) -> BTreeSet<String> {
@@ -132,23 +120,14 @@ fn policy_parser_rejects_malformed_exception_rows() {
     let unknown = policy_fixture("mystery\t-\t-\tacacia-core\t-\t-\t600\tnone\tnone\n");
     assert!(policy::parse(unknown).unwrap_err().contains("unknown kind"));
 
-    let wrong_package = policy_fixture(
-        "explicit\tbreadth.core\tfixture\tacacia-core\ttest|-p|acacia-render\tlib\t600\tnone\tnone\n",
-    );
-    assert!(
-        policy::parse(wrong_package)
-            .unwrap_err()
-            .contains("exactly once")
-    );
+    let wrong_package =
+        policy_fixture("explicit\tbreadth.core\tfixture\tacacia-core\ttest|-p|acacia-render\tlib\t600\tnone\tnone\n");
+    assert!(policy::parse(wrong_package).unwrap_err().contains("exactly once"));
 
     let unsorted_targets = policy_fixture(
         "explicit\tbreadth.acacia-core.extra\tfixture\tacacia-core\ttest|-p|acacia-core\ttest:z,lib\t600\tnone\tnone\n",
     );
-    assert!(
-        policy::parse(unsorted_targets)
-            .unwrap_err()
-            .contains("strictly sorted")
-    );
+    assert!(policy::parse(unsorted_targets).unwrap_err().contains("strictly sorted"));
 }
 
 fn libtest(row: &Row) -> &Libtest {
@@ -174,12 +153,7 @@ fn generator_discovers_default_wide_targets_and_orders_step_ids() {
         ("acacia-beta", library_package("acacia_beta")),
     ]);
     let catalog = policy::parse(policy_fixture("")).unwrap();
-    let rows = generate_rows(
-        &inventory,
-        &catalog,
-        &packages(&["acacia-alpha", "acacia-beta"]),
-    )
-    .unwrap();
+    let rows = generate_rows(&inventory, &catalog, &packages(&["acacia-alpha", "acacia-beta"])).unwrap();
 
     assert_eq!(
         rows.iter().map(|row| row.id).collect::<Vec<_>>(),
@@ -189,11 +163,7 @@ fn generator_discovers_default_wide_targets_and_orders_step_ids() {
     let libtest = libtest(&rows[0]);
     assert!(libtest.package_wide);
     assert_eq!(
-        libtest
-            .suites
-            .iter()
-            .map(|suite| suite.target)
-            .collect::<Vec<_>>(),
+        libtest.suites.iter().map(|suite| suite.target).collect::<Vec<_>>(),
         vec![
             CargoTestTarget::Bin("runner"),
             CargoTestTarget::DocTests("acacia_alpha"),
@@ -211,29 +181,17 @@ fn wide_feature_configuration_controls_discovered_targets() {
             &["default", "gated"],
             vec![
                 target("acacia_alpha", InventoryKind::Library, &[], true),
-                target(
-                    "gated_contract",
-                    InventoryKind::IntegrationTest,
-                    &["gated"],
-                    false,
-                ),
+                target("gated_contract", InventoryKind::IntegrationTest, &["gated"], false),
             ],
         ),
     )]);
     let breadth = packages(&["acacia-alpha"]);
-    let default_rows = generate_rows(
-        &inventory,
-        &policy::parse(policy_fixture("")).unwrap(),
-        &breadth,
-    )
-    .unwrap();
+    let default_rows = generate_rows(&inventory, &policy::parse(policy_fixture("")).unwrap(), &breadth).unwrap();
     assert_eq!(libtest(&default_rows[0]).suites.len(), 2);
 
-    let configured = policy_fixture(
-        "default\t-\t-\tacacia-alpha\ttest|-p|acacia-alpha|--features|gated\t-\t900\tnone\tnone\n",
-    );
-    let configured_rows =
-        generate_rows(&inventory, &policy::parse(configured).unwrap(), &breadth).unwrap();
+    let configured =
+        policy_fixture("default\t-\t-\tacacia-alpha\ttest|-p|acacia-alpha|--features|gated\t-\t900\tnone\tnone\n");
+    let configured_rows = generate_rows(&inventory, &policy::parse(configured).unwrap(), &breadth).unwrap();
     assert_eq!(libtest(&configured_rows[0]).suites.len(), 3);
     assert_eq!(configured_rows[0].timeout, 900);
 }
@@ -246,12 +204,7 @@ fn variant_policy_replaces_the_default_step_and_derives_its_suites() {
             &["default", "gated"],
             vec![
                 target("acacia_alpha", InventoryKind::Library, &[], true),
-                target(
-                    "gated_contract",
-                    InventoryKind::IntegrationTest,
-                    &["gated"],
-                    false,
-                ),
+                target("gated_contract", InventoryKind::IntegrationTest, &["gated"], false),
             ],
         ),
     )]);
@@ -271,10 +224,8 @@ fn variant_policy_replaces_the_default_step_and_derives_its_suites() {
 fn policy_validation_rejects_stale_packages_and_features() {
     let inventory = inventory(vec![("acacia-alpha", library_package("acacia_alpha"))]);
     let breadth = packages(&["acacia-alpha"]);
-    let stale_package = policy::parse(policy_fixture(
-        "default\t-\t-\tacacia-missing\t-\t-\t300\tnone\tnone\n",
-    ))
-    .unwrap();
+    let stale_package =
+        policy::parse(policy_fixture("default\t-\t-\tacacia-missing\t-\t-\t300\tnone\tnone\n")).unwrap();
     assert!(
         generate_rows(&inventory, &stale_package, &breadth)
             .unwrap_err()
@@ -307,10 +258,7 @@ fn policy_validation_rejects_non_breadth_packages() {
     assert!(error.contains("acacia-named"), "{error}");
     assert!(error.contains("named-step or excluded"), "{error}");
 
-    let default = policy::parse(policy_fixture(
-        "default\t-\t-\tacacia-named\t-\t-\t300\tnone\tnone\n",
-    ))
-    .unwrap();
+    let default = policy::parse(policy_fixture("default\t-\t-\tacacia-named\t-\t-\t300\tnone\tnone\n")).unwrap();
     let error = generate_rows(&inventory, &default, &breadth).unwrap_err();
     assert!(error.contains("acacia-named"), "{error}");
     assert!(error.contains("named-step or excluded"), "{error}");
@@ -334,23 +282,12 @@ fn fixture_row(fixture: Fixture, capability: Capability) -> TargetRow {
 
 #[test]
 fn rows_carry_fixture_and_capability_wiring() {
-    let sibling = build_rows(&[fixture_row(
-        Fixture::SiblingImportWorker,
-        Capability::DotnetToolchain,
-    )])
-    .unwrap();
-    assert_eq!(
-        sibling[0].waits,
-        [IMPORT_WORKER_FIXTURE, BUILD_IMPORT_WORKER_FIXTURE]
-    );
+    let sibling = build_rows(&[fixture_row(Fixture::SiblingImportWorker, Capability::DotnetToolchain)]).unwrap();
+    assert_eq!(sibling[0].waits, [IMPORT_WORKER_FIXTURE, BUILD_IMPORT_WORKER_FIXTURE]);
     assert!(sibling[0].workspace_env.is_empty());
     assert_eq!(sibling[0].host, Host::PerHost);
 
-    let acceptance = build_rows(&[fixture_row(
-        Fixture::AcceptanceExecutables,
-        Capability::None,
-    )])
-    .unwrap();
+    let acceptance = build_rows(&[fixture_row(Fixture::AcceptanceExecutables, Capability::None)]).unwrap();
     // The acceptance lib tests find their fixtures in the checkout and host
     // the test-worker fixture, not their own build, so nothing is overridden.
     assert!(acceptance[0].workspace_env.is_empty());
@@ -368,11 +305,7 @@ fn rows_carry_fixture_and_capability_wiring() {
 
     let gpu = build_rows(&[fixture_row(Fixture::None, Capability::GpuAdapter)]).unwrap();
     assert!(gpu[0].env.contains(&("ACACIA_REQUIRE_GPU", "1")));
-    assert!(
-        gpu[0]
-            .env
-            .contains(&("ACACIA_GPU_TEST_ADAPTER", "hardware"))
-    );
+    assert!(gpu[0].env.contains(&("ACACIA_GPU_TEST_ADAPTER", "hardware")));
     // Rows run their tests in parallel; a test that shares process state
     // with its siblings takes a lock for it.
     for row in [&acceptance[0], &sibling[0], &gpu[0]] {

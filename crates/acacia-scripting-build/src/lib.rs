@@ -4,8 +4,7 @@ pub mod manifest;
 pub mod nativeaot;
 
 pub use dotnet_sdk::{
-    DotnetSdk, DotnetSdkControl, DotnetSdkError, ensure_pinned_dotnet_sdk, pinned_dotnet_version,
-    pinned_global_json,
+    DotnetSdk, DotnetSdkControl, DotnetSdkError, ensure_pinned_dotnet_sdk, pinned_dotnet_version, pinned_global_json,
 };
 pub use manifest::CSharpManifest;
 pub use nativeaot::{NativeAotBuilder, NativeAotError};

@@ -15,16 +15,9 @@ fn development_catalog_register_and_resolve_id() {
 fn development_catalog_resolve_key() {
     let mut catalog = DevelopmentCatalog::new();
     let id = AssetId::new();
-    catalog.register(
-        id,
-        "acacia.image.texture",
-        "tex.bin",
-        Some("textures/hero.png"),
-    );
+    catalog.register(id, "acacia.image.texture", "tex.bin", Some("textures/hero.png"));
 
-    let entry = catalog
-        .resolve_key("textures/hero.png")
-        .expect("should resolve");
+    let entry = catalog.resolve_key("textures/hero.png").expect("should resolve");
     assert_eq!(entry.asset_id, id);
 }
 
@@ -42,16 +35,13 @@ fn development_catalog_group_descriptor() {
     catalog.register(id, "acacia.mesh.mesh", "mesh.bin", None);
 
     let entry = catalog.resolve_id(id).unwrap();
-    let group = catalog
-        .group_descriptor(entry.content_group)
-        .expect("should resolve");
+    let group = catalog.group_descriptor(entry.content_group).expect("should resolve");
     assert_eq!(group.file, "mesh.bin");
 }
 
 #[test]
 fn development_provider_reads_cache_file() {
-    let cache_dir =
-        std::env::temp_dir().join(format!("acacia-development-test-{}", std::process::id()));
+    let cache_dir = std::env::temp_dir().join(format!("acacia-development-test-{}", std::process::id()));
     std::fs::create_dir_all(&cache_dir).unwrap();
 
     let test_file = cache_dir.join("test_asset.bin");
@@ -114,8 +104,7 @@ fn development_provider_missing_file_returns_error() {
 
 #[test]
 fn development_provider_rejects_parent_cache_path() {
-    let cache_dir =
-        std::env::temp_dir().join(format!("acacia-development-path-{}", std::process::id()));
+    let cache_dir = std::env::temp_dir().join(format!("acacia-development-path-{}", std::process::id()));
     std::fs::create_dir_all(&cache_dir).unwrap();
 
     let provider = DevelopmentProvider::new(&cache_dir);

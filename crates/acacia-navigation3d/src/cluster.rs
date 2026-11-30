@@ -288,16 +288,8 @@ fn build_portal_graph(navmesh: &mut NavMesh3D) {
             }
             let v0 = poly.vertex_indices[e];
             let v1 = poly.vertex_indices[(e + 1) % na];
-            let p0 = navmesh
-                .vertices
-                .get(v0 as usize)
-                .copied()
-                .unwrap_or(Vec3::ZERO);
-            let p1 = navmesh
-                .vertices
-                .get(v1 as usize)
-                .copied()
-                .unwrap_or(Vec3::ZERO);
+            let p0 = navmesh.vertices.get(v0 as usize).copied().unwrap_or(Vec3::ZERO);
+            let p1 = navmesh.vertices.get(v1 as usize).copied().unwrap_or(Vec3::ZERO);
             let midpoint = (p0 + p1) * 0.5;
             bucket[from_cluster as usize].push(ClusterPortal {
                 from_cluster,

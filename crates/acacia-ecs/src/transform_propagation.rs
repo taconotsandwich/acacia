@@ -135,12 +135,7 @@ struct Piece {
 
 /// Propagate every changed node whose transformed ancestors did not change,
 /// piece by piece over the tables holding local transforms.
-fn propagate_tables<S: TransformSpace>(
-    world: &mut World,
-    ids: Ids,
-    read: ChangeRead,
-    pass: &mut TablePass<S::Global>,
-) {
+fn propagate_tables<S: TransformSpace>(world: &mut World, ids: Ids, read: ChangeRead, pass: &mut TablePass<S::Global>) {
     let mut pieces = Vec::new();
     let mut parented_rows = 0;
     for &archetype in world.archetypes().active_ids() {
@@ -252,9 +247,9 @@ fn propagate_piece<S: TransformSpace>(
     let parent_changes = table.change_trackers(ids.parent);
     if let Some(parent_changes) = parent_changes {
         for chunk in within(parent_changes.candidate_chunks(read), &piece.rows) {
-            rows.extend(chunk.filter(|&row| {
-                row_changed(parent_changes, row, read) && !row_changed(local_changes, row, read)
-            }));
+            rows.extend(
+                chunk.filter(|&row| row_changed(parent_changes, row, read) && !row_changed(local_changes, row, read)),
+            );
         }
     }
     if rows.is_empty() {
@@ -281,22 +276,17 @@ fn propagate_piece<S: TransformSpace>(
                         // A changed parent in this table, as in a moved
                         // chain or skeleton, is not final; its rows'
                         // changes are at hand.
-                        let parent_moved = world.entity_location(parent).is_some_and(
-                            |(parent_table, parent_row)| {
-                                parent_table == archetype
-                                    && (row_changed(local_changes, parent_row, read)
-                                        || parent_changes.is_some_and(|trackers| {
-                                            row_changed(trackers, parent_row, read)
-                                        }))
-                            },
-                        );
+                        let parent_moved = world.entity_location(parent).is_some_and(|(parent_table, parent_row)| {
+                            parent_table == archetype
+                                && (row_changed(local_changes, parent_row, read)
+                                    || parent_changes.is_some_and(|trackers| row_changed(trackers, parent_row, read)))
+                        });
                         if parent_moved {
                             // In a moved chain every row has its own parent,
                             // so this answer is not kept.
                             Placement::Deferred
                         } else {
-                            let placement =
-                                parent_placement::<S>(world, ids, read, parent, parents, chain);
+                            let placement = parent_placement::<S>(world, ids, read, parent, parents, chain);
                             last = Some((parent, placement));
                             placement
                         }
@@ -314,10 +304,7 @@ fn propagate_piece<S: TransformSpace>(
                 continue;
             }
         };
-        if globals
-            .as_ref()
-            .is_some_and(|globals| globals[row] == global)
-        {
+        if globals.as_ref().is_some_and(|globals| globals[row] == global) {
             continue;
         }
         match globals {
@@ -369,10 +356,7 @@ fn parent_placement<S: TransformSpace>(
             above_deferred = matches!(placement, Placement::Deferred);
             break;
         }
-        if world
-            .get_component_by_id::<S::Local>(current, ids.local)
-            .is_none()
-        {
+        if world.get_component_by_id::<S::Local>(current, ids.local).is_none() {
             cache.insert(current, Placement::Root);
             break;
         }
@@ -405,12 +389,7 @@ fn parent_placement<S: TransformSpace>(
     cache[&parent]
 }
 
-fn node_changed<S: TransformSpace>(
-    world: &World,
-    ids: Ids,
-    read: ChangeRead,
-    entity: Entity,
-) -> bool {
+fn node_changed<S: TransformSpace>(world: &World, ids: Ids, read: ChangeRead, entity: Entity) -> bool {
     [ids.local, ids.parent].into_iter().any(|component| {
         world
             .component_change_by_id(entity, component, read)
@@ -420,12 +399,7 @@ fn node_changed<S: TransformSpace>(
 
 /// Propagate one changed node from its `Parent`, then its subtree if its
 /// world transform changed.
-fn propagate_node<S: TransformSpace>(
-    world: &mut World,
-    ids: Ids,
-    entity: Entity,
-    walk: &mut Walk<S::Global>,
-) {
+fn propagate_node<S: TransformSpace>(world: &mut World, ids: Ids, entity: Entity, walk: &mut Walk<S::Global>) {
     if !world.is_alive(entity) || walk.propagated.contains(&entity) {
         return;
     }
@@ -446,10 +420,7 @@ fn propagate_node<S: TransformSpace>(
         {
             Some(parent_global) => S::combine(&parent_global, &local),
             // The parent's own transform is not propagated yet.
-            None if world
-                .get_component_by_id::<S::Local>(parent, ids.local)
-                .is_some() =>
-            {
+            None if world.get_component_by_id::<S::Local>(parent, ids.local).is_some() => {
                 return;
             }
             // A parent without a transform (a general node) leaves this node
@@ -510,8 +481,7 @@ fn propagate_children<S: TransformSpace>(
         locate_children(world, ids.children, parent, walk);
         // Each child depends only on its parent and itself, so siblings are
         // taken by table, in whatever order.
-        walk.located
-            .sort_unstable_by_key(|&(archetype, _, _)| archetype.0);
+        walk.located.sort_unstable_by_key(|&(archetype, _, _)| archetype.0);
         for siblings in walk.located.chunk_by(|a, b| a.0 == b.0) {
             let archetype = siblings[0].0;
             compose_children::<S>(
@@ -539,12 +509,7 @@ fn propagate_children<S: TransformSpace>(
 
 /// Find where `parent`'s live children are stored, skipping and claiming
 /// those already propagated.
-fn locate_children<G>(
-    world: &World,
-    children: ComponentTypeId,
-    parent: Entity,
-    walk: &mut Walk<G>,
-) {
+fn locate_children<G>(world: &World, children: ComponentTypeId, parent: Entity, walk: &mut Walk<G>) {
     walk.located.clear();
     let Some(list) = world.get_component_by_id::<Children>(parent, children) else {
         return;
@@ -593,12 +558,7 @@ fn compose_children<S: TransformSpace>(
     }
 }
 
-fn write_if_changed<S: TransformSpace>(
-    world: &mut World,
-    ids: Ids,
-    entity: Entity,
-    global: S::Global,
-) -> bool {
+fn write_if_changed<S: TransformSpace>(world: &mut World, ids: Ids, entity: Entity, global: S::Global) -> bool {
     let existing = world
         .get_component_by_id::<S::Global>(entity, ids.global)
         .map(|existing| *existing == global);

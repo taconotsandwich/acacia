@@ -94,13 +94,7 @@ fn gizmo_tessellates_circle() {
     };
 
     let mut sink = CaptureSink::default();
-    gizmo.draw(
-        &terrain,
-        &terrain_data,
-        &mut sink,
-        [1.0, 1.0, 1.0, 1.0],
-        |_| None,
-    );
+    gizmo.draw(&terrain, &terrain_data, &mut sink, [1.0, 1.0, 1.0, 1.0], |_| None);
 
     // RING_SEGMENTS outer-ring segments + 1 centre tick (no inner
     // ring because `inner_radius == None`).
@@ -150,13 +144,7 @@ fn gizmo_emits_inner_ring_when_radius_set() {
     };
 
     let mut sink = CaptureSink::default();
-    gizmo.draw(
-        &terrain,
-        &terrain_data,
-        &mut sink,
-        [1.0, 1.0, 1.0, 1.0],
-        |_| None,
-    );
+    gizmo.draw(&terrain, &terrain_data, &mut sink, [1.0, 1.0, 1.0, 1.0], |_| None);
 
     // Outer ring (N) + inner ring (N) + centre tick (1).
     assert_eq!(sink.segments.len(), (RING_SEGMENTS as usize) * 2 + 1);
@@ -196,20 +184,14 @@ fn gizmo_projects_onto_terrain() {
     };
 
     let mut sink = CaptureSink::default();
-    gizmo.draw(
-        &terrain,
-        &terrain_data,
-        &mut sink,
-        [1.0, 1.0, 1.0, 1.0],
-        |_coord| {
-            Some(TileSampleData {
-                heightmap: &heightmap,
-                format: HeightmapFormat::R16Unorm,
-                hole_mask: None,
-                resolution,
-            })
-        },
-    );
+    gizmo.draw(&terrain, &terrain_data, &mut sink, [1.0, 1.0, 1.0, 1.0], |_coord| {
+        Some(TileSampleData {
+            heightmap: &heightmap,
+            format: HeightmapFormat::R16Unorm,
+            hole_mask: None,
+            resolution,
+        })
+    });
 
     // Walk the ring, find the +X-most and -X-most vertices and
     // confirm the +X vertex sits visibly higher (the ramp goes up
@@ -263,13 +245,7 @@ fn gizmo_handles_zero_radius() {
     };
 
     let mut sink = CaptureSink::default();
-    gizmo.draw(
-        &terrain,
-        &terrain_data,
-        &mut sink,
-        [1.0, 1.0, 1.0, 1.0],
-        |_| None,
-    );
+    gizmo.draw(&terrain, &terrain_data, &mut sink, [1.0, 1.0, 1.0, 1.0], |_| None);
 
     assert!(sink.segments.is_empty(), "zero-radius gizmo emits nothing");
 
@@ -307,13 +283,7 @@ fn gizmo_falls_back_to_centre_y_on_missing_tile() {
     };
 
     let mut sink = CaptureSink::default();
-    gizmo.draw(
-        &terrain,
-        &terrain_data,
-        &mut sink,
-        [1.0, 1.0, 1.0, 1.0],
-        |_| None,
-    );
+    gizmo.draw(&terrain, &terrain_data, &mut sink, [1.0, 1.0, 1.0, 1.0], |_| None);
 
     for (p0, p1, _) in &sink.segments {
         assert!(

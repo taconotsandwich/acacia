@@ -4,8 +4,8 @@ use acacia_asset::{AssetRegistryError, ImportExecuteRequest};
 use acacia_core::AssetId;
 
 use crate::{
-    CubicSplineMode, MaterialPipeline, MaterialSettingsFile, ModelImportSettings,
-    TextureColorSpacePolicy, canonical_model_texture_reference,
+    CubicSplineMode, MaterialPipeline, MaterialSettingsFile, ModelImportSettings, TextureColorSpacePolicy,
+    canonical_model_texture_reference,
 };
 
 #[derive(Debug)]
@@ -61,10 +61,7 @@ pub struct ResolvedMaterialOverride {
 }
 
 impl ResolvedModelImportSettings {
-    pub fn resolve(
-        raw: &ModelImportSettings,
-        request: &ImportExecuteRequest,
-    ) -> Result<Self, AssetRegistryError> {
+    pub fn resolve(raw: &ModelImportSettings, request: &ImportExecuteRequest) -> Result<Self, AssetRegistryError> {
         let textures = raw
             .textures
             .iter()
@@ -128,28 +125,12 @@ fn resolve_material(
         albedo_texture: resolve_optional(request, name, material.albedo_texture.as_deref())?,
         normal_texture: resolve_optional(request, name, material.normal_texture.as_deref())?,
         shade_texture: resolve_optional(request, name, material.shade_texture.as_deref())?,
-        shade_mask_texture: resolve_optional(
-            request,
-            name,
-            material.shade_mask_texture.as_deref(),
-        )?,
+        shade_mask_texture: resolve_optional(request, name, material.shade_mask_texture.as_deref())?,
         matcap_texture: resolve_optional(request, name, material.matcap_texture.as_deref())?,
-        matcap_mask_texture: resolve_optional(
-            request,
-            name,
-            material.matcap_mask_texture.as_deref(),
-        )?,
+        matcap_mask_texture: resolve_optional(request, name, material.matcap_mask_texture.as_deref())?,
         rim_mask_texture: resolve_optional(request, name, material.rim_mask_texture.as_deref())?,
-        outline_mask_texture: resolve_optional(
-            request,
-            name,
-            material.outline_mask_texture.as_deref(),
-        )?,
-        metallic_roughness_texture: resolve_optional(
-            request,
-            name,
-            material.metallic_roughness_texture.as_deref(),
-        )?,
+        outline_mask_texture: resolve_optional(request, name, material.outline_mask_texture.as_deref())?,
+        metallic_roughness_texture: resolve_optional(request, name, material.metallic_roughness_texture.as_deref())?,
         occlusion_texture: resolve_optional(request, name, material.occlusion_texture.as_deref())?,
         emissive_texture: resolve_optional(request, name, material.emissive_texture.as_deref())?,
         alpha_texture: resolve_optional(request, name, material.alpha_texture.as_deref())?,

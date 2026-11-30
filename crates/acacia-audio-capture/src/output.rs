@@ -19,10 +19,7 @@ pub(super) type Borrowed<'a> = Recorded<BorrowedSpatializers<'a>>;
 /// A spatializer that cannot save its state has no recipe, as at voice start.
 pub(super) fn capture(command: &OutputCommand) -> Option<Borrowed<'_>> {
     match command {
-        OutputCommand::SetVoiceSpatializer {
-            voice_id,
-            spatializer,
-        } => Some(Recorded::SetVoiceSpatializer {
+        OutputCommand::SetVoiceSpatializer { voice_id, spatializer } => Some(Recorded::SetVoiceSpatializer {
             voice_id: *voice_id,
             spatializer: match spatializer {
                 Some(prepared) => Some(Box::new(BorrowedSpatializers::capture(prepared)?)),
@@ -46,15 +43,14 @@ impl Recorded {
         context: &mut ReplayContext,
     ) -> Result<AudioCommand, AudioError> {
         match self {
-            Self::SetVoiceSpatializer {
-                voice_id,
-                spatializer,
-            } => Ok(AudioCommand::Output(OutputCommand::SetVoiceSpatializer {
-                voice_id,
-                spatializer: spatializer
-                    .map(|recorded| recorded.prepare(&context.graphs.memory))
-                    .transpose()?,
-            })),
+            Self::SetVoiceSpatializer { voice_id, spatializer } => {
+                Ok(AudioCommand::Output(OutputCommand::SetVoiceSpatializer {
+                    voice_id,
+                    spatializer: spatializer
+                        .map(|recorded| recorded.prepare(&context.graphs.memory))
+                        .transpose()?,
+                }))
+            }
         }
     }
 }

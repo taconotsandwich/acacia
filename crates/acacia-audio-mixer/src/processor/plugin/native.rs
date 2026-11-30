@@ -61,10 +61,8 @@ unsafe fn factory(
         let result = if unsafe { entry.spatializer.unwrap()(&mut descriptor) } == 1 {
             // SAFETY: the written descriptor obeys the SDK contract, and
             // `owner` keeps its code loaded for the factory's lifetime.
-            unsafe {
-                NativeSpatializerFactory::with_owner(&entry.name, &descriptor, Some(owner), memory)
-            }
-            .map(AudioProcessor::Spatializer)
+            unsafe { NativeSpatializerFactory::with_owner(&entry.name, &descriptor, Some(owner), memory) }
+                .map(AudioProcessor::Spatializer)
         } else {
             Err(invalid("audio plugin spatializer factory failed"))
         };
@@ -96,10 +94,7 @@ where
         arc_storage_bytes::<Library>() as u64,
     )?;
     let path = path.canonicalize()?;
-    let path_storage = memory.reserve(
-        acacia_audio_core::AudioMemoryCategory::Dsp,
-        path.capacity() as u64,
-    )?;
+    let path_storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, path.capacity() as u64)?;
     if registry
         .plugins
         .iter()
@@ -149,26 +144,18 @@ where
             .map_err(|_| invalid("audio plugin id space exhausted"))?,
     );
     let count = entries.len();
-    let native_count = entries
-        .iter()
-        .filter(|entry| entry.spatializer.is_some())
-        .count();
+    let native_count = entries.iter().filter(|entry| entry.spatializer.is_some()).count();
     let plugin_index = registry.plugins.len();
     let processor_index = registry.entries.len();
     let plugin_slot = registry.plugins.prepare_insert(plugin_index, 1, &memory)?;
-    let processor_slots = registry
-        .entries
-        .prepare_insert(processor_index, count, &memory)?;
+    let processor_slots = registry.entries.prepare_insert(processor_index, count, &memory)?;
     let spatializers = audio.prepare_native_spatializers(native_count)?;
-    let processors =
-        acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(count, &memory, |index| {
-            // SAFETY: each factory comes from the validated manifest of `library`,
-            // whose callbacks obey the SDK contract, as this function's contract
-            // states.
-            Ok((ids[index], unsafe {
-                factory(&entries[index], &library, &memory)?
-            }))
-        })?;
+    let processors = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(count, &memory, |index| {
+        // SAFETY: each factory comes from the validated manifest of `library`,
+        // whose callbacks obey the SDK contract, as this function's contract
+        // states.
+        Ok((ids[index], unsafe { factory(&entries[index], &library, &memory)? }))
+    })?;
     drop(entries);
     // Publish only after every table and processor has been admitted and prepared.
     spatializers.commit(&processors);

@@ -58,8 +58,7 @@ impl NativeOutput {
 
     fn switch_device(&mut self, config: &AudioConfig) -> Result<AudioOutputFormat, String> {
         let mut restore = false;
-        if self.current_config.output_backend
-            == Some(acacia_audio_mixer::backend::AudioBackend::Asio)
+        if self.current_config.output_backend == Some(acacia_audio_mixer::backend::AudioBackend::Asio)
             && let Some(stream) = &mut self.stream._stream
         {
             restore = !stream.has_failed();
@@ -100,14 +99,11 @@ impl OutputLifetime {
         let (owner, (resources, consumer), requests) = ThreadOwner::spawn_event_service(
             "acacia-audio-output",
             move || {
-                let (output, resources) =
-                    AudioOutputStream::open(&config, diagnostics, control, clock)?;
+                let (output, resources) = AudioOutputStream::open(&config, diagnostics, control, clock)?;
                 let consumer = output.consumer.clone();
                 let session = crate::session::Session::for_clock(&resources.clock).clone();
                 if config.output_mode == AudioOutputMode::Realtime {
-                    session
-                        .ensure_platform()
-                        .map_err(|error| error.to_string())?;
+                    session.ensure_platform().map_err(|error| error.to_string())?;
                 }
                 let events = consumer.watch.events.clone();
                 let current_config = resources
@@ -132,29 +128,26 @@ impl OutputLifetime {
                 output.apply_session();
                 match request {
                     SwitchRequest::Route(reply) => {
-                        let _ = reply.send(
-                            output
-                                .stream
-                                ._stream
-                                .as_ref()
-                                .and_then(|stream| stream.route()),
-                        );
+                        let _ = reply.send(output.stream._stream.as_ref().and_then(|stream| stream.route()));
                     }
-                    SwitchRequest::Mode {
-                        mode,
-                        config,
-                        reply,
-                    } => {
+                    SwitchRequest::Mode { mode, config, reply } => {
                         let result = match mode {
-                            AudioOutputMode::Manual => output.stream.enter_manual()
+                            AudioOutputMode::Manual => output
+                                .stream
+                                .enter_manual()
                                 .map(|ready| ready.then_some(OutputModeChange { format: None })),
-                            AudioOutputMode::Realtime => output.session.ensure_platform()
+                            AudioOutputMode::Realtime => output
+                                .session
+                                .ensure_platform()
                                 .map_err(|error| error.to_string())
                                 .and_then(|()| {
                                     if output.session.suspended() {
-                                        return Err("cannot open realtime output while the audio session is suspended".into());
+                                        return Err(
+                                            "cannot open realtime output while the audio session is suspended".into()
+                                        );
                                     }
-                                    output.switch_device(&config)
+                                    output
+                                        .switch_device(&config)
                                         .map(|format| Some(OutputModeChange { format: Some(format) }))
                                 }),
                         };
@@ -167,8 +160,7 @@ impl OutputLifetime {
                             .map_err(|error| error.to_string())
                             .and_then(|()| {
                                 if output.session.suspended() {
-                                    Err("cannot switch output while the audio session is suspended"
-                                        .into())
+                                    Err("cannot switch output while the audio session is suspended".into())
                                 } else {
                                     output.switch_device(&config)
                                 }
@@ -221,11 +213,7 @@ impl OutputLifetime {
         response.recv().ok().flatten()
     }
 
-    pub fn set_mode(
-        &self,
-        mode: AudioOutputMode,
-        config: &AudioConfig,
-    ) -> Result<Option<OutputModeChange>, String> {
+    pub fn set_mode(&self, mode: AudioOutputMode, config: &AudioConfig) -> Result<Option<OutputModeChange>, String> {
         let (reply, response) = std::sync::mpsc::sync_channel(1);
         self.requests
             .send(SwitchRequest::Mode {
@@ -262,12 +250,10 @@ fn recover(
     config: &AudioConfig,
     open: impl FnMut(&AudioConfig) -> Result<AudioOutputFormat, String>,
 ) -> Result<RecoveredOutput, String> {
-    config
-        .select_output(open)
-        .map(|(format, selected, _)| RecoveredOutput {
-            format,
-            device: selected.output_device,
-        })
+    config.select_output(open).map(|(format, selected, _)| RecoveredOutput {
+        format,
+        device: selected.output_device,
+    })
 }
 
 #[cfg(test)]

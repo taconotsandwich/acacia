@@ -66,12 +66,7 @@ fn case_parameters_require_an_exact_used_placeholder() {
 fn parameter_map_ids_cannot_silently_diverge_through_mutation() {
     let mut cases: Cases = serde_json::from_str(r#"{"fixture.case":{"mode":"cold"}}"#).unwrap();
     cases.push("unconfigured.case".into());
-    assert!(
-        cases
-            .arguments(&["{cases}".into()])
-            .unwrap_err()
-            .contains("ids differ")
-    );
+    assert!(cases.arguments(&["{cases}".into()]).unwrap_err().contains("ids differ"));
     assert!(
         serde_json::to_string(&cases)
             .unwrap_err()

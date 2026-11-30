@@ -38,10 +38,7 @@ impl AudioBusBindings {
             }
         }
         for (index, binding) in self.bindings.iter().enumerate() {
-            nested_field(
-                &format!("bindings[{index}].target"),
-                binding.target.validate_bus(),
-            )?;
+            nested_field(&format!("bindings[{index}].target"), binding.target.validate_bus())?;
             let name = &binding.parameter;
             if !self.parameters.iter().any(|known| known.name == *name) {
                 return Err(AudioError::InvalidEvent(format!(

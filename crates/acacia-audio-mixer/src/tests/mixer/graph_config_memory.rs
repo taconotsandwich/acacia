@@ -45,18 +45,13 @@ fn graph_configuration_admits_impulse_identifiers_before_copying_effects() {
         buses: vec![],
         ..Default::default()
     };
-    config
-        .master
-        .effects
-        .push(DspEffectConfig::ConvolutionReverb {
-            ir: "impulse:".repeat(1024),
-            mix: 0.5,
-            gain_db: 0.0,
-        });
+    config.master.effects.push(DspEffectConfig::ConvolutionReverb {
+        ir: "impulse:".repeat(1024),
+        mix: 0.5,
+        gain_db: 0.0,
+    });
     let memory = AudioMemory::default();
-    memory
-        .set_limit(None, size_of::<DspEffectConfig>() as u64)
-        .unwrap();
+    memory.set_limit(None, size_of::<DspEffectConfig>() as u64).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
             PreparedConfig::new(&config, &memory),

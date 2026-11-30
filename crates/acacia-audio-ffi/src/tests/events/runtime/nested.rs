@@ -49,9 +49,7 @@ fn nested_ffi_ownership_and_final_markers_survive_child_cleanup() {
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     let mut h = Harness::new(8);
     h.clip("tone", 48);
-    let mut leaf = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut leaf = definition(Instrument::Single { clip: "tone".into() });
     leaf.timeline.markers.push(Marker {
         name: "final cue".into(),
         position_seconds: 0.0005,
@@ -68,10 +66,7 @@ fn nested_ffi_ownership_and_final_markers_survive_child_cleanup() {
     world.insert_resource(BeatClock::new(h.engine.clock_handle()));
     enter_world(&mut world, |_| {
         let mut id = 0;
-        assert_eq!(
-            acacia_audio_event_get_child(root.0, Out::from(&mut id)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_event_get_child(root.0, Out::from(&mut id)), StatusCode::Ok);
         assert_eq!(id, child.0);
         assert_eq!(
             acacia_audio_event_get_parent(child.0, Out::from(&mut id)),
@@ -89,14 +84,10 @@ fn nested_ffi_ownership_and_final_markers_survive_child_cleanup() {
         );
         let mut reference = [0; 4];
         // SAFETY: `reference` holds 4 writable bytes.
-        let copied =
-            unsafe { acacia_audio_event_get_asset_reference(child.0, reference.as_mut_ptr(), 4) };
+        let copied = unsafe { acacia_audio_event_get_asset_reference(child.0, reference.as_mut_ptr(), 4) };
         assert_eq!(copied, 4);
         assert_eq!(&reference, b"leaf");
-        assert_eq!(
-            acacia_audio_event_release(child.0),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_event_release(child.0), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
     h.events = world.remove_resource::<AudioEvents>().unwrap();
@@ -141,9 +132,7 @@ fn nested_ffi_ownership_and_final_markers_survive_child_cleanup() {
     assert!(
         notices[..count as usize]
             .iter()
-            .any(|notice| notice.kind == 0
-                && notice.instance == child.0
-                && notice.dsp_sample == 24)
+            .any(|notice| notice.kind == 0 && notice.instance == child.0 && notice.dsp_sample == 24)
     );
     assert!(
         notices[..count as usize]

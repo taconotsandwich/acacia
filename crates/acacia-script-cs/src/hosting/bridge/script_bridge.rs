@@ -9,10 +9,7 @@ use crate::hosting::abi::ManagedHostKind;
 use crate::hosting::runtime::{CoreClrRuntime, ScriptingError};
 
 impl CoreClrHost {
-    pub fn resolve_dispatchers(
-        &self,
-        engine_dll: &Path,
-    ) -> Result<(ScriptDispatcher, DataDispatcher), ScriptingError> {
+    pub fn resolve_dispatchers(&self, engine_dll: &Path) -> Result<(ScriptDispatcher, DataDispatcher), ScriptingError> {
         resolve_dispatchers(&self.runtime, self.host_kind, engine_dll)
     }
 }

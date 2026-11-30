@@ -4,8 +4,7 @@
 use crate::abi::AbiError;
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::command::{
-    UiCommandFindAll, UiCommandTargetValue, UiPresentationCommand, UiPresentationCommandData,
-    UiPresentationCommands,
+    UiCommandFindAll, UiCommandTargetValue, UiPresentationCommand, UiPresentationCommandData, UiPresentationCommands,
 };
 use crate::ids::{UiCommandId, UiDocumentInstanceId, UiElementId, UiPropertyId};
 use crate::message::{UiMessage, UiMessageRootKind, UiMessageWriter};

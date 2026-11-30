@@ -163,17 +163,11 @@ pub(super) fn commit_native(
 
 /// Validate one data record and build its safe host-side entry.
 pub(super) fn build_entry(record: &DataRecord) -> Result<DataTypeEntry, RegistryError> {
-    let name =
-        ScriptName::parse_data(record.name).map_err(|source| RegistryError::InvalidName {
-            raw: record.name.to_owned(),
-            source,
-        })?;
-    let fields = decode_record_fields(
-        record.fields,
-        record.field_defaults,
-        "data type",
-        name.as_str(),
-    )?;
+    let name = ScriptName::parse_data(record.name).map_err(|source| RegistryError::InvalidName {
+        raw: record.name.to_owned(),
+        source,
+    })?;
+    let fields = decode_record_fields(record.fields, record.field_defaults, "data type", name.as_str())?;
     let type_id = name.type_id();
     Ok(DataTypeEntry {
         name,

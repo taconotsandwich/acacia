@@ -4,10 +4,7 @@ use super::{
     InstallPlatform,
     bundle_id::BundleId,
     layout::{BundleLayout, NamedBundleLock, SlotLocations},
-    links::{
-        LinkSnapshot, LinkState, read_link_state, remove_link_if_target, replace_command_link,
-        restore_links,
-    },
+    links::{LinkSnapshot, LinkState, read_link_state, remove_link_if_target, replace_command_link, restore_links},
     metadata::{BundleReceipt, read_active, read_receipt, write_active_atomic},
     ownership::{transaction_token, validate_owned_payload},
 };
@@ -16,11 +13,7 @@ pub(super) struct CommandTransition {
     snapshots: Vec<LinkSnapshot>,
 }
 
-pub(super) fn activate_bundle(
-    layout: &BundleLayout,
-    id: &BundleId,
-    platform: InstallPlatform,
-) -> Result<bool, String> {
+pub(super) fn activate_bundle(layout: &BundleLayout, id: &BundleId, platform: InstallPlatform) -> Result<bool, String> {
     let _lock = NamedBundleLock::acquire(layout)?;
     layout.validate_paths()?;
     let new_slot = layout.slot(id);
@@ -50,8 +43,7 @@ pub(super) fn activate_bundle(
             Ok((slot, receipt))
         })
         .transpose()?;
-    fs::create_dir_all(&layout.bin_dir)
-        .map_err(|err| format!("create {}: {err}", layout.bin_dir.display()))?;
+    fs::create_dir_all(&layout.bin_dir).map_err(|err| format!("create {}: {err}", layout.bin_dir.display()))?;
     layout.validate_paths()?;
     let transition = preflight_transition(
         layout,
@@ -130,14 +122,8 @@ pub(super) fn apply_transition(
                 token,
                 &snapshot.state,
             )
-        } else if let Some((slot, receipt)) =
-            old.filter(|(_, receipt)| receipt.commands.contains(&snapshot.name))
-        {
-            remove_link_if_target(
-                &snapshot.path,
-                &receipt.command_target(slot, &snapshot.name)?,
-                token,
-            )
+        } else if let Some((slot, receipt)) = old.filter(|(_, receipt)| receipt.commands.contains(&snapshot.name)) {
+            remove_link_if_target(&snapshot.path, &receipt.command_target(slot, &snapshot.name)?, token)
         } else {
             Ok(())
         };
@@ -205,11 +191,7 @@ pub(super) fn apply_deactivation(
 }
 
 impl CommandTransition {
-    pub(super) fn rollback(
-        &self,
-        transaction_states: &[LinkState],
-        token: &str,
-    ) -> Result<(), String> {
+    pub(super) fn rollback(&self, transaction_states: &[LinkState], token: &str) -> Result<(), String> {
         restore_links(&self.snapshots, transaction_states, token)
     }
 
@@ -222,11 +204,8 @@ impl CommandTransition {
             .iter()
             .map(|snapshot| {
                 if new.1.commands.contains(&snapshot.name) {
-                    new.1
-                        .command_target(new.0, &snapshot.name)
-                        .map(LinkState::Symlink)
-                } else if old.is_some_and(|(_, receipt)| receipt.commands.contains(&snapshot.name))
-                {
+                    new.1.command_target(new.0, &snapshot.name).map(LinkState::Symlink)
+                } else if old.is_some_and(|(_, receipt)| receipt.commands.contains(&snapshot.name)) {
                     Ok(LinkState::Missing)
                 } else {
                     Ok(snapshot.state.clone())
@@ -236,21 +215,14 @@ impl CommandTransition {
     }
 }
 
-fn validate_active_links(
-    layout: &BundleLayout,
-    slot: &SlotLocations,
-    receipt: &BundleReceipt,
-) -> Result<(), String> {
+fn validate_active_links(layout: &BundleLayout, slot: &SlotLocations, receipt: &BundleReceipt) -> Result<(), String> {
     for name in &receipt.commands {
         let path = layout.bin_dir.join(name);
         let expected = receipt.command_target(slot, name)?;
         match read_link_state(&path)? {
             LinkState::Symlink(actual) if actual == expected => {}
             _ => {
-                return Err(format!(
-                    "active command link is inconsistent: {}",
-                    path.display()
-                ));
+                return Err(format!("active command link is inconsistent: {}", path.display()));
             }
         }
     }

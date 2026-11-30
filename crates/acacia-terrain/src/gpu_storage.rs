@@ -317,11 +317,7 @@ impl TerrainGpuStorage {
     /// Returns `true` when the buffer was (re)allocated or written
     /// this call, `false` for the no-op case. Callers can ignore
     /// the return value.
-    pub fn rebuild_slot_map(
-        &mut self,
-        gpu: &GpuDevice,
-        grid_size: UVec2,
-    ) -> Result<bool, acacia_gpu::GpuError> {
+    pub fn rebuild_slot_map(&mut self, gpu: &GpuDevice, grid_size: UVec2) -> Result<bool, acacia_gpu::GpuError> {
         let needed_entries = (grid_size.x as usize) * (grid_size.y as usize);
         let needed_bytes = needed_entries * std::mem::size_of::<u32>();
         if needed_entries == 0 {
@@ -345,8 +341,7 @@ impl TerrainGpuStorage {
             self.slot_map_buffer = Some(gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
                 label: Some("acacia.terrain.slot_map"),
                 size: needed_bytes as u64,
-                usage: acacia_gpu::api::BufferUsages::STORAGE
-                    | acacia_gpu::api::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
             })?);
             self.slot_map_grid_size = grid_size;
             self.slot_map_cpu = vec![SLOT_MAP_UNLOADED; needed_entries];
@@ -396,10 +391,7 @@ impl TerrainGpuStorage {
     ///
     /// Returns `true` when the buffer was (re)allocated this call,
     /// `false` for the no-op case.
-    pub fn ensure_hole_mask_buffer(
-        &mut self,
-        gpu: &GpuDevice,
-    ) -> Result<bool, acacia_gpu::GpuError> {
+    pub fn ensure_hole_mask_buffer(&mut self, gpu: &GpuDevice) -> Result<bool, acacia_gpu::GpuError> {
         let Some(textures) = self.textures.as_ref() else {
             return Ok(false);
         };
@@ -447,12 +439,7 @@ impl TerrainGpuStorage {
     /// `slot * words_per_slot * size_of::<u32>()`. Callers must have
     /// already invoked `ensure_hole_mask_buffer` so the GPU buffer
     /// exists; otherwise this returns `HoleMaskUploadError::NotAllocated`.
-    pub fn write_hole_mask_slot(
-        &self,
-        gpu: &GpuDevice,
-        slot: u32,
-        bits: &[u32],
-    ) -> Result<(), HoleMaskUploadError> {
+    pub fn write_hole_mask_slot(&self, gpu: &GpuDevice, slot: u32, bits: &[u32]) -> Result<(), HoleMaskUploadError> {
         let Some(textures) = self.textures.as_ref() else {
             return Err(HoleMaskUploadError::NotAllocated);
         };

@@ -1,7 +1,6 @@
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
-    Tween, TweenClip, TweenClock, TweenCompleted, TweenCycleMode, TweenSettings, TweenTarget,
-    TweenUpdatePhase, runtime,
+    Tween, TweenClip, TweenClock, TweenCompleted, TweenCycleMode, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
 use glam::Vec3;
 mod advancement;
@@ -33,20 +32,14 @@ fn mass_convergence_and_completion_events_cover_500_native_playbacks() {
     tick(&mut world, 0.5);
     for &entity in &entities {
         assert_eq!(
-            world
-                .get_component::<LocalTransform3D>(entity)
-                .unwrap()
-                .position,
+            world.get_component::<LocalTransform3D>(entity).unwrap().position,
             Vec3::splat(0.5)
         );
     }
     tick(&mut world, 0.5);
     for &entity in &entities {
         assert_eq!(
-            world
-                .get_component::<LocalTransform3D>(entity)
-                .unwrap()
-                .position,
+            world.get_component::<LocalTransform3D>(entity).unwrap().position,
             Vec3::ONE
         );
     }

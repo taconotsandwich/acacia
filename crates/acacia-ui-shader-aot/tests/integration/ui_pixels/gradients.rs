@@ -3,14 +3,7 @@ use acacia_ui_paint::{UiDrawList, UiGradientRamps, UiOverlayDrawList};
 
 use super::{CanvasMode, SIZE, assert_pixel, gallery, pixel, render_configured};
 
-fn gradient(
-    gpu: &GpuDevice,
-    kind: &str,
-    alpha: f32,
-    end_fraction: f32,
-    opacity: f32,
-    effect: &str,
-) -> Vec<u8> {
+fn gradient(gpu: &GpuDevice, kind: &str, alpha: f32, end_fraction: f32, opacity: f32, effect: &str) -> Vec<u8> {
     let end_alpha = alpha * end_fraction;
     let css = format!(
         "#gradient {{ position: absolute; left: 0; top: 0; \
@@ -49,16 +42,10 @@ fn authored(gpu: &GpuDevice, css: &str, markup: &str) -> Vec<u8> {
     let list = authored.remove_resource::<UiDrawList>().unwrap();
     let entries = authored.remove_resource::<UiOverlayDrawList>().unwrap();
     let ramps = authored.remove_resource::<UiGradientRamps>().unwrap();
-    render_configured(
-        gpu,
-        list,
-        TextureFormat::Rgba8UnormSrgb,
-        CanvasMode::Overlay,
-        |world| {
-            world.insert_resource(entries);
-            world.insert_resource(ramps);
-        },
-    )
+    render_configured(gpu, list, TextureFormat::Rgba8UnormSrgb, CanvasMode::Overlay, |world| {
+        world.insert_resource(entries);
+        world.insert_resource(ramps);
+    })
 }
 
 const RED: [u8; 4] = [255, 0, 0, 255];

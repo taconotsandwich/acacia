@@ -13,11 +13,7 @@ mod suspension;
 fn clock(sample_rate: u32) -> Arc<DspClock> {
     Arc::new(DspClock::new(sample_rate))
 }
-fn ring(
-    capacity_frames: usize,
-    channels: usize,
-    clock: &Arc<DspClock>,
-) -> (CaptureWriter, CaptureReader) {
+fn ring(capacity_frames: usize, channels: usize, clock: &Arc<DspClock>) -> (CaptureWriter, CaptureReader) {
     capture_ring(
         capacity_frames,
         channels,
@@ -27,12 +23,7 @@ fn ring(
     )
     .unwrap()
 }
-fn format(
-    device_sample_rate: u32,
-    device_channels: u16,
-    sample_rate: u32,
-    channels: u16,
-) -> AudioInputFormat {
+fn format(device_sample_rate: u32, device_channels: u16, sample_rate: u32, channels: u16) -> AudioInputFormat {
     AudioInputFormat {
         buffering: Default::default(),
         device_id: "test:mic".into(),

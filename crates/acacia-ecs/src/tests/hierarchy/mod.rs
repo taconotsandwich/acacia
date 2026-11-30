@@ -54,19 +54,14 @@ fn set_parent_reparent_updates_old() {
     let child_archetype = world.entity_meta(child).archetype_id;
     world.set_parent(child, parent_b);
 
-    let a_children = world
-        .get_component::<Children>(parent_a)
-        .map(|c| c.0.clone());
+    let a_children = world.get_component::<Children>(parent_a).map(|c| c.0.clone());
     let b_children = &world.get_component::<Children>(parent_b).unwrap().0;
 
     assert!(
         a_children.is_none_or(|kids| !kids.contains(&child)),
         "old parent should not contain child"
     );
-    assert!(
-        b_children.contains(&child),
-        "new parent should contain child"
-    );
+    assert!(b_children.contains(&child), "new parent should contain child");
 
     let child_parent = world.get_component::<Parent>(child).unwrap().0;
     assert_eq!(child_parent, parent_b);
@@ -123,10 +118,7 @@ fn set_parent_rejects_ancestor_cycle_before_mutation() {
     world.set_parent(middle, root);
     world.set_parent(leaf, middle);
 
-    assert_eq!(
-        world.validate_parent_assignment(root, leaf),
-        Err(SetParentError::Cycle)
-    );
+    assert_eq!(world.validate_parent_assignment(root, leaf), Err(SetParentError::Cycle));
     let panic = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
         world.set_parent(root, leaf);
     }));
@@ -135,18 +127,8 @@ fn set_parent_rejects_ancestor_cycle_before_mutation() {
     assert!(world.get_component::<Parent>(root).is_none());
     assert_eq!(world.get_component::<Parent>(middle).unwrap().0, root);
     assert_eq!(world.get_component::<Parent>(leaf).unwrap().0, middle);
-    assert_eq!(
-        world.get_component::<Children>(root).unwrap().0.as_slice(),
-        &[middle]
-    );
-    assert_eq!(
-        world
-            .get_component::<Children>(middle)
-            .unwrap()
-            .0
-            .as_slice(),
-        &[leaf]
-    );
+    assert_eq!(world.get_component::<Children>(root).unwrap().0.as_slice(), &[middle]);
+    assert_eq!(world.get_component::<Children>(middle).unwrap().0.as_slice(), &[leaf]);
     assert!(world.get_component::<Children>(leaf).is_none());
 }
 
@@ -335,17 +317,12 @@ fn despawn_recursive_updates_grandparent() {
 
     world.despawn_recursive(parent);
 
-    assert!(
-        world.is_alive(grandparent),
-        "grandparent should still be alive"
-    );
+    assert!(world.is_alive(grandparent), "grandparent should still be alive");
     assert!(!world.is_alive(parent), "parent should be dead");
     assert!(!world.is_alive(child), "child should be dead");
 
     // grandparent's Children should be empty or the component should be removed.
-    let grandparent_children = world
-        .get_component::<Children>(grandparent)
-        .map(|c| c.0.clone());
+    let grandparent_children = world.get_component::<Children>(grandparent).map(|c| c.0.clone());
     assert!(
         grandparent_children.is_none_or(|kids| kids.is_empty()),
         "grandparent should have no remaining children"
@@ -386,11 +363,7 @@ fn children_beyond_inline_capacity() {
 
     // Children should all still be present after the archetype move.
     let kids = world.get_component::<Children>(parent).unwrap().0.clone();
-    assert_eq!(
-        kids.len(),
-        10,
-        "should have 10 children after archetype move"
-    );
+    assert_eq!(kids.len(), 10, "should have 10 children after archetype move");
     for expected in &expected_children {
         assert!(
             kids.contains(expected),

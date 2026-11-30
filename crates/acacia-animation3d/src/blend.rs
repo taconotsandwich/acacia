@@ -21,11 +21,7 @@ fn lerp_bone_transform(a: &BoneTransform, b: &BoneTransform, t: f32) -> BoneTran
 /// Alpha is clamped to `[0, 1]`.
 pub fn lerp_blend(a: &PoseBuffer, b: &PoseBuffer, alpha: f32, out: &mut PoseBuffer) {
     let alpha = alpha.clamp(0.0, 1.0);
-    let len = a
-        .transforms
-        .len()
-        .min(b.transforms.len())
-        .min(out.transforms.len());
+    let len = a.transforms.len().min(b.transforms.len()).min(out.transforms.len());
     for i in 0..len {
         out.transforms[i] = lerp_bone_transform(&a.transforms[i], &b.transforms[i], alpha);
     }
@@ -38,13 +34,7 @@ pub fn lerp_blend(a: &PoseBuffer, b: &PoseBuffer, alpha: f32, out: &mut PoseBuff
 /// result[i].rotation    = base[i].rotation * slerp(IDENTITY, additive[i].rotation * rest[i].rotation.conjugate(), alpha)
 /// result[i].scale       = base[i].scale + alpha * (additive[i].scale - rest[i].scale)
 /// ```
-pub fn additive_blend(
-    base: &PoseBuffer,
-    additive: &PoseBuffer,
-    rest: &PoseBuffer,
-    alpha: f32,
-    out: &mut PoseBuffer,
-) {
+pub fn additive_blend(base: &PoseBuffer, additive: &PoseBuffer, rest: &PoseBuffer, alpha: f32, out: &mut PoseBuffer) {
     let len = base
         .transforms
         .len()
@@ -68,13 +58,7 @@ pub fn additive_blend(
 }
 
 /// Masked blend: `result[i] = lerp(a[i], b[i], mask.weights[i] * alpha)`.
-pub fn masked_blend(
-    a: &PoseBuffer,
-    b: &PoseBuffer,
-    mask: &BoneMask,
-    alpha: f32,
-    out: &mut PoseBuffer,
-) {
+pub fn masked_blend(a: &PoseBuffer, b: &PoseBuffer, mask: &BoneMask, alpha: f32, out: &mut PoseBuffer) {
     let len = a
         .transforms
         .len()
@@ -88,13 +72,7 @@ pub fn masked_blend(
 }
 
 /// Layer blend: identical to [`masked_blend`] but semantically for overlay layers.
-pub fn layer_blend(
-    base: &PoseBuffer,
-    overlay: &PoseBuffer,
-    mask: &BoneMask,
-    alpha: f32,
-    out: &mut PoseBuffer,
-) {
+pub fn layer_blend(base: &PoseBuffer, overlay: &PoseBuffer, mask: &BoneMask, alpha: f32, out: &mut PoseBuffer) {
     masked_blend(base, overlay, mask, alpha, out);
 }
 

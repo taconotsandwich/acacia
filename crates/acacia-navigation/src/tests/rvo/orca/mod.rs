@@ -78,8 +78,5 @@ fn obstacle_half_plane_from_segment_constrains_velocity_along_normal() {
     );
     // The current velocity is on the infeasible side: `n . (v - p) < 0`.
     let side = plane.normal.dot(self_velocity - plane.point);
-    assert!(
-        side < -1e-3,
-        "current velocity should be infeasible, got side {side}"
-    );
+    assert!(side < -1e-3, "current velocity should be infeasible, got side {side}");
 }

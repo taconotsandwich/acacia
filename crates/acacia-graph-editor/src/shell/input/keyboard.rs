@@ -66,8 +66,7 @@ impl Graph {
         let command = key.modifiers.control || key.modifiers.meta;
         match key.control_path.as_str() {
             "Keyboard/Delete" | "Keyboard/Backspace" if !command => {
-                let result = session
-                    .command(|session| session.graphs_mut().delete_selected_graph_elements().0)?;
+                let result = session.command(|session| session.graphs_mut().delete_selected_graph_elements().0)?;
                 // Slint drops this result (`graph_actions.rs` 107-118), so a
                 // Delete with nothing selected says nothing.
                 if result.status == EditorCommandStatus::NoOp {
@@ -93,9 +92,7 @@ impl Graph {
             })?),
             "Keyboard/Escape" => {
                 self.input.cancel_capture();
-                session.with_services(|services| {
-                    services.domain::<GraphSurfaceState>().clear_pending_port()
-                });
+                session.with_services(|services| services.domain::<GraphSurfaceState>().clear_pending_port());
                 Some(Ok(()))
             }
             _ => None,

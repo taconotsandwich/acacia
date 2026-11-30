@@ -94,10 +94,7 @@ fn action_value_as_vec2() {
 fn custom_value_type_id_matches_xxh64_prefix_contract() {
     let expected = xxhash_rust::xxh64::xxh64(b"Acacia.InputValueType:HandJoint", 0);
     assert_eq!(custom_value_type_id("HandJoint"), expected);
-    assert_eq!(
-        ActionValueType::Custom("HandJoint".to_string()).type_id(),
-        expected
-    );
+    assert_eq!(ActionValueType::Custom("HandJoint".to_string()).type_id(), expected);
 }
 
 #[test]
@@ -107,10 +104,7 @@ fn custom_value_schema_hash_includes_name_and_fields() {
         0,
     );
     assert_eq!(
-        custom_value_schema_hash(
-            "HandJoint",
-            [("Position", "Vector3"), ("Rotation", "Quaternion")]
-        ),
+        custom_value_schema_hash("HandJoint", [("Position", "Vector3"), ("Rotation", "Quaternion")]),
         expected
     );
 }

@@ -12,23 +12,13 @@ use super::probe::Frame;
 use super::scene::{Config, LitScene, configs, shader_library};
 
 fn check_filter(config: Config, clear: &Frame, shadowed: &Frame) {
-    assert_eq!(
-        (clear.width, clear.height),
-        (shadowed.width, shadowed.height)
-    );
-    for (x, y) in [
-        (clear.width / 2, clear.height / 2),
-        (clear.width / 4, clear.height / 4),
-    ] {
+    assert_eq!((clear.width, clear.height), (shadowed.width, shadowed.height));
+    for (x, y) in [(clear.width / 2, clear.height / 2), (clear.width / 4, clear.height / 4)] {
         let lit = clear.pixel(x, y) / clear.pre_exposure;
         let dark = shadowed.pixel(x, y) / shadowed.pre_exposure;
         assert!(lit.is_finite() && dark.is_finite(), "{config}: finite HDR");
         assert_eq!(clear.rgba(x, y).w, 1.0, "{config}: lit foreground coverage");
-        assert_eq!(
-            shadowed.rgba(x, y).w,
-            1.0,
-            "{config}: shadowed foreground coverage"
-        );
+        assert_eq!(shadowed.rgba(x, y).w, 1.0, "{config}: shadowed foreground coverage");
         assert!(
             lit.y > 10.0 && lit.z > 1.0,
             "{config}: positive sun/local light {lit:?}"
@@ -47,18 +37,11 @@ fn check_filter(config: Config, clear: &Frame, shadowed: &Frame) {
 
 #[track_caller]
 fn check_recovery(config: Config, clear: &Frame, recovered: &Frame, stage: &str) {
-    for (x, y) in [
-        (clear.width / 2, clear.height / 2),
-        (clear.width / 4, clear.height / 4),
-    ] {
+    for (x, y) in [(clear.width / 2, clear.height / 2), (clear.width / 4, clear.height / 4)] {
         let expected = clear.pixel(x, y) / clear.pre_exposure;
         let actual = recovered.pixel(x, y) / recovered.pre_exposure;
         assert!(actual.is_finite(), "{config}: {stage}: finite recovery HDR");
-        assert_eq!(
-            recovered.rgba(x, y).w,
-            1.0,
-            "{config}: {stage}: foreground coverage"
-        );
+        assert_eq!(recovered.rgba(x, y).w, 1.0, "{config}: {stage}: foreground coverage");
         assert!(
             actual.y > 10.0 && actual.z > 1.0,
             "{config}: {stage}: actual sun/local foreground required: {actual:?}"
@@ -78,10 +61,7 @@ fn qualify(gpu: &GpuDevice) {
     for config in configs() {
         let mut scene = LitScene::new(gpu, &shaders, config);
         scene.install_environment();
-        scene.orient_receiver(
-            Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
-            u32::MAX,
-        );
+        scene.orient_receiver(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2), u32::MAX);
         scene.paint(PbrMaterial {
             base_color: [0.8, 0.8, 0.8, 1.0],
             roughness: 1.0,
@@ -275,10 +255,7 @@ fn qualify(gpu: &GpuDevice) {
             .resource::<acacia_render::FrameTarget>()
             .render_result()
             .expect("disabled shared cloud producer remains a neutral successful output");
-        for (x, y) in [
-            (clear.width / 2, clear.height / 2),
-            (clear.width / 4, clear.height / 4),
-        ] {
+        for (x, y) in [(clear.width / 2, clear.height / 2), (clear.width / 4, clear.height / 4)] {
             let actual = no_producer.pixel(x, y) / no_producer.pre_exposure;
             let expected = clear.pixel(x, y) / clear.pre_exposure;
             assert!(

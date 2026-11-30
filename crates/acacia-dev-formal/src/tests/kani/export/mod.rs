@@ -103,7 +103,6 @@ fn allocator_assertions_cannot_replace_harness_invariants() {
     report["verification_results"]["results"][0]["checks"][0]["function"] = json!("malloc");
     assert!(check(&report).is_err());
     let mut report = passing();
-    report["verification_results"]["results"][0]["checks"][0]["description"] =
-        json!("index out of bounds");
+    report["verification_results"]["results"][0]["checks"][0]["description"] = json!("index out of bounds");
     assert!(check(&report).is_err());
 }

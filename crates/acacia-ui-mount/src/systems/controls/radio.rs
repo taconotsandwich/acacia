@@ -64,8 +64,7 @@ fn collect(view: MountedDom<'_>, node: u32, name: Option<&str>, out: &mut Vec<u3
 pub fn initialize(state: &mut MountedUiInstance) {
     let mut visited = vec![false; state.view().len()];
     for radio in 0..state.view().len() as u32 {
-        if visited[radio as usize] || control_kind(state.view(), radio) != Some(ControlKind::Radio)
-        {
+        if visited[radio as usize] || control_kind(state.view(), radio) != Some(ControlKind::Radio) {
             continue;
         }
         let group = members(state.view(), radio);

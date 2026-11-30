@@ -8,10 +8,7 @@ use crate::value;
 /// `language` holds `len` readable UTF-8 bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_delivery_set_language(
-    language: *const u8,
-    len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_delivery_set_language(language: *const u8, len: i32) -> StatusCode {
     // SAFETY: the caller passes `language` as readable for `len` bytes, as
     // this export's contract states.
     let language = match value::name("language", unsafe { abi::utf8(language, len) }) {

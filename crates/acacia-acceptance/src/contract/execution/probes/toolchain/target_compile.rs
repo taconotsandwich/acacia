@@ -7,13 +7,8 @@ use std::{
     time::Duration,
 };
 
-use super::{
-    ANDROID_RUST_TARGET, ProbeCommandOutput, ProbeIssue, ProbeSystem, WEB_RUST_TARGET,
-    command_detail,
-};
-use crate::{
-    bounded_file::read_bounded_nofollow_regular_file, bounded_wasm::validate_bounded_core_wasm,
-};
+use super::{ANDROID_RUST_TARGET, ProbeCommandOutput, ProbeIssue, ProbeSystem, WEB_RUST_TARGET, command_detail};
+use crate::{bounded_file::read_bounded_nofollow_regular_file, bounded_wasm::validate_bounded_core_wasm};
 
 const TARGET_PROBE_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_TARGET_ARTIFACT_BYTES: u64 = 32 * 1024 * 1024;
@@ -26,13 +21,8 @@ pub(in crate::contract::execution::probes) struct RustTargetCompileOutput {
     pub(super) artifact: Vec<u8>,
 }
 
-pub(super) fn compile_host_rust_target(
-    rustc: &Path,
-    target: &str,
-) -> io::Result<RustTargetCompileOutput> {
-    let workspace = tempfile::Builder::new()
-        .prefix("acacia-rust-target-probe-")
-        .tempdir()?;
+pub(super) fn compile_host_rust_target(rustc: &Path, target: &str) -> io::Result<RustTargetCompileOutput> {
+    let workspace = tempfile::Builder::new().prefix("acacia-rust-target-probe-").tempdir()?;
     let (source, artifact, arguments) = compile_inputs(workspace.path(), target)?;
     fs::write(&source, source_text(target)?)?;
 
@@ -151,9 +141,7 @@ fn compile_inputs(workspace: &Path, target: &str) -> io::Result<(PathBuf, PathBu
 fn source_text(target: &str) -> io::Result<&'static str> {
     match target {
         WEB_RUST_TARGET => Ok("fn main() { std::hint::black_box(0_u8); }\n"),
-        ANDROID_RUST_TARGET => {
-            Ok("pub fn acacia_target_probe() -> usize { std::mem::size_of::<usize>() }\n")
-        }
+        ANDROID_RUST_TARGET => Ok("pub fn acacia_target_probe() -> usize { std::mem::size_of::<usize>() }\n"),
         _ => Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             format!("unsupported Rust target probe `{target}`"),
@@ -162,12 +150,8 @@ fn source_text(target: &str) -> io::Result<&'static str> {
 }
 
 fn read_bounded_regular_file(path: &Path) -> io::Result<Vec<u8>> {
-    let bytes = read_bounded_nofollow_regular_file(
-        path,
-        "Rust target probe artifact",
-        MAX_TARGET_ARTIFACT_BYTES,
-        None,
-    )?;
+    let bytes =
+        read_bounded_nofollow_regular_file(path, "Rust target probe artifact", MAX_TARGET_ARTIFACT_BYTES, None)?;
     if bytes.is_empty() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,

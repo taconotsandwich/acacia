@@ -20,10 +20,7 @@ fn noisy_time_cannot_fail_associated_counters_or_hide_independent_regressions() 
         values: vec![100.0; 5],
         ..measurement()
     };
-    store_run(
-        home,
-        vec![time.clone(), counter.clone(), independent.clone()],
-    );
+    store_run(home, vec![time.clone(), counter.clone(), independent.clone()]);
     let path = home.join("runs/core.json");
     let mut baseline: Run = read(&path).unwrap();
     baseline
@@ -53,8 +50,7 @@ fn noisy_time_cannot_fail_associated_counters_or_hide_independent_regressions() 
         "quiet",
     );
     let mut run: Run = read(&path).unwrap();
-    run.sample_targets
-        .insert(independent.id.clone(), "independent".into());
+    run.sample_targets.insert(independent.id.clone(), "independent".into());
     write(&path, &run).unwrap();
     assert!(
         compare_all(home, "core", "source-inputs", "quiet", None)
@@ -125,17 +121,9 @@ fn failed_or_out_of_bounds_references_are_inconclusive_and_named_as_references()
                     ..measurement()
                 };
                 store_run(home, vec![sample.clone()]);
-                compare_all(
-                    home,
-                    "core",
-                    "source-inputs",
-                    "reviewed",
-                    Some("Accepted fixed work"),
-                )
-                .unwrap();
+                compare_all(home, "core", "source-inputs", "reviewed", Some("Accepted fixed work")).unwrap();
                 let reference = Sample {
-                    failed: workload_failed
-                        .then(|| "reference workload exited unsuccessfully".into()),
+                    failed: workload_failed.then(|| "reference workload exited unsuccessfully".into()),
                     absolute_limit: (!workload_failed).then_some(50.0),
                     ..sample.clone()
                 };
@@ -149,23 +137,11 @@ fn failed_or_out_of_bounds_references_are_inconclusive_and_named_as_references()
                 run.artifact.fingerprint.insert("os".into(), "linux".into());
                 let baseline_path = baseline_path(home, "core", "reviewed");
                 let mut baseline: Baseline = read(&baseline_path).unwrap();
-                baseline
-                    .run
-                    .artifact
-                    .fingerprint
-                    .insert("os".into(), "linux".into());
+                baseline.run.artifact.fingerprint.insert("os".into(), "linux".into());
                 write(&path, &run).unwrap();
                 write(&baseline_path, &baseline).unwrap();
                 assert!(
-                    super::super::compare_run(
-                        home,
-                        "core",
-                        "source-inputs",
-                        "reviewed",
-                        None,
-                        gate
-                    )
-                    .unwrap(),
+                    super::super::compare_run(home, "core", "source-inputs", "reviewed", None, gate).unwrap(),
                     "gate={gate:?}, metric={metric}, workload_failed={workload_failed}"
                 );
                 assert!(matches!(
@@ -214,10 +190,7 @@ fn a_missing_baseline_does_not_make_a_failed_reference_a_candidate_failure() {
             }],
             "missing",
         );
-        assert!(
-            super::super::compare_run(home, "core", "source-inputs", "missing", None, gate)
-                .unwrap()
-        );
+        assert!(super::super::compare_run(home, "core", "source-inputs", "missing", None, gate).unwrap());
     }
 }
 

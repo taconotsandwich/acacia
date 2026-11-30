@@ -34,10 +34,7 @@ fn component(key: &str, fields: &[(&str, Binary)]) -> (String, Binary) {
     let key = DescriptorKey::new(key).unwrap();
     let mut encoded = Table::new();
     for (field, value) in fields {
-        encoded.insert(
-            FieldId::from_component_field(&key, field).to_string(),
-            value.clone(),
-        );
+        encoded.insert(FieldId::from_component_field(&key, field).to_string(), value.clone());
     }
     let mut payload = Table::new();
     payload.insert(
@@ -64,14 +61,8 @@ fn write_world(project: &Path, imported: &Imported, sprite_clip: AssetId) -> (Uu
                 ("LodLevel", Binary::Integer(0)),
             ],
         ),
-        component(
-            "acacia.animation.PoseOutput",
-            &[("BoneCount", Binary::Integer(2))],
-        ),
-        component(
-            "acacia.animation.SkinningData",
-            &[("BoneCount", Binary::Integer(2))],
-        ),
+        component("acacia.animation.PoseOutput", &[("BoneCount", Binary::Integer(2))]),
+        component("acacia.animation.SkinningData", &[("BoneCount", Binary::Integer(2))]),
     ]
     .into_iter()
     .collect();
@@ -124,11 +115,7 @@ fn imported_sprite_clip(session: &mut EditorSession, project: &Path) -> AssetId 
         .snapshot()
         .assets
         .iter()
-        .find(|asset| {
-            asset
-                .path
-                .starts_with(&format!("{SPRITE_SHEET_PATH}#sprite"))
-        })
+        .find(|asset| asset.path.starts_with(&format!("{SPRITE_SHEET_PATH}#sprite")))
         .unwrap_or_else(|| panic!("the sheet made no sprite"))
         .path
         .clone();
@@ -171,24 +158,15 @@ fn a_compiled_child_answers_the_inspector_and_its_rows_lead_to_what_was_authored
         let opened = session.open_world(WORLD_PATH);
         assert!(opened.is_success(), "{opened:?}");
         session
-            .install_play_backend(
-                IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT).unwrap(),
-            )
+            .install_play_backend(IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT).unwrap())
             .unwrap();
         session.enter_play_mode().unwrap();
         session.pause_play_mode().unwrap();
         (imported, sprite_clip)
     };
-    let routes = |route: &str, arguments: Value| {
-        routed(route, arguments, &mut services.session().borrow_mut())
-    };
+    let routes = |route: &str, arguments: Value| routed(route, arguments, &mut services.session().borrow_mut());
     let selection = || {
-        let snapshot = services
-            .session()
-            .borrow()
-            .graphs()
-            .graph_snapshot()
-            .unwrap();
+        let snapshot = services.session().borrow().graphs().graph_snapshot().unwrap();
         snapshot.view.selection
     };
     let selected_asset = || services.session().borrow().snapshot().selected_asset_id;
@@ -196,49 +174,29 @@ fn a_compiled_child_answers_the_inspector_and_its_rows_lead_to_what_was_authored
     // The child loads what its world names as frames run.
     let mut inspection = AnimationInspection::default();
     let deadline = Instant::now() + CHILD_TIMEOUT;
-    while inspection
-        .pose_graph()
-        .iter()
-        .all(|row| !row.text.contains("node "))
-        || inspection.playback().is_empty()
-    {
+    while inspection.pose_graph().iter().all(|row| !row.text.contains("node ")) || inspection.playback().is_empty() {
         assert!(
             Instant::now() < deadline,
             "the child never answered: {} {} {:?}",
             inspection.status(),
             inspection.notice(),
-            inspection
-                .pose_graph()
-                .iter()
-                .map(|row| &row.text)
-                .collect::<Vec<_>>()
+            inspection.pose_graph().iter().map(|row| &row.text).collect::<Vec<_>>()
         );
         services.session().borrow_mut().step_play_mode(1).unwrap();
         inspection.refresh(&routes).unwrap();
     }
-    assert!(
-        inspection.status().starts_with("Playing"),
-        "{}",
-        inspection.status()
-    );
+    assert!(inspection.status().starts_with("Playing"), "{}", inspection.status());
     assert_eq!(inspection.notice(), "");
     assert!(inspection.preview_states().is_empty());
 
     // A sprite's Playback row and its start, an animator's Blending and Pose graph rows.
     let sprite = row(inspection.playback(), &short(sprite_clip)).clone();
-    assert_eq!(
-        sprite.target(),
-        Some(AnimationEntryTarget::Asset(sprite_clip))
-    );
+    assert_eq!(sprite.target(), Some(AnimationEntryTarget::Asset(sprite_clip)));
     row(
         inspection.history(),
         &format!("started handle 0, owner 0, {}", short(sprite_clip)),
     );
-    let blended = row(
-        inspection.blending(),
-        &format!("clip {}", short(imported.clip)),
-    )
-    .clone();
+    let blended = row(inspection.blending(), &format!("clip {}", short(imported.clip))).clone();
     assert!(blended.text.contains("weight 1.00"), "{}", blended.text);
     row(inspection.pose_graph(), ": Idle at");
     row(inspection.pose_graph(), "speed 1.00, LOD 0");
@@ -247,39 +205,23 @@ fn a_compiled_child_answers_the_inspector_and_its_rows_lead_to_what_was_authored
     let node = row(inspection.pose_graph(), "node ").clone();
     assert_eq!(inspection.select(&node, &routes), Ok(EntrySelection::Shown));
     assert_eq!(selection(), BTreeSet::from([imported.node_of(&node)]));
-    assert_eq!(
-        graph_of(&services.session().borrow()).id,
-        imported.authored.graph.id
-    );
-    assert_eq!(
-        inspection.select(&sprite, &routes),
-        Ok(EntrySelection::Shown)
-    );
+    assert_eq!(graph_of(&services.session().borrow()).id, imported.authored.graph.id);
+    assert_eq!(inspection.select(&sprite, &routes), Ok(EntrySelection::Shown));
     assert_eq!(selected_asset(), sprite_clip.to_string());
-    assert_eq!(
-        inspection.select(&blended, &routes),
-        Ok(EntrySelection::Shown)
-    );
+    assert_eq!(inspection.select(&blended, &routes), Ok(EntrySelection::Shown));
     assert_eq!(selected_asset(), imported.clip.to_string());
     assert_eq!(inspection.select(&node, &routes), Ok(EntrySelection::Shown));
     assert_eq!(selection(), BTreeSet::from([imported.node_of(&node)]));
 
     // Editing the authored graph leaves the running revision behind: its node is refused, and
     // the asset row still leads to its asset.
-    let (edited, _) = services
-        .session()
-        .borrow_mut()
-        .graphs_mut()
-        .set_graph_node_property(
-            imported.authored.jump,
-            key(Keys::PROPERTY_CLIP),
-            Some(asset_value(imported.skeleton)),
-        );
-    assert!(edited.is_success(), "{edited:?}");
-    assert_eq!(
-        inspection.select(&node, &routes),
-        Ok(EntrySelection::OldRevision)
+    let (edited, _) = services.session().borrow_mut().graphs_mut().set_graph_node_property(
+        imported.authored.jump,
+        key(Keys::PROPERTY_CLIP),
+        Some(asset_value(imported.skeleton)),
     );
+    assert!(edited.is_success(), "{edited:?}");
+    assert_eq!(inspection.select(&node, &routes), Ok(EntrySelection::OldRevision));
     assert_eq!(
         inspection.notice(),
         "This entry is from an older revision of its graph. Run it again to see the current one."
@@ -287,25 +229,15 @@ fn a_compiled_child_answers_the_inspector_and_its_rows_lead_to_what_was_authored
 
     // A preview waits for the game to end, and the window says so.
     inspection.open_preview(&routes).unwrap();
-    assert!(
-        inspection.status().starts_with("Playing"),
-        "{}",
-        inspection.status()
-    );
+    assert!(inspection.status().starts_with("Playing"), "{}", inspection.status());
     assert_eq!(inspection.notice(), "a preview cannot open while Play runs");
 
-    assert_eq!(
-        inspection.select(&sprite, &routes),
-        Ok(EntrySelection::Shown)
-    );
+    assert_eq!(inspection.select(&sprite, &routes), Ok(EntrySelection::Shown));
 
     // What a game showed ends with it.
     let exited = services.session().borrow_mut().exit_play_mode().unwrap();
     assert!(exited.is_success(), "{exited:?}");
-    assert_eq!(
-        inspection.select(&sprite, &routes),
-        Ok(EntrySelection::OldSession)
-    );
+    assert_eq!(inspection.select(&sprite, &routes), Ok(EntrySelection::OldSession));
     inspection.refresh(&routes).unwrap();
     assert_eq!(inspection.status(), NOTHING);
     assert_eq!(inspection.notice(), "");

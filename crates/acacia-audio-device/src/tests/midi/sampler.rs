@@ -6,9 +6,9 @@ use acacia_audio_midi::bank::MidiSampleBank;
 use acacia_audio_midi::file::MidiFileTimeline;
 use acacia_audio_midi::sampler::SamplerInternal;
 use acacia_audio_midi::{
-    bank::MidiArticulation, bank::MidiBankOptions, bank::MidiEnvelope, bank::MidiInstrument,
-    bank::MidiKeyRange, bank::MidiRegion, bank::MidiSampleLoop, bank::MidiSampleOptions,
-    file::MidiFile, file::MidiFileOptions, sampler::MidiSamplerOptions, sampler::Sampler,
+    bank::MidiArticulation, bank::MidiBankOptions, bank::MidiEnvelope, bank::MidiInstrument, bank::MidiKeyRange,
+    bank::MidiRegion, bank::MidiSampleLoop, bank::MidiSampleOptions, file::MidiFile, file::MidiFileOptions,
+    sampler::MidiSamplerOptions, sampler::Sampler,
 };
 
 #[path = "sampler_acceptance.rs"]
@@ -116,18 +116,12 @@ fn envelope_attack_is_linear_decay_and_release_are_decibels() {
         close(value.sample(0, 1.0)[0], frame as f32 / 10.0);
     }
     for frame in 1..=10 {
-        close(
-            value.sample(0, 1.0)[0],
-            10.0_f32.powf(-4.8 * frame as f32 / 20.0),
-        );
+        close(value.sample(0, 1.0)[0], 10.0_f32.powf(-4.8 * frame as f32 / 20.0));
     }
     close(value.sample(0, 1.0)[0], 10.0_f32.powf(-2.4));
     value.message(&[0x80, 60, 0]);
     for frame in 0..10 {
-        close(
-            value.sample(0, 1.0)[0],
-            10.0_f32.powf(-2.4 - 4.8 * frame as f32 / 20.0),
-        );
+        close(value.sample(0, 1.0)[0], 10.0_f32.powf(-2.4 - 4.8 * frame as f32 / 20.0));
     }
     close(value.sample(0, 1.0)[0], 0.0);
     assert_eq!(value.engine.active(), 0);
@@ -210,10 +204,7 @@ fn volume_expression_velocity_pan_and_signed_lfo_gain_match_signal_levels() {
     close(output[1], (64.0_f32 / 127.0).powi(2));
     value.message(&[0xb0, 10, 64]);
     let output = value.sample(0, 1.0);
-    close(
-        output[0].powi(2) + output[1].powi(2),
-        (64.0_f32 / 127.0).powi(4),
-    );
+    close(output[0].powi(2) + output[1].powi(2), (64.0_f32 / 127.0).powi(4));
 
     let mut value = sampler(MidiArticulation {
         lfo_hz: 25.0,
@@ -251,11 +242,7 @@ fn midi_file_notes_and_escaped_packets_render_on_exact_frames_and_loop_without_s
     for frame in 0..60 {
         close(
             value.sample(0, 1.0)[0],
-            if (10..20).contains(&(frame % 30)) {
-                1.0
-            } else {
-                0.0
-            },
+            if (10..20).contains(&(frame % 30)) { 1.0 } else { 0.0 },
         );
     }
     value.set_looping(false).unwrap();
@@ -266,8 +253,8 @@ fn midi_file_notes_and_escaped_packets_render_on_exact_frames_and_loop_without_s
 
     let escaped = timeline(
         &[
-            0, 0xf7, 6, 0xb0, 7, 127, 0xb0, 10, 0, 10, 0xf7, 3, 0x90, 60, 127, 10, 0xf7, 3, 0x80,
-            60, 0, 10, 0xff, 0x2f, 0,
+            0, 0xf7, 6, 0xb0, 7, 127, 0xb0, 10, 0, 10, 0xf7, 3, 0x90, 60, 127, 10, 0xf7, 3, 0x80, 60, 0, 10, 0xff,
+            0x2f, 0,
         ],
         100,
     );

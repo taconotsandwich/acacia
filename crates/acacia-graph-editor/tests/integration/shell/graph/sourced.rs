@@ -4,9 +4,9 @@
 
 use acacia_editor::dock::controller::DockWindow;
 use acacia_graph::{
-    ConnectionDecision, DynamicPortPolicy, GraphAssetValue, GraphCapabilities, GraphChoice,
-    GraphDiagnostic, GraphDocument, GraphSchema, GraphValue, NodeCapabilities, NodeKindDescriptor,
-    PropertyChoiceSource, PropertyDescriptor, descriptor,
+    ConnectionDecision, DynamicPortPolicy, GraphAssetValue, GraphCapabilities, GraphChoice, GraphDiagnostic,
+    GraphDocument, GraphSchema, GraphValue, NodeCapabilities, NodeKindDescriptor, PropertyChoiceSource,
+    PropertyDescriptor, descriptor,
 };
 use acacia_graph_editor::graph_surface::GraphSurfaceState;
 use acacia_graph_editor::session::GraphEditing;
@@ -37,11 +37,7 @@ impl GraphSchemaHooks for OffersWhatItReads {
         Ok(vec![ConnectionDecision::Allowed; proposals.len()])
     }
 
-    fn validate(
-        &self,
-        _domain: &str,
-        _graph: &GraphDocument,
-    ) -> Result<Vec<GraphDiagnostic>, String> {
+    fn validate(&self, _domain: &str, _graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String> {
         Ok(Vec::new())
     }
 
@@ -136,16 +132,8 @@ fn fixture() -> (
 ) {
     let (temp, mut app, thread, entity, source) = project_fixture();
     let folder = source.parent().unwrap();
-    std::fs::write(
-        folder.join("walk.acaciadata"),
-        format!("type = \"{CLIP_TYPE}\"\n"),
-    )
-    .unwrap();
-    std::fs::write(
-        folder.join("sound.acaciadata"),
-        "type = \"acacia.test.sound\"\n",
-    )
-    .unwrap();
+    std::fs::write(folder.join("walk.acaciadata"), format!("type = \"{CLIP_TYPE}\"\n")).unwrap();
+    std::fs::write(folder.join("sound.acaciadata"), "type = \"acacia.test.sound\"\n").unwrap();
     for path in [WALK, SOUND] {
         thread
             .handle()
@@ -178,13 +166,7 @@ fn asset_at(thread: &SessionThread, path: &str) -> String {
 }
 
 fn shown(app: &App, entity: acacia_core::Entity, row: &str, id: &str) -> bool {
-    let element = item(
-        app,
-        entity,
-        "graph-items",
-        &format!("property:{SOURCE}:{row}"),
-        id,
-    );
+    let element = item(app, entity, "graph-items", &format!("property:{SOURCE}:{row}"), id);
     let store = app.world.resource::<UiDocumentStore>();
     acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), element).unwrap()
 }
@@ -255,11 +237,7 @@ fn a_sourced_field_is_typed_until_a_reference_is_picked_then_chooses_from_that_a
     click_at(&mut app, point);
     let menu = thread
         .handle()
-        .with_services(|services| {
-            services
-                .domain::<GraphSurfaceState>()
-                .menu_view(&DockWindow::Main)
-        })
+        .with_services(|services| services.domain::<GraphSurfaceState>().menu_view(&DockWindow::Main))
         .unwrap();
     assert!(menu.enum_open);
     let options: Vec<_> = menu
@@ -269,20 +247,11 @@ fn a_sourced_field_is_typed_until_a_reference_is_picked_then_chooses_from_that_a
         .collect();
     assert_eq!(options, [("walk.first", "walk first")]);
 
-    let element = item(
-        &app,
-        entity,
-        "graph-enum-popup",
-        "walk.first",
-        "graph-enum-option",
-    );
+    let element = item(&app, entity, "graph-enum-popup", "walk.first", "graph-enum-option");
     let point = center(&app, entity, element);
     click_at(&mut app, point);
     run_until_idle(&mut app);
-    assert_eq!(
-        name_value(&thread),
-        Some(GraphValue::String("walk.first".to_string()))
-    );
+    assert_eq!(name_value(&thread), Some(GraphValue::String("walk.first".to_string())));
     let chosen = std::fs::read_to_string(&source).unwrap();
     assert!(chosen.contains("walk.first"), "{chosen}");
 

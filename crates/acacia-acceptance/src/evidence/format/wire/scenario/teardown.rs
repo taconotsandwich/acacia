@@ -126,9 +126,7 @@ impl WireTeardown {
                     "remove-workspace",
                 ];
                 if phases.iter().map(|phase| phase.phase.as_str()).ne(expected) {
-                    return Err(
-                        "teardown phases are missing, duplicated, or out of order".to_owned()
-                    );
+                    return Err("teardown phases are missing, duplicated, or out of order".to_owned());
                 }
                 for phase in phases {
                     for observation in &phase.observations {
@@ -142,8 +140,7 @@ impl WireTeardown {
                 }
             }
             Self::NotStarted {
-                capability_decisions,
-                ..
+                capability_decisions, ..
             } => {
                 for decision in capability_decisions {
                     decision.validate()?;

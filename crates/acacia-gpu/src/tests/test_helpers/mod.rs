@@ -10,10 +10,7 @@ const FAILURE_CLASSES: [GpuProbeFailureClass; 5] = [
 
 #[test]
 fn requirement_parser_accepts_only_explicit_boolean_values() {
-    assert_eq!(
-        parse_gpu_requirement(None).unwrap(),
-        GpuRequirement::Optional
-    );
+    assert_eq!(parse_gpu_requirement(None).unwrap(), GpuRequirement::Optional);
     assert_eq!(
         parse_gpu_requirement(Some(OsStr::new("0"))).unwrap(),
         GpuRequirement::Optional
@@ -28,10 +25,7 @@ fn requirement_parser_accepts_only_explicit_boolean_values() {
 
 #[test]
 fn adapter_parser_defaults_to_hardware_and_accepts_only_named_policies() {
-    assert_eq!(
-        parse_gpu_test_adapter(None).unwrap(),
-        SoftwareAdapterPolicy::Forbid
-    );
+    assert_eq!(parse_gpu_test_adapter(None).unwrap(), SoftwareAdapterPolicy::Forbid);
     assert_eq!(
         parse_gpu_test_adapter(Some(OsStr::new("hardware"))).unwrap(),
         SoftwareAdapterPolicy::Forbid
@@ -64,8 +58,7 @@ fn successful_probe_runs_in_optional_and_required_modes() {
 #[test]
 fn every_failure_class_skips_only_when_gpu_is_optional() {
     for class in FAILURE_CLASSES {
-        let result: Result<(), GpuProbeFailure> =
-            Err(GpuProbeFailure::new(class, "injected probe failure"));
+        let result: Result<(), GpuProbeFailure> = Err(GpuProbeFailure::new(class, "injected probe failure"));
         assert_eq!(
             classify_probe(GpuRequirement::Optional, &result),
             GpuProbeDisposition::Skip,
@@ -95,9 +88,7 @@ fn gpu_error_categories_preserve_failure_meaning() {
         GpuProbeFailureClass::AdapterEnumerationFailed
     );
 
-    let device_request = selection_error(SelectionOutcome::OpenFailed(
-        "injected open failure".to_string(),
-    ));
+    let device_request = selection_error(SelectionOutcome::OpenFailed("injected open failure".to_string()));
     assert_eq!(
         GpuProbeFailure::from_gpu_error(&device_request).class,
         GpuProbeFailureClass::DeviceRequestFailed

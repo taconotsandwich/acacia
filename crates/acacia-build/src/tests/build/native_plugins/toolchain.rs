@@ -15,10 +15,7 @@ fn native_plugin_uses_engine_toolchain() {
 
 #[test]
 fn release_crate_plugins_build_for_the_host_and_windows() {
-    assert!(release_host_builds_for(
-        TargetPlatform::detect_host(),
-        false
-    ));
+    assert!(release_host_builds_for(TargetPlatform::detect_host(), false));
     assert!(release_host_builds_for(TargetPlatform::Windows, false));
     assert!(!release_host_builds_for(TargetPlatform::Android, false));
     assert!(!release_host_builds_for(TargetPlatform::Ios, false));

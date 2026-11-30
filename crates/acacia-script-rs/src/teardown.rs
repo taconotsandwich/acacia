@@ -57,14 +57,8 @@ impl Resource for NativeTeardownObserverInstalled {}
 /// The observer captures the shared `registry` so it can resolve each despawned
 /// entity's script columns and their `OnDisable`/`OnDestroy` thunks. Boot wiring
 /// calls this alongside the managed teardown observer.
-pub fn install_native_script_teardown_observer(
-    world: &mut World,
-    registry: Arc<NativeScriptRegistry>,
-) {
-    if world
-        .get_resource::<NativeTeardownObserverInstalled>()
-        .is_some()
-    {
+pub fn install_native_script_teardown_observer(world: &mut World, registry: Arc<NativeScriptRegistry>) {
+    if world.get_resource::<NativeTeardownObserverInstalled>().is_some() {
         return;
     }
     world.register_despawn_observer(move |world, entity| {
@@ -79,11 +73,7 @@ pub fn install_native_script_teardown_observer(
 /// Exposed with `registry` passed explicitly so tests (and any caller that holds
 /// the registry directly) can drive teardown without installing an observer. The
 /// installed observer is a thin closure over this.
-pub fn run_native_despawn_teardown(
-    world: &mut World,
-    registry: &NativeScriptRegistry,
-    entity: Entity,
-) {
+pub fn run_native_despawn_teardown(world: &mut World, registry: &NativeScriptRegistry, entity: Entity) {
     // Mark the entity retiring for the duration: a teardown callback that
     // enqueues `destroy(self)` has its `DespawnRecursive` skipped at the flush
     // below (`CoreCommand` apply checks `is_entity_retiring`), so teardown never

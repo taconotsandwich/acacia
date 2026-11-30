@@ -6,9 +6,7 @@ use acacia_ui_mount::canvas::{UiCanvasMountRefusal, set_canvas_mount};
 
 /// The mount of whatever `entity` carries.
 fn mount_of(world: &World, entity: acacia_core::Entity) -> Option<UICanvasMount> {
-    world
-        .get_component::<UICanvasMount>(entity)
-        .map(|mount| *mount)
+    world.get_component::<UICanvasMount>(entity).map(|mount| *mount)
 }
 
 #[test]
@@ -21,11 +19,7 @@ fn a_canvas_is_never_mounted_inside_itself() {
 
     for (canvas, mount, why) in [
         (host, at(host, panel), "a canvas mounted at its own element"),
-        (
-            host,
-            at(child, fill),
-            "a host mounted in the canvas it holds",
-        ),
+        (host, at(child, fill), "a host mounted in the canvas it holds"),
         (child, at(child, fill), "a mounted canvas moved into itself"),
     ] {
         assert_eq!(
@@ -56,17 +50,9 @@ fn a_canvas_is_mounted_at_an_element_of_a_live_canvas() {
     let at = |host, element| Some(UICanvasMount { host, element });
 
     for (canvas, mount, refusal) in [
-        (
-            child,
-            at(plain, panel),
-            UiCanvasMountRefusal::HostNotACanvas,
-        ),
+        (child, at(plain, panel), UiCanvasMountRefusal::HostNotACanvas),
         (child, at(gone, panel), UiCanvasMountRefusal::HostNotACanvas),
-        (
-            child,
-            at(host, UiElementId::NONE),
-            UiCanvasMountRefusal::NoElement,
-        ),
+        (child, at(host, UiElementId::NONE), UiCanvasMountRefusal::NoElement),
         (plain, at(host, panel), UiCanvasMountRefusal::NotACanvas),
         (gone, None, UiCanvasMountRefusal::NotACanvas),
     ] {
@@ -124,13 +110,7 @@ fn a_loop_of_mounts_set_some_other_way_is_walked_round_once() {
 fn a_direct_self_mount_is_resolved_as_an_unmounted_canvas() {
     let (mut world, host) = host_world();
     let panel = element(&world, host, "panel");
-    world.add_component(
-        host,
-        UICanvasMount {
-            host,
-            element: panel,
-        },
-    );
+    world.add_component(host, UICanvasMount { host, element: panel });
     frame(&mut world);
 
     assert!(canvas(&world, host).mount.is_none());
@@ -143,10 +123,7 @@ fn a_direct_self_mount_is_resolved_as_an_unmounted_canvas() {
             .any(|entry| entry.entity == host),
         "a refused mount leaves the canvas at the top level"
     );
-    assert!(
-        mount_of(&world, host).is_some(),
-        "authored data stays intact"
-    );
+    assert!(mount_of(&world, host).is_some(), "authored data stays intact");
 }
 
 #[test]
@@ -225,13 +202,7 @@ fn direct_mount_cycles_report_once_each_until_repaired() {
     let child = mount_child(&mut world, host, panel);
     let fill = element(&world, child, "fill");
     let (diagnostics, _guard) = Diagnostics::capture();
-    world.add_component(
-        host,
-        UICanvasMount {
-            host,
-            element: panel,
-        },
-    );
+    world.add_component(host, UICanvasMount { host, element: panel });
     world.add_component(
         child,
         UICanvasMount {
@@ -247,13 +218,7 @@ fn direct_mount_cycles_report_once_each_until_repaired() {
     set_canvas_mount(&mut world, host, None).unwrap();
     frame(&mut world);
     assert_eq!(diagnostics.cycles(), 2);
-    world.add_component(
-        host,
-        UICanvasMount {
-            host,
-            element: panel,
-        },
-    );
+    world.add_component(host, UICanvasMount { host, element: panel });
     frame(&mut world);
     assert_eq!(diagnostics.cycles(), 3, "a repaired cycle can recur");
 }

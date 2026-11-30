@@ -53,10 +53,7 @@ fn emits_naga_valid_unlit_and_pbr_outputs() {
     let pbr = compile_graph(&pbr, &BTreeSet::new()).expect("PBR graph");
     assert_eq!(pbr.master, MasterType::Pbr);
     assert!(pbr.wgsl.contains("struct GBufferOutput"));
-    assert!(
-        pbr.wgsl
-            .contains("fn fs_main(in: VertexOutput) -> GBufferOutput")
-    );
+    assert!(pbr.wgsl.contains("fn fs_main(in: VertexOutput) -> GBufferOutput"));
     assert!(pbr.wgsl.contains("out.metallic_roughness"));
 }
 

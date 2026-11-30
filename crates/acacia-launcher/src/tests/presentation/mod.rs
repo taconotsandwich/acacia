@@ -63,18 +63,14 @@ fn removal_acts_on_its_project_and_keeps_another_selection() {
         controller.remove(&first.path, ProjectRemoval::Unregister, &trash),
         Err(LauncherError::ProjectRemovalUnavailable)
     ));
-    controller
-        .remove(&first.path, ProjectRemoval::Trash, &trash)
-        .unwrap();
+    controller.remove(&first.path, ProjectRemoval::Trash, &trash).unwrap();
     assert_eq!(*trash.1.borrow(), vec![first.path.clone()]);
     assert_eq!(controller.selection().unwrap().path, second.path);
     assert!(matches!(
         controller.remove(&first.path, ProjectRemoval::Trash, &trash),
         Err(LauncherError::ProjectNotListed(_))
     ));
-    controller
-        .remove(&second.path, ProjectRemoval::Trash, &trash)
-        .unwrap();
+    controller.remove(&second.path, ProjectRemoval::Trash, &trash).unwrap();
     assert!(controller.selection().is_none());
     assert_eq!(trash.1.borrow().len(), 2);
 }

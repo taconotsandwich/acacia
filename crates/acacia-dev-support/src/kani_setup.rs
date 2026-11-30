@@ -9,8 +9,7 @@ pub const CBMC_VERSION: &str = "6.11.0";
 /// Checks `cargo kani --version` output against the pinned plugin and the CBMC
 /// it ships.
 pub fn validate_version(output: &str, version: &str) -> Result<(), String> {
-    if output.trim() == format!("Kani Rust Verifier {version} (cargo plugin)\nCBMC {CBMC_VERSION}")
-    {
+    if output.trim() == format!("Kani Rust Verifier {version} (cargo plugin)\nCBMC {CBMC_VERSION}") {
         Ok(())
     } else {
         Err(format!(
@@ -57,9 +56,7 @@ fn check_wrapper(installed: &str, version: &str) -> Result<(), String> {
         .and_then(|rest| rest.split([' ', ':']).next());
     match found {
         Some(found) if found == version => Ok(()),
-        Some(found) => Err(format!(
-            "kani-verifier {found} is installed, {version} is pinned"
-        )),
+        Some(found) => Err(format!("kani-verifier {found} is installed, {version} is pinned")),
         None => Err("kani-verifier is not installed".to_owned()),
     }
 }
@@ -67,12 +64,7 @@ fn check_wrapper(installed: &str, version: &str) -> Result<(), String> {
 /// Where the wrapper keeps its bundle: `$KANI_HOME/kani-<version>`, else
 /// `$HOME/.kani/kani-<version>`. A relative `KANI_HOME` names a directory under
 /// `root`, where the wrapper runs.
-fn bundle_dir(
-    root: &Path,
-    kani_home: Option<String>,
-    home: Option<PathBuf>,
-    version: &str,
-) -> Result<PathBuf, String> {
+fn bundle_dir(root: &Path, kani_home: Option<String>, home: Option<PathBuf>, version: &str) -> Result<PathBuf, String> {
     let base = match (kani_home, home) {
         (Some(kani_home), _) => PathBuf::from(kani_home),
         (None, Some(home)) => home.join(".kani"),
@@ -83,10 +75,7 @@ fn bundle_dir(
 
 fn check_bundle(bundle: &Path) -> Result<(), String> {
     if !bundle.exists() {
-        return Err(format!(
-            "Kani is not set up: {} is missing",
-            bundle.display()
-        ));
+        return Err(format!("Kani is not set up: {} is missing", bundle.display()));
     }
     let tarball = bundle
         .parent()
@@ -94,12 +83,7 @@ fn check_bundle(bundle: &Path) -> Result<(), String> {
         .into_iter()
         .flatten()
         .flatten()
-        .find(|entry| {
-            entry
-                .file_name()
-                .to_str()
-                .is_some_and(|name| name.ends_with(".tar.gz"))
-        });
+        .find(|entry| entry.file_name().to_str().is_some_and(|name| name.ends_with(".tar.gz")));
     match tarball {
         Some(tarball) => Err(format!(
             "Kani is not set up: {} is left over from an interrupted setup",

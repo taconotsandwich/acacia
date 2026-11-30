@@ -41,9 +41,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 use tokio::task::JoinSet;
 use zeroize::Zeroizing;
 
-use crate::core::auth::{
-    AuthHandler, AuthResult, ClientData, JOIN_TICKET_CREDENTIAL_KIND, NetworkCredentials,
-};
+use crate::core::auth::{AuthHandler, AuthResult, ClientData, JOIN_TICKET_CREDENTIAL_KIND, NetworkCredentials};
 use crate::core::channel::ChannelKind;
 use crate::core::error::DisconnectReason;
 use crate::core::transport::{Transport, TransportContext, TransportError, TransportEvent};
@@ -97,12 +95,7 @@ impl rustls::client::danger::ServerCertVerifier for NoVerify {
         cert: &CertificateDer<'_>,
         dss: &rustls::DigitallySignedStruct,
     ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
-        rustls::crypto::verify_tls12_signature(
-            message,
-            cert,
-            dss,
-            &self.0.signature_verification_algorithms,
-        )
+        rustls::crypto::verify_tls12_signature(message, cert, dss, &self.0.signature_verification_algorithms)
     }
 
     fn verify_tls13_signature(
@@ -111,12 +104,7 @@ impl rustls::client::danger::ServerCertVerifier for NoVerify {
         cert: &CertificateDer<'_>,
         dss: &rustls::DigitallySignedStruct,
     ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
-        rustls::crypto::verify_tls13_signature(
-            message,
-            cert,
-            dss,
-            &self.0.signature_verification_algorithms,
-        )
+        rustls::crypto::verify_tls13_signature(message, cert, dss, &self.0.signature_verification_algorithms)
     }
 
     fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
@@ -132,15 +120,13 @@ use super::next_connection_id as next_conn_id;
 use auth::{authenticate_quic_client, authenticate_quic_server, resolve_auth_rejection_reason};
 use budget::{ConnectionSender, DriverCompletionGuard, SendCmd};
 use config::{
-    ADMISSION_OVERFLOW_WARN_INTERVAL, AUTH_ACK_ACCEPTED, AUTH_ACK_BYTES, AUTH_ACK_REJECTED,
-    AUTH_PROTOCOL_MAGIC, AUTH_PROTOCOL_V1, AUTH_REQUEST_HEADER_BYTES,
-    CONNECTION_DRIVER_SHUTDOWN_TIMEOUT, INBOUND_OVERFLOW_WARN_INTERVAL, QuicTrustRoots,
-    SERVER_BUSY_CLOSE_CODE, SERVER_BUSY_REASON,
+    ADMISSION_OVERFLOW_WARN_INTERVAL, AUTH_ACK_ACCEPTED, AUTH_ACK_BYTES, AUTH_ACK_REJECTED, AUTH_PROTOCOL_MAGIC,
+    AUTH_PROTOCOL_V1, AUTH_REQUEST_HEADER_BYTES, CONNECTION_DRIVER_SHUTDOWN_TIMEOUT, INBOUND_OVERFLOW_WARN_INTERVAL,
+    QuicTrustRoots, SERVER_BUSY_CLOSE_CODE, SERVER_BUSY_REASON,
 };
 use driver::drive_connection;
 use inbound::{
-    LastWarn, QueuedInboundEvent, take_warning_slot, try_send_received, try_send_received_reserved,
-    wait_for_shutdown,
+    LastWarn, QueuedInboundEvent, take_warning_slot, try_send_received, try_send_received_reserved, wait_for_shutdown,
 };
 #[cfg(any(test, feature = "insecure-skip-verify"))]
 use tls::make_client_config_insecure;
@@ -150,11 +136,10 @@ use tls::{make_rustls_client_config_with_trust, wrap_client_config};
 use transport::ServerAdmissionLimits;
 
 pub use config::{
-    ACCEPTED_SENDER_QUEUE_CAPACITY, AUTH_HANDSHAKE_TIMEOUT, INBOUND_QUEUE_BYTE_BUDGET,
-    INBOUND_QUEUE_CAPACITY, MAX_ACCEPTED_CONNECTIONS, MAX_CERTIFICATE_CHAIN_LENGTH,
-    MAX_CERTIFICATE_DER_BYTES, MAX_FRAME_BYTES, MAX_PENDING_HANDSHAKES, MAX_PRIVATE_KEY_DER_BYTES,
-    MAX_SERVER_NAME_BYTES, OUTBOUND_BYTE_BUDGET_PER_CONNECTION, QUIC_ALPN_V1, QuicClientTrust,
-    QuicConfigError, QuicConnId, QuicEndpointConfig, QuicLocalDevelopmentIdentity,
+    ACCEPTED_SENDER_QUEUE_CAPACITY, AUTH_HANDSHAKE_TIMEOUT, INBOUND_QUEUE_BYTE_BUDGET, INBOUND_QUEUE_CAPACITY,
+    MAX_ACCEPTED_CONNECTIONS, MAX_CERTIFICATE_CHAIN_LENGTH, MAX_CERTIFICATE_DER_BYTES, MAX_FRAME_BYTES,
+    MAX_PENDING_HANDSHAKES, MAX_PRIVATE_KEY_DER_BYTES, MAX_SERVER_NAME_BYTES, OUTBOUND_BYTE_BUDGET_PER_CONNECTION,
+    QUIC_ALPN_V1, QuicClientTrust, QuicConfigError, QuicConnId, QuicEndpointConfig, QuicLocalDevelopmentIdentity,
     QuicServerIdentity,
 };
 pub use transport::QuicTransport;

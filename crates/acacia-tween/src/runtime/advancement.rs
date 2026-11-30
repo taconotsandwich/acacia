@@ -51,12 +51,7 @@ impl Step {
     }
 }
 
-pub(super) fn run(
-    world: &mut World,
-    delta: f64,
-    clock: TweenClock,
-    phase: TweenUpdatePhase,
-) -> Result<(), TweenError> {
+pub(super) fn run(world: &mut World, delta: f64, clock: TweenClock, phase: TweenUpdatePhase) -> Result<(), TweenError> {
     traced(world, |world| run_inner(world, delta, clock, phase))
 }
 
@@ -81,10 +76,7 @@ pub(crate) fn run_manual(world: &mut World, delta: f64) -> Result<(), TweenError
     })
 }
 
-fn traced(
-    world: &mut World,
-    advance: impl FnOnce(&mut World) -> Result<(), TweenError>,
-) -> Result<(), TweenError> {
+fn traced(world: &mut World, advance: impl FnOnce(&mut World) -> Result<(), TweenError>) -> Result<(), TweenError> {
     #[cfg(feature = "profiler")]
     let _scope = acacia_profiler::scope::ScopeGuard::new_static("tween_timeline");
     #[cfg(feature = "profiler")]
@@ -98,20 +90,12 @@ fn traced(
     {
         let live = super::active_count(world);
         acacia_profiler::scope::counter("tween_playbacks", u64::from(live));
-        acacia_profiler::scope::counter(
-            "tween_retirements",
-            u64::from(initial.saturating_sub(live)),
-        );
+        acacia_profiler::scope::counter("tween_retirements", u64::from(initial.saturating_sub(live)));
     }
     result
 }
 
-fn run_inner(
-    world: &mut World,
-    delta: f64,
-    clock: TweenClock,
-    phase: TweenUpdatePhase,
-) -> Result<(), TweenError> {
+fn run_inner(world: &mut World, delta: f64, clock: TweenClock, phase: TweenUpdatePhase) -> Result<(), TweenError> {
     crate::error::validate_time(delta)?;
     maintain(world);
     super::preflight(world, delta, clock, Some(phase))?;
@@ -123,9 +107,7 @@ fn evaluate_domain(world: &mut World, delta: f64, clock: TweenClock, phase: Twee
     world.resource_scope::<TweenRuntime, _>(|world, runtime| {
         {
             measure_stage!(Ordering);
-            runtime
-                .domain_order
-                .copy(clock, phase, &mut runtime.ordered);
+            runtime.domain_order.copy(clock, phase, &mut runtime.ordered);
         }
         let domain = super::ordering::DomainOrder::domain(clock, phase);
         let mut offset = 0.0;
@@ -141,11 +123,7 @@ fn evaluate_domain(world: &mut World, delta: f64, clock: TweenClock, phase: Twee
             let capture = boundary.is_some_and(|at| at <= remaining);
             let amount = if capture {
                 let at = boundary.unwrap_or(remaining);
-                if at > 0.0 {
-                    at.next_up().min(remaining)
-                } else {
-                    0.0
-                }
+                if at > 0.0 { at.next_up().min(remaining) } else { 0.0 }
             } else {
                 remaining
             };
@@ -191,12 +169,7 @@ pub(crate) fn maintain(world: &mut World) {
 impl TweenRuntime {
     /// The soonest capture among this domain's advancing roots, recording how
     /// long the domain can go without another look at them.
-    fn scan_schedule(
-        &mut self,
-        domain: usize,
-        clock: TweenClock,
-        phase: TweenUpdatePhase,
-    ) -> Option<f64> {
+    fn scan_schedule(&mut self, domain: usize, clock: TweenClock, phase: TweenUpdatePhase) -> Option<f64> {
         let mut world_targets = false;
         let mut first_end = f64::INFINITY;
         let boundary = self
@@ -280,8 +253,7 @@ impl TweenRuntime {
         let ending = !step.quiet
             && self.ordered.iter().any(|&id| {
                 self.playbacks.get(id).is_some_and(|p| {
-                    p.advances_in(step.clock, step.phase)
-                        && p.elapsed + step.delta * p.time_scale >= p.duration()
+                    p.advances_in(step.clock, step.phase) && p.elapsed + step.delta * p.time_scale >= p.duration()
                 })
             });
         // A sole local root already determines the final write order. Stage the
@@ -296,14 +268,7 @@ impl TweenRuntime {
             None
         };
         if step.capture || world_targets || ending {
-            self.stage_writes(
-                world,
-                step.delta,
-                step.clock,
-                step.phase,
-                step.at(0.0),
-                staged_capture,
-            );
+            self.stage_writes(world, step.delta, step.clock, step.phase, step.at(0.0), staged_capture);
             self.flush_retirements(world);
         }
         // The old endpoints are already written. Completed ownership ends at
@@ -338,8 +303,7 @@ impl TweenRuntime {
             // Past its activations, an unobserved root has nothing to claim.
             let claims = playback.pending_activations != 0 || playback.lease.is_some();
             if claims && playback.advances_in(step.clock, step.phase) {
-                let through =
-                    (playback.elapsed + step.delta * playback.time_scale).min(playback.duration());
+                let through = (playback.elapsed + step.delta * playback.time_scale).min(playback.duration());
                 if !self.claim(world, id, through, Some(step)) {
                     continue;
                 }
@@ -366,27 +330,16 @@ impl TweenRuntime {
                 let next = callback_end.min(playback.duration());
                 let first = !playback.started;
                 measure_stage!(Evaluation);
-                match playback.evaluate_staged(
-                    world,
-                    &mut self.outputs,
-                    next,
-                    false,
-                    staged_capture,
-                ) {
+                match playback.evaluate_staged(world, &mut self.outputs, next, false, staged_capture) {
                     Ok(completed) => {
                         if completed {
-                            let within = ((playback.duration() - previous) / playback.time_scale)
-                                .clamp(0.0, step.delta);
+                            let within =
+                                ((playback.duration() - previous) / playback.time_scale).clamp(0.0, step.delta);
                             retirement_at = step.at(within);
                         }
                         if playback.has_callbacks {
                             let start = self.scheduled.len();
-                            playback.collect_callbacks(
-                                previous,
-                                callback_end,
-                                first,
-                                &mut self.scheduled,
-                            );
+                            playback.collect_callbacks(previous, callback_end, first, &mut self.scheduled);
                             for event in &mut self.scheduled[start..] {
                                 event.at = step.at(event.at * step.delta);
                             }
@@ -411,14 +364,7 @@ impl TweenRuntime {
             for i in 0..self.ordered.len() {
                 self.final_writes(self.ordered[i]);
             }
-            self.stage_writes(
-                world,
-                0.0,
-                step.clock,
-                step.phase,
-                step.at(step.delta),
-                None,
-            );
+            self.stage_writes(world, 0.0, step.clock, step.phase, step.at(step.delta), None);
         }
         self.flush_retirements(world);
         self.note_field_writes(fields_written);

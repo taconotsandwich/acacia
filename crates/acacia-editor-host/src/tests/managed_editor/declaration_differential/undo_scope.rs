@@ -20,18 +20,14 @@ public static class UndoScopeFixture {
 #[test]
 fn a_scope_a_command_leaves_open_is_closed_and_reported_once() {
     crate::initialize_editor_registry();
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet = managed_editor_dir();
     let fixture = tempfile::tempdir().unwrap();
     let assembly = build_fixture_assembly(&dotnet, fixture.path(), PLUGIN_SOURCE);
     let declarations = CoreClrDeclarationProducer
         .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
         .unwrap();
-    let services = crate::editor_services::fixture::services_for_session(
-        acacia_editor::session::EditorSession::new(),
-    );
+    let services = crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::new());
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
             declarations,

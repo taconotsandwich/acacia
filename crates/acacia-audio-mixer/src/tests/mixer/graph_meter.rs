@@ -17,9 +17,7 @@ fn measures_each_output_channel_and_aggregates_all_channels_without_allocations(
     assert_eq!(reading.rms, samples.map(f32::abs));
     assert_eq!(reading.peak_level(), 1.0);
     assert!(
-        (reading.rms_level()
-            - (samples.iter().map(|v| v * v).sum::<f32>() / MAX_AUDIO_CHANNELS as f32).sqrt())
-        .abs()
+        (reading.rms_level() - (samples.iter().map(|v| v * v).sum::<f32>() / MAX_AUDIO_CHANNELS as f32).sqrt()).abs()
             < 1e-6
     );
     meter.reset();

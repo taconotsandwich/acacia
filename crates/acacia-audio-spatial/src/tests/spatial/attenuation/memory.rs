@@ -23,10 +23,7 @@ fn custom_attenuation_refuses_before_copying_and_shares_until_final_release() {
     let operations = measure_memory_operations(|| {
         prepared = Some(PreparedAttenuation::copy(&model, &memory).unwrap());
     });
-    assert_eq!(
-        operations.allocated_bytes - operations.deallocated_bytes,
-        bytes
-    );
+    assert_eq!(operations.allocated_bytes - operations.deallocated_bytes, bytes);
     let prepared = prepared.unwrap();
     let mut retained = None;
     let operations = measure_memory_operations(|| retained = Some(prepared.clone()));

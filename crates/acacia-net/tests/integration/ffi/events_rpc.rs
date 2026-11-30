@@ -4,11 +4,7 @@ use acacia_scripting_core::abi::Out;
 #[test]
 fn drain_events_rejects_misaligned_records_and_negative_capacity() {
     let mut storage = [0u64; 8];
-    let misaligned = storage
-        .as_mut_ptr()
-        .cast::<u8>()
-        .wrapping_add(1)
-        .cast::<FfiNetEvent>();
+    let misaligned = storage.as_mut_ptr().cast::<u8>().wrapping_add(1).cast::<FfiNetEvent>();
     let mut count = -1;
     // SAFETY: the misaligned record pointer is rejected before any write.
     let status = unsafe { ffi::acacia_net_drain_events(misaligned, 1, Out::from(&mut count)) };
@@ -21,8 +17,7 @@ fn drain_events_rejects_misaligned_records_and_negative_capacity() {
         )
     );
     // SAFETY: the negative capacity is rejected before the pointer is used.
-    let status =
-        unsafe { ffi::acacia_net_drain_events(std::ptr::null_mut(), -1, Out::from(&mut count)) };
+    let status = unsafe { ffi::acacia_net_drain_events(std::ptr::null_mut(), -1, Out::from(&mut count)) };
     assert_eq!(status, StatusCode::InvalidArgument as u32);
     assert_eq!(read_error(), "out_events: negative length -1");
     acacia_clear_error();
@@ -165,10 +160,7 @@ fn ffi_event_queue_overflow_is_counted_and_resets_on_restart() {
 
         let mut records = vec![FfiNetEvent::default(); FFI_NET_EVENT_QUEUE_CAPACITY];
         let mut count = 0;
-        assert_eq!(
-            call_drain_events(&mut records, &mut count),
-            StatusCode::Ok as u32
-        );
+        assert_eq!(call_drain_events(&mut records, &mut count), StatusCode::Ok as u32);
         assert_eq!(count as usize, FFI_NET_EVENT_QUEUE_CAPACITY);
 
         assert_eq!(ffi::acacia_net_stop(), StatusCode::Ok as u32);
@@ -187,10 +179,7 @@ fn ffi_event_queue_overflow_is_counted_and_resets_on_restart() {
         assert_eq!(snapshot.ffi_events_dropped, 0);
 
         count = -1;
-        assert_eq!(
-            call_drain_events(&mut [], &mut count),
-            StatusCode::Ok as u32
-        );
+        assert_eq!(call_drain_events(&mut [], &mut count), StatusCode::Ok as u32);
         assert_eq!(count, 0, "restart must clear prior-generation events");
     })
     .expect("no world is bound");
@@ -234,18 +223,12 @@ fn rpc_send_single_round_trip() {
     let channel = ChannelKind::ReliableOrdered as u8;
 
     enter_world(&mut server.world, |_| {
-        assert_eq!(
-            ffi::acacia_net_register_recv(type_id, channel),
-            StatusCode::Ok as u32
-        );
+        assert_eq!(ffi::acacia_net_register_recv(type_id, channel), StatusCode::Ok as u32);
     })
     .expect("no world is bound");
 
     enter_world(&mut client.world, |_| {
-        assert_eq!(
-            ffi::acacia_net_register_send(type_id, channel),
-            StatusCode::Ok as u32
-        );
+        assert_eq!(ffi::acacia_net_register_send(type_id, channel), StatusCode::Ok as u32);
     })
     .expect("no world is bound");
 
@@ -309,13 +292,7 @@ fn rpc_send_single_round_trip() {
             let mut payload_buf = [0u8; 1024];
             let mut count: i32 = 0;
             let mut payload_used: i32 = 0;
-            let st = call_inbox_drain(
-                type_id,
-                &mut records,
-                &mut payload_buf,
-                &mut count,
-                &mut payload_used,
-            );
+            let st = call_inbox_drain(type_id, &mut records, &mut payload_buf, &mut count, &mut payload_used);
             assert_eq!(st, StatusCode::Ok as u32);
             assert_eq!(count, 1);
             let rec = records[0];

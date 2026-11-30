@@ -23,8 +23,7 @@ use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_terrain::terrain2d::{ShapePoint, Terrain2D};
 use acacia_terrain_editor as _;
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiEventId, UiEventKey, UiEventPhase,
-    UiPropertyId, UiValue,
+    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiEventId, UiEventKey, UiEventPhase, UiPropertyId, UiValue,
 };
 use acacia_ui_mount::{UiActionSource, UiActionStream, UiDocumentStore};
 use acacia_window::PRIMARY_WINDOW_ID;
@@ -32,11 +31,7 @@ use acacia_window::PRIMARY_WINDOW_ID;
 fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
-    frames.drive_pointer(
-        PRIMARY_WINDOW_ID,
-        position,
-        if pressed { &["LeftButton"] } else { &[] },
-    );
+    frames.drive_pointer(PRIMARY_WINDOW_ID, position, if pressed { &["LeftButton"] } else { &[] });
     host_frame(app);
 }
 
@@ -56,15 +51,9 @@ fn window_focus(app: &mut App, focused: bool) {
         });
 }
 
-fn type_field(
-    app: &mut App,
-    entity: acacia_core::Entity,
-    source: &acacia_ui_mount::UiActionSource,
-    value: &str,
-) {
+fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mount::UiActionSource, value: &str) {
     let store = app.world.resource_mut::<UiDocumentStore>();
-    acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value)
-        .unwrap();
+    acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value).unwrap();
     let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
     stream.begin_frame();
     let value = stream.push_text(value).unwrap();
@@ -74,18 +63,14 @@ fn type_field(
         0,
         acacia_ui_api::UiEventKey::change(acacia_ui_api::UiPropertyId::TEXT),
         acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(
-            acacia_ui_api::UiValue::text(value)
-        ))
+        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(acacia_ui_api::UiValue::text(
+            value
+        )))
     ));
     run_until_idle(app);
 }
 
-fn submit_field(
-    app: &mut App,
-    entity: acacia_core::Entity,
-    source: acacia_ui_mount::UiActionSource,
-) {
+fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui_mount::UiActionSource) {
     finish_field(
         app,
         entity,
@@ -134,8 +119,11 @@ impl PointEditor {
     fn new() -> Self {
         crate::initialize_editor_registry();
         let project = tempfile::tempdir().unwrap();
-        std::fs::write(project.path().join("acacia.toml"),
-            "[project]\nname = \"point-editor\"\n[engine.packages]\nenabled = [\"acacia-ui\", \"acacia-terrain2d\"]\n").unwrap();
+        std::fs::write(
+            project.path().join("acacia.toml"),
+            "[project]\nname = \"point-editor\"\n[engine.packages]\nenabled = [\"acacia-ui\", \"acacia-terrain2d\"]\n",
+        )
+        .unwrap();
         let build = tempfile::tempdir().unwrap();
         let assembly = build_fixture_assembly(
             &managed_editor_dir(),
@@ -143,11 +131,7 @@ impl PointEditor {
             &[("PointFixture.cs", "public static class PointFixture {}")],
         );
         let mut state = EditorState::default();
-        state.set_project(
-            "Point editor",
-            project.path().display().to_string(),
-            "Loaded",
-        );
+        state.set_project("Point editor", project.path().display().to_string(), "Loaded");
         state.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
         state.new_world_with_root("assets/point.node", NodeDimension::D2);
         let mut terrain = Terrain2D::default();
@@ -162,16 +146,16 @@ impl PointEditor {
                 ShapePoint::linear([-0.75, 0.75].into()),
             ])
             .unwrap();
-        let mut node = Node::new_with_dimension(NODE, "Terrain", NodeDimension::D2)
-            .with_transform_2d(Default::default());
-        node.components
-            .insert("Terrain2D".into(), terrain.encode_component());
-        let parent = Node::new_with_dimension(PARENT, "Parent", NodeDimension::D2)
-            .with_transform_2d(acacia_node::TransformData2D {
+        let mut node =
+            Node::new_with_dimension(NODE, "Terrain", NodeDimension::D2).with_transform_2d(Default::default());
+        node.components.insert("Terrain2D".into(), terrain.encode_component());
+        let parent = Node::new_with_dimension(PARENT, "Parent", NodeDimension::D2).with_transform_2d(
+            acacia_node::TransformData2D {
                 position: [0.2, -0.1],
                 rotation: 0.3,
                 scale: [1.3, 0.7],
-            });
+            },
+        );
         node.parent_id = Some(PARENT.into());
         state.set_nodes(vec![parent, node]);
         let thread = SessionThread::spawn_services(move || {
@@ -180,9 +164,7 @@ impl PointEditor {
             viewport.set_view_mode(ViewportViewMode::D2);
             viewport.zoom_view(0.0);
             EditorServices::new(EditorServiceInputs {
-                session: std::rc::Rc::new(std::cell::RefCell::new(EditorSession::from_state(
-                    state,
-                ))),
+                session: std::rc::Rc::new(std::cell::RefCell::new(EditorSession::from_state(state))),
                 managed_editor: Default::default(),
                 dock: acacia_editor::dock::controller::DockState::new(),
                 world_views: Some(acacia_editor_host::world_view::WorldViews {
@@ -194,9 +176,7 @@ impl PointEditor {
                 logs,
             })
             .map(|services| {
-                services.with_linked_editors(std::rc::Rc::new(
-                    acacia_editor_rs::LinkedEditorSession::default(),
-                ))
+                services.with_linked_editors(std::rc::Rc::new(acacia_editor_rs::LinkedEditorSession::default()))
             })
         })
         .unwrap();
@@ -206,13 +186,7 @@ impl PointEditor {
             .handle()
             .with_services(move |services| {
                 services.reload_extensions(Some(&assembly)).unwrap();
-                assert!(
-                    services
-                        .session()
-                        .borrow_mut()
-                        .select_node(NODE)
-                        .is_success()
-                );
+                assert!(services.session().borrow_mut().select_node(NODE).is_success());
                 assert!(
                     services
                         .session()
@@ -244,10 +218,7 @@ impl PointEditor {
                 EditorDeclarationSnapshot::from_services(services)
             })
             .unwrap();
-        self.app
-            .world
-            .resource_mut::<EditorAuthoring>()
-            .declarations = declarations;
+        self.app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
         run_until_idle(&mut self.app);
     }
 
@@ -256,9 +227,8 @@ impl PointEditor {
     }
 
     fn select_point_with_modifiers(&mut self, index: usize, modifiers: ToolModifiers) {
-        let at =
-            glam::Affine2::from_scale_angle_translation([1.3, 0.7].into(), 0.3, [0.2, -0.1].into())
-                .transform_point2(self.points()[index].position);
+        let at = glam::Affine2::from_scale_angle_translation([1.3, 0.7].into(), 0.3, [0.2, -0.1].into())
+            .transform_point2(self.points()[index].position);
         self.thread
             .handle()
             .with_services(move |services| {
@@ -285,12 +255,7 @@ impl PointEditor {
 
     fn points(&self) -> Vec<ShapePoint> {
         let frame = self.thread.handle().read();
-        let node = frame
-            .snapshot
-            .nodes
-            .iter()
-            .find(|node| node.id == NODE)
-            .unwrap();
+        let node = frame.snapshot.nodes.iter().find(|node| node.id == NODE).unwrap();
         Terrain2D::decode_component(&node.components["Terrain2D"])
             .unwrap()
             .points()
@@ -307,9 +272,7 @@ impl PointEditor {
             *canvas,
             UiActionSource::new(
                 document,
-                document
-                    .resolve(document.element_handle(id).unwrap())
-                    .unwrap(),
+                document.resolve(document.element_handle(id).unwrap()).unwrap(),
             ),
         )
     }
@@ -365,20 +328,12 @@ fn point_overlay_edits_height_and_corner_of_the_selected_point() {
         "the engine must declare its point overlay"
     );
     editor.select_point(0);
-    assert_eq!(
-        editor.text("point-height"),
-        "2.25",
-        "mount hydrates without a click"
-    );
+    assert_eq!(editor.text("point-height"), "2.25", "mount hydrates without a click");
     let before = editor.points();
     editor.clear_undo();
     let (canvas, source) = editor.control("point-height");
     type_field(&mut editor.app, canvas, &source, "3.5");
-    assert_eq!(
-        editor.points(),
-        before,
-        "a draft does not create a world edit"
-    );
+    assert_eq!(editor.points(), before, "a draft does not create a world edit");
     submit_field(&mut editor.app, canvas, source);
     assert_eq!(editor.points()[0].height, 3.5);
     assert_eq!(&editor.points()[1..], &before[1..]);

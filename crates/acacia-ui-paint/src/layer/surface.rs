@@ -14,14 +14,12 @@ pub(super) struct LayerSurface {
 const ON_EDGE: f64 = 1.0 / 1024.0;
 
 /// Keep the pixels that can reach the parent, including the filter's sampling margin.
-pub(super) fn visible_region(
-    parent: Option<&UiLayerPlan>,
-    canvas: &UiCanvasDrawEntry,
-) -> Option<[f32; 4]> {
-    Some(parent.map_or(
-        [0.0, 0.0, canvas.layout_size[0], canvas.layout_size[1]],
-        |plan| plan.bounds,
-    ))
+pub(super) fn visible_region(parent: Option<&UiLayerPlan>, canvas: &UiCanvasDrawEntry) -> Option<[f32; 4]> {
+    Some(
+        parent.map_or([0.0, 0.0, canvas.layout_size[0], canvas.layout_size[1]], |plan| {
+            plan.bounds
+        }),
+    )
 }
 
 /// The surface a layer covering `bounds` is drawn into, on `grid`: the
@@ -54,10 +52,7 @@ pub(super) fn fit(
         let bottom = (region[1] + region[3]).min(f64::from(y) + f64::from(height) + margin);
         region = [left, top, (right - left).max(0.0), (bottom - top).max(0.0)];
     }
-    let usable = grid
-        .scale
-        .iter()
-        .all(|scale| scale.is_finite() && *scale > 0.0)
+    let usable = grid.scale.iter().all(|scale| scale.is_finite() && *scale > 0.0)
         && grid.offset.iter().all(|offset| offset.is_finite());
     let grid = if usable { grid } else { UiPixelGrid::CANVAS };
     let mut pixels = [0.0; 2];

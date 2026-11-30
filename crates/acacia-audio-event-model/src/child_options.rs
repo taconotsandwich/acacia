@@ -30,29 +30,11 @@ impl Instrument {
     /// that holds them, and those events. A stinger starts with none.
     fn overridden_starts(&self) -> Option<(&'static str, &BTreeMap<String, f32>, Vec<&str>)> {
         match self {
-            Self::Nested {
-                event, parameters, ..
-            } => Some(("parameters", parameters, vec![event.as_str()])),
-            Self::Switch(switch) => Some((
-                "child.parameters",
-                &switch.child.parameters,
-                switch.references(),
-            )),
-            Self::Playlist(playlist) => Some((
-                "child.parameters",
-                &playlist.child.parameters,
-                playlist.segments(),
-            )),
-            Self::MusicSwitch(switch) => Some((
-                "child.parameters",
-                &switch.child.parameters,
-                switch.started(),
-            )),
-            Self::Dialogue(dialogue) => Some((
-                "child.parameters",
-                &dialogue.child.parameters,
-                dialogue.references(),
-            )),
+            Self::Nested { event, parameters, .. } => Some(("parameters", parameters, vec![event.as_str()])),
+            Self::Switch(switch) => Some(("child.parameters", &switch.child.parameters, switch.references())),
+            Self::Playlist(playlist) => Some(("child.parameters", &playlist.child.parameters, playlist.segments())),
+            Self::MusicSwitch(switch) => Some(("child.parameters", &switch.child.parameters, switch.started())),
+            Self::Dialogue(dialogue) => Some(("child.parameters", &dialogue.child.parameters, dialogue.references())),
             Self::Command { .. }
             | Self::Snapshot { .. }
             | Self::Layered { .. }

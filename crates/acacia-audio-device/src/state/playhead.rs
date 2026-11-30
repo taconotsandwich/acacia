@@ -70,11 +70,7 @@ impl AudioState {
 
     /// Loop `region` (source frames) from now on, or stop looping with `None`.
     /// A voice before the region plays into it and loops once it arrives.
-    pub fn set_loop_region(
-        &mut self,
-        voice_id: VoiceId,
-        region: Option<Range<u64>>,
-    ) -> Result<(), AudioError> {
+    pub fn set_loop_region(&mut self, voice_id: VoiceId, region: Option<Range<u64>>) -> Result<(), AudioError> {
         let clip_frames = self.tracked(voice_id)?.clip()?.frames;
         if region
             .as_ref()
@@ -106,12 +102,7 @@ impl AudioState {
             .and_then(|tracked| tracked.loop_region.clone())
     }
 
-    fn apply_loop(
-        &mut self,
-        voice_id: VoiceId,
-        looping: bool,
-        region: Option<Range<u64>>,
-    ) -> Result<(), AudioError> {
+    fn apply_loop(&mut self, voice_id: VoiceId, looping: bool, region: Option<Range<u64>>) -> Result<(), AudioError> {
         let tracked = self.tracked(voice_id)?;
         let clip = tracked.clip()?;
         let mut region = region;
@@ -146,12 +137,7 @@ impl AudioState {
         region: Option<Range<u64>>,
     ) -> Result<(), AudioError> {
         let clip = self.tracked(voice_id)?.clip()?;
-        let AudioClipData::Streaming {
-            path,
-            codec,
-            encoded,
-        } = &clip.data
-        else {
+        let AudioClipData::Streaming { path, codec, encoded } = &clip.data else {
             return Ok(());
         };
         let source = match encoded {
@@ -204,12 +190,10 @@ impl AudioState {
     }
 
     pub(super) fn tracked(&self, voice_id: VoiceId) -> Result<&TrackedVoice, AudioError> {
-        self.tracked_voices
-            .get(&voice_id)
-            .ok_or(AudioError::InvalidParameter {
-                name: "voice",
-                reason: "is not playing",
-            })
+        self.tracked_voices.get(&voice_id).ok_or(AudioError::InvalidParameter {
+            name: "voice",
+            reason: "is not playing",
+        })
     }
 }
 

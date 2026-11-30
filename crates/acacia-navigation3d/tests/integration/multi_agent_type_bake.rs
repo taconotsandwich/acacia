@@ -60,22 +60,15 @@ fn bake_for_agent_types_produces_one_navmesh_per_type() {
         max_slope: 0.785,
     };
 
-    let results =
-        builder.bake_for_agent_types(&[humanoid.clone(), large.clone()], &bake_settings());
+    let results = builder.bake_for_agent_types(&[humanoid.clone(), large.clone()], &bake_settings());
     assert_eq!(results.len(), 2, "one bake per agent type");
     assert_eq!(results[0].0, 1);
     assert_eq!(results[1].0, 2);
 
     let humanoid_mesh = results[0].1.as_ref().expect("humanoid bake should succeed");
     let large_mesh = results[1].1.as_ref().expect("large bake should succeed");
-    assert!(
-        !humanoid_mesh.polygons().is_empty(),
-        "humanoid bake produces polygons"
-    );
-    assert!(
-        !large_mesh.polygons().is_empty(),
-        "large bake produces polygons"
-    );
+    assert!(!humanoid_mesh.polygons().is_empty(), "humanoid bake produces polygons");
+    assert!(!large_mesh.polygons().is_empty(), "large bake produces polygons");
     // Larger agent erodes more walls. On a 20x20 quad with a 0.5 cell size
     // a humanoid (radius 0.5) and a much larger agent (radius 2.0) leave
     // measurably different walkable extents. We compare the navmesh bounds:
@@ -125,12 +118,6 @@ fn bake_all_from_config_loads_navmeshes_into_world() {
             .as_ref()
             .unwrap_or_else(|e| panic!("bake for agent type {id} failed: {e:?}"));
     }
-    assert!(
-        nav.get_query(10).is_some(),
-        "agent type 10 navmesh should be loaded"
-    );
-    assert!(
-        nav.get_query(11).is_some(),
-        "agent type 11 navmesh should be loaded"
-    );
+    assert!(nav.get_query(10).is_some(), "agent type 10 navmesh should be loaded");
+    assert!(nav.get_query(11).is_some(), "agent type 11 navmesh should be loaded");
 }

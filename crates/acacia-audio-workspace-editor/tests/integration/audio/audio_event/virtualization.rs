@@ -8,9 +8,7 @@ const BEHAVIOR: &str = "virtual-behavior";
 fn virtual_behaviour_and_its_threshold_save_and_clear() {
     let _turn = managed_session_turn();
     let mut editor = open_event(BEHAVIOR);
-    editor.settle("the panel reads the event", |editor| {
-        !editor.shown(BEHAVIOR).is_empty()
-    });
+    editor.settle("the panel reads the event", |editor| !editor.shown(BEHAVIOR).is_empty());
 
     editor.click("virtual-kill");
     editor.settle("the behaviour changes", |editor| {
@@ -21,10 +19,7 @@ fn virtual_behaviour_and_its_threshold_save_and_clear() {
     editor.click(SAVE);
     editor.settle_status("Saved");
     let saved = editor.disk(EVENT_PATH);
-    assert!(
-        saved.starts_with("# Footsteps on every surface.\n"),
-        "{saved}"
-    );
+    assert!(saved.starts_with("# Footsteps on every surface.\n"), "{saved}");
     for part in ["behavior = \"kill\"", "volume_threshold_db = -48.5"] {
         assert!(saved.contains(part), "{part} in {saved}");
     }

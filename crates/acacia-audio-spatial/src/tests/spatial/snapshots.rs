@@ -37,10 +37,7 @@ fn panning_snapshot_preserves_gains_and_rejects_incomplete_writes_without_alloca
             assert_eq!((memory.allocations, memory.deallocations), (0, 0));
         }
         for invalid in [&bytes[..bytes.len() - 1], &[0; 13][..]] {
-            assert_eq!(
-                restored.restore_snapshot(invalid),
-                Err(DspSnapshotError::InvalidState)
-            );
+            assert_eq!(restored.restore_snapshot(invalid), Err(DspSnapshotError::InvalidState));
             assert_eq!(save(&restored), bytes);
         }
     }
@@ -66,10 +63,7 @@ fn measured_snapshot_keeps_convolution_and_direction_crossfades_at_every_output_
                 }
             }
             let bytes = save(original.as_ref());
-            assert!(
-                bytes.len() < 16000,
-                "KEMAR snapshot must omit immutable responses"
-            );
+            assert!(bytes.len() < 16000, "KEMAR snapshot must omit immutable responses");
             let mut restored = MeasuredHrtf::new(std::sync::Arc::clone(&dataset)).unwrap();
             restored.restore_snapshot(&bytes).unwrap();
             for frame in 0..500 {
@@ -77,10 +71,7 @@ fn measured_snapshot_keeps_convolution_and_direction_crossfades_at_every_output_
                     original.set_direction(2.17, 0.29);
                     restored.set_direction(2.17, 0.29);
                 }
-                let input = [
-                    (frame as f32 * 0.17).sin() * 0.13,
-                    (frame as f32 * 0.37).cos() * 0.19,
-                ];
+                let input = [(frame as f32 * 0.17).sin() * 0.13, (frame as f32 * 0.37).cos() * 0.19];
                 assert_eq!(
                     original.process(input),
                     restored.process(input),

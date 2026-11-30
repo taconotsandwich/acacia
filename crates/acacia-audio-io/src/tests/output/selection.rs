@@ -4,10 +4,7 @@ fn format(rate: u32) -> cpal::SupportedStreamConfig {
     cpal::SupportedStreamConfig::new(
         2,
         rate,
-        cpal::SupportedBufferSize::Range {
-            min: 128,
-            max: 1024,
-        },
+        cpal::SupportedBufferSize::Range { min: 128, max: 1024 },
         cpal::SampleFormat::F32,
     )
 }
@@ -79,10 +76,7 @@ fn unsupported_fixed_buffer_retries_the_host_buffer_before_changing_rate() {
     .unwrap();
     assert_eq!(stream.sample_rate, 48_000);
     assert_eq!(selected, format(48_000));
-    assert_eq!(
-        attempted,
-        [cpal::BufferSize::Fixed(512), cpal::BufferSize::Default]
-    );
+    assert_eq!(attempted, [cpal::BufferSize::Fixed(512), cpal::BufferSize::Default]);
 }
 
 #[test]
@@ -132,12 +126,8 @@ fn both_failures_are_reported_when_the_current_rate_also_fails() {
 
 #[test]
 fn fallback_preserves_the_new_sample_format_even_when_rate_is_unchanged() {
-    let current = cpal::SupportedStreamConfig::new(
-        2,
-        48_000,
-        cpal::SupportedBufferSize::Unknown,
-        cpal::SampleFormat::I32,
-    );
+    let current =
+        cpal::SupportedStreamConfig::new(2, 48_000, cpal::SupportedBufferSize::Unknown, cpal::SampleFormat::I32);
     let mut attempted = Vec::new();
     let (_, selected) = build_selected(
         format(48_000),
@@ -154,8 +144,5 @@ fn fallback_preserves_the_new_sample_format_even_when_rate_is_unchanged() {
     )
     .unwrap();
     assert_eq!(selected, current);
-    assert_eq!(
-        attempted,
-        [cpal::SampleFormat::F32, cpal::SampleFormat::I32]
-    );
+    assert_eq!(attempted, [cpal::SampleFormat::F32, cpal::SampleFormat::I32]);
 }

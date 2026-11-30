@@ -1,8 +1,7 @@
 use super::*;
 use acacia_asset::{
-    AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput,
-    ProjectImportStore, hash_bytes,
+    AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings, ManifestOutput, ProjectImportStore, hash_bytes,
 };
 
 #[test]
@@ -25,9 +24,7 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
         acacia_node::binary::write_binary(&single_root_node_file("Hero")).unwrap(),
     )
     .unwrap();
-    let prepared = savepoint
-        .prepare(&[staged_primary, staged_subasset])
-        .unwrap();
+    let prepared = savepoint.prepare(&[staged_primary, staged_subasset]).unwrap();
     let (primary_object_sha256, subasset_object_sha256) = {
         let mut prepared_outputs = prepared.outputs();
         (
@@ -87,15 +84,8 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
 
     let registry = NodeComponentRegistry::new();
     let script_fields = acacia_script_fields::ScriptReferenceFieldRegistry::default();
-    let (out, _logs) = canonicalize_file(
-        &world,
-        &registry,
-        None,
-        &script_fields,
-        false,
-        project.path(),
-    )
-    .expect("imported-model fragment instance must expand in play");
+    let (out, _logs) = canonicalize_file(&world, &registry, None, &script_fields, false, project.path())
+        .expect("imported-model fragment instance must expand in play");
     assert!(
         out.nodes
             .iter()
@@ -150,8 +140,7 @@ fn live_apply_restores_a_failed_component_and_leaves_the_rest_of_the_node() {
         rotation: 1.5,
         scale: [5.0, 5.0],
     });
-    node.components
-        .insert("AtomicFirst".to_string(), Value::Integer(2));
+    node.components.insert("AtomicFirst".to_string(), Value::Integer(2));
     node.components
         .insert("AtomicLateFailure".to_string(), Value::Integer(99));
 
@@ -164,22 +153,14 @@ fn live_apply_restores_a_failed_component_and_leaves_the_rest_of_the_node() {
 
     assert!(error.to_string().contains("injected late failure"));
     assert!(!world.is_active_in_hierarchy(entity));
-    assert_eq!(
-        *world.get_component::<LocalTransform3D>(entity).unwrap(),
-        original_3d
-    );
-    assert_eq!(
-        *world.get_component::<LocalTransform2D>(entity).unwrap(),
-        original_2d
-    );
+    assert_eq!(*world.get_component::<LocalTransform3D>(entity).unwrap(), original_3d);
+    assert_eq!(*world.get_component::<LocalTransform2D>(entity).unwrap(), original_2d);
     assert_eq!(
         *world.get_component::<AtomicFirstComponent>(entity).unwrap(),
         AtomicFirstComponent { value: 1 }
     );
     assert_eq!(
-        *world
-            .get_component::<AtomicLateFailureComponent>(entity)
-            .unwrap(),
+        *world.get_component::<AtomicLateFailureComponent>(entity).unwrap(),
         AtomicLateFailureComponent { value: 3 }
     );
 }
@@ -193,10 +174,7 @@ fn live_apply_replaces_fixed_dynamic_and_enabled_script_state() {
 
     let store = world.resource::<ManagedScriptStore>();
     let script = store.get(entity, type_id).unwrap();
-    assert_eq!(
-        f32::from_le_bytes(script.fixed_fields().try_into().unwrap()),
-        7.5
-    );
+    assert_eq!(f32::from_le_bytes(script.fixed_fields().try_into().unwrap()), 7.5);
     assert!(!acacia_scripting_core::managed_component::is_enabled(
         &world, entity, type_id
     ));
@@ -266,11 +244,7 @@ fn live_apply_removes_script_after_registration_disappears() {
 
     apply_to_live_world(&mut world, &node, &LiveNodeEdit::Scripts).unwrap();
 
-    assert!(
-        !world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, type_id)
-    );
+    assert!(!world.resource::<ManagedScriptStore>().contains(entity, type_id));
 }
 
 #[test]
@@ -289,10 +263,7 @@ fn live_apply_rejects_invalid_references_before_mutating_script_storage() {
     assert!(error.to_string().contains("unknown concrete type ID"));
     let store = world.resource::<ManagedScriptStore>();
     let script = store.get(entity, type_id).unwrap();
-    assert_eq!(
-        f32::from_le_bytes(script.fixed_fields().try_into().unwrap()),
-        2.0
-    );
+    assert_eq!(f32::from_le_bytes(script.fixed_fields().try_into().unwrap()), 2.0);
     assert!(acacia_scripting_core::managed_component::is_enabled(
         &world, entity, type_id
     ));

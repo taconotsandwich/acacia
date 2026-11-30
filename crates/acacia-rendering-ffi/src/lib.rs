@@ -18,11 +18,11 @@ use screen_capture::{
 };
 use texture::{
     acacia_graphics_blit, acacia_render_texture_create, acacia_render_texture_destroy,
-    acacia_render_texture_get_height, acacia_render_texture_get_width, acacia_texture2d_apply,
-    acacia_texture2d_create, acacia_texture2d_create_from_image, acacia_texture2d_destroy,
-    acacia_texture2d_get_height, acacia_texture2d_get_pixel, acacia_texture2d_get_pixels,
-    acacia_texture2d_get_width, acacia_texture2d_set_filter_mode, acacia_texture2d_set_pixel,
-    acacia_texture2d_set_pixels, acacia_texture2d_set_wrap_mode,
+    acacia_render_texture_get_height, acacia_render_texture_get_width, acacia_texture2d_apply, acacia_texture2d_create,
+    acacia_texture2d_create_from_image, acacia_texture2d_destroy, acacia_texture2d_get_height,
+    acacia_texture2d_get_pixel, acacia_texture2d_get_pixels, acacia_texture2d_get_width,
+    acacia_texture2d_set_filter_mode, acacia_texture2d_set_pixel, acacia_texture2d_set_pixels,
+    acacia_texture2d_set_wrap_mode,
 };
 
 acacia_scripting_core::domain_ffi_exports! {

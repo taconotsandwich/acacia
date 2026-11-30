@@ -22,7 +22,9 @@ fn windows_managed_libraries_are_staged_with_dll_names() {
     let startup = root.join("startup.sh");
     fs::write(&startup, "uname() { printf 'MINGW64_NT-10.0\\n'; }\n").unwrap();
     let cargo = bin.join("cargo");
-    fs::write(&cargo, r#"#!/usr/bin/env bash
+    fs::write(
+        &cargo,
+        r#"#!/usr/bin/env bash
 set -eu
 target=
 while [ "$#" -gt 0 ]; do
@@ -39,7 +41,9 @@ printf 'native fixture' >"$artifact"
 jq --binary -nc --arg target "$target" --arg path "$artifact" \
     '{reason:"compiler-artifact",target:{name:$target,kind:["cdylib"]},profile:{test:false},filenames:[$path]}'
 printf '{"reason":"build-finished","success":true}\n'
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -47,21 +51,13 @@ printf '{"reason":"build-finished","success":true}\n'
             fs::set_permissions(script, fs::Permissions::from_mode(0o755)).unwrap();
         }
     }
-    let path = env::join_paths(
-        std::iter::once(bin).chain(env::split_paths(&env::var_os("PATH").unwrap())),
-    )
-    .unwrap();
+    let path = env::join_paths(std::iter::once(bin).chain(env::split_paths(&env::var_os("PATH").unwrap()))).unwrap();
     for (args, output, plugin) in [
         (Vec::new(), "managed-native-ffi", true),
         (vec!["--network"], "managed-network-ffi", false),
     ] {
         let result = bash_command()
-            .arg(
-                scripts
-                    .join("managed-native-ffi")
-                    .to_string_lossy()
-                    .replace('\\', "/"),
-            )
+            .arg(scripts.join("managed-native-ffi").to_string_lossy().replace('\\', "/"))
             .args(args)
             .env("PATH", &path)
             .env("BASH_ENV", startup.to_string_lossy().replace('\\', "/"))
@@ -71,11 +67,7 @@ printf '{"reason":"build-finished","success":true}\n'
             )
             .output()
             .unwrap();
-        assert!(
-            result.status.success(),
-            "{}",
-            String::from_utf8_lossy(&result.stderr)
-        );
+        assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
         let staged = root.join("target/acacia-dev").join(output);
         for name in ["acacia_http.dll", "acacia_net.dll", "acacia_runtime.dll"] {
             assert_eq!(fs::read(staged.join(name)).unwrap(), b"native fixture");

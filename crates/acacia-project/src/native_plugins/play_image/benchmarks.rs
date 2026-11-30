@@ -55,12 +55,7 @@ pub fn isolate(command: &mut Command, home: &Path) {
         .env("ACACIA_HOME", home.join("acacia"))
         .env("CARGO_NET_OFFLINE", "true")
         .env("CARGO_INCREMENTAL", "0");
-    for variable in [
-        "XDG_CACHE_HOME",
-        "XDG_CONFIG_HOME",
-        "XDG_DATA_HOME",
-        "XDG_STATE_HOME",
-    ] {
+    for variable in ["XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"] {
         command.env_remove(variable);
     }
     for (variable, default) in [("CARGO_HOME", ".cargo"), ("RUSTUP_HOME", ".rustup")] {
@@ -77,9 +72,7 @@ pub fn project(home: &Path, name: &str, step: u32) -> PathBuf {
     let scripts = root.join("scripts");
     std::fs::create_dir_all(scripts.join("src")).unwrap();
     crate::cargo_workspace::write_default(&root, &["scripts"]).unwrap();
-    let api = EngineSource::editor_root()
-        .unwrap()
-        .join("crates/acacia-script-rs");
+    let api = EngineSource::editor_root().unwrap().join("crates/acacia-script-rs");
     std::fs::write(
         scripts.join("Cargo.toml"),
         format!(
@@ -159,9 +152,7 @@ pub fn build(project: &Path, timed: bool) -> Build {
             .strip_prefix("path+file://")
             .and_then(|rest| rest.split('#').next())
         {
-            Some(path) if !owned(Path::new(path)) && Path::new(path).starts_with(&engine) => {
-                result.engine += 1
-            }
+            Some(path) if !owned(Path::new(path)) && Path::new(path).starts_with(&engine) => result.engine += 1,
             Some(_) => result.project += 1,
             None => result.third_party += 1,
         }

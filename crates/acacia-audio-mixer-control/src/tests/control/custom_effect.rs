@@ -5,9 +5,7 @@
 use crate::control::custom_effect_workload::{Harness, MASTER, Scale, override_gain};
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, BusId};
-use acacia_audio_effects::{
-    dsp::DspEffect, dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspParam,
-};
+use acacia_audio_effects::{dsp::DspEffect, dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspParam};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
 
@@ -20,8 +18,7 @@ struct NamedScale {
 
 impl Drop for NamedScale {
     fn drop(&mut self) {
-        self.dropped
-            .store(true, std::sync::atomic::Ordering::Release);
+        self.dropped.store(true, std::sync::atomic::Ordering::Release);
     }
 }
 
@@ -132,9 +129,7 @@ fn a_custom_effect_is_built_for_the_live_output_and_tuned_like_a_built_in() {
     assert_eq!(h.render(), 0.5);
     h.mixer.set_effect_param(slot, 0, 10.0).unwrap();
     assert_eq!(
-        h.mixer
-            .effect_param(slot, 0)
-            .and_then(|value| value.float()),
+        h.mixer.effect_param(slot, 0).and_then(|value| value.float()),
         Some(4.0),
         "clamped by the table"
     );
@@ -176,28 +171,16 @@ fn snapshots_override_a_custom_parameter_from_the_moment_it_is_installed() {
     assert_eq!(h.render(), 0.25);
     h.mixer.set_effect_param(slot, 0, 2.0).unwrap();
     assert_eq!(h.render(), 0.25, "the snapshot holds the parameter");
-    assert_eq!(
-        h.mixer
-            .effect_param(slot, 0)
-            .and_then(|value| value.float()),
-        Some(2.0)
-    );
+    assert_eq!(h.mixer.effect_param(slot, 0).and_then(|value| value.float()), Some(2.0));
 
     // A replacement starts at the override before any snapshot update.
     h.mixer.remove_effect(slot).unwrap();
     let replacement = h.add_scale();
     assert_eq!(replacement.slot, slot.slot);
     assert_ne!(replacement.generation, slot.generation);
+    assert_eq!(h.mixer.effect_param(slot, 0).and_then(|value| value.float()), None);
     assert_eq!(
-        h.mixer
-            .effect_param(slot, 0)
-            .and_then(|value| value.float()),
-        None
-    );
-    assert_eq!(
-        h.mixer
-            .effect_param(replacement, 0)
-            .and_then(|value| value.float()),
+        h.mixer.effect_param(replacement, 0).and_then(|value| value.float()),
         Some(1.0)
     );
     assert_eq!(h.render(), 0.25);
@@ -224,8 +207,7 @@ fn a_full_bus_an_unknown_bus_and_a_mislabelled_effect_are_refused() {
         })
     ));
     assert!(matches!(
-        h.mixer
-            .add_custom_effect(BusId(99), |_, _, _| Scale::boxed()),
+        h.mixer.add_custom_effect(BusId(99), |_, _, _| Scale::boxed()),
         Err(AudioError::InvalidBus(_))
     ));
     assert!(h.receiver.is_empty());

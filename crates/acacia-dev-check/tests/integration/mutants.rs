@@ -22,11 +22,7 @@ fn repository() -> tempfile::TempDir {
         .current_dir(root.path())
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     git(root.path(), &["init", "--initial-branch=main"]);
     git(root.path(), &["add", "."]);
     git(
@@ -75,25 +71,15 @@ fn run(root: &Path, args: &[&str]) -> Output {
 fn assert_failed_with(context: &str, output: &Output, message: &str) {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(!output.status.success(), "{context} succeeded: {stderr}");
-    assert!(
-        stderr.contains(message),
-        "{context}: expected {message:?} in: {stderr}"
-    );
+    assert!(stderr.contains(message), "{context}: expected {message:?} in: {stderr}");
 }
 
 #[test]
 fn default_diff_skips_a_clean_tree_and_rejects_an_unknown_base() {
     let root = repository();
     let output = run(root.path(), &[]);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert_eq!(
-        String::from_utf8_lossy(&output.stdout),
-        "No changes to test.\n"
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "No changes to test.\n");
 
     let output = run(root.path(), &["--base", "missing-branch"]);
     assert_failed_with("unknown base", &output, "git merge-base failed");
@@ -153,10 +139,7 @@ exit 7
     assert!(diff.contains("source file.rs"));
     assert!(diff.contains("+fn changed() {}"));
     let path = fs::read_to_string(root.path().join("diff-path")).unwrap();
-    assert!(
-        !Path::new(&path).exists(),
-        "temporary diff survived command failure"
-    );
+    assert!(!Path::new(&path).exists(), "temporary diff survived command failure");
     assert_eq!(
         fs::read_to_string(root.path().join("source file.rs")).unwrap(),
         "fn changed() {}\n"

@@ -72,8 +72,5 @@ fn tmx_tileset_derives_tile_count_from_image_when_missing() {
         panic!("expected embedded tileset");
     };
     assert_eq!(tileset.columns, 20, "320 / 16 = 20 columns");
-    assert_eq!(
-        tileset.tile_count, 240,
-        "20 * (200 / 16) = 20 * 12 = 240 tiles"
-    );
+    assert_eq!(tileset.tile_count, 240, "20 * (200 / 16) = 20 * 12 = 240 tiles");
 }

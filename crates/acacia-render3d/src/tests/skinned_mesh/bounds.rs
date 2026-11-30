@@ -33,23 +33,11 @@ fn deformed_bounds_cover_weighted_skinning_morphs_and_negative_scale() {
     renderer.set_morph_deltas(deltas.clone(), Vec::new());
     let bounds = renderer.local_bounds(&base).unwrap();
     for (index, delta) in deltas.into_iter().enumerate() {
-        let position = Vec3::new(
-            (index as f32 * 0.13).sin(),
-            (index as f32 * 0.23).cos(),
-            0.2,
-        ) + Vec3::from_array(delta);
-        let deformed = matrices[0].transform_point3(position) * 0.3
-            + matrices[1].transform_point3(position) * 0.7;
-        assert!(
-            deformed
-                .cmpge(Vec3::from_array(bounds.min) - Vec3::splat(1e-5))
-                .all()
-        );
-        assert!(
-            deformed
-                .cmple(Vec3::from_array(bounds.max) + Vec3::splat(1e-5))
-                .all()
-        );
+        let position =
+            Vec3::new((index as f32 * 0.13).sin(), (index as f32 * 0.23).cos(), 0.2) + Vec3::from_array(delta);
+        let deformed = matrices[0].transform_point3(position) * 0.3 + matrices[1].transform_point3(position) * 0.7;
+        assert!(deformed.cmpge(Vec3::from_array(bounds.min) - Vec3::splat(1e-5)).all());
+        assert!(deformed.cmple(Vec3::from_array(bounds.max) + Vec3::splat(1e-5)).all());
     }
     renderer.clear_morph_deltas();
     renderer.clear_skinning();
@@ -65,20 +53,13 @@ fn unused_joints_do_not_inflate_bounds_and_invalid_inputs_are_uncullable() {
         max: [1.0; 3],
     };
     let mut renderer = renderer();
-    renderer.set_skin_matrices(vec![
-        Mat4::IDENTITY,
-        Mat4::from_translation(Vec3::splat(1000.0)),
-    ]);
+    renderer.set_skin_matrices(vec![Mat4::IDENTITY, Mat4::from_translation(Vec3::splat(1000.0))]);
     let bounds = renderer.local_bounds(&base).unwrap();
     assert_eq!(bounds.min, base.min);
     assert_eq!(bounds.max, base.max);
     renderer.set_morph_deltas(vec![[f32::NAN, 0.0, 0.0]], Vec::new());
     assert!(renderer.local_bounds(&base).is_none());
-    let (_, radius) = crate::render_bounding_sphere(
-        &base,
-        &acacia_ecs::GlobalTransform3D::identity(),
-        Some(&renderer),
-    );
+    let (_, radius) = crate::render_bounding_sphere(&base, &acacia_ecs::GlobalTransform3D::identity(), Some(&renderer));
     assert_eq!(radius, f32::INFINITY);
 }
 

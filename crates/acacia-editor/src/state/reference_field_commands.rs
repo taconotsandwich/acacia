@@ -2,12 +2,10 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
 use acacia_api_desc::{FieldDescriptor, FieldType, ReferenceContract};
-use acacia_node::{
-    MAX_SERIALIZED_REFERENCE_ID, SerializedReferenceEntry, SerializedReferenceTable,
-};
+use acacia_node::{MAX_SERIALIZED_REFERENCE_ID, SerializedReferenceEntry, SerializedReferenceTable};
 use acacia_script_fields::field_map::{
-    FieldBlobEntry, FieldMapResource, SerializedTypeOwnerKind, blob_to_value_table,
-    dynamic_binary_to_value, dynamic_value_to_binary,
+    FieldBlobEntry, FieldMapResource, SerializedTypeOwnerKind, blob_to_value_table, dynamic_binary_to_value,
+    dynamic_value_to_binary,
 };
 use acacia_script_fields::{
     ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceId, ReferencePayload, ReferencePayloadRole,
@@ -17,19 +15,17 @@ use acacia_script_fields::{
 
 use super::command_state::EditorCommand;
 use super::field_path::{
-    ComponentArrayOp, FieldPathSeg, array_at_path, default_value_for_type, parse_field_path,
-    resolve_leaf_type, set_field_path_value,
+    ComponentArrayOp, FieldPathSeg, array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
+    set_field_path_value,
 };
 use super::field_values::{invalid_component_input, invalid_script_field};
 use super::node_instance_overrides::{
     prune_overrides, remove_override_owner, remove_override_owner_field, remove_override_refs,
-    set_override_owner_field, set_override_owner_removed, set_override_owner_table,
-    set_override_refs, v1_override_delta,
+    set_override_owner_field, set_override_owner_removed, set_override_owner_table, set_override_refs,
+    v1_override_delta,
 };
 use super::node_instances::ExpansionMeta;
-use super::script_field_defaults::{
-    canonical_script_field_path, materialize_script_path, rename_former_script_keys,
-};
+use super::script_field_defaults::{canonical_script_field_path, materialize_script_path, rename_former_script_keys};
 use super::{DISABLED_COMPONENT_KEY, EditorState, EditorStateError};
 
 #[path = "reference_field_commands/graph.rs"]
@@ -144,10 +140,7 @@ pub struct SerializedReferenceFieldValue {
     pub declared_type: String,
 }
 
-pub(super) fn reference_role_display(
-    role: &EditorReferenceRole,
-    refs: &SerializedReferenceTable,
-) -> String {
+pub(super) fn reference_role_display(role: &EditorReferenceRole, refs: &SerializedReferenceTable) -> String {
     if role.target == 0 {
         return "None".to_string();
     }
@@ -310,9 +303,7 @@ fn apply_replaced_role_to_table(
     }
 }
 
-fn expand_flattened_aggregate_paths(
-    value: acacia_binary::Value,
-) -> Result<acacia_binary::Value, String> {
+fn expand_flattened_aggregate_paths(value: acacia_binary::Value) -> Result<acacia_binary::Value, String> {
     match value {
         acacia_binary::Value::Array(values) => values
             .into_iter()
@@ -372,8 +363,7 @@ fn set_table_path_value(
     path: &str,
     value: acacia_binary::Value,
 ) -> Result<(), String> {
-    let segments =
-        parse_field_path(path).ok_or_else(|| format!("malformed field path {path:?}"))?;
+    let segments = parse_field_path(path).ok_or_else(|| format!("malformed field path {path:?}"))?;
     if segments.len() == 1 {
         table.insert(path.to_string(), value);
         return Ok(());
@@ -381,10 +371,7 @@ fn set_table_path_value(
     set_field_path_value(table, &segments, value)
 }
 
-fn table_value<'a>(
-    table: &'a acacia_binary::Table,
-    path: &str,
-) -> Option<&'a acacia_binary::Value> {
+fn table_value<'a>(table: &'a acacia_binary::Table, path: &str) -> Option<&'a acacia_binary::Value> {
     if table.contains_key(path) {
         return table.get(path);
     }
@@ -441,9 +428,7 @@ fn validate_descriptor_contract(
             (type_id, schema.reference_type_name(type_id).unwrap_or(""))
         })
         .collect::<Vec<_>>();
-    if descriptor.declared_type != metadata.declared_type()
-        || descriptor_implementers != metadata_implementers
-    {
+    if descriptor.declared_type != metadata.declared_type() || descriptor_implementers != metadata_implementers {
         return Err(format!(
             "descriptor reference contract {} does not match authoritative field-map contract {}",
             descriptor.declared_type,
@@ -505,9 +490,7 @@ fn lowest_unused_rid(
     reserved: Option<&SerializedReferenceTable>,
 ) -> Result<u64, String> {
     (1..=MAX_SERIALIZED_REFERENCE_ID)
-        .find(|rid| {
-            table.get(*rid).is_none() && reserved.is_none_or(|source| source.get(*rid).is_none())
-        })
+        .find(|rid| table.get(*rid).is_none() && reserved.is_none_or(|source| source.get(*rid).is_none()))
         .ok_or_else(|| "serialized-reference RID space is exhausted".to_string())
 }
 

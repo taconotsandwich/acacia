@@ -1,6 +1,4 @@
-use crate::{
-    CurveAxis, CurveDomain, CurveEditKind, CurveEditor, CurvePoint, CurveSurface, ui::UiPropertyId,
-};
+use crate::{CurveAxis, CurveDomain, CurveEditKind, CurveEditor, CurvePoint, CurveSurface, ui::UiPropertyId};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Shape {
@@ -30,16 +28,11 @@ impl CurveDomain for Envelope {
 
     fn sample(&self, points: &[CurvePoint<Shape>], x: f64) -> f64 {
         let after = points.partition_point(|point| point.x <= x);
-        match (
-            after.checked_sub(1).map(|index| points[index]),
-            points.get(after),
-        ) {
+        match (after.checked_sub(1).map(|index| points[index]), points.get(after)) {
             (None, _) => points[0].y,
             (Some(point), None) => point.y,
             (Some(point), Some(_)) if point.interpolation == Shape::Hold => point.y,
-            (Some(point), Some(next)) => {
-                point.y + (next.y - point.y) * (x - point.x) / (next.x - point.x)
-            }
+            (Some(point), Some(next)) => point.y + (next.y - point.y) * (x - point.x) / (next.x - point.x),
         }
     }
 
@@ -76,30 +69,12 @@ fn three() -> Vec<CurvePoint<Shape>> {
 fn a_curve_the_control_cannot_hold_is_refused() {
     let new = |points| CurveEditor::new(surface(3), Envelope { min_points: 2 }, points);
     assert!(new(vec![point(0.0, 0.0)]).is_err(), "below the floor");
+    assert!(new(vec![point(0.0, 0.0), point(11.0, 0.0)]).is_err(), "past x");
+    assert!(new(vec![point(0.0, 0.0), point(1.0, 2.0)]).is_err(), "past y");
+    assert!(new(vec![point(1.0, 0.0), point(1.0, 1.0)]).is_err(), "not rising");
+    assert!(new(vec![point(0.0, 0.0), point(1.0, f64::NAN)]).is_err(), "not finite");
     assert!(
-        new(vec![point(0.0, 0.0), point(11.0, 0.0)]).is_err(),
-        "past x"
-    );
-    assert!(
-        new(vec![point(0.0, 0.0), point(1.0, 2.0)]).is_err(),
-        "past y"
-    );
-    assert!(
-        new(vec![point(1.0, 0.0), point(1.0, 1.0)]).is_err(),
-        "not rising"
-    );
-    assert!(
-        new(vec![point(0.0, 0.0), point(1.0, f64::NAN)]).is_err(),
-        "not finite"
-    );
-    assert!(
-        new(vec![
-            point(0.0, 0.0),
-            point(1.0, 0.0),
-            point(2.0, 0.0),
-            point(3.0, 0.0)
-        ])
-        .is_err(),
+        new(vec![point(0.0, 0.0), point(1.0, 0.0), point(2.0, 0.0), point(3.0, 0.0)]).is_err(),
         "more than the document's pool"
     );
 }
@@ -117,11 +92,7 @@ fn one_drag_is_one_edit_holding_both_curves() {
     let edit = editor.release().expect("the curve changed");
     assert_eq!(edit.kind, CurveEditKind::Move);
     assert_eq!(edit.previous, three());
-    assert_eq!(
-        edit.points[1],
-        point(8.0, 0.5),
-        "29 px at 10 px/s, on the grid"
-    );
+    assert_eq!(edit.points[1], point(8.0, 0.5), "29 px at 10 px/s, on the grid");
     assert_eq!(editor.points(), edit.points);
     assert_eq!(editor.release(), None, "a gesture ends once");
     assert!(!editor.drag_to([0.0, 0.0]), "nothing is held after release");
@@ -177,11 +148,7 @@ fn a_point_stays_inside_the_axes_and_between_its_neighbors() {
 
     editor.press_point(2, [100.0, 50.0]);
     editor.drag_to([500.0, 50.0]);
-    assert_eq!(
-        editor.points()[2].x,
-        10.0,
-        "the last point stops at the axis"
-    );
+    assert_eq!(editor.points()[2].x, 10.0, "the last point stops at the axis");
 }
 
 #[test]
@@ -196,11 +163,7 @@ fn cancel_restores_the_curve_and_selection_the_gesture_began_on() {
     assert_eq!(editor.points(), three());
     assert_eq!(editor.selected(), Some(2));
     assert!(!editor.is_dragging());
-    assert_eq!(
-        editor.release(),
-        None,
-        "a cancelled gesture has no edit left"
-    );
+    assert_eq!(editor.release(), None, "a cancelled gesture has no edit left");
     assert!(!editor.cancel(), "there is nothing left to cancel");
 }
 
@@ -210,11 +173,7 @@ fn inserting_keeps_the_curve_until_the_point_is_dragged_and_is_one_edit() {
     assert!(editor.press_insert(0, [25.0, 37.5]));
     assert_eq!(editor.selected(), Some(1));
     assert_eq!(editor.points().len(), 4);
-    assert_eq!(
-        editor.points()[1],
-        point(2.5, 0.25),
-        "on the line as it stood"
-    );
+    assert_eq!(editor.points()[1], point(2.5, 0.25), "on the line as it stood");
     for x in [0.0, 1.0, 2.5, 4.0, 7.5] {
         let before = editor.domain().sample(editor.committed(), x);
         assert!(
@@ -251,10 +210,7 @@ fn insertion_stops_at_the_pool_and_past_the_last_span() {
     assert_eq!(full.points().len(), 3);
 
     let mut roomy = editor(three());
-    assert!(
-        !roomy.press_insert(2, [0.0, 0.0]),
-        "no span after the last point"
-    );
+    assert!(!roomy.press_insert(2, [0.0, 0.0]), "no span after the last point");
     assert!(!roomy.is_dragging());
 }
 
@@ -286,17 +242,9 @@ fn a_gesture_holds_the_curve_against_other_edits() {
 #[test]
 fn interpolation_is_an_edit_only_when_it_changes_anything() {
     let mut editor = editor(three());
-    assert_eq!(
-        editor.set_interpolation(Shape::Hold),
-        Ok(None),
-        "no selection"
-    );
+    assert_eq!(editor.set_interpolation(Shape::Hold), Ok(None), "no selection");
     editor.select(Some(0)).unwrap();
-    assert_eq!(
-        editor.set_interpolation(Shape::Linear),
-        Ok(None),
-        "already so"
-    );
+    assert_eq!(editor.set_interpolation(Shape::Linear), Ok(None), "already so");
 
     let edit = editor.set_interpolation(Shape::Hold).unwrap().unwrap();
     assert_eq!(edit.kind, CurveEditKind::Interpolation);
@@ -327,9 +275,7 @@ impl CurveDomain for WholeCurve {
     }
 
     fn set_interpolation(&self, points: &mut [CurvePoint<Shape>], _: usize, shape: Shape) {
-        points
-            .iter_mut()
-            .for_each(|point| point.interpolation = shape);
+        points.iter_mut().for_each(|point| point.interpolation = shape);
     }
 }
 
@@ -360,11 +306,7 @@ fn display_zoom_and_pan_change_pixels_and_never_values() {
 
     editor.pan([10.0, 0.0]);
     assert_eq!(editor.points(), three(), "panning reaches no value");
-    assert_eq!(
-        editor.view().visible().0,
-        [2.0, 7.0],
-        "20 px/s, so half a second"
-    );
+    assert_eq!(editor.view().visible().0, [2.0, 7.0], "20 px/s, so half a second");
 
     editor.zoom(0.25).unwrap();
     assert_eq!(
@@ -417,11 +359,7 @@ fn a_view_panned_in_small_steps_still_reaches_the_ends_of_its_axes() {
     for _ in 0..200 {
         panned.pan([-6.0, 0.0]);
     }
-    assert_eq!(
-        panned.view().visible().0[1],
-        4.0,
-        "the last key stays in view"
-    );
+    assert_eq!(panned.view().visible().0[1], 4.0, "the last key stays in view");
     for _ in 0..200 {
         panned.pan([6.0, 0.0]);
     }

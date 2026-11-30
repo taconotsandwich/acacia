@@ -27,10 +27,7 @@ impl HostString {
         {
             use std::os::windows::ffi::OsStrExt;
             let mut value: Vec<u16> = value.encode_wide().collect();
-            assert!(
-                !value.contains(&0),
-                "hosting strings must not contain nulls"
-            );
+            assert!(!value.contains(&0), "hosting strings must not contain nulls");
             value.push(0);
             Self { value }
         }
@@ -38,8 +35,7 @@ impl HostString {
         {
             use std::os::unix::ffi::OsStrExt;
             Self {
-                value: std::ffi::CString::new(value.as_bytes())
-                    .expect("hosting strings must not contain nulls"),
+                value: std::ffi::CString::new(value.as_bytes()).expect("hosting strings must not contain nulls"),
             }
         }
     }

@@ -5,8 +5,7 @@ use serde::{Deserialize, Serialize};
 const MAGIC: [u8; 4] = *b"SPAT";
 
 pub(super) fn size(kind: Spatializer, state: impl Serialize) -> Result<usize, DspSnapshotError> {
-    postcard::experimental::serialized_size(&(MAGIC, kind, state))
-        .map_err(|_| DspSnapshotError::InvalidState)
+    postcard::experimental::serialized_size(&(MAGIC, kind, state)).map_err(|_| DspSnapshotError::InvalidState)
 }
 
 pub(super) fn write(
@@ -17,19 +16,13 @@ pub(super) fn write(
     snapshot::write_value((MAGIC, kind, state), output)
 }
 
-pub(super) fn read<'a, T: Deserialize<'a>>(
-    kind: Spatializer,
-    input: &'a [u8],
-) -> Result<T, DspSnapshotError> {
+pub(super) fn read<'a, T: Deserialize<'a>>(kind: Spatializer, input: &'a [u8]) -> Result<T, DspSnapshotError> {
     let mut reader = reader(kind, input)?;
     let state = reader.read()?;
     reader.finish()?;
     Ok(state)
 }
 
-pub(super) fn reader(
-    kind: Spatializer,
-    input: &[u8],
-) -> Result<snapshot::Reader<'_>, DspSnapshotError> {
+pub(super) fn reader(kind: Spatializer, input: &[u8]) -> Result<snapshot::Reader<'_>, DspSnapshotError> {
     snapshot::Reader::with_header((MAGIC, kind), input)
 }

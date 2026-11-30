@@ -1,7 +1,6 @@
 use crate::ffi_types::FfiAudioPreset;
 use crate::ffi_types::{
-    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
-    FfiAudioMixMatrix,
+    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioMixMatrix,
 };
 use acacia_audio_device::AudioState;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -16,8 +15,7 @@ use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 
 use super::{
-    FfiAudioPlayOptions, marker_positions, resolve_audio_clip_handle, resolve_play_options,
-    status_from_audio_error,
+    FfiAudioPlayOptions, marker_positions, resolve_audio_clip_handle, resolve_play_options, status_from_audio_error,
 };
 
 /// Play a non-spatial audio asset and return a voice id.

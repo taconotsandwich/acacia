@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 
 use acacia_editor::dock::controller::{DockTab, DockWindow};
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
-    UiLengthPercentage, UiPropertyValue, UiPropertyValueData,
+    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage,
+    UiPropertyValue, UiPropertyValueData,
 };
 use acacia_ui_controls::pointer::{Effect, Event, Phase, PointerGesture, Policy};
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
@@ -26,11 +26,7 @@ pub struct DockView {
 }
 
 impl DockView {
-    pub fn focused_panel<'a>(
-        &self,
-        snapshot: &UiPresentationSnapshot,
-        frame: &'a DockFrame,
-    ) -> Option<&'a str> {
+    pub fn focused_panel<'a>(&self, snapshot: &UiPresentationSnapshot, frame: &'a DockFrame) -> Option<&'a str> {
         let contains_focus = |key: &str| {
             self.items
                 .get(key)
@@ -69,11 +65,7 @@ impl DockView {
         true
     }
 
-    pub fn lost_capture(
-        &self,
-        snapshot: &UiPresentationSnapshot,
-        frames: &acacia_window::WindowInputFrames,
-    ) -> bool {
+    pub fn lost_capture(&self, snapshot: &UiPresentationSnapshot, frames: &acacia_window::WindowInputFrames) -> bool {
         let Some((element, window)) = self.capture else {
             return false;
         };
@@ -105,9 +97,7 @@ impl DockView {
     }
 
     pub fn handle(&mut self, event: &UiActionEvent, dock: &mut EditorDock) -> bool {
-        if self
-            .capture
-            .is_some_and(|(source, _)| source == event.source())
+        if self.capture.is_some_and(|(source, _)| source == event.source())
             && matches!(
                 event.what(),
                 (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
@@ -146,10 +136,7 @@ impl DockView {
                 if transition == Event::Release {
                     self.capture = None;
                 }
-                match self
-                    .gesture
-                    .transition(transition, panel, position, true, Policy::DOCK)
-                {
+                match self.gesture.transition(transition, panel, position, true, Policy::DOCK) {
                     Effect::Start => Some(DockAction::BeginPanelDrag {
                         panel: panel.to_owned(),
                         position,
@@ -165,16 +152,14 @@ impl DockView {
                 if std::mem::take(&mut self.pointer_terminal) {
                     return true;
                 }
-                event
-                    .item_text_key()
-                    .map(|panel| DockAction::Select(panel.to_owned()))
+                event.item_text_key().map(|panel| DockAction::Select(panel.to_owned()))
             }
-            ("dock-float", Some(UiActionPayloadData::Command(_))) => event
-                .item_text_key()
-                .map(|panel| DockAction::Float(panel.to_owned())),
-            ("dock-close", Some(UiActionPayloadData::Command(_))) => event
-                .item_text_key()
-                .map(|panel| DockAction::Toggle(panel.to_owned())),
+            ("dock-float", Some(UiActionPayloadData::Command(_))) => {
+                event.item_text_key().map(|panel| DockAction::Float(panel.to_owned()))
+            }
+            ("dock-close", Some(UiActionPayloadData::Command(_))) => {
+                event.item_text_key().map(|panel| DockAction::Toggle(panel.to_owned()))
+            }
             ("dock-reset", Some(UiActionPayloadData::Command(_))) => Some(DockAction::Reset),
             ("dock-redock", Some(UiActionPayloadData::Command(_))) => {
                 self.frame.as_ref().and_then(|frame| match &frame.owner {
@@ -183,20 +168,14 @@ impl DockView {
                 })
             }
             ("dock-splitter", Some(UiActionPayloadData::Pointer(pointer))) => {
-                let index = event
-                    .item_text_key()
-                    .and_then(|key| key.parse::<usize>().ok());
+                let index = event.item_text_key().and_then(|key| key.parse::<usize>().ok());
                 let Some(vertical) = index
                     .and_then(|index| self.frame.as_ref()?.splitters.get(index))
                     .map(|splitter| splitter.vertical)
                 else {
                     return false;
                 };
-                let origin = dock
-                    .bounds
-                    .get(&event.window())
-                    .copied()
-                    .unwrap_or_default();
+                let origin = dock.bounds.get(&event.window()).copied().unwrap_or_default();
                 let cursor = if vertical {
                     pointer.window_x - origin[0]
                 } else {
@@ -215,8 +194,7 @@ impl DockView {
                         })
                     }
                     (UiEventId::Hover, UiEventPhase::Update)
-                        if self.splitter.is_some()
-                            && self.capture == Some((event.source(), event.window())) =>
+                        if self.splitter.is_some() && self.capture == Some((event.source(), event.window())) =>
                     {
                         Some(DockAction::MoveSplitterDrag(cursor))
                     }
@@ -262,12 +240,7 @@ impl DockView {
         let floating = matches!(frame.owner, DockWindow::Floating(_));
         crate::presentation::flag(commands, document, "main-window", !floating);
         crate::presentation::flag(commands, document, "floating-window", floating);
-        crate::presentation::text(
-            commands,
-            document,
-            "dock-redock-tooltip",
-            &redock_tooltip(frame),
-        );
+        crate::presentation::text(commands, document, "dock-redock-tooltip", &redock_tooltip(frame));
         // The tabs hide their hints while a panel is dragged. The rows stay as
         // they are, so the tab holding the drag keeps its pointer: the strip
         // alone says whether the pointer is in this window, where the tab
@@ -300,14 +273,8 @@ impl DockView {
         if let Some(view) = elements.get("dock-leaves") {
             for index in 0..frame.leaves.len() {
                 let key = format!("leaf:{index}");
-                self.items.request(
-                    commands,
-                    view,
-                    key,
-                    &index.to_string(),
-                    "dock-leaf",
-                    changed,
-                );
+                self.items
+                    .request(commands, view, key, &index.to_string(), "dock-leaf", changed);
             }
         }
         let mut tabs = Vec::new();
@@ -316,8 +283,7 @@ impl DockView {
             let width = if floating {
                 FLOATING_TAB_WIDTH
             } else {
-                acacia_editor_theme::TAB_WIDTH
-                    .min((leaf.w / leaf.tabs.len().max(1) as f32).max(56.0))
+                acacia_editor_theme::TAB_WIDTH.min((leaf.w / leaf.tabs.len().max(1) as f32).max(56.0))
             };
             let compact = width < 88.0;
             for (index, tab) in leaf.tabs.iter().enumerate() {
@@ -332,14 +298,7 @@ impl DockView {
                 };
                 tabs.push(
                     UiCollectionRow::new(&tab.panel_id)
-                        .text(
-                            "title",
-                            if compact {
-                                &tab.short_title
-                            } else {
-                                &tab.title
-                            },
-                        )
+                        .text("title", if compact { &tab.short_title } else { &tab.title })
                         .text("tooltip", tab_tooltip(&frame.owner, tab))
                         .text("class", class)
                         .text("size", if compact { "compact" } else { "" }),
@@ -382,39 +341,22 @@ impl DockView {
                         [rect.x, rect.y - (hit - rect.h) / 2.0, rect.w, hit]
                     },
                 );
-                UiCollectionRow::new(index.to_string()).text(
-                    "class",
-                    if splitter.vertical {
-                        "vertical"
-                    } else {
-                        "horizontal"
-                    },
-                )
+                UiCollectionRow::new(index.to_string())
+                    .text("class", if splitter.vertical { "vertical" } else { "horizontal" })
             })
             .collect();
         let changed = collections.publish(commands, document, "dock-splitters", splitters);
         if let Some(view) = elements.get("dock-splitters") {
             for index in 0..frame.splitters.len() {
                 let key = format!("splitter:{index}");
-                self.items.request(
-                    commands,
-                    view,
-                    key,
-                    &index.to_string(),
-                    "dock-splitter",
-                    changed,
-                );
+                self.items
+                    .request(commands, view, key, &index.to_string(), "dock-splitter", changed);
             }
         }
         let extensions = frame
             .leaves
             .iter()
-            .filter(|leaf| {
-                !leaf.empty
-                    && !super::PANEL_ELEMENTS
-                        .iter()
-                        .any(|(id, _)| *id == leaf.selected_panel)
-            })
+            .filter(|leaf| !leaf.empty && !super::PANEL_ELEMENTS.iter().any(|(id, _)| *id == leaf.selected_panel))
             .collect::<Vec<_>>();
         let rows = extensions
             .iter()
@@ -443,14 +385,8 @@ impl DockView {
         if let Some(view) = elements.get("dock-extensions") {
             for leaf in extensions {
                 let id = &leaf.selected_panel;
-                self.items.request(
-                    commands,
-                    view,
-                    format!("extension:{id}"),
-                    id,
-                    "dock-extension",
-                    changed,
-                );
+                self.items
+                    .request(commands, view, format!("extension:{id}"), id, "dock-extension", changed);
             }
         }
         self.items.retain(commands, |key, element, commands| {
@@ -463,10 +399,7 @@ impl DockView {
         });
         for (panel, authored) in super::PANEL_ELEMENTS {
             if let Some(element) = elements.get(authored) {
-                let leaf = frame
-                    .leaves
-                    .iter()
-                    .find(|leaf| leaf.selected_panel == panel);
+                let leaf = frame.leaves.iter().find(|leaf| leaf.selected_panel == panel);
                 commands.set_visible(element, leaf.is_some());
                 if let Some(leaf) = leaf {
                     set_rect(
@@ -493,11 +426,7 @@ impl DockView {
             if let Some(avatar) = &frame.avatar {
                 // The pointer sits just inside the avatar's top-left corner.
                 let [x, y] = avatar.pointer;
-                set_rect(
-                    commands,
-                    element,
-                    [x - 12.0, y - 12.0, AVATAR_SIZE, AVATAR_SIZE],
-                );
+                set_rect(commands, element, [x - 12.0, y - 12.0, AVATAR_SIZE, AVATAR_SIZE]);
                 crate::presentation::text(commands, document, "dock-avatar-title", &avatar.title);
             }
         }
@@ -547,9 +476,7 @@ fn set_rect(commands: &mut impl SetStyle, element: UiElementId, rect: [f32; 4]) 
         commands.set(
             element,
             acacia_ui_style::longhand_id(property).unwrap(),
-            UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
-                UiLengthPercentage::px(value),
-            )),
+            UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(value))),
         );
     }
 }

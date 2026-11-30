@@ -17,11 +17,7 @@ pub fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUiDocument {
                     tag: strings.intern(&node.tag),
                     dom_id: node.id.as_deref().map(|id| strings.intern(id)),
                     local_id: node.local_id.as_deref().map(|id| strings.intern(id)),
-                    classes: node
-                        .classes
-                        .iter()
-                        .map(|class| strings.intern(class))
-                        .collect(),
+                    classes: node.classes.iter().map(|class| strings.intern(class)).collect(),
                     attributes: node
                         .attributes
                         .iter()
@@ -33,12 +29,7 @@ pub fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUiDocument {
                     inline_style: node.inline_style.clone(),
                     on_events: node.on_events,
                     stop_events: node.stop_events,
-                    children: node
-                        .children
-                        .iter()
-                        .copied()
-                        .map(CompiledNodeId::new)
-                        .collect(),
+                    children: node.children.iter().copied().map(CompiledNodeId::new).collect(),
                 }),
             },
         })
@@ -108,9 +99,7 @@ pub fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUiDocument {
         tables: Vec::new(),
         packages: Vec::new(),
         package_elements: Vec::new(),
-        manifest_digest: acacia_ui_compiler::assemble_authoring_manifest(&[])
-            .unwrap()
-            .digest(),
+        manifest_digest: acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap().digest(),
         source: CompiledSource {
             document: source,
             locations: vec![

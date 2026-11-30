@@ -72,10 +72,7 @@ fn a_new_secondary_waits_for_content_without_holding_main_frames() {
     }
     let _ = done.send(());
     let completed = released_after.join().unwrap();
-    assert_eq!(
-        completed, 3,
-        "main frames waited on an unprepared secondary surface"
-    );
+    assert_eq!(completed, 3, "main frames waited on an unprepared secondary surface");
 }
 
 #[test]

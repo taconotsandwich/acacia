@@ -100,9 +100,9 @@ pub(super) fn parse_supplemental_retention(
             .collect::<String>();
         let path = match form {
             RetainForm::Macro => argument.as_str(),
-            RetainForm::Pointer => argument.strip_suffix(POINTER_CAST).ok_or_else(|| {
-                format!("line {line} {marker} requires a symbol cast to *const () as usize")
-            })?,
+            RetainForm::Pointer => argument
+                .strip_suffix(POINTER_CAST)
+                .ok_or_else(|| format!("line {line} {marker} requires a symbol cast to *const () as usize"))?,
         };
         cursor = semicolon + 1;
         // The macro forwards its path parameter through this call; its
@@ -118,9 +118,7 @@ pub(super) fn parse_supplemental_retention(
                 .or_default()
                 .push(line);
         } else {
-            for symbol in retained_symbols(path, domain_table)
-                .map_err(|error| format!("line {line} {error}"))?
-            {
+            for symbol in retained_symbols(path, domain_table).map_err(|error| format!("line {line} {error}"))? {
                 retention.exports.entry(symbol).or_default().push(line);
             }
         }
@@ -154,14 +152,9 @@ fn retained_symbols(
         return Ok(vec![last.to_owned()]);
     }
 
-    let owner = module
-        .split("::")
-        .next()
-        .expect("a validated path has a leading crate");
+    let owner = module.split("::").next().expect("a validated path has a leading crate");
     if !owner.starts_with("acacia_") {
-        return Err(format!(
-            "retains the domain table of non-Acacia crate {owner}"
-        ));
+        return Err(format!("retains the domain table of non-Acacia crate {owner}"));
     }
     let exports = domain_table(module)?;
     if exports.is_empty() {
@@ -184,12 +177,8 @@ fn retained_symbols(
 /// `crates/acacia-tween-ffi/src/lib.rs`.
 pub(super) fn domain_table_exports(root: &Path, module: &str) -> Result<Vec<String>, String> {
     let path = domain_module_path(root, module)?;
-    let source = fs::read_to_string(&path).map_err(|error| {
-        format!(
-            "cannot read domain table source {}: {error}",
-            path.display()
-        )
-    })?;
+    let source = fs::read_to_string(&path)
+        .map_err(|error| format!("cannot read domain table source {}: {error}", path.display()))?;
     domain_table_exports_in_source(&source).map_err(|error| format!("{}: {error}", path.display()))
 }
 
@@ -199,10 +188,7 @@ fn domain_module_path(root: &Path, module: &str) -> Result<PathBuf, String> {
         .next()
         .filter(|segment| !segment.is_empty())
         .ok_or_else(|| format!("domain table path `{module}` names no crate"))?;
-    let mut directory = root
-        .join("crates")
-        .join(owner.replace('_', "-"))
-        .join("src");
+    let mut directory = root.join("crates").join(owner.replace('_', "-")).join("src");
     let modules = segments.collect::<Vec<_>>();
     let Some((leaf, parents)) = modules.split_last() else {
         return Ok(directory.join("lib.rs"));
@@ -238,8 +224,8 @@ fn domain_table_exports_in_source(source: &str) -> Result<Vec<String>, String> {
         .position(|byte| *byte == b'[')
         .map(|offset| list + offset)
         .ok_or_else(|| "exports list has no opening bracket".to_owned())?;
-    let close = matching_delimiter(bytes, open, b'[', b']')
-        .ok_or_else(|| "exports list has no closing bracket".to_owned())?;
+    let close =
+        matching_delimiter(bytes, open, b'[', b']').ok_or_else(|| "exports list has no closing bracket".to_owned())?;
 
     let mut exports = Vec::new();
     for entry in strip_attributes(&code[open + 1..close]).split(',') {
@@ -348,8 +334,7 @@ fn code_only(source: &str) -> Result<String, String> {
         code.push(bytes[index]);
         index += 1;
     }
-    String::from_utf8(code)
-        .map_err(|error| format!("supplemental retention source is not UTF-8: {error}"))
+    String::from_utf8(code).map_err(|error| format!("supplemental retention source is not UTF-8: {error}"))
 }
 
 fn blank(region: &[u8], code: &mut Vec<u8>) {
@@ -376,9 +361,7 @@ fn next_form_marker(bytes: &[u8], from: usize, form: RetainForm) -> Option<usize
             continue;
         }
         if matches!(form, RetainForm::Pointer) {
-            let next = bytes[index..]
-                .iter()
-                .find(|byte| !byte.is_ascii_whitespace());
+            let next = bytes[index..].iter().find(|byte| !byte.is_ascii_whitespace());
             if next != Some(&b'(') {
                 continue;
             }
@@ -398,9 +381,7 @@ fn retain_marker_count(bytes: &[u8]) -> usize {
 }
 
 fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    haystack
-        .windows(needle.len())
-        .position(|window| window == needle)
+    haystack.windows(needle.len()).position(|window| window == needle)
 }
 
 fn validate_rust_symbol_path(path: &str) -> Result<(), String> {
@@ -424,11 +405,7 @@ fn is_identifier_byte(byte: u8) -> bool {
 }
 
 fn line_number(bytes: &[u8], offset: usize) -> usize {
-    bytes[..offset]
-        .iter()
-        .filter(|byte| **byte == b'\n')
-        .count()
-        + 1
+    bytes[..offset].iter().filter(|byte| **byte == b'\n').count() + 1
 }
 
 #[cfg(test)]

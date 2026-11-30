@@ -24,9 +24,7 @@ fn checked_len<T>(ptr: *const T, len: impl Len) -> Result<usize, ArgError> {
         return Err(ArgError::Null { len: Some(len) });
     }
     if !ptr.is_aligned() {
-        return Err(ArgError::Misaligned {
-            align: align_of::<T>(),
-        });
+        return Err(ArgError::Misaligned { align: align_of::<T>() });
     }
     Ok(len)
 }
@@ -101,10 +99,7 @@ pub unsafe fn slice_mut<'a, T>(ptr: *mut T, len: impl Len) -> Result<&'a mut [T]
 /// `ptr` points to `len` writable `T` slots in one allocation, they stay valid
 /// for `'a`, and nothing else reads or writes them for `'a`. The slots need not
 /// be initialized.
-pub unsafe fn out_slice<'a, T>(
-    ptr: *mut T,
-    len: impl Len,
-) -> Result<&'a mut [MaybeUninit<T>], ArgError> {
+pub unsafe fn out_slice<'a, T>(ptr: *mut T, len: impl Len) -> Result<&'a mut [MaybeUninit<T>], ArgError> {
     let len = checked_len(ptr.cast_const(), len)?;
     if len == 0 {
         return Ok(&mut []);
@@ -131,10 +126,7 @@ pub unsafe fn out_slice<'a, T>(
 ///
 /// The contract of [`out_slice`] when `ptr` is non-null. A null `ptr` is never
 /// touched.
-pub unsafe fn query_out_slice<'a, T>(
-    ptr: *mut T,
-    len: impl Len,
-) -> Result<&'a mut [MaybeUninit<T>], ArgError> {
+pub unsafe fn query_out_slice<'a, T>(ptr: *mut T, len: impl Len) -> Result<&'a mut [MaybeUninit<T>], ArgError> {
     let len = len.to_usize()?;
     if ptr.is_null() {
         return Ok(&mut []);

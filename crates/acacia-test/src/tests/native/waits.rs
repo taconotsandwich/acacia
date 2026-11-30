@@ -1,19 +1,13 @@
 use super::*;
 use acacia_ecs::{FixedTimestep, Name, World};
-use acacia_script_rs::{
-    ResourceAccessRegistry, TimeResource, run_native_fixed_update, run_native_update,
-};
+use acacia_script_rs::{ResourceAccessRegistry, TimeResource, run_native_fixed_update, run_native_update};
 
 struct WaitingCase {
     step: u8,
     count: u64,
 }
 impl ScriptTest for WaitingCase {
-    fn resume(
-        &mut self,
-        cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         let entity = cx.entity();
         self.step += 1;
         match self.step {
@@ -23,19 +17,13 @@ impl ScriptTest for WaitingCase {
             }
             2 => {
                 assert_eq!(test.phase(), TestPhase::Update);
-                assert_eq!(
-                    cx.get_on::<Name>(entity).unwrap().0,
-                    "changed between callbacks"
-                );
+                assert_eq!(cx.get_on::<Name>(entity).unwrap().0, "changed between callbacks");
                 cx.get_on_mut::<Name>(entity).unwrap().0 = "fixed wait".into();
                 Ok(TestStep::WaitFixedTicks(2))
             }
             _ => {
                 assert_eq!(test.phase(), TestPhase::FixedUpdate);
-                assert_eq!(
-                    cx.get_on::<Name>(entity).unwrap().0,
-                    "changed during fixed wait"
-                );
+                assert_eq!(cx.get_on::<Name>(entity).unwrap().0, "changed during fixed wait");
                 Ok(TestStep::Complete)
             }
         }
@@ -71,15 +59,14 @@ fn clocks(world: &mut World, frame: u64, fixed_tick: u64) {
 
 #[test]
 fn waits_resume_only_in_the_requested_live_phase_with_a_fresh_world_borrow() {
-    let (mut world, registry, entity) =
-        execution::setup_configured("wait::normal", |world, registry| {
-            let mut resources = ResourceAccessRegistry::new();
-            resources.register::<TimeResource>();
-            resources.register::<FixedTimestep>();
-            registry.set_resource_access(resources);
-            world.insert_resource(TimeResource::default());
-            world.insert_resource(FixedTimestep::with_fixed_delta(0.02));
-        });
+    let (mut world, registry, entity) = execution::setup_configured("wait::normal", |world, registry| {
+        let mut resources = ResourceAccessRegistry::new();
+        resources.register::<TimeResource>();
+        resources.register::<FixedTimestep>();
+        registry.set_resource_access(resources);
+        world.insert_resource(TimeResource::default());
+        world.insert_resource(FixedTimestep::with_fixed_delta(0.02));
+    });
     clocks(&mut world, 10, 20);
     run_native_fixed_update(&mut world, &registry);
     assert_eq!(world.get_component::<Name>(entity).unwrap().0, "before");
@@ -114,10 +101,7 @@ fn waits_resume_only_in_the_requested_live_phase_with_a_fresh_world_borrow() {
 
 #[test]
 fn invalid_waits_and_effective_frame_budget_fail_without_resuming_the_body() {
-    for (id, message) in [
-        ("wait::zero", "greater than zero"),
-        ("wait::overflow", "overflow"),
-    ] {
+    for (id, message) in [("wait::zero", "greater than zero"), ("wait::overflow", "overflow")] {
         let (mut world, registry, entity) = execution::setup(id);
         run_native_update(&mut world, &registry);
         let result = snapshot().unwrap();

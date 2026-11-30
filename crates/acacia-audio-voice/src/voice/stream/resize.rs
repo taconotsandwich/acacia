@@ -40,10 +40,7 @@ impl StreamingVoiceProducer {
         Ok(self.install_buffer(&mut prepared))
     }
 
-    pub fn prepare_buffer(
-        &self,
-        capacity_frames: usize,
-    ) -> Result<PreparedStreamBuffer, AudioError> {
+    pub fn prepare_buffer(&self, capacity_frames: usize) -> Result<PreparedStreamBuffer, AudioError> {
         let samples = validate_capacity(capacity_frames, self.ring.channels)?;
         let bytes = buffer::sample_bytes(samples)?;
         let reservation = self
@@ -105,13 +102,9 @@ impl StreamingVoiceProducer {
             }
         }
         let next = prepared.take().expect("prepared stream buffer");
-        next.buffer
-            .write_position
-            .store(self.write_position, Ordering::Release);
+        next.buffer.write_position.store(self.write_position, Ordering::Release);
         self.buffer = next.buffer;
-        self.ring
-            .capacity_frames
-            .store(capacity_frames, Ordering::Release);
+        self.ring.capacity_frames.store(capacity_frames, Ordering::Release);
         self.resize_pending = true;
         self.ring.pending_buffer.put(next.envelope);
         if self.buffered_frames() >= self.prebuffer_frames() {

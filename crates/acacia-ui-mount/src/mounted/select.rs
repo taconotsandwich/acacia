@@ -44,9 +44,7 @@ impl SelectorCache {
         if parsed.len() >= SELECTOR_CACHE_CAPACITY {
             parsed.clear();
         }
-        let selectors = acacia_ui_style::parse_selector_list(source)
-            .ok()
-            .map(Arc::from);
+        let selectors = acacia_ui_style::parse_selector_list(source).ok().map(Arc::from);
         parsed.insert(source.into(), selectors.clone());
         selectors
     }
@@ -89,9 +87,7 @@ impl MountedUiInstance {
         let view = self.view();
         range.filter(move |&node| {
             self.dom.nodes[node as usize].is_element()
-                && selectors
-                    .iter()
-                    .any(|selector| selector.matches_in(&view, node, scope))
+                && selectors.iter().any(|selector| selector.matches_in(&view, node, scope))
         })
     }
 }

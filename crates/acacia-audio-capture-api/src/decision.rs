@@ -34,8 +34,7 @@ pub struct ReplayFailure {
 
 impl ReplayFailure {
     pub fn new(memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
-        let storage =
-            memory.reserve(AudioMemoryCategory::Dsp, arc_storage_bytes::<Self>() as u64)?;
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, arc_storage_bytes::<Self>() as u64)?;
         Ok(Arc::new(Self {
             value: AtomicBool::new(false),
             _storage: storage,
@@ -99,10 +98,7 @@ impl DecisionTrace {
         recorded
     }
 
-    pub fn replay(
-        decision: RecordedDecision,
-        failed: Arc<ReplayFailure>,
-    ) -> Result<Self, AudioError> {
+    pub fn replay(decision: RecordedDecision, failed: Arc<ReplayFailure>) -> Result<Self, AudioError> {
         decision.validate()?;
         Ok(Self {
             replay: Some(Replay { decision, failed }),
@@ -117,10 +113,7 @@ impl DecisionTrace {
                 replay.failed.mark_failed();
                 return false;
             }
-            return replay
-                .decision
-                .first_true
-                .is_some_and(|first| index >= first);
+            return replay.decision.first_true.is_some_and(|first| index >= first);
         }
         let value = read();
         if self.enabled.load(Ordering::Acquire) {

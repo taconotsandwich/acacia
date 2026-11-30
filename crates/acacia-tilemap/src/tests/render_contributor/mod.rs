@@ -44,10 +44,7 @@ fn world_with_tilemap() -> (World, Entity) {
     tileset.set_loaded(Tileset {
         atlas,
         tile_size: UVec2::splat(16),
-        tiles: vec![TileDef::from_rect(Rect2::new(
-            Vec2::ZERO,
-            Vec2::splat(16.0),
-        ))],
+        tiles: vec![TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(16.0)))],
     });
     let tilemap = Tilemap2D::with_tiles(
         tileset,

@@ -36,9 +36,7 @@ fn tmx_object_layer_emits_collider_nodes() {
     fs::write(&map_path, TMX_WITH_OBJECT_LAYER).expect("write tmx");
 
     let ctx = make_ctx(&map_path, &cache_dir);
-    let result = TiledMapImporter
-        .execute(&ctx, &mut ())
-        .expect("import should succeed");
+    let result = TiledMapImporter.execute(&ctx, &mut ()).expect("import should succeed");
 
     let node_output = result
         .outputs
@@ -78,17 +76,9 @@ fn tmx_object_layer_emits_collider_nodes() {
         wall_node.components.contains_key(&collider_key),
         "wall should have Collider2D"
     );
-    let shape_field = FieldId::from_component_field(
-        &DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(),
-        "shape",
-    )
-    .to_string();
-    let wall_fields = wall_node
-        .components
-        .get(&collider_key)
-        .unwrap()
-        .get("fields")
-        .unwrap();
+    let shape_field =
+        FieldId::from_component_field(&DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(), "shape").to_string();
+    let wall_fields = wall_node.components.get(&collider_key).unwrap().get("fields").unwrap();
     assert_eq!(
         wall_fields.get(&shape_field).and_then(|v| v.as_str()),
         Some("box"),
@@ -111,15 +101,10 @@ fn tmx_object_layer_emits_collider_nodes() {
         Some("polygon"),
         "barrier should have polygon shape"
     );
-    let verts_field = FieldId::from_component_field(
-        &DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(),
-        "vertices",
-    )
-    .to_string();
-    let verts = barrier_fields
-        .get(&verts_field)
-        .and_then(|v| v.as_array())
-        .unwrap();
+    let verts_field =
+        FieldId::from_component_field(&DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(), "vertices")
+            .to_string();
+    let verts = barrier_fields.get(&verts_field).and_then(|v| v.as_array()).unwrap();
     assert_eq!(verts.len(), 3, "polygon should have 3 vertices");
 
     // Spawn: no collider.
@@ -129,14 +114,8 @@ fn tmx_object_layer_emits_collider_nodes() {
     );
     // But it should have a transform_2d at the right position.
     let t2d = spawn_node.transform_2d.as_ref().expect("transform_2d");
-    assert!(
-        (t2d.position[0] - 80.0).abs() < 0.01,
-        "spawn x should be 80"
-    );
-    assert!(
-        (t2d.position[1] - 80.0).abs() < 0.01,
-        "spawn y should be 80"
-    );
+    assert!((t2d.position[0] - 80.0).abs() < 0.01, "spawn x should be 80");
+    assert!((t2d.position[1] - 80.0).abs() < 0.01, "spawn y should be 80");
 
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -208,29 +187,19 @@ fn ellipse_with_subpixel_rounding_still_becomes_circle() {
         "near-circular ellipse should emit a Collider2D"
     );
 
-    let fields = coin_node
-        .components
-        .get(&collider_key)
-        .unwrap()
-        .get("fields")
-        .unwrap();
+    let fields = coin_node.components.get(&collider_key).unwrap().get("fields").unwrap();
 
-    let shape_field = FieldId::from_component_field(
-        &DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(),
-        "shape",
-    )
-    .to_string();
+    let shape_field =
+        FieldId::from_component_field(&DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(), "shape").to_string();
     assert_eq!(
         fields.get(&shape_field).and_then(|v| v.as_str()),
         Some("circle"),
         "near-circular ellipse should produce a circle shape"
     );
 
-    let radius_field = FieldId::from_component_field(
-        &DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(),
-        "radius",
-    )
-    .to_string();
+    let radius_field =
+        FieldId::from_component_field(&DescriptorKey::new("acacia.physics2d.Collider2D").unwrap(), "radius")
+            .to_string();
     let radius = fields
         .get(&radius_field)
         .and_then(|v| v.as_float())
@@ -317,22 +286,14 @@ fn polyline_object_becomes_an_edge_polyline_collider() {
         .get(&points_field)
         .and_then(|v| v.as_array())
         .expect("points field should exist");
-    assert_eq!(
-        points.len(),
-        3,
-        "the edge should keep all 3 polyline points"
-    );
+    assert_eq!(points.len(), 3, "the edge should keep all 3 polyline points");
     let middle: Vec<f64> = points[1]
         .as_array()
         .unwrap()
         .iter()
         .filter_map(|v| v.as_float())
         .collect();
-    assert_eq!(
-        middle,
-        vec![20.0, 10.0],
-        "points keep their order and values"
-    );
+    assert_eq!(middle, vec![20.0, 10.0], "points keep their order and values");
 
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();

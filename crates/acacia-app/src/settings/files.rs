@@ -32,9 +32,7 @@ impl SettingsScan {
         if self.errors.is_empty() {
             Ok(self.files)
         } else {
-            Err(SettingsScanError {
-                errors: self.errors,
-            })
+            Err(SettingsScanError { errors: self.errors })
         }
     }
 }
@@ -69,27 +67,16 @@ impl SettingsScope {
     /// settings directory the current user's directories `user` keep for the
     /// project, never in the project, where they would be committed and
     /// shipped; without `user` they have none.
-    pub fn directory(
-        self,
-        project_path: &Path,
-        user: Option<&acacia_paths::AcaciaPaths>,
-    ) -> Option<PathBuf> {
+    pub fn directory(self, project_path: &Path, user: Option<&acacia_paths::AcaciaPaths>) -> Option<PathBuf> {
         match self {
-            Self::Project | Self::Player => {
-                Some(project_path.join("settings").join(self.directory_name()))
-            }
+            Self::Project | Self::Player => Some(project_path.join("settings").join(self.directory_name())),
             Self::User => user.map(|paths| paths.project_settings_dir(project_path)),
         }
     }
 
     /// The file holding this scope's `key` settings, in
     /// [`Self::directory`].
-    pub fn file(
-        self,
-        project_path: &Path,
-        user: Option<&acacia_paths::AcaciaPaths>,
-        key: &str,
-    ) -> Option<PathBuf> {
+    pub fn file(self, project_path: &Path, user: Option<&acacia_paths::AcaciaPaths>, key: &str) -> Option<PathBuf> {
         self.directory(project_path, user)
             .map(|directory| directory.join(format!("{key}.acaciadata")))
     }
@@ -144,9 +131,7 @@ pub(super) fn scan_settings_dir_report(project_path: &Path) -> SettingsScan {
 
 /// Scan authored project settings for editor play and inspection.
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub fn scan_authored_settings_dir(
-    project_path: &Path,
-) -> Result<Vec<SettingsFile>, SettingsScanError> {
+pub fn scan_authored_settings_dir(project_path: &Path) -> Result<Vec<SettingsFile>, SettingsScanError> {
     scan_authored_settings_dir_report(project_path).into_result()
 }
 
@@ -156,10 +141,7 @@ pub(super) fn scan_authored_settings_dir_report(project_path: &Path) -> Settings
 }
 
 #[cfg(feature = "std")]
-fn scan_settings_dir_with(
-    project_path: &Path,
-    decode: fn(&[u8]) -> Result<Table, String>,
-) -> SettingsScan {
+fn scan_settings_dir_with(project_path: &Path, decode: fn(&[u8]) -> Result<Table, String>) -> SettingsScan {
     let mut entries = Vec::new();
     let mut errors = Vec::new();
     for scope in SettingsScope::RUNTIME {
@@ -198,17 +180,11 @@ fn scan_settings_dir_with(
                 continue;
             };
             let Some(key) = stem.to_str() else {
-                errors.push(format!(
-                    "Settings file {} has a non-UTF-8 file stem",
-                    path.display()
-                ));
+                errors.push(format!("Settings file {} has a non-UTF-8 file stem", path.display()));
                 continue;
             };
             if key.trim_ascii().is_empty() {
-                errors.push(format!(
-                    "Settings file {} has an empty file stem",
-                    path.display()
-                ));
+                errors.push(format!("Settings file {} has an empty file stem", path.display()));
                 continue;
             }
 
@@ -232,14 +208,9 @@ fn scan_settings_dir_with(
     }
 
     entries.sort_by(|left, right| {
-        left.key.cmp(&right.key).then_with(|| {
-            left.scope
-                .directory_name()
-                .cmp(right.scope.directory_name())
-        })
+        left.key
+            .cmp(&right.key)
+            .then_with(|| left.scope.directory_name().cmp(right.scope.directory_name()))
     });
-    SettingsScan {
-        files: entries,
-        errors,
-    }
+    SettingsScan { files: entries, errors }
 }

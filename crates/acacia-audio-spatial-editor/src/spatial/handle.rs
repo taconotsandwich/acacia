@@ -20,9 +20,7 @@ pub(crate) enum FieldValue {
 impl From<FieldValue> for PropertyValue {
     fn from(value: FieldValue) -> Self {
         match value {
-            FieldValue::Scalar(value) => PropertyValue::Double {
-                value: decimal(value),
-            },
+            FieldValue::Scalar(value) => PropertyValue::Double { value: decimal(value) },
             FieldValue::Vector(value) => PropertyValue::Vector3 {
                 value: value.to_array().map(decimal),
             },
@@ -90,12 +88,7 @@ impl Handle {
     /// no answer, as one running along the handle's axis does.
     pub(crate) fn value(&self, ray: Ray) -> Option<FieldValue> {
         match self.drag {
-            Drag::Distance {
-                origin,
-                axis,
-                min,
-                max,
-            } => {
+            Drag::Distance { origin, axis, min, max } => {
                 let distance = ray.nearest_on_line(origin, axis)?;
                 Some(FieldValue::Scalar(bounded(distance, min, max)))
             }
@@ -108,11 +101,7 @@ impl Handle {
             } => {
                 let point = ray.on_plane(origin, forward.cross(side))? - origin;
                 let half = point.dot(side).atan2(point.dot(forward)).abs();
-                Some(FieldValue::Scalar(bounded(
-                    half.to_degrees() * 2.0,
-                    min,
-                    max,
-                )))
+                Some(FieldValue::Scalar(bounded(half.to_degrees() * 2.0, min, max)))
             }
             Drag::Extent {
                 origin,

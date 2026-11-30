@@ -3,16 +3,14 @@
 use std::sync::Arc;
 
 use acacia_video::{
-    DecodeOptions, DecodeRequest, FramePayload, VideoClip, VideoDecoder, VideoFrame, Yuv420Planes,
-    default_registry,
+    DecodeOptions, DecodeRequest, FramePayload, VideoClip, VideoDecoder, VideoFrame, Yuv420Planes, default_registry,
 };
 
 use super::harness::FIXTURE;
 
 pub(crate) const LIMITED_RANGE: &[u8] =
     include_bytes!("../../../../acacia-video/src/decode/fixtures/limited_range.webm");
-pub(crate) const FULL_RANGE: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/full_range.webm");
+pub(crate) const FULL_RANGE: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/full_range.webm");
 pub(crate) const BT601_PRIMARIES: &[u8] =
     include_bytes!("../../../../acacia-video/src/decode/fixtures/bt601_primaries.webm");
 pub(crate) const BT709_PRIMARIES: &[u8] =
@@ -75,19 +73,10 @@ pub(crate) fn decode_first_frame(bytes: &[u8]) -> VideoFrame {
 pub(crate) fn open_fixture_decoder(bytes: &[u8]) -> Box<dyn VideoDecoder> {
     let clip = VideoClip::from_bytes(bytes).expect("load the fixture");
     let metadata = clip.metadata();
-    let request = DecodeRequest::new(
-        metadata.codec,
-        metadata.container,
-        metadata.width,
-        metadata.height,
-    );
+    let request = DecodeRequest::new(metadata.codec, metadata.container, metadata.width, metadata.height);
     let (decoder, _) = default_registry()
         .expect("build the engine decoder registry")
-        .open(
-            &request,
-            Arc::clone(clip.source()),
-            DecodeOptions::default(),
-        )
+        .open(&request, Arc::clone(clip.source()), DecodeOptions::default())
         .expect("open the fixture decoder through the engine registry");
     decoder
 }
@@ -98,10 +87,7 @@ pub(crate) fn open_fixture_decoder(bytes: &[u8]) -> Box<dyn VideoDecoder> {
 /// view to 63 without repacking keeps the decoder's row padding and 32-wide
 /// chroma plane, which is the production uploader's odd-width contract.
 pub(crate) fn with_odd_width(mut frame: VideoFrame) -> VideoFrame {
-    assert_eq!(
-        frame.width, 64,
-        "the stride probe starts from a 64-wide fixture"
-    );
+    assert_eq!(frame.width, 64, "the stride probe starts from a 64-wide fixture");
     frame.width = 63;
     frame
 }

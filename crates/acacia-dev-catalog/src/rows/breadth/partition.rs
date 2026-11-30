@@ -50,8 +50,7 @@ pub const NAMED_STEP_PACKAGES: &[&str] = &[
 pub const EXCLUDED_PACKAGES: &[(&str, &str)] = &[];
 
 pub fn breadth_packages(inventory: &CargoInventory) -> Result<BTreeSet<String>, String> {
-    coverage_partition(inventory, NAMED_STEP_PACKAGES, EXCLUDED_PACKAGES)
-        .map(|(breadth, _)| breadth)
+    coverage_partition(inventory, NAMED_STEP_PACKAGES, EXCLUDED_PACKAGES).map(|(breadth, _)| breadth)
 }
 
 pub fn coverage_partition(
@@ -80,9 +79,7 @@ fn validated_list(packages: &[&str], label: &str) -> Result<BTreeSet<String>, St
             return Err(format!("{label} has a noncanonical package `{package}`"));
         }
         if previous.is_some_and(|previous| previous >= *package) {
-            return Err(format!(
-                "{label} must be strictly sorted and unique at `{package}`"
-            ));
+            return Err(format!("{label} must be strictly sorted and unique at `{package}`"));
         }
         validated.insert((*package).to_owned());
         previous = Some(package);

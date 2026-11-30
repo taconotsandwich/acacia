@@ -73,10 +73,7 @@ pub(crate) struct InverseFft2 {
 
 impl InverseFft2 {
     pub(crate) fn new(size: usize) -> Self {
-        assert!(
-            size.is_power_of_two(),
-            "FFT size {size} is not a power of two"
-        );
+        assert!(size.is_power_of_two(), "FFT size {size} is not a power of two");
         let bits = size.trailing_zeros();
         let twiddles = (0..size / 2)
             .map(|index| {

@@ -67,13 +67,7 @@ impl Yuv420Planes {
     /// backend must do. The fields stay public, so this is the correct path
     /// rather than the only one; narrowing the struct to it is a decision
     /// about the frozen surface rather than about allocation.
-    pub fn copy_from(
-        y: &[u8],
-        u: &[u8],
-        v: &[u8],
-        y_stride: usize,
-        uv_stride: usize,
-    ) -> Result<Self, PlaneError> {
+    pub fn copy_from(y: &[u8], u: &[u8], v: &[u8], y_stride: usize, uv_stride: usize) -> Result<Self, PlaneError> {
         Ok(Self {
             y: copy_plane(y)?,
             u: copy_plane(u)?,
@@ -429,9 +423,7 @@ impl From<PlaneError> for VideoError {
 /// terminal backend is the right answer rather than a shortcut: it is the one
 /// backend guaranteed to be present, and every other backend decodes the same
 /// bitstream, so what it reports about a clip does not vary by device.
-pub(crate) fn open_canonical(
-    source: Arc<dyn crate::source::VideoSource>,
-) -> Result<Box<dyn VideoDecoder>, VideoError> {
+pub(crate) fn open_canonical(source: Arc<dyn crate::source::VideoSource>) -> Result<Box<dyn VideoDecoder>, VideoError> {
     registry::DecodeBackend::open(
         &av1::Av1Backend,
         source,
@@ -486,8 +478,7 @@ static INSTALLED: OnceLock<Vec<Arc<dyn registry::DecodeBackend>>> = OnceLock::ne
 pub fn install_backends(backends: Vec<Arc<dyn registry::DecodeBackend>>) -> Result<(), VideoError> {
     INSTALLED.set(backends).map_err(|_| {
         VideoError::Unsupported(
-            "decode backends were installed twice, and the second list contradicts the first"
-                .into(),
+            "decode backends were installed twice, and the second list contradicts the first".into(),
         )
     })?;
     if REGISTRY.get().is_some() {
@@ -501,8 +492,7 @@ pub fn install_backends(backends: Vec<Arc<dyn registry::DecodeBackend>>) -> Resu
 }
 
 fn build_default_registry() -> Result<registry::BackendRegistry, String> {
-    let mut backends: Vec<Arc<dyn registry::DecodeBackend>> =
-        INSTALLED.get().cloned().unwrap_or_default();
+    let mut backends: Vec<Arc<dyn registry::DecodeBackend>> = INSTALLED.get().cloned().unwrap_or_default();
     // The software AV1 decoder is on by default. The policy's off-by-default
     // rule exists for hardware backends whose conformance suite has not run on
     // that class of device; this one has no device to be unproven on.

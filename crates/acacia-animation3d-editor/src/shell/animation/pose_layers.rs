@@ -3,9 +3,7 @@ use std::collections::HashMap;
 use crate::pose_layers::{PoseLayerKind, PoseLayerRow, pose_layer_stack};
 use crate::pose_preview::{ANIMATION_GRAPH_DOMAIN_KEY, PoseMaskView};
 use crate::session::PoseMaskEditing;
-use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
-};
+use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_graph_editor::session::GraphEditing;
@@ -35,11 +33,7 @@ impl Drafts {
         current: impl Fn(&EditorPanelSnapshot) -> Option<String>,
         commit: impl FnOnce(&mut EditorSession, String) -> EditorCommandResult + Send + 'static,
     ) -> Option<Result<(), String>> {
-        let key = format!(
-            "{}\n{}",
-            event.authored_id(),
-            event.item_text_key().unwrap_or_default()
-        );
+        let key = format!("{}\n{}", event.authored_id(), event.item_text_key().unwrap_or_default());
         let mut result = Ok(());
         let mut back_to_row = false;
         match event.what() {
@@ -51,11 +45,7 @@ impl Drafts {
                 self.held.entry(key).or_default().1 = event.text()?.to_owned();
             }
             (UiEventId::Submit, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::End) => {
-                if let Some((_, draft)) = self
-                    .held
-                    .remove(&key)
-                    .filter(|(original, draft)| draft != original)
-                {
+                if let Some((_, draft)) = self.held.remove(&key).filter(|(original, draft)| draft != original) {
                     let done = session.command(move |session| commit(session, draft))?;
                     session.with_services(|services| services.render().request_asset_preview(3));
                     result = acacia_editor_ui::actions::result(done);
@@ -109,12 +99,7 @@ impl PoseLayers {
             .unwrap_or_default();
         let mask = snapshot.extensions.get::<PoseMaskView>();
         let layered = stack.iter().any(|row| row.kind != PoseLayerKind::Base);
-        flag(
-            commands,
-            document,
-            "pose-layers-visible",
-            layered && mask.is_none(),
-        );
+        flag(commands, document, "pose-layers-visible", layered && mask.is_none());
         flag(commands, document, "pose-mask-open", mask.is_some());
         text(
             commands,
@@ -153,11 +138,7 @@ impl PoseLayers {
         );
     }
 
-    pub(super) fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         let id = event.authored_id().to_string();
         if !id.starts_with("pose-layer-") && !id.starts_with("pose-mask-") {
             return None;
@@ -169,12 +150,7 @@ impl PoseLayers {
                 event,
                 session,
                 move |snapshot| {
-                    let weight = snapshot
-                        .extensions
-                        .get::<PoseMaskView>()?
-                        .bones
-                        .get(bone)?
-                        .weight;
+                    let weight = snapshot.extensions.get::<PoseMaskView>()?.bones.get(bone)?.weight;
                     Some(weight.to_string())
                 },
                 move |session, value| session.set_pose_mask_weight(bone, &value),
@@ -194,9 +170,7 @@ fn command(session: &mut EditorSession, id: &str, row: &str) -> EditorCommandRes
         "pose-layer-up" => session.move_pose_layer(row, true),
         "pose-layer-down" => session.move_pose_layer(row, false),
         "pose-layer-mask" => session.open_pose_mask(row),
-        "pose-layer-reveal" => session
-            .graphs_mut()
-            .select_graph_element_by_id("node", row, false),
+        "pose-layer-reveal" => session.graphs_mut().select_graph_element_by_id("node", row, false),
         "pose-mask-all" => session.fill_pose_mask(1.0),
         "pose-mask-none" => session.fill_pose_mask(0.0),
         "pose-mask-remove" => session.remove_pose_mask(),
@@ -242,10 +216,7 @@ fn bone_rows(mask: &PoseMaskView) -> Vec<UiCollectionRow> {
         .iter()
         .map(|bone| {
             UiCollectionRow::new(bone.index.to_string())
-                .text(
-                    "label",
-                    format!("{}{}", "\u{a0}\u{a0}".repeat(bone.depth), bone.name),
-                )
+                .text("label", format!("{}{}", "\u{a0}\u{a0}".repeat(bone.depth), bone.name))
                 .text("weight", bone.weight.to_string())
                 .text("class", if bone.selected { "selected" } else { "" })
                 .flag("has-children", bone.has_children)

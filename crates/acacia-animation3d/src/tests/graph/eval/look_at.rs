@@ -146,10 +146,7 @@ fn look_at_clamps_yaw_and_pitch_independently() {
     let mut state = vec![0; 16];
     let mut arena = PoseArena::new(2, 1);
 
-    assert_eq!(
-        evaluate(&nodes, &mut state, &params, &mut arena, &ctx),
-        Some(1)
-    );
+    assert_eq!(evaluate(&nodes, &mut state, &params, &mut arena, &ctx), Some(1));
     let (yaw, elevation) = yaw_and_elevation(arena.slot(1).transforms[0].rotation);
 
     assert!((yaw.to_degrees() - 30.0).abs() < 1e-3);

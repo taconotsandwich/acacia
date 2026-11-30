@@ -11,14 +11,10 @@ const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
 /// Presence is separate from validation: a broken staged managed host must fail
 /// discovery, rather than silently becoming a Rust-only project.
 pub fn managed_test_host_loaded(world: &World) -> bool {
-    let web = world
-        .get_resource::<super::play::ManagedWebRuntimeResource>()
-        .is_some();
+    let web = world.get_resource::<super::play::ManagedWebRuntimeResource>().is_some();
     #[cfg(not(target_arch = "wasm32"))]
     {
-        web || world
-            .get_resource::<ManagedCoreClrRuntimeResource>()
-            .is_some()
+        web || world.get_resource::<ManagedCoreClrRuntimeResource>().is_some()
             || world
                 .get_resource::<super::nativeaot::ManagedNativeRuntimeResource>()
                 .is_some()
@@ -61,8 +57,7 @@ unsafe extern "C" {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn dispatch_native(dispatch: ManagedTestDispatchFn, request: &str) -> Result<String, String> {
-    let input_len =
-        i32::try_from(request.len()).map_err(|_| "managed test request is too large")?;
+    let input_len = i32::try_from(request.len()).map_err(|_| "managed test request is too large")?;
     // A nonempty request executes once and caches the response. Copying the
     // cached response uses a null request, never a second invocation.
     // SAFETY: `request` is live for `input_len` bytes, and a null response
@@ -134,12 +129,7 @@ fn resolve_dispatch(world: &World) -> Result<ManagedTestDispatchFn, String> {
             // This module exists only in project-tests builds; ordinary players
             // never acquire a link dependency on the generated test export.
             unsafe extern "C" {
-                fn managed_test_dispatch(
-                    request: *const u8,
-                    len: i32,
-                    response: *mut u8,
-                    capacity: i32,
-                ) -> i32;
+                fn managed_test_dispatch(request: *const u8, len: i32, response: *mut u8, capacity: i32) -> i32;
             }
             return Ok(managed_test_dispatch);
         }

@@ -59,17 +59,10 @@ pub fn input_debugger_rows(snapshot: &EditorPanelSnapshot) -> Vec<DebuggerRow> {
                 label.clone(),
                 context.name.clone(),
                 if context.blocked { "Blocked" } else { "Active" }.into(),
-                format!(
-                    "{} · priority {} · {}",
-                    context.map, context.priority, context.blocking
-                ),
+                format!("{} · priority {} · {}", context.map, context.priority, context.blocking),
             ));
         }
-        for action in input
-            .actions
-            .iter()
-            .filter(|action| action.user == user.index)
-        {
+        for action in input.actions.iter().filter(|action| action.user == user.index) {
             rows.push(row(
                 label.clone(),
                 format!("{}/{}", action.map, action.action),
@@ -80,12 +73,7 @@ pub fn input_debugger_rows(snapshot: &EditorPanelSnapshot) -> Vec<DebuggerRow> {
                 rows.push(row(
                     format!("  {}", handler.event),
                     handler.method.clone(),
-                    if handler.enabled {
-                        "Enabled"
-                    } else {
-                        "Disabled"
-                    }
-                    .into(),
+                    if handler.enabled { "Enabled" } else { "Disabled" }.into(),
                     format!("{} · order {}", handler.owner, handler.execution_order),
                 ));
             }

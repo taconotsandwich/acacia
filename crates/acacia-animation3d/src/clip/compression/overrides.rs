@@ -48,10 +48,7 @@ impl FromStr for MorphTrackKey {
                     names.push(String::new());
                     continue;
                 }
-                '\\' => chars
-                    .next()
-                    .filter(|c| matches!(c, '/' | '\\'))
-                    .ok_or_else(invalid)?,
+                '\\' => chars.next().filter(|c| matches!(c, '/' | '\\')).ok_or_else(invalid)?,
                 c => c,
             };
             names.last_mut().expect("a name is always open").push(c);
@@ -89,10 +86,7 @@ impl ClipCompressionSettings {
 
     /// Bind the overrides to the skeleton whose bone names, by index, are
     /// `bone_names`. A bone name the skeleton lacks or repeats is an error.
-    pub fn resolve(
-        &self,
-        bone_names: &[String],
-    ) -> Result<ResolvedClipCompression, ClipCompressionError> {
+    pub fn resolve(&self, bone_names: &[String]) -> Result<ResolvedClipCompression, ClipCompressionError> {
         self.validate()?;
         let mut resolved = ResolvedClipCompression::without_overrides(self);
         for (name, bounds) in &self.bone_tracks {
@@ -118,11 +112,7 @@ impl ClipCompressionSettings {
     }
 }
 
-fn bone_index(
-    bone_names: &[String],
-    bone: &str,
-    setting: impl Fn() -> String,
-) -> Result<u16, ClipCompressionError> {
+fn bone_index(bone_names: &[String], bone: &str, setting: impl Fn() -> String) -> Result<u16, ClipCompressionError> {
     let mut matches = bone_names
         .iter()
         .enumerate()

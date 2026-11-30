@@ -27,12 +27,7 @@ pub enum TweenFrameError {
 }
 
 impl TweenFramePreview {
-    pub fn new(
-        world: &mut World,
-        clip: TweenClip,
-        bindings: TweenBindings,
-        position: f64,
-    ) -> Result<Self, TweenError> {
+    pub fn new(world: &mut World, clip: TweenClip, bindings: TweenBindings, position: f64) -> Result<Self, TweenError> {
         // Reject invalid requests before replacing the currently visible sample.
         let mut preview = TweenPreview::begin(world, &clip, &bindings)?;
         preview.seek(position)?;
@@ -54,8 +49,7 @@ impl TweenFramePreview {
             let mut preview = TweenPreview::begin(&mut app.world, &self.clip, &self.bindings)?;
             preview.seek(self.position)?;
             refresh_derived(preview.world_mut());
-            app.schedule
-                .run_frame(preview.world_mut(), FrameExecution::RenderOnly);
+            app.schedule.run_frame(preview.world_mut(), FrameExecution::RenderOnly);
             rendered = true;
             preview.restore()?;
             Ok(())
@@ -121,8 +115,7 @@ pub fn show(
     let world = shown.world().ok_or(NO_WORLD)?;
     let bindings = resolve_bindings(world, bindings, |node| shown.node_entity(node))?;
     let world = view.world_mut().ok_or(NO_WORLD)?;
-    let preview = TweenFramePreview::new(world, clip.clone(), bindings, position)
-        .map_err(|error| error.to_string())?;
+    let preview = TweenFramePreview::new(world, clip.clone(), bindings, position).map_err(|error| error.to_string())?;
     view.set_frame_override(Box::new(preview));
     Ok(())
 }
@@ -131,9 +124,7 @@ impl FrameOverride for TweenFramePreview {
     fn draw(&self, app: &mut App) -> Result<(), FrameOverrideError> {
         self.render(app).map_err(|error| match error {
             TweenFrameError::Engine(panic) => FrameOverrideError::Engine(panic),
-            TweenFrameError::Preview(error) => {
-                FrameOverrideError::Override(format!("tween preview stopped: {error}"))
-            }
+            TweenFrameError::Preview(error) => FrameOverrideError::Override(format!("tween preview stopped: {error}")),
         })
     }
 }
@@ -141,10 +132,7 @@ impl FrameOverride for TweenFramePreview {
 fn refresh_derived(world: &mut World) {
     world.propagate_transforms_3d();
     world.propagate_transforms_2d();
-    if world
-        .get_resource::<acacia_ui_mount::UiDocumentStore>()
-        .is_some()
-    {
+    if world.get_resource::<acacia_ui_mount::UiDocumentStore>().is_some() {
         acacia_ui_mount::systems::style::ui_style_resolution_system(world);
         acacia_ui_mount::systems::layout::ui_layout_system(world);
         acacia_ui_mount::systems::text::ui_text_shaping_system(world);

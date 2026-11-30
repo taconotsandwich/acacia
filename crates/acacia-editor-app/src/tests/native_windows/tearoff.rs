@@ -6,8 +6,7 @@ fn secondary_first_present_has_content_fitted_to_its_window() {
     for (panel, title) in [("log", "Log"), ("inspector", "Inspector")] {
         for scale in [1.0, 2.0] {
             let (mut app, thread, _) = driver::service_fixture();
-            let (window, canvas) =
-                super::super::create_canvas_window(&mut app.world, title).unwrap();
+            let (window, canvas) = super::super::create_canvas_window(&mut app.world, title).unwrap();
             let native = app.world.resource_mut::<Windows>().get_mut(window).unwrap();
             native.scale_factor = scale;
             native.width = (520.0 * scale) as u32;
@@ -15,9 +14,7 @@ fn secondary_first_present_has_content_fitted_to_its_window() {
             app.world.resource_mut::<WindowCommands>().queue.clear();
             let mut frame = app.world.resource::<EditorDock>().frames[&0].clone();
             frame.owner = acacia_editor::dock::controller::DockWindow::Floating(panel.into());
-            frame
-                .leaves
-                .retain(|leaf| leaf.selected_panel == "inspector");
+            frame.leaves.retain(|leaf| leaf.selected_panel == "inspector");
             let leaf = &mut frame.leaves[0];
             (leaf.x, leaf.y, leaf.w, leaf.h) = (0.0, 0.0, 520.0, 620.0);
             leaf.selected_panel = panel.into();
@@ -28,10 +25,7 @@ fn secondary_first_present_has_content_fitted_to_its_window() {
                 active: true,
             }];
             frame.splitters.clear();
-            app.world
-                .resource_mut::<EditorDock>()
-                .frames
-                .insert(window.0, frame);
+            app.world.resource_mut::<EditorDock>().frames.insert(window.0, frame);
             acacia_runtime::NativeScriptHost::attach_authored(&mut app).unwrap();
             let mut main_frames = 0;
             let mut first_present = None;
@@ -43,13 +37,12 @@ fn secondary_first_present_has_content_fitted_to_its_window() {
                     .is_ready(&app.world, window);
                 app.run_frame(FrameExecution::RenderOnly);
                 app.world.resource_mut::<WindowCommands>().queue.clear();
-                let entries = &app
-                    .world
-                    .resource::<acacia_ui_paint::UiOverlayDrawList>()
-                    .entries;
-                main_frames += usize::from(entries.iter().any(|entry| {
-                    entry.target_window == acacia_window::PRIMARY_WINDOW_ID && entry.batch_count > 1
-                }));
+                let entries = &app.world.resource::<acacia_ui_paint::UiOverlayDrawList>().entries;
+                main_frames += usize::from(
+                    entries
+                        .iter()
+                        .any(|entry| entry.target_window == acacia_window::PRIMARY_WINDOW_ID && entry.batch_count > 1),
+                );
                 if !eligible {
                     continue;
                 }
@@ -65,11 +58,7 @@ fn secondary_first_present_has_content_fitted_to_its_window() {
                 assert!(document.semantics().get(chrome).is_some());
                 let rect = |name: &str| {
                     document
-                        .layout_rect(
-                            document
-                                .resolve(document.element_handle(name).unwrap())
-                                .unwrap(),
-                        )
+                        .layout_rect(document.resolve(document.element_handle(name).unwrap()).unwrap())
                         .unwrap()
                 };
                 let area = rect("dock-area");
@@ -79,9 +68,7 @@ fn secondary_first_present_has_content_fitted_to_its_window() {
                 first_present = Some(tick);
                 break;
             }
-            eprintln!(
-                "first present: panel={panel} scale={scale} tick={first_present:?} main_frames={main_frames}"
-            );
+            eprintln!("first present: panel={panel} scale={scale} tick={first_present:?} main_frames={main_frames}");
             assert!(first_present.is_some(), "{title} never became presentable");
             assert_eq!(main_frames, first_present.unwrap());
             app.shutdown().unwrap();

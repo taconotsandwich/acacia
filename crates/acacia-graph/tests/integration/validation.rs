@@ -1,6 +1,6 @@
 use acacia_graph::{
-    DiagnosticSeverity, EdgeId, GraphEdge, GraphElementId, GraphEndpoint, GraphSourceDocument,
-    GraphValue, NodeId, PortCapacity, VariableId, validate_core,
+    DiagnosticSeverity, EdgeId, GraphEdge, GraphElementId, GraphEndpoint, GraphSourceDocument, GraphValue, NodeId,
+    PortCapacity, VariableId, validate_core,
 };
 use proptest::prelude::*;
 
@@ -26,27 +26,18 @@ fn ids_are_unique_across_element_kinds() {
 fn missing_endpoint_and_wrong_port_owner_are_errors() {
     let mut graph = fixture_graph();
     graph.edges[0].to.node = NodeId::new();
-    assert!(has_code(
-        &validate_core(&graph),
-        "graph.missing_endpoint_node"
-    ));
+    assert!(has_code(&validate_core(&graph), "graph.missing_endpoint_node"));
 
     let mut graph = fixture_graph();
     graph.edges[0].to.node = graph.nodes[0].id;
-    assert!(has_code(
-        &validate_core(&graph),
-        "graph.invalid_endpoint_port"
-    ));
+    assert!(has_code(&validate_core(&graph), "graph.invalid_endpoint_port"));
 }
 
 #[test]
 fn mixed_boundary_and_port_endpoint_is_rejected() {
     let mut graph = fixture_graph();
     graph.edges[0].to.port = None;
-    assert!(has_code(
-        &validate_core(&graph),
-        "graph.mixed_endpoint_kind"
-    ));
+    assert!(has_code(&validate_core(&graph), "graph.mixed_endpoint_kind"));
 }
 
 #[test]
@@ -89,10 +80,9 @@ fn a_nil_reference_names_nothing_rather_than_something_missing() {
 #[test]
 fn graph_level_setting_errors_have_no_fake_element() {
     let mut graph = fixture_graph();
-    graph.settings.insert(
-        "acacia.test.invalid".parse().unwrap(),
-        GraphValue::F64(f64::NAN),
-    );
+    graph
+        .settings
+        .insert("acacia.test.invalid".parse().unwrap(), GraphValue::F64(f64::NAN));
     let diagnostics = validate_core(&graph);
     let diagnostic = diagnostics
         .iter()

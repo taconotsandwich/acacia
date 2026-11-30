@@ -65,11 +65,7 @@ pub(crate) struct MemoryBudget(Arc<Shared>);
 
 impl MemoryBudget {
     pub(crate) fn usage(&self, category: Option<AudioMemoryCategory>) -> AudioMemoryUsage {
-        let limits = self
-            .0
-            .limits
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let limits = self.0.limits.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let (counter, limit) = self.counter(&limits, category);
         AudioMemoryUsage {
             limit_bytes: limit,
@@ -79,16 +75,8 @@ impl MemoryBudget {
         }
     }
 
-    pub(crate) fn set_limit(
-        &self,
-        category: Option<AudioMemoryCategory>,
-        bytes: u64,
-    ) -> Result<(), AudioError> {
-        let mut limits = self
-            .0
-            .limits
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+    pub(crate) fn set_limit(&self, category: Option<AudioMemoryCategory>, bytes: u64) -> Result<(), AudioError> {
+        let mut limits = self.0.limits.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let (counter, _) = self.counter(&limits, category);
         let reserved = counter.reserved.load(Ordering::Acquire);
         if reserved > bytes {
@@ -115,16 +103,8 @@ impl MemoryBudget {
         }
     }
 
-    pub(crate) fn reserve(
-        &self,
-        category: AudioMemoryCategory,
-        bytes: u64,
-    ) -> Result<MemoryReservation, AudioError> {
-        let limits = self
-            .0
-            .limits
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+    pub(crate) fn reserve(&self, category: AudioMemoryCategory, bytes: u64) -> Result<MemoryReservation, AudioError> {
+        let limits = self.0.limits.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         for target in [Some(category), None] {
             let (counter, limit) = self.counter(&limits, target);
             let available = limit.saturating_sub(counter.reserved.load(Ordering::Acquire));
@@ -188,10 +168,7 @@ impl MemoryReservation {
     }
 
     pub fn split(&mut self, bytes: u64) -> Self {
-        assert!(
-            bytes <= self.bytes,
-            "reservation covers the admitted allocation"
-        );
+        assert!(bytes <= self.bytes, "reservation covers the admitted allocation");
         self.bytes -= bytes;
         Self {
             budget: self.budget.clone(),
@@ -206,11 +183,7 @@ impl Drop for MemoryReservation {
         self.budget.0.categories[self.category as usize]
             .reserved
             .fetch_sub(self.bytes, Ordering::AcqRel);
-        self.budget
-            .0
-            .total
-            .reserved
-            .fetch_sub(self.bytes, Ordering::AcqRel);
+        self.budget.0.total.reserved.fetch_sub(self.bytes, Ordering::AcqRel);
     }
 }
 
@@ -222,9 +195,7 @@ pub struct AudioMemory(Arc<Mutex<samples::SampleMemory>>);
 
 impl AudioMemory {
     fn lock(&self) -> std::sync::MutexGuard<'_, samples::SampleMemory> {
-        self.0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// None selects the total; Some selects one category. Dead shared sample
@@ -237,11 +208,7 @@ impl AudioMemory {
 
     /// Reject lowering a limit below retained storage. No playback is stopped
     /// and no bank is implicitly evicted. Zero forbids new nonempty allocations.
-    pub fn set_limit(
-        &self,
-        category: Option<AudioMemoryCategory>,
-        bytes: u64,
-    ) -> Result<(), AudioError> {
+    pub fn set_limit(&self, category: Option<AudioMemoryCategory>, bytes: u64) -> Result<(), AudioError> {
         let mut samples = self.lock();
         samples.collect();
         samples.budget.set_limit(category, bytes)
@@ -268,11 +235,7 @@ pub trait AudioMemoryInternal {
 
     fn is_same(&self, other: &Self) -> bool;
 
-    fn reserve(
-        &self,
-        category: AudioMemoryCategory,
-        bytes: u64,
-    ) -> Result<MemoryReservation, AudioError>;
+    fn reserve(&self, category: AudioMemoryCategory, bytes: u64) -> Result<MemoryReservation, AudioError>;
 
     fn untracked_bytes(&self, clip: &crate::AudioClip) -> u64;
 
@@ -294,22 +257,13 @@ pub trait AudioMemoryInternal {
         build: impl FnOnce() -> Result<crate::AudioClipMetadata, AudioError>,
     ) -> Result<Arc<crate::AudioClipMetadata>, AudioError>;
 
-    fn reserve_sample_export(
-        &self,
-        layout: &crate::SpeakerLayout,
-    ) -> Result<SampleExport, AudioError>;
+    fn reserve_sample_export(&self, layout: &crate::SpeakerLayout) -> Result<SampleExport, AudioError>;
 
-    fn prepare_path(
-        &self,
-        path: &Arc<std::path::Path>,
-    ) -> Result<Option<samples::PathPreparation>, AudioError>;
+    fn prepare_path(&self, path: &Arc<std::path::Path>) -> Result<Option<samples::PathPreparation>, AudioError>;
 
     fn finish_path(&self, prepared: samples::PathPreparation);
 
-    fn admit<'a>(
-        &self,
-        clips: impl IntoIterator<Item = &'a crate::AudioClip>,
-    ) -> Result<(), AudioError>;
+    fn admit<'a>(&self, clips: impl IntoIterator<Item = &'a crate::AudioClip>) -> Result<(), AudioError>;
 }
 
 impl AudioMemoryInternal for AudioMemory {
@@ -346,11 +300,7 @@ impl AudioMemoryInternal for AudioMemory {
         Arc::ptr_eq(&self.0, &other.0)
     }
 
-    fn reserve(
-        &self,
-        category: AudioMemoryCategory,
-        bytes: u64,
-    ) -> Result<MemoryReservation, AudioError> {
+    fn reserve(&self, category: AudioMemoryCategory, bytes: u64) -> Result<MemoryReservation, AudioError> {
         let mut samples = self.lock();
         samples.collect();
         samples.budget.reserve(category, bytes)
@@ -379,8 +329,7 @@ impl AudioMemoryInternal for AudioMemory {
             }
         };
         let clip = build()?;
-        self.lock()
-            .admit_reserved(&clip, working_bytes, &mut reservation)?;
+        self.lock().admit_reserved(&clip, working_bytes, &mut reservation)?;
         Ok(clip)
     }
 
@@ -413,20 +362,14 @@ impl AudioMemoryInternal for AudioMemory {
         Ok(metadata)
     }
 
-    fn reserve_sample_export(
-        &self,
-        layout: &crate::SpeakerLayout,
-    ) -> Result<SampleExport, AudioError> {
+    fn reserve_sample_export(&self, layout: &crate::SpeakerLayout) -> Result<SampleExport, AudioError> {
         Ok(SampleExport {
             records: self.lock().reserve_export(layout)?,
             memory: self.clone(),
         })
     }
 
-    fn prepare_path(
-        &self,
-        path: &Arc<std::path::Path>,
-    ) -> Result<Option<samples::PathPreparation>, AudioError> {
+    fn prepare_path(&self, path: &Arc<std::path::Path>) -> Result<Option<samples::PathPreparation>, AudioError> {
         self.lock().prepare_path(path)
     }
 
@@ -434,10 +377,7 @@ impl AudioMemoryInternal for AudioMemory {
         self.lock().finish_path(prepared);
     }
 
-    fn admit<'a>(
-        &self,
-        clips: impl IntoIterator<Item = &'a crate::AudioClip>,
-    ) -> Result<(), AudioError> {
+    fn admit<'a>(&self, clips: impl IntoIterator<Item = &'a crate::AudioClip>) -> Result<(), AudioError> {
         self.lock().admit(clips)
     }
 }
@@ -452,11 +392,7 @@ impl SampleExport {
         self.records.metadata.clone()
     }
 
-    pub fn admit(
-        self,
-        clip: &crate::AudioClip,
-        reservation: &mut MemoryReservation,
-    ) -> Result<(), AudioError> {
+    pub fn admit(self, clip: &crate::AudioClip, reservation: &mut MemoryReservation) -> Result<(), AudioError> {
         self.memory
             .lock()
             .finish_export(self.records, clip, reservation.bytes, reservation)

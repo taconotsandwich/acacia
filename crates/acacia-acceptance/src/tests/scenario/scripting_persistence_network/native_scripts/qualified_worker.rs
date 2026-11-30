@@ -1,9 +1,8 @@
 use std::{cell::RefCell, path::Path, rc::Rc};
 
 use crate::{
-    AcceptanceWorld, CapabilityExecutionDecision, ExecutionTarget, FeatureCorpusSnapshot,
-    ObservationVerdict, ReviewedNativeScriptAssertion, ScenarioCapability, ScenarioExecutionId,
-    collect_host_capability_probes,
+    AcceptanceWorld, CapabilityExecutionDecision, ExecutionTarget, FeatureCorpusSnapshot, ObservationVerdict,
+    ReviewedNativeScriptAssertion, ScenarioCapability, ScenarioExecutionId, collect_host_capability_probes,
     contract::runner_capability,
     preflight_runner_capability_environment,
     scenario::{ScenarioCompletionSink, ScenarioPlan},
@@ -16,12 +15,8 @@ fn linked_native_lifecycle_uses_the_qualified_worker_fixture() {
         .join("../..")
         .canonicalize()
         .unwrap();
-    let snapshot =
-        FeatureCorpusSnapshot::capture(root.join("crates/acacia-acceptance/tests/features"))
-            .unwrap();
-    let reviewed = crate::checked_in_scenario_catalog()
-        .review(&root, snapshot)
-        .unwrap();
+    let snapshot = FeatureCorpusSnapshot::capture(root.join("crates/acacia-acceptance/tests/features")).unwrap();
+    let reviewed = crate::checked_in_scenario_catalog().review(&root, snapshot).unwrap();
     let metadata = reviewed
         .metadata()
         .iter()
@@ -29,17 +24,12 @@ fn linked_native_lifecycle_uses_the_qualified_worker_fixture() {
         .unwrap()
         .clone();
     let execution = ScenarioExecutionId::ordinary(metadata.scenario_id.clone());
-    let requirements = [runner_capability(
-        ScenarioCapability::CompleteDescendantContainment,
-    )];
-    let probes =
-        collect_host_capability_probes(&requirements, ExecutionTarget::from_metadata(&metadata))
-            .unwrap();
+    let requirements = [runner_capability(ScenarioCapability::CompleteDescendantContainment)];
+    let probes = collect_host_capability_probes(&requirements, ExecutionTarget::from_metadata(&metadata)).unwrap();
     let preflight = preflight_runner_capability_environment(&requirements, &probes)
         .require_available()
         .unwrap();
-    let decision =
-        CapabilityExecutionDecision::for_test(execution.clone(), preflight.outcomes().to_vec());
+    let decision = CapabilityExecutionDecision::for_test(execution.clone(), preflight.outcomes().to_vec());
     let drafts = Rc::new(RefCell::new(Vec::new()));
     let recorded = Rc::clone(&drafts);
     let sink = ScenarioCompletionSink::from_recorder(move |_, draft, _| {
@@ -71,10 +61,6 @@ fn linked_native_lifecycle_uses_the_qualified_worker_fixture() {
         .finalize(draft.observations.clone(), &draft.artifacts)
         .unwrap();
     for observation in observations.observations() {
-        assert_eq!(
-            observation.verdict(),
-            ObservationVerdict::Match,
-            "{observation:?}"
-        );
+        assert_eq!(observation.verdict(), ObservationVerdict::Match, "{observation:?}");
     }
 }

@@ -4,8 +4,7 @@
 //! values with no authored home.
 
 use acacia_audio::{
-    AudioDiffractionSettings, AudioPortal, AudioRoom, AudioSurfaceMaterial, OcclusionParams,
-    ReverbZoneBounds,
+    AudioDiffractionSettings, AudioPortal, AudioRoom, AudioSurfaceMaterial, OcclusionParams, ReverbZoneBounds,
     spatial::{
         paths::VoicePath,
         rooms::{RoomGraph, RoomRoute, world_bounds},
@@ -78,9 +77,7 @@ impl Placed {
         let placed = world_bounds(authored, pose.position, pose.rotation);
         match attached.component.as_str() {
             ROOM => self.rooms.push((authored_room(fields, authored), placed)),
-            PORTAL => self
-                .portals
-                .push((authored_portal(fields, authored), placed)),
+            PORTAL => self.portals.push((authored_portal(fields, authored), placed)),
             LISTENER => self.listeners.push(pose.position),
             _ => {}
         }
@@ -88,11 +85,7 @@ impl Placed {
 
     /// The way from `source` to each listener. `transmission` says what the
     /// material a room's walls name lets through.
-    pub(super) fn ways(
-        &self,
-        source: Vec3,
-        transmission: impl FnMut(&str) -> Option<OcclusionParams>,
-    ) -> Vec<Segment> {
+    pub(super) fn ways(&self, source: Vec3, transmission: impl FnMut(&str) -> Option<OcclusionParams>) -> Vec<Segment> {
         let rooms: Vec<_> = self.rooms.iter().map(|(room, at)| (room, *at)).collect();
         let portals: Vec<_> = self.portals.iter().map(|(door, at)| (door, *at)).collect();
         let mut graph = RoomGraph::new(&rooms, &portals);
@@ -106,12 +99,7 @@ impl Placed {
 }
 
 /// The lines of the one way the graph takes. Straight unless it goes around.
-fn way(
-    graph: &RoomGraph,
-    source: Vec3,
-    listener: Vec3,
-    settings: &AudioDiffractionSettings,
-) -> Vec<Segment> {
+fn way(graph: &RoomGraph, source: Vec3, listener: Vec3, settings: &AudioDiffractionSettings) -> Vec<Segment> {
     let straight = |color| {
         vec![Segment {
             from: source,
@@ -145,11 +133,7 @@ fn way(
 /// What the graph publishes when it takes `route`. Telling this from the way
 /// through the walls by a single field would fail on a straight route, which
 /// has no offset either.
-fn through_portals(
-    route: &RoomRoute,
-    source: Vec3,
-    settings: &AudioDiffractionSettings,
-) -> VoicePath {
+fn through_portals(route: &RoomRoute, source: Vec3, settings: &AudioDiffractionSettings) -> VoicePath {
     VoicePath {
         gain: route.openness,
         offset: route.virtual_position - source,
@@ -177,8 +161,7 @@ fn transmission(reference: &str) -> Option<OcclusionParams> {
 pub(crate) fn from_source(source: Vec3) -> Result<Vec<Segment>, String> {
     let mut placed = Placed::default();
     for node in scene::world()? {
-        let read =
-            |attached: &&Attached| [ROOM, PORTAL, LISTENER].contains(&attached.component.as_str());
+        let read = |attached: &&Attached| [ROOM, PORTAL, LISTENER].contains(&attached.component.as_str());
         for attached in node.attached.iter().filter(read) {
             if let Some(pose) = scene::pose_of(&node.node)? {
                 placed.add(attached, pose);

@@ -3,10 +3,7 @@ use crate::authoring_source::read_node_asset_nodes;
 use crate::presentation::hierarchy::{flatten_hierarchy, hierarchy_issue_summaries};
 use crate::state::{AssetEntry, EditorPanelSnapshot, editor_diagnostics_for_nodes};
 
-pub(super) fn node_asset(
-    snapshot: &EditorPanelSnapshot,
-    asset: &AssetEntry,
-) -> AssetStructurePanel {
+pub(super) fn node_asset(snapshot: &EditorPanelSnapshot, asset: &AssetEntry) -> AssetStructurePanel {
     let mut panel = panel_for(asset, AssetStructureKind::NodeAsset);
     let nodes = match read_node_asset_nodes(&snapshot.project_path, asset) {
         Ok(nodes) => nodes,
@@ -16,12 +13,7 @@ pub(super) fn node_asset(
         }
     };
     let selection = &snapshot.presentation.structure_selection;
-    panel.selected_id = selected_node_asset_row(
-        &nodes,
-        &selection.asset_id,
-        &asset.id,
-        &selection.element_id,
-    );
+    panel.selected_id = selected_node_asset_row(&nodes, &selection.asset_id, &asset.id, &selection.element_id);
     let selected_ids = nodes
         .iter()
         .filter(|node| node.id == panel.selected_id)

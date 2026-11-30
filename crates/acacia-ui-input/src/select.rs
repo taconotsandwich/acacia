@@ -62,8 +62,7 @@ fn open(
     let Some(popup) = control::popup(state.view(), select) else {
         return;
     };
-    let mut opening =
-        PopupOpening::authored(state, popup, acacia_ui_api::UiPopupReason::Programmatic);
+    let mut opening = PopupOpening::authored(state, popup, acacia_ui_api::UiPopupReason::Programmatic);
     opening.anchor = acacia_ui_mount::popup::UiPopupAnchor::Element(select);
     opening.within = Some(select);
     manager::open_as(state, stream, canvas, popup, opening, modifiers);
@@ -90,12 +89,7 @@ pub(super) fn keyboard(
     let Some(popup) = control::popup(state.view(), select) else {
         return false;
     };
-    let pressed = |key: &str| {
-        keyboard
-            .chords
-            .iter()
-            .any(|chord| chord.key.eq_ignore_ascii_case(key))
-    };
+    let pressed = |key: &str| keyboard.chords.iter().any(|chord| chord.key.eq_ignore_ascii_case(key));
     let up = state.popups.is_open(popup);
     if pressed("Tab") && up {
         manager::close(
@@ -118,23 +112,14 @@ pub(super) fn keyboard(
                 .into_iter()
                 .find(|&option| Some(&control::key(state.view(), option)) == active);
             if let Some(option) = option {
-                super::publish::invoke(
-                    state,
-                    stream,
-                    canvas,
-                    state.target_window,
-                    keyboard.modifiers,
-                    option,
-                );
+                super::publish::invoke(state, stream, canvas, state.target_window, keyboard.modifiers, option);
             }
         } else {
             open(state, stream, canvas, select, keyboard.modifiers);
         }
         return true;
     }
-    if keyboard
-        .modifiers
-        .contains(acacia_ui_api::UiActionModifiers::ALT)
+    if keyboard.modifiers.contains(acacia_ui_api::UiActionModifiers::ALT)
         && (pressed("ArrowDown") || pressed("ArrowUp"))
     {
         if !up {
@@ -174,12 +159,8 @@ pub(super) fn keyboard(
         })
         .collect();
     if !typed.is_empty()
-        && !keyboard
-            .modifiers
-            .contains(acacia_ui_api::UiActionModifiers::CONTROL)
-        && !keyboard
-            .modifiers
-            .contains(acacia_ui_api::UiActionModifiers::ALT)
+        && !keyboard.modifiers.contains(acacia_ui_api::UiActionModifiers::CONTROL)
+        && !keyboard.modifiers.contains(acacia_ui_api::UiActionModifiers::ALT)
     {
         let interaction = &mut state.nodes[select as usize].select;
         if now - interaction.typed_at > 0.75 {
@@ -189,11 +170,7 @@ pub(super) fn keyboard(
         interaction.prefix.push_str(&typed.to_lowercase());
         let prefix = interaction.prefix.clone();
         let repeated = prefix.chars().all(|ch| prefix.starts_with(ch));
-        let query = if repeated {
-            typed.to_lowercase()
-        } else {
-            prefix
-        };
+        let query = if repeated { typed.to_lowercase() } else { prefix };
         let start = if repeated {
             at.map_or(0, |at| at + 1)
         } else {
@@ -210,13 +187,7 @@ pub(super) fn keyboard(
     if let Some(next) = next {
         let option = options[next];
         if !up && control::mode(state.view(), select) == UiSelectionMode::Multiple {
-            open(
-                state,
-                stream.as_deref_mut(),
-                canvas,
-                select,
-                keyboard.modifiers,
-            );
+            open(state, stream.as_deref_mut(), canvas, select, keyboard.modifiers);
         }
         control::set_active(state, select, Some(option));
         if up {

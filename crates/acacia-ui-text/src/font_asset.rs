@@ -26,9 +26,7 @@ impl Font {
             .faces()
             .next()
             .filter(|face| !face.families.is_empty())
-            .ok_or_else(|| {
-                AssetError::Deserialize("font contains no usable OpenType or TrueType face".into())
-            })?;
+            .ok_or_else(|| AssetError::Deserialize("font contains no usable OpenType or TrueType face".into()))?;
         Ok(Self {
             bytes: bytes.to_vec(),
             family: face.families[0].0.clone(),

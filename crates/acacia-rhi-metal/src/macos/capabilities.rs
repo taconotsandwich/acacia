@@ -1,7 +1,6 @@
 use acacia_rhi::{
-    AdapterInfo, AddressSpace, BackendId, DeviceClass, Fact, GraphicsCapabilities,
-    GraphicsFeatures, GraphicsLimits, MemoryHeapInfo, MemoryPropertyFlags, PhysicalDeviceId,
-    PowerClass, QueueCapabilities, QueueInfo,
+    AdapterInfo, AddressSpace, BackendId, DeviceClass, Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits,
+    MemoryHeapInfo, MemoryPropertyFlags, PhysicalDeviceId, PowerClass, QueueCapabilities, QueueInfo,
 };
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{MTLDevice, MTLDeviceLocation, MTLGPUFamily};
@@ -95,8 +94,8 @@ fn memory_heaps(device: &ProtocolObject<dyn MTLDevice>, unified: bool) -> Vec<Me
 }
 
 fn capabilities(device: &ProtocolObject<dyn MTLDevice>) -> GraphicsCapabilities {
-    let apple_family = (MTLGPUFamily::Apple1.0..=MTLGPUFamily::Apple10.0)
-        .any(|family| device.supportsFamily(MTLGPUFamily(family)));
+    let apple_family =
+        (MTLGPUFamily::Apple1.0..=MTLGPUFamily::Apple10.0).any(|family| device.supportsFamily(MTLGPUFamily(family)));
     let bc = device.supportsBCTextureCompression();
     let samples: Vec<u32> = [1, 2, 4, 8, 16]
         .into_iter()
@@ -120,8 +119,7 @@ fn capabilities(device: &ProtocolObject<dyn MTLDevice>) -> GraphicsCapabilities 
         features |= GraphicsFeatures::TEXTURE_COMPRESSION_BC;
     }
     if apple_family {
-        features |=
-            GraphicsFeatures::TEXTURE_COMPRESSION_ETC2 | GraphicsFeatures::TEXTURE_COMPRESSION_ASTC;
+        features |= GraphicsFeatures::TEXTURE_COMPRESSION_ETC2 | GraphicsFeatures::TEXTURE_COMPRESSION_ASTC;
     }
     if float32_filterable {
         features |= GraphicsFeatures::FLOAT32_FILTERABLE;

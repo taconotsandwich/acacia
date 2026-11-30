@@ -11,9 +11,7 @@ use crate::HdrReleaseMode;
 use crate::ParameterDefinition;
 use crate::ParameterFlags;
 use crate::ParameterKind;
-use crate::config::{
-    AudioConfig, BusConfig, RetiredBusConfig, SendConfig, SendTap, SidechainConfig, VcaConfig,
-};
+use crate::config::{AudioConfig, BusConfig, RetiredBusConfig, SendConfig, SendTap, SidechainConfig, VcaConfig};
 use acacia_audio_effects::DspEffectConfig;
 
 fn global(name: &str, kind: ParameterKind) -> ParameterDefinition {
@@ -138,17 +136,12 @@ fn the_schema_declares_every_field_a_mixer_stores() {
         },
     ];
     // A bus runs at most eight effects.
-    buses.extend(
-        every_effect
-            .chunks(8)
-            .enumerate()
-            .map(|(index, chain)| BusConfig {
-                name: format!("Rack {index}"),
-                id: Some(4 + index as u32),
-                effects: chain.to_vec(),
-                ..Default::default()
-            }),
-    );
+    buses.extend(every_effect.chunks(8).enumerate().map(|(index, chain)| BusConfig {
+        name: format!("Rack {index}"),
+        id: Some(4 + index as u32),
+        effects: chain.to_vec(),
+        ..Default::default()
+    }));
     let window = HdrConfig {
         release_mode: HdrReleaseMode::Linear,
         ..Default::default()

@@ -76,14 +76,8 @@ pub(super) fn apply_detected_scheme(
     });
 }
 
-pub fn process_raw_event(
-    event: &RawInputEvent,
-    raw_state: &mut RawDeviceState,
-    interner: &ControlPathInterner,
-) {
-    let Some((device_type, control_name)) = interner
-        .resolve(event.control.0)
-        .and_then(|path| path.split_once('/'))
+pub fn process_raw_event(event: &RawInputEvent, raw_state: &mut RawDeviceState, interner: &ControlPathInterner) {
+    let Some((device_type, control_name)) = interner.resolve(event.control.0).and_then(|path| path.split_once('/'))
     else {
         return;
     };

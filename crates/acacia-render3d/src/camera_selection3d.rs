@@ -1,8 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
-use acacia_render::camera::{
-    CameraRenderType, CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView,
-};
+use acacia_render::camera::{CameraRenderType, CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView};
 
 use crate::camera3d::Camera3D;
 
@@ -70,17 +68,13 @@ pub fn select_main_camera3d<T>(
 pub fn main_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransform3D)> {
     let exclusive = ExclusiveCamera3D::of(world);
     let mut selector = MainCameraSelector3D { selected: None };
-    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(
-        |(entity, camera, transform)| {
-            if ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
-                && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(
-                    world, entity,
-                )
-            {
-                selector.consider(entity, camera, *transform);
-            }
-        },
-    );
+    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(|(entity, camera, transform)| {
+        if ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
+            && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(world, entity)
+        {
+            selector.consider(entity, camera, *transform);
+        }
+    });
     selector.selected
 }
 
@@ -108,8 +102,7 @@ pub fn render_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransfo
         if let Some(face) = world.get_resource::<CaptureCamera3D>() {
             let view = world.get_resource::<CurrentRenderView>()?;
             let current = current?;
-            let expected =
-                face.camera.projection_matrix() * face.camera.view_matrix(&face.transform);
+            let expected = face.camera.projection_matrix() * face.camera.view_matrix(&face.transform);
             return (current.kind == Some(acacia_render::CameraSourceKind::Camera3D)
                 && current.entity == Some(face.entity)
                 && view.entity == Some(face.entity)
@@ -135,9 +128,7 @@ pub fn render_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransfo
         .and_then(|current| current.entity)
         .filter(|&entity| {
             ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
-                && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(
-                    world, entity,
-                )
+                && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(world, entity)
         })
         .and_then(|entity| {
             let row = world.query_one::<(&Camera3D, &GlobalTransform3D), Active, ()>(entity)?;

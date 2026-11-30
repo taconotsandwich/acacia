@@ -35,11 +35,7 @@ fn discovers_single_and_parameterized_cases() {
 #[test]
 fn rejects_direct_or_duplicate_registration() {
     let direct = "fn bench(group: &mut Group) { group.bench_function(\"core.case\", run); }";
-    assert!(
-        discover_cases(&parsed(direct))
-            .unwrap_err()
-            .contains("bypasses")
-    );
+    assert!(discover_cases(&parsed(direct)).unwrap_err().contains("bypasses"));
 
     let duplicate = r#"
             fn bench(group: &mut Group) {
@@ -66,16 +62,10 @@ fn discovers_exact_required_and_consumed_samples() {
             }
         "#;
     let contract = discover_sample_contract(&parsed(source)).unwrap();
-    assert_eq!(
-        contract.required,
-        ["sample-2d-minimal", "sample-3d-minimal"]
-    );
+    assert_eq!(contract.required, ["sample-2d-minimal", "sample-3d-minimal"]);
     assert_eq!(
         contract.consumed,
-        BTreeSet::from([
-            "sample-2d-minimal".to_string(),
-            "sample-3d-minimal".to_string()
-        ])
+        BTreeSet::from(["sample-2d-minimal".to_string(), "sample-3d-minimal".to_string()])
     );
 }
 

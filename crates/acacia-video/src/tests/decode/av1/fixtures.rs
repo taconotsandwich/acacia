@@ -6,10 +6,8 @@ use super::sha256;
 use super::{drain, open};
 use crate::decode::{FramePayload, Rotation, VideoDecoder};
 
-const VARIABLE_FRAME_RATE: &[u8] =
-    include_bytes!("../../../decode/fixtures/variable_frame_rate.webm");
-const REORDERED_PRESENTATION: &[u8] =
-    include_bytes!("../../../decode/fixtures/reordered_presentation.webm");
+const VARIABLE_FRAME_RATE: &[u8] = include_bytes!("../../../decode/fixtures/variable_frame_rate.webm");
+const REORDERED_PRESENTATION: &[u8] = include_bytes!("../../../decode/fixtures/reordered_presentation.webm");
 const LONG_GOP: &[u8] = include_bytes!("../../../decode/fixtures/long_gop.webm");
 const ROTATED: &[u8] = include_bytes!("../../../decode/fixtures/rotated.webm");
 const NON_SQUARE_PIXELS: &[u8] = include_bytes!("../../../decode/fixtures/non_square_pixels.webm");
@@ -113,28 +111,17 @@ fn every_committed_fixture_matches_the_manifest() {
         manifested.insert(file.to_owned());
 
         let path = directory.join(file);
-        let bytes = fs::read(&path).unwrap_or_else(|error| {
-            panic!("manifested fixture {} is missing: {error}", path.display())
-        });
+        let bytes =
+            fs::read(&path).unwrap_or_else(|error| panic!("manifested fixture {} is missing: {error}", path.display()));
         let actual = sha256::digest_hex(&bytes);
-        assert_eq!(
-            actual, expected,
-            "fixture {file} changed without its manifest"
-        );
+        assert_eq!(actual, expected, "fixture {file} changed without its manifest");
 
-        match (
-            entry.reference_file.as_deref(),
-            entry.reference_sha256.as_deref(),
-        ) {
+        match (entry.reference_file.as_deref(), entry.reference_sha256.as_deref()) {
             (Some(reference_file), Some(reference_sha256)) => {
                 manifested_references.insert(reference_file.to_owned());
                 let path = directory.join(reference_file);
-                let bytes = fs::read(&path).unwrap_or_else(|error| {
-                    panic!(
-                        "manifested reference {} is missing: {error}",
-                        path.display()
-                    )
-                });
+                let bytes = fs::read(&path)
+                    .unwrap_or_else(|error| panic!("manifested reference {} is missing: {error}", path.display()));
                 let actual = sha256::digest_hex(&bytes);
                 assert_eq!(
                     actual, reference_sha256,
@@ -151,10 +138,7 @@ fn every_committed_fixture_matches_the_manifest() {
         if !entry.file_type().expect("fixture metadata reads").is_file() {
             continue;
         }
-        let file = entry
-            .file_name()
-            .into_string()
-            .expect("fixture names are UTF-8");
+        let file = entry.file_name().into_string().expect("fixture names are UTF-8");
         if file == "manifest.json" {
             continue;
         }
@@ -167,17 +151,10 @@ fn every_committed_fixture_matches_the_manifest() {
     let reference_directory = directory.join("references");
     for entry in fs::read_dir(&reference_directory).expect("the reference directory exists") {
         let entry = entry.expect("reference directory entries are readable");
-        if !entry
-            .file_type()
-            .expect("reference metadata reads")
-            .is_file()
-        {
+        if !entry.file_type().expect("reference metadata reads").is_file() {
             continue;
         }
-        let file = entry
-            .file_name()
-            .into_string()
-            .expect("reference names are UTF-8");
+        let file = entry.file_name().into_string().expect("reference names are UTF-8");
         let relative = format!("references/{file}");
         assert!(
             manifested_references.contains(&relative),
@@ -207,10 +184,7 @@ fn variable_frame_rate_frames_do_not_share_one_duration() {
             .windows(2)
             .any(|pair| (pair[0].duration - pair[1].duration).abs() > 1.0e-6),
         "all decoded frame durations were {:#?}",
-        frames
-            .iter()
-            .map(|frame| frame.duration)
-            .collect::<Vec<_>>()
+        frames.iter().map(|frame| frame.duration).collect::<Vec<_>>()
     );
 }
 

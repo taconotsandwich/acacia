@@ -45,9 +45,7 @@ impl AudioPcmStreamOptions {
             }
         }
         let samples = u64::from(self.sample_rate) * u64::from(self.latency_ms);
-        let samples = samples
-            .div_ceil(1000)
-            .saturating_mul(u64::from(self.channels));
+        let samples = samples.div_ceil(1000).saturating_mul(u64::from(self.channels));
         if self.sample_rate == 0
             || self.channels == 0
             || self.channels > 64
@@ -220,12 +218,8 @@ impl AudioPcmStream {
         if self.finished || self.completion.voice_finished() {
             return Err(invalid("stream", "cannot resize a finished stream"));
         }
-        if capacity_frames == 0 || capacity_frames > 1_048_576 / usize::from(self.format().channels)
-        {
-            return Err(invalid(
-                "capacity_frames",
-                "requires 1..=1048576 buffered samples",
-            ));
+        if capacity_frames == 0 || capacity_frames > 1_048_576 / usize::from(self.format().channels) {
+            return Err(invalid("capacity_frames", "requires 1..=1048576 buffered samples"));
         }
         self.backend.try_resize_buffer(capacity_frames)
     }

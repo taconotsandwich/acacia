@@ -55,9 +55,7 @@ pub extern "C" fn acacia_terrain2d_set_point(
         Ok(point) => point,
         Err(status) => return status,
     };
-    mutate(entity, move |terrain| {
-        terrain.set_point(index as usize, point)
-    })
+    mutate(entity, move |terrain| terrain.set_point(index as usize, point))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -78,9 +76,7 @@ pub extern "C" fn acacia_terrain2d_insert_point(
         Ok(point) => point,
         Err(status) => return status,
     };
-    mutate(entity, move |terrain| {
-        terrain.insert_point(index as usize, point)
-    })
+    mutate(entity, move |terrain| terrain.insert_point(index as usize, point))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -150,11 +146,7 @@ pub unsafe extern "C" fn acacia_terrain2d_set_points(
 /// Non-null `out_xy` must be writable for twice `capacity` floats.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_get_outline(
-    entity: FfiEntity,
-    out_xy: *mut f32,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_terrain2d_get_outline(entity: FfiEntity, out_xy: *mut f32, capacity: i32) -> i32 {
     let terrain = match read(entity) {
         Ok(terrain) => terrain,
         Err(_) => return -1,
@@ -175,10 +167,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_outline(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_get_local_bounds(
-    entity: FfiEntity,
-    out_bounds: Out<'_, [f32; 4]>,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain2d_get_local_bounds(entity: FfiEntity, out_bounds: Out<'_, [f32; 4]>) -> StatusCode {
     if out_bounds.is_null() {
         return report("out_bounds", ArgError::Null { len: None });
     }

@@ -43,9 +43,7 @@ fn open(
     let mut order: Vec<usize> = (0..usize::from(channels)).collect();
     let mask = layout.speakers().map_or(0u32, |speakers| {
         order.sort_unstable_by_key(|index| speakers[*index] as u8);
-        speakers
-            .iter()
-            .fold(0, |mask, speaker| mask | (1 << *speaker as u8))
+        speakers.iter().fold(0, |mask, speaker| mask | (1 << *speaker as u8))
     });
 
     // Hound cannot select a channel mask. Supply an empty extensible header,
@@ -81,20 +79,13 @@ fn open(
         sync: exclusive,
         _reservation: reservation,
     };
-    Ok((
-        hound::WavWriter::new_append(stream).map_err(wav_error)?,
-        order,
-    ))
+    Ok((hound::WavWriter::new_append(stream).map_err(wav_error)?, order))
 }
 
 pub const BUFFER_BYTES: usize = 8192;
 pub type Writer = hound::WavWriter<Stream>;
 
-pub fn byte_rate(
-    layout: &SpeakerLayout,
-    rate: u32,
-    format: AudioCaptureFormat,
-) -> Result<u32, AudioError> {
+pub fn byte_rate(layout: &SpeakerLayout, rate: u32, format: AudioCaptureFormat) -> Result<u32, AudioError> {
     let sample_bytes = match format {
         AudioCaptureFormat::Int16 => 2,
         AudioCaptureFormat::Float32 => 4,

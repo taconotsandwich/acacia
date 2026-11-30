@@ -13,12 +13,7 @@ fn make_temp_dir() -> PathBuf {
     dir
 }
 
-fn settings(
-    asset_kind: &str,
-    max_size: i64,
-    compression: &str,
-    generate_mips: bool,
-) -> ImporterSettings {
+fn settings(asset_kind: &str, max_size: i64, compression: &str, generate_mips: bool) -> ImporterSettings {
     let defaults = crate::image_import_settings::image_import_settings_schema().defaults();
     let mut root = defaults.values().clone();
     root.insert(
@@ -29,10 +24,7 @@ fn settings(
         .get_mut("texture")
         .and_then(ImporterSettingValue::as_table_mut)
         .expect("texture settings table");
-    texture.insert(
-        "max_size".to_string(),
-        ImporterSettingValue::Integer(max_size),
-    );
+    texture.insert("max_size".to_string(), ImporterSettingValue::Integer(max_size));
     texture.insert(
         "compression".to_string(),
         ImporterSettingValue::String(compression.to_string()),
@@ -102,10 +94,7 @@ fn animated_gif_sources_are_not_owned_by_the_image_importer() {
 #[test]
 fn importer_reports_binary_algorithm_version() {
     let importer = ImageImporter::default();
-    assert_eq!(
-        importer.metadata().algorithm_version,
-        IMAGE_IMPORTER_ALGORITHM
-    );
+    assert_eq!(importer.metadata().algorithm_version, IMAGE_IMPORTER_ALGORITHM);
 }
 
 #[test]
@@ -122,9 +111,7 @@ fn analysis_accepts_complete_texture_settings() {
         [(source_key, asset_id)].into_iter().collect(),
     )
     .unwrap();
-    let analysis = ImageImporter::default()
-        .analyze(&request)
-        .expect("analyze image");
+    let analysis = ImageImporter::default().analyze(&request).expect("analyze image");
     assert_eq!(analysis.action_variant(), IMAGE_IMPORTER_ALGORITHM);
 }
 
@@ -218,10 +205,7 @@ fn import_generates_mip_chain() {
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
     assert_eq!(&cached[..4], b"ATEX");
     let mip_count = u32::from_le_bytes(cached[20..24].try_into().expect("mip_count slice"));
-    assert_eq!(
-        mip_count, 2,
-        "2x2 image should produce 2 mip levels (2x2 and 1x1)"
-    );
+    assert_eq!(mip_count, 2, "2x2 image should produce 2 mip levels (2x2 and 1x1)");
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -400,11 +384,7 @@ fn import_texture_pixels(
 /// Import the encoded image `bytes`, written as the source file `file_name`,
 /// as a texture with default settings under `target` and load the result the
 /// way the runtime does.
-fn import_source(
-    file_name: &str,
-    bytes: &[u8],
-    target: acacia_asset::ImportTarget,
-) -> acacia_image::Texture {
+fn import_source(file_name: &str, bytes: &[u8], target: acacia_asset::ImportTarget) -> acacia_image::Texture {
     let source_dir = make_temp_dir();
     let cache_dir = make_temp_dir();
     let source_file = source_dir.join(file_name);
@@ -435,8 +415,7 @@ fn import_source(
 }
 
 fn linux_client() -> acacia_asset::ImportTarget {
-    acacia_asset::ImportTarget::standard("linux", acacia_asset::ImportRole::Client)
-        .expect("linux client target")
+    acacia_asset::ImportTarget::standard("linux", acacia_asset::ImportRole::Client).expect("linux client target")
 }
 
 /// The extent rule a GPU texture upload enforces (`acacia-rhi` texture
@@ -455,10 +434,7 @@ fn an_original_format_texture_keeps_its_source_pixels_and_alpha() {
         10, 200, 30, 255, 255, 255, 255, 247, 255, 255, 255, 0, 37, 180, 220, 1,
     ];
     let target = acacia_asset::ImportTarget::default();
-    assert_eq!(
-        target.texture_format(),
-        acacia_asset::TextureFormatOverride::Original
-    );
+    assert_eq!(target.texture_format(), acacia_asset::TextureFormatOverride::Original);
 
     let texture = import_texture_pixels(&pixels, 4, 2, target);
 
@@ -488,17 +464,9 @@ fn webp_and_tiff_sources_import_with_their_exact_pixels() {
             .write_to(&mut encoded, format)
             .expect("the image encodes");
 
-        let texture = import_source(
-            file_name,
-            &encoded.into_inner(),
-            acacia_asset::ImportTarget::default(),
-        );
+        let texture = import_source(file_name, &encoded.into_inner(), acacia_asset::ImportTarget::default());
 
-        assert_eq!(
-            texture.format,
-            acacia_image::ImageFormat::Rgba8,
-            "{file_name}"
-        );
+        assert_eq!(texture.format, acacia_image::ImageFormat::Rgba8, "{file_name}");
         assert_eq!((texture.width, texture.height), (4, 2), "{file_name}");
         assert_eq!(texture.data, pixels, "{file_name}");
     }
@@ -508,10 +476,7 @@ fn webp_and_tiff_sources_import_with_their_exact_pixels() {
 fn a_texture_off_the_block_grid_imports_and_uploads_under_a_block_format() {
     let pixels = translucent_pixels(13, 10);
     let target = linux_client();
-    assert_eq!(
-        target.texture_format(),
-        acacia_asset::TextureFormatOverride::Bc
-    );
+    assert_eq!(target.texture_format(), acacia_asset::TextureFormatOverride::Bc);
 
     let texture = import_texture_pixels(&pixels, 13, 10, target);
 

@@ -3,9 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioCodec;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_voice::{
-    voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency,
-};
+use acacia_audio_voice::{voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency};
 
 use acacia_audio_core::AudioEventId;
 use acacia_audio_voice::voice::monitor::PlaybackState;
@@ -15,11 +13,7 @@ use super::*;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
 
-pub(super) fn delay_replacement(
-    h: &mut Harness,
-    id: AudioEventId,
-    member: usize,
-) -> StreamingVoiceProducer {
+pub(super) fn delay_replacement(h: &mut Harness, id: AudioEventId, member: usize) -> StreamingVoiceProducer {
     let AudioCommand::TransitionGroup(mut group) = h.receiver.recv().unwrap() else {
         panic!("prepared transition");
     };
@@ -34,11 +28,8 @@ pub(super) fn delay_replacement(
     );
     if let Some(bridge) = group.bridge.as_mut().filter(|bridge| bridge.slot == member) {
         bridge.start = Arc::new(
-            acacia_audio_voice::voice::group::GroupStart::new(
-                vec![signal],
-                &acacia_audio_core::AudioMemory::default(),
-            )
-            .unwrap(),
+            acacia_audio_voice::voice::group::GroupStart::new(vec![signal], &acacia_audio_core::AudioMemory::default())
+                .unwrap(),
         );
     }
     group.voices[member].as_mut().unwrap().sample_source =
@@ -59,18 +50,10 @@ pub(super) fn delay_replacement(
         .as_mut()
         .unwrap()
         .progress = Some(Arc::clone(&group.progress));
-    let request = h
-        .events
-        .instance_mut(id)
-        .unwrap()
-        .transition
-        .as_mut()
-        .unwrap();
+    let request = h.events.instance_mut(id).unwrap().transition.as_mut().unwrap();
     request.start = Some(gate);
     request.progress = Some(Arc::clone(&group.progress));
-    h.engine
-        .apply_command(AudioCommand::TransitionGroup(group))
-        .unwrap();
+    h.engine.apply_command(AudioCommand::TransitionGroup(group)).unwrap();
     producer
 }
 
@@ -114,9 +97,7 @@ fn seek_waits_for_every_decoder_and_rebases_markers_at_the_actual_start() {
         .events
         .drain_notices()
         .filter_map(|notice| match notice {
-            AudioNotice::Marker {
-                marker, dsp_sample, ..
-            } => Some((marker, dsp_sample)),
+            AudioNotice::Marker { marker, dsp_sample, .. } => Some((marker, dsp_sample)),
             _ => None,
         })
         .collect();
@@ -138,11 +119,7 @@ fn a_scheduled_stop_cancels_unprimed_replacements_on_its_exact_sample() {
         h.audio.stop_at(voice, (at).into(), Fade::NONE).unwrap();
         let output = h.render(256);
         assert!(output[0] > 0.0);
-        assert!(
-            output[(at as usize - 48) * 2..]
-                .iter()
-                .all(|value| *value == 0.0)
-        );
+        assert!(output[(at as usize - 48) * 2..].iter().all(|value| *value == 0.0));
         for voice in &h.events.instance(id).unwrap().voices {
             assert_eq!(voice.monitor.read().state, PlaybackState::Stopped);
             assert_eq!(voice.monitor.read().dsp_sample, at);

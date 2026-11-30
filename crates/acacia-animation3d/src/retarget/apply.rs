@@ -40,11 +40,7 @@ impl RetargetMap {
     /// Binds skeletons that already passed [`Self::validate_skeletons`] with
     /// this map. Samplers cache that result per asset identity instead of
     /// hashing both skeletons on every sample.
-    pub(crate) fn bind_validated<'a>(
-        &'a self,
-        source: &'a Skeleton,
-        target: &'a Skeleton,
-    ) -> RetargetBinding<'a> {
+    pub(crate) fn bind_validated<'a>(&'a self, source: &'a Skeleton, target: &'a Skeleton) -> RetargetBinding<'a> {
         RetargetBinding {
             map: self,
             source,
@@ -53,10 +49,7 @@ impl RetargetMap {
     }
 
     /// Change basis before blending or accumulating deltas, preserving composition.
-    pub fn transfer_root_motion(
-        &self,
-        delta: RootMotionDelta,
-    ) -> Result<RootMotionDelta, RetargetError> {
+    pub fn transfer_root_motion(&self, delta: RootMotionDelta) -> Result<RootMotionDelta, RetargetError> {
         let Some(root) = &self.root_motion else {
             return Ok(RootMotionDelta::default());
         };
@@ -112,10 +105,7 @@ impl RetargetBinding<'_> {
             let parent = self.target.parent_indices[bone];
             let parent_rotation = parent_rotation(&scratch.target_rotations, parent);
             let output = &mut scratch.target_pose[bone];
-            if let Some(mapping) = mappings
-                .peek()
-                .filter(|mapping| mapping.target as usize == bone)
-            {
+            if let Some(mapping) = mappings.peek().filter(|mapping| mapping.target as usize == bone) {
                 let rotations = &scratch.source_rotations;
                 let first = self.sample_source(
                     source_pose,
@@ -203,11 +193,7 @@ fn parent_rotation(rotations: &[Quat], parent: i16) -> Quat {
     }
 }
 
-fn validate_pose(
-    pose: &BoneTransform,
-    side: SkeletonSide,
-    bone: usize,
-) -> Result<(), RetargetError> {
+fn validate_pose(pose: &BoneTransform, side: SkeletonSide, bone: usize) -> Result<(), RetargetError> {
     if !pose.translation.is_finite() || !pose.scale.is_finite() || !unit_rotation(pose.rotation) {
         return Err(RetargetError::InvalidPose {
             side,

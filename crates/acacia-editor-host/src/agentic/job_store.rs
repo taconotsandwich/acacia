@@ -36,10 +36,7 @@ const MAX_PAGE_BYTES: usize = 1024 * 1024;
 fn job_location(project: &Path, id: &str) -> Option<(PathBuf, u64)> {
     let (session, sequence) = id.rsplit_once(':')?;
     let session = uuid::Uuid::parse_str(session).ok()?;
-    Some((
-        jobs_root(project).join(session.to_string()),
-        sequence.parse().ok()?,
-    ))
+    Some((jobs_root(project).join(session.to_string()), sequence.parse().ok()?))
 }
 
 fn record_path(project: &Path, id: &str) -> Option<PathBuf> {
@@ -65,8 +62,8 @@ pub(super) fn read_artifact(project: Option<&Path>, args: Value) -> Result<Value
         offset: usize,
         max_bytes: Option<usize>,
     }
-    let page: Page = serde_json::from_value(args)
-        .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
+    let page: Page =
+        serde_json::from_value(args).map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
     let max_bytes = page.max_bytes.unwrap_or(DEFAULT_PAGE_BYTES);
     if !(1..=MAX_PAGE_BYTES).contains(&max_bytes) {
         return Err(AgenticError::new(
@@ -77,12 +74,7 @@ pub(super) fn read_artifact(project: Option<&Path>, args: Value) -> Result<Value
     let text = project
         .and_then(|project| artifact_path(project, &page.artifact))
         .and_then(|path| fs::read_to_string(path).ok())
-        .ok_or_else(|| {
-            AgenticError::new(
-                "missing_artifact",
-                "This project no longer holds that artifact",
-            )
-        })?;
+        .ok_or_else(|| AgenticError::new("missing_artifact", "This project no longer holds that artifact"))?;
     if !text.is_char_boundary(page.offset) {
         return Err(AgenticError::new(
             "invalid_arguments",
@@ -145,8 +137,7 @@ impl JobStore {
 
     /// Replace the record whole, so a reader never finds half of one.
     pub(super) fn write(&self, job: &AgenticJob) -> io::Result<()> {
-        let path = record_path(&self.project, &job.job_id)
-            .ok_or_else(|| io::Error::other("Malformed job id"))?;
+        let path = record_path(&self.project, &job.job_id).ok_or_else(|| io::Error::other("Malformed job id"))?;
         let partial = path.with_extension("partial");
         fs::write(&partial, serde_json::to_vec(job)?)?;
         fs::rename(partial, path)
@@ -158,8 +149,7 @@ impl JobStore {
             return Err(io::Error::other("The result is too large to keep"));
         }
         let id = format!("{job}:{part}");
-        let path = artifact_path(&self.project, &id)
-            .ok_or_else(|| io::Error::other("Malformed job id"))?;
+        let path = artifact_path(&self.project, &id).ok_or_else(|| io::Error::other("Malformed job id"))?;
         fs::write(path, text)?;
         Ok(id)
     }

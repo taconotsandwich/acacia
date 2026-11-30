@@ -34,10 +34,7 @@ const EDITED_DOCUMENT: &str = "ui document";
 ///
 /// A document that does not compile is still described, so an inspector shows
 /// the author what they wrote while the diagnostics say what to fix.
-pub fn describe(
-    path: Option<&Path>,
-    markup: &str,
-) -> Result<UiDocumentDescription, UiDocumentError> {
+pub fn describe(path: Option<&Path>, markup: &str) -> Result<UiDocumentDescription, UiDocumentError> {
     Ok(describe_ui_source(
         &document_name(path),
         resolved_source(path, markup)?,
@@ -60,8 +57,7 @@ pub fn check(path: Option<&Path>, markup: &str) -> Result<(), UiDocumentError> {
 }
 
 fn document_name(path: Option<&Path>) -> std::borrow::Cow<'_, str> {
-    path.map(Path::to_string_lossy)
-        .unwrap_or(EDITED_DOCUMENT.into())
+    path.map(Path::to_string_lossy).unwrap_or(EDITED_DOCUMENT.into())
 }
 
 fn resolved_source(path: Option<&Path>, markup: &str) -> Result<UiSourceDocument, UiDocumentError> {
@@ -79,9 +75,7 @@ fn resolved_source(path: Option<&Path>, markup: &str) -> Result<UiSourceDocument
 pub fn authoring_manifest() -> Result<&'static UiAuthoringManifest, UiDocumentError> {
     static MANIFEST: OnceLock<Result<UiAuthoringManifest, String>> = OnceLock::new();
     MANIFEST
-        .get_or_init(|| {
-            acacia_ui_authoring::ui_authoring_manifest().map_err(|error| error.to_string())
-        })
+        .get_or_init(|| acacia_ui_authoring::ui_authoring_manifest().map_err(|error| error.to_string()))
         .as_ref()
         .map_err(|error| UiDocumentError::Manifest(error.clone()))
 }

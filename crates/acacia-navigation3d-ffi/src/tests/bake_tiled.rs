@@ -1,6 +1,4 @@
-use crate::bake_tiled::{
-    FfiNavMeshBakeSettings3D, acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy,
-};
+use crate::bake_tiled::{FfiNavMeshBakeSettings3D, acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy};
 
 #[test]
 fn bake_settings_layout_matches_the_bindgen_contract() {

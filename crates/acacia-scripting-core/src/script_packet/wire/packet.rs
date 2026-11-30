@@ -40,12 +40,7 @@ impl<'a> PacketView<'a> {
     }
 
     pub fn range(&self, range: WireRange) -> WireResult<&'a [u8]> {
-        validate_range(
-            range.offset,
-            range.length,
-            self.header.used_bytes,
-            range.field,
-        )?;
+        validate_range(range.offset, range.length, self.header.used_bytes, range.field)?;
         if range.length == 0 {
             return Ok(&[]);
         }
@@ -54,12 +49,7 @@ impl<'a> PacketView<'a> {
         Ok(&self.packet[start..end])
     }
 
-    pub fn byte_range(
-        &self,
-        offset: u32,
-        length: u32,
-        field: &'static str,
-    ) -> WireResult<&'a [u8]> {
+    pub fn byte_range(&self, offset: u32, length: u32, field: &'static str) -> WireResult<&'a [u8]> {
         self.range(WireRange::bytes(offset, length, field)?)
     }
 
@@ -68,12 +58,7 @@ impl<'a> PacketView<'a> {
         str::from_utf8(self.byte_range(offset, length, field)?).map_err(|_| WireError::InvalidUtf8)
     }
 
-    pub fn records<R: WireRecord>(
-        &self,
-        offset: u32,
-        count: u32,
-        field: &'static str,
-    ) -> WireResult<Vec<R>> {
+    pub fn records<R: WireRecord>(&self, offset: u32, count: u32, field: &'static str) -> WireResult<Vec<R>> {
         let range = WireRange::records::<R>(offset, count, field)?;
         let bytes = self.range(range)?;
         bytes.chunks_exact(R::SIZE).map(R::decode).collect()
@@ -83,25 +68,12 @@ impl<'a> PacketView<'a> {
         self.validate_canonical_region(PACKET_HEADER_BYTES as u32, self.header.used_bytes, ranges)
     }
 
-    pub fn validate_canonical_subranges(
-        &self,
-        container: WireRange,
-        ranges: &[WireRange],
-    ) -> WireResult<()> {
+    pub fn validate_canonical_subranges(&self, container: WireRange, ranges: &[WireRange]) -> WireResult<()> {
         self.range(container)?;
-        self.validate_canonical_region(
-            container.offset,
-            container.offset + container.length,
-            ranges,
-        )
+        self.validate_canonical_region(container.offset, container.offset + container.length, ranges)
     }
 
-    fn validate_canonical_region(
-        &self,
-        region_start: u32,
-        region_end: u32,
-        ranges: &[WireRange],
-    ) -> WireResult<()> {
+    fn validate_canonical_region(&self, region_start: u32, region_end: u32, ranges: &[WireRange]) -> WireResult<()> {
         let mut ranges = ranges
             .iter()
             .copied()
@@ -111,12 +83,7 @@ impl<'a> PacketView<'a> {
 
         let mut previous_end = region_start;
         for range in ranges {
-            validate_range(
-                range.offset,
-                range.length,
-                self.header.used_bytes,
-                range.field,
-            )?;
+            validate_range(range.offset, range.length, self.header.used_bytes, range.field)?;
             if range.offset < previous_end {
                 return Err(WireError::OverlappingRange {
                     previous_end,
@@ -167,11 +134,7 @@ impl<'a> PacketView<'a> {
             self.header.record_count,
             "top-level records",
         )?;
-        let payload = WireRange::bytes(
-            self.header.payload_offset,
-            self.header.payload_length,
-            "byte payload",
-        )?;
+        let payload = WireRange::bytes(self.header.payload_offset, self.header.payload_length, "byte payload")?;
         self.validate_canonical_ranges(&[records, payload])
     }
 
@@ -182,9 +145,7 @@ impl<'a> PacketView<'a> {
             || self.header.payload_offset != 0
             || self.header.payload_length != 0
         {
-            return Err(WireError::InvalidSemantics(
-                "opcode requires an empty packet body",
-            ));
+            return Err(WireError::InvalidSemantics("opcode requires an empty packet body"));
         }
         Ok(())
     }
@@ -194,31 +155,22 @@ impl<'a> PacketView<'a> {
         match direction {
             PacketDirection::Request => {
                 if header.flags != 0 {
-                    return Err(WireError::InvalidSemantics(
-                        "request flags must all be zero",
-                    ));
+                    return Err(WireError::InvalidSemantics("request flags must all be zero"));
                 }
                 if header.status != PacketStatus::Ok {
                     return Err(WireError::InvalidSemantics("request status must be OK"));
                 }
                 if header.required_bytes != 0 {
-                    return Err(WireError::InvalidSemantics(
-                        "request required_bytes must be zero",
-                    ));
+                    return Err(WireError::InvalidSemantics("request required_bytes must be zero"));
                 }
-                let reverse_dispatch = matches!(
-                    header.opcode,
-                    Opcode::DispatchPhase | Opcode::DispatchControl
-                );
+                let reverse_dispatch = matches!(header.opcode, Opcode::DispatchPhase | Opcode::DispatchControl);
                 if reverse_dispatch != (header.storage_epoch != 0) {
                     return Err(WireError::InvalidSemantics(
                         "request storage epoch does not match opcode direction",
                     ));
                 }
-                let transaction_required = matches!(
-                    header.opcode,
-                    Opcode::FetchPrepared | Opcode::Commit | Opcode::Abort
-                );
+                let transaction_required =
+                    matches!(header.opcode, Opcode::FetchPrepared | Opcode::Commit | Opcode::Abort);
                 if transaction_required != (header.transaction_id != 0) {
                     return Err(WireError::InvalidSemantics(
                         "request transaction ID does not match opcode semantics",
@@ -230,9 +182,7 @@ impl<'a> PacketView<'a> {
                     return Err(WireError::InvalidSemantics("response flag is not present"));
                 }
                 if header.status != PacketStatus::Ok && header.record_count != 0 {
-                    return Err(WireError::InvalidSemantics(
-                        "non-OK response contains records",
-                    ));
+                    return Err(WireError::InvalidSemantics("non-OK response contains records"));
                 }
 
                 let unchanged = header.flags & PACKET_FLAG_UNCHANGED != 0;
@@ -294,29 +244,19 @@ impl<'a> PacketView<'a> {
                         "BUFFER_TOO_SMALL must contain only a header and an exact larger requirement",
                     ));
                 }
-                if header.status != PacketStatus::BufferTooSmall
-                    && header.required_bytes != header.used_bytes
-                {
+                if header.status != PacketStatus::BufferTooSmall && header.required_bytes != header.used_bytes {
                     return Err(WireError::InvalidSemantics(
                         "non-BUFFER_TOO_SMALL response required_bytes must equal used_bytes",
                     ));
                 }
-                if header.status != PacketStatus::Ok
-                    && header.status != PacketStatus::BufferTooSmall
-                {
+                if header.status != PacketStatus::Ok && header.status != PacketStatus::BufferTooSmall {
                     if header.payload_length == 0 {
-                        return Err(WireError::InvalidSemantics(
-                            "error response is missing UTF-8 detail",
-                        ));
+                        return Err(WireError::InvalidSemantics("error response is missing UTF-8 detail"));
                     } else {
                         let expected_used = (PACKET_HEADER_BYTES as u32)
                             .checked_add(header.payload_length)
-                            .ok_or(WireError::RangeOverflow {
-                                field: "error detail",
-                            })?;
-                        if header.payload_offset != PACKET_HEADER_BYTES as u32
-                            || header.used_bytes != expected_used
-                        {
+                            .ok_or(WireError::RangeOverflow { field: "error detail" })?;
+                        if header.payload_offset != PACKET_HEADER_BYTES as u32 || header.used_bytes != expected_used {
                             return Err(WireError::InvalidSemantics(
                                 "error response detail must canonically follow the header",
                             ));
@@ -389,11 +329,7 @@ impl<'a> PacketBuilder<'a> {
         Ok(range)
     }
 
-    pub fn append_records<R: WireRecord>(
-        &mut self,
-        records: &[R],
-        field: &'static str,
-    ) -> WireResult<WireRange> {
+    pub fn append_records<R: WireRecord>(&mut self, records: &[R], field: &'static str) -> WireResult<WireRange> {
         if records.is_empty() {
             return WireRange::records::<R>(0, 0, field);
         }
@@ -402,9 +338,7 @@ impl<'a> PacketBuilder<'a> {
             .len()
             .checked_mul(R::SIZE)
             .ok_or(WireError::RangeOverflow { field })?;
-        let end = offset
-            .checked_add(length)
-            .ok_or(WireError::RangeOverflow { field })?;
+        let end = offset.checked_add(length).ok_or(WireError::RangeOverflow { field })?;
         ensure_packet_bytes(end)?;
         if end > self.packet.len() {
             return Err(WireError::BufferTooSmall {
@@ -441,9 +375,7 @@ impl<'a> PacketBuilder<'a> {
     pub fn finish(mut self) -> WireResult<usize> {
         self.header.used_bytes =
             u32::try_from(self.cursor).map_err(|_| WireError::RangeOverflow { field: "packet" })?;
-        if self.header.flags & PACKET_FLAG_RESPONSE != 0
-            && self.header.status != PacketStatus::BufferTooSmall
-        {
+        if self.header.flags & PACKET_FLAG_RESPONSE != 0 && self.header.status != PacketStatus::BufferTooSmall {
             self.header.required_bytes = self.header.used_bytes;
         }
         self.header.encode(self.packet)?;

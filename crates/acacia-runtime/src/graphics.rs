@@ -10,9 +10,8 @@ const GRAPHICS_BACKEND_ENV: &str = "ACACIA_GRAPHICS_BACKEND";
 pub(crate) fn install(app: &mut App, config: &RuntimeConfig) -> Result<(), String> {
     let gpu_config = gpu_config(config, std::env::var_os(GRAPHICS_BACKEND_ENV).as_deref())?;
     let linked_backend = linked_backend(gpu_config.backend)?;
-    let library =
-        acacia_shader::ShaderLibrary::decode(include_bytes!(env!("ACACIA_SHADER_LIBRARY_PATH")))
-            .map_err(|error| error.to_string())?;
+    let library = acacia_shader::ShaderLibrary::decode(include_bytes!(env!("ACACIA_SHADER_LIBRARY_PATH")))
+        .map_err(|error| error.to_string())?;
     validate_library_backend(&library, &linked_backend)?;
     app.add_resource(gpu_config);
     app.add_plugin(acacia_shader::ShaderPlugin::new(Arc::new(library)));
@@ -53,17 +52,13 @@ fn log_backend(backend: &acacia_gpu::LinkedBackend, wgpu_api: Option<&str>) {
 /// launcher sets it for the editor it starts, and every process the editor
 /// starts inherits it, so a host opening its own device opens it on the
 /// editor's backend.
-pub fn graphics_backend_override() -> Result<Option<acacia_gpu::GraphicsBackendPreference>, String>
-{
+pub fn graphics_backend_override() -> Result<Option<acacia_gpu::GraphicsBackendPreference>, String> {
     parse_backend(std::env::var_os(GRAPHICS_BACKEND_ENV).as_deref())
 }
 
 /// The project's graphics settings with the backend `ACACIA_GRAPHICS_BACKEND`
 /// names, when it names one.
-fn gpu_config(
-    config: &RuntimeConfig,
-    backend: Option<&OsStr>,
-) -> Result<acacia_gpu::GraphicsConfig, String> {
+fn gpu_config(config: &RuntimeConfig, backend: Option<&OsStr>) -> Result<acacia_gpu::GraphicsConfig, String> {
     let mut gpu_config = config.graphics.to_gpu_config();
     if let Some(backend) = parse_backend(backend)? {
         gpu_config.backend = backend;
@@ -71,9 +66,7 @@ fn gpu_config(
     Ok(gpu_config)
 }
 
-fn parse_backend(
-    value: Option<&OsStr>,
-) -> Result<Option<acacia_gpu::GraphicsBackendPreference>, String> {
+fn parse_backend(value: Option<&OsStr>) -> Result<Option<acacia_gpu::GraphicsBackendPreference>, String> {
     let Some(value) = value else {
         return Ok(None);
     };
@@ -86,9 +79,7 @@ fn parse_backend(
     }
 }
 
-fn linked_backend(
-    preference: acacia_gpu::GraphicsBackendPreference,
-) -> Result<acacia_gpu::LinkedBackend, String> {
+fn linked_backend(preference: acacia_gpu::GraphicsBackendPreference) -> Result<acacia_gpu::LinkedBackend, String> {
     acacia_gpu::linked_backend(preference).map_err(|error| error.to_string())
 }
 

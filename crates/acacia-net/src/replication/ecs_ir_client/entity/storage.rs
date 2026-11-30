@@ -4,16 +4,12 @@ use super::super::plan::ScriptOwnership;
 use super::super::schema::{MetadataSnapshot, ScriptMetadata};
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_script_fields::field_map::{
-    DynamicFieldDefault, FIELD_TAG_REFERENCE_RID, FieldBlobEntry,
-};
+use acacia_script_fields::field_map::{DynamicFieldDefault, FIELD_TAG_REFERENCE_RID, FieldBlobEntry};
 use acacia_script_fields::reference_table::{CollectedReference, ReferencePayload};
 use acacia_scripting_core::script_packet::RetirementIdentity;
 use std::collections::{BTreeMap, BTreeSet};
 use {
-    acacia_script_fields::{
-        DynamicFieldValue, DynamicScriptFields, PendingScriptFieldOrigin, PendingScriptFields,
-    },
+    acacia_script_fields::{DynamicFieldValue, DynamicScriptFields, PendingScriptFieldOrigin, PendingScriptFields},
     acacia_scripting_core::{ManagedScriptStore, ScriptTypeId},
 };
 
@@ -54,15 +50,10 @@ fn script_present(world: &World, entity: Entity, script: &ScriptMetadata) -> boo
             == Some(PendingScriptFieldOrigin::ExistingNativeStorage)
 }
 
-pub(super) fn pending_origin(
-    pending: &PendingScriptFields,
-    type_name: &str,
-) -> Option<PendingScriptFieldOrigin> {
+pub(super) fn pending_origin(pending: &PendingScriptFields, type_name: &str) -> Option<PendingScriptFieldOrigin> {
     pending.origin(type_name).or_else(|| {
         let simple = type_name.rsplit('.').next()?;
-        (simple != type_name)
-            .then(|| pending.origin(simple))
-            .flatten()
+        (simple != type_name).then(|| pending.origin(simple)).flatten()
     })
 }
 
@@ -90,18 +81,19 @@ pub(super) fn read_fixed_blob(
         script_type_id,
     })?;
     let bytes = {
-        let store = world.get_resource::<ManagedScriptStore>().ok_or(
-            EcsIrClientApplyError::MissingFixedStorage {
+        let store = world
+            .get_resource::<ManagedScriptStore>()
+            .ok_or(EcsIrClientApplyError::MissingFixedStorage {
                 entity: network_id,
                 script_type_id,
-            },
-        )?;
-        let entry = store.get(entity, ScriptTypeId(script_type_id)).ok_or(
-            EcsIrClientApplyError::MissingFixedStorage {
-                entity: network_id,
-                script_type_id,
-            },
-        )?;
+            })?;
+        let entry =
+            store
+                .get(entity, ScriptTypeId(script_type_id))
+                .ok_or(EcsIrClientApplyError::MissingFixedStorage {
+                    entity: network_id,
+                    script_type_id,
+                })?;
         entry.fixed_fields().to_vec()
     };
     if bytes.len() != info.blob_size {
@@ -146,10 +138,7 @@ pub(super) fn script_has_references(entry: &FieldBlobEntry) -> bool {
         .fields
         .iter()
         .any(|field| field.type_tag == FIELD_TAG_REFERENCE_RID)
-        || entry
-            .dynamic_fields
-            .iter()
-            .any(|field| field.contains_reference_rid())
+        || entry.dynamic_fields.iter().any(|field| field.contains_reference_rid())
 }
 
 pub(super) fn complete_reference_payload(
@@ -163,9 +152,7 @@ pub(super) fn complete_reference_payload(
         let bytes = dynamic
             .get(script_type_id, &field.name)
             .map(|value| value.bytes.clone())
-            .or_else(|| {
-                dynamic_default(&info.field_map.dynamic_defaults, &field.name).map(<[u8]>::to_vec)
-            })
+            .or_else(|| dynamic_default(&info.field_map.dynamic_defaults, &field.name).map(<[u8]>::to_vec))
             .ok_or_else(|| EcsIrClientApplyError::MissingDynamicDefault {
                 script_type_id,
                 field_name: field.name.clone(),
@@ -175,10 +162,7 @@ pub(super) fn complete_reference_payload(
     Ok(ReferencePayload::new(fixed, values))
 }
 
-pub(super) fn retirement_identities(
-    owner: u64,
-    collected: &[CollectedReference],
-) -> Vec<RetirementIdentity> {
+pub(super) fn retirement_identities(owner: u64, collected: &[CollectedReference]) -> Vec<RetirementIdentity> {
     collected
         .iter()
         .filter(|collected| collected.entry().gc_handle().0 != 0)

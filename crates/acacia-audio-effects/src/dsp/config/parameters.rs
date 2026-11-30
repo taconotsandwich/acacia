@@ -60,11 +60,7 @@ impl DspEffectConfigInternal for DspEffectConfig {
             Self::Peaking { cutoff, q, gain_db } => visit(&[*cutoff, *q, *gain_db]),
             Self::Gain { gain_db } => visit(&[*gain_db]),
             Self::Pan { pan } => visit(&[*pan]),
-            Self::Delay {
-                time_ms,
-                feedback,
-                mix,
-            } => visit(&[*time_ms, *feedback, *mix]),
+            Self::Delay { time_ms, feedback, mix } => visit(&[*time_ms, *feedback, *mix]),
             Self::Compressor {
                 threshold_db,
                 ratio,
@@ -117,11 +113,7 @@ impl DspEffectConfigInternal for DspEffectConfig {
                 mix,
                 output_db,
             } => visit(&[*drive_db, *mix, *output_db]),
-            Self::Bitcrusher {
-                bits,
-                downsample,
-                mix,
-            } => visit(&[*bits, *downsample, *mix]),
+            Self::Bitcrusher { bits, downsample, mix } => visit(&[*bits, *downsample, *mix]),
             Self::Eq {
                 low_frequency,
                 low_q,

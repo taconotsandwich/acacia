@@ -7,9 +7,7 @@
 
 use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::abi::AbiEnum;
-use acacia_ui_api::{
-    SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UiAuthoringEntryKind, UiAuthoringFragment, UiEventId,
-};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UiAuthoringEntryKind, UiAuthoringFragment, UiEventId};
 
 use crate::compiled::binding_attributes;
 
@@ -120,8 +118,7 @@ const TEMPLATE_ELEMENTS: &[&str] = &["ui-template"];
 /// authored bytes asks the engine what a tag does with a closing tag instead
 /// of keeping an HTML table of its own.
 const VOID_ELEMENTS: &[&str] = &[
-    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track",
-    "wbr",
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr",
 ];
 
 /// Attributes every element accepts.
@@ -284,10 +281,7 @@ pub fn authored_element_role(tag: &str) -> UiAuthoredElementRole {
     if DOCUMENT_ELEMENTS.contains(&name) {
         return UiAuthoredElementRole::Document;
     }
-    if COMPONENT_ELEMENTS.contains(&name)
-        || SLOT_ELEMENTS.contains(&name)
-        || TEMPLATE_ELEMENTS.contains(&name)
-    {
+    if COMPONENT_ELEMENTS.contains(&name) || SLOT_ELEMENTS.contains(&name) || TEMPLATE_ELEMENTS.contains(&name) {
         return UiAuthoredElementRole::Definition;
     }
     UiAuthoredElementRole::Mounted
@@ -371,11 +365,8 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
 /// The engine reads nothing from author data, so no fragment declares it and
 /// the compiler keeps it for the stylesheet rather than refusing it.
 pub fn is_author_data_attribute(name: &str) -> bool {
-    name.strip_prefix("data-")
-        .is_some_and(|rest| !rest.is_empty())
-        && !ENGINE_DATA_FAMILIES
-            .iter()
-            .any(|family| name.starts_with(family))
+    name.strip_prefix("data-").is_some_and(|rest| !rest.is_empty())
+        && !ENGINE_DATA_FAMILIES.iter().any(|family| name.starts_with(family))
 }
 
 /// The event `name` spells in `data-on` and `data-on-stop`.

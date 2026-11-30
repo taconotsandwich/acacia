@@ -13,10 +13,7 @@ impl ConsolePersistenceProvider for MemoryConsoleProvider {
     }
 
     fn write_save_bytes(&self, key: &str, data: &[u8]) -> Result<(), PersistenceError> {
-        self.data
-            .lock()
-            .unwrap()
-            .insert(key.to_string(), data.to_vec());
+        self.data.lock().unwrap().insert(key.to_string(), data.to_vec());
         Ok(())
     }
 
@@ -42,14 +39,8 @@ fn console_backend_delegates_storage_operations() {
     let backend = ConsoleSdkBackend::new(MemoryConsoleProvider::default());
 
     backend.write("saves/slot_0.bin", b"data").unwrap();
-    assert_eq!(
-        backend.read("saves/slot_0.bin").unwrap(),
-        Some(b"data".to_vec())
-    );
-    assert_eq!(
-        backend.list_keys("saves/").unwrap(),
-        vec!["saves/slot_0.bin"]
-    );
+    assert_eq!(backend.read("saves/slot_0.bin").unwrap(), Some(b"data".to_vec()));
+    assert_eq!(backend.list_keys("saves/").unwrap(), vec!["saves/slot_0.bin"]);
 
     backend.delete("saves/slot_0.bin").unwrap();
     assert_eq!(backend.read("saves/slot_0.bin").unwrap(), None);

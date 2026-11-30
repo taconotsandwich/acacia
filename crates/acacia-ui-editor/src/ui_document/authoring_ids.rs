@@ -17,12 +17,8 @@ use super::html_spans::HtmlSpanError;
 use super::rewrite::{SourceTree, escape_attribute_value};
 use super::{LOCAL_ID_ATTRIBUTE, UiDocumentError, authoring::check};
 
-pub fn add_missing_authoring_ids(
-    path: Option<&Path>,
-    markup: &str,
-) -> Result<(String, usize), UiDocumentError> {
-    let tree =
-        SourceTree::scan(markup, authored_element_is_void).map_err(|error| scan_error(&error))?;
+pub fn add_missing_authoring_ids(path: Option<&Path>, markup: &str) -> Result<(String, usize), UiDocumentError> {
+    let tree = SourceTree::scan(markup, authored_element_is_void).map_err(|error| scan_error(&error))?;
     // Reserve existing identities before assigning any new ones, including
     // identities authored later in the file.
     let mut used_ids = tree
@@ -42,10 +38,7 @@ pub fn add_missing_authoring_ids(
         let offset = authoring_id_insert_offset(markup, element.open_tag_end())?;
         insertions.push((
             offset,
-            format!(
-                " {LOCAL_ID_ATTRIBUTE}=\"{}\"",
-                escape_attribute_value(&id, b'"')
-            ),
+            format!(" {LOCAL_ID_ATTRIBUTE}=\"{}\"", escape_attribute_value(&id, b'"')),
         ));
     }
     let mut updated = markup.to_string();
@@ -66,9 +59,7 @@ fn authoring_id_insert_offset(markup: &str, end_position: usize) -> Result<usize
         .checked_sub(1)
         .filter(|pos| *pos < bytes.len() && bytes[*pos] == b'>')
         .ok_or_else(|| {
-            UiDocumentError::from(HtmlSpanError::Scan(
-                "an open tag ends outside the document".to_owned(),
-            ))
+            UiDocumentError::from(HtmlSpanError::Scan("an open tag ends outside the document".to_owned()))
         })?;
     let mut offset = gt;
     while offset > 0 && bytes[offset - 1].is_ascii_whitespace() {
@@ -83,11 +74,7 @@ fn authoring_id_insert_offset(markup: &str, end_position: usize) -> Result<usize
     Ok(offset)
 }
 
-fn next_prepared_authoring_id(
-    tag: &str,
-    html_id: Option<&str>,
-    used_ids: &HashSet<String>,
-) -> String {
+fn next_prepared_authoring_id(tag: &str, html_id: Option<&str>, used_ids: &HashSet<String>) -> String {
     let base = html_id
         .map(normalize_authoring_id_base)
         .filter(|candidate| !candidate.is_empty())

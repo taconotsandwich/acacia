@@ -89,12 +89,7 @@ impl RenderWorker {
             .map_err(preparation_error)?;
         let control = WorkerControl::new(&output.consumer.memory).map_err(preparation_error)?;
         output.pump();
-        let wake = output
-            .producer
-            .lock()
-            .expect("new output renderer")
-            .wake
-            .clone();
+        let wake = output.producer.lock().expect("new output renderer").wake.clone();
         let Some(slot) = PRODUCERS.iter().position(|slot| {
             slot.claimed
                 .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
@@ -102,9 +97,7 @@ impl RenderWorker {
         }) else {
             return Err(cpal::Error::with_message(
                 cpal::ErrorKind::Other,
-                format!(
-                    "audio producer: {PRODUCER_SLOTS} earlier render workers have not stopped yet"
-                ),
+                format!("audio producer: {PRODUCER_SLOTS} earlier render workers have not stopped yet"),
             ));
         };
         PRODUCERS[slot].producer.store(Some(Box::new(ProducerState {
@@ -192,13 +185,7 @@ pub fn run_audio_producer_thread(slot: usize) {
     let Some(state) = slot.producer.take() else {
         return;
     };
-    let wake = state
-        .output
-        .producer
-        .lock()
-        .expect("new output renderer")
-        .wake
-        .clone();
+    let wake = state.output.producer.lock().expect("new output renderer").wake.clone();
     super::run(&state.output, &state.control, &wake);
     slot.producer.store(Some(state));
 }

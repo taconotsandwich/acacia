@@ -37,10 +37,7 @@ fn partial_baselines_keep_qualified_samples_and_reasons_for_omissions() {
     let baseline = read_baseline(home, "core", "main").unwrap();
     assert_eq!(baseline.run.samples.len(), 1);
     assert_eq!(baseline.run.samples[0].id, "cpu.fixed-work");
-    assert_eq!(
-        baseline.run.absent["gpu.frame:gpu-nanoseconds"],
-        "UNAVAILABLE gpu"
-    );
+    assert_eq!(baseline.run.absent["gpu.frame:gpu-nanoseconds"], "UNAVAILABLE gpu");
     assert_eq!(
         baseline.run.absent["time.frame:nanoseconds"],
         "need at least 5 independent repeats"
@@ -78,9 +75,7 @@ fn newly_available_and_new_cases_have_no_baseline_yet() {
     store_run(home, samples);
     let run: Run = read(&home.join("runs/core.json")).unwrap();
     for sample in &run.samples[1..] {
-        let Verdict::Inconclusive(reason) =
-            sample_verdict(sample, &run, &baseline, "main").unwrap()
-        else {
+        let Verdict::Inconclusive(reason) = sample_verdict(sample, &run, &baseline, "main").unwrap() else {
             panic!("expected absent baseline");
         };
         assert!(
@@ -100,25 +95,11 @@ fn replacing_a_partial_baseline_preserves_its_reason_and_other_namespaces() {
     let directory = tempfile::tempdir().unwrap();
     let home = &crate::test_support::namespace(directory.path());
     store_run(home, partial_samples());
-    compare_all(
-        home,
-        "core",
-        "source-inputs",
-        "main",
-        Some("Initial partial inventory"),
-    )
-    .unwrap();
+    compare_all(home, "core", "source-inputs", "main", Some("Initial partial inventory")).unwrap();
     let original = read_baseline(home, "core", "main").unwrap();
     let network_run: Run = read(&home.join("runs/core.json")).unwrap();
     write(&home.join("runs/network.json"), &network_run).unwrap();
-    compare_all(
-        home,
-        "network",
-        "source-inputs",
-        "main",
-        Some("Network reference"),
-    )
-    .unwrap();
+    compare_all(home, "network", "source-inputs", "main", Some("Network reference")).unwrap();
     let network_path = baseline_path(home, "network", "main");
     let network_bytes = fs::read(&network_path).unwrap();
 
@@ -161,10 +142,8 @@ fn partial_baselines_omit_the_whole_limit_breaching_target_and_keep_the_rest() {
         store_run(home, samples);
         let path = home.join("runs/core.json");
         let mut run: Run = read(&path).unwrap();
-        run.sample_targets
-            .insert("time.frame".into(), "timed".into());
-        run.sample_targets
-            .insert("time.other".into(), "timed".into());
+        run.sample_targets.insert("time.frame".into(), "timed".into());
+        run.sample_targets.insert("time.other".into(), "timed".into());
         write(&path, &run).unwrap();
         assert!(
             compare_all(
@@ -268,9 +247,7 @@ fn dotted_target_names_do_not_share_tool_provenance() {
     let mut before = run.artifact.clone();
     let mut after = before.clone();
     let field = format!("{}ffmpeg", target_prefix("tool", "media.output"));
-    before
-        .fingerprint
-        .insert(field.clone(), "old version".into());
+    before.fingerprint.insert(field.clone(), "old version".into());
     after.fingerprint.insert(field, "new version".into());
     assert_eq!(environment_difference(&after, &before, "media", true), None);
     assert!(
@@ -289,14 +266,7 @@ fn failed_preparation_parent_preserves_dynamic_cases_for_comparison() {
         ..measurement()
     };
     store_run(home, vec![measurement(), extra]);
-    compare_all(
-        home,
-        "core",
-        "source-inputs",
-        "main",
-        Some("Capture dynamic outputs"),
-    )
-    .unwrap();
+    compare_all(home, "core", "source-inputs", "main", Some("Capture dynamic outputs")).unwrap();
     store_run(
         home,
         vec![Sample {
@@ -323,17 +293,9 @@ fn a_failed_target_is_absent_from_an_otherwise_published_baseline() {
     store_run(home, vec![measurement(), failed]);
     let path = home.join("runs/core.json");
     let mut run: Run = read(&path).unwrap();
-    run.sample_targets
-        .insert("broken.case".into(), "broken-target".into());
+    run.sample_targets.insert("broken.case".into(), "broken-target".into());
     write(&path, &run).unwrap();
-    let error = compare_all(
-        home,
-        "core",
-        "source-inputs",
-        "partial",
-        Some("keep completed targets"),
-    )
-    .unwrap_err();
+    let error = compare_all(home, "core", "source-inputs", "partial", Some("keep completed targets")).unwrap_err();
     assert!(error.contains("workload failed"), "{error}");
     let baseline = read_baseline(home, "core", "partial").unwrap();
     assert_eq!(baseline.run.samples.len(), 1);

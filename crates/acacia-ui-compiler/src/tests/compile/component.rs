@@ -89,10 +89,7 @@ fn a_nested_instance_extends_the_path_of_the_one_it_stands_in() {
     let inner_path = document.instance_path(span);
     assert_eq!(outer_path.len(), 1);
     assert_eq!(inner_path.len(), 2);
-    assert_eq!(
-        inner_path[0], outer_path[0],
-        "the inner path is the outer one extended"
-    );
+    assert_eq!(inner_path[0], outer_path[0], "the inner path is the outer one extended");
     let inner = document.instance(inner_path[1]).expect("it resolves");
     assert_eq!(document.string(inner.component), "badge");
     assert_eq!(inner.parent, Some(outer_path[0]));
@@ -115,8 +112,7 @@ fn a_parameter_falls_back_to_the_default_it_declares() {
 
 #[test]
 fn a_parameter_without_a_default_must_be_passed() {
-    let errors = compile(&document(BADGE, "<ui-use component=\"badge\"></ui-use>"))
-        .expect_err("label is required");
+    let errors = compile(&document(BADGE, "<ui-use component=\"badge\"></ui-use>")).expect_err("label is required");
 
     assert_eq!(
         kinds(&errors),
@@ -207,11 +203,8 @@ fn a_component_that_reaches_itself_is_rejected() {
     let definition = "<ui-component name=\"loop\">\
          <div><ui-use component=\"loop\"></ui-use></div>\
          </ui-component>";
-    let errors = compile(&document(
-        definition,
-        "<ui-use component=\"loop\"></ui-use>",
-    ))
-    .expect_err("the component recurses");
+    let errors =
+        compile(&document(definition, "<ui-use component=\"loop\"></ui-use>")).expect_err("the component recurses");
 
     assert_eq!(
         kinds(&errors),
@@ -225,24 +218,17 @@ fn a_component_that_reaches_itself_is_rejected() {
 fn two_components_that_reach_each_other_are_rejected() {
     let definitions = "<ui-component name=\"one\"><div><ui-use component=\"two\"></ui-use></div></ui-component>\
          <ui-component name=\"two\"><div><ui-use component=\"one\"></ui-use></div></ui-component>";
-    let errors = compile(&document(
-        definitions,
-        "<ui-use component=\"one\"></ui-use>",
-    ))
-    .expect_err("the pair recurses");
+    let errors = compile(&document(definitions, "<ui-use component=\"one\"></ui-use>")).expect_err("the pair recurses");
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::RecursiveComponent {
-            name: "one".to_owned()
-        }]
+        [UiCompileErrorKind::RecursiveComponent { name: "one".to_owned() }]
     );
 }
 
 #[test]
 fn a_use_of_a_component_no_one_declared_is_rejected() {
-    let errors = compile(&document("", "<ui-use component=\"badge\"></ui-use>"))
-        .expect_err("badge is undeclared");
+    let errors = compile(&document("", "<ui-use component=\"badge\"></ui-use>")).expect_err("badge is undeclared");
 
     assert_eq!(
         kinds(&errors),
@@ -270,11 +256,8 @@ fn one_name_declares_one_component() {
 
 #[test]
 fn a_definition_without_a_name_is_rejected() {
-    let errors = compile(&document(
-        "<ui-component><div></div></ui-component>",
-        "<div></div>",
-    ))
-    .expect_err("the definition has no name");
+    let errors = compile(&document("<ui-component><div></div></ui-component>", "<div></div>"))
+        .expect_err("the definition has no name");
 
     assert_eq!(
         kinds(&errors),
@@ -287,8 +270,7 @@ fn a_definition_without_a_name_is_rejected() {
 
 #[test]
 fn a_use_without_a_component_is_rejected() {
-    let errors =
-        compile(&document("", "<ui-use></ui-use>")).expect_err("the use names no component");
+    let errors = compile(&document("", "<ui-use></ui-use>")).expect_err("the use names no component");
 
     assert_eq!(
         kinds(&errors),
@@ -301,8 +283,8 @@ fn a_use_without_a_component_is_rejected() {
 
 #[test]
 fn a_parameter_written_outside_a_component_is_rejected() {
-    let errors = compile(&document("", "<ui-param name=\"stray\"></ui-param>"))
-        .expect_err("the parameter has no component");
+    let errors =
+        compile(&document("", "<ui-param name=\"stray\"></ui-param>")).expect_err("the parameter has no component");
 
     assert_eq!(kinds(&errors), [UiCompileErrorKind::ParamOutsideComponent]);
 }
@@ -313,8 +295,7 @@ fn a_parameter_left_unclosed_is_rejected_rather_than_swallowing_the_body() {
          <ui-param name=\"label\">\
          <span>$label</span>\
          </ui-component>";
-    let errors =
-        compile(&document(definition, "<div></div>")).expect_err("the parameter holds the body");
+    let errors = compile(&document(definition, "<div></div>")).expect_err("the parameter holds the body");
 
     assert_eq!(kinds(&errors), [UiCompileErrorKind::ParamHoldsContent]);
 }
@@ -378,8 +359,7 @@ fn a_reference_ends_where_its_name_does() {
 
 #[test]
 fn a_dollar_outside_a_component_is_the_text_the_author_wrote() {
-    let document =
-        compile(&document("", "<label>$5 and $ and $x</label>")).expect("the document compiles");
+    let document = compile(&document("", "<label>$5 and $ and $x</label>")).expect("the document compiles");
 
     assert_eq!(texts(&document), ["$5 and $ and $x"]);
 }
@@ -413,11 +393,7 @@ fn a_parameter_reaches_an_attribute_as_well_as_text() {
 
     let span = body_children(&document)[0];
     let element = document.element(span).expect("the span is an element");
-    let classes: Vec<&str> = element
-        .classes
-        .iter()
-        .map(|class| document.string(*class))
-        .collect();
+    let classes: Vec<&str> = element.classes.iter().map(|class| document.string(*class)).collect();
     assert_eq!(classes, ["badge", "warn"]);
     assert_eq!(document.string(element.attributes[0].value), "warn-pressed");
 }

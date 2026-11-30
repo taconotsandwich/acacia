@@ -182,19 +182,15 @@ impl BuildRequest {
                 BuildSelection::Id(BuildProfileId(id.clone()))
             }
             (None, Some(profile)) => BuildSelection::Profile(
-                serde_json::from_value(
-                    serde_json::to_value(profile).map_err(|error| error.to_string())?,
-                )
-                .map_err(|error| format!("Invalid build profile: {error}"))?,
+                serde_json::from_value(serde_json::to_value(profile).map_err(|error| error.to_string())?)
+                    .map_err(|error| format!("Invalid build profile: {error}"))?,
             ),
             _ => return Err("Build requires exactly one nonempty id or profile".into()),
         };
         let options = match arguments.get("options") {
             None | Some(crate::EditorHostValue::Null) => BuildOptions::default(),
-            Some(options) => serde_json::from_value(
-                serde_json::to_value(options).map_err(|error| error.to_string())?,
-            )
-            .map_err(|error| format!("Invalid build options: {error}"))?,
+            Some(options) => serde_json::from_value(serde_json::to_value(options).map_err(|error| error.to_string())?)
+                .map_err(|error| format!("Invalid build options: {error}"))?,
         };
         Ok(Self { selection, options })
     }

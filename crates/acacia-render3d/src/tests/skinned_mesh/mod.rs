@@ -150,10 +150,7 @@ fn geometry_revision_ignores_matrices_unused_by_the_mesh() {
     renderer.set_skin_matrices(vec![Mat4::IDENTITY, Mat4::IDENTITY]);
     let initial = renderer.geometry_revision();
 
-    renderer.set_skin_matrices(vec![
-        Mat4::IDENTITY,
-        Mat4::from_translation(Vec3::new(7.0, 0.0, 0.0)),
-    ]);
+    renderer.set_skin_matrices(vec![Mat4::IDENTITY, Mat4::from_translation(Vec3::new(7.0, 0.0, 0.0))]);
 
     assert_eq!(renderer.geometry_revision(), initial);
     assert_eq!(

@@ -13,10 +13,7 @@ fn tab_point(app: &App, entity: acacia_core::Entity) -> [f32; 2] {
         )
         .unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, tab).unwrap();
-    [
-        rect.x + rect.width.get() / 2.0,
-        rect.y + rect.height.get() / 2.0,
-    ]
+    [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
 
 #[test]
@@ -44,12 +41,7 @@ fn interrupted_dock_drags_cancel_once_and_late_releases_do_not_select() {
                     .dialog_open = true
             }
             _ => {
-                let handle = app
-                    .world
-                    .get_component::<UICanvas>(entity)
-                    .unwrap()
-                    .document
-                    .clone();
+                let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
                 assert!(handle.reload_with(edited_document()));
                 app.world
                     .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -67,10 +59,7 @@ fn interrupted_dock_drags_cancel_once_and_late_releases_do_not_select() {
             .dialog_open = false;
         pointer_frame(&mut app, moved, false);
         run_until_idle(&mut app);
-        assert!(
-            app.world.resource::<EditorDock>().requests.is_empty(),
-            "{interruption}"
-        );
+        assert!(app.world.resource::<EditorDock>().requests.is_empty(), "{interruption}");
         app.shutdown().unwrap();
         thread.stop().unwrap();
     }
@@ -132,16 +121,8 @@ fn floating_tab_retains_its_window_and_logical_position_outside_its_bounds() {
             ..Default::default()
         },
     );
-    app.world
-        .get_component_mut::<UICanvas>(entity)
-        .unwrap()
-        .target_window = window;
-    let mut frame = app
-        .world
-        .resource_mut::<EditorDock>()
-        .frames
-        .remove(&0)
-        .unwrap();
+    app.world.get_component_mut::<UICanvas>(entity).unwrap().target_window = window;
+    let mut frame = app.world.resource_mut::<EditorDock>().frames.remove(&0).unwrap();
     frame.owner = acacia_editor::dock::controller::DockWindow::Floating("log".into());
     frame
         .leaves
@@ -149,10 +130,7 @@ fn floating_tab_retains_its_window_and_logical_position_outside_its_bounds() {
     frame.leaves[0].tabs.retain(|tab| tab.panel_id == "log");
     frame.leaves[0].selected_panel = "log".into();
     frame.splitters.clear();
-    app.world
-        .resource_mut::<EditorDock>()
-        .frames
-        .insert(window.0, frame);
+    app.world.resource_mut::<EditorDock>().frames.insert(window.0, frame);
     run_until_idle(&mut app);
     run_until_idle(&mut app);
     let point = tab_point(&app, entity);
@@ -175,9 +153,7 @@ fn floating_tab_retains_its_window_and_logical_position_outside_its_bounds() {
     assert!(
         matches!(&requests[0].action, DockAction::BeginPanelDrag { panel, position } if panel == "log" && *position == outside)
     );
-    assert!(
-        matches!(requests[1].action, DockAction::FinishPanelDrag(position) if position == outside)
-    );
+    assert!(matches!(requests[1].action, DockAction::FinishPanelDrag(position) if position == outside));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

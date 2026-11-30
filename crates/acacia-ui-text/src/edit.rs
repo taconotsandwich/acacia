@@ -65,9 +65,7 @@ impl ShapedLine {
         let mut span: Option<Range<usize>> = None;
         for glyph in &self.glyphs {
             span = Some(match span {
-                Some(current) => {
-                    current.start.min(glyph.source_start)..current.end.max(glyph.source_end)
-                }
+                Some(current) => current.start.min(glyph.source_start)..current.end.max(glyph.source_end),
                 None => glyph.source_start..glyph.source_end,
             });
         }
@@ -118,12 +116,7 @@ impl ShapedText {
 
     /// The line box a caret at `offset` stands in, or `None` when the shape has
     /// no line that shaped anything.
-    pub fn caret_rect(
-        &self,
-        source: &str,
-        offset: usize,
-        affinity: TextAffinity,
-    ) -> Option<CaretRect> {
+    pub fn caret_rect(&self, source: &str, offset: usize, affinity: TextAffinity) -> Option<CaretRect> {
         let line = &self.lines[self.caret_line(offset, affinity)?];
         Some(CaretRect {
             x: line.caret_offset_x(source, offset),
@@ -179,10 +172,7 @@ impl ShapedText {
         if self.lines.is_empty() {
             return None;
         }
-        let hit = self
-            .lines
-            .iter()
-            .position(|line| y < line.top + line.line_height);
+        let hit = self.lines.iter().position(|line| y < line.top + line.line_height);
         Some(hit.unwrap_or(self.lines.len() - 1))
     }
 

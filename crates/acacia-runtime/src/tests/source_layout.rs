@@ -14,10 +14,7 @@ fn web_managed_dispatch_is_split_from_web_boot() {
         "__acaciaManagedDispatchPacket",
         "__acaciaManagedInit",
     ] {
-        assert!(
-            managed_src.contains(token),
-            "web managed module must own `{token}`"
-        );
+        assert!(managed_src.contains(token), "web managed module must own `{token}`");
     }
     let metadata_install = web_src
         .rfind("install_web_script_metadata(app")
@@ -89,15 +86,8 @@ fn web_boot_data_and_fetch_are_split_from_web_entrypoint() {
             "web entrypoint must register focused `{module}`"
         );
     }
-    for token in [
-        "load_web_boot_data",
-        "catalog_groups",
-        "behavior_manifest.json",
-    ] {
-        assert!(
-            boot_data_src.contains(token),
-            "web boot-data module must own `{token}`"
-        );
+    for token in ["load_web_boot_data", "catalog_groups", "behavior_manifest.json"] {
+        assert!(boot_data_src.contains(token), "web boot-data module must own `{token}`");
         assert!(
             !web_src.contains(&format!("fn {token}")),
             "web entrypoint must not own `{token}`"
@@ -106,10 +96,7 @@ fn web_boot_data_and_fetch_are_split_from_web_entrypoint() {
     assert!(boot_data_src.contains("project_setting_identity"));
     assert!(settings_src.contains("fn project_setting_identity"));
     for token in ["fetch_bytes", "fetch_optional_bytes", "fetch_response"] {
-        assert!(
-            fetch_src.contains(token),
-            "web fetch module must own `{token}`"
-        );
+        assert!(fetch_src.contains(token), "web fetch module must own `{token}`");
         assert!(
             !web_src.contains(&format!("fn {token}")),
             "web entrypoint must not own `{token}`"
@@ -132,10 +119,7 @@ fn coreclr_managed_hosting_is_split_from_managed_scripts_root() {
         "coreclr_runtime_config",
         "shared_coreclr_host",
     ] {
-        assert!(
-            coreclr_src.contains(token),
-            "coreclr module must own `{token}`"
-        );
+        assert!(coreclr_src.contains(token), "coreclr module must own `{token}`");
     }
     assert!(
         !managed_scripts_src.contains("fn load_coreclr_scripts"),
@@ -159,10 +143,7 @@ fn nativeaot_managed_hosting_is_split_from_managed_scripts_root() {
         "first_native_script_library",
         "behavior_manifest.json",
     ] {
-        assert!(
-            nativeaot_src.contains(token),
-            "nativeaot module must own `{token}`"
-        );
+        assert!(nativeaot_src.contains(token), "nativeaot module must own `{token}`");
     }
     assert!(
         !managed_scripts_src.contains("fn load_native_scripts"),

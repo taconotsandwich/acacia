@@ -86,13 +86,7 @@ fn refused_effect_admission_preserves_bus_voice_and_preset_controls() {
     let (tx, rx) = crossbeam_channel::bounded(8);
     let mut state = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
-    let clip = acacia_audio_core::AudioClip::buffered(
-        std::sync::Arc::from([1.0; 8]),
-        48000,
-        1,
-        8,
-        8.0 / 48000.0,
-    );
+    let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([1.0; 8]), 48000, 1, 8, 8.0 / 48000.0);
     let voice = state
         .play(
             &clip,
@@ -145,9 +139,7 @@ fn retained_impulse_replacement_requires_overlap_and_preserves_old_samples() {
         mix: 1.0,
         gain_db: 0.0,
     };
-    memory
-        .set_limit(None, size_of::<EffectPreparation>() as u64)
-        .unwrap();
+    memory.set_limit(None, size_of::<EffectPreparation>() as u64).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
             RetainedPreparation::from_config(&config, RenderLimits::new(64, 2), 48000, &memory),
@@ -156,9 +148,7 @@ fn retained_impulse_replacement_requires_overlap_and_preserves_old_samples() {
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     memory.set_limit(None, u64::MAX).unwrap();
-    let mut recipe =
-        RetainedPreparation::from_config(&config, RenderLimits::new(64, 2), 48000, &memory)
-            .unwrap();
+    let mut recipe = RetainedPreparation::from_config(&config, RenderLimits::new(64, 2), 48000, &memory).unwrap();
     let metadata = memory.usage(None).reserved_bytes;
     let original = [0.5; 32];
     recipe.set_impulse(&original, 1).unwrap();
@@ -201,8 +191,7 @@ fn transferred_effect_recipe_accounts_retained_capacities() {
     ir.push_str("room");
     let mut samples = Vec::with_capacity(512);
     samples.extend_from_slice(&[1.0, 0.5]);
-    let bytes =
-        size_of::<EffectPreparation>() + ir.capacity() + samples.capacity() * size_of::<f32>();
+    let bytes = size_of::<EffectPreparation>() + ir.capacity() + samples.capacity() * size_of::<f32>();
     let recipe = RetainedPreparation::from_owned(
         EffectPreparation {
             config: DspEffectConfig::ConvolutionReverb {
@@ -213,10 +202,7 @@ fn transferred_effect_recipe_accounts_retained_capacities() {
             max_frames: 64,
             channels: 2,
             sample_rate: 48000,
-            impulse: Some(EffectImpulse {
-                samples,
-                channels: 1,
-            }),
+            impulse: Some(EffectImpulse { samples, channels: 1 }),
         },
         &memory,
     )

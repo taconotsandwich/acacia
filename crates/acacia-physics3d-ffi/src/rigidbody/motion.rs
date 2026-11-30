@@ -8,10 +8,7 @@ use super::{quat_from_ffi_checked, vec3_from_ffi_checked};
 /// Read the linear velocity of the rigidbody.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody3d_get_velocity(
-    entity: FfiEntity,
-    out: Out<'_, FfiVec3>,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody3d_get_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -49,10 +46,7 @@ pub extern "C" fn acacia_rigidbody3d_get_velocity(
 /// Set the linear velocity of the rigidbody.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody3d_set_velocity(
-    entity: FfiEntity,
-    velocity: In<'_, FfiVec3>,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody3d_set_velocity(entity: FfiEntity, velocity: In<'_, FfiVec3>) -> StatusCode {
     let velocity = match required(velocity) {
         Ok(velocity) => velocity,
         Err(err) => return report("velocity", err),
@@ -102,10 +96,7 @@ pub extern "C" fn acacia_rigidbody3d_set_velocity(
 /// Read the angular velocity of the rigidbody.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody3d_get_angular_velocity(
-    entity: FfiEntity,
-    out: Out<'_, FfiVec3>,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody3d_get_angular_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -143,10 +134,7 @@ pub extern "C" fn acacia_rigidbody3d_get_angular_velocity(
 /// Set the angular velocity of the rigidbody.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody3d_set_angular_velocity(
-    entity: FfiEntity,
-    velocity: In<'_, FfiVec3>,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody3d_set_angular_velocity(entity: FfiEntity, velocity: In<'_, FfiVec3>) -> StatusCode {
     let velocity = match required(velocity) {
         Ok(velocity) => velocity,
         Err(err) => return report("velocity", err),
@@ -196,10 +184,7 @@ pub extern "C" fn acacia_rigidbody3d_set_angular_velocity(
 /// Move a kinematic rigidbody to a target position on the next physics step.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody3d_move_position(
-    entity: FfiEntity,
-    target: In<'_, FfiVec3>,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody3d_move_position(entity: FfiEntity, target: In<'_, FfiVec3>) -> StatusCode {
     let target = match required(target) {
         Ok(target) => target,
         Err(err) => return report("target", err),
@@ -253,10 +238,7 @@ pub extern "C" fn acacia_rigidbody3d_move_position(
 /// Rotate a kinematic rigidbody to a target rotation on the next physics step.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody3d_move_rotation(
-    entity: FfiEntity,
-    target: In<'_, FfiQuat>,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody3d_move_rotation(entity: FfiEntity, target: In<'_, FfiQuat>) -> StatusCode {
     let target = match required(target) {
         Ok(target) => target,
         Err(err) => return report("target", err),

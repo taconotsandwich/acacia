@@ -46,18 +46,9 @@ fn event_modulator_ffi_restarts_and_releases_live_handles() {
             acacia_audio_event_set_modulator(id, 0, Some(&input), out)
         });
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_modulator_restart(Some(&handle)),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_audio_modulator_release(Some(&handle)),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_audio_modulator_restart(Some(&handle)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_modulator_restart(Some(&handle)), StatusCode::Ok);
+        assert_eq!(acacia_audio_modulator_release(Some(&handle)), StatusCode::Ok);
+        assert_eq!(acacia_audio_modulator_restart(Some(&handle)), StatusCode::Ok);
         assert_eq!(acacia_audio_modulator_remove(Some(&handle)), StatusCode::Ok);
         assert_eq!(
             acacia_audio_modulator_restart(Some(&handle)),

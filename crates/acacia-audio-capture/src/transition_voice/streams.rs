@@ -13,8 +13,7 @@ pub(super) fn capture(voice: &ActiveVoice) -> Option<[Option<RecordedStreamRoute
             continue;
         };
         *slot = Some(
-            if matches!(&voice.sample_source, VoiceSampleSource::Stream(stream) if route.matches(stream))
-            {
+            if matches!(&voice.sample_source, VoiceSampleSource::Stream(stream) if route.matches(stream)) {
                 RecordedStreamRoute::Source
             } else if voice
                 .release_source
@@ -34,17 +33,12 @@ pub(super) fn validate(
     source: &super::super::RecordedSource,
 ) -> Result<(), AudioError> {
     if routes[0].is_some() && routes[0] == routes[1] {
-        return Err(super::super::replay::invalid(
-            "duplicate time-stretch stream route",
-        ));
+        return Err(super::super::replay::invalid("duplicate time-stretch stream route"));
     }
     for route in routes.into_iter().flatten() {
         let valid = match (source, route) {
             (super::super::RecordedSource::Stream { .. }, RecordedStreamRoute::Source) => true,
-            (
-                super::super::RecordedSource::Stream { release, .. },
-                RecordedStreamRoute::Release,
-            ) => release.is_some(),
+            (super::super::RecordedSource::Stream { release, .. }, RecordedStreamRoute::Release) => release.is_some(),
             _ => false,
         };
         if !valid {

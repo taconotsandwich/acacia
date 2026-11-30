@@ -19,11 +19,8 @@ fn project_session(project_dir: &Path) -> EditorSession {
     crate::initialize_editor_registry();
     drop(EditorSession::create_project(project_dir, None).unwrap());
     let manifest_path = project_dir.join("acacia.toml");
-    let mut manifest: toml::Table =
-        toml::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
-    let enabled = manifest["engine"]["packages"]["enabled"]
-        .as_array_mut()
-        .unwrap();
+    let mut manifest: toml::Table = toml::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
+    let enabled = manifest["engine"]["packages"]["enabled"].as_array_mut().unwrap();
     for package in ["acacia-animation3d", "acacia-import-gltf"] {
         let package = toml::Value::from(package);
         if !enabled.contains(&package) {
@@ -47,10 +44,7 @@ fn import_rig(session: &mut EditorSession, project_dir: &Path, name: &str) -> (A
             .unwrap();
         asset.id.parse::<AssetId>().unwrap()
     };
-    (
-        id_of(AnimationClip3D::TYPE_NAME),
-        id_of(Skeleton::TYPE_NAME),
-    )
+    (id_of(AnimationClip3D::TYPE_NAME), id_of(Skeleton::TYPE_NAME))
 }
 
 fn open_clip(session: &mut EditorSession, clip: AssetId) {
@@ -194,9 +188,7 @@ impl Bench {
 
     fn reimport(&mut self) {
         let reimported = match self.kind {
-            Kind::Clip => self
-                .session
-                .import_asset_with_options("assets/hero.gltf", true),
+            Kind::Clip => self.session.import_asset_with_options("assets/hero.gltf", true),
             Kind::Timeline | Kind::Montage => {
                 let subject = self.subject();
                 self.session.reimport_asset(&subject)

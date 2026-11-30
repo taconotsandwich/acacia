@@ -44,11 +44,7 @@ pub(super) fn transmittance(medium: &AtmosphereMedium, x: u32, y: u32, size: [u3
 /// What a step of `dt` km through a homogeneous slab adds of `source`.
 fn integrate_step(source: Vec3, extinction: Vec3, step_transmittance: Vec3, dt: f32) -> Vec3 {
     let thick = (source - source * step_transmittance) / extinction.max(Vec3::splat(1e-20));
-    Vec3::select(
-        (extinction * dt).cmplt(Vec3::splat(1e-4)),
-        source * dt,
-        thick,
-    )
+    Vec3::select((extinction * dt).cmplt(Vec3::splat(1e-4)), source * dt, thick)
 }
 
 /// The luminance multiple scattering adds at multi-scattering texel
@@ -57,8 +53,7 @@ pub(super) fn multiscattering(medium: &AtmosphereMedium, x: u32, y: u32, size: [
     let sun_cos = (lut_unit(x, size[0]) * 2.0 - 1.0).clamp(-1.0, 1.0);
     let sun = Vec3::new(0.0, sun_cos, (1.0 - sun_cos * sun_cos).max(0.0).sqrt());
     let thickness = medium.thickness();
-    let r = medium.bottom_radius
-        + (lut_unit(y, size[1]) * thickness).max(0.01_f32.min(0.5 * thickness));
+    let r = medium.bottom_radius + (lut_unit(y, size[1]) * thickness).max(0.01_f32.min(0.5 * thickness));
     let origin = Vec3::new(0.0, r, 0.0);
 
     let mut luminance = Vec3::ZERO;
@@ -87,10 +82,8 @@ pub(super) fn multiscattering(medium: &AtmosphereMedium, x: u32, y: u32, size: [
                 let step_transmittance = (-sample.extinction * dt).exp();
                 let sun_light = medium.transmittance_to_top(height, sun.dot(position) / height);
                 let scattered = sun_light * scattering / (4.0 * PI);
-                luminance += throughput
-                    * integrate_step(scattered, sample.extinction, step_transmittance, dt);
-                transfer += throughput
-                    * integrate_step(scattering, sample.extinction, step_transmittance, dt);
+                luminance += throughput * integrate_step(scattered, sample.extinction, step_transmittance, dt);
+                transfer += throughput * integrate_step(scattering, sample.extinction, step_transmittance, dt);
                 throughput *= step_transmittance;
             }
             if hits_ground {
@@ -156,13 +149,7 @@ pub(super) fn sky_view(
     size: [u32; 2],
 ) -> Vec3 {
     let direction = sky_view_direction(medium, view.radius, x, y, size);
-    sky_luminance(
-        medium,
-        view,
-        multiscattering,
-        multiscattering_size,
-        direction,
-    )
+    sky_luminance(medium, view, multiscattering, multiscattering_size, direction)
 }
 
 /// The sky's luminance along `direction` for `view`, capped as half floats
@@ -225,10 +212,7 @@ pub(super) fn segment(
             let cos_theta = direction.dot(towards);
             let light_mu = towards.dot(up);
             let direct = medium.transmittance_to_top(height, light_mu);
-            let unit = Vec2::new(
-                light_mu * 0.5 + 0.5,
-                (height - medium.bottom_radius) / thickness,
-            );
+            let unit = Vec2::new(light_mu * 0.5 + 0.5, (height - medium.bottom_radius) / thickness);
             let multiple = sample_table(multiscattering, multiscattering_size, unit);
             let single = direct
                 * (sample.rayleigh_scattering * rayleigh_phase(cos_theta)

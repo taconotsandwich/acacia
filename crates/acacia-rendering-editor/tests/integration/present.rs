@@ -12,8 +12,7 @@ fn a_present_target_without_rendering_enters_and_steps_without_graphics() {
     write_test_manifest(&project, &[], "");
     let world = two_root_world();
     let (ring, present) = present_target(temp.path(), 1, 64, 48, 1.0);
-    let mut backend = RuntimePlayBackend::new(&[])
-        .with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
+    let mut backend = RuntimePlayBackend::new(&[]).with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
     backend.set_present(present).unwrap();
     assert_eq!(backend.enter(&world, &project).unwrap().frame, 0);
     assert_eq!(backend.step(3).unwrap().frame, 3);
@@ -25,16 +24,8 @@ fn a_present_target_without_rendering_enters_and_steps_without_graphics() {
     assert_eq!(backend.step(0).unwrap().frame, 3);
     assert_eq!(resized.newest_sequence(), 0);
     let session_world = backend.play_session().unwrap().world();
-    assert!(
-        session_world
-            .get_resource::<acacia_gpu::GpuDevice>()
-            .is_none()
-    );
-    assert!(
-        session_world
-            .get_resource::<acacia_gpu::TextureStore>()
-            .is_none()
-    );
+    assert!(session_world.get_resource::<acacia_gpu::GpuDevice>().is_none());
+    assert!(session_world.get_resource::<acacia_gpu::TextureStore>().is_none());
     assert!(
         session_world
             .get_resource::<acacia_render::frame_target::FrameTarget>()
@@ -42,9 +33,7 @@ fn a_present_target_without_rendering_enters_and_steps_without_graphics() {
     );
 
     let output = temp.path().join("frame.png");
-    let error = backend
-        .render_frame(&world, &project, 96, 64, &output)
-        .unwrap_err();
+    let error = backend.render_frame(&world, &project, 96, 64, &output).unwrap_err();
     assert!(error.to_string().contains("acacia-rendering"), "{error}");
     assert!(!output.exists());
     assert_eq!(backend.step(1).unwrap().frame, 4);

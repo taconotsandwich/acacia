@@ -16,10 +16,7 @@ fn pan_center() {
 #[test]
 fn pan_full_left() {
     let (left, right) = constant_power_pan(-FRAC_PI_2);
-    assert!(
-        (left - 1.0).abs() < EPSILON,
-        "expected left=1.0, got {left}"
-    );
+    assert!((left - 1.0).abs() < EPSILON, "expected left=1.0, got {left}");
     assert!(right.abs() < EPSILON, "expected right=0.0, got {right}");
 }
 
@@ -27,10 +24,7 @@ fn pan_full_left() {
 fn pan_full_right() {
     let (left, right) = constant_power_pan(FRAC_PI_2);
     assert!(left.abs() < EPSILON, "expected left=0.0, got {left}");
-    assert!(
-        (right - 1.0).abs() < EPSILON,
-        "expected right=1.0, got {right}"
-    );
+    assert!((right - 1.0).abs() < EPSILON, "expected right=1.0, got {right}");
 }
 
 #[test]
@@ -74,10 +68,7 @@ fn pan_angle_center() {
     let listener_forward = Vec3::NEG_Z;
     let listener_up = Vec3::Y;
     let angle = compute_pan_angle(source_pos, listener_pos, listener_forward, listener_up);
-    assert!(
-        angle.abs() < EPSILON,
-        "expected center angle ~0.0, got {angle}"
-    );
+    assert!(angle.abs() < EPSILON, "expected center angle ~0.0, got {angle}");
 }
 
 #[test]

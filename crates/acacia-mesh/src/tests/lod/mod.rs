@@ -67,10 +67,7 @@ fn generate_lods_produces_decreasing_levels() {
     let base = grid_mesh(16); // 512 triangles
     let group = generate_lods(&base, &LodGenConfig::default()).unwrap();
 
-    assert!(
-        !group.levels.is_empty(),
-        "expected at least one generated LOD level"
-    );
+    assert!(!group.levels.is_empty(), "expected at least one generated LOD level");
 
     let base_tris = base.indices.len() / 3;
     let mut prev_tris = base_tris;
@@ -96,10 +93,7 @@ fn generate_lods_produces_decreasing_levels() {
                 assert!(c.is_finite(), "level {i} has non-finite position component");
             }
         }
-        assert!(
-            level.mesh.lods.is_empty(),
-            "LOD levels must not nest further LODs"
-        );
+        assert!(level.mesh.lods.is_empty(), "LOD levels must not nest further LODs");
     }
 }
 

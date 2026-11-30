@@ -10,13 +10,7 @@ use acacia_scripting_core::{StatusCode, report};
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_connected(device: u32) -> u8 {
     read_resource::<InputResource, _>(|input| {
-        u8::from(
-            input
-                .providers
-                .devices()
-                .iter()
-                .any(|info| info.id.0 == device),
-        )
+        u8::from(input.providers.devices().iter().any(|info| info.id.0 == device))
     })
     .unwrap_or(0)
 }
@@ -106,12 +100,7 @@ pub unsafe extern "C" fn acacia_input_device_control_usages(
         let Some(path) = name(input, control) else {
             return 0;
         };
-        let Some(info) = input
-            .providers
-            .devices()
-            .iter()
-            .find(|info| info.id.0 == device)
-        else {
+        let Some(info) = input.providers.devices().iter().find(|info| info.id.0 == device) else {
             return 0;
         };
         let Some(layout) = input.layouts().get(&info.layout) else {

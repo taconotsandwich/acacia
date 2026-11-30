@@ -63,18 +63,12 @@ impl ReadbackRegistry {
         })
     }
 
-    pub fn request_gpu_buffer(
-        &mut self,
-        gpu: &GpuDevice,
-        source: &Buffer,
-        size: u64,
-    ) -> ReadbackHandle {
+    pub fn request_gpu_buffer(&mut self, gpu: &GpuDevice, source: &Buffer, size: u64) -> ReadbackHandle {
         let gpu = gpu.clone();
         let source = source.clone();
         let mut request = ReadbackRequest::pending();
         request.wait_on_worker(move || {
-            pollster::block_on(gpu.read_buffer(&source, 0..size, None))
-                .map_err(|error| error.to_string())
+            pollster::block_on(gpu.read_buffer(&source, 0..size, None)).map_err(|error| error.to_string())
         });
         self.requests.insert(request)
     }
@@ -155,11 +149,7 @@ impl ReadbackRegistry {
         self.requests.get(handle).ok()?.image_size
     }
 
-    pub fn poll(
-        &mut self,
-        handle: ReadbackHandle,
-        gpu: Option<&GpuDevice>,
-    ) -> Option<ReadbackStatus> {
+    pub fn poll(&mut self, handle: ReadbackHandle, gpu: Option<&GpuDevice>) -> Option<ReadbackStatus> {
         if let Some(gpu) = gpu {
             let _ = gpu.poll();
         }

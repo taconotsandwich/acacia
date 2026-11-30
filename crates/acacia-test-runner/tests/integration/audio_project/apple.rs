@@ -42,10 +42,8 @@ fn packaged_ios_simulator_phase_duplex() {
 }
 
 fn qualify(target: TestTarget, runtime: TestRuntime, duplex: bool) {
-    let directory = super::project_support::QualificationDirectory::new(
-        "ACACIA_AUDIO_APPLE_TEST_PROJECT",
-        "audio-acceptance",
-    );
+    let directory =
+        super::project_support::QualificationDirectory::new("ACACIA_AUDIO_APPLE_TEST_PROJECT", "audio-acceptance");
     write_project(&directory.project, target);
     let runner = super::project_support::runner();
     let cases = runner
@@ -80,18 +78,10 @@ fn qualify(target: TestTarget, runtime: TestRuntime, duplex: bool) {
                 .expect("select an owned simulator explicitly with ACACIA_AUDIO_APPLE_TEST_DEVICE"),
         );
     }
-    let report = runner
-        .run(&request, |_| {})
-        .expect("run packaged PHASE acceptance");
-    println!(
-        "Packaged PHASE acceptance report: {}",
-        report.artifact_root.display()
-    );
+    let report = runner.run(&request, |_| {}).expect("run packaged PHASE acceptance");
+    println!("Packaged PHASE acceptance report: {}", report.artifact_root.display());
     assert_eq!(report.results.len(), 2, "{report:#?}");
-    assert!(
-        report.results.iter().all(|result| result.passed()),
-        "{report:#?}"
-    );
+    assert!(report.results.iter().all(|result| result.passed()), "{report:#?}");
     for language in [TestLanguage::Rust, TestLanguage::Csharp] {
         assert_eq!(
             report
@@ -141,13 +131,9 @@ fn qualify(target: TestTarget, runtime: TestRuntime, duplex: bool) {
         assert_eq!(observation("cleanup")["voice_released"], true);
         assert_eq!(observation("cleanup")["device_open"], false);
         assert!(observation("notices")["changed"].as_u64().unwrap() >= 3);
-        let injected_recovery = duplex
-            && target == TestTarget::IosSimulator
-            && result.descriptor.language == TestLanguage::Csharp;
-        assert_eq!(
-            observation("notices")["failed"],
-            if injected_recovery { 2 } else { 0 }
-        );
+        let injected_recovery =
+            duplex && target == TestTarget::IosSimulator && result.descriptor.language == TestLanguage::Csharp;
+        assert_eq!(observation("notices")["failed"], if injected_recovery { 2 } else { 0 });
         if injected_recovery {
             let recoveries: Vec<_> = result
                 .observations
@@ -235,9 +221,7 @@ fn qualify(target: TestTarget, runtime: TestRuntime, duplex: bool) {
                 }
                 assert_eq!(observation("processing_conflict")["rejected"], true);
             }
-            if target == TestTarget::IosSimulator
-                && result.descriptor.language == TestLanguage::Csharp
-            {
+            if target == TestTarget::IosSimulator && result.descriptor.language == TestLanguage::Csharp {
                 let session = observation("session_recovery");
                 assert_eq!(session["interruption_cycles"], 2);
                 assert_eq!(session["route_loss_cycles"], 1);
@@ -250,10 +234,7 @@ fn qualify(target: TestTarget, runtime: TestRuntime, duplex: bool) {
         }
     }
     assert!(report.artifact_root.join("results.json").is_file());
-    println!(
-        "Packaged PHASE acceptance report: {}",
-        report.artifact_root.display()
-    );
+    println!("Packaged PHASE acceptance report: {}", report.artifact_root.display());
 }
 
 fn write_project(project: &Path, target: TestTarget) {
@@ -262,18 +243,11 @@ fn write_project(project: &Path, target: TestTarget) {
     let manifest = project.join("acacia.toml");
     let mut text = fs::read_to_string(&manifest).unwrap();
     if target == TestTarget::IosSimulator {
-        text = text.replace(
-            "\"acacia-audio\"",
-            "\"acacia-audio\", \"acacia-platform-ios-sim\"",
-        );
+        text = text.replace("\"acacia-audio\"", "\"acacia-audio\", \"acacia-platform-ios-sim\"");
     }
     text.push_str("\n[bundle.macos.info_plist]\nNSMicrophoneUsageDescription = \"Validate Acacia audio capture in this acceptance app.\"\n[bundle.ios.info_plist]\nNSMicrophoneUsageDescription = \"Validate Acacia audio capture in this acceptance app.\"\n");
     fs::write(manifest, text).unwrap();
-    fs::write(
-        project.join("scripts/src/apple.rs"),
-        include_str!("apple.rs.in"),
-    )
-    .unwrap();
+    fs::write(project.join("scripts/src/apple.rs"), include_str!("apple.rs.in")).unwrap();
     fs::write(
         project.join("scripts/src/apple_capture.rs"),
         include_str!("apple_capture.rs.in"),
@@ -286,7 +260,9 @@ fn write_project(project: &Path, target: TestTarget) {
     .unwrap();
     let script = project.join("scripts/src/lib.rs");
     let mut text = fs::read_to_string(&script).unwrap();
-    text.push_str("\n#[cfg(all(feature = \"acacia-tests\", any(target_os = \"macos\", target_os = \"ios\")))]\nmod apple;\n");
+    text.push_str(
+        "\n#[cfg(all(feature = \"acacia-tests\", any(target_os = \"macos\", target_os = \"ios\")))]\nmod apple;\n",
+    );
     text.push_str("\n#[cfg(all(feature = \"acacia-tests\", any(target_os = \"macos\", target_os = \"ios\")))]\nmod apple_capture;\n");
     text.push_str("\n#[cfg(all(feature = \"acacia-tests\", any(target_os = \"macos\", target_os = \"ios\")))]\nmod apple_processing;\n");
     fs::write(script, text).unwrap();
@@ -300,10 +276,6 @@ fn write_project(project: &Path, target: TestTarget) {
         ("AppleSession.cs", include_str!("AppleSession.cs")),
         ("AppleProcessing.cs", include_str!("AppleProcessing.cs")),
     ] {
-        fs::write(
-            project.join("assets/scripts/csharp/Tests").join(name),
-            source,
-        )
-        .unwrap();
+        fs::write(project.join("assets/scripts/csharp/Tests").join(name), source).unwrap();
     }
 }

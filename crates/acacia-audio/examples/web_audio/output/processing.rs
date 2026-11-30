@@ -23,9 +23,7 @@ fn measure(browser: &mut Browser, frequency: f64, tempo: f64) -> Value {
             && state["signal"]["frequency"]
                 .as_f64()
                 .is_some_and(|actual| (actual - frequency).abs() < 12.0)
-            && state["signal"]["rms"]
-                .as_f64()
-                .is_some_and(|rms| rms > 0.01)
+            && state["signal"]["rms"].as_f64().is_some_and(|rms| rms > 0.01)
     });
     thread::sleep(Duration::from_millis(350));
     let after = state(browser, READ);
@@ -34,9 +32,6 @@ fn measure(browser: &mut Browser, frequency: f64, tempo: f64) -> Value {
         (number(&after["signal"]["frequency"]) - frequency).abs() < 12.0,
         "wrong pitch: {after}"
     );
-    assert!(
-        number(&after["signal"]["rms"]) > 0.01,
-        "silent processed PCM: {after}"
-    );
+    assert!(number(&after["signal"]["rms"]) > 0.01, "silent processed PCM: {after}");
     serde_json::json!({"frequency": frequency, "tempo": tempo, "elapsedSeconds": elapsed.max(0.0), "before": before, "after": after})
 }

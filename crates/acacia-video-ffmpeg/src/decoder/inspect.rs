@@ -15,8 +15,7 @@ use std::sync::Arc;
 use ffmpeg_next as ff;
 
 use acacia_video::{
-    DisplayGeometry, FrameTimeline, VideoAudioCodec, VideoAudioMetadata, VideoCodec,
-    VideoContainer, VideoError,
+    DisplayGeometry, FrameTimeline, VideoAudioCodec, VideoAudioMetadata, VideoCodec, VideoContainer, VideoError,
 };
 
 use super::source::{FfmpegSource, init_ffmpeg};
@@ -192,8 +191,8 @@ impl SourceInspection {
 pub(crate) fn inspect(source: Arc<FfmpegSource>) -> Result<SourceInspection, VideoError> {
     init_ffmpeg()?;
 
-    let ictx = ff::format::input(source.file_path())
-        .map_err(|e| VideoError::Decode(format!("open input (inspect): {e}")))?;
+    let ictx =
+        ff::format::input(source.file_path()).map_err(|e| VideoError::Decode(format!("open input (inspect): {e}")))?;
     let container = VideoContainer::from_backend_name(ictx.format().name());
     let streams = ictx.streams().count();
     let metadata_bytes = metadata_bytes(&ictx);
@@ -244,9 +243,7 @@ pub(crate) fn inspect_profile(source: Arc<FfmpegSource>) -> Result<SourceVideoPr
     let codec = parameters.id();
     let decoder = ff::codec::context::Context::from_parameters(parameters)
         .and_then(|context| context.decoder().video())
-        .map_err(|error| {
-            crate::input_decoder_open_error("video", index, codec, "open profile decoder", error)
-        })?;
+        .map_err(|error| crate::input_decoder_open_error("video", index, codec, "open profile decoder", error))?;
     let pixel_format = decoder
         .format()
         .descriptor()

@@ -2,10 +2,7 @@
 use crate::RuntimeError;
 
 #[derive(Debug, Clone)]
-#[cfg_attr(
-    any(not(feature = "acacia-rendering"), feature = "server"),
-    allow(dead_code)
-)]
+#[cfg_attr(any(not(feature = "acacia-rendering"), feature = "server"), allow(dead_code))]
 pub(crate) struct RuntimeGraphicsConfig {
     pub(crate) device_preference: acacia_loader::GraphicsPreference,
     pub(crate) software_adapter: acacia_loader::SoftwareAdapterPolicy,
@@ -25,26 +22,15 @@ impl RuntimeGraphicsConfig {
     pub(crate) fn to_gpu_config(&self) -> acacia_gpu::GraphicsConfig {
         let preference = match self.device_preference {
             acacia_loader::GraphicsPreference::Auto => acacia_gpu::DevicePreference::Auto,
-            acacia_loader::GraphicsPreference::Performance => {
-                acacia_gpu::DevicePreference::Performance
-            }
-            acacia_loader::GraphicsPreference::Efficiency => {
-                acacia_gpu::DevicePreference::Efficiency
-            }
+            acacia_loader::GraphicsPreference::Performance => acacia_gpu::DevicePreference::Performance,
+            acacia_loader::GraphicsPreference::Efficiency => acacia_gpu::DevicePreference::Efficiency,
         };
         let software = match self.software_adapter {
-            acacia_loader::SoftwareAdapterPolicy::Forbid => {
-                acacia_gpu::SoftwareAdapterPolicy::Forbid
-            }
-            acacia_loader::SoftwareAdapterPolicy::Require => {
-                acacia_gpu::SoftwareAdapterPolicy::Require
-            }
+            acacia_loader::SoftwareAdapterPolicy::Forbid => acacia_gpu::SoftwareAdapterPolicy::Forbid,
+            acacia_loader::SoftwareAdapterPolicy::Require => acacia_gpu::SoftwareAdapterPolicy::Require,
         };
         acacia_gpu::GraphicsConfig {
-            adapter: acacia_gpu::AdapterSelection {
-                preference,
-                software,
-            },
+            adapter: acacia_gpu::AdapterSelection { preference, software },
             ..acacia_gpu::GraphicsConfig::default()
         }
     }
@@ -54,10 +40,7 @@ impl RuntimeGraphicsConfig {
 pub(crate) struct RuntimeConfig {
     pub(crate) engine_identity: acacia_engine_identity::EngineBuildIdentity,
     pub(crate) project_name: String,
-    #[cfg_attr(
-        any(not(feature = "acacia-rendering"), feature = "server"),
-        allow(dead_code)
-    )]
+    #[cfg_attr(any(not(feature = "acacia-rendering"), feature = "server"), allow(dead_code))]
     pub(crate) graphics: RuntimeGraphicsConfig,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) startup_world: Option<String>,
@@ -75,10 +58,7 @@ pub(crate) struct RuntimeConfig {
     pub(crate) persistence_encryption: String,
     #[cfg_attr(not(feature = "acacia-persistence"), allow(dead_code))]
     pub(crate) persistence_integrity: String,
-    #[cfg_attr(
-        any(target_arch = "wasm32", not(feature = "acacia-persistence")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(any(target_arch = "wasm32", not(feature = "acacia-persistence")), allow(dead_code))]
     pub(crate) persistence_secret_key_env: Option<String>,
     /// Native plugin names embedded in the release host cargo graph. They have
     /// no dylib path and are registered with the C# DllImport resolver under
@@ -95,18 +75,12 @@ pub(crate) struct RuntimeConfig {
     /// `acacia_render::PipelineConfig` payloads, with a default per camera
     /// kind. Applied once at boot by `apply_project_renderer_merge`; only
     /// render-capable builds read it.
-    #[cfg_attr(
-        any(not(feature = "acacia-rendering"), feature = "server"),
-        allow(dead_code)
-    )]
+    #[cfg_attr(any(not(feature = "acacia-rendering"), feature = "server"), allow(dead_code))]
     pub(crate) renderers: acacia_loader::RendererManifest,
     /// Where the player's frames go. A packed player opens its window; a host
     /// running the player's assembly offscreen reads the frames back itself
     /// and reports the screen it presents them on in place of the window.
-    #[cfg_attr(
-        any(not(feature = "internal-window"), feature = "server"),
-        allow(dead_code)
-    )]
+    #[cfg_attr(any(not(feature = "internal-window"), feature = "server"), allow(dead_code))]
     pub(crate) output: crate::PlayerOutput,
 }
 
@@ -146,10 +120,7 @@ impl RuntimeConfig {
         self.engine_packages.iter().any(|package| package == id)
     }
 
-    #[cfg_attr(
-        any(not(feature = "acacia-rendering"), feature = "server"),
-        allow(dead_code)
-    )]
+    #[cfg_attr(any(not(feature = "acacia-rendering"), feature = "server"), allow(dead_code))]
     pub(crate) fn has_rendering(&self) -> bool {
         self.has_package("acacia-rendering")
             || self.has_package("acacia-rendering2d")
@@ -158,10 +129,7 @@ impl RuntimeConfig {
             || self.has_package("acacia-video")
     }
 
-    #[cfg_attr(
-        any(not(feature = "internal-window"), feature = "server"),
-        allow(dead_code)
-    )]
+    #[cfg_attr(any(not(feature = "internal-window"), feature = "server"), allow(dead_code))]
     pub(crate) fn has_window_output(&self) -> bool {
         self.has_package("acacia-window")
     }
@@ -179,10 +147,7 @@ impl RuntimeConfig {
     // Used by the 2D-only plugin gate (`acacia-rendering2d`, non-server) and, with
     // the C# host present, by the startup renderer merge. A scripting-stripped
     // build with no 2D pipeline (headless/render3d-only) references neither.
-    #[cfg_attr(
-        any(feature = "server", not(feature = "acacia-rendering2d")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(any(feature = "server", not(feature = "acacia-rendering2d")), allow(dead_code))]
     pub(crate) fn is_2d_only(&self) -> bool {
         self.has_package("acacia-rendering2d") && !self.has_package("acacia-rendering3d")
     }

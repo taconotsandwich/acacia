@@ -26,9 +26,7 @@ impl ReverbZoneRegistry {
 impl AudioState {
     pub fn add_reverb_zone(&mut self, zone: ReverbZone) -> Result<ReverbZoneId, AudioError> {
         let id = NEXT_ZONE
-            .try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
-                value.checked_add(1)
-            })
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |value| value.checked_add(1))
             .map_err(|_| invalid("reverb zone identifiers are exhausted"))?;
         let id = ReverbZoneId(id);
         let mut zones = self.reverb_zones.zones.clone();
@@ -50,18 +48,10 @@ impl AudioState {
         self.reverb_zones.zones.iter().copied()
     }
 
-    pub fn set_reverb_zone(
-        &mut self,
-        id: ReverbZoneId,
-        zone: ReverbZone,
-    ) -> Result<(), AudioError> {
+    pub fn set_reverb_zone(&mut self, id: ReverbZoneId, zone: ReverbZone) -> Result<(), AudioError> {
         self.reverb_zone(id)?;
         let mut zones = self.reverb_zones.zones.clone();
-        zones
-            .iter_mut()
-            .find(|(key, _)| *key == id)
-            .expect("validated zone")
-            .1 = zone;
+        zones.iter_mut().find(|(key, _)| *key == id).expect("validated zone").1 = zone;
         self.publish_reverb_zones(zones)
     }
 
@@ -72,25 +62,16 @@ impl AudioState {
         self.publish_reverb_zones(zones)
     }
 
-    fn publish_reverb_zones(
-        &mut self,
-        zones: Vec<(ReverbZoneId, ReverbZone)>,
-    ) -> Result<(), AudioError> {
-        acacia_audio_mixer::mixer::topology::GraphLayout::with_config(
-            &self.runtime_config,
-            |layout| {
-                for (_, zone) in &zones {
-                    if layout.index(zone.bus).is_none() {
-                        return Err(AudioError::InvalidBus(zone.bus.0.to_string()));
-                    }
+    fn publish_reverb_zones(&mut self, zones: Vec<(ReverbZoneId, ReverbZone)>) -> Result<(), AudioError> {
+        acacia_audio_mixer::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
+            for (_, zone) in &zones {
+                if layout.index(zone.bus).is_none() {
+                    return Err(AudioError::InvalidBus(zone.bus.0.to_string()));
                 }
-                Ok(())
-            },
-        )?;
-        let prepared = PreparedReverbZones::prepare(
-            zones.iter().map(|(_, zone)| *zone),
-            &self.reverb_zones.prepared,
-        )?;
+            }
+            Ok(())
+        })?;
+        let prepared = PreparedReverbZones::prepare(zones.iter().map(|(_, zone)| *zone), &self.reverb_zones.prepared)?;
         self.send_control(AudioCommand::SetReverbZones(Box::new(prepared.clone())))?;
         self.reverb_zones.zones = zones;
         self.reverb_zones.prepared = prepared;
@@ -109,10 +90,7 @@ impl AudioState {
         if !level.is_finite() || level < 0.0 {
             return Err(invalid("voice reverb level must be finite and nonnegative"));
         }
-        self.send_control(AudioCommand::SetVoiceReverbLevel {
-            voice_id: voice,
-            level,
-        })?;
+        self.send_control(AudioCommand::SetVoiceReverbLevel { voice_id: voice, level })?;
         self.tracked_voices
             .get_mut(&voice)
             .expect("validated voice")

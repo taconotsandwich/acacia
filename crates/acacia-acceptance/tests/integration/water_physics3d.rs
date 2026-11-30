@@ -136,11 +136,7 @@ fn the_first_step_already_feels_the_water() {
 
     run(&mut app, 1);
 
-    assert!(
-        vertical_speed(&app, body) > 0.0,
-        "{}",
-        vertical_speed(&app, body)
-    );
+    assert!(vertical_speed(&app, body) > 0.0, "{}", vertical_speed(&app, body));
 }
 
 #[test]
@@ -166,22 +162,12 @@ fn a_heeled_mass_overridden_raft_rights_itself() {
     let mut app = floating_app();
     let body = raft(&mut app, 1000.0, Vec3::ZERO);
     let heel = Quat::from_rotation_z(0.2);
-    app.world
-        .get_mut::<LocalTransform3D>(body)
-        .unwrap()
-        .rotation = heel;
-    app.world
-        .get_mut::<GlobalTransform3D>(body)
-        .unwrap()
-        .rotation = heel;
+    app.world.get_mut::<LocalTransform3D>(body).unwrap().rotation = heel;
+    app.world.get_mut::<GlobalTransform3D>(body).unwrap().rotation = heel;
 
     run(&mut app, 600);
 
-    let (_, rotation) = app
-        .world
-        .resource::<PhysicsWorld3D>()
-        .body_pose(body)
-        .unwrap();
+    let (_, rotation) = app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap();
     assert!((rotation * Vec3::Y).dot(Vec3::Y) > 0.999, "{rotation}");
     assert!(height(&app, body).abs() < 0.03, "{}", height(&app, body));
 }

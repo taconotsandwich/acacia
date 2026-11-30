@@ -59,16 +59,11 @@ impl PendingControls {
         let mut identities = std::collections::BTreeSet::new();
         let mut previous = None;
         for event in saved {
-            if event.id == 0
-                || !identities.insert(event.id)
-                || previous.is_some_and(|at| event.at < at)
-            {
+            if event.id == 0 || !identities.insert(event.id) || previous.is_some_and(|at| event.at < at) {
                 return Err(DspSnapshotError::InvalidState);
             }
             previous = Some(event.at);
-            let expected = inputs
-                .get(event.index)
-                .ok_or(DspSnapshotError::InvalidState)?;
+            let expected = inputs.get(event.index).ok_or(DspSnapshotError::InvalidState)?;
             let value = event.value.prepare(expected)?;
             let control = match value {
                 Sample::Float(value) if value.is_finite() => Some(GraphValue::Float(value)),

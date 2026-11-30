@@ -129,19 +129,12 @@ fn cascade_view_proj_produces_valid_matrix() {
 
     // Matrix should have non-zero determinant (invertible)
     let det = vp.determinant();
-    assert!(
-        det.abs() > 1e-10,
-        "view-proj determinant should be non-zero, got {det}"
-    );
+    assert!(det.abs() > 1e-10, "view-proj determinant should be non-zero, got {det}");
 
     // All elements should be finite
     for i in 0..4 {
         for j in 0..4 {
-            assert!(
-                vp.col(i)[j].is_finite(),
-                "vp[{i}][{j}] is not finite: {}",
-                vp.col(i)[j]
-            );
+            assert!(vp.col(i)[j].is_finite(), "vp[{i}][{j}] is not finite: {}", vp.col(i)[j]);
         }
     }
 }

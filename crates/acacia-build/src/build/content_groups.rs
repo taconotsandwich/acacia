@@ -7,9 +7,7 @@ use acacia_project::manifest::{BuildReleaseSection, PackCompression};
 
 use super::authoring_registry::{AuthoringComponents, authoring_components};
 use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids, validate_ui_payload};
-use super::content_group_format::{
-    GroupAsset, STORED_GROUP_SUFFIX, StagedGroup, write_staged_group,
-};
+use super::content_group_format::{GroupAsset, STORED_GROUP_SUFFIX, StagedGroup, write_staged_group};
 use super::shader_validation::ProjectShaders;
 use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
@@ -26,11 +24,7 @@ const CATALOG_STAGING_SCHEMA: u32 = 1;
 /// passes through untouched (mirrors `shader_validation::SHADER_TYPE_NAME`).
 const NODE_TYPE_NAME: &str = "acacia.node.nodeasset";
 
-pub(super) fn parse_compression(
-    group_name: &str,
-    s: &str,
-    default: Compression,
-) -> Result<Compression, CliError> {
+pub(super) fn parse_compression(group_name: &str, s: &str, default: Compression) -> Result<Compression, CliError> {
     // An empty/unset setting takes the profile-derived `default`; any explicit
     // value is always honored exactly as written.
     match s.trim().to_lowercase().as_str() {
@@ -69,10 +63,7 @@ fn zstd_level_for(profile: BuildProfile) -> i32 {
     }
 }
 
-pub(super) fn step_pack_content_groups(
-    ctx: &BuildContext,
-    project_shaders: &ProjectShaders,
-) -> Result<(), CliError> {
+pub(super) fn step_pack_content_groups(ctx: &BuildContext, project_shaders: &ProjectShaders) -> Result<(), CliError> {
     let groups_dir = ctx.build_dir.join("data/groups");
     std::fs::create_dir_all(&groups_dir)?;
 
@@ -122,11 +113,7 @@ that name. Rename the group"
 
     for group_name in &sorted_group_names {
         let config = &content_groups[*group_name];
-        let compression = parse_compression(
-            group_name.as_str(),
-            &config.compression,
-            default_compression,
-        )?;
+        let compression = parse_compression(group_name.as_str(), &config.compression, default_compression)?;
         // Two ids, because a group that compresses gets a sibling that stores
         // the assets a compression pass would not shrink. Taken as a pair
         // whether or not the sibling turns out to hold anything: ids are
@@ -271,21 +258,14 @@ that name. Rename the group"
 /// an entry would hand the player a graph edge it can never follow, and the
 /// asset that depends on it would fail to load at runtime instead of at build
 /// time.
-fn ensure_dependencies_are_packed(
-    entries: &[CatalogEntry],
-    target_cache_key: &str,
-) -> Result<(), CliError> {
+fn ensure_dependencies_are_packed(entries: &[CatalogEntry], target_cache_key: &str) -> Result<(), CliError> {
     let packed: HashSet<AssetId> = entries.iter().map(|entry| entry.asset_id).collect();
     for entry in entries {
         for dependency in &entry.dependencies {
             if packed.contains(dependency) {
                 continue;
             }
-            let key = entry
-                .keys
-                .first()
-                .map(String::as_str)
-                .unwrap_or("<no catalog key>");
+            let key = entry.keys.first().map(String::as_str).unwrap_or("<no catalog key>");
             return Err(CliError::Other(format!(
                 "asset {} ('{key}') depends on asset {dependency}, but {dependency} was not packed into any content group. \
 A dependency may live in a different group, but it must be in the catalog: check that {dependency} is still listed in the project asset registry, \
@@ -317,16 +297,15 @@ fn staged_node_data(
     }
     let node_file = acacia_node::binary::read_binary(&data)
         .map_err(|e| CliError::Other(format!("failed to read imported node {asset_path}: {e}")))?;
-    let (canonical, issues) =
-        acacia_node::canonicalize_node_components(&node_file, &components.registry);
+    let (canonical, issues) = acacia_node::canonicalize_node_components(&node_file, &components.registry);
     if !issues.is_empty() {
         return Err(CliError::Other(format!(
             "failed to canonicalize components in {asset_path}: {}",
             issues.join("; ")
         )));
     }
-    let package_issues = components
-        .validate_enabled_packages(&canonical, |package| ctx.engine_packages.contains(package));
+    let package_issues =
+        components.validate_enabled_packages(&canonical, |package| ctx.engine_packages.contains(package));
     if !package_issues.is_empty() {
         return Err(CliError::Other(format!(
             "unpackable components in {asset_path}: {}",
@@ -376,33 +355,21 @@ pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> 
     Ok(())
 }
 
-pub(super) fn content_compression_cargo_features(
-    ctx: &BuildContext,
-) -> Result<Vec<String>, CliError> {
+pub(super) fn content_compression_cargo_features(ctx: &BuildContext) -> Result<Vec<String>, CliError> {
     let path = ctx.build_dir.join("data/catalog.bin");
-    let bytes = std::fs::read(&path).map_err(|error| {
-        CliError::Other(format!(
-            "read packed content catalog {}: {error}",
-            path.display()
-        ))
-    })?;
-    let catalog = BinaryCatalog::from_bytes(&bytes).map_err(|error| {
-        CliError::Other(format!(
-            "decode packed content catalog {}: {error}",
-            path.display()
-        ))
-    })?;
+    let bytes = std::fs::read(&path)
+        .map_err(|error| CliError::Other(format!("read packed content catalog {}: {error}", path.display())))?;
+    let catalog = BinaryCatalog::from_bytes(&bytes)
+        .map_err(|error| CliError::Other(format!("decode packed content catalog {}: {error}", path.display())))?;
     let mut lz4 = false;
     let mut zstd = false;
     for entry in catalog.all_entries() {
-        let group = catalog
-            .group_descriptor(entry.content_group)
-            .ok_or_else(|| {
-                CliError::Other(format!(
-                    "packed asset {} references missing content group {}",
-                    entry.asset_id, entry.content_group.0,
-                ))
-            })?;
+        let group = catalog.group_descriptor(entry.content_group).ok_or_else(|| {
+            CliError::Other(format!(
+                "packed asset {} references missing content group {}",
+                entry.asset_id, entry.content_group.0,
+            ))
+        })?;
         match group.compression {
             Compression::None => {}
             Compression::Lz4 => lz4 = true,

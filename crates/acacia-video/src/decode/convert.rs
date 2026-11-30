@@ -220,8 +220,7 @@ fn to_output_space(rgb: [f32; 3], color: FrameColor) -> [f32; 3] {
     let gamut = gamut_conversion_matrix(color.primaries);
     let linear = rgb.map(|channel| to_linear(channel.clamp(0.0, 1.0), source));
     std::array::from_fn(|row| {
-        let mixed =
-            gamut[row] * linear[0] + gamut[row + 3] * linear[1] + gamut[row + 6] * linear[2];
+        let mixed = gamut[row] * linear[0] + gamut[row + 3] * linear[1] + gamut[row + 6] * linear[2];
         from_output_linear(mixed.clamp(0.0, 1.0))
     })
 }
@@ -241,28 +240,15 @@ pub(super) fn yuv420_to_rgba8(
     let chroma_rows = rows.div_ceil(2);
 
     check_plane("luma", &planes.y, planes.y_stride, columns, rows)?;
-    check_plane(
-        "Cb",
-        &planes.u,
-        planes.uv_stride,
-        chroma_columns,
-        chroma_rows,
-    )?;
-    check_plane(
-        "Cr",
-        &planes.v,
-        planes.uv_stride,
-        chroma_columns,
-        chroma_rows,
-    )?;
+    check_plane("Cb", &planes.u, planes.uv_stride, chroma_columns, chroma_rows)?;
+    check_plane("Cr", &planes.v, planes.uv_stride, chroma_columns, chroma_rows)?;
 
     let len = columns
         .checked_mul(rows)
         .and_then(|pixels| pixels.checked_mul(4))
         .ok_or(out_of_range)?;
     let mut rgba = Vec::new();
-    rgba.try_reserve_exact(len)
-        .map_err(|_| PlaneError::Allocation)?;
+    rgba.try_reserve_exact(len).map_err(|_| PlaneError::Allocation)?;
 
     // A source already in the output space skips the round trip through linear
     // light entirely, rather than multiplying by an identity and undoing a
@@ -286,8 +272,7 @@ pub(super) fn yuv420_to_rgba8(
                 luma + coefficients.b_u * cb,
             ];
             if convert {
-                rgb = to_output_space(rgb.map(|channel| channel / 255.0), color)
-                    .map(|channel| channel * 255.0);
+                rgb = to_output_space(rgb.map(|channel| channel / 255.0), color).map(|channel| channel * 255.0);
             }
             rgba.extend(rgb.map(to_u8));
             rgba.push(u8::MAX);
@@ -312,10 +297,7 @@ fn check_plane(
             needed: row_bytes,
         });
     }
-    let needed = rows
-        .saturating_sub(1)
-        .saturating_mul(stride)
-        .saturating_add(row_bytes);
+    let needed = rows.saturating_sub(1).saturating_mul(stride).saturating_add(row_bytes);
     if data.len() < needed {
         return Err(PlaneError::Truncated {
             plane,

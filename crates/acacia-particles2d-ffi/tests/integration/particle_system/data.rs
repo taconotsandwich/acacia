@@ -40,10 +40,7 @@ fn effect_app(max_particles: u32) -> (App, AssetId) {
     let handle = app
         .world
         .resource_mut::<AssetServer>()
-        .load_from_bytes::<ParticleEffect>(
-            id,
-            &acacia_binary::binary_value::encode(&value).unwrap(),
-        );
+        .load_from_bytes::<ParticleEffect>(id, &acacia_binary::binary_value::encode(&value).unwrap());
     assert_eq!(handle.state(), HandleState::Loaded);
     (app, id)
 }
@@ -73,9 +70,8 @@ fn read(entity: FfiEntity, kind: u8, capacity: usize) -> (Vec<FfiParticle>, i32)
         out.as_mut_ptr()
     };
     // SAFETY: `pointer` is `capacity` writable records, or null with capacity 0.
-    let (code, count) = out_value(|out| unsafe {
-        acacia_particle_system2d_get_particles(entity, kind, pointer, capacity as i32, out)
-    });
+    let (code, count) =
+        out_value(|out| unsafe { acacia_particle_system2d_get_particles(entity, kind, pointer, capacity as i32, out) });
     assert_eq!(code, StatusCode::Ok);
     (out, count)
 }
@@ -88,9 +84,7 @@ fn particles_of_a_2d_system_lie_in_the_plane() {
     enter_world(&mut app.world, |_| {
         let written = [particle(1.0, 0.0)];
         // SAFETY: `written` is 1 readable record.
-        let code = unsafe {
-            acacia_particle_system2d_set_particles(entity, CPU, written.as_ptr(), 1, Out::null())
-        };
+        let code = unsafe { acacia_particle_system2d_set_particles(entity, CPU, written.as_ptr(), 1, Out::null()) };
         assert_eq!(code, StatusCode::Ok);
         let (read_back, count) = read(entity, CPU, 1);
         assert_eq!(count, 1);

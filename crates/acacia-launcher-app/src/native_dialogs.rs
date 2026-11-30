@@ -43,13 +43,7 @@ pub fn install(app: &mut App) {
 }
 
 fn update(world: &mut World) {
-    if world
-        .resource_mut::<NativeDialog>()
-        .0
-        .get_mut()
-        .unwrap()
-        .is_none()
-    {
+    if world.resource_mut::<NativeDialog>().0.get_mut().unwrap().is_none() {
         let parent = world
             .get_resource::<NativeWindowHandles>()
             .and_then(|handles| handles.get(PRIMARY_WINDOW_ID));
@@ -94,10 +88,7 @@ fn update(world: &mut World) {
     let demand = world.resource::<FrameDemand>().clone();
     let state = world.resource_mut::<NativeDialog>().0.get_mut().unwrap();
     if let Some(pending) = state.as_mut()
-        && let Poll::Ready(answer) = pending
-            .answer
-            .as_mut()
-            .poll(&mut Context::from_waker(&demand.waker()))
+        && let Poll::Ready(answer) = pending.answer.as_mut().poll(&mut Context::from_waker(&demand.waker()))
     {
         *state = None;
         let launcher = world.resource_mut::<LauncherState>();
@@ -112,9 +103,7 @@ fn update(world: &mut World) {
 /// Offer only the removals the project allows.
 fn delete_buttons(request: &DeleteRequest) -> MessageButtons {
     match (request.remove, request.trash) {
-        (true, true) => {
-            MessageButtons::YesNoCancelCustom(REMOVE.into(), TRASH.into(), CANCEL.into())
-        }
+        (true, true) => MessageButtons::YesNoCancelCustom(REMOVE.into(), TRASH.into(), CANCEL.into()),
         (true, false) => MessageButtons::OkCancelCustom(REMOVE.into(), CANCEL.into()),
         _ => MessageButtons::OkCancelCustom(TRASH.into(), CANCEL.into()),
     }

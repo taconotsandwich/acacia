@@ -55,10 +55,7 @@ fn candidate_chunks_skip_rows_older_than_reader() {
     let chunks: Vec<_> = trackers
         .candidate_chunks(ChangeRead::new(ChangeCursor(1), ChangeCursor(9)))
         .collect();
-    assert_eq!(
-        chunks,
-        vec![(CHANGE_CHUNK_ROWS * 2)..(CHANGE_CHUNK_ROWS * 3)]
-    );
+    assert_eq!(chunks, vec![(CHANGE_CHUNK_ROWS * 2)..(CHANGE_CHUNK_ROWS * 3)]);
 }
 
 #[test]

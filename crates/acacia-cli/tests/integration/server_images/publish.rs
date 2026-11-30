@@ -26,13 +26,7 @@ fn publishing_unverified_images_preserves_the_previous_receipt() {
         fs::write(&input, serde_json::to_vec(&receipt).unwrap()).unwrap();
         fs::write(&output, "previous verified receipt").unwrap();
         let result = Command::new(&bash)
-            .args([
-                "-s",
-                "--",
-                "input.json",
-                "localhost:5000/acacia",
-                "output.json",
-            ])
+            .args(["-s", "--", "input.json", "localhost:5000/acacia", "output.json"])
             .current_dir(staging.path())
             .stdin(fs::File::open(workspace.join("containers/server/publish-images")).unwrap())
             .env("ACACIA_CONTAINER_ENGINE", "must-not-contact-a-registry")
@@ -41,10 +35,7 @@ fn publishing_unverified_images_preserves_the_previous_receipt() {
         assert!(!result.status.success());
         let stderr = String::from_utf8_lossy(&result.stderr);
         assert!(stderr.contains("complete, passing linux/amd64"), "{stderr}");
-        assert_eq!(
-            fs::read_to_string(&output).unwrap(),
-            "previous verified receipt"
-        );
+        assert_eq!(fs::read_to_string(&output).unwrap(), "previous verified receipt");
     }
 }
 
@@ -93,13 +84,9 @@ fn publishing_verifies_the_push_digest_before_marking_an_image_passed() {
                 "{engine} {mode}: {}",
                 String::from_utf8_lossy(&result.stderr),
             );
-            let receipt: serde_json::Value =
-                serde_json::from_slice(&fs::read(&output).unwrap()).unwrap();
+            let receipt: serde_json::Value = serde_json::from_slice(&fs::read(&output).unwrap()).unwrap();
             assert_eq!(receipt["complete"], mode == "verified");
-            assert_eq!(
-                fs::read_to_string(&pulls).unwrap(),
-                format!("{reference}\n")
-            );
+            assert_eq!(fs::read_to_string(&pulls).unwrap(), format!("{reference}\n"));
             if mode == "verified" {
                 assert_eq!(receipt["images"][0]["reference"], reference);
                 assert_eq!(receipt["images"][0]["image_id"], image_id);

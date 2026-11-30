@@ -40,14 +40,8 @@ fn bare_spec(plugin: Option<EmbeddedNativePlugin>, heap_bytes: u64) -> NoStdHost
 
 #[test]
 fn desktop_heap_bytes_note_only_applies_to_explicit_desktop_heap_sizes() {
-    assert!(should_note_desktop_heap_bytes(
-        NoStdHostShape::DesktopShell,
-        Some(4096)
-    ));
-    assert!(!should_note_desktop_heap_bytes(
-        NoStdHostShape::DesktopShell,
-        None
-    ));
+    assert!(should_note_desktop_heap_bytes(NoStdHostShape::DesktopShell, Some(4096)));
+    assert!(!should_note_desktop_heap_bytes(NoStdHostShape::DesktopShell, None));
     assert!(!should_note_desktop_heap_bytes(
         NoStdHostShape::BareStaticlib,
         Some(4096)
@@ -128,10 +122,7 @@ fn desktop_shell_cargo_toml_links_boot_and_plugin_without_the_std_runtime() {
     ));
     let parsed: toml::Value = toml::from_str(&manifest).unwrap();
     let dependency = &parsed["dependencies"]["project_plugin_0"];
-    assert_eq!(
-        dependency["path"].as_str(),
-        Some("/project/assets/scripts/rust")
-    );
+    assert_eq!(dependency["path"].as_str(), Some("/project/assets/scripts/rust"));
     assert_eq!(dependency["package"].as_str(), Some("game-scripts"));
     assert_eq!(dependency["default-features"].as_bool(), Some(false));
     assert!(!manifest.contains("acacia-runtime ="));
@@ -165,21 +156,17 @@ fn host_without_scripts_links_no_plugin_crate() {
 fn bare_cargo_toml_declares_staticlib_and_linkcheck() {
     let manifest = render::cargo_toml(&bare_spec(Some(plugin()), 8 * 1024 * 1024));
 
+    assert!(manifest.contains("[lib]\nname = \"acacia_host\"\ncrate-type = [\"staticlib\", \"rlib\"]"));
     assert!(
-        manifest.contains("[lib]\nname = \"acacia_host\"\ncrate-type = [\"staticlib\", \"rlib\"]")
+        manifest
+            .contains("[[bin]]\nname = \"acacia-runtime-linkcheck\"\npath = \"src/bin/acacia-runtime-linkcheck.rs\"")
     );
-    assert!(manifest.contains(
-        "[[bin]]\nname = \"acacia-runtime-linkcheck\"\npath = \"src/bin/acacia-runtime-linkcheck.rs\""
-    ));
     assert!(manifest.contains(
         "acacia-boot = { path = \"/engine/crates/acacia-boot\", default-features = false, features = [\"bare\", \"tracing-max-off\"] }"
     ));
     let parsed: toml::Value = toml::from_str(&manifest).unwrap();
     let dependency = &parsed["dependencies"]["project_plugin_0"];
-    assert_eq!(
-        dependency["path"].as_str(),
-        Some("/project/assets/scripts/rust")
-    );
+    assert_eq!(dependency["path"].as_str(), Some("/project/assets/scripts/rust"));
     assert_eq!(dependency["package"].as_str(), Some("game-scripts"));
     assert_eq!(dependency["default-features"].as_bool(), Some(false));
 }
@@ -206,17 +193,12 @@ fn bare_linkcheck_defines_start_and_stub_hooks() {
     assert!(linkcheck.contains("extern \"C\" fn acacia_host_on_panic("));
     assert!(linkcheck.contains("extern \"C\" fn acacia_host_log("));
     assert!(linkcheck.contains("extern \"C\" fn _start() -> !"));
-    assert!(
-        linkcheck.contains("unsafe { acacia_host_init(core::ptr::null(), 0, core::ptr::null()) }")
-    );
+    assert!(linkcheck.contains("unsafe { acacia_host_init(core::ptr::null(), 0, core::ptr::null()) }"));
     assert!(linkcheck.contains("acacia_host_tick(0)"));
     assert!(linkcheck.contains("acacia_host_shutdown()"));
     // The init call is the only unsafe operation the generated linkcheck makes.
     assert_eq!(
-        linkcheck
-            .replace("#[unsafe(no_mangle)]", "")
-            .matches("unsafe")
-            .count(),
+        linkcheck.replace("#[unsafe(no_mangle)]", "").matches("unsafe").count(),
         1
     );
 }
@@ -224,8 +206,7 @@ fn bare_linkcheck_defines_start_and_stub_hooks() {
 #[test]
 fn no_std_features_reject_std_only_packages() {
     let packages = resolve_engine_packages(["acacia-script-cs"]).unwrap();
-    let error = no_std_host_cargo_features(&packages, NoStdHostShape::DesktopShell, "handheld")
-        .unwrap_err();
+    let error = no_std_host_cargo_features(&packages, NoStdHostShape::DesktopShell, "handheld").unwrap_err();
 
     assert_eq!(
         error.to_string(),
@@ -236,8 +217,7 @@ fn no_std_features_reject_std_only_packages() {
 #[test]
 fn no_std_features_name_the_root_of_a_transitive_std_only_package() {
     let packages = resolve_engine_packages(["acacia-rendering2d"]).unwrap();
-    let error = no_std_host_cargo_features(&packages, NoStdHostShape::DesktopShell, "handheld")
-        .unwrap_err();
+    let error = no_std_host_cargo_features(&packages, NoStdHostShape::DesktopShell, "handheld").unwrap_err();
 
     assert_eq!(
         error.to_string(),

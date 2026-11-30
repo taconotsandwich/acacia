@@ -10,8 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioCheckpointStatus, AudioCommandCaptureLog, AudioCommandReplay, AudioMemory,
-    RecordedAudioCommand,
+    AudioCheckpointStatus, AudioCommandCaptureLog, AudioCommandReplay, AudioMemory, RecordedAudioCommand,
 };
 
 use super::file::{self, LooksFile, Recording};
@@ -134,10 +133,7 @@ pub fn problems(log: &AudioCommandCaptureLog) -> Vec<String> {
             problems.push(line);
         }
     };
-    note(
-        status.recording,
-        "It was still recording when it was saved.".to_owned(),
-    );
+    note(status.recording, "It was still recording when it was saved.".to_owned());
     note(
         status.checkpoint != AudioCheckpointStatus::Ready,
         format!("It has no whole starting state: {:?}.", status.checkpoint),
@@ -156,10 +152,7 @@ pub fn problems(log: &AudioCommandCaptureLog) -> Vec<String> {
     );
     note(
         status.missed_input_observations != 0,
-        format!(
-            "Input dropped: {} observations.",
-            status.missed_input_observations
-        ),
+        format!("Input dropped: {} observations.", status.missed_input_observations),
     );
     note(
         status.missed_render_blocks != 0,
@@ -217,11 +210,7 @@ pub fn compare(about: String, first: Pass, second: Pass) -> Reading {
     if first == second {
         Reading::Exact { about, pass: first }
     } else {
-        Reading::Differs {
-            about,
-            first,
-            second,
-        }
+        Reading::Differs { about, first, second }
     }
 }
 
@@ -233,11 +222,9 @@ fn replay(
     mailbox: &Mailbox<Reading>,
     stop: &AtomicBool,
 ) -> Result<Pass, Reading> {
-    let mut replay = AudioCommandReplay::new(log, &AudioMemory::default()).map_err(|error| {
-        Reading::Incomplete {
-            about: about.to_owned(),
-            problems: vec![format!("The engine cannot replay it: {error}")],
-        }
+    let mut replay = AudioCommandReplay::new(log, &AudioMemory::default()).map_err(|error| Reading::Incomplete {
+        about: about.to_owned(),
+        problems: vec![format!("The engine cannot replay it: {error}")],
     })?;
     let rate = replay.sample_rate();
     let channels = usize::from(replay.channels());
@@ -258,13 +245,11 @@ fn replay(
                 total_seconds: seconds(replay.total_frames()),
             });
         }
-        let frames = replay
-            .render(&mut chunk)
-            .map_err(|error| Reading::ReplayFailed {
-                about: about.to_owned(),
-                seconds: seconds(replay.position_frames()),
-                error: error.to_string(),
-            })?;
+        let frames = replay.render(&mut chunk).map_err(|error| Reading::ReplayFailed {
+            about: about.to_owned(),
+            seconds: seconds(replay.position_frames()),
+            error: error.to_string(),
+        })?;
         if frames == 0 {
             break;
         }

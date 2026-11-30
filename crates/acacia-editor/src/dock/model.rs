@@ -140,10 +140,7 @@ impl DockNode {
         };
         DockNode::Split {
             orientation,
-            children: children
-                .into_iter()
-                .map(|node| DockChild { weight, node })
-                .collect(),
+            children: children.into_iter().map(|node| DockChild { weight, node }).collect(),
         }
     }
 }
@@ -253,11 +250,7 @@ impl DockTree {
             if gutter + 1 >= children.len() {
                 return;
             }
-            let total: f32 = children
-                .iter()
-                .map(|c| c.weight)
-                .sum::<f32>()
-                .max(f32::EPSILON);
+            let total: f32 = children.iter().map(|c| c.weight).sum::<f32>().max(f32::EPSILON);
             let cum_before: f32 = children[..gutter].iter().map(|c| c.weight).sum();
             let pair = children[gutter].weight + children[gutter + 1].weight;
             let min_before = min_before_fraction * total;
@@ -323,12 +316,7 @@ impl DockTree {
     /// wrong for this restore. Returns `false` (no-op) when `target_path` no
     /// longer resolves to a leaf -- the caller falls back to [`DockTree::move_panel`]
     /// or the frontend's region-based panel-opening heuristic.
-    pub fn move_panel_to_index(
-        &mut self,
-        panel: &str,
-        target_path: &[usize],
-        tab_index: usize,
-    ) -> bool {
+    pub fn move_panel_to_index(&mut self, panel: &str, target_path: &[usize], tab_index: usize) -> bool {
         if !matches!(self.node_at(target_path), Some(DockNode::Leaf { .. })) {
             return false;
         }
@@ -355,10 +343,7 @@ impl DockTree {
         };
 
         match &mut self.root {
-            DockNode::Split {
-                orientation,
-                children,
-            } if *orientation == desired => {
+            DockNode::Split { orientation, children } if *orientation == desired => {
                 let remaining = (1.0 - panel_child.weight).max(0.05);
                 for child in children.iter_mut() {
                     child.weight *= remaining;
@@ -409,11 +394,7 @@ impl DockTree {
         }
 
         let (&idx, parent_path) = target_path.split_last().expect("non-empty checked above");
-        let Some(DockNode::Split {
-            orientation,
-            children,
-        }) = self.node_at_mut(parent_path)
-        else {
+        let Some(DockNode::Split { orientation, children }) = self.node_at_mut(parent_path) else {
             return;
         };
 
@@ -453,16 +434,7 @@ impl DockTree {
 /// Build the two-child vector for a split, ordering old/new by `new_first`.
 fn ordered_children(old: DockNode, new: DockNode, new_first: bool) -> Vec<DockChild> {
     let (a, b) = if new_first { (new, old) } else { (old, new) };
-    vec![
-        DockChild {
-            weight: 0.5,
-            node: a,
-        },
-        DockChild {
-            weight: 0.5,
-            node: b,
-        },
-    ]
+    vec![DockChild { weight: 0.5, node: a }, DockChild { weight: 0.5, node: b }]
 }
 
 fn collect_panels(node: &DockNode, out: &mut Vec<String>) {
@@ -544,10 +516,7 @@ fn clean(node: DockNode) -> Option<DockNode> {
                 Some(DockNode::Leaf { tabs, selected })
             }
         }
-        DockNode::Split {
-            orientation,
-            children,
-        } => {
+        DockNode::Split { orientation, children } => {
             // Clean children, dropping the removed ones.
             let cleaned: Vec<DockChild> = children
                 .into_iter()
@@ -567,11 +536,7 @@ fn clean(node: DockNode) -> Option<DockNode> {
                         orientation: child_orientation,
                         children: grandchildren,
                     } if child_orientation == orientation => {
-                        let total: f32 = grandchildren
-                            .iter()
-                            .map(|g| g.weight)
-                            .sum::<f32>()
-                            .max(f32::EPSILON);
+                        let total: f32 = grandchildren.iter().map(|g| g.weight).sum::<f32>().max(f32::EPSILON);
                         for grandchild in grandchildren {
                             merged.push(DockChild {
                                 weight: child.weight * grandchild.weight / total,

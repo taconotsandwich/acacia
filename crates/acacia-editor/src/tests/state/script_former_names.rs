@@ -59,16 +59,9 @@ fn world_with_former_keys() -> (EditorState, String) {
 fn a_saved_scene_holds_only_the_current_keys_of_renamed_script_fields() {
     let (state, node_id) = world_with_former_keys();
 
-    let node = state
-        .expanded_nodes
-        .iter()
-        .find(|node| node.id == node_id)
-        .unwrap();
+    let node = state.expanded_nodes.iter().find(|node| node.id == node_id).unwrap();
     let rows = state.script_inspector_fields(node);
-    let level = rows
-        .iter()
-        .find(|row| row.name == "Level")
-        .expect("Level row");
+    let level = rows.iter().find(|row| row.name == "Level").expect("Level row");
     assert_eq!(level.value, "7", "the inspector reads the former key");
 
     let saved = state.to_node_file().unwrap();
@@ -92,13 +85,8 @@ fn a_saved_scene_holds_only_the_current_keys_of_renamed_script_fields() {
 fn editing_a_renamed_script_field_writes_the_current_key() {
     let (mut state, node_id) = world_with_former_keys();
 
-    assert_eq!(
-        state.script_field_type(SCRIPT, "OldLevel").unwrap(),
-        FieldType::I32
-    );
-    state
-        .set_node_script_field(&node_id, SCRIPT, "OldLevel", "8")
-        .unwrap();
+    assert_eq!(state.script_field_type(SCRIPT, "OldLevel").unwrap(), FieldType::I32);
+    state.set_node_script_field(&node_id, SCRIPT, "OldLevel", "8").unwrap();
     let script = attached_script_table(&state, &node_id, SCRIPT);
     assert_eq!(script.get("Level"), Some(&acacia_binary::Value::Integer(8)));
     assert!(!script.contains_key("OldLevel"));
@@ -114,9 +102,7 @@ fn editing_a_renamed_script_field_writes_the_current_key() {
         &table(&[("Health", acacia_binary::Value::Integer(50))])
     );
 
-    state
-        .set_node_script_field(&node_id, SCRIPT, "Stats.hp", "60")
-        .unwrap();
+    state.set_node_script_field(&node_id, SCRIPT, "Stats.hp", "60").unwrap();
     let script = attached_script_table(&state, &node_id, SCRIPT);
     assert_eq!(
         script["Vitals"].as_table().unwrap(),
@@ -135,10 +121,7 @@ fn instance_normalization_matches_former_keys_against_the_source() {
         &table(&[("Level", acacia_binary::Value::Integer(5))]),
         &fields,
     );
-    assert_eq!(
-        edited,
-        table(&[("Level", acacia_binary::Value::Integer(5))])
-    );
+    assert_eq!(edited, table(&[("Level", acacia_binary::Value::Integer(5))]));
 
     let mut edited = table(&[("Level", acacia_binary::Value::Integer(0))]);
     normalize_script_table(
@@ -170,18 +153,10 @@ fn reference_world_with_former_keys() -> (EditorState, String, u64) {
         .reference_owner_layouts
         .get_mut(&xxhash_rust::xxh64::xxh64(OWNER.as_bytes(), 0))
         .unwrap();
-    for field in layout
-        .fields
-        .iter_mut()
-        .filter(|field| field.name == "target")
-    {
+    for field in layout.fields.iter_mut().filter(|field| field.name == "target") {
         field.former_names = vec!["aim".to_string()];
     }
-    for field in layout
-        .dynamic_fields
-        .iter_mut()
-        .filter(|field| field.name == "targets")
-    {
+    for field in layout.dynamic_fields.iter_mut().filter(|field| field.name == "targets") {
         field.former_names = vec!["old_targets".to_string()];
     }
     let mut behavior = state.find_script_behavior(OWNER).unwrap().clone();
@@ -215,12 +190,7 @@ fn a_script_reference_collection_stored_under_its_former_key_keeps_its_elements(
     let (mut state, node_id, _) = reference_world_with_former_keys();
 
     state
-        .mutate_node_script_array(
-            &node_id,
-            "Game.OwnerScript",
-            "targets",
-            ComponentArrayOp::Insert,
-        )
+        .mutate_node_script_array(&node_id, "Game.OwnerScript", "targets", ComponentArrayOp::Insert)
         .unwrap();
     let script = attached_script_table(&state, &node_id, "Game.OwnerScript");
     assert_eq!(script["targets"].as_array().unwrap().len(), 2);
@@ -229,12 +199,7 @@ fn a_script_reference_collection_stored_under_its_former_key_keeps_its_elements(
     assert!(!script.contains_key("aim"));
 
     state
-        .mutate_node_script_array(
-            &node_id,
-            "Game.OwnerScript",
-            "old_targets",
-            ComponentArrayOp::Remove(0),
-        )
+        .mutate_node_script_array(&node_id, "Game.OwnerScript", "old_targets", ComponentArrayOp::Remove(0))
         .unwrap();
     let script = attached_script_table(&state, &node_id, "Game.OwnerScript");
     assert_eq!(script["targets"].as_array().unwrap().len(), 1);
@@ -289,10 +254,7 @@ pace = 4.0
     let saved = state.to_node_file().unwrap();
     let overrides = saved.nodes[0].overrides.as_ref().unwrap();
     let speed_only = |speed: f64| table(&[("speed", acacia_binary::Value::Float(speed))]);
-    assert_eq!(
-        overrides["scripts"][MOVER].as_table().unwrap(),
-        &speed_only(9.0)
-    );
+    assert_eq!(overrides["scripts"][MOVER].as_table().unwrap(), &speed_only(9.0));
     assert_eq!(
         overrides["nodes"][Uuid::from_u128(0x702).to_string().as_str()]["scripts"][MOVER]
             .as_table()
@@ -324,11 +286,7 @@ fn a_node_storing_a_renamed_script_by_its_former_name_shows_it_and_saves_the_cur
     behavior.former_names = vec![FORMER_SCRIPT.to_string()];
     state.set_script_behavior_manifest(vec![behavior], None);
 
-    let node = state
-        .expanded_nodes
-        .iter()
-        .find(|node| node.id == node_id)
-        .unwrap();
+    let node = state.expanded_nodes.iter().find(|node| node.id == node_id).unwrap();
     let rows = state.script_inspector_fields(node);
     let level = rows
         .iter()
@@ -336,10 +294,7 @@ fn a_node_storing_a_renamed_script_by_its_former_name_shows_it_and_saves_the_cur
         .expect("the former script name resolves to the renamed script's rows");
     assert_eq!(level.value, "7");
     assert!(
-        !state
-            .attachable_scripts(&node_id)
-            .iter()
-            .any(|i: &String| i == SCRIPT),
+        !state.attachable_scripts(&node_id).iter().any(|i: &String| i == SCRIPT),
         "the script stored under its former name counts as attached"
     );
 
@@ -348,16 +303,9 @@ fn a_node_storing_a_renamed_script_by_its_former_name_shows_it_and_saves_the_cur
         .unwrap();
     let saved = state.to_node_file().unwrap();
     assert_eq!(
-        saved.nodes[0]
-            .scripts
-            .keys()
-            .map(String::as_str)
-            .collect::<Vec<_>>(),
+        saved.nodes[0].scripts.keys().map(String::as_str).collect::<Vec<_>>(),
         [SCRIPT],
         "a save writes the script's current name"
     );
-    assert_eq!(
-        saved.nodes[0].scripts[SCRIPT]["Level"].as_integer(),
-        Some(8)
-    );
+    assert_eq!(saved.nodes[0].scripts[SCRIPT]["Level"].as_integer(), Some(8));
 }

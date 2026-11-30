@@ -7,9 +7,7 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{
-    FfiBool, FfiColor, FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode,
-};
+use acacia_scripting_core::{FfiBool, FfiColor, FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode};
 
 mod data;
 
@@ -152,16 +150,10 @@ fn playback_walks_the_lifecycle() {
         assert_eq!(status(entity, kind).state, PLAYING);
 
         // The default stop lets live particles finish.
-        assert_eq!(
-            acacia_particle_system3d_stop(entity, kind, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_particle_system3d_stop(entity, kind, 0), StatusCode::Ok);
         let finishing = status(entity, kind);
         assert_eq!((finishing.state, finishing.emitting), (FINISHING, 0));
-        assert_eq!(
-            acacia_particle_system3d_stop(entity, kind, 1),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_particle_system3d_stop(entity, kind, 1), StatusCode::Ok);
         assert_eq!(status(entity, kind).state, STOPPED);
         assert_eq!(
             acacia_particle_system3d_stop(entity, kind, 2),
@@ -195,10 +187,7 @@ fn emit_queues_particles_and_clear_drops_them() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = create_system(CPU);
-        assert_eq!(
-            acacia_particle_system3d_emit(entity, CPU, 5),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_particle_system3d_emit(entity, CPU, 5), StatusCode::Ok);
         let mut params = no_overrides();
         params.flags = 1 | 4 | 64 | 128;
         params.position.y = 2.0;
@@ -233,10 +222,7 @@ fn set_keeps_the_runtime_state() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = create_system(CPU);
-        assert_eq!(
-            acacia_particle_system3d_emit(entity, CPU, 4),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_particle_system3d_emit(entity, CPU, 4), StatusCode::Ok);
         let data = FfiParticleSystem {
             seed: 9,
             auto_play: 0,
@@ -283,11 +269,7 @@ fn set_rejects_invalid_fields() {
             },
         ];
         for data in invalid {
-            assert_eq!(
-                set(entity, kind, data),
-                StatusCode::InvalidArgument,
-                "{data:?}"
-            );
+            assert_eq!(set(entity, kind, data), StatusCode::InvalidArgument, "{data:?}");
         }
         assert_eq!(get(entity, kind), Ok(before), "nothing was written");
     })
@@ -301,10 +283,7 @@ fn unknown_backends_are_invalid_arguments() {
         let entity = acacia_entity_create();
         for kind in [0, 3, u8::MAX] {
             assert_eq!(get(entity, kind), Err(StatusCode::InvalidArgument));
-            assert_eq!(
-                acacia_particle_system3d_play(entity, kind),
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(acacia_particle_system3d_play(entity, kind), StatusCode::InvalidArgument);
         }
     })
     .expect("no world is bound");
@@ -319,10 +298,7 @@ fn the_backend_picks_the_component() {
 
         let gpu = create_system(GPU);
         assert_eq!(get(gpu, CPU), Err(StatusCode::ComponentNotFound));
-        let data = FfiParticleSystem {
-            seed: 5,
-            ..authored()
-        };
+        let data = FfiParticleSystem { seed: 5, ..authored() };
         assert_eq!(set(gpu, GPU, data), StatusCode::Ok);
         assert_eq!(get(gpu, GPU), Ok(data));
         assert_eq!(acacia_particle_system3d_pause(gpu, GPU), StatusCode::Ok);
@@ -356,10 +332,7 @@ fn bad_targets_are_reported() {
         let dead = create_system(CPU);
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(dead);
         assert_eq!(get(dead, CPU), Err(StatusCode::EntityDead));
-        assert_eq!(
-            acacia_particle_system3d_play(dead, CPU),
-            StatusCode::EntityDead
-        );
+        assert_eq!(acacia_particle_system3d_play(dead, CPU), StatusCode::EntityDead);
     })
     .expect("no world is bound");
     assert_eq!(get(FfiEntity(1), CPU), Err(StatusCode::InternalError));
@@ -399,10 +372,7 @@ fn deferred_scope_applies_writes_in_place_and_inserts_nothing() {
 
         enter_deferred();
         assert_eq!(set(system, CPU, data), StatusCode::Ok);
-        assert_eq!(
-            acacia_particle_system3d_emit(system, CPU, 3),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_particle_system3d_emit(system, CPU, 3), StatusCode::Ok);
         assert_eq!(set(bare, CPU, data), StatusCode::ComponentNotFound);
         // Applied immediately, while the scope is still open.
         assert_eq!(get(system, CPU).map(|data| data.seed), Ok(99));

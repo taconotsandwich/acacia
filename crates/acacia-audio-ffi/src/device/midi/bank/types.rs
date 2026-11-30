@@ -2,9 +2,7 @@ use super::articulation::{articulation_info, resolve_articulation};
 use super::*;
 use crate::ffi_types::FfiMidiSampleOptions;
 
-pub(super) fn resolve_bank_options(
-    value: FfiMidiBankOptions,
-) -> Result<MidiBankOptions, StatusCode> {
+pub(super) fn resolve_bank_options(value: FfiMidiBankOptions) -> Result<MidiBankOptions, StatusCode> {
     let value = MidiBankOptions {
         max_file_bytes: value.max_file_bytes,
         max_decoded_bytes: value.max_decoded_bytes,
@@ -41,9 +39,7 @@ fn sample_options_info(value: acacia_audio_midi::bank::MidiSampleOptions) -> Ffi
     }
 }
 
-pub(super) fn resolve_region(
-    value: FfiMidiRegion,
-) -> Result<acacia_audio_midi::bank::MidiRegion, StatusCode> {
+pub(super) fn resolve_region(value: FfiMidiRegion) -> Result<acacia_audio_midi::bank::MidiRegion, StatusCode> {
     Ok(acacia_audio_midi::bank::MidiRegion {
         sample: value.sample,
         sample_options: resolve_sample_options(value.sample_options)?,
@@ -82,9 +78,7 @@ pub(super) fn region_info(value: &acacia_audio_midi::bank::MidiRegion) -> FfiMid
 
 /// The instrument's ABI info. `first_region` and `name_offset` are offsets
 /// into a creation call's flat arrays, so reads leave them zero.
-pub(super) fn instrument_info(
-    value: &acacia_audio_midi::bank::MidiInstrument,
-) -> FfiMidiInstrument {
+pub(super) fn instrument_info(value: &acacia_audio_midi::bank::MidiInstrument) -> FfiMidiInstrument {
     FfiMidiInstrument {
         articulation: articulation_info(value.articulation),
         first_region: 0,

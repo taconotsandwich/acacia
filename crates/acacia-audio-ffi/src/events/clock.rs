@@ -4,8 +4,5 @@ use acacia_scripting_core::{StatusCode, abi::Out};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_dropped_notices(out: Out<'_, u64>) -> StatusCode {
-    crate::value::write(
-        out,
-        super::event::read(|events| Ok(events.dropped_clock_notices())),
-    )
+    crate::value::write(out, super::event::read(|events| Ok(events.dropped_clock_notices())))
 }

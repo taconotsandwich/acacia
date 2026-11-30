@@ -70,11 +70,7 @@ fn report_error(error: &impl fmt::Display) {
 /// call.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_host_init(
-    content_ptr: *const u8,
-    content_len: usize,
-    seed_ptr: *const u8,
-) -> i32 {
+pub unsafe extern "C" fn acacia_host_init(content_ptr: *const u8, content_len: usize, seed_ptr: *const u8) -> i32 {
     let mut host = HOST.lock();
     if host.is_some() {
         return ACACIA_HOST_ERR_ALREADY_INIT;
@@ -170,10 +166,7 @@ pub(crate) fn __request_exit_for_tests(code: i32) {
 
     let host = HOST.lock();
     let host = host.as_ref().expect("test host should be initialized");
-    host.app()
-        .world
-        .resource::<AppExit>()
-        .request_with_code(code);
+    host.app().world.resource::<AppExit>().request_with_code(code);
 }
 
 #[cfg(test)]

@@ -124,10 +124,7 @@ impl EditorState {
             })
     }
 
-    pub(super) fn serialized_owner_type_id(
-        &self,
-        owner: ReferenceFieldOwner<'_>,
-    ) -> Result<u64, EditorStateError> {
+    pub(super) fn serialized_owner_type_id(&self, owner: ReferenceFieldOwner<'_>) -> Result<u64, EditorStateError> {
         match owner {
             ReferenceFieldOwner::Script(script) => self
                 .find_script_behavior(script)
@@ -159,8 +156,7 @@ impl EditorState {
         field: &str,
         segments: &[FieldPathSeg],
     ) -> Result<FieldType, EditorStateError> {
-        let root_name =
-            root_field_name(segments).map_err(|message| owner.invalid(field, "", message))?;
+        let root_name = root_field_name(segments).map_err(|message| owner.invalid(field, "", message))?;
         let fields: &[FieldDescriptor] = match owner {
             ReferenceFieldOwner::Component(component) => {
                 &self
@@ -179,13 +175,7 @@ impl EditorState {
         let root = fields
             .iter()
             .find(|candidate| candidate.name == root_name)
-            .ok_or_else(|| {
-                owner.invalid(
-                    field,
-                    "",
-                    "reference field root is absent from the descriptor",
-                )
-            })?;
+            .ok_or_else(|| owner.invalid(field, "", "reference field root is absent from the descriptor"))?;
         Ok(root.ty.clone())
     }
 
@@ -237,8 +227,7 @@ impl EditorState {
             .iter()
             .position(|node| node.id == meta.instance_root_id)
             .ok_or(EditorStateError::NoSelectedNode)?;
-        let root_field =
-            root_field_name(segments).map_err(|message| owner.invalid(field, "", message))?;
+        let root_field = root_field_name(segments).map_err(|message| owner.invalid(field, "", message))?;
         let next_table = owner_table(&next_effective, owner)?;
         let baseline_owners = match owner {
             ReferenceFieldOwner::Component(_) => &meta.source_baseline_components,
@@ -247,14 +236,9 @@ impl EditorState {
         let baseline_table = baseline_owners
             .get(owner.name())
             .and_then(acacia_binary::Value::as_table);
-        let mut overrides = v1_override_delta(
-            self.nodes[root_index].overrides.as_ref(),
-            &meta.instance_root_id,
-        )?;
+        let mut overrides = v1_override_delta(self.nodes[root_index].overrides.as_ref(), &meta.instance_root_id)?;
         match next_table.get(root_field) {
-            Some(value)
-                if baseline_table.and_then(|table| table.get(root_field)) != Some(value) =>
-            {
+            Some(value) if baseline_table.and_then(|table| table.get(root_field)) != Some(value) => {
                 set_override_owner_field(
                     &mut overrides,
                     &meta.source_node_key,
@@ -275,9 +259,8 @@ impl EditorState {
         if next_effective.refs == meta.source_baseline_refs {
             remove_override_refs(&mut overrides, &meta.source_node_key);
         } else {
-            let refs = acacia_binary::to_value(next_effective.refs.clone()).map_err(|error| {
-                owner.invalid(field, "", format!("serialized-reference override: {error}"))
-            })?;
+            let refs = acacia_binary::to_value(next_effective.refs.clone())
+                .map_err(|error| owner.invalid(field, "", format!("serialized-reference override: {error}")))?;
             set_override_refs(&mut overrides, &meta.source_node_key, refs);
         }
         prune_overrides(&mut overrides);
@@ -301,10 +284,7 @@ impl EditorState {
         Ok(())
     }
 
-    pub(in crate::state) fn sweep_unreachable_references(
-        &self,
-        node: &mut crate::state::Node,
-    ) -> Result<(), String> {
+    pub(in crate::state) fn sweep_unreachable_references(&self, node: &mut crate::state::Node) -> Result<(), String> {
         let mut roots = VecDeque::new();
         for component in node.components.keys() {
             if component == DISABLED_COMPONENT_KEY {
@@ -318,21 +298,14 @@ impl EditorState {
                     "component {component:?} has no descriptor; reference reachability is unknown"
                 ));
             };
-            if !descriptor
-                .fields
-                .iter()
-                .any(|field| field.ty.contains_reference())
-            {
+            if !descriptor.fields.iter().any(|field| field.ty.contains_reference()) {
                 continue;
             }
             let roles = self
                 .component_reference_roles(node, component)
                 .map_err(|error| error.to_string())?;
             for role in roles {
-                self.validate_editor_reference_role(
-                    ReferenceFieldOwner::Component(component),
-                    &role,
-                )?;
+                self.validate_editor_reference_role(ReferenceFieldOwner::Component(component), &role)?;
                 enqueue_editor_reference_root(node, &role, &mut roots)?;
             }
         }
@@ -380,20 +353,17 @@ impl EditorState {
                 .ok_or_else(|| format!("serialized-reference root targets missing RID {rid}"))?;
             let payload = ReferencePayload::new(entry.fixed().to_vec(), entry.dynamic().clone());
             let roles = schema
-                .owner_payload_reference_roles(
-                    SerializedTypeOwnerKind::Reference,
-                    entry.type_id(),
-                    &payload,
-                )
+                .owner_payload_reference_roles(SerializedTypeOwnerKind::Reference, entry.type_id(), &payload)
                 .map_err(|error| error.to_string())?;
             for role in roles {
                 let target = role.target().get();
                 if target == 0 {
                     continue;
                 }
-                let target_entry = node.refs.get(target).ok_or_else(|| {
-                    format!("serialized-reference RID {rid} targets missing RID {target}")
-                })?;
+                let target_entry = node
+                    .refs
+                    .get(target)
+                    .ok_or_else(|| format!("serialized-reference RID {rid} targets missing RID {target}"))?;
                 if !role.contract().accepts(target_entry.type_id()) {
                     return Err(format!(
                         "serialized-reference RID {rid} targets RID {target} with disallowed type ID {}",
@@ -422,12 +392,8 @@ impl EditorState {
         owner: ReferenceFieldOwner<'_>,
         role: &EditorReferenceRole,
     ) -> Result<(), String> {
-        let segments = parse_field_path(&role.path).ok_or_else(|| {
-            format!(
-                "authoritative reference role has malformed path {:?}",
-                role.path
-            )
-        })?;
+        let segments = parse_field_path(&role.path)
+            .ok_or_else(|| format!("authoritative reference role has malformed path {:?}", role.path))?;
         let root_type = self
             .reference_root_type(owner, &role.path, &segments)
             .map_err(|error| error.to_string())?;
@@ -452,9 +418,7 @@ impl EditorState {
             .map(|implementer| (implementer.type_id, implementer.full_name.as_str()))
             .collect::<Vec<_>>();
         authoritative_implementers.sort_unstable();
-        if descriptor.declared_type != role.declared_type
-            || descriptor_implementers != authoritative_implementers
-        {
+        if descriptor.declared_type != role.declared_type || descriptor_implementers != authoritative_implementers {
             return Err(format!(
                 "descriptor reference contract {} does not match authoritative field-map contract {}",
                 descriptor.declared_type, role.declared_type

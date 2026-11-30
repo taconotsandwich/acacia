@@ -22,10 +22,10 @@ use super::{
     node_capabilities::{PackedNodeCapabilities, node_reference_cargo_feature},
     release_profile::{apply_runtime_build_config, cargo_uses_host_default_layout},
     runtime::{
-        build_features_cargo_features, dynamic_plugin_cargo_features,
-        graphics_backend_cargo_feature, remove_runtime_build_receipt,
-        runtime_cargo_features_for_build, runtime_cargo_subcommand, runtime_cargo_target_args,
-        runtime_uses_host_target, snapshot_host_runtime_artifact, write_runtime_build_receipt,
+        build_features_cargo_features, dynamic_plugin_cargo_features, graphics_backend_cargo_feature,
+        remove_runtime_build_receipt, runtime_cargo_features_for_build, runtime_cargo_subcommand,
+        runtime_cargo_target_args, runtime_uses_host_target, snapshot_host_runtime_artifact,
+        write_runtime_build_receipt,
     },
     runtime_toolchain::configure_runtime_build_env,
     workspace_root,
@@ -106,8 +106,7 @@ pub(super) fn compile_embedded_host_runtime(
     );
 
     let host_dir = ctx.build_dir.join("runtime-host");
-    let mut features =
-        runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
+    let mut features = runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
     if !plugins.is_empty() {
         features.push("native-plugin-embedded".to_string());
     }
@@ -127,9 +126,7 @@ pub(super) fn compile_embedded_host_runtime(
         ctx.profile,
         ctx.target,
     ));
-    features.extend(
-        graphics_backend_cargo_feature(ctx.target, ctx.manifest.project.kind).map(str::to_string),
-    );
+    features.extend(graphics_backend_cargo_feature(ctx.target, ctx.manifest.project.kind).map(str::to_string));
     if ctx.uses_audio_worklet() {
         features.push("audio-web-worklet".to_string());
     }
@@ -145,8 +142,7 @@ pub(super) fn compile_embedded_host_runtime(
         plugins,
         &host_dir,
         &features,
-        &acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir)
-            .map_err(CliError::Other)?,
+        &acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir).map_err(CliError::Other)?,
         ctx.is_server(),
         ctx.target,
     )?;
@@ -166,17 +162,11 @@ pub(super) fn compile_embedded_host_runtime(
         ctx.profile,
         &ctx.manifest.build.release,
     );
-    let host_target_dir =
-        super::runtime_cache::engine_source_cache(&host_dir.join("target"), &workspace_root())?;
+    let host_target_dir = super::runtime_cache::engine_source_cache(&host_dir.join("target"), &workspace_root())?;
     let EmbeddedHostCargoLayout {
         cargo_artifact_dir,
         target_args: _,
-    } = embedded_host_cargo_layout(
-        &host_target_dir,
-        target_triple,
-        profile_dir,
-        uses_host_default_layout,
-    );
+    } = embedded_host_cargo_layout(&host_target_dir, target_triple, profile_dir, uses_host_default_layout);
 
     remove_runtime_build_receipt(&ctx.build_dir)?;
 
@@ -267,14 +257,7 @@ fn generate_embedded_host_crate(
     let acacia_runtime_dir = workspace_root().join("crates").join("acacia-runtime");
     std::fs::write(
         host_dir.join("Cargo.toml"),
-        render_host_cargo_toml(
-            &acacia_runtime_dir,
-            plugins,
-            features,
-            profiles,
-            server,
-            target,
-        ),
+        render_host_cargo_toml(&acacia_runtime_dir, plugins, features, profiles, server, target),
     )?;
     std::fs::write(
         src_dir.join(entry::source_name(target)),
@@ -315,17 +298,11 @@ fn render_host_cargo_toml(
         .map(|(index, plugin)| {
             let mut dependency = plugin
                 .features
-                .selected(
-                    server && plugin.server_feature,
-                    tests && plugin.tests_feature,
-                )
+                .selected(server && plugin.server_feature, tests && plugin.tests_feature)
                 .dependency_fields();
             dependency.insert("path".into(), plugin.crate_dir.display().to_string().into());
             dependency.insert("package".into(), plugin.package_name.clone().into());
-            format!(
-                "project_plugin_{index} = {}\n",
-                toml::Value::Table(dependency)
-            )
+            format!("project_plugin_{index} = {}\n", toml::Value::Table(dependency))
         })
         .collect::<String>();
     format!(
@@ -513,8 +490,7 @@ fn host_command(
 ) -> Result<std::process::Command, CliError> {
     let target_triple = ctx.rust_target();
     let mut command = std::process::Command::new("cargo");
-    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)
-        .map_err(CliError::Other)?;
+    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity).map_err(CliError::Other)?;
     command
         .arg(runtime_cargo_subcommand(ctx.target)?)
         .arg("--locked")
@@ -551,8 +527,7 @@ fn host_command(
         super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
     }
 
-    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
-        .map_err(CliError::Other)?;
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root).map_err(CliError::Other)?;
     Ok(command)
 }
 

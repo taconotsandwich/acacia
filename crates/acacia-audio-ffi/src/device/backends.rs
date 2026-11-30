@@ -9,10 +9,7 @@ use acacia_scripting_core::error_buffer::report;
 /// `out` must be null or point to `capacity` writable entries.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_backends_list(
-    out: *mut FfiAudioBackendInfo,
-    capacity: u32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_backends_list(out: *mut FfiAudioBackendInfo, capacity: u32) -> i32 {
     let count = acacia_audio_mixer::backend::AudioBackend::ALL.len();
     // SAFETY: the caller passes `out` as null or writable for `capacity`
     // entries, as this export's contract states.

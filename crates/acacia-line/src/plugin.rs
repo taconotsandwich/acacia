@@ -6,8 +6,7 @@ use crate::gpu::{LineRenderTarget, prepare_line_gpu_resources};
 use crate::line_renderer::{LineRendererData, line_renderer_rebuild_meshes};
 use crate::render_feature::ensure_line_render_feature;
 use crate::trail_renderer::{
-    TrailRendererData, trail_renderer_clear_deactivated, trail_renderer_rebuild_meshes,
-    trail_renderer_update,
+    TrailRendererData, trail_renderer_clear_deactivated, trail_renderer_rebuild_meshes, trail_renderer_update,
 };
 
 /// Plugin that registers line and trail components, mesh preparation, and the
@@ -16,10 +15,8 @@ pub struct LinePlugin;
 
 impl Plugin for LinePlugin {
     fn build(&self, app: &mut acacia_app::App) {
-        app.world
-            .register_component::<LineRendererData>("LineRenderer3D");
-        app.world
-            .register_component::<TrailRendererData>("TrailRenderer3D");
+        app.world.register_component::<LineRendererData>("LineRenderer3D");
+        app.world.register_component::<TrailRendererData>("TrailRenderer3D");
         app.add_resource(LineDrawLists::new());
         if app.world.get_resource::<LineRenderTarget>().is_none() {
             app.add_resource(LineRenderTarget::default());
@@ -34,11 +31,8 @@ impl Plugin for LinePlugin {
             "TrailRendererClearDeactivated",
             trail_renderer_clear_deactivated,
         );
-        app.schedule.add_system_to_set(
-            Phase::PreRender,
-            "TrailRendererUpdate",
-            trail_renderer_update,
-        );
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "TrailRendererUpdate", trail_renderer_update);
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "TrailRendererRebuildMeshes",
@@ -54,16 +48,10 @@ impl Plugin for LinePlugin {
             "LineRendererRebuildMeshes",
             "LineRendererCollectDraws",
         );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "TrailRendererClearDeactivated",
-            "TrailRendererUpdate",
-        );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "TrailRendererUpdate",
-            "TrailRendererRebuildMeshes",
-        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, "TrailRendererClearDeactivated", "TrailRendererUpdate");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "TrailRendererUpdate", "TrailRendererRebuildMeshes");
         app.schedule.configure_set_order(
             Phase::PreRender,
             "TrailRendererRebuildMeshes",

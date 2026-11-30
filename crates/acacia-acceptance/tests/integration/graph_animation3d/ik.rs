@@ -58,13 +58,7 @@ fn leaf_of(app: &App, panel: &str) -> usize {
         .unwrap()
 }
 
-fn find(
-    app: &App,
-    entity: acacia_core::Entity,
-    view: &str,
-    key: &str,
-    local: &str,
-) -> Option<UiElementId> {
+fn find(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> Option<UiElementId> {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     document.collection_item_handle(
@@ -90,15 +84,9 @@ fn issues(app: &App, entity: acacia_core::Entity) -> Vec<String> {
 }
 
 /// A control of the Graph panel's row for the skeleton setting.
-fn skeleton_row(
-    app: &App,
-    entity: acacia_core::Entity,
-    thread: &SessionThread,
-    local: &str,
-) -> UiElementId {
+fn skeleton_row(app: &App, entity: acacia_core::Entity, thread: &SessionThread, local: &str) -> UiElementId {
     let key = property_key(document(thread).id, Keys::PROPERTY_SKELETON);
-    find(app, entity, "graph-settings", &key, local)
-        .unwrap_or_else(|| panic!("no {local} in the settings row"))
+    find(app, entity, "graph-settings", &key, local).unwrap_or_else(|| panic!("no {local} in the settings row"))
 }
 
 /// Press `element` and let the pointer go away from it.
@@ -132,11 +120,7 @@ fn the_skeleton_is_chosen_in_the_graphs_settings_beside_the_open_panel() {
     let (row, open) = (rect(&app, entity, row), rect(&app, entity, open));
     assert!(row[1] + row[3] <= open[1], "{row:?} {open:?}");
     let needs = "Choose the skeleton in this graph's settings.".to_owned();
-    assert!(
-        issues(&app, entity).contains(&needs),
-        "{:?}",
-        issues(&app, entity)
-    );
+    assert!(issues(&app, entity).contains(&needs), "{:?}", issues(&app, entity));
     let reference = skeleton_row(&app, entity, &thread, "graph-property-reference");
     assert_eq!(text_of(&app, entity, reference), "None");
 
@@ -158,11 +142,7 @@ fn the_skeleton_is_chosen_in_the_graphs_settings_beside_the_open_panel() {
     assert_eq!(view(&thread).skeleton.unwrap().to_string(), skeleton);
     let reference = skeleton_row(&app, entity, &thread, "graph-property-reference");
     assert!(text_of(&app, entity, reference).contains("rig"));
-    assert!(
-        !issues(&app, entity)
-            .iter()
-            .any(|issue| issue.contains("skeleton"))
-    );
+    assert!(!issues(&app, entity).iter().any(|issue| issue.contains("skeleton")));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

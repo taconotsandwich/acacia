@@ -224,16 +224,13 @@ fn element_placement(
         return None;
     }
     let taffy_node = view.nodes[node as usize].taffy_node?;
-    let coordinates =
-        absolute_node_coordinates(view, &host.layout_tree, &host.inline_layout, node)?;
+    let coordinates = absolute_node_coordinates(view, &host.layout_tree, &host.inline_layout, node)?;
     let content = content_rect(&host.layout_tree, taffy_node, coordinates.border_box);
     let to_host = Transform::translation(content.x, content.y).then(coordinates.transform);
     let size = [content.width.max(0.0), content.height.max(0.0)];
-    let popup_viewport = to_host
-        .inverse()
-        .map_or([0.0, 0.0, size[0], size[1]], |from_host| {
-            from_host.map_rect(host.popup_viewport())
-        });
+    let popup_viewport = to_host.inverse().map_or([0.0, 0.0, size[0], size[1]], |from_host| {
+        from_host.map_rect(host.popup_viewport())
+    });
     Some(MountPlacement {
         node,
         size,
@@ -245,10 +242,7 @@ fn element_placement(
 
 /// What maps `canvas`'s own space onto its window, in logical window pixels,
 /// or `None` while it is not a rectangle on one.
-fn canvas_to_window(
-    canvas: &MountedUiInstance,
-    frame_context: &UiFrameContext,
-) -> Option<Transform> {
+fn canvas_to_window(canvas: &MountedUiInstance, frame_context: &UiFrameContext) -> Option<Transform> {
     if let Some(mount) = &canvas.mount {
         return mount.placement?.to_window;
     }

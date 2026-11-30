@@ -1,11 +1,9 @@
 use acacia_graph::{
-    EdgeId, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort,
-    GraphSourceDocument, GraphValue, NodeId, PortCapacity, PortDirection, PortId, descriptor,
+    EdgeId, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphSourceDocument, GraphValue,
+    NodeId, PortCapacity, PortDirection, PortId, descriptor,
 };
 use acacia_graph_view::{GraphViewNodeId, decode_graph_view_asset};
-use acacia_shader::{
-    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, shader_graph_domain,
-};
+use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, shader_graph_domain};
 
 use crate::import_support as support;
 
@@ -76,11 +74,7 @@ fn shader_graph_source() -> GraphSourceDocument {
         properties: Default::default(),
         extensions: Default::default(),
     };
-    let mut graph = GraphDocument::new(
-        GraphId::new(),
-        shader_graph_domain(),
-        SHADER_GRAPH_DOMAIN_VERSION,
-    );
+    let mut graph = GraphDocument::new(GraphId::new(), shader_graph_domain(), SHADER_GRAPH_DOMAIN_VERSION);
     graph.nodes = vec![color, output];
     graph.edges = vec![edge];
     GraphSourceDocument::from_graph(graph).expect("valid shader graph source")
@@ -94,12 +88,7 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
     let source_path = asset_dir.join("lit.acaciadata");
     let source = shader_graph_source();
     let graph_id = source.graph().id;
-    let node_ids = source
-        .graph()
-        .nodes
-        .iter()
-        .map(|node| node.id)
-        .collect::<Vec<_>>();
+    let node_ids = source.graph().nodes.iter().map(|node| node.id).collect::<Vec<_>>();
     std::fs::write(&source_path, source.source_bytes()).unwrap();
 
     let service = support::import_service(
@@ -107,15 +96,9 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
         acacia_asset::ImportTarget::default(),
         &["acacia-graph", "acacia-rendering"],
     );
-    let asset_id = service
-        .import_file(&source_path)
-        .expect("Graph imports")
-        .asset_id;
+    let asset_id = service.import_file(&source_path).expect("Graph imports").asset_id;
     let transaction = service.begin().expect("inspect graph import");
-    let entry = transaction
-        .registry()
-        .lookup(asset_id)
-        .expect("registry entry");
+    let entry = transaction.registry().lookup(asset_id).expect("registry entry");
     let wgsl = std::fs::read_to_string(
         transaction
             .output_path(asset_id)
@@ -172,11 +155,7 @@ fn graph_route_remains_reserved_when_graph_package_is_disabled() {
         .import_file(&source_path)
         .expect_err("missing package compiler must be explicit");
 
-    assert!(
-        error
-            .to_string()
-            .contains("no Graph compiler is registered")
-    );
+    assert!(error.to_string().contains("no Graph compiler is registered"));
     assert!(service.begin().unwrap().registry().all_entries().is_empty());
 }
 
@@ -188,19 +167,11 @@ fn graph_route_remains_reserved_when_domain_runtime_package_is_disabled() {
     let source_path = asset_dir.join("lit.acaciadata");
     std::fs::write(&source_path, shader_graph_source().source_bytes()).unwrap();
 
-    let service = support::import_service(
-        project.path(),
-        acacia_asset::ImportTarget::default(),
-        &["acacia-graph"],
-    );
+    let service = support::import_service(project.path(), acacia_asset::ImportTarget::default(), &["acacia-graph"]);
     let error = service
         .import_file(&source_path)
         .expect_err("missing domain runtime compiler must be explicit");
 
-    assert!(
-        error
-            .to_string()
-            .contains("no Graph compiler is registered")
-    );
+    assert!(error.to_string().contains("no Graph compiler is registered"));
     assert!(service.begin().unwrap().registry().all_entries().is_empty());
 }

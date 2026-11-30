@@ -4,9 +4,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::sync::Arc;
 
-use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-};
+use acacia_asset::{AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult};
 use acacia_core::AssetId;
 
 use crate::source::AcaciaDataSource;
@@ -15,10 +13,7 @@ pub const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value-typed-payload-cano
 
 pub const RESERVED_PACKAGE_TYPE_NAMES: &[(&str, &str)] = &[
     ("Graph", "acacia-graph"),
-    (
-        "acacia.animation2d.spriteanimationclip",
-        "acacia-animation2d",
-    ),
+    ("acacia.animation2d.spriteanimationclip", "acacia-animation2d"),
     ("acacia.animation3d.animationclip3d", "acacia-animation3d"),
     ("acacia.animation3d.montage", "acacia-animation3d"),
     ("acacia.animation3d.motiondatabase", "acacia-animation3d"),
@@ -53,10 +48,7 @@ pub trait TypedDataImporter: Send + Sync {
 
     /// The asset references `source` names, each with the field that names
     /// it.
-    fn references(
-        &self,
-        _source: AcaciaDataSource<'_>,
-    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
+    fn references(&self, _source: AcaciaDataSource<'_>) -> Result<Vec<FieldReference>, AssetRegistryError> {
         Ok(Vec::new())
     }
 
@@ -67,11 +59,7 @@ pub trait TypedDataImporter: Send + Sync {
         request: &ImportAnalyzeRequest,
         source: AcaciaDataSource<'_>,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        resolve_references(
-            request,
-            import_analysis(&self.action())?,
-            self.references(source)?,
-        )
+        resolve_references(request, import_analysis(&self.action())?, self.references(source)?)
     }
 
     fn execute(
@@ -114,10 +102,7 @@ impl TypedDataImporters {
 
     /// The analysis of the source of `request`, by the importer of its `type`
     /// header; a type with none analyzes as generic typed data.
-    pub fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    pub fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let text = fs::read_to_string(request.source_path())?;
         let source = AcaciaDataSource::parse(request.source_path(), &text)?;
         let type_name = source.type_name()?;
@@ -129,10 +114,7 @@ impl TypedDataImporters {
 
     /// Import the source of `request` with the importer of its `type` header;
     /// a type with none bakes as generic typed data.
-    pub fn execute(
-        &self,
-        request: &ImportExecuteRequest,
-    ) -> Result<ImportResult, AssetRegistryError> {
+    pub fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let text = fs::read_to_string(request.source_path())?;
         let source = AcaciaDataSource::parse(request.source_path(), &text)?;
         let type_name = source.type_name()?;
@@ -209,10 +191,7 @@ pub fn resolve_references(
             format!("'{}' names no asset in the project", unresolved.reference),
         ));
     }
-    Ok(analysis.with_resolved_asset_references(
-        request,
-        references.into_iter().map(|field| field.reference),
-    )?)
+    Ok(analysis.with_resolved_asset_references(request, references.into_iter().map(|field| field.reference))?)
 }
 
 /// The asset `reference`, named by the source field `field`, as analysis
@@ -222,10 +201,7 @@ pub fn resolved_reference(
     field: &str,
     reference: &str,
 ) -> Result<AssetId, AssetRegistryError> {
-    request.resolve_asset_reference(reference).ok_or_else(|| {
-        field_error(
-            field,
-            format!("'{reference}' was not resolved during analysis"),
-        )
-    })
+    request
+        .resolve_asset_reference(reference)
+        .ok_or_else(|| field_error(field, format!("'{reference}' was not resolved during analysis")))
 }

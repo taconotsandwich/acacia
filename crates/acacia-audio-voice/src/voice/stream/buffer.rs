@@ -10,12 +10,8 @@ use std::sync::atomic::AtomicU32;
 /// wait, or make syscalls. Resizing preserves the fixed resampler scratch space.
 /// The off-thread owner keeps the producer alive until the voice has finished,
 /// so that owner also performs the allocation's final reclamation.
-pub fn streaming_voice(
-    sample_rate: u32,
-    channels: u16,
-) -> Option<(StreamingVoiceProducer, StreamingVoiceConsumer)> {
-    let (producer, consumer) =
-        streaming_voice_with_latency(sample_rate, channels, STREAMING_VOICE_LATENCY_MS)?;
+pub fn streaming_voice(sample_rate: u32, channels: u16) -> Option<(StreamingVoiceProducer, StreamingVoiceConsumer)> {
+    let (producer, consumer) = streaming_voice_with_latency(sample_rate, channels, STREAMING_VOICE_LATENCY_MS)?;
     producer.prime();
     Some((producer, consumer))
 }
@@ -44,16 +40,8 @@ pub fn streaming_voice_with_drift(
         .and_then(|frames| frames.checked_add(999))
         .ok_or_else(storage_error)?
         / 1_000;
-    let capacity_frames =
-        usize::try_from(capacity_frames_u64.max(1)).map_err(|_| storage_error())?;
-    streaming_voice_with_capacity(
-        sample_rate,
-        channels,
-        capacity_frames,
-        capacity_frames,
-        drift,
-        memory,
-    )
+    let capacity_frames = usize::try_from(capacity_frames_u64.max(1)).map_err(|_| storage_error())?;
+    streaming_voice_with_capacity(sample_rate, channels, capacity_frames, capacity_frames, drift, memory)
 }
 
 /// PCM storage for one ring capacity.
@@ -128,9 +116,7 @@ pub fn streaming_voice_with_capacity(
         .ok_or_else(storage_error)?;
     let ring_bytes = sample_bytes(capacity_samples)?;
     let decoded_bytes = sample_bytes(decoded_samples)?;
-    let bytes = ring_bytes
-        .checked_add(decoded_bytes)
-        .ok_or_else(storage_error)?;
+    let bytes = ring_bytes.checked_add(decoded_bytes).ok_or_else(storage_error)?;
     let mut reservation = memory
         .map(|memory| memory.reserve(acacia_audio_core::AudioMemoryCategory::Streams, bytes))
         .transpose()?;
@@ -140,21 +126,14 @@ pub fn streaming_voice_with_capacity(
             capacity_frames,
             channels,
             0,
-            reservation
-                .as_mut()
-                .map(|reservation| reservation.split(ring_bytes)),
+            reservation.as_mut().map(|reservation| reservation.split(ring_bytes)),
         )
         .ok_or_else(storage_error)?,
     );
     let decoded = allocate(decoded_samples, || 0.0).ok_or_else(storage_error)?;
 
     let ring = Arc::new(StreamingVoiceRing {
-        drift: drift.map(|options| {
-            DriftMeter::new(
-                options,
-                capacity_frames.div_ceil(4).min(u32::MAX as usize) as u32,
-            )
-        }),
+        drift: drift.map(|options| DriftMeter::new(options, capacity_frames.div_ceil(4).min(u32::MAX as usize) as u32)),
         pending_buffer: Mailbox::default(),
         retired_buffer: Mailbox::default(),
         _decoded_reservation: reservation,
@@ -209,10 +188,7 @@ impl StreamingVoiceProducer {
     }
 
     pub(crate) fn prebuffer_frames(&self) -> usize {
-        acacia_audio_codec::stream::buffers::threshold_frames(
-            self.buffer.capacity_frames,
-            self.prebuffer_percent,
-        )
+        acacia_audio_codec::stream::buffers::threshold_frames(self.buffer.capacity_frames, self.prebuffer_percent)
     }
 }
 

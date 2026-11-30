@@ -98,11 +98,7 @@ fn a_write_keeps_the_first_capped_particles() {
     assert_eq!(xs, (0..10).map(|i| i as f32).collect::<Vec<_>>());
 
     emitter.max_particles = 3;
-    assert_eq!(
-        emitter.write_particles(&particles),
-        3,
-        "the system's own cap wins"
-    );
+    assert_eq!(emitter.write_particles(&particles), 3, "the system's own cap wins");
 }
 
 #[test]

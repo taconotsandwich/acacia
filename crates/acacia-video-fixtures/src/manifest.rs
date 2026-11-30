@@ -61,12 +61,7 @@ pub(super) fn write_manifest(
     let runtime_count = generated.fixtures.len() + preserved.fixtures.len();
     for (index, fixture) in generated.fixtures.iter().enumerate() {
         write_fixture(&mut json, fixture, &codec_version, &format_version)?;
-        writeln!(
-            json,
-            "    }}{}",
-            if index + 1 == runtime_count { "" } else { "," }
-        )
-        .expect("write to String");
+        writeln!(json, "    }}{}", if index + 1 == runtime_count { "" } else { "," }).expect("write to String");
     }
     for (offset, fixture) in preserved.fixtures.iter().enumerate() {
         write_preserved_entry(
@@ -86,8 +81,7 @@ pub(super) fn write_manifest(
     write_on_demand(&mut json, profile_set)?;
     write_absent(&mut json, &generated.absent, &author_media.absent);
     writeln!(json, "}}").expect("write to String");
-    fs::write(output.join(MANIFEST_FILE), json)
-        .map_err(|error| format!("write fixture manifest: {error}"))
+    fs::write(output.join(MANIFEST_FILE), json).map_err(|error| format!("write fixture manifest: {error}"))
 }
 
 fn write_author_media(
@@ -101,8 +95,7 @@ fn write_author_media(
     let total = fixtures.len() + preserved.len();
     for (index, fixture) in fixtures.iter().enumerate() {
         write_author_fixture(json, fixture, codec_version, format_version)?;
-        writeln!(json, "    }}{}", if index + 1 == total { "" } else { "," })
-            .expect("write to String");
+        writeln!(json, "    }}{}", if index + 1 == total { "" } else { "," }).expect("write to String");
     }
     for (offset, fixture) in preserved.iter().enumerate() {
         write_preserved_entry(json, fixture, fixtures.len() + offset + 1 < total)?;
@@ -120,12 +113,7 @@ fn write_author_fixture(
     let spec = &fixture.spec;
     writeln!(json, "    {{").expect("write to String");
     writeln!(json, "      \"file\": {},", quoted(spec.file)).expect("write to String");
-    writeln!(
-        json,
-        "      \"sha256\": {},",
-        quoted(&sha256(&fixture.path)?)
-    )
-    .expect("write to String");
+    writeln!(json, "      \"sha256\": {},", quoted(&sha256(&fixture.path)?)).expect("write to String");
     writeln!(json, "      \"purpose\": {},", quoted(spec.purpose)).expect("write to String");
     writeln!(
         json,
@@ -135,8 +123,7 @@ fn write_author_fixture(
     .expect("write to String");
     writeln!(json, "      \"libraries\": {{").expect("write to String");
     writeln!(json, "        \"libavcodec\": {},", quoted(codec_version)).expect("write to String");
-    writeln!(json, "        \"libavformat\": {},", quoted(format_version))
-        .expect("write to String");
+    writeln!(json, "        \"libavformat\": {},", quoted(format_version)).expect("write to String");
     writeln!(
         json,
         "        \"ffmpeg_executable\": {}",
@@ -156,12 +143,7 @@ fn write_author_fixture(
         )
     )
     .expect("write to String");
-    writeln!(
-        json,
-        "        \"container\": {},",
-        quoted(spec.kind.container())
-    )
-    .expect("write to String");
+    writeln!(json, "        \"container\": {},", quoted(spec.kind.container())).expect("write to String");
     write_optional_string(json, "video_codec", spec.kind.video_codec(), true);
     write_optional_string(json, "audio_codec", spec.kind.audio_codec(), true);
     write_optional_string(
@@ -196,12 +178,7 @@ fn write_fixture(
     let spec = &fixture.spec;
     writeln!(json, "    {{").expect("write to String");
     writeln!(json, "      \"file\": {},", quoted(spec.file)).expect("write to String");
-    writeln!(
-        json,
-        "      \"sha256\": {},",
-        quoted(&sha256(&fixture.path)?)
-    )
-    .expect("write to String");
+    writeln!(json, "      \"sha256\": {},", quoted(&sha256(&fixture.path)?)).expect("write to String");
     write_reference(json, fixture)?;
     writeln!(json, "      \"purpose\": {},", quoted(spec.purpose)).expect("write to String");
     writeln!(json, "      \"libraries\": {{").expect("write to String");
@@ -210,12 +187,7 @@ fn write_fixture(
     writeln!(json, "      }},").expect("write to String");
     writeln!(json, "      \"parameters\": {{").expect("write to String");
     writeln!(json, "        \"container\": \"WebM\",").expect("write to String");
-    writeln!(
-        json,
-        "        \"container_live_mode\": {},",
-        spec.container_live_mode
-    )
-    .expect("write to String");
+    writeln!(json, "        \"container_live_mode\": {},", spec.container_live_mode).expect("write to String");
     writeln!(json, "        \"video_codec\": \"AV1\",").expect("write to String");
     writeln!(
         json,
@@ -224,12 +196,7 @@ fn write_fixture(
     )
     .expect("write to String");
     writeln!(json, "        \"video_encoder_controls\": {{").expect("write to String");
-    writeln!(
-        json,
-        "          \"preset\": {},",
-        fixture.video_controls.preset
-    )
-    .expect("write to String");
+    writeln!(json, "          \"preset\": {},", fixture.video_controls.preset).expect("write to String");
     writeln!(json, "          \"crf\": {},", fixture.video_controls.crf).expect("write to String");
     writeln!(
         json,
@@ -244,12 +211,7 @@ fn write_fixture(
         spec.video.width, spec.video.height
     )
     .expect("write to String");
-    writeln!(
-        json,
-        "        \"frame_count\": {},",
-        spec.video.frames.len()
-    )
-    .expect("write to String");
+    writeln!(json, "        \"frame_count\": {},", spec.video.frames.len()).expect("write to String");
     write_timings(json, spec);
     writeln!(json, "        \"gop_frames\": {},", spec.video.gop).expect("write to String");
     writeln!(
@@ -285,12 +247,7 @@ fn write_fixture(
         quoted(&spec.video.primaries.to_string())
     )
     .expect("write to String");
-    writeln!(
-        json,
-        "        \"bit_depth\": {},",
-        spec.video.bit_depth.bits()
-    )
-    .expect("write to String");
+    writeln!(json, "        \"bit_depth\": {},", spec.video.bit_depth.bits()).expect("write to String");
     write_dynamic_resize(json, spec);
     write_audio(json, fixture);
     writeln!(
@@ -324,32 +281,17 @@ fn write_reference(json: &mut String, fixture: &GeneratedFixture) -> Result<(), 
     match &fixture.reference {
         Some(reference) => {
             writeln!(json, "      \"reference\": {{").expect("write to String");
-            writeln!(json, "        \"file\": {},", quoted(&reference.file))
-                .expect("write to String");
-            writeln!(
-                json,
-                "        \"sha256\": {},",
-                quoted(&sha256(&reference.path)?)
-            )
-            .expect("write to String");
-            writeln!(
-                json,
-                "        \"compression\": {},",
-                quoted(REFERENCE_COMPRESSION)
-            )
-            .expect("write to String");
-            writeln!(json, "        \"backend\": {}", quoted(RAV1D_BACKEND_NAME))
-                .expect("write to String");
+            writeln!(json, "        \"file\": {},", quoted(&reference.file)).expect("write to String");
+            writeln!(json, "        \"sha256\": {},", quoted(&sha256(&reference.path)?)).expect("write to String");
+            writeln!(json, "        \"compression\": {},", quoted(REFERENCE_COMPRESSION)).expect("write to String");
+            writeln!(json, "        \"backend\": {}", quoted(RAV1D_BACKEND_NAME)).expect("write to String");
             writeln!(json, "      }},").expect("write to String");
         }
         None if !fixture.spec.has_decoded_reference() => {
             writeln!(json, "      \"reference\": null,").expect("write to String");
         }
         None => {
-            return Err(format!(
-                "{} is decodable but has no rav1d reference",
-                fixture.spec.file
-            ));
+            return Err(format!("{} is decodable but has no rav1d reference", fixture.spec.file));
         }
     }
     Ok(())
@@ -357,24 +299,14 @@ fn write_reference(json: &mut String, fixture: &GeneratedFixture) -> Result<(), 
 
 fn write_timings(json: &mut String, spec: &FixtureSpec) {
     let timestamps: Vec<i64> = spec.video.frames.iter().map(|frame| frame.pts_ms).collect();
-    let durations: Vec<i64> = spec
-        .video
-        .frames
-        .iter()
-        .map(|frame| frame.duration_ms)
-        .collect();
+    let durations: Vec<i64> = spec.video.frames.iter().map(|frame| frame.duration_ms).collect();
     writeln!(
         json,
         "        \"presentation_timestamps_ms\": {},",
         number_array(&timestamps)
     )
     .expect("write to String");
-    writeln!(
-        json,
-        "        \"frame_durations_ms\": {},",
-        number_array(&durations)
-    )
-    .expect("write to String");
+    writeln!(json, "        \"frame_durations_ms\": {},", number_array(&durations)).expect("write to String");
 }
 
 fn write_dynamic_resize(json: &mut String, spec: &FixtureSpec) {
@@ -383,8 +315,7 @@ fn write_dynamic_resize(json: &mut String, spec: &FixtureSpec) {
             let output_width = spec.video.width * 8 / u32::from(resize.denominator);
             let output_height = spec.video.height * 8 / u32::from(resize.denominator);
             writeln!(json, "        \"dynamic_resize\": {{").expect("write to String");
-            writeln!(json, "          \"event_frame\": {},", resize.event_frame)
-                .expect("write to String");
+            writeln!(json, "          \"event_frame\": {},", resize.event_frame).expect("write to String");
             writeln!(
                 json,
                 "          \"coded_dimensions_after_event\": [{output_width}, {output_height}]"
@@ -412,47 +343,20 @@ fn write_audio(json: &mut String, fixture: &GeneratedFixture) {
                 )
             )
             .expect("write to String");
-            writeln!(json, "        \"audio_start_ms\": {},", audio.start_ms)
-                .expect("write to String");
-            writeln!(
-                json,
-                "        \"audio_duration_ms\": {},",
-                audio.duration_ms
-            )
-            .expect("write to String");
-            writeln!(json, "        \"audio_channels\": {},", audio.channels)
-                .expect("write to String");
+            writeln!(json, "        \"audio_start_ms\": {},", audio.start_ms).expect("write to String");
+            writeln!(json, "        \"audio_duration_ms\": {},", audio.duration_ms).expect("write to String");
+            writeln!(json, "        \"audio_channels\": {},", audio.channels).expect("write to String");
             let controls = fixture
                 .audio_controls
                 .as_ref()
                 .expect("audio spec has encoder controls");
             writeln!(json, "        \"audio_encoder_controls\": {{").expect("write to String");
-            writeln!(
-                json,
-                "          \"sample_rate_hz\": {},",
-                controls.sample_rate_hz
-            )
-            .expect("write to String");
-            writeln!(json, "          \"bitrate_bps\": {},", controls.bitrate_bps)
+            writeln!(json, "          \"sample_rate_hz\": {},", controls.sample_rate_hz).expect("write to String");
+            writeln!(json, "          \"bitrate_bps\": {},", controls.bitrate_bps).expect("write to String");
+            writeln!(json, "          \"mapping_family\": {},", controls.mapping_family).expect("write to String");
+            writeln!(json, "          \"sample_format\": {},", quoted(controls.sample_format))
                 .expect("write to String");
-            writeln!(
-                json,
-                "          \"mapping_family\": {},",
-                controls.mapping_family
-            )
-            .expect("write to String");
-            writeln!(
-                json,
-                "          \"sample_format\": {},",
-                quoted(controls.sample_format)
-            )
-            .expect("write to String");
-            writeln!(
-                json,
-                "          \"frame_samples\": {}",
-                controls.frame_samples
-            )
-            .expect("write to String");
+            writeln!(json, "          \"frame_samples\": {}", controls.frame_samples).expect("write to String");
             writeln!(json, "        }},").expect("write to String");
         }
         None => {
@@ -466,19 +370,14 @@ fn write_audio(json: &mut String, fixture: &GeneratedFixture) {
     }
 }
 
-fn write_absent(
-    json: &mut String,
-    absent: &[AbsentFixture],
-    absent_author_media: &[AbsentAuthorFixture],
-) {
+fn write_absent(json: &mut String, absent: &[AbsentFixture], absent_author_media: &[AbsentAuthorFixture]) {
     writeln!(json, "  \"absent_fixtures\": [").expect("write to String");
     let total = absent.len() + absent_author_media.len();
     let mut index = 0;
     for fixture in absent {
         writeln!(json, "    {{").expect("write to String");
         writeln!(json, "      \"file\": {},", quoted(fixture.spec.file)).expect("write to String");
-        writeln!(json, "      \"purpose\": {},", quoted(fixture.spec.purpose))
-            .expect("write to String");
+        writeln!(json, "      \"purpose\": {},", quoted(fixture.spec.purpose)).expect("write to String");
         writeln!(json, "      \"collection\": \"runtime matrix\",").expect("write to String");
         writeln!(json, "      \"reason\": {}", quoted(&fixture.reason)).expect("write to String");
         index += 1;
@@ -487,8 +386,7 @@ fn write_absent(
     for fixture in absent_author_media {
         writeln!(json, "    {{").expect("write to String");
         writeln!(json, "      \"file\": {},", quoted(fixture.spec.file)).expect("write to String");
-        writeln!(json, "      \"purpose\": {},", quoted(fixture.spec.purpose))
-            .expect("write to String");
+        writeln!(json, "      \"purpose\": {},", quoted(fixture.spec.purpose)).expect("write to String");
         writeln!(json, "      \"collection\": \"author media\",").expect("write to String");
         writeln!(json, "      \"reason\": {}", quoted(&fixture.reason)).expect("write to String");
         index += 1;
@@ -504,8 +402,7 @@ fn write_on_demand(json: &mut String, profile_set: ProfileSet) -> Result<(), Str
         for (index, spec) in specs.iter().enumerate() {
             writeln!(json, "    {{").expect("write to String");
             writeln!(json, "      \"file\": {},", quoted(spec.file)).expect("write to String");
-            writeln!(json, "      \"purpose\": {},", quoted(spec.purpose))
-                .expect("write to String");
+            writeln!(json, "      \"purpose\": {},", quoted(spec.purpose)).expect("write to String");
             writeln!(
                 json,
                 "      \"coded_dimensions\": [{}, {}],",
@@ -518,12 +415,7 @@ fn write_on_demand(json: &mut String, profile_set: ProfileSet) -> Result<(), Str
                 quoted("cargo run --locked -p acacia-video-fixtures -- --large --output <target-directory>")
             )
             .expect("write to String");
-            writeln!(
-                json,
-                "    }}{}",
-                if index + 1 == specs.len() { "" } else { "," }
-            )
-            .expect("write to String");
+            writeln!(json, "    }}{}", if index + 1 == specs.len() { "" } else { "," }).expect("write to String");
         }
     }
     writeln!(json, "  ],").expect("write to String");
@@ -555,11 +447,7 @@ fn write_optional_string(json: &mut String, name: &str, value: Option<&str>, com
 }
 
 fn number_array(values: &[i64]) -> String {
-    let values = values
-        .iter()
-        .map(i64::to_string)
-        .collect::<Vec<_>>()
-        .join(", ");
+    let values = values.iter().map(i64::to_string).collect::<Vec<_>>().join(", ");
     format!("[{values}]")
 }
 
@@ -593,16 +481,10 @@ fn quoted(value: &str) -> String {
 }
 
 fn sha256(path: &Path) -> Result<String, String> {
-    let bytes =
-        fs::read(path).map_err(|error| format!("read {} for sha256: {error}", path.display()))?;
+    let bytes = fs::read(path).map_err(|error| format!("read {} for sha256: {error}", path.display()))?;
     Ok(sha256::digest_hex(&bytes))
 }
 
 fn version_string(version: u32) -> String {
-    format!(
-        "{}.{}.{}",
-        version >> 16,
-        (version >> 8) & 0xff,
-        version & 0xff
-    )
+    format!("{}.{}.{}", version >> 16, (version >> 8) & 0xff, version & 0xff)
 }

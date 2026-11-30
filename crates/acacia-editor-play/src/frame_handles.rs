@@ -65,15 +65,11 @@ impl SharedFrameSlots {
 
 /// The editor's end, which sends each ring generation's slot memories.
 #[derive(Debug)]
-pub struct FrameHandleSender(
-    #[cfg(any(target_os = "linux", target_os = "macos"))] platform::Sender,
-);
+pub struct FrameHandleSender(#[cfg(any(target_os = "linux", target_os = "macos"))] platform::Sender);
 
 /// The child's end, which takes the slot memories of a ring generation.
 #[derive(Debug)]
-pub struct FrameHandleReceiver(
-    #[cfg(any(target_os = "linux", target_os = "macos"))] platform::Receiver,
-);
+pub struct FrameHandleReceiver(#[cfg(any(target_os = "linux", target_os = "macos"))] platform::Receiver);
 
 impl FrameHandleSender {
     /// Prepares `command` to start a child that can take frame handles and
@@ -140,22 +136,13 @@ impl FrameHandleReceiver {
 
     /// Takes the slots sent for `descriptor`, dropping those of older
     /// generations, and waits at most `timeout` for them.
-    pub fn receive(
-        &mut self,
-        descriptor: FrameDescriptor,
-        timeout: Duration,
-    ) -> io::Result<SharedFrameSlots> {
-        descriptor
-            .validate()
-            .map_err(|error| invalid(error.to_string()))?;
+    pub fn receive(&mut self, descriptor: FrameDescriptor, timeout: Duration) -> io::Result<SharedFrameSlots> {
+        descriptor.validate().map_err(|error| invalid(error.to_string()))?;
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         return self
             .0
             .receive(descriptor, timeout)
-            .map(|memories| SharedFrameSlots {
-                descriptor,
-                memories,
-            });
+            .map(|memories| SharedFrameSlots { descriptor, memories });
         #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         {
             let _ = (descriptor, timeout);
@@ -167,17 +154,15 @@ impl FrameHandleReceiver {
 /// A length-prefixed descriptor, the count, then each opaque layout behind
 /// its length. Lengths are little-endian; handles travel beside the payload.
 fn encode(descriptor: FrameDescriptor, memories: &[SharedTextureMemory]) -> io::Result<Vec<u8>> {
-    descriptor
-        .validate()
-        .map_err(|error| invalid(error.to_string()))?;
+    descriptor.validate().map_err(|error| invalid(error.to_string()))?;
     let descriptor = serde_json::to_vec(&descriptor).map_err(|error| invalid(error.to_string()))?;
     let mut payload = Vec::new();
     payload.extend_from_slice(&(descriptor.len() as u32).to_le_bytes());
     payload.extend_from_slice(&descriptor);
     payload.extend_from_slice(&(memories.len() as u32).to_le_bytes());
     for memory in memories {
-        let length = u32::try_from(memory.layout.len())
-            .map_err(|_| invalid("a frame slot layout is too long".to_string()))?;
+        let length =
+            u32::try_from(memory.layout.len()).map_err(|_| invalid("a frame slot layout is too long".to_string()))?;
         payload.extend_from_slice(&length.to_le_bytes());
         payload.extend_from_slice(&memory.layout);
     }
@@ -200,11 +185,8 @@ fn decode(payload: &[u8]) -> io::Result<(FrameDescriptor, Vec<Vec<u8>>)> {
         return Err(short());
     }
     let (descriptor, rest) = rest.split_at(length);
-    let descriptor: FrameDescriptor =
-        serde_json::from_slice(descriptor).map_err(|error| invalid(error.to_string()))?;
-    descriptor
-        .validate()
-        .map_err(|error| invalid(error.to_string()))?;
+    let descriptor: FrameDescriptor = serde_json::from_slice(descriptor).map_err(|error| invalid(error.to_string()))?;
+    descriptor.validate().map_err(|error| invalid(error.to_string()))?;
     let (count, mut rest) = rest.split_first_chunk::<4>().ok_or_else(short)?;
     let count = u32::from_le_bytes(*count) as usize;
     if count > MAX_MEMORIES {

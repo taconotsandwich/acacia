@@ -16,9 +16,7 @@
 //! shader, and a fitting change costs a draw-list rebuild rather than an
 //! upload.
 
-use crate::instance::{
-    UiBackgroundPositionAxis, UiImageGpuInstance, UiImageLength, UiObjectFit, UiObjectImageLayout,
-};
+use crate::instance::{UiBackgroundPositionAxis, UiImageGpuInstance, UiImageLength, UiObjectFit, UiObjectImageLayout};
 
 impl UiObjectImageLayout {
     /// Used position in logical pixels inside the image quad. Unknown natural
@@ -90,11 +88,7 @@ fn scaled(natural: [f32; 2], scale: f32) -> [f32; 2] {
 }
 
 /// Where a box of `size` sits inside `area`, per axis.
-pub(super) fn place(
-    position: [UiBackgroundPositionAxis; 2],
-    area: [f32; 2],
-    size: [f32; 2],
-) -> [f32; 2] {
+pub(super) fn place(position: [UiBackgroundPositionAxis; 2], area: [f32; 2], size: [f32; 2]) -> [f32; 2] {
     [
         place_axis(position[0], area[0], size[0]),
         place_axis(position[1], area[1], size[1]),
@@ -110,9 +104,7 @@ pub(super) fn place(
 pub(super) fn place_axis(position: UiBackgroundPositionAxis, area: f32, tile: f32) -> f32 {
     match position {
         UiBackgroundPositionAxis::Offset(UiImageLength::Px(value)) => value,
-        UiBackgroundPositionAxis::Offset(UiImageLength::Percent(value)) => {
-            (area - tile) * value / 100.0
-        }
+        UiBackgroundPositionAxis::Offset(UiImageLength::Percent(value)) => (area - tile) * value / 100.0,
         UiBackgroundPositionAxis::Start(value) => resolve_image_length(value, area),
         UiBackgroundPositionAxis::End(value) => area - tile - resolve_image_length(value, area),
     }
@@ -173,10 +165,8 @@ pub(super) fn resolve_sampled_picture(instance: &mut UiImageGpuInstance, transfo
         let near = -offset / scale;
         let far = (1.0 - offset) / scale;
         let (low, high) = (near.min(far), near.max(far));
-        let local = |uv: f32| {
-            instance.tile_origin[axis]
-                + instance.tile_size[axis] * (uv - instance.uv_min[axis]) / span
-        };
+        let local =
+            |uv: f32| instance.tile_origin[axis] + instance.tile_size[axis] * (uv - instance.uv_min[axis]) / span;
         let (start, end) = (local(low), local(high));
         instance.tile_origin[axis] = start;
         instance.tile_size[axis] = end - start;

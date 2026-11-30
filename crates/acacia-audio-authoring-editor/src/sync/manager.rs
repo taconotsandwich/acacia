@@ -7,9 +7,7 @@ use std::rc::Rc;
 
 use acacia_audio::{AudioEventDefinition, AudioStateGroup};
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
-use acacia_editor_rs::{
-    EditorContext, EditorEventKind, EditorGui, EditorWindow, WindowHandle, editor_window,
-};
+use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, WindowHandle, editor_window};
 
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::catalog::{MIXER_CATEGORY, MIXER_DATA_TYPE};
@@ -18,14 +16,12 @@ use acacia_audio_session_editor::document::{
 };
 
 use super::catalog::{
-    SYNC_KINDS, SyncEntry, SyncKind, check_rename, check_scope, index, matches_search,
-    project_problems, resolve, set_scope, uses_of,
+    SYNC_KINDS, SyncEntry, SyncKind, check_rename, check_scope, index, matches_search, project_problems, resolve,
+    set_scope, uses_of,
 };
 use super::modulator_form::{name_of, named};
 use super::names::SyncTarget;
-use acacia_audio_session_editor::catalog::{
-    ProjectDocuments, STATE_GROUP_DATA_TYPE, project_documents,
-};
+use acacia_audio_session_editor::catalog::{ProjectDocuments, STATE_GROUP_DATA_TYPE, project_documents};
 
 const DOCUMENT: &str = "package://acacia-audio/sync/game_syncs.html";
 
@@ -134,8 +130,8 @@ fn write_everywhere(
     let mut documents = staged_documents(&change_event, &change_group).map_err(nothing)?;
     let group = UndoGroup::begin(label)?;
     let mut written = 0;
-    let outcome = save_all(&mut documents, label, &mut written)
-        .and_then(|()| save_mixer(mixer_edits, label, &mut written));
+    let outcome =
+        save_all(&mut documents, label, &mut written).and_then(|()| save_mixer(mixer_edits, label, &mut written));
     group.end()?;
     let Err(message) = outcome else {
         return Ok(written);
@@ -188,18 +184,10 @@ fn check_staged(document: &DocumentSession) -> Result<(), String> {
     Err(errors.join("; "))
 }
 
-fn save_all(
-    documents: &mut [DocumentSession],
-    label: &str,
-    written: &mut usize,
-) -> Result<(), String> {
+fn save_all(documents: &mut [DocumentSession], label: &str, written: &mut usize) -> Result<(), String> {
     for document in documents {
         if !document.save(label)? {
-            let reasons: Vec<String> = document
-                .diagnostics()
-                .iter()
-                .map(ToString::to_string)
-                .collect();
+            let reasons: Vec<String> = document.diagnostics().iter().map(ToString::to_string).collect();
             return Err(format!("{}: {}", document.path(), reasons.join("; ")));
         }
         *written += 1;
@@ -211,14 +199,9 @@ fn save_mixer(edits: &[FieldEdit], label: &str, written: &mut usize) -> Result<(
     if edits.is_empty() {
         return Ok(());
     }
-    let mut mixer =
-        DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)?;
+    let mut mixer = DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)?;
     if !mixer.edit_fields(label, edits)? {
-        let reasons: Vec<String> = mixer
-            .diagnostics()
-            .iter()
-            .map(ToString::to_string)
-            .collect();
+        let reasons: Vec<String> = mixer.diagnostics().iter().map(ToString::to_string).collect();
         return Err(format!("{MIXER_SETTINGS_PATH}: {}", reasons.join("; ")));
     }
     *written += 1;
@@ -239,11 +222,7 @@ pub struct GameSyncWindow {
     stale: bool,
 }
 
-#[editor_window(
-    id = "acacia-audio.sync.game-syncs",
-    title = "Game Syncs",
-    category = "Audio"
-)]
+#[editor_window(id = "acacia-audio.sync.game-syncs", title = "Game Syncs", category = "Audio")]
 impl EditorWindow for GameSyncWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());
@@ -268,12 +247,8 @@ impl EditorWindow for GameSyncWindow {
         }
         button(gui, RENAME, Self::rename)?;
         button(gui, SET_SCOPE, Self::set_scope)?;
-        button(gui, UNDO, |_, _| {
-            host::undo().map(|()| "Undone.".to_string())
-        })?;
-        button(gui, REDO, |_, _| {
-            host::redo().map(|()| "Redone.".to_string())
-        })?;
+        button(gui, UNDO, |_, _| host::undo().map(|()| "Undone.".to_string()))?;
+        button(gui, REDO, |_, _| host::redo().map(|()| "Redone.".to_string()))?;
         let events = EditorContext::current()?.events;
         for kind in [EditorEventKind::UndoChanged, EditorEventKind::AssetsChanged] {
             let changed = self.project_changed.clone();
@@ -392,10 +367,7 @@ impl GameSyncWindow {
         set_shown(gui, id, &name)?;
         self.form.new_name.clear();
         set_shown(gui, NEW_NAME, "")?;
-        Ok(format!(
-            "Renamed '{old}' to '{name}' in {}.",
-            counted(written)
-        ))
+        Ok(format!("Renamed '{old}' to '{name}' in {}.", counted(written)))
     }
 
     fn set_scope(&mut self, _gui: &EditorGui<Self>) -> Result<String, String> {
@@ -412,9 +384,6 @@ impl GameSyncWindow {
             &[],
         )?;
         self.documents = None;
-        Ok(format!(
-            "'{name}' is {scope}: changed {}.",
-            counted(written)
-        ))
+        Ok(format!("'{name}' is {scope}: changed {}.", counted(written)))
     }
 }

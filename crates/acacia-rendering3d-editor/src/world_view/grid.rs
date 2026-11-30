@@ -107,16 +107,8 @@ pub fn build_grid_mesh(half: f32, lines: i32, thickness: f32) -> Mesh {
         } else {
             EDITOR_GRID_MINOR_COLOR
         };
-        add_bar(
-            [0.0, 0.0, c],
-            [span, x_bar_thickness, x_bar_thickness],
-            x_bar_color,
-        );
-        add_bar(
-            [c, 0.0, 0.0],
-            [z_bar_thickness, z_bar_thickness, span],
-            z_bar_color,
-        );
+        add_bar([0.0, 0.0, c], [span, x_bar_thickness, x_bar_thickness], x_bar_color);
+        add_bar([c, 0.0, 0.0], [z_bar_thickness, z_bar_thickness, span], z_bar_color);
     }
     let uv_sets = vec![uvs.clone()];
     Mesh {

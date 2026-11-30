@@ -1,7 +1,6 @@
 use super::*;
 use acacia_audio_source_graph::{
-    GraphInputCapture, GraphInputDisposition, GraphInputReceipt, GraphInputSender,
-    RecordedGraphInput,
+    GraphInputCapture, GraphInputDisposition, GraphInputReceipt, GraphInputSender, RecordedGraphInput,
 };
 
 pub(super) struct PendingGraphInput {
@@ -9,10 +8,7 @@ pub(super) struct PendingGraphInput {
     receipt: Arc<GraphInputReceipt>,
 }
 
-pub(super) fn snapshot(
-    data: &Data,
-    status: &mut AudioCommandCaptureStatus,
-) -> Vec<RecordedGraphInput> {
+pub(super) fn snapshot(data: &Data, status: &mut AudioCommandCaptureStatus) -> Vec<RecordedGraphInput> {
     data.graph_inputs
         .iter()
         .map(|pending| {
@@ -65,8 +61,7 @@ impl GraphInputCapture for CaptureSlot {
         sender.send(Some(Arc::clone(&receipt)))?;
         data.status.accepted_graph_inputs += 1;
         data.status.payload_bytes += size;
-        data.graph_inputs
-            .push(PendingGraphInput { record, receipt });
+        data.graph_inputs.push(PendingGraphInput { record, receipt });
         Ok(())
     }
 }

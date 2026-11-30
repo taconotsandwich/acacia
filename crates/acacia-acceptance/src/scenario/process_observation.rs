@@ -6,9 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{
-    ScenarioProcessId, ScenarioProcessRegistry, bounded_file::read_bounded_nofollow_regular_file,
-};
+use crate::{ScenarioProcessId, ScenarioProcessRegistry, bounded_file::read_bounded_nofollow_regular_file};
 
 const PROCESS_POLL_INTERVAL: Duration = Duration::from_millis(10);
 const DESCENDANT_EXIT_GRACE: Duration = Duration::from_millis(250);
@@ -69,9 +67,7 @@ fn wait_for_containment_empty(
     }
 }
 
-pub(in crate::scenario) fn drain_worker_processes(
-    processes: &mut ScenarioProcessRegistry,
-) -> Result<(), String> {
+pub(in crate::scenario) fn drain_worker_processes(processes: &mut ScenarioProcessRegistry) -> Result<(), String> {
     let termination = processes.terminate_all();
     let reaping = processes.reap_all();
     let mut failures = termination
@@ -98,10 +94,6 @@ pub(in crate::scenario) fn path_entry_exists(path: &Path) -> Result<bool, String
     }
 }
 
-pub(in crate::scenario) fn read_bounded_regular_file(
-    path: &Path,
-    limit: u64,
-    label: &str,
-) -> Result<Vec<u8>, String> {
+pub(in crate::scenario) fn read_bounded_regular_file(path: &Path, limit: u64, label: &str) -> Result<Vec<u8>, String> {
     read_bounded_nofollow_regular_file(path, label, limit, None).map_err(|error| error.to_string())
 }

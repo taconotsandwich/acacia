@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Fails when an authored source file exceeds 1024 lines or a line exceeds
+# 120 Unicode code points, excluding a trailing CR. A source file is one
+# tracked with a .rs, .cs, .slint, .wgsl, .h or .sh extension, or named
+# justfile, Justfile or pre-commit. Vendored code and generated bindings are
+# exempt. Files that predate either cap are frozen at their exact counts in
+# .config/source-caps.tsv.
+set -euo pipefail
+
+if [ "$#" -ne 0 ]; then
+    echo "usage: just lint caps" >&2
+    exit 2
+fi
+cd "$(dirname "$0")/../.."
+export LC_ALL=C
+
+git ls-files -z --cached | tr '\0' '\n' | sort -u |
+    while IFS= read -r path; do
+        case $path in
+        third_party/* | bindings/output/acacia.h | bindings/output/ffi_retain.rs | \
+            bindings/output/ffi_types.rs | bindings/output/layout_assertions.rs | \
+            dotnet/Acacia/Engine/FfiTypes.g.cs | \
+            dotnet/Acacia/Engine/NativeMethods.g.cs | dotnet/Acacia/Engine/UI/UiAbi.g.cs)
+            continue ;;
+        dotnet/Acacia/Engine/ManagedComponentKinds.g.cs)
+            continue ;;
+        justfile | */justfile | Justfile | */Justfile | pre-commit | */pre-commit) ;;
+        *.rs | *.cs | *.slint | *.wgsl | *.h | *.sh) ;;
+        *) continue ;;
+        esac
+        if [ -f "$path" ]; then
+            printf '%s\n' "$path"
+        fi
+    done |
+    awk -v line_cap=1024 -v column_cap=120 -v table=.config/source-caps.tsv '
+        function violation(message) {
+            print message > "/dev/stderr"
+            violations++
+        }
+        function fail(message) {
+            print message > "/dev/stderr"
+            failed = 1
+            exit 2
+        }
+        BEGIN {
+            while ((status = (getline row < table)) > 0) {
+                sub(/\r$/, "", row)
+                if (row ~ /^#/) continue
+                if (split(row, field, "\t") != 3 || field[1] == "" ||
+                    field[2] !~ /^(-|[0-9]+)$/ || field[3] !~ /^(-|[0-9]+)$/)
+                    fail(table ": malformed source caps row: " row "; use path<TAB>lines<TAB>wide")
+                if (field[2] == "-" && field[3] == "-")
+                    fail(field[1] ": both source caps are satisfied; delete its stale row in " table)
+                if (entries > 0 && field[1] <= order[entries])
+                    fail(field[1] ": source caps row is out of order; sort " table " by path without duplicates")
+                order[++entries] = field[1]
+                recorded_lines[field[1]] = field[2]
+                recorded_wide[field[1]] = field[3]
+            }
+            if (status < 0) fail(table ": source caps table read failed; restore the table")
+            close(table)
+        }
+        {
+            lines = wide = 0
+            while ((status = (getline line < $0)) > 0) {
+                lines++
+                sub(/\r$/, "", line)
+                gsub(/[\200-\277]/, "", line)
+                columns = length(line)
+                if (columns > column_cap) {
+                    wide++
+                    if (!($0 in recorded_wide) || recorded_wide[$0] == "-")
+                        violation($0 ":" lines ": " columns " columns exceed the " column_cap "-column cap; wrap the line")
+                }
+            }
+            if (status < 0) fail($0 ": source caps read failed; restore the source file")
+            close($0)
+            if ($0 in recorded_lines) {
+                seen[$0] = 1
+                if (recorded_lines[$0] != "-") {
+                    if (lines <= line_cap)
+                        violation($0 ": " lines " lines is within the " line_cap "-line cap; replace its stale lines count with - in " table " or delete the row if both caps pass")
+                    else if (lines != recorded_lines[$0])
+                        violation($0 ": " lines " lines no longer match the frozen " recorded_lines[$0] " for the " line_cap "-line cap; split the file and update " table)
+                } else if (lines > line_cap) {
+                    violation($0 ": " lines " lines exceed the " line_cap "-line cap; split the file")
+                }
+                if (recorded_wide[$0] != "-") {
+                    if (wide == 0)
+                        violation($0 ": no lines exceed the " column_cap "-column cap; replace its stale wide count with - in " table " or delete the row if both caps pass")
+                    else if (wide != recorded_wide[$0])
+                        violation($0 ": " wide " lines over the " column_cap "-column cap no longer match the frozen " recorded_wide[$0] "; wrap the lines and update " table)
+                }
+            } else if (lines > line_cap) {
+                violation($0 ": " lines " lines exceed the " line_cap "-line cap; split the file")
+            }
+        }
+        END {
+            if (failed) exit 2
+            for (entry = 1; entry <= entries; entry++)
+                if (!(order[entry] in seen))
+                    violation(order[entry] ": source caps file is no longer present; delete its stale row in " table)
+            if (violations) exit 1
+            print "source caps: all authored source files respect the " line_cap "-line and " column_cap "-column caps"
+        }
+    '

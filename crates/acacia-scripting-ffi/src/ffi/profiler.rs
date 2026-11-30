@@ -14,10 +14,7 @@ use acacia_scripting_core::{StatusCode, report};
 /// set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_profiler_begin_scope(
-    name_ptr: *const u8,
-    name_len: u32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_profiler_begin_scope(name_ptr: *const u8, name_len: u32) -> StatusCode {
     // SAFETY: C# passes `name_ptr` as `name_len` readable bytes.
     let name = match unsafe { utf8(name_ptr, name_len) } {
         Ok(name) => name,

@@ -41,10 +41,7 @@ fn an_import_that_changed_an_artifact_lets_a_reported_error_report_again() {
     let mut state = EditorState::default();
     state.report_error_once("expansion:lapwing", "Expansion failed.", "node-instance");
 
-    state.clear_asset_import_diagnostics_for_outcomes(&[outcome(
-        false,
-        &[ArtifactChangeKind::Updated],
-    )]);
+    state.clear_asset_import_diagnostics_for_outcomes(&[outcome(false, &[ArtifactChangeKind::Updated])]);
     state.report_error_once("expansion:lapwing", "Expansion failed.", "node-instance");
 
     assert_eq!(state.console_entries.len(), 2);
@@ -55,10 +52,7 @@ fn a_revalidation_only_pass_keeps_a_reported_error_collapsed() {
     let mut state = EditorState::default();
     state.report_error_once("expansion:lapwing", "Expansion failed.", "node-instance");
 
-    state.clear_asset_import_diagnostics_for_outcomes(&[outcome(
-        false,
-        &[ArtifactChangeKind::Unchanged],
-    )]);
+    state.clear_asset_import_diagnostics_for_outcomes(&[outcome(false, &[ArtifactChangeKind::Unchanged])]);
     state.report_error_once("expansion:lapwing", "Expansion failed.", "node-instance");
 
     assert_eq!(state.console_entries.len(), 1);
@@ -94,14 +88,7 @@ fn an_import_failure_about_a_field_keeps_it_on_the_asset_diagnostic() {
     .unwrap();
 
     state.set_asset_import_diagnostic(&asset, &failure);
-    assert_eq!(
-        state
-            .asset_import_diagnostics()
-            .next()
-            .unwrap()
-            .asset_field(),
-        None
-    );
+    assert_eq!(state.asset_import_diagnostics().next().unwrap().asset_field(), None);
 
     state.set_asset_import_diagnostic(&asset, &failure.with_field("frames[2].sprite"));
     let diagnostic = state.asset_import_diagnostics().next().unwrap();

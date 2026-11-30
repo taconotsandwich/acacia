@@ -12,12 +12,7 @@ pub struct EcsIrClockSample {
 
 impl EcsIrClockSample {
     pub(super) fn encode(self, output: &mut Vec<u8>) {
-        for value in [
-            self.nonce.get(),
-            self.tick,
-            self.elapsed_nanos,
-            self.step_nanos.get(),
-        ] {
+        for value in [self.nonce.get(), self.tick, self.elapsed_nanos, self.step_nanos.get()] {
             output.extend_from_slice(&value.to_le_bytes());
         }
     }
@@ -43,15 +38,12 @@ pub struct EcsIrSnapshotTime {
 }
 
 impl EcsIrSnapshotTime {
-    pub fn from_time(
-        time: &acacia_script_time::time::TimeResource,
-    ) -> Result<Self, EcsIrWireError> {
-        let elapsed = std::time::Duration::try_from_secs_f64(time.fixed_elapsed)
-            .map_err(|_| EcsIrWireError::InvalidClock)?;
+    pub fn from_time(time: &acacia_script_time::time::TimeResource) -> Result<Self, EcsIrWireError> {
+        let elapsed =
+            std::time::Duration::try_from_secs_f64(time.fixed_elapsed).map_err(|_| EcsIrWireError::InvalidClock)?;
         Ok(Self {
             tick: time.fixed_tick_count,
-            elapsed_nanos: u64::try_from(elapsed.as_nanos())
-                .map_err(|_| EcsIrWireError::InvalidClock)?,
+            elapsed_nanos: u64::try_from(elapsed.as_nanos()).map_err(|_| EcsIrWireError::InvalidClock)?,
         })
     }
 

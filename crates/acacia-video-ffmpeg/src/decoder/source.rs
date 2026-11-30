@@ -45,8 +45,7 @@ impl FfmpegSource {
                 spooled: false,
             }));
         }
-        let path =
-            std::env::temp_dir().join(format!("acacia-video-{}.container", uuid::Uuid::new_v4()));
+        let path = std::env::temp_dir().join(format!("acacia-video-{}.container", uuid::Uuid::new_v4()));
         std::fs::write(&path, read_to_end(source.as_ref())?)
             .map_err(|e| VideoError::Decode(format!("temporary video write: {e}")))?;
         Ok(Arc::new(Self {

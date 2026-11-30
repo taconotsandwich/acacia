@@ -1,6 +1,5 @@
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
-    input_samples, snapshot,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, input_samples, snapshot,
 };
 use crate::time_pitch::TimePitchProcessor;
 use acacia_audio_core::memory::buffer::DspBuffer;
@@ -27,26 +26,13 @@ impl PitchShift {
         DspParam::new("mix", 0.0, 1.0, 1.0),
     ];
 
-    pub fn new(
-        channels: usize,
-        sample_rate: u32,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub fn new(channels: usize, sample_rate: u32, memory: &AudioMemory) -> Result<Self, AudioError> {
         let channels = channels.clamp(1, MAX_CHANNELS);
         Ok(Self {
             values: defaults(Self::PARAMS),
             channels,
-            processor: TimePitchProcessor::new(
-                channels,
-                sample_rate,
-                crate::time_pitch::WINDOW,
-                memory,
-            )?,
-            dry: DspBuffer::filled(
-                (TimePitchProcessor::pitch_latency() + 1) * channels,
-                0.0,
-                memory,
-            )?,
+            processor: TimePitchProcessor::new(channels, sample_rate, crate::time_pitch::WINDOW, memory)?,
+            dry: DspBuffer::filled((TimePitchProcessor::pitch_latency() + 1) * channels, 0.0, memory)?,
             elapsed: 0,
             pristine_unity: true,
         })
@@ -87,11 +73,7 @@ impl DspEffect for PitchShift {
             let read = ((self.elapsed + 1) % (latency + 1) as u64) as usize * self.channels;
             for (channel, sample) in frame.iter_mut().take(self.channels).enumerate() {
                 let dry = self.dry[read + channel];
-                let wet = if self.pristine_unity {
-                    dry
-                } else {
-                    wet[channel]
-                };
+                let wet = if self.pristine_unity { dry } else { wet[channel] };
                 *sample = dry * (1.0 - self.values[Self::MIX]) + wet * self.values[Self::MIX];
             }
             self.elapsed += 1;

@@ -30,13 +30,10 @@ impl Archetypes {
             (&mut source_and_after[0], &mut before_source[target_index])
         };
         let target_was_empty = target_table.is_empty();
-        let added_types: SmallVec<[ComponentTypeId; 16]> = added_components
-            .iter()
-            .map(|source| source.type_id())
-            .collect();
+        let added_types: SmallVec<[ComponentTypeId; 16]> =
+            added_components.iter().map(|source| source.type_id()).collect();
 
-        let target_types: SmallVec<[ComponentTypeId; 16]> =
-            target_table.component_types.iter().copied().collect();
+        let target_types: SmallVec<[ComponentTypeId; 16]> = target_table.component_types.iter().copied().collect();
         for &type_id in &target_types {
             if added_types.contains(&type_id) {
                 continue;

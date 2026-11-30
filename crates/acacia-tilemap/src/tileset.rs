@@ -27,10 +27,7 @@ use serde::Serialize;
 // ---------------------------------------------------------------------------
 
 /// Resolve a tilemap's tileset handle to the one that actually carries data.
-pub fn canonical_tileset_handle(
-    server: Option<&AssetServer>,
-    handle: &Handle<Tileset>,
-) -> Handle<Tileset> {
+pub fn canonical_tileset_handle(server: Option<&AssetServer>, handle: &Handle<Tileset>) -> Handle<Tileset> {
     // A handle that already carries loaded data (baked into a node file, or set
     // up directly in tests) is authoritative. Only a bare runtime handle whose
     // payload lives in the server's canonical table needs server resolution.

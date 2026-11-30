@@ -12,8 +12,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     /// Whether `node` holds a nested region to enter: its kind is a parent the
     /// schema names, or for a domain no editor declares, it has children.
     pub fn graph_node_holds_region(&self, node: &str) -> bool {
-        let (Ok(id), Some(session)) = (node.parse::<NodeId>(), self.graph().session.as_ref())
-        else {
+        let (Ok(id), Some(session)) = (node.parse::<NodeId>(), self.graph().session.as_ref()) else {
             return false;
         };
         let graph = session.source().graph();
@@ -28,10 +27,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
 
     /// The asset holding the document `graph` and the document as saved, leaving
     /// the open Graph as it is.
-    pub fn find_graph_document(
-        &self,
-        graph: &str,
-    ) -> Result<Option<(String, GraphDocument)>, GraphAuthoringError> {
+    pub fn find_graph_document(&self, graph: &str) -> Result<Option<(String, GraphDocument)>, GraphAuthoringError> {
         let id = graph
             .parse::<GraphId>()
             .map_err(|_| GraphAuthoringError::InvalidElementId(graph.to_string()))?;
@@ -45,19 +41,13 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
             .iter()
             .filter(|asset| asset.data_type_name.as_deref() == Some(GRAPH_SOURCE_TYPE))
             .find_map(|asset| {
-                let (_, _, source) =
-                    project::open_graph_asset_source(self.editor().editor_state(), &asset.id)
-                        .ok()?;
+                let (_, _, source) = project::open_graph_asset_source(self.editor().editor_state(), &asset.id).ok()?;
                 (source.graph().id == graph).then(|| (asset.id.clone(), source.into_graph()))
             })
     }
 
     fn region_below(&self, node: &str) -> Result<Vec<NodeId>, GraphAuthoringError> {
-        let session = self
-            .graph()
-            .session
-            .as_ref()
-            .ok_or(GraphAuthoringError::NoOpenGraph)?;
+        let session = self.graph().session.as_ref().ok_or(GraphAuthoringError::NoOpenGraph)?;
         let id = node
             .parse::<NodeId>()
             .map_err(|_| GraphAuthoringError::InvalidElementId(node.to_string()))?;
@@ -104,11 +94,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
                 .is_some_and(|kind| kind.allows_parent(Some(&parent.kind)))
     }
 
-    fn region_move(
-        &self,
-        node: &str,
-        parent: Option<&str>,
-    ) -> Result<Vec<GraphCommand>, GraphAuthoringError> {
+    fn region_move(&self, node: &str, parent: Option<&str>) -> Result<Vec<GraphCommand>, GraphAuthoringError> {
         let graph = self
             .graph()
             .session
@@ -164,11 +150,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     }
 
     /// Where a new last child of `parent` stands, when its children are ordered.
-    pub(super) fn next_child_order(
-        &self,
-        graph: &GraphDocument,
-        parent: Option<&GraphNode>,
-    ) -> Option<i32> {
+    pub(super) fn next_child_order(&self, graph: &GraphDocument, parent: Option<&GraphNode>) -> Option<i32> {
         let parent = parent?;
         self.graph()
             .schemas
@@ -206,10 +188,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
             .iter()
             .position(|sibling| sibling.position[1] > y)
             .unwrap_or(siblings.len());
-        let mut children = siblings
-            .iter()
-            .map(|sibling| sibling.id)
-            .collect::<Vec<_>>();
+        let mut children = siblings.iter().map(|sibling| sibling.id).collect::<Vec<_>>();
         children.insert(index, node);
         Some(GraphCommand::ReorderChildren {
             parent: parent.id,
@@ -224,11 +203,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         &self,
         mut fragment: GraphFragment,
     ) -> Result<(GraphFragment, Option<NodeId>), GraphAuthoringError> {
-        let session = self
-            .graph()
-            .session
-            .as_ref()
-            .ok_or(GraphAuthoringError::NoOpenGraph)?;
+        let session = self.graph().session.as_ref().ok_or(GraphAuthoringError::NoOpenGraph)?;
         let graph = session.source().graph();
         let parent = session.region().and_then(|region| graph.node(region));
         if let Some(schema) = self.graph().schemas.get(&graph.domain.key) {
@@ -272,10 +247,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// Stand the view in the region around the one it stands in.
     pub fn leave_graph_region(&mut self) -> EditorCommandResult {
         let Some(session) = self.graph().session.as_ref() else {
-            return self.report_graph_error(
-                "Graph region change failed",
-                GraphAuthoringError::NoOpenGraph,
-            );
+            return self.report_graph_error("Graph region change failed", GraphAuthoringError::NoOpenGraph);
         };
         let path = session.region_path();
         let Some(depth) = path.len().checked_sub(1) else {
@@ -288,10 +260,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// level.
     pub fn navigate_graph_region(&mut self, depth: usize) -> EditorCommandResult {
         let Some(session) = self.graph().session.as_ref() else {
-            return self.report_graph_error(
-                "Graph region change failed",
-                GraphAuthoringError::NoOpenGraph,
-            );
+            return self.report_graph_error("Graph region change failed", GraphAuthoringError::NoOpenGraph);
         };
         let Some(path) = session.region_path().get(..depth).map(<[NodeId]>::to_vec) else {
             return self.report_graph_error(
@@ -358,10 +327,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
 
     fn stand_in_graph_region(&mut self, region: Vec<NodeId>) -> EditorCommandResult {
         let Some(session) = self.graph_mut().session.as_mut() else {
-            return self.report_graph_error(
-                "Graph region change failed",
-                GraphAuthoringError::NoOpenGraph,
-            );
+            return self.report_graph_error("Graph region change failed", GraphAuthoringError::NoOpenGraph);
         };
         if session.region_path() == region {
             return no_region_change();
@@ -384,18 +350,12 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
         match self.region_move(node, parent) {
             Ok(commands) => self.apply_graph_commands("Move Graph node to region", commands),
-            Err(error) => (
-                self.report_graph_error("Graph node move failed", error),
-                None,
-            ),
+            Err(error) => (self.report_graph_error("Graph node move failed", error), None),
         }
     }
 
     /// Move `node` out to the region around the one it stands in.
-    pub fn move_graph_node_out(
-        &mut self,
-        node: &str,
-    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+    pub fn move_graph_node_out(&mut self, node: &str) -> (EditorCommandResult, Option<GraphEditOutcome>) {
         let parent = self.graph().session.as_ref().and_then(|session| {
             let graph = session.source().graph();
             graph.node(node.parse().ok()?)?.parent
@@ -412,11 +372,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
 
 /// The nodes of `fragment` whose parents it does not hold.
 pub(super) fn fragment_top_nodes(fragment: &GraphFragment) -> impl Iterator<Item = &GraphNode> {
-    let held = fragment
-        .nodes
-        .iter()
-        .map(|node| node.id)
-        .collect::<HashSet<_>>();
+    let held = fragment.nodes.iter().map(|node| node.id).collect::<HashSet<_>>();
     fragment
         .nodes
         .iter()
@@ -424,9 +380,5 @@ pub(super) fn fragment_top_nodes(fragment: &GraphFragment) -> impl Iterator<Item
 }
 
 fn no_region_change() -> EditorCommandResult {
-    EditorCommandResult::no_op(
-        "The Graph view already stands in that region.",
-        "graph",
-        Vec::new(),
-    )
+    EditorCommandResult::no_op("The Graph view already stands in that region.", "graph", Vec::new())
 }

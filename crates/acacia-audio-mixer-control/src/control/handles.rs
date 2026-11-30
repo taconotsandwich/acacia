@@ -20,15 +20,9 @@ impl<H: ControlHost> AudioMixer<H> {
         })
     }
 
-    pub(super) fn validate_effect_handle(
-        &self,
-        handle: EffectHandle,
-    ) -> Result<(BusId, usize), AudioError> {
+    pub(super) fn validate_effect_handle(&self, handle: EffectHandle) -> Result<(BusId, usize), AudioError> {
         if self.effect(handle).is_none() {
-            return Err(invalid(
-                "effect",
-                "effect handle is stale or belongs to another target",
-            ));
+            return Err(invalid("effect", "effect handle is stale or belongs to another target"));
         }
         match handle.target {
             acacia_audio_clock::EffectTarget::Bus(bus) => Ok((bus, handle.slot)),
@@ -67,11 +61,7 @@ impl<H: ControlHost> AudioMixer<H> {
         self.effect(handle).map(|effect| effect.kind)
     }
 
-    pub fn effect_param(
-        &self,
-        handle: EffectHandle,
-        index: usize,
-    ) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
+    pub fn effect_param(&self, handle: EffectHandle, index: usize) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
         self.effect(handle)?
             .values
             .get(index)
@@ -91,9 +81,7 @@ impl<H: ControlHost> AudioMixer<H> {
 
     pub fn reset_effect_cost(&self, handle: EffectHandle) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
-        self.bus(bus).expect("validated bus").meter.effects()[slot]
-            .cost
-            .reset();
+        self.bus(bus).expect("validated bus").meter.effects()[slot].cost.reset();
         Ok(())
     }
 
@@ -110,11 +98,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Some(
             self.bus(bus)?.meter.effects()[slot]
                 .latency_frames()
-                .unwrap_or(if effect.bypass {
-                    0
-                } else {
-                    effect.latency_frames
-                }),
+                .unwrap_or(if effect.bypass { 0 } else { effect.latency_frames }),
         )
     }
 
@@ -126,13 +110,11 @@ impl<H: ControlHost> AudioMixer<H> {
                 .enumerate()
                 .filter_map(|(slot, effect)| {
                     effect.as_ref().map(|effect| {
-                        bus.meter.effects()[slot]
-                            .latency_frames()
-                            .unwrap_or(if effect.bypass {
-                                0
-                            } else {
-                                effect.latency_frames
-                            })
+                        bus.meter.effects()[slot].latency_frames().unwrap_or(if effect.bypass {
+                            0
+                        } else {
+                            effect.latency_frames
+                        })
                     })
                 })
                 .fold(0usize, usize::saturating_add),
@@ -161,9 +143,7 @@ impl<H: ControlHost> AudioMixer<H> {
         bus: BusId,
         build: impl FnOnce(usize, usize, u32) -> Box<dyn DspEffect>,
     ) -> Result<EffectHandle, AudioError> {
-        self.build_custom_effect(bus, |frames, channels, rate| {
-            Ok(build(frames, channels, rate))
-        })
+        self.build_custom_effect(bus, |frames, channels, rate| Ok(build(frames, channels, rate)))
     }
 
     pub fn add_native_effect(
@@ -190,10 +170,7 @@ impl<H: ControlHost> AudioMixer<H> {
         )?;
         acacia_audio_effects::dsp::parameter::validate_effect(effect.as_ref())?;
         if effect.kind() != DspEffectKind::Custom {
-            return Err(invalid(
-                "effect",
-                "a custom effect must report the Custom kind",
-            ));
+            return Err(invalid("effect", "a custom effect must report the Custom kind"));
         }
         self.install_effect(bus, slot, Some(effect), None)?;
         Ok(self.effect_handle(bus, slot).expect("installed effect"))
@@ -219,9 +196,7 @@ impl<H: ControlHost> AudioMixer<H> {
         _handle: EffectHandle,
         _clip: &acacia_audio_core::AudioClip,
     ) -> Result<(), AudioError> {
-        Err(AudioError::UnsupportedFormat(
-            "convolution support is disabled".into(),
-        ))
+        Err(AudioError::UnsupportedFormat("convolution support is disabled".into()))
     }
 }
 

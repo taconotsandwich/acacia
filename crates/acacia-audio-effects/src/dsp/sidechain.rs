@@ -15,8 +15,7 @@ pub struct DspSidechain<'a> {
 
 impl<'a> DspSidechain<'a> {
     pub fn new(samples: &'a [f32], channels: usize) -> Result<Self, AudioError> {
-        if channels == 0 || channels > MAX_AUDIO_CHANNELS || !samples.len().is_multiple_of(channels)
-        {
+        if channels == 0 || channels > MAX_AUDIO_CHANNELS || !samples.len().is_multiple_of(channels) {
             return Err(AudioError::InvalidParameter {
                 name: "sidechain PCM",
                 reason: "requires complete frames and a supported channel count",
@@ -43,10 +42,7 @@ impl<'a> DspSidechain<'a> {
 
     /// Samples of one detector frame, or `None` for unavailable history.
     pub fn frame(self, index: usize) -> Option<&'a [f32]> {
-        let sample = self
-            .start
-            .checked_add(index as u64)?
-            .checked_sub(self.delay as u64)?;
+        let sample = self.start.checked_add(index as u64)?.checked_sub(self.delay as u64)?;
         let sample = sample.checked_sub(self.origin_delay as u64)?;
         if sample < self.first || sample >= self.end || self.channels == 0 {
             return None;
@@ -65,13 +61,7 @@ pub trait DspSidechainInternal<'a>: Sized {
 
     fn delayed_origin(self, frames: usize) -> Self;
 
-    fn history(
-        samples: &'a [f32],
-        channels: usize,
-        range: std::ops::Range<u64>,
-        start: u64,
-        delay: usize,
-    ) -> Self;
+    fn history(samples: &'a [f32], channels: usize, range: std::ops::Range<u64>, start: u64, delay: usize) -> Self;
 }
 
 impl<'a> DspSidechainInternal<'a> for DspSidechain<'a> {
@@ -89,13 +79,7 @@ impl<'a> DspSidechainInternal<'a> for DspSidechain<'a> {
         }
     }
 
-    fn history(
-        samples: &'a [f32],
-        channels: usize,
-        range: std::ops::Range<u64>,
-        start: u64,
-        delay: usize,
-    ) -> Self {
+    fn history(samples: &'a [f32], channels: usize, range: std::ops::Range<u64>, start: u64, delay: usize) -> Self {
         Self {
             samples,
             channels,

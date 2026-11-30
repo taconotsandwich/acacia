@@ -122,10 +122,7 @@ pub(crate) fn stable_key(bytes: &[u8; 16]) -> u64 {
 /// so they no longer constrain eligibility (the old neutral-uniform gate is
 /// gone).
 fn is_gpu_driven_alpha_mode(material: &UnlitMaterial) -> bool {
-    matches!(
-        material.alpha_mode,
-        AlphaMode::Opaque | AlphaMode::Cutoff(_)
-    )
+    matches!(material.alpha_mode, AlphaMode::Opaque | AlphaMode::Cutoff(_))
 }
 
 /// True when the bindless pipeline reproduces every authored property of this
@@ -290,8 +287,7 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
     };
 
     // Map eligible inputs back to the commands replaced by the bindless batches.
-    let (ineligible_set, eligible_entity_indices) =
-        build_eligible_entity_indices(&batches.ineligible, &entity_indices);
+    let (ineligible_set, eligible_entity_indices) = build_eligible_entity_indices(&batches.ineligible, &entity_indices);
 
     // `entity_index -> bindless slot` for every eligible draw, reusing the same
     // `dedup_index` over `material_key` that `build_batch_resources` uses for the
@@ -319,9 +315,9 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
     // entity set, so the eligible entity indices identify exactly those commands.
     {
         let draw_lists = world.resource_mut::<DrawLists>();
-        draw_lists.unlit.retain(|cmd| {
-            cmd.instances.is_some() || !eligible_entity_indices.contains(&cmd.entity_index)
-        });
+        draw_lists
+            .unlit
+            .retain(|cmd| cmd.instances.is_some() || !eligible_entity_indices.contains(&cmd.entity_index));
     }
 
     let state = UnlitGpuDrivenState {
@@ -446,11 +442,7 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
             }
             let mesh = mesh_filter.mesh.get()?;
             let (center, radius) = bounding_sphere(&mesh.bounds, transform);
-            let model = Mat4::from_scale_rotation_translation(
-                transform.scale,
-                transform.rotation,
-                transform.position,
-            );
+            let model = Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
             // Per-material params mirroring exactly what the legacy group-3
             // uniform would carry: `alpha_cutoff` from the alpha mode (0.0 for
             // opaque), `has_texture` from actual upload readiness above.
@@ -478,9 +470,7 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
                 model_matrix: model.to_cols_array_2d(),
                 previous_model_matrix: world
                     .get_resource::<crate::draw::ModelBindGroupStore>()
-                    .map_or(model, |history| {
-                        history.previous_model_matrix(entity, model)
-                    })
+                    .map_or(model, |history| history.previous_model_matrix(entity, model))
                     .to_cols_array_2d(),
                 material_key: stable_key(renderer.material.0.uuid().as_bytes()),
                 albedo_texture,

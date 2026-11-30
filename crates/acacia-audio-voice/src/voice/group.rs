@@ -64,10 +64,7 @@ impl GroupStart {
     ) -> Self {
         let mut producers = producers.into_iter();
         self.producers = std::array::from_fn(|_| producers.next());
-        assert!(
-            producers.next().is_none(),
-            "bounded group producer prerequisites"
-        );
+        assert!(producers.next().is_none(), "bounded group producer prerequisites");
         self
     }
 
@@ -81,28 +78,18 @@ impl GroupStart {
         Ok(())
     }
 
-    pub fn with_presets(
-        mut self,
-        mut monitors: impl Iterator<Item = crate::voice::monitor::VoiceMonitor>,
-    ) -> Self {
+    pub fn with_presets(mut self, mut monitors: impl Iterator<Item = crate::voice::monitor::VoiceMonitor>) -> Self {
         self.presets = std::array::from_fn(|_| monitors.next());
-        assert!(
-            monitors.next().is_none(),
-            "bounded group preset prerequisites"
-        );
+        assert!(monitors.next().is_none(), "bounded group preset prerequisites");
         self
     }
 
     pub fn prepare(&self, sample: u64, render_frame: u64) {
-        if self.replay.is_none() && self.sample.load(Ordering::Acquire) == WAITING && self.primed()
-        {
+        if self.replay.is_none() && self.sample.load(Ordering::Acquire) == WAITING && self.primed() {
             self.started_frame.store(render_frame, Ordering::Relaxed);
-            let _ = self.sample.compare_exchange(
-                WAITING,
-                sample.min(REJECTED - 1),
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            );
+            let _ =
+                self.sample
+                    .compare_exchange(WAITING, sample.min(REJECTED - 1), Ordering::AcqRel, Ordering::Acquire);
         }
     }
 
@@ -124,31 +111,21 @@ impl GroupStart {
                     dsp_sample,
                     render_frame,
                 } if frame >= render_frame => Some(dsp_sample),
-                RecordedGroupGate::Cancelled {
-                    render_frame: Some(at),
-                } if frame >= at => Some(CANCELLED),
-                RecordedGroupGate::Rejected {
-                    render_frame: Some(at),
-                } if frame >= at => Some(REJECTED),
+                RecordedGroupGate::Cancelled { render_frame: Some(at) } if frame >= at => Some(CANCELLED),
+                RecordedGroupGate::Rejected { render_frame: Some(at) } if frame >= at => Some(REJECTED),
                 _ => None,
             };
             if let Some(sample) = ready.filter(|_| self.sample.load(Ordering::Acquire) == WAITING) {
                 self.started_frame.store(frame, Ordering::Relaxed);
-                let _ = self.sample.compare_exchange(
-                    WAITING,
-                    sample,
-                    Ordering::AcqRel,
-                    Ordering::Acquire,
-                );
+                let _ = self
+                    .sample
+                    .compare_exchange(WAITING, sample, Ordering::AcqRel, Ordering::Acquire);
             }
         }
         if self.cancelled() {
-            let _ = self.terminal_frame.compare_exchange(
-                u64::MAX,
-                frame,
-                Ordering::Release,
-                Ordering::Relaxed,
-            );
+            let _ = self
+                .terminal_frame
+                .compare_exchange(u64::MAX, frame, Ordering::Release, Ordering::Relaxed);
         }
     }
 
@@ -194,15 +171,15 @@ impl GroupStart {
         })
     }
     pub fn cancel(&self) {
-        let _ =
-            self.sample
-                .compare_exchange(WAITING, CANCELLED, Ordering::AcqRel, Ordering::Acquire);
+        let _ = self
+            .sample
+            .compare_exchange(WAITING, CANCELLED, Ordering::AcqRel, Ordering::Acquire);
     }
 
     pub fn reject(&self) {
-        let _ =
-            self.sample
-                .compare_exchange(WAITING, REJECTED, Ordering::AcqRel, Ordering::Acquire);
+        let _ = self
+            .sample
+            .compare_exchange(WAITING, REJECTED, Ordering::AcqRel, Ordering::Acquire);
     }
 
     pub fn state(&self) -> GroupStartState {
@@ -222,10 +199,7 @@ impl GroupStart {
     }
 
     pub fn cancelled(&self) -> bool {
-        matches!(
-            self.state(),
-            GroupStartState::Cancelled | GroupStartState::Rejected
-        )
+        matches!(self.state(), GroupStartState::Cancelled | GroupStartState::Rejected)
     }
 }
 

@@ -2,8 +2,8 @@ use acacia_rhi::{RhiError, RhiResult, SurfaceConfiguration};
 use ash::vk;
 
 use super::surface_mappings::{
-    clamp_image_count, image_count_for_latency, native_alpha_mode, native_present_mode,
-    native_surface_format, native_surface_usage, select_extent, select_surface_format,
+    clamp_image_count, image_count_for_latency, native_alpha_mode, native_present_mode, native_surface_format,
+    native_surface_usage, select_extent, select_surface_format,
 };
 
 pub(super) struct SurfaceDetails {
@@ -65,17 +65,14 @@ pub(super) fn configuration_plan(
             ),
         });
     }
-    let alpha_mode = native_alpha_mode(
-        configuration.alpha_mode,
-        details.capabilities.supported_composite_alpha,
-    )
-    .ok_or_else(|| RhiError::InvalidDescriptor {
-        object: "surface configuration",
-        reason: format!(
-            "alpha mode {:?} is not offered by the surface",
-            configuration.alpha_mode
-        ),
-    })?;
+    let alpha_mode = native_alpha_mode(configuration.alpha_mode, details.capabilities.supported_composite_alpha)
+        .ok_or_else(|| RhiError::InvalidDescriptor {
+            object: "surface configuration",
+            reason: format!(
+                "alpha mode {:?} is not offered by the surface",
+                configuration.alpha_mode
+            ),
+        })?;
     let usage = native_surface_usage(configuration.usage);
     if !details.capabilities.supported_usage_flags.contains(usage) {
         return Err(RhiError::InvalidDescriptor {

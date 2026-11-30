@@ -1,7 +1,5 @@
 use acacia_editor::{host::EditorHost, session::EditorSession};
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostValue, routes::route_spec,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue, routes::route_spec};
 use acacia_graph_editor::routes::api;
 use acacia_graph_editor::session::GraphEditing;
 
@@ -24,19 +22,10 @@ fn graph_commands_reach_the_linked_handler_and_keep_argument_validation() {
     crate::initialize_editor_registry();
     let host = EditorHost::new();
     let mut session = EditorSession::new();
-    let close = host.dispatch(
-        &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_CLOSE),
-    );
+    let close = host.dispatch(&mut session, EditorHostRequest::new(api::AUTHORING_GRAPH_CLOSE));
     assert!(close.is_success(), "{close:?}");
-    let open = host.dispatch(
-        &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_OPEN),
-    );
-    assert_eq!(
-        open.error.unwrap().kind,
-        EditorHostErrorKind::InvalidArguments
-    );
+    let open = host.dispatch(&mut session, EditorHostRequest::new(api::AUTHORING_GRAPH_OPEN));
+    assert_eq!(open.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
 
 #[test]
@@ -68,9 +57,7 @@ fn shader_graph_compile_route_accepts_graph_color_vector_args() {
 #[test]
 fn executable_graph_schemas_follow_extension_install_reload_and_shutdown() {
     crate::initialize_editor_registry();
-    use acacia_editor_host::editor_services::fixture::{
-        install_linked_editors, services_for_session,
-    };
+    use acacia_editor_host::editor_services::fixture::{install_linked_editors, services_for_session};
 
     let project = tempfile::tempdir().unwrap();
     std::fs::write(

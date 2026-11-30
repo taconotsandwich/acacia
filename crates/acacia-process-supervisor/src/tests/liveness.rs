@@ -6,11 +6,7 @@ fn process_queries_distinguish_live_and_reaped_children() {
     assert!(!process_is_running(0).unwrap());
     let mut command = Command::new(std::env::current_exe().unwrap());
     command
-        .args([
-            "--exact",
-            "liveness_tests::process_probe_helper",
-            "--ignored",
-        ])
+        .args(["--exact", "liveness_tests::process_probe_helper", "--ignored"])
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
     let (mut child, containment) = ProcessContainment::spawn(&mut command).unwrap();
@@ -35,11 +31,7 @@ fn process_probe_helper() {
 #[test]
 fn a_terminated_process_with_exit_code_259_is_not_running() {
     let mut child = Command::new(std::env::current_exe().unwrap())
-        .args([
-            "--exact",
-            "liveness_tests::process_probe_helper",
-            "--ignored",
-        ])
+        .args(["--exact", "liveness_tests::process_probe_helper", "--ignored"])
         .env("ACACIA_PROBE_STILL_ACTIVE_EXIT", "1")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())

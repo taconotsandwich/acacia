@@ -4,19 +4,13 @@ use acacia_audio_spatial::spatial::listeners::ListenerSet;
 
 #[test]
 fn requested_buffer_size_uses_and_clamps_reported_range() {
-    let supported = cpal::SupportedBufferSize::Range {
-        min: 128,
-        max: 1024,
-    };
+    let supported = cpal::SupportedBufferSize::Range { min: 128, max: 1024 };
 
     assert_eq!(
         requested_stream_buffer_size(512, supported),
         cpal::BufferSize::Fixed(512)
     );
-    assert_eq!(
-        requested_stream_buffer_size(0, supported),
-        cpal::BufferSize::Fixed(128)
-    );
+    assert_eq!(requested_stream_buffer_size(0, supported), cpal::BufferSize::Fixed(128));
     assert_eq!(
         requested_stream_buffer_size(4096, supported),
         cpal::BufferSize::Fixed(1024)
@@ -26,13 +20,7 @@ fn requested_buffer_size_uses_and_clamps_reported_range() {
 #[test]
 fn requested_buffer_size_honors_jack_singleton_range() {
     assert_eq!(
-        requested_stream_buffer_size(
-            512,
-            cpal::SupportedBufferSize::Range {
-                min: 1024,
-                max: 1024,
-            },
-        ),
+        requested_stream_buffer_size(512, cpal::SupportedBufferSize::Range { min: 1024, max: 1024 },),
         cpal::BufferSize::Fixed(1024)
     );
 }
@@ -51,12 +39,8 @@ fn requested_buffer_size_optimistically_uses_fixed_when_unknown() {
 
 #[test]
 fn requested_f32_sample_rate_prefers_the_default_channel_count() {
-    let default = cpal::SupportedStreamConfig::new(
-        2,
-        48_000,
-        cpal::SupportedBufferSize::Unknown,
-        cpal::SampleFormat::F32,
-    );
+    let default =
+        cpal::SupportedStreamConfig::new(2, 48_000, cpal::SupportedBufferSize::Unknown, cpal::SampleFormat::F32);
     let supported = [
         cpal::SupportedStreamConfigRange::new(
             2,
@@ -76,36 +60,26 @@ fn requested_f32_sample_rate_prefers_the_default_channel_count() {
             2,
             44_100,
             48_000,
-            cpal::SupportedBufferSize::Range {
-                min: 128,
-                max: 1024,
-            },
+            cpal::SupportedBufferSize::Range { min: 128, max: 1024 },
             cpal::SampleFormat::F32,
         ),
     ];
 
-    let selected = select_stream_config(44_100, default, &supported)
-        .expect("an advertised f32 configuration should be selected");
+    let selected =
+        select_stream_config(44_100, default, &supported).expect("an advertised f32 configuration should be selected");
 
     assert_eq!(selected.sample_rate(), 44_100);
     assert_eq!(selected.channels(), 2);
     assert_eq!(
         *selected.buffer_size(),
-        cpal::SupportedBufferSize::Range {
-            min: 128,
-            max: 1024,
-        }
+        cpal::SupportedBufferSize::Range { min: 128, max: 1024 }
     );
 }
 
 #[test]
 fn unsupported_requested_sample_rate_uses_the_f32_device_default() {
-    let default = cpal::SupportedStreamConfig::new(
-        2,
-        48_000,
-        cpal::SupportedBufferSize::Unknown,
-        cpal::SampleFormat::F32,
-    );
+    let default =
+        cpal::SupportedStreamConfig::new(2, 48_000, cpal::SupportedBufferSize::Unknown, cpal::SampleFormat::F32);
     let supported = [cpal::SupportedStreamConfigRange::new(
         2,
         48_000,
@@ -124,12 +98,8 @@ fn unsupported_requested_sample_rate_uses_the_f32_device_default() {
 
 #[test]
 fn non_f32_device_default_falls_back_to_f32_at_the_default_rate() {
-    let default = cpal::SupportedStreamConfig::new(
-        2,
-        48_000,
-        cpal::SupportedBufferSize::Unknown,
-        cpal::SampleFormat::I16,
-    );
+    let default =
+        cpal::SupportedStreamConfig::new(2, 48_000, cpal::SupportedBufferSize::Unknown, cpal::SampleFormat::I16);
     let supported = [cpal::SupportedStreamConfigRange::new(
         2,
         44_100,
@@ -147,12 +117,8 @@ fn non_f32_device_default_falls_back_to_f32_at_the_default_rate() {
 
 #[test]
 fn selection_fails_when_the_device_reports_only_dsd() {
-    let default = cpal::SupportedStreamConfig::new(
-        2,
-        48_000,
-        cpal::SupportedBufferSize::Unknown,
-        cpal::SampleFormat::DsdU8,
-    );
+    let default =
+        cpal::SupportedStreamConfig::new(2, 48_000, cpal::SupportedBufferSize::Unknown, cpal::SampleFormat::DsdU8);
     let supported = [cpal::SupportedStreamConfigRange::new(
         2,
         44_100,
@@ -176,23 +142,14 @@ fn only_unsupported_config_retries_with_default() {
 
 #[test]
 fn warm_callback_capacity_is_exact_for_fixed_and_capped_for_default() {
-    let unbounded = cpal::SupportedBufferSize::Range {
-        min: 1,
-        max: u32::MAX,
-    };
-    assert_eq!(
-        warm_callback_frames(cpal::BufferSize::Fixed(8192), unbounded),
-        8192
-    );
+    let unbounded = cpal::SupportedBufferSize::Range { min: 1, max: u32::MAX };
+    assert_eq!(warm_callback_frames(cpal::BufferSize::Fixed(8192), unbounded), 8192);
     assert_eq!(
         warm_callback_frames(cpal::BufferSize::Default, unbounded),
         FALLBACK_MAX_CALLBACK_FRAMES
     );
     assert_eq!(
-        warm_callback_frames(
-            cpal::BufferSize::Default,
-            cpal::SupportedBufferSize::Unknown,
-        ),
+        warm_callback_frames(cpal::BufferSize::Default, cpal::SupportedBufferSize::Unknown,),
         FALLBACK_MAX_CALLBACK_FRAMES
     );
 }
@@ -228,21 +185,13 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
     command_tx
         .try_send(RuntimeAudioCommand {
             generation,
-            command: buffered_play_command(
-                acacia_audio_core::VoiceId(1),
-                std::sync::Arc::from([0.25]),
-                None,
-            ),
+            command: buffered_play_command(acacia_audio_core::VoiceId(1), std::sync::Arc::from([0.25]), None),
         })
         .unwrap();
     command_tx
         .try_send(RuntimeAudioCommand {
             generation,
-            command: buffered_play_command(
-                acacia_audio_core::VoiceId(2),
-                std::sync::Arc::from([0.5]),
-                Some(10_000),
-            ),
+            command: buffered_play_command(acacia_audio_core::VoiceId(2), std::sync::Arc::from([0.5]), Some(10_000)),
         })
         .unwrap();
     let mut active_generation = 0;
@@ -321,11 +270,7 @@ fn stale_commands_are_reclaimed_while_new_generation_commands_apply() {
     command_tx
         .try_send(RuntimeAudioCommand {
             generation: new_generation,
-            command: buffered_play_command(
-                acacia_audio_core::VoiceId(2),
-                std::sync::Arc::from([0.5]),
-                None,
-            ),
+            command: buffered_play_command(acacia_audio_core::VoiceId(2), std::sync::Arc::from([0.5]), None),
         })
         .unwrap();
     command_tx
@@ -348,16 +293,8 @@ fn stale_commands_are_reclaimed_while_new_generation_commands_apply() {
         &mut pending_command,
     );
 
-    assert!(
-        !mixer
-            .active_voices
-            .contains_key(&acacia_audio_core::VoiceId(1))
-    );
-    assert!(
-        mixer
-            .active_voices
-            .contains_key(&acacia_audio_core::VoiceId(2))
-    );
+    assert!(!mixer.active_voices.contains_key(&acacia_audio_core::VoiceId(1)));
+    assert!(mixer.active_voices.contains_key(&acacia_audio_core::VoiceId(2)));
     assert!(stale_samples_weak.upgrade().is_some());
     mixer.drain_reclaims();
     assert!(stale_samples_weak.upgrade().is_none());
@@ -369,12 +306,10 @@ fn reset_graph(
     resources: &acacia_audio_mixer::mixer::control::RenderResources,
     memory: &acacia_audio_core::AudioMemory,
 ) -> Box<acacia_audio_mixer::mixer::graph::BusGraph> {
-    let mut config =
-        acacia_audio_mixer::mixer::graph::config::PreparedConfig::new(config, memory).unwrap();
+    let mut config = acacia_audio_mixer::mixer::graph::config::PreparedConfig::new(config, memory).unwrap();
     config.set_sample_rate(resources.sample_rate);
     let mut graph =
-        acacia_audio_mixer::mixer::graph::BusGraph::from_config(&config, &resources.limits, memory)
-            .unwrap();
+        acacia_audio_mixer::mixer::graph::BusGraph::from_config(&config, &resources.limits, memory).unwrap();
     assert_eq!(graph.buses.len(), resources.meters.len());
     for (bus, meter) in graph.buses.iter_mut().zip(resources.meters.iter()) {
         bus.meter = std::sync::Arc::clone(meter);
@@ -424,13 +359,7 @@ fn a_new_play_session_gets_capacity_and_retires_its_old_queue_off_callback() {
     control.updates.publish(generation, next_receiver, graph);
     let mut pending = None;
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-        drain_runtime_commands(
-            &mut mixer,
-            &mut receiver,
-            &control,
-            &mut active,
-            &mut pending,
-        );
+        drain_runtime_commands(&mut mixer, &mut receiver, &control, &mut active, &mut pending);
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
@@ -478,11 +407,7 @@ fn a_stalled_reclaim_worker_backpressures_commands_without_callback_frees() {
         sender
             .try_send(RuntimeAudioCommand {
                 generation,
-                command: buffered_play_command(
-                    acacia_audio_core::VoiceId(1),
-                    std::sync::Arc::from([0.5]),
-                    None,
-                ),
+                command: buffered_play_command(acacia_audio_core::VoiceId(1), std::sync::Arc::from([0.5]), None),
             })
             .unwrap();
     }
@@ -490,13 +415,7 @@ fn a_stalled_reclaim_worker_backpressures_commands_without_callback_frees() {
     let mut pending = None;
     let mut output = [0.0; 2];
     let operations = measure_memory_operations(|| {
-        drain_runtime_commands(
-            &mut mixer,
-            &mut receiver,
-            &control,
-            &mut active,
-            &mut pending,
-        );
+        drain_runtime_commands(&mut mixer, &mut receiver, &control, &mut active, &mut pending);
         mixer.render(&mut output, 1, 2, config.sample_rate);
     });
     assert_eq!(operations.allocations, 0);
@@ -507,13 +426,7 @@ fn a_stalled_reclaim_worker_backpressures_commands_without_callback_frees() {
     while !receiver.is_empty() || pending.is_some() {
         mixer.drain_reclaims();
         let operations = measure_memory_operations(|| {
-            drain_runtime_commands(
-                &mut mixer,
-                &mut receiver,
-                &control,
-                &mut active,
-                &mut pending,
-            );
+            drain_runtime_commands(&mut mixer, &mut receiver, &control, &mut active, &mut pending);
             mixer.render(&mut output, 1, 2, config.sample_rate);
         });
         assert_eq!(operations.allocations, 0);
@@ -555,9 +468,7 @@ fn a_missing_output_device_is_refused_by_id() {
         panic!("no such device");
     };
     assert!(error.contains("acacia-test:no-such-device"), "{error}");
-    let Err(error) =
-        crate::devices::find_native_device(&host, crate::AudioDeviceKind::Output, Some("no-colon"))
-    else {
+    let Err(error) = crate::devices::find_native_device(&host, crate::AudioDeviceKind::Output, Some("no-colon")) else {
         panic!("an id without a host");
     };
     assert!(error.contains("no-colon"), "{error}");
@@ -570,8 +481,7 @@ fn a_reopened_output_keeps_counting_on_the_inherited_clock() {
     let diagnostics = AudioDiagnostics::default();
     let control = AudioRuntimeControl::new(Default::default());
     control.begin_generation();
-    let (owner, resources) =
-        open_output(&config, diagnostics.clone(), control, None).expect("open the default device");
+    let (owner, resources) = open_output(&config, diagnostics.clone(), control, None).expect("open the default device");
     let clock = std::sync::Arc::clone(&resources.clock);
     crate::workloads::wait::wait_until("output clock did not start", None, || {
         (clock.current_samples() > 0).then_some(())
@@ -582,19 +492,13 @@ fn a_reopened_output_keeps_counting_on_the_inherited_clock() {
 
     let config = AudioConfig {
         sample_rate: clock.sample_rate(),
-        output_device: Some(resources.format.as_ref().unwrap().device_id.clone())
-            .filter(|id| !id.is_empty()),
+        output_device: Some(resources.format.as_ref().unwrap().device_id.clone()).filter(|id| !id.is_empty()),
         ..config
     };
     let control = AudioRuntimeControl::new(Default::default());
     control.begin_generation();
-    let (owner, reopened) = open_output(
-        &config,
-        diagnostics,
-        control,
-        Some(std::sync::Arc::clone(&clock)),
-    )
-    .expect("reopen the device on the inherited clock");
+    let (owner, reopened) = open_output(&config, diagnostics, control, Some(std::sync::Arc::clone(&clock)))
+        .expect("reopen the device on the inherited clock");
     assert!(std::sync::Arc::ptr_eq(&reopened.clock, &clock));
     let reopened_format = reopened.format.as_ref().unwrap();
     let previous_format = resources.format.as_ref().unwrap();
@@ -604,10 +508,7 @@ fn a_reopened_output_keeps_counting_on_the_inherited_clock() {
         (clock.current_samples() > before).then_some(())
     });
     let after = clock.current_samples();
-    assert!(
-        after > before,
-        "the clock kept counting: {before} -> {after}"
-    );
+    assert!(after > before, "the clock kept counting: {before} -> {after}");
     drop(owner);
 }
 

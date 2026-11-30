@@ -46,12 +46,8 @@ impl Note {
             && (!self.wrapped || region.sample_options.loop_region.is_some())
             && self.velocity_gain.is_finite()
             && (0.0..=1.0).contains(&self.velocity_gain)
-            && self
-                .amplitude
-                .valid(EnvelopeKind::Amplitude, self.age, self.released)
-            && self
-                .pitch
-                .valid(EnvelopeKind::Pitch, self.age, self.released)
+            && self.amplitude.valid(EnvelopeKind::Amplitude, self.age, self.released)
+            && self.pitch.valid(EnvelopeKind::Pitch, self.age, self.released)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -80,20 +76,8 @@ impl Note {
             wrapped: false,
             velocity_gain: (f32::from(velocity) / 127.0).powi(2),
             age: 0,
-            amplitude: Envelope::new(
-                art.amplitude,
-                EnvelopeKind::Amplitude,
-                effective_key,
-                velocity,
-                rate,
-            ),
-            pitch: Envelope::new(
-                art.pitch,
-                EnvelopeKind::Pitch,
-                effective_key,
-                velocity,
-                rate,
-            ),
+            amplitude: Envelope::new(art.amplitude, EnvelopeKind::Amplitude, effective_key, velocity, rate),
+            pitch: Envelope::new(art.pitch, EnvelopeKind::Pitch, effective_key, velocity, rate),
             finished: false,
         }
     }
@@ -111,14 +95,7 @@ impl Note {
         self.amplitude.value() * self.velocity_gain
     }
 
-    pub fn advance(
-        &mut self,
-        bank: &MidiSampleBank,
-        channel: &Channel,
-        rate: u32,
-        playback_rate: f32,
-        frames: u64,
-    ) {
+    pub fn advance(&mut self, bank: &MidiSampleBank, channel: &Channel, rate: u32, playback_rate: f32, frames: u64) {
         let instrument = &bank.instruments()[self.instrument];
         let region = &instrument.regions[self.region];
         let art = region.articulation.unwrap_or(instrument.articulation);
@@ -126,16 +103,7 @@ impl Note {
         let constant = art.pitch_envelope_cents == 0.0
             && art.lfo_pitch_cents == 0.0
             && (channel.modulation == 0 || art.mod_wheel_pitch_cents == 0.0);
-        let ratio = constant.then(|| {
-            self.ratio(
-                region,
-                &art,
-                channel,
-                [clip.sample_rate, rate],
-                playback_rate,
-                0.0,
-            )
-        });
+        let ratio = constant.then(|| self.ratio(region, &art, channel, [clip.sample_rate, rate], playback_rate, 0.0));
         let looping = self.looping(region);
         for _ in 0..frames {
             if self.finished() {
@@ -180,11 +148,8 @@ impl Note {
             + f64::from(region.sample_options.fine_tune_cents)
             + channel.pitch_cents()
             + f64::from(self.pitch.value()) * f64::from(art.pitch_envelope_cents)
-            + lfo_pitch
-                * (f64::from(art.lfo_pitch_cents) + wheel * f64::from(art.mod_wheel_pitch_cents));
-        f64::from(rates[0]) / f64::from(rates[1])
-            * 2.0_f64.powf(cents / 1200.0)
-            * f64::from(playback_rate)
+            + lfo_pitch * (f64::from(art.lfo_pitch_cents) + wheel * f64::from(art.mod_wheel_pitch_cents));
+        f64::from(rates[0]) / f64::from(rates[1]) * 2.0_f64.powf(cents / 1200.0) * f64::from(playback_rate)
     }
 
     fn looping(&self, region: &MidiRegion) -> Option<BufferedLoop> {
@@ -221,18 +186,10 @@ impl Note {
         );
         let looping = self.looping(region);
         let stereo = scratch.map_or([0.0; 2], |scratch| {
-            let mut stereo = buffered_frame(
-                data,
-                usize::from(clip.channels),
-                self.position,
-                ratio,
-                looping,
-                scratch,
-            );
+            let mut stereo = buffered_frame(data, usize::from(clip.channels), self.position, ratio, looping, scratch);
             let wheel = f64::from(channel.modulation) / 128.0;
             let db = f64::from(region.sample_options.gain_db)
-                + lfo_gain
-                    * (f64::from(art.lfo_gain_db) + wheel * f64::from(art.mod_wheel_gain_db));
+                + lfo_gain * (f64::from(art.lfo_gain_db) + wheel * f64::from(art.mod_wheel_gain_db));
             let gain = self.level() * channel.gain() * 10.0_f64.powf(db / 20.0) as f32;
             let pan = (f32::from(channel.pan) / 127.0 + art.pan * 0.5).clamp(0.0, 1.0);
             stereo[0] *= gain * (1.0 - pan).sqrt();
@@ -248,8 +205,7 @@ impl Note {
         if let Some(region) = looping {
             if self.position >= region.end as f64 {
                 self.position = region.start as f64
-                    + (self.position - region.start as f64)
-                        .rem_euclid((region.end - region.start) as f64);
+                    + (self.position - region.start as f64).rem_euclid((region.end - region.start) as f64);
                 self.wrapped = true;
             }
         } else if self.position >= frames as f64 {

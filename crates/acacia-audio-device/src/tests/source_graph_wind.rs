@@ -78,12 +78,8 @@ fn prepared(graph: &SourceGraphDefinition, tail_seconds: f32) -> SourceGraph {
 
 fn render_at(graph: &SourceGraphDefinition, frames: usize, playback_rate: f32) -> Vec<f32> {
     let graph = prepared(graph, 0.0);
-    let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
-        &graph,
-        None,
-        &AudioMemory::default(),
-    )
-    .unwrap();
+    let mut renderer =
+        acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &AudioMemory::default()).unwrap();
     (0..frames)
         .map(|frame| renderer.sample(frame as u64, playback_rate).0[0])
         .collect()
@@ -196,9 +192,7 @@ fn the_centroid_follows_the_speed_pin_to_where_the_filter_puts_it() {
         let measured = centroid(&spectrum(&samples));
         let center = band_center(calm(), f64::from(speed));
         let expected = filter_centroid(center, f64::from(calm().q));
-        eprintln!(
-            "wind speed {speed}: center {center:.1} Hz, centroid {measured:.1} Hz, expected {expected:.1} Hz"
-        );
+        eprintln!("wind speed {speed}: center {center:.1} Hz, centroid {measured:.1} Hz, expected {expected:.1} Hz");
         assert!(
             (measured / expected - 1.0).abs() < CENTROID_TOLERANCE,
             "speed {speed}: {measured} Hz, expected {expected} Hz"
@@ -212,10 +206,7 @@ fn the_centroid_follows_the_speed_pin_to_where_the_filter_puts_it() {
 fn the_level_follows_the_speed_pin_by_the_authored_amount() {
     let measure = |speed: f32| {
         // The narrowest band here holds the least noise, so it sets the length.
-        rms_db(&settled(
-            &driven(calm(), speed, 1.0),
-            16 * SAMPLE_RATE as usize,
-        ))
+        rms_db(&settled(&driven(calm(), speed, 1.0), 16 * SAMPLE_RATE as usize))
     };
     let mut levels = Vec::new();
     for speed in [0.0, 0.25, 0.5, 0.75, 1.0] {
@@ -280,9 +271,7 @@ fn turbulence_wanders_the_band_without_moving_the_level() {
     for turbulence in [0.0, 0.3, 1.0] {
         let samples = render(turbulence);
         let (spread, level) = (wander(&samples), rms_db(&samples));
-        eprintln!(
-            "wind turbulence {turbulence}: centroid spread {spread:.4} octaves, level {level:.3} dB"
-        );
+        eprintln!("wind turbulence {turbulence}: centroid spread {spread:.4} octaves, level {level:.3} dB");
         assert!(spread > last * 1.25, "{spread} octaves after {last}");
         assert!((level - authored_db(0.5, 1.0)).abs() < 3.0 * LEVEL_TOLERANCE_DB);
         last = spread;
@@ -304,12 +293,8 @@ fn playback_rate_carries_the_band_with_it() {
 #[test]
 fn draining_fades_without_a_click_and_the_tail_finishes() {
     let graph = prepared(&driven(calm(), 1.0, 1.0), 0.25);
-    let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
-        &graph,
-        None,
-        &AudioMemory::default(),
-    )
-    .unwrap();
+    let mut renderer =
+        acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &AudioMemory::default()).unwrap();
     let mut before = Vec::new();
     for frame in 0..SETTLE {
         before.push(renderer.sample(frame as u64, 1.0).0[0]);
@@ -340,22 +325,14 @@ fn draining_fades_without_a_click_and_the_tail_finishes() {
     assert!(late < authored_db(1.0, 1.0) - 60.0, "{late} dB");
 }
 
-fn engine() -> (
-    AudioState,
-    MixerEngine,
-    crossbeam_channel::Receiver<AudioCommand>,
-) {
+fn engine() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioConfig {
         mix_layout: Some(SpeakerLayout::for_channels(1).unwrap()),
         buffer_size: 1024,
         ..Default::default()
     };
     let (tx, rx) = crossbeam_channel::bounded(64);
-    (
-        AudioState::new(tx, &config),
-        MixerEngine::new_from_config(&config),
-        rx,
-    )
+    (AudioState::new(tx, &config), MixerEngine::new_from_config(&config), rx)
 }
 
 fn apply(mixer: &mut MixerEngine, rx: &crossbeam_channel::Receiver<AudioCommand>) {
@@ -425,12 +402,8 @@ fn a_pin_moved_while_playing_takes_the_band_and_level_with_it() {
 #[test]
 fn rendering_allocates_nothing() {
     let graph = prepared(&driven(WindOptions::default(), 0.5, 1.0), 0.1);
-    let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
-        &graph,
-        None,
-        &AudioMemory::default(),
-    )
-    .unwrap();
+    let mut renderer =
+        acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &AudioMemory::default()).unwrap();
     let operations = measure_memory_operations(|| {
         for frame in 0..4_800 {
             renderer.sample(frame, 1.0);
@@ -503,9 +476,7 @@ fn a_crossfaded_replacement_completes_with_wind_on_both_sides() {
     );
     let (mut audio, mut mixer, rx) = engine();
     let voice = audio.play(&old, &PlayOptions::default()).unwrap();
-    audio
-        .replace_graph(voice, &new, 480, Fade::linear(0.01))
-        .unwrap();
+    audio.replace_graph(voice, &new, 480, Fade::linear(0.01)).unwrap();
     apply(&mut mixer, &rx);
     let mut output = vec![0.0; 9_600];
     let operations = measure_memory_operations(|| mix(&mut mixer, &mut output, 64));
@@ -520,12 +491,8 @@ fn a_crossfaded_replacement_completes_with_wind_on_both_sides() {
 #[test]
 fn a_snapshot_resumes_the_same_samples_through_moves_and_the_tail() {
     let source = prepared(&driven(WindOptions::default(), 0.5, 1.0), 0.05);
-    let mut original = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
-        &source,
-        None,
-        &AudioMemory::default(),
-    )
-    .unwrap();
+    let mut original =
+        acacia_audio_mixer::graph_runtime::instantiate_source_graph(&source, None, &AudioMemory::default()).unwrap();
     for frame in 0..2_711 {
         original.sample(frame, 0.791);
     }
@@ -538,12 +505,8 @@ fn a_snapshot_resumes_the_same_samples_through_moves_and_the_tail() {
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
 
-    let mut restored = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
-        &source,
-        None,
-        &AudioMemory::default(),
-    )
-    .unwrap();
+    let mut restored =
+        acacia_audio_mixer::graph_runtime::instantiate_source_graph(&source, None, &AudioMemory::default()).unwrap();
     restored.load_snapshot(&bytes).unwrap();
     for frame in 2_711..9_000 {
         if frame == 7_000 {
@@ -565,14 +528,10 @@ fn a_snapshot_resumes_the_same_samples_through_moves_and_the_tail() {
     trailing.push(0);
     for invalid in [&bytes[..bytes.len() - 1], &[], &trailing] {
         assert!(
-            acacia_audio_mixer::graph_runtime::instantiate_source_graph(
-                &source,
-                None,
-                &AudioMemory::default()
-            )
-            .unwrap()
-            .load_snapshot(invalid)
-            .is_err()
+            acacia_audio_mixer::graph_runtime::instantiate_source_graph(&source, None, &AudioMemory::default())
+                .unwrap()
+                .load_snapshot(invalid)
+                .is_err()
         );
     }
 }

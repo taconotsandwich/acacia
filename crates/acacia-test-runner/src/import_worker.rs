@@ -1,8 +1,7 @@
 use std::{fs, path::Path};
 
 pub fn stage_fresh_import_worker(project: &Path) {
-    let image_path =
-        acacia_project::native_plugins::play_image::image_root(project).join("tests/current.json");
+    let image_path = acacia_project::native_plugins::play_image::image_root(project).join("tests/current.json");
     let image: acacia_project::native_plugins::play_image::ProjectPlayImage =
         serde_json::from_slice(&fs::read(&image_path).expect("fresh discovery image record"))
             .expect("project Play image metadata");
@@ -12,10 +11,6 @@ pub fn stage_fresh_import_worker(project: &Path) {
     let destination = host.with_file_name(filename);
     // Production builds resolve their worker beside the invoking host. Use the
     // worker discovery just built, preserving the production resolution path.
-    fs::copy(&source, &destination).unwrap_or_else(|error| {
-        panic!(
-            "stage freshly compiled import worker {}: {error}",
-            source.display()
-        )
-    });
+    fs::copy(&source, &destination)
+        .unwrap_or_else(|error| panic!("stage freshly compiled import worker {}: {error}", source.display()));
 }

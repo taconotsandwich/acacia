@@ -10,12 +10,11 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{
-    UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage, UiPropertyId,
-    UiPropertyValue, UiPropertyValueData,
+    UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage, UiPropertyId, UiPropertyValue,
+    UiPropertyValueData,
 };
 use acacia_ui_script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
-    UiPresentationSnapshot,
+    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
 };
 
 use crate::{
@@ -46,13 +45,8 @@ struct InspectorReference {
 
 impl ReferenceTarget for InspectorReference {
     fn current(&self, snapshot: &EditorPanelSnapshot) -> bool {
-        let panel =
-            InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot));
-        self.target_stamp == panel.target.stamp
-            && panel
-                .rows
-                .iter()
-                .any(|row| row.stamp == self.stamp && row.editable)
+        let panel = InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot));
+        self.target_stamp == panel.target.stamp && panel.rows.iter().any(|row| row.stamp == self.stamp && row.editable)
     }
 
     fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), String> {
@@ -123,9 +117,7 @@ impl Picker {
     }
 
     pub fn matches(&self, snapshot: &EditorPanelSnapshot) -> bool {
-        let panel = || {
-            InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot))
-        };
+        let panel = || InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot));
         match &self.target {
             Target::Reference(field) => field.target.current(snapshot),
             Target::Components(stamp) => {
@@ -134,11 +126,7 @@ impl Picker {
             }
             Target::Field(field, stamp) => {
                 let panel = panel();
-                *stamp == panel.target.stamp
-                    && panel
-                        .rows
-                        .iter()
-                        .any(|row| row.stamp == field.stamp && row.editable)
+                *stamp == panel.target.stamp && panel.rows.iter().any(|row| row.stamp == field.stamp && row.editable)
             }
         }
     }
@@ -216,9 +204,7 @@ impl Picker {
             commands.set(
                 popup,
                 acacia_ui_style::longhand_id(name).unwrap(),
-                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
-                    UiLengthPercentage::px(value),
-                )),
+                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(value))),
             );
         }
         commands.set_class(anchor, "picker-open", true);
@@ -243,8 +229,7 @@ impl Picker {
     }
 
     fn refresh_field(&mut self, snapshot: &EditorPanelSnapshot) -> bool {
-        let panel =
-            InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot));
+        let panel = InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot));
         let Target::Field(previous, stamp) = &self.target else {
             return false;
         };
@@ -306,10 +291,7 @@ impl Picker {
                     .map(|(index, label)| {
                         let value = row.option_values.get(index).unwrap_or(label);
                         let checked = if flags {
-                            acacia_editor::presentation::inspector::layer_mask_bit_set(
-                                &row.raw_value,
-                                index as i32,
-                            )
+                            acacia_editor::presentation::inspector::layer_mask_bit_set(&row.raw_value, index as i32)
                         } else {
                             row.selected_index == index as i32
                         };
@@ -356,12 +338,7 @@ pub(super) fn publish(
     let searchable = picker.searchable();
     text(commands, document, "picker-class", picker.class());
     flag(commands, document, "picker-searchable", searchable);
-    text(
-        commands,
-        document,
-        "picker-placeholder",
-        picker.placeholder(),
-    );
+    text(commands, document, "picker-placeholder", picker.placeholder());
     flag(
         commands,
         document,
@@ -371,18 +348,8 @@ pub(super) fn publish(
     text(commands, document, "picker-filter", &picker.view.filter);
     let options = picker.options(snapshot);
     flag(commands, document, "picker-empty", options.is_empty());
-    flag(
-        commands,
-        document,
-        "picker-has-options",
-        !options.is_empty(),
-    );
-    flag(
-        commands,
-        document,
-        "picker-can-build",
-        picker.can_build(snapshot),
-    );
+    flag(commands, document, "picker-has-options", !options.is_empty());
+    flag(commands, document, "picker-can-build", picker.can_build(snapshot));
     let empty_message = if component {
         options::component_picker_message(snapshot)
     } else {
@@ -457,24 +424,18 @@ pub(super) fn handle(
         *picker = None;
         return Some(Ok(()));
     }
-    if matches!(id, "picker-filter" | "component-filter")
-        && event.changed() == Some(UiPropertyId::TEXT)
-    {
+    if matches!(id, "picker-filter" | "component-filter") && event.changed() == Some(UiPropertyId::TEXT) {
         current.view.filter = event.text()?.to_owned();
         return Some(Ok(()));
     }
-    if !matches!(id, "field-option" | "component-option")
-        || event.what() != (UiEventId::Command, UiEventPhase::End)
-    {
+    if !matches!(id, "field-option" | "component-option") || event.what() != (UiEventId::Command, UiEventPhase::End) {
         return None;
     }
     let key = event.item_text_key()?;
     let snapshot = session.read().snapshot;
     if !current.matches(&snapshot) {
         *picker = None;
-        return Some(Err(
-            "The picker target changed; the selection was discarded.".into(),
-        ));
+        return Some(Err("The picker target changed; the selection was discarded.".into()));
     }
     if !current.options(&snapshot).iter().any(|row| row.key == key) {
         return Some(Err("The option is no longer available.".into()));
@@ -505,16 +466,10 @@ pub(super) fn handle(
             })
         }
         Target::Field(row, _) if row.editor_kind == "flags" => {
-            let bit = value
-                .parse::<u8>()
-                .expect("the option came from the flags list");
-            let checked = !acacia_editor::presentation::inspector::layer_mask_bit_set(
-                &row.raw_value,
-                i32::from(bit),
-            );
+            let bit = value.parse::<u8>().expect("the option came from the flags list");
+            let checked = !acacia_editor::presentation::inspector::layer_mask_bit_set(&row.raw_value, i32::from(bit));
             command(session, move |session| {
-                session
-                    .edit_inspector_field(&row.stamp, InspectorFieldEdit::LayerBit { bit, checked })
+                session.edit_inspector_field(&row.stamp, InspectorFieldEdit::LayerBit { bit, checked })
             })
         }
         Target::Field(row, _) => {

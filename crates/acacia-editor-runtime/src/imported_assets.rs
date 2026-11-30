@@ -46,8 +46,7 @@ pub(super) fn hydrate_from_project(
     world: &mut World,
     project_root: &Path,
 ) -> Result<usize, acacia_asset::AssetRegistryError> {
-    let linked =
-        in_order(acacia_editor_protocol::editor_registry().entries::<ImportedAssetHydrator>());
+    let linked = in_order(acacia_editor_protocol::editor_registry().entries::<ImportedAssetHydrator>());
     if linked.is_empty() {
         return Ok(0);
     }
@@ -57,21 +56,15 @@ pub(super) fn hydrate_from_project(
     // renders, with stand-ins for whatever stayed unresolved. Reporting it as
     // an error would fail screenshots of worlds that are merely partially
     // imported.
-    let resolve =
-        |id: AssetId| -> Option<Vec<u8>> { store.read_output(&target, id).ok().flatten() };
-    Ok(linked
-        .iter()
-        .map(|hydrator| (hydrator.hydrate)(world, &resolve))
-        .sum())
+    let resolve = |id: AssetId| -> Option<Vec<u8>> { store.read_output(&target, id).ok().flatten() };
+    Ok(linked.iter().map(|hydrator| (hydrator.hydrate)(world, &resolve)).sum())
 }
 
 /// Let the linked packages stand in for what the import store could not
 /// serve. Run it after [`hydrate_from_project`], so a stand-in only ever
 /// replaces what stayed unresolved.
 pub(super) fn stand_in(world: &mut World) {
-    for hydrator in
-        in_order(acacia_editor_protocol::editor_registry().entries::<ImportedAssetHydrator>())
-    {
+    for hydrator in in_order(acacia_editor_protocol::editor_registry().entries::<ImportedAssetHydrator>()) {
         if let Some(stand_in) = hydrator.stand_in {
             stand_in(world);
         }

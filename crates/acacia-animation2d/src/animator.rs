@@ -18,8 +18,7 @@
 
 use acacia_app::Time;
 use acacia_core::playback::{
-    PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus,
-    PlaybackTable,
+    PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus, PlaybackTable,
 };
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, Component};
@@ -134,11 +133,7 @@ impl Animator2D {
     }
 
     /// Play `animation` from time 0 and return the handle its result is read by.
-    pub fn play_owned(
-        &mut self,
-        animation: Handle<SpriteAnimationClip>,
-        options: SpritePlayOptions,
-    ) -> PlaybackHandle {
+    pub fn play_owned(&mut self, animation: Handle<SpriteAnimationClip>, options: SpritePlayOptions) -> PlaybackHandle {
         let handle = self.issue_playback();
         self.play_owned_as(handle, animation, options);
         handle
@@ -163,8 +158,7 @@ impl Animator2D {
         }
         self.replace_current();
         self.current = handle;
-        self.playbacks
-            .set_contribution(handle, PlaybackContribution::Active);
+        self.playbacks.set_contribution(handle, PlaybackContribution::Active);
         self.speed = options.speed;
         self.start(animation);
     }
@@ -296,10 +290,7 @@ impl Animator2D {
             return;
         }
         self.finished_pulse = false;
-        if matches!(
-            animation.state(),
-            HandleState::Failed | HandleState::Missing
-        ) {
+        if matches!(animation.state(), HandleState::Failed | HandleState::Missing) {
             self.lose_current();
         }
     }
@@ -312,8 +303,7 @@ impl Animator2D {
     }
 
     fn replace_current(&mut self) {
-        self.playbacks
-            .finish(self.current, PlaybackResult::Interrupted);
+        self.playbacks.finish(self.current, PlaybackResult::Interrupted);
         self.playbacks
             .set_contribution(self.current, PlaybackContribution::None);
     }
@@ -321,10 +311,7 @@ impl Animator2D {
     /// Only an owned playback ends here: a direct play on a clip that cannot
     /// play keeps the state it always had, and nobody is waiting on it.
     fn lose_current(&mut self) {
-        if self
-            .playbacks
-            .finish(self.current, PlaybackResult::TargetLost)
-        {
+        if self.playbacks.finish(self.current, PlaybackResult::TargetLost) {
             self.playing = false;
             self.playbacks
                 .set_contribution(self.current, PlaybackContribution::None);
@@ -334,8 +321,7 @@ impl Animator2D {
     fn complete(&mut self) {
         self.playing = false;
         self.finished_pulse = true;
-        self.playbacks
-            .finish(self.current, PlaybackResult::Completed);
+        self.playbacks.finish(self.current, PlaybackResult::Completed);
     }
 
     fn resolve_frame(&self, anim: &SpriteAnimationClip) -> usize {
@@ -384,10 +370,7 @@ impl Animator2D {
 /// Indefinite playback wraps to its shortest complete period so float
 /// precision stays bounded across long play sessions. Finite playback stops
 /// after exactly `repeat_count` authored traversals and pulses `just_finished`.
-pub fn animator2d_tick_system(
-    mut players: Query<'_, &'static mut Animator2D, Active>,
-    time: Option<Res<'_, Time>>,
-) {
+pub fn animator2d_tick_system(mut players: Query<'_, &'static mut Animator2D, Active>, time: Option<Res<'_, Time>>) {
     let dt = time.map_or(0.0, |t| t.delta_secs());
     for player in players.iter_mut() {
         player.tick(dt);

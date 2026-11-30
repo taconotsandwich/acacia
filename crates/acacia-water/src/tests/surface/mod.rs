@@ -123,13 +123,7 @@ fn validation_names_the_first_field_out_of_range() {
                 ..base()
             },
         ),
-        (
-            "fetch",
-            WaterSurface {
-                fetch: 0.0,
-                ..base()
-            },
-        ),
+        ("fetch", WaterSurface { fetch: 0.0, ..base() }),
         (
             "absorption",
             WaterSurface {
@@ -163,11 +157,7 @@ fn validation_names_the_first_field_out_of_range() {
     for (field, surface) in cases {
         let error = surface.validate().expect_err(field);
         assert_eq!(error.field, field);
-        assert!(
-            error
-                .to_string()
-                .starts_with(&format!("WaterSurface {field} must be"))
-        );
+        assert!(error.to_string().starts_with(&format!("WaterSurface {field} must be")));
     }
 }
 
@@ -188,10 +178,7 @@ fn serialized_surfaces_round_trip_and_fill_missing_fields_with_defaults() {
     };
     let json = serde_json::to_string(&surface).unwrap();
     assert!(json.contains(r#""kind":"lake""#), "{json}");
-    assert_eq!(
-        serde_json::from_str::<WaterSurface>(&json).unwrap(),
-        surface
-    );
+    assert_eq!(serde_json::from_str::<WaterSurface>(&json).unwrap(), surface);
 
     let sparse: WaterSurface = serde_json::from_str(r#"{"wind_speed": 3.0}"#).unwrap();
     assert_eq!(
@@ -205,7 +192,6 @@ fn serialized_surfaces_round_trip_and_fill_missing_fields_with_defaults() {
 
 #[test]
 fn deserialization_refuses_a_surface_the_waves_reject() {
-    let error = serde_json::from_str::<WaterSurface>(r#"{"fetch": -5.0}"#)
-        .expect_err("a negative fetch must not load");
+    let error = serde_json::from_str::<WaterSurface>(r#"{"fetch": -5.0}"#).expect_err("a negative fetch must not load");
     assert!(error.to_string().contains("WaterSurface fetch must be"));
 }

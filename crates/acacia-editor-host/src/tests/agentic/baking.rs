@@ -25,16 +25,14 @@ impl Bakes {
         let release_rx = Arc::new(Mutex::new(release_rx));
         let owner = SessionThread::spawn_services(move || {
             let services = fixture();
-            services
-                .background()
-                .set_navmesh_baker(Arc::new(move |_bake| {
-                    let _ = entered_tx.send(());
-                    release_rx
-                        .lock()
-                        .unwrap()
-                        .recv()
-                        .unwrap_or_else(|_| Err("The test ended.".into()))
-                }));
+            services.background().set_navmesh_baker(Arc::new(move |_bake| {
+                let _ = entered_tx.send(());
+                release_rx
+                    .lock()
+                    .unwrap()
+                    .recv()
+                    .unwrap_or_else(|_| Err("The test ended.".into()))
+            }));
             Rc::try_unwrap(services).map_err(|_| "Fixture retained the services".into())
         })
         .unwrap();
@@ -91,10 +89,7 @@ impl Bakes {
         let deadline = Instant::now() + WAIT;
         loop {
             let job = self.job(id);
-            if !matches!(
-                job.status,
-                EditorJobStatus::Queued | EditorJobStatus::Running
-            ) {
+            if !matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running) {
                 return job;
             }
             assert!(Instant::now() < deadline, "{job:?}");
@@ -135,10 +130,7 @@ fn a_failed_bake_fails_its_job_with_the_reason() {
     let bakes = Bakes::start();
     let id = bakes.bake();
     bakes.entered.recv_timeout(WAIT).unwrap();
-    bakes
-        .release
-        .send(Err("Malformed geometry.".into()))
-        .unwrap();
+    bakes.release.send(Err("Malformed geometry.".into())).unwrap();
     let job = bakes.finished(id);
     assert_eq!(job.status, EditorJobStatus::Failed, "{job:?}");
     assert_eq!(job.message, "Malformed geometry.");

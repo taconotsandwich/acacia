@@ -1,6 +1,6 @@
 use acacia_editor::project::{
-    AssetDocument, AssetFilesystemOperation, EditorProjectError, OnImportFailure,
-    load_asset_registry, normalize_asset_stem, open_project_dir_from_state,
+    AssetDocument, AssetFilesystemOperation, EditorProjectError, OnImportFailure, load_asset_registry,
+    normalize_asset_stem, open_project_dir_from_state,
 };
 use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
@@ -18,14 +18,12 @@ mod sprite_frames;
 #[path = "animation/view.rs"]
 mod view;
 pub(super) use events::push_event_lanes;
-pub(crate) use imported::{
-    make_editable_clip_copy, refresh_clip_from_source, selected_clip_source,
-};
+pub(crate) use imported::{make_editable_clip_copy, refresh_clip_from_source, selected_clip_source};
 pub(crate) use keys::animation_clip3d_edit_key;
 pub(crate) use sprite_frames::{
     create_sprite_clip_asset, sprite_animation_clip_add_frame, sprite_animation_clip_move_frame,
-    sprite_animation_clip_remove_frame, sprite_animation_clip_set_direction,
-    sprite_animation_clip_set_frame_sprite, sprite_animation_clip_set_repeat_count,
+    sprite_animation_clip_remove_frame, sprite_animation_clip_set_direction, sprite_animation_clip_set_frame_sprite,
+    sprite_animation_clip_set_repeat_count,
 };
 pub(super) use view::animation_clip_inspector_fields;
 pub(crate) use view::selected_animation_view;
@@ -69,9 +67,7 @@ fn create_clip_source(
     let relative_path = format!("assets/animations/{stem}.acaciadata");
     let clip_path = project_dir.join(&relative_path);
     if clip_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(
-            clip_path.display().to_string(),
-        ));
+        return Err(EditorProjectError::AssetPathExists(clip_path.display().to_string()));
     }
     if let Some(parent) = clip_path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -84,9 +80,7 @@ fn create_clip_source(
 
 fn animation_positive_value(value: &str, field: &str) -> Result<f64, EditorProjectError> {
     let parsed = value.trim().parse::<f64>().map_err(|err| {
-        EditorProjectError::InvalidAnimationClipEdit(format!(
-            "{field} must be a finite, positive number: {err}"
-        ))
+        EditorProjectError::InvalidAnimationClipEdit(format!("{field} must be a finite, positive number: {err}"))
     })?;
     if !parsed.is_finite() || parsed <= 0.0 {
         return Err(EditorProjectError::InvalidAnimationClipEdit(format!(
@@ -135,9 +129,7 @@ fn edit_animation_clip_document_journaled(
     document.rewrite(service, state, &label, "animation", on_failure, |before| {
         let text = std::str::from_utf8(before).map_err(|_| not_editable())?;
         let mut document = text.parse::<toml_edit::DocumentMut>().map_err(|err| {
-            EditorProjectError::InvalidAnimationClipEdit(format!(
-                "existing {expected_type} is not valid TOML: {err}"
-            ))
+            EditorProjectError::InvalidAnimationClipEdit(format!("existing {expected_type} is not valid TOML: {err}"))
         })?;
         mutate(&mut document)?;
         let after = document.to_string().into_bytes();

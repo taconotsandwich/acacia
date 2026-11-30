@@ -3,9 +3,8 @@ use acacia_scripting_core::abi::Out;
 
 use crate::ffi::asset::{
     acacia_asset_load_group, acacia_asset_load_label, acacia_asset_preload, acacia_group_dispose,
-    acacia_group_error_count, acacia_group_error_id, acacia_group_error_message,
-    acacia_group_failed_count, acacia_group_has_failed, acacia_group_is_complete,
-    acacia_group_loaded_count, acacia_group_total_count,
+    acacia_group_error_count, acacia_group_error_id, acacia_group_error_message, acacia_group_failed_count,
+    acacia_group_has_failed, acacia_group_is_complete, acacia_group_loaded_count, acacia_group_total_count,
 };
 use acacia_scripting_core::abi::out_value;
 
@@ -30,10 +29,7 @@ fn asset_load_label_null_returns_invalid() {
 
 #[test]
 fn asset_load_label_null_out_returns_invalid() {
-    assert_eq!(
-        load_label("level_1", Out::null()),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(load_label("level_1", Out::null()), StatusCode::InvalidArgument);
 }
 
 #[test]
@@ -47,19 +43,13 @@ fn asset_load_label_negative_len_returns_invalid() {
 #[test]
 fn asset_load_label_blank_returns_invalid() {
     let mut out = 0_u64;
-    assert_eq!(
-        load_label(" ", Out::from(&mut out)),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(load_label(" ", Out::from(&mut out)), StatusCode::InvalidArgument);
 }
 
 #[test]
 fn asset_load_label_no_world_returns_error() {
     let mut out = 0_u64;
-    assert_eq!(
-        load_label("level_1", Out::from(&mut out)),
-        StatusCode::InternalError
-    );
+    assert_eq!(load_label("level_1", Out::from(&mut out)), StatusCode::InternalError);
 }
 
 #[test]
@@ -89,8 +79,7 @@ fn group_error_invalid_returns_error() {
 
     let mut bytes = [0u8; 16];
     // SAFETY: `bytes` is `bytes.len()` writable bytes.
-    let len =
-        unsafe { acacia_group_error_message(99999, 0, bytes.as_mut_ptr(), bytes.len() as i32) };
+    let len = unsafe { acacia_group_error_message(99999, 0, bytes.as_mut_ptr(), bytes.len() as i32) };
     assert_eq!(len, -1);
 
     // SAFETY: the export rejects the negative length before writing `bytes`.
@@ -105,8 +94,7 @@ fn group_error_negative_index_returns_error() {
 
     let mut bytes = [0u8; 16];
     // SAFETY: `bytes` is `bytes.len()` writable bytes.
-    let len =
-        unsafe { acacia_group_error_message(99999, -1, bytes.as_mut_ptr(), bytes.len() as i32) };
+    let len = unsafe { acacia_group_error_message(99999, -1, bytes.as_mut_ptr(), bytes.len() as i32) };
     assert_eq!(len, -1);
 }
 
@@ -139,19 +127,13 @@ fn preload_negative_len_returns_invalid() {
 #[test]
 fn preload_blank_label_returns_invalid() {
     let mut out = 0_u64;
-    assert_eq!(
-        preload(" ", Out::from(&mut out)),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(preload(" ", Out::from(&mut out)), StatusCode::InvalidArgument);
 }
 
 #[test]
 fn preload_no_world_returns_error() {
     let mut out = 0_u64;
-    assert_eq!(
-        preload("level_1", Out::from(&mut out)),
-        StatusCode::InternalError
-    );
+    assert_eq!(preload("level_1", Out::from(&mut out)), StatusCode::InternalError);
 }
 
 #[test]

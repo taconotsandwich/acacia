@@ -3,24 +3,15 @@ use std::collections::HashMap;
 use acacia_core::AssetId;
 
 use crate::document::{
-    ColorSpace, ModelDocument, ModelNode, ModelTexture, ModelTransform, NodeAttachment,
-    TextureBinding, TextureSource,
+    ColorSpace, ModelDocument, ModelNode, ModelTexture, ModelTransform, NodeAttachment, TextureBinding, TextureSource,
 };
 
 impl ModelDocument {
-    pub fn bind_resolved(
-        &mut self,
-        texture_by_asset: &mut HashMap<AssetId, usize>,
-        id: AssetId,
-    ) -> TextureBinding {
+    pub fn bind_resolved(&mut self, texture_by_asset: &mut HashMap<AssetId, usize>, id: AssetId) -> TextureBinding {
         TextureBinding::Texture(self.intern_resolved(texture_by_asset, id))
     }
 
-    pub fn intern_resolved(
-        &mut self,
-        texture_by_asset: &mut HashMap<AssetId, usize>,
-        id: AssetId,
-    ) -> usize {
+    pub fn intern_resolved(&mut self, texture_by_asset: &mut HashMap<AssetId, usize>, id: AssetId) -> usize {
         if let Some(&index) = texture_by_asset.get(&id) {
             return index;
         }

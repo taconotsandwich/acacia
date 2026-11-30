@@ -44,10 +44,7 @@ fn blank_light() -> FfiLight {
 
 fn get_light(entity: FfiEntity) -> FfiLight {
     let mut light = blank_light();
-    assert_eq!(
-        acacia_light_get(entity, Out::from(&mut light)),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_light_get(entity, Out::from(&mut light)), StatusCode::Ok);
     light
 }
 
@@ -210,47 +207,29 @@ fn light_set_rejects_invalid_ffi_values() {
         };
 
         light.light_type = FfiLightType(255);
-        assert_eq!(
-            acacia_light_set(entity, Some(&light)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_light_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.light_type = FfiLightType::POINT;
         light.color_r = f32::NAN;
-        assert_eq!(
-            acacia_light_set(entity, Some(&light)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_light_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.color_r = 1.0;
         light.intensity = -1.0;
-        assert_eq!(
-            acacia_light_set(entity, Some(&light)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_light_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.intensity = 800.0;
         light.range = 0.0;
-        assert_eq!(
-            acacia_light_set(entity, Some(&light)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_light_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.light_type = FfiLightType::SPOT;
         light.range = 25.0;
         light.inner_angle = 0.8;
         light.outer_angle = 0.5;
-        assert_eq!(
-            acacia_light_set(entity, Some(&light)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_light_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.inner_angle = 0.2;
         light.outer_angle = std::f32::consts::PI + 0.1;
-        assert_eq!(
-            acacia_light_set(entity, Some(&light)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_light_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.outer_angle = 0.5;
         for invalid in [
@@ -285,10 +264,7 @@ fn light_set_rejects_invalid_ffi_values() {
                 ..light
             },
         ] {
-            assert_eq!(
-                acacia_light_set(entity, Some(&invalid)),
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(acacia_light_set(entity, Some(&invalid)), StatusCode::InvalidArgument);
         }
     })
     .expect("no world is bound");
@@ -341,9 +317,7 @@ fn light_get_no_world() {
 
 // --- Deferred read-through overlay (read-your-writes) ---
 
-use acacia_scripting_core::script_commands::{
-    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
-};
+use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred};
 
 fn reset_dispatch_state() {
     crate::register();
@@ -417,10 +391,7 @@ fn deferred_light_read_your_writes() {
         assert_eq!(status, StatusCode::Ok);
 
         let out = get_light(entity);
-        assert_eq!(
-            out.intensity, 9.0,
-            "getter must read its own deferred write"
-        );
+        assert_eq!(out.intensity, 9.0, "getter must read its own deferred write");
         assert_eq!(out.range, 20.0);
         assert_eq!(out.casts_shadows, written.casts_shadows);
         assert_eq!(out.contact_shadows, written.contact_shadows);
@@ -429,9 +400,7 @@ fn deferred_light_read_your_writes() {
 
         // Live component is untouched (write was only deferred + overlaid).
         scope.with_mut(|world| {
-            let live = world
-                .get_component::<acacia_light3d::PointLight3D>(e)
-                .unwrap();
+            let live = world.get_component::<acacia_light3d::PointLight3D>(e).unwrap();
             assert_eq!(live.intensity, 1.0, "live world must not be mutated");
         });
 

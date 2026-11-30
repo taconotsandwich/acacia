@@ -6,9 +6,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankAsset, AudioClip, AudioConfig, AudioError, AudioEventDefinition, AudioEventId,
-    AudioEvents, AudioPlugin, AudioState, EventInstance, EventState, Fade, Instrument,
-    ParameterFlags, Quantization,
+    AudioBankAsset, AudioClip, AudioConfig, AudioError, AudioEventDefinition, AudioEventId, AudioEvents, AudioPlugin,
+    AudioState, EventInstance, EventState, Fade, Instrument, ParameterFlags, Quantization,
 };
 use acacia_audio_event_model::dialogue::DialogueEvent;
 use acacia_loader::AssetLoaderPlugin;
@@ -46,8 +45,7 @@ pub(super) fn rehearse(
     app.add_plugin(AudioPlugin::without_output());
 
     let (definition, lines) = stage(&app, event, dialogue)?;
-    let mut events = AudioEvents::new(&app.world.resource::<AudioState>(), EVENT_CAPACITY, seed)
-        .map_err(text)?;
+    let mut events = AudioEvents::new(&app.world.resource::<AudioState>(), EVENT_CAPACITY, seed).map_err(text)?;
     let root = events.create(Arc::new(definition)).map_err(text)?;
     *app.world.resource_mut::<AudioEvents>() = events;
 
@@ -75,11 +73,7 @@ fn stage(
     let bank = banks.create(BANK).map_err(text)?;
     let clip = AudioClip::buffered(vec![0.0; 4_800].into(), 48_000, 1, 4_800, 0.1);
     banks
-        .insert(
-            bank,
-            CLIP,
-            AudioBankAsset::Clip(AssetId::new(), Arc::new(clip)),
-        )
+        .insert(bank, CLIP, AudioBankAsset::Clip(AssetId::new(), Arc::new(clip)))
         .map_err(text)?;
     let clip = banks.asset_reference(bank, CLIP).map_err(text)?;
 
@@ -88,11 +82,7 @@ fn stage(
         let mut line = template(name)?;
         line.instrument = Instrument::Single { clip: clip.clone() };
         banks
-            .insert(
-                bank,
-                name,
-                AudioBankAsset::Event(AssetId::new(), Arc::new(line)),
-            )
+            .insert(bank, name, AudioBankAsset::Event(AssetId::new(), Arc::new(line)))
             .map_err(text)?;
         let reference = banks.asset_reference(bank, name).map_err(text)?;
         lines.push((reference.clone(), shown));
@@ -141,10 +131,7 @@ fn start_once(
         .map_err(text)?;
     for _ in 0..STOP_ROUNDS {
         app.update();
-        app.world
-            .resource::<AudioState>()
-            .render(STOP_FRAMES)
-            .map_err(text)?;
+        app.world.resource::<AudioState>().render(STOP_FRAMES).map_err(text)?;
     }
     if app.world.resource::<AudioEvents>().state(root) != EventState::Stopped {
         return Err("The event did not stop between starts.".to_owned());

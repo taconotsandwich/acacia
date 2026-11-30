@@ -11,9 +11,7 @@ fn kf<T: Serialize>(time: f32, value: T) -> Keyframe<T> {
 fn make_skeleton(bone_count: u16) -> Skeleton {
     Skeleton::new(
         (0..bone_count).map(|i| format!("bone_{i}")).collect(),
-        (0..bone_count as i16)
-            .map(|i| if i == 0 { -1 } else { 0 })
-            .collect(),
+        (0..bone_count as i16).map(|i| if i == 0 { -1 } else { 0 }).collect(),
         vec![BoneTransform::IDENTITY; bone_count as usize],
         vec![Mat4::IDENTITY; bone_count as usize],
     )
@@ -104,10 +102,7 @@ fn test_sample_writes_animated_bones_only() {
             vec![kf(0.0, Quat::IDENTITY), kf(1.0, Quat::IDENTITY)],
             InterpolationMode::Linear,
         ),
-        scales: AnimationCurve::new(
-            vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)],
-            InterpolationMode::Linear,
-        ),
+        scales: AnimationCurve::new(vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)], InterpolationMode::Linear),
     });
 
     clip.sample(0.5, &skel, &mut output).unwrap();
@@ -145,10 +140,7 @@ fn sample_partial_trs_track_preserves_rest_pose_components() {
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: AnimationCurve::new(
-            vec![
-                kf(0.0, Vec3::new(1.0, 2.0, 3.0)),
-                kf(1.0, Vec3::new(5.0, 2.0, 3.0)),
-            ],
+            vec![kf(0.0, Vec3::new(1.0, 2.0, 3.0)), kf(1.0, Vec3::new(5.0, 2.0, 3.0))],
             InterpolationMode::Linear,
         ),
         rotations: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
@@ -174,10 +166,7 @@ fn stepped_clip_holds_each_key_from_its_time_through_the_end() {
             vec![kf(0.0, Vec3::ZERO), kf(0.5, Vec3::X), kf(1.0, Vec3::Y)],
             InterpolationMode::Step,
         ),
-        rotations: AnimationCurve::new(
-            vec![kf(0.0, Quat::IDENTITY), kf(1.0, turned)],
-            InterpolationMode::Step,
-        ),
+        rotations: AnimationCurve::new(vec![kf(0.0, Quat::IDENTITY), kf(1.0, turned)], InterpolationMode::Step),
         scales: AnimationCurve::new(Vec::new(), InterpolationMode::Step),
     });
 
@@ -209,10 +198,7 @@ fn test_animation_clip_loader_round_trip() {
             vec![kf(0.0, Quat::IDENTITY), kf(1.0, Quat::IDENTITY)],
             InterpolationMode::Linear,
         ),
-        scales: AnimationCurve::new(
-            vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)],
-            InterpolationMode::Linear,
-        ),
+        scales: AnimationCurve::new(vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)], InterpolationMode::Linear),
     });
     let bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
 
@@ -234,10 +220,7 @@ fn test_animation_clip_loads_from_bytes_without_its_skeleton() {
     let mut server = acacia_loader::AssetServer::new();
     server.register_loader(AnimationClipLoader3D);
     let clip = AnimationClip3D::new(AssetId::new(), 1.0, 30.0);
-    let handle = server.load_from_bytes::<AnimationClip3D>(
-        AssetId::new(),
-        &crate::asset_codec::encode(&clip).unwrap(),
-    );
+    let handle = server.load_from_bytes::<AnimationClip3D>(AssetId::new(), &crate::asset_codec::encode(&clip).unwrap());
     server.process_dependencies();
     assert_eq!(
         handle.state(),
@@ -363,12 +346,7 @@ fn test_root_motion_delta_raw_composes_rotated_loop_translation() {
 
     assert!((translation.x - 1.0).abs() < 1e-5);
     assert!(translation.z.abs() < 1e-5);
-    assert!(
-        rotation
-            .dot(Quat::from_rotation_y(std::f32::consts::PI))
-            .abs()
-            > 0.999
-    );
+    assert!(rotation.dot(Quat::from_rotation_y(std::f32::consts::PI)).abs() > 0.999);
 }
 
 #[test]
@@ -388,16 +366,10 @@ fn test_root_motion_delta_once_uses_relative_transform_space() {
     };
 
     let (translation, rotation) = root_motion.compute_delta(0.5, 1.0, 1.0, LoopMode::Once);
-    let expected_translation =
-        Quat::from_rotation_y(-std::f32::consts::FRAC_PI_4) * Vec3::new(0.5, 0.0, 0.0);
+    let expected_translation = Quat::from_rotation_y(-std::f32::consts::FRAC_PI_4) * Vec3::new(0.5, 0.0, 0.0);
 
     assert!((translation - expected_translation).length() < 1e-5);
-    assert!(
-        rotation
-            .dot(Quat::from_rotation_y(std::f32::consts::FRAC_PI_4))
-            .abs()
-            > 0.999
-    );
+    assert!(rotation.dot(Quat::from_rotation_y(std::f32::consts::FRAC_PI_4)).abs() > 0.999);
 }
 
 #[test]

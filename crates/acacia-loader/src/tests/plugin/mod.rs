@@ -22,8 +22,7 @@ struct TextLoader;
 impl AssetLoader for TextLoader {
     type Asset = TextAsset;
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TextAsset, AssetError> {
-        let content = String::from_utf8(bytes.to_vec())
-            .map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        let content = String::from_utf8(bytes.to_vec()).map_err(|e| AssetError::Deserialize(e.to_string()))?;
         Ok(TextAsset { content })
     }
     fn extensions(&self) -> &[&str] {
@@ -100,11 +99,8 @@ fn player_plugin_registers_binary_loader() {
 fn player_plugin_decodes_text_from_a_packed_group() {
     let asset_id = AssetId::new();
     let payload = b"packed text";
-    let encoded = encode_asset_group_v1(
-        AssetGroupCompressionV1::None,
-        &[(asset_id, payload.as_slice())],
-    )
-    .expect("encode packed group");
+    let encoded = encode_asset_group_v1(AssetGroupCompressionV1::None, &[(asset_id, payload.as_slice())])
+        .expect("encode packed group");
     let record = &encoded.records()[0];
     let group = GroupDescriptor {
         id: GroupId(0),
@@ -178,10 +174,7 @@ fn repeated_pressure_is_coalesced_and_recovery_rearms_reporting() {
         (0..4)
             .map(|_| {
                 app.update();
-                app.world
-                    .read_events::<MemoryPressureEvent>()
-                    .unwrap()
-                    .len()
+                app.world.read_events::<MemoryPressureEvent>().unwrap().len()
             })
             .sum()
     }
@@ -200,13 +193,7 @@ fn repeated_pressure_is_coalesced_and_recovery_rearms_reporting() {
     assert_eq!(count(&mut app), 0);
     drop(handle);
     assert_eq!(count(&mut app), 0);
-    assert_eq!(
-        app.world
-            .resource::<AssetServer>()
-            .resident_memory()
-            .total_bytes(),
-        0
-    );
+    assert_eq!(app.world.resource::<AssetServer>().resident_memory().total_bytes(), 0);
     let _handle = app
         .world
         .resource::<AssetServer>()

@@ -4,11 +4,9 @@ use crate::state::{EditorState, ScriptDimension};
 use acacia_api_desc::{DescriptorKey, DescriptorRef, FieldDescriptor, FieldType};
 
 fn check_script_reference_picker(owner: &str, target: &str, target_key: &str, native: bool) {
-    let mut owner_behavior =
-        ScriptBehaviorEntry::managed(owner, "Owner", 1, 0, ScriptDimension::General).unwrap();
+    let mut owner_behavior = ScriptBehaviorEntry::managed(owner, "Owner", 1, 0, ScriptDimension::General).unwrap();
     if native {
-        owner_behavior.descriptor.key =
-            DescriptorKey::new(format!("script://Rust/{owner}")).unwrap();
+        owner_behavior.descriptor.key = DescriptorKey::new(format!("script://Rust/{owner}")).unwrap();
     }
     owner_behavior.descriptor.fields = vec![FieldDescriptor::new(
         "target",
@@ -16,8 +14,7 @@ fn check_script_reference_picker(owner: &str, target: &str, target_key: &str, na
             component_type: DescriptorRef::new(DescriptorKey::new(target_key).unwrap()),
         },
     )];
-    let mut target_behavior =
-        ScriptBehaviorEntry::managed(target, "Target", 2, 0, ScriptDimension::General).unwrap();
+    let mut target_behavior = ScriptBehaviorEntry::managed(target, "Target", 2, 0, ScriptDimension::General).unwrap();
     target_behavior.descriptor.key = DescriptorKey::new(target_key).unwrap();
     let mut state = EditorState::default();
     let behaviors = vec![owner_behavior, target_behavior];
@@ -36,8 +33,7 @@ fn check_script_reference_picker(owner: &str, target: &str, target_key: &str, na
     state.attach_script_to_node("owner", owner).unwrap();
     state.select_node("owner");
     let snapshot = state.snapshot();
-    let panel =
-        InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
+    let panel = InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
     let row = panel
         .rows
         .iter()
@@ -76,20 +72,10 @@ fn check_script_reference_picker(owner: &str, target: &str, target_key: &str, na
 
 #[test]
 fn rust_script_reference_picker_lists_nodes_with_the_filtered_script() {
-    check_script_reference_picker(
-        "game::Owner",
-        "game::Target",
-        "script://Rust/game::Target",
-        true,
-    );
+    check_script_reference_picker("game::Owner", "game::Target", "script://Rust/game::Target", true);
 }
 
 #[test]
 fn managed_script_reference_picker_lists_nodes_with_the_filtered_script() {
-    check_script_reference_picker(
-        "Game.Owner",
-        "Game.Target",
-        "script://GameAssembly/Game.Target",
-        false,
-    );
+    check_script_reference_picker("Game.Owner", "Game.Target", "script://GameAssembly/Game.Target", false);
 }

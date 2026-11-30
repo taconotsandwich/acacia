@@ -5,20 +5,13 @@ const ATTACH_BATCH_SCRIPT_B: &str = "Game.AttachBatchB";
 const ATTACH_BATCH_REFERENCE_TYPE: u64 = 0xa77a_c001;
 
 static ATTACH_BATCH_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-static ATTACH_BATCH_ENTER_CALLS: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
-static ATTACH_BATCH_RESPONSE_LEN: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
-static ATTACH_BATCH_RESPONSE_PTR: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
-static ATTACH_BATCH_DISPATCH_CALLS: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
-static ATTACH_BATCH_EARLY_STATUS: std::sync::atomic::AtomicU32 =
-    std::sync::atomic::AtomicU32::new(u32::MAX);
-static ATTACH_BATCH_EARLY_COUNT: std::sync::atomic::AtomicI32 =
-    std::sync::atomic::AtomicI32::new(-1);
-static ATTACH_BATCH_REJECT_COLLECTION: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
+static ATTACH_BATCH_ENTER_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static ATTACH_BATCH_RESPONSE_LEN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static ATTACH_BATCH_RESPONSE_PTR: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static ATTACH_BATCH_DISPATCH_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static ATTACH_BATCH_EARLY_STATUS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+static ATTACH_BATCH_EARLY_COUNT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+static ATTACH_BATCH_REJECT_COLLECTION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static ATTACH_BATCH_COLLECTED: std::sync::Mutex<Vec<u64>> = std::sync::Mutex::new(Vec::new());
 
 unsafe extern "C" fn attach_batch_enter(
@@ -43,8 +36,7 @@ unsafe extern "C" fn attach_batch_enter(
         offset += 2;
         let name = std::str::from_utf8(&request[offset..offset + name_len]).unwrap();
         offset += name_len;
-        let fields_len =
-            u32::from_le_bytes(request[offset..offset + 4].try_into().unwrap()) as usize;
+        let fields_len = u32::from_le_bytes(request[offset..offset + 4].try_into().unwrap()) as usize;
         offset += 4 + fields_len;
 
         instances.extend_from_slice(&entity_bits.to_le_bytes());
@@ -94,8 +86,7 @@ extern "C" fn attach_batch_awake(_gc_handle: u64, entity_bits: u64) {
 
     let collected = acacia_script_cs::ffi::access::write_world(|world| {
         let entity = acacia_core::Entity::from(acacia_scripting_core::FfiEntity(entity_bits));
-        let script_type =
-            acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_A));
+        let script_type = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_A));
         world
             .resource_mut::<acacia_scripting_core::ManagedScriptStore>()
             .fixed_fields_mut(entity, script_type)
@@ -105,10 +96,7 @@ extern "C" fn attach_batch_awake(_gc_handle: u64, entity_bits: u64) {
     })
     .unwrap();
     let (status, count) = match collected {
-        Ok(count) => (
-            acacia_scripting_core::StatusCode::Ok,
-            i32::try_from(count).unwrap(),
-        ),
+        Ok(count) => (acacia_scripting_core::StatusCode::Ok, i32::try_from(count).unwrap()),
         Err(_) => (acacia_scripting_core::StatusCode::InternalError, -1),
     };
     ATTACH_BATCH_EARLY_STATUS.store(status as u32, Ordering::SeqCst);
@@ -135,11 +123,7 @@ unsafe extern "C" fn attach_batch_dispatch_packet(packet_ptr: *mut u8, packet_le
         let request = view.header();
         assert_eq!(request.opcode, Opcode::DispatchControl);
         let controls = view
-            .records::<DispatchControlRecord>(
-                request.records_offset,
-                request.record_count,
-                "attach-batch controls",
-            )
+            .records::<DispatchControlRecord>(request.records_offset, request.record_count, "attach-batch controls")
             .expect("attach-batch controls");
         let mut saw_retirements = false;
         for control in controls {
@@ -199,25 +183,23 @@ unsafe extern "C" fn attach_batch_dispatch_packet(packet_ptr: *mut u8, packet_le
 }
 
 fn attach_batch_field_blob(type_id: u64) -> acacia_script_fields::field_map::FieldBlobEntry {
-    acacia_script_fields::field_map::seal_script_layout_fingerprint(
-        acacia_script_fields::field_map::FieldBlobEntry {
-            network_schema_id: 0,
-            type_id,
-            layout_fingerprint: 0,
-            blob_size: 8,
-            blob_alignment: 8,
-            fields: vec![acacia_script_fields::field_map::FieldEntry {
-                former_names: Vec::new(),
-                replication: Default::default(),
-                type_tag: acacia_script_fields::field_map::FIELD_TAG_REFERENCE_RID,
-                ecs_offset: 0,
-                name: "Root".to_owned(),
-            }],
-            dynamic_fields: Vec::new(),
-            default_blob: vec![0; 8],
-            dynamic_defaults: Vec::new(),
-        },
-    )
+    acacia_script_fields::field_map::seal_script_layout_fingerprint(acacia_script_fields::field_map::FieldBlobEntry {
+        network_schema_id: 0,
+        type_id,
+        layout_fingerprint: 0,
+        blob_size: 8,
+        blob_alignment: 8,
+        fields: vec![acacia_script_fields::field_map::FieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            type_tag: acacia_script_fields::field_map::FIELD_TAG_REFERENCE_RID,
+            ecs_offset: 0,
+            name: "Root".to_owned(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: vec![0; 8],
+        dynamic_defaults: Vec::new(),
+    })
     .expect("seal canonical v1 field-map fixture")
 }
 
@@ -234,10 +216,8 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     ATTACH_BATCH_REJECT_COLLECTION.store(false, Ordering::SeqCst);
     ATTACH_BATCH_COLLECTED.lock().unwrap().clear();
 
-    let script_a =
-        acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_A));
-    let script_b =
-        acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_B));
+    let script_a = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_A));
+    let script_b = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_B));
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting_core::dispatch::ManagedPlayDispatcher {
         enter: attach_batch_enter,
@@ -342,10 +322,7 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     let three = table.create(ATTACH_BATCH_REFERENCE_TYPE).unwrap();
     let four = table.create(ATTACH_BATCH_REFERENCE_TYPE).unwrap();
     let payload = |target: acacia_script_fields::ReferenceId| {
-        acacia_script_fields::ReferencePayload::new(
-            target.get().to_le_bytes().to_vec(),
-            BTreeMap::new(),
-        )
+        acacia_script_fields::ReferencePayload::new(target.get().to_le_bytes().to_vec(), BTreeMap::new())
     };
     let mut transaction = table.transaction();
     transaction.replace_payload(one, payload(two)).unwrap();

@@ -311,21 +311,11 @@ fn collect_sorts_by_layer_and_order() {
 
     // Order: 5 (back), -2 (front by negative), UI layer (last by layer).
     let a = world.spawn();
-    world.add_component(
-        a,
-        SpriteRenderer::new(sprite.clone())
-            .with_sort_layer(0)
-            .with_order(5),
-    );
+    world.add_component(a, SpriteRenderer::new(sprite.clone()).with_sort_layer(0).with_order(5));
     world.add_component(a, make_global(Vec2::ZERO));
 
     let b = world.spawn();
-    world.add_component(
-        b,
-        SpriteRenderer::new(sprite.clone())
-            .with_sort_layer(0)
-            .with_order(-2),
-    );
+    world.add_component(b, SpriteRenderer::new(sprite.clone()).with_sort_layer(0).with_order(-2));
     world.add_component(b, make_global(Vec2::ZERO));
 
     let c = world.spawn();
@@ -457,12 +447,7 @@ fn collect_atlas_list_is_sorted_by_asset_id() {
     // first-encounter spawn order almost certainly differs from sorted
     // order. The collected `frame.atlases` must be sorted ascending.
     let mut world = world_with_camera((800, 600));
-    let atlases = [
-        loaded_atlas(),
-        loaded_atlas(),
-        loaded_atlas(),
-        loaded_atlas(),
-    ];
+    let atlases = [loaded_atlas(), loaded_atlas(), loaded_atlas(), loaded_atlas()];
     for (i, atlas) in atlases.iter().enumerate() {
         let sprite = loaded_sprite(atlas.clone());
         let e = world.spawn();

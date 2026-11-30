@@ -18,9 +18,7 @@ fn shared_bindings_keep_entity_clocks_parameters_and_lod_switches_independent() 
         frame_intervals: vec![1],
     });
     app.add_plugin(crate::AnimationRuntimePlugin);
-    app.world
-        .resource_mut::<Time>()
-        .advance_seconds_before_schedule(0.125);
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.125);
     let mut entities = Vec::new();
     let mut independent = Vec::new();
     for index in 0..32 {
@@ -29,10 +27,7 @@ fn shared_bindings_keep_entity_clocks_parameters_and_lod_switches_independent() 
         animator.lod_level = 1 + index % 2;
         animator.speed = 0.5 + index as f32 / 32.0;
         animator.parameters.floats[0] = index as f32 / 32.0;
-        independent.push((
-            animator.clone(),
-            AnimationEntityEvaluationScratch::default(),
-        ));
+        independent.push((animator.clone(), AnimationEntityEvaluationScratch::default()));
         app.world.insert(entity, animator);
         app.world.insert(
             entity,
@@ -41,12 +36,7 @@ fn shared_bindings_keep_entity_clocks_parameters_and_lod_switches_independent() 
             },
         );
         app.world.insert(entity, PoseOutput::new(64));
-        app.world.insert(
-            entity,
-            SkinningData {
-                matrices: Vec::new(),
-            },
-        );
+        app.world.insert(entity, SkinningData { matrices: Vec::new() });
         entities.push(entity);
     }
     let mut system = animation_evaluate::<false>.into_system();
@@ -59,18 +49,13 @@ fn shared_bindings_keep_entity_clocks_parameters_and_lod_switches_independent() 
                     .unwrap()
                     .reset_graph_state();
                 independent[index].0.reset_graph_state();
-                independent[index]
-                    .0
-                    .sync_to_graph(&graph_handle.get().unwrap());
+                independent[index].0.sync_to_graph(&graph_handle.get().unwrap());
             }
         }
         if tick == 1 {
             for (index, &entity) in entities.iter().enumerate() {
                 let level = 2 - (index % 2) as u8;
-                app.world
-                    .get_component_mut::<Animator3D>(entity)
-                    .unwrap()
-                    .lod_level = level;
+                app.world.get_component_mut::<Animator3D>(entity).unwrap().lod_level = level;
                 independent[index].0.lod_level = level;
             }
         }
@@ -85,10 +70,7 @@ fn shared_bindings_keep_entity_clocks_parameters_and_lod_switches_independent() 
                 Some(&app.world.resource::<AssetServer>()),
             );
             assert_eq!(
-                app.world
-                    .get::<PoseOutput>(entity)
-                    .unwrap()
-                    .local_transforms,
+                app.world.get::<PoseOutput>(entity).unwrap().local_transforms,
                 pose.local_transforms
             );
             assert_eq!(
@@ -96,11 +78,7 @@ fn shared_bindings_keep_entity_clocks_parameters_and_lod_switches_independent() 
                 skinning.matrices
             );
             assert_eq!(
-                app.world
-                    .get::<Animator3D>(entity)
-                    .unwrap()
-                    .graph_instance
-                    .state,
+                app.world.get::<Animator3D>(entity).unwrap().graph_instance.state,
                 animator.graph_instance.state
             );
         }
@@ -120,10 +98,7 @@ fn shared_bindings_keep_entity_clocks_parameters_and_lod_switches_independent() 
         for index in 2..entities.len() {
             assert!(Arc::ptr_eq(
                 cache.entries[&entities[index]].binding.as_ref().unwrap(),
-                cache.entries[&entities[index % 2]]
-                    .binding
-                    .as_ref()
-                    .unwrap(),
+                cache.entries[&entities[index % 2]].binding.as_ref().unwrap(),
             ));
         }
     }

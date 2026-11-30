@@ -93,10 +93,7 @@ impl SyntheticMicrophone {
 
     /// Whether a session still reads from the last capture opened.
     pub fn is_open(&self) -> bool {
-        self.lock()
-            .writer
-            .as_ref()
-            .is_some_and(|writer| !writer.abandoned())
+        self.lock().writer.as_ref().is_some_and(|writer| !writer.abandoned())
     }
 
     /// Deliver a block from the device, interleaved at the capture width. With

@@ -21,27 +21,15 @@ impl EditorGizmos {
         finite(to)?;
         add(json!({"kind": "line", "from": from, "to": to, "color": color_or_white(color)?}))
     }
-    pub fn draw_wire_cube(
-        center: [f32; 3],
-        size: [f32; 3],
-        color: Option<[f32; 4]>,
-    ) -> Result<(), String> {
+    pub fn draw_wire_cube(center: [f32; 3], size: [f32; 3], color: Option<[f32; 4]>) -> Result<(), String> {
         finite(center)?;
         finite(size)?;
-        add(
-            json!({"kind": "wireCube", "center": center, "size": size, "color": color_or_white(color)?}),
-        )
+        add(json!({"kind": "wireCube", "center": center, "size": size, "color": color_or_white(color)?}))
     }
-    pub fn draw_wire_sphere(
-        center: [f32; 3],
-        radius: f32,
-        color: Option<[f32; 4]>,
-    ) -> Result<(), String> {
+    pub fn draw_wire_sphere(center: [f32; 3], radius: f32, color: Option<[f32; 4]>) -> Result<(), String> {
         finite(center)?;
         finite([radius])?;
-        add(
-            json!({"kind": "wireSphere", "center": center, "radius": radius, "color": color_or_white(color)?}),
-        )
+        add(json!({"kind": "wireSphere", "center": center, "radius": radius, "color": color_or_white(color)?}))
     }
     /// A `size` box around `center` turned by `rotation`, a quaternion as
     /// x, y, z, w.
@@ -121,8 +109,8 @@ fn add(shape: Value) -> Result<(), String> {
     DRAWING.with(|drawing| {
         // SAFETY: Only collect() sets this pointer. Its private scope owns the
         // box on this thread and restores the previous pointer before dropping.
-        let drawing = unsafe { drawing.get().as_ref() }
-            .ok_or("EditorGizmos draws only inside a #[draw_gizmo] method.")?;
+        let drawing =
+            unsafe { drawing.get().as_ref() }.ok_or("EditorGizmos draws only inside a #[draw_gizmo] method.")?;
         drawing.borrow_mut().push(shape);
         Ok(())
     })
@@ -172,12 +160,8 @@ struct Run {
     targets: Vec<usize>,
 }
 
-pub(crate) fn draw_batch(
-    plugins: &crate::plugins::PluginScope,
-    arguments: &Value,
-) -> Result<Value, String> {
-    let batch: Batch =
-        serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
+pub(crate) fn draw_batch(plugins: &crate::plugins::PluginScope, arguments: &Value) -> Result<Value, String> {
+    let batch: Batch = serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
     let mut shapes = Vec::new();
     let mut errors = Vec::new();
     for run in batch.runs {
@@ -193,19 +177,13 @@ pub(crate) fn draw_batch(
         });
         let callback = declaration.and_then(|(plugin, _)| {
             EDITOR_GIZMO_CALLBACKS.iter().find(|callback| {
-                callback.plugin == plugin
-                    && callback.type_name == run.type_name
-                    && callback.method == run.method
+                callback.plugin == plugin && callback.type_name == run.type_name && callback.method == run.method
             })
         });
         for index in run.targets {
-            let target = batch
-                .targets
-                .get(index)
-                .ok_or("Gizmo target index is out of range")?;
+            let target = batch.targets.get(index).ok_or("Gizmo target index is out of range")?;
             let result = collect(|| {
-                let (_, drawer) =
-                    declaration.ok_or("The gizmo drawer is not declared in this editor image")?;
+                let (_, drawer) = declaration.ok_or("The gizmo drawer is not declared in this editor image")?;
                 if if target.selected {
                     !drawer.selected
                 } else {
@@ -269,9 +247,7 @@ fn authored(value: &Value) -> Result<__private::Value, String> {
                 return Err("Authored integer is out of range".into());
             }
         }
-        Value::Array(values) => {
-            __private::Value::Array(values.iter().map(authored).collect::<Result<_, _>>()?)
-        }
+        Value::Array(values) => __private::Value::Array(values.iter().map(authored).collect::<Result<_, _>>()?),
         Value::Object(values) => __private::Value::Table(
             values
                 .iter()

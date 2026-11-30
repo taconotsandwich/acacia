@@ -56,11 +56,7 @@ fn write_bound_sources(project_dir: &Path, service: &ProjectImportService, sourc
     let mut assets = AssetRegistry::new();
     for source in sources {
         service
-            .register_imported_source(
-                &mut assets,
-                source,
-                acacia_asset::asset_type_for_path(source),
-            )
+            .register_imported_source(&mut assets, source, acacia_asset::asset_type_for_path(source))
             .expect("register imported source");
     }
     let mut write = ProjectImportStore::begin_write(project_dir).expect("begin project import");
@@ -71,17 +67,13 @@ fn write_bound_sources(project_dir: &Path, service: &ProjectImportService, sourc
 #[test]
 fn prepared_registry_refresh_materializes_candidate_assets_without_publishing_head() {
     let project_dir = tempfile::tempdir().expect("project");
-    let project_root = project_dir
-        .path()
-        .canonicalize()
-        .expect("canonical project");
+    let project_root = project_dir.path().canonicalize().expect("canonical project");
     let source = project_root.join("assets/candidate.lifecycletest");
     std::fs::create_dir_all(source.parent().expect("asset parent")).expect("create assets");
     std::fs::write(&source, b"candidate").expect("write candidate source");
     let service = fixture_worker_service(&project_root, &[EDITOR_LIFECYCLE_PACKAGE]);
 
-    let prepared =
-        prepare_asset_registry_refresh(&service, &project_root).expect("prepare registry refresh");
+    let prepared = prepare_asset_registry_refresh(&service, &project_root).expect("prepare registry refresh");
 
     assert!(
         prepared.changed,
@@ -111,13 +103,7 @@ fn prepared_registry_refresh_materializes_candidate_assets_without_publishing_he
     );
 }
 
-fn imported_multi_output_project() -> (
-    tempfile::TempDir,
-    PathBuf,
-    PathBuf,
-    ProjectImportService,
-    AssetId,
-) {
+fn imported_multi_output_project() -> (tempfile::TempDir, PathBuf, PathBuf, ProjectImportService, AssetId) {
     let project_dir = tempfile::tempdir().expect("create project temp dir");
     let project_root = project_dir
         .path()
@@ -129,9 +115,7 @@ fn imported_multi_output_project() -> (
     std::fs::write(&source, "first source").expect("write multi-output source");
     let service = fixture_worker_service(&project_root, &[MULTI_OUTPUT_PACKAGE]);
     let mut transaction = service.begin().expect("begin multi-output import");
-    let outcome = transaction
-        .import_file(&source)
-        .expect("import multi-output source");
+    let outcome = transaction.import_file(&source).expect("import multi-output source");
     transaction.commit().expect("publish multi-output import");
     (project_dir, project_root, source, service, outcome.asset_id)
 }
@@ -175,9 +159,7 @@ fn dependency_index_includes_missing_inputs_and_every_owner() {
     let service = fixture_worker_service(&project_root, &[EDITOR_DEPENDENCY_PACKAGE]);
     service.import_all().expect("publish dependency graph");
     let store = ProjectImportStore::open(&project_root).expect("open published dependency graph");
-    let generation_sha256 = store
-        .generation_sha256()
-        .expect("dependency graph generation");
+    let generation_sha256 = store.generation_sha256().expect("dependency graph generation");
     let index = service
         .dependency_index_for_generation(generation_sha256)
         .expect("read exact published dependency index");
@@ -222,13 +204,11 @@ fn source_reconciliation_uses_project_catalog_and_direct_authored_types() {
         "[node_file]\nid = \"11111111-1111-4111-8111-111111111111\"\nname = \"Scene\"\nformat_version = 1\n",
     )
     .expect("write node source");
-    std::fs::write(assets_dir.join("Player.CS"), "class Player {}")
-        .expect("write direct authored source");
+    std::fs::write(assets_dir.join("Player.CS"), "class Player {}").expect("write direct authored source");
     std::fs::write(assets_dir.join("music.WAV"), []).expect("write disabled-package source");
     std::fs::write(assets_dir.join("ignored.unknown"), []).expect("write unknown source");
 
-    let service =
-        project_import_service_for_project(project_dir.path()).expect("open project service");
+    let service = project_import_service_for_project(project_dir.path()).expect("open project service");
     load_asset_registry(&service, project_dir.path()).expect("reconcile sources");
     let store = ProjectImportStore::open(project_dir.path()).expect("open project import store");
     let registry = store.registry();
@@ -260,8 +240,7 @@ fn source_reconciliation_finds_importable_sources_under_a_symlinked_ancestor() {
         "type = \"acacia.test.TypedData\"\n\nvalue = 1\n",
     )
     .expect("write data source");
-    std::os::unix::fs::symlink(parent.path().join("real"), parent.path().join("link"))
-        .expect("link project parent");
+    std::os::unix::fs::symlink(parent.path().join("real"), parent.path().join("link")).expect("link project parent");
     let project_dir = parent.path().join("link/project");
     write_manifest(&project_dir, &[]);
 
@@ -282,19 +261,15 @@ fn source_reconciliation_finds_importable_sources_under_a_symlinked_ancestor() {
 fn project_importable_extensions_respect_enabled_packages() {
     let core_project = tempfile::tempdir().expect("create core project temp dir");
     write_manifest(core_project.path(), &[]);
-    let core_service =
-        project_import_service_for_project(core_project.path()).expect("open core service");
-    let core_extensions =
-        project_importable_extensions(&core_service).expect("resolve core catalog");
+    let core_service = project_import_service_for_project(core_project.path()).expect("open core service");
+    let core_extensions = project_importable_extensions(&core_service).expect("resolve core catalog");
     assert!(core_extensions.iter().any(|i| i == "acacia"));
     assert!(!core_extensions.iter().any(|i| i == "wav"));
 
     let audio_project = tempfile::tempdir().expect("create audio project temp dir");
     write_manifest(audio_project.path(), &["acacia-audio"]);
-    let audio_service =
-        project_import_service_for_project(audio_project.path()).expect("open audio service");
-    let audio_extensions =
-        project_importable_extensions(&audio_service).expect("resolve audio catalog");
+    let audio_service = project_import_service_for_project(audio_project.path()).expect("open audio service");
+    let audio_extensions = project_importable_extensions(&audio_service).expect("resolve audio catalog");
     assert!(audio_extensions.iter().any(|i| i == "wav"));
 }
 
@@ -319,9 +294,7 @@ fn full_lifecycle_scan_uses_one_supplied_worker_catalog_for_all_sources() {
     let service = fixture_worker_service(&project_root, &[EDITOR_LIFECYCLE_PACKAGE]);
     let mut transaction = service.begin().expect("begin lifecycle imports");
     for source in &sources {
-        transaction
-            .import_file(source)
-            .expect("import lifecycle source");
+        transaction.import_file(source).expect("import lifecycle source");
     }
     transaction.commit().expect("save imported state");
 
@@ -331,9 +304,8 @@ fn full_lifecycle_scan_uses_one_supplied_worker_catalog_for_all_sources() {
     )
     .expect("write lifecycle sidecar");
     let store = ProjectImportStore::open(&project_root).expect("open imported state");
-    let entries =
-        asset_entries_from_store(&service, &project_root, &store, AssetLifecycleScan::Full)
-            .expect("run full lifecycle scan");
+    let entries = asset_entries_from_store(&service, &project_root, &store, AssetLifecycleScan::Full)
+        .expect("run full lifecycle scan");
 
     assert_eq!(entries.len(), 2);
     assert_eq!(
@@ -367,19 +339,15 @@ fn registered_import_source_exposes_configured_importer_inspection() {
     let service = fixture_worker_service(&project_root, &[MULTI_OUTPUT_PACKAGE]);
     write_bound_sources(&project_root, &service, &["assets/model.multi"]);
     let store = ProjectImportStore::open(&project_root).expect("open registered import store");
-    let entries =
-        asset_entries_from_store(&service, &project_root, &store, AssetLifecycleScan::Fast)
-            .expect("build registered asset entries");
+    let entries = asset_entries_from_store(&service, &project_root, &store, AssetLifecycleScan::Fast)
+        .expect("build registered asset entries");
     let entry = entries
         .iter()
         .find(|entry| entry.path == "assets/model.multi")
         .expect("registered source is present");
 
     assert_eq!(entry.lifecycle_state, AssetLifecycleState::Registered);
-    assert_eq!(
-        inspection_value(entry, "Import Action", "Publication"),
-        "Not published"
-    );
+    assert_eq!(inspection_value(entry, "Import Action", "Publication"), "Not published");
     assert_eq!(
         inspection_value(entry, "Import Action", "Importer"),
         "test-multi-output"
@@ -395,26 +363,20 @@ fn registered_import_source_exposes_configured_importer_inspection() {
 
 #[test]
 fn selected_multi_output_assets_expose_committed_import_inspection() {
-    let (_project_dir, project_root, _source, service, primary_id) =
-        imported_multi_output_project();
+    let (_project_dir, project_root, _source, service, primary_id) = imported_multi_output_project();
     let store = ProjectImportStore::open(&project_root).expect("open committed import store");
-    let manifest = store
-        .manifest(service.target())
-        .expect("target manifest is committed");
+    let manifest = store.manifest(service.target()).expect("target manifest is committed");
     let record = manifest
         .record_for_output(primary_id)
         .expect("primary output has a committed record");
-    let primary_output = manifest
-        .output(primary_id)
-        .expect("primary output is committed");
+    let primary_output = manifest.output(primary_id).expect("primary output is committed");
     let generated_output = record
         .outputs
         .iter()
         .find(|output| output.subasset.is_some())
         .expect("multi-output import publishes a generated output");
-    let entries =
-        asset_entries_from_store(&service, &project_root, &store, AssetLifecycleScan::Fast)
-            .expect("build committed asset entries");
+    let entries = asset_entries_from_store(&service, &project_root, &store, AssetLifecycleScan::Fast)
+        .expect("build committed asset entries");
     let mut state = EditorState::default();
     state.set_assets(entries);
 
@@ -432,12 +394,7 @@ fn selected_multi_output_assets_expose_committed_import_inspection() {
             .filter(|section| section.title.starts_with("Import "))
             .map(|section| section.title.as_str())
             .collect::<Vec<_>>(),
-        [
-            "Import Action",
-            "Import Inputs",
-            "Import Output",
-            "Import Artifacts",
-        ]
+        ["Import Action", "Import Inputs", "Import Output", "Import Artifacts",]
     );
     assert_eq!(
         inspection_value(primary, "Import Action", "Published Action SHA-256"),
@@ -451,10 +408,7 @@ fn selected_multi_output_assets_expose_committed_import_inspection() {
         inspection_value(primary, "Import Inputs", "Primary Source"),
         record.action.primary().source_key().to_string()
     );
-    assert_eq!(
-        inspection_value(primary, "Import Output", "Selected Output"),
-        "Primary"
-    );
+    assert_eq!(inspection_value(primary, "Import Output", "Selected Output"), "Primary");
     assert_eq!(
         inspection_value(primary, "Import Output", "Published Object SHA-256"),
         primary_output.object_sha256.to_string()
@@ -492,12 +446,7 @@ fn selected_multi_output_assets_expose_committed_import_inspection() {
             .inspector_sections
             .iter()
             .find(|section| section.title == "Import Output")
-            .and_then(|section| {
-                section
-                    .fields
-                    .iter()
-                    .find(|field| field.name == "Selected Output")
-            })
+            .and_then(|section| { section.fields.iter().find(|field| field.name == "Selected Output") })
             .map(|field| field.value.as_str()),
         generated_output.subasset.as_deref()
     );
@@ -532,28 +481,20 @@ fn selected_multi_output_assets_expose_committed_import_inspection() {
     assert!(
         inspection_rows(generated)
             .iter()
-            .all(|field| !field.editable
-                && field.field_key.is_empty()
-                && field.editor_kind == "none")
+            .all(|field| !field.editable && field.field_key.is_empty() && field.editor_kind == "none")
     );
 }
 
 #[test]
 fn stale_asset_inspection_marks_import_required_without_replacing_last_success() {
     let (_project_dir, project_root, source, service, primary_id) = imported_multi_output_project();
-    let before_store =
-        ProjectImportStore::open(&project_root).expect("open committed import store");
+    let before_store = ProjectImportStore::open(&project_root).expect("open committed import store");
     let before_generation = before_store
         .generation_sha256()
         .expect("import generation is committed")
         .clone();
-    let before_entries = asset_entries_from_store(
-        &service,
-        &project_root,
-        &before_store,
-        AssetLifecycleScan::Fast,
-    )
-    .expect("build current asset entries");
+    let before_entries = asset_entries_from_store(&service, &project_root, &before_store, AssetLifecycleScan::Fast)
+        .expect("build current asset entries");
     let before = before_entries
         .iter()
         .find(|entry| entry.id == primary_id.to_string())
@@ -561,15 +502,9 @@ fn stale_asset_inspection_marks_import_required_without_replacing_last_success()
     let published_inspection = inspection_rows(before);
 
     std::fs::write(&source, "changed source").expect("change imported source");
-    let after_store =
-        ProjectImportStore::open(&project_root).expect("reopen committed import store");
-    let after_entries = asset_entries_from_store(
-        &service,
-        &project_root,
-        &after_store,
-        AssetLifecycleScan::Full,
-    )
-    .expect("evaluate stale asset entries");
+    let after_store = ProjectImportStore::open(&project_root).expect("reopen committed import store");
+    let after_entries = asset_entries_from_store(&service, &project_root, &after_store, AssetLifecycleScan::Full)
+        .expect("evaluate stale asset entries");
     let after = after_entries
         .iter()
         .find(|entry| entry.id == primary_id.to_string())

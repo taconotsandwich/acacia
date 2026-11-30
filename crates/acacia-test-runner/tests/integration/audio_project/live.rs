@@ -60,10 +60,8 @@ fn qualify(host: TestHost, runtime: TestRuntime, managed: bool, name: &str) {
             .iter()
             .all(|backend| matches!(*backend, "jack" | "pipewire" | "pulseaudio"))
     );
-    let directory = super::project_support::QualificationDirectory::new(
-        "ACACIA_AUDIO_LIVE_TEST_PROJECT",
-        "audio-acceptance",
-    );
+    let directory =
+        super::project_support::QualificationDirectory::new("ACACIA_AUDIO_LIVE_TEST_PROJECT", "audio-acceptance");
     if env::var_os("ACACIA_AUDIO_TEST_CONTROL").is_none() {
         write_project(&directory.project, managed);
         // Compile before starting the private server. Its 90-second runtime
@@ -135,17 +133,9 @@ fn qualify(host: TestHost, runtime: TestRuntime, managed: bool, name: &str) {
 
 fn prepared_runner(project: &Path, host: TestHost, runtime: TestRuntime) -> TestRunner {
     let images: serde_json::Value =
-        serde_json::from_slice(&fs::read(project.join("caches/live-audio-images.json")).unwrap())
-            .unwrap();
+        serde_json::from_slice(&fs::read(project.join("caches/live-audio-images.json")).unwrap()).unwrap();
     assert_eq!(images["runtime"], runtime.as_str());
-    assert_eq!(
-        images["host"],
-        if host == TestHost::Player {
-            "player"
-        } else {
-            "app"
-        }
-    );
+    assert_eq!(images["host"], if host == TestHost::Player { "player" } else { "app" });
     let app: TestImage = serde_json::from_value(images["app"].clone()).unwrap();
     let player: Option<TestImage> = serde_json::from_value(images["player"].clone()).unwrap();
     // Execute the exact production images built above. Server lifetime covers
@@ -158,18 +148,14 @@ fn prepared_runner(project: &Path, host: TestHost, runtime: TestRuntime) -> Test
             ));
         }
         if request.target != TestTarget::Native {
-            return Err(TestFailure::assertion(
-                "private audio servers require a native host",
-            ));
+            return Err(TestFailure::assertion("private audio servers require a native host"));
         }
         match (request.host, request.runtime) {
             (TestHost::App, TestRuntime::Default) => Ok(app.clone()),
             (TestHost::Player, selected) if selected == runtime => player
                 .clone()
                 .ok_or_else(|| TestFailure::assertion("missing prepared Player")),
-            _ => Err(TestFailure::assertion(
-                "audio acceptance requested an unprepared host",
-            )),
+            _ => Err(TestFailure::assertion("audio acceptance requested an unprepared host")),
         }
     })
 }
@@ -214,12 +200,7 @@ fn check_report(report: &TestRunReport, backend: &str, managed: bool, host: Test
         assert_eq!(signals.len(), 3);
         for signal in signals {
             assert!(signal["matching_frames"].as_u64().unwrap() >= 512);
-            assert!(
-                signal["capture_to_dsp_drift_frames"]
-                    .as_f64()
-                    .unwrap()
-                    .is_finite()
-            );
+            assert!(signal["capture_to_dsp_drift_frames"].as_f64().unwrap().is_finite());
         }
         let recordings = observations("recording");
         assert_eq!(recordings.len(), 1);
@@ -245,10 +226,7 @@ fn check_report(report: &TestRunReport, backend: &str, managed: bool, host: Test
         }
     }
     assert!(report.artifact_root.join("results.json").is_file());
-    println!(
-        "Live audio acceptance report: {}",
-        report.artifact_root.display()
-    );
+    println!("Live audio acceptance report: {}", report.artifact_root.display());
 }
 
 fn write_project(project: &Path, managed: bool) {
@@ -259,18 +237,12 @@ fn write_project(project: &Path, managed: bool) {
             ("LiveFixture.cs", include_str!("LiveFixture.cs")),
             ("ManagedLiveAudio.cs", include_str!("ManagedLiveAudio.cs")),
         ] {
-            fs::write(
-                project.join("assets/scripts/csharp/Tests").join(name),
-                source,
-            )
-            .unwrap();
+            fs::write(project.join("assets/scripts/csharp/Tests").join(name), source).unwrap();
         }
     }
     let manifest_path = project.join("acacia.toml");
     let mut manifest = fs::read_to_string(&manifest_path).unwrap();
-    manifest.push_str(
-        "\n[build.features]\naudio_jack = true\naudio_pipewire = true\naudio_pulseaudio = true\n",
-    );
+    manifest.push_str("\n[build.features]\naudio_jack = true\naudio_pipewire = true\naudio_pulseaudio = true\n");
     fs::write(manifest_path, manifest).unwrap();
     for (name, source) in [
         ("live.rs", include_str!("live.rs.in")),
@@ -292,15 +264,10 @@ fn run_fixture(project: &Path, backend: &str, name: &str) {
         .tempdir_in("/tmp")
         .expect("create private audio server directory");
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let script = root.join(format!(
-        "crates/acacia-audio/tests/fixtures/{backend}/run.py"
-    ));
+    let script = root.join(format!("crates/acacia-audio/tests/fixtures/{backend}/run.py"));
     let mut command = Command::new("uv");
     command.args(["run", "--no-project", "--python", "python3", "python"]);
-    command
-        .arg(script)
-        .arg("--binary")
-        .arg(env::current_exe().unwrap());
+    command.arg(script).arg("--binary").arg(env::current_exe().unwrap());
     command.arg("--filter").arg(format!("live::{name}"));
     let (output, input) = match backend {
         "jack" => {
@@ -312,18 +279,16 @@ fn run_fixture(project: &Path, backend: &str, name: &str) {
         }
         "pipewire" => {
             command.arg("--binaries").arg(
-                env::var_os("ACACIA_AUDIO_PIPEWIRE_BIN").expect(
-                    "ACACIA_AUDIO_PIPEWIRE_BIN must point to the fixture's PipeWire binaries",
-                ),
+                env::var_os("ACACIA_AUDIO_PIPEWIRE_BIN")
+                    .expect("ACACIA_AUDIO_PIPEWIRE_BIN must point to the fixture's PipeWire binaries"),
             );
             ("pipewire:output_default", "pipewire:sink_default")
         }
         "pulseaudio" => {
-            command
-                .arg("--sysroot")
-                .arg(env::var_os("ACACIA_AUDIO_PULSE_SYSROOT").expect(
-                "ACACIA_AUDIO_PULSE_SYSROOT must point to the fixture's PulseAudio installation",
-            ));
+            command.arg("--sysroot").arg(
+                env::var_os("ACACIA_AUDIO_PULSE_SYSROOT")
+                    .expect("ACACIA_AUDIO_PULSE_SYSROOT must point to the fixture's PulseAudio installation"),
+            );
             ("pulseaudio:acacia_sink", "pulseaudio:acacia_sink.monitor")
         }
         _ => unreachable!(),

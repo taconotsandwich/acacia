@@ -94,10 +94,7 @@ fn mesh_loader_lods_round_trip() {
     assert_eq!(loaded.lods[1].mesh.positions.len(), 2);
     assert_eq!(loaded.lods[0].screen_threshold, 0.4);
     assert_eq!(loaded.lods[1].screen_threshold, 0.15);
-    assert_eq!(
-        loaded.lods[0].mesh.vertex_format,
-        VertexFormat::PositionNormalUv
-    );
+    assert_eq!(loaded.lods[0].mesh.vertex_format, VertexFormat::PositionNormalUv);
     assert_eq!(loaded.lods[1].mesh.vertex_format, VertexFormat::Position);
     // The base mesh must also survive unchanged.
     assert_eq!(loaded.positions, mesh.positions);
@@ -111,11 +108,7 @@ fn mesh_loader_generated_lods_round_trip() {
     let dense = primitives::sphere_mesh(24, 16);
     let group = generate_lods(&dense, &LodGenConfig::default()).unwrap();
     assert!(!group.levels.is_empty());
-    let expected_tris: Vec<usize> = group
-        .levels
-        .iter()
-        .map(|l| l.mesh.indices.len() / 3)
-        .collect();
+    let expected_tris: Vec<usize> = group.levels.iter().map(|l| l.mesh.indices.len() / 3).collect();
     let expected_thresholds: Vec<f32> = group.levels.iter().map(|l| l.screen_threshold).collect();
     mesh.lods = group.levels;
 
@@ -124,11 +117,7 @@ fn mesh_loader_generated_lods_round_trip() {
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = loader.load(&bytes, &mut ctx).expect("should load");
 
-    let got_tris: Vec<usize> = loaded
-        .lods
-        .iter()
-        .map(|l| l.mesh.indices.len() / 3)
-        .collect();
+    let got_tris: Vec<usize> = loaded.lods.iter().map(|l| l.mesh.indices.len() / 3).collect();
     let got_thresholds: Vec<f32> = loaded.lods.iter().map(|l| l.screen_threshold).collect();
     assert_eq!(got_tris, expected_tris);
     assert_eq!(got_thresholds, expected_thresholds);
@@ -365,28 +354,17 @@ fn integration_load_through_server() {
 #[test]
 fn the_second_uv_set_is_the_lightmap_set() {
     let mut mesh = sample_mesh();
-    assert_eq!(
-        mesh.lightmap_uvs(),
-        None,
-        "one UV set leaves no lightmap UVs"
-    );
+    assert_eq!(mesh.lightmap_uvs(), None, "one UV set leaves no lightmap UVs");
 
     let lightmap = vec![[0.25, 0.5], [0.75, 0.5], [0.25, 1.0]];
     mesh.uv_sets.push(lightmap.clone());
     assert_eq!(mesh.lightmap_uvs(), Some(lightmap.as_slice()));
 
     let decoded = MeshLoader
-        .load(
-            &encode_mesh(&mesh).unwrap(),
-            &mut LoadContext::new(AssetId::new()),
-        )
+        .load(&encode_mesh(&mesh).unwrap(), &mut LoadContext::new(AssetId::new()))
         .unwrap();
     assert_eq!(decoded.lightmap_uvs(), Some(lightmap.as_slice()));
 
     mesh.uv_sets[1].pop();
-    assert_eq!(
-        mesh.lightmap_uvs(),
-        None,
-        "a set missing vertices is not used"
-    );
+    assert_eq!(mesh.lightmap_uvs(), None, "a set missing vertices is not used");
 }

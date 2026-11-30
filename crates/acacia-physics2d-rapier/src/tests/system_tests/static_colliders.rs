@@ -11,10 +11,8 @@ fn make_app() -> App {
     let mut app = App::new();
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(PhysicsPlugin2D);
-    app.world
-        .register_component::<LocalTransform2D>("LocalTransform2D");
-    app.world
-        .register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<LocalTransform2D>("LocalTransform2D");
+    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     app
 }
 
@@ -68,10 +66,8 @@ fn body_handle(app: &App, entity: Entity) -> RigidBodyHandle {
 fn parentless_bare_collider_is_static_in_default_world_across_cleanup_ticks() {
     let mut app = make_app();
     let collider = app.world.spawn();
-    app.world
-        .insert(collider, Collider2D::rect(Vec2::new(0.5, 0.1)));
-    app.world
-        .insert(collider, global_transform(Vec2::new(-2.0, 0.0)));
+    app.world.insert(collider, Collider2D::rect(Vec2::new(0.5, 0.1)));
+    app.world.insert(collider, global_transform(Vec2::new(-2.0, 0.0)));
 
     app.update();
 
@@ -96,23 +92,17 @@ fn bare_collider_under_transform_only_ancestors_is_static_across_cleanup_ticks()
 
     let root = app.world.spawn();
     app.world.insert(root, local_transform(Vec2::new(3.0, 0.0)));
-    app.world
-        .insert(root, global_transform(Vec2::new(3.0, 0.0)));
+    app.world.insert(root, global_transform(Vec2::new(3.0, 0.0)));
 
     let middle = app.world.spawn();
-    app.world
-        .insert(middle, local_transform(Vec2::new(1.0, 0.0)));
-    app.world
-        .insert(middle, global_transform(Vec2::new(4.0, 0.0)));
+    app.world.insert(middle, local_transform(Vec2::new(1.0, 0.0)));
+    app.world.insert(middle, global_transform(Vec2::new(4.0, 0.0)));
     app.world.set_parent(middle, root);
 
     let collider = app.world.spawn();
-    app.world
-        .insert(collider, Collider2D::rect(Vec2::new(0.5, 0.1)));
-    app.world
-        .insert(collider, local_transform(Vec2::new(1.0, 0.0)));
-    app.world
-        .insert(collider, global_transform(Vec2::new(5.0, 0.0)));
+    app.world.insert(collider, Collider2D::rect(Vec2::new(0.5, 0.1)));
+    app.world.insert(collider, local_transform(Vec2::new(1.0, 0.0)));
+    app.world.insert(collider, global_transform(Vec2::new(5.0, 0.0)));
     app.world.set_parent(collider, middle);
 
     app.update();

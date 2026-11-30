@@ -10,24 +10,18 @@ impl ViewportRenderer {
             .world
             .get_resource::<acacia_ui_paint::UiOverlayDrawList>()
             .map_or(0, |list| list.entries.len());
-        (
-            counts.0, counts.1, counts.2, counts.3, entries, counts.4, counts.5,
-        )
+        (counts.0, counts.1, counts.2, counts.3, entries, counts.4, counts.5)
     }
 
     #[doc(hidden)]
-    pub fn ui_screen_camera_debug_counts(
-        &self,
-    ) -> (usize, usize, usize, usize, usize, usize, usize) {
+    pub fn ui_screen_camera_debug_counts(&self) -> (usize, usize, usize, usize, usize, usize, usize) {
         let counts = self.ui_canvas_debug_counts();
         let entries = self
             .app
             .world
             .get_resource::<acacia_ui_paint::UiScreenCameraDrawList>()
             .map_or(0, |list| list.entries.len());
-        (
-            counts.0, counts.1, counts.2, counts.3, entries, counts.4, counts.5,
-        )
+        (counts.0, counts.1, counts.2, counts.3, entries, counts.4, counts.5)
     }
 
     #[doc(hidden)]
@@ -38,16 +32,11 @@ impl ViewportRenderer {
             .world
             .get_resource::<acacia_ui_paint::UiWorldSpaceDrawList>()
             .map_or(0, |list| list.entries.len());
-        (
-            counts.0, counts.1, counts.2, counts.3, entries, counts.4, counts.5,
-        )
+        (counts.0, counts.1, counts.2, counts.3, entries, counts.4, counts.5)
     }
 
     fn ui_canvas_debug_counts(&self) -> (usize, usize, usize, usize, usize, usize) {
-        let assets = self
-            .app
-            .world
-            .get_resource::<acacia_ui_mount::UiDocumentAssets>();
+        let assets = self.app.world.get_resource::<acacia_ui_mount::UiDocumentAssets>();
         let mut canvases = 0;
         let mut loaded_documents = 0;
         let mut cached_documents = 0;
@@ -77,13 +66,6 @@ impl ViewportRenderer {
             .world
             .get_resource::<acacia_ui_paint::UiDrawList>()
             .map_or(0, |list| list.rect_instances.len());
-        (
-            canvases,
-            cached_documents,
-            loaded_documents,
-            mounted,
-            batches,
-            rects,
-        )
+        (canvases, cached_documents, loaded_documents, mounted, batches, rects)
     }
 }

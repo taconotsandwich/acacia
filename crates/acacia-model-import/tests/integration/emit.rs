@@ -17,10 +17,9 @@ use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{ImportExecuteRequest, ImportOutput, ImportResult};
 use acacia_core::AssetId;
 use acacia_model_import::{
-    CameraProjection, ColorSpace, MaterialTextures, ModelAnimation, ModelBoneTrack,
-    ModelBoneTransform, ModelCamera, ModelDocument, ModelImportSettings, ModelInfluence,
-    ModelInterpolation, ModelKeyframe, ModelMaterial, ModelMesh, ModelMorph, ModelNode,
-    ModelSkeleton, ModelSkin, ModelTexture, ModelTransform, NodeAttachment, PassthroughEncoder,
+    CameraProjection, ColorSpace, MaterialTextures, ModelAnimation, ModelBoneTrack, ModelBoneTransform, ModelCamera,
+    ModelDocument, ModelImportSettings, ModelInfluence, ModelInterpolation, ModelKeyframe, ModelMaterial, ModelMesh,
+    ModelMorph, ModelNode, ModelSkeleton, ModelSkin, ModelTexture, ModelTransform, NodeAttachment, PassthroughEncoder,
     TextureBinding, TextureSource, emit_model,
 };
 use acacia_node::binary::read_binary;
@@ -229,9 +228,7 @@ fn orthographic_camera_emits_size_and_aspect_without_fov() {
         }],
         ..ModelDocument::default()
     };
-    let Emitted {
-        _output, result, ..
-    } = emit(&doc, &no_lod_settings());
+    let Emitted { _output, result, .. } = emit(&doc, &no_lod_settings());
     let node_output = result
         .outputs
         .iter()
@@ -262,9 +259,7 @@ fn orthographic_camera_emits_size_and_aspect_without_fov() {
         Some(4.0)
     );
     assert_eq!(
-        fields
-            .get(&field_id("Aspect"))
-            .and_then(acacia_binary::Value::as_float),
+        fields.get(&field_id("Aspect")).and_then(acacia_binary::Value::as_float),
         Some(2.25)
     );
     assert!(!fields.contains_key(&field_id("Fov")));
@@ -399,18 +394,14 @@ fn lod_ids_derive_from_source_id_and_canonical_registry_fragment() {
     // registry fragment.
     let ids: Vec<AssetId> = lod_outputs.iter().map(|output| output.asset_id).collect();
     assert!(ids.contains(&AssetId::subasset(asset_id, "lod/0.acaciadata")));
-    assert!(ids.contains(&AssetId::subasset(
-        asset_id,
-        "mesh/1.acaciadata/lod/0.acaciadata"
-    )));
+    assert!(ids.contains(&AssetId::subasset(asset_id, "mesh/1.acaciadata/lod/0.acaciadata")));
     let registry_fragments: Vec<&str> = lod_outputs
         .iter()
         .filter_map(|output| output.subasset.as_deref())
         .collect();
     assert!(registry_fragments.contains(&"lod/0.acaciadata"));
     assert!(registry_fragments.contains(&"mesh/1.acaciadata/lod/0.acaciadata"));
-    let unique_registry_fragments: std::collections::HashSet<&str> =
-        registry_fragments.iter().copied().collect();
+    let unique_registry_fragments: std::collections::HashSet<&str> = registry_fragments.iter().copied().collect();
     assert_eq!(unique_registry_fragments.len(), registry_fragments.len());
 
     // The base mesh outputs list their LOD ids as dependencies.
@@ -434,9 +425,7 @@ fn skin_influences_truncate_to_top_four_and_renormalize() {
         ..Default::default()
     }];
 
-    let Emitted {
-        _output, result, ..
-    } = emit(&doc, &no_lod_settings());
+    let Emitted { _output, result, .. } = emit(&doc, &no_lod_settings());
     let skin_output = result
         .outputs
         .iter()
@@ -450,10 +439,7 @@ fn skin_influences_truncate_to_top_four_and_renormalize() {
     // 1, 2, 4, 3), renormalized against their 0.85 sum.
     assert_eq!(influence.joints, [1, 2, 4, 3]);
     let sum: f32 = influence.weights.iter().sum();
-    assert!(
-        (sum - 1.0).abs() < 1e-5,
-        "weights must renormalize to 1: {sum}"
-    );
+    assert!((sum - 1.0).abs() < 1e-5, "weights must renormalize to 1: {sum}");
     assert!((influence.weights[0] - 0.30 / 0.85).abs() < 1e-5);
     assert!((influence.weights[3] - 0.10 / 0.85).abs() < 1e-5);
 }

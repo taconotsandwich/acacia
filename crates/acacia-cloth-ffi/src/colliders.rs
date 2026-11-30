@@ -1,9 +1,7 @@
 use acacia_cloth::{ClothCapsuleCollider, ClothSphereCollider};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use super::common::{
-    require_finite_vec3, require_positive, with_cloth_and_collider_mut, with_cloth_mut,
-};
+use super::common::{require_finite_vec3, require_positive, with_cloth_and_collider_mut, with_cloth_mut};
 
 /// Skin the cloth against a capsule carried by another entity.
 ///
@@ -80,18 +78,11 @@ pub extern "C" fn acacia_cloth_add_sphere_collider(
 /// after a despawn would leave the list growing with nothing to show for it.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_cloth_remove_collider(
-    entity: FfiEntity,
-    collider: FfiEntity,
-) -> StatusCode {
+pub extern "C" fn acacia_cloth_remove_collider(entity: FfiEntity, collider: FfiEntity) -> StatusCode {
     let collider = acacia_core::Entity::from(collider);
     with_cloth_mut(entity, |cloth| {
-        cloth
-            .capsule_colliders
-            .retain(|capsule| capsule.entity != collider);
-        cloth
-            .sphere_colliders
-            .retain(|sphere| sphere.entity != collider);
+        cloth.capsule_colliders.retain(|capsule| capsule.entity != collider);
+        cloth.sphere_colliders.retain(|sphere| sphere.entity != collider);
         StatusCode::Ok
     })
 }

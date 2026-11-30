@@ -4,8 +4,7 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_audio::{
-    AudioBackend, AudioConfig, AudioDeviceInfo, AudioDeviceKind, AudioOutputFormat,
-    AudioStreamBuffering,
+    AudioBackend, AudioConfig, AudioDeviceInfo, AudioDeviceKind, AudioOutputFormat, AudioStreamBuffering,
 };
 use acacia_audio_mixer_editor::mixer::{OutputHost, set_output_host};
 
@@ -88,11 +87,7 @@ fn a_rejected_output_keeps_the_working_file_and_a_recovered_one_writes_it() {
         editor.shown(DIAGNOSTICS).contains("Test this output")
     });
     assert_eq!(editor.disk(MIXER_PATH), working);
-    assert!(
-        editor
-            .shown(DEVICES)
-            .contains("Unavailable: coreaudio:headset")
-    );
+    assert!(editor.shown(DEVICES).contains("Unavailable: coreaudio:headset"));
 
     editor.click(TEST);
     editor.settle("the failure shows", |editor| {

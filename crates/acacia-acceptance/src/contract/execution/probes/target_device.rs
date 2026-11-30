@@ -1,14 +1,13 @@
 use std::path::PathBuf;
 
 use super::{
-    ANDROID_TARGET_DEVICE_PROBE_ID, ConcreteProbeResult, ExecutionTarget,
-    IOS_TARGET_DEVICE_PROBE_ID, TargetDeviceOwner, WINDOWS_TARGET_DEVICE_PROBE_ID,
+    ANDROID_TARGET_DEVICE_PROBE_ID, ConcreteProbeResult, ExecutionTarget, IOS_TARGET_DEVICE_PROBE_ID,
+    TargetDeviceOwner, WINDOWS_TARGET_DEVICE_PROBE_ID,
     android::android_adb,
     toolchain::{HostProbeSystem, ProbeIssue, ProbeSystem},
 };
 use crate::{
-    ANDROID_DEVICE_ID_ENV, IOS_DEVICE_ID_ENV, PlatformTarget, TARGET_DEVICE_RUNNER_PATH_ENV,
-    WINDOWS_DEVICE_ID_ENV,
+    ANDROID_DEVICE_ID_ENV, IOS_DEVICE_ID_ENV, PlatformTarget, TARGET_DEVICE_RUNNER_PATH_ENV, WINDOWS_DEVICE_ID_ENV,
 };
 
 pub(super) fn target_device_probe(
@@ -93,9 +92,7 @@ pub(super) fn target_device_probe_with(
                 return Ok((
                     probe_id,
                     ConcreteProbeResult::Failed {
-                        reason: format!(
-                            "{target_name} target-device configuration failed: {reason}"
-                        ),
+                        reason: format!("{target_name} target-device configuration failed: {reason}"),
                     },
                 ));
             }
@@ -139,16 +136,11 @@ fn target_identity(
             "Android",
             ANDROID_DEVICE_ID_ENV,
         )),
-        Some(PlatformTarget::AndroidArm64) => Err(
-            "android-arm64 selects Android build staging, not Android runtime execution".to_owned(),
-        ),
-        Some(PlatformTarget::WebWasm32) => {
-            Err("web export is not target-device runtime execution".to_owned())
+        Some(PlatformTarget::AndroidArm64) => {
+            Err("android-arm64 selects Android build staging, not Android runtime execution".to_owned())
         }
-        None => Err(
-            "target-device launch requires an exact Windows, iOS, or Android execution target"
-                .to_owned(),
-        ),
+        Some(PlatformTarget::WebWasm32) => Err("web export is not target-device runtime execution".to_owned()),
+        None => Err("target-device launch requires an exact Windows, iOS, or Android execution target".to_owned()),
     }
 }
 

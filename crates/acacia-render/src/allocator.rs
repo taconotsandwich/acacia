@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
 use acacia_gpu::{
-    BufferDescriptor, BufferHandle, BufferPool, BufferStore, BufferUsages, Extent3d, GpuDevice,
-    MemoryIntent, TextureAspect, TextureDescriptor, TextureDimension, TextureHandle, TexturePool,
-    TextureSampleClass, TextureStore, TextureUsages,
+    BufferDescriptor, BufferHandle, BufferPool, BufferStore, BufferUsages, Extent3d, GpuDevice, MemoryIntent,
+    TextureAspect, TextureDescriptor, TextureDimension, TextureHandle, TexturePool, TextureSampleClass, TextureStore,
+    TextureUsages,
 };
 
 use crate::compile::CompiledGraph;
@@ -49,10 +49,9 @@ impl ResourceAllocations {
             .resource_lifetimes
             .keys()
             .filter_map(|id| match &graph.resources[id.0 as usize].desc {
-                VirtualResourceDesc::Texture { sizing, .. } => Some(
-                    resolve_size(sizing, graph, textures, graph.resources.len())
-                        .map(|size| (*id, size)),
-                ),
+                VirtualResourceDesc::Texture { sizing, .. } => {
+                    Some(resolve_size(sizing, graph, textures, graph.resources.len()).map(|size| (*id, size)))
+                }
                 _ => None,
             })
             .collect::<Result<_, _>>()?;
@@ -88,26 +87,20 @@ impl ResourceAllocations {
                     );
                     let resolve = sample_resolve(graph, res_id);
                     let attachment = if let Some(resolve) = resolve {
-                        let sampled_by_pass =
-                            graph.passes.iter().enumerate().any(|(index, pass)| {
-                                compiled
-                                    .live_passes
-                                    .contains(&crate::pass::PassId(index as u32))
-                                    && pass.sampled_multisampled.contains(&res_id)
-                            });
+                        let sampled_by_pass = graph.passes.iter().enumerate().any(|(index, pass)| {
+                            compiled.live_passes.contains(&crate::pass::PassId(index as u32))
+                                && pass.sampled_multisampled.contains(&res_id)
+                        });
                         // A resolve draw samples the multisampled depth, for
                         // the depth itself and for each integer companion,
                         // and the integer attachment it resolves.
                         let sampled_by_resolve = match resolve {
                             SampleResolve::Average => false,
                             SampleResolve::NearestDepth => !compiled.depth_resolves.is_empty(),
-                            SampleResolve::NearestSample
-                            | SampleResolve::AverageWithNearestAlpha => {
-                                compiled.depth_resolves.iter().any(|resolve| {
-                                    resolve.motion == Some(res_id)
-                                        || resolve.companion == Some(res_id)
-                                })
-                            }
+                            SampleResolve::NearestSample | SampleResolve::AverageWithNearestAlpha => compiled
+                                .depth_resolves
+                                .iter()
+                                .any(|resolve| resolve.motion == Some(res_id) || resolve.companion == Some(res_id)),
                         };
                         let usage = if sampled_by_resolve || sampled_by_pass {
                             TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING
@@ -121,14 +114,12 @@ impl ResourceAllocations {
                         // expresses that lifetime as a memory intent; each RHI
                         // backend maps it to its native memoryless/transient
                         // mechanism.
-                        let memory = if resolve == SampleResolve::Average
-                            && !graph.loads_color(res_id)
-                            && !sampled_by_pass
-                        {
-                            MemoryIntent::TransientAttachment
-                        } else {
-                            MemoryIntent::GpuOnly
-                        };
+                        let memory =
+                            if resolve == SampleResolve::Average && !graph.loads_color(res_id) && !sampled_by_pass {
+                                MemoryIntent::TransientAttachment
+                            } else {
+                                MemoryIntent::GpuOnly
+                            };
                         Some(pool.acquire_with_memory(
                             textures,
                             gpu,
@@ -171,9 +162,7 @@ impl ResourceAllocations {
                     );
                     PhysicalResource::Buffer(handle)
                 }
-                VirtualResourceDesc::ImportedTexture { handle } => {
-                    PhysicalResource::Imported(*handle)
-                }
+                VirtualResourceDesc::ImportedTexture { handle } => PhysicalResource::Imported(*handle),
                 VirtualResourceDesc::ImportedBuffer { buffer } => {
                     PhysicalResource::ImportedBuffer(buffer.allocate(gpu)?)
                 }
@@ -192,9 +181,7 @@ impl ResourceAllocations {
     /// Get the texture handle for a virtual resource, if it's a texture.
     pub fn texture_handle(&self, id: VirtualResourceId) -> Option<TextureHandle> {
         match self.get(id)? {
-            PhysicalResource::Texture { sampled, .. } | PhysicalResource::Imported(sampled) => {
-                Some(*sampled)
-            }
+            PhysicalResource::Texture { sampled, .. } | PhysicalResource::Imported(sampled) => Some(*sampled),
             PhysicalResource::Buffer(_) | PhysicalResource::ImportedBuffer(_) => None,
         }
     }
@@ -203,9 +190,9 @@ impl ResourceAllocations {
     pub fn buffer_handle(&self, id: VirtualResourceId) -> Option<BufferHandle> {
         match self.get(id)? {
             PhysicalResource::Buffer(h) => Some(*h),
-            PhysicalResource::Texture { .. }
-            | PhysicalResource::Imported(_)
-            | PhysicalResource::ImportedBuffer(_) => None,
+            PhysicalResource::Texture { .. } | PhysicalResource::Imported(_) | PhysicalResource::ImportedBuffer(_) => {
+                None
+            }
         }
     }
 
@@ -226,9 +213,7 @@ impl ResourceAllocations {
     pub fn attachment_handle(&self, id: VirtualResourceId) -> Option<TextureHandle> {
         match self.get(id)? {
             PhysicalResource::Texture {
-                sampled,
-                attachment,
-                ..
+                sampled, attachment, ..
             } => Some(attachment.unwrap_or(*sampled)),
             PhysicalResource::Imported(h) => Some(*h),
             PhysicalResource::Buffer(_) | PhysicalResource::ImportedBuffer(_) => None,
@@ -255,15 +240,9 @@ impl ResourceAllocations {
     /// it outlives the graph run, and return its multisampled attachment,
     /// which only lives within the run, to `pool`. `None` for a buffer or an
     /// imported texture, which the graph does not own.
-    pub(crate) fn take_texture(
-        &mut self,
-        id: VirtualResourceId,
-        pool: &mut TexturePool,
-    ) -> Option<TextureHandle> {
+    pub(crate) fn take_texture(&mut self, id: VirtualResourceId, pool: &mut TexturePool) -> Option<TextureHandle> {
         let PhysicalResource::Texture {
-            sampled,
-            attachment,
-            ..
+            sampled, attachment, ..
         } = self.map.get(&id)?.clone()
         else {
             return None;
@@ -280,9 +259,7 @@ impl ResourceAllocations {
         for (_, physical) in self.map {
             match physical {
                 PhysicalResource::Texture {
-                    sampled,
-                    attachment,
-                    ..
+                    sampled, attachment, ..
                 } => {
                     pool.release(sampled);
                     if let Some(attachment) = attachment {
@@ -313,26 +290,20 @@ fn resolve_size(
         )
     };
     match sizing {
-        ResourceSizing::ViewportRelative(scale) => Ok(relative(
-            graph.viewport_width,
-            graph.viewport_height,
-            *scale,
-        )),
+        ResourceSizing::ViewportRelative(scale) => Ok(relative(graph.viewport_width, graph.viewport_height, *scale)),
         ResourceSizing::OutputRelative(scale) => {
             let (_, _, width, height) = graph.native_output_rect();
             Ok(relative(width, height, *scale))
         }
         ResourceSizing::Fixed { width, height } => Ok((*width, *height)),
-        ResourceSizing::Matching {
-            resource: id,
-            scale,
-        } => {
+        ResourceSizing::Matching { resource: id, scale } => {
             if remaining == 0 {
                 return Err(RenderGraphError::CyclicDependency);
             }
-            let resource = graph.resources.get(id.0 as usize).ok_or_else(|| {
-                RenderGraphError::ResourceNotFound(format!("sizing source {}", id.0))
-            })?;
+            let resource = graph
+                .resources
+                .get(id.0 as usize)
+                .ok_or_else(|| RenderGraphError::ResourceNotFound(format!("sizing source {}", id.0)))?;
             match &resource.desc {
                 VirtualResourceDesc::Texture { sizing, .. } => {
                     let (width, height) = resolve_size(sizing, graph, textures, remaining - 1)?;
@@ -370,10 +341,7 @@ fn needs_msaa_attachment(graph: &RenderGraph, res_id: VirtualResourceId) -> bool
     };
 
     if resource.name == "depth" {
-        return graph
-            .passes
-            .iter()
-            .any(|pass| pass.depth_output == Some(res_id));
+        return graph.passes.iter().any(|pass| pass.depth_output == Some(res_id));
     }
 
     graph
@@ -405,51 +373,36 @@ pub(crate) enum SampleResolve {
 
 /// How the multisampled attachment of a virtual resource is resolved, or
 /// `None` when the resource has no multisampled attachment.
-pub(crate) fn sample_resolve(
-    graph: &RenderGraph,
-    res_id: VirtualResourceId,
-) -> Option<SampleResolve> {
+pub(crate) fn sample_resolve(graph: &RenderGraph, res_id: VirtualResourceId) -> Option<SampleResolve> {
     if !needs_msaa_attachment(graph, res_id) {
         return None;
     }
     // A resource is depth iff some pass declares it as its depth output.
-    if graph
-        .passes
-        .iter()
-        .any(|pass| pass.depth_output == Some(res_id))
-    {
+    if graph.passes.iter().any(|pass| pass.depth_output == Some(res_id)) {
         return Some(SampleResolve::NearestDepth);
     }
     let integer = match &graph.resources[res_id.0 as usize].desc {
-        VirtualResourceDesc::Texture { format, .. } => matches!(
-            format.sample_class(TextureAspect::All),
-            Some(TextureSampleClass::Uint)
-        ),
+        VirtualResourceDesc::Texture { format, .. } => {
+            matches!(format.sample_class(TextureAspect::All), Some(TextureSampleClass::Uint))
+        }
         _ => false,
     };
-    Some(
-        if integer || graph.resources[res_id.0 as usize].name == MOTION {
-            SampleResolve::NearestSample
-        } else if graph.resources[res_id.0 as usize].packed_alpha.is_some() {
-            SampleResolve::AverageWithNearestAlpha
-        } else {
-            SampleResolve::Average
-        },
-    )
+    Some(if integer || graph.resources[res_id.0 as usize].name == MOTION {
+        SampleResolve::NearestSample
+    } else if graph.resources[res_id.0 as usize].packed_alpha.is_some() {
+        SampleResolve::AverageWithNearestAlpha
+    } else {
+        SampleResolve::Average
+    })
 }
 
 /// Whether the graph draws multisampled motion, resolved from nearest depth.
 pub(crate) fn is_multisampled_motion(graph: &RenderGraph, id: VirtualResourceId) -> bool {
-    graph.resources[id.0 as usize].name == MOTION
-        && sample_resolve(graph, id) == Some(SampleResolve::NearestSample)
+    graph.resources[id.0 as usize].name == MOTION && sample_resolve(graph, id) == Some(SampleResolve::NearestSample)
 }
 
 /// Accumulate usage flags for a texture based on how it's used across passes.
-fn accumulate_texture_usage(
-    graph: &RenderGraph,
-    compiled: &CompiledGraph,
-    res_id: VirtualResourceId,
-) -> TextureUsages {
+fn accumulate_texture_usage(graph: &RenderGraph, compiled: &CompiledGraph, res_id: VirtualResourceId) -> TextureUsages {
     let resource = &graph.resources[res_id.0 as usize];
     let mut usage = TextureUsages::empty();
 

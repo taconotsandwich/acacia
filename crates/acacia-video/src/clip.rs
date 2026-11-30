@@ -15,9 +15,7 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 
 use crate::decode::budget::DecodeThreads;
 use crate::decode::registry::{DecodeOptions, DecodeRequest, Selection};
-use crate::decode::{
-    VideoAudioMetadata, VideoDecoder, VideoFrame, default_registry, open_canonical,
-};
+use crate::decode::{VideoAudioMetadata, VideoDecoder, VideoFrame, default_registry, open_canonical};
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::{MemorySource, VideoSource};
 
@@ -199,12 +197,7 @@ impl VideoClip {
         &self,
         threads: DecodeThreads,
     ) -> Result<(Box<dyn VideoDecoder>, Selection), crate::decode::VideoError> {
-        let request = DecodeRequest::new(
-            self.codec.clone(),
-            self.container.clone(),
-            self.width,
-            self.height,
-        );
+        let request = DecodeRequest::new(self.codec.clone(), self.container.clone(), self.width, self.height);
         #[cfg(feature = "audio")]
         let request = request.with_audio(self.audio.as_ref().map(|audio| audio.codec.clone()));
         Ok(default_registry()?.open(

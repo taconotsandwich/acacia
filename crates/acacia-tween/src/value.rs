@@ -71,12 +71,7 @@ impl TweenValue {
         }
         #[inline(always)]
         fn mix4(a: Vec4, b: Vec4, t: f64) -> Vec4 {
-            Vec4::new(
-                mix(a.x, b.x, t),
-                mix(a.y, b.y, t),
-                mix(a.z, b.z, t),
-                mix(a.w, b.w, t),
-            )
+            Vec4::new(mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.z, b.z, t), mix(a.w, b.w, t))
         }
         match (self, to) {
             (Self::F32(a), Self::F32(b)) => {
@@ -147,8 +142,7 @@ impl TweenValue {
     }
 
     pub fn from_components(kind: u8, components: [f32; 4]) -> Option<Self> {
-        if kind == TweenValueKind::Color as u8 && !components.iter().all(|v| (0. ..=1.).contains(v))
-        {
+        if kind == TweenValueKind::Color as u8 && !components.iter().all(|v| (0. ..=1.).contains(v)) {
             return None;
         }
         Self::from_sample(kind, components)

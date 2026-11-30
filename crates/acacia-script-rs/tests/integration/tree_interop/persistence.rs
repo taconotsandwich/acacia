@@ -54,10 +54,7 @@ fn a_save_writes_and_reads_the_csharp_fixture_with_one_shared_quest() {
     let bytes = fixture("persistence/save.aval");
     assert_eq!(tree::write(&mut golden_save()).expect("writes"), bytes);
     let mut read: GoldenSave = tree::read(&bytes, LoadMode::Strict).expect("reads");
-    assert_eq!(
-        (read.level.as_str(), read.facing),
-        ("forest", Quat::IDENTITY)
-    );
+    assert_eq!((read.level.as_str(), read.facing), ("forest", Quat::IDENTITY));
     assert_eq!(shared_quest_name(&read), "dragon");
     assert_eq!(tree::write(&mut read).expect("rewrites"), bytes);
 }

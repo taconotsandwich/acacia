@@ -51,16 +51,10 @@ fn fits(node: &Node, target: TrackTarget) -> bool {
 /// currently selected node when the track can drive it, falling back to the
 /// first one it can. Returns `None` for a scene with no such node, in which case
 /// the caller writes a placeholder slot id.
-pub(super) fn timeline_default_binding_target(
-    state: &EditorState,
-    target: TrackTarget,
-) -> Option<String> {
+pub(super) fn timeline_default_binding_target(state: &EditorState, target: TrackTarget) -> Option<String> {
     let snapshot = state.snapshot();
     if !snapshot.selected_node_id.is_empty()
-        && let Some(node) = snapshot
-            .nodes
-            .iter()
-            .find(|node| node.id == snapshot.selected_node_id)
+        && let Some(node) = snapshot.nodes.iter().find(|node| node.id == snapshot.selected_node_id)
         && fits(node, target)
     {
         return Some(node.name.clone());
@@ -127,10 +121,7 @@ pub(super) fn timeline_ensure_slot(
         .iter()
         .find(|slot| slot.get("id").and_then(toml_edit::Item::as_str) == Some(slot_id));
     if let Some(slot) = existing {
-        let held = slot
-            .get("kind")
-            .and_then(toml_edit::Item::as_str)
-            .unwrap_or("Entity");
+        let held = slot.get("kind").and_then(toml_edit::Item::as_str).unwrap_or("Entity");
         return match kind {
             Some(kind) if kind != held => Err(EditorProjectError::InvalidTimelineEdit(format!(
                 "binding '{slot_id}' is a {held} slot, not a {kind} slot"
@@ -159,14 +150,8 @@ pub(super) fn timeline_slot_keys(clip: &toml_edit::Table) -> Vec<String> {
 }
 
 fn slot_referenced(document: &toml_edit::DocumentMut, slot_id: &str) -> bool {
-    let names = |table: &toml_edit::Table, key: &str| {
-        table.get(key).and_then(toml_edit::Item::as_str) == Some(slot_id)
-    };
-    let tables = |key: &str| {
-        document
-            .get(key)
-            .and_then(toml_edit::Item::as_array_of_tables)
-    };
+    let names = |table: &toml_edit::Table, key: &str| table.get(key).and_then(toml_edit::Item::as_str) == Some(slot_id);
+    let tables = |key: &str| document.get(key).and_then(toml_edit::Item::as_array_of_tables);
     let in_tracks = tables("tracks").is_some_and(|tracks| {
         tracks.iter().any(|track| {
             names(track, "binding")
@@ -180,9 +165,7 @@ fn slot_referenced(document: &toml_edit::DocumentMut, slot_id: &str) -> bool {
                     })
         })
     });
-    in_tracks
-        || tables("markers")
-            .is_some_and(|markers| markers.iter().any(|marker| names(marker, "binding")))
+    in_tracks || tables("markers").is_some_and(|markers| markers.iter().any(|marker| names(marker, "binding")))
 }
 
 /// Remove the slot an edit stopped naming, unless something else still names it.
@@ -256,11 +239,7 @@ pub(super) fn timeline_apply_default_payload(
     match track_type {
         "TransformPosition" => {
             let start = base.map_or([0.0, 0.0, 0.0], |transform| transform.position);
-            let end = [
-                start[0],
-                start[1] + TIMELINE_DEFAULT_POSITION_RISE,
-                start[2],
-            ];
+            let end = [start[0], start[1] + TIMELINE_DEFAULT_POSITION_RISE, start[2]];
             clip["interpolation"] = toml_edit::value("Linear");
             clip["keyframes"] = timeline_ramp_keyframes(0.0, &start, duration, &end);
         }
@@ -277,8 +256,7 @@ pub(super) fn timeline_apply_default_payload(
         "TransformRotation" => {
             let start = base.map_or([0.0, 0.0, 0.0, 1.0], |transform| transform.rotation);
             clip["interpolation"] = toml_edit::value("Linear");
-            clip["keyframes"] =
-                timeline_ramp_keyframes(0.0, &start, duration, &TIMELINE_DEFAULT_ROTATION_END);
+            clip["keyframes"] = timeline_ramp_keyframes(0.0, &start, duration, &TIMELINE_DEFAULT_ROTATION_END);
         }
         "Transform2DPosition" => {
             let start = base_2d.map_or([0.0, 0.0], |transform| transform.position);
@@ -329,8 +307,7 @@ pub(super) fn timeline_apply_default_payload(
         }
         // A property track: its value type shows with the first key typed in.
         _ => {
-            clip["keyframes"] =
-                toml_edit::Item::Value(toml_edit::Value::Array(toml_edit::Array::new()));
+            clip["keyframes"] = toml_edit::Item::Value(toml_edit::Value::Array(toml_edit::Array::new()));
         }
     }
     slots

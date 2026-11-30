@@ -59,9 +59,7 @@ pub fn validate(api: &TimelineApi) -> Vec<TimelineApiDiagnostic> {
 }
 
 /// Convenience: split [`validate`] output into `(errors, warnings)`.
-pub fn partition(
-    diagnostics: &[TimelineApiDiagnostic],
-) -> (Vec<&TimelineApiDiagnostic>, Vec<&TimelineApiDiagnostic>) {
+pub fn partition(diagnostics: &[TimelineApiDiagnostic]) -> (Vec<&TimelineApiDiagnostic>, Vec<&TimelineApiDiagnostic>) {
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
     for d in diagnostics {
@@ -203,17 +201,10 @@ fn is_supported_codegen_track(track: &crate::timeline_loader::TrackTypeDef) -> b
             track.target_component.as_deref(),
             track.target_property.as_deref()
         ),
-        (
-            "TransformPosition",
-            Some("Transform3D"),
-            Some("translation")
-        ) | ("TransformRotation", Some("Transform3D"), Some("rotation"))
+        ("TransformPosition", Some("Transform3D"), Some("translation"))
+            | ("TransformRotation", Some("Transform3D"), Some("rotation"))
             | ("TransformScale", Some("Transform3D"), Some("scale"))
-            | (
-                "Transform2DPosition",
-                Some("Transform2D"),
-                Some("translation")
-            )
+            | ("Transform2DPosition", Some("Transform2D"), Some("translation"))
             | ("Transform2DRotation", Some("Transform2D"), Some("rotation"))
             | ("Transform2DScale", Some("Transform2D"), Some("scale"))
             | ("Activation", _, _)

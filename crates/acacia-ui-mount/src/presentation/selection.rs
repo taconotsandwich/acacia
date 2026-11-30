@@ -46,12 +46,7 @@ pub fn presentation_selected_index(
     state: &MountedUiInstance,
     element: UiElementId,
 ) -> Result<Option<i64>, UiCommandError> {
-    let node = element_selecting(
-        state,
-        element,
-        UiSelectionMode::Single,
-        UiCommandError::WrongValueKind,
-    )?;
+    let node = element_selecting(state, element, UiSelectionMode::Single, UiCommandError::WrongValueKind)?;
     Ok(state.selection_at(node).index)
 }
 
@@ -85,12 +80,7 @@ pub fn presentation_selected_key(
     state: &MountedUiInstance,
     element: UiElementId,
 ) -> Result<Option<UiSelectionKey>, UiCommandError> {
-    let node = element_selecting(
-        state,
-        element,
-        UiSelectionMode::Single,
-        UiCommandError::WrongValueKind,
-    )?;
+    let node = element_selecting(state, element, UiSelectionMode::Single, UiCommandError::WrongValueKind)?;
     Ok(state.selection_at(node).keys.first().cloned())
 }
 

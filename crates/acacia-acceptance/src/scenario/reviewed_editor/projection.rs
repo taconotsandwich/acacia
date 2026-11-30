@@ -7,9 +7,7 @@ use acacia_editor::{
 use acacia_editor_protocol::EditorHostResponse;
 use serde::Deserialize;
 
-use super::fixture::{
-    CAMERA_ID, DISABLED_ROOT_ID, PROJECT_NAME, WORLD_ID, WORLD_PATH, WORLD_ROOT_ID,
-};
+use super::fixture::{CAMERA_ID, DISABLED_ROOT_ID, PROJECT_NAME, WORLD_ID, WORLD_PATH, WORLD_ROOT_ID};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct SessionProjection {
@@ -126,11 +124,7 @@ pub(super) fn capture_session(session: &EditorSession) -> Result<SessionProjecti
         .iter()
         .map(|node| node.id.to_string())
         .collect::<Vec<_>>();
-    let snapshot_ids = snapshot
-        .nodes
-        .iter()
-        .map(|node| node.id.clone())
-        .collect::<Vec<_>>();
+    let snapshot_ids = snapshot.nodes.iter().map(|node| node.id.clone()).collect::<Vec<_>>();
     if authored_ids != snapshot_ids {
         return Err(format!(
             "public snapshot node IDs {snapshot_ids:?} differ from authored IDs {authored_ids:?}"
@@ -143,11 +137,7 @@ pub(super) fn capture_session(session: &EditorSession) -> Result<SessionProjecti
             world_name: node_file.header.name,
             format_version: node_file.header.format_version,
             setting_keys: node_file.header.settings.extra.keys().cloned().collect(),
-            nodes: snapshot
-                .nodes
-                .iter()
-                .map(project_node)
-                .collect::<Result<Vec<_>, _>>()?,
+            nodes: snapshot.nodes.iter().map(project_node).collect::<Result<Vec<_>, _>>()?,
         },
         selection: project_selection(&snapshot),
         dirty: DirtyProjection {
@@ -182,10 +172,7 @@ fn project_node(node: &Node) -> Result<NodeProjection, String> {
     let transform = match node.dimension {
         NodeDimension::General => {
             if node.transform_2d.is_some() {
-                return Err(format!(
-                    "general node `{}` unexpectedly exposes Transform2D",
-                    node.id
-                ));
+                return Err(format!("general node `{}` unexpectedly exposes Transform2D", node.id));
             }
             TransformProjection::None
         }
@@ -202,10 +189,7 @@ fn project_node(node: &Node) -> Result<NodeProjection, String> {
         }
         NodeDimension::D3 => {
             if node.transform_2d.is_some() {
-                return Err(format!(
-                    "3D node `{}` unexpectedly exposes Transform2D",
-                    node.id
-                ));
+                return Err(format!("3D node `{}` unexpectedly exposes Transform2D", node.id));
             }
             TransformProjection::ThreeD {
                 position_bits: bits3(node.position),
@@ -229,9 +213,7 @@ fn project_node(node: &Node) -> Result<NodeProjection, String> {
     })
 }
 
-pub(super) fn protocol_projection(
-    response: &EditorHostResponse,
-) -> Result<ProtocolProjection, String> {
+pub(super) fn protocol_projection(response: &EditorHostResponse) -> Result<ProtocolProjection, String> {
     if let Some(error) = &response.error {
         return Err(format!("snapshot response returned {error:?}"));
     }
@@ -246,8 +228,7 @@ pub(super) fn protocol_projection(
         .as_ref()
         .ok_or_else(|| "snapshot response returned no value".to_owned())?;
     serde_json::from_value(
-        serde_json::to_value(value)
-            .map_err(|error| format!("encode public editor snapshot value: {error}"))?,
+        serde_json::to_value(value).map_err(|error| format!("encode public editor snapshot value: {error}"))?,
     )
     .map_err(|error| format!("project reviewed fields from public editor snapshot: {error}"))
 }
@@ -406,17 +387,13 @@ pub(super) fn qualify_plain_success(
 pub(super) fn qualify_canonical_generated_node_id(id: &str) -> Result<(), String> {
     let bytes = id.as_bytes();
     let canonical = bytes.len() == 36
-        && [8, 13, 18, 23]
-            .into_iter()
-            .all(|index| bytes.get(index) == Some(&b'-'))
+        && [8, 13, 18, 23].into_iter().all(|index| bytes.get(index) == Some(&b'-'))
         && bytes.get(14) == Some(&b'4')
         && bytes
             .get(19)
             .is_some_and(|value| matches!(value, b'8' | b'9' | b'a' | b'b'))
         && bytes.iter().enumerate().all(|(index, byte)| {
-            matches!(index, 8 | 13 | 18 | 23)
-                || byte.is_ascii_digit()
-                || matches!(byte, b'a'..=b'f')
+            matches!(index, 8 | 13 | 18 | 23) || byte.is_ascii_digit() || matches!(byte, b'a'..=b'f')
         })
         && ![WORLD_ROOT_ID, CAMERA_ID, DISABLED_ROOT_ID].contains(&id);
     if canonical {
@@ -449,14 +426,7 @@ fn initial_model() -> ModelProjection {
                 instance: None,
                 has_overrides: false,
             },
-            three_d_node(
-                CAMERA_ID,
-                "Camera",
-                true,
-                Some(WORLD_ROOT_ID),
-                0,
-                [0.0, 2.0, -6.0],
-            ),
+            three_d_node(CAMERA_ID, "Camera", true, Some(WORLD_ROOT_ID), 0, [0.0, 2.0, -6.0]),
         ],
     }
 }
@@ -597,11 +567,7 @@ const fn bits2(values: [f32; 2]) -> [u32; 2] {
 }
 
 const fn bits3(values: [f32; 3]) -> [u32; 3] {
-    [
-        values[0].to_bits(),
-        values[1].to_bits(),
-        values[2].to_bits(),
-    ]
+    [values[0].to_bits(), values[1].to_bits(), values[2].to_bits()]
 }
 
 const fn bits4(values: [f32; 4]) -> [u32; 4] {

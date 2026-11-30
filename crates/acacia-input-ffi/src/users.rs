@@ -8,21 +8,16 @@ use acacia_scripting_core::{FfiBool, StatusCode, report};
 fn user_error(error: InputUserError) -> StatusCode {
     set_last_error(&error.to_string());
     match error {
-        InputUserError::InvalidUser | InputUserError::DisconnectedDevice => {
-            StatusCode::InvalidHandle
-        }
+        InputUserError::InvalidUser | InputUserError::DisconnectedDevice => StatusCode::InvalidHandle,
         InputUserError::IndicesExhausted => StatusCode::PoolFull,
-        InputUserError::PrimaryRemoval | InputUserError::UndeclaredScheme => {
-            StatusCode::InvalidArgument
-        }
+        InputUserError::PrimaryRemoval | InputUserError::UndeclaredScheme => StatusCode::InvalidArgument,
     }
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_user_count() -> i32 {
-    read_resource::<InputResource, _>(|input| i32::try_from(input.users().count()).unwrap_or(0))
-        .unwrap_or(0)
+    read_resource::<InputResource, _>(|input| i32::try_from(input.users().count()).unwrap_or(0)).unwrap_or(0)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -49,10 +44,7 @@ pub unsafe extern "C" fn acacia_input_user_indices(out_ptr: *mut i32, out_capaci
         }
     };
     read_resource::<InputResource, _>(|input| {
-        let indices = input
-            .users()
-            .filter_map(|user| user.index())
-            .collect::<Vec<_>>();
+        let indices = input.users().filter_map(|user| user.index()).collect::<Vec<_>>();
         let Ok(count) = i32::try_from(indices.len()) else {
             return 0;
         };
@@ -86,9 +78,7 @@ pub extern "C" fn acacia_input_add_user() -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_remove_user(user_index: i32) -> StatusCode {
     write_user(user_index, |input, user| {
-        input
-            .remove_user(user)
-            .map_or_else(user_error, |()| StatusCode::Ok)
+        input.remove_user(user).map_or_else(user_error, |()| StatusCode::Ok)
     })
     .unwrap_or_else(|status| status)
 }
@@ -123,11 +113,7 @@ pub extern "C" fn acacia_input_unpair_device(user_index: i32, device_id: u32) ->
 /// size query.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_paired_devices(
-    user_index: i32,
-    out_ptr: *mut u32,
-    out_capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_input_paired_devices(user_index: i32, out_ptr: *mut u32, out_capacity: i32) -> i32 {
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable device handles, or null to query the count.
     let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
         Ok(out) => out,

@@ -96,11 +96,7 @@ impl RecordedBank {
         }
         let storage = memory.reserve(
             AudioMemoryCategory::Dsp,
-            definitions_storage_bytes(
-                self.samples.len(),
-                self.instruments.capacity(),
-                &self.instruments,
-            )?,
+            definitions_storage_bytes(self.samples.len(), self.instruments.capacity(), &self.instruments)?,
         )?;
         let mut samples: Vec<AudioClip> = Vec::with_capacity(self.samples.len());
         let mut decoded = 0u64;

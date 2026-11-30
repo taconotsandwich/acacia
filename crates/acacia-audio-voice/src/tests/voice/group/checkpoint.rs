@@ -12,18 +12,8 @@ fn command_capture_group_checkpoint_restores_initial_state_before_later_outcome(
                 render_frame: 21,
             },
         ),
-        (
-            Waiting,
-            Cancelled {
-                render_frame: Some(21),
-            },
-        ),
-        (
-            Waiting,
-            Rejected {
-                render_frame: Some(21),
-            },
-        ),
+        (Waiting, Cancelled { render_frame: Some(21) }),
+        (Waiting, Rejected { render_frame: Some(21) }),
         (
             Started {
                 dsp_sample: 5,
@@ -34,42 +24,16 @@ fn command_capture_group_checkpoint_restores_initial_state_before_later_outcome(
                 render_frame: 11,
             },
         ),
+        (Cancelled { render_frame: None }, Cancelled { render_frame: Some(21) }),
+        (Rejected { render_frame: None }, Rejected { render_frame: Some(21) }),
         (
-            Cancelled { render_frame: None },
-            Cancelled {
-                render_frame: Some(21),
-            },
+            Cancelled { render_frame: Some(11) },
+            Cancelled { render_frame: Some(11) },
         ),
-        (
-            Rejected { render_frame: None },
-            Rejected {
-                render_frame: Some(21),
-            },
-        ),
-        (
-            Cancelled {
-                render_frame: Some(11),
-            },
-            Cancelled {
-                render_frame: Some(11),
-            },
-        ),
-        (
-            Rejected {
-                render_frame: Some(11),
-            },
-            Rejected {
-                render_frame: Some(11),
-            },
-        ),
+        (Rejected { render_frame: Some(11) }, Rejected { render_frame: Some(11) }),
     ] {
-        let restored = GroupStart::from_checkpoint(
-            initial,
-            outcome,
-            17,
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .unwrap();
+        let restored =
+            GroupStart::from_checkpoint(initial, outcome, 17, &acacia_audio_core::AudioMemory::default()).unwrap();
         assert_eq!(restored.recorded(), initial);
         restored.before_frame(21);
         restored.prepare(9, 21);
@@ -88,12 +52,7 @@ fn command_capture_group_checkpoint_rejects_reversed_or_changed_terminal_states(
                 render_frame: 11,
             },
         ),
-        (
-            Waiting,
-            Cancelled {
-                render_frame: Some(11),
-            },
-        ),
+        (Waiting, Cancelled { render_frame: Some(11) }),
         (
             Started {
                 dsp_sample: 5,
@@ -121,43 +80,12 @@ fn command_capture_group_checkpoint_rejects_reversed_or_changed_terminal_states(
                 render_frame: 21,
             },
         ),
-        (
-            Cancelled { render_frame: None },
-            Rejected { render_frame: None },
-        ),
-        (
-            Rejected { render_frame: None },
-            Cancelled { render_frame: None },
-        ),
-        (
-            Cancelled {
-                render_frame: Some(11),
-            },
-            Cancelled { render_frame: None },
-        ),
-        (
-            Rejected {
-                render_frame: Some(11),
-            },
-            Rejected {
-                render_frame: Some(21),
-            },
-        ),
-        (
-            Cancelled { render_frame: None },
-            Cancelled {
-                render_frame: Some(11),
-            },
-        ),
+        (Cancelled { render_frame: None }, Rejected { render_frame: None }),
+        (Rejected { render_frame: None }, Cancelled { render_frame: None }),
+        (Cancelled { render_frame: Some(11) }, Cancelled { render_frame: None }),
+        (Rejected { render_frame: Some(11) }, Rejected { render_frame: Some(21) }),
+        (Cancelled { render_frame: None }, Cancelled { render_frame: Some(11) }),
     ] {
-        assert!(
-            GroupStart::from_checkpoint(
-                initial,
-                outcome,
-                17,
-                &acacia_audio_core::AudioMemory::default()
-            )
-            .is_err()
-        );
+        assert!(GroupStart::from_checkpoint(initial, outcome, 17, &acacia_audio_core::AudioMemory::default()).is_err());
     }
 }

@@ -57,10 +57,7 @@ fn declared_control_schemes(source: &str) -> Vec<DeclaredControlScheme> {
                 .flatten()
                 .filter_map(|layout| layout.as_str().map(str::to_string))
                 .collect(),
-            default: scheme
-                .get("default")
-                .and_then(Item::as_bool)
-                .unwrap_or(false),
+            default: scheme.get("default").and_then(Item::as_bool).unwrap_or(false),
         })
         .collect()
 }
@@ -102,13 +99,7 @@ fn control_scheme_fields(source: &str) -> Vec<InspectorField> {
             "text",
         ));
     }
-    fields.push(row(
-        schemes.len(),
-        "Add Scheme".into(),
-        "name",
-        String::new(),
-        "text",
-    ));
+    fields.push(row(schemes.len(), "Add Scheme".into(), "name", String::new(), "text"));
     fields
 }
 
@@ -122,11 +113,7 @@ fn control_scheme_fields(source: &str) -> Vec<InspectorField> {
 /// - `default`: `true` makes it the default and clears the old default;
 ///   the default cannot be unmarked, only replaced.
 /// - `position`: move it to that index.
-fn edit_control_scheme(
-    document: &mut DocumentMut,
-    field: &str,
-    input: &str,
-) -> Result<String, String> {
+fn edit_control_scheme(document: &mut DocumentMut, field: &str, input: &str) -> Result<String, String> {
     let (index, key) = field
         .strip_prefix("schemes[")
         .and_then(|tail| tail.split_once("]."))
@@ -136,17 +123,9 @@ fn edit_control_scheme(
 }
 
 /// Apply the edit of `key` of scheme `index` to `document` and name it.
-fn edit(
-    document: &mut DocumentMut,
-    index: usize,
-    key: &str,
-    input: &str,
-) -> Result<String, String> {
+fn edit(document: &mut DocumentMut, index: usize, key: &str, input: &str) -> Result<String, String> {
     let schemes = schemes_mut(document)?;
-    let names = schemes
-        .iter()
-        .map(|(name, _)| name.to_string())
-        .collect::<Vec<_>>();
+    let names = schemes.iter().map(|(name, _)| name.to_string()).collect::<Vec<_>>();
     let input = input.trim();
     let Some(name) = names.get(index) else {
         if index != names.len() || key != "name" {
@@ -190,14 +169,11 @@ fn edit(
                 .collect::<Array>();
             layouts.fmt();
             let table = scheme(schemes, name)?;
-            let unchanged = table
-                .get("requires")
-                .and_then(Item::as_array)
-                .is_some_and(|old| {
-                    old.iter()
-                        .map(|layout| layout.as_str())
-                        .eq(layouts.iter().map(|layout| layout.as_str()))
-                });
+            let unchanged = table.get("requires").and_then(Item::as_array).is_some_and(|old| {
+                old.iter()
+                    .map(|layout| layout.as_str())
+                    .eq(layouts.iter().map(|layout| layout.as_str()))
+            });
             if !unchanged {
                 table.insert("requires", toml_edit::value(layouts));
             }
@@ -208,11 +184,7 @@ fn edit(
                 for other in &names {
                     let table = scheme(schemes, other)?;
                     if other == name {
-                        if !table
-                            .get("default")
-                            .and_then(Item::as_bool)
-                            .unwrap_or(false)
-                        {
+                        if !table.get("default").and_then(Item::as_bool).unwrap_or(false) {
                             table.insert("default", toml_edit::value(true));
                         }
                     } else {

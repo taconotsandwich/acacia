@@ -10,14 +10,9 @@ const LISTENER: Vec3 = Vec3::new(-0.1, 1.5, 3.9);
 
 fn lattice(rotation: Quat, max_order: u8) -> Vec<(Vec3, u32)> {
     let mut found = Vec::new();
-    images(
-        (CENTER, HALF, rotation),
-        SOURCE,
-        max_order,
-        |_, image, bounces| {
-            found.push((image, bounces));
-        },
-    );
+    images((CENTER, HALF, rotation), SOURCE, max_order, |_, image, bounces| {
+        found.push((image, bounces));
+    });
     found
 }
 
@@ -53,11 +48,7 @@ fn settings(max_order: u8) -> AudioReflectSettings {
     }
 }
 
-fn taps(
-    graph: &RoomGraph,
-    rooms: &[ReflectiveRoom],
-    settings: AudioReflectSettings,
-) -> Vec<VoiceTap> {
+fn taps(graph: &RoomGraph, rooms: &[ReflectiveRoom], settings: AudioReflectSettings) -> Vec<VoiceTap> {
     let scene = ReflectionScene {
         graph,
         rooms,
@@ -81,9 +72,9 @@ fn the_lattice_holds_the_sources_the_walls_mirror() {
             assert_eq!(mirrored.len(), count);
             for (image, bounces) in &mirrored {
                 assert!(
-                    lattice.iter().any(|(found, order)| {
-                        found.distance(*image) < 1e-3 && order == bounces
-                    }),
+                    lattice
+                        .iter()
+                        .any(|(found, order)| { found.distance(*image) < 1e-3 && order == bounces }),
                     "{image} after {bounces} bounces"
                 );
             }
@@ -208,13 +199,7 @@ fn only_a_box_holding_both_ends_reflects() {
     };
     let mut reflections = Vec::new();
     scene.collect(SOURCE, SOURCE, 0, Vec3::splat(100.0), &mut reflections);
-    scene.collect(
-        Vec3::splat(100.0),
-        Vec3::splat(100.0),
-        0,
-        LISTENER,
-        &mut reflections,
-    );
+    scene.collect(Vec3::splat(100.0), Vec3::splat(100.0), 0, LISTENER, &mut reflections);
     assert!(reflections.is_empty());
 
     let sphere = ReverbZoneBounds::Sphere {

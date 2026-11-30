@@ -52,17 +52,11 @@ pub struct AudioInputProcessingStatus {
 impl AudioInputProcessingOptions {}
 
 pub trait AudioInputProcessingOptionsInternal: Sized {
-    fn validate_capabilities(
-        self,
-        capabilities: AudioInputProcessingCapabilities,
-    ) -> Result<(), AudioError>;
+    fn validate_capabilities(self, capabilities: AudioInputProcessingCapabilities) -> Result<(), AudioError>;
 }
 
 impl AudioInputProcessingOptionsInternal for AudioInputProcessingOptions {
-    fn validate_capabilities(
-        self,
-        capabilities: AudioInputProcessingCapabilities,
-    ) -> Result<(), AudioError> {
+    fn validate_capabilities(self, capabilities: AudioInputProcessingCapabilities) -> Result<(), AudioError> {
         for (name, mode, supported) in [
             (
                 "echo_cancellation",
@@ -116,16 +110,8 @@ impl AudioInputProcessingVerificationInternal for AudioInputProcessingOptions {
     ))]
     fn verify(self, status: AudioInputProcessingStatus) -> Result<(), AudioError> {
         for (name, mode, actual) in [
-            (
-                "echo_cancellation",
-                self.echo_cancellation,
-                status.echo_cancellation,
-            ),
-            (
-                "noise_suppression",
-                self.noise_suppression,
-                status.noise_suppression,
-            ),
+            ("echo_cancellation", self.echo_cancellation, status.echo_cancellation),
+            ("noise_suppression", self.noise_suppression, status.noise_suppression),
             (
                 "automatic_gain_control",
                 self.automatic_gain_control,

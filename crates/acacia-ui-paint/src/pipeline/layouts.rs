@@ -8,9 +8,7 @@
 use acacia_gpu::{GpuDevice, GpuError};
 
 /// One view matrix, and the instances a batch of one kind expands.
-pub(super) fn view_bg_layout(
-    gpu: &GpuDevice,
-) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
+pub(super) fn view_bg_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
     gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
         label: Some("ui_view_bg"),
         entries: &[
@@ -26,8 +24,7 @@ pub(super) fn view_bg_layout(
             },
             acacia_gpu::api::BindGroupLayoutEntry {
                 binding: 1,
-                visibility: acacia_gpu::api::ShaderStages::VERTEX
-                    | acacia_gpu::api::ShaderStages::FRAGMENT,
+                visibility: acacia_gpu::api::ShaderStages::VERTEX | acacia_gpu::api::ShaderStages::FRAGMENT,
                 ty: acacia_gpu::api::BindingType::Buffer {
                     ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
                     has_dynamic_offset: false,
@@ -41,9 +38,7 @@ pub(super) fn view_bg_layout(
 
 /// A sampled texture and the sampler that reads it: the glyph atlas, or one
 /// image.
-pub(super) fn text_bg_layout(
-    gpu: &GpuDevice,
-) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
+pub(super) fn text_bg_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
     gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
         label: Some("ui_text_bg"),
         entries: &[
@@ -60,9 +55,7 @@ pub(super) fn text_bg_layout(
             acacia_gpu::api::BindGroupLayoutEntry {
                 binding: 1,
                 visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                ty: acacia_gpu::api::BindingType::Sampler(
-                    acacia_gpu::api::SamplerBindingType::Filtering,
-                ),
+                ty: acacia_gpu::api::BindingType::Sampler(acacia_gpu::api::SamplerBindingType::Filtering),
                 count: None,
             },
         ],
@@ -70,22 +63,17 @@ pub(super) fn text_bg_layout(
 }
 
 /// The uniform, the surface and its sampler, and the mask that covers it.
-pub(super) fn composite_bg_layout(
-    gpu: &GpuDevice,
-) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
+pub(super) fn composite_bg_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
     gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
         label: Some("ui_composite_bg"),
         entries: &[
             acacia_gpu::api::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: acacia_gpu::api::ShaderStages::VERTEX
-                    .union(acacia_gpu::api::ShaderStages::FRAGMENT),
+                visibility: acacia_gpu::api::ShaderStages::VERTEX.union(acacia_gpu::api::ShaderStages::FRAGMENT),
                 ty: acacia_gpu::api::BindingType::Buffer {
                     ty: acacia_gpu::api::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
-                    min_binding_size: acacia_gpu::api::BufferSize::new(
-                        super::COMPOSITE_UNIFORM_SIZE,
-                    ),
+                    min_binding_size: acacia_gpu::api::BufferSize::new(super::COMPOSITE_UNIFORM_SIZE),
                 },
                 count: None,
             },
@@ -102,9 +90,7 @@ pub(super) fn composite_bg_layout(
             acacia_gpu::api::BindGroupLayoutEntry {
                 binding: 2,
                 visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                ty: acacia_gpu::api::BindingType::Sampler(
-                    acacia_gpu::api::SamplerBindingType::Filtering,
-                ),
+                ty: acacia_gpu::api::BindingType::Sampler(acacia_gpu::api::SamplerBindingType::Filtering),
                 count: None,
             },
             acacia_gpu::api::BindGroupLayoutEntry {
@@ -124,9 +110,7 @@ pub(super) fn composite_bg_layout(
 /// The view a shape is projected through, and the shape itself. Both are
 /// dynamic: one group serves every shape of the frame under every canvas that
 /// draws one.
-pub(super) fn clip_mask_bg_layout(
-    gpu: &GpuDevice,
-) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
+pub(super) fn clip_mask_bg_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
     gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
         label: Some("ui_clip_mask_bg"),
         entries: &[
@@ -152,14 +136,11 @@ pub(super) fn clip_mask_bg_layout(
             },
             acacia_gpu::api::BindGroupLayoutEntry {
                 binding: 1,
-                visibility: acacia_gpu::api::ShaderStages::VERTEX
-                    .union(acacia_gpu::api::ShaderStages::FRAGMENT),
+                visibility: acacia_gpu::api::ShaderStages::VERTEX.union(acacia_gpu::api::ShaderStages::FRAGMENT),
                 ty: acacia_gpu::api::BindingType::Buffer {
                     ty: acacia_gpu::api::BufferBindingType::Uniform,
                     has_dynamic_offset: true,
-                    min_binding_size: acacia_gpu::api::BufferSize::new(
-                        super::CLIP_MASK_UNIFORM_SIZE,
-                    ),
+                    min_binding_size: acacia_gpu::api::BufferSize::new(super::CLIP_MASK_UNIFORM_SIZE),
                 },
                 count: None,
             },

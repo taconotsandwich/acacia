@@ -27,9 +27,7 @@ fn markers(h: &mut Harness) -> Vec<(u32, u64)> {
     h.events
         .drain_notices()
         .filter_map(|notice| match notice {
-            AudioNotice::Marker {
-                marker, dsp_sample, ..
-            } => Some((marker, dsp_sample)),
+            AudioNotice::Marker { marker, dsp_sample, .. } => Some((marker, dsp_sample)),
             _ => None,
         })
         .collect()
@@ -81,11 +79,7 @@ fn retargeting_before_the_renderer_decides_preserves_whichever_source_really_sta
             assert!((h.events.timeline_position(id) - expected).abs() < 1e-8);
             assert_eq!(
                 markers(&mut h),
-                if started {
-                    vec![(1, 16), (2, 64)]
-                } else {
-                    Vec::new()
-                }
+                if started { vec![(1, 16), (2, 64)] } else { Vec::new() }
             );
             h.events.set_volume(id, 0.25).unwrap();
             assert!(h.events.cancel_transition(id).unwrap());
@@ -157,10 +151,7 @@ fn repeated_requests_coalesce_while_the_renderer_is_stalled() {
             h.events.transition_status(id).unwrap().unwrap().phase,
             TransitionPhase::Cancelled
         );
-        assert_eq!(
-            h.audio.voice_pool.virtual_count(),
-            if layered { 2 } else { 1 }
-        );
+        assert_eq!(h.audio.voice_pool.virtual_count(), if layered { 2 } else { 1 });
     }
 }
 

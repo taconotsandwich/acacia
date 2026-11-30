@@ -8,24 +8,14 @@ pub(super) struct BitReader<'a> {
 
 impl<'a> BitReader<'a> {
     pub(super) const fn new(bytes: &'a [u8]) -> Self {
-        Self {
-            bytes,
-            bit_position: 0,
-        }
+        Self { bytes, bit_position: 0 }
     }
 
-    pub(super) fn at(
-        bytes: &'a [u8],
-        bit_position: usize,
-        field: &'static str,
-    ) -> ParseResult<Self> {
+    pub(super) fn at(bytes: &'a [u8], bit_position: usize, field: &'static str) -> ParseResult<Self> {
         if bit_position > bytes.len().saturating_mul(8) {
             return Err(ParseError::Truncated { field });
         }
-        Ok(Self {
-            bytes,
-            bit_position,
-        })
+        Ok(Self { bytes, bit_position })
     }
 
     pub(super) fn bit(&mut self, field: &'static str) -> ParseResult<bool> {
@@ -105,33 +95,26 @@ impl<'a> BitReader<'a> {
     }
 
     /// Reads `decode_signed_subexp_with_ref()` from section 4.10.8.
-    pub(super) fn signed_subexp_with_ref(
-        &mut self,
-        reference: i32,
-        bits: u8,
-        field: &'static str,
-    ) -> ParseResult<i32> {
+    pub(super) fn signed_subexp_with_ref(&mut self, reference: i32, bits: u8, field: &'static str) -> ParseResult<i32> {
         // AV1 section 4.10.8 defines an inclusive signed range
         // `[-2^bits, 2^bits]`, hence the extra symbol beyond `2 * 2^bits`.
-        let offset = 1_u32
-            .checked_shl(u32::from(bits))
-            .ok_or(ParseError::InvalidField {
-                field,
-                detail: format!("signed subexponential width {bits} is too large"),
-            })?;
-        let symbol_count = offset
-            .checked_mul(2)
-            .and_then(|count| count.checked_add(1))
-            .ok_or(ParseError::InvalidField {
-                field,
-                detail: format!("signed subexponential width {bits} exceeds u32"),
-            })?;
+        let offset = 1_u32.checked_shl(u32::from(bits)).ok_or(ParseError::InvalidField {
+            field,
+            detail: format!("signed subexponential width {bits} is too large"),
+        })?;
+        let symbol_count =
+            offset
+                .checked_mul(2)
+                .and_then(|count| count.checked_add(1))
+                .ok_or(ParseError::InvalidField {
+                    field,
+                    detail: format!("signed subexponential width {bits} exceeds u32"),
+                })?;
         let centered_reference = i64::from(reference) + i64::from(offset);
-        let centered_reference =
-            u32::try_from(centered_reference).map_err(|_| ParseError::InvalidField {
-                field,
-                detail: format!("reference {reference} is outside the signed symbol range"),
-            })?;
+        let centered_reference = u32::try_from(centered_reference).map_err(|_| ParseError::InvalidField {
+            field,
+            detail: format!("reference {reference} is outside the signed symbol range"),
+        })?;
         let value = self.subexp_with_ref(centered_reference, symbol_count, field)?;
         i32::try_from(i64::from(value) - i64::from(offset)).map_err(|_| ParseError::InvalidField {
             field,
@@ -165,12 +148,10 @@ impl<'a> BitReader<'a> {
         let mut value = 0_u32;
         loop {
             let width = if index == 0 { k } else { k + index - 1 };
-            let bucket = 1_u32
-                .checked_shl(u32::from(width))
-                .ok_or(ParseError::InvalidField {
-                    field,
-                    detail: format!("subexponential bucket width {width} is too large"),
-                })?;
+            let bucket = 1_u32.checked_shl(u32::from(width)).ok_or(ParseError::InvalidField {
+                field,
+                detail: format!("subexponential bucket width {width} is too large"),
+            })?;
             if n <= value.saturating_add(bucket.saturating_mul(3)) {
                 return Ok(value + self.ns(n - value, field)?);
             }
@@ -217,11 +198,7 @@ pub(super) fn parse_subexp_for_test(bytes: &[u8], n: u32, k: u8) -> ParseResult<
 }
 
 #[cfg(test)]
-pub(super) fn parse_signed_subexp_for_test(
-    bytes: &[u8],
-    reference: i32,
-    bits_count: u8,
-) -> ParseResult<i32> {
+pub(super) fn parse_signed_subexp_for_test(bytes: &[u8], reference: i32, bits_count: u8) -> ParseResult<i32> {
     BitReader::new(bytes).signed_subexp_with_ref(reference, bits_count, "test signed subexp")
 }
 

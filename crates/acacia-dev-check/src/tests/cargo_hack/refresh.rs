@@ -56,21 +56,12 @@ fn refresh_copies_changed_or_missing_files_and_prunes_stale_files_and_empty_dire
             fs::read(root.path().join(relative)).unwrap()
         );
         assert_eq!(
-            fs::metadata(source.join(relative))
-                .unwrap()
-                .modified()
-                .unwrap(),
-            fs::metadata(root.path().join(relative))
-                .unwrap()
-                .modified()
-                .unwrap()
+            fs::metadata(source.join(relative)).unwrap().modified().unwrap(),
+            fs::metadata(root.path().join(relative)).unwrap().modified().unwrap()
         );
     }
     let after = fs::metadata(source.join("nested/unchanged.rs")).unwrap();
-    assert_eq!(
-        fs::read(source.join("nested/unchanged.rs")).unwrap(),
-        b"first\n"
-    );
+    assert_eq!(fs::read(source.join("nested/unchanged.rs")).unwrap(), b"first\n");
     assert_eq!(before.modified().unwrap(), after.modified().unwrap());
     #[cfg(unix)]
     {
@@ -117,14 +108,8 @@ fn refresh_compares_all_manifests_and_lockfiles_even_with_matching_size_and_mtim
             fs::read(root.path().join(relative)).unwrap()
         );
         assert_eq!(
-            fs::metadata(source.join(relative))
-                .unwrap()
-                .modified()
-                .unwrap(),
-            fs::metadata(root.path().join(relative))
-                .unwrap()
-                .modified()
-                .unwrap()
+            fs::metadata(source.join(relative)).unwrap().modified().unwrap(),
+            fs::metadata(root.path().join(relative)).unwrap().modified().unwrap()
         );
     }
 }
@@ -217,15 +202,8 @@ fn refresh_replaces_symlinked_copies_and_children_without_touching_their_targets
     std::os::unix::fs::symlink(external.path(), source.join("nested")).unwrap();
     refresh_source(root.path(), &source, &paths).unwrap();
     fs::remove_file(source.join("nested/file.rs")).unwrap();
-    std::os::unix::fs::symlink(
-        external.path().join("file.rs"),
-        source.join("nested/file.rs"),
-    )
-    .unwrap();
+    std::os::unix::fs::symlink(external.path().join("file.rs"), source.join("nested/file.rs")).unwrap();
     refresh_source(root.path(), &source, &paths).unwrap();
     assert_eq!(fs::read(source.join("nested/file.rs")).unwrap(), b"first\n");
-    assert_eq!(
-        fs::read(external.path().join("file.rs")).unwrap(),
-        b"external\n"
-    );
+    assert_eq!(fs::read(external.path().join("file.rs")).unwrap(), b"external\n");
 }

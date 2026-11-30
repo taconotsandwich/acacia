@@ -66,9 +66,7 @@ fn apply(
         (0, 0, 4) => art.pan = units / 500.0,
         (3, 0, 3) => {
             if ![0, 12_800 * 65_536].contains(&scale) {
-                return Err(unsupported(
-                    "DLS Level 1 key tracking must be zero or 12800 cents",
-                ));
+                return Err(unsupported("DLS Level 1 key tracking must be zero or 12800 cents"));
             }
             art.key_tracking = scale != 0;
         }

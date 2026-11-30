@@ -1,7 +1,6 @@
 use super::*;
 use acacia_test::{
-    EvidenceRequest, EvidenceResponse, WorkerRequest, WorkerRequestEnvelope, WorkerResponse,
-    WorkerResponseEnvelope,
+    EvidenceRequest, EvidenceResponse, WorkerRequest, WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope,
 };
 use std::io::{BufRead, Write};
 
@@ -11,9 +10,7 @@ fn remote_player_serves_chunked_baselines_and_shutdown_on_real_tcp() {
     let address = listener.local_addr().unwrap();
     let client = std::thread::spawn(move || {
         let mut stream = std::net::TcpStream::connect(address).unwrap();
-        stream
-            .set_read_timeout(Some(Duration::from_secs(5)))
-            .unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
         let mut reader = BufReader::new(stream.try_clone().unwrap());
         let path = "/project/tests/baselines/case/state.json";
         let requests = [
@@ -34,14 +31,7 @@ fn remote_player_serves_chunked_baselines_and_shutdown_on_real_tcp() {
             WorkerRequest::Shutdown,
         ];
         for (id, request) in requests.into_iter().enumerate() {
-            serde_json::to_writer(
-                &mut stream,
-                &WorkerRequestEnvelope {
-                    id: id as u64,
-                    request,
-                },
-            )
-            .unwrap();
+            serde_json::to_writer(&mut stream, &WorkerRequestEnvelope { id: id as u64, request }).unwrap();
             stream.write_all(b"\n").unwrap();
             let mut line = String::new();
             reader.read_line(&mut line).unwrap();
@@ -74,14 +64,9 @@ fn expired_connection_budget_releases_the_listener() {
     let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
     let address = listener.local_addr().unwrap();
     assert!(
-        serve_listener(
-            listener,
-            Instant::now(),
-            None,
-            acacia_runtime::EnvOverrides::default(),
-        )
-        .unwrap_err()
-        .contains("did not connect")
+        serve_listener(listener, Instant::now(), None, acacia_runtime::EnvOverrides::default(),)
+            .unwrap_err()
+            .contains("did not connect")
     );
     assert!(std::net::TcpStream::connect(address).is_err());
 }

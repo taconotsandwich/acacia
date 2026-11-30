@@ -54,12 +54,10 @@ fn modulators_are_authored_and_refuse_what_no_event_can_drive() {
     ));
 
     document.type_into(SOURCE, "ahdsr");
-    document
-        .editor
-        .settle("the envelope's fields show", |editor| {
-            EventDocument::visible(editor, "sync-modulator-sustain-field")
-                && !EventDocument::visible(editor, "sync-modulator-frequency-field")
-        });
+    document.editor.settle("the envelope's fields show", |editor| {
+        EventDocument::visible(editor, "sync-modulator-sustain-field")
+            && !EventDocument::visible(editor, "sync-modulator-frequency-field")
+    });
     document.settle_shown(LIMITS, "sustain from 0 to 1");
     document.type_into("sync-modulator-sustain", "2");
     document.click(SET);

@@ -9,20 +9,11 @@ use acacia_audio_event_model::Instrument;
 
 /// A bank holding one line and its clip, and the line's reference: its imported
 /// id or its name in the bank.
-fn line_bank(
-    banks: &AudioBanks,
-    name: &str,
-    amplitude: f32,
-    imported: bool,
-) -> (AudioBankId, String) {
+fn line_bank(banks: &AudioBanks, name: &str, amplitude: f32, imported: bool) -> (AudioBankId, String) {
     let bank = banks.create(name).unwrap();
     let clip = AudioClip::buffered(vec![amplitude; 4_800].into(), 48_000, 1, 4_800, 0.1);
     banks
-        .insert(
-            bank,
-            "clip",
-            AudioBankAsset::Clip(AssetId::new(), Arc::new(clip)),
-        )
+        .insert(bank, "clip", AudioBankAsset::Clip(AssetId::new(), Arc::new(clip)))
         .unwrap();
     let event = definition(Instrument::Single {
         clip: banks.asset_reference(bank, "clip").unwrap(),
@@ -88,11 +79,7 @@ fn a_dialogue_in_a_bank_closes_over_every_entry_and_the_fallback() {
     let (lines, event) = banked(&banks, true);
     let home = banks.create("dialogue").unwrap();
     banks
-        .insert(
-            home,
-            "dialogue",
-            AudioBankAsset::Event(AssetId::new(), Arc::new(event)),
-        )
+        .insert(home, "dialogue", AudioBankAsset::Event(AssetId::new(), Arc::new(event)))
         .unwrap();
     let reference = banks.asset_reference(home, "dialogue").unwrap();
     let leases = banks.retain_references([reference.as_str()], &[]).unwrap();

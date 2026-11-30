@@ -4,8 +4,8 @@ use acacia_ecs::Resource;
 
 use crate::clip::{ClipId, ClipTree};
 use crate::instance::{
-    UiGradientDrawInstance, UiImageDrawInstance, UiImageSampler, UiImageSource, UiRectInstance,
-    UiShadowInstance, UiTextInstance,
+    UiGradientDrawInstance, UiImageDrawInstance, UiImageSampler, UiImageSource, UiRectInstance, UiShadowInstance,
+    UiTextInstance,
 };
 use crate::layer::UiLayerTree;
 
@@ -158,9 +158,7 @@ impl Resource for UiOverlayDrawList {}
 
 impl UiOverlayDrawList {
     pub fn new() -> Self {
-        Self {
-            entries: Vec::new(),
-        }
+        Self { entries: Vec::new() }
     }
 }
 
@@ -178,9 +176,7 @@ impl Resource for UiScreenCameraDrawList {}
 
 impl UiScreenCameraDrawList {
     pub fn new() -> Self {
-        Self {
-            entries: Vec::new(),
-        }
+        Self { entries: Vec::new() }
     }
 }
 
@@ -198,9 +194,7 @@ impl Resource for UiWorldSpaceDrawList {}
 
 impl UiWorldSpaceDrawList {
     pub fn new() -> Self {
-        Self {
-            entries: Vec::new(),
-        }
+        Self { entries: Vec::new() }
     }
 }
 

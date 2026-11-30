@@ -1,8 +1,6 @@
 //! Expanding a component instance into the nodes a runtime mounts.
 
-use acacia_ui_core::compiled::{
-    CompiledComponentInstance, CompiledInstanceId, CompiledNodeId, CompiledStringId,
-};
+use acacia_ui_core::compiled::{CompiledComponentInstance, CompiledInstanceId, CompiledNodeId, CompiledStringId};
 
 use crate::compile::component::{ComponentDefinition, is_use_attribute, used_component};
 use crate::compile::{DocumentBuilder, Expansion};
@@ -65,9 +63,7 @@ impl DocumentBuilder<'_> {
             component,
             parent: self.expansion.instance,
             source: acacia_ui_core::compiled::CompiledSourceLocation {
-                document: self
-                    .strings
-                    .intern(&self.documents[range.document as usize]),
+                document: self.strings.intern(&self.documents[range.document as usize]),
                 line: range.start,
             },
         });
@@ -165,9 +161,7 @@ impl DocumentBuilder<'_> {
                 None => {
                     self.error(
                         range,
-                        UiCompileErrorKind::UnknownComponentParam {
-                            name: name.to_owned(),
-                        },
+                        UiCompileErrorKind::UnknownComponentParam { name: name.to_owned() },
                     );
                     out.push('$');
                     out.push_str(name);
@@ -180,11 +174,7 @@ impl DocumentBuilder<'_> {
     }
 
     /// Substitute `text` and intern the result.
-    pub(crate) fn intern_substituted(
-        &mut self,
-        text: &str,
-        range: UiSourceRange,
-    ) -> CompiledStringId {
+    pub(crate) fn intern_substituted(&mut self, text: &str, range: UiSourceRange) -> CompiledStringId {
         let text = self.substitute(text, range);
         self.strings.intern(&text)
     }

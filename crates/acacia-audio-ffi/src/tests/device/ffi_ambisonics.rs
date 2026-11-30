@@ -32,8 +32,7 @@ fn ambisonic_ffi_returns_known_conversion_and_decoder_gains() {
     );
     let layout = IntoFfi::into_ffi(&acacia_audio_core::SpeakerLayout::stereo());
     // SAFETY: `gains` holds 16 writable floats, more than the 8 claimed.
-    let status =
-        unsafe { acacia_audio_ambisonic_decoding_matrix(0, Some(&layout), gains.as_mut_ptr(), 8) };
+    let status = unsafe { acacia_audio_ambisonic_decoding_matrix(0, Some(&layout), gains.as_mut_ptr(), 8) };
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(&gains[..8], &[0.5, 0.5, 0.0, 0.0, 0.5, -0.5, 0.0, 0.0]);
 }

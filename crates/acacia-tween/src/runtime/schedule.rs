@@ -31,13 +31,9 @@ pub(crate) fn install(app: &mut App) {
             move |world| advance(world, update_phase),
         );
     }
+    app.schedule.configure_set_order(Phase::EarlyUpdate, EARLY, CALLBACKS);
     app.schedule
-        .configure_set_order(Phase::EarlyUpdate, EARLY, CALLBACKS);
-    app.schedule.configure_set_order(
-        Phase::EarlyUpdate,
-        acacia_script_time::time::SCRIPT_TIME_SET,
-        EARLY,
-    );
+        .configure_set_order(Phase::EarlyUpdate, acacia_script_time::time::SCRIPT_TIME_SET, EARLY);
     #[cfg(feature = "script-bridge")]
     {
         app.schedule
@@ -69,18 +65,13 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
     let scale = world
         .get_resource::<acacia_script_time::time::TimeResource>()
         .map_or(1.0, |time| f64::from(time.scale));
-    for (index, clock, delta) in [
-        (0, TweenClock::Scaled, raw * scale),
-        (1, TweenClock::Unscaled, raw),
-    ] {
+    for (index, clock, delta) in [(0, TweenClock::Scaled, raw * scale), (1, TweenClock::Unscaled, raw)] {
         // Preflight rejects the whole domain step before moving its playheads.
         // The next scheduled step retries from that state with its own delta.
         let error = super::advance(world, delta, clock, phase).err();
         let report = world
             .get_resource_mut::<super::TweenRuntime>()
-            .is_some_and(|runtime| {
-                runtime.scheduled_diagnostics[phase as usize * 2 + index].record(error, delta)
-            });
+            .is_some_and(|runtime| runtime.scheduled_diagnostics[phase as usize * 2 + index].record(error, delta));
         if report {
             tracing::error!(
                 ?clock,

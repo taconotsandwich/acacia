@@ -141,10 +141,7 @@ impl TomlCatalog {
         Self::from_parts(file.entries, file.groups)
     }
 
-    fn from_parts(
-        entries: Vec<CatalogEntry>,
-        groups: Vec<GroupDescriptor>,
-    ) -> Result<TomlCatalog, toml::de::Error> {
+    fn from_parts(entries: Vec<CatalogEntry>, groups: Vec<GroupDescriptor>) -> Result<TomlCatalog, toml::de::Error> {
         let mut by_id = HashMap::new();
         let mut by_label: HashMap<String, Vec<usize>> = HashMap::new();
 
@@ -161,9 +158,7 @@ impl TomlCatalog {
             }
             for key in &entry.keys {
                 AssetKey::parse(key).map_err(|error| {
-                    toml::de::Error::custom(format!(
-                        "catalog entry {i} has invalid asset key {key:?}: {error}"
-                    ))
+                    toml::de::Error::custom(format!("catalog entry {i} has invalid asset key {key:?}: {error}"))
                 })?;
             }
             if let Some(previous) = by_id.insert(entry.asset_id, i) {
@@ -178,9 +173,7 @@ impl TomlCatalog {
         }
 
         let by_key = build_by_key(&entries, |key, previous, i| {
-            toml::de::Error::custom(format!(
-                "duplicate catalog key {key:?} at entries {previous} and {i}"
-            ))
+            toml::de::Error::custom(format!("duplicate catalog key {key:?} at entries {previous} and {i}"))
         })?;
 
         let mut by_group = HashMap::new();
@@ -242,9 +235,7 @@ pub struct ComposableCatalog {
 
 impl ComposableCatalog {
     pub fn new() -> ComposableCatalog {
-        ComposableCatalog {
-            catalogs: Vec::new(),
-        }
+        ComposableCatalog { catalogs: Vec::new() }
     }
 
     pub fn add(&mut self, catalog: Box<dyn Catalog>) -> usize {
@@ -267,10 +258,7 @@ impl Default for ComposableCatalog {
 
 impl ComposableCatalog {
     fn total_entry_count(&self) -> usize {
-        self.catalogs
-            .iter()
-            .map(|catalog| catalog.all_entries().len())
-            .sum()
+        self.catalogs.iter().map(|catalog| catalog.all_entries().len()).sum()
     }
 
     /// Resolve by ID, last-added wins.

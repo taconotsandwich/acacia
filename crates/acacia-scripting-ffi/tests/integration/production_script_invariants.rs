@@ -6,12 +6,8 @@ use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::{
     PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, ScriptStorageEpoch,
 };
-use acacia_scripting_core::{
-    FfiEntity, FfiGCHandle, FfiScriptTypeId, ManagedScriptStore, StatusCode,
-};
-use acacia_scripting_ffi::ffi::script::{
-    acacia_script_attach, acacia_script_detach, acacia_script_register_type,
-};
+use acacia_scripting_core::{FfiEntity, FfiGCHandle, FfiScriptTypeId, ManagedScriptStore, StatusCode};
+use acacia_scripting_ffi::ffi::script::{acacia_script_attach, acacia_script_detach, acacia_script_register_type};
 use acacia_scripting_ffi::systems::{ScriptDispatchIndex, script_update};
 
 const SCRIPT_COUNT: usize = 256;
@@ -90,11 +86,7 @@ fn production_ffi_attachment_adds_one_component_per_instance_and_phase_dispatch_
         enter_world(&mut world, |_| {
             for (index, entity) in entities.iter().copied().enumerate() {
                 assert_eq!(
-                    acacia_script_attach(
-                        FfiEntity::from(entity),
-                        SCRIPT_TYPE_ID,
-                        FfiGCHandle(index as u64 + 1),
-                    ),
+                    acacia_script_attach(FfiEntity::from(entity), SCRIPT_TYPE_ID, FfiGCHandle(index as u64 + 1),),
                     StatusCode::Ok
                 );
             }

@@ -136,11 +136,7 @@ impl DrawListBuilder {
         let transform = match (transform, self.base) {
             (transform, None) => transform,
             (None, Some(base)) => Some(base.matrix()),
-            (Some(matrix), Some(base)) => Some(
-                acacia_ui_style::Transform::from_matrix(matrix)
-                    .then(base)
-                    .matrix(),
-            ),
+            (Some(matrix), Some(base)) => Some(acacia_ui_style::Transform::from_matrix(matrix).then(base).matrix()),
         };
         if transform == self.current_transform {
             return;
@@ -149,19 +145,13 @@ impl DrawListBuilder {
         self.current_transform = transform;
         self.current_view_slot = match transform {
             None => 0,
-            Some(matrix) => {
-                match self
-                    .canvas_transforms
-                    .iter()
-                    .position(|known| *known == matrix)
-                {
-                    Some(index) => index as u32 + 1,
-                    None => {
-                        self.canvas_transforms.push(matrix);
-                        self.canvas_transforms.len() as u32
-                    }
+            Some(matrix) => match self.canvas_transforms.iter().position(|known| *known == matrix) {
+                Some(index) => index as u32 + 1,
+                None => {
+                    self.canvas_transforms.push(matrix);
+                    self.canvas_transforms.len() as u32
                 }
-            }
+            },
         };
     }
 
@@ -208,9 +198,7 @@ impl DrawListBuilder {
             self.draw_list.layers.set_canvas(layer, canvas);
         }
         self.draw_list.layers.set_chain(layer, chain);
-        self.draw_list
-            .layers
-            .set_boundary_clip(layer, self.current_clip);
+        self.draw_list.layers.set_boundary_clip(layer, self.current_clip);
         self.open_layers.push(layer);
         self.current_layer = layer;
         layer
@@ -275,12 +263,7 @@ impl DrawListBuilder {
     }
 
     pub(super) fn push_shadow(&mut self, shadow: UiShadowInstance) {
-        let bounds = [
-            shadow.position[0],
-            shadow.position[1],
-            shadow.size[0],
-            shadow.size[1],
-        ];
+        let bounds = [shadow.position[0], shadow.position[1], shadow.size[0], shadow.size[1]];
         // An isolated effect must retain the halo outside the element's box.
         self.grow_layers_by_instances(bounds);
         self.ensure_batch(BatchKind::Shadow);

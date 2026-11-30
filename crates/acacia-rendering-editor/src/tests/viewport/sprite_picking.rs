@@ -4,12 +4,10 @@ use super::*;
 /// The position of the sprite the 2D pass draws last, which is on top.
 pub fn drawn_on_top(r: &ViewportRenderer) -> Option<Vec2> {
     let frame = acacia_render2d::collect_sprites(&r.app.world);
-    frame.sprites.last().map(|sprite| {
-        Vec2::new(
-            sprite.instance.affine2_row0[2],
-            sprite.instance.affine2_row1[2],
-        )
-    })
+    frame
+        .sprites
+        .last()
+        .map(|sprite| Vec2::new(sprite.instance.affine2_row0[2], sprite.instance.affine2_row1[2]))
 }
 
 /// Spawn two overlapping sprites, `front` first so an entity tie-break

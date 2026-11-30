@@ -142,10 +142,7 @@ impl Game {
 }
 
 fn close(actual: f32, expected: f32, within: f32) {
-    assert!(
-        (actual - expected).abs() < within,
-        "{actual} against {expected}"
-    );
+    assert!((actual - expected).abs() < within, "{actual} against {expected}");
 }
 
 #[test]
@@ -183,10 +180,7 @@ fn a_known_tone_reads_its_loudness_and_true_peak_on_the_wire() {
 
     game.tone(1000.0, 0.5);
     game.render(RATE);
-    let loudness = game
-        .reading(MASTER)
-        .loudness
-        .expect("a second was measured");
+    let loudness = game.reading(MASTER).loudness.expect("a second was measured");
     // The pan law leaves each channel at -9.03 dB, and the K-weighting of two
     // equal channels at 1 kHz reads that as the same number of LUFS.
     let level = 20.0 * (0.5 * FRAC_1_SQRT_2).log10();

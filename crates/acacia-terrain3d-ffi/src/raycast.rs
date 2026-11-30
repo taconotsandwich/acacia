@@ -46,10 +46,7 @@ pub extern "C" fn acacia_terrain_raycast(
         if !world.is_alive(e) {
             return Err(-1);
         }
-        let Some(terrain) = world
-            .get_component::<Terrain3D>(e)
-            .map(|terrain| terrain.clone())
-        else {
+        let Some(terrain) = world.get_component::<Terrain3D>(e).map(|terrain| terrain.clone()) else {
             return Err(-1);
         };
         let Some(terrain_data) = terrain.terrain_data.get() else {

@@ -9,8 +9,7 @@ fn quic_host_ffi_starts_host_without_self_dial() {
     let mut app = App::new();
     app.add_plugin(NetPlugin::new().same_thread());
 
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let certificate = development.certificate_der();
     let private_key = development.private_key_der();
     let address = b"127.0.0.1:0";
@@ -77,20 +76,13 @@ fn quic_ffi_has_no_credentialless_server_or_client_path() {
     let mut app = App::new();
     app.add_plugin(NetPlugin::new().same_thread());
     enter_world(&mut app.world, |_| {
-        let development =
-            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
         let certificate = development.certificate_der();
         let private_key = development.private_key_der();
         let address = b"127.0.0.1:9";
         let mut validator_lease = 0;
-        let server_status = call_quic_host_authenticated(
-            address,
-            certificate,
-            private_key,
-            None,
-            0,
-            &mut validator_lease,
-        );
+        let server_status =
+            call_quic_host_authenticated(address, certificate, private_key, None, 0, &mut validator_lease);
         assert_eq!(server_status, StatusCode::InvalidArgument as u32);
         assert_eq!(validator_lease, 0);
 
@@ -122,8 +114,7 @@ fn quic_authority_ffi_reports_bind_failure_before_returning() {
     let mut app = App::new();
     app.add_plugin(NetPlugin::new().same_thread());
     enter_world(&mut app.world, |_| {
-        let development =
-            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
         let certificate = development.certificate_der();
         let private_key = development.private_key_der();
         let started = std::time::Instant::now();

@@ -60,9 +60,7 @@ impl AssetActions {
                 .map(str::to_owned);
             if let Some(asset) = &asset {
                 let id = asset.clone();
-                if let Err(error) =
-                    actions::result(session.command(move |session| session.select_asset(&id))?)
-                {
+                if let Err(error) = actions::result(session.command(move |session| session.select_asset(&id))?) {
                     return Some(Err(error));
                 }
             }
@@ -70,8 +68,7 @@ impl AssetActions {
             self.target = Some(Target {
                 project: snapshot.project_path.clone(),
                 folder: snapshot.asset_browser_folder.clone(),
-                asset: asset
-                    .and_then(|id| selected_asset(&snapshot).map(|asset| (id, asset.path.clone()))),
+                asset: asset.and_then(|id| selected_asset(&snapshot).map(|asset| (id, asset.path.clone()))),
             });
             return Some(Ok(()));
         }
@@ -82,20 +79,10 @@ impl AssetActions {
         self.target = None;
     }
 
-    pub(crate) fn choose(
-        &mut self,
-        key: &str,
-        session: &SessionHandle,
-    ) -> Result<Option<PlatformRequest>, String> {
+    pub(crate) fn choose(&mut self, key: &str, session: &SessionHandle) -> Result<Option<PlatformRequest>, String> {
         let snapshot = session.read().snapshot;
-        let allowed = self
-            .target
-            .as_ref()
-            .is_some_and(|target| target.matches(&snapshot))
-            && self
-                .menu(&snapshot)
-                .item(key)
-                .is_some_and(|item| item.enabled);
+        let allowed = self.target.as_ref().is_some_and(|target| target.matches(&snapshot))
+            && self.menu(&snapshot).item(key).is_some_and(|item| item.enabled);
         self.target = None;
         if !allowed {
             return Err("The asset context changed; the menu action was discarded.".into());
@@ -104,19 +91,11 @@ impl AssetActions {
     }
 
     pub(crate) fn menu(&self, snapshot: &EditorPanelSnapshot) -> WindowMenu {
-        let valid = self
-            .target
-            .as_ref()
-            .is_some_and(|target| target.matches(snapshot));
-        if self
-            .target
-            .as_ref()
-            .is_some_and(|target| target.asset.is_some())
-        {
+        let valid = self.target.as_ref().is_some_and(|target| target.matches(snapshot));
+        if self.target.as_ref().is_some_and(|target| target.asset.is_some()) {
             // Slint gates only Instantiate, on the asset kind; the session
             // refuses what Play or a missing world does not allow.
-            let node_asset =
-                selected_asset(snapshot).is_some_and(|asset| asset.kind == "acacia.node.nodeasset");
+            let node_asset = selected_asset(snapshot).is_some_and(|asset| asset.kind == "acacia.node.nodeasset");
             return WindowMenu::new(
                 "asset-context",
                 "Asset",
@@ -130,10 +109,9 @@ impl AssetActions {
                 ],
             );
         }
-        let capabilities =
-            acacia_editor::project_capabilities::editor_package_capabilities_for_project(
-                std::path::Path::new(&snapshot.project_path),
-            );
+        let capabilities = acacia_editor::project_capabilities::editor_package_capabilities_for_project(
+            std::path::Path::new(&snapshot.project_path),
+        );
         let mut root = menus::assets::menu(snapshot, capabilities);
         root.id = "asset-context".into();
         // The root stays enabled: the menu opens before the press that
@@ -195,10 +173,7 @@ fn open_in_extension_window(session: &SessionHandle) -> Result<bool, String> {
         .unwrap_or(Ok(false))
 }
 
-pub(crate) fn execute(
-    key: &str,
-    session: &SessionHandle,
-) -> Result<Option<PlatformRequest>, String> {
+pub(crate) fn execute(key: &str, session: &SessionHandle) -> Result<Option<PlatformRequest>, String> {
     match key {
         "asset-open" | "asset-reveal" => {
             if key == "asset-open" && open_in_extension_window(session)? {
@@ -207,9 +182,7 @@ pub(crate) fn execute(
             // Slint does nothing without a selected asset source
             // (`asset_actions/edit.rs` 51-106).
             let Some((relative, path)) = session
-                .with_session(|session| {
-                    acacia_editor_host::file_selection::selected_asset_paths(session)
-                })
+                .with_session(|session| acacia_editor_host::file_selection::selected_asset_paths(session))
                 .flatten()
             else {
                 return Ok(None);

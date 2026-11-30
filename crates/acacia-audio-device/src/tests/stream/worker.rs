@@ -105,10 +105,7 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
             .unwrap(),
         ))
         .unwrap();
-    assert_eq!(
-        notice_rx.recv_timeout(Duration::from_secs(5)).unwrap(),
-        worker_thread
-    );
+    assert_eq!(notice_rx.recv_timeout(Duration::from_secs(5)).unwrap(), worker_thread);
     assert!(weak.upgrade().is_some());
     let second_generation = control.begin_generation();
     assert_ne!(first_generation, second_generation);
@@ -131,10 +128,7 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
             .unwrap(),
         ))
         .unwrap();
-    assert_eq!(
-        notice_rx.recv_timeout(Duration::from_secs(5)).unwrap(),
-        worker_thread
-    );
+    assert_eq!(notice_rx.recv_timeout(Duration::from_secs(5)).unwrap(), worker_thread);
     drop(next);
     drop(control);
     assert!(weak.upgrade().is_none());
@@ -183,8 +177,7 @@ pub(super) fn wav_open(source: StreamSource, looping: bool) -> StreamOpen {
 #[test]
 #[cfg(feature = "wav")]
 fn shutdown_joins_worker_even_when_a_looping_consumer_is_retained() {
-    let (_reclaim_tx, reclaim_rx) =
-        reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
     let driver = StreamDriver::new(
         1,
         AudioDiagnostics::default(),
@@ -213,8 +206,7 @@ fn shutdown_joins_worker_even_when_a_looping_consumer_is_retained() {
 #[test]
 #[cfg(feature = "wav")]
 fn a_replacement_may_take_one_extra_slot_per_voice() {
-    let (_reclaim_tx, reclaim_rx) =
-        reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
     let driver = StreamDriver::new(
         1,
         AudioDiagnostics::default(),
@@ -242,8 +234,7 @@ fn a_replacement_may_take_one_extra_slot_per_voice() {
 #[test]
 #[cfg(feature = "wav")]
 fn shutdown_rejects_a_request_that_finished_preparing_after_the_worker_stopped() {
-    let (_reclaim_tx, reclaim_rx) =
-        reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
     let driver = StreamDriver::new(
         1,
         AudioDiagnostics::default(),
@@ -253,8 +244,7 @@ fn shutdown_rejects_a_request_that_finished_preparing_after_the_worker_stopped()
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    let (producer, consumer) =
-        acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 1).unwrap();
+    let (producer, consumer) = acacia_audio_voice::voice::stream::streaming_voice_with_latency(48_000, 1, 1).unwrap();
     let request = StreamRequest {
         restart: None,
         buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
@@ -272,10 +262,7 @@ fn shutdown_rejects_a_request_that_finished_preparing_after_the_worker_stopped()
         permit: StreamPermit::acquire(&driver.count, 1).unwrap(),
     };
     driver.shutdown();
-    assert!(matches!(
-        driver.enqueue(request),
-        Err(AudioError::CommandQueueFull)
-    ));
+    assert!(matches!(driver.enqueue(request), Err(AudioError::CommandQueueFull)));
     assert_eq!(driver.count.load(Ordering::Acquire), 0);
     assert!(driver.shared.state.lock().unwrap().receiver.is_empty());
     drop(consumer);
@@ -284,8 +271,7 @@ fn shutdown_rejects_a_request_that_finished_preparing_after_the_worker_stopped()
 #[cfg(feature = "wav")]
 #[test]
 fn release_tail_admission_rolls_back_both_storage_and_stream_permit() {
-    let (_reclaim_tx, reclaim_rx) =
-        reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
     let driver = StreamDriver::new(
         1,
         AudioDiagnostics::default(),
@@ -299,10 +285,7 @@ fn release_tail_admission_rolls_back_both_storage_and_stream_permit() {
     let mut request = wav_open(wav_source(), true);
     request.memory = memory.clone();
     request.loop_region = Some(0..64);
-    let ring_frames = request
-        .buffers
-        .capacity_frames(request.source_rate)
-        .unwrap();
+    let ring_frames = request.buffers.capacity_frames(request.source_rate).unwrap();
     let bytes = (ring_frames + driver.decoded_frames.max(ring_frames)) as u64 * 4;
     let prepared = acacia_audio_codec::stream::decoder::storage::PreparedDecoder::new(
         AudioCodec::Wav,
@@ -315,29 +298,19 @@ fn release_tail_admission_rolls_back_both_storage_and_stream_permit() {
     drop(prepared);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory.set_limit(None, bytes).unwrap();
-    assert!(matches!(
-        driver.open(request),
-        Err(AudioError::MemoryBudget { .. })
-    ));
+    assert!(matches!(driver.open(request), Err(AudioError::MemoryBudget { .. })));
     assert_eq!(driver.count.load(Ordering::Acquire), 0);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     assert!(driver.shared.state.lock().unwrap().receiver.is_empty());
-    memory
-        .set_limit(None, bytes * 2 + 2 * decoder + 1024 * 4)
-        .unwrap();
+    memory.set_limit(None, bytes * 2 + 2 * decoder + 1024 * 4).unwrap();
     let mut request = wav_open(wav_source(), true);
     request.memory = memory.clone();
     request.loop_region = Some(0..64);
-    assert!(matches!(
-        driver.open(request),
-        Err(AudioError::MemoryBudget { .. })
-    ));
+    assert!(matches!(driver.open(request), Err(AudioError::MemoryBudget { .. })));
     assert_eq!(driver.count.load(Ordering::Acquire), 0);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     assert!(driver.shared.state.lock().unwrap().receiver.is_empty());
-    memory
-        .set_limit(None, bytes * 2 + 2 * decoder + 2 * 1024 * 4)
-        .unwrap();
+    memory.set_limit(None, bytes * 2 + 2 * decoder + 2 * 1024 * 4).unwrap();
     let mut request = wav_open(wav_source(), true);
     request.memory = memory.clone();
     request.loop_region = Some(0..64);
@@ -352,8 +325,7 @@ fn release_tail_admission_rolls_back_both_storage_and_stream_permit() {
 #[cfg(feature = "wav")]
 #[test]
 fn release_decoder_capacity_is_admitted_before_queueing_the_body() {
-    let (_reclaim_tx, reclaim_rx) =
-        reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
     let driver = StreamDriver::new(
         1,
         AudioDiagnostics::default(),
@@ -392,13 +364,8 @@ fn release_decoder_capacity_is_admitted_before_queueing_the_body() {
         .reserved_bytes;
     drop(prepared);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
-    memory
-        .set_limit(None, rings + reader + path_storage)
-        .unwrap();
-    assert!(matches!(
-        driver.open(request()),
-        Err(AudioError::MemoryBudget { .. })
-    ));
+    memory.set_limit(None, rings + reader + path_storage).unwrap();
+    assert!(matches!(driver.open(request()), Err(AudioError::MemoryBudget { .. })));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     assert_eq!(driver.count.load(Ordering::Acquire), 0);
     assert!(driver.shared.state.lock().unwrap().receiver.is_empty());

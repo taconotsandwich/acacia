@@ -5,8 +5,7 @@ use acacia_ecs::{Entity, GlobalTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore, TextureUsages};
 use acacia_material::{LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia_render::{
-    CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings,
-    ScreenSize,
+    CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings, ScreenSize,
 };
 use acacia_render3d::{Camera3D, Projection, RenderPlugin3D};
 use acacia_shader::ShaderVariantCache;
@@ -17,9 +16,7 @@ use glam::{Quat, Vec3};
 #[cfg(feature = "acacia-lighting2d")]
 use acacia_loader::Handle;
 #[cfg(feature = "acacia-lighting2d")]
-use acacia_render2d::{
-    InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, SpritePlugin, TextureAtlas,
-};
+use acacia_render2d::{InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, SpritePlugin, TextureAtlas};
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Pixel {
@@ -103,8 +100,7 @@ pub(crate) fn composed_mixed_app(
             .resource_mut::<RenderPipeline>()
             .remove_feature("acacia::temporal_aa")
     );
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
         .with_debug_readback()
         .with_usage(TextureUsages::COPY_DST)
@@ -119,17 +115,13 @@ pub(crate) fn composed_mixed_app(
             ..Default::default()
         },
     );
-    app.world
-        .add_component(camera, GlobalTransform3D::default());
+    app.world.add_component(camera, GlobalTransform3D::default());
     (app, target, camera)
 }
 
 pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
     let half = 32.0;
-    app.world
-        .get_component_mut::<Camera3D>(camera3d)
-        .unwrap()
-        .projection = Projection::Orthographic {
+    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().projection = Projection::Orthographic {
         left: -half,
         right: half,
         bottom: -half,
@@ -137,9 +129,7 @@ pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
         near: 0.1,
         far: 1000.0,
     };
-    *app.world
-        .get_component_mut::<GlobalTransform3D>(camera3d)
-        .unwrap() = GlobalTransform3D {
+    *app.world.get_component_mut::<GlobalTransform3D>(camera3d).unwrap() = GlobalTransform3D {
         position: Vec3::new(0.0, 0.0, 111.0),
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
@@ -167,11 +157,7 @@ pub(crate) fn pixel(pixels: &[u8], x: u32) -> [u8; 4] {
 #[cfg(feature = "acacia-lighting2d")]
 pub(crate) fn atlas(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) -> Handle<TextureAtlas> {
     let textures = app.world.resource_mut::<TextureStore>();
-    let atlas_texture = acacia_shader_test_support::texture(
-        gpu,
-        textures,
-        acacia_gpu::TextureFormat::Rgba8UnormSrgb,
-    );
+    let atlas_texture = acacia_shader_test_support::texture(gpu, textures, acacia_gpu::TextureFormat::Rgba8UnormSrgb);
     gpu.write_texture(
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: textures.texture(atlas_texture).unwrap(),

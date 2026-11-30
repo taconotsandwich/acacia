@@ -3,9 +3,7 @@ struct OtherFinishedEvent;
 impl acacia_ecs::Event for OtherFinishedEvent {}
 
 use acacia_ecs::World;
-use acacia_particles3d::{
-    ParticleCollisionEvent3D, ParticleDeathEvent3D, ParticleSystemFinishedEvent3D,
-};
+use acacia_particles3d::{ParticleCollisionEvent3D, ParticleDeathEvent3D, ParticleSystemFinishedEvent3D};
 use acacia_particles3d_ffi::{
     acacia_particle_collision3d_events_read, acacia_particle_death3d_events_read,
     acacia_particle_finished3d_events_read,
@@ -74,18 +72,11 @@ fn death_event_drain_copies_front_buffer_once_per_frame() {
     world.swap_events();
 
     enter_world(&mut world, |_| {
-        assert_eq!(
-            read_deaths(&mut []),
-            1,
-            "a zero-capacity read counts without consuming"
-        );
+        assert_eq!(read_deaths(&mut []), 1, "a zero-capacity read counts without consuming");
         let mut out = [no_death(); 1];
         let copied = read_deaths(&mut out);
         assert_eq!(copied, 1);
-        assert_eq!(
-            out[0].emitter,
-            FfiEntity::from(acacia_core::Entity::new(5, 1))
-        );
+        assert_eq!(out[0].emitter, FfiEntity::from(acacia_core::Entity::new(5, 1)));
         assert_eq!(out[0].dimension, 2, "3D");
         assert_eq!(out[0].position.x, 1.0);
         assert_eq!(out[0].velocity.z, 6.0);
@@ -188,10 +179,7 @@ fn collision_event_drain_copies_front_buffer_once_per_frame() {
         assert_eq!(out[0].position.x, 1.0);
         assert_eq!(out[0].normal.y, 1.0);
         assert_eq!(out[0].dimension, 2, "3D");
-        assert_eq!(
-            out[0].collided_entity,
-            FfiEntity::from(acacia_core::Entity::new(2, 3))
-        );
+        assert_eq!(out[0].collided_entity, FfiEntity::from(acacia_core::Entity::new(2, 3)));
         assert_eq!(read_collisions(&mut out), 0);
     })
     .expect("no world is bound");
@@ -217,11 +205,7 @@ fn finished_event_drain_names_the_system() {
             dimension: 0,
         };
         let mut out = [none; 4];
-        assert_eq!(
-            read_finished(&mut out),
-            1,
-            "unrelated event types are not read"
-        );
+        assert_eq!(read_finished(&mut out), 1, "unrelated event types are not read");
         assert_eq!(out[0].emitter, FfiEntity::from(emitter));
         assert_eq!(out[0].dimension, 2);
         // SAFETY: `out` is four writable records; the export rejects the length first.

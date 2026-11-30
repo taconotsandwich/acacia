@@ -3,9 +3,7 @@ use std::path::Path;
 use acacia_app::App;
 use acacia_editor_play::{PlayError, PlayModeBackend, PlayViewport};
 use acacia_editor_runtime::RuntimePlayBackend;
-use acacia_editor_runtime::test_support::{
-    enter_with, present_target, two_root_world, write_test_manifest,
-};
+use acacia_editor_runtime::test_support::{enter_with, present_target, two_root_world, write_test_manifest};
 use acacia_gpu::test_helpers::{GpuRequirement, gpu_requirement, gpu_test_adapter_policy};
 use acacia_paths::AcaciaPaths;
 
@@ -103,8 +101,8 @@ mod screen {
         let temp = tempfile::tempdir().unwrap();
         let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-window"]);
         let (_ring, present) = present_target(temp.path(), 1, 64, 48, 2.0);
-        let mut backend = RuntimePlayBackend::new(&[])
-            .with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
+        let mut backend =
+            RuntimePlayBackend::new(&[]).with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
         // The Game View's own size is not the frame size: the ring is.
         backend
             .set_viewport(PlayViewport {
@@ -135,10 +133,7 @@ mod screen {
         );
         assert_eq!(
             screen_size(&backend),
-            acacia_render::ScreenSize {
-                width: 64,
-                height: 48,
-            }
+            acacia_render::ScreenSize { width: 64, height: 48 }
         );
         assert!(!step_and_see(&mut backend).resized);
 
@@ -156,10 +151,7 @@ mod screen {
         );
         assert_eq!(
             screen_size(&backend),
-            acacia_render::ScreenSize {
-                width: 96,
-                height: 64,
-            }
+            acacia_render::ScreenSize { width: 96, height: 64 }
         );
         assert!(!step_and_see(&mut backend).resized);
         backend.exit().unwrap();
@@ -171,8 +163,8 @@ mod screen {
         let temp = tempfile::tempdir().unwrap();
         let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-window"]);
         let (_ring, present) = present_target(temp.path(), 1, 64, 48, 1.0);
-        let mut backend = RuntimePlayBackend::new(&[])
-            .with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
+        let mut backend =
+            RuntimePlayBackend::new(&[]).with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
         backend.set_present(present).unwrap();
         if !enter_presenting(&mut backend, &project, |_| Ok(())) {
             return;
@@ -194,8 +186,8 @@ mod screen {
         let temp = tempfile::tempdir().unwrap();
         let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-window"]);
         let (_ring, present) = present_target(temp.path(), 1, 64, 48, 1.0);
-        let mut backend = RuntimePlayBackend::new(&[])
-            .with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
+        let mut backend =
+            RuntimePlayBackend::new(&[]).with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
         backend.set_present(present).unwrap();
         if !enter_presenting(&mut backend, &project, |app| {
             app.add_resource(SeenWindows::default());
@@ -206,10 +198,7 @@ mod screen {
         }
         let (resized, present) = present_target(temp.path(), 2, 96, 64, 1.0);
         backend.set_present(present).unwrap();
-        assert!(
-            resized.newest_sequence() > 0,
-            "the resize presented no frame"
-        );
+        assert!(resized.newest_sequence() > 0, "the resize presented no frame");
         assert_eq!(backend.step(0).unwrap().frame, 0);
         assert!(
             backend
@@ -229,8 +218,8 @@ mod screen {
         let temp = tempfile::tempdir().unwrap();
         let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-window"]);
         let (_ring, present) = present_target(temp.path(), 1, 64, 48, 1.0);
-        let mut backend = RuntimePlayBackend::new(&[])
-            .with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
+        let mut backend =
+            RuntimePlayBackend::new(&[]).with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
         backend.set_present(present).unwrap();
         if !enter_presenting(&mut backend, &project, |app| {
             app.add_resource(SeenWindows::default());

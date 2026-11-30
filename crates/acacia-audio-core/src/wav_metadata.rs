@@ -36,11 +36,7 @@ fn read_cues(data: &[u8], frames: u64, cues: &mut Vec<AudioCue>) -> Result<(), A
     Ok(())
 }
 
-fn read_loops(
-    data: &[u8],
-    frames: u64,
-    loops: &mut Vec<AudioSampleLoop>,
-) -> Result<(), AudioError> {
+fn read_loops(data: &[u8], frames: u64, loops: &mut Vec<AudioSampleLoop>) -> Result<(), AudioError> {
     let count = u32_at(data, 28)? as usize;
     let sampler_bytes = u32_at(data, 32)? as usize;
     let records = records(data, 36, count, loops.len())?;
@@ -72,9 +68,7 @@ fn read_loops(
 
 fn records(data: &[u8], offset: usize, count: usize, existing: usize) -> Result<&[u8], AudioError> {
     if count > MAX_ENTRIES.saturating_sub(existing) {
-        return Err(decode_error(
-            "WAV cue or loop count exceeds metadata limits",
-        ));
+        return Err(decode_error("WAV cue or loop count exceeds metadata limits"));
     }
     data.get(offset..offset + count * 24)
         .ok_or_else(|| decode_error("WAV metadata records are truncated"))

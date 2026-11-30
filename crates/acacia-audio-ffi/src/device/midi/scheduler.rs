@@ -2,15 +2,10 @@ use super::*;
 use crate::ffi_types::{FfiMidiDispatchInfo, FfiMidiQueueStatus};
 use acacia_audio_device::AudioState;
 use acacia_audio_midi::MidiQueueOptions;
-use acacia_audio_midi_io::{
-    MidiScheduleId, MidiScheduleIdInternal as _, MidiSchedulerInternal as _,
-};
+use acacia_audio_midi_io::{MidiScheduleId, MidiScheduleIdInternal as _, MidiSchedulerInternal as _};
 use acacia_scripting_core::ffi::access::read_resource;
 
-fn scheduler<T>(
-    id: u64,
-    f: impl FnOnce(&mut MidiScheduler) -> Result<T, StatusCode>,
-) -> Result<T, StatusCode> {
+fn scheduler<T>(id: u64, f: impl FnOnce(&mut MidiScheduler) -> Result<T, StatusCode>) -> Result<T, StatusCode> {
     change(id, |entry| {
         let Entry::Scheduler(scheduler) = entry else {
             return Err(value::invalid("MIDI handle is not a scheduler"));
@@ -36,26 +31,15 @@ pub(super) fn queue_status(value: acacia_audio_midi_io::MidiQueueStatus) -> FfiM
 /// AudioState.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_midi_scheduler_create(
-    capacity: u32,
-    max_bytes: u32,
-    out: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_midi_scheduler_create(capacity: u32, max_bytes: u32, out: Out<'_, u64>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
     };
-    let result = read_resource::<AudioState, _>(|audio| {
-        MidiScheduler::new(
-            audio,
-            MidiQueueOptions {
-                capacity,
-                max_bytes,
-            },
-        )
-    })
-    .and_then(|value| value.map_err(status_from_audio_error))
-    .and_then(|value| insert(Entry::Scheduler(value)));
+    let result =
+        read_resource::<AudioState, _>(|audio| MidiScheduler::new(audio, MidiQueueOptions { capacity, max_bytes }))
+            .and_then(|value| value.map_err(status_from_audio_error))
+            .and_then(|value| insert(Entry::Scheduler(value)));
     value::write(out, result)
 }
 
@@ -80,8 +64,7 @@ pub unsafe extern "C" fn acacia_audio_midi_scheduler_schedule(
     // SAFETY: the caller promises `data` holds `length` readable bytes.
     let data = unsafe { abi::slice(data, length) };
     let result = message_bytes(data).and_then(|bytes| {
-        let time =
-            super::super::schedule::resolve(time_kind, time).map_err(status_from_audio_error)?;
+        let time = super::super::schedule::resolve(time_kind, time).map_err(status_from_audio_error)?;
         scheduler(id, |scheduler| {
             scheduler
                 .schedule_bytes(time, bytes)
@@ -96,9 +79,7 @@ pub unsafe extern "C" fn acacia_audio_midi_scheduler_schedule(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_scheduler_cancel(id: u64, schedule: u64) -> u8 {
     scheduler(id, |scheduler| {
-        Ok(u8::from(
-            scheduler.cancel(MidiScheduleId::from_raw(schedule)),
-        ))
+        Ok(u8::from(scheduler.cancel(MidiScheduleId::from_raw(schedule))))
     })
     .unwrap_or(super::super::FFI_ERROR_BOOL)
 }
@@ -113,14 +94,8 @@ pub extern "C" fn acacia_audio_midi_scheduler_clear(id: u64) -> i32 {
 /// Writes the queue's counters to `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_midi_scheduler_status(
-    id: u64,
-    out: Out<'_, FfiMidiQueueStatus>,
-) -> StatusCode {
-    value::write(
-        out,
-        scheduler(id, |scheduler| Ok(queue_status(scheduler.status()))),
-    )
+pub extern "C" fn acacia_audio_midi_scheduler_status(id: u64, out: Out<'_, FfiMidiQueueStatus>) -> StatusCode {
+    value::write(out, scheduler(id, |scheduler| Ok(queue_status(scheduler.status()))))
 }
 
 /// Returns the next due message's required length, zero when none is due, or

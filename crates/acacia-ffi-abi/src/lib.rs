@@ -88,14 +88,8 @@ const fn same_layout<A, B>() -> bool {
 const _: () = {
     assert!(same_layout::<Option<&'static mut MaybeUninit<u8>>, *mut u8>());
     assert!(same_layout::<Option<&'static mut MaybeUninit<u64>>, *mut u64>());
-    assert!(same_layout::<
-        Out<'static, u8>,
-        Option<&'static mut MaybeUninit<u8>>,
-    >());
-    assert!(same_layout::<
-        Out<'static, u64>,
-        Option<&'static mut MaybeUninit<u64>>,
-    >());
+    assert!(same_layout::<Out<'static, u8>, Option<&'static mut MaybeUninit<u8>>>());
+    assert!(same_layout::<Out<'static, u64>, Option<&'static mut MaybeUninit<u64>>>());
     assert!(same_layout::<In<'static, u8>, *const u8>());
     assert!(same_layout::<In<'static, u64>, *const u64>());
     assert!(same_layout::<In<'static, [f32; 4]>, *const [f32; 4]>());

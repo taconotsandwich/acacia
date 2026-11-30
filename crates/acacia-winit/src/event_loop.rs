@@ -14,8 +14,8 @@ use acacia_app::WebCanvasResizePolicy;
 #[cfg(test)]
 use acacia_app::WebRenderScaleMode;
 use acacia_app::{
-    App, ApplicationFocus, ColorSpace, CursorLockMode, FrameDemand, FrameExecution, FrameWork,
-    FullscreenMode, PlayerConfig, ShutdownFailure, Time,
+    App, ApplicationFocus, ColorSpace, CursorLockMode, FrameDemand, FrameExecution, FrameWork, FullscreenMode,
+    PlayerConfig, ShutdownFailure, Time,
 };
 use acacia_ecs::{FixedTimestep, World};
 use acacia_gpu::device::GpuDevice;
@@ -30,11 +30,10 @@ use acacia_input_core::raw::touch::MAX_FINGERS;
 use acacia_input_core::types::ActionValue;
 use acacia_render::{FrameTarget, FrameTargetKind, ScreenCaptureRequests};
 use acacia_window::{
-    CurrentRenderWindow, PRIMARY_WINDOW_ID, WindowAccessibility, WindowCandidateArea,
-    WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands, WindowCursorIcon,
-    WindowDescriptor, WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents,
-    WindowId as AcaciaWindowId, WindowInputFrames, WindowPointerId, WindowPointerKind,
-    WindowPreparation, WindowState, WindowTextEvent, Windows,
+    CurrentRenderWindow, PRIMARY_WINDOW_ID, WindowAccessibility, WindowCandidateArea, WindowClipboardOutcome,
+    WindowClipboardResult, WindowCommand, WindowCommands, WindowCursorIcon, WindowDescriptor,
+    WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents, WindowId as AcaciaWindowId, WindowInputFrames,
+    WindowPointerId, WindowPointerKind, WindowPreparation, WindowState, WindowTextEvent, Windows,
 };
 #[cfg(feature = "accessibility")]
 use accesskit_winit::{Event as AccessKitEvent, WindowEvent as AccessKitWindowEvent};
@@ -51,9 +50,7 @@ use winit::keyboard::PhysicalKey;
 use winit::platform::android::{EventLoopBuilderExtAndroid, activity::AndroidApp};
 #[cfg(target_arch = "wasm32")]
 use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys, WindowExtWebSys};
-use winit::window::{
-    CursorGrabMode, CursorIcon, Fullscreen, Window, WindowId as WinitWindowId, WindowLevel,
-};
+use winit::window::{CursorGrabMode, CursorIcon, Fullscreen, Window, WindowId as WinitWindowId, WindowLevel};
 
 #[derive(Debug, thiserror::Error)]
 pub enum WinitError {
@@ -128,8 +125,7 @@ use frame_timing::{canvas_scale_factor_from_extents, physical_canvas_size};
 use frame_timing::{native_frame_due, native_frame_interval};
 pub use input::WinitInputProvider;
 use input::{
-    ALTGR_REPORTS_CTRL_ALT, SharedInputQueue, WinitInputQueue, is_command_chord, is_text_input,
-    keycode_to_control_name,
+    ALTGR_REPORTS_CTRL_ALT, SharedInputQueue, WinitInputQueue, is_command_chord, is_text_input, keycode_to_control_name,
 };
 #[cfg(any(not(target_arch = "wasm32"), test))]
 use input::{TouchKind, allocate_touch_slot, emit_touch_control_events, touch_window_events};
@@ -137,10 +133,7 @@ use input::{pointer_left_window_event, wheel_window_event};
 #[cfg(target_arch = "wasm32")]
 use web::{WebFramePump, WebInputBridge, set_web_runtime_error, sync_canvas_backing_metrics};
 
-fn drain_window_commands_into_scratch(
-    commands: &mut WindowCommands,
-    scratch: &mut Vec<WindowCommand>,
-) {
+fn drain_window_commands_into_scratch(commands: &mut WindowCommands, scratch: &mut Vec<WindowCommand>) {
     scratch.clear();
     scratch.append(&mut commands.queue);
 }
@@ -172,9 +165,7 @@ fn native_surface_size(window: &Window) -> PhysicalSize<u32> {
 
 #[cfg(any(not(target_os = "ios"), test))]
 fn requested_exit_code(app: &App) -> Option<i32> {
-    app.world
-        .get_resource::<AppExit>()
-        .and_then(|exit| exit.exit_code())
+    app.world.get_resource::<AppExit>().and_then(|exit| exit.exit_code())
 }
 
 struct AppOwner {
@@ -212,17 +203,13 @@ impl Deref for AppOwner {
     type Target = App;
 
     fn deref(&self) -> &Self::Target {
-        self.app
-            .as_ref()
-            .expect("winit app accessed after shutdown")
+        self.app.as_ref().expect("winit app accessed after shutdown")
     }
 }
 
 impl DerefMut for AppOwner {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        self.app
-            .as_mut()
-            .expect("winit app accessed after shutdown")
+        self.app.as_mut().expect("winit app accessed after shutdown")
     }
 }
 

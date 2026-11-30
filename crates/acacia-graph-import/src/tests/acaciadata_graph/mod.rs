@@ -2,13 +2,11 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
-use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-};
+use acacia_asset::{AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult};
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphAuxiliaryOutput, GraphCompileContext, GraphCompileFailure, GraphCompileOutput,
-    GraphCompiler, GraphCompilerRegistry, GraphDiagnostic, GraphDocument, descriptor,
+    GraphAuxiliaryOutput, GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler,
+    GraphCompilerRegistry, GraphDiagnostic, GraphDocument, descriptor,
 };
 use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed_data::TypedDataImporter;
@@ -16,8 +14,7 @@ use tempfile::TempDir;
 
 use super::*;
 
-const MINIMAL_GRAPH: &[u8] =
-    include_bytes!("../../../../acacia-graph/tests/fixtures/minimal.acaciadata");
+const MINIMAL_GRAPH: &[u8] = include_bytes!("../../../../acacia-graph/tests/fixtures/minimal.acaciadata");
 
 struct FakeCompiler {
     version: &'static str,
@@ -90,10 +87,7 @@ fn graph_context(temp: &TempDir) -> ImportExecuteRequest {
     graph_context_with_source(temp, MINIMAL_GRAPH)
 }
 
-fn import_graph(
-    importer: &GraphImporter,
-    context: &ImportExecuteRequest,
-) -> Result<ImportResult, AssetRegistryError> {
+fn import_graph(importer: &GraphImporter, context: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
     let text = fs::read_to_string(context.source_path())?;
     let source = AcaciaDataSource::parse(context.source_path(), &text)?;
     importer.execute(context, source)
@@ -135,24 +129,15 @@ fn graph_compiler_output_is_installed_as_domain_runtime_assets() {
     let result = import_graph(&importer, &context).unwrap();
     assert_eq!(result.outputs.len(), 3);
     assert_eq!(result.outputs[0].type_name, "acacia.shader.shader");
-    assert_eq!(
-        fs::read(&result.outputs[0].output_path).unwrap(),
-        b"compiled-wgsl"
-    );
+    assert_eq!(fs::read(&result.outputs[0].output_path).unwrap(), b"compiled-wgsl");
     assert_eq!(result.outputs[1].type_name, "ShaderReflection");
     assert_eq!(
         result.outputs[1].subasset.as_deref(),
         Some("graph/reflection.shader-reflection")
     );
-    assert_eq!(
-        fs::read(&result.outputs[1].output_path).unwrap(),
-        b"reflection"
-    );
+    assert_eq!(fs::read(&result.outputs[1].output_path).unwrap(), b"reflection");
     assert_eq!(result.outputs[2].type_name, "acacia.graphview.graphview");
-    assert_eq!(
-        result.outputs[2].subasset.as_deref(),
-        Some("graph/view.acaciadata")
-    );
+    assert_eq!(result.outputs[2].subasset.as_deref(), Some("graph/view.acaciadata"));
     let view_bytes = fs::read(&result.outputs[2].output_path).unwrap();
     let view = acacia_graph_view::decode_graph_view_asset(&view_bytes).unwrap();
     assert_eq!(view.domain().key(), "acacia.test");
@@ -176,10 +161,7 @@ fn graph_action_variant_includes_selected_domain_compiler_version() {
         authoring_type: false,
     });
 
-    let request = acacia_import_test_support::requests::analyze_request(
-        source.to_string_lossy(),
-        context.asset_root(),
-    );
+    let request = acacia_import_test_support::requests::analyze_request(source.to_string_lossy(), context.asset_root());
     let one_analysis = analyze_graph(&one, &request).unwrap();
     let two_analysis = analyze_graph(&two, &request).unwrap();
     let one_salt = one_analysis.action_variant();
@@ -232,10 +214,7 @@ fn compiler_cannot_publish_graph_as_a_runtime_type() {
     let error = import_graph(&importer, &context)
         .expect_err("Graph runtime type must be rejected")
         .to_string();
-    assert!(
-        error.contains("authoring-only runtime type 'Graph'"),
-        "{error}"
-    );
+    assert!(error.contains("authoring-only runtime type 'Graph'"), "{error}");
     assert_eq!(fs::read(primary_path).unwrap(), b"existing");
 }
 
@@ -252,9 +231,6 @@ fn wrong_graph_schema_never_falls_through_to_copy() {
     let error = import_graph(&importer, &context)
         .expect_err("wrong Graph schema must fail")
         .to_string();
-    assert!(
-        error.contains("schema must be 'acacia.graph.v1'"),
-        "{error}"
-    );
+    assert!(error.contains("schema must be 'acacia.graph.v1'"), "{error}");
     assert!(!Path::new(&context.output_path(context.asset_id())).exists());
 }

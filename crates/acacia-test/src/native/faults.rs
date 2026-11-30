@@ -63,12 +63,7 @@ pub fn drain_gameplay_faults() -> Vec<TestFailure> {
         let Some(capture) = capture.as_ref() else {
             return Vec::new();
         };
-        std::mem::take(
-            &mut *capture
-                .faults
-                .lock()
-                .unwrap_or_else(|error| error.into_inner()),
-        )
+        std::mem::take(&mut *capture.faults.lock().unwrap_or_else(|error| error.into_inner()))
     })
 }
 

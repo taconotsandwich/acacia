@@ -32,13 +32,7 @@ fn cancellation_before_and_during_a_real_batch_returns_no_partial_probe_result()
     let control = BakeControl::default();
     let backend = CancelDuringTrace(control.clone());
     assert_eq!(
-        bake_probes(
-            &scene,
-            &backend,
-            &[Vec3::ZERO; 33],
-            &settings(4, 1),
-            &control
-        ),
+        bake_probes(&scene, &backend, &[Vec3::ZERO; 33], &settings(4, 1), &control),
         Err(BakeCancelled)
     );
 }
@@ -50,14 +44,7 @@ fn progress_reaches_the_actual_probe_count_and_observation_preserves_every_resul
     let positions = [Vec3::ZERO; 33];
     let (sender, receiver) = mpsc::channel();
     let control = BakeControl::with_progress(sender).phase("Probe volumes");
-    let observed = bake_probes(
-        &scene,
-        &CpuBackend::new(&scene),
-        &positions,
-        &settings(16, 0),
-        &control,
-    )
-    .unwrap();
+    let observed = bake_probes(&scene, &CpuBackend::new(&scene), &positions, &settings(16, 0), &control).unwrap();
     assert_eq!(observed, bake(&scene, &positions, settings(16, 0)));
     let progress: Vec<_> = receiver.try_iter().collect();
     assert_eq!(progress.first().map(|value| value.completed), Some(0));

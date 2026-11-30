@@ -5,20 +5,17 @@ use acacia_ecs::{Active, GlobalTransform2D, LocalTransform2D, World};
 use hashbrown::HashMap;
 
 use crate::components::{
-    BodyType2D, Collider2D, ColliderProps2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D,
-    WorldId2D,
+    BodyType2D, Collider2D, ColliderProps2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D,
 };
 use crate::resources::PhysicsWorlds2D;
 
 use super::{
-    ChildColliderSnapshot2D, PhysicsSyncScratch2D, RigidbodySnapshot2D,
-    remove_entity_from_other_worlds, resolve_owning_body,
+    ChildColliderSnapshot2D, PhysicsSyncScratch2D, RigidbodySnapshot2D, remove_entity_from_other_worlds,
+    resolve_owning_body,
 };
 
 pub fn sync_2d_exclusive(world: &mut World) {
-    let mut scratch = world
-        .remove_resource::<PhysicsSyncScratch2D>()
-        .unwrap_or_default();
+    let mut scratch = world.remove_resource::<PhysicsSyncScratch2D>().unwrap_or_default();
     collect_rigidbody_snapshots_into(world, &mut scratch.routing);
     collect_child_collider_snapshots_into(world, &mut scratch.child_colliders);
     collect_parent_map_into(world, &mut scratch.parent_map);
@@ -29,14 +26,7 @@ pub fn sync_2d_exclusive(world: &mut World) {
         scratch.migrate_or_drop_stale_handles(worlds);
         for (entity, rb, gt, collider, props) in &scratch.routing {
             let w = worlds.get_or_default(rb.world);
-            w.sync_entity(
-                *entity,
-                rb,
-                gt.position,
-                gt.rotation,
-                collider.as_ref(),
-                props.as_ref(),
-            );
+            w.sync_entity(*entity, rb, gt.position, gt.rotation, collider.as_ref(), props.as_ref());
         }
 
         let static_rigidbody = Rigidbody2D {
@@ -44,22 +34,13 @@ pub fn sync_2d_exclusive(world: &mut World) {
             ..Rigidbody2D::default()
         };
         for (entity, collider, props, immediate_parent, lt, gt) in &scratch.child_colliders {
-            let owning_body = immediate_parent.and_then(|parent| {
-                resolve_owning_body(parent, &scratch.parent_map, &scratch.body_world_map)
-            });
+            let owning_body = immediate_parent
+                .and_then(|parent| resolve_owning_body(parent, &scratch.parent_map, &scratch.body_world_map));
             if let Some((body_entity, body_world)) = owning_body {
-                if !worlds
-                    .get(body_world)
-                    .is_some_and(|world| world.has_body(body_entity))
-                {
+                if !worlds.get(body_world).is_some_and(|world| world.has_body(body_entity)) {
                     continue;
                 }
-                remove_entity_from_other_worlds(
-                    worlds,
-                    body_world,
-                    *entity,
-                    &mut scratch.stale_migrations,
-                );
+                remove_entity_from_other_worlds(worlds, body_world, *entity, &mut scratch.stale_migrations);
                 let w = worlds.get_or_default(body_world);
                 if !w.has_body(body_entity) {
                     continue;
@@ -67,21 +48,9 @@ pub fn sync_2d_exclusive(world: &mut World) {
                 if w.has_body(*entity) {
                     w.remove_body(*entity);
                 }
-                w.sync_child_collider(
-                    *entity,
-                    body_entity,
-                    collider,
-                    props.as_ref(),
-                    lt.position,
-                    lt.rotation,
-                );
+                w.sync_child_collider(*entity, body_entity, collider, props.as_ref(), lt.position, lt.rotation);
             } else {
-                remove_entity_from_other_worlds(
-                    worlds,
-                    WorldId2D(0),
-                    *entity,
-                    &mut scratch.stale_migrations,
-                );
+                remove_entity_from_other_worlds(worlds, WorldId2D(0), *entity, &mut scratch.stale_migrations);
                 worlds.get_or_default(WorldId2D(0)).sync_entity(
                     *entity,
                     &static_rigidbody,
@@ -99,10 +68,7 @@ pub fn sync_2d_exclusive(world: &mut World) {
     world.insert_resource(scratch);
 }
 
-pub(crate) fn collect_child_collider_snapshots_into(
-    world: &World,
-    out: &mut Vec<ChildColliderSnapshot2D>,
-) {
+pub(crate) fn collect_child_collider_snapshots_into(world: &World, out: &mut Vec<ChildColliderSnapshot2D>) {
     out.clear();
     world.query_each::<(
         Entity,
@@ -152,10 +118,7 @@ pub(crate) fn collect_rigidbody_snapshots_into(world: &World, out: &mut Vec<Rigi
 /// For each active Rigidbody2D entity whose `interpolation` was toggled this
 /// frame OR which has no `PrevGlobalTransform2D` yet, mark for a refresh from
 /// the current `GlobalTransform2D`.
-pub(crate) fn collect_interpolation_toggles_into(
-    world: &World,
-    out: &mut Vec<(Entity, PrevGlobalTransform2D)>,
-) {
+pub(crate) fn collect_interpolation_toggles_into(world: &World, out: &mut Vec<(Entity, PrevGlobalTransform2D)>) {
     out.clear();
     world.query_each::<(
         Entity,
@@ -189,10 +152,7 @@ fn insert_prev_global_transforms(
     // Ensure every Rigidbody2D entity has a PrevGlobalTransform2D shadow
     // regardless of interpolation mode (cheap, simplifies writeback).
     for (entity, _rb, gt, _c, _p) in snapshots {
-        if world
-            .get_component::<PrevGlobalTransform2D>(*entity)
-            .is_none()
-        {
+        if world.get_component::<PrevGlobalTransform2D>(*entity).is_none() {
             world.add_component(
                 *entity,
                 PrevGlobalTransform2D {

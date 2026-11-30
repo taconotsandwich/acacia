@@ -9,14 +9,8 @@ fn pbr_lighting_is_shadowed_where_the_shadow_maps_fit() {
         LightingVariant::choose(true, 18, 10, false),
         LightingVariant::Unshadowed
     );
-    assert_eq!(
-        LightingVariant::choose(true, 19, 10, false),
-        LightingVariant::Shadowed
-    );
-    assert_eq!(
-        LightingVariant::choose(true, 16, 6, false),
-        LightingVariant::Shadowed
-    );
+    assert_eq!(LightingVariant::choose(true, 19, 10, false), LightingVariant::Shadowed);
+    assert_eq!(LightingVariant::choose(true, 16, 6, false), LightingVariant::Shadowed);
 }
 
 #[test]
@@ -38,9 +32,7 @@ fn each_variant_declares_its_bindings() {
     assert_eq!(bindings(LightingVariant::Lights), [0, 1, 2, 3, 15, 20]);
     assert_eq!(
         bindings(LightingVariant::Unshadowed),
-        [
-            0, 1, 2, 3, 10, 11, 12, 13, 14, 16, 17, 18, 19, 23, 15, 20, 22, 25
-        ]
+        [0, 1, 2, 3, 10, 11, 12, 13, 14, 16, 17, 18, 19, 23, 15, 20, 22, 25]
     );
     assert_eq!(
         bindings(LightingVariant::Shadowed),
@@ -95,14 +87,7 @@ fn fragment_layout_image_counts_match_the_variant_budget() {
                 )
             })
             .count();
-        assert_eq!(
-            storage,
-            if variant == LightingVariant::Lights {
-                3
-            } else {
-                4
-            }
-        );
+        assert_eq!(storage, if variant == LightingVariant::Lights { 3 } else { 4 });
         assert_eq!(
             uniform,
             if variant == LightingVariant::Lights {
@@ -140,9 +125,7 @@ fn thin_profiles_use_one_uniform_without_an_image_or_storage_binding() {
         (LightingVariant::Shadowed, 8, 9, 4),
     ] {
         let entries = layout_entries(variant);
-        let count = |predicate: fn(&BindingType) -> bool| {
-            entries.iter().filter(|e| predicate(&e.ty)).count()
-        };
+        let count = |predicate: fn(&BindingType) -> bool| entries.iter().filter(|e| predicate(&e.ty)).count();
         assert_eq!(
             count(|ty| matches!(
                 ty,
@@ -161,16 +144,9 @@ fn thin_profiles_use_one_uniform_without_an_image_or_storage_binding() {
                     ..
                 }
             )),
-            if variant == LightingVariant::Lights {
-                3
-            } else {
-                4
-            }
+            if variant == LightingVariant::Lights { 3 } else { 4 }
         );
-        assert_eq!(
-            count(|ty| matches!(ty, BindingType::Texture { .. })),
-            images
-        );
+        assert_eq!(count(|ty| matches!(ty, BindingType::Texture { .. })), images);
         assert_eq!(count(|ty| matches!(ty, BindingType::Sampler(_))), samplers);
         let profile = entries.iter().find(|e| e.binding == 23);
         if variant == LightingVariant::Lights {
@@ -200,10 +176,7 @@ fn screen_reflections_preserve_existing_shadows_and_probe_fallback() {
         (16, 6, true, LightingVariant::ShadowedReflections),
         (16, 11, false, LightingVariant::Unshadowed),
     ] {
-        assert_eq!(
-            LightingVariant::choose(true, limit, others, eligible),
-            expected
-        );
+        assert_eq!(LightingVariant::choose(true, limit, others, eligible), expected);
     }
 }
 
@@ -230,17 +203,9 @@ fn lighting_variants_count_the_canonical_lookup_once() {
                 .count(),
             samplers
         );
-        assert!(
-            entries
-                .iter()
-                .all(|entry| entry.visibility == ShaderStages::FRAGMENT)
-        );
+        assert!(entries.iter().all(|entry| entry.visibility == ShaderStages::FRAGMENT));
         if variant == LightingVariant::Lights {
-            assert!(
-                entries
-                    .iter()
-                    .all(|entry| entry.binding != 13 && entry.binding != 14)
-            );
+            assert!(entries.iter().all(|entry| entry.binding != 13 && entry.binding != 14));
         }
         if variant.lit_by_environment() {
             assert!(matches!(
@@ -272,14 +237,8 @@ fn lighting_variants_count_the_canonical_lookup_once() {
                 entries.iter().find(|entry| entry.binding == 19).unwrap().ty,
                 BindingType::Sampler(SamplerBindingType::Filtering)
             );
-            assert_eq!(
-                LightingVariant::choose(true, 16, 7, false),
-                LightingVariant::Shadowed
-            );
-            assert_eq!(
-                LightingVariant::choose(true, 16, 8, false),
-                LightingVariant::Unshadowed
-            );
+            assert_eq!(LightingVariant::choose(true, 16, 7, false), LightingVariant::Shadowed);
+            assert_eq!(LightingVariant::choose(true, 16, 8, false), LightingVariant::Unshadowed);
         }
     }
 }

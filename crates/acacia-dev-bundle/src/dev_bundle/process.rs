@@ -21,11 +21,7 @@ pub(super) fn run_status(root: &Path, program: &str, args: &[String]) -> Result<
     run_prepared_status(program, command, args)
 }
 
-pub(super) fn run_prepared_status(
-    label: &str,
-    mut command: Command,
-    args: &[String],
-) -> Result<(), String> {
+pub(super) fn run_prepared_status(label: &str, mut command: Command, args: &[String]) -> Result<(), String> {
     let status = command
         .args(args)
         .status()

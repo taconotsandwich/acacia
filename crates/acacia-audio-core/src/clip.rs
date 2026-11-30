@@ -61,9 +61,7 @@ impl AudioClip {
     pub fn sample_bytes(&self) -> u64 {
         match &self.data {
             AudioClipData::Buffer(samples) => std::mem::size_of_val(samples.as_ref()) as u64,
-            AudioClipData::Streaming { encoded, .. } => {
-                encoded.as_ref().map_or(0, |bytes| bytes.len() as u64)
-            }
+            AudioClipData::Streaming { encoded, .. } => encoded.as_ref().map_or(0, |bytes| bytes.len() as u64),
         }
     }
 
@@ -73,14 +71,9 @@ impl AudioClip {
 
     /// Label the four PCM channels as a soundfield, or clear the label to
     /// restore ordinary channel mixing. Samples are shared without conversion.
-    pub fn with_ambisonic_format(
-        mut self,
-        format: Option<crate::AmbisonicFormat>,
-    ) -> Result<Self, crate::AudioError> {
+    pub fn with_ambisonic_format(mut self, format: Option<crate::AmbisonicFormat>) -> Result<Self, crate::AudioError> {
         if format.is_some() && self.channels != 4 {
-            return Err(crate::channels::invalid(
-                "ambisonic clips require four channels",
-            ));
+            return Err(crate::channels::invalid("ambisonic clips require four channels"));
         }
         let metadata = Arc::make_mut(&mut self.metadata);
         metadata.ambisonic_format = format;
@@ -93,25 +86,20 @@ impl AudioClip {
     pub fn speaker_layout(&self) -> Result<crate::SpeakerLayout, crate::AudioError> {
         if self.ambisonic_format().is_some() {
             if self.channels != 4 {
-                return Err(crate::channels::invalid(
-                    "ambisonic clips require four channels",
-                ));
+                return Err(crate::channels::invalid("ambisonic clips require four channels"));
             }
             return crate::SpeakerLayout::discrete(4);
         }
         match &self.metadata.speaker_layout {
-            Some(layout) if layout.channels() != usize::from(self.channels) => Err(
-                crate::channels::invalid("clip speaker layout must match its channel count"),
-            ),
+            Some(layout) if layout.channels() != usize::from(self.channels) => Err(crate::channels::invalid(
+                "clip speaker layout must match its channel count",
+            )),
             Some(layout) => Ok(layout.clone()),
             None => crate::SpeakerLayout::for_channels(self.channels),
         }
     }
 
-    pub fn with_speaker_layout(
-        mut self,
-        layout: crate::SpeakerLayout,
-    ) -> Result<Self, crate::AudioError> {
+    pub fn with_speaker_layout(mut self, layout: crate::SpeakerLayout) -> Result<Self, crate::AudioError> {
         if layout.channels() != usize::from(self.channels) {
             return Err(crate::channels::invalid(
                 "clip speaker layout must match its channel count",
@@ -126,13 +114,7 @@ impl AudioClip {
         Ok(self)
     }
 
-    pub fn buffered(
-        data: Arc<[f32]>,
-        sample_rate: u32,
-        channels: u16,
-        frames: u64,
-        duration: f64,
-    ) -> Self {
+    pub fn buffered(data: Arc<[f32]>, sample_rate: u32, channels: u16, frames: u64, duration: f64) -> Self {
         Self {
             metadata: Default::default(),
             load_type: AudioClipLoadType::Buffer,

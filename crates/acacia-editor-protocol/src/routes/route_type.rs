@@ -69,9 +69,7 @@ fn parse_fields(body: &str) -> Vec<RouteField> {
         .map(|field| {
             let (name, ty) = field
                 .split_once(':')
-                .map_or((field, RouteType::Described), |(name, ty)| {
-                    (name, RouteType::parse(ty))
-                });
+                .map_or((field, RouteType::Described), |(name, ty)| (name, RouteType::parse(ty)));
             let name = name.trim();
             RouteField {
                 name: name.trim_end_matches('?').to_owned(),
@@ -116,8 +114,7 @@ impl RouteType {
             }
             // Named values: `ScanOnly | ImportStale`, or `"2d" | "3d"`.
             if alternatives.iter().all(|alternative| {
-                alternative.starts_with('"')
-                    || (is_word(alternative) && alternative.starts_with(char::is_uppercase))
+                alternative.starts_with('"') || (is_word(alternative) && alternative.starts_with(char::is_uppercase))
             }) {
                 return Self::Enum(
                     alternatives
@@ -242,8 +239,7 @@ impl RouteType {
             }
             Self::List { item, length } => match value {
                 EditorHostValue::List(values) => {
-                    length.is_none_or(|length| values.len() == length)
-                        && values.iter().all(|value| item.accepts(value))
+                    length.is_none_or(|length| values.len() == length) && values.iter().all(|value| item.accepts(value))
                 }
                 _ => false,
             },

@@ -21,8 +21,5 @@ fn game_view_presets_include_aspects_and_fixed_sizes_and_default_to_free() {
             "3840 x 2160",
         ]
     );
-    assert_eq!(
-        GameViewSettings::default().size((640, 360)),
-        Some(GameViewSize::Free)
-    );
+    assert_eq!(GameViewSettings::default().size((640, 360)), Some(GameViewSize::Free));
 }

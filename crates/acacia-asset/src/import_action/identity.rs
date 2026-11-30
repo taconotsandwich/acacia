@@ -8,10 +8,7 @@ use crate::{AssetKey, ImportTarget, ImporterSettings, Sha256Digest, hash_bytes};
 const ACTION_IDENTITY_DOMAIN: &[u8] = b"acacia.import-action-identity.sha256\0";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    try_from = "ImportPrimaryInputFields",
-    into = "ImportPrimaryInputFields"
-)]
+#[serde(try_from = "ImportPrimaryInputFields", into = "ImportPrimaryInputFields")]
 pub struct ImportPrimaryInput {
     asset_id: AssetId,
     source_key: AssetKey,
@@ -151,10 +148,7 @@ impl From<ImportSourceInput> for ImportSourceInputFields {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    try_from = "ImportAssetDependencyFields",
-    into = "ImportAssetDependencyFields"
-)]
+#[serde(try_from = "ImportAssetDependencyFields", into = "ImportAssetDependencyFields")]
 pub struct ImportAssetDependency {
     asset_id: AssetId,
     object_sha256: Option<Sha256Digest>,
@@ -229,10 +223,7 @@ pub enum ImporterImplementation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    try_from = "ImporterActionIdentityFields",
-    into = "ImporterActionIdentityFields"
-)]
+#[serde(try_from = "ImporterActionIdentityFields", into = "ImporterActionIdentityFields")]
 pub struct ImporterActionIdentity {
     importer_id: String,
     algorithm_version: String,
@@ -332,10 +323,7 @@ impl From<ImporterActionIdentity> for ImporterActionIdentityFields {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    try_from = "ImportActionIdentityFields",
-    into = "ImportActionIdentityFields"
-)]
+#[serde(try_from = "ImportActionIdentityFields", into = "ImportActionIdentityFields")]
 pub struct ImportActionIdentity {
     primary: ImportPrimaryInput,
     source_inputs: Vec<ImportSourceInput>,
@@ -373,10 +361,7 @@ impl ImportActionIdentity {
                 });
             }
         }
-        if source_inputs
-            .iter()
-            .any(|input| input.source_key == primary.source_key)
-        {
+        if source_inputs.iter().any(|input| input.source_key == primary.source_key) {
             return Err(ImportActionIdentityError::PrimaryDuplicatedAsSourceInput {
                 source_key: primary.source_key.to_string(),
             });
@@ -517,27 +502,19 @@ pub enum ImportActionIdentityError {
     NonCanonicalToken { field: &'static str },
 }
 
-fn validate_canonical_string(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ImportActionIdentityError> {
+fn validate_canonical_string(field: &'static str, value: &str) -> Result<(), ImportActionIdentityError> {
     if value.is_empty() || value.trim() != value || value.chars().any(char::is_control) {
         return Err(ImportActionIdentityError::NonCanonicalString { field });
     }
     Ok(())
 }
 
-fn validate_canonical_token(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ImportActionIdentityError> {
+fn validate_canonical_token(field: &'static str, value: &str) -> Result<(), ImportActionIdentityError> {
     if value.is_empty()
         || !value.is_ascii()
-        || !value.bytes().all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || matches!(byte, b'-' | b'_' | b'.' | b':')
-        })
+        || !value
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_' | b'.' | b':'))
     {
         return Err(ImportActionIdentityError::NonCanonicalToken { field });
     }

@@ -45,8 +45,7 @@ impl EditorWindow for AudioWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());
         gui.load(HOME)?;
-        self.deck
-            .attach(gui, Some(HOME), |window| &mut window.deck)?;
+        self.deck.attach(gui, Some(HOME), |window| &mut window.deck)?;
         gui.on_action(HUB_NAME, |window, _, action| {
             if let Some(text) = document::action_text(&action)? {
                 window.new_name = text;
@@ -67,10 +66,7 @@ impl EditorWindow for AudioWindow {
         hub_opens::<delivery::AudioBanksWindow>(gui, "audio-open-banks")?;
         hub_opens::<live::views::analysis::AudioAnalysisWindow>(gui, "audio-open-analysis")?;
         hub_opens::<live::views::profiler::AudioProfilerWindow>(gui, "audio-open-profiler")?;
-        hub_opens::<live::views::voice_graph::AudioVoiceGraphWindow>(
-            gui,
-            "audio-open-voice-graph",
-        )?;
+        hub_opens::<live::views::voice_graph::AudioVoiceGraphWindow>(gui, "audio-open-voice-graph")?;
         hub_opens::<live::views::recording::AudioCaptureWindow>(gui, "audio-open-capture")?;
         hub_opens::<media::ClipAuditionWindow>(gui, "audio-open-clip-audition")?;
         hub_opens::<media::AudioInputWindow>(gui, "audio-open-input")?;
@@ -81,12 +77,7 @@ impl EditorWindow for AudioWindow {
         Ok(())
     }
 
-    fn on_asset_opened(
-        &mut self,
-        _window: &WindowHandle,
-        asset: &str,
-        path: &str,
-    ) -> Result<(), String> {
+    fn on_asset_opened(&mut self, _window: &WindowHandle, asset: &str, path: &str) -> Result<(), String> {
         let gui = self.gui.clone().ok_or("The audio window has no GUI")?;
         self.deck.open_asset(&gui, asset, path)
     }
@@ -139,9 +130,7 @@ fn live_line(live: &LiveLink) -> String {
     let connecting = || "Connecting to the game's audio.".to_owned();
     match live.status() {
         None => "Not playing.".to_owned(),
-        Some(LiveStatus::Waiting {
-            reason: Some(reason),
-        }) => reason,
+        Some(LiveStatus::Waiting { reason: Some(reason) }) => reason,
         Some(LiveStatus::Waiting { reason: None } | LiveStatus::Connecting) => connecting(),
         Some(LiveStatus::Connected { .. }) => live.observation().map_or_else(connecting, |seen| {
             format!("Live: {} voices", seen.snapshot.voices.len())
@@ -167,11 +156,7 @@ fn graph_buttons(gui: &EditorGui<AudioWindow>) -> Result<(), String> {
 /// so the hub's graph buttons say why instead.
 #[cfg(not(feature = "graph"))]
 fn graph_buttons(gui: &EditorGui<AudioWindow>) -> Result<(), String> {
-    for id in [
-        "audio-new-graph",
-        "audio-new-empty-graph",
-        "audio-open-graph",
-    ] {
+    for id in ["audio-new-graph", "audio-new-empty-graph", "audio-open-graph"] {
         hub_button(gui, id, |_, _| {
             Err("Audio graphs need an editor built with the Graph package.".to_owned())
         })?;

@@ -7,16 +7,15 @@ use acacia_net::{
     core::net::ConnectionId,
     network_methods,
     replication::{
-        EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityMappings,
-        NetworkScriptCommands, ReplicationBridgeRole, ReplicationBridgeSession,
-        script::NativeScriptReplication,
+        EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityMappings, NetworkScriptCommands,
+        ReplicationBridgeRole, ReplicationBridgeSession, script::NativeScriptReplication,
     },
     rpc::{ScriptRpcContext, ScriptRpcInbox, generated::method_id, wire::EntityRef},
 };
 use acacia_script_rs::{
     NativeScriptRegistry, ScriptCtx, access::ResourceAccessRegistry, attach_pending_native_scripts,
-    install_native_script_teardown_observer, lifecycle::NativeScriptStates, read_component,
-    register_script_components, script,
+    install_native_script_teardown_observer, lifecycle::NativeScriptStates, read_component, register_script_components,
+    script,
 };
 use std::sync::Arc;
 use {
@@ -179,12 +178,11 @@ impl Fixture {
         let mut app = App::new();
         app.world = world;
         app.add_plugin(EcsIrReplicationPlugin);
-        app.world
-            .insert_resource(acacia_script_time::time::TimeResource {
-                fixed_tick_count: 300,
-                fixed_elapsed: 5.0,
-                ..Default::default()
-            });
+        app.world.insert_resource(acacia_script_time::time::TimeResource {
+            fixed_tick_count: 300,
+            fixed_elapsed: 5.0,
+            ..Default::default()
+        });
         let bridge = app.world.resource::<ReplicationBridgeSession>();
         bridge.transition(role, 1).unwrap();
         if role == ReplicationBridgeRole::Client {
@@ -215,13 +213,9 @@ impl Fixture {
     }
 
     fn read(&self, entity: Entity) -> Player {
-        read_component::<Player>(
-            WorldAccess::from_shared(&self.app.world),
-            entity,
-            self.component,
-        )
-        .unwrap()
-        .clone()
+        read_component::<Player>(WorldAccess::from_shared(&self.app.world), entity, self.component)
+            .unwrap()
+            .clone()
     }
 
     /// Put this peer in fixed step `step`: the calls it sends take the step's
@@ -242,14 +236,7 @@ impl Fixture {
         let seams = self.registry.seams();
         let mut scope = DeferredWorldScope::enter(&mut self.app.world);
         {
-            let ctx = ScriptCtx::new(
-                entity,
-                0.0,
-                0.0,
-                0.0,
-                WorldAccess::from_shared(scope.world()),
-                &seams,
-            );
+            let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(scope.world()), &seams);
             send(&ctx);
         }
         if commit {
@@ -289,19 +276,9 @@ fn ready_pair() -> (Fixture, Fixture, Entity, Entity) {
     let entity = server.spawn();
     pump(&mut server, &mut client);
     for side in [&server, &client] {
-        assert!(
-            side.app
-                .world
-                .resource::<EcsIrReplicationStatus>()
-                .peer_ready(PEER)
-        );
+        assert!(side.app.world.resource::<EcsIrReplicationStatus>().peer_ready(PEER));
     }
-    let replica = client
-        .app
-        .world
-        .resource::<NetworkEntityMappings>()
-        .pairs(PEER)[0]
-        .1;
+    let replica = client.app.world.resource::<NetworkEntityMappings>().pairs(PEER)[0].1;
     (server, client, entity, replica)
 }
 
@@ -312,17 +289,11 @@ fn generated_rpc_metadata_and_postcard_arguments_match_the_managed_contract() {
         .iter()
         .find(|method| method.id == method_id("Game.Player::Apply"))
         .unwrap();
-    assert_eq!(
-        method.signature,
-        method_id("acacia.rpc:u64,seq<u8>,seq<i32>")
-    );
+    assert_eq!(method.signature, method_id("acacia.rpc:u64,seq<u8>,seq<i32>"));
     assert_eq!(method.script_type, ScriptTypeId::from_name(SCRIPT).0);
     let mut bytes = Vec::new();
-    acacia_net::core::codec::encode_bounded_into_str(
-        &(u64::MAX, vec![8_u8, 9], vec![-1_i32, i32::MAX]),
-        &mut bytes,
-    )
-    .unwrap();
+    acacia_net::core::codec::encode_bounded_into_str(&(u64::MAX, vec![8_u8, 9], vec![-1_i32, i32::MAX]), &mut bytes)
+        .unwrap();
     assert_eq!(bytes, GOLDEN);
 }
 
@@ -345,9 +316,7 @@ fn generated_native_sender_dispatches_live_instances_and_replicates_result() {
     assert_eq!(context.input_tick, u32::MAX);
     assert_eq!(client.read(replica).number, u64::MAX);
     assert_eq!(client.read(replica).calls, 0);
-    server.send(entity, true, |ctx| {
-        Player::send_notice(ctx, 42, PEER).unwrap()
-    });
+    server.send(entity, true, |ctx| Player::send_notice(ctx, 42, PEER).unwrap());
     pump(&mut server, &mut client);
     assert_eq!(client.read(replica).notice, 42);
 }
@@ -407,19 +376,8 @@ fn rpc_only_script_spawns_and_dispatches_without_dummy_replicated_fields() {
     let attached = attach_pending_native_scripts(&mut server.app.world, &server.registry);
     assert_eq!(attached.attached, 1);
     pump(&mut server, &mut client);
-    assert!(
-        client
-            .app
-            .world
-            .resource::<EcsIrReplicationStatus>()
-            .peer_ready(PEER)
-    );
-    let replica = client
-        .app
-        .world
-        .resource::<NetworkEntityMappings>()
-        .pairs(PEER)[0]
-        .1;
+    assert!(client.app.world.resource::<EcsIrReplicationStatus>().peer_ready(PEER));
+    let replica = client.app.world.resource::<NetworkEntityMappings>().pairs(PEER)[0].1;
     client.send(replica, true, |ctx| RpcOnly::send_ping(ctx, 55).unwrap());
     pump(&mut server, &mut client);
     let component = server
@@ -429,13 +387,9 @@ fn rpc_only_script_spawns_and_dispatches_without_dummy_replicated_fields() {
         .component_type_id()
         .unwrap();
     assert_eq!(
-        read_component::<RpcOnly>(
-            WorldAccess::from_shared(&server.app.world),
-            entity,
-            component
-        )
-        .unwrap()
-        .received,
+        read_component::<RpcOnly>(WorldAccess::from_shared(&server.app.world), entity, component)
+            .unwrap()
+            .received,
         55
     );
 }
@@ -450,10 +404,7 @@ fn generated_senders_reject_invalid_role_readiness_and_interest_before_commit() 
             Err(ScriptRpcError::WrongDirection)
         );
     });
-    client
-        .app
-        .world
-        .insert_resource(EcsIrReplicationStatus::default());
+    client.app.world.insert_resource(EcsIrReplicationStatus::default());
     client.send(replica, true, |ctx| {
         assert_eq!(
             Player::send_apply(ctx, 1, vec![], vec![]),
@@ -465,14 +416,9 @@ fn generated_senders_reject_invalid_role_readiness_and_interest_before_commit() 
         server
             .app
             .world
-            .insert_resource(acacia_net::interest::InterestTracker::new(
-                Default::default(),
-            ));
+            .insert_resource(acacia_net::interest::InterestTracker::new(Default::default()));
         server.send(entity, true, |ctx| {
-            assert_eq!(
-                Player::send_notice(ctx, 1, PEER),
-                Err(ScriptRpcError::EntityNotVisible)
-            );
+            assert_eq!(Player::send_notice(ctx, 1, PEER), Err(ScriptRpcError::EntityNotVisible));
         });
     }
     assert_eq!(server.read(entity).calls, 0);

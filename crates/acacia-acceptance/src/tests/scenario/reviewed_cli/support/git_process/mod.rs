@@ -51,12 +51,7 @@ fn isolated_git_environment_removes_inherited_repository_and_config_overrides() 
     apply_isolated_git_environment(&mut command, &config);
     let environment = effective_environment(&command);
 
-    for hostile in [
-        "GIT_DIR",
-        "GIT_CONFIG_COUNT",
-        "GIT_CONFIG_KEY_0",
-        "GIT_CONFIG_VALUE_0",
-    ] {
+    for hostile in ["GIT_DIR", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0"] {
         assert!(
             environment
                 .iter()
@@ -70,15 +65,17 @@ fn isolated_git_environment_removes_inherited_repository_and_config_overrides() 
         ("GIT_TERMINAL_PROMPT", "0"),
     ] {
         assert!(
-            environment.iter().any(|(observed, value)| {
-                observed == name && value.as_deref() == Some(OsStr::new(expected))
-            }),
+            environment
+                .iter()
+                .any(|(observed, value)| { observed == name && value.as_deref() == Some(OsStr::new(expected)) }),
             "{name} was not controlled: {environment:?}"
         );
     }
-    assert!(environment.iter().any(|(name, value)| {
-        name == "GIT_CONFIG_GLOBAL" && value.as_deref() == Some(config.as_os_str())
-    }));
+    assert!(
+        environment
+            .iter()
+            .any(|(name, value)| { name == "GIT_CONFIG_GLOBAL" && value.as_deref() == Some(config.as_os_str()) })
+    );
 }
 
 #[test]
@@ -109,7 +106,9 @@ fn isolated_git_command_binds_one_absolute_executable_and_controlled_path() {
             "{hostile} survived in {environment:?}"
         );
     }
-    assert!(environment.iter().any(|(name, value)| {
-        name == "RUSTC_WRAPPER" && value.as_deref() == Some(OsStr::new(""))
-    }));
+    assert!(
+        environment
+            .iter()
+            .any(|(name, value)| { name == "RUSTC_WRAPPER" && value.as_deref() == Some(OsStr::new("")) })
+    );
 }

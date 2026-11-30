@@ -35,29 +35,24 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput,
-    ImportResult, ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
+    ImportStage, Importer, ImporterMetadata,
 };
 use acacia_render2d::rect2::Rect2;
 use glam::Vec2;
 
-use crate::tiled_tileset_emit::{
-    TiledTilesetAssetScope, TiledTilesetTextureSettings, emit_tiled_tileset_assets,
-};
+use crate::tiled_tileset_emit::{TiledTilesetAssetScope, TiledTilesetTextureSettings, emit_tiled_tileset_assets};
 use crate::tileset_settings::{
-    GridParams, SlicingMode, TilesetColorSpace, TilesetFilter, TilesetFormatOverride,
-    TilesetTextureSettings, TilesetWrap, merge_with_defaults,
+    GridParams, SlicingMode, TilesetColorSpace, TilesetFilter, TilesetFormatOverride, TilesetTextureSettings,
+    TilesetWrap, merge_with_defaults,
 };
 use crate::tileset_slicing::{slice_grid, to_stored_tileset};
 use acacia_asset::TextureFormatOverride;
-use acacia_import_support::compression::{
-    ATEX_MAGIC, ATEX_V1, InputColorSpace, compress_mip, premultiply_srgb_bytes,
-};
+use acacia_import_support::compression::{ATEX_MAGIC, ATEX_V1, InputColorSpace, compress_mip, premultiply_srgb_bytes};
 use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs, encode_stored};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
-pub const TILESET_IMPORTER_ALGORITHM: &str =
-    "atex-binary-value-acaciadata-tile-animation-navigation";
+pub const TILESET_IMPORTER_ALGORITHM: &str = "atex-binary-value-acaciadata-tile-animation-navigation";
 
 /// Source image extensions searched in order when resolving the sibling image.
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "tga", "bmp", "webp"];
@@ -79,14 +74,10 @@ impl Importer for TilesetImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let source = Path::new(request.source_path());
         let source_inputs = tileset_source_inputs(source, request.target().platform())?;
-        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_source_inputs(source_inputs)?)
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?.with_source_inputs(source_inputs)?)
     }
 
     fn execute(
@@ -106,9 +97,7 @@ impl Importer for TilesetImporter {
         })?;
 
         let slicing_mode = settings.tileset.mode.clone().ok_or_else(|| {
-            AssetRegistryError::Import(
-                "[tileset] mode = <grid|tiled_json|explicit> is required".to_string(),
-            )
+            AssetRegistryError::Import("[tileset] mode = <grid|tiled_json|explicit> is required".to_string())
         })?;
         if let SlicingMode::TiledJson { source } = &slicing_mode {
             return import_tiled_metadata(ctx, &source_path, source, &settings.texture);
@@ -126,10 +115,7 @@ impl Importer for TilesetImporter {
         // Step 3: decode source image to RGBA8.
         let img_bytes = fs::read(&img_path)?;
         let dyn_img = image::load_from_memory(&img_bytes).map_err(|err| {
-            AssetRegistryError::Import(format!(
-                "failed to decode source image '{}': {err}",
-                img_path.display()
-            ))
+            AssetRegistryError::Import(format!("failed to decode source image '{}': {err}", img_path.display()))
         })?;
         let rgba = dyn_img.to_rgba8();
         let (img_w, img_h) = rgba.dimensions();
@@ -148,9 +134,7 @@ impl Importer for TilesetImporter {
                 };
                 let name_prefix = settings.tileset.name_prefix.as_deref();
                 let sliced = slice_grid([img_w, img_h], &grid, &settings.tiles, name_prefix)
-                    .map_err(|err| {
-                        AssetRegistryError::Import(format!("tileset grid slicing failed: {err}"))
-                    })?;
+                    .map_err(|err| AssetRegistryError::Import(format!("tileset grid slicing failed: {err}")))?;
                 (sliced, cell_size)
             }
             SlicingMode::TiledJson { .. } => unreachable!("handled before image resolution"),
@@ -169,14 +153,8 @@ impl Importer for TilesetImporter {
                     )));
                 }
                 let name_prefix = settings.tileset.name_prefix.as_deref();
-                let sliced = crate::tileset_slicing::slice_explicit(
-                    [img_w, img_h],
-                    &settings.tiles,
-                    name_prefix,
-                )
-                .map_err(|err| {
-                    AssetRegistryError::Import(format!("tileset explicit slicing failed: {err}"))
-                })?;
+                let sliced = crate::tileset_slicing::slice_explicit([img_w, img_h], &settings.tiles, name_prefix)
+                    .map_err(|err| AssetRegistryError::Import(format!("tileset explicit slicing failed: {err}")))?;
                 (sliced, cell_size)
             }
         };
@@ -187,10 +165,7 @@ impl Importer for TilesetImporter {
         // bugs (very large RDO inputs, mostly-transparent composites).
         let texture_format = resolve_tileset_texture_format(ctx, &settings.texture);
         let premultiply = settings.texture.premultiplied.unwrap_or(true);
-        let color_space = settings
-            .texture
-            .color_space
-            .unwrap_or(TilesetColorSpace::Srgb);
+        let color_space = settings.texture.color_space.unwrap_or(TilesetColorSpace::Srgb);
         let input_space = match color_space {
             TilesetColorSpace::Linear => InputColorSpace::Linear,
             TilesetColorSpace::Srgb => InputColorSpace::Srgb,
@@ -210,9 +185,9 @@ impl Importer for TilesetImporter {
         let pixel_format = mip.format;
 
         let texture_output_path = ctx.output_path(ctx.asset_id());
-        let cache_parent = Path::new(&texture_output_path).parent().ok_or_else(|| {
-            AssetRegistryError::Import("tileset cache path has no parent".to_string())
-        })?;
+        let cache_parent = Path::new(&texture_output_path)
+            .parent()
+            .ok_or_else(|| AssetRegistryError::Import("tileset cache path has no parent".to_string()))?;
         fs::create_dir_all(cache_parent)?;
 
         let mut tex_data: Vec<u8> = Vec::new();
@@ -243,10 +218,7 @@ impl Importer for TilesetImporter {
                 SpriteEmission {
                     id_basis: tile.name.clone(),
                     name: tile.name.clone(),
-                    rect: Rect2::new(
-                        Vec2::new(x as f32, y as f32),
-                        Vec2::new((x + w) as f32, (y + h) as f32),
-                    ),
+                    rect: Rect2::new(Vec2::new(x as f32, y as f32), Vec2::new((x + w) as f32, (y + h) as f32)),
                     trim_rect: None,
                     pivot: Vec2::new(0.5, 0.5),
                     border: None,
@@ -282,9 +254,8 @@ impl Importer for TilesetImporter {
         let tileset_subasset_id = ctx.subasset_id("tileset.acaciadata")?;
 
         let stored_tileset = to_stored_tileset(&sliced, atlas_subasset_id, tile_size);
-        let tileset_bytes = encode_stored(&stored_tileset).map_err(|err| {
-            AssetRegistryError::Import(format!("failed to serialize StoredTileset: {err}"))
-        })?;
+        let tileset_bytes = encode_stored(&stored_tileset)
+            .map_err(|err| AssetRegistryError::Import(format!("failed to serialize StoredTileset: {err}")))?;
         let tileset_cache_path = ctx.output_path(tileset_subasset_id);
         fs::write(&tileset_cache_path, &tileset_bytes)?;
 
@@ -333,9 +304,7 @@ fn import_tiled_metadata(
     })?;
     let metadata_dir = metadata_path.parent().unwrap_or(Path::new("."));
     let image_path = metadata_dir.join(&tileset.image.source);
-    let color_space = texture_settings
-        .color_space
-        .unwrap_or(TilesetColorSpace::Srgb);
+    let color_space = texture_settings.color_space.unwrap_or(TilesetColorSpace::Srgb);
     let emitted = emit_tiled_tileset_assets(
         ctx,
         &tileset,
@@ -355,9 +324,10 @@ fn import_tiled_metadata(
         },
     )?;
 
-    emitted.outputs.first().ok_or_else(|| {
-        AssetRegistryError::Import("Tiled tileset emission produced no texture".to_string())
-    })?;
+    emitted
+        .outputs
+        .first()
+        .ok_or_else(|| AssetRegistryError::Import("Tiled tileset emission produced no texture".to_string()))?;
     Ok(ImportResult {
         outputs: emitted.outputs,
     })
@@ -372,10 +342,7 @@ fn resolve_pixels_per_unit(texture: &TilesetTextureSettings) -> f32 {
         .unwrap_or(acacia_render2d::DEFAULT_PIXELS_PER_UNIT)
 }
 
-fn tileset_source_inputs(
-    descriptor_path: &Path,
-    platform: &str,
-) -> Result<Vec<PathBuf>, AssetRegistryError> {
+fn tileset_source_inputs(descriptor_path: &Path, platform: &str) -> Result<Vec<PathBuf>, AssetRegistryError> {
     let descriptor_text = fs::read_to_string(descriptor_path)?;
     let settings = merge_with_defaults(&descriptor_text, platform).map_err(|error| {
         AssetRegistryError::Import(format!(
@@ -384,9 +351,7 @@ fn tileset_source_inputs(
         ))
     })?;
     match settings.tileset.mode {
-        Some(SlicingMode::TiledJson { source }) => {
-            Ok(tiled_metadata_inputs(descriptor_path, source.as_str()))
-        }
+        Some(SlicingMode::TiledJson { source }) => Ok(tiled_metadata_inputs(descriptor_path, source.as_str())),
         Some(SlicingMode::Grid { .. } | SlicingMode::Explicit { .. }) => {
             Ok(find_sibling_image(descriptor_path).into_iter().collect())
         }
@@ -444,9 +409,7 @@ fn find_sibling_image(descriptor_path: &Path) -> Option<PathBuf> {
     None
 }
 
-fn map_tileset_filter(
-    filter: Option<TilesetFilter>,
-) -> acacia_render2d::sprite_asset::SpriteFilter {
+fn map_tileset_filter(filter: Option<TilesetFilter>) -> acacia_render2d::sprite_asset::SpriteFilter {
     use acacia_render2d::sprite_asset::SpriteFilter;
     match filter {
         Some(TilesetFilter::Linear) => SpriteFilter::Linear,
@@ -463,9 +426,7 @@ fn map_tileset_wrap(wrap: Option<TilesetWrap>) -> acacia_render2d::sprite_asset:
     }
 }
 
-fn map_tileset_color_space(
-    cs: Option<TilesetColorSpace>,
-) -> acacia_render2d::sprite_asset::ColorSpace {
+fn map_tileset_color_space(cs: Option<TilesetColorSpace>) -> acacia_render2d::sprite_asset::ColorSpace {
     use acacia_render2d::sprite_asset::ColorSpace;
     match cs {
         Some(TilesetColorSpace::Linear) => ColorSpace::Linear,

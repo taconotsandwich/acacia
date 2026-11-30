@@ -9,15 +9,13 @@ use acacia_render3d::{StaticInstanceBatches, StaticInstanceOwner};
 use glam::{Affine3A, IVec3, Vec3};
 
 use crate::tilemap3d::{
-    CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D,
-    Tilemap3D, Tilemap3DRenderCache, Tileset3D, build_tilemap3d_batches_system,
+    CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tilemap3D,
+    Tilemap3DRenderCache, Tileset3D, build_tilemap3d_batches_system,
 };
 
 fn mesh_server(meshes: &[AssetId]) -> AssetServer {
     let bytes = encode_mesh(&cube_mesh()).unwrap();
-    let mut catalog = String::from(
-        "schema = 1\n\n[[groups]]\nid = 1\nfile = \"meshes.bin\"\ncompression = \"none\"\n",
-    );
+    let mut catalog = String::from("schema = 1\n\n[[groups]]\nid = 1\nfile = \"meshes.bin\"\ncompression = \"none\"\n");
     let mut provider = MemoryProvider::new();
     for (index, id) in meshes.iter().enumerate() {
         catalog.push_str(&format!(
@@ -91,21 +89,12 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
 
     let tileset = Handle::new(AssetId::new());
     tileset.set_loading();
-    tileset.set_loaded(
-        Tileset3D::new(vec![
-            tile(0, floor_mesh, material),
-            tile(1, wall_mesh, material),
-        ])
-        .unwrap(),
-    );
+    tileset.set_loaded(Tileset3D::new(vec![tile(0, floor_mesh, material), tile(1, wall_mesh, material)]).unwrap());
     let mut tilemap = Tilemap3D::new();
     tilemap.set_tileset(tileset);
     for (x, z) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
         tilemap
-            .set_tile(
-                IVec3::new(x, 0, z),
-                TileCell3D::new(0, CellOrientation::IDENTITY),
-            )
+            .set_tile(IVec3::new(x, 0, z), TileCell3D::new(0, CellOrientation::IDENTITY))
             .unwrap();
     }
     let turned = CellOrientation::new(5).unwrap();
@@ -127,10 +116,7 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
     );
     {
         let batches = world.resource::<StaticInstanceBatches>();
-        let wall = batches
-            .batches()
-            .find(|batch| batch.mesh.id() == wall_mesh)
-            .unwrap();
+        let wall = batches.batches().find(|batch| batch.mesh.id() == wall_mesh).unwrap();
         let centre = Vec3::new(16.5, 0.5, 0.5);
         let bounds_centre = (Vec3::from(wall.bounds.min) + Vec3::from(wall.bounds.max)) * 0.5;
         assert!(bounds_centre.abs_diff_eq(centre, 1e-5), "{bounds_centre}");
@@ -143,9 +129,7 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
         .get_handle::<Mesh>(wall_mesh)
         .unwrap()
         .set_missing();
-    let far_revision = world
-        .resource::<Tilemap3DRenderCache>()
-        .built_revision(entity, far);
+    let far_revision = world.resource::<Tilemap3DRenderCache>().built_revision(entity, far);
     world
         .get_component_mut::<Tilemap3D>(entity)
         .unwrap()
@@ -154,19 +138,11 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
     build_tilemap3d_batches_system(&mut world);
     {
         let cache = world.resource::<Tilemap3DRenderCache>();
-        assert_eq!(
-            cache.owner(entity, near),
-            Some(near_owner),
-            "the owner key is stable"
-        );
+        assert_eq!(cache.owner(entity, near), Some(near_owner), "the owner key is stable");
         assert_eq!(cache.built_revision(entity, far), far_revision);
     }
     assert_eq!(drawn(&world), vec![(floor_mesh, 3), (wall_mesh, 1)]);
-    assert!(
-        world
-            .resource::<StaticInstanceBatches>()
-            .contains(far_owner)
-    );
+    assert!(world.resource::<StaticInstanceBatches>().contains(far_owner));
 
     world
         .get_component_mut::<Tilemap3D>(entity)
@@ -175,16 +151,11 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
         .unwrap();
     build_tilemap3d_batches_system(&mut world);
     assert!(
-        !world
-            .resource::<StaticInstanceBatches>()
-            .contains(far_owner),
+        !world.resource::<StaticInstanceBatches>().contains(far_owner),
         "a chunk with nothing to draw has no entry"
     );
     assert_eq!(drawn(&world), vec![(floor_mesh, 3)]);
-    assert_eq!(
-        world.resource::<Tilemap3DRenderCache>().owner(entity, far),
-        None
-    );
+    assert_eq!(world.resource::<Tilemap3DRenderCache>().owner(entity, far), None);
 
     assert!(world.despawn(entity));
     build_tilemap3d_batches_system(&mut world);

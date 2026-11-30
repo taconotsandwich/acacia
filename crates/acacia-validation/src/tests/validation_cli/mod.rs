@@ -7,12 +7,11 @@ use std::{
 
 use acacia_validation::{
     CatalogCompleteness, CompletenessInventory, CoverageMapping, EvidenceArtifact, EvidenceBundle,
-    EvidenceDefinitionId, EvidenceDigest, EvidenceMapping, EvidenceRegistration, EvidenceSubject,
-    GitCommit, NamedDigest, Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength,
-    RepositoryState, RequiredEvidence, Requirement, RequirementCriticality, RequirementId,
-    RequirementInventory, RunIdentity, RunProvenance, RunProvenanceInput, SourceAuthority,
-    SourceDisposition, SourceProvenance, SourceUse, TargetCardinality, ToolVersion,
-    ValidationCatalog, ValidationOutcome, VerificationBoundary, WorkspaceSubject,
+    EvidenceDefinitionId, EvidenceDigest, EvidenceMapping, EvidenceRegistration, EvidenceSubject, GitCommit,
+    NamedDigest, Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength, RepositoryState, RequiredEvidence,
+    Requirement, RequirementCriticality, RequirementId, RequirementInventory, RunIdentity, RunProvenance,
+    RunProvenanceInput, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse, TargetCardinality,
+    ToolVersion, ValidationCatalog, ValidationOutcome, VerificationBoundary, WorkspaceSubject,
 };
 use serde_json::{Value, json};
 
@@ -93,16 +92,10 @@ fn check_structure_runs_the_ratchet_over_the_explicit_inventory() {
         vec![subject.clone()],
         vec![CoverageMapping::new(subject, vec![substituted_id.clone()])],
         Vec::new(),
-        vec![EvidenceRegistration::new(
-            substituted_id,
-            Some(requirement_id()),
-        )],
+        vec![EvidenceRegistration::new(substituted_id, Some(requirement_id()))],
         Vec::new(),
     );
-    let substituted_path = fixture.write(
-        "substituted-inventory.json",
-        &substituted.encode_json().unwrap(),
-    );
+    let substituted_path = fixture.write("substituted-inventory.json", &substituted.encode_json().unwrap());
     let rejected = invoke(vec![
         "check-structure".to_owned(),
         "--inventory".to_owned(),
@@ -259,15 +252,9 @@ fn release_merge_rejects_dirty_evidence_unless_explicitly_report_only() {
 #[test]
 fn spec_diff_reports_changed_candidates_and_honors_report_only() {
     let repository = FixtureRepository::new();
-    repository.write(
-        "runtime.md",
-        "# Runtime\n\nThe runtime advances one fixed step.\n",
-    );
+    repository.write("runtime.md", "# Runtime\n\nThe runtime advances one fixed step.\n");
     let base = repository.commit("base specification");
-    repository.write(
-        "runtime.md",
-        "# Runtime\n\nThe runtime advances two fixed steps.\n",
-    );
+    repository.write("runtime.md", "# Runtime\n\nThe runtime advances two fixed steps.\n");
     let args = vec![
         "spec-diff".to_owned(),
         "--repository".to_owned(),
@@ -282,13 +269,7 @@ fn spec_diff_reports_changed_candidates_and_honors_report_only() {
     assert_eq!(blocked.code, 1);
     assert_eq!(blocked.stdout["gatePassed"], false);
     assert_eq!(blocked.stdout["complete"], false);
-    assert_eq!(
-        blocked.stdout["details"]["changed"]
-            .as_array()
-            .unwrap()
-            .len(),
-        1
-    );
+    assert_eq!(blocked.stdout["details"]["changed"].as_array().unwrap().len(), 1);
 
     let mut reporting = args;
     reporting.push("--report-only".to_owned());
@@ -300,10 +281,7 @@ fn spec_diff_reports_changed_candidates_and_honors_report_only() {
 #[test]
 fn spec_diff_does_not_treat_an_unrelated_commit_as_a_claim_change() {
     let repository = FixtureRepository::new();
-    repository.write(
-        "runtime.md",
-        "# Runtime\n\nThe runtime advances one fixed step.\n",
-    );
+    repository.write("runtime.md", "# Runtime\n\nThe runtime advances one fixed step.\n");
     let base = repository.commit("base specification");
     repository.write("notes.txt", "not a specification candidate\n");
     let target = repository.commit("unrelated change");
@@ -385,11 +363,7 @@ struct InvocationResult {
 fn invoke(args: Vec<String>) -> InvocationResult {
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
-    let code = run(
-        args.into_iter().map(std::ffi::OsString::from),
-        &mut stdout,
-        &mut stderr,
-    );
+    let code = run(args.into_iter().map(std::ffi::OsString::from), &mut stdout, &mut stderr);
     InvocationResult {
         code,
         stdout: if stdout.is_empty() {
@@ -402,9 +376,8 @@ fn invoke(args: Vec<String>) -> InvocationResult {
             None
         } else {
             Some(
-                serde_json::from_slice(&stderr).unwrap_or_else(|_| {
-                    Value::String(String::from_utf8_lossy(&stderr).into_owned())
-                }),
+                serde_json::from_slice(&stderr)
+                    .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&stderr).into_owned())),
             )
         },
     }
@@ -464,11 +437,7 @@ fn bundle(catalog: &ValidationCatalog, dirty: bool) -> EvidenceBundle {
     bundle_with_outcome(catalog, dirty, ValidationOutcome::Passed)
 }
 
-fn bundle_with_outcome(
-    catalog: &ValidationCatalog,
-    dirty: bool,
-    outcome: ValidationOutcome,
-) -> EvidenceBundle {
+fn bundle_with_outcome(catalog: &ValidationCatalog, dirty: bool, outcome: ValidationOutcome) -> EvidenceBundle {
     let provenance = RunProvenance::new(RunProvenanceInput {
         repository: RepositoryState::new(GitCommit::parse("a".repeat(40)).unwrap(), dirty),
         catalog_digest: catalog.digest().unwrap(),
@@ -478,11 +447,7 @@ fn bundle_with_outcome(
         seed: Some(7),
         fixture_digests: Vec::new(),
         log_digests: vec![
-            NamedDigest::new(
-                "validation-cli",
-                EvidenceDigest::from_bytes(b"validation-cli-log"),
-            )
-            .unwrap(),
+            NamedDigest::new("validation-cli", EvidenceDigest::from_bytes(b"validation-cli-log")).unwrap(),
         ],
     })
     .unwrap();
@@ -494,16 +459,14 @@ fn bundle_with_outcome(
         provenance,
     )
     .unwrap();
-    let subject =
-        EvidenceSubject::new(evidence_id(), requirement_id(), oracle_id(), "host").unwrap();
+    let subject = EvidenceSubject::new(evidence_id(), requirement_id(), oracle_id(), "host").unwrap();
     let artifact = EvidenceArtifact::new(
         "memory://validation-cli",
         "application/json",
         b"{\"passed\":true}".to_vec(),
     )
     .unwrap();
-    let targets =
-        TargetCardinality::new("scenario", 1, vec!["runtime-transition".to_owned()]).unwrap();
+    let targets = TargetCardinality::new("scenario", 1, vec!["runtime-transition".to_owned()]).unwrap();
     let mapping = EvidenceMapping::new(&run, subject, outcome, artifact, targets).unwrap();
     EvidenceBundle::new(run, vec![mapping]).unwrap()
 }
@@ -526,9 +489,10 @@ fn completeness_inventory(catalog: &ValidationCatalog) -> CompletenessInventory 
         .requirements
         .iter()
         .flat_map(|requirement| {
-            requirement.evidence.iter().map(|evidence| {
-                EvidenceRegistration::new(evidence.id.clone(), Some(requirement.id.clone()))
-            })
+            requirement
+                .evidence
+                .iter()
+                .map(|evidence| EvidenceRegistration::new(evidence.id.clone(), Some(requirement.id.clone())))
         })
         .collect::<Vec<_>>();
     let evidence_ids = registrations
@@ -556,10 +520,7 @@ struct FixtureDirectory {
 impl FixtureDirectory {
     fn new() -> Self {
         let sequence = FIXTURE_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "acacia-validation-cli-{}-{sequence}",
-            std::process::id()
-        ));
+        let root = std::env::temp_dir().join(format!("acacia-validation-cli-{}-{sequence}", std::process::id()));
         if root.exists() {
             fs::remove_dir_all(&root).unwrap();
         }

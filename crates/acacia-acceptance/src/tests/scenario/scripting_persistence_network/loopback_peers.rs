@@ -56,10 +56,7 @@ fn loopback_peers_establish_the_baseline_in_three_exact_pairs() {
             })
         );
         assert_ne!(projection.client_last_received_tick, 0);
-        assert_eq!(
-            projection.client_last_received_tick,
-            projection.client_last_acked_tick
-        );
+        assert_eq!(projection.client_last_received_tick, projection.client_last_acked_tick);
         assert_eq!(projection.server_pending_records, 0);
     }
 

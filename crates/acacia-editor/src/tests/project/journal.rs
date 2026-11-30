@@ -72,8 +72,7 @@ fn undoing_an_edit_that_created_a_file_removes_it_and_redo_restores_it() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = crate::state::EditorState::default();
-    let (_, service) =
-        crate::project::create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = crate::project::create_project_into_state(&mut state, &project_dir, None).unwrap();
     let (created, asset_id) = crate::project::write_project_asset_bytes_journaled(
         &service,
         &mut state,

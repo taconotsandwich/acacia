@@ -12,10 +12,8 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     let mut app = App::new();
     app.add_plugin(PhysicsPlugin3D);
     app.add_plugin(PhysicsPlugin2D);
-    app.world
-        .register_component::<LocalTransform2D>("LocalTransform2D");
-    app.world
-        .register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<LocalTransform2D>("LocalTransform2D");
+    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
 
     // 3D ball at world (0, 10, 0).
     let e3d = app.world.spawn();
@@ -63,18 +61,8 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
         app.update();
     }
 
-    let y_3d = app
-        .world
-        .get_component::<GlobalTransform3D>(e3d)
-        .unwrap()
-        .position
-        .y;
-    let y_2d = app
-        .world
-        .get_component::<GlobalTransform2D>(e2d)
-        .unwrap()
-        .position
-        .y;
+    let y_3d = app.world.get_component::<GlobalTransform3D>(e3d).unwrap().position.y;
+    let y_2d = app.world.get_component::<GlobalTransform2D>(e2d).unwrap().position.y;
 
     assert!(y_3d < 10.0, "3D body should have fallen, y was {}", y_3d);
     assert!(y_2d < 10.0, "2D body should have fallen, y was {}", y_2d);

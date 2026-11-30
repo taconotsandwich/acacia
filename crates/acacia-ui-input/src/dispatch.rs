@@ -33,8 +33,7 @@ pub(super) fn route_step(
     // Where every pointer is on each canvas. A world-space canvas is reached by
     // a raycast and a mounted one through its host, both of which read what
     // the document store is borrowed out of below, so they are read here.
-    let pointing =
-        super::mounting::Pointing::read(world, frame_context, window, pointers, canvases);
+    let pointing = super::mounting::Pointing::read(world, frame_context, window, pointers, canvases);
 
     let mut answer = WindowAnswer {
         window,
@@ -108,8 +107,7 @@ pub(super) fn route_step(
             // bar is drawn over the box's content and is no part of the
             // document, so its pointer presses nothing, focuses nothing,
             // clicks nothing and drags nothing.
-            let mut scrolling =
-                Scrolling::read(state, &canvas_positions, &popups, entity, &mut carried, now);
+            let mut scrolling = Scrolling::read(state, &canvas_positions, &popups, entity, &mut carried, now);
             let hit = |state: &MountedUiInstance, scrolling: &Scrolling<'_>| -> Vec<Option<u32>> {
                 canvas_positions
                     .iter()
@@ -122,8 +120,7 @@ pub(super) fn route_step(
                         if scrolling.takes(state, index, frame.pointer) {
                             return None;
                         }
-                        let target =
-                            position.and_then(|position| hit_test_canvas_at(state, position));
+                        let target = position.and_then(|position| hit_test_canvas_at(state, position));
                         popups.reached(state.view(), entity, target)
                     })
                     .collect()
@@ -162,18 +159,11 @@ pub(super) fn route_step(
                 positions: &canvas_positions,
                 targets: &targets,
             };
-            let canvas_position = canvas_positions
-                .get(pointers.primary_index())
-                .copied()
-                .flatten();
+            let canvas_position = canvas_positions.get(pointers.primary_index()).copied().flatten();
             let hovered_node = targets.get(pointers.primary_index()).copied().flatten();
             // The element a canvas mounted here is at, when the pointer is
             // over that canvas.
-            let host_hover = popups.reached(
-                state.view(),
-                entity,
-                pointing.hovered_host(entity, primary_index),
-            );
+            let host_hover = popups.reached(state.view(), entity, pointing.hovered_host(entity, primary_index));
 
             // What the primary pointer does to a bar. A wheel, a pan, a
             // scrollbar and a stepping key all move a box through the one
@@ -284,8 +274,7 @@ pub(super) fn route_step(
             // The pan, last, and then the frame's whole answer about what
             // moved.
             scrolling.pan(state, panned, now);
-            answer.hover_stale |=
-                scrolling.publish(state, stream.as_deref_mut(), entity, window, modifiers);
+            answer.hover_stale |= scrolling.publish(state, stream.as_deref_mut(), entity, window, modifiers);
 
             // Only a focused text input drives the window IME; a focused slider
             // takes keyboard steps without opening text input. The topmost such

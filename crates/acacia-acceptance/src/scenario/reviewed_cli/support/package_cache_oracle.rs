@@ -49,8 +49,8 @@ pub(in crate::scenario) fn inspect_cache_repositories_at_boundary(
             ownership_root.display()
         ));
     }
-    let metadata = fs::symlink_metadata(root)
-        .map_err(|error| format!("inspect scenario-owned package cache root: {error}"))?;
+    let metadata =
+        fs::symlink_metadata(root).map_err(|error| format!("inspect scenario-owned package cache root: {error}"))?;
     if metadata.file_type().is_symlink() || !metadata.is_dir() {
         return Err(format!(
             "scenario-owned package cache root {} is not one real directory",
@@ -130,24 +130,13 @@ pub(in crate::scenario) fn inspect_cache_repositories_at_boundary(
         let bare = run_git_line(
             &repository,
             &git_config,
-            &[
-                "-c",
-                "safe.bareRepository=all",
-                "rev-parse",
-                "--is-bare-repository",
-            ],
+            &["-c", "safe.bareRepository=all", "rev-parse", "--is-bare-repository"],
             &format!("inspect bare package cache {}", repository.display()),
         )?;
         let origin = run_git_line(
             &repository,
             &git_config,
-            &[
-                "-c",
-                "safe.bareRepository=all",
-                "config",
-                "--get",
-                "remote.origin.url",
-            ],
+            &["-c", "safe.bareRepository=all", "config", "--get", "remote.origin.url"],
             &format!("inspect package cache origin {}", repository.display()),
         )?;
         let tag_commit = run_git_line(
@@ -188,17 +177,8 @@ pub(in crate::scenario) fn inspect_cache_repositories_at_boundary(
         let reachable_objects = git_lines(
             &repository,
             &git_config,
-            &[
-                "-c",
-                "safe.bareRepository=all",
-                "rev-list",
-                "--objects",
-                "--all",
-            ],
-            &format!(
-                "inspect package cache reachable objects {}",
-                repository.display()
-            ),
+            &["-c", "safe.bareRepository=all", "rev-list", "--objects", "--all"],
+            &format!("inspect package cache reachable objects {}", repository.display()),
         )?;
         require_git_integrity(&repository, &git_config)?;
         observed.push(CacheRepositoryProjection {
@@ -216,18 +196,12 @@ pub(in crate::scenario) fn inspect_cache_repositories_at_boundary(
     Ok(observed)
 }
 
-pub(in crate::scenario) fn require_cache_boundary_absent(
-    ownership_root: &Path,
-    root: &Path,
-) -> Result<(), String> {
+pub(in crate::scenario) fn require_cache_boundary_absent(ownership_root: &Path, root: &Path) -> Result<(), String> {
     let ownership_root = ownership_root
         .canonicalize()
         .map_err(|error| format!("canonicalize package-cache ownership root: {error}"))?;
     if !root.is_absolute() {
-        return Err(format!(
-            "package cache boundary {} is not absolute",
-            root.display()
-        ));
+        return Err(format!("package cache boundary {} is not absolute", root.display()));
     }
     let parent = root
         .parent()
@@ -262,23 +236,16 @@ pub(in crate::scenario) fn require_cache_boundary_absent(
     }
 }
 
-fn read_bounded_cache_entries(
-    root: &Path,
-    maximum_entries: usize,
-) -> Result<Vec<fs::DirEntry>, String> {
+fn read_bounded_cache_entries(root: &Path, maximum_entries: usize) -> Result<Vec<fs::DirEntry>, String> {
     let mut entries = Vec::new();
-    for entry in
-        fs::read_dir(root).map_err(|error| format!("read scenario-owned package cache: {error}"))?
-    {
+    for entry in fs::read_dir(root).map_err(|error| format!("read scenario-owned package cache: {error}"))? {
         if entries.len() == maximum_entries {
             return Err(format!(
                 "scenario-owned package cache contains more than the exact \
                  {maximum_entries}-entry reviewed bound"
             ));
         }
-        entries.push(
-            entry.map_err(|error| format!("read scenario-owned package cache entry: {error}"))?,
-        );
+        entries.push(entry.map_err(|error| format!("read scenario-owned package cache entry: {error}"))?);
     }
     Ok(entries)
 }
@@ -308,10 +275,7 @@ pub(in crate::scenario) fn reviewed_cache_repositories(
                 &repository,
                 &git_config,
                 &["rev-list", "--objects", "--all"],
-                &format!(
-                    "inspect reviewed package reachable objects {}",
-                    repository.display()
-                ),
+                &format!("inspect reviewed package reachable objects {}", repository.display()),
             )?;
             require_git_integrity(&repository, &git_config)?;
             Ok(CacheRepositoryProjection {
@@ -369,11 +333,7 @@ fn require_git_integrity(repository: &Path, git_config: &Path) -> Result<(), Str
     require_clean_git_integrity_output(repository, &stdout, &stderr)
 }
 
-fn require_clean_git_integrity_output(
-    repository: &Path,
-    stdout: &[u8],
-    stderr: &[u8],
-) -> Result<(), String> {
+fn require_clean_git_integrity_output(repository: &Path, stdout: &[u8], stderr: &[u8]) -> Result<(), String> {
     if stdout.is_empty() && stderr.is_empty() {
         Ok(())
     } else {

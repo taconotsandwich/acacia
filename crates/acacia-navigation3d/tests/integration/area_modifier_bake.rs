@@ -7,9 +7,7 @@ use std::sync::Arc;
 
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation3d::AreaModifierShape;
-use acacia_navigation3d::bake::{
-    BakeAreaModifier, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D,
-};
+use acacia_navigation3d::bake::{BakeAreaModifier, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
 use glam::{Quat, Vec3};
 
@@ -60,9 +58,7 @@ fn area_modifier_applies_area_to_overlapping_cells() {
         transform_rot: Quat::IDENTITY,
     });
     let agent = AgentType::default();
-    let mesh = builder
-        .bake(&agent, &bake_settings())
-        .expect("bake should succeed");
+    let mesh = builder.bake(&agent, &bake_settings()).expect("bake should succeed");
 
     // At least one polygon should carry area 3 (the modifier area).
     let any_area_three = mesh.polygons().iter().any(|p| p.area == 3);
@@ -89,9 +85,7 @@ fn area_modifier_routes_path_through_cheap_road() {
         transform_rot: Quat::IDENTITY,
     });
     let agent = AgentType::default();
-    let mesh = builder
-        .bake(&agent, &bake_settings())
-        .expect("bake should succeed");
+    let mesh = builder.bake(&agent, &bake_settings()).expect("bake should succeed");
 
     let mut query = NavMeshQuery3D::new(Arc::new(mesh));
     query.set_area_cost(0, 5.0);
@@ -100,10 +94,7 @@ fn area_modifier_routes_path_through_cheap_road() {
     let start = Vec3::new(-4.0, 0.0, 0.0);
     let goal = Vec3::new(4.0, 0.0, 0.0);
     let path = query.find_path(start, goal);
-    assert!(
-        !path.waypoints().is_empty(),
-        "expected a non-empty path; got empty"
-    );
+    assert!(!path.waypoints().is_empty(), "expected a non-empty path; got empty");
     // The cheapest route passes straight across the road. Verify the
     // path hugs the centerline (|z| stays small).
     for wp in path.waypoints() {

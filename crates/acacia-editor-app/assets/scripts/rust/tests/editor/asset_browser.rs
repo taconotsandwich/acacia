@@ -24,13 +24,7 @@ pub(super) fn rect(
 
 fn click_item(app: &mut App, entity: acacia_core::Entity, key: &str) {
     let rect = rect(app, entity, "asset-entry", Some(key));
-    click_at(
-        app,
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ],
-    );
+    click_at(app, [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]);
 }
 
 fn click_folder(app: &mut App, entity: acacia_core::Entity, key: &str) {
@@ -46,10 +40,7 @@ fn click_folder(app: &mut App, entity: acacia_core::Entity, key: &str) {
             .unwrap();
         acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap()
     };
-    let point = [
-        rect.x + rect.width.get() / 2.0,
-        rect.y + rect.height.get() / 2.0,
-    ];
+    let point = [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0];
     click_at(app, point);
 }
 
@@ -57,10 +48,7 @@ fn click_folder(app: &mut App, entity: acacia_core::Entity, key: &str) {
 fn folder_tiles_scope_assets_and_filtering_keeps_the_selected_asset() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
     // Slint lists every folder flat, indented by depth, under "Assets".
-    assert_eq!(
-        menu_items::row_text(&app, entity, "folders", "", "name"),
-        "Assets"
-    );
+    assert_eq!(menu_items::row_text(&app, entity, "folders", "", "name"), "Assets");
     let snapshot = thread.handle().read().snapshot;
     let asset = snapshot
         .assets
@@ -117,31 +105,24 @@ fn folder_tiles_scope_assets_and_filtering_keeps_the_selected_asset() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         assert!(
-            !acacia_ui_mount::presentation_collection(
-                document,
-                acacia_ui_api::UiCollectionId::from_name("assets")
-            )
-            .unwrap()
-            .iter()
-            .any(|row| row.key
-                == acacia_ui_mount::UiSelectionKey::Text(format!("asset:{}", asset.id)))
+            !acacia_ui_mount::presentation_collection(document, acacia_ui_api::UiCollectionId::from_name("assets"))
+                .unwrap()
+                .iter()
+                .any(|row| row.key == acacia_ui_mount::UiSelectionKey::Text(format!("asset:{}", asset.id)))
         );
     }
     // A filtered browser lists matching assets alone, never folder tiles.
-    assert!(!super::activity::rows(&app, entity, "assets").iter().any(
-        |row| matches!(&row.key, acacia_ui_mount::UiSelectionKey::Text(key) if key.starts_with("folder:"))
-    ));
+    assert!(
+        !super::activity::rows(&app, entity, "assets")
+            .iter()
+            .any(|row| matches!(&row.key, acacia_ui_mount::UiSelectionKey::Text(key) if key.starts_with("folder:")))
+    );
     type_field(&mut app, entity, &input, "");
     run_until_idle(&mut app);
     assert!(
-        rect(
-            &app,
-            entity,
-            "asset-entry",
-            Some(&format!("asset:{}", asset.id))
-        )
-        .width
-        .get()
+        rect(&app, entity, "asset-entry", Some(&format!("asset:{}", asset.id)))
+            .width
+            .get()
             > 0.0
     );
     app.shutdown().unwrap();
@@ -151,10 +132,7 @@ fn folder_tiles_scope_assets_and_filtering_keeps_the_selected_asset() {
 #[test]
 fn density_slider_reflows_the_same_assets_and_folder_splitter_clamps() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
-    let key = format!(
-        "asset:{}",
-        thread.handle().read().snapshot.selected_asset_id
-    );
+    let key = format!("asset:{}", thread.handle().read().snapshot.selected_asset_id);
     let slider = rect(&app, entity, "asset-zoom", None);
     let panel = rect(&app, entity, "assets-panel", None);
     assert!(
@@ -166,15 +144,7 @@ fn density_slider_reflows_the_same_assets_and_folder_splitter_clamps() {
     pointer_frame(&mut app, [slider.x - 10.0, y], true);
     pointer_frame(&mut app, [slider.x - 10.0, y], false);
     run_until_idle(&mut app);
-    assert!(
-        thread
-            .handle()
-            .read()
-            .snapshot
-            .presentation
-            .assets
-            .is_list()
-    );
+    assert!(thread.handle().read().snapshot.presentation.assets.is_list());
     assert_eq!(
         rect(&app, entity, "asset-entry", Some(&key)).height.get(),
         acacia_editor_theme::ASSET_GRID_ROW_HEIGHT
@@ -183,19 +153,13 @@ fn density_slider_reflows_the_same_assets_and_folder_splitter_clamps() {
     pointer_frame(&mut app, [slider.x + slider.width.get() + 10.0, y], true);
     pointer_frame(&mut app, [slider.x + slider.width.get() + 10.0, y], false);
     run_until_idle(&mut app);
-    assert_eq!(
-        thread.handle().read().snapshot.presentation.assets.zoom(),
-        2.0
-    );
+    assert_eq!(thread.handle().read().snapshot.presentation.assets.zoom(), 2.0);
     let knob = rect(&app, entity, "asset-zoom-knob", None);
     assert_eq!([knob.width.get(), knob.height.get()], [12.0, 12.0]);
     assert!((knob.x + knob.width.get() - slider.x - slider.width.get()).abs() < 0.1);
     viewport::keys(&mut app, &[("Home", true), ("Home", false)]);
     run_until_idle(&mut app);
-    assert_eq!(
-        thread.handle().read().snapshot.presentation.assets.zoom(),
-        0.7
-    );
+    assert_eq!(thread.handle().read().snapshot.presentation.assets.zoom(), 0.7);
     assert!((rect(&app, entity, "asset-zoom-knob", None).x - slider.x).abs() < 0.1);
     viewport::keys(&mut app, &[("End", true), ("End", false)]);
     run_until_idle(&mut app);
@@ -257,12 +221,7 @@ fn thumbnail_targets_follow_filtering_panel_visibility_and_document_reload() {
     asset_preview::show(&mut app, "assets", "log");
     assert!(app.world.resource::<EditorThumbnails>().targets.is_empty());
     asset_preview::show(&mut app, "log", "assets");
-    let handle = app
-        .world
-        .get_component::<UICanvas>(entity)
-        .unwrap()
-        .document
-        .clone();
+    let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
     assert!(handle.reload_with(edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -306,11 +265,7 @@ fn selecting_another_asset_keeps_every_thumbnail_target() {
     // image, which the settled state would no longer show.
     for frame in 0..4 {
         app.update();
-        assert_eq!(
-            targets(&app),
-            before,
-            "targets {frame} frames after selecting"
-        );
+        assert_eq!(targets(&app), before, "targets {frame} frames after selecting");
     }
     assert_eq!(
         menu_items::row_text(&app, entity, "assets", &format!("asset:{other}"), "class"),
@@ -331,16 +286,10 @@ fn open_zoom_input(app: &mut App, entity: acacia_core::Entity) -> acacia_ui_moun
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let field = document.element_handle("asset-zoom-input").unwrap();
+    assert_eq!(document.focused_node, Some(document.resolve(field).unwrap()));
     assert_eq!(
-        document.focused_node,
-        Some(document.resolve(field).unwrap())
-    );
-    assert_eq!(
-        acacia_ui_mount::presentation_binding(
-            document,
-            acacia_ui_api::UiBindingId::from_name("asset-zoom-editing"),
-        )
-        .unwrap(),
+        acacia_ui_mount::presentation_binding(document, acacia_ui_api::UiBindingId::from_name("asset-zoom-editing"),)
+            .unwrap(),
         Some(acacia_ui_mount::UiBindingValue::Boolean(true)),
     );
     acacia_ui_mount::UiActionSource::new(document, document.resolve(field).unwrap())
@@ -352,11 +301,7 @@ fn density_inline_edit_clamps_on_submit_and_blur_and_escape_discards_the_draft()
     let input = open_zoom_input(&mut app, entity);
     let before = zoom(&thread);
     type_field(&mut app, entity, &input, "9");
-    assert_eq!(
-        zoom(&thread),
-        before,
-        "typing must not reflow the asset tiles"
-    );
+    assert_eq!(zoom(&thread), before, "typing must not reflow the asset tiles");
     viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
     run_until_idle(&mut app);
     assert_eq!(zoom(&thread), 2.0);
@@ -382,11 +327,7 @@ fn density_inline_edit_clamps_on_submit_and_blur_and_escape_discards_the_draft()
     type_field(&mut app, entity, &input, "0.1");
     let point = menus::point(&app, entity, "asset-filter", None);
     click_at(&mut app, point);
-    assert_eq!(
-        zoom(&thread),
-        0.7,
-        "leaving the field commits its clamped draft"
-    );
+    assert_eq!(zoom(&thread), 0.7, "leaving the field commits its clamped draft");
     let input = open_zoom_input(&mut app, entity);
     let before = zoom(&thread);
     type_field(&mut app, entity, &input, "NaN");
@@ -454,12 +395,7 @@ fn hiding_or_reloading_the_asset_panel_discards_its_inline_draft() {
     let input = open_zoom_input(&mut app, entity);
     let before = zoom(&thread);
     type_field(&mut app, entity, &input, "1.9");
-    let handle = app
-        .world
-        .get_component::<UICanvas>(entity)
-        .unwrap()
-        .document
-        .clone();
+    let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
     assert!(handle.reload_with(edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -469,11 +405,8 @@ fn hiding_or_reloading_the_asset_panel_discards_its_inline_draft() {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     assert_eq!(
-        acacia_ui_mount::presentation_binding(
-            document,
-            acacia_ui_api::UiBindingId::from_name("asset-zoom-editing")
-        )
-        .unwrap(),
+        acacia_ui_mount::presentation_binding(document, acacia_ui_api::UiBindingId::from_name("asset-zoom-editing"))
+            .unwrap(),
         Some(acacia_ui_mount::UiBindingValue::Boolean(false)),
     );
     drop(store);

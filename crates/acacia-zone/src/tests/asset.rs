@@ -52,10 +52,7 @@ enabled = { overrides = true, value = false }
 
 #[test]
 fn a_profile_saves_each_parameter_under_its_override_type() {
-    assert_eq!(
-        save(&ZoneProfile::new().with(partial_fog())),
-        authored(PARTIAL_FOG)
-    );
+    assert_eq!(save(&ZoneProfile::new().with(partial_fog())), authored(PARTIAL_FOG));
 }
 
 #[test]
@@ -127,14 +124,8 @@ fn malformed_profiles_fail_to_load_with_the_reason() {
             "a zone profile has type \"acacia.zone.other\", expected \"acacia.zone.zoneprofile\"",
         ),
         ("[overrides]".to_string(), "a zone profile names no type"),
-        (
-            profile("shape = \"Box\""),
-            "a zone profile has an unknown key 'shape'",
-        ),
-        (
-            profile("overrides = 3"),
-            "a zone profile's overrides must be a table",
-        ),
+        (profile("shape = \"Box\""), "a zone profile has an unknown key 'shape'"),
+        (profile("overrides = 3"), "a zone profile's overrides must be a table"),
         (
             profile("overrides = { \"acacia.zone.tests.Fog\" = 3 }"),
             "override 'acacia.zone.tests.Fog' must be a table",
@@ -276,11 +267,7 @@ fn a_zone_without_a_profile_or_a_server_keeps_its_decoded_handle() {
     let mut world = node_world(true);
     let entity = hydrate(&mut world, &Zone3D::default());
     assert_eq!(
-        world
-            .get_component::<Zone3D>(entity)
-            .unwrap()
-            .profile
-            .state(),
+        world.get_component::<Zone3D>(entity).unwrap().profile.state(),
         HandleState::NotLoaded
     );
     assert!(

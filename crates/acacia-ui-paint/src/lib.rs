@@ -27,40 +27,37 @@ pub mod upload;
 
 pub use authored_features::register_authored_feature_constructors;
 pub use batch::{
-    BatchKind, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiDrawEntryId, UiDrawList,
-    UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
+    BatchKind, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiDrawEntryId, UiDrawList, UiOverlayDrawList,
+    UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 pub use batcher::build_draw_list;
 pub use clip::{ClipId, ClipShape, ClipTree};
 pub use color::{linear_to_srgb, srgb_to_linear};
 pub use dynamic_source::{
-    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePump, UiDynamicFramePumps,
-    UiDynamicFrameSink, UiDynamicImageSources, UiDynamicPlanarFrame, UiDynamicSourceFormat,
-    UiDynamicSourceId, UiDynamicSourceRefusal, UiDynamicTextureFrame,
+    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePump, UiDynamicFramePumps, UiDynamicFrameSink,
+    UiDynamicImageSources, UiDynamicPlanarFrame, UiDynamicSourceFormat, UiDynamicSourceId, UiDynamicSourceRefusal,
+    UiDynamicTextureFrame,
 };
 pub use feature::{
-    UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraAuthoringPreview,
-    UiScreenCameraAuthoringTarget, UiScreenCameraFeature, UiScreenCameraTargetFeature,
-    UiWorldSpaceFeature,
+    UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget,
+    UiScreenCameraFeature, UiScreenCameraTargetFeature, UiWorldSpaceFeature,
 };
 pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers};
 pub use gradient::{
-    GradientGeometry, GradientLine, GradientRampKey, GradientStop, NormalizedGradient,
-    NormalizedStop, RAMP_WIDTH, UiGradientImage, UiGradientRamps,
+    GradientGeometry, GradientLine, GradientRampKey, GradientStop, NormalizedGradient, NormalizedStop, RAMP_WIDTH,
+    UiGradientImage, UiGradientRamps,
 };
 pub use instance::{
-    UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiBackgroundImageLayout,
-    UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue,
-    UiBlurAxis, UiCompositeUniform, UiGradientDrawInstance, UiGradientGpuInstance, UiGradientQuad,
-    UiImageDrawInstance, UiImageGpuInstance, UiImageInstance, UiImageLength, UiImagePlacement,
-    UiImageSampler, UiImageSource, UiObjectFit, UiObjectImageLayout, UiRectInstance,
-    UiShadowInstance, UiTextInstance,
+    UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiBackgroundImageLayout, UiBackgroundPositionAxis,
+    UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue, UiBlurAxis, UiCompositeUniform,
+    UiGradientDrawInstance, UiGradientGpuInstance, UiGradientQuad, UiImageDrawInstance, UiImageGpuInstance,
+    UiImageInstance, UiImageLength, UiImagePlacement, UiImageSampler, UiImageSource, UiObjectFit, UiObjectImageLayout,
+    UiRectInstance, UiShadowInstance, UiTextInstance,
 };
 pub use layer::{
-    COLOR_IDENTITY, UiBlendMode, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId,
-    UiEffectPass, UiLayerComposite, UiLayerId, UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode,
-    padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps,
-    ui_layer_view_end,
+    COLOR_IDENTITY, UiBlendMode, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId, UiEffectPass, UiLayerComposite,
+    UiLayerId, UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode, padded_surface_size, ui_canvas_steps, ui_layer_plan,
+    ui_layer_plans, ui_layer_steps, ui_layer_view_end,
 };
 pub use paint_list::PaintList;
 pub use painter::UiPainter;
@@ -68,12 +65,9 @@ pub use path::UiPathVertex;
 pub use pipeline::{UiPipelineRes, UiPipelines};
 pub use pixel_grid::UiPixelGrid;
 pub use renderer::{
-    UiCameraTargetValidator, UiCameraViewport, UiViewProjection, UiViewSpace,
-    collect_ui_camera_viewports, current_ui_view_projection, ensure_ui_camera_viewports,
-    insert_ui_features, install_authored_feature_constructors, is_ui_camera_target,
-    register_ui_camera_target_validator, ui_canvas_world_transform, world_ui_raster_scale,
+    UiCameraTargetValidator, UiCameraViewport, UiViewProjection, UiViewSpace, collect_ui_camera_viewports,
+    current_ui_view_projection, ensure_ui_camera_viewports, insert_ui_features, install_authored_feature_constructors,
+    is_ui_camera_target, register_ui_camera_target_validator, ui_canvas_world_transform, world_ui_raster_scale,
 };
-pub use upload::resolvers::{
-    ResolvedUiImage, UiImageResolveContext, UiImageResolver, UiImageResolvers,
-};
+pub use upload::resolvers::{ResolvedUiImage, UiImageResolveContext, UiImageResolver, UiImageResolvers};
 pub use upload::{register_ui_image_loader, ui_gpu_upload_system};

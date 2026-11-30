@@ -1,7 +1,5 @@
 use super::UiPresentationCommands;
-use acacia_ui_api::{
-    UiCollectionKey, UiCommandCollectionFocus, UiCommandId, UiElementId, UiPresentationCommandData,
-};
+use acacia_ui_api::{UiCollectionKey, UiCommandCollectionFocus, UiCommandId, UiElementId, UiPresentationCommandData};
 
 impl UiPresentationCommands {
     pub fn try_focus_collection_item(

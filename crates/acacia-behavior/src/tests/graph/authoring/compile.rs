@@ -9,8 +9,8 @@ use crate::{AbortPolicy, BtNodeKind, LayerStatus, ParallelPolicy, RootCompletion
 use super::super::BehaviorGraphDescriptorKeys as Keys;
 use super::super::encode::{ConfigValue, encode_config};
 use super::{
-    Author, STRIKE, assert_on_edge, assert_on_node, assert_on_one_of, choice, compile,
-    compile_with, errors, field, runtime_bytes, text,
+    Author, STRIKE, assert_on_edge, assert_on_node, assert_on_one_of, choice, compile, compile_with, errors, field,
+    runtime_bytes, text,
 };
 
 fn tree_root(document: &acacia_graph::GraphDocument, region: &str) -> RawBtNode {
@@ -51,11 +51,7 @@ fn a_typed_task_writes_its_config_in_the_runtime_format() {
     author.set(task, &field("Graph"), asset(graph));
     author.set(task, &field("Active"), GraphValue::Bool(true));
     author.set(task, &field("Count"), GraphValue::I64(-3));
-    author.set(
-        task,
-        &field("Mode"),
-        choice("acacia.behavior.task_enum.Game.Mode.Fast"),
-    );
+    author.set(task, &field("Mode"), choice("acacia.behavior.task_enum.Game.Mode.Fast"));
 
     let (output, _) = compile_with(&author.document, &[graph]);
     let raw = binary::read(&runtime_bytes(&output.expect("it compiles"))).expect("it reads");
@@ -192,11 +188,7 @@ fn every_tree_kind_lowers_with_its_own_settings() {
     let guard = author.leaf(Keys::NODE_GUARD, timeout, "CanAct");
     author.set(guard, Keys::PROPERTY_ABORT, choice(Keys::ABORT_BOTH));
     let parallel = author.add(Keys::NODE_PARALLEL, Some(guard));
-    author.set(
-        parallel,
-        Keys::PROPERTY_POLICY,
-        choice(Keys::POLICY_REQUIRE_ONE),
-    );
+    author.set(parallel, Keys::PROPERTY_POLICY, choice(Keys::POLICY_REQUIRE_ONE));
     let wait = author.add(Keys::NODE_WAIT, Some(parallel));
     author.set(wait, Keys::PROPERTY_SECONDS, GraphValue::F64(0.25));
 
@@ -210,10 +202,7 @@ fn every_tree_kind_lowers_with_its_own_settings() {
     let repeat = &selector.children[1];
     assert_eq!((repeat.kind, repeat.repeat_count), (BtNodeKind::Repeat, 3));
     let cooldown = &repeat.children[0];
-    assert_eq!(
-        (cooldown.kind, cooldown.seconds),
-        (BtNodeKind::Cooldown, 0.5)
-    );
+    assert_eq!((cooldown.kind, cooldown.seconds), (BtNodeKind::Cooldown, 0.5));
     let timeout = &cooldown.children[0];
     assert_eq!((timeout.kind, timeout.seconds), (BtNodeKind::Timeout, 2.0));
     let guard = &timeout.children[0];
@@ -359,11 +348,7 @@ fn region_names_are_unique_across_the_document() {
     let nested = author.named(Keys::NODE_BT, run, "Same");
     author.add(Keys::NODE_WAIT, Some(nested));
 
-    assert_on_node(
-        &errors(&author.document),
-        "behavior.duplicate_region",
-        nested,
-    );
+    assert_on_node(&errors(&author.document), "behavior.duplicate_region", nested);
 }
 
 #[test]
@@ -404,11 +389,7 @@ fn a_transition_crossing_state_machines_is_reported_rather_than_dropped() {
     let b = author.initial_state(second, "B");
     let edge = author.transition(a, b);
 
-    assert_on_edge(
-        &errors(&author.document),
-        "behavior.transition_region",
-        edge,
-    );
+    assert_on_edge(&errors(&author.document), "behavior.transition_region", edge);
 }
 
 #[test]
@@ -446,11 +427,7 @@ fn a_document_needs_one_root_holding_one_region() {
     let fsm = author.named(Keys::NODE_FSM, root, "Main");
     author.initial_state(fsm, "A");
     let extra = author.root();
-    assert_on_one_of(
-        &errors(&author.document),
-        "behavior.root_duplicate",
-        &[root, extra],
-    );
+    assert_on_one_of(&errors(&author.document), "behavior.root_duplicate", &[root, extra]);
 }
 
 #[test]

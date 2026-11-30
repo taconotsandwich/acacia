@@ -67,18 +67,10 @@ fn actual_clock_tick_rate_converts_host_cpu_time() {
 fn resetting_or_inconsistent_accounting_never_qualifies() {
     let (before, mut after) = window(800, 8_000_000);
     after.cpu[2] = before.cpu[2] - 1;
-    assert!(
-        assess(&before, &after, budget(), false)
-            .unwrap_err()
-            .contains("reset")
-    );
+    assert!(assess(&before, &after, budget(), false).unwrap_err().contains("reset"));
     let (before, mut after) = window(800, 8_000_000);
     after.own_usec = before.own_usec - 1;
-    assert!(
-        assess(&before, &after, budget(), false)
-            .unwrap_err()
-            .contains("reset")
-    );
+    assert!(assess(&before, &after, budget(), false).unwrap_err().contains("reset"));
     let (before, after) = window(100, 8_000_000);
     assert!(
         assess(&before, &after, budget(), false)

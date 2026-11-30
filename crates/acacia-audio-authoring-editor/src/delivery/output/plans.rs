@@ -23,29 +23,17 @@ pub(super) struct Plan {
 
 /// Put `row` in the place of the one `same` finds, or after the others. Says
 /// which place it took, and the edit that makes a new one.
-fn place<T>(
-    list: &str,
-    rows: &mut Vec<T>,
-    row: T,
-    same: impl Fn(&T) -> bool,
-) -> (usize, Vec<FieldEdit>) {
+fn place<T>(list: &str, rows: &mut Vec<T>, row: T, same: impl Fn(&T) -> bool) -> (usize, Vec<FieldEdit>) {
     if let Some(index) = rows.iter().position(same) {
         rows[index] = row;
         return (index, Vec::new());
     }
     rows.push(row);
-    let add = FieldEdit::Add {
-        path: list.to_owned(),
-    };
+    let add = FieldEdit::Add { path: list.to_owned() };
     (rows.len() - 1, vec![add])
 }
 
-fn remove<T>(
-    list: &str,
-    rows: &[T],
-    same: impl Fn(&T) -> bool,
-    missing: String,
-) -> Result<Vec<FieldEdit>, String> {
+fn remove<T>(list: &str, rows: &[T], same: impl Fn(&T) -> bool, missing: String) -> Result<Vec<FieldEdit>, String> {
     let index = rows.iter().position(same).ok_or(missing)?;
     Ok(vec![FieldEdit::Remove {
         path: list.to_owned(),
@@ -54,20 +42,13 @@ fn remove<T>(
 }
 
 /// Set a secondary output by its name, adding it when the file has no such row.
-pub(super) fn plan_secondary(
-    config: &AudioConfig,
-    row: SecondaryOutputRow,
-) -> Result<Plan, String> {
+pub(super) fn plan_secondary(config: &AudioConfig, row: SecondaryOutputRow) -> Result<Plan, String> {
     let mut candidate = config.clone();
-    let (index, mut edits) = place(
-        SECONDARY,
-        &mut candidate.secondary_outputs,
-        row.clone(),
-        |other| other.name == row.name,
-    );
+    let (index, mut edits) = place(SECONDARY, &mut candidate.secondary_outputs, row.clone(), |other| {
+        other.name == row.name
+    });
     check_rows(&candidate)?;
-    let set =
-        |field: &str, value: String| FieldEdit::set(format!("{SECONDARY}[{index}].{field}"), value);
+    let set = |field: &str, value: String| FieldEdit::set(format!("{SECONDARY}[{index}].{field}"), value);
     edits.extend([
         set("name", row.name.clone()),
         set("bus", row.bus),
@@ -94,9 +75,7 @@ pub(super) fn plan_remove_secondary(config: &AudioConfig, name: &str) -> Result<
 }
 
 pub(super) fn plan_order(order: AmbisonicOrder) -> Result<Plan, String> {
-    order
-        .validate()
-        .map_err(|error| format!("Ambisonic order: {error}"))?;
+    order.validate().map_err(|error| format!("Ambisonic order: {error}"))?;
     Ok(Plan {
         label: format!("Set ambisonic order {}", order.0),
         edits: vec![FieldEdit::set(ORDER, order.0.to_string())],
@@ -109,8 +88,7 @@ pub(super) fn plan_objects(config: &AudioConfig, row: AudioObjectConfig) -> Resu
     let mut candidate = config.clone();
     let (index, mut edits) = place(OBJECTS, &mut candidate.audio_objects, row.clone(), |_| true);
     check_rows(&candidate)?;
-    let set =
-        |field: &str, value: String| FieldEdit::set(format!("{OBJECTS}[{index}].{field}"), value);
+    let set = |field: &str, value: String| FieldEdit::set(format!("{OBJECTS}[{index}].{field}"), value);
     edits.extend([
         set("bus", row.bus.clone()),
         set("max_objects", row.max_objects.to_string()),
@@ -146,8 +124,7 @@ pub(super) fn plan_haptic(config: &AudioConfig, row: HapticBusRow) -> Result<Pla
         other.bus == row.bus
     });
     check_rows(&candidate)?;
-    let set =
-        |field: &str, value: String| FieldEdit::set(format!("{HAPTIC}[{index}].{field}"), value);
+    let set = |field: &str, value: String| FieldEdit::set(format!("{HAPTIC}[{index}].{field}"), value);
     edits.extend([
         set("bus", row.bus.clone()),
         set("device", row.device.to_string()),

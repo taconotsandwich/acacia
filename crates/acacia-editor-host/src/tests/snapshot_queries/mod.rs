@@ -82,29 +82,13 @@ fn query_routes_answer_from_the_snapshot_and_mutating_routes_do_not() {
         let unhandled = fanned_out == EditorHost::missing_route(spec.api);
         match spec.kind {
             RouteKind::Query => {
-                assert!(
-                    routed,
-                    "query route '{}' is not answered from the snapshot",
-                    spec.api
-                );
-                assert!(
-                    !unhandled,
-                    "query route '{}' has no snapshot answer",
-                    spec.api
-                );
+                assert!(routed, "query route '{}' is not answered from the snapshot", spec.api);
+                assert!(!unhandled, "query route '{}' has no snapshot answer", spec.api);
                 answered_from_snapshot += 1;
             }
             RouteKind::Command | RouteKind::CommandValue | RouteKind::Job => {
-                assert!(
-                    !routed,
-                    "mutating route '{}' was answered from the snapshot",
-                    spec.api
-                );
-                assert!(
-                    unhandled,
-                    "mutating route '{}' has a snapshot answer",
-                    spec.api
-                );
+                assert!(!routed, "mutating route '{}' was answered from the snapshot", spec.api);
+                assert!(unhandled, "mutating route '{}' has a snapshot answer", spec.api);
                 mutating += 1;
             }
         }
@@ -114,10 +98,7 @@ fn query_routes_answer_from_the_snapshot_and_mutating_routes_do_not() {
         answered_from_snapshot, HOST_QUERY_ROUTES,
         "host-bound query route count moved"
     );
-    assert_eq!(
-        mutating, HOST_MUTATING_ROUTES,
-        "host-bound mutating route count moved"
-    );
+    assert_eq!(mutating, HOST_MUTATING_ROUTES, "host-bound mutating route count moved");
 }
 
 /// Every query the snapshot answers must answer exactly what the session
@@ -132,10 +113,7 @@ fn every_snapshot_answer_matches_the_session_answer() {
     // Move the session off its defaults first. The session-owned fields the
     // snapshot now carries only prove anything once they disagree with the
     // values `EditorState::snapshot` seeds them with.
-    let locked = host.dispatch(
-        &mut session,
-        EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD),
-    );
+    let locked = host.dispatch(&mut session, EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD));
     assert!(locked.error.is_none(), "lock script reload: {locked:?}");
     let collapsed = host.dispatch(
         &mut session,
@@ -148,12 +126,9 @@ fn every_snapshot_answer_matches_the_session_answer() {
     let mut compared = 0;
     for spec in host_bound_specs().filter(|spec| spec.kind == RouteKind::Query) {
         let request = request_for(spec);
-        let from_snapshot = router.dispatch(&request).unwrap_or_else(|| {
-            panic!(
-                "query route '{}' was not answered from the snapshot",
-                spec.api
-            )
-        });
+        let from_snapshot = router
+            .dispatch(&request)
+            .unwrap_or_else(|| panic!("query route '{}' was not answered from the snapshot", spec.api));
         let from_session = host.dispatch_spec_through_session(&mut session, spec, &request);
         assert_eq!(
             from_snapshot, from_session,
@@ -185,10 +160,7 @@ fn a_query_after_a_command_observes_the_command() {
     assert_eq!(locked_flag(&before), Some(false));
     let version_before = router.version();
 
-    let locked = host.dispatch(
-        &mut session,
-        EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD),
-    );
+    let locked = host.dispatch(&mut session, EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD));
     assert!(locked.error.is_none(), "lock script reload: {locked:?}");
 
     assert!(

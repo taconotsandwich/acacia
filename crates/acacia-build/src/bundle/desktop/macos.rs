@@ -15,17 +15,12 @@ const REQUIRED_INFO_PLIST_KEYS: [&str; 4] = [
     "CFBundleVersion",
 ];
 
-pub(super) fn merge_coreclr_entitlements(
-    declared: Option<&Path>,
-) -> Result<tempfile::NamedTempFile, std::io::Error> {
+pub(super) fn merge_coreclr_entitlements(declared: Option<&Path>) -> Result<tempfile::NamedTempFile, std::io::Error> {
     let mut value = match declared {
         Some(path) => plist::Value::from_file(path).map_err(|error| {
             Error::new(
                 ErrorKind::InvalidData,
-                format!(
-                    "failed to read macOS entitlements from {}: {error}",
-                    path.display()
-                ),
+                format!("failed to read macOS entitlements from {}: {error}", path.display()),
             )
         })?,
         None => plist::Value::Dictionary(plist::Dictionary::new()),
@@ -112,11 +107,7 @@ pub(super) fn sign_macos_bundle(
     let identity = macos_signing_identity(configured_identity, deadline, canceled)?;
     let mut nested_machos = Vec::new();
     for path in walk_files(app_dir, WalkOptions::default().missing_dir_empty())? {
-        acacia_process_supervisor::check_cancellation(
-            "inspect macOS signing inputs",
-            deadline,
-            canceled,
-        )?;
+        acacia_process_supervisor::check_cancellation("inspect macOS signing inputs", deadline, canceled)?;
         if path != executable && is_macho(&path)? {
             nested_machos.push(path);
         }

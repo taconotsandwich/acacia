@@ -22,9 +22,7 @@ impl UiPipelines {
         target_formats: &[acacia_gpu::api::TextureFormat],
         depth_format: acacia_gpu::api::TextureFormat,
     ) -> Result<Self, ShaderError> {
-        let (&first, rest) = target_formats
-            .split_first()
-            .expect("UI pipelines need a target format");
+        let (&first, rest) = target_formats.split_first().expect("UI pipelines need a target format");
         let first = UiPipelineRes::new(gpu, shaders, first, depth_format)?;
         let mut sets = Vec::with_capacity(target_formats.len());
         for &format in rest {
@@ -51,9 +49,7 @@ impl UiPipelines {
         depth_format: acacia_gpu::api::TextureFormat,
     ) -> bool {
         self.sets.len() == target_formats.len()
-            && target_formats
-                .iter()
-                .all(|&format| self.for_format(format).is_some())
+            && target_formats.iter().all(|&format| self.for_format(format).is_some())
             && self.sets.iter().all(|set| set.depth_format == depth_format)
     }
 }

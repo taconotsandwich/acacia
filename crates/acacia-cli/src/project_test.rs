@@ -45,13 +45,9 @@ pub fn cmd_test(action: TestAction) -> Result<(), CliError> {
                     )
                 });
             output::build_result(&mut output, &result)?;
-            result
-                .map(|_| ())
-                .map_err(|error| CliError::Other(error.to_string()))
+            result.map(|_| ()).map_err(|error| CliError::Other(error.to_string()))
         }
-        TestAction::List(args) => {
-            execution::list(&runner, cancellation_token(false)?, args, &mut output)
-        }
+        TestAction::List(args) => execution::list(&runner, cancellation_token(false)?, args, &mut output),
         TestAction::Run(args) => {
             let cancellation = Arc::new(execution::Cancellation::default());
             let signal_runner = Arc::clone(&runner);
@@ -61,9 +57,7 @@ pub fn cmd_test(action: TestAction) -> Result<(), CliError> {
                     signal_runner.cancel(&run_id);
                 }
             })
-            .map_err(|error| {
-                CliError::Other(format!("install test cancellation handler: {error}"))
-            })?;
+            .map_err(|error| CliError::Other(format!("install test cancellation handler: {error}")))?;
             execution::run(&runner, &cancellation, args, &mut output)
         }
     }

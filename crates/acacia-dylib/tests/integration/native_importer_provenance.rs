@@ -53,8 +53,8 @@ fn native_importer_capability_rejects_a_package_mismatch() {
     let library_sha256 = hash_file(&dylib_path).expect("hash fixture plugin");
     let mut registry = FunctionRegistry::new();
     // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
-    let library = unsafe { registry.load_verified(&dylib_path, &library_sha256) }
-        .expect("load verified fixture plugin");
+    let library =
+        unsafe { registry.load_verified(&dylib_path, &library_sha256) }.expect("load verified fixture plugin");
 
     let error = library
         .native_importers("engine-2026.07", "other-package")

@@ -1,8 +1,7 @@
 use super::*;
 use acacia_audio_event_model::parameter_value::normalize;
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
-    event::parameter::ParameterKind,
+    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
 };
 
 impl AudioEvents {
@@ -13,9 +12,7 @@ impl AudioEvents {
             .filter(|instance| !instance.released)
             .ok_or_else(|| invalid("unknown or released event"))?;
         if !matches!(instance.definition.instrument, Instrument::Nested { .. }) {
-            return Err(invalid(
-                "parameter inheritance requires a nested instrument",
-            ));
+            return Err(invalid("parameter inheritance requires a nested instrument"));
         }
         Ok(instance.nested.inherit_parameters)
     }
@@ -25,19 +22,10 @@ impl AudioEvents {
     /// Matching kinds are required, labels map by name, and numeric values clamp
     /// to the child's range. Disabling exposes the child's independently edited
     /// and smoothed base values. An unloaded child's definitions are checked on load.
-    pub fn set_inherit_parameters(
-        &mut self,
-        id: AudioEventId,
-        enabled: bool,
-    ) -> Result<(), AudioError> {
+    pub fn set_inherit_parameters(&mut self, id: AudioEventId, enabled: bool) -> Result<(), AudioError> {
         self.inherit_parameters(id)?;
         let instance = self.instance(id).expect("validated event");
-        if let Some(child) = instance
-            .nested
-            .children
-            .current
-            .and_then(|id| self.instance(id))
-        {
+        if let Some(child) = instance.nested.children.current.and_then(|id| self.instance(id)) {
             validate(instance, &child.definition, enabled)?;
         }
         self.instance_mut(id)?.nested.inherit_parameters = enabled;
@@ -64,13 +52,11 @@ fn source_parameter<'a>(
     {
         return None;
     }
-    source
-        .parameter_definition(&child.name)
-        .filter(|(_, parameter)| {
-            !parameter
-                .flags
-                .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
-        })
+    source.parameter_definition(&child.name).filter(|(_, parameter)| {
+        !parameter
+            .flags
+            .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
+    })
 }
 
 pub(in crate::event) fn validate(
@@ -88,10 +74,9 @@ pub(in crate::event) fn validate(
         let compatible = match (&parent.kind, &parameter.kind) {
             (ParameterKind::Continuous { .. }, ParameterKind::Continuous { .. })
             | (ParameterKind::Discrete { .. }, ParameterKind::Discrete { .. }) => true,
-            (
-                ParameterKind::Labeled { labels: parent, .. },
-                ParameterKind::Labeled { labels: child, .. },
-            ) => parent.iter().all(|label| child.contains(label)),
+            (ParameterKind::Labeled { labels: parent, .. }, ParameterKind::Labeled { labels: child, .. }) => {
+                parent.iter().all(|label| child.contains(label))
+            }
             _ => false,
         };
         if !compatible {
@@ -124,13 +109,11 @@ pub(in crate::event) fn apply(source: &EventInstance, child: &mut EventInstance)
             // only to its base value and must not smooth inheritance a second time.
             let value = source.local_parameter(index);
             match (&parent.kind, &parameter.kind) {
-                (
-                    ParameterKind::Labeled { labels: parent, .. },
-                    ParameterKind::Labeled { labels: child, .. },
-                ) => child
+                (ParameterKind::Labeled { labels: parent, .. }, ParameterKind::Labeled { labels: child, .. }) => child
                     .iter()
                     .position(|label| label == &parent[value as usize])
-                    .expect("validated inherited label") as f32,
+                    .expect("validated inherited label")
+                    as f32,
                 _ => normalize(&parameter.kind, value).expect("finite effective parent parameter"),
             }
         });

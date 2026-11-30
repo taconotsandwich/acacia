@@ -179,11 +179,7 @@ impl<T: TweenType> TweenTarget<T> {
         })
     }
 
-    pub fn field(
-        entity: Entity,
-        component: ComponentTypeId,
-        byte_offset: u32,
-    ) -> Result<Self, TweenError> {
+    pub fn field(entity: Entity, component: ComponentTypeId, byte_offset: u32) -> Result<Self, TweenError> {
         if entity.generation() == 0 {
             return Err(TweenError::MissingBinding);
         }
@@ -227,10 +223,7 @@ transform_targets!(f32; local_rotation_2d => LocalRotation2D, world_rotation_2d 
 transform_targets!(Quat; local_rotation_3d => LocalRotation3D, world_rotation_3d => WorldRotation3D);
 
 impl TweenTarget<f32> {
-    pub fn axis<T: TweenVector>(
-        target: TweenTarget<T>,
-        axis: TweenAxis,
-    ) -> Result<Self, TweenError> {
+    pub fn axis<T: TweenVector>(target: TweenTarget<T>, axis: TweenAxis) -> Result<Self, TweenError> {
         if axis as u8 >= T::DIMENSIONS {
             return Err(TweenError::TypeMismatch);
         }

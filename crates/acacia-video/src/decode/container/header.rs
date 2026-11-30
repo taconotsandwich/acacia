@@ -8,10 +8,7 @@ const TAGS: u64 = 0x1254_c367;
 const CLUSTER: u64 = 0x1f43_b675;
 const MAX_ELEMENT_HEADER_BYTES: usize = 12;
 
-pub(super) fn validate(
-    source: &dyn VideoSource,
-    interrupt: &InterruptFlag,
-) -> Result<(), VideoError> {
+pub(super) fn validate(source: &dyn VideoSource, interrupt: &InterruptFlag) -> Result<(), VideoError> {
     let source_size = source.size();
     let mut magic = [0; 4];
     let count = source
@@ -116,14 +113,11 @@ fn read_element(
         return Err(VideoError::Interrupted);
     }
     let available = parent_end.saturating_sub(offset);
-    let wanted = usize::try_from(available.min(MAX_ELEMENT_HEADER_BYTES as u64))
-        .unwrap_or(MAX_ELEMENT_HEADER_BYTES);
+    let wanted = usize::try_from(available.min(MAX_ELEMENT_HEADER_BYTES as u64)).unwrap_or(MAX_ELEMENT_HEADER_BYTES);
     let mut bytes = [0; MAX_ELEMENT_HEADER_BYTES];
     let count = source
         .read_at(offset, &mut bytes[..wanted])
-        .map_err(|error| {
-            VideoError::Source(format!("read WebM header at byte {offset}: {error}"))
-        })?;
+        .map_err(|error| VideoError::Source(format!("read WebM header at byte {offset}: {error}")))?;
     if count > wanted {
         return Err(malformed(format!(
             "WebM source returned {count} bytes into a {wanted}-byte header buffer"
@@ -150,12 +144,7 @@ fn read_element(
                 .ok_or_else(|| malformed("WebM element size overflow"))
         })
         .transpose()?;
-    Ok(Some(Element {
-        id,
-        content,
-        size,
-        end,
-    }))
+    Ok(Some(Element { id, content, size, end }))
 }
 
 fn required_end(element: Element, parent_end: u64, what: &str) -> Result<u64, VideoError> {

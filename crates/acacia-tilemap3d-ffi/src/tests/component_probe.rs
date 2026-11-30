@@ -3,8 +3,7 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 use acacia_scripting_ffi::ffi::component_probe::{
-    acacia_component_exists, acacia_component_first, acacia_component_get_enabled,
-    acacia_component_set_enabled,
+    acacia_component_exists, acacia_component_first, acacia_component_get_enabled, acacia_component_set_enabled,
 };
 
 const COMPONENT_CATEGORY: u32 = 0;
@@ -21,10 +20,7 @@ fn component_first(entity: FfiEntity, category: u32, output: &mut u32) -> Status
 }
 
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test checks the enable bit the FFI sets"
-)]
+#[expect(clippy::disallowed_methods, reason = "the test checks the enable bit the FFI sets")]
 fn tilemap3d_is_a_listed_enableable_managed_kind() {
     use acacia_tilemap::tilemap3d::Tilemap3D;
     const TILEMAP_3D_KIND: u32 = 82;
@@ -34,10 +30,7 @@ fn tilemap3d_is_a_listed_enableable_managed_kind() {
     let entity = world.spawn();
     world.add_component(entity, Tilemap3D::new());
     enter_world(&mut world, |scope| {
-        assert_eq!(
-            acacia_component_exists(entity.into(), TILEMAP_3D_KIND),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_component_exists(entity.into(), TILEMAP_3D_KIND), StatusCode::Ok);
         let mut first = u32::MAX;
         assert_eq!(
             component_first(entity.into(), COMPONENT_CATEGORY, &mut first),
@@ -53,10 +46,7 @@ fn tilemap3d_is_a_listed_enableable_managed_kind() {
                 StatusCode::Ok
             );
             let mut output = FfiBool::from(!enabled);
-            assert_eq!(
-                get_enabled(entity.into(), TILEMAP_3D_KIND, &mut output),
-                StatusCode::Ok
-            );
+            assert_eq!(get_enabled(entity.into(), TILEMAP_3D_KIND, &mut output), StatusCode::Ok);
             assert_eq!(bool::from(output), enabled);
             scope.with_mut(|world| {
                 assert_eq!(world.is_component_enabled::<Tilemap3D>(entity), enabled);

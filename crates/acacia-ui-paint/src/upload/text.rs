@@ -3,11 +3,7 @@ use super::*;
 /// Apply a line's one vertical correction after layout, canvas offsets,
 /// transforms and the attachment scale are all known. Cached geometry stays
 /// logical, so moving a window or canvas cannot reuse an old correction.
-pub(super) fn resolve_text_instances_into(
-    world: &World,
-    draw_list: &UiDrawList,
-    scratch: &mut UiGpuUploadScratch,
-) {
+pub(super) fn resolve_text_instances_into(world: &World, draw_list: &UiDrawList, scratch: &mut UiGpuUploadScratch) {
     scratch.resolved_text_instances.clear();
     scratch
         .resolved_text_instances
@@ -29,11 +25,7 @@ pub(super) fn resolve_text_instances_into(
         }) {
             continue;
         }
-        let grid = scratch
-            .pixel_grids
-            .get(index)
-            .copied()
-            .unwrap_or(UiPixelGrid::CANVAS);
+        let grid = scratch.pixel_grids.get(index).copied().unwrap_or(UiPixelGrid::CANVAS);
         let Some(grid) = grid
             .through(batch.transform)
             .and_then(crate::pixel_grid::uniform_pixel_grid)

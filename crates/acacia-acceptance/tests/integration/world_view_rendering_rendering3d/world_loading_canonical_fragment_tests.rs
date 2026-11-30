@@ -42,16 +42,8 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
         "fixture meshes must be distinguishable by vertex count"
     );
     for (id, bytes, type_name) in [
-        (
-            crate_mesh_id,
-            encode_mesh(&cube).unwrap(),
-            "acacia.mesh.mesh",
-        ),
-        (
-            knob_mesh_id,
-            encode_mesh(&sphere).unwrap(),
-            "acacia.mesh.mesh",
-        ),
+        (crate_mesh_id, encode_mesh(&cube).unwrap(), "acacia.mesh.mesh"),
+        (knob_mesh_id, encode_mesh(&sphere).unwrap(), "acacia.mesh.mesh"),
         (
             crate_material_id,
             compiled_unlit_material([1.0, 1.0, 1.0, 1.0]),
@@ -113,10 +105,7 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
             format_version: 1,
             settings: NodeSettings::default(),
         },
-        nodes: vec![
-            node_3d(0x1, "Root", None, acacia_binary::Table::new()),
-            instance,
-        ],
+        nodes: vec![node_3d(0x1, "Root", None, acacia_binary::Table::new()), instance],
     };
     renderer
         .reload_world(&world)
@@ -139,20 +128,8 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
         .get_resource::<MaterialStore>()
         .expect("viewport world has a MaterialStore");
     for (name, source_id, mesh_id, mesh, material_id) in [
-        (
-            "Crate",
-            CRATE_SOURCE_ID,
-            crate_mesh_id,
-            &cube,
-            crate_material_id,
-        ),
-        (
-            "Knob",
-            KNOB_SOURCE_ID,
-            knob_mesh_id,
-            &sphere,
-            knob_material_id,
-        ),
+        ("Crate", CRATE_SOURCE_ID, crate_mesh_id, &cube, crate_material_id),
+        ("Knob", KNOB_SOURCE_ID, knob_mesh_id, &sphere, knob_material_id),
     ] {
         let entity = entity_for(&renderer, source_id);
         let filter = renderer

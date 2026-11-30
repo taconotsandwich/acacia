@@ -16,10 +16,7 @@ fn event_entries_play_in_order_after_the_clips() {
     );
     h.tick();
     let output = play(&mut h, 64, 32_000);
-    assert_eq!(
-        order(&output),
-        [gain(A), gain(B), gain(C), gain(A), gain(B), gain(C)]
-    );
+    assert_eq!(order(&output), [gain(A), gain(B), gain(C), gain(A), gain(B), gain(C)]);
     spans(&output, &[(0, 4_800, A), (4_800, 9_600, B)]);
     assert_eq!(h.events.state(id), EventState::Stopped);
 }
@@ -29,10 +26,7 @@ fn a_clip_crossfades_into_an_event_entry() {
     let mut h = Harness::new(256);
     tone(&mut h, "a", 9_600, A);
     short_leaf(&mut h, "x", 9_600, B);
-    let id = begin(
-        &mut h,
-        sequence(SequenceMode::Continuous, &["a"], &["x"], 1, overlap()),
-    );
+    let id = begin(&mut h, sequence(SequenceMode::Continuous, &["a"], &["x"], 1, overlap()));
     h.tick();
     let output = play(&mut h, 64, 17_000);
     spans(&output, &[(0, 7_200, A), (9_600, 16_800, B)]);
@@ -46,10 +40,7 @@ fn a_clip_crossfades_into_an_event_entry() {
 fn a_stop_reaches_an_event_entry() {
     let mut h = Harness::new(256);
     leaf(&mut h, "x", B);
-    let id = begin(
-        &mut h,
-        sequence(SequenceMode::Continuous, &[], &["x"], 1, Fade::NONE),
-    );
+    let id = begin(&mut h, sequence(SequenceMode::Continuous, &[], &["x"], 1, Fade::NONE));
     h.tick();
     level(&h.render(64), B);
     h.tick();
@@ -119,9 +110,6 @@ fn random_over_a_continuous_sequence_over_a_blend_renders_in_order() {
     let id = begin(&mut h, root);
     h.tick();
     let output = play(&mut h, 64, 10_000);
-    spans(
-        &output,
-        &[(0, 4_800, A), (4_800, 9_600, B + C), (9_700, 10_000, 0.0)],
-    );
+    spans(&output, &[(0, 4_800, A), (4_800, 9_600, B + C), (9_700, 10_000, 0.0)]);
     assert_eq!(h.events.state(id), EventState::Stopped);
 }

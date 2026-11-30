@@ -10,8 +10,7 @@ use acacia_ecs::system::param::{Res, ResMut};
 use hashbrown::HashMap;
 
 use crate::area::{
-    AREA_JUMP, AREA_NOT_WALKABLE, AREA_WALKABLE, COST_JUMP, COST_NOT_WALKABLE, COST_WALKABLE,
-    MAX_AREAS,
+    AREA_JUMP, AREA_NOT_WALKABLE, AREA_WALKABLE, COST_JUMP, COST_NOT_WALKABLE, COST_WALKABLE, MAX_AREAS,
 };
 use crate::config::NavigationConfig;
 
@@ -113,10 +112,7 @@ impl NavAreaCosts {
     /// One area's cost for one agent type, or `0.0` for an index from
     /// [`MAX_AREAS`] up.
     pub fn get(&self, agent_type_id: u32, area: u8) -> f32 {
-        self.costs(agent_type_id)
-            .get(usize::from(area))
-            .copied()
-            .unwrap_or(0.0)
+        self.costs(agent_type_id).get(usize::from(area)).copied().unwrap_or(0.0)
     }
 
     /// Every area's cost for one agent type.
@@ -133,10 +129,7 @@ impl NavAreaCosts {
 /// Apply the `[navigation].areas` settings to [`NavAreaCosts`] when they
 /// change. Runs in `Phase::EarlyUpdate` under
 /// [`crate::runtime::NAV_CONFIG_INIT_SET`].
-pub fn apply_config_area_costs_system(
-    config: Res<NavigationConfig>,
-    mut costs: ResMut<NavAreaCosts>,
-) {
+pub fn apply_config_area_costs_system(config: Res<NavigationConfig>, mut costs: ResMut<NavAreaCosts>) {
     costs.apply_config(&config);
 }
 

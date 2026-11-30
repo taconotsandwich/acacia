@@ -45,9 +45,7 @@ fn the_scrim_cancels_the_panel_keeps_and_enter_creates() {
     let source = name_source(&app, entity);
     submit_field(&mut app, entity, source);
     let platform = app.world.resource::<EditorPlatform>();
-    assert!(
-        matches!(platform.requests.as_slice(), [PlatformRequest::CreateProject(draft)] if draft.name == "entered")
-    );
+    assert!(matches!(platform.requests.as_slice(), [PlatformRequest::CreateProject(draft)] if draft.name == "entered"));
     drop(platform);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -64,11 +62,7 @@ fn the_error_row_shows_only_with_an_error() {
     let error = |app: &App| {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::presentation_visible(
-            document,
-            document.element_handle("new-project-error").unwrap(),
-        )
-        .unwrap()
+        acacia_ui_mount::presentation_visible(document, document.element_handle("new-project-error").unwrap()).unwrap()
     };
     let height = |app: &App| {
         asset_browser::rect(app, entity, "new-project-dialog", None)
@@ -86,13 +80,7 @@ fn the_error_row_shows_only_with_an_error() {
         height(&app)
     );
     type_name(&mut app, entity, "a");
-    assert!(
-        app.world
-            .resource::<EditorPlatform>()
-            .new_project
-            .error
-            .is_empty()
-    );
+    assert!(app.world.resource::<EditorPlatform>().new_project.error.is_empty());
     assert!(!error(&app));
     assert_eq!(height(&app), fresh);
     app.shutdown().unwrap();
@@ -102,14 +90,8 @@ fn the_error_row_shows_only_with_an_error() {
 #[test]
 fn new_project_cancel_discards_the_form_without_changing_the_document() {
     let (mut app, thread, entity) = fixture();
-    thread
-        .handle()
-        .command(|session| session.new_world(None))
-        .unwrap();
-    thread
-        .handle()
-        .command(|session| session.create_node())
-        .unwrap();
+    thread.handle().command(|session| session.new_world(None)).unwrap();
+    thread.handle().command(|session| session.create_node()).unwrap();
     run_until_idle(&mut app);
     let before = thread.handle().read().snapshot;
     begin(&mut app, entity);
@@ -132,13 +114,7 @@ fn new_project_cancel_discards_the_form_without_changing_the_document() {
     drop(platform);
     assert_eq!(thread.handle().read().snapshot.nodes, before.nodes);
     begin(&mut app, entity);
-    assert!(
-        app.world
-            .resource::<EditorPlatform>()
-            .new_project
-            .name
-            .is_empty()
-    );
+    assert!(app.world.resource::<EditorPlatform>().new_project.name.is_empty());
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

@@ -1,6 +1,4 @@
-use crate::device::{
-    FFI_ERROR_BOOL, acacia_audio_get_diagnostics, acacia_audio_get_web_autoplay_resumed,
-};
+use crate::device::{FFI_ERROR_BOOL, acacia_audio_get_diagnostics, acacia_audio_get_web_autoplay_resumed};
 use crate::ffi_types::FfiAudioDiagnostics;
 use acacia_audio_clock::DspClock;
 use acacia_audio_device::AudioState;
@@ -51,8 +49,7 @@ const SENTINEL: FfiAudioDiagnostics = FfiAudioDiagnostics {
 fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() {
     let config = AudioConfig::default();
     let (sender, _receiver) = acacia_audio_clock::transport::runtime_channel(1);
-    let (_reclaim_sender, reclaims) =
-        reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let (_reclaim_sender, reclaims) = reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
     let control = AudioRuntimeControl::new(Default::default());
     let diagnostics = AudioDiagnostics::default();
     let state = AudioState::from_runtime(
@@ -95,10 +92,7 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
         diagnostics.record_stream_underrun(underrun);
         diagnostics.record_reclaim_overflow();
         let mut out = SENTINEL;
-        assert_eq!(
-            acacia_audio_get_diagnostics(Out::from(&mut out)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_get_diagnostics(Out::from(&mut out)), StatusCode::Ok);
         assert_eq!(out.voices_rejected, 1);
         assert_eq!(out.scheduled_rejected, 1);
         assert_eq!(out.commands_dropped, 1);
@@ -129,10 +123,7 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
 #[test]
 fn unavailable_status_and_invalid_storage_report_failure_without_writing() {
     assert_eq!(acacia_audio_get_web_autoplay_resumed(), FFI_ERROR_BOOL);
-    assert_eq!(
-        acacia_audio_get_diagnostics(Out::null()),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_audio_get_diagnostics(Out::null()), StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "out: null pointer");
     let mut storage = SENTINEL;
     assert_eq!(

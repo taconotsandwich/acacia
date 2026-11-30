@@ -1,13 +1,12 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupHandle, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindGroupLayoutHandle, BindingResource, BindingType, BufferBinding,
-    BufferBindingType, BufferHandle, GraphicsFeatures, RhiError, RhiResult, ShaderStages,
+    BindGroupDescriptor, BindGroupEntry, BindGroupHandle, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindGroupLayoutHandle, BindingResource, BindingType, BufferBinding, BufferBindingType, BufferHandle,
+    GraphicsFeatures, RhiError, RhiResult, ShaderStages,
     validation::{
         BoundBufferSizes, DynamicBinding, ensure_unique_bindings, validate_bind_group_layout,
-        validate_bind_group_shape, validate_buffer_binding, validate_sampler_binding,
-        validate_texture_binding,
+        validate_bind_group_shape, validate_buffer_binding, validate_sampler_binding, validate_texture_binding,
     },
 };
 use ash::vk;
@@ -45,11 +44,7 @@ enum RetainedResource {
 impl Drop for NativeBindGroupLayout {
     fn drop(&mut self) {
         // SAFETY: this wrapper uniquely owns the layout and retains its logical device.
-        unsafe {
-            self.owner
-                .raw()
-                .destroy_descriptor_set_layout(self.value, None)
-        };
+        unsafe { self.owner.raw().destroy_descriptor_set_layout(self.value, None) };
     }
 }
 
@@ -91,39 +86,24 @@ impl VulkanDevice {
                 }
             })
             .collect::<Vec<_>>();
-        let mut flags_info =
-            vk::DescriptorSetLayoutBindingFlagsCreateInfo::default().binding_flags(&binding_flags);
+        let mut flags_info = vk::DescriptorSetLayoutBindingFlagsCreateInfo::default().binding_flags(&binding_flags);
         let mut create_info = vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings);
         if binding_flags.iter().any(|flags| !flags.is_empty()) {
             create_info = create_info.push_next(&mut flags_info);
         }
         // SAFETY: all borrowed arrays outlive this synchronous call and every binding passed shared
         // validation against the enabled device capabilities.
-        let value = unsafe {
-            self.owner
-                .raw()
-                .create_descriptor_set_layout(&create_info, None)
-        }
-        .map_err(|error| {
-            resource_error("failed to create a Vulkan descriptor set layout", error)
-        })?;
-        Ok(
-            lock(&self.bind_group_layouts).insert(NativeBindGroupLayout {
-                value,
-                descriptor: Arc::new(descriptor.clone()),
-                owner: Arc::clone(&self.owner),
-            }),
-        )
+        let value = unsafe { self.owner.raw().create_descriptor_set_layout(&create_info, None) }
+            .map_err(|error| resource_error("failed to create a Vulkan descriptor set layout", error))?;
+        Ok(lock(&self.bind_group_layouts).insert(NativeBindGroupLayout {
+            value,
+            descriptor: Arc::new(descriptor.clone()),
+            owner: Arc::clone(&self.owner),
+        }))
     }
 
-    pub(super) fn create_bind_group_impl(
-        &self,
-        descriptor: &BindGroupDescriptor,
-    ) -> RhiResult<BindGroupHandle> {
-        ensure_unique_bindings(
-            descriptor.entries.iter().map(|entry| entry.binding),
-            "bind group",
-        )?;
+    pub(super) fn create_bind_group_impl(&self, descriptor: &BindGroupDescriptor) -> RhiResult<BindGroupHandle> {
+        ensure_unique_bindings(descriptor.entries.iter().map(|entry| entry.binding), "bind group")?;
         let (layout_value, layout_descriptor) = {
             let layouts = lock(&self.bind_group_layouts);
             let layout = layouts.get(descriptor.layout)?;
@@ -159,10 +139,7 @@ impl VulkanDevice {
             Err(error) => {
                 // SAFETY: no descriptor set was returned, and this function still owns the pool.
                 unsafe { self.owner.raw().destroy_descriptor_pool(pool, None) };
-                return Err(resource_error(
-                    "failed to allocate a Vulkan descriptor set",
-                    error,
-                ));
+                return Err(resource_error("failed to allocate a Vulkan descriptor set", error));
             }
         };
         let writes = prepared
@@ -195,10 +172,7 @@ impl VulkanDevice {
             })
             .collect::<Vec<_>>();
         buffer_sizes.sort_unstable_by_key(|binding| binding.binding);
-        let resources = prepared
-            .into_iter()
-            .flat_map(|entry| entry.resources)
-            .collect();
+        let resources = prepared.into_iter().flat_map(|entry| entry.resources).collect();
         Ok(lock(&self.bind_groups).insert(Arc::new(NativeBindGroup {
             value,
             layout: descriptor.layout,
@@ -212,30 +186,14 @@ impl VulkanDevice {
         })))
     }
 
-    fn prepare_binding(
-        &self,
-        entry: &BindGroupEntry,
-        expected: &BindGroupLayoutEntry,
-    ) -> RhiResult<PreparedBinding> {
+    fn prepare_binding(&self, entry: &BindGroupEntry, expected: &BindGroupLayoutEntry) -> RhiResult<PreparedBinding> {
         match &entry.resource {
-            BindingResource::Buffer(binding) => {
-                self.prepare_buffers(entry.binding, expected, &[*binding])
-            }
-            BindingResource::BufferArray(bindings) => {
-                self.prepare_buffers(entry.binding, expected, bindings)
-            }
-            BindingResource::Sampler(handle) => {
-                self.prepare_samplers(entry.binding, expected, &[*handle])
-            }
-            BindingResource::SamplerArray(handles) => {
-                self.prepare_samplers(entry.binding, expected, handles)
-            }
-            BindingResource::TextureView(handle) => {
-                self.prepare_texture_views(entry.binding, expected, &[*handle])
-            }
-            BindingResource::TextureViewArray(handles) => {
-                self.prepare_texture_views(entry.binding, expected, handles)
-            }
+            BindingResource::Buffer(binding) => self.prepare_buffers(entry.binding, expected, &[*binding]),
+            BindingResource::BufferArray(bindings) => self.prepare_buffers(entry.binding, expected, bindings),
+            BindingResource::Sampler(handle) => self.prepare_samplers(entry.binding, expected, &[*handle]),
+            BindingResource::SamplerArray(handles) => self.prepare_samplers(entry.binding, expected, handles),
+            BindingResource::TextureView(handle) => self.prepare_texture_views(entry.binding, expected, &[*handle]),
+            BindingResource::TextureViewArray(handles) => self.prepare_texture_views(entry.binding, expected, handles),
         }
     }
 
@@ -293,18 +251,12 @@ impl VulkanDevice {
                 unreachable!("the pattern above established a buffer binding")
             };
             let alignment = match ty {
-                BufferBindingType::Uniform => u64::from(
-                    self.adapter()
-                        .capabilities
-                        .limits
-                        .min_uniform_buffer_offset_alignment,
-                ),
-                BufferBindingType::Storage { .. } => u64::from(
-                    self.adapter()
-                        .capabilities
-                        .limits
-                        .min_storage_buffer_offset_alignment,
-                ),
+                BufferBindingType::Uniform => {
+                    u64::from(self.adapter().capabilities.limits.min_uniform_buffer_offset_alignment)
+                }
+                BufferBindingType::Storage { .. } => {
+                    u64::from(self.adapter().capabilities.limits.min_storage_buffer_offset_alignment)
+                }
             };
             let binding = bindings[0];
             let buffer_size = {
@@ -437,9 +389,7 @@ impl PreparedBinding {
     }
 }
 
-fn descriptor_pool_sizes(
-    entries: &[BindGroupLayoutEntry],
-) -> RhiResult<Vec<vk::DescriptorPoolSize>> {
+fn descriptor_pool_sizes(entries: &[BindGroupLayoutEntry]) -> RhiResult<Vec<vk::DescriptorPoolSize>> {
     let mut sizes = Vec::<vk::DescriptorPoolSize>::new();
     for entry in entries {
         let ty = descriptor_type(entry.ty);

@@ -107,15 +107,11 @@ fn impl_methods_use_the_containing_type_name() {
 
 #[test]
 fn generated_bindgen_trees_are_exempt_but_authored_neighbours_are_not() {
-    assert!(is_exempt(Path::new(
-        "bindings/output/managed_component_enablement.rs"
-    )));
+    assert!(is_exempt(Path::new("bindings/output/managed_component_enablement.rs")));
     assert!(is_exempt(Path::new(
         "crates/acacia-scripting-core/src/generated/layout_assertions.rs"
     )));
-    assert!(!is_exempt(Path::new(
-        "crates/acacia-bindgen/src/emit_rust.rs"
-    )));
+    assert!(!is_exempt(Path::new("crates/acacia-bindgen/src/emit_rust.rs")));
     assert!(!is_exempt(Path::new("crates/acacia-video/src/lib.rs")));
     assert!(!is_exempt(Path::new("bindings/api/foo.rs")));
 }
@@ -127,10 +123,7 @@ fn non_listed_function_at_the_ceiling_passes() {
 
 #[test]
 fn non_listed_function_over_the_ceiling_fails() {
-    assert_eq!(
-        verdict_for(None, COMPLEXITY_CEILING + 1),
-        Verdict::OverCeiling
-    );
+    assert_eq!(verdict_for(None, COMPLEXITY_CEILING + 1), Verdict::OverCeiling);
 }
 
 #[test]
@@ -141,22 +134,13 @@ fn legacy_function_at_its_recorded_complexity_passes() {
 #[test]
 fn legacy_function_drift_in_either_direction_fails() {
     let recorded = LEGACY_OVER_CEILING[0].2;
-    assert_eq!(
-        verdict_for(Some(0), recorded + 1),
-        Verdict::LegacyDrifted { recorded }
-    );
-    assert_eq!(
-        verdict_for(Some(0), recorded - 1),
-        Verdict::LegacyDrifted { recorded }
-    );
+    assert_eq!(verdict_for(Some(0), recorded + 1), Verdict::LegacyDrifted { recorded });
+    assert_eq!(verdict_for(Some(0), recorded - 1), Verdict::LegacyDrifted { recorded });
 }
 
 #[test]
 fn legacy_function_within_the_ceiling_demands_entry_removal() {
-    assert_eq!(
-        verdict_for(Some(0), COMPLEXITY_CEILING),
-        Verdict::LegacyConforms
-    );
+    assert_eq!(verdict_for(Some(0), COMPLEXITY_CEILING), Verdict::LegacyConforms);
 }
 
 #[test]

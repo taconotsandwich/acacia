@@ -22,9 +22,6 @@ fn bindless_requires_every_platform_descriptor_feature() {
             5 => indexing.shader_storage_buffer_array_non_uniform_indexing = 0,
             _ => unreachable!(),
         }
-        assert!(
-            !bindless_support(&core, &indexing),
-            "missing platform feature {field}"
-        );
+        assert!(!bindless_support(&core, &indexing), "missing platform feature {field}");
     }
 }

@@ -57,14 +57,8 @@ fn view_depth_to_ndc_supports_each_camera_projection() {
     ] {
         let ndc_near = view_depth_to_ndc(near, projection);
         let ndc_far = view_depth_to_ndc(far, projection);
-        assert!(
-            (ndc_near - 0.0).abs() < 1e-5,
-            "near NDC should be ~0: {ndc_near}"
-        );
-        assert!(
-            (ndc_far - 1.0).abs() < 1e-5,
-            "far NDC should be ~1: {ndc_far}"
-        );
+        assert!((ndc_near - 0.0).abs() < 1e-5, "near NDC should be ~0: {ndc_near}");
+        assert!((ndc_far - 1.0).abs() < 1e-5, "far NDC should be ~1: {ndc_far}");
     }
 }
 
@@ -131,9 +125,7 @@ fn the_frame_draws_local_shadow_layers_and_outputs_only_import_them() {
     assert_eq!(frame.pass_count(), 7);
     assert!(frame.has_resource("shadow_point_cubes"));
     assert!(frame.has_resource("shadow_spot_array"));
-    frame
-        .compile()
-        .expect("imported local maps form a valid frame graph");
+    frame.compile().expect("imported local maps form a valid frame graph");
     for _ in 0..2 {
         let mut output = RenderGraph::new(64, 64);
         ShadowFeature.build(&mut output, &world);

@@ -1,6 +1,5 @@
 use crate::managed_editor::{
-    CommandDeclaration, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations,
-    MenuItemDeclaration,
+    CommandDeclaration, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations, MenuItemDeclaration,
 };
 
 fn loaded(id: &str, provider: ExtensionProvider) -> LoadedEditorDeclarations {
@@ -26,25 +25,14 @@ fn loaded(id: &str, provider: ExtensionProvider) -> LoadedEditorDeclarations {
 #[test]
 fn rust_metadata_never_reaches_the_managed_command_executor() {
     crate::initialize_editor_registry();
-    let services = crate::editor_services::fixture::services_for_session(
-        acacia_editor::session::EditorSession::new(),
-    );
+    let services = crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::new());
     services
         .install_extensions(loaded("rust.command", ExtensionProvider::Rust))
         .unwrap();
-    let error = services
-        .execute_extension_command("rust.command")
-        .unwrap_err();
-    assert!(
-        error.contains("no executable Rust command handler"),
-        "{error}"
-    );
-    let snapshot =
-        crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(&services);
-    assert_eq!(
-        snapshot.menus[0].unavailable.as_deref(),
-        Some(error.as_str())
-    );
+    let error = services.execute_extension_command("rust.command").unwrap_err();
+    assert!(error.contains("no executable Rust command handler"), "{error}");
+    let snapshot = crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(&services);
+    assert_eq!(snapshot.menus[0].unavailable.as_deref(), Some(error.as_str()));
     assert!(
         services
             .execute_extension_command("missing")
@@ -56,9 +44,7 @@ fn rust_metadata_never_reaches_the_managed_command_executor() {
 #[test]
 fn replacement_removes_previous_routes_and_conflicting_ids_are_rejected() {
     crate::initialize_editor_registry();
-    let services = crate::editor_services::fixture::services_for_session(
-        acacia_editor::session::EditorSession::new(),
-    );
+    let services = crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::new());
     services
         .install_extensions(loaded("shared", ExtensionProvider::CoreClr))
         .unwrap();
@@ -107,9 +93,7 @@ fn an_asset_opens_in_the_lowest_ordered_window_declaring_its_data_type_and_exten
             order,
         }],
     };
-    let services = crate::editor_services::fixture::services_for_session(
-        acacia_editor::session::EditorSession::new(),
-    );
+    let services = crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::new());
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
             ManagedEditorDeclarations {
@@ -125,12 +109,7 @@ fn an_asset_opens_in_the_lowest_ordered_window_declaring_its_data_type_and_exten
             ExtensionProvider::Rust,
         ))
         .unwrap();
-    let asset = AssetEntry::new(
-        "id",
-        "palette.acaciadata",
-        "data",
-        "assets/palette.acaciadata",
-    );
+    let asset = AssetEntry::new("id", "palette.acaciadata", "data", "assets/palette.acaciadata");
     assert_eq!(services.window_opening_asset(&asset), None);
     assert_eq!(
         services
@@ -144,9 +123,7 @@ fn an_asset_opens_in_the_lowest_ordered_window_declaring_its_data_type_and_exten
 fn unavailable_windows_report_once_per_mount_and_retry_after_reopening() {
     crate::initialize_editor_registry();
     use crate::managed_editor::EditorWindowDeclaration;
-    let services = crate::editor_services::fixture::services_for_session(
-        acacia_editor::session::EditorSession::new(),
-    );
+    let services = crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::new());
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
             ManagedEditorDeclarations {
@@ -163,10 +140,7 @@ fn unavailable_windows_report_once_per_mount_and_retry_after_reopening() {
             ExtensionProvider::Rust,
         ))
         .unwrap();
-    services
-        .dock()
-        .borrow_mut()
-        .open_or_select_panel("rust.window");
+    services.dock().borrow_mut().open_or_select_panel("rust.window");
     let count = || services.session().borrow().snapshot().console_entries.len();
     let before = count();
     services.sync_extension_windows();
@@ -184,10 +158,7 @@ fn unavailable_windows_report_once_per_mount_and_retry_after_reopening() {
     assert_eq!(count(), before + 1);
     services.dock().borrow_mut().toggle_panel("rust.window");
     services.sync_extension_windows();
-    services
-        .dock()
-        .borrow_mut()
-        .open_or_select_panel("rust.window");
+    services.dock().borrow_mut().open_or_select_panel("rust.window");
     services.sync_extension_windows();
     assert_eq!(count(), before + 2);
     services
@@ -201,9 +172,7 @@ fn unavailable_windows_report_once_per_mount_and_retry_after_reopening() {
 fn reloading_the_extension_code_closes_a_scope_left_open() {
     crate::initialize_editor_registry();
     use acacia_editor_protocol::{EditorHostRequest, routes::api};
-    let services = crate::editor_services::fixture::services_for_session(
-        acacia_editor::session::EditorSession::new(),
-    );
+    let services = crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::new());
     let dispatch = |request: EditorHostRequest| {
         services.dispatch(
             &acacia_editor::host::EditorHost::new(),
@@ -249,14 +218,10 @@ fn reloading_the_extension_code_closes_a_scope_left_open() {
 fn code_reload_waits_until_the_build_finished_event_reaches_its_session() {
     crate::initialize_editor_registry();
     use crate::builds::{BuildUpdate, PlayerBuild, PlayerBuildReport, PlayerBuildResult};
-    use crate::managed_editor::tests::declaration_differential::{
-        MANAGED_TEST_LOCK, managed_editor_dir,
-    };
+    use crate::managed_editor::tests::declaration_differential::{MANAGED_TEST_LOCK, managed_editor_dir};
     use crate::test_support::editor_events::Recorder;
 
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     managed_editor_dir();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -266,18 +231,14 @@ fn code_reload_waits_until_the_build_finished_event_reaches_its_session() {
     .unwrap();
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("Reload", project.path().display().to_string(), "Loaded");
-    let services = crate::editor_services::fixture::services_for_session(
-        acacia_editor::session::EditorSession::from_state(state),
-    );
+    let services =
+        crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::from_state(state));
     services.initialize_extensions(true).unwrap();
     let code = Recorder::new(services.session());
     services
         .editor_events
         .connect(code.clone(), &services.session().borrow());
-    let build = PlayerBuild::new(
-        acacia_engine_packages::platform_build_target("web").unwrap(),
-        "dev",
-    );
+    let build = PlayerBuild::new(acacia_engine_packages::platform_build_target("web").unwrap(), "dev");
     services.editor_events.build_started(build.clone());
     services.deliver_editor_events();
 
@@ -304,10 +265,7 @@ fn code_reload_waits_until_the_build_finished_event_reaches_its_session() {
 
     let mut update = BuildUpdate::default();
     update.complete_extensions(&services);
-    assert!(
-        update.declarations.is_some(),
-        "the deferred reload runs once"
-    );
+    assert!(update.declarations.is_some(), "the deferred reload runs once");
     let mut next = BuildUpdate::default();
     next.complete_extensions(&services);
     assert!(next.declarations.is_none());

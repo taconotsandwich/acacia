@@ -12,20 +12,10 @@ fn square(left: f32, top: f32, right: f32, bottom: f32) -> Vec<Point> {
 
 /// The box `[left, top, right, bottom]` the solid inside of a fill spans.
 fn inside_bounds(vertices: &[UiPathVertex]) -> [f32; 4] {
-    let mut bounds = [
-        f32::INFINITY,
-        f32::INFINITY,
-        f32::NEG_INFINITY,
-        f32::NEG_INFINITY,
-    ];
+    let mut bounds = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
     for vertex in vertices.iter().filter(|vertex| vertex.radius > 0.0) {
         let [x, y] = vertex.position;
-        bounds = [
-            bounds[0].min(x),
-            bounds[1].min(y),
-            bounds[2].max(x),
-            bounds[3].max(y),
-        ];
+        bounds = [bounds[0].min(x), bounds[1].min(y), bounds[2].max(x), bounds[3].max(y)];
     }
     bounds
 }
@@ -33,10 +23,7 @@ fn inside_bounds(vertices: &[UiPathVertex]) -> [f32; 4] {
 #[test]
 fn a_contour_inside_the_box_is_kept_whole() {
     let contour = square(2.0, 2.0, 8.0, 8.0);
-    assert_eq!(
-        clip_contour(contour.clone(), [0.0, 0.0, 10.0, 10.0]),
-        Some(contour)
-    );
+    assert_eq!(clip_contour(contour.clone(), [0.0, 0.0, 10.0, 10.0]), Some(contour));
 }
 
 #[test]
@@ -103,10 +90,7 @@ fn an_even_odd_hole_survives_the_cut() {
     // No solid triangle reaches into the hole's cut half.
     let covers_hole = solid.as_chunks::<3>().0.iter().any(|triangle| {
         let centroid = triangle.iter().fold([0.0f32; 2], |sum, vertex| {
-            [
-                sum[0] + vertex.position[0] / 3.0,
-                sum[1] + vertex.position[1] / 3.0,
-            ]
+            [sum[0] + vertex.position[0] / 3.0, sum[1] + vertex.position[1] / 3.0]
         });
         (3.0..5.0).contains(&centroid[0]) && (3.0..7.0).contains(&centroid[1])
     });

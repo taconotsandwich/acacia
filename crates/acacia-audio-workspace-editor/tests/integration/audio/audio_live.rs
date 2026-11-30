@@ -6,9 +6,7 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use acacia_audio::{
-    AudioLiveContext, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState,
-};
+use acacia_audio::{AudioLiveContext, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState};
 use acacia_audio_session_editor::live::endpoint_path;
 
 use super::audio_documents::{AUDIO_WINDOW, Documents};
@@ -96,18 +94,12 @@ fn settle_line(editor: &mut Documents, game: &RefCell<Game>, part: &str) {
 fn the_hub_follows_the_game_across_play_and_stop() {
     let _turn = managed_session_turn();
     let mut editor = editor();
-    editor.settle("the line is shown", |editor| {
-        editor.shown(LINE).contains("Not playing")
-    });
+    editor.settle("the line is shown", |editor| editor.shown(LINE).contains("Not playing"));
 
     let game = RefCell::new(Game::start(editor.project.path(), TOKEN));
     editor.enter_play();
     settle_line(&mut editor, &game, "Live:");
-    assert!(
-        editor.shown(LINE).contains("0 voices"),
-        "{}",
-        editor.shown(LINE)
-    );
+    assert!(editor.shown(LINE).contains("0 voices"), "{}", editor.shown(LINE));
 
     // Stop closes the connection with no help from the game's side.
     editor.exit_play();

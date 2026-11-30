@@ -47,21 +47,20 @@ fn prepare_process_runtime(
             .render_resources()
             .expect("installed audio resources");
         let effective = &runtime.effective_config;
-        let graph =
-            match AudioMixer::reset_graph(effective, &resources, &runtime.runtime_control.memory) {
-                Ok(graph) => graph,
-                Err(error) => {
-                    let control = AudioRuntimeControl::new(runtime.runtime_control.memory.clone());
-                    let generation = control.begin_generation();
-                    return failed_output_handles(
-                        effective,
-                        control,
-                        generation,
-                        AudioDiagnostics::default(),
-                        error.to_string(),
-                    );
-                }
-            };
+        let graph = match AudioMixer::reset_graph(effective, &resources, &runtime.runtime_control.memory) {
+            Ok(graph) => graph,
+            Err(error) => {
+                let control = AudioRuntimeControl::new(runtime.runtime_control.memory.clone());
+                let generation = control.begin_generation();
+                return failed_output_handles(
+                    effective,
+                    control,
+                    generation,
+                    AudioDiagnostics::default(),
+                    error.to_string(),
+                );
+            }
+        };
         let (command_tx, command_rx) = runtime_channel(effective.command_queue_capacity);
         runtime.generation = runtime.runtime_control.begin_generation();
         runtime
@@ -81,16 +80,15 @@ fn prepare_process_runtime(
     let diagnostics = AudioDiagnostics::default();
     let mut effective_config = config.clone();
     let mut output_error = None;
-    let opened = match config.select_output(|selected| {
-        open_process_output(selected, &diagnostics, &runtime_control, None)
-    }) {
-        Ok((output, selected, error)) => {
-            effective_config = selected;
-            output_error = error;
-            Ok(output)
-        }
-        Err(error) => Err(error),
-    };
+    let opened =
+        match config.select_output(|selected| open_process_output(selected, &diagnostics, &runtime_control, None)) {
+            Ok((output, selected, error)) => {
+                effective_config = selected;
+                output_error = error;
+                Ok(output)
+            }
+            Err(error) => Err(error),
+        };
     match opened {
         Ok((stream, resources)) => {
             #[cfg(target_arch = "wasm32")]
@@ -126,13 +124,7 @@ fn prepare_process_runtime(
                 || err.clone(),
                 |requested| format!("{requested}; default output also failed: {err}"),
             );
-            failed_output_handles(
-                &effective_config,
-                runtime_control,
-                generation,
-                diagnostics,
-                error,
-            )
+            failed_output_handles(&effective_config, runtime_control, generation, diagnostics, error)
         }
     }
 }
@@ -166,12 +158,8 @@ fn open_process_output(
     runtime_control: &AudioRuntimeControl,
     clock: Option<Arc<DspClock>>,
 ) -> Result<(OutputLifetime, acacia_audio_io::output::OutputResources), String> {
-    let (stream, resources) = acacia_audio_io::output::open_output(
-        config,
-        diagnostics.clone(),
-        runtime_control.clone(),
-        clock,
-    )?;
+    let (stream, resources) =
+        acacia_audio_io::output::open_output(config, diagnostics.clone(), runtime_control.clone(), clock)?;
     #[cfg(not(target_arch = "wasm32"))]
     runtime_control
         .stream_driver(
@@ -179,10 +167,7 @@ fn open_process_output(
             diagnostics.clone(),
             resources.reclaims.clone(),
             Arc::clone(&resources.clock),
-            runtime_control
-                .render_resources()
-                .expect("opened renderer")
-                .limits,
+            runtime_control.render_resources().expect("opened renderer").limits,
         )
         .map_err(|error| error.to_string())?;
     Ok((stream, resources))
@@ -222,8 +207,7 @@ pub(super) fn reopen_output(
             runtime.handles.output_error = Some(error.clone());
         })?;
         runtime.handles.output_error = None;
-        runtime.handles.effective_config.output_mode =
-            acacia_audio_mixer::AudioOutputMode::Realtime;
+        runtime.handles.effective_config.output_mode = acacia_audio_mixer::AudioOutputMode::Realtime;
         runtime.handles.effective_config.output_backend = Some(format.backend);
         runtime.handles.output = Some(format);
         runtime.handles.effective_config.output_device = config.output_device.clone();
@@ -235,8 +219,7 @@ pub(super) fn reopen_output(
         .store(true, std::sync::atomic::Ordering::Release);
     let generation = runtime_control.begin_generation();
     let diagnostics = AudioDiagnostics::default();
-    let (stream, resources) =
-        open_process_output(config, &diagnostics, &runtime_control, Some(clock))?;
+    let (stream, resources) = open_process_output(config, &diagnostics, &runtime_control, Some(clock))?;
     let mut effective_config = config.clone();
     effective_config.sample_rate = resources.clock.sample_rate();
     if let Some(format) = &resources.format {
@@ -277,9 +260,7 @@ pub(super) fn select_web_output(
 }
 
 #[cfg(target_arch = "wasm32")]
-fn update_selection(
-    runtime: &mut ProcessRuntime,
-) -> Option<acacia_audio_io::output::WebOutputChange> {
+fn update_selection(runtime: &mut ProcessRuntime) -> Option<acacia_audio_io::output::WebOutputChange> {
     let completion = runtime.output.take_selection()?;
     runtime.handles.output = completion.format.clone();
     runtime.handles.output_error = completion.error.clone();
@@ -293,11 +274,7 @@ pub(super) fn poll_web_selection(
     generation: u64,
 ) -> Option<acacia_audio_io::output::WebOutputChange> {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
-    update_selection(
-        process
-            .as_mut()
-            .filter(|runtime| owns(runtime, control, generation))?,
-    )
+    update_selection(process.as_mut().filter(|runtime| owns(runtime, control, generation))?)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -307,22 +284,16 @@ pub(super) fn poll_output_recovery(
     config: &AudioConfig,
 ) -> Option<super::recovery::RecoveryEvent> {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
-    let runtime = process
-        .as_mut()
-        .filter(|runtime| owns(runtime, control, generation))?;
+    let runtime = process.as_mut().filter(|runtime| owns(runtime, control, generation))?;
     if acacia_audio_io::session::Session::for_clock(&runtime.handles.clock).suspended() {
         return None;
     }
     runtime.handles.effective_config.output_fallback_backend = config.output_fallback_backend;
-    let result = runtime.recovery.poll(
-        std::time::Instant::now(),
-        runtime.output.has_error(),
-        || {
-            runtime
-                .output
-                .begin_recovery(&runtime.handles.effective_config)
-        },
-    );
+    let result = runtime
+        .recovery
+        .poll(std::time::Instant::now(), runtime.output.has_error(), || {
+            runtime.output.begin_recovery(&runtime.handles.effective_config)
+        });
     if let Some(super::recovery::RecoveryEvent::Restored(output)) = &result {
         runtime.handles.output_error = None;
         runtime.handles.effective_config.output_backend = Some(output.format.backend);
@@ -359,8 +330,7 @@ pub(super) fn current_output(
 // Compare the installed owner's generation: request_stop_all may already
 // have advanced the control generation before the shutdown hook runs.
 fn owns(runtime: &ProcessRuntime, control: &AudioRuntimeControl, generation: u64) -> bool {
-    runtime.handles.generation == generation
-        && runtime.handles.runtime_control.is_same_runtime(control)
+    runtime.handles.generation == generation && runtime.handles.runtime_control.is_same_runtime(control)
 }
 
 #[cfg(not(target_arch = "wasm32"))]

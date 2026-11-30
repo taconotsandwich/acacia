@@ -45,13 +45,7 @@ fn only_mapped_buffers_require_host_visible_memory() {
         Some(1)
     );
     assert_eq!(
-        select_memory_type(
-            0b01,
-            1,
-            &available,
-            MemoryIntent::CpuReadback,
-            Resource::MappedBuffer
-        ),
+        select_memory_type(0b01, 1, &available, MemoryIntent::CpuReadback, Resource::MappedBuffer),
         None
     );
 }
@@ -69,9 +63,7 @@ fn mapping_accepts_uncached_noncoherent_host_memory() {
 
 #[test]
 fn ordinary_resources_never_fall_back_to_lazy_memory() {
-    let available = properties(&[
-        vk::MemoryPropertyFlags::DEVICE_LOCAL | vk::MemoryPropertyFlags::LAZILY_ALLOCATED
-    ]);
+    let available = properties(&[vk::MemoryPropertyFlags::DEVICE_LOCAL | vk::MemoryPropertyFlags::LAZILY_ALLOCATED]);
     for intent in [
         MemoryIntent::GpuOnly,
         MemoryIntent::CpuWriteOnce,
@@ -79,10 +71,7 @@ fn ordinary_resources_never_fall_back_to_lazy_memory() {
         MemoryIntent::CpuReadback,
     ] {
         for resource in [Resource::Buffer, Resource::Image] {
-            assert_eq!(
-                select_memory_type(1, 64, &available, intent, resource),
-                None
-            );
+            assert_eq!(select_memory_type(1, 64, &available, intent, resource), None);
         }
     }
 }
@@ -132,13 +121,7 @@ fn transient_memory_separates_lazy_and_ordinary_attempts() {
         Some(2)
     );
     assert_eq!(
-        select_lazy_memory_type(
-            0b011,
-            1,
-            &available,
-            MemoryIntent::TransientAttachment,
-            Resource::Image
-        ),
+        select_lazy_memory_type(0b011, 1, &available, MemoryIntent::TransientAttachment, Resource::Image),
         None
     );
     assert_eq!(
@@ -178,13 +161,7 @@ fn protected_and_device_coherent_types_are_excluded() {
     ]);
 
     assert_eq!(
-        select_memory_type(
-            u32::MAX,
-            1,
-            &available,
-            MemoryIntent::GpuOnly,
-            Resource::Buffer
-        ),
+        select_memory_type(u32::MAX, 1, &available, MemoryIntent::GpuOnly, Resource::Buffer),
         Some(2)
     );
 }
@@ -216,23 +193,11 @@ fn allocation_must_fit_the_selected_types_heap() {
         .memory_heaps(&heaps);
 
     assert_eq!(
-        select_memory_type(
-            u32::MAX,
-            64,
-            &available,
-            MemoryIntent::GpuOnly,
-            Resource::Buffer
-        ),
+        select_memory_type(u32::MAX, 64, &available, MemoryIntent::GpuOnly, Resource::Buffer),
         Some(1)
     );
     assert_eq!(
-        select_memory_type(
-            0b01,
-            64,
-            &available,
-            MemoryIntent::GpuOnly,
-            Resource::Buffer
-        ),
+        select_memory_type(0b01, 64, &available, MemoryIntent::GpuOnly, Resource::Buffer),
         None
     );
 }
@@ -253,33 +218,13 @@ fn picks(fixture: &MemoryFixture) -> Picks {
     let properties = &fixture.properties;
     let all = (1_u32 << properties.memory_type_count) - 1;
     let buffer = |intent| select_memory_type(all, 256, properties, intent, Resource::Buffer);
-    let image = |intent| {
-        select_memory_type(
-            fixture.optimal_image_types,
-            256,
-            properties,
-            intent,
-            Resource::Image,
-        )
-    };
+    let image = |intent| select_memory_type(fixture.optimal_image_types, 256, properties, intent, Resource::Image);
     Picks {
         device: buffer(MemoryIntent::GpuOnly),
         upload: buffer(MemoryIntent::CpuWriteOnce),
         write: buffer(MemoryIntent::CpuWriteOften),
-        readback: select_memory_type(
-            all,
-            256,
-            properties,
-            MemoryIntent::CpuReadback,
-            Resource::MappedBuffer,
-        ),
-        staging: select_memory_type(
-            all,
-            256,
-            properties,
-            MemoryIntent::CpuWriteOnce,
-            Resource::MappedBuffer,
-        ),
+        readback: select_memory_type(all, 256, properties, MemoryIntent::CpuReadback, Resource::MappedBuffer),
+        staging: select_memory_type(all, 256, properties, MemoryIntent::CpuWriteOnce, Resource::MappedBuffer),
         image: image(MemoryIntent::GpuOnly),
         written_image: image(MemoryIntent::CpuWriteOnce),
     }

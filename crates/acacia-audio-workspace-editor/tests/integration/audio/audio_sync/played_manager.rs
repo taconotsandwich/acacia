@@ -140,34 +140,14 @@ fn a_renamed_game_sync_is_reached_by_its_new_name_in_every_document() {
         .replace(NEAR_REFERENCE, &near_event)
         .replace(FAR_REFERENCE, &far_event);
     let id = stage.start(&playable, 1);
-    assert_level(
-        stage.rest(2_048),
-        NEAR_LEVEL,
-        "the renamed label holds its case",
-    );
+    assert_level(stage.rest(2_048), NEAR_LEVEL, "the renamed label holds its case");
     assert_eq!(stage.events().parameter_label(id, "footing"), Some("moss"));
-    assert!(
-        stage
-            .events()
-            .set_parameter_label(id, "footing", "grass")
-            .is_err()
-    );
-    assert!(
-        stage
-            .events()
-            .set_parameter_label(id, "surface", "wood")
-            .is_err()
-    );
-    stage
-        .events()
-        .set_parameter_label(id, "footing", "wood")
-        .unwrap();
+    assert!(stage.events().set_parameter_label(id, "footing", "grass").is_err());
+    assert!(stage.events().set_parameter_label(id, "surface", "wood").is_err());
+    stage.events().set_parameter_label(id, "footing", "wood").unwrap();
     stage.rest(2_048);
     assert_level(stage.rest(2_048), FAR_LEVEL, "the other label");
-    stage
-        .events()
-        .set_parameter_label(id, "footing", "moss")
-        .unwrap();
+    stage.events().set_parameter_label(id, "footing", "moss").unwrap();
     stage.rest(2_048);
     assert_level(stage.rest(2_048), NEAR_LEVEL, "back on the renamed label");
 
@@ -202,19 +182,9 @@ fn a_scope_chosen_in_the_window_gives_each_owner_its_own_value() {
     let both = NEAR_LEVEL + FAR_LEVEL;
     assert_level(stage.rest(2_048), both * 0.5, "each owner at the default");
 
-    stage
-        .events()
-        .set_owner_parameter(one, "speed", 1.0)
-        .unwrap();
-    assert_level(
-        stage.rest(2_048),
-        NEAR_LEVEL + FAR_LEVEL * 0.5,
-        "the first owner moved",
-    );
-    stage
-        .events()
-        .set_owner_parameter(two, "speed", 0.0)
-        .unwrap();
+    stage.events().set_owner_parameter(one, "speed", 1.0).unwrap();
+    assert_level(stage.rest(2_048), NEAR_LEVEL + FAR_LEVEL * 0.5, "the first owner moved");
+    stage.events().set_owner_parameter(two, "speed", 0.0).unwrap();
     assert_level(stage.rest(2_048), NEAR_LEVEL, "the second owner moved");
 
     // The shared value is only what an instance with no owner falls back on.

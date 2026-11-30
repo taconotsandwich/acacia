@@ -5,16 +5,14 @@ use acacia_loader::{
     Handle,
     loader::{AssetLoader, LoadContext},
 };
-use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowInputFrames, WindowState, Windows,
-};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowInputFrames, WindowState, Windows};
 use {
     acacia_ui::UiPlugin,
     acacia_ui_api::UiCollectionId,
     acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader},
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore,
-        UiSelectionKey, presentation_collection, presentation_element_rect, presentation_text,
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore, UiSelectionKey,
+        presentation_collection, presentation_element_rect, presentation_text,
     },
 };
 
@@ -44,18 +42,14 @@ pub(super) fn retain_exports() {
                 acacia_scripting_core::abi::Out<'_, i32>,
             ) -> acacia_script_cs::StatusCode,
     );
-    std::hint::black_box(
-        ui::acacia_ui_presentation_result_release as unsafe extern "C" fn(*mut u8, i32),
-    );
+    std::hint::black_box(ui::acacia_ui_presentation_result_release as unsafe extern "C" fn(*mut u8, i32));
     std::hint::black_box(
         ui::acacia_ui_presentation_actions_read
             as unsafe extern "C" fn(acacia_script_cs::types::FfiEntity, u64, *mut u8, i32) -> i32,
     );
     std::hint::black_box(
         ui::acacia_ui_presentation_canvas_alive
-            as extern "C" fn(
-                acacia_script_cs::types::FfiEntity,
-            ) -> acacia_script_cs::types::FfiBool,
+            as extern "C" fn(acacia_script_cs::types::FfiEntity) -> acacia_script_cs::types::FfiBool,
     );
 }
 
@@ -133,33 +127,15 @@ fn assert_native_state(app: &App, canvases: [Entity; 2], stage: u32) {
         let note = state.element_handle("note").unwrap();
         assert_eq!(
             presentation_text(state, title).unwrap(),
-            if changed {
-                "managed title"
-            } else {
-                "authored title"
-            }
+            if changed { "managed title" } else { "authored title" }
         );
         assert_eq!(
             presentation_text(state, note).unwrap(),
-            if changed {
-                "managed café 樹"
-            } else {
-                "authored note"
-            }
+            if changed { "managed café 樹" } else { "authored note" }
         );
         let rect = presentation_element_rect(&app.world, state, note).unwrap();
-        assert_eq!(
-            rect.window,
-            if changed {
-                SECONDARY.0
-            } else {
-                PRIMARY_WINDOW_ID.0
-            }
-        );
-        assert_eq!(
-            rect.width.get(),
-            if changed && stage < 2 { 137.0 } else { 180.0 }
-        );
+        assert_eq!(rect.window, if changed { SECONDARY.0 } else { PRIMARY_WINDOW_ID.0 });
+        assert_eq!(rect.width.get(), if changed && stage < 2 { 137.0 } else { 180.0 });
         let records = presentation_collection(state, UiCollectionId::from_name("rows")).unwrap();
         assert_eq!(
             records.len(),
@@ -178,11 +154,7 @@ fn assert_native_state(app: &App, canvases: [Entity; 2], stage: u32) {
                 .unwrap();
             assert_eq!(
                 presentation_text(state, item).unwrap(),
-                if stage == 0 {
-                    "row 30"
-                } else {
-                    "after recycling"
-                }
+                if stage == 0 { "row 30" } else { "after recycling" }
             );
             if stage == 0 {
                 assert_eq!(state.focused_node, Some(state.resolve(item).unwrap()));
@@ -254,31 +226,24 @@ fn click(app: &mut App, canvas: Entity, element: acacia_ui_api::UiElementId) {
         pressure: acacia_ui_api::UiUnitScalar::ZERO,
         click_count: 1,
     };
-    assert!(
-        app.world
-            .resource_mut::<acacia_ui_mount::UiActionStream>()
-            .push(
-                canvas,
-                acacia_ui_mount::UiActionSource {
-                    node: 0,
-                    element,
-                    ..Default::default()
-                },
-                SECONDARY.0,
-                acacia_ui_api::UiEventId::Click.at(acacia_ui_api::UiEventPhase::End),
-                acacia_ui_api::UiActionModifiers::EMPTY,
-                acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Pointer(
-                    facts
-                )),
-            )
-    );
+    assert!(app.world.resource_mut::<acacia_ui_mount::UiActionStream>().push(
+        canvas,
+        acacia_ui_mount::UiActionSource {
+            node: 0,
+            element,
+            ..Default::default()
+        },
+        SECONDARY.0,
+        acacia_ui_api::UiEventId::Click.at(acacia_ui_api::UiEventPhase::End),
+        acacia_ui_api::UiActionModifiers::EMPTY,
+        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Pointer(facts)),
+    ));
 }
 
 #[test]
 fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy() {
     use acacia_ui_script::{
-        UiPresentationForward, UiPresentationForwarder, UiPresentationProxy,
-        apply_presentation_messages,
+        UiPresentationForward, UiPresentationForwarder, UiPresentationProxy, apply_presentation_messages,
     };
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
@@ -338,18 +303,11 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
         assert_eq!(text(canvases[1], "title"), "proxied title");
         assert_eq!(text(canvases[0], "note"), "authored note");
         assert_eq!(text(canvases[0], "title"), "authored title");
-        store
-            .get(canvases[1])
-            .unwrap()
-            .element_handle("note")
-            .unwrap()
+        store.get(canvases[1]).unwrap().element_handle("note").unwrap()
     };
 
     click(&mut app, canvases[1], note);
-    assert!(
-        run(&mut app, 1).is_empty(),
-        "reading actions records nothing"
-    );
+    assert!(run(&mut app, 1).is_empty(), "reading actions records nothing");
     drop(deliver);
     presenter.join().unwrap();
 }

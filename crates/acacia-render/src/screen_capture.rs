@@ -1,8 +1,7 @@
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::Texture;
 use acacia_gpu::{
-    GpuDevice, ReadbackHandle, ReadbackRegistry, ReadbackStatus, TextureFormat, TextureStore,
-    TextureUsages,
+    GpuDevice, ReadbackHandle, ReadbackRegistry, ReadbackStatus, TextureFormat, TextureStore, TextureUsages,
 };
 
 use crate::frame_target::FrameTarget;
@@ -89,12 +88,7 @@ pub(crate) fn capture_screen(world: &mut World, target: &FrameTarget) {
     world.insert_resource(requests);
 }
 
-fn fulfil(
-    world: &World,
-    target: &FrameTarget,
-    waiting: &mut Vec<WaitingCapture>,
-    readbacks: &mut ReadbackRegistry,
-) {
+fn fulfil(world: &World, target: &FrameTarget, waiting: &mut Vec<WaitingCapture>, readbacks: &mut ReadbackRegistry) {
     let gpu = world.get_resource::<GpuDevice>();
     let textures = world.get_resource::<TextureStore>();
     let source = match (&gpu, &textures) {
@@ -119,27 +113,17 @@ fn fulfil(
 /// can copy it out as RGBA8 rows. `textures` records the real usage of every
 /// texture, created or imported, so a window surface configured without
 /// COPY_SRC is not copied.
-fn copy_source<'a>(
-    target: &FrameTarget,
-    textures: &'a TextureStore,
-) -> Option<(&'a Texture, (u32, u32), bool)> {
+fn copy_source<'a>(target: &FrameTarget, textures: &'a TextureStore) -> Option<(&'a Texture, (u32, u32), bool)> {
     let handle = target.texture;
-    let copyable = textures
-        .usage(handle)
-        .ok()?
-        .contains(TextureUsages::COPY_SRC)
-        && textures.sample_count(handle).ok()? == 1;
+    let copyable =
+        textures.usage(handle).ok()?.contains(TextureUsages::COPY_SRC) && textures.sample_count(handle).ok()? == 1;
     let bgra = match textures.format(handle).ok()? {
         TextureFormat::Rgba8Unorm | TextureFormat::Rgba8UnormSrgb => false,
         TextureFormat::Bgra8Unorm | TextureFormat::Bgra8UnormSrgb => true,
         _ => return None,
     };
     let size = textures.size(handle).ok()?;
-    copyable.then_some((
-        textures.texture(handle).ok()?,
-        (size.width, size.height),
-        bgra,
-    ))
+    copyable.then_some((textures.texture(handle).ok()?, (size.width, size.height), bgra))
 }
 
 #[cfg(test)]

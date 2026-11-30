@@ -11,9 +11,7 @@ use acacia_asset::{
 };
 use acacia_core::AssetId;
 
-use super::schema::{
-    ActionDescriptor, DESCRIPTOR_SCHEMA, ObjectDescriptor, canonical_descriptor_bytes,
-};
+use super::schema::{ActionDescriptor, DESCRIPTOR_SCHEMA, ObjectDescriptor, canonical_descriptor_bytes};
 use super::{ActionCacheError, ActionCacheTransport, CachedImport, HttpActionCacheTransport};
 
 mod http_audit;
@@ -21,10 +19,8 @@ mod schema_limits;
 
 fn fixture_record(object: &[u8]) -> ImportRecord {
     let asset_id = AssetId::new();
-    let source_key = AssetKey::project(format!("assets/{asset_id}.cache-test"))
-        .expect("canonical fixture source key");
-    let primary = ImportPrimaryInput::new(asset_id, source_key, hash_bytes(b"source"))
-        .expect("fixture primary");
+    let source_key = AssetKey::project(format!("assets/{asset_id}.cache-test")).expect("canonical fixture source key");
+    let primary = ImportPrimaryInput::new(asset_id, source_key, hash_bytes(b"source")).expect("fixture primary");
     let importer = ImporterActionIdentity::new(
         "test.cache",
         "1",
@@ -79,17 +75,10 @@ fn authenticated_http_endpoint_is_rejected_without_exposing_token() {
         Err(error) => error,
     };
 
-    assert!(matches!(
-        error,
-        ActionCacheError::AuthenticatedEndpointRequiresHttps
-    ));
+    assert!(matches!(error, ActionCacheError::AuthenticatedEndpointRequiresHttps));
     assert!(!error.to_string().contains(token));
     assert!(!format!("{error:?}").contains(token));
-    for endpoint in [
-        "http://cache.example.test",
-        "http://localhost:9000",
-        "http://192.0.2.1",
-    ] {
+    for endpoint in ["http://cache.example.test", "http://localhost:9000", "http://192.0.2.1"] {
         assert!(matches!(
             HttpActionCacheTransport::new(endpoint, None),
             Err(ActionCacheError::AnonymousHttpEndpointRequiresLoopback)
@@ -119,8 +108,7 @@ fn http_fetch_streams_validated_objects_into_generated_outputs() {
         )
         .header("accept-encoding", "identity"),
     ]);
-    let transport =
-        HttpActionCacheTransport::new(server.endpoint(), None).expect("cache transport");
+    let transport = HttpActionCacheTransport::new(server.endpoint(), None).expect("cache transport");
     let temp = tempfile::tempdir().expect("cache output root");
     let output_dir = temp.path().join("savepoint");
     std::fs::create_dir(&output_dir).expect("savepoint directory");
@@ -197,8 +185,7 @@ fn http_fetch_rejects_corrupt_objects_without_materializing_outputs() {
         ),
     ]);
     let wrong_digest_transport =
-        HttpActionCacheTransport::new(wrong_digest_server.endpoint(), None)
-            .expect("cache transport");
+        HttpActionCacheTransport::new(wrong_digest_server.endpoint(), None).expect("cache transport");
     let wrong_digest_temp = tempfile::tempdir().expect("cache output root");
     let wrong_digest_output_dir = wrong_digest_temp.path().join("savepoint");
     std::fs::create_dir(&wrong_digest_output_dir).expect("savepoint directory");
@@ -230,8 +217,7 @@ fn http_fetch_treats_only_action_404_as_a_miss() {
         format!("/actions/sha256/{}", record.action.sha256()),
         ResponseSpec::status(404),
     )]);
-    let miss_transport =
-        HttpActionCacheTransport::new(miss_server.endpoint(), None).expect("cache transport");
+    let miss_transport = HttpActionCacheTransport::new(miss_server.endpoint(), None).expect("cache transport");
     let temp = tempfile::tempdir().expect("cache output root");
     let output_dir = temp.path().join("savepoint");
     std::fs::create_dir(&output_dir).expect("savepoint directory");
@@ -248,8 +234,7 @@ fn http_fetch_treats_only_action_404_as_a_miss() {
         format!("/actions/sha256/{}", record.action.sha256()),
         ResponseSpec::status(500),
     )]);
-    let failure_transport =
-        HttpActionCacheTransport::new(failure_server.endpoint(), None).expect("cache transport");
+    let failure_transport = HttpActionCacheTransport::new(failure_server.endpoint(), None).expect("cache transport");
     let error = failure_transport
         .fetch(&record.action, &empty_manifest(), &output_dir)
         .expect_err("500 must be a hard cache failure");
@@ -272,8 +257,7 @@ fn http_fetch_rejects_mismatched_action_before_requesting_objects() {
         format!("/actions/sha256/{}", requested.action.sha256()),
         ResponseSpec::ok_json(descriptor_bytes(&mismatched, &object)),
     )]);
-    let transport =
-        HttpActionCacheTransport::new(server.endpoint(), None).expect("cache transport");
+    let transport = HttpActionCacheTransport::new(server.endpoint(), None).expect("cache transport");
     let temp = tempfile::tempdir().expect("cache output root");
     let output_dir = temp.path().join("savepoint");
     std::fs::create_dir(&output_dir).expect("savepoint directory");
@@ -298,8 +282,7 @@ fn http_fetch_rejects_wrong_descriptor_content_type_before_writing_outputs() {
             body: descriptor_bytes(&record, &object),
         },
     )]);
-    let transport =
-        HttpActionCacheTransport::new(server.endpoint(), None).expect("cache transport");
+    let transport = HttpActionCacheTransport::new(server.endpoint(), None).expect("cache transport");
     let temp = tempfile::tempdir().expect("cache output root");
     let output_dir = temp.path().join("savepoint");
     std::fs::create_dir(&output_dir).expect("savepoint directory");
@@ -356,8 +339,7 @@ fn http_store_publishes_objects_first_and_verifies_precondition_conflicts() {
             ResponseSpec::ok_json(descriptor),
         ),
     ]);
-    let transport =
-        HttpActionCacheTransport::new(server.endpoint(), None).expect("cache transport");
+    let transport = HttpActionCacheTransport::new(server.endpoint(), None).expect("cache transport");
     let temp = tempfile::tempdir().expect("output root");
     let output_path = temp.path().join("output.bin");
     std::fs::write(&output_path, &object).expect("fixture output");
@@ -377,9 +359,7 @@ struct MockServer {
 impl MockServer {
     fn start(expected: Vec<ExpectedRequest>) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind mock cache");
-        listener
-            .set_nonblocking(true)
-            .expect("nonblocking mock cache");
+        listener.set_nonblocking(true).expect("nonblocking mock cache");
         let address = listener.local_addr().expect("mock cache address");
         let worker = std::thread::spawn(move || {
             for expected_request in expected {
@@ -391,11 +371,7 @@ impl MockServer {
                 assert_eq!(request.method, expected_request.method);
                 assert_eq!(request.path, expected_request.path);
                 for (name, value) in expected_request.headers {
-                    assert_eq!(
-                        request.headers.get(&name),
-                        Some(&value),
-                        "request header {name}"
-                    );
+                    assert_eq!(request.headers.get(&name), Some(&value), "request header {name}");
                 }
                 if let Some(body) = expected_request.body {
                     assert_eq!(request.body, body);
@@ -499,9 +475,7 @@ fn accept_before(listener: &TcpListener, deadline: Instant) -> TcpStream {
                 // BSD-derived hosts hand the accepted socket the listener's
                 // non-blocking flag, which would make every read here report
                 // that it would block instead of waiting for the request.
-                stream
-                    .set_nonblocking(false)
-                    .expect("blocking mock cache connection");
+                stream.set_nonblocking(false).expect("blocking mock cache connection");
                 return stream;
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
@@ -516,9 +490,7 @@ fn accept_before(listener: &TcpListener, deadline: Instant) -> TcpStream {
 fn read_request(stream: &TcpStream) -> ReceivedRequest {
     let mut reader = BufReader::new(stream.try_clone().expect("clone mock stream"));
     let mut request_line = String::new();
-    reader
-        .read_line(&mut request_line)
-        .expect("read request line");
+    reader.read_line(&mut request_line).expect("read request line");
     let mut parts = request_line.split_whitespace();
     let method = parts.next().expect("request method").to_string();
     let path = parts.next().expect("request path").to_string();
@@ -565,12 +537,8 @@ fn write_response(stream: &mut TcpStream, response: ResponseSpec) {
         headers.push_str(&format!("Content-Type: {content_type}\r\n"));
     }
     headers.push_str("\r\n");
-    stream
-        .write_all(headers.as_bytes())
-        .expect("write response headers");
-    stream
-        .write_all(&response.body)
-        .expect("write response body");
+    stream.write_all(headers.as_bytes()).expect("write response headers");
+    stream.write_all(&response.body).expect("write response body");
     stream.flush().expect("flush response");
 }
 

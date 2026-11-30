@@ -11,8 +11,7 @@ fn the_settings_cross_the_abi_and_bad_ones_stay_out() {
     world.insert_resource(AudioState::new(sender, &AudioConfig::default()));
     let (status, settings, refused) = enter_world(&mut world, |scope| {
         let status = acacia_audio_reflect_set_settings(1, 3, 40, 80.0, -6.0);
-        let settings =
-            scope.with_mut(|world| *world.resource::<AudioState>().reflection_settings());
+        let settings = scope.with_mut(|world| *world.resource::<AudioState>().reflection_settings());
         let refused = acacia_audio_reflect_set_settings(1, 9, 40, 80.0, -6.0);
         (status, settings, refused)
     })

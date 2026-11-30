@@ -27,10 +27,7 @@ fn continuous(name: &str, default: f32) -> ParameterDefinition {
 
 fn parent(parameters: Vec<ParameterDefinition>) -> AudioEventDefinition {
     let mut definition = reference("root", "leaf");
-    let Instrument::Nested {
-        inherit_parameters, ..
-    } = &mut definition.instrument
-    else {
+    let Instrument::Nested { inherit_parameters, .. } = &mut definition.instrument else {
         unreachable!()
     };
     *inherit_parameters = true;
@@ -39,9 +36,7 @@ fn parent(parameters: Vec<ParameterDefinition>) -> AudioEventDefinition {
 }
 
 fn leaf(parameters: Vec<ParameterDefinition>) -> AudioEventDefinition {
-    let mut definition = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.parameters = parameters;
     definition
 }
@@ -97,10 +92,7 @@ fn nested_parameter_inheritance_ffi_validates_flags_and_applies_live_changes() {
             acacia_audio_event_set_inherit_parameters(child.0, 1),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_audio_event_set_inherit_parameters(root.0, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_event_set_inherit_parameters(root.0, 0), StatusCode::Ok);
         assert_eq!(acacia_audio_event_get_inherit_parameters(root.0), 0);
     })
     .expect("no world is bound");

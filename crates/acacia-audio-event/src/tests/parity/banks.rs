@@ -102,9 +102,7 @@ fn a_dynamic_dialogue_line_plays_in_the_current_language_and_so_does_its_fallbac
     for (language, mood, line, amplitude) in cases {
         h.audio.set_language(language).unwrap();
         let said = h.events.create(dialogue()).unwrap();
-        h.events
-            .set_parameter_label(said, "speaker", "hero")
-            .unwrap();
+        h.events.set_parameter_label(said, "speaker", "hero").unwrap();
         h.events.set_parameter_label(said, "mood", mood).unwrap();
         h.events.start(said, Quantization::Immediate).unwrap();
         h.tick();
@@ -116,10 +114,6 @@ fn a_dynamic_dialogue_line_plays_in_the_current_language_and_so_does_its_fallbac
         h.tick();
         h.render(64);
         h.tick();
-        assert_eq!(
-            h.events.state(said),
-            EventState::Stopped,
-            "{language} {mood}"
-        );
+        assert_eq!(h.events.state(said), EventState::Stopped, "{language} {mood}");
     }
 }

@@ -1,7 +1,7 @@
 use super::*;
 use acacia_behavior::{
-    BehaviorClock, BehaviorOutcome, BehaviorVm, ExecutionPhase, ExitCause, LayerStatus, LeafKind,
-    LeafResult, PausePolicy, VmYield,
+    BehaviorClock, BehaviorOutcome, BehaviorVm, ExecutionPhase, ExitCause, LayerStatus, LeafKind, LeafResult,
+    PausePolicy, VmYield,
 };
 
 const ATTACK_PRESSED: i32 = 1;
@@ -59,27 +59,16 @@ fn agent_brain_runs_gameplay_and_body_regions_in_parallel() {
     let attacked = with(&mut brain, ATTACK_PRESSED);
     assert_eq!(
         shapes(&attacked),
-        [
-            "grounded",
-            "task:GroundedWork:Preempted:Running",
-            "locomotion"
-        ]
+        ["grounded", "task:GroundedWork:Preempted:Running", "locomotion"]
     );
     assert_eq!(execution_of(&attacked, "locomotion"), locomotion);
     let attacking = brain.update();
-    assert_eq!(
-        shapes(&attacking),
-        ["enter:regions:2", "tick:1", "locomotion"]
-    );
+    assert_eq!(shapes(&attacking), ["enter:regions:2", "tick:1", "locomotion"]);
     let first = execution_of(&attacking, "tick:1");
     let pivoting = with(&mut brain, BODY_PIVOT);
     assert_eq!(
         shapes(&pivoting),
-        [
-            "tick:2",
-            "locomotion",
-            "task:LocomotionWork:Preempted:Running"
-        ]
+        ["tick:2", "locomotion", "task:LocomotionWork:Preempted:Running"]
     );
     assert_eq!(execution_of(&pivoting, "tick:2"), first);
 
@@ -106,13 +95,7 @@ fn agent_brain_runs_gameplay_and_body_regions_in_parallel() {
     assert_eq!(brain.post(execution_of(&attacking, "pivot"), 6), QUEUED);
     assert_eq!(
         shapes(&brain.update()),
-        [
-            "hook:7:5",
-            "feedback:7:5",
-            "feedback:7:6",
-            "tick:2",
-            "pivot"
-        ]
+        ["hook:7:5", "feedback:7:5", "feedback:7:6", "tick:2", "pivot"]
     );
 
     // A lower rate keeps both regions in step.
@@ -145,29 +128,17 @@ fn agent_brain_runs_gameplay_and_body_regions_in_parallel() {
     assert_eq!(execution_of(&finished, "pivot"), pivot);
     assert_eq!(brain.post(second, 1), STALE);
     with(&mut brain, ATTACK_PRESSED);
-    assert_eq!(
-        shapes(&brain.update()),
-        ["enter:regions:2", "tick:1", "pivot"]
-    );
+    assert_eq!(shapes(&brain.update()), ["enter:regions:2", "tick:1", "pivot"]);
 
     // Every way down ends both regions child-first, with one exit per activation.
-    assert_eq!(
-        brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 0)),
-        0
-    );
+    assert_eq!(brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 0)), 0);
     acacia_script_cs::systems::script_active_transitions(&mut brain.world);
     assert_eq!(shapes(&brain.events()), teardown("Disabled"));
-    assert_eq!(
-        brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 1)),
-        0
-    );
+    assert_eq!(brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 1)), 0);
     acacia_script_cs::systems::script_active_transitions(&mut brain.world);
     start(&mut brain);
     attack_and_pivot(&mut brain);
-    assert_eq!(
-        brain.within_world(|brain| (brain.restart)(brain.gc_handle)),
-        0
-    );
+    assert_eq!(brain.within_world(|brain| (brain.restart)(brain.gc_handle)), 0);
     assert_eq!(shapes(&brain.events()), teardown("Reset"));
     start(&mut brain);
     attack_and_pivot(&mut brain);
@@ -211,9 +182,7 @@ impl NativelyDriven {
         loop {
             yielded = match yielded {
                 VmYield::Complete(_) => return,
-                VmYield::TaskExited(_) | VmYield::StateChanged(_) => {
-                    self.vm.continue_event().expect("event delivered")
-                }
+                VmYield::TaskExited(_) | VmYield::StateChanged(_) => self.vm.continue_event().expect("event delivered"),
                 VmYield::Feedback(feedback) => {
                     self.finishing = feedback.outcome.value == FINISH;
                     self.vm.continue_event().expect("feedback delivered")
@@ -257,10 +226,7 @@ fn read_live_vm<R>(brain: &Brain, read: impl FnOnce(&BehaviorVm) -> R) -> R {
         .world
         .get_component::<BehaviorRuntimeSet>(brain.entity)
         .expect("a running brain has a native instance");
-    let (_, instance) = set
-        .iter()
-        .next()
-        .expect("a running brain has a native instance");
+    let (_, instance) = set.iter().next().expect("a running brain has a native instance");
     read(instance.vm())
 }
 
@@ -306,18 +272,12 @@ fn agent_brain_matches_a_natively_driven_execution() {
         &mut native,
         &[0, ATTACK_PRESSED, 0, BODY_PIVOT, 0, ATTACK_FINISHED],
     );
-    assert_eq!(
-        read_live_vm(&brain, BehaviorVm::inspect),
-        native.vm.inspect()
-    );
+    assert_eq!(read_live_vm(&brain, BehaviorVm::inspect), native.vm.inspect());
     assert_eq!(active(&native.vm), ["Grounded", "Pivot"]);
 
     // A task finishing on feedback leaves its state in both.
     frames(&mut brain, &mut native, &[ATTACK_PRESSED, 0]);
-    assert_eq!(
-        read_live_vm(&brain, BehaviorVm::inspect),
-        native.vm.inspect()
-    );
+    assert_eq!(read_live_vm(&brain, BehaviorVm::inspect), native.vm.inspect());
     assert_eq!(active(&native.vm), ["Attacking", "Pivot"]);
     let hold = native
         .vm
@@ -330,59 +290,28 @@ fn agent_brain_matches_a_natively_driven_execution() {
     assert_eq!(brain.post(hold.to_bits(), FINISH), 0);
     native
         .vm
-        .post_feedback(
-            hold,
-            BehaviorOutcome {
-                kind: 7,
-                value: FINISH,
-            },
-        )
+        .post_feedback(hold, BehaviorOutcome { kind: 7, value: FINISH })
         .expect("the feedback must queue");
     frames(&mut brain, &mut native, &[0]);
-    assert_eq!(
-        read_live_vm(&brain, BehaviorVm::inspect),
-        native.vm.inspect()
-    );
+    assert_eq!(read_live_vm(&brain, BehaviorVm::inspect), native.vm.inspect());
     assert_eq!(active(&native.vm), ["Grounded", "Pivot"]);
 
     // Restarting and disabling tear both down the same way.
-    assert_eq!(
-        brain.within_world(|brain| (brain.restart)(brain.gc_handle)),
-        0
-    );
-    let restart = native
-        .vm
-        .begin_reset()
-        .expect("the native reset must begin");
+    assert_eq!(brain.within_world(|brain| (brain.restart)(brain.gc_handle)), 0);
+    let restart = native.vm.begin_reset().expect("the native reset must begin");
     native.answer(restart, 0);
-    assert_eq!(
-        read_live_vm(&brain, BehaviorVm::inspect),
-        native.vm.inspect()
-    );
+    assert_eq!(read_live_vm(&brain, BehaviorVm::inspect), native.vm.inspect());
 
-    frames(
-        &mut brain,
-        &mut native,
-        &[0, 0, ATTACK_PRESSED | BODY_PIVOT, 0],
-    );
-    assert_eq!(
-        read_live_vm(&brain, BehaviorVm::inspect),
-        native.vm.inspect()
-    );
+    frames(&mut brain, &mut native, &[0, 0, ATTACK_PRESSED | BODY_PIVOT, 0]);
+    assert_eq!(read_live_vm(&brain, BehaviorVm::inspect), native.vm.inspect());
     assert_eq!(active(&native.vm), ["Attacking", "Pivot"]);
-    assert_eq!(
-        brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 0)),
-        0
-    );
+    assert_eq!(brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 0)), 0);
     acacia_script_cs::systems::script_active_transitions(&mut brain.world);
     let stop = native
         .vm
         .begin_stop(ExitCause::Disabled)
         .expect("the native stop must begin");
     native.answer(stop, 0);
-    assert_eq!(
-        read_live_vm(&brain, BehaviorVm::inspect),
-        native.vm.inspect()
-    );
+    assert_eq!(read_live_vm(&brain, BehaviorVm::inspect), native.vm.inspect());
     assert_eq!(native.vm.phase(), ExecutionPhase::Stopped);
 }

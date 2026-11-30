@@ -6,9 +6,8 @@ use super::field_hints::clamp_to_range;
 use super::field_path::FieldPathSeg;
 use super::field_values::parse_component_field_value;
 use super::node_instance_overrides::{
-    apply_node_asset_overrides_to_node_file, prune_overrides, remove_override_field,
-    remove_override_field_canonical, set_override_field, set_override_field_canonical,
-    v1_override_delta,
+    apply_node_asset_overrides_to_node_file, prune_overrides, remove_override_field, remove_override_field_canonical,
+    set_override_field, set_override_field_canonical, v1_override_delta,
 };
 use super::node_instances::ExpansionMeta;
 use super::{EditorState, EditorStateError};
@@ -20,10 +19,7 @@ enum OverrideDeltaTarget {
     Named,
     /// Canonical imported-fragment source:
     /// `components.<descriptor-id>.fields.<field-id>`.
-    Canonical {
-        storage_key: String,
-        field_id: String,
-    },
+    Canonical { storage_key: String, field_id: String },
 }
 
 impl EditorState {
@@ -139,16 +135,15 @@ impl EditorState {
             .get(entity)
             .cloned()
             .ok_or(EditorStateError::NoSelectedNode)?;
-        let field =
-            if matches!(component, "Tags" | "acacia.core.Tags") && field.starts_with("names[") {
-                "names"
-            } else if super::classification_fields::collider_component(component)
-                && (field.starts_with("filter.") || field == "__collision_preset")
-            {
-                "filter"
-            } else {
-                field
-            };
+        let field = if matches!(component, "Tags" | "acacia.core.Tags") && field.starts_with("names[") {
+            "names"
+        } else if super::classification_fields::collider_component(component)
+            && (field.starts_with("filter.") || field == "__collision_preset")
+        {
+            "filter"
+        } else {
+            field
+        };
         let target = self.override_delta_target(&meta, component, field)?;
         self.apply_override_delta(
             &meta.instance_root_id,
@@ -214,12 +209,12 @@ impl EditorState {
             .ok_or_else(|| EditorStateError::NotNodeInstance(entity.to_string()))?;
         let mut node_asset = self.resolve_node_asset_source(&path)?;
         if let Some(overrides) = self.nodes[index].overrides.as_ref() {
-            apply_node_asset_overrides_to_node_file(&mut node_asset, overrides).map_err(
-                |message| EditorStateError::InvalidNodeAssetSource {
+            apply_node_asset_overrides_to_node_file(&mut node_asset, overrides).map_err(|message| {
+                EditorStateError::InvalidNodeAssetSource {
                     path: path.clone(),
                     message,
-                },
-            )?;
+                }
+            })?;
         }
         Ok((path, node_asset))
     }
@@ -295,10 +290,7 @@ impl EditorState {
         }
         self.nodes.splice(root_index..=root_index, replacement);
         self.rebuild_expanded();
-        self.apply_selection_state(
-            &SelectionState::node(entity.to_string()),
-            "Unpacked node instance.",
-        );
+        self.apply_selection_state(&SelectionState::node(entity.to_string()), "Unpacked node instance.");
         Ok(())
     }
 
@@ -325,40 +317,18 @@ impl EditorState {
             (Some(value), OverrideDeltaTarget::Named) => {
                 set_override_field(&mut overrides, node_key, component, field, value);
             }
-            (
-                Some(value),
-                OverrideDeltaTarget::Canonical {
-                    storage_key,
-                    field_id,
-                },
-            ) => {
-                set_override_field_canonical(
-                    &mut overrides,
-                    node_key,
-                    storage_key,
-                    field_id,
-                    value,
-                );
+            (Some(value), OverrideDeltaTarget::Canonical { storage_key, field_id }) => {
+                set_override_field_canonical(&mut overrides, node_key, storage_key, field_id, value);
             }
             (None, OverrideDeltaTarget::Named) => {
                 remove_override_field(&mut overrides, node_key, component, field);
             }
-            (
-                None,
-                OverrideDeltaTarget::Canonical {
-                    storage_key,
-                    field_id,
-                },
-            ) => {
+            (None, OverrideDeltaTarget::Canonical { storage_key, field_id }) => {
                 remove_override_field_canonical(&mut overrides, node_key, storage_key, field_id);
             }
         }
         prune_overrides(&mut overrides);
-        let next_overrides = if overrides.is_empty() {
-            None
-        } else {
-            Some(overrides)
-        };
+        let next_overrides = if overrides.is_empty() { None } else { Some(overrides) };
         if next_overrides == self.nodes[index].overrides {
             return Ok(());
         }

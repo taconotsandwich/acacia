@@ -36,10 +36,7 @@ fn tick_game_view(
         &published,
         dock,
         &ViewportInput::default(),
-        EditorSurfaceMetrics {
-            game_view,
-            ..metrics()
-        },
+        EditorSurfaceMetrics { game_view, ..metrics() },
         Instant::now(),
     )
 }

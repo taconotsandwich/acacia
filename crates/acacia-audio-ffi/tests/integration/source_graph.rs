@@ -80,15 +80,9 @@ fn program_memory_ffi_admits_without_world_and_rejects_released_owners() {
         (StatusCode::InvalidArgument, 99)
     );
     assert_eq!(acacia_audio_set_memory_limit(memory, 4, 0), StatusCode::Ok);
-    assert_eq!(
-        kept(99, |out| prepare(memory, &bytes, out)),
-        (StatusCode::PoolFull, 99)
-    );
+    assert_eq!(kept(99, |out| prepare(memory, &bytes, out)), (StatusCode::PoolFull, 99));
     assert_eq!(dsp_usage(memory).reserved_bytes, 0);
-    assert_eq!(
-        acacia_audio_set_memory_limit(memory, 4, u64::MAX),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_audio_set_memory_limit(memory, 4, u64::MAX), StatusCode::Ok);
     let program = written(|out| prepare(memory, &bytes, out)).unwrap();
     let usage = dsp_usage(memory);
     assert!(usage.peak_bytes > usage.reserved_bytes && usage.reserved_bytes > 0);
@@ -211,11 +205,7 @@ fn source_graph_ffi_accepts_streamed_assets_and_retriggers_without_source_files(
         let mut output = [0.0; 32];
         mixer.render(&mut output, 32, 1, 48_000);
         assert_eq!(&output[..3], &[0.0; 3]);
-        assert!(
-            output[3..]
-                .iter()
-                .all(|sample| (*sample - 0.25).abs() < 1e-6)
-        );
+        assert!(output[3..].iter().all(|sample| (*sample - 0.25).abs() < 1e-6));
     }
     #[cfg(not(feature = "test-support"))]
     drop(command);
@@ -250,13 +240,7 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
                 default: Some(GraphValue::Float(1.0)),
             },
         )
-        .node(
-            4,
-            SourceGraphNodeKind::Gain {
-                channels: 1,
-                gain: 1.0,
-            },
-        )
+        .node(4, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
         .node(
             5,
             SourceGraphNodeKind::Input {
@@ -288,14 +272,7 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
     let (mut id, mut clip, mut graph, mut voice) = ([0; 16], 0, 0, 0);
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_audio_clip_generated(
-                0,
-                440.0,
-                0.01,
-                48_000,
-                Out::from(&mut id),
-                Out::from(&mut clip)
-            ),
+            acacia_audio_clip_generated(0, 440.0, 0.01, 48_000, Out::from(&mut id), Out::from(&mut clip)),
             StatusCode::Ok
         );
         let binding = FfiAudioGraphClip {
@@ -322,10 +299,7 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
         release_asset_handle(clip).unwrap();
         assert_eq!(play(graph, Out::from(&mut voice)), StatusCode::Ok);
         assert_eq!(acacia_audio_source_graph_release(graph), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_source_graph_release(graph),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_source_graph_release(graph), StatusCode::InvalidArgument);
         // SAFETY: every input name is a live byte string of the length passed
         // with it; the null name with a nonzero length is a rejection under
         // test.
@@ -386,10 +360,7 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
         }
         #[cfg(not(feature = "test-support"))]
         drop(start);
-        assert_eq!(
-            kept(99, |out| play(graph, out)),
-            (StatusCode::InvalidArgument, 99)
-        );
+        assert_eq!(kept(99, |out| play(graph, out)), (StatusCode::InvalidArgument, 99));
     });
 }
 
@@ -408,10 +379,8 @@ fn graph_ffi_validates_assets_and_does_not_partially_write_on_failure() {
         )
         .output("audio", GraphPin::new(45, "audio"));
     let bytes = graph.to_runtime_bytes().unwrap();
-    let expected = acacia_binary::binary_value::encode(
-        &acacia_binary::to_value(graph.validate(None).unwrap()).unwrap(),
-    )
-    .unwrap();
+    let expected =
+        acacia_binary::binary_value::encode(&acacia_binary::to_value(graph.validate(None).unwrap()).unwrap()).unwrap();
     let mut order = vec![99; expected.len() + 1];
     let (mut id, mut clip, mut handle) = ([0; 16], 0, 0);
     // SAFETY: every graph, binding, key and output pointer comes from a live
@@ -445,14 +414,7 @@ fn graph_ffi_validates_assets_and_does_not_partially_write_on_failure() {
         );
         assert!(order.iter().all(|&byte| byte == 99));
         assert_eq!(
-            acacia_audio_clip_generated(
-                0,
-                440.0,
-                0.01,
-                48_000,
-                Out::from(&mut id),
-                Out::from(&mut clip)
-            ),
+            acacia_audio_clip_generated(0, 440.0, 0.01, 48_000, Out::from(&mut id), Out::from(&mut clip)),
             StatusCode::Ok
         );
         let binding = FfiAudioGraphClip {
@@ -483,10 +445,7 @@ fn graph_ffi_validates_assets_and_does_not_partially_write_on_failure() {
             ),
             StatusCode::Ok
         );
-        assert_eq!(
-            *loaded_asset::<SourceGraphDefinition>(handle).unwrap(),
-            graph
-        );
+        assert_eq!(*loaded_asset::<SourceGraphDefinition>(handle).unwrap(), graph);
         let count = acacia_audio_source_graph_read(handle, std::ptr::null_mut(), 0);
         assert_eq!(count, bytes.len() as i32);
         let mut read = vec![0; count as usize];
@@ -494,24 +453,13 @@ fn graph_ffi_validates_assets_and_does_not_partially_write_on_failure() {
             acacia_audio_source_graph_read(handle, read.as_mut_ptr(), count as u32),
             count
         );
-        assert_eq!(
-            SourceGraphDefinition::from_runtime_bytes(&read).unwrap(),
-            graph
-        );
+        assert_eq!(SourceGraphDefinition::from_runtime_bytes(&read).unwrap(), graph);
         assert_eq!(
             acacia_audio_source_graph_read(clip, read.as_mut_ptr(), count as u32),
             -1
         );
         assert_eq!(
-            acacia_audio_source_graph_validate(
-                std::ptr::null(),
-                1,
-                0,
-                std::ptr::null(),
-                0,
-                order.as_mut_ptr(),
-                2
-            ),
+            acacia_audio_source_graph_validate(std::ptr::null(), 1, 0, std::ptr::null(), 0, order.as_mut_ptr(), 2),
             -1
         );
         assert_eq!(
@@ -544,9 +492,6 @@ fn graph_ffi_validates_assets_and_does_not_partially_write_on_failure() {
     release_asset_handle(handle).unwrap();
     // SAFETY: a null output with zero capacity is a size query.
     unsafe {
-        assert_eq!(
-            acacia_audio_source_graph_read(handle, std::ptr::null_mut(), 0),
-            -1
-        );
+        assert_eq!(acacia_audio_source_graph_read(handle, std::ptr::null_mut(), 0), -1);
     }
 }

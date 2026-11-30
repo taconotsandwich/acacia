@@ -29,11 +29,7 @@ impl From<FfiMeshFilter> for MeshFilter3D {
     }
 }
 
-pub(crate) fn write_mesh_filter(
-    world: &mut acacia_ecs::World,
-    entity: acacia_core::Entity,
-    data: &FfiMeshFilter,
-) {
+pub(crate) fn write_mesh_filter(world: &mut acacia_ecs::World, entity: acacia_core::Entity, data: &FfiMeshFilter) {
     world.add_component(entity, MeshFilter3D::from(*data));
 }
 
@@ -81,11 +77,7 @@ impl TryFrom<FfiMeshRenderer> for MeshRenderer3D {
     }
 }
 
-pub(crate) fn write_mesh_renderer(
-    world: &mut acacia_ecs::World,
-    entity: acacia_core::Entity,
-    data: &FfiMeshRenderer,
-) {
+pub(crate) fn write_mesh_renderer(world: &mut acacia_ecs::World, entity: acacia_core::Entity, data: &FfiMeshRenderer) {
     world.add_component(
         entity,
         MeshRenderer3D::try_from(*data).expect("mesh renderer writes validate their fields"),
@@ -103,10 +95,7 @@ pub(super) fn require_bool_byte(value: u8, name: &str) -> Result<(), StatusCode>
 
 pub(super) fn validate_mesh_renderer(data: &FfiMeshRenderer) -> Result<(), StatusCode> {
     require_bool_byte(data.casts_shadows, "casts_shadows")?;
-    if data.global_illumination > 1
-        || !data.lightmap_scale.is_finite()
-        || data.lightmap_scale <= 0.0
-    {
+    if data.global_illumination > 1 || !data.lightmap_scale.is_finite() || data.lightmap_scale <= 0.0 {
         set_last_error(
             "global_illumination must be ProbeVolumes or Lightmap and lightmap_scale must be finite and positive",
         );

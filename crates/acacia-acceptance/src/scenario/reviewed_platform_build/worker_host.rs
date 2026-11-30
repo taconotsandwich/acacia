@@ -6,9 +6,7 @@ use std::path::PathBuf;
 #[cfg(test)]
 use super::{PlatformBuildCase, WORKER_ROOT_ENV, wasm_bindgen_host::LOCKED_WASM_BINDGEN_VERSION};
 #[cfg(test)]
-use crate::executable_artifact::{
-    ExecutableFileIdentity, ExecutableRole, executable_identity_token,
-};
+use crate::executable_artifact::{ExecutableFileIdentity, ExecutableRole, executable_identity_token};
 use crate::executable_artifact::{HostedExecutableArtifact, RequiredExecutableArtifact};
 #[cfg(test)]
 use crate::scenario::adapters::{PLATFORM_ANDROID_NDK_BIN_ENV, PLATFORM_WEB_RUST_LLD_ENV};
@@ -47,8 +45,7 @@ pub(super) fn prepare_worker_host(
     import_worker: &RequiredExecutableArtifact,
 ) -> Result<PreparedWorkerHost, String> {
     let host_root = scenario_root.join("platform-build-worker-host");
-    fs::create_dir(&host_root)
-        .map_err(|error| format!("create isolated platform-build worker host: {error}"))?;
+    fs::create_dir(&host_root).map_err(|error| format!("create isolated platform-build worker host: {error}"))?;
     let source_test_executable = test_executable.clone();
     let hosted_test_executable = test_executable
         .copy_into(&host_root)
@@ -64,9 +61,7 @@ pub(super) fn prepare_worker_host(
 }
 
 #[cfg(test)]
-pub(in crate::scenario) fn observed_toolchain_executable_identity(
-    case: PlatformBuildCase,
-) -> Result<String, String> {
+pub(in crate::scenario) fn observed_toolchain_executable_identity(case: PlatformBuildCase) -> Result<String, String> {
     let rustc = executable_from_environment("RUSTC", "Rust compiler")?;
     let cargo = executable_from_environment("CARGO", "Cargo")?;
     let path_cargo = resolve_path_executable("cargo")?;
@@ -79,12 +74,9 @@ pub(in crate::scenario) fn observed_toolchain_executable_identity(
     }
     match case {
         PlatformBuildCase::WebRelease => {
-            let rust_lld =
-                executable_from_environment(PLATFORM_WEB_RUST_LLD_ENV, "Web Rust linker")?;
-            let wasm_bindgen = executable_from_environment(
-                ExecutableRole::WasmBindgen.environment_variable(),
-                "wasm-bindgen",
-            )?;
+            let rust_lld = executable_from_environment(PLATFORM_WEB_RUST_LLD_ENV, "Web Rust linker")?;
+            let wasm_bindgen =
+                executable_from_environment(ExecutableRole::WasmBindgen.environment_variable(), "wasm-bindgen")?;
             let root = PathBuf::from(
                 std::env::var_os(WORKER_ROOT_ENV)
                     .ok_or_else(|| "platform-build child has no workspace root".to_owned())?,
@@ -110,9 +102,8 @@ pub(in crate::scenario) fn observed_toolchain_executable_identity(
         }
         PlatformBuildCase::AndroidRelease => {
             let ndk_bin = PathBuf::from(
-                std::env::var_os(PLATFORM_ANDROID_NDK_BIN_ENV).ok_or_else(|| {
-                    "platform-build child has no retained Android NDK bin".to_owned()
-                })?,
+                std::env::var_os(PLATFORM_ANDROID_NDK_BIN_ENV)
+                    .ok_or_else(|| "platform-build child has no retained Android NDK bin".to_owned())?,
             );
             let clang = capture_named_executable(&ndk_bin, "aarch64-linux-android26-clang")?;
             let clangxx = capture_named_executable(&ndk_bin, "aarch64-linux-android26-clang++")?;
@@ -135,28 +126,16 @@ pub(in crate::scenario) fn observed_toolchain_executable_identity(
 }
 
 #[cfg(test)]
-fn executable_from_environment(
-    variable: &str,
-    label: &str,
-) -> Result<ExecutableFileIdentity, String> {
+fn executable_from_environment(variable: &str, label: &str) -> Result<ExecutableFileIdentity, String> {
     let path = PathBuf::from(
-        std::env::var_os(variable)
-            .ok_or_else(|| format!("platform-build child has no {variable} for {label}"))?,
+        std::env::var_os(variable).ok_or_else(|| format!("platform-build child has no {variable} for {label}"))?,
     );
-    ExecutableFileIdentity::capture(path)
-        .map_err(|error| format!("capture {label} identity: {error}"))
+    ExecutableFileIdentity::capture(path).map_err(|error| format!("capture {label} identity: {error}"))
 }
 
 #[cfg(test)]
-fn capture_named_executable(
-    directory: &Path,
-    name: &str,
-) -> Result<ExecutableFileIdentity, String> {
-    for file_name in [
-        name.to_owned(),
-        format!("{name}.exe"),
-        format!("{name}.cmd"),
-    ] {
+fn capture_named_executable(directory: &Path, name: &str) -> Result<ExecutableFileIdentity, String> {
+    for file_name in [name.to_owned(), format!("{name}.exe"), format!("{name}.cmd")] {
         let path = directory.join(file_name);
         if path.is_file() {
             return ExecutableFileIdentity::capture(
@@ -173,8 +152,7 @@ fn capture_named_executable(
 
 #[cfg(test)]
 fn resolve_path_executable(name: &str) -> Result<ExecutableFileIdentity, String> {
-    let path = std::env::var_os("PATH")
-        .ok_or_else(|| "platform-build child has no controlled PATH".to_owned())?;
+    let path = std::env::var_os("PATH").ok_or_else(|| "platform-build child has no controlled PATH".to_owned())?;
     for directory in std::env::split_paths(&path) {
         for file_name in [name.to_owned(), format!("{name}.exe")] {
             let candidate = directory.join(file_name);
@@ -187,9 +165,7 @@ fn resolve_path_executable(name: &str) -> Result<ExecutableFileIdentity, String>
             }
         }
     }
-    Err(format!(
-        "platform-build controlled PATH has no `{name}` executable"
-    ))
+    Err(format!("platform-build controlled PATH has no `{name}` executable"))
 }
 
 #[cfg(test)]

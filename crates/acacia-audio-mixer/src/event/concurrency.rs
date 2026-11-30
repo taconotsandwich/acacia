@@ -34,9 +34,7 @@ impl ConcurrencySettings {
             return Err(invalid("concurrency count must be between 1 and 4096"));
         }
         if !self.retrigger_seconds.is_finite() || self.retrigger_seconds < 0.0 {
-            return Err(invalid(
-                "concurrency retrigger time must be finite and non-negative",
-            ));
+            return Err(invalid("concurrency retrigger time must be finite and non-negative"));
         }
         self.steal_fade.validate()?;
         self.ducking.validate()

@@ -55,11 +55,7 @@ fn test_request(database_id: AssetId) -> MotionMatchRequest {
 }
 
 fn bits(result: MotionMatchResult) -> (u16, u32, u32) {
-    (
-        result.clip_index,
-        result.time.to_bits(),
-        result.cost.to_bits(),
-    )
+    (result.clip_index, result.time.to_bits(), result.cost.to_bits())
 }
 
 #[test]
@@ -91,11 +87,7 @@ fn sync_and_async_queries_select_the_same_frame() {
         database_id: AssetId::new(),
         state_offset: 0,
     };
-    for query in [
-        [0.9, 0.1, 0.0, 1.0],
-        [0.1, 0.9, 0.0, 1.0],
-        [0.0, 0.0, 0.0, 0.0],
-    ] {
+    for query in [[0.9, 0.1, 0.0, 1.0], [0.1, 0.9, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0]] {
         let request = MotionMatchRequest {
             query: query.to_vec(),
             ..test_request(key.database_id)
@@ -169,10 +161,7 @@ fn many_requests_never_start_more_workers_than_the_bound() {
     );
     let expected = bits(request.run(&database).unwrap());
     for key in keys {
-        assert_eq!(
-            bits(queries.complete(key, &database, &request).unwrap()),
-            expected
-        );
+        assert_eq!(bits(queries.complete(key, &database, &request).unwrap()), expected);
     }
     assert_eq!(queries.worker_count(), workers);
 }
@@ -202,10 +191,7 @@ fn completing_takes_a_ready_answer_and_never_waits_for_a_worker() {
     let (mut queries, queue) = held_queue();
     queries.request(key, database.clone(), &request);
     assert_eq!(answer_held(&mut queries, queue), 1);
-    assert_eq!(
-        bits(queries.complete(key, &database, &request).unwrap()),
-        inline
-    );
+    assert_eq!(bits(queries.complete(key, &database, &request).unwrap()), inline);
 }
 
 #[test]
@@ -229,11 +215,7 @@ fn a_dropped_slots_queued_job_never_runs() {
     queries.clear();
     assert!(queries.slots.lock().unwrap().is_empty());
     queries.request(key(5), database.clone(), &request);
-    assert_eq!(
-        answer_held(&mut queries, queue),
-        1,
-        "only the live slot's job may run"
-    );
+    assert_eq!(answer_held(&mut queries, queue), 1, "only the live slot's job may run");
     assert!(queries.has_slot(key(5)));
 }
 
@@ -274,10 +256,7 @@ fn a_panicking_job_does_not_remove_worker_capacity_or_publish_a_false_miss() {
     let worker = thread::spawn(move || {
         let first_job = AtomicBool::new(true);
         work(&Mutex::new(queue), |request, database| {
-            assert!(
-                !first_job.swap(false, Ordering::Relaxed),
-                "injected query panic"
-            );
+            assert!(!first_job.swap(false, Ordering::Relaxed), "injected query panic");
             request.run(database)
         })
     });

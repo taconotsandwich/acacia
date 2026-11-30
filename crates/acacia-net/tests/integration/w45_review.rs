@@ -25,12 +25,9 @@ use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::interest::relevancy::RelevancyPredicate;
 use acacia_net::interest::{InterestConfig, InterestTracker, NetworkRelevancy, TeamId};
-use acacia_net::replication::{
-    NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationPlugin,
-};
+use acacia_net::replication::{NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationPlugin};
 use acacia_net::{
-    ConnectionId, NetPlugin, NetworkOwner, NetworkSession, Replicated, ValidationBaseline,
-    ValidatorRegistry,
+    ConnectionId, NetPlugin, NetworkOwner, NetworkSession, Replicated, ValidationBaseline, ValidatorRegistry,
 };
 #[cfg(feature = "quic")]
 use acacia_net::{NetworkCredentials, QuicLocalDevelopmentIdentity, TransportConfig};
@@ -56,9 +53,7 @@ fn owner_only_entity_outside_radius_still_visible_to_owner() {
     tracker.set_view_origin(other, Vec3::ZERO);
     // Entity is FAR outside the interest radius (1000m > 50m).
     tracker.track_entity(e, Vec3::new(1000.0, 0.0, 0.0));
-    tracker
-        .rules_mut()
-        .set_entity_override(e, NetworkRelevancy::OwnerOnly);
+    tracker.rules_mut().set_entity_override(e, NetworkRelevancy::OwnerOnly);
     tracker.rules_mut().set_owner(e, owner);
 
     tracker.tick(&w);
@@ -66,10 +61,7 @@ fn owner_only_entity_outside_radius_still_visible_to_owner() {
 
     let owner_spawned = spawns.iter().any(|s| s.conn == owner && s.entity == e);
     let other_spawned = spawns.iter().any(|s| s.conn == other && s.entity == e);
-    assert!(
-        owner_spawned,
-        "OwnerOnly outside radius must still be visible to owner"
-    );
+    assert!(owner_spawned, "OwnerOnly outside radius must still be visible to owner");
     assert!(
         !other_spawned,
         "OwnerOnly outside radius must not be visible to other clients"
@@ -342,22 +334,11 @@ fn replication_gates_through_interest_tracker() {
     for _ in 0..50 {
         server.update();
         client.update();
-        if !server
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .is_empty()
-        {
+        if !server.world.resource::<NetworkSession>().connections().is_empty() {
             break;
         }
     }
-    assert!(
-        !server
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .is_empty()
-    );
+    assert!(!server.world.resource::<NetworkSession>().connections().is_empty());
 
     let conn = server.world.resource::<NetworkSession>().connections()[0];
 
@@ -365,9 +346,7 @@ fn replication_gates_through_interest_tracker() {
     // *exclude* it from the tracker's client set (the conn is registered
     // but the entity is not in its relevancy set).
     let server_entity = server.world.spawn();
-    server
-        .world
-        .insert(server_entity, InterestProbe { value: 7 });
+    server.world.insert(server_entity, InterestProbe { value: 7 });
     {
         let tracker = server.world.resource_mut::<InterestTracker>();
         tracker.add_client(conn);
@@ -416,8 +395,7 @@ fn auth_reject_reason_surfaces_on_client_disconnect() {
     // string surfaced by our quinn-close-frame plumbing.
     let server_addr = available_quic_addr();
     let reason_msg = "test policy: explicit reject reason";
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
 
     let mut server = App::new();
     let server_plugin = NetPlugin::new()
@@ -532,27 +510,14 @@ fn replication_without_interest_tracker_ships_to_all() {
     for _ in 0..50 {
         server.update();
         client.update();
-        if !server
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .is_empty()
-        {
+        if !server.world.resource::<NetworkSession>().connections().is_empty() {
             break;
         }
     }
-    assert!(
-        !server
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .is_empty()
-    );
+    assert!(!server.world.resource::<NetworkSession>().connections().is_empty());
 
     let server_entity = server.world.spawn();
-    server
-        .world
-        .insert(server_entity, InterestProbe { value: 99 });
+    server.world.insert(server_entity, InterestProbe { value: 99 });
 
     // Without an InterestTracker resource on the server, the client must
     // still receive the component.
@@ -560,11 +525,7 @@ fn replication_without_interest_tracker_ships_to_all() {
     for _ in 0..20 {
         server.update();
         client.update();
-        let Some(network_id) = server
-            .world
-            .resource::<NetworkEntityRegistry>()
-            .id_for(server_entity)
-        else {
+        let Some(network_id) = server.world.resource::<NetworkEntityRegistry>().id_for(server_entity) else {
             continue;
         };
         let client_peer = client.world.resource::<NetworkSession>().connections()[0];

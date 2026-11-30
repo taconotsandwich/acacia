@@ -129,26 +129,16 @@ pub(in crate::project) fn resolve_existing_package_script_projects(
         )));
     }
 
-    acacia_pkg::csharp::resolve_package_script_projects(
-        &package_dirs.into_iter().collect::<Vec<_>>(),
-    )
-    .map(|projects| {
-        projects
-            .into_iter()
-            .map(|project| project.project_path)
-            .collect()
-    })
-    .map_err(|error| EditorProjectError::PackageScriptsInvalid(error.to_string()))
+    acacia_pkg::csharp::resolve_package_script_projects(&package_dirs.into_iter().collect::<Vec<_>>())
+        .map(|projects| projects.into_iter().map(|project| project.project_path).collect())
+        .map_err(|error| EditorProjectError::PackageScriptsInvalid(error.to_string()))
 }
 
 /// Best-effort resolution of the entry game csproj for props generation. Returns
 /// `None` when scripts are absent or the entry is ambiguous; in the ambiguous
 /// case the build step itself surfaces the loud error, so props generation stays
 /// non-fatal here (it only omits the entry-assembly gating).
-pub(in crate::project) fn resolve_entry_game_csproj(
-    project_dir: &Path,
-    manifest: &ProjectManifest,
-) -> Option<PathBuf> {
+pub(in crate::project) fn resolve_entry_game_csproj(project_dir: &Path, manifest: &ProjectManifest) -> Option<PathBuf> {
     scaffold::resolve_entry_csproj(
         &project_dir.join("assets/scripts/csharp"),
         manifest.scripting.entry_assembly.as_deref(),
@@ -212,22 +202,16 @@ pub(in crate::project) fn resolve_editor_dotnet_tools_in(
     if let Some(dir) = engine_dir {
         let mut candidates = vec![dir];
         candidates.extend(workspace.iter().cloned());
-        if let Some(tools) = resolve_editor_dotnet_tools_from_candidates(
-            EditorDotnetToolSource::ExplicitEngineDir,
-            &candidates,
-        ) {
+        if let Some(tools) =
+            resolve_editor_dotnet_tools_from_candidates(EditorDotnetToolSource::ExplicitEngineDir, &candidates)
+        {
             return Some(tools);
         }
     }
     match bundled {
-        Some(dir) => {
-            resolve_editor_dotnet_tools_from_candidates(EditorDotnetToolSource::AppBundle, &[dir])
-        }
+        Some(dir) => resolve_editor_dotnet_tools_from_candidates(EditorDotnetToolSource::AppBundle, &[dir]),
         None => {
-            let mut tools = resolve_editor_dotnet_tools_from_candidates(
-                EditorDotnetToolSource::Workspace,
-                workspace,
-            )?;
+            let mut tools = resolve_editor_dotnet_tools_from_candidates(EditorDotnetToolSource::Workspace, workspace)?;
             if tools.engine_paths.editor_dll.is_none() {
                 tools.engine_paths.editor_dll = editor_dir.map(|dir| dir.join("Acacia.Editor.dll"));
             }
@@ -289,15 +273,12 @@ pub(in crate::project) fn resolve_editor_dotnet_tools_from_candidates(
 /// Rebuild the Acacia source generator from source so the prebuilt analyzer DLL
 /// the script build consumes is up to date. Installed app bundles skip this and
 /// consume their bundled DLLs as authoritative build inputs.
-pub(in crate::project) fn ensure_source_generator_dll(
-    cancel: &BuildCancelHandle,
-) -> Result<(), EditorProjectError> {
+pub(in crate::project) fn ensure_source_generator_dll(cancel: &BuildCancelHandle) -> Result<(), EditorProjectError> {
     if cancel.is_cancelled() {
         return Err(EditorProjectError::BuildCancelled);
     }
     let workspace = workspace_root();
-    let generator_project =
-        workspace.join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj");
+    let generator_project = workspace.join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj");
     if !generator_project.exists() {
         return Ok(());
     }
@@ -335,9 +316,7 @@ pub(in crate::project) fn ensure_source_generator_dll(
 /// [`ensure_source_generator_dll`]; installed app bundles consume their bundled
 /// `Acacia.Weaver.dll` instead of rebuilding. Built in `Release` to match the
 /// path [`resolve_editor_dotnet_tools_from_candidates`] probes first.
-pub(in crate::project) fn ensure_weaver_dll(
-    cancel: &BuildCancelHandle,
-) -> Result<(), EditorProjectError> {
+pub(in crate::project) fn ensure_weaver_dll(cancel: &BuildCancelHandle) -> Result<(), EditorProjectError> {
     if cancel.is_cancelled() {
         return Err(EditorProjectError::BuildCancelled);
     }
@@ -488,9 +467,7 @@ pub(super) fn run_script_metadata_extraction(
 }
 
 /// Refuses an extraction that left out a file the editor reads afterwards.
-pub(in crate::project) fn require_script_metadata_artifacts(
-    output_dir: &Path,
-) -> Result<(), EditorProjectError> {
+pub(in crate::project) fn require_script_metadata_artifacts(output_dir: &Path) -> Result<(), EditorProjectError> {
     for artifact in [
         "script_fields.rs",
         "field_map.bin",
@@ -520,9 +497,7 @@ pub(super) fn reset_metadata_assembly_list(path: &Path) -> Result<(), EditorProj
     Ok(())
 }
 
-pub(in crate::project) fn load_metadata_assemblies(
-    path: &Path,
-) -> Result<Vec<PathBuf>, EditorProjectError> {
+pub(in crate::project) fn load_metadata_assemblies(path: &Path) -> Result<Vec<PathBuf>, EditorProjectError> {
     let text = std::fs::read_to_string(path).map_err(|error| {
         EditorProjectError::ScriptMetadataFailed(format!(
             "managed build did not produce metadata assembly list {}: {error}",

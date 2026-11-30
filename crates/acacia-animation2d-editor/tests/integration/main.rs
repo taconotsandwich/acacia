@@ -20,10 +20,7 @@ fn the_image_links_its_package_inspection_provider() {
         .iter()
         .map(|provider| (provider.0)().domain().to_owned())
         .collect::<Vec<_>>();
-    assert_eq!(
-        domains,
-        [acacia_core::playback::SPRITE_PLAYBACK_INSPECTION_DOMAIN]
-    );
+    assert_eq!(domains, [acacia_core::playback::SPRITE_PLAYBACK_INSPECTION_DOMAIN]);
 }
 
 fn initialize_editor_registry() {

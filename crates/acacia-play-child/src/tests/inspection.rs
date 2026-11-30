@@ -187,15 +187,8 @@ fn the_editor_inspects_a_session_running_in_another_process() {
         .expect("the fixture child must install");
 
     assert_eq!(session.play_inspection_session(), None);
-    assert!(
-        session
-            .enter_play_mode()
-            .expect("the session must enter")
-            .is_success()
-    );
-    let running = session
-        .play_inspection_session()
-        .expect("Play must report its session");
+    assert!(session.enter_play_mode().expect("the session must enter").is_success());
+    let running = session.play_inspection_session().expect("Play must report its session");
 
     let snapshot = session
         .inspect_play(asking_for_the_root(running))

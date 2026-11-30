@@ -65,12 +65,7 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
     let mut refs = acacia_node::file::SerializedReferenceTable::new();
     refs.insert(
         1,
-        acacia_node::file::SerializedReferenceEntry::new(
-            REFERENCE_TYPE,
-            Vec::new(),
-            BTreeMap::new(),
-        )
-        .unwrap(),
+        acacia_node::file::SerializedReferenceEntry::new(REFERENCE_TYPE, Vec::new(), BTreeMap::new()).unwrap(),
     )
     .unwrap();
     let file = acacia_node::file::NodeFile {

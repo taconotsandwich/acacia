@@ -59,11 +59,7 @@ impl BuildPanel {
         let selected = selected.ok();
         Self {
             selected_index: selected
-                .and_then(|selected| {
-                    targets
-                        .iter()
-                        .position(|target| target.token == selected.token)
-                })
+                .and_then(|selected| targets.iter().position(|target| target.token == selected.token))
                 .map(|index| index as i32)
                 .unwrap_or(-1),
             run_supported: selected.is_some_and(|target| target.run_supported),
@@ -75,14 +71,8 @@ impl BuildPanel {
 }
 
 impl BuildView {
-    pub fn target_for_project(
-        &self,
-        project: &Path,
-    ) -> Result<&'static PlatformBuildTargetSpec, String> {
-        resolve_target(
-            &enabled_build_targets_for_project(project)?,
-            self.target.as_deref(),
-        )
+    pub fn target_for_project(&self, project: &Path) -> Result<&'static PlatformBuildTargetSpec, String> {
+        resolve_target(&enabled_build_targets_for_project(project)?, self.target.as_deref())
     }
 }
 

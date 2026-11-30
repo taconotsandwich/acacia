@@ -58,21 +58,11 @@ pub(crate) fn painted(fit: &str, src: &str, drawing: &UiVectorImage) -> World {
 /// `color` spans.
 pub(crate) fn solid_bounds(world: &World, color: [f32; 4]) -> [f32; 4] {
     let list = world.resource::<UiDrawList>();
-    let mut bounds = [
-        f32::INFINITY,
-        f32::INFINITY,
-        f32::NEG_INFINITY,
-        f32::NEG_INFINITY,
-    ];
+    let mut bounds = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
     for vertex in list.path_vertices.iter() {
         if vertex.radius > 0.0 && vertex.color == color {
             let [x, y] = vertex.position;
-            bounds = [
-                bounds[0].min(x),
-                bounds[1].min(y),
-                bounds[2].max(x),
-                bounds[3].max(y),
-            ];
+            bounds = [bounds[0].min(x), bounds[1].min(y), bounds[2].max(x), bounds[3].max(y)];
         }
     }
     bounds
@@ -97,9 +87,7 @@ img {{ display: block; width: 40px; height: 20px; object-fit: {fit}; }}
 
 /// A server holding `drawing` as the import of `assets/icon.svg`, and an
 /// unrelated asset at `assets/photo.png`.
-pub(crate) fn served(
-    drawing: &UiVectorImage,
-) -> (AssetServer, acacia_loader::Handle<UiVectorImage>) {
+pub(crate) fn served(drawing: &UiVectorImage) -> (AssetServer, acacia_loader::Handle<UiVectorImage>) {
     let id = acacia_core::AssetId::new();
     let mut server = AssetServer::new();
     server.register_loader(UiVectorImageLoader);

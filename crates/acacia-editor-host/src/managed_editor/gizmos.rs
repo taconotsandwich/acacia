@@ -26,15 +26,11 @@ impl EditorGizmoDrawing {
     pub fn new(rust: Vec<super::RustEditor>) -> Self {
         Self { rust, entry: None }
     }
-    fn entry(
-        &mut self,
-    ) -> Result<(&'static CoreClrHost, PathBuf, DrawStartupGizmosFn), ManagedEditorInvokeError>
-    {
+    fn entry(&mut self) -> Result<(&'static CoreClrHost, PathBuf, DrawStartupGizmosFn), ManagedEditorInvokeError> {
         if let Some((host, assembly, draw)) = &self.entry {
             return Ok((host, assembly.clone(), *draw));
         }
-        let directory = super::paths::resolve_dotnet_dir()
-            .ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
+        let directory = super::paths::resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
         let config = required_file_for_invoke(directory.join("Acacia.Editor.runtimeconfig.json"))?;
         let assembly = required_file_for_invoke(directory.join("Acacia.Editor.dll"))?;
         let host = shared_managed_editor_host(&config)?;
@@ -42,21 +38,16 @@ impl EditorGizmoDrawing {
         // SAFETY: `EditorPluginBootstrap.DrawStartupGizmos` takes a request and
         // a result buffer with their lengths and returns `int`.
         let draw: DrawStartupGizmosFn = unsafe {
-            host.runtime().get_function_pointer(
-                &assembly,
-                super::bootstrap::BOOTSTRAP_TYPE,
-                "DrawStartupGizmos",
-            )
+            host.runtime()
+                .get_function_pointer(&assembly, super::bootstrap::BOOTSTRAP_TYPE, "DrawStartupGizmos")
         }?;
         self.entry = Some((host, assembly.clone(), draw));
         Ok((host, assembly, draw))
     }
 
     fn run(&mut self, batch: &GizmoBatch) -> Result<GizmoBatchResult, ManagedEditorInvokeError> {
-        let request =
-            serde_json::to_vec(batch).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
-        let length =
-            i32::try_from(request.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+        let request = serde_json::to_vec(batch).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+        let length = i32::try_from(request.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
         let (host, assembly, draw) = self.entry()?;
         // The frame holds the session, so the drawers run without the host.
         let _detached = super::live_host::HostScope::detach();
@@ -85,11 +76,7 @@ impl EditorGizmoDrawing {
 }
 
 impl GizmoDrawing for EditorGizmoDrawing {
-    fn draw(
-        &mut self,
-        provider: ExtensionProvider,
-        batch: &GizmoBatch,
-    ) -> Result<GizmoBatchResult, String> {
+    fn draw(&mut self, provider: ExtensionProvider, batch: &GizmoBatch) -> Result<GizmoBatchResult, String> {
         match provider {
             ExtensionProvider::CoreClr => self.run(batch).map_err(|error| error.to_string()),
             provider => {
@@ -102,8 +89,7 @@ impl GizmoDrawing for EditorGizmoDrawing {
                 // Both providers draw from authored data while the frame owns
                 // the session. Editor services cannot be reentered here.
                 let _detached = super::live_host::HostScope::detach();
-                serde_json::from_value(editor.call("gizmos", request)?)
-                    .map_err(|error| error.to_string())
+                serde_json::from_value(editor.call("gizmos", request)?).map_err(|error| error.to_string())
             }
         }
     }

@@ -28,11 +28,7 @@ impl PackageControl {
     }
 
     pub fn check(&self) -> Result<(), PkgError> {
-        acacia_process_supervisor::check_cancellation(
-            "install project packages",
-            self.deadline,
-            &|| self.canceled(),
-        )?;
+        acacia_process_supervisor::check_cancellation("install project packages", self.deadline, &|| self.canceled())?;
         Ok(())
     }
 

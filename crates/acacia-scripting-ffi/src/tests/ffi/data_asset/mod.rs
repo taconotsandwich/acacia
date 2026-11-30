@@ -92,20 +92,10 @@ unsafe extern "C" fn refusing_broken_load_fn(
         return 1;
     }
     // SAFETY: every pointer is forwarded unchanged from the data asset loader.
-    unsafe {
-        test_load_fn(
-            asset_id_ptr,
-            asset_id_len,
-            type_id,
-            payload_ptr,
-            payload_len,
-        )
-    }
+    unsafe { test_load_fn(asset_id_ptr, asset_id_len, type_id, payload_ptr, payload_len) }
 }
 
-fn build_server_with(
-    entries: &[(acacia_core::AssetId, &str, Vec<u8>, Vec<&str>)],
-) -> acacia_loader::AssetServer {
+fn build_server_with(entries: &[(acacia_core::AssetId, &str, Vec<u8>, Vec<&str>)]) -> acacia_loader::AssetServer {
     use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId, TomlCatalog};
     use acacia_loader::{AssetServer, MemoryProvider};
 
@@ -191,9 +181,7 @@ fn install_test_data_bridge(world: &mut acacia_ecs::World, managed_types: &[&str
 
 #[test]
 fn pre_cache_populates_dispatcher_for_acaciadata_entries() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     reset_for_test();
 
     let id_data = acacia_core::AssetId::new();
@@ -240,9 +228,7 @@ fn pre_cache_populates_dispatcher_for_acaciadata_entries() {
 
 #[test]
 fn pre_cache_label_filter_skips_unmatched_entries() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     reset_for_test();
 
     let id_a = acacia_core::AssetId::new();
@@ -277,9 +263,7 @@ fn pre_cache_label_filter_skips_unmatched_entries() {
 
 #[test]
 fn pre_cache_excludes_unregistered_native_data_types() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
 
     let id = acacia_core::AssetId::new();
@@ -293,18 +277,13 @@ fn pre_cache_excludes_unregistered_native_data_types() {
     world.insert_resource(server);
     install_test_data_bridge(&mut world, &[]);
 
-    assert_eq!(
-        pre_cache_acaciadata(&mut world, None).unwrap(),
-        DataPreCache::default()
-    );
+    assert_eq!(pre_cache_acaciadata(&mut world, None).unwrap(), DataPreCache::default());
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
 }
 
 #[test]
 fn pre_cache_boots_a_project_with_no_managed_data_types() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
 
     let id = acacia_core::AssetId::new();
@@ -324,10 +303,7 @@ fn pre_cache_boots_a_project_with_no_managed_data_types() {
         reload: None,
     });
 
-    assert_eq!(
-        pre_cache_acaciadata(&mut world, None).unwrap(),
-        DataPreCache::default()
-    );
+    assert_eq!(pre_cache_acaciadata(&mut world, None).unwrap(), DataPreCache::default());
     assert!(world.get_resource::<DataAssetStore>().is_none());
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
 }
@@ -336,9 +312,7 @@ fn pre_cache_boots_a_project_with_no_managed_data_types() {
 /// skipped, and the files on either side of it are still cached.
 #[test]
 fn pre_cache_skips_and_reports_a_file_the_managed_side_refuses() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_for_test();
 
     let first = acacia_core::AssetId::new();
@@ -381,12 +355,7 @@ fn pre_cache_skips_and_reports_a_file_the_managed_side_refuses() {
         report.skipped[0].contains("project://assets/data/invalid.acaciadata"),
         "{report:?}"
     );
-    let mut loaded: Vec<String> = LOAD_CALLS
-        .lock()
-        .unwrap()
-        .iter()
-        .map(|(id, _)| id.clone())
-        .collect();
+    let mut loaded: Vec<String> = LOAD_CALLS.lock().unwrap().iter().map(|(id, _)| id.clone()).collect();
     loaded.sort();
     let mut expected = vec![first.to_string(), last.to_string()];
     expected.sort();
@@ -395,9 +364,7 @@ fn pre_cache_skips_and_reports_a_file_the_managed_side_refuses() {
 
 #[test]
 fn pre_cache_requires_an_asset_server() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     reset_for_test();
 
     let mut world = acacia_ecs::World::new();
@@ -409,9 +376,7 @@ fn pre_cache_requires_an_asset_server() {
 
 #[test]
 fn pre_cache_refuses_to_clobber_active_world_pointer() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     reset_for_test();
 
     let id = acacia_core::AssetId::new();
@@ -437,9 +402,7 @@ fn pre_cache_refuses_to_clobber_active_world_pointer() {
 
 #[test]
 fn load_forwards_the_baked_payload_unchanged() {
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     reset_for_test();
 
     let payload = bake("type = \"MobStatsData\"\nhp = 25\nspeed = 1.5\n");
@@ -473,9 +436,7 @@ fn load_forwards_the_baked_payload_unchanged() {
     }
 
     // The type name stored for the asset came from the binary envelope.
-    let store = world
-        .get_resource::<DataAssetStore>()
-        .expect("DataAssetStore created");
+    let store = world.get_resource::<DataAssetStore>().expect("DataAssetStore created");
     let entry = store.get(asset_id).expect("baked asset entry inserted");
     assert_eq!(entry.type_name, "MobStatsData");
     assert_eq!(entry.payload, payload);
@@ -488,19 +449,12 @@ fn load_ref_loads_the_catalog_payload_under_the_uuid_text() {
     use acacia_scripting_core::error_buffer::peek_last_error;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
 
-    let _guard = PRE_CACHE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     reset_for_test();
 
     let id = acacia_core::AssetId::new();
     let payload = bake("type = \"MobStatsData\"\nhp = 7\n");
-    let server = build_server_with(&[(
-        id,
-        "project://assets/mobs/rat.acaciadata",
-        payload.clone(),
-        vec![],
-    )]);
+    let server = build_server_with(&[(id, "project://assets/mobs/rat.acaciadata", payload.clone(), vec![])]);
     let mut world = acacia_ecs::World::new();
     world.insert_resource(server);
     install_test_data_bridge(&mut world, &["MobStatsData"]);
@@ -522,12 +476,8 @@ fn load_ref_loads_the_catalog_payload_under_the_uuid_text() {
     );
     let calls = LOAD_CALLS.lock().unwrap();
     assert_eq!(*calls, [(id.uuid().to_string(), payload.clone())]);
-    let store = world
-        .get_resource::<DataAssetStore>()
-        .expect("DataAssetStore created");
-    let entry = store
-        .get(&id.uuid().to_string())
-        .expect("catalog asset entry inserted");
+    let store = world.get_resource::<DataAssetStore>().expect("DataAssetStore created");
+    let entry = store.get(&id.uuid().to_string()).expect("catalog asset entry inserted");
     assert_eq!(entry.type_name, "MobStatsData");
     assert_eq!(entry.payload, payload);
 }

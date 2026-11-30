@@ -94,10 +94,7 @@ impl MontageDescriptor {
                 return Err(invalid("a section has no name"));
             }
             if !names.insert(section.name.as_str()) {
-                return Err(invalid(format!(
-                    "section {:?} is named twice",
-                    section.name
-                )));
+                return Err(invalid(format!("section {:?} is named twice", section.name)));
             }
         }
         for section in &self.sections {
@@ -108,10 +105,7 @@ impl MontageDescriptor {
 
     /// The runtime montage, each section checked against its clip's length.
     /// `clip_duration` answers `None` for a clip it cannot read.
-    pub fn compile(
-        &self,
-        clip_duration: impl Fn(&ClipSource) -> Option<f32>,
-    ) -> Result<Montage, InvalidMontage> {
+    pub fn compile(&self, clip_duration: impl Fn(&ClipSource) -> Option<f32>) -> Result<Montage, InvalidMontage> {
         self.validate()?;
         for section in &self.sections {
             let Some(duration) = clip_duration(&section.clip) else {
@@ -129,16 +123,8 @@ impl MontageDescriptor {
         }
         Ok(Montage {
             slot: self.slot.clone(),
-            sections: self
-                .sections
-                .iter()
-                .map(MontageSectionDescriptor::compile)
-                .collect(),
-            duration: self
-                .sections
-                .iter()
-                .map(|s| s.clip_end - s.clip_start)
-                .sum(),
+            sections: self.sections.iter().map(MontageSectionDescriptor::compile).collect(),
+            duration: self.sections.iter().map(|s| s.clip_end - s.clip_start).sum(),
             blend_in: self.blend_in,
             blend_out: self.blend_out,
             blend_out_trigger: self.blend_out_trigger,

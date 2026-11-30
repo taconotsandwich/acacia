@@ -68,12 +68,7 @@ impl<'a> Saves<'a> {
 
     /// Write `data` into `slot` with `metadata`. Writing runs the type's
     /// before-save hook, hence `&mut`.
-    pub fn write<T: TreeObject>(
-        &self,
-        slot: u32,
-        data: &mut T,
-        metadata: &SaveMetadata,
-    ) -> Result<(), StoreError> {
+    pub fn write<T: TreeObject>(&self, slot: u32, data: &mut T, metadata: &SaveMetadata) -> Result<(), StoreError> {
         let bytes = tree::write(data)?;
         let pairs = metadata.pairs()?;
         Ok(self.seam.write_save(self.world, slot, &bytes, &pairs)?)

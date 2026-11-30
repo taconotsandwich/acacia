@@ -21,9 +21,7 @@ impl SessionToken {
         self.0
             .iter()
             .zip(other.0.iter())
-            .fold(0_u8, |difference, (left, right)| {
-                difference | (left ^ right)
-            })
+            .fold(0_u8, |difference, (left, right)| difference | (left ^ right))
             == 0
     }
 }
@@ -51,11 +49,7 @@ impl WorkerHello {
         }
     }
 
-    pub fn validate(
-        &self,
-        expected_token: &SessionToken,
-        expected_pid: u32,
-    ) -> Result<(), HelloError> {
+    pub fn validate(&self, expected_token: &SessionToken, expected_pid: u32) -> Result<(), HelloError> {
         if self.protocol_identity != IMPORT_PROTOCOL_IDENTITY {
             return Err(HelloError::ProtocolIdentity {
                 actual: self.protocol_identity.clone(),

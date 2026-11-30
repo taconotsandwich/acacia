@@ -99,9 +99,7 @@ pub extern "C" fn acacia_input_pop_context(user_index: i32, context_id: u32) -> 
 pub extern "C" fn acacia_input_context_is_active(user_index: i32, context_id: u32) -> FfiBool {
     FfiBool::from(
         read_user(user_index, |_, user| {
-            user.context_stack
-                .iter()
-                .any(|context| context.id == context_id)
+            user.context_stack.iter().any(|context| context.id == context_id)
         })
         .unwrap_or(false),
     )

@@ -72,35 +72,21 @@ fn a_skipped_field_keeps_its_value_on_read() {
         cache: 9,
         ..Plain::default()
     };
-    tree::read_table_into(
-        &table(&[("gold", Value::Integer(2))]),
-        &mut read,
-        LoadMode::Strict,
-    )
-    .expect("reads");
+    tree::read_table_into(&table(&[("gold", Value::Integer(2))]), &mut read, LoadMode::Strict).expect("reads");
     assert_eq!((read.coins, read.cache), (2, 9));
 }
 
 #[test]
 fn a_former_field_name_fills_the_field_and_the_current_name_wins() {
     assert_eq!(strict(&table(&[("old_level", Value::Integer(4))])).level, 4);
-    assert_eq!(
-        strict(&table(&[("older_level", Value::Integer(5))])).level,
-        5
-    );
-    let both = table(&[
-        ("Level", Value::Integer(6)),
-        ("old_level", Value::Integer(4)),
-    ]);
+    assert_eq!(strict(&table(&[("older_level", Value::Integer(5))])).level, 5);
+    let both = table(&[("Level", Value::Integer(6)), ("old_level", Value::Integer(4))]);
     assert_eq!(strict(&both).level, 6);
 }
 
 #[test]
 fn an_unknown_key_fails_strict_but_a_former_name_does_not() {
-    let stored = table(&[
-        ("old_level", Value::Integer(4)),
-        ("bogus", Value::Integer(1)),
-    ]);
+    let stored = table(&[("old_level", Value::Integer(4)), ("bogus", Value::Integer(1))]);
     let mut read = Plain::default();
     let error = tree::read_table_into(&stored, &mut read, LoadMode::Strict).expect_err("strict");
     assert_eq!((error.path(), error.detail()), ("bogus", "unknown key."));
@@ -108,18 +94,9 @@ fn an_unknown_key_fails_strict_but_a_former_name_does_not() {
 
 #[test]
 fn a_former_member_name_reads_as_the_current_member() {
-    assert_eq!(
-        strict(&table(&[("Element", text("Frost"))])).element,
-        Element::Ice
-    );
-    assert_eq!(
-        strict(&table(&[("Element", text("frost"))])).element,
-        Element::Ice
-    );
-    assert_eq!(
-        strict(&table(&[("Element", Value::Integer(1))])).element,
-        Element::Ice
-    );
+    assert_eq!(strict(&table(&[("Element", text("Frost"))])).element, Element::Ice);
+    assert_eq!(strict(&table(&[("Element", text("frost"))])).element, Element::Ice);
+    assert_eq!(strict(&table(&[("Element", Value::Integer(1))])).element, Element::Ice);
 }
 
 #[test]

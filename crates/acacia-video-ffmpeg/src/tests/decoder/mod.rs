@@ -10,27 +10,12 @@ fn assert_planes_cover(frame: &VideoFrame, width: usize, height: usize) {
     };
     let chroma_width = width.div_ceil(2);
     assert!(planes.y_stride >= width, "luma stride {}", planes.y_stride);
-    assert!(
-        planes.uv_stride >= chroma_width,
-        "chroma stride {}",
-        planes.uv_stride
-    );
+    assert!(planes.uv_stride >= chroma_width, "chroma stride {}", planes.uv_stride);
     assert!(planes.y.len() >= (height - 1) * planes.y_stride + width);
     let chroma_bytes = (height.div_ceil(2) - 1) * planes.uv_stride + chroma_width;
-    assert!(
-        planes.u.len() >= chroma_bytes,
-        "Cb plane {}",
-        planes.u.len()
-    );
-    assert!(
-        planes.v.len() >= chroma_bytes,
-        "Cr plane {}",
-        planes.v.len()
-    );
-    assert_eq!(
-        frame.to_rgba8().expect("planes convert").len(),
-        width * height * 4
-    );
+    assert!(planes.u.len() >= chroma_bytes, "Cb plane {}", planes.u.len());
+    assert!(planes.v.len() >= chroma_bytes, "Cr plane {}", planes.v.len());
+    assert_eq!(frame.to_rgba8().expect("planes convert").len(), width * height * 4);
 }
 
 fn drain(decoder: &mut FfmpegDecoder) -> Vec<VideoFrame> {
@@ -48,9 +33,7 @@ fn decodes_av1_opus_webm() {
     assert_eq!(decoder.codec(), VideoCodec::Av1);
     assert_eq!(decoder.container(), VideoContainer::WebM);
 
-    let audio = decoder
-        .audio_metadata()
-        .expect("webm carries Opus audio metadata");
+    let audio = decoder.audio_metadata().expect("webm carries Opus audio metadata");
     assert_eq!(audio.sample_rate, 48_000);
     assert!(audio.channels >= 1);
 
@@ -66,9 +49,7 @@ fn decodes_av1_aac_mp4() {
     assert_eq!(decoder.dimensions(), (64, 64));
     assert_eq!(decoder.codec(), VideoCodec::Av1);
 
-    let audio = decoder
-        .audio_metadata()
-        .expect("mp4 carries AAC audio metadata");
+    let audio = decoder.audio_metadata().expect("mp4 carries AAC audio metadata");
     assert_eq!(audio.sample_rate, 48_000);
     assert!(audio.channels >= 1);
 
@@ -174,19 +155,14 @@ fn high_dynamic_range_is_refused_here_too_and_by_name() {
         TransferFunction::Linear
     );
     for signalled in [Curve::BT709, Curve::IEC61966_2_1, Curve::Unspecified] {
-        assert_eq!(
-            frame_transfer(signalled).expect("SDR"),
-            TransferFunction::Srgb
-        );
+        assert_eq!(frame_transfer(signalled).expect("SDR"), TransferFunction::Srgb);
     }
 
     for (signalled, named) in [
         (Curve::SMPTE2084, "SMPTE ST 2084 (PQ)"),
         (Curve::ARIB_STD_B67, "ARIB STD-B67 (HLG)"),
     ] {
-        let message = frame_transfer(signalled)
-            .expect_err("HDR is refused")
-            .to_string();
+        let message = frame_transfer(signalled).expect_err("HDR is refused").to_string();
         assert!(message.contains(named), "{message}");
         assert!(message.contains("high dynamic range"), "{message}");
     }

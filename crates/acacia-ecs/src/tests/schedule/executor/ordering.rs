@@ -149,10 +149,7 @@ fn world_exclusive_tail_flushes_all_declared_commands() {
 fn mixed_kind_set_cycle_is_rejected_during_initialization() {
     let mut world = World::new();
     let mut executor = PhaseExecutor::new();
-    executor.add_system_to_set(
-        "A",
-        Box::new(LoggingSystem::new("A", Arc::new(Mutex::new(Vec::new())))),
-    );
+    executor.add_system_to_set("A", Box::new(LoggingSystem::new("A", Arc::new(Mutex::new(Vec::new())))));
     executor.add_exclusive_system_to_set("B", |_| {});
     executor.configure_set_order("A", "B");
     executor.configure_set_order("B", "A");
@@ -166,24 +163,13 @@ fn placements_and_access_modes_share_set_ordering() {
     let mut world = World::new();
     let mut executor = PhaseExecutor::new();
 
-    executor.add_system_to_set(
-        "worker-a",
-        Box::new(LoggingSystem::new("parallel-a", log.clone())),
-    );
-    executor.add_schedule_thread_system_to_set(
-        "schedule-thread",
-        Box::new(LoggingSystem::new("serial", log.clone())),
-    );
+    executor.add_system_to_set("worker-a", Box::new(LoggingSystem::new("parallel-a", log.clone())));
+    executor.add_schedule_thread_system_to_set("schedule-thread", Box::new(LoggingSystem::new("serial", log.clone())));
     {
         let log = log.clone();
-        executor.add_exclusive_system_to_set("world-exclusive", move |_| {
-            log.lock().unwrap().push("exclusive")
-        });
+        executor.add_exclusive_system_to_set("world-exclusive", move |_| log.lock().unwrap().push("exclusive"));
     }
-    executor.add_system_to_set(
-        "worker-b",
-        Box::new(LoggingSystem::new("parallel-b", log.clone())),
-    );
+    executor.add_system_to_set("worker-b", Box::new(LoggingSystem::new("parallel-b", log.clone())));
 
     executor.configure_set_order("worker-a", "schedule-thread");
     executor.configure_set_order("schedule-thread", "world-exclusive");

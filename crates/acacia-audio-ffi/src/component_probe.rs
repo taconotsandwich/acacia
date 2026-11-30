@@ -7,9 +7,7 @@ macro_rules! gated_component_exists {
         {
             const _: () = assert!(
                 <$ty as acacia_ecs::Component>::ENABLEABLE
-                    == acacia_scripting_ffi::ffi::component_probe::managed_component_enableable(
-                        $kind
-                    ),
+                    == acacia_scripting_ffi::ffi::component_probe::managed_component_enableable($kind),
                 concat!(
                     "the bindgen enableable flag of managed component kind ",
                     stringify!($kind),

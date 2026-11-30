@@ -19,15 +19,10 @@ fn repeated_renames_keep_bounded_relations_until_the_paths_settle() {
         };
         let now = start + Duration::from_millis(n * 100);
         sender.send(Message::Link(paths)).unwrap();
-        sender
-            .send(Message::Activity(vec!["b".into()], now))
-            .unwrap();
+        sender.send(Message::Activity(vec!["b".into()], now)).unwrap();
         assert!(pending.drain(now).is_empty());
         assert_eq!(pending.links.len(), 1);
     }
-    assert_eq!(
-        pending.drain(start + Duration::from_millis(10_400)).len(),
-        1
-    );
+    assert_eq!(pending.drain(start + Duration::from_millis(10_400)).len(), 1);
     assert!(pending.links.is_empty());
 }

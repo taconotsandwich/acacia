@@ -7,17 +7,13 @@ use std::{
     sync::{Arc, atomic::AtomicBool},
 };
 
-use acacia_test::{
-    SourceLocation, TestDescriptor, TestHost, TestLanguage, TestOptions, TestPresentation,
-    TestResult,
-};
+use acacia_test::{SourceLocation, TestDescriptor, TestHost, TestLanguage, TestOptions, TestPresentation, TestResult};
 use acacia_test_runner::{TestImage, TestTarget, run_image_case};
 use acacia_validation::{
     EvidenceDigest,
     target_runtime::{
         CONTROLLED_FRAME_COUNT, PROBE_BUNDLE_ID, PROBE_TEST_ID, PROTOCOL_VERSION, RESULT_SCHEMA,
-        TargetRuntimeFileIdentity, TargetRuntimeRequest, TargetRuntimeResult,
-        TargetRuntimeWorldProjection,
+        TargetRuntimeFileIdentity, TargetRuntimeRequest, TargetRuntimeResult, TargetRuntimeWorldProjection,
     },
 };
 
@@ -65,11 +61,7 @@ fn bounded(message: String) -> String {
     format!("{} [{dropped} more bytes dropped]", &message[..end])
 }
 
-fn launch(
-    request: &TargetRuntimeRequest,
-    work: &Path,
-    result: &mut TargetRuntimeResult,
-) -> Result<(), String> {
+fn launch(request: &TargetRuntimeRequest, work: &Path, result: &mut TargetRuntimeResult) -> Result<(), String> {
     let target = match request.target.as_str() {
         "android" => TestTarget::Android,
         "ios" => TestTarget::IosSimulator,
@@ -79,8 +71,7 @@ fn launch(
     if Path::new(executable).file_name() != Some(OsStr::new(executable)) {
         return Err(format!("executable name `{executable}` is not a file name"));
     }
-    fs::create_dir(work)
-        .map_err(|error| format!("create runner directory {}: {error}", work.display()))?;
+    fs::create_dir(work).map_err(|error| format!("create runner directory {}: {error}", work.display()))?;
     let package = Path::new(&request.package.path);
     let package_bytes = read(package, "package")?;
     let package_name = package.file_name().unwrap_or_default().to_string_lossy();
@@ -115,11 +106,7 @@ fn descriptor(timestep_seconds_bits: u32) -> TestDescriptor {
     let timestep = f32::from_bits(timestep_seconds_bits);
     TestDescriptor {
         id: PROBE_TEST_ID.to_owned(),
-        name: PROBE_TEST_ID
-            .rsplit("::")
-            .next()
-            .unwrap_or(PROBE_TEST_ID)
-            .to_owned(),
+        name: PROBE_TEST_ID.rsplit("::").next().unwrap_or(PROBE_TEST_ID).to_owned(),
         language: TestLanguage::Rust,
         source: SourceLocation {
             file: String::new(),
@@ -153,9 +140,7 @@ fn observed_world(case: &TestResult) -> Result<TargetRuntimeWorldProjection, Str
     match (observations.next(), observations.next()) {
         (Some(observation), None) => serde_json::from_value(observation.value.clone())
             .map_err(|error| format!("decode the `{WORLD_OBSERVATION}` observation: {error}")),
-        (None, _) => Err(format!(
-            "probe case passed without a `{WORLD_OBSERVATION}` observation"
-        )),
+        (None, _) => Err(format!("probe case passed without a `{WORLD_OBSERVATION}` observation")),
         (Some(_), Some(_)) => Err(format!(
             "probe case recorded more than one `{WORLD_OBSERVATION}` observation"
         )),
@@ -166,8 +151,7 @@ fn observed_world(case: &TestResult) -> Result<TargetRuntimeWorldProjection, Str
 /// native libraries while packaging, so only this copy is the one that runs.
 fn apk_executable(package: &[u8], name: &str) -> Result<Vec<u8>, String> {
     let entry = format!("lib/arm64-v8a/{name}");
-    let mut archive = zip::ZipArchive::new(Cursor::new(package))
-        .map_err(|error| format!("open the APK: {error}"))?;
+    let mut archive = zip::ZipArchive::new(Cursor::new(package)).map_err(|error| format!("open the APK: {error}"))?;
     let mut file = archive
         .by_name(&entry)
         .map_err(|error| format!("find APK entry {entry}: {error}"))?;
@@ -200,8 +184,7 @@ fn extract_app(package: &Path, work: &Path) -> Result<(), String> {
 /// Finds the one `.app` bundle in an extracted iOS package and reads the named
 /// executable inside it.
 fn app_executable(extracted: &Path, name: &str) -> Result<(PathBuf, Vec<u8>), String> {
-    let entries = fs::read_dir(extracted)
-        .map_err(|error| format!("list {}: {error}", extracted.display()))?;
+    let entries = fs::read_dir(extracted).map_err(|error| format!("list {}: {error}", extracted.display()))?;
     let mut apps = Vec::new();
     for entry in entries {
         let path = entry
@@ -211,12 +194,8 @@ fn app_executable(extracted: &Path, name: &str) -> Result<(PathBuf, Vec<u8>), St
             apps.push(path);
         }
     }
-    let [app] = <[PathBuf; 1]>::try_from(apps).map_err(|apps| {
-        format!(
-            "iOS package holds {} .app bundles instead of one",
-            apps.len()
-        )
-    })?;
+    let [app] = <[PathBuf; 1]>::try_from(apps)
+        .map_err(|apps| format!("iOS package holds {} .app bundles instead of one", apps.len()))?;
     let bytes = read(&app.join(name), "executable")?;
     Ok((app, bytes))
 }

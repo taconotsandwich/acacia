@@ -152,11 +152,7 @@ impl ManagedLifecycleRegistry {
         staged.retain(|(staged_id, _), _| *staged_id != script_type_id);
     }
 
-    pub fn descriptor(
-        &self,
-        script_type_id: ScriptTypeId,
-        callback_bit: u16,
-    ) -> Option<&ManagedLifecycleDescriptor> {
+    pub fn descriptor(&self, script_type_id: ScriptTypeId, callback_bit: u16) -> Option<&ManagedLifecycleDescriptor> {
         self.active.get(&(script_type_id, callback_bit))
     }
 
@@ -206,9 +202,7 @@ fn validate_callback_bit(callback_bit: u16) -> Result<(), ManagedLifecycleRegist
     ) {
         Ok(())
     } else {
-        Err(ManagedLifecycleRegistryError::InvalidCallbackBit(
-            callback_bit,
-        ))
+        Err(ManagedLifecycleRegistryError::InvalidCallbackBit(callback_bit))
     }
 }
 

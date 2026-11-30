@@ -31,20 +31,13 @@ pub trait WorldQuery {
     fn required_components(out: &mut RequiredComponents);
 
     /// Acquire column access for a specific archetype table.
-    fn init_guard(
-        table: &ArchetypeTable,
-        write_cursor: ChangeCursor,
-        policy: ActivityPolicyKind,
-    ) -> Self::Guard<'_>;
+    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, policy: ActivityPolicyKind) -> Self::Guard<'_>;
 
     /// Open a mutable row cursor by reborrowing a guard.
     fn fetch_mut<'q, 'w: 'q>(guard: &'q mut Self::Guard<'w>) -> Self::Fetch<'q>;
 
     /// Split an unconsumed fetch into adjacent, disjoint row ranges.
-    fn split_fetch<'q>(
-        fetch: Self::Fetch<'q>,
-        left_len: usize,
-    ) -> (Self::Fetch<'q>, Self::Fetch<'q>);
+    fn split_fetch<'q>(fetch: Self::Fetch<'q>, left_len: usize) -> (Self::Fetch<'q>, Self::Fetch<'q>);
 
     /// Fetch a monotonically increasing row from this fetch's range.
     fn fetch<'q>(fetch: &mut Self::Fetch<'q>, row: usize) -> Self::Item<'q>;
@@ -82,11 +75,7 @@ impl<T: Component> WorldQuery for &T {
         out.push(ComponentTypeId::of::<T>());
     }
 
-    fn init_guard(
-        table: &ArchetypeTable,
-        _write_cursor: ChangeCursor,
-        _policy: ActivityPolicyKind,
-    ) -> Self::Guard<'_> {
+    fn init_guard(table: &ArchetypeTable, _write_cursor: ChangeCursor, _policy: ActivityPolicyKind) -> Self::Guard<'_> {
         table
             .borrow_typed_slice::<T>()
             .expect("typed query resolved to a non-typed component column")
@@ -99,10 +88,7 @@ impl<T: Component> WorldQuery for &T {
         }
     }
 
-    fn split_fetch<'q>(
-        fetch: Self::Fetch<'q>,
-        left_len: usize,
-    ) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
+    fn split_fetch<'q>(fetch: Self::Fetch<'q>, left_len: usize) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
         let (left, right) = fetch.values.split_at(left_len);
         (
             ReadFetch {
@@ -161,8 +147,7 @@ pub(super) struct RowMark<'q> {
 
 impl RowMark<'_> {
     pub(super) fn mark(self) {
-        self.change_trackers
-            .mark_changed(self.row, self.write_cursor);
+        self.change_trackers.mark_changed(self.row, self.write_cursor);
     }
 }
 
@@ -170,10 +155,7 @@ impl<'q, T> WriteFetch<'q, T> {
     /// Take a monotonically increasing row from this fetch's range, leaving
     /// it unmarked until its mark is applied.
     pub(super) fn take(&mut self, row: usize) -> (&'q mut T, RowMark<'q>) {
-        assert!(
-            row >= self.next_row,
-            "query rows must increase monotonically"
-        );
+        assert!(row >= self.next_row, "query rows must increase monotonically");
         let values = core::mem::take(&mut self.values);
         let (_, remaining) = values
             .split_at_mut_checked(row - self.next_row)
@@ -209,11 +191,7 @@ impl<T: Component> WorldQuery for &mut T {
         out.push(ComponentTypeId::of::<T>());
     }
 
-    fn init_guard(
-        table: &ArchetypeTable,
-        write_cursor: ChangeCursor,
-        _policy: ActivityPolicyKind,
-    ) -> Self::Guard<'_> {
+    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, _policy: ActivityPolicyKind) -> Self::Guard<'_> {
         let change_trackers = table
             .change_trackers(ComponentTypeId::of::<T>())
             .expect("matches_archetype was true but change tracker not found");
@@ -235,10 +213,7 @@ impl<T: Component> WorldQuery for &mut T {
         }
     }
 
-    fn split_fetch<'q>(
-        fetch: Self::Fetch<'q>,
-        left_len: usize,
-    ) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
+    fn split_fetch<'q>(fetch: Self::Fetch<'q>, left_len: usize) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
         let (left, right) = fetch.values.split_at_mut(left_len);
         (
             WriteFetch {
@@ -301,11 +276,7 @@ impl<T: Component> WorldQuery for Option<&T> {
 
     fn required_components(_out: &mut RequiredComponents) {}
 
-    fn init_guard(
-        table: &ArchetypeTable,
-        write_cursor: ChangeCursor,
-        policy: ActivityPolicyKind,
-    ) -> Self::Guard<'_> {
+    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, policy: ActivityPolicyKind) -> Self::Guard<'_> {
         let component = ComponentTypeId::of::<T>();
         table.has_component(component).then(|| {
             (
@@ -321,10 +292,7 @@ impl<T: Component> WorldQuery for Option<&T> {
             .map(|(guard, disabled)| (<&T as WorldQuery>::fetch_mut(guard), *disabled))
     }
 
-    fn split_fetch<'q>(
-        fetch: Self::Fetch<'q>,
-        left_len: usize,
-    ) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
+    fn split_fetch<'q>(fetch: Self::Fetch<'q>, left_len: usize) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
         match fetch {
             Some((fetch, disabled)) => {
                 let (left, right) = <&T as WorldQuery>::split_fetch(fetch, left_len);
@@ -355,10 +323,7 @@ impl<T: Component> ReadOnlyWorldQuery for Option<&T> {
 // ---------------------------------------------------------------------------
 
 impl<T: Component> WorldQuery for Option<&mut T> {
-    type Guard<'w> = Option<(
-        <&'w mut T as WorldQuery>::Guard<'w>,
-        Option<&'w ActivityBits>,
-    )>;
+    type Guard<'w> = Option<(<&'w mut T as WorldQuery>::Guard<'w>, Option<&'w ActivityBits>)>;
     type Fetch<'q> = Option<(WriteFetch<'q, T>, Option<&'q ActivityBits>)>;
     type Item<'q> = Option<&'q mut T>;
 
@@ -372,11 +337,7 @@ impl<T: Component> WorldQuery for Option<&mut T> {
 
     fn required_components(_out: &mut RequiredComponents) {}
 
-    fn init_guard(
-        table: &ArchetypeTable,
-        write_cursor: ChangeCursor,
-        policy: ActivityPolicyKind,
-    ) -> Self::Guard<'_> {
+    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, policy: ActivityPolicyKind) -> Self::Guard<'_> {
         let component = ComponentTypeId::of::<T>();
         table.has_component(component).then(|| {
             (
@@ -392,10 +353,7 @@ impl<T: Component> WorldQuery for Option<&mut T> {
             .map(|(guard, disabled)| (<&mut T as WorldQuery>::fetch_mut(guard), *disabled))
     }
 
-    fn split_fetch<'q>(
-        fetch: Self::Fetch<'q>,
-        left_len: usize,
-    ) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
+    fn split_fetch<'q>(fetch: Self::Fetch<'q>, left_len: usize) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
         match fetch {
             Some((fetch, disabled)) => {
                 let (left, right) = <&mut T as WorldQuery>::split_fetch(fetch, left_len);
@@ -435,11 +393,7 @@ impl WorldQuery for acacia_core::Entity {
 
     fn required_components(_out: &mut RequiredComponents) {}
 
-    fn init_guard(
-        table: &ArchetypeTable,
-        _write_cursor: ChangeCursor,
-        _policy: ActivityPolicyKind,
-    ) -> Self::Guard<'_> {
+    fn init_guard(table: &ArchetypeTable, _write_cursor: ChangeCursor, _policy: ActivityPolicyKind) -> Self::Guard<'_> {
         table.entities()
     }
 
@@ -450,10 +404,7 @@ impl WorldQuery for acacia_core::Entity {
         }
     }
 
-    fn split_fetch<'q>(
-        fetch: Self::Fetch<'q>,
-        left_len: usize,
-    ) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
+    fn split_fetch<'q>(fetch: Self::Fetch<'q>, left_len: usize) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
         let (left, right) = fetch.values.split_at(left_len);
         (
             EntityFetch {

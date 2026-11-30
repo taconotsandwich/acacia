@@ -14,12 +14,10 @@ use winit::event_loop::EventLoopProxy;
 use winit::window::Window;
 
 use super::AcaciaEvent;
-use super::frame_timing::{
-    canvas_scale_factor_from_extents, physical_canvas_size, positive_f64, web_render_scale,
-};
+use super::frame_timing::{canvas_scale_factor_from_extents, physical_canvas_size, positive_f64, web_render_scale};
 use super::input::{
-    SharedInputQueue, TouchKind, allocate_touch_slot, dom_key_code_to_control_name,
-    emit_touch_control_events, pointer_button_name, queue_input,
+    SharedInputQueue, TouchKind, allocate_touch_slot, dom_key_code_to_control_name, emit_touch_control_events,
+    pointer_button_name, queue_input,
 };
 
 /// The animation-frame closure, shared with itself so each frame can request
@@ -59,9 +57,7 @@ impl WebFramePump {
         *callback.borrow_mut() = Some(closure);
         request_animation_frame(&callback);
 
-        Self {
-            _callback: callback,
-        }
+        Self { _callback: callback }
     }
 }
 
@@ -220,9 +216,7 @@ impl WebInputBridge {
             &mut listeners,
         );
 
-        Self {
-            _listeners: listeners,
-        }
+        Self { _listeners: listeners }
     }
 }
 
@@ -269,41 +263,25 @@ fn install_pointer_listener(
         // the browser's own mouse-event synthesis so that mouse-only content
         // keeps responding to a single touch.
         if pointer.is_primary() {
-            queue_input(
-                &input_queue,
-                "Mouse/Position",
-                ActionValue::Vector2(position),
-            );
+            queue_input(&input_queue, "Mouse/Position", ActionValue::Vector2(position));
             match dispatch {
                 PointerDispatch::Position => {}
                 PointerDispatch::Press => {
                     if let Some(button) = pointer_button_name(pointer.button()) {
                         pressed_buttons.borrow_mut().insert(button);
-                        queue_input(
-                            &input_queue,
-                            format!("Mouse/{button}"),
-                            ActionValue::Bool(true),
-                        );
+                        queue_input(&input_queue, format!("Mouse/{button}"), ActionValue::Bool(true));
                     }
                 }
                 PointerDispatch::Release => {
                     if let Some(button) = pointer_button_name(pointer.button()) {
                         pressed_buttons.borrow_mut().remove(button);
-                        queue_input(
-                            &input_queue,
-                            format!("Mouse/{button}"),
-                            ActionValue::Bool(false),
-                        );
+                        queue_input(&input_queue, format!("Mouse/{button}"), ActionValue::Bool(false));
                     }
                 }
                 PointerDispatch::Cancel => {
                     let buttons = std::mem::take(&mut *pressed_buttons.borrow_mut());
                     for button in buttons {
-                        queue_input(
-                            &input_queue,
-                            format!("Mouse/{button}"),
-                            ActionValue::Bool(false),
-                        );
+                        queue_input(&input_queue, format!("Mouse/{button}"), ActionValue::Bool(false));
                     }
                 }
             }
@@ -320,11 +298,7 @@ fn install_pointer_listener(
                 PointerDispatch::Cancel => TouchKind::Canceled,
             };
             let mut slots = touch_slots.borrow_mut();
-            if let Some(slot) = allocate_touch_slot(
-                &mut slots[..],
-                pointer.pointer_id(),
-                kind == TouchKind::Began,
-            ) {
+            if let Some(slot) = allocate_touch_slot(&mut slots[..], pointer.pointer_id(), kind == TouchKind::Began) {
                 let pressure = Some(pointer.pressure());
                 let previous_position = touch_positions.borrow()[slot];
                 touch_positions.borrow_mut()[slot] = position;
@@ -351,9 +325,7 @@ fn install_pointer_listener(
         window.request_redraw();
     });
 
-    if let Err(err) =
-        canvas.add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
-    {
+    if let Err(err) = canvas.add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref()) {
         eprintln!("failed to install web pointer input listener for {event_name}: {err:?}");
         return;
     }
@@ -384,17 +356,11 @@ fn install_keyboard_listener(
         } else {
             pressed_keys.borrow_mut().remove(name);
         }
-        queue_input(
-            &input_queue,
-            format!("Keyboard/{name}"),
-            ActionValue::Bool(pressed),
-        );
+        queue_input(&input_queue, format!("Keyboard/{name}"), ActionValue::Bool(pressed));
         window.request_redraw();
     });
 
-    if let Err(err) =
-        canvas.add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
-    {
+    if let Err(err) = canvas.add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref()) {
         eprintln!("failed to install web keyboard input listener for {event_name}: {err:?}");
         return;
     }
@@ -410,9 +376,7 @@ fn install_prevent_default_listener(
     let listener = Closure::<dyn FnMut(web_sys::Event)>::new(|event: web_sys::Event| {
         event.prevent_default();
     });
-    if let Err(err) =
-        canvas.add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
-    {
+    if let Err(err) = canvas.add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref()) {
         eprintln!("failed to install web {event_name} listener: {err:?}");
         return;
     }
@@ -433,18 +397,10 @@ fn install_blur_listener(
 ) {
     let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
         for key in std::mem::take(&mut *pressed_keys.borrow_mut()) {
-            queue_input(
-                &input_queue,
-                format!("Keyboard/{key}"),
-                ActionValue::Bool(false),
-            );
+            queue_input(&input_queue, format!("Keyboard/{key}"), ActionValue::Bool(false));
         }
         for button in std::mem::take(&mut *pressed_buttons.borrow_mut()) {
-            queue_input(
-                &input_queue,
-                format!("Mouse/{button}"),
-                ActionValue::Bool(false),
-            );
+            queue_input(&input_queue, format!("Mouse/{button}"), ActionValue::Bool(false));
         }
 
         let active_touches = {
@@ -479,12 +435,12 @@ fn install_blur_listener(
     }
 
     match web_sys::window() {
-        Some(browser_window) => match browser_window
-            .add_event_listener_with_callback("blur", listener.as_ref().unchecked_ref())
-        {
-            Ok(()) => installed = true,
-            Err(err) => eprintln!("failed to install web window blur listener: {err:?}"),
-        },
+        Some(browser_window) => {
+            match browser_window.add_event_listener_with_callback("blur", listener.as_ref().unchecked_ref()) {
+                Ok(()) => installed = true,
+                Err(err) => eprintln!("failed to install web window blur listener: {err:?}"),
+            }
+        }
         None => eprintln!("failed to install web window blur listener: browser window not found"),
     }
 
@@ -494,19 +450,14 @@ fn install_blur_listener(
 }
 
 #[cfg(target_arch = "wasm32")]
-fn canvas_pointer_position(
-    canvas: &web_sys::HtmlCanvasElement,
-    event: &web_sys::PointerEvent,
-) -> [f32; 2] {
+fn canvas_pointer_position(canvas: &web_sys::HtmlCanvasElement, event: &web_sys::PointerEvent) -> [f32; 2] {
     let rect = canvas.get_bounding_client_rect();
     let css_width = rect.width().max(1.0);
     let css_height = rect.height().max(1.0);
     let backing_width = f64::from(canvas.width().max(1));
     let backing_height = f64::from(canvas.height().max(1));
-    let x = ((f64::from(event.client_x()) - rect.left()) * backing_width / css_width)
-        .clamp(0.0, backing_width);
-    let y = ((f64::from(event.client_y()) - rect.top()) * backing_height / css_height)
-        .clamp(0.0, backing_height);
+    let x = ((f64::from(event.client_x()) - rect.left()) * backing_width / css_width).clamp(0.0, backing_width);
+    let y = ((f64::from(event.client_y()) - rect.top()) * backing_height / css_height).clamp(0.0, backing_height);
     [x as f32, y as f32]
 }
 
@@ -522,10 +473,7 @@ pub(super) fn sync_canvas_backing_metrics(
     let rect_css_width = positive_f64(rect.width());
     let rect_css_height = positive_f64(rect.height());
 
-    if matches!(
-        config.web_canvas_resize_policy,
-        WebCanvasResizePolicy::Manual
-    ) {
+    if matches!(config.web_canvas_resize_policy, WebCanvasResizePolicy::Manual) {
         return WebCanvasMetrics {
             size: fallback_size,
             scale_factor: canvas_scale_factor_from_extents(
@@ -583,12 +531,7 @@ pub(super) fn sync_canvas_backing_metrics(
 
     WebCanvasMetrics {
         size,
-        scale_factor: canvas_scale_factor_from_extents(
-            Some(css_width),
-            Some(css_height),
-            width,
-            height,
-        )
-        .unwrap_or(scale),
+        scale_factor: canvas_scale_factor_from_extents(Some(css_width), Some(css_height), width, height)
+            .unwrap_or(scale),
     }
 }

@@ -1,15 +1,10 @@
-use super::{
-    ObservationContractError, ObservationExpectation, ObservationValue, ObservationValueKind,
-};
+use super::{ObservationContractError, ObservationExpectation, ObservationValue, ObservationValueKind};
 
 impl ObservationExpectation {
     pub(super) fn validated_kind(&self) -> Result<ObservationValueKind, ObservationContractError> {
         match self {
             Self::Exact(expected) => Ok(expected.kind()),
-            Self::WithinAbsolute {
-                expected,
-                tolerance,
-            } => {
+            Self::WithinAbsolute { expected, tolerance } => {
                 require_same_numeric_kind(expected, tolerance)?;
                 if !is_finite(tolerance) {
                     return Err(ObservationContractError::NonFiniteTolerance);
@@ -45,10 +40,7 @@ impl ObservationExpectation {
     pub(super) fn matches(&self, actual: &ObservationValue) -> bool {
         match self {
             Self::Exact(expected) => actual == expected,
-            Self::WithinAbsolute {
-                expected,
-                tolerance,
-            } => within_absolute(actual, expected, tolerance),
+            Self::WithinAbsolute { expected, tolerance } => within_absolute(actual, expected, tolerance),
             Self::AtLeast(minimum) => less_than_or_equal(minimum, actual),
             Self::AtMost(maximum) => less_than_or_equal(actual, maximum),
             Self::BetweenInclusive { minimum, maximum } => {
@@ -74,9 +66,7 @@ fn require_same_numeric_kind(
 
 fn require_finite_numeric(value: &ObservationValue) -> Result<(), ObservationContractError> {
     if !value.kind().is_numeric() {
-        return Err(ObservationContractError::NonNumericExpectation(
-            value.kind(),
-        ));
+        return Err(ObservationContractError::NonNumericExpectation(value.kind()));
     }
     if !is_finite(value) {
         return Err(ObservationContractError::NonFiniteBound);
@@ -89,9 +79,7 @@ fn is_finite(value: &ObservationValue) -> bool {
         ObservationValue::I64(_) | ObservationValue::U64(_) => true,
         ObservationValue::F32Bits(bits) => f32::from_bits(*bits).is_finite(),
         ObservationValue::F64Bits(bits) => f64::from_bits(*bits).is_finite(),
-        ObservationValue::Bool(_)
-        | ObservationValue::Text(_)
-        | ObservationValue::EvidenceDigest(_) => false,
+        ObservationValue::Bool(_) | ObservationValue::Text(_) | ObservationValue::EvidenceDigest(_) => false,
     }
 }
 
@@ -101,9 +89,7 @@ fn is_positive(value: &ObservationValue) -> bool {
         ObservationValue::U64(value) => *value > 0,
         ObservationValue::F32Bits(bits) => f32::from_bits(*bits) > 0.0,
         ObservationValue::F64Bits(bits) => f64::from_bits(*bits) > 0.0,
-        ObservationValue::Bool(_)
-        | ObservationValue::Text(_)
-        | ObservationValue::EvidenceDigest(_) => false,
+        ObservationValue::Bool(_) | ObservationValue::Text(_) | ObservationValue::EvidenceDigest(_) => false,
     }
 }
 
@@ -125,22 +111,14 @@ fn less_than_or_equal(left: &ObservationValue, right: &ObservationValue) -> bool
     }
 }
 
-fn within_absolute(
-    actual: &ObservationValue,
-    expected: &ObservationValue,
-    tolerance: &ObservationValue,
-) -> bool {
+fn within_absolute(actual: &ObservationValue, expected: &ObservationValue, tolerance: &ObservationValue) -> bool {
     match (actual, expected, tolerance) {
-        (
-            ObservationValue::I64(actual),
-            ObservationValue::I64(expected),
-            ObservationValue::I64(tolerance),
-        ) => actual.abs_diff(*expected) <= *tolerance as u64,
-        (
-            ObservationValue::U64(actual),
-            ObservationValue::U64(expected),
-            ObservationValue::U64(tolerance),
-        ) => actual.abs_diff(*expected) <= *tolerance,
+        (ObservationValue::I64(actual), ObservationValue::I64(expected), ObservationValue::I64(tolerance)) => {
+            actual.abs_diff(*expected) <= *tolerance as u64
+        }
+        (ObservationValue::U64(actual), ObservationValue::U64(expected), ObservationValue::U64(tolerance)) => {
+            actual.abs_diff(*expected) <= *tolerance
+        }
         (
             ObservationValue::F32Bits(actual),
             ObservationValue::F32Bits(expected),

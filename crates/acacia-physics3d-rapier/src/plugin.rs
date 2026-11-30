@@ -6,13 +6,12 @@ use crate::backend::RapierBackend3D;
 use acacia_physics3d::resources::PhysicsParentTransformCache3D;
 use acacia_physics3d::systems::cache_parent_transforms;
 use acacia_physics3d::{
-    CharacterController3D, CharacterMotionBuffer3D, Collider3D, ColliderProps3D, CollisionEvent3D,
-    DebugDrawBuffer3D, ForceBuffer3D, Joint3D, JointBrokenEvent3D, PhysicsConfig3D,
-    PhysicsDebugConfig3D, PhysicsWorld3D, Rigidbody3D, TriggerEvent3D, character_clear_deactivated,
-    character_move, joint_break_check, joint_sync, physics_cleanup, physics_debug_draw,
-    physics_publish_events_3d, physics_step, physics_sync, physics_writeback,
-    register_character_controller_descriptor, register_collider_descriptor,
-    register_collider_props_descriptor, register_rigidbody_descriptor,
+    CharacterController3D, CharacterMotionBuffer3D, Collider3D, ColliderProps3D, CollisionEvent3D, DebugDrawBuffer3D,
+    ForceBuffer3D, Joint3D, JointBrokenEvent3D, PhysicsConfig3D, PhysicsDebugConfig3D, PhysicsWorld3D, Rigidbody3D,
+    TriggerEvent3D, character_clear_deactivated, character_move, joint_break_check, joint_sync, physics_cleanup,
+    physics_debug_draw, physics_publish_events_3d, physics_step, physics_sync, physics_writeback,
+    register_character_controller_descriptor, register_collider_descriptor, register_collider_props_descriptor,
+    register_rigidbody_descriptor,
 };
 
 pub struct PhysicsPlugin3D;
@@ -66,8 +65,7 @@ impl Plugin for PhysicsPlugin3D {
         }
 
         app.world.register_component::<Collider3D>("Collider3D");
-        app.world
-            .register_component::<ColliderProps3D>("ColliderProps3D");
+        app.world.register_component::<ColliderProps3D>("ColliderProps3D");
         app.world.register_component::<Rigidbody3D>("Rigidbody3D");
         app.world
             .register_component::<CharacterController3D>("CharacterController3D");
@@ -77,9 +75,7 @@ impl Plugin for PhysicsPlugin3D {
             tracing::warn!("{err}");
         }
 
-        app.add_resource(PhysicsWorld3D::from_backend(Box::new(
-            RapierBackend3D::new(),
-        )));
+        app.add_resource(PhysicsWorld3D::from_backend(Box::new(RapierBackend3D::new())));
         app.register_settings::<PhysicsConfig3D>();
         app.add_resource(ForceBuffer3D::new());
         app.add_resource(PhysicsParentTransformCache3D::default());
@@ -100,11 +96,8 @@ impl Plugin for PhysicsPlugin3D {
             .add_system_to_set(Phase::FixedUpdate, "PhysicsSync3D", joint_sync);
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, "PhysicsStep3D", physics_step);
-        app.schedule.add_system_to_set(
-            Phase::FixedUpdate,
-            "PhysicsJointBreak3D",
-            joint_break_check,
-        );
+        app.schedule
+            .add_system_to_set(Phase::FixedUpdate, "PhysicsJointBreak3D", joint_break_check);
         app.schedule.add_system_to_set(
             Phase::FixedUpdate,
             "PhysicsParentTransformCache3D",
@@ -112,11 +105,8 @@ impl Plugin for PhysicsPlugin3D {
         );
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, "PhysicsWriteback3D", physics_writeback);
-        app.schedule.add_system_to_set(
-            Phase::FixedUpdate,
-            "PhysicsPublishEvents3D",
-            physics_publish_events_3d,
-        );
+        app.schedule
+            .add_system_to_set(Phase::FixedUpdate, "PhysicsPublishEvents3D", physics_publish_events_3d);
 
         app.schedule
             .add_system_to_set(Phase::Update, "CharacterMove", character_move);
@@ -130,11 +120,8 @@ impl Plugin for PhysicsPlugin3D {
             .configure_set_order(Phase::FixedUpdate, "PhysicsCleanup3D", "PhysicsSync3D");
         app.schedule
             .configure_set_order(Phase::FixedUpdate, "PhysicsSync3D", "PhysicsStep3D");
-        app.schedule.configure_set_order(
-            Phase::FixedUpdate,
-            "PhysicsStep3D",
-            "PhysicsJointBreak3D",
-        );
+        app.schedule
+            .configure_set_order(Phase::FixedUpdate, "PhysicsStep3D", "PhysicsJointBreak3D");
         app.schedule.configure_set_order(
             Phase::FixedUpdate,
             "PhysicsJointBreak3D",
@@ -145,11 +132,8 @@ impl Plugin for PhysicsPlugin3D {
             "PhysicsParentTransformCache3D",
             "PhysicsWriteback3D",
         );
-        app.schedule.configure_set_order(
-            Phase::FixedUpdate,
-            "PhysicsWriteback3D",
-            "PhysicsPublishEvents3D",
-        );
+        app.schedule
+            .configure_set_order(Phase::FixedUpdate, "PhysicsWriteback3D", "PhysicsPublishEvents3D");
     }
 }
 

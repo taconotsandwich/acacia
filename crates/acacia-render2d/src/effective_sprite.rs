@@ -36,16 +36,8 @@ pub struct EffectiveSpriteContributor {
 }
 
 impl EffectiveSpriteContributor {
-    pub const fn new(
-        id: &'static str,
-        component: ComponentTypeId,
-        resolve: ResolveEffectiveSprite,
-    ) -> Self {
-        Self {
-            id,
-            component,
-            resolve,
-        }
+    pub const fn new(id: &'static str, component: ComponentTypeId, resolve: ResolveEffectiveSprite) -> Self {
+        Self { id, component, resolve }
     }
 
     pub const fn id(&self) -> &'static str {
@@ -92,9 +84,7 @@ impl EffectiveSpriteRegistry {
     }
 
     pub fn contains(&self, id: &str) -> bool {
-        self.contributors
-            .iter()
-            .any(|contributor| contributor.id == id)
+        self.contributors.iter().any(|contributor| contributor.id == id)
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &EffectiveSpriteContributor> {
@@ -125,9 +115,7 @@ pub(crate) fn resolve_effective_sprite(
     world: &World,
     entity: Entity,
 ) -> Option<Handle<Sprite>> {
-    active
-        .iter()
-        .find_map(|contributor| contributor.resolve(world, entity))
+    active.iter().find_map(|contributor| contributor.resolve(world, entity))
 }
 
 /// Copy the world's registered contributors into `out` (cleared first), so a

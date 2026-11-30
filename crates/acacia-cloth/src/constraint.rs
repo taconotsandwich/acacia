@@ -8,10 +8,7 @@ use crate::cloth_data::{BendConstraint, DistanceConstraint};
 /// For each unique edge in the triangle mesh, creates a distance constraint
 /// with rest_length equal to the distance between the two endpoints.
 /// Edges are deduplicated so that shared edges produce only one constraint.
-pub fn generate_stretch_constraints(
-    indices: &[u32],
-    positions: &[Vec3],
-) -> Vec<DistanceConstraint> {
+pub fn generate_stretch_constraints(indices: &[u32], positions: &[Vec3]) -> Vec<DistanceConstraint> {
     let mut seen = HashSet::new();
     let mut constraints = Vec::new();
 
@@ -64,8 +61,7 @@ pub fn generate_bend_constraints(indices: &[u32], positions: &[Vec3]) -> Vec<Ben
         if opposites.len() == 2 {
             let p3 = opposites[0];
             let p4 = opposites[1];
-            let rest_angle =
-                compute_dihedral_angle(positions[e1], positions[e2], positions[p3], positions[p4]);
+            let rest_angle = compute_dihedral_angle(positions[e1], positions[e2], positions[p3], positions[p4]);
             constraints.push(BendConstraint {
                 p1: e1,
                 p2: e2,
@@ -95,12 +91,7 @@ pub(crate) struct DihedralMeasurement {
     pub(crate) normal2: Vec3,
 }
 
-pub(crate) fn measure_dihedral(
-    e1: Vec3,
-    e2: Vec3,
-    p3: Vec3,
-    p4: Vec3,
-) -> Option<DihedralMeasurement> {
+pub(crate) fn measure_dihedral(e1: Vec3, e2: Vec3, p3: Vec3, p4: Vec3) -> Option<DihedralMeasurement> {
     let edge = e2 - e1;
     let n1 = (p3 - e1).cross(edge);
     let n2 = (p4 - e1).cross(edge);

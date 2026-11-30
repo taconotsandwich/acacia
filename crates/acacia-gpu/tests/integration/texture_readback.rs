@@ -9,9 +9,9 @@
 
 use acacia_gpu::api::TextureViewDescriptor;
 use acacia_gpu::{
-    Extent3d, GpuError, RuntimeTextureFormat, Tex2DRegistry, TexelCopyBufferLayout,
-    TextureDescriptor, TextureDimension, TextureFormat, TextureStore, TextureUsages,
-    read_texture_rgba8, read_texture_rgba8_into, test_helpers::try_init_gpu,
+    Extent3d, GpuError, RuntimeTextureFormat, Tex2DRegistry, TexelCopyBufferLayout, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureStore, TextureUsages, read_texture_rgba8, read_texture_rgba8_into,
+    test_helpers::try_init_gpu,
 };
 
 #[test]
@@ -104,9 +104,7 @@ fn read_texture_rgba8_into_places_rows_at_the_destination_stride() {
     const HEIGHT: u32 = 3;
     const ROW_BYTES: usize = WIDTH as usize * 4;
 
-    let pattern: Vec<u8> = (0..ROW_BYTES * HEIGHT as usize)
-        .map(|i| (i % 251) as u8)
-        .collect();
+    let pattern: Vec<u8> = (0..ROW_BYTES * HEIGHT as usize).map(|i| (i % 251) as u8).collect();
     let mut textures = TextureStore::new();
     let handle = textures.create(
         &gpu,
@@ -146,10 +144,8 @@ fn read_texture_rgba8_into_places_rows_at_the_destination_stride() {
     // 512 is the staging row pitch, so the rows land in one copy; 300 is not.
     for stride in [512, 300] {
         let mut out = vec![0xab; stride * HEIGHT as usize];
-        pollster::block_on(read_texture_rgba8_into(
-            &gpu, texture, WIDTH, HEIGHT, &mut out, stride,
-        ))
-        .expect("read texture into a strided destination");
+        pollster::block_on(read_texture_rgba8_into(&gpu, texture, WIDTH, HEIGHT, &mut out, stride))
+            .expect("read texture into a strided destination");
         for (row, expected) in pattern.as_chunks::<ROW_BYTES>().0.iter().enumerate() {
             let start = row * stride;
             assert_eq!(&out[start..start + ROW_BYTES], expected, "stride {stride}");

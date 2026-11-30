@@ -57,25 +57,21 @@ pub(crate) fn index_attached_script(
     script_type_id: ScriptTypeId,
     revisions_before: ManagedScriptStoreRevisions,
 ) {
-    let attachment_metadata = world
-        .get_resource::<ManagedScriptStore>()
-        .and_then(|store| {
-            store.get(entity, script_type_id).map(|entry| {
-                (
-                    entry.attachment_identity(),
-                    entry.insertion_sequence(),
-                    *entry.slot(),
-                    captured_fixed_blob(entry),
-                )
-            })
-        });
+    let attachment_metadata = world.get_resource::<ManagedScriptStore>().and_then(|store| {
+        store.get(entity, script_type_id).map(|entry| {
+            (
+                entry.attachment_identity(),
+                entry.insertion_sequence(),
+                *entry.slot(),
+                captured_fixed_blob(entry),
+            )
+        })
+    });
     let revisions_after = ScriptDispatchIndex::store_revisions(world);
     let Some(mut index) = world.remove_resource::<ScriptDispatchIndex>() else {
         return;
     };
-    if attachment_metadata.is_some()
-        && !index.accept_attachment_change(revisions_before, revisions_after)
-    {
+    if attachment_metadata.is_some() && !index.accept_attachment_change(revisions_before, revisions_after) {
         world.insert_resource(index);
         return;
     }
@@ -86,10 +82,7 @@ pub(crate) fn index_attached_script(
         // already provides valid metadata for this new entry.
         let indexed = index.upsert(
             DispatchAttachmentKey {
-                key: DispatchIndexKey {
-                    entity,
-                    script_type_id,
-                },
+                key: DispatchIndexKey { entity, script_type_id },
                 attachment_identity,
             },
             insertion_sequence,
@@ -132,18 +125,11 @@ pub(crate) fn remove_indexed_script(
         {
             return;
         }
-        index.remove(DispatchIndexKey {
-            entity,
-            script_type_id,
-        });
+        index.remove(DispatchIndexKey { entity, script_type_id });
     }
 }
 
-pub(crate) fn remove_indexed_entity(
-    world: &mut World,
-    entity: Entity,
-    revisions_before: ManagedScriptStoreRevisions,
-) {
+pub(crate) fn remove_indexed_entity(world: &mut World, entity: Entity, revisions_before: ManagedScriptStoreRevisions) {
     let revisions_after = ScriptDispatchIndex::store_revisions(world);
     let type_revision = world
         .get_resource::<ScriptTypeMap>()
@@ -175,40 +161,28 @@ pub(crate) fn set_indexed_enabled(
         {
             return;
         }
-        index.set_enabled(
-            DispatchIndexKey {
-                entity,
-                script_type_id,
-            },
-            enabled,
-        );
+        index.set_enabled(DispatchIndexKey { entity, script_type_id }, enabled);
     }
 }
 
-pub(crate) fn indexed_handles_for_entity(
-    world: &World,
-    entity: Entity,
-    enabled_only: bool,
-) -> Option<Vec<u64>> {
+pub(crate) fn indexed_handles_for_entity(world: &World, entity: Entity, enabled_only: bool) -> Option<Vec<u64>> {
     if super::super::teardown::is_entity_retiring(world, entity) {
         return Some(Vec::new());
     }
-    world
-        .get_resource::<ScriptDispatchIndex>()
-        .and_then(|index| {
-            let type_revision = world
-                .get_resource::<ScriptTypeMap>()
-                .map_or(0, |types| types.dispatch_revision());
-            if index.observed_type_revision != type_revision || !index.observes_store(world) {
-                return None;
-            }
-            let Some(store) = world.get_resource::<ManagedScriptStore>() else {
-                return Some(Vec::new());
-            };
-            Some(
-                index
-                    .handles_for_entity(world, &store, entity, enabled_only)
-                    .unwrap_or_default(),
-            )
-        })
+    world.get_resource::<ScriptDispatchIndex>().and_then(|index| {
+        let type_revision = world
+            .get_resource::<ScriptTypeMap>()
+            .map_or(0, |types| types.dispatch_revision());
+        if index.observed_type_revision != type_revision || !index.observes_store(world) {
+            return None;
+        }
+        let Some(store) = world.get_resource::<ManagedScriptStore>() else {
+            return Some(Vec::new());
+        };
+        Some(
+            index
+                .handles_for_entity(world, &store, entity, enabled_only)
+                .unwrap_or_default(),
+        )
+    })
 }

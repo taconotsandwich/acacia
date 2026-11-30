@@ -63,11 +63,7 @@ impl CargoMetadata {
     }
 }
 
-fn validate_package_provenance(
-    package: &MetadataPackage,
-    crates_root: &Path,
-    invalid: &mut Vec<String>,
-) {
+fn validate_package_provenance(package: &MetadataPackage, crates_root: &Path, invalid: &mut Vec<String>) {
     let canonical_manifest = match fs::canonicalize(&package.manifest_path) {
         Ok(path) => path,
         Err(error) => {
@@ -80,11 +76,7 @@ fn validate_package_provenance(
         }
     };
     if !canonical_manifest.starts_with(crates_root) || !canonical_manifest.is_file() {
-        invalid.push(format!(
-            "{} manifest at {}",
-            package.name,
-            canonical_manifest.display()
-        ));
+        invalid.push(format!("{} manifest at {}", package.name, canonical_manifest.display()));
         return;
     }
     let Some(package_root) = canonical_manifest.parent() else {
@@ -102,11 +94,7 @@ fn validate_package_provenance(
     for target in &package.targets {
         match fs::canonicalize(&target.src_path) {
             Ok(source) if source.is_file() && source.starts_with(package_root) => {}
-            Ok(source) => invalid.push(format!(
-                "{} target source at {}",
-                package.name,
-                source.display()
-            )),
+            Ok(source) => invalid.push(format!("{} target source at {}", package.name, source.display())),
             Err(error) => invalid.push(format!(
                 "{} target source at {} ({error})",
                 package.name,

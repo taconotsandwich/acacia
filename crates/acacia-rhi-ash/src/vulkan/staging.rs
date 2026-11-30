@@ -65,9 +65,7 @@ impl StagingBuffer {
     }
 
     fn allocation(&self) -> &Allocation {
-        self.allocation
-            .as_ref()
-            .expect("staging allocation is bound")
+        self.allocation.as_ref().expect("staging allocation is bound")
     }
 }
 
@@ -161,13 +159,10 @@ impl PackedWrites {
 
     /// Copies `data` into the next reserved span and returns where it landed.
     pub fn push(&mut self, data: &[u8]) -> RhiResult<(vk::Buffer, u64)> {
-        let staging = self
-            .staging
-            .as_ref()
-            .ok_or_else(|| RhiError::InvalidDescriptor {
-                object: "Vulkan packed staging",
-                reason: "a buffer write was recorded without reserved staging".to_string(),
-            })?;
+        let staging = self.staging.as_ref().ok_or_else(|| RhiError::InvalidDescriptor {
+            object: "Vulkan packed staging",
+            reason: "a buffer write was recorded without reserved staging".to_string(),
+        })?;
         let offset = self.offset;
         staging.write(offset, data)?;
         self.offset = aligned_end(offset, data.len())?;

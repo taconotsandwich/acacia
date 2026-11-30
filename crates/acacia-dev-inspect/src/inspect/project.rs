@@ -14,8 +14,7 @@ fn fail_if_error(action: &str, response: &EditorHostResponse) -> Result<(), Stri
 }
 
 pub(super) fn inspect_project(project: &Path) -> Result<(), String> {
-    let (host, mut session) =
-        acacia_editor_cli::open_in_process(Some(project)).map_err(|err| err.to_string())?;
+    let (host, mut session) = acacia_editor_cli::open_in_process(Some(project)).map_err(|err| err.to_string())?;
 
     let enter = host.dispatch(
         &mut session,
@@ -26,8 +25,7 @@ pub(super) fn inspect_project(project: &Path) -> Result<(), String> {
     let result = (|| {
         let step = host.dispatch(
             &mut session,
-            EditorHostRequest::new(api::EDITOR_APPLICATION_STEP_FRAME)
-                .with_argument("frames", 1_u64.into()),
+            EditorHostRequest::new(api::EDITOR_APPLICATION_STEP_FRAME).with_argument("frames", 1_u64.into()),
         );
         fail_if_error("step frame", &step)?;
 
@@ -57,10 +55,7 @@ pub(super) fn inspect_project(project: &Path) -> Result<(), String> {
 
 fn validate_snapshot(snapshot: Option<&EditorHostValue>, project: &Path) -> Result<(), String> {
     let Some(EditorHostValue::Object(fields)) = snapshot else {
-        return Err(format!(
-            "inspection returned no world for {}",
-            project.display()
-        ));
+        return Err(format!("inspection returned no world for {}", project.display()));
     };
     let version = fields
         .get("node_file")
@@ -81,10 +76,7 @@ fn validate_snapshot(snapshot: Option<&EditorHostValue>, project: &Path) -> Resu
         Some(EditorHostValue::List(nodes)) if !nodes.is_empty()
     );
     if !has_nodes {
-        return Err(format!(
-            "inspection found an empty world for {}",
-            project.display()
-        ));
+        return Err(format!("inspection found an empty world for {}", project.display()));
     }
     Ok(())
 }

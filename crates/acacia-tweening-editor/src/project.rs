@@ -2,9 +2,8 @@
 //! an ordinary text asset and edited one journaled rewrite at a time.
 
 use acacia_editor::project::{
-    AssetDocument, AssetFilesystemOperation, EditorProjectError, OnImportFailure,
-    import_project_asset, normalize_asset_stem, open_project_dir_from_state,
-    write_project_file_atomically,
+    AssetDocument, AssetFilesystemOperation, EditorProjectError, OnImportFailure, import_project_asset,
+    normalize_asset_stem, open_project_dir_from_state, write_project_file_atomically,
 };
 use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
@@ -39,12 +38,9 @@ pub fn create_tween_asset(
     let path = format!("assets/tweens/{stem}.tween.json");
     let file = project_dir.join(&path);
     if file.exists() {
-        return Err(EditorProjectError::AssetPathExists(
-            file.display().to_string(),
-        ));
+        return Err(EditorProjectError::AssetPathExists(file.display().to_string()));
     }
-    let bytes =
-        TweenDocument::read(&TweenClip::sequence().serialize().map_err(invalid)?)?.encode()?;
+    let bytes = TweenDocument::read(&TweenClip::sequence().serialize().map_err(invalid)?)?.encode()?;
     if let Some(parent) = file.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -136,21 +132,14 @@ fn edit_document(
     if !is_tween {
         return Err(EditorProjectError::NotEditableAsset(asset_id.to_string()));
     }
-    source.rewrite(
-        service,
-        state,
-        label,
-        "tween",
-        OnImportFailure::Revert,
-        |before| {
-            let mut document = TweenDocument::read(before)?;
-            let before_value = document.encode()?;
-            mutate(&mut document)?;
-            let after = document.encode()?;
-            // Keep the user's original formatting when the edit changes no values.
-            Ok((after != before_value).then_some(after))
-        },
-    )
+    source.rewrite(service, state, label, "tween", OnImportFailure::Revert, |before| {
+        let mut document = TweenDocument::read(before)?;
+        let before_value = document.encode()?;
+        mutate(&mut document)?;
+        let after = document.encode()?;
+        // Keep the user's original formatting when the edit changes no values.
+        Ok((after != before_value).then_some(after))
+    })
 }
 
 #[cfg(test)]

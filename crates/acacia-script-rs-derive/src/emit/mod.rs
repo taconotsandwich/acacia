@@ -16,10 +16,7 @@ use crate::parse::{DataInput, Presentation, ScriptInput};
 use crate::serializable::{ObjectCodec, StoredField, object_codec};
 
 pub(crate) use fields::field_meta;
-use fields::{
-    bound_assertions, capture_fields, deserialize_fields, field_defaults, field_metadata,
-    field_parts,
-};
+use fields::{bound_assertions, capture_fields, deserialize_fields, field_defaults, field_metadata, field_parts};
 use record::{access_axis, callback_slots, layout_claims};
 
 /// Expand a `#[script]` application: the struct (unchanged, `#[field]` stripped)
@@ -45,24 +42,9 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let bound_assertions = bound_assertions(ident, &field_types, true);
     let fields_static = field_metadata(&field_keys, &field_types, field_count, &input.fields);
 
-    let rr_names: Vec<String> = input
-        .access
-        .resource_reads
-        .iter()
-        .map(|c| c.name.clone())
-        .collect();
-    let rw_names: Vec<String> = input
-        .access
-        .resource_writes
-        .iter()
-        .map(|c| c.name.clone())
-        .collect();
-    let er_names: Vec<String> = input
-        .access
-        .event_reads
-        .iter()
-        .map(|c| c.name.clone())
-        .collect();
+    let rr_names: Vec<String> = input.access.resource_reads.iter().map(|c| c.name.clone()).collect();
+    let rw_names: Vec<String> = input.access.resource_writes.iter().map(|c| c.name.clone()).collect();
+    let er_names: Vec<String> = input.access.event_reads.iter().map(|c| c.name.clone()).collect();
 
     let (cr_static, cr_expr) = access_axis("__ACACIA_CR", &input.access.component_reads);
     let (cw_static, cw_expr) = access_axis("__ACACIA_CW", &input.access.component_writes);
@@ -243,9 +225,7 @@ fn presentation(presentation: &Presentation) -> TokenStream {
     let help_url = optional(&presentation.help_url);
     let icon = match &presentation.icon {
         Some(icon) => quote!(::core::option::Option::Some(#icon)),
-        None => quote!(::core::option::Option::Some(
-            ::acacia_script_rs::EditorIcons::SCRIPT
-        )),
+        None => quote!(::core::option::Option::Some(::acacia_script_rs::EditorIcons::SCRIPT)),
     };
     let order = presentation.menu_order;
     let hidden = presentation.hide_in_menu;

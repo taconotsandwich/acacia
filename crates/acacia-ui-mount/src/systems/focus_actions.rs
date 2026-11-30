@@ -25,8 +25,7 @@ pub fn flush(state: &mut MountedUiInstance, stream: &mut UiActionStream, canvas:
                 )
         })
         .is_some_and(|record| {
-            record.event.what() == (UiEventId::Focus, UiEventPhase::Start)
-                && Some(record.event.source) == next
+            record.event.what() == (UiEventId::Focus, UiEventPhase::Start) && Some(record.event.source) == next
         })
     {
         return;

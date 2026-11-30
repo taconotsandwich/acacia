@@ -12,9 +12,8 @@ use std::time::{Duration, Instant};
 use acacia_app::App;
 use acacia_ecs::Phase;
 use acacia_net::{
-    AuthHandler, AuthResult, ChannelKind, ClientData, NetEvent, NetInbox, NetMessage, NetPlugin,
-    NetworkCredentials, QuicClientTrust, QuicLocalDevelopmentIdentity, QuicServerIdentity,
-    RejectReason, TransportConfig,
+    AuthHandler, AuthResult, ChannelKind, ClientData, NetEvent, NetInbox, NetMessage, NetPlugin, NetworkCredentials,
+    QuicClientTrust, QuicLocalDevelopmentIdentity, QuicServerIdentity, RejectReason, TransportConfig,
 };
 use serde::{Deserialize, Serialize};
 
@@ -55,19 +54,11 @@ fn server_app(addr: SocketAddr, identity: QuicServerIdentity) -> App {
     app.add_plugin(plugin);
 
     let pong_tx = pong_tx_handle.get();
-    app.add_system(
-        Phase::Update,
-        move |inbox: acacia_ecs::Res<NetInbox<Ping>>| {
-            for ping in inbox.drain() {
-                let _ = pong_tx.send(
-                    ping.from,
-                    Pong {
-                        seq: ping.message.seq,
-                    },
-                );
-            }
-        },
-    );
+    app.add_system(Phase::Update, move |inbox: acacia_ecs::Res<NetInbox<Ping>>| {
+        for ping in inbox.drain() {
+            let _ = pong_tx.send(ping.from, Pong { seq: ping.message.seq });
+        }
+    });
 
     app.world
         .resource::<acacia_net::NetworkSession>()
@@ -110,8 +101,7 @@ fn main() {
     tracing_subscriber::fmt::try_init().ok();
 
     let server_addr = available_quic_addr();
-    let development_identity =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development_identity = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
 
     let mut server = server_app(server_addr, development_identity.server_identity());
     println!("server listening on {server_addr}");
@@ -148,9 +138,7 @@ fn main() {
 
     while pong_count < 10 && Instant::now() < deadline {
         if next_seq < 10 {
-            ping_tx
-                .send(conn, Ping { seq: next_seq })
-                .expect("ping send");
+            ping_tx.send(conn, Ping { seq: next_seq }).expect("ping send");
             next_seq += 1;
         }
 

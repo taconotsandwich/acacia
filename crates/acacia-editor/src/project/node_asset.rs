@@ -6,15 +6,14 @@ use acacia_node::{NodeAsset, NodeFile, to_toml_string, write_node_file};
 use crate::state::{EditorState, Node};
 
 use super::paths::{
-    is_node_asset_path, open_project_dir_from_state, parse_asset_id, parse_bool_field,
-    resolve_asset_source_file, source_path_from_registry_path, writable_project_relative_file,
-    write_project_file_atomically,
+    is_node_asset_path, open_project_dir_from_state, parse_asset_id, parse_bool_field, resolve_asset_source_file,
+    source_path_from_registry_path, writable_project_relative_file, write_project_file_atomically,
 };
 use super::{
-    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
-    ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write,
-    canonicalize_node_file_script_fields, commit_project_asset_write, committed_generation,
-    import_project_file, normalize_asset_stem, register_project_source_asset,
+    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    asset_entries_from_store, begin_journaled_asset_write, canonicalize_node_file_script_fields,
+    commit_project_asset_write, committed_generation, import_project_file, normalize_asset_stem,
+    register_project_source_asset,
 };
 
 /// Edit one authoring field on a local node inside a Node asset source file.
@@ -38,9 +37,7 @@ pub fn edit_node_asset_node_field_journaled(
 
     let source_path = source_path_from_registry_path(entry.path());
     if entry.type_name() != NodeAsset::TYPE_NAME || !is_node_asset_path(&source_path) {
-        return Err(EditorProjectError::NotEditableNodeAsset(
-            asset_id.to_string(),
-        ));
+        return Err(EditorProjectError::NotEditableNodeAsset(asset_id.to_string()));
     }
     let source_file = resolve_asset_source_file(&project_dir, &source_path)?
         .ok_or_else(|| EditorProjectError::NotEditableNodeAsset(asset_id.to_string()))?;
@@ -50,14 +47,8 @@ pub fn edit_node_asset_node_field_journaled(
         .map_err(|_| EditorProjectError::NotEditableNodeAsset(asset_id.to_string()))?;
     let mut node_file = acacia_node::parse_node_file(&content)?;
     canonicalize_node_file_script_fields(&project_dir, &mut node_file)?;
-    let Some(index) = node_file
-        .nodes
-        .iter()
-        .position(|node| node.id.to_string() == node_id)
-    else {
-        return Err(EditorProjectError::NotEditableNodeAsset(
-            node_id.to_string(),
-        ));
+    let Some(index) = node_file.nodes.iter().position(|node| node.id.to_string() == node_id) else {
+        return Err(EditorProjectError::NotEditableNodeAsset(node_id.to_string()));
     };
 
     let mut node = Node::from_node_data(node_file.nodes[index].clone());
@@ -73,20 +64,19 @@ pub fn edit_node_asset_node_field_journaled(
             node.name = name.to_string();
         }
         "active" => {
-            node.active = parse_bool_field(value).ok_or_else(|| {
-                EditorProjectError::InvalidNodeAssetFieldValue {
-                    field: field.to_string(),
-                    message: "expected true or false".to_string(),
-                }
+            node.active = parse_bool_field(value).ok_or_else(|| EditorProjectError::InvalidNodeAssetFieldValue {
+                field: field.to_string(),
+                message: "expected true or false".to_string(),
             })?;
         }
         "order" => {
-            node.order = value.trim().parse::<i32>().map_err(|err| {
-                EditorProjectError::InvalidNodeAssetFieldValue {
+            node.order = value
+                .trim()
+                .parse::<i32>()
+                .map_err(|err| EditorProjectError::InvalidNodeAssetFieldValue {
                     field: field.to_string(),
                     message: err.to_string(),
-                }
-            })?;
+                })?;
         }
         other => {
             return Err(EditorProjectError::UnknownNodeAssetField {
@@ -121,10 +111,7 @@ pub fn edit_node_asset_node_field_journaled(
         label.clone(),
         asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
-    state.report_info(
-        format!("Edited Node asset node {node_id}.{field}."),
-        "assets",
-    );
+    state.report_info(format!("Edited Node asset node {node_id}.{field}."), "assets");
 
     Ok(AssetFilesystemOperation {
         transaction_id,
@@ -170,12 +157,7 @@ pub fn write_node_asset(
     let mut node_asset = node_asset.clone();
     canonicalize_node_file_script_fields(&project_dir, &mut node_asset)?;
     write_node_file(&node_asset_path, &node_asset)?;
-    register_project_source_asset(
-        service,
-        write.registry_mut(),
-        &relative_path,
-        NodeAsset::TYPE_NAME,
-    )?;
+    register_project_source_asset(service, write.registry_mut(), &relative_path, NodeAsset::TYPE_NAME)?;
     let store = commit_project_asset_write(service, write)?;
     state.set_assets(asset_entries_from_store(
         service,
@@ -204,12 +186,7 @@ pub fn write_existing_node_asset(
     let mut node_asset = node_asset.clone();
     canonicalize_node_file_script_fields(&project_dir, &mut node_asset)?;
     write_node_file(&node_asset_path, &node_asset)?;
-    register_project_source_asset(
-        service,
-        write.registry_mut(),
-        &normalized,
-        NodeAsset::TYPE_NAME,
-    )?;
+    register_project_source_asset(service, write.registry_mut(), &normalized, NodeAsset::TYPE_NAME)?;
     let store = commit_project_asset_write(service, write)?;
     state.set_assets(asset_entries_from_store(
         service,

@@ -73,9 +73,7 @@ async fn authenticate(
             return Err(CloseCode::Policy);
         };
         let ticket = decode_authentication_frame(bytes).map_err(|_| CloseCode::Policy)?;
-        let connection = connections
-            .try_acquire_owned()
-            .map_err(|_| CloseCode::Again)?;
+        let connection = connections.try_acquire_owned().map_err(|_| CloseCode::Again)?;
         let result = verifier
             .submit(authenticator, address, ticket)
             .map_err(|_| CloseCode::Again)?
@@ -160,10 +158,7 @@ async fn drive(
     };
     if inbound
         .try_send(Inbound {
-            event: TransportEvent::Connected {
-                conn,
-                addr: address,
-            },
+            event: TransportEvent::Connected { conn, addr: address },
             accepted: Some(peer),
             _bytes: None,
             _connection: None,

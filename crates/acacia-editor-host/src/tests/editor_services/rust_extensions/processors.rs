@@ -3,12 +3,10 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use acacia_editor::project::{
-    PlatformBuildError, PlatformBuildParams, PlatformBuildSummary, PlayerBuildOptions,
-};
+use acacia_editor::project::{PlatformBuildError, PlatformBuildParams, PlatformBuildSummary, PlayerBuildOptions};
 use acacia_editor_protocol::build::{
-    BuildConfiguration, BuildOptions, BuildProfile, BuildProfileId, BuildReport, BuildRequest,
-    BuildResultKind, BuildSelection, BuildTarget,
+    BuildConfiguration, BuildOptions, BuildProfile, BuildProfileId, BuildReport, BuildRequest, BuildResultKind,
+    BuildSelection, BuildTarget,
 };
 
 use super::*;
@@ -65,13 +63,9 @@ fn rust_processors_build_route_and_events_share_the_real_host_pipeline() {
     );
     std::fs::write(manifest, contents).unwrap();
     let control = fixture.project.path().join("control");
-    let extra = include_str!("../rust_processor_fixture.rs")
-        .replace("__CONTROL_PATH__", &format!("{control:?}"));
+    let extra = include_str!("../rust_processor_fixture.rs").replace("__CONTROL_PATH__", &format!("{control:?}"));
     writeln!(
-        std::fs::OpenOptions::new()
-            .append(true)
-            .open(&fixture.source)
-            .unwrap(),
+        std::fs::OpenOptions::new().append(true).open(&fixture.source).unwrap(),
         "{extra}"
     )
     .unwrap();
@@ -119,14 +113,8 @@ fn rust_processors_build_route_and_events_share_the_real_host_pipeline() {
         ]
     );
     assert!(
-        initial
-            .iter()
-            .position(|call| call == "first:build.started")
-            .unwrap()
-            < initial
-                .iter()
-                .position(|call| call == "first:post.first")
-                .unwrap()
+        initial.iter().position(|call| call == "first:build.started").unwrap()
+            < initial.iter().position(|call| call == "first:post.first").unwrap()
     );
     assert_eq!(calls.lock().unwrap().len(), 1);
     std::fs::write(&control, "pre").unwrap();
@@ -134,10 +122,7 @@ fn rust_processors_build_route_and_events_share_the_real_host_pipeline() {
     let refused = build();
     assert_eq!(refused.result, BuildResultKind::Failed);
     assert!(refused.errors[0].contains("fixture refused pre"));
-    assert_eq!(
-        &fixture.calls()[before..],
-        ["first:pre.first", "first:pre.refuse"]
-    );
+    assert_eq!(&fixture.calls()[before..], ["first:pre.first", "first:pre.refuse"]);
     assert_eq!(calls.lock().unwrap().len(), 1);
     std::fs::write(&control, "post").unwrap();
     assert_eq!(build().result, BuildResultKind::Succeeded);
@@ -193,9 +178,7 @@ fn rust_processors_build_route_and_events_share_the_real_host_pipeline() {
                 && params.options.profile == "dev"
                 && !params.run)
     );
-    let label = acacia_engine_packages::platform_build_target("linux")
-        .unwrap()
-        .label;
+    let label = acacia_engine_packages::platform_build_target("linux").unwrap().label;
     let profile = BuildProfile {
         output_path: "artifacts/linux".into(),
         ..BuildProfile::platform(BuildTarget::Linux, BuildConfiguration::Debug, label.into())
@@ -208,8 +191,7 @@ fn rust_processors_build_route_and_events_share_the_real_host_pipeline() {
         let _scope = services.extension_scope();
         services.build_pipeline_build(profile_request(profile.clone()))
     };
-    let report: BuildReport =
-        serde_json::from_value(serde_json::to_value(overridden.value.unwrap()).unwrap()).unwrap();
+    let report: BuildReport = serde_json::from_value(serde_json::to_value(overridden.value.unwrap()).unwrap()).unwrap();
     assert_eq!(report.result, BuildResultKind::Succeeded);
     assert_eq!(report.output_path, "artifacts/linux");
     assert_eq!(
@@ -220,11 +202,7 @@ fn rust_processors_build_route_and_events_share_the_real_host_pipeline() {
         name: "Renamed".into(),
         ..profile
     };
-    assert!(
-        !services
-            .build_pipeline_build(profile_request(renamed))
-            .is_success()
-    );
+    assert!(!services.build_pipeline_build(profile_request(renamed)).is_success());
     let mut invalid = request();
     invalid.options.wait_for_completion = false;
     assert!(!services.build_pipeline_build(invalid).is_success());

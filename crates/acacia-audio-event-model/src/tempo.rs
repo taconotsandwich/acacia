@@ -28,13 +28,9 @@ impl Default for TimelineTempo {
 
 impl TimelineTempo {
     /// Clip seconds between grid lines. None for `Immediate`, which has no grid.
-    pub fn line_seconds(
-        &self,
-        quantization: Quantization,
-        ticks_per_quarter_note: u16,
-    ) -> Option<f64> {
-        let (numerator, denominator) = quantization
-            .grid_ratio((self.beats_per_bar, self.beat_unit), ticks_per_quarter_note)?;
+    pub fn line_seconds(&self, quantization: Quantization, ticks_per_quarter_note: u16) -> Option<f64> {
+        let (numerator, denominator) =
+            quantization.grid_ratio((self.beats_per_bar, self.beat_unit), ticks_per_quarter_note)?;
         Some(60.0 / self.bpm * f64::from(numerator) / f64::from(denominator))
     }
 
@@ -47,9 +43,7 @@ impl TimelineTempo {
         ticks_per_quarter_note: u16,
     ) -> Option<f64> {
         let line = self.line_seconds(quantization, ticks_per_quarter_note)?;
-        let index = ((seconds - self.offset_seconds) / line - 1e-9)
-            .ceil()
-            .max(0.0);
+        let index = ((seconds - self.offset_seconds) / line - 1e-9).ceil().max(0.0);
         Some(self.offset_seconds + index * line)
     }
     pub(super) fn validate(&self) -> Result<(), AudioError> {

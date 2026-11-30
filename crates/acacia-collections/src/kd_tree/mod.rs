@@ -93,11 +93,7 @@ impl<T: Clone> KdTree<T> {
     /// Iterate over all points within `radius` of `query`, unordered.
     ///
     /// For zero-allocation hot paths prefer [`KdTree::within_radius_into`].
-    pub fn within_radius<'a>(
-        &'a self,
-        query: Vec3,
-        radius: f32,
-    ) -> impl Iterator<Item = NearestResult<'a, T>> {
+    pub fn within_radius<'a>(&'a self, query: Vec3, radius: f32) -> impl Iterator<Item = NearestResult<'a, T>> {
         let mut buf: SmallVec<[NearestResult<'a, T>; 8]> = SmallVec::new();
         query::within_radius_collect(self, query, radius, &mut buf);
         buf.into_iter()
@@ -109,12 +105,7 @@ impl<T: Clone> KdTree<T> {
     /// This method does **not** clear `out` first; existing contents are
     /// preserved. Callers that want a fresh result list must clear the buffer
     /// before calling.
-    pub fn within_radius_into<'a>(
-        &'a self,
-        query: Vec3,
-        radius: f32,
-        out: &mut Vec<NearestResult<'a, T>>,
-    ) -> usize {
+    pub fn within_radius_into<'a>(&'a self, query: Vec3, radius: f32, out: &mut Vec<NearestResult<'a, T>>) -> usize {
         let before = out.len();
         query::within_radius_into_vec(self, query, radius, out);
         out.len() - before

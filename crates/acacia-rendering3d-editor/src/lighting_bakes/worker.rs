@@ -23,11 +23,12 @@ pub(super) fn trace(
     let (sender, receiver) = mpsc::channel();
     let thread = std::thread::spawn(move || {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            acacia_lightbake::bake_scene_lighting(&input.project, &input.scene, &profile, &control)
-                .map_err(|error| match error {
+            acacia_lightbake::bake_scene_lighting(&input.project, &input.scene, &profile, &control).map_err(|error| {
+                match error {
                     SceneBakeError::Cancelled => Failure::Cancelled,
                     error => Failure::Failed(error.to_string()),
-                })
+                }
+            })
         }))
         .unwrap_or_else(|_| Err(Failure::Failed("The lighting bake worker panicked.".into())));
         let _ = sender.send(result);
@@ -57,9 +58,8 @@ pub(super) fn publish(
                     for (node, data) in probes {
                         let source = data.to_source().map_err(|error| error.to_string())?;
                         let path = ReflectionProbeData::baked_path(&input.scene, node);
-                        std::fs::write(path, source).map_err(|error| {
-                            format!("Reflection source publication failed: {error}")
-                        })?;
+                        std::fs::write(path, source)
+                            .map_err(|error| format!("Reflection source publication failed: {error}"))?;
                     }
                     Ok(count)
                 }

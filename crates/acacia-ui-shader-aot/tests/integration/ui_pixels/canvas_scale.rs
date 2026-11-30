@@ -2,20 +2,16 @@ use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureFormat};
 use acacia_loader::{AssetEvent, Handle};
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
-use acacia_ui_paint::batch::{
-    BatchKind, UiBatch, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
-};
+use acacia_ui_paint::batch::{BatchKind, UiBatch, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
 use acacia_ui_paint::clip::{ClipId, ClipShape};
 use acacia_ui_paint::{UiColorMatrix, UiDrawList, UiEffect, UiLayerId, UiRectInstance};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use {acacia_ui_core::CompiledUiDocument, acacia_ui_mount::UiDocumentStore};
 use {
     acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UiFrameContext,
-    acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system,
-    acacia_ui_mount::systems::layout::ui_layout_system,
+    acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system, acacia_ui_mount::systems::layout::ui_layout_system,
     acacia_ui_mount::systems::style::ui_style_resolution_system,
-    acacia_ui_mount::systems::text::ui_text_shaping_system,
-    acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
 };
 
 use super::{CanvasMode, SIZE, assert_pixel, render_configured, scene};
@@ -26,10 +22,7 @@ fn production_canvas_scaling_keeps_clips_aligned_with_direct_and_isolated_geomet
         return;
     };
     let layout_size = [SIZE as f32 / 1.5; 2];
-    for mode in [
-        CanvasMode::Overlay,
-        CanvasMode::Camera { screen_rect: None },
-    ] {
+    for mode in [CanvasMode::Overlay, CanvasMode::Camera { screen_rect: None }] {
         for isolated in [false, true] {
             for shaped in [false, true] {
                 eprintln!("canvas clip case: {mode:?}, isolated={isolated}, shaped={shaped}");
@@ -60,20 +53,14 @@ fn production_canvas_scaling_keeps_clips_aligned_with_direct_and_isolated_geomet
                     let layer = list.layers.resolve_order().next().unwrap();
                     list.layers.set_boundary_clip(layer, clip);
                 }
-                let pixels = render_configured(
-                    &gpu,
-                    list,
-                    acacia_gpu::TextureFormat::Rgba8Unorm,
-                    mode,
-                    |world| {
-                        if let Some(entries) = world.get_resource_mut::<UiOverlayDrawList>() {
-                            entries.entries[0].layout_size = layout_size;
-                        }
-                        if let Some(entries) = world.get_resource_mut::<UiScreenCameraDrawList>() {
-                            entries.entries[0].layout_size = layout_size;
-                        }
-                    },
-                );
+                let pixels = render_configured(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm, mode, |world| {
+                    if let Some(entries) = world.get_resource_mut::<UiOverlayDrawList>() {
+                        entries.entries[0].layout_size = layout_size;
+                    }
+                    if let Some(entries) = world.get_resource_mut::<UiScreenCameraDrawList>() {
+                        entries.entries[0].layout_size = layout_size;
+                    }
+                });
                 let red = if isolated { 128 } else { 255 };
                 // Logical clip [20,36] becomes target [30,54]. Both axes must
                 // retain coverage beyond the unscaled clip and canvas extents.
@@ -82,12 +69,7 @@ fn production_canvas_scaling_keeps_clips_aligned_with_direct_and_isolated_geomet
                 assert_pixel(&pixels, [58, 42], [0, 0, 0, 255], 1);
                 assert_pixel(&pixels, [42, 58], [0, 0, 0, 255], 1);
                 assert_pixel(&pixels, [27, 42], [0, 0, 0, 255], 1);
-                assert_pixel(
-                    &pixels,
-                    [31, 31],
-                    [if shaped { 0 } else { red }, 0, 0, 255],
-                    2,
-                );
+                assert_pixel(&pixels, [31, 31], [if shaped { 0 } else { red }, 0, 0, 255], 2);
             }
         }
     }
@@ -98,11 +80,8 @@ fn production_canvas_scaling_keeps_clips_aligned_with_direct_and_isolated_geomet
 /// square so the square's edges fall inside the surface rather than on it.
 fn half_pixel_square(effects: &[Vec<UiEffect>]) -> UiDrawList {
     let mut list = UiDrawList::new();
-    list.rect_instances.push(UiRectInstance::solid(
-        [8.5, 8.5],
-        [11.0, 11.0],
-        [1.0, 0.0, 0.0, 1.0],
-    ));
+    list.rect_instances
+        .push(UiRectInstance::solid([8.5, 8.5], [11.0, 11.0], [1.0, 0.0, 0.0, 1.0]));
     list.batches.push(UiBatch {
         kind: BatchKind::Rect,
         instance_start: 0,
@@ -254,13 +233,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     ui_paint_system(&mut world);
     let list = world.remove_resource::<UiDrawList>().unwrap();
     let entries = world.remove_resource::<UiOverlayDrawList>().unwrap();
-    render_configured(
-        gpu,
-        list,
-        TextureFormat::Rgba8Unorm,
-        CanvasMode::Overlay,
-        |world| world.insert_resource(entries),
-    )
+    render_configured(gpu, list, TextureFormat::Rgba8Unorm, CanvasMode::Overlay, |world| {
+        world.insert_resource(entries)
+    })
 }
 
 /// A CSS pixel is 1/96 inch, so on a monitor of 192 pixels per inch at

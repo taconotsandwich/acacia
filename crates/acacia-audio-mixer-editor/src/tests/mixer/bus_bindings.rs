@@ -7,9 +7,8 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioConfig, AudioEvents, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer,
-    AudioPlugin, AudioState, Automation, AutomationTarget, ParameterDefinition, ParameterFlags,
-    ParameterKind,
+    AudioConfig, AudioEvents, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState,
+    Automation, AutomationTarget, ParameterDefinition, ParameterFlags, ParameterKind,
 };
 use acacia_audio_effects::CurveShape;
 use acacia_loader::AssetLoaderPlugin;
@@ -17,9 +16,8 @@ use acacia_loader::AssetLoaderPlugin;
 use super::console::NoGame;
 use crate::mixer::MixSource;
 use crate::mixer::bus_bindings::{
-    continuous_parameter, parse_points, parse_scope, parse_shape, parse_target,
-    plan_remove_binding, plan_remove_binding_parameter, plan_remove_meter, plan_set_binding,
-    plan_set_binding_parameter, plan_set_meter,
+    continuous_parameter, parse_points, parse_scope, parse_shape, parse_target, plan_remove_binding,
+    plan_remove_binding_parameter, plan_remove_meter, plan_set_binding, plan_set_binding_parameter, plan_set_meter,
 };
 use crate::mixer::bus_bindings_view::{
     binding_problems, bindings_text, global_conflicts, live_bindings_text, send_bindings,
@@ -101,32 +99,19 @@ fn only_a_global_parameter_can_be_bound() {
     assert_eq!(parse_scope("global"), Ok(ParameterFlags::GLOBAL));
     for scope in ["instance", "owner"] {
         let refused = parse_scope(scope).unwrap_err();
-        assert!(
-            refused.contains("must read a global parameter"),
-            "{refused}"
-        );
+        assert!(refused.contains("must read a global parameter"), "{refused}");
         assert!(continuous_parameter("X", scope, 0.0, 1.0, 0.0).is_err());
     }
-    assert!(
-        parse_scope("sometimes")
-            .unwrap_err()
-            .contains("not a parameter scope")
-    );
+    assert!(parse_scope("sometimes").unwrap_err().contains("not a parameter scope"));
     assert!(continuous_parameter("", "", 0.0, 1.0, 0.0).is_err());
 
     // And a file written by hand is held to the same rule, on the page too.
     let scoped = bound().replacen("flags = \"GLOBAL\"", "flags = \"\"", 1);
     let problem = load_mixer(&scoped).unwrap_err();
-    assert!(
-        problem.contains("must read a global parameter"),
-        "{problem}"
-    );
+    assert!(problem.contains("must read a global parameter"), "{problem}");
     assert!(bindings_text(&scoped).contains("must read a global parameter"));
     let scoped_again = plan_set_binding_parameter(&scoped, &level(1.0)).unwrap_err();
-    assert!(
-        scoped_again.contains("must read a global parameter"),
-        "{scoped_again}"
-    );
+    assert!(scoped_again.contains("must read a global parameter"), "{scoped_again}");
 }
 
 #[test]
@@ -185,10 +170,7 @@ fn a_range_the_page_cannot_write_is_shown_and_left_as_written() {
 fn a_parameter_in_use_stays_and_a_free_one_goes() {
     let text = bound();
     let driving = plan_remove_binding_parameter(&text, "Level").unwrap_err();
-    assert!(
-        driving.contains("still drives the volume of Music"),
-        "{driving}"
-    );
+    assert!(driving.contains("still drives the volume of Music"), "{driving}");
     let fed = plan_remove_binding_parameter(&text, "Loudness").unwrap_err();
     assert!(fed.contains("meter on 'Voice'"), "{fed}");
     assert!(plan_remove_binding_parameter(&text, "Gone").is_err());
@@ -339,10 +321,7 @@ fn a_renamed_bus_takes_the_table_along_and_a_named_one_stays() {
     }
 
     let named = plan_remove_bus(&text, &[], "Voice").unwrap_err();
-    assert!(
-        named.contains("still named by a binding on the send"),
-        "{named}"
-    );
+    assert!(named.contains("still named by a binding on the send"), "{named}");
 }
 
 #[test]
@@ -370,10 +349,7 @@ fn a_chain_keeps_the_effects_a_binding_writes_where_they_are() {
 
 #[test]
 fn what_the_page_types_parses_or_says_why_not() {
-    assert_eq!(
-        parse_points("0=0, 1 = 2.5,"),
-        Ok(vec![(0.0, 0.0), (1.0, 2.5)])
-    );
+    assert_eq!(parse_points("0=0, 1 = 2.5,"), Ok(vec![(0.0, 0.0), (1.0, 2.5)]));
     assert!(parse_points("0:0").is_err());
     assert_eq!(parse_shape(""), Ok(CurveShape::Linear));
     assert_eq!(parse_shape("s_curve"), Ok(CurveShape::SCurve));
@@ -400,10 +376,7 @@ fn what_the_page_types_parses_or_says_why_not() {
 fn the_table_reads_back_and_names_what_it_lost() {
     let text = bound();
     let shown = bindings_text(&text);
-    assert!(
-        shown.contains("Level: continuous from 0 to 1, default 0.5"),
-        "{shown}"
-    );
+    assert!(shown.contains("Level: continuous from 0 to 1, default 0.5"), "{shown}");
     assert!(
         shown.contains("0. Level drives the volume of Music: 0=0, 1=1 linear"),
         "{shown}"
@@ -420,10 +393,7 @@ fn the_table_reads_back_and_names_what_it_lost() {
     assert!(binding_problems(&text).is_empty());
 
     let lost = text
-        .replace(
-            "bus_volume = { bus = \"Music\" }",
-            "bus_volume = { bus = \"Band\" }",
-        )
+        .replace("bus_volume = { bus = \"Music\" }", "bus_volume = { bus = \"Band\" }")
         .replace("slot = 1", "slot = 6")
         .replacen("bus = \"Voice\"\nparameter", "bus = \"Gone\"\nparameter", 1);
     let problems = binding_problems(&lost);
@@ -450,10 +420,7 @@ fn a_global_declared_differently_elsewhere_is_a_conflict() {
         conflicts[0].contains("conflicting global parameter definitions"),
         "{conflicts:?}"
     );
-    assert!(
-        conflicts[0].contains("assets/a.acaciadata"),
-        "{conflicts:?}"
-    );
+    assert!(conflicts[0].contains("assets/a.acaciadata"), "{conflicts:?}");
 
     assert!(global_conflicts(&[level(1.0)], &[place(level(1.0))]).is_empty());
     let instance = ParameterDefinition {
@@ -500,12 +467,7 @@ impl MixSource for Running {
             sequence: 0,
             runtime: 0,
             received_at: Instant::now(),
-            snapshot: Box::new(AudioInspection::capture(
-                &audio.0,
-                &audio.1,
-                Some(&audio.2),
-                None,
-            )),
+            snapshot: Box::new(AudioInspection::capture(&audio.0, &audio.1, Some(&audio.2), None)),
         }))
     }
 
@@ -540,10 +502,7 @@ fn a_game_takes_the_table_and_refuses_a_conflicting_one() {
 
     let seen = game.observation().unwrap();
     let shown = live_bindings_text(&seen.snapshot);
-    assert!(
-        shown.contains("Level drives the volume of Music"),
-        "{shown}"
-    );
+    assert!(shown.contains("Level drives the volume of Music"), "{shown}");
     assert!(shown.contains("Voice feeds Loudness"), "{shown}");
 
     let moved = text.replacen("max = 1.0", "max = 2.0", 1);

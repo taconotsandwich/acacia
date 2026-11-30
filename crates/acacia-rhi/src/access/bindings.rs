@@ -1,14 +1,12 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    BindGroupHandle, BindGroupLayoutHandle, BindingResource, BindingType, BufferBinding,
-    BufferBindingType, RhiError, RhiResult, StorageTextureAccess, TextureViewHandle,
-    validation::ResolvedBindGroup,
+    BindGroupHandle, BindGroupLayoutHandle, BindingResource, BindingType, BufferBinding, BufferBindingType, RhiError,
+    RhiResult, StorageTextureAccess, TextureViewHandle, validation::ResolvedBindGroup,
 };
 
 use super::{
-    AccessPlan, BufferRange, BufferUse, CommandPosition, CommandSite, SubmissionCatalog,
-    TextureAccess, TextureUse,
+    AccessPlan, BufferRange, BufferUse, CommandPosition, CommandSite, SubmissionCatalog, TextureAccess, TextureUse,
 };
 
 pub(super) struct BoundBindGroup {
@@ -49,10 +47,7 @@ pub(super) fn collect_bind_group_accesses(
         let layout = catalog.resolve_bind_group_layout(*layout_handle)?;
         let dynamic_offsets = dynamic_offsets_by_binding(&group, &bound.dynamic_offsets);
         for declaration in &layout.descriptor.entries {
-            let Some(entry) = entries
-                .iter()
-                .find(|entry| entry.binding == declaration.binding)
-            else {
+            let Some(entry) = entries.iter().find(|entry| entry.binding == declaration.binding) else {
                 continue;
             };
             match &entry.resource {
@@ -125,18 +120,17 @@ fn collect_buffer_binding(
     } else {
         0
     };
-    let offset =
-        binding
-            .offset
-            .checked_add(dynamic_offset)
-            .ok_or_else(|| RhiError::InvalidCommand {
-                operation: position.operation,
-                command: match position.site {
-                    CommandSite::PassBegin | CommandSite::PassEnd => None,
-                    CommandSite::Command(command) => Some(command),
-                },
-                reason: "dynamic buffer binding offset overflows".into(),
-            })?;
+    let offset = binding
+        .offset
+        .checked_add(dynamic_offset)
+        .ok_or_else(|| RhiError::InvalidCommand {
+            operation: position.operation,
+            command: match position.site {
+                CommandSite::PassBegin | CommandSite::PassEnd => None,
+                CommandSite::Command(command) => Some(command),
+            },
+            reason: "dynamic buffer binding offset overflows".into(),
+        })?;
     let usage = match ty {
         BufferBindingType::Uniform => BufferUse::UniformRead,
         BufferBindingType::Storage { read_only: true } => BufferUse::StorageRead,
@@ -179,9 +173,9 @@ fn collect_texture_binding(
             view_dimension: _,
         } => match access {
             StorageTextureAccess::ReadOnly => TextureUse::StorageRead,
-            StorageTextureAccess::WriteOnly
-            | StorageTextureAccess::ReadWrite
-            | StorageTextureAccess::Atomic => TextureUse::StorageReadWrite,
+            StorageTextureAccess::WriteOnly | StorageTextureAccess::ReadWrite | StorageTextureAccess::Atomic => {
+                TextureUse::StorageReadWrite
+            }
         },
     };
     let view = catalog.resolve_texture_view(handle)?;

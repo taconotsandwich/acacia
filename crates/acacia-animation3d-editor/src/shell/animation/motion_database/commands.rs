@@ -67,9 +67,7 @@ pub(super) fn command(
         let clip = snapshot
             .assets
             .iter()
-            .find(|asset| {
-                asset.id == snapshot.selected_asset_id && asset.kind == AnimationClip3D::TYPE_NAME
-            })
+            .find(|asset| asset.id == snapshot.selected_asset_id && asset.kind == AnimationClip3D::TYPE_NAME)
             .or_else(|| {
                 snapshot
                     .assets
@@ -81,11 +79,7 @@ pub(super) fn command(
             .parse()
             .map_err(|_| "Invalid asset identity.")?;
         let name = name.trim();
-        let name = if name.is_empty() {
-            "Motion Database"
-        } else {
-            name
-        };
+        let name = if name.is_empty() { "Motion Database" } else { name };
         return Ok(session.create_motion_database(name, clip));
     }
     let view = session
@@ -115,10 +109,7 @@ pub(super) fn command(
         "motion-database-redo" => return Ok(session.redo_motion_database_draft()),
         "motion-database-time" => return Ok(session.scrub_motion_database_preview(number(value)?)),
         "motion-database-search-query-rate" => {
-            settings.query_rate = value
-                .trim()
-                .parse()
-                .map_err(|_| "Enter a query rate from 1 to 255.")?;
+            settings.query_rate = value.trim().parse().map_err(|_| "Enter a query rate from 1 to 255.")?;
             return Ok(session.set_motion_database_settings(settings));
         }
         "motion-database-sample-rate" => MotionDatabaseEdit::SampleRate(number(value)?),
@@ -127,9 +118,7 @@ pub(super) fn command(
             index: index()?,
             time: number(value)?,
         },
-        "motion-database-trajectory-remove" => {
-            MotionDatabaseEdit::RemoveTrajectoryTime { index: index()? }
-        }
+        "motion-database-trajectory-remove" => MotionDatabaseEdit::RemoveTrajectoryTime { index: index()? },
         "motion-database-add-time" => MotionDatabaseEdit::AddTrajectoryTime(
             config.trajectory_times.last().copied().unwrap_or(0.0) + TRAJECTORY_STEP,
         ),

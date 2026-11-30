@@ -81,12 +81,8 @@ struct RepositorySetup {
 
 impl RepositorySetup {
     fn create(root: PathBuf) -> Result<Self, String> {
-        fs::create_dir(&root)
-            .map_err(|error| format!("create local registry repository root: {error}"))?;
-        let setup = Self {
-            root,
-            retained: false,
-        };
+        fs::create_dir(&root).map_err(|error| format!("create local registry repository root: {error}"))?;
+        let setup = Self { root, retained: false };
         match create_isolated_git_config(&setup.root.join(GIT_CONFIG)) {
             Ok(_) => Ok(setup),
             Err(error) => Err(setup.cleanup_failure(error)),
@@ -129,10 +125,7 @@ impl LocalRegistry {
         Ok(registry)
     }
 
-    pub(in crate::scenario) fn materialize_repositories(
-        &mut self,
-        workspace_root: &Path,
-    ) -> Result<PathBuf, String> {
+    pub(in crate::scenario) fn materialize_repositories(&mut self, workspace_root: &Path) -> Result<PathBuf, String> {
         if !self.realizations.is_empty() {
             return Err("local registry repositories were already materialized".to_owned());
         }
@@ -148,21 +141,16 @@ impl LocalRegistry {
             let mut realizations = BTreeMap::new();
             let mut packages_by_name = BTreeMap::<String, Vec<&LocalPackageVersion>>::new();
             for package in &self.packages {
-                packages_by_name
-                    .entry(package.name.clone())
-                    .or_default()
-                    .push(package);
+                packages_by_name.entry(package.name.clone()).or_default().push(package);
             }
 
             for (name, mut versions) in packages_by_name {
-                versions.sort_by_key(|package| {
-                    Version::parse(&package.version).expect("validated local package version")
-                });
+                versions
+                    .sort_by_key(|package| Version::parse(&package.version).expect("validated local package version"));
                 let repository = repository_root.join(&name);
                 initialize_repository(&repository)?;
                 for (release_index, package) in versions.into_iter().enumerate() {
-                    let version =
-                        Version::parse(&package.version).expect("validated local package version");
+                    let version = Version::parse(&package.version).expect("validated local package version");
                     write_release_files(&repository, package)?;
                     let commit = commit_release(&repository, &version, release_index)?;
                     if commit != package.commit {
@@ -173,8 +161,7 @@ impl LocalRegistry {
                     }
                     let tag = format!("v{version}");
                     run_git(&repository, &["tag", &tag])?;
-                    let tagged_commit =
-                        run_git(&repository, &["rev-parse", &format!("{tag}^{{commit}}")])?;
+                    let tagged_commit = run_git(&repository, &["rev-parse", &format!("{tag}^{{commit}}")])?;
                     if commit != tagged_commit {
                         return Err(format!(
                             "local registry tag `{tag}` resolves to {tagged_commit} instead of {commit}"
@@ -255,10 +242,7 @@ impl LocalRegistry {
         let mut repositories = BTreeSet::new();
         for realization in self.realizations.values() {
             let tag = format!("v{}", realization.version);
-            let commit = run_git(
-                &realization.repository,
-                &["rev-parse", &format!("{tag}^{{commit}}")],
-            )?;
+            let commit = run_git(&realization.repository, &["rev-parse", &format!("{tag}^{{commit}}")])?;
             if commit != realization.commit {
                 return Err(format!(
                     "local registry source `{}` moved from {} to {commit}",
@@ -322,18 +306,10 @@ impl LocalRegistry {
 
         let mut package_versions = BTreeSet::new();
         for package in &self.packages {
-            acacia_pkg::manifest::validate_package_name(&package.name).map_err(|reason| {
-                format!(
-                    "local registry package name `{}` is invalid: {reason}",
-                    package.name
-                )
-            })?;
-            let version = Version::parse(&package.version).map_err(|error| {
-                format!(
-                    "local registry package `{}` has invalid version: {error}",
-                    package.name
-                )
-            })?;
+            acacia_pkg::manifest::validate_package_name(&package.name)
+                .map_err(|reason| format!("local registry package name `{}` is invalid: {reason}", package.name))?;
+            let version = Version::parse(&package.version)
+                .map_err(|error| format!("local registry package `{}` has invalid version: {error}", package.name))?;
             if !package_versions.insert((package.name.as_str(), version)) {
                 return Err(format!(
                     "local registry package `{}` v{} is duplicated",
@@ -361,10 +337,7 @@ impl LocalRegistry {
             }
             validate_dependencies(&package.dependencies)?;
         }
-        let package_names = package_versions
-            .iter()
-            .map(|(name, _)| *name)
-            .collect::<BTreeSet<_>>();
+        let package_names = package_versions.iter().map(|(name, _)| *name).collect::<BTreeSet<_>>();
         for (owner, dependencies) in self
             .projects
             .iter()
@@ -449,36 +422,23 @@ impl VersionProvider for LocalRegistry {
     ) -> Result<Option<String>, PkgError> {
         self.packages
             .iter()
-            .find(|package| {
-                package.name == name
-                    && Version::parse(&package.version).ok().as_ref() == Some(version)
-            })
+            .find(|package| package.name == name && Version::parse(&package.version).ok().as_ref() == Some(version))
             .map(|package| package.engine.clone())
             .ok_or_else(|| PkgError::PackageNotFound(format!("{name} {version}")))
     }
 }
 
 fn initialize_repository(repository: &Path) -> Result<(), String> {
-    fs::create_dir(repository).map_err(|error| {
-        format!(
-            "create local package repository {}: {error}",
-            repository.display()
-        )
-    })?;
+    fs::create_dir(repository)
+        .map_err(|error| format!("create local package repository {}: {error}", repository.display()))?;
     run_git(repository, &["init", "--quiet", "--object-format=sha1"])?;
-    run_git(
-        repository,
-        &["config", "user.email", "c11-package-fixture@invalid"],
-    )?;
+    run_git(repository, &["config", "user.email", "c11-package-fixture@invalid"])?;
     run_git(repository, &["config", "user.name", "C11 Package Fixture"])?;
     run_git(repository, &["config", "commit.gpgSign", "false"])?;
     run_git(repository, &["config", "tag.gpgSign", "false"])?;
     run_git(repository, &["config", "core.autocrlf", "false"])?;
     run_git(repository, &["config", "core.eol", "lf"])?;
-    run_git(
-        repository,
-        &["config", "core.hooksPath", ".git/c11-disabled-hooks"],
-    )?;
+    run_git(repository, &["config", "core.hooksPath", ".git/c11-disabled-hooks"])?;
     Ok(())
 }
 
@@ -511,11 +471,7 @@ fn write_release_files(repository: &Path, package: &LocalPackageVersion) -> Resu
     Ok(())
 }
 
-fn commit_release(
-    repository: &Path,
-    version: &Version,
-    release_index: usize,
-) -> Result<String, String> {
+fn commit_release(repository: &Path, version: &Version, release_index: usize) -> Result<String, String> {
     run_git(repository, &["add", "package.toml", "package-release.txt"])?;
     let timestamp = format!("2001-01-01T00:{:02}:00Z", release_index.min(59));
     let description = format!("git commit in {}", repository.display());
@@ -540,12 +496,7 @@ fn commit_release(
 
 fn run_git(repository: &Path, arguments: &[&str]) -> Result<String, String> {
     let description = format!("git {} in {}", arguments.join(" "), repository.display());
-    run_git_text(
-        repository,
-        &registry_git_config(repository)?,
-        arguments,
-        &description,
-    )
+    run_git_text(repository, &registry_git_config(repository)?, arguments, &description)
 }
 
 pub(in crate::scenario) fn read_registry_file_at_commit(
@@ -578,17 +529,10 @@ pub(in crate::scenario) fn registry_git_config(repository: &Path) -> Result<Path
 fn validate_dependencies(dependencies: &[LocalDependency]) -> Result<(), String> {
     let mut names = BTreeSet::new();
     for dependency in dependencies {
-        acacia_pkg::manifest::validate_package_name(&dependency.name).map_err(|reason| {
-            format!(
-                "local registry dependency `{}` is invalid: {reason}",
-                dependency.name
-            )
-        })?;
+        acacia_pkg::manifest::validate_package_name(&dependency.name)
+            .map_err(|reason| format!("local registry dependency `{}` is invalid: {reason}", dependency.name))?;
         if !names.insert(dependency.name.as_str()) {
-            return Err(format!(
-                "local registry dependency `{}` is duplicated",
-                dependency.name
-            ));
+            return Err(format!("local registry dependency `{}` is duplicated", dependency.name));
         }
         VersionReq::parse(&dependency.requirement).map_err(|error| {
             format!(

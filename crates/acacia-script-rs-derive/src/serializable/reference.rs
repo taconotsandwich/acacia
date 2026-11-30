@@ -91,9 +91,7 @@ fn creations(implementations: &[Implementation]) -> (Vec<TokenStream>, TokenStre
     };
     let (last, rest) = implementations
         .split_last()
-        .map_or((TokenStream::new(), &[][..]), |(last, rest)| {
-            (default(last), rest)
-        });
+        .map_or((TokenStream::new(), &[][..]), |(last, rest)| (default(last), rest));
     let arms = rest
         .iter()
         .enumerate()

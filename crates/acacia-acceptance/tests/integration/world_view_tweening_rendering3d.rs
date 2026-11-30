@@ -14,10 +14,7 @@ use glam::Vec4;
 fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
     crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(32, 32);
-    assert!(
-        renderer.gpu_ready(),
-        "viewport preview test requires a GPU adapter"
-    );
+    assert!(renderer.gpu_ready(), "viewport preview test requires a GPU adapter");
     let node = uuid::Uuid::new_v4();
     let scene = NodeFile {
         header: NodeHeader {
@@ -48,14 +45,11 @@ fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
     renderer.reload_runtime_world(&scene).unwrap();
     let world = &mut renderer.app_mut().world;
     let mut nodes = Vec::new();
-    world.for_each_component::<acacia_ecs::LocalTransform3D>(
-        acacia_ecs::IncludeInactive,
-        |entity, _| {
-            if world.get_component::<NodeMarker>(entity).is_some() {
-                nodes.push(entity);
-            }
-        },
-    );
+    world.for_each_component::<acacia_ecs::LocalTransform3D>(acacia_ecs::IncludeInactive, |entity, _| {
+        if world.get_component::<NodeMarker>(entity).is_some() {
+            nodes.push(entity);
+        }
+    });
     assert_eq!(nodes.len(), 1);
     let camera = nodes[0];
     let red = Vec4::new(1., 0., 0., 1.);
@@ -96,17 +90,10 @@ fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
     frame::show(&mut renderer, &clip, &bindings, 1.).unwrap();
     assert!(frame::show(&mut renderer, &clip, &bindings, f64::NAN).is_err());
     let pixels = renderer
-        .capture_frame(
-            ViewportSurfaceKind::RuntimeGameView,
-            Duration::from_secs(10),
-        )
+        .capture_frame(ViewportSurfaceKind::RuntimeGameView, Duration::from_secs(10))
         .unwrap();
     assert!(
-        pixels
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .all(|pixel| pixel[1] > pixel[0]),
+        pixels.as_chunks::<4>().0.iter().all(|pixel| pixel[1] > pixel[0]),
         "native preview must reach the rendered frame"
     );
     assert_eq!(
@@ -120,17 +107,10 @@ fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
     );
     assert!(renderer.clear_frame_override());
     let pixels = renderer
-        .capture_frame(
-            ViewportSurfaceKind::RuntimeGameView,
-            Duration::from_secs(10),
-        )
+        .capture_frame(ViewportSurfaceKind::RuntimeGameView, Duration::from_secs(10))
         .unwrap();
     assert!(
-        pixels
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .all(|pixel| pixel[0] > pixel[1]),
+        pixels.as_chunks::<4>().0.iter().all(|pixel| pixel[0] > pixel[1]),
         "ending preview must restore the rendered frame"
     );
     frame::show(&mut renderer, &clip, &bindings, 0.5).unwrap();

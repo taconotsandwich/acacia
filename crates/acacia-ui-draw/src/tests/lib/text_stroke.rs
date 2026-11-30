@@ -53,10 +53,7 @@ fn a_stroke_paints_over_every_fill_and_reaches_past_it() {
     assert_eq!(quads.len(), 4, "a fill and a stroke per glyph: {quads:?}");
     let (fills, strokes) = quads.split_at(2);
     assert!(fills.iter().all(|quad| quad.color == RED), "{fills:?}");
-    assert!(
-        strokes.iter().all(|quad| quad.color == GREEN),
-        "{strokes:?}"
-    );
+    assert!(strokes.iter().all(|quad| quad.color == GREEN), "{strokes:?}");
     for (fill, stroke) in fills.iter().zip(strokes) {
         let [fl, ft, fr, fb] = edges(fill);
         let [sl, st, sr, sb] = edges(stroke);
@@ -105,9 +102,5 @@ fn a_new_stroke_width_places_new_stroke_bitmaps_from_the_same_shape() {
         wide[2],
         narrow
     );
-    assert_eq!(
-        restroke(&mut world, 0.0).len(),
-        2,
-        "a zero-width stroke paints no quad"
-    );
+    assert_eq!(restroke(&mut world, 0.0).len(), 2, "a zero-width stroke paints no quad");
 }

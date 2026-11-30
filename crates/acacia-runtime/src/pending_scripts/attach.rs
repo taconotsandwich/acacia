@@ -1,14 +1,12 @@
 use super::ManagedScriptAttachReport;
-use super::entries::{
-    PendingManagedScriptEntry, collect_finalized_script_references, consume_pending_script_records,
-};
+use super::entries::{PendingManagedScriptEntry, collect_finalized_script_references, consume_pending_script_records};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 use super::response::{
-    MANAGED_PLAY_RESPONSE_RECORD_SIZE, PendingScriptAttachKey, PendingScriptOmission,
-    acacia_last_error_detail, classify_pending_script_omission, free_managed_play_response,
-    pending_script_attach_keys, record_pending_script_attach_failures, take_pending_script_key,
-    validate_managed_play_response_records, validate_managed_play_response_shape,
+    MANAGED_PLAY_RESPONSE_RECORD_SIZE, PendingScriptAttachKey, PendingScriptOmission, acacia_last_error_detail,
+    classify_pending_script_omission, free_managed_play_response, pending_script_attach_keys,
+    record_pending_script_attach_failures, take_pending_script_key, validate_managed_play_response_records,
+    validate_managed_play_response_shape,
 };
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -18,20 +16,15 @@ pub(super) struct ManagedScriptAttachScopeResult {
 }
 
 fn report_managed_play_response_fatal(message: String) {
-    acacia_scripting_core::script_fatal::report(
-        acacia_scripting_core::script_fatal::EngineAccessFatal {
-            violation: acacia_scripting_core::script_fatal::EngineAccessViolation::Unknown,
-            entity_bits: 0,
-            script_type_id: 0,
-            message,
-        },
-    );
+    acacia_scripting_core::script_fatal::report(acacia_scripting_core::script_fatal::EngineAccessFatal {
+        violation: acacia_scripting_core::script_fatal::EngineAccessViolation::Unknown,
+        entity_bits: 0,
+        script_type_id: 0,
+        message,
+    });
 }
 
-fn pending_script_omission_detail(
-    request: &PendingScriptAttachKey,
-    omission: &PendingScriptOmission,
-) -> String {
+fn pending_script_omission_detail(request: &PendingScriptAttachKey, omission: &PendingScriptOmission) -> String {
     match omission {
         PendingScriptOmission::MissingFactory => format!(
             "{} on entity {:#x}: no registered managed script factory",
@@ -65,14 +58,7 @@ pub(super) fn attach_pending_managed_scripts_in_scope(
         // SAFETY: `buffer` stays readable for its length across the call, and
         // the out parameters are live locals the callback writes before it
         // returns.
-        unsafe {
-            (play.enter)(
-                buffer.as_ptr(),
-                buffer.len() as i32,
-                &mut out_ptr,
-                &mut out_len,
-            )
-        }
+        unsafe { (play.enter)(buffer.as_ptr(), buffer.len() as i32, &mut out_ptr, &mut out_len) }
     });
     let attached = catch_unwind(AssertUnwindSafe(|| {
         attach_managed_play_response(world, created, out_ptr, out_len, entries, report)
@@ -134,9 +120,7 @@ fn attach_managed_play_response(
     let response_validation = world
         .get_resource::<acacia_scripting_core::ScriptTypeMap>()
         .ok_or_else(|| "no managed script type registry is loaded".to_owned())
-        .and_then(|script_types| {
-            validate_managed_play_response_records(response, &pending, &script_types)
-        });
+        .and_then(|script_types| validate_managed_play_response_records(response, &pending, &script_types));
     if let Err(error) = response_validation {
         tracing::error!(%error, "managed play enter returned an invalid response");
         report.failed += entries.len();

@@ -10,11 +10,10 @@ use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, GlobalTransform3D, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, ColorTargetState, ColorWrites,
-    FragmentState, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    PrimitiveState, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, ShaderStages,
-    TextureSampleType, TextureViewDimension, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, ColorTargetState, ColorWrites, FragmentState, MultisampleState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, PrimitiveState, RenderPipeline, RenderPipelineDescriptor,
+    ShaderModuleDescriptor, ShaderStages, TextureSampleType, TextureViewDimension, VertexState,
 };
 use acacia_gpu::{BindGroupStore, GpuDevice, TextureStore};
 use acacia_light3d::DirectionalLight3D;
@@ -22,9 +21,7 @@ use acacia_material::{CameraUniformBuffer, MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_render::{
-    CameraClearMode, CameraViewport, FrameTarget, FrameTargetDescriptor, RenderTargetSettings,
-};
+use acacia_render::{CameraClearMode, CameraViewport, FrameTarget, FrameTargetDescriptor, RenderTargetSettings};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_groups::ShaderRegistry;
@@ -165,10 +162,8 @@ impl Scene {
         app.add_plugin(acacia_material::LitPlugin);
         app.add_plugin(acacia_material::PbrPlugin);
         app.add_plugin(acacia_water::WaterPlugin);
-        app.world
-            .register_component::<GlobalTransform3D>("GlobalTransform3D");
-        app.world
-            .register_component::<DirectionalLight3D>("DirectionalLight3D");
+        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT)
             .with_debug_readback()
             .create(gpu, app.world.resource_mut::<TextureStore>());
@@ -184,11 +179,7 @@ impl Scene {
                 ..Default::default()
             },
         );
-        let sunk = spawn_box(
-            &mut app.world,
-            Vec3::new(0.0, -40.0, 77.0),
-            Vec3::splat(20.0),
-        );
+        let sunk = spawn_box(&mut app.world, Vec3::new(0.0, -40.0, 77.0), Vec3::splat(20.0));
         let water = app.world.spawn();
         app.world.add_component(water, WaterSurface::default());
         app.world.add_component(water, GlobalTransform3D::default());
@@ -257,10 +248,7 @@ impl Scene {
     fn writes_the_depth_of_its_waves(&mut self, case: &str) {
         let probe = DepthProbe::new(&self.gpu, &self.app.world, self.sample_count);
         {
-            let pipeline = self
-                .app
-                .world
-                .resource_mut::<acacia_render::RenderPipeline>();
+            let pipeline = self.app.world.resource_mut::<acacia_render::RenderPipeline>();
             let index = pipeline
                 .feature_index("acacia::transparent")
                 .unwrap_or_else(|| pipeline.feature_count());
@@ -270,9 +258,7 @@ impl Scene {
             self.set_wind(wind_speed);
             let pixels = self.render();
             let case = format!("{case}, wind {wind_speed} m/s");
-            let count = |matches: fn([u8; 4]) -> bool| {
-                pixels.iter().filter(|pixel| matches(**pixel)).count()
-            };
+            let count = |matches: fn([u8; 4]) -> bool| pixels.iter().filter(|pixel| matches(**pixel)).count();
             let (rest, wave, off) = (count(greenish), count(bluish), count(reddish));
             assert_eq!(off, 0, "{case}: {off} pixels of depth off the water");
             assert!(
@@ -305,10 +291,7 @@ impl Scene {
         camera.priority = 1;
         camera.viewport = half(0.5);
         let pixels = self.render();
-        for (name, columns) in [
-            ("near", 2..WIDTH / 2 - 2),
-            ("far", WIDTH / 2 + 2..WIDTH - 2),
-        ] {
+        for (name, columns) in [("near", 2..WIDTH / 2 - 2), ("far", WIDTH / 2 + 2..WIDTH - 2)] {
             for y in 36..HEIGHT {
                 for x in columns.clone() {
                     let pixel = pixels[(y * WIDTH + x) as usize];
@@ -351,11 +334,7 @@ impl Scene {
     /// look into it, and leaves the clear past its far shore.
     fn draws_a_lake_over_its_footprint(&mut self, case: &str) {
         self.set_wind(8.0);
-        let lake = self
-            .app
-            .world
-            .get_component_mut::<WaterSurface>(self.water)
-            .unwrap();
+        let lake = self.app.world.get_component_mut::<WaterSurface>(self.water).unwrap();
         lake.kind = WaterKind::Lake;
         lake.footprint = Vec2::new(60.0, 30.0);
         self.app
@@ -458,9 +437,7 @@ fn half(x: f32) -> CameraViewport {
 
 fn mostly(pixel: [u8; 4], channel: usize) -> bool {
     pixel[channel] >= 64
-        && (0..3).all(|other| {
-            other == channel || u16::from(pixel[channel]) >= u16::from(pixel[other]) + 32
-        })
+        && (0..3).all(|other| other == channel || u16::from(pixel[channel]) >= u16::from(pixel[other]) + 32)
 }
 
 fn bluish(pixel: [u8; 4]) -> bool {
@@ -478,10 +455,7 @@ fn reddish(pixel: [u8; 4]) -> bool {
 /// A bright pixel with its channels close together: foam.
 fn whitish(pixel: [u8; 4]) -> bool {
     let channels = &pixel[..3];
-    let (low, high) = (
-        channels.iter().min().unwrap(),
-        channels.iter().max().unwrap(),
-    );
+    let (low, high) = (channels.iter().min().unwrap(), channels.iter().max().unwrap());
     *low >= 96 && high - low <= 40
 }
 
@@ -581,10 +555,7 @@ impl RenderFeature for DepthProbe {
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color("hdr".into()),
-            PipelineSlot::Depth("depth".into()),
-        ]
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
@@ -611,9 +582,7 @@ impl RenderFeature for DepthProbe {
                         layout: &layout,
                         entries: &[BindGroupEntry {
                             binding: 0,
-                            resource: BindingResource::TextureView(
-                                resources.textures.view(depth).unwrap(),
-                            ),
+                            resource: BindingResource::TextureView(resources.textures.view(depth).unwrap()),
                         }],
                     })
                     .unwrap();

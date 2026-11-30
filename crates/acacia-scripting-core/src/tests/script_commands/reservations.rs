@@ -5,8 +5,8 @@ use acacia_ecs::{Entity, World};
 
 use crate::StatusCode;
 use crate::script_commands::{
-    DeferredWorldScope, abort_core_commands, clear_commands, exit_deferred, flush_core_commands,
-    is_deferred, push_reserved_world_command, take_commands, take_leaked_reserved_roots,
+    DeferredWorldScope, abort_core_commands, clear_commands, exit_deferred, flush_core_commands, is_deferred,
+    push_reserved_world_command, take_commands, take_leaked_reserved_roots,
 };
 
 fn setup() -> World {
@@ -88,10 +88,7 @@ fn flush_panic_releases_current_and_pending_mutation_reservations() {
         scope.commit();
     }
     let failure = catch_unwind(AssertUnwindSafe(|| flush_core_commands(&mut world)));
-    assert_eq!(
-        failure.unwrap_err().downcast_ref::<&str>(),
-        Some(&"spawn failed")
-    );
+    assert_eq!(failure.unwrap_err().downcast_ref::<&str>(), Some(&"spawn failed"));
     assert_eq!(world.alive_count(), 0);
     assert!(take_commands().is_empty());
     assert!(!is_deferred());

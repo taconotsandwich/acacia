@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle,
-    Extent3d, QuerySetHandle, RenderPipelineHandle, RhiResult, SamplerHandle, SubmissionCatalog,
-    TextureDimension, TextureHandle, TextureViewHandle,
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle, Extent3d,
+    QuerySetHandle, RenderPipelineHandle, RhiResult, SamplerHandle, SubmissionCatalog, TextureDimension, TextureHandle,
+    TextureViewHandle,
     validation::{
-        ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer, ResolvedComputePipeline,
-        ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture,
-        ResolvedTextureView, TextureSubresourceRange, ValidationResolver,
+        ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer, ResolvedComputePipeline, ResolvedQuerySet,
+        ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture, ResolvedTextureView, TextureSubresourceRange,
+        ValidationResolver,
     },
 };
 
@@ -72,18 +72,12 @@ impl ValidationResolver for VulkanDevice {
         })
     }
 
-    fn resolve_bind_group_layout(
-        &self,
-        handle: BindGroupLayoutHandle,
-    ) -> RhiResult<ResolvedBindGroupLayout> {
+    fn resolve_bind_group_layout(&self, handle: BindGroupLayoutHandle) -> RhiResult<ResolvedBindGroupLayout> {
         let descriptor = Arc::clone(&lock(&self.bind_group_layouts).get(handle)?.descriptor);
         Ok(ResolvedBindGroupLayout { descriptor })
     }
 
-    fn resolve_render_pipeline(
-        &self,
-        handle: RenderPipelineHandle,
-    ) -> RhiResult<ResolvedRenderPipeline> {
+    fn resolve_render_pipeline(&self, handle: RenderPipelineHandle) -> RhiResult<ResolvedRenderPipeline> {
         let pipelines = lock(&self.render_pipelines);
         let pipeline = pipelines.get(handle)?;
         Ok(ResolvedRenderPipeline {
@@ -92,10 +86,7 @@ impl ValidationResolver for VulkanDevice {
         })
     }
 
-    fn resolve_compute_pipeline(
-        &self,
-        handle: ComputePipelineHandle,
-    ) -> RhiResult<ResolvedComputePipeline> {
+    fn resolve_compute_pipeline(&self, handle: ComputePipelineHandle) -> RhiResult<ResolvedComputePipeline> {
         let pipelines = lock(&self.compute_pipelines);
         let pipeline = pipelines.get(handle)?;
         Ok(ResolvedComputePipeline {

@@ -60,11 +60,7 @@ fn capture_error_feature_fails_compile_recoverably_only_during_capture() {
 }
 
 fn indirect_args(scene: &mut LitScene) -> Vec<DrawIndexedIndirectArgs> {
-    scene
-        .world_mut()
-        .resource::<IndirectDrawBuffer>()
-        .args()
-        .to_vec()
+    scene.world_mut().resource::<IndirectDrawBuffer>().args().to_vec()
 }
 
 fn fallback_material() -> PbrMaterial {
@@ -117,27 +113,16 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
             .get_component_mut::<Camera3D>(camera)
             .unwrap()
             .render_type = CameraRenderType::Overlay;
-        let authored = scene
-            .world_mut()
-            .get_component::<Camera3D>(camera)
-            .unwrap()
-            .clone();
+        let authored = scene.world_mut().get_component::<Camera3D>(camera).unwrap().clone();
         let baseline = center(&mut scene);
-        scene
-            .world_mut()
-            .resource::<FrameTarget>()
-            .render_result()
-            .unwrap();
+        scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
         assert!(
             baseline.y > 1.0 && baseline.x < 0.01 && baseline.z < 0.01,
             "{config}: retained uploaded-view positive control: {baseline:?}"
         );
         let expected_args = indirect_args(&mut scene);
         if check_indirect {
-            assert!(
-                !expected_args.is_empty(),
-                "{config}: default indirect positive control"
-            );
+            assert!(!expected_args.is_empty(), "{config}: default indirect positive control");
         }
         let material = emitter(
             &mut scene,
@@ -164,20 +149,12 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
         assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
         let captured = center(&mut scene);
         let captured_args = indirect_args(&mut scene);
-        scene
-            .world_mut()
-            .resource::<FrameTarget>()
-            .render_result()
-            .unwrap();
+        scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
         // No second request: this receiver must observe the cube published by
         // the capture whose fallback pixels and arguments were saved above.
         reflective_receiver(&mut scene, camera);
         let published = center(&mut scene);
-        scene
-            .world_mut()
-            .resource::<FrameTarget>()
-            .render_result()
-            .unwrap();
+        scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
         assert!(
             published.z > 1.0 && published.x < 0.01 && published.y < 0.01,
             "{config}: completed actual capture/filter/copy publication: {published:?}"
@@ -215,11 +192,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
             .add_feature(Box::new(CaptureError));
         assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
         let failed_capture = center(&mut scene);
-        let error = scene
-            .world_mut()
-            .resource::<FrameTarget>()
-            .render_result()
-            .unwrap_err();
+        let error = scene.world_mut().resource::<FrameTarget>().render_result().unwrap_err();
         assert!(
             error.contains("li26_capture_orphan"),
             "{config}: reached capture graph error: {error}"
@@ -243,11 +216,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
             published,
             "capture error keeps the prior complete blue cube",
         );
-        let retry_error = scene
-            .world_mut()
-            .resource::<FrameTarget>()
-            .render_result()
-            .unwrap_err();
+        let retry_error = scene.world_mut().resource::<FrameTarget>().render_result().unwrap_err();
         assert!(retry_error.contains("li26_capture_orphan"));
         assert!(
             scene
@@ -262,11 +231,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
             baseline,
             "ordinary fallback following capture error",
         );
-        scene
-            .world_mut()
-            .resource::<FrameTarget>()
-            .render_result()
-            .unwrap();
+        scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
     }
 }
 
@@ -330,9 +295,7 @@ fn check_hdr_formats(gpu: &GpuDevice) {
             };
             let mut scene = LitScene::with_hdr_format(gpu, &shaders, config, format);
             scene.world_mut().insert_resource(sky(gpu, Vec3::ZERO));
-            scene
-                .world_mut()
-                .register_component::<RenderLayers>("RenderLayers");
+            scene.world_mut().register_component::<RenderLayers>("RenderLayers");
             scene.orient_receiver(Quat::IDENTITY, 1);
             scene.paint(PbrMaterial {
                 metallic: 1.0,
@@ -341,11 +304,7 @@ fn check_hdr_formats(gpu: &GpuDevice) {
             });
             let baked = packed_probes(&mut scene, vec![solid(Vec3::Z * 16.0)], false);
             let positive = center(&mut scene);
-            scene
-                .world_mut()
-                .resource::<FrameTarget>()
-                .render_result()
-                .unwrap();
+            scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
             assert!(
                 positive.z > 2.0,
                 "{format:?}/{path:?}: ordinary HDR baked-positive: {positive:?}"
@@ -365,11 +324,7 @@ fn check_hdr_formats(gpu: &GpuDevice) {
             let entity = probe(&mut scene, ReflectionProbeUpdate::OnDemand, false);
             assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
             let captured = center(&mut scene);
-            scene
-                .world_mut()
-                .resource::<FrameTarget>()
-                .render_result()
-                .unwrap();
+            scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
             assert!(
                 captured.z > 1.0 && captured.x < 0.01 && captured.y < 0.01,
                 "{format:?}/{path:?}: actual HDR face copy/filter/publication: {captured:?}"

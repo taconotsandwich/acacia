@@ -27,14 +27,7 @@ fn single_wave(patch_size: f32, u: usize, amplitude: f32) -> SurfaceWaves {
     let size = 16;
     let mut amplitudes = vec![Complex::ZERO; size * size];
     amplitudes[u] = Complex::new(amplitude / 2.0, 0.0);
-    let field = WaveField::from_modes(
-        vec![CascadeModes {
-            patch_size,
-            amplitudes,
-        }],
-        0.0,
-        size,
-    );
+    let field = WaveField::from_modes(vec![CascadeModes { patch_size, amplitudes }], 0.0, size);
     SurfaceWaves {
         frame: field.evaluate(0.0),
         field,
@@ -75,10 +68,7 @@ fn the_sample_finds_the_water_the_waves_carry_over_a_point() {
         );
         assert!(sample.error_bound - waves.model_error() < 1.0e-3);
     }
-    assert!(
-        moved > 0.2,
-        "the waves should carry water sideways, by {moved} m"
-    );
+    assert!(moved > 0.2, "the waves should carry water sideways, by {moved} m");
 }
 
 #[test]
@@ -87,8 +77,7 @@ fn the_bound_covers_the_drawn_surface() {
     let (choppiness, seed, time) = (1.0, 21, 7.5);
     let mut waves = SurfaceWaves::new(&spectrum, choppiness, seed);
     waves.advance_to(time);
-    let drawn = WaveField::with_resolution(&spectrum, &OCEAN_CASCADES, choppiness, seed, 256)
-        .evaluate(time);
+    let drawn = WaveField::with_resolution(&spectrum, &OCEAN_CASCADES, choppiness, seed, 256).evaluate(time);
 
     let side = 32;
     let mut covered = 0;

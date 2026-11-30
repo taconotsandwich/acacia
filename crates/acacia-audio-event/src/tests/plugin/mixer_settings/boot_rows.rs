@@ -27,12 +27,7 @@ fn a_build_after_the_file_loaded_runs_its_rows_on_the_mix_it_brings_up() {
     assert_eq!(mix.objects(), Some(2));
     assert_eq!(mix.haptic_device(), Some(3));
 
-    let bus = mix
-        .app
-        .world
-        .resource::<AudioMixer>()
-        .find_bus("Music")
-        .unwrap();
+    let bus = mix.app.world.resource::<AudioMixer>().find_bus("Music").unwrap();
     let clip = AudioClip::buffered(
         vec![0.5; FRAMES].into(),
         48_000,
@@ -51,9 +46,7 @@ fn a_build_after_the_file_loaded_runs_its_rows_on_the_mix_it_brings_up() {
     state.render(FRAMES).unwrap();
 
     let mut monitor = vec![0.0; FRAMES];
-    let read = state
-        .read_secondary_output("Monitor", &mut monitor)
-        .unwrap();
+    let read = state.read_secondary_output("Monitor", &mut monitor).unwrap();
     assert!(read > 0, "the output on the new mix hears nothing");
     assert_near(monitor[read - 1], 0.5, "the output on the new mix");
 

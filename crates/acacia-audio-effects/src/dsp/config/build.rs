@@ -20,60 +20,32 @@ impl DspEffectConfig {
             Self::Harmonizer { .. } => {
                 crate::dsp::owned::build(memory, || Harmonizer::new(channels, sample_rate, memory))?
             }
-            Self::Normalize { .. } => {
-                crate::dsp::owned::build(memory, || Ok(Normalize::new(sample_rate)))?
-            }
-            Self::LowPass { .. } => {
-                crate::dsp::owned::build(memory, || Ok(LowPass::new(sample_rate)))?
-            }
-            Self::HighPass { .. } => {
-                crate::dsp::owned::build(memory, || Ok(HighPass::new(sample_rate)))?
-            }
-            Self::BandPass { .. } => {
-                crate::dsp::owned::build(memory, || Ok(BandPass::new(sample_rate)))?
-            }
+            Self::Normalize { .. } => crate::dsp::owned::build(memory, || Ok(Normalize::new(sample_rate)))?,
+            Self::LowPass { .. } => crate::dsp::owned::build(memory, || Ok(LowPass::new(sample_rate)))?,
+            Self::HighPass { .. } => crate::dsp::owned::build(memory, || Ok(HighPass::new(sample_rate)))?,
+            Self::BandPass { .. } => crate::dsp::owned::build(memory, || Ok(BandPass::new(sample_rate)))?,
             Self::Notch { .. } => crate::dsp::owned::build(memory, || Ok(Notch::new(sample_rate)))?,
-            Self::LowShelf { .. } => {
-                crate::dsp::owned::build(memory, || Ok(LowShelf::new(sample_rate)))?
-            }
-            Self::HighShelf { .. } => {
-                crate::dsp::owned::build(memory, || Ok(HighShelf::new(sample_rate)))?
-            }
-            Self::Peaking { .. } => {
-                crate::dsp::owned::build(memory, || Ok(Peaking::new(sample_rate)))?
-            }
-            Self::Compressor { .. } => {
-                crate::dsp::owned::build(memory, || Ok(Compressor::new(sample_rate)))?
-            }
+            Self::LowShelf { .. } => crate::dsp::owned::build(memory, || Ok(LowShelf::new(sample_rate)))?,
+            Self::HighShelf { .. } => crate::dsp::owned::build(memory, || Ok(HighShelf::new(sample_rate)))?,
+            Self::Peaking { .. } => crate::dsp::owned::build(memory, || Ok(Peaking::new(sample_rate)))?,
+            Self::Compressor { .. } => crate::dsp::owned::build(memory, || Ok(Compressor::new(sample_rate)))?,
             Self::Gate { .. } => crate::dsp::owned::build(memory, || Ok(Gate::new(sample_rate)))?,
-            Self::Phaser { .. } => {
-                crate::dsp::owned::build(memory, || Ok(Phaser::new(sample_rate)))?
-            }
+            Self::Phaser { .. } => crate::dsp::owned::build(memory, || Ok(Phaser::new(sample_rate)))?,
             Self::Eq { .. } => crate::dsp::owned::build(memory, || Ok(Eq::new(sample_rate)))?,
             Self::Gain { .. } => crate::dsp::owned::build(memory, || Ok(Gain::new()))?,
             Self::Pan { .. } => crate::dsp::owned::build(memory, || Ok(Pan::new()))?,
             Self::Tremolo { .. } => crate::dsp::owned::build(memory, || Ok(Tremolo::new()))?,
             Self::Distortion { .. } => crate::dsp::owned::build(memory, || Ok(Distortion::new()))?,
             Self::Bitcrusher { .. } => crate::dsp::owned::build(memory, || Ok(Bitcrusher::new()))?,
-            Self::Delay { .. } => {
-                crate::dsp::owned::build(memory, || Delay::new(channels, sample_rate, memory))?
-            }
-            Self::Limiter { .. } => {
-                crate::dsp::owned::build(memory, || Limiter::new(channels, sample_rate, memory))?
-            }
-            Self::Reverb { .. } => {
-                crate::dsp::owned::build(memory, || Reverb::new(channels, sample_rate, memory))?
-            }
-            Self::Chorus { .. } => {
-                crate::dsp::owned::build(memory, || Chorus::new(channels, sample_rate, memory))?
-            }
-            Self::Flanger { .. } => {
-                crate::dsp::owned::build(memory, || Flanger::new(channels, sample_rate, memory))?
-            }
+            Self::Delay { .. } => crate::dsp::owned::build(memory, || Delay::new(channels, sample_rate, memory))?,
+            Self::Limiter { .. } => crate::dsp::owned::build(memory, || Limiter::new(channels, sample_rate, memory))?,
+            Self::Reverb { .. } => crate::dsp::owned::build(memory, || Reverb::new(channels, sample_rate, memory))?,
+            Self::Chorus { .. } => crate::dsp::owned::build(memory, || Chorus::new(channels, sample_rate, memory))?,
+            Self::Flanger { .. } => crate::dsp::owned::build(memory, || Flanger::new(channels, sample_rate, memory))?,
             #[cfg(feature = "convolution")]
-            Self::ConvolutionReverb { .. } => crate::dsp::owned::build(memory, || {
-                ConvolutionReverb::new(max_frames, channels, memory)
-            })?,
+            Self::ConvolutionReverb { .. } => {
+                crate::dsp::owned::build(memory, || ConvolutionReverb::new(max_frames, channels, memory))?
+            }
         };
         self.with_parameters(|values| {
             for (index, &value) in values.iter().enumerate() {
@@ -109,12 +81,10 @@ impl DspEffectConfig {
             let configured_gain = effect.set_param(ConvolutionReverb::GAIN_DB, (*gain_db).into());
             debug_assert!(configured_mix && configured_gain);
             diagnostic = match impulse_response {
-                Some((samples, ir_channels)) => {
-                    match effect.set_impulse_response(samples, ir_channels) {
-                        Err(error @ AudioError::MemoryBudget { .. }) => return Err(error),
-                        result => result.err(),
-                    }
-                }
+                Some((samples, ir_channels)) => match effect.set_impulse_response(samples, ir_channels) {
+                    Err(error @ AudioError::MemoryBudget { .. }) => return Err(error),
+                    result => result.err(),
+                },
                 None => Some(AudioError::Decode(format!(
                     "convolution impulse response asset `{ir}` was not resolved"
                 ))),

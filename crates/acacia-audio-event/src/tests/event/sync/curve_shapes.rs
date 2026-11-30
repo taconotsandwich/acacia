@@ -91,10 +91,7 @@ fn a_shape_follows_its_table_on_rising_and_falling_segments() {
 
 #[test]
 fn constant_holds_the_left_value_until_the_next_point() {
-    let curve = shaped(
-        vec![(0.0, 1.0), (1.0, 2.0), (2.0, 3.0)],
-        CurveShape::Constant,
-    );
+    let curve = shaped(vec![(0.0, 1.0), (1.0, 2.0), (2.0, 3.0)], CurveShape::Constant);
     assert_eq!(curve.evaluate(-1.0), 1.0);
     assert_eq!(curve.evaluate(0.0), 1.0);
     assert_eq!(curve.evaluate(0.999), 1.0);
@@ -178,9 +175,7 @@ fn an_event_renders_gain_along_its_shape() {
     let mut full = None;
     for shape in ALL {
         let mut h = Harness::new();
-        let mut definition = event(Instrument::Single {
-            clip: "tone".into(),
-        });
+        let mut definition = event(Instrument::Single { clip: "tone".into() });
         definition.parameters = vec![continuous("gain", ParameterFlags::GLOBAL, 1.0)];
         definition.automation = vec![shaped(vec![(0.0, 0.0), (1.0, 1.0)], shape)];
         let id = h.events.create(Arc::new(definition)).unwrap();

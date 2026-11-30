@@ -50,16 +50,12 @@ impl AudioEvents {
         self.update_triggers(instance, tick);
         let definition = Arc::clone(&instance.definition);
         match &definition.instrument {
-            Instrument::Command { command } => {
-                self.update_command_instrument(id, instance, tick, command)
-            }
+            Instrument::Command { command } => self.update_command_instrument(id, instance, tick, command),
             Instrument::Snapshot {
                 snapshot,
                 duration_seconds,
             } => self.update_snapshot_instrument(id, instance, tick, snapshot, *duration_seconds),
-            Instrument::Nested {
-                event, parameters, ..
-            } => self.update_nested(id, instance, tick, event, parameters),
+            Instrument::Nested { event, parameters, .. } => self.update_nested(id, instance, tick, event, parameters),
             Instrument::Layered { layers } => self.update_layered(id, instance, tick, layers),
             Instrument::Single { clip } => self.update_single(id, instance, tick, clip),
             Instrument::Multi {
@@ -81,21 +77,11 @@ impl AudioEvents {
                 interval_seconds,
                 spread,
                 count,
-            } => self.update_scatterer(
-                id,
-                instance,
-                tick,
-                clips,
-                *interval_seconds,
-                *spread,
-                *count,
-            ),
+            } => self.update_scatterer(id, instance, tick, clips, *interval_seconds, *spread, *count),
             Instrument::Programmer { .. } => self.update_programmer(id, instance, tick),
             Instrument::Switch(switch) => self.update_switch(id, instance, tick, switch),
             Instrument::Playlist(playlist) => self.update_playlist(id, instance, tick, playlist),
-            Instrument::MusicSwitch(music_switch) => {
-                self.update_music_switch(id, instance, tick, music_switch)
-            }
+            Instrument::MusicSwitch(music_switch) => self.update_music_switch(id, instance, tick, music_switch),
             Instrument::Dialogue(dialogue) => self.update_dialogue(id, instance, tick, dialogue),
         }
     }

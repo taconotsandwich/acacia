@@ -2,9 +2,7 @@
 
 use std::path::Path;
 
-use acacia_engine_packages::{
-    CargoFeatureContext, ResolvedEnginePackages, cargo_feature_entries_for_package,
-};
+use acacia_engine_packages::{CargoFeatureContext, ResolvedEnginePackages, cargo_feature_entries_for_package};
 
 use super::ProjectError;
 
@@ -32,8 +30,8 @@ pub(super) fn rewrite_native_plugin_dependency_paths(
     project_dir: &Path,
     template_dir: &Path,
 ) -> Result<(), ProjectError> {
-    let manifest = crate::manifest::ProjectManifest::load(project_dir)
-        .map_err(|err| ProjectError::Other(err.to_string()))?;
+    let manifest =
+        crate::manifest::ProjectManifest::load(project_dir).map_err(|err| ProjectError::Other(err.to_string()))?;
     if manifest.native_plugins.is_empty() {
         return Ok(());
     }
@@ -61,10 +59,7 @@ pub(super) fn rewrite_native_plugin_dependency_paths(
 
 /// Rewrite one plugin crate's `Cargo.toml`, returning the dependency names whose
 /// `path` could not be resolved against `source_crate_dir`.
-fn rewrite_crate_manifest(
-    crate_dir: &Path,
-    source_crate_dir: &Path,
-) -> Result<Vec<String>, ProjectError> {
+fn rewrite_crate_manifest(crate_dir: &Path, source_crate_dir: &Path) -> Result<Vec<String>, ProjectError> {
     let manifest_path = crate_dir.join("Cargo.toml");
     let text = std::fs::read_to_string(&manifest_path)?;
     let mut document = text
@@ -92,10 +87,7 @@ fn rewrite_crate_manifest(
         };
         match std::fs::canonicalize(source_crate_dir.join(&path)) {
             Ok(resolved) => {
-                dependency.insert(
-                    "path",
-                    toml_edit::value(resolved.to_string_lossy().as_ref()),
-                );
+                dependency.insert("path", toml_edit::value(resolved.to_string_lossy().as_ref()));
                 rewritten = true;
             }
             Err(_) => unresolved.push(name.get().to_owned()),
@@ -128,8 +120,8 @@ pub(super) fn apply_engine_package_features(
     if features.is_empty() {
         return Ok(());
     }
-    let manifest = crate::manifest::ProjectManifest::load(project_dir)
-        .map_err(|err| ProjectError::Other(err.to_string()))?;
+    let manifest =
+        crate::manifest::ProjectManifest::load(project_dir).map_err(|err| ProjectError::Other(err.to_string()))?;
     for path in manifest
         .native_plugins
         .values()
@@ -146,10 +138,10 @@ fn dimension_features(packages: &ResolvedEnginePackages) -> Vec<&'static str> {
     DIMENSION_FEATURES
         .into_iter()
         .filter(|dimension| {
-            packages.enabled().iter().any(|id| {
-                cargo_feature_entries_for_package(CargoFeatureContext::Runtime, id)
-                    .contains(dimension)
-            })
+            packages
+                .enabled()
+                .iter()
+                .any(|id| cargo_feature_entries_for_package(CargoFeatureContext::Runtime, id).contains(dimension))
         })
         .collect()
 }
@@ -160,10 +152,7 @@ fn dimension_features(packages: &ResolvedEnginePackages) -> Vec<&'static str> {
 /// every native plugin hosts scripts. Non-dimension features belong to the
 /// crate itself and are preserved, while the dimensions are replaced so
 /// scaffolding twice writes the same manifest.
-pub(super) fn apply_crate_features(
-    crate_dir: &Path,
-    features: &[&str],
-) -> Result<(), ProjectError> {
+pub(super) fn apply_crate_features(crate_dir: &Path, features: &[&str]) -> Result<(), ProjectError> {
     let manifest_path = crate_dir.join("Cargo.toml");
     let text = std::fs::read_to_string(&manifest_path)?;
     let mut document = text

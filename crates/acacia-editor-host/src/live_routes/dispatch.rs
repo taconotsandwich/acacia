@@ -9,10 +9,7 @@ use acacia_editor::{
 };
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
-    routes::{
-        AssetsRoute, AuthoringRoute, BuildRoute, HostRoute, LauncherRoute,
-        viewport_active_tool_value,
-    },
+    routes::{AssetsRoute, AuthoringRoute, BuildRoute, HostRoute, LauncherRoute, viewport_active_tool_value},
 };
 
 pub struct LiveOutcome {
@@ -70,28 +67,14 @@ pub fn dispatch_request(
         };
     }
     let mut dock_changed = false;
-    let response =
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(
-            || match resolve_control_route(request) {
-                Ok(ControlRoute::Live(arguments)) => {
-                    dispatch_live(services, metrics, arguments, &mut dock_changed)
-                }
-                Ok(ControlRoute::Host(spec)) => {
-                    dispatch_host(host, services, metrics, spec, request)
-                }
-                Ok(ControlRoute::Missing) => EditorHost::missing_route(&request.api),
-                Err(error) => {
-                    EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error)
-                }
-            },
-        ))
-        .unwrap_or_else(|_| {
-            EditorHostResponse::error(EditorHostErrorKind::State, "live editor request panicked")
-        });
-    RequestOutcome {
-        response,
-        dock_changed,
-    }
+    let response = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match resolve_control_route(request) {
+        Ok(ControlRoute::Live(arguments)) => dispatch_live(services, metrics, arguments, &mut dock_changed),
+        Ok(ControlRoute::Host(spec)) => dispatch_host(host, services, metrics, spec, request),
+        Ok(ControlRoute::Missing) => EditorHost::missing_route(&request.api),
+        Err(error) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error),
+    }))
+    .unwrap_or_else(|_| EditorHostResponse::error(EditorHostErrorKind::State, "live editor request panicked"));
+    RequestOutcome { response, dock_changed }
 }
 
 fn play_surface(
@@ -117,23 +100,14 @@ fn dispatch_host(
         Err(response) => return response,
     };
     let recovering = matches!(route, HostRoute::Authoring(_) | HostRoute::Package(_))
-        && services
-            .session()
-            .borrow()
-            .package_refresh_recovery_pending();
+        && services.session().borrow().package_refresh_recovery_pending();
     if recovering {
         return host.dispatch_spec(&mut services.session().borrow_mut(), spec, request);
     }
     match route {
         HostRoute::Authoring(AuthoringRoute::AuthoringEditorToolsSetActive) => {
-            match request
-                .arguments
-                .get("tool")
-                .and_then(EditorHostValue::as_str)
-            {
-                Some(tool) => {
-                    acacia_editor::host::command_response(services.activate_tool(tool), None)
-                }
+            match request.arguments.get("tool").and_then(EditorHostValue::as_str) {
+                Some(tool) => acacia_editor::host::command_response(services.activate_tool(tool), None),
                 None => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
             }
         }
@@ -141,25 +115,17 @@ fn dispatch_host(
             if request.arguments.contains_key("value") =>
         {
             match viewport_active_tool_value(&request.arguments) {
-                Ok(Some(tool)) => {
-                    acacia_editor::host::command_response(services.activate_tool(tool), None)
-                }
+                Ok(Some(tool)) => acacia_editor::host::command_response(services.activate_tool(tool), None),
                 Ok(None) => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
-                Err(message) => {
-                    EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
-                }
+                Err(message) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message),
             }
         }
-        HostRoute::Build(BuildRoute::BuildBuildPlayer) => {
-            services.build_player_route(host, spec, request)
+        HostRoute::Build(BuildRoute::BuildBuildPlayer) => services.build_player_route(host, spec, request),
+        HostRoute::Assets(AssetsRoute::AssetsEditorAssetsImport | AssetsRoute::AssetsEditorAssetsReimport) => {
+            services.import_asset_route(host, spec, request)
         }
-        HostRoute::Assets(
-            AssetsRoute::AssetsEditorAssetsImport | AssetsRoute::AssetsEditorAssetsReimport,
-        ) => services.import_asset_route(host, spec, request),
         HostRoute::Package(route) => package_routes::dispatch_live(services, route, request)
-            .unwrap_or_else(|| {
-                host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)
-            }),
+            .unwrap_or_else(|| host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)),
         HostRoute::Application(route) => dispatch_play_application_route(
             services.play_presentation(),
             play_surface(services, metrics),
@@ -168,13 +134,10 @@ fn dispatch_host(
         )
         .unwrap_or_else(|| host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)),
         HostRoute::Launcher(
-            route @ (LauncherRoute::LauncherLauncherOpenProject
-            | LauncherRoute::LauncherLauncherCreateProject),
-        ) => services.project_windows().dispatch_host_route(
-            route,
-            &mut services.session().borrow_mut(),
-            request,
-        ),
+            route @ (LauncherRoute::LauncherLauncherOpenProject | LauncherRoute::LauncherLauncherCreateProject),
+        ) => services
+            .project_windows()
+            .dispatch_host_route(route, &mut services.session().borrow_mut(), request),
         _ => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
     }
 }
@@ -193,17 +156,11 @@ fn dispatch_live(
         LiveArguments::GameViewRenderFrame { width, height } => {
             capture(services, metrics, LiveSurface::GameView, width, height)
         }
-        LiveArguments::GameViewPlay(action) => game_view_play(
-            services.play_presentation(),
-            play_surface(services, metrics),
-            action,
-        ),
-        LiveArguments::GameViewSendText(text) => {
-            game_view_send_text(&mut services.session().borrow_mut(), &text)
+        LiveArguments::GameViewPlay(action) => {
+            game_view_play(services.play_presentation(), play_surface(services, metrics), action)
         }
-        LiveArguments::GameViewSendInput(keys) => {
-            game_view_send_input(&mut services.session().borrow_mut(), &keys)
-        }
+        LiveArguments::GameViewSendText(text) => game_view_send_text(&mut services.session().borrow_mut(), &text),
+        LiveArguments::GameViewSendInput(keys) => game_view_send_input(&mut services.session().borrow_mut(), &keys),
         LiveArguments::GameViewInputState => game_view_input_state(&services.session().borrow()),
         LiveArguments::DockSelectPanel(panel) => {
             let response = select_dock_panel(&mut services.dock().borrow_mut(), &panel);
@@ -220,18 +177,12 @@ fn dispatch_live(
             response.refresh_hints = hints.into_iter().map(|hint| format!("{hint:?}")).collect();
             response
         }
-        LiveArguments::BuildScripts => {
-            build_scripts(&mut services.session().borrow_mut(), services.background())
-        }
+        LiveArguments::BuildScripts => build_scripts(&mut services.session().borrow_mut(), services.background()),
         LiveArguments::ReloadScripts => reload_scripts(&mut services.session().borrow_mut()),
-        LiveArguments::SelectAsset(path) => {
-            select_asset(&mut services.session().borrow_mut(), &path)
+        LiveArguments::SelectAsset(path) => select_asset(&mut services.session().borrow_mut(), &path),
+        LiveArguments::TimelineScrub(action) => {
+            scrub_timeline(&mut services.session().borrow_mut(), services.render(), action)
         }
-        LiveArguments::TimelineScrub(action) => scrub_timeline(
-            &mut services.session().borrow_mut(),
-            services.render(),
-            action,
-        ),
     }
 }
 

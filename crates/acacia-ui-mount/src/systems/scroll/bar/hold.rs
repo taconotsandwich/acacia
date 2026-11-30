@@ -70,8 +70,7 @@ pub fn press(
     point: [f32; 2],
 ) -> Option<(u32, [f32; 2])> {
     let view = state.scroll_view();
-    let coordinates =
-        absolute_node_coordinates(view.dom, view.layout_tree, view.inline_layout, hit.node)?;
+    let coordinates = absolute_node_coordinates(view.dom, view.layout_tree, view.inline_layout, hit.node)?;
     let point = coordinates.transform.inverse()?.apply(point);
     let axis = hit.axis;
     let area = area(view, hit.node)?;
@@ -86,11 +85,7 @@ pub fn press(
         }),
         Part::Thumb => Some(Hold::Thumb(point[axis] - hit.bar.thumb[axis])),
         Part::Track => {
-            let towards = if point[axis] < hit.bar.thumb[axis] {
-                -1.0
-            } else {
-                1.0
-            };
+            let towards = if point[axis] < hit.bar.thumb[axis] { -1.0 } else { 1.0 };
             let mut wanted = area.offset;
             wanted[axis] += towards * area.page(axis);
             return Some((hit.node, scroll_to(state, hit.node, wanted)?));
@@ -123,17 +118,11 @@ pub fn drag(
 ) -> Option<(u32, [f32; 2])> {
     let axis = grab.axis;
     let view = state.scroll_view();
-    let coordinates =
-        absolute_node_coordinates(view.dom, view.layout_tree, view.inline_layout, grab.node)?;
+    let coordinates = absolute_node_coordinates(view.dom, view.layout_tree, view.inline_layout, grab.node)?;
     let rect = coordinates.border_box;
     let point = coordinates.transform.inverse()?.apply(point);
     let area = area(view, grab.node)?;
-    let bar = bars(
-        view,
-        grab.node,
-        &area,
-        [rect.x, rect.y, rect.width, rect.height],
-    )[axis]?;
+    let bar = bars(view, grab.node, &area, [rect.x, rect.y, rect.width, rect.height])[axis]?;
     let [start, travel] = bar.travel;
     let limit = area.limit()[axis];
     let wanted = match grab.hold {
@@ -177,11 +166,7 @@ pub fn drag(
 /// Act on the pointer holding `grab` letting go over `hit`, and report the
 /// pixels it moved the box by: a button let go of over itself was clicked, and
 /// moves the box one step toward its end of the bar.
-pub fn release(
-    state: &mut MountedUiInstance,
-    grab: ScrollbarGrab,
-    hit: BarHit,
-) -> Option<(u32, [f32; 2])> {
+pub fn release(state: &mut MountedUiInstance, grab: ScrollbarGrab, hit: BarHit) -> Option<(u32, [f32; 2])> {
     let Hold::Button(end) = grab.hold else {
         return None;
     };

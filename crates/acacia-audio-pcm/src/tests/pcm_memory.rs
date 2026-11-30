@@ -10,9 +10,7 @@ fn format() -> AudioPcmFormat {
 }
 
 fn options() -> AudioPcmOptions {
-    AudioPcmOptions {
-        capacity_frames: 16,
-    }
+    AudioPcmOptions { capacity_frames: 16 }
 }
 
 #[test]
@@ -57,13 +55,8 @@ fn pcm_ring_admission_failure_releases_the_prepared_tap_reservation() {
 fn pcm_storage_stays_charged_until_both_endpoints_release_it() {
     for reader_first in [false, true] {
         let memory = AudioMemory::default();
-        let (mut tap, mut reader) = subscribe(
-            format(),
-            Arc::new(DspClock::new(48_000)),
-            options(),
-            Some(&memory),
-        )
-        .unwrap();
+        let (mut tap, mut reader) =
+            subscribe(format(), Arc::new(DspClock::new(48_000)), options(), Some(&memory)).unwrap();
         let metadata = reader.reader.shared().clone();
         let live = memory.usage(None).reserved_bytes;
         assert!(live > 0);
@@ -87,10 +80,7 @@ fn pcm_storage_stays_charged_until_both_endpoints_release_it() {
         }
         let metadata_only = memory.usage(None).reserved_bytes;
         assert!(metadata_only > 0 && metadata_only < live);
-        assert_eq!(
-            metadata_only,
-            size_of::<crate::ring::PcmRingShared>() as u64
-        );
+        assert_eq!(metadata_only, size_of::<crate::ring::PcmRingShared>() as u64);
         drop(metadata);
         assert_eq!(memory.usage(None).reserved_bytes, 0);
     }

@@ -27,14 +27,13 @@
 
 use acacia_ecs::Resource;
 use acacia_gpu::api::{
-    BindGroup, BindGroupEntry, BindGroupLayoutEntry, BindingResource, Buffer, Sampler, Texture,
-    TextureView, TextureViewDimension,
+    BindGroup, BindGroupEntry, BindGroupLayoutEntry, BindingResource, Buffer, Sampler, Texture, TextureView,
+    TextureViewDimension,
 };
 use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, GpuDevice, GpuError};
 use acacia_light3d::shadow::ShadowBuffer;
 use acacia_light3d::{
-    AtmosphereTransmittance, CloudShadowView, ENVIRONMENT_SH_COEFFICIENTS, GpuCloudShadow,
-    LightingLookup,
+    AtmosphereTransmittance, CloudShadowView, ENVIRONMENT_SH_COEFFICIENTS, GpuCloudShadow, LightingLookup,
 };
 use acacia_shader::{ShaderError, ShaderLibrary};
 
@@ -54,11 +53,7 @@ const PBR_TEXTURES: u32 = 3;
 const LOOKUP_TEXTURES: u32 = 1;
 const CLOUD_SHADOW_TEXTURES: u32 = 1;
 /// The graph buffers that hold the light clusters, in binding order.
-const CLUSTER_BUFFERS: [&str; 3] = [
-    "light_cluster_params",
-    "light_clusters",
-    "light_cluster_indices",
-];
+const CLUSTER_BUFFERS: [&str; 3] = ["light_cluster_params", "light_clusters", "light_cluster_indices"];
 
 /// The bindings a pipeline's lighting group declares.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,11 +81,7 @@ impl LightingVariant {
         other_textures: u32,
         opaque_reflections: bool,
     ) -> Self {
-        let shadowed = other_textures
-            + SHADOW_TEXTURES
-            + PBR_TEXTURES
-            + LOOKUP_TEXTURES
-            + CLOUD_SHADOW_TEXTURES;
+        let shadowed = other_textures + SHADOW_TEXTURES + PBR_TEXTURES + LOOKUP_TEXTURES + CLOUD_SHADOW_TEXTURES;
         let shadows = shadow_maps_supported && shadowed <= texture_limit;
         let images = other_textures
             + PBR_TEXTURES
@@ -110,10 +101,7 @@ impl LightingVariant {
     }
 
     pub(crate) fn reflections(self) -> bool {
-        matches!(
-            self,
-            Self::UnshadowedReflections | Self::ShadowedReflections
-        )
+        matches!(self, Self::UnshadowedReflections | Self::ShadowedReflections)
     }
 
     fn lit_by_environment(self) -> bool {
@@ -150,12 +138,9 @@ impl LightingLayouts {
                 "lighting_unshadowed_reflections",
                 LightingVariant::UnshadowedReflections,
             ),
-            shadowed_reflections: gpu.supports_cube_array_shadows().then(|| {
-                create(
-                    "lighting_shadowed_reflections",
-                    LightingVariant::ShadowedReflections,
-                )
-            }),
+            shadowed_reflections: gpu
+                .supports_cube_array_shadows()
+                .then(|| create("lighting_shadowed_reflections", LightingVariant::ShadowedReflections)),
             shadowed: gpu
                 .supports_cube_array_shadows()
                 .then(|| create("lighting_shadowed", LightingVariant::Shadowed)),
@@ -178,12 +163,7 @@ impl LightingLayouts {
 
     /// The PBR variant for a pipeline on `gpu` that samples `other_textures`
     /// besides its lighting.
-    pub fn variant(
-        &self,
-        gpu: &GpuDevice,
-        other_textures: u32,
-        opaque_reflections: bool,
-    ) -> LightingVariant {
+    pub fn variant(&self, gpu: &GpuDevice, other_textures: u32, opaque_reflections: bool) -> LightingVariant {
         LightingVariant::choose(
             self.shadowed.is_some(),
             gpu.limits().max_sampled_textures_per_shader_stage,
@@ -212,12 +192,8 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
         multisampled: false,
     };
     let depth = |view_dimension| texture(acacia_gpu::api::TextureSampleType::Depth, view_dimension);
-    let color = |filterable, view_dimension| {
-        texture(
-            acacia_gpu::api::TextureSampleType::Float { filterable },
-            view_dimension,
-        )
-    };
+    let color =
+        |filterable, view_dimension| texture(acacia_gpu::api::TextureSampleType::Float { filterable }, view_dimension);
     let filtering = BindingType::Sampler(SamplerBindingType::Filtering);
     let storage = buffer(BufferBindingType::Storage { read_only: true });
 
@@ -264,18 +240,12 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
     entries.push(entry(15, buffer(BufferBindingType::Uniform)));
     entries.push(entry(20, buffer(BufferBindingType::Uniform)));
     if variant.shadowed() {
-        entries.push(entry(
-            21,
-            BindingType::Sampler(SamplerBindingType::NonFiltering),
-        ));
+        entries.push(entry(21, BindingType::Sampler(SamplerBindingType::NonFiltering)));
     }
     if variant.lit_by_environment() {
         entries.push(entry(
             22,
-            texture(
-                acacia_gpu::api::TextureSampleType::Uint,
-                TextureViewDimension::D2,
-            ),
+            texture(acacia_gpu::api::TextureSampleType::Uint, TextureViewDimension::D2),
         ));
     }
     if variant.lit_by_environment() {
@@ -435,10 +405,7 @@ impl LightingGroup {
         Ok(Self {
             layouts,
             parameters: LightingParameters::new(gpu)?,
-            probe_volumes: acacia_light3d::ProbeVolumeAtlasGpu::new(
-                gpu,
-                &acacia_light3d::ProbeVolumeAtlas::empty(),
-            )?,
+            probe_volumes: acacia_light3d::ProbeVolumeAtlasGpu::new(gpu, &acacia_light3d::ProbeVolumeAtlas::empty())?,
             clusters,
             shadow_uniforms,
             shadows,
@@ -473,11 +440,7 @@ impl LightingGroup {
         &self.lookup
     }
 
-    pub(crate) fn replace_lookup(
-        &mut self,
-        gpu: &GpuDevice,
-        lookup: LightingLookup,
-    ) -> Result<(), GpuError> {
+    pub(crate) fn replace_lookup(&mut self, gpu: &GpuDevice, lookup: LightingLookup) -> Result<(), GpuError> {
         let extent = lookup.extent();
         // Construct both parameter buffers before publishing the new image.
         // Old bind groups retain the matching old view and old parameters.
@@ -496,14 +459,11 @@ impl LightingGroup {
         sources: &LightingSources<'_>,
     ) -> Result<BindGroup, GpuError> {
         let layout = bind_groups.get_layout(self.layouts.layout(variant))?;
-        let transmittance = self
-            .parameters
-            .transmittance(gpu, sources.atmosphere_transmittance)?;
+        let transmittance = self.parameters.transmittance(gpu, sources.atmosphere_transmittance)?;
         let environment = sources.environment;
         let environment_params = variant.lit_by_environment().then(|| {
             &self.parameters.environment[usize::from(
-                environment.is_some_and(|env| env.prefiltered.is_some())
-                    || sources.screen_reflections.is_some(),
+                environment.is_some_and(|env| env.prefiltered.is_some()) || sources.screen_reflections.is_some(),
             )]
         });
         let [params, clusters, indices] =
@@ -526,9 +486,10 @@ impl LightingGroup {
 
         let shadows = sources.shadows;
         if variant.shadowed() {
-            let placeholders = self.shadows.as_ref().ok_or_else(|| {
-                GpuError::Command("the device cannot sample shadow maps".to_string())
-            })?;
+            let placeholders = self
+                .shadows
+                .as_ref()
+                .ok_or_else(|| GpuError::Command("the device cannot sample shadow maps".to_string()))?;
             let (uniforms, atlas) = match (shadows.uniforms, shadows.atlas) {
                 (Some(uniforms), Some(atlas)) => (uniforms, atlas),
                 _ => (&self.shadow_uniforms, &placeholders.atlas),
@@ -555,9 +516,7 @@ impl LightingGroup {
                 sampler_entry(12, prefiltered.1),
                 view_entry(
                     13,
-                    sources
-                        .cloud_shadow
-                        .map_or(&self.cloud_identity, |value| &value.view),
+                    sources.cloud_shadow.map_or(&self.cloud_identity, |value| &value.view),
                 ),
                 buffer_entry(
                     14,
@@ -574,12 +533,7 @@ impl LightingGroup {
                 view_entry(17, sources.occlusion.unwrap_or(&self.unoccluded)),
                 view_entry(18, &self.lookup.view),
                 sampler_entry(19, &self.lookup.sampler),
-                buffer_entry(
-                    23,
-                    sources
-                        .diffusion_profiles
-                        .unwrap_or(&self.diffusion_profiles),
-                ),
+                buffer_entry(23, sources.diffusion_profiles.unwrap_or(&self.diffusion_profiles)),
                 view_entry(22, sources.contact_mask.unwrap_or(&self.no_contacts)),
             ]);
         }
@@ -593,9 +547,7 @@ impl LightingGroup {
         if variant.reflections() {
             entries.push(view_entry(
                 24,
-                sources
-                    .screen_reflections
-                    .unwrap_or(&self.environment.zero_confidence),
+                sources.screen_reflections.unwrap_or(&self.environment.zero_confidence),
             ));
         }
 

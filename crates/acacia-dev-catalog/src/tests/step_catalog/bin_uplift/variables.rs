@@ -50,10 +50,7 @@ pub(super) fn changes_build(name: &str, watched: &BTreeSet<String>) -> bool {
         "HOME",
         "USERPROFILE",
     ];
-    if SET_BY_CARGO.contains(&name)
-        || name.starts_with("CARGO_PKG_")
-        || name.starts_with("CARGO_BIN_EXE_")
-    {
+    if SET_BY_CARGO.contains(&name) || name.starts_with("CARGO_PKG_") || name.starts_with("CARGO_BIN_EXE_") {
         return false;
     }
     if watched.contains(name) || COMPILER.contains(&name) {

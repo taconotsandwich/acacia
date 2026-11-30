@@ -2,8 +2,7 @@ use super::*;
 
 #[test]
 fn live_model_dirty_tracking_gate_matches_its_feature_sets() {
-    let inventory = CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap())
-        .expect("live inventory");
+    let inventory = CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap()).expect("live inventory");
     let model_dirty = &inventory.packages["acacia-acceptance"]
         .targets
         .iter()

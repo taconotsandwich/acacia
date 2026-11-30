@@ -85,19 +85,14 @@ fn what_a_graph_keeps_is_part_of_its_compiled_form() {
         if keep_history {
             graph.keep_texture("history");
         }
-        graph
-            .compile_cached()
-            .map(|compiled| live(&graph, &compiled))
+        graph.compile_cached().map(|compiled| live(&graph, &compiled))
     };
 
     assert_eq!(
         compile(true, true).unwrap(),
         ["scene", "tonemap", "readback", "history"]
     );
-    assert_eq!(
-        compile(false, true).unwrap(),
-        ["scene", "tonemap", "history"]
-    );
+    assert_eq!(compile(false, true).unwrap(), ["scene", "tonemap", "history"]);
     assert!(matches!(
         compile(false, false),
         Err(RenderGraphError::OrphanWriter { pass, resource })

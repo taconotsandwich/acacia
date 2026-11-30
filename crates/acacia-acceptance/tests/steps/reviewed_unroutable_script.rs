@@ -17,16 +17,12 @@ fn run_three_frames(world: &mut AcceptanceWorld) {
 
 #[cucumber::then("exactly 1 structured unroutable-script diagnostic names Game.Renamed")]
 fn structured_diagnostic(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_unroutable(ReviewedUnroutableAssertion::Diagnostic),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_unroutable(ReviewedUnroutableAssertion::Diagnostic));
 }
 
 #[cucumber::then("the sentinel value is exactly 3")]
 fn sentinel_value(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_unroutable(ReviewedUnroutableAssertion::Sentinel),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_unroutable(ReviewedUnroutableAssertion::Sentinel));
 }
 
 #[cucumber::then("the authored script field remains present")]

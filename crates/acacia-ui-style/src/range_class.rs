@@ -12,8 +12,7 @@ use std::fmt;
 
 use crate::parser::Stylesheet;
 use crate::property::{
-    Color, ColorOrCurrent, CssProperty, TextDecorationLine, TextDecorationStyle,
-    TextDecorationThickness,
+    Color, ColorOrCurrent, CssProperty, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
 };
 use crate::specified::Declaration;
 
@@ -97,15 +96,9 @@ impl RangeClass {
             Some(CssProperty::Color(color)) => self.color = Some(*color),
             Some(CssProperty::FontWeight(weight)) => self.font_weight = Some(*weight),
             Some(CssProperty::TextDecorationLine(line)) => self.text_decoration_line = Some(*line),
-            Some(CssProperty::TextDecorationColor(color)) => {
-                self.text_decoration_color = Some(*color)
-            }
-            Some(CssProperty::TextDecorationStyle(style)) => {
-                self.text_decoration_style = Some(*style)
-            }
-            Some(CssProperty::TextDecorationThickness(thickness)) => {
-                self.text_decoration_thickness = Some(*thickness)
-            }
+            Some(CssProperty::TextDecorationColor(color)) => self.text_decoration_color = Some(*color),
+            Some(CssProperty::TextDecorationStyle(style)) => self.text_decoration_style = Some(*style),
+            Some(CssProperty::TextDecorationThickness(thickness)) => self.text_decoration_thickness = Some(*thickness),
             None if carried(declaration) => {
                 return Err(RangeClassError::Deferred {
                     class: class.to_owned(),

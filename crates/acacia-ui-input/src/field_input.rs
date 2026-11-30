@@ -17,20 +17,15 @@ pub(super) fn keyboard(
 ) -> bool {
     let mut escape_consumed = false;
     let modifiers = keyboard.modifiers;
-    let number_before = field_variant::is_numeric(state.view(), focused)
-        .then(|| controls::control_value(state.view(), focused));
+    let number_before =
+        field_variant::is_numeric(state.view(), focused).then(|| controls::control_value(state.view(), focused));
     let mut edits = keyboard.edit_keys;
     if !field_variant::is_multiline(state.view(), focused) {
         edits.up = false;
         edits.down = false;
     }
-    let changed = text_edit::apply_text_input_frame(
-        state,
-        focused,
-        &keyboard.text_events,
-        &keyboard.composition,
-        edits,
-    );
+    let changed =
+        text_edit::apply_text_input_frame(state, focused, &keyboard.text_events, &keyboard.composition, edits);
     // After the text, which arrived before the key: what was just typed is
     // part of everything.
     if keyboard.select_all {
@@ -45,17 +40,8 @@ pub(super) fn keyboard(
         modifiers,
         changed,
     );
-    let pasted =
-        apply_clipboard_frame(state, focused, window, keyboard.clipboard, frames, commands);
-    report_text(
-        state,
-        focused,
-        stream.as_deref_mut(),
-        canvas,
-        window,
-        modifiers,
-        pasted,
-    );
+    let pasted = apply_clipboard_frame(state, focused, window, keyboard.clipboard, frames, commands);
+    report_text(state, focused, stream.as_deref_mut(), canvas, window, modifiers, pasted);
     let stepped = keyboard
         .history
         .and_then(|step| field_edit::edit(state, focused, TextFieldOp::History(step)));
@@ -68,10 +54,7 @@ pub(super) fn keyboard(
         modifiers,
         stepped,
     );
-    if !state
-        .text_field(focused)
-        .is_some_and(TextFieldState::is_composing)
-    {
+    if !state.text_field(focused).is_some_and(TextFieldState::is_composing) {
         if number_before.is_some() && (keyboard.edit_keys.up || keyboard.edit_keys.down) {
             let before = state.direct_text_content(focused);
             field_variant::step_number(state, focused, keyboard.edit_keys.up);
@@ -88,14 +71,7 @@ pub(super) fn keyboard(
         }
         if key(keyboard, "Escape") && field_variant::is_search(state.view(), focused) {
             let before = state.direct_text_content(focused);
-            clear(
-                state,
-                focused,
-                stream.as_deref_mut(),
-                canvas,
-                window,
-                modifiers,
-            );
+            clear(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
             escape_consumed = state.direct_text_content(focused) != before;
         } else if key(keyboard, "Escape") {
             push_ui_event(
@@ -142,14 +118,7 @@ pub(super) fn keyboard(
                     modifiers,
                     (after != before).then(|| after.unwrap_or_default()),
                 );
-                submit(
-                    state,
-                    focused,
-                    stream.as_deref_mut(),
-                    canvas,
-                    window,
-                    modifiers,
-                );
+                submit(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
             }
         }
     }
@@ -170,10 +139,7 @@ pub(super) fn keyboard(
 }
 
 fn key(keyboard: &KeyboardFrame, name: &str) -> bool {
-    keyboard
-        .chords
-        .iter()
-        .any(|key| key.key.eq_ignore_ascii_case(name))
+    keyboard.chords.iter().any(|key| key.key.eq_ignore_ascii_case(name))
 }
 
 fn report_text(
@@ -236,9 +202,7 @@ fn clear(
     modifiers: acacia_ui_api::UiActionModifiers,
 ) {
     if controls::text_field_policy(state, control).read_only
-        || state
-            .text_field(control)
-            .is_some_and(TextFieldState::is_composing)
+        || state.text_field(control).is_some_and(TextFieldState::is_composing)
     {
         return;
     }

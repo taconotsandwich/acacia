@@ -3,12 +3,8 @@ use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_node::NodeComponent as _;
 use acacia_node::plugin::register_node_runtime_components;
-use acacia_node::{
-    NodeComponentRegistry, NodeDimension, create_node, load_node, save_node, to_toml_string,
-};
-use acacia_terrain::terrain2d::{
-    ShapePoint, ShapeTangentMode, Terrain2D, register_terrain2d_descriptor,
-};
+use acacia_node::{NodeComponentRegistry, NodeDimension, create_node, load_node, save_node, to_toml_string};
+use acacia_terrain::terrain2d::{ShapePoint, ShapeTangentMode, Terrain2D, register_terrain2d_descriptor};
 use glam::Vec2;
 use uuid::Uuid;
 
@@ -94,10 +90,7 @@ fn assert_terrain(actual: &Terrain2D, expected: &Terrain2D) {
     assert_eq!(actual.profile.id(), expected.profile.id());
     assert_eq!(actual.is_open_ended, expected.is_open_ended);
     assert_eq!(actual.spline_detail, expected.spline_detail);
-    assert_eq!(
-        actual.corner_angle_threshold,
-        expected.corner_angle_threshold
-    );
+    assert_eq!(actual.corner_angle_threshold, expected.corner_angle_threshold);
     assert_eq!(actual.fill_pixels_per_unit, expected.fill_pixels_per_unit);
     assert_eq!(actual.world_space_uv, expected.world_space_uv);
     assert_eq!(actual.stretch_uv, expected.stretch_uv);
@@ -126,13 +119,11 @@ fn node_file_terrain2d_round_trips_its_points() {
     let entities = [closed, open];
 
     let node_id = Uuid::new_v4();
-    let tree = save_node(&world, &registry, node_id, "Terrain shapes", &entities)
-        .expect("save terrain node file");
+    let tree = save_node(&world, &registry, node_id, "Terrain shapes", &entities).expect("save terrain node file");
     let text = to_toml_string(&tree).expect("serialize terrain node file");
 
     let mut loaded_world = setup_world();
-    let loaded = load_node(&mut loaded_world, &registry, &text)
-        .expect("load terrain node file into a fresh world");
+    let loaded = load_node(&mut loaded_world, &registry, &text).expect("load terrain node file into a fresh world");
     assert_eq!(loaded.all_entities.len(), entities.len());
     assert_eq!(loaded.node_id, node_id);
     for entity in entities {
@@ -144,9 +135,7 @@ fn node_file_terrain2d_round_trips_its_points() {
                 .expect("loaded node dimension"),
             NodeDimension::D2
         );
-        let expected = world
-            .get_component::<Terrain2D>(entity)
-            .expect("authored terrain");
+        let expected = world.get_component::<Terrain2D>(entity).expect("authored terrain");
         let actual = loaded_world
             .get_component::<Terrain2D>(loaded_entity)
             .expect("loaded terrain");

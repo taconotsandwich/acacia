@@ -147,10 +147,7 @@ fn runtime_window_input_and_asset_server_apis() {
             .with_argument("path", project.display().to_string().into()),
     );
     assert!(opened.is_success(), "open project: {opened:?}");
-    let built = host.dispatch(
-        &mut session,
-        EditorHostRequest::new("Acacia.Editor.Build.BuildScripts"),
-    );
+    let built = host.dispatch(&mut session, EditorHostRequest::new("Acacia.Editor.Build.BuildScripts"));
     if !built.is_success() {
         let _ = std::fs::remove_dir_all(&project);
         skip_or_fail(format!("dotnet build unavailable: {built:?}"));
@@ -158,12 +155,7 @@ fn runtime_window_input_and_asset_server_apis() {
     }
 
     let world = session.to_node_file().unwrap();
-    let mut backend = RuntimePlayBackend::new(&[
-        "acacia-rendering3d",
-        "acacia-post",
-        "acacia-input",
-        "acacia-window",
-    ]);
+    let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post", "acacia-input", "acacia-window"]);
     backend
         .set_viewport(PlayViewport {
             width: 640,
@@ -173,17 +165,12 @@ fn runtime_window_input_and_asset_server_apis() {
         .unwrap();
     let enter = backend.enter(&world, &project).unwrap();
     assert!(
-        enter
-            .logs
-            .iter()
-            .any(|log| log.message.contains("Loaded C# scripts")),
+        enter.logs.iter().any(|log| log.message.contains("Loaded C# scripts")),
         "scripts should load: {:?}",
         enter.logs
     );
 
-    backend
-        .send_input(PlayInput::Keys(vec!["Space".to_string()]))
-        .unwrap();
+    backend.send_input(PlayInput::Keys(vec!["Space".to_string()])).unwrap();
     backend
         .send_input(PlayInput::Pointer {
             x: 12.5,

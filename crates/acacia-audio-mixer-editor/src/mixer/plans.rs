@@ -26,10 +26,7 @@ pub(super) fn declared_mixer(text: &str) -> Result<AudioConfig, String> {
 }
 
 pub(super) fn checked(config: &AudioConfig) -> Result<(), String> {
-    config
-        .to_value_table()
-        .map(|_| ())
-        .map_err(|error| error.to_string())
+    config.to_value_table().map(|_| ()).map_err(|error| error.to_string())
 }
 
 pub(super) fn bus_index(config: &AudioConfig, bus: &str) -> Result<usize, String> {
@@ -43,8 +40,7 @@ pub(super) fn bus_index(config: &AudioConfig, bus: &str) -> Result<usize, String
 /// Append the bus `name` under Master, with an id no bus has held.
 pub fn plan_add_bus(text: &str, name: &str) -> Result<Vec<FieldEdit>, String> {
     let mut config = declared_mixer(text)?;
-    let id = next_available_project_bus_id(text, MIXER_SETTINGS_PATH.to_string())
-        .map_err(|error| error.to_string())?;
+    let id = next_available_project_bus_id(text, MIXER_SETTINGS_PATH.to_string()).map_err(|error| error.to_string())?;
     let index = config.buses.len();
     config.buses.push(acacia_audio_mixer::config::BusConfig {
         name: name.to_string(),
@@ -53,9 +49,7 @@ pub fn plan_add_bus(text: &str, name: &str) -> Result<Vec<FieldEdit>, String> {
     });
     checked(&config)?;
     Ok(vec![
-        FieldEdit::Add {
-            path: "buses".into(),
-        },
+        FieldEdit::Add { path: "buses".into() },
         FieldEdit::set(format!("buses[{index}].name"), name),
         FieldEdit::set(format!("buses[{index}].id"), id.to_string()),
         FieldEdit::set(format!("buses[{index}].parent"), MASTER_BUS),
@@ -74,10 +68,7 @@ pub fn plan_set_volume(text: &str, bus: &str, volume_db: f32) -> Result<Vec<Fiel
         }
         config.master.volume_db = volume_db;
         checked(&config)?;
-        return Ok(vec![FieldEdit::set(
-            "master.volume_db",
-            volume_db.to_string(),
-        )]);
+        return Ok(vec![FieldEdit::set("master.volume_db", volume_db.to_string())]);
     }
     let mut config = declared_mixer(text).map(|_| config)?;
     let index = bus_index(&config, bus)?;
@@ -90,11 +81,7 @@ pub fn plan_set_volume(text: &str, bus: &str, volume_db: f32) -> Result<Vec<Fiel
 }
 
 /// Set the volume of `vca`.
-pub fn plan_set_vca_volume(
-    text: &str,
-    vca: &str,
-    volume_db: f32,
-) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_set_vca_volume(text: &str, vca: &str, volume_db: f32) -> Result<Vec<FieldEdit>, String> {
     let mut config = load_mixer(text)?;
     let index = config
         .vcas
@@ -124,10 +111,7 @@ pub fn plan_rename_bus(text: &str, bus: &str, name: &str) -> Result<Vec<FieldEdi
         }
         if let Some(sidechain) = declared.sidechain.as_mut().filter(|s| s.key_bus == bus) {
             sidechain.key_bus = name.to_string();
-            edits.push(FieldEdit::set(
-                format!("buses[{index}].sidechain.key_bus"),
-                name,
-            ));
+            edits.push(FieldEdit::set(format!("buses[{index}].sidechain.key_bus"), name));
         }
     }
     for (index, send) in config.sends.iter_mut().enumerate() {
@@ -143,10 +127,7 @@ pub fn plan_rename_bus(text: &str, bus: &str, name: &str) -> Result<Vec<FieldEdi
     for (index, retired) in config.retired_buses.iter_mut().enumerate() {
         if retired.replacement.as_deref() == Some(bus) {
             retired.replacement = Some(name.to_string());
-            edits.push(FieldEdit::set(
-                format!("retired_buses[{index}].replacement"),
-                name,
-            ));
+            edits.push(FieldEdit::set(format!("retired_buses[{index}].replacement"), name));
         }
     }
     edits.extend(rename_in_bindings(&mut config, bus, name));
@@ -171,10 +152,7 @@ pub(super) fn named_by(config: &AudioConfig, bus: &str) -> Vec<String> {
     }
     for send in &config.sends {
         if send.source == bus || send.target == bus {
-            names.push(format!(
-                "a send from '{}' to '{}'",
-                send.source, send.target
-            ));
+            names.push(format!("a send from '{}' to '{}'", send.source, send.target));
         }
     }
     for retired in &config.retired_buses {
@@ -196,10 +174,7 @@ pub(super) fn parent_of(bus: &BusConfig) -> &str {
 
 /// The id removing `declared` retires, and the bus its sound then goes to.
 /// `resolved` holds the ids the file gives its buses.
-pub(super) fn removal_of(
-    declared: &BusConfig,
-    resolved: &[AudioBusEntry],
-) -> Result<(u32, String), String> {
+pub(super) fn removal_of(declared: &BusConfig, resolved: &[AudioBusEntry]) -> Result<(u32, String), String> {
     let id = resolved
         .iter()
         .find(|entry| entry.name == declared.name)
@@ -212,11 +187,7 @@ pub(super) fn removal_of(
 /// `resolved` holds the ids the file gives its buses. Sound routed to the id
 /// goes where the bus fed. The last bus leaves an empty list behind, because a
 /// file with no list means the default buses.
-pub fn plan_remove_bus(
-    text: &str,
-    resolved: &[AudioBusEntry],
-    bus: &str,
-) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_remove_bus(text: &str, resolved: &[AudioBusEntry], bus: &str) -> Result<Vec<FieldEdit>, String> {
     let mut config = declared_mixer(text)?;
     let index = bus_index(&config, bus)?;
     if let Some(by) = named_by(&config, bus).first() {

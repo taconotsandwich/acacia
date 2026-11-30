@@ -56,12 +56,7 @@ pub fn evaluate(points: &[ShapePoint], open_ended: bool, segment: usize, t: f32)
 /// The closest place on the outline to `position`, with the segment index
 /// in the caller's point order, or `None` when the points draw nothing.
 /// Curved segments are measured against their `detail` samples.
-pub fn find_nearest(
-    points: &[ShapePoint],
-    open_ended: bool,
-    detail: u32,
-    position: Vec2,
-) -> Option<OutlineNearest> {
+pub fn find_nearest(points: &[ShapePoint], open_ended: bool, detail: u32, position: Vec2) -> Option<OutlineNearest> {
     let detail = clamp_detail(detail);
     let mut best: Option<OutlineNearest> = None;
     for segment in 0..segment_count(points.len(), open_ended) {
@@ -163,11 +158,7 @@ pub fn signed_area(outline: &[Vec2]) -> f32 {
 /// flattened outline winds clockwise, the chain is reversed (keeping the
 /// first point first) and each point's tangents swap sides, which traces the
 /// same curve the other way round. Open shapes are returned unchanged.
-pub(crate) fn normalize_winding(
-    points: &[ShapePoint],
-    open_ended: bool,
-    detail: u32,
-) -> Cow<'_, [ShapePoint]> {
+pub(crate) fn normalize_winding(points: &[ShapePoint], open_ended: bool, detail: u32) -> Cow<'_, [ShapePoint]> {
     if open_ended || segment_count(points.len(), open_ended) == 0 {
         return Cow::Borrowed(points);
     }

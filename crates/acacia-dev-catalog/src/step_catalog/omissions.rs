@@ -1,8 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::cargo_inventory::{
-    CargoInventory, FeaturePredicate, InventoryKind, InventoryPackage, InventoryTarget,
-};
+use crate::cargo_inventory::{CargoInventory, FeaturePredicate, InventoryKind, InventoryPackage, InventoryTarget};
 use crate::cargo_selection::{ExecutingTarget, target_identity};
 
 const DEFERRED_TARGET_LEDGER: &str = include_str!("deferred_targets.tsv");
@@ -18,11 +16,7 @@ pub(super) struct CoverageTarget {
 
 impl CoverageTarget {
     /// `target` of `package`, gated as its metadata target is.
-    pub(super) fn executed(
-        package_name: &str,
-        package: &InventoryPackage,
-        target: ExecutingTarget,
-    ) -> Self {
+    pub(super) fn executed(package_name: &str, package: &InventoryPackage, target: ExecutingTarget) -> Self {
         let metadata_target = package
             .targets
             .iter()
@@ -32,8 +26,7 @@ impl CoverageTarget {
             required_features: metadata_target
                 .map(|target| target.required_features.clone())
                 .unwrap_or_default(),
-            source_feature_gate: metadata_target
-                .and_then(|target| target.source_feature_gate.clone()),
+            source_feature_gate: metadata_target.and_then(|target| target.source_feature_gate.clone()),
             target,
         }
     }
@@ -44,19 +37,15 @@ pub(super) fn validate_deferred_target_ledger(
     inventory: &CargoInventory,
     covered: &BTreeSet<CoverageTarget>,
 ) -> Vec<String> {
-    let registered =
-        match benchmark_coverage(inventory, include_str!("../../../../benchmarks.toml")) {
-            Ok(registered) => registered,
-            Err(error) => return vec![error],
-        };
+    let registered = match benchmark_coverage(inventory, include_str!("../../../../benchmarks.toml")) {
+        Ok(registered) => registered,
+        Err(error) => return vec![error],
+    };
     let covered = covered.union(&registered).cloned().collect();
     validate_deferred_target_ledger_text(inventory, &covered, DEFERRED_TARGET_LEDGER)
 }
 
-fn benchmark_coverage(
-    inventory: &CargoInventory,
-    registry: &str,
-) -> Result<BTreeSet<CoverageTarget>, String> {
+fn benchmark_coverage(inventory: &CargoInventory, registry: &str) -> Result<BTreeSet<CoverageTarget>, String> {
     let registry = acacia_bench::registry::BenchmarkRegistry::parse(registry)?;
     let mut covered = BTreeSet::new();
     let entries = registry
@@ -82,14 +71,11 @@ fn benchmark_coverage(
         } else {
             continue;
         };
-        let package = inventory.packages.get(package_name).ok_or_else(|| {
-            format!("benchmark registry names unknown Cargo package {package_name}")
-        })?;
-        if !package
-            .targets
-            .iter()
-            .any(|metadata| target_matches(&target, metadata))
-        {
+        let package = inventory
+            .packages
+            .get(package_name)
+            .ok_or_else(|| format!("benchmark registry names unknown Cargo package {package_name}"))?;
+        if !package.targets.iter().any(|metadata| target_matches(&target, metadata)) {
             return Err(format!(
                 "benchmark registry names unknown Cargo target {package_name}:{}",
                 executing_target_label(&target)
@@ -114,19 +100,13 @@ pub(super) fn validate_deferred_target_ledger_text(
         .collect::<BTreeSet<_>>();
     let expected_targets = expected.keys().cloned().collect::<BTreeSet<_>>();
     let mut errors = Vec::new();
-    let unreviewed = actual
-        .difference(&expected_targets)
-        .cloned()
-        .collect::<Vec<_>>();
+    let unreviewed = actual.difference(&expected_targets).cloned().collect::<Vec<_>>();
     if !unreviewed.is_empty() {
         errors.push(format!(
             "unreviewed Cargo target omissions require exact evidence or a deferred-target rationale: {unreviewed:?}"
         ));
     }
-    let stale = expected_targets
-        .difference(&actual)
-        .cloned()
-        .collect::<Vec<_>>();
+    let stale = expected_targets.difference(&actual).cloned().collect::<Vec<_>>();
     if !stale.is_empty() {
         errors.push(format!(
             "deferred-target ledger contains targets that are no longer omitted: {stale:?}"
@@ -150,11 +130,7 @@ fn parse_deferred_target_ledger(ledger: &str) -> Result<BTreeMap<String, String>
                 "deferred-target ledger line {line_number} must contain one tab-separated rationale"
             ));
         };
-        if target.is_empty()
-            || rationale.is_empty()
-            || rationale.trim() != rationale
-            || rationale.contains('\t')
-        {
+        if target.is_empty() || rationale.is_empty() || rationale.trim() != rationale || rationale.contains('\t') {
             return Err(format!(
                 "deferred-target ledger line {line_number} must contain one target and one nonempty rationale"
             ));
@@ -171,10 +147,7 @@ fn parse_deferred_target_ledger(ledger: &str) -> Result<BTreeMap<String, String>
 }
 
 /// The workspace's targets outside `covered`, as sorted unique labels.
-pub(super) fn target_omissions(
-    inventory: &CargoInventory,
-    covered: &BTreeSet<CoverageTarget>,
-) -> Vec<String> {
+pub(super) fn target_omissions(inventory: &CargoInventory, covered: &BTreeSet<CoverageTarget>) -> Vec<String> {
     let mut inventory_targets = BTreeSet::new();
     for (package_name, package) in &inventory.packages {
         for target in &package.targets {
@@ -210,9 +183,7 @@ pub fn target_matches(target: &ExecutingTarget, metadata_target: &InventoryTarge
         ExecutingTarget::DocTests(name) => {
             metadata_target.kind == InventoryKind::Library && metadata_target.name == *name
         }
-        ExecutingTarget::Binary(name) => {
-            metadata_target.kind == InventoryKind::Binary && metadata_target.name == *name
-        }
+        ExecutingTarget::Binary(name) => metadata_target.kind == InventoryKind::Binary && metadata_target.name == *name,
         ExecutingTarget::IntegrationTest(name) => {
             metadata_target.kind == InventoryKind::IntegrationTest && metadata_target.name == *name
         }
@@ -222,9 +193,7 @@ pub fn target_matches(target: &ExecutingTarget, metadata_target: &InventoryTarge
         ExecutingTarget::Example(name) => {
             metadata_target.kind == InventoryKind::Example && metadata_target.name == *name
         }
-        ExecutingTarget::Bench(name) => {
-            metadata_target.kind == InventoryKind::Bench && metadata_target.name == *name
-        }
+        ExecutingTarget::Bench(name) => metadata_target.kind == InventoryKind::Bench && metadata_target.name == *name,
         ExecutingTarget::Unsupported(_) => false,
     }
 }
@@ -235,12 +204,7 @@ fn coverage_target_label(target: &CoverageTarget) -> String {
     } else {
         format!(
             " [required-features={}]",
-            target
-                .required_features
-                .iter()
-                .cloned()
-                .collect::<Vec<_>>()
-                .join(",")
+            target.required_features.iter().cloned().collect::<Vec<_>>().join(",")
         )
     };
     let source_suffix = target

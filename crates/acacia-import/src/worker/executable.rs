@@ -13,10 +13,7 @@ pub(crate) enum WorkerExecutableError {
     #[error("import worker was not found in any searched location: {0}")]
     NotFound(String),
     #[error("failed to resolve import worker `{path}`: {error}")]
-    Resolve {
-        path: PathBuf,
-        error: std::io::Error,
-    },
+    Resolve { path: PathBuf, error: std::io::Error },
     #[error("import worker `{path}` is not a regular file")]
     NotFile { path: PathBuf },
     #[cfg(unix)]
@@ -30,34 +27,26 @@ pub(crate) fn resolve_worker_executable() -> Result<PathBuf, WorkerExecutableErr
 }
 
 fn resolve_worker_executable_for(host_executable: &Path) -> Result<PathBuf, WorkerExecutableError> {
-    let layout = InstallLayout::of_executable(host_executable).ok_or_else(|| {
-        WorkerExecutableError::MissingHostDirectory {
+    let layout =
+        InstallLayout::of_executable(host_executable).ok_or_else(|| WorkerExecutableError::MissingHostDirectory {
             path: host_executable.to_path_buf(),
-        }
-    })?;
+        })?;
     let candidate = layout.tool(Tool::ImportWorker);
     validate_worker_executable(candidate.clone())
         .map_err(|_| WorkerExecutableError::NotFound(candidate.display().to_string()))
 }
 
-pub(crate) fn validate_worker_executable(
-    candidate: PathBuf,
-) -> Result<PathBuf, WorkerExecutableError> {
+pub(crate) fn validate_worker_executable(candidate: PathBuf) -> Result<PathBuf, WorkerExecutableError> {
     if !candidate.is_absolute() {
         return Err(WorkerExecutableError::NotAbsolute { path: candidate });
     }
     let resolved = candidate
         .canonicalize()
-        .map_err(|error| WorkerExecutableError::Resolve {
-            path: candidate,
-            error,
-        })?;
-    let metadata = resolved
-        .metadata()
-        .map_err(|error| WorkerExecutableError::Resolve {
-            path: resolved.clone(),
-            error,
-        })?;
+        .map_err(|error| WorkerExecutableError::Resolve { path: candidate, error })?;
+    let metadata = resolved.metadata().map_err(|error| WorkerExecutableError::Resolve {
+        path: resolved.clone(),
+        error,
+    })?;
     if !metadata.is_file() {
         return Err(WorkerExecutableError::NotFile { path: resolved });
     }

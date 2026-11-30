@@ -42,10 +42,7 @@ fn fresh_world_and_registry() -> (World, NodeComponentRegistry) {
 
 fn terrain_value(data_id: AssetId) -> Value {
     let mut table = Table::new();
-    table.insert(
-        "TerrainData".to_string(),
-        Value::String(data_id.to_string()),
-    );
+    table.insert("TerrainData".to_string(), Value::String(data_id.to_string()));
     Value::Table(table)
 }
 
@@ -181,18 +178,9 @@ TileWorldSize = 128.0
     assert_eq!(t.collision_resolution, 0);
     let defaults = StreamingConfig::default();
     assert_eq!(t.streaming_config.load_distance, defaults.load_distance);
-    assert_eq!(
-        t.streaming_config.hysteresis_margin,
-        defaults.hysteresis_margin
-    );
-    assert_eq!(
-        t.streaming_config.memory_budget_mb,
-        defaults.memory_budget_mb
-    );
-    assert_eq!(
-        t.streaming_config.max_concurrent_loads,
-        defaults.max_concurrent_loads
-    );
+    assert_eq!(t.streaming_config.hysteresis_margin, defaults.hysteresis_margin);
+    assert_eq!(t.streaming_config.memory_budget_mb, defaults.memory_budget_mb);
+    assert_eq!(t.streaming_config.max_concurrent_loads, defaults.max_concurrent_loads);
 }
 
 #[test]
@@ -200,8 +188,7 @@ fn deserialize_rejects_non_table_value() {
     let (mut world, registry) = fresh_world_and_registry();
     let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
     let entity = world.spawn();
-    let err = (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Integer(42))
-        .unwrap_err();
+    let err = (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Integer(42)).unwrap_err();
     assert!(matches!(err, NodeError::ComponentDeserialize { .. }));
 }
 

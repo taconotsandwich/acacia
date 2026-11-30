@@ -5,18 +5,12 @@ const PENDING_DESTROY_SCRIPT_NAME: &str = "Game.Scripts.PendingDestroy";
 static PENDING_DESTROY_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 static PENDING_DESTROY_TYPE_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static PENDING_DESTROY_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
-static PENDING_DESTROY_AWAKE_COUNT: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
-static PENDING_DESTROY_ENABLE_COUNT: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
-static PENDING_DESTROY_DISABLE_COUNT: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
-static PENDING_DESTROY_DESTROY_COUNT: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
-static PENDING_DESTROY_STATUS: std::sync::atomic::AtomicU32 =
-    std::sync::atomic::AtomicU32::new(u32::MAX);
-static PENDING_DESTROY_CALLBACK_SAW_ALIVE: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
+static PENDING_DESTROY_AWAKE_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static PENDING_DESTROY_ENABLE_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static PENDING_DESTROY_DISABLE_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static PENDING_DESTROY_DESTROY_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static PENDING_DESTROY_STATUS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+static PENDING_DESTROY_CALLBACK_SAW_ALIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static PENDING_DESTROY_CONTROL_ORDER: std::sync::Mutex<Vec<u8>> = std::sync::Mutex::new(Vec::new());
 
 unsafe extern "C" fn pending_destroy_enter(
@@ -75,11 +69,7 @@ unsafe extern "C" fn pending_destroy_dispatch_packet(packet_ptr: *mut u8, packet
         let request = view.header();
         assert_eq!(request.opcode, Opcode::DispatchControl);
         let controls = view
-            .records::<DispatchControlRecord>(
-                request.records_offset,
-                request.record_count,
-                "pending-destroy controls",
-            )
+            .records::<DispatchControlRecord>(request.records_offset, request.record_count, "pending-destroy controls")
             .expect("pending-destroy controls");
         for control in controls {
             let (order, count, mode) = match control.control {

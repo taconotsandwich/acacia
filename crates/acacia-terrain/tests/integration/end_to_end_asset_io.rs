@@ -55,8 +55,7 @@ fn terrain_tile_round_trips_through_disk() {
         detail_density: vec![0u8; pixels],
         normal_map: Vec::new(),
     };
-    rebuild_derived_tile_data(&mut tile, HeightmapFormat::R16Unorm, (0.0, 1.0), 1.0)
-        .expect("derive fixture data");
+    rebuild_derived_tile_data(&mut tile, HeightmapFormat::R16Unorm, (0.0, 1.0), 1.0).expect("derive fixture data");
 
     let encoded = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
     fs::write(&path, &encoded).expect("write tile");

@@ -8,8 +8,7 @@ use acacia_core::playback::{PLAYBACK_HISTORY_PAYLOAD, PlaybackHistory};
 use acacia_ecs::World;
 use acacia_editor_play::{GraphRevision, InspectionIdentity};
 use acacia_editor_play::{
-    InspectionRecord, InspectionReply, InspectionRequest, InspectionSnapshot,
-    InspectionUnavailable, PlaySessionId,
+    InspectionRecord, InspectionReply, InspectionRequest, InspectionSnapshot, InspectionUnavailable, PlaySessionId,
 };
 use uuid::Uuid;
 
@@ -77,10 +76,7 @@ impl RuntimePlayBackend {
     }
 
     pub(super) fn answer_inspection(&self, request: InspectionRequest) -> InspectionReply {
-        let session = self
-            .session
-            .as_ref()
-            .ok_or(InspectionUnavailable::NoSession)?;
+        let session = self.session.as_ref().ok_or(InspectionUnavailable::NoSession)?;
         check_session(&request, session.id)?;
         let InspectionRequest { domain, query, .. } = request;
         let Some(provider) = self
@@ -101,14 +97,8 @@ impl RuntimePlayBackend {
         }
     }
 
-    pub(super) fn answer_inspection_command(
-        &mut self,
-        request: InspectionRequest,
-    ) -> InspectionReply {
-        let session = self
-            .session
-            .as_mut()
-            .ok_or(InspectionUnavailable::NoSession)?;
+    pub(super) fn answer_inspection_command(&mut self, request: InspectionRequest) -> InspectionReply {
+        let session = self.session.as_mut().ok_or(InspectionUnavailable::NoSession)?;
         check_session(&request, session.id)?;
         let InspectionRequest { domain, query, .. } = request;
         let Some(provider) = self
@@ -130,10 +120,7 @@ impl RuntimePlayBackend {
     }
 }
 
-fn check_session(
-    request: &InspectionRequest,
-    running: PlaySessionId,
-) -> Result<(), InspectionUnavailable> {
+fn check_session(request: &InspectionRequest, running: PlaySessionId) -> Result<(), InspectionUnavailable> {
     if request.session == running {
         return Ok(());
     }

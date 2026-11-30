@@ -70,11 +70,7 @@ pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Co
     // rule, so a bypass still fails loudly.
     let node_dim = node.dimension();
     let filter = filter.trim().to_lowercase();
-    let attached_scripts = node
-        .scripts
-        .keys()
-        .map(String::as_str)
-        .collect::<HashSet<_>>();
+    let attached_scripts = node.scripts.keys().map(String::as_str).collect::<HashSet<_>>();
     let components = snapshot
         .component_descriptors
         .iter()
@@ -85,17 +81,14 @@ pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Co
             value: descriptor.name.as_str(),
             attached: node.components.contains_key(&descriptor.name),
         });
-    let scripts = snapshot
-        .script_behaviors
-        .iter()
-        .map(|behavior| ComponentCandidate {
-            descriptor: &behavior.descriptor,
-            kind: "Script",
-            fallback_icon: EditorIcons::SCRIPT,
-            value: behavior.full_name.as_str(),
-            attached: attached_scripts.contains(behavior.simple_name.as_str())
-                || attached_scripts.iter().any(|name| behavior.is_named(name)),
-        });
+    let scripts = snapshot.script_behaviors.iter().map(|behavior| ComponentCandidate {
+        descriptor: &behavior.descriptor,
+        kind: "Script",
+        fallback_icon: EditorIcons::SCRIPT,
+        value: behavior.full_name.as_str(),
+        attached: attached_scripts.contains(behavior.simple_name.as_str())
+            || attached_scripts.iter().any(|name| behavior.is_named(name)),
+    });
     let mut rows = components
         .chain(scripts)
         .filter(|candidate| {
@@ -116,13 +109,7 @@ pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Co
                 path: component_category_label(&candidate.descriptor.category),
                 kind: String::from(candidate.kind),
                 value: String::from(candidate.value),
-                icon: String::from(
-                    candidate
-                        .descriptor
-                        .icon
-                        .as_deref()
-                        .unwrap_or(candidate.fallback_icon),
-                ),
+                icon: String::from(candidate.descriptor.icon.as_deref().unwrap_or(candidate.fallback_icon)),
             };
             (candidate.descriptor.menu_order, row)
         })
@@ -135,9 +122,7 @@ pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Co
                 .then(left_order.cmp(right_order))
                 .then_with(|| left.name.cmp(&right.name))
         } else {
-            left.name
-                .cmp(&right.name)
-                .then_with(|| left.path.cmp(&right.path))
+            left.name.cmp(&right.name).then_with(|| left.path.cmp(&right.path))
         };
         placement
             .then_with(|| left.kind.cmp(&right.kind))
@@ -241,10 +226,7 @@ fn reference_none_row() -> ReferenceOptionRow {
 /// entry carrying a harvested `data_type_name` also matches that exact type.
 /// `AssetRef<MaterialAsset>` (expected key "material") is the base material
 /// reference: it accepts authored material asset variants only.
-pub fn filter_assets_by_kind<'a>(
-    assets: &'a [AssetEntry],
-    asset_kind: &str,
-) -> Vec<&'a AssetEntry> {
+pub fn filter_assets_by_kind<'a>(assets: &'a [AssetEntry], asset_kind: &str) -> Vec<&'a AssetEntry> {
     assets
         .iter()
         .filter(|asset| asset_tree::is_user_visible_path(&asset.path))
@@ -275,10 +257,7 @@ pub fn asset_matches_kind(asset: &AssetEntry, asset_kind: &str) -> bool {
 fn is_material_asset_kind_key(kind: &str) -> bool {
     matches!(
         kind,
-        "material"
-            | "acaciamaterialunlitmaterial"
-            | "acaciamaterialpbrmaterial"
-            | "acaciamaterialstylizedmaterial"
+        "material" | "acaciamaterialunlitmaterial" | "acaciamaterialpbrmaterial" | "acaciamaterialstylizedmaterial"
     )
 }
 
@@ -294,11 +273,7 @@ fn normalize_asset_kind(value: &str) -> String {
 /// `filter` this is a pre-order tree (mirroring the World Hierarchy panel's
 /// indentation); a non-empty `filter` flattens to matching node leaves at depth
 /// 0. Nodes have no collapse state in the picker, so the whole tree is shown.
-fn node_tree_rows(
-    snapshot: &EditorPanelSnapshot,
-    component_type: &str,
-    filter: &str,
-) -> Vec<ReferenceOptionRow> {
+fn node_tree_rows(snapshot: &EditorPanelSnapshot, component_type: &str, filter: &str) -> Vec<ReferenceOptionRow> {
     let nodes = &snapshot.nodes;
     let component_filter = node_component_filter(snapshot, component_type);
     if !filter.is_empty() {
@@ -319,10 +294,7 @@ fn node_tree_rows(
         if node_matches_component_type(&nodes[index], &component_filter) {
             rows.push(node_leaf_row(&nodes[index], depth));
         }
-        for child_index in child_indices_sorted(nodes, &nodes[index].id)
-            .into_iter()
-            .rev()
-        {
+        for child_index in child_indices_sorted(nodes, &nodes[index].id).into_iter().rev() {
             stack.push((child_index, depth + 1));
         }
     }
@@ -338,10 +310,7 @@ enum NodeComponentFilter<'a> {
     Unknown,
 }
 
-fn node_component_filter<'a>(
-    snapshot: &'a EditorPanelSnapshot,
-    component_type: &'a str,
-) -> NodeComponentFilter<'a> {
+fn node_component_filter<'a>(snapshot: &'a EditorPanelSnapshot, component_type: &'a str) -> NodeComponentFilter<'a> {
     let component_type = component_type.trim();
     if component_type.is_empty() {
         return NodeComponentFilter::Any;
@@ -374,9 +343,7 @@ fn node_component_filter<'a>(
 fn node_matches_component_type(node: &Node, filter: &NodeComponentFilter<'_>) -> bool {
     match filter {
         NodeComponentFilter::Any => true,
-        NodeComponentFilter::Native(names) => {
-            names.iter().any(|name| node.components.contains_key(*name))
-        }
+        NodeComponentFilter::Native(names) => names.iter().any(|name| node.components.contains_key(*name)),
         NodeComponentFilter::Script(script_name) => node.scripts.contains_key(*script_name),
         NodeComponentFilter::Unknown => false,
     }

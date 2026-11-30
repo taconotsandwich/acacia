@@ -19,27 +19,11 @@ fn responses_survive_a_size_query_and_are_freed_after_copy() {
     let request = br#"{"operation":"missing","arguments":null}"#;
     // SAFETY: request is live for length bytes; null output with zero
     // capacity queries the retained response size.
-    let required = unsafe {
-        dispatch(
-            request.as_ptr(),
-            request.len() as i32,
-            std::ptr::null_mut(),
-            0,
-            None,
-        )
-    };
+    let required = unsafe { dispatch(request.as_ptr(), request.len() as i32, std::ptr::null_mut(), 0, None) };
     assert!(required > 0);
     let mut short = vec![0xa5; required as usize - 1];
     // SAFETY: The output has exactly the declared writable capacity.
-    let repeated = unsafe {
-        dispatch(
-            std::ptr::null(),
-            0,
-            short.as_mut_ptr(),
-            short.len() as i32,
-            None,
-        )
-    };
+    let repeated = unsafe { dispatch(std::ptr::null(), 0, short.as_mut_ptr(), short.len() as i32, None) };
     assert_eq!(repeated, required);
     assert!(short.iter().all(|byte| *byte == 0xa5));
     let mut output = vec![0; required as usize];

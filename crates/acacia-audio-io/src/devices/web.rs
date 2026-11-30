@@ -61,10 +61,7 @@ pub(super) fn refresh(cache: &Arc<DeviceCache>) -> Result<(), AudioError> {
     refresh_while(cache, None)
 }
 
-fn refresh_while(
-    cache: &Arc<DeviceCache>,
-    active: Option<Arc<AtomicBool>>,
-) -> Result<(), AudioError> {
+fn refresh_while(cache: &Arc<DeviceCache>, active: Option<Arc<AtomicBool>>) -> Result<(), AudioError> {
     let promise = media_devices()?
         .enumerate_devices()
         .map_err(|error| AudioError::Device(format!("enumerateDevices failed: {error:?}")))?;
@@ -79,9 +76,7 @@ fn refresh_while(
             Ok(list) => {
                 cache.store_current(Some(request), browser::entries(browser_devices(&list)));
             }
-            Err(error) => web_sys::console::warn_1(
-                &format!("audio device enumeration failed: {error:?}").into(),
-            ),
+            Err(error) => web_sys::console::warn_1(&format!("audio device enumeration failed: {error:?}").into()),
         }
     });
     Ok(())
@@ -123,10 +118,9 @@ impl Drop for Watcher {
         let watcher = WATCHERS.with(|watchers| watchers.borrow_mut().remove(&self.id));
         if let Some(watcher) = watcher {
             watcher.active.store(false, Ordering::Release);
-            let _ = watcher.media.remove_event_listener_with_callback(
-                "devicechange",
-                watcher.listener.as_ref().unchecked_ref(),
-            );
+            let _ = watcher
+                .media
+                .remove_event_listener_with_callback("devicechange", watcher.listener.as_ref().unchecked_ref());
         }
     }
 }

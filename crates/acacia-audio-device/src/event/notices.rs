@@ -80,13 +80,10 @@ pub struct Notices {
 }
 
 impl Notices {
-    pub fn new(
-        memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<Self, acacia_audio_core::AudioError> {
+    pub fn new(memory: &acacia_audio_core::AudioMemory) -> Result<Self, acacia_audio_core::AudioError> {
         let bytes = 2 * MAX_PENDING_NOTICES * size_of::<StoredNotice>();
         #[cfg(feature = "script-bridge")]
-        let bytes =
-            bytes + MAX_PENDING_NOTICES * size_of::<acacia_audio_io::AudioDeviceListChange>();
+        let bytes = bytes + MAX_PENDING_NOTICES * size_of::<acacia_audio_io::AudioDeviceListChange>();
         let storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, bytes as u64)?;
         Ok(Self {
             rust: VecDeque::with_capacity(MAX_PENDING_NOTICES),
@@ -131,10 +128,10 @@ impl Notices {
             _ => (0, 0),
         };
         let storage = if first + second > 0 {
-            let Ok(mut storage) = self.memory.reserve(
-                acacia_audio_core::AudioMemoryCategory::Dsp,
-                (first + second) as u64,
-            ) else {
+            let Ok(mut storage) = self
+                .memory
+                .reserve(acacia_audio_core::AudioMemoryCategory::Dsp, (first + second) as u64)
+            else {
                 self.record_dropped(2);
                 return;
             };
@@ -209,10 +206,7 @@ impl Notices {
     }
 }
 
-pub fn audio_device_watch(
-    devices: Option<ResMut<'_, AudioDevices>>,
-    mut notices: EventWriter<'_, AudioNotice>,
-) {
+pub fn audio_device_watch(devices: Option<ResMut<'_, AudioDevices>>, mut notices: EventWriter<'_, AudioNotice>) {
     if let Some(mut devices) = devices
         && let Some(change) = devices.take_change()
     {
@@ -220,13 +214,9 @@ pub fn audio_device_watch(
     }
 }
 
-pub fn audio_input_watch(
-    input: Option<ResMut<'_, AudioInput>>,
-    mut notices: EventWriter<'_, AudioNotice>,
-) {
+pub fn audio_input_watch(input: Option<ResMut<'_, AudioInput>>, mut notices: EventWriter<'_, AudioNotice>) {
     if let Some(mut input) = input
-        && let Some(state) =
-            input.watch(|session| notices.send(AudioNotice::InputDeviceLost { session }))
+        && let Some(state) = input.watch(|session| notices.send(AudioNotice::InputDeviceLost { session }))
     {
         notices.send(AudioNotice::InputPermission(state));
     }

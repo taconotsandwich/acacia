@@ -29,11 +29,7 @@ struct Owner {
 }
 
 impl Namespace {
-    pub(in crate::bench) fn open(
-        home: &Path,
-        root: &Path,
-        operation: &str,
-    ) -> Result<Self, String> {
+    pub(in crate::bench) fn open(home: &Path, root: &Path, operation: &str) -> Result<Self, String> {
         let attempt = env::var("ACACIA_ATTEMPT").ok();
         let lease = env::var_os("ACACIA_BENCH_JOB_LEASE");
         let job_lease = resolve_job_lease(home, attempt.as_deref(), lease.as_deref())?;
@@ -58,16 +54,15 @@ impl Namespace {
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 let temporary = directory.with_extension(format!("{}.tmp", super::identity()));
-                let published = super::write(&temporary.join("namespace.json"), &metadata)
-                    .and_then(|()| {
-                        fs::rename(&temporary, &directory).map_err(|error| {
-                            format!(
-                                "publish benchmark namespace {} as {}: {error}",
-                                temporary.display(),
-                                directory.display()
-                            )
-                        })
-                    });
+                let published = super::write(&temporary.join("namespace.json"), &metadata).and_then(|()| {
+                    fs::rename(&temporary, &directory).map_err(|error| {
+                        format!(
+                            "publish benchmark namespace {} as {}: {error}",
+                            temporary.display(),
+                            directory.display()
+                        )
+                    })
+                });
                 if let Err(error) = published {
                     match fs::remove_dir_all(&temporary) {
                         Ok(()) => {}
@@ -83,10 +78,7 @@ impl Namespace {
                 }
             }
             Err(error) => {
-                return Err(format!(
-                    "inspect benchmark namespace {}: {error}",
-                    directory.display()
-                ));
+                return Err(format!("inspect benchmark namespace {}: {error}", directory.display()));
             }
         }
         Ok(Self { directory })
@@ -108,11 +100,7 @@ fn key(root: &Path, attempt: Option<&str>) -> String {
         digest.update([0]);
         digest.update(attempt.as_bytes());
     }
-    digest
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    digest.finalize().iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 pub(super) fn worktree(home: &Path) -> Result<PathBuf, String> {
@@ -156,19 +144,13 @@ fn git_directory(root: &Path) -> Result<Option<PathBuf>, String> {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => {
-            return Err(format!(
-                "inspect worktree Git marker {}: {error}",
-                marker.display()
-            ));
+            return Err(format!("inspect worktree Git marker {}: {error}", marker.display()));
         }
     };
     if metadata.is_dir() {
-        return fs::canonicalize(&marker).map(Some).map_err(|error| {
-            format!(
-                "resolve worktree Git directory {}: {error}",
-                marker.display()
-            )
-        });
+        return fs::canonicalize(&marker)
+            .map(Some)
+            .map_err(|error| format!("resolve worktree Git directory {}: {error}", marker.display()));
     }
     let contents = fs::read_to_string(&marker)
         .map_err(|error| format!("read worktree Git marker {}: {error}", marker.display()))?;
@@ -184,12 +166,9 @@ fn git_directory(root: &Path) -> Result<Option<PathBuf>, String> {
     } else {
         root.join(directory)
     };
-    fs::canonicalize(&directory).map(Some).map_err(|error| {
-        format!(
-            "resolve worktree Git directory {}: {error}",
-            directory.display()
-        )
-    })
+    fs::canonicalize(&directory)
+        .map(Some)
+        .map_err(|error| format!("resolve worktree Git directory {}: {error}", directory.display()))
 }
 
 pub(in crate::bench) fn reserve(home: &Path) -> Result<FileLock, String> {
@@ -222,10 +201,7 @@ pub(super) fn try_reserve(home: &Path) -> Result<Option<FileLock>, String> {
             Ok(Some(lock))
         }
         Err(TryLockError::WouldBlock(_)) => Ok(None),
-        Err(TryLockError::Error(error)) => Err(format!(
-            "reserve benchmark namespace {}: {error}",
-            path.display()
-        )),
+        Err(TryLockError::Error(error)) => Err(format!("reserve benchmark namespace {}: {error}", path.display())),
     }
 }
 
@@ -233,8 +209,7 @@ fn open_lock(path: &Path) -> Result<fs::File, String> {
     let parent = path
         .parent()
         .ok_or_else(|| format!("benchmark lock has no parent: {}", path.display()))?;
-    fs::create_dir_all(parent)
-        .map_err(|error| format!("create lock directory {}: {error}", parent.display()))?;
+    fs::create_dir_all(parent).map_err(|error| format!("create lock directory {}: {error}", parent.display()))?;
     fs::OpenOptions::new()
         .read(true)
         .write(true)
@@ -252,14 +227,10 @@ fn lock(home: &Path, name: &str, context: Metadata) -> Result<FileLock, String> 
             let owner = fs::read_to_string(owner_path(&path))
                 .unwrap_or_else(|error| format!("holder information unavailable: {error}"));
             eprintln!("WAIT benchmark lock {} held by {owner}", path.display());
-            FileLock::lock(file)
-                .map_err(|error| format!("reserve benchmark storage {}: {error}", path.display()))?
+            FileLock::lock(file).map_err(|error| format!("reserve benchmark storage {}: {error}", path.display()))?
         }
         Err(TryLockError::Error(error)) => {
-            return Err(format!(
-                "reserve benchmark storage {}: {error}",
-                path.display()
-            ));
+            return Err(format!("reserve benchmark storage {}: {error}", path.display()));
         }
     };
     record_owner(&path, context)?;

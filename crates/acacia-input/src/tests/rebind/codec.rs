@@ -12,24 +12,15 @@ fn malformed_toml_is_reported_as_an_issue() {
 
 #[test]
 fn schema_errors_are_issues_and_an_empty_override_table_is_valid() {
-    for source in [
-        "",
-        "overrides = []",
-        "overrides = 'wrong'",
-        "unexpected = 1",
-    ] {
+    for source in ["", "overrides = []", "overrides = 'wrong'", "unexpected = 1"] {
         let (entries, issues) = decode(source);
         assert!(entries.is_empty());
         assert!(!issues.is_empty(), "{source:?}");
     }
     assert_eq!(decode("[overrides]\n"), (Vec::new(), Vec::new()));
 
-    let (entries, issues) =
-        decode("extra = true\n[overrides]\n\"Gameplay/Jump@#0\" = \"Keyboard/Space\"\n");
-    assert_eq!(
-        entries,
-        vec![("Gameplay/Jump@#0".into(), "Keyboard/Space".into())]
-    );
+    let (entries, issues) = decode("extra = true\n[overrides]\n\"Gameplay/Jump@#0\" = \"Keyboard/Space\"\n");
+    assert_eq!(entries, vec![("Gameplay/Jump@#0".into(), "Keyboard/Space".into())]);
     assert_eq!(issues.len(), 1);
     assert_eq!(issues[0].key, "extra");
 }
@@ -52,14 +43,8 @@ fn valid_entries_survive_invalid_keys_values_and_paths() {
     assert_eq!(
         entries,
         vec![
-            (
-                "Gameplay/Jump@KeyboardMouse#primary".into(),
-                "Keyboard/Enter".into()
-            ),
-            (
-                "Gameplay/Move@KeyboardMouse#0.Up".into(),
-                "Keyboard/KeyI".into()
-            ),
+            ("Gameplay/Jump@KeyboardMouse#primary".into(), "Keyboard/Enter".into()),
+            ("Gameplay/Move@KeyboardMouse#0.Up".into(), "Keyboard/KeyI".into()),
         ]
     );
     let issue_keys: Vec<_> = issues.iter().map(|issue| issue.key.as_str()).collect();
@@ -79,18 +64,9 @@ fn valid_entries_survive_invalid_keys_values_and_paths() {
 #[test]
 fn key_shape_validates_parts_without_restricting_slash_ids_or_punctuated_prefixes() {
     let valid = BTreeMap::from([
-        (
-            "Gameplay/Move@#right/alternate.Up".into(),
-            "Vendor/part/control".into(),
-        ),
-        (
-            "Gameplay/Move@Gamepad#右/左".into(),
-            "Unknown/Control".into(),
-        ),
-        (
-            "Gameplay#Layer@Keyboard@Mouse#primary".into(),
-            "Keyboard/Enter".into(),
-        ),
+        ("Gameplay/Move@#right/alternate.Up".into(), "Vendor/part/control".into()),
+        ("Gameplay/Move@Gamepad#右/左".into(), "Unknown/Control".into()),
+        ("Gameplay#Layer@Keyboard@Mouse#primary".into(), "Keyboard/Enter".into()),
     ]);
     let (decoded, issues) = decode(&encode(&valid));
     assert!(issues.is_empty(), "{issues:?}");
@@ -130,23 +106,13 @@ fn paths_need_nonempty_layout_and_control_parts_without_known_layout_checks() {
         "Keyboard/ ",
         "A//B",
     ] {
-        let encoded = encode(&BTreeMap::from([(
-            "Gameplay/Jump@#0".into(),
-            path.to_owned(),
-        )]));
+        let encoded = encode(&BTreeMap::from([("Gameplay/Jump@#0".into(), path.to_owned())]));
         let (decoded, issues) = decode(&encoded);
         assert!(decoded.is_empty(), "{path:?}");
         assert_eq!(issues.len(), 1, "{path:?}");
     }
-    for path in [
-        "Unknown/Control",
-        "Vendor/part/control",
-        "Custom/control with spaces",
-    ] {
-        let encoded = encode(&BTreeMap::from([(
-            "Gameplay/Jump@#0".into(),
-            path.to_owned(),
-        )]));
+    for path in ["Unknown/Control", "Vendor/part/control", "Custom/control with spaces"] {
+        let encoded = encode(&BTreeMap::from([("Gameplay/Jump@#0".into(), path.to_owned())]));
         let (decoded, issues) = decode(&encoded);
         assert!(issues.is_empty(), "{path:?}: {issues:?}");
         assert_eq!(decoded, vec![("Gameplay/Jump@#0".into(), path.to_owned())]);

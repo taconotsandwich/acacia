@@ -25,10 +25,7 @@ pub(super) fn copy_rest_pose_to_buffer(skeleton: &Skeleton, pose: &mut PoseBuffe
     pose.transforms[..len].copy_from_slice(&rest[..len]);
 }
 
-pub(super) fn resolve_clip_asset(
-    asset_server: Option<&AssetServer>,
-    clip_id: AssetId,
-) -> Option<Arc<AnimationClip3D>> {
+pub(super) fn resolve_clip_asset(asset_server: Option<&AssetServer>, clip_id: AssetId) -> Option<Arc<AnimationClip3D>> {
     if clip_id == AssetId::NIL {
         return None;
     }
@@ -114,12 +111,7 @@ pub(super) fn state_output_slot(nodes: &[GraphNode], state: &State) -> Option<u8
     graph_node_output_slot(pose)
 }
 
-pub(super) fn state_clip_ended(
-    nodes: &[GraphNode],
-    state_blob: &[u8],
-    ctx: &EvalContext<'_>,
-    state: &State,
-) -> bool {
+pub(super) fn state_clip_ended(nodes: &[GraphNode], state_blob: &[u8], ctx: &EvalContext<'_>, state: &State) -> bool {
     let Some(GraphNode::SampleClip {
         clip,
         cursor_offset,
@@ -168,11 +160,7 @@ pub(super) fn state_clip_remaining(
 }
 
 /// The nodes `state` owns, when they follow its channel's node at `first`.
-pub(super) fn state_nodes(
-    nodes: &[GraphNode],
-    state: &State,
-    first: usize,
-) -> Option<std::ops::Range<usize>> {
+pub(super) fn state_nodes(nodes: &[GraphNode], state: &State, first: usize) -> Option<std::ops::Range<usize>> {
     let range = usize::from(state.nodes.start)..usize::from(state.nodes.end);
     (first <= range.start && range.start < range.end && range.end <= nodes.len()).then_some(range)
 }
@@ -188,16 +176,9 @@ pub(super) fn states_end(nodes: &[GraphNode], states: &[State], first: usize) ->
 }
 
 /// Zeroes the blob bytes `node` keeps, which is its spawn state.
-pub(super) fn reset_node_state(
-    node: &GraphNode,
-    state: &mut [u8],
-    sampling: &crate::clip_source::ClipSamplingContext,
-) {
+pub(super) fn reset_node_state(node: &GraphNode, state: &mut [u8], sampling: &crate::clip_source::ClipSamplingContext) {
     let mut zero = |offset: u32, size: usize| {
-        if let Some(bytes) = state
-            .get_mut(offset as usize..)
-            .and_then(|rest| rest.get_mut(..size))
-        {
+        if let Some(bytes) = state.get_mut(offset as usize..).and_then(|rest| rest.get_mut(..size)) {
             bytes.fill(0);
         }
     };
@@ -218,27 +199,19 @@ pub(super) fn reset_node_state(
                 sampling.reset_cursor(entry.cursor_offset);
             }
         }
-        GraphNode::PlaybackChannel { state_offset, .. } => {
-            zero(*state_offset, PLAYBACK_CHANNEL_STATE_BYTES as usize)
-        }
+        GraphNode::PlaybackChannel { state_offset, .. } => zero(*state_offset, PLAYBACK_CHANNEL_STATE_BYTES as usize),
         GraphNode::MotionMatch { state_offset, .. } => {
             zero(*state_offset, MOTION_MATCH_STATE_BYTES as usize);
             sampling.reset_cursor(*state_offset + MOTION_MATCH_CURSOR_OFFSET);
         }
-        GraphNode::Inertialize { state_offset, .. } => {
-            zero(*state_offset, INERTIALIZE_STATE_BYTES as usize)
-        }
+        GraphNode::Inertialize { state_offset, .. } => zero(*state_offset, INERTIALIZE_STATE_BYTES as usize),
         GraphNode::LookAt {
-            state_offset,
-            config,
-            ..
+            state_offset, config, ..
         } => zero(
             *state_offset,
             config.bone_chain.len() * LOOK_AT_BONE_STATE_BYTES as usize,
         ),
-        GraphNode::FootPlacement { state_offset, .. } => {
-            zero(*state_offset, FOOT_PLACEMENT_STATE_BYTES as usize)
-        }
+        GraphNode::FootPlacement { state_offset, .. } => zero(*state_offset, FOOT_PLACEMENT_STATE_BYTES as usize),
         _ => {}
     }
 }

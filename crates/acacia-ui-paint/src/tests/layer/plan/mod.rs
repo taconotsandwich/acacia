@@ -78,11 +78,7 @@ fn empty_layers_keep_their_entry_when_same_entity_text_sorts_first() {
     );
     assert_eq!(plans.len(), 2);
     assert!(plans.iter().all(|plan| plan.canvas == owner.id()));
-    assert!(
-        plans
-            .iter()
-            .all(|plan| plan.bounds == [0.0, 0.0, 48.0, 48.0])
-    );
+    assert!(plans.iter().all(|plan| plan.bounds == [0.0, 0.0, 48.0, 48.0]));
     assert_eq!(
         ui_canvas_steps(&list.layers, &plans, 0..1, text.id()),
         vec![UiLayerStep::Batches(0..1)],
@@ -271,13 +267,7 @@ fn a_layers_projection_puts_its_bounds_in_the_corner_of_its_surface() {
 #[test]
 fn a_composite_samples_only_the_corner_the_layer_drew_into() {
     let plain = UiLayerComposite::default();
-    let uniform = UiCompositeUniform::new(
-        [0.0; 16],
-        [10.0, 20.0, 40.0, 30.0],
-        (40, 30),
-        (64, 64),
-        &plain,
-    );
+    let uniform = UiCompositeUniform::new([0.0; 16], [10.0, 20.0, 40.0, 30.0], (40, 30), (64, 64), &plain);
     assert_eq!(uniform.dest, [10.0, 20.0, 40.0, 30.0]);
     assert_eq!(uniform.uv, [0.0, 0.0, 40.0 / 64.0, 30.0 / 64.0]);
 
@@ -320,10 +310,7 @@ fn a_filtered_layer_reserves_ordered_passes_before_its_final_composite() {
     let layer = list.layers.open(UiLayerId::ROOT, 0, 6.0);
     list.layers.set_chain(
         layer,
-        vec![
-            UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)),
-            UiEffect::Blur(2.0),
-        ],
+        vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)), UiEffect::Blur(2.0)],
     );
     list.layers.grow(layer, [0.0, 0.0, 40.0, 30.0]);
     list.layers.close(layer, 4);
@@ -366,17 +353,9 @@ fn a_trailing_colour_step_is_applied_by_the_composite() {
     list.layers.close(layer, 4);
     let plans = ui_layer_plans(&list, &[(canvas(0, 4), UiPixelGrid::CANVAS)], 0, 8192);
 
-    assert_eq!(
-        plans[0].passes.len(),
-        3,
-        "two blur halves, then the opacity"
-    );
+    assert_eq!(plans[0].passes.len(), 3, "two blur halves, then the opacity");
     assert!(matches!(&plans[0].passes[2], UiEffectPass::Color(color) if color.alpha == 0.5));
-    assert_eq!(
-        plans[0].composite.mask_mode(),
-        1.0,
-        "the mask is the composite"
-    );
+    assert_eq!(plans[0].composite.mask_mode(), 1.0, "the mask is the composite");
     assert_eq!(plans[0].uniform_count(), 4);
 }
 
@@ -433,11 +412,7 @@ fn surfaces_follow_the_device_limit_without_dropping_nested_effects() {
     assert_eq!(plans[1].passes.len(), 2);
     for plan in &plans {
         assert!(plan.surface.0 <= 127 && plan.surface.1 <= 127);
-        assert!(
-            plan.raster_scale
-                .iter()
-                .all(|scale| *scale > 0.0 && *scale < 1.0)
-        );
+        assert!(plan.raster_scale.iter().all(|scale| *scale > 0.0 && *scale < 1.0));
         assert!(plan.view_matrix().iter().all(|value| value.is_finite()));
     }
     assert_eq!(
@@ -498,10 +473,7 @@ fn a_layer_is_drawn_on_the_pixels_it_composites_onto() {
 
 #[test]
 fn surface_padding_cannot_overflow_before_limit_checks() {
-    assert_eq!(
-        padded_surface_size(u32::MAX, u32::MAX - 10),
-        (u32::MAX, u32::MAX)
-    );
+    assert_eq!(padded_surface_size(u32::MAX, u32::MAX - 10), (u32::MAX, u32::MAX));
     assert_eq!(padded_surface_size(0, 1), (64, 64));
 }
 
@@ -522,10 +494,7 @@ fn a_blend_that_reads_its_backdrop_draws_what_lies_behind_as_well() {
     };
 
     let overlay = plan(UiBlendMode::Overlay);
-    assert!(
-        !overlay.backdrop,
-        "the layer's own surface is still its own"
-    );
+    assert!(!overlay.backdrop, "the layer's own surface is still its own");
     assert!(overlay.draws_behind());
     assert_eq!(overlay.composite.blend, UiBlendMode::Overlay);
     assert_eq!(overlay.uniform_count(), 2, "the composite and the capture");

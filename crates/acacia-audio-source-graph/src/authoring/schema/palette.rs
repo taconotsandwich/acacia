@@ -6,9 +6,7 @@
 
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
-use acacia_graph::{
-    GraphAssetValue, GraphSchema, GraphSchemaProvider, GraphValue, NodeKindDescriptor,
-};
+use acacia_graph::{GraphAssetValue, GraphSchema, GraphSchemaProvider, GraphValue, NodeKindDescriptor};
 
 use super::{AudioGraphSchema, Keys, count, key_ref};
 
@@ -178,9 +176,10 @@ fn carrying(kind: &NodeKindDescriptor, carrier: &Carrier, carried: Carried) -> N
         entry.instance_kind = Some(kind.reference.clone());
     }
     for port in &mut entry.ports {
-        let is_carried = carrier.pins.iter().any(|pin| {
-            port.reference.key.as_str() == Keys::port(carrier.kind, port.direction, pin)
-        });
+        let is_carried = carrier
+            .pins
+            .iter()
+            .any(|pin| port.reference.key.as_str() == Keys::port(carrier.kind, port.direction, pin));
         if is_carried {
             port.data_type = key_ref(carried.data_type());
         }

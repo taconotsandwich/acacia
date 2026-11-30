@@ -65,11 +65,7 @@ pub unsafe extern "C" fn acacia_audio_sync_set_owner_parameter(
 /// `name` must be null or point to `len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_sync_get_owner_parameter(
-    owner: u64,
-    name: *const u8,
-    len: i32,
-) -> f32 {
+pub unsafe extern "C" fn acacia_audio_sync_get_owner_parameter(owner: u64, name: *const u8, len: i32) -> f32 {
     // SAFETY: the caller passes `name` as null or readable for `len` bytes,
     // as this export's contract states.
     let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
@@ -88,11 +84,7 @@ pub unsafe extern "C" fn acacia_audio_sync_get_owner_parameter(
 /// `name` must be null or point to `len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_sync_clear_owner_parameter(
-    owner: u64,
-    name: *const u8,
-    len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_sync_clear_owner_parameter(owner: u64, name: *const u8, len: i32) -> StatusCode {
     // SAFETY: the caller passes `name` as null or readable for `len` bytes,
     // as this export's contract states.
     let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
@@ -108,10 +100,7 @@ pub unsafe extern "C" fn acacia_audio_sync_clear_owner_parameter(
 /// `document` must be null or point to `len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_sync_register_state_group(
-    document: *const u8,
-    len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_sync_register_state_group(document: *const u8, len: i32) -> StatusCode {
     // SAFETY: the caller passes `document` as null or readable for `len`
     // bytes, as this export's contract states.
     let document = match value::name("document", unsafe { abi::utf8(document, len) }) {
@@ -119,8 +108,7 @@ pub unsafe extern "C" fn acacia_audio_sync_register_state_group(
         Err(status) => return status,
     };
     mutate(|events| {
-        let group = serde_json::from_str(document)
-            .map_err(|error| AudioError::InvalidEvent(error.to_string()))?;
+        let group = serde_json::from_str(document).map_err(|error| AudioError::InvalidEvent(error.to_string()))?;
         events.register_audio_state_group(group)
     })
 }
@@ -129,10 +117,7 @@ pub unsafe extern "C" fn acacia_audio_sync_register_state_group(
 /// `group` must be null or point to `len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_sync_unregister_state_group(
-    group: *const u8,
-    len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_sync_unregister_state_group(group: *const u8, len: i32) -> StatusCode {
     // SAFETY: the caller passes `group` as null or readable for `len` bytes,
     // as this export's contract states.
     let group = match value::name("group", unsafe { abi::utf8(group, len) }) {
@@ -175,12 +160,7 @@ pub unsafe extern "C" fn acacia_audio_sync_set_state(
 /// point to at least `capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_sync_get_state(
-    group: *const u8,
-    len: i32,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_sync_get_state(group: *const u8, len: i32, out: *mut u8, capacity: i32) -> i32 {
     // SAFETY: the caller passes `group` as null or readable for `len` bytes,
     // as this export's contract states.
     let Ok(group) = value::name("group", unsafe { abi::utf8(group, len) }) else {
@@ -236,10 +216,7 @@ pub unsafe extern "C" fn acacia_audio_sync_get_state_error(
 /// `document` must be null or point to `len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_sync_set_bus_bindings(
-    document: *const u8,
-    len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_sync_set_bus_bindings(document: *const u8, len: i32) -> StatusCode {
     // SAFETY: the caller passes `document` as null or readable for `len`
     // bytes, as this export's contract states.
     let document = match value::name("document", unsafe { abi::utf8(document, len) }) {
@@ -247,8 +224,7 @@ pub unsafe extern "C" fn acacia_audio_sync_set_bus_bindings(
         Err(status) => return status,
     };
     mutate(|events| {
-        let table = serde_json::from_str(document)
-            .map_err(|error| AudioError::InvalidEvent(error.to_string()))?;
+        let table = serde_json::from_str(document).map_err(|error| AudioError::InvalidEvent(error.to_string()))?;
         events.set_audio_bus_bindings(table)
     })
 }
@@ -257,11 +233,7 @@ pub unsafe extern "C" fn acacia_audio_sync_set_bus_bindings(
 /// `out` must be null or point to at least `capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_sync_get_bus_binding_error(
-    index: u32,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_sync_get_bus_binding_error(index: u32, out: *mut u8, capacity: i32) -> i32 {
     read(|events| {
         let error = events
             .audio_bus_binding_error(index as usize)
@@ -278,11 +250,7 @@ pub unsafe extern "C" fn acacia_audio_sync_get_bus_binding_error(
 /// `out` must be null or point to at least `capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_sync_get_bus_meter_error(
-    index: u32,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_sync_get_bus_meter_error(index: u32, out: *mut u8, capacity: i32) -> i32 {
     read(|events| {
         let error = events
             .audio_bus_meter_error(index as usize)

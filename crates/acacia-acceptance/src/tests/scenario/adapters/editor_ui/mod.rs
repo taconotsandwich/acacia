@@ -7,8 +7,8 @@ use std::{
 use super::*;
 use crate::executable_artifact::ExecutableLocations;
 use crate::{
-    CapabilityPreflightOutcome, CapabilityProbeFacts, GherkinScenarioId,
-    ProcessContainmentGuarantee, ScenarioExecutionId, contract::runner_capability,
+    CapabilityPreflightOutcome, CapabilityProbeFacts, GherkinScenarioId, ProcessContainmentGuarantee,
+    ScenarioExecutionId, contract::runner_capability,
 };
 
 static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
@@ -71,9 +71,7 @@ fn write_executable(path: &Path, bytes: &[u8]) -> PathBuf {
 }
 
 fn capability_decision() -> CapabilityExecutionDecision {
-    let execution_id = ScenarioExecutionId::ordinary(
-        GherkinScenarioId::parse("editor-ui-adapter-test-001").unwrap(),
-    );
+    let execution_id = ScenarioExecutionId::ordinary(GherkinScenarioId::parse("editor-ui-adapter-test-001").unwrap());
     let operating_system = "macos".to_owned();
     let architecture = "aarch64".to_owned();
     let unix_host = CapabilityProbeLease::from_unix_editor_host_probe(
@@ -86,10 +84,9 @@ fn capability_decision() -> CapabilityExecutionDecision {
         architecture,
     )
     .unwrap();
-    let containment = CapabilityProbeLease::complete_descendant_containment_for_test(
-        "editor-ui-containment",
-        || Some(ProcessContainmentGuarantee::CompleteDescendantTree),
-    );
+    let containment = CapabilityProbeLease::complete_descendant_containment_for_test("editor-ui-containment", || {
+        Some(ProcessContainmentGuarantee::CompleteDescendantTree)
+    });
     CapabilityExecutionDecision::for_test(
         execution_id,
         vec![
@@ -132,9 +129,7 @@ fn adapter_hosts_and_revalidates_the_exact_editor_driver_stack() {
     let command = adapter.hierarchy_command().unwrap();
     assert_eq!(
         command.get_program(),
-        fixture
-            .scenario_root
-            .join(ExecutableRole::EditorUiDriver.file_name())
+        fixture.scenario_root.join(ExecutableRole::EditorUiDriver.file_name())
     );
     assert_eq!(
         command.get_args().collect::<Vec<_>>(),
@@ -146,11 +141,7 @@ fn adapter_hosts_and_revalidates_the_exact_editor_driver_stack() {
                 .then(|| value.map(PathBuf::from))
                 .flatten()
         }),
-        Some(
-            fixture
-                .scenario_root
-                .join(ExecutableRole::ImportWorker.file_name())
-        )
+        Some(fixture.scenario_root.join(ExecutableRole::ImportWorker.file_name()))
     );
     adapter.validate_executables().unwrap();
 

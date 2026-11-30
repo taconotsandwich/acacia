@@ -62,11 +62,7 @@ fn catalog_entries_are_unique() {
     let id_count = ids.len();
     types.dedup();
     ids.dedup();
-    assert_eq!(
-        types.len(),
-        type_count,
-        "duplicate authored type in catalog"
-    );
+    assert_eq!(types.len(), type_count, "duplicate authored type in catalog");
     assert_eq!(ids.len(), id_count, "duplicate feature id in catalog");
 }
 
@@ -76,12 +72,8 @@ fn every_descriptor_normalizes_default_settings() {
     // settings from an empty authored source, so an authored feature with no
     // overrides bakes cleanly.
     for feature in FEATURES {
-        normalize_feature_settings(feature, &Table::new()).unwrap_or_else(|error| {
-            panic!(
-                "{} failed to normalize defaults: {error}",
-                feature.authored_type
-            )
-        });
+        normalize_feature_settings(feature, &Table::new())
+            .unwrap_or_else(|error| panic!("{} failed to normalize defaults: {error}", feature.authored_type));
     }
 }
 
@@ -122,30 +114,15 @@ fn required_package_pins_representative_features() {
     // implemented by the 2D package, UI features by the UI package, the shared
     // post effects by the dimension-neutral post package, and the 3D-only
     // effects by the 3D package.
-    assert_eq!(
-        authored_feature_required_package("acacia::sprites"),
-        Some(PKG_RENDER2D)
-    );
+    assert_eq!(authored_feature_required_package("acacia::sprites"), Some(PKG_RENDER2D));
     assert_eq!(
         authored_feature_required_package("acacia::world_sprites"),
         Some(PKG_RENDER2D)
     );
-    assert_eq!(
-        authored_feature_required_package("acacia::ui_overlay"),
-        Some(PKG_UI)
-    );
-    assert_eq!(
-        authored_feature_required_package("acacia::composite"),
-        Some(PKG_POST)
-    );
-    assert_eq!(
-        authored_feature_required_package("acacia::bloom"),
-        Some(PKG_POST)
-    );
-    assert_eq!(
-        authored_feature_required_package("acacia::ssao"),
-        Some(PKG_RENDER3D)
-    );
+    assert_eq!(authored_feature_required_package("acacia::ui_overlay"), Some(PKG_UI));
+    assert_eq!(authored_feature_required_package("acacia::composite"), Some(PKG_POST));
+    assert_eq!(authored_feature_required_package("acacia::bloom"), Some(PKG_POST));
+    assert_eq!(authored_feature_required_package("acacia::ssao"), Some(PKG_RENDER3D));
     assert_eq!(authored_feature_required_package("acacia::unknown"), None);
 }
 
@@ -154,12 +131,9 @@ fn sky_feature_refuses_the_cubemap_the_scene_now_authors() {
     // SkyCubemap carries the cubemap sky's faces and luminance, so a
     // skybox feature asset that still names them is refused rather than
     // silently drawing nothing.
-    let descriptor =
-        authored_feature_descriptor("AcaciaSkyFeature").expect("skybox is a catalog feature");
+    let descriptor = authored_feature_descriptor("AcaciaSkyFeature").expect("skybox is a catalog feature");
     let mut source = Table::new();
-    for key in [
-        "face_px", "face_nx", "face_py", "face_ny", "face_pz", "face_nz",
-    ] {
+    for key in ["face_px", "face_nx", "face_py", "face_ny", "face_pz", "face_nz"] {
         source.insert(
             key.to_string(),
             Value::String(format!("project://assets/sky/{key}.png")),
@@ -167,11 +141,11 @@ fn sky_feature_refuses_the_cubemap_the_scene_now_authors() {
     }
     source.insert("intensity".to_string(), Value::Float(1.5));
 
-    let error = normalize_feature_settings(descriptor, &source)
-        .expect_err("a skybox feature naming cubemap faces is stale");
+    let error =
+        normalize_feature_settings(descriptor, &source).expect_err("a skybox feature naming cubemap faces is stale");
     assert!(error.contains("unknown setting"), "{error}");
-    let settings = normalize_feature_settings(descriptor, &Table::new())
-        .expect("default sky quality settings normalize");
+    let settings =
+        normalize_feature_settings(descriptor, &Table::new()).expect("default sky quality settings normalize");
     for key in [
         "face_px",
         "face_nx",
@@ -192,22 +166,16 @@ fn sky_feature_refuses_the_cubemap_the_scene_now_authors() {
 
 #[test]
 fn sky_feature_authors_only_validated_quality_settings() {
-    let descriptor = authored_feature_descriptor("AcaciaSkyFeature")
-        .expect("scene sky capability uses the sky feature");
+    let descriptor =
+        authored_feature_descriptor("AcaciaSkyFeature").expect("scene sky capability uses the sky feature");
     assert_eq!(descriptor.feature_id, "acacia::sky");
     let defaults = normalize_feature_settings(descriptor, &Table::new()).unwrap();
-    assert_eq!(
-        defaults.get("aerial_slices"),
-        Some(&acacia_binary::Value::Integer(32))
-    );
+    assert_eq!(defaults.get("aerial_slices"), Some(&acacia_binary::Value::Integer(32)));
     assert_eq!(
         defaults.get("environment_update"),
         Some(&acacia_binary::Value::Integer(0))
     );
-    assert_eq!(
-        defaults.get("clouds_quality"),
-        Some(&acacia_binary::Value::Integer(0))
-    );
+    assert_eq!(defaults.get("clouds_quality"), Some(&acacia_binary::Value::Integer(0)));
     for (key, value) in [
         ("aerial_slices", 0),
         ("aerial_slices", 129),
@@ -230,8 +198,8 @@ fn sky_feature_authors_only_validated_quality_settings() {
 /// its gather grows too sparse to cover the disc.
 #[test]
 fn depth_of_field_holds_its_blur_radius_in_range() {
-    let descriptor = authored_feature_descriptor("AcaciaDepthOfFieldFeature")
-        .expect("depth of field is in the catalog");
+    let descriptor =
+        authored_feature_descriptor("AcaciaDepthOfFieldFeature").expect("depth of field is in the catalog");
     let defaults = normalize_feature_settings(descriptor, &Table::new()).unwrap();
     assert_eq!(
         defaults.get("max_blur_radius").and_then(Value::as_float),
@@ -269,10 +237,7 @@ fn temporal_aa_holds_its_settings_in_range() {
     ] {
         let mut source = Table::new();
         source.insert(key.to_string(), value);
-        assert!(
-            normalize_feature_settings(descriptor, &source).is_err(),
-            "{key}"
-        );
+        assert!(normalize_feature_settings(descriptor, &source).is_err(), "{key}");
     }
 }
 
@@ -281,18 +246,13 @@ fn temporal_aa_holds_its_settings_in_range() {
 /// instead of silently scaling the image a second time.
 #[test]
 fn tonemap_rejects_an_authored_exposure() {
-    let descriptor =
-        authored_feature_descriptor("AcaciaTonemapFeature").expect("tonemap is in the catalog");
+    let descriptor = authored_feature_descriptor("AcaciaTonemapFeature").expect("tonemap is in the catalog");
     let mut source = Table::new();
     source.insert("exposure".to_string(), Value::Float(1.25));
 
-    let error = normalize_feature_settings(descriptor, &source)
-        .expect_err("exposure is not a tonemap setting");
+    let error = normalize_feature_settings(descriptor, &source).expect_err("exposure is not a tonemap setting");
 
-    assert_eq!(
-        error,
-        "AcaciaTonemapFeature has unknown setting \"exposure\""
-    );
+    assert_eq!(error, "AcaciaTonemapFeature has unknown setting \"exposure\"");
 }
 
 #[test]
@@ -300,10 +260,7 @@ fn motion_blur_bounds_its_amount_radius_and_reconstruction_work() {
     let descriptor = authored_feature_descriptor("AcaciaMotionBlurFeature").unwrap();
     let defaults = normalize_feature_settings(descriptor, &Table::new()).unwrap();
     assert_eq!(defaults.get("amount").and_then(Value::as_float), Some(0.5));
-    assert_eq!(
-        defaults.get("sample_count").and_then(Value::as_integer),
-        Some(16)
-    );
+    assert_eq!(defaults.get("sample_count").and_then(Value::as_integer), Some(16));
     for (key, value) in [
         ("amount", Value::Float(-0.1)),
         ("amount", Value::Float(1.1)),
@@ -313,10 +270,7 @@ fn motion_blur_bounds_its_amount_radius_and_reconstruction_work() {
     ] {
         let mut source = Table::new();
         source.insert(key.to_owned(), value);
-        assert!(
-            normalize_feature_settings(descriptor, &source).is_err(),
-            "{key}"
-        );
+        assert!(normalize_feature_settings(descriptor, &source).is_err(), "{key}");
     }
 }
 
@@ -334,9 +288,6 @@ fn contact_rays_normalize_and_reject_invalid_settings() {
         ("steps", Value::Integer(65)),
     ] {
         let settings = [(key.into(), value)].into_iter().collect();
-        assert!(
-            normalize_feature_settings(descriptor, &settings).is_err(),
-            "{key}"
-        );
+        assert!(normalize_feature_settings(descriptor, &settings).is_err(), "{key}");
     }
 }

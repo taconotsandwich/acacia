@@ -132,8 +132,7 @@ pub(super) fn parse_sequence_header(payload: &[u8]) -> ParseResult<SequenceHeade
         "max_frame_height_minus_1",
     )?;
 
-    let frame_id_numbers_present =
-        !reduced_still_picture_header && bits.bit("frame_id_numbers_present_flag")?;
+    let frame_id_numbers_present = !reduced_still_picture_header && bits.bit("frame_id_numbers_present_flag")?;
     let (delta_frame_id_length, frame_id_length) = if frame_id_numbers_present {
         let delta = bits.bits(4, "delta_frame_id_length_minus_2")? as u8 + 2;
         let additional = bits.bits(3, "additional_frame_id_length_minus_1")? as u8 + 1;
@@ -246,12 +245,7 @@ pub(super) fn parse_sequence_header(payload: &[u8]) -> ParseResult<SequenceHeade
     })
 }
 
-type OperatingPointFields = (
-    Option<TimingInfo>,
-    Option<DecoderModelInfo>,
-    bool,
-    Vec<OperatingPoint>,
-);
+type OperatingPointFields = (Option<TimingInfo>, Option<DecoderModelInfo>, bool, Vec<OperatingPoint>);
 
 /// Parses timing and operating points from section 5.5.1 without selecting away
 /// data needed by per-frame buffer-removal-time syntax later.
@@ -281,18 +275,12 @@ fn parse_operating_points(bits: &mut BitReader<'_>) -> ParseResult<OperatingPoin
         None
     };
 
-    let decoder_model_info = if timing_info.is_some()
-        && bits.bit("decoder_model_info_present_flag")?
-    {
+    let decoder_model_info = if timing_info.is_some() && bits.bit("decoder_model_info_present_flag")? {
         Some(DecoderModelInfo {
             buffer_delay_length: bits.bits(5, "buffer_delay_length_minus_1")? as u8 + 1,
             num_units_in_decoding_tick: bits.bits(32, "num_units_in_decoding_tick")?,
-            buffer_removal_time_length: bits.bits(5, "buffer_removal_time_length_minus_1")? as u8
-                + 1,
-            frame_presentation_time_length: bits
-                .bits(5, "frame_presentation_time_length_minus_1")?
-                as u8
-                + 1,
+            buffer_removal_time_length: bits.bits(5, "buffer_removal_time_length_minus_1")? as u8 + 1,
+            frame_presentation_time_length: bits.bits(5, "frame_presentation_time_length_minus_1")? as u8 + 1,
         })
     } else {
         None
@@ -304,8 +292,7 @@ fn parse_operating_points(bits: &mut BitReader<'_>) -> ParseResult<OperatingPoin
         let idc = bits.bits(12, "operating_point_idc")? as u16;
         let level_idx = bits.bits(5, "seq_level_idx")? as u8;
         let tier = level_idx > 7 && bits.bit("seq_tier")?;
-        let decoder_model_present =
-            decoder_model_info.is_some() && bits.bit("decoder_model_present_for_this_op")?;
+        let decoder_model_present = decoder_model_info.is_some() && bits.bit("decoder_model_present_for_this_op")?;
         if decoder_model_present {
             let width = decoder_model_info
                 .as_ref()
@@ -318,13 +305,12 @@ fn parse_operating_points(bits: &mut BitReader<'_>) -> ParseResult<OperatingPoin
             bits.bits(width, "encoder_buffer_delay")?;
             bits.bit("low_delay_mode_flag")?;
         }
-        let initial_display_delay_minus_1 = if initial_display_delay_present
-            && bits.bit("initial_display_delay_present_for_this_op")?
-        {
-            Some(bits.bits(4, "initial_display_delay_minus_1")? as u8)
-        } else {
-            None
-        };
+        let initial_display_delay_minus_1 =
+            if initial_display_delay_present && bits.bit("initial_display_delay_present_for_this_op")? {
+                Some(bits.bits(4, "initial_display_delay_minus_1")? as u8)
+            } else {
+                None
+            };
         operating_points.push(OperatingPoint {
             idc,
             level_idx,
@@ -350,10 +336,7 @@ fn parse_sequence_tools(bits: &mut BitReader<'_>) -> ParseResult<SequenceTools> 
     let enable_dual_filter = bits.bit("enable_dual_filter")?;
     let enable_order_hint = bits.bit("enable_order_hint")?;
     let (enable_jnt_comp, enable_ref_frame_mvs) = if enable_order_hint {
-        (
-            bits.bit("enable_jnt_comp")?,
-            bits.bit("enable_ref_frame_mvs")?,
-        )
+        (bits.bit("enable_jnt_comp")?, bits.bit("enable_ref_frame_mvs")?)
     } else {
         (false, false)
     };
@@ -403,16 +386,15 @@ fn parse_color_config(bits: &mut BitReader<'_>, profile: u8) -> ParseResult<Colo
     };
     let mono_chrome = profile != 1 && bits.bit("mono_chrome")?;
     let color_description_present = bits.bit("color_description_present_flag")?;
-    let (color_primaries, transfer_characteristics, matrix_coefficients) =
-        if color_description_present {
-            (
-                bits.bits(8, "color_primaries")? as u8,
-                bits.bits(8, "transfer_characteristics")? as u8,
-                bits.bits(8, "matrix_coefficients")? as u8,
-            )
-        } else {
-            (2, 2, 2)
-        };
+    let (color_primaries, transfer_characteristics, matrix_coefficients) = if color_description_present {
+        (
+            bits.bits(8, "color_primaries")? as u8,
+            bits.bits(8, "transfer_characteristics")? as u8,
+            bits.bits(8, "matrix_coefficients")? as u8,
+        )
+    } else {
+        (2, 2, 2)
+    };
 
     let (color_range, subsampling_x, subsampling_y, chroma_sample_position) = if mono_chrome {
         (bits.bit("color_range")?, true, true, 0)
@@ -440,12 +422,7 @@ fn parse_color_config(bits: &mut BitReader<'_>, profile: u8) -> ParseResult<Colo
         } else {
             0
         };
-        (
-            color_range,
-            subsampling_x,
-            subsampling_y,
-            chroma_sample_position,
-        )
+        (color_range, subsampling_x, subsampling_y, chroma_sample_position)
     };
     let separate_uv_delta_q = !mono_chrome && bits.bit("separate_uv_delta_q")?;
     Ok(ColorConfig {
@@ -464,10 +441,8 @@ fn parse_color_config(bits: &mut BitReader<'_>, profile: u8) -> ParseResult<Colo
 }
 
 fn checked_dimension(value_minus_1: u32, field: &'static str) -> ParseResult<u32> {
-    value_minus_1
-        .checked_add(1)
-        .ok_or(ParseError::InvalidField {
-            field,
-            detail: "dimension overflows u32".to_owned(),
-        })
+    value_minus_1.checked_add(1).ok_or(ParseError::InvalidField {
+        field,
+        detail: "dimension overflows u32".to_owned(),
+    })
 }

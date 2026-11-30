@@ -3,10 +3,7 @@ use quote::{format_ident, quote};
 use syn::{FnArg, ImplItem, ItemImpl, LitStr, Pat, ReturnType, Type, spanned::Spanned};
 
 pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
-    if item.trait_.is_some()
-        || !item.generics.params.is_empty()
-        || item.generics.where_clause.is_some()
-    {
+    if item.trait_.is_some() || !item.generics.params.is_empty() || item.generics.where_clause.is_some() {
         return Err(syn::Error::new_spanned(
             item,
             "network_methods requires a nongeneric inherent impl",
@@ -18,17 +15,8 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
             "expected a concrete script type",
         ));
     };
-    if path.qself.is_some()
-        || path
-            .path
-            .segments
-            .iter()
-            .any(|part| !part.arguments.is_empty())
-    {
-        return Err(syn::Error::new_spanned(
-            path,
-            "expected a concrete script type",
-        ));
+    if path.qself.is_some() || path.path.segments.iter().any(|part| !part.arguments.is_empty()) {
+        return Err(syn::Error::new_spanned(path, "expected a concrete script type"));
     }
     let script_name = path.path.segments.last().unwrap().ident.to_string();
     let script_type = item.self_ty.clone();
@@ -61,10 +49,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
             continue;
         }
         if attributes.len() != 1 {
-            return Err(syn::Error::new_spanned(
-                method,
-                "an RPC has exactly one direction",
-            ));
+            return Err(syn::Error::new_spanned(method, "an RPC has exactly one direction"));
         }
         let attribute = &attributes[0];
         let server = attribute.path().is_ident("server_rpc");
@@ -101,10 +86,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
             ));
         }
         if predict && !require_owner {
-            return Err(syn::Error::new_spanned(
-                attribute,
-                "predicted inputs require ownership",
-            ));
+            return Err(syn::Error::new_spanned(attribute, "predicted inputs require ownership"));
         }
         let sig = &method.sig;
         let unit = matches!(&sig.output, ReturnType::Default)
@@ -127,10 +109,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
         if !matches!(inputs.next(), Some(FnArg::Receiver(receiver))
             if matches!(receiver.kind, syn::ReceiverKind::Reference(_, _, Some(_))))
         {
-            return Err(syn::Error::new_spanned(
-                sig,
-                "RPC handlers start with &mut self",
-            ));
+            return Err(syn::Error::new_spanned(sig, "RPC handlers start with &mut self"));
         }
         let Some(FnArg::Typed(ctx)) = inputs.next() else {
             return Err(syn::Error::new_spanned(
@@ -196,11 +175,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                 "generated RPC sender conflicts with an existing method",
             ));
         }
-        let direction = if server {
-            quote!(Server)
-        } else {
-            quote!(Client)
-        };
+        let direction = if server { quote!(Server) } else { quote!(Client) };
         let method_id = quote!({
             const LENGTH: usize =
                 <#script_type as ::acacia_script_rs::rpc::ScriptNetworkContract>::NETWORK_CONTRACT.len()
@@ -266,10 +241,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                     ));
                 }
             };
-            (
-                quote!(Some(::acacia_net::rpc::RpcTarget::#target)),
-                recipient,
-            )
+            (quote!(Some(::acacia_net::rpc::RpcTarget::#target)), recipient)
         };
         senders.push(quote! {
             pub fn #send_name(
@@ -282,9 +254,9 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                 ::acacia_net::rpc::generated::send::<Self>(__ctx, #method_id, #target, &__payload)
             }
         });
-        method.attrs.retain(|attr| {
-            !attr.path().is_ident("server_rpc") && !attr.path().is_ident("client_rpc")
-        });
+        method
+            .attrs
+            .retain(|attr| !attr.path().is_ident("server_rpc") && !attr.path().is_ident("client_rpc"));
     }
     if metadata.is_empty() {
         return Err(syn::Error::new(

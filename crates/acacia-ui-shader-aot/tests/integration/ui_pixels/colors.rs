@@ -11,10 +11,8 @@ use {
     acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UiFrameContext,
     acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
-    acacia_ui_mount::systems::layout::ui_layout_system,
-    acacia_ui_mount::systems::style::ui_style_resolution_system,
-    acacia_ui_mount::systems::text::ui_text_shaping_system,
-    acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
+    acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
 };
 
 const COLORS: [[u8; 4]; 3] = [[16, 18, 23, 255], [128, 128, 128, 255], [230, 185, 93, 255]];
@@ -53,9 +51,7 @@ fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
                 width: 1,
                 height: 1,
                 revision: 1,
-                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(
-                    &world.resource::<DynamicColor>().0,
-                ),
+                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&world.resource::<DynamicColor>().0),
             },
         )
         .unwrap();
@@ -79,8 +75,7 @@ img {{ object-fit: fill; image-rendering: pixelated; }}
 </body></html>"#
     );
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
-    let compiled =
-        acacia_ui_compiler::compile_ui_document("colors.html", &markup, &manifest).unwrap();
+    let compiled = acacia_ui_compiler::compile_ui_document("colors.html", &markup, &manifest).unwrap();
     let mut state = build_canvas_state_from_doc(
         &compiled,
         None,
@@ -121,9 +116,7 @@ img {{ object-fit: fill; image-rendering: pixelated; }}
     world.insert_resource(UiScreenCameraDrawList::new());
     world.insert_resource(UiWorldSpaceDrawList::new());
     let entity = world.spawn();
-    world
-        .resource_mut::<UiDocumentStore>()
-        .insert(entity, state);
+    world.resource_mut::<UiDocumentStore>().insert(entity, state);
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

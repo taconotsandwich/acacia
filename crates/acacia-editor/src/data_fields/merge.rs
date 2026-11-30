@@ -9,11 +9,7 @@ use super::{DataAssetManifest, DataManifestError, DataTypeSchema, json};
 
 pub(super) fn load(scripts_native_dir: &Path) -> Result<DataAssetManifest, DataManifestError> {
     let managed = load_optional(scripts_native_dir, DATA_MANIFEST_FILE, json::decode_managed)?;
-    let native = load_optional(
-        scripts_native_dir,
-        NATIVE_DATA_MANIFEST_FILE,
-        json::decode_native,
-    )?;
+    let native = load_optional(scripts_native_dir, NATIVE_DATA_MANIFEST_FILE, json::decode_native)?;
     merge(managed, native)
 }
 
@@ -38,10 +34,7 @@ fn load_optional(
     decode(&text)
 }
 
-fn merge(
-    mut managed: DataAssetManifest,
-    native: DataAssetManifest,
-) -> Result<DataAssetManifest, DataManifestError> {
+fn merge(mut managed: DataAssetManifest, native: DataAssetManifest) -> Result<DataAssetManifest, DataManifestError> {
     for managed_schema in &managed.types {
         for native_schema in &native.types {
             if let Some(key) = shared_lookup_key(managed_schema, native_schema) {
@@ -60,9 +53,7 @@ fn merge(
 }
 
 fn shared_lookup_key<'a>(managed: &'a DataTypeSchema, native: &DataTypeSchema) -> Option<&'a str> {
-    managed.lookup_keys().find(|managed_key| {
-        native
-            .lookup_keys()
-            .any(|native_key| native_key == *managed_key)
-    })
+    managed
+        .lookup_keys()
+        .find(|managed_key| native.lookup_keys().any(|native_key| native_key == *managed_key))
 }

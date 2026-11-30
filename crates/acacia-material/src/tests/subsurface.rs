@@ -7,10 +7,7 @@ use acacia_render3d::{MaterialId, gpu_mesh::GpuMesh};
 use glam::{Mat4, Vec3};
 
 use crate::material::MaterialPassMask;
-use crate::{
-    AlphaMode, DiffusionProfile, DrawCommand, GBufferFeature, MaterialPassBindGroups,
-    MaterialPipelineKind,
-};
+use crate::{AlphaMode, DiffusionProfile, DrawCommand, GBufferFeature, MaterialPassBindGroups, MaterialPipelineKind};
 
 fn graph(world: &World, scatter: bool, samples: u32) -> RenderGraph {
     let mut pipeline = RenderPipeline::new();

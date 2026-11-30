@@ -38,8 +38,8 @@ pub mod readback;
 pub mod refresh;
 mod requests;
 pub use requests::{
-    VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST, consume_frame_request,
-    editor_surface_should_render, request_frames, viewport_needs_startup_render,
+    VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST, consume_frame_request, editor_surface_should_render,
+    request_frames, viewport_needs_startup_render,
 };
 pub mod surfaces;
 pub mod tick;
@@ -163,10 +163,7 @@ impl RenderCoordinator {
     /// What `f` answers from the Viewport's World View, or `None` when the
     /// editor links no World View.
     pub fn with_viewport<R>(&self, f: impl FnOnce(&mut dyn WorldView) -> R) -> Option<R> {
-        self.state_mut()
-            .views
-            .as_mut()
-            .map(|views| f(&mut *views.viewport))
+        self.state_mut().views.as_mut().map(|views| f(&mut *views.viewport))
     }
 
     /// Keep the Viewport drawing while a background job captures with it,
@@ -197,11 +194,7 @@ impl RenderCoordinator {
     }
 
     pub fn pick_asset_preview_element(&self, normalized: [f32; 2]) -> Option<String> {
-        self.views(|views| {
-            views
-                .asset_preview
-                .ui_document_element_at_normalized(normalized)
-        })
+        self.views(|views| views.asset_preview.ui_document_element_at_normalized(normalized))
     }
 
     pub fn asset_preview_size(&self) -> (u32, u32) {
@@ -280,10 +273,7 @@ impl RenderCoordinator {
             return Err(format!("reflect game view reload failed: {error}"));
         }
         request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
-        request_frames(
-            &mut state.game_view_requests,
-            VIEWPORT_SETTLE_FRAME_REQUESTS,
-        );
+        request_frames(&mut state.game_view_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         Ok(())
     }
 
@@ -299,10 +289,7 @@ impl RenderCoordinator {
         }
         let game_view_loaded = views.game_view.reload_runtime_world(world).is_ok();
         if game_view_loaded {
-            request_frames(
-                &mut state.game_view_requests,
-                VIEWPORT_SETTLE_FRAME_REQUESTS,
-            );
+            request_frames(&mut state.game_view_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         }
         if viewport_loaded || game_view_loaded {
             state.timeline_scrub.begin();
@@ -315,19 +302,13 @@ impl RenderCoordinator {
         self.state_mut().timeline_scrub.end();
     }
 
-    pub fn refresh_imported_assets(
-        &self,
-        changed: &[AssetId],
-        removed: &[AssetId],
-    ) -> Result<(), String> {
+    pub fn refresh_imported_assets(&self, changed: &[AssetId], removed: &[AssetId]) -> Result<(), String> {
         let mut state = self.state_mut();
         let Some(views) = state.views.as_mut() else {
             return Ok(());
         };
         let _: ImportedAssetRefresh = views.viewport.refresh_imported_assets(changed, removed)?;
-        views
-            .asset_preview
-            .refresh_imported_assets(changed, removed)?;
+        views.asset_preview.refresh_imported_assets(changed, removed)?;
         views.game_view.refresh_imported_assets(changed, removed)?;
         Ok(())
     }
@@ -413,10 +394,7 @@ impl RenderCoordinator {
         }
         state.viewport_play_generation = None;
         request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
-        request_frames(
-            &mut state.game_view_requests,
-            VIEWPORT_SETTLE_FRAME_REQUESTS,
-        );
+        request_frames(&mut state.game_view_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         Ok(())
     }
 
@@ -449,11 +427,7 @@ impl RenderCoordinator {
         }
         if let Some(metrics) = preview_target {
             let (target_width, target_height) = metrics.size();
-            renderer.set_screen_camera_preview_target(
-                target_width,
-                target_height,
-                metrics.scale_factor,
-            );
+            renderer.set_screen_camera_preview_target(target_width, target_height, metrics.scale_factor);
         } else {
             renderer.clear_screen_camera_preview_target();
         }
@@ -465,11 +439,7 @@ impl RenderCoordinator {
         capture.map(|bytes| (bytes, captured_size.0, captured_size.1))
     }
 
-    pub fn set_game_view_profile(
-        &self,
-        session: &mut acacia_editor::session::EditorSession,
-        index: i32,
-    ) -> bool {
+    pub fn set_game_view_profile(&self, session: &mut acacia_editor::session::EditorSession, index: i32) -> bool {
         if session.set_game_view_profile(index).is_err() {
             return false;
         }

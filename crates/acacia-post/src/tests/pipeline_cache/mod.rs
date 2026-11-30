@@ -22,28 +22,19 @@ fn rebuilds_when_key_changes() {
     let cell = PostPipelineCell::<bool>::new();
     let builds = AtomicU32::new(0);
 
-    let _ = cell.get_or_build(
-        PostPipelineKey::variant_only(false, Default::default()),
-        || {
-            builds.fetch_add(1, Ordering::Relaxed);
-            false
-        },
-    );
-    let _ = cell.get_or_build(
-        PostPipelineKey::variant_only(true, Default::default()),
-        || {
-            builds.fetch_add(1, Ordering::Relaxed);
-            true
-        },
-    );
+    let _ = cell.get_or_build(PostPipelineKey::variant_only(false, Default::default()), || {
+        builds.fetch_add(1, Ordering::Relaxed);
+        false
+    });
+    let _ = cell.get_or_build(PostPipelineKey::variant_only(true, Default::default()), || {
+        builds.fetch_add(1, Ordering::Relaxed);
+        true
+    });
     // A second call with the second key reuses it.
-    let _ = cell.get_or_build(
-        PostPipelineKey::variant_only(true, Default::default()),
-        || {
-            builds.fetch_add(1, Ordering::Relaxed);
-            true
-        },
-    );
+    let _ = cell.get_or_build(PostPipelineKey::variant_only(true, Default::default()), || {
+        builds.fetch_add(1, Ordering::Relaxed);
+        true
+    });
     assert_eq!(builds.load(Ordering::Relaxed), 2);
 }
 

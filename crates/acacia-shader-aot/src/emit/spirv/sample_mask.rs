@@ -27,8 +27,7 @@ pub(super) fn lower(module: &mut Module, ids: &mut Ids) -> Result<(), String> {
     for mut item in std::mem::take(&mut module.types_global_values) {
         if let Some(variable) = item.result_id.filter(|id| variables.contains(id)) {
             let pointer_id = item.result_type.ok_or("SampleMask has no pointer type")?;
-            let (class, base) =
-                pointer(&definitions[&pointer_id]).ok_or("SampleMask type is not a pointer")?;
+            let (class, base) = pointer(&definitions[&pointer_id]).ok_or("SampleMask type is not a pointer")?;
             if definitions[&base].class.opcode == Op::TypeArray {
                 declarations.push(item);
                 continue;

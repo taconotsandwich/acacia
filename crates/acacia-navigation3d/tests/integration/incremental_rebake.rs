@@ -67,10 +67,7 @@ fn rebake_full_coverage_matches_full_bake() {
     // Dirty AABB covers the entire input footprint -- the rebake must fall
     // back to a full bake and produce something identical to a fresh bake
     // from scratch.
-    let big = Aabb3D::from_min_max(
-        Vec3::new(-100.0, -100.0, -100.0),
-        Vec3::new(100.0, 100.0, 100.0),
-    );
+    let big = Aabb3D::from_min_max(Vec3::new(-100.0, -100.0, -100.0), Vec3::new(100.0, 100.0, 100.0));
     let rebake = rebake_region(&builder, &agent, &settings, &initial, big).expect("rebake");
     let fresh = builder.bake(&agent, &settings).expect("fresh bake");
     assert_eq!(
@@ -166,12 +163,7 @@ fn rebake_preserves_cluster_index() {
     let cluster_ids = after.cluster_ids();
     assert_eq!(cluster_ids.len(), after.polygons().len());
     for (i, &c) in cluster_ids.iter().enumerate() {
-        assert_ne!(
-            c,
-            u16::MAX,
-            "polygon {} ended up without a cluster after rebake",
-            i
-        );
+        assert_ne!(c, u16::MAX, "polygon {} ended up without a cluster after rebake", i);
     }
     assert!(after.cluster_count() > 0, "cluster_count must be > 0");
 }
@@ -195,10 +187,7 @@ fn rebake_pathfinding_round_trip_across_seam() {
     let goal = Vec3::new(25.0, 0.0, 15.0);
     let query = NavMeshQuery3D::new(Arc::new(after.clone()));
     let path = query.find_path(start, goal);
-    assert!(
-        !path.is_empty(),
-        "cross-seam path should exist on a flat carved mesh"
-    );
+    assert!(!path.is_empty(), "cross-seam path should exist on a flat carved mesh");
     assert!(
         path.is_complete(),
         "cross-seam path should reach the goal (got partial path)"
@@ -227,10 +216,7 @@ fn rebake_with_larger_than_input_aabb_falls_back_to_full_bake() {
 
     // Dirty AABB many times larger than the input -- must still produce a
     // working mesh equivalent to a full bake.
-    let huge = Aabb3D::from_min_max(
-        Vec3::new(-1000.0, -1000.0, -1000.0),
-        Vec3::new(1000.0, 1000.0, 1000.0),
-    );
+    let huge = Aabb3D::from_min_max(Vec3::new(-1000.0, -1000.0, -1000.0), Vec3::new(1000.0, 1000.0, 1000.0));
     let after = rebake_region(&builder, &agent, &settings, &initial, huge).expect("rebake");
     let fresh = builder.bake(&agent, &settings).expect("fresh bake");
     assert_eq!(after.polygons().len(), fresh.polygons().len());

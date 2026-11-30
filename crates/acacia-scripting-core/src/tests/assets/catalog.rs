@@ -4,8 +4,8 @@ use acacia_loader::{AssetServer, HandleState, Text, TextLoader};
 
 use super::support::TestCatalog;
 use crate::assets::{
-    AssetOpError, asset_path, dependency_at, dependency_count, dependent_at, dependent_count,
-    resident_count, type_name_for_id,
+    AssetOpError, asset_path, dependency_at, dependency_count, dependent_at, dependent_count, resident_count,
+    type_name_for_id,
 };
 
 #[test]
@@ -18,18 +18,11 @@ fn asset_catalog_inspection_returns_path_dependencies_and_dependents() {
     server.add_catalog(
         TestCatalog::new()
             .with_entry(id, "project://assets/texts/story.txt", vec![dependency_id])
-            .with_entry(
-                dependency_id,
-                "project://assets/texts/dependency.txt",
-                Vec::new(),
-            ),
+            .with_entry(dependency_id, "project://assets/texts/dependency.txt", Vec::new()),
     );
     world.insert_resource(server);
 
-    assert_eq!(
-        asset_path(&world, id).unwrap(),
-        "project://assets/texts/story.txt"
-    );
+    assert_eq!(asset_path(&world, id).unwrap(), "project://assets/texts/story.txt");
     assert_eq!(type_name_for_id(&world, id).unwrap(), Text::TYPE_NAME);
 
     assert_eq!(dependency_count(&world, id).unwrap(), 1);

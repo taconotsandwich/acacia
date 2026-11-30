@@ -18,9 +18,8 @@
 use crate::TextAffinity;
 
 use super::{
-    ClipboardAction, TextEditHistory, TextEditKeys, TextEditKind, TextEditSnapshot,
-    TextFieldPolicy, TextSelection, apply_clipboard_action, apply_text_edit,
-    clamp_grapheme_boundary,
+    ClipboardAction, TextEditHistory, TextEditKeys, TextEditKind, TextEditSnapshot, TextFieldPolicy, TextSelection,
+    apply_clipboard_action, apply_text_edit, clamp_grapheme_boundary,
 };
 
 /// The uncommitted text an input method is composing into a field.
@@ -172,9 +171,7 @@ impl TextFieldState {
 
     /// The preedit being composed, or `""` when nothing is.
     pub fn preedit(&self) -> &str {
-        self.composition
-            .as_ref()
-            .map_or("", |active| active.preedit.as_str())
+        self.composition.as_ref().map_or("", |active| active.preedit.as_str())
     }
 
     /// End the open run of typing, so what is typed next is a transaction of
@@ -226,20 +223,13 @@ impl TextFieldState {
     }
 
     /// Apply one operation to a field currently holding `value` under `policy`.
-    pub fn apply(
-        &mut self,
-        value: &str,
-        policy: TextFieldPolicy,
-        op: TextFieldOp<'_>,
-    ) -> TextFieldChange {
+    pub fn apply(&mut self, value: &str, policy: TextFieldPolicy, op: TextFieldOp<'_>) -> TextFieldChange {
         match op {
             TextFieldOp::Compose(composition) => self.compose(composition),
             // An open composition owns the field until it ends: what is
             // displayed is not what is committed, so a position in it names
             // nothing the selection, the clipboard or the history can hold.
-            _ if self.is_composing() && !matches!(op, TextFieldOp::Commit(_)) => {
-                TextFieldChange::default()
-            }
+            _ if self.is_composing() && !matches!(op, TextFieldOp::Commit(_)) => TextFieldChange::default(),
             TextFieldOp::Keys(keys) => self.keys(value, policy, keys),
             TextFieldOp::Commit(text) => self.commit_text(value, policy, text),
             TextFieldOp::Clipboard(action) => self.clipboard(value, policy, action),
@@ -254,19 +244,12 @@ impl TextFieldState {
                 selection.place(clamp_grapheme_boundary(value, offset), affinity, extend);
                 self.seat(selection)
             }
-            TextFieldOp::SelectAll => {
-                self.seat(TextSelection::new(0, value.len(), TextAffinity::Downstream))
-            }
+            TextFieldOp::SelectAll => self.seat(TextSelection::new(0, value.len(), TextAffinity::Downstream)),
         }
     }
 
     /// Navigate or delete with this frame's keys.
-    fn keys(
-        &mut self,
-        value: &str,
-        policy: TextFieldPolicy,
-        keys: TextEditKeys,
-    ) -> TextFieldChange {
+    fn keys(&mut self, value: &str, policy: TextFieldPolicy, keys: TextEditKeys) -> TextFieldChange {
         if !keys.any() {
             return TextFieldChange::default();
         }
@@ -287,8 +270,7 @@ impl TextFieldState {
             self.kind_or_atomic(TextEditKind::Typing)
         };
         let ended = self.composition.take().is_some();
-        let (new_text, selection) =
-            apply_text_edit(value, self.selection, text, TextEditKeys::default(), policy);
+        let (new_text, selection) = apply_text_edit(value, self.selection, text, TextEditKeys::default(), policy);
         TextFieldChange {
             composition_moved: ended,
             ..self.commit(value, new_text, selection, kind)
@@ -296,12 +278,7 @@ impl TextFieldState {
     }
 
     /// Run one clipboard exchange.
-    fn clipboard(
-        &mut self,
-        value: &str,
-        policy: TextFieldPolicy,
-        action: ClipboardAction<'_>,
-    ) -> TextFieldChange {
+    fn clipboard(&mut self, value: &str, policy: TextFieldPolicy, action: ClipboardAction<'_>) -> TextFieldChange {
         let outcome = apply_clipboard_action(value, self.selection, policy, action);
         let copied = outcome.copied;
         let Some((text, selection)) = outcome.edited else {
@@ -351,13 +328,7 @@ impl TextFieldState {
     }
 
     /// Store an edit's result, recording the state it replaced.
-    fn commit(
-        &mut self,
-        value: &str,
-        text: String,
-        selection: TextSelection,
-        kind: TextEditKind,
-    ) -> TextFieldChange {
+    fn commit(&mut self, value: &str, text: String, selection: TextSelection, kind: TextEditKind) -> TextFieldChange {
         if text != value {
             let before = TextEditSnapshot::new(value, self.selection);
             self.history.record(&before, selection.caret(), kind);

@@ -63,10 +63,7 @@ impl FfmpegRequirements {
         let mut missing = Vec::new();
         for decoder in self.decoders {
             if !capabilities.has_decoder(*decoder) {
-                missing.push(MissingCapability::new(
-                    CapabilityKind::Decoder,
-                    decoder.name(),
-                ));
+                missing.push(MissingCapability::new(CapabilityKind::Decoder, decoder.name()));
             }
         }
         for encoder in self.encoders {
@@ -124,11 +121,7 @@ impl fmt::Display for MissingCapability {
 }
 
 pub(super) fn missing_capabilities_reason(missing: &[MissingCapability]) -> String {
-    let capabilities = missing
-        .iter()
-        .map(ToString::to_string)
-        .collect::<Vec<_>>()
-        .join(", ");
+    let capabilities = missing.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
     format!(
         "missing host FFmpeg {}: {capabilities}",
         if missing.len() == 1 {
@@ -139,11 +132,7 @@ pub(super) fn missing_capabilities_reason(missing: &[MissingCapability]) -> Stri
     )
 }
 
-pub(super) fn regeneration_summary(
-    label: &str,
-    regenerated: &[String],
-    declined: &[String],
-) -> String {
+pub(super) fn regeneration_summary(label: &str, regenerated: &[String], declined: &[String]) -> String {
     format!(
         "{label} regeneration -- regenerated: {}; declined for missing host capability: {}",
         rendered_list(regenerated),
@@ -190,9 +179,7 @@ impl FfmpegCapabilities for LinkedFfmpegCapabilities {
         };
         // SAFETY: the name is a live NUL-terminated string and both optional
         // filename and MIME-type inputs are deliberately null.
-        unsafe {
-            !ff::ffi::av_guess_format(muxer.as_ptr(), std::ptr::null(), std::ptr::null()).is_null()
-        }
+        unsafe { !ff::ffi::av_guess_format(muxer.as_ptr(), std::ptr::null(), std::ptr::null()).is_null() }
     }
 }
 
@@ -232,9 +219,7 @@ fn ffmpeg_encoders() -> Result<BTreeSet<String>, String> {
             let mut fields = line.split_whitespace();
             let flags = fields.next()?;
             let name = fields.next()?;
-            (flags.len() == 6
-                && matches!(flags.as_bytes().first(), Some(b'V' | b'A' | b'S'))
-                && name != "=")
+            (flags.len() == 6 && matches!(flags.as_bytes().first(), Some(b'V' | b'A' | b'S')) && name != "=")
                 .then(|| name.to_owned())
         })
         .collect::<BTreeSet<_>>();
@@ -272,8 +257,7 @@ fn ffmpeg_listing(option: &str) -> Result<String, String> {
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
-    String::from_utf8(output.stdout)
-        .map_err(|error| format!("ffmpeg {option} was not UTF-8: {error}"))
+    String::from_utf8(output.stdout).map_err(|error| format!("ffmpeg {option} was not UTF-8: {error}"))
 }
 
 #[cfg(test)]

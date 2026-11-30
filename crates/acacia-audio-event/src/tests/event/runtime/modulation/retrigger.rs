@@ -12,10 +12,7 @@ fn playing(
 ) {
     let mut h = Harness::new(capacity);
     h.clip("tone", 48_000);
-    let id = h
-        .events
-        .create(Arc::new(event(vec![envelope(0.001, 0.001)])))
-        .unwrap();
+    let id = h.events.create(Arc::new(event(vec![envelope(0.001, 0.001)]))).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     h.render(24);

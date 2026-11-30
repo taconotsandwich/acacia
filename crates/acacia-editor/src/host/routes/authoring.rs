@@ -19,10 +19,9 @@ pub(in crate::host) fn dispatch(
             match acacia_editor_protocol::routes::viewport_active_tool_value(&request.arguments) {
                 Ok(None) => EditorHostResponse::success(Some(host.active_tool().as_str().into())),
                 Ok(Some(tool)) => command_response(host.activate_tool(tool), None),
-                Err(message) => EditorHostResponse::error(
-                    acacia_editor_protocol::EditorHostErrorKind::InvalidArguments,
-                    message,
-                ),
+                Err(message) => {
+                    EditorHostResponse::error(acacia_editor_protocol::EditorHostErrorKind::InvalidArguments, message)
+                }
             }
         }
     }

@@ -4,18 +4,16 @@ use acacia_validation::EvidenceDigest;
 
 use super::*;
 use crate::{
-    ArtifactLogicalPath, ArtifactMediaType, CapabilityExecutionDecision, HarnessContractCode,
-    ObservationId, ObservationUnit, ObservationValue, ObservedObservation, ScenarioArtifact,
-    ScenarioArtifactId, ScenarioFailure, ScenarioSkip, ScenarioStepKind, ScenarioStepPhase,
+    ArtifactLogicalPath, ArtifactMediaType, CapabilityExecutionDecision, HarnessContractCode, ObservationId,
+    ObservationUnit, ObservationValue, ObservedObservation, ScenarioArtifact, ScenarioArtifactId, ScenarioFailure,
+    ScenarioSkip, ScenarioStepKind, ScenarioStepPhase,
 };
 
 #[test]
 fn scenario_plan_rejects_a_foreign_capability_decision() {
     let metadata = metadata();
     let execution_id = metadata.execution_ids().into_iter().next().unwrap();
-    let foreign_id = ScenarioExecutionId::ordinary(
-        GherkinScenarioId::parse("runtime-foreign-capability-001").unwrap(),
-    );
+    let foreign_id = ScenarioExecutionId::ordinary(GherkinScenarioId::parse("runtime-foreign-capability-001").unwrap());
     let decision = CapabilityExecutionDecision::for_test(foreign_id.clone(), Vec::new());
     let (scope, _) = installed_scope("falling_body");
     let fixture = scope.plan().fixture().clone();
@@ -80,10 +78,7 @@ fn completion_retains_pre_cleanup_evidence_and_then_removes_the_workspace() {
     assert_eq!(records.len(), 1);
     let (draft, recorded_report) = &records[0];
     assert_eq!(recorded_report, &report);
-    assert_eq!(
-        draft.workspace_root.as_deref(),
-        Some(working_root.as_path())
-    );
+    assert_eq!(draft.workspace_root.as_deref(), Some(working_root.as_path()));
     assert_eq!(
         draft.capability_decision.execution_id(),
         &execution_id,
@@ -150,14 +145,8 @@ fn evidence_recording_and_completion_are_closed_after_the_first_attempt() {
         ))
         .unwrap_err();
 
-    assert!(
-        completion_error.contains("more than once"),
-        "{completion_error}"
-    );
-    assert!(
-        recording_error.contains("after completion began"),
-        "{recording_error}"
-    );
+    assert!(completion_error.contains("more than once"), "{completion_error}");
+    assert!(recording_error.contains("after completion began"), "{recording_error}");
     assert_eq!(recorded.borrow().len(), 1);
 }
 

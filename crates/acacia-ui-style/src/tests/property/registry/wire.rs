@@ -14,8 +14,7 @@ fn a_stored_declaration_starts_with_its_property_identifier() {
             .parse_value(value)
             .expect("a pinned value parses");
         let bytes = stored(&declaration);
-        let (read, _payload): (u32, _) =
-            postcard::take_from_bytes(&bytes).expect("the bytes start with an identifier");
+        let (read, _payload): (u32, _) = postcard::take_from_bytes(&bytes).expect("the bytes start with an identifier");
 
         assert_eq!(read, *id, "{name} is stored under its own identifier");
         assert_eq!(

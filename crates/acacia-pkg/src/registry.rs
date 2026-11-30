@@ -106,11 +106,10 @@ impl PackageRegistry {
             if line.is_empty() {
                 continue;
             }
-            let entry: RegistryEntry =
-                serde_json::from_str(line).map_err(|e| PkgError::ManifestParseError {
-                    path: path.clone(),
-                    reason: format!("invalid registry entry: {e}"),
-                })?;
+            let entry: RegistryEntry = serde_json::from_str(line).map_err(|e| PkgError::ManifestParseError {
+                path: path.clone(),
+                reason: format!("invalid registry entry: {e}"),
+            })?;
             if !entry.yanked {
                 entries.push(entry);
             }
@@ -119,11 +118,7 @@ impl PackageRegistry {
     }
 
     /// Resolve a package name + version requirement to the best matching entry.
-    pub fn resolve(
-        &self,
-        name: &str,
-        version_req: &str,
-    ) -> Result<Option<RegistryEntry>, PkgError> {
+    pub fn resolve(&self, name: &str, version_req: &str) -> Result<Option<RegistryEntry>, PkgError> {
         let entries = self.lookup(name)?;
         if entries.is_empty() {
             return Ok(None);
@@ -152,10 +147,7 @@ impl PackageRegistry {
         Ok(best.map(|(_, entry)| entry))
     }
 
-    pub fn preflight_cycles(
-        &self,
-        direct_deps: &HashMap<String, PackageDependency>,
-    ) -> Result<(), PkgError> {
+    pub fn preflight_cycles(&self, direct_deps: &HashMap<String, PackageDependency>) -> Result<(), PkgError> {
         let mut roots: Vec<(&str, &str)> = direct_deps
             .iter()
             .filter_map(|(name, dependency)| match dependency {
@@ -169,9 +161,7 @@ impl PackageRegistry {
         let mut complete = HashSet::new();
         let mut walk = Vec::new();
         for (name, version_req) in roots {
-            if let Some(path) =
-                self.find_registry_cycle(name, version_req, &mut active, &mut complete, &mut walk)?
-            {
+            if let Some(path) = self.find_registry_cycle(name, version_req, &mut active, &mut complete, &mut walk)? {
                 return Err(PkgError::CircularDependency { path });
             }
         }
@@ -205,9 +195,7 @@ impl PackageRegistry {
         dependencies.sort_unstable();
         dependencies.dedup();
         for dependency in dependencies {
-            if let Some(path) =
-                self.find_registry_cycle(&dependency, "*", active, complete, walk)?
-            {
+            if let Some(path) = self.find_registry_cycle(&dependency, "*", active, complete, walk)? {
                 return Ok(Some(path));
             }
         }
@@ -222,11 +210,10 @@ impl PackageRegistry {
     pub fn config(&self) -> Result<RegistryConfig, PkgError> {
         let path = self.local_path.join("config.toml");
         let content = std::fs::read_to_string(&path)?;
-        let config: RegistryConfig =
-            toml::from_str(&content).map_err(|e| PkgError::ManifestParseError {
-                path: path.clone(),
-                reason: e.to_string(),
-            })?;
+        let config: RegistryConfig = toml::from_str(&content).map_err(|e| PkgError::ManifestParseError {
+            path: path.clone(),
+            reason: e.to_string(),
+        })?;
         if config.registry.api_version != REGISTRY_API_V1 {
             return Err(PkgError::ManifestParseError {
                 path,

@@ -116,11 +116,7 @@ impl SpectrumInspection {
 #[cfg(feature = "analysis")]
 impl From<&acacia_audio_analysis::SpectrumSnapshot> for SpectrumInspection {
     fn from(snapshot: &acacia_audio_analysis::SpectrumSnapshot) -> Self {
-        let bins = snapshot
-            .magnitudes
-            .len()
-            .div_ceil(MAX_SPECTRUM_BANDS)
-            .max(1);
+        let bins = snapshot.magnitudes.len().div_ceil(MAX_SPECTRUM_BANDS).max(1);
         Self {
             bands: snapshot
                 .magnitudes
@@ -136,11 +132,7 @@ impl From<&acacia_audio_analysis::SpectrumSnapshot> for SpectrumInspection {
             bins_per_band: bins as u32,
             sample_rate: snapshot.sample_rate,
             window_size: snapshot.window_size as u32,
-            rms: if snapshot.rms.is_finite() {
-                snapshot.rms
-            } else {
-                0.0
-            },
+            rms: if snapshot.rms.is_finite() { snapshot.rms } else { 0.0 },
             dsp_sample: snapshot.dsp_sample,
             sequence: snapshot.sequence,
         }
@@ -185,11 +177,7 @@ pub(super) fn capture(
 ) -> Option<MixInspection> {
     let contributions = audio.voice_contributions();
     let analysis = bus_analysis(mixer);
-    let hdr: Vec<_> = mixer
-        .buses()
-        .iter()
-        .filter_map(|info| mixer.bus_hdr(info.id))
-        .collect();
+    let hdr: Vec<_> = mixer.buses().iter().filter_map(|info| mixer.bus_hdr(info.id)).collect();
     let sounding = contributions
         .iter()
         .any(|(_, _, contribution)| *contribution != VoiceContribution::default());
@@ -215,12 +203,7 @@ fn voice_paths(audio: &AudioState, voice: VoiceId) -> Vec<VoicePathInspection> {
     let paths = audio.voice_paths(voice).0;
     (0u8..)
         .zip(paths)
-        .filter_map(|(listener, path)| {
-            Some(VoicePathInspection {
-                listener,
-                path: path?,
-            })
-        })
+        .filter_map(|(listener, path)| Some(VoicePathInspection { listener, path: path? }))
         .collect()
 }
 

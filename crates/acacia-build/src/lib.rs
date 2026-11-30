@@ -8,16 +8,14 @@ mod package_shaders;
 pub mod platform;
 
 pub use build::{
-    BuildContext, BuildOptions, ImportRole, OwnedHostSelection, SizeReportOptions, cmd_build,
-    cmd_build_with_options,
+    BuildContext, BuildOptions, ImportRole, OwnedHostSelection, SizeReportOptions, cmd_build, cmd_build_with_options,
 };
 pub use dlc::{ValidationError, validate_dlc};
 pub use env_overrides::EnvOverrides;
 pub use error::BuildError;
 pub use platform::{
-    BuildProfile, ManagedHostMode, ManagedRuntimeRequest, PlatformError, ResolvedBuildTarget,
-    TargetPlatform, resolve_managed_host_mode, resolve_requested_runtime,
-    validate_managed_mode_override,
+    BuildProfile, ManagedHostMode, ManagedRuntimeRequest, PlatformError, ResolvedBuildTarget, TargetPlatform,
+    resolve_managed_host_mode, resolve_requested_runtime, validate_managed_mode_override,
 };
 
 #[cfg(test)]

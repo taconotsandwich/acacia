@@ -147,8 +147,7 @@ impl RecordedMidiSampler {
         )?;
         sampler.cursor = cursor;
         self.decoder.restore(&mut sampler.decoder)?;
-        self.queue
-            .restore(&mut sampler.queue, self.options, schedule, memory)?;
+        self.queue.restore(&mut sampler.queue, self.options, schedule, memory)?;
         if (self.file_ended || self.keyed_off) && sampler.queue.pending != 0 {
             return Err(invalid("ended sampler retains live MIDI input"));
         }

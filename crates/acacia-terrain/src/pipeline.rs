@@ -28,12 +28,11 @@
 use std::collections::BTreeSet;
 
 use acacia_gpu::api::{
-    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendState,
-    BufferBindingType, ColorTargetState, ColorWrites, CompareFunction, DepthBiasState,
-    DepthStencilState, FragmentState, MultisampleState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, PrimitiveState, PrimitiveTopology, RenderPipeline,
-    RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, ShaderStages, StencilState,
-    TextureFormat, VertexState,
+    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendState, BufferBindingType,
+    ColorTargetState, ColorWrites, CompareFunction, DepthBiasState, DepthStencilState, FragmentState, MultisampleState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, PrimitiveState, PrimitiveTopology, RenderPipeline,
+    RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, ShaderStages, StencilState, TextureFormat,
+    VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
@@ -229,10 +228,7 @@ impl Default for LayerParamsUniform {
 // Shader compilation
 // ---------------------------------------------------------------------------
 
-pub fn compile_gbuffer_shader(
-    gpu: &GpuDevice,
-    shaders: &ShaderLibrary,
-) -> Result<ShaderModule, ShaderError> {
+pub fn compile_gbuffer_shader(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<ShaderModule, ShaderError> {
     let package = shaders
         .package(&VariantKey::new("terrain_gbuffer", BTreeSet::new()))?
         .clone();
@@ -242,10 +238,7 @@ pub fn compile_gbuffer_shader(
     })?)
 }
 
-pub fn compile_shadow_shader(
-    gpu: &GpuDevice,
-    shaders: &ShaderLibrary,
-) -> Result<ShaderModule, ShaderError> {
+pub fn compile_shadow_shader(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<ShaderModule, ShaderError> {
     let package = shaders
         .package(&VariantKey::new("terrain_shadow", BTreeSet::new()))?
         .clone();
@@ -255,10 +248,7 @@ pub fn compile_shadow_shader(
     })?)
 }
 
-pub fn compile_debug_shader(
-    gpu: &GpuDevice,
-    shaders: &ShaderLibrary,
-) -> Result<ShaderModule, ShaderError> {
+pub fn compile_debug_shader(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<ShaderModule, ShaderError> {
     let package = shaders
         .package(&VariantKey::new("terrain_debug", BTreeSet::new()))?
         .clone();

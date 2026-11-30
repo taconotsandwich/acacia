@@ -56,9 +56,7 @@ fn shaded(surface: &Surface, normal: DVec3, view: DVec3, light: DVec3) -> DVec3 
     let half = (view + light).normalize();
     let f0 = DVec3::splat(0.04).lerp(surface.base, surface.metallic);
     let fresnel = f0 + (DVec3::ONE - f0) * (1.0 - view.dot(half)).clamp(0.0, 1.0).powi(5);
-    let specular = fresnel
-        * ggx(normal.dot(half).max(0.0), roughness * roughness)
-        * smith(n_dot_v, n_dot_l, roughness)
+    let specular = fresnel * ggx(normal.dot(half).max(0.0), roughness * roughness) * smith(n_dot_v, n_dot_l, roughness)
         / (4.0 * n_dot_v * n_dot_l);
     let diffuse = (DVec3::ONE - fresnel) * (1.0 - surface.metallic) * surface.base / PI;
     (diffuse + specular) * n_dot_l
@@ -84,9 +82,7 @@ pub(super) fn reflected(source: &Source, surface: &Surface, normal: DVec3, view:
         let sin = (1.0 - cos * cos).max(0.0).sqrt();
         for j in 0..SAMPLES {
             let around = 2.0 * PI * (j as f64 + 0.5) / n;
-            let light = axis_x * (sin * around.cos())
-                + axis_y * (sin * around.sin())
-                + source.direction * cos;
+            let light = axis_x * (sin * around.cos()) + axis_y * (sin * around.sin()) + source.direction * cos;
             sum += shaded(surface, normal, view, light);
         }
     }

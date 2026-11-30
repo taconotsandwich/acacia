@@ -46,9 +46,7 @@ use crate::effect::{ParticleEffect, SubEmitterDesc, SubEmitterEventDesc};
 use crate::emitter::StepScratch;
 use crate::events::kit::ParticleEvents;
 use crate::random::{ParticleRandom, channel, hash_u32, particle_seed};
-use crate::simulate::{
-    OpContext, finite, initial_values, integrate, kill_expired_in, run_ops, sanitize_dt,
-};
+use crate::simulate::{OpContext, finite, initial_values, integrate, kill_expired_in, run_ops, sanitize_dt};
 use crate::space::{EmitterTransform, SimFrame, SimVec};
 
 /// How many levels of sub-emitter a released child may itself release.
@@ -358,8 +356,7 @@ pub(crate) fn release<V: SimVec, E: ParticleEvents>(
             }
             let mut init = initial_values::<V>(child, random, 0.0, eval);
             init.position = transform.point_to_world(position);
-            init.velocity = transform.vector_to_world(direction) * finite(speed)
-                + point.velocity * finite(inherit);
+            init.velocity = transform.vector_to_world(direction) * finite(speed) + point.velocity * finite(inherit);
             if state.particles.push_particle(init).is_none() {
                 return;
             }
@@ -374,11 +371,7 @@ pub(crate) fn release<V: SimVec, E: ParticleEvents>(
 /// has usually already died), so per-step `InheritVelocity` inherits nothing.
 /// Collision and death events are not captured for children: they would
 /// only feed further releases, and the chain stops here.
-pub(crate) fn advance<V: SimVec, E: ParticleEvents>(
-    state: &mut SubEmitterState<V>,
-    child: &CompiledEffect,
-    dt: f32,
-) {
+pub(crate) fn advance<V: SimVec, E: ParticleEvents>(state: &mut SubEmitterState<V>, child: &CompiledEffect, dt: f32) {
     let dt = sanitize_dt(dt);
     if dt <= 0.0 {
         return;

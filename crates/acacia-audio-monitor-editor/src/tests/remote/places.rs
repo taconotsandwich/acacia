@@ -4,9 +4,8 @@
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioEventDefinition, AudioEventInspection, AudioInspection, AudioLiveEdit, BusId,
-    DspEffectKind, DspValue, EffectHandle, EffectTarget, Fade, HdrConfig, ParameterKind, SendTap,
-    VoiceId,
+    AudioEventDefinition, AudioEventInspection, AudioInspection, AudioLiveEdit, BusId, DspEffectKind, DspValue,
+    EffectHandle, EffectTarget, Fade, HdrConfig, ParameterKind, SendTap, VoiceId,
 };
 use acacia_audio_mixer::config::db_to_linear;
 
@@ -54,12 +53,7 @@ fn an_edit_with_a_home_is_named_by_what_outlives_the_run() {
         .iter()
         .position(|parameter| parameter.descriptor.name == "gain_db")
         .unwrap();
-    let group = mix
-        .vcas
-        .iter()
-        .find(|held| held.name == "Group")
-        .unwrap()
-        .id;
+    let group = mix.vcas.iter().find(|held| held.name == "Group").unwrap().id;
     let window = HdrConfig {
         threshold_db: -20.0,
         ratio: 2.0,
@@ -69,8 +63,7 @@ fn an_edit_with_a_home_is_named_by_what_outlives_the_run() {
     };
     let asset = |instance: &AudioEventInspection| Ok(format!("id-of-{}", instance.name));
     let window_edit =
-        mix_edit(serde_json::json!({ "operation": "bus_hdr", "bus": music.id, "config": window }))
-            .unwrap();
+        mix_edit(serde_json::json!({ "operation": "bus_hdr", "bus": music.id, "config": window })).unwrap();
     let output_edit: AudioLiveEdit = serde_json::from_value(serde_json::json!({
         "operation": "output",
         "edit": { "operation": "secondary_volume", "name": "Monitor", "volume_db": -4.5 },
@@ -188,10 +181,7 @@ fn an_edit_with_a_home_is_named_by_what_outlives_the_run() {
         ),
     ];
     for (edit, target, value) in table {
-        assert_eq!(
-            map_edit(&edit, &mix, &asset),
-            Mapped::Persistent { target, value }
-        );
+        assert_eq!(map_edit(&edit, &mix, &asset), Mapped::Persistent { target, value });
     }
 }
 
@@ -230,10 +220,7 @@ fn a_handle_of_the_run_stays_on_the_game_and_says_why() {
         AudioLiveEdit::MasterVolume { volume: 0.5 },
     ];
     for edit in &edits {
-        assert!(matches!(
-            map_edit(edit, &mix, &no_asset),
-            Mapped::Transient(_)
-        ));
+        assert!(matches!(map_edit(edit, &mix, &no_asset), Mapped::Transient(_)));
     }
     let no_home = AudioLiveEdit::EventParameter {
         event,
@@ -275,10 +262,7 @@ fn how_a_change_stands_is_read_from_the_file() {
         standing(&MIXER.replace("Music", "Renamed")),
         Standing::Blocked(_)
     ));
-    assert!(matches!(
-        row.standing(Err("gone".to_owned())),
-        Standing::Blocked(_)
-    ));
+    assert!(matches!(row.standing(Err("gone".to_owned())), Standing::Blocked(_)));
 }
 
 #[test]
@@ -293,10 +277,7 @@ fn playing_a_place_again_moves_its_row_and_answers_a_conflict() {
     assert_eq!(rows[0].runtime, 2);
 
     let theirs = with_volume("-9.0");
-    assert!(matches!(
-        rows[0].standing(Ok(&theirs)),
-        Standing::Conflict { .. }
-    ));
+    assert!(matches!(rows[0].standing(Ok(&theirs)), Standing::Conflict { .. }));
     keep(&mut rows, music_volume(), number(-7.5), 2, Ok(&theirs));
     assert_eq!(rows[0].base, Some(number(-9.0)));
     assert_eq!(rows[0].standing(Ok(&theirs)), Standing::Pending);
@@ -309,9 +290,7 @@ fn playing_a_place_again_moves_its_row_and_answers_a_conflict() {
 
 #[test]
 fn each_place_reads_and_writes_through_the_plans() {
-    let mix = format!(
-        "{MIXER}\n[[secondary_outputs]]\nname = \"Monitor\"\nbus = \"Music\"\nvolume_db = -4.0\n"
-    );
+    let mix = format!("{MIXER}\n[[secondary_outputs]]\nname = \"Monitor\"\nbus = \"Music\"\nvolume_db = -4.0\n");
     let effect = RemoteTarget::EffectParameter {
         bus: "Music".to_owned(),
         chain: vec![DspEffectKind::Gain],
@@ -347,11 +326,7 @@ fn each_place_reads_and_writes_through_the_plans() {
     ];
     for (target, held, edits) in table {
         assert_eq!(authored(&target, &mix).unwrap(), held, "{target:?}");
-        assert_eq!(
-            plan_mixer(&target, &number(-6.5), &mix).unwrap(),
-            edits,
-            "{target:?}"
-        );
+        assert_eq!(plan_mixer(&target, &number(-6.5), &mix).unwrap(), edits, "{target:?}");
     }
 
     let send = |tap| RemoteTarget::Send {
@@ -359,10 +334,7 @@ fn each_place_reads_and_writes_through_the_plans() {
         target: "Return".to_owned(),
         tap,
     };
-    assert_eq!(
-        authored(&send(SendTap::PostFader), &mix).unwrap(),
-        Some(number(0.5))
-    );
+    assert_eq!(authored(&send(SendTap::PostFader), &mix).unwrap(), Some(number(0.5)));
     assert!(
         plan_mixer(&send(SendTap::PostFader), &number(0.25), &mix)
             .unwrap()
@@ -387,10 +359,7 @@ fn each_place_reads_and_writes_through_the_plans() {
     let on_music = RemoteTarget::BusWindow {
         bus: "Music".to_owned(),
     };
-    assert_eq!(
-        authored(&on_music, &mix).unwrap(),
-        Some(RemoteValue::Window(None))
-    );
+    assert_eq!(authored(&on_music, &mix).unwrap(), Some(RemoteValue::Window(None)));
     assert_eq!(
         plan_mixer(&on_music, &RemoteValue::Window(Some(window)), &mix).unwrap(),
         plan_set_window(&mix, "Music", &window).unwrap()

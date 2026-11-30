@@ -1,15 +1,13 @@
 use acacia_ecs::Resource;
 
 use crate::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry as DeviceBindGroupEntry, BindGroupLayout,
-    BindGroupLayoutDescriptor, BindingResource, BufferBinding,
+    BindGroup, BindGroupDescriptor, BindGroupEntry as DeviceBindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
+    BindingResource, BufferBinding,
 };
 use crate::buffer_store::BufferStore;
 use crate::device::GpuDevice;
 use crate::error::GpuError;
-use crate::handle::{
-    BindGroupHandle, BindGroupLayoutHandle, BufferHandle, SamplerHandle, TextureHandle,
-};
+use crate::handle::{BindGroupHandle, BindGroupLayoutHandle, BufferHandle, SamplerHandle, TextureHandle};
 use crate::sampler_cache::SamplerCache;
 use crate::slot_map::SlotMap;
 use crate::texture_store::TextureStore;
@@ -35,11 +33,7 @@ impl BindGroupStore {
         }
     }
 
-    pub fn create_layout(
-        &mut self,
-        gpu: &GpuDevice,
-        desc: &BindGroupLayoutDescriptor<'_>,
-    ) -> BindGroupLayoutHandle {
+    pub fn create_layout(&mut self, gpu: &GpuDevice, desc: &BindGroupLayoutDescriptor<'_>) -> BindGroupLayoutHandle {
         let layout = gpu
             .create_bind_group_layout(desc)
             .expect("validated Acacia bind-group layout");
@@ -100,10 +94,9 @@ impl BindGroupStore {
                             size: None,
                         }),
                     ),
-                    BindGroupEntry::TextureView { binding, handle } => (
-                        *binding,
-                        BindingResource::TextureView(textures.view(*handle)?),
-                    ),
+                    BindGroupEntry::TextureView { binding, handle } => {
+                        (*binding, BindingResource::TextureView(textures.view(*handle)?))
+                    }
                     BindGroupEntry::Sampler { binding, handle } => {
                         (*binding, BindingResource::Sampler(samplers.get(*handle)?))
                     }

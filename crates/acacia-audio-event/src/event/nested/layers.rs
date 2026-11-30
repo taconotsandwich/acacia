@@ -43,10 +43,11 @@ impl AudioEvents {
         let mut loaded = [const { None }; MAX_GROUP_VOICES];
         for (slot, handle) in loaded.iter_mut().zip(&*pending) {
             if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
-                return Err(AudioError::InvalidEvent(handle.error().map_or_else(
-                    || "layer event is missing".into(),
-                    |error| error.to_string(),
-                )));
+                return Err(AudioError::InvalidEvent(
+                    handle
+                        .error()
+                        .map_or_else(|| "layer event is missing".into(), |error| error.to_string()),
+                ));
             }
             let Some(definition) = handle.get() else {
                 return Ok(None);
@@ -73,14 +74,7 @@ impl AudioEvents {
                 continue;
             };
             let definition = definitions.next().expect("every layer event is loaded");
-            let child = self.start_child_at(
-                id,
-                instance,
-                definition,
-                event,
-                &BTreeMap::new(),
-                Some(start.clone()),
-            )?;
+            let child = self.start_child_at(id, instance, definition, event, &BTreeMap::new(), Some(start.clone()))?;
             instance
                 .nested
                 .children
@@ -100,26 +94,18 @@ impl AudioEvents {
         for child in &instance.nested.children.layers {
             let layer = &layers[child.layer];
             let control = controls.layers[child.layer];
-            let volume = (f64::from(controls.volume * control.gain) * f64::from(layer.volume))
-                .min(f64::from(f32::MAX));
-            let playback_rate = (controls.playback_rate * control.rate * layer.playback_rate)
-                .clamp(1.0 / 16.0, 4.0);
+            let volume = (f64::from(controls.volume * control.gain) * f64::from(layer.volume)).min(f64::from(f32::MAX));
+            let playback_rate = (controls.playback_rate * control.rate * layer.playback_rate).clamp(1.0 / 16.0, 4.0);
             self.project_onto(instance, child.id, volume as f32, playback_rate);
         }
     }
 
     /// Stop the children of an event that keeps its own timeline.
-    pub(in crate::event) fn stop_independent_children(
-        &mut self,
-        instance: &EventInstance,
-    ) -> Result<(), AudioError> {
+    pub(in crate::event) fn stop_independent_children(&mut self, instance: &EventInstance) -> Result<(), AudioError> {
         let children = &instance.nested.children;
         let layers = children.layers.iter().map(|child| child.id);
         for child in layers.chain(children.current) {
-            if !matches!(
-                self.state(child),
-                EventState::Stopped | EventState::Stopping
-            ) {
+            if !matches!(self.state(child), EventState::Stopped | EventState::Stopping) {
                 self.stop(child, instance.stop_fade)?;
             }
         }
@@ -146,12 +132,7 @@ impl AudioEvents {
     }
 
     /// Whether the child ended, in which case it is gone now.
-    fn reap_independent(
-        &mut self,
-        id: AudioEventId,
-        error: &mut Option<String>,
-        sustaining: &mut bool,
-    ) -> bool {
+    fn reap_independent(&mut self, id: AudioEventId, error: &mut Option<String>, sustaining: &mut bool) -> bool {
         let Some(child) = self.instances.get(&id) else {
             return true;
         };

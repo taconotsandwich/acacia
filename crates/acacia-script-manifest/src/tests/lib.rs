@@ -3,8 +3,7 @@
 //! two-way.
 
 use super::{
-    DataJson, FieldContainer, FieldJson, FieldKind, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson,
-    ScriptManifestJson,
+    DataJson, FieldContainer, FieldJson, FieldKind, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson, ScriptManifestJson,
 };
 
 /// The canonical text is what two builds compare, so its object keys are sorted
@@ -27,9 +26,7 @@ fn canonical_text_sorts_object_keys() {
         }],
     };
 
-    let text = document
-        .to_canonical_json()
-        .expect("canonical text renders");
+    let text = document.to_canonical_json().expect("canonical text renders");
     let keys = ["abi_revision", "data", "schema", "scripts"];
     let positions = keys.map(|key| {
         text.find(&format!("\"{key}\""))
@@ -41,9 +38,7 @@ fn canonical_text_sorts_object_keys() {
     );
     assert_eq!(
         text,
-        document
-            .to_canonical_json()
-            .expect("canonical text renders"),
+        document.to_canonical_json().expect("canonical text renders"),
         "rendering is a pure function of the document"
     );
 }
@@ -62,11 +57,8 @@ fn canonical_text_parses_back_to_the_same_document() {
         data: Vec::new(),
     };
 
-    let text = document
-        .to_canonical_json()
-        .expect("canonical text renders");
-    let parsed: ScriptManifestJson =
-        serde_json::from_str(&text).expect("the canonical text parses back");
+    let text = document.to_canonical_json().expect("canonical text renders");
+    let parsed: ScriptManifestJson = serde_json::from_str(&text).expect("the canonical text parses back");
     assert_eq!(parsed, document);
 }
 
@@ -98,11 +90,7 @@ fn a_field_container_renders_only_when_it_is_a_collection() {
     assert!(text.contains(r#""container":"dictionary""#), "{text}");
     assert_eq!(text.matches("container").count(), 1, "{text}");
 
-    for container in [
-        FieldContainer::List,
-        FieldContainer::Set,
-        FieldContainer::Dictionary,
-    ] {
+    for container in [FieldContainer::List, FieldContainer::Set, FieldContainer::Dictionary] {
         script.fields[0].container = container;
         let text = serde_json::to_string(&script).expect("script renders");
         let parsed: ScriptJson = serde_json::from_str(&text).expect("script parses back");

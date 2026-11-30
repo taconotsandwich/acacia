@@ -10,9 +10,7 @@
 //! call equivalence at the trait level lets the fallback path be verified on
 //! every CI host -- including those without a usable GPU adapter.
 
-use acacia_render3d::{
-    INDIRECT_ARGS_STRIDE, IndirectDispatcher, dispatch_indirect_draws, should_use_multi_draw,
-};
+use acacia_render3d::{INDIRECT_ARGS_STRIDE, IndirectDispatcher, dispatch_indirect_draws, should_use_multi_draw};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Call {

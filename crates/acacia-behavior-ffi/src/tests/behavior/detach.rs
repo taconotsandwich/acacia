@@ -3,8 +3,7 @@ use acacia_ecs::World;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::managed_dispatch::ManagedDispatchState;
 use acacia_scripting_core::script_packet::{
-    PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,
-    ScriptStorageEpoch,
+    PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView, ScriptStorageEpoch,
 };
 use acacia_scripting_core::{FfiScriptTypeId, ManagedScriptStore, StatusCode};
 
@@ -42,11 +41,7 @@ fn detach_removes_only_runtimes_owned_by_the_live_attachment() {
         .expect("unrelated behavior owner survives detach");
     assert!(runtimes.get(removed).is_none());
     assert!(runtimes.get(survivor).is_some());
-    assert!(
-        !world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, script_type_id)
-    );
+    assert!(!world.resource::<ManagedScriptStore>().contains(entity, script_type_id));
 }
 
 unsafe extern "C" fn accept_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {

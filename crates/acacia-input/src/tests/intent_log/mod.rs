@@ -87,12 +87,7 @@ mod ring_buffer {
     fn iter_after_overflow_newest_to_oldest() {
         let mut ring = IntentRing::new(3);
         for frame in 1u64..=5 {
-            ring.push(make_intent(
-                1,
-                ActionPhase::Started,
-                frame as f64 * 0.1,
-                frame,
-            ));
+            ring.push(make_intent(1, ActionPhase::Started, frame as f64 * 0.1, frame));
         }
         let frames: Vec<u64> = ring.iter().map(|e| e.frame).collect();
         assert_eq!(frames, vec![5, 4, 3]);
@@ -228,10 +223,7 @@ mod intent_log {
         log.push(make_intent(2, ActionPhase::Performed, 1.5, 1));
         log.push(make_intent(2, ActionPhase::Performed, 2.0, 2));
         let duration = log.phase_duration(ActionId(2), 3.0);
-        assert!(
-            (duration - 1.5).abs() < 1e-6,
-            "expected 1.5, got {duration}"
-        );
+        assert!((duration - 1.5).abs() < 1e-6, "expected 1.5, got {duration}");
     }
 
     #[test]

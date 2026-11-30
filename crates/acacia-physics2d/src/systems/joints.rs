@@ -32,9 +32,7 @@ pub fn joint_sync_2d(
     }
 
     routing.body_world.clear();
-    routing
-        .body_world
-        .extend(bodies.iter().map(|(e, rb)| (e, rb.world)));
+    routing.body_world.extend(bodies.iter().map(|(e, rb)| (e, rb.world)));
 
     for (entity, joint) in joints.iter() {
         if joint.broken {
@@ -83,9 +81,7 @@ pub fn joint_break_check_2d(
     let inv_dt = 1.0 / dt;
 
     routing.body_world.clear();
-    routing
-        .body_world
-        .extend(bodies.iter().map(|(e, rb)| (e, rb.world)));
+    routing.body_world.extend(bodies.iter().map(|(e, rb)| (e, rb.world)));
 
     for (entity, joint) in joints.iter_mut() {
         if joint.broken {
@@ -105,8 +101,8 @@ pub fn joint_break_check_2d(
             continue;
         };
 
-        let exceeded = joint.break_force.is_some_and(|bf| force_mag > bf)
-            || joint.break_torque.is_some_and(|bt| torque_mag > bt);
+        let exceeded =
+            joint.break_force.is_some_and(|bf| force_mag > bf) || joint.break_torque.is_some_and(|bt| torque_mag > bt);
 
         if exceeded {
             w.remove_joint(entity);

@@ -11,9 +11,7 @@ static NEXT_NETWORK_ENTITY_REGISTRY_INSTANCE: AtomicU64 = AtomicU64::new(1);
 
 fn take_network_entity_registry_instance() -> u64 {
     NEXT_NETWORK_ENTITY_REGISTRY_INSTANCE
-        .try_update(Ordering::Relaxed, Ordering::Relaxed, |next| {
-            next.checked_add(1)
-        })
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |next| next.checked_add(1))
         .unwrap_or(0)
 }
 
@@ -68,9 +66,7 @@ impl NetworkEntityRegistry {
         let removed = self
             .domains_by_local
             .iter()
-            .filter_map(|(entity, domains)| {
-                (domains & domain_bit != 0 && !desired.contains(entity)).then_some(*entity)
-            })
+            .filter_map(|(entity, domains)| (domains & domain_bit != 0 && !desired.contains(entity)).then_some(*entity))
             .collect::<Vec<_>>();
         let mut added = desired
             .into_iter()
@@ -125,10 +121,7 @@ impl NetworkEntityRegistry {
                 *domains |= domain_bit;
                 continue;
             }
-            let id = self
-                .allocator
-                .allocate()
-                .expect("identity capacity was preflighted");
+            let id = self.allocator.allocate().expect("identity capacity was preflighted");
             self.by_local.insert(entity, id);
             self.by_network.insert(id, entity);
             self.domains_by_local.insert(entity, domain_bit);

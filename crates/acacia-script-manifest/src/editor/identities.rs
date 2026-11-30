@@ -1,8 +1,8 @@
 use std::{borrow::Cow, collections::BTreeMap};
 
 use super::{
-    ComponentEditorDeclaration, DeclarationError, FieldDrawerDeclaration,
-    ManagedEditorDeclarations, ShortcutChord, ShortcutDeclaration, levels::LevelledDeclaration,
+    ComponentEditorDeclaration, DeclarationError, FieldDrawerDeclaration, ManagedEditorDeclarations, ShortcutChord,
+    ShortcutDeclaration, levels::LevelledDeclaration,
 };
 
 /// Reject a name two documents declare. With `levelled`, component editor and
@@ -33,15 +33,11 @@ pub(super) fn validate_declaration_identities<'a>(
 
 /// The targets a producer may declare one component editor or field drawer
 /// for, which composition then chooses between by level.
-fn levelled_identities(
-    declarations: &ManagedEditorDeclarations,
-) -> impl Iterator<Item = (&'static str, Cow<'_, str>)> {
-    let editors = declarations.component_editors.iter().map(|entry| {
-        (
-            ComponentEditorDeclaration::KIND,
-            Cow::Borrowed(entry.target()),
-        )
-    });
+fn levelled_identities(declarations: &ManagedEditorDeclarations) -> impl Iterator<Item = (&'static str, Cow<'_, str>)> {
+    let editors = declarations
+        .component_editors
+        .iter()
+        .map(|entry| (ComponentEditorDeclaration::KIND, Cow::Borrowed(entry.target())));
     let drawers = declarations
         .field_drawers
         .iter()
@@ -63,12 +59,7 @@ fn declaration_identities(
                 .iter()
                 .map(|entry| ("agentic tool", entry.name.as_str())),
         )
-        .chain(
-            declarations
-                .commands
-                .iter()
-                .map(|entry| ("command", entry.id.as_str())),
-        )
+        .chain(declarations.commands.iter().map(|entry| ("command", entry.id.as_str())))
         .chain(
             declarations
                 .menu_items
@@ -124,12 +115,12 @@ fn declaration_identities(
                 .iter()
                 .map(|entry| ("build processor", Cow::Borrowed(entry.type_name.as_str()))),
         )
-        .chain(declarations.asset_postprocessors.iter().map(|entry| {
-            (
-                "asset postprocessor",
-                Cow::Borrowed(entry.type_name.as_str()),
-            )
-        }))
+        .chain(
+            declarations
+                .asset_postprocessors
+                .iter()
+                .map(|entry| ("asset postprocessor", Cow::Borrowed(entry.type_name.as_str()))),
+        )
         .chain(
             declarations
                 .settings_pages

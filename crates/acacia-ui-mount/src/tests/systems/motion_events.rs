@@ -18,11 +18,7 @@ fn a_listening_element_hears_its_transition_begin_after_the_delay_and_end() {
         frame(&mut world, 0.6),
         [(boxed, UiEventId::Transition, UiEventPhase::End, opacity())]
     );
-    assert_eq!(
-        frame(&mut world, 1.0),
-        [],
-        "an ended movement says nothing more"
-    );
+    assert_eq!(frame(&mut world, 1.0), [], "an ended movement says nothing more");
 }
 
 #[test]
@@ -59,8 +55,7 @@ fn a_listening_ancestor_hears_the_movement_of_an_element_below_it() {
 
 #[test]
 fn an_element_that_ends_the_way_up_keeps_its_movement_from_the_ancestor() {
-    let (mut world, entity, [_, boxed, _]) =
-        moving(r#"data-on="transition""#, r#"data-on-stop="transition""#);
+    let (mut world, entity, [_, boxed, _]) = moving(r#"data-on="transition""#, r#"data-on-stop="transition""#);
     state(&mut world, entity).write_class_at(boxed, "dim", true);
 
     for _ in 0..8 {
@@ -80,12 +75,7 @@ fn a_movement_replaced_part_way_is_cancelled_and_the_new_one_begins() {
     mounted.write_class_at(boxed, "faint", true);
     assert_eq!(
         frame(&mut world, 0.1),
-        [(
-            boxed,
-            UiEventId::Transition,
-            UiEventPhase::Cancel,
-            opacity()
-        )]
+        [(boxed, UiEventId::Transition, UiEventPhase::Cancel, opacity())]
     );
     assert_eq!(
         frame(&mut world, 0.6),
@@ -164,11 +154,7 @@ fn an_animation_whose_every_property_is_immediate_says_nothing() {
     hold_opacity(&mut world, entity, spin, 0.8);
     assert_eq!(frame(&mut world, 0.6), [], "its start is not reported");
     state(&mut world, entity).write_class_at(spin, "on", false);
-    assert_eq!(
-        frame(&mut world, 0.1),
-        [],
-        "nor is stopping it a cancellation"
-    );
+    assert_eq!(frame(&mut world, 0.1), [], "nor is stopping it a cancellation");
 }
 
 #[test]
@@ -194,6 +180,4 @@ fn an_animation_held_past_its_delay_starts_on_the_frame_it_is_let_go() {
     );
 }
 
-use crate::test_support::systems::motion_events::{
-    fade, frame, hold_opacity, moving, opacity, state,
-};
+use crate::test_support::systems::motion_events::{fade, frame, hold_opacity, moving, opacity, state};

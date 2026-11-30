@@ -46,8 +46,7 @@ impl PhysicsWorld3D {
 
         config: &PhysicsConfig3D,
     ) {
-        self.backend
-            .sync_entity(entity, rb, global, collider, props, config);
+        self.backend.sync_entity(entity, rb, global, collider, props, config);
     }
 
     /// Rebuild the collider owned by `entity` after a shape or property change.
@@ -75,13 +74,8 @@ impl PhysicsWorld3D {
 
         local_position: Option<Vec3>,
     ) {
-        self.backend.sync_child_collider(
-            child_entity,
-            parent_entity,
-            collider,
-            props,
-            local_position,
-        );
+        self.backend
+            .sync_child_collider(child_entity, parent_entity, collider, props, local_position);
     }
 
     /// Remove a body and its attached colliders.
@@ -209,13 +203,7 @@ impl PhysicsWorld3D {
 
     /// Build and insert the backend joint connecting two bodies for a joint
     /// entity. No-op when either body is not yet present.
-    pub fn sync_joint(
-        &mut self,
-        joint_entity: Entity,
-        body_a: Entity,
-        body_b: Entity,
-        joint: &Joint3D,
-    ) {
+    pub fn sync_joint(&mut self, joint_entity: Entity, body_a: Entity, body_b: Entity, joint: &Joint3D) {
         self.backend.sync_joint(joint_entity, body_a, body_b, joint);
     }
 
@@ -258,15 +246,8 @@ impl PhysicsWorld3D {
     }
 
     /// Cast a ray and return the first hit.
-    pub fn raycast(
-        &self,
-        origin: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        layer_mask: u32,
-    ) -> Option<PhysicsHit3D> {
-        self.backend
-            .raycast(origin, direction, max_distance, layer_mask)
+    pub fn raycast(&self, origin: Vec3, direction: Vec3, max_distance: f32, layer_mask: u32) -> Option<PhysicsHit3D> {
+        self.backend.raycast(origin, direction, max_distance, layer_mask)
     }
 
     /// Cast a ray with a full query filter and return the first hit.
@@ -277,20 +258,12 @@ impl PhysicsWorld3D {
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
-        self.backend
-            .raycast_query(origin, direction, max_distance, query)
+        self.backend.raycast_query(origin, direction, max_distance, query)
     }
 
     /// Cast a ray and return all hits, sorted by distance.
-    pub fn raycast_all(
-        &self,
-        origin: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        layer_mask: u32,
-    ) -> Vec<PhysicsHit3D> {
-        self.backend
-            .raycast_all(origin, direction, max_distance, layer_mask)
+    pub fn raycast_all(&self, origin: Vec3, direction: Vec3, max_distance: f32, layer_mask: u32) -> Vec<PhysicsHit3D> {
+        self.backend.raycast_all(origin, direction, max_distance, layer_mask)
     }
 
     /// Cast a ray with a full query filter and return all hits, sorted by
@@ -302,8 +275,7 @@ impl PhysicsWorld3D {
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsHit3D> {
-        self.backend
-            .raycast_all_query(origin, direction, max_distance, query)
+        self.backend.raycast_all_query(origin, direction, max_distance, query)
     }
 
     /// Cast a shape and return the first hit.
@@ -355,25 +327,13 @@ impl PhysicsWorld3D {
     }
 
     /// Find all colliders overlapping a sphere, with a full query filter.
-    pub fn overlap_sphere_query(
-        &self,
-        center: Vec3,
-        radius: f32,
-        query: PhysicsQueryFilter3D,
-    ) -> Vec<OverlapHit3D> {
+    pub fn overlap_sphere_query(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
         self.backend.overlap_sphere_query(center, radius, query)
     }
 
     /// Find all colliders overlapping a box.
-    pub fn overlap_box(
-        &self,
-        center: Vec3,
-        half_extents: Vec3,
-        rotation: Quat,
-        layer_mask: u32,
-    ) -> Vec<OverlapHit3D> {
-        self.backend
-            .overlap_box(center, half_extents, rotation, layer_mask)
+    pub fn overlap_box(&self, center: Vec3, half_extents: Vec3, rotation: Quat, layer_mask: u32) -> Vec<OverlapHit3D> {
+        self.backend.overlap_box(center, half_extents, rotation, layer_mask)
     }
 
     /// Find all colliders overlapping a box, with a full query filter.
@@ -384,8 +344,7 @@ impl PhysicsWorld3D {
         rotation: Quat,
         query: PhysicsQueryFilter3D,
     ) -> Vec<OverlapHit3D> {
-        self.backend
-            .overlap_box_query(center, half_extents, rotation, query)
+        self.backend.overlap_box_query(center, half_extents, rotation, query)
     }
 
     /// Find all colliders overlapping a capsule, with a full query filter.
@@ -411,10 +370,7 @@ impl PhysicsWorld3D {
     ///
     /// Returns `(friction, restitution)` resolved according to each material's
     /// combine mode.
-    pub fn compute_contact_material(
-        mat_a: &PhysicsMaterial3D,
-        mat_b: &PhysicsMaterial3D,
-    ) -> (f32, f32) {
+    pub fn compute_contact_material(mat_a: &PhysicsMaterial3D, mat_b: &PhysicsMaterial3D) -> (f32, f32) {
         let friction = PhysicsMaterial3D::resolve_friction(mat_a, mat_b);
         let restitution = PhysicsMaterial3D::resolve_restitution(mat_a, mat_b);
         (friction, restitution)

@@ -139,9 +139,7 @@ impl OutputAccess {
         let mut producer = self
             .try_producer()
             .map_err(acacia_audio_core::AudioError::Device)?
-            .ok_or_else(|| {
-                acacia_audio_core::AudioError::Device("audio renderer is busy".into())
-            })?;
+            .ok_or_else(|| acacia_audio_core::AudioError::Device("audio renderer is busy".into()))?;
         if !self.clock.manual_output() {
             return Err(acacia_audio_core::AudioError::Device(
                 "audio output is not in manual mode".into(),

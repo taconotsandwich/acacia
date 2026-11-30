@@ -40,10 +40,7 @@ fn one(target: BenchmarkTarget) -> BTreeMap<String, BenchmarkTarget> {
     BTreeMap::from([(target.id.clone(), target)])
 }
 
-fn hydrate_workspace(
-    root: &Path,
-    targets: &mut BTreeMap<String, BenchmarkTarget>,
-) -> Result<(), String> {
+fn hydrate_workspace(root: &Path, targets: &mut BTreeMap<String, BenchmarkTarget>) -> Result<(), String> {
     let workspace = CargoWorkspace::load(root)?;
     hydrate(root, &workspace, targets)
 }
@@ -72,10 +69,7 @@ fn cargo_inputs_come_from_metadata_not_the_package_directory_name() {
 fn auto_discovered_examples_refresh_derived_inputs() {
     let directory = workspace(&["nested/example"]);
     let package = package(directory.path(), "nested/example", "fixture-package", "");
-    write(
-        &package.join("examples/fixture-example.rs"),
-        "fn main() {}\n",
-    );
+    write(&package.join("examples/fixture-example.rs"), "fn main() {}\n");
     let mut target = target("cargo-example", "example", "fixture-example");
     target.features = vec!["stale".into()];
     target.project = Some("stale/Cargo.toml".into());
@@ -92,16 +86,8 @@ fn auto_discovered_examples_refresh_derived_inputs() {
 #[test]
 fn glob_members_and_auto_discovered_benches_use_cargos_target_model() {
     let directory = workspace(&["nested/*"]);
-    let package = package(
-        directory.path(),
-        "nested/unrelated-name",
-        "fixture-package",
-        "",
-    );
-    write(
-        &package.join("benches/fixture-bench/main.rs"),
-        "fn main() {}\n",
-    );
+    let package = package(directory.path(), "nested/unrelated-name", "fixture-package", "");
+    write(&package.join("benches/fixture-bench/main.rs"), "fn main() {}\n");
     let workspace = CargoWorkspace::load(directory.path()).unwrap();
     let (metadata_package, bench) = workspace
         .resolve("fixture-package", "fixture-bench", TargetKind::Bench)
@@ -162,17 +148,11 @@ fn standalone_packages_derive_required_features() {
         "fixture-package",
         "[features]\nbenchmark=[]\n[[example]]\nname='fixture-example'\nrequired-features=['benchmark']\n",
     );
-    write(
-        &package.join("examples/fixture-example.rs"),
-        "fn main() {}\n",
-    );
+    write(&package.join("examples/fixture-example.rs"), "fn main() {}\n");
     let mut targets = one(target("cargo-example", "example", "fixture-example"));
     hydrate_workspace(directory.path(), &mut targets).unwrap();
     assert_eq!(targets["fixture-target"].features, ["benchmark"]);
-    assert_eq!(
-        targets["fixture-target"].project.as_deref(),
-        Some("Cargo.toml")
-    );
+    assert_eq!(targets["fixture-target"].project.as_deref(), Some("Cargo.toml"));
 }
 
 #[test]
@@ -183,10 +163,7 @@ fn non_cargo_targets_need_no_cargo_manifest() {
     target.project = Some("external-program".into());
     let mut targets = one(target);
     hydrate(directory.path(), &CargoWorkspace::default(), &mut targets).unwrap();
-    assert_eq!(
-        targets["fixture-target"].project.as_deref(),
-        Some("external-program")
-    );
+    assert_eq!(targets["fixture-target"].project.as_deref(), Some("external-program"));
 }
 
 #[test]
@@ -198,16 +175,8 @@ fn implicit_local_members_are_resolved_by_their_declared_package_name() {
         "application-package",
         "[dependencies]\nui={package='fixture-package',path='../nested/ui-directory'}\n",
     );
-    let package = package(
-        directory.path(),
-        "nested/ui-directory",
-        "fixture-package",
-        "",
-    );
-    write(
-        &package.join("examples/fixture-example.rs"),
-        "fn main() {}\n",
-    );
+    let package = package(directory.path(), "nested/ui-directory", "fixture-package", "");
+    write(&package.join("examples/fixture-example.rs"), "fn main() {}\n");
     let mut targets = one(target("cargo-example", "example", "fixture-example"));
     hydrate_workspace(directory.path(), &mut targets).unwrap();
     assert_eq!(
@@ -229,10 +198,7 @@ fn derived_features_are_validated_after_loading_metadata() {
     let workspace = CargoWorkspace::load(directory.path()).unwrap();
     for (features, expected) in [
         (vec!["missing"], "requires unknown feature missing"),
-        (
-            vec!["benchmark", "benchmark"],
-            "repeats required feature benchmark",
-        ),
+        (vec!["benchmark", "benchmark"], "repeats required feature benchmark"),
     ] {
         let mut workspace = workspace.clone();
         workspace
@@ -255,10 +221,7 @@ fn derived_features_are_validated_after_loading_metadata() {
 #[test]
 fn invalid_package_manifests_return_context_instead_of_panicking() {
     let directory = workspace(&["missing-package"]);
-    write(
-        &directory.path().join("missing-package/Cargo.toml"),
-        "[workspace]\n",
-    );
+    write(&directory.path().join("missing-package/Cargo.toml"), "[workspace]\n");
     let error = CargoWorkspace::load(directory.path()).unwrap_err();
     assert!(error.contains("Cargo.toml"), "{error}");
     assert!(error.contains("metadata"), "{error}");

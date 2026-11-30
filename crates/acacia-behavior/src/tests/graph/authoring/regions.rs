@@ -1,9 +1,6 @@
 use acacia_graph::{GraphSchemaProvider, GraphValue};
 
-use crate::{
-    BehaviorGraph, BehaviorVm, ExecutionPhase, LayerStatus, LeafKind, LeafResult, RootCompletion,
-    VmYield,
-};
+use crate::{BehaviorGraph, BehaviorVm, ExecutionPhase, LayerStatus, LeafKind, LeafResult, RootCompletion, VmYield};
 
 use super::super::keys::key_ref;
 use super::super::{BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema, BehaviorTaskCatalog};
@@ -19,8 +16,8 @@ struct Run {
 
 impl Run {
     fn new(document: &acacia_graph::GraphDocument) -> Self {
-        let graph = BehaviorGraph::from_runtime_bytes(&runtime_bytes(&compile(document)))
-            .expect("the runtime loads the graph");
+        let graph =
+            BehaviorGraph::from_runtime_bytes(&runtime_bytes(&compile(document))).expect("the runtime loads the graph");
         Self {
             vm: BehaviorVm::new(graph),
             true_conditions: Vec::new(),
@@ -39,9 +36,7 @@ impl Run {
                         .name()
                         .to_string();
                     let result = match request.kind {
-                        LeafKind::Condition => {
-                            LeafResult::Condition(self.true_conditions.contains(&name.as_str()))
-                        }
+                        LeafKind::Condition => LeafResult::Condition(self.true_conditions.contains(&name.as_str())),
                         LeafKind::Action => LeafResult::Action,
                         LeafKind::Task => {
                             let done = self.succeeding_tasks.contains(&name.as_str());
@@ -104,11 +99,7 @@ fn an_authored_parallel_graph_moves_each_state_machine_on_its_own() {
     let attack_tree = author.named(Keys::NODE_BT, attacking, "AttackTree");
     author.leaf(Keys::NODE_TASK, attack_tree, "Strike");
     let attack = author.transition(grounded, attacking);
-    author.set_edge(
-        attack,
-        Keys::PROPERTY_CONDITION,
-        super::text("AttackPressed"),
-    );
+    author.set_edge(attack, Keys::PROPERTY_CONDITION, super::text("AttackPressed"));
 
     let body_run = author.add(Keys::NODE_RUN, Some(parallel));
     author.node_mut(body_run).order = Some(1);
@@ -120,10 +111,7 @@ fn an_authored_parallel_graph_moves_each_state_machine_on_its_own() {
 
     let mut run = Run::new(&author.document);
     run.tick();
-    assert_eq!(
-        run.path(),
-        ["Root:bt", "Gameplay:Grounded", "Body:Locomotion"]
-    );
+    assert_eq!(run.path(), ["Root:bt", "Gameplay:Grounded", "Body:Locomotion"]);
 
     run.true_conditions = vec!["BodyPivot"];
     run.tick();
@@ -133,12 +121,7 @@ fn an_authored_parallel_graph_moves_each_state_machine_on_its_own() {
     run.tick();
     assert_eq!(
         run.path(),
-        [
-            "Root:bt",
-            "Gameplay:Attacking",
-            "AttackTree:bt",
-            "Body:Pivot"
-        ]
+        ["Root:bt", "Gameplay:Attacking", "AttackTree:bt", "Body:Pivot"]
     );
     run.tick();
     assert!(run.tasks.iter().any(|task| task == "Strike"));

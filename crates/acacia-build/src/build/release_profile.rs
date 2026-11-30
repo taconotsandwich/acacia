@@ -62,10 +62,7 @@ pub(super) fn release_build_std_env(
     };
     let mut env = vec![("CARGO_UNSTABLE_BUILD_STD", build_std_crates.to_string())];
     if release.optimize_for_size {
-        env.push((
-            "CARGO_UNSTABLE_BUILD_STD_FEATURES",
-            "optimize_for_size".to_string(),
-        ));
+        env.push(("CARGO_UNSTABLE_BUILD_STD_FEATURES", "optimize_for_size".to_string()));
     }
     if let Some(toolchain) = release.toolchain.as_ref() {
         env.push(("RUSTUP_TOOLCHAIN", toolchain.clone()));
@@ -79,11 +76,7 @@ pub(super) fn release_build_std_env(
 /// rustflags rather than merging them. A worklet build moves the winning
 /// globals into the WASM target value before adding atomics, keeping the flags
 /// target-only without discarding inherited configuration.
-pub(super) fn apply_target_rustflags(
-    target: &ResolvedBuildTarget,
-    audio_web_worklet: bool,
-    command: &mut Command,
-) {
+pub(super) fn apply_target_rustflags(target: &ResolvedBuildTarget, audio_web_worklet: bool, command: &mut Command) {
     let inherited_encoded = resolved_command_env(command, "CARGO_ENCODED_RUSTFLAGS");
     let inherited_plain = resolved_command_env(command, "RUSTFLAGS");
     let web_worklet_target = audio_web_worklet && target.platform == TargetPlatform::Web;
@@ -142,10 +135,7 @@ fn target_rustflags_key(target_triple: &str) -> String {
 }
 
 pub(super) fn resolved_command_env(command: &Command, key: &str) -> Option<String> {
-    match command
-        .get_envs()
-        .find(|(name, _)| *name == OsStr::new(key))
-    {
+    match command.get_envs().find(|(name, _)| *name == OsStr::new(key)) {
         Some((_, value)) => value.map(|value| value.to_string_lossy().into_owned()),
         None => std::env::var(key).ok(),
     }
@@ -175,9 +165,8 @@ fn validate_project_panic(
         return Ok(());
     }
     let profile = context.runtime_cargo_profile();
-    let panic =
-        acacia_project::cargo_workspace::profile_value(&context.project_dir, profile, "panic")
-            .map_err(CliError::Other)?;
+    let panic = acacia_project::cargo_workspace::profile_value(&context.project_dir, profile, "panic")
+        .map_err(CliError::Other)?;
     if panic.as_ref().and_then(toml::Value::as_str) != Some("abort") {
         return Err(CliError::Other(format!(
             "host profile '{host_profile_name}' requires panic = \"abort\" in [profile.{profile}] of the project's Cargo.toml"
@@ -226,10 +215,7 @@ fn web_worklet_build_config_error(probe_error: Option<&CliError>) -> CliError {
     ))
 }
 
-fn rustc_accepts_unstable_flags(
-    context: &super::BuildContext,
-    toolchain: Option<&str>,
-) -> Result<bool, CliError> {
+fn rustc_accepts_unstable_flags(context: &super::BuildContext, toolchain: Option<&str>) -> Result<bool, CliError> {
     let mut command = Command::new("rustc");
     command.arg("-Z").arg("help").current_dir(workspace_root());
     if let Some(toolchain) = toolchain {
@@ -240,10 +226,7 @@ fn rustc_accepts_unstable_flags(
         .map(|output| output.status.success())
 }
 
-fn build_std_toolchain_error(
-    release: &BuildReleaseSection,
-    probe_error: Option<&CliError>,
-) -> CliError {
+fn build_std_toolchain_error(release: &BuildReleaseSection, probe_error: Option<&CliError>) -> CliError {
     let selected_toolchain = release
         .toolchain
         .as_deref()

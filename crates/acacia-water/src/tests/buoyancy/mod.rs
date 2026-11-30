@@ -49,17 +49,11 @@ fn total(pushes: &[WaterPush]) -> Vec3 {
 }
 
 fn torque_about(pushes: &[WaterPush], pivot: Vec3) -> Vec3 {
-    pushes
-        .iter()
-        .map(|push| (push.point - pivot).cross(push.impulse))
-        .sum()
+    pushes.iter().map(|push| (push.point - pivot).cross(push.impulse)).sum()
 }
 
 fn assert_near(actual: Vec3, expected: Vec3) {
-    assert!(
-        (actual - expected).length() < 1.0e-3,
-        "{actual} is not {expected}"
-    );
+    assert!((actual - expected).length() < 1.0e-3, "{actual} is not {expected}");
 }
 
 /// The impulse of the water's weight over `volume` m^3 for one step.
@@ -165,12 +159,7 @@ fn the_serialized_form_defaults_missing_fields_and_is_validated() {
 fn a_submerged_body_is_lifted_by_the_weight_of_the_water_it_displaces() {
     let water = still_water(WaterKind::Ocean);
     let buoyancy = Buoyancy::default();
-    let pushes = buoyancy.pushes(
-        &at_rest(Vec3::new(3.0, -5.0, 1.0), Quat::IDENTITY),
-        &water,
-        GRAVITY,
-        DT,
-    );
+    let pushes = buoyancy.pushes(&at_rest(Vec3::new(3.0, -5.0, 1.0), Quat::IDENTITY), &water, GRAVITY, DT);
 
     assert_eq!(pushes.len(), 4);
     assert_near(total(&pushes), lift_of(1.0));
@@ -191,12 +180,7 @@ fn a_body_half_in_the_water_is_lifted_by_half() {
 #[test]
 fn a_body_clear_of_the_water_is_not_pushed() {
     let water = still_water(WaterKind::Ocean);
-    let pushes = raft().pushes(
-        &at_rest(Vec3::new(0.0, 3.0, 0.0), Quat::IDENTITY),
-        &water,
-        GRAVITY,
-        DT,
-    );
+    let pushes = raft().pushes(&at_rest(Vec3::new(0.0, 3.0, 0.0), Quat::IDENTITY), &water, GRAVITY, DT);
 
     assert!(pushes.is_empty());
 }
@@ -207,22 +191,14 @@ fn there_is_no_water_beyond_a_lake() {
     let body = |x| at_rest(Vec3::new(x, -1.0, 0.0), Quat::IDENTITY);
 
     assert!(raft().pushes(&body(100.0), &water, GRAVITY, DT).is_empty());
-    assert_near(
-        total(&raft().pushes(&body(0.0), &water, GRAVITY, DT)),
-        lift_of(2.0),
-    );
+    assert_near(total(&raft().pushes(&body(0.0), &water, GRAVITY, DT)), lift_of(2.0));
 }
 
 #[test]
 fn a_heeled_raft_is_turned_back_upright() {
     let water = still_water(WaterKind::Ocean);
     for heel in [0.1f32, -0.2] {
-        let pushes = raft().pushes(
-            &at_rest(Vec3::ZERO, Quat::from_rotation_z(heel)),
-            &water,
-            GRAVITY,
-            DT,
-        );
+        let pushes = raft().pushes(&at_rest(Vec3::ZERO, Quat::from_rotation_z(heel)), &water, GRAVITY, DT);
 
         assert_near(total(&pushes), lift_of(1.0));
         let torque = torque_about(&pushes, Vec3::ZERO);
@@ -237,12 +213,7 @@ fn an_upturned_body_displaces_as_much_water() {
         center: Vec3::new(0.0, 0.25, 0.0),
         ..raft()
     };
-    let upright = buoyancy.pushes(
-        &at_rest(Vec3::new(0.0, -4.0, 0.0), Quat::IDENTITY),
-        &water,
-        GRAVITY,
-        DT,
-    );
+    let upright = buoyancy.pushes(&at_rest(Vec3::new(0.0, -4.0, 0.0), Quat::IDENTITY), &water, GRAVITY, DT);
     let upturned = buoyancy.pushes(
         &at_rest(Vec3::new(0.0, -4.0, 0.0), Quat::from_rotation_x(PI)),
         &water,
@@ -272,10 +243,7 @@ fn the_water_slows_a_body_but_never_turns_it_back() {
     assert_eq!(drag_of(0.0), 0.0);
     let gentle = drag_of(1.0);
     let expected = -500.0 * 3.0 * (1.0 - (-DT).exp());
-    assert!(
-        (gentle - expected).abs() < 1.0e-3,
-        "{gentle} is not {expected}"
-    );
+    assert!((gentle - expected).abs() < 1.0e-3, "{gentle} is not {expected}");
     let stopping = drag_of(1.0e6);
     assert!((stopping + 1500.0).abs() < 1.0e-2, "{stopping}");
 }

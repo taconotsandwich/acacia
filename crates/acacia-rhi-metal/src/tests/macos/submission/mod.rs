@@ -10,9 +10,8 @@ use std::{
 };
 
 use acacia_rhi::{
-    BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, FrameOperation,
-    MemoryIntent, ObjectHandle, OrderedSubmission, PollMode, RhiDevice, RhiError, SubmissionId,
-    TransferCommand, TransferPacket,
+    BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, FrameOperation, MemoryIntent,
+    ObjectHandle, OrderedSubmission, PollMode, RhiDevice, RhiError, SubmissionId, TransferCommand, TransferPacket,
 };
 use objc2_metal::{MTLBuffer, MTLCopyAllDevices, MTLDevice, MTLStorageMode};
 
@@ -36,14 +35,9 @@ const VISIT_START_TIMEOUT: Duration = Duration::from_secs(10);
 
 fn open_device() -> MetalDevice {
     let devices = MTLCopyAllDevices();
-    let native = devices
-        .iter()
-        .next()
-        .expect("this host exposes a Metal device");
+    let native = devices.iter().next().expect("this host exposes a Metal device");
     let info = adapter_info(0, &native);
-    let queue = native
-        .newCommandQueue()
-        .expect("Metal allocated a command queue");
+    let queue = native.newCommandQueue().expect("Metal allocated a command queue");
     MetalDevice::new(native, queue, info)
 }
 
@@ -140,10 +134,7 @@ fn a_shared_buffer_readback_observes_the_latest_submitted_write() {
             label: Some("shared readback latest write".to_string()),
             packets: vec![CommandPacket {
                 label: None,
-                operations: vec![FrameOperation::Transfer(TransferPacket {
-                    label: None,
-                    commands,
-                })],
+                operations: vec![FrameOperation::Transfer(TransferPacket { label: None, commands })],
             }],
         })
         .expect("the latest target write submitted");
@@ -169,10 +160,7 @@ fn a_shared_buffer_readback_observes_the_latest_submitted_write() {
         TARGET_SIZE as usize,
         "the shared-buffer readback returned the requested byte count"
     );
-    let earlier_pattern_count = bytes
-        .iter()
-        .filter(|&&byte| byte == EARLIER_PATTERN)
-        .count();
+    let earlier_pattern_count = bytes.iter().filter(|&&byte| byte == EARLIER_PATTERN).count();
     let latest_pattern_count = bytes.iter().filter(|&&byte| byte == LATEST_PATTERN).count();
     let first_mismatch = bytes
         .iter()
@@ -190,9 +178,7 @@ fn a_shared_buffer_readback_observes_the_latest_submitted_write() {
         .poll(PollMode::Poll)
         .expect("Metal reported submission progress after readback");
     assert!(
-        progress
-            .latest_completed
-            .is_some_and(|completed| completed >= second),
+        progress.latest_completed.is_some_and(|completed| completed >= second),
         "shared-buffer readback completed through submission {}; latest completed was {:?}",
         second.get(),
         progress.latest_completed.map(|completed| completed.get())
@@ -245,10 +231,7 @@ fn transfer(commands: Vec<TransferCommand>) -> OrderedSubmission {
         label: None,
         packets: vec![CommandPacket {
             label: None,
-            operations: vec![FrameOperation::Transfer(TransferPacket {
-                label: None,
-                commands,
-            })],
+            operations: vec![FrameOperation::Transfer(TransferPacket { label: None, commands })],
         }],
     }
 }
@@ -331,14 +314,9 @@ fn buffer_bytes_stay_inside_a_buffer_the_host_can_reach() {
     let device = open_device();
     let reachable = device.native_buffer(MemoryIntent::CpuReadback);
     let length = reachable.argument().length();
-    let whole = reachable
-        .bytes(0..length)
-        .expect("the whole buffer is reachable");
+    let whole = reachable.bytes(0..length).expect("the whole buffer is reachable");
     assert_eq!(whole.len(), length);
-    assert_eq!(
-        reachable.bytes(length..length).map(|bytes| bytes.len()),
-        Some(0)
-    );
+    assert_eq!(reachable.bytes(length..length).map(|bytes| bytes.len()), Some(0));
     assert!(reachable.bytes(length - 4..length + 1).is_none());
     assert!(reachable.bytes(length / 2..length / 4).is_none());
     let private = device.native_buffer(MemoryIntent::GpuOnly);
@@ -364,9 +342,7 @@ fn a_readback_past_the_end_of_its_buffer_is_refused() {
         range: 8..17,
         after,
     });
-    let Poll::Ready(refused) =
-        Future::poll(future.as_mut(), &mut Context::from_waker(Waker::noop()))
-    else {
+    let Poll::Ready(refused) = Future::poll(future.as_mut(), &mut Context::from_waker(Waker::noop())) else {
         panic!("Metal answers a readback in its first poll");
     };
     assert!(matches!(refused, Err(RhiError::InvalidDescriptor { .. })));
@@ -407,38 +383,25 @@ fn a_write_submitted_during_a_map_visit_waits_for_the_visit() {
                 let seen = bytes.to_vec();
                 visiting.send(()).unwrap();
                 thread::sleep(WRITER_GRACE);
-                assert!(
-                    !written.load(Ordering::SeqCst),
-                    "the write finished during the visit"
-                );
+                assert!(!written.load(Ordering::SeqCst), "the write finished during the visit");
                 assert_eq!(bytes, seen, "the bytes changed during the visit");
             }),
         );
-        let Poll::Ready(mapped) =
-            Future::poll(future.as_mut(), &mut Context::from_waker(Waker::noop()))
-        else {
+        let Poll::Ready(mapped) = Future::poll(future.as_mut(), &mut Context::from_waker(Waker::noop())) else {
             panic!("Metal maps a shared buffer in its first poll");
         };
         mapped.expect("the map visit ran");
-        writer
-            .join()
-            .unwrap()
-            .expect("the writer saw the visit start")
+        writer.join().unwrap().expect("the writer saw the visit start")
     });
     let mut future = device.read_buffer(BufferReadback {
         buffer,
         range: 0..16,
         after: written_after,
     });
-    let Poll::Ready(bytes) = Future::poll(future.as_mut(), &mut Context::from_waker(Waker::noop()))
-    else {
+    let Poll::Ready(bytes) = Future::poll(future.as_mut(), &mut Context::from_waker(Waker::noop())) else {
         panic!("Metal answers a readback in its first poll");
     };
-    assert_eq!(
-        bytes.unwrap(),
-        vec![9; 16],
-        "the write landed after the visit"
-    );
+    assert_eq!(bytes.unwrap(), vec![9; 16], "the write landed after the visit");
 }
 
 impl MetalDevice {

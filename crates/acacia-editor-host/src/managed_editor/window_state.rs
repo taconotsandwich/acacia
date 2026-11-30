@@ -19,14 +19,8 @@ pub struct EditorWindowStateLocation {
 }
 
 impl EditorWindowStateLocation {
-    pub fn for_project(
-        paths: &acacia_paths::AcaciaPaths,
-        project: &Path,
-    ) -> Result<Self, ManagedEditorLoadError> {
-        let file = paths
-            .project_state_dir(project)
-            .join("editor")
-            .join("window-state.bin");
+    pub fn for_project(paths: &acacia_paths::AcaciaPaths, project: &Path) -> Result<Self, ManagedEditorLoadError> {
+        let file = paths.project_state_dir(project).join("editor").join("window-state.bin");
         if !file.is_absolute() {
             return Err(ManagedEditorLoadError::Project(
                 "Editor window state paths must be absolute".into(),
@@ -34,11 +28,7 @@ impl EditorWindowStateLocation {
         }
         let file = file
             .to_str()
-            .ok_or_else(|| {
-                ManagedEditorLoadError::Project(
-                    "Managed editor window state paths must be UTF-8".into(),
-                )
-            })?
+            .ok_or_else(|| ManagedEditorLoadError::Project("Managed editor window state paths must be UTF-8".into()))?
             .to_owned();
         Ok(Self {
             project_identity: acacia_paths::project_path_key(project),

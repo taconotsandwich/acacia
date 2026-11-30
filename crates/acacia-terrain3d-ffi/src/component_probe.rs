@@ -24,9 +24,7 @@ pub(crate) fn exists(
         76 => component_exists!(
             76,
             acacia_terrain::Terrain3D,
-            world
-                .get_component::<acacia_terrain::Terrain3D>(entity)
-                .is_some()
+            world.get_component::<acacia_terrain::Terrain3D>(entity).is_some()
         ),
         77 => component_exists!(
             77,

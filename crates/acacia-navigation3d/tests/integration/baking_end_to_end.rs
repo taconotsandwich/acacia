@@ -9,9 +9,7 @@ use std::sync::Arc;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::ObstacleShape3D;
-use acacia_navigation3d::bake::{
-    BakeError3D, BakeObstacle, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D,
-};
+use acacia_navigation3d::bake::{BakeError3D, BakeObstacle, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::serialize::{read_navmesh, write_navmesh};
 use glam::{Quat, Vec3};
@@ -57,13 +55,8 @@ fn bake_flat_quad_produces_one_walkable_polygon() {
     builder.add_surface(quad_surface(Vec3::ZERO, 10.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
-    let mesh = builder
-        .bake(&agent, &settings)
-        .expect("bake should succeed");
-    assert!(
-        !mesh.polygons().is_empty(),
-        "expected at least one polygon, got 0"
-    );
+    let mesh = builder.bake(&agent, &settings).expect("bake should succeed");
+    assert!(!mesh.polygons().is_empty(), "expected at least one polygon, got 0");
     for poly in mesh.polygons() {
         assert_eq!(poly.area, AREA_WALKABLE);
     }
@@ -75,9 +68,7 @@ fn bake_flat_grid_roundtrips_through_anav() {
     builder.add_surface(quad_surface(Vec3::ZERO, 8.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
-    let mesh = builder
-        .bake(&agent, &settings)
-        .expect("bake should succeed");
+    let mesh = builder.bake(&agent, &settings).expect("bake should succeed");
 
     let bytes = write_navmesh(&mesh);
     let restored = read_navmesh(&bytes).expect("roundtrip should decode");
@@ -97,9 +88,7 @@ fn bake_two_disconnected_quads_produces_two_disconnected_regions() {
     builder.add_surface(quad_surface(Vec3::new(15.0, 0.0, 0.0), 5.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
-    let mesh = builder
-        .bake(&agent, &settings)
-        .expect("bake should succeed");
+    let mesh = builder.bake(&agent, &settings).expect("bake should succeed");
     let query = NavMeshQuery3D::new(Arc::new(mesh));
 
     let center_a = Vec3::new(2.5, 0.0, 2.5);
@@ -123,9 +112,7 @@ fn bake_with_box_obstacle_carves_navmesh() {
     });
     let agent = AgentType::default();
     let settings = small_grid_settings();
-    let mesh = builder
-        .bake(&agent, &settings)
-        .expect("bake should succeed");
+    let mesh = builder.bake(&agent, &settings).expect("bake should succeed");
     let query = NavMeshQuery3D::new(Arc::new(mesh));
 
     // The agent radius is 0.5m, so the carved footprint expands the 1m half-

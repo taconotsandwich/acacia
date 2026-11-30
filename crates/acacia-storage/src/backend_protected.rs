@@ -94,9 +94,7 @@ impl PersistenceProtection {
         secret: impl AsRef<[u8]>,
     ) -> Result<Self, PersistenceError> {
         let secret = secret.as_ref();
-        if (encryption != PersistenceEncryption::None || integrity != PersistenceIntegrity::None)
-            && secret.is_empty()
-        {
+        if (encryption != PersistenceEncryption::None || integrity != PersistenceIntegrity::None) && secret.is_empty() {
             return Err(PersistenceError::InvalidData(
                 "persistence protection requires a non-empty secret".to_string(),
             ));
@@ -125,9 +123,7 @@ impl PersistenceProtection {
         }
 
         let env_name = secret_key_env.ok_or_else(|| {
-            PersistenceError::InvalidData(
-                "persistence protection requires secret_key_env".to_string(),
-            )
+            PersistenceError::InvalidData("persistence protection requires secret_key_env".to_string())
         })?;
         let secret = std::env::var(env_name).map_err(|_| {
             PersistenceError::InvalidData(format!(
@@ -138,8 +134,7 @@ impl PersistenceProtection {
     }
 
     pub fn is_enabled(&self) -> bool {
-        self.encryption != PersistenceEncryption::None
-            || self.integrity != PersistenceIntegrity::None
+        self.encryption != PersistenceEncryption::None || self.integrity != PersistenceIntegrity::None
     }
 }
 
@@ -192,10 +187,7 @@ where
     }
 }
 
-fn protect(
-    protection: &PersistenceProtection,
-    plaintext: &[u8],
-) -> Result<Vec<u8>, PersistenceError> {
+fn protect(protection: &PersistenceProtection, plaintext: &[u8]) -> Result<Vec<u8>, PersistenceError> {
     let mut flags = 0u8;
     let mut nonce = [0u8; NONCE_LEN];
     let mut payload = plaintext.to_vec();
@@ -203,8 +195,8 @@ fn protect(
     if protection.encryption == PersistenceEncryption::Aes256Gcm {
         flags |= FLAG_ENCRYPTED;
         nonce.copy_from_slice(&uuid::Uuid::new_v4().as_bytes()[..NONCE_LEN]);
-        let cipher = Aes256Gcm::new_from_slice(&protection.key)
-            .map_err(|err| PersistenceError::InvalidData(err.to_string()))?;
+        let cipher =
+            Aes256Gcm::new_from_slice(&protection.key).map_err(|err| PersistenceError::InvalidData(err.to_string()))?;
         payload = cipher
             .encrypt(&Nonce::from(nonce), plaintext)
             .map_err(|err| PersistenceError::InvalidData(err.to_string()))?;
@@ -231,10 +223,7 @@ fn protect(
     Ok(encoded)
 }
 
-fn unprotect(
-    protection: &PersistenceProtection,
-    encoded: &[u8],
-) -> Result<Vec<u8>, PersistenceError> {
+fn unprotect(protection: &PersistenceProtection, encoded: &[u8]) -> Result<Vec<u8>, PersistenceError> {
     if encoded.len() < MAGIC.len() + 1 + NONCE_LEN + 4 || &encoded[..4] != MAGIC {
         return Err(PersistenceError::InvalidData(
             "protected persistence payload has invalid header".to_string(),
@@ -244,19 +233,14 @@ fn unprotect(
     let flags = encoded[4];
     let nonce = &encoded[5..5 + NONCE_LEN];
     let payload_len_offset = 5 + NONCE_LEN;
-    let payload_len = u32::from_le_bytes(
-        encoded[payload_len_offset..payload_len_offset + 4]
-            .try_into()
-            .unwrap(),
-    ) as usize;
+    let payload_len =
+        u32::from_le_bytes(encoded[payload_len_offset..payload_len_offset + 4].try_into().unwrap()) as usize;
     let payload_offset = payload_len_offset + 4;
     let tag_len = if flags & FLAG_HMAC != 0 { TAG_LEN } else { 0 };
     let expected_len = payload_offset
         .checked_add(payload_len)
         .and_then(|len| len.checked_add(tag_len))
-        .ok_or_else(|| {
-            PersistenceError::InvalidData("protected payload is too large".to_string())
-        })?;
+        .ok_or_else(|| PersistenceError::InvalidData("protected payload is too large".to_string()))?;
     if expected_len != encoded.len() {
         return Err(PersistenceError::InvalidData(
             "protected persistence payload length mismatch".to_string(),
@@ -284,11 +268,10 @@ fn unprotect(
                 "protected persistence payload requires AES-256-GCM".to_string(),
             ));
         }
-        let cipher = Aes256Gcm::new_from_slice(&protection.key)
-            .map_err(|err| PersistenceError::InvalidData(err.to_string()))?;
-        let nonce = Nonce::try_from(nonce).map_err(|_| {
-            PersistenceError::InvalidData("persistence nonce length invalid".to_string())
-        })?;
+        let cipher =
+            Aes256Gcm::new_from_slice(&protection.key).map_err(|err| PersistenceError::InvalidData(err.to_string()))?;
+        let nonce = Nonce::try_from(nonce)
+            .map_err(|_| PersistenceError::InvalidData("persistence nonce length invalid".to_string()))?;
         cipher
             .decrypt(&nonce, payload)
             .map_err(|_| PersistenceError::InvalidData("persistence decrypt failed".to_string()))

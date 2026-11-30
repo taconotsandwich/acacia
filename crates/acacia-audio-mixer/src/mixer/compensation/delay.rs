@@ -19,13 +19,7 @@ impl DelayLine {
         self.key = None;
     }
 
-    pub fn process(
-        &mut self,
-        memory: &mut [f32],
-        key: RouteKey,
-        delay: usize,
-        samples: &mut [f32],
-    ) {
+    pub fn process(&mut self, memory: &mut [f32], key: RouteKey, delay: usize, samples: &mut [f32]) {
         if self.key != Some(key) || self.delay != delay {
             memory[..delay].fill(0.0);
             self.key = Some(key);
@@ -46,13 +40,7 @@ impl DelayLine {
         }
     }
 
-    pub fn mix(
-        &mut self,
-        memory: &mut [f32],
-        key: RouteKey,
-        delay: usize,
-        buffers: MixBuffers<'_>,
-    ) {
+    pub fn mix(&mut self, memory: &mut [f32], key: RouteKey, delay: usize, buffers: MixBuffers<'_>) {
         if self.key != Some(key) || self.delay != delay {
             memory[..delay].fill(0.0);
             self.key = Some(key);

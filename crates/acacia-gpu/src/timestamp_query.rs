@@ -12,8 +12,7 @@ pub struct TimestampQueryPool {
 
 impl TimestampQueryPool {
     pub fn new(gpu: &GpuDevice, capacity: u32) -> Option<Self> {
-        let required =
-            GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
+        let required = GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
         if capacity == 0 || !gpu.features().contains(required) {
             return None;
         }
@@ -25,10 +24,7 @@ impl TimestampQueryPool {
                 count: capacity.checked_mul(2)?,
             })
             .ok()?;
-        Some(Self {
-            query_set,
-            capacity,
-        })
+        Some(Self { query_set, capacity })
     }
 
     #[must_use]

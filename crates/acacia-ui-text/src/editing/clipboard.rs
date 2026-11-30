@@ -118,10 +118,7 @@ pub fn apply_clipboard_action(
             }
             ClipboardEdit {
                 copied: None,
-                edited: Some((
-                    edited,
-                    TextSelection::collapsed(range.start + accepted.len()),
-                )),
+                edited: Some((edited, TextSelection::collapsed(range.start + accepted.len()))),
             }
         }
     }

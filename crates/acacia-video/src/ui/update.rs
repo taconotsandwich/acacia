@@ -24,9 +24,7 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
     let Some(mut state) = world.remove_resource::<VideoState>() else {
         return;
     };
-    let mut scratch = world
-        .remove_resource::<VideoUiScratch>()
-        .unwrap_or_default();
+    let mut scratch = world.remove_resource::<VideoUiScratch>().unwrap_or_default();
     {
         let Some(server) = world.get_resource::<AssetServer>() else {
             world.insert_resource(state);
@@ -81,19 +79,13 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
                     None => state.presentation_mut(&id).clear_fit(),
                 }
             }
-            if previous
-                .as_ref()
-                .is_none_or(|was| was.align != markup.align)
-            {
+            if previous.as_ref().is_none_or(|was| was.align != markup.align) {
                 match markup.align {
                     Some([x, y]) => state.presentation_mut(&id).set_alignment(x, y),
                     None => state.presentation_mut(&id).clear_alignment(),
                 }
             }
-            if previous
-                .as_ref()
-                .is_none_or(|was| was.poster != markup.poster)
-            {
+            if previous.as_ref().is_none_or(|was| was.poster != markup.poster) {
                 state.set_poster(&id, markup.poster.clone());
             }
             if previous
@@ -130,9 +122,7 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
                 // whose source never loaded is already blank, and its failure
                 // said why.
                 let had_session = state.sessions.contains_key(&id);
-                if remove_session(state, &id, server, audio_state, &mut scratch.transient)
-                    && had_session
-                {
+                if remove_session(state, &id, server, audio_state, &mut scratch.transient) && had_session {
                     state.raise(&id, VideoEventKind::SourceReplaced);
                 }
                 scratch.failures.remove(&id);
@@ -140,22 +130,10 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
                 // A blank element is the poster's moment like any other, so a
                 // source that was cleared or never named falls back to the
                 // still rather than to nothing at all.
-                show(
-                    elements,
-                    element,
-                    &id,
-                    Showing::Nothing,
-                    visible,
-                    state,
-                    &mut scratch,
-                );
+                show(elements, element, &id, Showing::Nothing, visible, state, &mut scratch);
                 continue;
             }
-            if let Some(session) = state
-                .sessions
-                .get(&id)
-                .filter(|session| session.src() == authored.src)
-            {
+            if let Some(session) = state.sessions.get(&id).filter(|session| session.src() == authored.src) {
                 let asset_id = session.clip().id();
                 if let Some(watched) = scratch.watched_sources.get_mut(&asset_id)
                     && let Err(error) = watched.reload_if_changed(session.clip(), &authored.src)
@@ -168,15 +146,7 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
             let failure_attempt = match scratch.failures.get(&id) {
                 Some(failure) if failure.is_same_source(&authored.src) => {
                     if Instant::now() < failure.retry_at {
-                        show(
-                            elements,
-                            element,
-                            &id,
-                            Showing::Failed,
-                            visible,
-                            state,
-                            &mut scratch,
-                        );
+                        show(elements, element, &id, Showing::Failed, visible, state, &mut scratch);
                         continue;
                     }
                     failure.attempts.saturating_add(1)
@@ -205,11 +175,7 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
                         if let Some(watched) = loaded.watched {
                             scratch.watched_sources.entry(asset_id).or_insert(watched);
                         }
-                        let mut session = PlaybackSession::new(
-                            loaded.handle,
-                            authored.src.clone(),
-                            state.budget(),
-                        );
+                        let mut session = PlaybackSession::new(loaded.handle, authored.src.clone(), state.budget());
                         if loaded.transient {
                             scratch.transient.insert(id.clone());
                         }
@@ -230,19 +196,10 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
                         let error = PlaybackError::source(message);
                         state.fail(&id, error.clone());
                         state.raise(&id, VideoEventKind::Error(error));
-                        scratch.failures.insert(
-                            id.clone(),
-                            FailedSource::capture(&authored.src, path, failure_attempt),
-                        );
-                        show(
-                            elements,
-                            element,
-                            &id,
-                            Showing::Failed,
-                            visible,
-                            state,
-                            &mut scratch,
-                        );
+                        scratch
+                            .failures
+                            .insert(id.clone(), FailedSource::capture(&authored.src, path, failure_attempt));
+                        show(elements, element, &id, Showing::Failed, visible, state, &mut scratch);
                         continue;
                     }
                 }
@@ -264,16 +221,10 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
             // session that was just created has nothing to compare against and
             // takes all of it.
             let previous = if needs_load { None } else { previous };
-            if previous
-                .as_ref()
-                .is_none_or(|was| was.looping != authored.looping)
-            {
+            if previous.as_ref().is_none_or(|was| was.looping != authored.looping) {
                 session.set_looping(authored.looping);
             }
-            if previous
-                .as_ref()
-                .is_none_or(|was| was.speed != authored.speed)
-            {
+            if previous.as_ref().is_none_or(|was| was.speed != authored.speed) {
                 session.set_speed(authored.speed);
             }
             // Told every tick rather than on the edge, because the presenter
@@ -327,36 +278,19 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
             match update.readiness {
                 Readiness::Loading => {
                     scratch.invalidate(&id);
-                    show(
-                        elements,
-                        element,
-                        &id,
-                        Showing::Nothing,
-                        visible,
-                        state,
-                        &mut scratch,
-                    );
+                    show(elements, element, &id, Showing::Nothing, visible, state, &mut scratch);
                 }
                 Readiness::Ready => {
                     // A stopped surface still holds a picture; whether it shows
                     // one is the only thing this asks.
                     let showing = if has_picture
-                        && !(transport == PlaybackState::Stopped
-                            && state.presentation(&id).poster_when_stopped())
+                        && !(transport == PlaybackState::Stopped && state.presentation(&id).poster_when_stopped())
                     {
                         Showing::Picture
                     } else {
                         Showing::Nothing
                     };
-                    show(
-                        elements,
-                        element,
-                        &id,
-                        showing,
-                        visible,
-                        state,
-                        &mut scratch,
-                    );
+                    show(elements, element, &id, showing, visible, state, &mut scratch);
                 }
                 Readiness::Failed => {
                     // The same path `load_clip` would have read, so the retry
@@ -364,10 +298,9 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
                     // path outside every approved root both answer `None`, and
                     // neither is stat-ed.
                     let path = state.filesystem_sources().resolve(&authored.src);
-                    scratch.failures.insert(
-                        id.clone(),
-                        FailedSource::capture(&authored.src, path, failure_attempt),
-                    );
+                    scratch
+                        .failures
+                        .insert(id.clone(), FailedSource::capture(&authored.src, path, failure_attempt));
                     // The session is about to go; its reason has to stay behind,
                     // or a game polling the surface finds nothing at all one
                     // frame after a failure was reported.
@@ -376,15 +309,7 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
                     }
                     remove_session(state, &id, server, audio_state, &mut scratch.transient);
                     scratch.invalidate(&id);
-                    show(
-                        elements,
-                        element,
-                        &id,
-                        Showing::Failed,
-                        visible,
-                        state,
-                        &mut scratch,
-                    );
+                    show(elements, element, &id, Showing::Failed, visible, state, &mut scratch);
                 }
             }
         }
@@ -404,22 +329,17 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
         scratch
             .surface_keys
             .retain(|id, _| scratch.seen_surfaces.contains(id) || state.sessions.contains_key(id));
-        scratch
-            .elements
-            .retain(|id, _| scratch.seen_surfaces.contains(id));
-        scratch
-            .failures
-            .retain(|id, _| scratch.seen_surfaces.contains(id));
-        scratch
-            .last_authored
-            .retain(|id, _| scratch.seen_surfaces.contains(id));
+        scratch.elements.retain(|id, _| scratch.seen_surfaces.contains(id));
+        scratch.failures.retain(|id, _| scratch.seen_surfaces.contains(id));
+        scratch.last_authored.retain(|id, _| scratch.seen_surfaces.contains(id));
         scratch
             .transient
             .retain(|id| scratch.seen_surfaces.contains(id) || state.sessions.contains_key(id));
         scratch.watched_sources.retain(|asset_id, _| {
-            state.sessions.iter().any(|(id, session)| {
-                scratch.transient.contains(id) && session.clip().id() == *asset_id
-            })
+            state
+                .sessions
+                .iter()
+                .any(|(id, session)| scratch.transient.contains(id) && session.clip().id() == *asset_id)
         });
         scratch.seen_surfaces.clear();
     }

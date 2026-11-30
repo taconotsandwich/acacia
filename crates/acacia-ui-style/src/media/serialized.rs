@@ -22,18 +22,10 @@ impl Node {
             }
             Self::Feature(feature) => {
                 let bound = match feature {
-                    Feature::Width(bound)
-                    | Feature::Height(bound)
-                    | Feature::AspectRatio(bound) => Some(bound),
+                    Feature::Width(bound) | Feature::Height(bound) | Feature::AspectRatio(bound) => Some(bound),
                     Feature::Orientation(_) => None,
-                    Feature::Resolution(bound) | Feature::SafeAreaInset(_, bound) if !container => {
-                        Some(bound)
-                    }
-                    Feature::Pointer(_) | Feature::Hover(_) | Feature::ReducedMotion(_)
-                        if !container =>
-                    {
-                        None
-                    }
+                    Feature::Resolution(bound) | Feature::SafeAreaInset(_, bound) if !container => Some(bound),
+                    Feature::Pointer(_) | Feature::Hover(_) | Feature::ReducedMotion(_) if !container => None,
                     _ => return Err("container condition reads a non-size feature"),
                 };
                 if let Some(Bound::Min(value) | Bound::Max(value) | Bound::Exact(value)) = bound

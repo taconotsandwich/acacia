@@ -27,10 +27,7 @@ pub(crate) struct HostScope {
 }
 
 impl HostScope {
-    pub(crate) fn enter(
-        services: &Rc<EditorServices>,
-        metrics: Rc<Cell<EditorSurfaceMetrics>>,
-    ) -> Self {
+    pub(crate) fn enter(services: &Rc<EditorServices>, metrics: Rc<Cell<EditorSurfaceMetrics>>) -> Self {
         Self {
             previous: HOST.with(|host| {
                 host.replace(Some(HostContext {
@@ -87,8 +84,7 @@ type HostReportFn = unsafe extern "C" fn(i32, *const u8, i32);
 /// The reader the managed `PluginError` reads plugin errors through, since the
 /// editor does not export the engine's symbols.
 type PluginLastErrorFn = extern "C" fn() -> *const u8;
-type PluginCheckExportFn =
-    unsafe extern "C" fn(*const u8, usize, *const u8, usize, *const u8, usize) -> i32;
+type PluginCheckExportFn = unsafe extern "C" fn(*const u8, usize, *const u8, usize, *const u8, usize) -> i32;
 
 pub(super) fn bind(
     runtime: &acacia_script_cs::hosting::runtime::CoreClrRuntime,
@@ -167,36 +163,25 @@ unsafe extern "C" fn report(level: i32, message: *const u8, length: i32) {
 /// `output` to `capacity` writable bytes, both valid for the call and not
 /// overlapping. A negative size, or a null pointer with a nonzero size, is
 /// refused with -1 before either buffer is touched.
-pub(crate) unsafe extern "C" fn dispatch(
-    request: *const u8,
-    length: i32,
-    output: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub(crate) unsafe extern "C" fn dispatch(request: *const u8, length: i32, output: *mut u8, capacity: i32) -> i32 {
     // SAFETY: the caller upholds this function's `# Safety` contract, which is the one `exchange`
     // requires: a readable `request` and a separate writable `output` when non-null.
     RESPONSE.with(|response| unsafe {
-        response.exchange::<acacia_editor_protocol::EditorHostRequest>(
-            request,
-            length,
-            output,
-            capacity,
-            |request| {
-                let context = HOST.with(|host| host.borrow().clone());
-                let Some((services, metrics)) = context.and_then(|context| {
-                    context
-                        .services
-                        .upgrade()
-                        .map(|services| (services, context.metrics.get()))
-                }) else {
-                    return EditorHostResponse::error(
-                        EditorHostErrorKind::MissingRoute,
-                        "The editor host is not available on this thread.",
-                    );
-                };
-                services.dispatch(&EditorHost, metrics, &request)
-            },
-        )
+        response.exchange::<acacia_editor_protocol::EditorHostRequest>(request, length, output, capacity, |request| {
+            let context = HOST.with(|host| host.borrow().clone());
+            let Some((services, metrics)) = context.and_then(|context| {
+                context
+                    .services
+                    .upgrade()
+                    .map(|services| (services, context.metrics.get()))
+            }) else {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::MissingRoute,
+                    "The editor host is not available on this thread.",
+                );
+            };
+            services.dispatch(&EditorHost, metrics, &request)
+        })
     })
 }
 

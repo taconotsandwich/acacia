@@ -17,27 +17,14 @@ pub(in crate::project) fn set_inspector_field(
     field_key: &str,
     value: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
-    edit_document(
-        service,
-        state,
-        source,
-        asset_id,
-        "Edit tween clip",
-        |document| apply(document, field_key, value),
-    )
+    edit_document(service, state, source, asset_id, "Edit tween clip", |document| {
+        apply(document, field_key, value)
+    })
 }
 
-pub(super) fn apply(
-    document: &mut TweenDocument,
-    key: &str,
-    value: &str,
-) -> Result<(), EditorProjectError> {
-    let (_, rest) = key
-        .split_once(':')
-        .ok_or_else(|| invalid("invalid tween field"))?;
-    let (index, path) = rest
-        .split_once(':')
-        .ok_or_else(|| invalid("invalid tween field"))?;
+pub(super) fn apply(document: &mut TweenDocument, key: &str, value: &str) -> Result<(), EditorProjectError> {
+    let (_, rest) = key.split_once(':').ok_or_else(|| invalid("invalid tween field"))?;
+    let (index, path) = rest.split_once(':').ok_or_else(|| invalid("invalid tween field"))?;
     let index: usize = index.parse().map_err(invalid)?;
     // Only currently visible controls can edit the document. This also rejects
     // stale curve indices, absent fields, and nonnumeric enum submissions.
@@ -78,29 +65,17 @@ pub(super) fn apply(
                 .expect("parent option");
             document.move_to(index, parent, node["at"].as_f64().expect("start"))
         }
-        "@start" => document.move_to(
-            index,
-            node["parent"].as_u64().expect("parent") as usize,
-            number()?,
-        ),
+        "@start" => document.move_to(index, node["parent"].as_u64().expect("parent") as usize, number()?),
         "@capture" => document.set_field(
             index,
             "/from",
-            if boolean()? {
-                Value::Null
-            } else {
-                node["to"].clone()
-            },
+            if boolean()? { Value::Null } else { node["to"].clone() },
         ),
         "@repeat-mode" => {
-            let count = setting["cycles"].as_u64().expect("cycles")
-                / unit(setting["cycle_mode"].as_u64().expect("mode"));
+            let count =
+                setting["cycles"].as_u64().expect("cycles") / unit(setting["cycle_mode"].as_u64().expect("mode"));
             document.set_field(index, "/settings/cycle_mode", option().into())?;
-            document.set_field(
-                index,
-                "/settings/cycles",
-                (count * unit(option() as u64)).into(),
-            )
+            document.set_field(index, "/settings/cycles", (count * unit(option() as u64)).into())
         }
         "@repeat-count" => {
             let count: u32 = value.parse().map_err(invalid)?;
@@ -136,11 +111,7 @@ pub(super) fn apply(
             };
             document.set_field(index, "/settings/ease", ease)
         }
-        "@built-in" => document.set_field(
-            index,
-            "/settings/ease",
-            json!({"kind":"built_in","ease":option()}),
-        ),
+        "@built-in" => document.set_field(index, "/settings/ease", json!({"kind":"built_in","ease":option()})),
         "@effect" => {
             let previous = node["effect"]["kind"].as_u64().map(|v| v + 1).unwrap_or(0);
             if previous == option() as u64 {
@@ -191,9 +162,7 @@ pub(super) fn apply(
             document.set_field(index, path, json!(result))
         }
         _ => {
-            let old = node
-                .pointer(path)
-                .ok_or_else(|| invalid("unknown tween field"))?;
+            let old = node.pointer(path).ok_or_else(|| invalid("unknown tween field"))?;
             let parsed = if row.editor_kind == "enum" {
                 option().into()
             } else if old.is_string() {
@@ -213,11 +182,7 @@ fn unit(mode: u64) -> u64 {
     if matches!(mode, 1 | 2) { 2 } else { 1 }
 }
 
-fn insert_key(
-    document: &mut TweenDocument,
-    node: usize,
-    time: f64,
-) -> Result<(), EditorProjectError> {
+fn insert_key(document: &mut TweenDocument, node: usize, time: f64) -> Result<(), EditorProjectError> {
     let ease = &document.nodes()[node]["settings"]["ease"];
     let mut keys = ease["keys"].as_array().expect("keys").clone();
     let time = f64::from(time as f32);

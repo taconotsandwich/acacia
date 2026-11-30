@@ -109,16 +109,11 @@ impl WireViews<'_> {
             let (Some(from), Some(to)) = (edge.from.port, edge.to.port) else {
                 continue;
             };
-            let (Some(start), Some(end)) =
-                (self.port_anchors.get(&from), self.port_anchors.get(&to))
-            else {
+            let (Some(start), Some(end)) = (self.port_anchors.get(&from), self.port_anchors.get(&to)) else {
                 continue;
             };
             let siblings = &parallel[&(from, to)];
-            let index = siblings
-                .iter()
-                .position(|id| *id == edge.id)
-                .unwrap_or_default() as f32;
+            let index = siblings.iter().position(|id| *id == edge.id).unwrap_or_default() as f32;
             let top = (edge.from.node == edge.to.node)
                 .then(|| element_rects.get(&GraphElementId::Node(edge.from.node)))
                 .flatten()
@@ -138,11 +133,7 @@ impl WireViews<'_> {
                 control_b: curve.control_b,
                 end: curve.end,
                 selected,
-                tint: self
-                    .port_tints
-                    .get(&from)
-                    .copied()
-                    .unwrap_or(TINT_PALETTE[0]),
+                tint: self.port_tints.get(&from).copied().unwrap_or(TINT_PALETTE[0]),
             });
             element_rects.insert(GraphElementId::Edge(edge.id), curve.rect());
             if selected {
@@ -176,9 +167,7 @@ impl WireViews<'_> {
         };
         let prop_start = properties.len();
         properties.extend(edge_property_rows(edge, rect, self.schema, self.variables));
-        let declared = self
-            .schema
-            .and_then(|schema| schema.edge_kind(&edge.kind.key));
+        let declared = self.schema.and_then(|schema| schema.edge_kind(&edge.kind.key));
         Some(GraphEdgePanelProjection {
             id: edge.id,
             title: declared.map_or_else(

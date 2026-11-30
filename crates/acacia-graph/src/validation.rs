@@ -6,8 +6,8 @@ use uuid::Uuid;
 use crate::descriptor::validate_descriptor_ref;
 use crate::value::opaque_value_is_finite;
 use crate::{
-    DiagnosticSeverity, GRAPH_FORMAT_VERSION, GraphDiagnostic, GraphDiagnostics, GraphDocument,
-    GraphElementId, GraphValue, PortCapacity, PortDirection, PortId,
+    DiagnosticSeverity, GRAPH_FORMAT_VERSION, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId,
+    GraphValue, PortCapacity, PortDirection, PortId,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -45,10 +45,7 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
         ));
     }
     if graph.id.is_nil() {
-        out.push(GraphDiagnostic::error(
-            "graph.nil_id",
-            "graph_id must not be nil",
-        ));
+        out.push(GraphDiagnostic::error("graph.nil_id", "graph_id must not be nil"));
     }
     validate_ref(&graph.domain, "graph domain", None, &mut out);
 
@@ -68,12 +65,7 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
             &mut out,
         );
         node_ids.insert(node.id);
-        validate_ref(
-            &node.kind,
-            "node kind",
-            Some(GraphElementId::Node(node.id)),
-            &mut out,
-        );
+        validate_ref(&node.kind, "node kind", Some(GraphElementId::Node(node.id)), &mut out);
         if !node.position.iter().all(|value| value.is_finite()) {
             invalid_number(GraphElementId::Node(node.id), "position", &mut out);
         }
@@ -82,11 +74,7 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
         {
             invalid_number(GraphElementId::Node(node.id), "authored_size", &mut out);
         }
-        validate_property_values(
-            node.properties.values(),
-            GraphElementId::Node(node.id),
-            &mut out,
-        );
+        validate_property_values(node.properties.values(), GraphElementId::Node(node.id), &mut out);
         validate_extensions(&node.extensions, GraphElementId::Node(node.id), &mut out);
 
         for port in &node.ports {
@@ -150,21 +138,11 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
             &mut identities,
             &mut out,
         );
-        validate_ref(
-            &edge.kind,
-            "edge kind",
-            Some(GraphElementId::Edge(edge.id)),
-            &mut out,
-        );
-        validate_property_values(
-            edge.properties.values(),
-            GraphElementId::Edge(edge.id),
-            &mut out,
-        );
+        validate_ref(&edge.kind, "edge kind", Some(GraphElementId::Edge(edge.id)), &mut out);
+        validate_property_values(edge.properties.values(), GraphElementId::Edge(edge.id), &mut out);
         validate_extensions(&edge.extensions, GraphElementId::Edge(edge.id), &mut out);
 
-        let from_valid =
-            validate_endpoint(edge.from, "from", edge.id, &node_ids, &port_owner, &mut out);
+        let from_valid = validate_endpoint(edge.from, "from", edge.id, &node_ids, &port_owner, &mut out);
         let to_valid = validate_endpoint(edge.to, "to", edge.id, &node_ids, &port_owner, &mut out);
         match (edge.from.port, edge.to.port) {
             (Some(from), Some(to)) if from_valid && to_valid => {
@@ -232,11 +210,7 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
         if let Some(value) = &variable.default_value {
             validate_value(value, GraphElementId::Variable(variable.id), &mut out);
         }
-        validate_extensions(
-            &variable.extensions,
-            GraphElementId::Variable(variable.id),
-            &mut out,
-        );
+        validate_extensions(&variable.extensions, GraphElementId::Variable(variable.id), &mut out);
     }
 
     let mut grouped_nodes = HashSet::new();
@@ -248,10 +222,7 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
             &mut identities,
             &mut out,
         );
-        if !group.bounds.iter().all(|value| value.is_finite())
-            || group.bounds[2] < 0.0
-            || group.bounds[3] < 0.0
-        {
+        if !group.bounds.iter().all(|value| value.is_finite()) || group.bounds[2] < 0.0 || group.bounds[3] < 0.0 {
             invalid_number(GraphElementId::Group(group.id), "bounds", &mut out);
         }
         for member in &group.members {
@@ -277,10 +248,7 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
             &mut out,
         );
         if !note.position.iter().all(|value| value.is_finite())
-            || !note
-                .size
-                .iter()
-                .all(|value| value.is_finite() && *value >= 0.0)
+            || !note.size.iter().all(|value| value.is_finite() && *value >= 0.0)
         {
             invalid_number(GraphElementId::Note(note.id), "geometry", &mut out);
         }
@@ -310,11 +278,9 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
             .nodes
             .iter()
             .flat_map(|node| {
-                node.properties.values().chain(
-                    node.ports
-                        .iter()
-                        .filter_map(|port| port.default_value.as_ref()),
-                )
+                node.properties
+                    .values()
+                    .chain(node.ports.iter().filter_map(|port| port.default_value.as_ref()))
             })
             .chain(graph.edges.iter().flat_map(|edge| edge.properties.values()))
             .chain(
@@ -339,8 +305,7 @@ fn register_identity(
 ) {
     if uuid.is_nil() {
         out.push(
-            GraphDiagnostic::error("graph.nil_element_id", format!("{kind} id must not be nil"))
-                .with_element(element),
+            GraphDiagnostic::error("graph.nil_element_id", format!("{kind} id must not be nil")).with_element(element),
         );
     }
     if let Some(previous) = identities.insert(uuid, kind) {
@@ -354,12 +319,7 @@ fn register_identity(
     }
 }
 
-fn validate_ref(
-    reference: &DescriptorRef,
-    label: &str,
-    element: Option<GraphElementId>,
-    out: &mut GraphDiagnostics,
-) {
+fn validate_ref(reference: &DescriptorRef, label: &str, element: Option<GraphElementId>, out: &mut GraphDiagnostics) {
     if let Err(error) = validate_descriptor_ref(reference) {
         let mut diagnostic = GraphDiagnostic::error(
             "graph.descriptor_id_mismatch",
@@ -382,10 +342,7 @@ fn validate_endpoint(
         out.push(
             GraphDiagnostic::error(
                 "graph.missing_endpoint_node",
-                format!(
-                    "edge {edge} {label} endpoint references missing node {}",
-                    endpoint.node
-                ),
+                format!("edge {edge} {label} endpoint references missing node {}", endpoint.node),
             )
             .with_element(GraphElementId::Edge(edge)),
         );
@@ -431,15 +388,8 @@ fn validate_value(value: &GraphValue, element: GraphElementId, out: &mut GraphDi
     }
 }
 
-fn validate_extensions(
-    extensions: &crate::OpaqueTable,
-    element: GraphElementId,
-    out: &mut GraphDiagnostics,
-) {
-    if extensions
-        .values()
-        .any(|value| !opaque_value_is_finite(value))
-    {
+fn validate_extensions(extensions: &crate::OpaqueTable, element: GraphElementId, out: &mut GraphDiagnostics) {
+    if extensions.values().any(|value| !opaque_value_is_finite(value)) {
         out.push(
             GraphDiagnostic::error(
                 "graph.non_finite_extension",
@@ -467,18 +417,14 @@ fn validate_references(
     out: &mut GraphDiagnostics,
 ) {
     match value {
-        GraphValue::Node(id) if !id.is_nil() && !nodes.contains(id) => {
-            out.push(GraphDiagnostic::error(
-                "graph.missing_node_reference",
-                format!("graph value references missing node {id}"),
-            ))
-        }
-        GraphValue::Variable(id) if !id.is_nil() && !variables.contains(id) => {
-            out.push(GraphDiagnostic::error(
-                "graph.missing_variable_reference",
-                format!("graph value references missing variable {id}"),
-            ))
-        }
+        GraphValue::Node(id) if !id.is_nil() && !nodes.contains(id) => out.push(GraphDiagnostic::error(
+            "graph.missing_node_reference",
+            format!("graph value references missing node {id}"),
+        )),
+        GraphValue::Variable(id) if !id.is_nil() && !variables.contains(id) => out.push(GraphDiagnostic::error(
+            "graph.missing_variable_reference",
+            format!("graph value references missing variable {id}"),
+        )),
         GraphValue::List(list) => {
             for item in &list.values {
                 validate_references(item, nodes, variables, out);

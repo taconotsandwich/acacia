@@ -26,9 +26,7 @@ use acacia_gpu::RenderTextureRegistry;
 use acacia_light2d::{LightActive2D, LightViewport2D};
 
 use crate::camera_selection::{ExclusiveCamera2D, select_active_camera2d};
-use crate::camera2d::{
-    Camera2D, PixelsPerUnit, ScreenSize, target_size, viewport_rect_from_transform,
-};
+use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, target_size, viewport_rect_from_transform};
 
 /// `PreRender` system: find the active `Camera2D`, compute its world-space
 /// viewport AABB and the `cam_uniform` used by the light2d shader to
@@ -98,10 +96,7 @@ fn light_viewport(
     }
 }
 
-pub(crate) fn prepare_light2d_output(
-    world: &mut acacia_ecs::World,
-    camera: &crate::RenderCamera2D,
-) {
+pub(crate) fn prepare_light2d_output(world: &mut acacia_ecs::World, camera: &crate::RenderCamera2D) {
     if world.get_resource::<LightActive2D>().is_none() {
         return;
     }

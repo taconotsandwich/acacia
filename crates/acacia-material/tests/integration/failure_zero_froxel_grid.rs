@@ -71,17 +71,12 @@ fn zero_grid_frame_compiles_without_fog() {
         .compile()
         .expect("a frame with a zero-grid volumetric feature must compile");
     let names = compiled_pass_names(&graph, &compiled);
-    assert!(
-        !names.iter().any(|name| name.starts_with("volumetric")),
-        "{names:?}"
-    );
+    assert!(!names.iter().any(|name| name.starts_with("volumetric")), "{names:?}");
 }
 
 fn fog_world() -> World {
     let mut world = World::new();
-    world.insert_resource(acacia_light3d::SceneLightBuffer(
-        acacia_gpu::BufferHandle::PLACEHOLDER,
-    ));
+    world.insert_resource(acacia_light3d::SceneLightBuffer(acacia_gpu::BufferHandle::PLACEHOLDER));
     world.insert_resource(acacia_render3d::VolumetricMedium {
         density: 0.02,
         scattering: 0.5,

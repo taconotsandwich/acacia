@@ -5,8 +5,7 @@ use std::sync::Arc;
 
 use acacia_animation3d::{
     LoadedClipSource, clip::AnimationClipLoader3D, motion_matching::builder::build_database,
-    motion_matching::source::MotionDatabaseSource, retarget::RetargetMapLoader,
-    skeleton::SkeletonLoader,
+    motion_matching::source::MotionDatabaseSource, retarget::RetargetMapLoader, skeleton::SkeletonLoader,
 };
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use acacia_core::AssetId;
@@ -41,10 +40,7 @@ impl TypedDataImporter for MotionDatabaseImporter {
     }
 
     /// Every asset the bake reads, by the field that first names it.
-    fn references(
-        &self,
-        source: AcaciaDataSource<'_>,
-    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
+    fn references(&self, source: AcaciaDataSource<'_>) -> Result<Vec<FieldReference>, AssetRegistryError> {
         let source = read_source(source)?;
         let mut named = vec![("skeleton".to_string(), source.skeleton)];
         for (index, clip) in source.clips.iter().enumerate() {
@@ -137,9 +133,7 @@ fn load<L: AssetLoader>(
     let bytes = ctx.read_asset_dependency(asset)?;
     loader
         .load(&bytes, &mut LoadContext::new(asset))
-        .map_err(|error| {
-            AssetRegistryError::Import(format!("{} {what} {asset}: {error}", ctx.source_path()))
-        })
+        .map_err(|error| AssetRegistryError::Import(format!("{} {what} {asset}: {error}", ctx.source_path())))
 }
 
 #[cfg(test)]

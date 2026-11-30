@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    AdapterInfo, AdapterRequest, BackendId, OpenedDevice, RhiBackendFactory, RhiError, RhiFuture,
-    RhiResult, SharedSurfaceTarget,
+    AdapterInfo, AdapterRequest, BackendId, OpenedDevice, RhiBackendFactory, RhiError, RhiFuture, RhiResult,
+    SharedSurfaceTarget,
 };
 use parking_lot::Mutex;
 
@@ -49,20 +49,12 @@ impl WgpuBackendFactory {
         Self { data }
     }
 
-    async fn matching_adapters(
-        &self,
-        target: Option<SharedSurfaceTarget>,
-    ) -> RhiResult<Vec<(wgpu::Adapter, bool)>> {
+    async fn matching_adapters(&self, target: Option<SharedSurfaceTarget>) -> RhiResult<Vec<(wgpu::Adapter, bool)>> {
         let surface = target
             .map(|target| create_surface(&self.data.instance, target))
             .transpose()?;
         let mut matching = Vec::new();
-        for adapter in self
-            .data
-            .instance
-            .enumerate_adapters(wgpu::Backends::PRIMARY)
-            .await
-        {
+        for adapter in self.data.instance.enumerate_adapters(wgpu::Backends::PRIMARY).await {
             let can_present = surface
                 .as_ref()
                 .is_some_and(|surface| adapter.is_surface_supported(surface));
@@ -106,10 +98,7 @@ impl RhiBackendFactory for WgpuBackendFactory {
                     ))
                 })
                 .collect();
-            *self.data.last_enumeration.lock() = Some(CachedAdapters {
-                surface_key,
-                adapters,
-            });
+            *self.data.last_enumeration.lock() = Some(CachedAdapters { surface_key, adapters });
             result
         })
     }
@@ -129,19 +118,15 @@ impl RhiBackendFactory for WgpuBackendFactory {
                 None => self.matching_adapters(request.compatible_surface).await?,
             };
             let index = request.adapter_index as usize;
-            let (adapter, can_present) =
-                adapters
-                    .into_iter()
-                    .nth(index)
-                    .ok_or(RhiError::AdapterNotFound {
-                        backend: BackendId::WGPU,
-                        adapter_index: request.adapter_index,
-                    })?;
+            let (adapter, can_present) = adapters.into_iter().nth(index).ok_or(RhiError::AdapterNotFound {
+                backend: BackendId::WGPU,
+                adapter_index: request.adapter_index,
+            })?;
             let supported_info = adapter_info(&adapter, request.adapter_index, can_present, None);
-            let requirements = request.device.requirements.normalized_for_device_request(
-                request.device.optional_features,
-                &supported_info.capabilities,
-            );
+            let requirements = request
+                .device
+                .requirements
+                .normalized_for_device_request(request.device.optional_features, &supported_info.capabilities);
             requirements.validate_against(&supported_info.capabilities)?;
             let features = wgpu_features(requirements.features);
             let features = required_format_features(&requirements.formats, &adapter, features)?;
@@ -158,18 +143,18 @@ impl RhiBackendFactory for WgpuBackendFactory {
                 required_limits: limits,
                 ..Default::default()
             };
-            let (device, queue) = adapter.request_device(&descriptor).await.map_err(|error| {
-                RhiError::DeviceRequestRejected {
-                    backend: BackendId::WGPU,
-                    reason: error.to_string(),
-                }
-            })?;
+            let (device, queue) =
+                adapter
+                    .request_device(&descriptor)
+                    .await
+                    .map_err(|error| RhiError::DeviceRequestRejected {
+                        backend: BackendId::WGPU,
+                        reason: error.to_string(),
+                    })?;
             let enabled = (device.features(), device.limits());
-            let mut info =
-                adapter_info(&adapter, request.adapter_index, can_present, Some(enabled));
-            info.capabilities.timestamp_period_picoseconds = acacia_rhi::Fact::estimated(
-                (f64::from(queue.get_timestamp_period()) * 1_000.0).round() as u64,
-            );
+            let mut info = adapter_info(&adapter, request.adapter_index, can_present, Some(enabled));
+            info.capabilities.timestamp_period_picoseconds =
+                acacia_rhi::Fact::estimated((f64::from(queue.get_timestamp_period()) * 1_000.0).round() as u64);
             let device = Arc::new(WgpuDevice::new(
                 self.data.instance.clone(),
                 adapter,
@@ -177,10 +162,7 @@ impl RhiBackendFactory for WgpuBackendFactory {
                 queue,
                 info.clone(),
             ));
-            Ok(OpenedDevice {
-                adapter: info,
-                device,
-            })
+            Ok(OpenedDevice { adapter: info, device })
         })
     }
 }

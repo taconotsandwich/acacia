@@ -18,12 +18,7 @@ pub fn outline_rows(source: &UiSourceDocument) -> Vec<UiDocumentOutlineRow> {
     rows
 }
 
-fn push_row(
-    source: &UiSourceDocument,
-    index: u32,
-    depth: i32,
-    rows: &mut Vec<UiDocumentOutlineRow>,
-) {
+fn push_row(source: &UiSourceDocument, index: u32, depth: i32, rows: &mut Vec<UiDocumentOutlineRow>) {
     let Some(element) = source.node(index).and_then(|node| node.element()) else {
         return;
     };
@@ -37,25 +32,15 @@ fn push_row(
         return;
     }
 
-    let classes = source
-        .attribute(index, "class")
-        .unwrap_or_default()
-        .to_owned();
+    let classes = source.attribute(index, "class").unwrap_or_default().to_owned();
     rows.push(UiDocumentOutlineRow {
         id: local_id(source, index).unwrap_or_default().to_owned(),
         tag: element.tag.clone(),
         label: label(&element.tag, &classes),
         depth,
-        text: source
-            .direct_text(index)
-            .unwrap_or_default()
-            .trim()
-            .to_owned(),
+        text: source.direct_text(index).unwrap_or_default().trim().to_owned(),
         classes,
-        inline_style: source
-            .attribute(index, "style")
-            .unwrap_or_default()
-            .to_owned(),
+        inline_style: source.attribute(index, "style").unwrap_or_default().to_owned(),
         html_id: source.attribute(index, "id").unwrap_or_default().to_owned(),
         has_children: element_children(source, index).next().is_some(),
     });

@@ -46,10 +46,7 @@ fn managed_reference_from_another_assembly_round_trips_through_its_public_fields
     let saved = play.save(source);
     assert_eq!(saved.nodes[0].refs.len(), 1);
     let packed_entity = play.reload(&saved);
-    assert_eq!(
-        play.state(packed_entity),
-        (COMPLETE_OBSERVATION, 2, STORED_POWER)
-    );
+    assert_eq!(play.state(packed_entity), (COMPLETE_OBSERVATION, 2, STORED_POWER));
     let packed_snapshot = managed_reference_table_snapshot(&play.app.world, packed_entity);
     assert_eq!(packed_snapshot.entries.len(), 1);
     assert_eq!(packed_snapshot.entries[0].1, play.reference_layout.type_id);
@@ -85,10 +82,7 @@ fn managed_reference_from_another_assembly_saves_changes_made_after_its_store() 
     let third = play.save(reloaded);
     assert_eq!(play.saved_power(&third), raised_again);
     let reloaded_again = play.reload(&third);
-    assert_eq!(
-        play.state(reloaded_again),
-        (COMPLETE_OBSERVATION, 3, raised_again)
-    );
+    assert_eq!(play.state(reloaded_again), (COMPLETE_OBSERVATION, 3, raised_again));
 
     play.finish(&[source, reloaded, reloaded_again]);
 }
@@ -174,14 +168,10 @@ impl ForeignPlay {
         app.add_plugin(acacia_script_cs::ScriptingPlugin);
         app.world.insert_resource(field_map);
         let registry = acacia_node::NodeComponentRegistry::new();
-        let load =
-            acacia_node::load::load_node_file(&mut app.world, &registry, &foreign_node_file())
-                .expect("load foreign reference node");
+        let load = acacia_node::load::load_node_file(&mut app.world, &registry, &foreign_node_file())
+            .expect("load foreign reference node");
         let source = load.root_entities[0];
-        assert!(
-            crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
-                .expect("initialize managed play runtime")
-        );
+        assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play runtime"));
         Self {
             app,
             registry,
@@ -193,36 +183,20 @@ impl ForeignPlay {
 
     /// The script's `(Observation, AwakeCount, ObservedPower)`.
     fn state(&self, entity: acacia_core::Entity) -> (i32, i32, i32) {
-        let store = self
-            .app
-            .world
-            .resource::<acacia_scripting_core::ManagedScriptStore>();
+        let store = self.app.world.resource::<acacia_scripting_core::ManagedScriptStore>();
         let entry = store
-            .get(
-                entity,
-                acacia_scripting_core::ScriptTypeId(self.script_layout.type_id),
-            )
+            .get(entity, acacia_scripting_core::ScriptTypeId(self.script_layout.type_id))
             .expect("ForeignReferenceScript managed storage");
         let fixed = entry.fixed_fields();
         let read = |name: &str| i32_at(fixed, field_offset(&self.script_layout, name));
-        (
-            read("Observation"),
-            read("AwakeCount"),
-            read("ObservedPower"),
-        )
+        (read("Observation"), read("AwakeCount"), read("ObservedPower"))
     }
 
     /// The script's `(ObservedBonus, ObservedOffset)`: what its last Update read.
     fn observed(&self, entity: acacia_core::Entity) -> (i32, [f32; 3]) {
-        let store = self
-            .app
-            .world
-            .resource::<acacia_scripting_core::ManagedScriptStore>();
+        let store = self.app.world.resource::<acacia_scripting_core::ManagedScriptStore>();
         let entry = store
-            .get(
-                entity,
-                acacia_scripting_core::ScriptTypeId(self.script_layout.type_id),
-            )
+            .get(entity, acacia_scripting_core::ScriptTypeId(self.script_layout.type_id))
             .expect("ForeignReferenceScript managed storage");
         let fixed = entry.fixed_fields();
         (
@@ -240,10 +214,7 @@ impl ForeignPlay {
     fn native_i32(&self, entity: acacia_core::Entity, name: &str) -> i32 {
         let snapshot = managed_reference_table_snapshot(&self.app.world, entity);
         assert_eq!(snapshot.entries.len(), 1);
-        i32_at(
-            &snapshot.entries[0].3,
-            field_offset(&self.reference_layout, name),
-        )
+        i32_at(&snapshot.entries[0].3, field_offset(&self.reference_layout, name))
     }
 
     /// Rewrites the ability's fixed fields in `entity`'s native reference table outside any
@@ -257,8 +228,7 @@ impl ForeignPlay {
         assert_eq!(snapshot.entries.len(), 1);
         let (reference_bits, type_id, layout_id, mut fixed, _, _) = snapshot.entries[0].clone();
         edit(&mut fixed, &self.reference_layout);
-        let id =
-            acacia_script_fields::ReferenceId::new(reference_bits).expect("valid reference ID");
+        let id = acacia_script_fields::ReferenceId::new(reference_bits).expect("valid reference ID");
         self.app
             .world
             .get_component_mut::<acacia_script_fields::ScriptReferenceTable>(entity)
@@ -300,23 +270,18 @@ impl ForeignPlay {
             &[entity],
         )
         .expect("save live foreign reference node");
-        let text =
-            acacia_node::to_toml_string(&saved).expect("serialize foreign reference node text");
-        let text_file =
-            acacia_node::parse_node_file(&text).expect("parse foreign reference node text");
-        let packed =
-            acacia_node::binary::write_binary(&text_file).expect("pack foreign reference node");
-        let packed_file =
-            acacia_node::binary::read_binary(&packed).expect("read packed foreign reference node");
+        let text = acacia_node::to_toml_string(&saved).expect("serialize foreign reference node text");
+        let text_file = acacia_node::parse_node_file(&text).expect("parse foreign reference node text");
+        let packed = acacia_node::binary::write_binary(&text_file).expect("pack foreign reference node");
+        let packed_file = acacia_node::binary::read_binary(&packed).expect("read packed foreign reference node");
         assert_eq!(packed_file, text_file);
         packed_file
     }
 
     /// Instantiates `file` and attaches its script, which runs Awake.
     fn reload(&mut self, file: &acacia_node::file::NodeFile) -> acacia_core::Entity {
-        let round_trip =
-            acacia_node::instantiate_node_file(&mut self.app.world, &self.registry, file, None)
-                .expect("instantiate saved foreign reference node");
+        let round_trip = acacia_node::instantiate_node_file(&mut self.app.world, &self.registry, file, None)
+            .expect("instantiate saved foreign reference node");
         let attach = attach_pending_managed_scripts_report(&mut self.app.world);
         assert_eq!(attach.attached, 1);
         assert_eq!(attach.failed, 0);
@@ -328,18 +293,14 @@ impl ForeignPlay {
             assert!(self.app.world.despawn(*entity));
         }
         assert_eq!(
-            crate::teardown_managed_play(&mut self.app.world)
-                .expect("shutdown managed play runtime"),
+            crate::teardown_managed_play(&mut self.app.world).expect("shutdown managed play runtime"),
             0
         );
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn field_offset(
-    layout: &acacia_script_fields::field_map::FieldBlobEntry,
-    name: &str,
-) -> usize {
+pub(super) fn field_offset(layout: &acacia_script_fields::field_map::FieldBlobEntry, name: &str) -> usize {
     usize::from(
         layout
             .fields

@@ -2,9 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use acacia_video::{
-    DecodeRequest, FileSource, VideoCodec, VideoContainer, VideoSource, default_registry,
-};
+use acacia_video::{DecodeRequest, FileSource, VideoCodec, VideoContainer, VideoSource, default_registry};
 use acacia_video_fixtures::conformance::record_rav1d_reference;
 
 use crate::generate::{GeneratedFixtures, GeneratedReference};
@@ -30,12 +28,8 @@ pub(super) fn generate_all(generated: &mut GeneratedFixtures) -> Result<(), Stri
             .ok_or_else(|| format!("{} has no reference directory", path.display()))?;
         fs::create_dir_all(parent)
             .map_err(|error| format!("create reference directory {}: {error}", parent.display()))?;
-        let source = FileSource::open(&fixture.path).map_err(|error| {
-            format!(
-                "open {} for rav1d reference: {error}",
-                fixture.path.display()
-            )
-        })?;
+        let source = FileSource::open(&fixture.path)
+            .map_err(|error| format!("open {} for rav1d reference: {error}", fixture.path.display()))?;
         let source: Arc<dyn VideoSource> = source;
         let request = DecodeRequest::new(
             VideoCodec::Av1,
@@ -45,8 +39,7 @@ pub(super) fn generate_all(generated: &mut GeneratedFixtures) -> Result<(), Stri
         );
         let bytes = record_rav1d_reference(registry, fixture.spec.file, source, request)
             .map_err(|error| format!("record {} reference: {error}", fixture.spec.file))?;
-        fs::write(&path, bytes)
-            .map_err(|error| format!("write rav1d reference {}: {error}", path.display()))?;
+        fs::write(&path, bytes).map_err(|error| format!("write rav1d reference {}: {error}", path.display()))?;
         fixture.reference = Some(GeneratedReference {
             file: path_string(&relative),
             path,

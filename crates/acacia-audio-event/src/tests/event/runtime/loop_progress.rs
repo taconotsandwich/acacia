@@ -55,9 +55,7 @@ fn markers(h: &mut Harness) -> Vec<(u32, u64)> {
     h.events
         .drain_notices()
         .filter_map(|notice| match notice {
-            AudioNotice::Marker {
-                marker, dsp_sample, ..
-            } => Some((marker, dsp_sample)),
+            AudioNotice::Marker { marker, dsp_sample, .. } => Some((marker, dsp_sample)),
             _ => None,
         })
         .collect()
@@ -122,9 +120,7 @@ fn layered_markers_wait_for_a_rendered_boundary_and_pause_without_duplicates() {
 fn child(h: &mut Harness) {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
-    let mut data = definition(Instrument::Programmer {
-        name: "child".into(),
-    });
+    let mut data = definition(Instrument::Programmer { name: "child".into() });
     data.name = "child".into();
     data.max_instances = 16;
     handle.set_loaded(data);
@@ -188,14 +184,7 @@ fn layered_catch_up_is_bounded_and_reports_lost_markers_or_actions() {
         assert!(h.events.notices.dropped() > 0);
         assert!(markers(&mut h).len() <= 4096);
         if actions {
-            assert!(
-                h.events
-                    .instance(id)
-                    .unwrap()
-                    .error()
-                    .unwrap()
-                    .contains("overflow")
-            );
+            assert!(h.events.instance(id).unwrap().error().unwrap().contains("overflow"));
             assert_eq!(h.events.instances.len(), 1);
         } else {
             assert!(h.events.instance(id).unwrap().error().is_none());

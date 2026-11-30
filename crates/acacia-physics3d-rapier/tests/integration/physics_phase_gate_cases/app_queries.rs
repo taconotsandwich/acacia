@@ -25,14 +25,8 @@ fn compound_collider_via_app() {
             .expect("rapier backend");
         let ha = backend.attach_child_collider(child_a, parent, col_a);
         let hb = backend.attach_child_collider(child_b, parent, col_b);
-        assert!(
-            ha.is_some(),
-            "attach_child_collider(child_a) should succeed"
-        );
-        assert!(
-            hb.is_some(),
-            "attach_child_collider(child_b) should succeed"
-        );
+        assert!(ha.is_some(), "attach_child_collider(child_a) should succeed");
+        assert!(hb.is_some(), "attach_child_collider(child_b) should succeed");
     }
 
     let pw = app.world.resource::<PhysicsWorld3D>();
@@ -67,8 +61,7 @@ fn raycast_through_app() {
 
     let target = app.world.spawn();
     app.world.insert(target, make_static());
-    app.world
-        .insert(target, Collider3D::cuboid(Vec3::new(1.0, 1.0, 1.0)));
+    app.world.insert(target, Collider3D::cuboid(Vec3::new(1.0, 1.0, 1.0)));
     insert_transform(&mut app.world, target, Vec3::new(0.0, 0.0, 10.0));
 
     for _ in 0..5 {
@@ -78,10 +71,7 @@ fn raycast_through_app() {
     let pw = app.world.resource::<PhysicsWorld3D>();
     let hit = pw.raycast(Vec3::ZERO, Vec3::Z, 100.0, u32::MAX);
 
-    assert!(
-        hit.is_some(),
-        "raycast along +Z should hit the static box at z=10"
-    );
+    assert!(hit.is_some(), "raycast along +Z should hit the static box at z=10");
     let hit = hit.unwrap();
     assert_eq!(hit.entity, target, "hit entity should be the static target");
     assert!(
@@ -148,21 +138,14 @@ fn trigger_enter_exit_cycle() {
     let mut entered = false;
     for _ in 0..10 {
         app.update();
-        entered |= trigger_events(&app)
-            .as_deref()
-            .unwrap_or_default()
-            .iter()
-            .any(|ev| {
-                ev.kind == TriggerEventKind3D::Enter
-                    && (ev.entity_a == sensor || ev.entity_b == sensor)
-                    && (ev.entity_a == mover || ev.entity_b == mover)
-            });
+        entered |= trigger_events(&app).as_deref().unwrap_or_default().iter().any(|ev| {
+            ev.kind == TriggerEventKind3D::Enter
+                && (ev.entity_a == sensor || ev.entity_b == sensor)
+                && (ev.entity_a == mover || ev.entity_b == mover)
+        });
     }
 
-    assert!(
-        entered,
-        "trigger Enter event should fire when mover overlaps sensor"
-    );
+    assert!(entered, "trigger Enter event should fire when mover overlaps sensor");
 
     let t = app.world.get_mut::<LocalTransform3D>(mover).unwrap();
     t.position = Vec3::new(100.0, 0.0, 0.0);
@@ -172,21 +155,14 @@ fn trigger_enter_exit_cycle() {
     let mut exited = false;
     for _ in 0..10 {
         app.update();
-        exited |= trigger_events(&app)
-            .as_deref()
-            .unwrap_or_default()
-            .iter()
-            .any(|ev| {
-                ev.kind == TriggerEventKind3D::Exit
-                    && (ev.entity_a == sensor || ev.entity_b == sensor)
-                    && (ev.entity_a == mover || ev.entity_b == mover)
-            });
+        exited |= trigger_events(&app).as_deref().unwrap_or_default().iter().any(|ev| {
+            ev.kind == TriggerEventKind3D::Exit
+                && (ev.entity_a == sensor || ev.entity_b == sensor)
+                && (ev.entity_a == mover || ev.entity_b == mover)
+        });
     }
 
-    assert!(
-        exited,
-        "trigger Exit event should fire when mover leaves sensor"
-    );
+    assert!(exited, "trigger Exit event should fire when mover leaves sensor");
 }
 
 #[test]
@@ -199,10 +175,7 @@ fn layer_filtering_end_to_end() {
     app.world.insert(
         body_a,
         ColliderProps3D {
-            filter: acacia_ecs::CollisionFilter {
-                membership: 1,
-                mask: 0,
-            },
+            filter: acacia_ecs::CollisionFilter { membership: 1, mask: 0 },
             ..Default::default()
         },
     );
@@ -214,10 +187,7 @@ fn layer_filtering_end_to_end() {
     app.world.insert(
         body_b,
         ColliderProps3D {
-            filter: acacia_ecs::CollisionFilter {
-                membership: 2,
-                mask: 0,
-            },
+            filter: acacia_ecs::CollisionFilter { membership: 2, mask: 0 },
             ..Default::default()
         },
     );
@@ -226,14 +196,10 @@ fn layer_filtering_end_to_end() {
     let mut collision_between_ab = false;
     for _ in 0..60 {
         app.update();
-        collision_between_ab |= collision_events(&app)
-            .as_deref()
-            .unwrap_or_default()
-            .iter()
-            .any(|ev| {
-                let ids = [ev.entity_a, ev.entity_b];
-                ids.contains(&body_a) && ids.contains(&body_b)
-            });
+        collision_between_ab |= collision_events(&app).as_deref().unwrap_or_default().iter().any(|ev| {
+            let ids = [ev.entity_a, ev.entity_b];
+            ids.contains(&body_a) && ids.contains(&body_b)
+        });
     }
 
     assert!(

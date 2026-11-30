@@ -62,19 +62,13 @@ unsafe fn transform<T: DeserializeOwned, R: Serialize>(
         let bytes = data.map_err(|err| report("data", err))?;
         let out = out.map_err(|err| report("out", err))?;
         if bytes.is_empty() || bytes.len() > MAX_REQUEST_BYTES {
-            return Err(value::invalid(
-                "graph request must contain 1..=4194304 bytes",
-            ));
+            return Err(value::invalid("graph request must contain 1..=4194304 bytes"));
         }
-        let request = acacia_binary::binary_value::decode(bytes)
-            .map_err(|error| value::invalid(&error.to_string()))?;
-        let request = acacia_binary::from_value(request)
-            .map_err(|error| value::invalid(&error.to_string()))?;
+        let request = acacia_binary::binary_value::decode(bytes).map_err(|error| value::invalid(&error.to_string()))?;
+        let request = acacia_binary::from_value(request).map_err(|error| value::invalid(&error.to_string()))?;
         let result = apply(request).map_err(|error| value::invalid(&error.to_string()))?;
-        let result =
-            acacia_binary::to_value(&result).map_err(|error| value::invalid(&error.to_string()))?;
-        let bytes = acacia_binary::binary_value::encode(&result)
-            .map_err(|error| value::invalid(&error.to_string()))?;
+        let result = acacia_binary::to_value(&result).map_err(|error| value::invalid(&error.to_string()))?;
+        let bytes = acacia_binary::binary_value::encode(&result).map_err(|error| value::invalid(&error.to_string()))?;
         super::source_graph::copy_bytes(&bytes, out)
     })();
     result.unwrap_or(-1)
@@ -99,24 +93,18 @@ pub unsafe extern "C" fn acacia_audio_source_graph_compose(
     // SAFETY: the caller upholds this export's contract, which is
     // `transform`'s.
     unsafe {
-        transform(
-            data,
-            length,
-            out,
-            capacity,
-            |mut request: ComposeRequest| {
-                let composition = request.definition.compose(
-                    &request.namespace,
-                    &request.subgraph,
-                    &request.bindings,
-                    &request.preset,
-                )?;
-                Ok(ComposeResult {
-                    definition: request.definition,
-                    composition,
-                })
-            },
-        )
+        transform(data, length, out, capacity, |mut request: ComposeRequest| {
+            let composition = request.definition.compose(
+                &request.namespace,
+                &request.subgraph,
+                &request.bindings,
+                &request.preset,
+            )?;
+            Ok(ComposeResult {
+                definition: request.definition,
+                composition,
+            })
+        })
     }
 }
 

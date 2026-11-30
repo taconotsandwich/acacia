@@ -51,42 +51,20 @@ pub fn qualify(gpu: &GpuDevice) {
     for sample_count in [1, 4] {
         for render_scale in [1.0, 0.75] {
             let case = format!("{sample_count}x at render scale {render_scale}");
-            Scene::new(gpu, &shaders, sample_count, render_scale)
-                .draws_the_atmosphere_behind_the_scene(&case);
+            Scene::new(gpu, &shaders, sample_count, render_scale).draws_the_atmosphere_behind_the_scene(&case);
         }
     }
 }
 
 pub(super) fn library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
     let registry = crate::shader_scenes::shader_registry(vec![
-        (
-            "acacia-material",
-            acacia_material::shader_registry::SHADER_VARIANT_SETS,
-        ),
-        (
-            "acacia-light3d",
-            acacia_light3d::shader_registry::VARIANT_SETS,
-        ),
-        (
-            "acacia-render3d",
-            acacia_render3d::shader_registry::VARIANT_SETS,
-        ),
-        (
-            "acacia-render",
-            acacia_render::shader_registry::VARIANT_SETS,
-        ),
-        (
-            "acacia-post",
-            acacia_post::shader_registry::SHARED_VARIANT_SETS,
-        ),
-        (
-            "acacia-post/post3d",
-            acacia_post::shader_registry::POST3D_VARIANT_SETS,
-        ),
-        (
-            "acacia-environment",
-            acacia_environment3d_shader_aot::VARIANT_SETS,
-        ),
+        ("acacia-material", acacia_material::shader_registry::SHADER_VARIANT_SETS),
+        ("acacia-light3d", acacia_light3d::shader_registry::VARIANT_SETS),
+        ("acacia-render3d", acacia_render3d::shader_registry::VARIANT_SETS),
+        ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
+        ("acacia-post", acacia_post::shader_registry::SHARED_VARIANT_SETS),
+        ("acacia-post/post3d", acacia_post::shader_registry::POST3D_VARIANT_SETS),
+        ("acacia-environment", acacia_environment3d_shader_aot::VARIANT_SETS),
     ]);
     acacia_shader_test_support::shared_library(&registry, shader_backend(gpu))
 }
@@ -118,10 +96,8 @@ impl Scene {
         app.add_plugin(acacia_material::LitPlugin);
         app.add_plugin(acacia_material::PbrPlugin);
         app.add_plugin(EnvironmentPlugin);
-        app.world
-            .register_component::<GlobalTransform3D>("GlobalTransform3D");
-        app.world
-            .register_component::<DirectionalLight3D>("DirectionalLight3D");
+        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT)
             .with_debug_readback()
             .create(gpu, app.world.resource_mut::<TextureStore>());
@@ -173,10 +149,7 @@ impl Scene {
     /// The frame position of the point `point`, in pixels.
     fn project(&self, point: Vec3) -> Vec2 {
         let ndc = self.view_proj.project_point3(point);
-        Vec2::new(
-            (ndc.x + 1.0) * 0.5 * WIDTH as f32,
-            (1.0 - ndc.y) * 0.5 * HEIGHT as f32,
-        )
+        Vec2::new((ndc.x + 1.0) * 0.5 * WIDTH as f32, (1.0 - ndc.y) * 0.5 * HEIGHT as f32)
     }
 
     /// The direction the camera sees through the middle of pixel `(x, y)`.
@@ -240,10 +213,7 @@ impl Scene {
             blue_over_red(least_blue) >= BLUE_OVER_RED,
             "{case}: the sky at {at:?} is {least_blue:?}, not blue"
         );
-        assert!(
-            dimmest >= DIMMEST_BLUE,
-            "{case}: the sky's blue falls to {dimmest}"
-        );
+        assert!(dimmest >= DIMMEST_BLUE, "{case}: the sky's blue falls to {dimmest}");
         assert!(
             brightest < brightness(sun_pixel),
             "{case}: the sky is as bright as the sun's disc, {sun_pixel:?}"

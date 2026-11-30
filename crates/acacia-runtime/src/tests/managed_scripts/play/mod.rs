@@ -13,10 +13,7 @@ mod reload;
 mod session;
 mod shutdown;
 
-fn immediate_dispatch_scope(
-    world: &mut acacia_ecs::World,
-    callback: &mut dyn FnMut(&mut acacia_ecs::World),
-) -> bool {
+fn immediate_dispatch_scope(world: &mut acacia_ecs::World, callback: &mut dyn FnMut(&mut acacia_ecs::World)) -> bool {
     callback(world);
     true
 }
@@ -91,18 +88,10 @@ fn play_load_error_reports_the_managed_message_once() {
 
     let message = "System.BadImageFormatException: Moment.Gameplay.dll\n";
     // SAFETY: `message` is a live UTF-8 buffer of its length.
-    unsafe {
-        play_load_error::acacia_managed_report_play_load_error(
-            message.as_ptr(),
-            message.len() as i32,
-        )
-    };
+    unsafe { play_load_error::acacia_managed_report_play_load_error(message.as_ptr(), message.len() as i32) };
     assert_eq!(
         super::managed_load_error(ScriptingError::LoadFailed(-2)).to_string(),
-        ScriptingError::ManagedLoadFailed(
-            "System.BadImageFormatException: Moment.Gameplay.dll".to_owned()
-        )
-        .to_string()
+        ScriptingError::ManagedLoadFailed("System.BadImageFormatException: Moment.Gameplay.dll".to_owned()).to_string()
     );
     assert_eq!(
         super::managed_load_error(ScriptingError::LoadFailed(-2)).to_string(),

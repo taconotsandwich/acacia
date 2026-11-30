@@ -227,8 +227,5 @@ fn every_winit_key_code_has_a_w3c_control_name() {
         .map(|control| control.name.to_string())
         .collect();
     let codes: Vec<_> = WINIT_KEY_CODES.iter().map(|&key| w3c_code(key)).collect();
-    assert_eq!(
-        names, codes,
-        "the keyboard declares every key in winit order"
-    );
+    assert_eq!(names, codes, "the keyboard declares every key in winit order");
 }

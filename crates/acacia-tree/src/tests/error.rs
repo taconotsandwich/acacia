@@ -3,9 +3,7 @@ use alloc::string::ToString;
 
 #[test]
 fn paths_join_like_the_managed_exception() {
-    let error = TreeError::new("unknown key.")
-        .at("[1]", false)
-        .at("all", true);
+    let error = TreeError::new("unknown key.").at("[1]", false).at("all", true);
     assert_eq!(error.path(), "all[1]");
     let nested = TreeError::at_path("next", "bad.").at("first", true);
     assert_eq!(nested.to_string(), "first.next: bad.");

@@ -18,10 +18,7 @@ fn point(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &
         )
         .unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
-    [
-        rect.x + rect.width.get() / 2.0,
-        rect.y + rect.height.get() / 2.0,
-    ]
+    [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
 
 fn carry(app: &mut App, start: [f32; 2], end: [f32; 2]) {
@@ -74,13 +71,7 @@ fn node_asset_drags_use_hierarchy_and_viewport_commands_with_single_step_undo() 
     let (_temp, mut app, thread, entity, asset, parent) = node_asset_project();
     for viewport in [false, true] {
         let before = thread.handle().read().snapshot;
-        let source = point(
-            &app,
-            entity,
-            "assets",
-            &format!("asset:{asset}"),
-            "asset-entry",
-        );
+        let source = point(&app, entity, "assets", &format!("asset:{asset}"), "asset-entry");
         let target = if viewport {
             menus::point(&app, entity, "world-input", None)
         } else {
@@ -117,13 +108,7 @@ fn asset_drags_outlive_their_window_focus() {
     for focus_lost_mid_drag in [false, true] {
         window_focus(&mut app, focus_lost_mid_drag);
         let before = thread.handle().read().snapshot.nodes.len();
-        let source = point(
-            &app,
-            entity,
-            "assets",
-            &format!("asset:{asset}"),
-            "asset-entry",
-        );
+        let source = point(&app, entity, "assets", &format!("asset:{asset}"), "asset-entry");
         let target = point(&app, entity, "hierarchy", &parent, "hierarchy-row");
         carry(&mut app, source, target);
         if focus_lost_mid_drag {
@@ -167,20 +152,11 @@ fn cancelled_and_stale_asset_drags_do_not_create_nodes() {
         .unwrap();
     run_until_idle(&mut app);
     for replace_world in [false, true] {
-        let source = point(
-            &app,
-            entity,
-            "assets",
-            &format!("asset:{asset}"),
-            "asset-entry",
-        );
+        let source = point(&app, entity, "assets", &format!("asset:{asset}"), "asset-entry");
         let target = menus::point(&app, entity, "hierarchy", None);
         carry(&mut app, source, target);
         if replace_world {
-            thread
-                .handle()
-                .command(|session| session.new_world(None))
-                .unwrap();
+            thread.handle().command(|session| session.new_world(None)).unwrap();
         } else {
             viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
         }
@@ -195,11 +171,7 @@ fn cancelled_and_stale_asset_drags_do_not_create_nodes() {
 
 /// Inspects a new node with a UI canvas and scrolls the canvas's asset field
 /// into view. Returns the node's id and the field's row.
-fn canvas_field(
-    app: &mut App,
-    thread: &SessionThread,
-    entity: acacia_core::Entity,
-) -> (String, InspectorRow) {
+fn canvas_field(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity) -> (String, InspectorRow) {
     let node = thread
         .handle()
         .with_session(|session| {
@@ -212,8 +184,7 @@ fn canvas_field(
         .unwrap();
     run_until_idle(app);
     let snapshot = thread.handle().read().snapshot;
-    let panel =
-        InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
+    let panel = InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
     let (index, field) = panel
         .rows
         .into_iter()
@@ -250,13 +221,7 @@ fn dragging_an_asset_into_a_reference_field_preserves_the_inspected_node() {
     let asset = thread.handle().read().snapshot.selected_asset_id.clone();
     let (node, field) = canvas_field(&mut app, &thread, entity);
     let before = thread.handle().read().snapshot;
-    let source = point(
-        &app,
-        entity,
-        "assets",
-        &format!("asset:{asset}"),
-        "asset-entry",
-    );
+    let source = point(&app, entity, "assets", &format!("asset:{asset}"), "asset-entry");
     let target = point(&app, entity, "inspector-fields", &field.key, "field-picker");
     carry(&mut app, source, target);
     pointer_frame(&mut app, target, false);
@@ -280,19 +245,11 @@ fn an_asset_drop_applies_to_a_field_whose_value_changed_during_the_drag() {
     let (stamp, value) = (field.stamp.clone(), asset.clone());
     let result = thread
         .handle()
-        .command(move |session| {
-            session.edit_inspector_field(&stamp, InspectorFieldEdit::Value(&value))
-        })
+        .command(move |session| session.edit_inspector_field(&stamp, InspectorFieldEdit::Value(&value)))
         .unwrap();
     assert!(result.is_success(), "{result:?}");
     run_until_idle(&mut app);
-    let source = point(
-        &app,
-        entity,
-        "assets",
-        &format!("asset:{asset}"),
-        "asset-entry",
-    );
+    let source = point(&app, entity, "assets", &format!("asset:{asset}"), "asset-entry");
     let target = point(&app, entity, "inspector-fields", &field.key, "field-picker");
     carry(&mut app, source, target);
     let stamp = current(&thread, &field).stamp;
@@ -329,23 +286,14 @@ fn an_asset_drag_selects_nothing_lights_rows_and_drops_during_play() {
     let before = thread.handle().read().snapshot;
     assert!(before.play_session_state.is_active());
     assert_ne!(before.selected_asset_id, asset);
-    let source = point(
-        &app,
-        entity,
-        "assets",
-        &format!("asset:{asset}"),
-        "asset-entry",
-    );
+    let source = point(&app, entity, "assets", &format!("asset:{asset}"), "asset-entry");
     let viewport = menus::point(&app, entity, "world-input", None);
     carry(&mut app, source, viewport);
     let world = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let input = document.element_handle("world-input").unwrap();
-        document
-            .view()
-            .classes(document.resolve(input).unwrap())
-            .to_vec()
+        document.view().classes(document.resolve(input).unwrap()).to_vec()
     };
     assert!(!world.iter().any(|class| class == "asset-drop-hover"));
     let row = point(&app, entity, "hierarchy", &parent, "hierarchy-row");
@@ -386,13 +334,7 @@ fn a_refused_asset_drop_logs_a_world_warning() {
     let asset = snapshot.selected_asset_id.clone();
     let node = snapshot.nodes[0].id.clone();
     for target in ["hierarchy", "viewport"] {
-        let source = point(
-            &app,
-            entity,
-            "assets",
-            &format!("asset:{asset}"),
-            "asset-entry",
-        );
+        let source = point(&app, entity, "assets", &format!("asset:{asset}"), "asset-entry");
         let end = if target == "hierarchy" {
             point(&app, entity, "hierarchy", &node, "hierarchy-row")
         } else {

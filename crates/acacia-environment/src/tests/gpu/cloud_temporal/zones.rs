@@ -6,11 +6,11 @@ use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
 fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight: f32) -> Entity {
     let profile = Handle::new(AssetId::new());
     assert!(profile.set_loading());
-    assert!(profile.set_loaded(ZoneProfile::new().with(
-        crate::cloud_zone::CloudCoverageOverride {
+    assert!(
+        profile.set_loaded(ZoneProfile::new().with(crate::cloud_zone::CloudCoverageOverride {
             coverage: ZoneValue::set(coverage)
-        }
-    )));
+        }))
+    );
     let entity = fixture.scene.app.world.spawn();
     fixture.scene.app.world.insert(
         entity,
@@ -36,15 +36,7 @@ fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight:
 fn qualify(gpu: &GpuDevice) {
     let mut zoned = Fixture::new(gpu, 0.0, false);
     let mut authored = Fixture::new(gpu, 0.0, false);
-    assert!(
-        zoned
-            .scene
-            .app
-            .world
-            .resource::<CloudNoiseState>()
-            .textures
-            .is_none()
-    );
+    assert!(zoned.scene.app.world.resource::<CloudNoiseState>().textures.is_none());
     let a = View {
         position: Vec3::new(12_000.0, 0.0, 0.0),
         layers: 2,
@@ -62,25 +54,13 @@ fn qualify(gpu: &GpuDevice) {
     let clear = zoned.render(gpu, b, options);
     assert!(clear.raw.is_none());
     assert!(
-        zoned
-            .scene
-            .app
-            .world
-            .resource::<CloudNoiseState>()
-            .textures
-            .is_none(),
+        zoned.scene.app.world.resource::<CloudNoiseState>().textures.is_none(),
         "an all-clear output must not eagerly upload noise"
     );
     let inside = zoned.render(gpu, a, options);
     zoned.finish_frame();
     assert!(
-        zoned
-            .scene
-            .app
-            .world
-            .resource::<CloudNoiseState>()
-            .textures
-            .is_some(),
+        zoned.scene.app.world.resource::<CloudNoiseState>().textures.is_some(),
         "first positive resolved view must lazily make the one noise pair"
     );
     authored.clouds().coverage = 0.5;
@@ -195,22 +175,14 @@ fn qualify(gpu: &GpuDevice) {
     zoned.finish_frame();
     authored.finish_frame();
 
-    let sky =
-        super::super::capture::cubemap(&mut zoned.scene.app, gpu, 16, &[[[128, 192, 255, 255]; 6]]);
-    zoned
-        .scene
-        .app
-        .world
-        .insert_resource(acacia_render3d::skybox::Skybox {
-            cubemap: sky,
-            intensity: 100.0,
-            rotation: 0.0,
-            enabled: true,
-        });
-    assert_eq!(
-        super::super::render(&mut zoned.scene.app, gpu),
-        [super::super::CAPTURE]
-    );
+    let sky = super::super::capture::cubemap(&mut zoned.scene.app, gpu, 16, &[[[128, 192, 255, 255]; 6]]);
+    zoned.scene.app.world.insert_resource(acacia_render3d::skybox::Skybox {
+        cubemap: sky,
+        intensity: 100.0,
+        rotation: 0.0,
+        enabled: true,
+    });
+    assert_eq!(super::super::render(&mut zoned.scene.app, gpu), [super::super::CAPTURE]);
     let clear_capture = super::super::capture::read_capture(&zoned.scene.app, gpu);
     let count = zoned
         .scene
@@ -248,10 +220,7 @@ fn qualify(gpu: &GpuDevice) {
         .get_component_mut::<GlobalTransform3D>(zone)
         .unwrap()
         .position = Vec3::ZERO;
-    assert_eq!(
-        super::super::render(&mut zoned.scene.app, gpu),
-        [super::super::CAPTURE]
-    );
+    assert_eq!(super::super::render(&mut zoned.scene.app, gpu), [super::super::CAPTURE]);
     assert_eq!(
         zoned
             .scene
@@ -268,17 +237,8 @@ fn qualify(gpu: &GpuDevice) {
             .zip(&clear_capture)
             .any(|(a, b)| (*a - *b).abs().max_element() > 0.01)
     );
-    super::super::capture_sh::check_captured_coefficients(
-        &zoned.scene.app,
-        gpu,
-        "zoned cloud coverage",
-    );
-    let sky = super::super::capture::cubemap(
-        &mut authored.scene.app,
-        gpu,
-        16,
-        &[[[128, 192, 255, 255]; 6]],
-    );
+    super::super::capture_sh::check_captured_coefficients(&zoned.scene.app, gpu, "zoned cloud coverage");
+    let sky = super::super::capture::cubemap(&mut authored.scene.app, gpu, 16, &[[[128, 192, 255, 255]; 6]]);
     authored
         .scene
         .app
@@ -310,10 +270,7 @@ fn qualify(gpu: &GpuDevice) {
         .get_component_mut::<GlobalTransform3D>(zone)
         .unwrap()
         .position = a.position;
-    assert_eq!(
-        super::super::render(&mut zoned.scene.app, gpu),
-        [super::super::CAPTURE]
-    );
+    assert_eq!(super::super::render(&mut zoned.scene.app, gpu), [super::super::CAPTURE]);
     assert_eq!(
         super::super::capture::read_capture(&zoned.scene.app, gpu),
         clear_capture

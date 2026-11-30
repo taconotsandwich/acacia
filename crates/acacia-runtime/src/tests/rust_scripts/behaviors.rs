@@ -4,8 +4,7 @@ use acacia_app::{AppExit, MinimalPlugins, Time};
 use acacia_ecs::{Component, WorldAccess};
 use acacia_script_fields::PendingScriptFields;
 use acacia_script_rs::{
-    Behavior, BehaviorHandle, BehaviorInput, BehaviorStatus, BehaviorStep, ScriptCtx, ScriptSeams,
-    Start, script,
+    Behavior, BehaviorHandle, BehaviorInput, BehaviorStatus, BehaviorStep, ScriptCtx, ScriptSeams, Start, script,
 };
 
 use super::{author, fixture_app, run_native_boot_attach, wire_native_rust_scripts};
@@ -61,20 +60,10 @@ fn hosted_play_runs_wait_mutate_wait_and_end_of_frame_through_installed_systems(
             .resource_mut::<Time>()
             .advance_before_schedule(Duration::from_millis(125));
         app.run_once();
-        let context = ScriptCtx::new(
-            entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&app.world),
-            &seams,
-        );
+        let context = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&app.world), &seams);
         let actor = context.get::<BehaviorActor>().unwrap();
         assert_eq!(actor.stage, expected);
-        assert_eq!(
-            exit.exit_code(),
-            if expected == 3 { Some(23) } else { None }
-        );
+        assert_eq!(exit.exit_code(), if expected == 3 { Some(23) } else { None });
         let status = actor.handle.as_ref().unwrap().status();
         assert_eq!(
             status,

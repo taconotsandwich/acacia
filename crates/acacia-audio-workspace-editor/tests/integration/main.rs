@@ -9,9 +9,7 @@ extern crate acacia_editor_ui;
 extern crate acacia_graph_editor;
 
 mod driver;
-use driver::{
-    fixture_from, host_frame, managed_session_turn, run_until_idle, service_fixture_with,
-};
+use driver::{fixture_from, host_frame, managed_session_turn, run_until_idle, service_fixture_with};
 
 mod support;
 use support::*;

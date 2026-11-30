@@ -35,17 +35,9 @@ fn emission_texture() -> Handle<Texture> {
     })
 }
 
-fn setup(
-    gpu: &GpuDevice,
-    shaders: &Arc<ShaderLibrary>,
-    samples: u32,
-) -> (LitScene, Vec<Handle<LightmapData>>) {
+fn setup(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32) -> (LitScene, Vec<Handle<LightmapData>>) {
     let config = configs()
-        .find(|config| {
-            config.path == RenderingPath::Deferred
-                && config.samples == samples
-                && config.scale == 1.0
-        })
+        .find(|config| config.path == RenderingPath::Deferred && config.samples == samples && config.scale == 1.0)
         .unwrap();
     let mut scene = LitScene::new(gpu, shaders, config);
     scene.without_temporal_accumulation();
@@ -53,11 +45,7 @@ fn setup(
     let mut mesh = cube_mesh();
     mesh.uv_sets.resize_with(2, Vec::new);
     mesh.uv_sets[1] = mesh.uvs.clone();
-    scene
-        .world_mut()
-        .get_component_mut::<MeshFilter3D>(wall)
-        .unwrap()
-        .mesh = loaded(mesh);
+    scene.world_mut().get_component_mut::<MeshFilter3D>(wall).unwrap().mesh = loaded(mesh);
     let source_path = "project://assets/lightmap-scattering.acacianode";
     let node = "5ae60aa1-774d-4588-9ffc-b48ae1ac7307".parse().unwrap();
     let key = LightmapData::baked_path(Path::new(source_path), node)
@@ -164,36 +152,20 @@ fn check(gpu: &GpuDevice, role: &str) {
         let albedo = Vec3::new(0.5, 0.7, 0.2);
         let mut full_baked = None;
         for mask in [0.0, 1.0, 0.35] {
-            let (baked_narrow, _) =
-                render(&mut scene, albedo, mask, &narrow, &emission, true, false);
+            let (baked_narrow, _) = render(&mut scene, albedo, mask, &narrow, &emission, true, false);
             let (baked_wide, _) = render(&mut scene, albedo, mask, &wide, &emission, true, false);
-            let (emitted_narrow, _) =
-                render(&mut scene, albedo, mask, &narrow, &emission, false, true);
+            let (emitted_narrow, _) = render(&mut scene, albedo, mask, &narrow, &emission, false, true);
             let (emitted_wide, _) = render(&mut scene, albedo, mask, &wide, &emission, false, true);
-            let (combined, exposure) =
-                render(&mut scene, albedo, mask, &wide, &emission, true, true);
+            let (combined, exposure) = render(&mut scene, albedo, mask, &wide, &emission, true, true);
             assert!(baked_narrow.iter().any(|value| value.max_element() > 0.03));
-            let red = emitted_narrow
-                .iter()
-                .map(|value| value.x)
-                .fold(0.0, f32::max);
-            let blue = emitted_narrow
-                .iter()
-                .map(|value| value.z)
-                .fold(0.0, f32::max);
-            assert!(
-                red > 0.1 && blue > 0.1,
-                "authored emission pattern must be visible"
-            );
+            let red = emitted_narrow.iter().map(|value| value.x).fold(0.0, f32::max);
+            let blue = emitted_narrow.iter().map(|value| value.z).fold(0.0, f32::max);
+            assert!(red > 0.1 && blue > 0.1, "authored emission pattern must be visible");
             assert!(
                 max_error(&emitted_narrow, &emitted_wide) < 0.005,
                 "{role} {samples}x mask{mask}: authored emission must remain sharp"
             );
-            let sum: Vec<_> = baked_wide
-                .iter()
-                .zip(&emitted_wide)
-                .map(|(a, b)| *a + *b)
-                .collect();
+            let sum: Vec<_> = baked_wide.iter().zip(&emitted_wide).map(|(a, b)| *a + *b).collect();
             assert!(
                 max_error(&combined, &sum) < 0.012,
                 "{role} {samples}x mask{mask}: baked diffuse and sharp emission combine once"
@@ -209,8 +181,7 @@ fn check(gpu: &GpuDevice, role: &str) {
                 );
                 full_baked = Some((baked_narrow.clone(), baked_wide.clone()));
                 scene.set_exposure(2.0);
-                let (quarter, quarter_exposure) =
-                    render(&mut scene, albedo, mask, &wide, &emission, true, true);
+                let (quarter, quarter_exposure) = render(&mut scene, albedo, mask, &wide, &emission, true, true);
                 assert!((quarter_exposure / exposure - 0.25).abs() < 0.0001);
                 let expected: Vec<_> = combined.iter().map(|value| *value * 0.25).collect();
                 assert!(max_error(&quarter, &expected) < 0.012);
@@ -228,9 +199,7 @@ fn check(gpu: &GpuDevice, role: &str) {
                     "{role} {samples}x: fractional mask must not apply albedo/mask twice"
                 );
             }
-            println!(
-                "li41-sss {role} {samples}x mask{mask}: visibleB/visibleE, E-sharp and E+B decomposition reached"
-            );
+            println!("li41-sss {role} {samples}x mask{mask}: visibleB/visibleE, E-sharp and E+B decomposition reached");
         }
         let (black_baked, _) = render(&mut scene, Vec3::ZERO, 1.0, &wide, &emission, true, false);
         assert!(black_baked.iter().all(|value| value.max_element() < 0.0001));

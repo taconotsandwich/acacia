@@ -51,24 +51,13 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
     .unwrap();
 
     assert_eq!(
-        capture::read(
-            &app_dir
-                .join("Contents/Resources")
-                .join(ENGINE_IDENTITY_FILE)
-        )
-        .unwrap(),
+        capture::read(&app_dir.join("Contents/Resources").join(ENGINE_IDENTITY_FILE)).unwrap(),
         acacia_engine_identity::compiled()
     );
     let helper_app = macos_editor_helper_app_path(&app_dir);
-    assert_eq!(
-        helper_app,
-        app_dir.join("Contents/Library/Helpers/Acacia Editor.app")
-    );
+    assert_eq!(helper_app, app_dir.join("Contents/Library/Helpers/Acacia Editor.app"));
     let helper_executable = macos_editor_helper_executable_path(&app_dir);
-    assert_eq!(
-        helper_executable,
-        helper_app.join("Contents/MacOS/acacia-editor-app")
-    );
+    assert_eq!(helper_executable, helper_app.join("Contents/MacOS/acacia-editor-app"));
     assert_eq!(std::fs::read(&helper_executable).unwrap(), b"EDITOR-SHELL");
     assert_eq!(
         std::fs::read(helper_executable.with_file_name("acacia-play-child")).unwrap(),
@@ -126,8 +115,7 @@ fn authored_applications_keep_distinct_payloads_after_build_outputs_are_removed(
     for (stage_bundle, executable, payload, launcher_executable, launcher_payload) in [
         (
             stage_macos_acacia_bundle as fn(&Path, AcaciaBundleStage<'_>) -> Result<(), String>,
-            "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-app"
-                .to_owned(),
+            "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-app".to_owned(),
             "Contents/Library/Helpers/Acacia Editor.app/Contents/Resources",
             "Contents/MacOS/acacia-launcher-app".to_owned(),
             "Contents/Resources",
@@ -151,11 +139,7 @@ fn authored_applications_keep_distinct_payloads_after_build_outputs_are_removed(
         std::fs::write(&manifest, b"{}").unwrap();
         let source = crate::dev_bundle::project::fixture_payload(root);
         let launcher_source = crate::dev_bundle::project::fixture_payload(&root.join("launcher"));
-        std::fs::write(
-            launcher_source.join("data/worlds/main.bin"),
-            b"LAUNCHER-WORLD",
-        )
-        .unwrap();
+        std::fs::write(launcher_source.join("data/worlds/main.bin"), b"LAUNCHER-WORLD").unwrap();
         let bundle = root.join("bundle");
         let stage = AcaciaBundleStage {
             identity: &acacia_engine_identity::compiled(),
@@ -181,28 +165,19 @@ fn authored_applications_keep_distinct_payloads_after_build_outputs_are_removed(
         std::fs::remove_dir_all(&source).unwrap();
         std::fs::remove_dir_all(&launcher_source).unwrap();
         std::fs::remove_file(&editor_bin).unwrap();
-        assert_eq!(
-            std::fs::read(bundle.join(launcher_executable)).unwrap(),
-            b"TOOL"
-        );
+        assert_eq!(std::fs::read(bundle.join(launcher_executable)).unwrap(), b"TOOL");
         assert_eq!(
             std::fs::read(bundle.join(launcher_payload).join("data/worlds/main.bin")).unwrap(),
             b"LAUNCHER-WORLD"
         );
-        assert_eq!(
-            std::fs::read(bundle.join(executable)).unwrap(),
-            b"AUTHORED-EDITOR"
-        );
+        assert_eq!(std::fs::read(bundle.join(executable)).unwrap(), b"AUTHORED-EDITOR");
         for file in [
             "data/runtime.bin",
             "data/catalog.bin",
             "data/worlds/main.bin",
             "scripts/editor.bin",
         ] {
-            assert_eq!(
-                std::fs::read(bundle.join(payload).join(file)).unwrap(),
-                file.as_bytes()
-            );
+            assert_eq!(std::fs::read(bundle.join(payload).join(file)).unwrap(), file.as_bytes());
         }
     }
 }
@@ -232,16 +207,8 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
     for stale in ["acacia-launcher-app", "acacia-editor-app", "acacia-editor"] {
         std::fs::write(stale_bin.join(stale), b"STALE-HEADED-ARTIFACT").unwrap();
     }
-    std::fs::write(
-        stale_bin.join("editor-package-build.json"),
-        b"STALE-MANIFEST",
-    )
-    .unwrap();
-    std::fs::write(
-        stale_resources.join("editor-package-build.json"),
-        b"STALE-MANIFEST",
-    )
-    .unwrap();
+    std::fs::write(stale_bin.join("editor-package-build.json"), b"STALE-MANIFEST").unwrap();
+    std::fs::write(stale_resources.join("editor-package-build.json"), b"STALE-MANIFEST").unwrap();
 
     stage_cli_bundle(
         root,
@@ -257,10 +224,7 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
     let staged_bin = bundle_dir.join("bin");
     let cli_entry = staged_bin.join("acacia");
     assert!(
-        std::fs::symlink_metadata(&cli_entry)
-            .unwrap()
-            .file_type()
-            .is_symlink(),
+        std::fs::symlink_metadata(&cli_entry).unwrap().file_type().is_symlink(),
         "the headless bundle must stage the CLI"
     );
     assert_eq!(std::fs::read_link(&cli_entry).unwrap(), cli_bin);
@@ -277,11 +241,7 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
         );
     }
     assert!(!staged_bin.join("editor-package-build.json").exists());
-    assert!(
-        !bundle_dir
-            .join("resources/editor-package-build.json")
-            .exists()
-    );
+    assert!(!bundle_dir.join("resources/editor-package-build.json").exists());
     assert!(
         !super::super::macos_app_dir(root).exists(),
         "the headless bundle must not produce a macOS .app"
@@ -334,10 +294,7 @@ fn staged_bundles_are_found_again_from_every_tool() {
     for (bundle, tools) in [
         (Bundle::macos(app_dir.join("Contents")), &Tool::ALL[..]),
         (Bundle::prefix(tree), &Tool::ALL[..]),
-        (
-            Bundle::prefix(cli_tree),
-            &[Tool::Cli, Tool::ImportWorker][..],
-        ),
+        (Bundle::prefix(cli_tree), &[Tool::Cli, Tool::ImportWorker][..]),
     ] {
         for &tool in tools {
             let executable = bundle.tool(tool);

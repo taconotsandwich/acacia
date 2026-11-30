@@ -13,18 +13,10 @@ mod workgroup;
 
 pub(super) fn legalize(words: &mut Vec<u32>) -> Result<(), String> {
     let mut module = load_words(words.as_slice()).map_err(|error| error.to_string())?;
-    let mut ids = Ids(module
-        .header
-        .as_ref()
-        .ok_or("SPIR-V header is missing")?
-        .bound);
+    let mut ids = Ids(module.header.as_ref().ok_or("SPIR-V header is missing")?.bound);
     sample_mask::lower(&mut module, &mut ids)?;
     workgroup::lower(&mut module, &mut ids)?;
-    module
-        .header
-        .as_mut()
-        .expect("loaded SPIR-V has a header")
-        .bound = ids.0;
+    module.header.as_mut().expect("loaded SPIR-V has a header").bound = ids.0;
     *words = module.assemble();
     Ok(())
 }
@@ -49,9 +41,7 @@ fn definitions(module: &Module) -> BTreeMap<u32, Instruction> {
 
 fn pointer(definition: &Instruction) -> Option<(StorageClass, u32)> {
     match (definition.class.opcode, definition.operands.as_slice()) {
-        (Op::TypePointer, [Operand::StorageClass(class), Operand::IdRef(base)]) => {
-            Some((*class, *base))
-        }
+        (Op::TypePointer, [Operand::StorageClass(class), Operand::IdRef(base)]) => Some((*class, *base)),
         _ => None,
     }
 }

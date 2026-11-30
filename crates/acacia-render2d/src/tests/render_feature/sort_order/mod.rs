@@ -5,12 +5,7 @@ fn drawn(world: &World) -> Vec<Vec2> {
     collect_sprites(world)
         .sprites
         .iter()
-        .map(|sprite| {
-            Vec2::new(
-                sprite.instance.affine2_row0[2],
-                sprite.instance.affine2_row1[2],
-            )
-        })
+        .map(|sprite| Vec2::new(sprite.instance.affine2_row0[2], sprite.instance.affine2_row1[2]))
         .collect()
 }
 
@@ -66,20 +61,8 @@ fn isometric_sort_orders_by_the_projection_at_full_precision() {
     let sprite = loaded_sprite(loaded_atlas());
     // At 30 degrees (0, 2) projects to 1.0 and (2, 0) to about 1.73, so
     // (2, 0) is farther back and draws first.
-    spawn_sorted(
-        &mut world,
-        &sprite,
-        (0, 0),
-        Vec2::new(0.0, 2.0),
-        IsometricSort,
-    );
-    spawn_sorted(
-        &mut world,
-        &sprite,
-        (0, 0),
-        Vec2::new(2.0, 0.0),
-        IsometricSort,
-    );
+    spawn_sorted(&mut world, &sprite, (0, 0), Vec2::new(0.0, 2.0), IsometricSort);
+    spawn_sorted(&mut world, &sprite, (0, 0), Vec2::new(2.0, 0.0), IsometricSort);
 
     assert_eq!(drawn(&world), [Vec2::new(2.0, 0.0), Vec2::new(0.0, 2.0)]);
 }

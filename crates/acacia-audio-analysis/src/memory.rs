@@ -21,13 +21,12 @@ impl AnalysisReservation {
         analyzer_bytes: usize,
         shared_bytes: usize,
     ) -> Result<Self, AudioError> {
-        let bytes =
-            analyzer_bytes
-                .checked_add(shared_bytes)
-                .ok_or(AudioError::InvalidParameter {
-                    name: "analysis memory",
-                    reason: "allocation capacity overflows",
-                })?;
+        let bytes = analyzer_bytes
+            .checked_add(shared_bytes)
+            .ok_or(AudioError::InvalidParameter {
+                name: "analysis memory",
+                reason: "allocation capacity overflows",
+            })?;
         let mut analyzer = memory
             .map(|memory| memory.reserve(AudioMemoryCategory::Analysis, bytes as u64))
             .transpose()?;

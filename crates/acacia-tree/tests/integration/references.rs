@@ -2,8 +2,7 @@ use crate::support::fixture;
 use crate::tree_object;
 use crate::types::TreeStats;
 use acacia_tree::{
-    Implementation, LoadMode, Shared, Table, TreeError, TreeObject, TreeReader, TreeReference,
-    TreeWriter, Value,
+    Implementation, LoadMode, Shared, Table, TreeError, TreeObject, TreeReader, TreeReference, TreeWriter, Value,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -117,11 +116,7 @@ struct TreeAbilitySet {
     set: HashSet<Ability>,
 }
 
-tree_object!(
-    TreeAbilitySet,
-    "Acacia.Engine.Tests.TreeAbilitySet",
-    [owned, set]
-);
+tree_object!(TreeAbilitySet, "Acacia.Engine.Tests.TreeAbilitySet", [owned, set]);
 
 /// The managed `TreeRange<T>`.
 #[derive(Debug, Default)]
@@ -131,16 +126,8 @@ struct TreeRange<T> {
     step: T,
 }
 
-tree_object!(
-    TreeRange<i32>,
-    "Acacia.Engine.Tests.TreeRange",
-    [max, min, step]
-);
-tree_object!(
-    TreeRange<f32>,
-    "Acacia.Engine.Tests.TreeRange",
-    [max, min, step]
-);
+tree_object!(TreeRange<i32>, "Acacia.Engine.Tests.TreeRange", [max, min, step]);
+tree_object!(TreeRange<f32>, "Acacia.Engine.Tests.TreeRange", [max, min, step]);
 
 /// The managed `TreeSecret`, whose fields are private in C#.
 #[derive(Debug)]
@@ -335,21 +322,13 @@ fn references_read_back_shared_and_to_the_same_bytes() {
 #[test]
 fn invalid_references_fail_strict_with_the_managed_path() {
     let cases = [
-        (
-            "ref_unresolved",
-            "first",
-            "'$ref' 9 names no object in the tree.",
-        ),
+        ("ref_unresolved", "first", "'$ref' 9 names no object in the tree."),
         (
             "ref_unknown_type",
             "first",
             "'Acacia.Engine.Tests.Missing' is not a known [Reference] implementation of 'Acacia.Engine.Tests.ITreeAbility'.",
         ),
-        (
-            "ref_with_fields",
-            "first",
-            "A '$ref' table holds no other keys.",
-        ),
+        ("ref_with_fields", "first", "A '$ref' table holds no other keys."),
         ("id_duplicate", "second", "'$id' 1 appears twice."),
     ];
     for (name, path, detail) in cases {
@@ -363,10 +342,7 @@ fn invalid_references_fail_strict_with_the_managed_path() {
 fn null_with_another_key_is_an_object_whose_null_key_is_unknown() {
     let bytes = fixture("null_extra_key.invalid.aval");
     let error = acacia_tree::read::<TreeHolder>(&bytes, LoadMode::Strict).expect_err("strict");
-    assert_eq!(
-        (error.path(), error.detail()),
-        ("child.$null", "unknown key.")
-    );
+    assert_eq!((error.path(), error.detail()), ("child.$null", "unknown key."));
 }
 
 #[test]
@@ -395,9 +371,7 @@ fn a_ref_before_its_object_reads_the_later_first_occurrence() {
     acacia_tree::read_table_into(&tree, &mut book, LoadMode::Strict).expect("reads");
     let first = book.first.expect("first");
     assert!(first.ptr_eq(book.second.as_ref().expect("second")));
-    assert!(
-        matches!(&*first.borrow(), ITreeAbility::Dash(TreeDash { distance }) if *distance == 3.0)
-    );
+    assert!(matches!(&*first.borrow(), ITreeAbility::Dash(TreeDash { distance }) if *distance == 3.0));
 }
 
 #[test]
@@ -438,8 +412,7 @@ fn a_ref_to_an_object_of_another_contract_fails_strict() {
         ),
         ("other", entries(vec![("$ref", Value::Integer(1))])),
     ]);
-    let error = acacia_tree::read_table_into(&tree, &mut Mixed::default(), LoadMode::Strict)
-        .expect_err("strict");
+    let error = acacia_tree::read_table_into(&tree, &mut Mixed::default(), LoadMode::Strict).expect_err("strict");
     assert_eq!(
         (error.path(), error.detail()),
         (
@@ -475,8 +448,7 @@ fn bad_reference_keys_fail_strict() {
     for (first, detail) in cases {
         let tree = root(vec![("first", first)]);
         let error =
-            acacia_tree::read_table_into(&tree, &mut TreeAbilityBook::default(), LoadMode::Strict)
-                .expect_err(detail);
+            acacia_tree::read_table_into(&tree, &mut TreeAbilityBook::default(), LoadMode::Strict).expect_err(detail);
         assert_eq!((error.path(), error.detail()), ("first", detail));
     }
 }
@@ -506,10 +478,7 @@ fn a_reference_set_writes_written_objects_by_id_then_the_rest_by_bytes() {
         set: HashSet::from([near, far]),
     };
     reversed.set.extend(forward.owned.iter().cloned());
-    assert_eq!(
-        acacia_tree::write_table(&mut reversed).expect("writes"),
-        table
-    );
+    assert_eq!(acacia_tree::write_table(&mut reversed).expect("writes"), table);
 }
 
 /// The value the managed cycle fixture test writes: two links holding each other through

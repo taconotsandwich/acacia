@@ -2,27 +2,24 @@
 //! it back. Everything here is the apparatus rather than a claim.
 
 use acacia_gpu::api::{
-    Color, CommandEncoderDescriptor, Extent3d, LoadOp, Operations, RenderPassColorAttachment,
-    RenderPassDescriptor, StoreOp, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureUsages, TextureViewDescriptor,
+    Color, CommandEncoderDescriptor, Extent3d, LoadOp, Operations, RenderPassColorAttachment, RenderPassDescriptor,
+    StoreOp, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureViewDescriptor,
 };
 use acacia_gpu::test_helpers::{
-    GpuFacts, GpuProbeDisposition, GpuProbeFailure, REQUIRE_GPU_ENV, classify_probe,
-    gpu_requirement,
+    GpuFacts, GpuProbeDisposition, GpuProbeFailure, REQUIRE_GPU_ENV, classify_probe, gpu_requirement,
 };
 use acacia_gpu::{GpuDevice, read_texture_rgba8};
 use acacia_shader::ShaderLibrary;
 use acacia_ui_paint::{
-    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicImageSources,
-    UiDynamicPlanarFrame, UiDynamicSourceFormat, UiDynamicSourceId, UiGpuBuffers,
-    UiImageGpuInstance, UiImageSampler, UiImageSource, UiPipelineRes, UiTextInstance,
+    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicImageSources, UiDynamicPlanarFrame,
+    UiDynamicSourceFormat, UiDynamicSourceId, UiGpuBuffers, UiImageGpuInstance, UiImageSampler, UiImageSource,
+    UiPipelineRes, UiTextInstance,
 };
 use acacia_video::{FramePayload, VideoFrame, Yuv420Planes};
 
 /// One ordinary 64x64 canonical-profile clip, decoded through the same registry
 /// playback uses.
-pub(crate) const FIXTURE: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
+pub(crate) const FIXTURE: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
 
 fn surface() -> UiDynamicSourceId {
     UiDynamicSourceId::new(
@@ -46,9 +43,7 @@ pub(crate) fn native_gpu() -> Option<GpuDevice> {
     let config = acacia_gpu::adapter::graphics_config_from_adapter_env()
         .unwrap_or_else(|error| panic!("invalid GPU adapter policy: {error}"));
     let result = GpuDevice::new_with_config(&config)
-        .and_then(|device| {
-            acacia_gpu::adapter::validate_gpu_adapter(device, config.adapter.software)
-        })
+        .and_then(|device| acacia_gpu::adapter::validate_gpu_adapter(device, config.adapter.software))
         .map_err(|error| GpuProbeFailure::from_gpu_error(&error));
 
     match classify_probe(gpu_requirement(), &result) {
@@ -68,10 +63,7 @@ pub(crate) fn native_gpu() -> Option<GpuDevice> {
             let Err(failure) = result else {
                 unreachable!("a failed GPU probe has a reason");
             };
-            panic!(
-                "{REQUIRE_GPU_ENV}=1 requires a usable GPU: {}",
-                failure.evidence_line()
-            );
+            panic!("{REQUIRE_GPU_ENV}=1 requires a usable GPU: {}", failure.evidence_line());
         }
     }
 }
@@ -251,15 +243,12 @@ impl Presenter {
             );
             pass.draw(0..6, 0..1);
         }
-        gpu.submit(encoder.finish())
-            .expect("submit the presentation pass");
+        gpu.submit(encoder.finish()).expect("submit the presentation pass");
 
         pollster::block_on(read_texture_rgba8(gpu, &target, width, height))
     }
 }
 
 pub(crate) fn channels_match(got: &[u8], want: &[u8]) -> bool {
-    got.iter()
-        .zip(want)
-        .all(|(a, b)| a.abs_diff(*b) <= TOLERANCE)
+    got.iter().zip(want).all(|(a, b)| a.abs_diff(*b) <= TOLERANCE)
 }

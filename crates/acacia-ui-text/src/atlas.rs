@@ -206,28 +206,21 @@ fn render_glyph(
     }
     let mut scaler = builder.build();
     let offset = if cache_key.flags.contains(CacheKeyFlags::PIXEL_FONT) {
-        Vector::new(
-            cache_key.x_bin.as_float().round(),
-            cache_key.y_bin.as_float().round(),
-        )
+        Vector::new(cache_key.x_bin.as_float().round(), cache_key.y_bin.as_float().round())
     } else {
         Vector::new(cache_key.x_bin.as_float(), cache_key.y_bin.as_float())
     };
-    let strength =
-        crate::synthesis::bold_strength(face, face_weight.0, cache_key.font_weight.0, size);
+    let strength = crate::synthesis::bold_strength(face, face_weight.0, cache_key.font_weight.0, size);
     let slant = cache_key
         .flags
         .contains(CacheKeyFlags::FAKE_ITALIC)
         .then(|| Transform::skew(Angle::from_degrees(14.0), Angle::from_degrees(0.0)));
     if stroke == 0.0
-        && let Some(image) = Render::new(&[
-            Source::ColorOutline(0),
-            Source::ColorBitmap(StrikeWith::BestFit),
-        ])
-        .format(Format::Alpha)
-        .offset(offset)
-        .transform(slant)
-        .render(&mut scaler, cache_key.glyph_id)
+        && let Some(image) = Render::new(&[Source::ColorOutline(0), Source::ColorBitmap(StrikeWith::BestFit)])
+            .format(Format::Alpha)
+            .offset(offset)
+            .transform(slant)
+            .render(&mut scaler, cache_key.glyph_id)
     {
         return Some(image);
     }
@@ -343,12 +336,10 @@ impl GlyphAtlas {
             Some(p) => p,
             None => {
                 self.try_grow()?;
-                self.packer
-                    .pack(padded_w, padded_h)
-                    .ok_or(TextError::AtlasFull {
-                        width: self.width,
-                        height: self.height,
-                    })?
+                self.packer.pack(padded_w, padded_h).ok_or(TextError::AtlasFull {
+                    width: self.width,
+                    height: self.height,
+                })?
             }
         };
 
@@ -378,13 +369,8 @@ impl GlyphAtlas {
         cache_key: cosmic_text::CacheKey,
     ) -> RasterizedGlyph {
         let stroke = key.stroke_width();
-        if let Some(image) = render_glyph(
-            font_system.inner_mut(),
-            &mut self.scale_context,
-            cache_key,
-            stroke,
-        )
-        .and_then(|image| normalize_image(image, None))
+        if let Some(image) = render_glyph(font_system.inner_mut(), &mut self.scale_context, cache_key, stroke)
+            .and_then(|image| normalize_image(image, None))
         {
             return image;
         }
@@ -396,14 +382,9 @@ impl GlyphAtlas {
         if cache_key.glyph_id != 0 {
             let mut notdef_key = cache_key;
             notdef_key.glyph_id = 0;
-            if let Some(image) = render_glyph(
-                font_system.inner_mut(),
-                &mut self.scale_context,
-                notdef_key,
-                stroke,
-            )
-            .and_then(|image| normalize_image(image, Some(GlyphFallback::FontNotdef)))
-            .filter(|image| image.width > 0 && image.height > 0)
+            if let Some(image) = render_glyph(font_system.inner_mut(), &mut self.scale_context, notdef_key, stroke)
+                .and_then(|image| normalize_image(image, Some(GlyphFallback::FontNotdef)))
+                .filter(|image| image.width > 0 && image.height > 0)
             {
                 tracing::warn!(
                     %failure,
@@ -462,12 +443,10 @@ impl GlyphAtlas {
             }
             let padded_w = region.width as u32 + PADDING * 2;
             let padded_h = region.height as u32 + PADDING * 2;
-            let packed = new_packer
-                .pack(padded_w, padded_h)
-                .ok_or(TextError::AtlasFull {
-                    width: new_width,
-                    height: new_height,
-                })?;
+            let packed = new_packer.pack(padded_w, padded_h).ok_or(TextError::AtlasFull {
+                width: new_width,
+                height: new_height,
+            })?;
 
             let x = packed.x + PADDING;
             let y = packed.y + PADDING;
@@ -475,8 +454,7 @@ impl GlyphAtlas {
                 let src_start = ((region.y as u32 + row) * old_width + region.x as u32) as usize;
                 let dst_start = ((y + row) * new_width + x) as usize;
                 let len = region.width as usize;
-                new_data[dst_start..dst_start + len]
-                    .copy_from_slice(&self.data[src_start..src_start + len]);
+                new_data[dst_start..dst_start + len].copy_from_slice(&self.data[src_start..src_start + len]);
             }
 
             new_cache.insert(

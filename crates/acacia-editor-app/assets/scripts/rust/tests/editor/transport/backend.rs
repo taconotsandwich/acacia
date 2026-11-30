@@ -28,11 +28,7 @@ impl PlayModeBackend for Backend {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        world: &NodeFile,
-        _project_root: &std::path::Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, world: &NodeFile, _project_root: &std::path::Path) -> Result<PlayStepResult, PlayError> {
         self.world = Some(world.clone());
         Ok(PlayStepResult::default())
     }

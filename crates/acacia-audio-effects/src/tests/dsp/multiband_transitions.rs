@@ -1,8 +1,7 @@
 use super::*;
 
 fn settled() -> MultibandDynamics {
-    let mut effect =
-        MultibandDynamics::new(512, 1, 48_000, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut effect = MultibandDynamics::new(512, 1, 48_000, &acacia_audio_core::AudioMemory::default()).unwrap();
     effect.process(&mut vec![0.1; 48_000], 48_000, 1, 48_000, None);
     effect
 }
@@ -12,10 +11,7 @@ fn live_makeup_gain_moves_smoothly_to_the_reported_target() {
     let mut effect = settled();
     assert!(effect.set_param(MultibandDynamics::LOW_GAIN_DB, (-24.0).into()));
     assert_eq!(
-        effect
-            .param(MultibandDynamics::LOW_GAIN_DB)
-            .unwrap()
-            .float(),
+        effect.param(MultibandDynamics::LOW_GAIN_DB).unwrap().float(),
         Some(-24.0)
     );
     let mut output = [0.1; 512];
@@ -25,10 +21,7 @@ fn live_makeup_gain_moves_smoothly_to_the_reported_target() {
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     let mut previous = 0.1;
     for sample in output {
-        assert!(
-            (sample - previous).abs() < 0.002,
-            "gain jump {previous} -> {sample}"
-        );
+        assert!((sample - previous).abs() < 0.002, "gain jump {previous} -> {sample}");
         previous = sample;
     }
     assert!((previous - 0.1 * db_to_gain(-24.0)).abs() < 0.00001);
@@ -51,11 +44,7 @@ fn parameter_ramps_survive_snapshots_and_callback_partitioning() {
         restored.process(part, part.len(), 1, 48_000, None);
     }
     assert_eq!(actual, expected);
-    assert!(
-        actual
-            .iter()
-            .all(|sample| sample.is_finite() && sample.abs() < 0.2)
-    );
+    assert!(actual.iter().all(|sample| sample.is_finite() && sample.abs() < 0.2));
 }
 
 #[test]
@@ -76,16 +65,8 @@ fn repeating_a_target_does_not_extend_the_gain_transition() {
 #[test]
 fn live_crossovers_and_band_gains_stay_bounded_at_parameter_extremes() {
     for rate in [44_100, 48_000, 192_000] {
-        let mut effect =
-            MultibandDynamics::new(512, 2, rate, &acacia_audio_core::AudioMemory::default())
-                .unwrap();
-        effect.process(
-            &mut [0.1, -0.1].repeat(rate as usize),
-            rate as usize,
-            2,
-            rate,
-            None,
-        );
+        let mut effect = MultibandDynamics::new(512, 2, rate, &acacia_audio_core::AudioMemory::default()).unwrap();
+        effect.process(&mut [0.1, -0.1].repeat(rate as usize), rate as usize, 2, rate, None);
         let mut frame = 0usize;
         let mut buffer = [0.0; 1024];
         for block in 0..64 {
@@ -105,13 +86,9 @@ fn live_crossovers_and_band_gains_stay_bounded_at_parameter_extremes() {
                 frame += 1;
             }
             effect.process(&mut buffer, 512, 2, rate, None);
-            let peak = buffer
-                .iter()
-                .fold(0.0f32, |peak, sample| peak.max(sample.abs()));
+            let peak = buffer.iter().fold(0.0f32, |peak, sample| peak.max(sample.abs()));
             assert!(
-                buffer
-                    .iter()
-                    .all(|sample| sample.is_finite() && sample.abs() < 2.0),
+                buffer.iter().all(|sample| sample.is_finite() && sample.abs() < 2.0),
                 "unbounded crossover transition at {rate} Hz, block {block}: peak {peak}"
             );
             for pair in buffer.as_chunks::<2>().0 {

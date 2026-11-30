@@ -49,19 +49,11 @@ impl MidiSamplerOptions {
 }
 
 pub trait MidiSamplerOptionsInternal: Sized {
-    fn validate_timeline(
-        self,
-        timeline: Option<&MidiFileTimeline>,
-        rate: u32,
-    ) -> Result<(), AudioError>;
+    fn validate_timeline(self, timeline: Option<&MidiFileTimeline>, rate: u32) -> Result<(), AudioError>;
 }
 
 impl MidiSamplerOptionsInternal for MidiSamplerOptions {
-    fn validate_timeline(
-        self,
-        timeline: Option<&MidiFileTimeline>,
-        rate: u32,
-    ) -> Result<(), AudioError> {
+    fn validate_timeline(self, timeline: Option<&MidiFileTimeline>, rate: u32) -> Result<(), AudioError> {
         self.validate()?;
         if rate == 0 || timeline.is_some_and(|value| value.sample_rate() != rate) {
             return Err(super::invalid(
@@ -69,9 +61,7 @@ impl MidiSamplerOptionsInternal for MidiSamplerOptions {
             ));
         }
         if self.looping && timeline.is_none_or(|value| value.duration_frames() == 0) {
-            return Err(super::invalid(
-                "looping requires a MIDI file with positive duration",
-            ));
+            return Err(super::invalid("looping requires a MIDI file with positive duration"));
         }
         Ok(())
     }

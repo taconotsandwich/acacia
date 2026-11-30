@@ -17,10 +17,7 @@ use acacia_node::{NodeComponentRegistry, load_node_file_into_world};
 use super::presenter::{self, PlayAdapter};
 use super::{OwnedApp, SCRIPTS_DIR, imported_assets, play_ui, project_config, world_node};
 
-fn with_offscreen_app<T>(
-    app: App,
-    operation: impl FnOnce(&mut App) -> Result<T, PlayError>,
-) -> Result<T, PlayError> {
+fn with_offscreen_app<T>(app: App, operation: impl FnOnce(&mut App) -> Result<T, PlayError>) -> Result<T, PlayError> {
     let mut app = OwnedApp::new(app);
     let operation = operation(&mut app);
     let finish = app.finish();
@@ -43,9 +40,8 @@ pub(super) fn render_frame(
     height: u32,
     output: &Path,
 ) -> Result<RenderedFrame, PlayError> {
-    let presenter = presenter::linked().ok_or_else(|| {
-        PlayError::backend("this Play host links no presenter, so it draws no frames")
-    })?;
+    let presenter = presenter::linked()
+        .ok_or_else(|| PlayError::backend("this Play host links no presenter, so it draws no frames"))?;
     let (width, height) = (width.max(1), height.max(1));
     let screen = acacia_runtime::OffscreenScreen {
         width,
@@ -53,8 +49,7 @@ pub(super) fn render_frame(
         scale_factor: 1.0,
         focused: true,
     };
-    let (app, composition) =
-        presenter::build_player_app(presenter, project_root, false, screen, PlayAdapter::Editor)?;
+    let (app, composition) = presenter::build_player_app(presenter, project_root, false, screen, PlayAdapter::Editor)?;
     with_offscreen_app(app, |app| {
         load_world(app, &composition, node_file, project_root)?;
         presenter.capture(app, width, height, output)
@@ -70,24 +65,17 @@ fn load_world(
     node_file: &NodeFile,
     project_root: &Path,
 ) -> Result<(), PlayError> {
-    if app
-        .world
-        .get_resource::<acacia_loader::AssetServer>()
-        .is_none()
-    {
+    if app.world.get_resource::<acacia_loader::AssetServer>().is_none() {
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
     }
     project_config::mount_project_imports(app, project_root)?;
     acacia_app::load_all_authored_settings(&mut app.world, project_root);
-    composition.apply_renderers(app).map_err(|error| {
-        PlayError::backend(format!(
-            "failed to merge the project's camera renderers: {error}"
-        ))
-    })?;
+    composition
+        .apply_renderers(app)
+        .map_err(|error| PlayError::backend(format!("failed to merge the project's camera renderers: {error}")))?;
 
     let scripts_dir = project_root.join(SCRIPTS_DIR);
-    let field_map = if scripts_dir.join("field_map.bin").exists()
-        || scripts_dir.join("behavior_manifest.json").exists()
+    let field_map = if scripts_dir.join("field_map.bin").exists() || scripts_dir.join("behavior_manifest.json").exists()
     {
         Some(load_named_field_map(&scripts_dir).map_err(|err| {
             PlayError::backend(format!(

@@ -31,8 +31,7 @@ fn graph_multi_node_fixture() -> (tempfile::TempDir, EditorSession, Vec<GraphEle
         GraphElementId::Node(node_b.id),
         GraphElementId::Node(node_c.id),
     ];
-    let mut document =
-        GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
+    let mut document = GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
     document.nodes = vec![node_a, node_b, node_c];
 
     let canonical = GraphSourceDocument::from_graph(document).unwrap();
@@ -48,10 +47,7 @@ fn graph_multi_node_fixture() -> (tempfile::TempDir, EditorSession, Vec<GraphEle
         .unwrap()
         .id
         .clone();
-    assert_eq!(
-        service.select_asset(&asset_id).status,
-        EditorCommandStatus::Succeeded
-    );
+    assert_eq!(service.select_asset(&asset_id).status, EditorCommandStatus::Succeeded);
     (temp, service, ids)
 }
 
@@ -60,23 +56,17 @@ fn select_graph_elements_replaces_unions_and_tracks_primary() {
     use std::collections::BTreeSet;
 
     let (_temp, mut service, ids) = graph_multi_node_fixture();
-    let selection =
-        |service: &EditorSession| service.graphs().graph_snapshot().unwrap().view.selection;
+    let selection = |service: &EditorSession| service.graphs().graph_snapshot().unwrap().view.selection;
     let primary = |service: &EditorSession| service.graphs().graph_snapshot().unwrap().view.primary;
 
     // A non-additive replace sets the selection exactly and recomputes the
     // primary to the greatest new element -- even when a different element was
     // previously primary (mirrors the single-select `next_back` fallback).
     assert_eq!(
-        service
-            .graphs_mut()
-            .select_graph_elements(vec![ids[0]], false)
-            .status,
+        service.graphs_mut().select_graph_elements(vec![ids[0]], false).status,
         EditorCommandStatus::Succeeded
     );
-    let replace = service
-        .graphs_mut()
-        .select_graph_elements(vec![ids[1], ids[2]], false);
+    let replace = service.graphs_mut().select_graph_elements(vec![ids[1], ids[2]], false);
     assert_eq!(replace.status, EditorCommandStatus::Succeeded);
     assert_eq!(
         selection(&service),
@@ -86,44 +76,26 @@ fn select_graph_elements_replaces_unions_and_tracks_primary() {
 
     // Additive union brings elements in without toggling and keeps a surviving
     // primary. Start from a single-element selection so its primary is known.
-    service
-        .graphs_mut()
-        .select_graph_elements(vec![ids[1]], false);
-    let union = service
-        .graphs_mut()
-        .select_graph_elements(vec![ids[0], ids[2]], true);
+    service.graphs_mut().select_graph_elements(vec![ids[1]], false);
+    let union = service.graphs_mut().select_graph_elements(vec![ids[0], ids[2]], true);
     assert_eq!(union.status, EditorCommandStatus::Succeeded);
-    assert_eq!(
-        selection(&service),
-        ids.iter().copied().collect::<BTreeSet<_>>()
-    );
+    assert_eq!(selection(&service), ids.iter().copied().collect::<BTreeSet<_>>());
     assert_eq!(primary(&service), Some(ids[1]));
 
     // Unlike the single-select additive path (which toggles), re-covering an
     // already-selected element with a union leaves it selected.
-    service
-        .graphs_mut()
-        .select_graph_elements(vec![ids[1]], true);
+    service.graphs_mut().select_graph_elements(vec![ids[1]], true);
     assert!(selection(&service).contains(&ids[1]));
 
     // An empty additive union is a no-op: selection and primary are unchanged.
-    service
-        .graphs_mut()
-        .select_graph_elements(vec![ids[0]], false);
+    service.graphs_mut().select_graph_elements(vec![ids[0]], false);
     service.graphs_mut().select_graph_elements(Vec::new(), true);
-    assert_eq!(
-        selection(&service),
-        [ids[0]].into_iter().collect::<BTreeSet<_>>()
-    );
+    assert_eq!(selection(&service), [ids[0]].into_iter().collect::<BTreeSet<_>>());
     assert_eq!(primary(&service), Some(ids[0]));
 
     // An empty non-additive replace clears the selection and the primary.
-    service
-        .graphs_mut()
-        .select_graph_elements(ids.clone(), false);
-    let clear = service
-        .graphs_mut()
-        .select_graph_elements(Vec::new(), false);
+    service.graphs_mut().select_graph_elements(ids.clone(), false);
+    let clear = service.graphs_mut().select_graph_elements(Vec::new(), false);
     assert_eq!(clear.status, EditorCommandStatus::Succeeded);
     assert!(selection(&service).is_empty());
     assert_eq!(primary(&service), None);
@@ -131,9 +103,7 @@ fn select_graph_elements_replaces_unions_and_tracks_primary() {
     // A set containing an unknown element is rejected whole, exactly as the
     // single-element select rejects one bad id.
     let bogus = GraphElementId::Node(NodeId::new());
-    let rejected = service
-        .graphs_mut()
-        .select_graph_elements(vec![ids[0], bogus], false);
+    let rejected = service.graphs_mut().select_graph_elements(vec![ids[0], bogus], false);
     assert_eq!(rejected.status, EditorCommandStatus::Failed);
 }
 
@@ -144,9 +114,7 @@ fn copy_stores_a_fragment_without_touching_history() {
     assert!(!service.graphs().has_graph_clipboard());
 
     // Select two nodes and copy them.
-    service
-        .graphs_mut()
-        .select_graph_elements(vec![ids[0], ids[1]], false);
+    service.graphs_mut().select_graph_elements(vec![ids[0], ids[1]], false);
     let history_before = service.snapshot().undo_label.clone();
     let copied = service.graphs_mut().copy_graph_selection();
     assert_eq!(copied.status, EditorCommandStatus::Succeeded);
@@ -165,20 +133,9 @@ fn copy_stores_a_fragment_without_touching_history() {
 #[test]
 fn paste_commits_a_single_undo_step_and_selects_the_copies() {
     let (_temp, mut service, ids) = graph_multi_node_fixture();
-    assert_eq!(
-        service
-            .graphs()
-            .graph_snapshot()
-            .unwrap()
-            .document
-            .nodes
-            .len(),
-        3
-    );
+    assert_eq!(service.graphs().graph_snapshot().unwrap().document.nodes.len(), 3);
 
-    service
-        .graphs_mut()
-        .select_graph_elements(vec![ids[0], ids[1]], false);
+    service.graphs_mut().select_graph_elements(vec![ids[0], ids[1]], false);
     service.graphs_mut().copy_graph_selection();
     let (result, outcome) = service.graphs_mut().paste_graph_clipboard([40.0, 40.0]);
     assert_eq!(result.status, EditorCommandStatus::Succeeded);
@@ -197,24 +154,11 @@ fn paste_commits_a_single_undo_step_and_selects_the_copies() {
     assert_eq!(snapshot.document.nodes.len(), 5);
     // The pasted nodes replaced the selection.
     assert_eq!(snapshot.view.selection.len(), 2);
-    assert!(
-        created
-            .iter()
-            .all(|element| snapshot.view.selection.contains(element))
-    );
+    assert!(created.iter().all(|element| snapshot.view.selection.contains(element)));
 
     // ONE undo removes BOTH pasted nodes at once -- proving one transaction.
     assert_eq!(service.undo().status, EditorCommandStatus::Succeeded);
-    assert_eq!(
-        service
-            .graphs()
-            .graph_snapshot()
-            .unwrap()
-            .document
-            .nodes
-            .len(),
-        3
-    );
+    assert_eq!(service.graphs().graph_snapshot().unwrap().document.nodes.len(), 3);
 }
 
 #[test]
@@ -223,17 +167,13 @@ fn duplicate_offsets_selects_copies_and_leaves_the_clipboard_untouched() {
 
     // Prime the clipboard with node C (at 400,0) so we can prove duplicate
     // does not overwrite it.
-    service
-        .graphs_mut()
-        .select_graph_elements(vec![ids[2]], false);
+    service.graphs_mut().select_graph_elements(vec![ids[2]], false);
     service.graphs_mut().copy_graph_selection();
     let clipboard_before = service.graphs().graph_clipboard_bounds();
     assert_eq!(clipboard_before.unwrap()[0], 400.0);
 
     // Select node A (at 0,0) and duplicate it with the fixed [40,40] nudge.
-    service
-        .graphs_mut()
-        .select_graph_elements(vec![ids[0]], false);
+    service.graphs_mut().select_graph_elements(vec![ids[0]], false);
     let (result, outcome) = service.graphs_mut().duplicate_graph_selection([40.0, 40.0]);
     assert_eq!(result.status, EditorCommandStatus::Succeeded);
     let outcome = outcome.unwrap();
@@ -251,16 +191,11 @@ fn duplicate_offsets_selects_copies_and_leaves_the_clipboard_untouched() {
 
     let snapshot = service.graphs().graph_snapshot().unwrap();
     // The original moved nowhere; the duplicate landed at (0,0)+[40,40].
-    assert_eq!(
-        snapshot.document.node(new_id).unwrap().position,
-        [40.0, 40.0]
-    );
+    assert_eq!(snapshot.document.node(new_id).unwrap().position, [40.0, 40.0]);
     // The duplicate became the selection.
     assert_eq!(
         snapshot.view.selection,
-        [created[0]]
-            .into_iter()
-            .collect::<std::collections::BTreeSet<_>>()
+        [created[0]].into_iter().collect::<std::collections::BTreeSet<_>>()
     );
 
     // The stored clipboard still holds node C -- duplicate used a LOCAL copy.
@@ -281,24 +216,12 @@ fn empty_copy_and_empty_paste_and_bad_offset_fail_cleanly() {
     assert!(!service.graphs().has_graph_clipboard());
 
     // Pasting an empty clipboard is a no-op that authors no change.
-    let nodes_before = service
-        .graphs()
-        .graph_snapshot()
-        .unwrap()
-        .document
-        .nodes
-        .len();
+    let nodes_before = service.graphs().graph_snapshot().unwrap().document.nodes.len();
     let (paste, outcome) = service.graphs_mut().paste_graph_clipboard([40.0, 40.0]);
     assert_eq!(paste.status, EditorCommandStatus::NoOp);
     assert!(outcome.is_none());
     assert_eq!(
-        service
-            .graphs()
-            .graph_snapshot()
-            .unwrap()
-            .document
-            .nodes
-            .len(),
+        service.graphs().graph_snapshot().unwrap().document.nodes.len(),
         nodes_before
     );
 
@@ -308,9 +231,7 @@ fn empty_copy_and_empty_paste_and_bad_offset_fail_cleanly() {
     assert!(dup_outcome.is_none());
 
     // A non-finite offset is a validation failure, not a panic.
-    service
-        .graphs_mut()
-        .select_graph_elements(vec![ids[0]], false);
+    service.graphs_mut().select_graph_elements(vec![ids[0]], false);
     service.graphs_mut().copy_graph_selection();
     let (bad, bad_outcome) = service.graphs_mut().paste_graph_clipboard([f32::NAN, 0.0]);
     assert_eq!(bad.status, EditorCommandStatus::Failed);

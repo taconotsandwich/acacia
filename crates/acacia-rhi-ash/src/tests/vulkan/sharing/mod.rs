@@ -1,7 +1,4 @@
-use acacia_rhi::{
-    Extent3d, MemoryIntent, RhiError, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureUsages,
-};
+use acacia_rhi::{Extent3d, MemoryIntent, RhiError, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages};
 use ash::vk;
 
 use super::{

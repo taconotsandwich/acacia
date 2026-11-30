@@ -53,9 +53,7 @@ fn registry(project: &Path) -> acacia_asset::AssetRegistry {
 
 #[cfg(feature = "import-worker-fixtures")]
 fn registry_text(project: &Path) -> String {
-    registry(project)
-        .to_toml()
-        .expect("active registry must serialize")
+    registry(project).to_toml().expect("active registry must serialize")
 }
 
 #[cfg(feature = "import-worker-fixtures")]
@@ -123,10 +121,7 @@ fn import_model(
 #[cfg(feature = "import-worker-fixtures")]
 fn configure_model_scale(project: &Path, staged_path: &Path, registry_path: &str, scale: f64) {
     let mut values = model_settings(project, registry_path).values().clone();
-    values.insert(
-        "scale".to_string(),
-        acacia_asset::ImporterSettingValue::Float(scale),
-    );
+    values.insert("scale".to_string(), acacia_asset::ImporterSettingValue::Float(scale));
     let settings = acacia_asset::ImporterSettings::new(values).expect("updated model settings");
     let import_service = fixture_import_service(project);
     let mut transaction = import_service.begin().expect("begin import transaction");
@@ -147,11 +142,7 @@ fn imports_fbx_with_external_texture() {
     fs::copy(fbx_fixtures_dir().join("textured.fbx"), &source).expect("copy fbx");
     let texture_dir = external.path().join("textures");
     fs::create_dir_all(&texture_dir).expect("texture dir");
-    fs::copy(
-        fbx_fixtures_dir().join("red_diffuse.png"),
-        texture_dir.join("wood.png"),
-    )
-    .expect("copy texture");
+    fs::copy(fbx_fixtures_dir().join("red_diffuse.png"), texture_dir.join("wood.png")).expect("copy texture");
 
     let report = import_model(project.path(), &source).expect("import fbx");
 
@@ -173,14 +164,8 @@ fn imports_fbx_with_external_texture() {
     );
 
     let registry = registry_text(project.path());
-    assert!(
-        registry.contains("acacia.mesh.mesh"),
-        "a mesh asset was imported"
-    );
-    assert!(
-        registry.contains(".acaciadata"),
-        "a material asset was imported"
-    );
+    assert!(registry.contains("acacia.mesh.mesh"), "a mesh asset was imported");
+    assert!(registry.contains(".acaciadata"), "a material asset was imported");
 }
 
 #[test]
@@ -195,8 +180,7 @@ fn imports_obj_with_mtl_and_texture() {
             .unwrap_or_else(|err| panic!("copy {name}: {err}"));
     }
 
-    let report =
-        import_model(project.path(), &external.path().join("cube.obj")).expect("import obj");
+    let report = import_model(project.path(), &external.path().join("cube.obj")).expect("import obj");
 
     let imported = project.path().join("assets/imported/cube");
     assert!(imported.join("cube.obj").exists(), "staged obj");
@@ -206,11 +190,7 @@ fn imports_obj_with_mtl_and_texture() {
     );
     assert!(imported.join("red_diffuse.png").exists(), "staged texture");
 
-    assert_eq!(
-        report.imported_texture_ids.len(),
-        1,
-        "only the image imports"
-    );
+    assert_eq!(report.imported_texture_ids.len(), 1, "only the image imports");
     let settings = model_settings(project.path(), "assets/imported/cube/cube.obj");
     assert_texture_setting(
         &acacia_obj::ObjImporter.settings_schema(),
@@ -220,14 +200,8 @@ fn imports_obj_with_mtl_and_texture() {
     );
 
     let registry = registry_text(project.path());
-    assert!(
-        registry.contains("acacia.mesh.mesh"),
-        "a mesh asset was imported"
-    );
-    assert!(
-        registry.contains(".acaciadata"),
-        "a material asset was imported"
-    );
+    assert!(registry.contains("acacia.mesh.mesh"), "a mesh asset was imported");
+    assert!(registry.contains(".acaciadata"), "a material asset was imported");
 }
 
 #[test]
@@ -249,11 +223,7 @@ fn imports_gltf_with_external_buffer_and_image() {
         "external image staged preserving its relative path"
     );
 
-    assert_eq!(
-        report.imported_texture_ids.len(),
-        1,
-        "only the image imports"
-    );
+    assert_eq!(report.imported_texture_ids.len(), 1, "only the image imports");
     let settings = model_settings(project.path(), "assets/imported/scene/scene.gltf");
     assert_texture_setting(
         &acacia_gltf::GltfImporter.settings_schema(),
@@ -263,18 +233,11 @@ fn imports_gltf_with_external_buffer_and_image() {
     );
 
     let registry = registry_text(project.path());
-    assert!(
-        registry.contains("acacia.mesh.mesh"),
-        "a mesh asset was imported"
-    );
-    assert!(
-        registry.contains(".acaciadata"),
-        "a material asset was imported"
-    );
+    assert!(registry.contains("acacia.mesh.mesh"), "a mesh asset was imported");
+    assert!(registry.contains(".acaciadata"), "a material asset was imported");
 
     let texture_id = report.imported_texture_ids[0];
-    let store =
-        acacia_asset::ProjectImportStore::open(project.path()).expect("project store opens");
+    let store = acacia_asset::ProjectImportStore::open(project.path()).expect("project store opens");
     let manifest = store
         .manifest(&acacia_asset::ImportTarget::default())
         .expect("target import manifest exists");
@@ -293,8 +256,7 @@ fn rerun_preserves_non_texture_registry_settings() {
     let external = tempfile::tempdir().expect("external tempdir");
     let glb = external.path().join("BoxVertexColors.glb");
     fs::copy(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../acacia-gltf/tests/fixtures/BoxVertexColors.glb"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-gltf/tests/fixtures/BoxVertexColors.glb"),
         &glb,
     )
     .expect("copy glb");
@@ -320,8 +282,7 @@ fn imports_self_contained_glb() {
     let external = tempfile::tempdir().expect("external tempdir");
     let glb = external.path().join("BoxVertexColors.glb");
     fs::copy(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../acacia-gltf/tests/fixtures/BoxVertexColors.glb"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-gltf/tests/fixtures/BoxVertexColors.glb"),
         &glb,
     )
     .expect("copy glb");
@@ -336,10 +297,7 @@ fn imports_self_contained_glb() {
         report.staged_dependencies
     );
     let registry = registry_text(project.path());
-    assert!(
-        registry.contains("acacia.mesh.mesh"),
-        "a mesh asset was imported"
-    );
+    assert!(registry.contains("acacia.mesh.mesh"), "a mesh asset was imported");
 }
 
 #[test]
@@ -360,10 +318,7 @@ fn rejects_unsupported_extension() {
 
     assert_eq!(
         error.to_string(),
-        format!(
-            "expected a .fbx, .gltf, .glb, or .obj file: {}",
-            source.display()
-        )
+        format!("expected a .fbx, .gltf, .glb, or .obj file: {}", source.display())
     );
 }
 
@@ -388,10 +343,7 @@ fn production_discovery_rejects_parent_absolute_and_normalized_collisions() {
     let collision_case = tempfile::tempdir().expect("collision case");
     fs::create_dir_all(collision_case.path().join("nested")).expect("nested dir");
     fs::write(collision_case.path().join("nested/data.bin"), [0]).expect("collision buffer");
-    let collision_gltf = write_buffer_gltf(
-        collision_case.path(),
-        &["nested/data.bin", "nested//data.bin"],
-    );
+    let collision_gltf = write_buffer_gltf(collision_case.path(), &["nested/data.bin", "nested//data.bin"]);
     assert!(stage_external_model(project.path(), &collision_gltf).is_err());
 }
 
@@ -414,15 +366,10 @@ fn production_discovery_rejects_source_and_staging_symlink_escapes() {
 
     let ancestor_project = tempfile::tempdir().expect("ancestor project");
     let redirected_assets = tempfile::tempdir().expect("redirected assets");
-    symlink(
-        redirected_assets.path(),
-        ancestor_project.path().join("assets"),
-    )
-    .expect("assets symlink");
+    symlink(redirected_assets.path(), ancestor_project.path().join("assets")).expect("assets symlink");
     let self_contained = source_case.path().join("self-contained.glb");
     fs::copy(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../acacia-gltf/tests/fixtures/BoxVertexColors.glb"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-gltf/tests/fixtures/BoxVertexColors.glb"),
         &self_contained,
     )
     .expect("copy glb");
@@ -432,8 +379,7 @@ fn production_discovery_rejects_source_and_staging_symlink_escapes() {
     let destination_case = tempfile::tempdir().expect("destination case");
     fs::write(destination_case.path().join("data.bin"), [0]).expect("destination buffer");
     let destination_gltf = write_buffer_gltf(destination_case.path(), &["data.bin"]);
-    let staged =
-        stage_external_model(destination_project.path(), &destination_gltf).expect("first stage");
+    let staged = stage_external_model(destination_project.path(), &destination_gltf).expect("first stage");
     let destination = staged.staged_dependencies[0].staged_path.clone();
     fs::remove_file(&destination).expect("remove staged dependency");
     symlink(outside.path().join("outside.bin"), &destination).expect("destination symlink");
@@ -505,10 +451,6 @@ fn stage_external_gltf() -> (tempfile::TempDir, PathBuf) {
     let textures = dir.path().join("textures");
     fs::create_dir_all(&textures).expect("texture dir");
     // A real PNG is required because the CLI imports the staged image.
-    fs::copy(
-        fbx_fixtures_dir().join("red_diffuse.png"),
-        textures.join("wood.png"),
-    )
-    .expect("copy texture");
+    fs::copy(fbx_fixtures_dir().join("red_diffuse.png"), textures.join("wood.png")).expect("copy texture");
     (dir, gltf)
 }

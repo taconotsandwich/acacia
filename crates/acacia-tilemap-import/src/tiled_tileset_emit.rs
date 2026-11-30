@@ -6,8 +6,7 @@ use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_render2d::rect2::Rect2;
 use acacia_render2d::sprite_asset::{
-    ColorSpace, SpriteFilter, SpriteWrap, StoredAtlasEntry, StoredSprite, StoredSpriteMesh,
-    StoredTextureAtlas,
+    ColorSpace, SpriteFilter, SpriteWrap, StoredAtlasEntry, StoredSprite, StoredSpriteMesh, StoredTextureAtlas,
 };
 use acacia_tilemap::tileset::{
     StoredTileCollision, StoredTileDef, StoredTileNavigation, StoredTileset, TileAnimationFrame,
@@ -17,9 +16,7 @@ use glam::Vec2;
 use crate::tiled_map::{ObjectShape, PropertyValue};
 use crate::tiled_tileset::{TileDef, TiledTileset, resolve_image_dimensions};
 use acacia_asset::TextureFormatOverride;
-use acacia_import_support::compression::{
-    ATEX_MAGIC, ATEX_V1, InputColorSpace, compress_mip, premultiply_srgb_bytes,
-};
+use acacia_import_support::compression::{ATEX_MAGIC, ATEX_V1, InputColorSpace, compress_mip, premultiply_srgb_bytes};
 use acacia_import_support::sprite_emit::{StoredSpriteCommon, encode_stored};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
@@ -111,14 +108,7 @@ pub(crate) fn emit_tiled_tileset_assets(
         .ok_or_else(|| AssetRegistryError::Import("cache path has no parent".to_string()))?;
     fs::create_dir_all(output_dir)?;
 
-    let texture_output = emit_texture(
-        ctx,
-        &ids,
-        rgba.into_raw(),
-        image_width,
-        image_height,
-        texture,
-    )?;
+    let texture_output = emit_texture(ctx, &ids, rgba.into_raw(), image_width, image_height, texture)?;
 
     let emissions = slice_tileset_into_emissions(&tileset, scope);
     let common = StoredSpriteCommon {
@@ -129,21 +119,9 @@ pub(crate) fn emit_tiled_tileset_assets(
         wrap: texture.wrap,
         normal_map: None,
     };
-    let mut sprite_outputs = emit_sprite_outputs(
-        ctx,
-        &ids,
-        scope,
-        [image_width, image_height],
-        &emissions,
-        &common,
-    )?;
+    let mut sprite_outputs = emit_sprite_outputs(ctx, &ids, scope, [image_width, image_height], &emissions, &common)?;
 
-    let tileset_output = emit_tileset(
-        ctx,
-        &tileset,
-        &ids,
-        build_stored_tileset(&tileset, ids.atlas_id),
-    )?;
+    let tileset_output = emit_tileset(ctx, &tileset, &ids, build_stored_tileset(&tileset, ids.atlas_id))?;
 
     let mut outputs = Vec::with_capacity(sprite_outputs.len() + 2);
     outputs.push(texture_output);
@@ -157,10 +135,7 @@ pub(crate) fn emit_tiled_tileset_assets(
     })
 }
 
-fn asset_ids(
-    ctx: &ImportExecuteRequest,
-    scope: &TiledTilesetAssetScope,
-) -> Result<AssetIds, AssetRegistryError> {
+fn asset_ids(ctx: &ImportExecuteRequest, scope: &TiledTilesetAssetScope) -> Result<AssetIds, AssetRegistryError> {
     let texture_id = match scope.texture_fragment.as_deref() {
         Some(fragment) => ctx.subasset_id(fragment)?,
         None => ctx.asset_id(),
@@ -219,10 +194,7 @@ fn emit_texture(
     })
 }
 
-fn slice_tileset_into_emissions(
-    tileset: &TiledTileset,
-    scope: &TiledTilesetAssetScope,
-) -> Vec<SpriteEmission> {
+fn slice_tileset_into_emissions(tileset: &TiledTileset, scope: &TiledTilesetAssetScope) -> Vec<SpriteEmission> {
     (0..tileset.tile_count)
         .map(|local_id| {
             let column = local_id % tileset.columns;
@@ -236,10 +208,7 @@ fn slice_tileset_into_emissions(
                 name: format!("tile/{display_id}"),
                 rect: Rect2::new(
                     Vec2::new(x as f32, y as f32),
-                    Vec2::new(
-                        (x + tileset.tile_width) as f32,
-                        (y + tileset.tile_height) as f32,
-                    ),
+                    Vec2::new((x + tileset.tile_width) as f32, (y + tileset.tile_height) as f32),
                 ),
                 trim_rect: None,
                 pivot: Vec2::new(0.5, 0.5),
@@ -264,10 +233,7 @@ fn emit_sprite_outputs(
     let mut atlas_entries = Vec::with_capacity(emissions.len());
 
     for emission in emissions {
-        let fragment = format!(
-            "{}/{}.acaciadata",
-            scope.sprite_fragment_prefix, emission.id_basis
-        );
+        let fragment = format!("{}/{}.acaciadata", scope.sprite_fragment_prefix, emission.id_basis);
         let sprite_id = ctx.subasset_id(&fragment)?;
         let stored = StoredSprite {
             atlas: ids.atlas_id,
@@ -289,10 +255,7 @@ fn emit_sprite_outputs(
             wrap: common.wrap,
         };
         let serialized = encode_stored(&stored).map_err(|error| {
-            AssetRegistryError::Import(format!(
-                "failed to serialize sprite '{}': {error}",
-                emission.name
-            ))
+            AssetRegistryError::Import(format!("failed to serialize sprite '{}': {error}", emission.name))
         })?;
         let output_path = ctx.output_path(sprite_id);
         fs::write(&output_path, &serialized)?;
@@ -321,9 +284,8 @@ fn emit_sprite_outputs(
         filter_mode: Default::default(),
         alpha_mode: Default::default(),
     };
-    let serialized = encode_stored(&atlas).map_err(|error| {
-        AssetRegistryError::Import(format!("failed to serialize atlas: {error}"))
-    })?;
+    let serialized = encode_stored(&atlas)
+        .map_err(|error| AssetRegistryError::Import(format!("failed to serialize atlas: {error}")))?;
     let output_path = ctx.output_path(ids.atlas_id);
     fs::write(&output_path, &serialized)?;
     outputs.push(ImportOutput {
@@ -344,10 +306,7 @@ fn emit_tileset(
     stored: StoredTileset,
 ) -> Result<ImportOutput, AssetRegistryError> {
     let serialized = encode_stored(&stored).map_err(|error| {
-        AssetRegistryError::Import(format!(
-            "failed to serialize Tiled tileset '{}': {error}",
-            tileset.name
-        ))
+        AssetRegistryError::Import(format!("failed to serialize Tiled tileset '{}': {error}", tileset.name))
     })?;
     let output_path = ctx.output_path(ids.tileset_id);
     fs::write(&output_path, &serialized)?;
@@ -362,8 +321,7 @@ fn emit_tileset(
 }
 
 fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTileset {
-    let tile_defs: HashMap<u32, &TileDef> =
-        tileset.tiles.iter().map(|tile| (tile.id, tile)).collect();
+    let tile_defs: HashMap<u32, &TileDef> = tileset.tiles.iter().map(|tile| (tile.id, tile)).collect();
     let tiles = (0..tileset.tile_count)
         .map(|local_id| {
             let column = local_id % tileset.columns;
@@ -375,10 +333,7 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTile
             StoredTileDef {
                 sprite_rect: Rect2::new(
                     Vec2::new(x as f32, y as f32),
-                    Vec2::new(
-                        (x + tileset.tile_width) as f32,
-                        (y + tileset.tile_height) as f32,
-                    ),
+                    Vec2::new((x + tileset.tile_width) as f32, (y + tileset.tile_height) as f32),
                 ),
                 anchor: None,
                 navigation: tile.and_then(|tile| stored_navigation(tile)),
@@ -386,14 +341,7 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTile
                     tile.collision
                         .iter()
                         .find(|object| object.class != "navigation")
-                        .and_then(|object| {
-                            stored_collision(
-                                local_id,
-                                object,
-                                tileset.tile_width,
-                                tileset.tile_height,
-                            )
-                        })
+                        .and_then(|object| stored_collision(local_id, object, tileset.tile_width, tileset.tile_height))
                 }),
                 properties: tile
                     .map(|tile| {
@@ -489,14 +437,12 @@ fn stored_collision(
                 })
             }
         }
-        ObjectShape::Polygon { points } | ObjectShape::Polyline { points } => {
-            Some(StoredTileCollision::Shape {
-                points: points
-                    .iter()
-                    .map(|[x, y]| [(object.x + x) as f32, (object.y + y) as f32])
-                    .collect(),
-            })
-        }
+        ObjectShape::Polygon { points } | ObjectShape::Polyline { points } => Some(StoredTileCollision::Shape {
+            points: points
+                .iter()
+                .map(|[x, y]| [(object.x + x) as f32, (object.y + y) as f32])
+                .collect(),
+        }),
         ObjectShape::Ellipse | ObjectShape::Point | ObjectShape::Tile { .. } => {
             tracing::warn!(
                 "Tile id={local_id}: collision shape {:?} is not supported; skipping",

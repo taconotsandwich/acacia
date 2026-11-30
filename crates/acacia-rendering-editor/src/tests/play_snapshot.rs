@@ -68,9 +68,7 @@ pub(super) fn world_2d(nodes: &[(Uuid, [f32; 2])]) -> NodeFile {
 
 /// Where the renderer's world puts the node.
 pub(super) fn position(renderer: &dyn WorldView, id: Uuid) -> Vec2 {
-    let world = renderer
-        .world()
-        .expect("the rendering World View keeps a world");
+    let world = renderer.world().expect("the rendering World View keeps a world");
     let entity = world.lookup_by_id(id).unwrap();
     let transform = world.get_component::<LocalTransform2D>(entity).unwrap();
     transform.position
@@ -101,9 +99,7 @@ fn a_step_shows_the_known_nodes_and_reports_an_unknown_one_once() {
     let dock = Rc::new(RefCell::new(DockState::new()));
     let play = PlayPresentation::new(&session, &render, &dock, &Rc::default());
     play.enter(None).unwrap();
-    render
-        .seed_play_world(&world_2d(&[(known, [0.0, 0.0])]))
-        .unwrap();
+    render.seed_play_world(&world_2d(&[(known, [0.0, 0.0])])).unwrap();
     play.pause().unwrap();
 
     let status = play
@@ -114,11 +110,7 @@ fn a_step_shows_the_known_nodes_and_reports_an_unknown_one_once() {
         observed.borrow().expect("the known node is loaded"),
         Vec2::new(4.0, 5.0)
     );
-    assert_eq!(
-        reports(&session.borrow(), unknown),
-        1,
-        "the skipped node is reported"
-    );
+    assert_eq!(reports(&session.borrow(), unknown), 1, "the skipped node is reported");
     play.step(None, 1).expect("the next step succeeds too");
     assert_eq!(
         reports(&session.borrow(), unknown),

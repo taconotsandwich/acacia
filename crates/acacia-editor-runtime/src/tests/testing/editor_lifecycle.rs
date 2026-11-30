@@ -14,19 +14,12 @@ struct AuthoringCase {
 }
 
 impl ScriptTest for AuthoringCase {
-    fn resume(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         if let Some(original) = &self.original {
             test.editor_route(api::UNDO_EDITOR_UNDO_UNDO, json!({}))?;
-            let node =
-                test.editor_route(api::WORLD_WORLD_NODES_GET_NODE, json!({"node":self.id}))?;
+            let node = test.editor_route(api::WORLD_WORLD_NODES_GET_NODE, json!({"node":self.id}))?;
             if node["name"] != *original {
-                return Err(TestFailure::assertion(
-                    "authoring undo did not restore the fixture",
-                ));
+                return Err(TestFailure::assertion("authoring undo did not restore the fixture"));
             }
             return Ok(TestStep::Complete);
         }
@@ -40,11 +33,7 @@ impl ScriptTest for AuthoringCase {
         Ok(TestStep::WaitFrames(1))
     }
 
-    fn after_each(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<(), TestFailure> {
+    fn after_each(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
         test.editor_route(api::EDITOR_APPLICATION_SAVE_ALL, json!({}))?;
         test.observe("editor_cleanup", true)
     }
@@ -74,10 +63,7 @@ fn real_native_case_keeps_the_authoring_session_through_frames_and_teardown() {
             update_baselines: false,
         })
         .unwrap();
-    assert!(
-        matches!(response, TestSessionResponse::Progress { .. }),
-        "{response:?}"
-    );
+    assert!(matches!(response, TestSessionResponse::Progress { .. }), "{response:?}");
     backend.test_session(TestSessionRequest::Advance).unwrap();
     backend.test_session(TestSessionRequest::Advance).unwrap();
     let TestSessionResponse::Finished { result } = backend
@@ -97,11 +83,7 @@ fn real_native_case_keeps_the_authoring_session_through_frames_and_teardown() {
 #[derive(Default)]
 struct AuthoringGameplayInput;
 impl ScriptTest for AuthoringGameplayInput {
-    fn resume(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         test.input.press("Space");
         Ok(TestStep::Complete)
     }
@@ -111,11 +93,7 @@ impl ScriptTest for AuthoringGameplayInput {
 #[derive(Default)]
 struct AuthoringGameplayUi;
 impl ScriptTest for AuthoringGameplayUi {
-    fn resume(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         test.ui_element("fixture", "submit").click();
         Ok(TestStep::Complete)
     }
@@ -146,10 +124,7 @@ fn generic_gameplay_commands_cannot_succeed_against_the_authoring_scheduler() {
                 update_baselines: false,
             })
             .unwrap();
-        assert!(
-            matches!(response, TestSessionResponse::Progress { .. }),
-            "{response:?}"
-        );
+        assert!(matches!(response, TestSessionResponse::Progress { .. }), "{response:?}");
         backend.test_session(TestSessionRequest::Advance).unwrap();
         let TestSessionResponse::Finished { result } = backend
             .test_session(TestSessionRequest::Finish { cancel: false })
@@ -158,16 +133,8 @@ fn generic_gameplay_commands_cannot_succeed_against_the_authoring_scheduler() {
             panic!("missing result")
         };
         assert_eq!(result.status, acacia_test::TestStatus::Failed, "{result:?}");
-        assert_eq!(
-            result.failures[0].kind,
-            FailureKind::Capability,
-            "{result:?}"
-        );
-        assert!(
-            result.failures[0]
-                .message
-                .contains("Editor authoring session")
-        );
+        assert_eq!(result.failures[0].kind, FailureKind::Capability, "{result:?}");
+        assert!(result.failures[0].message.contains("Editor authoring session"));
         assert!(!backend.is_active());
         MANAGED_HOST.with(|host| assert!(host.borrow().is_none()));
     }

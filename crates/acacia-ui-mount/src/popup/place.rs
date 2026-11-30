@@ -17,9 +17,7 @@
 //! The answer lands on whole pixels, as layout puts every other box, so a
 //! popup centred against an anchor of odd width draws its edges crisp.
 
-use acacia_ui_api::{
-    UiLengthPercentage, UiLengthPercentageUnit, UiPopupAlignment, UiPopupPlacement, UiPopupSide,
-};
+use acacia_ui_api::{UiLengthPercentage, UiLengthPercentageUnit, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
 
 /// One popup's settled position.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -90,12 +88,7 @@ fn main_position(side: UiPopupSide, anchor: [f32; 4], size: [f32; 2], gap: f32) 
 }
 
 /// The popup's leading edge along the axis it lines up on.
-fn cross_position(
-    side: UiPopupSide,
-    alignment: UiPopupAlignment,
-    anchor: [f32; 4],
-    size: [f32; 2],
-) -> f32 {
+fn cross_position(side: UiPopupSide, alignment: UiPopupAlignment, anchor: [f32; 4], size: [f32; 2]) -> f32 {
     let axis = 1 - main_axis(side);
     let (start, extent) = (anchor[axis], anchor[axis + 2]);
     match alignment {
@@ -131,12 +124,7 @@ fn shift(value: f32, extent: f32, low: f32, high: f32) -> f32 {
 /// inside, in the same coordinates: the canvas itself, or for a canvas
 /// mounted in another, the canvas the window draws them in, so a popup is the
 /// window's rather than its element's.
-pub fn place_popup(
-    anchor: [f32; 4],
-    size: [f32; 2],
-    viewport: [f32; 4],
-    placement: UiPopupPlacement,
-) -> PlacedPopup {
+pub fn place_popup(anchor: [f32; 4], size: [f32; 2], viewport: [f32; 4], placement: UiPopupPlacement) -> PlacedPopup {
     place(anchor, size, viewport, placement, true)
 }
 
@@ -152,13 +140,7 @@ pub fn place_popup_on_side(
     place(anchor, size, viewport, placement, false)
 }
 
-fn place(
-    anchor: [f32; 4],
-    size: [f32; 2],
-    viewport: [f32; 4],
-    placement: UiPopupPlacement,
-    flip: bool,
-) -> PlacedPopup {
+fn place(anchor: [f32; 4], size: [f32; 2], viewport: [f32; 4], placement: UiPopupPlacement, flip: bool) -> PlacedPopup {
     let preferred = placement.side;
     let gap = offset_px(placement.offset, anchor[main_axis(preferred) + 2]);
     // The flip is a choice between two sides and not a search: the opposite

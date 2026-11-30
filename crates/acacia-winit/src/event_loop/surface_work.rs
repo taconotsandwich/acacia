@@ -88,8 +88,7 @@ impl SurfaceWork {
     pub fn wait_seconds(&self) -> f64 {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            self.requested_at
-                .map_or(0.0, |start| start.elapsed().as_secs_f64())
+            self.requested_at.map_or(0.0, |start| start.elapsed().as_secs_f64())
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -119,9 +118,7 @@ impl SurfaceWork {
 
 #[cfg(target_arch = "wasm32")]
 pub(super) fn web_now() -> Option<f64> {
-    web_sys::window()?
-        .performance()
-        .map(|clock| clock.now() / 1000.0)
+    web_sys::window()?.performance().map(|clock| clock.now() / 1000.0)
 }
 
 pub(super) fn refresh_content_readiness(
@@ -135,15 +132,10 @@ pub(super) fn refresh_content_readiness(
         if work.has_presented {
             continue;
         }
-        work.content_ready = preparation
-            .as_ref()
-            .is_none_or(|pending| pending.is_ready(world, *id));
+        work.content_ready = preparation.as_ref().is_none_or(|pending| pending.is_ready(world, *id));
         // Every secondary is deliberately hidden until its first present,
         // including owners that need no deferred content preparation.
-        let hidden = *id != PRIMARY_WINDOW_ID
-            || preparation
-                .as_ref()
-                .is_some_and(|pending| pending.contains(*id));
+        let hidden = *id != PRIMARY_WINDOW_ID || preparation.as_ref().is_some_and(|pending| pending.contains(*id));
         if work.content_ready && hidden {
             work.occluded = false;
         }
@@ -177,9 +169,7 @@ pub(super) struct SurfaceWake {
 #[cfg(not(target_arch = "wasm32"))]
 impl std::task::Wake for SurfaceWake {
     fn wake(self: std::sync::Arc<Self>) {
-        let _ = self
-            .proxy
-            .send_event(super::AcaciaEvent::SurfaceReady(self.id));
+        let _ = self.proxy.send_event(super::AcaciaEvent::SurfaceReady(self.id));
     }
 }
 

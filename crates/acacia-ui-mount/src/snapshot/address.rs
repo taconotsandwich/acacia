@@ -45,10 +45,7 @@ pub fn resolve(state: &MountedUiInstance, address: &Address) -> Result<u32, UiSn
                 .iter()
                 .position(|view| view.element == element)
                 .ok_or_else(|| invalid("snapshot names no collection view"))?;
-            let projection = state
-                .collections
-                .projection(index)
-                .expect("compiled projection");
+            let projection = state.collections.projection(index).expect("compiled projection");
             let item = projection
                 .item_of(key)
                 .ok_or_else(|| invalid("snapshot record is not projected"))?;

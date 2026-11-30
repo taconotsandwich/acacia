@@ -28,14 +28,10 @@ impl LayerCrossfade {
         if !(self.start.is_finite() && self.end.is_finite() && self.start < self.end) {
             return invalid("start: must be finite and below end");
         }
-        if !(self.fade_in.is_finite() && self.fade_in >= 0.0)
-            || !(self.fade_out.is_finite() && self.fade_out >= 0.0)
-        {
+        if !(self.fade_in.is_finite() && self.fade_in >= 0.0) || !(self.fade_out.is_finite() && self.fade_out >= 0.0) {
             return invalid("fade_in: fades must be finite and non-negative");
         }
-        if f64::from(self.fade_in) + f64::from(self.fade_out)
-            > f64::from(self.end) - f64::from(self.start)
-        {
+        if f64::from(self.fade_in) + f64::from(self.fade_out) > f64::from(self.end) - f64::from(self.start) {
             return invalid("fade_in: fades must fit inside the range");
         }
         Ok(())

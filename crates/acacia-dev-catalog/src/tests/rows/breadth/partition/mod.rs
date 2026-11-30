@@ -35,8 +35,7 @@ fn breadth_packages_are_derived_from_live_packages_and_policy_exceptions() {
     assert_eq!(breadth, packages(&["acacia-core"]));
     assert_eq!(named, packages(&["acacia-dev-check"]));
 
-    let stale =
-        coverage_partition(&inventory(&["acacia-core"]), &["acacia-dev-check"], &[]).unwrap_err();
+    let stale = coverage_partition(&inventory(&["acacia-core"]), &["acacia-dev-check"], &[]).unwrap_err();
     assert!(stale.contains("absent from live Cargo metadata"), "{stale}");
 }
 
@@ -52,17 +51,10 @@ fn overlapping_coverage_claims_fail_closed() {
 
 #[test]
 fn coverage_lists_require_sorted_canonical_rows_and_reasoned_exclusions() {
-    let unsorted =
-        validated_list(&["acacia-dev-check", "acacia-core"], "fixture list").unwrap_err();
-    assert!(
-        unsorted.contains("strictly sorted and unique"),
-        "{unsorted}"
-    );
+    let unsorted = validated_list(&["acacia-dev-check", "acacia-core"], "fixture list").unwrap_err();
+    assert!(unsorted.contains("strictly sorted and unique"), "{unsorted}");
     let noncanonical = validated_list(&["acacia_core"], "fixture list").unwrap_err();
-    assert!(
-        noncanonical.contains("noncanonical package"),
-        "{noncanonical}"
-    );
+    assert!(noncanonical.contains("noncanonical package"), "{noncanonical}");
 
     let vague = validated_exclusions(&[("acacia-core", "no oracle yet")]).unwrap_err();
     assert!(vague.contains("subject-specific rationale"), "{vague}");

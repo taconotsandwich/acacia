@@ -44,14 +44,9 @@ fn ozone_rises_linearly_to_its_peak_and_falls_back_to_zero() {
     assert_eq!(earth.ozone_density(40.0), 0.0);
 
     let sample = earth.sample(25.0);
-    let without_ozone = sample.rayleigh_scattering
-        + sample.mie_scattering
-        + earth.mie_absorption * earth.mie_density(25.0);
-    assert_close(
-        sample.extinction - without_ozone,
-        earth.ozone_absorption,
-        1e-9,
-    );
+    let without_ozone =
+        sample.rayleigh_scattering + sample.mie_scattering + earth.mie_absorption * earth.mie_density(25.0);
+    assert_close(sample.extinction - without_ozone, earth.ozone_absorption, 1e-9);
 }
 
 #[test]

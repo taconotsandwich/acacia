@@ -29,11 +29,7 @@ fn installed_labels_win_over_the_us_table() {
         .lock()
         .unwrap()
         .install_key_labels(KeyLabels::new([("KeyW".to_owned(), "Z".to_owned())]));
-    provider.poll(
-        &mut Vec::new(),
-        &mut Vec::new(),
-        &mut ControlPathInterner::new(),
-    );
+    provider.poll(&mut Vec::new(), &mut Vec::new(), &mut ControlPathInterner::new());
     assert_eq!(key_name(&provider, "KeyW").as_deref(), Some("Z"));
     assert_eq!(
         key_name(&provider, "KeyQ").as_deref(),

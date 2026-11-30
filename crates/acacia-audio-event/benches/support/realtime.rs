@@ -58,10 +58,7 @@ fn config() -> AudioConfig {
             name: "Acceptance".into(),
             id: Some(1),
             effects: vec![
-                DspEffectConfig::HighPass {
-                    cutoff: 20.0,
-                    q: 0.707,
-                },
+                DspEffectConfig::HighPass { cutoff: 20.0, q: 0.707 },
                 DspEffectConfig::Delay {
                     time_ms: 25.0,
                     feedback: 0.15,
@@ -117,14 +114,13 @@ pub fn prepare(destination: &std::path::Path) {
         "the realtime WAV must be generated before benchmark execution"
     );
     std::fs::create_dir_all(destination).expect("create realtime audio fixture directory");
-    std::fs::write(destination.join("audio-44100.wav"), wav_bytes(44_100))
-        .expect("stage the realtime audio fixture");
+    std::fs::write(destination.join("audio-44100.wav"), wav_bytes(44_100)).expect("stage the realtime audio fixture");
 }
 
 fn wav(timed: bool) -> StreamSource {
     let bytes = if timed {
-        let destination = std::env::var_os("ACACIA_BENCH_FIXTURE")
-            .expect("the realtime audio fixture must be prepared");
+        let destination =
+            std::env::var_os("ACACIA_BENCH_FIXTURE").expect("the realtime audio fixture must be prepared");
         std::fs::read(std::path::Path::new(&destination).join("audio-44100.wav"))
             .expect("read the prepared realtime audio fixture")
     } else {
@@ -146,25 +142,19 @@ pub fn run(timed: bool) {
 }
 
 pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&mut dyn FnMut())) {
-    let default_mix_matrix = matrix
-        .then(|| ChannelMixMatrix::for_layouts(&SpeakerLayout::stereo(), &SpeakerLayout::stereo()));
+    let default_mix_matrix =
+        matrix.then(|| ChannelMixMatrix::for_layouts(&SpeakerLayout::stereo(), &SpeakerLayout::stereo()));
     let cases = if matrix {
-        [
-            "audio.realtime.matrix.96000",
-            "audio.realtime.matrix.191254",
-        ]
+        ["audio.realtime.matrix.96000", "audio.realtime.matrix.191254"]
     } else {
         ["audio.realtime.96000", "audio.realtime.191254"]
     };
     for ((buffer_rate, buffer_pitch, stream_pitch), case) in
-        [(96_000, 0.73, 1.137), (191_254, 4.0, 3.975)]
-            .into_iter()
-            .zip(cases)
+        [(96_000, 0.73, 1.137), (191_254, 4.0, 3.975)].into_iter().zip(cases)
     {
         let config = config();
         let diagnostics = AudioDiagnostics::default();
-        let (reclaim_tx, reclaim_rx) =
-            reclaim_channel(PLAYS, &acacia_audio_core::AudioMemory::default()).unwrap();
+        let (reclaim_tx, reclaim_rx) = reclaim_channel(PLAYS, &acacia_audio_core::AudioMemory::default()).unwrap();
         let mut mixer = MixerEngine::new_realtime(
             &config,
             diagnostics.clone(),
@@ -188,21 +178,14 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
         for id in 0..PLAYS {
             let start = VoiceStart {
                 default_mix_matrix: default_mix_matrix.as_ref().map(|matrix| {
-                    acacia_audio_core::PreparedMixMatrix::copy(
-                        matrix,
-                        &acacia_audio_core::AudioMemory::default(),
-                    )
-                    .unwrap()
+                    acacia_audio_core::PreparedMixMatrix::copy(matrix, &acacia_audio_core::AudioMemory::default())
+                        .unwrap()
                 }),
                 monitor: Some(acacia_audio_voice::voice::monitor::VoiceMonitor::default()),
                 bus: BusId(1),
                 looping: true,
                 volume: 0.01,
-                playback_rate: if id % 2 == 0 {
-                    buffer_pitch
-                } else {
-                    stream_pitch
-                },
+                playback_rate: if id % 2 == 0 { buffer_pitch } else { stream_pitch },
                 fade_in: Fade::linear(0.01),
                 ..VoiceStart::default()
             };
@@ -273,10 +256,7 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
                 maximum_callback = maximum_callback.max(elapsed);
                 deadline_misses += u64::from(elapsed > deadline);
             }
-            assert_eq!(
-                mixer.active_voices.len(),
-                (PHYSICAL + callback * 17).min(PLAYS)
-            );
+            assert_eq!(mixer.active_voices.len(), (PHYSICAL + callback * 17).min(PLAYS));
             assert_eq!(
                 mixer
                     .active_voices
@@ -302,10 +282,7 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
         let rms = (energy / (CALLBACKS * FRAMES * 2) as f64).sqrt();
         assert_eq!(stats.voices_rejected, 0);
         assert!(rms > 0.01, "acceptance must render audible signal");
-        assert!(
-            maximum_delta < 0.06,
-            "sample discontinuity: {maximum_delta}"
-        );
+        assert!(maximum_delta < 0.06, "sample discontinuity: {maximum_delta}");
         if timed {
             record(
                 case,
@@ -320,22 +297,9 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
                 maximum_apply.as_secs_f64() * 1_000_000_000.0,
             );
             record(case, "deadline-misses", "count", deadline_misses as f64);
-            record(
-                case,
-                "underrun-frames",
-                "count",
-                stats.stream_underrun_frames as f64,
-            );
-            record(
-                case,
-                "starvations",
-                "count",
-                stats.stream_starvations as f64,
-            );
-            acacia_benchmark_support::record_context(
-                "audio.callback-deadline-ns",
-                &CALLBACK_DEADLINE_NS.to_string(),
-            );
+            record(case, "underrun-frames", "count", stats.stream_underrun_frames as f64);
+            record(case, "starvations", "count", stats.stream_starvations as f64);
+            acacia_benchmark_support::record_context("audio.callback-deadline-ns", &CALLBACK_DEADLINE_NS.to_string());
         } else {
             assert_eq!(stats.stream_starvations, 0);
         }
@@ -344,15 +308,9 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
     }
 }
 
-fn wait_for_buffers(
-    monitors: &[acacia_audio_voice::voice::stream::StreamingVoiceMonitor],
-    frames: usize,
-) {
+fn wait_for_buffers(monitors: &[acacia_audio_voice::voice::stream::StreamingVoiceMonitor], frames: usize) {
     for _ in 0..10_000_000 {
-        if monitors
-            .iter()
-            .all(|monitor| monitor.buffered_frames() >= frames)
-        {
+        if monitors.iter().all(|monitor| monitor.buffered_frames() >= frames) {
             return;
         }
         std::thread::yield_now();

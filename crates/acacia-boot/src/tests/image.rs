@@ -12,10 +12,7 @@ use super::fixtures::{content_image, node_bytes, runtime_manifest};
 #[test]
 fn decode_boot_content_maps_settings_and_startup_node() {
     let mut layers = Table::new();
-    layers.insert(
-        "layer_names".to_string(),
-        Value::String("Gameplay".to_string()),
-    );
+    layers.insert("layer_names".to_string(), Value::String("Gameplay".to_string()));
     let path = "settings/project/render_layers.acaciadata";
     let node = node_bytes(None);
     let image = content_image(
@@ -37,11 +34,7 @@ fn decode_boot_content_maps_settings_and_startup_node() {
 
 #[test]
 fn decode_boot_content_rejects_missing_startup_node() {
-    let image = content_image(
-        runtime_manifest(Vec::new(), Some("nodes/missing.bin")),
-        &[],
-        None,
-    );
+    let image = content_image(runtime_manifest(Vec::new(), Some("nodes/missing.bin")), &[], None);
     assert!(matches!(
         decode_boot_content(&image),
         Err(BootError::StartupNodeMissing(path)) if path == "nodes/missing.bin"
@@ -81,9 +74,6 @@ fn scoped_setting_identity_rejects_user_scope_and_bad_paths() {
         "settings/project/layers.toml",
         "project/render_layers.acaciadata",
     ] {
-        assert!(
-            scoped_setting_identity(path).is_err(),
-            "path should fail: {path}"
-        );
+        assert!(scoped_setting_identity(path).is_err(), "path should fail: {path}");
     }
 }

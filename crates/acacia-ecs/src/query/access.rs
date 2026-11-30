@@ -183,46 +183,22 @@ impl Access {
         {
             return true;
         }
-        if self
-            .resource_writes
-            .iter()
-            .any(|id| other.resource_writes.contains(id))
-        {
+        if self.resource_writes.iter().any(|id| other.resource_writes.contains(id)) {
             return true;
         }
-        if self
-            .resource_writes
-            .iter()
-            .any(|id| other.resource_reads.contains(id))
-        {
+        if self.resource_writes.iter().any(|id| other.resource_reads.contains(id)) {
             return true;
         }
-        if self
-            .resource_reads
-            .iter()
-            .any(|id| other.resource_writes.contains(id))
-        {
+        if self.resource_reads.iter().any(|id| other.resource_writes.contains(id)) {
             return true;
         }
-        if self
-            .event_writes
-            .iter()
-            .any(|id| other.event_writes.contains(id))
-        {
+        if self.event_writes.iter().any(|id| other.event_writes.contains(id)) {
             return true;
         }
-        if self
-            .event_writes
-            .iter()
-            .any(|id| other.event_reads.contains(id))
-        {
+        if self.event_writes.iter().any(|id| other.event_reads.contains(id)) {
             return true;
         }
-        if self
-            .event_reads
-            .iter()
-            .any(|id| other.event_writes.contains(id))
-        {
+        if self.event_reads.iter().any(|id| other.event_writes.contains(id)) {
             return true;
         }
         if self
@@ -232,11 +208,7 @@ impl Access {
         {
             return true;
         }
-        if self
-            .logical_reads
-            .iter()
-            .any(|key| other.logical_writes.contains(key))
-        {
+        if self.logical_reads.iter().any(|key| other.logical_writes.contains(key)) {
             return true;
         }
         if self.entity_allocator_write && other.entity_allocator_write {

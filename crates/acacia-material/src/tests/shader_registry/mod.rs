@@ -6,10 +6,7 @@ fn defines(names: &[&str]) -> BTreeSet<String> {
 }
 
 fn define_sets_of(set: &ShaderVariantSet) -> Vec<BTreeSet<&str>> {
-    set.define_sets
-        .iter()
-        .map(|d| d.iter().copied().collect())
-        .collect()
+    set.define_sets.iter().map(|d| d.iter().copied().collect()).collect()
 }
 
 /// Every registered variant of every set composes and fully
@@ -35,11 +32,7 @@ fn registry_entries_are_unique() {
     let mut roots = std::collections::BTreeSet::new();
     for set in SHADER_VARIANT_SETS {
         assert!(names.insert(set.name), "duplicate set name {}", set.name);
-        assert!(
-            roots.insert(set.root_path),
-            "duplicate root path {}",
-            set.root_path
-        );
+        assert!(roots.insert(set.root_path), "duplicate root path {}", set.root_path);
         let unique: std::collections::BTreeSet<_> = define_sets_of(set).into_iter().collect();
         assert_eq!(
             unique.len(),
@@ -150,28 +143,17 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         ]))
     );
     // stylized/pipeline.rs `StylizedPipelineRes::new`
-    assert_eq!(
-        define_sets_of(&STYLIZED_FORWARD),
-        as_sets(&[&[], &["LOD_CROSSFADE"]])
-    );
+    assert_eq!(define_sets_of(&STYLIZED_FORWARD), as_sets(&[&[], &["LOD_CROSSFADE"]]));
     assert_eq!(
         define_sets_of(&OBJECT_MOTION),
         as_sets(&[&[], &["GPU_DRIVEN_INSTANCING"]])
     );
     // subsurface.rs `SubsurfaceFeature`: a multisampled scene reads its samples.
-    assert_eq!(
-        define_sets_of(&SUBSURFACE),
-        as_sets(&[&[], &["MULTISAMPLED"]])
-    );
+    assert_eq!(define_sets_of(&SUBSURFACE), as_sets(&[&[], &["MULTISAMPLED"]]));
     // decal_feature/codec.rs `build`: encode or decode, single or multisampled.
     assert_eq!(
         define_sets_of(&DECAL_CODEC),
-        as_sets(&[
-            &[],
-            &["DECODE"],
-            &["MULTISAMPLED"],
-            &["DECODE", "MULTISAMPLED"]
-        ])
+        as_sets(&[&[], &["DECODE"], &["MULTISAMPLED"], &["DECODE", "MULTISAMPLED"]])
     );
     // Every other module is compiled exactly once, with no defines.
     for set in SHADER_VARIANT_SETS {
@@ -235,15 +217,10 @@ fn camera_uniform_block_is_declared_once() {
             // A tracked file deleted in the working tree is not source.
             std::fs::read_to_string(root.join(path)).is_ok_and(|source| {
                 source.lines().any(|line| {
-                    line.trim_start()
-                        .strip_prefix("struct ")
-                        .is_some_and(|rest| {
-                            let name: String = rest
-                                .chars()
-                                .take_while(|c| c.is_alphanumeric() || *c == '_')
-                                .collect();
-                            name.ends_with("CameraUniforms")
-                        })
+                    line.trim_start().strip_prefix("struct ").is_some_and(|rest| {
+                        let name: String = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+                        name.ends_with("CameraUniforms")
+                    })
                 })
             })
         })

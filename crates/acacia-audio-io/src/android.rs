@@ -29,9 +29,7 @@ pub unsafe fn set_android_activity(vm: *mut c_void, activity: *mut c_void) {
 
 /// Run `call` on this thread, attached to the VM, with the activity the
 /// runtime registered.
-pub fn with_activity<T>(
-    call: impl FnOnce(&mut Env<'_>, &JObject<'_>) -> jni::errors::Result<T>,
-) -> Result<T, String> {
+pub fn with_activity<T>(call: impl FnOnce(&mut Env<'_>, &JObject<'_>) -> jni::errors::Result<T>) -> Result<T, String> {
     let raw_vm = VM.load(Ordering::Acquire);
     let raw_activity = ACTIVITY.load(Ordering::Acquire);
     if raw_vm.is_null() || raw_activity.is_null() {
@@ -63,19 +61,13 @@ pub fn call<'local, T>(
                 jni::jni_sig!("()Ljava/lang/String;"),
                 &[],
             );
-            let result = result.and_then(|value| value.l()).and_then(|value| {
-                Ok(JString::cast_local(env, value)?
-                    .mutf8_chars(env)?
-                    .to_str()
-                    .into_owned())
-            });
+            let result = result
+                .and_then(|value| value.l())
+                .and_then(|value| Ok(JString::cast_local(env, value)?.mutf8_chars(env)?.to_str().into_owned()));
             env.exception_clear();
             result.ok()
         });
-        format!(
-            "Android audio: {}",
-            detail.unwrap_or_else(|| error.to_string())
-        )
+        format!("Android audio: {}", detail.unwrap_or_else(|| error.to_string()))
     })
 }
 

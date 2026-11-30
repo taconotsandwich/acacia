@@ -13,10 +13,7 @@ fn endpoint_options_do_not_become_the_project_path() {
     ] {
         let parsed = parse(&args).unwrap();
         assert_eq!(parsed.project, Some("/projects/game".into()));
-        assert_eq!(
-            parsed.serve,
-            Some(ControlSocket::At("/tmp/editor.sock".into()))
-        );
+        assert_eq!(parsed.serve, Some(ControlSocket::At("/tmp/editor.sock".into())));
     }
 }
 

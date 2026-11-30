@@ -23,15 +23,9 @@ fn scene() -> (App, Entity, AudioClip) {
     app.world
         .add_component(entity, acacia_ecs::GlobalTransform3D::default());
     app.run_once();
-    let clip = AudioClip::buffered(
-        [1.0, 0.0, 0.0, 1.0].repeat(4096).into(),
-        48_000,
-        4,
-        4096,
-        0.0,
-    )
-    .with_ambisonic_format(Some(AmbisonicFormat::Ambix))
-    .unwrap();
+    let clip = AudioClip::buffered([1.0, 0.0, 0.0, 1.0].repeat(4096).into(), 48_000, 4, 4096, 0.0)
+        .with_ambisonic_format(Some(AmbisonicFormat::Ambix))
+        .unwrap();
     (app, entity, clip)
 }
 
@@ -49,10 +43,8 @@ fn ambisonic_2d_source_rotation_updates_without_moving_the_entity() {
     let (mut app, entity, _) = scene();
     app.world
         .register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
-    app.world.add_component(
-        entity,
-        acacia_audio_mixer::components::AudioSource2D::default(),
-    );
+    app.world
+        .add_component(entity, acacia_audio_mixer::components::AudioSource2D::default());
     app.world.add_component(
         entity,
         acacia_ecs::GlobalTransform2D {
@@ -135,22 +127,14 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
         .resource_mut::<AudioState>()
         .set_placement(voice, Placement::At3D(Vec3::ZERO))
         .unwrap();
-    app.world
-        .get_component_mut::<AudioSource3D>(entity)
-        .unwrap()
-        .volume = 0.2;
+    app.world.get_component_mut::<AudioSource3D>(entity).unwrap().volume = 0.2;
     app.world
         .get_component_mut::<acacia_ecs::GlobalTransform3D>(entity)
         .unwrap()
         .rotation = Quat::IDENTITY;
     app.run_once();
     assert_samples(&mut app, [0.0, 1.0]);
-    assert!(
-        app.world
-            .resource::<AudioState>()
-            .tracked_audio_sources
-            .is_empty()
-    );
+    assert!(app.world.resource::<AudioState>().tracked_audio_sources.is_empty());
 
     app.world
         .resource_mut::<AudioState>()

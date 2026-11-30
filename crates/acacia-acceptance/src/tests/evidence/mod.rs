@@ -7,17 +7,16 @@ use std::{
 };
 
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, OracleClass, OracleId, OracleIndependence,
-    RequirementCriticality, RequirementId,
+    EvidenceDefinitionId, EvidenceDigest, OracleClass, OracleId, OracleIndependence, RequirementCriticality,
+    RequirementId,
 };
 
 use super::{accumulator::EvidenceSeed, *};
 use crate::{
-    AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision, ClockControl,
-    ExecutionTarget, FixedTimestep, FixtureFileIdentity, FixtureIdentity, FixtureSourceKind,
-    GherkinScenarioId, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioExecutionId, ScenarioMetadata,
-    ScenarioReviewStatus, ScenarioTeardownReport,
+    AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision, ClockControl, ExecutionTarget, FixedTimestep,
+    FixtureFileIdentity, FixtureIdentity, FixtureSourceKind, GherkinScenarioId, InstalledAdapterReport,
+    InstalledClockControl, InstalledRandomnessControl, RandomnessControl, ScenarioAdapter, ScenarioCapability,
+    ScenarioExecutionId, ScenarioMetadata, ScenarioReviewStatus, ScenarioTeardownReport,
     contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy},
     fixture::fixture_content_digest,
     scenario::ScenarioCompletionDraft,
@@ -30,10 +29,7 @@ pub(super) fn metadata(scenario_id: &str) -> ScenarioMetadata {
     metadata_for_environment(scenario_id, AcceptanceEnvironment::Headless)
 }
 
-fn metadata_for_environment(
-    scenario_id: &str,
-    environment: AcceptanceEnvironment,
-) -> ScenarioMetadata {
+fn metadata_for_environment(scenario_id: &str, environment: AcceptanceEnvironment) -> ScenarioMetadata {
     ScenarioMetadata {
         source_path: PathBuf::from("evidence-fixture.feature"),
         source_line: 1,
@@ -145,10 +141,7 @@ fn seed_for_execution(
 }
 
 fn available_decision(metadata: &ScenarioMetadata) -> CapabilityExecutionDecision {
-    CapabilityExecutionDecision::for_test(
-        metadata.execution_ids().into_iter().next().unwrap(),
-        Vec::new(),
-    )
+    CapabilityExecutionDecision::for_test(metadata.execution_ids().into_iter().next().unwrap(), Vec::new())
 }
 
 pub(super) fn accumulator(metadata: ScenarioMetadata) -> EvidenceAccumulator {
@@ -160,16 +153,13 @@ pub(super) fn accumulator_for_metadata(metadata: ScenarioMetadata) -> EvidenceAc
     let seeds = execution_ids
         .iter()
         .cloned()
-        .map(|execution_id| {
-            seed_for_execution(&metadata, execution_id, ScenarioReviewStatus::Approved)
-        })
+        .map(|execution_id| seed_for_execution(&metadata, execution_id, ScenarioReviewStatus::Approved))
         .collect();
     let decisions = execution_ids
         .into_iter()
         .map(|execution_id| CapabilityExecutionDecision::for_test(execution_id, Vec::new()))
         .collect();
-    EvidenceAccumulator::for_test(ExecutionTarget::from_metadata(&metadata), seeds, decisions)
-        .unwrap()
+    EvidenceAccumulator::for_test(ExecutionTarget::from_metadata(&metadata), seeds, decisions).unwrap()
 }
 
 pub(super) fn completion(
@@ -179,9 +169,7 @@ pub(super) fn completion(
     let installed_clock = match metadata.clock {
         ClockControl::None => InstalledClockControl::None,
         ClockControl::Fixed(timestep) => InstalledClockControl::FixedSeconds {
-            seconds_bits: crate::scenario::fixed_timestep_seconds(timestep)
-                .unwrap()
-                .to_bits(),
+            seconds_bits: crate::scenario::fixed_timestep_seconds(timestep).unwrap().to_bits(),
         },
         ClockControl::Wall => InstalledClockControl::Wall,
     };
@@ -251,11 +239,7 @@ fn completion_handoff_becomes_one_typed_passed_record() {
 #[test]
 fn approved_inputs_only_require_declared_fixture_selection_steps() {
     let programmatic_metadata = metadata("runtime-evidence-programmatic-001");
-    let execution_id = programmatic_metadata
-        .execution_ids()
-        .into_iter()
-        .next()
-        .unwrap();
+    let execution_id = programmatic_metadata.execution_ids().into_iter().next().unwrap();
     let mut seed = seed_for_execution(
         &programmatic_metadata,
         execution_id.clone(),
@@ -290,9 +274,8 @@ fn approved_inputs_only_require_declared_fixture_selection_steps() {
     assert!(report.scenarios()[0].fixture().is_none());
     assert_eq!(outcome(&report).outcome(), ScenarioOutcome::Passed);
 
-    let fixture_execution_id = ScenarioExecutionId::ordinary(
-        GherkinScenarioId::parse("runtime-evidence-catalog-fixture-001").unwrap(),
-    );
+    let fixture_execution_id =
+        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("runtime-evidence-catalog-fixture-001").unwrap());
     let fixture_metadata = metadata("runtime-evidence-catalog-fixture-001");
     let mut fixture_seed = seed_for_execution(
         &fixture_metadata,
@@ -416,11 +399,7 @@ fn disputed_and_capability_terminals_fill_the_exact_target_inventory() {
                 disputed.execution_ids().into_iter().next().unwrap(),
                 ScenarioReviewStatus::Disputed,
             ),
-            seed_for_execution(
-                &unavailable,
-                unavailable_id.clone(),
-                ScenarioReviewStatus::Approved,
-            ),
+            seed_for_execution(&unavailable, unavailable_id.clone(), ScenarioReviewStatus::Approved),
             seed_for_execution(&failed, failed_id.clone(), ScenarioReviewStatus::Approved),
         ],
         vec![
@@ -527,10 +506,7 @@ fn fixture_substitution_is_a_typed_fixture_binding_failure() {
     let execution_id = metadata.execution_ids().into_iter().next().unwrap();
     let mut accumulator = accumulator(metadata.clone());
     accumulator.start_scenario(execution_id.clone(), &tags_for(&metadata));
-    accumulator.observe_fixture_step(
-        &execution_id,
-        "the local fixture project substituted-fixture",
-    );
+    accumulator.observe_fixture_step(&execution_id, "the local fixture project substituted-fixture");
     accumulator
         .record_completion(
             &execution_id,
@@ -588,10 +564,7 @@ fn missing_evidence_folders_are_created_before_publishing() {
 
 fn unique_temp_directory() -> PathBuf {
     let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    std::env::temp_dir().join(format!(
-        "acacia-acceptance-evidence-{}-{sequence}",
-        std::process::id()
-    ))
+    std::env::temp_dir().join(format!("acacia-acceptance-evidence-{}-{sequence}", std::process::id()))
 }
 
 mod runtime_metadata;

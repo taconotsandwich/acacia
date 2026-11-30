@@ -33,8 +33,7 @@ pub(crate) fn prepare(root: &Path, destination: &Path) {
     );
     let wasm_bindgen = locked_wasm_bindgen(root, FIXTURE);
     let site = destination.join("site");
-    fs::create_dir_all(&site)
-        .unwrap_or_else(|error| panic!("creating {}: {error}", site.display()));
+    fs::create_dir_all(&site).unwrap_or_else(|error| panic!("creating {}: {error}", site.display()));
     for host in [Host::WebAudio, Host::AudioWorklet] {
         let wasm = build(root, FIXTURE, &destination.join(host.build()), WASM, host);
         run(
@@ -47,8 +46,7 @@ pub(crate) fn prepare(root: &Path, destination: &Path) {
     }
     for file in PAGE_FILES {
         let source = root.join(FIXTURE).join(file);
-        fs::copy(&source, site.join(file))
-            .unwrap_or_else(|error| panic!("copying {}: {error}", source.display()));
+        fs::copy(&source, site.join(file)).unwrap_or_else(|error| panic!("copying {}: {error}", source.display()));
     }
 }
 
@@ -62,16 +60,10 @@ pub(crate) fn execute(root: &Path, destination: &Path, timed: bool) {
     let chrome = chrome_for_testing().unwrap_or_else(|missing| panic!("{missing}"));
     let site = destination.join("site");
     for file in PAGE_FILES {
-        assert!(
-            site.join(file).is_file(),
-            "web output is not prepared: {file}"
-        );
+        assert!(site.join(file).is_file(), "web output is not prepared: {file}");
     }
     for host in [Host::WebAudio, Host::AudioWorklet] {
-        for file in [
-            "acacia_audio_web_output.js",
-            "acacia_audio_web_output_bg.wasm",
-        ] {
+        for file in ["acacia_audio_web_output.js", "acacia_audio_web_output_bg.wasm"] {
             assert!(
                 site.join(host.package()).join(file).is_file(),
                 "web output {} is not prepared: {file}",
@@ -92,13 +84,7 @@ pub(crate) fn execute(root: &Path, destination: &Path, timed: bool) {
     };
     let server = serve_isolated(&site);
     for host in [Host::AudioWorklet, Host::WebAudio] {
-        let drift = accept(
-            &chrome,
-            server.url(),
-            host,
-            &evidence.join(host.name()),
-            timed,
-        );
+        let drift = accept(&chrome, server.url(), host, &evidence.join(host.name()), timed);
         if timed {
             set_case(&format!("web.audio-output.{}", host.name()));
             record_measurement("nanoseconds", drift * 1_000_000_000.0);
@@ -187,8 +173,7 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path, timed: bool) ->
                 &benchmark_case,
                 "stall-underrun-frames",
                 "count",
-                (number(&after["outputUnderrunFrames"]) - number(&before["outputUnderrunFrames"]))
-                    .abs(),
+                (number(&after["outputUnderrunFrames"]) - number(&before["outputUnderrunFrames"])).abs(),
             );
         }
         record_case_value(
@@ -206,10 +191,7 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path, timed: bool) ->
         );
         if worklet {
             browser.wait_for(
-                &format!(
-                    "{READ}.outputUnderrunFrames > {}",
-                    before_delay["outputUnderrunFrames"]
-                ),
+                &format!("{READ}.outputUnderrunFrames > {}", before_delay["outputUnderrunFrames"]),
                 WAIT,
             );
         }
@@ -218,8 +200,8 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path, timed: bool) ->
             number(&after_delay["producerDelays"]) - number(&before_delay["producerDelays"]),
             1.0
         );
-        let missing_frames = number(&after_delay["outputUnderrunFrames"])
-            - number(&before_delay["outputUnderrunFrames"]);
+        let missing_frames =
+            number(&after_delay["outputUnderrunFrames"]) - number(&before_delay["outputUnderrunFrames"]);
         if worklet {
             assert!(missing_frames > 0.0);
         }
@@ -281,25 +263,17 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path, timed: bool) ->
             let name = phase["name"].as_str().unwrap_or_default();
             let start = record(&phase["before"]);
             let finish = record(&phase["after"]);
-            assert_eq!(
-                start["visibility"], finish["visibility"],
-                "{name}: visibility changed"
-            );
+            assert_eq!(start["visibility"], finish["visibility"], "{name}: visibility changed");
             if !worklet {
                 continue;
             }
-            deadline_misses += (number(&finish["callbackDeadlineMisses"])
-                - number(&start["callbackDeadlineMisses"]))
-            .abs();
-            underruns += (number(&finish["outputUnderrunFrames"])
-                - number(&start["outputUnderrunFrames"]))
-            .abs();
-            silent_frames += (number(&finish["signal"]["silentFrames"])
-                - number(&start["signal"]["silentFrames"]))
-            .abs();
-            discontinuities += (number(&finish["signal"]["discontinuities"])
-                - number(&start["signal"]["discontinuities"]))
-            .abs();
+            deadline_misses +=
+                (number(&finish["callbackDeadlineMisses"]) - number(&start["callbackDeadlineMisses"])).abs();
+            underruns += (number(&finish["outputUnderrunFrames"]) - number(&start["outputUnderrunFrames"])).abs();
+            silent_frames +=
+                (number(&finish["signal"]["silentFrames"]) - number(&start["signal"]["silentFrames"])).abs();
+            discontinuities +=
+                (number(&finish["signal"]["discontinuities"]) - number(&start["signal"]["discontinuities"])).abs();
         }
         if worklet {
             for (suffix, value) in [
@@ -337,10 +311,7 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path, timed: bool) ->
         (Value::Null, Vec::new())
     };
     let maximum_drift = if timed {
-        assert!(
-            !processing.is_empty(),
-            "processed output made no drift observations"
-        );
+        assert!(!processing.is_empty(), "processed output made no drift observations");
         maximum_processing_drift(&processing)
     } else {
         0.0
@@ -384,8 +355,7 @@ fn maximum_processing_drift(processing: &[Value]) -> f64 {
         .map(|entry| {
             let before = record(&entry["before"]);
             let after = record(&entry["after"]);
-            let elapsed =
-                (number(&after["samples"]) - number(&before["samples"])) / number(&after["rate"]);
+            let elapsed = (number(&after["samples"]) - number(&before["samples"])) / number(&after["rate"]);
             let source = (number(&after["position"]) - number(&before["position"])).rem_euclid(4.0);
             (source - elapsed * number(&entry["tempo"])).abs()
         })

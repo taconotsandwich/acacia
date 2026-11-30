@@ -16,21 +16,17 @@ use super::{
     inventory::capture_tree,
     local_registry::LocalRegistry,
     package_cache_oracle::{
-        CacheRepositoryProjection, inspect_cache_repositories_at_boundary,
-        require_cache_boundary_absent, reviewed_cache_repositories,
+        CacheRepositoryProjection, inspect_cache_repositories_at_boundary, require_cache_boundary_absent,
+        reviewed_cache_repositories,
     },
     package_cli_checkout::{CheckoutIdentity, inspect_checkouts, reviewed_checkout_identities},
     package_cli_environment::ChildEnvironment,
     package_cli_registry::{seed_production_registry, validate_production_registry},
-    package_oracle::{
-        ProjectTreeSnapshot, capture_project_tree, validate_no_publication,
-        validate_publication_delta,
-    },
+    package_oracle::{ProjectTreeSnapshot, capture_project_tree, validate_no_publication, validate_publication_delta},
     process::{drain_worker_processes, wait_for_worker_exit},
 };
 use crate::{
-    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry,
-    identify_fixture_source,
+    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry, identify_fixture_source,
     scenario::reviewed_cli::package_model::{
         ObservedLockfile, ReviewedLockfile, cache_graph, read_lockfile, reviewed_diamond_lockfile,
         write_project_manifest,
@@ -73,8 +69,7 @@ struct PackageCliObservation {
 #[test]
 fn exact_cli_registry_diamond_publishes_reviewed_lock_and_checkouts() {
     let execution = execute(PackageCliCase::Diamond);
-    let observation =
-        execution.expect("exact package CLI diamond execution and teardown must complete");
+    let observation = execution.expect("exact package CLI diamond execution and teardown must complete");
 
     assert_eq!(
         observation.exit_code,
@@ -131,8 +126,7 @@ fn exact_cli_registry_diamond_publishes_reviewed_lock_and_checkouts() {
 #[test]
 fn exact_cli_registry_cycle_reports_closed_path_without_project_publication() {
     let execution = execute(PackageCliCase::Cycle);
-    let observation =
-        execution.expect("exact package CLI cycle execution and teardown must complete");
+    let observation = execution.expect("exact package CLI cycle execution and teardown must complete");
 
     assert_eq!(observation.exit_code, Some(1));
     assert!(
@@ -167,8 +161,7 @@ fn exact_cli_registry_cycle_reports_closed_path_without_project_publication() {
             .is_empty()
     );
     assert_eq!(
-        observation.stderr,
-        "error: circular dependency detected: c11-cycle-a -> c11-cycle-b -> c11-cycle-a\n",
+        observation.stderr, "error: circular dependency detected: c11-cycle-a -> c11-cycle-b -> c11-cycle-a\n",
         "the exact CLI must preserve the reviewed typed closed cycle"
     );
 }
@@ -181,9 +174,7 @@ fn execute(case: PackageCliCase) -> Result<PackageCliObservation, String> {
         (Ok(observation), Ok(())) => Ok(observation),
         (Err(error), Ok(())) => Err(error),
         (Ok(_), Err(finish_error)) => Err(finish_error),
-        (Err(error), Err(finish_error)) => Err(format!(
-            "{error}; package CLI teardown also failed: {finish_error}"
-        )),
+        (Err(error), Err(finish_error)) => Err(format!("{error}; package CLI teardown also failed: {finish_error}")),
     }
 }
 
@@ -224,10 +215,7 @@ impl PackageCliScenario {
         let registry_path = workspace.working_root().join("registry.json");
         let mut registry = LocalRegistry::load(&registry_path)?;
         let repository_root = registry.materialize_repositories(workspace.working_root())?;
-        write_project_manifest(
-            workspace.working_root(),
-            matches!(case, PackageCliCase::Diamond),
-        )?;
+        write_project_manifest(workspace.working_root(), matches!(case, PackageCliCase::Diamond))?;
         let child_environment = ChildEnvironment::create(workspace.scenario_root())?;
         let registry_root = child_environment.registry_root();
         seed_production_registry(&registry, &registry_root)?;
@@ -285,13 +273,7 @@ impl PackageCliScenario {
             .ok_or_else(|| "package CLI stderr pipe was not available".to_owned())?;
         let description = format!("package CLI {}", case.id());
         let mut capture = BoundedPipeCapture::from_pipes(stdout, stderr, &description)?;
-        let wait = wait_for_worker_exit(
-            &mut self.processes,
-            process,
-            &mut capture,
-            &description,
-            CLI_TIMEOUT,
-        );
+        let wait = wait_for_worker_exit(&mut self.processes, process, &mut capture, &description, CLI_TIMEOUT);
         let drain = drain_worker_processes(&mut self.processes);
         let output = capture.finish(&description);
         let mut failures = output.issues;
@@ -337,9 +319,7 @@ impl PackageCliScenario {
             .as_ref()
             .map_or_else(Vec::new, |reviewed| cache_graph(&reviewed.semantic));
         let reviewed_cache_repositories = match case {
-            PackageCliCase::Diamond => {
-                reviewed_cache_repositories(workspace.working_root(), &reviewed_cache_graph)?
-            }
+            PackageCliCase::Diamond => reviewed_cache_repositories(workspace.working_root(), &reviewed_cache_graph)?,
             PackageCliCase::Cycle => Vec::new(),
         };
         let cache_repositories = match case {
@@ -350,8 +330,7 @@ impl PackageCliScenario {
                 &reviewed_cache_graph,
             ),
             PackageCliCase::Cycle => {
-                require_cache_boundary_absent(workspace.scenario_root(), &self.git_cache_root)
-                    .map(|()| Vec::new())
+                require_cache_boundary_absent(workspace.scenario_root(), &self.git_cache_root).map(|()| Vec::new())
             }
         };
         self.executable
@@ -366,10 +345,8 @@ impl PackageCliScenario {
         self.child_environment.validate()?;
         Ok(PackageCliObservation {
             exit_code: status.code(),
-            stdout: String::from_utf8(output.stdout)
-                .map_err(|_| "package CLI stdout was not UTF-8".to_owned())?,
-            stderr: String::from_utf8(output.stderr)
-                .map_err(|_| "package CLI stderr was not UTF-8".to_owned())?,
+            stdout: String::from_utf8(output.stdout).map_err(|_| "package CLI stdout was not UTF-8".to_owned())?,
+            stderr: String::from_utf8(output.stderr).map_err(|_| "package CLI stderr was not UTF-8".to_owned())?,
             before_project,
             after_project,
             publication,

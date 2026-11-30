@@ -83,16 +83,11 @@ impl Session {
         }
     }
 
-    fn video_session_requirements(
-        &self,
-    ) -> Result<Vec<vk::VideoSessionMemoryRequirementsKHR<'static>>, SessionError> {
+    fn video_session_requirements(&self) -> Result<Vec<vk::VideoSessionMemoryRequirementsKHR<'static>>, SessionError> {
         let mut count = 0_u32;
         // SAFETY: the video session is live and count is a writable output.
         let first = unsafe {
-            (self
-                .video_queue
-                .fp()
-                .get_video_session_memory_requirements_khr)(
+            (self.video_queue.fp().get_video_session_memory_requirements_khr)(
                 self.interop.device().handle(),
                 self.video_session,
                 &mut count,
@@ -100,20 +95,13 @@ impl Session {
             )
         };
         if first != vk::Result::SUCCESS {
-            return Err(error::vk_error(
-                "vkGetVideoSessionMemoryRequirementsKHR(count)",
-                first,
-            ));
+            return Err(error::vk_error("vkGetVideoSessionMemoryRequirementsKHR(count)", first));
         }
-        let mut requirements =
-            vec![vk::VideoSessionMemoryRequirementsKHR::default(); count as usize];
+        let mut requirements = vec![vk::VideoSessionMemoryRequirementsKHR::default(); count as usize];
         // SAFETY: the vector has one initialized writable element per reported
         // requirement and the video session remains live.
         let second = unsafe {
-            (self
-                .video_queue
-                .fp()
-                .get_video_session_memory_requirements_khr)(
+            (self.video_queue.fp().get_video_session_memory_requirements_khr)(
                 self.interop.device().handle(),
                 self.video_session,
                 &mut count,
@@ -135,8 +123,7 @@ impl Session {
         &mut self,
         sequence_header: &StdVideoAV1SequenceHeader,
     ) -> Result<(), SessionError> {
-        let mut av1 = vk::VideoDecodeAV1SessionParametersCreateInfoKHR::default()
-            .std_sequence_header(sequence_header);
+        let mut av1 = vk::VideoDecodeAV1SessionParametersCreateInfoKHR::default().std_sequence_header(sequence_header);
         let create_info = vk::VideoSessionParametersCreateInfoKHR::default()
             .video_session(self.video_session)
             .push_next(&mut av1);
@@ -220,15 +207,12 @@ impl Session {
             .level(vk::CommandBufferLevel::PRIMARY)
             .command_buffer_count(1);
         // SAFETY: the command pool is live and externally owned by this session.
-        let buffers = unsafe {
-            self.interop
-                .device()
-                .allocate_command_buffers(&allocate_info)
-        }
-        .map_err(|result| error::vk_error("vkAllocateCommandBuffers", result))?;
-        self.command_buffer = buffers.first().copied().ok_or_else(|| {
-            SessionError::Unsupported("Vulkan returned no command buffer".to_owned())
-        })?;
+        let buffers = unsafe { self.interop.device().allocate_command_buffers(&allocate_info) }
+            .map_err(|result| error::vk_error("vkAllocateCommandBuffers", result))?;
+        self.command_buffer = buffers
+            .first()
+            .copied()
+            .ok_or_else(|| SessionError::Unsupported("Vulkan returned no command buffer".to_owned()))?;
         // SAFETY: the create info contains no pointers and the fence is owned here.
         self.fence = unsafe {
             self.interop

@@ -7,8 +7,8 @@ use std::{
 use acacia_file_lock::FileLock;
 
 use super::{
-    bundle_id::BundleId, canonicalize_available_path, validate_managed_directory,
-    validate_metadata_entry, validate_stable_prefix,
+    bundle_id::BundleId, canonicalize_available_path, validate_managed_directory, validate_metadata_entry,
+    validate_stable_prefix,
 };
 
 pub(super) const ACTIVE_STATE_FILE: &str = "active.json";
@@ -27,10 +27,7 @@ pub(super) struct BundleLayout {
 }
 
 impl BundleLayout {
-    pub(super) fn resolve(
-        prefix: Option<&std::path::Path>,
-        home: Option<&std::path::Path>,
-    ) -> Result<Self, String> {
+    pub(super) fn resolve(prefix: Option<&std::path::Path>, home: Option<&std::path::Path>) -> Result<Self, String> {
         let prefix = match prefix {
             Some(prefix) => canonicalize_available_path(prefix, "--prefix")?,
             None => {
@@ -90,8 +87,7 @@ impl NamedBundleLock {
     pub(super) fn acquire(layout: &BundleLayout) -> Result<Self, String> {
         validate_stable_prefix(&layout.prefix)?;
         layout.validate_paths()?;
-        fs::create_dir_all(&layout.tree_root)
-            .map_err(|err| format!("create {}: {err}", layout.tree_root.display()))?;
+        fs::create_dir_all(&layout.tree_root).map_err(|err| format!("create {}: {err}", layout.tree_root.display()))?;
         layout.validate_paths()?;
         validate_stable_prefix(&layout.prefix)?;
         let create_lock = match fs::symlink_metadata(&layout.lock_path) {
@@ -104,10 +100,7 @@ impl NamedBundleLock {
             }
             Err(err) if err.kind() == ErrorKind::NotFound => true,
             Err(err) => {
-                return Err(format!(
-                    "inspect lock {}: {err}",
-                    layout.lock_path.display()
-                ));
+                return Err(format!("inspect lock {}: {err}", layout.lock_path.display()));
             }
         };
         let mut options = OpenOptions::new();
@@ -115,12 +108,9 @@ impl NamedBundleLock {
         if create_lock {
             options.create_new(true);
         }
-        let file = options.open(&layout.lock_path).map_err(|err| {
-            format!(
-                "open development bundle lock {}: {err}",
-                layout.lock_path.display()
-            )
-        })?;
+        let file = options
+            .open(&layout.lock_path)
+            .map_err(|err| format!("open development bundle lock {}: {err}", layout.lock_path.display()))?;
         let metadata = fs::symlink_metadata(&layout.lock_path)
             .map_err(|err| format!("inspect lock {}: {err}", layout.lock_path.display()))?;
         if !metadata.is_file() || metadata.file_type().is_symlink() {

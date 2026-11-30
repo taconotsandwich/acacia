@@ -1,7 +1,5 @@
 use acacia_editor::host::{EditorHost, command_response};
-use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorJobId, EditorRefreshHint,
-};
+use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorJobId, EditorRefreshHint};
 use acacia_editor::state::ConsoleEntry;
 use acacia_editor_protocol::{
     EditorHostRequest, EditorHostResponse, EditorHostValue,
@@ -32,25 +30,15 @@ impl EditorServices {
                 return self.refuse_player_build(message, EditorCommandErrorKind::Validation);
             }
         };
-        let start = self.background.start_player_build_for(
-            &self.session,
-            &self.editor_events,
-            Some(build),
-            false,
-        );
+        let start = self
+            .background
+            .start_player_build_for(&self.session, &self.editor_events, Some(build), false);
         self.deliver_pending_editor_events();
-        let value = job_start_value(
-            start.job_id.map(EditorJobId::as_u64),
-            start.result.message.clone(),
-        );
+        let value = job_start_value(start.job_id.map(EditorJobId::as_u64), start.result.message.clone());
         command_response(start.result, Some(value))
     }
 
-    fn refuse_player_build(
-        &self,
-        message: String,
-        kind: EditorCommandErrorKind,
-    ) -> EditorHostResponse {
+    fn refuse_player_build(&self, message: String, kind: EditorCommandErrorKind) -> EditorHostResponse {
         self.session
             .borrow_mut()
             .push_console_entry(ConsoleEntry::error(message.clone(), "build"));

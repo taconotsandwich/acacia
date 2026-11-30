@@ -33,9 +33,8 @@ fn build_nativeaot() -> NativeAotBuild {
         .tempdir()
         .expect("create isolated NativeAOT output directory");
 
-    let builder =
-        acacia_scripting_build::NativeAotBuilder::new(engine_dir.join("Acacia.Engine.csproj"))
-            .output_dir(output_dir.path());
+    let builder = acacia_scripting_build::NativeAotBuilder::new(engine_dir.join("Acacia.Engine.csproj"))
+        .output_dir(output_dir.path());
 
     match builder.build() {
         Ok(library) => NativeAotBuild {
@@ -124,20 +123,14 @@ fn retain_native_registration_exports() {
     type FfiScriptTypeId = acacia_script_cs::types::FfiScriptTypeId;
     type StatusCode = acacia_script_cs::StatusCode;
 
-    std::hint::black_box(
-        acacia_script_cs::acacia_ffi_main_program_marker as extern "C" fn() -> u32,
-    );
-    std::hint::black_box(
-        acacia_script_cs::acacia_get_last_error as unsafe extern "C" fn(*mut u8, i32) -> i32,
-    );
+    std::hint::black_box(acacia_script_cs::acacia_ffi_main_program_marker as extern "C" fn() -> u32);
+    std::hint::black_box(acacia_script_cs::acacia_get_last_error as unsafe extern "C" fn(*mut u8, i32) -> i32);
     std::hint::black_box(acacia_script_cs::acacia_clear_error as extern "C" fn());
     std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_registration_begin
-            as extern "C" fn() -> StatusCode,
+        acacia_script_cs::ffi::script::acacia_script_registration_begin as extern "C" fn() -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_registration_commit
-            as extern "C" fn() -> StatusCode,
+        acacia_script_cs::ffi::script::acacia_script_registration_commit as extern "C" fn() -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::script::acacia_script_register_type
@@ -153,19 +146,10 @@ fn retain_native_registration_exports() {
     );
     std::hint::black_box(
         acacia_script_cs::ffi::script::acacia_script_set_lifecycle_descriptor
-            as unsafe extern "C" fn(
-                FfiScriptTypeId,
-                u16,
-                u8,
-                *const u64,
-                i32,
-                *const u64,
-                i32,
-            ) -> StatusCode,
+            as unsafe extern "C" fn(FfiScriptTypeId, u16, u8, *const u64, i32, *const u64, i32) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_field_map_load
-            as unsafe extern "C" fn(*const u8, i32) -> StatusCode,
+        acacia_script_cs::ffi::script::acacia_field_map_load as unsafe extern "C" fn(*const u8, i32) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::data_asset::acacia_data_register_type

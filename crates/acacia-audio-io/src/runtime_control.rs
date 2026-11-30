@@ -54,12 +54,8 @@ impl AudioRuntimeControl {
         reclaim_rx: ReclaimReceiver,
         clock: Arc<acacia_audio_clock::DspClock>,
         limits: acacia_audio_core::RenderLimits,
-    ) -> Result<Arc<acacia_audio_voice::stream::worker::StreamDriver>, acacia_audio_core::AudioError>
-    {
-        let mut streams = self
-            .streams
-            .lock()
-            .expect("audio stream driver initialization");
+    ) -> Result<Arc<acacia_audio_voice::stream::worker::StreamDriver>, acacia_audio_core::AudioError> {
+        let mut streams = self.streams.lock().expect("audio stream driver initialization");
         if let Some(driver) = streams.as_ref() {
             return Ok(Arc::clone(driver));
         }
@@ -89,19 +85,11 @@ impl AudioRuntimeControl {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub fn shutdown_streams(&self) {
-        if let Some(driver) = self
-            .streams
-            .lock()
-            .expect("audio stream driver shutdown")
-            .take()
-        {
+        if let Some(driver) = self.streams.lock().expect("audio stream driver shutdown").take() {
             driver.shutdown();
         }
     }
-    pub fn set_render_resources(
-        &self,
-        resources: acacia_audio_mixer::mixer::control::RenderResources,
-    ) {
+    pub fn set_render_resources(&self, resources: acacia_audio_mixer::mixer::control::RenderResources) {
         *self.render.lock().expect("audio render resources") = Some(resources);
     }
 
@@ -109,12 +97,10 @@ impl AudioRuntimeControl {
         let mut current = self.generation.load(Ordering::Acquire);
         loop {
             let next = current.wrapping_add(1).max(1);
-            match self.generation.compare_exchange_weak(
-                current,
-                next,
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            ) {
+            match self
+                .generation
+                .compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Acquire)
+            {
                 Ok(_) => return next,
                 Err(observed) => current = observed,
             }
@@ -123,9 +109,9 @@ impl AudioRuntimeControl {
 
     pub fn retire(&self, generation: u64) {
         let next = generation.wrapping_add(1).max(1);
-        let _ =
-            self.generation
-                .compare_exchange(generation, next, Ordering::AcqRel, Ordering::Acquire);
+        let _ = self
+            .generation
+            .compare_exchange(generation, next, Ordering::AcqRel, Ordering::Acquire);
     }
     pub fn current_generation(&self) -> u64 {
         self.generation.load(Ordering::Acquire)

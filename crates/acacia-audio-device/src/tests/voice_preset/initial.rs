@@ -5,20 +5,13 @@ use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::{AudioError, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy,
-    state::options::PlayOptions,
+    command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy, state::options::PlayOptions,
 };
 use acacia_audio_mixer_control::control::EffectLoadState;
-use acacia_audio_voice::{
-    voice::monitor::PlaybackState, voice::monitor::VoiceMonitor, voice::preset::AudioPreset,
-};
+use acacia_audio_voice::{voice::monitor::PlaybackState, voice::monitor::VoiceMonitor, voice::preset::AudioPreset};
 use acacia_loader::Handle;
 
-fn fixture() -> (
-    AudioState,
-    MixerEngine,
-    crossbeam_channel::Receiver<AudioCommand>,
-) {
+fn fixture() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioConfig {
         sample_rate: 1_000,
         buffer_size: 64,
@@ -58,13 +51,7 @@ fn options(names: &[&str]) -> PlayOptions {
 fn impulse(gain: f32) -> Handle<AudioClip> {
     let handle = Handle::new(acacia_core::AssetId::new());
     handle.set_loading();
-    handle.set_loaded(AudioClip::buffered(
-        std::sync::Arc::from([gain]),
-        1_000,
-        1,
-        1,
-        0.001,
-    ));
+    handle.set_loaded(AudioClip::buffered(std::sync::Arc::from([gain]), 1_000, 1, 1, 0.001));
     handle
 }
 
@@ -80,9 +67,7 @@ fn silence(engine: &mut MixerEngine, monitor: &VoiceMonitor) {
 #[test]
 fn initial_presets_hold_source_time_and_install_all_assets_before_rendering() {
     let (mut audio, mut engine, commands) = fixture();
-    let voice = audio
-        .play(&super::clip(), &options(&["first", "second"]))
-        .unwrap();
+    let voice = audio.play(&super::clip(), &options(&["first", "second"])).unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
     engine.apply_command(commands.recv().unwrap()).unwrap();
     assert_eq!(audio.effect_count(voice).unwrap(), 0);
@@ -91,27 +76,12 @@ fn initial_presets_hold_source_time_and_install_all_assets_before_rendering() {
     let first = impulse(0.25);
     let second = Handle::new(acacia_core::AssetId::new());
     second.set_loading();
-    audio.update_impulse_responses(|name| {
-        Ok(if name == "first" {
-            first.clone()
-        } else {
-            second.clone()
-        })
-    });
+    audio.update_impulse_responses(|name| Ok(if name == "first" { first.clone() } else { second.clone() }));
     assert!(commands.is_empty());
     silence(&mut engine, &monitor);
-    second.set_loaded(AudioClip::buffered(
-        std::sync::Arc::from([0.5]),
-        1_000,
-        1,
-        1,
-        0.001,
-    ));
+    second.set_loaded(AudioClip::buffered(std::sync::Arc::from([0.5]), 1_000, 1, 1, 0.001));
     audio.update_impulse_responses(|_| panic!("resolved handles remain owned"));
-    assert_eq!(
-        audio.preset_load_state(voice),
-        Some(&EffectLoadState::Ready)
-    );
+    assert_eq!(audio.preset_load_state(voice), Some(&EffectLoadState::Ready));
     let command = commands.recv().unwrap();
     let mut output = [0.0; 64];
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -248,24 +218,12 @@ fn grouped_layers_start_together_after_every_initial_preset_is_installed() {
     let first = impulse(0.25);
     let second = Handle::new(acacia_core::AssetId::new());
     second.set_loading();
-    audio.update_impulse_responses(|name| {
-        Ok(if name == "first" {
-            first.clone()
-        } else {
-            second.clone()
-        })
-    });
+    audio.update_impulse_responses(|name| Ok(if name == "first" { first.clone() } else { second.clone() }));
     engine.apply_command(commands.recv().unwrap()).unwrap();
     silence(&mut engine, &first_monitor);
     assert_eq!(second_monitor.played_seconds(), 0.0);
     assert!(gate.sample().is_none());
-    second.set_loaded(AudioClip::buffered(
-        std::sync::Arc::from([0.5]),
-        1_000,
-        1,
-        1,
-        0.001,
-    ));
+    second.set_loaded(AudioClip::buffered(std::sync::Arc::from([0.5]), 1_000, 1, 1, 0.001));
     audio.update_impulse_responses(|_| panic!("already resolved"));
     engine.apply_command(commands.recv().unwrap()).unwrap();
     let mut output = [0.0; 64];
@@ -273,10 +231,7 @@ fn grouped_layers_start_together_after_every_initial_preset_is_installed() {
         engine.render(&mut output, 64, 1, 1_000);
     }
     assert!(output.iter().all(|sample| (*sample - 0.75).abs() < 1e-5));
-    assert_eq!(
-        first_monitor.played_seconds(),
-        second_monitor.played_seconds()
-    );
+    assert_eq!(first_monitor.played_seconds(), second_monitor.played_seconds());
     assert!(first_monitor.played_seconds() > 0.0);
     assert!(gate.sample().is_some());
 }

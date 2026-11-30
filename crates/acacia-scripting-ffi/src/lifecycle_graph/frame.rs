@@ -7,13 +7,11 @@ use acacia_script_time::time::TimeResource;
 use acacia_scripting_core::dispatch::ManagedScriptDispatchPacketFn;
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
-    DispatchPhaseEntry, PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START, ScriptDispatchPhase,
-    ScriptStorageEpoch,
+    DispatchPhaseEntry, PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START, ScriptDispatchPhase, ScriptStorageEpoch,
 };
 
 use crate::systems::index::{
-    DispatchAttachmentKey, DispatchIndexKey, ScriptDispatchIndex, ensure_dispatch_index,
-    refresh_indexed_phase_activity,
+    DispatchAttachmentKey, DispatchIndexKey, ScriptDispatchIndex, ensure_dispatch_index, refresh_indexed_phase_activity,
 };
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -97,9 +95,7 @@ impl ManagedLifecycleFrame {
         stage: ManagedLifecycleStage,
         script_type_id: ScriptTypeId,
     ) -> Option<&[DispatchPhaseEntry]> {
-        self.entries
-            .get(&(stage, script_type_id))
-            .map(AsRef::as_ref)
+        self.entries.get(&(stage, script_type_id)).map(AsRef::as_ref)
     }
 
     pub(crate) fn started(&self) -> &[DispatchAttachmentKey] {
@@ -121,9 +117,7 @@ pub(crate) fn prepare_lifecycle_frame(world: &mut World, phase: Phase) {
     let callback = world
         .get_resource::<acacia_scripting_core::ScriptDispatcher>()
         .and_then(|dispatcher| dispatcher.dispatch_packet);
-    let mut frame = world
-        .remove_resource::<ManagedLifecycleFrame>()
-        .unwrap_or_default();
+    let mut frame = world.remove_resource::<ManagedLifecycleFrame>().unwrap_or_default();
     frame.callback = callback;
     frame.entries.clear();
     frame.started.clear();
@@ -148,12 +142,8 @@ pub(crate) fn prepare_lifecycle_frame(world: &mut World, phase: Phase) {
     if callback.is_some() && ensure_dispatch_index(world) && refresh_indexed_phase_activity(world) {
         match phase {
             Phase::Update => collect_update_entries(world, &mut frame),
-            Phase::FixedUpdate => {
-                collect_tick_entries(world, &mut frame, ManagedLifecycleStage::FixedUpdate)
-            }
-            Phase::LateUpdate => {
-                collect_tick_entries(world, &mut frame, ManagedLifecycleStage::LateUpdate)
-            }
+            Phase::FixedUpdate => collect_tick_entries(world, &mut frame, ManagedLifecycleStage::FixedUpdate),
+            Phase::LateUpdate => collect_tick_entries(world, &mut frame, ManagedLifecycleStage::LateUpdate),
             _ => {}
         }
     }
@@ -162,8 +152,7 @@ pub(crate) fn prepare_lifecycle_frame(world: &mut World, phase: Phase) {
 
 fn collect_update_entries(world: &World, frame: &mut ManagedLifecycleFrame) {
     let index = world.resource::<ScriptDispatchIndex>();
-    let mut grouped =
-        HashMap::<(ManagedLifecycleStage, ScriptTypeId), Vec<DispatchPhaseEntry>>::new();
+    let mut grouped = HashMap::<(ManagedLifecycleStage, ScriptTypeId), Vec<DispatchPhaseEntry>>::new();
     for script in index.update_phase() {
         if !script.phase_active_in_hierarchy || script.enabled == 0 {
             continue;
@@ -192,18 +181,12 @@ fn collect_update_entries(world: &World, frame: &mut ManagedLifecycleFrame) {
                 .push(script.phase_entry(PHASE_ENTRY_FLAG_INVOKE));
         }
     }
-    frame.entries.extend(
-        grouped
-            .into_iter()
-            .map(|(key, entries)| (key, Arc::from(entries))),
-    );
+    frame
+        .entries
+        .extend(grouped.into_iter().map(|(key, entries)| (key, Arc::from(entries))));
 }
 
-fn collect_tick_entries(
-    world: &World,
-    frame: &mut ManagedLifecycleFrame,
-    stage: ManagedLifecycleStage,
-) {
+fn collect_tick_entries(world: &World, frame: &mut ManagedLifecycleFrame, stage: ManagedLifecycleStage) {
     let index = world.resource::<ScriptDispatchIndex>();
     let mut grouped = HashMap::<ScriptTypeId, Vec<DispatchPhaseEntry>>::new();
     for script in index.tick_phase(stage.callback_bit()) {

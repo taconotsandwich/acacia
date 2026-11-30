@@ -10,17 +10,10 @@ fn pointer_click_reaches_tabs_through_the_dock_layers() {
         let document = store.get(entity).unwrap();
         let tabs = document.element_handle("dock-tabs").unwrap();
         let tab = document
-            .collection_item_handle(
-                tabs,
-                &acacia_ui_mount::UiSelectionKey::Text("log".into()),
-                "dock-tab",
-            )
+            .collection_item_handle(tabs, &acacia_ui_mount::UiSelectionKey::Text("log".into()), "dock-tab")
             .unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, tab).unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
     click_at(&mut app, point);
     let requests = std::mem::take(&mut app.world.resource_mut::<EditorDock>().requests);
@@ -95,13 +88,7 @@ fn dock_projection_hides_unselected_panels_without_destroying_documents() {
     let document = store.get(entity).unwrap();
     let panel = document.element_handle("world-panel").unwrap();
     assert!(!document.is_visible_at(document.resolve(panel).unwrap()));
-    let bounds = app
-        .world
-        .resource::<EditorDock>()
-        .bounds
-        .get(&0)
-        .copied()
-        .unwrap();
+    let bounds = app.world.resource::<EditorDock>().bounds.get(&0).copied().unwrap();
     assert!(bounds[2] > 0.0 && bounds[3] > 0.0);
     drop(store);
     app.shutdown().unwrap();
@@ -124,12 +111,7 @@ fn extension_panels_show_lifecycle_errors_inside_their_selected_dock_bounds() {
             ..Default::default()
         });
     let rect = {
-        let frame = app
-            .world
-            .resource_mut::<EditorDock>()
-            .frames
-            .get_mut(&0)
-            .unwrap();
+        let frame = app.world.resource_mut::<EditorDock>().frames.get_mut(&0).unwrap();
         let leaf = frame
             .leaves
             .iter_mut()
@@ -156,8 +138,7 @@ fn extension_panels_show_lifecycle_errors_inside_their_selected_dock_bounds() {
         let message = document
             .collection_item_handle(collection, &key, "dock-extension-error")
             .unwrap();
-        let bounds =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, panel).unwrap();
+        let bounds = acacia_ui_mount::presentation_element_rect(&app.world, document, panel).unwrap();
         let area = acacia_ui_mount::presentation_element_rect(
             &app.world,
             document,
@@ -175,11 +156,7 @@ fn extension_panels_show_lifecycle_errors_inside_their_selected_dock_bounds() {
         assert!(document.is_visible_at(document.resolve(message).unwrap()));
         (panel, message)
     };
-    app.world
-        .resource_mut::<EditorAuthoring>()
-        .declarations
-        .windows[0]
-        .error = None;
+    app.world.resource_mut::<EditorAuthoring>().declarations.windows[0].error = None;
     run_until_idle(&mut app);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
@@ -220,16 +197,8 @@ fn open_panel_window(
     leaf.selected_panel = panel.into();
     (leaf.x, leaf.y, leaf.w, leaf.h) = (0.0, 0.0, 520.0, 620.0);
     frame.splitters.clear();
-    app.world
-        .resource_mut::<EditorDock>()
-        .frames
-        .insert(window.0, frame);
-    let document = app
-        .world
-        .get_component::<UICanvas>(main)
-        .unwrap()
-        .document
-        .clone();
+    app.world.resource_mut::<EditorDock>().frames.insert(window.0, frame);
+    let document = app.world.get_component::<UICanvas>(main).unwrap().document.clone();
     let canvas = app.world.spawn();
     app.world.add_component(
         canvas,
@@ -288,11 +257,7 @@ fn a_new_panel_window_shows_nothing_until_it_is_laid_out() {
     );
     run_until_idle(&mut app);
     run_until_idle(&mut app);
-    assert_eq!(
-        redock_shown(&app),
-        Some(true),
-        "the laid-out window shows its panel"
-    );
+    assert_eq!(redock_shown(&app), Some(true), "the laid-out window shows its panel");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -326,27 +291,18 @@ fn each_window_keeps_its_own_hover() {
         let document = store.get(main).unwrap();
         let tabs = document.element_handle("dock-tabs").unwrap();
         let key = acacia_ui_mount::UiSelectionKey::Text(panel.into());
-        let tab = document
-            .collection_item_handle(tabs, &key, "dock-tab")
-            .unwrap();
+        let tab = document.collection_item_handle(tabs, &key, "dock-tab").unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, tab).unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
     let (button, redock) = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();
         let handle = document.element_handle("dock-redock").unwrap();
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap();
         (
             document.resolve(handle).unwrap(),
-            [
-                rect.x + rect.width.get() / 2.0,
-                rect.y + rect.height.get() / 2.0,
-            ],
+            [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0],
         )
     };
 
@@ -416,9 +372,7 @@ fn a_panel_window_names_its_panel_and_offers_to_dock_it_back() {
         let key = acacia_ui_mount::UiSelectionKey::Text("inspector".into());
         (
             document.element_handle("dock-redock").unwrap(),
-            document
-                .collection_item_handle(tabs, &key, "dock-tab")
-                .unwrap(),
+            document.collection_item_handle(tabs, &key, "dock-tab").unwrap(),
         )
     };
     assert_eq!(
@@ -442,26 +396,17 @@ fn a_panel_window_heads_its_panel_with_one_wide_tab_and_the_dock_back_button() {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
     let rect = |element| {
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
         [rect.x, rect.y, rect.width.get(), rect.height.get()]
     };
     let tabs = document.element_handle("dock-tabs").unwrap();
     let key = acacia_ui_mount::UiSelectionKey::Text("inspector".into());
-    let tab = rect(
-        document
-            .collection_item_handle(tabs, &key, "dock-tab")
-            .unwrap(),
-    );
+    let tab = rect(document.collection_item_handle(tabs, &key, "dock-tab").unwrap());
     let redock = rect(document.element_handle("dock-redock").unwrap());
     assert_eq!(tab[2], 180.0);
     // The one tab is the window's active tab, in Slint's header fill.
-    let held = document
-        .collection_item_handle(tabs, &key, "dock-tab")
-        .unwrap();
-    let fill = document
-        .style(document.resolve(held).unwrap())
-        .background_color;
+    let held = document.collection_item_handle(tabs, &key, "dock-tab").unwrap();
+    let fill = document.style(document.resolve(held).unwrap()).background_color;
     assert!((fill.r - 17.0 / 255.0).abs() < 0.002, "{}", fill.r * 255.0);
     assert_eq!(
         [redock[0] - tab[0], redock[1] - tab[1], redock[2], redock[3]],

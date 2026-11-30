@@ -38,9 +38,9 @@ pub fn dispatch_play_application_route(
         return None;
     }
     let result = match route {
-        ApplicationRoute::EditorApplicationEnterPlayMode => presentation
-            .enter(surface)
-            .map_err(|error| error.to_string()),
+        ApplicationRoute::EditorApplicationEnterPlayMode => {
+            presentation.enter(surface).map_err(|error| error.to_string())
+        }
         ApplicationRoute::EditorApplicationPausePlayMode => presentation.pause(),
         ApplicationRoute::EditorApplicationStepFrame => {
             let frames = request
@@ -63,9 +63,7 @@ pub fn dispatch_play_application_route(
 fn play_error_response(presentation: &PlayPresentation, message: &str) -> EditorHostResponse {
     presentation.report_error(message);
     let mut response = live_error_response(message);
-    response
-        .refresh_hints
-        .extend(["Console", "Project"].map(str::to_owned));
+    response.refresh_hints.extend(["Console", "Project"].map(str::to_owned));
     response
 }
 

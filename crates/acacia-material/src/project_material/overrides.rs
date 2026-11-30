@@ -130,9 +130,7 @@ impl AuthoredMaterialOverrideStore {
     }
 
     pub fn get(&self, material: MaterialId) -> Option<&AuthoredMaterialOverrideSet> {
-        self.entries
-            .get(&material)
-            .filter(|entry| !entry.values.is_empty())
+        self.entries.get(&material).filter(|entry| !entry.values.is_empty())
     }
 
     /// Reserve storage without changing any effective material property.
@@ -153,9 +151,7 @@ impl AuthoredMaterialOverrideStore {
                 values: HashMap::new(),
                 reservation: Weak::new(),
             });
-        entry
-            .values
-            .reserve(property_count.saturating_sub(entry.values.len()));
+        entry.values.reserve(property_count.saturating_sub(entry.values.len()));
         let reservation = entry.reservation.upgrade().unwrap_or_else(|| {
             let reservation = Arc::new(());
             entry.reservation = Arc::downgrade(&reservation);
@@ -216,11 +212,7 @@ impl AuthoredMaterialOverrideStore {
         ))
     }
 
-    pub fn clear(
-        &mut self,
-        material: MaterialId,
-        binding_signature: u64,
-    ) -> Result<bool, &'static str> {
+    pub fn clear(&mut self, material: MaterialId, binding_signature: u64) -> Result<bool, &'static str> {
         let Some(current) = self.entries.get_mut(&material) else {
             return Ok(false);
         };
@@ -272,10 +264,7 @@ impl AuthoredMaterialOverrideStore {
             .get(&material)
             .is_some_and(|entry| entry.binding_signature != binding_signature)
         {
-            let entry = self
-                .entries
-                .get_mut(&material)
-                .expect("existing override set");
+            let entry = self.entries.get_mut(&material).expect("existing override set");
             entry.values.clear();
             entry.binding_signature = binding_signature;
         }

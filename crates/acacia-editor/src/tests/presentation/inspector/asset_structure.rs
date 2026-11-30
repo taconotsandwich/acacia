@@ -81,14 +81,9 @@ armor = 4.0
     let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest.components.push(descriptor);
     state.set_component_manifest(manifest);
-    let mut mover = crate::state::ScriptBehaviorEntry::managed(
-        "Game.Mover",
-        "Mover",
-        1,
-        0,
-        crate::state::ScriptDimension::General,
-    )
-    .unwrap();
+    let mut mover =
+        crate::state::ScriptBehaviorEntry::managed("Game.Mover", "Mover", 1, 0, crate::state::ScriptDimension::General)
+            .unwrap();
     mover.descriptor.fields = fields;
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
     state.set_script_behavior_manifest(vec![mover], None);

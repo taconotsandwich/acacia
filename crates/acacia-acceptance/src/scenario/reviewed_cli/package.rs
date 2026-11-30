@@ -11,8 +11,8 @@ use super::{
     inventory::capture_tree,
     local_registry::LocalRegistry,
     package_cache_oracle::{
-        CacheRepositoryProjection, inspect_cache_repositories_at_boundary,
-        require_cache_boundary_absent, reviewed_cache_repositories,
+        CacheRepositoryProjection, inspect_cache_repositories_at_boundary, require_cache_boundary_absent,
+        reviewed_cache_repositories,
     },
     package_cli_checkout::{CheckoutIdentity, inspect_checkouts, reviewed_checkout_identities},
     package_cli_environment::ChildEnvironment,
@@ -21,26 +21,18 @@ use super::{
         ObservedLockfile, ReviewedLockfile, cache_graph, read_lockfile, reviewed_diamond_lockfile,
         write_project_manifest,
     },
-    package_oracle::{
-        ProjectTreeSnapshot, capture_project_tree, validate_no_publication,
-        validate_publication_delta,
-    },
+    package_oracle::{ProjectTreeSnapshot, capture_project_tree, validate_no_publication, validate_publication_delta},
     run_cli,
 };
-use crate::{
-    ObservationUnit, ObservationValue, ScenarioScope,
-    scenario::process_observation::path_entry_exists,
-};
+use crate::{ObservationUnit, ObservationValue, ScenarioScope, scenario::process_observation::path_entry_exists};
 
 const REVIEWED_GRAPH: &str = "the exact reviewed highest-compatible c11-shared graph";
 const REVIEWED_LOCK: &str = "the canonical lockfile with exact reviewed source identities, \
                             versions, tags, commits, and dependency edges";
 const REVIEWED_STORAGE: &str = "the reviewed files and commit identity";
 const REVIEWED_CYCLE: &str = "typed circular-dependency c11-cycle-a, c11-cycle-b, c11-cycle-a";
-const REVIEWED_PROJECT_INVENTORY: &str =
-    "byte-for-byte identical to the captured pre-resolution inventory";
-const REVIEWED_REGISTRY_INVENTORY: &str =
-    "byte-for-byte identical to the captured immutable registry inventory";
+const REVIEWED_PROJECT_INVENTORY: &str = "byte-for-byte identical to the captured pre-resolution inventory";
+const REVIEWED_REGISTRY_INVENTORY: &str = "byte-for-byte identical to the captured immutable registry inventory";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum PackageCase {
@@ -84,10 +76,7 @@ pub(super) struct PackageObservation {
     build_artifact_count: u64,
 }
 
-pub(super) fn prepare(
-    scope: &ScenarioScope,
-    case: PackageCase,
-) -> Result<PackagePreparation, String> {
+pub(super) fn prepare(scope: &ScenarioScope, case: PackageCase) -> Result<PackagePreparation, String> {
     let (workspace_root, scenario_root) = scope
         .workspace_paths()
         .ok_or_else(|| "package preparation requires an installed workspace".to_owned())?;
@@ -127,11 +116,7 @@ pub(super) fn execute(
     let before_project = capture_project_tree(&workspace_root)?;
 
     let mut command = scope.cli_process()?.command()?;
-    command
-        .arg("pkg")
-        .arg("install")
-        .arg("--project")
-        .arg(&workspace_root);
+    command.arg("pkg").arg("install").arg("--project").arg(&workspace_root);
     preparation.child_environment.apply(&mut command);
     let output = run_cli(
         scope,
@@ -166,9 +151,7 @@ pub(super) fn execute(
         .as_ref()
         .map_or_else(Vec::new, |reviewed| cache_graph(&reviewed.semantic));
     let reviewed_cache_repositories = match case {
-        PackageCase::Diamond => {
-            reviewed_cache_repositories(&workspace_root, &reviewed_cache_graph)?
-        }
+        PackageCase::Diamond => reviewed_cache_repositories(&workspace_root, &reviewed_cache_graph)?,
         PackageCase::Cycle => Vec::new(),
     };
     let cache_repositories = match case {
@@ -179,8 +162,7 @@ pub(super) fn execute(
             &reviewed_cache_graph,
         ),
         PackageCase::Cycle => {
-            require_cache_boundary_absent(&scenario_root, &preparation.git_cache_root)
-                .map(|()| Vec::new())
+            require_cache_boundary_absent(&scenario_root, &preparation.git_cache_root).map(|()| Vec::new())
         }
     };
     let observed_lockfile = read_lockfile(&workspace_root);
@@ -215,9 +197,7 @@ impl PackagePreparation {
                 "materialized local repositories changed: expected {:#?}; observed {observed:#?}",
                 self.repository_inventory
             )),
-            Err(error) => {
-                failures.push(format!("inspect materialized local repositories: {error}"))
-            }
+            Err(error) => failures.push(format!("inspect materialized local repositories: {error}")),
         }
         match capture_project_tree(&self.registry_root) {
             Ok(observed) if observed == self.registry_inventory => {}
@@ -285,22 +265,10 @@ impl PackageObservation {
             .as_ref()
             .ok()
             .and_then(Option::as_ref)
-            .is_some_and(|observed| {
-                observed.bytes == reviewed.bytes && observed.semantic == reviewed.semantic
-            });
+            .is_some_and(|observed| observed.bytes == reviewed.bytes && observed.semantic == reviewed.semantic);
         Ok(vec![
-            text_observation(
-                "graph.projection",
-                graph_matches,
-                REVIEWED_GRAPH,
-                self.graph_actual(),
-            ),
-            text_observation(
-                "lockfile.projection",
-                lock_matches,
-                REVIEWED_LOCK,
-                self.lock_actual(),
-            ),
+            text_observation("graph.projection", graph_matches, REVIEWED_GRAPH, self.graph_actual()),
+            text_observation("lockfile.projection", lock_matches, REVIEWED_LOCK, self.lock_actual()),
         ])
     }
 
@@ -328,9 +296,7 @@ impl PackageObservation {
                 REVIEWED_STORAGE,
                 format!(
                     "observed={:?}; reviewed={:?}; integrity={:?}",
-                    self.cache_repositories,
-                    self.reviewed_cache_repositories,
-                    self.integrity_failures
+                    self.cache_repositories, self.reviewed_cache_repositories, self.integrity_failures
                 ),
             ),
             text_observation(
@@ -346,8 +312,7 @@ impl PackageObservation {
         &self,
     ) -> Result<Vec<(&'static str, ObservationUnit, ObservationValue)>, String> {
         self.require_case(PackageCase::Cycle)?;
-        let expected =
-            "error: circular dependency detected: c11-cycle-a -> c11-cycle-b -> c11-cycle-a\n";
+        let expected = "error: circular dependency detected: c11-cycle-a -> c11-cycle-b -> c11-cycle-a\n";
         let matches = self.output.exit_code == Some(1)
             && self.output.stdout.valid_utf8
             && self.output.stdout.text.is_empty()
@@ -380,10 +345,7 @@ impl PackageObservation {
             .cache_repositories
             .as_ref()
             .map_or(1, |repositories| repositories.len() as u64);
-        let checkout_count = self
-            .checkouts
-            .as_ref()
-            .map_or(1, |checkouts| checkouts.len() as u64);
+        let checkout_count = self.checkouts.as_ref().map_or(1, |checkouts| checkouts.len() as u64);
         Ok(vec![
             count_observation("published-lockfile.count", lock_count),
             count_observation("published-cache.count", cache_count),
@@ -396,8 +358,8 @@ impl PackageObservation {
         &self,
     ) -> Result<Vec<(&'static str, ObservationUnit, ObservationValue)>, String> {
         self.require_case(PackageCase::Cycle)?;
-        let project_matches = self.before_project == self.after_project
-            && self.publication.as_ref().is_ok_and(BTreeSet::is_empty);
+        let project_matches =
+            self.before_project == self.after_project && self.publication.as_ref().is_ok_and(BTreeSet::is_empty);
         let registry_matches = self.integrity_failures.is_empty();
         Ok(vec![
             text_observation(
@@ -448,10 +410,7 @@ impl PackageObservation {
     }
 }
 
-fn count_observation(
-    id: &'static str,
-    value: u64,
-) -> (&'static str, ObservationUnit, ObservationValue) {
+fn count_observation(id: &'static str, value: u64) -> (&'static str, ObservationUnit, ObservationValue) {
     (id, ObservationUnit::Count, ObservationValue::U64(value))
 }
 

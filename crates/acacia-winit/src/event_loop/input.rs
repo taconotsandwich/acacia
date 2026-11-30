@@ -3,16 +3,12 @@ use std::sync::{Arc, Mutex};
 
 use acacia_input_core::control_path::{ControlPathInterner, DeviceId};
 use acacia_input_core::key_labels::KeyLabels;
-use acacia_input_core::provider::{
-    ControlInfo, DeviceInfo, InputProvider, QueuedInputEvent, RawInputEvent,
-};
+use acacia_input_core::provider::{ControlInfo, DeviceInfo, InputProvider, QueuedInputEvent, RawInputEvent};
 use acacia_input_core::raw::{KEY_NAMES, TextInputEvent, touch::MAX_FINGERS};
 use acacia_input_core::types::{ActionValue, ControlBindingKind};
 #[cfg(any(not(target_arch = "wasm32"), test))]
 use acacia_window::WindowMouseButton;
-use acacia_window::{
-    WindowEventKind, WindowPointerId, WindowPointerKind, WindowWheelPhase, WindowWheelUnit,
-};
+use acacia_window::{WindowEventKind, WindowPointerId, WindowPointerKind, WindowWheelPhase, WindowWheelUnit};
 use winit::event::{MouseScrollDelta, TouchPhase};
 use winit::keyboard::{KeyCode, ModifiersState};
 
@@ -261,11 +257,7 @@ impl WinitInputQueue {
         text_events: &mut Vec<TextInputEvent>,
         controls: &mut ControlPathInterner,
     ) {
-        control_events.extend(
-            self.control_events
-                .drain(..)
-                .map(|event| event.intern(controls)),
-        );
+        control_events.extend(self.control_events.drain(..).map(|event| event.intern(controls)));
         text_events.append(&mut self.text_events);
     }
 }
@@ -474,20 +466,14 @@ pub(super) fn emit_touch_control_events(
         if matches!(kind, TouchKind::Moved | TouchKind::Ended) {
             emit(
                 TOUCH_DELTA_PATHS[slot],
-                ActionValue::Vector2([
-                    position[0] - previous_position[0],
-                    position[1] - previous_position[1],
-                ]),
+                ActionValue::Vector2([position[0] - previous_position[0], position[1] - previous_position[1]]),
             );
         }
         if let Some(pressure) = pressure {
             emit(TOUCH_PRESSURE_PATHS[slot], ActionValue::Axis(pressure));
         }
     }
-    emit(
-        TOUCH_PHASE_PATHS[slot],
-        ActionValue::Axis(kind.phase_code()),
-    );
+    emit(TOUCH_PHASE_PATHS[slot], ActionValue::Axis(kind.phase_code()));
 }
 
 /// The window pointer identity of one finger slot. Slot 0 is not the mouse:
@@ -545,11 +531,7 @@ pub(super) fn touch_window_events(
 pub(super) fn wheel_window_event(delta: MouseScrollDelta, phase: TouchPhase) -> WindowEventKind {
     let (unit, delta_x, delta_y) = match delta {
         MouseScrollDelta::LineDelta(x, y) => (WindowWheelUnit::Lines, x, y),
-        MouseScrollDelta::PixelDelta(position) => (
-            WindowWheelUnit::Pixels,
-            position.x as f32,
-            position.y as f32,
-        ),
+        MouseScrollDelta::PixelDelta(position) => (WindowWheelUnit::Pixels, position.x as f32, position.y as f32),
     };
     WindowEventKind::PointerWheel {
         pointer: WindowPointerId::MOUSE,
@@ -600,8 +582,7 @@ pub(super) fn allocate_touch_slot<T: PartialEq + Copy>(
 
 /// Whether the platform reports AltGr as Ctrl+Alt. Windows does, and so do
 /// browsers running on it; elsewhere AltGr is a separate level.
-pub(super) const ALTGR_REPORTS_CTRL_ALT: bool =
-    cfg!(any(target_os = "windows", target_arch = "wasm32"));
+pub(super) const ALTGR_REPORTS_CTRL_ALT: bool = cfg!(any(target_os = "windows", target_arch = "wasm32"));
 
 /// Whether a key press held with `modifiers` is a command chord rather than
 /// typing. Ctrl+Alt still types where it stands for AltGr.

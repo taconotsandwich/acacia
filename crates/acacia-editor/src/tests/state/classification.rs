@@ -1,8 +1,6 @@
 use super::*;
 use crate::state::{EditorState, Node};
-use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
-};
+use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
 use acacia_app::{AuthoringSettingsProvider, CollisionSettings, TagSettings};
 
 fn state() -> (tempfile::TempDir, EditorState) {
@@ -15,8 +13,7 @@ fn state() -> (tempfile::TempDir, EditorState) {
     )
     .unwrap();
     std::fs::write(
-        temp.path()
-            .join("settings/project/render_layers.acaciadata"),
+        temp.path().join("settings/project/render_layers.acaciadata"),
         "layer_names = \"Default,UI\"\n",
     )
     .unwrap();
@@ -29,11 +26,7 @@ fn state() -> (tempfile::TempDir, EditorState) {
     state.set_project("Test", temp.path().to_string_lossy().to_string(), "ready");
     state.set_settings_categories(vec![
         crate::settings_fields::SettingsCategory::new("tags", "Tags", TagSettings::schema()),
-        crate::settings_fields::SettingsCategory::new(
-            "collision",
-            "Collision",
-            CollisionSettings::schema(),
-        ),
+        crate::settings_fields::SettingsCategory::new("collision", "Collision", CollisionSettings::schema()),
     ]);
     let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     let mut tags = acacia_api_desc::component_descriptor!(
@@ -70,14 +63,15 @@ fn state() -> (tempfile::TempDir, EditorState) {
     collider.fields.push(acacia_api_desc::field_descriptor!(
         "filter",
         "Filter",
-        FieldType::Table {
-            fields: fields.into()
-        }
+        FieldType::Table { fields: fields.into() }
     ));
     manifest.components.push(collider);
     state.set_component_manifest(manifest);
     let mut node = Node::new("node", "Enemy");
-    node.components = toml::from_str("[Tags]\nnames = [\"Enemy.Boss\"]\n[ColliderProps2D.filter]\nmembership = 1\nmask = 4294967295\n").unwrap();
+    node.components = toml::from_str(
+        "[Tags]\nnames = [\"Enemy.Boss\"]\n[ColliderProps2D.filter]\nmembership = 1\nmask = 4294967295\n",
+    )
+    .unwrap();
     state.set_nodes(vec![node]);
     state.select_node("node");
     (temp, state)
@@ -115,13 +109,7 @@ fn tags_offer_registered_names_and_reject_unknown_and_duplicate_entries() {
     state
         .set_node_component_field("node", "Tags", "names[1]", "Quest.Target")
         .unwrap();
-    assert_eq!(
-        state.nodes[0].components["Tags"]["names"]
-            .as_array()
-            .unwrap()
-            .len(),
-        2
-    );
+    assert_eq!(state.nodes[0].components["Tags"]["names"].as_array().unwrap().len(), 2);
     state.undo();
     assert_ne!(
         state.nodes[0].components["Tags"]["names"][1].as_str(),
@@ -147,8 +135,7 @@ fn preset_copies_filter_and_physics_names_are_independent_of_render_names() {
         state.nodes[0].components["ColliderProps2D"]["filter"]["membership"].as_integer(),
         Some(2)
     );
-    crate::project::set_project_setting_journaled(&mut state, "collision/presets[0].mask", "4")
-        .unwrap();
+    crate::project::set_project_setting_journaled(&mut state, "collision/presets[0].mask", "4").unwrap();
     assert_eq!(
         state.nodes[0].components["ColliderProps2D"]["filter"]["mask"].as_integer(),
         Some(1)
@@ -165,11 +152,7 @@ fn preset_copies_filter_and_physics_names_are_independent_of_render_names() {
             .set_node_component_field("node", "ColliderProps2D", "filter.mask", "-1")
             .is_err()
     );
-    assert!(
-        temp.path()
-            .join("settings/project/collision.acaciadata")
-            .exists()
-    );
+    assert!(temp.path().join("settings/project/collision.acaciadata").exists());
 }
 
 #[test]
@@ -184,13 +167,8 @@ fn rename_updates_disk_open_world_and_cached_instance_overrides_with_undo() {
     cached.nodes[0].overrides = Some(added_node_tags(true));
     rewrite_source(&mut cached, "Enemy", "Enemy").unwrap();
     state.node_asset_sources.insert("cached".into(), cached);
-    let op = crate::project::set_project_setting_journaled(&mut state, "tags/tags[0]", "Opponent")
-        .unwrap();
-    assert!(
-        std::fs::read_to_string(&path)
-            .unwrap()
-            .contains("Opponent.Boss")
-    );
+    let op = crate::project::set_project_setting_journaled(&mut state, "tags/tags[0]", "Opponent").unwrap();
+    assert!(std::fs::read_to_string(&path).unwrap().contains("Opponent.Boss"));
     assert_eq!(
         state.nodes[0].components["Tags"]["names"][0].as_str(),
         Some("Opponent.Boss")
@@ -204,26 +182,16 @@ fn rename_updates_disk_open_world_and_cached_instance_overrides_with_undo() {
         Some("Opponent.Boss")
     );
     assert!(
-        toml::to_string(
-            state.node_asset_sources["cached"].nodes[0]
-                .overrides
-                .as_ref()
-                .unwrap()
-        )
-        .unwrap()
-        .contains("Opponent.Boss")
+        toml::to_string(state.node_asset_sources["cached"].nodes[0].overrides.as_ref().unwrap())
+            .unwrap()
+            .contains("Opponent.Boss")
     );
     op.undo().unwrap();
     state.undo();
     assert!(
-        toml::to_string(
-            state.node_asset_sources["cached"].nodes[0]
-                .overrides
-                .as_ref()
-                .unwrap()
-        )
-        .unwrap()
-        .contains("Enemy.Boss")
+        toml::to_string(state.node_asset_sources["cached"].nodes[0].overrides.as_ref().unwrap())
+            .unwrap()
+            .contains("Enemy.Boss")
     );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), source);
     assert_eq!(
@@ -266,9 +234,7 @@ mask = 4294967295
         uuid::Uuid::new_v4()
     ))
     .unwrap();
-    state
-        .node_asset_sources
-        .insert("enemy.acacia".into(), source);
+    state.node_asset_sources.insert("enemy.acacia".into(), source);
     let root_id = uuid::Uuid::new_v4().to_string();
     let mut instance = Node::new(root_id.clone(), "Enemy");
     instance.instance = Some("enemy.acacia".into());
@@ -305,9 +271,7 @@ mask = 4294967295
         overrides["components"]["ColliderProps2D"]["filter"]["mask"].as_integer(),
         Some(2)
     );
-    state
-        .revert_instance_property(&root_id, "Tags", "names[0]")
-        .unwrap();
+    state.revert_instance_property(&root_id, "Tags", "names[0]").unwrap();
     state
         .revert_instance_property(&root_id, "ColliderProps2D", "filter.mask")
         .unwrap();
@@ -349,9 +313,7 @@ fn rename_visits_added_instance_nodes_and_restores_them_on_undo() {
         let (_temp, mut state) = state();
         state.nodes[0].overrides = Some(added_node_tags(canonical));
         let before = state.nodes[0].overrides.clone();
-        let op =
-            crate::project::set_project_setting_journaled(&mut state, "tags/tags[0]", "Opponent")
-                .unwrap();
+        let op = crate::project::set_project_setting_journaled(&mut state, "tags/tags[0]", "Opponent").unwrap();
         let after = toml::to_string(state.nodes[0].overrides.as_ref().unwrap()).unwrap();
         assert!(after.contains("Opponent.Boss"), "{after}");
         assert!(!after.contains("Enemy.Boss"));
@@ -374,9 +336,7 @@ fn rename_rejects_duplicate_unsaved_membership_before_writing_settings() {
     let before = state.nodes[0].clone();
     let settings = temp.path().join("settings/project/tags.acaciadata");
     let bytes = std::fs::read(&settings).unwrap();
-    assert!(
-        crate::project::set_project_setting_journaled(&mut state, "tags/tags[0]", "Quest").is_err()
-    );
+    assert!(crate::project::set_project_setting_journaled(&mut state, "tags/tags[0]", "Quest").is_err());
     assert_eq!(std::fs::read(settings).unwrap(), bytes);
     assert_eq!(state.nodes[0], before);
 }
@@ -390,9 +350,7 @@ fn removal_rejects_unsaved_added_node_references_before_writing_settings() {
         state.nodes[0].overrides = Some(added_node_tags(canonical));
         let settings = temp.path().join("settings/project/tags.acaciadata");
         let bytes = std::fs::read(&settings).unwrap();
-        assert!(
-            crate::project::set_project_setting_journaled(&mut state, "tags/tags[0]", "").is_err()
-        );
+        assert!(crate::project::set_project_setting_journaled(&mut state, "tags/tags[0]", "").is_err());
         assert_eq!(std::fs::read(settings).unwrap(), bytes);
     }
 }
@@ -401,12 +359,9 @@ fn removal_rejects_unsaved_added_node_references_before_writing_settings() {
 fn inline_collision_presets_can_be_edited_and_undone() {
     let (temp, mut state) = state();
     let path = temp.path().join("settings/project/collision.acaciadata");
-    let original =
-        "layer_names = \"Default,Enemy\"\npresets = { Enemy = { membership = 2, mask = 1 } }\n";
+    let original = "layer_names = \"Default,Enemy\"\npresets = { Enemy = { membership = 2, mask = 1 } }\n";
     std::fs::write(&path, original).unwrap();
-    let op =
-        crate::project::set_project_setting_journaled(&mut state, "collision/presets[0].mask", "4")
-            .unwrap();
+    let op = crate::project::set_project_setting_journaled(&mut state, "collision/presets[0].mask", "4").unwrap();
     let changed: toml::Value = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(changed["presets"]["Enemy"]["mask"].as_integer(), Some(4));
     op.undo().unwrap();
@@ -420,9 +375,7 @@ fn render_layer_edits_reject_overflow_without_mutating_state_or_history() {
     acacia_node::register_render_layers_node_descriptor(&mut registry);
     let descriptor = registry.get_by_name("RenderLayers").unwrap();
     let mut manifest = acacia_api_manifest::DescriptorManifest::new();
-    manifest
-        .components
-        .push(descriptor.component_descriptor.clone());
+    manifest.components.push(descriptor.component_descriptor.clone());
     let mut state = EditorState::default();
     state.set_component_manifest(manifest);
     let mut node = Node::new("probe", "Probe");

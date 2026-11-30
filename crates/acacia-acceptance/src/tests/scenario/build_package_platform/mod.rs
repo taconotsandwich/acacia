@@ -13,7 +13,6 @@ mod web_asset_manifest;
 mod web_expected;
 
 pub(super) use crate::scenario::reviewed_cli::{
-    artifact, git_process, inventory, local_registry, package_cache_oracle,
-    package_checkout_oracle, package_cli_checkout, package_cli_environment, package_cli_registry,
-    package_oracle,
+    artifact, git_process, inventory, local_registry, package_cache_oracle, package_checkout_oracle,
+    package_cli_checkout, package_cli_environment, package_cli_registry, package_oracle,
 };

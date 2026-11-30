@@ -15,9 +15,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioCommandCapture, AudioCommandCaptureLog, AudioCommandCaptureOptions, AudioError,
-    AudioEvents, AudioInput, AudioLiveCaptureHost, AudioLiveContext, AudioLiveUpdate,
-    AudioLiveUpdateOptions, AudioMixer, AudioState, BeatClock,
+    AudioCommandCapture, AudioCommandCaptureLog, AudioCommandCaptureOptions, AudioError, AudioEvents, AudioInput,
+    AudioLiveCaptureHost, AudioLiveContext, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioState, BeatClock,
 };
 use acacia_audio_device::processor::AudioProcessors;
 use acacia_ecs::{Phase, Res, ResMut, Resource};
@@ -103,8 +102,7 @@ impl PlayCaptures {
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_millis());
         self.last_stamp = now.max(self.last_stamp + 1);
-        self.directory
-            .join(format!("play-{}.json", self.last_stamp))
+        self.directory.join(format!("play-{}.json", self.last_stamp))
     }
 }
 
@@ -155,9 +153,7 @@ fn settled_log(capture: &AudioCommandCapture) -> AudioCommandCaptureLog {
     loop {
         let log = capture.snapshot();
         let status = &log.status;
-        let settled = status.queued == 0
-            && status.pending_render_blocks == 0
-            && !status.pending_input_observations;
+        let settled = status.queued == 0 && status.pending_render_blocks == 0 && !status.pending_input_observations;
         if settled || Instant::now() >= deadline {
             return log;
         }
@@ -251,11 +247,7 @@ fn poll_audio_live(
         processors: processors.as_deref(),
         capture: Some(&mut service.captures),
     };
-    let failure = service
-        .update
-        .poll(&mut context)
-        .err()
-        .map(|error| error.to_string());
+    let failure = service.update.poll(&mut context).err().map(|error| error.to_string());
     if failure != service.failure {
         if let Some(failure) = &failure {
             tracing::warn!("Audio live update failed: {failure}");

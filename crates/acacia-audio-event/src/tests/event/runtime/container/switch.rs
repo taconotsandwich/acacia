@@ -15,12 +15,7 @@ fn surface() -> ParameterDefinition {
     ParameterDefinition {
         name: "surface".into(),
         kind: ParameterKind::Labeled {
-            labels: vec![
-                "grass".into(),
-                "stone".into(),
-                "water".into(),
-                "sand".into(),
-            ],
+            labels: vec!["grass".into(), "stone".into(), "water".into(), "sand".into()],
             default: 0,
         },
         flags: ParameterFlags::empty(),
@@ -66,20 +61,11 @@ fn reference_of(h: &Harness, root: AudioEventId) -> String {
 }
 
 fn retiring(h: &Harness, root: AudioEventId) -> Vec<AudioEventId> {
-    h.events
-        .instances
-        .get(&root)
-        .unwrap()
-        .nested
-        .children
-        .retiring[..]
-        .to_vec()
+    h.events.instances.get(&root).unwrap().nested.children.retiring[..].to_vec()
 }
 
 fn select(h: &mut Harness, root: AudioEventId, label: &str) {
-    h.events
-        .set_parameter_label(root, "surface", label)
-        .unwrap();
+    h.events.set_parameter_label(root, "surface", label).unwrap();
 }
 
 /// A switch playing grass, past the start of its first block.
@@ -119,9 +105,7 @@ fn the_label_selects_the_child() {
 
     let mut h = harness();
     let id = h.events.create(Arc::new(switching(container()))).unwrap();
-    h.events
-        .set_parameter_label(id, "surface", "stone")
-        .unwrap();
+    h.events.set_parameter_label(id, "surface", "stone").unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     assert_eq!(reference_of(&h, id), "stone");
@@ -135,9 +119,7 @@ fn a_label_without_a_case_plays_the_default() {
     let mut switch = container();
     switch.default_event = Some("fallback".into());
     let id = h.events.create(Arc::new(switching(switch))).unwrap();
-    h.events
-        .set_parameter_label(id, "surface", "water")
-        .unwrap();
+    h.events.set_parameter_label(id, "surface", "water").unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     assert_eq!(reference_of(&h, id), "fallback");
@@ -179,10 +161,7 @@ fn the_crossfade_does_not_depend_on_block_size() {
         let other = crossfade(block);
         assert_eq!(other.len(), reference.len());
         for (index, (a, b)) in reference.iter().zip(&other).enumerate() {
-            assert!(
-                (a - b).abs() < 1e-4,
-                "block {block}, sample {index}: {a} != {b}"
-            );
+            assert!((a - b).abs() < 1e-4, "block {block}, sample {index}: {a} != {b}");
         }
     }
 }
@@ -300,9 +279,7 @@ fn an_unavailable_event_keeps_the_current_child() {
 
     let failed: Handle<AudioEventDefinition> = Handle::new(AssetId::new());
     failed.set_loading();
-    failed.set_failed(Arc::new(acacia_loader::AssetError::Deserialize(
-        "broken asset".into(),
-    )));
+    failed.set_failed(Arc::new(acacia_loader::AssetError::Deserialize("broken asset".into())));
     h.definitions.insert("absent".into(), failed);
     h.tick();
     assert_eq!(h.events.child(root).unwrap(), Some(child));
@@ -387,9 +364,7 @@ fn the_label_moving_during_a_load_replaces_the_load() {
     assert_eq!(retiring(&h, root), [child]);
 
     // The abandoned load finishing changes nothing.
-    slow.set_loaded(definition(Instrument::Single {
-        clip: "stone".into(),
-    }));
+    slow.set_loaded(definition(Instrument::Single { clip: "stone".into() }));
     h.tick();
     assert_eq!(reference_of(&h, root), "water");
     assert_eq!(retiring(&h, root), [child]);
@@ -406,9 +381,7 @@ fn the_label_returning_during_a_load_keeps_the_child() {
     h.tick();
     select(&mut h, root, "grass");
     h.tick();
-    slow.set_loaded(definition(Instrument::Single {
-        clip: "stone".into(),
-    }));
+    slow.set_loaded(definition(Instrument::Single { clip: "stone".into() }));
     h.tick();
     assert_eq!(h.events.child(root).unwrap(), Some(child));
     assert!(retiring(&h, root).is_empty());
@@ -437,9 +410,7 @@ fn labels_naming_one_event_leave_it_playing() {
 fn no_case_and_no_default_is_silence_rather_than_an_error() {
     let mut h = harness();
     let id = h.events.create(Arc::new(switching(container()))).unwrap();
-    h.events
-        .set_parameter_label(id, "surface", "water")
-        .unwrap();
+    h.events.set_parameter_label(id, "surface", "water").unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);

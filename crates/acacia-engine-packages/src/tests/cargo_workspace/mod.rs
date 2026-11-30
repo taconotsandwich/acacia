@@ -14,10 +14,7 @@ fn selection(default_features: bool, all_features: bool, features: &[&str]) -> F
     FeatureSelection {
         default_features,
         all_features,
-        features: features
-            .iter()
-            .map(|feature| (*feature).to_owned())
-            .collect(),
+        features: features.iter().map(|feature| (*feature).to_owned()).collect(),
     }
 }
 
@@ -34,12 +31,7 @@ fn compiled(
         .collect()
 }
 
-fn features_of(
-    workspace: &CargoWorkspace,
-    selected: &[&str],
-    selection: &FeatureSelection,
-    name: &str,
-) -> Vec<String> {
+fn features_of(workspace: &CargoWorkspace, selected: &[&str], selection: &FeatureSelection, name: &str) -> Vec<String> {
     workspace
         .compiled_crates(selected, selection, false)
         .unwrap()
@@ -86,12 +78,7 @@ bench-only = { path = "../bench-only" }
         ["app", "core", "generator"]
     );
     assert_eq!(
-        compiled(
-            &workspace,
-            &["app"],
-            &selection(true, false, &["audio"]),
-            false
-        ),
+        compiled(&workspace, &["app"], &selection(true, false, &["audio"]), false),
         ["app", "audio", "core", "generator"],
         "an optional dependency no feature names with `dep:` is a feature"
     );
@@ -145,12 +132,7 @@ ffi = []
         ["audio", "gpu", "host", "render"]
     );
     assert_eq!(
-        compiled(
-            &workspace,
-            &["host"],
-            &selection(false, false, &["ffi"]),
-            false
-        ),
+        compiled(&workspace, &["host"], &selection(false, false, &["ffi"]), false),
         ["host"],
         "a weak `dependency?/feature` turns no dependency on"
     );
@@ -204,10 +186,7 @@ heavy = { path = "../heavy", optional = true }
     .unwrap();
     let defaults = FeatureSelection::default();
 
-    assert_eq!(
-        compiled(&workspace, &["lean"], &defaults, false),
-        ["lean", "lib"]
-    );
+    assert_eq!(compiled(&workspace, &["lean"], &defaults, false), ["lean", "lib"]);
     assert_eq!(
         compiled(&workspace, &["lean", "full"], &defaults, false),
         ["full", "heavy", "lean", "lib"]
@@ -240,12 +219,7 @@ cloth-runtime = { package = "cloth", path = "../cloth", optional = true }
         ["facade"]
     );
     assert_eq!(
-        compiled(
-            &workspace,
-            &["facade"],
-            &selection(true, false, &["cloth"]),
-            false
-        ),
+        compiled(&workspace, &["facade"], &selection(true, false, &["cloth"]), false),
         ["cloth", "facade"]
     );
 }
@@ -284,31 +258,16 @@ deep = []
     .unwrap();
 
     assert_eq!(
-        compiled(
-            &workspace,
-            &["b"],
-            &selection(true, false, &["shared"]),
-            false
-        ),
+        compiled(&workspace, &["b"], &selection(true, false, &["shared"]), false),
         ["b", "c"]
     );
     assert_eq!(
-        features_of(
-            &workspace,
-            &["a", "b"],
-            &selection(true, false, &["c/deep"]),
-            "c"
-        ),
+        features_of(&workspace, &["a", "b"], &selection(true, false, &["c/deep"]), "c"),
         ["deep"],
         "a dependency's feature reaches it through the selected crates that have it"
     );
     assert_eq!(
-        features_of(
-            &workspace,
-            &["a", "b"],
-            &selection(true, false, &["a/own"]),
-            "a"
-        ),
+        features_of(&workspace, &["a", "b"], &selection(true, false, &["a/own"]), "a"),
         ["own"]
     );
     for (features, error) in [
@@ -342,9 +301,7 @@ fn the_root_manifest_lists_its_members_one_by_one() {
         .contains("workspace dependency shared")
     );
     let root = Path::new("/fixture");
-    let globbed = CargoWorkspace::read_with(root, |_| {
-        Ok("[workspace]\nmembers = [\"crates/*\"]\n".to_owned())
-    });
+    let globbed = CargoWorkspace::read_with(root, |_| Ok("[workspace]\nmembers = [\"crates/*\"]\n".to_owned()));
     assert!(globbed.unwrap_err().contains("is not one folder"));
 }
 
@@ -352,10 +309,7 @@ fn the_root_manifest_lists_its_members_one_by_one() {
 fn crates_inside_the_root_that_members_reach_by_path_are_members_too() {
     let root = Path::new("/fixture");
     let files = BTreeMap::from([
-        (
-            root.join("Cargo.toml"),
-            "[workspace]\nmembers = [\"crates/app\"]\n",
-        ),
+        (root.join("Cargo.toml"), "[workspace]\nmembers = [\"crates/app\"]\n"),
         (
             root.join("crates/app/Cargo.toml"),
             r#"
@@ -436,11 +390,9 @@ authoring = []
     ])
     .unwrap();
     let linked = workspace
-        .linked_crates(
-            &["app"],
-            &selection(true, false, &["generate"]),
-            |feature| feature == "authoring",
-        )
+        .linked_crates(&["app"], &selection(true, false, &["generate"]), |feature| {
+            feature == "authoring"
+        })
         .unwrap();
 
     assert_eq!(

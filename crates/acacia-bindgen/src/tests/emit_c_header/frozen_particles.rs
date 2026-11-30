@@ -10,9 +10,7 @@ use std::path::Path;
 
 use crate::loader::ApiModel;
 use crate::schema::{TypeDef, TypeKind, parse_asset_ref};
-use crate::type_size::{
-    FieldSize, compute_struct_size, field_alignment, field_size, parse_fixed_array,
-};
+use crate::type_size::{FieldSize, compute_struct_size, field_alignment, field_size, parse_fixed_array};
 
 const PACKAGES: [&str; 2] = ["acacia-particles2d", "acacia-particles3d"];
 
@@ -29,10 +27,7 @@ fn render(model: &ApiModel) -> String {
         .iter()
         .filter(|f| PACKAGES.contains(&f.package.as_str()))
         .collect();
-    assert!(
-        !functions.is_empty(),
-        "no function is in packages {PACKAGES:?}"
-    );
+    assert!(!functions.is_empty(), "no function is in packages {PACKAGES:?}");
     functions.sort_by(|a, b| a.name.cmp(&b.name));
 
     let mut out = String::from("# Functions\n\n");
@@ -52,12 +47,7 @@ fn render(model: &ApiModel) -> String {
             function.ffi_mode
         )
         .unwrap();
-        for ty in function
-            .params
-            .iter()
-            .map(|p| &p.ty)
-            .chain([&function.returns])
-        {
+        for ty in function.params.iter().map(|p| &p.ty).chain([&function.returns]) {
             reach(ty, &model.types, &mut reached);
         }
     }

@@ -5,8 +5,8 @@ use std::{
 
 use windows_sys::Win32::{
     Foundation::{
-        CloseHandle, ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, HANDLE,
-        INVALID_HANDLE_VALUE, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT,
+        CloseHandle, ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, HANDLE, INVALID_HANDLE_VALUE,
+        WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT,
     },
     System::{
         Diagnostics::ToolHelp::{
@@ -16,12 +16,11 @@ use windows_sys::Win32::{
             AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
             JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, JOBOBJECT_BASIC_LIMIT_INFORMATION,
             JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectBasicAccountingInformation,
-            JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject,
-            TerminateJobObject,
+            JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject, TerminateJobObject,
         },
         Threading::{
-            CREATE_SUSPENDED, OpenProcess, OpenThread, PROCESS_SYNCHRONIZE, ResumeThread,
-            THREAD_SUSPEND_RESUME, WaitForSingleObject,
+            CREATE_SUSPENDED, OpenProcess, OpenThread, PROCESS_SYNCHRONIZE, ResumeThread, THREAD_SUSPEND_RESUME,
+            WaitForSingleObject,
         },
     },
 };
@@ -32,8 +31,7 @@ use crate::ProcessContainmentGuarantee;
 #[path = "tests/windows.rs"]
 mod tests;
 
-pub(super) const GUARANTEE: ProcessContainmentGuarantee =
-    ProcessContainmentGuarantee::CompleteDescendantTree;
+pub(super) const GUARANTEE: ProcessContainmentGuarantee = ProcessContainmentGuarantee::CompleteDescendantTree;
 
 pub(super) fn process_is_running(pid: u32) -> std::io::Result<bool> {
     // SAFETY: OpenProcess takes an access mask, an inheritance flag and a PID;
@@ -134,10 +132,7 @@ fn prepared_thread_id(process_id: u32) -> std::io::Result<u32> {
         if error.raw_os_error() == Some(ERROR_NO_MORE_FILES as i32) {
             break;
         }
-        return Err(contextual_error(
-            "enumerate suspended process threads",
-            error,
-        ));
+        return Err(contextual_error("enumerate suspended process threads", error));
     }
 
     matching_thread.ok_or_else(|| {
@@ -149,8 +144,7 @@ fn prepared_thread_id(process_id: u32) -> std::io::Result<u32> {
 }
 
 fn validate_thread_entry_size(size: u32) -> std::io::Result<()> {
-    let owner_field_end =
-        std::mem::offset_of!(THREADENTRY32, th32OwnerProcessID) + std::mem::size_of::<u32>();
+    let owner_field_end = std::mem::offset_of!(THREADENTRY32, th32OwnerProcessID) + std::mem::size_of::<u32>();
     if usize::try_from(size).is_ok_and(|size| size >= owner_field_end) {
         Ok(())
     } else {

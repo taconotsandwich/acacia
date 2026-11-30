@@ -40,9 +40,7 @@ pub(super) fn candidate_area(
     runtime_viewport: Option<[f32; 4]>,
 ) -> Option<acacia_window::WindowCandidateArea> {
     let caret = controls::text_input_caret_rect(state, control)?;
-    let corner = |x: f32, y: f32| {
-        window_position_from_canvas(state, [x, y], sizes, preview, runtime_viewport)
-    };
+    let corner = |x: f32, y: f32| window_position_from_canvas(state, [x, y], sizes, preview, runtime_viewport);
     let top_left = corner(caret.x, caret.y)?;
     let bottom_right = corner(caret.x + caret.width, caret.y + caret.height)?;
     Some(acacia_window::WindowCandidateArea {
@@ -116,10 +114,8 @@ pub(super) fn apply_text_input_frame(
     // A composition still open is not also a time for editing keys: the
     // preedit owns the field, and the field cannot know that until it is
     // told.
-    let composing = state
-        .text_field(focused)
-        .is_some_and(TextFieldState::is_composing)
-        || !composition.preedit().is_empty();
+    let composing =
+        state.text_field(focused).is_some_and(TextFieldState::is_composing) || !composition.preedit().is_empty();
     if !composing {
         if controls::field_variant::is_multiline(state.view(), focused)
             && (keys.up || keys.down)
@@ -148,11 +144,7 @@ pub(super) fn apply_text_input_frame(
 
 /// Hand the platform's composition state to the field, which is the only place
 /// a preedit is kept.
-fn sync_text_composition(
-    state: &mut MountedUiInstance,
-    focused: u32,
-    composition: &WindowComposition,
-) {
+fn sync_text_composition(state: &mut MountedUiInstance, focused: u32, composition: &WindowComposition) {
     if !composition.is_active() || composition.preedit().is_empty() {
         clear_text_composition(state, focused);
         return;

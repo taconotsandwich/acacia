@@ -6,9 +6,7 @@ use acacia_editor::session::EditorSession;
 use acacia_editor::state::{AssetEntry, EditorState};
 use acacia_editor_host::game_view_metrics::RenderBufferMetrics;
 use acacia_editor_host::render_coordinator::tick::{EditorFrameUpdate, EditorSurfaceMetrics};
-use acacia_editor_host::render_coordinator::{
-    RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS, VisibleRenderers,
-};
+use acacia_editor_host::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS, VisibleRenderers};
 use acacia_editor_host::viewport_input::ViewportInput;
 #[cfg(feature = "rendering2d-test-support")]
 use acacia_render2d::sprite_asset::StoredTextureAtlas;
@@ -23,14 +21,7 @@ pub const GREEN: [u8; 4] = [0, 255, 0, 255];
 pub fn publish_green_sprite(project: &Path) -> AssetId {
     let (texture_id, atlas_id, sprite_id) = (AssetId::new(), AssetId::new(), AssetId::new());
     let mut image = b"ATEX".to_vec();
-    for value in [
-        1u32,
-        1,
-        1,
-        acacia_image::ImageFormat::Rgba8.stable_id(),
-        1,
-        4,
-    ] {
+    for value in [1u32, 1, 1, acacia_image::ImageFormat::Rgba8.stable_id(), 1, 4] {
         image.extend_from_slice(&value.to_le_bytes());
     }
     image.extend_from_slice(&GREEN);
@@ -82,10 +73,7 @@ pub fn camera_and_sprite_world(sprite_id: AssetId) -> NodeFile {
 pub fn camera_and_sprite_session(sprite_id: AssetId) -> EditorSession {
     let mut state = EditorState::default();
     state
-        .load_world_document(
-            "assets/worlds/main.acacia",
-            camera_and_sprite_world(sprite_id),
-        )
+        .load_world_document("assets/worlds/main.acacia", camera_and_sprite_world(sprite_id))
         .unwrap();
     EditorSession::from_state(state)
 }
@@ -103,18 +91,12 @@ pub fn session_selecting(project: &Path, asset: AssetEntry) -> EditorSession {
 /// Renderers as the editor starts them, at a 1x1 placeholder, with the Asset
 /// Preview's reading `project`'s import store. None when no GPU is available.
 /// The renderers, and where the Asset Preview publishes the frames it shows.
-pub fn asset_preview_render(
-    project: &Path,
-) -> Option<(RenderCoordinator, crate::viewport::PublishedFrames)> {
+pub fn asset_preview_render(project: &Path) -> Option<(RenderCoordinator, crate::viewport::PublishedFrames)> {
     let mut asset_preview = ViewportRenderer::new(1, 1);
     if !gpu_ready_or_skip(asset_preview.gpu_ready()) {
         return None;
     }
-    acacia_editor_host::viewport_startup::configure_viewport_project_assets(
-        &mut asset_preview,
-        project,
-    )
-    .unwrap();
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut asset_preview, project).unwrap();
     let frames = asset_preview.published_frames();
     let render = RenderCoordinator::new(
         Some(VisibleRenderers {
@@ -160,9 +142,10 @@ pub fn green_pixels(pixels: &[u8], width: usize) -> (usize, (usize, usize, usize
         .filter(|(_, pixel)| pixel[1] > 200 && pixel[0] < 60 && pixel[2] < 60)
         .map(|(index, _)| (index % width, index / width))
         .collect();
-    let bounds = green.iter().fold(
-        (usize::MAX, usize::MAX, 0, 0),
-        |(x0, y0, x1, y1), &(x, y)| (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1)),
-    );
+    let bounds = green
+        .iter()
+        .fold((usize::MAX, usize::MAX, 0, 0), |(x0, y0, x1, y1), &(x, y)| {
+            (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1))
+        });
     (green.len(), bounds)
 }

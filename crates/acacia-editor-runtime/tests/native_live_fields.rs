@@ -7,9 +7,7 @@ use acacia_script_rs::{Awake, ScriptCtx, Start, Update, script};
 fn initialize_editor_registry() {
     static INSTALL: std::sync::Once = std::sync::Once::new();
     INSTALL.call_once(|| {
-        acacia_editor_protocol::install_editor_registry(
-            acacia_editor_protocol::EditorRegistry::default(),
-        );
+        acacia_editor_protocol::install_editor_registry(acacia_editor_protocol::EditorRegistry::default());
     });
 }
 
@@ -38,8 +36,7 @@ impl Start for Viewport {
 impl Update for Viewport {
     fn update(&mut self, cx: &mut ScriptCtx) {
         self.ticks += 1;
-        cx.get_mut::<acacia_ecs::Name>().unwrap().0 =
-            format!("awake={} start={}", self.awake, self.started);
+        cx.get_mut::<acacia_ecs::Name>().unwrap().0 = format!("awake={} start={}", self.awake, self.started);
         let transform = cx.get_mut::<LocalTransform3D>().unwrap();
         transform.position.x = self.width;
         transform.position.y = self.ticks as f32;
@@ -136,10 +133,7 @@ fn invalid_native_script_fields_leave_the_running_instance_unchanged() {
         .unwrap()
         .as_table_mut()
         .unwrap()
-        .insert(
-            "width".into(),
-            acacia_binary::Value::String("invalid".into()),
-        );
+        .insert("width".into(), acacia_binary::Value::String("invalid".into()));
     let edit = backend.apply_node(&world.nodes[0], &LiveNodeEdit::Scripts);
     backend.step(1).unwrap();
     let actual = position(&backend);

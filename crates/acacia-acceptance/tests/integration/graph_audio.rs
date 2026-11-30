@@ -83,9 +83,7 @@ fn clip_id() -> AssetId {
 
 fn importer() -> acacia_graph_import::GraphImporter {
     let mut registry = GraphCompilerRegistry::new();
-    registry
-        .register(Arc::new(AudioGraphCompiler::new()))
-        .unwrap();
+    registry.register(Arc::new(AudioGraphCompiler::new())).unwrap();
     acacia_graph_import::GraphImporter::new(registry)
 }
 
@@ -102,8 +100,7 @@ fn graph_context_with_source(temp: &TempDir, bytes: &[u8]) -> ImportExecuteReque
 
 fn request(temp: &TempDir, source: &str) -> ImportExecuteRequest {
     let request = graph_context_with_source(temp, source.as_bytes());
-    let dependencies =
-        vec![acacia_asset::ImportAssetDependency::new(clip_id(), None, Vec::new()).unwrap()];
+    let dependencies = vec![acacia_asset::ImportAssetDependency::new(clip_id(), None, Vec::new()).unwrap()];
     let identity = acacia_asset::ImportActionIdentity::new(
         request.identity().primary().clone(),
         request.source_inputs().to_vec(),

@@ -7,21 +7,19 @@ use std::{
 };
 
 use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources, fixed_timestep_seconds, prepare_command_environment,
-    set_controlled_command_path,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources,
+    fixed_timestep_seconds, prepare_command_environment, set_controlled_command_path,
 };
 use crate::{
-    CapabilityExecutionDecision, CapabilityProbeFacts, CapabilityProbeLease, ClockControl,
-    RandomnessControl, ScenarioAdapter, ScenarioCapability,
+    CapabilityExecutionDecision, CapabilityProbeFacts, CapabilityProbeLease, ClockControl, RandomnessControl,
+    ScenarioAdapter, ScenarioCapability,
     bounded_file::read_bounded_nofollow_regular_file,
     executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
     scenario::{
         ScenarioScope,
         reviewed_managed::{
-            MANAGED_CLOCK_ENV, ManagedClockArtifact, ManagedWorkerArtifact, ManagedWorkerCase,
-            RESULT_FILE, WORKER_RESULT_ENV, WORKER_ROOT_ENV, read_strict_result,
-            worker_clr_environment,
+            MANAGED_CLOCK_ENV, ManagedClockArtifact, ManagedWorkerArtifact, ManagedWorkerCase, RESULT_FILE,
+            WORKER_RESULT_ENV, WORKER_ROOT_ENV, read_strict_result, worker_clr_environment,
         },
     },
 };
@@ -88,16 +86,13 @@ pub struct ManagedCoreclrAdapter {
 
 impl std::fmt::Debug for ManagedCoreclrAdapter {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let (open, worker, completed_case) =
-            self.state
-                .try_borrow()
-                .map_or((false, None, None), |state| {
-                    (
-                        !state.closed,
-                        Some(state.hosted_worker.canonical_path().to_owned()),
-                        state.completed_case,
-                    )
-                });
+        let (open, worker, completed_case) = self.state.try_borrow().map_or((false, None, None), |state| {
+            (
+                !state.closed,
+                Some(state.hosted_worker.canonical_path().to_owned()),
+                state.completed_case,
+            )
+        });
         formatter
             .debug_struct("ManagedCoreclrAdapter")
             .field("filesystem_root", &self.filesystem_root)
@@ -169,9 +164,9 @@ impl ManagedCoreclrAdapter {
         }));
         let close_state = Rc::clone(&state);
         resources.register(RESOURCE_NAME, move || {
-            let mut state = close_state.try_borrow_mut().map_err(|_| {
-                "scenario managed-coreclr state is still borrowed during close".to_owned()
-            })?;
+            let mut state = close_state
+                .try_borrow_mut()
+                .map_err(|_| "scenario managed-coreclr state is still borrowed during close".to_owned())?;
             state.close()
         })?;
         Ok(Self {
@@ -182,15 +177,15 @@ impl ManagedCoreclrAdapter {
 
     #[must_use]
     pub fn installation(&self) -> InstalledAdapterReport {
-        let clock =
-            self.state
-                .try_borrow()
-                .map_or(InstalledClockControl::None, |state| match state.clock {
-                    ManagedClockArtifact::None => InstalledClockControl::None,
-                    ManagedClockArtifact::FixedSeconds { seconds_bits } => {
-                        InstalledClockControl::FixedSeconds { seconds_bits }
-                    }
-                });
+        let clock = self
+            .state
+            .try_borrow()
+            .map_or(InstalledClockControl::None, |state| match state.clock {
+                ManagedClockArtifact::None => InstalledClockControl::None,
+                ManagedClockArtifact::FixedSeconds { seconds_bits } => {
+                    InstalledClockControl::FixedSeconds { seconds_bits }
+                }
+            });
         InstalledAdapterReport::observed(
             ScenarioAdapter::ManagedCoreclr,
             self.filesystem_root.clone(),
@@ -359,8 +354,7 @@ fn create_capture(path: &Path, stream: &str) -> Result<File, String> {
 }
 
 fn read_output(path: &Path, label: &str) -> Result<Vec<u8>, String> {
-    read_bounded_nofollow_regular_file(path, label, OUTPUT_LIMIT, None)
-        .map_err(|error| error.to_string())
+    read_bounded_nofollow_regular_file(path, label, OUTPUT_LIMIT, None).map_err(|error| error.to_string())
 }
 
 fn validate_workspace(filesystem_root: &Path, scenario_root: &Path) -> Result<(), String> {
@@ -382,14 +376,7 @@ fn validate_workspace(filesystem_root: &Path, scenario_root: &Path) -> Result<()
 
 fn exact_leases(
     decision: &CapabilityExecutionDecision,
-) -> Result<
-    (
-        &CapabilityProbeLease,
-        &CapabilityProbeLease,
-        &CapabilityProbeLease,
-    ),
-    String,
-> {
+) -> Result<(&CapabilityProbeLease, &CapabilityProbeLease, &CapabilityProbeLease), String> {
     if !decision.qualifies_execution() {
         return Err(format!(
             "managed-coreclr requires an available capability decision, observed {:?}",
@@ -404,15 +391,12 @@ fn exact_leases(
         match lease.capability() {
             ScenarioCapability::NativeFfi if native_ffi.replace(lease).is_none() => {}
             ScenarioCapability::Dotnet if dotnet.replace(lease).is_none() => {}
-            ScenarioCapability::CompleteDescendantContainment
-                if containment.replace(lease).is_none() => {}
+            ScenarioCapability::CompleteDescendantContainment if containment.replace(lease).is_none() => {}
             capability => unexpected.push(capability.as_str()),
         }
     }
     match (native_ffi, dotnet, containment, unexpected.is_empty()) {
-        (Some(native_ffi), Some(dotnet), Some(containment), true) => {
-            Ok((native_ffi, dotnet, containment))
-        }
+        (Some(native_ffi), Some(dotnet), Some(containment), true) => Ok((native_ffi, dotnet, containment)),
         _ => Err(format!(
             "managed-coreclr requires exactly one native-ffi, one dotnet, and one \
              complete-descendant-containment lease; unexpected or duplicate leases: \
@@ -463,9 +447,10 @@ fn validate_dotnet_root(lease: &CapabilityProbeLease, expected_root: &Path) -> R
 impl ScenarioScope {
     pub fn install_managed_coreclr(&mut self) -> Result<(), String> {
         let (declared, clock, randomness, decision) = {
-            let plan = self.plan.as_ref().ok_or_else(|| {
-                "managed-coreclr installation requires a scenario plan".to_owned()
-            })?;
+            let plan = self
+                .plan
+                .as_ref()
+                .ok_or_else(|| "managed-coreclr installation requires a scenario plan".to_owned())?;
             (
                 plan.metadata().adapters.clone(),
                 plan.metadata().clock,
@@ -474,9 +459,9 @@ impl ScenarioScope {
             )
         };
         if !declared.contains(&ScenarioAdapter::ManagedCoreclr) {
-            return Err(self.installed_adapters.reject(
-                "adapter `managed-coreclr` was installed but is not declared by the reviewed scenario",
-            ));
+            return Err(self
+                .installed_adapters
+                .reject("adapter `managed-coreclr` was installed but is not declared by the reviewed scenario"));
         }
         if self.managed_coreclr.is_some() {
             return Err(self

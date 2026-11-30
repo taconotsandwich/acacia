@@ -59,16 +59,10 @@ fn options_reject_text_and_trailing_bytes() {
         .backend()
         .write(OPTIONS_KEY, b"[types.1]\nquality = 'high'\n")
         .unwrap();
-    assert!(matches!(
-        manager.read_options(1),
-        Err(PersistenceError::InvalidData(_))
-    ));
+    assert!(matches!(manager.read_options(1), Err(PersistenceError::InvalidData(_))));
 
     let mut encoded = encode_document(&OptionsDocument::default()).unwrap();
     encoded.push(0);
     manager.backend().write(OPTIONS_KEY, &encoded).unwrap();
-    assert!(matches!(
-        manager.read_options(1),
-        Err(PersistenceError::InvalidData(_))
-    ));
+    assert!(matches!(manager.read_options(1), Err(PersistenceError::InvalidData(_))));
 }

@@ -73,14 +73,14 @@ pub fn parse_container(input: &DeriveInput) -> Result<ContainerAttrs> {
         .name
         .pop()
         .map_or_else(|| input.ident.to_string(), |name| name.value());
-    let display_name = options.display.pop().map_or_else(
-        || naming::component_display_name(&name),
-        |display| display.value(),
-    );
-    let classification = options.classification.pop().map_or_else(
-        || Ident::new("authoring", input.ident.span()),
-        |ident| ident.0,
-    );
+    let display_name = options
+        .display
+        .pop()
+        .map_or_else(|| naming::component_display_name(&name), |display| display.value());
+    let classification = options
+        .classification
+        .pop()
+        .map_or_else(|| Ident::new("authoring", input.ident.span()), |ident| ident.0);
     let dimension = options
         .dimension
         .pop()
@@ -117,10 +117,7 @@ pub fn parse_fields(input: &DeriveInput) -> Result<Vec<FieldAttrs>> {
 }
 
 fn parse_field(field: &Field) -> Result<FieldAttrs> {
-    let ident = field
-        .ident
-        .clone()
-        .expect("named fields always carry an identifier");
+    let ident = field.ident.clone().expect("named fields always carry an identifier");
 
     let mut options: options::FieldOptions = options::parse(&field.attrs)?;
     let default = options.default.pop().map(|expr| expr.0);
@@ -188,9 +185,7 @@ fn check_classification(classification: &Ident) -> Result<()> {
         "authoring" | "hidden_serializable" => Ok(()),
         other => Err(syn::Error::new(
             classification.span(),
-            format!(
-                "unsupported classification '{other}'; expected authoring or hidden_serializable"
-            ),
+            format!("unsupported classification '{other}'; expected authoring or hidden_serializable"),
         )),
     }
 }

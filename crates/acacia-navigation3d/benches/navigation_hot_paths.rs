@@ -7,9 +7,7 @@ use acacia_navigation::{
     agent_type::AgentType,
     rvo::{RvoAgentParams, RvoSimulation},
 };
-use acacia_navigation3d::bake::{
-    Aabb3D, BakeObstacle, BakeSurface, NavMeshBakeSettings3D, rebake_region,
-};
+use acacia_navigation3d::bake::{Aabb3D, BakeObstacle, BakeSurface, NavMeshBakeSettings3D, rebake_region};
 use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::obstacle::{ObstacleShape3D, ObstacleVolume};
 use acacia_navigation3d::query::NavMeshQuery3D;
@@ -24,15 +22,11 @@ fn rvo_fixture(count: usize, sample_offset: f32) -> RvoSimulation {
     let side = (count as f32).sqrt().ceil() as usize;
     let center = Vec2::splat(side as f32 / 2.0);
     for index in 0..count {
-        let position =
-            Vec2::new((index % side) as f32, (index / side) as f32) + Vec2::splat(sample_offset);
+        let position = Vec2::new((index % side) as f32, (index / side) as f32) + Vec2::splat(sample_offset);
         let entity = Entity::new(index as u32, 1);
         simulation.add_agent(entity, params);
         simulation.set_position(entity, position);
-        simulation.set_preferred_velocity(
-            entity,
-            (center - position).normalize_or_zero() * params.max_speed,
-        );
+        simulation.set_preferred_velocity(entity, (center - position).normalize_or_zero() * params.max_speed);
     }
     simulation
 }
@@ -57,9 +51,7 @@ fn triangle_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
         .flat_map(|row| (0..columns).map(move |column| Vec3::new(column as f32, 0.0, row as f32)))
         .collect::<Vec<_>>();
     let vertex = |column: usize, row: usize| -> u32 { (row * columns + column) as u32 };
-    let triangle = |column: usize, row: usize, kind: usize| -> u32 {
-        ((row * width + column) * 2 + kind) as u32
-    };
+    let triangle = |column: usize, row: usize, kind: usize| -> u32 { ((row * width + column) * 2 + kind) as u32 };
     let mut polygons = Vec::with_capacity(width * depth * 2);
     for row in 0..depth {
         for column in 0..width {
@@ -74,11 +66,7 @@ fn triangle_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
                 NavMeshPolygon3D::SENTINEL
             };
             polygons.push(make_triangle(
-                [
-                    vertex(column, row),
-                    vertex(column + 1, row),
-                    vertex(column, row + 1),
-                ],
+                [vertex(column, row), vertex(column + 1, row), vertex(column, row + 1)],
                 [south, triangle(column, row, 1), west],
             ));
             let east = if column + 1 < width {
@@ -129,14 +117,7 @@ fn dense_bake_fixture(sample_offset: f32) -> (NavMeshBuilder3D, AgentType, NavMe
             let bottom_right = bottom_left + 1;
             let top_left = bottom_left + columns as u32;
             let top_right = top_left + 1;
-            indices.extend_from_slice(&[
-                bottom_left,
-                top_left,
-                bottom_right,
-                bottom_right,
-                top_left,
-                top_right,
-            ]);
+            indices.extend_from_slice(&[bottom_left, top_left, bottom_right, bottom_right, top_left, top_right]);
         }
     }
     let mut builder = NavMeshBuilder3D::new();
@@ -153,9 +134,7 @@ fn dense_bake_fixture(sample_offset: f32) -> (NavMeshBuilder3D, AgentType, NavMe
     (builder, AgentType::default(), settings)
 }
 
-fn obstacle_bake_fixture(
-    sample_offset: f32,
-) -> (NavMeshBuilder3D, AgentType, NavMeshBakeSettings3D) {
+fn obstacle_bake_fixture(sample_offset: f32) -> (NavMeshBuilder3D, AgentType, NavMeshBakeSettings3D) {
     let mut builder = NavMeshBuilder3D::new();
     let offset = Vec3::new(sample_offset, 0.0, sample_offset);
     builder.add_surface(quad_surface(Vec3::new(-10.0, 0.0, -10.0) + offset, 20.0));
@@ -165,11 +144,7 @@ fn obstacle_bake_fixture(
         },
         transform: (offset, Quat::IDENTITY),
     });
-    (
-        builder,
-        AgentType::default(),
-        NavMeshBakeSettings3D::default(),
-    )
+    (builder, AgentType::default(), NavMeshBakeSettings3D::default())
 }
 
 fn recarve_fixture(sample_seed: u64) -> (NavigationWorld3D, Vec<ObstacleVolume>) {
@@ -303,10 +278,7 @@ fn tiled_fixture(sample_seed: u64) -> (TiledNavMeshQuery, Vec<(Vec3, Vec3)>) {
     for row in 0..10 {
         for column in 0..10 {
             let coordinate = TileCoord::new(column, row);
-            tiled.load_tile(
-                coordinate,
-                NavMeshTile::from_navmesh(&mesh, coordinate, 10.0),
-            );
+            tiled.load_tile(coordinate, NavMeshTile::from_navmesh(&mesh, coordinate, 10.0));
         }
     }
     let mut random = sample_seed;

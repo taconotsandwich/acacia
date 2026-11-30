@@ -4,11 +4,10 @@
 //! spelled like `$crate::fmt::Formatter`.
 
 use super::model::{
-    Abi, Binding, BoundModifier, Constant, Constraint, Crate, DynTrait, Enum, Function,
-    FunctionHeader, FunctionPointer, FunctionSignature, GenericArg, GenericArgs, GenericBound,
-    GenericParam, GenericParamKind, Generics, Impl, Inner, Item, MacroKind, Path, ProcMacro,
-    Static, Struct, StructKind, Term, Trait, Type, TypeAlias, Union, Variant, VariantKind,
-    Visibility, WherePredicate,
+    Abi, Binding, BoundModifier, Constant, Constraint, Crate, DynTrait, Enum, Function, FunctionHeader,
+    FunctionPointer, FunctionSignature, GenericArg, GenericArgs, GenericBound, GenericParam, GenericParamKind,
+    Generics, Impl, Inner, Item, MacroKind, Path, ProcMacro, Static, Struct, StructKind, Term, Trait, Type, TypeAlias,
+    Union, Variant, VariantKind, Visibility, WherePredicate,
 };
 
 /// A function whose parameters would run past this goes one parameter a line.
@@ -36,9 +35,7 @@ pub(super) fn item_signature(krate: &Crate, item: &Item) -> String {
         Inner::StructField(ty) => format!("{vis}{name}: {}", type_text(ty)),
         Inner::Variant(body) => variant_signature(krate, name, body),
         Inner::AssocConst { r#type, value } => {
-            let value = value
-                .as_ref()
-                .map_or_else(String::new, |value| format!(" = {value}"));
+            let value = value.as_ref().map_or_else(String::new, |value| format!(" = {value}"));
             format!("{vis}const {name}: {}{value};", type_text(r#type))
         }
         Inner::AssocType {
@@ -81,9 +78,7 @@ fn repeats_its_type(body: &Impl) -> bool {
         return false;
     };
     let args = match &path.args {
-        Some(GenericArgs::AngleBracketed { args, constraints }) if constraints.is_empty() => {
-            args.as_slice()
-        }
+        Some(GenericArgs::AngleBracketed { args, constraints }) if constraints.is_empty() => args.as_slice(),
         None => &[],
         Some(_) => return false,
     };
@@ -127,11 +122,7 @@ fn tuple_fields(krate: &Crate, fields: &[Option<u32>], with_visibility: bool) ->
         let Inner::StructField(ty) = &item.inner else {
             return "_".to_string();
         };
-        let vis = if with_visibility {
-            visibility(item)
-        } else {
-            ""
-        };
+        let vis = if with_visibility { visibility(item) } else { "" };
         format!("{vis}{}", type_text(ty))
     };
     fields.iter().map(field).collect::<Vec<_>>().join(", ")
@@ -182,11 +173,7 @@ fn function_signature(vis: &str, name: &str, body: &Function) -> String {
 }
 
 fn parameters_and_output(start: &str, sig: &FunctionSignature) -> String {
-    let mut inputs: Vec<String> = sig
-        .inputs
-        .iter()
-        .map(|(name, ty)| input_text(name, ty))
-        .collect();
+    let mut inputs: Vec<String> = sig.inputs.iter().map(|(name, ty)| input_text(name, ty)).collect();
     if sig.is_c_variadic {
         inputs.push("...".to_string());
     }
@@ -300,12 +287,7 @@ fn variant_signature(krate: &Crate, name: &str, body: &Variant) -> String {
     format!("{name}{fields}{discriminant}")
 }
 
-fn assoc_type_signature(
-    name: &str,
-    generics: &Generics,
-    bounds: &[GenericBound],
-    ty: Option<&Type>,
-) -> String {
+fn assoc_type_signature(name: &str, generics: &Generics, bounds: &[GenericBound], ty: Option<&Type>) -> String {
     let bounds = if bounds.is_empty() {
         String::new()
     } else {
@@ -324,15 +306,7 @@ fn assoc_type_signature(
 fn generic_params(params: &[GenericParam]) -> String {
     let shown: Vec<String> = params
         .iter()
-        .filter(|param| {
-            !matches!(
-                param.kind,
-                GenericParamKind::Type {
-                    is_synthetic: true,
-                    ..
-                }
-            )
-        })
+        .filter(|param| !matches!(param.kind, GenericParamKind::Type { is_synthetic: true, .. }))
         .map(generic_param)
         .collect();
     if shown.is_empty() {
@@ -347,9 +321,7 @@ fn generic_param(param: &GenericParam) -> String {
     match &param.kind {
         GenericParamKind::Lifetime { outlives } if outlives.is_empty() => name.clone(),
         GenericParamKind::Lifetime { outlives } => format!("{name}: {}", outlives.join(" + ")),
-        GenericParamKind::Type {
-            bounds, default, ..
-        } => {
+        GenericParamKind::Type { bounds, default, .. } => {
             let bounds = if bounds.is_empty() {
                 String::new()
             } else {
@@ -361,9 +333,7 @@ fn generic_param(param: &GenericParam) -> String {
             format!("{name}{bounds}{default}")
         }
         GenericParamKind::Const { r#type, default } => {
-            let default = default
-                .as_ref()
-                .map_or_else(String::new, |value| format!(" = {value}"));
+            let default = default.as_ref().map_or_else(String::new, |value| format!(" = {value}"));
             format!("const {name}: {}{default}", type_text(r#type))
         }
     }
@@ -410,11 +380,7 @@ fn higher_ranked(params: &[GenericParam]) -> String {
 }
 
 fn bounds_text(bounds: &[GenericBound]) -> String {
-    bounds
-        .iter()
-        .map(bound_text)
-        .collect::<Vec<_>>()
-        .join(" + ")
+    bounds.iter().map(bound_text).collect::<Vec<_>>().join(" + ")
 }
 
 fn bound_text(bound: &GenericBound) -> String {
@@ -429,11 +395,7 @@ fn bound_text(bound: &GenericBound) -> String {
                 BoundModifier::Maybe => "?",
                 BoundModifier::MaybeConst => "[const] ",
             };
-            format!(
-                "{modifier}{}{}",
-                higher_ranked(generic_params),
-                path_text(r#trait)
-            )
+            format!("{modifier}{}{}", higher_ranked(generic_params), path_text(r#trait))
         }
         GenericBound::Outlives(lifetime) => lifetime.clone(),
         GenericBound::Use(_) => "use<..>".to_string(),
@@ -558,21 +520,14 @@ fn pointee_text(ty: &Type) -> String {
         Type::ImplTrait(bounds) => bounds.len() > 1,
         _ => false,
     };
-    if many_bounds {
-        format!("({text})")
-    } else {
-        text
-    }
+    if many_bounds { format!("({text})") } else { text }
 }
 
 fn dyn_text(body: &DynTrait) -> String {
-    let traits = body.traits.iter().map(|poly| {
-        format!(
-            "{}{}",
-            higher_ranked(&poly.generic_params),
-            path_text(&poly.r#trait)
-        )
-    });
+    let traits = body
+        .traits
+        .iter()
+        .map(|poly| format!("{}{}", higher_ranked(&poly.generic_params), path_text(&poly.r#trait)));
     let all: Vec<String> = traits.chain(body.lifetime.clone()).collect();
     format!("dyn {}", all.join(" + "))
 }
@@ -604,12 +559,7 @@ fn pointer_text(pointer: &FunctionPointer) -> String {
 }
 
 /// `T::Item` when there is no trait to name, and `<T as Trait>::Item` when there is.
-fn qualified_text(
-    name: &str,
-    args: Option<&GenericArgs>,
-    self_type: &Type,
-    r#trait: Option<&Path>,
-) -> String {
+fn qualified_text(name: &str, args: Option<&GenericArgs>, self_type: &Type, r#trait: Option<&Path>) -> String {
     let args = args.map_or_else(String::new, args_text);
     let owner = type_text(self_type);
     match r#trait.filter(|path| !path.path.is_empty()) {

@@ -4,9 +4,7 @@
 use std::borrow::Cow;
 
 use acacia_core::AssetId;
-use acacia_graph::{
-    GraphEdge, GraphListValue, GraphValue, GraphVariable, PropertyDescriptor, PropertyMap,
-};
+use acacia_graph::{GraphEdge, GraphListValue, GraphValue, GraphVariable, PropertyDescriptor, PropertyMap};
 use uuid::Uuid;
 
 use super::*;
@@ -41,9 +39,7 @@ pub(super) fn component_values(value: &GraphValue) -> Option<&[f64]> {
     match value {
         GraphValue::Vec2(value) => Some(&value[..]),
         GraphValue::Vec3(value) => Some(&value[..]),
-        GraphValue::Vec4(value) | GraphValue::Color(value) | GraphValue::Rect(value) => {
-            Some(&value[..])
-        }
+        GraphValue::Vec4(value) | GraphValue::Color(value) | GraphValue::Rect(value) => Some(&value[..]),
         _ => None,
     }
 }
@@ -114,9 +110,7 @@ pub(super) fn property_fields<'a>(
         .map(|(key, value)| PropertyField {
             key,
             value: Cow::Borrowed(value),
-            declared: declared
-                .iter()
-                .find(|declared| &declared.reference.key == key),
+            declared: declared.iter().find(|declared| &declared.reference.key == key),
             blank: false,
         })
         .collect();
@@ -332,19 +326,15 @@ pub(super) fn field_rows(
 fn picks_from_reference(declared: &PropertyDescriptor, properties: &PropertyMap) -> bool {
     declared.choice_source.as_ref().is_some_and(|source| {
         source.from.iter().any(|from| {
-            properties.get(from).is_some_and(|held| {
-                matches!(held, GraphValue::Asset(_)) && !held.is_nil_reference()
-            })
+            properties
+                .get(from)
+                .is_some_and(|held| matches!(held, GraphValue::Asset(_)) && !held.is_nil_reference())
         })
     })
 }
 
 /// A field that names a variable picks from the variables, showing the name.
-fn name_variable(
-    row: &mut GraphPropertyProjection,
-    value: &GraphValue,
-    variables: &[GraphVariable],
-) {
+fn name_variable(row: &mut GraphPropertyProjection, value: &GraphValue, variables: &[GraphVariable]) {
     let GraphValue::Variable(id) = value else {
         return;
     };
@@ -365,9 +355,9 @@ fn field_label(field: &str) -> String {
         .split('_')
         .map(|word| {
             let mut letters = word.chars();
-            letters.next().map_or_else(String::new, |first| {
-                first.to_uppercase().chain(letters).collect()
-            })
+            letters
+                .next()
+                .map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
         })
         .collect::<Vec<_>>()
         .join(" ")
@@ -375,17 +365,10 @@ fn field_label(field: &str) -> String {
 
 /// A row reads as its schema names it: the property's display name and, for an
 /// enum, the display name of the choice it holds.
-fn apply_declared_names(
-    row: &mut GraphPropertyProjection,
-    declared: &PropertyDescriptor,
-    value: &GraphValue,
-) {
+fn apply_declared_names(row: &mut GraphPropertyProjection, declared: &PropertyDescriptor, value: &GraphValue) {
     row.label = declared.display_name.clone();
     if let GraphValue::Enum(current) = value
-        && let Some(choice) = declared
-            .choices
-            .iter()
-            .find(|choice| &choice.value.key == current)
+        && let Some(choice) = declared.choices.iter().find(|choice| &choice.value.key == current)
     {
         row.value = choice.display_name.clone();
     }
@@ -492,11 +475,7 @@ pub(super) fn graph_value_text(value: &GraphValue) -> String {
         GraphValue::F64(value) => value.to_string(),
         GraphValue::String(value) => value.clone(),
         GraphValue::Enum(value) => value.to_string(),
-        GraphValue::Flags(values) => values
-            .iter()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>()
-            .join(", "),
+        GraphValue::Flags(values) => values.iter().map(ToString::to_string).collect::<Vec<_>>().join(", "),
         GraphValue::Vec2(value) => format!("{}, {}", value[0], value[1]),
         GraphValue::Vec3(value) => format!("{}, {}, {}", value[0], value[1], value[2]),
         GraphValue::Vec4(value) | GraphValue::Color(value) | GraphValue::Rect(value) => {

@@ -7,9 +7,7 @@ use std::sync::OnceLock;
 
 use acacia_asset::{AssetKey, ImportTarget, ImporterImplementation, Sha256Digest, hash_file};
 use acacia_core::AssetId;
-use acacia_import_protocol::{
-    ManagedImporterAssembly, ManagedImporterRuntime, WorkerInitialization,
-};
+use acacia_import_protocol::{ManagedImporterAssembly, ManagedImporterRuntime, WorkerInitialization};
 
 use crate::pipeline::ImportPipeline;
 use crate::registry::ImporterRegistry;
@@ -70,15 +68,11 @@ fn editor_only_apis_throw_in_the_worker_and_leave_it_usable() {
             .expect_err("an editor-only API must throw inside the worker");
         assert_eq!(failure.kind(), crate::ImportFailureKind::ImporterRejected);
         assert!(
-            failure
-                .message()
-                .contains("EditorBridgeUnavailableException"),
+            failure.message().contains("EditorBridgeUnavailableException"),
             "{operation}: {failure}"
         );
         assert!(
-            failure
-                .message()
-                .contains("editor bridge has not been installed"),
+            failure.message().contains("editor bridge has not been installed"),
             "{operation}: {failure}"
         );
         assert!(pipeline.manifest().get(&project.source_key()).is_none());
@@ -100,9 +94,7 @@ fn importer_version_change_reimports() {
     let project = Project::new();
 
     let mut pipeline = project.pipeline(&first);
-    let imported = pipeline
-        .import_file(&project.source)
-        .expect("import with version 1");
+    let imported = pipeline.import_file(&project.source).expect("import with version 1");
     pipeline.save_state().expect("commit the version 1 import");
     pipeline.shutdown().expect("stop the version 1 worker");
     drop(pipeline);
@@ -110,15 +102,11 @@ fn importer_version_change_reimports() {
     let mut pipeline = project.pipeline(&second);
     pipeline.load_state().expect("load the version 1 import");
     assert_eq!(
-        pipeline
-            .stale_assets()
-            .expect("check the import for staleness"),
+        pipeline.stale_assets().expect("check the import for staleness"),
         vec![imported.asset_id],
         "a new importer version must make its assets stale"
     );
-    let reimported = pipeline
-        .import_file(&project.source)
-        .expect("reimport with version 2");
+    let reimported = pipeline.import_file(&project.source).expect("reimport with version 2");
 
     assert_eq!(reimported.asset_id, imported.asset_id);
     assert!(reimported.executed, "the reimport must run the importer");
@@ -127,10 +115,7 @@ fn importer_version_change_reimports() {
         .get(&project.source_key())
         .expect("the reimport is recorded");
     assert_eq!(record.action.importer().algorithm_version(), "2");
-    assert_eq!(
-        read_output(&pipeline, reimported.asset_id),
-        "rows=2 version=2"
-    );
+    assert_eq!(read_output(&pipeline, reimported.asset_id), "rows=2 version=2");
     assert!(
         pipeline
             .stale_assets()
@@ -152,10 +137,7 @@ struct Project {
 impl Project {
     fn new() -> Self {
         let root = tempfile::tempdir().expect("create the project directory");
-        let path = root
-            .path()
-            .canonicalize()
-            .expect("canonical project directory");
+        let path = root.path().canonicalize().expect("canonical project directory");
         let assets = path.join("assets");
         fs::create_dir_all(&assets).expect("create the asset directory");
         let source = assets.join("table.csv");
@@ -265,8 +247,7 @@ fn managed_editor_dir() -> PathBuf {
                 dir.join(file).display()
             );
         }
-        dir.canonicalize()
-            .expect("canonical managed editor directory")
+        dir.canonicalize().expect("canonical managed editor directory")
     })
     .clone()
 }
@@ -324,9 +305,8 @@ fn source_generator_dll() -> PathBuf {
             &workspace,
             &[],
         );
-        let dll = workspace.join(
-            "target/dotnet/bin/Acacia.SourceGenerator/Debug/netstandard2.0/Acacia.SourceGenerator.dll",
-        );
+        let dll =
+            workspace.join("target/dotnet/bin/Acacia.SourceGenerator/Debug/netstandard2.0/Acacia.SourceGenerator.dll");
         assert!(
             dll.is_file(),
             "the source generator build must produce {}",

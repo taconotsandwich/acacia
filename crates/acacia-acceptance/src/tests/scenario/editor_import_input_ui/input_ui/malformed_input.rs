@@ -13,11 +13,7 @@ const HELPER_TEST: &str = "scenario::tests::editor_import_input_ui::input_ui::ma
                            malformed_custom_input_subprocess_helper";
 #[test]
 fn malformed_custom_input_is_reported_and_skipped() {
-    require_contained_helper_passes(
-        HELPER_TEST,
-        HELPER_ENV,
-        "malformed custom input reported and skipped",
-    );
+    require_contained_helper_passes(HELPER_TEST, HELPER_ENV, "malformed custom input reported and skipped");
 }
 
 #[test]
@@ -28,8 +24,7 @@ fn malformed_custom_input_subprocess_helper() {
 }
 
 fn assert_malformed_event_is_reported_and_skipped() {
-    let config =
-        InputConfig::from_asset_toml(CUSTOM_CONFIG).expect("reviewed custom map must parse");
+    let config = InputConfig::from_asset_toml(CUSTOM_CONFIG).expect("reviewed custom map must parse");
     let mut input = InputResource::new();
     let prepared = input
         .prepare_asset_maps("reviewed", &config)

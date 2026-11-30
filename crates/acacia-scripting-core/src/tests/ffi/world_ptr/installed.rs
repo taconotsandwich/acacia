@@ -11,13 +11,8 @@ fn session_world(session: &mut Session) -> &mut World {
 }
 
 fn install_session() -> InstalledWorld<Session> {
-    InstalledWorld::install(
-        Box::new(Session {
-            world: World::new(),
-        }),
-        session_world,
-    )
-    .unwrap_or_else(|_| panic!("no world is bound"))
+    InstalledWorld::install(Box::new(Session { world: World::new() }), session_world)
+        .unwrap_or_else(|_| panic!("no world is bound"))
 }
 
 #[test]
@@ -31,10 +26,7 @@ fn installed_world_stays_bound_between_host_calls() {
 
     assert!(installed.try_uninstall());
     assert!(with_world(|_| ()).is_none());
-    assert_eq!(
-        installed.owner().map(|session| session.world.alive_count()),
-        Some(1)
-    );
+    assert_eq!(installed.owner().map(|session| session.world.alive_count()), Some(1));
 }
 
 #[test]
@@ -43,15 +35,7 @@ fn installed_world_blocks_other_bindings() {
     let mut other = World::new();
 
     assert!(enter_world(&mut other, |_| ()).is_none());
-    assert!(
-        InstalledWorld::install(
-            Box::new(Session {
-                world: World::new()
-            }),
-            session_world
-        )
-        .is_err()
-    );
+    assert!(InstalledWorld::install(Box::new(Session { world: World::new() }), session_world).is_err());
     assert!(installed.owner().is_none());
     assert!(installed.try_uninstall());
 }
@@ -68,9 +52,7 @@ fn installed_world_refuses_uninstall_and_host_lends_while_borrowed() {
     let during_lend = installed.with_owner(|session| {
         (
             with_world(|_| ()).is_none(),
-            cross_world(&mut session.world, || {
-                with_world_mut(|world| world.spawn()).is_some()
-            }),
+            cross_world(&mut session.world, || with_world_mut(|world| world.spawn()).is_some()),
         )
     });
 

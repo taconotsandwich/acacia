@@ -81,11 +81,7 @@ impl RenderFeature for DeferredLightingFeature {
 
             b.write_color("hdr", hdr_format);
             if split {
-                b.write_color_with_clear(
-                    "sss_irradiance",
-                    hdr_format,
-                    acacia_gpu::Color::TRANSPARENT,
-                );
+                b.write_color_with_clear("sss_irradiance", hdr_format, acacia_gpu::Color::TRANSPARENT);
             }
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<DeferredLightingPipelineRes>() else {
@@ -120,8 +116,7 @@ impl RenderFeature for DeferredLightingFeature {
                 pass.set_bind_group(2, &gbuffer_bg, &[]);
                 pass.draw(0..3, 0..1);
                 if let Some(attempt) = &ssr_attempt {
-                    attempt
-                        .producer_encoded(acacia_post::ssr_temporal::SsrProducer::DeferredLighting);
+                    attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::DeferredLighting);
                 }
             });
         });

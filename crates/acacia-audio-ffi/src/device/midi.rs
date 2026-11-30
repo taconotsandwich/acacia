@@ -101,26 +101,17 @@ fn handles() -> &'static Mutex<BTreeMap<u64, Entry>> {
     HANDLES.get_or_init(Mutex::default)
 }
 pub(crate) fn insert(entry: Entry) -> Result<u64, StatusCode> {
-    let mut handles = handles()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut handles = handles().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if handles.len() >= 4096 {
-        return Err(value::invalid(
-            "release unused MIDI handles before creating more",
-        ));
+        return Err(value::invalid("release unused MIDI handles before creating more"));
     }
     let id = alloc_handle();
     handles.insert(id, entry);
     Ok(id)
 }
 
-fn change<T>(
-    id: u64,
-    f: impl FnOnce(&mut Entry) -> Result<T, StatusCode>,
-) -> Result<T, StatusCode> {
-    let mut handles = handles()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+fn change<T>(id: u64, f: impl FnOnce(&mut Entry) -> Result<T, StatusCode>) -> Result<T, StatusCode> {
+    let mut handles = handles().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     f(handles
         .get_mut(&id)
         .ok_or_else(|| value::invalid("unknown or released MIDI handle"))?)
@@ -140,16 +131,11 @@ fn message_bytes(data: Result<&[u8], ArgError>) -> Result<&[u8], StatusCode> {
 /// `data` must hold `length` readable bytes, or be null for zero length.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_midi_message_validate(
-    data: *const u8,
-    length: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_midi_message_validate(data: *const u8, length: i32) -> StatusCode {
     // SAFETY: the caller promises `data` holds `length` readable bytes.
     let data = unsafe { abi::slice(data, length) };
     message_bytes(data)
-        .and_then(|bytes| {
-            acacia_audio_midi::message::validate(bytes).map_err(status_from_audio_error)
-        })
+        .and_then(|bytes| acacia_audio_midi::message::validate(bytes).map_err(status_from_audio_error))
         .map_or_else(|status| status, |_| StatusCode::Ok)
 }
 

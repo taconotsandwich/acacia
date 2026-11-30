@@ -7,11 +7,7 @@ pub(crate) fn check(build: impl Fn(&Path) -> Command) {
         let engine = temp.path().join("engine");
         std::fs::create_dir(&engine).unwrap();
         if case != "missing" {
-            std::fs::write(
-                engine.join("rust-toolchain.toml"),
-                "[toolchain]\nchannel = '1.99.0'\n",
-            )
-            .unwrap();
+            std::fs::write(engine.join("rust-toolchain.toml"), "[toolchain]\nchannel = '1.99.0'\n").unwrap();
         }
         let command = build(&engine);
         let explicit = command
@@ -30,10 +26,7 @@ pub(crate) fn check(build: impl Fn(&Path) -> Command) {
         };
         assert_eq!(effective.as_deref(), expected.map(OsStr::new), "{case}");
         if case == "missing" {
-            assert!(
-                explicit.is_none(),
-                "missing file must leave the command unchanged"
-            );
+            assert!(explicit.is_none(), "missing file must leave the command unchanged");
         }
         return;
     }
@@ -61,9 +54,7 @@ pub(crate) fn check(build: impl Fn(&Path) -> Command) {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
-pub(crate) fn plugin(
-    root: &std::path::Path,
-) -> acacia_project::native_plugins::ResolvedNativePlugin {
+pub(crate) fn plugin(root: &std::path::Path) -> acacia_project::native_plugins::ResolvedNativePlugin {
     acacia_project::native_plugins::ResolvedNativePlugin {
         key: "game".into(),
         package_name: "game".into(),
@@ -78,13 +69,13 @@ pub(crate) fn plugin(
 
 pub(crate) fn context(root: &Path) -> crate::BuildContext {
     let project = root.parent().unwrap();
-    std::fs::write(project.join("acacia.toml"), "[project]\nname = 'toolchain-test'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n").unwrap();
-    let ctx = crate::BuildContext::new(
-        project,
-        crate::BuildProfile::Dev,
-        crate::TargetPlatform::detect_host(),
+    std::fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = 'toolchain-test'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
+    let ctx =
+        crate::BuildContext::new(project, crate::BuildProfile::Dev, crate::TargetPlatform::detect_host()).unwrap();
     std::fs::create_dir_all(ctx.build_dir.join("data")).unwrap();
     std::fs::write(
         ctx.build_dir.join("data/catalog.bin"),

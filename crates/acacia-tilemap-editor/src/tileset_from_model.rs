@@ -10,14 +10,10 @@ use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::EditorHostValue;
 use acacia_node::{NodeComponentRegistry, NodeError};
 use acacia_tilemap::tilemap3d::{
-    StoredTileCollisionKind3D, StoredTileDef3D, StoredTilePart3D, StoredTileset3D,
-    TileNavigationSource, Tileset3D,
+    StoredTileCollisionKind3D, StoredTileDef3D, StoredTilePart3D, StoredTileset3D, TileNavigationSource, Tileset3D,
 };
 
-pub(crate) fn from_selected_model(
-    session: &EditorSession,
-    collision: &str,
-) -> Result<EditorHostValue, String> {
+pub(crate) fn from_selected_model(session: &EditorSession, collision: &str) -> Result<EditorHostValue, String> {
     let collision = match collision {
         "box" => StoredTileCollisionKind3D::Box,
         "mesh" => StoredTileCollisionKind3D::Mesh,
@@ -37,12 +33,7 @@ pub(crate) fn from_selected_model(
         .iter()
         .find(|asset| asset.id == selected)
         .filter(|asset| !asset.path.contains('#'))
-        .filter(|asset| {
-            matches!(
-                asset.kind.as_str(),
-                "acacia.mesh.mesh" | "acacia.asset.model"
-            )
-        })
+        .filter(|asset| matches!(asset.kind.as_str(), "acacia.mesh.mesh" | "acacia.asset.model"))
         .map(|asset| format!("{}#node.acacia", asset.path))
         .filter(|sibling| snapshot.assets.iter().any(|other| &other.path == sibling))
         .ok_or("Select an imported model with a node output")?;
@@ -67,12 +58,8 @@ pub(crate) fn from_selected_model(
             .resolve(&instance_path)
             .map_err(|error| NodeError::Io(error).to_string())?
         {
-            ResolvedNodeInstanceSource::AuthoredToml(source) => {
-                acacia_node::parse_node_file(&source)
-            }
-            ResolvedNodeInstanceSource::ImportedPacked(bytes) => {
-                acacia_node::binary::read_binary(&bytes)
-            }
+            ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source),
+            ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read_binary(&bytes),
         }
         .map_err(|error| error.to_string())?;
         acacia_editor_host::world_view::canonicalize::canonicalize_project_node_file(
@@ -92,8 +79,8 @@ pub(crate) fn from_selected_model(
         let Some(&entity) = loaded.source_entities.get(&node.id) else {
             return Err(format!("Model node '{}' was not loaded", node.name));
         };
-        let Some(mesh) = read_mesh(&app.world, entity)
-            .map_err(|lack| format!("Model mesh node '{}' {lack}", node.name))?
+        let Some(mesh) =
+            read_mesh(&app.world, entity).map_err(|lack| format!("Model mesh node '{}' {lack}", node.name))?
         else {
             continue;
         };
@@ -138,10 +125,6 @@ pub(crate) fn from_selected_model(
         .unique_asset_path(&format!("{folder}/{stem}-tileset3d.acaciadata"))
         .map_err(|error| error.to_string())?;
     Ok(EditorHostValue::Object(
-        [
-            ("path".into(), path.into()),
-            ("source".into(), source.into()),
-        ]
-        .into(),
+        [("path".into(), path.into()), ("source".into(), source.into())].into(),
     ))
 }

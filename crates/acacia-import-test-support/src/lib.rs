@@ -5,9 +5,8 @@ pub mod requests;
 use std::path::Path;
 
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency,
-    ImportExecuteRequest, ImportPrimaryInput, ImportSourceInput, Importer, ImporterActionIdentity,
-    ImporterImplementation, hash_file,
+    AssetKey, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency, ImportExecuteRequest,
+    ImportPrimaryInput, ImportSourceInput, Importer, ImporterActionIdentity, ImporterImplementation, hash_file,
 };
 
 pub fn test_execute_request(
@@ -21,10 +20,7 @@ pub fn test_execute_request(
         .source_inputs()
         .iter()
         .map(|path| {
-            assert!(
-                path.is_absolute(),
-                "test source input must be an absolute path"
-            );
+            assert!(path.is_absolute(), "test source input must be an absolute path");
             let relative = path.strip_prefix(asset_root).unwrap_or_else(|_| {
                 panic!(
                     "test source input `{}` must be inside asset root `{}`",
@@ -32,13 +28,8 @@ pub fn test_execute_request(
                     asset_root.display()
                 )
             });
-            let key = AssetKey::project(
-                Path::new("assets")
-                    .join(relative)
-                    .to_string_lossy()
-                    .replace('\\', "/"),
-            )
-            .unwrap();
+            let key =
+                AssetKey::project(Path::new("assets").join(relative).to_string_lossy().replace('\\', "/")).unwrap();
             ImportSourceInput::new(
                 key,
                 path.exists().then(|| hash_file(path).unwrap()),
@@ -54,9 +45,7 @@ pub fn test_execute_request(
             let references = analysis
                 .resolved_asset_references()
                 .iter()
-                .filter_map(|(reference, resolved)| {
-                    (resolved == asset_id).then_some(reference.clone())
-                })
+                .filter_map(|(reference, resolved)| (resolved == asset_id).then_some(reference.clone()))
                 .collect();
             ImportAssetDependency::new(*asset_id, None, references).unwrap()
         })

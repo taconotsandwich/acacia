@@ -14,12 +14,9 @@ pub mod types;
 pub mod voice;
 
 pub use analyzer::{
-    RecordedAnalyzerBlock, RecordedAnalyzerEvent, RecordedAnalyzerObservation, RecordedClipWrite,
-    RecordedFileWrite,
+    RecordedAnalyzerBlock, RecordedAnalyzerEvent, RecordedAnalyzerObservation, RecordedClipWrite, RecordedFileWrite,
 };
-pub use analyzer_recording::{
-    AnalyzerRecording, AnalyzerRecordingState, AnalyzerReplay, AnalyzerTrace,
-};
+pub use analyzer_recording::{AnalyzerRecording, AnalyzerRecordingState, AnalyzerReplay, AnalyzerTrace};
 pub use decision::{DecisionTrace, RecordedDecision, ReplayFailure};
 pub use document::{AudioCommandCaptureLog, AudioCommandRecord, CaptureDocument};
 pub use json::JsonStorage;
@@ -27,14 +24,13 @@ pub use receipt::{CapturedCommand, CheckpointCapture, CommandRecorder, Receipt, 
 pub use sidechain::RecordedSidechainHistory;
 pub use snapshot::BorrowedSampleBits;
 pub use stream::{
-    CaptureEventHeader, RecordedStream, RecordedStreamEvent, RecordedStreamObservation,
-    RecordedStreamReadStatus, RecordedStreamReplacement, StreamReplay, StreamTrace,
-    StreamingVoiceCursor,
+    CaptureEventHeader, RecordedStream, RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus,
+    RecordedStreamReplacement, StreamReplay, StreamTrace, StreamingVoiceCursor,
 };
 pub use timeline::{AudioRecordedRenderBlock, Timeline};
 pub use types::{
-    AudioCheckpointStatus, AudioCommandApplication, AudioCommandCaptureOptions,
-    AudioCommandCaptureStatus, AudioCommandDisposition,
+    AudioCheckpointStatus, AudioCommandApplication, AudioCommandCaptureOptions, AudioCommandCaptureStatus,
+    AudioCommandDisposition,
 };
 pub use voice::{FadeState, RecordedFade, RecordedGroupGate};
 

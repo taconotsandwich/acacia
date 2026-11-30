@@ -61,10 +61,7 @@ impl fmt::Display for PersistenceError {
             Self::Unavailable => f.write_str("this build reaches no persistence store"),
             Self::NotConfigured => f.write_str("the world holds no persistence store"),
             Self::InvalidSlot { slot, max_slots } => {
-                write!(
-                    f,
-                    "save slot {slot} is outside the store's {max_slots} slots"
-                )
+                write!(f, "save slot {slot} is outside the store's {max_slots} slots")
             }
             Self::Storage(message) => f.write_str(message),
         }
@@ -116,9 +113,7 @@ impl core::error::Error for StoreError {}
 /// `RequireName` guard does.
 fn require_name(value: &str, what: &str) -> Result<(), StoreError> {
     if value.trim().is_empty() {
-        return Err(StoreError::InvalidArgument(format!(
-            "{what} must not be empty."
-        )));
+        return Err(StoreError::InvalidArgument(format!("{what} must not be empty.")));
     }
     Ok(())
 }
@@ -226,12 +221,7 @@ impl PersistenceSeam {
 
     /// Put the save in `slot` into `out`, answering whether there was one.
     /// `Ok(false)` leaves `out` untouched.
-    pub fn read_save(
-        &self,
-        world: &World,
-        slot: u32,
-        out: &mut StoredSave,
-    ) -> Result<bool, PersistenceError> {
+    pub fn read_save(&self, world: &World, slot: u32, out: &mut StoredSave) -> Result<bool, PersistenceError> {
         (self.read_save)(world, slot, out)
     }
 
@@ -246,32 +236,18 @@ impl PersistenceSeam {
     }
 
     /// Replace `out` with every occupied slot.
-    pub fn list_saves(
-        &self,
-        world: &World,
-        out: &mut Vec<SaveSlot>,
-    ) -> Result<(), PersistenceError> {
+    pub fn list_saves(&self, world: &World, out: &mut Vec<SaveSlot>) -> Result<(), PersistenceError> {
         (self.list_saves)(world, out)
     }
 
     /// Write `data` as the options document for `type_id`.
-    pub fn write_options(
-        &self,
-        world: &World,
-        type_id: u64,
-        data: &[u8],
-    ) -> Result<(), PersistenceError> {
+    pub fn write_options(&self, world: &World, type_id: u64, data: &[u8]) -> Result<(), PersistenceError> {
         (self.write_options)(world, type_id, data)
     }
 
     /// Put the options document for `type_id` into `out`, answering whether
     /// there was one. `Ok(false)` leaves `out` untouched.
-    pub fn read_options(
-        &self,
-        world: &World,
-        type_id: u64,
-        out: &mut Vec<u8>,
-    ) -> Result<bool, PersistenceError> {
+    pub fn read_options(&self, world: &World, type_id: u64, out: &mut Vec<u8>) -> Result<bool, PersistenceError> {
         (self.read_options)(world, type_id, out)
     }
 

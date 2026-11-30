@@ -11,10 +11,7 @@ const SEPARATED_TERRAINS: Extra = Extra {
         add_terrain(
             app,
             64,
-            &[
-                (Vec2::ZERO, HEIGHT_RANGE),
-                (SECONDARY_CENTRE, (-100.0, -80.0)),
-            ],
+            &[(Vec2::ZERO, HEIGHT_RANGE), (SECONDARY_CENTRE, (-100.0, -80.0))],
         );
     },
 };
@@ -22,20 +19,10 @@ const SEPARATED_TERRAINS: Extra = Extra {
 fn separated_outputs(gpu: &GpuDevice) -> (App, FrameTarget, TextureHandle, Entity, Entity) {
     let (mut app, target, primary, _) = world_space_app(gpu, 1, glowing_blue(), SEPARATED_TERRAINS);
     show_lod_overlay_only(&mut app);
-    app.world
-        .get_component_mut::<Camera3D>(primary)
-        .unwrap()
-        .priority = 20;
-    let mut camera = app
-        .world
-        .get_component::<Camera3D>(primary)
-        .unwrap()
-        .clone();
+    app.world.get_component_mut::<Camera3D>(primary).unwrap().priority = 20;
+    let mut camera = app.world.get_component::<Camera3D>(primary).unwrap().clone();
     camera.priority = 0;
-    let mut transform = *app
-        .world
-        .get_component::<GlobalTransform3D>(primary)
-        .unwrap();
+    let mut transform = *app.world.get_component::<GlobalTransform3D>(primary).unwrap();
     transform.position.x += SECONDARY_CENTRE.x;
     let mut render_textures = RenderTextureRegistry::new();
     let render_texture = render_textures
@@ -47,11 +34,7 @@ fn separated_outputs(gpu: &GpuDevice) -> (App, FrameTarget, TextureHandle, Entit
             app.world.resource_mut::<TextureStore>(),
         )
         .expect("secondary terrain target");
-    let texture = render_textures
-        .get(render_texture)
-        .unwrap()
-        .color_texture
-        .unwrap();
+    let texture = render_textures.get(render_texture).unwrap().color_texture.unwrap();
     app.world.insert_resource(render_textures);
     camera.target_texture = render_texture.to_bits();
     let secondary = app.world.spawn();
@@ -77,10 +60,7 @@ fn assert_visible_terrain(image: &[u8]) {
         .iter()
         .enumerate()
         .filter(|(_, pixel)| {
-            pixel[0].abs_diff(249) <= 2
-                && pixel[1].abs_diff(149) <= 2
-                && pixel[2].abs_diff(149) <= 2
-                && pixel[3] == 255
+            pixel[0].abs_diff(249) <= 2 && pixel[1].abs_diff(149) <= 2 && pixel[2].abs_diff(149) <= 2 && pixel[3] == 255
         })
         .map(|(index, _)| index)
         .collect();
@@ -121,14 +101,8 @@ fn terrain_outputs_match_independent_views_in_both_orders_and_after_secondary_mo
     );
 
     app.world.set_component_enabled::<Camera3D>(primary, true);
-    app.world
-        .get_component_mut::<Camera3D>(primary)
-        .unwrap()
-        .priority = -20;
-    app.world
-        .get_component_mut::<Camera3D>(secondary)
-        .unwrap()
-        .priority = 20;
+    app.world.get_component_mut::<Camera3D>(primary).unwrap().priority = -20;
+    app.world.get_component_mut::<Camera3D>(secondary).unwrap().priority = 20;
     let reversed_primary = render(&mut app, &target, &gpu);
     let reversed_secondary = texture_pixels(&app, &gpu, texture);
     assert_eq!(

@@ -137,10 +137,7 @@ fn spawn_scripted(world: &mut World, name: &str) -> Entity {
 }
 
 fn attach_all(world: &mut World, registry: &NativeScriptRegistry, expected: usize) {
-    assert_eq!(
-        attach_pending_native_scripts(world, registry).attached,
-        expected
-    );
+    assert_eq!(attach_pending_native_scripts(world, registry).attached, expected);
 }
 
 fn busy_wait(duration: Duration) {

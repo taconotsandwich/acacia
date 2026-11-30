@@ -96,9 +96,7 @@ pub(super) fn audition(flow: &mut Flow) {
     });
     flow.editor.click("audition-loop");
     flow.editor.settle("the sound looping", |editor| {
-        editor
-            .shown("audition-position")
-            .contains("looping 0.250 to 0.750 s")
+        editor.shown("audition-position").contains("looping 0.250 to 0.750 s")
     });
     let (status, counters) = preview(flow);
     assert_eq!(status.transport, Transport::Playing, "{status:?}");

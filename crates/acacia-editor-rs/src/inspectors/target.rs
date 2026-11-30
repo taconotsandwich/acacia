@@ -24,10 +24,7 @@ impl InspectorTarget {
         if !values.is_object() {
             return Err("Component values must be an object".into());
         }
-        Ok(Self {
-            values,
-            edits: vec![],
-        })
+        Ok(Self { values, edits: vec![] })
     }
     pub fn path(&self, field: &str) -> Result<String, String> {
         segments(field)?;
@@ -45,14 +42,8 @@ impl InspectorTarget {
         let text = match &value {
             Value::String(text) => text.clone(),
             Value::Bool(_) | Value::Number(_) => value.to_string(),
-            Value::Array(values)
-                if (2..=4).contains(&values.len()) && values.iter().all(Value::is_number) =>
-            {
-                values
-                    .iter()
-                    .map(Value::to_string)
-                    .collect::<Vec<_>>()
-                    .join(",")
+            Value::Array(values) if (2..=4).contains(&values.len()) && values.iter().all(Value::is_number) => {
+                values.iter().map(Value::to_string).collect::<Vec<_>>().join(",")
             }
             _ => return Err("Inspector targets set scalar, enum and vector values".into()),
         };

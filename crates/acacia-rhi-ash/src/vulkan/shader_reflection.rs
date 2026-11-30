@@ -1,6 +1,4 @@
-use acacia_rhi::{
-    BufferBindingType, ShaderAbiEntry, StorageTextureAccess, TextureFormat, TextureViewDimension,
-};
+use acacia_rhi::{BufferBindingType, ShaderAbiEntry, StorageTextureAccess, TextureFormat, TextureViewDimension};
 
 use crate::VulkanEntryPointExtension;
 

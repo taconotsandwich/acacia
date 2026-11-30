@@ -83,31 +83,17 @@ pub(super) fn make_static_body() -> Rigidbody2D {
     }
 }
 
-pub(super) fn spawn_tilemap(
-    world: &mut World,
-    tiles: Vec<TileCell>,
-    size: UVec2,
-    tileset: Handle<Tileset>,
-) -> Entity {
+pub(super) fn spawn_tilemap(world: &mut World, tiles: Vec<TileCell>, size: UVec2, tileset: Handle<Tileset>) -> Entity {
     spawn_tilemap_in(world, tilemap_at_origin(size, tiles, tileset))
 }
 
 /// Tilemap over `size` cells from cell `(0, 0)`.
-pub(super) fn tilemap_at_origin(
-    size: UVec2,
-    tiles: Vec<TileCell>,
-    tileset: Handle<Tileset>,
-) -> Tilemap2D {
+pub(super) fn tilemap_at_origin(size: UVec2, tiles: Vec<TileCell>, tileset: Handle<Tileset>) -> Tilemap2D {
     tilemap_in(RectInt::new(IVec2::ZERO, size.as_ivec2()), tiles, tileset)
 }
 
-pub(super) fn tilemap_in(
-    bounds: RectInt,
-    tiles: Vec<TileCell>,
-    tileset: Handle<Tileset>,
-) -> Tilemap2D {
-    Tilemap2D::with_tiles(tileset, Handle::new(AssetId::new()), bounds, 0, 0, tiles)
-        .expect("one cell per bounds cell")
+pub(super) fn tilemap_in(bounds: RectInt, tiles: Vec<TileCell>, tileset: Handle<Tileset>) -> Tilemap2D {
+    Tilemap2D::with_tiles(tileset, Handle::new(AssetId::new()), bounds, 0, 0, tiles).expect("one cell per bounds cell")
 }
 
 pub(super) fn spawn_tilemap_in(world: &mut World, tilemap: Tilemap2D) -> Entity {
@@ -120,10 +106,6 @@ pub(super) fn collider_children(world: &World, parent: Entity) -> Vec<Entity> {
     world
         .collect_descendants(parent)
         .into_iter()
-        .filter(|child| {
-            world
-                .get_component::<TilemapColliderChild>(*child)
-                .is_some()
-        })
+        .filter(|child| world.get_component::<TilemapColliderChild>(*child).is_some())
         .collect()
 }

@@ -8,10 +8,7 @@ fn network_owner_component_name() {
 
 #[test]
 fn network_authority_scope_default_is_independent() {
-    assert_eq!(
-        NetworkAuthorityScope::default(),
-        NetworkAuthorityScope::Independent
-    );
+    assert_eq!(NetworkAuthorityScope::default(), NetworkAuthorityScope::Independent);
 }
 
 #[test]

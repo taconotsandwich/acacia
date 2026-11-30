@@ -34,10 +34,7 @@ fn motion_at(image: &[u8], scale: f32, point: Vec2, expected: Option<Vec2>) {
     if let Some(expected) = expected {
         let got = Vec2::new(f32::from(pixel[0]), f32::from(pixel[1])) / 255.0;
         let want = Vec2::splat(0.5) + expected * scale / 16.0;
-        assert!(
-            got.distance(want) < 0.012,
-            "water motion {got:?}, expected {want:?}"
-        );
+        assert!(got.distance(want) < 0.012, "water motion {got:?}, expected {want:?}");
     }
 }
 
@@ -60,9 +57,7 @@ fn box_at(app: &mut App, position: Vec3, size: Vec3, color: [f32; 4]) -> Entity 
         },
         Vec2::ZERO,
     );
-    *app.world
-        .get_component_mut::<GlobalTransform3D>(entity)
-        .unwrap() = GlobalTransform3D {
+    *app.world.get_component_mut::<GlobalTransform3D>(entity).unwrap() = GlobalTransform3D {
         position,
         scale: size,
         ..Default::default()
@@ -111,20 +106,13 @@ impl Scene {
             samples,
         );
         app.add_plugin(WaterPlugin);
-        app.add_exclusive_system_to_set(
-            Phase::PreRender,
-            "PropagateTransforms",
-            World::propagate_transforms_3d,
-        );
-        app.world
-            .register_component::<LocalTransform3D>("LocalTransform3D");
+        app.add_exclusive_system_to_set(Phase::PreRender, "PropagateTransforms", World::propagate_transforms_3d);
+        app.world.register_component::<LocalTransform3D>("LocalTransform3D");
         app.world
             .resource_mut::<acacia_render::RenderTargetSettings>()
             .render_scale = scale;
         look_orthographically(&mut app, camera);
-        *app.world
-            .get_component_mut::<GlobalTransform3D>(camera)
-            .unwrap() = GlobalTransform3D {
+        *app.world.get_component_mut::<GlobalTransform3D>(camera).unwrap() = GlobalTransform3D {
             position: Vec3::new(0.0, 40.0, 0.0),
             rotation: Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
             ..Default::default()
@@ -133,15 +121,10 @@ impl Scene {
         let mut other_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
         other_camera.priority += 1;
         app.world.add_component(other, other_camera);
-        let pose = *app
-            .world
-            .get_component::<GlobalTransform3D>(camera)
-            .unwrap();
+        let pose = *app.world.get_component::<GlobalTransform3D>(camera).unwrap();
         app.world.add_component(other, pose);
         install_probe(&mut app, gpu);
-        app.world
-            .resource_mut::<RenderPipeline>()
-            .add_feature(Box::new(Jitter));
+        app.world.resource_mut::<RenderPipeline>().add_feature(Box::new(Jitter));
         let other_probe = acacia_shader_test_support::texture(
             gpu,
             app.world.resource_mut::<TextureStore>(),
@@ -151,8 +134,7 @@ impl Scene {
             .resource_mut::<MotionProbe>()
             .outputs
             .insert(other, other_probe);
-        app.world
-            .register_component::<DirectionalLight3D>("DirectionalLight3D");
+        app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         let sun = app.world.spawn();
         app.world.add_component(sun, DirectionalLight3D::default());
         app.world.add_component(
@@ -222,12 +204,10 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
         // RH view right = forward cross up: -Y cross -Z = +X.
         // Keep this analytic fixture's world X movement increasing pixel X.
         app.world
-            .query_each_mut::<(&Camera3D, &mut GlobalTransform3D), acacia_ecs::Active, ()>(
-                |(_, pose)| {
-                    pose.rotation = Quat::from_rotation_y(std::f32::consts::PI)
-                        * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
-                },
-            );
+            .query_each_mut::<(&Camera3D, &mut GlobalTransform3D), acacia_ecs::Active, ()>(|(_, pose)| {
+                pose.rotation =
+                    Quat::from_rotation_y(std::f32::consts::PI) * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
+            });
         let depth_witness = spawn_cube(
             &mut app,
             UnlitMaterial {
@@ -237,9 +217,7 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
             },
             Vec2::ZERO,
         );
-        *app.world
-            .get_component_mut::<GlobalTransform3D>(depth_witness)
-            .unwrap() = GlobalTransform3D {
+        *app.world.get_component_mut::<GlobalTransform3D>(depth_witness).unwrap() = GlobalTransform3D {
             position: Vec3::new(0.0, -2.0, 0.0),
             scale: Vec3::new(8.0, 0.5, 8.0),
             ..Default::default()
@@ -248,8 +226,7 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
         app.world.set_active(water, false);
         let (uncovered, _) = render_probed(&mut app, &target, &gpu);
         assert!(
-            uncovered[centre + 1] > uncovered[centre]
-                && uncovered[centre + 1] > uncovered[centre + 2],
+            uncovered[centre + 1] > uncovered[centre] && uncovered[centre + 1] > uncovered[centre + 2],
             "the transparent post-water depth witness must actually draw"
         );
         app.world.set_active(water, true);
@@ -290,12 +267,7 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
         let second = other_motion(&app, &gpu, other_probe);
         motion_at(&moved, scale, Vec2::splat(32.0), Some(Vec2::new(4.0, 0.0)));
         motion_at(&second, scale, Vec2::splat(32.0), Some(Vec2::ZERO));
-        motion_at(
-            &moved,
-            scale,
-            Vec2::new(12.0, 32.0),
-            Some(Vec2::new(2.0, 0.0)),
-        );
+        motion_at(&moved, scale, Vec2::new(12.0, 32.0), Some(Vec2::new(2.0, 0.0)));
         let (_, stopped) = render_probed(&mut app, &target, &gpu);
         motion_at(&stopped, scale, Vec2::splat(32.0), Some(Vec2::ZERO));
 
@@ -312,12 +284,7 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
             .position
             .x += 1.0;
         let (_, after_jump) = render_probed(&mut app, &target, &gpu);
-        motion_at(
-            &after_jump,
-            scale,
-            Vec2::splat(32.0),
-            Some(Vec2::new(1.0, 0.0)),
-        );
+        motion_at(&after_jump, scale, Vec2::splat(32.0), Some(Vec2::new(1.0, 0.0)));
 
         app.world.set_active(other, false);
         app.world
@@ -334,12 +301,7 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
             .x += 2.0;
         let (_, continuous) = render_probed(&mut app, &target, &gpu);
         let returned = other_motion(&app, &gpu, other_probe);
-        motion_at(
-            &continuous,
-            scale,
-            Vec2::splat(32.0),
-            Some(Vec2::new(2.0, 0.0)),
-        );
+        motion_at(&continuous, scale, Vec2::splat(32.0), Some(Vec2::new(2.0, 0.0)));
         motion_at(&returned, scale, Vec2::splat(32.0), Some(Vec2::ZERO));
     }
 }
@@ -358,15 +320,10 @@ fn wave_motion(image: &[u8], other: &[u8], scale: f32, moving: bool) {
             }
             covered += 1;
             assert!(
-                first[..2]
-                    .iter()
-                    .zip(&second[..2])
-                    .all(|(a, b)| a.abs_diff(*b) <= 1),
+                first[..2].iter().zip(&second[..2]).all(|(a, b)| a.abs_diff(*b) <= 1),
                 "two outputs of the same view must use the same physical previous field"
             );
-            let pixels = (Vec2::new(f32::from(first[0]), f32::from(first[1])) / 255.0
-                - Vec2::splat(0.5))
-                * 16.0;
+            let pixels = (Vec2::new(f32::from(first[0]), f32::from(first[1])) / 255.0 - Vec2::splat(0.5)) * 16.0;
             displaced += usize::from(pixels.length() > 0.15 * scale);
             if !moving {
                 assert!(
@@ -411,12 +368,7 @@ fn moving_waves_keep_one_previous_field_for_all_outputs() {
         let second = other_motion(&app, &gpu, other_probe);
         wave_motion(&moved, &second, scale, true);
         let (_, stopped) = render_probed(&mut app, &target, &gpu);
-        wave_motion(
-            &stopped,
-            &other_motion(&app, &gpu, other_probe),
-            scale,
-            false,
-        );
+        wave_motion(&stopped, &other_motion(&app, &gpu, other_probe), scale, false);
 
         app.world.set_active(other, false);
         app.world.resource_mut::<WaveClock>().0 = 6.5;
@@ -428,16 +380,8 @@ fn moving_waves_keep_one_previous_field_for_all_outputs() {
         wave_motion(&continuous, &continuous, scale, true);
         wave_motion(&returned, &returned, scale, false);
 
-        app.world
-            .get_component_mut::<WaterSurface>(water)
-            .unwrap()
-            .seed += 1;
+        app.world.get_component_mut::<WaterSurface>(water).unwrap().seed += 1;
         let (_, rebuilt) = render_probed(&mut app, &target, &gpu);
-        wave_motion(
-            &rebuilt,
-            &other_motion(&app, &gpu, other_probe),
-            scale,
-            false,
-        );
+        wave_motion(&rebuilt, &other_motion(&app, &gpu, other_probe), scale, false);
     }
 }

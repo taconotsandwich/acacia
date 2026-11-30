@@ -6,18 +6,16 @@ use std::time::{Duration, Instant};
 use acacia_app::App;
 use acacia_ecs::Phase;
 use acacia_http::{
-    HTTP_REQUEST_FRAME_MAGIC, HTTP_REQUEST_FRAME_V1, HTTP_RESPONSE_HEADER_FRAME_MAGIC,
-    HTTP_RESPONSE_HEADER_FRAME_V1, HttpLimits, HttpPlugin, HttpServer, HttpServerConfig,
-    StatusCode,
+    HTTP_REQUEST_FRAME_MAGIC, HTTP_REQUEST_FRAME_V1, HTTP_RESPONSE_HEADER_FRAME_MAGIC, HTTP_RESPONSE_HEADER_FRAME_V1,
+    HttpLimits, HttpPlugin, HttpServer, HttpServerConfig, StatusCode,
 };
 use acacia_http_ffi::{
-    ACACIA_HTTP_ABI_V1, FfiHttpLimits, FfiHttpRequestAborted, FfiHttpRequestProbe,
-    FfiHttpServerConfig, FfiHttpStartInfo, acacia_http_abi_v1, acacia_http_server_aborted_drain,
-    acacia_http_server_begin_stop, acacia_http_server_bound_address,
-    acacia_http_server_clear_routes, acacia_http_server_complete,
-    acacia_http_server_register_pump_callback, acacia_http_server_register_route,
-    acacia_http_server_request_copy, acacia_http_server_request_probe, acacia_http_server_start,
-    acacia_http_server_stats, acacia_http_server_status, acacia_http_server_stop, http_status,
+    ACACIA_HTTP_ABI_V1, FfiHttpLimits, FfiHttpRequestAborted, FfiHttpRequestProbe, FfiHttpServerConfig,
+    FfiHttpStartInfo, acacia_http_abi_v1, acacia_http_server_aborted_drain, acacia_http_server_begin_stop,
+    acacia_http_server_bound_address, acacia_http_server_clear_routes, acacia_http_server_complete,
+    acacia_http_server_register_pump_callback, acacia_http_server_register_route, acacia_http_server_request_copy,
+    acacia_http_server_request_probe, acacia_http_server_start, acacia_http_server_stats, acacia_http_server_status,
+    acacia_http_server_stop, http_status,
 };
 use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -48,9 +46,7 @@ fn start(config: &FfiHttpServerConfig) -> FfiHttpStartInfo {
     let bind = b"127.0.0.1:0";
     written(|out_info| {
         // SAFETY: `bind` is `bind.len()` readable bytes.
-        unsafe {
-            acacia_http_server_start(bind.as_ptr(), bind.len() as i32, Some(config), out_info)
-        }
+        unsafe { acacia_http_server_start(bind.as_ptr(), bind.len() as i32, Some(config), out_info) }
     })
     .expect("the server starts")
 }
@@ -122,10 +118,7 @@ extern "C" fn no_scope_pump() -> u32 {
 extern "C" fn destroy_pump() -> u32 {
     let target = FfiEntity(DESTROY_TARGET.load(Ordering::SeqCst));
     assert_eq!(acacia_node_destroy(target), ScriptStatusCode::Ok);
-    DESTROY_TARGET_ALIVE_DURING_PUMP.store(
-        acacia_node_is_node(target) == FfiBool::TRUE,
-        Ordering::SeqCst,
-    );
+    DESTROY_TARGET_ALIVE_DURING_PUMP.store(acacia_node_is_node(target) == FfiBool::TRUE, Ordering::SeqCst);
     DESTROY_PUMPS.fetch_add(1, Ordering::SeqCst);
     0
 }
@@ -169,10 +162,7 @@ fn registered_pump_runs_in_early_update_and_surfaces_fatal_status() {
     });
 
     enter_world(&mut app.world, |_| {
-        assert_eq!(
-            acacia_http_server_register_pump_callback(Some(successful_pump)),
-            0
-        );
+        assert_eq!(acacia_http_server_register_pump_callback(Some(successful_pump)), 0);
     })
     .expect("no world is bound");
     app.update();
@@ -180,27 +170,26 @@ fn registered_pump_runs_in_early_update_and_surfaces_fatal_status() {
     assert!(acacia_scripting_core::ffi::world_ptr::with_world(|_| ()).is_none());
 
     enter_world(&mut app.world, |_| {
-        assert_eq!(
-            acacia_http_server_register_pump_callback(Some(error_pump)),
-            0
-        );
+        assert_eq!(acacia_http_server_register_pump_callback(Some(error_pump)), 0);
     })
     .expect("no world is bound");
     let fatal = app
         .update_guarded()
         .expect_err("a nonzero managed HTTP status must terminate the tick");
     assert!(
-        fatal
-            .message
-            .contains("HTTP managed pump returned fatal status 77"),
+        fatal.message.contains("HTTP managed pump returned fatal status 77"),
         "got: {}",
         fatal.message
     );
     assert_eq!(ERROR_PUMPS.load(Ordering::SeqCst), 1);
-    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&app.world));
+    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(
+        &app.world
+    ));
     assert!(acacia_scripting_core::ffi::world_ptr::with_world(|_| ()).is_none());
     acacia_scripting_core::managed_dispatch::reset_managed_dispatch_after_play_exit(&mut app.world);
-    assert!(!acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&app.world));
+    assert!(!acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(
+        &app.world
+    ));
 
     enter_world(&mut app.world, |_| {
         assert_eq!(acacia_http_server_register_pump_callback(None), 0);
@@ -220,10 +209,7 @@ fn registered_pump_does_not_run_without_script_dispatch_scope() {
         .remove_resource::<acacia_scripting_core::ScriptDispatchScope>();
 
     enter_world(&mut app.world, |_| {
-        assert_eq!(
-            acacia_http_server_register_pump_callback(Some(no_scope_pump)),
-            0
-        );
+        assert_eq!(acacia_http_server_register_pump_callback(Some(no_scope_pump)), 0);
     })
     .expect("no world is bound");
 
@@ -246,10 +232,7 @@ fn managed_http_scope_flushes_successful_destroy() {
     DESTROY_TARGET.store(FfiEntity::from(root).0, Ordering::SeqCst);
 
     enter_world(&mut app.world, |_| {
-        assert_eq!(
-            acacia_http_server_register_pump_callback(Some(destroy_pump)),
-            0
-        );
+        assert_eq!(acacia_http_server_register_pump_callback(Some(destroy_pump)), 0);
     })
     .expect("no world is bound");
     app.update();
@@ -284,8 +267,8 @@ fn registration_admits_server_starts_through_the_managed_play_gate() {
     let mut app = App::new();
     app.add_plugin(HttpPlugin::new());
     let server = app.world.resource::<HttpServer>().clone();
-    let admission = acacia_scripting_core::dispatch::enter_managed_play_service_start()
-        .expect("service starts are open");
+    let admission =
+        acacia_scripting_core::dispatch::enter_managed_play_service_start().expect("service starts are open");
     let (started_tx, started_rx) = std::sync::mpsc::channel();
     let starter = std::thread::spawn({
         let server = server.clone();
@@ -318,35 +301,19 @@ fn ffi_arguments_are_checked_before_the_server_is_reached() {
     // SAFETY: `template` is readable for its length; the null method is
     // rejected before it is read.
     let (status, _) = out_value(|out| unsafe {
-        acacia_http_server_register_route(
-            std::ptr::null(),
-            4,
-            template.as_ptr(),
-            template.len() as i32,
-            0,
-            out,
-        )
+        acacia_http_server_register_route(std::ptr::null(), 4, template.as_ptr(), template.len() as i32, 0, out)
     });
     assert_eq!(status, invalid);
     assert_eq!(peek_last_error(), "method: null pointer with length 4");
     // SAFETY: a negative length is rejected before any buffer is read.
     let (status, _) = out_value(|out| unsafe {
-        acacia_http_server_register_route(
-            template.as_ptr(),
-            -1,
-            template.as_ptr(),
-            template.len() as i32,
-            0,
-            out,
-        )
+        acacia_http_server_register_route(template.as_ptr(), -1, template.as_ptr(), template.len() as i32, 0, out)
     });
     assert_eq!(status, invalid);
     assert_eq!(peek_last_error(), "method length must be positive");
 
     // SAFETY: the null output is rejected before it is written.
-    let (status, _) = out_value(|out| unsafe {
-        acacia_http_server_request_copy(1, 1, std::ptr::null_mut(), 0, out)
-    });
+    let (status, _) = out_value(|out| unsafe { acacia_http_server_request_copy(1, 1, std::ptr::null_mut(), 0, out) });
     assert_eq!(status, invalid);
     assert_eq!(peek_last_error(), "output_ptr: null pointer");
 
@@ -354,13 +321,9 @@ fn ffi_arguments_are_checked_before_the_server_is_reached() {
         .as_ptr()
         .wrapping_byte_add(1);
     // SAFETY: the misaligned output is rejected before it is written.
-    let (status, _) =
-        out_value(|out| unsafe { acacia_http_server_aborted_drain(misaligned, 1, out) });
+    let (status, _) = out_value(|out| unsafe { acacia_http_server_aborted_drain(misaligned, 1, out) });
     assert_eq!(status, invalid);
-    assert_eq!(
-        peek_last_error(),
-        "output_ptr: misaligned pointer for alignment 8"
-    );
+    assert_eq!(peek_last_error(), "output_ptr: misaligned pointer for alignment 8");
 }
 
 #[test]
@@ -375,10 +338,7 @@ fn route_clear_requires_a_stopped_server() {
             shutdown_grace_ms: 500,
         };
         start(&config);
-        assert_eq!(
-            acacia_http_server_clear_routes(),
-            http_status::AlreadyRunning
-        );
+        assert_eq!(acacia_http_server_clear_routes(), http_status::AlreadyRunning);
         assert_eq!(acacia_http_server_stop(), 0);
         assert_eq!(acacia_http_server_clear_routes(), 0);
     })
@@ -425,19 +385,12 @@ fn probe_copy_and_complete_have_a_stable_frame_contract() {
         let mut address = vec![0u8; address_len as usize];
         let required = written(|out_required| {
             // SAFETY: `address` is `address.len()` writable bytes.
-            unsafe {
-                acacia_http_server_bound_address(
-                    address.as_mut_ptr(),
-                    address.len() as u64,
-                    out_required,
-                )
-            }
+            unsafe { acacia_http_server_bound_address(address.as_mut_ptr(), address.len() as u64, out_required) }
         });
         assert_eq!(required, Ok(address_len));
         let address: std::net::SocketAddr = String::from_utf8(address).unwrap().parse().unwrap();
-        let response_task = std::thread::spawn(move || {
-            common::request(address, "POST", "/ffi/player-2?mode=test", &[], b"ffi-body")
-        });
+        let response_task =
+            std::thread::spawn(move || common::request(address, "POST", "/ffi/player-2?mode=test", &[], b"ffi-body"));
 
         let deadline = Instant::now() + Duration::from_secs(2);
         let probe = next_probe(deadline, "FFI request did not arrive");
@@ -455,11 +408,7 @@ fn probe_copy_and_complete_have_a_stable_frame_contract() {
                 .windows(b"/ffi/player-2?mode=test".len())
                 .any(|window| { window == b"/ffi/player-2?mode=test" })
         );
-        assert!(
-            frame
-                .windows(b"ffi-body".len())
-                .any(|window| window == b"ffi-body")
-        );
+        assert!(frame.windows(b"ffi-body".len()).any(|window| window == b"ffi-body"));
 
         let mut header_frame = Vec::new();
         header_frame.extend_from_slice(&HTTP_RESPONSE_HEADER_FRAME_MAGIC);
@@ -500,13 +449,10 @@ fn probe_copy_and_complete_have_a_stable_frame_contract() {
 
         let mut disconnected = TcpStream::connect(address).unwrap();
         disconnected
-            .write_all(
-                b"POST /ffi/disconnected HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n",
-            )
+            .write_all(b"POST /ffi/disconnected HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n")
             .unwrap();
         let disconnected_deadline = Instant::now() + Duration::from_secs(2);
-        let disconnected_probe =
-            next_probe(disconnected_deadline, "disconnected request did not arrive");
+        let disconnected_probe = next_probe(disconnected_deadline, "disconnected request did not arrive");
         copy_request(&disconnected_probe);
         drop(disconnected);
 
@@ -516,13 +462,7 @@ fn probe_copy_and_complete_have_a_stable_frame_contract() {
             let drained = written(|out_written| {
                 // SAFETY: `records` is `records.len()` initialized, writable
                 // records.
-                unsafe {
-                    acacia_http_server_aborted_drain(
-                        records.as_mut_ptr(),
-                        records.len() as u64,
-                        out_written,
-                    )
-                }
+                unsafe { acacia_http_server_aborted_drain(records.as_mut_ptr(), records.len() as u64, out_written) }
             })
             .unwrap();
             if drained != 0 {

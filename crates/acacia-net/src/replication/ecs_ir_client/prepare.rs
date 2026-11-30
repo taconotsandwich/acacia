@@ -7,23 +7,18 @@ use crate::core::net::ConnectionId;
 
 use super::super::ecs_ir_wire::{EcsIrScriptKey, EcsIrSnapshotBatch};
 use super::super::entity::{
-    InboundEntityDomain, InboundEntityLeaseState, MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER,
-    NetworkEntityId, NetworkEntityMappings,
+    InboundEntityDomain, InboundEntityLeaseState, MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER, NetworkEntityId,
+    NetworkEntityMappings,
 };
-use super::super::script::{
-    ScriptReplicationCatalog, decode_script_snapshot, prepare_script_snapshot,
-};
+use super::super::script::{ScriptReplicationCatalog, decode_script_snapshot, prepare_script_snapshot};
 use super::super::script_reference::NetworkReferenceMap;
 use super::entity::{ensure_alive, preflight_entity_teardown, prepare_entity};
 use super::plan::{
-    BatchPlan, ClientOwnershipState, ClientReferenceMappingState, ClientReplicationState,
-    DespawnPlan, EntityMutationInput, EntityTarget, PreparedIncoming, ScriptOwnership,
-    SpawnLeasePlan, SpawnPlan,
+    BatchPlan, ClientOwnershipState, ClientReferenceMappingState, ClientReplicationState, DespawnPlan,
+    EntityMutationInput, EntityTarget, PreparedIncoming, ScriptOwnership, SpawnLeasePlan, SpawnPlan,
 };
 use super::schema::{CompiledClientSchema, validate_cleanup_schema};
-use super::{
-    EcsIrClientApplyError, MAX_ECS_IR_CLIENT_NETWORK_REFERENCES, MAX_ECS_IR_CLIENT_OWNED_SCRIPTS,
-};
+use super::{EcsIrClientApplyError, MAX_ECS_IR_CLIENT_NETWORK_REFERENCES, MAX_ECS_IR_CLIENT_OWNED_SCRIPTS};
 
 pub(super) fn project_reference_mapping_count(
     current: usize,
@@ -61,15 +56,11 @@ pub(super) fn project_owned_script_count(
         .try_fold((0usize, 0usize), |(released, added), (previous, next)| {
             Some((released.checked_add(previous)?, added.checked_add(next)?))
         })
-        .ok_or(EcsIrClientApplyError::CommitInvariant(
-            "owned-script count overflowed",
-        ))?;
+        .ok_or(EcsIrClientApplyError::CommitInvariant("owned-script count overflowed"))?;
     let projected = current
         .checked_sub(released)
         .and_then(|remaining| remaining.checked_add(added))
-        .ok_or(EcsIrClientApplyError::CommitInvariant(
-            "owned-script count diverged",
-        ))?;
+        .ok_or(EcsIrClientApplyError::CommitInvariant("owned-script count diverged"))?;
     if projected > MAX_ECS_IR_CLIENT_OWNED_SCRIPTS {
         return Err(EcsIrClientApplyError::OwnedScriptLimit {
             limit: MAX_ECS_IR_CLIENT_OWNED_SCRIPTS,
@@ -90,10 +81,7 @@ pub(super) fn prepare_peer_cleanup(
         .get_resource::<NetworkEntityMappings>()
         .ok_or(EcsIrClientApplyError::MissingMappings)?;
     let pairs = mappings.inbound_pairs(peer, InboundEntityDomain::EcsIr);
-    let mapped_ids = pairs
-        .iter()
-        .map(|(network_id, _)| *network_id)
-        .collect::<BTreeSet<_>>();
+    let mapped_ids = pairs.iter().map(|(network_id, _)| *network_id).collect::<BTreeSet<_>>();
     if reference_state
         .peer
         .is_some_and(|references| references.keys().any(|id| !mapped_ids.contains(id)))
@@ -121,11 +109,8 @@ pub(super) fn prepare_peer_cleanup(
             .ok_or(EcsIrClientApplyError::CommitInvariant(
                 "peer cleanup mapping has no ECS IR lease",
             ))?;
-        let physical_removed = mappings.inbound_release_removes_physical(
-            peer,
-            network_id,
-            InboundEntityDomain::EcsIr,
-        )?;
+        let physical_removed =
+            mappings.inbound_release_removes_physical(peer, network_id, InboundEntityDomain::EcsIr)?;
         let cleanup = match lease_state {
             InboundEntityLeaseState::Active => {
                 active_ids.insert(network_id);
@@ -213,8 +198,7 @@ pub(super) fn prepare_peer_cleanup(
         })
         .transpose()?
         .unwrap_or(0);
-    let reference_mapping_count =
-        project_reference_mapping_count(reference_state.total, [(released_references, 0)])?;
+    let reference_mapping_count = project_reference_mapping_count(reference_state.total, [(released_references, 0)])?;
     let released_owned = ownership_state
         .peer
         .map(|ownership| {
@@ -228,8 +212,7 @@ pub(super) fn prepare_peer_cleanup(
         })
         .transpose()?
         .unwrap_or(0);
-    let owned_script_count =
-        project_owned_script_count(ownership_state.total, [(released_owned, 0)])?;
+    let owned_script_count = project_owned_script_count(ownership_state.total, [(released_owned, 0)])?;
     if has_retirements && !has_managed_dispatch_callback(world) {
         return Err(EcsIrClientApplyError::MissingRetirementDispatcher);
     }
@@ -239,15 +222,9 @@ pub(super) fn prepare_peer_cleanup(
         entities: Vec::new(),
         owners: Vec::new(),
         has_retirements,
-        reference_mapping_updates: mapped_ids
-            .iter()
-            .map(|network_id| (*network_id, None))
-            .collect(),
+        reference_mapping_updates: mapped_ids.iter().map(|network_id| (*network_id, None)).collect(),
         reference_mapping_count,
-        ownership_updates: mapped_ids
-            .into_iter()
-            .map(|network_id| (network_id, None))
-            .collect(),
+        ownership_updates: mapped_ids.into_iter().map(|network_id| (network_id, None)).collect(),
         owned_script_count,
     })
 }
@@ -308,10 +285,7 @@ pub(super) fn prepare_batch(
 
     let mut by_entity = BTreeMap::<NetworkEntityId, Vec<PreparedIncoming>>::new();
     for script in incoming {
-        by_entity
-            .entry(script.key.entity())
-            .or_default()
-            .push(script);
+        by_entity.entry(script.key.entity()).or_default().push(script);
     }
     let mut removals = BTreeMap::<NetworkEntityId, Vec<EcsIrScriptKey>>::new();
     for removal in batch.removed_scripts() {
@@ -338,11 +312,8 @@ pub(super) fn prepare_batch(
             None => return Err(EcsIrClientApplyError::UnknownNetworkEntity(*network_id)),
         }
         ensure_alive(world, *network_id, entity)?;
-        let physical_removed = mappings.inbound_release_removes_physical(
-            peer,
-            *network_id,
-            InboundEntityDomain::EcsIr,
-        )?;
+        let physical_removed =
+            mappings.inbound_release_removes_physical(peer, *network_id, InboundEntityDomain::EcsIr)?;
         removed_physical_count += usize::from(physical_removed);
         let ownership = current_ownership
             .and_then(|ownership| ownership.get(network_id))
@@ -464,12 +435,11 @@ pub(super) fn prepare_batch(
     let mut entities = Vec::with_capacity(touched.len());
     for network_id in touched {
         let (target, ownership) = if spawned.contains(&network_id) {
-            let lease =
-                spawn_leases
-                    .get(&network_id)
-                    .ok_or(EcsIrClientApplyError::CommitInvariant(
-                        "touched spawn has no spawn plan",
-                    ))?;
+            let lease = spawn_leases
+                .get(&network_id)
+                .ok_or(EcsIrClientApplyError::CommitInvariant(
+                    "touched spawn has no spawn plan",
+                ))?;
             let existing = match lease {
                 SpawnLeasePlan::Asset(entity)
                 | SpawnLeasePlan::Reserved(entity)
@@ -536,8 +506,7 @@ pub(super) fn prepare_batch(
 
     let mut projected_reference_entities = current_reference_mappings.map_or(0, BTreeMap::len);
     for (network_id, next) in &reference_mapping_updates {
-        let current =
-            current_reference_mappings.is_some_and(|mappings| mappings.contains_key(network_id));
+        let current = current_reference_mappings.is_some_and(|mappings| mappings.contains_key(network_id));
         match (current, next.is_some()) {
             (false, true) => projected_reference_entities += 1,
             (true, false) => projected_reference_entities -= 1,
@@ -556,8 +525,7 @@ pub(super) fn prepare_batch(
         let next = next.as_ref().map_or(0, NetworkReferenceMap::len);
         (previous, next)
     });
-    let reference_mapping_count =
-        project_reference_mapping_count(current_reference_mapping_count, reference_deltas)?;
+    let reference_mapping_count = project_reference_mapping_count(current_reference_mapping_count, reference_deltas)?;
 
     let ownership_deltas = ownership_updates.iter().map(|(network_id, next)| {
         let previous = current_ownership
@@ -566,8 +534,7 @@ pub(super) fn prepare_batch(
         let next = next.as_ref().map_or(0, ScriptOwnership::len);
         (previous, next)
     });
-    let owned_script_count =
-        project_owned_script_count(current_owned_script_count, ownership_deltas)?;
+    let owned_script_count = project_owned_script_count(current_owned_script_count, ownership_deltas)?;
 
     if has_retirements && !has_managed_dispatch_callback(world) {
         return Err(EcsIrClientApplyError::MissingRetirementDispatcher);

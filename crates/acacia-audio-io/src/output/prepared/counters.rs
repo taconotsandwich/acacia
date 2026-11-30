@@ -14,15 +14,8 @@ pub(super) struct FrameCounters {
 }
 
 impl FrameCounters {
-    pub(super) fn new(
-        initial_frames: usize,
-        max_frames: usize,
-        memory: &AudioMemory,
-    ) -> Result<Arc<Self>, AudioError> {
-        let reservation = memory.reserve(
-            AudioMemoryCategory::Streams,
-            arc_storage_bytes::<Self>() as u64,
-        )?;
+    pub(super) fn new(initial_frames: usize, max_frames: usize, memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
+        let reservation = memory.reserve(AudioMemoryCategory::Streams, arc_storage_bytes::<Self>() as u64)?;
         Ok(Arc::new(Self {
             requested_frames: AtomicUsize::new(initial_frames.clamp(1, max_frames.max(1))),
             device_frames: AtomicUsize::new(initial_frames.max(1)),

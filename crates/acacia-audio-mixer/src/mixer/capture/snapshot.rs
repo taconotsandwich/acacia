@@ -19,9 +19,7 @@ struct State<O = AudioCaptureOptions, S = Vec<Speaker>> {
 
 impl CaptureTap {
     fn definition(&self) -> (&AudioCaptureOptions, &acacia_audio_core::SpeakerLayout) {
-        let RecordedFileCaptureDefinition {
-            options, layout, ..
-        } = self.recording.definition();
+        let RecordedFileCaptureDefinition { options, layout, .. } = self.recording.definition();
         (options, layout)
     }
 
@@ -42,10 +40,7 @@ impl CaptureTap {
     pub(super) fn saved_size(&self) -> Result<usize, DspSnapshotError> {
         snapshot::size(self.name(), self.snapshot())
     }
-    pub(super) fn write_saved(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, DspSnapshotError> {
+    pub(super) fn write_saved(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
         snapshot::write(self.name(), self.snapshot(), output)
     }
     pub(super) fn restore_saved(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
@@ -66,9 +61,7 @@ impl CaptureTap {
             .store(state.dropped_frames, Ordering::Relaxed);
         self.shared.paused.store(state.paused, Ordering::Release);
         self.shared.stop.store(state.stopped, Ordering::Release);
-        self.shared
-            .finished
-            .store(state.finished, Ordering::Release);
+        self.shared.finished.store(state.finished, Ordering::Release);
         self.recording.used();
         Ok(())
     }

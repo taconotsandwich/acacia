@@ -28,11 +28,7 @@ pub fn text_shape(world: &World, entity: acacia_core::Entity) -> ShapedText {
     let state = store.get(entity).unwrap();
     let element = node_index(world, entity, "#t");
     let text_node = state.dom().node(element).children[0];
-    state
-        .shaped_text
-        .get(&text_node)
-        .expect("the text is shaped")
-        .clone()
+    state.shaped_text.get(&text_node).expect("the text is shaped").clone()
 }
 
 pub fn shape(css: &str, text: &str, width: u32) -> ShapedText {

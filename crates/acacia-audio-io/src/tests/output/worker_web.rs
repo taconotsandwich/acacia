@@ -37,10 +37,7 @@ fn worklet_waits_for_the_producer_and_releases_its_thread_on_the_document() {
     std::fs::write(&path, include_str!("worklet_web.mjs")).unwrap();
     run_bridge_test(
         &path,
-        concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/src/output/web_stream/worklet.js"
-        ),
+        concat!(env!("CARGO_MANIFEST_DIR"), "/src/output/web_stream/worklet.js"),
     );
 }
 

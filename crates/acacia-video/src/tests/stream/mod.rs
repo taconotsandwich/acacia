@@ -87,10 +87,7 @@ fn an_unknown_duration_still_decodes_the_first_frame() {
         current: None,
     };
 
-    assert!(matches!(
-        position.frame_at(0.0, false),
-        Ok(DecodeUpdate::Replace(_))
-    ));
+    assert!(matches!(position.frame_at(0.0, false), Ok(DecodeUpdate::Replace(_))));
 }
 
 pub(crate) fn stream_over_decoder(
@@ -223,9 +220,7 @@ fn saturated_consumer_blocks_after_2_responses_from_512_requests() {
     const FRAME_ATTEMPTS: u64 = 512;
     let decode_attempts = Arc::new(AtomicUsize::new(0));
     let decode_budget = budget();
-    let lease = decode_budget
-        .reserve()
-        .expect("budget room for saturation decoder");
+    let lease = decode_budget.reserve().expect("budget room for saturation decoder");
     let decoder = SaturationDecoder {
         decode_attempts: Arc::clone(&decode_attempts),
         next_pts: 0.0,
@@ -332,10 +327,7 @@ fn asynchronous_worker_publishes_frames() {
     let mut stream = StreamState::for_clip(clip(), &budget()).expect("stream opens");
 
     stream.poll_frame(0.0).expect("request frame");
-    assert!(
-        stream.current().is_none(),
-        "requesting never waits for decode"
-    );
+    assert!(stream.current().is_none(), "requesting never waits for decode");
 
     let deadline = Instant::now() + Duration::from_secs(5);
     while stream.current().is_none() {
@@ -362,9 +354,7 @@ fn saturated_request_queue_keeps_latest_clock() {
     stream.poll_frame(0.1).expect("queued request");
     stream.poll_frame(0.2).expect("replace queued request");
 
-    let pending = stream
-        .pending_request
-        .expect("latest request remains pending");
+    let pending = stream.pending_request.expect("latest request remains pending");
     assert_eq!(pending.sequence, 3);
     assert_eq!(pending.clock, 0.2);
     gate.wait();
@@ -449,19 +439,13 @@ fn drop_unblocks_saturated_worker() {
 fn streams_to_clock_and_reseeks_backward() {
     let mut stream = StreamState::for_clip(clip(), &budget()).expect("stream opens");
 
-    let first = stream
-        .frame_at_blocking(0.0)
-        .expect("decode")
-        .expect("first frame");
+    let first = stream.frame_at_blocking(0.0).expect("decode").expect("first frame");
     let first_pts = first.pts;
     let first_revision = stream.revision();
 
     let mut advanced = false;
     for step in 1..=20 {
-        if let Some(frame) = stream
-            .frame_at_blocking(f64::from(step) * 0.02)
-            .expect("decode")
-        {
+        if let Some(frame) = stream.frame_at_blocking(f64::from(step) * 0.02).expect("decode") {
             advanced |= frame.pts > first_pts + 1e-6;
         }
     }
@@ -494,16 +478,10 @@ fn a_seek_holds_the_previous_picture_until_its_own_frame_lands() {
         })
         .expect("first frame");
     stream.drain_responses().expect("drain");
-    assert!(
-        stream.settled(),
-        "nothing was asked for that has not arrived"
-    );
+    assert!(stream.settled(), "nothing was asked for that has not arrived");
 
     let sequence = stream.seek_frame(0.2).expect("seek request");
-    assert_eq!(
-        stream.current().expect("the picture survives the seek").pts,
-        0.0
-    );
+    assert_eq!(stream.current().expect("the picture survives the seek").pts, 0.0);
     assert!(!stream.settled(), "the frame is from before the seek");
 
     response_tx
@@ -528,11 +506,7 @@ fn a_seek_to_exactly_the_duration_holds_the_last_frame() {
     let clip = clip();
     let duration = clip.duration;
     let mut stream = StreamState::for_clip(clip, &budget()).expect("stream opens");
-    let first = stream
-        .frame_at_blocking(0.0)
-        .expect("decode")
-        .expect("first frame")
-        .pts;
+    let first = stream.frame_at_blocking(0.0).expect("decode").expect("first frame").pts;
 
     let last = stream
         .frame_at_blocking(duration)
@@ -561,12 +535,7 @@ fn seeking_past_the_picture_before_anything_decoded_shows_nothing() {
     let duration = clip.duration;
     let mut stream = StreamState::for_clip(clip, &budget()).expect("stream opens");
 
-    assert!(
-        stream
-            .frame_at_blocking(duration)
-            .expect("decode")
-            .is_none()
-    );
+    assert!(stream.frame_at_blocking(duration).expect("decode").is_none());
 }
 
 /// The budget is a bound, not an intention: a world that has opened its share

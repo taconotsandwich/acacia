@@ -96,11 +96,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     if let Some(model) = &model {
-        eprintln!(
-            "Done. {} types, {} functions",
-            model.types.len(),
-            model.functions.len()
-        );
+        eprintln!("Done. {} types, {} functions", model.types.len(), model.functions.len());
     } else {
         eprintln!("Done.");
     }
@@ -133,10 +129,7 @@ fn check(args: &[String]) -> ! {
             println!("generated bindings are current");
             std::process::exit(0)
         }
-        Ok(drift) => fail(&format!(
-            "generated binding drift detected: {}",
-            drift.join(", ")
-        )),
+        Ok(drift) => fail(&format!("generated binding drift detected: {}", drift.join(", "))),
         Err(error) => fail(&error.to_string()),
     }
 }
@@ -199,9 +192,7 @@ fn load_timeline(input_path: &Path) -> TimelineApi {
     for w in &warnings {
         eprintln!(
             "Timeline schema warning{}: {}",
-            w.track_index
-                .map(|i| format!(" [track #{i}]"))
-                .unwrap_or_default(),
+            w.track_index.map(|i| format!(" [track #{i}]")).unwrap_or_default(),
             w.message
         );
     }
@@ -209,9 +200,7 @@ fn load_timeline(input_path: &Path) -> TimelineApi {
         for e in &errors {
             eprintln!(
                 "Timeline schema error{}: {}",
-                e.track_index
-                    .map(|i| format!(" [track #{i}]"))
-                    .unwrap_or_default(),
+                e.track_index.map(|i| format!(" [track #{i}]")).unwrap_or_default(),
                 e.message
             );
         }
@@ -237,10 +226,7 @@ fn rust_output_path(api_root: &Path, rust_out: &Path, name: &str) -> PathBuf {
 fn rust_outputs(model: &ApiModel) -> Vec<(String, String)> {
     use acacia_bindgen::emit_rust;
     [
-        (
-            "layout_assertions.rs",
-            emit_rust::emit_rust_assertions(model),
-        ),
+        ("layout_assertions.rs", emit_rust::emit_rust_assertions(model)),
         ("ffi_types.rs", emit_rust::emit_rust_ffi_types(model)),
         (
             "layout_hashes.rs",
@@ -255,10 +241,7 @@ fn rust_outputs(model: &ApiModel) -> Vec<(String, String)> {
             "pbr_parameters.rs",
             acacia_bindgen::emit_material::rust_parameters(model),
         ),
-        (
-            "pbr_slots.rs",
-            acacia_bindgen::emit_material::rust_slots(model),
-        ),
+        ("pbr_slots.rs", acacia_bindgen::emit_material::rust_slots(model)),
     ]
     .into_iter()
     .map(|(name, content)| (name.to_owned(), content))
@@ -279,10 +262,7 @@ fn csharp_outputs(model: &ApiModel, project_subfolder: Option<&str>) -> Vec<(Str
     ];
     for (path, content) in project_files.into_iter().flatten() {
         if csharp_path_matches_project(project_subfolder, &path) {
-            outputs.push((
-                csharp_project_relative_path(project_subfolder, &path),
-                content,
-            ));
+            outputs.push((csharp_project_relative_path(project_subfolder, &path), content));
         }
     }
     let contract = if project_subfolder == Some("Engine") {
@@ -290,10 +270,7 @@ fn csharp_outputs(model: &ApiModel, project_subfolder: Option<&str>) -> Vec<(Str
     } else {
         "Engine/UI/UiAbi.g.cs"
     };
-    outputs.push((
-        contract.to_string(),
-        acacia_bindgen::emit_ui_contract::emit(),
-    ));
+    outputs.push((contract.to_string(), acacia_bindgen::emit_ui_contract::emit()));
     outputs
 }
 
@@ -328,11 +305,7 @@ fn expected_outputs(model: &ApiModel, timeline: &TimelineApi) -> Vec<(PathBuf, S
 
 /// Each expected output against the file committed at its path under `root`,
 /// then every committed `.g.cs` under `generated_dir` that no output names.
-fn binding_drift(
-    root: &Path,
-    expected: &[(PathBuf, String)],
-    generated_dir: &Path,
-) -> io::Result<Vec<String>> {
+fn binding_drift(root: &Path, expected: &[(PathBuf, String)], generated_dir: &Path) -> io::Result<Vec<String>> {
     let mut drift = Vec::new();
     for (path, content) in expected {
         let label = binding_path_label(path);
@@ -357,29 +330,21 @@ fn binding_drift(
     committed.sort();
     for path in committed {
         if !expected.iter().any(|(expected, _)| *expected == path) {
-            drift.push(format!(
-                "{} (not emitted by acacia-bindgen)",
-                binding_path_label(&path)
-            ));
+            drift.push(format!("{} (not emitted by acacia-bindgen)", binding_path_label(&path)));
         }
     }
     Ok(drift)
 }
 
 fn binding_path_label(path: &Path) -> String {
-    path.to_string_lossy()
-        .replace(std::path::MAIN_SEPARATOR, "/")
+    path.to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/")
 }
 
 /// The `.g.cs` files under `root/dir`, as paths relative to `root`, skipping
 /// .NET build output.
 fn collect_generated_csharp(root: &Path, dir: &Path, files: &mut Vec<PathBuf>) -> io::Result<()> {
-    let read_error = |error: io::Error| {
-        io::Error::new(
-            error.kind(),
-            format!("read dir {}: {error}", root.join(dir).display()),
-        )
-    };
+    let read_error =
+        |error: io::Error| io::Error::new(error.kind(), format!("read dir {}: {error}", root.join(dir).display()));
     for entry in std::fs::read_dir(root.join(dir)).map_err(read_error)? {
         let entry = entry.map_err(read_error)?;
         let name = entry.file_name();

@@ -9,14 +9,14 @@ pub mod recordings;
 
 pub mod replay;
 pub use logs::{
-    acacia_audio_command_log_import, acacia_audio_command_log_read,
-    acacia_audio_command_log_release, acacia_audio_command_log_size,
+    acacia_audio_command_log_import, acacia_audio_command_log_read, acacia_audio_command_log_release,
+    acacia_audio_command_log_size,
 };
 pub use readings::{
     acacia_audio_command_replay_get_envelope, acacia_audio_command_replay_get_loudness,
     acacia_audio_command_replay_get_onset, acacia_audio_command_replay_poll_onset,
-    acacia_audio_command_replay_read_constant_q,
-    acacia_audio_command_replay_read_loudness_histogram, acacia_audio_command_replay_read_spectrum,
+    acacia_audio_command_replay_read_constant_q, acacia_audio_command_replay_read_loudness_histogram,
+    acacia_audio_command_replay_read_spectrum,
 };
 pub use recordings::{
     acacia_audio_command_replay_export_capture, acacia_audio_command_replay_get_pcm_format,
@@ -24,8 +24,8 @@ pub use recordings::{
     acacia_audio_command_replay_read_pcm, acacia_audio_command_replay_take_recording,
 };
 pub use replay::{
-    acacia_audio_command_replay_create, acacia_audio_command_replay_get_progress,
-    acacia_audio_command_replay_release, acacia_audio_command_replay_render,
+    acacia_audio_command_replay_create, acacia_audio_command_replay_get_progress, acacia_audio_command_replay_release,
+    acacia_audio_command_replay_render,
 };
 
 use std::collections::BTreeMap;
@@ -58,8 +58,8 @@ fn entry_storage<T>(
 ) -> Result<acacia_audio_core::memory::MemoryReservation, acacia_audio_core::AudioError> {
     // Admit the owned value and registry payload. BTreeMap allocator bookkeeping
     // is separate from these engine-owned bytes.
-    let bytes = acacia_audio_core::memory::arc_storage_bytes::<Registered<T>>()
-        + size_of::<(u64, Arc<Registered<T>>)>();
+    let bytes =
+        acacia_audio_core::memory::arc_storage_bytes::<Registered<T>>() + size_of::<(u64, Arc<Registered<T>>)>();
     memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, bytes as u64)
 }
 static CAPTURES: Registry<AudioCommandCapture> = OnceLock::new();
@@ -134,9 +134,7 @@ pub extern "C" fn acacia_audio_command_capture_start(
         let capture = audio.capture_commands(options)?;
         Ok(insert(&CAPTURES, capture, storage))
     })
-    .and_then(|result: Result<_, acacia_audio_core::AudioError>| {
-        result.map_err(status_from_audio_error)
-    });
+    .and_then(|result: Result<_, acacia_audio_core::AudioError>| result.map_err(status_from_audio_error));
     value::write(out, result)
 }
 
@@ -157,22 +155,18 @@ pub extern "C" fn acacia_audio_command_capture_stop(handle: u64) -> StatusCode {
 /// Writes an owned log handle for the capture's current state to `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_command_capture_snapshot(
-    handle: u64,
-    out: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_command_capture_snapshot(handle: u64, out: Out<'_, u64>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
     };
     let result = get(&CAPTURES, handle).and_then(|capture| {
         let memory = capture.memory();
-        let storage = entry_storage::<acacia_audio_capture_api::JsonStorage>(memory)
-            .map_err(status_from_audio_error)?;
+        let storage =
+            entry_storage::<acacia_audio_capture_api::JsonStorage>(memory).map_err(status_from_audio_error)?;
         let log = capture.snapshot();
-        let bytes =
-            acacia_audio_capture_api::JsonStorage::encode(&log, isize::MAX as usize, memory)
-                .map_err(status_from_audio_error)?;
+        let bytes = acacia_audio_capture_api::JsonStorage::encode(&log, isize::MAX as usize, memory)
+            .map_err(status_from_audio_error)?;
         Ok(insert(&logs::LOGS, bytes, storage))
     });
     value::write(out, result)

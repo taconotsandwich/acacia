@@ -82,11 +82,7 @@ pub(crate) fn press_target(view: MountedDom<'_>, from: u32) -> Option<u32> {
 /// node it sits inside, which is how HTML's "Pseudo-classes" defines each of
 /// them: a row is hovered while the pointer is on its label, and pressed
 /// while the label is.
-pub(crate) fn refresh_pseudo_states(
-    state: &mut MountedUiInstance,
-    hovered: Option<u32>,
-    pressed: Option<u32>,
-) {
+pub(crate) fn refresh_pseudo_states(state: &mut MountedUiInstance, hovered: Option<u32>, pressed: Option<u32>) {
     // Each line of ancestors is walked once here rather than asked about node
     // by node below.
     let mut lines = vec![PseudoState::empty(); state.node_count()];
@@ -120,8 +116,7 @@ pub(crate) fn refresh_pseudo_states(
             let changed = state.nodes[i].pseudo_state ^ new_state;
             state.nodes[i].pseudo_state = new_state;
             state.structural_readers.input_changed(idx);
-            let reach =
-                acacia_ui_style::state_flip_reach(&state.view(), &state.stylesheets, idx, changed);
+            let reach = acacia_ui_style::state_flip_reach(&state.view(), &state.stylesheets, idx, changed);
             let from = match reach {
                 StateReach::Nowhere => None,
                 StateReach::Itself | StateReach::Within => Some(idx),
@@ -142,11 +137,7 @@ pub(crate) fn refresh_pseudo_states(
 /// This is the write committed platform text already takes, so a control with
 /// no writable text slot keeps what it was authored with here too. An open
 /// composition is uncommitted text about to be replaced, so it is dropped.
-pub(crate) fn replace_text(
-    state: &mut MountedUiInstance,
-    control: u32,
-    text: &str,
-) -> Option<String> {
+pub(crate) fn replace_text(state: &mut MountedUiInstance, control: u32, text: &str) -> Option<String> {
     if state.direct_text_content(control).as_deref() == Some(text) {
         return None;
     }

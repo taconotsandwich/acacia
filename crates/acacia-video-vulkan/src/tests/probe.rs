@@ -4,10 +4,7 @@ use crate::probe::{ImageFormat, format_report, preferred_420_format};
 
 #[test]
 fn format_selection_rejects_a_mapping_that_would_swap_the_cpu_chroma_planes() {
-    let identity = mapping(
-        vk::ComponentSwizzle::IDENTITY,
-        vk::ComponentSwizzle::IDENTITY,
-    );
+    let identity = mapping(vk::ComponentSwizzle::IDENTITY, vk::ComponentSwizzle::IDENTITY);
     let swapped = mapping(vk::ComponentSwizzle::B, vk::ComponentSwizzle::R);
     let formats = [video_format(swapped), video_format(identity)];
 
@@ -19,10 +16,7 @@ fn format_selection_rejects_a_mapping_that_would_swap_the_cpu_chroma_planes() {
 
 #[test]
 fn format_selection_rejects_drm_modifier_tiling_and_reports_it() {
-    let mut format = video_format(mapping(
-        vk::ComponentSwizzle::IDENTITY,
-        vk::ComponentSwizzle::IDENTITY,
-    ));
+    let mut format = video_format(mapping(vk::ComponentSwizzle::IDENTITY, vk::ComponentSwizzle::IDENTITY));
     format.tiling = vk::ImageTiling::DRM_FORMAT_MODIFIER_EXT;
 
     assert!(preferred_420_format(&[format]).is_none());
@@ -31,16 +25,12 @@ fn format_selection_rejects_drm_modifier_tiling_and_reports_it() {
 
 #[test]
 fn supported_protected_sparse_and_disjoint_flags_are_not_requested() {
-    let mut format = video_format(mapping(
-        vk::ComponentSwizzle::IDENTITY,
-        vk::ComponentSwizzle::IDENTITY,
-    ));
-    format.supported_create_flags = vk::ImageCreateFlags::PROTECTED
-        | vk::ImageCreateFlags::SPARSE_BINDING
-        | vk::ImageCreateFlags::DISJOINT;
+    let mut format = video_format(mapping(vk::ComponentSwizzle::IDENTITY, vk::ComponentSwizzle::IDENTITY));
+    format.supported_create_flags =
+        vk::ImageCreateFlags::PROTECTED | vk::ImageCreateFlags::SPARSE_BINDING | vk::ImageCreateFlags::DISJOINT;
 
-    let selected = preferred_420_format(&[format])
-        .expect("optional supported flags do not make the direct image unusable");
+    let selected =
+        preferred_420_format(&[format]).expect("optional supported flags do not make the direct image unusable");
 
     assert!(selected.direct_create_flags().is_empty());
     let report = format_report(&[selected]);

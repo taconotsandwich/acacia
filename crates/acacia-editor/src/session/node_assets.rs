@@ -1,16 +1,10 @@
-use super::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, project,
-};
+use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, project};
 
 impl EditorSession {
     /// Save the subtree rooted at `node_id` as a reusable node asset `.acacia`
     /// under `assets/node-assets/`. Returns the command result plus the new
     /// asset's project-relative path.
-    pub fn create_node_asset(
-        &mut self,
-        node_id: &str,
-        name: &str,
-    ) -> (EditorCommandResult, Option<String>) {
+    pub fn create_node_asset(&mut self, node_id: &str, name: &str) -> (EditorCommandResult, Option<String>) {
         let node_asset = match self.workspace.state.subtree_node_file(node_id, name) {
             Ok(node_asset) => node_asset,
             Err(err) => {

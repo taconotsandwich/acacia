@@ -16,27 +16,22 @@ pub use points::{
     acacia_terrain2d_remove_point, acacia_terrain2d_set_point, acacia_terrain2d_set_points,
 };
 pub use properties::{
-    acacia_terrain2d_get_collider_detail, acacia_terrain2d_get_collider_offset,
-    acacia_terrain2d_get_color, acacia_terrain2d_get_corner_angle_threshold,
-    acacia_terrain2d_get_fill_pixels_per_unit, acacia_terrain2d_get_is_open_ended,
-    acacia_terrain2d_get_profile, acacia_terrain2d_get_sort_layer, acacia_terrain2d_get_sort_order,
-    acacia_terrain2d_get_spline_detail, acacia_terrain2d_get_stretch_uv,
-    acacia_terrain2d_get_update_collider, acacia_terrain2d_get_world_space_uv,
-    acacia_terrain2d_set_collider_detail, acacia_terrain2d_set_collider_offset,
-    acacia_terrain2d_set_color, acacia_terrain2d_set_corner_angle_threshold,
-    acacia_terrain2d_set_fill_pixels_per_unit, acacia_terrain2d_set_is_open_ended,
-    acacia_terrain2d_set_profile, acacia_terrain2d_set_sort_layer, acacia_terrain2d_set_sort_order,
-    acacia_terrain2d_set_spline_detail, acacia_terrain2d_set_stretch_uv,
-    acacia_terrain2d_set_update_collider, acacia_terrain2d_set_world_space_uv,
+    acacia_terrain2d_get_collider_detail, acacia_terrain2d_get_collider_offset, acacia_terrain2d_get_color,
+    acacia_terrain2d_get_corner_angle_threshold, acacia_terrain2d_get_fill_pixels_per_unit,
+    acacia_terrain2d_get_is_open_ended, acacia_terrain2d_get_profile, acacia_terrain2d_get_sort_layer,
+    acacia_terrain2d_get_sort_order, acacia_terrain2d_get_spline_detail, acacia_terrain2d_get_stretch_uv,
+    acacia_terrain2d_get_update_collider, acacia_terrain2d_get_world_space_uv, acacia_terrain2d_set_collider_detail,
+    acacia_terrain2d_set_collider_offset, acacia_terrain2d_set_color, acacia_terrain2d_set_corner_angle_threshold,
+    acacia_terrain2d_set_fill_pixels_per_unit, acacia_terrain2d_set_is_open_ended, acacia_terrain2d_set_profile,
+    acacia_terrain2d_set_sort_layer, acacia_terrain2d_set_sort_order, acacia_terrain2d_set_spline_detail,
+    acacia_terrain2d_set_stretch_uv, acacia_terrain2d_set_update_collider, acacia_terrain2d_set_world_space_uv,
 };
 pub use test_fixtures::acacia_terrain2d_test_world_attach;
 pub use types::FfiShapePoint;
 
 pub fn register() {
     struct Package;
-    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(
-        component_probe::exists,
-    );
+    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
 }
 
 acacia_scripting_core::domain_ffi_exports! {

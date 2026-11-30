@@ -30,21 +30,14 @@ fn snapshot(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
         if metadata.file_type().is_symlink() {
             files.insert(
                 path.strip_prefix(root).unwrap().to_path_buf(),
-                fs::read_link(path)
-                    .unwrap()
-                    .as_os_str()
-                    .as_encoded_bytes()
-                    .to_vec(),
+                fs::read_link(path).unwrap().as_os_str().as_encoded_bytes().to_vec(),
             );
         } else if metadata.is_dir() {
             for entry in fs::read_dir(path).unwrap() {
                 visit(root, &entry.unwrap().path(), files);
             }
         } else {
-            files.insert(
-                path.strip_prefix(root).unwrap().to_path_buf(),
-                fs::read(path).unwrap(),
-            );
+            files.insert(path.strip_prefix(root).unwrap().to_path_buf(), fs::read(path).unwrap());
         }
     }
     let mut files = BTreeMap::new();
@@ -100,11 +93,7 @@ fn install_replace_and_uninstall_preserve_dev_slots_and_command_links() {
             .unwrap()
             .contains("normal prefix/share/acacia/application/bin/acacia-launcher-app\"")
     );
-    fs::write(
-        source.join("bin/acacia-launcher-app"),
-        "replacement release",
-    )
-    .unwrap();
+    fs::write(source.join("bin/acacia-launcher-app"), "replacement release").unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     assert_eq!(
         fs::read(layout.payload.join("bin/acacia-launcher-app")).unwrap(),
@@ -154,13 +143,8 @@ fn signing_failure_preserves_the_previous_installation() {
     let _lock = layout.lock().unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     let before = snapshot(&layout.prefix);
-    fs::write(
-        source.join("Contents/MacOS/acacia-launcher-app"),
-        "new release",
-    )
-    .unwrap();
-    let error =
-        transaction::install(&source, &layout, |_| Err("signing failed".to_string())).unwrap_err();
+    fs::write(source.join("Contents/MacOS/acacia-launcher-app"), "new release").unwrap();
+    let error = transaction::install(&source, &layout, |_| Err("signing failed".to_string())).unwrap_err();
     assert_eq!(error, "signing failed");
     assert_eq!(snapshot(&layout.prefix), before);
 }
@@ -185,10 +169,7 @@ fn unowned_and_replaced_applications_are_never_removed() {
             .unwrap_err()
             .contains("ownership receipt")
     );
-    assert_eq!(
-        fs::read_to_string(layout.payload.join("replacement")).unwrap(),
-        "keep"
-    );
+    assert_eq!(fs::read_to_string(layout.payload.join("replacement")).unwrap(), "keep");
 }
 
 #[test]
@@ -214,11 +195,7 @@ fn a_changed_device_number_does_not_disown_the_application() {
     .unwrap();
 
     assert!(layout.installed().unwrap().is_some());
-    fs::write(
-        source.join("Contents/MacOS/acacia-launcher-app"),
-        "new release",
-    )
-    .unwrap();
+    fs::write(source.join("Contents/MacOS/acacia-launcher-app"), "new release").unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     assert_eq!(
         fs::read(layout.payload.join("Contents/MacOS/acacia-launcher-app")).unwrap(),
@@ -258,10 +235,7 @@ fn a_replaced_application_stays_refused_on_the_same_device() {
     ] {
         assert!(refusal.contains("ownership receipt"), "{refusal}");
     }
-    assert_eq!(
-        fs::read_to_string(layout.payload.join("replacement")).unwrap(),
-        "keep"
-    );
+    assert_eq!(fs::read_to_string(layout.payload.join("replacement")).unwrap(), "keep");
 }
 
 #[test]
@@ -276,12 +250,7 @@ fn dev_destinations_symlinks_and_concurrent_operations_are_rejected() {
     assert!(inside_dev.lock().unwrap_err().contains("development slot"));
     let layout = layout(root.path(), TargetPlatform::Ubuntu);
     let _lock = layout.lock().unwrap();
-    assert!(
-        layout
-            .lock()
-            .unwrap_err()
-            .contains("another application operation")
-    );
+    assert!(layout.lock().unwrap_err().contains("another application operation"));
     let outside = root.path().join("outside");
     fs::create_dir(&outside).unwrap();
     symlink(&outside, &layout.payload).unwrap();
@@ -313,20 +282,12 @@ fn desktop_entries_escape_reserved_characters_in_the_install_path() {
     let prefix = root.path().join("quote\"cash$back\\tick`percent%");
     let layout = Layout::resolve(Some(&prefix), None, TargetPlatform::Ubuntu).unwrap();
     let entry = layout.desktop_contents().unwrap();
-    assert!(
-        entry.contains(r#"quote\\"cash\\$back\\\\tick\\`percent%%"#),
-        "{entry}"
-    );
+    assert!(entry.contains(r#"quote\\"cash\\$back\\\\tick\\`percent%%"#), "{entry}");
     assert!(entry.contains("/bin/acacia-launcher-app\"\n"));
 }
 
 fn home_layout(root: &Path, platform: TargetPlatform) -> Layout {
-    Layout::resolve(
-        Some(&root.join("normal prefix")),
-        Some(&root.join("home")),
-        platform,
-    )
-    .unwrap()
+    Layout::resolve(Some(&root.join("normal prefix")), Some(&root.join("home")), platform).unwrap()
 }
 
 fn stage_with_cli(root: &Path, platform: TargetPlatform) -> PathBuf {
@@ -390,10 +351,7 @@ fn install_and_uninstall_leave_command_paths_they_do_not_own() {
 
     fs::remove_file(&command).unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
-    assert_eq!(
-        fs::read_link(&command).unwrap(),
-        layout.payload.join("bin/acacia")
-    );
+    assert_eq!(fs::read_link(&command).unwrap(), layout.payload.join("bin/acacia"));
     fs::remove_file(&command).unwrap();
     symlink(&slot, &command).unwrap();
     assert!(transaction::uninstall(&layout).unwrap());

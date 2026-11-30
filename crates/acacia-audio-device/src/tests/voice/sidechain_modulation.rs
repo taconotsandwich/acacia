@@ -4,13 +4,10 @@ use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions};
 use acacia_audio_voice::{
-    voice::modulation::ModulationCombination, voice::modulation::ModulationTarget,
-    voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::preset::AudioPreset,
-    voice::routing::VoiceSend,
+    voice::modulation::ModulationCombination, voice::modulation::ModulationTarget, voice::modulation::Modulator,
+    voice::modulation::ModulatorSource, voice::preset::AudioPreset, voice::routing::VoiceSend,
 };
 use std::sync::Arc;
 
@@ -161,11 +158,7 @@ fn downstream_self_keys_use_fixed_delay_without_render_order_dependence() {
         }
         assert_eq!(&output[..64], &[0.5; 64]);
         let second = 0.5 + 0.5 * ((20.0 * 0.5_f32.log10() + 20.0) / 20.0);
-        assert!(
-            output[64..128]
-                .iter()
-                .all(|value| (*value - second).abs() < 1e-6)
-        );
+        assert!(output[64..128].iter().all(|value| (*value - second).abs() < 1e-6));
         assert!(
             output
                 .iter()
@@ -188,16 +181,12 @@ fn sidechain_history_invalidates_old_samples_on_clock_gaps_and_resize() {
         .unwrap();
     history.record(&[1.0, 2.0, 3.0, 4.0], 1, 0);
     assert_eq!(
-        (0..8)
-            .map(|sample| history.delayed(sample))
-            .collect::<Vec<_>>(),
+        (0..8).map(|sample| history.delayed(sample)).collect::<Vec<_>>(),
         [0.0, 0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 4.0]
     );
     history.record(&[5.0, 6.0], 1, 4);
     assert_eq!(
-        (4..10)
-            .map(|sample| history.delayed(sample))
-            .collect::<Vec<_>>(),
+        (4..10).map(|sample| history.delayed(sample)).collect::<Vec<_>>(),
         [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
     );
     history.record(&[9.0], 1, 100);
@@ -239,8 +228,7 @@ fn sidechain_effect_and_send_targets_read_the_same_delayed_key() {
                     level: 0.5,
                 }];
             } else {
-                options.preset.as_mut().unwrap().effects =
-                    vec![DspEffectConfig::Gain { gain_db: 0.0 }.into()];
+                options.preset.as_mut().unwrap().effects = vec![DspEffectConfig::Gain { gain_db: 0.0 }.into()];
             }
             let mut h = Harness::new(options, &[0.1; 4]);
             let mut output = [0.0; 512];
@@ -340,9 +328,7 @@ fn sidechain_pause_freezes_the_envelope_and_missing_keys_are_silent() {
 
 #[test]
 fn sidechain_level_mapping_validates_ranges_and_roundtrips() {
-    let mut state = acacia_audio_voice::voice::modulation::ModulatorState::new(Modulator::volume(
-        source(false),
-    ));
+    let mut state = acacia_audio_voice::voice::modulation::ModulatorState::new(Modulator::volume(source(false)));
     for (input, expected) in [
         (0.0, 0.0),
         (0.1, 0.0),

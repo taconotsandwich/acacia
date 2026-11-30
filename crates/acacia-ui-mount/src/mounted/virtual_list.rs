@@ -33,10 +33,7 @@ impl VirtualRows {
             return None;
         }
         let index = self.row_at(offset);
-        Some((
-            self.heights.get(index)?.0.clone(),
-            offset - self.offsets[index],
-        ))
+        Some((self.heights.get(index)?.0.clone(), offset - self.offsets[index]))
     }
 
     fn restore(&self, anchor: Option<(UiSelectionKey, f32)>, offset: f32) -> f32 {
@@ -68,11 +65,7 @@ impl VirtualRows {
         offset: f32,
         geometry: ProjectionGeometry,
     ) -> f32 {
-        let ProjectionGeometry {
-            viewport,
-            gap,
-            origin,
-        } = geometry;
+        let ProjectionGeometry { viewport, gap, origin } = geometry;
         let anchor = self.anchor(offset).and_then(|(key, within)| {
             if records.iter().any(|record| record.key == key) {
                 return Some((key, within));

@@ -3,16 +3,15 @@ mod scene;
 use super::history::{each_device, read_texture_center};
 use crate::lighting::direct::scene::shader_library;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBinding, BufferBindingType,
-    BufferDescriptor, CommandEncoderDescriptor, ComputePassDescriptor, ComputePipeline,
-    ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    ShaderModuleDescriptor, StorageTextureAccess, TexelCopyTextureInfo, Texture, TextureDescriptor,
-    TextureDimension, TextureViewDescriptor,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, Buffer, BufferBinding, BufferBindingType, BufferDescriptor, CommandEncoderDescriptor,
+    ComputePassDescriptor, ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, ShaderModuleDescriptor, StorageTextureAccess, TexelCopyTextureInfo, Texture,
+    TextureDescriptor, TextureDimension, TextureViewDescriptor,
 };
 use acacia_gpu::{
-    BufferUsages, Extent3d, GpuDevice, Origin3d, ShaderStages, TexelCopyBufferLayout,
-    TextureAspect, TextureFormat, TextureSampleType, TextureUsages, TextureViewDimension,
+    BufferUsages, Extent3d, GpuDevice, Origin3d, ShaderStages, TexelCopyBufferLayout, TextureAspect, TextureFormat,
+    TextureSampleType, TextureUsages, TextureViewDimension,
 };
 use acacia_shader::{ShaderLibrary, VariantKey};
 use glam::{Mat4, Vec3, Vec4};
@@ -77,9 +76,7 @@ impl Kernel {
         let module = gpu
             .create_shader_module(&ShaderModuleDescriptor {
                 label: Some("ssr_kernel_geometry"),
-                package: shaders
-                    .package(&VariantKey::new("ssr_f32", BTreeSet::new()))
-                    .unwrap(),
+                package: shaders.package(&VariantKey::new("ssr_f32", BTreeSet::new())).unwrap(),
             })
             .unwrap();
         let pipeline_layout = gpu
@@ -345,8 +342,7 @@ fn min_pyramid(depth: &[f32], size: u32) -> (Vec<f32>, u32) {
                 let mut nearest = 1.0_f32;
                 for dy in 0..2 {
                     for dx in 0..2 {
-                        nearest =
-                            nearest.min(previous[((2 * y + dy) * extent + 2 * x + dx) as usize]);
+                        nearest = nearest.min(previous[((2 * y + dy) * extent + 2 * x + dx) as usize]);
                     }
                 }
                 next.push(nearest);

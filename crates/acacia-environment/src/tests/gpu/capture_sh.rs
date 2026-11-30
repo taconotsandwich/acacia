@@ -8,9 +8,7 @@ use std::f64::consts::PI;
 use acacia_app::App;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::Texture;
-use acacia_light3d::{
-    AtmosphereLight, ENVIRONMENT_SH_COEFFICIENTS, EnvironmentLighting, IblPrefilteredEnv,
-};
+use acacia_light3d::{AtmosphereLight, ENVIRONMENT_SH_COEFFICIENTS, EnvironmentLighting, IblPrefilteredEnv};
 use acacia_render3d::SkyEnvironmentUpdate;
 use acacia_render3d::skybox::Skybox;
 use glam::{DVec3, Vec3};
@@ -120,19 +118,11 @@ fn evaluate(sh: &[DVec3; ENVIRONMENT_SH_COEFFICIENTS], normal: DVec3) -> DVec3 {
 /// The axes and the directions to the cube's corners.
 fn normals() -> Vec<DVec3> {
     let sign = |bit: bool| if bit { -1.0 } else { 1.0 };
-    let corners = (0..8)
-        .map(|i| DVec3::new(sign(i & 1 != 0), sign(i & 2 != 0), sign(i & 4 != 0)).normalize());
-    [
-        DVec3::X,
-        DVec3::NEG_X,
-        DVec3::Y,
-        DVec3::NEG_Y,
-        DVec3::Z,
-        DVec3::NEG_Z,
-    ]
-    .into_iter()
-    .chain(corners)
-    .collect()
+    let corners = (0..8).map(|i| DVec3::new(sign(i & 1 != 0), sign(i & 2 != 0), sign(i & 4 != 0)).normalize());
+    [DVec3::X, DVec3::NEG_X, DVec3::Y, DVec3::NEG_Y, DVec3::Z, DVec3::NEG_Z]
+        .into_iter()
+        .chain(corners)
+        .collect()
 }
 
 fn version(app: &App) -> Option<u64> {
@@ -144,8 +134,7 @@ fn version(app: &App) -> Option<u64> {
 /// The world's coefficients, read back.
 fn read_sh(app: &App, gpu: &GpuDevice) -> [DVec3; ENVIRONMENT_SH_COEFFICIENTS] {
     let sh = &app.world.resource::<EnvironmentLighting>().sh;
-    let bytes = pollster::block_on(gpu.read_buffer(sh, 0..sh.size(), None))
-        .expect("read the coefficients back");
+    let bytes = pollster::block_on(gpu.read_buffer(sh, 0..sh.size(), None)).expect("read the coefficients back");
     let values: Vec<f32> = bytes
         .as_chunks::<4>()
         .0
@@ -157,11 +146,7 @@ fn read_sh(app: &App, gpu: &GpuDevice) -> [DVec3; ENVIRONMENT_SH_COEFFICIENTS] {
 }
 
 /// The coefficients against the CPU projection of the captured cube.
-fn project_capture(
-    app: &App,
-    gpu: &GpuDevice,
-    what: &str,
-) -> (Vec<Texel>, [DVec3; ENVIRONMENT_SH_COEFFICIENTS]) {
+fn project_capture(app: &App, gpu: &GpuDevice, what: &str) -> (Vec<Texel>, [DVec3; ENVIRONMENT_SH_COEFFICIENTS]) {
     let texels = texels(&read_capture(app, gpu));
     let sh = read_sh(app, gpu);
     let expected = project(&texels);
@@ -204,17 +189,10 @@ fn check_projection(app: &App, gpu: &GpuDevice, what: &str, irradiance_tolerance
         .fold(0.0, f64::max);
     let (error, (normal, actual, summed)) = pairs
         .iter()
-        .map(|&(normal, actual, summed)| {
-            (
-                ((actual - summed).abs() / peak).max_element(),
-                (normal, actual, summed),
-            )
-        })
+        .map(|&(normal, actual, summed)| (((actual - summed).abs() / peak).max_element(), (normal, actual, summed)))
         .max_by(|a, b| a.0.total_cmp(&b.0))
         .expect("normals to compare");
-    eprintln!(
-        "{what} irradiance: worst error {error} facing {normal:?}: SH {actual:?}, summed {summed:?}"
-    );
+    eprintln!("{what} irradiance: worst error {error} facing {normal:?}: SH {actual:?}, summed {summed:?}");
     assert!(
         error <= irradiance_tolerance,
         "{what} irradiance error {error} exceeds {irradiance_tolerance} facing {normal:?}: \
@@ -224,10 +202,7 @@ fn check_projection(app: &App, gpu: &GpuDevice, what: &str, irradiance_tolerance
 
 /// A uniform sky's coefficients: its radiance first, and nothing after.
 fn check_uniform(app: &App, gpu: &GpuDevice) {
-    let cube: Vec<DVec3> = read_capture(app, gpu)
-        .iter()
-        .map(|texel| texel.as_dvec3())
-        .collect();
+    let cube: Vec<DVec3> = read_capture(app, gpu).iter().map(|texel| texel.as_dvec3()).collect();
     let radiance = cube.iter().sum::<DVec3>() / cube.len() as f64;
     assert!(
         cube.iter()
@@ -240,10 +215,7 @@ fn check_uniform(app: &App, gpu: &GpuDevice) {
         .zip(0..)
         .map(|(actual, k)| {
             let expected = if k == 0 { radiance } else { DVec3::ZERO };
-            (
-                ((*actual - expected).abs() / radiance.max_element()).max_element(),
-                k,
-            )
+            (((*actual - expected).abs() / radiance.max_element()).max_element(), k)
         })
         .max_by(|a, b| a.0.total_cmp(&b.0))
         .expect("coefficients to compare");
@@ -264,11 +236,7 @@ pub(super) fn check_atmosphere_sh(gpu: &GpuDevice) {
     app.world.insert(entity, Atmosphere::default());
     spawn_light(
         &mut app,
-        sun(
-            AtmosphereLight::Primary,
-            Vec3::new(1.0, 0.96, 0.9),
-            100_000.0,
-        ),
+        sun(AtmosphereLight::Primary, Vec3::new(1.0, 0.96, 0.9), 100_000.0),
         towards(20.0, 30.0),
     );
     assert_eq!(render(&mut app, gpu), [BUILD[0], BUILD[1], CAPTURE]);
@@ -294,12 +262,7 @@ pub(super) fn check_cubemap_sh(gpu: &GpuDevice) {
     assert_eq!(version(&app), None, "the lighting waits for its capture");
     assert!(render(&mut app, gpu).is_empty());
     assert_eq!(version(&app), Some(1));
-    check_projection(
-        &app,
-        gpu,
-        "cubemap turned 90 degrees",
-        CUBEMAP_IRRADIANCE_TOLERANCE,
-    );
+    check_projection(&app, gpu, "cubemap turned 90 degrees", CUBEMAP_IRRADIANCE_TOLERANCE);
     let cube = |texture: &Texture| read_texture(gpu, texture, 0, cube_size(SIZE));
     assert_eq!(
         cube(&app.world.resource::<EnvironmentLighting>().cube.texture),
@@ -314,10 +277,7 @@ pub(super) fn check_cubemap_sh(gpu: &GpuDevice) {
     assert_eq!(version(&app), Some(2));
     check_projection(&app, gpu, "cubemap", CUBEMAP_IRRADIANCE_TOLERANCE);
     for _ in 0..2 {
-        assert_eq!(
-            render_with(&mut app, gpu, SkyEnvironmentUpdate::EveryFrame),
-            [CAPTURE]
-        );
+        assert_eq!(render_with(&mut app, gpu, SkyEnvironmentUpdate::EveryFrame), [CAPTURE]);
     }
     assert!(render(&mut app, gpu).is_empty());
     assert_eq!(version(&app), Some(4));

@@ -50,8 +50,7 @@ fn imported_parameters_describe_and_validate_the_draft_without_writing() {
 #[test]
 fn structural_and_style_edits_resolve_component_imports() {
     let (_temp, entry) = fixture();
-    let (inserted, id) =
-        insert_ui_element_template(Some(&entry), ENTRY, "panel", "button").unwrap();
+    let (inserted, id) = insert_ui_element_template(Some(&entry), ENTRY, "panel", "button").unwrap();
     let styled = set_inline_style_property(Some(&entry), &inserted, &id, "width", "20px").unwrap();
     let moved = move_ui_element(
         Some(&entry),
@@ -92,18 +91,13 @@ fn changed_and_missing_imports_are_rechecked_before_accepting_an_edit() {
 fn html_attribute_forms_survive_component_edits_and_id_preparation() {
     let (_temp, entry) = fixture();
     let unquoted = ENTRY.replace("data-acacia-id='instance'", "data-acacia-id=instance");
-    let edited =
-        edit_ui_element_field(Some(&entry), &unquoted, "instance", "attr:count", "9").unwrap();
+    let edited = edit_ui_element_field(Some(&entry), &unquoted, "instance", "attr:count", "9").unwrap();
     assert_eq!(edited, unquoted.replace("count='3'", "count='9'"));
-    let markup =
-        "<html><body><input disabled><label data-acacia-id=input>Existing</label></body></html>";
+    let markup = "<html><body><input disabled><label data-acacia-id=input>Existing</label></body></html>";
     let (prepared, count) = add_missing_authoring_ids(None, markup).unwrap();
     assert_eq!(count, 1);
     assert_eq!(
         prepared,
-        markup.replace(
-            "<input disabled>",
-            "<input disabled data-acacia-id=\"input-2\">"
-        )
+        markup.replace("<input disabled>", "<input disabled data-acacia-id=\"input-2\">")
     );
 }

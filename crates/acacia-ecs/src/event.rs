@@ -98,12 +98,9 @@ impl Events {
     /// Register a new event type. No-op if already registered.
     pub fn register<E: Event>(&mut self) {
         let type_id = TypeId::of::<E>();
-        self.queues.entry(type_id).or_insert_with(|| {
-            BorrowCell::new_named(
-                Box::new(EventQueue::<E>::new()),
-                core::any::type_name::<E>(),
-            )
-        });
+        self.queues
+            .entry(type_id)
+            .or_insert_with(|| BorrowCell::new_named(Box::new(EventQueue::<E>::new()), core::any::type_name::<E>()));
     }
 
     /// Send an event. Panics if the event type was not registered.
@@ -138,18 +135,15 @@ impl Events {
     /// Acquire a checked event reader without requiring exclusive access.
     pub fn read_queue<E: Event>(&self) -> Option<Borrow<'_, [E]>> {
         let type_id = TypeId::of::<E>();
-        self.queues
-            .get(&type_id)
-            .map(BorrowCell::borrow)
-            .map(|queue| {
-                Borrow::map(queue, |queue| {
-                    queue
-                        .as_any()
-                        .downcast_ref::<EventQueue<E>>()
-                        .expect("type mismatch")
-                        .read()
-                })
+        self.queues.get(&type_id).map(BorrowCell::borrow).map(|queue| {
+            Borrow::map(queue, |queue| {
+                queue
+                    .as_any()
+                    .downcast_ref::<EventQueue<E>>()
+                    .expect("type mismatch")
+                    .read()
             })
+        })
     }
 
     /// Swap all event queues (front = back, clear old front).

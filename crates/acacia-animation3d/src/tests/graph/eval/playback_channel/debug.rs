@@ -27,9 +27,10 @@ fn record(player: &mut Player, debug: &mut AnimatorDebug3D) -> Frame {
 
 /// The node index of the channel whose first state is `first`.
 fn channel_node(graph: &AnimationGraph, first: &str) -> u16 {
-    let index = graph.nodes.iter().position(
-        |node| matches!(node, GraphNode::PlaybackChannel { states, .. } if states[0].name == first),
-    );
+    let index = graph
+        .nodes
+        .iter()
+        .position(|node| matches!(node, GraphNode::PlaybackChannel { states, .. } if states[0].name == first));
     index.expect("playback channel node") as u16
 }
 
@@ -50,11 +51,7 @@ fn going() -> (Player, [AssetId; 2]) {
     let b = ramp(&mut server, AssetId::NIL, 1.0, LoopMode::Loop, 2.0);
     let graph = compile(
         Vec::new(),
-        vec![
-            clip(1, a),
-            clip(2, b),
-            channel(3, vec![state("a", 1), state("b", 2)]),
-        ],
+        vec![clip(1, a), clip(2, b), channel(3, vec![state("a", 1), state("b", 2)])],
         3,
     );
     (Player::new(server, graph), [a, b])
@@ -64,10 +61,7 @@ fn going() -> (Player, [AssetId; 2]) {
 fn a_settled_channel_counts_passes_in_its_normalized_time() {
     let (mut player, [a, _]) = going();
     let mut debug = AnimatorDebug3D::default();
-    let frame = (0..10)
-        .map(|_| record(&mut player, &mut debug))
-        .last()
-        .unwrap();
+    let frame = (0..10).map(|_| record(&mut player, &mut debug)).last().unwrap();
     // Ten steps into a one-second loop: a quarter into its second pass.
     assert_eq!(player.cursor(a), 1.25);
     assert_eq!(sampled_cursor(&frame, a), Some(1.25));
@@ -143,8 +137,7 @@ fn a_running_transition_reports_what_the_blob_holds() {
 #[test]
 fn an_interrupted_transition_blends_from_a_frozen_state_without_a_time() {
     let mut server = clip_server();
-    let clips =
-        [1.0, 2.0, 3.0].map(|height| ramp(&mut server, AssetId::NIL, 1.0, LoopMode::Loop, height));
+    let clips = [1.0, 2.0, 3.0].map(|height| ramp(&mut server, AssetId::NIL, 1.0, LoopMode::Loop, height));
     let graph = compile(
         Vec::new(),
         vec![
@@ -210,9 +203,7 @@ fn a_nested_channel_has_an_entry_only_while_its_state_runs() {
     let inner = channel_node(&player.graph, "i1");
     // The outer channel precedes the nodes its states own.
     assert!(outer < inner);
-    let nodes = |debug: &AnimatorDebug3D| -> Vec<u16> {
-        channels(debug).iter().map(|channel| channel.node).collect()
-    };
+    let nodes = |debug: &AnimatorDebug3D| -> Vec<u16> { channels(debug).iter().map(|channel| channel.node).collect() };
     for _ in 0..2 {
         record(&mut player, &mut debug);
         assert_eq!(nodes(&debug), [outer, inner]);

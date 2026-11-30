@@ -13,31 +13,24 @@
 //! a compiled document that may not exist.
 
 use acacia_ui_api::{
-    SELECTION_MODE_ATTRIBUTE, UiAuthoringEntryId, UiAuthoringEntryKind, UiAuthoringManifest,
-    UiAuthoringObligation, UiBindingId, UiPropertyId, UiSelectionMode,
+    SELECTION_MODE_ATTRIBUTE, UiAuthoringEntryId, UiAuthoringEntryKind, UiAuthoringManifest, UiAuthoringObligation,
+    UiBindingId, UiPropertyId, UiSelectionMode,
 };
 use acacia_ui_core::compiled::{
-    CompiledBindingKind, CompiledBindingSurface, binding_attribute, binding_attributes,
-    bound_property,
+    CompiledBindingKind, CompiledBindingSurface, binding_attribute, binding_attributes, bound_property,
 };
 use acacia_ui_core::{UiAuthoredElementRole, authored_element_role};
 
 use crate::compile::compile_ui_source;
 use crate::compile::component::{ComponentDefinition, collect_definitions};
 use crate::diagnostic::UiCompileError;
-use crate::source::{
-    LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceRange, parse_ui_source,
-};
+use crate::source::{LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceRange, parse_ui_source};
 
 /// Describe the document authored at `document`.
 ///
 /// The markup is parsed once and compiled from that parse, so the description
 /// and the diagnostics describe the same tree.
-pub fn describe_ui_document(
-    document: &str,
-    markup: &str,
-    manifest: &UiAuthoringManifest,
-) -> UiDocumentDescription {
+pub fn describe_ui_document(document: &str, markup: &str, manifest: &UiAuthoringManifest) -> UiDocumentDescription {
     let source = parse_ui_source(markup);
     describe_ui_source(document, source, manifest)
 }
@@ -106,9 +99,9 @@ impl UiDocumentDescription {
 
     /// The entry document's element carrying the authoring identity `name`.
     pub fn element_by_identity(&self, name: &str) -> Option<&UiElementDescription> {
-        self.elements.iter().find(|element| {
-            element.range.document == 0 && element.identity.as_deref() == Some(name)
-        })
+        self.elements
+            .iter()
+            .find(|element| element.range.document == 0 && element.identity.as_deref() == Some(name))
     }
 
     /// Every component the document declares, in authored order.
@@ -174,25 +167,20 @@ impl UiElementDescription {
 
     /// The attribute named `name`.
     pub fn attribute(&self, name: &str) -> Option<&UiAttributeDescription> {
-        self.attributes
-            .iter()
-            .find(|attribute| attribute.name == name)
+        self.attributes.iter().find(|attribute| attribute.name == name)
     }
 
     /// What this element offers a binding: its tag, and the selection its
     /// authored `selection-mode` declares.
     pub fn binding_surface(&self) -> CompiledBindingSurface<'_> {
         CompiledBindingSurface {
-            input_type: self
-                .attribute("type")
-                .map(|attribute| attribute.value.as_str()),
+            input_type: self.attribute("type").map(|attribute| attribute.value.as_str()),
             tag: &self.tag,
             selection_mode: UiSelectionMode::for_element(
                 &self.tag,
                 self.attribute(SELECTION_MODE_ATTRIBUTE)
                     .map(|attribute| attribute.value.as_str()),
-                self.attribute("multiple")
-                    .map(|attribute| attribute.value.as_str()),
+                self.attribute("multiple").map(|attribute| attribute.value.as_str()),
             ),
         }
     }
@@ -314,10 +302,7 @@ pub struct UiPackageDescription {
 }
 
 /// Describe every element the author wrote.
-fn describe_elements(
-    source: &UiSourceDocument,
-    manifest: &UiAuthoringManifest,
-) -> Vec<UiElementDescription> {
+fn describe_elements(source: &UiSourceDocument, manifest: &UiAuthoringManifest) -> Vec<UiElementDescription> {
     let mut described = Vec::new();
     for index in 0..source.nodes().len() as u32 {
         // The parser's own document node stands above the authored `<html>`
@@ -358,10 +343,7 @@ fn describe_elements(
 }
 
 /// Describe every attribute one element carries.
-fn describe_attributes(
-    element: &UiSourceElement,
-    manifest: &UiAuthoringManifest,
-) -> Vec<UiAttributeDescription> {
+fn describe_attributes(element: &UiSourceElement, manifest: &UiAuthoringManifest) -> Vec<UiAttributeDescription> {
     element
         .attributes
         .iter()
@@ -407,10 +389,7 @@ fn describe_bindings(elements: &[UiElementDescription]) -> Vec<UiBindingDescript
 }
 
 /// Describe every package the described elements need.
-fn describe_packages(
-    manifest: &UiAuthoringManifest,
-    elements: &[UiElementDescription],
-) -> Vec<UiPackageDescription> {
+fn describe_packages(manifest: &UiAuthoringManifest, elements: &[UiElementDescription]) -> Vec<UiPackageDescription> {
     let mut described: Vec<UiPackageDescription> = Vec::new();
     for element in elements {
         let Some(owner) = element.owner.as_deref() else {
@@ -430,9 +409,7 @@ fn describe_packages(
         described.push(UiPackageDescription {
             owner: owner.to_owned(),
             schema_version: package.schema_version(),
-            runtime_extension: package
-                .runtime_extension()
-                .map(|key| key.as_str().to_owned()),
+            runtime_extension: package.runtime_extension().map(|key| key.as_str().to_owned()),
             elements: vec![element.source],
         });
     }

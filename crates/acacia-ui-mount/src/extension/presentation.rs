@@ -22,10 +22,7 @@ impl UiExtensionElements<'_> {
     }
 
     /// The authored identity, resolved through the current mount's handle.
-    pub fn authored_id(
-        &self,
-        element: UiExtensionElement,
-    ) -> Result<Option<&str>, UiExtensionRefusal> {
+    pub fn authored_id(&self, element: UiExtensionElement) -> Result<Option<&str>, UiExtensionRefusal> {
         let instance = self.instance(element)?;
         let node = instance.resolve(element.element)?;
         let authored = &instance.dom().nodes[node as usize];
@@ -60,11 +57,7 @@ impl UiExtensionElements<'_> {
             key.filter(|key| !key.is_empty())
                 .map(|key| UiImageSource::Asset(key.to_owned())),
         );
-        if instance.nodes[node as usize]
-            .image_placement
-            .take()
-            .is_some()
-        {
+        if instance.nodes[node as usize].image_placement.take().is_some() {
             instance.mark_dirty(node, acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
             changed = true;
         }
@@ -95,7 +88,9 @@ impl crate::mounted::MountedUiInstance {
         element: acacia_ui_api::UiElementId,
     ) -> Result<acacia_ui_paint::UiObjectImageLayout, crate::mounted::UiHandleRefusal> {
         let node = self.resolve(element)?;
-        Ok(crate::systems::geometry::image_values::ui_object_image_layout(self.style(node)))
+        Ok(crate::systems::geometry::image_values::ui_object_image_layout(
+            self.style(node),
+        ))
     }
 
     /// Whether a live element can present pixels, through its current layout,
@@ -106,11 +101,7 @@ impl crate::mounted::MountedUiInstance {
         windows: Option<&acacia_window::Windows>,
     ) -> Result<bool, crate::mounted::UiHandleRefusal> {
         let node = self.resolve(element)?;
-        if windows.is_some_and(|windows| {
-            windows
-                .get(self.target_window)
-                .is_some_and(|window| window.minimized)
-        }) {
+        if windows.is_some_and(|windows| windows.get(self.target_window).is_some_and(|window| window.minimized)) {
             return Ok(false);
         }
         Ok(element_is_drawn(self, node))
@@ -141,8 +132,7 @@ fn element_is_drawn(instance: &crate::mounted::MountedUiInstance, node: u32) -> 
         if view.style(index).display == Display::None || !instance.is_visible_at(index) {
             return false;
         }
-        if let (Some(rect), Some(at)) = (visible.as_mut(), coordinates(index).filter(|_| laid_out))
-        {
+        if let (Some(rect), Some(at)) = (visible.as_mut(), coordinates(index).filter(|_| laid_out)) {
             let border = at.border_box;
             let bounds = [border.x, border.y, border.width, border.height];
             let clip = if index == instance.root() {

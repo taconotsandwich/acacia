@@ -10,21 +10,23 @@ fn pump_health_delta(world: &mut acacia_acceptance::AcceptanceWorld) {
 
 #[cucumber::then("the client retains exactly 1 entity mapping")]
 fn client_mapping(world: &mut acacia_acceptance::AcceptanceWorld) {
-    crate::steps::require_reviewed_step(world.record_reviewed_loopback_replication(
-        acacia_acceptance::ReviewedLoopbackAssertion::EntityMapping,
-    ));
+    crate::steps::require_reviewed_step(
+        world.record_reviewed_loopback_replication(acacia_acceptance::ReviewedLoopbackAssertion::EntityMapping),
+    );
 }
 
 #[cucumber::then("the client contains the exact changed Health component")]
 fn client_health(world: &mut acacia_acceptance::AcceptanceWorld) {
-    crate::steps::require_reviewed_step(world.record_reviewed_loopback_replication(
-        acacia_acceptance::ReviewedLoopbackAssertion::Health,
-    ));
+    crate::steps::require_reviewed_step(
+        world.record_reviewed_loopback_replication(acacia_acceptance::ReviewedLoopbackAssertion::Health),
+    );
 }
 
 #[cucumber::then("no unrelated applied message is observed")]
 fn unrelated_messages(world: &mut acacia_acceptance::AcceptanceWorld) {
-    crate::steps::require_reviewed_step(world.record_reviewed_loopback_replication(
-        acacia_acceptance::ReviewedLoopbackAssertion::UnrelatedAppliedMessages,
-    ));
+    crate::steps::require_reviewed_step(
+        world.record_reviewed_loopback_replication(
+            acacia_acceptance::ReviewedLoopbackAssertion::UnrelatedAppliedMessages,
+        ),
+    );
 }

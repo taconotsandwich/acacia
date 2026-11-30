@@ -63,17 +63,11 @@ impl LatencyCompensation {
         postcard::experimental::serialized_size(&(*b"LCMP", self.snapshot()))
             .map_err(|_| DspSnapshotError::InvalidState)
     }
-    pub fn write_snapshot(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, DspSnapshotError> {
+    pub fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
         acacia_audio_effects::dsp::snapshot::write_value((*b"LCMP", self.snapshot()), output)
     }
 
-    pub fn from_snapshot(
-        bytes: &[u8],
-        memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<Box<Self>, AudioError> {
+    pub fn from_snapshot(bytes: &[u8], memory: &acacia_audio_core::AudioMemory) -> Result<Box<Self>, AudioError> {
         let saved = read_snapshot(bytes).map_err(|_| invalid())?;
         let preparation = saved.preparation;
         let mut restored = preparation.build(memory)?;
@@ -82,8 +76,7 @@ impl LatencyCompensation {
             if let Some(line) = read_line(&mut reader, preparation, index).map_err(|_| invalid())? {
                 let offset = index * restored.stride;
                 let delay = line.samples.len();
-                line.samples
-                    .copy_to(&mut restored.memory[offset..offset + delay]);
+                line.samples.copy_to(&mut restored.memory[offset..offset + delay]);
                 *destination = DelayLine {
                     key: Some(line.key),
                     delay,
@@ -91,9 +84,7 @@ impl LatencyCompensation {
                 };
             }
         }
-        restored
-            .restore_histories(saved.histories)
-            .map_err(|_| invalid())?;
+        restored.restore_histories(saved.histories).map_err(|_| invalid())?;
         saved.downstream.copy_to(&mut restored.downstream);
         saved.path.copy_to(&mut restored.path);
         restored.active = saved.active;
@@ -107,9 +98,7 @@ impl LatencyCompensation {
 fn read_snapshot(bytes: &[u8]) -> Result<BorrowedState<'_>, DspSnapshotError> {
     let mut reader = Reader::with_header(*b"LCMP", bytes)?;
     let preparation: CompensationPreparation = reader.read()?;
-    preparation
-        .validate()
-        .map_err(|_| DspSnapshotError::InvalidState)?;
+    preparation.validate().map_err(|_| DspSnapshotError::InvalidState)?;
     let count = preparation.line_count();
     if reader.read::<usize>()? != count {
         return Err(DspSnapshotError::InvalidState);
@@ -153,16 +142,14 @@ fn read_line<'a>(
     let line = Line {
         key: reader.read::<RouteKey>()?,
         cursor: reader.read::<usize>()?,
-        samples: reader.bounded_sequence(
-            preparation.frames as usize * preparation.channels,
-            |_, value: f32| value.is_finite(),
-        )?,
+        samples: reader.bounded_sequence(preparation.frames as usize * preparation.channels, |_, value: f32| {
+            value.is_finite()
+        })?,
     };
     if line.key.target as usize >= preparation.buses
         || line.key.tap > 2
         || (index >= preparation.voices * VOICE_ROUTES
-            && (index
-                < preparation.voices * VOICE_ROUTES + preparation.buses + preparation.send_slots
+            && (index < preparation.voices * VOICE_ROUTES + preparation.buses + preparation.send_slots
                 || index
                     >= preparation.voices * VOICE_ROUTES
                         + preparation.buses

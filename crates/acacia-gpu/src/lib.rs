@@ -35,50 +35,44 @@ pub mod timestamp_query;
 #[cfg(target_os = "macos")]
 pub use acacia_rhi::MachSendRight;
 pub use acacia_rhi::{
-    AdapterInfo, AdapterSelection, AddressSpace, BackendId, DeviceClass, DevicePreference, Fact,
-    FactQuality, GraphicsCapabilities, MemoryHeapInfo, MemoryPropertyFlags, PhysicalDeviceId,
-    PowerClass, QueueCapabilities, QueueInfo, SharedMemoryHandle, SharedTextureMemory,
-    SoftwareAdapterPolicy, SubmissionId, SurfaceIssue, TimestampResults, TransferStatistics,
-    VideoDecodeProfile,
+    AdapterInfo, AdapterSelection, AddressSpace, BackendId, DeviceClass, DevicePreference, Fact, FactQuality,
+    GraphicsCapabilities, MemoryHeapInfo, MemoryPropertyFlags, PhysicalDeviceId, PowerClass, QueueCapabilities,
+    QueueInfo, SharedMemoryHandle, SharedTextureMemory, SoftwareAdapterPolicy, SubmissionId, SurfaceIssue,
+    TimestampResults, TransferStatistics, VideoDecodeProfile,
 };
 
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub use acacia_rhi_ash::VulkanInterop;
 pub use api::{
-    AddressMode, AstcBlock, AstcChannel, BlendComponent, BlendFactor, BlendOperation, BlendState,
-    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Color, ColorTargetState, ColorWrites,
-    CompareFunction, DepthBiasState, DepthStencilState, Extent3d, Face,
-    FilterMode as GpuFilterMode, FrontFace, GraphicsFeatures, GraphicsLimits, IndexFormat, LoadOp,
-    MemoryIntent, MipmapFilterMode, MultisampleState, Operations, Origin3d, PrimitiveState,
-    PrimitiveTopology, SamplerBorderColor, SamplerDescriptor, ShaderArtifactPackage,
-    ShaderEntryPoint, ShaderOverride, ShaderStage, ShaderStages, StencilFaceState,
-    StencilOperation, StencilState, StorageTextureAccess, StoreOp, TexelCopyBufferLayout,
-    TextureAspect, TextureDimension, TextureFormat, TextureFormatFeatures, TextureSampleClass,
-    TextureSampleType, TextureUsages, TextureViewDimension, VertexAttribute, VertexBufferLayout,
-    VertexFormat, VertexStepMode,
+    AddressMode, AstcBlock, AstcChannel, BlendComponent, BlendFactor, BlendOperation, BlendState, BufferUsages,
+    COPY_BYTES_PER_ROW_ALIGNMENT, Color, ColorTargetState, ColorWrites, CompareFunction, DepthBiasState,
+    DepthStencilState, Extent3d, Face, FilterMode as GpuFilterMode, FrontFace, GraphicsFeatures, GraphicsLimits,
+    IndexFormat, LoadOp, MemoryIntent, MipmapFilterMode, MultisampleState, Operations, Origin3d, PrimitiveState,
+    PrimitiveTopology, SamplerBorderColor, SamplerDescriptor, ShaderArtifactPackage, ShaderEntryPoint, ShaderOverride,
+    ShaderStage, ShaderStages, StencilFaceState, StencilOperation, StencilState, StorageTextureAccess, StoreOp,
+    TexelCopyBufferLayout, TextureAspect, TextureDimension, TextureFormat, TextureFormatFeatures, TextureSampleClass,
+    TextureSampleType, TextureUsages, TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat,
+    VertexStepMode,
 };
 pub use bind_group_store::{BindGroupEntry, BindGroupStore};
 pub use buffer_pool::BufferPool;
 pub use buffer_store::{BufferDescriptor, BufferStore};
 #[cfg(feature = "compute")]
-pub use compute_buffer::{
-    ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeBufferType,
-};
+pub use compute_buffer::{ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeBufferType};
 #[cfg(feature = "compute")]
 pub use compute_shader::{
-    ComputeDispatchContext, ComputeDispatchError, ComputeDispatchQueue, ComputeKernel,
-    ComputeKernelDescriptor, ComputeShaderEntry, ComputeShaderHandle, ComputeShaderPackage,
-    ComputeShaderPackageError, ComputeShaderRegistry, ComputeStorageBufferLayout,
-    ComputeTextureLayout, ComputeTextureSampleType, ComputeUniformField, ComputeUniformLayout,
-    PendingDispatch, execute_compute_dispatches,
+    ComputeDispatchContext, ComputeDispatchError, ComputeDispatchQueue, ComputeKernel, ComputeKernelDescriptor,
+    ComputeShaderEntry, ComputeShaderHandle, ComputeShaderPackage, ComputeShaderPackageError, ComputeShaderRegistry,
+    ComputeStorageBufferLayout, ComputeTextureLayout, ComputeTextureSampleType, ComputeUniformField,
+    ComputeUniformLayout, PendingDispatch, execute_compute_dispatches,
 };
 pub use device::{BINDLESS_TEXTURE_ARRAY_SIZE, GpuDevice, GpuDeviceId};
 pub use error::GpuError;
 pub use frame_slots::FrameSlots;
 pub use frame_upload_batch::FrameUploadBatch;
 pub use handle::{
-    BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle, Handle,
-    RenderPipelineHandle, SamplerHandle, ShaderModuleHandle, TextureHandle, TextureViewHandle,
+    BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle, Handle, RenderPipelineHandle,
+    SamplerHandle, ShaderModuleHandle, TextureHandle, TextureViewHandle,
 };
 pub use pipeline_cache::{
     ComputePipelineDescriptor, FragmentState, PipelineCache, RenderPipelineDescriptor, VertexState,
@@ -87,27 +81,22 @@ pub use pipeline_cache::{
 pub use plugin::GpuComputePlugin;
 pub use plugin::GpuPlugin;
 pub use readback::{
-    ReadbackHandle, ReadbackRegistry, ReadbackRequest, ReadbackStatus, read_texture_rgba8,
-    read_texture_rgba8_into,
+    ReadbackHandle, ReadbackRegistry, ReadbackRequest, ReadbackStatus, read_texture_rgba8, read_texture_rgba8_into,
 };
-pub use render_texture::{
-    RenderTexture, RenderTextureFormat, RenderTextureRegistry, RenderTextureTarget,
-};
+pub use render_texture::{RenderTexture, RenderTextureFormat, RenderTextureRegistry, RenderTextureTarget};
 pub use runtime_info::GraphicsRuntimeInfo;
-pub use runtime_texture::{
-    FilterMode, RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry, TextureWrapMode,
-};
+pub use runtime_texture::{FilterMode, RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry, TextureWrapMode};
 pub use sampler_cache::SamplerCache;
 pub use selection::{
-    BackendRequirements, GraphicsBackendPreference, GraphicsConfig, LinkedBackend,
-    SelectionAttempt, SelectionDiagnostics, SelectionFailure, SelectionOutcome, linked_backend,
+    BackendRequirements, GraphicsBackendPreference, GraphicsConfig, LinkedBackend, SelectionAttempt,
+    SelectionDiagnostics, SelectionFailure, SelectionOutcome, linked_backend,
 };
 pub use shader_module_store::ShaderModuleStore;
 pub use streamed_buffer::{StreamedBuffer, StreamedBuffers};
 pub use surface::{Surface, SurfaceAlpha, SurfaceFrame};
 pub use texture_exchange::{
-    ExchangeFrame, ExchangeSlot, MAX_TEXTURE_EXCHANGE_SLOTS, TextureConsumer,
-    TextureExchangeDescriptor, TextureProducer, texture_exchange, texture_exchange_over,
+    ExchangeFrame, ExchangeSlot, MAX_TEXTURE_EXCHANGE_SLOTS, TextureConsumer, TextureExchangeDescriptor,
+    TextureProducer, texture_exchange, texture_exchange_over,
 };
 pub use texture_pool::TexturePool;
 pub use texture_store::{TextureDescriptor, TextureStore};

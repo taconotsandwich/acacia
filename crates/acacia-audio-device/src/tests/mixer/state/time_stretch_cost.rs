@@ -2,9 +2,7 @@ use crate::AudioState;
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
-use acacia_audio_voice::{
-    voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality,
-};
+use acacia_audio_voice::{voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality};
 
 #[derive(Clone, Copy)]
 struct Case {
@@ -32,13 +30,7 @@ fn processed_voice_callbacks_do_not_allocate_and_stay_finite() {
         TimeStretchQuality::Balanced,
         TimeStretchQuality::HighQuality,
     ] {
-        for (tempo, transpose) in [
-            (1.0, 0.0),
-            (0.25, 24.0),
-            (0.75, 7.0),
-            (1.3, -7.0),
-            (4.0, -24.0),
-        ] {
+        for (tempo, transpose) in [(1.0, 0.0), (0.25, 24.0), (0.75, 7.0), (1.3, -7.0), (4.0, -24.0)] {
             validate(
                 &clip,
                 Case {

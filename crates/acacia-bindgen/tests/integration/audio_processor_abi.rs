@@ -112,9 +112,5 @@ fn c_processor_descriptors_match_the_standalone_rust_sdk() {
         .arg(source)
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 }

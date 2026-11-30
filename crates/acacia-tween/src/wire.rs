@@ -172,11 +172,8 @@ pub fn phase(value: u8) -> Result<TweenUpdatePhase, TweenError> {
 
 impl WireTarget {
     fn output_callback_id(&self) -> Option<u64> {
-        self.output_callback.or_else(|| {
-            self.source
-                .as_ref()
-                .and_then(|source| source.output_callback_id())
-        })
+        self.output_callback
+            .or_else(|| self.source.as_ref().and_then(|source| source.output_callback_id()))
     }
     fn decode(&self) -> Result<TargetBinding, TweenError> {
         if self.output.is_some() || self.output_callback.is_some() {
@@ -195,9 +192,7 @@ impl WireTarget {
             }
             #[cfg(feature = "script-bridge")]
             {
-                let state = crate::output::registry::resolve(
-                    self.output.ok_or(TweenError::MissingBinding)?,
-                )?;
+                let state = crate::output::registry::resolve(self.output.ok_or(TweenError::MissingBinding)?)?;
                 let callback = self
                     .output_callback
                     .filter(|&id| id != 0)
@@ -300,8 +295,7 @@ pub fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
     if bytes.is_empty() || bytes.len() > 16 * 1024 * 1024 {
         return Err(TweenError::InvalidComposition);
     }
-    let wire: WireClip =
-        serde_json::from_slice(bytes).map_err(|_| TweenError::InvalidComposition)?;
+    let wire: WireClip = serde_json::from_slice(bytes).map_err(|_| TweenError::InvalidComposition)?;
     if wire.version != 1 || wire.nodes.is_empty() || wire.nodes.len() > 65_536 {
         return Err(TweenError::InvalidComposition);
     }
@@ -327,17 +321,8 @@ pub fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
                     && node.callback_name.is_none()
             }
             1 => !animation_fields && node.callback.is_none() && node.callback_name.is_none(),
-            2 => {
-                !animation_fields
-                    && (node.callback.is_some() ^ node.callback_name.is_some())
-                    && node.duration == 0.0
-            }
-            3 => {
-                !animation_fields
-                    && node.callback.is_none()
-                    && node.callback_name.is_none()
-                    && node.duration == 0.0
-            }
+            2 => !animation_fields && (node.callback.is_some() ^ node.callback_name.is_some()) && node.duration == 0.0,
+            3 => !animation_fields && node.callback.is_none() && node.callback_name.is_none() && node.duration == 0.0,
             _ => false,
         };
         if !valid_shape || node.kind != 3 && node.join_at != 0.0 {
@@ -348,8 +333,7 @@ pub fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
                 return Err(TweenError::InvalidComposition);
             }
         } else {
-            let parent =
-                usize::try_from(node.parent).map_err(|_| TweenError::InvalidComposition)?;
+            let parent = usize::try_from(node.parent).map_err(|_| TweenError::InvalidComposition)?;
             if parent >= i || wire.nodes[parent].kind != 3 {
                 return Err(TweenError::InvalidComposition);
             }
@@ -359,10 +343,7 @@ pub fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
             }
             children[parent].push(i);
         }
-        if let Some(id) = node
-            .target
-            .as_ref()
-            .and_then(|target| target.output_callback_id())
+        if let Some(id) = node.target.as_ref().and_then(|target| target.output_callback_id())
             && (id == 0 || !callbacks.insert(id))
         {
             return Err(TweenError::InvalidValue);
@@ -379,16 +360,9 @@ pub fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
         let settings = node.settings.decode()?;
         let content = match node.kind {
             0 => {
-                let target = node
-                    .target
-                    .as_ref()
-                    .ok_or(TweenError::MissingBinding)?
-                    .decode()?;
+                let target = node.target.as_ref().ok_or(TweenError::MissingBinding)?.decode()?;
                 let kind = node.value_kind.ok_or(TweenError::TypeMismatch)?;
-                if let TargetBinding::Channels {
-                    source_kind, mask, ..
-                } = &target
-                {
+                if let TargetBinding::Channels { source_kind, mask, .. } = &target {
                     let full = match source_kind {
                         crate::TweenValueKind::Vector2 => 3,
                         crate::TweenValueKind::Vector3 => 7,
@@ -403,10 +377,9 @@ pub fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
                         return Err(TweenError::TypeMismatch);
                     }
                 }
-                let to =
-                    TweenValue::from_components(kind, node.to.ok_or(TweenError::InvalidValue)?)
-                        .and_then(TweenValue::validated)
-                        .ok_or(TweenError::InvalidValue)?;
+                let to = TweenValue::from_components(kind, node.to.ok_or(TweenError::InvalidValue)?)
+                    .and_then(TweenValue::validated)
+                    .ok_or(TweenError::InvalidValue)?;
                 let from = node
                     .from
                     .map(|v| {
@@ -442,9 +415,7 @@ pub fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
                 } else {
                     #[cfg(feature = "script-bridge")]
                     {
-                        ClipContent::Callback(ClipCallback::Managed(
-                            node.callback.ok_or(TweenError::MissingBinding)?,
-                        ))
+                        ClipContent::Callback(ClipCallback::Managed(node.callback.ok_or(TweenError::MissingBinding)?))
                     }
                     #[cfg(not(feature = "script-bridge"))]
                     {
@@ -457,9 +428,7 @@ pub fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
                 let placements: Vec<_> = children[i]
                     .iter()
                     .map(|&child| {
-                        let clip = clips[child]
-                            .take()
-                            .expect("validated tree is built bottom up");
+                        let clip = clips[child].take().expect("validated tree is built bottom up");
                         let at = wire.nodes[child].at;
                         let end = at + clip.duration();
                         if clip.duration().is_finite() && !end.is_finite() {

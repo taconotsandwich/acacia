@@ -7,8 +7,7 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostVa
 pub struct PackageRouteHandler {
     pub package: &'static str,
     pub dispatch: fn(&mut EditorSession, PackageRoute, &EditorHostRequest) -> EditorHostResponse,
-    pub query:
-        fn(&EditorPanelSnapshot, PackageRoute, &EditorHostRequest) -> Option<EditorHostResponse>,
+    pub query: fn(&EditorPanelSnapshot, PackageRoute, &EditorHostRequest) -> Option<EditorHostResponse>,
 }
 
 /// The `query` of a package whose routes all mutate: none answers from the
@@ -57,11 +56,7 @@ pub trait LiveRouteServices {
     fn start_navmesh_bake(&self, bake: NavBakeRequest) -> Option<EditorJobId>;
     /// Ask the managed editor tool query `callback` with `request`: what the
     /// tool answered, or why it could not answer.
-    fn managed_tool_query(
-        &self,
-        callback: &str,
-        request: &EditorHostRequest,
-    ) -> Result<EditorHostValue, String>;
+    fn managed_tool_query(&self, callback: &str, request: &EditorHostRequest) -> Result<EditorHostValue, String>;
     /// Render one more viewport frame, for a change the viewport shows.
     fn request_viewport_frame(&self);
     /// Tell the editor code about a change by its event's wire kind. `false`
@@ -74,8 +69,7 @@ pub trait LiveRouteServices {
 /// handler answers there too.
 pub struct PackageLiveRouteHandler {
     pub package: &'static str,
-    pub dispatch:
-        fn(&dyn LiveRouteServices, PackageRoute, &EditorHostRequest) -> Option<EditorHostResponse>,
+    pub dispatch: fn(&dyn LiveRouteServices, PackageRoute, &EditorHostRequest) -> Option<EditorHostResponse>,
 }
 
 /// Answer `route` with a running editor's services, or `None` when no live

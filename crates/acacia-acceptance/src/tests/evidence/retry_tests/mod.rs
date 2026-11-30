@@ -11,17 +11,11 @@ fn retry_metadata_invalidates_the_run_instead_of_accepting_a_later_attempt() {
 
     assert!(reject_retry_metadata(
         &mut accumulator,
-        Some(Retries {
-            current: 0,
-            left: 1,
-        }),
+        Some(Retries { current: 0, left: 1 }),
     ));
     assert!(reject_retry_metadata(
         &mut accumulator,
-        Some(Retries {
-            current: 1,
-            left: 0,
-        }),
+        Some(Retries { current: 1, left: 0 }),
     ));
     accumulator.mark_run_finished();
 

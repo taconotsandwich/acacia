@@ -42,21 +42,12 @@ fn level_zero_and_skeletons_without_levels_keep_every_bone() {
     let id = AssetId::new();
     let plain = graph(id, AssetId::new());
     // Nothing to derive: the level is what the skeleton authors.
-    assert_eq!(
-        derive_lod_bones(id, &skeleton, &plain, 1, &[], &[]),
-        [0, 1, 3]
-    );
+    assert_eq!(derive_lod_bones(id, &skeleton, &plain, 1, &[], &[]), [0, 1, 3]);
     let mut graph = plain.clone();
     graph.nodes.insert(1, look_at(vec![4]));
-    assert_eq!(
-        derive_lod_bones(id, &skeleton, &graph, 0, &[], &[]),
-        [0, 1, 2, 3, 4]
-    );
+    assert_eq!(derive_lod_bones(id, &skeleton, &graph, 0, &[], &[]), [0, 1, 2, 3, 4]);
     skeleton.bone_lods.clear();
-    assert_eq!(
-        derive_lod_bones(id, &skeleton, &graph, 1, &[], &[4]),
-        [0, 1, 2, 3, 4]
-    );
+    assert_eq!(derive_lod_bones(id, &skeleton, &graph, 1, &[], &[4]), [0, 1, 2, 3, 4]);
 }
 
 #[test]
@@ -157,8 +148,7 @@ fn graph_records_are_released_with_their_bindings() {
     let skeleton = body();
     let id = AssetId::new();
     let mut scene = Scene::new(server(&skeleton, id));
-    let clip =
-        crate::test_assets::load(scene.server(), AssetId::new(), &animated_clip(id, 10, 0.0));
+    let clip = crate::test_assets::load(scene.server(), AssetId::new(), &animated_clip(id, 10, 0.0));
     let mapping = crate::test_assets::load(scene.server(), AssetId::new(), &body_mirror());
     let mut graph = graph(id, clip.id());
     graph.nodes.truncate(1);

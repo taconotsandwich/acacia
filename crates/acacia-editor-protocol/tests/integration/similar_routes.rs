@@ -12,9 +12,7 @@ fn a_mistyped_route_suggests_the_one_it_meant_first() {
 #[test]
 fn a_route_from_another_namespace_is_found_by_its_operation() {
     crate::initialize_editor_registry();
-    assert!(
-        similar_routes("Acacia.Editor.Nodes.Reparent").contains(&api::WORLD_WORLD_NODES_REPARENT)
-    );
+    assert!(similar_routes("Acacia.Editor.Nodes.Reparent").contains(&api::WORLD_WORLD_NODES_REPARENT));
 }
 
 #[test]

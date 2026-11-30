@@ -169,17 +169,8 @@ fn an_unknown_state_is_rejected_and_keeps_what_plays() {
 #[test]
 fn an_unknown_channel_is_rejected_by_the_next_evaluation() {
     let mut scene = Scene::new();
-    let clip_node_id = StateTarget {
-        channel: 1,
-        state: 0,
-    };
-    let missing = scene.play(
-        StateTarget {
-            channel: 77,
-            state: 0,
-        },
-        0.0,
-    );
+    let clip_node_id = StateTarget { channel: 1, state: 0 };
+    let missing = scene.play(StateTarget { channel: 77, state: 0 }, 0.0);
     let not_a_channel = scene.play(clip_node_id, 0.0);
     assert_eq!(scene.result(missing), PlaybackResult::Active);
 

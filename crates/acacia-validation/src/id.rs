@@ -56,10 +56,7 @@ macro_rules! canonical_policy_id {
             fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
                 write!(
                     formatter,
-                    concat!(
-                        $label,
-                        " ID `{}` must be canonical lowercase dot/kebab-case"
-                    ),
+                    concat!($label, " ID `{}` must be canonical lowercase dot/kebab-case"),
                     self.value
                 )
             }
@@ -70,11 +67,7 @@ macro_rules! canonical_policy_id {
 }
 
 canonical_policy_id!(OracleId, OracleIdError, "oracle");
-canonical_policy_id!(
-    NegativeControlId,
-    NegativeControlIdError,
-    "negative control"
-);
+canonical_policy_id!(NegativeControlId, NegativeControlIdError, "negative control");
 canonical_policy_id!(MutationId, MutationIdError, "mutation");
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
@@ -130,17 +123,13 @@ impl fmt::Display for RequirementIdError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Empty => formatter.write_str("requirement id is empty"),
-            Self::TooFewSegments => {
-                formatter.write_str("requirement id must contain at least three segments")
-            }
+            Self::TooFewSegments => formatter.write_str("requirement id must contain at least three segments"),
             Self::EmptySegment => formatter.write_str("requirement id contains an empty segment"),
-            Self::InvalidSegmentBoundary => formatter.write_str(
-                "requirement id segments must begin and end with an ASCII lowercase letter or digit",
-            ),
-            Self::InvalidCharacter(character) => write!(
-                formatter,
-                "requirement id contains invalid character {character:?}"
-            ),
+            Self::InvalidSegmentBoundary => formatter
+                .write_str("requirement id segments must begin and end with an ASCII lowercase letter or digit"),
+            Self::InvalidCharacter(character) => {
+                write!(formatter, "requirement id contains invalid character {character:?}")
+            }
         }
     }
 }
@@ -200,12 +189,8 @@ impl fmt::Display for EvidenceDefinitionIdError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Empty => formatter.write_str("evidence definition id is empty"),
-            Self::TooFewSegments => {
-                formatter.write_str("evidence definition id must contain at least two segments")
-            }
-            Self::EmptySegment => {
-                formatter.write_str("evidence definition id contains an empty segment")
-            }
+            Self::TooFewSegments => formatter.write_str("evidence definition id must contain at least two segments"),
+            Self::EmptySegment => formatter.write_str("evidence definition id contains an empty segment"),
             Self::InvalidSegmentBoundary => formatter.write_str(
                 "evidence definition id segments must begin and end with an ASCII lowercase letter or digit",
             ),
@@ -241,9 +226,7 @@ fn validate_requirement_id(value: &str) -> Result<(), RequirementIdError> {
         }
 
         let bytes = segment.as_bytes();
-        if !is_lowercase_alphanumeric(bytes[0])
-            || !is_lowercase_alphanumeric(bytes[bytes.len() - 1])
-        {
+        if !is_lowercase_alphanumeric(bytes[0]) || !is_lowercase_alphanumeric(bytes[bytes.len() - 1]) {
             return Err(RequirementIdError::InvalidSegmentBoundary);
         }
     }
@@ -271,9 +254,7 @@ fn validate_evidence_definition_id(value: &str) -> Result<(), EvidenceDefinition
             }
         }
         let bytes = segment.as_bytes();
-        if !is_lowercase_alphanumeric(bytes[0])
-            || !is_lowercase_alphanumeric(bytes[bytes.len() - 1])
-        {
+        if !is_lowercase_alphanumeric(bytes[0]) || !is_lowercase_alphanumeric(bytes[bytes.len() - 1]) {
             return Err(EvidenceDefinitionIdError::InvalidSegmentBoundary);
         }
     }

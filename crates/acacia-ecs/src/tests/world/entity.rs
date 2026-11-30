@@ -102,11 +102,7 @@ fn entity_id_removed_on_despawn() {
 fn add_and_get_component() {
     let mut world = world_with_components();
     let e = world.spawn();
-    let pos = Position {
-        x: 1.0,
-        y: 2.0,
-        z: 3.0,
-    };
+    let pos = Position { x: 1.0, y: 2.0, z: 3.0 };
     world.add_component(e, pos);
     assert_eq!(world.get_component::<Position>(e).as_deref(), Some(&pos));
 }
@@ -115,22 +111,8 @@ fn add_and_get_component() {
 fn add_component_moves_archetype() {
     let mut world = world_with_components();
     let e = world.spawn();
-    world.add_component(
-        e,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
-    world.add_component(
-        e,
-        Velocity {
-            x: 0.0,
-            y: 1.0,
-            z: 0.0,
-        },
-    );
+    world.add_component(e, Position { x: 1.0, y: 0.0, z: 0.0 });
+    world.add_component(e, Velocity { x: 0.0, y: 1.0, z: 0.0 });
 
     let meta = world.entities[e.index() as usize];
     let table = world.archetypes.get(meta.archetype_id);
@@ -144,33 +126,15 @@ fn add_component_moves_archetype() {
 fn remove_component_moves_archetype() {
     let mut world = world_with_components();
     let e = world.spawn();
-    world.add_component(
-        e,
-        Position {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
-    );
-    world.add_component(
-        e,
-        Velocity {
-            x: 4.0,
-            y: 5.0,
-            z: 6.0,
-        },
-    );
+    world.add_component(e, Position { x: 1.0, y: 2.0, z: 3.0 });
+    world.add_component(e, Velocity { x: 4.0, y: 5.0, z: 6.0 });
 
     let removed = world.remove_component::<Position>(e);
     assert!(removed);
     assert!(world.get_component::<Position>(e).is_none());
     assert_eq!(
         world.get_component::<Velocity>(e).as_deref(),
-        Some(&Velocity {
-            x: 4.0,
-            y: 5.0,
-            z: 6.0
-        })
+        Some(&Velocity { x: 4.0, y: 5.0, z: 6.0 })
     );
 }
 
@@ -184,23 +148,16 @@ fn get_component_mut_modifies() {
         h.hp = 50;
     }
 
-    assert_eq!(
-        world.get_component::<Health>(e).as_deref(),
-        Some(&Health { hp: 50 })
-    );
+    assert_eq!(world.get_component::<Health>(e).as_deref(), Some(&Health { hp: 50 }));
 }
 
 #[test]
 fn dynamic_component_pointer_lookup_is_entity_direct() {
     let mut world = World::new();
     let health_type = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        health_type,
-        core::alloc::Layout::new::<u32>(),
-        None,
-        None,
-        "Health",
-    );
+    world
+        .component_registry_mut()
+        .register_by_id(health_type, core::alloc::Layout::new::<u32>(), None, None, "Health");
     let entity = world.spawn();
     world
         .add_component_by_id(entity, health_type, &75u32.to_ne_bytes())
@@ -225,54 +182,21 @@ fn multiple_entities_same_archetype() {
     let e1 = world.spawn();
     let e2 = world.spawn();
 
-    world.add_component(
-        e0,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
-    world.add_component(
-        e1,
-        Position {
-            x: 2.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
-    world.add_component(
-        e2,
-        Position {
-            x: 3.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.add_component(e0, Position { x: 1.0, y: 0.0, z: 0.0 });
+    world.add_component(e1, Position { x: 2.0, y: 0.0, z: 0.0 });
+    world.add_component(e2, Position { x: 3.0, y: 0.0, z: 0.0 });
 
     assert_eq!(
         world.get_component::<Position>(e0).as_deref(),
-        Some(&Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0
-        })
+        Some(&Position { x: 1.0, y: 0.0, z: 0.0 })
     );
     assert_eq!(
         world.get_component::<Position>(e1).as_deref(),
-        Some(&Position {
-            x: 2.0,
-            y: 0.0,
-            z: 0.0
-        })
+        Some(&Position { x: 2.0, y: 0.0, z: 0.0 })
     );
     assert_eq!(
         world.get_component::<Position>(e2).as_deref(),
-        Some(&Position {
-            x: 3.0,
-            y: 0.0,
-            z: 0.0
-        })
+        Some(&Position { x: 3.0, y: 0.0, z: 0.0 })
     );
 }
 
@@ -282,22 +206,8 @@ fn despawn_cleans_components() {
     let e0 = world.spawn();
     let e1 = world.spawn();
 
-    world.add_component(
-        e0,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
-    world.add_component(
-        e1,
-        Position {
-            x: 2.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.add_component(e0, Position { x: 1.0, y: 0.0, z: 0.0 });
+    world.add_component(e1, Position { x: 2.0, y: 0.0, z: 0.0 });
 
     // Both are in the same archetype.
     let meta0 = world.entities[e0.index() as usize];
@@ -314,10 +224,7 @@ fn overwrite_existing_component() {
     let e = world.spawn();
     world.add_component(e, Health { hp: 100 });
     world.add_component(e, Health { hp: 42 });
-    assert_eq!(
-        world.get_component::<Health>(e).as_deref(),
-        Some(&Health { hp: 42 })
-    );
+    assert_eq!(world.get_component::<Health>(e).as_deref(), Some(&Health { hp: 42 }));
 }
 
 #[test]
@@ -361,16 +268,10 @@ fn reserved_entity_can_receive_component_before_flush() {
     world.add_component(e, Health { hp: 7 });
 
     assert!(world.is_alive(e));
-    assert_eq!(
-        world.get_component::<Health>(e).as_deref(),
-        Some(&Health { hp: 7 })
-    );
+    assert_eq!(world.get_component::<Health>(e).as_deref(), Some(&Health { hp: 7 }));
 
     world.flush_reserved_entity(e);
-    assert_eq!(
-        world.get_component::<Health>(e).as_deref(),
-        Some(&Health { hp: 7 })
-    );
+    assert_eq!(world.get_component::<Health>(e).as_deref(), Some(&Health { hp: 7 }));
 }
 
 #[test]

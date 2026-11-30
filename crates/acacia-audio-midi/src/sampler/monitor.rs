@@ -33,9 +33,7 @@ struct Shared {
 pub struct MidiSamplerMonitor(Arc<Shared>);
 
 impl MidiSamplerMonitor {
-    pub(super) fn new(
-        memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<Self, acacia_audio_core::AudioError> {
+    pub(super) fn new(memory: &acacia_audio_core::AudioMemory) -> Result<Self, acacia_audio_core::AudioError> {
         let storage = memory.reserve(
             acacia_audio_core::AudioMemoryCategory::Dsp,
             acacia_audio_core::memory::arc_storage_bytes::<Shared>() as u64,
@@ -54,11 +52,7 @@ impl MidiSamplerMonitor {
                 std::hint::spin_loop();
                 continue;
             }
-            let values = self
-                .0
-                .values
-                .each_ref()
-                .map(|value| value.load(Ordering::Relaxed));
+            let values = self.0.values.each_ref().map(|value| value.load(Ordering::Relaxed));
             std::sync::atomic::fence(Ordering::Acquire);
             if before == self.0.sequence.load(Ordering::Relaxed) {
                 return MidiSamplerStatus {

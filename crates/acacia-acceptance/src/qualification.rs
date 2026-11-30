@@ -14,16 +14,15 @@ mod test_support;
 use std::{collections::BTreeMap, fmt};
 
 use acacia_validation::{
-    AssessmentError, CatalogAssessment, CatalogCompleteness, CatalogValidationError,
-    EvidenceBundle, EvidenceValidationError, Oracle, OracleClass, OracleIndependence,
-    OracleStrength, RequiredEvidence, Requirement, RequirementCriticality, RequirementId,
-    RequirementInventory, ValidationCatalog, ValidationOutcome, VerificationBoundary,
+    AssessmentError, CatalogAssessment, CatalogCompleteness, CatalogValidationError, EvidenceBundle,
+    EvidenceValidationError, Oracle, OracleClass, OracleIndependence, OracleStrength, RequiredEvidence, Requirement,
+    RequirementCriticality, RequirementId, RequirementInventory, ValidationCatalog, ValidationOutcome,
+    VerificationBoundary,
 };
 
 use crate::{
-    AutomatedEvidenceEnvelope, AutomatedRunAuthority, AutomatedRunSubject, ExecutionTarget,
-    FixtureIdentity, ReviewedFeatureCorpus, ScenarioCatalog, ScenarioMetadata,
-    fixture_inventory_digest,
+    AutomatedEvidenceEnvelope, AutomatedRunAuthority, AutomatedRunSubject, ExecutionTarget, FixtureIdentity,
+    ReviewedFeatureCorpus, ScenarioCatalog, ScenarioMetadata, fixture_inventory_digest,
 };
 
 use report_mapping::{EvidenceArtifactTemplate, evidence_from_automated_projection};
@@ -32,19 +31,16 @@ pub use repository::{acceptance_catalog, acceptance_catalog_digest};
 
 pub use aggregate::{
     AcceptanceAggregateQualification, AcceptanceCatalogCounts, AcceptanceEvidenceSubmission,
-    AcceptanceExecutionQualification, COMPLETE_ACCEPTANCE_CATALOG_MARKER,
-    CompleteAcceptanceCatalogQualification, qualify_acceptance_reports,
-    qualify_complete_acceptance_catalog,
+    AcceptanceExecutionQualification, COMPLETE_ACCEPTANCE_CATALOG_MARKER, CompleteAcceptanceCatalogQualification,
+    qualify_acceptance_reports, qualify_complete_acceptance_catalog,
 };
 pub use manual::qualify_manual_evidence;
 pub use published::{
-    PublishedAcceptanceCatalogArtifact, qualify_published_acceptance_catalog,
-    qualify_published_acceptance_report,
+    PublishedAcceptanceCatalogArtifact, qualify_published_acceptance_catalog, qualify_published_acceptance_report,
 };
 pub use run_authority::AcceptanceRunAuthoritySeed;
 
-const AUTOMATED_EVIDENCE_MEDIA_TYPE: &str =
-    "application/vnd.acacia.acceptance.automated-evidence+ndjson";
+const AUTOMATED_EVIDENCE_MEDIA_TYPE: &str = "application/vnd.acacia.acceptance.automated-evidence+ndjson";
 const INVENTORY_DOCUMENT: &str = "crates/acacia-acceptance/tests/features";
 
 #[derive(Debug)]
@@ -136,13 +132,8 @@ pub fn qualify_acceptance_report(
 
     let repository = TrustedRepository::open(reviewed)?;
     repository.require_complete_inventory(metadata, scenario_catalog)?;
-    let authoritative_catalog = catalog_from_metadata(
-        &repository,
-        scenario_catalog,
-        metadata,
-        repository_revision,
-        None,
-    )?;
+    let authoritative_catalog =
+        catalog_from_metadata(&repository, scenario_catalog, metadata, repository_revision, None)?;
     authoritative_catalog.validate()?;
     require_fixture_inventory(reviewed, fixtures)?;
     let current_fixture_digest =
@@ -231,8 +222,7 @@ fn validate_automated_subject(
     );
     if original != &expected {
         return Err(invalid_input(
-            "original automated run subject differs from current qualification authority"
-                .to_owned(),
+            "original automated run subject differs from current qualification authority".to_owned(),
         ));
     }
     let subject_matches = projection.subject.target == original.target()
@@ -313,10 +303,7 @@ fn require_exact_named_digest(
     context: &str,
     field: &str,
 ) -> Result<(), AcceptanceQualificationError> {
-    if actual.len() == 1
-        && actual[0].name() == expected_name
-        && actual[0].digest() == expected_digest
-    {
+    if actual.len() == 1 && actual[0].name() == expected_name && actual[0].digest() == expected_digest {
         Ok(())
     } else {
         Err(invalid_input(format!(
@@ -335,8 +322,7 @@ fn catalog_from_metadata(
     let mut grouped = BTreeMap::<RequirementId, RequirementSeed>::new();
     let mut scenario_ids = BTreeMap::<&str, &str>::new();
     for scenario in metadata {
-        if let Some(first) = scenario_ids.insert(scenario.scenario_id.as_str(), &scenario.scenario)
-        {
+        if let Some(first) = scenario_ids.insert(scenario.scenario_id.as_str(), &scenario.scenario) {
             return Err(AcceptanceQualificationError::InvalidInput(format!(
                 "duplicate scenario metadata `{}` for `{first}` and `{}`",
                 scenario.scenario_id, scenario.scenario
@@ -366,9 +352,7 @@ fn catalog_from_metadata(
         let sources = seed
             .scenarios
             .iter()
-            .map(|scenario| {
-                repository.scenario_source(scenario_catalog, repository_revision, scenario)
-            })
+            .map(|scenario| repository.scenario_source(scenario_catalog, repository_revision, scenario))
             .collect::<Result<Vec<_>, _>>()?;
         let mut oracles = Vec::with_capacity(seed.scenarios.len());
         let mut evidence = Vec::with_capacity(seed.scenarios.len());

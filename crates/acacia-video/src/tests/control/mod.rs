@@ -11,11 +11,7 @@ fn state_with_surface() -> (VideoState, VideoSurfaceId) {
     let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
     state.open(
         id.clone(),
-        PlaybackSession::new(
-            Handle::new(AssetId::new()),
-            "clip.webm".into(),
-            state.budget(),
-        ),
+        PlaybackSession::new(Handle::new(AssetId::new()), "clip.webm".into(), state.budget()),
     );
     (state, id)
 }
@@ -51,11 +47,7 @@ fn an_element_id_names_the_same_surface_the_markup_does() {
 fn a_surface_on_another_canvas_is_another_surface() {
     let (mut state, _) = state_with_surface();
 
-    assert!(
-        state
-            .surface_by_element(Entity::new(2, 0), "intro")
-            .is_none()
-    );
+    assert!(state.surface_by_element(Entity::new(2, 0), "intro").is_none());
 }
 
 #[test]
@@ -111,10 +103,7 @@ fn commands_on_a_surface_with_no_session_are_quiet() {
 
     let snapshot = surface.snapshot();
     assert_eq!(snapshot.state, PlaybackState::Stopped);
-    assert_eq!(
-        snapshot.last_error,
-        Some(PlaybackError::source("no such file"))
-    );
+    assert_eq!(snapshot.last_error, Some(PlaybackError::source("no such file")));
 }
 
 /// The element existing is what makes the surface exist. A `<video>` with no
@@ -135,10 +124,7 @@ fn a_surface_with_no_source_yet_is_still_addressable() {
     assert_eq!(snapshot.generation, 0);
     assert_eq!(snapshot.readiness, Readiness::Loading);
     assert!(snapshot.last_error.is_none());
-    assert_eq!(
-        state.source_request(&id),
-        Some(&SourceRequest::Set("clip.webm".into()))
-    );
+    assert_eq!(state.source_request(&id), Some(&SourceRequest::Set("clip.webm".into())));
 }
 
 #[test]
@@ -245,18 +231,11 @@ fn the_presentation_applies_to_a_surface_with_no_session() {
 #[test]
 fn the_presentation_outlives_the_clip_it_was_set_on() {
     let (mut state, id) = state_with_surface();
-    state
-        .surface(id.token())
-        .expect("live")
-        .set_fit(VideoFit::Native);
+    state.surface(id.token()).expect("live").set_fit(VideoFit::Native);
 
     state.open(
         id.clone(),
-        PlaybackSession::new(
-            Handle::new(AssetId::new()),
-            "other.webm".into(),
-            state.budget(),
-        ),
+        PlaybackSession::new(Handle::new(AssetId::new()), "other.webm".into(), state.budget()),
     );
 
     assert_eq!(state.presentation(&id).fit(), VideoFit::Native);

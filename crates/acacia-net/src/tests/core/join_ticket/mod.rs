@@ -23,15 +23,7 @@ fn ticket(key: &JoinTicketSigningKey, nonce_start: u8) -> Vec<u8> {
     for (index, value) in nonce.iter_mut().enumerate() {
         *value = nonce_start + index as u8;
     }
-    encode_ticket(
-        key,
-        NOW,
-        NOW + 30,
-        nonce,
-        SUBJECT,
-        b"server-alpha",
-        &[1, 2, 3, 4],
-    )
+    encode_ticket(key, NOW, NOW + 30, nonce, SUBJECT, b"server-alpha", &[1, 2, 3, 4])
 }
 
 #[test]
@@ -39,13 +31,7 @@ fn wire_snapshot_matches_managed_acjt_v1() {
     let issuer = JoinTicketIssuer::new(key(), "server-alpha").unwrap();
     let nonce = std::array::from_fn(|index| 0xA0 + index as u8);
     let ticket = issuer
-        .issue_at(
-            SUBJECT,
-            std::time::Duration::from_secs(30),
-            &[1, 2, 3, 4],
-            NOW,
-            nonce,
-        )
+        .issue_at(SUBJECT, std::time::Duration::from_secs(30), &[1, 2, 3, 4], NOW, nonce)
         .unwrap();
     let expected = concat!(
         "41434A540101020304000000006553F100000000006553F11E",
@@ -68,13 +54,9 @@ fn issued_tickets_have_fresh_nonces_and_redeem_once() {
         .issue(SUBJECT, std::time::Duration::from_secs(30), b"player-one")
         .unwrap();
     assert_ne!(first.identity().nonce, second.identity().nonce);
+    assert_eq!(auth.try_validate(first.as_bytes()).unwrap(), *first.identity());
     assert_eq!(
-        auth.try_validate(first.as_bytes()).unwrap(),
-        *first.identity()
-    );
-    assert_eq!(
-        auth.try_validate(second.credentials().as_join_ticket())
-            .unwrap(),
+        auth.try_validate(second.credentials().as_join_ticket()).unwrap(),
         *second.identity()
     );
     assert_eq!(
@@ -137,10 +119,7 @@ fn issuer_enforces_bounds_and_rounds_fractional_lifetimes_like_managed() {
     assert_eq!(ticket.identity().expires_at, NOW + 1);
     let auth = JoinTicketAuthenticator::new(key(), options(b"server-alpha")).unwrap();
     assert_eq!(
-        auth.try_validate_at(ticket.as_bytes(), NOW)
-            .unwrap()
-            .claims
-            .len(),
+        auth.try_validate_at(ticket.as_bytes(), NOW).unwrap().claims.len(),
         MAX_JOIN_TICKET_CLAIMS_BYTES
     );
 }
@@ -149,16 +128,14 @@ fn issuer_enforces_bounds_and_rounds_fractional_lifetimes_like_managed() {
 fn validates_claims_and_fails_closed_for_mutation_expiry_and_audience() {
     let key = key();
     let ticket = ticket(&key, 0xA0);
-    let auth =
-        JoinTicketAuthenticator::new(key.clone(), options(b"server-alpha")).expect("authenticator");
+    let auth = JoinTicketAuthenticator::new(key.clone(), options(b"server-alpha")).expect("authenticator");
     let identity = auth.try_validate_at(&ticket, NOW).expect("valid ticket");
     assert_eq!(identity.subject, SUBJECT);
     assert_eq!(identity.claims, [1, 2, 3, 4]);
 
     let mut mutated = ticket.clone();
     *mutated.last_mut().unwrap() ^= 0x80;
-    let mutation_auth =
-        JoinTicketAuthenticator::new(key.clone(), options(b"server-alpha")).unwrap();
+    let mutation_auth = JoinTicketAuthenticator::new(key.clone(), options(b"server-alpha")).unwrap();
     assert_eq!(
         mutation_auth.try_validate_at(&mutated, NOW),
         Err(JoinTicketValidationError::InvalidSignature)
@@ -193,15 +170,7 @@ fn replay_cache_is_bounded_and_prunes_expired_entries() {
         Err(JoinTicketValidationError::ReplayCapacity)
     );
 
-    let third = encode_ticket(
-        &key,
-        NOW + 31,
-        NOW + 41,
-        [0x30; 16],
-        SUBJECT,
-        b"server-alpha",
-        &[],
-    );
+    let third = encode_ticket(&key, NOW + 31, NOW + 41, [0x30; 16], SUBJECT, b"server-alpha", &[]);
     assert!(auth.try_validate_at(&third, NOW + 31).is_ok());
     assert_eq!(auth.replay_len(), 1);
 }
@@ -210,9 +179,7 @@ fn replay_cache_is_bounded_and_prunes_expired_entries() {
 fn replay_heap_preserves_indices_across_reordering_and_expiry() {
     let mut cache = JoinTicketReplayCache::new(4);
     for (nonce, expires_at) in [(3, 30), (1, 10), (4, 40), (2, 20)] {
-        cache
-            .try_spend([nonce; 16], expires_at, 0)
-            .expect("initial spend");
+        cache.try_spend([nonce; 16], expires_at, 0).expect("initial spend");
     }
     for nonce in 1..=4 {
         assert_eq!(
@@ -274,13 +241,8 @@ fn configuration_caps_and_debug_output_are_fail_closed_and_redacted() {
 
 #[test]
 fn ticket_and_field_limits_match_managed_caps() {
-    assert!(
-        crate::core::auth::NetworkCredentials::join_ticket(vec![0; MIN_JOIN_TICKET_BYTES]).is_ok()
-    );
-    assert!(
-        crate::core::auth::NetworkCredentials::join_ticket(vec![0; MAX_JOIN_TICKET_BYTES + 1])
-            .is_err()
-    );
+    assert!(crate::core::auth::NetworkCredentials::join_ticket(vec![0; MIN_JOIN_TICKET_BYTES]).is_ok());
+    assert!(crate::core::auth::NetworkCredentials::join_ticket(vec![0; MAX_JOIN_TICKET_BYTES + 1]).is_err());
 
     let key = key();
     let oversized_claims = encode_ticket(

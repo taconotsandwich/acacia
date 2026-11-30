@@ -1,11 +1,9 @@
-use acacia_rhi::{
-    BufferSlice, IndexFormat, LoadOp, RenderCommand, RenderPassPacket, RhiError, RhiResult,
-};
+use acacia_rhi::{BufferSlice, IndexFormat, LoadOp, RenderCommand, RenderPassPacket, RhiError, RhiResult};
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::NSString;
 use objc2_metal::{
-    MTLClearColor, MTLCommandBuffer, MTLCommandEncoder, MTLRenderCommandEncoder,
-    MTLRenderPassDescriptor, MTLScissorRect, MTLViewport, MTLVisibilityResultMode,
+    MTLClearColor, MTLCommandBuffer, MTLCommandEncoder, MTLRenderCommandEncoder, MTLRenderPassDescriptor,
+    MTLScissorRect, MTLViewport, MTLVisibilityResultMode,
 };
 
 use super::{
@@ -54,8 +52,7 @@ impl MetalDevice {
         self.sample_render_boundary(&encoder, packet.descriptor.timestamp_writes, true)?;
         let mut pipeline: Option<NativeRenderPipeline> = None;
         let mut groups = vec![None; self.info.capabilities.limits.max_bind_groups as usize];
-        let mut vertex_buffers =
-            vec![None; self.info.capabilities.limits.max_vertex_buffers as usize];
+        let mut vertex_buffers = vec![None; self.info.capabilities.limits.max_vertex_buffers as usize];
         let mut index_buffer: Option<IndexBinding> = None;
         let mut immediate_data = Vec::new();
 
@@ -121,12 +118,7 @@ impl MetalDevice {
                         zfar: f64::from(*max_depth),
                     });
                 }
-                RenderCommand::SetScissorRect {
-                    x,
-                    y,
-                    width,
-                    height,
-                } => {
+                RenderCommand::SetScissorRect { x, y, width, height } => {
                     encoder.setScissorRect(MTLScissorRect {
                         x: *x as usize,
                         y: *y as usize,
@@ -142,35 +134,19 @@ impl MetalDevice {
                         color.a as f32,
                     );
                 }
-                RenderCommand::SetStencilReference(value) => {
-                    encoder.setStencilReferenceValue(*value)
-                }
+                RenderCommand::SetStencilReference(value) => encoder.setStencilReferenceValue(*value),
                 RenderCommand::SetImmediateData { offset, data } => {
                     write_immediate_data(&mut immediate_data, *offset, data);
                 }
                 RenderCommand::BeginOcclusionQuery(index) => {
-                    encoder.setVisibilityResultMode_offset(
-                        MTLVisibilityResultMode::Boolean,
-                        *index as usize * 8,
-                    );
+                    encoder.setVisibilityResultMode_offset(MTLVisibilityResultMode::Boolean, *index as usize * 8);
                 }
                 RenderCommand::EndOcclusionQuery => {
                     encoder.setVisibilityResultMode_offset(MTLVisibilityResultMode::Disabled, 0)
                 }
-                RenderCommand::Draw {
-                    vertices,
-                    instances,
-                } => {
-                    let pipeline = pipeline
-                        .as_ref()
-                        .expect("core validation requires an active pipeline");
-                    bind_draw_state(
-                        &encoder,
-                        pipeline,
-                        &groups,
-                        &vertex_buffers,
-                        &immediate_data,
-                    )?;
+                RenderCommand::Draw { vertices, instances } => {
+                    let pipeline = pipeline.as_ref().expect("core validation requires an active pipeline");
+                    bind_draw_state(&encoder, pipeline, &groups, &vertex_buffers, &immediate_data)?;
                     // SAFETY: core validation proved the vertex and instance ranges against the
                     // bound pipeline and vertex buffers.
                     unsafe {
@@ -188,20 +164,12 @@ impl MetalDevice {
                     base_vertex,
                     instances,
                 } => {
-                    let pipeline = pipeline
-                        .as_ref()
-                        .expect("core validation requires an active pipeline");
+                    let pipeline = pipeline.as_ref().expect("core validation requires an active pipeline");
                     let index = index_buffer
                         .as_ref()
                         .expect("core validation requires an index buffer for indexed draws");
                     let offset = index_byte_offset(index, indices.start, indices.len() as u32);
-                    bind_draw_state(
-                        &encoder,
-                        pipeline,
-                        &groups,
-                        &vertex_buffers,
-                        &immediate_data,
-                    )?;
+                    bind_draw_state(&encoder, pipeline, &groups, &vertex_buffers, &immediate_data)?;
                     // SAFETY: core validation proved the index range against the bound index buffer
                     // and the instance range against the pipeline's vertex buffers.
                     unsafe {
@@ -209,17 +177,9 @@ impl MetalDevice {
                     }
                 }
                 RenderCommand::DrawIndirect { buffer, offset } => {
-                    let pipeline = pipeline
-                        .as_ref()
-                        .expect("core validation requires an active pipeline");
+                    let pipeline = pipeline.as_ref().expect("core validation requires an active pipeline");
                     let indirect = self.resolve_indirect(*buffer);
-                    bind_draw_state(
-                        &encoder,
-                        pipeline,
-                        &groups,
-                        &vertex_buffers,
-                        &immediate_data,
-                    )?;
+                    bind_draw_state(&encoder, pipeline, &groups, &vertex_buffers, &immediate_data)?;
                     // SAFETY: core validation proved the indirect buffer's usage and that its 16
                     // argument bytes lie inside it at this offset.
                     unsafe {
@@ -242,22 +202,10 @@ impl MetalDevice {
                         *offset,
                     )?;
                 }
-                RenderCommand::MultiDrawIndirect {
-                    buffer,
-                    offset,
-                    count,
-                } => {
-                    let pipeline = pipeline
-                        .as_ref()
-                        .expect("core validation requires an active pipeline");
+                RenderCommand::MultiDrawIndirect { buffer, offset, count } => {
+                    let pipeline = pipeline.as_ref().expect("core validation requires an active pipeline");
                     let indirect = self.resolve_indirect(*buffer);
-                    bind_draw_state(
-                        &encoder,
-                        pipeline,
-                        &groups,
-                        &vertex_buffers,
-                        &immediate_data,
-                    )?;
+                    bind_draw_state(&encoder, pipeline, &groups, &vertex_buffers, &immediate_data)?;
                     for draw in 0..*count {
                         // SAFETY: core validation proved the indirect buffer's usage and that
                         // `count` 16-byte argument records lie inside it from this offset.
@@ -270,11 +218,7 @@ impl MetalDevice {
                         }
                     }
                 }
-                RenderCommand::MultiDrawIndexedIndirect {
-                    buffer,
-                    offset,
-                    count,
-                } => {
+                RenderCommand::MultiDrawIndexedIndirect { buffer, offset, count } => {
                     for draw in 0..*count {
                         self.encode_indexed_indirect(
                             &encoder,
@@ -288,8 +232,7 @@ impl MetalDevice {
                         )?;
                     }
                 }
-                RenderCommand::MultiDrawIndirectCount { .. }
-                | RenderCommand::MultiDrawIndexedIndirectCount { .. } => {
+                RenderCommand::MultiDrawIndirectCount { .. } | RenderCommand::MultiDrawIndexedIndirectCount { .. } => {
                     unreachable!("core validation rejects Metal indirect-count draws")
                 }
             }
@@ -303,10 +246,7 @@ impl MetalDevice {
         Ok(())
     }
 
-    fn make_render_pass(
-        &self,
-        packet: &RenderPassPacket,
-    ) -> objc2::rc::Retained<MTLRenderPassDescriptor> {
+    fn make_render_pass(&self, packet: &RenderPassPacket) -> objc2::rc::Retained<MTLRenderPassDescriptor> {
         let descriptor = MTLRenderPassDescriptor::new();
         let native_colors = descriptor.colorAttachments();
         for (index, attachment) in packet.descriptor.color_attachments.iter().enumerate() {
@@ -417,9 +357,7 @@ impl MetalDevice {
         indirect_handle: acacia_rhi::BufferHandle,
         offset: u64,
     ) -> RhiResult<()> {
-        let pipeline = pipeline
-            .as_ref()
-            .expect("core validation requires an active pipeline");
+        let pipeline = pipeline.as_ref().expect("core validation requires an active pipeline");
         let index = index_buffer
             .as_ref()
             .expect("core validation requires an index buffer for indexed draws");
@@ -428,7 +366,14 @@ impl MetalDevice {
         // SAFETY: core validation proved the bound index buffer and that the indirect buffer's 20
         // argument bytes lie inside it at this offset.
         unsafe {
-            encoder.drawIndexedPrimitives_indexType_indexBuffer_indexBufferOffset_indirectBuffer_indirectBufferOffset(primitive_type(pipeline.descriptor.primitive.topology), index_type(index.format), index.buffer.value.argument(), index.offset as usize, indirect.value.argument(), offset as usize);
+            encoder.drawIndexedPrimitives_indexType_indexBuffer_indexBufferOffset_indirectBuffer_indirectBufferOffset(
+                primitive_type(pipeline.descriptor.primitive.topology),
+                index_type(index.format),
+                index.buffer.value.argument(),
+                index.offset as usize,
+                indirect.value.argument(),
+                offset as usize,
+            );
         }
         Ok(())
     }

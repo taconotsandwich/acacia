@@ -5,11 +5,7 @@ impl Compressor {
         (
             self.values,
             self.sample_rate,
-            [
-                self.envelope,
-                self.attack_coefficient,
-                self.release_coefficient,
-            ],
+            [self.envelope, self.attack_coefficient, self.release_coefficient],
         )
     }
 
@@ -19,9 +15,7 @@ impl Compressor {
         if !snapshot::parameters(&values, Self::PARAMS)
             || !envelope.is_finite()
             || envelope < 0.0
-            || ![attack, release]
-                .iter()
-                .all(|value| (0.0..=1.0).contains(value))
+            || ![attack, release].iter().all(|value| (0.0..=1.0).contains(value))
         {
             return Err(DspSnapshotError::InvalidState);
         }
@@ -54,9 +48,7 @@ impl Gate {
             usize,
         ) = snapshot::read(self.kind(), input)?;
         if !snapshot::parameters(&values, Self::PARAMS)
-            || ![gain, attack, release]
-                .iter()
-                .all(|value| (0.0..=1.0).contains(value))
+            || ![gain, attack, release].iter().all(|value| (0.0..=1.0).contains(value))
             || hold_remaining > hold_frames
             || hold_frames != frames_for_ms(values[Self::HOLD_MS], sample_rate)
         {
@@ -123,8 +115,7 @@ impl Limiter {
             || state.capacity != self.capacity
             || state.write >= state.capacity
             || state.lookahead_frames
-                != frames_for_ms(state.values[Self::LOOKAHEAD_MS], state.sample_rate)
-                    .min(state.capacity - 1)
+                != frames_for_ms(state.values[Self::LOOKAHEAD_MS], state.sample_rate).min(state.capacity - 1)
             || !(0.0..=1.0).contains(&state.release_coefficient)
             || !(0.0..=1.0).contains(&state.gain)
             || !state.peaks.iter().all(|value| value >= 0.0)

@@ -12,9 +12,7 @@ use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
 use super::*;
-use acacia_audio_capture::{
-    analyzers::replay::AnalyzerReplayRegistry, stream::replay::StreamReplayRegistry,
-};
+use acacia_audio_capture::{analyzers::replay::AnalyzerReplayRegistry, stream::replay::StreamReplayRegistry};
 use acacia_audio_capture::{
     graph_replay::{GraphReplayRegistry, ReplayContext},
     transition_voice::BorrowedPreparedVoice,
@@ -35,29 +33,15 @@ pub(super) fn context(run: &Run) -> ReplayContext {
     capture.stop();
     let log = capture.snapshot().rehost::<MixerHost>();
     ReplayContext {
-        analyzers: AnalyzerReplayRegistry::new(
-            &[],
-            vec![],
-            None,
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .unwrap(),
-        streams: StreamReplayRegistry::new(
-            &[],
-            vec![],
-            None,
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .unwrap(),
+        analyzers: AnalyzerReplayRegistry::new(&[], vec![], None, &acacia_audio_core::AudioMemory::default()).unwrap(),
+        streams: StreamReplayRegistry::new(&[], vec![], None, &acacia_audio_core::AudioMemory::default()).unwrap(),
         graphs: GraphReplayRegistry::new(&log, &acacia_audio_core::AudioMemory::default()).unwrap(),
         schedule: acacia_audio_clock::clock::deadline::ReplaySchedule::new(
             run.audio.clock_handle(),
             &acacia_audio_core::AudioMemory::default(),
         ),
-        decision_failure: acacia_audio_capture_api::ReplayFailure::new(
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .unwrap(),
+        decision_failure: acacia_audio_capture_api::ReplayFailure::new(&acacia_audio_core::AudioMemory::default())
+            .unwrap(),
     }
 }
 
@@ -65,9 +49,7 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
     let run = Run::new();
     let samples: Vec<_> = (0..311 * usize::from(channels))
         .map(|index| {
-            ((index / usize::from(channels)) as f32 * 0.093
-                + (index % usize::from(channels)) as f32 * 0.17)
-                .sin()
+            ((index / usize::from(channels)) as f32 * 0.093 + (index % usize::from(channels)) as f32 * 0.17).sin()
                 * 0.31
         })
         .collect();
@@ -93,11 +75,8 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
             clip_sample_rate: 44100,
             clip_channels: channels,
             start: VoiceStart {
-                resample_history: PreparedResampleHistory::new(
-                    channels,
-                    &acacia_audio_core::AudioMemory::default(),
-                )
-                .unwrap(),
+                resample_history: PreparedResampleHistory::new(channels, &acacia_audio_core::AudioMemory::default())
+                    .unwrap(),
                 looping: true,
                 loop_region: Some(17..291),
                 playback_rate: 0.913,
@@ -189,10 +168,7 @@ fn compare(channels: u16, history: usize, stretch: bool) {
         let original = original.mixer.active_voices.get(&VoiceId(77)).unwrap();
         let restored = restored.mixer.active_voices.get(&VoiceId(77)).unwrap();
         assert_eq!(original.playback_position, restored.playback_position);
-        assert_eq!(
-            original.resample_phase.to_bits(),
-            restored.resample_phase.to_bits()
-        );
+        assert_eq!(original.resample_phase.to_bits(), restored.resample_phase.to_bits());
     }
 }
 

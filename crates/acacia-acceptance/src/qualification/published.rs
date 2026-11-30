@@ -16,9 +16,8 @@ use crate::{
 
 use super::{
     AcceptanceEvidenceSubmission, AcceptanceQualification, AcceptanceQualificationError,
-    CompleteAcceptanceCatalogQualification, INVENTORY_DOCUMENT, invalid_input,
-    qualify_acceptance_report, qualify_complete_acceptance_catalog, require_nonempty,
-    run_authority,
+    CompleteAcceptanceCatalogQualification, INVENTORY_DOCUMENT, invalid_input, qualify_acceptance_report,
+    qualify_complete_acceptance_catalog, require_nonempty, run_authority,
 };
 
 const LOCAL_FIXTURES_DOCUMENT: &str = "crates/acacia-acceptance/tests/fixtures";
@@ -108,11 +107,8 @@ pub fn qualify_published_acceptance_catalog(
     Ok(qualification)
 }
 
-fn capture_context(
-    repository_root: &Path,
-) -> Result<PublishedQualificationContext, AcceptanceQualificationError> {
-    let repository =
-        run_authority::capture_current_repository_state(repository_root).map_err(invalid_input)?;
+fn capture_context(repository_root: &Path) -> Result<PublishedQualificationContext, AcceptanceQualificationError> {
+    let repository = run_authority::capture_current_repository_state(repository_root).map_err(invalid_input)?;
     let snapshot = FeatureCorpusSnapshot::capture(repository_root.join(INVENTORY_DOCUMENT))
         .map_err(|error| invalid_input(format!("capture live acceptance features: {error}")))?;
     let reviewed = review_feature_corpus(repository_root, snapshot)
@@ -136,8 +132,7 @@ fn validate_envelope_context(
 ) -> Result<(), AcceptanceQualificationError> {
     if envelope.provenance().repository() != repository {
         return Err(invalid_input(
-            "published acceptance evidence repository state differs from the live worktree"
-                .to_owned(),
+            "published acceptance evidence repository state differs from the live worktree".to_owned(),
         ));
     }
     validate_published_executable(envelope)
@@ -148,9 +143,7 @@ fn revalidate_context(
     initial: &PublishedQualificationContext,
 ) -> Result<(), AcceptanceQualificationError> {
     let final_snapshot = FeatureCorpusSnapshot::capture(repository_root.join(INVENTORY_DOCUMENT))
-        .map_err(|error| {
-        invalid_input(format!("recapture live acceptance features: {error}"))
-    })?;
+        .map_err(|error| invalid_input(format!("recapture live acceptance features: {error}")))?;
     if final_snapshot.digest() != initial.reviewed.digest() {
         return Err(invalid_input(
             "acceptance feature bytes changed during published evidence qualification".to_owned(),
@@ -167,21 +160,17 @@ fn revalidate_context(
             "acceptance fixture bytes changed during published evidence qualification".to_owned(),
         ));
     }
-    let final_repository =
-        run_authority::capture_current_repository_state(repository_root).map_err(invalid_input)?;
+    let final_repository = run_authority::capture_current_repository_state(repository_root).map_err(invalid_input)?;
     if final_repository != initial.repository {
         return Err(invalid_input(
-            "Git worktree state changed during published acceptance evidence qualification"
-                .to_owned(),
+            "Git worktree state changed during published acceptance evidence qualification".to_owned(),
         ));
     }
     Ok(())
 }
 
 #[cfg(unix)]
-fn validate_published_executable(
-    envelope: &AutomatedEvidenceEnvelope,
-) -> Result<(), AcceptanceQualificationError> {
+fn validate_published_executable(envelope: &AutomatedEvidenceEnvelope) -> Result<(), AcceptanceQualificationError> {
     let run = envelope.run();
     let path = Path::new(run.executor());
     if !path.is_absolute() {
@@ -239,9 +228,7 @@ fn validate_published_executable(
 }
 
 #[cfg(not(unix))]
-fn validate_published_executable(
-    _envelope: &AutomatedEvidenceEnvelope,
-) -> Result<(), AcceptanceQualificationError> {
+fn validate_published_executable(_envelope: &AutomatedEvidenceEnvelope) -> Result<(), AcceptanceQualificationError> {
     Err(invalid_input(
         "published acceptance evidence qualification is supported only on Unix hosts".to_owned(),
     ))

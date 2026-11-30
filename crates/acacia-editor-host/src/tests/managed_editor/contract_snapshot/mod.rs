@@ -50,34 +50,22 @@ fn assert_declaration_snapshot(name: &'static str, document: &ManagedEditorDecla
 /// ordering tests rather than quietly rewrite this snapshot.
 fn sorted_document(document: &ManagedEditorDeclarations) -> ManagedEditorDeclarations {
     let mut document = document.clone();
+    document.agentic_tools.sort_by(|left, right| left.name.cmp(&right.name));
+    document.windows.sort_by(|left, right| left.id.cmp(&right.id));
+    document.commands.sort_by(|left, right| left.id.cmp(&right.id));
     document
-        .agentic_tools
-        .sort_by(|left, right| left.name.cmp(&right.name));
+        .menu_items
+        .sort_by(|left, right| (&left.path, &left.command_id).cmp(&(&right.path, &right.command_id)));
     document
-        .windows
-        .sort_by(|left, right| left.id.cmp(&right.id));
-    document
-        .commands
-        .sort_by(|left, right| left.id.cmp(&right.id));
-    document.menu_items.sort_by(|left, right| {
-        (&left.path, &left.command_id).cmp(&(&right.path, &right.command_id))
-    });
-    document.shortcuts.sort_by(|left, right| {
-        (&left.command_id, &left.shortcut).cmp(&(&right.command_id, &right.shortcut))
-    });
-    document
-        .node_creations
-        .sort_by(|left, right| left.id.cmp(&right.id));
+        .shortcuts
+        .sort_by(|left, right| (&left.command_id, &left.shortcut).cmp(&(&right.command_id, &right.shortcut)));
+    document.node_creations.sort_by(|left, right| left.id.cmp(&right.id));
     document.tools.sort_by(|left, right| left.id.cmp(&right.id));
-    document
-        .asset_actions
-        .sort_by(|left, right| left.id.cmp(&right.id));
+    document.asset_actions.sort_by(|left, right| left.id.cmp(&right.id));
     document
         .asset_preview_providers
         .sort_by(|left, right| left.id.cmp(&right.id));
-    document
-        .overlays
-        .sort_by(|left, right| left.id.cmp(&right.id));
+    document.overlays.sort_by(|left, right| left.id.cmp(&right.id));
     document
         .component_editors
         .sort_by(|left, right| left.component_type.cmp(&right.component_type));
@@ -91,18 +79,10 @@ fn sorted_document(document: &ManagedEditorDeclarations) -> ManagedEditorDeclara
         .asset_postprocessors
         .sort_by(|left, right| left.type_name.cmp(&right.type_name));
     document.hooks.sort_by(|left, right| {
-        (&left.kind, &left.type_name, &left.method).cmp(&(
-            &right.kind,
-            &right.type_name,
-            &right.method,
-        ))
+        (&left.kind, &left.type_name, &left.method).cmp(&(&right.kind, &right.type_name, &right.method))
     });
     document.gizmos.sort_by(|left, right| {
-        (&left.component, &left.type_name, &left.method).cmp(&(
-            &right.component,
-            &right.type_name,
-            &right.method,
-        ))
+        (&left.component, &left.type_name, &left.method).cmp(&(&right.component, &right.type_name, &right.method))
     });
     document
         .settings_pages

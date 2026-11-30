@@ -4,9 +4,7 @@
 
 use std::time::Duration;
 
-use acacia_editor_rs::{
-    EditorContext, EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window,
-};
+use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window};
 
 pub mod model;
 
@@ -57,24 +55,9 @@ impl AnimationInspector {
             ("status".to_owned(), inspection.status().to_owned()),
             ("notice".to_owned(), inspection.notice().to_owned()),
         ];
-        section(
-            &mut lines,
-            "state",
-            STATE_LINES,
-            inspection.preview_states(),
-        );
-        section(
-            &mut lines,
-            "playback",
-            PLAYBACK_LINES,
-            inspection.playback(),
-        );
-        section(
-            &mut lines,
-            "blending",
-            BLENDING_LINES,
-            inspection.blending(),
-        );
+        section(&mut lines, "state", STATE_LINES, inspection.preview_states());
+        section(&mut lines, "playback", PLAYBACK_LINES, inspection.playback());
+        section(&mut lines, "blending", BLENDING_LINES, inspection.blending());
         section(&mut lines, "pose", POSE_LINES, inspection.pose_graph());
         section(&mut lines, "history", HISTORY_LINES, inspection.history());
         lines
@@ -109,11 +92,7 @@ fn on_rows(
     Ok(())
 }
 
-#[editor_window(
-    id = "acacia.animation.inspector",
-    title = "Animation Inspector",
-    dock = "Right"
-)]
+#[editor_window(id = "acacia.animation.inspector", title = "Animation Inspector", dock = "Right")]
 impl EditorWindow for AnimationInspector {
     fn on_enable(&mut self, window: &WindowHandle) -> Result<(), String> {
         window.properties_mut()?.set_update_interval(REFRESH)?;
@@ -139,22 +118,11 @@ impl EditorWindow for AnimationInspector {
         })?;
         for index in 0..STATE_LINES {
             on_click(gui, format!("state-{index}"), move |window| {
-                window
-                    .with_routes(|inspection, routes| inspection.play_preview_state(index, routes))
+                window.with_routes(|inspection, routes| inspection.play_preview_state(index, routes))
             })?;
         }
-        on_rows(
-            gui,
-            "playback",
-            PLAYBACK_LINES,
-            AnimationInspection::playback,
-        )?;
-        on_rows(
-            gui,
-            "blending",
-            BLENDING_LINES,
-            AnimationInspection::blending,
-        )?;
+        on_rows(gui, "playback", PLAYBACK_LINES, AnimationInspection::playback)?;
+        on_rows(gui, "blending", BLENDING_LINES, AnimationInspection::blending)?;
         on_rows(gui, "pose", POSE_LINES, AnimationInspection::pose_graph)?;
         on_rows(gui, "history", HISTORY_LINES, AnimationInspection::history)?;
         self.gui = Some(gui.clone());

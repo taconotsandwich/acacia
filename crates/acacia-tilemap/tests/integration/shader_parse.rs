@@ -23,10 +23,7 @@ fn registry_covers_the_tilemap_shader() {
         .collect();
     assert_eq!(
         entries,
-        [
-            ("tilemap", TILEMAP_SHADER_SRC),
-            ("tilemap_lit", TILEMAP_SHADER_SRC),
-        ]
+        [("tilemap", TILEMAP_SHADER_SRC), ("tilemap_lit", TILEMAP_SHADER_SRC),]
     );
 }
 

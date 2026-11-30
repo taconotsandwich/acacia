@@ -4,10 +4,7 @@ use glam::{Mat4, Quat};
 
 use super::{BonePath, FORMAT_VERSION, RetargetError, RetargetMap, Skeleton, SkeletonSide};
 
-pub(super) fn validate_skeleton(
-    skeleton: &Skeleton,
-    side: SkeletonSide,
-) -> Result<(), RetargetError> {
+pub(super) fn validate_skeleton(skeleton: &Skeleton, side: SkeletonSide) -> Result<(), RetargetError> {
     let count = skeleton.bone_count as usize;
     let invalid = |reason: String| RetargetError::InvalidSkeleton { side, reason };
     if count == 0
@@ -24,12 +21,7 @@ pub(super) fn validate_skeleton(
             "bone count and the four skeleton arrays must agree and be non-empty".into(),
         ));
     }
-    for (bone, (&parent, pose)) in skeleton
-        .parent_indices
-        .iter()
-        .zip(&skeleton.rest_pose)
-        .enumerate()
-    {
+    for (bone, (&parent, pose)) in skeleton.parent_indices.iter().zip(&skeleton.rest_pose).enumerate() {
         if parent < -1 || (parent >= 0 && parent as usize >= bone) {
             return Err(invalid(format!("bone {bone} has invalid parent {parent}")));
         }
@@ -105,30 +97,20 @@ impl SkeletonLookup {
             rotations: Vec::with_capacity(count),
             side,
         };
-        for (bone, (&parent, pose)) in skeleton
-            .parent_indices
-            .iter()
-            .zip(&skeleton.rest_pose)
-            .enumerate()
-        {
+        for (bone, (&parent, pose)) in skeleton.parent_indices.iter().zip(&skeleton.rest_pose).enumerate() {
             let parent = (parent >= 0).then_some(parent as u16);
             lookup
                 .children
                 .entry((parent, skeleton.bone_names[bone].clone()))
                 .or_default()
                 .push(bone as u16);
-            let model = parent.map_or(Mat4::IDENTITY, |parent| lookup.models[parent as usize])
-                * pose.to_mat4();
-            let rotation = (parent
-                .map_or(Quat::IDENTITY, |parent| lookup.rotations[parent as usize])
-                * pose.rotation)
-                .normalize();
+            let model = parent.map_or(Mat4::IDENTITY, |parent| lookup.models[parent as usize]) * pose.to_mat4();
+            let rotation =
+                (parent.map_or(Quat::IDENTITY, |parent| lookup.rotations[parent as usize]) * pose.rotation).normalize();
             if !model.is_finite() || !model.inverse().is_finite() {
                 return Err(RetargetError::InvalidSkeleton {
                     side,
-                    reason: format!(
-                        "bone {bone} has a singular or unrepresentable model-space rest transform"
-                    ),
+                    reason: format!("bone {bone} has a singular or unrepresentable model-space rest transform"),
                 });
             }
             lookup.parents.push(parent);
@@ -149,10 +131,7 @@ impl SkeletonLookup {
         };
         let mut parent = None;
         for name in &path.0 {
-            let matches = self
-                .children
-                .get(&(parent, name.clone()))
-                .ok_or_else(missing)?;
+            let matches = self.children.get(&(parent, name.clone())).ok_or_else(missing)?;
             if matches.len() != 1 {
                 return Err(RetargetError::AmbiguousBone {
                     side: self.side,
@@ -165,11 +144,7 @@ impl SkeletonLookup {
     }
 
     /// `None` for a missing optional path; an ambiguous path fails regardless.
-    pub fn resolve_optional(
-        &self,
-        path: &BonePath,
-        optional: bool,
-    ) -> Result<Option<u16>, RetargetError> {
+    pub fn resolve_optional(&self, path: &BonePath, optional: bool) -> Result<Option<u16>, RetargetError> {
         match self.resolve(path) {
             Ok(bone) => Ok(Some(bone)),
             Err(RetargetError::MissingBone { .. }) if optional => Ok(None),
@@ -184,17 +159,10 @@ impl RetargetMap {
         if self.format_version != FORMAT_VERSION {
             return Err(invalid("unsupported format version"));
         }
-        if self.source_skeleton == acacia_core::AssetId::NIL
-            || self.target_skeleton == acacia_core::AssetId::NIL
-        {
-            return Err(invalid(
-                "source and target skeleton references must be non-empty",
-            ));
+        if self.source_skeleton == acacia_core::AssetId::NIL || self.target_skeleton == acacia_core::AssetId::NIL {
+            return Err(invalid("source and target skeleton references must be non-empty"));
         }
-        if self.source_bone_count == 0
-            || self.target_bone_count == 0
-            || !unit_rotation(self.rest_alignment)
-        {
+        if self.source_bone_count == 0 || self.target_bone_count == 0 || !unit_rotation(self.rest_alignment) {
             return Err(invalid("invalid bone counts or rest alignment"));
         }
         let mut last_target = None;
@@ -203,14 +171,10 @@ impl RetargetMap {
                 return Err(invalid("bone index is outside its skeleton"));
             }
             if last_target.is_some_and(|last| bone.target <= last) {
-                return Err(invalid(
-                    "target bindings must be unique and in hierarchy order",
-                ));
+                return Err(invalid("target bindings must be unique and in hierarchy order"));
             }
             if !unit_rotation(bone.rotation_offset) || !bone.translation_basis.is_finite() {
-                return Err(invalid(
-                    "bone correction is non-finite or has an invalid rotation",
-                ));
+                return Err(invalid("bone correction is non-finite or has an invalid rotation"));
             }
             if let Some(blend) = &bone.blend {
                 if blend.source >= self.source_bone_count {
@@ -230,9 +194,11 @@ impl RetargetMap {
             last_target = Some(bone.target);
         }
         if let Some(root) = &self.root_motion
-            && (!self.bones.iter().any(|bone| {
-                bone.source == root.source && bone.target == root.target && bone.blend.is_none()
-            }) || !unit_rotation(root.basis)
+            && (!self
+                .bones
+                .iter()
+                .any(|bone| bone.source == root.source && bone.target == root.target && bone.blend.is_none())
+                || !unit_rotation(root.basis)
                 || !root.scale.is_finite()
                 || root.scale <= 0.0)
         {

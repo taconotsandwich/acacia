@@ -55,10 +55,7 @@ mod targets {
             TweenClip::delay(0.25)
                 .unwrap()
                 .append(TweenClip::callback(move |world| {
-                    world
-                        .get_component_mut::<LocalTransform3D>(entity)
-                        .unwrap()
-                        .position = Vec3::X * 10.;
+                    world.get_component_mut::<LocalTransform3D>(entity).unwrap().position = Vec3::X * 10.;
                 }))
                 .unwrap()
                 .append(TweenClip::delay(0.25).unwrap())
@@ -77,11 +74,7 @@ mod targets {
                 assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
             }
             assert_eq!(
-                world
-                    .get_component::<LocalTransform3D>(entity)
-                    .unwrap()
-                    .position
-                    .x,
+                world.get_component::<LocalTransform3D>(entity).unwrap().position.x,
                 expected
             );
         }
@@ -120,38 +113,13 @@ mod targets {
             .unwrap()
             .play(&mut world)
             .unwrap();
-        runtime::advance(
-            &mut world,
-            0.5,
-            TweenClock::Unscaled,
-            TweenUpdatePhase::EarlyUpdate,
-        )
-        .unwrap();
-        runtime::advance(
-            &mut world,
-            0.5,
-            TweenClock::Manual,
-            TweenUpdatePhase::Update,
-        )
-        .unwrap();
+        runtime::advance(&mut world, 0.5, TweenClock::Unscaled, TweenUpdatePhase::EarlyUpdate).unwrap();
+        runtime::advance(&mut world, 0.5, TweenClock::Manual, TweenUpdatePhase::Update).unwrap();
         assert_eq!(root.get_snapshot(&world).unwrap().elapsed, 0.);
         assert!(old.is_active(&world));
-        runtime::advance(
-            &mut world,
-            0.5,
-            TweenClock::Manual,
-            TweenUpdatePhase::LateUpdate,
-        )
-        .unwrap();
+        runtime::advance(&mut world, 0.5, TweenClock::Manual, TweenUpdatePhase::LateUpdate).unwrap();
         assert_eq!(reported_outcome(&mut world, &old), TweenOutcome::Replaced);
         assert_eq!(root.get_snapshot(&world).unwrap().elapsed, 0.5);
-        assert_eq!(
-            world
-                .get_component::<LocalTransform3D>(entity)
-                .unwrap()
-                .position
-                .x,
-            5.
-        );
+        assert_eq!(world.get_component::<LocalTransform3D>(entity).unwrap().position.x, 5.);
     }
 }

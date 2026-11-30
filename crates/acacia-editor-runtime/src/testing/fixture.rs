@@ -29,26 +29,18 @@ pub(super) fn load(project_root: &Path, path: &str) -> Result<NodeFile, PlayErro
         .canonicalize()
         .map_err(|error| PlayError::backend(format!("resolve test fixture {path}: {error}")))?;
     if !path.starts_with(&project_root) {
-        return Err(PlayError::backend(
-            "test fixture must belong to the project",
-        ));
+        return Err(PlayError::backend("test fixture must belong to the project"));
     }
     let text = std::fs::read_to_string(&path)
         .map_err(|error| PlayError::backend(format!("read fixture {}: {error}", path.display())))?;
-    toml::from_str(&text)
-        .map_err(|error| PlayError::backend(format!("parse fixture {}: {error}", path.display())))
+    toml::from_str(&text).map_err(|error| PlayError::backend(format!("parse fixture {}: {error}", path.display())))
 }
 
 pub(super) fn aliases(world: &NodeFile) -> BTreeMap<String, NodeRef> {
-    acacia_test::fixture_aliases(
-        world
-            .nodes
-            .iter()
-            .map(|node| (node.id, node.name.to_string())),
-    )
-    .into_iter()
-    .map(|(alias, id)| (alias, NodeRef::from_uuid(id)))
-    .collect()
+    acacia_test::fixture_aliases(world.nodes.iter().map(|node| (node.id, node.name.to_string())))
+        .into_iter()
+        .map(|(alias, id)| (alias, NodeRef::from_uuid(id)))
+        .collect()
 }
 
 pub(super) fn append_driver(world: &mut NodeFile) -> Result<(), PlayError> {

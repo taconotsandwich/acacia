@@ -23,8 +23,7 @@ fn absent_renderer_payload_is_a_noop() {
     let config = RuntimeConfig::default();
     let mut world = acacia_ecs::World::new();
 
-    apply_project_renderer_merge(&mut world, &config)
-        .expect("absent renderer payload must be a no-op");
+    apply_project_renderer_merge(&mut world, &config).expect("absent renderer payload must be a no-op");
 }
 
 #[cfg(feature = "acacia-rendering")]
@@ -37,8 +36,8 @@ fn malformed_renderer_payload_is_an_error() {
     let config = config_with_default_3d_renderer(vec![0xFF, 0x00, 0x13, 0x37]);
     let mut world = acacia_ecs::World::new();
 
-    let error = apply_project_renderer_merge(&mut world, &config)
-        .expect_err("a malformed renderer payload must fail boot");
+    let error =
+        apply_project_renderer_merge(&mut world, &config).expect_err("a malformed renderer payload must fail boot");
     assert!(
         error.contains("malformed"),
         "the error must name the malformed payload, got {error}"
@@ -54,10 +53,8 @@ fn present_payload_without_constructor_registry_is_an_error() {
     // than silently dropping the authored renderer. An empty binary table is a
     // valid, minimal PipelineConfig (every field defaults), so decoding
     // succeeds and the merge reaches the registry lookup.
-    let payload = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(
-        acacia_binary::Table::new(),
-    ))
-    .unwrap();
+    let payload =
+        acacia_binary::binary_value::encode(&acacia_binary::Value::Table(acacia_binary::Table::new())).unwrap();
     let config = config_with_default_3d_renderer(payload);
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_render::RenderPipeline::new());
@@ -131,8 +128,7 @@ fn other_baked_renderers_of_the_drawn_camera_kind_compose_onto_the_plugin_baseli
     }
     world.insert_resource(registry);
 
-    apply_project_renderer_merge(&mut world, &config)
-        .expect("every baked renderer of the drawn camera kind composes");
+    apply_project_renderer_merge(&mut world, &config).expect("every baked renderer of the drawn camera kind composes");
 
     let live = world.resource::<acacia_render::RenderPipeline>();
     assert!(live.has_feature("acacia::bloom"));
@@ -217,18 +213,13 @@ fn platform_plugins_install_video_ui_runtime() {
     plugins::base::add_platform_plugins_before_gpu(&mut app, &config);
 
     assert!(
-        app.world
-            .get_resource::<acacia_video::VideoState>()
-            .is_some(),
+        app.world.get_resource::<acacia_video::VideoState>().is_some(),
         "a shipped runtime must install video playback state"
     );
 
     // Compile-time guard that the shipped runtime enables acacia-video's UI
     // surface. The crate's own tests cover extension registration.
-    let _ui_surface = (
-        acacia_video::VideoUiExtension,
-        acacia_video::ui::video_ui_bind_pump,
-    );
+    let _ui_surface = (acacia_video::VideoUiExtension, acacia_video::ui::video_ui_bind_pump);
 }
 
 #[cfg(all(
@@ -265,8 +256,7 @@ fn a_mixed_composition_draws_ui_in_the_jobs_of_both_camera_kinds() {
     assert!(
         live.contains(&"acacia::ui_screen_camera")
             && camera2d.as_ref().is_some_and(|chain| {
-                chain.contains(&"acacia::ui_world_space")
-                    && chain.contains(&"acacia::ui_screen_camera")
+                chain.contains(&"acacia::ui_world_space") && chain.contains(&"acacia::ui_screen_camera")
             }),
         "the Camera3D pipeline is {live:?} and the Camera2D chain {camera2d:?}; both need \
          world and camera UI"

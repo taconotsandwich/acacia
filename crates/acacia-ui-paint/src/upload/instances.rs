@@ -28,13 +28,7 @@ pub(super) fn resolved_ui_image_instances_into(
             .iter()
             .map(|image| UiImageGpuInstance::direct(image.instance)),
     );
-    resolve_ui_image_instances_in_place(
-        draw_list,
-        resolved_images,
-        sample_transforms,
-        pixel_grids,
-        output,
-    );
+    resolve_ui_image_instances_in_place(draw_list, resolved_images, sample_transforms, pixel_grids, output);
 }
 
 fn resolve_ui_image_instances_in_place(
@@ -63,9 +57,7 @@ fn resolve_ui_image_instances_in_place(
             .unwrap_or(UiPixelGrid::CANVAS)
             .through(batch.transform);
         let start = batch.instance_start as usize;
-        let end = start
-            .saturating_add(batch.instance_count as usize)
-            .min(instances.len());
+        let end = start.saturating_add(batch.instance_count as usize).min(instances.len());
 
         // Nine-slice batches carry exactly nine instances; map each to its
         // source sub-rect. Anything else (a plain full-image quad) takes the
@@ -140,11 +132,7 @@ pub(super) fn nine_slice_instance_uvs(
 
     let shrink = |a: f32, b: f32| -> (f32, f32) {
         let sum = a + b;
-        if sum > 1.0 {
-            (a / sum, b / sum)
-        } else {
-            (a, b)
-        }
+        if sum > 1.0 { (a / sum, b / sum) } else { (a, b) }
     };
     let (fl, fr) = shrink(fl, fr);
     let (ft, fb) = shrink(ft, fb);
@@ -160,10 +148,7 @@ pub(super) fn nine_slice_instance_uvs(
     for row in 0..3 {
         for col in 0..3 {
             let i = row * 3 + col;
-            out[i] = (
-                [ax(cx[col]), ay(ry[row])],
-                [ax(cx[col + 1]), ay(ry[row + 1])],
-            );
+            out[i] = ([ax(cx[col]), ay(ry[row])], [ax(cx[col + 1]), ay(ry[row + 1])]);
         }
     }
     out

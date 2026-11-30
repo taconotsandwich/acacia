@@ -3,84 +3,42 @@ use super::*;
 #[test]
 fn r16_flat_terrain_returns_min_height_at_zero_sample() {
     let map = build_r16_heightmap(4, 0);
-    let h = sample_height_bilinear(
-        &map,
-        HeightmapFormat::R16Unorm,
-        4,
-        (-50.0, 500.0),
-        (0.5, 0.5),
-    );
+    let h = sample_height_bilinear(&map, HeightmapFormat::R16Unorm, 4, (-50.0, 500.0), (0.5, 0.5));
     assert!((h - -50.0).abs() < 0.01, "got {h}");
 }
 
 #[test]
 fn r16_flat_terrain_returns_max_height_at_full_sample() {
     let map = build_r16_heightmap(4, u16::MAX);
-    let h = sample_height_bilinear(
-        &map,
-        HeightmapFormat::R16Unorm,
-        4,
-        (-50.0, 500.0),
-        (0.5, 0.5),
-    );
+    let h = sample_height_bilinear(&map, HeightmapFormat::R16Unorm, 4, (-50.0, 500.0), (0.5, 0.5));
     assert!((h - 500.0).abs() < 0.01, "got {h}");
 }
 
 #[test]
 fn r32_returns_raw_value_clamped_to_range() {
     let map = build_r32_heightmap(4, 123.0);
-    let h = sample_height_bilinear(
-        &map,
-        HeightmapFormat::R32Float,
-        4,
-        (-50.0, 500.0),
-        (0.5, 0.5),
-    );
+    let h = sample_height_bilinear(&map, HeightmapFormat::R32Float, 4, (-50.0, 500.0), (0.5, 0.5));
     assert!((h - 123.0).abs() < 0.01);
 }
 
 #[test]
 fn out_of_range_uv_clamps_to_edge() {
     let map = build_r16_heightmap(4, u16::MAX);
-    let h_neg = sample_height_bilinear(
-        &map,
-        HeightmapFormat::R16Unorm,
-        4,
-        (-50.0, 500.0),
-        (-1.0, -1.0),
-    );
-    let h_big = sample_height_bilinear(
-        &map,
-        HeightmapFormat::R16Unorm,
-        4,
-        (-50.0, 500.0),
-        (2.0, 2.0),
-    );
+    let h_neg = sample_height_bilinear(&map, HeightmapFormat::R16Unorm, 4, (-50.0, 500.0), (-1.0, -1.0));
+    let h_big = sample_height_bilinear(&map, HeightmapFormat::R16Unorm, 4, (-50.0, 500.0), (2.0, 2.0));
     assert!((h_neg - 500.0).abs() < 0.01);
     assert!((h_big - 500.0).abs() < 0.01);
 }
 
 #[test]
 fn undersized_heightmap_returns_min_height() {
-    let h = sample_height_bilinear(
-        &[0u8],
-        HeightmapFormat::R16Unorm,
-        4,
-        (-50.0, 500.0),
-        (0.5, 0.5),
-    );
+    let h = sample_height_bilinear(&[0u8], HeightmapFormat::R16Unorm, 4, (-50.0, 500.0), (0.5, 0.5));
     assert_eq!(h, -50.0);
 }
 
 #[test]
 fn zero_resolution_returns_min_height() {
-    let h = sample_height_bilinear(
-        &[],
-        HeightmapFormat::R16Unorm,
-        0,
-        (-50.0, 500.0),
-        (0.5, 0.5),
-    );
+    let h = sample_height_bilinear(&[], HeightmapFormat::R16Unorm, 0, (-50.0, 500.0), (0.5, 0.5));
     assert_eq!(h, -50.0);
 }
 
@@ -145,15 +103,7 @@ fn nearest_returns_value_at_clamped_coord() {
 #[test]
 fn normal_on_flat_terrain_is_straight_up() {
     let map = build_r16_heightmap(8, 1234);
-    let n = sample_normal_central_difference(
-        &map,
-        HeightmapFormat::R16Unorm,
-        8,
-        (-50.0, 500.0),
-        256.0,
-        3,
-        3,
-    );
+    let n = sample_normal_central_difference(&map, HeightmapFormat::R16Unorm, 8, (-50.0, 500.0), 256.0, 3, 3);
     assert!((n.y - 1.0).abs() < 1e-4, "got {n:?}");
     assert!(n.x.abs() < 1e-4);
     assert!(n.z.abs() < 1e-4);
@@ -172,15 +122,7 @@ fn normal_on_ramp_tilts_against_gradient() {
             map.extend_from_slice(&v.to_le_bytes());
         }
     }
-    let n = sample_normal_central_difference(
-        &map,
-        HeightmapFormat::R16Unorm,
-        res,
-        (0.0, 100.0),
-        256.0,
-        3,
-        3,
-    );
+    let n = sample_normal_central_difference(&map, HeightmapFormat::R16Unorm, res, (0.0, 100.0), 256.0, 3, 3);
     assert!(n.x < 0.0, "expected -x tilt, got {n:?}");
     assert!(n.y > 0.0);
     assert!(n.z.abs() < 1e-4);
@@ -193,22 +135,9 @@ fn normal_on_ramp_tilts_against_gradient() {
 #[test]
 fn sample_with_no_mask_matches_plain_bilinear() {
     let map = build_r16_heightmap(8, 12345);
-    let plain = sample_height_bilinear(
-        &map,
-        HeightmapFormat::R16Unorm,
-        8,
-        (-50.0, 500.0),
-        (0.42, 0.13),
-    );
-    let with_mask = try_sample_height_with_holes(
-        &map,
-        HeightmapFormat::R16Unorm,
-        8,
-        (-50.0, 500.0),
-        (0.42, 0.13),
-        None,
-    )
-    .unwrap();
+    let plain = sample_height_bilinear(&map, HeightmapFormat::R16Unorm, 8, (-50.0, 500.0), (0.42, 0.13));
+    let with_mask =
+        try_sample_height_with_holes(&map, HeightmapFormat::R16Unorm, 8, (-50.0, 500.0), (0.42, 0.13), None).unwrap();
     assert!((plain - with_mask).abs() < 1e-4);
 }
 

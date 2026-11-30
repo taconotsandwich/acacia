@@ -61,11 +61,7 @@ fn missing_display_metadata_is_identity() {
 
 #[test]
 fn malformed_geometry_is_identity() {
-    let bytes = matroska(&[
-        uint(PIXEL_WIDTH, 64),
-        uint(PIXEL_HEIGHT, 64),
-        uint(DISPLAY_WIDTH, 128),
-    ]);
+    let bytes = matroska(&[uint(PIXEL_WIDTH, 64), uint(PIXEL_HEIGHT, 64), uint(DISPLAY_WIDTH, 128)]);
 
     let geometry = parse(&bytes, bytes.len()).expect("the video track falls back to identity");
 
@@ -120,10 +116,7 @@ fn matroska(video_fields: &[Vec<u8>]) -> Vec<u8> {
 
 fn uint(id: &[u8], value: u64) -> Vec<u8> {
     let encoded = value.to_be_bytes();
-    let first = encoded
-        .iter()
-        .position(|byte| *byte != 0)
-        .unwrap_or(encoded.len() - 1);
+    let first = encoded.iter().position(|byte| *byte != 0).unwrap_or(encoded.len() - 1);
     element(id, &encoded[first..])
 }
 

@@ -58,11 +58,7 @@ fn ring_buffer_concurrent_stress() {
     producer_handle.join().expect("producer thread panicked");
     let received = consumer_handle.join().expect("consumer thread panicked");
 
-    assert_eq!(
-        received.len(),
-        TOTAL,
-        "all frames should be received without dropping"
-    );
+    assert_eq!(received.len(), TOTAL, "all frames should be received without dropping");
 
     for (i, &val) in received.iter().enumerate() {
         assert_eq!(val, i as u32, "frame {i} has wrong value {val}");
@@ -160,9 +156,6 @@ fn streaming_vorbis_decode() {
     assert_eq!(decoded_frames2, 64);
 
     for (i, (&a, &b)) in output.iter().zip(output2.iter()).enumerate() {
-        assert!(
-            (a - b).abs() < 1e-6,
-            "sample {i} mismatch after seek: {a} vs {b}"
-        );
+        assert!((a - b).abs() < 1e-6, "sample {i} mismatch after seek: {a} vs {b}");
     }
 }

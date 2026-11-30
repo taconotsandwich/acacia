@@ -9,11 +9,7 @@ use acacia_audio_mixer::input::ring::{CaptureReader, CaptureWriter};
 use acacia_audio_mixer::input::types::AudioInputFormat;
 use std::sync::Arc;
 
-fn ring(
-    capacity_frames: usize,
-    channels: usize,
-    clock: &Arc<DspClock>,
-) -> (CaptureWriter, CaptureReader) {
+fn ring(capacity_frames: usize, channels: usize, clock: &Arc<DspClock>) -> (CaptureWriter, CaptureReader) {
     capture_ring(
         capacity_frames,
         channels,
@@ -24,12 +20,7 @@ fn ring(
     .unwrap()
 }
 
-fn format(
-    device_sample_rate: u32,
-    device_channels: u16,
-    sample_rate: u32,
-    channels: u16,
-) -> AudioInputFormat {
+fn format(device_sample_rate: u32, device_channels: u16, sample_rate: u32, channels: u16) -> AudioInputFormat {
     AudioInputFormat {
         buffering: Default::default(),
         device_id: "test:mic".to_string(),
@@ -51,8 +42,7 @@ fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {
     let mixer = acacia_audio_device::AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let clock = audio.clock_handle();
     let (mut writer, reader) = ring(16, 1, &clock);
-    let mut session =
-        AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
+    let mut session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
     let mut input = AudioInput::new();
     input.track(&session);
     clock.advance(u64::MAX - 1024);
@@ -100,14 +90,8 @@ fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {
     assert_eq!(captured.available_frames, 3);
     assert_eq!(captured.position.consumed, 0);
     assert_eq!(captured.position.dsp_sample, u64::MAX - 1024);
-    assert_eq!(
-        captured.format.as_ref().unwrap().device_name,
-        "Test Microphone"
-    );
-    assert_eq!(
-        captured.processing,
-        Some(AudioInputProcessingStatus::default())
-    );
+    assert_eq!(captured.format.as_ref().unwrap().device_name, "Test Microphone");
+    assert_eq!(captured.processing, Some(AudioInputProcessingStatus::default()));
     assert_eq!(session.available_frames(), 3);
     assert_eq!(Arc::strong_count(&session.state), 1);
     assert_eq!(session.read(&mut [0.0; 1]).unwrap().frames, 1);

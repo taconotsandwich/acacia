@@ -84,12 +84,7 @@ fn a_frame_runs_the_frame_passes_of_every_pipeline_once_before_its_outputs() {
         }
         assert_eq!(
             take_builds(&world),
-            [
-                "output shadows",
-                "output live",
-                "output shadows",
-                "output probes"
-            ],
+            ["output shadows", "output live", "output shadows", "output probes"],
             "the outputs build no frame passes"
         );
     }

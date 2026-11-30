@@ -69,8 +69,7 @@ fn a_gradient_quad_names_the_row_the_ramp_store_allocated() {
     let mut ramps = UiGradientRamps::new();
 
     let mut list = UiDrawList::new();
-    list.gradient_instances
-        .push(gradient_quad(ramps.row(&gradient)));
+    list.gradient_instances.push(gradient_quad(ramps.row(&gradient)));
 
     assert_eq!(list.gradient_instances[0].ramp_row, 0);
     assert_eq!(list.gradient_instances[0].geometry, geometry);

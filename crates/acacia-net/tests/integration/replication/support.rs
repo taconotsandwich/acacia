@@ -71,10 +71,7 @@ pub(super) fn pump_until(
 fn count_replication_traffic(world: &mut World) {
     let (entries, full_entries, max_entries_per_message) = {
         let applied = world.resource::<ReplicationApplied>();
-        let entries: usize = applied
-            .iter()
-            .map(|message| message.message.entries.len())
-            .sum();
+        let entries: usize = applied.iter().map(|message| message.message.entries.len()).sum();
         let full_entries = applied
             .iter()
             .flat_map(|message| &message.message.entries)
@@ -95,11 +92,7 @@ fn count_replication_traffic(world: &mut World) {
 
 pub(super) fn instrument_replication_traffic(client: &mut App) {
     client.world.insert_resource(ReplicationTraffic::default());
-    client.add_exclusive_system_to_set(
-        Phase::Update,
-        "replication_traffic",
-        count_replication_traffic,
-    );
+    client.add_exclusive_system_to_set(Phase::Update, "replication_traffic", count_replication_traffic);
     client
         .schedule
         .configure_set_order(Phase::Update, "net_sync", "replication_traffic");
@@ -110,10 +103,7 @@ pub(super) fn mapped_client_entity(
     client: &App,
     server_entity: acacia_core::Entity,
 ) -> Option<acacia_core::Entity> {
-    let network_id = server
-        .world
-        .resource::<NetworkEntityRegistry>()
-        .id_for(server_entity)?;
+    let network_id = server.world.resource::<NetworkEntityRegistry>().id_for(server_entity)?;
     let peer = client
         .world
         .resource::<NetworkSession>()

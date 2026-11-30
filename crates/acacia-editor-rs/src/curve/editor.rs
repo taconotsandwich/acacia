@@ -61,11 +61,7 @@ pub struct CurveEditor<D: CurveDomain> {
 }
 
 impl<D: CurveDomain> CurveEditor<D> {
-    pub fn new(
-        surface: CurveSurface,
-        domain: D,
-        points: Vec<CurvePoint<D::Interpolation>>,
-    ) -> Result<Self, String> {
+    pub fn new(surface: CurveSurface, domain: D, points: Vec<CurvePoint<D::Interpolation>>) -> Result<Self, String> {
         let (x, y) = (domain.x_axis(), domain.y_axis());
         x.check("x")?;
         y.check("y")?;
@@ -75,11 +71,7 @@ impl<D: CurveDomain> CurveEditor<D> {
         if domain.min_points() == 0 {
             return Err("A curve needs at least one point".into());
         }
-        if !surface
-            .size
-            .iter()
-            .all(|side| side.is_finite() && *side > 0.0)
-        {
+        if !surface.size.iter().all(|side| side.is_finite() && *side > 0.0) {
             return Err("A curve surface must have a positive size".into());
         }
         let view = CurveView::whole(&x, &y, surface.size);
@@ -103,10 +95,7 @@ impl<D: CurveDomain> CurveEditor<D> {
 
     fn check(&self, points: &[CurvePoint<D::Interpolation>]) -> Result<(), String> {
         if points.len() < self.domain.min_points() {
-            return Err(format!(
-                "This curve needs at least {} points",
-                self.domain.min_points()
-            ));
+            return Err(format!("This curve needs at least {} points", self.domain.min_points()));
         }
         if points.len() > self.surface.capacity {
             return Err(format!(
@@ -115,9 +104,8 @@ impl<D: CurveDomain> CurveEditor<D> {
                 points.len()
             ));
         }
-        let inside = |axis: &CurveAxis, value: f64| {
-            value.is_finite() && (axis.range[0]..=axis.range[1]).contains(&value)
-        };
+        let inside =
+            |axis: &CurveAxis, value: f64| value.is_finite() && (axis.range[0]..=axis.range[1]).contains(&value);
         if !points
             .iter()
             .all(|point| inside(&self.x, point.x) && inside(&self.y, point.y))
@@ -156,9 +144,7 @@ impl<D: CurveDomain> CurveEditor<D> {
 
     /// The points as the document holds them, without any gesture's preview.
     pub fn committed(&self) -> &[CurvePoint<D::Interpolation>] {
-        self.drag
-            .as_ref()
-            .map_or(&self.points, |drag| &drag.previous)
+        self.drag.as_ref().map_or(&self.points, |drag| &drag.previous)
     }
 
     pub fn selected(&self) -> Option<usize> {
@@ -185,10 +171,7 @@ impl<D: CurveDomain> CurveEditor<D> {
 
     pub fn select(&mut self, index: Option<usize>) -> Result<(), String> {
         if index.is_some_and(|index| index >= self.points.len()) {
-            return Err(format!(
-                "The curve has no point {}",
-                index.unwrap_or_default()
-            ));
+            return Err(format!("The curve has no point {}", index.unwrap_or_default()));
         }
         self.selected = index;
         Ok(())
@@ -207,13 +190,7 @@ impl<D: CurveDomain> CurveEditor<D> {
         }
         let previous_selection = self.selected;
         self.selected = Some(index);
-        self.begin(
-            CurveEditKind::Move,
-            index,
-            at,
-            self.points.clone(),
-            previous_selection,
-        );
+        self.begin(CurveEditKind::Move, index, at, self.points.clone(), previous_selection);
         true
     }
 
@@ -234,13 +211,7 @@ impl<D: CurveDomain> CurveEditor<D> {
         );
         self.points.insert(index + 1, inserted);
         self.selected = Some(index + 1);
-        self.begin(
-            CurveEditKind::Insert,
-            index + 1,
-            at,
-            previous,
-            previous_selection,
-        );
+        self.begin(CurveEditKind::Insert, index + 1, at, previous, previous_selection);
         true
     }
 
@@ -368,8 +339,7 @@ impl<D: CurveDomain> CurveEditor<D> {
             return Ok(None);
         };
         let previous = self.points.clone();
-        self.domain
-            .set_interpolation(&mut self.points, index, interpolation);
+        self.domain.set_interpolation(&mut self.points, index, interpolation);
         Ok((previous != self.points).then(|| CurveEdit {
             kind: CurveEditKind::Interpolation,
             points: self.points.clone(),
@@ -462,10 +432,7 @@ impl<D: CurveDomain> CurveEditor<D> {
         self.selected
             .and_then(|index| self.points.get(index))
             .map_or_else(String::new, |point| {
-                format!(
-                    "{:.3} {}, {:.3} {}",
-                    point.x, self.x.unit, point.y, self.y.unit
-                )
+                format!("{:.3} {}, {:.3} {}", point.x, self.x.unit, point.y, self.y.unit)
             })
     }
 }

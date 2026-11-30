@@ -12,10 +12,7 @@ use acacia_api_desc as desc;
 use acacia_binary::Table;
 use acacia_core::ComponentTypeId;
 use acacia_node::node_component::group_key;
-use acacia_node::{
-    DescriptorField, DescriptorFieldGroup, NodeComponentDescriptor, NodeComponentRegistry,
-    NodeError,
-};
+use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use glam::Vec2;
 
 use crate::sort::{IsometricSort, ParallaxLayer, YSort};
@@ -119,9 +116,7 @@ fn register_marker(
         if present.is_none() {
             return Ok(None);
         }
-        Ok(Some(acacia_binary::Value::Table(
-            acacia_binary::Table::new(),
-        )))
+        Ok(Some(acacia_binary::Value::Table(acacia_binary::Table::new())))
     });
 
     let deserialize_fn: acacia_node::DeserializeFn =
@@ -146,13 +141,8 @@ fn register_marker(
     )
     .with_icon(icon);
 
-    let descriptor = NodeComponentDescriptor::with_component_descriptor(
-        schema_name,
-        cd,
-        type_id,
-        deserialize_fn,
-        Vec::new(),
-    );
+    let descriptor =
+        NodeComponentDescriptor::with_component_descriptor(schema_name, cd, type_id, deserialize_fn, Vec::new());
     #[cfg(any(feature = "authoring", test))]
     let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
     registry.register_custom(descriptor);

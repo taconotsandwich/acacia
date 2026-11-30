@@ -13,9 +13,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 mod inspection;
 
 pub use inspection::{
-    PLAYBACK_HISTORY_CAPACITY, PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHistory,
-    PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackPhase, PlaybackRow,
-    SPRITE_PLAYBACK_INSPECTION_DOMAIN,
+    PLAYBACK_HISTORY_CAPACITY, PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHistory, PlaybackHistoryEntry,
+    PlaybackHistoryEvent, PlaybackPhase, PlaybackRow, SPRITE_PLAYBACK_INSPECTION_DOMAIN,
 };
 
 /// How many terminal results one table keeps before evicting the oldest.
@@ -23,9 +22,7 @@ pub const PLAYBACK_RESULT_RETENTION: usize = 32;
 
 /// Identity of one playback on one animator. Never reused by that animator
 /// while it lives. Zero is never issued.
-#[derive(
-    Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct PlaybackHandle(u64);
 
 impl PlaybackHandle {
@@ -46,9 +43,7 @@ impl PlaybackHandle {
 
 /// Opaque identity of the execution that started a playback. The caller chooses
 /// it; animation only compares it. Zero means no owner.
-#[derive(
-    Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct PlaybackOwner(u64);
 
 impl PlaybackOwner {
@@ -336,10 +331,7 @@ impl PlaybackTable {
     }
 
     /// Handles of the playbacks this owner started that have not ended yet.
-    pub fn active_owned_by(
-        &self,
-        owner: PlaybackOwner,
-    ) -> impl Iterator<Item = PlaybackHandle> + '_ {
+    pub fn active_owned_by(&self, owner: PlaybackOwner) -> impl Iterator<Item = PlaybackHandle> + '_ {
         self.records
             .iter()
             .filter(move |record| record.owner == owner && !record.result.is_terminal())
@@ -389,14 +381,12 @@ impl PlaybackTable {
             && self.last_begun < next
             && terminal <= PLAYBACK_RESULT_RETENTION
             && self.reclaimed.len() <= PLAYBACK_RESULT_RETENTION
-            && self.reclaimed.iter().all(|(handle, result)| {
-                handle.is_valid() && handle.0 <= self.last_begun && result.is_terminal()
-            })
-            && orders.windows(2).all(|pair| pair[0] < pair[1])
             && self
-                .records
-                .windows(2)
-                .all(|pair| pair[0].handle < pair[1].handle)
+                .reclaimed
+                .iter()
+                .all(|(handle, result)| handle.is_valid() && handle.0 <= self.last_begun && result.is_terminal())
+            && orders.windows(2).all(|pair| pair[0] < pair[1])
+            && self.records.windows(2).all(|pair| pair[0].handle < pair[1].handle)
     }
 
     pub fn next_id(&self) -> u64 {
@@ -404,9 +394,7 @@ impl PlaybackTable {
     }
 
     fn index(&self, handle: PlaybackHandle) -> Option<usize> {
-        self.records
-            .binary_search_by_key(&handle, |record| record.handle)
-            .ok()
+        self.records.binary_search_by_key(&handle, |record| record.handle).ok()
     }
 
     fn evict(&mut self) {

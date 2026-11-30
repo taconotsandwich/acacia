@@ -1,8 +1,8 @@
 use super::*;
 use crate::acaciadata_importer::timeline::TIMELINE_TYPE_NAME;
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportAssetDependency, ImportPrimaryInput, ImportTarget,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
+    AssetKey, ImportActionIdentity, ImportAssetDependency, ImportPrimaryInput, ImportTarget, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings, hash_file,
 };
 use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed::bake_typed_acaciadata;
@@ -220,16 +220,11 @@ impl Fixture {
     fn execute_request(&self, analysis: &ImportAnalysis) -> ImportExecuteRequest {
         let mut references = HashMap::<AssetId, Vec<String>>::new();
         for (reference, asset_id) in analysis.resolved_asset_references() {
-            references
-                .entry(*asset_id)
-                .or_default()
-                .push(reference.clone());
+            references.entry(*asset_id).or_default().push(reference.clone());
         }
         let dependencies = references
             .into_iter()
-            .map(|(asset_id, references)| {
-                ImportAssetDependency::new(asset_id, None, references).unwrap()
-            })
+            .map(|(asset_id, references)| ImportAssetDependency::new(asset_id, None, references).unwrap())
             .collect();
         let primary = ImportPrimaryInput::new(
             self.timeline_id,
@@ -304,10 +299,7 @@ fn audio_clip_sounds_bake_as_asset_ids_and_dependencies() {
         analysis.action_variant(),
         format!("{ACACIADATA_IMPORTER_ALGORITHM}|type:TimelineAsset")
     );
-    assert_eq!(
-        analysis_dependencies(&analysis),
-        HashSet::from([cue, music])
-    );
+    assert_eq!(analysis_dependencies(&analysis), HashSet::from([cue, music]));
     assert_eq!(
         analysis.resolved_asset_references(),
         &BTreeMap::from([(CUE.to_string(), cue), (MUSIC.to_string(), music)])
@@ -323,10 +315,7 @@ fn audio_clip_sounds_bake_as_asset_ids_and_dependencies() {
     let mut expected: acacia_binary::Value = toml::from_str(AUDIO).unwrap();
     expected["tracks"][0]["clips"][0]["sound"] = cue.to_string().into();
     expected["tracks"][1]["clips"][0]["sound"] = music.to_string().into();
-    assert_eq!(
-        bytes,
-        acacia_binary::binary_value::encode(&expected).unwrap()
-    );
+    assert_eq!(bytes, acacia_binary::binary_value::encode(&expected).unwrap());
 }
 
 #[test]
@@ -340,10 +329,7 @@ fn keyframe_asset_references_bake_as_ids_and_enum_names_pass_through() {
         .analyze(&[(GLOW, glow), ("project://textures/spark.png", spark)])
         .unwrap();
 
-    assert_eq!(
-        analysis_dependencies(&analysis),
-        HashSet::from([glow, spark])
-    );
+    assert_eq!(analysis_dependencies(&analysis), HashSet::from([glow, spark]));
     assert_eq!(
         analysis.resolved_asset_references(),
         &BTreeMap::from([(GLOW.to_string(), glow), (spark_reference, spark)])
@@ -361,31 +347,20 @@ fn keyframe_asset_references_bake_as_ids_and_enum_names_pass_through() {
     let glow_keys = &mut expected["tracks"][0]["clips"][0]["keyframes"];
     glow_keys[0]["value"] = glow.to_string().into();
     glow_keys[2]["value"] = spark.to_string().into();
-    assert_eq!(
-        bytes,
-        acacia_binary::binary_value::encode(&expected).unwrap()
-    );
+    assert_eq!(bytes, acacia_binary::binary_value::encode(&expected).unwrap());
 }
 
 #[test]
 fn dangling_references_fail_naming_their_field() {
     let fixture = Fixture::new(AUDIO);
-    let error = fixture
-        .analyze(&[(MUSIC, AssetId::new())])
-        .unwrap_err()
-        .to_string();
-    let names_the_sound =
-        |error: &str| error.contains(".sound: ") && error.contains(&format!("'{CUE}'"));
+    let error = fixture.analyze(&[(MUSIC, AssetId::new())]).unwrap_err().to_string();
+    let names_the_sound = |error: &str| error.contains(".sound: ") && error.contains(&format!("'{CUE}'"));
     assert!(names_the_sound(&error), "{error}");
 
     let context = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         fixture.source_path(),
-        fixture
-            .asset_root
-            .join("cache")
-            .to_string_lossy()
-            .into_owned(),
+        fixture.asset_root.join("cache").to_string_lossy().into_owned(),
         ImporterSettings::empty(),
     );
     let error = match AcaciaDataImporter::test_default().execute(&context, &mut ()) {
@@ -396,10 +371,7 @@ fn dangling_references_fail_naming_their_field() {
 
     let unknown = AssetId::new().to_string();
     let fixture = Fixture::new(&keyframes(&unknown));
-    let error = fixture
-        .analyze(&[(GLOW, AssetId::new())])
-        .unwrap_err()
-        .to_string();
+    let error = fixture.analyze(&[(GLOW, AssetId::new())]).unwrap_err().to_string();
     assert!(
         error.contains(".keyframes[2].value: ") && error.contains(&format!("'{unknown}'")),
         "{error}"
@@ -423,9 +395,7 @@ fn timelines_without_references_bake_like_generic_typed_data() {
     let source = AcaciaDataSource::parse(&path, PLAIN).unwrap();
     let generic = bake_typed_acaciadata(&execute, TIMELINE_TYPE_NAME.to_string(), source).unwrap();
     let generic = output_bytes(&generic);
-    let result = AcaciaDataImporter::test_default()
-        .execute(&execute, &mut ())
-        .unwrap();
+    let result = AcaciaDataImporter::test_default().execute(&execute, &mut ()).unwrap();
 
     assert!(result.outputs[0].dependencies.is_empty());
     assert_eq!(output_bytes(&result), generic);

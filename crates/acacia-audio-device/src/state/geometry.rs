@@ -6,13 +6,11 @@ use acacia_audio_spatial::GeometryOcclusionOptionsInternal;
 use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_spatial::geometry::{GeometryVoice, invalid};
 use acacia_audio_spatial::{
-    geometry::GeometryOcclusionOptions, geometry::GeometryOcclusionState,
-    spatial::listeners::MAX_LISTENERS, spatial::occlusion::OcclusionParams,
+    geometry::GeometryOcclusionOptions, geometry::GeometryOcclusionState, spatial::listeners::MAX_LISTENERS,
+    spatial::occlusion::OcclusionParams,
 };
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
-use acacia_audio_spatial::{
-    geometry::GeometryOcclusionStatus, spatial::listeners::ListenerSelection,
-};
+use acacia_audio_spatial::{geometry::GeometryOcclusionStatus, spatial::listeners::ListenerSelection};
 use acacia_audio_voice::voice::source::VoiceState;
 use glam::Vec3;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
@@ -44,15 +42,11 @@ pub(super) fn position_update(command: &AudioCommand) -> Option<(VoiceId, Option
             spatial.as_ref().map(|value| value.position),
             *source_rotation,
         ),
-        AudioCommand::SetVoiceSpatial { voice_id, spatial } => {
-            (*voice_id, Some(spatial.position), None)
-        }
+        AudioCommand::SetVoiceSpatial { voice_id, spatial } => (*voice_id, Some(spatial.position), None),
         _ => return None,
     };
     if position.is_some_and(|value| !value.is_finite())
-        || rotation.is_some_and(|value| {
-            acacia_audio_core::channels::ambisonics::normalize_rotation(value).is_err()
-        })
+        || rotation.is_some_and(|value| acacia_audio_core::channels::ambisonics::normalize_rotation(value).is_err())
     {
         return None;
     }
@@ -60,18 +54,11 @@ pub(super) fn position_update(command: &AudioCommand) -> Option<(VoiceId, Option
 }
 
 impl AudioState {
-    pub fn voice_geometry_occlusion(
-        &self,
-        voice: VoiceId,
-    ) -> Result<Option<GeometryOcclusionState>, AudioError> {
+    pub fn voice_geometry_occlusion(&self, voice: VoiceId) -> Result<Option<GeometryOcclusionState>, AudioError> {
         if self.voice_state(voice) == VoiceState::Inactive {
             return Err(AudioError::NoVoiceSlot);
         }
-        Ok(self
-            .tracked(voice)?
-            .geometry
-            .as_ref()
-            .map(|value| value.state))
+        Ok(self.tracked(voice)?.geometry.as_ref().map(|value| value.state))
     }
 
     /// Enable automatic physics queries for this voice. Geometry owns its
@@ -94,18 +81,13 @@ impl AudioState {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .is_none()
             {
-                return Err(invalid(
-                    "geometry occlusion requires a spatial voice position",
-                ));
+                return Err(invalid("geometry occlusion requires a spatial voice position"));
             }
         } else if self.tracked(voice)?.geometry.is_none() {
             return Ok(());
         }
         self.set_listener_occlusions(voice, [None; MAX_LISTENERS])?;
-        self.tracked_voices
-            .get_mut(&voice)
-            .expect("tracked voice")
-            .geometry = options.map(GeometryVoice::new);
+        self.tracked_voices.get_mut(&voice).expect("tracked voice").geometry = options.map(GeometryVoice::new);
         Ok(())
     }
 
@@ -120,10 +102,7 @@ impl AudioState {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if *current != occlusion {
-            self.send_control(AudioCommand::SetVoiceListenerOcclusions {
-                voice_id,
-                occlusion,
-            })?;
+            self.send_control(AudioCommand::SetVoiceListenerOcclusions { voice_id, occlusion })?;
             *current = occlusion;
         }
         Ok(())
@@ -196,9 +175,7 @@ impl AudioState {
                 ListenerSelection::from_bits(tracked.listeners.load(Ordering::Acquire)),
                 position.unwrap_or(Vec3::ZERO),
             );
-            let mask = selected
-                .iter()
-                .fold(0, |mask, (index, _, _)| mask | (1 << index));
+            let mask = selected.iter().fold(0, |mask, (index, _, _)| mask | (1 << index));
             if geometry.state.status == GeometryOcclusionStatus::Ready
                 && geometry.state.checked_listeners == mask
                 && position.is_some()

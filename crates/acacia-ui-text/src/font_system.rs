@@ -216,10 +216,7 @@ impl FontSystem {
     /// The family a text that names none of its own is set in, which is the
     /// database's own sans-serif.
     fn fallback_family_name(&self) -> String {
-        self.inner
-            .db()
-            .family_name(&cosmic_text::Family::SansSerif)
-            .to_owned()
+        self.inner.db().family_name(&cosmic_text::Family::SansSerif).to_owned()
     }
 
     /// The slants the faces registered under `family` are drawn in.
@@ -227,24 +224,14 @@ impl FontSystem {
         let key = family_match_key(family);
         let mut styles = FaceStyles::default();
         for face in self.inner.db().faces() {
-            if face
-                .families
-                .iter()
-                .any(|(name, _)| family_match_key(name) == key)
-            {
+            if face.families.iter().any(|(name, _)| family_match_key(name) == key) {
                 styles.insert(FontStyle::of_face(face.style));
             }
         }
         styles
     }
 
-    fn report_missing_style(
-        &mut self,
-        family: &str,
-        requested: FontStyle,
-        used: FontStyle,
-        synthesized: bool,
-    ) {
+    fn report_missing_style(&mut self, family: &str, requested: FontStyle, used: FontStyle, synthesized: bool) {
         if self.pending_fonts {
             return;
         }

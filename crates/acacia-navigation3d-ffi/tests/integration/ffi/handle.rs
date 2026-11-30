@@ -11,11 +11,7 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use super::grid_tile_bytes;
 use acacia_scripting_core::abi::Out;
 
-const ZERO: FfiVec3 = FfiVec3 {
-    x: 0.0,
-    y: 0.0,
-    z: 0.0,
-};
+const ZERO: FfiVec3 = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
 
 #[test]
 fn create_returns_nonzero_handle() {
@@ -83,8 +79,7 @@ fn find_path_refuses_null_waypoints_with_capacity() {
     let bytes = grid_tile_bytes();
     let h = acacia_tiled_nav_create(10.0, 0);
     // SAFETY: `bytes` holds `bytes.len()` readable bytes.
-    let rc =
-        unsafe { acacia_tiled_nav_load_tile_from_bytes(h, bytes.as_ptr(), bytes.len() as u32) };
+    let rc = unsafe { acacia_tiled_nav_load_tile_from_bytes(h, bytes.as_ptr(), bytes.len() as u32) };
     assert!(rc >= 0, "load failed: {rc}");
 
     let mut count = u32::MAX;
@@ -103,10 +98,7 @@ fn find_path_refuses_null_waypoints_with_capacity() {
         )
     };
     assert_eq!(rc, ERROR_INVALID_ARG);
-    assert_eq!(
-        peek_last_error(),
-        "out_waypoints: null pointer with length 8"
-    );
+    assert_eq!(peek_last_error(), "out_waypoints: null pointer with length 8");
     assert_eq!(count, u32::MAX);
     acacia_tiled_nav_destroy(h);
 }
@@ -120,8 +112,7 @@ fn load_then_find_path_via_ffi() {
     let h = acacia_tiled_nav_create(10.0, 0);
     assert_ne!(h, 0);
     // SAFETY: `bytes` holds `bytes.len()` readable bytes.
-    let rc =
-        unsafe { acacia_tiled_nav_load_tile_from_bytes(h, bytes.as_ptr(), bytes.len() as u32) };
+    let rc = unsafe { acacia_tiled_nav_load_tile_from_bytes(h, bytes.as_ptr(), bytes.len() as u32) };
     assert!(rc >= 0, "load failed: {}", rc);
 
     let mut waypoints = [ZERO; 8];
@@ -132,16 +123,8 @@ fn load_then_find_path_via_ffi() {
     let written = unsafe {
         acacia_tiled_nav_find_path(
             h,
-            FfiVec3 {
-                x: 1.5,
-                y: 0.0,
-                z: 1.5,
-            },
-            FfiVec3 {
-                x: 8.5,
-                y: 0.0,
-                z: 8.5,
-            },
+            FfiVec3 { x: 1.5, y: 0.0, z: 1.5 },
+            FfiVec3 { x: 8.5, y: 0.0, z: 8.5 },
             waypoints.as_mut_ptr(),
             waypoints.len() as u32,
             Out::from(&mut count),

@@ -49,10 +49,9 @@ fn authored_fades_overlap_on_the_boundary_without_a_dip_or_render_allocation() {
         }
         assert_eq!(phase(&h, id), TransitionPhase::Scheduled);
         let mut output = [0.0; 96];
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                h.engine.render(&mut output, 48, 2, 48_000);
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            h.engine.render(&mut output, 48, 2, 48_000);
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         h.engine.advance_clock(48);
         assert_eq!(h.engine.active_voices.len(), count * 2);
@@ -62,18 +61,13 @@ fn authored_fades_overlap_on_the_boundary_without_a_dip_or_render_allocation() {
         h.tick();
         assert_eq!(phase(&h, id), TransitionPhase::Started);
         assert_eq!(
-            h.events
-                .transition_status(id)
-                .unwrap()
-                .unwrap()
-                .start_sample,
+            h.events.transition_status(id).unwrap().unwrap().start_sample,
             Some(24_000)
         );
         assert_eq!(h.events.instance(id).unwrap().retiring.len(), count);
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                h.engine.render(&mut output, 48, 2, 48_000);
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            h.engine.render(&mut output, 48, 2, 48_000);
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         h.engine.advance_clock(48);
         h.engine.drain_reclaims();
@@ -86,8 +80,7 @@ fn authored_fades_overlap_on_the_boundary_without_a_dip_or_render_allocation() {
         assert!(h.events.instance(id).unwrap().retiring.is_empty());
         assert!(
             old.iter()
-                .all(|monitor| monitor.read().state == PlaybackState::Stopped
-                    && monitor.read().dsp_sample == 24_096)
+                .all(|monitor| monitor.read().state == PlaybackState::Stopped && monitor.read().dsp_sample == 24_096)
         );
     }
 }
@@ -161,14 +154,7 @@ fn crossfade_keeps_its_deadline_when_a_destination_must_be_virtual() {
     assert_eq!(phase(&h, id), TransitionPhase::Started);
     assert!(!h.engine.active_voices.contains_key(&original));
     assert!(h.engine.active_voices.contains_key(&unrelated));
-    assert_eq!(
-        h.events
-            .transition_status(id)
-            .unwrap()
-            .unwrap()
-            .start_sample,
-        Some(50)
-    );
+    assert_eq!(h.events.transition_status(id).unwrap().unwrap().start_sample, Some(50));
     assert!((h.events.timeline_position(id) - (0.75 + 166.0 / 48_000.0)).abs() < 1e-8);
     h.audio.stop(unrelated, Fade::NONE).unwrap();
     for value in h.render(96) {
@@ -323,8 +309,7 @@ fn retiring_sources_do_not_fire_departed_markers_or_advance_parameters_twice() {
         h.render(24_096 - 16);
         h.tick();
         assert!(
-            (h.events.parameter(id, "elapsed").unwrap() - (24_096.0 - 16.0) / 48_000.0).abs()
-                < 1e-6,
+            (h.events.parameter(id, "elapsed").unwrap() - (24_096.0 - 16.0) / 48_000.0).abs() < 1e-6,
             "layered={layered} elapsed={:?} error={:?}",
             h.events.parameter(id, "elapsed"),
             h.events.instance(id).unwrap().error()
@@ -333,9 +318,7 @@ fn retiring_sources_do_not_fire_departed_markers_or_advance_parameters_twice() {
             .events
             .drain_notices()
             .filter_map(|notice| match notice {
-                AudioNotice::Marker {
-                    marker, dsp_sample, ..
-                } => Some((marker, dsp_sample)),
+                AudioNotice::Marker { marker, dsp_sample, .. } => Some((marker, dsp_sample)),
                 _ => None,
             })
             .collect();
@@ -410,10 +393,7 @@ fn departing_unprimed_layers_never_start_after_the_destination() {
         )
         .unwrap(),
     );
-    let AudioCommand::PlayVoice {
-        voice_id, start, ..
-    } = group.commands[1].take().unwrap()
-    else {
+    let AudioCommand::PlayVoice { voice_id, start, .. } = group.commands[1].take().unwrap() else {
         panic!("second layer");
     };
     group.commands[1] = Some(AudioCommand::PlayStream {
@@ -424,9 +404,7 @@ fn departing_unprimed_layers_never_start_after_the_destination() {
     });
     group.start = Arc::clone(&gate);
     h.events.instance_mut(id).unwrap().layer_start = Some(Arc::clone(&gate));
-    h.engine
-        .apply_command(AudioCommand::PlayGroup(group))
-        .unwrap();
+    h.engine.apply_command(AudioCommand::PlayGroup(group)).unwrap();
     assert!(h.render(16).iter().all(|value| *value == 0.0));
     h.tick();
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
@@ -470,20 +448,18 @@ fn a_modulated_retiring_stream_consumes_only_its_audible_fade_frames() {
     let mut h = Harness::new(16);
     let mut data = with_transition(false);
     data.timeline.transitions[0].quantization = Quantization::Immediate;
-    data.modulators
-        .push(Modulator::playback_rate(ModulatorSource::Random {
-            min: 1.0,
-            max: 1.0,
-            rate_hz: 0.0,
-            seed: 1,
-        }));
+    data.modulators.push(Modulator::playback_rate(ModulatorSource::Random {
+        min: 1.0,
+        max: 1.0,
+        rate_hz: 0.0,
+        seed: 1,
+    }));
     let id = begin(&mut h, data);
     let old = h.events.instance(id).unwrap().voices[0].id;
     let (mut producer, stream) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
     producer.write_interleaved(&[0.5; 1400]);
     let voice = h.engine.active_voices.get_mut(&old).unwrap();
-    voice.sample_source =
-        acacia_audio_mixer::mixer::state::VoiceSampleSource::Stream(stream.claim());
+    voice.sample_source = acacia_audio_mixer::mixer::state::VoiceSampleSource::Stream(stream.claim());
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
     for value in h.render(256) {

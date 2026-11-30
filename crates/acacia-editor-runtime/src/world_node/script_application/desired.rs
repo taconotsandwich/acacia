@@ -3,12 +3,8 @@ use std::collections::{HashMap, HashSet};
 use acacia_ecs::World;
 use acacia_editor_play::PlayError;
 use acacia_node::{NodeData, component_fields_without_metadata, component_table_enabled};
-use acacia_script_fields::field_map::{
-    FieldMapResource, dynamic_value_to_binary, validate_dynamic_field_payload,
-};
-use acacia_script_fields::field_map::{
-    canonicalize_authored_script_table, try_apply_value_table_to_blob,
-};
+use acacia_script_fields::field_map::{FieldMapResource, dynamic_value_to_binary, validate_dynamic_field_payload};
+use acacia_script_fields::field_map::{canonicalize_authored_script_table, try_apply_value_table_to_blob};
 use acacia_scripting_core::{ScriptTypeId, ScriptTypeMap};
 
 use super::PreparedLiveScript;
@@ -21,16 +17,14 @@ pub(super) fn prepare_desired_scripts(
     if node.scripts.is_empty() {
         return Ok(Vec::new());
     }
-    let script_types = world.get_resource::<ScriptTypeMap>().ok_or_else(|| {
-        PlayError::backend("managed script live apply requires the script type registry")
-    })?;
+    let script_types = world
+        .get_resource::<ScriptTypeMap>()
+        .ok_or_else(|| PlayError::backend("managed script live apply requires the script type registry"))?;
     let mut type_ids = HashSet::new();
     let mut desired = Vec::with_capacity(node.scripts.len());
     for (authored_name, value) in &node.scripts {
         let script_table = value.as_table().ok_or_else(|| {
-            PlayError::backend(format!(
-                "script '{authored_name}' must be represented by a value table"
-            ))
+            PlayError::backend(format!("script '{authored_name}' must be represented by a value table"))
         })?;
         let canonical_name = authored_name.to_owned();
         let entry = field_map.get_by_name(authored_name).ok_or_else(|| {
@@ -45,16 +39,14 @@ pub(super) fn prepare_desired_scripts(
                 type_id.0
             )));
         }
-        let info = script_types.get(type_id).ok_or_else(|| {
-            PlayError::backend(format!("script '{canonical_name}' is not registered"))
+        let info = script_types
+            .get(type_id)
+            .ok_or_else(|| PlayError::backend(format!("script '{canonical_name}' is not registered")))?;
+        let packet_layout = field_map.script_packet_layout_id(type_id.0).map_err(|error| {
+            PlayError::backend(format!(
+                "script '{canonical_name}' has invalid packet metadata: {error}"
+            ))
         })?;
-        let packet_layout = field_map
-            .script_packet_layout_id(type_id.0)
-            .map_err(|error| {
-                PlayError::backend(format!(
-                    "script '{canonical_name}' has invalid packet metadata: {error}"
-                ))
-            })?;
         let layout_matches = info.name == canonical_name
             && packet_layout == info.layout_fingerprint
             && entry.layout_fingerprint == info.layout_fingerprint
@@ -67,22 +59,17 @@ pub(super) fn prepare_desired_scripts(
             )));
         }
 
-        let canonical =
-            canonicalize_authored_script_table(script_table, entry).map_err(|error| {
-                PlayError::backend(format!(
-                    "invalid script field layout for '{canonical_name}': {error}"
-                ))
-            })?;
+        let canonical = canonicalize_authored_script_table(script_table, entry).map_err(|error| {
+            PlayError::backend(format!("invalid script field layout for '{canonical_name}': {error}"))
+        })?;
         let enabled = component_table_enabled(&canonical);
         let fields = component_fields_without_metadata(&canonical);
         let mut fixed_fields = entry.default_blob.clone();
-        try_apply_value_table_to_blob(&fields, &entry.fields, &mut fixed_fields).map_err(
-            |error| {
-                PlayError::backend(format!(
-                    "failed to encode fixed script fields for '{canonical_name}': {error}"
-                ))
-            },
-        )?;
+        try_apply_value_table_to_blob(&fields, &entry.fields, &mut fixed_fields).map_err(|error| {
+            PlayError::backend(format!(
+                "failed to encode fixed script fields for '{canonical_name}': {error}"
+            ))
+        })?;
 
         let mut defaults = HashMap::new();
         for default in &entry.dynamic_defaults {
@@ -128,12 +115,9 @@ pub(super) fn prepare_desired_scripts(
             };
             dynamic_fields.push((dynamic.name.clone(), bytes));
         }
-        let field_payload =
-            acacia_binary::binary_value::encode_table(&fields).map_err(|error| {
-                PlayError::backend(format!(
-                    "script '{canonical_name}' fields cannot be encoded: {error}"
-                ))
-            })?;
+        let field_payload = acacia_binary::binary_value::encode_table(&fields).map_err(|error| {
+            PlayError::backend(format!("script '{canonical_name}' fields cannot be encoded: {error}"))
+        })?;
         desired.push(PreparedLiveScript {
             canonical_name,
             type_id,

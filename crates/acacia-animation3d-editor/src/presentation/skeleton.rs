@@ -48,9 +48,7 @@ fn pose_panel(
             let selected = (selection.asset_id == asset_id)
                 .then(|| selected_bone(&selection.element_id, pose))
                 .flatten();
-            panel.selected_id = selected
-                .map(|index| format!("bone:{index}"))
-                .unwrap_or_default();
+            panel.selected_id = selected.map(|index| format!("bone:{index}")).unwrap_or_default();
             let tree = &snapshot.presentation.asset_structure;
             panel.rows = skeleton_rows(pose, selected, &tree.collapsed, &tree.filter);
             panel.status = format!("{} bones. {status}", pose.bones.len());
@@ -117,28 +115,17 @@ pub fn skeleton_rows(
             icon_token: "node".into(),
         });
         if expanded {
-            stack.extend(
-                children[index]
-                    .iter()
-                    .rev()
-                    .map(|child| (*child, depth + 1)),
-            );
+            stack.extend(children[index].iter().rev().map(|child| (*child, depth + 1)));
         }
     }
     rows
 }
 
-pub fn skeleton_inspector_rows(
-    snapshot: &EditorPanelSnapshot,
-    selection: &str,
-) -> Vec<InspectorRow> {
+pub fn skeleton_inspector_rows(snapshot: &EditorPanelSnapshot, selection: &str) -> Vec<InspectorRow> {
     let Some(view) = snapshot
         .inspector_skeleton_inspection
         .as_ref()
-        .filter(|view| {
-            snapshot.inspector_target_type == "asset"
-                && snapshot.inspector_target_id == view.asset_id
-        })
+        .filter(|view| snapshot.inspector_target_type == "asset" && snapshot.inspector_target_id == view.asset_id)
     else {
         return Vec::new();
     };
@@ -151,11 +138,7 @@ pub fn skeleton_inspector_rows(
         detail("Skeleton", "Imported object", &view.object_sha256),
     ];
     let Some(index) = selected_bone(selection, pose) else {
-        rows.push(detail(
-            "Skeleton",
-            "Selection",
-            "Select a bone in Asset Structure.",
-        ));
+        rows.push(detail("Skeleton", "Selection", "Select a bone in Asset Structure."));
         return rows;
     };
     let bone = &pose.bones[index];
@@ -179,11 +162,7 @@ pub fn skeleton_inspector_rows(
         "Rotation (xyzw)",
         &format_values(&bone.rest_rotation),
     ));
-    rows.push(detail(
-        "Rest local",
-        "Scale",
-        &format_values(&bone.rest_scale),
-    ));
+    rows.push(detail("Rest local", "Scale", &format_values(&bone.rest_scale)));
     for (group, matrix) in [
         ("Rest model", &bone.rest_model),
         ("Bind model", &bone.bind_model),
@@ -193,12 +172,7 @@ pub fn skeleton_inspector_rows(
             rows.push(detail(
                 group,
                 &format!("Row {row}"),
-                &format_values(&[
-                    matrix[row],
-                    matrix[4 + row],
-                    matrix[8 + row],
-                    matrix[12 + row],
-                ]),
+                &format_values(&[matrix[row], matrix[4 + row], matrix[8 + row], matrix[12 + row]]),
             ));
         }
     }

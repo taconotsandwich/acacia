@@ -3,8 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_shader::{
-    ComposedVariant, InMemorySourceProvider, ShaderError, content_key, preprocess,
-    validate_composed_wgsl,
+    ComposedVariant, InMemorySourceProvider, ShaderError, content_key, preprocess, validate_composed_wgsl,
 };
 use sha2::{Digest, Sha256};
 
@@ -67,13 +66,9 @@ pub fn compose_project_shader(
     }
     let defines = BTreeSet::new();
     let output =
-        preprocess(&shader.virtual_path, &shader.source, &defines, &provider).map_err(|error| {
-            match error {
-                ShaderError::ImportNotFound { path } => {
-                    missing_import_message(&shader.virtual_path, &path)
-                }
-                other => format!("shader '{}': {other}", shader.virtual_path),
-            }
+        preprocess(&shader.virtual_path, &shader.source, &defines, &provider).map_err(|error| match error {
+            ShaderError::ImportNotFound { path } => missing_import_message(&shader.virtual_path, &path),
+            other => format!("shader '{}': {other}", shader.virtual_path),
         })?;
     validate_composed_wgsl(&output.wgsl).map_err(|diagnostic| {
         format!(
@@ -113,13 +108,9 @@ fn hash_abi_field(hasher: &mut Sha256, value: &[u8]) {
 
 fn missing_import_message(virtual_path: &str, import_path: &str) -> String {
     if import_path.starts_with(PUBLIC_SHADER_IMPORT_PREFIX) {
-        format!(
-            "shader '{virtual_path}': #import \"{import_path}\" does not name a public Acacia shader module"
-        )
+        format!("shader '{virtual_path}': #import \"{import_path}\" does not name a public Acacia shader module")
     } else {
-        format!(
-            "shader '{virtual_path}': #import \"{import_path}\" does not name a project .wgsl asset"
-        )
+        format!("shader '{virtual_path}': #import \"{import_path}\" does not name a project .wgsl asset")
     }
 }
 

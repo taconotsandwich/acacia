@@ -66,12 +66,7 @@ pub enum GraphSignal {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(
-    tag = "type",
-    content = "value",
-    rename_all = "snake_case",
-    deny_unknown_fields
-)]
+#[serde(tag = "type", content = "value", rename_all = "snake_case", deny_unknown_fields)]
 pub enum GraphValue {
     Float(f32),
     Integer(i32),
@@ -108,10 +103,7 @@ pub struct GraphPin {
 
 impl GraphPin {
     pub fn new(node: u32, pin: impl Into<String>) -> Self {
-        Self {
-            node,
-            pin: pin.into(),
-        }
+        Self { node, pin: pin.into() }
     }
 }
 
@@ -149,8 +141,8 @@ pub mod definition;
 mod impulse_response;
 pub mod preset;
 pub use capture::{
-    GraphInputApplication, GraphInputCapture, GraphInputDisposition, GraphInputReceipt,
-    GraphInputSender, RecordedGraphInput, ReplayGraphInputs,
+    GraphInputApplication, GraphInputCapture, GraphInputDisposition, GraphInputReceipt, GraphInputSender,
+    RecordedGraphInput, ReplayGraphInputs,
 };
 pub use preset::{DspLookup, EffectPresetDefinitionInternal, PresetParameters};
 pub type SourceGraphNodeKind = definition::SourceGraphNodeKind<MixerHost>;

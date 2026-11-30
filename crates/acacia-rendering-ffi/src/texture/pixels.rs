@@ -101,11 +101,7 @@ pub extern "C" fn acacia_texture2d_get_pixel(
 /// `data` points to `len` readable bytes, or `len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_texture2d_set_pixels(
-    handle: u64,
-    data: *const u8,
-    len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_texture2d_set_pixels(handle: u64, data: *const u8, len: i32) -> StatusCode {
     // SAFETY: C# passes `data` as `len` readable bytes.
     let data = match unsafe { slice(data, len) } {
         Ok(data) => data,
@@ -137,11 +133,7 @@ pub unsafe extern "C" fn acacia_texture2d_set_pixels(
 /// `out_data` points to `buf_len` writable bytes, or `buf_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_texture2d_get_pixels(
-    handle: u64,
-    out_data: *mut u8,
-    buf_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_texture2d_get_pixels(handle: u64, out_data: *mut u8, buf_len: i32) -> StatusCode {
     // SAFETY: C# passes `out_data` as `buf_len` writable bytes.
     let out_data = match unsafe { out_slice(out_data, buf_len) } {
         Ok(out) => out,

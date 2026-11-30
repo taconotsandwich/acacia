@@ -5,10 +5,7 @@ use std::{
 };
 
 pub(super) fn activity_name(bundle: &BundleAndroidSection) -> io::Result<&str> {
-    let name = bundle
-        .activity
-        .as_deref()
-        .unwrap_or("android.app.NativeActivity");
+    let name = bundle.activity.as_deref().unwrap_or("android.app.NativeActivity");
     if !name.contains('.')
         || !name.split('.').all(|part| {
             let mut bytes = part.bytes();
@@ -26,10 +23,7 @@ pub(super) fn activity_name(bundle: &BundleAndroidSection) -> io::Result<&str> {
     Ok(name)
 }
 
-pub(super) fn source_files(
-    project: &Path,
-    bundle: &BundleAndroidSection,
-) -> io::Result<Vec<(PathBuf, PathBuf)>> {
+pub(super) fn source_files(project: &Path, bundle: &BundleAndroidSection) -> io::Result<Vec<(PathBuf, PathBuf)>> {
     if bundle.java_sources.is_empty() {
         return Ok(Vec::new());
     }
@@ -40,9 +34,7 @@ pub(super) fn source_files(
         .map(|source| {
             let relative = Path::new(source);
             if relative.extension().is_none_or(|extension| extension != "java")
-                || !relative
-                    .components()
-                    .all(|part| matches!(part, Component::Normal(_)))
+                || !relative.components().all(|part| matches!(part, Component::Normal(_)))
             {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidInput,

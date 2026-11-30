@@ -2,9 +2,7 @@ use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::AudioCodec;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_voice::stream::set::{StreamCounter, StreamPermit, StreamRequest, StreamSet};
-use acacia_audio_voice::voice::stream::{
-    StreamingReadStatus, StreamingVoiceConsumer, streaming_voice_with_latency,
-};
+use acacia_audio_voice::voice::stream::{StreamingReadStatus, StreamingVoiceConsumer, streaming_voice_with_latency};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::{Arc, atomic::Ordering};
 

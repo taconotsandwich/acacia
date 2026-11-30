@@ -40,9 +40,7 @@ impl RetainedCargoInputs {
     pub(super) fn validate_unchanged(&self) -> Result<(), String> {
         validate_real_canonical_directory(&self.home, "retained Cargo home")?;
         require_no_root_authority(&self.home)?;
-        if let (Some(target_root), Some(target_directory)) =
-            (&self.target_root, &self.target_directory)
-        {
+        if let (Some(target_root), Some(target_directory)) = (&self.target_root, &self.target_directory) {
             validate_real_canonical_directory(target_root, "retained Cargo target root")?;
             validate_real_canonical_directory(target_directory, "retained Cargo target directory")?;
             let expected = target_root.join(TARGET_DIRECTORY_NAME);
@@ -76,15 +74,7 @@ fn validate_profile_dev_debug(profile_dev_debug: Option<&str>) -> Result<(), Str
     };
     if matches!(
         value,
-        "0" | "1"
-            | "2"
-            | "false"
-            | "true"
-            | "none"
-            | "limited"
-            | "full"
-            | "line-directives-only"
-            | "line-tables-only"
+        "0" | "1" | "2" | "false" | "true" | "none" | "limited" | "full" | "line-directives-only" | "line-tables-only"
     ) {
         Ok(())
     } else {
@@ -133,10 +123,7 @@ fn validate_real_canonical_directory(path: &Path, label: &str) -> Result<(), Str
         .symlink_metadata()
         .map_err(|error| format!("inspect {label} `{}`: {error}", path.display()))?;
     if !metadata.file_type().is_dir() {
-        return Err(format!(
-            "{label} `{}` is not a real directory",
-            path.display()
-        ));
+        return Err(format!("{label} `{}` is not a real directory", path.display()));
     }
     let canonical = path
         .canonicalize()

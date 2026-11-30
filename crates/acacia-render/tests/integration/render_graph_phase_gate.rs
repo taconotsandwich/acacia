@@ -158,11 +158,7 @@ fn gpu_two_pass_pipeline() {
     graph.add_pass("first", |b| {
         b.write_color("intermediate", acacia_gpu::TextureFormat::Rgba8Unorm);
         b.set_execute(move |_ctx, _res| {
-            assert_eq!(
-                c.fetch_add(1, Ordering::SeqCst),
-                0,
-                "first pass ran out of order"
-            );
+            assert_eq!(c.fetch_add(1, Ordering::SeqCst), 0, "first pass ran out of order");
         });
     });
 
@@ -172,11 +168,7 @@ fn gpu_two_pass_pipeline() {
         b.read("intermediate");
         b.write_to("output");
         b.set_execute(move |_ctx, _res| {
-            assert_eq!(
-                c.fetch_add(1, Ordering::SeqCst),
-                1,
-                "second pass ran out of order"
-            );
+            assert_eq!(c.fetch_add(1, Ordering::SeqCst), 1, "second pass ran out of order");
         });
     });
     graph.set_output("output");
@@ -374,10 +366,7 @@ fn gpu_orphan_pass_callback_dropped_not_invoked() {
             if pass == "dead" && resource == "orphan"
     ));
 
-    assert!(
-        !dead_invoked.load(Ordering::SeqCst),
-        "dead pass callback was invoked"
-    );
+    assert!(!dead_invoked.load(Ordering::SeqCst), "dead pass callback was invoked");
     // The callback was stored in the graph, then the graph cleared callbacks
     // after execute. The closure (and its DropTracker) should have been dropped.
     // Since execute() doesn't remove dead callbacks from the map, they stay

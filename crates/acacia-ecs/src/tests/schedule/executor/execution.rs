@@ -75,10 +75,7 @@ fn parallel_frontier_dispatches_every_worker_system() {
     executor.run(&mut world);
 
     assert_eq!(runs.load(Ordering::SeqCst), 2);
-    assert_eq!(
-        executor.parallel_scratch.get_mut().last_worker_run_counts(),
-        (0, 2)
-    );
+    assert_eq!(executor.parallel_scratch.get_mut().last_worker_run_counts(), (0, 2));
 }
 
 #[cfg(feature = "parallel")]
@@ -109,10 +106,7 @@ fn lone_frontier_runs_on_the_schedule_thread() {
     executor.run(&mut world);
 
     assert_eq!(*last_thread.lock().unwrap(), Some(schedule_thread));
-    assert_eq!(
-        executor.parallel_scratch.get_mut().last_worker_run_counts(),
-        (1, 2)
-    );
+    assert_eq!(executor.parallel_scratch.get_mut().last_worker_run_counts(), (1, 2));
 }
 
 // The independent system waits until the dependent one has started. If the
@@ -195,18 +189,14 @@ fn run_mixed_workload(mode: TestRunMode) -> (Vec<String>, u32, Vec<(String, bool
     {
         let log = log.clone();
         executor.add_exclusive_system_to_set("exclusive-a", move |world| {
-            log.lock()
-                .unwrap()
-                .push(format!("exclusive:{}", world.alive_count()));
+            log.lock().unwrap().push(format!("exclusive:{}", world.alive_count()));
         });
     }
     {
         let log = log.clone();
         executor.add_exclusive_system_to_set("exclusive-b", move |world| {
             world.spawn();
-            log.lock()
-                .unwrap()
-                .push(format!("world:{}", world.alive_count()));
+            log.lock().unwrap().push(format!("world:{}", world.alive_count()));
         });
     }
     {
@@ -266,14 +256,7 @@ fn parallel_sequential_and_profiled_paths_have_identical_effects() {
             .iter()
             .all(|(name, _)| name.ends_with("::run_mixed_workload::{{closure}}"))
     );
-    assert_eq!(
-        profiled
-            .2
-            .iter()
-            .filter(|(_, exclusive)| *exclusive)
-            .count(),
-        2
-    );
+    assert_eq!(profiled.2.iter().filter(|(_, exclusive)| *exclusive).count(), 2);
 }
 
 #[cfg(feature = "std")]
@@ -359,13 +342,7 @@ fn profiled_worker_spans_reach_the_schedule_thread() {
 
     let spans = acacia_profiler::scope::take_spans();
     assert!(timings.iter().all(|timing| timing.thread != 0));
-    assert_eq!(
-        spans
-            .iter()
-            .filter(|span| span.name == "worker-span")
-            .count(),
-        2
-    );
+    assert_eq!(spans.iter().filter(|span| span.name == "worker-span").count(), 2);
 }
 
 // Exercises the nested-pool branch inside the threaded `run`, which only
@@ -453,10 +430,7 @@ fn worker_panic_does_not_release_dependent_nodes() {
     let dependent_runs = Arc::new(AtomicUsize::new(0));
     let mut world = World::new();
     let mut executor = PhaseExecutor::new();
-    executor.add_system_to_set(
-        "panic",
-        Box::new((|| panic!("worker failed")).into_system()),
-    );
+    executor.add_system_to_set("panic", Box::new((|| panic!("worker failed")).into_system()));
     {
         let dependent_runs = dependent_runs.clone();
         executor.add_system_to_set(

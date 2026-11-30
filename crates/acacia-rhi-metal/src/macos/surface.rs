@@ -2,9 +2,9 @@ use std::sync::Arc;
 use std::task::{Poll, Waker};
 
 use acacia_rhi::{
-    CompositeAlphaMode, MemoryIntent, PresentMode, RhiError, RhiResult, SurfaceCapabilities,
-    SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, SurfaceHandle,
-    SurfaceIssue, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
+    CompositeAlphaMode, MemoryIntent, PresentMode, RhiError, RhiResult, SurfaceCapabilities, SurfaceConfiguration,
+    SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, SurfaceHandle, SurfaceIssue, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureUsages,
 };
 use objc2::{
     MainThreadMarker,
@@ -22,8 +22,8 @@ use super::{
     device::MetalDevice,
     formats::metal_pixel_format,
     resources::{
-        AcquiredDrawable, DeferredObject, DeferredResource, MetalTexture, NativeSurface,
-        NativeSurfaceFrame, NativeTexture,
+        AcquiredDrawable, DeferredObject, DeferredResource, MetalTexture, NativeSurface, NativeSurfaceFrame,
+        NativeTexture,
     },
 };
 
@@ -42,18 +42,15 @@ impl DrawableSource {
     fn acquire(&mut self, configuration: SurfaceConfiguration) -> RhiResult<AcquiredDrawable> {
         autoreleasepool(|_| {
             if self.configuration.as_ref() != Some(&configuration) {
+                self.layer.setPixelFormat(metal_pixel_format(configuration.format));
                 self.layer
-                    .setPixelFormat(metal_pixel_format(configuration.format));
-                self.layer.setWantsExtendedDynamicRangeContent(
-                    configuration.format == TextureFormat::Rgba16Float,
-                );
+                    .setWantsExtendedDynamicRangeContent(configuration.format == TextureFormat::Rgba16Float);
                 self.layer.setDrawableSize(CGSize {
                     width: f64::from(configuration.width),
                     height: f64::from(configuration.height),
                 });
-                self.layer.setMaximumDrawableCount(
-                    configuration.desired_maximum_frame_latency as usize + 1,
-                );
+                self.layer
+                    .setMaximumDrawableCount(configuration.desired_maximum_frame_latency as usize + 1);
                 self.layer
                     .setDisplaySyncEnabled(configuration.present_mode == PresentMode::Fifo);
                 self.layer
@@ -62,9 +59,8 @@ impl DrawableSource {
                     .setOpaque(configuration.alpha_mode == CompositeAlphaMode::Opaque);
                 self.configuration = Some(configuration);
             }
-            let started =
-                tracing::enabled!(target: "acacia_rhi_metal::surface", tracing::Level::TRACE)
-                    .then(std::time::Instant::now);
+            let started = tracing::enabled!(target: "acacia_rhi_metal::surface", tracing::Level::TRACE)
+                .then(std::time::Instant::now);
             let drawable = self.layer.nextDrawable();
             if let Some(started) = started {
                 tracing::trace!(target: "acacia_rhi_metal::surface",
@@ -79,16 +75,15 @@ impl DrawableSource {
 }
 
 impl MetalDevice {
-    pub(crate) fn create_surface_impl(
-        &self,
-        descriptor: SurfaceDescriptor,
-    ) -> RhiResult<SurfaceHandle> {
-        let window = descriptor.target.get().window_handle().map_err(|error| {
-            RhiError::InvalidDescriptor {
+    pub(crate) fn create_surface_impl(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle> {
+        let window = descriptor
+            .target
+            .get()
+            .window_handle()
+            .map_err(|error| RhiError::InvalidDescriptor {
                 object: "surface",
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
         let RawWindowHandle::AppKit(handle) = window.as_raw() else {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface",
@@ -116,19 +111,14 @@ impl MetalDevice {
             _target: descriptor.target,
             configuration: None,
         };
-        let acquisition = crate::acquisition::Acquisition::new(move |configuration| {
-            source.acquire(configuration)
-        })?;
+        let acquisition = crate::acquisition::Acquisition::new(move |configuration| source.acquire(configuration))?;
         Ok(self.surfaces.lock().insert(Arc::new(NativeSurface {
             configuration: Mutex::new(None),
             acquisition,
         })))
     }
 
-    pub(crate) fn surface_capabilities_impl(
-        &self,
-        surface: SurfaceHandle,
-    ) -> RhiResult<SurfaceCapabilities> {
+    pub(crate) fn surface_capabilities_impl(&self, surface: SurfaceHandle) -> RhiResult<SurfaceCapabilities> {
         self.surfaces.lock().get(surface)?;
         Ok(SurfaceCapabilities {
             formats: vec![
@@ -137,10 +127,7 @@ impl MetalDevice {
                 TextureFormat::Rgba16Float,
             ],
             present_modes: vec![PresentMode::Fifo, PresentMode::Immediate],
-            alpha_modes: vec![
-                CompositeAlphaMode::Opaque,
-                CompositeAlphaMode::Premultiplied,
-            ],
+            alpha_modes: vec![CompositeAlphaMode::Opaque, CompositeAlphaMode::Premultiplied],
             usages: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
             max_frame_latency: Some(2),
         })
@@ -153,11 +140,7 @@ impl MetalDevice {
     ) -> RhiResult<()> {
         let native = self.surfaces.lock().get(surface)?.clone();
         let mut desired = native.configuration.lock();
-        if self
-            .surface_frames
-            .lock()
-            .any(|frame| frame.surface == surface)
-        {
+        if self.surface_frames.lock().any(|frame| frame.surface == surface) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface",
                 reason: "cannot configure while a frame is acquired".to_string(),
@@ -168,17 +151,13 @@ impl MetalDevice {
             || configuration.height == 0
             || !capabilities.formats.contains(&configuration.format)
             || !capabilities.usages.contains(configuration.usage)
-            || !capabilities
-                .present_modes
-                .contains(&configuration.present_mode)
+            || !capabilities.present_modes.contains(&configuration.present_mode)
             || !capabilities.alpha_modes.contains(&configuration.alpha_mode)
             || !(1..=2).contains(&configuration.desired_maximum_frame_latency)
         {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface configuration",
-                reason:
-                    "format, extent, usage, presentation, alpha, or frame latency is unsupported"
-                        .to_string(),
+                reason: "format, extent, usage, presentation, alpha, or frame latency is unsupported".to_string(),
             });
         }
         if configuration.view_formats.iter().any(|format| {
@@ -202,11 +181,7 @@ impl MetalDevice {
         waker: &Waker,
     ) -> RhiResult<Poll<SurfaceFrame>> {
         let native = self.surfaces.lock().get(surface)?.clone();
-        if self
-            .surface_frames
-            .lock()
-            .any(|frame| frame.surface == surface)
-        {
+        if self.surface_frames.lock().any(|frame| frame.surface == surface) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface",
                 reason: "surface already has an acquired frame".into(),
@@ -299,12 +274,9 @@ impl MetalDevice {
         }));
         drop(deferred);
         if present && !stored.presentation_scheduled {
-            let command_buffer =
-                self.queue
-                    .commandBuffer()
-                    .ok_or_else(|| RhiError::DeviceLost {
-                        reason: "Metal could not create a presentation command buffer".to_string(),
-                    })?;
+            let command_buffer = self.queue.commandBuffer().ok_or_else(|| RhiError::DeviceLost {
+                reason: "Metal could not create a presentation command buffer".to_string(),
+            })?;
             let drawable = ProtocolObject::<dyn MTLDrawable>::from_ref(&*stored.drawable.0);
             command_buffer.presentDrawable(drawable);
             command_buffer.commit();

@@ -11,9 +11,7 @@ use acacia_ecs::World;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::{RenderTargetSettings, ScreenSize};
-use acacia_ui_paint::batch::{
-    BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList,
-};
+use acacia_ui_paint::batch::{BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList};
 use acacia_ui_paint::clip::ClipId;
 use acacia_ui_paint::feature::UiOverlayFeature;
 use acacia_ui_paint::instance::UiImageSampler;
@@ -144,10 +142,7 @@ fn a_blurred_layer_is_given_the_two_passes_its_blur_is_separated_into() {
     UiOverlayFeature.build(&mut graph, &world);
 
     assert!(graph.has_resource("ui_layer_ldr_1"), "what the layer drew");
-    assert!(
-        graph.has_resource("ui_layer_ldr_1_filter_1"),
-        "blurred across"
-    );
+    assert!(graph.has_resource("ui_layer_ldr_1_filter_1"), "blurred across");
     assert!(
         graph.has_resource("ui_layer_ldr_1_filter_2"),
         "and then down, which is what the composite reads"
@@ -208,11 +203,7 @@ fn only_a_blend_that_reads_its_backdrop_copies_what_lies_behind_the_layer() {
     let mut graph = graph_with_target();
     UiOverlayFeature.build(&mut graph, &world);
     assert!(!graph.has_resource("ui_layer_ldr_1_backdrop"));
-    assert_eq!(
-        graph.pass_count(),
-        3,
-        "the scene, the layer, and the overlay"
-    );
+    assert_eq!(graph.pass_count(), 3, "the scene, the layer, and the overlay");
 }
 
 /// A colour step that another step reads runs as a pass; the last colour step
@@ -264,10 +255,7 @@ fn the_layered_graph_compiles_and_executes_on_a_device() {
         nested_layer_world(),
         filtered_layer_world(vec![UiEffect::Blur(3.0)]),
         filtered_layer_world(vec![UiEffect::Blur(1.0), drop_shadow()]),
-        filtered_layer_world(vec![
-            UiEffect::Blur(1.0),
-            UiEffect::Blend(UiBlendMode::Overlay),
-        ]),
+        filtered_layer_world(vec![UiEffect::Blur(1.0), UiEffect::Blend(UiBlendMode::Overlay)]),
     ] {
         execute_layered_graph(&gpu, world);
     }

@@ -15,12 +15,10 @@ use acacia_render::config::{RenderFeatureConstructorRegistry, apply_authored_pip
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_render::{
-    FRAME_TARGET_GRAPH_OUTPUT, FeatureConfig, PipelineConfig, RenderPipeline, RenderTargetSettings,
-};
+use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FeatureConfig, PipelineConfig, RenderPipeline, RenderTargetSettings};
 use acacia_ui_paint::{
-    BatchKind, ClipId, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList,
-    UiOverlayTargetFeature, UiRectInstance, UiScreenCameraDrawList, UiWorldSpaceDrawList,
+    BatchKind, ClipId, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiOverlayTargetFeature,
+    UiRectInstance, UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 use acacia_window::WindowId;
 
@@ -39,10 +37,7 @@ impl RenderFeature for SceneGeometryStub {
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color("hdr".into()),
-            PipelineSlot::Depth("depth".into()),
-        ]
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -85,11 +80,9 @@ fn seed_ui_draw_lists(world: &mut World) {
     let [world_entry, camera_entry, overlay_entry] = std::array::from_fn(|index| {
         let view_index = u32::try_from(index).expect("three canvas indices fit u32");
         let entity = world.spawn();
-        draw_list.rect_instances.push(UiRectInstance::solid(
-            [8.0; 2],
-            [16.0; 2],
-            [1.0, 0.5, 0.25, 1.0],
-        ));
+        draw_list
+            .rect_instances
+            .push(UiRectInstance::solid([8.0; 2], [16.0; 2], [1.0, 0.5, 0.25, 1.0]));
         draw_list.batches.push(UiBatch {
             kind: BatchKind::Rect,
             instance_start: view_index,
@@ -200,9 +193,7 @@ fn renderer_3d_chain_schedules_the_ui_passes_before_anti_aliasing() {
     pipeline.build_graph(&mut graph, &world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
 
-    let compiled = graph
-        .compile()
-        .expect("the anti-aliased 3D UI graph must compile");
+    let compiled = graph.compile().expect("the anti-aliased 3D UI graph must compile");
     let names = compiled_pass_names(&graph, &compiled);
     let position = |name: &str| {
         names

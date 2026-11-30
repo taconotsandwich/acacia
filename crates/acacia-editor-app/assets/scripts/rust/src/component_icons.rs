@@ -41,11 +41,7 @@ impl IconImages {
         self.refresh = false;
     }
 
-    pub fn observe(
-        &mut self,
-        snapshot: &UiPresentationSnapshot,
-        view: Option<UiElementId>,
-    ) -> bool {
+    pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, view: Option<UiElementId>) -> bool {
         let viewport = view
             .and_then(|view| snapshot.element(view))
             .filter(|record| record.visible.get())
@@ -81,23 +77,14 @@ impl IconImages {
         if let Some(collection) = view.view {
             for key in self.assets.keys() {
                 for (slot, local) in [("image", view.image), ("container", view.container)] {
-                    self.elements.request(
-                        commands,
-                        collection,
-                        format!("{slot}:{key}"),
-                        key,
-                        local,
-                        refresh,
-                    );
+                    self.elements
+                        .request(commands, collection, format!("{slot}:{key}"), key, local, refresh);
                 }
             }
         }
         let assets = &self.assets;
         self.elements.retain(commands, |slot, _, _| {
-            view.view.is_some()
-                && slot
-                    .split_once(':')
-                    .is_some_and(|(_, key)| assets.contains_key(key))
+            view.view.is_some() && slot.split_once(':').is_some_and(|(_, key)| assets.contains_key(key))
         });
     }
 

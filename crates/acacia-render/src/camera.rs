@@ -76,11 +76,7 @@ impl CameraViewport {
     };
 
     pub fn sanitized(self) -> Self {
-        if !self.x.is_finite()
-            || !self.y.is_finite()
-            || !self.width.is_finite()
-            || !self.height.is_finite()
-        {
+        if !self.x.is_finite() || !self.y.is_finite() || !self.width.is_finite() || !self.height.is_finite() {
             return Self::FULL;
         }
 
@@ -95,12 +91,7 @@ impl CameraViewport {
             return Self::FULL;
         }
 
-        Self {
-            x,
-            y,
-            width,
-            height,
-        }
+        Self { x, y, width, height }
     }
 
     pub fn pixel_rect(self, target_width: u32, target_height: u32) -> CameraViewportPixels {
@@ -176,11 +167,7 @@ impl DescriptorField for CameraClearMode {
             "SolidColor" => Ok(Self::SolidColor),
             "DepthOnly" => Ok(Self::DepthOnly),
             "DontClear" => Ok(Self::DontClear),
-            other => Err(field_error(
-                component,
-                field,
-                format!("has invalid value '{other}'"),
-            )),
+            other => Err(field_error(component, field, format!("has invalid value '{other}'"))),
         }
     }
 }
@@ -211,11 +198,7 @@ impl DescriptorField for CameraRenderType {
         match text {
             "Base" => Ok(Self::Base),
             "Overlay" => Ok(Self::Overlay),
-            other => Err(field_error(
-                component,
-                field,
-                format!("has invalid value '{other}'"),
-            )),
+            other => Err(field_error(component, field, format!("has invalid value '{other}'"))),
         }
     }
 }
@@ -341,26 +324,10 @@ impl DescriptorFieldGroup for CameraViewport {
 
     fn group_fields(field: &str, _display: &str) -> Vec<FieldDescriptor> {
         vec![
-            acacia_api_desc::field_descriptor!(
-                format!("{field}X"),
-                format!("{_display} X"),
-                FieldType::F32,
-            ),
-            acacia_api_desc::field_descriptor!(
-                format!("{field}Y"),
-                format!("{_display} Y"),
-                FieldType::F32,
-            ),
-            acacia_api_desc::field_descriptor!(
-                format!("{field}Width"),
-                format!("{_display} Width"),
-                FieldType::F32,
-            ),
-            acacia_api_desc::field_descriptor!(
-                format!("{field}Height"),
-                format!("{_display} Height"),
-                FieldType::F32,
-            ),
+            acacia_api_desc::field_descriptor!(format!("{field}X"), format!("{_display} X"), FieldType::F32,),
+            acacia_api_desc::field_descriptor!(format!("{field}Y"), format!("{_display} Y"), FieldType::F32,),
+            acacia_api_desc::field_descriptor!(format!("{field}Width"), format!("{_display} Width"), FieldType::F32,),
+            acacia_api_desc::field_descriptor!(format!("{field}Height"), format!("{_display} Height"), FieldType::F32,),
         ]
     }
 
@@ -390,8 +357,7 @@ pub struct CameraViewportPixels {
     pub height: u32,
 }
 
-pub type CameraViewportProvider =
-    fn(world: &World, viewports: &mut HashMap<Entity, CameraViewport>);
+pub type CameraViewportProvider = fn(world: &World, viewports: &mut HashMap<Entity, CameraViewport>);
 pub type CameraTargetValidator = fn(world: &World, target: Entity) -> bool;
 /// Adds the cameras that draw into a render texture, by the raw bits of the
 /// texture's handle in the render texture registry.
@@ -423,20 +389,14 @@ impl CameraViewportProviders {
         self.target_texture_providers.push(provider);
     }
 
-    pub fn collect_viewports(
-        &self,
-        world: &World,
-        viewports: &mut HashMap<Entity, CameraViewport>,
-    ) {
+    pub fn collect_viewports(&self, world: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
         for provider in &self.viewport_providers {
             provider(world, viewports);
         }
     }
 
     pub fn is_target_camera(&self, world: &World, target: Entity) -> bool {
-        self.target_validators
-            .iter()
-            .any(|validator| validator(world, target))
+        self.target_validators.iter().any(|validator| validator(world, target))
     }
 
     pub fn collect_target_textures(&self, world: &World, targets: &mut HashMap<Entity, u64>) {
@@ -547,19 +507,10 @@ impl CurrentRenderView {
     /// This view in a frame that follows one drawn through
     /// `previous_view_projection`, if any, jittered by `jitter` after
     /// `previous_jitter`.
-    pub(crate) fn resolved(
-        self,
-        previous_view_projection: Option<Mat4>,
-        jitter: Vec2,
-        previous_jitter: Vec2,
-    ) -> Self {
+    pub(crate) fn resolved(self, previous_view_projection: Option<Mat4>, jitter: Vec2, previous_jitter: Vec2) -> Self {
         Self {
-            view_projection: crate::jitter::jitter_projection(
-                self.unjittered_view_projection,
-                jitter,
-            ),
-            previous_view_projection: previous_view_projection
-                .unwrap_or(self.unjittered_view_projection),
+            view_projection: crate::jitter::jitter_projection(self.unjittered_view_projection, jitter),
+            previous_view_projection: previous_view_projection.unwrap_or(self.unjittered_view_projection),
             jitter,
             previous_jitter,
             ..self

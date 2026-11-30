@@ -4,9 +4,7 @@
 #![allow(dead_code)]
 
 use acacia_ecs::{Resource, World};
-use acacia_tween::{
-    TweenHandle, TweenId, TweenOutcome, TweenResult, TweenTerminated, handle::TweenWait,
-};
+use acacia_tween::{TweenHandle, TweenId, TweenOutcome, TweenResult, TweenTerminated, handle::TweenWait};
 use std::{
     collections::HashMap,
     future::Future,
@@ -30,9 +28,7 @@ pub fn reported_outcome(world: &mut World, handle: &TweenHandle) -> TweenOutcome
         queue.swap();
         events.extend(queue.read().iter().map(|e| (e.tween_id, e.outcome)));
     }
-    let reported = world
-        .get_resource_mut::<Reported>()
-        .expect("inserted above");
+    let reported = world.get_resource_mut::<Reported>().expect("inserted above");
     reported.0.extend(events);
     *reported
         .0

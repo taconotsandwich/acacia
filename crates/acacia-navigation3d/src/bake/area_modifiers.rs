@@ -1,9 +1,6 @@
 use super::{AreaModifierShape, BakeAreaModifier, Vec3, voxelize::CompactHeightfield};
 
-pub(crate) fn apply_area_modifiers(
-    compact: &mut CompactHeightfield,
-    modifiers: &[BakeAreaModifier],
-) {
+pub(crate) fn apply_area_modifiers(compact: &mut CompactHeightfield, modifiers: &[BakeAreaModifier]) {
     if modifiers.is_empty() {
         return;
     }

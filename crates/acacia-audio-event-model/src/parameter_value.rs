@@ -1,7 +1,6 @@
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
-    event::parameter::ParameterKind,
+    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
 };
 
 #[derive(Debug, Clone)]
@@ -56,9 +55,7 @@ pub fn normalize(kind: &ParameterKind, value: f32) -> Result<f32, AudioError> {
     Ok(match kind {
         ParameterKind::Continuous { min, max, .. } => value.clamp(*min, *max),
         ParameterKind::Discrete { min, max, .. } => value.round().clamp(*min as f32, *max as f32),
-        ParameterKind::Labeled { labels, .. } => {
-            value.round().clamp(0.0, (labels.len() - 1) as f32)
-        }
+        ParameterKind::Labeled { labels, .. } => value.round().clamp(0.0, (labels.len() - 1) as f32),
     })
 }
 
@@ -74,8 +71,5 @@ pub fn label_index(kind: &ParameterKind, label: &str) -> Result<f32, AudioError>
 }
 
 pub fn invalid(reason: &'static str) -> AudioError {
-    AudioError::InvalidParameter {
-        name: "event",
-        reason,
-    }
+    AudioError::InvalidParameter { name: "event", reason }
 }

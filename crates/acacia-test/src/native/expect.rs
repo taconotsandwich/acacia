@@ -36,9 +36,7 @@ impl Expect {
     #[track_caller]
     pub fn near(expected: f64, actual: f64, tolerance: f64) -> Result<(), TestFailure> {
         if !tolerance.is_finite() || tolerance < 0.0 {
-            return Err(TestFailure::assertion(
-                "tolerance must be finite and nonnegative",
-            ));
+            return Err(TestFailure::assertion("tolerance must be finite and nonnegative"));
         }
         if expected.is_finite() && actual.is_finite() && (expected - actual).abs() <= tolerance {
             Ok(())
@@ -52,18 +50,12 @@ impl Expect {
     }
 
     #[track_caller]
-    pub fn sequence_equal<T: PartialEq + Debug>(
-        expected: &[T],
-        actual: &[T],
-    ) -> Result<(), TestFailure> {
+    pub fn sequence_equal<T: PartialEq + Debug>(expected: &[T], actual: &[T]) -> Result<(), TestFailure> {
         Self::equal(expected, actual)
     }
 
     #[track_caller]
-    pub fn error_is<T, E: PartialEq + Debug>(
-        actual: Result<T, E>,
-        expected: E,
-    ) -> Result<(), TestFailure> {
+    pub fn error_is<T, E: PartialEq + Debug>(actual: Result<T, E>, expected: E) -> Result<(), TestFailure> {
         match actual {
             Ok(_) => Err(TestFailure::assertion(format!(
                 "expected error {expected:?}, got success"

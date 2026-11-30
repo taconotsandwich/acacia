@@ -72,21 +72,14 @@ impl MusicSwitchContainer {
             .iter_mut()
             .map(|case| &mut case.event)
             .chain(self.default_event.as_mut())
-            .chain(
-                self.rules
-                    .iter_mut()
-                    .filter_map(|rule| rule.bridge.as_mut()),
-            )
+            .chain(self.rules.iter_mut().filter_map(|rule| rule.bridge.as_mut()))
             .chain(self.stingers.references_mut())
             .collect()
     }
     pub(super) fn validate(&self) -> Result<(), AudioError> {
         validate_cases(&self.parameter, &self.cases, self.default_event.as_deref())?;
         for (index, rule) in self.rules.iter().enumerate() {
-            acacia_audio_core::validation::nested_field(
-                &format!("rules[{index}]"),
-                self.validate_rule(rule),
-            )?;
+            acacia_audio_core::validation::nested_field(&format!("rules[{index}]"), self.validate_rule(rule))?;
             if self.rules[..index]
                 .iter()
                 .any(|other| other.from == rule.from && other.to == rule.to)
@@ -116,22 +109,13 @@ impl MusicSwitchContainer {
         if rule.bridge.as_ref().is_some_and(String::is_empty) {
             return Err(AudioError::InvalidEvent("bridge: must not be empty".into()));
         }
-        if rule
-            .destination_marker
-            .as_ref()
-            .is_some_and(String::is_empty)
-        {
-            return Err(AudioError::InvalidEvent(
-                "destination_marker: must not be empty".into(),
-            ));
+        if rule.destination_marker.as_ref().is_some_and(String::is_empty) {
+            return Err(AudioError::InvalidEvent("destination_marker: must not be empty".into()));
         }
         Ok(())
     }
 
-    pub(super) fn validate_parameters(
-        &self,
-        parameters: &[ParameterDefinition],
-    ) -> Result<(), AudioError> {
+    pub(super) fn validate_parameters(&self, parameters: &[ParameterDefinition]) -> Result<(), AudioError> {
         validate_case_labels(&self.parameter, &self.cases, parameters)
     }
 }
